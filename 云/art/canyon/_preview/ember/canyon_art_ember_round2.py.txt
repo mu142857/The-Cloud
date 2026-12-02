@@ -1,0 +1,1327 @@
+"""锈红峡谷（Steam 版新星球小样，2026-12-02）。以后改峡谷图只改这一个文件。
+
+    "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" tools/canyon_art.py            # 出 art/canyon/*.png + 预览
+    "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" tools/canyon_art.py --thumbs   # 只出三张配色缩略稿
+
+输出 art/canyon/*.png（1 倍），预览在 art/canyon/_preview/（有 .gdignore，Godot 不导入）。
+层结构照森林（tools/forest_art.py）：sky 480×270 钉在屏幕上；其余每层 960×270、左右无缝，Godot 里 Parallax2D 横向重复。
+主层地面约 GROUND=228，ground_y(x) 和 scripts/canyon_test.gd 里的公式一样（改一边要改另一边）。
+
+画面：风蚀砂岩的拱门、孤峰（hoodoo）、一层层的岩层、远处的平顶山，谷底是干掉的河床，风吹起沙（沙是运行时画的，见 canyon_test.gd）。
+时段：黄昏刚过、天快黑。太阳刚落在左边地平线下：光从左边低处来，石头朝左的面和顶边受一点锈红的余晖，朝右的面沉成暗紫褐。
+
+配色（作者 12-02 定的规则）：
+- 主色锈红 / 赭石 + 邻近色（暗紫褐、梅子紫的天）+ 很小一点互补色（远处很暗的冷青色光点，不许比晨亮）。
+- 暗部和亮部在 OKLCh 里色相拉开约 48°：石头暗端 h≈352（暗紫褐）→ 亮端 h≈40（锈红）。
+- 最大的坑：晨的斗篷是砖红（实测 L .39~.55、C ≈.10、h 18~37），峡谷一红就把她吞掉。所以背景整体压暗、降饱和，
+  暗部往暗紫褐走，只有受光的岩边带锈红；背景最亮处 L ≤ .45、C ≤ .09，都低于斗篷；晨走的那一条（地面往上约 25~45 像素）
+  背后最暗、最干净（check_chen_band 量）。
+- 只画正侧面、平面，没有透视。层次感靠加东西（孤峰、岩柱、石头），不靠调色；留几段空路。
+质感：每块石头按同一个光源（左边低处）分面——左沿受光 2 档、顶边吃天光 1 档、右边背光；横向岩层（软层往里缩 1 像素、
+硬层上沿一道亮唇、下面压一道影）；从岩层唇往下淌的「沙漠漆」暗纹；竖向节理裂缝（缝右唇接光）；磨角、小坑；贴地压暗（AO）。
+上色用 2~3 像素的小色团取档，不用棋盘格抖动；只有两档交界处零星 1 像素。所有随机都固定 seed。
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, "/Users/jiamulin/Desktop/程序programs/AI Oscar")
+from oscarkit.measure import srgb_to_oklab  # noqa: E402
+from oscarkit.palette import oklab_to_srgb  # noqa: E402
+
+W, H = 960, 270          # 每层的宽高；屏幕 480×270
+GROUND = 228             # 主层地面的平均高度
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "art" / "canyon"
+PREVIEW = OUT / "_preview"
+CHEN_SHEET = ROOT / "art" / "characters" / "chen" / "chen_oscar.png"
+
+# 层名 -> 跟镜头的比例。Godot 场景里的 scroll_scale 照这个填
+SCROLL = {"sky": 0.0, "ridge": 0.06, "distant": 0.11, "far": 0.18, "midfar": 0.38, "mid": 0.62, "main": 1.0, "front": 1.4}
+
+
+# ================================================================ 颜色
+
+def lch(L, C, h):
+    """OKLCh -> sRGB 元组。"""
+    r = np.radians(h)
+    return tuple(int(v) for v in oklab_to_srgb(np.array([[L, C * np.cos(r), C * np.sin(r)]]))[0])
+
+
+def lab_of(rgb):
+    return srgb_to_oklab(np.asarray(rgb, np.uint8).reshape(-1, 3)).reshape(np.shape(rgb)[:-1] + (3,))
+
+
+def lch_of(rgb):
+    lab = lab_of(rgb)
+    return lab[..., 0], np.hypot(lab[..., 1], lab[..., 2]), np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+
+
+def mixc(c, d, t):
+    a, b = lab_of(np.array(c, np.uint8)), lab_of(np.array(d, np.uint8))
+    return tuple(int(v) for v in oklab_to_srgb((a + (b - a) * t)[None])[0])
+
+
+def lramp(n, L0, L1, h0, h1, C0, C1):
+    """一条色阶（暗 -> 亮），L / C / h 都线性走。色相走的是最短的那一边（352 -> 40 走过 0）。"""
+    dh = (h1 - h0 + 180) % 360 - 180
+    return [lch(L0 + (L1 - L0) * t, C0 + (C1 - C0) * t, (h0 + dh * t) % 360) for t in np.linspace(0, 1, n)]
+
+
+# 三套配色（缩略稿用；正式图用 PRESET）。sky = [(y, L, C, h), ...] 从上到下；rock = 石头色阶两端；
+# glow = 左边地平线余晖（最亮处在屏幕左下）；haze = 贴地的暮霭色；cyan = 远处的冷青色光点。
+PRESETS = {
+    "ember": {   # A 余晖刚落：梅子紫的天，地平线一条压暗的赭红余烬；石头暗紫褐，左沿锈红
+        "title": "A 余晖刚落",
+        "sky": [(0, .112, .030, 300), (60, .132, .036, 316), (110, .165, .044, 336), (146, .205, .052, 356),
+                (166, .240, .058, 18), (180, .250, .058, 28), (194, .212, .050, 12), (270, .160, .040, 350)],
+        "glow": (.05, 40),
+        "rock": ((.072, .030, 352), (.385, .084, 40)),
+        "rim": (.43, .088, 43),
+        "haze": (.155, .032, 356),
+        "cyan": (.42, .060, 200),
+    },
+    "violet": {  # B 暮紫：再晚二十分钟，余晖几乎没了，天是靛紫，石头更沉，只剩很窄的锈边
+        "title": "B 暮紫",
+        "sky": [(0, .100, .034, 290), (70, .118, .040, 304), (120, .146, .044, 322), (160, .180, .046, 342),
+                (196, .214, .048, 358), (270, .200, .045, 356)],
+        "glow": (.025, 18),
+        "rock": ((.060, .028, 334), (.300, .070, 22)),
+        "rim": (.34, .074, 26),
+        "haze": (.130, .030, 322),
+        "cyan": (.48, .060, 200),
+    },
+    "ochre": {   # C 赭霾：早一点，风把沙扬起来，空气是一层赭色的霾，石头往霾里褪
+        "title": "C 赭霾",
+        "sky": [(0, .200, .034, 18), (70, .238, .042, 32), (130, .286, .052, 48), (180, .336, .060, 58),
+                (270, .320, .056, 56)],
+        "glow": (.04, 60),
+        "rock": ((.100, .030, 12), (.420, .082, 58)),
+        "rim": (.46, .086, 62),
+        "haze": (.300, .050, 50),
+        "cyan": (.52, .060, 200),
+    },
+}
+PRESET = "ember"     # 正式图用哪一套（缩略稿挑出来的）
+
+
+class Pal:
+    """一套配色展开成具体的色阶。"""
+
+    def __init__(self, key):
+        p = PRESETS[key]
+        self.key = key
+        self.p = p
+        (L0, C0, h0), (L1, C1, h1) = p["rock"]
+        self.rock = lramp(8, L0, L1, h0, h1, C0, C1)                   # 近处的石头：8 档
+        self.rim = lch(*p["rim"])
+        self.crack = lch(L0 * 0.62, C0 * 0.8, h0 - 6)                  # 缝：比最暗档再暗一点
+        self.haze = lch(*p["haze"])
+        self.cyan = lch(*p["cyan"])
+        self.cyan_dim = lch(p["cyan"][0] * 0.62, p["cyan"][1] * 0.7, p["cyan"][2] + 6)
+        # 地面：受光的沙面（顶上 1~2 行）+ 河床沉积层（暗）
+        self.sand = lramp(5, L0 + 0.05, L1 * 0.86, h0 + 10, h1 + 2, C0, C1 * 0.78)
+        self.soil = lramp(5, L0 * 0.85, .215, h0 - 4, h0 + 22, C0 * 0.8, C0 * 1.5)     # 第二轮提亮：岸的剖面要看得出层
+        self.twig = lramp(4, L0 * 0.8, L0 + 0.12, h0 - 8, h0 + 30, C0 * 0.7, C0 * 1.2)
+        self.front = lramp(4, .040, .085, h0 - 6, h0 + 4, .018, .024)     # 前景近黑剪影
+        # 第二轮：岩层的几条「略偏」的色阶（层和层之间只差一点：L ±.01、色相 ±5°）
+        self.strata = [lramp(8, L0 + dl, L1 + dl, h0 + dh, h1 + dh, C0, C1 + dc)
+                       for dl, dh, dc in ((0, 0, 0), (-.012, 5, -.006), (.008, -4, .004), (-.005, -6, -.004), (.01, 3, 0))]
+        self.cool = lch(L0 * 1.3, C0 * 0.9, h0 - 22)      # 晨身后贴地那一截往这里推：更暗、更冷（紫）
+        self.dust = lch(.215, .030, h0 - 4)               # 远山脚下的沙尘带：偏冷的紫灰，不是暖光
+        self.floor = lramp(4, L0 * 1.05, L0 + .09, h0 - 22, h0 - 2, C0 * 0.7, C0)   # 中景谷底（晨身后）
+        self.mud = lramp(4, L0 + .03, L0 + .19, h0 - 6, h0 + 30, C0 * 0.7, C0 * 1.3)   # 干河床的泥片
+
+    def sky_at(self, y):
+        """第 y 行天的基色（不含余晖），OKLCh 线性插。"""
+        st = self.p["sky"]
+        for (ya, La, Ca, ha), (yb, Lb, Cb, hb) in zip(st, st[1:]):
+            if ya <= y <= yb:
+                t = (y - ya) / max(1, yb - ya)
+                dh = (hb - ha + 180) % 360 - 180
+                return La + (Lb - La) * t, Ca + (Cb - Ca) * t, (ha + dh * t) % 360
+        return st[-1][1:]
+
+    def bg(self, y):
+        """「同一高度的背景色」：远层往它褪。地平线以下往暮霭色走。"""
+        L, C, h = self.sky_at(min(y, 196))
+        c = lch(L, C, h)
+        if y > 170:
+            c = mixc(c, self.haze, min(1.0, (y - 170) / 50))
+        return c
+
+
+# ================================================================ 噪声
+
+def vnoise2(h, w, sy, sx, rng, wrap=False):
+    """值噪声（双线性 + smoothstep），sy / sx 是竖向 / 横向的格子大小。wrap = 横向周期为 w（无缝层用）。"""
+    gh = int(h / sy) + 3
+    gw = max(1, int(round(w / sx))) if wrap else int(w / sx) + 3
+    g = rng.random((gh, gw + (1 if wrap else 0)))
+    if wrap:
+        g[:, -1] = g[:, 0]
+        sx = w / gw
+    ys = np.arange(h) / sy
+    xs = np.arange(w) / sx
+    y0 = ys.astype(int)
+    x0 = xs.astype(int)
+    fy = (ys - y0)[:, None]
+    fx = (xs - x0)[None, :]
+    fy = fy * fy * (3 - 2 * fy)
+    fx = fx * fx * (3 - 2 * fx)
+    a = g[y0][:, x0]
+    b = g[y0][:, x0 + 1]
+    c = g[y0 + 1][:, x0]
+    d = g[y0 + 1][:, x0 + 1]
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+
+def vnoise(h, w, s, rng, wrap=False):
+    return vnoise2(h, w, s, s, rng, wrap)
+
+
+def clusters(h, w, rng, wrap=False):
+    """小色团：两层细噪声叠起来，量化时当阈值偏移（团块 2~3 像素、不规则，不是棋盘格）。"""
+    return vnoise(h, w, 2.2, rng, wrap) * 0.65 + vnoise(h, w, 1.3, rng, wrap) * 0.35
+
+
+def smooth1d(n, rng, period, amp=1.0):
+    """周期为 n 的平滑噪声（几条正弦叠起来），左右无缝。"""
+    xs = np.arange(n)
+    v = np.zeros(n)
+    for k in range(1, 6):
+        f = max(1, int(round(n / period * k)))
+        v += rng.uniform(0.3, 1.0) / k * np.sin(2 * np.pi * f * xs / n + rng.uniform(0, 6.28))
+    return v / np.abs(v).max() * amp
+
+
+def edges(m, kmax=6):
+    """每个像素离轮廓的距离（0..kmax-1，更远 = 9）：右、左、上、下。"""
+    h, w = m.shape
+    out = {}
+    for name, (dy, dx) in {"r": (0, 1), "l": (0, -1), "t": (-1, 0), "b": (1, 0)}.items():
+        d = np.full((h, w), 9, np.int16)
+        cur = m.copy()
+        for k in range(1, min(kmax, min(h, w) - 1) + 1):
+            sh = np.zeros_like(m)
+            ys = slice(max(0, -dy * k), h - max(0, dy * k))
+            yd = slice(max(0, dy * k), h - max(0, -dy * k))
+            xs = slice(max(0, -dx * k), w - max(0, dx * k))
+            xd = slice(max(0, dx * k), w - max(0, -dx * k))
+            sh[ys, xs] = m[yd, xd]
+            edge = cur & ~sh
+            d[edge & (d == 9)] = k - 1
+            cur = cur & sh
+        out[name] = d
+    return out
+
+
+# ================================================================ 形状（都返回 bool 掩码，底边 = 落地的那一行）
+# 第二轮（12-02，主会话转来的意见：「岩石像人造的」「纹理像信号故障」）整个重写。做法照河流篇石柱（tools/river_art.py 的
+# pillar_mask / shade_rock）：轮廓是随机游走的边 + 风化缺口（上沿切得深、往下斜着长回来）+ 整根歪、中间弯，左右两边各走各的。
+
+def _limit(arr, step=2.0):
+    """相邻两行的边界最多差 step 像素（不出直角台阶）：上下各扫一遍往回收。step 可以每行一个数。"""
+    a = np.array(arr, float)
+    st = np.broadcast_to(np.asarray(step, float), a.shape)
+    for i in range(1, len(a)):
+        a[i] = np.clip(a[i], a[i - 1] - st[i], a[i - 1] + st[i])
+    for i in range(len(a) - 2, -1, -1):
+        a[i] = np.clip(a[i], a[i + 1] - st[i + 1], a[i + 1] + st[i + 1])
+    return a
+
+
+def _walk(rng, n, step=0.35, amp=1.0):
+    """一维随机游走（两头拉回 0、平滑一下），给边缘的风化起伏用。"""
+    v = np.cumsum(rng.normal(0, step, n))
+    v -= np.linspace(v[0], v[-1], n)
+    v = np.convolve(np.pad(v, 2, mode="edge"), np.ones(5) / 5, mode="valid")
+    return v / max(1e-6, np.abs(v).max()) * amp
+
+
+def _slow(rng, n, amp, p0=20, p1=60):
+    """两条随机周期的正弦叠起来：柱身慢慢地鼓、收（不是一节一节的球）。"""
+    y = np.arange(n)
+    return amp * (0.6 * np.sin(y / rng.uniform(p0, p1) * 2 * np.pi + rng.uniform(0, 6.3))
+                  + 0.4 * np.sin(y / rng.uniform(p0 * 0.5, p1 * 0.5) * 2 * np.pi + rng.uniform(0, 6.3)))
+
+
+def _angular(rng, n, amp, every=(10, 26)):
+    """折线起伏：每隔 10~26 行一个控制点、随机偏 ±amp，中间直线连（岩石断面的分界是一段段斜的直线，不是正弦波浪）。"""
+    xs, x = [0], 0
+    while x < n - 1:
+        x = min(n - 1, x + int(rng.integers(*every)))
+        xs.append(x)
+    return np.interp(np.arange(n), xs, rng.uniform(-amp, amp, len(xs)))
+
+
+def _notches(rng, h, k, depth):
+    """风化缺口：从某一行起切进去 dep 像素，往下 3~14 行斜着长回来（上沿是一道朝下的小檐，下面是朝上的斜面）。"""
+    cut = np.zeros(h)
+    for _ in range(k):
+        y0, ln = int(rng.integers(2, max(3, h - 6))), int(rng.integers(3, 15))
+        dep = rng.uniform(0.8, depth)
+        for j in range(ln):
+            if y0 + j < h:
+                cut[y0 + j] = max(cut[y0 + j], dep * (1 - j / ln) ** 0.7)
+    return cut
+
+
+def _fill(xl, xr, iw, y0=0):
+    h = len(xl)
+    m = np.zeros((h, iw), bool)
+    X = np.arange(iw)[None, :]
+    rows = (X >= np.round(xl)[:, None]) & (X <= np.round(xr)[:, None])
+    m[y0:] = rows[y0:]
+    return m
+
+
+def _grounded(m):
+    """只留和底边连着的像素（8 连通）：崩角、啃缺口以后剩下的孤点、飘着的碎块都扔掉。"""
+    reach = np.zeros_like(m)
+    reach[-1] = m[-1]
+    while True:
+        g = reach.copy()
+        g[1:] |= reach[:-1]
+        g[:-1] |= reach[1:]
+        g[:, 1:] |= g[:, :-1].copy()
+        g[:, :-1] |= g[:, 1:].copy()
+        g &= m
+        if (g == reach).all():
+            return reach
+        reach = g
+
+
+def _scree(m, rng, cx, hw, n):
+    """脚边靠着的几块碎石（小扁圆），压在最底一行上。"""
+    ih, iw = m.shape
+    for _ in range(n):
+        bx = cx + rng.choice([-1, 1]) * (hw + rng.uniform(-3, 5))
+        bw, bh = rng.uniform(1.5, 4.0), rng.uniform(1.2, 3.0)
+        for y in range(ih - 1 - int(bh) - 1, ih):
+            for x in range(int(bx - bw) - 1, int(bx + bw) + 2):
+                if 0 <= x < iw and ((x - bx) / bw) ** 2 + ((y - (ih - 1)) / bh) ** 2 < 1:
+                    m[y, x] = True
+
+
+def hoodoo(w, h, seed, cap=True, lean=None):
+    """孤峰（hoodoo）：细长、不对称的风蚀石柱。整根往一边歪、中间弯一点；柱身慢慢地鼓、收，左右两边的起伏和缺口各走各的；
+    帽岩下面那一截脖子被掏得更细；顶上压一块比柱身宽很多的帽岩（歪着、偏向一边、底面平、边缘被啃过）；
+    脚下摊开成碎石坡，靠着几块碎石。cap=False：没有帽岩，顶上斜着断掉（带锯齿）的石笋。w = 柱身宽。"""
+    rng = np.random.default_rng(seed)
+    pad = 14
+    iw = int(w * 3.0) + 2 * pad
+    yv = np.arange(h)
+    f = yv / max(1, h - 1)
+    lean = rng.uniform(-0.09, 0.09) * h if lean is None else lean
+    bend = rng.uniform(-0.04, 0.04) * h
+    cen = iw / 2 + lean * (1 - f) + bend * np.sin(np.pi * f)
+    capH = max(4, int(min(h * rng.uniform(0.06, 0.1), w * rng.uniform(0.4, 0.6)))) if cap else 0
+    neck_end = capH + max(3, int(h * rng.uniform(0.07, 0.14)))
+    prof = rng.uniform(0.5, 0.62) + 0.34 * f ** 1.6
+    if cap:   # 脖子：帽岩下面一截更细，往下慢慢放开
+        t = np.clip((yv - capH) / max(1, neck_end + 4 - capH), 0, 1)
+        prof = prof * np.where(yv < neck_end + 4, rng.uniform(0.6, 0.75) + (1 - 0.68) * t * t, 1.0)
+    else:     # 石笋：越往上越细
+        prof = prof * np.clip(0.25 + 1.3 * f, 0, 1)
+    sides = []
+    for sgn in (-1, 1):
+        e = _walk(rng, h, amp=0.13) + _slow(rng, h, 0.09)
+        cut = _notches(rng, h, int(rng.integers(2, 6)), 1.0 + w * 0.12)
+        hw = w / 2 * prof * (1 + e) - cut
+        fz = np.clip((f - rng.uniform(0.74, 0.86)) / 0.2, 0, 1)
+        flare = fz ** rng.uniform(1.2, 2.2) * w * rng.uniform(0.3, 0.9)           # 碎石坡：两边坡长、坡度都不一样
+        flare += fz * _walk(rng, h, amp=1.6) + fz * 2.0 * np.exp(-((f - rng.uniform(0.85, 0.97)) / 0.04) ** 2)
+        hw = np.maximum(hw + flare, 0.8)
+        step = np.where(f < 0.8, 2.0, 4.0)
+        sides.append(cen + sgn * _limit(hw, step))
+    m = _fill(sides[0], sides[1], iw, y0=capH // 2 if cap else 0)
+    if cap:
+        rx = w / 2 * rng.uniform(1.25, 1.6)
+        ox = rng.uniform(-0.3, 0.3) * w
+        tilt = rng.uniform(-0.16, 0.16)
+        ccx, ccy = cen[0] + ox, capH * 0.5
+        nz = _walk(rng, iw, amp=0.18)
+        for y in range(0, capH + 3):
+            for x in range(iw):
+                dx = (x - ccx) / rx
+                dy = (y - ccy - tilt * (x - ccx)) / (capH * 0.56)
+                ee = abs(dx) ** 3.0 + (abs(dy) ** 3.0 if dy < 0 else abs(dy) ** 6)   # 扁平的石板，不是球
+                if ee < 1 + nz[x]:
+                    m[y, x] = True
+        # 帽岩边上被啃掉一块（一个角）
+        cols = np.nonzero(m[:capH].any(0))[0]
+        if len(cols) > 6:
+            side = rng.choice([0, 1])
+            x0 = cols[0] if side == 0 else cols[-1]
+            d = int(rng.integers(2, 4))
+            for k in range(d):
+                for j in range(d - k):
+                    xx = x0 + j if side == 0 else x0 - j
+                    yy = k if rng.random() < 0.5 else capH - k
+                    if 0 <= yy < h:
+                        m[yy, xx] = False
+    else:     # 断顶：一刀斜着，带一点锯齿
+        yc = h * rng.uniform(0.02, 0.08)
+        sl = rng.choice([-1, 1]) * rng.uniform(0.3, 0.7)
+        jag = np.cumsum(rng.integers(-1, 2, iw))
+        for x in range(iw):
+            c = yc + sl * (x - cen[0]) + (jag[x] % 3) * 0.6
+            m[:max(0, int(c)), x] = False
+    _scree(m, rng, cen[-1], w / 2 * prof[-1] + w * 0.5, int(rng.integers(2, 5)))
+    return _grounded(m)
+
+
+def mesa(w, h, seed, cap=0.55, talus=0.3):
+    """平顶山：顶是平的，但边缘破碎（几处啃进去 1~3 像素的缺口，两个顶角崩掉一块）；
+    侧面是一层层的岩层台阶：硬层几乎直上直下，软层是斜坡（每行往外 0.5~1.5 像素），左右两边的台阶各走各的；
+    最下面是碎石堆成的、越往下越平的倒石堆，上面鼓着几块大落石。"""
+    rng = np.random.default_rng(seed)
+    iw = w + 10
+    cx = iw / 2 + rng.uniform(-0.04, 0.04) * w
+    top_hw, bot_hw = w * cap / 2, w / 2 - 1
+    tal_n = max(4, int(h * talus))
+    cl_n = h - tal_n
+    sides = []
+    for sgn in (-1, 1):
+        inc = np.zeros(cl_n)
+        y, first = 0, True
+        while y < cl_n:
+            t = int(rng.integers(5, 15))
+            soft = (not first) and rng.random() < 0.5
+            rate = rng.uniform(0.5, 1.4) if soft else rng.uniform(0.0, 0.1)
+            inc[y:y + t] = rate
+            y += t
+            first = False
+        room = (bot_hw - top_hw) * 0.55
+        if inc.sum() > room:
+            inc *= room / inc.sum()
+        hw_c = top_hw + np.cumsum(inc) - inc[0]
+        ft = (np.arange(tal_n) + 1) / tal_n
+        ti = 0.35 + 2.6 * ft ** 2.2
+        hw_t = hw_c[-1] + np.cumsum(ti) / ti.sum() * (bot_hw - hw_c[-1])
+        hw = np.r_[hw_c, hw_t]
+        hw += _walk(rng, h, amp=0.9)
+        hw -= np.r_[_notches(rng, cl_n, int(rng.integers(1, 4)), 2.5), np.zeros(tal_n)]
+        for _ in range(int(rng.integers(1, 4))):   # 倒石堆上鼓着的大落石
+            yb = int(cl_n + rng.uniform(0.15, 0.85) * tal_n)
+            r = rng.uniform(1.5, 3.5)
+            hw += r * np.exp(-((np.arange(h) - yb) / rng.uniform(2, 4)) ** 2)
+        step = np.r_[np.full(cl_n, 2.0), 2.0 + 4.0 * ft ** 2]
+        sides.append(cx + sgn * _limit(np.maximum(hw, 1), step))
+    m = _fill(sides[0], sides[1], iw)
+    # 顶边：几处啃进去的缺口（两边斜着收，不是方的）+ 两个顶角崩掉
+    top = np.nonzero(m[0])[0]
+    if len(top) > 16:
+        for _ in range(int(rng.integers(2, 5))):
+            x0 = int(rng.integers(top[0] + 3, top[-1] - 4))
+            wd, dp = int(rng.integers(4, 14)), int(rng.integers(1, 5))
+            for d in range(dp):
+                m[d, x0 + d:x0 + wd - d] = False
+        if rng.random() < 0.7 and h > 30:   # 一个顶角塌掉一大块：往下 3~7 行、斜着收
+            right = rng.random() < 0.5
+            dd, ww = int(rng.integers(3, 8)), int(rng.integers(5, 12))
+            for k in range(dd):
+                span = ww - k // 2
+                if right:
+                    m[k, top[-1] - span:top[-1] + 1] = False
+                else:
+                    m[k, top[0]:top[0] + span] = False
+        for x0, s in ((top[0], 1), (top[-1], -1)):
+            d = int(rng.integers(2, 5))
+            for k in range(d):
+                for j in range(d - k):
+                    m[k, x0 + s * j] = False
+    return _grounded(m)
+
+
+def arch(w, h, seed):
+    """风蚀拱门：一道砂岩鳍（两头是台阶状的崖和倒石堆，见 mesa），中间被风掏出一个不规则的洞：
+    洞顶不是正圆（一边高一边低、边上有随机起伏），两条腿粗细不一样，洞口内沿有几处缺口。洞里透出后面的层。"""
+    rng = np.random.default_rng(seed)
+    m = mesa(w, h, seed + 1, cap=0.82, talus=0.16)
+    ih, iw = m.shape
+    # 顶：一头高一头低（斜 4~10 像素），中间几处被风啃低
+    cols = np.nonzero(m.any(0))[0]
+    drop = rng.uniform(4, 10) * rng.choice([-1, 1])
+    tl = np.clip((np.arange(iw) - cols[0]) / max(1, cols[-1] - cols[0]), 0, 1)
+    ty = np.round(np.maximum(0, drop * tl if drop > 0 else -drop * (1 - tl)) + np.abs(_walk(rng, iw, amp=2.0))).astype(int)
+    for x in range(iw):
+        m[:ty[x], x] = False
+    hx = iw / 2 + rng.uniform(-0.1, 0.1) * w
+    r = w * rng.uniform(0.27, 0.33)
+    top = h * rng.uniform(0.3, 0.4)
+    skew = rng.uniform(-0.35, 0.35)            # 洞顶歪向一边
+    edge = _walk(rng, iw, amp=1.8)
+    for x in range(iw):
+        u = (x - hx) / r
+        if abs(u) >= 1:
+            continue
+        uu = u * (1 + skew * np.sign(u))
+        uu = np.clip(uu, -0.999, 0.999)
+        yh = (h - 1) - (h - 1 - top) * (1 - abs(uu) ** 2.2) ** 0.55 + edge[x]
+        m[int(np.ceil(yh)):, x] = False
+    return _grounded(m)
+
+
+def poly_mask(pts, h, w):
+    """多边形填充（偶奇规则，按像素中心）。"""
+    m = np.zeros((h, w), bool)
+    pts = np.asarray(pts, float)
+    n = len(pts)
+    for y in range(h):
+        yc = y + 0.5
+        xs_ = []
+        for i in range(n):
+            (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % n]
+            if (y0 <= yc < y1) or (y1 <= yc < y0):
+                xs_.append(x0 + (yc - y0) / (y1 - y0) * (x1 - x0))
+        xs_.sort()
+        for a, b in zip(xs_[::2], xs_[1::2]):
+            x0, x1 = max(0, int(np.ceil(a - 0.5))), min(w, int(np.floor(b - 0.5)) + 1)
+            if x1 > x0:
+                m[y, x0:x1] = True
+    return m
+
+
+def block(w, h, seed):
+    """一块有棱角的石块（平衡石顶上那块）：不规则的六七边形，歪着，底边窄（只有中间一截压在柱顶上），角上崩掉几格。
+    以前用的是圆石，压在细柱上像蘑菇。"""
+    rng = np.random.default_rng(seed)
+    j = lambda a: a + rng.uniform(-1.5, 1.5)
+    pts = [(j(w * 0.06), j(h * 0.3)), (j(w * 0.4), j(0)), (j(w * 0.8), j(h * 0.08)), (w - 0.5, j(h * 0.45)),
+           (j(w * 0.78), h - 0.5), (j(w * 0.6), h - 0.5), (j(w * 0.38), h - 0.5), (0, j(h * 0.62))]
+    return poly_mask(pts, h, w)
+
+
+def boulder(w, h, seed):
+    """一块落石：上面圆、下面平（压在地上），轮廓被啃过（不是光滑的椭圆）。"""
+    rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:h, 0:w].astype(float)
+    cx, cy = (w - 1) / 2 + rng.uniform(-1, 1), h - 1
+    ang = np.arctan2(yy - cy, xx - cx)
+    edge = 1 + 0.08 * np.sin(ang * rng.integers(3, 6) + rng.uniform(0, 6)) + 0.05 * np.sin(ang * 9 + rng.uniform(0, 6))
+    e = np.abs((xx - cx) / (w / 2)) ** 2.3 + np.abs((yy - cy) / h) ** 2.0
+    return e < edge
+
+
+# ================================================================ 给石头上色
+
+WALL_T = np.array([3.0, 2.0, 3.0, 2.0, 2.0, 1.0, 1.0])   # 墙从左往右每块竖面的档（受光带之后）
+LIGHT = (-1.0, -0.32)    # 光的方向（往哪儿走能碰到光）：左边、稍微偏上（太阳刚落到左边地平线下）
+
+
+def _self_shadow(m, kmax=18):
+    """自己的影子：从每个像素往光的方向走，先出了石头、又撞回石头 = 被挡住（帽岩下的脖子、缺口里、台阶下）。
+    返回 0 = 不在影子里，1 = 近处的影子（挡它的东西离得近，暗），2 = 远一点的影子（淡一点）。"""
+    ih, iw = m.shape
+    out = np.zeros((ih, iw), bool)
+    res = np.zeros((ih, iw), np.int8)
+    done = ~m
+    for k in range(1, kmax + 1):
+        dy, dx = int(round(-LIGHT[1] * k)), k
+        q = np.zeros((ih, iw), bool)        # q[y, x] = m[y - dy, x - dx]
+        valid = np.zeros((ih, iw), bool)
+        if dy < ih and dx < iw:
+            q[dy:, dx:] = m[:ih - dy, :iw - dx]
+            valid[dy:, dx:] = True
+        hit = valid & q & out & ~done
+        res[hit] = 1 if k < 10 else 2
+        done |= hit | ~valid
+        out |= valid & ~q
+    return res
+
+
+def shade(m, seed, pal: Pal, form="column", detail=2, light=1.0, ground=None, strata=True):
+    """按形状上色，返回 RGBA。光从左边低处来（余晖），顶面接天光。只分几块大的面，平涂、干净（照河流篇石柱）：
+      柱（form="column"，孤峰、拱门、落石）：每一行每一段石头按 u（左沿 0 → 右沿 1）切三个竖面——受光面、中间、背光面，
+          面的分界是一段段斜的折线（不是逐行随机，不会出横向拖影；也不是正弦波浪）；左沿最外一格最亮、右沿一格最暗。
+      墙（form="wall"，平顶山、石壁）：左沿 2~5 像素受光，往右几块大的竖面一档档暗下去。
+      都有：朝上的面（台阶顶、帽岩顶、缺口下的斜面）亮；自己的影子（帽岩压着脖子、台阶下）落进最暗；
+      岩层：几条宽窄不一、略带弧度的层线（层线是一段一段的，不横贯全宽），层和层之间只差一点颜色（换一条略偏的色阶）；
+      竖向裂缝（缝暗两档、右唇接光亮一档）、风化凹坑（1~2 格暗，右边一格亮）；贴地压暗。
+    detail 0 = 只有面（最远层）；1 = 加岩层；2 = 再加裂缝和凹坑。"""
+    rng = np.random.default_rng(seed)
+    ih, iw = m.shape
+    n = 8
+    T = np.zeros((ih, iw))
+    U = np.zeros((ih, iw))
+    yv = np.arange(ih)
+    f1 = 0.30 + _angular(rng, ih, 0.08, (6, 16))
+    f2 = 0.62 + _angular(rng, ih, 0.08, (6, 16))
+    lw = 3.5 + _angular(rng, ih, 1.6, (8, 20))
+    # 墙：几块大的竖面（分界是一段段斜的折线），一明一暗地往右暗下去
+    nb = len(WALL_T) - 1
+    base_b = np.sort(rng.uniform(0.12, 0.9, nb))
+    wb = np.stack([np.clip(base_b[j] + _angular(rng, ih, 0.05, (12, 30)), 0, 1) for j in range(nb)], 1)
+    wb = np.sort(wb, 1)
+    gcols = np.nonzero(m.any(0))[0]
+    gx0, gx1 = (gcols[0], gcols[-1]) if len(gcols) else (0, iw - 1)
+    for y in range(ih):
+        row = m[y]
+        if not row.any():
+            continue
+        d = np.diff(np.r_[0, row.astype(int), 0])
+        for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0] - 1):
+            xs = np.arange(a, b + 1)
+            u = (xs - a) / max(1, b - a)
+            U[y, a:b + 1] = u
+            wide = b - a >= 4
+            if form == "column" or b - a < 12:
+                t = np.where(u < f1[y], 5.0, np.where(u < f2[y], 3.0, 1.5))
+            else:
+                ug = (xs - gx0) / max(1, gx1 - gx0)      # 按整块墙的横坐标切（不按这一段的宽：台阶那一行宽度一跳，分界会跟着跳成方块）
+                k = np.searchsorted(wb[y], ug)
+                t = np.where(xs - a < lw[y], 5.0, WALL_T[np.minimum(k, len(WALL_T) - 1)])
+            if wide:
+                t[0] = 6.0
+                t[-1] = 0.8
+            else:
+                t = np.where(xs == a, 5.0, 2.0)
+            T[y, a:b + 1] = t
+    up = m.copy()
+    up[1:] &= ~m[:-1]
+    T = np.where(up, np.where(U < 0.55, 6.0, 4.0), T)
+    # 斜面（往下变宽的那几行边上）也朝上：缺口下面、软层的坡
+    up2 = m.copy()
+    up2[1:] &= ~(m[:-1] & np.roll(m[:-1], 1, 1) & np.roll(m[:-1], -1, 1))
+    T = np.where(up2 & ~up & (U < 0.5), np.maximum(T, 5.0), T)
+    if light < 1:
+        T = np.where(T > 3, 3 + (T - 3) * light, T)
+    sh = _self_shadow(m)
+    T = np.where(sh == 1, np.minimum(T, 1.0), np.where(sh == 2, np.minimum(T, 2.0), T))
+    sid = np.zeros((ih, iw), int)
+    if detail >= 1 and strata and ih >= 16:
+        rows = np.nonzero(m.any(1))[0]
+        k = int(np.clip(ih / rng.uniform(14, 24), 2, 8))
+        ys = np.sort(rng.uniform(rows[0] + 4, rows[-1] - 5, k))
+        cols = np.nonzero(m.any(0))[0]
+        xm, half = (cols[0] + cols[-1]) / 2, max(4, (cols[-1] - cols[0]) / 2)
+        X = np.arange(iw)
+        for y0 in ys:
+            sag = rng.uniform(-3.0, 3.0)
+            line = np.round(y0 + sag * ((X - xm) / half) ** 2 + _walk(rng, iw, amp=0.8)).astype(int)
+            sid += (np.arange(ih)[:, None] > line[None, :])
+            # 层线：一段一段的（从一边伸进去 35%~90%，中间偶尔断一下），比周围暗一档；线下一行在受光处亮一档（岩檐）
+            span = int((cols[-1] - cols[0]) * rng.uniform(0.35, 0.9))
+            from_left = rng.random() < 0.6
+            xa = cols[0] if from_left else cols[-1] - span
+            gap = vnoise(1, iw, 6, rng)[0]
+            for x in range(xa, xa + span):
+                yy = line[x]
+                if 0 <= yy < ih and m[yy, x] and gap[x] > 0.25:
+                    T[yy, x] = min(T[yy, x], T[yy, x] - 1)
+                    if yy + 1 < ih and m[yy + 1, x] and U[yy + 1, x] < 0.5 and T[yy + 1, x] >= 3:
+                        T[yy + 1, x] += 1
+    if detail >= 2:
+        _cracks2(T, m, rng, max(1, int(m.sum() / 7000)))
+        pts = np.argwhere(m)
+        for _ in range(int(len(pts) / 1800)):      # 风化凹坑：2~4 格宽、1~2 格高的扁坑，坑顶最暗，坑底右边一格接光
+            y, x = pts[int(rng.integers(0, len(pts)))]
+            pw, ph = int(rng.integers(2, 5)), int(rng.integers(1, 3))
+            if not (2 <= x and x + pw + 1 < iw and y + ph + 1 < ih and m[y - 1:y + ph + 2, x - 1:x + pw + 2].all()):
+                continue
+            for dy in range(ph):
+                for dx in range(pw):
+                    T[y + dy, x + dx] = 0 if dy == 0 else min(T[y + dy, x + dx], 1)
+            T[y + ph, x + pw - 1] += 1
+    if ground is not None:
+        dist = ground - np.arange(ih)[:, None]
+        T -= np.where(dist < 2, 1.5, np.where(dist < 6, 0.8, 0.0))
+    idx = np.clip(np.round(T), 0, n - 1).astype(int)
+    sid = np.clip(sid, 0, None) % len(pal.strata)
+    img = np.zeros((ih, iw, 4), np.uint8)
+    for s in range(len(pal.strata)):
+        rk = np.array(pal.strata[s], np.uint8)
+        mm = m & (sid == s)
+        img[mm, :3] = rk[idx[mm]]
+    img[m, 3] = 255
+    # 受光的左沿最外一格、上半截：锈红亮边（被岩层和影子打断，不是一圈描边）
+    if light >= 0.7:
+        rim = m & (idx >= 6) & (np.arange(ih)[:, None] < ih * 0.7) & (U < 0.2)
+        img[rim, :3] = pal.rim
+    return img
+
+
+def _cracks2(T, m, rng, k):
+    """竖向裂缝：从上半截某处往下爬 15%~45% 高，偶尔往旁边错一格（错的那一行补一格，上下两段边相邻）；
+    缝暗两档，缝右边一格（朝左、接光的缝壁）亮一档。"""
+    ih, iw = m.shape
+    pts = np.argwhere(m)
+    for _ in range(k):
+        y, x = pts[int(rng.integers(0, max(1, len(pts) // 2)))]
+        ln = int(rng.uniform(0.15, 0.45) * ih)
+        for j in range(ln):
+            nx = x + (rng.choice([-1, 1]) if rng.random() < 0.25 else 0)
+            y += 1
+            if not (0 <= y < ih and 1 <= nx < iw - 1) or not (m[y, nx] and m[y, nx - 1] and m[y, nx + 1]):
+                break
+            if nx != x:
+                T[y - 1, nx] = max(0, T[y - 1, nx] - 2)
+            x = nx
+            T[y, x] = max(0, T[y, x] - 2)
+            if T[y, x + 1] < 6 and rng.random() < 0.7:
+                T[y, x + 1] += 1
+
+
+# ================================================================ 图层
+
+class Layer:
+    """一层图：RGBA 数组，贴东西时左右绕回（无缝）。"""
+
+    def __init__(self, w=W, h=H):
+        self.a = np.zeros((h, w, 4), np.uint8)
+
+    def paste(self, img, x, y, wrap=True):
+        h, w = img.shape[:2]
+        H_, W_ = self.a.shape[:2]
+        xs = [x - W_, x, x + W_] if wrap else [x]
+        for px in xs:
+            x0, y0 = max(0, px), max(0, y)
+            x1, y1 = min(W_, px + w), min(H_, y + h)
+            if x0 >= x1 or y0 >= y1:
+                continue
+            src = img[y0 - y:y1 - y, x0 - px:x1 - px]
+            mm = src[..., 3] > 0
+            self.a[y0:y1, x0:x1][mm] = src[mm]
+
+    def save(self, name):
+        Image.fromarray(self.a).save(OUT / f"{name}.png")
+
+
+def place(lay, img, x, base):
+    """把一块东西的底边中点放在 (x, base)。"""
+    lay.paste(img, int(round(x - img.shape[1] / 2)), int(base) - img.shape[0] + 1)
+
+
+def aerial(lay, pal: Pal, t_of_y, steps=6):
+    """远层往「同一高度的背景色」褪 t(y)，t 量化成 steps 档（颜色数不炸）。像素仍然全不透明。"""
+    a = lay.a
+    mm = a[..., 3] > 0
+    ys = np.nonzero(mm.any(1))[0]
+    for y in ys:
+        t = round(float(np.clip(t_of_y(y), 0, 1)) * steps) / steps
+        if t <= 0:
+            continue
+        row = mm[y]
+        bg = lab_of(np.array(pal.bg(y), np.uint8))
+        lab = lab_of(a[y, row, :3])
+        a[y, row, :3] = oklab_to_srgb(lab + (bg - lab) * t)
+
+
+# ================================================================ 天
+
+def sky(pal: Pal, detail=2):
+    """天：从上往下梅子紫 → 地平线压暗的余烬。按行分档（档边按横向的平滑噪声起伏，交界只零星几个 1 像素），
+    左边地平线下的太阳刚落：左下一团更亮的余晖，同样分档；几缕被余晖从下面照着的薄云；上面几颗很暗的星。"""
+    rng = np.random.default_rng(1)
+    lay = Layer(480, H)
+    LCH = np.array([pal.sky_at(y) for y in range(H)])
+    gL, gh = pal.p["glow"]
+    X = np.arange(480)[None, :]
+    Y = np.arange(H)[:, None]
+    # 余晖：以屏幕左下 (−40, 176) 为心的扁椭圆，往外衰减
+    g = np.exp(-(((X + 40) / 300.0) ** 2 + ((Y - 176) / 48.0) ** 2))
+    L = LCH[:, 0][:, None] + gL * g
+    C = LCH[:, 1][:, None] + 0.012 * g
+    hh = LCH[:, 2][:, None] + ((gh - LCH[:, 2][:, None] + 180) % 360 - 180) * 0.5 * g
+    # 分档：L 量化成 0.011 一档，档边按平滑噪声起伏 + 极少的 1 像素交错
+    wob = vnoise2(H, 480, 6, 40, rng) - 0.5
+    spk = rng.random((H, 480))
+    step = 0.0105
+    qv = L / step + wob * 0.9 + np.where(spk > 0.985, 0.5, 0) * (detail >= 1)
+    Lq = np.floor(qv + 0.5) * step
+    # 色相、色度跟着档走（同一档同一个颜色）
+    cache = {}
+    out = np.zeros((H, 480, 3), np.uint8)
+    for y in range(H):
+        for x in range(480):
+            k = (round(Lq[y, x], 4), round(float(C[y, x]) * 200) / 200, round(float(hh[y, x]) / 4) * 4)
+            if k not in cache:
+                cache[k] = lch(k[0], k[1], k[2])
+            out[y, x] = cache[k]
+    lay.a[..., :3] = out
+    lay.a[..., 3] = 255
+    if detail >= 1:
+        _sky_clouds(lay, pal, rng)
+        _stars(lay, pal, rng)
+    return lay
+
+
+def _sky_clouds(lay, pal, rng):
+    """几条扁长的云带（高处的层积云）：几个扁椭圆叠成一条，本体比天暗一点、偏紫；下沿被地平线下的太阳从下面照着，
+    一到两行锈红的亮边，越靠左（离太阳近）越亮、越往右越淡到没有；上沿一行吃一点天光。最亮也不超过远山的受光边。"""
+    a = lay.a
+    for ci, (cx, cy, ln, th) in enumerate(((96, 128, 190, 7), (300, 104, 170, 6), (430, 140, 120, 4),
+                                           (210, 66, 140, 5), (40, 84, 90, 4))):
+        m = np.zeros((H, 480), bool)
+        Y, X = np.ogrid[:H, :480]
+        for j in range(int(rng.integers(4, 8))):
+            ex = cx + rng.uniform(-0.42, 0.42) * ln
+            ey = cy + rng.uniform(-0.3, 0.3) * th
+            rx = ln * rng.uniform(0.14, 0.3)
+            ry = th * rng.uniform(0.35, 0.7)
+            m |= ((X - ex) / rx) ** 2 + ((Y - ey) / ry) ** 2 <= 1
+        e = edges(m, 3)
+        ys, xs = np.nonzero(m)
+        for y, x in zip(ys, xs):
+            L, C, h = pal.sky_at(y)
+            near = float(np.clip(1 - x / 420, 0, 1))
+            if e["b"][y, x] == 0 and near > 0.12:
+                col = lch(L + 0.016 + 0.05 * near, C + 0.01 + 0.014 * near, h + 10 + 12 * near)
+            elif e["b"][y, x] == 1 and near > 0.45:
+                col = lch(L + 0.012 * near, C + 0.006, h + 8)
+            elif e["t"][y, x] == 0:
+                col = lch(L - 0.004, C, h - 4)
+            else:
+                col = lch(L - 0.026, C + 0.003, h - 12)
+            a[y, x, :3] = col
+
+
+def _stars(lay, pal, rng):
+    """很暗、很少的星：只在上面 90 行，大多 1 像素、比天亮一点点；三四颗亮一点的带一圈更暗的十字。"""
+    a = lay.a
+    for i in range(46):
+        x, y = int(rng.integers(2, 478)), int(rng.integers(2, 92))
+        L, C, h = pal.sky_at(y)
+        a[y, x, :3] = lch(L + rng.uniform(0.05, 0.11), 0.02, 300)
+    for i in range(4):
+        x, y = int(rng.integers(20, 460)), int(rng.integers(6, 70))
+        L, C, h = pal.sky_at(y)
+        a[y, x, :3] = lch(L + 0.2, 0.02, 290)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            a[y + dy, x + dx, :3] = lch(L + 0.06, 0.025, 300)
+
+
+# ================================================================ 各层
+
+def plain(lay, pal: Pal, top, seed, amp=1.6, tones=(3, 2, 1)):
+    """一层的地平面：从 top（随 x 轻轻起伏）往下填满这层还空着的地方。最上面一行吃天光亮一档，往下暗。
+    远层的山脚都插进它里面，不悬空，也不透出下面的天。"""
+    rng = np.random.default_rng(seed)
+    ty = np.round(top + smooth1d(W, rng, 140, amp)).astype(int)
+    rk = pal.rock
+    for x in range(W):
+        for y in range(ty[x], H):
+            if lay.a[y, x, 3]:
+                continue
+            d = y - ty[x]
+            k = tones[0] if d == 0 else (tones[1] if d < 4 else tones[2])
+            lay.a[y, x] = tuple(rk[k]) + (255,)
+    return ty
+
+
+def tint(lay, target, t_of_y, steps=6):
+    """把一层的像素往 target 色推 t(y)（t 量化成 steps 档）。用来做贴地的冷暗（晨身后）和远山脚下的沙尘带。"""
+    a = lay.a
+    mm = a[..., 3] > 0
+    tg = lab_of(np.array(target, np.uint8))
+    for y in np.nonzero(mm.any(1))[0]:
+        t = round(float(np.clip(t_of_y(y), 0, 1)) * steps) / steps
+        if t <= 0:
+            continue
+        row = mm[y]
+        lab = lab_of(a[y, row, :3])
+        a[y, row, :3] = oklab_to_srgb(lab + (tg - lab) * t)
+
+
+def ramp01(y, y0, y1):
+    return float(np.clip((y - y0) / max(1, y1 - y0), 0, 1))
+
+
+def ridge(pal: Pal, detail=2):
+    """最远：一整条平顶山的天际线（方山连成片，缺口落到地平面上），几乎褪进天色。"""
+    lay = Layer()
+    for i, (x, w, h, cap) in enumerate(((60, 230, 50, 0.62), (300, 170, 38, 0.5), (470, 120, 30, 0.42),
+                                        (640, 250, 56, 0.66), (860, 200, 44, 0.55))):
+        m = mesa(w, h, 100 + i, cap=cap, talus=0.4)
+        place(lay, shade(m, 100 + i, pal, form="wall", detail=0, light=0.5), x, 199)
+    plain(lay, pal, 196, 109, amp=1.0, tones=(2, 1, 1))
+    aerial(lay, pal, lambda y: 0.72 + 0.16 * ramp01(y, 170, 200), steps=8)
+    return lay
+
+
+def distant(pal: Pal, detail=2):
+    """第二远（第二轮加的）：一排更远的残丘和方山，比 far 小、褪得多，夹在天际线和远景之间，把纵深拉开。
+    山脚压一条很淡的沙尘（偏冷的紫灰，不是暖光：它正好在晨的身高上）。"""
+    lay = Layer()
+    for i, (x, w, h, cap) in enumerate(((150, 90, 46, 0.6), (240, 40, 34, 0.7), (420, 140, 40, 0.55),
+                                        (700, 70, 54, 0.62), (760, 34, 30, 0.7), (900, 110, 38, 0.5))):
+        m = mesa(w, h, 150 + i, cap=cap, talus=0.35)
+        place(lay, shade(m, 150 + i, pal, form="wall", detail=0, light=0.6), x, 193)
+    plain(lay, pal, 190, 159, amp=1.2, tones=(2, 1, 1))     # 地平线压到 190：下面那截暖的余晖不露在晨身后
+    aerial(lay, pal, lambda y: 0.58 + 0.14 * ramp01(y, 160, 200), steps=8)
+    tint(lay, pal.dust, lambda y: 0.5 * ramp01(y, 176, 194), steps=4)
+    return lay
+
+
+def far(pal: Pal, detail=2):
+    """远景：几座方山和孤立的残丘（butte）。台阶状的侧面、碎掉的顶边、岩层线都看得出（detail 1），3~5 档；
+    山脚埋进一条淡淡的沙尘带里（和后面一层分开）。冷青色光点只在这一层：三处很暗的点，是整屏唯一的一点互补色。"""
+    lay = Layer()
+    items = ((90, 176, 88, 0.52), (330, 62, 76, 0.62), (402, 36, 46, 0.7),
+             (585, 226, 74, 0.58), (800, 56, 100, 0.6), (852, 32, 62, 0.66))
+    for i, (x, w, h, cap) in enumerate(items):
+        m = mesa(w, h, 200 + i, cap=cap, talus=0.32)
+        place(lay, shade(m, 200 + i, pal, form="wall", detail=1, light=0.8), x, 209)
+    plain(lay, pal, 205, 209, amp=1.4, tones=(2, 1, 1))
+    aerial(lay, pal, lambda y: 0.4 + 0.22 * ramp01(y, 150, 205), steps=7)
+    tint(lay, pal.dust, lambda y: 0.55 * ramp01(y, 186, 207), steps=5)
+    if detail >= 1:
+        for (x, y, big) in ((306, 190, 0), (614, 172, 1), (868, 198, 0)):
+            lay.a[y, x, :3] = pal.cyan
+            lay.a[y, x + 1, :3] = pal.cyan_dim
+            if big:
+                lay.a[y + 1, x, :3] = pal.cyan_dim
+                lay.a[y + 9, x + 12, :3] = pal.cyan_dim
+    return lay
+
+
+def midfar(pal: Pal, detail=2):
+    """中远景：成丛的孤峰（高矮、粗细、歪的方向都不一样，不等距）、一座大拱门（洞里透出后面的远山和天）。两段空的。
+    贴地那一截往冷暗推（晨身后）。"""
+    lay = Layer()
+    base = 216
+    am = arch(150, 112, 301)
+    place(lay, shade(am, 301, pal, form="column", detail=2, ground=am.shape[0] - 1), 300, base)
+    groups = ((40, 13, 78, True), (68, 9, 50, False), (94, 8, 42, True),
+              (520, 16, 100, True), (554, 7, 36, False),
+              (690, 10, 60, True), (718, 14, 88, True), (748, 8, 46, False), (772, 6, 30, True))
+    for i, (x, w, h, cap) in enumerate(groups):
+        m = hoodoo(w, h, 310 + i, cap=cap)
+        place(lay, shade(m, 310 + i, pal, form="column", detail=2, ground=h - 1), x, base)
+    plain(lay, pal, 212, 339, amp=1.5, tones=(2, 1, 0))
+    aerial(lay, pal, lambda y: 0.2 + 0.18 * ramp01(y, 150, 212), steps=6)
+    tint(lay, pal.cool, lambda y: 0.68 * ramp01(y, 160, 212), steps=6)
+    return lay
+
+
+def back_floor(lay, pal: Pal, top, seed):
+    """中景的谷底（晨身后那一片地）：几道缓的沙丘起伏、散着的碎石和落石，全是冷暗的紫褐，只有沙丘顶一行吃一点天光。
+    它把主层地面和远景之间接起来：不是一条硬线切开。"""
+    rng = np.random.default_rng(seed)
+    X = np.arange(W)
+    ty = np.round(top + 3.0 * np.sin(2 * np.pi * 3 * X / W + 1.1) + 1.6 * np.sin(2 * np.pi * 7 * X / W + 0.4)
+                  + smooth1d(W, rng, 40, 0.8)).astype(int)
+    fl = pal.floor
+    for x in range(W):
+        for y in range(ty[x], H):
+            if lay.a[y, x, 3]:
+                continue
+            d = y - ty[x]
+            k = 3 if d == 0 else (2 if d < 3 else (1 if d < 9 else 0))
+            lay.a[y, x] = tuple(fl[k]) + (255,)
+    # 碎石：成堆（不是匀匀撒），小扁圆，左上一格亮
+    for cx in (130, 300, 470, 610, 790, 900):
+        for _ in range(int(rng.integers(2, 6))):
+            x = int(cx + rng.normal(0, 10)) % W
+            bw, bh = int(rng.integers(2, 6)), int(rng.integers(1, 4))
+            g = ty[x]
+            for yy in range(g - bh, g + 1):
+                for xx in range(x - bw, x + bw + 1):
+                    if ((xx - x) / (bw + .5)) ** 2 + ((yy - g) / (bh + .5)) ** 2 <= 1:
+                        k = 3 if (yy == g - bh and xx <= x) else (1 if xx > x + bw * 0.4 else 2)
+                        lay.a[yy, xx % W] = tuple(fl[k]) + (255,)
+    for x, sz, sd in ((210, 12, 11), (560, 9, 12), (860, 14, 13)):
+        img = dead_shrub(sz, sd, pal, cool=True)
+        place(lay, img, x, ty[x % W])
+    return ty
+
+
+def mid(pal: Pal, detail=2):
+    """中景：左边一大段峡谷石壁（两级台阶的天际线、台阶状的岩层、碎石坡）、一对孤峰、一块平衡石、一道低矮的岩坎，
+    脚下是 back_floor 的谷底。贴地那一截（晨身后）往冷暗推。"""
+    lay = Layer()
+    base = 224
+    wall = np.zeros((176, 220), bool)
+    hi_m = mesa(140, 176, 401, cap=0.5, talus=0.26)
+    lo_m = mesa(130, 116, 402, cap=0.58, talus=0.34)
+    wall[:, :hi_m.shape[1]] |= hi_m
+    wall[176 - 116:, 220 - lo_m.shape[1]:] |= lo_m[:, :]
+    place(lay, shade(wall, 401, pal, form="wall", detail=2, ground=175), 98, base)
+    for i, (x, w, h, cap) in enumerate(((364, 20, 124, True), (402, 12, 82, False))):
+        m = hoodoo(w, h, 410 + i, cap=cap)
+        place(lay, shade(m, 410 + i, pal, form="column", detail=2, ground=h - 1), x, base)
+    ped = hoodoo(11, 64, 420, cap=False, lean=2)
+    ped[:4] = False
+    place(lay, shade(ped, 420, pal, form="column", detail=2, ground=63), 655, base)
+    bd = block(32, 16, 421)
+    pcols = np.nonzero(ped[4])[0]
+    place(lay, shade(bd, 421, pal, form="column", detail=2, strata=False), 655 - ped.shape[1] // 2 + int(pcols.mean()) + 1,
+          base - 64 + 4 + 2)
+    ledge = mesa(130, 30, 430, cap=0.74, talus=0.4)
+    place(lay, shade(ledge, 430, pal, form="wall", detail=2, ground=29), 835, base)
+    aerial(lay, pal, lambda y: 0.06 + 0.1 * ramp01(y, 150, 214), steps=4)
+    tint(lay, pal.cool, lambda y: 0.72 * ramp01(y, 164, 220), steps=6)
+    back_floor(lay, pal, 214, 440)     # 谷底本身就是冷暗色，最后画（不再被压一遍，沙丘顶那一行才看得出）
+    return lay
+
+
+DIP_X, DIP_HW, DIP_D = 560.0, 120.0, 5.0     # 干河床：中心、半宽、比两边低多少（和 canyon_test.gd 一样）
+
+
+def dip(x):
+    """干河床那一段的深浅 0..1（余弦，两头平滑接回沙地）。x 可以是数组，左右绕回。"""
+    d = np.abs(((np.asarray(x, float) - DIP_X + W / 2) % W) - W / 2)
+    return np.where(d < DIP_HW, 0.5 * (1 + np.cos(np.pi * d / DIP_HW)), 0.0)
+
+
+def ground_y(x):
+    """主层地面高度，左右无缝（整数周期）。和 scripts/canyon_test.gd 的 ground_y 一样（改一边要改另一边）。
+    第二轮加了一段往下凹的干河床（DIP_*）：晨走进去再走出来。"""
+    return (GROUND + 1.5 * np.sin(2 * np.pi * x * 2 / W) + 1.0 * np.sin(2 * np.pi * x * 3 / W + 2.0)
+            + DIP_D * dip(x))
+
+
+def main_layer(pal: Pal, detail=2):
+    """主层：谷底。晨走的那一行是被余晖照着的沙面（最上一行亮，读得出能踩）；中间一段往下凹的干河床，
+    河床面是晒裂的泥片（大小不一的泥片，裂口是 V 形，有的泥片边往上翘一点），河床里散着卵石；
+    沙面下面是岸的剖面：几条略带弧度、颜色只差一点的沉积层，嵌着卵石；再往下是暗的河床底。
+    地面上：几堆碎石、几块落石、几丛枯灌木，都放在晨走的那一条前后，不挡路中间。"""
+    lay = Layer()
+    rng = np.random.default_rng(5)
+    xs = np.arange(W)
+    gy = np.round(ground_y(xs)).astype(int)
+    dp = dip(xs)
+    sand, soil, mud = pal.sand, pal.soil, pal.mud
+    lines = [np.round(off + smooth1d(W, rng, 90, a)).astype(int) for off, a in ((5, 1.4), (10, 2.0), (16, 2.2), (24, 2.6))]
+    lit = vnoise(1, W, 9, rng, wrap=True)[0]
+    edge_n = vnoise(1, W, 5, rng, wrap=True)[0]
+    for x in range(W):
+        g = gy[x]
+        bed = dp[x] > 0.3 + 0.25 * edge_n[x]          # 泥壳的边不齐：和沙地犬牙交错地接上
+        for y in range(g, H):
+            d = y - g
+            if bed and d < 4:
+                col = mud[(3, 2, 2, 1)[d]]
+            elif d == 0:
+                col = sand[3 if lit[x] > 0.3 else 2]
+            elif d < 3:
+                col = sand[2 if d == 1 else 1]
+            else:
+                s_ = sum(d >= ln[x] for ln in lines)        # 第几层沉积
+                col = soil[(3, 2, 3, 2, 1)[s_] if d < 30 else 0]
+                if any(d == ln[x] for ln in lines) and lit[(x * 7) % W] > 0.35:
+                    col = soil[max(0, (3, 2, 3, 2, 1)[s_] - 1)]
+            lay.a[y, x] = tuple(col) + (255,)
+    if detail >= 2:
+        _mud_plates(lay, pal, gy, dp, rng)
+        _bank_cobbles(lay, pal, gy, dp, rng)
+
+    def on_ground(img, x, sink=1):
+        place(lay, img, x, int(gy[int(x) % W]) + sink - 1)
+
+    for x, (w, h), sd in ((128, (30, 17), 1), (152, (11, 7), 6), (770, (22, 13), 4), (935, (10, 6), 5)):
+        bm = boulder(w, h, 500 + sd)
+        on_ground(shade(bm, 500 + sd, pal, form="column", detail=2, strata=False, ground=h - 1), x, 2)
+    for x, sz, sd in ((250, 18, 1), (690, 13, 2), (880, 22, 3), (448, 10, 4)):
+        on_ground(dead_shrub(sz, sd, pal), x, 1)
+    for cx, k in ((176, 5), (505, 7), (560, 6), (610, 6), (800, 4), (912, 3)):   # 碎石 / 河床卵石：成堆
+        for j in range(k):
+            x = int(cx + rng.normal(0, 9 if dip(cx) > 0 else 6)) % W
+            s = int(rng.integers(2, 5))
+            on_ground(pebble(s + 1, max(2, s - rng.integers(0, 2)), 900 + cx + j, pal), x, 1)
+    return lay
+
+
+def pebble(w, h, seed, pal):
+    """一颗卵石：扁圆，左上亮、右下暗。"""
+    m = boulder(w, h, seed)
+    img = np.zeros((h, w, 4), np.uint8)
+    e = edges(m)
+    for y in range(h):
+        for x in range(w):
+            if m[y, x]:
+                k = 4 if (e["t"][y, x] == 0 and x < w * 0.6) else (1 if e["r"][y, x] == 0 or y == h - 1 else 2)
+                img[y, x] = tuple(pal.rock[k]) + (255,)
+    return img
+
+
+def _mud_plates(lay, pal, gy, dp, rng):
+    """干河床的泥片：在河床那一段里，按 6~22 像素不等的长度切成一片片；裂口是 V 形（顶上 1 格最暗、两边各一格暗一档、往下收成 1 像素），
+    大约三成的裂口边上那片泥的边缘往上翘 1 像素（一边，不是两边）；泥片下面一行是薄薄的一道暗缝（泥壳和下面的沙分开），断断续续。"""
+    xs = np.nonzero(dp > 0.55)[0]
+    if len(xs) == 0:
+        return
+    x = int(xs[0]) + int(rng.integers(2, 8))
+    mud = pal.mud
+    while x < xs[-1] - 3:
+        g = gy[x]
+        lay.a[g, x - 1, :3] = mud[1]
+        lay.a[g, x + 1, :3] = mud[1]
+        for d in range(int(rng.integers(2, 5))):
+            lay.a[g + d, x, :3] = mud[0]
+        if rng.random() < 0.3:
+            s = rng.choice([-1, 1])
+            lay.a[g - 1, x + 2 * s] = tuple(mud[3]) + (255,)
+            lay.a[g - 1, x + s] = tuple(mud[2]) + (255,)
+        x += int(rng.integers(6, 23))
+    for x in xs:
+        if rng.random() < 0.6:
+            lay.a[gy[x] + 4, x, :3] = pal.soil[0]
+
+
+def _bank_cobbles(lay, pal, gy, dp, rng):
+    """岸的剖面里嵌着的卵石：扁圆，上沿亮一档、左上一格更亮、底下一行暗；大小不一，越往下越少。"""
+    soil = pal.soil
+    n = len(soil)
+    for _ in range(46):
+        x = int(rng.integers(0, W))
+        d = int(abs(rng.normal(0, 9))) + 5
+        y = gy[x] + d
+        rw, rh = int(rng.integers(2, 6)), int(rng.integers(1, 3))
+        if y + rh >= H or d > 34:
+            continue
+        for yy in range(y - rh, y + rh + 1):
+            for xx in range(x - rw, x + rw + 1):
+                if ((xx - x) / (rw + .5)) ** 2 + ((yy - y) / (rh + .5)) ** 2 <= 1:
+                    k = 3 if yy == y - rh else (1 if yy == y + rh else 2)
+                    if yy == y - rh and xx < x:
+                        k = 4
+                    lay.a[yy, xx % W, :3] = soil[min(n - 1, k)]
+
+
+def dead_shrub(size, seed, pal, cool=False):
+    """一丛枯灌木：从根部分出几枝往上往外弯、再分叉的细枝（1 像素，拐弯处边相邻），末梢偶尔一颗干果。
+    颜色用很暗的紫褐（比地面暗），只有朝左的枝亮一档。cool=True：放在中景（晨身后）的，再暗再冷。"""
+    rng = np.random.default_rng(700 + seed)
+    w, h = size * 2 + 4, size + 2
+    img = np.zeros((h, w, 4), np.uint8)
+    cx, base = w // 2, h - 1
+    tw = pal.floor if cool else pal.twig
+
+    def put(x, y, k):
+        if 0 <= x < w and 0 <= y < h:
+            img[y, x] = tuple(tw[k]) + (255,)
+
+    def branch(x, y, ang, ln, depth):
+        px, py = int(round(x)), int(round(y))
+        for s in range(int(ln)):
+            x += np.cos(ang)
+            y -= np.sin(ang)
+            ang += rng.uniform(-0.12, 0.12)
+            nx, ny = int(round(x)), int(round(y))
+            if nx != px and ny != py:      # 斜着走：补一格，保证边相邻
+                put(px, ny, 1)
+            put(nx, ny, 2 if np.cos(ang) < -0.2 else 1)
+            px, py = nx, ny
+            if depth < 2 and s > ln * 0.4 and rng.random() < 0.12:
+                branch(x, y, ang + rng.choice([-1, 1]) * rng.uniform(0.4, 0.8), ln * 0.5, depth + 1)
+        if rng.random() < 0.4:
+            put(px, py - 1, 3 if np.cos(ang) < 0 else 2)
+
+    for i in range(int(rng.integers(4, 7))):
+        branch(cx + rng.integers(-1, 2), base, np.radians(rng.uniform(35, 145)), size * rng.uniform(0.6, 1.0), 0)
+    for dx in (-1, 0, 1):
+        put(cx + dx, base, 0)
+    return img
+
+
+def front_layer(pal: Pal, detail=2):
+    """前景：近黑剪影（L≈.04~.085）——三堆压在画面底边的落石，朝左上的边一道极暗的受光边，一丛枯枝剪影；中间大段留空。
+    顶都不高过 y≈236（晨脚底在 228），不挡她的身子。"""
+    lay = Layer()
+    fr = np.array(pal.front, np.uint8)
+
+    def sil(m, seed):
+        e = edges(m)
+        cc = clusters(*m.shape, np.random.default_rng(seed))
+        k = np.where(e["l"] <= 1, 2, np.where(cc > 0.62, 1, 0))
+        k = np.where((e["t"] == 0) & (cc > 0.4) & (e["l"] <= 6), 3, k)
+        img = np.zeros(m.shape + (4,), np.uint8)
+        img[m, :3] = fr[k[m]]
+        img[m, 3] = 255
+        return img
+
+    piles = ((190, ((0, 62, 34), (40, 30, 22), (-38, 26, 16))),
+             (560, ((0, 44, 26), (30, 28, 18), (-24, 22, 13))),
+             (845, ((0, 96, 36), (-56, 34, 22), (52, 24, 15))))
+    for i, (x, rocks) in enumerate(piles):
+        for j, (dx, w, h) in enumerate(rocks):
+            m = boulder(w, h, 803 + 10 * i + j)
+            place(lay, sil(m, 803 + 10 * i + j), x + dx, H - 1 + int(h * 0.45))
+    sh = dead_shrub(20, 9, pal)
+    mm = sh[..., 3] > 0
+    sh[mm, :3] = fr[1]
+    place(lay, sh, 372, H + 2)
+    return lay
+
+
+# ================================================================ 预览 / 自查
+
+def chen_sprite(frame=7):
+    a = np.array(Image.open(CHEN_SHEET).convert("RGBA"))
+    return a[:, frame * 68:(frame + 1) * 68], (28, 56)
+
+
+def compose(layers, cam_x, chen_x=None, frame=7):
+    """按 Godot 里的视差比例合成一张 480×270（镜头左边缘在 cam_x）。chen_x = 晨在屏幕上的 x（主层前、前景后）。"""
+    out = np.zeros((270, 480, 4), np.uint8)
+    for k in SCROLL:
+        a = layers[k].a
+        if a.shape[1] == 480:
+            src = a
+        else:
+            off = int(round(cam_x * SCROLL[k])) % a.shape[1]
+            src = np.roll(a, -off, axis=1)[:, :480]
+        if k == "front" and chen_x is not None:
+            spr, (fx, fy) = chen_sprite(frame)
+            gy = int(round(ground_y((chen_x + cam_x) % W)))
+            y0, x0 = gy - fy, chen_x - fx
+            sub = out[y0:y0 + spr.shape[0], x0:x0 + spr.shape[1]]
+            mm = spr[..., 3] > 0
+            sub[mm] = spr[mm]
+        mm = src[..., 3] > 0
+        out[mm] = src[mm]
+    return out
+
+
+def save_up(a, path, s=3):
+    Image.fromarray(a).resize((a.shape[1] * s, a.shape[0] * s), Image.NEAREST).save(path)
+
+
+def check_alpha(layers):
+    for k, v in layers.items():
+        u = set(np.unique(v.a[..., 3]).tolist())
+        assert u <= {0, 255}, (k, u)
+        assert v.a.shape[:2] == ((270, 480) if k == "sky" else (H, W)), (k, v.a.shape)
+
+
+def check_chen_band(layers, pal):
+    """晨走的那一条（地面往上 45 行、地面以上）背后：量背景的 L / C 和斗篷对比。返回 dict。"""
+    Ls, Cs = [], []
+    for cam in range(0, 960, 40):
+        img = compose(layers, cam)
+        for x in range(0, 480, 4):
+            g = int(round(ground_y((x + cam) % W)))
+            band = img[g - 45:g - 1, x, :3]
+            L, C, _ = lch_of(band)
+            Ls.append(L)
+            Cs.append(C)
+    L = np.concatenate(Ls)
+    C = np.concatenate(Cs)
+    return {"L_p50": float(np.median(L)), "L_p99": float(np.percentile(L, 99)), "L_max": float(L.max()),
+            "C_p99": float(np.percentile(C, 99)), "C_max": float(C.max())}
+
+
+def check_bg_max(layers):
+    """全图背景最亮、最饱和的像素（不能超过晨的斗篷 L .45 / C .10）。"""
+    out = {}
+    for k, v in layers.items():
+        mm = v.a[..., 3] > 0
+        L, C, _ = lch_of(v.a[mm][:, :3])
+        out[k] = (round(float(L.max()), 3), round(float(np.percentile(C, 99.9)), 3), len(np.unique(v.a[mm][:, :3], axis=0)))
+    return out
+
+
+# 每层「地面」在哪：泛洪从这一行往下的不透明像素开始（主层按 ground_y，前景是底边）
+GROUND_LINE = {"ridge": 196, "distant": 190, "far": 205, "midfar": 212, "mid": 214, "front": H - 1}
+
+
+def check_floating(layers):
+    """悬空自检：每层从「地面」往上做 8 连通泛洪（左右绕回），泛不到的不透明像素就是悬空的（石头没落地、碎块飘着）。
+    返回 {层: 悬空像素数}。"""
+    out = {}
+    for k, lay in layers.items():
+        if k == "sky":
+            continue
+        m = lay.a[..., 3] > 0
+        Y = np.arange(H)[:, None]
+        if k == "main":
+            gl = np.round(ground_y(np.arange(W))).astype(int)[None, :]
+        else:
+            gl = GROUND_LINE[k]
+        reach = m & (Y >= gl)
+        while True:
+            g = reach.copy()
+            g[1:] |= reach[:-1]
+            g[:-1] |= reach[1:]
+            g = g | np.roll(g, 1, 1) | np.roll(g, -1, 1)
+            g &= m
+            if (g == reach).all():
+                break
+            reach = g
+        out[k] = int((m & ~reach).sum())
+    return out
+
+
+# ================================================================ 入口
+
+def build(pal: Pal, detail=2):
+    return {
+        "sky": sky(pal, detail),
+        "ridge": ridge(pal, detail),
+        "distant": distant(pal, detail),
+        "far": far(pal, detail),
+        "midfar": midfar(pal, detail),
+        "mid": mid(pal, detail),
+        "main": main_layer(pal, detail),
+        "front": front_layer(pal, detail),
+    }
+
+
+def previews(ls):
+    """预览（都在 art/canyon/_preview/，Godot 不导入）：
+    cam_*.png      三个镜头位置（镜头左边缘 x = 0 / 330 / 700）的合成，晨站在屏幕 x=200，放大 3 倍：看视差、看晨跳不跳
+    chen_size.png  晨脚下那一块放大 4 倍：对比晨和地面、石头的大小，看脚是不是踩在沙面上
+    layers.png     从 sky 一层层往上叠（每格多一层），看每层加了什么"""
+    for cam in (0, 330, 700):
+        save_up(compose(ls, cam, chen_x=200), PREVIEW / f"cam_{cam:03d}.png", 3)
+    img = compose(ls, 330, chen_x=200)
+    gy = int(round(ground_y(530 % W)))
+    save_up(img[gy - 90:gy + 30, 110:330], PREVIEW / "chen_size.png", 4)
+    tiles = []
+    keys = list(SCROLL)
+    for i in range(1, len(keys) + 1):
+        sub = {k: ls[k] for k in keys[:i]}
+        out = np.zeros((270, 480, 4), np.uint8)
+        for k in sub:
+            a = sub[k].a
+            src = a if a.shape[1] == 480 else np.roll(a, -int(round(330 * SCROLL[k])) % W, axis=1)[:, :480]
+            mm = src[..., 3] > 0
+            out[mm] = src[mm]
+        tiles.append(out)
+    sheet = np.zeros((272 * ((len(tiles) + 2) // 2), 480 * 2 + 2, 4), np.uint8)
+    sheet[..., 3] = 255
+    for i, t in enumerate(tiles + [compose(ls, 330, chen_x=200)]):
+        r, c_ = divmod(i, 2)
+        sheet[r * 272:r * 272 + 270, c_ * 482:c_ * 482 + 480] = t
+    save_up(sheet, PREVIEW / "layers.png", 1)
+
+
+def thumbs():
+    """三张 480×270 配色缩略稿（简化上色：detail=0/1），晨站在 x=200。"""
+    d = PREVIEW / "thumbs"
+    d.mkdir(parents=True, exist_ok=True)
+    for key in PRESETS:
+        pal = Pal(key)
+        ls = build(pal, detail=1)
+        img = compose(ls, 180, chen_x=200)
+        save_up(img, d / f"thumb_{key}.png", 2)
+        print(key, check_chen_band(ls, pal))
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--thumbs", action="store_true", help="只出三张配色缩略稿")
+    args = ap.parse_args()
+    PREVIEW.mkdir(parents=True, exist_ok=True)
+    (PREVIEW / ".gdignore").touch()
+    if args.thumbs:
+        thumbs()
+        sys.exit(0)
+    OUT.mkdir(parents=True, exist_ok=True)
+    pal = Pal(PRESET)
+    ls = build(pal)
+    check_alpha(ls)
+    for k, v in ls.items():
+        v.save(k)
+    print("悬空自检（像素数，应该全是 0）：", check_floating(ls))
+    print("晨那一条背后：", check_chen_band(ls, pal))
+    print("各层 最亮L / C(p99.9) / 颜色数：", check_bg_max(ls))
+    previews(ls)
