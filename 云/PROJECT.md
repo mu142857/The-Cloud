@@ -60,7 +60,7 @@
 - 作者想要一个有学习曲线的主机制：「把主角通过某种方式发射出去……在天空中滑翔，看到障碍物以后可以按键去踩在障碍物上然后弹射起步」「就直接飞船呢，尝试一下」。
 - 新文件：
   - `scripts/launch_glide.gd`：藤蔓弹弓发射 → 滑翔（俯仰、失速、推进）→ 空格往下踩障碍物弹起（碎石 / 云团 / 大嘴鸟 / 金属残骸）→ 落地进弥洛修理台花零件改装 → 再弹。飞到 1000 米通过。界面文字中英法三语。
-  - `scripts/glide_test.gd` + `scenes/glide_test.tscn`：单独试玩（F6），`-- --auto` 自动玩。
+  - `scripts/glide_test.gd` + `scenes/glide_test.tscn`：单独试玩（F6），`-- --auto` 自动玩。不管设置是不是全屏，都开成右下角 480×270 小窗口（作者在办公室测）；- / = 切 1～4 倍，M 静音，`-- --scale=2` 指定倍数。
   - `tools/glide_art.py` → `art/glide/ship.png`：驾驶舱远景船缩小、翻成机头朝右。
   - `docs/弹射滑翔_原型.md`：玩法、数值、和「没有失败」硬规矩的冲突（要作者定）、以后怎么铺到各章。
 - `scripts/story_runner.gd`：`COCKPIT_STEPS` 挂上 `launch_glide`（剧本里还没用），校验里认 `goal`。
