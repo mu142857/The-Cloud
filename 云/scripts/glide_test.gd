@@ -2,7 +2,7 @@ extends Node
 ## 弹射滑翔原型单独试玩（12-08）：scenes/glide_test.tscn。编辑器里打开这个场景按 F6，或
 ##   godot --path . scenes/glide_test.tscn
 ## 玩法、操作见 scripts/launch_glide.gd 文件头；设计见 docs/弹射滑翔_原型.md。
-## 命令行（-- 后面）：--auto  自动玩（自己弹、自己踩、自己买改装），看能不能一路飞过去；飞过去打一行 GLIDE_QA 然后退出。
+## 命令行（-- 后面）：--auto  自动玩（自己弹、自己张翅膀、自己砸障碍），看能不能一路飞过去；飞过去打一行 GLIDE_QA 然后退出。
 ##                    --scale=2  窗口开成几倍（默认 1 = 480×270）。
 ## 12-08 作者「我在办公室，我需要窗口自动缩到很小来进行这个测试」：这个试玩场景不管设置里是不是全屏，
 ## 一律开成小窗口（默认 1 倍 480×270），放在屏幕右下角；不改、不存玩家的设置。
@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	if _g.mode == "win" or _t > 600.0:
-		print("GLIDE_QA mode=%s runs=%d best_m=%d parts=%d levels=%s t=%.1f" % [_g.mode, _g.runs, int(_g.best / 5.0), _g.parts, str(_g.levels), _t])
+		print("GLIDE_QA mode=%s runs=%d best_m=%d t=%.1f" % [_g.mode, _g.runs, int(_g.best / 5.0), _t])
 		get_tree().quit()
 
 
