@@ -5,6 +5,9 @@
 输出 art/steal/：
   bag_inside.png  296×180：背包里面（深色衬布 + 斜纹 + 上沿往里的阴影 + 一圈缝线 + 皮革包边），
                   隔层皮带也画在上面——位置必须和 steal.gd 的 AREA / DIVIDERS 一致（改一边要改另一边）。
+                  12-09 起 steal.gd 把这张图上下翻着画（手从包底伸进来）：steal.gd 的 DIVIDERS 是翻过的 y，
+                  换算 y_游戏 = 84 + 264 - y_这里（下面 DIVIDERS 还是没翻的）。
+  （钩爪 claw.png 已经不用了：steal.gd 里换成了代码画的卡通手套。）
   zip_tooth_a/b.png  3×4：拉链齿（黄铜，上排 / 下排各一种）。
   zip_slider.png  11×14：拉头。
   claw.png        7×7：钩爪（朝下）。

@@ -21,11 +21,17 @@ extends Control
 ##   - 东西越重收得越慢（黄金矿工）。值多少是隐藏的，结算时只给测试看。
 ##   - 60 秒倒计时；时间到 / 偷光 / 被发现三次都结束。
 ##
-## 操作（只有键盘）：←→ / A D 瞄准（按住 Shift 微调），空格发射；1 石子，2 露脸。
+## 操作（只有键盘）：←→ / A D 瞄准（按住 Shift 微调），按住空格蓄力、松开发射；（DETECTION 开着时）1 石子，2 露脸。
 ##       结算画面按 R / 空格 再来一次。L：激光画全路线（测试用，正式版只画到第一次反弹后一小段）。
 ## 单独试玩：scenes/steal_test.tscn（scripts/steal_test.gd）。
 ##
-## 还没在引擎里跑过（写的时候容器里没有 Godot）：第一次打开先看有没有报错。
+##
+## 作者 12-09 试玩第二版：「没那么容易被发现」「钩子顶端应该是卡通手套，有几帧抓取的动画」
+##           「默认从屏幕底部出发」「决定方向以后，根据蓄力决定抓取的速度」「把被发现这个设定暂时删除」
+##   → DETECTION 开关关掉（「!」、被发现、走神条、石子 / 露脸都不显示，代码留着）；
+##     手从包底下的开口伸进来：包整个上下翻（bag_inside.png 倒着画，DIVIDERS / 东西位置也是翻过的）；
+##     按住空格蓄力（CHARGE_SEC 满），松开发射，越满伸得越快（HOOK_MIN～HOOK_MAX）；
+##     钩爪换成卡通手套（GLOVE 三帧像素图：张开 / 半握 / 握拳，写在代码里，机器上没有 PIL 跑 steal_art.py）。
 
 signal finished
 
@@ -34,14 +40,18 @@ const PORTRAIT := Rect2(92, 4, 296, 74)
 const AREA := Rect2(92, 84, 296, 180)          # 改了要同步 tools/steal_art.py
 const LEFT := Rect2(4, 84, 84, 180)
 const RIGHT := Rect2(392, 84, 84, 180)
-const ORIGIN := Vector2(240, 89)
+const ORIGIN := Vector2(240, 254)        # 手在包底开口里等着（包是倒着画的，开口在下边）
 const SLOT_PEBBLE := Rect2(10, 92, 72, 34)
 const SLOT_FACE := Rect2(10, 132, 72, 34)
 const BAR := Rect2(300, 40, 80, 6)
 
 # ---------------------------------------------------------------- 数值
 const TIME_LIMIT := 60.0
-const HOOK_OUT := 360.0        # 射出去的速度（像素 / 秒）
+const DETECTION := false       # 作者 12-09：被发现先关掉
+const HOOK_MIN := 150.0        # 没蓄力就松开：伸出去的速度（像素 / 秒）
+const HOOK_MAX := 520.0        # 蓄满
+const CHARGE_SEC := 1.0        # 蓄满要多久
+const GRAB_SEC := 0.2          # 碰到东西（或伸到头）停一下，手指合拢
 const HOOK_EMPTY := 460.0      # 空钩收回
 const PULL_BASE := 300.0       # 抓着重量 1 的东西收回的速度；重量 w：PULL_BASE / (1 + PULL_K·(w-1))
 const PULL_K := 0.55
@@ -49,8 +59,8 @@ const MAX_LEN := 560.0         # 钩绳最长
 const MAX_BOUNCE := 3          # 最多反弹几次，再多就收回
 const HOOK_R := 3.0
 const STEP := 1.5              # 每一小步走多远（碰撞检测）
-const AIM_MIN := 0.1396263     # 8°（只能往包里打：右下 8° 到左下 172°）
-const AIM_MAX := 3.0019663     # 172°
+const AIM_MIN := -3.0019663    # 左上 172°（只能往包里打：从下往上，左上 172° 到右上 8°）
+const AIM_MAX := -0.1396263    # 右上 8°
 const AIM_SPEED := 0.6108652   # 35° / 秒
 const AIM_FINE := 0.2094395    # 按住 Shift：12° / 秒
 const LASER_TAIL := 24.0       # 激光过了第一次反弹以后再画多长
@@ -66,19 +76,19 @@ const EVENT_MIN := 7.0
 const EVENT_MAX := 12.0
 const EVENT_GAIN := 0.6
 
-# 包里的隔层皮带（钩爪会弹开）：右下一道竖的把蓝色石头挡在后面，得借右墙反弹；左边一道横的压着弹簧。
-# 改了要同步 tools/steal_art.py（皮带是画在 bag_inside.png 上的）。
-const DIVIDERS := [Rect2(312, 175, 5, 89), Rect2(104, 190, 64, 5)]
+# 包里的隔层皮带（钩爪会弹开）：右上一道竖的把蓝色石头挡在后面，得借右墙反弹；左边一道横的挡着弹簧。
+# 皮带画在 bag_inside.png 上，这张图是上下翻着画的：这里的 y = 84 + 264 - tools/steal_art.py 里的 y（改一边要改另一边）。
+const DIVIDERS := [Rect2(312, 84, 5, 89), Rect2(104, 153, 64, 5)]
 
 # 东西：先借项目里现成的物品（名字、图标照 data/items*.json），正式版换成摊主自己的。
 # 重量 1～5、隐藏价值 1～5、位置。碰撞半径按图标大小算。
 const ITEMS := [
-	{"id": "commute_card", "name": ["Commuter Card", "通勤卡", "Carte de transport"], "icon": "res://art/forest_story/icon_card.png", "w": 1, "v": 3, "pos": Vector2(196, 150)},
-	{"id": "river_water", "name": ["River Water", "一瓶河水", "Eau de la rivière"], "icon": "res://art/river_story/icon_river_water.png", "w": 3, "v": 2, "pos": Vector2(262, 214)},
-	{"id": "music_box", "name": ["Music Box", "音乐盒", "Boîte à musique"], "icon": "res://art/forest_story/icon_musicbox.png", "w": 3, "v": 4, "pos": Vector2(200, 246)},
-	{"id": "blue_stone", "name": ["Blue Stone", "蓝色石头", "Pierre bleue"], "icon": "res://art/forest_story/icon_blue_stone.png", "w": 1, "v": 5, "pos": Vector2(356, 246)},
-	{"id": "copper_bell", "name": ["Copper Bell", "铜铃", "Clochette"], "icon": "res://art/river_story/icon_bell.png", "w": 4, "v": 2, "pos": Vector2(330, 128)},
-	{"id": "spring", "name": ["Spring", "弹簧", "Ressort"], "icon": "res://art/forest_story/icon_spring.png", "w": 1, "v": 1, "pos": Vector2(130, 208)},
+	{"id": "commute_card", "name": ["Commuter Card", "通勤卡", "Carte de transport"], "icon": "res://art/forest_story/icon_card.png", "w": 1, "v": 3, "pos": Vector2(196, 198)},
+	{"id": "river_water", "name": ["River Water", "一瓶河水", "Eau de la rivière"], "icon": "res://art/river_story/icon_river_water.png", "w": 3, "v": 2, "pos": Vector2(262, 134)},
+	{"id": "music_box", "name": ["Music Box", "音乐盒", "Boîte à musique"], "icon": "res://art/forest_story/icon_musicbox.png", "w": 3, "v": 4, "pos": Vector2(200, 102)},
+	{"id": "blue_stone", "name": ["Blue Stone", "蓝色石头", "Pierre bleue"], "icon": "res://art/forest_story/icon_blue_stone.png", "w": 1, "v": 5, "pos": Vector2(356, 102)},
+	{"id": "copper_bell", "name": ["Copper Bell", "铜铃", "Clochette"], "icon": "res://art/river_story/icon_bell.png", "w": 4, "v": 2, "pos": Vector2(330, 220)},
+	{"id": "spring", "name": ["Spring", "弹簧", "Ressort"], "icon": "res://art/forest_story/icon_spring.png", "w": 1, "v": 1, "pos": Vector2(130, 140)},
 ]
 
 const VENDOR := "res://art/characters/vendor/vendor.png"   # 40×52 一帧，前 4 帧是待机，图里朝右
@@ -102,7 +112,8 @@ const TXT := {
 	"nothing": ["(nothing)", "（什么都没偷到）", "(rien)"],
 	"value": ["hidden value (test only): %d", "隐藏价值（测试用）：%d", "valeur cachée (test) : %d"],
 	"again": ["R: again", "R 再来一次", "R : recommencer"],
-	"help": ["←→ aim\nShift fine\nSpace fire", "←→ 瞄准\nShift 微调\n空格 发射", "←→ viser\nMaj précis\nEspace tirer"],
+	"help": ["←→ aim\nShift fine\nhold Space\nrelease: fire", "←→ 瞄准\nShift 微调\n按住空格蓄力\n松开发射", "←→ viser\nMaj précis\nmaintenir Esp.\nrelâcher: tirer"],
+	"charge": ["Power", "蓄力", "Force"],
 }
 
 const C_BG := Color("#0b0b0e")          # 作者要「纯黑背景」；项目硬规矩不用纯黑，取一个看起来是黑的深色
@@ -118,6 +129,55 @@ const C_WARN := Color("#e0705a")
 const C_OK := Color("#8fc4a2")
 const C_ROPE := Color("#b89868")
 const C_TAPE := Color("#2e2228")        # 拉链布带
+
+# 卡通手套：三根手指 + 大拇指，袖口两道。朝上画（手指在上），画的时候转到钩子方向。
+# O 描边，W 白，S 阴影。0 张开，1 半握，2 握拳。中心 GLOVE_PIVOT 就是 _tip（碰撞点）。
+const GLOVE_PAL := {"O": Color("#2a1e22"), "W": Color("#f2ece0"), "S": Color("#c4b8aa")}
+const GLOVE_PIVOT := Vector2(8, 5)
+const GLOVE := [
+	["...OOO.OOO.OOO",
+	 "...OWO.OWO.OWO",
+	 "...OWO.OWO.OWO",
+	 "OO.OWO.OWO.OWO",
+	 "OWOOWOOOWOOOWO",
+	 "OWWOWWWWWWWWWO",
+	 ".OWWWWWWWWWWWO",
+	 "..OWWWWWWWWSWO",
+	 "..OWWWWWWWSSO.",
+	 "...OSSSSSSSO..",
+	 "...OOOOOOOOO..",
+	 "...OWWWWWWWO..",
+	 "...OSSSSSSSO..",
+	 "...OOOOOOOOO.."],
+	["..............",
+	 "...OOO.OOO.OOO",
+	 "...OWO.OWO.OWO",
+	 "...OWOOOWOOOWO",
+	 ".OOOWWWWWWWWWO",
+	 "OWWOWWWWWWWWWO",
+	 ".OWWWWWWWWWWWO",
+	 "..OWWWWWWWWSWO",
+	 "..OWWWWWWWSSO.",
+	 "...OSSSSSSSO..",
+	 "...OOOOOOOOO..",
+	 "...OWWWWWWWO..",
+	 "...OSSSSSSSO..",
+	 "...OOOOOOOOO.."],
+	["..............",
+	 "..............",
+	 "..............",
+	 "....OOOOOOOOO.",
+	 "...OWWOWWOWWWO",
+	 "..OOSWOSWOSWWO",
+	 ".OWWOOOOOOOWWO",
+	 ".OWWWWWWWWWSWO",
+	 "..OWWWWWWWSSO.",
+	 "...OSSSSSSSO..",
+	 "...OOOOOOOOO..",
+	 "...OWWWWWWWO..",
+	 "...OSSSSSSSO..",
+	 "...OOOOOOOOO.."],
+]
 
 # ---------------------------------------------------------------- 状态
 var mode := "idle"            # zip_in / slide_in / play / slide_out / zip_out / result
@@ -141,9 +201,13 @@ var _look := 0.0              # 目标往哪看（<0 转过去，0 看包）
 var _loot: Array = []
 var _end := ""
 
-var _aim := PI / 2.0
+var _aim := -PI / 2.0
 var _show_full := false
-var _hook := "idle"           # idle / out / back
+var _charging := false
+var _charge := 0.0            # 0～1
+var _speed := HOOK_MIN        # 这一发伸出去多快
+var _grab_t := 0.0
+var _hook := "idle"           # idle / out / grab / back
 var _tip := ORIGIN
 var _dir := Vector2.DOWN
 var _path: Array = []         # 起点 + 每个反弹点（收回时倒着走）
@@ -201,7 +265,9 @@ func _new_round() -> void:
 	_loot.clear()
 	_end = ""
 	_floats.clear()
-	_aim = PI / 2.0
+	_aim = -PI / 2.0
+	_charging = false
+	_charge = 0.0
 	_reset_hook()
 	_set_mode("zip_in")
 	_sfx("wire_scrape")
@@ -273,14 +339,19 @@ func _play_tick(dt: float) -> void:
 	if _auto:
 		_auto_tick()
 	else:
-		# 瞄准：只有键盘。角度从右下（0）往左下（PI）走：← 让钩子往左
+		# 瞄准：只有键盘。角度从左上（-172°）到右上（-8°）：← 让手往左
 		var turn := 0.0
 		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
-			turn += 1.0
-		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
 			turn -= 1.0
+		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+			turn += 1.0
 		var spd := AIM_FINE if Input.is_key_pressed(KEY_SHIFT) else AIM_SPEED
 		_aim = clampf(_aim + turn * spd * dt, AIM_MIN, AIM_MAX)
+		if _charging:
+			if _hook != "idle":
+				_charging = false
+			else:
+				_charge = minf(1.0, _charge + dt / CHARGE_SEC)
 	# 走神条
 	if _face_t > 0.0:
 		_face_t -= dt
@@ -298,7 +369,7 @@ func _play_tick(dt: float) -> void:
 	if _attn < SAFE:
 		_look = 0.0
 	# 被发现
-	if _hook != "idle" and _attn < SAFE:
+	if DETECTION and _hook != "idle" and _attn < SAFE:
 		_notice += dt
 		if _notice >= NOTICE_SEC:
 			_caught()
@@ -343,13 +414,25 @@ func _fire() -> void:
 	_reset_hook()
 	_hook = "out"
 	_dir = Vector2.from_angle(_aim)
+	_speed = lerpf(HOOK_MIN, HOOK_MAX, _charge)
+	_charging = false
+	_charge = 0.0
 	_sfx("rope_throw")
+
+
+## 伸到头 / 抓到东西：停一下，手指合拢，再往回收
+func _grab(hit: int) -> void:
+	_held = hit
+	_hook = "grab"
+	_grab_t = 0.0
+	if hit >= 0:
+		_sfx("pickup")
 
 
 func _hook_tick(dt: float) -> void:
 	match _hook:
 		"out":
-			var dist := HOOK_OUT * dt
+			var dist := _speed * dt
 			while dist > 0.0 and _hook == "out":
 				var s := minf(STEP, dist)
 				dist -= s
@@ -362,14 +445,19 @@ func _hook_tick(dt: float) -> void:
 					_bounces += 1
 					_sfx("small_click")
 					if _bounces > MAX_BOUNCE:
-						_hook = "back"
+						_grab(-1)
+						break
 				var hit := _hit_item(_tip)
 				if hit >= 0:
-					_held = hit
-					_hook = "back"
-					_sfx("pickup")
+					_grab(hit)
 				elif _len >= MAX_LEN:
-					_hook = "back"
+					_grab(-1)
+		"grab":
+			_grab_t += dt
+			if _held >= 0:
+				_items[_held]["pos"] = _held_pos()
+			if _grab_t >= GRAB_SEC:
+				_hook = "back"
 		"back":
 			var speed := HOOK_EMPTY
 			if _held >= 0:
@@ -389,7 +477,27 @@ func _hook_tick(dt: float) -> void:
 					_tip += (target - _tip) / gap * d2
 					d2 = 0.0
 			if _held >= 0:
-				_items[_held]["pos"] = _tip
+				_items[_held]["pos"] = _held_pos()
+
+
+## 抓着的东西攥在拳头里：比 _tip 再往手指那边一点
+func _held_pos() -> Vector2:
+	return _tip + _glove_dir() * 4.0
+
+
+## 手套朝哪：伸出去时朝前进方向；收回时背对来路（手指朝外，拖着东西回来）
+func _glove_dir() -> Vector2:
+	var dir: Vector2 = Vector2.from_angle(_aim)
+	if _hook == "out":
+		dir = _dir
+	elif _hook == "back" or _hook == "grab":
+		var back_to: Vector2 = _path[_path.size() - 1]
+		dir = (_tip - back_to).normalized()
+		if _hook == "grab" or dir == Vector2.ZERO:
+			dir = _dir
+	if dir == Vector2.ZERO:
+		dir = Vector2.UP
+	return dir
 
 
 func _hook_home() -> void:
@@ -479,7 +587,7 @@ func _trace(dir: Vector2, limit_bounce: int, tail: float) -> Dictionary:
 
 # ================================================================ 道具
 func _use_pebble() -> void:
-	if mode != "play" or _pebbles <= 0:
+	if not DETECTION or mode != "play" or _pebbles <= 0:
 		return
 	_pebbles -= 1
 	_attn = minf(1.0, _attn + PEBBLE_GAIN)
@@ -489,7 +597,7 @@ func _use_pebble() -> void:
 
 
 func _use_face() -> void:
-	if mode != "play" or _face_used:
+	if not DETECTION or mode != "play" or _face_used:
 		return
 	_face_used = true
 	_face_t = FACE_HOLD
@@ -503,16 +611,17 @@ func _use_face() -> void:
 func _auto_tick() -> void:
 	if _hook != "idle":
 		return
-	if _attn < SAFE + 0.15:
+	if DETECTION and _attn < SAFE + 0.15:
 		if _pebbles > 0:
 			_use_pebble()
 		elif not _face_used:
 			_use_face()
 		return
-	if _attn <= 0.6:
+	if DETECTION and _attn <= 0.6:
 		return
 	var best := -1.0
-	var best_a := -1.0
+	var best_a := 0.0
+	var found := false             # 角度现在是负的，不能拿 best_a >= 0 当「找到了」
 	var a := AIM_MIN
 	while a <= AIM_MAX:
 		var tr: Dictionary = _trace(Vector2.from_angle(a), MAX_BOUNCE + 1, 0.0)
@@ -523,9 +632,11 @@ func _auto_tick() -> void:
 			if score > best:
 				best = score
 				best_a = a
+				found = true
 		a += 0.0174533
-	if best_a >= 0.0:
+	if found:
 		_aim = best_a
+		_charge = 1.0
 		_fire()
 
 
@@ -534,14 +645,21 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _auto:
 		return
 	var ke := event as InputEventKey
-	if ke == null or not ke.pressed or ke.echo:
+	if ke == null or ke.echo:
+		return
+	if ke.keycode == KEY_SPACE and not ke.pressed:     # 松开空格：发射
+		if _charging:
+			_fire()
+		return
+	if not ke.pressed:
 		return
 	match ke.keycode:
 		KEY_SPACE:
 			if mode == "result":
 				_new_round()
-			else:
-				_fire()
+			elif mode == "play" and _hook == "idle":
+				_charging = true
+				_charge = 0.0
 		KEY_R:
 			if mode == "result":
 				_new_round()
@@ -673,6 +791,8 @@ func _draw_portrait() -> void:
 			var wy := top.y + 2.0 - k * 4.0
 			for j in 4:
 				draw_rect(Rect2(top.x + 22 + j * 2, wy + (j % 2), 2, 1), C_OK)
+	if not DETECTION:
+		return
 	# 头上的「!」：涨到满就是被发现
 	if _notice > 0.0:
 		var k2 := clampf(_notice / NOTICE_SEC, 0.0, 1.0)
@@ -687,7 +807,7 @@ func _draw_portrait() -> void:
 	draw_rect(BAR.grow(1.0), C_EDGE.darkened(0.5))
 	draw_rect(BAR, Color(0.06, 0.09, 0.08))
 	draw_rect(Rect2(BAR.position, Vector2(round(BAR.size.x * _attn), BAR.size.y)), C_OK if _attn >= SAFE else C_WARN)
-	var sx := round(BAR.position.x + BAR.size.x * SAFE)
+	var sx := roundf(BAR.position.x + BAR.size.x * SAFE)
 	var yy := BAR.position.y - 2.0
 	while yy < BAR.end.y + 2.0:
 		draw_rect(Rect2(sx, yy, 1, 1), C_TEXT)
@@ -697,24 +817,25 @@ func _draw_portrait() -> void:
 func _draw_bag() -> void:
 	var bag: Texture2D = _tex.get("bag_inside")
 	if bag != null:
-		draw_texture(bag, AREA.position)
+		draw_texture_rect(bag, Rect2(AREA.position.x, AREA.end.y, AREA.size.x, -AREA.size.y), false)   # 负高 = 上下翻：开口那边（暗）在下面
 	else:
 		draw_rect(AREA, Color("#271d24"))
 		for rr in DIVIDERS:
 			draw_rect(rr, Color("#8a5a36"))
-	# 包口：上边一排拉开的拉链，正中是开口
+	# 包口：下边一排拉开的拉链，正中是开口（手从这里伸进去）
 	var ta: Texture2D = _tex.get("zip_tooth_a")
 	var tb: Texture2D = _tex.get("zip_tooth_b")
-	draw_rect(Rect2(AREA.position.x, AREA.position.y - 6, AREA.size.x, 5), C_TAPE)
+	var zy := AREA.end.y + 1.0
+	draw_rect(Rect2(AREA.position.x, zy, AREA.size.x, 5), C_TAPE)
 	var x := AREA.position.x
 	var i := 0
 	while x < AREA.end.x - 3.0:
 		var off := absf(x - ORIGIN.x)
 		if off > 12.0:
-			_tooth(ta if i % 2 == 0 else tb, Vector2(x, AREA.position.y - 5.0 + (i % 2)), C_WARM)
+			_tooth(ta if i % 2 == 0 else tb, Vector2(x, zy + (i % 2)), C_WARM)
 		x += 3.0
 		i += 1
-	draw_rect(Rect2(ORIGIN.x - 12, AREA.position.y - 6, 24, 5), C_BG)       # 开口：黑的，看得见是个口子
+	draw_rect(Rect2(ORIGIN.x - 12, zy, 24, 5), C_BG)       # 开口：黑的，看得见是个口子
 	# 东西
 	for idx in _items.size():
 		var it: Dictionary = _items[idx]
@@ -737,32 +858,66 @@ func _draw_bag() -> void:
 		if int(tr["hit"]) >= 0:
 			var hp: Vector2 = pts[pts.size() - 1]
 			draw_rect(Rect2(hp.round() - Vector2(1, 1), Vector2(3, 3)), C_LASER)
-	# 钩绳
+	# 手臂 / 绳：从屏幕底下穿过开口
+	draw_line(Vector2(ORIGIN.x, 270), ORIGIN, C_ROPE, 1.0)
 	if _hook != "idle":
 		for k in range(_path.size()):
 			var a: Vector2 = _path[k]
 			var b: Vector2 = _tip if k == _path.size() - 1 else _path[k + 1]
 			draw_line(a, b, C_ROPE, 1.0)
-	# 钩爪（图是朝下的：转到当前方向）
-	var dir: Vector2 = Vector2.from_angle(_aim)
-	if _hook == "out":
-		dir = _dir
-	elif _hook == "back":
-		var back_to: Vector2 = _path[_path.size() - 1]
-		dir = (_tip - back_to).normalized()
-	if dir == Vector2.ZERO:
-		dir = Vector2.DOWN
-	var claw: Texture2D = _tex.get("claw")
-	_xf(_tip.round(), dir.angle() - PI / 2.0)
-	if claw != null:
-		draw_texture(claw, Vector2(-3, -1))
-	else:
-		draw_rect(Rect2(-2, 0, 5, 5), C_ROPE)
+	# 抓着的东西再画一遍在拳头上面一点（被手套盖住一半就看不清了）
+	_draw_glove()
+	if _held >= 0 and (_hook == "back" or (_hook == "grab" and _grab_t > GRAB_SEC * 0.5)):
+		var ht: Texture2D = _tex.get(_items[_held]["id"])
+		if ht != null:
+			draw_texture(ht, (_held_pos() - ht.get_size() / 2.0).round())
+
+
+## 手套（GLOVE 是朝上画的，转到方向上）。帧：待机张开；蓄力时手指抖（越满越快）；
+## 伸出去张开；抓的瞬间 张开 → 半握 → 握拳；抓着东西握拳，空手回来半握。
+func _glove_frame() -> int:
+	match _hook:
+		"out":
+			return 0
+		"grab":
+			var k := _grab_t / GRAB_SEC
+			return 0 if k < 0.2 else (1 if k < 0.55 else 2)
+		"back":
+			return 2 if _held >= 0 else 1
+	if _charging:
+		return int(_t * (6.0 + 14.0 * _charge)) % 2
+	return 0
+
+
+func _draw_glove() -> void:
+	var frame: Array = GLOVE[_glove_frame()]
+	var dir := _glove_dir()
+	_xf(_tip.round(), dir.angle() + PI / 2.0)
+	for y in frame.size():
+		var row: String = frame[y]
+		for x in row.length():
+			var ch := row[x]
+			if ch != ".":
+				draw_rect(Rect2(Vector2(x, y) - GLOVE_PIVOT, Vector2.ONE), GLOVE_PAL[ch])
 	_xf(Vector2.ZERO)
 
 
 func _draw_left() -> void:
 	_panel(LEFT)
+	if not DETECTION:
+		var yy := LEFT.position.y + 8.0
+		for line in _tx("help").split("\n"):
+			_text(line, Vector2(LEFT.position.x + 6, yy), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+			yy += 15.0
+		# 蓄力条：竖着，从下往上涨
+		var bar := Rect2(LEFT.get_center().x - 5, LEFT.end.y - 92, 10, 80)
+		_text(_tx("charge"), Vector2(LEFT.get_center().x, bar.position.y - 17), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		draw_rect(bar.grow(1.0), C_EDGE.darkened(0.5))
+		draw_rect(bar, Color(0.06, 0.09, 0.08))
+		var fh := roundf(bar.size.y * _charge)
+		var fc := C_WARM if _charge < 1.0 else (C_WARM if int(_t * 8.0) % 2 == 0 else C_TEXT)
+		draw_rect(Rect2(bar.position.x, bar.end.y - fh, bar.size.x, fh), fc)
+		return
 	# 石子
 	var on1 := _pebbles > 0
 	_slot(SLOT_PEBBLE, on1)
@@ -799,7 +954,7 @@ func _draw_right() -> void:
 		tc = C_WARN
 	_text("%d" % secs, Vector2(RIGHT.get_center().x, RIGHT.position.y + 4), tc, HORIZONTAL_ALIGNMENT_CENTER, 28)
 	# 被发现次数
-	for i in STRIKES:
+	for i in (STRIKES if DETECTION else 0):
 		var r := Rect2(RIGHT.get_center().x - 16 + i * 12, RIGHT.position.y + 40, 8, 8)
 		draw_rect(r, C_WARN if i < _strikes else C_SLOT)
 		draw_rect(r.grow(-0.5), C_EDGE, false, 1.0)
