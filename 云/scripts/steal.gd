@@ -2,12 +2,16 @@ extends Control
 ## 偷窃（主机制最小原型，12-09）。设计见 docs/小偷玩法_设计.md。
 ## 作者 12-09：「会有任务的立绘在最上方，然后中间是游戏区域，左边和右边或许有空间去放置一些道具和其他的状态栏」
 ##           「游戏转场动画就是一个拉链被拉开，然后游戏画面从下面平移上去，包括了立绘和游戏画面，在一个纯黑背景里面」
-##           玩法像黄金矿工：倒计时、墙壁反弹、激光瞄准、注意力条（先把注意力引开，再偷）。自由瞄准。
+##           玩法像黄金矿工：倒计时、墙壁反弹、激光瞄准、注意力条（先把注意力引开，再偷）。
+## 作者 12-09 试玩第一版：「手感太差，应该是不能用鼠标……纯粹键盘瞄准，不然太简单，然后瞄准需要慢一点」
+##           「美术……和游戏本体的美术风格完全不符合」→ 去掉鼠标；瞄准 35°/秒（按住 Shift 12°/秒微调）；
+##           图全换成项目里的：摊主用河流市集的 vendor，东西用现有物品图标，包里面 / 拉链 / 钩爪由 tools/steal_art.py 画
+##           （颜色取自背包重画），面板用 UITheme 的深青绿。
 ##
 ## 画面（480×270）：
-##   上：目标立绘（现在是占位小人）+ 「走神」条。
-##   中：背包里面（游戏区）。钩爪从包口（上边正中）射出，碰墙、碰隔层会反弹，碰到东西就抓住往回收。
-##   左：道具（石子、露脸）。右：倒计时、被发现次数、偷到的东西。
+##   上：目标（摊主，待机动画）+ 「走神」条。看包时面朝右（朝着篮子），走神时转过去。
+##   中：背包里面（游戏区）。钩爪从包口（上边正中）射出，碰包壁、碰隔层皮带会反弹，碰到东西就抓住往回收。
+##   左：道具（石子、露脸）+ 操作提示。右：倒计时、被发现次数、偷到的东西。
 ##
 ## 规则：
 ##   - 走神条：越满越没在看包。会自己慢慢掉；石子 +0.55；露脸直接满，并且 3 秒不掉（一个目标只能用一次）。
@@ -17,8 +21,8 @@ extends Control
 ##   - 东西越重收得越慢（黄金矿工）。值多少是隐藏的，结算时只给测试看。
 ##   - 60 秒倒计时；时间到 / 偷光 / 被发现三次都结束。
 ##
-## 操作：鼠标瞄准、左键发射；或 ←→ / A D 瞄准、空格发射。1 石子，2 露脸（也能点左边的按钮）。
-##       结算画面按 R / 空格 / 左键 再来一次。L：激光画全路线（测试用，正式版只画到第一次反弹后一小段）。
+## 操作（只有键盘）：←→ / A D 瞄准（按住 Shift 微调），空格发射；1 石子，2 露脸。
+##       结算画面按 R / 空格 再来一次。L：激光画全路线（测试用，正式版只画到第一次反弹后一小段）。
 ## 单独试玩：scenes/steal_test.tscn（scripts/steal_test.gd）。
 ##
 ## 还没在引擎里跑过（写的时候容器里没有 Godot）：第一次打开先看有没有报错。
@@ -27,13 +31,13 @@ signal finished
 
 # ---------------------------------------------------------------- 版面
 const PORTRAIT := Rect2(92, 4, 296, 74)
-const AREA := Rect2(92, 84, 296, 180)
+const AREA := Rect2(92, 84, 296, 180)          # 改了要同步 tools/steal_art.py
 const LEFT := Rect2(4, 84, 84, 180)
 const RIGHT := Rect2(392, 84, 84, 180)
 const ORIGIN := Vector2(240, 89)
-const BTN_PEBBLE := Rect2(8, 90, 76, 40)
-const BTN_FACE := Rect2(8, 136, 76, 40)
-const BAR := Rect2(300, 34, 80, 8)
+const SLOT_PEBBLE := Rect2(10, 92, 72, 34)
+const SLOT_FACE := Rect2(10, 132, 72, 34)
+const BAR := Rect2(300, 40, 80, 6)
 
 # ---------------------------------------------------------------- 数值
 const TIME_LIMIT := 60.0
@@ -47,7 +51,8 @@ const HOOK_R := 3.0
 const STEP := 1.5              # 每一小步走多远（碰撞检测）
 const AIM_MIN := 0.1396263     # 8°（只能往包里打：右下 8° 到左下 172°）
 const AIM_MAX := 3.0019663     # 172°
-const AIM_KEY_SPEED := 1.5707963   # 键盘瞄准 90° / 秒
+const AIM_SPEED := 0.6108652   # 35° / 秒
+const AIM_FINE := 0.2094395    # 按住 Shift：12° / 秒
 const LASER_TAIL := 24.0       # 激光过了第一次反弹以后再画多长
 
 const DECAY := 0.10            # 走神条每秒掉多少
@@ -61,51 +66,58 @@ const EVENT_MIN := 7.0
 const EVENT_MAX := 12.0
 const EVENT_GAIN := 0.6
 
-# 包里的隔层（钩爪会弹开）：右下一道竖隔层把宝石挡在后面，得借右墙反弹；左边一块横板压着钥匙。
+# 包里的隔层皮带（钩爪会弹开）：右下一道竖的把蓝色石头挡在后面，得借右墙反弹；左边一道横的压着弹簧。
+# 改了要同步 tools/steal_art.py（皮带是画在 bag_inside.png 上的）。
 const DIVIDERS := [Rect2(312, 175, 5, 89), Rect2(104, 190, 64, 5)]
 
-# id、名字（英 / 中 / 法）、重量 1～5、隐藏价值 1～5、碰撞半径、位置、颜色
+# 东西：先借项目里现成的物品（名字、图标照 data/items*.json），正式版换成摊主自己的。
+# 重量 1～5、隐藏价值 1～5、位置。碰撞半径按图标大小算。
 const ITEMS := [
-	{"id": "watch", "name": ["Watch", "金表", "Montre"], "w": 1, "v": 4, "r": 6.0, "pos": Vector2(196, 150), "c": Color("#e0b850")},
-	{"id": "water", "name": ["Water", "水瓶", "Eau"], "w": 3, "v": 2, "r": 9.0, "pos": Vector2(262, 214), "c": Color("#6fa8c8")},
-	{"id": "book", "name": ["Book", "旧书", "Livre"], "w": 2, "v": 3, "r": 8.0, "pos": Vector2(200, 246), "c": Color("#9a6e4a")},
-	{"id": "gem", "name": ["Gem", "宝石", "Gemme"], "w": 1, "v": 5, "r": 5.0, "pos": Vector2(356, 246), "c": Color("#7fe0d8")},
-	{"id": "can", "name": ["Can", "罐头", "Conserve"], "w": 4, "v": 2, "r": 10.0, "pos": Vector2(330, 128), "c": Color("#9aa3a8")},
-	{"id": "key", "name": ["Key", "钥匙", "Clé"], "w": 1, "v": 1, "r": 5.0, "pos": Vector2(130, 208), "c": Color("#c8b070")},
+	{"id": "commute_card", "name": ["Commuter Card", "通勤卡", "Carte de transport"], "icon": "res://art/forest_story/icon_card.png", "w": 1, "v": 3, "pos": Vector2(196, 150)},
+	{"id": "river_water", "name": ["River Water", "一瓶河水", "Eau de la rivière"], "icon": "res://art/river_story/icon_river_water.png", "w": 3, "v": 2, "pos": Vector2(262, 214)},
+	{"id": "music_box", "name": ["Music Box", "音乐盒", "Boîte à musique"], "icon": "res://art/forest_story/icon_musicbox.png", "w": 3, "v": 4, "pos": Vector2(200, 246)},
+	{"id": "blue_stone", "name": ["Blue Stone", "蓝色石头", "Pierre bleue"], "icon": "res://art/forest_story/icon_blue_stone.png", "w": 1, "v": 5, "pos": Vector2(356, 246)},
+	{"id": "copper_bell", "name": ["Copper Bell", "铜铃", "Clochette"], "icon": "res://art/river_story/icon_bell.png", "w": 4, "v": 2, "pos": Vector2(330, 128)},
+	{"id": "spring", "name": ["Spring", "弹簧", "Ressort"], "icon": "res://art/forest_story/icon_spring.png", "w": 1, "v": 1, "pos": Vector2(130, 208)},
 ]
+
+const VENDOR := "res://art/characters/vendor/vendor.png"   # 40×52 一帧，前 4 帧是待机，图里朝右
+const ART := "res://art/steal/"
 
 const TXT := {
 	"mark": ["Vendor", "摊主", "Marchand"],
 	"distracted": ["Distracted", "走神", "Distrait"],
 	"pebble": ["Pebble", "石子", "Caillou"],
-	"face": ["Show face", "露脸", "Visage"],
+	"face": ["Face", "露脸", "Visage"],
 	"used": ["used", "用过了", "utilisé"],
 	"loot": ["Stolen", "偷到", "Volé"],
 	"caught": ["Spotted!", "被发现了！", "Repéré !"],
 	"ugh": ["Ugh!", "呕——", "Beurk !"],
 	"plink": ["plink", "啪嗒", "plic"],
-	"phone": ["*phone buzzes*", "（手机响了）", "*le téléphone vibre*"],
-	"shout": ["*someone shouts*", "（有人在喊）", "*quelqu'un crie*"],
+	"phone": ["*buzz*", "（手机响了）", "*bzz*"],
+	"shout": ["*a shout*", "（有人在喊）", "*un cri*"],
 	"end_time": ["Time's up", "时间到", "Temps écoulé"],
 	"end_caught": ["The vendor zipped the bag and left", "摊主拉上拉链走了", "Le marchand a fermé son sac"],
 	"end_all": ["Cleaned out", "偷光了", "Tout est pris"],
 	"nothing": ["(nothing)", "（什么都没偷到）", "(rien)"],
 	"value": ["hidden value (test only): %d", "隐藏价值（测试用）：%d", "valeur cachée (test) : %d"],
 	"again": ["R: again", "R 再来一次", "R : recommencer"],
-	"help": ["mouse aim · click fire", "鼠标瞄准 · 左键发射", "souris viser · clic tirer"],
+	"help": ["←→ aim\nShift fine\nSpace fire", "←→ 瞄准\nShift 微调\n空格 发射", "←→ viser\nMaj précis\nEspace tirer"],
 }
 
-const C_BG := Color("#0b0b0e")         # 作者要「纯黑背景」；项目硬规矩不用纯黑，取一个看起来是黑的深色
-const C_PANEL := Color("#16161c")
-const C_EDGE := Color("#2c2c36")
-const C_BAG := Color("#3a2e3a")
-const C_BAG_LINE := Color("#463846")
-const C_TEXT := Color("#dfe8e2")
-const C_DIM := Color("#8fa69a")
-const C_LASER := Color("#ff5a5a")
-const C_WARN := Color("#e86050")
-const C_OK := Color("#7fc49a")
-const C_ROPE := Color("#c8c0b0")
+const C_BG := Color("#0b0b0e")          # 作者要「纯黑背景」；项目硬规矩不用纯黑，取一个看起来是黑的深色
+const C_PANEL := Color(0.03, 0.06, 0.05, 0.92)   # 和 UITheme 的 Panel 一样
+const C_EDGE := Color(0.3, 0.4, 0.35, 0.9)
+const C_SLOT := Color(0.1, 0.16, 0.14, 0.85)      # 和 UITheme 的 Button 一样
+const C_SLOT_OFF := Color(0.08, 0.1, 0.1, 0.6)
+const C_TEXT := Color("#dfe8e2")        # = UITheme.TEXT
+const C_DIM := Color("#8fa69a")         # = UITheme.TEXT_DIM
+const C_WARM := Color("#e8b860")        # = UITheme.WARM
+const C_LASER := Color("#e8604c")
+const C_WARN := Color("#e0705a")
+const C_OK := Color("#8fc4a2")
+const C_ROPE := Color("#b89868")
+const C_TAPE := Color("#2e2228")        # 拉链布带
 
 # ---------------------------------------------------------------- 状态
 var mode := "idle"            # zip_in / slide_in / play / slide_out / zip_out / result
@@ -114,7 +126,7 @@ var _font: Font
 var _phase_t := 0.0
 var _oy := 270.0              # 画面往下错开多少（滑入 / 滑出）
 var _zip := 0.0               # 拉链拉开到哪（0～1）
-var _spread := 0.0            # 拉开后两排齿往上下分开多远
+var _spread := 0.0            # 拉开后两排齿往上下分开多远（0～1）
 
 var _items: Array = []
 var _time := TIME_LIMIT
@@ -125,12 +137,11 @@ var _pebbles := PEBBLES
 var _face_used := false
 var _face_t := 0.0
 var _event_t := 9.0
-var _look := 0.0              # 立绘眼睛往哪看（-1 左，1 右，0 看包）
+var _look := 0.0              # 目标往哪看（<0 转过去，0 看包）
 var _loot: Array = []
 var _end := ""
 
 var _aim := PI / 2.0
-var _mouse_aim := true
 var _show_full := false
 var _hook := "idle"           # idle / out / back
 var _tip := ORIGIN
@@ -142,11 +153,22 @@ var _held := -1
 var _floats: Array = []       # {s, p, t, c}
 var _t := 0.0
 
+var _tex := {}                # 名字 → Texture2D（没有就是 null，画的时候退回色块）
+
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE      # 作者：不能用鼠标
 	_font = UITheme.font()
+	for n in ["bag_inside", "zip_tooth_a", "zip_tooth_b", "zip_slider", "claw", "pebble"]:
+		_tex[n] = _load(ART + n + ".png")
+	_tex["vendor"] = _load(VENDOR)
+	for it in ITEMS:
+		_tex[it["id"]] = _load(it["icon"])
+
+
+func _load(path: String) -> Texture2D:
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
 ## 单独试玩入口
@@ -163,6 +185,9 @@ func _new_round() -> void:
 	for it in ITEMS:
 		var d: Dictionary = (it as Dictionary).duplicate()
 		d["taken"] = false
+		var tex: Texture2D = _tex.get(it["id"])
+		var sz := tex.get_size() if tex != null else Vector2(10, 10)
+		d["r"] = maxf(sz.x, sz.y) * 0.5
 		_items.append(d)
 	_time = TIME_LIMIT
 	_attn = 0.0
@@ -176,6 +201,7 @@ func _new_round() -> void:
 	_loot.clear()
 	_end = ""
 	_floats.clear()
+	_aim = PI / 2.0
 	_reset_hook()
 	_set_mode("zip_in")
 	_sfx("wire_scrape")
@@ -246,17 +272,15 @@ func _play_tick(dt: float) -> void:
 	_time -= dt
 	if _auto:
 		_auto_tick()
-	# 瞄准（键盘）
-	var turn := 0.0
-	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
-		turn += 1.0        # 角度从右下（0）往左下（PI）走：← 让钩子往左
-	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
-		turn -= 1.0
-	if turn != 0.0:
-		_mouse_aim = false
-		_aim = clampf(_aim + turn * AIM_KEY_SPEED * dt, AIM_MIN, AIM_MAX)
-	elif _mouse_aim and not _auto:
-		_aim_at(get_local_mouse_position())
+	else:
+		# 瞄准：只有键盘。角度从右下（0）往左下（PI）走：← 让钩子往左
+		var turn := 0.0
+		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
+			turn += 1.0
+		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+			turn -= 1.0
+		var spd := AIM_FINE if Input.is_key_pressed(KEY_SHIFT) else AIM_SPEED
+		_aim = clampf(_aim + turn * spd * dt, AIM_MIN, AIM_MAX)
 	# 走神条
 	if _face_t > 0.0:
 		_face_t -= dt
@@ -267,12 +291,12 @@ func _play_tick(dt: float) -> void:
 	if _event_t <= 0.0:
 		_event_t = randf_range(EVENT_MIN, EVENT_MAX)
 		_attn = minf(1.0, _attn + EVENT_GAIN)
-		_look = 1.0 if randf() < 0.5 else -1.0
+		_look = -1.0
 		var phone := randf() < 0.5
-		_float(_tx("phone" if phone else "shout"), Vector2(PORTRAIT.position.x + 60, 60), C_DIM)
+		_float(_tx("phone" if phone else "shout"), Vector2(PORTRAIT.position.x + 70, 40), C_DIM)
 		_sfx("phone_buzz" if phone else "bell_soft")
 	if _attn < SAFE:
-		_look = move_toward(_look, 0.0, dt * 3.0)
+		_look = 0.0
 	# 被发现
 	if _hook != "idle" and _attn < SAFE:
 		_notice += dt
@@ -313,16 +337,6 @@ func _caught() -> void:
 
 
 # ================================================================ 钩爪
-func _aim_at(p: Vector2) -> void:
-	var v := p - ORIGIN
-	if v.length() < 2.0:
-		return
-	var a := atan2(v.y, v.x)
-	if a < 0.0:                   # 指到包口上面：贴到最近的一边
-		a = AIM_MIN if a > -PI / 2.0 else AIM_MAX
-	_aim = clampf(a, AIM_MIN, AIM_MAX)
-
-
 func _fire() -> void:
 	if mode != "play" or _hook != "idle":
 		return
@@ -383,7 +397,7 @@ func _hook_home() -> void:
 		var it: Dictionary = _items[_held]
 		it["taken"] = true
 		_loot.append(_held)
-		_float("+ " + I18n.row_text(it["name"]), ORIGIN + Vector2(0, -8), C_OK)
+		_float("+ " + I18n.row_text(it["name"]), ORIGIN + Vector2(0, -10), C_OK)
 		_sfx("drop_in")
 	_reset_hook()
 
@@ -469,9 +483,8 @@ func _use_pebble() -> void:
 		return
 	_pebbles -= 1
 	_attn = minf(1.0, _attn + PEBBLE_GAIN)
-	_look = 1.0 if randf() < 0.5 else -1.0
-	var side := PORTRAIT.position.x + 30.0 if _look < 0.0 else PORTRAIT.end.x - 30.0
-	_float(_tx("plink"), Vector2(side, 20), C_DIM)
+	_look = -1.0
+	_float(_tx("plink"), Vector2(PORTRAIT.position.x + 40, 26), C_DIM)
 	_sfx("pebbles")
 
 
@@ -482,7 +495,7 @@ func _use_face() -> void:
 	_face_t = FACE_HOLD
 	_attn = 1.0
 	_look = -1.0
-	_float(_tx("ugh"), Vector2(240, 12), C_WARN)
+	_float(_tx("ugh"), Vector2(240, 10), C_WARN)
 	_sfx("sigh")
 
 
@@ -496,7 +509,8 @@ func _auto_tick() -> void:
 		elif not _face_used:
 			_use_face()
 		return
-	# 找一个打得到、性价比最好的
+	if _attn <= 0.6:
+		return
 	var best := -1.0
 	var best_a := -1.0
 	var a := AIM_MIN
@@ -509,36 +523,13 @@ func _auto_tick() -> void:
 			if score > best:
 				best = score
 				best_a = a
-		a += deg_to_rad(1.0)
-	if best_a >= 0.0 and _attn > 0.6:
+		a += 0.0174533
+	if best_a >= 0.0:
 		_aim = best_a
 		_fire()
 
 
-# ================================================================ 输入
-func _gui_input(event: InputEvent) -> void:
-	if _auto:
-		return
-	var mm := event as InputEventMouseMotion
-	if mm != null:
-		_mouse_aim = true
-		return
-	var mb := event as InputEventMouseButton
-	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-		var p := get_local_mouse_position()
-		if mode == "result":
-			_new_round()
-		elif mode == "play":
-			if BTN_PEBBLE.has_point(p):
-				_use_pebble()
-			elif BTN_FACE.has_point(p):
-				_use_face()
-			elif AREA.has_point(p):
-				_aim_at(p)
-				_fire()
-		accept_event()
-
-
+# ================================================================ 输入（只有键盘）
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _auto:
 		return
@@ -591,7 +582,7 @@ func _draw() -> void:
 	if mode == "zip_in" or mode == "slide_in" or mode == "slide_out" or mode == "zip_out":
 		_draw_zipper()
 	if _oy < 270.0:
-		draw_set_transform(Vector2(0, round(_oy)))
+		_xf(Vector2.ZERO)
 		_draw_portrait()
 		_draw_bag()
 		_draw_left()
@@ -601,70 +592,102 @@ func _draw() -> void:
 			var c: Color = f["c"]
 			c.a = 1.0 - k
 			_text(f["s"], f["p"] - Vector2(0, 10.0 * k), c, HORIZONTAL_ALIGNMENT_CENTER)
-		draw_set_transform(Vector2.ZERO)
+	draw_set_transform(Vector2.ZERO)
 
 
-## 拉链：一排齿，拉头从左往右走，走过的地方两排齿上下分开；滑入时两排齿一直往外散
+## 画面整体往下错开 _oy（滑入 / 滑出）；at / rot 用来画转过角度的东西（钩爪）
+func _xf(at: Vector2, rot := 0.0) -> void:
+	draw_set_transform(Vector2(0, round(_oy)) + at, rot)
+
+
+## 拉链：两排黄铜齿咬在布带上，拉头从左往右走，走过的地方两排齿上下分开；滑入时两排齿一直往外散
 func _draw_zipper() -> void:
 	var y := 135.0
 	var x0 := 30.0
 	var x1 := 450.0
 	var sx := lerpf(x0, x1, _zip)
-	var tape := Color("#2a2a32")
-	var tooth := Color("#a8a8b0")
 	var spread := _spread * 160.0
+	var ta: Texture2D = _tex.get("zip_tooth_a")
+	var tb: Texture2D = _tex.get("zip_tooth_b")
+	# 布带（没拉开的部分是一条，拉开的部分分成上下两条）
 	var x := x0
-	var i := 0
-	while x <= x1:
+	while x < x1:
 		var g := 0.0
 		if x < sx:
 			g = minf(12.0, (sx - x) * 0.12) + spread
-		var up := i % 2 == 0
-		var ty := y - 3.0 - g if up else y + g
-		draw_rect(Rect2(x, (y - 7.0 - g) if up else (y + 3.0 + g), 4, 4), tape)
-		draw_rect(Rect2(x, ty, 3, 3), tooth)
+		draw_rect(Rect2(x, y - 7.0 - g, 3, 5), C_TAPE)
+		draw_rect(Rect2(x, y + 2.0 + g, 3, 5), C_TAPE)
+		x += 3.0
+	# 齿：上排、下排交错，没拉开时咬在中线上
+	x = x0
+	var i := 0
+	while x < x1:
+		var g2 := 0.0
+		if x < sx:
+			g2 = minf(12.0, (sx - x) * 0.12) + spread
+		if i % 2 == 0:
+			_tooth(ta, Vector2(x, y - 3.0 - g2), C_WARM)
+		else:
+			_tooth(tb, Vector2(x, y - 1.0 + g2), C_WARM.darkened(0.2))
 		x += 3.0
 		i += 1
-	# 拉头
 	if _spread < 0.05:
-		draw_rect(Rect2(sx - 4, y - 6, 9, 12), Color("#c8c8d0"))
-		draw_rect(Rect2(sx + 5, y - 2, 7, 4), Color("#8a8a94"))
+		var sl: Texture2D = _tex.get("zip_slider")
+		if sl != null:
+			draw_texture(sl, Vector2(round(sx) - 5, y - 7))
+		else:
+			draw_rect(Rect2(sx - 4, y - 6, 9, 12), C_WARM)
+
+
+func _tooth(t: Texture2D, p: Vector2, fallback: Color) -> void:
+	if t != null:
+		draw_texture(t, p.round())
+	else:
+		draw_rect(Rect2(p.round(), Vector2(3, 4)), fallback)
+
+
+func _panel(r: Rect2) -> void:
+	draw_rect(r, C_PANEL)
+	draw_rect(r.grow(-0.5), C_EDGE, false, 1.0)
 
 
 func _draw_portrait() -> void:
-	draw_rect(PORTRAIT, C_PANEL)
-	draw_rect(PORTRAIT, C_EDGE, false, 1.0)
-	_text(_tx("mark"), PORTRAIT.position + Vector2(8, 6), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	# 占位小人：头、肩膀、眼睛（看包时眼睛往下，走神时往两边）
-	var c := Vector2(240, 44)
-	var skin := Color("#8c7a6c")
-	draw_rect(Rect2(c.x - 30, c.y + 18, 60, 16), Color("#4a4a5a"))     # 肩膀
-	draw_circle(c, 20, skin)
-	var watching := _attn < SAFE
-	var ey := 3.0 if watching else -1.0
-	var ex := _look * 4.0
-	for s in [-8.0, 8.0]:
-		draw_rect(Rect2(c.x + s - 3, c.y - 3, 7, 6), Color("#e6ddd0"))
-		draw_rect(Rect2(c.x + s - 1 + ex * 0.5, c.y - 2 + ey * 0.5, 3, 3), Color("#2a2420"))
-	if _face_t > 0.0:      # 被丑到了：嘴扭成波浪
-		for k in 5:
-			draw_rect(Rect2(c.x - 7 + k * 3, c.y + 9 + (k % 2) * 2, 3, 2), Color("#3a2a28"))
+	_panel(PORTRAIT)
+	_text(_tx("mark"), PORTRAIT.position + Vector2(8, 5), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	# 摊主：待机 4 帧、100ms 一帧（项目规矩）；看包时朝右（朝着篮子），走神时转过去
+	var v: Texture2D = _tex.get("vendor")
+	var feet := Vector2(240, PORTRAIT.end.y - 3)
+	var top := feet - Vector2(16, 51)
+	if v != null:
+		var f := int(_t / 0.1) % 4
+		var src := Rect2(f * 40, 0, 40, 52)
+		if _look < 0.0:
+			draw_texture_rect_region(v, Rect2(top.x + 32, top.y, -40, 52), src)   # 负宽 = 左右翻
+		else:
+			draw_texture_rect_region(v, Rect2(top, Vector2(40, 52)), src)
 	else:
-		draw_rect(Rect2(c.x - 5, c.y + 10, 10, 2), Color("#3a2a28"))
+		draw_rect(Rect2(top.x + 8, top.y + 8, 16, 44), Color("#5e6a5a"))
+	# 被丑到：头顶几道波浪线
+	if _face_t > 0.0:
+		for k in 3:
+			var wy := top.y + 2.0 - k * 4.0
+			for j in 4:
+				draw_rect(Rect2(top.x + 22 + j * 2, wy + (j % 2), 2, 1), C_OK)
 	# 头上的「!」：涨到满就是被发现
 	if _notice > 0.0:
 		var k2 := clampf(_notice / NOTICE_SEC, 0.0, 1.0)
-		var h := 4.0 + 10.0 * k2
+		var h := 3.0 + 7.0 * k2
 		var wc := C_WARN
 		wc.a = 0.4 + 0.6 * k2
-		draw_rect(Rect2(c.x + 24, c.y - 18 - h, 3, h), wc)
-		draw_rect(Rect2(c.x + 24, c.y - 15, 3, 3), wc)
+		var ex := top.x + 30.0
+		draw_rect(Rect2(ex, top.y + 4.0 - h, 2, h), wc)
+		draw_rect(Rect2(ex, top.y + 6.0, 2, 2), wc)
 	# 走神条
-	_text(_tx("distracted"), Vector2(BAR.position.x, BAR.position.y - 18), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	draw_rect(BAR, Color("#26262e"))
-	var fill := Rect2(BAR.position, Vector2(BAR.size.x * _attn, BAR.size.y))
-	draw_rect(fill, C_OK if _attn >= SAFE else C_WARN)
-	var sx := BAR.position.x + BAR.size.x * SAFE
+	_text(_tx("distracted"), Vector2(BAR.position.x, BAR.position.y - 17), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	draw_rect(BAR.grow(1.0), C_EDGE.darkened(0.5))
+	draw_rect(BAR, Color(0.06, 0.09, 0.08))
+	draw_rect(Rect2(BAR.position, Vector2(round(BAR.size.x * _attn), BAR.size.y)), C_OK if _attn >= SAFE else C_WARN)
+	var sx := round(BAR.position.x + BAR.size.x * SAFE)
 	var yy := BAR.position.y - 2.0
 	while yy < BAR.end.y + 2.0:
 		draw_rect(Rect2(sx, yy, 1, 1), C_TEXT)
@@ -672,166 +695,160 @@ func _draw_portrait() -> void:
 
 
 func _draw_bag() -> void:
-	draw_rect(AREA, C_BAG)
-	var y := AREA.position.y + 6.0
-	while y < AREA.end.y:          # 布纹
-		draw_rect(Rect2(AREA.position.x, y, AREA.size.x, 1), C_BAG_LINE)
-		y += 9.0
-	draw_rect(AREA, C_EDGE, false, 1.0)
-	# 包口：上边一排拉开的拉链齿，中间是开口
+	var bag: Texture2D = _tex.get("bag_inside")
+	if bag != null:
+		draw_texture(bag, AREA.position)
+	else:
+		draw_rect(AREA, Color("#271d24"))
+		for rr in DIVIDERS:
+			draw_rect(rr, Color("#8a5a36"))
+	# 包口：上边一排拉开的拉链，正中是开口
+	var ta: Texture2D = _tex.get("zip_tooth_a")
+	var tb: Texture2D = _tex.get("zip_tooth_b")
+	draw_rect(Rect2(AREA.position.x, AREA.position.y - 6, AREA.size.x, 5), C_TAPE)
 	var x := AREA.position.x
-	while x < AREA.end.x:
-		if absf(x - ORIGIN.x) > 14.0:
-			draw_rect(Rect2(x, AREA.position.y - 3, 3, 3), Color("#a8a8b0"))
-		x += 4.0
-	for rr in DIVIDERS:
-		draw_rect(rr, Color("#5a4a58"))
-	for i in _items.size():
-		var it: Dictionary = _items[i]
+	var i := 0
+	while x < AREA.end.x - 3.0:
+		var off := absf(x - ORIGIN.x)
+		if off > 12.0:
+			_tooth(ta if i % 2 == 0 else tb, Vector2(x, AREA.position.y - 5.0 + (i % 2)), C_WARM)
+		x += 3.0
+		i += 1
+	draw_rect(Rect2(ORIGIN.x - 12, AREA.position.y - 6, 24, 5), C_BG)       # 开口：黑的，看得见是个口子
+	# 东西
+	for idx in _items.size():
+		var it: Dictionary = _items[idx]
 		if it["taken"]:
 			continue
-		_draw_item(it)
+		var t: Texture2D = _tex.get(it["id"])
+		var p: Vector2 = it["pos"]
+		if t != null:
+			draw_texture(t, (p - t.get_size() / 2.0).round())
+		else:
+			draw_circle(p, float(it["r"]), C_WARM)
 	# 激光
 	if _hook == "idle" and mode == "play":
 		var tr: Dictionary = _trace(Vector2.from_angle(_aim), MAX_BOUNCE + 1 if _show_full else 1, 0.0 if _show_full else LASER_TAIL)
 		var pts: Array = tr["pts"]
 		for k in range(pts.size() - 1):
 			var lc := C_LASER
-			lc.a = 0.75 if k == 0 else (0.45 if _show_full else 0.3)
+			lc.a = 0.8 if k == 0 else (0.5 if _show_full else 0.35)
 			draw_line(pts[k], pts[k + 1], lc, 1.0)
 		if int(tr["hit"]) >= 0:
 			var hp: Vector2 = pts[pts.size() - 1]
-			draw_rect(Rect2(hp.x - 1, hp.y - 1, 3, 3), C_LASER)
-	# 钩绳 + 钩爪
+			draw_rect(Rect2(hp.round() - Vector2(1, 1), Vector2(3, 3)), C_LASER)
+	# 钩绳
 	if _hook != "idle":
 		for k in range(_path.size()):
 			var a: Vector2 = _path[k]
 			var b: Vector2 = _tip if k == _path.size() - 1 else _path[k + 1]
 			draw_line(a, b, C_ROPE, 1.0)
-	var claw := _tip
-	var d := _dir if _hook == "out" else Vector2.from_angle(_aim)
-	var n := Vector2(-d.y, d.x)
-	draw_line(claw, claw + d * 4.0 + n * 3.0, C_ROPE, 1.0)
-	draw_line(claw, claw + d * 4.0 - n * 3.0, C_ROPE, 1.0)
-	draw_rect(Rect2(ORIGIN.x - 4, ORIGIN.y - 6, 9, 4), Color("#6a5a6a"))   # 云的手（占位）
-
-
-func _draw_item(it: Dictionary) -> void:
-	var p: Vector2 = it["pos"]
-	var c: Color = it["c"]
-	var dark := c.darkened(0.35)
-	match str(it["id"]):
-		"watch":
-			draw_rect(Rect2(p.x - 2, p.y - 9, 5, 18), dark)
-			draw_circle(p, 6, c)
-			draw_circle(p, 4, Color("#f4ecd0"))
-			draw_rect(Rect2(p.x, p.y - 3, 1, 3), dark)
-		"water":
-			draw_rect(Rect2(p.x - 5, p.y - 7, 10, 15), c)
-			draw_rect(Rect2(p.x - 2, p.y - 10, 5, 3), dark)
-			draw_rect(Rect2(p.x - 5, p.y, 10, 8), dark.lightened(0.2))
-		"book":
-			draw_rect(Rect2(p.x - 8, p.y - 6, 16, 12), c)
-			draw_rect(Rect2(p.x - 8, p.y - 6, 3, 12), dark)
-		"gem":
-			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(5, 0), p + Vector2(0, 6), p + Vector2(-5, 0)]), c)
-			if fmod(_t, 1.4) < 0.25:
-				draw_rect(Rect2(p.x + 3, p.y - 7, 2, 2), C_TEXT)
-		"can":
-			draw_rect(Rect2(p.x - 8, p.y - 9, 16, 18), c)
-			draw_rect(Rect2(p.x - 8, p.y - 3, 16, 6), dark)
-		"key":
-			draw_circle(p + Vector2(-3, 0), 3, c)
-			draw_rect(Rect2(p.x - 1, p.y - 1, 7, 2), c)
-			draw_rect(Rect2(p.x + 4, p.y + 1, 2, 2), c)
-		_:
-			draw_circle(p, float(it["r"]), c)
+	# 钩爪（图是朝下的：转到当前方向）
+	var dir: Vector2 = Vector2.from_angle(_aim)
+	if _hook == "out":
+		dir = _dir
+	elif _hook == "back":
+		var back_to: Vector2 = _path[_path.size() - 1]
+		dir = (_tip - back_to).normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2.DOWN
+	var claw: Texture2D = _tex.get("claw")
+	_xf(_tip.round(), dir.angle() - PI / 2.0)
+	if claw != null:
+		draw_texture(claw, Vector2(-3, -1))
+	else:
+		draw_rect(Rect2(-2, 0, 5, 5), C_ROPE)
+	_xf(Vector2.ZERO)
 
 
 func _draw_left() -> void:
-	draw_rect(LEFT, C_PANEL)
-	draw_rect(LEFT, C_EDGE, false, 1.0)
-	_button(BTN_PEBBLE, "[1] ×%d" % _pebbles, _tx("pebble"), _pebbles > 0)
-	_button(BTN_FACE, "[2]", _tx("face") if not _face_used else _tx("used"), not _face_used)
-	_text(_tx("help"), Vector2(LEFT.position.x + 4, LEFT.end.y - 18), C_DIM, HORIZONTAL_ALIGNMENT_LEFT, LEFT.size.x - 8)
-
-
-func _button(r: Rect2, l1: String, l2: String, on: bool) -> void:
-	draw_rect(r, Color("#22222a") if on else Color("#18181e"))
-	draw_rect(r, C_EDGE, false, 1.0)
-	var c := C_TEXT if on else C_DIM
-	_text(l1, r.position + Vector2(4, 4), c, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(l2, r.position + Vector2(4, 21), c, HORIZONTAL_ALIGNMENT_LEFT)
-
-
-func _draw_right() -> void:
-	draw_rect(RIGHT, C_PANEL)
-	draw_rect(RIGHT, C_EDGE, false, 1.0)
-	var secs := int(ceil(_time))
-	_text("%d" % secs, Vector2(RIGHT.get_center().x, RIGHT.position.y + 4), C_WARN if secs <= 10 else C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, -1, 28)
-	# 被发现次数
-	for i in STRIKES:
-		var r := Rect2(RIGHT.get_center().x - 16 + i * 12, RIGHT.position.y + 40, 8, 8)
-		draw_rect(r, C_WARN if i < _strikes else Color("#2a2a32"))
-	_text(_tx("loot"), Vector2(RIGHT.position.x + 6, RIGHT.position.y + 56), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	var y := RIGHT.position.y + 72.0
-	for idx in _loot:
-		_text(I18n.row_text(_items[idx]["name"]), Vector2(RIGHT.position.x + 6, y), C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	_panel(LEFT)
+	# 石子
+	var on1 := _pebbles > 0
+	_slot(SLOT_PEBBLE, on1)
+	var pb: Texture2D = _tex.get("pebble")
+	if pb != null:
+		draw_texture(pb, SLOT_PEBBLE.position + Vector2(5, 5), Color(1, 1, 1, 1.0 if on1 else 0.3))
+	_text("1", SLOT_PEBBLE.position + Vector2(SLOT_PEBBLE.size.x - 9, 2), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	_text("×%d" % _pebbles, SLOT_PEBBLE.position + Vector2(17, 1), C_TEXT if on1 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(_tx("pebble"), SLOT_PEBBLE.position + Vector2(5, 17), C_TEXT if on1 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	# 露脸
+	var on2 := not _face_used
+	_slot(SLOT_FACE, on2)
+	_text("2", SLOT_FACE.position + Vector2(SLOT_FACE.size.x - 9, 2), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(_tx("face"), SLOT_FACE.position + Vector2(5, 1), C_TEXT if on2 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	if not on2:
+		_text(_tx("used"), SLOT_FACE.position + Vector2(5, 17), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	# 操作提示
+	var y := SLOT_FACE.end.y + 8.0
+	for line in _tx("help").split("\n"):
+		_text(line, Vector2(LEFT.position.x + 6, y), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
 		y += 15.0
 
 
+func _slot(r: Rect2, on: bool) -> void:
+	draw_rect(r, C_SLOT if on else C_SLOT_OFF)
+	draw_rect(r.grow(-0.5), C_EDGE if on else C_EDGE.darkened(0.4), false, 1.0)
+
+
+func _draw_right() -> void:
+	_panel(RIGHT)
+	var secs := int(ceil(_time))
+	var tc := C_TEXT
+	if secs <= 10 and int(_t * 4.0) % 2 == 0:
+		tc = C_WARN
+	_text("%d" % secs, Vector2(RIGHT.get_center().x, RIGHT.position.y + 4), tc, HORIZONTAL_ALIGNMENT_CENTER, 28)
+	# 被发现次数
+	for i in STRIKES:
+		var r := Rect2(RIGHT.get_center().x - 16 + i * 12, RIGHT.position.y + 40, 8, 8)
+		draw_rect(r, C_WARN if i < _strikes else C_SLOT)
+		draw_rect(r.grow(-0.5), C_EDGE, false, 1.0)
+	_text(_tx("loot"), Vector2(RIGHT.position.x + 6, RIGHT.position.y + 56), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	# 偷到的：小图标一排排
+	var col := 0
+	var row := 0
+	for idx in _loot:
+		var t: Texture2D = _tex.get(_items[idx]["id"])
+		var cell := Rect2(RIGHT.position.x + 6 + col * 24, RIGHT.position.y + 74 + row * 24, 20, 20)
+		_slot(cell, true)
+		if t != null:
+			draw_texture(t, (cell.get_center() - t.get_size() / 2.0).round())
+		col += 1
+		if col >= 3:
+			col = 0
+			row += 1
+
+
 func _draw_result() -> void:
-	if mode == "result":
-		_text(_tx(_end) if _end != "" else "", Vector2(240, 60), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-		var y := 92.0
-		var total := 0
-		if _loot.is_empty():
-			_text(_tx("nothing"), Vector2(240, y), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
-		for idx in _loot:
-			_text(I18n.row_text(_items[idx]["name"]), Vector2(240, y), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-			total += int(_items[idx]["v"])
-			y += 15.0
-		_text(_tx("value") % total, Vector2(240, 210), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
-		_text(_tx("again"), Vector2(240, 240), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(_tx(_end) if _end != "" else "", Vector2(240, 56), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	var total := 0
+	if _loot.is_empty():
+		_text(_tx("nothing"), Vector2(240, 100), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var n := _loot.size()
+	var x0 := 240.0 - (n * 24.0 - 4.0) / 2.0
+	for k in n:
+		var idx: int = _loot[k]
+		var cell := Rect2(round(x0 + k * 24.0), 90, 20, 20)
+		_slot(cell, true)
+		var t: Texture2D = _tex.get(_items[idx]["id"])
+		if t != null:
+			draw_texture(t, (cell.get_center() - t.get_size() / 2.0).round())
+		total += int(_items[idx]["v"])
+	var y := 122.0
+	for idx in _loot:
+		_text(I18n.row_text(_items[idx]["name"]), Vector2(240, y), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		y += 15.0
+	_text(_tx("value") % total, Vector2(240, 220), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(_tx("again"), Vector2(240, 242), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _text(s: String, at: Vector2, c: Color, align: int, width := -1.0, size := 14) -> void:
+func _text(s: String, at: Vector2, c: Color, align: int, size := 14) -> void:
 	var x := at.x
 	var w := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	if width > 0.0 and w > width:       # 放不下就换行（左对齐）
-		var lines := _wrap(s, width, size)
-		var yy := at.y - (lines.size() - 1) * 15.0
-		for ln in lines:
-			_text(ln, Vector2(at.x, yy), c, align, -1.0, size)
-			yy += 15.0
-		return
 	if align == HORIZONTAL_ALIGNMENT_CENTER:
 		x -= w / 2.0
 	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
 		x -= w
 	var base := at.y + _font.get_ascent(size)
-	var sh := Color(0.02, 0.02, 0.03, c.a * 0.8)
-	draw_string(_font, Vector2(round(x), round(base) + 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, sh)
+	draw_string(_font, Vector2(round(x), round(base) + 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.01, 0.02, 0.02, c.a * 0.8))
 	draw_string(_font, Vector2(round(x), round(base)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
-
-
-func _wrap(s: String, width: float, size: int) -> Array:
-	var out: Array = []
-	var cur := ""
-	var sep := " " if s.contains(" ") else ""
-	var parts: Array = []
-	if sep == " ":
-		parts = Array(s.split(" "))
-	else:
-		for ch in s:          # 中文：一个字一个字断
-			parts.append(ch)
-	for p in parts:
-		var tryit: String = p if cur == "" else cur + sep + p
-		if _font.get_string_size(tryit, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width and cur != "":
-			out.append(cur)
-			cur = p
-		else:
-			cur = tryit
-	if cur != "":
-		out.append(cur)
-	return out
