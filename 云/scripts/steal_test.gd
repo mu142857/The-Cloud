@@ -1,0 +1,70 @@
+extends Node
+## 偷窃原型单独试玩（12-09）：scenes/steal_test.tscn。编辑器里打开这个场景按 F6，或
+##   godot --path . scenes/steal_test.tscn
+## 玩法、操作见 scripts/steal.gd 文件头；设计见 docs/小偷玩法_设计.md。
+## 命令行（-- 后面）：--auto  自动玩（自己扔石子、挑性价比最好的打），一轮结束打一行 STEAL_QA 然后退出。
+##                    --scale=2  窗口开成几倍（默认 1 = 480×270）。
+## 作者在办公室测：不管设置是不是全屏，一律开成右下角小窗口；不改、不存玩家的设置。
+##   - / = 键：窗口 1～4 倍；M 键：静音 / 取消静音。
+## 编辑器开着「嵌入游戏窗口」时窗口大小由编辑器管，这里改不了。
+
+const STEAL := preload("res://scripts/steal.gd")
+
+var _g   # steal.gd（不写类型：要读它脚本里的变量）
+var _auto := false
+var _scale := 1
+
+
+func _ready() -> void:
+	GameSettings.load_and_apply()
+	_auto = "--auto" in OS.get_cmdline_user_args()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--scale="):
+			_scale = clampi(int(a.trim_prefix("--scale=")), 1, 4)
+	_small_window.call_deferred()
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	_g = STEAL.new()
+	_g.name = "steal"
+	_g._auto = _auto
+	layer.add_child(_g)
+	_g.finished.connect(_on_finished)
+	_g.start_standalone()
+
+
+func _on_finished() -> void:
+	if not _auto:
+		return
+	var names: Array = []
+	var total := 0
+	for idx in _g._loot:
+		names.append(_g._items[idx]["id"])
+		total += int(_g._items[idx]["v"])
+	print("STEAL_QA end=%s loot=%s value=%d strikes=%d time_left=%.1f" % [_g._end, ",".join(names), total, _g._strikes, _g._time])
+	get_tree().quit()
+
+
+func _small_window() -> void:
+	if Engine.is_embedded_in_editor():
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	var size := Vector2i(480, 270) * _scale
+	DisplayServer.window_set_size(size)
+	var scr := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	DisplayServer.window_set_position(scr.position + scr.size - size - Vector2i(24, 24))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var ke := event as InputEventKey
+	if ke == null or not ke.pressed or ke.echo:
+		return
+	match ke.keycode:
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			_scale = maxi(1, _scale - 1)
+			_small_window()
+		KEY_EQUAL, KEY_KP_ADD:
+			_scale = mini(4, _scale + 1)
+			_small_window()
+		KEY_M:
+			var bus := AudioServer.get_bus_index("Master")
+			AudioServer.set_bus_mute(bus, not AudioServer.is_bus_mute(bus))
