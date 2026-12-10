@@ -1,0 +1,31 @@
+extends SceneTree
+func _initialize()->void:call_deferred("run")
+func put(n:Node,k:String)->void:
+	n.anchor=k
+	n.edge={}
+	n.foot=n.v(n.nodes[k])
+	n.sync_view()
+func run()->void:
+	change_scene_to_file("res://scenes/canyon_foldshore_test.tscn")
+	await scene_changed
+	var n=current_scene
+	var ok:bool=not n.flag("publicwater")
+	put(n,"gatevalve")
+	n.trigger(true)
+	ok=ok and n.flag("publicwater") and n.book.effects[0].kind=="ration_water"
+	put(n,"wash")
+	n.trigger()
+	await scene_changed
+	n=current_scene
+	ok=ok and n.area_id=="canyon_colorhouse" and n.anchor=="outside" and n.flag("publicwater") and n.book.effects[0].kind=="assay_water"
+	put(n,"outside")
+	n.trigger()
+	await scene_changed
+	n=current_scene
+	ok=ok and n.area_id=="canyon_foldshore" and n.anchor=="wash"
+	put(n,"gatevalve")
+	n.trigger(true)
+	ok=ok and not n.flag("publicwater")
+	print("WATER_TRANSFER ","PASS" if ok else "FAIL"," canal diverted / reached assay bowl / return to same sluice / restored")
+	quit(0 if ok else 1)
+

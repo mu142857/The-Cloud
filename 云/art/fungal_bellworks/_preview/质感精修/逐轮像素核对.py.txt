@@ -1,0 +1,59 @@
+from pathlib import Path
+import sys
+from hashlib import md5
+from datetime import datetime
+from zoneinfo import ZoneInfo
+from PIL import Image
+import numpy as np,os,re
+z=Path('art');r=z/'fungal_bellworks/_preview/质感精修';p=r.parent
+def ref(f):return '<'+os.path.relpath(f,r)+'>'
+def direct(f,what):return '['+what+']('+ref(f)+')'
+def img(f):
+ a=np.array(Image.open(f).convert('RGBA'));a[:,:,:3][a[:,:,3]==0]=0
+ return a
+def native(f):
+ a=img(f);assert a.shape[:2]==(1080,1920),f
+ a0=a[::4,::4]
+ assert np.all(a.reshape(270,4,480,4,4)==a0[:,None,:,None,:]),f
+ return a0
+def delta(a,b):return int(np.any(a!=b,axis=-1).sum())
+def md(f):return md5(f.read_bytes()).hexdigest()
+def tm(f):return datetime.fromtimestamp(f.stat().st_mtime,ZoneInfo('America/Toronto')).strftime('%H:%M:%S')
+areas=[('fungal_bellworks','倾钟埠外景',6),('fungal_raftloft','浮桶宿舍',4),('fungal_weighhouse','工人磅房',4),('fungal_dropwell','分拣井',4)]
+ls=['# 倾钟埠 · 十八轮质感精修','外景六轮，三间室内各四轮。单轮的「改前 / 改后」必须实变。一个镜头在相邻轮次的「上一轮改后 / 下一轮改前」应当衔接。分拣井第二轮和第三轮之间另做过一次梯口修订，数字单列。','',
+'[中景同位局部](中景同位对照.png) · [单层四倍原件](逐层复看/) · [作者所见钟顶的前后图](钟顶同位对照.png) · [六镜头全图](六镜头同位对照.png) · [原路前后动图](同路线新旧对照.webp) · [正式图层叠加](正式图层叠加.png) · [同进程按键验收](运行验证/正式验收.md)','','以下是各轮原始问题清单全文。表格列出真实写入时间、各 PNG 的 MD5，以及可见 RGBA 改变的原生像素数。证据图已经核对为最近邻四倍。','']
+ct=0;rounds=0;layerct=0;items=0
+for name,cn,last in areas:
+ pr=z/name/'_preview';m=pr/'质感精修';sc=m if (m/'r1_问题.md').exists() else m/'selfcheck'
+ ls+=['## '+cn,direct(pr,'正式图目录')+' · '+direct(m/'before','精修开始时存档')+' · '+direct(sc,'原始问题和图'),'']
+ for i in range(1,last+1):
+  f=sc/f'r{i}_问题.md';raw=f.read_text().strip();ls+=['### 第 '+str(i)+' 轮',direct(f,f.name),'','```text',raw,'```','']
+  if name=='fungal_dropwell' and i==3:ls+=[direct(m/'梯口辨路/说明.md','独立梯口修订')+' 介于第二、三轮之间。上口变化 0，中层变化 1022，井底变化 1104 原生像素。','','']
+  ls+=['| 改前 | 改后 | 本地时间（前 / 后） | 改前 MD5 | 改后 MD5 | 变化像素 |','|---|---|---|---|---|---:|']
+  rounds+=1;items+=len(re.findall(r'^\s*\d+[.)、．]',raw,re.M))
+  for a in sorted(sc.glob(f'r{i}_before*.png')):
+   b=a.with_name(a.name.replace('_before','_after',1));aa,bb=native(a),native(b);n=delta(aa,bb);assert n>0,(a,b)
+   mult=a.stem.rsplit('_',1)[-1];isly=name=='fungal_raftloft' and mult in ('main','back','front');layerct+=int(isly);ct+=int(not isly)
+   if i>1:
+    pred=a.with_name(a.name.replace(f'r{i}_before',f'r{i-1}_after'))
+    if pred.exists():
+     d=delta(native(pred),aa)
+     if name=='fungal_dropwell' and i==3:
+      assert d=={'bottom':1104,'middle':1022,'top':0}[mult]
+      if mult=='middle':
+       assert np.array_equal(aa,img(m/'梯口辨路/after_middle.png'))
+     else:assert d==0,(pred,a,d)
+    else:assert isly and i==3,(pred,a)
+   if i==last:
+    if name=='fungal_bellworks':final=pr/a.name.split('_before_',1)[1]
+    elif name=='fungal_dropwell':final=pr/({'top':'final_top.png','bottom':'final.png','middle':'final_middle.png'}[mult])
+    else:final=(pr.parent/(mult+'.png')) if isly else pr/'final.png'
+    assert delta(bb,img(final))==0,(b,final)
+   ls+=[f'| {direct(a,a.name)} | {direct(b,b.name)} | {tm(a)} / {tm(b)} | {md(a)} | {md(b)} | {n:,} |']
+  ls+=['']
+ comp=pr/('final_cam_0.png' if name=='fungal_bellworks' else 'final.png')
+ assert delta(img(comp),native(pr/'final_1920.png'))==0
+ls+=['## 复核范围',f'共核对 {rounds} 轮、{ct} 组合成镜头前后图。另外通过同样的四倍检查核对宿舍的 {layerct} 组单层证据。各区其余单层与沿路取样见相应目录。','独立小样，原路线保留；修正了过门时旧场景处理按键的顺序。未在窗口手玩，也未验证战斗。外景六个镜头风格检查为零失败，各有 6 至 7 项警告，详见风格与悬空.txt。']
+(r/'本轮自查全文.md').write_text('\n'.join(ls)+'\n')
+print(rounds,ct,layerct,'pairs checked, numbered items',items)
+

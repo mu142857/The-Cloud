@@ -1,0 +1,181 @@
+{
+  "override_cfg_present": false,
+  "description": "Full pixel comparison after normalizing hidden RGB of fully transparent pixels. No screenshots.",
+  "project_and_logic": {
+    "project.godot": "74bb42d6954432334ca819c467e4abc9",
+    "scripts/fungal_bellworks_test.gd": "2ee3166788f2dac1d3956ecc1ebf5294",
+    "scripts/fungal_raftloft_test.gd": "ec4be5cd3b14b6caa3dc34c140ff74e5",
+    "scripts/fungal_weighhouse_test.gd": "bbba5442d00651e9bee6397277147f22",
+    "scripts/fungal_dropwell_test.gd": "40a2e3f32c4d2d394cac23d5ebc432a6",
+    "scenes/fungal_bellworks_test.tscn": "947891c6b6f850d238db14008b7760b7",
+    "scenes/fungal_raftloft_test.tscn": "ee54fb500a2d564320b0df55ae2053eb",
+    "scenes/fungal_weighhouse_test.tscn": "d7b0350fbc472a6dad22ec9e7ffca8e4",
+    "scenes/fungal_dropwell_test.tscn": "218bd01877374766ec047b607785b5f4",
+    "art/fungal_bellworks/walk.json": "64ed2527e14922bafdca760c12ad3e8e",
+    "art/fungal_raftloft/walk.json": "eeab8332a05345e68ad02530b4142dd9",
+    "art/fungal_weighhouse/walk.json": "2c6f263a654f0b45d7170c1863f48d58",
+    "art/fungal_dropwell/walk.json": "eddc3e4135fa0be1739c9571a123366c"
+  },
+  "imported_layers": [
+    {
+      "uri": "res://art/fungal_bellworks/sky.png",
+      "ctex": "res://.godot/imported/sky.png-84f6ec14c30d99550a29e31054a8fe49.ctex",
+      "width": 480,
+      "height": 270,
+      "source_md5": "7b8aca91bdb0e60bfef757c60028ce71",
+      "ctex_md5": "e661eed2243997b9ee12654de59aa338",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_bellworks/ridge.png",
+      "ctex": "res://.godot/imported/ridge.png-c52660182fd3db350b19a33dd2060d37.ctex",
+      "width": 605,
+      "height": 314,
+      "source_md5": "5cf7b40c3a6ac65c3771bc1df55fb924",
+      "ctex_md5": "27e0ad0772f47d3e0100513c65e6b3d9",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_bellworks/far.png",
+      "ctex": "res://.godot/imported/far.png-ff42d8c9683f535b13d63fbcce030525.ctex",
+      "width": 855,
+      "height": 402,
+      "source_md5": "c9d2323d60dcb05d2eb712a8c24dc124",
+      "ctex_md5": "b2b4708f4e35b18b8c9b766a8e7ea8e9",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_bellworks/midfar.png",
+      "ctex": "res://.godot/imported/midfar.png-c2e00fe38a20d2975ca219b53d41083e.ctex",
+      "width": 1271,
+      "height": 548,
+      "source_md5": "b7fdb5330e1164228f753d4ad6f7b6f4",
+      "ctex_md5": "4f95db837daf1507d6e26588fa9c3e69",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_bellworks/mid.png",
+      "ctex": "res://.godot/imported/mid.png-3f1a7877e8ef67289d21c77f57681860.ctex",
+      "width": 1770,
+      "height": 723,
+      "source_md5": "30261ea29991a9166bfc8ed36aa3cf57",
+      "ctex_md5": "0d0aa49dc9bbe1fe7269140791396b4f",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_bellworks/main.png",
+      "ctex": "res://.godot/imported/main.png-c5977ca8caac06a01d748fd5729a0a7b.ctex",
+      "width": 2560,
+      "height": 1000,
+      "source_md5": "a8afba9bd973bdafddb83ea4c59bc1be",
+      "ctex_md5": "165667a72ba8a18feb69954a212ae429",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_bellworks/front.png",
+      "ctex": "res://.godot/imported/front.png-b93a7fe08278187d3370fbf040588d75.ctex",
+      "width": 3392,
+      "height": 1292,
+      "source_md5": "24b15cdbde15d47dfed4162de0b8e6eb",
+      "ctex_md5": "d34050bd3f515f7e67bf248df5b3d814",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_raftloft/back.png",
+      "ctex": "res://.godot/imported/back.png-7a6b07a53e3f10d14c16467ba05b1a88.ctex",
+      "width": 480,
+      "height": 270,
+      "source_md5": "d13852d00af2c02cde150375c7142833",
+      "ctex_md5": "d26206b883ac8bc6846ed4b39f3a1a6d",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_raftloft/main.png",
+      "ctex": "res://.godot/imported/main.png-7d4a2fa3363810661f690088b457fb40.ctex",
+      "width": 480,
+      "height": 270,
+      "source_md5": "23d53cb7893337a6f4e85fdfed7a1d93",
+      "ctex_md5": "9d208ab7b260e3d4b484c850c4ffcefe",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_raftloft/front.png",
+      "ctex": "res://.godot/imported/front.png-550d8c1473e8c1e3c10180c17bb9764b.ctex",
+      "width": 480,
+      "height": 270,
+      "source_md5": "05a312bc530152bd2d6fa59ca52ccbbc",
+      "ctex_md5": "5ab98149af32a3ea4123da7c0b6708ea",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_weighhouse/back.png",
+      "ctex": "res://.godot/imported/back.png-2bda9626fa3188d1bdb4ba9cf6d3ef0d.ctex",
+      "width": 480,
+      "height": 270,
+      "source_md5": "051817df05cb2ce5f42eaa147a9fb225",
+      "ctex_md5": "75d04bbd3c7c9e1973f5a4313f556d91",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_weighhouse/main.png",
+      "ctex": "res://.godot/imported/main.png-6b6ef4a95b688363eb50725c2996d439.ctex",
+      "width": 480,
+      "height": 270,
+      "source_md5": "512718a1d0c669e9c2c3e956603f2e66",
+      "ctex_md5": "833dc3d683af4dc65727d580326e93f4",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_weighhouse/front.png",
+      "ctex": "res://.godot/imported/front.png-0eaf6b6f0eea900c9c2fb349669c7360.ctex",
+      "width": 480,
+      "height": 270,
+      "source_md5": "e4046fe39bf1492083020c4486936a87",
+      "ctex_md5": "2f263e41afd407742552c3609780ce22",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_dropwell/back.png",
+      "ctex": "res://.godot/imported/back.png-ccbafd94100f8754210764d2f063559a.ctex",
+      "width": 480,
+      "height": 384,
+      "source_md5": "9734db44db964baed173344a5ecb87f2",
+      "ctex_md5": "a510493fae655422cda94a4cc1650ed5",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_dropwell/main.png",
+      "ctex": "res://.godot/imported/main.png-4fd525639457fb0dab38de4f93035c5e.ctex",
+      "width": 480,
+      "height": 540,
+      "source_md5": "bf4f48cd2479f156dde6ec17171eac76",
+      "ctex_md5": "bf27ea3909ef3992c418289cb6d92ada",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    },
+    {
+      "uri": "res://art/fungal_dropwell/front.png",
+      "ctex": "res://.godot/imported/front.png-ee2f10229fc720ac7280308eb7d3fafd.ctex",
+      "width": 480,
+      "height": 589,
+      "source_md5": "4937f71d2a779a8bbc10891a72d00460",
+      "ctex_md5": "d17139c7d8dd8819baddd867d8a84ac0",
+      "alpha_diff_px": 0,
+      "visible_rgba_diff_px": 0
+    }
+  ]
+}

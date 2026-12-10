@@ -1,0 +1,1405 @@
+{
+  "size": [
+    3420,
+    1940
+  ],
+  "spawn": "cold",
+  "nodes": {
+    "launch": [
+      224,
+      214
+    ],
+    "gate": [
+      1370,
+      219
+    ],
+    "surface": [
+      1770,
+      216
+    ],
+    "vent": [
+      2170,
+      232
+    ],
+    "spruces": [
+      2530,
+      209
+    ],
+    "icefall": [
+      2900,
+      224
+    ],
+    "adit": [
+      3180,
+      250
+    ],
+    "west_end": [
+      54,
+      598
+    ],
+    "market": [
+      245,
+      578
+    ],
+    "pawn": [
+      380,
+      561
+    ],
+    "cold": [
+      630,
+      545
+    ],
+    "iceroom": [
+      835,
+      535
+    ],
+    "wash": [
+      1100,
+      512
+    ],
+    "clinic": [
+      1330,
+      523
+    ],
+    "cold_lip": [
+      1580,
+      538
+    ],
+    "coldlift": [
+      1770,
+      538
+    ],
+    "park": [
+      340,
+      911
+    ],
+    "alley": [
+      496,
+      913
+    ],
+    "dorm": [
+      675,
+      915
+    ],
+    "crew": [
+      760,
+      909
+    ],
+    "school": [
+      924,
+      896
+    ],
+    "workers": [
+      1170,
+      912
+    ],
+    "office": [
+      1375,
+      902
+    ],
+    "steps": [
+      1469,
+      896
+    ],
+    "plaza": [
+      1570,
+      890
+    ],
+    "midlift": [
+      1770,
+      890
+    ],
+    "ration": [
+      2000,
+      887
+    ],
+    "scangate": [
+      2200,
+      874
+    ],
+    "shop": [
+      2400,
+      882
+    ],
+    "canteen": [
+      2630,
+      898
+    ],
+    "tavern": [
+      2900,
+      886
+    ],
+    "exec": [
+      335,
+      1233
+    ],
+    "home": [
+      615,
+      1223
+    ],
+    "garden": [
+      900,
+      1241
+    ],
+    "warmring": [
+      1510,
+      1212
+    ],
+    "warmlift": [
+      1770,
+      1212
+    ],
+    "warmgate": [
+      2200,
+      1200
+    ],
+    "mall": [
+      2350,
+      1207
+    ],
+    "dining": [
+      2510,
+      1217
+    ],
+    "bath": [
+      2710,
+      1219
+    ],
+    "heat": [
+      2910,
+      1222
+    ],
+    "cast": [
+      1120,
+      1517
+    ],
+    "industrialring": [
+      1510,
+      1510
+    ],
+    "worklift": [
+      1770,
+      1510
+    ],
+    "lowergate": [
+      2200,
+      1530
+    ],
+    "industrial": [
+      2830,
+      1535
+    ],
+    "ore": [
+      1270,
+      1800
+    ],
+    "oregate": [
+      1510,
+      1806
+    ],
+    "orelift": [
+      1770,
+      1806
+    ],
+    "bottom": [
+      2200,
+      1810
+    ]
+  },
+  "paths": [
+    {
+      "a": "launch",
+      "b": "gate",
+      "kind": "walk",
+      "points": [
+        [
+          224,
+          214
+        ],
+        [
+          1370,
+          219
+        ]
+      ]
+    },
+    {
+      "a": "gate",
+      "b": "surface",
+      "kind": "walk",
+      "points": [
+        [
+          1370,
+          219
+        ],
+        [
+          1770,
+          216
+        ]
+      ]
+    },
+    {
+      "a": "surface",
+      "b": "vent",
+      "kind": "walk",
+      "points": [
+        [
+          1770,
+          216
+        ],
+        [
+          2170,
+          232
+        ]
+      ]
+    },
+    {
+      "a": "vent",
+      "b": "spruces",
+      "kind": "walk",
+      "points": [
+        [
+          2170,
+          232
+        ],
+        [
+          2530,
+          209
+        ]
+      ]
+    },
+    {
+      "a": "spruces",
+      "b": "icefall",
+      "kind": "walk",
+      "points": [
+        [
+          2530,
+          209
+        ],
+        [
+          2900,
+          224
+        ]
+      ]
+    },
+    {
+      "a": "icefall",
+      "b": "adit",
+      "kind": "walk",
+      "points": [
+        [
+          2900,
+          224
+        ],
+        [
+          3180,
+          250
+        ]
+      ]
+    },
+    {
+      "a": "west_end",
+      "b": "market",
+      "kind": "walk",
+      "points": [
+        [
+          54,
+          598
+        ],
+        [
+          245,
+          578
+        ]
+      ]
+    },
+    {
+      "a": "market",
+      "b": "pawn",
+      "kind": "walk",
+      "points": [
+        [
+          245,
+          578
+        ],
+        [
+          380,
+          561
+        ]
+      ]
+    },
+    {
+      "a": "pawn",
+      "b": "cold",
+      "kind": "walk",
+      "points": [
+        [
+          380,
+          561
+        ],
+        [
+          630,
+          545
+        ]
+      ]
+    },
+    {
+      "a": "cold",
+      "b": "iceroom",
+      "kind": "walk",
+      "points": [
+        [
+          630,
+          545
+        ],
+        [
+          835,
+          535
+        ]
+      ]
+    },
+    {
+      "a": "iceroom",
+      "b": "wash",
+      "kind": "walk",
+      "points": [
+        [
+          835,
+          535
+        ],
+        [
+          1100,
+          512
+        ]
+      ]
+    },
+    {
+      "a": "wash",
+      "b": "clinic",
+      "kind": "walk",
+      "points": [
+        [
+          1100,
+          512
+        ],
+        [
+          1330,
+          523
+        ]
+      ]
+    },
+    {
+      "a": "clinic",
+      "b": "cold_lip",
+      "kind": "walk",
+      "points": [
+        [
+          1330,
+          523
+        ],
+        [
+          1580,
+          538
+        ]
+      ]
+    },
+    {
+      "a": "cold_lip",
+      "b": "coldlift",
+      "kind": "walk",
+      "points": [
+        [
+          1580,
+          538
+        ],
+        [
+          1770,
+          538
+        ]
+      ]
+    },
+    {
+      "a": "park",
+      "b": "alley",
+      "kind": "walk",
+      "points": [
+        [
+          340,
+          911
+        ],
+        [
+          496,
+          913
+        ]
+      ]
+    },
+    {
+      "a": "alley",
+      "b": "dorm",
+      "kind": "walk",
+      "points": [
+        [
+          496,
+          913
+        ],
+        [
+          675,
+          915
+        ]
+      ]
+    },
+    {
+      "a": "dorm",
+      "b": "crew",
+      "kind": "walk",
+      "points": [
+        [
+          675,
+          915
+        ],
+        [
+          760,
+          909
+        ]
+      ]
+    },
+    {
+      "a": "crew",
+      "b": "school",
+      "kind": "walk",
+      "points": [
+        [
+          760,
+          909
+        ],
+        [
+          924,
+          896
+        ]
+      ]
+    },
+    {
+      "a": "school",
+      "b": "workers",
+      "kind": "walk",
+      "points": [
+        [
+          924,
+          896
+        ],
+        [
+          1170,
+          912
+        ]
+      ]
+    },
+    {
+      "a": "workers",
+      "b": "office",
+      "kind": "walk",
+      "points": [
+        [
+          1170,
+          912
+        ],
+        [
+          1375,
+          902
+        ]
+      ]
+    },
+    {
+      "a": "office",
+      "b": "steps",
+      "kind": "walk",
+      "points": [
+        [
+          1375,
+          902
+        ],
+        [
+          1469,
+          896
+        ]
+      ]
+    },
+    {
+      "a": "steps",
+      "b": "plaza",
+      "kind": "walk",
+      "points": [
+        [
+          1469,
+          896
+        ],
+        [
+          1570,
+          890
+        ]
+      ]
+    },
+    {
+      "a": "plaza",
+      "b": "midlift",
+      "kind": "walk",
+      "points": [
+        [
+          1570,
+          890
+        ],
+        [
+          1770,
+          890
+        ]
+      ]
+    },
+    {
+      "a": "midlift",
+      "b": "ration",
+      "kind": "walk",
+      "points": [
+        [
+          1770,
+          890
+        ],
+        [
+          2000,
+          887
+        ]
+      ]
+    },
+    {
+      "a": "ration",
+      "b": "scangate",
+      "kind": "walk",
+      "points": [
+        [
+          2000,
+          887
+        ],
+        [
+          2200,
+          874
+        ]
+      ]
+    },
+    {
+      "a": "scangate",
+      "b": "shop",
+      "kind": "walk",
+      "points": [
+        [
+          2200,
+          874
+        ],
+        [
+          2400,
+          882
+        ]
+      ]
+    },
+    {
+      "a": "shop",
+      "b": "canteen",
+      "kind": "walk",
+      "points": [
+        [
+          2400,
+          882
+        ],
+        [
+          2630,
+          898
+        ]
+      ]
+    },
+    {
+      "a": "canteen",
+      "b": "tavern",
+      "kind": "walk",
+      "points": [
+        [
+          2630,
+          898
+        ],
+        [
+          2900,
+          886
+        ]
+      ]
+    },
+    {
+      "a": "exec",
+      "b": "home",
+      "kind": "walk",
+      "points": [
+        [
+          335,
+          1233
+        ],
+        [
+          615,
+          1223
+        ]
+      ]
+    },
+    {
+      "a": "home",
+      "b": "garden",
+      "kind": "walk",
+      "points": [
+        [
+          615,
+          1223
+        ],
+        [
+          900,
+          1241
+        ]
+      ]
+    },
+    {
+      "a": "garden",
+      "b": "warmring",
+      "kind": "walk",
+      "points": [
+        [
+          900,
+          1241
+        ],
+        [
+          1510,
+          1212
+        ]
+      ]
+    },
+    {
+      "a": "warmring",
+      "b": "warmlift",
+      "kind": "walk",
+      "points": [
+        [
+          1510,
+          1212
+        ],
+        [
+          1770,
+          1212
+        ]
+      ]
+    },
+    {
+      "a": "warmlift",
+      "b": "warmgate",
+      "kind": "walk",
+      "points": [
+        [
+          1770,
+          1212
+        ],
+        [
+          2200,
+          1200
+        ]
+      ]
+    },
+    {
+      "a": "warmgate",
+      "b": "mall",
+      "kind": "walk",
+      "points": [
+        [
+          2200,
+          1200
+        ],
+        [
+          2350,
+          1207
+        ]
+      ]
+    },
+    {
+      "a": "mall",
+      "b": "dining",
+      "kind": "walk",
+      "points": [
+        [
+          2350,
+          1207
+        ],
+        [
+          2510,
+          1217
+        ]
+      ]
+    },
+    {
+      "a": "dining",
+      "b": "bath",
+      "kind": "walk",
+      "points": [
+        [
+          2510,
+          1217
+        ],
+        [
+          2710,
+          1219
+        ]
+      ]
+    },
+    {
+      "a": "bath",
+      "b": "heat",
+      "kind": "walk",
+      "points": [
+        [
+          2710,
+          1219
+        ],
+        [
+          2910,
+          1222
+        ]
+      ]
+    },
+    {
+      "a": "cast",
+      "b": "industrialring",
+      "kind": "walk",
+      "points": [
+        [
+          1120,
+          1517
+        ],
+        [
+          1510,
+          1510
+        ]
+      ]
+    },
+    {
+      "a": "industrialring",
+      "b": "worklift",
+      "kind": "walk",
+      "points": [
+        [
+          1510,
+          1510
+        ],
+        [
+          1770,
+          1510
+        ]
+      ]
+    },
+    {
+      "a": "worklift",
+      "b": "lowergate",
+      "kind": "walk",
+      "points": [
+        [
+          1770,
+          1510
+        ],
+        [
+          2200,
+          1530
+        ]
+      ]
+    },
+    {
+      "a": "lowergate",
+      "b": "industrial",
+      "kind": "walk",
+      "points": [
+        [
+          2200,
+          1530
+        ],
+        [
+          2830,
+          1535
+        ]
+      ]
+    },
+    {
+      "a": "ore",
+      "b": "oregate",
+      "kind": "walk",
+      "points": [
+        [
+          1270,
+          1800
+        ],
+        [
+          1510,
+          1806
+        ]
+      ]
+    },
+    {
+      "a": "oregate",
+      "b": "orelift",
+      "kind": "walk",
+      "points": [
+        [
+          1510,
+          1806
+        ],
+        [
+          1770,
+          1806
+        ]
+      ]
+    },
+    {
+      "a": "orelift",
+      "b": "bottom",
+      "kind": "walk",
+      "points": [
+        [
+          1770,
+          1806
+        ],
+        [
+          2200,
+          1810
+        ]
+      ]
+    },
+    {
+      "a": "surface",
+      "b": "coldlift",
+      "kind": "lift",
+      "points": [
+        [
+          1770,
+          216
+        ],
+        [
+          1770,
+          538
+        ]
+      ],
+      "requires": "lift"
+    },
+    {
+      "a": "coldlift",
+      "b": "midlift",
+      "kind": "lift",
+      "points": [
+        [
+          1770,
+          538
+        ],
+        [
+          1770,
+          890
+        ]
+      ],
+      "requires": "lift"
+    },
+    {
+      "a": "midlift",
+      "b": "warmlift",
+      "kind": "lift",
+      "points": [
+        [
+          1770,
+          890
+        ],
+        [
+          1770,
+          1212
+        ]
+      ],
+      "requires": "lift"
+    },
+    {
+      "a": "warmlift",
+      "b": "worklift",
+      "kind": "lift",
+      "points": [
+        [
+          1770,
+          1212
+        ],
+        [
+          1770,
+          1510
+        ]
+      ],
+      "requires": "lift"
+    },
+    {
+      "a": "worklift",
+      "b": "orelift",
+      "kind": "lift",
+      "points": [
+        [
+          1770,
+          1510
+        ],
+        [
+          1770,
+          1806
+        ]
+      ],
+      "requires": "lift"
+    }
+  ],
+  "doors": [
+    {
+      "at": "iceroom",
+      "to": "snow_quarters",
+      "entry": "cold"
+    },
+    {
+      "at": "pawn",
+      "to": "snow_quarters",
+      "entry": "black"
+    },
+    {
+      "at": "workers",
+      "to": "snow_quarters",
+      "entry": "worker"
+    },
+    {
+      "at": "shop",
+      "to": "snow_quarters",
+      "entry": "market"
+    },
+    {
+      "at": "home",
+      "to": "snow_quarters",
+      "entry": "rich"
+    },
+    {
+      "at": "mall",
+      "to": "snow_quarters",
+      "entry": "arcade"
+    },
+    {
+      "at": "park",
+      "to": "snow_solarium",
+      "entry": "garden"
+    },
+    {
+      "at": "plaza",
+      "to": "snow_solarium",
+      "entry": "square"
+    },
+    {
+      "at": "tavern",
+      "to": "snow_solarium",
+      "entry": "theatre"
+    },
+    {
+      "at": "market",
+      "to": "snow_stair",
+      "entry": "well0"
+    },
+    {
+      "at": "alley",
+      "to": "snow_stair",
+      "entry": "well1"
+    },
+    {
+      "at": "exec",
+      "to": "snow_stair",
+      "entry": "well2"
+    },
+    {
+      "at": "cold_lip",
+      "to": "snow_stair",
+      "entry": "inner0"
+    },
+    {
+      "at": "steps",
+      "to": "snow_stair",
+      "entry": "inner1"
+    },
+    {
+      "at": "scangate",
+      "to": "snow_stair",
+      "entry": "east0",
+      "requires": "scanned"
+    },
+    {
+      "at": "warmgate",
+      "to": "snow_stair",
+      "entry": "east1",
+      "requires": "scanned"
+    },
+    {
+      "at": "lowergate",
+      "to": "snow_stair",
+      "entry": "east2",
+      "requires": "scanned"
+    },
+    {
+      "at": "bottom",
+      "to": "snow_stair",
+      "entry": "east3",
+      "requires": "scanned"
+    },
+    {
+      "at": "vent",
+      "to": "snow_fan",
+      "entry": "outside",
+      "oneway": false
+    },
+    {
+      "at": "cold",
+      "to": "snow_fan",
+      "entry": "city",
+      "oneway": false
+    },
+    {
+      "at": "heat",
+      "to": "snow_heat",
+      "entry": "city",
+      "oneway": false
+    },
+    {
+      "at": "industrial",
+      "to": "snow_power",
+      "entry": "city",
+      "oneway": false
+    },
+    {
+      "at": "ore",
+      "to": "snow_orefold",
+      "entry": "camp",
+      "oneway": false
+    },
+    {
+      "at": "adit",
+      "to": "snow_orefold",
+      "entry": "deep",
+      "oneway": true
+    },
+    {
+      "at": "wash",
+      "to": "snow_waste",
+      "entry": "chute",
+      "oneway": true
+    },
+    {
+      "at": "canteen",
+      "to": "snow_waste",
+      "entry": "chute",
+      "oneway": true
+    },
+    {
+      "at": "crew",
+      "to": "snow_orefold",
+      "entry": "crew",
+      "requires": "badge"
+    }
+  ],
+  "actions": [
+    {
+      "at": "dorm",
+      "flag": "badge"
+    },
+    {
+      "at": "office",
+      "flag": "pass"
+    }
+  ],
+  "effects": [
+    {
+      "kind": "heater",
+      "p": [
+        730,
+        482
+      ],
+      "size": [
+        39,
+        24
+      ]
+    },
+    {
+      "kind": "grow",
+      "p": [
+        848,
+        1193
+      ],
+      "size": [
+        108,
+        33
+      ]
+    },
+    {
+      "kind": "lamp",
+      "p": [
+        340,
+        832
+      ],
+      "size": [
+        87,
+        60
+      ]
+    },
+    {
+      "kind": "scanner",
+      "p": [
+        2220,
+        835
+      ]
+    },
+    {
+      "kind": "fog",
+      "p": [
+        810,
+        519
+      ]
+    },
+    {
+      "kind": "lift",
+      "p": [
+        1830,
+        697
+      ],
+      "travel": 135
+    }
+  ],
+  "layers": [
+    {
+      "name": "sky",
+      "speed": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "ridge",
+      "speed": [
+        0.06,
+        0.06
+      ]
+    },
+    {
+      "name": "far",
+      "speed": [
+        0.18,
+        0.18
+      ]
+    },
+    {
+      "name": "midfar",
+      "speed": [
+        0.38,
+        0.38
+      ]
+    },
+    {
+      "name": "mid",
+      "speed": [
+        0.62,
+        0.62
+      ]
+    },
+    {
+      "name": "main",
+      "speed": [
+        1,
+        1
+      ]
+    },
+    {
+      "name": "front",
+      "speed": [
+        1.4,
+        1.4
+      ]
+    }
+  ],
+  "cameras": {
+    "0": [
+      0,
+      380,
+      [
+        200,
+        583
+      ]
+    ],
+    "300": [
+      300,
+      353,
+      [
+        500,
+        553
+      ]
+    ],
+    "640": [
+      640,
+      330,
+      [
+        840,
+        535
+      ]
+    ],
+    "广场": [
+      1370,
+      687,
+      [
+        1570,
+        890
+      ]
+    ],
+    "折梯": [
+      1269,
+      693,
+      [
+        1469,
+        896
+      ]
+    ],
+    "暖层": [
+      700,
+      1038,
+      [
+        900,
+        1241
+      ]
+    ],
+    "地表": [
+      1570,
+      13,
+      [
+        1770,
+        216
+      ]
+    ],
+    "货井": [
+      1570,
+      1307,
+      [
+        1770,
+        1510
+      ]
+    ],
+    "矿门": [
+      1070,
+      1597,
+      [
+        1270,
+        1800
+      ]
+    ],
+    "主导轮": [
+      1380,
+      335,
+      [
+        1580,
+        538
+      ]
+    ],
+    "启程": [
+      430,
+      342,
+      [
+        630,
+        545
+      ]
+    ],
+    "换班小门": [
+      560,
+      706,
+      [
+        760,
+        909
+      ]
+    ],
+    "公园": [
+      140,
+      708,
+      [
+        340,
+        911
+      ]
+    ],
+    "高管": [
+      415,
+      1020,
+      [
+        615,
+        1223
+      ]
+    ],
+    "商业主街": [
+      2430,
+      695,
+      [
+        2630,
+        898
+      ]
+    ],
+    "发射台": [
+      24,
+      11,
+      [
+        224,
+        214
+      ]
+    ],
+    "主管公署": [
+      1175,
+      699,
+      [
+        1375,
+        902
+      ]
+    ],
+    "剧院门": [
+      2700,
+      683,
+      [
+        2900,
+        886
+      ]
+    ],
+    "住宅": [
+      970,
+      709,
+      [
+        1170,
+        912
+      ]
+    ],
+    "玻璃廊": [
+      2150,
+      1004,
+      [
+        2350,
+        1207
+      ]
+    ],
+    "下闸": [
+      2000,
+      1327,
+      [
+        2200,
+        1530
+      ]
+    ],
+    "熔炉": [
+      920,
+      1314,
+      [
+        1120,
+        1517
+      ]
+    ],
+    "黑市": [
+      180,
+      358,
+      [
+        380,
+        561
+      ]
+    ]
+  }
+}

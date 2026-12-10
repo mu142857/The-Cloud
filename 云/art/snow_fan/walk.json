@@ -1,0 +1,285 @@
+{
+  "size": [
+    480,
+    540
+  ],
+  "spawn": "outside",
+  "nodes": {
+    "outside": [
+      398,
+      75
+    ],
+    "lip": [
+      102,
+      75
+    ],
+    "switch": [
+      102,
+      153
+    ],
+    "rim": [
+      139,
+      153
+    ],
+    "bridge": [
+      139,
+      277
+    ],
+    "wheel": [
+      242,
+      277
+    ],
+    "back": [
+      371,
+      277
+    ],
+    "landing": [
+      371,
+      383
+    ],
+    "toe": [
+      182,
+      383
+    ],
+    "lower": [
+      182,
+      487
+    ],
+    "city": [
+      81,
+      487
+    ],
+    "cache": [
+      281,
+      487
+    ]
+  },
+  "paths": [
+    {
+      "a": "outside",
+      "b": "lip",
+      "kind": "walk",
+      "points": [
+        [
+          398,
+          75
+        ],
+        [
+          102,
+          75
+        ]
+      ]
+    },
+    {
+      "a": "lip",
+      "b": "switch",
+      "kind": "ladder",
+      "points": [
+        [
+          102,
+          75
+        ],
+        [
+          102,
+          153
+        ]
+      ]
+    },
+    {
+      "a": "switch",
+      "b": "rim",
+      "kind": "platform",
+      "points": [
+        [
+          102,
+          153
+        ],
+        [
+          139,
+          153
+        ]
+      ]
+    },
+    {
+      "a": "rim",
+      "b": "bridge",
+      "kind": "ladder",
+      "points": [
+        [
+          139,
+          153
+        ],
+        [
+          139,
+          277
+        ]
+      ]
+    },
+    {
+      "a": "bridge",
+      "b": "wheel",
+      "kind": "platform",
+      "points": [
+        [
+          139,
+          277
+        ],
+        [
+          242,
+          277
+        ]
+      ],
+      "requires": "fanoff"
+    },
+    {
+      "a": "wheel",
+      "b": "back",
+      "kind": "platform",
+      "points": [
+        [
+          242,
+          277
+        ],
+        [
+          371,
+          277
+        ]
+      ],
+      "requires": "fanoff"
+    },
+    {
+      "a": "back",
+      "b": "landing",
+      "kind": "ladder",
+      "points": [
+        [
+          371,
+          277
+        ],
+        [
+          371,
+          383
+        ]
+      ]
+    },
+    {
+      "a": "landing",
+      "b": "toe",
+      "kind": "platform",
+      "points": [
+        [
+          371,
+          383
+        ],
+        [
+          182,
+          383
+        ]
+      ]
+    },
+    {
+      "a": "toe",
+      "b": "lower",
+      "kind": "ladder",
+      "points": [
+        [
+          182,
+          383
+        ],
+        [
+          182,
+          487
+        ]
+      ]
+    },
+    {
+      "a": "lower",
+      "b": "city",
+      "kind": "walk",
+      "points": [
+        [
+          182,
+          487
+        ],
+        [
+          81,
+          487
+        ]
+      ]
+    },
+    {
+      "a": "lower",
+      "b": "cache",
+      "kind": "walk",
+      "points": [
+        [
+          182,
+          487
+        ],
+        [
+          281,
+          487
+        ]
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "at": "outside",
+      "to": "snow_spindle",
+      "entry": "vent"
+    },
+    {
+      "at": "city",
+      "to": "snow_spindle",
+      "entry": "cold"
+    }
+  ],
+  "actions": [
+    {
+      "at": "switch",
+      "flag": "fanoff"
+    }
+  ],
+  "layers": [
+    {
+      "name": "back",
+      "speed": [
+        0.44,
+        0.44
+      ]
+    },
+    {
+      "name": "main",
+      "speed": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "front",
+      "speed": [
+        1.18,
+        1.18
+      ]
+    }
+  ],
+  "effects": [
+    {
+      "kind": "fan_sprite",
+      "p": [
+        247,
+        240
+      ],
+      "sprite": "rotor",
+      "guard": "guard"
+    },
+    {
+      "kind": "fog",
+      "p": [
+        54,
+        470
+      ]
+    }
+  ]
+}

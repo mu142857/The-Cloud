@@ -1,0 +1,701 @@
+"""票秤镇 · 翻斗磅房。单屏正侧面剖面，远处花潮 → 罐壳磅房与计量机构 → 近处根叶。
+老称重盘、咬合的秤臂、夹在玻璃与冲压板之间的品红色耳菌，墨绿氧化的铁皮。
+以指定 AI Oscar Python 运行，--design / --thumbs / --preview / --check。各阶段分别执行。
+"""
+from pathlib import Path
+import sys, json, math, argparse
+from random import Random
+import numpy as np
+from PIL import Image, ImageDraw
+sys.path.insert(0,"/Users/jiamulin/Desktop/程序programs/AI Oscar")
+import oscarkit
+from oscarkit.palette import from_lch, srgb_to_oklab
+from oscarkit.checks import check_image, report
+D=Path(__file__).resolve().parents[1]
+OUT=D/'art/fungal_weighhouse'
+P=OUT/'_preview'
+DS=OUT/'_design'
+W,H=480,270
+N={'outside':[60,184],'ladder':[108,184],'scale':[270,184],'stair':[319,184],'pit':[393,242],'hatch':[411,242],'loft':[108,112],'ledger':[144,112]}
+E=[('outside','ladder','walk'),('ladder','scale','walk'),('scale','stair','walk'),('stair','pit','stairs'),('pit','hatch','walk'),('ladder','loft','ladder'),('loft','ledger','platform')]
+def edge(a,b,k):
+    pts=[N[a],N[b]]
+    if k=='stairs':
+        pts=[N[a]]+[[round(319+(i+1)*74/10),round(184+(i+1)*58/10)] for i in range(10)]
+    return dict(a=a,b=b,kind=k,points=pts)
+ROUTE=dict(size=[W,H],spawn='outside',nodes=N,paths=[edge(*e) for e in E],doors=[dict(at='outside',to='fungal_bellworks',entry='weigh'),dict(at='hatch',to='fungal_dropwell',entry='office')],layers=[dict(name=k,speed=[s,s]) for k,s in [('back',.28),('main',1),('front',1.2)]])
+def design():
+    (OUT/'walk.json').write_text(json.dumps(ROUTE,indent=2),encoding='utf-8')
+    i=Image.new('RGB',(W,H),'#e1d4d4');d=ImageDraw.Draw(i)
+    d.polygon([(32,178),(32,77),(74,42),(198,30),(352,36),(420,68),(443,146),(428,245),(310,252),(221,207),(40,207)],fill='#546783')
+    d.rectangle((52,80,156,112),fill='#838798');d.rectangle((216,80,327,184),fill='#80797b');d.ellipse((239,70,301,132),fill='#dca0a0')
+    d.polygon([(22,184),(319,184),(393,242),(455,242),(455,252),(382,252),(310,195),(22,195)],fill='#344657')
+    d.ellipse((389,195,434,242),fill='#355b68')
+    for e in ROUTE['paths']: d.line([tuple(p) for p in e['points']],fill='#ece5b6',width=3)
+    for x,y in N.values(): d.ellipse((x-3,y-3,x+3,y+3),fill='#ff997d')
+    i.save(DS/'布局.png')
+if __name__=='__main__' and '--design' in sys.argv: design()
+def c(L,C,h): return tuple(map(int,from_lch(L,C,h)))+(255,)
+def thumb(bright):
+    l=.05 if bright else -.035
+    im=Image.new('RGB',(240,135),c(.84+l,.038,323)[:3]); d=ImageDraw.Draw(im)
+    def poly(pts,k):d.polygon(pts,fill=k)
+    poly([(0,66),(22,41),(46,31),(74,44),(84,51),(55,58),(49,93),(40,94),(40,56),(18,69)],c(.62+l,.13,345))
+    poly([(13,92),(17,41),(41,25),(106,11 if bright else 19),(174,17),(204,31),(222,63),(215,122),(150,126),(116,103),(14,103)],c(.38+l,.042,189))
+    poly([(22,90),(23,46),(45,32),(106,20),(171,24),(199,37),(212,64),(205,117),(156,120),(118,97)],c(.57+l,.051,173))
+    poly([(22,78),(22,52),(63,32),(94,28),(85,48)],c(.81+l,.038,334))
+    poly([(13,92),(159,92),(197,121),(218,121),(217,126),(190,126),(155,98),(13,98)],c(.30,.043,216))
+    for q in [(33,70,46,92),(55,55,78,58),(98,76,119,91),(131,50,138,92)]:d.rectangle(q,fill=c(.32,.049,206))
+    x=137 if bright else 118
+    d.ellipse((x-17,37,x+17,70),fill=c(.31,.04,210));d.ellipse((x-13,40,x+13,66),fill=c(.80+l,.045,154)); d.line((x,55,x+7,47),fill=c(.29,.03,251),width=2)
+    d.ellipse((195,100,214,120),fill=c(.3,.012,272))
+    for x,y,w in ((180,30,9),(189,28,6),(204,43,6),(24,90,7)):
+        d.ellipse((x-w,y,x+w,y+5),fill=c(.65+l,.17,344))
+    im.resize((W,H),Image.Resampling.NEAREST).save(P/'thumbs'/('thumb_bright.png' if bright else 'thumb_mid.png'))
+if __name__=='__main__' and '--thumbs' in sys.argv: thumb(False);thumb(True)
+import fungal_codex_art as F
+from functools import lru_cache
+SP=F.Palette('bright')
+@lru_cache(None)
+def metal(i):
+    return c(.18+.049*i,.026+.020*math.sin(math.pi*i/13),267-i*8)
+@lru_cache(None)
+def oxide(i):return c(.24+.047*i,.036+.02*math.sin(i/3),352+i*2)
+def curve(start,*segs):return F.xy(F.cubic(start,*segs))
+def Pgon(d,pts,col):d.polygon(pts,fill=col)
+def L(d,pts,col,w=1):d.line(pts,fill=col,width=w,joint='curve')
+def R(d,box,col):d.rectangle(box,fill=col)
+def O(d,box,col):d.ellipse(box,fill=col)
+def blank():return Image.new('RGBA',(W,H))
+def plate(d,pts,hi,base,shadow=1):
+    Pgon(d,pts,metal(base));L(d,pts[:2],metal(hi),1);L(d,pts[2:4],metal(shadow))
+def pin(d,x,y,t=6):
+    O(d,(x-2,y-2,x+2,y+2),metal(t-2));R(d,(x-1,y-2,x+1,y-1),metal(t+2));R(d,(x-1,y,x,y+1),metal(t))
+def fung(d,x,y,r,h,flip,phase):
+    # The oysters erupt sideways from a seam around one attachment; ventral ribs converge on that heel.
+    heel=(x,y); arc=[]
+    for j in range(33):
+        a=j/32*math.pi
+        f=math.sin(a)**.63;u=1-math.cos(a)
+        arc.append((round(x+flip*r*u),round(y-(h*(.14+.9*f)+.085*r*math.sin(a*5+phase)*f))))
+    lower=[(xx,round(yy+2+h*(.26*math.sin(math.pi*j/32)+.08))) for j,(xx,yy) in enumerate(arc)]
+    Pgon(d,arc+lower[::-1],SP.petals[4])
+    for j in range(3,32,3):
+        u=j/32; dx,dy=lower[j];L(d,[heel,(round(x+(dx-x)*.58),round(y+(dy-y)*.34)),(dx,dy)],SP.petals[2+(j%2)],1)
+    crest=[(xx,round(yy-h*.32*math.sin(math.pi*j/32))) for j,(xx,yy) in enumerate(arc)]
+    Pgon(d,crest+arc[::-1],SP.petals[6]);L(d,crest[3:23],SP.petals[8],2)
+    for j in (6,12,16,22):
+        xx,yy=crest[j];L(d,[(xx,yy+1),(xx+flip,yy+2),(xx+flip*2,yy+2)],SP.petals[7])
+def backdrop():
+    im=F.heavens(SP)
+    for j in (0,1):
+        lay=F.distant(SP,j); im.alpha_composite(lay.crop((96,0,576,270)))
+    # The visible marsh is outside the tank, seen through real openings in the main plane.
+    d=ImageDraw.Draw(im)
+    Pgon(d,[(0,204),(55,191),(105,192),(140,199),(196,196),(270,202),(348,190),(437,189),(479,183),(479,269),(0,269)],metal(6))
+    for s,base,fog,seed in [((0,130,56,39,8,-5,1),195,.43,756),((0,69,31,20,-8,3,0),194,.44,408),((0,153,60,43,-8,6,1),196,.41,567)]:
+        sp,px=F.mushroom(SP,s,fog,seed);xx={756:28,408:104,567:448}[seed];im.alpha_composite(sp,(xx-px,base-sp.height+1))
+    return im
+HULL=curve((24,182),((20,147),(23,101),(40,74)),((68,28),(139,19),(210,17)),((269,13),(320,18),(355,25)),((404,36),(437,63),(443,115)),((451,169),(442,221),(430,249)),((409,253),(370,255),(335,252)),((288,250),(255,234),(216,216)),((149,204),(77,211),(35,204)),((28,203),(25,192),(24,182)))
+WALL=curve((36,177),((30,147),(34,102),(53,79)),((76,51),(129,35),(193,31)),((251,24),(316,29),(351,36)),((406,53),(424,74),(431,118)),((438,158),(431,211),(419,238)),((365,246),(340,244),(318,239)),((273,230),(247,214),(220,203)),((139,192),(72,196),(43,194)),((40,192),(36,184),(36,177)))
+def stamp(d,x,y):
+    # Company mark: two interlocked halves of a tipping bowl, clipped corner from years of abrasion.
+    Pgon(d,[(x-6,y-4),(x+8,y-4),(x+5,y-1),(x-3,y),(x-5,y+2)],metal(6));Pgon(d,[(x-6,y+1),(x-2,y+2),(x+5,y+1),(x+2,y+4),(x-4,y+4)],metal(6))
+def structure():
+    im=blank();d=ImageDraw.Draw(im);Pgon(d,HULL,metal(2));Pgon(d,WALL,metal(6))
+    # light and wear follow the curved pressure skin, then stop at its edge.
+    Y,X=np.mgrid[:H,:W];rng=np.random.default_rng(929)
+    ma=Image.new('L',(W,H)); ImageDraw.Draw(ma).polygon(WALL,fill=255);mask=np.asarray(ma)>0
+    field=.8*np.sin(X*.027+Y*.015)+.48*np.sin(.012*X-Y*.044)+.29*np.sin(.053*X+Y*.076)
+    light=7.8-.0095*X-.007*Y + field*.36 + np.maximum(0,1-np.abs(X-(116+(Y-65)*.82))/60)*2
+    vals=np.clip(np.floor(light),3,10).astype(int)
+    a=np.asarray(im).copy()
+    for n in range(3,11):a[mask&(vals==n)]=metal(n)
+    im=Image.fromarray(a);d=ImageDraw.Draw(im)
+    L(d,HULL[10:86],metal(7),3);L(d,HULL[17:65],metal(9),1);L(d,WALL[15:79],metal(3),4)
+    # ribs and lap seams have a slowly changing width; most are in shade.
+    for pts in [curve((48,178),((41,141),(44,99),(61,80)),((77,62),(107,49),(139,42))),curve((302,36),((307,71),(318,102),(320,148)),((325,189),(338,220),(351,239))),curve((371,47),((392,77),(398,111),(399,142)),((397,182),(398,208),(390,238)))]:
+        L(d,pts,metal(4),4);L(d,[(x-1,y) for x,y in pts],metal(7))
+    # Back pockets where old pieces of paint delaminated around a bolt.
+    r=Random(499)
+    for x,y,k in [(70,121,17),(232,59,24),(374,86,21),(335,137,15),(389,151,25),(157,93,9),(169,162,13),(319,203,16)]:
+        Pgon(d,[(x-k,y),(x-k//3,y-3),(x+2,y-1),(x+k//2,y-3),(x+k,y-2),(x+6,y+2),(x+4,y+8),(x+2,y+12),(x-1,y+4),(x-8,y+3)],metal(5))
+        L(d,[(x+3,y+3),(x+3,y+8),(x+2,y+13+r.randint(0,9))],metal(4))
+    # Glazing is physically cleared from main; the greenhouse colour is in the independent back layer.
+    pane=curve((80,80),((99,62),(132,51),(167,46)),((177,45),(185,45),(193,44)),((182,57),(180,68),(177,79)),((146,83),(110,85),(80,80)))
+    Pgon(d,pane,metal(2));win=[(89,77),(103,66),(135,56),(184,48),(174,75),(129,80)]
+    Pgon(d,win,(0,0,0,0));L(d,[(84,82),(128,84),(177,80)],metal(9),3)
+    for p,q in [((118,62),(114,80)),((149,54),(144,79))]:L(d,[p,q],metal(4),3);L(d,[p,(q[0]-1,q[1])],metal(8))
+    # Rain cap: underlapping plates; rivets at actual panel ends.
+    eave=curve((17,93),((41,47),(109,21),(186,13)),((261,5),(331,14),(369,25)),((407,38),(430,53),(443,79)))
+    L(d,eave,metal(3),7);L(d,[(x,y-3) for x,y in eave],metal(8),2)
+    for j in (5,14,24,37,50,56):x,y=eave[j];pin(d,x,y+1)
+    return im
+def hardware(d):
+    # street door with deep rebate; six-foot opening, pivot and battered kick plate.
+    Pgon(d,[(39,184),(39,142),(45,132),(64,127),(77,130),(81,137),(81,184)],metal(3))
+    Pgon(d,[(44,184),(44,143),(48,137),(65,132),(73,133),(75,140),(75,184)],metal(7))
+    Pgon(d,[(48,184),(48,143),(53,138),(69,136),(72,140),(72,184)],metal(3))
+    Pgon(d,[(50,181),(50,147),(54,139),(65,138),(67,177)],metal(5))
+    R(d,(65,159,71,161),metal(9));L(d,[(50,175),(62,174)],metal(6),2)
+    # loft floor, brackets and drawer bank; tickets held on wire and manual punch.
+    R(d,(65,110,156,117),metal(3));R(d,(67,111,151,113),metal(9))
+    for x in [67,142]:Pgon(d,[(x,116),(x+10,116),(x,127)],metal(4));pin(d,x+1,120)
+    R(d,(117,93,149,109),metal(4));R(d,(119,95,147,104),metal(5))
+    for xx,n in [(121,4),(130,3),(139,2)]:R(d,(xx,97,xx+5,101),oxide(8));R(d,(xx+1,98,xx+3,99),metal(5))
+    Pgon(d,[(122,92),(131,90),(139,91),(143,93),(130,93)],oxide(9))
+    for xx in (103,113): R(d,(xx,109,xx+2,183),metal(3));L(d,[(xx,112),(xx,176)],metal(7))
+    for j in range(9):y=113+j*8;R(d,(104,y,114,y+2),metal(5));R(d,(105,y,111,y),metal(9))
+    # Weigh beam and heavy pedestal. Upper left is the lit cheek on every casting.
+    Pgon(d,[(228,181),(236,173),(246,171),(249,132),(257,117),(276,121),(286,168),(294,174),(304,178),(304,184),(229,184)],metal(3))
+    Pgon(d,[(240,174),(250,166),(252,133),(258,121),(263,121),(263,157),(256,172)],metal(6))
+    Pgon(d,[(268,135),(274,132),(282,167),(279,171),(270,160)],metal(4));L(d,[(232,179),(240,175),(254,174)],metal(8),2)
+    for x,y in [(249,177),(286,178)]:pin(d,x,y,5)
+    Pgon(d,[(195,154),(255,143),(285,133),(307,133),(311,137),(281,140),(255,150),(197,158)],metal(4))
+    L(d,[(196,153),(254,142),(282,134),(308,133)],metal(8),2)
+    L(d,[(210,152),(203,165),(196,152)],metal(4),2)
+    for xx in (197,211):L(d,[(xx,153),(xx,167)],metal(8))
+    Pgon(d,[(173,167),(223,166),(221,170),(212,173),(187,173),(177,170)],metal(3))
+    L(d,[(174,167),(191,166),(218,166)],metal(9),2)
+    # Dial on a buff-coloured ceramic insert with a tangential scale and needle. No typeface.
+    cx,cy=271,102
+    for rad,t in [(33,3),(31,7),(29,4),(27,9)]:O(d,(cx-rad,cy-rad,cx+rad,cy+rad),metal(t))
+    Pgon(d,[(249,108),(256,116),(275,122),(288,116),(292,111),(287,121),(280,125),(269,128),(257,123)],metal(8))
+    for j in range(13):
+        a=math.pi*(1.15+j*.70/12);rr=24;le=3 if j%3 else 5
+        L(d,[(round(cx+math.cos(a)*(rr-le)),round(cy+math.sin(a)*(rr-le))),(round(cx+math.cos(a)*rr),round(cy+math.sin(a)*rr))],metal(4))
+    Pgon(d,[(cx-3,cy+3),(cx+2,cy),(cx+15,cy-15),(cx+4,cy+3)],oxide(4));O(d,(cx-3,cy-3,cx+3,cy+3),metal(3));R(d,(cx-1,cy-1,cx,cy),metal(10))
+    # tally wheel and unpaid ticket spool
+    O(d,(299,127,321,149),metal(3));O(d,(302,130,318,146),metal(8));O(d,(307,134,314,141),metal(5))
+    Pgon(d,[(317,136),(321,137),(320,151),(324,156),(321,160),(316,158),(318,154)],oxide(10))
+    L(d,[(318,144),(320,145)],oxide(5))
+    # Service hatch below the staircase, barrel collar and old keeper.
+    O(d,(386,192,435,246),metal(3));O(d,(389,195,431,243),metal(7));O(d,(393,199,426,239),metal(2))
+    Pgon(d,[(407,203),(423,202),(428,207),(429,230),(424,235),(412,236),(406,232)],metal(5))
+    L(d,[(411,206),(423,205),(425,210)],metal(8),2)
+    for yy in (210,230):R(d,(422,yy,432,yy+2),metal(4));R(d,(428,yy,430,yy+1),metal(8))
+    O(d,(406,216,417,228),metal(3));O(d,(408,218,415,225),metal(6));L(d,[(409,225),(416,218)],metal(9),2)
+def floor(d):
+    # Outline follows the actual staircase, with a single cast stringer under the nosings.
+    stairs=[(319,184)]
+    for i in range(1,11):
+        x,y=N['stair'];nx=x+round(i*74/10);ny=y+round(i*58/10)
+        stairs.extend([(nx,stairs[-1][1]),(nx,ny)])
+    base=[(0,185),(19,183),(319,184)]+stairs[1:]+[(450,242),(478,245)]
+    Pgon(d,base+[(478,255),(394,254),(377,245),(307,197),(26,203),(0,202)],metal(3))
+    L(d,base,metal(8),2)
+    # The tray is an inset section, not a floating disk on the bridge.
+    Pgon(d,[(159,184),(225,184),(222,190),(165,190)],metal(4));L(d,[(159,184),(221,184)],metal(9),2)
+    for x in (22,81,136,231,306):
+        R(d,(x,190,x+6,195),metal(4));pin(d,x+3,193,4)
+    L(d,[(314,194),(379,245),(396,249)],metal(5),2)
+    # feet and roots tie the actual shell into bog mud beneath the cut floor.
+    Pgon(d,[(32,197),(54,197),(47,217),(42,231),(35,247),(29,249),(32,230)],metal(4))
+    Pgon(d,[(348,245),(370,248),(372,269),(349,269)],metal(3))
+    L(d,[(37,202),(35,226),(32,241)],metal(6),2)
+def details(d):
+    # Drying clothes and thick glove liners on a curved wire.
+    pts=curve((158,59),((189,73),(216,72),(237,65)))
+    L(d,pts,metal(4));pin(d,158,59);pin(d,237,65)
+    for x,y,drift in [(182,67,1),(196,69,-2)]:
+        Pgon(d,[(x,y),(x+6,y),(x+5,y+7),(x+drift+6,y+12),(x+drift+5,y+17),(x+3,y+16),(x+1,y+12),(x-1,y+11),(x-2,y+7)],oxide(5))
+        L(d,[(x,y+3),(x+2,y+6),(x+2,y+10)],oxide(7));R(d,(x+1,y-3,x+2,y+1),metal(8))
+    # worker's unused tin lunch kettle on a spare stool, folded cloth and wet gumboots
+    R(d,(147,159,169,162),metal(7))
+    for x in (149,166):L(d,[(x,163),(x-1,181)],metal(4),2)
+    O(d,(150,144,160,158),metal(4));R(d,(153,143,157,144),metal(7));L(d,[(153,146),(152,151),(154,156)],metal(8),2);d.arc((150,139,161,152),180,354,fill=metal(6),width=1)
+    for x,y,k in [(126,183,0),(135,183,2)]:
+        Pgon(d,[(x,y-12+k),(x+5,y-12+k),(x+4,y-4),(x+8,y-2),(x+8,y),(x-1,y)],metal(3))
+        L(d,[(x,y-11+k),(x+3,y-11+k)],metal(7))
+    # dead recorder, company enamel plate, small repair lamp under service stairs.
+    R(d,(335,93,365,113),metal(4));R(d,(337,95,363,110),metal(7))
+    stamp(d,350,103);L(d,[(340,94),(352,94),(357,95)],metal(10));pin(d,363,112,5)
+    L(d,[(346,116),(348,134),(356,145),(356,163),(367,173)],metal(4),2)
+    R(d,(365,172,371,179),metal(3));O(d,(365,175,370,181),c(.69,.07,79));R(d,(365,181,369,182),metal(3))
+    # A fold of wet fungus follows the upper-right lap joint.
+    root=curve((350,29),((362,33),(370,37),(369,48)),((369,61),(382,62),(385,77)),((389,90),(381,94),(388,106)))
+    L(d,root,SP.leaf[2],5);L(d,[(x-1,y) for x,y in root[:46]],SP.leaf[5],2)
+    for x,y,r,h,k,phase in [(82,90,6,4,-1,.3),(88,90,4,3,1,.5),(303,179,7,4,1,1.2)]:
+        fung(d,x,y,r,h,k,phase)
+def foreground():
+    im=blank();d=ImageDraw.Draw(im);r=Random(635)
+    ridge=[(x,round(252+9*math.sin(x*.013)+3*math.sin(x*.07)+1.5*math.cos(x*.42))) for x in range(W)]
+    Pgon(d,ridge+[(479,269),(0,269)],SP.leaf[1])
+    for x,reach,h in [(1,37,57),(13,38,36),(115,27,14),(142,19,10),(462,29,28),(478,31,50)]:
+        y=ridge[x][1]+4;F.thicket(im,SP,x,y,reach,h,x+999,front=True)
+    # Two lateral pilings and their wet mineral feet frame the entrance without covering Chen.
+    Pgon(d,[(0,194),(3,194),(8,212),(11,239),(14,257),(0,263)],metal(2))
+    L(d,[(1,201),(5,218),(8,237)],metal(6),2)
+    return im
+def first_repairs(d):
+    # A loaded pan dangles from a real stirrup farther along the beam; its two eyes take the tension.
+    L(d,[(225,148),(226,155),(217,167)],metal(3),2);L(d,[(226,155),(239,166)],metal(8),2)
+    Pgon(d,[(211,166),(245,165),(243,169),(236,172),(220,173),(214,170)],metal(3))
+    Pgon(d,[(214,167),(243,166),(236,169),(220,170)],metal(7));L(d,[(213,166),(231,165),(244,165)],metal(10))
+    for x,y,r,h in [(221,164,5,4),(228,164,5,7),(234,164,3,3)]:
+        Pgon(d,[(x-r,y),(x-r+2,y-h),(x+1,y-h-1),(x+r,y-2),(x+r-2,y+1)],oxide(5))
+        L(d,[(x-r+1,y-2),(x-r+2,y-h),(x+1,y-h-1)],oxide(8))
+    # Fold fungus from its heel. Each bracket has an asymmetric profile, bright weathered crown and branching gills.
+    ears=[(364,42,20,11,-1,1),(371,50,25,15,1,2),(372,57,13,9,-1,3),(381,67,12,7,1,1),(385,75,7,6,-1,0)]
+    for x,y,w,h,k,key in ears:
+        ul=curve((0,0),((w*.05,-h*.5),(w*.28,-h*1.4),(w*.71,-h*1.23)),((w*.87,-h*1.26),(w,-h*.75),(w*1.12,-h*.74)))
+        low=curve(ul[-1],((w*.92,-h*.36),(w*.74,-h*.08),(w*.54,-h*.15)),((w*.32,-h*.12),(w*.16,h*.16),(0,0)))
+        def tr(p):return [(round(x+k*u),round(y+v+.035*u*key)) for u,v in p]
+        Pgon(d,tr(ul+low),SP.petals[4]);L(d,tr(ul[:27]),SP.petals[7],3);L(d,tr(ul[8:25]),SP.petals[8])
+        for j in (7,13,20,27):
+            ux,uy=low[j];L(d,tr([(0,0),(ux*.45,uy*.18-1),(ux,uy)]),SP.petals[2 if j!=13 else 3])
+        L(d,tr(low[6:15]),SP.petals[6])
+    L(d,[(307,184),(307,181),(309,179),(310,178)],SP.leaf[3],3)
+    L(d,[(310,178),(309,180),(308,183),(314,184)],SP.leaf[6])
+    # Hatch leaf is hinged right, open towards the viewer's right in side elevation.
+    O(d,(394,200,425,239),metal(1))
+    for x in (402,414):
+        L(d,[(x,239),(x,210),(x+2,207)],metal(5),2)
+    for y in (215,225,234):L(d,[(403,y),(415,y-1)],metal(6),2)
+    Pgon(d,[(421,201),(430,197),(439,202),(440,229),(434,237),(423,236),(425,228)],metal(4))
+    Pgon(d,[(426,204),(431,201),(436,204),(436,228),(431,232),(427,230)],metal(6))
+    L(d,[(430,201),(435,203),(436,207)],metal(9));L(d,[(430,215),(434,213),(434,219),(431,220)],metal(3),2)
+    for yy in (207,230):R(d,(420,yy,427,yy+2),metal(3));R(d,(422,yy,425,yy),metal(9))
+    # Ledger books of different thickness, in a hollow lockable cupboard.
+    R(d,(117,90,150,109),metal(4));R(d,(119,93,140,107),metal(2))
+    for x,y,w,h,t in [(120,98,4,9,6),(125,95,3,12,9),(130,100,4,7,7)]:
+        Pgon(d,[(x,y),(x+w,y-1),(x+w+1,y+h-1),(x+1,y+h-1)],oxide(t))
+        L(d,[(x+1,y+2),(x+w-1,y+2)],oxide(10))
+    Pgon(d,[(140,92),(152,89),(153,106),(141,108)],metal(6));R(d,(147,101,149,104),metal(3))
+    Pgon(d,[(133,92),(127,91),(123,92),(119,90),(116,90),(115,88),(121,87),(126,88),(132,87),(138,89)],oxide(9))
+    Pgon(d,[(135,104),(139,104),(139,110),(142,114),(140,120),(137,120),(139,115),(136,112)],oxide(10))
+def under_water(im):
+    d=ImageDraw.Draw(im);r=Random(412)
+    # Reclaimed sump reflects the broad lower rim; the most distant bank at left is nearly sunlit.
+    for y in range(207,270):
+        stop=min(11,max(3,round(8.5-(y-207)*.067+math.sin(y*.28)*.5)))
+        L(d,[(0,y),(479,y)],metal(stop))
+    for j in range(50):
+        x=r.randrange(480);y=r.randrange(207,265);w=r.randint(6,36)
+        Pgon(d,[(x,y),(x+w//3,y-1),(x+w,y),(x+w//2,y+1)],metal(r.choice([5,6,7,8])))
+    for x,y,w in [(13,233,15),(39,244,23),(72,236,7),(111,249,26),(445,230,21)]:
+        Pgon(d,[(x-w,y),(x,y-1),(x+w,y),(x+2,y+1)],SP.leaf[7])
+
+def windowlight(d):
+    # Reflected rose daylight breaks around the ledger, without crossing the play band in front of Chen.
+    Pgon(d,[(83,84),(104,84),(121,104),(119,110),(95,110)],metal(8))
+    Pgon(d,[(108,84),(129,83),(150,101),(148,109),(129,111)],metal(8))
+    Pgon(d,[(134,83),(157,82),(170,92),(180,103),(164,106),(155,102)],metal(7))
+    L(d,[(86,84),(108,85),(128,84)],oxide(8))
+    L(d,[(132,84),(134,88),(135,93),(136,95)],oxide(7))
+    # Vertical rust at old window screws has a different hue to daylight.
+    for x,y,h in [(84,84,8),(129,84,11),(174,81,6)]:
+        Pgon(d,[(x-2,y),(x+3,y),(x+2,y+4),(x+1,y+h),(x-1,y+h-2)],oxide(6))
+def second_repairs(d):
+    # Porcelain and protective glass are separate planes. A pulled-out lower paper strip shows the old tare.
+    O(d,(266,111,278,118),metal(8));R(d,(262,111,278,115),metal(6));R(d,(264,112,276,114),metal(8))
+    for xx in (266,270,274):R(d,(xx,112,xx+1,113),metal(4))
+    d.arc((246,77,295,127),201,261,fill=metal(11),width=2)
+    d.arc((244,76,296,128),22,57,fill=metal(6),width=2)
+    L(d,[(248,94),(248,96),(249,98)],metal(11))
+    for xx,yy in [(250,114),(293,106)]:O(d,(xx-1,yy-1,xx+1,yy+1),metal(6));R(d,(xx-1,yy-1,xx,yy-1),metal(10))
+    L(d,[(279,86),(283,84),(284,84)],oxide(7))
+    # Goose-neck brackets bolt back into the curved tank rim.
+    for pts in [[(24,85),(28,86),(36,90),(39,85),(38,82),(32,82),(28,80)],[(429,65),(436,71),(436,79),(432,77),(430,71)]]:
+        Pgon(d,pts,metal(5));L(d,pts[:3],metal(8),2);pin(d,*pts[3],5)
+    # Thumb, palm and rolled cuffs read in silhouette, not from tiny detached finger spots.
+    for x,y,k,dx in [(182,67,1,0),(197,69,-1,1)]:
+        pts=[(-3,0),(4,-1),(6,5),(5,8),(9,10),(8,13),(5,12),(5,17),(3,18),(1,15),(0,18),(-2,17),(-3,13),(-5,11),(-5,8),(-3,5)]
+        Pgon(d,[(x+k*xx,y+yy-dx) for xx,yy in pts],oxide(5))
+        Pgon(d,[(x+k*xx,y+yy-dx) for xx,yy in [(-4,0),(4,-1),(5,2),(-2,4),(-4,3)]],oxide(8))
+        L(d,[(x-2*k,y+5),(x-2*k,y+8),(x,y+11)],oxide(7));L(d,[(x+k,y+15),(x+2*k,y+12)],oxide(4))
+    # Lamp's clamped conduit bends directly into its domed cage.
+    L(d,[(355,154),(356,164),(359,170),(365,170),(367,172)],metal(4),3);pin(d,357,164)
+    O(d,(360,170,374,179),metal(4));R(d,(362,175,372,182),metal(5));O(d,(365,174,370,180),c(.79,.095,71));R(d,(364,181,371,182),oxide(6))
+    L(d,[(362,175),(363,181),(365,183),(371,182),(373,176)],metal(3));R(d,(360,174,374,175),metal(7))
+    # The loading step is built of 10 independent iron plates. Its vertical riser stays in shadow.
+    for j in range(10):
+        x=319+round(j*74/10);y=184+round(j*58/10);xx=319+round((j+1)*74/10);yy=184+round((j+1)*58/10)
+        R(d,(x+1,y,xx,y+2),metal(6+j%2));R(d,(xx-1,y+2,xx+1,yy),metal(3))
+        R(d,(x+2+(j%2),y,xx-2,y),metal(9 if j in (0,3,4,8) else 8))
+        R(d,(xx-1,y+1,xx+1,y+1),metal(5))
+    # A little green salting around the hatch has one wet shoulder facing the lamp.
+    for x,y in [(396,205),(393,210),(390,222)]:L(d,[(x,y),(x-1,y+2),(x-1,y+5)],SP.leaf[5])
+def water_reflection(im):
+    d=ImageDraw.Draw(im)
+    for x,y,w in [(13,233,15),(39,244,23),(72,236,7),(111,249,26),(445,230,21)]:
+        Pgon(d,[(x-w,y),(x,y-1),(x+w,y),(x+2,y+1)],metal(7))
+    Pgon(d,[(27,246),(40,246),(38,248),(32,249),(37,250),(31,252),(22,253),(29,251),(25,249)],metal(4))
+    L(d,[(22,245),(33,244),(44,245),(50,245)],c(.58,.025,322),2)
+    Pgon(d,[(82,241),(111,240),(132,241),(139,242),(117,242),(106,241)],c(.54,.024,306))
+
+ENAMEL=[c(*v) for v in ((.29,.029,270),(.70,.059,15),(.81,.043,29),(.34,.039,201))]
+def enamel_pan(d,x,y):
+    """The same chipped enamel routing plate is bolted to both faces of the passage."""
+    def ps(a):return [(x+i,y+j) for i,j in a]
+    shadow,clay,lit,ink=ENAMEL
+    shape=[(-10,-5),(-8,-7),(6,-7),(7,-5),(10,-4),(10,5),(8,7),(-9,7),(-10,5)]
+    d.polygon(ps([(a+1,b+1) for a,b in shape]),fill=shadow)
+    d.polygon(ps(shape),fill=clay)
+    d.line(ps([(-9,-5),(-7,-6),(4,-6)]),fill=lit)
+    # Old stamped line descends from a lifting eye to the two ends of a weighing dish.
+    d.line(ps([(-5,1),(0,-4),(4,0)]),fill=ink)
+    d.polygon(ps([(-7,1),(6,1),(4,4),(-3,4),(-6,3)]),fill=ink)
+    d.point((x-8,y-3),fill=ink);d.point((x+8,y+5),fill=ink)
+
+# The tank is being used from inside. Tones pivot from the lower wet green lip to plum cast steel
+# and warm zinc where the fenestration catches the late open sky.
+from oscarkit.palette import to_lab,oklab_to_srgb
+@lru_cache(None)
+def blend(a,b,t):
+    return tuple(map(int,oklab_to_srgb((to_lab(tuple(a[:3]))*(1-t)+to_lab(tuple(b[:3]))*t)[None])[0]))+(255,)
+TIN=[c(*z) for z in [(.196,.030,291),(.244,.031,277),(.285,.032,251),(.335,.038,221),(.389,.038,205),(.447,.037,197),(.51,.033,185),(.572,.024,147),(.634,.028,72),(.691,.040,37),(.760,.049,24),(.838,.045,32)]]
+RUST=[c(*z) for z in [(.267,.030,323),(.327,.038,331),(.384,.046,345),(.433,.052,356),(.498,.055,9),(.566,.051,24),(.644,.043,38)]]
+def cp(*pts):return curve(pts[0],*pts[1:])
+def strok(d,p,b,w=1):L(d,[(int(round(x)),int(round(y))) for x,y in p],b,w)
+def pg(d,p,b):Pgon(d,[(int(round(x)),int(round(y))) for x,y in p],b)
+def exterior_dusk():
+    im=F.heavens(SP)
+    for j,off in ((0,320),(1,595)):
+        l=F.distant(SP,j);im.alpha_composite(l.crop((off,0,off+480,270)))
+    # Receding old pink fan at the taller pane; a younger pair at the sill casts the long shadows.
+    for x,b,h,w,rise,tilt,key,f in [(-6,192,161,59,33,-4,11,.18),(166,151,99,44,25,2,93,.48),(394,187,109,44,26,-3,49,.34),(491,203,175,78,43,5,65,.21)]:
+        mush,foot=F.mushroom(SP,(0,h,w,rise,(-8,6)[key%2],tilt,1),f,key);im.alpha_composite(mush,(x-foot,b-mush.height+1))
+    for x,b,w,h,k in [(9,191,30,28,91),(40,195,28,21,191),(136,157,38,9,427),(378,188,33,17,63),(478,202,55,43,911)]:
+        F.thicket(im,SP,x,b,w,h,k,fog=.27)
+    # Reflect the actual bank into the sump. Nearby obstructions make compact, erratic spans of quiet water.
+    a=np.array(im);Y,X=np.mgrid[:H,:W];lake=201+3*np.sin(X*.021)-2*np.cos(X*.043);v=Y-lake
+    ink=np.asarray([k[:3] for k in TIN]);source=a.copy()
+    for row in range(196,H):
+        m=v[row]>=0
+        if not np.any(m):continue
+        ix=np.arange(W);twist=np.rint(1.2*np.sin(row*.63+ix*.02)+1.4*np.sin(row*.21+ix*.028)).astype(int)
+        ry=np.clip(np.rint(lake[row]-v[row]*.79).astype(int),0,H-1)
+        ref=source[ry,np.clip(ix+twist,0,W-1),:3]
+        optical=.42+.3*np.clip(v[row]/60,0,1); rowlab=srgb_to_oklab(ref)
+        val=oklab_to_srgb(rowlab*(1-optical[:,None])+to_lab(tuple(TIN[4][:3]))*optical[:,None])
+        a[row,m,:3]=val[m]
+    im=Image.fromarray(a);d=ImageDraw.Draw(im)
+    for x,y,w in [(17,210,37),(25,220,24),(56,235,39),(156,221,53),(181,234,61),(270,240,52),(437,230,43),(461,213,29)]:
+        pts=cp((x-w,y),((x-w*.48,y+1),(x-w*.2,y-2),(x+1,y-1)),((x+w*.25,y-2),(x+w*.64,y+1),(x+w,y)))
+        strok(d,pts,blend(TIN[7],RUST[6],.39),1)
+    return im
+def blade(d,root,end,off,width,cols):
+    x,y=root;xx,yy=end;cv=cp((x,y),((x+off,y-(y-yy)*.39),(xx-off*.15,yy+(y-yy)*.14),(xx,yy)))
+    z=np.sin(np.linspace(0,math.pi,len(cv)))**.68
+    b=[(a+f*width,j+f*width*.24) for (a,j),f in zip(cv,z)]
+    pg(d,cv+b[::-1],cols[0]);strok(d,cv[4:17],cols[1]);return cv
+def fen_reeds(d,x,y,s,flip=1):
+    def xy(u,v):return(x+u*s*flip,y+v*s)
+    for i,(u,v,off,w) in enumerate([(-15,-39,-12,3),(-24,-27,-12,4),(-16,-53,-3,3),(2,-70,2,3),(7,-45,5,4),(26,-59,19,3),(39,-37,18,3),(24,-22,18,5),(-30,-15,-11,4),(0,-28,-4,4)]):
+        blade(d,xy((i%3)-1,0),xy(u,v),off*s*flip,w*s*flip,(SP.leaf[[3,4,2,5,3][i%5]],blend(SP.leaf[4+(i%3)],RUST[6],.19) if i%3==1 else SP.leaf[3+i%3]))
+    for u,v,w in [(-5,-60,6),(18,-48,8)]:
+        cv=cp(xy(1,0),(xy(5,-19),xy(u+3,v+15),xy(u,v)));strok(d,cv,TIN[5],2)
+        pp=[xy(u,v+1),xy(u-w*.5,v-1),xy(u-w*.45,v-8),xy(u-w*.16,v-10),xy(u+1,v-9),xy(u+1.5,v-2)];pg(d,pp,RUST[2]);strok(d,pp[2:5],RUST[5],1)
+def bulged_shell():
+    im=blank();d=ImageDraw.Draw(im);pg(d,HULL,TIN[1]);pg(d,WALL,TIN[4])
+    mask=Image.new('L',(W,H));ImageDraw.Draw(mask).polygon(WALL,fill=255);m=np.asarray(mask)>0
+    Y,X=np.mgrid[:H,:W];a=np.array(im);bb=np.array(TIN)
+    # Broad unequal pressure panels, illuminated by the left opening; crenulated paint is confined to plate edges.
+    ax=(X-231)/211;ay=(Y-137)/126
+    light=4.2+1.7*np.maximum(0,1-abs(ax+.30)*1.3)-.93*ax-.57*ay
+    light+=.72*np.cos(ay*2.1+ax*.89)-1.12*np.maximum(0,ay-.2)-.98*np.maximum(0,-ay-.46)*3.1
+    wob=.86*np.sin(X*.037+Y*.014)+.68*np.sin(X*.015-Y*.077)+.44*np.cos(Y*.23+X*.041)+.24*np.sin(X*.3+Y*.48)
+    # The strip between two window bars projects down the curvature; two overlapping reflections die away before the east seam.
+    ray=(X-.99*(Y-64));fall=np.clip((228-X)/87+.45,0,1)*np.clip((208-Y)/42,0,1)
+    ray1=np.maximum(0,1-abs(ray-136)/52);ray2=np.maximum(0,1-abs(ray-191)/36)
+    lit=(1.95*ray1+1.50*ray2)*fall
+    ixs=np.clip(np.floor(light+lit+.25*wob).astype(int),1,10);a[m]=bb[ixs[m]]
+    # Green paint thins and oxidises under lap joints, not across the entire steel plate.
+    rust=np.array(RUST)
+    influences=np.zeros((H,W),float)
+    for x,y,rx,ry in [(207,33,46,11),(321,51,20,46),(352,104,35,14),(392,178,40,27),(121,120,48,13),(292,181,39,9),(52,142,16,29),(205,204,50,14)]:
+        q=((X-x)/rx)**2+((Y-y)/ry)**2
+        influences=np.maximum(influences,1-q)
+    neck=Y-(39+8*np.sin((X-175)*.013)+.12*(X-198))
+    seam=np.exp(-(neck/7.)**2)*np.clip((X-192)/53,0,1)*np.clip((392-X)/44,0,1)
+    value=influences*.95+seam*.51+wob*.29-.18*np.cos(X*.077+Y*.175)
+    for threshold,offset in [(.62,0),(.93,1),(1.22,2)]:
+        t=m&(value>threshold);ir=np.clip(((light[t]-2)*.66+offset*.43+np.sin(X[t]*.035)).astype(int),0,6);a[t]=rust[ir]
+    im=Image.fromarray(a);d=ImageDraw.Draw(im)
+    # Curved double-overlap welds. They terminate at the flanges; each side receives its own colour.
+    for pts,w in [(cp((44,185),((36,140),(41,102),(63,81)),((87,57),(111,48),(136,40))),4),
+      (cp((224,29),((233,43),(242,58),(249,77))),3),
+      (cp((307,32),((313,64),(325,93),(326,129)),((328,171),(341,214),(352,239))),5),
+      (cp((367,42),((394,78),(402,117),(402,148)),((403,185),(402,209),(395,239))),3)]:
+        strok(d,pts,TIN[2],w);strok(d,[(x-2,y) for x,y in pts],TIN[5],2);strok(d,[(x-2,y) for x,y in pts[4:18]],TIN[7])
+    for pts,w in [(cp((61,117),((98,109),(151,105),(184,102)),((214,101),(228,100),(251,102))),2),(cp((328,125),((368,129),(400,137),(430,146))),2)]:
+        strok(d,pts,TIN[3],w);strok(d,[(x,y-1) for x,y in pts[3:32]],TIN[6])
+    eave=cp((17,93),((41,47),(109,21),(186,13)),((261,5),(331,14),(369,25)),((407,38),(430,53),(443,79)))
+    strok(d,eave,TIN[2],8);strok(d,[(x,y-3) for x,y in eave],TIN[5],3);strok(d,[(x,y-4) for x,y in eave[3:30]],TIN[9],2)
+    for j in (5,15,23,39,50,57):
+        x,y=eave[j];pin(d,x,round(y+1))
+    # The long transect is a real cut. A rounded sill rolls into the jamb, stretching beneath the oldest roof lap.
+    up=cp((68,89),((100,60),(138,45),(182,41)),((212,38),(232,41),(247,48)))
+    lo=cp((247,48),((230,58),(218,72),(205,81)),((166,84),(114,91),(68,89)))
+    pg(d,up+lo,TIN[1]);strok(d,[(x,y-2) for x,y in up[2:-3]],TIN[7],3)
+    pane=cp((76,85),((109,59),(147,46),(182,45)),((207,42),(223,44),(237,48)))+cp((237,48),((221,58),(215,70),(201,77)),((156,80),(112,86),(76,85)))
+    pg(d,pane,(0,0,0,0));strok(d,[(x,y+2) for x,y in lo[1:-1]],TIN[7],3);strok(d,lo[23:56],TIN[10],2)
+    for j,(u,v) in enumerate([((126,58),(118,85)),((176,43),(165,82)),((211,44),(201,79))]):
+        strok(d,[u,v],TIN[2],4);strok(d,[(u[0]-1,u[1]),(v[0]-1,v[1])],TIN[7],1)
+    vent=cp((375,126),((388,114),(410,115),(423,125)),((425,132),(426,145),(424,151)),((404,147),(385,146),(373,146)),((373,139),(372,129),(375,126)))
+    pg(d,vent,TIN[1]);ap=cp((378,129),((391,119),(406,120),(419,126)),((420,133),(420,139),(420,145)),((405,144),(387,142),(377,142)),((376,136),(377,131),(378,129)))
+    pg(d,ap,(0,0,0,0));strok(d,vent[38:60],TIN[6],3)
+    for x,y in [(390,121),(407,121)]:strok(d,[(x,y),(x-3,y+23)],TIN[3],3)
+    return im
+def afternoon_hardware(d):
+    cx,cy=271,102
+    buff=[c(*q) for q in [(.411,.033,342),(.513,.033,348),(.602,.039,10),(.679,.045,35),(.745,.048,50),(.823,.044,59)]]
+    # Worn half-round gunmetal bezel and half-enamelled face: tonal strips follow the cast convexity.
+    O(d,(238,69,304,135),TIN[1]);O(d,(240,71,302,133),TIN[5]);O(d,(243,74,299,130),TIN[2])
+    O(d,(245,76,297,128),buff[2])
+    pg(d,cp((247,97),((249,81),(263,76),(273,77)),((286,77),(294,86),(296,97)),((285,100),(272,100),(257,112)),((251,111),(248,107),(247,97))),buff[3])
+    pg(d,cp((248,98),((249,85),(259,80),(270,79)),((275,79),(279,80),(280,81)),((267,86),(257,99),(252,104)),((250,104),(249,101),(248,98))),buff[4])
+    d.arc((238,69,303,134),191,286,fill=TIN[9],width=2);d.arc((243,74,299,131),19,89,fill=RUST[4],width=2)
+    d.arc((246,77,296,127),192,307,fill=buff[5],width=1)
+    for j in range(13):
+        t=math.pi*(1.10+j*.80/12);rr=23;le=2+(j%3==0)*3
+        strok(d,[(cx+math.cos(t)*(rr-le),cy+math.sin(t)*(rr-le)),(cx+math.cos(t)*rr,cy+math.sin(t)*rr)],TIN[2])
+    pg(d,[(268,104),(270,101),(285,85),(274,103),(272,105)],RUST[2]);O(d,(268,99,274,105),TIN[2]);R(d,(270,100,271,101),TIN[9])
+    R(d,(264,112,277,116),buff[1]);R(d,(266,113,275,115),buff[3])
+    for x in [267,270,273]:strok(d,[(x,113),(x,115)],TIN[3])
+    for cv,co,w in [(cp((196,153),((214,149),(236,146),(251,142))),TIN[8],2),(cp((212,167),((221,164),(234,165),(244,165))),RUST[6],2),(cp((252,136),((249,150),(251,163),(245,171))),TIN[7],2)]:
+        strok(d,cv,co,w)
+def roomwater(d):
+    # Weight-bearing work deck is damp near the window and dry in the lee of the dial.
+    for path,side in [(cp((91,184),((112,184),(124,182),(144,183)),((161,182),(176,182),(186,184))),1),(cp((207,185),((229,184),(249,183),(265,184))),1)]:
+        pg(d,path+[(q,r+2+side) for q,r in path[::-1]],blend(TIN[7],c(.733,.065,20),.56))
+        strok(d,path[5:18],TIN[9])
+def roofgrowth(d):
+    # One sponge bed following the leaking flange; caps emerge from folds in its body.
+    a=cp((337,29),((351,30),(361,32),(371,39)),((373,44),(371,54),(378,60)),((387,66),(391,74),(390,85)))
+    strok(d,a,SP.leaf[2],8);strok(d,[(x-2,y) for x,y in a[6:49]],SP.leaf[4],3)
+    for x,y,w,orient in [(349,31,11,-1),(358,35,12,1),(373,54,6,1),(383,67,8,-1),(389,78,5,1)]:
+        p=cp((x,y),((x+orient*2,y-4),(x+w*orient*.7,y-7),(x+w*orient,y-5)),((x+w*orient*.8,y-2),(x+orient*2,y+1),(x,y)))
+        pg(d,p,blend(SP.leaf[6],SP.petals[3],.30));strok(d,p[3:18],blend(SP.leaf[7],SP.petals[5],.30))
+
+def palette_band(a,source,percent):
+    """Four steps per local tone envelope keep the reflected light on the underlying material."""
+    return blend(tuple(a),tuple(source),round(percent*20)/20)
+def formedskin(im):
+    # Light follows the wall of the horizontal tank, then fades into old blue-green enamel.
+    # The red oxide is exposed where water collects behind curved laps, never as unrelated round patches.
+    Y,X=np.mgrid[:H,:W];d=ImageDraw.Draw(im)
+    hull_mask=Image.new('L',(W,H));ImageDraw.Draw(hull_mask).polygon(WALL,fill=255)
+    arr=np.array(im);eligible=(np.asarray(hull_mask)>0)&(arr[:,:,3]==255)
+    cold=np.array([k[:3] for k in TIN]); rust=np.array([k[:3] for k in RUST])
+    for i,old in enumerate(rust):
+        t=eligible&np.all(arr[:,:,:3]==old,axis=2)
+        tone=np.clip((5.1-(X-170)*.006-(Y-96)*.005+.56*np.sin((Y+X*.12)*.040)+.42*np.sin(X*.021)).astype(int),3,7)
+        arr[t,:3]=cold[tone[t]]
+    # Chipped enamel starts at a seam or a screw, sometimes tears out with the direction of rolling.
+    rng=Random(1883)
+    for n,(x,y,end,sgn) in enumerate([(72,112,29,1),(120,86,26,-1),(189,42,32,1),(227,35,25,1),(309,54,44,1),(325,113,33,1),(383,90,28,-1),(399,158,34,-1),(299,177,17,1),(87,169,14,1),(363,212,20,1)]):
+        v=Y-y;u=(X-x)*sgn
+        wav=1.8*np.sin(v*.22+n)+1.2*np.sin(v*.83-n/2)+.66*np.sin(v*2.03)
+        # Swollen lip below the screw, narrowing towards a single discoloured trail.
+        w=np.maximum(0,(1-np.clip(v/end,0,1))**1.4*(5+(n%3)*2))
+        line=u-(.047*v+1.4*np.sin(v*.14+.8*n)); r=(v>=-2)&(v<=end)&(line>-.9+.53*wav)&(line<w+wav)
+        area=eligible&r
+        val=np.clip(np.floor(2.8+1.05*np.sin(u*.68+v*.085+n)+.53*np.sin(v*.37+n*.8)+.3*np.cos(u*1.7)).astype(int),0,6)
+        arr[area,:3]=rust[val[area]]
+        l=area&(line<w+.63*wav)&(line>w+wav-1.4)&(v<end*.76);arr[l,:3]=np.array(RUST[5][:3])
+        under=eligible&(v>2)&(v<end*.7)&(line>-.6+wav*.48)&(line<.75+wav*.48)
+        arr[under,:3]=np.array(TIN[2][:3])
+    # Several patches of fine, elongated reflected colour selected by curvature, not global noise.
+    for x,y,rx,ry,sign in [(73,145,31,15,1),(223,53,31,13,1),(365,167,15,21,-1),(334,81,13,21,-1),(179,174,30,8,-1)]:
+        v=Y-y;u=X-x;shape=(u/rx)**2+(v/ry)**2+.24*np.sin(v*.32-u*.06)+.22*np.cos(u*.23+v*.04)
+        for lo,hi in [(1,1.62),(-.05,.37)]:
+            zone=(shape>lo)&(shape<hi)&eligible&(np.cos(v*.23+u*.052)>-.3)
+            for j in range(2,8):
+                t=zone&np.all(arr[:,:,:3]==cold[j],axis=2);arr[t,:3]=blend(TIN[j],TIN[min(max(j+sign,0),11)],.45)[:3]
+    im.paste(Image.fromarray(arr));d=ImageDraw.Draw(im)
+    # External shell lip is an overlapping series of rolled plates, with protected dark undersides.
+    roof=cp((17,93),((41,47),(109,21),(186,13)),((261,5),(331,14),(369,25)),((407,38),(430,53),(443,79)))
+    # Fill the light leaks and switch from round edging to a broad steel skin that changes from sheet to sheet.
+    band=lambda pts,h:[(x,y) for x,y in pts]+[(x,y+h) for x,y in pts[::-1]]
+    pg(d,band(roof,9),TIN[2])
+    for j,(a,b,t,throat) in enumerate([(0,12,4,8),(11,24,5,6),(23,39,5,7),(38,52,3,9),(51,len(roof)-1,3,10)]):
+        seg=roof[a:b+1]
+        if len(seg)<2:continue
+        lower=[(xx+(q/len(seg))*.4,yy+throat+2*math.sin(q*.27+j)) for q,(xx,yy) in enumerate(seg)]
+        pg(d,seg+lower[::-1],TIN[t])
+        strok(d,lower,TIN[max(1,t-2)],2)
+        if j not in (3,4):strok(d,[(xx,yy+.5)for xx,yy in seg[1:]],blend(TIN[7],RUST[5],.25),2)
+        i=seg[-2];xx,yy=i;strok(d,[(xx-2,yy+1),(xx-1,yy+4),(xx+1,yy+throat)],TIN[2],2)
+        if j%2==0:strok(d,[(xx-3,yy+1),(xx-2,yy+3)],TIN[8])
+    # Upper anchor takes cable tension, the lug sits flush on the curved saddle.
+    cv=cp((398,38),((402,35),(404,27),(410,28)),((417,30),(417,35),(414,43)))
+    strok(d,cv,TIN[2],4);strok(d,[(x-1,y-1) for x,y in cv[3:28]],TIN[7],2)
+    pg(d,[(393,36),(400,34),(410,39),(417,43),(418,47),(411,46),(398,40)],TIN[3]);strok(d,[(395,36),(402,35),(411,40)],RUST[5],2)
+    # Open an entire bay to the reed bed; both edges roll over the tank thickness. One louvre blade only.
+    big=cp((365,129),((369,115),(379,104),(395,101)),((409,99),(422,103),(428,111)),((432,122),(432,145),(428,159)),((415,162),(390,159),(367,152)),((364,147),(364,136),(365,129)))
+    pg(d,big,TIN[1]);strok(d,big[2:37],TIN[6],3)
+    key=cp((370,130),((378,112),(390,106),(402,106)),((414,104),(424,109),(425,114)),((429,124),(427,144),(425,154)),((405,154),(390,153),(369,147)),((369,143),(369,137),(370,130)))
+    pg(d,key,(0,0,0,0));strok(d,[(x,y+4)for x,y in key[58:77]],TIN[7],2)
+    vane=cp((389,110),((385,122),(385,138),(384,150)));strok(d,vane,TIN[3],3);strok(d,[(x-1,y)for x,y in vane[2:13]],TIN[7])
+    # At the edge of the glazing the hanging lip actually turns back into the wall.
+    lip=cp((365,149),((383,156),(405,159),(428,157)),((428,161),(427,162),(424,162)))
+    strok(d,lip,TIN[4],3);strok(d,lip[2:15],TIN[8])
+    # Reflected skylight on a bowed wall. Actual wood shelf and two steel mullions cast slender soft-edged shadows.
+    arr=np.array(im);m=(arr[:,:,3]==255)&(np.asarray(hull_mask)>0);rho=X-(Y-77)*.90
+    gate=m&(Y>81)&(Y<184)&(X<299)&(X>77)
+    env=np.clip((Y-81)/24,0,1)*np.clip((188-Y)/35,0,1)
+    stripes=((rho>85)&(rho<121))|((rho>129)&(rho<164))|((rho>175)&(rho<196))
+    lit=gate&stripes
+    sourcecols=np.unique(arr[lit,:3],axis=0)
+    for v in sourcecols:
+        v=tuple(int(t) for t in v);inside=lit&np.all(arr[:,:,:3]==v,axis=2);amount=np.clip(np.rint(env*3-.2),0,3)
+        for z in (1,2,3):
+            t=inside&(amount==z)
+            arr[t,:3]=blend(v,TIN[10],z*.068)[:3]
+    im.paste(Image.fromarray(arr));d=ImageDraw.Draw(im)
+    # Coherent cast shadows from the loft ledger and pedestal; both fall down and to the right.
+    pg(d,[(111,116),(151,115),(170,131),(168,135),(132,129)],blend(TIN[4],TIN[5],.48))
+    pg(d,[(270,131),(280,125),(297,148),(309,162),(303,166),(285,149)],TIN[3])
+    ar=cp((301,160),((313,171),(319,174),(330,184)));strok(d,ar,TIN[3],4)
+    return im
+def last_light(im):
+    # Pink subsurface light from the far canopy actually bounces onto the damp wall; the saddle at right stays green.
+    rr=c(.723,.066,22);Y,X=np.mgrid[:H,:W];a=np.array(im)
+    ma=Image.new('L',(W,H));ImageDraw.Draw(ma).polygon(WALL,fill=255);geo=np.asarray(ma)>0
+    v=X-.76*(Y-78);gain=np.clip(1-abs(v-155)/95,0,1)*np.clip((Y-72)/22,0,1)*np.clip((191-Y)/34,0,1)
+    lanes=(gain*6).astype(int);cm=geo&(a[:,:,3]>0)&(X<300)&(Y>=76)&(Y<187)
+    for rgb in np.unique(a[cm,:3],axis=0):
+        rgb=tuple(map(int,rgb));m=cm&np.all(a[:,:,:3]==rgb,axis=2)
+        for j in (1,2,3,4,5,6):a[m&(lanes==j),:3]=blend(rgb,rr,j*.045)[:3]
+    im.paste(Image.fromarray(a));d=ImageDraw.Draw(im)
+    # A slightly flared, folded replacement plate bridges the lit shoulder, breaking the unvarying hood.
+    upper=cp((112,28),((144,17),(173,14),(197,13)),((213,12),(229,10),(238,11)))
+    lower=cp((238,11),((234,15),(227,18),(226,21)),((206,22),(185,21),(168,23)),((151,24),(133,27),(112,31)))
+    pg(d,upper+lower,TIN[5]);strok(d,upper[:34],blend(TIN[8],RUST[6],.45),2);strok(d,lower[22:45],TIN[3],2)
+    lip=cp((162,17),((166,18),(169,19),(168,23)));strok(d,lip,TIN[3],2);strok(d,lip[3:12],RUST[5])
+    for x,y in ((134,24),(171,20),(219,15)):
+        O(d,(x-2,y-1,x+2,y+2),TIN[4]);R(d,(x-1,y-1,x,y),TIN[8])
+    # Growth starts at the open wet seam. Three leather-like leaves lie ALONG the steel; their tips turn into the sky.
+    for x,y,dx,dy,w in [(331,19,16,-6,3),(336,21,21,-9,4),(342,22,25,-1,3),(348,25,9,-12,3),(321,18,-19,-4,3),(352,27,15,-4,4)]:
+        path=blade(d,(x,y),(x+dx,y+dy),dx*.4,w,(SP.leaf[4],blend(SP.leaf[6],TIN[8],.35)))
+    return im
+def joining_details(d):
+    # Rivet pairs clamp the end rather than being repeated decoratively across the entire skin.
+    for x,y in [(308,48),(314,66),(66,109),(320,105),(387,89),(391,96),(404,163),(91,168),(138,118)]:
+        O(d,(x-2,y-1,x+2,y+3),TIN[2]);strok(d,[(x-1,y-1),(x+1,y-1)],TIN[7]);strok(d,[(x,y+1),(x+1,y+1)],RUST[4])
+    # Wet solder is silver only along the edge facing the window.
+    for cv,base,glint in [(cp((199,36),((211,36),(219,38),(231,39))),TIN[4],TIN[8]),(cp((325,104),((325,114),(324,120),(328,129))),TIN[3],TIN[6]),(cp((425,165),((424,178),(425,186),(423,193))),TIN[3],TIN[5])]:
+        strok(d,cv,base,2);strok(d,cv[4:9],glint);strok(d,cv[11:17],TIN[5])
+    # Exterior laced runner is held in a corroded eye under the eave, not floating like a skyline accent.
+    tie=cp((27,160),((21,137),(25,112),(33,94)),((36,85),(43,81),(43,74)),((44,66),(53,59),(65,53)))
+    strok(d,tie,SP.leaf[1],5);strok(d,[(x-1,y) for x,y in tie[4:46]],SP.leaf[4],2)
+    for z in [(33,97,-13,9),(31,102,9,6),(40,82,-11,9),(46,70,9,5),(61,54,15,5)]:
+        x,y,u,h=z
+        pg(d,cp((x,y),((x+u*.3,y-h*.7),(x+u*.6,y-h*1.1),(x+u,y-h)),((x+u*.6,y-h*.25),(x+u*.3,y+1),(x,y))),SP.leaf[4])
+        strok(d,[(x,y),(x+u*.62,y-h*.60)],SP.leaf[6])
+def intimate(d):
+    # The street door has a gasket in shadow, green damp bottom, a pushed brass lever and a peeled kick plate.
+    p=cp((40,181),((38,168),(39,149),(42,140)),((45,130),(55,128),(64,129)),((72,129),(78,130),(79,136)))
+    strok(d,p,TIN[4],3);strok(d,p[14:37],TIN[7],1)
+    pg(d,[(49,169),(64,167),(70,166),(70,175),(66,180),(52,181),(49,177)],TIN[4])
+    strok(d,[(49,173),(53,172),(65,169),(70,169)],blend(TIN[7],RUST[5],.44))
+    for x,y in [(52,174),(68,170)]:R(d,(x,y,x+1,y+1),RUST[5])
+    pg(d,[(64,157),(69,157),(71,160),(67,163),(63,163)],TIN[3]);strok(d,[(66,159),(64,161),(59,162)],TIN[8],2)
+    # Box exposes end grain and a bent repair clamp only on the lit top and hinge side.
+    pg(d,[(117,93),(123,89),(135,90),(142,92),(136,94),(124,94)],RUST[5])
+    strok(d,[(142,93),(149,90),(151,92)],TIN[8],2);strok(d,[(143,101),(148,99),(150,100)],RUST[3])
+    pg(d,[(119,105),(125,104),(129,105),(134,104),(138,106),(137,108),(121,109)],RUST[2])
+    # Late light clips the back of the pan and the damp, irregular rim of the largest lump.
+    strok(d,[(218,166),(222,165),(226,165)],TIN[10],2);strok(d,[(223,162),(225,157),(227,158)],RUST[6])
+    # Dial's ring is thick opposite the light, thin on the lit side. The wrist of a needle is screwed to the boss.
+    d.arc((238,69,304,135),8,108,fill=TIN[2],width=4)
+    d.arc((238,69,303,135),196,248,fill=TIN[9],width=2);d.arc((242,72,301,132),197,251,fill=RUST[4],width=2)
+    d.arc((246,77,297,127),209,253,fill=TIN[10],width=2)
+    for x,y,wx,wy in [(250,91,13,-10),(247,97,6,-7)]:
+        path=cp((x,y),((x+2,y+1),(x+wx*.55,y+wy*.75),(x+wx,y+wy)))
+        strok(d,path,blend(TIN[11],RUST[6],.15),1)
+    pg(d,[(283,83),(285,82),(283,87),(280,90)],RUST[3])
+    pg(d,[(269,102),(271,100),(274,101),(272,103),(271,104)],TIN[3]);R(d,(270,100,271,100),TIN[10])
+    # Gashed, riveted lower web & two plates which turn under the street-side sill.
+    pg(d,[(14,188),(71,187),(87,188),(126,189),(122,194),(101,194),(89,196),(40,196),(27,199),(18,197)],TIN[3])
+    strok(d,[(18,188),(65,188),(80,189)],TIN[6]);strok(d,[(16,197),(25,198),(40,195),(55,195)],RUST[4],2)
+    for x in (40,91,182,275):
+        y=193;O(d,(x-2,y-2,x+3,y+2),TIN[2]);strok(d,[(x-1,y-1),(x+2,y-1)],TIN[6])
+    cv=cp((308,194),((328,204),(354,232),(389,249)))
+    strok(d,cv,TIN[2],7);strok(d,[(x,y-2) for x,y in cv],TIN[5],2)
+    cv2=cp((328,203),((345,211),(347,220),(356,224)));strok(d,cv2,RUST[3],3);strok(d,cv2[:9],RUST[5])
+    for x,y in [(320,198),(353,222),(378,240)]:
+        O(d,(x-2,y-2,x+2,y+2),TIN[2]);R(d,(x-1,y-2,x+1,y-1),TIN[6])
+def splitgills(d):
+    # New oyster brackets have flesh below the arched cap. Highlights stop on the sunward shoulder.
+    for x,y,w,h,sgn,t in [(361,41,18,11,-1,0),(371,50,26,13,1,1),(373,56,16,7,-1,2),(381,67,13,7,1,3),(387,78,7,6,-1,4)]:
+        def B(u,v):return(x+sgn*u,y+v)
+        top=cp(B(0,1),(B(w*.13,-h*.58),B(w*.43,-h*1.39),B(w*.69,-h*1.28)),(B(w*.91,-h*1.21),B(w*.94,-h*.83),B(w*1.13,-h*.72)))
+        bottom=cp(top[-1],(B(w*.83,-h*.33),B(w*.61,h*.03),B(w*.38,h*.02)),(B(w*.18,h*.21),B(w*.05,h*.14),B(0,1)))
+        pg(d,top+bottom,SP.petals[3]);lip=cp(B(0,0),(B(w*.23,-h*.45),B(w*.47,-h*.61),B(w*.69,-h*.71)),(B(w*.87,-h*.78),B(w*.95,-h*.62),top[-1]))
+        pg(d,top+lip[::-1],SP.petals[5]);strok(d,top[6:24],SP.petals[7],2);strok(d,top[11:20],SP.petals[8],1)
+        for i in (8,13,22,28):
+            xx,yy=bottom[i];strok(d,cp(B(1,0),((x+(xx-x)*.2,y+1),(x+(xx-x)*.63,y-1),(xx,yy))),SP.petals[4])
+        strok(d,lip[3:23],SP.petals[6]);strok(d,bottom[9:17],SP.petals[5])
+        strok(d,[B(-2,1),B(1,2),B(w*.3,0)],blend(SP.leaf[5],SP.petals[4],.4),2)
+def water_contact(bg,im):
+    Y,X=np.mgrid[:H,:W];a=np.array(bg);hull=np.array(im);lake=203+1.9*np.sin(X*.026);v=Y-lake
+    for y in range(202,H):
+        ix=np.arange(W);sx=np.clip(np.rint(ix+1.05*np.sin(.34*y+ix*.031)+.29*np.sin(.71*y)).astype(int),0,W-1)
+        sy=np.clip(np.rint(lake[y]-.71*v[y]).astype(int),0,H-1)
+        shadow=hull[sy,sx]
+        t=(shadow[:,3]>0)&(v[y]>0)
+        if t.any():
+            pale=srgb_to_oklab(a[y,t,:3]);dark=srgb_to_oklab(shadow[t,:3]);q=np.clip(.36-.004*v[y,t],.12,.36)
+            a[y,t,:3]=oklab_to_srgb(pale*(1-q[:,None])+dark*q[:,None])
+    bg.paste(Image.fromarray(a));d=ImageDraw.Draw(bg)
+    for x,y,w,frac in [(37,220,21,.31),(30,231,13,.59),(57,238,19,.36),(175,217,35,.27),(445,238,11,.46)]:
+        cv=cp((x-w,y),((x-w*.4,y-3),(x+w*.2,y+2),(x+w,y-1)))
+        strok(d,cv,blend(TIN[6],RUST[5],frac))
+        strok(d,cv[4:13],blend(TIN[8],RUST[6],frac))
+
+def fen_palette(bg,main,front):
+    # The still water inherits thousands of numerical blends; keep only the dusk colours that actually show
+    # through the window, the banks and the sump. No ordered or error-diffusion dithering.
+    a=np.asarray(bg);visible=(np.asarray(main)[:,:,3]==0)&(np.asarray(front)[:,:,3]==0)
+    sample=np.concatenate([a[visible,:3]]*3+[a[::3,::3,:3].reshape(-1,3)])
+    src=Image.fromarray(sample[:len(sample)//3*3].reshape(-1,3,3).astype('uint8'))
+    pal=src.quantize(76,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
+    return bg.convert('RGB').quantize(palette=pal,dither=Image.Dither.NONE).convert('RGBA')
+def layers():
+    im=last_light(formedskin(bulged_shell()));d=ImageDraw.Draw(im);joining_details(d);roofgrowth(d);hardware(d);details(d);first_repairs(d);floor(d);second_repairs(d);afternoon_hardware(d);roomwater(d);intimate(d);splitgills(d);enamel_pan(d,411,187)
+    # Reeds physically touch the old tank pilings; both edges remain below or outside the live doors.
+    fen_reeds(d,25,208,.82,-1);fen_reeds(d,5,203,.7,1);fen_reeds(d,446,246,.68,1)
+    bg=exterior_dusk();water_contact(bg,im);front=foreground()
+    return {'back':fen_palette(bg,im,front),'main':im,'front':front}
+def frames(layers,where=(200,184)):
+    im=layers['back'].copy();im.alpha_composite(layers['main'])
+    x,y=where; d=ImageDraw.Draw(im);O(d,(x-12,y-1,x+12,y+2),metal(4))
+    im.alpha_composite(F.chen_idle(),(x-28,y-56));im.alpha_composite(layers['front']);return im
+def save4(im,path):
+    im.resize((1920,1080),Image.Resampling.NEAREST).save(path)
+def build_outputs(argv):
+    if not ('--preview' in argv or '--review' in argv or '--check' in argv): return
+    ll=layers();im=frames(ll)
+    if '--review' in argv:
+        key=argv[argv.index('--review')+1];save4(im,P/'selfcheck'/f'{key}_room.png')
+    if '--preview' in argv:
+        for k,v in ll.items():v.save(OUT/(k+'.png'))
+        im.save(P/'final.png');save4(im,P/'final_1920.png')
+    if '--route-preview' in argv:
+        route=ll['main'].copy();route.alpha_composite(Image.new('RGBA',route.size,(30,38,54,80)));d=ImageDraw.Draw(route)
+        for e in ROUTE['paths']:L(d,[tuple(a) for a in e['points']],(255,218,146,255),2)
+        for x,y in N.values():O(d,(x-3,y-3,x+3,y+3),(247,169,129,255))
+        route.save(P/'路线.png')
+    if '--check' in argv:checks(ll,im)
+def checks(ll,im):
+    from collections import deque
+    amounts={}
+    for k,v in ll.items():
+        a=np.array(v)[...,3];assert set(np.unique(a))<={0,255} and v.size==(480,270)
+        if k=='back':assert a.min()==255;continue
+        # Structural components must touch side/floor; roots and shell are independent planes.
+        m=a>0;seen=np.zeros_like(m);q=deque();hh,ww=m.shape
+        for y,x in zip(*np.nonzero(m)):
+            if x in (0,ww-1) or y in (0,hh-1):q.append((y,x));seen[y,x]=True
+        while q:
+            y,x=q.popleft()
+            for yy in range(max(0,y-1),min(hh,y+2)):
+                for xx in range(max(0,x-1),min(ww,x+2)):
+                    if m[yy,xx] and not seen[yy,xx]:seen[yy,xx]=True;q.append((yy,xx))
+        amounts[k]=np.count_nonzero(m&~seen).item()
+    print('FLOAT',amounts);assert sum(amounts.values())==0,amounts
+    print(report(check_image(np.asarray(im),'block_room')))
+if __name__=='__main__':build_outputs(sys.argv)

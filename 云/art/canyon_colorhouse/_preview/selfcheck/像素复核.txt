@@ -1,0 +1,4 @@
+work 原尺寸各相邻版本变化像素： [np.int64(36055), np.int64(0), np.int64(4633)] MD5 996689772a1f00b6f3318a93a65d76cf 52a1e4add87f6973e23fa8e85ad3d76c 52a1e4add87f6973e23fa8e85ad3d76c 9533cdbbbd58fa0ac559aa47ac7cdf04 最终与第二轮改后一致
+dry 原尺寸各相邻版本变化像素： [np.int64(33708), np.int64(0), np.int64(3762)] MD5 e5c38d3cb3df1a1998e1ae4a42e192ec 5512b83fce0fa17cdcd31879ab160ef8 5512b83fce0fa17cdcd31879ab160ef8 0857b238f722cc544c5fb54921603cda 最终与第二轮改后一致
+seal 原尺寸各相邻版本变化像素： [np.int64(31106), np.int64(0), np.int64(6945)] MD5 f69d8ae4ba16d858be6443acb361db0b d097965e95c76ef19f0b6b2e05869d11 d097965e95c76ef19f0b6b2e05869d11 d7cead703f05ddacd951f5ce3ce4b942 最终与第二轮改后一致
+final_1920 与左机位最终原图最近邻放大4倍相同。

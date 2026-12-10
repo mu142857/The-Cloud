@@ -1,0 +1,167 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ERROR: Condition "ret != noErr" is true. Returning: ""
+   at: get_system_ca_certificates (platform/macos/os_macos.mm:1035)
+RESOURCE {"area":"fungal_bellworks","ctex":"res://.godot/imported/sky.png-84f6ec14c30d99550a29e31054a8fe49.ctex","ctex_md5":"e1f6bc96202d207c783eff7896474836","interval":[0.0,0.0],"size":[480.0,270.0],"source_md5":"566d14e91d19b4f0c20214724ccb64c7","sprite":"sky","tex_class":"CompressedTexture2D","uri":"res://art/fungal_bellworks/sky.png"}
+RESOURCE {"area":"fungal_bellworks","ctex":"res://.godot/imported/ridge.png-c52660182fd3db350b19a33dd2060d37.ctex","ctex_md5":"1e2031bb0db86ceb33f8bbfc121bd34e","interval":[0.06,0.06],"size":[605.0,314.0],"source_md5":"5745900a74a276c7f46343d8facb47ff","sprite":"ridge","tex_class":"CompressedTexture2D","uri":"res://art/fungal_bellworks/ridge.png"}
+RESOURCE {"area":"fungal_bellworks","ctex":"res://.godot/imported/far.png-ff42d8c9683f535b13d63fbcce030525.ctex","ctex_md5":"28b37ca28f50e125c60d04a470f5d9a2","interval":[0.18,0.18],"size":[855.0,402.0],"source_md5":"72f3714e53fa626b04ad53cd576ffd18","sprite":"far","tex_class":"CompressedTexture2D","uri":"res://art/fungal_bellworks/far.png"}
+RESOURCE {"area":"fungal_bellworks","ctex":"res://.godot/imported/midfar.png-c2e00fe38a20d2975ca219b53d41083e.ctex","ctex_md5":"93af973bdaf19a4abe2415e98a927eb7","interval":[0.38,0.38],"size":[1271.0,548.0],"source_md5":"5cfca17c6f19612ddeb0db72429fdd74","sprite":"midfar","tex_class":"CompressedTexture2D","uri":"res://art/fungal_bellworks/midfar.png"}
+RESOURCE {"area":"fungal_bellworks","ctex":"res://.godot/imported/mid.png-3f1a7877e8ef67289d21c77f57681860.ctex","ctex_md5":"76aaaa74cb67aaf4a6b6a88ad1d71d26","interval":[0.62,0.62],"size":[1770.0,723.0],"source_md5":"ca6562083773d80e6027939c9f57a663","sprite":"mid","tex_class":"CompressedTexture2D","uri":"res://art/fungal_bellworks/mid.png"}
+RESOURCE {"area":"fungal_bellworks","ctex":"res://.godot/imported/main.png-c5977ca8caac06a01d748fd5729a0a7b.ctex","ctex_md5":"cd05fad5ef1a8d398dcc49e00dde1de2","interval":[1.0,1.0],"size":[2560.0,1000.0],"source_md5":"8a2b016646e78e560423e44203d9d2f7","sprite":"main","tex_class":"CompressedTexture2D","uri":"res://art/fungal_bellworks/main.png"}
+RESOURCE {"area":"fungal_bellworks","ctex":"res://.godot/imported/front.png-b93a7fe08278187d3370fbf040588d75.ctex","ctex_md5":"e4cc61c346705e4de87e18b864451100","interval":[1.4,1.4],"size":[3392.0,1292.0],"source_md5":"f8f2ef7ff046e0a9fdc58337cc0dcf16","sprite":"front","tex_class":"CompressedTexture2D","uri":"res://art/fungal_bellworks/front.png"}
+RUN_CTX {"display":"headless","project_md5":"74bb42d6954432334ca819c467e4abc9","renderer":"gl_compatibility","view":"(480.0, 270.0)"}
+KEY_WALK {"actual_foot":[200.0,830.0],"area":"fungal_bellworks","frames":70,"from":"start","key":"Right","to":"root"}
+TRACK {"from":{"area":"fungal_bellworks","chen":[55.0,203.0],"foot":[55.0,826.0],"layers":{"far":[0.0,-112.0],"front":[0.0,-872.0],"main":[0.0,-623.0],"mid":[0.0,-386.0],"midfar":[0.0,-237.0],"ridge":[0.0,-37.0],"sky":[0.0,0.0]},"node":"start","o":[0.0,623.0]},"label":"入口贴边","max_error":0.0,"measured_delta":{"far":[0.0,-1.0],"front":[0.0,-6.0],"main":[0.0,-4.0],"mid":[0.0,-3.0],"midfar":[0.0,-1.0],"ridge":[0.0,-1.0],"sky":[0.0,0.0]},"mode":"clamp_x","pan":[0.0,4.0],"to":{"area":"fungal_bellworks","chen":[200.0,203.0],"foot":[200.0,830.0],"layers":{"far":[0.0,-113.0],"front":[0.0,-878.0],"main":[0.0,-627.0],"mid":[0.0,-389.0],"midfar":[0.0,-238.0],"ridge":[0.0,-38.0],"sky":[0.0,0.0]},"node":"root","o":[0.0,627.0]}}
+KEY_WALK {"actual_foot":[500.0,878.0],"area":"fungal_bellworks","frames":147,"from":"root","key":"Right","to":"ditch"}
+TRACK {"from":{"area":"fungal_bellworks","chen":[200.0,203.0],"foot":[200.0,830.0],"layers":{"far":[0.0,-113.0],"front":[0.0,-878.0],"main":[0.0,-627.0],"mid":[0.0,-389.0],"midfar":[0.0,-238.0],"ridge":[0.0,-38.0],"sky":[0.0,0.0]},"node":"root","o":[0.0,627.0]},"label":"菌林湿沟","max_error":0.0,"measured_delta":{"far":[-54.0,-9.0],"front":[-420.0,-67.0],"main":[-300.0,-48.0],"mid":[-186.0,-30.0],"midfar":[-114.0,-19.0],"ridge":[-18.0,-3.0],"sky":[0.0,0.0]},"mode":"horizontal","pan":[300.0,48.0],"to":{"area":"fungal_bellworks","chen":[200.0,203.0],"foot":[500.0,878.0],"layers":{"far":[-54.0,-122.0],"front":[-420.0,-945.0],"main":[-300.0,-675.0],"mid":[-186.0,-419.0],"midfar":[-114.0,-257.0],"ridge":[-18.0,-41.0],"sky":[0.0,0.0]},"node":"ditch","o":[300.0,675.0]}}
+KEY_WALK {"actual_foot":[840.0,839.0],"area":"fungal_bellworks","frames":165,"from":"ditch","key":"Right","to":"pack"}
+KEY_WALK {"actual_foot":[985.0,817.0],"area":"fungal_bellworks","frames":71,"from":"pack","key":"Right","to":"bunk"}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:121)
+              [4] travel (res://actual_input.gd:93)
+RESOURCE {"area":"fungal_raftloft","ctex":"res://.godot/imported/back.png-7a6b07a53e3f10d14c16467ba05b1a88.ctex","ctex_md5":"e1f6bc96202d207c783eff7896474836","interval":[0.32,0.32],"size":[480.0,270.0],"source_md5":"566d14e91d19b4f0c20214724ccb64c7","sprite":"back","tex_class":"CompressedTexture2D","uri":"res://art/fungal_raftloft/back.png"}
+RESOURCE {"area":"fungal_raftloft","ctex":"res://.godot/imported/main.png-7d4a2fa3363810661f690088b457fb40.ctex","ctex_md5":"e1f6bc96202d207c783eff7896474836","interval":[1.0,1.0],"size":[480.0,270.0],"source_md5":"566d14e91d19b4f0c20214724ccb64c7","sprite":"main","tex_class":"CompressedTexture2D","uri":"res://art/fungal_raftloft/main.png"}
+RESOURCE {"area":"fungal_raftloft","ctex":"res://.godot/imported/front.png-550d8c1473e8c1e3c10180c17bb9764b.ctex","ctex_md5":"e1f6bc96202d207c783eff7896474836","interval":[1.24,1.24],"size":[480.0,270.0],"source_md5":"566d14e91d19b4f0c20214724ccb64c7","sprite":"front","tex_class":"CompressedTexture2D","uri":"res://art/fungal_raftloft/front.png"}
+KEY_E {"foot":[76.0,212.0],"from":["fungal_bellworks","bunk"],"to":["fungal_raftloft","sill"]}
+KEY_WALK {"actual_foot":[156.0,212.0],"area":"fungal_raftloft","frames":39,"from":"sill","key":"Right","to":"beam"}
+KEY_WALK {"actual_foot":[209.0,212.0],"area":"fungal_raftloft","frames":26,"from":"beam","key":"Right","to":"ladder"}
+KEY_WALK {"actual_foot":[209.0,141.0],"area":"fungal_raftloft","frames":35,"from":"ladder","key":"Up","to":"top"}
+KEY_WALK {"actual_foot":[259.0,141.0],"area":"fungal_raftloft","frames":24,"from":"top","key":"Right","to":"letters"}
+TRACK {"from":{"area":"fungal_raftloft","chen":[76.0,212.0],"foot":[76.0,212.0],"layers":{"back":[0.0,0.0],"front":[0.0,0.0],"main":[0.0,0.0]},"node":"sill","o":[0.0,0.0]},"label":"宿舍上铺","max_error":0.0,"measured_delta":{"back":[0.0,0.0],"front":[0.0,0.0],"main":[0.0,0.0]},"mode":"static","pan":[0.0,0.0],"to":{"area":"fungal_raftloft","chen":[259.0,141.0],"foot":[259.0,141.0],"layers":{"back":[0.0,0.0],"front":[0.0,0.0],"main":[0.0,0.0]},"node":"letters","o":[0.0,0.0]}}
+KEY_WALK {"actual_foot":[209.0,141.0],"area":"fungal_raftloft","frames":24,"from":"letters","key":"Left","to":"top"}
+KEY_WALK {"actual_foot":[209.0,212.0],"area":"fungal_raftloft","frames":35,"from":"top","key":"Down","to":"ladder"}
+KEY_WALK {"actual_foot":[156.0,212.0],"area":"fungal_raftloft","frames":26,"from":"ladder","key":"Left","to":"beam"}
+KEY_WALK {"actual_foot":[76.0,212.0],"area":"fungal_raftloft","frames":39,"from":"beam","key":"Left","to":"sill"}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:123)
+              [4] travel (res://actual_input.gd:93)
+KEY_E {"foot":[985.0,817.0],"from":["fungal_raftloft","sill"],"to":["fungal_bellworks","bunk"]}
+KEY_WALK {"actual_foot":[1260.0,772.0],"area":"fungal_bellworks","frames":135,"from":"bunk","key":"Right","to":"weigh"}
+TRACK {"from":{"area":"fungal_bellworks","chen":[200.0,203.0],"foot":[985.0,817.0],"layers":{"far":[-141.0,-111.0],"front":[-1099.0,-860.0],"main":[-785.0,-614.0],"mid":[-487.0,-381.0],"midfar":[-298.0,-233.0],"ridge":[-47.0,-37.0],"sky":[0.0,0.0]},"node":"bunk","o":[785.0,614.0]},"label":"镇中到秤房","max_error":0.0,"measured_delta":{"far":[-50.0,9.0],"front":[-385.0,63.0],"main":[-275.0,45.0],"mid":[-170.0,28.0],"midfar":[-105.0,17.0],"ridge":[-17.0,3.0],"sky":[0.0,0.0]},"mode":"horizontal","pan":[275.0,-45.0],"to":{"area":"fungal_bellworks","chen":[200.0,203.0],"foot":[1260.0,772.0],"layers":{"far":[-191.0,-102.0],"front":[-1484.0,-797.0],"main":[-1060.0,-569.0],"mid":[-657.0,-353.0],"midfar":[-403.0,-216.0],"ridge":[-64.0,-34.0],"sky":[0.0,0.0]},"node":"weigh","o":[1060.0,569.0]}}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:125)
+              [4] travel (res://actual_input.gd:93)
+RESOURCE {"area":"fungal_weighhouse","ctex":"res://.godot/imported/back.png-2bda9626fa3188d1bdb4ba9cf6d3ef0d.ctex","ctex_md5":"e1f6bc96202d207c783eff7896474836","interval":[0.28,0.28],"size":[480.0,270.0],"source_md5":"566d14e91d19b4f0c20214724ccb64c7","sprite":"back","tex_class":"CompressedTexture2D","uri":"res://art/fungal_weighhouse/back.png"}
+RESOURCE {"area":"fungal_weighhouse","ctex":"res://.godot/imported/main.png-6b6ef4a95b688363eb50725c2996d439.ctex","ctex_md5":"e1f6bc96202d207c783eff7896474836","interval":[1.0,1.0],"size":[480.0,270.0],"source_md5":"566d14e91d19b4f0c20214724ccb64c7","sprite":"main","tex_class":"CompressedTexture2D","uri":"res://art/fungal_weighhouse/main.png"}
+RESOURCE {"area":"fungal_weighhouse","ctex":"res://.godot/imported/front.png-0eaf6b6f0eea900c9c2fb349669c7360.ctex","ctex_md5":"e1f6bc96202d207c783eff7896474836","interval":[1.2,1.2],"size":[480.0,270.0],"source_md5":"566d14e91d19b4f0c20214724ccb64c7","sprite":"front","tex_class":"CompressedTexture2D","uri":"res://art/fungal_weighhouse/front.png"}
+KEY_E {"foot":[60.0,184.0],"from":["fungal_bellworks","weigh"],"to":["fungal_weighhouse","outside"]}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:125)
+              [4] door (res://actual_input.gd:107)
+KEY_E {"foot":[1260.0,772.0],"from":["fungal_weighhouse","outside"],"to":["fungal_bellworks","weigh"]}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:125)
+              [4] door (res://actual_input.gd:107)
+KEY_E {"foot":[60.0,184.0],"from":["fungal_bellworks","weigh"],"to":["fungal_weighhouse","outside"]}
+KEY_WALK {"actual_foot":[108.0,184.0],"area":"fungal_weighhouse","frames":24,"from":"outside","key":"Right","to":"ladder"}
+KEY_WALK {"actual_foot":[270.0,184.0],"area":"fungal_weighhouse","frames":78,"from":"ladder","key":"Right","to":"scale"}
+TRACK {"from":{"area":"fungal_weighhouse","chen":[60.0,184.0],"foot":[60.0,184.0],"layers":{"back":[0.0,0.0],"front":[0.0,0.0],"main":[0.0,0.0]},"node":"outside","o":[0.0,0.0]},"label":"秤房秤台","max_error":0.0,"measured_delta":{"back":[0.0,0.0],"front":[0.0,0.0],"main":[0.0,0.0]},"mode":"static","pan":[0.0,0.0],"to":{"area":"fungal_weighhouse","chen":[270.0,184.0],"foot":[270.0,184.0],"layers":{"back":[0.0,0.0],"front":[0.0,0.0],"main":[0.0,0.0]},"node":"scale","o":[0.0,0.0]}}
+KEY_WALK {"actual_foot":[319.0,184.0],"area":"fungal_weighhouse","frames":24,"from":"scale","key":"Right","to":"stair"}
+KEY_WALK {"actual_foot":[393.0,242.0],"area":"fungal_weighhouse","frames":46,"from":"stair","key":"Right","to":"pit"}
+KEY_WALK {"actual_foot":[411.0,242.0],"area":"fungal_weighhouse","frames":9,"from":"pit","key":"Right","to":"hatch"}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:128)
+              [4] travel (res://actual_input.gd:93)
+RESOURCE {"area":"fungal_dropwell","ctex":"res://.godot/imported/back.png-ccbafd94100f8754210764d2f063559a.ctex","ctex_md5":"937464a039667793951b952203043acc","interval":[0.42,0.42],"size":[480.0,384.0],"source_md5":"ffb59531fcca09df0db7843f72ae19eb","sprite":"back","tex_class":"CompressedTexture2D","uri":"res://art/fungal_dropwell/back.png"}
+RESOURCE {"area":"fungal_dropwell","ctex":"res://.godot/imported/main.png-4fd525639457fb0dab38de4f93035c5e.ctex","ctex_md5":"b815db31b9e15ad45edd356ad1c5ba19","interval":[1.0,1.0],"size":[480.0,540.0],"source_md5":"e6db8c81f4a5dd96e0b3cee2e37a1929","sprite":"main","tex_class":"CompressedTexture2D","uri":"res://art/fungal_dropwell/main.png"}
+RESOURCE {"area":"fungal_dropwell","ctex":"res://.godot/imported/front.png-ee2f10229fc720ac7280308eb7d3fafd.ctex","ctex_md5":"7938f22442015a6068f6ba5635b50200","interval":[1.15,1.18],"size":[480.0,589.0],"source_md5":"f21c6e56db8e1492a29b19243ac69b60","sprite":"front","tex_class":"CompressedTexture2D","uri":"res://art/fungal_dropwell/front.png"}
+KEY_E {"foot":[423.0,286.0],"from":["fungal_weighhouse","hatch"],"to":["fungal_dropwell","office"]}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:128)
+              [4] door (res://actual_input.gd:107)
+KEY_E {"foot":[411.0,242.0],"from":["fungal_dropwell","office"],"to":["fungal_weighhouse","hatch"]}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:128)
+              [4] door (res://actual_input.gd:107)
+KEY_E {"foot":[423.0,286.0],"from":["fungal_weighhouse","hatch"],"to":["fungal_dropwell","office"]}
+KEY_WALK {"actual_foot":[314.0,286.0],"area":"fungal_dropwell","frames":53,"from":"office","key":"Left","to":"mid"}
+KEY_WALK {"actual_foot":[314.0,368.0],"area":"fungal_dropwell","frames":40,"from":"mid","key":"Down","to":"turn"}
+TRACK {"from":{"area":"fungal_dropwell","chen":[314.0,151.0],"foot":[314.0,286.0],"layers":{"back":[0.0,-57.0],"front":[0.0,-159.0],"main":[0.0,-135.0]},"node":"mid","o":[0.0,135.0]},"label":"井中下梯","max_error":0.0,"measured_delta":{"back":[0.0,-22.0],"front":[0.0,-62.0],"main":[0.0,-52.0]},"mode":"vertical","pan":[0.0,52.0],"to":{"area":"fungal_dropwell","chen":[314.0,181.0],"foot":[314.0,368.0],"layers":{"back":[0.0,-79.0],"front":[0.0,-221.0],"main":[0.0,-187.0]},"node":"turn","o":[0.0,187.0]}}
+KEY_WALK {"actual_foot":[108.0,368.0],"area":"fungal_dropwell","frames":99,"from":"turn","key":"Left","to":"low"}
+KEY_WALK {"actual_foot":[108.0,497.0],"area":"fungal_dropwell","frames":62,"from":"low","key":"Down","to":"foot"}
+KEY_WALK {"actual_foot":[108.0,368.0],"area":"fungal_dropwell","frames":62,"from":"foot","key":"Up","to":"low"}
+TRACK {"from":{"area":"fungal_dropwell","chen":[108.0,227.0],"foot":[108.0,497.0],"layers":{"back":[0.0,-113.0],"front":[0.0,-319.0],"main":[0.0,-270.0]},"node":"foot","o":[0.0,270.0]},"label":"井底回爬","max_error":0.0,"measured_delta":{"back":[0.0,34.0],"front":[0.0,98.0],"main":[0.0,83.0]},"mode":"vertical","pan":[0.0,-83.0],"to":{"area":"fungal_dropwell","chen":[108.0,181.0],"foot":[108.0,368.0],"layers":{"back":[0.0,-79.0],"front":[0.0,-221.0],"main":[0.0,-187.0]},"node":"low","o":[0.0,187.0]}}
+KEY_WALK {"actual_foot":[314.0,368.0],"area":"fungal_dropwell","frames":99,"from":"low","key":"Right","to":"turn"}
+KEY_WALK {"actual_foot":[314.0,286.0],"area":"fungal_dropwell","frames":40,"from":"turn","key":"Up","to":"mid"}
+KEY_WALK {"actual_foot":[230.0,286.0],"area":"fungal_dropwell","frames":41,"from":"mid","key":"Left","to":"hinge"}
+KEY_WALK {"actual_foot":[230.0,165.0],"area":"fungal_dropwell","frames":59,"from":"hinge","key":"Up","to":"upper"}
+KEY_WALK {"actual_foot":[130.0,165.0],"area":"fungal_dropwell","frames":48,"from":"upper","key":"Left","to":"rise"}
+KEY_WALK {"actual_foot":[130.0,78.0],"area":"fungal_dropwell","frames":42,"from":"rise","key":"Up","to":"cap"}
+KEY_WALK {"actual_foot":[65.0,78.0],"area":"fungal_dropwell","frames":32,"from":"cap","key":"Left","to":"lip"}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:134)
+              [4] travel (res://actual_input.gd:93)
+KEY_E {"foot":[1600.0,784.0],"from":["fungal_dropwell","lip"],"to":["fungal_bellworks","throat"]}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:134)
+              [4] door (res://actual_input.gd:107)
+KEY_E {"foot":[65.0,78.0],"from":["fungal_bellworks","throat"],"to":["fungal_dropwell","lip"]}
+SCRIPT ERROR: Cannot call method 'set_input_as_handled' on a null value.
+          at: _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+          GDScript backtrace (most recent call first):
+              [0] _unhandled_key_input (res://scripts/fungal_bellworks_test.gd:114)
+              [1] press (res://actual_input.gd:25)
+              [2] door (res://actual_input.gd:97)
+              [3] tour (res://actual_input.gd:134)
+              [4] door (res://actual_input.gd:107)
+KEY_E {"foot":[1600.0,784.0],"from":["fungal_dropwell","lip"],"to":["fungal_bellworks","throat"]}
+KEY_WALK {"actual_foot":[1780.0,767.0],"area":"fungal_bellworks","frames":88,"from":"throat","key":"Right","to":"foot"}
+KEY_WALK {"actual_foot":[1960.0,596.0],"area":"fungal_bellworks","frames":130,"from":"foot","key":"Up","to":"landing"}
+TRACK {"from":{"area":"fungal_bellworks","chen":[200.0,203.0],"foot":[1780.0,767.0],"layers":{"far":[-284.0,-102.0],"front":[-2212.0,-790.0],"main":[-1580.0,-564.0],"mid":[-980.0,-350.0],"midfar":[-600.0,-214.0],"ridge":[-95.0,-34.0],"sky":[0.0,0.0]},"node":"foot","o":[1580.0,564.0]},"label":"钟脚折阶","max_error":0.0,"measured_delta":{"far":[-33.0,31.0],"front":[-252.0,240.0],"main":[-180.0,171.0],"mid":[-111.0,106.0],"midfar":[-69.0,65.0],"ridge":[-11.0,10.0],"sky":[0.0,0.0]},"mode":"climb","pan":[180.0,-171.0],"to":{"area":"fungal_bellworks","chen":[200.0,203.0],"foot":[1960.0,596.0],"layers":{"far":[-317.0,-71.0],"front":[-2464.0,-550.0],"main":[-1760.0,-393.0],"mid":[-1091.0,-244.0],"midfar":[-669.0,-149.0],"ridge":[-106.0,-24.0],"sky":[0.0,0.0]},"node":"landing","o":[1760.0,393.0]}}
+KEY_WALK {"actual_foot":[1810.0,596.0],"area":"fungal_bellworks","frames":72,"from":"landing","key":"Left","to":"shelter"}
+KEY_WALK {"actual_foot":[1810.0,470.0],"area":"fungal_bellworks","frames":61,"from":"shelter","key":"Up","to":"cradle"}
+TRACK {"from":{"area":"fungal_bellworks","chen":[200.0,203.0],"foot":[1810.0,596.0],"layers":{"far":[-290.0,-71.0],"front":[-2254.0,-550.0],"main":[-1610.0,-393.0],"mid":[-998.0,-244.0],"midfar":[-612.0,-149.0],"ridge":[-97.0,-24.0],"sky":[0.0,0.0]},"node":"shelter","o":[1610.0,393.0]},"label":"钟腹直梯","max_error":0.0,"measured_delta":{"far":[0.0,23.0],"front":[0.0,176.0],"main":[0.0,126.0],"mid":[0.0,78.0],"midfar":[0.0,48.0],"ridge":[0.0,8.0],"sky":[0.0,0.0]},"mode":"vertical","pan":[0.0,-126.0],"to":{"area":"fungal_bellworks","chen":[200.0,203.0],"foot":[1810.0,470.0],"layers":{"far":[-290.0,-48.0],"front":[-2254.0,-374.0],"main":[-1610.0,-267.0],"mid":[-998.0,-166.0],"midfar":[-612.0,-101.0],"ridge":[-97.0,-16.0],"sky":[0.0,0.0]},"node":"cradle","o":[1610.0,267.0]}}
+KEY_WALK {"actual_foot":[2010.0,350.0],"area":"fungal_bellworks","frames":119,"from":"cradle","key":"Right","to":"yoke"}
+KEY_WALK {"actual_foot":[2010.0,216.0],"area":"fungal_bellworks","frames":65,"from":"yoke","key":"Up","to":"upper"}
+KEY_WALK {"actual_foot":[2230.0,172.0],"area":"fungal_bellworks","frames":111,"from":"upper","key":"Right","to":"rim"}
+TOUR_END {"areas":["fungal_bellworks","fungal_raftloft","fungal_weighhouse","fungal_dropwell"],"doors":11,"frames":2340,"last":"rim","max_screen_error":0.0,"result":"PASS","walked":37}

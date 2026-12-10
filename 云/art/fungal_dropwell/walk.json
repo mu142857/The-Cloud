@@ -1,0 +1,278 @@
+{
+  "size": [
+    480,
+    540
+  ],
+  "spawn": "bottom",
+  "nodes": {
+    "bottom": [
+      198,
+      497
+    ],
+    "foot": [
+      108,
+      497
+    ],
+    "cache": [
+      56,
+      497
+    ],
+    "sump": [
+      410,
+      497
+    ],
+    "low": [
+      108,
+      368
+    ],
+    "turn": [
+      314,
+      368
+    ],
+    "mid": [
+      314,
+      286
+    ],
+    "office": [
+      423,
+      286
+    ],
+    "hinge": [
+      230,
+      286
+    ],
+    "upper": [
+      230,
+      165
+    ],
+    "rise": [
+      130,
+      165
+    ],
+    "cap": [
+      130,
+      78
+    ],
+    "lip": [
+      65,
+      78
+    ]
+  },
+  "paths": [
+    {
+      "a": "cache",
+      "b": "foot",
+      "kind": "walk",
+      "points": [
+        [
+          56,
+          497
+        ],
+        [
+          108,
+          497
+        ]
+      ]
+    },
+    {
+      "a": "foot",
+      "b": "bottom",
+      "kind": "walk",
+      "points": [
+        [
+          108,
+          497
+        ],
+        [
+          198,
+          497
+        ]
+      ]
+    },
+    {
+      "a": "bottom",
+      "b": "sump",
+      "kind": "walk",
+      "points": [
+        [
+          198,
+          497
+        ],
+        [
+          410,
+          497
+        ]
+      ]
+    },
+    {
+      "a": "foot",
+      "b": "low",
+      "kind": "ladder",
+      "points": [
+        [
+          108,
+          497
+        ],
+        [
+          108,
+          368
+        ]
+      ]
+    },
+    {
+      "a": "low",
+      "b": "turn",
+      "kind": "platform",
+      "points": [
+        [
+          108,
+          368
+        ],
+        [
+          314,
+          368
+        ]
+      ]
+    },
+    {
+      "a": "turn",
+      "b": "mid",
+      "kind": "ladder",
+      "points": [
+        [
+          314,
+          368
+        ],
+        [
+          314,
+          286
+        ]
+      ]
+    },
+    {
+      "a": "mid",
+      "b": "office",
+      "kind": "walk",
+      "points": [
+        [
+          314,
+          286
+        ],
+        [
+          423,
+          286
+        ]
+      ]
+    },
+    {
+      "a": "mid",
+      "b": "hinge",
+      "kind": "platform",
+      "points": [
+        [
+          314,
+          286
+        ],
+        [
+          230,
+          286
+        ]
+      ]
+    },
+    {
+      "a": "hinge",
+      "b": "upper",
+      "kind": "ladder",
+      "points": [
+        [
+          230,
+          286
+        ],
+        [
+          230,
+          165
+        ]
+      ]
+    },
+    {
+      "a": "upper",
+      "b": "rise",
+      "kind": "platform",
+      "points": [
+        [
+          230,
+          165
+        ],
+        [
+          130,
+          165
+        ]
+      ]
+    },
+    {
+      "a": "rise",
+      "b": "cap",
+      "kind": "ladder",
+      "points": [
+        [
+          130,
+          165
+        ],
+        [
+          130,
+          78
+        ]
+      ]
+    },
+    {
+      "a": "cap",
+      "b": "lip",
+      "kind": "walk",
+      "points": [
+        [
+          130,
+          78
+        ],
+        [
+          65,
+          78
+        ]
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "at": "lip",
+      "to": "fungal_bellworks",
+      "entry": "throat"
+    },
+    {
+      "at": "office",
+      "to": "fungal_weighhouse",
+      "entry": "hatch"
+    }
+  ],
+  "layers": [
+    {
+      "name": "back",
+      "speed": [
+        0.42,
+        0.42
+      ]
+    },
+    {
+      "name": "main",
+      "speed": [
+        1,
+        1
+      ]
+    },
+    {
+      "name": "front",
+      "speed": [
+        1.15,
+        1.18
+      ]
+    }
+  ]
+}

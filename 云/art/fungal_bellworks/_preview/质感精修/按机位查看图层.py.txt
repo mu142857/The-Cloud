@@ -1,0 +1,16 @@
+"""每次直接从磁盘中七张正式层重做分层取样，一律不使用引擎截图。"""
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageFont
+import json,sys
+import numpy as np
+p=Path('art/fungal_bellworks');pr=p/'_preview';root=pr/'质感精修/逐层复看';root.mkdir(exist_ok=True);tag=sys.argv[1];ds=json.loads((p/'walk.json').read_text());fnt=ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc',15)
+lookup=[('0',(0,625)),('镇口',(640,635)),('票秤房',(1060,565)),('井口',(1400,581)),('钟根',(1580,562)),('半腰',(1610,267)),('钟顶',(2030,0))]
+layers={row['name']:(Image.open(p/(row['name']+'.png')).convert('RGBA'),row['speed']) for row in ds['layers']}
+for ly in ('far','midfar','mid','main','front'):
+ page=Image.new('RGB',(960,4*291),(52,54,64));dd=ImageDraw.Draw(page)
+ for i,(name,(x,y)) in enumerate(lookup):
+  im,ratio=layers[ly];a,b=[round(k*v) for k,v in zip((x,y),ratio)]
+  crop=im.crop((a,b,a+480,b+270));sq=Image.new('RGB',crop.size,(79,83,94));sq.paste(crop,mask=crop.getchannel('A'))
+  xx=480*(i%2);yy=291*(i//2);page.paste(sq,(xx,yy));dd.text((xx+8,yy+270),f'{ly}   {name}   图层原点 {a}, {b}',font=fnt,fill=(234,227,213))
+ page.save(root/(tag+'_'+ly+'.png'))
+

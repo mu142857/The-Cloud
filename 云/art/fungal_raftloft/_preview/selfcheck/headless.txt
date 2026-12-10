@@ -1,0 +1,10 @@
+工具 tools/gt_headless.sh；以本次批次的场景、正式 PNG、walk.json 和原版晨精灵组成临时隔离工程。
+--import 正常结束，未见 ERROR；完整 Godot 输出见同目录 headless_import.txt。
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+LADDER_APPROACH fungal_raftloft true
+AREA_AUDIT fungal_raftloft PASS edges_traversed=10 elevation=71.0 layers=3 doors=1
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+DOOR_TOUR PASS transfers=5 last=fungal_bellworks node=throat

@@ -1,0 +1,88 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://art/fungal_town_ruin/sky.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://art/fungal_town_ruin/ridge.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://art/fungal_town_ruin/far.png" id="3_tex"]
+[ext_resource type="Texture2D" path="res://art/fungal_town_ruin/midfar.png" id="4_tex"]
+[ext_resource type="Texture2D" path="res://art/fungal_town_ruin/mid.png" id="5_tex"]
+[ext_resource type="Texture2D" path="res://art/fungal_town_ruin/main.png" id="6_tex"]
+[ext_resource type="Texture2D" path="res://art/fungal_town_ruin/front.png" id="7_tex"]
+[ext_resource type="Script" path="res://scripts/fungal_town_ruin_test.gd" id="8_scene"]
+[ext_resource type="PackedScene" path="res://scenes/chen.tscn" id="9_chen"]
+
+[node name="FungalTownRuinTest" type="Node2D"]
+texture_filter = 1
+script = ExtResource("8_scene")
+
+[node name="Sky" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0, 0)
+
+[node name="Sprite" type="Sprite2D" parent="Sky"]
+texture = ExtResource("1_tex")
+centered = false
+
+[node name="Ridge" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.06, 1)
+repeat_size = Vector2(1920, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Ridge"]
+texture = ExtResource("2_tex")
+centered = false
+
+[node name="Far" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.18, 1)
+repeat_size = Vector2(1920, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Far"]
+texture = ExtResource("3_tex")
+centered = false
+
+[node name="MidFar" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.38, 1)
+repeat_size = Vector2(1920, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="MidFar"]
+texture = ExtResource("4_tex")
+centered = false
+
+[node name="Mid" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.62, 1)
+repeat_size = Vector2(1920, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Mid"]
+texture = ExtResource("5_tex")
+centered = false
+
+[node name="SporesBehind" type="Node2D" parent="."]
+
+[node name="Main" type="Parallax2D" parent="."]
+scroll_scale = Vector2(1, 1)
+repeat_size = Vector2(1920, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Main"]
+texture = ExtResource("6_tex")
+centered = false
+
+[node name="FootShadow" type="Node2D" parent="."]
+
+[node name="Chen" parent="." instance=ExtResource("9_chen")]
+position = Vector2(200, 229)
+
+[node name="Front" type="Parallax2D" parent="."]
+scroll_scale = Vector2(1.4, 1)
+repeat_size = Vector2(1920, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Front"]
+texture = ExtResource("7_tex")
+centered = false
+
+[node name="SporesFront" type="Node2D" parent="."]
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(240, 135)

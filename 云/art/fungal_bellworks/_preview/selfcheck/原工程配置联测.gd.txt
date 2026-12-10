@@ -1,0 +1,17 @@
+extends SceneTree
+func _initialize() -> void: call_deferred("verify")
+func verify() -> void:
+	var ok: bool = ProjectSettings.get_setting("display/window/size/viewport_width")==480 and ProjectSettings.get_setting("display/window/size/viewport_height")==270 and ProjectSettings.get_setting("application/run/main_scene")=="res://scenes/main.tscn"
+	for id in "fungal_bellworks fungal_weighhouse fungal_dropwell fungal_raftloft snow_spindle snow_fan snow_heat snow_power snow_waste snow_orefold canyon_foldshore canyon_windstairs canyon_colorhouse".split(" "):
+		var err := change_scene_to_file("res://scenes/%s_test.tscn"%id)
+		if err != OK:
+			ok=false
+			continue
+		await scene_changed
+		await process_frame
+		var n=current_scene
+		var valid: bool = n.area_id==id and not n.nodes.is_empty() and n.layers.size()==n.book.layers.size() and n.anchor==str(n.book.spawn)
+		ok=ok and valid
+		print("FORMAL_CONFIG ",id," ", "PASS" if valid else "FAIL", " at=", n.anchor)
+	print("FORMAL_BATCH ", "PASS" if ok else "FAIL")
+	quit(0 if ok else 1)
