@@ -1,0 +1,4 @@
+从出生点可达 46 / 46 八向不可直接启动的出边 []
+canyon_foldshore 18 节点 3 个门口 [('crest', 'canyon_windstairs', 'rim'), ('wash', 'canyon_colorhouse', 'outside'), ('sluice', 'canyon_windstairs', 'low')]
+canyon_windstairs 18 节点 3 个门口 [('rim', 'canyon_foldshore', 'crest'), ('low', 'canyon_foldshore', 'sluice'), ('vat', 'canyon_colorhouse', 'kiln')]
+canyon_colorhouse 10 节点 2 个门口 [('outside', 'canyon_foldshore', 'wash'), ('kiln', 'canyon_windstairs', 'vat')]

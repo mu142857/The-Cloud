@@ -1,0 +1,187 @@
+{
+ "snow_spindle": [
+  "中央吊轮井",
+  "Hoist shaft",
+  "Puits central"
+ ],
+ "snow_orefold": [
+  "矿背斜",
+  "Old workings",
+  "Ancienne mine"
+ ],
+ "snow_stair": [
+  "换层井",
+  "Stairwell",
+  "Cage d'escalier"
+ ],
+ "snow_solarium": [
+  "初照台",
+  "First Light",
+  "Première Lumière"
+ ],
+ "snow_quarters": [
+  "归班街",
+  "Shift End",
+  "Quartier des équipes"
+ ],
+ "snow_deepvein": [
+  "灯骨湖",
+  "Lamplake",
+  "Lac des lampes"
+ ],
+ "snow_power": [
+  "地热发电站",
+  "Power station",
+  "Centrale"
+ ],
+ "snow_heat": [
+  "供暖站",
+  "Heat plant",
+  "Chaufferie"
+ ],
+ "snow_fan": [
+  "通风井",
+  "Air shaft",
+  "Aération"
+ ],
+ "snow_waste": [
+  "废料压缩站",
+  "Compactor",
+  "Compacteur"
+ ],
+ "fungal_bellworks": [
+  "倾钟埠",
+  "Bell wharf",
+  "Quai de la cloche"
+ ],
+ "cold": [
+  "冰窟住街",
+  "Ice dwellings",
+  "Maisons de glace"
+ ],
+ "black": [
+  "旧货市",
+  "Flea market",
+  "Marché aux puces"
+ ],
+ "worker": [
+  "工人街",
+  "Workers' row",
+  "Rue ouvrière"
+ ],
+ "market": [
+  "配给市",
+  "Ration market",
+  "Marché des rations"
+ ],
+ "rich": [
+  "暖层住宅",
+  "Warm quarter",
+  "Quartier chaud"
+ ],
+ "arcade": [
+  "玻璃商廊",
+  "Glass arcade",
+  "Galerie vitrée"
+ ],
+ "garden": [
+  "地下公园",
+  "Underground park",
+  "Parc souterrain"
+ ],
+ "square": [
+  "井灯广场",
+  "Lamplight square",
+  "Place de la lampe"
+ ],
+ "theatre": [
+  "影戏院外",
+  "Cinema entrance",
+  "Entrée du cinéma"
+ ],
+ "inside": [
+  "放映厅",
+  "Auditorium",
+  "Salle de cinéma"
+ ],
+ "foyer": [
+  "露台",
+  "Terrace",
+  "Terrasse"
+ ],
+ "upper": [
+  "上层检修口",
+  "Upper landing",
+  "Palier supérieur"
+ ],
+ "lower": [
+  "下层检修口",
+  "Lower landing",
+  "Palier inférieur"
+ ],
+ "badge": [
+  "工牌",
+  "Work badge",
+  "Badge de travail"
+ ],
+ "pass": [
+  "通行证",
+  "Lift pass",
+  "Laissez-passer"
+ ],
+ "fanoff": [
+  "风机",
+  "Fan",
+  "Ventilateur"
+ ],
+ "coldheat": [
+  "供暖分流",
+  "Heat valve",
+  "Vanne de chauffage"
+ ],
+ "poweroff": [
+  "总闸",
+  "Main power",
+  "Disjoncteur"
+ ],
+ "strike": [
+  "停工铃",
+  "Shift bell",
+  "Cloche de la mine"
+ ],
+ "scanned": [
+  "需通行证",
+  "Pass required",
+  "Laissez-passer requis"
+ ],
+ "locked": [
+  "需工牌",
+  "Badge required",
+  "Badge requis"
+ ],
+ "oneway": [
+  "单向",
+  "One way",
+  "Sens unique"
+ ],
+ "east": [
+  "东井",
+  "East shaft",
+  "Puits est"
+ ],
+ "west": [
+  "西井",
+  "West shaft",
+  "Puits ouest"
+ ],
+ "ride": [
+  "货梯",
+  "Freight lift",
+  "Monte-charge"
+ ],
+ "off": [
+  "停运",
+  "Stopped",
+  "Arrêté"
+ ]
+}

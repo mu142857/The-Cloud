@@ -1,0 +1,334 @@
+{
+  "size": [
+    720,
+    540
+  ],
+  "spawn": "city",
+  "nodes": {
+    "city": [
+      47,
+      366
+    ],
+    "left": [
+      178,
+      366
+    ],
+    "shaft": [
+      278,
+      366
+    ],
+    "stair": [
+      355,
+      366
+    ],
+    "topstep": [
+      460,
+      247
+    ],
+    "turn": [
+      518,
+      247
+    ],
+    "switchdeck": [
+      518,
+      151
+    ],
+    "master": [
+      530,
+      151
+    ],
+    "upperfoot": [
+      595,
+      151
+    ],
+    "heat": [
+      595,
+      72
+    ],
+    "waste": [
+      675,
+      366
+    ],
+    "pit": [
+      178,
+      496
+    ],
+    "mine": [
+      96,
+      496
+    ],
+    "oil": [
+      285,
+      496
+    ]
+  },
+  "paths": [
+    {
+      "a": "city",
+      "b": "left",
+      "kind": "walk",
+      "points": [
+        [
+          47,
+          366
+        ],
+        [
+          178,
+          366
+        ]
+      ]
+    },
+    {
+      "a": "left",
+      "b": "shaft",
+      "kind": "walk",
+      "points": [
+        [
+          178,
+          366
+        ],
+        [
+          278,
+          366
+        ]
+      ]
+    },
+    {
+      "a": "shaft",
+      "b": "stair",
+      "kind": "walk",
+      "points": [
+        [
+          278,
+          366
+        ],
+        [
+          355,
+          366
+        ]
+      ]
+    },
+    {
+      "a": "stair",
+      "b": "waste",
+      "kind": "walk",
+      "points": [
+        [
+          355,
+          366
+        ],
+        [
+          675,
+          366
+        ]
+      ]
+    },
+    {
+      "a": "stair",
+      "b": "topstep",
+      "kind": "stairs",
+      "points": [
+        [
+          355,
+          366
+        ],
+        [
+          388,
+          330
+        ],
+        [
+          419,
+          295
+        ],
+        [
+          460,
+          247
+        ]
+      ]
+    },
+    {
+      "a": "topstep",
+      "b": "turn",
+      "kind": "platform",
+      "points": [
+        [
+          460,
+          247
+        ],
+        [
+          518,
+          247
+        ]
+      ]
+    },
+    {
+      "a": "turn",
+      "b": "switchdeck",
+      "kind": "ladder",
+      "points": [
+        [
+          518,
+          247
+        ],
+        [
+          518,
+          151
+        ]
+      ]
+    },
+    {
+      "a": "switchdeck",
+      "b": "master",
+      "kind": "walk",
+      "points": [
+        [
+          518,
+          151
+        ],
+        [
+          530,
+          151
+        ]
+      ]
+    },
+    {
+      "a": "master",
+      "b": "upperfoot",
+      "kind": "walk",
+      "points": [
+        [
+          530,
+          151
+        ],
+        [
+          595,
+          151
+        ]
+      ]
+    },
+    {
+      "a": "upperfoot",
+      "b": "heat",
+      "kind": "ladder",
+      "points": [
+        [
+          595,
+          151
+        ],
+        [
+          595,
+          72
+        ]
+      ]
+    },
+    {
+      "a": "left",
+      "b": "pit",
+      "kind": "ladder",
+      "points": [
+        [
+          178,
+          366
+        ],
+        [
+          178,
+          496
+        ]
+      ]
+    },
+    {
+      "a": "pit",
+      "b": "mine",
+      "kind": "walk",
+      "points": [
+        [
+          178,
+          496
+        ],
+        [
+          96,
+          496
+        ]
+      ]
+    },
+    {
+      "a": "pit",
+      "b": "oil",
+      "kind": "walk",
+      "points": [
+        [
+          178,
+          496
+        ],
+        [
+          285,
+          496
+        ]
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "at": "city",
+      "to": "snow_spindle",
+      "entry": "industrial"
+    },
+    {
+      "at": "heat",
+      "to": "snow_heat",
+      "entry": "ladder"
+    },
+    {
+      "at": "waste",
+      "to": "snow_waste",
+      "entry": "power"
+    },
+    {
+      "at": "mine",
+      "to": "snow_orefold",
+      "entry": "cart"
+    }
+  ],
+  "layers": [
+    {
+      "name": "back",
+      "speed": [
+        0.38,
+        0.38
+      ]
+    },
+    {
+      "name": "main",
+      "speed": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "front",
+      "speed": [
+        1.16,
+        1.12
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "at": "master",
+      "flag": "poweroff"
+    }
+  ],
+  "effects": [
+    {
+      "kind": "lamp",
+      "p": [
+        544,
+        124
+      ],
+      "size": [
+        9,
+        6
+      ]
+    }
+  ]
+}

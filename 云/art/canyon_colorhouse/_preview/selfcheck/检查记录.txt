@@ -1,0 +1,15 @@
+main 悬空 []
+front 悬空 []
+work   WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.115  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions         0.204  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  -> 0 FAIL, 3 WARN, 9 OK
+dry   WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.115  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions         0.268  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  -> 0 FAIL, 3 WARN, 9 OK
+seal   WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.128  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions         0.281  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.002  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 4 WARN, 8 OK

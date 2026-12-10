@@ -1,0 +1,3 @@
+用各层原图叠加的连续路线预览。每帧沿 walk.json 插值，按视差系数分别裁取，没有引擎截图。
+market → iceroom → cold_lip → coldlift → midlift → plaza → office → park
+路程 3312 个原生像素，417 帧，时长 31.6 秒。独立分段演示按已获通行权限处理，时长随路程调整；静态层以外的运行时粒子和状态灯未叠入。

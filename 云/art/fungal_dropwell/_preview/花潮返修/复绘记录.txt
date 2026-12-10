@@ -1,0 +1,39 @@
+源文件与第二轮快照一致 通过
+独立重绘 back 通过
+背层与 R2 成品一致 通过
+独立重绘 main 通过
+main 和旧图完全相同 通过
+main 文件 MD5 未变 通过
+独立重绘 front 通过
+front 和旧图完全相同 通过
+front 文件 MD5 未变 通过
+新旧背层变化像素 51875
+路线原文与旧版逐字节一致 通过
+节点、门、图层倍率对照一致 通过
+bottom
+6c7f41b3bb3a70c92f83d79571ad0c16 r1_before_bottom.png
+98e2925d00e25a2e5b51e8b6d36eb7ab r1_after_bottom.png
+98e2925d00e25a2e5b51e8b6d36eb7ab r2_before_bottom.png
+a3f6ca299c5b132b8e7691b8977d2a49 r2_after_bottom.png
+旧图至独立初稿、第一轮、接续、第二轮的原生变化像素 [34066, 13201, 0, 4335]
+两轮都改，首尾接续 通过
+成品与第二轮后四倍图、再次重绘一致 通过
+middle
+e466efa8ba88edd4814e21d4766b055f r1_before_middle.png
+a7e6adad67ea15db829a606e9ad8a1c1 r1_after_middle.png
+a7e6adad67ea15db829a606e9ad8a1c1 r2_before_middle.png
+df951de3bea0b845ee35e4cb8c8da1d8 r2_after_middle.png
+旧图至独立初稿、第一轮、接续、第二轮的原生变化像素 [27347, 10226, 0, 3125]
+两轮都改，首尾接续 通过
+成品与第二轮后四倍图、再次重绘一致 通过
+top
+589d11c473737e18673721b213c2b87f r1_before_top.png
+bb587fed555e7c4f2376b72d38f54925 r1_after_top.png
+bb587fed555e7c4f2376b72d38f54925 r2_before_top.png
+9ab8d658ea68c07bd5df9981964a1e1f r2_after_top.png
+旧图至独立初稿、第一轮、接续、第二轮的原生变化像素 [19271, 7788, 0, 1977]
+两轮都改，首尾接续 通过
+成品与第二轮后四倍图、再次重绘一致 通过
+按附件近处梯轨、台面、远拱三个基准配准，作者附件约对应井底 x80–240，y20–194。以下将旧图、正式图使用同一框，均由工程原图最近邻放大 4 倍，不将附件写入项目。
+井底目标框内旧到新更改像素 21298
+主层、前景、路线、脚本中的角色坐标和运行时脚本没有改。只复核 Python 叠图与素材，没有运行游戏。

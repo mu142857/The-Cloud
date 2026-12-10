@@ -1,0 +1,49 @@
+0
+  WARN orphan_pixels                       6  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.125  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions         0.193  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.002  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 4 WARN, 8 OK
+300
+  WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN regions_per_1000px             18.426  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.329  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.006  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 4 WARN, 8 OK
+640
+  WARN orphan_pixels                       6  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.125  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN regions_per_1000px             14.614  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.253  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.004  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+广场
+  WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.125  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN speckle_px                      0.002  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 3 WARN, 9 OK
+折梯
+  WARN orphan_pixels                       6  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.126  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN speckle_px                      0.002  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 3 WARN, 9 OK
+暖层
+  WARN orphan_pixels                       5  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.125  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  -> 0 FAIL, 2 WARN, 10 OK
+地表
+  WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.017  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN regions_per_1000px             51.813  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.762  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.039  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+货井
+  WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.124  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  -> 0 FAIL, 2 WARN, 10 OK
+矿门
+  WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.126  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  -> 0 FAIL, 2 WARN, 10 OK
+主层实体未连接到货轨或道路的像素 0

@@ -1,0 +1,2 @@
+extends "res://scripts/fungal_bellworks_test.gd"
+## fungal_dropwell 与本星球的入口场景使用同一套双轴行走、过门和镜头规则。

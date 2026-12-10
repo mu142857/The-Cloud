@@ -1,0 +1,19 @@
+隔离副本使用与当前云工程逐字节相同的 project.godot，以及同版启动场景、直接脚本依赖、本次 13 个测试场景和各自正式资源。未启动主线。
+原始配置 SHA-256 b84500130111ccc21af3fe380e44a8d267010bdd101777821bdb82750bacc90b
+用 tools/gt_headless.sh 单次导入并在同一无窗口进程依次加载 13 个场景。
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+FORMAL_CONFIG fungal_bellworks PASS at=start
+FORMAL_CONFIG fungal_weighhouse PASS at=outside
+FORMAL_CONFIG fungal_dropwell PASS at=bottom
+FORMAL_CONFIG fungal_raftloft PASS at=sill
+FORMAL_CONFIG snow_spindle PASS at=cold
+FORMAL_CONFIG snow_fan PASS at=outside
+FORMAL_CONFIG snow_heat PASS at=city
+FORMAL_CONFIG snow_power PASS at=city
+FORMAL_CONFIG snow_waste PASS at=power
+FORMAL_CONFIG snow_orefold PASS at=camp
+FORMAL_CONFIG canyon_foldshore PASS at=bank
+FORMAL_CONFIG canyon_windstairs PASS at=low
+FORMAL_CONFIG canyon_colorhouse PASS at=outside
+FORMAL_BATCH PASS

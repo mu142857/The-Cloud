@@ -1,0 +1,52 @@
+{
+  "source": [
+    [
+      "midfar",
+      1271,
+      548,
+      "e5c613fd132a9a27db3986b34252fa95"
+    ],
+    [
+      "mid",
+      1770,
+      723,
+      "cfdbf88fce279db870e7dfb41b44176d"
+    ],
+    [
+      "front",
+      3392,
+      1292,
+      "2616e345256e7b815e0add1833302d57"
+    ]
+  ],
+  "files": [
+    "midfar/midfar_0_278_336_519.png",
+    "midfar/midfar_320_253_664_494.png",
+    "midfar/midfar_648_269_992_510.png",
+    "midfar/midfar_976_289_1271_530.png",
+    "mid/mid_0_340_336_581.png",
+    "mid/mid_0_569_336_723.png",
+    "mid/mid_320_372_664_613.png",
+    "mid/mid_320_601_664_723.png",
+    "mid/mid_648_432_992_673.png",
+    "mid/mid_976_450_1320_691.png",
+    "mid/mid_976_679_1320_723.png",
+    "mid/mid_1304_395_1648_636.png",
+    "mid/mid_1304_624_1648_723.png",
+    "mid/mid_1632_456_1770_697.png",
+    "mid/mid_1632_685_1770_723.png",
+    "front/front_0_1098_336_1292.png",
+    "front/front_320_1104_664_1292.png",
+    "front/front_648_1149_992_1292.png",
+    "front/front_976_1196_1320_1292.png",
+    "front/front_1304_1088_1648_1292.png",
+    "front/front_1632_1032_1976_1273.png",
+    "front/front_1632_1261_1976_1292.png",
+    "front/front_1960_1058_2304_1292.png",
+    "front/front_2288_1045_2632_1286.png",
+    "front/front_2288_1274_2632_1292.png",
+    "front/front_2616_1075_2960_1292.png",
+    "front/front_2944_952_3288_1193.png",
+    "front/front_3272_950_3392_1191.png"
+  ]
+}

@@ -1,0 +1,11 @@
+FLOAT {'main': 0, 'front': 0}
+  WARN orphan_pixels                      18  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN pal_colors                      305.0  (expect 34.4..287)  颜色太多：Oscar 同类角色的颜色数在这个范围内
+  WARN n_families                       13.0  (expect 3..10.6)  色相家族太多：Oscar 一个角色通常只用 1-2 个色相的窄色阶
+  WARN regions_per_1000px             17.577  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.309  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.005  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 6 WARN, 6 OK
+r1_before_room.png → r1_after_room.png：原尺寸像素改变 10854 个
+r2_before_room.png → r2_after_room.png：原尺寸像素改变 2625 个
+六项 WARN 是整幅室内、窗外菌林和晨合并统计的色数、色相和碎块分布；已人工看过 4 倍图，保留窗外菌褶、秤盘刻度和晨本身的像素。

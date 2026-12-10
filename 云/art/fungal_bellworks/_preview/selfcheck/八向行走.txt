@@ -1,0 +1,5 @@
+从出生点可达 42 / 42 八向不可直接启动的出边 []
+fungal_bellworks 15 节点 3 个门口 [('bunk', 'fungal_raftloft', 'sill'), ('weigh', 'fungal_weighhouse', 'outside'), ('throat', 'fungal_dropwell', 'lip')]
+fungal_raftloft 6 节点 1 个门口 [('sill', 'fungal_bellworks', 'bunk')]
+fungal_weighhouse 8 节点 2 个门口 [('outside', 'fungal_bellworks', 'weigh'), ('hatch', 'fungal_dropwell', 'office')]
+fungal_dropwell 13 节点 2 个门口 [('lip', 'fungal_bellworks', 'throat'), ('office', 'fungal_weighhouse', 'hatch')]

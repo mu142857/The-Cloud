@@ -1,0 +1,23 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VEIN_LAYER 0 path=res://art/snow_deepvein/sky.png wh=(480.0, 270.0) ratio=(0.0, 0.0) sha256=e42dc8d4cd8513bb9c4c31d169936c4186d8566a93c8f0b043bfa01e44098d12
+VEIN_LAYER 1 path=res://art/snow_deepvein/ridge.png wh=(874.0, 330.0) ratio=(0.06, 0.06) sha256=bc7c4867b36c8ff3c7a9d68c8eb8192150d97a25982688cf6ac2901363767373
+VEIN_LAYER 2 path=res://art/snow_deepvein/far.png wh=(1661.0, 449.0) ratio=(0.18, 0.18) sha256=b7824a9503d15b2e9298489392e7a336714c6821cf75e33f98718f2a40a68ef2
+VEIN_LAYER 3 path=res://art/snow_deepvein/midfar.png wh=(2973.0, 647.0) ratio=(0.38, 0.38) sha256=c5d04cecd36a52c34953e143a582cb0604cea4b1d5fadb5c0ea0488ac31c2f42
+VEIN_LAYER 4 path=res://art/snow_deepvein/mid.png wh=(4548.0, 884.0) ratio=(0.62, 0.62) sha256=5b638b70e70259d269473217d274ac2b0a30f89933701200c50d569caffd6af3
+VEIN_LAYER 5 path=res://art/snow_deepvein/main.png wh=(7040.0, 1260.0) ratio=(1.0, 1.0) sha256=2c220744b27043c646fcc7f42add08c3ebc6fef4d9b82d8b280ad2d2efe7d199
+VEIN_LAYER 6 path=res://art/snow_deepvein/front.png wh=(9664.0, 1656.0) ratio=(1.4, 1.4) sha256=52da8c9258731f00463ea18c6c416f4770b9fd7d0c44e376d7ac470d24e38306
+VEIN_STEP west -> return key=Right dest=return length=416.082540750504 frames=113 cam=(300.0, 262.0)
+VEIN_STEP return -> turn key=Right dest=turn length=357.851017951965 frames=97 cam=(640.0, 356.0)
+VEIN_STEP turn -> hoist key=Right dest=hoist length=312.673105478287 frames=85 cam=(940.0, 438.0)
+VEIN_STEP hoist -> thaw key=Right dest=thaw length=492.103476524353 frames=134 cam=(1400.0, 600.0)
+VEIN_STEP thaw -> lake key=Right dest=lake length=380.654902458191 frames=103 cam=(1740.0, 764.0)
+VEIN_STEP lake -> needle key=Right dest=needle length=460.672744274139 frames=125 cam=(2200.0, 763.0)
+VEIN_STEP needle -> shore key=Right dest=shore length=420.862535715103 frames=114 cam=(2620.0, 758.0)
+VEIN_STEP shore -> fork key=Right dest=fork length=180.026358544827 frames=49 cam=(2800.0, 757.0)
+ASSERT_FAIL no relocation fork/undercut
+ASSERT_FAIL input route fork/undercut
+VEIN_STEP fork -> undercut key=Down dest=lost length=854.706460952759 frames=230 cam=(3620.0, 902.0)
+ASSERT_FAIL all nodes and east gate
+ASSERT_FAIL horizontal and vertical camera travel
+VEIN_ROUTE_FAIL {"actual_layer_checks":7483,"errors":{"all nodes and east gate":1,"horizontal and vertical camera travel":1,"input route fork/undercut":1,"no relocation fork/undercut":1},"frames":1059,"max_camera":"(3620.0, 907.0)","max_transform_error":0.0,"min_camera":"(0.0, 201.0)","nodes":["west","return","turn","hoist","thaw","lake","needle","shore","fork"]}

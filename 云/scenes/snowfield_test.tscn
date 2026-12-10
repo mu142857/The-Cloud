@@ -1,0 +1,100 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Texture2D" path="res://art/snowfield/sky.png" id="1_sky"]
+[ext_resource type="Texture2D" path="res://art/snowfield/ridge.png" id="2_ridge"]
+[ext_resource type="Texture2D" path="res://art/snowfield/far.png" id="3_far"]
+[ext_resource type="Texture2D" path="res://art/snowfield/midfar.png" id="4_midfar"]
+[ext_resource type="Texture2D" path="res://art/snowfield/mid.png" id="5_mid"]
+[ext_resource type="Texture2D" path="res://art/snowfield/main.png" id="6_main"]
+[ext_resource type="Texture2D" path="res://art/snowfield/front.png" id="7_front"]
+[ext_resource type="Script" path="res://scripts/snowfield_test.gd" id="20_script"]
+[ext_resource type="Shader" path="res://scripts/vignette.gdshader" id="21_vig"]
+[ext_resource type="PackedScene" path="res://scenes/chen.tscn" id="40_chen"]
+
+[sub_resource type="ShaderMaterial" id="vig"]
+shader = ExtResource("21_vig")
+shader_parameter/strength = 0.2
+shader_parameter/tint = Color(0.92, 0.88, 0.96, 1)
+
+[node name="SnowfieldTest" type="Node2D"]
+script = ExtResource("20_script")
+
+[node name="Sky" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0, 0)
+
+[node name="Sprite" type="Sprite2D" parent="Sky"]
+texture = ExtResource("1_sky")
+centered = false
+
+[node name="Ridge" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.06, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Ridge"]
+texture = ExtResource("2_ridge")
+centered = false
+
+[node name="Far" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.18, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Far"]
+texture = ExtResource("3_far")
+centered = false
+
+[node name="MidFar" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.38, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="MidFar"]
+texture = ExtResource("4_midfar")
+centered = false
+
+[node name="Mid" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.62, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Mid"]
+texture = ExtResource("5_mid")
+centered = false
+
+[node name="SnowBack" type="Node2D" parent="."]
+
+[node name="Main" type="Parallax2D" parent="."]
+scroll_scale = Vector2(1.0, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Main"]
+texture = ExtResource("6_main")
+centered = false
+
+[node name="Chen" parent="." instance=ExtResource("40_chen")]
+position = Vector2(204, 229)
+
+[node name="Front" type="Parallax2D" parent="."]
+scroll_scale = Vector2(1.4, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Front"]
+texture = ExtResource("7_front")
+centered = false
+
+[node name="SnowFront" type="Node2D" parent="."]
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(240, 135)
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Vignette" type="ColorRect" parent="Overlay"]
+material = SubResource("vig")
+offset_right = 480.0
+offset_bottom = 270.0
+mouse_filter = 2

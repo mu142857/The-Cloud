@@ -1,0 +1,38 @@
+{
+  "0": {
+    "changed_pixels": [
+      11193,
+      9068
+    ],
+    "md5": [
+      "64dfe9841c832a70bad674c0ff78500d",
+      "df49afc64c42a6f76ab95b47ea6e1a8d",
+      "df49afc64c42a6f76ab95b47ea6e1a8d",
+      "e0ed29e4d3a0e2b12766d81da499054d"
+    ]
+  },
+  "300": {
+    "changed_pixels": [
+      9568,
+      13791
+    ],
+    "md5": [
+      "f7a7d31cec5ee13247ff826ae4607cf3",
+      "33fdaadc5d7db1186982f63c104eaa9b",
+      "33fdaadc5d7db1186982f63c104eaa9b",
+      "ea403302fc10a70b99f7d0d22d68f59b"
+    ]
+  },
+  "640": {
+    "changed_pixels": [
+      8939,
+      12055
+    ],
+    "md5": [
+      "f50ac08c5997a7a7ae277ec4c9c444a5",
+      "fc59618396e934ff9b248b01457b0858",
+      "fc59618396e934ff9b248b01457b0858",
+      "f44c0981927d9d4b15b6a19c351e5cf7"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+main 悬空 []
+front 悬空 []
+entry   WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.148  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions         0.368  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.003  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 4 WARN, 8 OK
+blade   WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL               0.15  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions          0.31  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.003  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 4 WARN, 8 OK
+drain   WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.148  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions          0.34  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.003  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 4 WARN, 8 OK
+entry 第1轮改变 1261 个原尺寸像素，MD5 f686cf40c2c1587e93ea76623bb7f069 → 7effe44d39dbf27d686e5ef0da3a2acf
+entry 第2轮改变 1845 个原尺寸像素，MD5 7effe44d39dbf27d686e5ef0da3a2acf → 8aaf7ff2937a3098d0c8adbef1f37b6b
+blade 第1轮改变 5962 个原尺寸像素，MD5 687bf9efe301c5694501fbeb86613ba9 → 848ed9791b047bb9ad8d44e81f063ee1
+blade 第2轮改变 1033 个原尺寸像素，MD5 848ed9791b047bb9ad8d44e81f063ee1 → f4e2f600ca019dda5c8e7444b9185c2e
+drain 第1轮改变 3134 个原尺寸像素，MD5 4f5818633ef00d08008f401d030ab67b → 20d48dd5ac0f1f5bd8ed4509a4cfc5bb
+drain 第2轮改变 3999 个原尺寸像素，MD5 20d48dd5ac0f1f5bd8ed4509a4cfc5bb → 9afde3d812516d8d3016ba81c8ad47d0
+四倍逐镜检查，三幅合成均无风格 FAIL；每幅 4 项 WARN 主要涉及人、设备和冰壁合成后的碎片和色块统计。

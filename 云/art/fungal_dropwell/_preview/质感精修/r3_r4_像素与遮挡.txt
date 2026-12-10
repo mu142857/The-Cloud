@@ -1,0 +1,35 @@
+分拣井 · 第三、四轮复画核实
+第二轮之后另修过梯口，第三轮以修完梯口的正式图为起点。第三轮改后图是第四轮改前图。以下按原生像素计，MD5 对应四倍 PNG 文件。
+
+top　梯口修整 0　第三轮 39127　两轮接续 0　第四轮 8352　与正式图差异 0
+818939d604a0be12b8ac6f612ec3425b  r2_after_top.png
+818939d604a0be12b8ac6f612ec3425b  r3_before_top.png
+bfbe9e947f44964d716bbb51a9fe03a5  r3_after_top.png
+bfbe9e947f44964d716bbb51a9fe03a5  r4_before_top.png
+b787a1b8324e64f9cc9eb44a41ffb276  r4_after_top.png
+
+middle　梯口修整 1022　第三轮 43385　两轮接续 0　第四轮 8762　与正式图差异 0
+b5dfc86dafbcce1de083613691faa64c  r2_after_middle.png
+1fa22837fd13cd7243e300878f994d1c  r3_before_middle.png
+b6d4fcdcfcc5197d990e28b7139be915  r3_after_middle.png
+b6d4fcdcfcc5197d990e28b7139be915  r4_before_middle.png
+9c661d34268380da676abfb96e6dc90c  r4_after_middle.png
+
+bottom　梯口修整 1104　第三轮 39234　两轮接续 0　第四轮 12103　与正式图差异 0
+7cce64ffee9345e8301a5873d60fbd38  r2_after_bottom.png
+25e2fff9c5cd0f06418933fd4a1da380  r3_before_bottom.png
+27e507091f3417c2e8887cee3bb0d6ee  r3_after_bottom.png
+27e507091f3417c2e8887cee3bb0d6ee  r4_before_bottom.png
+4d645c28a34765683d585476ba871c0e  r4_after_bottom.png
+
+中性底分层每轮变化像素（原生大小）
+back　第三轮 85073　第四轮 7122
+main　第三轮 45352　第四轮 8710
+front　第三轮 4455　第四轮 2409
+
+线路与视差
+walk.json 与美术脚本对照全等，不写回。12 段实路逐像素看主层脚下 1 像素上到 3 像素下的承托，爬梯看离中轴 4–7 像素的梯轨。
+路线独立落点 1338　无承托 0　坐标 []
+沿用游戏中分拣井的双段竖移映射，按前景系数 1.18 取样。晨待机 4 帧、移动 6 帧，左右朝向各一次，对比精灵非透明像素与前景非透明像素。
+总姿态 26760　遮挡姿态 0　坐标与覆盖像素 []
+这里只复核静态素材与路线，不替代游戏运行。

@@ -1,0 +1,5 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PAN_GRID fungal_bellworks PASS from=start to=rim camera_px=(-2030.0, 623.0) max_layer_error_px=(0.400024, 0.380001)
+PAN_GRID snow_spindle PASS from=launch to=industrial camera_px=(-2606.0, -1321.0) max_layer_error_px=(0.639999, 0.599976)
+PAN_GRID snow_orefold PASS from=camp to=rift camera_px=(-2280.0, -802.0) max_layer_error_px=(0.400024, 0.360001)
