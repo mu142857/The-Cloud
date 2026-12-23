@@ -6,7 +6,7 @@ extends Node
 ##                    --scale=1  窗口开成几倍（1～3，2 = 960×540；4 = 最大化，默认）。截图时默认 2。
 ##                    --size=1920x1009  截图时窗口开成这么大（看不是整数倍的窗口）。
 ##                    --shot=目录  在几个时刻各截一张图（QA 看画面用），窗口在屏幕外；启动时再加 --position -6000,-6000 就完全看不见。
-##                    --wrist=目录  截手腕；--slap=目录  截超时和拍手；--smooth  量手腕转得匀不匀；--fit  量对话文字放不放得下（可以 --headless）。
+##                    --wrist=目录  截手腕；--slap=目录  截超时和拍手；--lie=目录  截前后矛盾；--smooth  量手腕转得匀不匀；--fit  量对话文字放不放得下（可以 --headless）。
 ##                    --talk=目录  让摊主把每句话说一遍并逐帧截图；--lang=zh/en/fr  这一次用哪种语言（不存）。
 ## 作者 12-23（换了电脑以后）：「全屏但是窗口化啊，我还要干别的事情呢」→ 默认开成最大化的普通窗口：有标题栏、不置顶。
 ## 不改、不存玩家的设置。启动时加 --maximized，免得先闪一下全屏。
@@ -45,6 +45,9 @@ func _ready() -> void:
 		elif a.begins_with("--slap="):
 			_hidden = true
 			_slap.call_deferred(a.trim_prefix("--slap="))
+		elif a.begins_with("--lie="):
+			_hidden = true
+			_lie.call_deferred(a.trim_prefix("--lie="))
 		elif a == "--smooth":
 			_smooth.call_deferred()
 		elif a == "--fit":
@@ -93,6 +96,65 @@ func _wrists(dir: String) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/f%02d.png" % [dir, k])
 	get_tree().quit()
+
+
+## --lie=目录：把六道会再问的题都试一遍，先答一个，再问时一次对得上、一次改口；最后真的走一遍流程截图
+func _lie(dir: String) -> void:
+	await get_tree().create_timer(1.5).timeout
+	_g.set_process(false)
+	var n := 0
+	for q in _g._talk["questions"]:
+		if not q.has("again"):
+			continue
+		for lie in [false, true]:
+			_g._beliefs.clear()
+			_g._facts.clear()
+			_g._said.clear()
+			_g._attn = 0.6
+			_g._chat_n = 1
+			_g._q = q
+			_g._opts = q["opts"].duplicate()
+			_g._sel = 0
+			_g._choose(false)
+			var early: bool = _g._ask_again()      # 太早不该问
+			_g._chat_n = 1 + _g.AGAIN_GAP
+			var asked: bool = _g._ask_again()
+			_g._open_pick()
+			for k in _g._opts.size():
+				if _g._opts[k].has("lie") == lie:
+					_g._sel = k
+			_g._choose(false)
+			_g._chat_t = 1.0
+			_g._chat_tick(0.0)
+			var ok: bool = not early and asked and absf(_g._attn - (0.25 if lie else 0.95)) < 0.01 and (_g._talk["liar"] in _g._beliefs) == lie
+			n += int(not ok)
+			print("STEAL_LIE %s 改口=%s %s %s" % [q["id"], lie, "对" if ok else "错", _g._say])
+	print("STEAL_LIE 错 %d" % n)
+	_g._new_round()
+	_g.set_process(true)
+	var shot := 0
+	var was := ""
+	while _g._again_n == 0 or _g._chat != "gap":
+		await get_tree().create_timer(0.1).timeout
+		if _g._chat == "pick" and _g._chat_t > 0.6:
+			if _g._again_n > 0:
+				for k in _g._opts.size():
+					if _g._opts[k].has("lie"):
+						_g._sel = k
+			await _snap_to("%s/%d_pick.png" % [dir, shot], _g._again_n > 0)
+			_g._choose(false)
+		if _g._chat != was and _g._again_n > 0:
+			was = _g._chat
+			await get_tree().create_timer(0.6 if was == "react" else 0.05).timeout
+			await _snap_to("%s/%d_%s.png" % [dir, shot, was], true)
+			shot += 1
+	get_tree().quit()
+
+
+func _snap_to(path: String, on: bool) -> void:
+	if on:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(path)
 
 
 ## --smooth：各个角度各发一次，每帧（按 60 帧算）看手套转得匀不匀，可以 --headless。
@@ -181,8 +243,15 @@ func _fit() -> void:
 			return int(w > lim)
 		var says: Array = _g._talk["peek_ok"] + _g._talk["peek_hand"] + _g.MUTTER
 		var opts: Array = _g._talk["topics"].duplicate()
+		says += _g._talk["again_ok"]
+		bad += one.call(_g._talk["liar"], 290.0, "结算")
 		for q in _g._talk["questions"]:
 			says.append(q["q"])
+			if q.has("again"):
+				says.append(q["again"])
+				for o in q["opts"]:
+					for row in _g._talk["again_bad"]:
+						says.append([0, 1, 2].map(func(i): return row[i] % o["t"][i]))
 			opts.append_array(q["opts"])
 		for o in opts:
 			bad += one.call(o["t"], _g.OPT.size.x - 12.0, "选项")

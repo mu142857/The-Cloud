@@ -47,6 +47,7 @@ extends Control
 ##   → 对话和偷同时进行，内容在 data/steal_talk.json。↑↓ 换选项，时间一到，停在哪句就脱口而出哪句（回车 = 马上说）。
 ##     走神条一直掉，聊得好就涨；见底他就低头看一眼包：手正好在包里 → 拍掉，东西掉回去，少 SLAP_COST 秒（不算失败）。
 ##     前面说过的话他会记住再问回来（set / need），结算时列出「摊主现在相信」的事（belief）。
+##     有 again 的题隔几轮会原样再问一遍：和第一次说的不一样，他就起疑，条掉一大截（作者 12-23：「应该有一部分是有一个因果关系在的」）。
 
 signal finished
 
@@ -193,6 +194,9 @@ const DRIFT := 0.05            # 走神条每秒掉多少
 const BLURT_COST := 0.12       # 不是自己按回车说的、是时间到脱口而出的，少加这么多
 const PEEK_SEC := 1.3          # 他低头看包看多久
 const PEEK_WARN := 0.25        # 低于这条线，条开始闪
+const AGAIN_GAP := 3            # 隔几轮才把同一件事再问一遍；两次再问之间也隔这么久
+const AGAIN_OK := 0.35         # 对得上，走神条加这么多
+const AGAIN_BAD := -0.35       # 前后矛盾
 const SLAP_COST := 5.0
 const OPT := Rect2(10, 7, 150, 50)       # 选项框（立绘左边）
 
@@ -241,6 +245,9 @@ var _fact_n := {}             # 哪一轮说的（隔一轮再问回来）
 var _beliefs: Array = []
 var _sus_t := 0.0             # 起疑的表情还剩多久
 var _chosen := {}
+var _said := {}               # 有 again 的题第一次答了什么：id → {"o": 选项, "n": 第几轮}
+var _again_n := 0             # 上一次「再问一遍」是第几轮
+var _alarm_t := 0.0           # 说漏嘴：条闪红还剩多久
 var _dir := Vector2.DOWN
 var _path: Array = []         # 起点 + 每个反弹点（收回时倒着走）
 var _len := 0.0
@@ -334,6 +341,9 @@ func _new_round() -> void:
 	_asked.clear()
 	_facts.clear()
 	_fact_n.clear()
+	_said.clear()
+	_again_n = 0
+	_alarm_t = 0.0
 	_beliefs.clear()
 	_opts = []
 	_sus_t = 0.0
@@ -389,6 +399,7 @@ func _process(delta: float) -> void:
 	_floats = _floats.filter(func(f): return f["t"] < 1.2)
 	_react_t = maxf(0.0, _react_t - delta)
 	_sus_t = maxf(0.0, _sus_t - delta)
+	_alarm_t = maxf(0.0, _alarm_t - delta)
 	_blink_t -= delta
 	if _blink_t < -0.22:
 		_blink_t = randf_range(1.8, 4.5)
@@ -539,6 +550,10 @@ func _chat_tick(dt: float) -> void:
 				_attn = clampf(_attn + float(_chosen["d"]) - (BLURT_COST if _blurted else 0.0), 0.0, 1.0)
 				if float(_chosen["d"]) < 0.0:
 					_sus_t = 1.8
+				if _chosen.has("lie"):
+					_sus_t = 2.6
+					_alarm_t = 1.2
+					_sfx("nav_alert")
 				_chat_go("react")
 		"react":
 			if _say == "":
@@ -557,6 +572,8 @@ func _next_talk() -> void:
 	_chat_n += 1
 	_pick_sec = maxf(PICK_LAST, PICK_FIRST - 0.25 * (_chat_n - 1))
 	_q = {}
+	if _attn >= PEEK_WARN and _chat_n - _again_n >= AGAIN_GAP and _ask_again():
+		return
 	var follow: Array = []
 	var fresh: Array = []
 	for q: Dictionary in _talk["questions"]:
@@ -581,6 +598,36 @@ func _next_talk() -> void:
 	_chat_go("ask")
 
 
+## 把前面问过的一题再问一遍，三个答案一样，只有第一次说的那个对得上。没有够久以前的题 → false
+func _ask_again() -> bool:
+	for q: Dictionary in _talk["questions"]:
+		if not _said.has(q["id"]) or _chat_n - int(_said[q["id"]]["n"]) < AGAIN_GAP:
+			continue
+		var first: Dictionary = _said[q["id"]]["o"]
+		var opts: Array = []
+		for o: Dictionary in q["opts"]:
+			var d := o.duplicate()
+			var same: bool = o["t"][0] == first["t"][0]
+			d["d"] = AGAIN_OK if same else AGAIN_BAD
+			d["act"] = "show" if same else "point"
+			if same:
+				d["r"] = _talk["again_ok"].pick_random()
+				d.erase("belief")
+			else:
+				var row: Array = _talk["again_bad"].pick_random()
+				d["r"] = [0, 1, 2].map(func(i): return row[i] % str(first["t"][i]).trim_suffix("。").trim_suffix("."))
+				d["lie"] = first
+			opts.append(d)
+		_said.erase(q["id"])          # 一题只再问一次
+		_again_n = _chat_n
+		_q = {"id": q["id"], "opts": opts}
+		_opts = []
+		_say_line(q["again"], "stroke")
+		_chat_go("ask")
+		return true
+	return false
+
+
 func _open_pick() -> void:
 	if _q.has("opts"):
 		_opts = (_q["opts"] as Array).duplicate()
@@ -594,6 +641,14 @@ func _choose(blurt: bool) -> void:
 	_chosen = _opts[_sel]
 	_blurted = blurt
 	_asked[_chosen["t"][0]] = true
+	if _q.has("again"):
+		_said[_q["id"]] = {"o": _chosen, "n": _chat_n}
+	if _chosen.has("lie"):             # 改口了：第一次说的不算了
+		var first: Dictionary = _chosen["lie"]
+		_facts.erase(first.get("set", ""))
+		_beliefs.erase(first.get("belief"))
+		if _talk["liar"] not in _beliefs:
+			_beliefs.append(_talk["liar"])
 	if _chosen.has("set"):
 		_facts[_chosen["set"]] = true
 		_fact_n[_chosen["set"]] = _chat_n
@@ -1144,7 +1199,7 @@ func _jaw() -> int:
 
 ## 把一句话切成不超过 w 宽的几行：有空格的按词切；汉字先找标点后面切，没有就按字切（标点不放行首）
 func _wrap(text: String, w: float) -> Array:
-	const PUNCT := "，。！？…、,.!?"
+	const PUNCT := "，。！？…、,.!?”»"
 	var out: Array = []
 	var line := ""
 	for ch in text:
@@ -1263,7 +1318,7 @@ func _draw_portrait() -> void:
 		return
 	_draw_opts()
 	# 走神条：接在名牌后面
-	var low := _attn < PEEK_WARN
+	var low := _attn < PEEK_WARN or _alarm_t > 0.0
 	var lx2 := plate.end.x + 6.0
 	_text(_tx("distracted"), Vector2(lx2, plate.position.y + 1), C_WARN if low and int(_t * 6.0) % 2 == 0 else C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
 	lx2 += roundf(_font.get_string_size(_tx("distracted"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 5.0

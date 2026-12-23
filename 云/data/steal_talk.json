@@ -1,5 +1,5 @@
 {
- "_": "偷窃小游戏的对话。每句 [en, zh, fr]。q 摊主问的；t 我们选的；r 他的反应；d 走神条加多少（负的 = 起疑）；act 他的动作（steal.gd ACTS）；set / need 前面选了什么，后面才会问；belief 结算时「摊主现在相信」",
+ "_": "偷窃小游戏的对话。每句 [en, zh, fr]。q 摊主问的；t 我们选的；r 他的反应；d 走神条加多少（负的 = 起疑）；act 他的动作（steal.gd ACTS）；set / need 前面选了什么，后面才会问；belief 结算时「摊主现在相信」；again 隔几轮把同一题再问一遍，和第一次答的不一样就起疑",
  "questions": [
   {
    "id": "job",
@@ -69,6 +69,11 @@
       "C'est lui que tu attendais"
      ]
     }
+   ],
+   "again": [
+    "Remind me, what do you do?",
+    "等等，你刚说你是做什么的？",
+    "Attends, tu fais quoi, déjà ?"
    ]
   },
   {
@@ -128,6 +133,11 @@
      "d": 0.1,
      "act": "listen"
     }
+   ],
+   "again": [
+    "Sorry, what about your face?",
+    "对了，你的脸是怎么回事来着？",
+    "Au fait, ton visage, c'est quoi ?"
    ]
   },
   {
@@ -187,6 +197,11 @@
      "d": 0.3,
      "act": "stroke"
     }
+   ],
+   "again": [
+    "And that other hand, again?",
+    "话说，你的另一只手呢？",
+    "Et ton autre main, déjà ?"
    ]
   },
   {
@@ -250,6 +265,11 @@
       "Tu es allergique aux radis, mais brave"
      ]
     }
+   ],
+   "again": [
+    "So how many radishes was it?",
+    "你刚才说萝卜要几根来着？",
+    "Combien de radis, déjà ?"
    ]
   },
   {
@@ -373,6 +393,11 @@
      "d": 0.2,
      "act": "beckon"
     }
+   ],
+   "again": [
+    "Wait, you're married, right?",
+    "等等，你到底结没结婚？",
+    "Attends, tu es marié ou pas ?"
    ]
   },
   {
@@ -553,6 +578,11 @@
       "Tu lui dois de l'argent d'une autre vie"
      ]
     }
+   ],
+   "again": [
+    "How do we know each other again?",
+    "我们是怎么认识的来着？",
+    "On se connaît d'où, déjà ?"
    ]
   },
   {
@@ -1114,5 +1144,39 @@
    "去！包怎么会长手！",
    "Ouste ! Un sac n'a pas de main !"
   ]
+ ],
+ "again_ok": [
+  [
+   "Right, right. My memory...",
+   "对对对。我这记性。",
+   "Oui, oui. Ma mémoire..."
+  ],
+  [
+   "Good. Just checking.",
+   "嗯，对得上。我就问问。",
+   "Bien. Je vérifiais."
+  ],
+  [
+   "Yes! I wrote it on a radish.",
+   "对！我还记在萝卜上了。",
+   "Oui ! Je l'ai noté sur un radis."
+  ]
+ ],
+ "again_bad": [
+  [
+   "But you said: \"%s\"",
+   "你刚才明明说：“%s”",
+   "Mais tu as dit : « %s »"
+  ],
+  [
+   "Hm? Earlier it was \"%s\"",
+   "嗯？刚才还是“%s”",
+   "Hein ? Avant, c'était « %s »"
+  ]
+ ],
+ "liar": [
+  "You change your story a lot",
+  "你的故事一会儿一个样",
+  "Tu changes souvent d'histoire"
  ]
 }
