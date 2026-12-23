@@ -1,0 +1,57 @@
+{
+ "_comment": "tools/octo_art.py 生成，别手改。图里朝右，100ms 一帧。",
+ "frame": [
+  72,
+  60
+ ],
+ "sheet": "octo.png",
+ "anchor": [
+  36,
+  56
+ ],
+ "faces": "right",
+ "ms": 100,
+ "anims": {
+  "idle": {
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "loop": true
+  },
+  "blink": {
+   "frames": [
+    6,
+    7,
+    6
+   ],
+   "loop": false
+  },
+  "run": {
+   "frames": [
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "loop": true
+  },
+  "curl": {
+   "frames": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "loop": false
+  }
+ }
+}
