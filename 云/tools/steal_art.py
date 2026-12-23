@@ -188,9 +188,8 @@ def blob(im, pts_w, r, c):
             d.ellipse([round(x - r), round(y - r), round(x + r), round(y + r)], fill=c + (255,))
 
 
-def limb(im, pts, r):
-    """一根手指：深边 → 暗面 → 亮面 → 高光。"""
-    blob(im, pts, r + 1, G["o"])
+def finger(im, pts, r):
+    """一根手指，不带黑边：右下一条暗面把它和旁边分开，左边亮。"""
     blob(im, pts, r, G["s"])
     blob(im, [(x - 1, y - 0.5) for x, y in pts], r - 1, G["w"])
     x, y = pts[-1]
@@ -198,9 +197,10 @@ def limb(im, pts, r):
 
 
 def glove(k):
+    """作者 12-23：「手的中间的黑线太多，我只需要边缘描边就够了」→ 里面只用浅灰分块，黑边最后沿整只手的外轮廓描一圈。"""
     im, d = new(40, 44)
     if k == 0:
-        fingers = [[(13, 20), (9, 5)], [(20, 19), (20, 3)], [(27, 20), (31, 6)]]
+        fingers = [[(13, 20), (9, 5)], [(20, 19), (20, 5)], [(27, 20), (31, 6)]]
         thumb = [(12, 26), (4, 19)]
     elif k == 1:
         fingers = [[(13, 20), (10, 10), (13, 9)], [(20, 19), (20, 8), (21, 9)], [(27, 20), (30, 10), (27, 10)]]
@@ -209,33 +209,36 @@ def glove(k):
         fingers = [[(12, 20), (12, 14)], [(20, 19), (20, 13)], [(28, 20), (28, 14)]]
         thumb = [(11, 27), (10, 22), (17, 21)]
     for f in fingers:
-        limb(im, f, 4)
-    d.ellipse([7, 14, 33, 35], fill=G["o"]); d.ellipse([8, 15, 32, 34], fill=G["s"])
-    d.ellipse([8, 15, 28, 31], fill=G["w"])
-    d.arc([10, 17, 28, 32], 170, 250, fill=G["l"])
-    if k == 2:                                             # 握拳：指节压在掌心上
+        finger(im, f, 4)
+    d.ellipse([8, 15, 32, 34], fill=G["s"])
+    d.ellipse([8, 15, 29, 32], fill=G["w"])
+    if k == 2:                                             # 握拳：指节一鼓一鼓，底下一道浅影
         for x in (12, 20, 28):
-            d.ellipse([x - 4, 13, x + 4, 22], fill=G["o"]); d.ellipse([x - 3, 13, x + 3, 20], fill=G["w"])
-            d.line([x - 1, 14, x + 1, 14], fill=G["l"]); d.line([x + 2, 16, x + 2, 19], fill=G["s"])
-    else:                                                  # 手背三道车线
-        for x in (15, 20, 25):
-            d.line([x, 20, x + (x - 20) // 5, 26], fill=G["d"]); d.line([x + 1, 20, x + 1 + (x - 20) // 5, 26], fill=G["l"])
-    limb(im, thumb, 3)
-    d.rounded_rectangle([9, 31, 31, 38], 3, fill=G["o"]); d.rounded_rectangle([10, 32, 30, 37], 2, fill=G["w"])
-    d.line([11, 36, 29, 36], fill=G["s"]); d.line([24, 33, 28, 33], fill=G["s"]); d.line([12, 33, 18, 33], fill=G["l"])
-    d.rectangle([12, 39, 28, 43], fill=(52, 42, 70)); d.line([12, 39, 12, 43], fill=(26, 20, 38)); d.line([28, 39, 28, 43], fill=(26, 20, 38))
-    d.rectangle([14, 39, 18, 43], fill=(84, 70, 104)); d.line([13, 41, 27, 41], fill=(38, 30, 54))
-    return im
+            d.ellipse([x - 3, 13, x + 3, 20], fill=G["w"])
+            d.line([x - 1, 14, x + 1, 14], fill=G["l"]); d.line([x + 3, 15, x + 3, 20], fill=G["s"])
+    finger(im, thumb, 3)
+    d.rounded_rectangle([10, 32, 30, 37], 2, fill=G["w"])
+    d.line([11, 32, 29, 32], fill=G["s"]); d.line([11, 36, 29, 36], fill=G["s"]); d.line([12, 34, 18, 34], fill=G["l"])
+    # 外轮廓：把整只手的形状往外扩一像素，只在外面露出来
+    a = im.getchannel("A")
+    ring = a
+    for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        ring = ImageChops.lighter(ring, ImageChops.offset(a, ox, oy))
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    out.paste(G["o"] + (255,), (0, 0), ring)
+    out.alpha_composite(im)
+    d = ImageDraw.Draw(out)
+    d.rectangle([13, 38, 27, 43], fill=(52, 42, 70)); d.line([12, 38, 12, 43], fill=(26, 20, 38)); d.line([28, 38, 28, 43], fill=(26, 20, 38))
+    d.rectangle([14, 38, 18, 43], fill=(84, 70, 104))
+    return out
 
 
 def sleeve():
-    """布袖子的一段：横着看是圆的（亮面偏左），每隔 16 像素一道软褶。steal.gd 一片一片顺着手臂铺。"""
+    """布袖子的一段：横着看是圆的（亮面偏左），两边描边，中间不画线（作者 12-23）。steal.gd 一片一片顺着手臂铺。"""
     im, d = new(14, 32)
     for x, c in enumerate(((26, 20, 38), (52, 42, 70), (70, 57, 90), (92, 77, 112), (100, 85, 120), (84, 70, 104), (70, 57, 90), (60, 49, 80),
                            (60, 49, 80), (52, 42, 70), (52, 42, 70), (42, 34, 58), (38, 30, 54), (26, 20, 38))):
         d.line([x, 0, x, 31], fill=c)
-    for y0, a, b in ((5, 2, 8), (13, 6, 12), (21, 1, 6), (28, 5, 11)):
-        d.line([a, y0, b, y0 + 2], fill=(38, 30, 54)); d.line([a, y0 + 1, b, y0 + 3], fill=(92, 77, 112) if a < 5 else (70, 57, 90))
     return im
 
 
