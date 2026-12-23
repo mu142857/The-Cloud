@@ -2,14 +2,16 @@
 
 作者 12-23：「我需要他的身体，特别是那个右手会做一些比划和动作，还是固定的几个帧就可以，但是要有细节，可以有一点夸张，但不能看起来劣质」。
 一帧 = 一整条胳膊（肩头 → 胳膊肘 → 袖口 → 手），每帧单独摆骨头、单独画，不是把一张图转来转去（像素一转就碎）。
-手指是一节一节的圆柱：每个像素按圆柱的朝向算明暗，再落到有限的几级颜色上，所以每帧的光都从右上来。
+胳膊是圆柱，按朝向算明暗，光都从右上来。手不这么画（作者 12-23：「阴影太多了，手变成好看的样子，不要是木偶人的感觉」）：
+整只手一块平的肤色，亮面、暗面各只有一条边；手指是一整根带弧度的，不画指节、筋、掌纹；手指挨着手指的地方只有一道浅线。
 """
 import math
 from PIL import Image, ImageChops
 from steal_portrait_art import COAT, COOL, HAIR, Cv, sleeve, spline
 
-SK = [(66, 38, 46), (96, 54, 54), (126, 76, 66), (156, 98, 78), (190, 130, 96), (214, 158, 114), (236, 190, 142)]
-NAIL = [(206, 152, 128), (240, 204, 172)]
+SHADE, BASE, LITE = (164, 105, 82), (197, 137, 101), (222, 168, 122)      # 手只用这三个颜色
+SEAM = (150, 94, 76)                                                     # 手指之间的浅线：比暗面只深一点，不是黑线
+NAIL = (232, 190, 156)
 CT = [(14, 23, 31), COAT[0], COAT[1], COAT[2], COAT[3], COAT[4], (112, 140, 94)]
 AW, AH = 300, 160            # 比立绘高 8 像素：呼吸时整条往上抬，底下不露缝
 LIGHT = (0.52, -0.62, 0.588)
@@ -58,84 +60,110 @@ def blob(c, tubes, ramp, flat=1.0, edge=True, rim=None, lo=1, clip=None, gain=1.
 
 class Hand:
     """手的本地坐标：手腕在 (0,0)，手指朝上（-y）。view = palm（掌心朝我们，大拇指在右）/ back（手背朝我们，大拇指在左）。"""
-    BASE = [(7.6, -19.5, 19, 3.1), (2.6, -21, 21.5, 3.2), (-2.6, -20.3, 19.5, 3.1), (-7.6, -18, 15, 2.7)]       # 食指 → 小指：根、长、粗
+    # 食指 → 小指：根 x、根 y、长、根粗、尖粗。指根排成一道弧，中指最长，小指明显短一截
+    BASE = [(7.0, -18.5, 18, 3.7, 2.7), (2.2, -20, 20, 3.7, 2.7), (-2.7, -19, 18.5, 3.6, 2.6), (-7.2, -16, 14.5, 3.2, 2.3)]
 
-    def __init__(self, c, at, deg, view="palm", k=1.12, mirror=False):
+    def __init__(self, c, at, deg, view="palm", k=1.06, mirror=False):
         self.c, self.at, self.k = c, at, k
         self.a = math.radians(deg)
         self.sx = (1 if view == "palm" else -1) * (-1 if mirror else 1)          # mirror：另一只手
         self.view = view
+        self.on = Image.new("L", c.im.size, 0)                   # 已经画了手的地方
 
     def w(self, p):
         x, y = p[0] * self.sx * self.k, p[1] * self.k
         return (self.at[0] + x * math.cos(self.a) - y * math.sin(self.a), self.at[1] + x * math.sin(self.a) + y * math.cos(self.a))
 
-    def palm(self, wrist=(0, 3)):
-        k = self.k
-        t = [([(-5.6, -3), (-7.2, -17)], [5.4, 4.2], 0), ([(-2, -2), (-2.4, -19)], [5.6, 4.4], 0.3), ([(3, -2), (2.6, -20)], [5.6, 4.4], 0.3),
-             ([(5.6, -4), (7.4, -18)], [5.2, 4.3], 0), ([wrist, (0, -3)], [6.2, 6.6], 0)]
-        m = blob(self.c, [([self.w(q) for q in p], [r * k for r in rs], z) for p, rs, z in t], SK, 0.62)
-        if self.view == "palm":
-            blob(self.c, [([self.w((6.5, -4)), self.w((9.2, -11))], [5 * k, 4 * k], 0)], SK, 0.7, False, None, 2)           # 大鱼际
-            for p in ([(3.4, -1), (2.6, -7), (6, -13), (9.5, -14.5)], [(-9, -12.5), (-3, -12.2), (3, -14.6), (6, -17.5)], [(-8, -8.5), (-2, -9), (3, -11.5)]):
-                self.c.line([self.w(q) for q in p], SK[2], m)
-        else:
-            for x in (5, 0, -5):                                  # 手背的筋
-                self.c.line([self.w((x, -16)), self.w((x * 0.75, -9))], SK[5 if x * self.sx > 0 else 4], m)
-                self.c.line([self.w((x - 1.6 * self.sx, -16)), self.w((x * 0.75 - 1.4 * self.sx, -10))], SK[3], m)
-        return m
+    def soft(self, tubes, root=0.0, lite=0.56, dark=-0.36, seam=True):
+        """平涂的一块。tubes = [(点列, 半径列)]；root：开头这一段不勾边，和手掌长在一起。"""
+        im, on = self.c.im, self.on
+        segs = []
+        for pts, rs in tubes:
+            P = spline(pts, False, 6) if len(pts) > 2 else pts
+            m = len(P) - 1
+            for i in range(m):
+                def rad(t):
+                    q = t * (len(rs) - 1)
+                    j = min(int(q), len(rs) - 2)
+                    return (rs[j] + (rs[j + 1] - rs[j]) * (q - j)) * self.k
+                segs.append((self.w(P[i]), self.w(P[i + 1]), rad(i / m), rad((i + 1) / m), i / m, 1 / m))
+        R = max(max(g[2], g[3]) for g in segs) + 1
+        xs, ys = [q[0] for g in segs for q in g[:2]], [q[1] for g in segs for q in g[:2]]
+        hit = {}
+        for y in range(max(0, int(min(ys) - R)), min(im.height, int(max(ys) + R) + 1)):
+            for x in range(max(0, int(min(xs) - R)), min(im.width, int(max(xs) + R) + 1)):
+                best = None
+                for (ax, ay), (bx, by), ra, rb, t0, dt in segs:
+                    vx, vy = bx - ax, by - ay
+                    t = max(0.0, min(1.0, ((x - ax) * vx + (y - ay) * vy) / ((vx * vx + vy * vy) or 1.0)))
+                    rr = ra + (rb - ra) * t
+                    dx, dy = x - ax - vx * t, y - ay - vy * t
+                    q = math.hypot(dx, dy) / rr
+                    if q <= 1 and (best is None or q < best[0]):
+                        best = (q, dx / rr, dy / rr, t0 + dt * t)
+                if best:
+                    hit[(x, y)] = best
+        put = {}
+        for (x, y), (_, nx, ny, t) in hit.items():
+            v = nx * LIGHT[0] + ny * LIGHT[1]
+            col = LITE if v > lite else (SHADE if v < dark else BASE)
+            if t < root:
+                col = BASE
+            elif seam:
+                for ox, oy in ((-1, 0), (0, 1), (1, 0), (0, -1)):
+                    if (x + ox, y + oy) not in hit and 0 <= x + ox < im.width and 0 <= y + oy < im.height and on.getpixel((x + ox, y + oy)):
+                        col = SEAM if v < 0.1 else SHADE           # 压在别的手指上：留一道浅线，迎光那边更浅
+            put[(x, y)] = col
+        for q, col in put.items():
+            im.putpixel(q, tuple(col) + (255,))
+            on.putpixel(q, 255)
 
-    def finger(self, i, spread=0.0, bend=0.0, ln=1.0, side=0.0):
-        """伸直的手指。spread 往外张的角度；side 指尖往一边弯；ln < 1 是朝里外弯时看着变短。"""
-        x, y, l, r = self.BASE[i]
+    def palm(self):
+        """手掌：上宽下窄的一整块，虎口那边鼓一点。"""
+        self.soft([([(-3.2, 2), (-5.6, -7), (-6.4, -15)], [4.6, 5.2, 4.3]), ([(0, 2), (0, -8), (0, -17)], [5.2, 6.4, 5]),
+                   ([(3, 1), (5, -8), (6.2, -16)], [4.6, 5.4, 4.4])], 0, 0.66, -0.4, False)
+        n = 5                                                     # 袖口在手腕上压出来的一点影子
+        self.c.line([self.w((x, -2.2)) for x in (-n, n)], SHADE, self.on)
+
+    def heel(self):
+        """掌心朝我们时大拇指根的肉：只用一道弧提一下。"""
+        on = self.on
+        self.c.line([self.w(p) for p in ((1.2, -2), (1.4, -7), (4.2, -11.5), (8, -12.5))], SHADE, on)
+
+    def finger(self, i, spread=0.0, curve=0.0, ln=1.0):
+        """一整根手指：spread 往外张的角度；curve 从根到尖慢慢弯过去的角度（一条弧，不是一节一节折）。"""
+        x, y, l, r0, r1 = self.BASE[i]
         a = math.radians(spread)
-        pts, rs = [(x * 0.97, y + 4)], [r]
+        pts = [(x * 0.9, y + 6), (x, y)]
         px, py = x, y
-        for j, (f, rr) in enumerate(((0.42, 0.98), (0.32, 0.9), (0.26, 0.74))):
-            a2 = a + math.radians(side) * j
-            pts.append((px, py)) if j == 0 else None
-            if j == 0:
-                rs.append(r)
-            px += math.sin(a2) * l * f * ln
-            py -= math.cos(a2) * l * f * ln
+        for j in range(4):
+            a2 = a + math.radians(curve) * (j + 0.5) / 4
+            px += math.sin(a2) * l * ln / 4
+            py -= math.cos(a2) * l * ln / 4
             pts.append((px, py))
-            rs.append(r * rr)
-        W = [self.w(p) for p in pts]
-        m = blob(self.c, [(W, [q * self.k for q in rs], 0)], SK)
-        for j in (2, 3) if self.view == "palm" else (2,):         # 指节的横纹
-            q0, q1 = W[j - 1], W[j]
-            d = math.hypot(q1[0] - q0[0], q1[1] - q0[1]) or 1
-            nx, ny = -(q1[1] - q0[1]) / d, (q1[0] - q0[0]) / d
-            h = r * self.k * 0.7
-            self.c.line([(q1[0] - nx * h, q1[1] - ny * h), (q1[0] + nx * h, q1[1] + ny * h)], SK[3] if ln > 0.7 else SK[2], m)
-        if self.view == "back" and ln > 0.55:                     # 指甲
-            tx, ty = W[-1]
-            ux, uy = (W[-1][0] - W[-2][0]), (W[-1][1] - W[-2][1])
-            d = math.hypot(ux, uy) or 1
-            ux, uy = ux / d, uy / d
-            blob(self.c, [([(tx - ux * 1.2, ty - uy * 1.2), (tx + ux * 0.9, ty + uy * 0.9)], [1.6 * self.k, 1.5 * self.k], 0)], [SK[3], NAIL[0], NAIL[1]], 1, False, None, 1, m)
-        return m
+        self.soft([(pts, [r0, r0, r0 * 0.96, r0 * 0.97, (r0 + r1) / 2, r1])], 0.3)
+        self.nail(pts[-1], pts[-2], r1)
+
+    def nail(self, tip, prev, r1):
+        if self.view != "back":
+            return
+        (tx, ty), (bx, by) = self.w(tip), self.w(prev)
+        d = math.hypot(tx - bx, ty - by) or 1
+        ux, uy = (tx - bx) / d, (ty - by) / d
+        for t in (0.2, 1.2):                                      # 指甲：两三个浅像素，不描边
+            self.c.px([(tx + ux * t, ty + uy * t), (tx + ux * t + uy * 0.9, ty + uy * t - ux * 0.9)], NAIL)
 
     def curled(self, i, dy=0.0):
-        """攥着的手指。掌心朝我们：指尖扣在掌心上，看得见指甲；手背朝我们：只剩一个指节。"""
-        x, y, l, r = self.BASE[i]
-        k = self.k
+        """收起来的手指：掌心朝我们时是扣在掌心上的一个圆指肚，手背朝我们时是一个圆指节。"""
+        x, y, l, r0, r1 = self.BASE[i]
         if self.view == "palm":
-            m = blob(self.c, [([self.w((x, y - 2.5)), self.w((x * 0.93, y + 7 + dy))], [r * 1.12 * k, r * 1.0 * k], 1)], SK)
-            self.c.line([self.w((x - r * 0.7, y + 1)), self.w((x + r * 0.7, y + 1))], SK[2], m)
-            blob(self.c, [([self.w((x * 0.93, y + 6.2 + dy)), self.w((x * 0.93, y + 7.8 + dy))], [1.5 * k, 1.4 * k], 0)], [SK[3], NAIL[0], NAIL[1]], 1, False, None, 1, m)
+            self.soft([([(x, y - 2.2), (x * 0.96, y + 5.5 + dy)], [r0 * 1.02, r0 * 0.94])])
         else:
-            m = blob(self.c, [([self.w((x, y + 2)), self.w((x, y - 2.6))], [r * 1.05 * k, r * 1.12 * k], 0)], SK)
-            self.c.line([self.w((x - r * 0.6, y + 0.4)), self.w((x + r * 0.6, y + 0.4))], SK[3], m)
+            self.soft([([(x, y + 4), (x, y - 2)], [r0 * 1.02, r0 * 1.02])], 0.45)
 
-    def thumb(self, pts, rs=(4.2, 3.6, 2.9, 2.4)):
-        W = [self.w(p) for p in pts]
-        m = blob(self.c, [(W, [r * self.k for r in rs[:len(pts)]], 1)], SK)
-        tx, ty = W[-1]
-        ux, uy = tx - W[-2][0], ty - W[-2][1]
-        d = math.hypot(ux, uy) or 1
-        blob(self.c, [([(tx - ux / d * 1.4, ty - uy / d * 1.4), (tx + ux / d * 0.8, ty + uy / d * 0.8)], [1.7 * self.k, 1.5 * self.k], 0)],
-             [SK[3], NAIL[0], NAIL[1]], 1, False, None, 1, m)
+    def thumb(self, pts, rs=(4.6, 4.2, 3.6, 2.7), root=0.3):
+        self.soft([(pts, rs)], root)
+        self.nail(pts[-1], pts[-2], rs[-1])
 
 
 # ================================================================ 每一帧：胳膊肘、手腕、手的朝向、手势
@@ -213,16 +241,12 @@ def cuff(c, at, u):
 def basket_hand(c, raised=()):
     """搂篮子的手：手背朝我们，四指往左扣着篮身，大拇指搭在篮沿上。raised 里的手指抬起来（敲篮子）。"""
     dy, c.dy = c.dy, 0                                            # 手自己带着抬高的量，不让 Cv 再加一遍
-    h = Hand(c, (225, 143 + dy), -92, "back", 1.04, True)
-    for f, sp in ((3, -9), (2, -4), (1, 1), (0, 5)):
+    h = Hand(c, (228, 143 + dy), -90, "back", 1.04, True)
+    for f, sp in ((3, -5), (2, -2), (1, 0), (0, 3)):
         up = f in raised
-        h.finger(f, sp + (9 if up else 0), 0, 0.86 if up else 0.94, 3 if up else -7)
+        h.finger(f, sp + (8 if up else 0), 4 if up else -12, 0.86 if up else 0.92)
     h.palm()
-    for f in range(4):
-        x, y = Hand.BASE[f][:2]
-        c.px([h.w((x + 1, y + 3)), h.w((x + 1, y + 4))], SK[6 if f < 2 else 5])
-        c.px([h.w((x - 1, y + 4)), h.w((x - 1, y + 5)), h.w((x, y + 6))], SK[3])
-    h.thumb([(8, -6), (13.5, -12), (17.5, -18), (20, -25)])
+    h.thumb([(5, -5), (10.5, -10), (14.5, -16), (17.5, -23)])
     cuff(c, (232, 143.5 + dy), (-1, 0.03))
     c.dy = dy
 
@@ -240,51 +264,52 @@ def pose(i):
     at, u = limb(c, e, w)
     view = "back" if name.startswith(("beck", "chin", "low", "flick")) else "palm"
     h = Hand(c, w, deg, view)
-    if name in ("open", "open2"):
-        g = 6 if name == "open2" else 0
+    if name in ("open", "open2"):                                 # 摊手：中指无名指挨着，食指小指松松地张开
+        g = 5 if name == "open2" else 0
+        for f, sp, cv in ((3, -20 - g, -14), (2, -5, -10), (1, 1, -8), (0, 13 + g, -6)):
+            h.finger(f, sp, cv, 0.98)
         h.palm()
-        for f, sp in ((3, -24 - g), (2, -9 - g / 2), (1, 3), (0, 15 + g)):
-            h.finger(f, sp, 0, 1.0 if f else 0.97, 4)
-        h.thumb([(8, -7), (14.5, -12), (19, -18), (22.5, -23 + g / 3)])
-    elif name.startswith("beck"):
-        l = {"beck": 1.0, "beck2": 0.62, "beck3": 0.0}[name]
-        h.thumb([(7, -7), (13, -13), (15, -20), (15 - 3 * (1 - l), -26 + 3 * (1 - l))])
-        for f, sp in ((0, 5), (1, 1), (2, -4), (3, -10)):
-            h.finger(f, sp, 0, l) if l else h.curled(f)
+        h.thumb([(5, -5), (11, -9), (15.5, -14), (18.5, -20.5)])
+        h.heel()
+    elif name.startswith("beck"):                                 # 招手：四指并着一起往回勾
+        l = {"beck": 1.0, "beck2": 0.58, "beck3": 0.0}[name]
+        h.thumb([(5, -5), (10.5, -9), (13, -14.5), (12.5 - 3 * (1 - l), -20.5 + 2 * (1 - l))])
+        for f, sp in ((3, -9), (2, -3), (1, 1), (0, 5)):
+            if l:
+                h.finger(f, sp, 5, l)
         h.palm()
-        for f in range(4):                                        # 掌指关节
-            x, y = Hand.BASE[f][:2]
-            c.px([h.w((x, y + 3)), h.w((x + 1, y + 3))], SK[6 if f < 2 else 5])
-            c.px([h.w((x - 1, y + 5)), h.w((x, y + 5)), h.w((x + 1, y + 5))], SK[3])
+        if not l:
+            for f in (3, 2, 1, 0):
+                h.curled(f)
     elif name.startswith(("point", "two")):
         n = 1 if name.startswith("point") else 2
+        for f in range(n):
+            h.finger(f, (12 if f == 0 else -5) if n == 2 else 2, (3 if f == 0 else -4), 1.04)
         h.palm()
         for f in (3, 2, 1, 0):
-            if f < n:
-                h.finger(f, (13 if f == 0 else -7) if n == 2 else 1)
-            else:
-                h.curled(f, 0.6 * (f == 1))
-        h.thumb([(8.5, -6), (9, -11), (4, -13.5), (-1.5 if n == 1 else -4, -13.8)])
-    elif name.startswith("ear"):
+            if f >= n:
+                h.curled(f)
+        h.thumb([(6, -4), (8.5, -8.5), (4.5, -11.5), (-1 if n == 1 else -3, -11.5)], (4.4, 4, 3.5, 2.8))
+    elif name.startswith("ear"):                                  # 拢耳朵：四指并拢，往里兜成一个弧
+        for f, sp in ((3, -4), (2, -1), (1, 1), (0, 4)):
+            h.finger(f, sp, 26, 0.96)
         h.palm()
-        for f, sp in ((3, -5), (2, -1), (1, 2), (0, 6)):
-            h.finger(f, sp, 0, 0.94, 11)
-        h.thumb([(8, -6), (13.5, -11), (15.5, -17), (15, -23)])
-    elif name.startswith("chin"):
-        l = 0.8 if name == "chin" else 0.66
+        h.thumb([(5, -5), (10.5, -8.5), (13.5, -13), (14, -19)])
+        h.heel()
+    elif name.startswith("chin"):                                 # 捋胡子：四指并着托在胡子前面，大拇指在上
+        for f, sp in ((3, 2), (2, 0), (1, -1), (0, -2)):
+            h.finger(f, sp, 22, 0.84 if name == "chin" else 0.7)
         h.palm()
-        for f, sp in ((3, -2), (2, 2), (1, 6), (0, 11)):
-            h.finger(f, sp * -1, 0, l, 9)
-        h.thumb([(7, -8), (12, -15), (13, -24), (10 if name == "chin" else 8, -31)])
+        h.thumb([(5, -6), (10, -11), (11.5, -17), (9.5 if name == "chin" else 7.5, -23.5)])
     elif name == "low":
-        h.thumb([(7, -7), (12, -12), (13, -19), (11, -25)])
-        for f, sp in ((0, 2), (1, 0), (2, -3), (3, -7)):
-            h.finger(f, sp, 0, 0.72, -8)
+        h.thumb([(5, -5), (10, -9), (12, -14), (11, -20)])
+        for f, sp in ((3, -6), (2, -2), (1, 1), (0, 4)):
+            h.finger(f, sp, 16, 0.8)
         h.palm()
-    else:
-        h.thumb([(7, -7), (13, -11), (17, -16), (19, -22)])
-        for f, sp in ((0, 10), (1, 2), (2, -6), (3, -15)):
-            h.finger(f, sp, 0, 0.96, -14)
+    else:                                                         # 甩手：手腕一松，手指自然往下搭
+        h.thumb([(4, -8), (9, -11), (11.5, -15.5), (11.5, -21)])
+        for f, sp in ((3, -12), (2, -5), (1, 0), (0, 6)):
+            h.finger(f, sp, -24, 0.96)
         h.palm()
     cuff(c, at, u)
     return c.im
