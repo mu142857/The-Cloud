@@ -1,0 +1,262 @@
+"""《云》真菌星 · 分拣井。原生 480×540 三层竖井。左上方花潮漫光。
+远处潮湿衬壁 / 中层生锈的双斗链、菌裙与走道 / 前面残破的井圈和绳根。
+色阶使用 oscarkit 的 OKLCh。--design 布局，--thumbs 颜色草稿，其余参数见 --help。
+"""
+from pathlib import Path
+from functools import lru_cache
+import sys,math,random,json,argparse
+import numpy as np
+from PIL import Image,ImageDraw
+sys.path.insert(0,'/Users/jiamulin/Desktop/程序programs/AI Oscar')
+import oscarkit
+from oscarkit.palette import from_lch,to_lab,oklab_to_srgb
+from oscarkit.checks import check_image,report
+import fungal_codex_art as F
+ROOT=Path(__file__).resolve().parents[1]; OUT=ROOT/'art/fungal_dropwell'; DES=OUT/'_design'; PRE=OUT/'_preview'
+W,H=480,540
+N={'bottom':[198,497],'foot':[108,497],'cache':[56,497],'sump':[410,497],'low':[108,368],'turn':[314,368],'mid':[314,286],'office':[423,286],'hinge':[230,286],'upper':[230,165],'rise':[130,165],'cap':[130,78],'lip':[65,78]}
+E=[('cache','foot','walk'),('foot','bottom','walk'),('bottom','sump','walk'),('foot','low','ladder'),('low','turn','platform'),('turn','mid','ladder'),('mid','office','walk'),('mid','hinge','platform'),('hinge','upper','ladder'),('upper','rise','platform'),('rise','cap','ladder'),('cap','lip','walk')]
+S={'back':(.42,.42),'main':(1,1),'front':(1.15,1.18)}
+def world():
+ return {'size':[W,H],'spawn':'bottom','nodes':N,'paths':[dict(a=a,b=b,kind=k,points=[N[a],N[b]]) for a,b,k in E], 'doors':[{'at':'lip','to':'fungal_bellworks','entry':'throat'},{'at':'office','to':'fungal_weighhouse','entry':'hatch'}],'layers':[{'name':n,'speed':v} for n,v in S.items()]}
+def line(d,pts,col,w=1): d.line([(round(x),round(y)) for x,y in pts],fill=col,width=w,joint='curve')
+def poly(d,pts,col): d.polygon([(round(x),round(y)) for x,y in pts],fill=col)
+def rect(d,x,y,r,b,c): d.rectangle((int(x),int(y),int(r),int(b)),fill=c)
+def design():
+ im=Image.new('RGB',(W,H),'#b1a7a4'); d=ImageDraw.Draw(im)
+ for x,y,w,h,c in [(20,0,32,530,'#544e59'),(419,0,60,530,'#544e59'),(28,495,440,45,'#53546c'),(251,0,109,445,'#796880'),(10,411,133,86,'#b85083'),(385,212,76,74,'#715f65'),(38,467,42,30,'#646871')]:rect(d,x,y,x+w,y+h,c)
+ for a,b,k in E:line(d,[N[a],N[b]],'#5b666e' if k!='ladder' else '#5c705d',10 if k!='ladder' else 5);line(d,[N[a],N[b]],'#ffdc82',2)
+ for n in ('office','lip','bottom'):x,y=N[n];d.ellipse((x-3,y-6,x+3,y),fill='#f6f2de')
+ im.save(DES/'布局.png');(OUT/'walk.json').write_text(json.dumps(world(),ensure_ascii=False,indent=2)+'\n')
+if __name__=='__main__' and '--design' in sys.argv: design();sys.exit()
+@lru_cache(None)
+def C(l,c,h):return tuple(int(z) for z in from_lch(l,c,h))
+def mix(a,b,t):
+ la,lb=to_lab(a),to_lab(b)
+ return tuple(int(v) for v in oklab_to_srgb((la+(lb-la)*t)[None])[0])
+def oval(d,x,y,w,h,c):d.ellipse((round(x-w),round(y-h),round(x+w),round(y+h)),fill=c)
+def thumbs():
+ for n,t in [('mid',-.10),('bright',.045)]:
+  im=Image.new('RGB',(480,270),C(.69+t,.044,293));d=ImageDraw.Draw(im)
+  poly(d,[(0,0),(230,0),(142,130),(48,222),(0,239)],C(.79+t,.052,38))
+  for x,w in [(25,15),(347,12),(426,24)]:rect(d,x,0,x+w,270,C(.58+t,.04,285))
+  rect(d,269,0,280,225,C(.31,.038,249));rect(d,329,0,337,225,C(.35,.041,216))
+  for x,y in [(267,-8),(264,111),(278,228)]:
+   poly(d,[(x-26,y),(x+64,y+15),(x+56,y+48),(x+7,y+43)],C(.48+t/2,.052,232))
+   poly(d,[(x-26,y),(x+47,y+3),(x+64,y+15),(x+11,y+16)],C(.59+t/2,.058,321))
+  for a,b,k in E:
+   aa,bb=N[a],N[b];line(d,[(aa[0],aa[1]-270),(bb[0],bb[1]-270)],C(.32,.042,233),9 if k!='ladder' else 5)
+  poly(d,[(0,225),(87,220),(144,226),(311,226),(449,223),(479,220),(479,270),(0,270)],C(.24,.042,240))
+  for x,y,r,tilt in [(54,155,59,2),(99,183,39,-12),(26,197,33,9),(391,207,18,-3)]:
+   poly(d,[(x-7,224),(x-6,y),(x+1,y-4),(x+8,226)],C(.31,.061,183))
+   poly(d,[(x-r,y+tilt),(x-r*.7,y-13),(x-r*.2,y-20),(x+r*.38,y-17),(x+r,y-tilt),(x+r*.3,y+8),(x-r*.3,y+9)],C(.62,.17,345))
+  frame=F.chen_idle();im.paste(frame,(170,172),frame);im.save(PRE/'thumbs'/f'thumb_{n}.png')
+if __name__=='__main__' and '--thumbs' in sys.argv:thumbs();sys.exit()
+from math import sin,cos,pi
+P=F.Palette('bright'); G=P.leaf; B=P.bark; M=P.petals
+I=[C(.17+.048*j,.032+.011*sin(j*.29),263-4.5*j) for j in range(13)]
+T=[C(.22+.049*j,.035+.02*sin(j*.3),290+5*j) for j in range(12)]
+V=[C(.30+.045*j,.025+.014*sin(.4*j),281+5.7*j) for j in range(12)]
+def blank(size):return Image.new('RGBA',size)
+def slopes(d,ps,col):line(d,ps,col,1)
+def curve(p0,p1,p2,p3,ns=21):
+ out=[]
+ for i in range(ns+1):
+  t=i/ns;s=1-t;out.append((s*s*s*p0[0]+3*s*s*t*p1[0]+3*s*t*t*p2[0]+t*t*t*p3[0],s*s*s*p0[1]+3*s*s*t*p1[1]+3*s*t*t*p2[1]+t*t*t*p3[1]))
+ return out
+def beam(d,a,b,w,pal=I):
+ x,y=a;u,v=b;le=math.hypot(u-x,v-y);nx=(v-y)/le*w/2;ny=(x-u)/le*w/2
+ if ny>0 or (ny==0 and nx>0):nx=-nx;ny=-ny
+ def side(k):return [(x+k*nx,y+k*ny),(u+k*nx,v+k*ny)]
+ poly(d,side(1)+side(-1)[::-1],pal[3]);poly(d,side(.75)+side(-.52)[::-1],pal[5]);poly(d,side(.92)+side(.57)[::-1],pal[7])
+def riv(d,x,y,s=2):
+ oval(d,x,y,s+1,s+1,I[2]);oval(d,x,y-1,s,s,I[5]);line(d,[(x-s+1,y-1),(x,y-2)],I[8])
+def cheek(d,x,y,r):
+ for rr,j in [(r,2),(r-2,5),(r-5,4),(r*.65,3),(r*.5,6),(r*.26,3)]:oval(d,x,y,rr,rr,I[j])
+ for a in (.4,2.49,4.6):
+  xx=x+cos(a)*r*.77;yy=y+sin(a)*r*.77;oval(d,xx,yy,2,2,I[3])
+def background():
+ h=384;im=blank((480,h));d=ImageDraw.Draw(im);rng=random.Random(9302)
+ y,x=np.mgrid[:h,:480]
+ v=np.clip((.52+.34*np.exp(-((x-146+.12*y)/163)**2)+.13*np.cos((y+x*.08)*.009)-.19*x/480+.034*np.sin(y*.035+x*.016)),0,1.1)
+ pal=[C(.40+j*.045,.031+.009*sin(j*.5),270+j*9) for j in range(12)]
+ a=np.ones((h,480,4),np.uint8)*255;a[:,:,:3]=np.array(pal)[np.clip((v*10).astype(int),0,11)];im=Image.fromarray(a);d=ImageDraw.Draw(im)
+ # Behind the shaft, several hollow bends in a faded, dismantled sorting lane.
+ for x0,y0,w,hh in [(15,36,87,147),(158,4,98,133),(362,13,116,177),(21,216,105,123),(237,169,111,173)]:
+  c=mix(V[7],pal[7],.57);edges=[(x0,y0+hh),(x0+2,y0+24),(x0+w*.27,y0+4),(x0+w*.72,y0),(x0+w-3,y0+14),(x0+w,y0+hh)]
+  poly(d,edges,c);edges=[(x0+7,y0+hh),(x0+8,y0+29),(x0+w*.29,y0+11),(x0+w*.72,y0+8),(x0+w-9,y0+17),(x0+w-7,y0+hh)]
+  poly(d,edges,mix(c,V[5],.57))
+  for j in range(3):
+   xx=x0+16+j*(w-28)/3;line(d,[(xx,y0+27),(xx-1,y0+hh-3)],mix(c,V[8],.22),3)
+  poly(d,[(x0+6,y0+hh-3),(x0+w-5,y0+hh-3),(x0+w+4,y0+hh+2),(x0+2,y0+hh+4)],c)
+ for x0,ww in [(0,30),(439,25)]:
+  rect(d,x0,0,x0+ww,h,V[5]);rect(d,x0+3,0,x0+ww-6,h,V[7])
+ for yy in (151,329):
+  for j in range(3):
+   pts=curve((-23,yy+2*j),(87,yy+61+j),(282,yy-18+j*10),(486,yy-26+j*8))
+   line(d,pts,mix(V[7],pal[8],.36),2 if j==1 else 1)
+ # Light falls through the broken left-hand chute. Stepped tonal panes preserve crisp pixels.
+ a=np.array(im);dst=np.array(C(.89,.057,66));slope=x*.87+y
+ lum=np.where((slope>81)&(slope<191),.23,np.where((slope>70)&(slope<223),.12,0))
+ a[:,:,:3]=(a[:,:,:3]*(1-lum[:,:,None])+dst*lum[:,:,None]).astype('uint8')
+ return Image.fromarray(a)
+def plate(d,x,y,w,h,p,seed):
+ r=random.Random(seed);p0=p[3];poly(d,[(x+3,y),(x+w-5,y+2),(x+w,y+6),(x+w-2,y+h-2),(x+4,y+h),(x,y+h-3),(x+1,y+9)],p0)
+ poly(d,[(x+3,y+1),(x+w-5,y+3),(x+w-4,y+7),(x+w*.39,y+5),(x+2,y+8)],p[6])
+ poly(d,[(x+4,y+9),(x+w*.72,y+7),(x+w*.66,y+h*.46),(x+w*.49,y+h*.54),(x+w*.47,y+h*.74),(x+3,y+h*.8)],p[4])
+ for i in range(max(2,round(w/11))):
+  a=x+r.randint(4,w-5);b=y+r.randint(7,h-4);ww=r.randint(2,9);line(d,[(a,b),(a+ww*.5,b-2),(a+ww,b-2)],p[5])
+ for a in (x+6,x+w-6):riv(d,a,y+8,1)
+def backing(d):
+ for x0,ww,off in [(-6,45,0),(443,43,21)]:
+  rect(d,x0,0,x0+ww,540,I[1])
+  for j in range(-1,9):
+   yy=j*75+off;plate(d,x0+1,yy,ww,71,I,940+j+off)
+  beam(d,(x0+ww-2,0),(x0+ww-2,540),6)
+ # A braced crosshead bolted into the right cheek supports the main chain wheel and steel scoops.
+ beam(d,(345,46),(478,9),14);beam(d,(370,49),(465,63),10);beam(d,(452,11),(402,48),6)
+ beam(d,(281,-5),(281,423),12);beam(d,(335,-5),(335,412),9)
+ for x in (282,335):
+  for y in range(63,415,32):
+   oval(d,x,y,3,6,I[2]);oval(d,x-1,y-2,1,2,I[6])
+ for x,y,r in [(307,38,37),(306,399,28)]:
+  cheek(d,x,y,r);beam(d,(x-32,y),(x+37,y),7);riv(d,x,y,3)
+def bucket(d,x,y,sc,angle,seed):
+ rng=random.Random(seed)
+ def cv(xs):
+  return [(x+sc*(a*cos(angle)-b*sin(angle)),y+sc*(a*sin(angle)+b*cos(angle))) for a,b in xs]
+ def shape(ps,c):poly(d,cv(ps),c)
+ def mark(ps,c,w=1):line(d,cv(ps),c,w)
+ shape([(-65,-19),(-44,-32),(6,-36),(52,-32),(65,-17),(56,-1),(-16,12)],I[5])
+ shape([(-57,-18),(-40,-25),(4,-29),(50,-26),(57,-18),(47,-11),(-23,-2)],I[1])
+ shape([(-64,-18),(-20,-8),(64,-17),(56,14),(41,31),(-11,40),(-35,29),(-49,1)],I[4])
+ shape([(-63,-17),(-44,-11),(-22,20),(-11,39),(-36,28),(-48,4)],T[5])
+ shape([(-44,-11),(-19,-6),(61,-15),(55,8),(37,17),(-14,27),(-23,19)],I[6])
+ shape([(-15,26),(38,15),(54,8),(49,16),(37,22),(-12,32)],I[5])
+ shape([(-64,-18),(-54,-18),(-26,-12),(-17,-11),(22,-14),(52,-18),(66,-18),(62,-13),(-19,-6),(-50,-12)],I[8])
+ # punched drain holes grow oval where the lower bowl bends
+ for q in range(2):
+  for i in range(6):
+   u=-14+i*10+q*3;v=1+q*9-i*1.0;k=.7+rng.random()*.5
+   shape([(u-1,v),(u+3,v-1),(u+3,v+4*k),(u+1,v+6*k),(u-1,v+4*k)],I[3])
+ for j in range(10):
+  xx=rng.randint(-23,49);yy=rng.randint(-4,17)-xx*.09
+  mark([(xx,yy),(xx+2,yy),(xx+3,yy-1)],T[6])
+ for a,b in [(-38,-11),(42,-11),(-11,31)]:
+  xx,yy=cv([(a,b)])[0];riv(d,xx,yy,1)
+def deck(d,x0,x1,y,support,seed):
+ rng=random.Random(seed);band=8
+ if support:
+  for a,b in support:beam(d,a,b,5)
+ poly(d,[(x0,y),(x1,y),(x1,y+6),(x1-5,y+8),(x0+6,y+10),(x0,y+7)],I[2])
+ poly(d,[(x0,y),(x1,y),(x1-2,y+3),(x0+1,y+3)],I[6])
+ x=x0+2
+ while x<x1-4:
+  le=rng.randint(15,39);u=min(x1-3,x+le);poly(d,[(x,y),(u,y),(u-1,y+2),(x+1,y+2)],I[rng.choice([6,7,8])]);x+=le+2
+ for x in range(x0+8,x1-4,23):
+  line(d,[(x,y+5),(x+8,y+5)],I[4])
+def ladder(d,x,y0,y1):
+ for u in (x-6,x+6):
+  rect(d,u-1,y0-2,u+1,y1,I[2]);line(d,[(u-1,y0-2),(u-1,y1-4)],I[6])
+ for yy in range(y0+5,y1-3,9):
+  line(d,[(x-6,yy),(x+5,yy)],I[4],3);line(d,[(x-4,yy-1),(x+4,yy-1)],I[7])
+def wallcap(im,x,y,rise,radius,lean,tilt,age,seed,h=0):
+ sprite,pad=F.mushroom(P,(0,h or max(25,round(radius*1.5)),radius,rise,lean,tilt,age),0,seed)
+ im.alpha_composite(sprite,(x-pad,y-sprite.height+1))
+def shelf(d,x,y,r,s,seed):
+ # A polypore is rooted directly into steel; gills converge at that contact.
+ rng=random.Random(seed);tilt=rng.uniform(-.10,.10)
+ p=[]
+ for i in range(21):
+  u=i/20;z=sin(u*pi*.99);p.append((x+s*r*u,y+r*(tilt*u-.19*z-.12*u)))
+ q=[(a,b-r*(.18+.055*sin(i*.45))*sin(i*pi/20)**.62) for i,(a,b) in enumerate(p)]
+ low=[(a,b+r*.16*sin(i*pi/20)) for i,(a,b) in enumerate(p)]
+ poly(d,p+low[::-1],M[3]);poly(d,q+p[::-1],M[6])
+ for i in range(3,20,2):
+  a,b=p[i];poly(d,[(x+s*r*.12,y),(a,b),(a+s*r*.035,b+.6),(x+s*r*.36,y-.03*r)],M[4])
+ for i in range(2):
+  lo=3+i*5;hi=lo+rng.randint(3,7);poly(d,q[lo:hi+1]+[(a,b+2+i) for a,b in q[lo:hi+1]][::-1],M[8-i])
+ line(d,p[6:15],M[7])
+def portals(d):
+ for x,y,w,h in [(16,78,66,58),(387,286,78,77)]:
+  facing=1 if x<50 else -1
+  beam(d,(x-5 if facing==1 else x+w+8,y+16),(x+w-3 if facing==1 else x+3,y+2),6)
+  poly(d,[(x-2,y),(x,y-h+13),(x+13,y-h),(x+w-9,y-h),(x+w,y-h+8),(x+w-2,y)],I[3])
+  poly(d,[(x+5,y),(x+6,y-h+16),(x+15,y-h+7),(x+w-10,y-h+6),(x+w-7,y-h+11),(x+w-7,y)],I[7])
+  poly(d,[(x+11,y),(x+11,y-h+19),(x+19,y-h+13),(x+w-15,y-h+12),(x+w-12,y-h+16),(x+w-12,y)],I[1])
+  poly(d,[(x+12,y-2),(x+12,y-h+20),(x+21,y-h+13),(x+23,y-h+13),(x+21,y-3)],T[5])
+  for j in range(2):line(d,[(x+19,y-h+18+4*j),(x+w-14,y-h+18+4*j)],I[4])
+  rect(d,x+w-16,y-29,x+w-12,y-21,T[5]);oval(d,x+w-15,y-27,1,1,T[8])
+def front():
+ im=blank((480,589));d=ImageDraw.Draw(im)
+ for side,y in [(0,99),(0,452),(479,226),(479,503)]:
+  s=1 if side==0 else -1;ss=2 if y>400 else 1
+  ps=[(side,y-33),(side+3*s,y-22),(side+9*s,y-16),(side+13*s,y-5),(side+9*s,y+1),(side+12*s,y+8),(side+4*s,y+19),(side,y+33)]
+  poly(d,ps,G[1]);shelf(d,side,y+2,17*ss,s,y)
+ for x,s,y in [(0,1,25),(479,-1,100),(0,1,325)]:
+  for j in range(3):
+   pts=curve((x,y-5*j),(x+s*(27-2*j),y+72),(x+s*(15-2*j),y+54),(x+s*(4-2*j),y+102+j*4));line(d,pts,G[2 if j==1 else 1],3-j)
+ return im
+def floor(d):
+ rng=random.Random(761)
+ poly(d,[(0,489),(24,483),(47,489),(66,485),(85,492),(128,495),(168,496),(270,495),(333,497),(405,494),(453,488),(479,483),(479,540),(0,540)],G[1])
+ poly(d,[(0,492),(43,488),(89,494),(144,496),(216,496),(304,495),(371,495),(446,492),(479,486),(479,500),(430,504),(340,508),(258,506),(134,510),(53,502),(0,507)],G[4])
+ poly(d,[(23,497),(81,494),(120,496),(171,497),(258,496),(342,497),(374,495),(391,497),(322,500),(246,499),(152,502),(99,499)],G[7])
+ for j in range(42):
+  x=rng.randrange(480);y=rng.randrange(505,541);ww=rng.randrange(5,36);hh=rng.randrange(2,8)
+  poly(d,[(x,y),(x+ww*.21,y-hh*.5),(x+ww*.75,y-hh),(x+ww,y-1),(x+ww*.6,y+hh*.32),(x+ww*.2,y+hh*.3)],G[rng.choice((1,2,2,3))])
+def gear_floor(d):
+ # A jammed sorting grate and the little punch-card tin, both lodged in the sump floor.
+ poly(d,[(376,495),(388,477),(421,470),(452,475),(460,492),(425,498)],I[4])
+ poly(d,[(381,491),(390,479),(422,473),(447,476),(428,485)],I[6])
+ for n in range(6):
+  u=393+6*n;y=479-n*.72;line(d,[(u,y),(u-4,y+5)],I[2],2)
+ plate(d,36,470,44,24,I,434)
+ poly(d,[(39,471),(44,462),(64,460),(78,466),(78,472)],T[4])
+ rect(d,49,469,66,483,I[2]);poly(d,[(51,471),(62,470),(65,474),(62,480),(52,479)],T[8]);line(d,[(54,476),(60,475)],T[4])
+def main():
+ im=blank((W,H));d=ImageDraw.Draw(im);backing(d)
+ for x,y,sc,rot,seed in [(295,116,.88,-.08,11),(308,247,.79,.1,19),(294,361,1.0,-.14,23)]:
+  bucket(d,x,y,sc,rot,seed)
+ portals(d)
+ for x0,x1,y,sup in [(12,141,78,[((33,106),(99,80))]),(113,240,165,[((228,204),(163,169))]),(215,466,286,[((452,340),(360,290)),((336,310),(288,288))]),(42,329,368,[((41,411),(132,371)),((280,403),(313,371))])]:
+  deck(d,x0,x1,y,sup,x0)
+ for a,b,k in E:
+  if k=='ladder':x=N[a][0];yy=sorted((N[a][1],N[b][1]));ladder(d,x,*yy)
+ floor(d);gear_floor(d)
+ for x,y,rise,r,lean,tilt,age,seed,h in [(54,496,21,57,-1,-6,2,571,94),(89,495,14,33,7,3,1,27,54),(15,495,16,35,-6,5,1,78,64),(410,496,8,19,-6,-3,3,990,37),(373,495,5,13,4,1,0,544,22),(22,496,5,10,3,-2,0,28,18)]:
+  wallcap(im,x,y,rise,r,lean,tilt,age,seed,h)
+ for x,y,r,s,seed in [(32,128,26,1,13),(35,132,15,1,35),(282,201,35,-1,40),(282,212,19,-1,23),(335,315,27,1,4),(335,322,19,1,11),(32,392,42,1,15),(32,400,24,1,19),(451,410,37,-1,344),(451,414,24,-1,345)]:shelf(d,x,y,r,s,seed)
+ return im
+VIEWS={'bottom':((0,270),(198,497)),'middle':((0,135),(375,286)),'top':((0,0),(164,165))}
+def frames():
+ layers={'back':background(),'main':main(),'front':front()}
+ for k,im in layers.items():im.save(OUT/(k+'.png'))
+ out={}
+ for n,((x,y),(ax,ay)) in VIEWS.items():
+  im=blank((480,270))
+  for k,(sx,sy) in S.items():
+   if k=='front':im.alpha_composite(F.chen_idle(),(ax-x-28,ay-y-56))
+   u=round(x*sx);v=round(y*sy);im.alpha_composite(layers[k].crop((u,v,u+480,v+270)))
+  out[n]=im
+ return out
+def checks():
+ from snowfield_art import components
+ for n in ('main','front'):
+  im=Image.open(OUT/(n+'.png'));mask=np.array(im)[:,:,3]>0;lab,count=components(mask,False);permit=set(np.unique(np.concatenate([lab[0],lab[-1],lab[:,0],lab[:,-1]])));isolated=[i for i in range(1,count+1) if i not in permit];print(n,'悬空',[(int((lab==i).sum()),int(np.nonzero(lab==i)[1].min()),int(np.nonzero(lab==i)[0].min())) for i in isolated]);assert not isolated
+def publish(label):
+ fs=frames()
+ for n,im in fs.items():
+  if label=='final':
+   im.save(PRE/(('final' if n=='bottom' else 'final_'+n)+'.png'))
+   if n=='bottom':im.resize((1920,1080),Image.Resampling.NEAREST).save(PRE/'final_1920.png')
+  else:im.resize((1920,1080),Image.Resampling.NEAREST).save(PRE/'selfcheck'/f'{label}_{n}.png')
+ if label=='final':
+  m=Image.new('RGBA',(W,H),V[7]);m.alpha_composite(Image.open(OUT/'main.png'));pd=ImageDraw.Draw(m)
+  for a,b,k in E:line(pd,[N[a],N[b]],(247,213,129) if k!='ladder' else (252,240,181),2)
+  for a in ('bottom','lip','office'):x,y=N[a];oval(pd,x,y,4,4,(244,154,97))
+  m.resize((360,405),Image.Resampling.NEAREST).save(PRE/'路线.png')
+if __name__=='__main__':
+ ap=argparse.ArgumentParser();ap.add_argument('--stage',default='final');ap.add_argument('--check',action='store_true');args=ap.parse_args()
+ if args.check:checks()
+ else:publish(args.stage)

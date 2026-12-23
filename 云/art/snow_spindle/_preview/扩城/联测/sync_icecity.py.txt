@@ -1,0 +1,76 @@
+"""Stage the exact current sources/assets into a disposable Godot project, then plan real key tests."""
+from pathlib import Path
+from math import hypot
+from shutil import copy2
+from hashlib import sha256
+import json
+T=Path('/private/tmp/cloud_icecity_dec7');dst=T/'headless_project'
+src=Path('/Users/jiamulin/Desktop/程序programs/小游戏/The Cloud/云')
+areas=['snow_'+n for n in 'spindle quarters solarium stair orefold deepvein fan heat power waste'.split()]
+books={a:json.loads((src/'art'/a/'walk.json').read_text())for a in areas}
+def copy(rel):
+ f=src/rel;t=dst/rel;t.parent.mkdir(parents=True,exist_ok=True);copy2(f,t)
+for a in areas+['fungal_bellworks']:
+ copy(Path('scripts')/(a+'_test.gd'));copy(Path('scenes')/(a+'_test.tscn'));copy(Path('art')/a/'walk.json')
+ for f in (src/'art'/a).glob('*.png'):copy(f.relative_to(src))
+for rel in ('fonts/PixelFont_ui.ttf','icon.svg','art/characters/chen/chen_oscar.png','tools/gt_headless.sh'):copy(rel)
+project=(src/'project.godot').read_text().replace('res://scenes/main.tscn','res://scenes/snow_spindle_test.tscn')
+(dst/'project.godot').write_text(project)
+for name in ('qa_suite.gd','qa_inputs.gd'):
+ if (T/name).exists():copy2(T/name,dst/name)
+def norm(p):
+ h=hypot(*p)
+ return [x/h for x in p] if h else [0.,0.]
+def vector(p,q):return norm([q[0]-p[0],q[1]-p[1]])
+def dot(a,b):return a[0]*b[0]+a[1]*b[1]
+def real_direction(t,b,at):
+ dirs=[(1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)]
+ out=[]
+ for unit in dirs:
+  d=norm(unit);best=.23;selected=None
+  for e in b['paths']:
+   if at not in (e['a'],e['b']):continue
+   rev=at==e['b']
+   if e.get('oneway')and rev:continue
+   pts=e.get('points',[]).copy()
+   if not pts or pts[0]!=b['nodes'][e['a']]:pts.insert(0,b['nodes'][e['a']])
+   if pts[-1]!=b['nodes'][e['b']]:pts.append(b['nodes'][e['b']])
+   if rev:pts.reverse()
+   direct=dot(d,vector(pts[0],pts[-1]));tan=dot(d,vector(pts[0],pts[1]));sc=max(direct,tan*.96)
+   if sc>best:
+    best=sc;axis=tan if abs(direct)<.15 else direct;selected=(e,axis,sum(hypot(v[0]-u[0],v[1]-u[1])for u,v in zip(pts,pts[1:])))
+  if selected and selected[0]is t and selected[1]>.14:
+   out.append((selected[1]+.017*(0 in unit),unit,selected[2]))
+ if not out:return
+ score,d,l=max(out);return dict(start=at,to=t['b'] if at==t['a']else t['a'],keys=d,length=round(l,2),kind=t.get('kind','walk'))
+plans={};doors={};msgs=[]
+# Every physical polyline must be reachable by actual directional selection in at least one direction.
+for a,b in books.items():
+ allmoves=[];allopts=[]
+ for e in b['paths']:
+  opts=[real_direction(e,b,e['a'])]
+  if not e.get('oneway'):opts.append(real_direction(e,b,e['b']))
+  opts=[o for o in opts if o];allopts+=opts
+  if not opts:msgs.append(f'UNSELECTABLE {a} {e["a"]}->{e["b"]}');continue
+  allmoves.append(opts[0])
+  if e.get('kind')=='lift' and len(opts)>1:allmoves+=opts[1:]
+ plans[a]=allmoves;ds=[]
+ for d in b['doors']:
+  options=sorted([o for o in allopts if o['to']==d['at']],key=lambda o:o['length'])
+  if not options:msgs.append(f'NO_WALK_APPROACH {a}:{d["at"]}')
+  partner=next((k for k in books.get(d['to'],{}).get('doors',[])if k['at']==d['entry']and k['to']==a and k['entry']==d['at']),None)
+  ds.append(dict(**d,approach=options[0] if options else {},reciprocal=bool(partner)))
+ doors[a]=ds
+min_doors=dict(zip(areas,[27,9,5,12,19,2,2,2,4,3]))
+for a in areas:
+ if len(doors[a])<min_doors[a]:msgs.append(f'MISSING_DOORS {a} {len(doors[a])} < {min_doors[a]}')
+ print(a,'paths',len(books[a]['paths']),'key walks',len(plans[a]),'doors',len(doors[a]))
+expected_oneway={('snow_spindle','adit'),('snow_spindle','wash'),('snow_spindle','canteen'),('snow_waste','vent'),('snow_waste','can')}
+for a,ds in doors.items():
+ for d in ds:
+  if not d['reciprocal'] and (a,d['at']) not in expected_oneway:msgs.append(f'UNEXPECTED_MISSING_RETURN {a}:{d["at"]}->{d["to"]}:{d["entry"]}')
+plan=dict(areas=areas,doors=doors,walks=plans,preflight=msgs)
+(dst/'qa_plan.json').write_text(json.dumps(plan,ensure_ascii=False,indent=1))
+files=sorted([p for a in areas+['fungal_bellworks']for p in (dst/'art'/a).glob('*.png')]+[dst/'art'/a/'walk.json' for a in areas]+[dst/'scenes'/(a+'_test.tscn')for a in areas]+[dst/'scripts'/(a+'_test.gd')for a in areas])
+(T/'staged_manifest.sha256').write_text('\n'.join(sha256(f.read_bytes()).hexdigest()+'  '+str(f.relative_to(dst))for f in files)+'\n')
+print('PREFLIGHT',msgs,'STAGED',dst)

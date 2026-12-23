@@ -1,0 +1,47 @@
+from PIL import Image,ImageDraw,ImageFont
+import numpy as np,json
+from pathlib import Path
+from collections import defaultdict
+src=Path.cwd(); ev=src/'art/fungal_bellworks/_preview/质感精修/运行验证'
+rows=[json.loads(l.split(' ',1)[1]) for l in (ev/'tour.txt').read_text().splitlines() if l.startswith('FRAME_TRACE ')]
+assert rows
+load={};counts=defaultdict(list); layershare=defaultdict(list); atlas=Image.open(src/'art/characters/chen/chen_oscar.png').convert('RGBA');saved={}
+selected=[('菌林离开左边界','fungal_bellworks','root→ditch',64),('镇中走近秤房','fungal_bellworks','bunk→weigh',80),('抵达钟脚','fungal_bellworks','throat→foot',64),('钟身折阶','fungal_bellworks','foot→landing',80),('宿舍上铺','fungal_raftloft','ladder→top',16),('秤房平台','fungal_weighhouse','ladder→scale',48),('竖井鹅颈梯','fungal_dropwell','turn→mid',32),('登钟顶','fungal_bellworks','upper→rim',48)]
+for t in rows:
+ area=t['area'];book=load.get((area,'walk'))
+ if book is None:
+  book=json.loads((src/'art'/area/'walk.json').read_text());load[(area,'walk')]=book
+  for l in book['layers']:load[(area,l['name'])]=Image.open(src/'art'/area/(l['name']+'.png')).convert('RGBA')
+ vis=Image.new('RGBA',(480,270)); imgs={}
+ for l in book['layers']:
+  k=l['name'];x,y=[round(-v) for v in t['layers'][k]];imgs[k]=load[(area,k)].crop((x,y,x+480,y+270))
+  if k!='front':vis.alpha_composite(imgs[k])
+ x,y,w,h=t['chen_atlas'];sp=atlas.crop((x,y,x+w,y+h))
+ if t['chen_flip_h']:sp=sp.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+ player=Image.new('RGBA',(480,270));player.alpha_composite(sp,tuple(round(v+b) for v,b in zip(t['chen'],t['chen_offset'])))
+ pa=np.asarray(player.getchannel('A'))>0; front=np.asarray(imgs['front'].getchannel('A'))>0
+ assert pa.any()
+ hidden=np.sum(pa&front)/pa.sum();counts[area].append((float(hidden),t['frame_total'],t['leg']))
+ # Each visible layer contributes only from native photos whose nearer layers are transparent at that pixel.
+ opaque=np.zeros(pa.shape,bool);share={}
+ for k in reversed(list(imgs)):
+  a=np.asarray(imgs[k].getchannel('A'))>0;share[k]=int(np.sum(a&~opaque));opaque|=a
+ assert opaque.all(),(area,t['leg'],t['frame_total']);layershare[area].append(share)
+ vis.alpha_composite(player);vis.alpha_composite(imgs['front'])
+ for label,a,leg,i in selected:
+  if (a,leg,i)==(area,t['leg'],t['frame_in_leg']) and label not in saved:saved[label]=(vis,t)
+assert len(saved)==len(selected),(len(saved),list(saved))
+out={}
+for a,s in counts.items():
+ largest=max(s);out[a]=dict(frames=len(s),most_occluded_actor_pct=round(100*largest[0],2),worst_leg=largest[2],worst_sample=largest[1],frames_with_foreground_pixels=sum(v['front']>0 for v in layershare[a]),frames_with_visible_mid_or_far=sum((v.get('mid',0)>0 or v.get('far',0)>0) for v in layershare[a]),median_visible_native_pixels_per_layer={k:round(np.median([v[k] for v in layershare[a]])) for k in layershare[a][0]})
+sheet=Image.new('RGB',(980,1180),'#27272d');d=ImageDraw.Draw(sheet)
+try:font=ImageFont.truetype('/System/Library/Fonts/Hiragino Sans GB.ttc',15)
+except OSError:font=ImageFont.load_default()
+for j,(label,a,leg,i) in enumerate(selected):
+ im,t=saved[label];x=(j%2)*490+5;y=(j//2)*295+2
+ d.text((x,y),label+'  '+str(t['o']),fill='#e6dbd0',font=font)
+ sheet.paste(im.convert('RGB'),(x,y+21))
+sheet.save(ev/'按键途中的八个机位.png')
+(ev/'途中遮挡与层贡献.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n')
+print(json.dumps(out,ensure_ascii=False))
+

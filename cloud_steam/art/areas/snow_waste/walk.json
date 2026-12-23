@@ -1,0 +1,279 @@
+{
+  "size": [
+    720,
+    350
+  ],
+  "spawn": "power",
+  "nodes": {
+    "power": [
+      55,
+      211
+    ],
+    "intake": [
+      157,
+      211
+    ],
+    "chute": [
+      206,
+      269
+    ],
+    "bridge": [
+      267,
+      239
+    ],
+    "press": [
+      345,
+      239
+    ],
+    "fork": [
+      476,
+      257
+    ],
+    "upper": [
+      556,
+      190
+    ],
+    "rise": [
+      556,
+      132
+    ],
+    "vent": [
+      634,
+      132
+    ],
+    "pit": [
+      545,
+      297
+    ],
+    "can": [
+      627,
+      297
+    ]
+  },
+  "paths": [
+    {
+      "a": "power",
+      "b": "intake",
+      "kind": "walk",
+      "points": [
+        [
+          55,
+          211
+        ],
+        [
+          157,
+          211
+        ]
+      ]
+    },
+    {
+      "a": "intake",
+      "b": "chute",
+      "kind": "stairs",
+      "points": [
+        [
+          157,
+          211
+        ],
+        [
+          164,
+          214
+        ],
+        [
+          199,
+          266
+        ],
+        [
+          206,
+          269
+        ]
+      ]
+    },
+    {
+      "a": "chute",
+      "b": "bridge",
+      "kind": "stairs",
+      "points": [
+        [
+          206,
+          269
+        ],
+        [
+          232,
+          269
+        ],
+        [
+          267,
+          239
+        ]
+      ]
+    },
+    {
+      "a": "bridge",
+      "b": "press",
+      "kind": "platform",
+      "points": [
+        [
+          267,
+          239
+        ],
+        [
+          345,
+          239
+        ]
+      ]
+    },
+    {
+      "a": "press",
+      "b": "fork",
+      "kind": "walk",
+      "points": [
+        [
+          345,
+          239
+        ],
+        [
+          415,
+          239
+        ],
+        [
+          476,
+          257
+        ]
+      ]
+    },
+    {
+      "a": "fork",
+      "b": "upper",
+      "kind": "stairs",
+      "points": [
+        [
+          476,
+          257
+        ],
+        [
+          492,
+          254
+        ],
+        [
+          550,
+          192
+        ],
+        [
+          556,
+          190
+        ]
+      ]
+    },
+    {
+      "a": "upper",
+      "b": "rise",
+      "kind": "ladder",
+      "points": [
+        [
+          556,
+          190
+        ],
+        [
+          556,
+          132
+        ]
+      ]
+    },
+    {
+      "a": "rise",
+      "b": "vent",
+      "kind": "platform",
+      "points": [
+        [
+          556,
+          132
+        ],
+        [
+          634,
+          132
+        ]
+      ]
+    },
+    {
+      "a": "fork",
+      "b": "pit",
+      "kind": "stairs",
+      "points": [
+        [
+          476,
+          257
+        ],
+        [
+          488,
+          258
+        ],
+        [
+          532,
+          296
+        ],
+        [
+          545,
+          297
+        ]
+      ]
+    },
+    {
+      "a": "pit",
+      "b": "can",
+      "kind": "walk",
+      "points": [
+        [
+          545,
+          297
+        ],
+        [
+          627,
+          297
+        ]
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "at": "power",
+      "to": "snow_power",
+      "entry": "waste"
+    },
+    {
+      "at": "vent",
+      "to": "snow_spindle",
+      "entry": "launch",
+      "oneway": true
+    },
+    {
+      "at": "can",
+      "to": "fungal_bellworks",
+      "entry": "start",
+      "oneway": true
+    }
+  ],
+  "layers": [
+    {
+      "name": "back",
+      "speed": [
+        0.35,
+        0.35
+      ]
+    },
+    {
+      "name": "main",
+      "speed": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "front",
+      "speed": [
+        1.18,
+        1.18
+      ]
+    }
+  ]
+}

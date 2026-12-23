@@ -1,0 +1,29 @@
+main: 1 个实体连通组；固定建筑接边，独立叶轮按旋轴锚固、护桥与主层支座交叠。
+front: 3 个实体连通组；固定建筑接边，独立叶轮按旋轴锚固、护桥与主层支座交叠。
+/Users/jiamulin/Desktop/程序programs/小游戏/The Cloud/云/art/snow_waste/_preview/final_entry.png
+  WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.141  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions         0.236  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.001  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 4 WARN, 8 OK
+
+entry R1 原生变化像素 2917
+entry R2 原生变化像素 7848
+/Users/jiamulin/Desktop/程序programs/小游戏/The Cloud/云/art/snow_waste/_preview/final_press.png
+  WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.141  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions         0.234  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.001  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 4 WARN, 8 OK
+
+press R1 原生变化像素 3470
+press R2 原生变化像素 11186
+/Users/jiamulin/Desktop/程序programs/小游戏/The Cloud/云/art/snow_waste/_preview/final_can.png
+  WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.141  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions         0.211  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  -> 0 FAIL, 3 WARN, 9 OK
+
+can R1 原生变化像素 2028
+can R2 原生变化像素 8332
+小奥斯卡的室内参考区间与跨场景剖面不同；明暗阶、晨的红衣和局部机器细节带来的警告逐项保留。

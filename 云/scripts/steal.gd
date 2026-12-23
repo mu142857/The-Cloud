@@ -817,7 +817,8 @@ func _draw_portrait() -> void:
 func _draw_bag() -> void:
 	var bag: Texture2D = _tex.get("bag_inside")
 	if bag != null:
-		draw_texture_rect(bag, Rect2(AREA.position.x, AREA.end.y, AREA.size.x, -AREA.size.y), false)   # 负高 = 上下翻：开口那边（暗）在下面
+		# 负高 = 原地上下翻（开口那边、暗的在下面）。位置照样填左上角：12-23 前填的是 end.y，整张包画到了屏幕外，皮带挡板看不见但会弹开钩子
+		draw_texture_rect(bag, Rect2(AREA.position, Vector2(AREA.size.x, -AREA.size.y)), false)
 	else:
 		draw_rect(AREA, Color("#271d24"))
 		for rr in DIVIDERS:

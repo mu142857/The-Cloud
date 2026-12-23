@@ -1,0 +1,15 @@
+逐轮以 1920×1080 的无损 PNG 核对 MD5，按原生 480×270 的 RGBA 坐标计不同像素。
+r1_before.png  b28871afe2350dea38f7af7ea446cdce
+r1_after.png   974ecdf7ddb8d8a952ca65e81de6503f
+本轮不同像素 84800
+r2_before.png  974ecdf7ddb8d8a952ca65e81de6503f
+r2_after.png   f6d6e033d831f5a93cbed3f810f6c372
+本轮不同像素 52998
+r3_before.png  f6d6e033d831f5a93cbed3f810f6c372
+r3_after.png   4ce3aeefe766fc2db143176f45c6c2bf
+本轮不同像素 31751
+r4_before.png  4ce3aeefe766fc2db143176f45c6c2bf
+r4_after.png   11a248b556267154fdce9e48cdadbbcb
+本轮不同像素 27925
+final_1920.png 11a248b556267154fdce9e48cdadbbcb
+上一轮改后与下一轮改前逐字节相同。正式 4 倍图与第 4 轮改后图逐像素一致，且为正式原生图的最近邻 4 倍。

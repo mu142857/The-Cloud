@@ -1,0 +1,462 @@
+"""《云》真菌星 · 浮桶宿舍。花潮的品红伞沿、墨绿湿柄与弯曲桶腹。光从左上裂口进来。
+原生 480×270，背景为菌沼晨光与后窗树影，主层为货桶住宅与行走面，前景为断开的外桶箍与水草。
+指定 AI Oscar Python -B tools/fungal_raftloft_art.py --design / --thumbs / --preview。自选很亮，理由见 thumbs/选稿.md。
+"""
+from pathlib import Path
+from PIL import Image,ImageDraw
+import argparse,sys,math,random,json
+import numpy as np
+sys.path.insert(0,'/Users/jiamulin/Desktop/程序programs/AI Oscar')
+import oscarkit
+from oscarkit.palette import oklab_to_srgb
+R=Path(__file__).resolve().parents[1]; A=R/'art/fungal_raftloft'; P=A/'_preview'; D=A/'_design'; C=P/'selfcheck'
+W,H=480,270
+nodes=dict(sill=(76,212),beam=(156,212),ladder=(209,212),stove=(377,212),top=(209,141),letters=(259,141))
+def edge(a,b,k):return dict(a=a,b=b,kind=k,points=[nodes[a],nodes[b]])
+paths=[edge('sill','beam','walk'),edge('beam','ladder','walk'),edge('ladder','stove','walk'),edge('ladder','top','ladder'),edge('top','letters','platform')]
+def pal(l,c,h):
+ a=math.radians(h);return tuple(map(int,oklab_to_srgb(np.array([[l,c*math.cos(a),c*math.sin(a)]]))[0]))
+def save(i,f):f.parent.mkdir(parents=True,exist_ok=True);i.save(f)
+def setup():
+ for f in (A,D,P,C,P/'thumbs'):f.mkdir(parents=True,exist_ok=True)
+ for f in (D,P): (f/'.gdignore').touch()
+def data():
+ (A/'walk.json').write_text(json.dumps(dict(size=[W,H],spawn='sill',nodes=nodes,paths=paths,doors=[dict(at='sill',to='fungal_bellworks',entry='bunk')],layers=[dict(name=n,speed=s) for n,s in [('back',[.32,.32]),('main',[1,1]),('front',[1.24,1.24])]]),indent=2)+'\n')
+def shell(x0=38,y0=39,x1=436,y1=214):
+ return [(x0,y1-34),(x0+3,y0+61),(x0+17,y0+34),(x0+42,y0+14),(x0+84,y0+5),(x0+153,y0),(x0+263,y0+3),(x1-54,y0+18),(x1-24,y0+37),(x1-7,y0+66),(x1,y1-37),(x1-7,y1-16),(x1-34,y1),(x0+35,y1),(x0+11,y1-11)]
+def layout():
+ i=Image.new('RGB',(W,H),'#eddecf'); d=ImageDraw.Draw(i);d.polygon(shell(),fill='#787080');d.rectangle((100,207,409,222),fill='#3d5655');d.polygon([(172,105),(297,106),(308,123),(296,185),(184,201)],fill='#b28885');d.polygon([(46,108),(91,99),(98,135),(47,144)],fill='#935f79');d.ellipse((355,178,386,201),fill='#417965')
+ for e in paths:d.line(e['points'],fill='#ffe592',width=3)
+ for x,y in nodes.values():d.ellipse((x-3,y-3,x+3,y+3),fill='#fff4cc')
+ save(i,D/'布局.png');data()
+def color_draft(bright):
+ i=Image.new('RGB',(W,H),pal(.83 if bright else .66,.039,344));d=ImageDraw.Draw(i)
+ for x,y,sz in [(11,84,53),(114,94,40),(404,68,52),(473,126,56)]:
+  d.polygon([(x-3,y),(x+8,y-1),(x+5,238),(x-9,238)],fill=pal(.50,.041,172));d.ellipse((x-sz,y-23,x+sz,y+8),fill=pal(.62,.10,348))
+ d.polygon(shell(),fill=pal(.39,.042,201));d.polygon(shell(50,53,425,209),fill=pal(.59 if bright else .45,.041,337))
+ d.polygon([(101,75),(150,61),(219,208),(141,208)],fill=pal(.70 if bright else .56,.048,21))
+ d.ellipse((330,83,386,122),fill=pal(.83,.035,354));d.polygon([(116,91),(131,93),(135,150),(117,147),(111,152)],fill=pal(.34,.038,185))
+ for y in [133,184]:
+  d.polygon([(169,y-12),(194,y-5),(260,y+2),(295,y-13),(298,y-7),(267,y+8),(203,y+3),(171,y-4)],fill=pal(.64,.082,350))
+ for x in (170,296):d.rectangle((x,109,x+5,208),fill=pal(.31,.032,188))
+ d.rectangle((57,211,415,224),fill=pal(.31,.046,165));d.polygon([(0,245),(70,220),(162,224),(269,232),(321,219),(404,220),(480,206),(480,270),(0,270)],fill=pal(.38,.05,174))
+ return i
+if __name__=='__main__':
+ setup()
+ if '--design' in sys.argv:layout();sys.exit()
+ if '--thumbs' in sys.argv:
+  for n,b in [('mid',False),('bright',True)]:save(color_draft(b),P/'thumbs'/('thumb_'+n+'.png'))
+  sys.exit()
+
+
+import fungal_codex_art as F
+FP=F.Palette('bright')
+leaf,berry=FP.leaf,FP.petals
+def ramp(values,c,h,turn):
+ return [pal(l,c*(.65+.35*math.sin(l*math.pi)),h+turn*k/(len(values)-1)) for k,l in enumerate(values)]
+iron=ramp([.22,.30,.38,.46,.54,.62,.70,.79],.040,248,-70)
+wood=ramp([.24,.30,.38,.46,.54,.61,.69,.77],.045,291,90)
+linen=ramp([.39,.47,.55,.62,.69,.75,.82,.88],.042,323,67)
+copper=ramp([.35,.43,.50,.57,.63,.71,.79],.074,335,73)
+def xy(pts):return [(round(x),round(y)) for x,y in pts]
+def poly(d,pts,c):d.polygon(xy(pts),fill=c)
+def ln(d,pts,c,w=1):d.line(xy(pts),fill=c,width=w)
+def curve(a,b,c,f,steps=32):
+ pts=[]
+ for j in range(steps+1):
+  t=j/steps;s=1-t;pts.append(tuple(s**3*a[k]+3*s*s*t*b[k]+3*s*t*t*c[k]+t**3*f[k] for k in [0,1]))
+ return pts
+def fungus(im,x,y,h,r,tilt,seed,fog):
+ a,ax=F.mushroom(FP,(0,h,r,max(3,int(r*.58)),int(tilt*.8),tilt,1),fog,seed,small=h<32)
+ im.alpha_composite(a,(round(x-ax),round(y-a.height+1)))
+def terrain(d,top,c):
+ poly(d,top+[(W,H),(0,H)],c)
+def outside():
+ a=F.heavens(FP).convert('RGBA');d=ImageDraw.Draw(a)
+ for j,(h,c) in enumerate([(145,6),(163,5),(188,4)]):
+  top=[(x,h+6*math.sin(x*.019+j)+3*math.sin(x*.073)) for x in range(-1,486,3)]
+  terrain(d,top,F.mix(leaf[c],FP.air,.57-j*.09))
+  for k in range(8):
+   x=(23+81*k+j*37)%505;ht=18+(k*13%29);fungus(a,x,h+2,ht,int(ht*.46),k%4-1,k+31*j,.64-j*.10)
+ for x,y,h,r,t,seed,f in [(15,204,137,48,-6,9,.18),(447,193,93,46,6,18,.23),(337,168,69,26,-2,122,.40)]:
+  fungus(a,x,y,h,r,t,seed,f)
+ terrain(d,[(x,223+3*math.sin(x/23)+4*math.cos(x/43)) for x in range(-1,485,3)],leaf[3])
+ for x,h in [(3,19),(18,31),(463,16),(475,26)]:
+  F.thicket(a,FP,x,245,42,h,44+x,.09)
+ return a
+def bellshape(d,x,y,ww,hh,colors):
+ pts=curve((x,y+hh*.3),(x+ww*.15,y-hh*.05),(x+ww*.86,y-hh*.08),(x+ww,y+hh*.24))
+ poly(d,pts+curve((x+ww,y+hh*.24),(x+ww*.97,y+hh*.88),(x+ww*.69,y+hh),(x+ww*.36,y+hh))+
+      [(x+ww*.16,y+hh*.83)],colors[2])
+ ln(d,pts,colors[5],2)
+def apron(d):
+ ln(d,[(99,90),(104,95),(112,90)],iron[1],2);ln(d,[(125,91),(129,94),(135,88)],iron[2],2)
+ poly(d,[(102,93),(107,94),(111,102),(119,103),(124,94),(128,93),(125,110),(132,131),(137,157),(127,155),(122,160),(115,155),(105,158),(101,153),(96,155),(101,125),(105,111)],leaf[3])
+ poly(d,[(107,105),(116,109),(111,139),(108,154),(102,155)],leaf[5]);poly(d,[(119,111),(121,134),(129,154),(119,153),(115,136)],leaf[2]);poly(d,[(109,124),(124,122),(123,132),(115,135),(108,130)],leaf[4]);ln(d,[(109,124),(123,123)],leaf[6])
+def bed(d):
+ for x,y0 in [(167,103),(298,107)]:
+  poly(d,[(x,y0),(x+5,y0-2),(x+7,208),(x+1,211)],wood[2]);ln(d,[(x+1,y0),(x+2,204)],wood[5],2)
+  d.rectangle((x-1,201,x+8,211),iron[2]);ln(d,[(x,201),(x+7,201)],iron[5])
+ for idx,(y,sag) in enumerate([(129,12),(176,13)]):
+  cr=curve((170,y-3),(193,y+sag),(268,y+sag+4),(297,y-2))
+  lo=curve((297,y+3),(264,y+sag+15),(209,y+sag+16),(170,y+1))
+  poly(d,cr+lo,linen[4-idx]);ln(d,lo[1:-1],linen[2-idx],2)
+  for x,wid in [(185,11),(195,13),(267,17),(280,9)]:
+   u=(x-170)/127;yy=y+round(4*(sag+3)*u*(1-u))
+   poly(d,[(x,yy),(x+wid,yy+1),(x+8,yy+5),(x+4,yy+6)],linen[5-idx])
+  ln(d,cr[:19],linen[6-idx],2)
+  poly(d,[(257,y+5),(269,y+2),(278,y-3),(286,y-2),(289,y),(282,y+6),(272,y+8)],linen[6-idx]);ln(d,[(276,y-2),(286,y-2),(289,y)],linen[7-idx])
+  ln(d,[(167,y+5),(169,y-4),(174,y-2)],wood[6],2)
+ # Narrow cargo straps form permanent ladder; rungs are actually gripped between the straps.
+ for x in (202,217):
+  ln(d,[(x-1,210),(x+1,139),(x+2,132)],iron[1],4);ln(d,[(x-1,204),(x+1,139)],iron[5])
+ for y in (150,163,175,188,201):
+  ln(d,[(203,y),(215,y-1)],wood[4],3)
+ for j in range(2):
+  x=240+j*7;y=136-j
+  poly(d,[(x,y),(x+8,y-1),(x+7,y+1),(x+6,y+2),(x,y+3)],linen[6])
+def house():
+ im=Image.new('RGBA',(W,H));d=ImageDraw.Draw(im)
+ for x in [55,370]:
+  poly(d,[(x,207),(x+29,203),(x+34,228),(x+1,231),(x-4,223)],wood[2])
+  ln(d,[(x-2,223),(x+2,230),(x+32,227)],wood[1],2)
+ poly(d,shell(),iron[2]);poly(d,shell(41,43,433,213),iron[4]);poly(d,shell(50,54,425,210),wood[3])
+ # Shell-belly reflected light, broad faceted wall stains follow curvature.
+ poly(d,[(59,132),(75,89),(117,65),(195,55),(265,57),(253,68),(170,78),(121,105),(111,172),(75,177)],wood[4])
+ poly(d,[(91,89),(124,67),(165,58),(225,58),(246,68),(214,90),(179,137),(172,169),(139,174)],wood[5])
+ poly(d,[(123,83),(150,67),(163,65),(178,86),(216,183),(184,189),(146,140)],linen[2]);poly(d,[(142,75),(156,70),(205,167),(194,159)],linen[3])
+ poly(d,[(273,59),(339,66),(396,89),(419,121),(421,170),(407,182),(373,177),(364,123),(327,91)],wood[2])
+ # Back ribs, set into the barrel rather than outlined around it.
+ for x,c in [(90,4),(166,4),(302,3),(390,2)]:
+  pts=curve((x+11,67),(x-18,102),(x-16,166),(x,206))
+  ln(d,pts,iron[c-1],5);ln(d,[(a+2,b) for a,b in pts[2:-5]],iron[c+1],2)
+ # Crumpled riveted metal on crown.
+ for p,col in [([(82,54),(125,46),(171,43),(145,49),(102,52)],iron[6]), ([(192,40),(257,42),(275,47),(220,45)],iron[6]), ([(340,55),(376,62),(404,79),(384,70)],iron[5])]:poly(d,p,col)
+ # Left door is inset into section; back and front can be read through the gap.
+ d.rounded_rectangle((55,119,92,213),radius=14,fill=iron[1]);d.rounded_rectangle((60,124,86,211),radius=10,fill=(0,0,0,0))
+ ln(d,[(56,207),(56,139),(60,127),(65,122)],iron[6],3);ln(d,[(90,134),(90,205)],wood[1],3)
+ # Rear light, genuine alpha opening to outdoors.
+ d.ellipse((329,84,394,132),fill=iron[1]);d.ellipse((332,85,392,130),fill=iron[5]);d.ellipse((336,89,388,125),fill=(0,0,0,0))
+ ln(d,[(359,89),(357,124)],iron[3],2)
+ ln(d,[(329,125),(338,131),(366,133),(386,128)],wood[5],3)
+ # Small daily objects cluster around sleeping/sorting and washing.
+ ln(d,[(94,93),(111,89),(143,89)],wood[2],3);apron(d);bed(d)
+ for x,y in [(136,195),(164,195),(271,207)]:
+  poly(d,[(x,y-6),(x+7,y-7),(x+8,y-2),(x+13,y),(x+12,y+3),(x,y+3)],wood[1]);ln(d,[(x+2,y-6),(x+6,y-6)],wood[4])
+ # Short cook shelf and the battered drip bucket.
+ poly(d,[(326,164),(391,161),(405,164),(403,169),(324,172)],wood[5]);poly(d,[(324,172),(403,168),(401,173),(326,177)],wood[2])
+ for x in [330,393]:poly(d,[(x,173),(x+5,172),(x+4,210),(x,211)],iron[2])
+ d.ellipse((349,158,380,164),fill=iron[1]);bellshape(d,348,143,31,19,iron)
+ ln(d,curve((349,150),(346,134),(372,132),(378,149)),iron[5],2)
+ d.ellipse((349,144,378,149),fill=iron[1]);ln(d,[(350,147),(356,145),(369,145)],iron[6])
+ for dx,hh in [(329,17),(339,12)]:
+  d.rectangle((dx,162-hh,dx+5,162),fill=leaf[4]);d.rectangle((dx+1,159-hh,dx+4,162-hh),fill=wood[4]);d.line((dx+1,164-hh,dx+1,155),fill=leaf[7])
+ # Shared boot shelf, nailed into the wall standard.
+ poly(d,[(130,199),(177,198),(181,200),(178,202),(130,203)],wood[4])
+ for xx in [133,173]:poly(d,[(xx,202),(xx+4,202),(xx+1,210),(xx,210)],iron[2])
+ # Repurposed cargo case & a handful of torn thermal ration tickets.
+ poly(d,[(339,194),(372,192),(380,194),(381,211),(339,211)],wood[2]);poly(d,[(339,194),(371,190),(381,193),(379,196),(340,197)],wood[5])
+ ln(d,[(345,197),(346,209)],iron[3],2);ln(d,[(372,196),(373,210)],iron[3],2)
+ for xx,yy in [(356,192),(360,193),(362,190)]:
+  poly(d,[(xx,yy),(xx+9,yy-2),(xx+11,yy),(xx+6,yy+3),(xx,yy+2)],linen[5]);d.point((xx+8,yy),fill=copper[3])
+ d.rectangle((353,183,358,191),fill=leaf[4]);d.rectangle((354,180,357,183),fill=iron[5]);ln(d,[(354,185),(354,188)],leaf[7])
+ # Raised floorboards: the tread remains at the y=212 route.
+ poly(d,[(47,212),(411,212),(429,203),(425,216),(403,222),(72,223),(49,219)],wood[2]);ln(d,[(54,212),(193,212),(211,213),(301,212),(408,212)],wood[6],2)
+ for x,w,c in [(72,41,4),(170,19,3),(269,55,4),(360,28,4)]:poly(d,[(x,216),(x+w,215),(x+w-8,218),(x+2,218)],wood[c])
+ # Drain is attached to the shell; marks run down from each fastener.
+ for x,y,h in [(137,83,13),(145,87,6),(319,86,16),(387,142,11),(394,137,6),(77,105,6)]:
+  poly(d,[(x,y),(x+3,y+1),(x+1,y+h),(x,y+h+2)],copper[2]);d.point((x+1,y),fill=iron[6])
+ # Rolled seam, pitted steel and the edge of the roof tear.
+ for p in [curve((52,107),(128,49),(272,49),(373,72)),curve((87,183),(139,204),(268,198),(317,184))]:
+  ln(d,p,wood[3]);ln(d,[(x,y+1) for x,y in p[6:18]],wood[5])
+ for xx,yy in [(112,73),(193,57),(279,59),(316,64),(302,187)]:
+  d.ellipse((xx-1,yy-1,xx+2,yy+1),fill=iron[3]);d.point((xx,yy-1),fill=iron[6])
+ poly(d,[(123,48),(151,42),(172,42),(164,46),(152,48),(145,52),(129,55)],(0,0,0,0))
+ poly(d,[(128,54),(142,48),(154,51),(164,46),(160,53),(145,57)],iron[3]);ln(d,[(128,54),(142,48),(154,51)],iron[7])
+ # Little family keepsakes clipped to a bent piece of belt.
+ ln(d,curve((215,84),(233,88),(260,89),(278,79)),wood[2],2)
+ for xx,yy,ww,hh in [(222,85,12,17),(243,87,14,12),(264,82,9,14)]:
+  poly(d,[(xx,yy),(xx+ww,yy-1),(xx+ww-2,yy+hh),(xx+2,yy+hh+1)],linen[3]);poly(d,[(xx+2,yy+3),(xx+ww-2,yy+2),(xx+ww-3,yy+hh-3),(xx+3,yy+hh-2)],wood[4])
+  ln(d,[(xx+3,yy-1),(xx+4,yy+2)],iron[1],2)
+ # Collapsed blanket patch and cross-stitched load straps.
+ for yy in (129,176):
+  poly(d,[(219,yy+10),(237,yy+10),(249,yy+11),(241,yy+18),(229,yy+17)],copper[3]);ln(d,[(222,yy+11),(230,yy+13),(241,yy+13)],copper[5])
+  ln(d,[(172,yy-4),(181,yy+2),(202,yy+6)],linen[5],2);ln(d,[(274,yy+7),(291,yy),(297,yy-3)],wood[2],2)
+ for xx in [201,215]:ln(d,[(xx,141),(xx-1,135),(xx+4,134),(xx+5,139)],linen[3],2)
+ poly(d,[(351,150),(356,151),(359,157),(365,161),(357,160),(352,157)],iron[4]);ln(d,[(350,147),(356,145),(369,145)],linen[6])
+ ln(d,[(357,159),(362,161),(367,161)],iron[5]);ln(d,[(331,174),(331,197)],iron[5])
+ # Broken lip, two walls of the same curled sheet.
+ poly(d,[(148,42),(165,40),(175,40),(167,44),(157,45),(151,48)],iron[3]);ln(d,[(153,43),(163,41),(172,41)],iron[6])
+ # The hanging prints preserve the people who used this space.
+ for xx,yy in [(227,91),(231,92)]:
+  d.ellipse((xx,yy,xx+2,yy+3),fill=linen[6]);poly(d,[(xx,yy+4),(xx+2,yy+3),(xx+4,yy+8),(xx-1,yy+8)],leaf[3])
+ poly(d,[(246,94),(248,90),(253,90),(255,93),(251,93),(252,96),(250,96),(250,93)],berry[4]);ln(d,[(266,88),(271,88)],wood[2]);d.rectangle((267,83,269,86),fill=copper[5])
+ # Apron ties, a rolled glove in the big patch pocket, worn hem and hip repair.
+ ln(d,[(103,114),(96,117),(92,117),(89,120)],leaf[3],2)
+ poly(d,[(121,143),(128,142),(132,149),(131,152),(125,150)],leaf[4])
+ poly(d,[(111,122),(112,118),(113,120),(114,116),(116,117),(116,115),(118,117),(118,122)],copper[4])
+ ln(d,[(111,123),(115,125),(120,122)],leaf[6],2)
+ ln(d,[(103,152),(106,150),(110,151),(113,149)],leaf[5])
+ # Damp track follows the lower rim exactly to the water vessel. Young inkcaps drink the leak.
+ ln(d,[(346,128),(352,132),(354,134),(354,139),(356,142)],iron[4],2)
+ ln(d,[(348,129),(353,132),(355,136)],iron[6])
+ for xx,yy,hh,rr,tt,seed in [(378,159,11,6,-1,54),(384,161,8,4,1,56),(374,160,7,4,1,33)]:
+  fungus(im,xx,yy,hh,rr,tt,seed,.10)
+ poly(d,[(61,205),(85,205),(98,211),(74,212),(59,211)],iron[1])
+ ln(d,[(59,210),(65,211),(80,211)],wood[6])
+ for xx,y,ww in [(144,213,31),(272,214,42)]:
+  poly(d,[(xx,y),(xx+ww-4,y),(xx+ww,y+2),(xx+4,y+4)],wood[4]);ln(d,[(xx+2,y+1),(xx+ww-8,y+1)],wood[5])
+ poly(d,[(295,107),(298,100),(304,97),(304,102),(300,106),(300,112)],iron[3]);ln(d,[(296,106),(299,100),(303,99)],iron[6]);d.point((301,102),fill=iron[1])
+ return im
+def grass(im,x,y,seed):
+ rr=random.Random(seed);d=ImageDraw.Draw(im)
+ for i in range(21):
+  xx=x+rr.randint(-20,20);h=rr.randint(8,28);l=rr.randint(-15,13);k=rr.randrange(2,6)
+  poly(d,[(xx-2,y),(xx+l*.3-2,y-h*.6),(xx+l,y-h),(xx+l*.53+2,y-h*.45),(xx+2,y)],leaf[k])
+def front():
+ i=Image.new('RGBA',(W,H));d=ImageDraw.Draw(i)
+ top=[(x,230+round(3*math.sin(x/17)+5*math.cos(x/39))) for x in range(-1,484,3)]
+ terrain(d,top,leaf[2]);terrain(d,[(x,y+8+math.sin(x/32)*4) for x,y in top],leaf[1])
+ for x,y,w in [(66,236,42),(113,241,19),(319,236,31),(400,239,45),(432,233,15)]:
+  poly(d,[(x,y),(x+w*.18,y-3),(x+w*.75,y-2),(x+w,y),(x+w*.67,y+1),(x+w*.13,y+1)],leaf[3])
+ for x in (14,35,447,476): grass(i,x,239+(x%6),9+x)
+ for x,y,h,r,t in [(23,238,29,13,1),(36,239,16,9,-2),(450,238,41,18,2),(468,240,28,13,-1)]:fungus(i,x,y,h,r,t,37+x,0)
+ # Three tips whose stalk bends beyond the frame are omitted at the right edge.
+ ImageDraw.Draw(i).rectangle((478,215,479,217),fill=(0,0,0,0))
+ return i
+# A thin-walled salvage hull half in a bank. The wood below the interior waterline is wet;
+# the open porthole and mud bank are physical openings / material, not screened-on decorations.
+from PIL import ImageFilter
+from oscarkit.palette import to_lab
+def blend(a,b,t):return tuple(oklab_to_srgb((to_lab(a)*(1-t)+to_lab(b)*t)[None])[0])
+def cols(*p):return [pal(*q) for q in p]
+lag=cols((.20,.035,250),(.26,.039,244),(.32,.045,223),(.39,.043,202),(.45,.038,184),(.52,.034,173),(.60,.042,155),(.67,.042,144),(.76,.043,121))
+peat=cols((.195,.031,273),(.265,.039,267),(.325,.041,260),(.38,.041,251),(.435,.03,226),(.48,.03,202),(.555,.035,177),(.62,.035,164))
+oak=cols((.225,.035,270),(.28,.038,275),(.34,.034,295),(.397,.038,323),(.452,.043,341),(.514,.045,357),(.58,.052,18),(.65,.061,29),(.735,.056,42),(.80,.047,48))
+aqua=cols((.20,.042,240),(.275,.047,222),(.35,.056,202),(.405,.062,187),(.475,.060,181),(.57,.05,163),(.655,.037,151),(.735,.036,138),(.81,.04,115))
+rose=cols((.29,.045,301),(.37,.052,317),(.46,.056,330),(.545,.066,343),(.62,.072,354),(.69,.076,6),(.76,.065,19),(.817,.056,31),(.871,.046,49))
+skin=cols((.31,.04,305),(.385,.044,317),(.466,.041,335),(.55,.045,350),(.62,.047,5),(.69,.047,18),(.759,.046,33),(.82,.042,44),(.873,.036,53))
+UV=np.mgrid[:H,:W]; Y,X=UV
+def vnoise(h,w,sy,sx,seed):
+ rng=np.random.default_rng(seed);n,m=math.ceil(h/sy)+2,math.ceil(w/sx)+2;g=rng.random((n,m));yy,xx=np.ogrid[:h,:w];yy=yy/sy;xx=xx/sx;i=yy.astype(int);j=xx.astype(int);v=yy-i;u=xx-j;u=u*u*(3-2*u);v=v*v*(3-2*v);return ((1-u)*g[i,j]+u*g[i,j+1])*(1-v)+((1-u)*g[i+1,j]+u*g[i+1,j+1])*v
+def fillmask(mask,pal,tones):
+ arr=np.zeros((*mask.shape,4),'u1');arr[:,:,:3]=np.asarray(pal)[np.clip(np.rint(tones),0,len(pal)-1).astype('u1')];arr[:,:,3]=255*mask;return Image.fromarray(arr)
+def maskpath(pts):
+ im=Image.new('L',(W,H));poly(ImageDraw.Draw(im),pts,255);return np.asarray(im)>0
+def ell(d,x,y,rx,ry,c):
+ d.ellipse((round(x-rx),round(y-ry),round(x+rx),round(y+ry)),fill=c)
+def rec(d,b,c):d.rectangle(tuple(round(v) for v in b),fill=c)
+def arc(p,q,r,s):return curve(p,q,r,s,42)
+def stroke_curve(d,ps,c,n):ln(d,ps,c,n)
+def root(d,p,ws,cs):
+ # Tapered organic tubes. A changing top shoulder and one short moist lip describe the section.
+ for j in range(len(p)-1):
+  a,b=p[j:j+2];w1,w2=ws[j:j+2];dx,dy=b[0]-a[0],b[1]-a[1];le=max(1,math.hypot(dx,dy));nx=-dy/le;ny=dx/le
+  poly(d,[(a[0]-nx*w1*.5,a[1]-ny*w1*.5),(b[0]-nx*w2*.5,b[1]-ny*w2*.5),(b[0]+nx*w2*.5,b[1]+ny*w2*.5),(a[0]+nx*w1*.5,a[1]+ny*w1*.5)],cs[1])
+  if w1>2:ln(d,[(a[0]-nx*w1*.24,a[1]-ny*w1*.24),(b[0]-nx*w2*.24,b[1]-ny*w2*.24)],cs[2],max(1,round(w2*.25)))
+ for j in range(1,len(p)-1):ell(d,*p[j],ws[j]*.39,ws[j]*.39,cs[1])
+def landscape():
+ n=vnoise(H,W,31,57,821);dust=vnoise(H,W,5,38,834)
+ sky=cols((.45,.056,272),(.52,.054,284),(.585,.057,300),(.645,.056,315),(.70,.061,330),(.76,.065,346),(.825,.061,8),(.869,.050,32),(.898,.048,51))
+ a=fillmask(np.ones((H,W),bool),sky,.65+Y/39+2.35*np.exp(-((X-341)/185)**2-((Y-102)/75)**2)+.40*(n-.5)+.14*dust);d=ImageDraw.Draw(a)
+ for j in range(3):
+  base=154+j*25;rng=random.Random(922+j);target=blend(sky[5],lag[6],.2+j*.18)
+  for k in range(6+j):
+   xx=rng.randint(-25,510);hh=rng.randrange(29,67);ww=hh*rng.uniform(.41,.85);tilt=rng.randrange(-8,7)
+   cr=arc((xx-ww,base-hh+6),(xx-ww*.7,base-hh-14),(xx+ww*.01,base-hh-16),(xx+ww*.3,base-hh-10))+arc((xx+ww*.3,base-hh-10),(xx+ww*.57,base-hh-6),(xx+ww*.8,base-hh+2),(xx+ww,base-hh+5))
+   floor=arc((xx+ww,base-hh+5),(xx+ww*.48,base-hh+12),(xx-ww*.42,base-hh+13),(xx-ww,base-hh+6))
+   poly(d,[(xx-4,base+5),(xx+3+tilt,base-hh+2),(xx+7+tilt,base-hh+3),(xx+4,base+5)],blend(target,lag[4],.13))
+   poly(d,cr+floor,blend(target,rose[4],.06+j*.07))
+  h=base+drift1(W,42,5,811+j);poly(d,[(x,round(h[x])) for x in range(0,W,2)]+[(W,268),(0,268)],target)
+ # Silhouette half outside the frame. Its cap fringes are sparse through the wet air.
+ for xx,base,hh,ww,lean,seed in [(-29,210,161,81,8,18),(468,211,135,52,-4,59),(383,163,82,42,-8,77)]:
+  aa=Image.new('RGBA',(W,H));fungus(aa,xx,base,hh,ww,lean,seed,.37 if xx!=383 else .65)
+  ar=np.array(aa);m=ar[:,:,3]>0;c=sky[3] if xx!=383 else sky[5]
+  ar[:,:,:3]=(ar[:,:,:3]*(.57 if xx!=383 else .41)+np.array(c)*(.43 if xx!=383 else .59)).astype('u1');a.alpha_composite(Image.fromarray(ar))
+ return a
+def drift1(w,period,amp,seed):
+ rng=np.random.default_rng(seed);q=np.arange(-period,w+2*period,period);return np.interp(np.arange(w),q,rng.uniform(-amp,amp,len(q)))
+outer=arc((32,196),(27,157),(36,111),(60,79))+arc((60,79),(91,35),(147,34),(206,36))+arc((206,36),(260,36),(289,29),(341,43))+arc((341,43),(391,53),(436,88),(446,140))+arc((446,140),(453,175),(431,209),(395,222))+arc((395,222),(312,234),(104,231),(65,223))+arc((65,223),(48,220),(37,211),(32,196))
+inner=arc((48,193),(45,153),(54,113),(71,90))+arc((71,90),(104,54),(146,49),(202,49))+arc((202,49),(261,49),(291,44),(337,55))+arc((337,55),(386,66),(422,98),(432,142))+arc((432,142),(436,173),(417,200),(393,207))+[(79,211),(57,206)]
+def hullbody():
+ rng=random.Random(226);coarse=vnoise(H,W,20,45,44);fine=vnoise(H,W,5,29,69);grain=vnoise(H,W,2,18,383)
+ om=maskpath(outer);im=Image.new('RGBA',(W,H))
+ shellval=3.0+1.05*np.sin((X-24)/70)+1.1*np.cos((Y-42)/19)+1.80*(coarse-.5)+.8*(fine-.5)
+ im.alpha_composite(fillmask(om,lag,shellval));mi=maskpath(inner)
+ # Rolled inner skin in curved staves. Caustic light falls below and to the left of the starboard porthole.
+ curv=10*((X-240)/179)**2+3.2*np.sin(X/66);z=Y-curv
+ sl=np.array([-3,16,33,51,66,80,97,111,127,145,161,183,198,212,226,242,266]);band=np.clip(np.searchsorted(sl,z)-1,0,len(sl)-2);deep=z-sl[band];frac=deep/(sl[band+1]-sl[band])
+ light=2.65+2.65*np.exp(-((X-322)/112)**2-((Y-107)/65)**2)+1.15*np.exp(-((X-106)/61)**2-((Y-101)/60)**2)-.7*np.clip((Y-157)/42,0,1)
+ step=light+1.1*(coarse-.5)+.78*(fine-.5)+.20*(grain-.5)+.43*np.sin(band*2.4)
+ step-=((deep<1.65)&(fine>.16))*1.07;step+=((deep>2)&(deep<3.4)&(fine>.55))*.8
+ raylo=129+.56*(333-X);rayhi=94+.56*(333-X)
+ ray=((Y>rayhi)&(Y<raylo)&(X<354)&(X>170))
+ step+=ray*(.6+.55*np.clip((X-159)/143,0,1))
+ im.alpha_composite(fillmask(mi,oak,step));d=ImageDraw.Draw(im)
+ # Crown folds curl inward, with a broad lip on the inner flange.
+ ln(d,inner[:85],lag[1],3);ln(d,outer[50:103],lag[6],2);ln(d,outer[127:151],lag[4],2)
+ for j,x in enumerate([91,153,286,404]):
+  yy=round(84 if j in [0,3] else 52);end=209
+  p=arc((x+4,yy),(x-18,yy+39),(x-15,184),(x-4,end))
+  ln(d,p,wood[1],5);ln(d,p[3:-2],lag[3+j%2],2);ln(d,p[8:18],lag[5])
+  for xx,yy in p[7:40:12]:ell(d,xx,yy,1,1,lag[1]);d.point((round(xx),round(yy-1)),fill=lag[5])
+ # Vessel door and window both open to the separate marsh layer.
+ p=arc((54,207),(51,191),(51,146),(55,136))+arc((55,136),(57,120),(72,117),(82,126))+arc((82,126),(88,135),(88,181),(90,210))
+ poly(d,p+[(53,211)],lag[1]);ln(d,p[:79],lag[5],3)
+ p=arc((60,208),(58,191),(57,144),(61,135))+arc((61,135),(65,125),(76,123),(79,132))+[(83,209)]
+ poly(d,p, (0,0,0,0));ln(d,p[10:47],oak[6],2)
+ ell(d,347,104,45,33,lag[1]);ell(d,348,103,42,30,lag[4]);ell(d,347,102,38,26,oak[2]);ell(d,347,103,35,24,(0,0,0,0))
+ for xx,yy in [(308,101),(323,80),(362,77),(382,96),(375,123),(340,134)]:ell(d,xx,yy,1.7,1.6,lag[2]);d.point((xx,yy-1),fill=lag[6])
+ pp=arc((314,119),(331,140),(360,137),(377,124));ln(d,pp,oak[1],3);ln(d,pp[6:34],oak[7],2)
+ return im
+def sewn_bed(d,lo,y,w,amp,upper):
+ rng=random.Random(y);hi=lo+w
+ xx=np.arange(lo,hi+1);u=(xx-lo)/w
+ # Taut head rope, deeply weighted at one tether and shallower at the other.
+ top=y+amp*np.sin(u*math.pi)**.84+1.7*np.sin(u*2*math.pi); top[-1]=y+1
+ bp=y+amp*.84+4
+ path=[(a,b) for a,b in zip(xx,top)]; seam=[(a,b+2+6*math.sin(float(t)*math.pi)**.68) for a,b,t in zip(xx,top,u)]
+ poly(d,path+list(reversed(seam)),oak[1]);ln(d,path,oak[5],3)
+ # Both residents keep their blanket differently: one rolled at the foot; the other extending over the lip.
+ ranges=(.19,.88) if upper else (.09,.73);x0=round(lo+w*ranges[0]);x1=round(lo+w*ranges[1]);a=np.arange(x0,x1+1)
+ fr=(a-x0)/(x1-x0);tt=top[a-lo]-4-2.2*np.sin(fr*8)-1.3*np.sin(fr*19);length=(8+10*np.sin(fr*math.pi)**.64) if upper else (11+16*np.sin(fr*math.pi)**.58)
+ length+=np.sin(fr*18+1)*3;bot=tt+length
+ m=(X>=x0)&(X<=x1)&(Y>=np.interp(X,a,tt))&(Y<=np.interp(X,a,bot))
+ v=(Y-np.interp(X,a,tt))/np.maximum(1,np.interp(X,a,length));U=(X-x0)/(x1-x0)
+ folds=1.3*np.sin(U*19+.63*v)+.63*np.sin(U*37-1.7*v)+.45*np.sin(U*8-3.1*v)
+ tone=4.8-2*np.maximum(0,v)+folds+np.clip((X-170)/92,0,1)*.85-.75*(v>.89)
+ fabric=rose if upper else [blend(c,aqua[min(i,8)],.69) for i,c in enumerate(skin)]
+ arr=np.asarray(fabric)[np.clip(np.rint(tone),0,8).astype('u1')];mask=Image.fromarray(m.astype('u1')*255);img=Image.fromarray(arr.astype('u1'))
+ d._image.paste(img,(0,0),mask)
+ for j in range(2,len(a)-4,8):
+  if (j//8)%4!=1:ln(d,[(a[j],bot[j]-2),(a[j+3],bot[j+3]-2)],fabric[4 if j%3 else 5])
+ # Filled pillow lies on the slings, not on the wall.
+ px=hi-34 if upper else lo+18;py=float(top[px-lo])-2
+ p=arc((px-6,py),(px-4,py-4),(px+2,py-7),(px+11,py-7))+arc((px+11,py-7),(px+15,py-9),(px+22,py-6),(px+23,py-1))+[(px+17,py+2),(px,py+3)]
+ poly(d,p,skin[4]);ln(d,p[7:42],skin[6],2);ln(d,p[-3:],skin[2],2)
+ for x in [lo,hi]:
+  ln(d,[(x-3,y-3),(x-1,y-6),(x+2,y-4),(x+2,y+2)],oak[6],2)
+def newbunks(d):
+ for x,yy in [(137,102),(278,103)]:
+  poly(d,[(x-3,yy+1),(x+2,yy-1),(x+3,210),(x-4,211)],oak[2]);ln(d,[(x-2,yy+2),(x-3,181)],oak[5],2)
+  rec(d,(x-5,202,x+4,211),lag[2]);ln(d,[(x-4,202),(x+3,202)],lag[4])
+ for y in [128,176]:sewn_bed(d,139,y,138,11 if y==128 else 9,y==128)
+ for x in (203,217):
+  ln(d,[(x-1,211),(x-1,185),(x+1,140),(x+2,134)],oak[1],3);ln(d,[(x,202),(x+1,146)],oak[5])
+ for j,yy in enumerate((147,159,172,185,199)):
+  ln(d,[(203,yy),(216,yy-1)],oak[2],3);ln(d,[(204,yy-1),(212+j%3,yy-2)],oak[6])
+def interior(i):
+ d=ImageDraw.Draw(i);rng=random.Random(603)
+ # A luggage ledge and a pared-down work apron frame the open passage. Two worn elbow seams and a thick hem.
+ ln(d,[(91,94),(111,88),(129,90)],oak[1],3);ln(d,[(95,93),(113,89)],oak[6])
+ poly(d,[(102,92),(106,93),(108,101),(114,101),(117,90),(121,91),(119,108),(123,122),(126,150),(122,152),(119,149),(114,153),(109,150),(103,153),(98,149),(103,122)],aqua[2])
+ poly(d,[(108,106),(114,108),(111,138),(106,149),(102,149)],aqua[4]);poly(d,[(117,111),(118,129),(123,149),(117,145),(114,130)],aqua[1]);ln(d,[(106,119),(114,120),(119,117)],aqua[5],1)
+ newbunks(d)
+ # Shared counter on the wall and two tin cups.
+ poly(d,[(298,162),(319,160),(385,160),(396,163),(391,169),(300,170)],oak[3]);ln(d,[(299,162),(329,161),(379,161)],oak[7],2)
+ for xx in [305,382]:
+  ln(d,[(xx,168),(xx+1,210)],lag[1],5);ln(d,[(xx-1,171),(xx,198)],lag[4],1)
+  ln(d,[(xx,184),(xx+9,169)],oak[2],4)
+ for xx,yy in [(310,154),(326,155)]:
+  d.arc((xx+4,yy-4,xx+12,yy+3),-68,125,fill=lag[4],width=2);poly(d,[(xx-3,yy-5),(xx+6,yy-5),(xx+5,yy+6),(xx,yy+7),(xx-2,yy+4)],lag[4]);ln(d,[(xx-2,yy-5),(xx+6,yy-5)],skin[6],1)
+ # Cargo tin with a carefully watered marsh cutting; one soft pink bloom is caught in the window light.
+ poly(d,[(356,145),(368,144),(370,148),(369,159),(365,161),(357,159)],aqua[2]);ln(d,[(357,145),(368,145)],skin[6],2);ln(d,[(358,147),(359,155)],aqua[5],2)
+ ln(d,[(364,144),(363,139),(366,132),(363,128),(363,122)],aqua[3],2)
+ for pts in [[(365,135),(369,133),(372,128),(369,129),(366,131)],[(364,139),(362,136),(356,134),(358,138)],[(363,126),(358,124),(356,120),(360,122)]]:poly(d,pts,aqua[5])
+ for xx,yy,rx,ry,k in [(361,120,3,2,4),(364,119,3,3,5),(366,121,3,2,6),(363,122,2,2,5)]:ell(d,xx,yy,rx,ry,rose[k])
+ d.point((364,120),fill=skin[8])
+ # A cast iron lid, the family's work tickets beneath a stopper, and a stowed cloth bundle.
+ poly(d,[(317,194),(339,190),(355,193),(356,209),(317,211)],oak[2]);ln(d,[(318,194),(339,191),(355,194)],oak[6],2)
+ for x in [323,346]:ln(d,[(x,194),(x,209)],lag[3],3)
+ for x,y in [(328,193),(334,193),(340,192)]:poly(d,[(x,y),(x+7,y-2),(x+9,y),(x+2,y+2)],skin[4])
+ for x,y in [(146,207),(156,206),(259,206)]:
+  poly(d,[(x-3,y-6),(x+2,y-7),(x+4,y-3),(x+10,y),(x+9,y+2),(x-4,y+2)],oak[1]);ln(d,[(x-3,y-6),(x+1,y-6)],oak[4])
+ # Lapped boards and narrow pink reflection along a tread worn by both occupants.
+ poly(d,[(49,210),(95,209),(150,210),(216,211),(302,209),(411,208),(414,213),(393,219),(83,222),(54,218)],oak[2])
+ for xa,xb in [(58,120),(123,202),(207,282),(286,368),(370,402)]:
+  y=211 if xa<284 else 210;ln(d,[(xa,y),(xa+9,y),(xb,y-1)],oak[5],2);ln(d,[(xa+3,y+4),(xb-8,y+3)],oak[3])
+ return i
+
+
+def mudpaint(im,pts,seed):
+ m=maskpath(pts);big=vnoise(H,W,13,31,seed);small=vnoise(H,W,2,7,seed+21);grain=vnoise(H,W,2,30,seed+30)
+ # Old flood lines and silt packets wrap around roots. Moss sticks to the moist outer face.
+ yy=Y+3*np.sin(X/21)+4.7*np.sin(X/49)+10*(big-.5)
+ val=2.2+1.8*(big-.5)+.85*(small-.5)+.5*(grain-.5)+.52*np.sin(yy/3.4)
+ im.alpha_composite(fillmask(m,peat,val));d=ImageDraw.Draw(im)
+def bankcoat(im):
+ d=ImageDraw.Draw(im);r=random.Random(77)
+ left=arc((-6,110),(8,114),(17,136),(25,141))+arc((25,141),(34,150),(39,167),(47,176))+arc((47,176),(55,195),(47,203),(59,212))+[(84,216),(105,227),(0,246),(-6,246)]
+ right=arc((484,64),(466,77),(461,105),(451,121))+arc((451,121),(437,139),(438,160),(430,173))+arc((430,173),(422,192),(411,205),(393,212))+[(379,221),(415,233),(484,233)]
+ roof=arc((9,180),(12,142),(41,105),(55,83))+arc((55,83),(84,45),(131,27),(166,32))+arc((166,32),(193,28),(214,39),(236,36))+arc((236,36),(212,49),(188,40),(167,44))+arc((167,44),(115,52),(91,55),(70,79))+arc((70,79),(44,112),(38,149),(34,173))
+ mudpaint(im,left,155);mudpaint(im,right,156);mudpaint(im,roof,157)
+ banks=[(left,60),(right,73),(roof,95)]
+ # Moss clusters with an irregular settling face and a few hanging spears, never free-floating dots.
+ for bank,count in banks:
+  pts=bank[:115] if bank is not roof else bank[59:158]; rng=random.Random(count)
+  for j in range(count):
+   k=rng.randrange(len(pts));x,y=pts[k];w=rng.randint(2,7);ht=rng.randint(2,5);p=[(x-w,y+1),(x-w+2,y-ht+2),(x-2,y-ht),(x+1,y-ht+1),(x+4,y-ht+1),(x+w,y+2),(x+w-2,y+3),(x-3,y+3)]
+   poly(d,p,lag[rng.choice([2,3,3,4,4])])
+   if j%3==0:ln(d,p[1:4],lag[5],1)
+   if j%7==0:poly(d,[(x,y+1),(x+3,y+2),(x+1,y+ht+3)],aqua[3])
+ for pts,ws in [
+  ([(4,172),(18,161),(27,141),(43,122),(51,96),(66,79),(80,63),(96,56),(125,48)],[13,12,9,8,7,6,5,3,1]),
+  ([(15,170),(28,163),(47,159),(51,148),(54,136)],[8,6,3,2,1]),
+  ([(474,124),(456,137),(446,154),(442,171),(430,186),(427,204),(404,215),(387,217)],[14,13,10,9,7,5,3,1]),
+  ([(442,171),(431,177),(424,175),(416,182),(409,190)],[7,5,3,2,1]),
+  ([(89,56),(116,48),(126,49),(143,43),(159,41),(175,42),(196,35)],[5,5,4,4,3,2,1])]:
+  root(d,pts,ws,lag)
+ for p in [arc((2,203),(20,191),(23,183),(43,170)),arc((426,193),(438,184),(446,169),(451,162)),arc((105,49),(133,42),(143,46),(153,42))]:
+  ln(d,p,aqua[5],1)
+ return im
+def mirefront():
+ i=Image.new('RGBA',(W,H));d=ImageDraw.Draw(i);rng=random.Random(59)
+ top=np.interp(np.arange(W),[0,32,55,92,129,191,245,303,371,417,449,479],[199,205,215,227,235,238,240,233,224,213,190,175])+drift1(W,11,1.3,49)
+ n=vnoise(H,W,7,23,371);f=vnoise(H,W,2,12,81);depth=Y-top
+ tone=2.3+1.5*(n-.5)+.9*(f-.5)+.6*np.sin((depth+4*np.sin(X/30))/4)-.7*(depth>22)
+ i.alpha_composite(fillmask(depth>=0,peat,tone));rng=random.Random(82)
+ for j in range(54):
+  xx=rng.randrange(W);yy=int(top[xx])+rng.randint(2,22);wid=rng.randint(2,13)
+  if 105<xx<362 and j%2==0:continue
+  p=[(xx-wid,yy),(xx-wid*.5,yy-2),(xx+1,yy-3),(xx+wid*.8,yy-1),(xx+wid,yy+1),(xx+1,yy+1)]
+  poly(d,p,lag[2+rng.randrange(2)]);ln(d,p[1:3],lag[4],1)
+ for xx,hh in [(14,22),(39,15),(408,13),(447,23),(473,27)]:
+  yy=int(top[xx])+4
+  for j in range(7):
+   xo=rng.randrange(-5,6);tilt=rng.randrange(-14,11);h=rng.randrange(7,hh+1)
+   poly(d,[(xx+xo-1,yy),(xx+xo-1+tilt*.45,yy-h*.7),(xx+xo+tilt,yy-h),(xx+xo+tilt*.6+1,yy-h*.5),(xx+xo+2,yy)],aqua[rng.choice([2,2,3,4])])
+ # Handful of bracket fungi nested in a bark crack. Unequal tubes grow from the same soaked stem.
+ for xx,sz in [(32,10),(41,5),(435,13),(448,6)]:
+  yy=int(top[xx])+4;fungus(i,xx,yy,sz+8,sz,1 if xx<200 else -2,xx,.23)
+ return i
+def cabin_mk():
+ ls={'back':landscape(),'main':bankcoat(interior(hullbody())),'front':mirefront()};return ls
+
+
+def mk():return cabin_mk()
+def comp(lays,at=(200,212),drawchen=True):
+ i=lays['back'].copy();i.alpha_composite(lays['main'])
+ if drawchen:
+  s=F.chen_idle();i.alpha_composite(s,(at[0]-28,at[1]-56))
+ i.alpha_composite(lays['front']);return i.convert('RGB')
+def output():
+ ls=mk()
+ for n,a in ls.items():save(a,A/(n+'.png'))
+ img=comp(ls);save(img,P/'current.png')
+ save(img.resize((1920,1080),Image.Resampling.NEAREST),P/'current_4x.png')
+ route=ls['back'].copy();route.alpha_composite(ls['main']);d=ImageDraw.Draw(route)
+ for e in paths:ln(d,e['points'],pal(.88,.14,85),2)
+ save(route,P/'路线.png')
+if __name__=='__main__' and '--preview' in sys.argv:output()
+
+
+if __name__=='__main__':
+ if '--preview' in sys.argv:
+  save(Image.open(P/'current.png'),P/'final.png');save(Image.open(P/'current_4x.png'),P/'final_1920.png')
+ if '--check' in sys.argv:
+  import subprocess
+  from snowfield_art import components
+  for layer in ('main','front'):
+   m=np.array(Image.open(A/(layer+'.png')))[:,:,3]>0;lab,n=components(m,wrap=False);assert n==1
+  proc=subprocess.run([sys.executable,'-B','-m','oscarkit.checks',str(P/'final.png'),'--school','block_room'],cwd='/Users/jiamulin/Desktop/程序programs/AI Oscar',capture_output=True,text=True);print(proc.stdout);assert '0 FAIL' in proc.stdout
+

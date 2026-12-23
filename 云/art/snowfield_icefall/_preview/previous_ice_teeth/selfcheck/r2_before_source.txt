@@ -1,0 +1,344 @@
+"""雪原 · 冻住的瀑布。指定 AI Oscar Python 运行本脚本 --thumbs 或 --preview --check。
+阴天白天，冷丁香、紫灰，崖上积雪接右上方亮光，潭边云杉沿用定稿画法。
+主景是悬空的冰穗和逐级堆到潭面的凝冰，崖层从冰后裸露。两构图自选很亮的分流冰帘。
+从天、山脊、远松、冰瀑与潭、岸岛、雪路到近枝，七层正侧面。
+"""
+from pathlib import Path
+from functools import lru_cache
+from random import Random
+from math import sin,cos,pi
+import argparse, sys, json
+import numpy as np
+from PIL import Image, ImageDraw
+from types import SimpleNamespace
+sys.path.insert(0,"/Users/jiamulin/Desktop/程序programs/AI Oscar")
+import oscarkit
+from oscarkit.palette import from_lch, to_lab, oklab_to_srgb
+from oscarkit.checks import check_image, report
+W,H=960,270
+Y,X=np.mgrid[:H,:W]
+R=Path(__file__).resolve().parents[1]
+OUT=R/"art"/Path(__file__).stem.removesuffix("_art")
+PV=OUT/"_preview"
+CAM=(0,300,640)
+NEAR=Image.Resampling.NEAREST
+@lru_cache(maxsize=8192)
+def lc(l,c,h):
+    return tuple(int(n) for n in from_lch(float(l),float(c),float(h)%360))
+@lru_cache(maxsize=8192)
+def mix(a,b,t):
+    u,v=to_lab(tuple(a)),to_lab(tuple(b))
+    return tuple(int(n) for n in oklab_to_srgb((u+(v-u)*t)[None])[0])
+def poly(d,points,c):
+    d.polygon([(round(x),round(y)) for x,y in points],fill=c)
+def stroke(d,points,c,w=1):
+    d.line([(round(x),round(y)) for x,y in points],fill=c,width=w)
+def tilepoly(d,points,c):
+    for of in (-W,0,W):
+        poly(d,[(x+of,y) for x,y in points],c)
+def pack(a):
+    return SimpleNamespace(a=np.asarray(a,dtype=np.uint8))
+def guarded(im,path,archive=False):
+    if archive and path.exists():
+        raise FileExistsError(f"保留已有选稿或自查：{path}")
+    if str(path.relative_to(R)) in json.loads((R/"art/手改清单.json").read_text())["files"]:
+        raise ValueError(path)
+    path.parent.mkdir(parents=True,exist_ok=True)
+    im.save(path)
+
+import snowfield_art as S
+def frame(ls,cam):
+    return Image.fromarray(S.compose(ls,cam,chen_x=cam+200,chen_frame_i=7,snow=False))
+def floating(ls):
+    return S.check_floating(ls)
+
+
+def rockwall(variant,stage):
+    rng=Random(2211)
+    dx=44 if variant=='mid' else 0
+    vx=np.arange(W)
+    phase=(vx-dx)*2*pi/W
+    # 两个背风凹室，崖肩高而瀑口略平；坡端露出背后的远山。
+    def dist(c): return (vx-c-dx+W/2)%W-W/2
+    a=np.exp(-(abs(dist(316))/179)**4)
+    b=np.exp(-(abs(dist(727))/143)**4)
+    und=6*np.sin(phase*9+.8)+3*np.sin(phase*19)+1.3*np.cos(phase*43)
+    top=np.rint(138-96*a-69*b+und).astype(int)
+    if stage:
+        for cx,r,level in [(312,86,42),(699,43,69)]:
+            blend=np.clip((r+12-abs(dist(cx)))/19,0,1)
+            top=np.rint(top*(1-blend)+(level+2.7*np.sin(phase*6)+1.4*np.sin(phase*15))*blend).astype(int)
+    shore=np.rint(173+3.3*np.sin(phase*8+.7)+1.7*np.sin(phase*23)).astype(int)
+    pal=[lc(l,.031+(.009*i/8),282+4*i) for i,l in enumerate((.292,.34,.405,.463,.51,.557,.602,.66,.713,.766))]
+    snow=[S.col(v,raw=True) for v in (.638,.699,.755,.816,.862)]
+    z=Y-top[None,:]
+    rel=(Y-top)/(shore-top)
+    q=(X-dx)*2*pi/W
+    bedding=(Y+7*np.sin(q*4+Y*.014)+4*np.cos(q*9)+2*np.sin(q*23))
+    cleft=2.5*np.sin(q*12+.8*np.cos(Y*.044))+.82*np.sin(q*27-Y*.015)
+    pockets=np.exp(-((dist(319)[None,:]+9*np.sin(Y*.04))/91)**4)*np.exp(-((rel-.61)/.36)**4)
+    lum=4.6+.63*cleft+1.4*np.sin(bedding*.142)+.56*np.sin(bedding*.38)-2.4*pockets
+    if stage:
+        # 岩层斜向咬合，一组节理只在本层中出现。
+        bed=Y+.18*(32*np.sin(q*4)+17*np.sin(q*11))+8*np.sin(q*3+.7*rel)
+        m=z>=0
+        frac=(bed+1.1*np.sin(q*31))%19
+        seg=np.floor(bed/19)
+        tilt=X+Y*.48+13*np.sin(seg*2.37)+6*np.sin(q*6)
+        block=np.floor(tilt/33)
+        variance=np.sin((block%29)*8.11+seg*4.91)
+        lum=4.05+.83*variance+.54*np.sin(q*5-1.4*rel)+1.12*(frac<3.2)+.36*(frac<8)-.88*(frac>15)
+        lum-=.92*np.exp(-abs(tilt%33-3)/2.9)*(frac>4)
+        lum-=pockets*1.87
+    lum+=1.08*rel*(1-a-b)
+    idx=np.clip(np.rint(lum),0,9).astype(int)
+    base=np.zeros((H,W,4),np.uint8)
+    mask=(z>=0)&(Y<=shore)
+    base[mask,:3]=np.array(pal)[idx[mask]];base[mask,3]=255
+    # 小雪檐盖住崖沿，有的地方透出暗岩。
+    depth=3+2.3*np.sin(q*16)+2*np.cos(q*7)+2.5*(cleft+2)/5
+    shoulder=mask&(z<depth)
+    base[shoulder,:3]=np.array(snow)[np.clip(np.rint(4.4-z/np.maximum(depth,1)*4),0,4).astype(int)[shoulder]]
+    im=Image.fromarray(base); d=ImageDraw.Draw(im)
+    if stage:
+        for j in range(117):
+            x=rng.randrange(W); y=rng.randint(top[x]+7,max(top[x]+8,shore[x]-3))
+            w=rng.randint(5,43); h=rng.randint(2,7)
+            if y<top[(x+w)%W]+2 or y>shore[(x+w)%W]-3: continue
+            path=[(x,y),(x+w*.22,y-2),(x+w*.43,y-2),(x+w*.62,y-4),(x+w,y-h)]
+            c=im.getpixel((x,y))[:3]
+            if c==(0,0,0): continue
+            tilepoly(d,path+[(x+w*.56,y-h+5),(x+w*.22,y+1)],mix(c,pal[1],.42))
+            if j%3!=1: tilepoly(d,path+[(x+w*.47,y-2),(x+w*.22,y-.4)],mix(c,snow[4],.54))
+    if stage:
+        layer=S.Layer(); layer.a=np.array(im)
+        pals=S.tree_pals(.19,.33,nf=4,ns=4,span_f=.064,span_s=.12)
+        for i,(x,h) in enumerate([(54,16),(94,23),(97,11),(142,15),(158,25),(172,13),
+                                  (409,19),(419,11),(448,25),(457,17),(509,14),(549,11),
+                                  (596,21),(608,17),(627,11),(784,20),(793,15),(862,13)]):
+            tree=S.snow_tree(h,max(3,round(h*.22)),842+i,*pals,detail=1,kind='fir' if i%3 else 'spruce')
+            layer.paste(tree,x-tree.shape[1]//2,top[x]-tree.shape[0]+3)
+        im=Image.fromarray(layer.a)
+    return im,top,shore
+
+def falls(im,top,shore,variant,stage):
+    d=ImageDraw.Draw(im); rng=Random(531)
+    dx=44 if variant=='mid' else 0
+    ice=[lc(l,c,h) for l,c,h in ((.395,.061,279),(.464,.065,273),(.526,.067,264),(.597,.062,260),
+         (.666,.059,253),(.733,.043,249),(.791,.032,250),(.845,.019,257),(.896,.014,280),(.931,.011,304))]
+    groups=[(312,169,1),(699,84,.72)] if variant=='bright' else [(242,97,.9),(385,69,.66),(678,155,.88)]
+    for centre,width,scale in groups:
+        centre+=dx
+        xs=np.arange(round(centre-width/2),round(centre+width/2)+1)
+        u=(xs-centre)/(width*.5); crest=top[xs]+1
+        # Unfrozen hollows cut up into the hanging edge while thick lobes hit the pool.
+        upper=(1-u*u).clip(0)**.48
+        hollow=np.exp(-((u+.39)/.18)**2)*.57+np.exp(-((u-.50)/.126)**2)*.50
+        tips=(np.maximum(0,np.cos(u*41+.8*np.sin(12*u)))**3)*(.06+.17*(abs(u)**.8))
+        length=(shore[xs]-crest-1)*(upper*(.87-hollow+.074*np.sin(9*u)+tips)).clip(.08,1)
+        v=(Y[:,:len(xs)]-crest)/np.maximum(1,length)
+        xx=xs[None,:]-centre
+        bend=xx+(4*np.sin(v*3.2+u*3.2)+2*np.sin(5*v+u*11))*np.sin(v*pi)**2
+        rib=np.sin(bend*.218+np.sin(bend*.08))+.38*np.cos(bend*.55-v*2)
+        flume=5+.98*rib+1.6*np.cos(u*4-.7)-1.25*v+.78*np.sin(u*9+.6*v)
+        flume+=1.28*np.exp(-((v-.046)/.06)**2)
+        if stage:
+            flow=xx*(.91+.12*v)+2.8*np.sin(v*4+u)*np.exp(-v*2)+.62*np.sin(v*13+u*4)
+            loc=np.cos(flow*.43+np.sin(flow*.11))
+            flume+=.98*(loc>.62)-.76*(loc<-.61)+.48*np.sin(16*v+u*7)*np.cos(v*pi)**2
+        if stage: flume+=.39*np.sin(bend*.90+.84*np.cos(v*5))*(.42+.58*np.sin(v*pi)**2)
+        m=(v>=0)&(v<=1)
+        a=np.array(im)
+        z=a[:,xs].copy();z[m,:3]=np.array(ice)[np.clip(np.rint(flume),0,9).astype(int)[m]]
+        z[m,3]=255;a[:,xs]=z
+        im=Image.fromarray(a);d=ImageDraw.Draw(im)
+        # Sharply tapered detached-from-pool ice teeth connect to a thicker lip above.
+        if stage:
+            for j in range(round(width*.21)):
+                k=rng.randrange(3,len(xs)-3); x=xs[k]; y0=round(crest[k]+length[k])-3
+                w=rng.randint(2,5); h=min(shore[x]-y0-1,rng.randint(6,22))
+                if h<4: continue
+                skew=rng.choice([0,-1,1]); l=ice[rng.randrange(3,6)]
+                poly(d,[(x-w,y0-3),(x+w*.5,y0),(x+skew,y0+h),(x-w*.44,y0+h*.46)],l)
+                poly(d,[(x+.5,y0-1),(x+w*.57,y0-3),(x+skew,y0+h)],ice[7])
+        # Fan of refrozen spray rocks at the foot. Right shoulder of each mound catches skylight.
+        for j in range(16 if stage else 9):
+            x=int(centre+rng.uniform(-.62,.65)*width)
+            w=rng.randrange(6,24); h=rng.randrange(3,14)
+            y=shore[x]+rng.randint(-2,3)
+            if stage:
+                profile=[(-1,0),(-.83,-.21),(-.45,-.34),(-.17,-.80),(.16,-.95),(.36,-.9),(.62,-.49),(1,0)]
+                tilt=rng.uniform(-.25,.18)
+                arc=[(x+k,y+h*(np.interp(k/w,[p[0] for p in profile],[p[1] for p in profile])+tilt*(1-abs(k/w)))) for k in range(-w,w+1)]
+            else:
+                arc=[(x+k,y-h*(max(0,1-((k+w*.09)/w)**2)**.64)) for k in range(-w,w+1)]
+            poly(d,arc+[(x+w,y+1),(x-w,y+1)],ice[rng.randint(3,5)])
+            poly(d,arc[w//2:round(w*1.71)]+[(x+w*.36,y-h*.49),(x-w*.14,y-h*.57)],ice[rng.randrange(6,9)])
+    return im
+
+def bed(variant,stage):
+    esc,top,shore=rockwall(variant,stage); esc=falls(esc,top,shore,variant,stage)
+    a=np.array(esc); rng=Random(622)
+    cold=[lc(l,.036,h) for l,h in ((.507,272),(.563,272),(.617,273),(.679,279),(.722,282),(.758,288),(.793,292))]
+    v=(Y-shore)/58
+    value=4.86-2.1*v+.63*np.sin(X*2*pi/W*3+Y*.023)+.32*np.sin(X*2*pi/W*13+Y*.29)
+    mask=(Y>=shore+2)&(a[...,3]==0)
+    a[mask,:3]=np.array(cold)[np.clip(np.rint(value),0,6).astype(int)[mask]];a[mask,3]=255
+    # Fill under the shoreline continuously.
+    m=(Y>=shore)&(a[...,3]==0);a[m,:3]=cold[3];a[m,3]=255
+    if stage:
+        for x in range(W):
+            for k in range(2,29):
+                y=shore[x]+k; sx=(x+round(.2*k*sin(k*.45+x*.03)))%W
+                if a[shore[x]-k*2,sx,3] and k%9!=0:
+                    c=tuple(a[shore[x]-k*2,sx,:3])
+                    a[y,x,:3]=mix(c,tuple(a[y,x,:3]),round((.54+k/74)*8)/8)
+    im=Image.fromarray(a);d=ImageDraw.Draw(im)
+    for _ in range(85 if stage else 15):
+        x=rng.randrange(W);y=rng.randrange(181,230)
+        w=rng.randrange(5,54)
+        tilepoly(d,[(x-w*.4,y+1),(x,y-1),(x+w*.5,y-1),(x+w,y),(x+w*.18,y+1)],cold[rng.randrange(3,7)])
+    if stage:
+        for x,y,w in [(115,202,80),(383,193,62),(548,215,102),(772,201,71),(882,209,55)]:
+            pts=[(x,y),(x+w*.21,y-3),(x+w*.34,y-2),(x+w*.43,y-4),(x+w*.78,y-5),(x+w,y-7)]
+            for o in [-W,0,W]:
+                stroke(d,[(i+o,j+1) for i,j in pts[1:5]],cold[6])
+                stroke(d,[(i+o,j) for i,j in pts],cold[2])
+                stroke(d,[(x+o+w*.43,y-4),(x+o+w*.51,y-1),(x+o+w*.68,y)],cold[3])
+    return im
+
+def build(variant,stage):
+    S.set_mode('day');S.set_pal('lilac')
+    sky=S.sky(); ridge=S.mountains(); far=S.build_far()
+    if variant=='mid':
+        colors=sky.a[...,:3];sky.a[...,:3]=(colors*.92).astype('uint8')
+    mid,main,front=banks(variant,stage)
+    return dict(sky=sky,ridge=ridge,far=far,midfar=pack(bed(variant,stage)),mid=pack(mid),main=pack(main),front=pack(front))
+
+
+def banks(variant,stage):
+    """冰潭边的岩鼻在雪下接成半岛；在主冰帘和晨前后各留一段完整的冰面。"""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    import snowfield_art as S
+    rng=np.random.default_rng(87631)
+    W,H=960,270
+    mid,main,front=(S.Layer() for _ in range(3))
+    gy=lambda x: int(round(float(S.ground_y(x))))
+    def paste(layer, spr, x, y):
+        layer.paste(spr,int(x)-spr.shape[1]//2,int(y)-spr.shape[0]+1)
+    def rock(l,x,y,w,h,sd,st,sn,cap):
+        paste(l,S.snowy_rock(w,h,sd,st,sn,cap),x,y)
+    def anchoredtree(layer,x,y,h,r,sd,kind,pals,lean=0,bend=0,load=1):
+        spr=S.snow_tree(h,r,sd,*pals,detail=1 if stage==0 else 2,kind=kind,load=load,
+                        vary=.86,ragged=.22,bend=0,lean=lean,shade_low=.8)
+        paste(layer,spr,x,y)
+    def colored_shape(layer,pts,c):
+        # 只分配物体周围的小画布，必要时越过平铺边界。
+        xx=[int(round(z[0])) for z in pts]; yy=[int(round(z[1])) for z in pts]
+        x0,x1,y0,y1=min(xx),max(xx),min(yy),max(yy)
+        obj=Image.new("RGBA",(x1-x0+1,y1-y0+1)); ink=ImageDraw.Draw(obj)
+        ink.polygon([(x-x0,y-y0) for x,y in zip(xx,yy)],fill=tuple(c)+(255,))
+        layer.paste(np.asarray(obj),x0,y0)
+
+    # 树根所在的三个岬角在水面上各有一条明暗交界；林外大段空潭。
+    moss=S.lramp(.119,.279,5,dh=-8); stone=S.lramp(.105,.254,5,dh=-9)
+    cap=S.lramp(.30,.535,5)
+    wood=S.tree_pals(.101,.295,span_f=.09,span_s=.173,L_bark=.108)
+    xs=np.arange(W,dtype=float)
+    def peninsula(xx):
+        z=np.full(np.asarray(xx).shape,238.,dtype=float)
+        for cx,w,h in [(57,118,40),(487,71,33),(890,98,47)]:
+            q=((np.asarray(xx)-cx+480)%W-480)/w
+            z-=h*np.maximum(0,1-abs(q)**1.73)**2
+        return z+1.2*np.sin(np.asarray(xx)*np.pi/20)+.75*np.cos(np.asarray(xx)*np.pi/8)
+    tops=peninsula(xs).round().astype(int)
+    for x in range(W):
+        y=tops[x]
+        mid.a[y:,x]=S.rgba(moss[2])
+        mid.a[y:y+3,x]=S.rgba(cap[4])
+        mid.a[y+3:y+5,x]=S.rgba(cap[2])
+        mid.a[y+5:y+8,x]=S.rgba(moss[3])
+    for x,h,r,sd,kind,lean,bend in [
+            (44,90,21,42117,"spruce",-3,4),(75,62,13,42120,"fir",3,1),
+            (19,43,10,42123,"fir",1,4),(489,65,15,42125,"spruce",3,3),
+            (515,41,9,42126,"fir",0,3),(902,88,19,42128,"fir",-1,-3),
+            (871,58,16,42129,"spruce",2,-1)]:
+        anchoredtree(mid,x,tops[x]+2,h,r,sd,kind,wood,lean,bend)
+    for i,(x,w,h) in enumerate([(99,24,7),(78,13,5),(462,23,10),(526,16,6),(865,26,12),(847,13,5)]):
+        rock(mid,x,tops[x]+2,w,h,50041+i,moss,cap,.9)
+    S.fade(mid,lambda y:.13+.075*np.clip((y-140)/65,0,1),steps=10)
+
+    # 积雪路沿向右上受光，阴面露出冰碛石和局部的压实旧雪。
+    S.snow_bank(main,S.ground_y,.515,.416,.236,rng,depth=34,ripples=0)
+    for i in range(83 if stage else 21):
+        x=int(rng.integers(0,W)); y=gy(x)+int(rng.integers(3,37))
+        w=int(rng.integers(5,29)); h=int(rng.choice([1,1,2,3]))
+        k=min(1,(y-gy(x))/36)
+        L=.416-.17*k
+        colored_shape(main,[(x-w,y+1),(x-2,y-h),(x+w*.3,y-h*.8),(x+w,y),(x+3,y)],
+                      S.col(L+float(rng.choice([-.022,.021,.033]))))
+    for x,h,r,sd,kind,lean,bend,wt in [
+            (11,151,31,48401,"spruce",-4,6,1.3),
+            (429,105,26,48403,"fir",4,7,.94),
+            (912,74,19,48404,"ghost",3,-3,1.6)]:
+        anchoredtree(main,x,gy(x)+2,h,r,sd,kind,S.tree_pals(.070,.286,span_f=.100,span_s=.207),lean,bend,wt)
+        depth=2+r//8
+        colored_shape(main,[(x-r*.93,gy(x)+3),(x-4,gy(x)),(x+6,gy(x)-1),
+                            (x+r*.64,gy(x)+2),(x+6,gy(x)+depth)],S.col(.358))
+    for i,(x,w,h,capfactor) in enumerate([
+            (45,28,11,1.3),(129,19,7,.77),(154,10,4,1.1),(349,34,16,.91),
+            (368,14,5,.9),(572,23,10,1.3),(701,28,12,1.52),(719,9,4,1.15),(933,21,8,.89)]):
+        rock(main,x,gy(x)+2,w,h,58011+i,stone,cap,capfactor)
+    if stage:
+        for i,(x,h) in enumerate([(53,12),(143,7),(341,14),(382,7),(582,12),(704,9),(817,7),(944,13)]):
+            paste(main,S.grass_tuft(33004+i,n=3+i%4,hmax=h),x,gy(x)+2)
+    # 背光近岸只从画面下沿探入；冰底冲开的一道碎岩沟从右向左被雪覆住。
+    fps=S.lramp(.047,.148,4,dh=-6); fcap=S.lramp(.17,.36,5)
+    for j,(x,w,h) in enumerate([(64,62,18),(91,26,9),(281,26,8),(526,71,26),(563,31,17),
+                                    (774,53,16),(789,36,10),(933,48,18)]):
+        rock(front,x,271,w,h,89433+j,fps,fcap,.95 if j%3 else 1.4)
+    if stage:
+        for i,(x,h) in enumerate([(86,23),(101,14),(535,26),(573,16),(783,17),(927,22)]):
+            spr=S.grass_tuft(71001+i,n=4+i%3,hmax=h)
+            m=spr[:,:,3]>0; spr[m,:3]=fps[2]
+            paste(front,spr,x,270)
+    return tuple(Image.fromarray(a.a) for a in (mid,main,front))
+def main():
+    ap=argparse.ArgumentParser()
+    group=ap.add_mutually_exclusive_group(required=True)
+    group.add_argument("--thumbs",action="store_true")
+    group.add_argument("--preview",action="store_true")
+    group.add_argument("--review",choices=("r1_before","r1_after","r2_before","r2_after"))
+    ap.add_argument("--check",action="store_true")
+    args=ap.parse_args()
+    PV.mkdir(parents=True,exist_ok=True)
+    (PV/".gdignore").touch()
+    if args.thumbs:
+        for variant in ("mid","bright"):
+            ls=build(variant,0)
+            guarded(frame(ls,0),PV/"thumbs"/f"thumb_{variant}.png",True)
+        return
+    ls=build("bright",1)
+    if args.check:
+        for k,layer in ls.items():
+            assert layer.a.shape==(H,480 if k=="sky" else W,4),k
+            assert set(np.unique(layer.a[...,3]))<={0,255},k
+        issues=floating(ls)
+        assert not any(issues.values()),issues
+        for cam in CAM:
+            rows=check_image(np.array(frame(ls,cam).convert("RGBA")),"block_room")
+            print(report(rows,f"cam {cam}"))
+            assert all(row["level"]!="FAIL" for row in rows)
+    if args.preview:
+        for k,layer in ls.items():
+            guarded(Image.fromarray(layer.a),OUT/f"{k}.png")
+    for cam in CAM:
+        im=frame(ls,cam)
+        if args.review:
+            guarded(im.resize((1920,1080),NEAR),PV/"selfcheck"/f"{args.review}_cam_{cam}.png",True)
+        else:
+            guarded(im,PV/f"final_cam_{cam}.png")
+            if cam==0: guarded(im.resize((1920,1080),NEAR),PV/"final_1920.png")
+if __name__=="__main__": main()
+

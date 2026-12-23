@@ -1,0 +1,17 @@
+{
+  "tools/gt_headless.sh": "03a62b884d90c4ec75750dd744f332a34d3df3ecf5fb4b313c455446910b2d67",
+  "scenes/snow_deepvein_test.tscn": "e1ea00890a20320208ff5662ecaa25efaba70857d207e6071f2ef558e331843e",
+  "scripts/snow_deepvein_test.gd": "5ca00f85976828b4f32239be95198ce37a475ddb3f2b0d413071caaad60ef044",
+  "scripts/snow_spindle_test.gd": "51008bcffcecdda8998e8884a5b5088ea5bd5a976edfe1f1b9d9690bfa2e7d23",
+  "fonts/PixelFont_ui.ttf": "b25cfcda1b3a9ddd0ca52054560404313a9a4e7b39e07abad7a386e0afc4d3d3",
+  "art/characters/chen/chen_oscar.png": "4aebb3e2d67015512cf100af9c9d407c4dbc82f9bf00113cd9dce18fe4a0bfc2",
+  "art/snow_deepvein/walk.json": "0fc01ef8611d1d81538e8e1fbcd91959bbec03958e3f4ecf89d4e9ef20c7c0f0",
+  "icon.svg": "6c80384360a5b269d1054bfb27241258154e2cc8167c522016fdc1820e84e0f8",
+  "art/snow_deepvein/sky.png": "e42dc8d4cd8513bb9c4c31d169936c4186d8566a93c8f0b043bfa01e44098d12",
+  "art/snow_deepvein/ridge.png": "bc7c4867b36c8ff3c7a9d68c8eb8192150d97a25982688cf6ac2901363767373",
+  "art/snow_deepvein/far.png": "b7824a9503d15b2e9298489392e7a336714c6821cf75e33f98718f2a40a68ef2",
+  "art/snow_deepvein/midfar.png": "c5d04cecd36a52c34953e143a582cb0604cea4b1d5fadb5c0ea0488ac31c2f42",
+  "art/snow_deepvein/mid.png": "5b638b70e70259d269473217d274ac2b0a30f89933701200c50d569caffd6af3",
+  "art/snow_deepvein/main.png": "2c220744b27043c646fcc7f42add08c3ebc6fef4d9b82d8b280ad2d2efe7d199",
+  "art/snow_deepvein/front.png": "52da8c9258731f00463ea18c6c416f4770b9fd7d0c44e376d7ac470d24e38306"
+}

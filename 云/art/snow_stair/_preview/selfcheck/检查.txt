@@ -1,0 +1,52 @@
+back 孤立块 []
+main 孤立块 []
+front 孤立块 []
+0
+  WARN orphan_pixels                      56  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN pal_colors                     1181.0  (expect 34.4..287)  颜色太多：Oscar 同类角色的颜色数在这个范围内
+  WARN regions_per_1000px             42.438  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions          0.27  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.011  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+中层
+  WARN orphan_pixels                      66  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN pal_colors                     1238.0  (expect 34.4..287)  颜色太多：Oscar 同类角色的颜色数在这个范围内
+  WARN regions_per_1000px             39.776  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.237  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.009  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+暖风
+  WARN orphan_pixels                      65  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN pal_colors                     1227.0  (expect 34.4..287)  颜色太多：Oscar 同类角色的颜色数在这个范围内
+  WARN regions_per_1000px             30.162  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.245  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.007  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+风缝
+  WARN orphan_pixels                      52  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN pal_colors                     1058.0  (expect 34.4..287)  颜色太多：Oscar 同类角色的颜色数在这个范围内
+  WARN regions_per_1000px             35.386  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.238  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.008  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+东井
+  WARN orphan_pixels                      85  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN pal_colors                     1043.0  (expect 34.4..287)  颜色太多：Oscar 同类角色的颜色数在这个范围内
+  WARN regions_per_1000px             29.259  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.252  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.007  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+炉层
+  WARN orphan_pixels                      71  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN pal_colors                     1171.0  (expect 34.4..287)  颜色太多：Oscar 同类角色的颜色数在这个范围内
+  WARN regions_per_1000px             28.256  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.226  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.006  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+下口
+  WARN orphan_pixels                      92  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN pal_colors                     1105.0  (expect 34.4..287)  颜色太多：Oscar 同类角色的颜色数在这个范围内
+  WARN regions_per_1000px             23.279  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.217  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.005  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK

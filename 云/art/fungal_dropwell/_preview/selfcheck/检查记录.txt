@@ -1,0 +1,40 @@
+main 悬空 []
+front 悬空 []
+art/fungal_dropwell/_preview/final.png
+  WARN orphan_pixels                       7  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN n_families                       12.0  (expect 3..10.6)  色相家族太多：Oscar 一个角色通常只用 1-2 个色相的窄色阶
+  WARN regions_per_1000px             20.594  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions          0.29  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.006  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+art/fungal_dropwell/_preview/final_middle.png
+  WARN orphan_pixels                       5  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN median_adjacent_dL              0.112  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN regions_per_1000px             15.455  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions          0.18  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.003  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+art/fungal_dropwell/_preview/final_top.png
+  WARN orphan_pixels                       4  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN n_families                       11.0  (expect 3..10.6)  色相家族太多：Oscar 一个角色通常只用 1-2 个色相的窄色阶
+  WARN median_adjacent_dL              0.112  (expect 0.0441..0.11)  相邻色块的明暗差和 Oscar 不一样（应该是 ±1 档的轻微差）
+  WARN share_single_px_regions         0.189  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.003  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+animation (3 frames)
+  -> 0 FAIL, 0 WARN, 4 OK
+r1_before bottom 50ca59a87a4ff0c6bfeae4f1ca2b5a33
+r1_after bottom 687f1242e775e6def13896bf0e2b2cda
+r2_before bottom 687f1242e775e6def13896bf0e2b2cda
+r2_after bottom 23bd739d0b9fd62638613e91b8ac7d72
+两轮原生像素变化 5550 3949
+r1_before middle ef3c3cf069df026b0abef97741112a06
+r1_after middle 65d2ae5708c02ffdc6c75eed6432aa5d
+r2_before middle 65d2ae5708c02ffdc6c75eed6432aa5d
+r2_after middle 0aabca3716130e5b2ba76af02e8459d5
+两轮原生像素变化 11195 5734
+r1_before top 6ff3c5b71bdf65de8d07e577e5f34ccb
+r1_after top 853b6da175eccd69651feea02df140a0
+r2_before top 853b6da175eccd69651feea02df140a0
+r2_after top 08f5a9d4753a4ca11eafeca63061cbf5
+两轮原生像素变化 12060 4036

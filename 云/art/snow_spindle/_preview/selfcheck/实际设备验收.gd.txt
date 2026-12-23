@@ -1,0 +1,58 @@
+extends SceneTree
+# 在实际测试场景中模拟按 E/方向，不修改项目存档。
+var ok := true
+func _initialize() -> void: call_deferred("run")
+func jump_scene(id: String, key: String) -> Node:
+	set_meta("cloud_entry",key)
+	change_scene_to_file("res://scenes/%s_test.tscn"%id)
+	await scene_changed
+	return current_scene
+func place(n: Node, key: String) -> void:
+	n.edge={}
+	n.anchor=key
+	n.foot=n.v(n.nodes[key])
+	n.sync_view()
+func move_key(n: Node,key: String,dir: Vector2) -> bool:
+	place(n,key)
+	return n.choose(dir)
+func run() -> void:
+	var n := await jump_scene("snow_spindle","crew")
+	n.trigger()
+	await process_frame
+	ok = ok and current_scene == n and not n.transferring
+	place(n,"dorm")
+	n.trigger(true)
+	ok = ok and n.flag("badge") and not n.flag("pass")
+	place(n,"crew")
+	n.trigger()
+	await scene_changed
+	n=current_scene
+	ok=ok and n.area_id=="snow_orefold" and n.anchor=="crew"
+	place(n,"strike")
+	n.trigger(true)
+	ok=ok and n.flag("strike")
+	n=await jump_scene("snow_power","master")
+	n.trigger(true)
+	ok=ok and n.allowed("scanned") and not n.allowed("lift")
+	n=await jump_scene("snow_spindle","office")
+	n.trigger(true)
+	ok=ok and n.flag("pass") and not n.allowed("lift")
+	n=await jump_scene("snow_power","master")
+	n.trigger(true)
+	ok=ok and not n.flag("poweroff") and n.allowed("lift")
+	n=await jump_scene("snow_heat","valve")
+	n.trigger(true)
+	ok=ok and n.flag("coldheat")
+	n=await jump_scene("snow_fan","switch")
+	var rotor: Sprite2D = n.rotors[0]
+	var r := rotor.rotation
+	n._physics_process(0.11)
+	ok=ok and absf(rotor.rotation-r)>0.05 and not n.allowed("fanoff")
+	n.trigger(true)
+	r=rotor.rotation
+	n._physics_process(0.11)
+	ok=ok and is_equal_approx(r,rotor.rotation) and n.allowed("fanoff")
+	ok=ok and move_key(n,"bridge",Vector2.RIGHT) and n.edge.target=="wheel"
+	print("STATE_PLAYTEST ","PASS" if ok else "FAIL"," badges / guarded door / strike / switch / scan / lift / heat-water / running and stopped rotor")
+	quit(0 if ok else 1)
+

@@ -1,0 +1,210 @@
+{
+  "size": [
+    720,
+    270
+  ],
+  "spawn": "city",
+  "nodes": {
+    "city": [
+      48,
+      214
+    ],
+    "hall": [
+      194,
+      214
+    ],
+    "heel": [
+      330,
+      214
+    ],
+    "landing": [
+      330,
+      135
+    ],
+    "valve": [
+      402,
+      135
+    ],
+    "end": [
+      520,
+      214
+    ],
+    "pit": [
+      607,
+      238
+    ],
+    "ladder": [
+      666,
+      238
+    ]
+  },
+  "paths": [
+    {
+      "a": "city",
+      "b": "hall",
+      "kind": "walk",
+      "points": [
+        [
+          48,
+          214
+        ],
+        [
+          194,
+          214
+        ]
+      ]
+    },
+    {
+      "a": "hall",
+      "b": "heel",
+      "kind": "walk",
+      "points": [
+        [
+          194,
+          214
+        ],
+        [
+          330,
+          214
+        ]
+      ]
+    },
+    {
+      "a": "heel",
+      "b": "end",
+      "kind": "walk",
+      "points": [
+        [
+          330,
+          214
+        ],
+        [
+          520,
+          214
+        ]
+      ]
+    },
+    {
+      "a": "heel",
+      "b": "landing",
+      "kind": "ladder",
+      "points": [
+        [
+          330,
+          214
+        ],
+        [
+          330,
+          135
+        ]
+      ]
+    },
+    {
+      "a": "landing",
+      "b": "valve",
+      "kind": "platform",
+      "points": [
+        [
+          330,
+          135
+        ],
+        [
+          402,
+          135
+        ]
+      ]
+    },
+    {
+      "a": "end",
+      "b": "pit",
+      "kind": "stairs",
+      "points": [
+        [
+          520,
+          214
+        ],
+        [
+          546,
+          221
+        ],
+        [
+          579,
+          232
+        ],
+        [
+          607,
+          238
+        ]
+      ]
+    },
+    {
+      "a": "pit",
+      "b": "ladder",
+      "kind": "walk",
+      "points": [
+        [
+          607,
+          238
+        ],
+        [
+          666,
+          238
+        ]
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "at": "city",
+      "to": "snow_spindle",
+      "entry": "heat"
+    },
+    {
+      "at": "ladder",
+      "to": "snow_power",
+      "entry": "heat"
+    }
+  ],
+  "layers": [
+    {
+      "name": "back",
+      "speed": [
+        0.38,
+        0.38
+      ]
+    },
+    {
+      "name": "main",
+      "speed": [
+        1.0,
+        1.0
+      ]
+    },
+    {
+      "name": "front",
+      "speed": [
+        1.16,
+        1.12
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "at": "valve",
+      "flag": "coldheat"
+    }
+  ],
+  "effects": [
+    {
+      "kind": "heater",
+      "p": [
+        418,
+        123
+      ],
+      "size": [
+        12,
+        6
+      ]
+    }
+  ]
+}

@@ -1,0 +1,556 @@
+"""雪原 · 矿背斜。图层为冰雾、岩洞、远钻架、旧栈桥、冰壁、矿道与近石。
+自选很亮。沿用 snowfield 阴天的冷丁香／紫灰 OKLCh。铁水与地热裂隙才有小片暖色。
+--design 生成实尺度布局，--thumbs 为两档独立缩略，--stage final 输出正式七层、二维镜头及路线。
+"""
+from pathlib import Path
+import sys,math,random,json,argparse
+from functools import lru_cache
+from PIL import Image,ImageDraw
+import numpy as np
+sys.path.insert(0,'/Users/jiamulin/Desktop/程序programs/AI Oscar')
+import oscarkit
+from oscarkit.palette import from_lch,to_lab,oklab_to_srgb
+from oscarkit.checks import check_image,report
+import snowfield_art as Snow
+ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'art/snow_orefold';P=OUT/'_preview';D=OUT/'_design';W,H=2760,1220
+S={'sky':0,'ridge':.06,'far':.18,'midfar':.38,'mid':.62,'main':1,'front':1.4}
+N={'camp':[72,280],'mould':[200,280],'gate':[353,302],'track':[500,330],'beam':[200,431],'timber':[500,431],'cart':[840,384],'strike':[1080,396],'service':[1410,435],'heel':[1650,500],'head':[1900,550],'face':[2185,568],'shaft':[2280,567],'sill':[2280,796],'rope':[2100,796],'old':[2100,1028],'wreck':[1660,1036],'deep':[1080,1058],'slab':[2340,988],'rift':[2670,1082],'belay':[1650,333],'drum':[1420,138],'rack':[1080,302],'tip':[1410,302],'walkway':[1660,953],'rescue':[2100,953]}
+L=[]
+def link(a,b,k='walk',pts=(),**opts):L.append(dict(a=a,b=b,kind=k,points=[N[a],*pts,N[b]],**opts))
+link('camp','mould');link('mould','gate',pts=[[267,280],[315,297]]);link('gate','track',pts=[[393,303],[472,330]],requires='work')
+link('mould','beam','ladder');link('beam','timber','platform');link('timber','track','ladder')
+link('track','cart',pts=[[565,330],[663,363],[780,384]]);link('cart','strike',pts=[[910,384],[981,396]]);link('strike','service',pts=[[1164,396],[1280,428],[1350,435]])
+link('service','heel',pts=[[1450,435],[1531,458],[1590,499]]);link('heel','head',pts=[[1712,501],[1790,542],[1841,550]]);link('head','face',pts=[[1993,552],[2040,568]]);link('face','shaft')
+link('heel','belay','ladder');link('belay','drum','stairs',[[1590,333],[1470,182],[1436,182]])
+link('strike','rack','ladder');link('rack','tip','platform');link('tip','service','ladder')
+link('shaft','sill','ladder');link('sill','rope','platform');link('rope','old','ladder');link('old','wreck',pts=[[2020,1028],[1910,1036]]);link('wreck','deep',pts=[[1550,1036],[1460,1056],[1190,1058]])
+link('old','slab',pts=[[2170,1028],[2230,977]]);link('slab','rift',pts=[[2390,985],[2480,1054],[2570,1082]]);link('wreck','walkway','ladder');link('walkway','rescue','platform');link('rescue','rope','ladder')
+def jdata():
+ return dict(size=[W,H],spawn='camp',nodes=N,paths=L,doors=[dict(at='camp',to='snow_spindle',entry='ore'),dict(at='cart',to='snow_power',entry='mine')],actions=[dict(at='strike',flag='strike')],effects=[dict(kind='ore',p=[1092,370],size=[7,4]),dict(kind='scanner',p=[358,279])],layers=[dict(name=k,speed=[s,s]) for k,s in S.items()],cameras={k:[*o,list(f)] for k,(o,f) in CAMS.items()})
+def ln(d,p,c,w=1):d.line([(round(x),round(y)) for x,y in p],fill=c,width=w,joint='curve')
+def pg(d,p,c):d.polygon([(round(x),round(y)) for x,y in p],fill=c)
+def rr(d,x,y,u,v,c):d.rectangle((round(min(x,u)),round(min(y,v)),round(max(x,u)),round(max(y,v))),fill=c)
+def ell(d,x,y,rx,ry,c):d.ellipse((round(x-rx),round(y-ry),round(x+rx),round(y+ry)),fill=c)
+def cam(f):return tuple(max(0,min(x-t,w-v)) for x,t,w,v in zip(f,[200,203],[W,H],[480,270]))
+CAMS={k:(cam(f),f) for k,f in [('0',N['mould']),('300',N['track']),('640',N['cart']),('钻车',N['heel']),('刀盘',N['head']),('矿脉',N['face']),('旧矿',N['wreck']),('裂隙',N['rift'])]}
+def layout():
+ im=Image.new('RGB',(W,H),'#d4c7d1');d=ImageDraw.Draw(im)
+ for x,y,w,h,c in [(84,148,139,132,'#a27878'),(306,244,83,57,'#716b7b'),(1425,408,39,29,'#696574'),(2240,669,59,114,'#716a76')]:rr(d,x,y,x+w,y+h,c)
+ pg(d,[(1348,77),(1443,55),(1968,464),(1985,502),(1920,546),(1819,493),(1376,178)],'#706c8b')
+ pg(d,[(2510,1020),(2610,914),(2684,902),(2745,1063),(2643,1097)],'#ba8b7e')
+ for e in L:ln(d,e['points'],'#606876',18 if e['kind']=='walk' else 7);ln(d,e['points'],'#fff0bb',4)
+ for n in ('camp','cart','deep'):x,y=N[n];ell(d,x,y-5,8,8,'#424d6e')
+ im.save(D/'布局.png');(OUT/'walk.json').write_text(json.dumps(jdata(),indent=2,ensure_ascii=False)+'\n')
+if __name__=='__main__' and '--design' in sys.argv:layout();sys.exit()
+from math import sin,cos,pi
+Snow.set_mode('day');Snow.set_pal('lilac')
+P0=[Snow.col(.15+i*.045,raw=True) for i in range(17)]
+K=[tuple(from_lch(.145+i*.051,.028+.014*sin(i*.19),252+i*3.1)) for i in range(15)]
+F=[tuple(from_lch(.22+i*.05,.059+.049*sin(i*.21),18+i*4.3)) for i in range(14)]
+Q=[tuple(from_lch(.245+i*.048,.045+.028*sin(i*.3),250+i*3.9)) for i in range(15)]
+def tile(k):s=S[k];return (math.ceil(480+(W-480)*s),math.ceil(270+(H-270)*s))
+def small():
+ for n,a in [('mid',0),('bright',3)]:
+  im=Image.new('RGB',(480,270),P0[9+a]);d=ImageDraw.Draw(im)
+  for pts,k in [([(0,0),(474,0),(430,39),(351,48),(337,72),(201,49),(137,68),(73,36),(0,54)],4), ([(0,160),(71,123),(173,152),(242,111),(330,119),(401,82),(479,106),(479,270),(0,270)],6)]:pg(d,pts,P0[k+a])
+  for x,y in [(0,17),(83,57),(186,119),(242,156)]:ln(d,[(x,y),(x+145,y+82)],K[4],12)
+  pg(d,[(45,7),(114,32),(303,142),(338,190),(286,183),(87,72)],K[5]);ell(d,339,179,60,60,Q[4]);ell(d,339,179,37,37,K[7])
+  for j in range(10):
+   u=pi*j/5;ln(d,[(339+32*cos(u),179+32*sin(u)),(339+56*cos(u),179+56*sin(u))],K[3],8)
+  pg(d,[(0,205),(197,203),(268,227),(351,231),(479,235),(479,270),(0,270)],P0[3])
+  spr=Image.fromarray(Snow.chen_frame(7));im.paste(spr,(172,147),spr);im.save(P/'thumbs'/f'thumb_{n}.png')
+if __name__=='__main__' and '--thumbs' in sys.argv:small();sys.exit()
+def cv(a,b,c,d,n=22):
+ return [tuple((1-t)**3*a[k]+3*(1-t)**2*t*b[k]+3*(1-t)*t*t*c[k]+t**3*d[k] for k in (0,1)) for t in np.linspace(0,1,n)]
+def beam(d,a,b,w,pa=K,level=4):
+ x,y=a;u,v=b;l=math.hypot(u-x,v-y) or 1;nx=(v-y)/l*w/2;ny=(x-u)/l*w/2
+ if ny>0 or (ny==0 and nx>0):nx,ny=-nx,-ny
+ def pts(k):return [(x+k*nx,y+k*ny),(u+k*nx,v+k*ny)]
+ pg(d,pts(1)+pts(-1)[::-1],pa[level-1]);pg(d,pts(.79)+pts(-.60)[::-1],pa[level+1]);pg(d,pts(.96)+pts(.62)[::-1],pa[level+3])
+def disc(d,x,y,r,pal=K,seed=1):
+ for q,k in [(1,2),(.95,7),(.84,4),(.70,3),(.39,6),(.31,8),(.18,3)]:ell(d,x,y,r*q,r*q,pal[k])
+ for a in np.linspace(0,2*pi,7)[:-1]+seed:
+  u=x+.74*r*cos(a);v=y+.74*r*sin(a);ell(d,u,v,max(1,r*.062),max(1,r*.062),pal[2]);rr(d,u-1,v-1,u,v-1,pal[8])
+def bolt(d,x,y,r=2,pa=K):ell(d,x,y,r+1,r+1,pa[2]);ell(d,x,y-1,r,r,pa[6]);rr(d,x-r+1,y-1,x,y-1,pa[10])
+def cable(d,a,b,c,e,pa=K,w=2):p=cv(a,b,c,e);ln(d,p,pa[2],w+1);ln(d,[(x-1,y-1) for x,y in p],pa[5],w)
+def geo(x,seed=0):return sin(x*.034+seed)*2.1+sin(x*.012-seed)*4+sin(x*.119+seed)*.8
+def rim(d,x,y,wd,ht,seed,pal=P0):
+ rng=random.Random(seed);pts=[(x-wd*.54,y-ht*.18),(x-wd*.39,y-ht*.62),(x-wd*.16,y-ht),(x+wd*.27,y-ht*.85),(x+wd*.5,y-ht*.32),(x+wd*.47,y-2),(x+wd*.17,y+1),(x-wd*.44,y)]
+ pg(d,pts,pal[3]);pg(d,[pts[0],pts[1],pts[2],(x+wd*.11,y-ht*.5),(x-wd*.2,y-ht*.3)],pal[6]);pg(d,[pts[2],pts[3],(x+wd*.24,y-ht*.53),(x+.11*wd,y-.50*ht)],pal[9]);pg(d,[pts[2],(x-wd*.03,y-ht*.9),(x+wd*.12,y-ht*.55),(x+.09*wd,y-.51*ht)],pal[10]);pg(d,[pts[4],pts[5],pts[6],(x+wd*.21,y-ht*.42)],pal[4])
+ for j in range(3):
+  a=x+rng.uniform(-.32,.25)*wd;b=y-rng.uniform(.14,.56)*ht;ln(d,[(a,b),(a+3,b-1),(a+5,b-4)],pal[5])
+def bgs():
+ out={k:Image.new('RGBA',tile(k)) for k in S}
+ im=out['sky'];y,x=np.mgrid[:270,:480];a=np.rint(11.4+2.0*np.exp(-((x-264)/152)**2)-.9*np.cos(y*.023)+.56*np.sin(x*.019+y*.012)).astype(int)
+ rgb=np.array(P0)[np.clip(a,0,16)].astype('uint8');out['sky']=Image.fromarray(rgb).convert('RGBA')
+ for k,seed in [('ridge',191),('far',712),('midfar',116),('mid',917)]:
+  im=out[k];ww,hh=im.size;d=ImageDraw.Draw(im);rng=random.Random(seed);idx={'ridge':12,'far':11,'midfar':9,'mid':7}[k]
+  # Narrow cavern ribs descend unevenly into light-filled stopes, with exposed breaks.
+  top=[(x,round(18+sin(x*.011+seed)*18+sin(x*.023)*9+sin(x*.055)*3)) for x in range(-5,ww+12,7)]
+  pg(d,[(0,0),(ww,0)]+top[::-1],P0[idx])
+  for j in range(round(ww/98)):
+   u=rng.randint(-15,ww+12);ww0=rng.randint(24,72);th=rng.randint(16,62)+(13-idx)*3;yy=rng.randint(-23,2)
+   q=[(u,yy),(u+ww0,yy-9),(u+ww0*.76,yy+th*.63),(u+ww0*.39,yy+th),(u+ww0*.17,yy+th*.43)]
+   pg(d,q,P0[idx]);pg(d,[q[0],q[1],q[2],q[3],(u+ww0*.51,yy+th*.42)],P0[min(15,idx+1)])
+  if k in ('ridge','midfar'):
+   for i in range(5):
+    y0=hh*(.18+i*.18)+rng.uniform(-19,12)
+    pp=[(x,y0+math.sin(x*.009+i)*20+math.sin(x*.021)*10) for x in range(-15,ww+15,14)]
+    pg(d,pp+[(xx,yy+3+4*sin(xx*.045+i)) for xx,yy in pp[::-1]],P0[idx])
+  else:
+   for i in range(round(ww/126)):
+    xx=rng.randrange(ww);y0=rng.randint(hh//3,hh-7);l=rng.randint(31,116)
+    ln(d,[(xx-18,y0-52),(xx,y0),(xx+l,y0-3)],P0[idx],2)
+    ln(d,[(xx+3,y0+40),(xx+29,y0-2),(xx+l-9,y0-3)],P0[idx],2)
+  # sparse tilted ore outcrops rise from below, sides blend progressively into icy air
+  for y0 in [hh*.49,hh*.81,hh*1.06]:
+   p=[];u=-30
+   while u<ww+30:
+    v=y0+sin(u*.008+seed)*20+rng.randrange(-7,8);p.append((u,v));u+=rng.randrange(18,52)
+   pg(d,p+[(ww,hh+1),(0,hh+1)],P0[min(13,idx+1)])
+   for j in range(max(4,ww//52)):
+    u=rng.randint(0,ww);v=y0+sin(u*.008+seed)*20+rng.randrange(12,70)
+    pg(d,[(u,v),(u+9,v-7),(u+32,v-10),(u+25,v-7),(u+12,v-5)],P0[idx])
+  if k=='far':
+   shadow=P0[9];ln(d,[(319,107),(354,54),(406,56),(436,91)],shadow,4);ln(d,[(331,110),(365,64),(399,64),(433,96)],P0[10],3)
+   for u,v in [(353,57),(399,60)]:ell(d,u,v,10,10,shadow);ell(d,u,v,5,5,P0[11])
+   pg(d,[(371,80),(380,72),(435,124),(446,141),(427,140)],shadow);ell(d,441,138,10,11,shadow)
+ return out
+def ramppts(e):
+ p=e['points'];out=[]
+ for a,b in zip(p,p[1:]):
+  if b[0]==a[0]:continue
+  rev=b[0]<a[0]
+  if rev:a,b=b,a
+  for x in range(a[0],b[0],5):
+   t=(x-a[0])/(b[0]-a[0]);out.append((x,a[1]+(b[1]-a[1])*t))
+  out.append(tuple(b))
+ return sorted(set(out))
+def terrain(d,e,dep,seed):
+ pp=ramppts(e)
+ if len(pp)<2:return
+ rng=random.Random(seed);x,y=zip(*pp);first,last=x[0],x[-1]
+ # Irregular break underneath rock, gentle contact on walk surface.
+ bottom=[(a,b+dep*(.88+.13*sin(a*.024+seed))+.7*geo(a)) for a,b in pp]
+ pg(d,pp+bottom[::-1],P0[3])
+ for j,(off,th,idx) in enumerate([(1,6,9),(8,5,7),(13,11,5),(27,8,4)]):
+  q=[(a,b+off+.4*geo(a,seed+j)) for a,b in pp];w=[(a,b+th+1.7*sin(a*.037+j)) for a,b in q];pg(d,q+w[::-1],P0[idx])
+ for j in range(max(1,(last-first)//11)):
+  xx=rng.randint(first,last);v=float(np.interp(xx,x,y));ln0=rng.uniform(5,min(22,dep*.75));off=rng.uniform(7,min(dep*.67,38));dx=rng.choice([-1,1])
+  ln(d,[(xx,v+off),(xx+3*dx,v+off+5),(xx+dx,v+off+9),(xx+5*dx,v+off+ln0)],P0[3],1)
+  if j%4==0:ln(d,[(xx+dx,v+off),(xx+4*dx,v+off+4)],P0[8],1)
+def plank(d,ps):
+ for a,b in zip(ps,ps[1:]):
+  beam(d,a,b,7);m=(b[0]-a[0],b[1]-a[1]);l=math.hypot(*m)
+  for i in range(15,int(l),29):
+   t=i/l;u=a[0]+m[0]*t;v=a[1]+m[1]*t;ln(d,[(u-1,v-3),(u+3,v-3)],K[8])
+def ladder(d,ps):
+ for (x,y),(u,v) in zip(ps,ps[1:]):
+  a,b=sorted((y,v));beam(d,(x-6,a-3),(u-6,b+2),3);beam(d,(x+6,a-3),(u+6,b+2),3)
+  for z in range(a+4,b,10):ln(d,[(x-5,z),(x+5,z)],K[5],3);ln(d,[(x-4,z-1),(x+3,z-1)],K[9])
+def squarepanel(d,x,y,w,h,rng,pa=K):
+ q=[(x+1,y+4),(x+6,y),(x+w-3,y+1),(x+w,y+6),(x+w-2,y+h),(x+2,y+h-1)]
+ pg(d,q,pa[3]);pg(d,[(x+5,y+5),(x+w-5,y+4),(x+w-5,y+h-6),(x+3,y+h-4)],pa[5]);ln(d,q[:3],pa[8],2)
+ for j in range(3):
+  u=x+rng.uniform(5,w-7);v=y+rng.uniform(7,h-6);ln(d,[(u,v),(u+3,v-2),(u+7,v-3)],pa[6])
+ for u,v in [q[1],(x+w-7,y+h-6)]:bolt(d,u,v,1,pa)
+def wheel(d,x,y,r):
+ # old cutting head: asymmetric replaceable teeth, ports, radial ribs, grease-sealed hubs
+ rng=random.Random(512)
+ for j in range(17):
+  ang=j*2*pi/17+.03;tip=r*(1.06+.06*sin(j*1.43))
+  def at(q,t):return (x+q*cos(ang+t),y+q*sin(ang+t))
+  pg(d,[at(r*.78,-.17),at(tip,-.12),at(tip,.005),at(r*.88,.12)],K[3]);pg(d,[at(r*.88,-.14),at(tip,-.12),at(tip,.005),at(r*.98,.02)],Q[9])
+ disc(d,x,y,r*.89,K,11)
+ for j in range(10):
+  aa=j*.2*pi+.02;u=x+r*.68*cos(aa);v=y+r*.68*sin(aa);w=(r*.49*cos(aa+.22),r*.49*sin(aa+.22))
+  pg(d,[(u,v),(x+w[0],y+w[1]),(x+r*.38*cos(aa+.19),y+r*.38*sin(aa+.19)),(x+r*.58*cos(aa-.065),y+r*.58*sin(aa-.065))],K[6])
+  bolt(d,u,v,2);q=(x+r*.56*cos(aa+.24),y+r*.56*sin(aa+.24));ell(d,*q,4,4,K[1])
+ for a,k in [(1,3),(.8,5),(.65,6),(.32,8)]:ell(d,x,y,r*.30*a,r*.30*a,K[k])
+def machine(d):
+ rng=random.Random(671);x0,y0=1393,105;x1,y1=1920,453;lng=math.hypot(x1-x0,y1-y0);ex,ey=(x1-x0)/lng,(y1-y0)/lng
+ def uv(u,v):return (x0+ex*u-ey*v,y0+ey*u+ex*v)
+ def plate(p,c):pg(d,[uv(a,b) for a,b in p],c)
+ def bar(a,b,w,pa=K,lev=4):beam(d,uv(*a),uv(*b),w,pa,lev)
+ # fixed back gantry with guy ropes and wheels resting in a cast-iron saddle
+ for x,y,w,h in [(1409,213,65,112),(1661,510,81,153),(1881,550,82,92)]:
+  pg(d,[(x-w/2,y),(x-w*.28,y-h),(x-w*.09,y-h-3),(x+w*.37,y-4),(x+w*.46,y)],K[3]);beam(d,(x-w*.24,y-h),(x+w*.24,y),9)
+ for x,y in [(1404,68),(1454,88)]:disc(d,x,y,27,K,2);beam(d,(x-2,y+1),(x-3,y+37),10)
+ for x,y in [(1405,68),(1455,88)]:
+  cable(d,(x-5,y),(x-29,y-40),(x-58,-10),(x-75,-7),K,3)
+ # diagonally mounted multi-stage drill carriage, seen broadside
+ plate([(-42,-3),(-29,-39),(25,-54),(126,-51),(164,-34),(441,-26),(584,-39),(614,-22),(634,9),(607,29),(215,37),(134,57),(28,72),(-26,51)],K[3])
+ plate([(-30,-8),(-24,-31),(28,-45),(125,-43),(154,-27),(48,-15)],Q[8])
+ plate([(-26,-2),(52,-16),(148,-24),(159,12),(131,42),(36,64),(-19,42)],K[6])
+ plate([(-14,8),(47,-6),(108,-15),(123,-10),(126,12),(91,33),(35,40),(11,36)],K[4])
+ for j in range(5):
+  a=17+j*18;plate([(a,8),(a+9,7),(a+15,25),(a+4,29)],K[2]);bar((a,8),(a+4,26),2,K,6)
+ bar((146,-28),(566,-27),9,Q,5);bar((137,32),(576,21),11,K,4)
+ for u in range(155,565,45):
+  bar((u,-22),(u+27,20),5,K,5);bar((u+27,20),(u+43,-23),5,K,4);bolt(d,*uv(u+27,20),2)
+ for v,ww in [(-16,5),(-10,4),(3,7),(10,3)]:bar((174,v),(582,v-4),ww,K,5)
+ for u in (165,279,407,555):
+  plate([(u-3,-31),(u+6,-32),(u+12,26),(u+4,27)],K[7]);bolt(d,*uv(u+5,-25),2)
+ for j in range(3):
+  a=uv(104+j*4,30);b=uv(179+j*4,116+j*4);c=uv(240,43+j*5);e=uv(285+j*8,26);cable(d,a,b,c,e,K,3)
+ for u in [18,63,101,132]:bolt(d,*uv(u,49-u*.08),3)
+ for u in [j*18 for j in range(4)]:bar((u,-36),(u+11,-37),3,Q,7)
+ # service cab, glass opening with driver seat and folded step
+ pg(d,[(1487,167),(1500,137),(1522,141),(1541,166),(1533,184),(1502,188)],K[3]);pg(d,[(1495,164),(1504,145),(1519,147),(1531,164),(1526,176),(1500,179)],Q[9]);pg(d,[(1500,169),(1513,157),(1527,157),(1531,164),(1526,176),(1500,179)],Q[6])
+ wheel(d,1923,457,79)
+def lamp(d,x,y):
+ ln(d,[(x,y),(x,y+6)],K[4],2);pg(d,[(x-6,y+10),(x-2,y+5),(x+2,y+5),(x+6,y+10)],K[4]);rr(d,x-3,y+10,x+3,y+14,F[8]);rr(d,x-1,y+11,x+1,y+13,F[12])
+def house(d):
+ rng=random.Random(533)
+ # Induction furnace, a fork that can tip the ladle, and finished ingots stacked toward the return lift.
+ x,y=147,277
+ for c,w,h in [(K[3],109,119),(K[6],93,106)]:
+  pg(d,[(x-w*.5,y),(x-w*.47,y-h*.74),(x-w*.34,y-h),(x+w*.19,y-h-3),(x+w*.42,y-h*.77),(x+w*.49,y)],c)
+ for j in range(3):
+  u=x-32+j*18;beam(d,(u,y-106),(u-2,y-51),6,Q,5)
+ pg(d,[(x-39,y-46),(x-30,y-68),(x-5,y-69),(x+5,y-54),(x+5,y-23),(x-35,y-20)],F[4]);pg(d,[(x-30,y-44),(x-21,y-58),(x-6,y-57),(x+1,y-47),(x-1,y-29),(x-27,y-26)],F[9]);pg(d,[(x-23,y-35),(x-15,y-47),(x-8,y-45),(x-4,y-31)],F[12])
+ pg(d,[(144,233),(167,227),(197,237),(191,253),(160,254)],K[5]);pg(d,[(144,233),(167,227),(197,237),(169,240)],F[9])
+ cable(d,(173,233),(173,199),(168,169),(181,153),K,3);beam(d,(181,150),(216,147),8);beam(d,(214,144),(216,275),8)
+ for j in range(5):
+  xx=159+j*12;y0=278-(1 if j%2 else 3);pg(d,[(xx-3,y0),(xx,y0-8),(xx+8,y0-9),(xx+11,y0-2)],K[5]);ln(d,[(xx,y0-8),(xx+8,y0-9)],Q[10])
+ for xx in (88,177):bolt(d,xx,265,2)
+ # left door to shaft, shift lockers with boots and a rail scanner
+ for x0,base,w,h in [(38,280,57,67),(302,301,83,57),(1418,435,39,29),(813,383,49,63)]:
+  pg(d,[(x0-4,base),(x0,base-h+8),(x0+10,base-h),(x0+w-6,base-h),(x0+w,base-h+7),(x0+w-1,base)],K[3])
+  pg(d,[(x0+4,base),(x0+6,base-h+12),(x0+14,base-h+6),(x0+w-8,base-h+5),(x0+w-6,base)],K[6])
+  if x0 in (38,813):
+   pg(d,[(x0+12,base),(x0+12,base-h+19),(x0+19,base-h+12),(x0+w-15,base-h+12),(x0+w-12,base)],K[2]);rr(d,x0+16,base-h+22,x0+20,base-2,K[7]);lamp(d,x0+w-6,base-h-6)
+  elif x0==302:
+   for j in range(5):
+    u=x0+8+j*12;squarepanel(d,u,base-43,12,40,rng);ln(d,[(u+3,base-27),(u+8,base-27)],K[2]);rr(d,u+3,base-20,u+4,base-16,K[8])
+  else:
+   for j in range(3):lamp(d,x0+8+j*10,base-26)
+ for xx in (351,370):beam(d,(xx,300),(xx,278),4);rr(d,xx-4,275,xx+4,281,K[5])
+def cart(d,x,y,s=1,lean=0):
+ def pts(p):return [(x+(u+v*lean)*s,y+v*s) for u,v in p]
+ for xx in (-18,18):disc(d,x+xx*s,y-5*s,6*s,K)
+ pg(d,pts([(-33,-37),(29,-39),(33,-33),(24,-12),(-22,-10)]),K[3]);pg(d,pts([(-30,-34),(26,-35),(20,-16),(-19,-15)]),K[6])
+ for xx in (-22,0,20):ln(d,pts([(xx,-34),(xx*.8,-17)]),K[3],max(1,round(s*2)))
+ for j in range(5):rim(d,x+(-20+10*j)*s,y-(36+sin(j*2)*4)*s,(14+j%3*2)*s,(10+j%2*4)*s,34+j,Q)
+ ln(d,pts([(-33,-37),(-7,-36),(29,-39)]),Q[9],max(1,round(s*2)))
+def cage(d,x,y):
+ for u in (x-23,x+24):beam(d,(u,557),(u,y),3)
+ beam(d,(x-31,y),(x+30,y),9);beam(d,(x-28,y-86),(x+27,y-86),7)
+ for dx in [-25,-17,13,24]:beam(d,(x+dx,y-84),(x+dx,y-2),4)
+ pg(d,[(x-28,y-18),(x+27,y-18),(x+26,y-3),(x-22,y-3)],K[5]);ln(d,[(x-21,y-16),(x+21,y-16)],K[8])
+def ore(d,x,y,s,seed,hot=False):
+ rng=random.Random(seed);pa=F if hot else Q
+ for j in range(3):
+  n=10+j;pts=[(x+(i*11+j*8)*s,y+(-i*6+sin(i*1.6+j)*9+j*11)*s) for i in range(n)];ww=8-j*2
+  pg(d,pts+[(u+1,v+ww*s*(.5+.35*sin(i+j))) for i,(u,v) in enumerate(pts)][::-1],pa[8-j])
+  ln(d,pts[:4+j],pa[12-j],max(1,round(s*1.5)))
+  for i in [2,5]:
+   u,v=pts[i];ln(d,[(u,v),(u+s*4,v-s*10),(u+s*12,v-s*16)],pa[9],2)
+def devices(d):
+ cart(d,714,371,.80);cart(d,955,391,1);cart(d,1731,1035,.81,-.45)
+ house(d);cage(d,2263,784)
+ for x,y in [(99,277),(1150,394),(1560,1036),(1790,1030),(2320,987)]:
+  # spent picks; uneven timbers with a single lamp bent downward
+  if y>900:
+   beam(d,(x-16,y),(x-4,y-89),10,K);beam(d,(x-16,y-88),(x+68,y-83),11,K);beam(d,(x+66,y),(x+48,y-81),7,K);lamp(d,x+38,y-82)
+ # Track stop lever, pawl and iridescent switch lamp in the rail cabinet
+ x,y=N['strike'];squarepanel(d,x+4,y-38,21,38,random.Random(42));ln(d,[(x+14,y-15),(x+6,y-30)],F[5],3);ell(d,x+6,y-30,3,3,F[7])
+def bridges(d):
+ for x in range(1090,1408,62):
+  beam(d,(x,303),(x+55,326),4);beam(d,(x+55,326),(x+64,303),4)
+ for x in range(1680,2090,80):beam(d,(x,953),(x+40,974),5);beam(d,(x+40,974),(x+80,953),5)
+ for (x,y) in [(200,431),(500,431),(1650,334),(2280,797),(2100,796)]:
+  beam(d,(x-18,y+1),(x+25,y+1),9);beam(d,(x+2,y+21),(x+25,y+2),5)
+def bed(d):
+ # Layered ice seams in the septum between active workings and the older tunnels beneath.
+ rng=random.Random(8657)
+ for x0,x1,y0 in [(0,173,278),(520,1020,632),(1040,1540,735),(1550,2130,805),(2359,2760,640)]:
+  pp=[(x,y0+geo(x,5)*2+sin(x*.008)*20) for x in range(x0,x1+6,6)];bb=[(x,y+21+sin(x*.018)*13+13*max(0,sin(x*.047))) for x,y in pp]
+  pg(d,pp+bb[::-1],P0[4]);pg(d,pp+[(x,y+6+geo(x,2)*.6) for x,y in pp[::-1]],P0[8])
+  for i in range(int((x1-x0)/43)):
+   x=rng.randrange(x0,x1);y=y0+geo(x,5)*2+sin(x*.008)*20;rim(d,x,y+2,rng.randrange(17,34),rng.randrange(8,25),x,P0)
+ # Lower route doesn't extend left / right beyond its mining benches. Rock abutment caps seal the seam ends.
+ for x,y,w,h in [(34,283,72,36),(2249,568,70,30),(1066,1059,91,34),(2693,1082,150,77)]:rim(d,x,y,w,h,x)
+ # Inclined abandoned shaft appears to collapse behind the one-way surface arrival.
+ for dx in (0,130):beam(d,(1005+dx,1002),(1143+dx,1057),7)
+ for j in range(6):
+  x=1028+j*35;y=1014+j*8
+  beam(d,(x,y),(x+20,y+13),4)
+def ambient_front(im):
+ d=ImageDraw.Draw(im)
+ for x,y,w,h in [(5,380,124,40),(920,544,97,26),(1955,686,83,28),(2975,810,113,39),(2320,1420,151,41),(3450,1430,130,56)]:
+  rim(d,x,y,w,h,x,[Snow.col(.10+i*.021,raw=True) for i in range(17)])
+def build():
+ ls=bgs();d=ImageDraw.Draw(ls['main']);bed(d);machine(d);devices(d);bridges(d)
+ for j,e in enumerate(L):
+  k=e['kind'];ps=e['points']
+  if k=='walk':terrain(d,e,48 if N[e['a']][1]<900 else 95,741+j)
+  elif k=='ladder':ladder(d,ps)
+  elif k=='stairs':plank(d,ps)
+  else:plank(d,ps)
+ r1_art(ls);r2_art(ls);r3_art(ls)
+ return ls
+def rockwall(im,seed):
+ # A compacted ice face fractures along tilted foliation: wide opaque planes, minute splinters in pockets only.
+ w,h=im.size;yy,xx=np.mgrid[:h,:w]
+ arr=np.array(im);mask=arr[:,:,3]>0
+ stripe=yy+.37*xx+13*np.sin(xx*.017+yy*.008+seed)+5*np.sin(xx*.041+yy*.013)
+ cadence=.56*np.sin(stripe*.057)+.28*np.cos(stripe*.118+2*np.sin(xx*.013))+.17*np.sin(stripe*.32)
+ openarea=(np.sin(xx*.016+yy*.009)+.6*np.cos(xx*.039-yy*.007))>.16
+ delta=np.where((cadence>.67)&openarea,4,np.where((cadence<-.65)&openarea,-5,0))
+ arr[:,:,:3]=np.clip(arr[:,:,:3].astype('int16')+delta[:,:,None],0,255).astype('uint8')
+ im2=Image.fromarray(arr);d=ImageDraw.Draw(im2);rng=random.Random(seed);alph=im.getchannel('A')
+ for j in range(w//3):
+  x=rng.randint(0,w-1);y=rng.randint(0,h-1)
+  if not mask[y,x]:continue
+  c=tuple(int(v) for v in arr[y,x,:3]);total=rng.randint(7,54)
+  pts=[(x,y),(x+total*.22,y-total*.11),(x+total*.41,y-total*.12),(x+total*.52,y-total*.25),(x+total,y-total*.37)]
+  k=4+rng.randint(0,7);pg(d,pts+[(x+total*.56,y-total*.19),(x+total*.40,y-total*.07),(x+total*.21,y-total*.07)],tuple(max(0,v-k) for v in c))
+  if j%5==0:ln(d,pts[1:4],tuple(min(255,v+5) for v in c))
+ im2.putalpha(alph);return im2
+def r1_bgs(ls):
+ for i,k in enumerate(['ridge','far','midfar','mid']):ls[k]=rockwall(ls[k],401+i)
+ # The distant arm hangs in a shadowed notch, on a braced stand rather than a free sign in the sky.
+ d=ImageDraw.Draw(ls['far']);pa=[P0[8],P0[9],P0[10],P0[11],P0[12]]
+ for a,b in [((319,105),(302,183)),((331,102),(324,178)),((428,94),(445,173)),((319,102),(437,167)),((326,175),(431,131))]:ln(d,[a,b],pa[2],4)
+ for x,y in [(322,175),(436,169)]:pg(d,[(x-31,y+9),(x-20,y),(x+12,y-3),(x+35,y+7)],pa[2])
+ for j in range(5):ln(d,[(379+j*11,80+j*10),(383+j*11,94+j*10)],pa[2],3)
+ for y in (58,63):ln(d,[(353,y),(379,y+2),(399,y+2)],pa[1],2)
+def underfoot(d):
+ # Natural rock carries both horizons into the bulk of the wall; cavities left for actual underpasses.
+ for pts in [[(0,278),(71,279),(72,325),(146,329),(193,355),(194,422),(132,459),(64,489),(0,502)],
+             [(554,362),(673,382),(1080,435),(1350,480),(1640,543),(1825,594),(2115,611),(2212,609),(2221,653),(2157,668),(2023,637),(1775,627),(1541,607),(1240,511),(881,478),(690,449),(537,399)],
+             [(2273,566),(2370,552),(2443,529),(2760,474),(2760,674),(2630,661),(2485,623),(2398,626),(2291,612)],
+             [(0,1101),(1040,1056),(1100,1062),(1550,1042),(1950,1035),(2120,1028),(2225,980),(2360,992),(2490,1061),(2570,1086),(2670,1082),(2760,1066),(2760,1220),(0,1220)]]:
+  pg(d,pts,P0[3])
+ rng=random.Random(7012)
+ for x0,y0 in [(33,409),(706,436),(986,473),(1491,571),(1850,603),(2390,596),(1530,1129),(2580,1158)]:
+  for j in range(14):
+   u=x0+rng.randrange(-66,70);v=y0+rng.randrange(-14,17);pg(d,[(u,v),(u+13,v-4),(u+28,v-5),(u+18,v-2),(u+4,v+1)],P0[4])
+def rails(d):
+ # Rail chairs, splices and ballast. The two wheels on a rigid wagon sit on a level loading table.
+ for x0,y0,x1 in [(669,373,754),(912,392,996),(1630,1037,1788)]:
+  pg(d,[(x0-15,y0+5),(x0+3,y0),(x1-4,y0),(x1+16,y0+9),(x1+14,y0+13),(x0-10,y0+15)],P0[5]);beam(d,(x0,y0),(x1,y0),4,K,5)
+  for xx in range(x0+5,x1,17):rr(d,xx,y0+2,xx+4,y0+6,K[3])
+ for x0,y0 in [(701,367),(944,389),(1720,1032)]:
+  # Frame spans bogie pins and underside of tub (not just two isolated wheels).
+  beam(d,(x0-13,y0-5),(x0+32,y0-6),5);bolt(d,x0-5,y0-6,1)
+ pg(d,[(927,352),(925,345),(940,339),(950,342),(949,353)],K[5]);pg(d,[(927,345),(940,339),(950,342),(936,346)],Q[9])
+ pg(d,[(949,353),(956,344),(967,343),(970,351)],K[4]);ln(d,[(928,357),(946,357),(954,354)],Q[8])
+ for j in range(6):x=999+j*8;beam(d,(x,394),(x+5,392),2,K,4)
+def r1_art(ls):
+ r1_bgs(ls);base=Image.new('RGBA',(W,H));d=ImageDraw.Draw(base);underfoot(d)
+ # rock splinters naturally cut by cracks, first fill the stone and THEN paint contained ore inclusions
+ for x0,y0,width,height,cold,seed in [(2018,569,414,157,True,540),(2470,1086,290,197,False,891)]:
+  local=Image.new('RGBA',(width,height));dd=ImageDraw.Draw(local);r=random.Random(seed);pal=P0
+  if cold:pts=[(0,height),(3,height*.68),(38,height*.40),(72,height*.46),(113,28),(132,24),(145,34),(176,8),(193,6),(218,20),(244,6),(274,31),(296,22),(329,49),(348,46),(width,85),(width,height)]
+  else:pts=[(0,height),(8,117),(42,86),(77,91),(101,64),(118,25),(139,11),(164,14),(173,35),(192,44),(211,21),(229,4),(247,12),(267,47),(width,60),(width,height)]
+  pg(dd,pts,P0[5]);aa=local.getchannel('A')
+  for j in range(31):
+   u=r.randrange(width);y=r.randrange(height);ww=r.randint(22,80);hh=r.randint(9,34)
+   pg(dd,[(u,y),(u+ww*.37,y-hh),(u+ww*.61,y-hh-3),(u+ww,y-hh*.66),(u+ww*.77,y-4),(u+ww*.35,y+hh*.2)],P0[r.randint(3,7)])
+  for j in range(10):
+   u=r.randrange(width);y=r.randrange(20,height);q=[(u,y),(u+6,y-11),(u+16,y-16),(u+19,y-24),(u+36,y-32)]
+   ln(dd,q,P0[3],2)
+  if cold:
+   for j in range(5):
+    u=r.randrange(0,width-70);v=r.randrange(55,height);pts=[(u,v),(u+13,v-16),(u+23,v-18),(u+29,v-31),(u+55,v-46),(u+74,v-46),(u+84,v-57)]
+    pg(dd,pts+[(a+1,b+2+(i%3)) for i,(a,b) in enumerate(pts)][::-1],Q[9]);ln(dd,pts[1:5],Q[13]);ln(dd,[pts[4],(u+62,v-59),(u+66,v-74)],Q[11],2)
+  else:
+   # opening has two walls, a folded lip and nested hot chambers inside.
+   q=[(66,192),(83,162),(130,125),(141,86),(166,72),(172,36),(185,21),(185,62),(169,93),(168,120),(152,142),(126,150),(99,186)]
+   pg(dd,q,F[3]);pg(dd,[(80,190),(105,156),(137,126),(146,91),(161,81),(150,117),(150,136),(120,157),(105,189)],F[6]);ln(dd,q[:7],F[8],4);ln(dd,q[1:4],F[10],2)
+   ln(dd,[(132,124),(107,114),(92,119),(66,120)],F[7],2)
+  local.putalpha(aa);ls['main'].alpha_composite(local,(x0,y0-height))
+ # attach main shelves and loads to constructed material below without changing walk heights
+ base.alpha_composite(ls['main']);ls['main']=base;d=ImageDraw.Draw(base);rails(d)
+ for x,y in [(1810,1035),(1853,1036),(2130,1024),(1760,1036)]:rim(d,x,y,72 if x%3 else 52,33+(x%15),x)
+ for x,y in [(1647,500),(1643,407),(1634,360)]:
+  pg(d,[(x-15,y-11),(x+8,y-13),(x+19,y-5),(x+26,y),(x-16,y)],K[5]);bolt(d,x+4,y-8,3)
+ beam(d,(1626,497),(1644,357),6);cable(d,(1647,351),(1664,369),(1654,421),(1678,482),Q,3)
+ # restore route surface in front of enclosed ore placements, e.g. at the deepest end.
+ for i,e in enumerate(L):
+  if e['kind']=='walk' and e['a'] in ('head','face','old','slab'):terrain(d,e,56,741+i)
+
+def miner(d,x,y,pose=0,s=.82):
+ # Workers visible in profile, each posed around a real implement. Heavy coats share the ice-steel palette.
+ mirror=-1 if pose==2 else 1
+ def trace(ps):return [(x+a*mirror*s,y+b*s) for a,b in ps]
+ def panel(ps,c):pg(d,trace(ps),c)
+ def stroke(ps,c,w=1):ln(d,trace(ps),c,max(1,round(w*s)))
+ lean={0:0,1:5,2:2}[pose]
+ panel([(-6,-20),(0,-22),(5,-15),(4,-4),(8,-2),(8,0),(2,0),(-2,-12),(-4,-6),(-4,0),(-11,0),(-8,-4)],K[2])
+ panel([(-8,-31),(-1,-35),(6,-30),(7,-20),(4,-15),(-8,-14),(-10,-20)],K[4])
+ panel([(-7,-29),(0,-33),(4,-29),(3,-25),(-5,-23),(-7,-17),(-10,-19)],K[6])
+ panel([(-2+lean,-44),(5+lean,-43),(7+lean,-40),(6+lean,-35),(1+lean,-32),(-3+lean,-37)],F[5])
+ panel([(-6+lean,-43),(-4+lean,-47),(2+lean,-49),(7+lean,-47),(9+lean,-43),(11+lean,-42),(-6+lean,-40)],K[5])
+ stroke([(-3+lean,-46),(2+lean,-47),(6+lean,-46)],Q[10],2);panel([(7+lean,-44),(10+lean,-44),(10+lean,-42),(8+lean,-42)],F[11])
+ if pose==1:
+  stroke([(2,-28),(8,-24),(19,-28)],K[3],5);stroke([(13,-16),(26,-39)],K[7],2);stroke([(19,-39),(28,-40),(33,-36)],K[3],3)
+ elif pose==2:
+  stroke([(3,-29),(11,-21),(15,-22)],K[3],4);stroke([(15,-22),(13,-16)],K[7]);panel([(9,-16),(17,-16),(17,-8),(11,-8)],F[6]);stroke([(12,-13),(15,-13)],F[10],2)
+ else:
+  stroke([(3,-28),(9,-24),(13,-27)],K[3],5);stroke([(10,-28),(16,-30)],Q[8],2)
+def quarries(ls):
+ im=ls['mid'];d=ImageDraw.Draw(im);w,h=im.size;rng=random.Random(119)
+ # Hewn portals, cold mineral curtains, and a line of abandoned haul winches. Different depth at each stop.
+ for x,y,wd,hi,k in [(93,222,68,88,0),(317,234,112,78,1),(545,347,91,121,1),(880,394,156,154,2),(1220,460,88,98,1),(1470,641,159,138,3),(1121,699,114,129,3),(989,722,86,94,3)]:
+  yy=y-hi;upper=[(x-6,y),(x-2,yy+26),(x+wd*.16,yy+8),(x+wd*.41,yy),(x+wd*.71,yy+3),(x+wd,yy+30),(x+wd+2,y)]
+  pg(d,upper,P0[8 if k<3 else 6]);pg(d,[(x+5,y),(x+7,yy+30),(x+wd*.22,yy+15),(x+wd*.42,yy+7),(x+wd*.64,yy+9),(x+wd-6,yy+31),(x+wd-4,y)],P0[9 if k<3 else 7])
+  for j in range(rng.randrange(4,10)):
+   xx=x+rng.randrange(9,int(wd)-8);yt=yy+17+abs((xx-x)/wd-.47)*31;hh=rng.randint(11,47)
+   pg(d,[(xx-2,yt),(xx+3,yt-2),(xx+5,yt+hh*.53),(xx+2,yt+hh),(xx,yt+hh*.42)],P0[(11 if k<3 else 8)+j%2])
+  pg(d,[(x-12,y),(x+12,y-7),(x+wd*.55,y-3),(x+wd,y-6),(x+wd+12,y+1),(x+wd*.71,y+7),(x+8,y+6)],P0[8 if k<3 else 6])
+ for x,y in [(420,276),(673,308),(977,388),(1340,588)]:
+  p=P0[9];ln(d,[(x-24,y+6),(x-12,y-35),(x+6,y-37),(x+39,y-9)],p,4);ell(d,x+5,y-34,7,7,p);ell(d,x+5,y-34,3,3,P0[11]);ln(d,[(x+7,y-33),(x+20,y-5),(x+20,y+20)],p,2)
+def r2_art(ls):
+ quarries(ls);d=ImageDraw.Draw(ls['main']);rng=random.Random(990)
+ # Hearth retaining arch: different wedge lengths on the hot face, ingot molds and a tapping hook.
+ for a,b in [((108,231),(111,218)),((111,217),(117,211)),((119,208),(128,205)),((130,205),(141,205)),((143,205),(152,212)),((152,214),(155,222))]:
+  beam(d,a,b,6,F,4)
+ for j in range(3):
+  ln(d,[(116+j*3,244-j),(127+j*2,239-j),(135+j*3,240-j)],F[6+j],2)
+ ln(d,[(139,235),(146,230),(159,229),(173,234)],F[9],2)
+ for xx in (98,175):
+  ln(d,[(xx,193),(xx+2,204),(xx-2,217),(xx-1,231)],K[4],2);bolt(d,xx,189,2)
+ for j in range(3):beam(d,(112+j*21,175),(120+j*21,175),3,Q,5)
+ miner(d,258,280,2,.67)
+ # Loose coat, service tag and a gap in the lamp rack.
+ pg(d,[(307,271),(312,266),(319,267),(324,276),(320,278),(319,291),(309,291),(310,282),(306,283)],P0[3]);ln(d,[(313,268),(313,281),(311,288)],P0[6])
+ for j in (0,2,3):lamp(d,330+j*9,251)
+ rr(d,342,266,348,269,K[3]);rr(d,344,266,346,267,P0[10]);miner(d,407,310,0,.65)
+ # Hatch shows a ladder ascending into a service shaft, floor lip scratched by toolboxes.
+ pg(d,[(824,380),(824,345),(832,335),(851,335),(851,381)],K[3])
+ for x in (835,847):rr(d,x,337,x+1,382,K[7])
+ for y in range(341,380,8):ln(d,[(835,y),(847,y)],K[6],2)
+ ln(d,[(825,382),(837,380),(850,380)],Q[8],2)
+ for k in [1,2,4,5]:u=863+k*6;ln(d,[(u,383),(u+4,382)],Q[8],1)
+ miner(d,1024,396,1,.64)
+ # Rim teeth and hub show scars only on the leading faces exposed to the ore wall.
+ for j in range(30):
+  a=rng.uniform(-.5,4.7);r=rng.uniform(54,70);x=1923+r*cos(a);y=457+r*sin(a)
+  ln(d,[(x,y),(x+3,y-1),(x+6,y-4)],K[5+j%3])
+ for a in (0,.75,1.84,3.0,3.92):
+  x=1923+76*cos(a);y=457+76*sin(a);pg(d,[(x-4,y),(x+1,y-3),(x+6,y-2),(x+2,y+1)],Q[10])
+ pg(d,[(1906,448),(1917,440),(1940,447),(1947,459),(1939,471),(1921,470),(1910,463)],K[6]);disc(d,1928,455,11,Q);bolt(d,1916,463,2)
+ # A draping ground strap carries the drill current, not a second rigid polygon.
+ cable(d,(1770,371),(1773,395),(1831,413),(1875,416),K,4);beam(d,(1859,412),(1878,416),5)
+ miner(d,1864,550,1,.71)
+ # Sample cuts expose successive crystallization faces. The old survey cuttings are in open trays below.
+ for x,y,sz in [(2078,532,1),(2142,481,.8),(2209,479,1.3),(2316,526,.65),(2353,531,.8)]:
+  for q in range(5):
+   xx=x+q*4;yy=y+sin(q*2.4)*4;hh=(7+q%3*7)*sz
+   pg(d,[(xx,yy),(xx+1,yy-hh*.39),(xx+hh*.38,yy-hh),(xx+hh*.54,yy-hh*.91),(xx+4,yy-2)],Q[8])
+   ln(d,[(xx+2,yy-2),(xx+hh*.38,yy-hh)],Q[11+q%2],1)
+ for x,y in [(2053,556),(2235,557),(2370,552)]:
+  pg(d,[(x-12,y),(x-8,y-4),(x+13,y-4),(x+16,y),(x+10,y+3),(x-10,y+3)],K[4]);ln(d,[(x-6,y-3),(x+10,y-3)],K[7],2)
+ miner(d,2155,568,1,.72)
+ # timber scars, shear band and collapsed cart bed differentiated from freshly cut aggregate.
+ for x,y,w in [(1728,1036,44),(1790,1033,55),(1839,1036,56),(1850,1035,32)]:
+  q=[(x-w*.4,y-5),(x-w*.28,y-16),(x+w*.2,y-21),(x+w*.49,y-17),(x+w*.34,y-8),(x+w*.08,y-3)]
+  pg(d,q,P0[6]);ln(d,q[1:4],P0[8],2)
+ beam(d,(1731,1025),(1801,1005),5);bolt(d,1735,1024,2)
+ for x,y in [(1554,1036),(1790,1028)]:
+  for j in range(5):
+   a=x+rng.randrange(-5,9);b=y-rng.randrange(17,66);ln(d,[(a,b),(a+1,b-4),(a+1,b-8)],K[6])
+ # Silicate vents: short drifting veils brightest just above the fissure. All are attached to the warm notch.
+ for q in range(4):
+  x=2601+q*7;y=1051-q*18
+  ps=cv((x,y),(x+24,y-9),(x-16,y-28),(x-5,y-49),18)
+  pg(d,ps+[(a+1+(1-t/(len(ps)-1))*4,b) for t,(a,b) in reversed(list(enumerate(ps)))],F[5+q%2])
+ for x,y in [(2595,1037),(2619,1024),(2630,987)]:
+  ln(d,[(x,y),(x+5,y-7),(x+13,y-11),(x+14,y-18)],F[10],2)
+
+def labels8(image):
+ mask=np.asarray(image.getchannel('A'))>0
+ arr=np.zeros_like(mask,'int32');parent={};nn=0;prev=[]
+ def find(i):
+  while parent[i]!=i:parent[i]=parent[parent[i]];i=parent[i]
+  return i
+ for yy,row in enumerate(mask):
+  bands=np.where(np.diff(np.r_[False,row,False]))[0].reshape(-1,2);now=[];j=0
+  for a,b in bands:
+   while j<len(prev) and prev[j][1]<a:j+=1
+   ids=[];k=j
+   while k<len(prev) and prev[k][0]<=b:ids.append(find(prev[k][2]));k+=1
+   if ids:
+    ii=min(ids)
+    for i in ids:parent[i]=ii
+   else:nn+=1;ii=nn;parent[nn]=nn
+   arr[yy,a:b]=ii;now.append((a,b,ii))
+  prev=now
+ tab=np.array([0]+[find(i) for i in range(1,nn+1)]);arr=tab[arr];boundary=set(np.unique(np.r_[arr[0],arr[-1],arr[:,0],arr[:,-1]]));vals,cnt=np.unique(arr,return_counts=True)
+ return arr,[(i,int(c)) for i,c in zip(vals,cnt) if i not in boundary and i!=0]
+def clean_rock_layer(im,small,level):
+ # Small unconnected chips are removed. Survey ledges and distant machines share one continuous rock wall.
+ arr,islands=labels8(im);a=np.array(im);ground=Image.new('RGBA',im.size);g=ImageDraw.Draw(ground)
+ for ii,count in islands:
+  yy,xx=np.where(arr==ii)
+  if count<small:
+   a[yy,xx]=0;continue
+  x0,x1=int(xx.min()),int(xx.max());y0,y1=int(yy.min()),int(yy.max());ww=max(1,x1-x0)
+  # underlying country rock slopes downward and meets the mass at bottom of this parallax plane
+  mouth=y1-3;bottom=im.height
+  pg(g,[(x0,mouth-4),(x0+ww*.24,mouth-11),(x0+ww*.66,mouth-6),(x1,mouth-6),(x1+ww*.24,mouth+42),(x1+18,bottom),(x0-ww*.48,bottom),(x0-ww*.17,mouth+53)],P0[level])
+  pg(g,[(x0,mouth),(x0+ww*.4,mouth-4),(x0+ww*.26,mouth+19),(x0+ww*.03,mouth+32),(x0-ww*.15,mouth+49)],P0[min(16,level+1)])
+ ground.alpha_composite(Image.fromarray(a));return ground
+def nearwall():
+ im=Image.new('RGBA',tile('front'));d=ImageDraw.Draw(im);w,h=im.size;rng=random.Random(6)
+ # foreground is only intrusive at the lips of the cut, where players walk under it
+ for x,y,ww in [(3,123,114),(410,34,82),(820,73,93),(1930,105,95),(2570,181,71),(3396,210,135)]:
+  pg(d,[(x-ww,-2),(x+ww,-2),(x+ww*.64,y*.27),(x+ww*.4,y*.30),(x+ww*.22,y*.81),(x+ww*.06,y),(x-ww*.09,y*.61),(x-ww*.3,y*.56),(x-ww*.63,y*.23)],P0[2])
+  pg(d,[(x-ww*.63,0),(x+ww*.27,0),(x+ww*.12,y*.53),(x+ww*.06,y*.84),(x-ww*.08,y*.53)],P0[3])
+ for x,y,ww in [(33,h-139,99),(948,h-72,122),(2350,h-88,172),(3460,h-128,124)]:
+  pg(d,[(x-ww,h),(x-ww*.78,y+23),(x-ww*.37,y+7),(x-ww*.09,y-9),(x+ww*.26,y-13),(x+ww*.43,y+3),(x+ww*.85,y+21),(x+ww,h)],P0[1])
+  pg(d,[(x-ww*.78,y+23),(x-ww*.37,y+7),(x-ww*.09,y-9),(x+ww*.26,y-13),(x+ww*.1,y),(x-ww*.34,y+14)],P0[3])
+ return im
+def r3_art(ls):
+ for k,small,lev in [('ridge',2000,12),('midfar',1500,11),('far',210,11),('mid',180,10)]:
+  ls[k]=clean_rock_layer(ls[k],small,lev)
+ ls['front']=nearwall()
+ # Two volcanic spandrels carry the upper vein above collapsed workings. Anchor the old incline cleat to its sleeper.
+ im=ls['main'];under=Image.new('RGBA',(W,H));d=ImageDraw.Draw(under)
+ for x,y,yy,ww in [(688,412,671,76),(1464,540,767,114)]:
+  pg(d,[(x-ww*.47,y),(x+ww*.34,y-12),(x+ww*.27,y+47),(x+ww*.08,y+79),(x+ww*.41,yy-13),(x+ww*.65,yy+7),(x-ww*.45,yy+13),(x-ww*.16,yy-35),(x-ww*.34,y+89)],P0[4])
+  pg(d,[(x-ww*.30,y+14),(x-ww*.02,y-3),(x+ww*.08,y+48),(x-ww*.12,y+92)],P0[6])
+ beam(d,(1140,1045),(1146,1059),4)
+ under.alpha_composite(im)
+ # Orphaned chips (e.g. hairline scuffs outside cut timber) are removed, not expanded.
+ arr,un=labels8(under);a=np.asarray(under).copy()
+ for ii,count in un:
+  if count>250:raise ValueError(('unrooted structure',count))
+  a[arr==ii]=0
+ ls['main']=Image.fromarray(a)
+def checks(ls):
+ for k,s in S.items():
+  im=ls[k];assert im.size==tile(k)
+  if k=='sky':assert im.getchannel('A').getextrema()==(255,255)
+  else:
+   _,un=labels8(im);print(k,'8连通悬空',len(un),[n for i,n in un][:10]);assert not un
+ for name,c in CAMS.items():
+  checks=check_image(np.array(frame(ls,c)),school='block_room');print(report(checks,name));assert not any(i['level']=='FAIL' for i in checks)
+
+def frame(ls,v):
+ o,(fx,fy)=v;x,y=o;im=Image.new('RGBA',(480,270))
+ for k,s in S.items():
+  if k=='front':im.alpha_composite(Image.fromarray(Snow.chen_frame(7)),(fx-x-28,fy-y-56))
+  a,b=round(x*s),round(y*s);im.alpha_composite(ls[k].crop((a,b,a+480,b+270)))
+ return im
+def stage(ls,label):
+ if label=='final':
+  for k,v in ls.items():v.save(OUT/(k+'.png'))
+ for k,v in CAMS.items():
+  im=frame(ls,v)
+  if label=='final':
+   im.save(P/f'final_cam_{k}.png')
+   if k=='0':im.resize((1920,1080),Image.Resampling.NEAREST).save(P/'final_1920.png')
+  else:im.resize((1920,1080),Image.Resampling.NEAREST).save(P/'selfcheck'/f'{label}_cam_{k}.png')
+ if label=='final':
+  r=Image.new('RGBA',(W,H),P0[11]);r.alpha_composite(ls['main']);d=ImageDraw.Draw(r)
+  for e in L:ln(d,e['points'],(247,202,131) if e['kind']!='ladder' else (245,235,167),5)
+  for n in ['deep','cart','camp','strike']:x,y=N[n];ell(d,x,y,7,7,(245,160,98))
+  r.resize((1380,610),Image.Resampling.NEAREST).save(P/'路线.png')
+if __name__=='__main__':
+ ap=argparse.ArgumentParser();ap.add_argument('--stage',default='final');ap.add_argument('--check',action='store_true');p=ap.parse_args();ls=build()
+ if p.check:checks(ls)
+ else:stage(ls,p.stage)

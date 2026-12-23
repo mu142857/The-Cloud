@@ -1,0 +1,244 @@
+extends SceneTree
+## No calls to advance / choose / trigger / transfer. Only fixtures use the normal incoming-room metadata.
+const InputCases = preload("res://qa_inputs.gd")
+var n
+var plan: Dictionary = {}
+var faults: Dictionary = {}
+var totals: Dictionary = {"walk":0,"entry":0,"return":0,"oneway":0,"samples":0,"layers":0,"frames":0,"locked":0}
+var loaded: Dictionary = {}
+var ticks: int = 0
+var max_error: float = 0.0
+var rides := 0
+func _initialize() -> void:
+	call_deferred("suite")
+
+func check(test: bool, label: String) -> void:
+	if not test:
+		faults[label] = int(faults.get(label,0))+1
+		if int(faults[label]) == 1:
+			print("ASSERT_FAIL ",label)
+
+func key(code: int,down: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode=code
+	ev.physical_keycode=code
+	ev.pressed=down
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+
+func vector_keys(dir: Array, down: bool) -> void:
+	if int(dir[0]) != 0:key(KEY_RIGHT if int(dir[0])>0 else KEY_LEFT,down)
+	if int(dir[1]) != 0:key(KEY_DOWN if int(dir[1])>0 else KEY_UP,down)
+
+func at(node, area: String, dest: String) -> bool:
+	return is_instance_valid(node) and str(node.area_id)==area and str(node.anchor)==dest and node.nodes.has(dest) and Vector2(node.foot).is_equal_approx(node.v(node.nodes[dest]))
+
+func fixture(area: String, dest: String) -> bool:
+	if at(current_scene,area,dest):
+		n=current_scene
+		return true
+	set_meta("cloud_entry",dest)
+	var id0: int = current_scene.get_instance_id() if is_instance_valid(current_scene) else 0
+	var err := change_scene_to_file("res://scenes/%s_test.tscn"%area)
+	if err!=OK:
+		check(false,"fixture load "+area+" "+str(err))
+		return false
+	for j in range(100):
+		await process_frame
+		if is_instance_valid(current_scene) and current_scene.get_instance_id()!=id0:
+			n=current_scene
+			await process_frame
+			var good := at(n,area,dest)
+			check(good,"fixture anchor "+area+":"+dest)
+			return good
+	check(false,"fixture timed out "+area+":"+dest)
+	return false
+
+func view_check(tag: String) -> void:
+	var origin: Vector2=n.cam_origin()
+	var scaled := Vector2.ZERO
+	var off := Vector2.ZERO
+	for i in range(n.layers.size()):
+		var s: Sprite2D=n.layers[i]
+		var tr: Transform2D=s.get_global_transform_with_canvas()
+		var actual:=Vector2(tr.origin.x/tr.x.length(),tr.origin.y/tr.y.length())
+		var target: Vector2=(origin*Vector2(n.ratios[i])).round()
+		var drift:float=actual.distance_to(-target)
+		max_error=maxf(max_error,drift)
+		check(drift<0.012,"canvas:"+str(n.area_id)+"/"+str(s.name)+":"+tag)
+		if s.texture!=null:
+			var wh:Vector2=s.texture.get_size()
+			check(target.x>=0 and target.y>=0 and target.x+480<=wh.x and target.y+270<=wh.y,"texture bounds:"+str(n.area_id)+"/"+str(s.name)+":"+tag)
+		totals.layers+=1
+	var trc:Transform2D=n.chen.get_global_transform_with_canvas()
+	off=Vector2(trc.origin.x/trc.x.length(),trc.origin.y/trc.y.length())
+	scaled=Vector2(n.foot).round()-origin
+	check(off.distance_to(scaled)<0.012,"Chen screen position "+str(n.area_id)+":"+tag)
+	totals.samples+=1
+
+func resources(area:String) -> void:
+	if loaded.has(area):return
+	loaded[area]=true
+	var small:bool=area in ["snow_fan","snow_heat","snow_power","snow_waste","snow_stair"]
+	var expected:Array=["back","main","front"] if small else ["sky","ridge","far","midfar","mid","main","front"]
+	var actual:Array=[]
+	for i in range(n.layers.size()):
+		var s:Sprite2D=n.layers[i]
+		actual.append(str(s.name))
+		check(s.texture!=null and s.centered==false,"texture or anchor "+area+"/"+str(s.name))
+		if s.texture==null:continue
+		var uri:String=s.texture.resource_path
+		check(uri=="res://art/%s/%s.png"%[area,s.name],"source URI "+uri)
+		var cfg:=ConfigFile.new()
+		var e:=cfg.load(uri+".import")
+		check(e==OK,"import config "+uri)
+		if e==OK:
+			var path:String=str(cfg.get_value("remap","path",""))
+			check(FileAccess.file_exists(path),"missing imported texture "+uri)
+		var spec:Dictionary=n.book.layers[i]
+		check(Vector2(n.ratios[i]).is_equal_approx(n.v(spec.speed)),"registered ratios "+area+"/"+str(s.name))
+		print("QA_LAYER ",area,"/",s.name," ",s.texture.get_size()," XY=",n.ratios[i]," ",FileAccess.get_md5(uri))
+	check(actual==expected,"layer order "+area+" "+str(actual))
+	view_check("spawn")
+	print("QA_SCENE ",area," ",n.size_px," ",actual)
+
+func walk(area:String,stage:Dictionary,how:String)->bool:
+	if stage.is_empty():return false
+	var start:String=str(stage.start)
+	var dest:String=str(stage.to)
+	if not await fixture(area,start):return false
+	var before:Vector2=n.foot
+	var actual_path:float=0
+	var last:=before
+	var peak_step:=0.0
+	var intermediates:=0
+	var from_camera:Vector2=n.cam_origin()
+	var good:=false
+	var tick:=0
+	var d:Array=stage["keys"]
+	key(KEY_SHIFT,true)
+	vector_keys(d,true)
+	for j in range(45+ceili(float(stage.length)*60.0/117.0)):
+		await process_frame
+		tick+=1
+		totals.frames+=1
+		var here:Vector2=n.foot
+		if area=="snow_spindle" and str(stage.kind)=="lift" and not n.edge.is_empty():
+			check(n.lift_car != null and n.lift_car.visible and n.lift_car.position==here.round() and n.lift_car.texture.get_size()==Vector2(90,116) and n.lift_car.offset==Vector2(-45,-100) and not n.active_move and n.chen.region_rect.position.x < 18*68,"cage follows feet during "+start+"-"+dest)
+			rides+=1
+		var length:=last.distance_to(here)
+		actual_path+=length
+		peak_step=maxf(peak_step,length)
+		if here.distance_to(before)>.1 and not at(n,area,dest):intermediates+=1
+		if j%9==0:view_check("motion")
+		last=here
+		if at(n,area,dest):
+			good=true
+			break
+		if j>4 and str(n.anchor)!="" and str(n.anchor)!=start:break
+		if j>11 and actual_path<0.1:break
+	vector_keys(d,false)
+	key(KEY_SHIFT,false)
+	await process_frame
+	check(good and actual_path>0.5 and peak_step<=8.0 and (intermediates>0 or float(stage.length)<5),"key walk "+area+":"+start+"→"+dest+" ended "+str(n.anchor)+", distance="+str(snappedf(actual_path,.1)))
+	if not good:return false
+	view_check("end")
+	totals.walk+=1
+	print("QA_WALK ",area," ",start," -> ",dest," ",how," kind=",stage.kind," keys=",d," ticks=",tick," displacement=",Vector2(n.foot)-before," pan=",Vector2(n.cam_origin())-from_camera)
+	return true
+
+func door(to:String,entry:String,how:String)->bool:
+	var area:String=str(n.area_id)
+	var src:String=str(n.anchor)
+	var prev_id:int=n.get_instance_id()
+	key(KEY_E,true)
+	var good:=false
+	for j in range(90):
+		await process_frame
+		if is_instance_valid(current_scene) and current_scene.get_instance_id()!=prev_id:
+			n=current_scene
+			good=at(n,to,entry)
+			break
+	key(KEY_E,false)
+	await process_frame
+	check(good,"E "+area+":"+src+" -> "+to+":"+entry)
+	if good:
+		view_check("door")
+		totals[how]+=1
+		print("QA_DOOR ",how," ",area,":",src," → ",to,":",entry," dst=",n.foot)
+	return good
+
+func open_travel_flags() -> void:
+	for k in ["pass","badge","fanoff"]:set_meta("cloud_"+k,true)
+	for k in ["poweroff","coldheat","strike"]:set_meta("cloud_"+k,false)
+
+func all_doors(area:String)->void:
+	for d in plan.doors[area]:
+		var src:String=str(d.at)
+		var to:String=str(d.to)
+		var entry:String=str(d.entry)
+		if not await walk(area,d.approach,"approach door"):continue
+		for language in range(3):
+			n.sign_language=language
+			var way:String=n.sign_at(src)
+			check(not way.is_empty() and way.begins_with("E"),"label "+area+":"+src)
+			check(n.SIGN_FACE.get_string_size(way,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=448,"label overflow "+area+":"+src)
+		key(KEY_TAB,true)
+		await process_frame
+		key(KEY_TAB,false)
+		if not await door(to,entry,"entry"):continue
+		if bool(d.reciprocal):
+			await door(area,src,"return")
+		else:
+			var unexpected:=false
+			for back in n.book.get("doors",[]):
+				if str(back.at)==entry and str(back.to)==area and str(back.entry)==src:unexpected=true
+			check(not unexpected, "one-way "+area+":"+src)
+			# All five declared one-way destinations have no reverse entrance at this landing.
+			var landing_id:int=n.get_instance_id()
+			key(KEY_E,true)
+			for j in range(5):await process_frame
+			key(KEY_E,false)
+			check(is_instance_valid(current_scene) and current_scene.get_instance_id()==landing_id and at(current_scene,to,entry),"E cannot reverse one-way arrival "+to+":"+entry)
+			totals.oneway+=1
+			print("QA_DIRECTION_NOT_REVERSED ",area,":",src," arrived ",to,":",entry)
+		# Badge and scanner doors are also attempted without a valid credential or outage.
+		if not str(d.get("requires","")).is_empty():
+			for k in ["pass","badge","poweroff"]:set_meta("cloud_"+k,false)
+			if await fixture(area,src):
+				var original:int=n.get_instance_id()
+				key(KEY_E,true)
+				for j in range(5):await process_frame
+				key(KEY_E,false)
+				var locked:bool=is_instance_valid(current_scene) and current_scene.get_instance_id()==original and at(current_scene,area,src)
+				check(locked,"locked door rejects E "+area+":"+src)
+				if locked:totals.locked+=1
+			open_travel_flags()
+
+func suite()->void:
+	var buf:=FileAccess.get_file_as_string("res://qa_plan.json")
+	plan=JSON.parse_string(buf)
+	for problem in plan.preflight:check(false,"sync preflight "+str(problem))
+	var count:int=0
+	var reciprocal:int=0
+	open_travel_flags()
+	for area_variant in plan.areas:
+		var area:String=str(area_variant)
+		var book:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://art/%s/walk.json"%area))
+		if not await fixture(area,str(book.spawn)):continue
+		resources(area)
+		for step in plan.walks[area]:await walk(area,step,"physical path")
+		for d in plan.doors[area]:
+			count+=1
+			if bool(d.reciprocal):reciprocal+=1
+		await all_doors(area)
+	check(loaded.size()==10,"ten snow areas loaded")
+	check(int(totals.entry)==count,"door coverage expected "+str(count)+" got "+str(totals.entry))
+	check(int(totals["return"])==reciprocal,"reciprocal coverage expected "+str(reciprocal)+" got "+str(totals["return"]))
+	var specialty:=InputCases.new()
+	await specialty.run(self,Callable(self,"check"))
+	check(rides>800,"ride traversal coverage")
+	print("CABIN_CHECK ",rides," moving frames")
+	var result:Dictionary={"result":"PASS" if faults.is_empty() else "FAIL","areas":loaded.keys(),"measurements":totals,"max_native_pixel_error":max_error,"failure_keys":faults.keys()}
+	print("ICECITY_QA_END ",JSON.stringify(result))
+	quit(0 if faults.is_empty() else 1)

@@ -1,0 +1,94 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Texture2D" path="res://art/canyon_slot/sky.png" id="1_sky"]
+[ext_resource type="Texture2D" path="res://art/canyon_slot/ridge.png" id="2_ridge"]
+[ext_resource type="Texture2D" path="res://art/canyon_slot/distant.png" id="2b_distant"]
+[ext_resource type="Texture2D" path="res://art/canyon_slot/far.png" id="3_far"]
+[ext_resource type="Texture2D" path="res://art/canyon_slot/midfar.png" id="4_midfar"]
+[ext_resource type="Texture2D" path="res://art/canyon_slot/mid.png" id="5_mid"]
+[ext_resource type="Texture2D" path="res://art/canyon_slot/main.png" id="6_main"]
+[ext_resource type="Texture2D" path="res://art/canyon_slot/front.png" id="7_front"]
+[ext_resource type="Script" path="res://scripts/canyon_slot_test.gd" id="20_script"]
+[ext_resource type="PackedScene" path="res://scenes/chen.tscn" id="40_chen"]
+
+[node name="CanyonSlotTest" type="Node2D"]
+texture_filter = 1
+script = ExtResource("20_script")
+
+[node name="Sky" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0, 0)
+
+[node name="Sprite" type="Sprite2D" parent="Sky"]
+texture = ExtResource("1_sky")
+centered = false
+
+[node name="Ridge" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.06, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Ridge"]
+texture = ExtResource("2_ridge")
+centered = false
+
+[node name="Distant" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.11, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Distant"]
+texture = ExtResource("2b_distant")
+centered = false
+
+[node name="Far" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.18, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Far"]
+texture = ExtResource("3_far")
+centered = false
+
+[node name="MidFar" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.38, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="MidFar"]
+texture = ExtResource("4_midfar")
+centered = false
+
+[node name="Mid" type="Parallax2D" parent="."]
+scroll_scale = Vector2(0.62, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Mid"]
+texture = ExtResource("5_mid")
+centered = false
+
+[node name="SlotLight" type="Node2D" parent="."]
+
+[node name="Main" type="Parallax2D" parent="."]
+scroll_scale = Vector2(1.0, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Main"]
+texture = ExtResource("6_main")
+centered = false
+
+[node name="Chen" parent="." instance=ExtResource("40_chen")]
+position = Vector2(200, 228)
+
+[node name="Front" type="Parallax2D" parent="."]
+scroll_scale = Vector2(1.4, 1)
+repeat_size = Vector2(960, 0)
+repeat_times = 2
+
+[node name="Sprite" type="Sprite2D" parent="Front"]
+texture = ExtResource("7_front")
+centered = false
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(240, 135)

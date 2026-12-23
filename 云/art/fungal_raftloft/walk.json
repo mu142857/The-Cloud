@@ -1,0 +1,140 @@
+{
+  "size": [
+    480,
+    270
+  ],
+  "spawn": "sill",
+  "nodes": {
+    "sill": [
+      76,
+      212
+    ],
+    "beam": [
+      156,
+      212
+    ],
+    "ladder": [
+      209,
+      212
+    ],
+    "stove": [
+      377,
+      212
+    ],
+    "top": [
+      209,
+      141
+    ],
+    "letters": [
+      259,
+      141
+    ]
+  },
+  "paths": [
+    {
+      "a": "sill",
+      "b": "beam",
+      "kind": "walk",
+      "points": [
+        [
+          76,
+          212
+        ],
+        [
+          156,
+          212
+        ]
+      ]
+    },
+    {
+      "a": "beam",
+      "b": "ladder",
+      "kind": "walk",
+      "points": [
+        [
+          156,
+          212
+        ],
+        [
+          209,
+          212
+        ]
+      ]
+    },
+    {
+      "a": "ladder",
+      "b": "stove",
+      "kind": "walk",
+      "points": [
+        [
+          209,
+          212
+        ],
+        [
+          377,
+          212
+        ]
+      ]
+    },
+    {
+      "a": "ladder",
+      "b": "top",
+      "kind": "ladder",
+      "points": [
+        [
+          209,
+          212
+        ],
+        [
+          209,
+          141
+        ]
+      ]
+    },
+    {
+      "a": "top",
+      "b": "letters",
+      "kind": "platform",
+      "points": [
+        [
+          209,
+          141
+        ],
+        [
+          259,
+          141
+        ]
+      ]
+    }
+  ],
+  "doors": [
+    {
+      "at": "sill",
+      "to": "fungal_bellworks",
+      "entry": "bunk"
+    }
+  ],
+  "layers": [
+    {
+      "name": "back",
+      "speed": [
+        0.32,
+        0.32
+      ]
+    },
+    {
+      "name": "main",
+      "speed": [
+        1,
+        1
+      ]
+    },
+    {
+      "name": "front",
+      "speed": [
+        1.24,
+        1.24
+      ]
+    }
+  ]
+}

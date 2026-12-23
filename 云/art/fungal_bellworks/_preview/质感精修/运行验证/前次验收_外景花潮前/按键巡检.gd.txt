@@ -1,0 +1,167 @@
+extends SceneTree
+# Explicit key events enter the same input map / _unhandled_key_input path as the real scene.
+# No writes to the player's position, selected edge, camera or layer transforms.
+var n
+var ok:=true
+var checked={}
+var frames:=0
+var transfers:=0
+var walked:=0
+var frame_layer_checks:=0
+var samples:=0
+var peak:=0.0
+var stops:Dictionary={}
+var ac:Dictionary={}
+func _initialize():
+    call_deferred("tour")
+func check(test:bool,txt:String):
+    if not test:
+        print("ASSERT_FAIL ",txt)
+        ok=false
+func press(k:Key,p:bool):
+    var ev:=InputEventKey.new()
+    ev.keycode=k
+    ev.physical_keycode=k
+    ev.pressed=p
+    Input.parse_input_event(ev)
+    Input.flush_buffered_events()
+func off(k:Key):
+    press(k,false)
+func position_native(item:Node2D)->Vector2:
+    var tr:=item.get_global_transform_with_canvas()
+    return Vector2(tr.origin.x/tr.x.length(),tr.origin.y/tr.y.length())
+func xy(p:Vector2)->Array:
+    return [snappedf(p.x,0.001),snappedf(p.y,0.001)]
+func snap()->Dictionary:
+    var pos:Dictionary={}
+    for s in n.layers: pos[str(s.name)]=xy(position_native(s))
+    return {"area":n.area_id,"node":n.anchor,"foot":xy(n.foot),"o":xy(n.cam_origin()),"chen":xy(position_native(n.chen)),"layers":pos}
+func v2(a:Array)->Vector2: return Vector2(a[0],a[1])
+func check_texture():
+    if checked.has(n.area_id):return
+    checked[n.area_id]=true
+    for s in n.layers:
+        var uri:String=s.texture.resource_path
+        check(uri=="res://art/%s/%s.png"%[n.area_id,s.name],"texture URI "+uri)
+        var cfg:=ConfigFile.new()
+        check(cfg.load(uri+".import")==OK,"import remap "+uri)
+        var remap=str(cfg.get_value("remap","path",""))
+        check(FileAccess.file_exists(remap),"compressed texture "+remap)
+        var sz:Vector2=s.texture.get_size()
+        var info={"area":n.area_id,"sprite":str(s.name),"uri":uri,"ctex":remap,"source_md5":FileAccess.get_md5(uri),"ctex_md5":FileAccess.get_md5(remap),"size":xy(sz),"tex_class":s.texture.get_class(),"interval":xy(n.ratios[n.layers.find(s)])}
+        print("RESOURCE ",JSON.stringify(info))
+func segment(label:String,a:Dictionary,b:Dictionary,mode:String):
+    var pan:=v2(b.o)-v2(a.o)
+    var delta:Dictionary={}
+    var tol:=0.0001
+    var drift:=0.0
+    for i in n.layers.size():
+        var key:String=str(n.layers[i].name)
+        var got:=v2(b.layers[key])-v2(a.layers[key])
+        var expected:Vector2=(v2(a.o)*n.ratios[i]).round()-(v2(b.o)*n.ratios[i]).round()
+        var diff:Vector2=(got-expected).abs()
+        drift=maxf(drift,maxf(diff.x,diff.y))
+        delta[key]=xy(got)
+    peak=maxf(peak,drift)
+    check(drift<=tol,label+" actual CanvasItem/rounding mismatch "+str(drift))
+    match mode:
+        "clamp_x": check(is_zero_approx(pan.x) and absf(v2(b.foot).x-v2(a.foot).x)>100.0,label+" clamp")
+        "horizontal": check(absf(pan.x)>100 and absf(pan.y)<absf(pan.x)*0.4,label+" pan")
+        "climb": check(absf(pan.y)>110 and absf(pan.x)>130,label+" diagonal")
+        "vertical": check(absf(pan.y)>45 and is_zero_approx(pan.x),label+" vertical")
+        "static": check(pan.is_zero_approx() and v2(a.foot).distance_to(v2(b.foot))>55,label+" room moves")
+    print("TRACK ",JSON.stringify({"label":label,"from":a,"to":b,"pan":xy(pan),"measured_delta":delta,"max_error":drift,"mode":mode}))
+func observe(leg:String, ticks:int):
+    var c:Vector2=n.cam_origin()
+    for i in n.layers.size():
+        var layer:Sprite2D=n.layers[i]
+        var actual:=position_native(layer)
+        var uv:Vector2=(c*Vector2(n.ratios[i])).round()
+        var size_px:=layer.texture.get_size()
+        # Actual canvas mapping and native texture coverage, every moving frame.
+        check(actual.is_equal_approx(-uv),"canvas offset %s/%s expected=%s got=%s"%[n.area_id,layer.name,str(-uv),str(actual)])
+        check(uv.x>=0 and uv.y>=0 and uv.x+480<=size_px.x and uv.y+270<=size_px.y,"out of bounds "+str(layer.name))
+        frame_layer_checks+=1
+    if ticks%16==0:
+        var trace=snap()
+        var rc:Rect2=n.chen.region_rect
+        trace["chen_atlas"]=[int(rc.position.x),int(rc.position.y),int(rc.size.x),int(rc.size.y)]
+        trace["chen_flip_h"]=n.chen.flip_h
+        trace["chen_offset"]=xy(n.chen.offset)
+        trace["leg"]=leg
+        trace["frame_in_leg"]=ticks
+        trace["frame_total"]=frames
+        print("FRAME_TRACE ",JSON.stringify(trace))
+        samples+=1
+func travel(dest:String,k:Key):
+    if not ok:return
+    var start=snap()
+    press(k,true)
+    var moved:=false
+    var ticks:=0
+    var saw_node:=false
+    for i in 850:
+        await process_frame
+        ticks+=1
+        frames+=1
+        observe(str(start.node)+"→"+dest,ticks)
+        if n.active_move:moved=true
+        if n.anchor==dest:
+            saw_node=true
+            break
+        if ticks>9 and n.anchor==start.node and not moved:break
+    off(k)
+    await process_frame
+    check(saw_node and moved,"walk %s:%s -> %s got=%s foot=%s"%( [n.area_id,start.node,dest,n.anchor,str(n.foot)]))
+    if not ok:return
+    walked+=1
+    print("KEY_WALK ",JSON.stringify({"area":n.area_id,"from":start.node,"to":dest,"key":OS.get_keycode_string(k),"frames":ticks,"actual_foot":xy(n.foot)}))
+func door(want:String,node:String):
+    if not ok:return
+    var orig=snap()
+    press(KEY_E,true)
+    for i in 45:
+        await process_frame
+        if current_scene!=null and current_scene.area_id==want:break
+    off(KEY_E)
+    await process_frame
+    n=current_scene
+    check(n!=null and n.area_id==want and n.anchor==node,"E expected %s:%s"%[want,node])
+    if not ok:return
+    check_texture();transfers+=1
+    print("KEY_E ",JSON.stringify({"from":[orig.area,orig.node],"to":[n.area_id,n.anchor],"foot":xy(n.foot)}))
+func tour():
+    var b="fungal_bellworks";var w="fungal_weighhouse";var f="fungal_raftloft";var d="fungal_dropwell"
+    var e=change_scene_to_file("res://scenes/fungal_bellworks_test.tscn");check(e==OK,"load")
+    await scene_changed
+    await process_frame
+    n=current_scene;check_texture()
+    print("RUN_CTX ",JSON.stringify({"display":DisplayServer.get_name(),"renderer":RenderingServer.get_current_rendering_method(),"view":str(n.get_viewport_rect().size),"project_md5":FileAccess.get_md5("res://project.godot")}))
+    var a=snap()
+    await travel("root",KEY_RIGHT)
+    if not ok:quit(1);return
+    segment("入口贴边",a,snap(),"clamp_x")
+    a=snap();await travel("ditch",KEY_RIGHT);segment("菌林湿沟",a,snap(),"horizontal")
+    await travel("pack",KEY_RIGHT);await travel("bunk",KEY_RIGHT)
+    await door(f,"sill")
+    a=snap();await travel("beam",KEY_RIGHT);await travel("ladder",KEY_RIGHT);await travel("top",KEY_UP);await travel("letters",KEY_RIGHT);segment("宿舍上铺",a,snap(),"static")
+    await travel("top",KEY_LEFT);await travel("ladder",KEY_DOWN);await travel("beam",KEY_LEFT);await travel("sill",KEY_LEFT);await door(b,"bunk")
+    a=snap();await travel("weigh",KEY_RIGHT);segment("镇中到秤房",a,snap(),"horizontal")
+    await door(w,"outside");await door(b,"weigh");await door(w,"outside")
+    a=snap();await travel("ladder",KEY_RIGHT);await travel("scale",KEY_RIGHT);segment("秤房秤台",a,snap(),"static")
+    await travel("stair",KEY_RIGHT);await travel("pit",KEY_RIGHT);await travel("hatch",KEY_RIGHT)
+    await door(d,"office");await door(w,"hatch");await door(d,"office")
+    await travel("mid",KEY_LEFT)
+    a=snap();await travel("turn",KEY_DOWN);segment("井中下梯",a,snap(),"vertical")
+    await travel("low",KEY_LEFT);await travel("foot",KEY_DOWN)
+    a=snap();await travel("low",KEY_UP);segment("井底回爬",a,snap(),"vertical")
+    await travel("turn",KEY_RIGHT);await travel("mid",KEY_UP);await travel("hinge",KEY_LEFT);await travel("upper",KEY_UP);await travel("rise",KEY_LEFT);await travel("cap",KEY_UP);await travel("lip",KEY_LEFT)
+    await door(b,"throat");await door(d,"lip");await door(b,"throat")
+    await travel("foot",KEY_RIGHT)
+    a=snap();await travel("landing",KEY_UP);segment("钟脚折阶",a,snap(),"climb")
+    await travel("shelter",KEY_LEFT);a=snap();await travel("cradle",KEY_UP);segment("钟腹直梯",a,snap(),"vertical")
+    await travel("yoke",KEY_RIGHT);await travel("upper",KEY_UP);await travel("rim",KEY_RIGHT)
+    check(checked.size()==4 and transfers==11 and walked==37,"coverage areas=%s doors=%s legs=%s"%[checked.size(),transfers,walked])
+    print("TOUR_END ",JSON.stringify({"result":"PASS" if ok else "FAIL","frames":frames,"walked":walked,"doors":transfers,"layer_frame_checks":frame_layer_checks,"recorded_samples":samples,"areas":checked.keys(),"max_screen_error":peak,"last":n.anchor}))
+    quit(0 if ok else 1)
+

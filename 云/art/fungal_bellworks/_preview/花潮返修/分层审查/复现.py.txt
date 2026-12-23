@@ -1,0 +1,95 @@
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageFont
+import hashlib,io,sys,types,contextlib,numpy as np
+sys.path.insert(0,'tools')
+import fungal_bellworks_art as A
+from snowfield_art import components
+q=A.PRE/'花潮返修';d=q/'绞轮接头';ins=q/'分层审查'
+def before(i):
+ o=types.ModuleType('original'+str(i));o.__file__=A.__file__
+ exec(compile((q/f'r{i}_before_source.py.txt').read_text(),o.__file__,'exec'),o.__dict__)
+ return o
+old=before(9);old10=before(10)
+def arm(mod):
+ a=Image.new('RGBA',(650,685));mod.broken_drum(a,1660,93)
+ return a
+def font(s):return ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc',s)
+def title(im,x,y,t,s=18):ImageDraw.Draw(im).text((x,y),t,fill='#ebe1cc',font=font(s))
+def flat(im):
+ a=Image.new('RGB',im.size,'#d7c9b6');a.paste(im,mask=im.getchannel('A'));return a
+def md5(p):return hashlib.md5(p.read_bytes()).hexdigest()
+log=io.StringIO()
+with contextlib.redirect_stdout(log):
+ for m in (old,A):
+  print('原稿' if m==old else '正式稿')
+  try:A.check_rear_arm(m.broken_drum)
+  except AssertionError as e:
+   if m!=old:raise
+   print('预期失败',e)
+  else:assert m==A
+ for m in (old10,A):
+  print('原稿' if m==old10 else '正式稿')
+  try:A.assembly('港口和系泊船','far',m.shipping_horizon,[(798,217),(801,217)])
+  except AssertionError as e:
+   if m!=old10:raise
+   print('预期失败',e)
+  else:assert m==A
+  try:A.check_hook(m.backstreet)
+  except AssertionError as e:
+   if m==A:raise
+   print('预期失败',e)
+  else:assert m==A
+  gaps=A.root_gaps(Image.open((ins/'修前原层' if m==old10 else A.OUT)/'front.png'))
+  assert bool(gaps)==(m==old10)
+  if gaps:print('各处首个透底像素及长度',gaps)
+  g=A.blank('main');m.stairs(ImageDraw.Draw(g));m.town_petals(g);m.service_flight(g)
+  holes=[(x,y)for x,y in [(1802,601),(1817,601),(1802,475),(1817,475),(2002,355),(2017,355)] if not g.getpixel((x,y))[3]]
+  print('未被托座接住的梯脚',holes)
+  assert bool(holes)==(m==old10)
+print(log.getvalue());(ins/'旧稿回归.txt').write_text(log.getvalue())
+# Exact scale, matching crops in world coordinates from each script and from the actual exported camera.
+board=Image.new('RGB',(1000,914),'#1a202b')
+for i,m in enumerate((old,A)):
+ x=12+496*i
+ a=arm(m)
+ box=(1641,642,1761,746)
+ part=a.crop((box[0]-1660,box[1]-93,box[2]-1660,box[3]-93))
+ part.save(d/('旧后梁.png' if not i else '新后梁.png'))
+ title(board,x,8,'修前   /   卸下前轮和支脚' if not i else '修后   /   梁颈包住轴座')
+ board.paste(flat(part).resize((480,416),0),(x,36))
+ title(board,x,462,'修前   /   透过辐孔' if not i else '修后   /   同一机位')
+ seen=Image.open(q/'r9_before_钟根.png' if not i else A.PRE/'final_cam_钟根.png').convert('RGB').resize((480,270),0)
+ board.paste(seen.crop((61,80,181,184)).resize((480,416),0),(x,490))
+board.save(d/'取下轮子看后梁.png')
+org={k:Image.open(ins/'修前原层'/(k+'.png')).convert('RGBA') for k in A.speeds}
+org['main']=Image.open(d/'原主层.png').convert('RGBA')
+new={k:Image.open(A.OUT/(k+'.png')).convert('RGBA') for k in A.speeds}
+assert np.array_equal(np.asarray(A.comp(org,A.cams['钟根'])),np.asarray(Image.open(q/'r9_before_钟根.png'))[::4,::4])
+# Examine occlusion in the actual route, anchored on the wheel. Sample the native route at one-pixel spacing, including the two end points.
+at=[1550,1600,1670,1720,1780,1830]
+r=Image.new('RGB',(3*404,2*468),'#1a202b')
+record=['晨的世界 x,相机 x,相机 y,屏中轴 x,屏中轴 y,辐孔附近修前后不同像素']
+for a in range(1550,1831):
+ v=A.gy(a);x,y=a-200,v-203;cam=(x,y,(a,v))
+ # flat lower walk
+ assert 0<=x<=A.W-480 and 0<=y<=A.H-270
+ for k,s in A.speeds.items():
+  px,py=round(x*s),round(y*s)
+  assert px+480<=new[k].width and py+270<=new[k].height
+ u,t=1702-x,707-y
+ b=(u-63,t-70,u+67,t+74)
+ left,right=[A.comp(src,cam).crop(b).convert('RGB') for src in (org,new)]
+ n=np.any(np.asarray(left)!=np.asarray(right),axis=2).sum()
+ record.append(f'{a},{x},{y},{u},{t},{n}')
+ if a in at:
+  j=at.index(a);xx=(j%3)*404+7;yy=(j//3)*468
+  title(r,xx,yy+4,f'相机 ({x}, {y})',16);r.paste(right.resize((390,432),0),(xx,yy+29))
+r.save(d/'走过绞轮_六处.png')
+(d/'走过绞轮_逐像素取景.csv').write_text('\n'.join(record)+'\n')
+table=['层 | 审阅原层 MD5 | 正式 MD5 | 改变的原生像素','---|---|---|---:']
+for k in A.speeds:
+ p=ins/'修前原层'/(k+'.png');q1=A.OUT/(k+'.png')
+ delta=np.any(np.asarray(Image.open(p))!=np.asarray(Image.open(q1)),axis=2).sum()
+ table.append(f'{k} | {md5(p)} | {md5(q1)} | {delta}')
+(ins/'逐层变动.md').write_text('\n'.join(table)+'\n')
+print(*table,sep='\n')

@@ -1,0 +1,45 @@
+extends SceneTree
+# 比较真实 CanvasItem 画布变换；不创建窗口，不读屏幕。
+func _initialize() -> void: call_deferred("run")
+func origin_at(n: Node, key: String) -> Array:
+	n.edge={}
+	n.anchor=key
+	n.foot=n.v(n.nodes[key])
+	n.sync_view()
+	await process_frame
+	var positions: Array = []
+	for s in n.layers:
+		var xf: Transform2D = s.get_global_transform_with_canvas()
+		positions.append(xf.origin/Vector2(xf.x.length(),xf.y.length()))
+	return [n.cam_origin(),positions]
+func run() -> void:
+	var ok := true
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("--pan="):continue
+		for area in arg.trim_prefix("--pan=").split(","):
+			change_scene_to_file("res://scenes/%s_test.tscn"%area)
+			await scene_changed
+			var n=current_scene
+			var px := ""
+			var qx := ""
+			var score := -1.0
+			for a in n.nodes:
+				for b in n.nodes:
+					var g: Vector2 = (n.v(n.nodes[a])-n.v(n.nodes[b])).abs()
+					if g.x*g.y<=score:continue
+					score=g.x*g.y
+					px=str(a)
+					qx=str(b)
+			var aa: Array = await origin_at(n,px)
+			var bb: Array = await origin_at(n,qx)
+			var pan: Vector2 = aa[0]-bb[0]
+			var worst := Vector2.ZERO
+			for i in n.layers.size():
+				var move: Vector2 = bb[1][i]-aa[1][i]
+				var error: Vector2 = (move - pan*Vector2(n.ratios[i])).abs()
+				worst = worst.max(error)
+			var local: bool = absf(pan.x)>90 and absf(pan.y)>200 and worst.x<=1.01 and worst.y<=1.01
+			ok = ok and local
+			print("PAN_GRID ",area," ","PASS" if local else "FAIL"," from=",px," to=",qx," camera_px=",pan," max_layer_error_px=",worst)
+	quit(0 if ok else 1)
+

@@ -1,0 +1,13 @@
+FLOAT {'main': 0, 'front': 0}
+  WARN orphan_pixels                      13  (expect <=2)  只出现一次、和周围都不同的孤立像素（噪点）
+  WARN n_families                       12.0  (expect 3..10.6)  色相家族太多：Oscar 一个角色通常只用 1-2 个色相的窄色阶
+  WARN regions_per_1000px             35.432  (expect 1.21..13.6)  色块密度和 Oscar 不一样（太碎=噪点，太少=没有切面）
+  WARN share_single_px_regions         0.323  (expect 0.0662..0.175)  单像素色块太多，看起来像噪点
+  WARN speckle_px                      0.011  (expect 0.0001..0.0014)  内部太碎：单个像素的色块太多，像把像素打乱了（Oscar 原图约 3%~5%）
+  -> 0 FAIL, 5 WARN, 7 OK
+R1 实改 84800 原生像素；R2 实改 52998 原生像素。R2 改前等于 R1 改后。正式图等于 R2 改后，4× 最近邻核对通过。
+r1_before b28871afe2350dea38f7af7ea446cdce
+r1_after 974ecdf7ddb8d8a952ca65e81de6503f
+r2_before 974ecdf7ddb8d8a952ca65e81de6503f
+r2_after f6d6e033d831f5a93cbed3f810f6c372
+警告涉及近景红绿反色、倒影、细菌褶、铆件等细碎连通色块。水/天无抖动归并为76色，主层保留墨绿色漆面与小面积暖瓷的层次。

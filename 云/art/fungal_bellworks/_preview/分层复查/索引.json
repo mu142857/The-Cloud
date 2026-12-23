@@ -1,0 +1,1505 @@
+{
+  "sky": {
+    "md5": "7b8aca91bdb0e60bfef757c60028ce71",
+    "size": [
+      480,
+      270
+    ],
+    "tiles": {
+      "sky_0_0.png": {
+        "rect": [
+          0,
+          0,
+          368,
+          224
+        ],
+        "transparent": false
+      },
+      "sky_352_0.png": {
+        "rect": [
+          352,
+          0,
+          480,
+          224
+        ],
+        "transparent": false
+      },
+      "sky_0_208.png": {
+        "rect": [
+          0,
+          208,
+          368,
+          270
+        ],
+        "transparent": false
+      },
+      "sky_352_208.png": {
+        "rect": [
+          352,
+          208,
+          480,
+          270
+        ],
+        "transparent": false
+      }
+    }
+  },
+  "ridge": {
+    "md5": "5cf7b40c3a6ac65c3771bc1df55fb924",
+    "size": [
+      605,
+      314
+    ],
+    "tiles": {
+      "ridge_0_0.png": {
+        "rect": [
+          0,
+          0,
+          368,
+          224
+        ],
+        "transparent": false
+      },
+      "ridge_352_0.png": {
+        "rect": [
+          352,
+          0,
+          605,
+          224
+        ],
+        "transparent": false
+      },
+      "ridge_0_208.png": {
+        "rect": [
+          0,
+          208,
+          368,
+          314
+        ],
+        "transparent": false
+      },
+      "ridge_352_208.png": {
+        "rect": [
+          352,
+          208,
+          605,
+          314
+        ],
+        "transparent": false
+      }
+    }
+  },
+  "far": {
+    "md5": "9e9b955e6a0440442905075be29495fc",
+    "size": [
+      855,
+      402
+    ],
+    "tiles": {
+      "far_0_0.png": {
+        "rect": [
+          0,
+          0,
+          368,
+          224
+        ],
+        "transparent": false
+      },
+      "far_352_0.png": {
+        "rect": [
+          352,
+          0,
+          720,
+          224
+        ],
+        "transparent": false
+      },
+      "far_704_0.png": {
+        "rect": [
+          704,
+          0,
+          855,
+          224
+        ],
+        "transparent": false
+      },
+      "far_0_208.png": {
+        "rect": [
+          0,
+          208,
+          368,
+          402
+        ],
+        "transparent": false
+      },
+      "far_352_208.png": {
+        "rect": [
+          352,
+          208,
+          720,
+          402
+        ],
+        "transparent": false
+      },
+      "far_704_208.png": {
+        "rect": [
+          704,
+          208,
+          855,
+          402
+        ],
+        "transparent": false
+      }
+    }
+  },
+  "midfar": {
+    "md5": "b4a79aecaec0a2cc64e6b93d402ca0c5",
+    "size": [
+      1271,
+      548
+    ],
+    "tiles": {
+      "midfar_0_0.png": {
+        "rect": [
+          0,
+          0,
+          368,
+          224
+        ],
+        "transparent": true
+      },
+      "midfar_352_0.png": {
+        "rect": [
+          352,
+          0,
+          720,
+          224
+        ],
+        "transparent": true
+      },
+      "midfar_704_0.png": {
+        "rect": [
+          704,
+          0,
+          1072,
+          224
+        ],
+        "transparent": true
+      },
+      "midfar_1056_0.png": {
+        "rect": [
+          1056,
+          0,
+          1271,
+          224
+        ],
+        "transparent": true
+      },
+      "midfar_0_208.png": {
+        "rect": [
+          0,
+          208,
+          368,
+          432
+        ],
+        "transparent": false
+      },
+      "midfar_352_208.png": {
+        "rect": [
+          352,
+          208,
+          720,
+          432
+        ],
+        "transparent": false
+      },
+      "midfar_704_208.png": {
+        "rect": [
+          704,
+          208,
+          1072,
+          432
+        ],
+        "transparent": false
+      },
+      "midfar_1056_208.png": {
+        "rect": [
+          1056,
+          208,
+          1271,
+          432
+        ],
+        "transparent": false
+      },
+      "midfar_0_416.png": {
+        "rect": [
+          0,
+          416,
+          368,
+          548
+        ],
+        "transparent": false
+      },
+      "midfar_352_416.png": {
+        "rect": [
+          352,
+          416,
+          720,
+          548
+        ],
+        "transparent": false
+      },
+      "midfar_704_416.png": {
+        "rect": [
+          704,
+          416,
+          1072,
+          548
+        ],
+        "transparent": false
+      },
+      "midfar_1056_416.png": {
+        "rect": [
+          1056,
+          416,
+          1271,
+          548
+        ],
+        "transparent": false
+      }
+    }
+  },
+  "mid": {
+    "md5": "0664299d4a640d93b0da71afb92d7598",
+    "size": [
+      1770,
+      723
+    ],
+    "tiles": {
+      "mid_0_0.png": {
+        "rect": [
+          0,
+          0,
+          368,
+          224
+        ],
+        "transparent": true
+      },
+      "mid_352_0.png": {
+        "rect": [
+          352,
+          0,
+          720,
+          224
+        ],
+        "transparent": true
+      },
+      "mid_704_0.png": {
+        "rect": [
+          704,
+          0,
+          1072,
+          224
+        ],
+        "transparent": true
+      },
+      "mid_1056_0.png": {
+        "rect": [
+          1056,
+          0,
+          1424,
+          224
+        ],
+        "transparent": true
+      },
+      "mid_1408_0.png": {
+        "rect": [
+          1408,
+          0,
+          1770,
+          224
+        ],
+        "transparent": true
+      },
+      "mid_1760_0.png": {
+        "rect": [
+          1760,
+          0,
+          1770,
+          224
+        ],
+        "transparent": true
+      },
+      "mid_0_208.png": {
+        "rect": [
+          0,
+          208,
+          368,
+          432
+        ],
+        "transparent": false
+      },
+      "mid_352_208.png": {
+        "rect": [
+          352,
+          208,
+          720,
+          432
+        ],
+        "transparent": false
+      },
+      "mid_704_208.png": {
+        "rect": [
+          704,
+          208,
+          1072,
+          432
+        ],
+        "transparent": true
+      },
+      "mid_1056_208.png": {
+        "rect": [
+          1056,
+          208,
+          1424,
+          432
+        ],
+        "transparent": true
+      },
+      "mid_1408_208.png": {
+        "rect": [
+          1408,
+          208,
+          1770,
+          432
+        ],
+        "transparent": false
+      },
+      "mid_1760_208.png": {
+        "rect": [
+          1760,
+          208,
+          1770,
+          432
+        ],
+        "transparent": true
+      },
+      "mid_0_416.png": {
+        "rect": [
+          0,
+          416,
+          368,
+          640
+        ],
+        "transparent": false
+      },
+      "mid_352_416.png": {
+        "rect": [
+          352,
+          416,
+          720,
+          640
+        ],
+        "transparent": false
+      },
+      "mid_704_416.png": {
+        "rect": [
+          704,
+          416,
+          1072,
+          640
+        ],
+        "transparent": false
+      },
+      "mid_1056_416.png": {
+        "rect": [
+          1056,
+          416,
+          1424,
+          640
+        ],
+        "transparent": false
+      },
+      "mid_1408_416.png": {
+        "rect": [
+          1408,
+          416,
+          1770,
+          640
+        ],
+        "transparent": false
+      },
+      "mid_1760_416.png": {
+        "rect": [
+          1760,
+          416,
+          1770,
+          640
+        ],
+        "transparent": false
+      },
+      "mid_0_624.png": {
+        "rect": [
+          0,
+          624,
+          368,
+          723
+        ],
+        "transparent": false
+      },
+      "mid_352_624.png": {
+        "rect": [
+          352,
+          624,
+          720,
+          723
+        ],
+        "transparent": false
+      },
+      "mid_704_624.png": {
+        "rect": [
+          704,
+          624,
+          1072,
+          723
+        ],
+        "transparent": false
+      },
+      "mid_1056_624.png": {
+        "rect": [
+          1056,
+          624,
+          1424,
+          723
+        ],
+        "transparent": false
+      },
+      "mid_1408_624.png": {
+        "rect": [
+          1408,
+          624,
+          1770,
+          723
+        ],
+        "transparent": false
+      },
+      "mid_1760_624.png": {
+        "rect": [
+          1760,
+          624,
+          1770,
+          723
+        ],
+        "transparent": false
+      }
+    }
+  },
+  "main": {
+    "md5": "7a1d1f7b4ec3628755bbbe6fc892ed26",
+    "size": [
+      2560,
+      1000
+    ],
+    "tiles": {
+      "main_0_0.png": {
+        "rect": [
+          0,
+          0,
+          368,
+          224
+        ],
+        "transparent": true
+      },
+      "main_352_0.png": {
+        "rect": [
+          352,
+          0,
+          720,
+          224
+        ],
+        "transparent": true
+      },
+      "main_704_0.png": {
+        "rect": [
+          704,
+          0,
+          1072,
+          224
+        ],
+        "transparent": true
+      },
+      "main_1056_0.png": {
+        "rect": [
+          1056,
+          0,
+          1424,
+          224
+        ],
+        "transparent": true
+      },
+      "main_1408_0.png": {
+        "rect": [
+          1408,
+          0,
+          1776,
+          224
+        ],
+        "transparent": true
+      },
+      "main_1760_0.png": {
+        "rect": [
+          1760,
+          0,
+          2128,
+          224
+        ],
+        "transparent": false
+      },
+      "main_2112_0.png": {
+        "rect": [
+          2112,
+          0,
+          2480,
+          224
+        ],
+        "transparent": false
+      },
+      "main_2464_0.png": {
+        "rect": [
+          2464,
+          0,
+          2560,
+          224
+        ],
+        "transparent": true
+      },
+      "main_0_208.png": {
+        "rect": [
+          0,
+          208,
+          368,
+          432
+        ],
+        "transparent": true
+      },
+      "main_352_208.png": {
+        "rect": [
+          352,
+          208,
+          720,
+          432
+        ],
+        "transparent": true
+      },
+      "main_704_208.png": {
+        "rect": [
+          704,
+          208,
+          1072,
+          432
+        ],
+        "transparent": true
+      },
+      "main_1056_208.png": {
+        "rect": [
+          1056,
+          208,
+          1424,
+          432
+        ],
+        "transparent": true
+      },
+      "main_1408_208.png": {
+        "rect": [
+          1408,
+          208,
+          1776,
+          432
+        ],
+        "transparent": true
+      },
+      "main_1760_208.png": {
+        "rect": [
+          1760,
+          208,
+          2128,
+          432
+        ],
+        "transparent": false
+      },
+      "main_2112_208.png": {
+        "rect": [
+          2112,
+          208,
+          2480,
+          432
+        ],
+        "transparent": false
+      },
+      "main_2464_208.png": {
+        "rect": [
+          2464,
+          208,
+          2560,
+          432
+        ],
+        "transparent": true
+      },
+      "main_0_416.png": {
+        "rect": [
+          0,
+          416,
+          368,
+          640
+        ],
+        "transparent": true
+      },
+      "main_352_416.png": {
+        "rect": [
+          352,
+          416,
+          720,
+          640
+        ],
+        "transparent": true
+      },
+      "main_704_416.png": {
+        "rect": [
+          704,
+          416,
+          1072,
+          640
+        ],
+        "transparent": true
+      },
+      "main_1056_416.png": {
+        "rect": [
+          1056,
+          416,
+          1424,
+          640
+        ],
+        "transparent": false
+      },
+      "main_1408_416.png": {
+        "rect": [
+          1408,
+          416,
+          1776,
+          640
+        ],
+        "transparent": false
+      },
+      "main_1760_416.png": {
+        "rect": [
+          1760,
+          416,
+          2128,
+          640
+        ],
+        "transparent": false
+      },
+      "main_2112_416.png": {
+        "rect": [
+          2112,
+          416,
+          2480,
+          640
+        ],
+        "transparent": false
+      },
+      "main_2464_416.png": {
+        "rect": [
+          2464,
+          416,
+          2560,
+          640
+        ],
+        "transparent": false
+      },
+      "main_0_624.png": {
+        "rect": [
+          0,
+          624,
+          368,
+          848
+        ],
+        "transparent": false
+      },
+      "main_352_624.png": {
+        "rect": [
+          352,
+          624,
+          720,
+          848
+        ],
+        "transparent": false
+      },
+      "main_704_624.png": {
+        "rect": [
+          704,
+          624,
+          1072,
+          848
+        ],
+        "transparent": false
+      },
+      "main_1056_624.png": {
+        "rect": [
+          1056,
+          624,
+          1424,
+          848
+        ],
+        "transparent": false
+      },
+      "main_1408_624.png": {
+        "rect": [
+          1408,
+          624,
+          1776,
+          848
+        ],
+        "transparent": false
+      },
+      "main_1760_624.png": {
+        "rect": [
+          1760,
+          624,
+          2128,
+          848
+        ],
+        "transparent": false
+      },
+      "main_2112_624.png": {
+        "rect": [
+          2112,
+          624,
+          2480,
+          848
+        ],
+        "transparent": false
+      },
+      "main_2464_624.png": {
+        "rect": [
+          2464,
+          624,
+          2560,
+          848
+        ],
+        "transparent": false
+      },
+      "main_0_832.png": {
+        "rect": [
+          0,
+          832,
+          368,
+          1000
+        ],
+        "transparent": false
+      },
+      "main_352_832.png": {
+        "rect": [
+          352,
+          832,
+          720,
+          1000
+        ],
+        "transparent": false
+      },
+      "main_704_832.png": {
+        "rect": [
+          704,
+          832,
+          1072,
+          1000
+        ],
+        "transparent": false
+      },
+      "main_1056_832.png": {
+        "rect": [
+          1056,
+          832,
+          1424,
+          1000
+        ],
+        "transparent": false
+      },
+      "main_1408_832.png": {
+        "rect": [
+          1408,
+          832,
+          1776,
+          1000
+        ],
+        "transparent": false
+      },
+      "main_1760_832.png": {
+        "rect": [
+          1760,
+          832,
+          2128,
+          1000
+        ],
+        "transparent": false
+      },
+      "main_2112_832.png": {
+        "rect": [
+          2112,
+          832,
+          2480,
+          1000
+        ],
+        "transparent": false
+      },
+      "main_2464_832.png": {
+        "rect": [
+          2464,
+          832,
+          2560,
+          1000
+        ],
+        "transparent": false
+      }
+    }
+  },
+  "front": {
+    "md5": "d3071d40c0c58bc0596b4470e61691d5",
+    "size": [
+      3392,
+      1292
+    ],
+    "tiles": {
+      "front_0_0.png": {
+        "rect": [
+          0,
+          0,
+          368,
+          224
+        ],
+        "transparent": true
+      },
+      "front_352_0.png": {
+        "rect": [
+          352,
+          0,
+          720,
+          224
+        ],
+        "transparent": true
+      },
+      "front_704_0.png": {
+        "rect": [
+          704,
+          0,
+          1072,
+          224
+        ],
+        "transparent": true
+      },
+      "front_1056_0.png": {
+        "rect": [
+          1056,
+          0,
+          1424,
+          224
+        ],
+        "transparent": true
+      },
+      "front_1408_0.png": {
+        "rect": [
+          1408,
+          0,
+          1776,
+          224
+        ],
+        "transparent": true
+      },
+      "front_1760_0.png": {
+        "rect": [
+          1760,
+          0,
+          2128,
+          224
+        ],
+        "transparent": true
+      },
+      "front_2112_0.png": {
+        "rect": [
+          2112,
+          0,
+          2480,
+          224
+        ],
+        "transparent": true
+      },
+      "front_2464_0.png": {
+        "rect": [
+          2464,
+          0,
+          2832,
+          224
+        ],
+        "transparent": true
+      },
+      "front_2816_0.png": {
+        "rect": [
+          2816,
+          0,
+          3184,
+          224
+        ],
+        "transparent": true
+      },
+      "front_3168_0.png": {
+        "rect": [
+          3168,
+          0,
+          3392,
+          224
+        ],
+        "transparent": true
+      },
+      "front_0_208.png": {
+        "rect": [
+          0,
+          208,
+          368,
+          432
+        ],
+        "transparent": true
+      },
+      "front_352_208.png": {
+        "rect": [
+          352,
+          208,
+          720,
+          432
+        ],
+        "transparent": true
+      },
+      "front_704_208.png": {
+        "rect": [
+          704,
+          208,
+          1072,
+          432
+        ],
+        "transparent": true
+      },
+      "front_1056_208.png": {
+        "rect": [
+          1056,
+          208,
+          1424,
+          432
+        ],
+        "transparent": true
+      },
+      "front_1408_208.png": {
+        "rect": [
+          1408,
+          208,
+          1776,
+          432
+        ],
+        "transparent": true
+      },
+      "front_1760_208.png": {
+        "rect": [
+          1760,
+          208,
+          2128,
+          432
+        ],
+        "transparent": true
+      },
+      "front_2112_208.png": {
+        "rect": [
+          2112,
+          208,
+          2480,
+          432
+        ],
+        "transparent": true
+      },
+      "front_2464_208.png": {
+        "rect": [
+          2464,
+          208,
+          2832,
+          432
+        ],
+        "transparent": true
+      },
+      "front_2816_208.png": {
+        "rect": [
+          2816,
+          208,
+          3184,
+          432
+        ],
+        "transparent": true
+      },
+      "front_3168_208.png": {
+        "rect": [
+          3168,
+          208,
+          3392,
+          432
+        ],
+        "transparent": true
+      },
+      "front_0_416.png": {
+        "rect": [
+          0,
+          416,
+          368,
+          640
+        ],
+        "transparent": true
+      },
+      "front_352_416.png": {
+        "rect": [
+          352,
+          416,
+          720,
+          640
+        ],
+        "transparent": true
+      },
+      "front_704_416.png": {
+        "rect": [
+          704,
+          416,
+          1072,
+          640
+        ],
+        "transparent": true
+      },
+      "front_1056_416.png": {
+        "rect": [
+          1056,
+          416,
+          1424,
+          640
+        ],
+        "transparent": true
+      },
+      "front_1408_416.png": {
+        "rect": [
+          1408,
+          416,
+          1776,
+          640
+        ],
+        "transparent": true
+      },
+      "front_1760_416.png": {
+        "rect": [
+          1760,
+          416,
+          2128,
+          640
+        ],
+        "transparent": true
+      },
+      "front_2112_416.png": {
+        "rect": [
+          2112,
+          416,
+          2480,
+          640
+        ],
+        "transparent": true
+      },
+      "front_2464_416.png": {
+        "rect": [
+          2464,
+          416,
+          2832,
+          640
+        ],
+        "transparent": true
+      },
+      "front_2816_416.png": {
+        "rect": [
+          2816,
+          416,
+          3184,
+          640
+        ],
+        "transparent": true
+      },
+      "front_3168_416.png": {
+        "rect": [
+          3168,
+          416,
+          3392,
+          640
+        ],
+        "transparent": true
+      },
+      "front_0_624.png": {
+        "rect": [
+          0,
+          624,
+          368,
+          848
+        ],
+        "transparent": true
+      },
+      "front_352_624.png": {
+        "rect": [
+          352,
+          624,
+          720,
+          848
+        ],
+        "transparent": true
+      },
+      "front_704_624.png": {
+        "rect": [
+          704,
+          624,
+          1072,
+          848
+        ],
+        "transparent": true
+      },
+      "front_1056_624.png": {
+        "rect": [
+          1056,
+          624,
+          1424,
+          848
+        ],
+        "transparent": true
+      },
+      "front_1408_624.png": {
+        "rect": [
+          1408,
+          624,
+          1776,
+          848
+        ],
+        "transparent": true
+      },
+      "front_1760_624.png": {
+        "rect": [
+          1760,
+          624,
+          2128,
+          848
+        ],
+        "transparent": true
+      },
+      "front_2112_624.png": {
+        "rect": [
+          2112,
+          624,
+          2480,
+          848
+        ],
+        "transparent": true
+      },
+      "front_2464_624.png": {
+        "rect": [
+          2464,
+          624,
+          2832,
+          848
+        ],
+        "transparent": true
+      },
+      "front_2816_624.png": {
+        "rect": [
+          2816,
+          624,
+          3184,
+          848
+        ],
+        "transparent": true
+      },
+      "front_3168_624.png": {
+        "rect": [
+          3168,
+          624,
+          3392,
+          848
+        ],
+        "transparent": true
+      },
+      "front_0_832.png": {
+        "rect": [
+          0,
+          832,
+          368,
+          1056
+        ],
+        "transparent": true
+      },
+      "front_352_832.png": {
+        "rect": [
+          352,
+          832,
+          720,
+          1056
+        ],
+        "transparent": true
+      },
+      "front_704_832.png": {
+        "rect": [
+          704,
+          832,
+          1072,
+          1056
+        ],
+        "transparent": true
+      },
+      "front_1056_832.png": {
+        "rect": [
+          1056,
+          832,
+          1424,
+          1056
+        ],
+        "transparent": true
+      },
+      "front_1408_832.png": {
+        "rect": [
+          1408,
+          832,
+          1776,
+          1056
+        ],
+        "transparent": false
+      },
+      "front_1760_832.png": {
+        "rect": [
+          1760,
+          832,
+          2128,
+          1056
+        ],
+        "transparent": false
+      },
+      "front_2112_832.png": {
+        "rect": [
+          2112,
+          832,
+          2480,
+          1056
+        ],
+        "transparent": false
+      },
+      "front_2464_832.png": {
+        "rect": [
+          2464,
+          832,
+          2832,
+          1056
+        ],
+        "transparent": true
+      },
+      "front_2816_832.png": {
+        "rect": [
+          2816,
+          832,
+          3184,
+          1056
+        ],
+        "transparent": false
+      },
+      "front_3168_832.png": {
+        "rect": [
+          3168,
+          832,
+          3392,
+          1056
+        ],
+        "transparent": false
+      },
+      "front_0_1040.png": {
+        "rect": [
+          0,
+          1040,
+          368,
+          1264
+        ],
+        "transparent": false
+      },
+      "front_352_1040.png": {
+        "rect": [
+          352,
+          1040,
+          720,
+          1264
+        ],
+        "transparent": false
+      },
+      "front_704_1040.png": {
+        "rect": [
+          704,
+          1040,
+          1072,
+          1264
+        ],
+        "transparent": false
+      },
+      "front_1056_1040.png": {
+        "rect": [
+          1056,
+          1040,
+          1424,
+          1264
+        ],
+        "transparent": false
+      },
+      "front_1408_1040.png": {
+        "rect": [
+          1408,
+          1040,
+          1776,
+          1264
+        ],
+        "transparent": false
+      },
+      "front_1760_1040.png": {
+        "rect": [
+          1760,
+          1040,
+          2128,
+          1264
+        ],
+        "transparent": false
+      },
+      "front_2112_1040.png": {
+        "rect": [
+          2112,
+          1040,
+          2480,
+          1264
+        ],
+        "transparent": false
+      },
+      "front_2464_1040.png": {
+        "rect": [
+          2464,
+          1040,
+          2832,
+          1264
+        ],
+        "transparent": true
+      },
+      "front_2816_1040.png": {
+        "rect": [
+          2816,
+          1040,
+          3184,
+          1264
+        ],
+        "transparent": false
+      },
+      "front_3168_1040.png": {
+        "rect": [
+          3168,
+          1040,
+          3392,
+          1264
+        ],
+        "transparent": false
+      },
+      "front_0_1248.png": {
+        "rect": [
+          0,
+          1248,
+          368,
+          1292
+        ],
+        "transparent": false
+      },
+      "front_352_1248.png": {
+        "rect": [
+          352,
+          1248,
+          720,
+          1292
+        ],
+        "transparent": false
+      },
+      "front_704_1248.png": {
+        "rect": [
+          704,
+          1248,
+          1072,
+          1292
+        ],
+        "transparent": false
+      },
+      "front_1056_1248.png": {
+        "rect": [
+          1056,
+          1248,
+          1424,
+          1292
+        ],
+        "transparent": false
+      },
+      "front_1408_1248.png": {
+        "rect": [
+          1408,
+          1248,
+          1776,
+          1292
+        ],
+        "transparent": false
+      },
+      "front_1760_1248.png": {
+        "rect": [
+          1760,
+          1248,
+          2128,
+          1292
+        ],
+        "transparent": false
+      },
+      "front_2112_1248.png": {
+        "rect": [
+          2112,
+          1248,
+          2480,
+          1292
+        ],
+        "transparent": false
+      },
+      "front_2464_1248.png": {
+        "rect": [
+          2464,
+          1248,
+          2832,
+          1292
+        ],
+        "transparent": true
+      },
+      "front_2816_1248.png": {
+        "rect": [
+          2816,
+          1248,
+          3184,
+          1292
+        ],
+        "transparent": false
+      },
+      "front_3168_1248.png": {
+        "rect": [
+          3168,
+          1248,
+          3392,
+          1292
+        ],
+        "transparent": false
+      }
+    }
+  }
+}

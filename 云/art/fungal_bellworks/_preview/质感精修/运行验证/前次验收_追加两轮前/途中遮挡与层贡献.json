@@ -1,0 +1,58 @@
+{
+  "fungal_bellworks": {
+    "frames": 72,
+    "most_occluded_actor_pct": 0.0,
+    "worst_leg": "upper→rim",
+    "worst_sample": 2325,
+    "frames_with_foreground_pixels": 29,
+    "frames_with_visible_mid_or_far": 72,
+    "median_visible_native_pixels_per_layer": {
+      "front": 0,
+      "main": 64936,
+      "mid": 14356,
+      "midfar": 2940,
+      "far": 5974,
+      "ridge": 352,
+      "sky": 44994
+    }
+  },
+  "fungal_raftloft": {
+    "frames": 12,
+    "most_occluded_actor_pct": 0.0,
+    "worst_leg": "beam→sill",
+    "worst_sample": 694,
+    "frames_with_foreground_pixels": 12,
+    "frames_with_visible_mid_or_far": 0,
+    "median_visible_native_pixels_per_layer": {
+      "front": 23362,
+      "main": 76245,
+      "back": 29993
+    }
+  },
+  "fungal_weighhouse": {
+    "frames": 8,
+    "most_occluded_actor_pct": 0.0,
+    "worst_leg": "stair→pit",
+    "worst_sample": 994,
+    "frames_with_foreground_pixels": 8,
+    "frames_with_visible_mid_or_far": 0,
+    "median_visible_native_pixels_per_layer": {
+      "front": 10960,
+      "main": 81575,
+      "back": 37065
+    }
+  },
+  "fungal_dropwell": {
+    "frames": 37,
+    "most_occluded_actor_pct": 0.0,
+    "worst_leg": "cap→lip",
+    "worst_sample": 1694,
+    "frames_with_foreground_pixels": 37,
+    "frames_with_visible_mid_or_far": 0,
+    "median_visible_native_pixels_per_layer": {
+      "front": 1568,
+      "main": 63604,
+      "back": 64428
+    }
+  }
+}

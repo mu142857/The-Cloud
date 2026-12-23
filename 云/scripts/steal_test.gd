@@ -4,7 +4,7 @@ extends Node
 ## 玩法、操作见 scripts/steal.gd 文件头；设计见 docs/小偷玩法_设计.md。
 ## 命令行（-- 后面）：--auto  自动玩（自己扔石子、挑性价比最好的打），一轮结束打一行 STEAL_QA 然后退出。
 ##                    --scale=2  窗口开成几倍（默认 1 = 480×270）。
-## 作者在办公室测：不管设置是不是全屏，一律开成右下角小窗口；不改、不存玩家的设置。
+## 作者在办公室测：不管设置是不是全屏，一律开成左下角小窗口（作者 12-23：「放在左下角」）；不改、不存玩家的设置。
 ##   - / = 键：窗口 1～4 倍；M 键：静音 / 取消静音。
 ## 编辑器开着「嵌入游戏窗口」时窗口大小由编辑器管，这里改不了。
 
@@ -51,7 +51,7 @@ func _small_window() -> void:
 	var size := Vector2i(480, 270) * _scale
 	DisplayServer.window_set_size(size)
 	var scr := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
-	DisplayServer.window_set_position(scr.position + scr.size - size - Vector2i(24, 24))
+	DisplayServer.window_set_position(Vector2i(scr.position.x + 24, scr.end.y - size.y - 24))
 
 
 func _unhandled_input(event: InputEvent) -> void:

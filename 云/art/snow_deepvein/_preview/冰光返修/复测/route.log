@@ -1,0 +1,39 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+VEIN_LAYER 0 path=res://art/snow_deepvein/sky.png wh=(480.0, 270.0) ratio=(0.0, 0.0) sha256=6b8e999c76c00f4c5dfe506fbc4f0daeed63a77a0c0e98d231a2bf9e6b40c3e8
+VEIN_LAYER 1 path=res://art/snow_deepvein/ridge.png wh=(874.0, 330.0) ratio=(0.06, 0.06) sha256=68d10d916f00e870a05ed5971632fa58ef3c6badacd3cef73b175030e9aa771f
+VEIN_LAYER 2 path=res://art/snow_deepvein/far.png wh=(1661.0, 449.0) ratio=(0.18, 0.18) sha256=0a1b67a6721861523900efdcaa99bf27969e86d876b22e6a1dfa434376b810ab
+VEIN_LAYER 3 path=res://art/snow_deepvein/midfar.png wh=(2973.0, 647.0) ratio=(0.38, 0.38) sha256=76be2731e2578fa9639528a8cc487feba83f9630236c7b51833e8107e225b8be
+VEIN_LAYER 4 path=res://art/snow_deepvein/mid.png wh=(4548.0, 884.0) ratio=(0.62, 0.62) sha256=041414a5adba827c15effee83ef90ac6c392775d8fb1f5cb78b2073688e9da09
+VEIN_LAYER 5 path=res://art/snow_deepvein/main.png wh=(7040.0, 1260.0) ratio=(1.0, 1.0) sha256=5266f5eae444a82ecc0812a9cbdd40fe44a20cfd62d34a98f8bef57df988fa6d
+VEIN_LAYER 6 path=res://art/snow_deepvein/front.png wh=(9664.0, 1656.0) ratio=(1.4, 1.4) sha256=6d0826bf28d38c6f60e58a47e3255ba32be0feb0784ce29bf4fd57f154ea90eb
+VEIN_STEP west -> return key=Right dest=return length=416.082540750504 frames=113 cam=(300.0, 262.0)
+VEIN_STEP return -> turn key=Right dest=turn length=357.851017951965 frames=97 cam=(640.0, 356.0)
+VEIN_STEP turn -> hoist key=Right dest=hoist length=312.673105478287 frames=85 cam=(940.0, 438.0)
+VEIN_STEP hoist -> thaw key=Right dest=thaw length=492.103476524353 frames=134 cam=(1400.0, 600.0)
+VEIN_STEP thaw -> lake key=Right dest=lake length=380.654902458191 frames=103 cam=(1740.0, 764.0)
+VEIN_STEP lake -> needle key=Right dest=needle length=460.672744274139 frames=125 cam=(2200.0, 763.0)
+VEIN_STEP needle -> shore key=Right dest=shore length=420.862535715103 frames=114 cam=(2620.0, 758.0)
+VEIN_STEP shore -> fork key=Right dest=fork length=180.026358544827 frames=49 cam=(2800.0, 757.0)
+VEIN_BRANCH_SELECTED fork -> undercut by Down at (3014.965, 970.5906)
+VEIN_STEP fork -> undercut key=Down+Right dest=undercut length=199.579966902733 frames=54 cam=(2970.0, 861.0)
+VEIN_STEP undercut -> lost key=Right dest=lost length=655.195708274841 frames=178 cam=(3620.0, 902.0)
+VEIN_STEP lost -> undercut key=Left dest=undercut length=655.199394702911 frames=178 cam=(2970.0, 861.0)
+VEIN_STEP undercut -> fork key=Left dest=fork length=199.579938173294 frames=54 cam=(2800.0, 757.0)
+VEIN_STEP fork -> sill key=Right dest=sill length=362.475135326385 frames=98 cam=(3150.0, 665.0)
+VEIN_STEP sill -> vault key=Right dest=vault length=442.84511423111 frames=120 cam=(3550.0, 478.0)
+VEIN_STEP vault -> ice key=Right dest=ice length=358.969960689545 frames=97 cam=(3880.0, 341.0)
+VEIN_STEP ice -> crown key=Right dest=crown length=432.196806907654 frames=117 cam=(4250.0, 125.0)
+VEIN_STEP crown -> ledge key=Right dest=ledge length=224.245267212391 frames=61 cam=(4470.0, 163.0)
+VEIN_BRANCH_SELECTED ledge -> flake by Up at (4684.827, 355.2169)
+VEIN_STEP ledge -> flake key=Up+Right dest=flake length=222.84027838707 frames=60 cam=(4660.0, 48.0)
+VEIN_STEP flake -> look key=Right dest=look length=314.379145622253 frames=85 cam=(4970.0, 21.0)
+VEIN_STEP look -> flake key=Left dest=flake length=314.374891281128 frames=85 cam=(4660.0, 48.0)
+VEIN_STEP flake -> ledge key=Left dest=ledge length=222.846670389175 frames=60 cam=(4470.0, 163.0)
+VEIN_STEP ledge -> cut key=Right dest=cut length=409.713140726089 frames=111 cam=(4850.0, 312.0)
+VEIN_STEP cut -> hush key=Right dest=hush length=404.583483815193 frames=110 cam=(5250.0, 327.0)
+VEIN_STEP hush -> cave key=Right dest=cave length=408.294416308403 frames=111 cam=(5650.0, 401.0)
+VEIN_STEP cave -> crush key=Right dest=crush length=392.840723216534 frames=107 cam=(6030.0, 493.0)
+VEIN_STEP crush -> glow key=Right dest=glow length=451.713834166527 frames=123 cam=(6480.0, 515.0)
+VEIN_STEP glow -> east key=Right dest=east length=234.408877372742 frames=63 cam=(6560.0, 537.0)
+VEIN_ROUTE_PASS {"actual_layer_checks":19229,"errors":{},"frames":2719,"max_camera":"(6560.0, 907.0)","max_transform_error":0.0,"min_camera":"(0.0, 13.0)","nodes":["west","return","turn","hoist","thaw","lake","needle","shore","fork","undercut","lost","sill","vault","ice","crown","ledge","flake","look","cut","hush","cave","crush","glow","east"]}

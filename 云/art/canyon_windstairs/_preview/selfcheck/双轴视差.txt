@@ -1,0 +1,4 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PAN_GRID canyon_foldshore PASS from=bank to=crest camera_px=(-2540.0, 660.0) max_layer_error_px=(0.399994, 0.800003)
+PAN_GRID canyon_windstairs PASS from=low to=rim camera_px=(-2040.0, 635.0) max_layer_error_px=(0.399994, 0.700012)

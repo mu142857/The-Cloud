@@ -1,0 +1,35 @@
+from pathlib import Path
+import json,re
+import numpy as np
+p=Path('art/fungal_bellworks/_preview/质感精修/运行验证')
+lines=(p/'tour.txt').read_text().splitlines();tracks=[json.loads(l[6:]) for l in lines if l.startswith('TRACK ')];end=next(json.loads(l[9:]) for l in lines if l.startswith('TOUR_END '));ctx=next(json.loads(l[8:]) for l in lines if l.startswith('RUN_CTX '));occ=json.loads((p/'途中遮挡与层贡献.json').read_text())
+get=lambda name:next(t for t in tracks if t['label']==name)
+def pos(v):return '('+', '.join(str(int(x)) if x==int(x) else str(x) for x in v)+')'
+out=['# 真菌星实际按键巡检','','原样复制 project.godot、四区场景/运行脚本/walk.json 与正式 PNG 到干净临时目录，无 override.cfg。先以 tools/gt_headless.sh --import 导入。再于一个 Godot 进程中按方向键移动、E 过门。未开窗口，未截图。八格预览图是据实际相机/精灵采样与同一份 PNG 在 Python 逐层重合成，仅用于复看遮挡。不包含运行时孢子与门口提示。','',f'Godot {ctx["display"]}，原生视口 {ctx["view"]}。整程 {end["walked"]} 段、{end["doors"]} 次过门、{end["frames"]} 个行走帧。{end["layer_frame_checks"]} 次逐层检查的最大位移误差 {end["max_screen_error"]} 原生像素，每一帧均无越界取纹理。每隔16帧记录一次，取得 {end["recorded_samples"]} 个中途样本。','','|关键段|相机位移|远层实移|主层实移|前景实移|','|---|---|---|---|---|']
+for t in tracks:
+ d=t['measured_delta'];out.append('|'+t['label']+'|'+pos(t['pan'])+'|'+pos(d.get('far',d.get('back')))+'|'+pos(d['main'])+'|'+pos(d['front'])+'|')
+out.extend(['','入口左边界仍锁住横轴。晨从 x=55 走到 x=200，画面没有伪造的水平位移。离开左界后和进镇到秤房时，实测近层移动快于远层。钟脚折阶既向右也向上，钟腹直梯只有纵向视差。两间 480×270 室内的相机原点均为 (0,0)，人物虽移动，布景不平移。分拣井横向固定，竖向按本井路点从 0 映射到 270。','','所有场景使用 CompressedTexture2D。逐一对照引擎实际 remap 路径、原生尺寸、PNG 与导入 ctex 的 MD5。再解码 ctex，无损 PNG 与导入产物的可见 RGBA 及 alpha 逐像素一致。只忽略完全透明像素在 Godot 边缘修正时重写的 RGB。','','|区域|实际中途采样帧|其中单帧最大的晨被前景遮挡比例|','|---|---:|---:|'])
+for area,t in occ.items():out.append('|'+area+'|'+str(t['frames'])+'|'+str(t['most_occluded_actor_pct'])+'%|')
+out.extend(['',f'外景 {occ["fungal_bellworks"]["frames"]} 个抽样中，有 {occ["fungal_bellworks"]["frames_with_foreground_pixels"]} 个视野含最近前景的实际非透明像素，另有 {occ["fungal_bellworks"]["frames_with_visible_mid_or_far"]} 个视野含中景或远景实体。前景在别的镜头留出了空段，所以不能把数值上的 1.4 倍移动说成全程都能看到近物。'])
+out.extend(['','预演用临时占位图，发现 E 过门后再调用旧场景 viewport 的错误。修复前后的原始日志单放在 按键预演_占位图。正式运行用原图和修正后的正式脚本，原始导入及同进程日志为 import.txt、tour.txt。'])
+(p/'正式验收.md').write_text('\n'.join(out)+'\n')
+
+
+# 归档后的两次正式记录各自保留，逐一列出当前 16 张载入资源。
+def read(d):return json.loads((d/'资源逐像素核对.json').read_text())
+a=read(p);b=read(p/'前次验收_外景花潮前')
+files={z['uri']:z['source_md5'] for z in b['imported_layers']}
+items=a['imported_layers'];changed=[u['uri'] for u in items if files[u['uri']]!=u['source_md5']]
+assert not a['override_cfg_present'] and len(items)==16
+assert all(not r['visible_rgba_diff_px'] and not r['alpha_diff_px'] for r in items)
+assert not any(re.search('SCRIPT ERROR|ERROR|WARNING|GT_TIMEOUT|ASSERT_FAIL',f.read_text()) for f in [p/n for n in ['import.txt','tour.txt','import_engine.txt','tour_engine.txt']])
+txt=(p/'正式验收.md').read_text()
+title,body=txt.split('\n',1)
+header=f"""# 花潮返修 · 真菌星四区实际按键巡检
+
+本次从冻结后的正式文件重新导入菌沼外景、浮桶宿舍、秤房和分拣井。对照花潮返修前的上次运行，有 {len(changed)} 张源图文件哈希变化。本次从空白 Godot 导入目录开始重跑，共核了 16 张实际纹理和 13 个原始配置、场景、脚本及路线文件。导入、运行和对应的引擎原始日志均无 ERROR、WARNING 或超时。上次通过记录单独保存在 前次验收_外景花潮前/。初次 E 按键查错记录独立保留在 按键预演_占位图/。
+"""
+tail=['','## 本次实际载入的纹理','','|引擎资源|源文件 MD5|与上次源图相比|可见 RGBA 变化像素数（相对本次源图）|','|---|---|---|---:|']
+for r in items:
+ tail.append('|'+r['uri']+'|'+r['source_md5']+'|'+('有变化' if r['uri'] in changed else '一致')+'|'+str(r['visible_rgba_diff_px'])+'|')
+(p/'正式验收.md').write_text(header+body+'\n'.join(tail)+'\n')

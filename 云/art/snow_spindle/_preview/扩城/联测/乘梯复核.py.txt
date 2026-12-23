@@ -1,0 +1,19 @@
+import sys
+from PIL import Image
+from pathlib import Path
+import json
+d=Path('art/snow_spindle');q=d/'_preview/扩城'
+b=json.loads((d/'walk.json').read_text())
+tag=sys.argv[1];old='before'in tag
+sh=Image.open('art/characters/chen/chen_oscar.png').convert('RGBA')
+sheet=Image.new('RGB',(960,810));ls=[(r,Image.open(d/(r['name']+'.png'))) for r in b['layers']]
+for i,y in enumerate([369,683,776,1053,1393,1655]):
+ im=Image.new('RGBA',(480,270));o=(1570,y-203)
+ for r,layer in ls:
+  u,v=[int(a*b+.5) for a,b in zip(o,r['speed'])];im.alpha_composite(layer.crop((u,v,u+480,v+270)))
+  if r['name']=='main':
+   if not old:im.alpha_composite(Image.open(d/'cabin.png'),(155,103))
+   ix=20 if old else 7;im.alpha_composite(sh.crop((ix*68,0,ix*68+68,60)),(172,146 if old else 147))
+ im.resize((1920,1080),0).save(q/f'{tag}_cam_行梯{y}.png')
+ sheet.paste(im,((i%2)*480,(i//2)*270))
+sheet.save('/tmp/cloud_icecity_dec7/'+tag+'cabs.png')

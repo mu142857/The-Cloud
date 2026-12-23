@@ -1,0 +1,114 @@
+extends SceneTree
+# 临时、只读关卡验证。仅派送 InputEventKey。路口、角色、相机和层的状态从当前游戏对象实测。
+const NAMES := ["sky","ridge","far","midfar","mid","main","front"]
+const R := [0.0,0.06,0.18,0.38,0.62,1.0,1.4]
+const VIEW := Vector2(480,270)
+const ROUTE := ["west","return","turn","hoist","thaw","lake","needle","shore","fork",
+	"undercut","lost","undercut","fork","sill","vault","ice","crown","ledge",
+	"flake","look","flake","ledge","cut","hush","cave","crush","glow","east"]
+var room
+var errs := {}
+var layers: Array[Sprite2D] = []
+var checks := 0
+var frames := 0
+var max_error := 0.0
+var min_cam := Vector2(INF,INF)
+var max_cam := Vector2(-INF,-INF)
+var seen := {}
+func _initialize() -> void:
+	call_deferred("suite")
+func test(cond:bool,label:String)->void:
+	if cond:return
+	if not errs.has(label):print("ASSERT_FAIL ",label)
+	errs[label]=int(errs.get(label,0))+1
+func key(code:int,down:bool)->void:
+	var ev:=InputEventKey.new()
+	ev.keycode=code
+	ev.physical_keycode=code
+	ev.pressed=down
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+func sample()->void:
+	var actual_cam:Vector2=room.cam.get_screen_center_position()-VIEW/2
+	var expected:Vector2=(Vector2(room.foot)-Vector2(200,203)).clamp(Vector2.ZERO,Vector2(room.size_px)-VIEW).round()
+	test(actual_cam.distance_to(expected)<0.03,"camera tracking")
+	min_cam=min_cam.min(actual_cam)
+	max_cam=max_cam.max(actual_cam)
+	for i in layers.size():
+		var s:=layers[i]
+		var tr:=s.get_global_transform_with_canvas()
+		var at_px:=Vector2(tr.origin.x/tr.x.length(),tr.origin.y/tr.y.length())
+		var delta:=at_px.distance_to(-(actual_cam*float(R[i])).round())
+		max_error=maxf(max_error,delta)
+		test(delta<0.03,"actual canvas transform "+NAMES[i])
+		var corner:=at_px+s.texture.get_size()
+		test(at_px.x<=0.02 and at_px.y<=0.02 and corner.x>=VIEW.x-0.02 and corner.y>=VIEW.y-0.02,"exposed viewport edge "+NAMES[i])
+		checks+=1
+func walk(src:String,dst:String)->bool:
+	var dir:=KEY_RIGHT
+	if [src,dst] in [["lost","undercut"],["undercut","fork"],["look","flake"],["flake","ledge"]]:dir=KEY_LEFT
+	if src=="fork" and dst=="undercut":dir=KEY_DOWN
+	if src=="ledge" and dst=="flake":dir=KEY_UP
+	var start:Vector2=room.foot
+	var prev:=start
+	var travelled:=0.0
+	var inter:=0
+	var ok:=false
+	test(str(room.anchor)==src,"segment start "+src)
+	key(dir,true)
+	for j in range(520):
+		await process_frame
+		frames+=1
+		sample()
+		var now:Vector2=room.foot
+		var step:=now.distance_to(prev)
+		test(step<8,"no relocation "+src+"/"+dst)
+		travelled+=step
+		prev=now
+		if str(room.anchor)==dst:
+			ok=now.distance_to(room.v(room.nodes[dst]))<0.02
+			break
+		if room.anchor!="" and room.anchor!=src:break
+		if step>0.001:inter+=1
+	key(dir,false)
+	await process_frame
+	sample()
+	if ok:seen[dst]=true
+	test(ok and inter>2 and travelled>=start.distance_to(prev)-0.1,"input route "+src+"/"+dst)
+	print("VEIN_STEP ",src," -> ",dst," key=",OS.get_keycode_string(dir)," dest=",room.anchor," length=",travelled," frames=",inter," cam=",room.cam.get_screen_center_position()-VIEW/2)
+	return ok
+func suite()->void:
+	var err:=change_scene_to_file("res://scenes/snow_deepvein_test.tscn")
+	if err!=OK:
+		print("VEIN_ROUTE_FAIL load ",err)
+		quit(1)
+		return
+	await scene_changed
+	room=current_scene
+	await process_frame
+	test(room.anchor=="west" and room.area_id=="snow_deepvein","initial western gate")
+	test(room.layers.size()==7,"seven layers")
+	for i in range(NAMES.size()):
+		var s:=room.get_node_or_null(NAMES[i]) as Sprite2D
+		if s==null or s.texture==null:
+			print("VEIN_ROUTE_FAIL missing ",NAMES[i])
+			quit(1)
+			return
+		var path:String="res://art/snow_deepvein/%s.png"%NAMES[i]
+		var cfg:=ConfigFile.new()
+		test(s.texture.resource_path==path and not s.centered,"texture path and origin "+NAMES[i])
+		test(cfg.load(path+".import")==OK and FileAccess.file_exists(str(cfg.get_value("remap","path",""))),"imported texture "+NAMES[i])
+		test(room.layers[i]==s and Vector2(room.ratios[i]).is_equal_approx(Vector2.ONE*float(R[i])),"layer registration "+NAMES[i])
+		layers.append(s)
+		print("VEIN_LAYER ",i," path=",s.texture.resource_path," wh=",s.texture.get_size()," ratio=",room.ratios[i]," sha256=",FileAccess.get_sha256(path))
+	sample()
+	key(KEY_SHIFT,true)
+	seen["west"]=true
+	for i in range(1,ROUTE.size()):
+		if not await walk(ROUTE[i-1],ROUTE[i]):break
+	key(KEY_SHIFT,false)
+	test(seen.size()==room.nodes.size() and room.anchor=="east","all nodes and east gate")
+	test(max_cam.x-min_cam.x>=6500 and max_cam.y-min_cam.y>=850,"horizontal and vertical camera travel")
+	var result:={"nodes":seen.keys(),"frames":frames,"actual_layer_checks":checks,"min_camera":str(min_cam),"max_camera":str(max_cam),"max_transform_error":max_error,"errors":errs}
+	print("VEIN_ROUTE_","PASS " if errs.is_empty() else "FAIL ",JSON.stringify(result))
+	quit(0 if errs.is_empty() else 1)

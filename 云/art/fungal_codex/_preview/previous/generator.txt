@@ -1,0 +1,910 @@
+"""《云》巨菌沼泽 · 2026-12-07
+
+    "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" tools/fungal_codex_art.py --thumbs
+    "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" tools/fungal_codex_art.py --preview
+
+暗葡萄紫（h≈295）到受光的品红（h≈344），亮雾偏冷，琥珀只留给少数孢子。
+形体以偏心的贝壳伞、厚钟菌、沿根脚叠生的耳菌为主。伞下是由柄肩向外分叉的褶，
+柄并入伞底，另外几处露出折断后生新芽的老菌。远到近是透光云层、低雾脊、
+对岸的菌群和芦状植被、缓流倒影、巨菌泥岛、能走的菌毯与淤泥切面、近处露根。
+Codex 自选「很亮」：同一暗部下，亮雾、倒影和晨的砖红斗篷分得更开。保留中亮稿。
+样板层速，除固定天空外皆 960×270 横向重复。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import dataclass
+from functools import lru_cache
+from math import cos, pi, sin
+from pathlib import Path
+from random import Random
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, "/Users/jiamulin/Desktop/程序programs/AI Oscar")
+from oscarkit.canvas import Canvas  # noqa: E402
+from oscarkit.checks import check_image, report  # noqa: E402
+from oscarkit.palette import from_lch, oklab_to_srgb, srgb_to_oklab, to_lab  # noqa: E402
+
+W, H, SCREEN = 960, 270, 480
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "art" / "fungal_codex"
+PREVIEW = OUT / "_preview"
+CHEN = ROOT / "art" / "characters" / "chen" / "chen_oscar.png"
+SCROLL = {"sky": 0., "ridge": .06, "far": .18, "midfar": .38, "mid": .62, "main": 1., "front": 1.4}
+CAMERAS = (0, 300, 640)
+GROUND = 228
+SPORE_PERIOD = 960
+PRESETS = {"mid": -.073, "bright": 0.}
+PRESET = "bright"
+
+
+@lru_cache(maxsize=8192)
+def lch(light, chroma, hue):
+    return from_lch(round(light,4), round(chroma,4), hue % 360)
+
+
+@lru_cache(maxsize=4096)
+def mix(a, b, t):
+    first, second = to_lab(a), to_lab(b)
+    return tuple(int(v) for v in oklab_to_srgb((first + (second-first)*t)[None])[0])
+
+
+class Palette:
+    def __init__(self, key):
+        self.exposure = PRESETS[key]
+
+    def sky(self, y):
+        t = min(1., max(0.,y/155))
+        light = .684 + .196*t**1.12 + self.exposure
+        return lch(round(light*84)/84, .073-.035*t, round(282+33*t))
+
+    def water(self, y):
+        t = max(0.,min(1.,(y-153)/76))
+        return lch(round((.818 - .11*t + self.exposure)*65)/65, .049, 302)
+
+    def organic(self, level, hue=0., chroma=1., mist=0., y=140):
+        level = round(level*50)/50
+        t = max(0.,min(1.,(level-.24)/.49))
+        light = max(.12,level + self.exposure*(.52+.48*t))
+        c = (.046 + .082*sin(t*pi*.78))*chroma
+        color = lch(light, c, round(295+49*t+hue))
+        if mist:
+            color = mix(color,self.sky(round(y/9)*9),mist)
+        return color
+
+
+def blank(width=W):
+    return Image.new("RGBA",(width,H))
+
+
+def xy(points):
+    return [(round(x),round(y)) for x,y in points]
+
+
+def poly(draw, points, color):
+    draw.polygon(xy(points),fill=color)
+
+
+def stroke(draw, points, color, width=1):
+    draw.line(xy(points),fill=color,width=width)
+
+
+def cubic(start, *segments):
+    """连续曲线采样到整像素图元。每段为控制点一、控制点二和终点。"""
+    path = [start]
+    for a,b,end in segments:
+        x,y = path[-1]
+        for i in range(1,21):
+            s=i/20
+            q=1-s
+            path.append((q**3*x + 3*q*q*s*a[0] + 3*q*s*s*b[0] + s**3*end[0],
+                         q**3*y + 3*q*q*s*a[1] + 3*q*s*s*b[1] + s**3*end[1]))
+    return path
+
+
+def wrapped(shape, x, y, target):
+    x %= W
+    target.alpha_composite(shape,(x,y))
+    if x + shape.width > W:
+        target.alpha_composite(shape,(x-W,y))
+
+
+def wrap_poly(target, points, color):
+    ink = ImageDraw.Draw(target)
+    for delta in (-W,0,W):
+        poly(ink,((x+delta,y) for x,y in points),color)
+
+
+def noise_curve(x, shift, terms):
+    phase = (np.asarray(x)+shift)*(2*pi/W)
+    return sum(a*np.sin(n*phase+p) for a,n,p in terms)
+
+
+def ground_y(x):
+    return np.floor(GROUND + noise_curve(x,0,((1.6,2,.7),(1.2,5,2.1),(.6,9,.2))) + .5).astype(int)
+
+
+# 上沿、翻唇、菌褶下沿。归一坐标以伞宽、伞厚为单位，柄轴可偏离中线。
+PROFILES = {
+    "shell": (
+        (.59,.39,.20,.10,.04,.023,.061,.14,.24,.34,.56),
+        (.59,.65,.61,.60,.64,.70,.71,.68,.64,.60,.56),
+        (.59,.77,.82,.88,.94,1.02,.94,.87,.77,.66,.56),
+    ),
+    "veil": (
+        (.85,.71,.65,.38,.12,.027,.10,.30,.62,.73,.83),
+        (.85,.81,.85,.74,.69,.60,.58,.72,.68,.81,.83),
+        (.85,.90,.93,.86,.85,.89,.89,.89,.82,.87,.83),
+    ),
+    "ear": (
+        (.75,.49,.34,.28,.27,.17,.077,.10,.32,.41,.48),
+        (.75,.73,.72,.74,.64,.65,.61,.58,.55,.54,.48),
+        (.75,.80,.84,.91,.90,.86,.84,.81,.70,.59,.48),
+    ),
+    "shelf": (
+        (.62,.45,.39,.43,.28,.20,.26,.20,.38,.47,.52),
+        (.62,.68,.64,.70,.68,.66,.70,.68,.73,.61,.52),
+        (.62,.76,.76,.82,.88,.89,.85,.85,.84,.73,.52),
+    ),
+    "fallen": (
+        (.80,.53,.31,.18,.27,.38,.38,.59,.63,.71,.91),
+        (.80,.80,.77,.70,.70,.77,.81,.85,.87,.86,.91),
+        (.80,.90,.88,.86,.86,.90,.97,.97,.95,.94,.91),
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Fungus:
+    x: int
+    foot: int
+    width: int
+    height: int
+    kind: str
+    cap_depth: float
+    stem_width: float
+    anchor: float
+    lean: int = 0
+    turn: int = 1
+    dye: int = 0
+
+
+def profile_at(values, u):
+    x = np.clip(u*10,0,9.99999)
+    i = np.floor(x).astype(int)
+    t = x-i
+    # 局部 Hermite 斜率让凸缘相接时能自然收圆，左右两端保留尖度。
+    padding = np.pad(values,1,mode="edge")
+    v0,v1 = padding[i+1],padding[i+2]
+    m0,m1 = (padding[i+2]-padding[i])*.40,(padding[i+3]-padding[i+1])*.40
+    return (2*t**3-3*t*t+1)*v0 + (t**3-2*t*t+t)*m0 + (-2*t**3+3*t*t)*v1 + (t**3-t*t)*m1
+
+
+def fungus(spec, palette, haze, seed, detail):
+    width, height = spec.width,spec.height
+    rng = Random(seed)
+    rim_depth = spec.cap_depth
+    pad = 9+abs(spec.lean)+round(spec.stem_width)
+    size = (width+2*pad,height+6)
+    cap_top = 3
+    ix = np.arange(width)
+    u = ix/max(1,width-1)
+    face_u = u if spec.turn > 0 else 1-u
+    top, seam, bottom = [cap_top+rim_depth*profile_at(v,face_u) for v in PROFILES[spec.kind]]
+    if detail:
+        phase = rng.uniform(0,6)
+        top += .64*np.sin(ix*.36+phase)+.41*np.sin(ix*.92-phase)
+        seam += .48*np.sin(ix*.27+phase)
+        bottom += .34*np.sin(ix*.31)
+    top,seam,bottom = [np.rint(a).astype(int) for a in (top,seam,bottom)]
+    bottom = np.maximum(bottom,seam)
+    stem_x = pad+round((width-1)*spec.anchor)
+    joint = max(1,bottom[stem_x-pad]-max(1,round(spec.stem_width*.61)))
+    top_world = spec.foot-height
+    image = Image.new("RGBA",size)
+    ink = ImageDraw.Draw(image)
+
+    def color(level, tint=0, chroma=1.):
+        return palette.organic(level,spec.dye+tint,chroma,haze,top_world + joint)
+
+    # 柄以一条缓弧生长。截面受光偏左，柄肩下有伞褶的投影，根部宽展埋入泥里。
+    stalk = []
+    close = detail == 2 and haze < .15
+    cuts = (-1.06,-.75,-.41,-.03,.32,.69,1.)
+    for y in range(joint,height+3):
+        t = (y-joint)/max(1,height+2-joint)
+        cx = stem_x+spec.lean*t+spec.turn*spec.stem_width*.15*sin(pi*t)
+        radius = spec.stem_width*(.51+.40*(1-t)**7+.74*t**6)
+        left = cx-radius
+        right = cx+radius
+        stalk.append((cx,y,radius))
+        cast = .115*max(0.,1-t*6)**1.5 + (.187 if close else .09)*t**4
+        face_levels = (.419,.505,.604,.456,.354,.245) if close else (.485,.553,.609,.531,.450,.351)
+        for a,b,level in zip(cuts,cuts[1:],face_levels):
+            x0,x1=round(cx+a*radius),round(cx+b*radius)
+            ink.line((x0,y,max(x0,x1-1),y),fill=color(level-cast,-9,.87 if close else .77))
+
+    if close and height>78:
+        # 板根阴面向泥里展，尾端和受光褶之间逐步收窄。
+        foot_x,foot_y,r=stalk[-1]
+        p1=stalk[round(len(stalk)*.69)]
+        p2=stalk[round(len(stalk)*.83)]
+        wedge=cubic((p1[0]+.30*p1[2],p1[1]),
+                    ((p2[0]+.40*p2[2],p2[1]),(foot_x+.45*r,foot_y-5),(foot_x+.87*r,foot_y)),
+                    ((foot_x+.54*r,foot_y+1),(foot_x+.13*r,foot_y),(foot_x+.05*r,foot_y)),
+                    ((p2[0]+.05*p2[2],p2[1]),(p1[0]+.35*p1[2],p1[1]+5),(p1[0]+.30*p1[2],p1[1])))
+        poly(ink,wedge,color(.219,-7,.98))
+
+    if detail and height > 28:
+        # 韧皮纵沟只露在几处磨损面上，每条长短不同。
+        for i in range(4 if detail == 2 else 2):
+            start = rng.randint(3,max(3,len(stalk)*3//5))
+            stop = min(len(stalk), start+rng.randint(5,max(6,len(stalk)//3)))
+            side = rng.choice((-.76,-.38,.12,.51,.76))
+            groove = [(x+side*r+.42*sin(y*.27),y) for x,y,r in stalk[start:stop]]
+            if len(groove) < 2:
+                continue
+            dark=.32 if close else .415
+            stroke(ink,groove,color(dark,-6,.68),1+(i==1 and width>90))
+            if len(groove)>8:
+                stroke(ink,[(x-1,y) for x,y in groove[2:-2]],color(.498 if close else .549,-7,.68))
+        if spec.kind in ("shelf","fallen") and height > 46:
+            for t,d in ((.32,1),(.56,-1)):
+                cx,y,radius = stalk[round(len(stalk)*t)]
+                tip = (cx+d*radius*1.65,y-7)
+                ear = cubic((cx,y-5),
+                            ((cx+d*radius*.7,y-11),(tip[0],y-11),tip),
+                            ((tip[0],y-3),(cx+d*radius*.5,y+2),(cx,y-1)))
+                poly(ink,ear,color(.488,7))
+                stroke(ink,ear[:8],color(.603,6))
+
+    # 伞下的褶作为连续的凹槽面，汇到柄肩。暗色的楔形边也沿伞弧转。
+    gill = Image.new("RGBA",size)
+    under = ImageDraw.Draw(gill)
+    for i in ix:
+        x=i+pad
+        shade = (.302 if close else .391) + .105*(1-u[i])**1.8
+        under.line((x,seam[i],x,bottom[i]),fill=color(shade,-2,.92))
+    if detail and width>19:
+        steps = max(4,round(width/(16 if detail==1 else 9.1)))
+        stations = sorted((i+rng.uniform(.18,.85))/steps for i in range(steps))
+        for i,t in enumerate(stations):
+            j = round(t*(width-1))
+            end_x, end_y = pad+j, seam[j]+1
+            dx = end_x-stem_x
+            if abs(dx) < spec.stem_width*.6:
+                continue
+            root = (stem_x+np.clip(dx*.21,-spec.stem_width*.61,spec.stem_width*.61),
+                    joint + spec.stem_width*.21 + (i%3)*.55)
+            reach = abs(dx)
+            span = cubic(root,((root[0]+dx*.32,root[1]-reach*.02),
+                              (end_x-dx*.25,end_y+reach*.08),(end_x,end_y)))
+            rib = []
+            for x,y in span:
+                col=max(0,min(width-1,round(x)-pad))
+                rib.append((x,max(seam[col]+.4,min(bottom[col]-.4,y))))
+            n=len(rib)-1
+            thickness = (1.8 if i%3 else 2.8)*(1 if detail==2 else .62)
+            edge = [(x,y+thickness*sin(pi*k/n)) for k,(x,y) in enumerate(rib)]
+            rib_light=(.454 if dx<0 else .376) if close else (.531 if dx<0 else .467)
+            poly(under,rib+edge[::-1],color(rib_light,2,.83))
+    mask = Image.new("L",size)
+    d_mask=ImageDraw.Draw(mask)
+    for j in ix:
+        d_mask.line((pad+j,seam[j],pad+j,bottom[j]),fill=255)
+    # 交接处用实色阶把伞下缘过渡到柄面，最后一行共用同一个柄色。
+    body=np.asarray(image)
+    lining=np.asarray(gill).copy()
+    ys,xs=np.nonzero((body[:,:,3]>0)&(np.asarray(mask)>0))
+    if len(xs):
+        rows = np.clip(bottom[xs-pad]-ys,0,max(2,round(spec.stem_width*.8)))
+        weights = np.rint(4*(1.-rows/max(2,round(spec.stem_width*.8))))[:,None]/4
+        a = srgb_to_oklab(lining[ys,xs,:3])
+        b = srgb_to_oklab(body[ys,xs,:3])
+        lining[ys,xs,:3] = oklab_to_srgb(a+(b-a)*weights)
+    image.paste(Image.fromarray(lining),(0,0),mask)
+
+    # 伞面是几档受光带，沿壳面斜弧和翻卷的褶转向。
+    face=Image.new("RGBA",size)
+    cloth=ImageDraw.Draw(face)
+    cap_mask=Image.new("L",size)
+    cm=ImageDraw.Draw(cap_mask)
+    values = ((.762,.716,.667,.614,.568) if spec.kind in ("shell","ear")
+              else (.729,.687,.641,.595,.547))
+    for j in ix:
+        x=pad+j
+        surface=max(0,seam[j]-top[j])
+        cm.line((x,top[j],x,seam[j]+1),fill=255)
+        # 光场朝左上，最亮的肩位在伞心偏左，到了右端明显压灰。
+        shoulder = .12*max(0.,1.-abs(u[j]-.25)*3.2)
+        shade=(.44*u[j] + .075*sin(u[j]*7.4+1.7) + .047*cos(u[j]*17+.6)) - shoulder
+        for y in range(top[j],seam[j]+2):
+            t=(y-top[j])/max(1,surface)
+            field=.71*t+shade+.071*sin(t*5-u[j]*11)
+            band=min(4,max(0,int(field*5.1)))
+            patina = (.086 if band>=2 else .033) if close and spec.kind=="shelf" else 0.
+            cloth.point((x,y),fill=color(values[band]-patina,3,1.05))
+    if detail:
+        draw_cap_marks(face,cap_mask,pad,top,seam,seed,color,detail,spec.kind)
+    image.paste(face,(0,0),cap_mask)
+    return image,pad
+
+
+def draw_cap_marks(face, mask, pad, top, seam, seed, color, detail, kind):
+    """湿膜积在凸起左侧，坑的朝光边与背光窝成对出现。"""
+    rng=Random(seed+712)
+    width=len(top)
+    ink=ImageDraw.Draw(face)
+    for i in range(max(1,width//(14 if detail==2 else 27))):
+        center=rng.randint(0,width-1)
+        size=rng.randint(3,max(4,width//8))
+        depth=rng.uniform(.12,.82)
+        y=top[center]+(seam[center]-top[center])*depth
+        x=pad+center
+        inset=(size*.52 if i%3 else size*.71)
+        mark=cubic((x-inset,y+1),
+          ((x-size*.36,y-2),(x-size*.13,y-2),(x+size*.09,y-1)),
+          ((x+size*.30,y-1),(x+size*.39,y),(x+size*.49,y+2)),
+          ((x+size*.15,y+3),(x-size*.22,y+2),(x-inset,y+1)))
+        bright=.735 if depth<.45 else .651
+        poly(ink,mark,color(bright,7,.82))
+        if detail==2 and i%3==1:
+            stroke(ink,mark[20:40],color(bright-.104,-8,.76))
+    if kind in ("shelf","fallen","shell") and width>=45:
+        j=round(width*(.59 if kind!="shell" else .73))
+        x,y=pad+j,top[j]+2
+        cleft=cubic((x,y),
+          ((x-2,y+3),(x+2,y+4),(x-2,y+7)),((x-5,y+8),(x-3,y+11),(x-6,y+12)))
+        stroke(ink,cleft,color(.471,-8,.78),2)
+        stroke(ink,[(x-2,y+1) for x,y in cleft[8:-4]],color(.704,6,.79))
+
+
+def sky_layer(p):
+    layer=blank(SCREEN)
+    ink=ImageDraw.Draw(layer)
+    for y in range(H):
+        ink.line((0,y,SCREEN,y),fill=p.sky(y))
+    upper_veil=cubic((-20,34),((23,36),(37,26),(78,29)),((112,31),(111,24),(151,26)),
+                     ((205,28),(195,40),(253,40)),((209,44),(172,41),(137,43)),
+                     ((81,42),(33,50),(-20,46)))
+    poly(ink,upper_veil,mix(p.sky(34),lch(.829+p.exposure,.035,305),.32))
+    # 高空云腹与受光肩，越过空水区几处自然散开。
+    clouds = (
+        ((-55,67),((8,61),(3,57),(46,60)),((74,51),(79,47),(115,48)),
+         ((151,50),(171,71),(233,65)),((206,76),(172,76),(124,70)),
+         ((76,70),(31,77),(-55,77))),
+        ((208,100),((258,100),(264,79),(306,83)),((329,82),(345,72),(371,74)),
+         ((400,73),(409,59),(439,62)),((469,67),(472,73),(508,69)),
+         ((507,90),(450,89),(433,91)),((368,97),(339,106),(299,102)),
+         ((262,105),(244,101),(208,104))),
+        ((-35,117),((8,115),(35,118),(59,105)),((86,103),(99,115),(116,113)),
+         ((137,113),(150,113),(174,119)),((144,125),(111,123),(86,125)),
+         ((64,129),(18,124),(-35,130))),
+        ((-36,142),((95,139),(119,136),(172,139)),((238,141),(263,130),(314,134)),
+         ((357,138),(405,124),(505,126)),((463,144),(345,145),(293,145)),
+         ((159,150),(78,155),(-36,151))),
+    )
+    for k,(start,*segments) in enumerate(clouds):
+        points=cubic(start,*segments)
+        cloud=Image.new("RGBA",layer.size)
+        under=ImageDraw.Draw(cloud)
+        sky=p.sky(start[1])
+        cold=mix(sky,lch(.863+p.exposure,.040,314),.52)
+        warm=mix(sky,lch(.932+p.exposure,.063,340),.59 if k==1 else .52)
+        poly(ink,points,cold)
+        lip=[(x,y-5-2*sin(x*.027+k)) for x,y in points]
+        poly(under,lip,warm)
+        cloud_mask=Image.new("L",layer.size)
+        poly(ImageDraw.Draw(cloud_mask),points,255)
+        layer.paste(cloud,(0,0),Image.fromarray(np.minimum(np.asarray(cloud.getchannel("A")),np.asarray(cloud_mask))))
+    return layer
+
+
+def ridge_layer(p):
+    layer=blank()
+    ink=ImageDraw.Draw(layer)
+    x=np.arange(W)
+    for y,shift,amp,light in ((136,109,8,.737),(148,371,5,.695)):
+        edge=y+noise_curve(x,shift,((amp,2,0),(amp*.43,4,.9),(amp*.21,7,.2)))
+        pts=list(zip(x,edge))
+        poly(ink,pts+[(W-1,H-1),(0,H-1)],p.organic(light,-10,.63,.65,y))
+        bottom=edge+4+noise_curve(x,shift+44,((2,2,0),(1.3,6,.41)))
+        poly(ink,list(zip(x,bottom))+[(W-1,H-1),(0,H-1)],p.organic(light+.028,-8,.59,.66,y))
+    return layer
+
+
+# 各距离使用独立轮廓。空出 (180,245) 一带作开场的水隙，另外两屏可看到叠生群。
+FAR = (
+    Fungus(20,154,31,53,"veil",25,2,.55,2,-1,-8),Fungus(56,156,31,38,"ear",16,2,.34,1),
+    Fungus(133,154,43,61,"shelf",19,3,.47,-2,1,4),Fungus(169,155,28,77,"veil",25,2,.50,-1),
+    Fungus(199,156,32,34,"ear",15,2,.64,1,-1),Fungus(234,157,35,51,"shell",18,3,.50,3),
+    Fungus(305,153,49,79,"shell",23,4,.37,-2),Fungus(345,155,29,54,"ear",19,2,.67,2,-1),
+    Fungus(377,156,38,45,"fallen",22,2,.73,-5),Fungus(431,156,34,62,"veil",29,3,.50,-1,1,-6),
+    Fungus(505,155,30,68,"shelf",16,3,.54,4),Fungus(530,155,32,37,"ear",15,3,.58,-2),
+    Fungus(596,155,46,59,"shell",23,3,.52,3,-1),Fungus(632,154,28,79,"veil",28,3,.34,4),
+    Fungus(708,155,30,54,"ear",17,2,.58,-3),Fungus(768,156,38,56,"shell",17,3,.44,-4,-1),
+    Fungus(794,157,32,72,"veil",25,3,.57,3),Fungus(890,153,37,58,"shelf",16,2,.44,5,-1),
+    Fungus(917,152,37,40,"ear",18,2,.64,2),Fungus(946,154,34,61,"veil",30,3,.53,-4),
+)
+ISLE = (
+    Fungus(36,165,45,69,"shell",24,3,.57,4,-1),Fungus(61,165,25,35,"veil",15,2,.51,1),
+    Fungus(121,166,68,88,"ear",27,6,.46,-2,1,-6),Fungus(160,164,26,52,"ear",18,3,.51,4,-1),
+    Fungus(232,168,53,60,"shelf",19,5,.57,-7),Fungus(259,166,29,32,"fallen",18,3,.59,-6),
+    Fungus(309,167,34,71,"veil",32,3,.56,4,1,5),Fungus(323,168,22,29,"ear",13,2,.59,-2),
+    Fungus(418,165,47,60,"shell",26,5,.62,4,-1),Fungus(443,166,25,36,"fallen",16,3,.59,-7),
+    Fungus(510,165,57,72,"shelf",16,5,.60,-2),Fungus(541,166,31,42,"ear",16,3,.35,3),
+    Fungus(625,165,67,80,"ear",29,5,.51,9,-1),Fungus(660,167,28,55,"veil",21,3,.47,-2),
+    Fungus(687,168,40,48,"shell",20,5,.50,2),Fungus(755,166,39,62,"veil",29,3,.42,3,-1),
+    Fungus(802,169,58,60,"shelf",21,5,.57,-5),Fungus(914,166,37,69,"shell",29,3,.45,2,-1),
+)
+GIANTS = (
+    Fungus(9,175,56,86,"shelf",28,7,.55,7,-1,-9),
+    Fungus(45,179,87,120,"veil",47,11,.57,7,1,-7),
+    Fungus(86,180,70,66,"ear",29,8,.38,5,-1),
+    Fungus(131,182,56,44,"fallen",23,7,.66,-17,1,-7),
+    Fungus(265,174,40,61,"veil",27,5,.57,6,-1,-4),
+    Fungus(326,178,135,150,"shell",58,17,.62,-11,1,6),
+    Fungus(362,180,65,97,"ear",31,8,.46,8,-1,-9),
+    Fungus(450,178,43,42,"shelf",17,6,.45,-9,1,3),
+    Fungus(463,174,41,77,"veil",41,4,.54,-5,1,4),
+    Fungus(490,178,61,84,"shelf",25,7,.66,-9,-1,-5),
+    Fungus(566,179,130,113,"ear",51,16,.37,14,-1,4),
+    Fungus(635,182,59,41,"fallen",26,7,.34,12,-1,-5),
+    Fungus(672,178,71,131,"veil",62,8,.43,10,-1,1),
+    Fungus(707,180,57,82,"shell",38,7,.57,-4,1,-6),
+    Fungus(796,180,101,99,"shelf",36,12,.71,-13,1,-1),
+    Fungus(823,182,40,42,"ear",19,5,.58,2,1,-11),
+    Fungus(843,181,51,68,"ear",32,6,.35,6,-1,-2),
+    Fungus(909,174,46,78,"veil",38,6,.55,-8,1,-4),
+)
+
+
+def reeds(width,height,seed,p,y,haze):
+    """卷尖与窄叶交叠，簇的根脚是一整块，叶尖各自收窄。"""
+    rng=Random(seed)
+    c=Canvas(width+6,height+4)
+    base=width//2+3
+    for i in range(4+rng.randrange(3)):
+        toward=(-1 if i%2 else 1)
+        x=base+rng.randint(-width//5,width//5)
+        end=base+toward*rng.randint(max(1,width//5),width//2)
+        tall=rng.randint(max(1,height//3),height)
+        top=height-tall
+        tip=(end,top)
+        spine=cubic((x,height+2),((x+toward,top+tall*.45),(end-toward*5,top+2),tip))
+        belly=1.9+(1.7 if tall>15 else .7)+rng.random()
+        blade=spine+[(px-toward*(.7+belly*sin(pi*k/(len(spine)-1))**1.4),py)
+                     for k,(px,py) in reversed(list(enumerate(spine)))]
+        tone=.38+.043*(i%4)
+        color=p.organic(tone,-15,.53,haze,y)
+        c.poly(xy(blade),color)
+        c.polyline(xy(spine),color)
+        if tall>=11 and i%3==1:
+            c.polyline(xy(spine[4:-4]),p.organic(tone+.069,-11,.60,haze,y))
+    c.poly([(base-width//3,height+1),(base-width//5,height-2),(base+3,height-3),
+            (base+width//3,height+1),(base+width//4,height+3),(base-width//5,height+3)],
+           p.organic(.355,-12,.58,haze,y))
+    return Image.fromarray(c.a)
+
+
+def stone(width,height,seed,p,y,haze,deep=0.):
+    """水磨的片石，上窄下宽。裂口朝光那一面有一层薄唇。"""
+    r=Random(seed)
+    c=Canvas(width+3,height+2)
+    fault=r.uniform(.25,.41)
+    angle=r.uniform(-.08,.17)
+    shoulder=r.uniform(-.08,.09)
+    coords=[(0,1),(.08,.82),(.13,.53+angle),(fault-.05,.18+angle),(fault,.24+angle),
+            (.57+shoulder,.10+angle*.7),(.67+shoulder,.16+angle*.35),(.84,.36),(.81,.49),(.94,.65),(1.,1)]
+    def face(pts,l):
+        c.poly([(round(x*width+1),round(z*height)) for x,z in pts],p.organic(l-deep,-15,.56,haze,y))
+    face(coords,.289)
+    face(coords[1:9]+[(.67,.60),(.49,.53),(.41,.64),(.22,.58)],.448)
+    face(coords[2:8]+[(.70,.36),(.56,.43+angle*.3),(.41,.48+angle*.3),(.26,.45)],.544)
+    face([(.19,.46),(fault-.06,.21+angle),(fault,.24+angle),(.55+shoulder,.16+angle*.6),
+          (.67+shoulder,.21+angle*.38),(.56,.30),(.40,.33),(.30,.44)],.591)
+    face([(.28,.55),(.42,.62),(.56,.51),(.78,.61),(.86,.67),(.71,.82),(.50,.78),(.34,.91)],.342)
+    if width>=18:
+        cut=[(round(x*width),round(z*height)) for x,z in ((fault,.40),(.46,.51),(.44,.64),(.52,.76))]
+        c.polyline(cut,p.organic(.367-deep,-17,.49,haze,y))
+        lip=[(.414,.49),(.468,.47),(.461,.59),(.505,.64),(.471,.64),(.419,.58)]
+        face(lip,.476)
+    return Image.fromarray(c.a)
+
+
+def root_mat(p,x,y,width,haze,level):
+    pad=width//2+4
+    layer=Image.new("RGBA",(width+8,13))
+    d=ImageDraw.Draw(layer)
+    x0,y0=pad,6
+    shape=cubic((3,y0+2),((width*.17,y0+3),(width*.19,y0),(width*.35,y0+.5)),
+                ((width*.49,y0-.5),(width*.56,y0-4),(width*.69,y0-1)),
+                ((width*.80,y0),(width*.87,y0+2),(width+4,y0+2)),
+                ((width*.60,y0+6),(width*.24,y0+4),(3,y0+2)))
+    poly(d,shape,p.organic(level,-11,.59,haze,y))
+    streak=cubic((width*.13,y0+3),((width*.25,y0+2),(width*.35,y0+2),(width*.42,y0+1)),
+                 ((width*.50,y0+1),(width*.59,y0-2),(width*.72,y0)))
+    stroke(d,streak,p.organic(level+.087,-5,.70,haze,y))
+    return layer,x-pad,y-6
+
+
+def plants(layer,p,objects,haze,seed,detail,reflect=False):
+    """绘各株和紧贴实际根脚的菌泥；倒影跟着所在层一起走。"""
+    for i,f in enumerate(objects):
+        sprite,anchor=fungus(f,p,haze,seed+i*239,detail)
+        stride=f.x-round((f.width-1)*.5)
+        y0=f.foot-f.height
+        base=stride+round((f.width-1)*f.anchor)+round(f.lean)
+        mud,x,y=root_mat(p,base,f.foot,max(12,round(f.stem_width*(4.8 if detail==2 else 4.2))),haze,
+                         .38 if detail==2 else .45)
+        wrapped(mud,x,y,layer)
+        if reflect:
+            reflected(layer,sprite,stride-anchor,y0,f.foot,p,i+seed,haze)
+        wrapped(sprite,stride-anchor,y0,layer)
+
+
+def reflected(layer,sprite,x,y,foot,p,seed,haze):
+    """把这一个轮廓直向翻到它的水线下，近水用较长的黏连色团，少量摆幅由深度决定。"""
+    source=np.asarray(sprite)
+    first=min(source.shape[0]-1,foot-y)
+    reach=min(229-foot,first+1)
+    if reach<=0:
+        return
+    reflected_pixels=np.zeros((reach,sprite.width,4),dtype=np.uint8)
+    dep=np.arange(reach)
+    scale=.87 if haze>.15 else .91
+    origins=first-np.rint(dep/scale).astype(int)
+    for index, origin in enumerate(origins):
+        if origin<0:
+            break
+        shift=round(min(1.75,index*.10)*sin(index*.20+seed*.8)+.32*sin(index*.57))
+        source_row=np.roll(source[origin],shift,axis=0)
+        solid=source_row[:,3]>0
+        if not np.any(solid):
+            continue
+        rgb=source_row[solid,:3]
+        palette=np.asarray(p.water(foot+index))
+        target=to_lab(tuple(int(i) for i in palette))
+        rgb_lab=srgb_to_oklab(rgb)
+        strength = max(.084,(.653 if haze < .15 else .54)-index*.0104)
+        if (index+seed)%31 in (19,20):
+            strength *= .72
+        levels=np.rint((target[0]+(rgb_lab[:,0]-target[0])*strength)*55).astype(int)
+        hues=np.digitize(rgb_lab[:,1],(.032,.094))
+        if index>=round(reach*.61):
+            hues=np.minimum(hues,1)
+        reflected_pixels[index,solid,:3]=reflection_ramp()[hues,levels]
+        reflected_pixels[index,solid,3]=255
+    wrapped(Image.fromarray(reflected_pixels),x,foot+3,layer)
+
+
+@lru_cache(maxsize=1)
+def reflection_ramp():
+    return np.array([[lch(i/55,chroma,hue) for i in range(56)]
+                     for chroma,hue in ((.046,299),(.051,312),(.050,333))],dtype=np.uint8)
+
+
+def far_layer(p):
+    layer=blank()
+    ink=ImageDraw.Draw(layer)
+    x=np.arange(W)
+    y=151+noise_curve(x,4,((3.1,2,.8),(1.5,5,1.3),(1.2,7,.9)))
+    poly(ink,list(zip(x,y))+[(W-1,H-1),(0,H-1)],p.organic(.717,-9,.58,.65,150))
+    plants(layer,p,FAR,.65,797,0)
+    for i,x in enumerate((6,79,95,276,391,460,570,683,723,857,939)):
+        wrapped(reeds(22,12+i%4,i+99,p,154,.63),x-11,143,layer)
+    return layer
+
+
+def water_sheet(p):
+    layer=blank()
+    d=ImageDraw.Draw(layer)
+    x=np.arange(W)
+    edge=np.rint(154+noise_curve(x,20,((1.3,3,.4),(.9,5,2.6))))
+    for y in range(151,H):
+        c=p.water(y)
+        d.line((0,y,W-1,y),fill=c)
+    arr=np.asarray(layer).copy()
+    arr[np.arange(H)[:,None]<edge]=0
+    layer=Image.fromarray(arr)
+    # 雾在水上投出宽薄的倒影带，轮廓左右不收向灭点。
+    shapes=((26,159,86,2),(202,160,160,4),(460,164,97,2),(719,157,142,3),(904,165,139,4),
+            (52,187,116,3),(234,186,142,3),(417,191,115,4),(674,188,142,4),(897,187,111,3),
+            (39,216,123,5),(228,211,167,5),(503,218,150,6),(747,211,137,5),(936,220,108,3))
+    for i,(x,y,w,h) in enumerate(shapes):
+        shape=cubic((x-w/2,y+1),((x-w*.28,y-h),(x-w*.09,y-h*.6),(x+w*.04,y-h)),
+                    ((x+w*.24,y-h),(x+w*.37,y+1),(x+w/2,y-1)),
+                    ((x+w*.23,y+h),(x-w*.17,y+h*.5),(x-w/2,y+1)))
+        light=lch(.855+p.exposure,.037,326 if i%4 else 291)
+        wrap_poly(layer,shape,mix(p.water(y),light,.69 if y<190 else .52))
+    return layer
+
+
+def midfar_layer(p):
+    layer=water_sheet(p)
+    plants(layer,p,ISLE,.37,1427,1,True)
+    for i,x in enumerate((15,102,171,275,349,462,601,690,850,946)):
+        y=166+i%3
+        wrapped(reeds(28,16,i+444,p,y,.41),x-14,y-15,layer)
+    return layer
+
+
+def mid_layer(p):
+    layer=blank()
+    plants(layer,p,GIANTS,.08,1803,2,True)
+    clumps=((13,177,24,20,0),(82,181,41,23,0),(143,183,38,22,1),(266,175,30,12,1),
+            (371,180,32,16,0),(441,179,28,11,1),(499,179,32,16,1),(648,182,29,14,0),
+            (673,180,37,17,1),(784,180,34,24,0),(908,177,35,13,1))
+    for i,(x,y,w,h,rock) in enumerate(clumps):
+        mud,l,t=root_mat(p,x,y,w+4,.09,.384)
+        wrapped(mud,l,t,layer)
+        sprite=stone(w,h,31+i,p,y,.09) if rock else reeds(w,h,822+i,p,y,.12)
+        reflected(layer,sprite,x-sprite.width//2,y-h,y,p,40+i,.11)
+        wrapped(sprite,x-sprite.width//2,y-h,layer)
+    return layer
+
+
+def main_layer(p):
+    layer=blank()
+    d=ImageDraw.Draw(layer)
+    xs=np.arange(W)
+    ground=ground_y(xs)
+    crusts=((0,.645),(2,.599),(6,.526),(11,.448),(19,.389),(30,.352))
+    for x,y in enumerate(ground):
+        wave=noise_curve(x,11,((2.,4,.51),(1.2,7,.3),(.7,17,2.1)))
+        for start,level in crusts:
+            offset=0 if start==0 else round(min(1.,start/10)*wave)
+            d.line((x,y+start+offset,x,H-1),fill=p.organic(level,-10,.64))
+    # 岸壁开的几个自然凹口，暗楔里有一道接光的刷痕。
+    rng=Random(3012)
+    for lo,hi in ((-10,137),(262,402),(552,733),(879,968)):
+        for k in range(10):
+            x=rng.randint(lo,hi)
+            y=int(ground_y(x))+rng.randint(2,25)
+            w=rng.randint(7,33)
+            h=rng.randint(2,7)
+            points=cubic((x-w/2,y+1),((x-w*.31,y+1),(x-w*.25,y-h),(x-2,y-h)),
+                         ((x+w*.25,y-h),(x+w*.28,y),(x+w/2,y-1)),
+                         ((x+w*.33,y+h),(x-w*.19,y+h*.55),(x-w/2,y+1)))
+            tone = max(.34,.538-(y-GROUND)*.005)+rng.uniform(-.02,.026)
+            wrap_poly(layer,points,p.organic(tone,-12,.55))
+        for k in range(3):
+            x=rng.randint(lo,hi)
+            y=int(ground_y(x))+rng.randint(9,21)
+            crack=cubic((x,y),((x+4,y+1),(x+7,y+3),(x+10,y+1)),
+                        ((x+14,y),(x+15,y+7),(x+26,y+7)))
+            for dx in (-W,0,W):
+                stroke(d,[(px+dx,py) for px,py in crack],p.organic(.361,-15,.49))
+                stroke(d,[(px+dx,py-1) for px,py in crack[5:19]],p.organic(.511,-12,.50))
+    # 菌毯沿潮湿岸缘成丛，潮水割开的淤泥凹口下方露出更冷的团块。
+    for seed,(x,w,h) in enumerate(((20,49,8),(118,54,10),(300,49,11),(373,32,7),
+                                   (599,67,10),(690,56,9),(910,63,10))):
+        y=int(ground_y(x))+6
+        a=w/2
+        pocket=cubic((x-a,y+2),((x-a*.66,y+1),(x-a*.45,y-1),(x-a*.21,y-2)),
+                     ((x-3,y-3),(x-1,y-1),(x+a*.18,y-1)),
+                     ((x+a*.45,y-1),(x+a*.67,y+4),(x+a,y+3)),
+                     ((x+a*.68,y+4),(x+a*.41,y+h),(x+a*.14,y+h-1)),
+                     ((x-a*.09,y+h),(x-a*.18,y+5),(x-a*.47,y+5)),
+                     ((x-a*.65,y+4),(x-a*.83,y+3),(x-a,y+2)))
+        wrap_poly(layer,pocket,p.organic(.419,-5,.70))
+        lip=cubic((x-a*.92,y+2),((x-a*.64,y+2),(x-a*.49,y),(x-a*.22,y-1)),
+                  ((x-a*.11,y-2),(x-a*.09,y-1),(x+a*.12,y)))
+        for start,end,thickness in ((0,12,2.3 if seed%2 else 3.1),(22,len(lip),1.5)):
+            wedge=lip[start:end]
+            rolled=[(px,py-thickness*sin(pi*i/(len(wedge)-1))) for i,(px,py) in enumerate(wedge)]
+            wrap_poly(layer,wedge+rolled[::-1],p.organic(.561 if start else .587,1,.69))
+    decor=((24,48,23,1),(57,40,32,0),(100,25,16,0),(113,27,14,1),(290,26,19,0),
+           (337,39,19,1),(380,36,27,0),(421,24,17,1),(554,43,24,0),(619,44,26,1),
+           (678,38,31,0),(708,25,12,1),(752,25,21,0),(898,37,20,1),(937,33,24,0))
+    for i,(x,w,h,is_stone) in enumerate(decor):
+        y=int(ground[x])+3
+        item=stone(w,h,131+i,p,y,0,.013) if is_stone else reeds(w,h,754+i,p,y,0)
+        wrapped(item,x-item.width//2,y-h,layer)
+    for i,(x,w,h,kind,flip) in enumerate(((82,33,21,"ear",-1),(284,34,26,"veil",1),
+                         (300,24,16,"ear",-1),(397,43,26,"shelf",-1),(583,28,20,"ear",1),
+                         (657,37,26,"veil",-1),(716,37,29,"ear",1),(885,37,20,"fallen",1))):
+        y=int(ground[x])+3
+        f=Fungus(x,y,w,h,kind,h*.48,3,.49,3*flip,flip,-3)
+        image,anchor=fungus(f,p,0,484+i,1)
+        wrapped(image,x-w//2-anchor,y-h,layer)
+    return layer
+
+
+def front_layer(p):
+    layer=blank()
+    d=ImageDraw.Draw(layer)
+    x=np.arange(W)
+    edge=271+noise_curve(x,417,((13,3,.4),(5,5,1.34),(3,11,1.11)))
+    for k,(px,top) in enumerate(zip(x,np.rint(edge).astype(int))):
+        if top>=H:
+            continue
+        low=p.organic(.246,-3,.85)
+        high=p.organic(.307,-9,.75)
+        d.line((px,top,px,H-1),fill=low)
+        d.line((px,top,px,top+1+(k%19<6)),fill=high)
+    foreground=((5,45,31,"veil",.50,1),(42,34,27,"ear",.35,1),(371,51,32,"veil",.52,-1),
+                (474,66,44,"ear",.38,1),(557,35,27,"shelf",.56,-1),(759,41,33,"veil",.51,-1),
+                (865,72,41,"shell",.54,1),(913,53,29,"ear",.39,1))
+    for i,(x,w,h,kind,a,t) in enumerate(foreground):
+        f=Fungus(x,H+1,w,h,kind,h*.56,4,a,4*t,t,-6)
+        image,anchor=fungus(f,p,0,280+i,2)
+        pixels=np.asarray(image).copy()
+        np_rgb=pixels[:,:,:3]
+        palette=to_lab(p.organic(.27,-8,.85))
+        mask=pixels[:,:,3]>0
+        original=srgb_to_oklab(np_rgb[mask])
+        np_rgb[mask]=oklab_to_srgb(palette+(original-palette)*.60)
+        wrapped(Image.fromarray(pixels),x-w//2-anchor,H+1-h,layer)
+    for i,(x,w,h,a,tilt) in enumerate(((-29,92,214,.58,1),(894,72,237,.69,-1))):
+        f=Fungus(x,H+2,w,h,"ear",44+i*7,10,a,6*tilt,tilt,-6)
+        image,anchor=fungus(f,p,0,602+i,2)
+        pixels=np.asarray(image).copy()
+        mask=pixels[:,:,3]>0
+        lab=srgb_to_oklab(pixels[mask,:3])
+        shadow=to_lab(p.organic(.201,-8,.95))
+        pixels[mask,:3]=oklab_to_srgb(shadow+(lab-shadow)*.49)
+        wrapped(Image.fromarray(pixels),x-w//2-anchor,H+2-h,layer)
+    for i,x in enumerate((22,161,328,409,458,604,885,925)):
+        h=35+5*(i%3) if i in (0,3,6) else 19+i%3
+        item=reeds(31+3*(i%3),h,1405+i,p,269,0)
+        pixels=np.asarray(item).copy()
+        mask=pixels[:,:,3]>0
+        lab=srgb_to_oklab(pixels[mask,:3])
+        shadow=to_lab(p.organic(.205,-10,.90))
+        pixels[mask,:3]=oklab_to_srgb(shadow+(lab-shadow)*.57)
+        item=Image.fromarray(pixels)
+        wrapped(item,x-item.width//2,H-item.height+2,layer)
+    return layer
+
+
+def build(p):
+    return {"sky":sky_layer(p), "ridge":ridge_layer(p), "far":far_layer(p),
+            "midfar":midfar_layer(p), "mid":mid_layer(p), "main":main_layer(p),
+            "front":front_layer(p)}
+
+
+def spore_hash(i, n):
+    return ((i+11)*15427 + (n+7)*29453 + (i+3)*(n+5)*7243 + (i+1)**2*239) % 65521 / 65521
+
+
+def spore_layer(cam,t,foreground,p):
+    """与场景脚本相同的种子和轨迹，PNG 只画固定时刻。"""
+    layer=blank(SCREEN)
+    ink=ImageDraw.Draw(layer)
+    first,n,k=(48,25,1.13) if foreground else (0,48,.63)
+    for i in range(first,first+n):
+        phase=spore_hash(i,3)*2*pi
+        x=round((spore_hash(i,0)*SPORE_PERIOD+t*(3+spore_hash(i,4)*5)+
+                 4.4*sin(t*.58+phase)-cam*k)%SPORE_PERIOD)
+        y=round(18+(spore_hash(i,1)*184-t*(1.6+2.6*spore_hash(i,2))+
+                    4.8*sin(t*.72+phase))%184)
+        pulse=.5+.5*sin(t*1.16+phase*3)
+        body=lch((.818 if pulse>.63 else .722)+p.exposure*.4,.072 if i%6==0 else .042,78 if i%6==0 else 335)
+        ink.point((x,y),fill=body)
+        if foreground and i%6==0 and pulse>.70:
+            outline=lch(.678+p.exposure*.4,.052,335)
+            ink.point(((x-1,y),(x+1,y),(x,y+1),(x,y-1)),fill=outline)
+            ink.point((x,y),fill=body)
+    return layer
+
+
+@lru_cache(maxsize=1)
+def chen_idle():
+    with Image.open(CHEN) as sprite:
+        return sprite.convert("RGBA").crop((7*68,0,8*68,60))
+
+
+def compose(layers,p,cam,chen_x=200,t=3.15):
+    frame=blank(SCREEN)
+    for name,speed in SCROLL.items():
+        if name=="main":
+            frame.alpha_composite(spore_layer(cam,t,False,p))
+        if name=="front" and chen_x is not None:
+            y=int(ground_y(cam+chen_x))
+            ink=ImageDraw.Draw(frame)
+            poly(ink,((chen_x-14,y+2),(chen_x-8,y),(chen_x+4,y),(chen_x+13,y+2),
+                      (chen_x+6,y+3),(chen_x-11,y+3)),p.organic(.475,-15,.66))
+            frame.alpha_composite(chen_idle(),(chen_x-28,y-56))
+        layer=layers[name]
+        offset=round(cam*speed)
+        if speed:
+            layer=Image.fromarray(np.roll(np.asarray(layer),-offset,axis=1)[:,:SCREEN])
+        frame.alpha_composite(layer)
+    frame.alpha_composite(spore_layer(cam,t,True,p))
+    return frame
+
+
+def check_layers(layers):
+    for name,layer in layers.items():
+        assert layer.size==((SCREEN if name=="sky" else W),H),name
+        alpha=np.asarray(layer.getchannel("A"))
+        assert np.any(alpha) and set(np.unique(alpha))<={0,255},name
+        if name in ("sky","main"):
+            assert np.all(alpha[-1]==255),name
+
+
+def unrooted(sprite, foot_row):
+    """四邻接泛洪。整株连到脚底；只有一个斜角相接也要报出来。"""
+    mask=np.asarray(sprite.getchannel("A"))>0
+    reachable=mask.copy()
+    reachable[:foot_row]=False
+    while True:
+        pad=np.pad(reachable,1)
+        next_pixels=mask & (reachable|pad[2:,1:-1]|pad[:-2,1:-1]|pad[1:-1,2:]|pad[1:-1,:-2])
+        if np.array_equal(reachable,next_pixels):
+            return int(np.sum(mask & ~reachable))
+        reachable=next_pixels
+
+
+def check_floating(p):
+    failed=[]
+    for group,haze,seed,detail in ((FAR,.65,797,0),(ISLE,.37,1427,1),(GIANTS,.08,1803,2)):
+        for i,f in enumerate(group):
+            sprite,_=fungus(f,p,haze,seed+i*239,detail)
+            count=unrooted(sprite,f.height-1)
+            if count:
+                failed.append((f.kind,f.x,count))
+    return failed
+
+
+def save(image,path,scale=1):
+    protected=json.loads((ROOT/"art"/"手改清单.json").read_text(encoding="utf-8"))["files"]
+    if path.relative_to(ROOT).as_posix() in protected:
+        raise ValueError(f"禁止覆盖手改图 {path}")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    if scale!=1:
+        image=image.resize((image.width*scale,image.height*scale),Image.Resampling.NEAREST)
+    image.save(path)
+
+
+def preview(layers,p,target,prefix="final",scale=1):
+    for cam in CAMERAS:
+        image=compose(layers,p,cam)
+        save(image,target/f"{prefix}_cam_{cam}.png",scale)
+        if prefix=="final" and cam==0:
+            save(image,target/"final_1920.png",4)
+
+
+def main():
+    parser=argparse.ArgumentParser(description="生成巨菌沼泽的独立视差层与 Python 叠图")
+    parser.add_argument("--thumbs",action="store_true")
+    parser.add_argument("--preview",action="store_true")
+    parser.add_argument("--check",action="store_true")
+    parser.add_argument("--review",choices=("r1_before","r1_after","r2_before","r2_after"))
+    args=parser.parse_args()
+    PREVIEW.mkdir(parents=True,exist_ok=True)
+    (PREVIEW/".gdignore").touch()
+    if args.thumbs:
+        for key in PRESETS:
+            palette=Palette(key)
+            layers=build(palette)
+            check_layers(layers)
+            save(compose(layers,palette,0),PREVIEW/"thumbs"/f"thumb_{key}.png")
+        return
+    palette=Palette(PRESET)
+    layers=build(palette)
+    check_layers(layers)
+    if args.review:
+        preview(layers,palette,PREVIEW/"selfcheck",args.review,4)
+        return
+    for key,layer in layers.items():
+        save(layer,OUT/f"{key}.png")
+    if args.preview:
+        preview(layers,palette,PREVIEW)
+    if args.check:
+        detached=check_floating(palette)
+        print("菌体悬空：",detached)
+        assert not detached
+        for cam in CAMERAS:
+            result=check_image(np.asarray(compose(layers,palette,cam)),"block_room")
+            print(report(result,f"cam {cam}"))
+            assert all(row["level"]!="FAIL" for row in result)
+
+
+if __name__=="__main__":
+    main()

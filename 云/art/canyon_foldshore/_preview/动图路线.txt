@@ -1,0 +1,3 @@
+用各层原图叠加的连续路线预览。每帧沿 walk.json 插值，按视差系数分别裁取，没有引擎截图。
+bank → gatevalve → wash → dip → under → toe → pocket → lip → notch → crown → crest
+路程 3923 个原生像素，224 帧，时长 27.6 秒。为便于浏览播放速度加快；静态层以外的运行时粒子和状态灯未叠入。

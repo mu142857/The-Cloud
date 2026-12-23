@@ -1,0 +1,294 @@
+extends RefCounted
+## Temporary desktop/headless acceptance module. Driver supplies check(bool, message).
+## Test fixture placement uses the production cloud_entry mechanism only between independent cases.
+## Movement, permission acquisition, switches and all tested doors use ordinary dispatched key events.
+var _tree: SceneTree
+var _assertion: Callable
+var _n
+var _assertions := 0
+var _failures := 0
+var _motions := 0
+var _doors := 0
+var _held: Dictionary = {}
+
+func _verify(got: bool, message: String) -> bool:
+	_assertions += 1
+	if not got:
+		_failures += 1
+		print("INPUT_ASSERT_FAIL ", message)
+	_assertion.call(got, "input QA | " + message)
+	return got
+
+func _key(k: Key, pressed: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = k
+	e.physical_keycode = k
+	e.pressed = pressed
+	e.echo = false
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	if pressed:
+		_held[int(k)] = true
+	else:
+		_held.erase(int(k))
+
+func _release() -> void:
+	for k in _held.keys():
+		_key(k, false)
+
+func _ticks(count: int) -> void:
+	for _i in count:
+		await _tree.physics_frame
+
+func _location(n, node: String) -> bool:
+	if not is_instance_valid(n) or not n.nodes.has(node):
+		return false
+	return str(n.anchor) == node and Vector2(n.foot).is_equal_approx(n.v(n.nodes[node]))
+
+func _load_at(area: String, node: String) -> bool:
+	_release()
+	_tree.set_meta("cloud_entry", node)
+	var err := _tree.change_scene_to_file("res://scenes/%s_test.tscn" % area)
+	if not _verify(err == OK, "load " + area + " @ " + node):
+		return false
+	for _i in 120:
+		await _tree.process_frame
+		if is_instance_valid(_tree.current_scene) and str(_tree.current_scene.area_id) == area and _location(_tree.current_scene, node):
+			_n = _tree.current_scene
+			return true
+	_n = _tree.current_scene
+	return _verify(false, "fixture spawn " + area + ":" + node)
+
+func _walk(node: String, k: Key, vertical := false) -> bool:
+	if not is_instance_valid(_n):
+		return _verify(false, "walk has no scene")
+	var area: String = str(_n.area_id)
+	var start: String = str(_n.anchor)
+	var origin: Vector2 = _n.foot
+	var wanted: Vector2 = _n.v(_n.nodes[node])
+	var sign_y := signf(wanted.y - origin.y)
+	var previous := origin
+	var intermediate := false
+	var continuous := true
+	var ticks := 0
+	var reached := false
+	_key(KEY_SHIFT, true)
+	_key(k, true)
+	for _i in 1000:
+		await _tree.physics_frame
+		ticks += 1
+		var here: Vector2 = _n.foot
+		if here.distance_to(origin) > 0.1 and here.distance_to(wanted) > 0.1:
+			intermediate = true
+		if vertical:
+			continuous = continuous and absf(here.x-origin.x) < 0.01 and (here.y-previous.y)*sign_y >= -0.01
+		previous = here
+		if _location(_n, node):
+			reached = true
+			break
+		if ticks >= 12 and previous.distance_to(origin) < 0.01 and str(_n.anchor) == start:
+			break
+		if str(_n.anchor) != "" and str(_n.anchor) != start and str(_n.anchor) != node:
+			break
+	_key(k, false)
+	_key(KEY_SHIFT, false)
+	await _tree.physics_frame
+	var good := _verify(reached and intermediate and continuous, "%s %s → %s via %s, ticks=%d foot=%s anchor=%s" % [area,start,node,OS.get_keycode_string(k),ticks,str(_n.foot),str(_n.anchor)])
+	if good:
+		_motions += 1
+		print("INPUT_WALK ",area," ",start," -> ",node," ",OS.get_keycode_string(k)," ticks=",ticks," foot=",_n.foot)
+	return good
+
+func _blocked(k: Key, title: String) -> bool:
+	var start: String = str(_n.anchor)
+	var origin: Vector2 = _n.foot
+	var old_id: int = _n.get_instance_id()
+	var stayed := true
+	_key(k,true)
+	for _i in 12:
+		await _tree.physics_frame
+		var candidate := _tree.current_scene
+		if not is_instance_valid(candidate) or candidate.get_instance_id() != old_id:
+			stayed = false
+			break
+		stayed = stayed and _location(_n,start) and Vector2(_n.foot).is_equal_approx(origin)
+	_key(k,false)
+	return _verify(stayed, title+" stays at "+start)
+
+func _press_flag(k: Key, flag_key: String, target: bool) -> bool:
+	var before: bool = _n.flag(flag_key)
+	var area: String = _n.area_id
+	var node: String = _n.anchor
+	_key(k,true)
+	await _ticks(2)
+	_key(k,false)
+	await _ticks(1)
+	var good: bool = before != target and _n.flag(flag_key) == target
+	if good:
+		print("INPUT_DEVICE ",area,":",node," ",flag_key,"=",target)
+	return _verify(good, "%s:%s %s changed %s to %s" % [area,node,OS.get_keycode_string(k),flag_key,str(target)])
+
+func _door(area: String, node: String) -> bool:
+	if not is_instance_valid(_n):
+		return _verify(false,"door has no scene")
+	var old_id: int = _n.get_instance_id()
+	var previous: String = str(_n.area_id)+":"+str(_n.anchor)
+	var ok := false
+	_key(KEY_E,true)
+	for _i in 120:
+		await _tree.process_frame
+		var candidate := _tree.current_scene
+		if is_instance_valid(candidate) and candidate.get_instance_id() != old_id:
+			_n = candidate
+			ok = str(_n.area_id) == area and _location(_n,node)
+			break
+	_key(KEY_E,false)
+	await _tree.process_frame
+	if not _verify(ok, "E %s → %s:%s" % [previous,area,node]):
+		return false
+	_doors += 1
+	print("INPUT_DOOR ",previous," -> ",area,":",node)
+	return true
+
+func _public_stairs() -> void:
+	if not await _load_at("snow_stair","cold"): return
+	var top_y: float = _n.cam_origin().y
+	for step in [["w0",KEY_D],["w1",KEY_S],["v1",KEY_D],["v2",KEY_S],["w2",KEY_A],["rich",KEY_A]]:
+		if not await _walk(step[0],step[1],step[1] == KEY_S): return
+	_verify(_n.cam_origin().y - top_y >= 540,"public stair pans to the lower landing")
+	for step in [["w2",KEY_D],["v2",KEY_D],["v1",KEY_W],["w1",KEY_A],["w0",KEY_W],["cold",KEY_A]]:
+		if not await _walk(step[0],step[1],step[1] == KEY_W): return
+	_verify(is_equal_approx(_n.cam_origin().y,top_y),"public stair returns to original camera height")
+	# The second shaft is a separate scan-controlled stairwell, not a hidden horizontal connection.
+	if not await _load_at("snow_stair","east0"): return
+	if not await _walk("a0",KEY_D): return
+	await _blocked(KEY_S,"unticketed eastern stair with power on")
+
+func _scan_stair_outage() -> void:
+	if not await _load_at("snow_spindle","scangate"): return
+	if not await _door("snow_stair","east0"): return
+	for step in [["a0",KEY_D],["a1",KEY_S],["b1",KEY_D],["b2",KEY_S],["a2",KEY_A],["a3",KEY_S],["east3",KEY_A]]:
+		if not await _walk(step[0],step[1],step[1] == KEY_S): return
+	if not await _door("snow_spindle","bottom"): return
+	if not await _door("snow_stair","east3"): return
+	for step in [["a3",KEY_D],["a2",KEY_W],["b2",KEY_D],["b1",KEY_W],["a1",KEY_A],["a0",KEY_W],["east0",KEY_A]]:
+		if not await _walk(step[0],step[1],step[1] == KEY_W): return
+	await _door("snow_spindle","scangate")
+
+func _fan() -> void:
+	if not await _load_at("snow_fan","bridge"): return
+	if not await _blocked(KEY_D,"powered rotor blocks the bridge"): return
+	if not await _walk("rim",KEY_W,true): return
+	if not await _walk("switch",KEY_A): return
+	if not _verify(_n.rotors.size() == 1 and is_instance_valid(_n.rotors[0].texture),"fan has one live textured rotor"): return
+	var rotor: Sprite2D = _n.rotors[0]
+	var a := rotor.rotation
+	await _ticks(6)
+	if not _verify(absf(angle_difference(a,rotor.rotation)) > 0.001,"powered fan sprite turns"): return
+	if not await _press_flag(KEY_E,"fanoff",true): return
+	a = rotor.rotation
+	await _ticks(6)
+	_verify(is_equal_approx(a,rotor.rotation),"stopped fan sprite remains stationary")
+	for step in [["rim",KEY_D],["bridge",KEY_S],["wheel",KEY_D],["bridge",KEY_A],["rim",KEY_W],["switch",KEY_A]]:
+		if not await _walk(step[0],step[1],step[1] == KEY_W or step[1] == KEY_S): return
+	if not await _press_flag(KEY_E,"fanoff",false): return
+	a = rotor.rotation
+	await _ticks(6)
+	_verify(absf(angle_difference(a,rotor.rotation)) > 0.001,"restarted fan sprite turns")
+
+func _power(target: bool) -> bool:
+	if not await _load_at("snow_power","turn"): return false
+	if not await _walk("switchdeck",KEY_W,true): return false
+	if not await _walk("master",KEY_D): return false
+	return await _press_flag(KEY_E,"poweroff",target)
+
+func _park_power(dark: bool) -> void:
+	if not await _load_at("snow_solarium","garden"): return
+	await _ticks(2)
+	var far_sprite = _n.get_node_or_null("far") as Sprite2D
+	if far_sprite == null or far_sprite.texture == null:
+		_verify(false,"park has real far sprite and lamp texture")
+		return
+	var path := "res://art/snow_solarium/far_poweroff.png" if dark else "res://art/snow_solarium/far.png"
+	var actual: String = far_sprite.texture.resource_path
+	_verify(actual == path and ((far_sprite.modulate.r < 0.9) if dark else far_sprite.modulate.is_equal_approx(Color.WHITE)), "park lamp power visual "+str(dark)+" actual="+actual)
+
+func _lift_and_scanner() -> void:
+	if not await _load_at("snow_spindle","midlift"): return
+	await _blocked(KEY_S,"live lift requires passenger pass")
+	if not await _load_at("snow_spindle","scangate"): return
+	await _blocked(KEY_E,"live scanner refuses E without a pass")
+	if not await _power(true): return
+	await _park_power(true)
+	await _scan_stair_outage()
+	if not await _power(false): return
+	await _park_power(false)
+	if not await _load_at("snow_spindle","office"): return
+	if not await _press_flag(KEY_E,"pass",true): return
+	for step in [["steps",KEY_D],["plaza",KEY_D],["midlift",KEY_D],["coldlift",KEY_W],["surface",KEY_W],["coldlift",KEY_S],["midlift",KEY_S],["warmlift",KEY_S],["worklift",KEY_S],["orelift",KEY_S],["worklift",KEY_W],["warmlift",KEY_W],["midlift",KEY_W]]:
+		if not await _walk(step[0],step[1],step[1] == KEY_W or step[1] == KEY_S): return
+	if not await _power(true): return
+	if not await _load_at("snow_spindle","midlift"): return
+	_verify(_n.flag("pass"),"pass persists across transfer and outage")
+	await _blocked(KEY_S,"valid passenger pass cannot move the lift without power")
+	await _power(false)
+
+func _mine() -> void:
+	# At time of authoring the same-scene galleries are in orefold; deepvein has its two mouth doors.
+	# Inspect both real manifests so deepvein's later internal doors are exercised too.
+	var pair_n := 0
+	for area_name in ["snow_deepvein","snow_orefold"]:
+		var area: String = area_name
+		var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/%s/walk.json"%area))
+		var seen := {}
+		for d in book.get("doors",[]):
+			if str(d.to) != area: continue
+			var at: String = str(d.at)
+			var dest: String = str(d.entry)
+			if seen.has(at+"/"+dest): continue
+			var reverse := false
+			for rev in book.get("doors",[]):
+				if str(rev.to) == area and str(rev.at) == dest and str(rev.entry) == at:
+					reverse = true
+					break
+			if not _verify(reverse,"mine internal reciprocal door "+area+":"+at+"/"+dest): continue
+			if not await _load_at(area,at): continue
+			if not await _door(area,dest): continue
+			if not await _door(area,at): continue
+			seen[at+"/"+dest] = true
+			seen[dest+"/"+at] = true
+			pair_n += 1
+	_verify(pair_n >= 7,"mine internal reciprocal pairs really traversed = "+str(pair_n))
+	for ends in [["west","face"],["east","rift"]]:
+		if not await _load_at("snow_deepvein",ends[0]): continue
+		if not await _door("snow_orefold",ends[1]): continue
+		await _door("snow_deepvein",ends[0])
+	# One landing both takes the player inside and owns a strike control: Q must operate only the latter.
+	if not await _load_at("snow_orefold","strike"): return
+	if not await _press_flag(KEY_Q,"strike",true): return
+	if not await _door("snow_orefold","rack"): return
+	if not await _door("snow_orefold","strike"): return
+	await _press_flag(KEY_Q,"strike",false)
+
+func run(tree: SceneTree, check: Callable) -> void:
+	_tree = tree
+	_assertion = check
+	_assertions = 0
+	_failures = 0
+	_motions = 0
+	_doors = 0
+	var keys := ["cloud_pass","cloud_badge","cloud_poweroff","cloud_fanoff","cloud_coldheat","cloud_strike","cloud_entry"]
+	var saved := {}
+	for k in keys:
+		if tree.has_meta(k): saved[k] = tree.get_meta(k)
+		if tree.has_meta(k): tree.remove_meta(k)
+	print("INPUT_TEST_BEGIN ",Engine.get_version_info().get("string",""))
+	await _public_stairs()
+	await _fan()
+	await _lift_and_scanner()
+	await _mine()
+	_release()
+	for k in keys:
+		if saved.has(k): tree.set_meta(k,saved[k])
+		elif tree.has_meta(k): tree.remove_meta(k)
+	print("INPUT_TEST_END ",JSON.stringify({"assertions":_assertions,"failures":_failures,"key_walks":_motions,"door_transfers":_doors}))

@@ -1,0 +1,60 @@
+"""由项目根目录运行，必须用指定的 AI Oscar Python -B。使用独立临时副本，不读屏。
+stage 复制原工程设置及本次四区的运行依赖，不复制既有 .godot。import 和 tour 各走官方 wrapper。
+verify 交叉核對由 Godot 標出的 texture 資源和 ctex 的無損像素。"""
+import sys,os,shutil,json,re,hashlib,tempfile,io,subprocess
+from pathlib import Path
+from PIL import Image
+import numpy as np
+src=Path.cwd();e=src/'art/fungal_bellworks/_preview/质感精修/运行验证'
+areas=['fungal_bellworks','fungal_raftloft','fungal_weighhouse','fungal_dropwell']
+def md(p):return hashlib.md5(p.read_bytes()).hexdigest()
+def stage(q):
+ q.mkdir(exist_ok=True,parents=True);assert not (q/'.godot').exists()
+ def cp(n):
+  p=src/n;o=q/n;o.parent.mkdir(exist_ok=True,parents=True);shutil.copy2(p,o)
+  for ext in ['.import','.uid']:
+   if Path(str(p)+ext).is_file():shutil.copy2(str(p)+ext,str(o)+ext)
+ for n in ['project.godot','icon.svg','tools/gt_headless.sh','scenes/main.tscn','scripts/main.gd','scripts/game_settings.gd','scripts/i18n.gd','scripts/loading_spin.gd','art/characters/niff/niff_spin.png','art/characters/chen/chen_oscar.png']:cp(n)
+ for a in areas:
+  cp('scenes/'+a+'_test.tscn');cp('scripts/'+a+'_test.gd');base=Path('art')/a;cp(base/'walk.json')
+  for layer in json.loads((src/base/'walk.json').read_text())['layers']:cp(base/(layer['name']+'.png'))
+ shutil.copy2(e/'按键巡检.gd.txt',q/'actual_input.gd')
+ (q/'sandbox_home/Library/Application Support/Godot').mkdir(parents=True,exist_ok=True)
+ print(q)
+def run(q,mode):
+ env=dict(os.environ,HOME=str(q/'sandbox_home'),TMPDIR=str(q)+'/')
+ log=q/(mode+'.txt');bin=q/'tools/gt_headless.sh'
+ extra=['--import'] if mode=='import' else ['--script','res://actual_input.gd']
+ cmd=[str(bin),'100',str(log),'--log-file',str(q/(mode+'_engine.log')),*extra]
+ res=subprocess.run(cmd,cwd=q,env=env);print(log.read_text())
+ assert res.returncode==0 and not re.search(r'ERROR|GT_TIMEOUT|Parse Error|ASSERT_FAIL',log.read_text())
+ if mode=='tour':assert '"result":"PASS"' in log.read_text()
+def rgba_stable(im):
+ a=np.asarray(im.convert('RGBA')).copy();a[a[:,:,3]==0,:3]=0;return a
+def verify(q):
+ s=(q/'tour.txt').read_text();h=[json.loads(l[9:]) for l in s.splitlines() if l.startswith('RESOURCE ')]
+ assert len(h)==16 and not (q/'override.cfg').exists()
+ evidence=[]
+ for item in h:
+  rel=item['uri'][6:];p=src/rel;cop=q/rel;ct=q/item['ctex'][6:];src_md=md(p);raw=ct.read_bytes();marker=raw.find(b'RIFF');png=raw.find(b'\x89PNG')
+  assert src_md==md(cop)==item['source_md5'] and md(ct)==item['ctex_md5']
+  assert raw.startswith(b'GST2') and (marker>=0 or png>=0)
+  off=marker if marker>=0 else png
+  imported=rgba_stable(Image.open(io.BytesIO(raw[off:])));original=rgba_stable(Image.open(p))
+  assert original.shape==imported.shape and list(original.shape[1::-1])==item['size']
+  alpha_diff=int(np.count_nonzero(original[:,:,3]!=imported[:,:,3]));color_diff=int(np.any(original!=imported,axis=2).sum());assert color_diff==0
+  evidence.append(dict(uri=item['uri'],ctex=item['ctex'],width=original.shape[1],height=original.shape[0],source_md5=src_md,ctex_md5=md(ct),alpha_diff_px=alpha_diff,visible_rgba_diff_px=color_diff))
+ man={}
+ for r in ['project.godot',*['scripts/'+a+'_test.gd' for a in areas],*['scenes/'+a+'_test.tscn' for a in areas],*['art/'+a+'/walk.json' for a in areas]]:
+  assert md(src/r)==md(q/r);man[r]=md(src/r)
+ result={'override_cfg_present':(q/'override.cfg').exists(),'description':'Full pixel comparison after normalizing hidden RGB of fully transparent pixels. No screenshots.','project_and_logic':man,'imported_layers':evidence}
+ (e/'资源逐像素核对.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
+ for mode in ('import','tour'):shutil.copyfile(q/(mode+'.txt'),e/(mode+'.txt'))
+ print('pixel mirrors:',len(evidence),'logic:',len(man))
+if __name__=='__main__':
+ q=Path(sys.argv[2]).resolve();assert str(q).startswith('/private/tmp/')
+ mode=sys.argv[1]
+ if mode=='stage':stage(q)
+ elif mode in ('import','tour'):run(q,mode)
+ elif mode=='verify':verify(q)
+
