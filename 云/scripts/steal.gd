@@ -286,6 +286,10 @@ func _ready() -> void:
 	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_screen.visible = false
+	_screen.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var mat := ShaderMaterial.new()                 # 窗口铺满屏幕时不是整数倍，像素也要一样粗细
+	mat.shader = preload("res://scripts/steal_screen.gdshader")
+	_screen.material = mat
 	add_child(_screen)
 
 
@@ -365,8 +369,6 @@ func _process(delta: float) -> void:
 	_say_tick(delta)
 	_act_tick(delta)
 	_screen.visible = true
-	# 窗口比 960 还小（1 倍窗口）时四个像素并成一个，免得丢像素；其余时候硬边
-	_screen.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if get_window().size.x < 960 else CanvasItem.TEXTURE_FILTER_NEAREST
 	match mode:
 		"zip_in":       # 拉链从左拉到右（0.7 秒）
 			_zip = _ease(_phase_t / 0.7)
@@ -415,7 +417,9 @@ func _gaze_tick(dt: float) -> void:
 		_follow_t = randf_range(5.0, 8.0)
 	if watching:
 		var win := get_window()
-		var eye := (PORTRAIT.position + Vector2(161, 0) + (EYE_NEAR + EYE_FAR) * 0.25) * (float(win.size.x) / 480.0)
+		var k := minf(win.size.x / 480.0, win.size.y / 270.0)          # 窗口不是 16:9 时两边（或上下）有黑边
+		var eye := (Vector2(win.size) - Vector2(480, 270) * k) * 0.5 \
+				+ (PORTRAIT.position + Vector2(161, 0) + (EYE_NEAR + EYE_FAR) * 0.25) * k
 		var d := Vector2(m) - Vector2(win.position) - eye
 		_gaze_to = d / (d.length() + 90.0)
 	var to := _gaze_to

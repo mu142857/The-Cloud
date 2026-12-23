@@ -3,20 +3,23 @@ extends Node
 ##   godot --path . scenes/steal_test.tscn
 ## 玩法、操作见 scripts/steal.gd 文件头；设计见 docs/小偷玩法_设计.md。
 ## 命令行（-- 后面）：--auto  自动玩（自己扔石子、挑性价比最好的打），一轮结束打一行 STEAL_QA 然后退出。
-##                    --scale=1  窗口开成几倍（默认 2 = 960×540，立绘一个像素正好是屏幕一个像素；1 = 480×270）。
+##                    --scale=1  窗口开成几倍（1～3，2 = 960×540；4 = 最大化，默认）。截图时默认 2。
+##                    --size=1920x1009  截图时窗口开成这么大（看不是整数倍的窗口）。
 ##                    --shot=目录  在几个时刻各截一张图（QA 看画面用），窗口在屏幕外；启动时再加 --position -6000,-6000 就完全看不见。
 ##                    --talk=目录  让摊主把每句话说一遍并逐帧截图；--lang=zh/en/fr  这一次用哪种语言（不存）。
-## 作者在办公室测：不管设置是不是全屏，一律开成左下角小窗口（作者 12-23：「放在左下角」）；不改、不存玩家的设置。
-## 窗口始终置顶（作者 12-23）。
-##   - / = 键：窗口 1～4 倍；M 键：静音 / 取消静音；Esc：缩到任务栏。
+## 作者 12-23（换了电脑以后）：「全屏但是窗口化啊，我还要干别的事情呢」→ 默认开成最大化的普通窗口：有标题栏、不置顶。
+## 不改、不存玩家的设置。启动时加 --maximized，免得先闪一下全屏。
+##   - / = 键：窗口 1～3 倍、最大化；M 键：静音 / 取消静音；Esc：缩到任务栏。
 ## 编辑器开着「嵌入游戏窗口」时窗口大小由编辑器管，这里改不了。
 
 const STEAL := preload("res://scripts/steal.gd")
+const MAX_SCALE := 4          # 这一档 = 最大化
 
 var _g   # steal.gd（不写类型：要读它脚本里的变量）
 var _auto := false
 var _hidden := false          # --shot：窗口放到屏幕外面，不抢焦点（作者 12-23：「怎么一开就开两个窗口」）
-var _scale := 2
+var _scale := MAX_SCALE
+var _shot_size := Vector2i(960, 540)
 
 
 func _ready() -> void:
@@ -24,7 +27,11 @@ func _ready() -> void:
 	_auto = "--auto" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--scale="):
-			_scale = clampi(int(a.trim_prefix("--scale=")), 1, 4)
+			_scale = clampi(int(a.trim_prefix("--scale=")), 1, MAX_SCALE)
+			_shot_size = Vector2i(480, 270) * _scale
+		elif a.begins_with("--size="):
+			var wh := a.trim_prefix("--size=").split("x")
+			_shot_size = Vector2i(int(wh[0]), int(wh[1]))
 		elif a.begins_with("--shot="):
 			_hidden = true
 			_shots.call_deferred(a.trim_prefix("--shot="))
@@ -101,14 +108,15 @@ func _small_window() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	if _hidden:
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
-		DisplayServer.window_set_size(Vector2i(480, 270) * _scale)
+		DisplayServer.window_set_size(_shot_size)
 		DisplayServer.window_set_position(Vector2i(-6000, -6000))
 		return
-	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)   # 作者 12-23：「能不能做到置顶」
-	var size := Vector2i(480, 270) * _scale
+	var size := Vector2i(480, 270) * mini(_scale, 2 if _scale == MAX_SCALE else 3)      # 最大化时：还原以后是 2 倍
 	DisplayServer.window_set_size(size)
 	var scr := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
-	DisplayServer.window_set_position(Vector2i(scr.position.x + 24, scr.end.y - size.y - 24))
+	DisplayServer.window_set_position(scr.position + (scr.size - size) / 2)
+	if _scale == MAX_SCALE:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -120,7 +128,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_scale = maxi(1, _scale - 1)
 			_small_window()
 		KEY_EQUAL, KEY_KP_ADD:
-			_scale = mini(4, _scale + 1)
+			_scale = mini(MAX_SCALE, _scale + 1)
 			_small_window()
 		KEY_ESCAPE:          # 藏起来：缩到任务栏
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
