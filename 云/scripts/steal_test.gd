@@ -47,6 +47,7 @@ func _shots(dir: String) -> void:
 			_g._charging = true
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, k])
+		print("STEAL_SHOT %s gaze=%s mouse=%s win=%s" % [k, _g._gaze, DisplayServer.mouse_get_position(), get_window().position])
 
 
 func _on_finished() -> void:

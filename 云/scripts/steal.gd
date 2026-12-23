@@ -38,6 +38,8 @@ extends Control
 ##   → 整个小游戏画进一张 960×540 的画布（_cv，在 SubViewport 里），坐标还是 480×270，图按 0.5 画：
 ##     像素密度是正篇的两倍，手套转了角度也还落在同一个像素格上。玩法数值、碰撞一个没动。
 ##     立绘是摊主（tools/steal_portrait_art.py）：呼吸 3 帧，头 6 种（睁 / 半闭 / 闭 / 往左瞟 / 起疑 / 看玩家），
+##     眼珠是单独一层（作者 12-23：「眼球的部分，是一个单独运作的移动模式，最好一段时间可以跟随着鼠标的移动」）：
+##     鼠标在动就盯着鼠标（整个桌面都算，出了窗口也跟），隔几秒自己看一眼别处；鼠标只管眼神，不管瞄准。
 ##     自己会眨眼；少了东西会挑眉起疑（只是表演，被发现还是关着）。其余的图：tools/steal_art.py。
 
 signal finished
@@ -141,6 +143,9 @@ const C_ROPE := Color("#b89868")
 const C_TAPE := Color("#2e2228")        # 拉链布带
 
 const C_SHADOW := Color(0.05, 0.02, 0.06, 0.45)
+const EYE_NEAR := Vector2(146, 68)       # 立绘里两只眼睛的中心（像素），和 tools/steal_portrait_art.py 一致
+const EYE_FAR := Vector2(176, 68)
+const EYE_SHIFT := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2(-3, 0), Vector2(1, -1), Vector2(0, -1)]   # 每种表情头错开多少
 const GLOVE_PIVOT := Vector2(20, 14)     # glove.png 一帧 40×44，指根这一点就是 _tip（碰撞点）
 
 # ---------------------------------------------------------------- 状态
@@ -185,6 +190,11 @@ var _cv: Node2D               # 真正画画的地方（960×540 的 SubViewport
 var _screen: TextureRect
 var _blink_t := 2.0           # 还有多久眨眼；负的 = 正在眨
 var _react_t := 0.0           # 起疑还剩多久
+var _gaze := Vector2(0.4, 0.5)          # 眼珠看哪：x、y 都是 -1～1
+var _gaze_to := Vector2(0.4, 0.5)
+var _mouse_was := Vector2i.ZERO
+var _mouse_still := 99.0      # 鼠标多久没动
+var _follow_t := 6.0          # 正数：这一段跟着鼠标；负数：自己看别处
 
 var _tex := {}                # 名字 → Texture2D（没有就是 null，画的时候退回色块）
 
@@ -194,7 +204,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE      # 作者：不能用鼠标
 	_font = UITheme.font()
 	for n in ["bag_inside", "zip_tooth_a", "zip_tooth_b", "zip_slider", "pebble", "glove", "sleeve", "panel_side", "frame_top",
-			"slot", "key", "key_wide", "watch", "gauge", "portrait_bg", "portrait_body", "portrait_head", "portrait_lamp"]:
+			"slot", "key", "key_wide", "watch", "gauge", "portrait_bg", "portrait_body", "portrait_head", "portrait_eyes", "portrait_lamp"]:
 		_tex[n] = _load(ART + n + ".png")
 	for it in ITEMS:
 		_tex[it["id"]] = _load(ART + "item_" + it["id"] + ".png")
@@ -284,6 +294,7 @@ func _process(delta: float) -> void:
 	_blink_t -= delta
 	if _blink_t < -0.22:
 		_blink_t = randf_range(1.8, 4.5)
+	_gaze_tick(delta)
 	_screen.visible = true
 	# 窗口比 960 还小（1 倍窗口）时四个像素并成一个，免得丢像素；其余时候硬边
 	_screen.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if get_window().size.x < 960 else CanvasItem.TEXTURE_FILTER_NEAREST
@@ -318,6 +329,34 @@ func _process(delta: float) -> void:
 				_set_mode("result")
 				finished.emit()
 	_cv.queue_redraw()
+
+
+## 眼神：鼠标在动就跟着它看（跟 5～8 秒），然后自己看 1～2 秒别处；鼠标停了也自己看。
+## 用的是整个桌面上的鼠标位置，在别的窗口里干活时他也盯着。
+func _gaze_tick(dt: float) -> void:
+	var m := DisplayServer.mouse_get_position()
+	_mouse_still = 0.0 if m != _mouse_was else _mouse_still + dt
+	_mouse_was = m
+	var was := _follow_t
+	_follow_t -= dt
+	var watching := _follow_t > 0.0 and _mouse_still < 3.0
+	if was > 0.0 and _follow_t <= 0.0 or _follow_t > 0.0 and not watching and int(_t / 1.7) != int((_t - dt) / 1.7):
+		_gaze_to = [Vector2(0.9, 0.9), Vector2(-0.9, 0.1), Vector2(0.9, -0.2), Vector2(0.0, 0.9), Vector2(0.1, 0.0)].pick_random()
+	elif _follow_t < -1.6:
+		_follow_t = randf_range(5.0, 8.0)
+	if watching:
+		var win := get_window()
+		var eye := (PORTRAIT.position + Vector2(161, 0) + (EYE_NEAR + EYE_FAR) * 0.25) * (float(win.size.x) / 480.0)
+		var d := Vector2(m) - Vector2(win.position) - eye
+		_gaze_to = d / (d.length() + 90.0)
+	var to := _gaze_to
+	if mode == "result":
+		to = _gaze_to if watching else Vector2.ZERO
+	elif _react_t > 0.0:
+		to = Vector2(0.1, 1.0) if _react_t > 0.5 else Vector2.ZERO       # 少了东西：先低头看包，再抬眼
+	elif _look < 0.0:
+		to = Vector2(-1.0, 0.0)
+	_gaze = _gaze.lerp(to, 1.0 - exp(-16.0 * dt))
 
 
 func _ease(x: float) -> float:
@@ -817,7 +856,11 @@ func _draw_portrait() -> void:
 	var breath: int = [0, 0, 1, 2, 2, 2, 1, 0][beat % 8]
 	var nod: int = [0, 0, 0, 1, 2, 2, 2, 1][beat % 8]
 	_spr_frame("portrait_body", breath, 300, o + Vector2(161, 0))
-	_spr_frame("portrait_head", _expr(), 300, o + Vector2(161, -0.5 * nod))
+	var ex := _expr()
+	var ho := o + Vector2(161, -0.5 * nod)
+	_eye(ho, EYE_NEAR + EYE_SHIFT[ex], 0, 40, 7, Vector2(5, 2))
+	_eye(ho, EYE_FAR + EYE_SHIFT[ex], 20, 48, 6, Vector2(4, 2))
+	_spr_frame("portrait_head", ex, 300, ho)
 	_spr("frame_top", o)
 	# 名牌
 	var nm := _tx("mark")
@@ -853,6 +896,16 @@ func _draw_portrait() -> void:
 	while yy < BAR.end.y + 2.0:
 		_cv.draw_rect(Rect2(sx, yy, 1, 1), C_TEXT)
 		yy += 2.0
+
+
+## 一只眼睛：眼白垫底，眼珠按 _gaze 挪整数个像素；画在头的下面，多出来的部分被眼皮盖住
+func _eye(head: Vector2, c: Vector2, white_x: int, ball_x: int, ball_w: int, reach: Vector2) -> void:
+	var t: Texture2D = _tex.get("portrait_eyes")
+	if t == null:
+		return
+	_cv.draw_texture_rect_region(t, Rect2(head + (c - Vector2(10, 6)) * 0.5, Vector2(10, 6)), Rect2(white_x, 0, 20, 12))
+	var at := c + (_gaze * reach).round() - Vector2(3, 4)
+	_cv.draw_texture_rect_region(t, Rect2(head + at * 0.5, Vector2(ball_w, 8) * 0.5), Rect2(ball_x, 0, ball_w, 8))
 
 
 ## 灯周围一圈暖光：三层硬边的圆（一行一行的横条拼，不是渐变）
@@ -925,26 +978,54 @@ func _draw_bag() -> void:
 					var q2 := _snap(hp + Vector2(cx, cy) * hr)
 					_cv.draw_rect(Rect2(q2 - Vector2(3.0 if cx > 0 else 0.0, 0), Vector2(3, 1)), C_LASER)
 					_cv.draw_rect(Rect2(q2 - Vector2(1.0 if cx > 0 else 0.0, 2.0 if cy > 0 else 0.0), Vector2(1, 3)), C_LASER)
-	# 手臂：袖管一节一节顺着路线铺，从屏幕底下穿过开口
-	_arm(Vector2(ORIGIN.x, 278), ORIGIN)
-	if _hook != "idle":
-		for k in range(_path.size()):
-			_arm(_path[k], _tip if k == _path.size() - 1 else _path[k + 1])
+	# 手臂：从屏幕底下穿过开口，顺着路线一直到手腕
+	var line: Array = [Vector2(ORIGIN.x, 282)]
+	if _hook == "idle":
+		line.append(ORIGIN)
+	else:
+		line.append_array(_path)
+		line.append(_tip)
+	_arm(line)
 	# 抓着的东西先画，手指压在它上面
 	if _held >= 0:
 		_spr_mid(_items[_held]["id"], _held_pos())
 	_draw_glove()
 
 
-func _arm(a: Vector2, b: Vector2) -> void:
+## 布袖子：拐弯的地方先磨成圆弧（不然像折断了），再切成薄片一片接一片铺，褶子跟着长度走
+func _arm(line: Array) -> void:
 	var t: Texture2D = _tex.get("sleeve")
-	var n := int(a.distance_to(b) / 4.0)
-	if t == null or n <= 0:
+	if t == null:
 		return
-	var rot := (b - a).angle() + PI / 2.0
-	for k in n:
-		_xf(a.lerp(b, (k + 0.5) / float(n)), rot)
-		_cv.draw_texture_rect(t, Rect2(-3, -2, 6, 4), false)
+	var pts: Array = [line[0]]
+	for i in range(1, line.size() - 1):
+		var v: Vector2 = line[i]
+		var a: Vector2 = line[i - 1]
+		var b: Vector2 = line[i + 1]
+		var r := minf(14.0, minf(v.distance_to(a), v.distance_to(b)) * 0.5)
+		if r < 0.5:
+			continue
+		var p0 := v.move_toward(a, r)
+		var p1 := v.move_toward(b, r)
+		for k in 9:
+			var u := k / 8.0
+			pts.append(p0.lerp(v, u).lerp(v.lerp(p1, u), u))
+	pts.append(line[line.size() - 1])
+	var run := 0.0
+	var left := 0.0
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var ln := a.distance_to(b)
+		if ln < 0.01:
+			continue
+		var rot := (b - a).angle() + PI / 2.0
+		while left < ln:
+			_cv.draw_set_transform(Vector2(0, _snap(Vector2(0, _oy)).y) + a.lerp(b, left / ln), rot)
+			_cv.draw_texture_rect_region(t, Rect2(-3.5, -1, 7, 2), Rect2(0, int(run * 2.0) % 28, 14, 4))
+			left += 0.5
+			run += 0.5
+		left -= ln
 	_xf(Vector2.ZERO)
 
 

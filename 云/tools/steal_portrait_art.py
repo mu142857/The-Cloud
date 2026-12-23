@@ -5,7 +5,8 @@
 输出 art/steal/（画布是 960×540 的密度，steal.gd 里按 0.5 画，一个像素就是一个像素，不缩放、不抗锯齿）：
   portrait_bg.png    944×152  河流夜市的背景（深蓝石屋、棚子、暖灯），颜色照 art/river_city/market
   portrait_body.png  3 帧 × 300×152  身子 + 篮子：呼吸，肩膀抬 0 / 1 / 2 像素
-  portrait_head.png  6 帧 × 300×152  头：0 睁眼 1 半闭 2 闭眼 3 往左瞟 4 起疑（挑眉）5 看玩家
+  portrait_eyes.png  56×12  眼白 + 眼珠，单独一层：steal.gd 让眼珠跟着鼠标转（作者 12-23）
+  portrait_head.png  6 帧 × 300×152  头（眼眶是透明的洞）：0 睁眼 1 半闭 2 闭眼 3 往左瞟 4 起疑（挑眉）5 看玩家
 人物照 art/characters/vendor（宽边草帽 + 暗红帽带、棕发络腮胡、灰绿外套、灰围裙、一篮子菜），图里朝右。
 光：右上一盏暖灯（主光），左边河面的冷光勾一道边。不描黑边，和游戏里的人一样。只用 PIL。
 """
@@ -94,8 +95,6 @@ def body(up: int) -> Image.Image:
                     (220, 118 + s), (234, 134), (240, 160)], COAT[2])
     c.shape([(50, 165), (56, 128 + s), (84, 112 + s), (98, 116 + s), (90, 136), (92, 165)], COAT[1], coat)     # 背光那条袖子
     c.shape([(50, 165), (56, 128 + s), (74, 118 + s), (72, 138), (74, 165)], COAT[0], coat)
-    c.shape([(186, 106 + s), (214, 112 + s), (238, 134), (244, 165), (222, 165), (212, 134), (196, 118 + s)], COAT[3], coat)
-    c.shape([(202, 108 + s), (222, 118 + s), (236, 138), (228, 138), (216, 122 + s)], COAT[4], coat)
     # 围裙 + 背带
     ap = c.shape([(116, 165), (120, 132 + s), (128, 126 + s), (184, 126 + s), (192, 132 + s), (198, 165)], APR[2], coat)
     c.shape([(116, 165), (120, 130 + s), (138, 127 + s), (134, 144), (138, 165)], APR[1], ap)
@@ -110,9 +109,9 @@ def body(up: int) -> Image.Image:
         c.px([(bx - 1, by - 1 + s), (bx, by - 1 + s)], (232, 196, 118))
     # 褶子
     for pts, k in [([(84, 118 + s), (90, 130), (88, 152)], 0), ([(100, 114 + s), (108, 128), (106, 152)], 0),
-                   ([(206, 118 + s), (210, 132), (206, 152)], 1), ([(218, 124 + s), (224, 138), (222, 152)], 2)]:
+                   ]:
         c.line(pts, COAT[k], coat, 2)
-    for pts in [[(94, 116 + s), (99, 130), (98, 150)], [(212, 116 + s), (217, 130), (215, 150)]]:
+    for pts in [[(94, 116 + s), (99, 130), (98, 150)]]:
         c.line(pts, COAT[3], coat)
     c.line([(150, 138), (146, 146), (148, 154)], APR[1], ap, 2)
     c.line([(168, 134 + s), (171, 146), (168, 154)], APR[1], ap)
@@ -125,62 +124,112 @@ def body(up: int) -> Image.Image:
     c.shape([(134, 100 + s), (188, 98 + s), (166, 124 + s), (152, 124 + s)], BAND[0], None, False)       # 里面的旧衬衣
     c.shape([(160, 100 + s), (186, 100 + s), (166, 122 + s), (160, 122 + s)], BAND[1], None, False)
     c.rim(coat, COOL, 1, 1)
-    basket(c)
+    arm_basket(c, s)
     return c.im
 
 
-def basket(c: Cv) -> None:
-    # 菜（先画，篮子盖住下半截）
-    for x, y, r, g in [(226, 116, 10, 0), (240, 110, 11, 1), (256, 112, 11, 1), (268, 118, 9, 0)]:
+def arm_basket(c: Cv, s: int) -> None:
+    """一只胳膊把篮子搂在胸前：上臂从肩膀往外往下 → 胳膊肘在画面右下 → 小臂从篮子前面绕回来，手扣住篮身。"""
+    # 上臂（在篮子后面）：肩膀圆出来，一路连到胳膊肘
+    up = c.shape([(186, 103 + s), (208, 101 + s), (232, 103 + s), (256, 110 + s), (278, 123), (292, 138), (297, 154), (292, 168),
+                  (250, 168), (226, 146), (196, 130)], COAT[2])
+    c.shape([(204, 101 + s), (232, 102 + s), (258, 110 + s), (280, 123), (294, 140), (298, 158), (286, 156), (276, 138), (254, 122), (226, 112 + s)], COAT[3], up)
+    c.shape([(222, 102 + s), (244, 105 + s), (266, 115), (284, 128), (292, 140), (285, 139), (268, 124), (244, 111 + s)], COAT[4], up)
+    c.line([(203, 106 + s), (209, 116 + s), (208, 130)], COAT[1], up, 2)               # 肩缝
+    c.line([(205, 106 + s), (211, 116 + s), (210, 130)], COAT[4], up)
+    c.line([(268, 128), (273, 134), (272, 142)], COAT[2], up)
+    c.shape([(208, 122), (214, 112), (228, 108), (246, 112), (256, 122)], COAT[0], up)   # 菜落在袖子上的影子
+    # 菜
+    for x, y, r, g in [(213, 119, 7, 1), (225, 115, 8, 1), (240, 118, 7, 1)]:
         leaf = [(x + r * math.cos(a / 9 * math.tau) * (1 if a % 2 else 0.78), y + r * math.sin(a / 9 * math.tau) * (1 if a % 2 else 0.78)) for a in range(9)]
         m = c.shape(leaf, GREEN[g])
         c.shape([(x - 2, y - r), (x + r, y - r), (x + r, y + 2), (x + 2, y - 1)], GREEN[g + 1], m)
-        c.line([(x - 3, y + r), (x, y), (x + 4, y - r + 3)], GREEN[min(3, g + 2)], m)
+        c.line([(x - 3, y + r), (x, y), (x + 3, y - r + 3)], GREEN[g + 2], m)
         c.line([(x, y), (x + r - 3, y - 2)], GREEN[g + 1 if g else 2], m)
-    for x, y in [(233, 121), (247, 119)]:                         # 萝卜
+    for x, y in [(217, 122), (230, 121)]:                         # 萝卜
         m = c.shape([(x - 6, y), (x - 4, y - 6), (x + 3, y - 6), (x + 6, y), (x + 3, y + 7), (x - 4, y + 7)], (158, 84, 92))
         c.shape([(x, y - 7), (x + 7, y - 6), (x + 6, y + 3), (x + 2, y)], (200, 124, 114), m)
         c.px([(x + 2, y - 4), (x + 3, y - 4), (x + 3, y - 3)], (238, 192, 164))
     for k in range(3):                                            # 胡萝卜
-        x = 258 + k * 5
-        c.shape([(x - 2, 114 + k), (x + 3, 113 + k), (x + 4, 130), (x - 1, 130)], [(168, 84, 46), (200, 108, 52), (226, 142, 70)][k], None, False)
-        c.line([(x - 1, 117 + k), (x + 1, 117 + k)], (132, 62, 44))
+        x = 241 + k * 5
+        c.shape([(x - 2, 116 + k), (x + 3, 115 + k), (x + 4, 128), (x - 1, 128)], [(168, 84, 46), (200, 108, 52), (226, 142, 70)][k], None, False)
+        c.line([(x - 1, 119 + k), (x + 1, 119 + k)], (132, 62, 44))
     # 提手 + 篮身
-    c.line([(214, 126), (220, 104), (246, 94), (270, 104), (280, 126)], BASK[1], None, 4)
-    c.line([(215, 124), (221, 103), (246, 93), (269, 102), (279, 124)], BASK[3])
-    for k in range(9):
-        a = math.pi * (0.1 + 0.1 * k)
-        c.px([(247 + 32 * math.cos(a), 124 - 30 * math.sin(a)), (247 + 32 * math.cos(a), 125 - 30 * math.sin(a))], BASK[0])
-    b = c.mask([(210, 125), (284, 125), (276, 160), (218, 160)], False)
+    c.line([(203, 125), (208, 104), (230, 92), (253, 103), (260, 125)], BASK[0], None, 5)
+    c.line([(203, 125), (208, 104), (230, 92), (253, 103), (260, 125)], BASK[2], None, 3)
+    c.line([(204, 123), (209, 103), (230, 91), (252, 101), (259, 123)], BASK[4])
+    b = c.mask([(199, 124), (264, 124), (258, 165), (205, 165)], False)
     c.fill(b, BASK[1])
-    for r in range(6):                                            # 一格压一格的编织
-        for q in range(10):
-            x = 210 + q * 8 + (4 if r % 2 else 0) - 4
-            y = 131 + r * 5
-            k = 1 if x < 228 else (2 if x < 262 else 3)
+    for r in range(7):                                            # 一格压一格的编织
+        for q in range(9):
+            x = 196 + q * 8 + (4 if r % 2 else 0)
+            y = 130 + r * 5
+            k = 1 if x < 214 else (2 if x < 244 else 3)
             c.shape([(x, y), (x + 5, y), (x + 6, y + 1), (x + 5, y + 3), (x, y + 3), (x - 1, y + 1)], BASK[k], b, False)
             c.line([(x + 1, y), (x + 4, y)], BASK[k + 1], b)
             c.line([(x + 1, y + 4), (x + 6, y + 4)], BASK[0], b)
-    c.shape([(208, 124), (286, 124), (287, 127), (286, 130), (208, 130), (207, 127)], BASK[2], None, False)
-    for x in range(208, 286, 5):
-        c.line([(x, 129), (x + 3, 125)], BASK[1] if x < 240 else BASK[3])
-    c.line([(209, 124), (285, 124)], BASK[4])
-    c.line([(208, 131), (285, 131)], BASK[0])
-    # 袖口 + 搭在篮沿的手
-    sl = c.shape([(190, 140), (204, 126), (218, 122), (224, 134), (212, 146), (200, 160), (186, 160)], COAT[2])
-    c.shape([(198, 130), (218, 121), (223, 129), (206, 137)], COAT[3], sl)
-    c.line([(217, 122), (224, 134)], COAT[4], None, 2)
-    c.line([(214, 123), (221, 136)], COAT[1])
-    hd = c.shape([(219, 123), (230, 119), (242, 121), (247, 126), (244, 133), (232, 136), (223, 134)], SKIN[2])
-    c.shape([(222, 121), (232, 118), (244, 121), (242, 125), (228, 126)], SKIN[3], hd)
-    for k, (x, y) in enumerate([(232, 129), (238, 128), (244, 127)]):
-        c.shape([(x - 3, y - 3), (x + 2, y - 3), (x + 3, y + 5), (x, y + 8), (x - 3, y + 5)], SKIN[2] if k == 0 else SKIN[3])
-        c.line([(x - 3, y - 1), (x - 3, y + 6)], SKIN[1])
-        c.px([(x, y + 5), (x + 1, y + 5), (x, y + 6)], SKIN[4])
-    c.line([(224, 122), (231, 119), (239, 120)], SKIN[4])
+    c.shape([(198, 123), (265, 123), (266, 126), (265, 129), (198, 129), (197, 126)], BASK[2], None, False)
+    for x in range(198, 265, 5):
+        c.line([(x, 128), (x + 3, 124)], BASK[1] if x < 226 else BASK[3])
+    c.line([(199, 123), (264, 123)], BASK[4])
+    c.line([(198, 130), (264, 130)], BASK[0])
+    # 小臂（在篮子前面）：胳膊肘 → 袖口，由粗到细
+    c.shape([(232, 131), (262, 131), (262, 134), (232, 135)], BASK[0], b, False)
+    fo = c.shape([(232, 134), (250, 132), (272, 131), (288, 135), (297, 148), (295, 170), (262, 164), (244, 156), (232, 152)], COAT[2])
+    c.shape([(231, 133), (250, 131), (274, 130), (291, 136), (296, 146), (274, 140), (250, 139), (231, 140)], COAT[3], fo)
+    c.shape([(242, 131), (272, 130), (289, 135), (284, 138), (264, 134), (242, 135)], COAT[4], fo)
+    c.shape([(231, 147), (250, 149), (278, 156), (298, 158), (294, 172), (230, 172)], COAT[1], fo)
+    for pts, k in [([(270, 137), (275, 144), (272, 154)], 1), ([(281, 139), (285, 146), (283, 157)], 1), ([(254, 139), (257, 145), (254, 151)], 1),
+                   ([(272, 137), (277, 144), (274, 153)], 4)]:
+        c.line(pts, COAT[k], fo)
+    c.line([(231, 134), (250, 132), (264, 131)], COAT[4], fo)
+    cu = c.shape([(226, 131), (235, 130), (238, 142), (235, 154), (226, 152)], COAT[1], None, False)     # 翻起来的袖口
+    c.shape([(227, 131), (234, 131), (236, 141), (227, 141)], COAT[3], cu, False)
+    c.line([(226, 131), (226, 152)], COAT[0])
+    c.px([(231, 147), (232, 147), (231, 148)], (232, 196, 118))
+    # 手：手背朝外，四指顺着篮身往前伸、指节微微弯，大拇指搭着篮沿
+    c.shape([(186, 150), (206, 154), (226, 154), (226, 158), (190, 156)], BASK[0], b, False)
+    hd = c.shape([(207, 132), (216, 129), (227, 131), (227, 151), (216, 153), (207, 151)], SKIN[2])
+    c.shape([(207, 131), (216, 128), (228, 131), (227, 138), (214, 137)], SKIN[3], hd)
+    c.line([(216, 152), (227, 151)], SKIN[1])
+    for k, (tip, y) in enumerate([(194, 149), (189, 144), (188, 139), (192, 134)]):    # 小指 → 食指：指尖、行
+        fg = c.shape([(tip, y - 1), (tip + 2, y - 3), (tip + 10, y - 3), (212, y - 3), (213, y + 2), (tip + 9, y + 2), (tip + 2, y + 2), (tip, y + 1)], SKIN[2], None, False)
+        c.line([(tip + 2, y - 3), (tip + 9, y - 3), (212, y - 3)], SKIN[3])
+        c.line([(tip + 1, y + 2), (212, y + 2)], SKIN[0])
+        c.line([(tip + 9, y - 2), (tip + 9, y + 1)], SKIN[1])                            # 指节
+        c.px([(tip + 10, y - 2), (tip + 11, y - 2)], SKIN[4])
+        c.px([(tip + 1, y - 1), (tip + 1, y), (tip + 2, y - 1)], SKIN[4])                 # 指甲
+    for y in (136, 141, 146):                                     # 掌骨之间的浅沟
+        c.line([(212, y), (219, y)], SKIN[1])
+    th = c.shape([(222, 134), (214, 132), (207, 127), (204, 121), (208, 119), (213, 123), (224, 129)], SKIN[2])
+    c.shape([(208, 119), (214, 123), (225, 129), (220, 131), (211, 125)], SKIN[3], th)
+    c.px([(206, 121), (207, 121), (206, 122)], SKIN[4])
+    c.line([(214, 132), (207, 127)], SKIN[0])
 
 
 # ================================================================ 头
+EYES = ((146, 9), (176, 7))      # 近眼、远眼：中心 x、半宽（和 steal.gd 的 EYE_NEAR / EYE_FAR 一致）
+EYE_Y = 68
+
+
+def eyes() -> Image.Image:
+    """0～19 近眼的眼白，20～39 远眼的眼白，40～47 近眼珠，48～55 远眼珠。"""
+    im = Image.new("RGBA", (56, 12), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for o in (0, 20):
+        d.rectangle([o, 0, o + 19, 11], fill=(212, 198, 172, 255))
+        d.rectangle([o, 0, o + 19, 3], fill=(164, 146, 136, 255))
+        d.rectangle([o, 0, o + 3, 11], fill=(164, 146, 136, 255))
+        d.point((o + 3, 7), fill=(176, 112, 100, 255)); d.point((o + 17, 8), fill=(176, 112, 100, 255))
+    for o, w in ((40, 7), (48, 6)):
+        d.ellipse([o, 1, o + w - 1, 7], fill=(44, 28, 30, 255))
+        d.ellipse([o + 1, 2, o + w - 2, 6], fill=(104, 72, 44, 255))
+        d.line([o + 2, 6, o + w - 3, 6], fill=(156, 112, 62, 255))
+        d.rectangle([o + 2, 3, o + w - 3, 5], fill=(16, 12, 20, 255))
+        d.rectangle([o + w - 3, 2, o + w - 2, 3], fill=(255, 246, 220, 255))
+    return im
+
+
 def head(expr: str) -> Image.Image:
     dx, dy = {"left": (-3, 0), "sus": (1, -1), "you": (0, -1)}.get(expr, (0, 0))
     c = Cv(dx=dx, dy=dy)
@@ -231,41 +280,30 @@ def head(expr: str) -> Image.Image:
     c.line(mouth, HAIR[0], None, 2)
     c.line([(157, 100), (162, 100), (167, 100)], SKIN[2])
     # 眼睛
-    look = {"left": -4, "you": -1}.get(expr, 1)
-    lid = {"half": 3, "closed": 6, "left": 1, "sus": 2, "you": 0}.get(expr, 1)
-    for ex, w in ((147, 8), (176, 6)):
-        ey = 68
-        near = ex == 147
-        c.shape([(ex - w - 2, ey - 5), (ex + w + 1, ey - 5), (ex + w + 1, ey + 3), (ex, ey + 6), (ex - w - 1, ey + 3)], SKIN[1])   # 眼窝
-        L = lid + (2 if expr == "sus" and near else 0) - (2 if expr == "sus" and not near else 0)
-        L = max(0, L)
-        if L < 6:
+    # 眼白和眼珠不画在这里：眼眶里挖成透明的洞，steal.gd 在头的下面垫眼白、画会动的眼珠，眼皮自然盖住它
+    lid = {"half": 4, "closed": 8, "left": 1, "sus": 2, "you": 0}.get(expr, 1)
+    for ex, w in EYES:
+        ey = EYE_Y
+        near = ex == EYES[0][0]
+        c.shape([(ex - w - 2, ey - 6), (ex + w + 1, ey - 6), (ex + w + 1, ey + 4), (ex, ey + 7), (ex - w - 1, ey + 4)], SKIN[1])   # 眼窝
+        L = max(0, lid + ((2 if near else -2) if expr == "sus" else 0))
+        if L < 8:
             for x in range(-w + 1, w):
-                top = -3 + round(3 * (abs(x) / w) ** 2)
-                bot = 3 - round(3 * (abs(x) / w) ** 2)
-                for y in range(max(top, -3 + L), bot + 1):
-                    d = x - look * (0.8 if near else 0.6)
-                    iy = 1 if expr not in ("you", "left") else 0
-                    if abs(d) <= 2.4 and abs(y - iy) <= 3:
-                        col = (20, 16, 24) if abs(d) <= 1.3 and abs(y - iy) <= 1 else (92, 66, 44)
-                    else:
-                        col = (206, 190, 164) if y > -3 + L else (150, 130, 122)
-                    c.px([(ex + x, ey + y)], col)
-            g = ex + round(look * (0.8 if near else 0.6))
-            if -3 + L <= -1:
-                c.px([(g + 1, ey - 1)], (250, 240, 210))
-            # 上眼皮
-            yy = ey - 4 + L
-            c.line([(ex - w, ey + (0 if L < 4 else 1)), (ex - w // 2, yy), (ex + w // 2, yy), (ex + w, ey)], HAIR[0], None, 1)
+                cut_ = round(4 * (abs(x) / w) ** 2.4)
+                for y in range(max(-4 + cut_, -4 + L), 4 - cut_ + 1):
+                    p = (ex + x + c.dx, ey + y + c.dy)
+                    c.im.putpixel(p, (30, 18, 30, 120) if y <= max(-4 + cut_, -4 + L) else (0, 0, 0, 0))
+            yy = ey - 5 + L
+            c.line([(ex - w, ey + (0 if L < 5 else 1)), (ex - w // 2, yy), (ex + w // 2, yy), (ex + w, ey)], HAIR[0], None, 1)
             if L >= 2:
                 c.line([(ex - w + 2, yy - 1), (ex + w - 2, yy - 1)], SKIN[2])
-            c.line([(ex - w + 2, ey + 4), (ex, ey + 5), (ex + w - 2, ey + 4)], SKIN[0] if near else SKIN[1])
+            c.line([(ex - w + 2, ey + 5), (ex, ey + 6), (ex + w - 2, ey + 5)], SKIN[0] if near else SKIN[1])
         else:
-            c.shape([(ex - w + 1, ey - 3), (ex + w - 1, ey - 3), (ex + w - 1, ey + 1), (ex - w + 1, ey + 1)], SKIN[2], None, False)
+            c.shape([(ex - w + 1, ey - 4), (ex + w - 1, ey - 4), (ex + w - 1, ey + 1), (ex - w + 1, ey + 1)], SKIN[2], None, False)
             c.line([(ex - w, ey), (ex - 3, ey + 2), (ex + 3, ey + 2), (ex + w, ey)], HAIR[0])
             c.px([(ex - w + 1, ey + 2), (ex + w - 1, ey + 2)], HAIR[0])
         # 眼袋、鱼尾纹
-        c.line([(ex - w + 3, ey + 7), (ex + 1, ey + 8), (ex + w - 2, ey + 6)], SKIN[1])
+        c.line([(ex - w + 3, ey + 8), (ex + 1, ey + 9), (ex + w - 2, ey + 7)], SKIN[1])
     c.px([(136, 67), (135, 66), (136, 70), (135, 71), (134, 72)], SKIN[0])
     # 眉毛
     b1, b2 = 0, 0
@@ -384,6 +422,8 @@ def bg() -> Image.Image:
     rock(196, 256, 72, 2, 5)
     rock(610, 690, 78, 2, 9)
     win(214, 92, 12, 12); win(236, 96, 8, 10); win(640, 98, 14, 12); win(668, 104, 7, 9)
+    rock(330, 384, 58, 2, 3); rock(770, 846, 66, 2, 14)
+    win(350, 78, 5, 7); win(360, 100, 5, 7); win(796, 88, 7, 9); win(822, 100, 5, 7)
     # 桥面 / 河
     d.rectangle([0, 124, w, H], fill=N[1])
     d.line([0, 124, w, 124], fill=N[4])
@@ -394,53 +434,6 @@ def bg() -> Image.Image:
         d.line([x, y, x + l, y], fill=rnd.choice((N[0], N[2], N[2], N[3])))
     for y in range(130, H, 3):
         d.line([103 - (y - 124) // 3 - 5, y, 103 + (y - 124) // 3 + 5, y], fill=(110, 140, 140))
-    # 左边一个摊：棚子 + 木箱 + 挂着的干货
-    def stall(x0, x1, flip):
-        d.rectangle([x0 + 5, 44, x0 + 9, H], fill=BASK[0]); d.rectangle([x1 - 9, 44, x1 - 5, H], fill=BASK[0])
-        d.line([x0 + 9, 44, x0 + 9, H], fill=BASK[1]); d.line([x1 - 5, 44, x1 - 5, H], fill=BASK[2])
-        d.rectangle([x0 + 10, 48, x1 - 10, 112], fill=(20, 24, 34))
-        k = 0
-        for x in range(x0, x1, 14):                               # 棚布：两色竖条，下沿一溜圆边
-            a, b = ((72, 40, 46), (100, 56, 52)) if k % 2 == 0 else ((96, 92, 84), (136, 128, 108))
-            d.polygon([(x + 6, 22), (x + 19, 22), (x + 13, 44), (x, 44)], fill=a)
-            d.polygon([(x + 13, 22), (x + 19, 22), (x + 13, 44), (x + 8, 44)], fill=b)
-            d.pieslice([x, 37, x + 13, 51], 0, 180, fill=a)
-            d.arc([x, 37, x + 13, 51], 20, 90, fill=b)
-            k += 1
-        d.line([x0 + 6, 21, x1 + 4, 21], fill=(150, 136, 112))
-        for i, x in enumerate(range(x0 + 20, x1 - 20, 15)):          # 挂着的：蒜辫 / 鱼干 / 草药
-            d.line([x, 51, x, 58], fill=BASK[1])
-            if i % 3 == 0:
-                for q in range(4):
-                    d.ellipse([x - 3 + (q % 2) * 2, 58 + q * 5, x + 2 + (q % 2) * 2, 63 + q * 5], fill=(134, 122, 114))
-                    c.px([(x + (q % 2) * 2, 59 + q * 5)], (196, 180, 154))
-            elif i % 3 == 1:
-                d.polygon([(x, 57), (x + 4, 64), (x + 2, 76), (x + 4, 82), (x - 4, 82), (x - 2, 76), (x - 4, 64)], fill=(70, 88, 96))
-                d.line([x + 2, 62, x + 1, 74], fill=(118, 138, 138)); c.px([(x, 61)], (12, 16, 24))
-            else:
-                d.polygon([(x - 1, 57), (x + 1, 57), (x + 6, 78), (x + 2, 74), (x, 81), (x - 3, 74), (x - 6, 77)], fill=GREEN[1])
-                d.line([x, 58, x + 3, 74], fill=GREEN[2]); d.line([x, 58, x - 2, 73], fill=GREEN[0])
-        d.rectangle([x0 - 2, 108, x1 + 2, 113], fill=BASK[2]); d.line([x0 - 2, 108, x1 + 2, 108], fill=BASK[3])
-        d.rectangle([x0 + 2, 114, x1 - 2, H], fill=BASK[1])
-        for x in range(x0 + 2, x1 - 2, 17):
-            d.line([x, 114, x, H], fill=BASK[0]); d.line([x + 1, 114, x + 1, H], fill=BASK[2])
-        r = random.Random(x0)
-        x = x0 + 14
-        while x < x1 - 18:                                        # 台面上的瓶瓶罐罐
-            t = r.randint(0, 2)
-            hh = r.randint(12, 22)
-            if t == 0:
-                d.rectangle([x, 108 - hh, x + 9, 107], fill=(50, 78, 88)); d.line([x + 7, 110 - hh, x + 7, 105], fill=(118, 156, 156))
-                d.rectangle([x + 2, 105 - hh, x + 7, 107 - hh], fill=BASK[2]); x += 14
-            elif t == 1:
-                d.ellipse([x, 106 - hh, x + 14, 107], fill=(98, 58, 46)); d.arc([x + 1, 107 - hh, x + 13, 106], 280, 60, fill=(172, 110, 70))
-                d.rectangle([x + 4, 103 - hh, x + 10, 108 - hh], fill=(124, 76, 54)); x += 19
-            else:
-                for q in range(3):
-                    d.ellipse([x + q * 6, 99, x + q * 6 + 7, 107], fill=(140, 72, 52)); c.px([(x + q * 6 + 5, 101)], (226, 150, 92))
-                d.ellipse([x + 4, 93, x + 11, 101], fill=(170, 96, 58)); c.px([(x + 9, 95)], (240, 180, 110)); x += 24
-    stall(262, 386, False)
-    stall(742, 876, True)
     # 灯串
     rope = spline([(0, 6), (120, 20), (300, 12), (470, 5), (640, 14), (800, 10), (944, 2)], False, 40)
     d.line([(round(x), round(y)) for x, y in rope], fill=(8, 10, 18), width=1)
@@ -480,6 +473,7 @@ def main() -> None:
     for i, e in enumerate(EXPR):
         h.paste(head(e), (W * i, 0))
     h.save(OUT / "portrait_head.png")
+    eyes().save(OUT / "portrait_eyes.png")
 
 
 if __name__ == "__main__":
