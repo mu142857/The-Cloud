@@ -6,7 +6,7 @@ extends Node
 ##                    --scale=1  窗口开成几倍（1～3，2 = 960×540；4 = 最大化，默认）。截图时默认 2。
 ##                    --size=1920x1009  截图时窗口开成这么大（看不是整数倍的窗口）。
 ##                    --shot=目录  在几个时刻各截一张图（QA 看画面用），窗口在屏幕外；启动时再加 --position -6000,-6000 就完全看不见。
-##                    --wrist=目录  截手腕；--slap=目录  截超时和拍手；--lie=目录  截前后矛盾；--smooth  量手腕转得匀不匀；--fit  量对话文字放不放得下（可以 --headless）。
+##                    --wrist=目录  截手腕；--slap=目录  截他伸手进来摸；--lie=目录  截前后矛盾；--smooth  量手腕转得匀不匀；--fit  量对话文字放不放得下（可以 --headless）。
 ##                    --talk=目录  让摊主把每句话说一遍并逐帧截图；--lang=zh/en/fr  这一次用哪种语言（不存）。
 ## 作者 12-23（换了电脑以后）：「全屏但是窗口化啊，我还要干别的事情呢」→ 默认开成最大化的普通窗口：有标题栏、不置顶。
 ## 不改、不存玩家的设置。启动时加 --maximized，免得先闪一下全屏。
@@ -206,21 +206,31 @@ func _smooth() -> void:
 	get_tree().quit()
 
 
-## --slap=目录：先不管他，等一题超时脱口而出；再把走神条放空、手伸在包里，看他低头、拍手、说话
+## --slap=目录：走神条放空 → 他伸手进来；朝他的手出手，第一次挣脱，之后不挣；再让他早点抽走
 func _slap(dir: String) -> void:
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(1.8).timeout
+	_g._attn = 0.0
+	var n := 0
+	var log := []
 	var was := ""
-	for k in 400:
+	for k in 220:
 		await get_tree().create_timer(0.05).timeout
-		if _g._chat_n == 2 and _g._chat == "ask" and _g._attn > 0.02:
-			_g._attn = 0.02
+		if _g._reach == "feel" and _g._hook == "idle":
+			_g._aim = clampf((_g._rp - _g.WRIST).angle(), _g.AIM_MIN, _g.AIM_MAX)
 			_g._fire()
-		if _g._chat != was:
-			was = _g._chat
-			await get_tree().create_timer(0.25).timeout
-			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("%s/%02d_%s.png" % [dir, k, was])
-			print("STEAL_SLAP %s attn=%.2f blurt=%s strikes=%d time=%.1f hook=%s say=%s" % [was, _g._attn, _g._blurted, _g._strikes, _g._time, _g._hook, _g._say])
+		if _g._hook == "caught" and was != "caught" and _g._held < 0:      # 手里塞一件，看带着东西逃和被拿回去
+			_g._held = _g._touched
+		if _g._hook == "caught" and _g._touched == 1 and k % 3 == 0:
+			_g._tug_key(1 if _g._tug_side < 0 else -1)
+		if _g._hook != was:
+			log.append("%s%d" % [_g._hook, _g._held])
+		was = _g._hook
+		if _g._reach != "" and k % 2 == 0:
+			await _snap_to("%s/%03d_%s_%s.png" % [dir, n, _g._reach, _g._hook], true)
+			n += 1
+		elif n > 0 and _g._reach == "":
+			break
+	print("STEAL_REACH touched=%d loot=%s %s" % [_g._touched, _g._loot, " ".join(log)])
 	get_tree().quit()
 
 
@@ -236,9 +246,12 @@ func _fit() -> void:
 				if not _g._font.has_char(ch.unicode_at(0)):
 					print("STEAL_FIT 缺字 %s %s" % [ch, t[li]])
 			return int(w > lim)
-		var says: Array = _g._talk["peek_ok"] + _g._talk["peek_hand"] + _g.MUTTER
+		var says: Array = _g._talk["reach"] + _g.MUTTER
 		var opts: Array = _g._talk["topics"].duplicate()
 		says += _g._talk["again_ok"]
+		for k in ["feel", "take", "done", "free", "lose"]:
+			for row in _g._talk[k]:
+				bad += one.call(row, 170.0, "包里飘的字")
 		for k in ["nudge", "enter", "grab", "fine"]:
 			bad += one.call(_g.TXT[k], 78.0, "按键提示")
 		bad += one.call(_g._talk["liar"], 290.0, "结算")
@@ -299,7 +312,7 @@ func _on_finished() -> void:
 	for idx in _g._loot:
 		names.append(_g._items[idx]["id"])
 		total += int(_g._items[idx]["v"])
-	print("STEAL_QA end=%s loot=%s value=%d strikes=%d time_left=%.1f" % [_g._end, ",".join(names), total, _g._strikes, _g._time])
+	print("STEAL_QA end=%s loot=%s value=%d touched=%d time_left=%.1f" % [_g._end, ",".join(names), total, _g._touched, _g._time])
 	get_tree().quit()
 
 

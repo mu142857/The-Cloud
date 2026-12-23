@@ -1,5 +1,5 @@
 {
- "_": "偷窃小游戏的对话。每句 [en, zh, fr]。q 摊主问的；t 我们选的；r 他的反应；d 走神条加多少（负的 = 起疑）；act 他的动作（steal.gd ACTS）；set / need 前面选了什么，后面才会问；belief 结算时「摊主现在相信」；again 隔几轮把同一题再问一遍，和第一次答的不一样就起疑",
+ "_": "偷窃小游戏的对话。每句 [en, zh, fr]。q 摊主问的；t 我们选的；r 他的反应；d 走神条加多少（负的 = 起疑）；act 他的动作（steal.gd ACTS）；set / need 前面选了什么，后面才会问；belief 结算时「摊主现在相信」；again 隔几轮把同一题再问一遍，和第一次答的不一样就起疑；reach 他清醒了、要伸手进来摸；feel 抓住我们的手；free 我们挣脱了；lose 没挣脱、手是空的；take 把我们抓着的东西拿回去；done 摸完抽手（都是包里飘的字，除了 reach）",
  "questions": [
   {
    "id": "job",
@@ -1121,30 +1121,6 @@
    "act": "shrug"
   }
  ],
- "peek_ok": [
-  [
-   "All still there. ...I think.",
-   "嗯，都在。……好像。",
-   "Tout est là. ... Je crois."
-  ],
-  [
-   "Hm. Where was I?",
-   "嗯。我说到哪了？",
-   "Hum. Où en étais-je ?"
-  ]
- ],
- "peek_hand": [
-  [
-   "Whose hand is that?!",
-   "这是谁的手？！",
-   "À qui est cette main ?!"
-  ],
-  [
-   "Shoo! Bags don't have hands!",
-   "去！包怎么会长手！",
-   "Ouste ! Un sac n'a pas de main !"
-  ]
- ],
  "again_ok": [
   [
    "Right, right. My memory...",
@@ -1178,5 +1154,102 @@
   "You change your story a lot",
   "你的故事一会儿一个样",
   "Tu changes souvent d'histoire"
+ ],
+ "reach": [
+  [
+   "Something's off. Let me check.",
+   "不对劲，我摸摸看。",
+   "C'est louche. Je vérifie."
+  ],
+  [
+   "I'll count them by hand.",
+   "我伸手数一数。",
+   "Je compte à la main."
+  ],
+  [
+   "Keep talking. I'm just feeling around.",
+   "你接着说，我摸一下。",
+   "Continue, je tâte un peu."
+  ]
+ ],
+ "feel": [
+  [
+   "This radish is warm.",
+   "这根萝卜是热的。",
+   "Ce radis est tiède."
+  ],
+  [
+   "Soft. Must be the bread.",
+   "好软。是面包吧。",
+   "C'est mou. Le pain ?"
+  ],
+  [
+   "Did a radish shake my hand?",
+   "萝卜跟我握手了？",
+   "Un radis m'a serré la main ?"
+  ],
+  [
+   "I own a glove?",
+   "我买过手套？",
+   "J'ai un gant, moi ?"
+  ],
+  [
+   "This radish has suckers.",
+   "这萝卜有吸盘。",
+   "Ce radis a des ventouses."
+  ]
+ ],
+ "take": [
+  [
+   "Ah, there you are.",
+   "哦，原来在这儿。",
+   "Ah, te voilà."
+  ],
+  [
+   "Stop wandering off.",
+   "别乱跑。",
+   "Arrête de te promener."
+  ]
+ ],
+ "done": [
+  [
+   "All there. Probably.",
+   "都在。应该吧。",
+   "Tout est là. Sans doute."
+  ],
+  [
+   "Fifteen. Or six.",
+   "十五件。也可能六件。",
+   "Quinze. Ou six."
+  ]
+ ],
+ "free": [
+  [
+   "The radish got away.",
+   "萝卜跑了。",
+   "Le radis s'est enfui."
+  ],
+  [
+   "Lively, tonight's vegetables.",
+   "今晚的菜很新鲜。",
+   "Très frais, ces légumes."
+  ],
+  [
+   "Must have been a fish.",
+   "可能是条鱼。",
+   "C'était un poisson, non ?"
+  ]
+ ],
+ "lose": [
+  [
+   "Not mine. Off you go.",
+   "不是我的，走吧。",
+   "Pas à moi. Allez, ouste."
+  ],
+  [
+   "Nice to meet you.",
+   "幸会幸会。",
+   "Enchanté."
+  ]
  ]
 }
