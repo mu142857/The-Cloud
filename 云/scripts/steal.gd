@@ -38,7 +38,7 @@ extends Control
 ##   → 整个小游戏画进一张 960×540 的画布（_cv，在 SubViewport 里），坐标还是 480×270，图按 0.5 画：
 ##     像素密度是正篇的两倍，手套转了角度也还落在同一个像素格上。玩法数值、碰撞一个没动。
 ##     立绘是摊主（tools/steal_portrait_art.py）：呼吸 3 帧，头 6 种（睁 / 半闭 / 闭 / 往左瞟 / 起疑 / 看玩家），
-##     胡子连嘴单独一层 5 帧（闭 + 4 种张嘴，说话时换），
+##     胡子连嘴单独一层 5 帧（闭 + 4 种张嘴，说话时换）；头、身子、搂篮子的胳膊、空着的胳膊各是一层，动作表见 ACTS，
 ##     眼珠是单独一层（作者 12-23：「眼球的部分，是一个单独运作的移动模式，最好一段时间可以跟随着鼠标的移动」）：
 ##     鼠标在动就盯着鼠标（整个桌面都算，出了窗口也跟），隔几秒自己看一眼别处；鼠标只管眼神，不管瞄准。
 ##     自己会眨眼；少了东西会挑眉起疑（只是表演，被发现还是关着）。其余的图：tools/steal_art.py。
@@ -161,6 +161,40 @@ const MUTTER := [
 ]
 const JAW_SEQ := [1, 3, 2, 4, 1, 2, 3, 1, 4, 2]   # 说话时嘴的顺序：1 小开 2 半开 3 大开 4 圆嘴（0 = 闭，标点和空格时用）
 const JAW_SEC := 0.1          # 一个口型多久
+## 每句话配的动作，和上面的台词一句对一句
+const HAWK_ACT := ["show", "beckon", "point", "two"]
+const MUTTER_ACT := ["listen", "stroke", "shrug"]
+const NECK := Vector2(157, 116)              # 歪头绕着这一点转，和 tools/steal_portrait_art.py 的 NECK 一致
+const TILT := [-6.0, -3.0, 0.0, 3.0, 6.0]    # 歪头 5 档，portrait_head / portrait_jaw 一档一行
+## 摊主的动作（作者 12-23：「头部和他的身体也分开……那个右手会做一些比划和动作，还是固定的几个帧就可以……可以有一点夸张」）
+## 一步 = [空着的手用哪帧, 篮子哪帧, 头往右几像素, 头往下几像素, 歪头第几档, 身子往右几像素, 身子抬几像素, 多少秒]
+##   手：0 垂着 1 半路 2、3 摊手 4、5、6 招手（伸 / 勾 / 握）7、8 竖指 9、10 比二 11、12 拢耳朵 13、14 捋胡子 15 甩手
+##   篮子：0 搂着 1、2 敲手指 3、4 往上掂
+## in 做一次，loop 一直重复到话说完，然后统一经过「半路」放下来。出手前先往反方向缩一下，才有劲。
+const ACTS := {
+	"show": {"in": [[0, 0, 1, 2, 3, 1, 0, 0.12], [1, 3, 0, 0, 2, 0, 1, 0.08], [3, 4, -3, -2, 1, -2, 3, 0.16], [2, 4, -2, -1, 1, -2, 2, 0.3]],
+		"loop": [[3, 3, -3, 0, 1, -2, 1, 0.2], [2, 4, -1, -1, 2, -1, 2, 0.24], [3, 4, -3, -1, 0, -2, 2, 0.24], [2, 3, -2, 0, 1, -1, 1, 0.2]]},
+	"beckon": {"in": [[0, 0, -1, 2, 1, -1, 0, 0.12], [1, 0, 0, 1, 2, 0, 0, 0.08], [4, 0, 3, 0, 3, 2, 1, 0.22]],
+		"loop": [[5, 0, 3, 1, 3, 1, 1, 0.09], [6, 0, 1, 2, 2, 0, 0, 0.16], [5, 0, 2, 1, 2, 1, 0, 0.09], [4, 0, 4, 0, 3, 2, 1, 0.2]]},
+	"point": {"in": [[0, 0, 0, 2, 2, 0, 0, 0.12], [1, 0, 0, 0, 2, 0, 1, 0.08], [7, 0, 2, -2, 3, 1, 3, 0.3]],
+		"loop": [[8, 0, 2, 0, 4, 1, 2, 0.14], [7, 0, 1, -1, 3, 0, 2, 0.14], [8, 1, 2, 1, 4, 1, 1, 0.14], [7, 0, 1, -1, 2, 0, 2, 0.3]]},
+	"two": {"in": [[0, 0, 1, 2, 3, 1, 0, 0.12], [1, 3, 0, 1, 2, 0, 0, 0.08], [10, 3, -2, -2, 1, -1, 3, 0.26]],
+		"loop": [[9, 0, -1, 1, 1, -1, 0, 0.14], [10, 3, -2, -1, 0, -2, 2, 0.16], [9, 4, 0, 0, 2, 0, 1, 0.16], [10, 3, -1, -1, 1, -1, 2, 0.24]]},
+	"listen": {"in": [[0, 0, 2, -2, 3, 1, 2, 0.16], [1, 0, 0, 0, 2, 0, 0, 0.08], [11, 0, -2, 1, 1, -1, 0, 0.14]],
+		"loop": [[12, 0, -3, 2, 0, -3, 0, 0.45], [11, 0, -2, 1, 1, -2, 0, 0.3]]},
+	"stroke": {"in": [[0, 3, 0, 1, 2, 0, 0, 0.12], [14, 0, 0, 2, 3, 0, 0, 0.14]],
+		"loop": [[13, 1, 1, 2, 4, 0, 0, 0.28], [14, 0, 0, 3, 3, 0, 0, 0.26], [13, 2, 1, 2, 4, 0, 0, 0.28], [14, 0, 1, 3, 4, 0, 0, 0.26]]},
+	"shrug": {"in": [[1, 0, 0, 3, 3, 0, 0, 0.12], [2, 3, 2, 3, 4, 0, 4, 0.36]],
+		"loop": [[15, 0, 1, 1, 3, 1, 1, 0.12], [2, 0, 1, 1, 3, 0, 2, 0.14], [15, 0, 0, 1, 2, 1, 0, 0.14], [2, 0, 0, 0, 2, 0, 1, 0.3]]},
+	# 没话说的时候：动静小，隔几秒来一个
+	"tap": {"in": [[0, 1, 0, 1, 2, 0, 0, 0.11], [0, 2, 0, 1, 2, 0, 0, 0.11], [0, 0, 0, 1, 3, 0, 0, 0.14], [0, 1, 0, 0, 3, 0, 0, 0.11], [0, 2, 0, 1, 3, 0, 0, 0.11], [0, 0, 0, 0, 2, 0, 0, 0.5]]},
+	"peek": {"in": [[0, 0, 2, 1, 3, 1, 0, 0.12], [0, 0, 4, 2, 4, 2, 0, 0.7], [0, 0, 3, 1, 3, 1, 0, 0.12]]},
+	"lookout": {"in": [[0, 0, -2, 0, 1, -1, 0, 0.12], [0, 0, -4, 0, 1, -2, 0, 0.7], [0, 0, -1, -1, 2, 0, 1, 0.12]]},
+	"heft": {"in": [[0, 0, 1, 2, 3, 0, 0, 0.12], [0, 3, 0, 0, 2, 0, 1, 0.08], [0, 4, 0, -1, 2, 0, 2, 0.14], [0, 3, 1, 1, 3, 0, 0, 0.1], [0, 0, 1, 2, 3, 0, 0, 0.14]]},
+	"sway": {"in": [[0, 0, -1, 0, 1, 0, 0, 0.7], [0, 0, 0, 0, 2, 0, 0, 0.2], [0, 0, 1, 0, 3, 0, 0, 0.7]]},
+}
+const ACT_REST := [0, 0, 0, 0, 2, 0, 0, 0.1]
+const ACT_DOWN := [1, 0, 0, 1, 2, 0, 0, 0.1]
 const GLOVE_PIVOT := Vector2(20, 14)     # glove.png 一帧 40×44，指根这一点就是 _tip（碰撞点）
 
 # ---------------------------------------------------------------- 状态
@@ -211,6 +245,15 @@ var _say := ""                # 正在说的话（空 = 没说话）
 var _say_t := 0.0
 var _say_next := 2.0          # 还有多久吆喝下一句
 var _say_last := -1           # 上一句是哪句，不连着说同一句
+var _act := ""                # 正在做的动作（ACTS 的键；空 = 站着）
+var _act_i := 0
+var _act_t := 0.0
+var _act_loop := false
+var _act_next := 1.5          # 没话说时隔多久动一下
+var _pose: Array = ACT_REST
+var _head_at := Vector2.ZERO  # 头、身子现在偏了几像素：往 _pose 里的数追，画的时候取整
+var _body_at := Vector2.ZERO
+var _tilt := 2.0
 var _mouse_was := Vector2i.ZERO
 var _mouse_still := 99.0      # 鼠标多久没动
 var _follow_t := 6.0          # 正数：这一段跟着鼠标；负数：自己看别处
@@ -223,7 +266,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE      # 作者：不能用鼠标
 	_font = UITheme.font()
 	for n in ["bag_inside", "zip_tooth_a", "zip_tooth_b", "zip_slider", "pebble", "glove", "sleeve", "panel_side", "frame_top",
-			"slot", "key", "key_wide", "watch", "gauge", "portrait_bg", "portrait_body", "portrait_head", "portrait_jaw", "portrait_eyes", "portrait_lamp"]:
+			"slot", "key", "key_wide", "watch", "gauge", "portrait_bg", "portrait_body", "portrait_basket", "portrait_arm", "portrait_head", "portrait_jaw", "portrait_eyes", "portrait_lamp"]:
 		_tex[n] = _load(ART + n + ".png")
 	for it in ITEMS:
 		_tex[it["id"]] = _load(ART + "item_" + it["id"] + ".png")
@@ -277,6 +320,9 @@ func _new_round() -> void:
 	_react_t = 0.0
 	_say = ""
 	_say_next = 2.0
+	_act = ""
+	_act_next = 1.5
+	_pose = ACT_REST
 	_loot.clear()
 	_end = ""
 	_floats.clear()
@@ -317,6 +363,7 @@ func _process(delta: float) -> void:
 		_blink_t = randf_range(1.8, 4.5)
 	_gaze_tick(delta)
 	_say_tick(delta)
+	_act_tick(delta)
 	_screen.visible = true
 	# 窗口比 960 还小（1 倍窗口）时四个像素并成一个，免得丢像素；其余时候硬边
 	_screen.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if get_window().size.x < 960 else CanvasItem.TEXTURE_FILTER_NEAREST
@@ -869,6 +916,48 @@ func _speak(lines: Array) -> void:
 	_say = I18n.row_text(lines[k])
 	_say_t = 0.0
 	_say_next = randf_range(6.0, 11.0)
+	_play((HAWK_ACT if lines == HAWK else MUTTER_ACT)[k])
+
+
+func _play(a: String) -> void:
+	_act = a
+	_act_i = 0
+	_act_t = 0.0
+	_act_loop = false
+	_pose = ACTS[a]["in"][0]
+
+
+## 一步一步换帧；头和身子的位移用追的，几帧之内到位，所以不会一格一格地跳
+func _act_tick(dt: float) -> void:
+	if _act == "":
+		_pose = ACT_REST
+		_act_next -= dt
+		if _act_next <= 0.0 and _say == "" and mode != "result":
+			_act_next = randf_range(1.6, 3.6)
+			_play(["tap", "peek", "lookout", "heft", "sway", "sway"].pick_random())
+	else:
+		_act_t += dt
+		if _act_t >= float(_pose[7]):
+			_act_t = 0.0
+			_act_i += 1
+			var d: Dictionary = ACTS[_act]
+			var talking := _say != "" and _say_t < _say.length() * _say_step() + 0.5
+			if not _act_loop and _act_i >= (d["in"] as Array).size():
+				_act_loop = true
+				_act_i = 0
+			if not _act_loop:
+				_pose = d["in"][_act_i]
+			elif talking and d.has("loop"):
+				_pose = d["loop"][_act_i % (d["loop"] as Array).size()]
+			elif int(_pose[0]) > 1 and int(_pose[0]) not in [13, 14]:     # 捋胡子的手就在胸前，直接放下
+				_pose = ACT_DOWN
+			else:
+				_act = ""
+				_pose = ACT_REST
+	var k := 1.0 - exp(-22.0 * dt)
+	_head_at = _head_at.lerp(Vector2(_pose[2], _pose[3]), k)
+	_body_at = _body_at.lerp(Vector2(_pose[5], -float(_pose[6])), k)
+	_tilt = lerpf(_tilt, float(_pose[4]), k)
 
 
 ## 一个字念多久：汉字一字一音，字母短得多
@@ -936,13 +1025,20 @@ func _draw_portrait() -> void:
 	var beat := int(_t / 0.22)
 	var breath: int = [0, 0, 1, 2, 2, 2, 1, 0][beat % 8]
 	var nod: int = [0, 0, 0, 1, 2, 2, 2, 1][beat % 8]
-	_spr_frame("portrait_body", breath, 300, o + Vector2(161, 0))
+	var bo := o + Vector2(161, 0) + _body_at.round() * 0.5
+	var arms := bo + Vector2(0, -0.5 * breath)
+	_spr_cut("portrait_body", breath, bo)
+	_spr_cut("portrait_basket", int(_pose[1]), arms)
+	# 头：单独的一层，自己歪、自己探；说话张大嘴时跟着点一下
 	var ex := _expr()
-	var ho := o + Vector2(161, -0.5 * nod)
-	_eye(ho, EYE_NEAR + EYE_SHIFT[ex], 0, 40, 7, Vector2(5, 2))
-	_eye(ho, EYE_FAR + EYE_SHIFT[ex], 20, 48, 6, Vector2(4, 2))
-	_spr_frame("portrait_head", ex, 300, ho)
-	_spr_frame("portrait_jaw", _jaw(), 300, ho + EYE_SHIFT[ex] * 0.5)
+	var jw := _jaw()
+	var row := clampi(roundi(_tilt), 0, TILT.size() - 1)
+	var ho := bo + Vector2(_head_at.round()) * 0.5 + Vector2(0, -0.5 * nod + (0.5 if jw == 3 else 0.0))
+	_eye(ho, _turn(EYE_NEAR, row) + EYE_SHIFT[ex], 0, 40, 7, Vector2(5, 2))
+	_eye(ho, _turn(EYE_FAR, row) + EYE_SHIFT[ex], 20, 48, 6, Vector2(4, 2))
+	_spr_cell("portrait_head", ex, row, ho)
+	_spr_cell("portrait_jaw", jw, row, ho + EYE_SHIFT[ex] * 0.5)
+	_spr_cut("portrait_arm", int(_pose[0]), arms)       # 空着的手在最前面：要拢耳朵、捋胡子
 	_spr("frame_top", o)
 	_draw_say()
 	# 名牌
@@ -979,6 +1075,26 @@ func _draw_portrait() -> void:
 	while yy < BAR.end.y + 2.0:
 		_cv.draw_rect(Rect2(sx, yy, 1, 1), C_TEXT)
 		yy += 2.0
+
+
+func _turn(p: Vector2, row: int) -> Vector2:
+	return (NECK + (p - NECK).rotated(deg_to_rad(TILT[row]))).round()
+
+
+## 立绘的一格（300×152），第 row 行
+func _spr_cell(n: String, col: int, row: int, at: Vector2) -> void:
+	var t: Texture2D = _tex.get(n)
+	if t != null:
+		_cv.draw_texture_rect_region(t, Rect2(at, Vector2(150, 76)), Rect2(col * 300, row * 152, 300, 152))
+
+
+## 身子 / 胳膊的一帧：图比立绘高 8 像素，抬起来时底下不露缝；多出来的裁掉，不画到框外面
+func _spr_cut(n: String, f: int, at: Vector2) -> void:
+	var t: Texture2D = _tex.get(n)
+	if t == null:
+		return
+	var h := clampf((PORTRAIT.end.y - at.y) * 2.0, 0.0, t.get_height())
+	_cv.draw_texture_rect_region(t, Rect2(at, Vector2(150, h * 0.5)), Rect2(f * 300, 0, 300, h))
 
 
 ## 一只眼睛：眼白垫底，眼珠按 _gaze 挪整数个像素；画在头的下面，多出来的部分被眼皮盖住

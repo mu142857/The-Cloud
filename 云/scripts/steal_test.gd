@@ -66,12 +66,13 @@ func _talk(dir: String) -> void:
 		for k in lines.size():
 			_g._say = I18n.row_text(lines[k])
 			_g._say_t = 0.0
+			_g._play((_g.HAWK_ACT if lines == _g.HAWK else _g.MUTTER_ACT)[k])
 			if lines == _g.MUTTER:
 				_g._react_t = 1.6
-			while _g._say != "" and _g._say_t < _g._say.length() * _g._say_step() + 0.3:
+			while _g._say != "" and _g._say_t < _g._say.length() * _g._say_step() + 0.9:
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().get_region(Rect2i(0, 0, 960, 170)).save_png("%s/t%03d.png" % [dir, n])
-				print("STEAL_TALK %d jaw=%d expr=%d %s" % [n, _g._jaw(), _g._expr(), _g._say])
+				get_viewport().get_texture().get_image().get_region(Rect2i(0, 0, 960, 170)).save_png("%s/t%03d.png" % [dir, n])       # 存图要时间，实际间隔比 0.1 秒长一点
+				print("STEAL_TALK %d jaw=%d expr=%d act=%s pose=%s %s" % [n, _g._jaw(), _g._expr(), _g._act, _g._pose, _g._say])
 				n += 1
 				await get_tree().create_timer(0.1).timeout
 	get_tree().quit()

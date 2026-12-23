@@ -4,10 +4,12 @@
 
 输出 art/steal/（画布是 960×540 的密度，steal.gd 里按 0.5 画，一个像素就是一个像素，不缩放、不抗锯齿）：
   portrait_bg.png    944×152  河流夜市的背景（深蓝石屋、棚子、暖灯），颜色照 art/river_city/market
-  portrait_body.png  3 帧 × 300×152  身子 + 篮子：呼吸，肩膀抬 0 / 1 / 2 像素
+  portrait_body.png    3 帧 × 300×160  身子（不带胳膊）：呼吸，肩膀抬 0 / 1 / 2 像素
+  portrait_basket.png  5 帧 × 300×160  搂篮子的胳膊：0 搂着 1、2 手指敲篮子 3、4 往上掂
+  portrait_arm.png     16 帧 × 300×160  空着的那条胳膊和手的比划，见 steal_portrait_arms.py 的 POSES
   portrait_eyes.png  56×12  眼白 + 眼珠，单独一层：steal.gd 让眼珠跟着鼠标转（作者 12-23）
-  portrait_head.png  6 帧 × 300×152  头（眼眶是透明的洞）：0 睁眼 1 半闭 2 闭眼 3 往左瞟 4 起疑（挑眉）5 看玩家
-  portrait_jaw.png   5 帧 × 300×152  络腮胡 + 嘴 + 上唇胡子，盖在头上：0 闭嘴（看不见嘴）1 小开 2 半开 3 大开 4 圆嘴（作者 12-23）
+  portrait_head.png  6 列（表情）× 5 行（歪头 TILT）× 300×152  头（眼眶是透明的洞）：0 睁眼 1 半闭 2 闭眼 3 往左瞟 4 起疑（挑眉）5 看玩家
+  portrait_jaw.png   5 列（口型）× 5 行（歪头）× 300×152  络腮胡 + 嘴 + 上唇胡子，盖在头上：0 闭嘴（看不见嘴）1 小开 2 半开 3 大开 4 圆嘴（作者 12-23）
 人物照 art/characters/vendor（宽边草帽 + 暗红帽带、棕发络腮胡、灰绿外套、灰围裙、一篮子菜），图里朝右。
 光：右上一盏暖灯（主光），左边河面的冷光勾一道边。不描黑边，和游戏里的人一样。只用 PIL。
 """
@@ -18,6 +20,9 @@ from PIL import Image, ImageChops, ImageDraw
 
 OUT = Path(__file__).resolve().parent.parent / "art/steal"
 W, H = 300, 152
+H2 = 160                     # 身子和胳膊多画 8 像素：往上抬的时候底下不露缝
+NECK = (157, 116)            # 歪头绕着这一点转（和 steal.gd 的 NECK 一致）
+TILT = (-6, -3, 0, 3, 6)     # 歪头 5 档（度，正 = 往画面右边歪），图里一档一行
 
 SKIN = [(66, 38, 46), (104, 60, 58), (150, 94, 76), (190, 130, 96), (224, 170, 122)]
 HAIR = [(30, 22, 30), (50, 35, 38), (76, 52, 46), (108, 76, 58), (142, 104, 72)]
@@ -49,12 +54,19 @@ def spline(pts, closed=True, n=10):
 
 
 class Cv:
-    def __init__(self, w=W, h=H, dx=0, dy=0):
+    def __init__(self, w=W, h=H, dx=0, dy=0, deg=0.0):
+        self.deg = math.radians(deg)                              # 歪头：点先绕脖子转再取整，每个角度都是重新画的，不是把像素图拧歪
         self.im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         self.dx, self.dy = dx, dy
 
+    def turn(self, p):
+        if not self.deg:
+            return p
+        x, y = p[0] - NECK[0], p[1] - NECK[1]
+        return (NECK[0] + x * math.cos(self.deg) - y * math.sin(self.deg), NECK[1] + x * math.sin(self.deg) + y * math.cos(self.deg))
+
     def _p(self, pts):
-        return [(round(x + self.dx), round(y + self.dy)) for x, y in pts]
+        return [(round(x + self.dx), round(y + self.dy)) for x, y in map(self.turn, pts)]
 
     def mask(self, pts, smooth=True):
         m = Image.new("L", self.im.size, 0)
@@ -79,7 +91,7 @@ class Cv:
         self.fill(m, c)
 
     def px(self, pts, c):
-        for x, y in pts:
+        for x, y in map(self.turn, pts):
             x, y = round(x + self.dx), round(y + self.dy)
             if 0 <= x < self.im.width and 0 <= y < self.im.height:
                 self.im.putpixel((x, y), tuple(c) + (255,))
@@ -93,6 +105,7 @@ class Cv:
         """一绺毛：a 根 → m 弯 → b 尖（二次曲线），中间最宽、尖收成一像素。
         横着分明暗：左边暗边、右边受光；根部压在上一绺底下所以暗一级。tone 是 ramp 的下标，可以是小数。"""
         n = 26
+        a, m, b = self.turn(a), self.turn(m), self.turn(b)
         cl = []
         for i in range(n + 1):
             t = i / n
@@ -153,12 +166,12 @@ class Cv:
 
 # ================================================================ 身子
 def body(up: int) -> Image.Image:
-    c = Cv(dy=0)
+    c = Cv(W, H2)
     s = -up
     # 外套大形
-    coat = c.shape([(58, 160), (64, 138), (78, 121 + s), (104, 109 + s), (134, 102 + s), (166, 102 + s), (196, 108 + s),
-                    (220, 118 + s), (234, 134), (240, 160)], COAT[2])
-    sleeve(c, coat, s)
+    coat = c.shape([(98, 170), (97, 150), (99, 130), (103, 112 + s), (112, 106 + s), (134, 102 + s), (166, 102 + s), (196, 108 + s),
+                    (220, 118 + s), (234, 134), (240, 170)], COAT[2])
+    c.shape([(90, 104 + s), (106, 104 + s), (110, 130), (108, 172), (90, 172)], COAT[1], coat)       # 胳膊抬开以后露出来的身侧
     # 围裙 + 背带
     ap = c.shape([(116, 165), (120, 132 + s), (128, 126 + s), (184, 126 + s), (192, 132 + s), (198, 165)], APR[2], coat)
     c.shape([(116, 165), (120, 130 + s), (138, 127 + s), (134, 144), (138, 165)], APR[1], ap)
@@ -181,14 +194,9 @@ def body(up: int) -> Image.Image:
     c.shape([(188, 98 + s), (198, 106 + s), (190, 120 + s), (170, 126 + s), (160, 120 + s)], COAT[3])
     c.line([(118, 113 + s), (138, 125 + s), (151, 122 + s)], COAT[2])
     c.line([(196, 107 + s), (189, 119 + s), (171, 125 + s)], COAT[4])
-    c.shape([(134, 100 + s), (188, 98 + s), (166, 124 + s), (152, 124 + s)], BAND[0], None, False)       # 里面的旧衬衣
-    c.shape([(160, 100 + s), (186, 100 + s), (166, 122 + s), (160, 122 + s)], BAND[1], None, False)
-    c.rim(coat, (46, 74, 88), 1, 1)
-    # 冷光只在肩头最鼓的地方亮，两头淡下去，不是一条粗线从头描到尾
-    hi = ImageChops.multiply(coat, c.mask([(72, 100), (106, 96), (104, 112 + s), (84, 122 + s), (72, 131 + s)], False))
-    edge = ImageChops.multiply(ImageChops.subtract(coat, ImageChops.offset(coat, 1, 1)), hi)
-    c.fill(edge, COOL)
-    arm_basket(c, s)
+    c.shape([(134, 100 + s), (180, 101 + s), (166, 124 + s), (152, 124 + s)], BAND[0], None, False)       # 里面的旧衬衣
+    c.shape([(160, 100 + s), (179, 102 + s), (166, 122 + s), (160, 122 + s)], BAND[1], None, False)
+    c.rim(coat, (46, 74, 88), 1, 0)
     return c.im
 
 
@@ -216,8 +224,12 @@ def sleeve(c: Cv, coat, s: int) -> None:
         c.px([(cl[i][0] + 3, cl[i][1]), (cl[i][0] + 3, cl[i][1] + 1)], COAT[4])
 
 
-def arm_basket(c: Cv, s: int) -> None:
+def arm_basket(f: int) -> Image.Image:
     """一只胳膊把篮子搂在胸前：上臂从肩膀往外往下 → 胳膊肘在画面右下 → 小臂从篮子前面绕回来，手扣住篮身。"""
+    c = Cv(W, H2)
+    s = 0
+    lift = (0, 0, 0, 5, 9)[f]                                     # 0 搂着 1、2 手指敲篮子 3、4 往上掂
+    raised = {1: (0, 1), 2: (2, 3)}.get(f, ())                       # 哪几根手指抬起来（0 食指 … 3 小指）
     # 上臂（在篮子后面）：肩膀圆出来，一路连到胳膊肘
     up = c.shape([(186, 103 + s), (208, 101 + s), (232, 103 + s), (256, 110 + s), (278, 123), (292, 138), (297, 154), (292, 168),
                   (250, 168), (226, 146), (196, 130)], COAT[2])
@@ -230,6 +242,7 @@ def arm_basket(c: Cv, s: int) -> None:
     c.weave(up, COAT, 22, 150)
     for x, y in [(211, 106), (213, 110), (214, 114)]:                                   # 肩缝边的线脚
         c.px([(x, y + s), (x, y + 1 + s)], COAT[4])
+    c.dy = -lift
     c.shape([(208, 122), (214, 112), (228, 108), (246, 112), (256, 122)], COAT[0], up)   # 菜落在袖子上的影子
     # 菜
     for x, y, r, g in [(213, 119, 7, 1), (225, 115, 8, 1), (240, 118, 7, 1)]:
@@ -250,9 +263,9 @@ def arm_basket(c: Cv, s: int) -> None:
     c.line([(203, 125), (208, 104), (230, 92), (253, 103), (260, 125)], BASK[0], None, 5)
     c.line([(203, 125), (208, 104), (230, 92), (253, 103), (260, 125)], BASK[2], None, 3)
     c.line([(204, 123), (209, 103), (230, 91), (252, 101), (259, 123)], BASK[4])
-    b = c.mask([(199, 124), (264, 124), (258, 165), (205, 165)], False)
+    b = c.mask([(199, 124), (264, 124), (256, 180), (207, 180)], False)
     c.fill(b, BASK[1])
-    for r in range(7):                                            # 一格压一格的编织
+    for r in range(10):                                           # 一格压一格的编织
         for q in range(9):
             x = 196 + q * 8 + (4 if r % 2 else 0)
             y = 130 + r * 5
@@ -267,10 +280,10 @@ def arm_basket(c: Cv, s: int) -> None:
     c.line([(198, 130), (264, 130)], BASK[0])
     # 小臂（在篮子前面）：胳膊肘 → 袖口，由粗到细
     c.shape([(232, 131), (262, 131), (262, 134), (232, 135)], BASK[0], b, False)
-    fo = c.shape([(232, 134), (250, 132), (272, 131), (288, 135), (297, 148), (295, 170), (262, 164), (244, 156), (232, 152)], COAT[2])
+    fo = c.shape([(232, 134), (250, 132), (272, 131), (288, 135), (297, 148), (295, 184), (262, 172), (244, 156), (232, 152)], COAT[2])
     c.shape([(231, 133), (250, 131), (274, 130), (291, 136), (296, 146), (274, 140), (250, 139), (231, 140)], COAT[3], fo)
     c.shape([(242, 131), (272, 130), (289, 135), (284, 138), (264, 134), (242, 135)], COAT[4], fo)
-    c.shape([(231, 147), (250, 149), (278, 156), (298, 158), (294, 172), (230, 172)], COAT[1], fo)
+    c.shape([(231, 147), (250, 149), (278, 156), (298, 158), (294, 186), (230, 186)], COAT[1], fo)
     # 胳膊肘弯着，褶子从肘窝往外兜，越靠外越短
     for pts, w, k, hl in [([(240, 137), (244, 143), (250, 147), (260, 149)], 4, 1, 3), ([(252, 135), (258, 142), (268, 146), (280, 147)], 5, 1, 4),
                           ([(268, 134), (276, 139), (286, 142), (294, 142)], 4, 2, 4), ([(262, 150), (274, 153), (288, 152)], 3, 0, 2)]:
@@ -278,28 +291,11 @@ def arm_basket(c: Cv, s: int) -> None:
         c.fold(pts, w, COAT[k], fo)
     c.weave(fo, COAT, 23, 70)
     c.line([(231, 134), (250, 132), (264, 131)], COAT[4], fo)
-    cu = c.shape([(226, 131), (235, 130), (238, 142), (235, 154), (226, 152)], COAT[1], None, False)     # 翻起来的袖口
-    c.shape([(227, 131), (234, 131), (236, 141), (227, 141)], COAT[3], cu, False)
-    c.line([(226, 131), (226, 152)], COAT[0])
-    c.px([(231, 147), (232, 147), (231, 148)], (232, 196, 118))
     # 手：手背朝外，四指顺着篮身往前伸、指节微微弯，大拇指搭着篮沿
     c.shape([(186, 150), (206, 154), (226, 154), (226, 158), (190, 156)], BASK[0], b, False)
-    hd = c.shape([(207, 132), (216, 129), (227, 131), (227, 151), (216, 153), (207, 151)], SKIN[2])
-    c.shape([(207, 131), (216, 128), (228, 131), (227, 138), (214, 137)], SKIN[3], hd)
-    c.line([(216, 152), (227, 151)], SKIN[1])
-    for k, (tip, y) in enumerate([(194, 149), (189, 144), (188, 139), (192, 134)]):    # 小指 → 食指：指尖、行
-        fg = c.shape([(tip, y - 1), (tip + 2, y - 3), (tip + 10, y - 3), (212, y - 3), (213, y + 2), (tip + 9, y + 2), (tip + 2, y + 2), (tip, y + 1)], SKIN[2], None, False)
-        c.line([(tip + 2, y - 3), (tip + 9, y - 3), (212, y - 3)], SKIN[3])
-        c.line([(tip + 1, y + 2), (212, y + 2)], SKIN[0])
-        c.line([(tip + 9, y - 2), (tip + 9, y + 1)], SKIN[1])                            # 指节
-        c.px([(tip + 10, y - 2), (tip + 11, y - 2)], SKIN[4])
-        c.px([(tip + 1, y - 1), (tip + 1, y), (tip + 2, y - 1)], SKIN[4])                 # 指甲
-    for y in (136, 141, 146):                                     # 掌骨之间的浅沟
-        c.line([(212, y), (219, y)], SKIN[1])
-    th = c.shape([(222, 134), (214, 132), (207, 127), (204, 121), (208, 119), (213, 123), (224, 129)], SKIN[2])
-    c.shape([(208, 119), (214, 123), (225, 129), (220, 131), (211, 125)], SKIN[3], th)
-    c.px([(206, 121), (207, 121), (206, 122)], SKIN[4])
-    c.line([(214, 132), (207, 127)], SKIN[0])
+    import steal_portrait_arms
+    steal_portrait_arms.basket_hand(c, raised)
+    return c.im
 
 
 # ================================================================ 头
@@ -325,9 +321,9 @@ def eyes() -> Image.Image:
     return im
 
 
-def head(expr: str) -> Image.Image:
+def head(expr: str, deg=0.0) -> Image.Image:
     dx, dy = {"left": (-3, 0), "sus": (1, -1), "you": (0, -1)}.get(expr, (0, 0))
-    c = Cv(dx=dx, dy=dy)
+    c = Cv(dx=dx, dy=dy, deg=deg)
     # 后脑的头发
     hb = c.shape([(110, 46), (106, 62), (108, 80), (114, 96), (124, 100), (130, 84), (130, 46)], HAIR[1])
     for x, y0, y1, bx, k in [(112, 74, 104, 124, 1.6), (118, 76, 105, 126, 2.2), (124, 78, 102, 129, 1.4), (108, 58, 92, 114, 1.2), (113, 54, 98, 119, 2.3),
@@ -362,10 +358,11 @@ def head(expr: str) -> Image.Image:
         c.shape([(ex - w - 2, ey - 6), (ex + w + 1, ey - 6), (ex + w + 1, ey + 4), (ex, ey + 7), (ex - w - 1, ey + 4)], SKIN[1])   # 眼窝
         L = max(0, lid + ((2 if near else -2) if expr == "sus" else 0))
         if L < 8:
+            q = c.turn((ex, ey))
             for x in range(-w + 1, w):
                 cut_ = round(4 * (abs(x) / w) ** 2.4)
                 for y in range(max(-4 + cut_, -4 + L), 4 - cut_ + 1):
-                    p = (ex + x + c.dx, ey + y + c.dy)
+                    p = (round(q[0]) + x + c.dx, round(q[1]) + y + c.dy)
                     c.im.putpixel(p, (30, 18, 30, 120) if y <= max(-4 + cut_, -4 + L) else (0, 0, 0, 0))
             yy = ey - 5 + L
             c.line([(ex - w, ey + (0 if L < 5 else 1)), (ex - w // 2, yy), (ex + w // 2, yy), (ex + w, ey)], HAIR[0], None, 1)
@@ -409,11 +406,11 @@ def head(expr: str) -> Image.Image:
 JAW = [(0, 0, 0, 0), (2, 8, 4, 0), (4, 10, 7, 0), (6, 10, 10, 1), (4, 6, 8, 1)]      # 闭 / 小开 / 半开 / 大开「啊」/ 圆「哦」
 
 
-def jaw(f: int) -> Image.Image:
+def jaw(f: int, deg=0.0) -> Image.Image:
     """络腮胡、嘴、上唇胡子。作者 12-23：嘴在胡子里面：闭着的时候看不见嘴，说话的时候下巴带着下半截胡子往下掉，嘴从上唇胡子底下露出来。"""
     drop, mw, mh, lift = JAW[f]
     done = {}
-    c = Cv()
+    c = Cv(deg=deg)
     rnd = random.Random(11)
 
     def dn(x, y):                                                 # 这个点跟着下巴掉多少：腮帮子不动，越往下巴越多
@@ -449,21 +446,21 @@ def jaw(f: int) -> Image.Image:
         c.line([(x, y), (x + (-1 if x < 160 else 1), y + 3)], BEARD[3 if x < 160 else 5])
     if f:
         mouth(c, mw, mh)
-    ms = Cv()
+    ms = Cv(deg=deg)
     moustache(ms, lift, f)
     a = ms.im.getchannel("A")
     # 上唇胡子压在络腮胡上的影子：只压暗一级、两三像素宽（再黑就像张着嘴）
     for ox, oy, d in ((-1, 1, 1), (-1, 2, 1), (-1, 3, 0)):
         sh = ImageChops.subtract(ImageChops.offset(a, ox, oy), a)
-        for y in range(90, 116):
-            for x in range(130, 190):
+        for y in range(80, 126):
+            for x in range(122, 198):
                 q = c.im.getpixel((x, y))
                 if sh.getpixel((x, y)) and not done.get((x, y)) and q[3] and q[:3] in BEARD and (d or (x + y) % 2):
                     done[(x, y)] = 1
                     c.im.putpixel((x, y), BEARD[max(1, BEARD.index(q[:3]) - 2 + (oy == 3))] + (255,))
     c.im.alpha_composite(ms.im)
     # 帽檐在胡子前面
-    h = Cv()
+    h = Cv(deg=deg)
     hat(h)
     c.im.paste((0, 0, 0, 0), (0, 0), h.im.getchannel("A"))
     return c.im
@@ -652,21 +649,24 @@ def lamp() -> Image.Image:
 EXPR = ["open", "half", "closed", "left", "sus", "you"]
 
 
+def grid(rows):
+    w, h = rows[0][0].size
+    im = Image.new("RGBA", (w * len(rows[0]), h * len(rows)))
+    for y, row in enumerate(rows):
+        for x, f in enumerate(row):
+            im.paste(f, (x * w, y * h))
+    return im
+
+
 def main() -> None:
     bg().save(OUT / "portrait_bg.png")
     lamp().save(OUT / "portrait_lamp.png")
-    b = Image.new("RGBA", (W * 3, H))
-    for i in range(3):
-        b.paste(body(i), (W * i, 0))
-    b.save(OUT / "portrait_body.png")
-    h = Image.new("RGBA", (W * len(EXPR), H))
-    for i, e in enumerate(EXPR):
-        h.paste(head(e), (W * i, 0))
-    h.save(OUT / "portrait_head.png")
-    j = Image.new("RGBA", (W * len(JAW), H))
-    for i in range(len(JAW)):
-        j.paste(jaw(i), (W * i, 0))
-    j.save(OUT / "portrait_jaw.png")
+    import steal_portrait_arms
+    grid([[body(i) for i in range(3)]]).save(OUT / "portrait_body.png")
+    grid([[arm_basket(i) for i in range(5)]]).save(OUT / "portrait_basket.png")
+    grid([[head(e, t) for e in EXPR] for t in TILT]).save(OUT / "portrait_head.png")
+    grid([[jaw(i, t) for i in range(len(JAW))] for t in TILT]).save(OUT / "portrait_jaw.png")
+    steal_portrait_arms.sheet().save(OUT / "portrait_arm.png")
     eyes().save(OUT / "portrait_eyes.png")
 
 
