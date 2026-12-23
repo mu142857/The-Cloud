@@ -32,18 +32,25 @@ extends Control
 ##     手从包底下的开口伸进来：包整个上下翻（bag_inside.png 倒着画，DIVIDERS / 东西位置也是翻过的）；
 ##     按住空格蓄力（CHARGE_SEC 满），松开发射，越满伸得越快（HOOK_MIN～HOOK_MAX）；
 ##     钩爪换成卡通手套（GLOVE 三帧像素图：张开 / 半握 / 握拳，写在代码里，机器上没有 PIL 跑 steal_art.py）。
+##
+## 作者 12-23：「需要有一个立绘……分辨率高一点的，像素风格……放在游戏屏幕的上面……所有的内容都需要精致一点，
+##           而不是一个普通的低分辨率小游戏……真正的像素，要有一定的动画，也就是几帧就可以」
+##   → 整个小游戏画进一张 960×540 的画布（_cv，在 SubViewport 里），坐标还是 480×270，图按 0.5 画：
+##     像素密度是正篇的两倍，手套转了角度也还落在同一个像素格上。玩法数值、碰撞一个没动。
+##     立绘是摊主（tools/steal_portrait_art.py）：呼吸 3 帧，头 6 种（睁 / 半闭 / 闭 / 往左瞟 / 起疑 / 看玩家），
+##     自己会眨眼；少了东西会挑眉起疑（只是表演，被发现还是关着）。其余的图：tools/steal_art.py。
 
 signal finished
 
 # ---------------------------------------------------------------- 版面
-const PORTRAIT := Rect2(92, 4, 296, 74)
+const PORTRAIT := Rect2(4, 4, 472, 76)       # 944×152 像素，和 tools/steal_portrait_art.py 一致
 const AREA := Rect2(92, 84, 296, 180)          # 改了要同步 tools/steal_art.py
 const LEFT := Rect2(4, 84, 84, 180)
 const RIGHT := Rect2(392, 84, 84, 180)
 const ORIGIN := Vector2(240, 254)        # 手在包底开口里等着（包是倒着画的，开口在下边）
 const SLOT_PEBBLE := Rect2(10, 92, 72, 34)
 const SLOT_FACE := Rect2(10, 132, 72, 34)
-const BAR := Rect2(300, 40, 80, 6)
+const BAR := Rect2(380, 30, 80, 6)
 
 # ---------------------------------------------------------------- 数值
 const TIME_LIMIT := 60.0
@@ -77,21 +84,20 @@ const EVENT_MAX := 12.0
 const EVENT_GAIN := 0.6
 
 # 包里的隔层皮带（钩爪会弹开）：右上一道竖的把蓝色石头挡在后面，得借右墙反弹；左边一道横的挡着弹簧。
-# 皮带画在 bag_inside.png 上，这张图是上下翻着画的：这里的 y = 84 + 264 - tools/steal_art.py 里的 y（改一边要改另一边）。
+# 皮带画在 bag_inside.png 上，位置和 tools/steal_art.py 的 DIVIDERS 一样（改一边要改另一边）。
 const DIVIDERS := [Rect2(312, 84, 5, 89), Rect2(104, 153, 64, 5)]
 
 # 东西：先借项目里现成的物品（名字、图标照 data/items*.json），正式版换成摊主自己的。
-# 重量 1～5、隐藏价值 1～5、位置。碰撞半径按图标大小算。
+# 重量 1～5、隐藏价值 1～5、位置、碰撞半径 r（12-23 换大图时写死，和原来按图标算的一样）。
 const ITEMS := [
-	{"id": "commute_card", "name": ["Commuter Card", "通勤卡", "Carte de transport"], "icon": "res://art/forest_story/icon_card.png", "w": 1, "v": 3, "pos": Vector2(196, 198)},
-	{"id": "river_water", "name": ["River Water", "一瓶河水", "Eau de la rivière"], "icon": "res://art/river_story/icon_river_water.png", "w": 3, "v": 2, "pos": Vector2(262, 134)},
-	{"id": "music_box", "name": ["Music Box", "音乐盒", "Boîte à musique"], "icon": "res://art/forest_story/icon_musicbox.png", "w": 3, "v": 4, "pos": Vector2(200, 102)},
-	{"id": "blue_stone", "name": ["Blue Stone", "蓝色石头", "Pierre bleue"], "icon": "res://art/forest_story/icon_blue_stone.png", "w": 1, "v": 5, "pos": Vector2(356, 102)},
-	{"id": "copper_bell", "name": ["Copper Bell", "铜铃", "Clochette"], "icon": "res://art/river_story/icon_bell.png", "w": 4, "v": 2, "pos": Vector2(330, 220)},
-	{"id": "spring", "name": ["Spring", "弹簧", "Ressort"], "icon": "res://art/forest_story/icon_spring.png", "w": 1, "v": 1, "pos": Vector2(130, 140)},
+	{"id": "commute_card", "name": ["Commuter Card", "通勤卡", "Carte de transport"], "r": 7.0, "w": 1, "v": 3, "pos": Vector2(196, 198)},
+	{"id": "river_water", "name": ["River Water", "一瓶河水", "Eau de la rivière"], "r": 6.5, "w": 3, "v": 2, "pos": Vector2(262, 134)},
+	{"id": "music_box", "name": ["Music Box", "音乐盒", "Boîte à musique"], "r": 7.0, "w": 3, "v": 4, "pos": Vector2(200, 102)},
+	{"id": "blue_stone", "name": ["Blue Stone", "蓝色石头", "Pierre bleue"], "r": 6.5, "w": 1, "v": 5, "pos": Vector2(356, 102)},
+	{"id": "copper_bell", "name": ["Copper Bell", "铜铃", "Clochette"], "r": 7.0, "w": 4, "v": 2, "pos": Vector2(330, 220)},
+	{"id": "spring", "name": ["Spring", "弹簧", "Ressort"], "r": 8.0, "w": 1, "v": 1, "pos": Vector2(130, 140)},
 ]
 
-const VENDOR := "res://art/characters/vendor/vendor.png"   # 40×52 一帧，前 4 帧是待机，图里朝右
 const ART := "res://art/steal/"
 
 const TXT := {
@@ -112,8 +118,12 @@ const TXT := {
 	"nothing": ["(nothing)", "（什么都没偷到）", "(rien)"],
 	"value": ["hidden value (test only): %d", "隐藏价值（测试用）：%d", "valeur cachée (test) : %d"],
 	"again": ["R: again", "R 再来一次", "R : recommencer"],
-	"help": ["←→ aim\nShift fine\nhold Space\nrelease: fire", "←→ 瞄准\nShift 微调\n按住空格蓄力\n松开发射", "←→ viser\nMaj précis\nmaintenir Esp.\nrelâcher: tirer"],
-	"charge": ["Power", "蓄力", "Force"],
+	"aim": ["Aim", "瞄准", "Viser"],
+	"shift": ["Shift", "Shift", "Maj"],
+	"fine": ["Fine", "微调", "Précis"],
+	"space": ["Space", "空格", "Espace"],
+	"hold": ["hold: charge", "按住蓄力", "tenir: force"],
+	"release": ["let go: grab", "松开出手", "lâcher: tir"],
 }
 
 const C_BG := Color("#0b0b0e")          # 作者要「纯黑背景」；项目硬规矩不用纯黑，取一个看起来是黑的深色
@@ -130,54 +140,8 @@ const C_OK := Color("#8fc4a2")
 const C_ROPE := Color("#b89868")
 const C_TAPE := Color("#2e2228")        # 拉链布带
 
-# 卡通手套：三根手指 + 大拇指，袖口两道。朝上画（手指在上），画的时候转到钩子方向。
-# O 描边，W 白，S 阴影。0 张开，1 半握，2 握拳。中心 GLOVE_PIVOT 就是 _tip（碰撞点）。
-const GLOVE_PAL := {"O": Color("#2a1e22"), "W": Color("#f2ece0"), "S": Color("#c4b8aa")}
-const GLOVE_PIVOT := Vector2(8, 5)
-const GLOVE := [
-	["...OOO.OOO.OOO",
-	 "...OWO.OWO.OWO",
-	 "...OWO.OWO.OWO",
-	 "OO.OWO.OWO.OWO",
-	 "OWOOWOOOWOOOWO",
-	 "OWWOWWWWWWWWWO",
-	 ".OWWWWWWWWWWWO",
-	 "..OWWWWWWWWSWO",
-	 "..OWWWWWWWSSO.",
-	 "...OSSSSSSSO..",
-	 "...OOOOOOOOO..",
-	 "...OWWWWWWWO..",
-	 "...OSSSSSSSO..",
-	 "...OOOOOOOOO.."],
-	["..............",
-	 "...OOO.OOO.OOO",
-	 "...OWO.OWO.OWO",
-	 "...OWOOOWOOOWO",
-	 ".OOOWWWWWWWWWO",
-	 "OWWOWWWWWWWWWO",
-	 ".OWWWWWWWWWWWO",
-	 "..OWWWWWWWWSWO",
-	 "..OWWWWWWWSSO.",
-	 "...OSSSSSSSO..",
-	 "...OOOOOOOOO..",
-	 "...OWWWWWWWO..",
-	 "...OSSSSSSSO..",
-	 "...OOOOOOOOO.."],
-	["..............",
-	 "..............",
-	 "..............",
-	 "....OOOOOOOOO.",
-	 "...OWWOWWOWWWO",
-	 "..OOSWOSWOSWWO",
-	 ".OWWOOOOOOOWWO",
-	 ".OWWWWWWWWWSWO",
-	 "..OWWWWWWWSSO.",
-	 "...OSSSSSSSO..",
-	 "...OOOOOOOOO..",
-	 "...OWWWWWWWO..",
-	 "...OSSSSSSSO..",
-	 "...OOOOOOOOO.."],
-]
+const C_SHADOW := Color(0.05, 0.02, 0.06, 0.45)
+const GLOVE_PIVOT := Vector2(20, 14)     # glove.png 一帧 40×44，指根这一点就是 _tip（碰撞点）
 
 # ---------------------------------------------------------------- 状态
 var mode := "idle"            # zip_in / slide_in / play / slide_out / zip_out / result
@@ -217,18 +181,40 @@ var _held := -1
 var _floats: Array = []       # {s, p, t, c}
 var _t := 0.0
 
+var _cv: Node2D               # 真正画画的地方（960×540 的 SubViewport 里，放大 2 倍）
+var _screen: TextureRect
+var _blink_t := 2.0           # 还有多久眨眼；负的 = 正在眨
+var _react_t := 0.0           # 起疑还剩多久
+
 var _tex := {}                # 名字 → Texture2D（没有就是 null，画的时候退回色块）
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE      # 作者：不能用鼠标
 	_font = UITheme.font()
-	for n in ["bag_inside", "zip_tooth_a", "zip_tooth_b", "zip_slider", "claw", "pebble"]:
+	for n in ["bag_inside", "zip_tooth_a", "zip_tooth_b", "zip_slider", "pebble", "glove", "sleeve", "panel_side", "frame_top",
+			"slot", "key", "key_wide", "watch", "gauge", "portrait_bg", "portrait_body", "portrait_head", "portrait_lamp"]:
 		_tex[n] = _load(ART + n + ".png")
-	_tex["vendor"] = _load(VENDOR)
 	for it in ITEMS:
-		_tex[it["id"]] = _load(it["icon"])
+		_tex[it["id"]] = _load(ART + "item_" + it["id"] + ".png")
+	var vp := SubViewport.new()
+	vp.size = Vector2i(960, 540)
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	add_child(vp)
+	_cv = Node2D.new()
+	_cv.scale = Vector2(2, 2)
+	_cv.draw.connect(_paint)
+	vp.add_child(_cv)
+	_screen = TextureRect.new()
+	_screen.texture = vp.get_texture()
+	_screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_screen.visible = false
+	add_child(_screen)
 
 
 func _load(path: String) -> Texture2D:
@@ -249,9 +235,6 @@ func _new_round() -> void:
 	for it in ITEMS:
 		var d: Dictionary = (it as Dictionary).duplicate()
 		d["taken"] = false
-		var tex: Texture2D = _tex.get(it["id"])
-		var sz := tex.get_size() if tex != null else Vector2(10, 10)
-		d["r"] = maxf(sz.x, sz.y) * 0.5
 		_items.append(d)
 	_time = TIME_LIMIT
 	_attn = 0.0
@@ -262,6 +245,7 @@ func _new_round() -> void:
 	_face_t = 0.0
 	_event_t = randf_range(EVENT_MIN, EVENT_MAX)
 	_look = 0.0
+	_react_t = 0.0
 	_loot.clear()
 	_end = ""
 	_floats.clear()
@@ -296,6 +280,13 @@ func _process(delta: float) -> void:
 	for f in _floats:
 		f["t"] += delta
 	_floats = _floats.filter(func(f): return f["t"] < 1.2)
+	_react_t = maxf(0.0, _react_t - delta)
+	_blink_t -= delta
+	if _blink_t < -0.22:
+		_blink_t = randf_range(1.8, 4.5)
+	_screen.visible = true
+	# 窗口比 960 还小（1 倍窗口）时四个像素并成一个，免得丢像素；其余时候硬边
+	_screen.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if get_window().size.x < 960 else CanvasItem.TEXTURE_FILTER_NEAREST
 	match mode:
 		"zip_in":       # 拉链从左拉到右（0.7 秒）
 			_zip = _ease(_phase_t / 0.7)
@@ -326,7 +317,7 @@ func _process(delta: float) -> void:
 			if _phase_t >= 0.6:
 				_set_mode("result")
 				finished.emit()
-	queue_redraw()
+	_cv.queue_redraw()
 
 
 func _ease(x: float) -> float:
@@ -482,7 +473,7 @@ func _hook_tick(dt: float) -> void:
 
 ## 抓着的东西攥在拳头里：比 _tip 再往手指那边一点
 func _held_pos() -> Vector2:
-	return _tip + _glove_dir() * 4.0
+	return _tip + _glove_dir() * 8.0
 
 
 ## 手套朝哪：伸出去时朝前进方向；收回时背对来路（手指朝外，拖着东西回来）
@@ -507,6 +498,7 @@ func _hook_home() -> void:
 		_loot.append(_held)
 		_float("+ " + I18n.row_text(it["name"]), ORIGIN + Vector2(0, -10), C_OK)
 		_sfx("drop_in")
+		_react_t = 1.6
 	_reset_hook()
 
 
@@ -690,10 +682,34 @@ func _float(s: String, p: Vector2, c: Color) -> void:
 
 
 # ================================================================ 画
-func _draw() -> void:
+## 图是 960×540 密度的：按 0.5 画，左上角落在半格（= 一个像素）上
+func _spr(n: String, at: Vector2, tint := Color.WHITE) -> void:
+	var t: Texture2D = _tex.get(n)
+	if t != null:
+		_cv.draw_texture_rect(t, Rect2(_snap(at), t.get_size() * 0.5), false, tint)
+
+
+func _spr_mid(n: String, center: Vector2, tint := Color.WHITE) -> void:
+	var t: Texture2D = _tex.get(n)
+	if t != null:
+		_spr(n, center - t.get_size() * 0.25, tint)
+
+
+## 横着排的多帧图里的一帧
+func _spr_frame(n: String, f: int, w: int, at: Vector2) -> void:
+	var t: Texture2D = _tex.get(n)
+	if t != null:
+		_cv.draw_texture_rect_region(t, Rect2(at, Vector2(w, t.get_height()) * 0.5), Rect2(f * w, 0, w, t.get_height()))
+
+
+func _snap(p: Vector2) -> Vector2:
+	return (p * 2.0).round() / 2.0
+
+
+func _paint() -> void:
 	if _font == null:
 		return
-	draw_rect(Rect2(0, 0, 480, 270), C_BG)
+	_cv.draw_rect(Rect2(0, 0, 480, 270), C_BG)
 	if mode == "result":
 		_draw_result()
 		return
@@ -705,17 +721,18 @@ func _draw() -> void:
 		_draw_bag()
 		_draw_left()
 		_draw_right()
+		_xf(Vector2.ZERO)
 		for f in _floats:
 			var k: float = f["t"] / 1.2
 			var c: Color = f["c"]
 			c.a = 1.0 - k
 			_text(f["s"], f["p"] - Vector2(0, 10.0 * k), c, HORIZONTAL_ALIGNMENT_CENTER)
-	draw_set_transform(Vector2.ZERO)
+	_cv.draw_set_transform(Vector2.ZERO)
 
 
 ## 画面整体往下错开 _oy（滑入 / 滑出）；at / rot 用来画转过角度的东西（钩爪）
 func _xf(at: Vector2, rot := 0.0) -> void:
-	draw_set_transform(Vector2(0, round(_oy)) + at, rot)
+	_cv.draw_set_transform(_snap(Vector2(0, _oy) + at), rot)
 
 
 ## 拉链：两排黄铜齿咬在布带上，拉头从左往右走，走过的地方两排齿上下分开；滑入时两排齿一直往外散
@@ -733,8 +750,8 @@ func _draw_zipper() -> void:
 		var g := 0.0
 		if x < sx:
 			g = minf(12.0, (sx - x) * 0.12) + spread
-		draw_rect(Rect2(x, y - 7.0 - g, 3, 5), C_TAPE)
-		draw_rect(Rect2(x, y + 2.0 + g, 3, 5), C_TAPE)
+		_cv.draw_rect(Rect2(x, y - 7.0 - g, 3, 5), C_TAPE)
+		_cv.draw_rect(Rect2(x, y + 2.0 + g, 3, 5), C_TAPE)
 		x += 3.0
 	# 齿：上排、下排交错，没拉开时咬在中线上
 	x = x0
@@ -752,82 +769,115 @@ func _draw_zipper() -> void:
 	if _spread < 0.05:
 		var sl: Texture2D = _tex.get("zip_slider")
 		if sl != null:
-			draw_texture(sl, Vector2(round(sx) - 5, y - 7))
+			_spr("zip_slider", Vector2(sx - 5, y - 7))
 		else:
-			draw_rect(Rect2(sx - 4, y - 6, 9, 12), C_WARM)
+			_cv.draw_rect(Rect2(sx - 4, y - 6, 9, 12), C_WARM)
 
 
 func _tooth(t: Texture2D, p: Vector2, fallback: Color) -> void:
 	if t != null:
-		draw_texture(t, p.round())
+		_cv.draw_texture_rect(t, Rect2(_snap(p), t.get_size() * 0.5), false)
 	else:
-		draw_rect(Rect2(p.round(), Vector2(3, 4)), fallback)
+		_cv.draw_rect(Rect2(p.round(), Vector2(3, 4)), fallback)
 
 
 func _panel(r: Rect2) -> void:
-	draw_rect(r, C_PANEL)
-	draw_rect(r.grow(-0.5), C_EDGE, false, 1.0)
+	_cv.draw_rect(r, C_PANEL)
+	_spr("panel_side", r.position)
+
+
+## 头用哪一帧：0 睁眼 1 半闭 2 闭眼 3 往左瞟 4 起疑 5 看玩家
+func _expr() -> int:
+	if mode == "result" or _notice > NOTICE_SEC * 0.5:
+		return 5
+	if _blink_t < 0.0:
+		return 2 if _blink_t < -0.07 and _blink_t > -0.16 else 1
+	if _react_t > 0.0:
+		return 4 if _react_t > 0.5 else 5
+	return 3 if _look < 0.0 else 0
 
 
 func _draw_portrait() -> void:
-	_panel(PORTRAIT)
-	_text(_tx("mark"), PORTRAIT.position + Vector2(8, 5), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	# 摊主：待机 4 帧、100ms 一帧（项目规矩）；看包时朝右（朝着篮子），走神时转过去
-	var v: Texture2D = _tex.get("vendor")
-	var feet := Vector2(240, PORTRAIT.end.y - 3)
-	var top := feet - Vector2(16, 51)
-	if v != null:
-		var f := int(_t / 0.1) % 4
-		var src := Rect2(f * 40, 0, 40, 52)
-		if _look < 0.0:
-			draw_texture_rect_region(v, Rect2(top.x + 32, top.y, -40, 52), src)   # 负宽 = 左右翻
-		else:
-			draw_texture_rect_region(v, Rect2(top, Vector2(40, 52)), src)
-	else:
-		draw_rect(Rect2(top.x + 8, top.y + 8, 16, 44), Color("#5e6a5a"))
-	# 被丑到：头顶几道波浪线
+	var o := PORTRAIT.position
+	_spr("portrait_bg", o)
+	# 灯串上的灯：火苗两帧，错开闪
+	for k in 4:
+		var lx: float = [22.0, 118.0, 330.0, 448.0][k]
+		var ly: float = [4.0, 7.0, 5.0, 2.0][k]
+		var on := int(_t * 5.0 + k * 1.7) % 4 == 0
+		_glow(o + Vector2(lx + 7, ly + 10), 15.0 if on else 16.0)
+		_spr_frame("portrait_lamp", 1 if on else 0, 28, o + Vector2(lx, ly))
+	# 灯下的飞虫
+	for k in 5:
+		var a := _t * (0.9 + k * 0.23) + k * 2.1
+		var m := o + Vector2(337, 15) + Vector2(cos(a) * (12.0 + k * 3.0), sin(a * 1.7) * (6.0 + k * 1.5))
+		_cv.draw_rect(Rect2(_snap(m), Vector2(0.5, 0.5)), Color("#ffe6a0"))
+	# 摊主：呼吸 0 1 2 2 1 0，头比肩膀慢半拍；肩膀抬几个像素，头跟着抬
+	var beat := int(_t / 0.22)
+	var breath: int = [0, 0, 1, 2, 2, 2, 1, 0][beat % 8]
+	var nod: int = [0, 0, 0, 1, 2, 2, 2, 1][beat % 8]
+	_spr_frame("portrait_body", breath, 300, o + Vector2(161, 0))
+	_spr_frame("portrait_head", _expr(), 300, o + Vector2(161, -0.5 * nod))
+	_spr("frame_top", o)
+	# 名牌
+	var nm := _tx("mark")
+	var nw := _font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	var plate := Rect2(o + Vector2(10, 54), Vector2(nw + 14, 17))
+	_cv.draw_rect(plate, Color("#442e20"))
+	_cv.draw_rect(plate.grow(-0.5), Color("#ba8a3e"))
+	_cv.draw_rect(plate.grow(-1.0), Color("#0a1415"))
+	_text(nm, plate.position + Vector2(7, 1), C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	var top := Vector2(224, 8)
+	# 被丑到：头边几道波浪线
 	if _face_t > 0.0:
 		for k in 3:
-			var wy := top.y + 2.0 - k * 4.0
 			for j in 4:
-				draw_rect(Rect2(top.x + 22 + j * 2, wy + (j % 2), 2, 1), C_OK)
+				_cv.draw_rect(Rect2(top.x + 60 + j * 2, top.y + 8 - k * 4 + (j % 2), 2, 1), C_OK)
 	if not DETECTION:
 		return
-	# 头上的「!」：涨到满就是被发现
+	# 头边的「!」：涨到满就是被发现
 	if _notice > 0.0:
 		var k2 := clampf(_notice / NOTICE_SEC, 0.0, 1.0)
-		var h := 3.0 + 7.0 * k2
+		var h := 4.0 + 10.0 * k2
 		var wc := C_WARN
 		wc.a = 0.4 + 0.6 * k2
-		var ex := top.x + 30.0
-		draw_rect(Rect2(ex, top.y + 4.0 - h, 2, h), wc)
-		draw_rect(Rect2(ex, top.y + 6.0, 2, 2), wc)
+		_cv.draw_rect(Rect2(top.x + 62, top.y + 16.0 - h, 3, h), wc)
+		_cv.draw_rect(Rect2(top.x + 62, top.y + 18.0, 3, 3), wc)
 	# 走神条
 	_text(_tx("distracted"), Vector2(BAR.position.x, BAR.position.y - 17), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	draw_rect(BAR.grow(1.0), C_EDGE.darkened(0.5))
-	draw_rect(BAR, Color(0.06, 0.09, 0.08))
-	draw_rect(Rect2(BAR.position, Vector2(round(BAR.size.x * _attn), BAR.size.y)), C_OK if _attn >= SAFE else C_WARN)
+	_cv.draw_rect(BAR.grow(1.0), C_EDGE.darkened(0.5))
+	_cv.draw_rect(BAR, Color(0.06, 0.09, 0.08))
+	_cv.draw_rect(Rect2(BAR.position, Vector2(round(BAR.size.x * _attn), BAR.size.y)), C_OK if _attn >= SAFE else C_WARN)
 	var sx := roundf(BAR.position.x + BAR.size.x * SAFE)
 	var yy := BAR.position.y - 2.0
 	while yy < BAR.end.y + 2.0:
-		draw_rect(Rect2(sx, yy, 1, 1), C_TEXT)
+		_cv.draw_rect(Rect2(sx, yy, 1, 1), C_TEXT)
 		yy += 2.0
 
 
+## 灯周围一圈暖光：三层硬边的圆（一行一行的横条拼，不是渐变）
+func _glow(c: Vector2, r: float) -> void:
+	for k in 3:
+		var rr := r * (1.0 - k * 0.28)
+		var y := -rr
+		while y < rr:
+			var w := roundf(sqrt(maxf(0.0, rr * rr - y * y)) * 2.0) / 2.0
+			_cv.draw_rect(Rect2(_snap(c + Vector2(-w, y)), Vector2(w * 2.0, 0.5)), Color(0.96, 0.6, 0.25, 0.07))
+			y += 0.5
+
+
 func _draw_bag() -> void:
-	var bag: Texture2D = _tex.get("bag_inside")
-	if bag != null:
-		# 负高 = 原地上下翻（开口那边、暗的在下面）。位置照样填左上角：12-23 前填的是 end.y，整张包画到了屏幕外，皮带挡板看不见但会弹开钩子
-		draw_texture_rect(bag, Rect2(AREA.position, Vector2(AREA.size.x, -AREA.size.y)), false)
+	if _tex.get("bag_inside") != null:
+		_spr("bag_inside", AREA.position)
 	else:
-		draw_rect(AREA, Color("#271d24"))
+		_cv.draw_rect(AREA, Color("#271d24"))
 		for rr in DIVIDERS:
-			draw_rect(rr, Color("#8a5a36"))
+			_cv.draw_rect(rr, Color("#8a5a36"))
 	# 包口：下边一排拉开的拉链，正中是开口（手从这里伸进去）
 	var ta: Texture2D = _tex.get("zip_tooth_a")
 	var tb: Texture2D = _tex.get("zip_tooth_b")
 	var zy := AREA.end.y + 1.0
-	draw_rect(Rect2(AREA.position.x, zy, AREA.size.x, 5), C_TAPE)
+	_cv.draw_rect(Rect2(AREA.position.x, zy, AREA.size.x, 5), C_TAPE)
 	var x := AREA.position.x
 	var i := 0
 	while x < AREA.end.x - 3.0:
@@ -836,45 +886,79 @@ func _draw_bag() -> void:
 			_tooth(ta if i % 2 == 0 else tb, Vector2(x, zy + (i % 2)), C_WARM)
 		x += 3.0
 		i += 1
-	draw_rect(Rect2(ORIGIN.x - 12, zy, 24, 5), C_BG)       # 开口：黑的，看得见是个口子
-	# 东西
+	_cv.draw_rect(Rect2(ORIGIN.x - 12, zy, 24, 5), C_BG)       # 开口：黑的，看得见是个口子
+	# 东西：底下一片影子；隔一会儿有一件闪一下
+	var glint := int(_t / 1.1) % _items.size()
 	for idx in _items.size():
 		var it: Dictionary = _items[idx]
-		if it["taken"]:
+		if it["taken"] or idx == _held:
 			continue
-		var t: Texture2D = _tex.get(it["id"])
 		var p: Vector2 = it["pos"]
-		if t != null:
-			draw_texture(t, (p - t.get_size() / 2.0).round())
-		else:
-			draw_circle(p, float(it["r"]), C_WARM)
-	# 激光
+		_spr_mid(it["id"], p + Vector2(1.5, 2), C_SHADOW)
+		_spr_mid(it["id"], p)
+		if idx == glint:
+			_glint(p + Vector2(-4, -4), fmod(_t, 1.1) / 0.45)
+	# 激光：一粒一粒往前走的光点
 	if _hook == "idle" and mode == "play":
 		var tr: Dictionary = _trace(Vector2.from_angle(_aim), MAX_BOUNCE + 1 if _show_full else 1, 0.0 if _show_full else LASER_TAIL)
 		var pts: Array = tr["pts"]
+		var run := 5.0 - fmod(_t * 14.0, 5.0)
 		for k in range(pts.size() - 1):
-			var lc := C_LASER
-			lc.a = 0.8 if k == 0 else (0.5 if _show_full else 0.35)
-			draw_line(pts[k], pts[k + 1], lc, 1.0)
-		if int(tr["hit"]) >= 0:
-			var hp: Vector2 = pts[pts.size() - 1]
-			draw_rect(Rect2(hp.round() - Vector2(1, 1), Vector2(3, 3)), C_LASER)
-	# 手臂 / 绳：从屏幕底下穿过开口
-	draw_line(Vector2(ORIGIN.x, 270), ORIGIN, C_ROPE, 1.0)
+			var a0: Vector2 = pts[k]
+			var b0: Vector2 = pts[k + 1]
+			var ln := a0.distance_to(b0)
+			while run < ln:
+				var lc := C_LASER
+				lc.a = 1.0 if k == 0 else (0.7 if _show_full else 0.55)
+				if k > 0 or run > 14.0:          # 别画在手套上
+					var q := _snap(a0.lerp(b0, run / ln))
+					_cv.draw_rect(Rect2(q - Vector2(0.5, 0.5), Vector2(1, 1)), lc)
+					_cv.draw_rect(Rect2(q, Vector2(0.5, 0.5)), Color(1.0, 0.85, 0.7, lc.a))
+				run += 2.5 if k == 0 else 4.0
+			run -= ln
+		var th := int(tr["hit"])
+		if th >= 0:            # 对准了：四个角框住它
+			var hp: Vector2 = _items[th]["pos"]
+			var hr := roundf(float(_items[th]["r"]) + 3.0 + (0.5 if int(_t * 4.0) % 2 == 0 else 0.0))
+			for cx in [-1.0, 1.0]:
+				for cy in [-1.0, 1.0]:
+					var q2 := _snap(hp + Vector2(cx, cy) * hr)
+					_cv.draw_rect(Rect2(q2 - Vector2(3.0 if cx > 0 else 0.0, 0), Vector2(3, 1)), C_LASER)
+					_cv.draw_rect(Rect2(q2 - Vector2(1.0 if cx > 0 else 0.0, 2.0 if cy > 0 else 0.0), Vector2(1, 3)), C_LASER)
+	# 手臂：袖管一节一节顺着路线铺，从屏幕底下穿过开口
+	_arm(Vector2(ORIGIN.x, 278), ORIGIN)
 	if _hook != "idle":
 		for k in range(_path.size()):
-			var a: Vector2 = _path[k]
-			var b: Vector2 = _tip if k == _path.size() - 1 else _path[k + 1]
-			draw_line(a, b, C_ROPE, 1.0)
-	# 抓着的东西再画一遍在拳头上面一点（被手套盖住一半就看不清了）
+			_arm(_path[k], _tip if k == _path.size() - 1 else _path[k + 1])
+	# 抓着的东西先画，手指压在它上面
+	if _held >= 0:
+		_spr_mid(_items[_held]["id"], _held_pos())
 	_draw_glove()
-	if _held >= 0 and (_hook == "back" or (_hook == "grab" and _grab_t > GRAB_SEC * 0.5)):
-		var ht: Texture2D = _tex.get(_items[_held]["id"])
-		if ht != null:
-			draw_texture(ht, (_held_pos() - ht.get_size() / 2.0).round())
 
 
-## 手套（GLOVE 是朝上画的，转到方向上）。帧：待机张开；蓄力时手指抖（越满越快）；
+func _arm(a: Vector2, b: Vector2) -> void:
+	var t: Texture2D = _tex.get("sleeve")
+	var n := int(a.distance_to(b) / 4.0)
+	if t == null or n <= 0:
+		return
+	var rot := (b - a).angle() + PI / 2.0
+	for k in n:
+		_xf(a.lerp(b, (k + 0.5) / float(n)), rot)
+		_cv.draw_texture_rect(t, Rect2(-3, -2, 6, 4), false)
+	_xf(Vector2.ZERO)
+
+
+## 四角星闪一下，k 0～1
+func _glint(p: Vector2, k: float) -> void:
+	if k >= 1.0:
+		return
+	var r: float = [0.5, 1.5, 2.5, 1.0][int(k * 4.0)]
+	p = _snap(p)
+	_cv.draw_rect(Rect2(p - Vector2(r, 0), Vector2(r * 2.0 + 0.5, 0.5)), Color("#fff4d0"))
+	_cv.draw_rect(Rect2(p - Vector2(0, r), Vector2(0.5, r * 2.0 + 0.5)), Color("#fff4d0"))
+
+
+## 手套（glove.png 是朝上画的，转到方向上）。帧：待机张开；蓄力时手指抖（越满越快）；
 ## 伸出去张开；抓的瞬间 张开 → 半握 → 握拳；抓着东西握拳，空手回来半握。
 func _glove_frame() -> int:
 	match _hook:
@@ -891,40 +975,25 @@ func _glove_frame() -> int:
 
 
 func _draw_glove() -> void:
-	var frame: Array = GLOVE[_glove_frame()]
-	var dir := _glove_dir()
-	_xf(_tip.round(), dir.angle() + PI / 2.0)
-	for y in frame.size():
-		var row: String = frame[y]
-		for x in row.length():
-			var ch := row[x]
-			if ch != ".":
-				draw_rect(Rect2(Vector2(x, y) - GLOVE_PIVOT, Vector2.ONE), GLOVE_PAL[ch])
+	var t: Texture2D = _tex.get("glove")
+	if t == null:
+		return
+	_xf(_tip, _glove_dir().angle() + PI / 2.0)
+	_cv.draw_texture_rect_region(t, Rect2(-GLOVE_PIVOT * 0.5, Vector2(20, 22)), Rect2(_glove_frame() * 40, 0, 40, 44))
 	_xf(Vector2.ZERO)
 
 
 func _draw_left() -> void:
 	_panel(LEFT)
 	if not DETECTION:
-		var yy := LEFT.position.y + 8.0
-		for line in _tx("help").split("\n"):
-			_text(line, Vector2(LEFT.position.x + 6, yy), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-			yy += 15.0
-		# 蓄力条：竖着，从下往上涨
-		var bar := Rect2(LEFT.get_center().x - 5, LEFT.end.y - 92, 10, 80)
-		_text(_tx("charge"), Vector2(LEFT.get_center().x, bar.position.y - 17), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
-		draw_rect(bar.grow(1.0), C_EDGE.darkened(0.5))
-		draw_rect(bar, Color(0.06, 0.09, 0.08))
-		var fh := roundf(bar.size.y * _charge)
-		var fc := C_WARM if _charge < 1.0 else (C_WARM if int(_t * 8.0) % 2 == 0 else C_TEXT)
-		draw_rect(Rect2(bar.position.x, bar.end.y - fh, bar.size.x, fh), fc)
+		_draw_help()
 		return
 	# 石子
 	var on1 := _pebbles > 0
 	_slot(SLOT_PEBBLE, on1)
 	var pb: Texture2D = _tex.get("pebble")
 	if pb != null:
-		draw_texture(pb, SLOT_PEBBLE.position + Vector2(5, 5), Color(1, 1, 1, 1.0 if on1 else 0.3))
+		_spr("pebble", SLOT_PEBBLE.position + Vector2(5, 5), Color(1, 1, 1, 1.0 if on1 else 0.3))
 	_text("1", SLOT_PEBBLE.position + Vector2(SLOT_PEBBLE.size.x - 9, 2), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	_text("×%d" % _pebbles, SLOT_PEBBLE.position + Vector2(17, 1), C_TEXT if on1 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(_tx("pebble"), SLOT_PEBBLE.position + Vector2(5, 17), C_TEXT if on1 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
@@ -935,67 +1004,104 @@ func _draw_left() -> void:
 	_text(_tx("face"), SLOT_FACE.position + Vector2(5, 1), C_TEXT if on2 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	if not on2:
 		_text(_tx("used"), SLOT_FACE.position + Vector2(5, 17), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	# 操作提示
-	var y := SLOT_FACE.end.y + 8.0
-	for line in _tx("help").split("\n"):
-		_text(line, Vector2(LEFT.position.x + 6, y), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-		y += 15.0
+
+
+func _key(at: Vector2, w: float, label: String, down: bool) -> void:
+	if down:
+		at.y += 1.0
+	_spr("key" if w < 20.0 else "key_wide", at, Color(0.82, 0.78, 0.74) if down else Color.WHITE)
+	var tw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	_cv.draw_string(_font, _snap(Vector2(at.x + (w - tw) / 2.0, at.y - 2.0 + _font.get_ascent(14))), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#3a2c34"))
+
+
+## 键帽（按下去会陷一格）+ 蓄力管
+func _draw_help() -> void:
+	var x := LEFT.position.x
+	var y := LEFT.position.y + 8.0
+	_key(Vector2(x + 7, y), 16, "←", Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
+	_key(Vector2(x + 24, y), 16, "→", Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))
+	_text(_tx("aim"), Vector2(x + 44, y - 1), C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(_tx("shift") + "  " + _tx("fine"), Vector2(x + 42, y + 17), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_key(Vector2(x + 16, y + 36), 52, _tx("space"), _charging)
+	_text(_tx("hold"), Vector2(x + 42, y + 51), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(_tx("release"), Vector2(x + 42, y + 65), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	# 蓄力管：内径 12×120 像素，液面从下往上涨，满了闪
+	var g := Vector2(x + 34, LEFT.end.y - 82)
+	_spr("gauge", g)
+	var fh := roundf(118.0 * _charge) * 0.5
+	if fh > 0.0:
+		var full := _charge >= 1.0 and int(_t * 8.0) % 2 == 0
+		var bot := g.y + 66.5
+		_cv.draw_rect(Rect2(g.x + 5.5, bot - fh, 5, fh), C_TEXT if full else Color("#c4643c"))
+		_cv.draw_rect(Rect2(g.x + 5.5, bot - fh, 2, fh), C_TEXT if full else Color("#f0a050"))
+		_cv.draw_rect(Rect2(g.x + 5.5, bot - fh, 5, 1), Color("#ffe6a0"))
+		for k in 4:            # 往上冒的泡
+			var by := fmod(_t * 26.0 + k * 17.0, 59.0)
+			if by < fh - 2.0:
+				_cv.draw_rect(Rect2(_snap(Vector2(g.x + 6.5 + (k * 3) % 4, bot - by)), Vector2(0.5, 0.5)), Color("#ffe6a0"))
 
 
 func _slot(r: Rect2, on: bool) -> void:
-	draw_rect(r, C_SLOT if on else C_SLOT_OFF)
-	draw_rect(r.grow(-0.5), C_EDGE if on else C_EDGE.darkened(0.4), false, 1.0)
+	_cv.draw_rect(r, C_SLOT if on else C_SLOT_OFF)
+	_cv.draw_rect(r.grow(-0.5), C_EDGE if on else C_EDGE.darkened(0.4), false, 1.0)
 
 
 func _draw_right() -> void:
 	_panel(RIGHT)
+	var mid := RIGHT.get_center().x
 	var secs := int(ceil(_time))
-	var tc := C_TEXT
-	if secs <= 10 and int(_t * 4.0) % 2 == 0:
-		tc = C_WARN
-	_text("%d" % secs, Vector2(RIGHT.get_center().x, RIGHT.position.y + 4), tc, HORIZONTAL_ALIGNMENT_CENTER, 28)
+	var hurry := secs <= 10 and int(_t * 4.0) % 2 == 0
+	# 怀表：一圈光点 = 剩下的时间，指针跟着走
+	var w := Vector2(mid - 18, RIGHT.position.y + 5)
+	_spr("watch", w)
+	var c := w + Vector2(18, 23)
+	for k in 30:
+		if k * 2 < secs:
+			var a := (k + 0.5) / 30.0 * TAU
+			_cv.draw_rect(Rect2(_snap(c + Vector2(sin(a), -cos(a)) * 9.5), Vector2(0.5, 0.5) if secs > 10 else Vector2(1, 1)), C_WARN if secs <= 10 else C_WARM)
+	var ha := _time / TIME_LIMIT * TAU
+	var hd := Vector2(sin(ha), -cos(ha))
+	var hl := 0.0
+	while hl < 8.0:
+		_cv.draw_rect(Rect2(_snap(c + hd * hl), Vector2(1, 1) if hl < 4.0 else Vector2(0.5, 0.5)), C_WARN if hurry else C_TEXT)
+		hl += 0.5
+	_cv.draw_rect(Rect2(c - Vector2(1, 1), Vector2(2, 2)), C_WARM)
+	_text("%d" % secs, Vector2(mid, RIGHT.position.y + 43), C_WARN if hurry else C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, 28)
 	# 被发现次数
 	for i in (STRIKES if DETECTION else 0):
-		var r := Rect2(RIGHT.get_center().x - 16 + i * 12, RIGHT.position.y + 40, 8, 8)
-		draw_rect(r, C_WARN if i < _strikes else C_SLOT)
-		draw_rect(r.grow(-0.5), C_EDGE, false, 1.0)
-	_text(_tx("loot"), Vector2(RIGHT.position.x + 6, RIGHT.position.y + 56), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	# 偷到的：小图标一排排
-	var col := 0
-	var row := 0
-	for idx in _loot:
-		var t: Texture2D = _tex.get(_items[idx]["id"])
-		var cell := Rect2(RIGHT.position.x + 6 + col * 24, RIGHT.position.y + 74 + row * 24, 20, 20)
-		_slot(cell, true)
-		if t != null:
-			draw_texture(t, (cell.get_center() - t.get_size() / 2.0).round())
-		col += 1
-		if col >= 3:
-			col = 0
-			row += 1
+		var r := Rect2(mid - 16 + i * 12, RIGHT.position.y + 74, 8, 8)
+		_cv.draw_rect(r, C_WARN if i < _strikes else C_SLOT)
+		_cv.draw_rect(r.grow(-0.5), C_EDGE, false, 1.0)
+	_text(_tx("loot") + "  %d / %d" % [_loot.size(), _items.size()], Vector2(mid, RIGHT.position.y + 100), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	# 偷到的：两排三格，空格子一直在
+	for k in 6:
+		var at := RIGHT.position + Vector2(7 + (k % 3) * 24, 120 + (k / 3) * 25)
+		_spr("slot", at)
+		if k < _loot.size():
+			_spr_mid(_items[_loot[k]]["id"], at + Vector2(11, 11))
 
 
+## 结算：立绘还在上面（盯着你看），下面压暗的包里摆出这一轮偷到的
 func _draw_result() -> void:
-	_text(_tx(_end) if _end != "" else "", Vector2(240, 56), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_oy = 0.0
+	_xf(Vector2.ZERO)
+	_draw_portrait()
+	_spr("bag_inside", AREA.position, Color(0.42, 0.42, 0.46))
+	_text(_tx(_end) if _end != "" else "", Vector2(240, 94), C_WARM, HORIZONTAL_ALIGNMENT_CENTER)
 	var total := 0
-	if _loot.is_empty():
-		_text(_tx("nothing"), Vector2(240, 100), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	var n := _loot.size()
-	var x0 := 240.0 - (n * 24.0 - 4.0) / 2.0
+	if n == 0:
+		_text(_tx("nothing"), Vector2(240, 140), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var x0 := 240.0 - (n * 25.0 - 3.0) / 2.0
 	for k in n:
 		var idx: int = _loot[k]
-		var cell := Rect2(round(x0 + k * 24.0), 90, 20, 20)
-		_slot(cell, true)
-		var t: Texture2D = _tex.get(_items[idx]["id"])
-		if t != null:
-			draw_texture(t, (cell.get_center() - t.get_size() / 2.0).round())
+		var at := Vector2(x0 + k * 25.0, 116)
+		_spr("slot", at)
+		_spr_mid(_items[idx]["id"], at + Vector2(11, 11))
 		total += int(_items[idx]["v"])
-	var y := 122.0
-	for idx in _loot:
-		_text(I18n.row_text(_items[idx]["name"]), Vector2(240, y), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-		y += 15.0
-	_text(_tx("value") % total, Vector2(240, 220), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(_tx("again"), Vector2(240, 242), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(I18n.row_text(_items[idx]["name"]), Vector2(240 if n == 1 else (176 if k % 2 == 0 else 304), 146 + (k / 2) * 17), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(_tx("value") % total, Vector2(240, 206), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(_tx("again"), Vector2(240, 234), C_WARM if int(_t * 2.0) % 2 == 0 else C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _text(s: String, at: Vector2, c: Color, align: int, size := 14) -> void:
@@ -1006,5 +1112,5 @@ func _text(s: String, at: Vector2, c: Color, align: int, size := 14) -> void:
 	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
 		x -= w
 	var base := at.y + _font.get_ascent(size)
-	draw_string(_font, Vector2(round(x), round(base) + 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.01, 0.02, 0.02, c.a * 0.8))
-	draw_string(_font, Vector2(round(x), round(base)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
+	_cv.draw_string(_font, Vector2(round(x), round(base) + 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.01, 0.02, 0.02, c.a * 0.8))
+	_cv.draw_string(_font, Vector2(round(x), round(base)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)

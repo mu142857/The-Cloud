@@ -3,7 +3,8 @@ extends Node
 ##   godot --path . scenes/steal_test.tscn
 ## 玩法、操作见 scripts/steal.gd 文件头；设计见 docs/小偷玩法_设计.md。
 ## 命令行（-- 后面）：--auto  自动玩（自己扔石子、挑性价比最好的打），一轮结束打一行 STEAL_QA 然后退出。
-##                    --scale=2  窗口开成几倍（默认 1 = 480×270）。
+##                    --scale=1  窗口开成几倍（默认 2 = 960×540，立绘一个像素正好是屏幕一个像素；1 = 480×270）。
+##                    --shot=目录  在几个时刻各截一张图（QA 看画面用），然后退出。
 ## 作者在办公室测：不管设置是不是全屏，一律开成左下角小窗口（作者 12-23：「放在左下角」）；不改、不存玩家的设置。
 ## 窗口始终置顶（作者 12-23）。
 ##   - / = 键：窗口 1～4 倍；M 键：静音 / 取消静音。
@@ -13,7 +14,7 @@ const STEAL := preload("res://scripts/steal.gd")
 
 var _g   # steal.gd（不写类型：要读它脚本里的变量）
 var _auto := false
-var _scale := 1
+var _scale := 2
 
 
 func _ready() -> void:
@@ -22,6 +23,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--scale="):
 			_scale = clampi(int(a.trim_prefix("--scale=")), 1, 4)
+		elif a.begins_with("--shot="):
+			_shots.call_deferred(a.trim_prefix("--shot="))
 	_small_window.call_deferred()
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -33,9 +36,27 @@ func _ready() -> void:
 	_g.start_standalone()
 
 
+func _shots(dir: String) -> void:
+	var at := {"1zip": 0.5, "2play": 2.2, "3play": 3.6, "4play": 5.1, "5play": 6.4, "6play": 8.0, "7play": 12.0, "8play": 24.0}
+	var t0 := 0.0
+	for k in at:
+		await get_tree().create_timer(at[k] - t0).timeout
+		t0 = at[k]
+		if not _auto and k == "2play":       # 不自动玩时摆个姿势：瞄着瓶子、正在蓄力
+			_g._aim = -1.389
+			_g._charging = true
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, k])
+
+
 func _on_finished() -> void:
 	if not _auto:
 		return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="):
+			await get_tree().create_timer(0.4).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(a.trim_prefix("--shot=") + "/8result.png")
 	var names: Array = []
 	var total := 0
 	for idx in _g._loot:
