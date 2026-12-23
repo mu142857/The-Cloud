@@ -1,0 +1,1118 @@
+{
+ "_": "偷窃小游戏的对话。每句 [en, zh, fr]。q 摊主问的；t 我们选的；r 他的反应；d 走神条加多少（负的 = 起疑）；act 他的动作（steal.gd ACTS）；set / need 前面选了什么，后面才会问；belief 结算时「摊主现在相信」",
+ "questions": [
+  {
+   "id": "job",
+   "q": [
+    "So what do you do?",
+    "你是做什么的？",
+    "Tu fais quoi dans la vie ?"
+   ],
+   "act": "point",
+   "opts": [
+    {
+     "t": [
+      "Radish inspector.",
+      "萝卜检察官。",
+      "Inspecteur de radis."
+     ],
+     "r": [
+      "I-inspector! My radishes have papers!",
+      "检、检察官！我的萝卜都有证件！",
+      "Ins... inspecteur ! Mes radis ont leurs papiers !"
+     ],
+     "d": 0.4,
+     "act": "shrug",
+     "set": "inspector",
+     "belief": [
+      "You are a radish inspector",
+      "你是萝卜检察官",
+      "Tu es inspecteur de radis"
+     ]
+    },
+    {
+     "t": [
+      "I'm a thief.",
+      "我是小偷。",
+      "Je suis voleur."
+     ],
+     "r": [
+      "Hahaha! You're a funny one.",
+      "哈哈哈！你真会开玩笑。",
+      "Hahaha ! Quel farceur."
+     ],
+     "d": 0.35,
+     "act": "beckon",
+     "set": "thief",
+     "belief": [
+      "You joke about being a thief",
+      "你爱开玩笑，说自己是小偷",
+      "Tu te dis voleur, pour rire"
+     ]
+    },
+    {
+     "t": [
+      "Waiting for someone.",
+      "我在等人。",
+      "J'attends quelqu'un."
+     ],
+     "r": [
+      "Who? ...Is it me?",
+      "等谁？……我吗？",
+      "Qui ? ... Moi ?"
+     ],
+     "d": 0.25,
+     "act": "point",
+     "belief": [
+      "You were waiting for him",
+      "你一直在等他",
+      "C'est lui que tu attendais"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "face",
+   "q": [
+    "Is that your real face?",
+    "你的脸……是天生的吗？",
+    "C'est ton vrai visage ?"
+   ],
+   "act": "stroke",
+   "opts": [
+    {
+     "t": [
+      "It's a mask.",
+      "这是面具。",
+      "C'est un masque."
+     ],
+     "r": [
+      "So lifelike! But why pick that one?",
+      "做得真像。……为什么挑这张？",
+      "Bien fait ! Mais pourquoi celui-là ?"
+     ],
+     "d": 0.35,
+     "act": "stroke",
+     "set": "mask",
+     "belief": [
+      "You are wearing a mask",
+      "你戴着一张面具",
+      "Tu portes un masque"
+     ]
+    },
+    {
+     "t": [
+      "I fell. A lot.",
+      "摔的。摔了很多次。",
+      "Je suis tombé. Souvent."
+     ],
+     "r": [
+      "I see. On every side.",
+      "难怪。每一面都摔到了。",
+      "Je vois. De tous les côtés."
+     ],
+     "d": 0.25,
+     "act": "stroke"
+    },
+    {
+     "t": [
+      "Yours is nice too.",
+      "你的也不错。",
+      "Le tien est bien aussi."
+     ],
+     "r": [
+      "Thank you. ...Wait.",
+      "谢谢。……等等。",
+      "Merci. ... Attends."
+     ],
+     "d": 0.1,
+     "act": "listen"
+    }
+   ]
+  },
+  {
+   "id": "hand",
+   "q": [
+    "Where's your other hand?",
+    "你的另一只手呢？",
+    "Elle est où, ton autre main ?"
+   ],
+   "act": "point",
+   "opts": [
+    {
+     "t": [
+      "I only have one.",
+      "我只有一只。",
+      "Je n'en ai qu'une."
+     ],
+     "r": [
+      "I'm so sorry! Have a radish.",
+      "对不起！送你一根萝卜。",
+      "Oh, pardon ! Prends un radis."
+     ],
+     "d": 0.4,
+     "act": "show",
+     "set": "onehand",
+     "belief": [
+      "You only have one hand",
+      "你只有一只手",
+      "Tu n'as qu'une main"
+     ]
+    },
+    {
+     "t": [
+      "It's busy.",
+      "它在忙。",
+      "Elle est occupée."
+     ],
+     "r": [
+      "Good. My son's never are.",
+      "忙点好。我儿子就不忙。",
+      "Tant mieux. Celles de mon fils, jamais."
+     ],
+     "d": 0.2,
+     "act": "shrug"
+    },
+    {
+     "t": [
+      "What hand?",
+      "什么手？",
+      "Quelle main ?"
+     ],
+     "r": [
+      "...Now I'm not sure either.",
+      "……我也开始不确定了。",
+      "... Maintenant, je doute aussi."
+     ],
+     "d": 0.3,
+     "act": "stroke"
+    }
+   ]
+  },
+  {
+   "id": "buy",
+   "q": [
+    "How many radishes?",
+    "萝卜要几根？",
+    "Combien de radis ?"
+   ],
+   "act": "two",
+   "opts": [
+    {
+     "t": [
+      "All of them.",
+      "全部。",
+      "Tous."
+     ],
+     "r": [
+      "All?! Hold on, let me count...",
+      "全部？！等等，我数一数……",
+      "Tous ?! Attends, je compte..."
+     ],
+     "d": 0.45,
+     "act": "two",
+     "belief": [
+      "You are buying every radish",
+      "你要买下全部萝卜",
+      "Tu achètes tous ses radis"
+     ]
+    },
+    {
+     "t": [
+      "Half of one.",
+      "半根。",
+      "Un demi."
+     ],
+     "r": [
+      "Which half? This matters.",
+      "哪半根？这很重要。",
+      "Quelle moitié ? C'est important."
+     ],
+     "d": 0.3,
+     "act": "point"
+    },
+    {
+     "t": [
+      "I'm allergic.",
+      "我对萝卜过敏。",
+      "Je suis allergique."
+     ],
+     "r": [
+      "And you stand so close? Brave!",
+      "那你还站这么近？勇敢！",
+      "Et tu restes si près ? Courageux !"
+     ],
+     "d": 0.3,
+     "act": "show",
+     "belief": [
+      "You are allergic to radishes, and brave",
+      "你对萝卜过敏，但是很勇敢",
+      "Tu es allergique aux radis, mais brave"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "noise",
+   "q": [
+    "Is my bag making a noise?",
+    "我包里是不是有声音？",
+    "Mon sac fait du bruit, non ?"
+   ],
+   "act": "listen",
+   "opts": [
+    {
+     "t": [
+      "It's thinking.",
+      "包在想事情。",
+      "Il réfléchit."
+     ],
+     "r": [
+      "It has seemed troubled lately.",
+      "它最近是有心事。",
+      "C'est vrai qu'il est soucieux."
+     ],
+     "d": 0.35,
+     "act": "stroke",
+     "belief": [
+      "His bag is troubled",
+      "他的包有心事",
+      "Son sac a des soucis"
+     ]
+    },
+    {
+     "t": [
+      "That's my stomach.",
+      "是我肚子叫。",
+      "C'est mon ventre."
+     ],
+     "r": [
+      "Sounds metallic. What did you eat?",
+      "听着像金属。你吃了什么？",
+      "Un bruit de métal. Tu as mangé quoi ?"
+     ],
+     "d": 0.25,
+     "act": "listen"
+    },
+    {
+     "t": [
+      "No. Nothing.",
+      "没有。你听错了。",
+      "Non. Rien du tout."
+     ],
+     "r": [
+      "My ears are very good, you know...",
+      "我耳朵很好的……",
+      "J'ai l'ouïe fine, tu sais..."
+     ],
+     "d": -0.1,
+     "act": "listen"
+    }
+   ]
+  },
+  {
+   "id": "married",
+   "q": [
+    "Are you married?",
+    "你结婚了吗？",
+    "Tu es marié ?"
+   ],
+   "act": "beckon",
+   "opts": [
+    {
+     "t": [
+      "Yes, to a radish.",
+      "和萝卜结了。",
+      "Oui, à un radis."
+     ],
+     "r": [
+      "Which one?!",
+      "哪一根？！",
+      "Lequel ?!"
+     ],
+     "d": 0.4,
+     "act": "point",
+     "set": "radish",
+     "belief": [
+      "You married a radish",
+      "你和一根萝卜结了婚",
+      "Tu as épousé un radis"
+     ]
+    },
+    {
+     "t": [
+      "Is this a proposal?",
+      "你这是求婚吗？",
+      "C'est une demande ?"
+     ],
+     "r": [
+      "I... I didn't bring a ring.",
+      "我……我没带戒指。",
+      "Je... je n'ai pas de bague."
+     ],
+     "d": 0.4,
+     "act": "shrug",
+     "set": "propose",
+     "belief": [
+      "He may have proposed",
+      "他好像跟你求婚了",
+      "Il t'a peut-être demandé en mariage"
+     ]
+    },
+    {
+     "t": [
+      "Divorced last week.",
+      "上周刚离。",
+      "Divorcé récemment."
+     ],
+     "r": [
+      "Me too! Shake on it. Any hand.",
+      "我也是！握个手，哪只都行。",
+      "Moi aussi ! Serre-moi la main."
+     ],
+     "d": 0.2,
+     "act": "beckon"
+    }
+   ]
+  },
+  {
+   "id": "moon",
+   "q": [
+    "Lovely moon tonight.",
+    "今晚月亮真圆。",
+    "Belle lune, ce soir."
+   ],
+   "act": "show",
+   "opts": [
+    {
+     "t": [
+      "It's eyeing your bag.",
+      "它在看你的包。",
+      "Elle regarde ton sac."
+     ],
+     "r": [
+      "Hey! Moon! Eyes off!",
+      "喂！月亮！不许看！",
+      "Hé ! La lune ! Pas touche !"
+     ],
+     "d": 0.45,
+     "act": "point",
+     "belief": [
+      "The moon wants his bag",
+      "月亮想偷他的包",
+      "La lune veut son sac"
+     ]
+    },
+    {
+     "t": [
+      "That's a lamp.",
+      "那是灯。",
+      "C'est une lampe."
+     ],
+     "r": [
+      "Then where's the lamp?",
+      "那灯呢？",
+      "Alors, où est la lampe ?"
+     ],
+     "d": 0.25,
+     "act": "shrug"
+    },
+    {
+     "t": [
+      "Mm.",
+      "嗯。",
+      "Mm."
+     ],
+     "r": [
+      "...Not a talker, are you.",
+      "……你话真少。",
+      "... Pas bavard, toi."
+     ],
+     "d": -0.1,
+     "act": "stroke"
+    }
+   ]
+  },
+  {
+   "id": "sway",
+   "q": [
+    "Why do you keep wriggling?",
+    "你怎么一直扭来扭去？",
+    "Pourquoi tu gigotes ?"
+   ],
+   "act": "listen",
+   "opts": [
+    {
+     "t": [
+      "It's a dance.",
+      "这是一种舞。",
+      "C'est une danse."
+     ],
+     "r": [
+      "Teach me! Which foot first?",
+      "教教我！先动哪只脚？",
+      "Apprends-moi ! Quel pied ?"
+     ],
+     "d": 0.35,
+     "act": "beckon",
+     "belief": [
+      "Your wriggling is a dance",
+      "你扭来扭去是在跳舞",
+      "Tu danses en gigotant"
+     ]
+    },
+    {
+     "t": [
+      "The ground moves.",
+      "是地在动。",
+      "C'est le sol qui bouge."
+     ],
+     "r": [
+      "I knew it! Nobody believed me!",
+      "我就说！没人信我！",
+      "Je le savais ! Personne ne me croit !"
+     ],
+     "d": 0.4,
+     "act": "two"
+    },
+    {
+     "t": [
+      "I'm aiming.",
+      "我在瞄准。",
+      "Je vise."
+     ],
+     "r": [
+      "At what? ...Life?",
+      "瞄准什么？……人生吗？",
+      "Quoi donc ? ... La vie ?"
+     ],
+     "d": 0.2,
+     "act": "stroke"
+    }
+   ]
+  },
+  {
+   "id": "met",
+   "q": [
+    "Have we met before?",
+    "我们是不是见过？",
+    "On s'est déjà vus ?"
+   ],
+   "act": "point",
+   "opts": [
+    {
+     "t": [
+      "I'm your son.",
+      "我是你儿子。",
+      "Je suis ton fils."
+     ],
+     "r": [
+      "...You've lost weight!",
+      "……你瘦了！",
+      "... Tu as maigri !"
+     ],
+     "d": 0.45,
+     "act": "beckon",
+     "set": "son",
+     "belief": [
+      "You are his long-lost son",
+      "你是他失散多年的儿子",
+      "Tu es son fils perdu"
+     ]
+    },
+    {
+     "t": [
+      "Wanted poster.",
+      "通缉令上。",
+      "Avis de recherche."
+     ],
+     "r": [
+      "Yes! It flatters you.",
+      "对！照片比本人好看。",
+      "Oui ! Tu y es plus beau."
+     ],
+     "d": 0.3,
+     "act": "point"
+    },
+    {
+     "t": [
+      "In a past life.",
+      "上辈子。",
+      "Dans une autre vie."
+     ],
+     "r": [
+      "Then you still owe me money.",
+      "那你还欠我钱。",
+      "Alors tu me dois de l'argent."
+     ],
+     "d": 0.25,
+     "act": "two",
+     "belief": [
+      "You owe him from a past life",
+      "你上辈子欠他钱",
+      "Tu lui dois de l'argent d'une autre vie"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "inspector2",
+   "q": [
+    "Inspector, does this one pass?",
+    "检察官，这根合格吗？",
+    "Inspecteur, celui-ci est conforme ?"
+   ],
+   "act": "show",
+   "opts": [
+    {
+     "t": [
+      "It's lying.",
+      "它在撒谎。",
+      "Il ment."
+     ],
+     "r": [
+      "I knew it was him!",
+      "我就知道是它！",
+      "Je savais que c'était lui !"
+     ],
+     "d": 0.4,
+     "act": "point"
+    },
+    {
+     "t": [
+      "Fine: 3 radishes.",
+      "罚款三根。",
+      "Amende : 3 radis."
+     ],
+     "r": [
+      "Can I pay in slices?",
+      "能切片分期吗？",
+      "Je peux payer en rondelles ?"
+     ],
+     "d": 0.35,
+     "act": "shrug",
+     "belief": [
+      "He owes you three radishes",
+      "他欠你三根萝卜",
+      "Il te doit trois radis"
+     ]
+    },
+    {
+     "t": [
+      "I'm a fake.",
+      "我其实是假的。",
+      "Je suis un faux."
+     ],
+     "r": [
+      "Undercover! Say no more.",
+      "微服私访！我懂，我懂。",
+      "Incognito ! Je comprends."
+     ],
+     "d": 0.3,
+     "act": "listen"
+    }
+   ],
+   "need": "inspector"
+  },
+  {
+   "id": "thief2",
+   "q": [
+    "So, thief, stole anything today?",
+    "小偷先生，今天偷了什么？",
+    "Alors, voleur, bonne journée ?"
+   ],
+   "act": "beckon",
+   "opts": [
+    {
+     "t": [
+      "Your heart.",
+      "你的心。",
+      "Ton coeur."
+     ],
+     "r": [
+      "Oh my. That old thing?",
+      "哎呀。……那个不值钱的。",
+      "Oh là là. Cette vieillerie ?"
+     ],
+     "d": 0.4,
+     "act": "shrug"
+    },
+    {
+     "t": [
+      "Stealing right now.",
+      "正在偷。",
+      "Je vole, là."
+     ],
+     "r": [
+      "Hahaha! You never stop!",
+      "哈哈哈哈！你停不下来了！",
+      "Hahaha ! Tu n'arrêtes jamais !"
+     ],
+     "d": 0.35,
+     "act": "beckon"
+    },
+    {
+     "t": [
+      "I'm off duty.",
+      "我下班了。",
+      "J'ai fini ma journée."
+     ],
+     "r": [
+      "Well earned. Rest up.",
+      "辛苦了，早点休息。",
+      "Bien mérité. Repose-toi."
+     ],
+     "d": 0.15,
+     "act": "show"
+    }
+   ],
+   "need": "thief"
+  },
+  {
+   "id": "mask2",
+   "q": [
+    "Take the mask off a moment?",
+    "面具能摘下来看看吗？",
+    "Tu enlèves le masque ?"
+   ],
+   "act": "beckon",
+   "opts": [
+    {
+     "t": [
+      "It's worse beneath.",
+      "下面更吓人。",
+      "C'est pire dessous."
+     ],
+     "r": [
+      "Keep it on. Please.",
+      "那你戴好。戴好。",
+      "Garde-le. S'il te plaît."
+     ],
+     "d": 0.35,
+     "act": "shrug"
+    },
+    {
+     "t": [
+      "It's stuck.",
+      "粘住了。",
+      "Il est collé."
+     ],
+     "r": [
+      "Soak it in radish juice.",
+      "用萝卜汁泡一泡。",
+      "Trempe-le dans du jus de radis."
+     ],
+     "d": 0.3,
+     "act": "point"
+    },
+    {
+     "t": [
+      "What mask?",
+      "什么面具？",
+      "Quel masque ?"
+     ],
+     "r": [
+      "...I like you more and more.",
+      "……我越来越喜欢你了。",
+      "... Je t'aime de plus en plus."
+     ],
+     "d": 0.3,
+     "act": "stroke"
+    }
+   ],
+   "need": "mask"
+  },
+  {
+   "id": "onehand2",
+   "q": [
+    "One hand... how do you tie shoes?",
+    "一只手，怎么系鞋带？",
+    "Une main... et tes lacets ?"
+   ],
+   "act": "show",
+   "opts": [
+    {
+     "t": [
+      "With my teeth.",
+      "用牙。",
+      "Avec les dents."
+     ],
+     "r": [
+      "Let me try. ...Can't reach.",
+      "我试试。……够不着。",
+      "J'essaie. ... Trop loin."
+     ],
+     "d": 0.4,
+     "act": "stroke"
+    },
+    {
+     "t": [
+      "The laces tie me.",
+      "是鞋带系我。",
+      "C'est eux qui me lacent."
+     ],
+     "r": [
+      "That sounds like philosophy.",
+      "听着像哲学。",
+      "On dirait de la philosophie."
+     ],
+     "d": 0.3,
+     "act": "point"
+    },
+    {
+     "t": [
+      "Which hand?",
+      "哪只手？",
+      "Quelle main ?"
+     ],
+     "r": [
+      "You said you only had one!",
+      "你说你只有一只的！",
+      "Tu as dit une seule !"
+     ],
+     "d": -0.15,
+     "act": "two"
+    }
+   ],
+   "need": "onehand"
+  },
+  {
+   "id": "radish2",
+   "q": [
+    "How is your wife?",
+    "你太太最近好吗？",
+    "Comment va ta femme ?"
+   ],
+   "act": "listen",
+   "opts": [
+    {
+     "t": [
+      "In your basket.",
+      "就在你篮子里。",
+      "Dans ton panier."
+     ],
+     "r": [
+      "Madam! I had no idea!",
+      "夫人！我不知道是您！",
+      "Madame ! Je l'ignorais !"
+     ],
+     "d": 0.45,
+     "act": "show"
+    },
+    {
+     "t": [
+      "In a soup.",
+      "被炖了。",
+      "En soupe."
+     ],
+     "r": [
+      "My condolences. ...Tasty?",
+      "节哀。……汤好喝吗？",
+      "Condoléances. ... C'était bon ?"
+     ],
+     "d": 0.35,
+     "act": "stroke"
+    },
+    {
+     "t": [
+      "Which wife?",
+      "哪个太太？",
+      "Laquelle ?"
+     ],
+     "r": [
+      "How many are there?!",
+      "你有几个？！",
+      "Combien en as-tu ?!"
+     ],
+     "d": 0.3,
+     "act": "two"
+    }
+   ],
+   "need": "radish"
+  },
+  {
+   "id": "propose2",
+   "q": [
+    "I've thought it over. I do.",
+    "我想好了。我愿意。",
+    "J'ai réfléchi. Je le veux."
+   ],
+   "act": "stroke",
+   "opts": [
+    {
+     "t": [
+      "Then the bag's mine.",
+      "那包归我。",
+      "Alors le sac est à moi."
+     ],
+     "r": [
+      "Sure. It's all family now.",
+      "行，反正是一家人了。",
+      "Bien sûr. On est une famille."
+     ],
+     "d": 0.5,
+     "act": "show",
+     "belief": [
+      "You are engaged. The bag is yours",
+      "你们订婚了，包归你",
+      "Vous êtes fiancés, le sac est à toi"
+     ]
+    },
+    {
+     "t": [
+      "Bit fast, no?",
+      "太快了吧。",
+      "C'est rapide, non ?"
+     ],
+     "r": [
+      "We've known each other a whole minute.",
+      "我们都认识快一分钟了。",
+      "On se connaît depuis une minute."
+     ],
+     "d": 0.3,
+     "act": "shrug"
+    },
+    {
+     "t": [
+      "Do what?",
+      "愿意什么？",
+      "Tu veux quoi ?"
+     ],
+     "r": [
+      "...Nothing. Look at the radishes.",
+      "……没什么。看萝卜吧。",
+      "... Rien. Regarde les radis."
+     ],
+     "d": -0.15,
+     "act": "stroke"
+    }
+   ],
+   "need": "propose"
+  },
+  {
+   "id": "son2",
+   "q": [
+    "Son, how is your mother?",
+    "儿子，你妈还好吗？",
+    "Fils, comment va ta mère ?"
+   ],
+   "act": "beckon",
+   "opts": [
+    {
+     "t": [
+      "She wants the bag.",
+      "她让我来拿包。",
+      "Elle veut le sac."
+     ],
+     "r": [
+      "Again? She took one last week.",
+      "又来？上周才拿过一个。",
+      "Encore ? Et celui d'avant ?"
+     ],
+     "d": 0.4,
+     "act": "shrug"
+    },
+    {
+     "t": [
+      "Dad, look there!",
+      "爸，看那边！",
+      "Papa, regarde là-bas !"
+     ],
+     "r": [
+      "Where? Where?!",
+      "哪边？哪边？！",
+      "Où ça ? Où ça ?!"
+     ],
+     "d": 0.5,
+     "act": "listen"
+    },
+    {
+     "t": [
+      "Which mother?",
+      "哪个妈？",
+      "Quelle mère ?"
+     ],
+     "r": [
+      "...Good question.",
+      "……问得好。",
+      "... Bonne question."
+     ],
+     "d": 0.25,
+     "act": "stroke"
+    }
+   ],
+   "need": "son"
+  }
+ ],
+ "topics": [
+  {
+   "t": [
+    "Your hat just spoke.",
+    "你的帽子说话了。",
+    "Ton chapeau a parlé."
+   ],
+   "r": [
+    "About me again?",
+    "它又说我坏话了？",
+    "Encore du mal de moi ?"
+   ],
+   "d": 0.4,
+   "act": "listen",
+   "belief": [
+    "His hat talks behind his back",
+    "他的帽子会说他坏话",
+    "Son chapeau dit du mal de lui"
+   ]
+  },
+  {
+   "t": [
+    "Do radishes dream?",
+    "萝卜会做梦吗？",
+    "Les radis rêvent-ils ?"
+   ],
+   "r": [
+    "Yes. Only of rabbits.",
+    "会。全是兔子。",
+    "Oui. Toujours de lapins."
+   ],
+   "d": 0.35,
+   "act": "stroke"
+  },
+  {
+   "t": [
+    "Your beard has a guest.",
+    "你胡子里有东西。",
+    "Ta barbe est habitée."
+   ],
+   "r": [
+    "That's my lunch. Leave it.",
+    "那是我的午饭。别动它。",
+    "C'est mon déjeuner. Pas touche."
+   ],
+   "d": 0.35,
+   "act": "stroke"
+  },
+  {
+   "t": [
+    "Do you believe in fate?",
+    "你相信命运吗？",
+    "Tu crois au destin ?"
+   ],
+   "r": [
+    "I believe in wholesale.",
+    "我相信批发价。",
+    "Je crois au prix de gros."
+   ],
+   "d": 0.3,
+   "act": "two"
+  },
+  {
+   "t": [
+    "How old is that basket?",
+    "你的篮子几岁了？",
+    "Quel âge a ton panier ?"
+   ],
+   "r": [
+    "Three next month. Big party.",
+    "下个月满三岁，要办酒。",
+    "Trois ans bientôt. On fait la fête."
+   ],
+   "d": 0.3,
+   "act": "show"
+  },
+  {
+   "t": [
+    "What was I saying?",
+    "我刚才说到哪了？",
+    "Je disais quoi, déjà ?"
+   ],
+   "r": [
+    "I've been wondering too!",
+    "我也想知道，急死我了！",
+    "Je me le demande aussi !"
+   ],
+   "d": 0.3,
+   "act": "shrug"
+  },
+  {
+   "t": [
+    "How do these grow?",
+    "萝卜怎么种？",
+    "Ça pousse comment ?"
+   ],
+   "r": [
+    "Step one: silence. Step two...",
+    "第一步，别说话。第二步……",
+    "Un : le silence. Deux..."
+   ],
+   "d": 0.35,
+   "act": "two"
+  },
+  {
+   "t": [
+    "You're on my shadow.",
+    "你踩到我影子了。",
+    "Tu écrases mon ombre."
+   ],
+   "r": [
+    "Oh! Sorry! Is it hurt?",
+    "啊！对不起！它疼吗？",
+    "Oh ! Pardon ! Elle a mal ?"
+   ],
+   "d": 0.4,
+   "act": "show"
+  },
+  {
+   "t": [
+    "Look, a flying whale!",
+    "看，天上有鲸鱼！",
+    "Une baleine volante !"
+   ],
+   "r": [
+    "Where? ...It's waving back!",
+    "哪儿？……它在跟我招手！",
+    "Où ça ? ... Elle me salue !"
+   ],
+   "d": 0.45,
+   "act": "beckon"
+  },
+  {
+   "t": [
+    "Uh... nice night.",
+    "呃……天气不错。",
+    "Euh... belle soirée."
+   ],
+   "r": [
+    "You said that already.",
+    "你刚才说过了。",
+    "Tu l'as déjà dit."
+   ],
+   "d": 0.05,
+   "act": "shrug"
+  }
+ ],
+ "peek_ok": [
+  [
+   "All still there. ...I think.",
+   "嗯，都在。……好像。",
+   "Tout est là. ... Je crois."
+  ],
+  [
+   "Hm. Where was I?",
+   "嗯。我说到哪了？",
+   "Hum. Où en étais-je ?"
+  ]
+ ],
+ "peek_hand": [
+  [
+   "Whose hand is that?!",
+   "这是谁的手？！",
+   "À qui est cette main ?!"
+  ],
+  [
+   "Shoo! Bags don't have hands!",
+   "去！包怎么会长手！",
+   "Ouste ! Un sac n'a pas de main !"
+  ]
+ ]
+}

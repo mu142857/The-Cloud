@@ -6,6 +6,7 @@ extends Node
 ##                    --scale=1  窗口开成几倍（1～3，2 = 960×540；4 = 最大化，默认）。截图时默认 2。
 ##                    --size=1920x1009  截图时窗口开成这么大（看不是整数倍的窗口）。
 ##                    --shot=目录  在几个时刻各截一张图（QA 看画面用），窗口在屏幕外；启动时再加 --position -6000,-6000 就完全看不见。
+##                    --wrist=目录  截手腕；--slap=目录  截超时和拍手；--fit  量对话文字放不放得下（可以 --headless）。
 ##                    --talk=目录  让摊主把每句话说一遍并逐帧截图；--lang=zh/en/fr  这一次用哪种语言（不存）。
 ## 作者 12-23（换了电脑以后）：「全屏但是窗口化啊，我还要干别的事情呢」→ 默认开成最大化的普通窗口：有标题栏、不置顶。
 ## 不改、不存玩家的设置。启动时加 --maximized，免得先闪一下全屏。
@@ -38,6 +39,14 @@ func _ready() -> void:
 		elif a.begins_with("--talk="):
 			_hidden = true
 			_talk.call_deferred(a.trim_prefix("--talk="))
+		elif a.begins_with("--wrist="):
+			_hidden = true
+			_wrists.call_deferred(a.trim_prefix("--wrist="))
+		elif a.begins_with("--slap="):
+			_hidden = true
+			_slap.call_deferred(a.trim_prefix("--slap="))
+		elif a == "--fit":
+			_fit.call_deferred()
 		elif a.begins_with("--lang="):       # 只给 QA 看别的语言，不存
 			I18n.lang = a.trim_prefix("--lang=")
 	_small_window.call_deferred()
@@ -63,6 +72,77 @@ func _shots(dir: String) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, k])
 		print("STEAL_SHOT %s gaze=%s mouse=%s win=%s" % [k, _g._gaze, DisplayServer.mouse_get_position(), get_window().position])
+
+
+## --wrist=目录：从左到右瞄一遍，再往左上发射一次，每一步截包口那一块（看手腕有没有断开）
+func _wrists(dir: String) -> void:
+	await get_tree().create_timer(2.0).timeout
+	for k in 7:
+		_g._aim = lerpf(_g.AIM_MIN, _g.AIM_MAX, k / 6.0)
+		await get_tree().create_timer(0.4).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/a%d.png" % [dir, k])
+	_g._aim = -2.6
+	_g._charge = 0.3
+	await get_tree().create_timer(0.3).timeout
+	_g._fire()
+	for k in 24:
+		await get_tree().create_timer(0.05).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/f%02d.png" % [dir, k])
+	get_tree().quit()
+
+
+## --slap=目录：先不管他，等一题超时脱口而出；再把走神条放空、手伸在包里，看他低头、拍手、说话
+func _slap(dir: String) -> void:
+	await get_tree().create_timer(1.5).timeout
+	var was := ""
+	for k in 400:
+		await get_tree().create_timer(0.05).timeout
+		if _g._chat_n == 2 and _g._chat == "ask" and _g._attn > 0.02:
+			_g._attn = 0.02
+			_g._charge = 0.0
+			_g._fire()
+		if _g._chat != was:
+			was = _g._chat
+			await get_tree().create_timer(0.25).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%02d_%s.png" % [dir, k, was])
+			print("STEAL_SLAP %s attn=%.2f blurt=%s strikes=%d time=%.1f hook=%s say=%s" % [was, _g._attn, _g._blurted, _g._strikes, _g._time, _g._hook, _g._say])
+	get_tree().quit()
+
+
+## --fit：量每种语言的选项、问话、结算能不能放进框里（不开窗口也能跑：--headless）
+func _fit() -> void:
+	var bad := 0
+	for li in 3:
+		var one := func(t: Array, lim: float, what: String) -> int:
+			var w: float = _g._font.get_string_size(t[li], HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			if w > lim:
+				print("STEAL_FIT %s %d>%d %s" % [what, w, lim, t[li]])
+			for ch: String in t[li]:
+				if not _g._font.has_char(ch.unicode_at(0)):
+					print("STEAL_FIT 缺字 %s %s" % [ch, t[li]])
+			return int(w > lim)
+		var says: Array = _g._talk["peek_ok"] + _g._talk["peek_hand"] + _g.MUTTER
+		var opts: Array = _g._talk["topics"].duplicate()
+		for q in _g._talk["questions"]:
+			says.append(q["q"])
+			opts.append_array(q["opts"])
+		for o in opts:
+			bad += one.call(o["t"], _g.OPT.size.x - 12.0, "选项")
+			says.append(o["r"])
+			if o.has("act") and not _g.ACTS.has(o["act"]):
+				print("STEAL_FIT 没有这个动作 ", o["act"])
+			if o.has("belief"):
+				bad += one.call(o["belief"], 290.0, "结算")
+		for r in says:
+			var rows: Array = _g._wrap(r[li], 140.0)
+			if rows.size() > 3:
+				bad += 1
+				print("STEAL_FIT 话太长 ", rows)
+	print("STEAL_FIT bad=%d" % bad)
+	get_tree().quit()
 
 
 ## --talk=目录：让他把每句话说一遍，每 0.1 秒截一张立绘（QA 看嘴用），窗口在屏幕外
