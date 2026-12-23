@@ -5,6 +5,7 @@ extends Node
 ## 命令行（-- 后面）：--auto  自动玩（自己扔石子、挑性价比最好的打），一轮结束打一行 STEAL_QA 然后退出。
 ##                    --scale=2  窗口开成几倍（默认 1 = 480×270）。
 ## 作者在办公室测：不管设置是不是全屏，一律开成左下角小窗口（作者 12-23：「放在左下角」）；不改、不存玩家的设置。
+## 窗口始终置顶（作者 12-23）。
 ##   - / = 键：窗口 1～4 倍；M 键：静音 / 取消静音。
 ## 编辑器开着「嵌入游戏窗口」时窗口大小由编辑器管，这里改不了。
 
@@ -48,6 +49,7 @@ func _small_window() -> void:
 	if Engine.is_embedded_in_editor():
 		return
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_ALWAYS_ON_TOP, true)   # 作者 12-23：「能不能做到置顶」
 	var size := Vector2i(480, 270) * _scale
 	DisplayServer.window_set_size(size)
 	var scr := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
