@@ -5,6 +5,7 @@ extends Node
 ## 命令行（-- 后面）：--auto  自动玩（自己扔石子、挑性价比最好的打），一轮结束打一行 STEAL_QA 然后退出。
 ##                    --scale=1  窗口开成几倍（默认 2 = 960×540，立绘一个像素正好是屏幕一个像素；1 = 480×270）。
 ##                    --shot=目录  在几个时刻各截一张图（QA 看画面用），窗口在屏幕外；启动时再加 --position -6000,-6000 就完全看不见。
+##                    --talk=目录  让摊主把每句话说一遍并逐帧截图；--lang=zh/en/fr  这一次用哪种语言（不存）。
 ## 作者在办公室测：不管设置是不是全屏，一律开成左下角小窗口（作者 12-23：「放在左下角」）；不改、不存玩家的设置。
 ## 窗口始终置顶（作者 12-23）。
 ##   - / = 键：窗口 1～4 倍；M 键：静音 / 取消静音；Esc：缩到任务栏。
@@ -27,6 +28,11 @@ func _ready() -> void:
 		elif a.begins_with("--shot="):
 			_hidden = true
 			_shots.call_deferred(a.trim_prefix("--shot="))
+		elif a.begins_with("--talk="):
+			_hidden = true
+			_talk.call_deferred(a.trim_prefix("--talk="))
+		elif a.begins_with("--lang="):       # 只给 QA 看别的语言，不存
+			I18n.lang = a.trim_prefix("--lang=")
 	_small_window.call_deferred()
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -50,6 +56,26 @@ func _shots(dir: String) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, k])
 		print("STEAL_SHOT %s gaze=%s mouse=%s win=%s" % [k, _g._gaze, DisplayServer.mouse_get_position(), get_window().position])
+
+
+## --talk=目录：让他把每句话说一遍，每 0.1 秒截一张立绘（QA 看嘴用），窗口在屏幕外
+func _talk(dir: String) -> void:
+	await get_tree().create_timer(2.0).timeout
+	var n := 0
+	for lines: Array in [_g.HAWK, _g.MUTTER]:
+		for k in lines.size():
+			_g._say = I18n.row_text(lines[k])
+			_g._say_t = 0.0
+			_g._play((_g.HAWK_ACT if lines == _g.HAWK else _g.MUTTER_ACT)[k])
+			if lines == _g.MUTTER:
+				_g._react_t = 1.6
+			while _g._say != "" and _g._say_t < _g._say.length() * _g._say_step() + 0.9:
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().get_region(Rect2i(0, 0, 960, 170)).save_png("%s/t%03d.png" % [dir, n])       # 存图要时间，实际间隔比 0.1 秒长一点
+				print("STEAL_TALK %d jaw=%d expr=%d act=%s pose=%s %s" % [n, _g._jaw(), _g._expr(), _g._act, _g._pose, _g._say])
+				n += 1
+				await get_tree().create_timer(0.1).timeout
+	get_tree().quit()
 
 
 func _on_finished() -> void:
