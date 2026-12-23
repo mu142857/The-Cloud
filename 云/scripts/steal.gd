@@ -18,7 +18,7 @@ extends Control
 ##   - 东西越重收得越慢（黄金矿工）。值多少是隐藏的，结算时只给测试看。
 ##   - 60 秒倒计时；时间到 / 偷光都结束。
 ##
-## 操作（只有键盘）：←→ / A D 瞄准（按住 Shift 微调），按住空格蓄力、松开发射；飞出去以后按 ←→ 轻轻偏一点；↑↓ / W S 换要说的话，回车马上说。
+## 操作（只有键盘）：←→ / A D 瞄准（按住 Shift 微调），按一下空格出手；飞的时候按 ←→ 往那边偏；↑↓ / W S 换要说的话，回车马上说。
 ##       结算画面按 R / 空格 再来一次。L：画出全路线（测试用）。
 ## 单独试玩：scenes/steal_test.tscn（scripts/steal_test.gd）。
 ##
@@ -27,7 +27,7 @@ extends Control
 ##           「默认从屏幕底部出发」「决定方向以后，根据蓄力决定抓取的速度」「把被发现这个设定暂时删除」
 ##   → DETECTION 开关关掉（后来 12-23 换成了一心二用的对话，那一套代码删了）；
 ##     手从包底下的开口伸进来：包整个上下翻（bag_inside.png 倒着画，DIVIDERS / 东西位置也是翻过的）；
-##     按住空格蓄力（CHARGE_SEC 满），松开发射，越满伸得越快（HOOK_MIN～HOOK_MAX）；
+##     （按住空格蓄力那一套 12-23 删了，见下面）；
 ##     钩爪换成卡通手套（GLOVE 三帧像素图：张开 / 半握 / 握拳，写在代码里，机器上没有 PIL 跑 steal_art.py）。
 ##
 ## 作者 12-23：「需要有一个立绘……分辨率高一点的，像素风格……放在游戏屏幕的上面……所有的内容都需要精致一点，
@@ -49,6 +49,9 @@ extends Control
 ##     前面说过的话他会记住再问回来（set / need），结算时列出「摊主现在相信」的事（belief）。
 ##     有 again 的题隔几轮会原样再问一遍：和第一次说的不一样，他就起疑，条掉一大截（作者 12-23：「应该有一部分是有一个因果关系在的」）。
 
+## 作者 12-23：「不是很喜欢蓄力的元素……按空格慢慢飞就可以，但是，偏移的角度现在不够大，要再大一点，不能说是转弯，
+##           但是应该再飞行的过程中是会造成一定的影响的」→ 蓄力和蓄力管删掉，速度固定（HOOK_OUT）；STEER 加大。
+
 signal finished
 
 # ---------------------------------------------------------------- 版面
@@ -60,11 +63,9 @@ const ORIGIN := Vector2(240, 254)        # 手在包底开口里等着（包是�
 
 # ---------------------------------------------------------------- 数值
 const TIME_LIMIT := 60.0
-const HOOK_MIN := 150.0        # 没蓄力就松开：伸出去的速度（像素 / 秒）
-const HOOK_MAX := 520.0        # 蓄满
-const CHARGE_SEC := 1.0        # 蓄满要多久
+const HOOK_OUT := 180.0        # 伸出去的速度（像素 / 秒）：慢慢飞
 const GRAB_SEC := 0.2          # 碰到东西（或伸到头）停一下，手指合拢
-const STEER := 0.00087266      # 飞出去以后按 ←→：每飞一个像素偏多少（0.05°，飞过整个包大约偏 10°）
+const STEER := 0.00226893      # 飞的时候按 ←→：每飞一个像素偏多少（0.13°，飞过整个包大约偏 20°）
 const STEER_STEP := 6.0        # 微调时路线每隔多远留一个点
 const HOOK_EMPTY := 460.0      # 空钩收回
 const PULL_BASE := 300.0       # 抓着重量 1 的东西收回的速度；重量 w：PULL_BASE / (1 + PULL_K·(w-1))
@@ -110,7 +111,10 @@ const TXT := {
 	"believes": ["The vendor now believes:", "摊主现在相信：", "Le marchand croit que :"],
 	"slaps": ["Hand slapped: %d", "手被拍了 %d 次", "Tapes sur la main : %d"],
 	"space": ["Space", "空格", "Espace"],
-	"hold": ["hold: charge", "按住蓄力", "tenir: force"],
+	"nudge": ["steer it too", "飞着也能偏", "guide en vol"],
+	"enter": ["Enter: now", "回车马上说", "Entrée : dire"],
+	"grab": ["Grab", "出手", "Attraper"],
+	"fine": ["Shift: slow", "Shift 微调", "Maj : précis"],
 }
 
 const C_BG := Color("#0b0b0e")          # 作者要「纯黑背景」；项目硬规矩不用纯黑，取一个看起来是黑的深色
@@ -219,9 +223,6 @@ var _end := ""
 
 var _aim := -PI / 2.0
 var _show_full := false
-var _charging := false
-var _charge := 0.0            # 0～1
-var _speed := HOOK_MIN        # 这一发伸出去多快
 var _grab_t := 0.0
 var _hook := "idle"           # idle / out / grab / back
 var _tip := ORIGIN
@@ -288,7 +289,7 @@ func _ready() -> void:
 	_font = UITheme.font()
 	_talk = JSON.parse_string(FileAccess.get_file_as_string(TALK_PATH))
 	for n in ["bag_inside", "zip_tooth_a", "zip_tooth_b", "zip_slider", "pebble", "glove", "sleeve", "panel_side", "frame_top",
-			"slot", "key", "key_wide", "watch", "gauge", "portrait_bg", "portrait_body", "portrait_basket", "portrait_arm", "portrait_head", "portrait_jaw", "portrait_eyes", "portrait_lamp"]:
+			"slot", "key", "key_wide", "watch", "portrait_bg", "portrait_body", "portrait_basket", "portrait_arm", "portrait_head", "portrait_jaw", "portrait_eyes", "portrait_lamp"]:
 		_tex[n] = _load(ART + n + ".png")
 	for it in ITEMS:
 		_tex[it["id"]] = _load(ART + "item_" + it["id"] + ".png")
@@ -360,8 +361,6 @@ func _new_round() -> void:
 	_end = ""
 	_floats.clear()
 	_aim = -PI / 2.0
-	_charging = false
-	_charge = 0.0
 	_reset_hook()
 	_set_mode("zip_in")
 	_sfx("wire_scrape")
@@ -496,11 +495,6 @@ func _play_tick(dt: float) -> void:
 		_aim = clampf(_aim + turn * spd * dt, AIM_MIN, AIM_MAX)
 		if _hook == "idle":
 			_tip = _start(_aim)
-		if _charging:
-			if _hook != "idle":
-				_charging = false
-			else:
-				_charge = minf(1.0, _charge + dt / CHARGE_SEC)
 	_chat_tick(dt)
 	_hook_tick(dt)
 	_hand_tick(dt)
@@ -666,7 +660,6 @@ func _slapped() -> void:
 	_strikes += 1
 	_time = maxf(0.0, _time - SLAP_COST)
 	_reset_hook()
-	_charging = false
 	_float("-%d" % int(SLAP_COST), Vector2(RIGHT.get_center().x, RIGHT.position.y + 82), C_WARN)
 	_sfx("nav_alert")
 	_attn = 0.5
@@ -692,9 +685,6 @@ func _fire() -> void:
 	_hook = "out"
 	_dir = Vector2.from_angle(_aim)
 	_aim0 = _aim
-	_speed = lerpf(HOOK_MIN, HOOK_MAX, _charge)
-	_charging = false
-	_charge = 0.0
 	_sfx("rope_throw")
 
 
@@ -721,7 +711,7 @@ func _steer_by(s: float) -> void:
 func _hook_tick(dt: float) -> void:
 	match _hook:
 		"out":
-			var dist := _speed * dt
+			var dist := HOOK_OUT * dt
 			while dist > 0.0 and _hook == "out":
 				var s := minf(STEP, dist)
 				dist -= s
@@ -925,6 +915,10 @@ func _auto_tick() -> void:
 	while a <= AIM_MAX:
 		var tr: Dictionary = _trace(Vector2.from_angle(a), MAX_BOUNCE + 1, 0.0)
 		var h: int = tr["hit"]
+		# 擦着皮带角过去的不算：左右各偏一点也得打中同一件，不然差一帧就弹到别处去
+		for e in [-0.012, 0.012]:
+			if h >= 0 and _trace(Vector2.from_angle(a + e), MAX_BOUNCE + 1, 0.0)["hit"] != h:
+				h = -1
 		if h >= 0:
 			var it: Dictionary = _items[h]
 			var score := float(it["v"]) / float(it["w"])
@@ -936,7 +930,6 @@ func _auto_tick() -> void:
 	if found:
 		_aim = best_a
 		_hand_a = best_a
-		_charge = 1.0
 		_fire()
 
 
@@ -947,10 +940,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var ke := event as InputEventKey
 	if ke == null or ke.echo:
 		return
-	if ke.keycode == KEY_SPACE and not ke.pressed:     # 松开空格：发射
-		if _charging:
-			_fire()
-		return
 	if not ke.pressed:
 		return
 	match ke.keycode:
@@ -958,8 +947,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if mode == "result":
 				_new_round()
 			elif mode == "play" and _hook == "idle":
-				_charging = true
-				_charge = 0.0
+				_fire()
 		KEY_R:
 			if mode == "result":
 				_new_round()
@@ -1480,7 +1468,7 @@ func _glint(p: Vector2, k: float) -> void:
 	_cv.draw_rect(Rect2(p - Vector2(0, r), Vector2(0.5, r * 2.0 + 0.5)), Color("#fff4d0"))
 
 
-## 手套（glove.png 是朝上画的，转到方向上）。帧：待机张开；蓄力时手指抖（越满越快）；
+## 手套（glove.png 是朝上画的，转到方向上）。帧：待机张开；
 ## 伸出去张开；抓的瞬间 张开 → 半握 → 握拳；抓着东西握拳，空手回来半握。
 func _glove_frame() -> int:
 	match _hook:
@@ -1491,8 +1479,6 @@ func _glove_frame() -> int:
 			return 0 if k < 0.2 else (1 if k < 0.55 else 2)
 		"back":
 			return 2 if _held >= 0 else 1
-	if _charging:
-		return int(_t * (6.0 + 14.0 * _charge)) % 2
 	return 0
 
 
@@ -1518,32 +1504,25 @@ func _key(at: Vector2, w: float, label: String, down: bool) -> void:
 	_cv.draw_string(_font, _snap(Vector2(at.x + (w - tw) / 2.0, at.y - 0.5 + _font.get_ascent(14))), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#3a2c34"))
 
 
-## 键帽（按下去会陷一格）+ 蓄力管
+## 左边：三组键，每组底下一行小字
 func _draw_help() -> void:
 	var x := LEFT.position.x
-	var y := LEFT.position.y + 8.0
+	var mid := x + 42.0
+	var y := LEFT.position.y + 10.0
+	var fly := _hook == "out"
 	_key(Vector2(x + 7, y), 16, "←", Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
 	_key(Vector2(x + 24, y), 16, "→", Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))
 	_text(_tx("aim"), Vector2(x + 44, y - 1), C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	_key(Vector2(x + 7, y + 19), 16, "↑", Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W))
-	_key(Vector2(x + 24, y + 19), 16, "↓", Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S))
-	_text(_tx("talk"), Vector2(x + 44, y + 18), C_WARM if _chat == "pick" and int(_t * 4.0) % 2 == 0 else C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	_key(Vector2(x + 16, y + 39), 52, _tx("space"), _charging)
-	_text(_tx("hold"), Vector2(x + 42, y + 55), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	# 蓄力管：内径 12×120 像素，液面从下往上涨，满了闪
-	var g := Vector2(x + 34, LEFT.end.y - 82)
-	_spr("gauge", g)
-	var fh := roundf(118.0 * _charge) * 0.5
-	if fh > 0.0:
-		var full := _charge >= 1.0 and int(_t * 8.0) % 2 == 0
-		var bot := g.y + 66.5
-		_cv.draw_rect(Rect2(g.x + 5.5, bot - fh, 5, fh), C_TEXT if full else Color("#c4643c"))
-		_cv.draw_rect(Rect2(g.x + 5.5, bot - fh, 2, fh), C_TEXT if full else Color("#f0a050"))
-		_cv.draw_rect(Rect2(g.x + 5.5, bot - fh, 5, 1), Color("#ffe6a0"))
-		for k in 4:            # 往上冒的泡
-			var by := fmod(_t * 26.0 + k * 17.0, 59.0)
-			if by < fh - 2.0:
-				_cv.draw_rect(Rect2(_snap(Vector2(g.x + 6.5 + (k * 3) % 4, bot - by)), Vector2(0.5, 0.5)), Color("#ffe6a0"))
+	_text(_tx("nudge"), Vector2(mid, y + 17), C_WARM if fly else C_DIM, HORIZONTAL_ALIGNMENT_CENTER)      # 正飞着：亮起来提醒
+	_text(_tx("fine"), Vector2(mid, y + 32), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	y += 59.0
+	_key(Vector2(x + 16, y), 52, _tx("space"), Input.is_key_pressed(KEY_SPACE))
+	_text(_tx("grab"), Vector2(mid, y + 17), C_DIM if fly else C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	y += 45.0
+	_key(Vector2(x + 7, y), 16, "↑", Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W))
+	_key(Vector2(x + 24, y), 16, "↓", Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S))
+	_text(_tx("talk"), Vector2(x + 44, y - 1), C_WARM if _chat == "pick" and int(_t * 4.0) % 2 == 0 else C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(_tx("enter"), Vector2(mid, y + 17), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_right() -> void:

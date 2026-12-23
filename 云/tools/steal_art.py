@@ -12,7 +12,7 @@
   sleeve.png       14×32  袖管（steal.gd 切成薄片顺着手臂铺，上下能接上）
   item_*.png       六件东西，是原来图标的两倍大小（碰撞半径不变）
   panel_side.png   168×360  左右两块面板    frame_top.png 944×152 立绘的框（中间透明）
-  slot.png 44×44   key.png / key_wide.png 键帽   watch.png 72×80 怀表   gauge.png 32×148 蓄力管
+  slot.png 44×44   key.png / key_wide.png 键帽   watch.png 72×80 怀表
   zip_tooth_a/b.png 6×8   zip_slider.png 22×28
 """
 import math
@@ -394,19 +394,6 @@ def watch():
     return im
 
 
-def gauge():
-    im, d = new(32, 148)
-    d.rounded_rectangle([5, 6, 26, 141], 5, fill=BR[0]); d.rounded_rectangle([6, 7, 24, 140], 5, fill=BR[2]); d.line([7, 12, 7, 134], fill=BR[4]); d.line([24, 12, 24, 134], fill=BR[1])
-    d.rectangle([10, 14, 21, 133], fill=(5, 9, 11)); d.line([21, 14, 21, 133], fill=TEAL[3])
-    for y0 in (0, 134):
-        d.rounded_rectangle([1, y0, 30, y0 + 13], 3, fill=BR[1]); d.rounded_rectangle([2, y0 + 1, 28, y0 + 11], 3, fill=BR[2]); d.line([4, y0 + 1, 26, y0 + 1], fill=BR[4])
-        rivet(d, 7, y0 + 7); rivet(d, 24, y0 + 7)
-    for k in range(1, 10):
-        y = 133 - k * 12
-        d.line([27, y, 31 if k == 5 else 29, y], fill=BR[3])
-    return im
-
-
 def tooth(top):
     im, d = new(6, 8)
     d.rectangle([0, 0, 4, 7], fill=BR[1]); d.rectangle([0, 0, 3, 5], fill=BR[2]); d.line([0, 0, 3, 0], fill=BR[4]); d.line([0, 1, 0, 5], fill=BR[3])
@@ -437,7 +424,7 @@ def main():
     for n, im in {"bag_inside": bag(), "glove": g, "sleeve": sleeve(), "item_commute_card": it_card(), "item_river_water": it_bottle(),
                   "item_music_box": it_box(), "item_blue_stone": it_stone(), "item_copper_bell": it_bell(), "item_spring": it_spring(),
                   "panel_side": panel(168, 360), "frame_top": panel(944, 152, True), "slot": slot(), "key": key(32), "key_wide": key(104),
-                  "watch": watch(), "gauge": gauge(), "zip_tooth_a": tooth(True), "zip_tooth_b": tooth(False), "zip_slider": slider(),
+                  "watch": watch(), "zip_tooth_a": tooth(True), "zip_tooth_b": tooth(False), "zip_slider": slider(),
                   "pebble": pebble()}.items():
         im.save(OUT / (n + ".png"))
 

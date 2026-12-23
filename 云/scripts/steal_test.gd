@@ -71,9 +71,8 @@ func _shots(dir: String) -> void:
 	for k in at:
 		await get_tree().create_timer(at[k] - t0).timeout
 		t0 = at[k]
-		if not _auto and k == "2play":       # 不自动玩时摆个姿势：瞄着瓶子、正在蓄力
+		if not _auto and k == "2play":       # 不自动玩时摆个姿势：瞄着瓶子
 			_g._aim = -1.389
-			_g._charging = true
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, k])
 		print("STEAL_SHOT %s gaze=%s mouse=%s win=%s" % [k, _g._gaze, DisplayServer.mouse_get_position(), get_window().position])
@@ -88,7 +87,6 @@ func _wrists(dir: String) -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/a%d.png" % [dir, k])
 	_g._aim = -2.6
-	_g._charge = 0.3
 	await get_tree().create_timer(0.3).timeout
 	_g._fire()
 	for k in 24:
@@ -170,7 +168,6 @@ func _smooth() -> void:
 		_g._steer = [0.0, -1.0, 1.0][k / 60]
 		_g._reset_hook()
 		_g._hand_a = _g._aim
-		_g._charge = (k % 4) / 3.0
 		_g._fire()
 		var last: float = _g._hand_a
 		var sign_was := 0.0
@@ -200,7 +197,6 @@ func _smooth() -> void:
 			it["taken"] = true
 		_g._aim = -PI / 2.0
 		_g._reset_hook()
-		_g._charge = 1.0
 		_g._fire()
 		_g._steer = sd
 		while _g._hook == "out" and _g._len < 150.0:
@@ -218,7 +214,6 @@ func _slap(dir: String) -> void:
 		await get_tree().create_timer(0.05).timeout
 		if _g._chat_n == 2 and _g._chat == "ask" and _g._attn > 0.02:
 			_g._attn = 0.02
-			_g._charge = 0.0
 			_g._fire()
 		if _g._chat != was:
 			was = _g._chat
@@ -244,6 +239,8 @@ func _fit() -> void:
 		var says: Array = _g._talk["peek_ok"] + _g._talk["peek_hand"] + _g.MUTTER
 		var opts: Array = _g._talk["topics"].duplicate()
 		says += _g._talk["again_ok"]
+		for k in ["nudge", "enter", "grab", "fine"]:
+			bad += one.call(_g.TXT[k], 78.0, "按键提示")
 		bad += one.call(_g._talk["liar"], 290.0, "结算")
 		for q in _g._talk["questions"]:
 			says.append(q["q"])
