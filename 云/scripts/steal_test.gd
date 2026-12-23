@@ -6,7 +6,7 @@ extends Node
 ##                    --scale=1  窗口开成几倍（1～3，2 = 960×540；4 = 最大化，默认）。截图时默认 2。
 ##                    --size=1920x1009  截图时窗口开成这么大（看不是整数倍的窗口）。
 ##                    --shot=目录  在几个时刻各截一张图（QA 看画面用），窗口在屏幕外；启动时再加 --position -6000,-6000 就完全看不见。
-##                    --wrist=目录  截手腕；--slap=目录  截超时和拍手；--fit  量对话文字放不放得下（可以 --headless）。
+##                    --wrist=目录  截手腕；--slap=目录  截超时和拍手；--smooth  量手腕转得匀不匀；--fit  量对话文字放不放得下（可以 --headless）。
 ##                    --talk=目录  让摊主把每句话说一遍并逐帧截图；--lang=zh/en/fr  这一次用哪种语言（不存）。
 ## 作者 12-23（换了电脑以后）：「全屏但是窗口化啊，我还要干别的事情呢」→ 默认开成最大化的普通窗口：有标题栏、不置顶。
 ## 不改、不存玩家的设置。启动时加 --maximized，免得先闪一下全屏。
@@ -45,6 +45,8 @@ func _ready() -> void:
 		elif a.begins_with("--slap="):
 			_hidden = true
 			_slap.call_deferred(a.trim_prefix("--slap="))
+		elif a == "--smooth":
+			_smooth.call_deferred()
 		elif a == "--fit":
 			_fit.call_deferred()
 		elif a.begins_with("--lang="):       # 只给 QA 看别的语言，不存
@@ -90,6 +92,46 @@ func _wrists(dir: String) -> void:
 		await get_tree().create_timer(0.05).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/f%02d.png" % [dir, k])
+	get_tree().quit()
+
+
+## --smooth：各个角度各发一次，每帧（按 60 帧算）看手套转得匀不匀，可以 --headless。
+## 抽 = 往一边转了又马上往回转；back = 这样来回了几次，turn = 一帧最多转多少度，jump = 手腕一帧最多比手多跑多远
+func _smooth() -> void:
+	_g.set_process(false)
+	_g.mode = "play"
+	var back := 0
+	var turn := 0.0
+	var jump := 0.0
+	for k in 60:
+		_g._aim = lerpf(_g.AIM_MIN, _g.AIM_MAX, k / 59.0)
+		_g._reset_hook()
+		_g._hand_a = _g._aim
+		_g._charge = (k % 4) / 3.0
+		_g._fire()
+		var last: float = _g._hand_a
+		var sign_was := 0.0
+		var flips := 0
+		while _g._hook != "idle":
+			var w: Vector2 = _g._wrist()
+			_g._hook_tick(1.0 / 60.0)
+			_g._hand_tick(1.0 / 60.0)
+			if _g._hook != "idle":
+				jump = maxf(jump, w.distance_to(_g._wrist()) - 520.0 / 60.0)
+			var d: float = rad_to_deg(_g._hand_a - last)
+			last = _g._hand_a
+			turn = maxf(turn, absf(d))
+			if absf(d) > 1.5:
+				if sign_was != 0.0 and signf(d) != sign_was and _g._turns.size() < 2:
+					flips += 1
+					if flips > 1:         # 刚过弯就抓到东西：往回收时倒着转一次，是应该的
+						back += 1
+				sign_was = signf(d)
+		for it in _g._items:
+			it["taken"] = false
+		for i in _g._items.size():
+			_g._items[i]["pos"] = _g.ITEMS[i]["pos"]
+	print("STEAL_SMOOTH back=%d turn=%.0f jump=%.1f" % [back, turn, jump])
 	get_tree().quit()
 
 

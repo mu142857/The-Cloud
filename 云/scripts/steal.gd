@@ -19,7 +19,7 @@ extends Control
 ##   - 60 秒倒计时；时间到 / 偷光都结束。
 ##
 ## 操作（只有键盘）：←→ / A D 瞄准（按住 Shift 微调），按住空格蓄力、松开发射；↑↓ / W S 换要说的话，回车马上说。
-##       结算画面按 R / 空格 再来一次。L：激光画全路线（测试用，正式版只画到第一次反弹后一小段）。
+##       结算画面按 R / 空格 再来一次。L：画出全路线（测试用）。
 ## 单独试玩：scenes/steal_test.tscn（scripts/steal_test.gd）。
 ##
 ##
@@ -74,7 +74,6 @@ const AIM_MIN := -3.0019663    # 左上 172°（只能往包里打：从下往�
 const AIM_MAX := -0.1396263    # 右上 8°
 const AIM_SPEED := 0.6108652   # 35° / 秒
 const AIM_FINE := 0.2094395    # 按住 Shift：12° / 秒
-const LASER_TAIL := 24.0       # 激光过了第一次反弹以后再画多长
 
 
 # 包里的隔层皮带（钩爪会弹开）：右上一道竖的把蓝色石头挡在后面，得借右墙反弹；左边一道横的挡着弹簧。
@@ -179,6 +178,8 @@ const ACT_REST := [0, 0, 0, 0, 2, 0, 0, 0.1]
 const ACT_DOWN := [1, 0, 0, 1, 2, 0, 0, 0.1]
 const GLOVE_WRIST := Vector2(20, 41)     # glove.png 一帧 40×44，手腕这一点钉在袖子末端，手套绕着它转
 const REACH := 13.5                      # 手腕到指根（= _tip，碰撞点）多远：glove.png 里 (41 - 14) / 2
+const SOFT := 4.0                        # 袖子拐弯抹多圆
+const TURN_LEN := REACH * 2.0             # 过弯时手腕花多长的路转过去
 const CUFF := 5.0                        # 手腕到手套口
 const WRIST := Vector2(240, 258)         # 没出手时手腕在哪（包口正中）
 
@@ -218,7 +219,9 @@ var _speed := HOOK_MIN        # 这一发伸出去多快
 var _grab_t := 0.0
 var _hook := "idle"           # idle / out / grab / back
 var _tip := ORIGIN
-var _hand_a := -PI / 2.0      # 手套现在画成朝哪（追着该朝的方向转，不会一下子跳过去）
+var _hand_a := -PI / 2.0      # 手套现在画成朝哪（追着 _hand_to() 转；不取模，转弯时不会忽左忽右）
+var _aim0 := -PI / 2.0        # 这一发出手时的角度
+var _turns: Array = []        # 每个反弹点拐了多少（带正负），和 _path[1..] 一一对应
 var _talk := {}
 var _chat := "gap"            # gap / ask / pick / said / react / peek
 var _chat_t := 0.0
@@ -364,6 +367,7 @@ func _reset_hook() -> void:
 	_hook = "idle"
 	_tip = _start(_aim)
 	_path = [_tip]
+	_turns = []
 	_len = 0.0
 	_bounces = 0
 	_held = -1
@@ -480,8 +484,8 @@ func _play_tick(dt: float) -> void:
 	_chat_tick(dt)
 	_hook_tick(dt)
 	_hand_tick(dt)
-	if _held >= 0:
-		_items[_held]["pos"] = _held_pos()
+	if _held >= 0:                 # 东西滑进手心，不是一下跳过去
+		_items[_held]["pos"] = (_items[_held]["pos"] as Vector2).lerp(_held_pos(), 1.0 - exp(-30.0 * dt))
 	if _time <= 0.0:
 		_time = 0.0
 		_finish("end_time")
@@ -623,6 +627,7 @@ func _fire() -> void:
 	_reset_hook()
 	_hook = "out"
 	_dir = Vector2.from_angle(_aim)
+	_aim0 = _aim
 	_speed = lerpf(HOOK_MIN, HOOK_MAX, _charge)
 	_charging = false
 	_charge = 0.0
@@ -646,11 +651,13 @@ func _hook_tick(dt: float) -> void:
 				var s := minf(STEP, dist)
 				dist -= s
 				var r: Array = _advance(_tip, _dir, s)
+				var was := _dir
 				_tip = r[0]
 				_dir = r[1]
 				_len += s
 				if r[2]:
 					_path.append(_tip)
+					_turns.append(angle_difference(was.angle(), _dir.angle()))
 					_bounces += 1
 					_sfx("small_click")
 					if _bounces > MAX_BOUNCE:
@@ -680,6 +687,7 @@ func _hook_tick(dt: float) -> void:
 						_hook_home()
 					else:
 						_path.pop_back()
+						_turns.pop_back()
 				else:
 					_tip += (target - _tip) / gap * d2
 					d2 = 0.0
@@ -705,6 +713,8 @@ func _wrist() -> Vector2:
 
 
 func _cut_route() -> Array:
+	if _hook == "idle":
+		return [WRIST]
 	var r := _route()
 	var left := REACH
 	while r.size() > 1:
@@ -719,13 +729,23 @@ func _cut_route() -> Array:
 	return r
 
 
-## 手套该朝哪：从手腕指向指根；刚反弹时两点快重合了，就先朝前进方向
+## 手套该朝哪：出手的角度 + 走过的每个弯。一个弯不是一下拐完，指根离开它 TURN_LEN 这么远才拐完
+## （手腕正好在弯上时拐了一半）；收回来时照原样倒着转。只会往一个方向转，所以不抽。
+func _hand_to() -> float:
+	if _hook == "idle":
+		return _aim
+	var a := _aim0
+	var far := 0.0
+	var from := _tip
+	for i in range(_path.size() - 1, 0, -1):
+		far += from.distance_to(_path[i])
+		from = _path[i]
+		a += float(_turns[i - 1]) * smoothstep(0.0, TURN_LEN, far)
+	return a
+
+
 func _hand_tick(dt: float) -> void:
-	var to := _aim
-	if _hook != "idle":
-		var v := _tip - _wrist()
-		to = v.angle() if v.length() > 4.0 else _dir.angle()
-	_hand_a = lerp_angle(_hand_a, to, 1.0 - exp(-24.0 * dt))
+	_hand_a = lerpf(_hand_a, _hand_to(), 1.0 - exp(-20.0 * dt))
 
 
 func _hook_home() -> void:
@@ -1309,95 +1329,67 @@ func _draw_bag() -> void:
 		_spr_mid(it["id"], p)
 		if idx == glint:
 			_glint(p + Vector2(-4, -4), fmod(_t, 1.1) / 0.45)
-	# 激光：一粒一粒往前走的光点
+	# 瞄准（作者 12-23：「把瞄准线去掉，或者改成一个特别小的」）：指尖前面三个越来越淡的小点，只给方向，不指到东西
 	if _hook == "idle" and mode == "play":
-		var tr: Dictionary = _trace(Vector2.from_angle(_aim), MAX_BOUNCE + 1 if _show_full else 1, 0.0 if _show_full else LASER_TAIL)
-		var pts: Array = tr["pts"]
-		var run := 5.0 - fmod(_t * 14.0, 5.0)
-		for k in range(pts.size() - 1):
-			var a0: Vector2 = pts[k]
-			var b0: Vector2 = pts[k + 1]
-			var ln := a0.distance_to(b0)
-			while run < ln:
-				var lc := C_LASER
-				lc.a = 1.0 if k == 0 else (0.7 if _show_full else 0.55)
-				if k > 0 or run > 9.0:          # 别画在手套上
-					var q := _snap(a0.lerp(b0, run / ln))
-					_cv.draw_rect(Rect2(q - Vector2(0.5, 0.5), Vector2(1, 1)), lc)
-					_cv.draw_rect(Rect2(q, Vector2(0.5, 0.5)), Color(1.0, 0.85, 0.7, lc.a))
-				run += 2.5 if k == 0 else 4.0
-			run -= ln
-		var th := int(tr["hit"])
-		if th >= 0:            # 对准了：四个角框住它
-			var hp: Vector2 = _items[th]["pos"]
-			var hr := roundf(float(_items[th]["r"]) + 3.0 + (0.5 if int(_t * 4.0) % 2 == 0 else 0.0))
-			for cx in [-1.0, 1.0]:
-				for cy in [-1.0, 1.0]:
-					var q2 := _snap(hp + Vector2(cx, cy) * hr)
-					_cv.draw_rect(Rect2(q2 - Vector2(3.0 if cx > 0 else 0.0, 0), Vector2(3, 1)), C_LASER)
-					_cv.draw_rect(Rect2(q2 - Vector2(1.0 if cx > 0 else 0.0, 2.0 if cy > 0 else 0.0), Vector2(1, 3)), C_LASER)
+		var d := Vector2.from_angle(_hand_a)
+		for k in 3:
+			var ac := C_LASER
+			ac.a = 0.9 - 0.27 * k
+			_cv.draw_rect(Rect2(_snap(WRIST + d * (REACH + 11.0 + 4.0 * k)) - Vector2(0.5, 0.5), Vector2(1, 1)), ac)
+		if _show_full:              # L：测试用，全路线
+			var pts: Array = _trace(Vector2.from_angle(_aim), MAX_BOUNCE + 1, 0.0)["pts"]
+			for k in range(pts.size() - 1):
+				var n := int((pts[k] as Vector2).distance_to(pts[k + 1]) / 4.0)
+				for q in n:
+					_cv.draw_rect(Rect2(_snap((pts[k] as Vector2).lerp(pts[k + 1], float(q) / n)), Vector2(0.5, 0.5)), C_LASER)
 	# 手臂：从屏幕底下穿过开口，顺着路线一直到手腕；手腕那一下是袖子在弯，手套绕着它转
 	var line: Array = [Vector2(WRIST.x - (Vector2.from_angle(_aim).x * 7.0 if _hook == "idle" else 0.0), 284)]      # 手往左歪，小臂就往右靠一点
 	line.append_array(_cut_route())
-	line.append(_wrist() + Vector2.from_angle(_hand_a) * CUFF)      # 袖子自己弯过去，一直塞进手套口
-	if absf(angle_difference(_hand_a, (line[-2] - line[-3]).angle())) > 2.2:      # 刚反弹，折得很急
-		_joint(_wrist())
+	var end := Vector2.from_angle(_hand_a)
+	line.append(_wrist() + end * (CUFF + SOFT * 2.0))      # 多画一截直的在手套里，抹圆以后袖口还对得准
 	_arm(line)
 	# 抓着的东西先画，手指压在它上面
 	if _held >= 0:
-		_spr_mid(_items[_held]["id"], _held_pos())
+		_spr_mid(_items[_held]["id"], _items[_held]["pos"])
 	_draw_glove()
 
 
-## 垫在袖子底下的圆头：弯得很急（刚反弹）的时候，外侧也是圆的、不露缝。不画在袖子上面，不然像木偶的球关节
-func _joint(c: Vector2) -> void:
-	c = _snap(c)
-	for q: Array in [[4.0, Color("#1a1426")], [3.5, Color("#342a46")], [2.5, Color("#46395a")]]:
-		var rr: float = q[0]
-		var y := -rr
-		while y < rr:
-			var w := roundf(sqrt(maxf(0.0, rr * rr - (y + 0.25) * (y + 0.25))) * 2.0) / 2.0
-			_cv.draw_rect(Rect2(c + Vector2(-w, y), Vector2(w * 2.0, 0.5)), q[1])
-			y += 0.5
-
-
-## 布袖子：拐弯的地方先磨成圆弧（不然像折断了），再切成薄片一片接一片铺，褶子跟着长度走
+## 布袖子：沿路线每 0.5 取一点，每个点和前后 SOFT 以内的点取平均（两遍），弯就圆了；
+## 手怎么动，袖子的形状都是连着变的。再一片一片铺布，最后 SOFT * 2 那截在手套里，不铺
 func _arm(line: Array) -> void:
 	var t: Texture2D = _tex.get("sleeve")
 	if t == null:
 		return
-	var pts: Array = [line[0]]
-	for i in range(1, line.size() - 1):
-		var v: Vector2 = line[i]
-		var a: Vector2 = line[i - 1]
-		var b: Vector2 = line[i + 1]
-		var r := minf(14.0, minf(v.distance_to(a), v.distance_to(b)) * 0.5)
-		if i == line.size() - 2:            # 手腕：弯得开一点
-			r = minf(CUFF * 0.7, v.distance_to(a) * 0.5)
-		if r < 0.5:
-			continue
-		var p0 := v.move_toward(a, r)
-		var p1 := v.move_toward(b, r)
-		for k in 9:
-			var u := k / 8.0
-			pts.append(p0.lerp(v, u).lerp(v.lerp(p1, u), u))
-	pts.append(line[line.size() - 1])
-	var run := 0.0
+	var pts := PackedVector2Array()
 	var left := 0.0
-	for i in range(pts.size() - 1):
-		var a: Vector2 = pts[i]
-		var b: Vector2 = pts[i + 1]
+	for i in range(line.size() - 1):
+		var a: Vector2 = line[i]
+		var b: Vector2 = line[i + 1]
 		var ln := a.distance_to(b)
-		if ln < 0.01:
-			continue
-		var rot := (b - a).angle() + PI / 2.0
 		while left < ln:
-			_cv.draw_set_transform(Vector2(0, _snap(Vector2(0, _oy)).y) + a.lerp(b, left / ln), rot)
-			_cv.draw_texture_rect_region(t, Rect2(-3.5, -1, 7, 2), Rect2(0, int(run * 2.0) % 28, 14, 4))
+			pts.append(a.lerp(b, left / ln))
 			left += 0.5
-			run += 0.5
 		left -= ln
+	var n := int(SOFT / 0.5)
+	pts = _soften(_soften(pts, n), n)
+	var y0 := _snap(Vector2(0, _oy)).y
+	for i in range(1, pts.size() - n * 2):
+		var rot := (pts[i + 1] - pts[i - 1]).angle() + PI / 2.0
+		_cv.draw_set_transform(Vector2(0, y0) + pts[i], rot)
+		_cv.draw_texture_rect_region(t, Rect2(-3.5, -1, 7, 2), Rect2(0, i % 28, 14, 4))
 	_xf(Vector2.ZERO)
+
+
+## 每个点换成前后 n 个点的平均；两头窗口对称地缩小，端点不动
+func _soften(p: PackedVector2Array, n: int) -> PackedVector2Array:
+	var sum := PackedVector2Array([Vector2.ZERO])
+	for v in p:
+		sum.append(sum[sum.size() - 1] + v)
+	var out := PackedVector2Array()
+	for i in p.size():
+		var k := mini(n, mini(i, p.size() - 1 - i))
+		out.append((sum[i + k + 1] - sum[i - k]) / float(k * 2 + 1))
+	return out
 
 
 ## 四角星闪一下，k 0～1
