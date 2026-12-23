@@ -18,7 +18,7 @@ extends Control
 ##   - 东西越重收得越慢（黄金矿工）。值多少是隐藏的，结算时只给测试看。
 ##   - 60 秒倒计时；时间到 / 偷光都结束。
 ##
-## 操作（只有键盘）：←→ / A D 瞄准（按住 Shift 微调），按住空格蓄力、松开发射；↑↓ / W S 换要说的话，回车马上说。
+## 操作（只有键盘）：←→ / A D 瞄准（按住 Shift 微调），按住空格蓄力、松开发射；飞出去以后按 ←→ 轻轻偏一点；↑↓ / W S 换要说的话，回车马上说。
 ##       结算画面按 R / 空格 再来一次。L：画出全路线（测试用）。
 ## 单独试玩：scenes/steal_test.tscn（scripts/steal_test.gd）。
 ##
@@ -63,6 +63,8 @@ const HOOK_MIN := 150.0        # 没蓄力就松开：伸出去的速度（像�
 const HOOK_MAX := 520.0        # 蓄满
 const CHARGE_SEC := 1.0        # 蓄满要多久
 const GRAB_SEC := 0.2          # 碰到东西（或伸到头）停一下，手指合拢
+const STEER := 0.00087266      # 飞出去以后按 ←→：每飞一个像素偏多少（0.05°，飞过整个包大约偏 10°）
+const STEER_STEP := 6.0        # 微调时路线每隔多远留一个点
 const HOOK_EMPTY := 460.0      # 空钩收回
 const PULL_BASE := 300.0       # 抓着重量 1 的东西收回的速度；重量 w：PULL_BASE / (1 + PULL_K·(w-1))
 const PULL_K := 0.55
@@ -221,7 +223,9 @@ var _hook := "idle"           # idle / out / grab / back
 var _tip := ORIGIN
 var _hand_a := -PI / 2.0      # 手套现在画成朝哪（追着 _hand_to() 转；不取模，转弯时不会忽左忽右）
 var _aim0 := -PI / 2.0        # 这一发出手时的角度
-var _turns: Array = []        # 每个反弹点拐了多少（带正负），和 _path[1..] 一一对应
+var _turns: Array = []        # 每个反弹点（和微调时留的点）拐了多少（带正负），和 _path[1..] 一一对应
+var _steer := 0.0             # 飞出去以后按着哪边：-1 左、1 右
+var _bend := 0.0              # 微调拐了、还没记进 _turns 的
 var _talk := {}
 var _chat := "gap"            # gap / ask / pick / said / react / peek
 var _chat_t := 0.0
@@ -368,6 +372,7 @@ func _reset_hook() -> void:
 	_tip = _start(_aim)
 	_path = [_tip]
 	_turns = []
+	_bend = 0.0
 	_len = 0.0
 	_bounces = 0
 	_held = -1
@@ -472,6 +477,10 @@ func _play_tick(dt: float) -> void:
 			turn -= 1.0
 		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
 			turn += 1.0
+		# 飞出去以后（作者 12-23：「飞出去以后按左右键，会有一个很轻微的偏移」）：只推这一发，不动下一发的瞄准
+		_steer = turn if _hook == "out" else 0.0
+		if _hook in ["out", "grab"]:
+			turn = 0.0
 		var spd := AIM_FINE if Input.is_key_pressed(KEY_SHIFT) else AIM_SPEED
 		_aim = clampf(_aim + turn * spd * dt, AIM_MIN, AIM_MAX)
 		if _hook == "idle":
@@ -643,6 +652,17 @@ func _grab(hit: int) -> void:
 		_sfx("pickup")
 
 
+## 往按着的那一边轻轻拐：向上飞、向下飞都是「按右就往右」；已经横着飞了就推不动
+func _steer_by(s: float) -> void:
+	var a := _steer * STEER * s * clampf(-_dir.y * 3.0, -1.0, 1.0)
+	_dir = _dir.rotated(a)
+	_bend += a
+	if _tip.distance_to(_path[_path.size() - 1]) >= STEER_STEP:
+		_path.append(_tip)
+		_turns.append(_bend)
+		_bend = 0.0
+
+
 func _hook_tick(dt: float) -> void:
 	match _hook:
 		"out":
@@ -652,12 +672,15 @@ func _hook_tick(dt: float) -> void:
 				dist -= s
 				var r: Array = _advance(_tip, _dir, s)
 				var was := _dir
-				_tip = r[0]
 				_dir = r[1]
+				if _steer != 0.0 and not r[2]:
+					_steer_by(s)
+				_tip = r[0]
 				_len += s
 				if r[2]:
 					_path.append(_tip)
-					_turns.append(angle_difference(was.angle(), _dir.angle()))
+					_turns.append(_bend + angle_difference(was.angle(), _dir.angle()))
+					_bend = 0.0
 					_bounces += 1
 					_sfx("small_click")
 					if _bounces > MAX_BOUNCE:

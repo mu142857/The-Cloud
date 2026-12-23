@@ -103,8 +103,9 @@ func _smooth() -> void:
 	var back := 0
 	var turn := 0.0
 	var jump := 0.0
-	for k in 60:
-		_g._aim = lerpf(_g.AIM_MIN, _g.AIM_MAX, k / 59.0)
+	for k in 180:                  # 60 个角度 × 不按 / 按左 / 按右
+		_g._aim = lerpf(_g.AIM_MIN, _g.AIM_MAX, (k % 60) / 59.0)
+		_g._steer = [0.0, -1.0, 1.0][k / 60]
 		_g._reset_hook()
 		_g._hand_a = _g._aim
 		_g._charge = (k % 4) / 3.0
@@ -122,7 +123,7 @@ func _smooth() -> void:
 			last = _g._hand_a
 			turn = maxf(turn, absf(d))
 			if absf(d) > 1.5:
-				if sign_was != 0.0 and signf(d) != sign_was and _g._turns.size() < 2:
+				if sign_was != 0.0 and signf(d) != sign_was and _g._bounces < 2:
 					flips += 1
 					if flips > 1:         # 刚过弯就抓到东西：往回收时倒着转一次，是应该的
 						back += 1
@@ -131,6 +132,18 @@ func _smooth() -> void:
 			it["taken"] = false
 		for i in _g._items.size():
 			_g._items[i]["pos"] = _g.ITEMS[i]["pos"]
+	# 偏多少：往上直着打，飞 150 像素，按右和按左差多远
+	for sd in [0.0, -1.0, 1.0]:
+		for it in _g._items:
+			it["taken"] = true
+		_g._aim = -PI / 2.0
+		_g._reset_hook()
+		_g._charge = 1.0
+		_g._fire()
+		_g._steer = sd
+		while _g._hook == "out" and _g._len < 150.0:
+			_g._hook_tick(1.0 / 60.0)
+		print("STEAL_STEER %d 偏 %.1f 像素，拐 %.1f 度" % [sd, _g._tip.x - _g.WRIST.x, rad_to_deg(_g._dir.angle()) + 90.0])
 	print("STEAL_SMOOTH back=%d turn=%.0f jump=%.1f" % [back, turn, jump])
 	get_tree().quit()
 
