@@ -73,10 +73,16 @@ class Cv:
         s.l = np.zeros((h, w), int)
         s.Y, s.X = np.mgrid[0:h, 0:w].astype(float)
         s.Y -= top
+        s.warp = None                                 # 给了就先把点变一变再画：手、袖子、五官摆别的姿势用
         s.shadow = np.zeros((h, w), bool)            # 触手压着地的地方，另存一张影子
+
+    def at(s, pts):
+        """点 (x, y[, 半径]) 过一遍变形"""
+        return pts if s.warp is None else [tuple(s.warp(*q[:2])) + tuple(q[2:]) for q in pts]
 
     def poly(s, pts, smooth=True, clip=None):
         k = 6
+        pts = s.at(pts)
         p = spline(pts) if smooth else np.array(pts, float)
         im = Image.new('L', (s.w * k, s.h * k))
         ImageDraw.Draw(im).polygon([((x + .5) * k, (y + s.top + .5) * k) for x, y in p], fill=255)
@@ -84,6 +90,7 @@ class Cv:
         return m if clip is None else m & clip
 
     def ell(s, x, y, a, b, deg=0, clip=None):
+        x, y = s.at([(x, y)])[0]
         t = np.radians(deg)
         u, v = (s.X - x) * np.cos(t) + (s.Y - y) * np.sin(t), -(s.X - x) * np.sin(t) + (s.Y - y) * np.cos(t)
         m = (u / a) ** 2 + (v / b) ** 2 <= 1
@@ -110,6 +117,7 @@ class Cv:
             s.l[k] = np.clip(s.l[k] + d, 0, len(RAMPS[n]) - 1)
 
     def line(s, pts, ramp, lv, clip=None, smooth=True):
+        pts = s.at(pts)
         p = spline(pts, False, 30) if smooth else np.array(pts, float)
         m = np.zeros((s.h, s.w), bool)
         for (x0, y0), (x1, y1) in zip(p[:-1], p[1:]):
@@ -124,18 +132,20 @@ class Cv:
 
     def fold(s, pts, w, d, clip):
         """褶：两头尖中间宽的一道，把底下的颜色升 / 降 d 级。"""
-        c = spline(pts, False)
+        c = spline(s.at(pts), False)
         t = np.gradient(c, axis=0)
         t /= np.linalg.norm(t, axis=1)[:, None] + 1e-6
         nrm = np.stack([-t[:, 1], t[:, 0]], 1)
         q = np.linspace(0, 1, len(c))
         hw = (w / 2 * np.sin(np.pi * (.06 + .94 * q)) ** .8)[:, None]
+        w, s.warp = s.warp, None                      # 点已经变过了
         s.add(s.poly(np.vstack([c + nrm * hw, (c - nrm * hw)[::-1]]), False, clip), d)
+        s.warp = w
 
     def cloth(s, m, axis, folds, ramp='coat', lo=0, hi=5, cast=(2, 3), n=1, bulge=.55):
         """一片布：先按里头的身子（axis = 中线 [(x, y, 半宽)]）给一个很扁的弧面，再叠上褶子的高低，统一打一遍光。
         褶 = (点, 宽, 高)：脊线是尖的，向光一面缓、背光一面陡，布才是挂着的而不是充了气的。"""
-        a = spline(axis, False, 24)
+        a = spline(s.at(axis), False, 24)
         d2 = [np.hypot(s.X - x, s.Y - y) for x, y, _ in a]
         i = np.argmin(d2, 0)
         t = np.gradient(a[:, :2], axis=0)
@@ -143,7 +153,7 @@ class Cv:
         u = ((s.X - a[i, 0]) * -t[i, 1] + (s.Y - a[i, 1]) * t[i, 0]) / a[i, 2]
         z = np.sqrt(np.clip(1.15 - u ** 2, .02, None)) * a[i, 2] * bulge
         for P, w, h in folds:
-            q = spline(P, False, 16)
+            q = spline(s.at(P), False, 16)
             D = np.stack([np.hypot(s.X - x, s.Y - y) for x, y in q])
             j = D.argmin(0)
             k = np.linspace(0, 1, len(q))[j]
@@ -176,7 +186,7 @@ class Cv:
 
     def tube(s, pts, ramp='skin', lo=0, hi=6, cups=0, cast=(2, 3), cupstart=.2, n=1, clip=None):
         """一条变粗细的软管：点 (x, y, 半径)。cups = ±1 哪一边长吸盘。"""
-        c = spline(pts, False, 24)
+        c = spline(s.at(pts), False, 24)
         d = np.full((s.h, s.w), 9e9)
         near = np.zeros((s.h, s.w), int)
         for i, (x, y, r) in enumerate(c):
@@ -205,10 +215,10 @@ class Cv:
                 x, y, r = c[i]
                 px, py = x - t[i, 1] * cups * r * .74, y + t[i, 0] * cups * r * .74
                 a = max(1.0, r * .36)
-                k = s.ell(px, py, a, a) & m
+                k = (np.hypot(s.X - px, s.Y - py) <= a) & m
                 s.put(k, 'pale', 4)
                 if a > 1.7:
-                    s.put(s.ell(px + .3, py + .3, a * .5, a * .5) & m, 'pale', 1)
+                    s.put((np.hypot(s.X - px - .3, s.Y - py - .3) <= a * .5) & m, 'pale', 1)
                 q += max(3.2, r * .98)
         return m
 
@@ -227,7 +237,7 @@ def glove(c, palm, fingers, seams, cuff, cast=(2, 3)):
     c.tube([(x, y, 6.4) for x, y in cuff[0]], 'glove', 2, 4, cast=cast)
     m = c.poly(palm)
     for P in fingers:
-        q = spline(P, False, 20)
+        q = spline(c.at(P), False, 20)
         for x, y, r in q:
             m |= np.hypot(c.X - x, c.Y - y) <= r
     v = c.inflate(m, 80)
@@ -251,13 +261,29 @@ FACES = {
 }
 
 
-def face(c, head, f):
-    f = FACES[f]
-    EY = [(119, 89, 14.0, 11.4, -1), (156, 90, 11.8, 10.8, 1)]
+# 说话的口型：嘴的轮廓（离嘴中间多远）、舌头多低（0 = 看不见）
+TALK = {
+    'small': ([(-10, 1), (-3, 1.6), (5, .6), (12, -2.4), (8, 3), (1, 5), (-6, 3.6)], 0),
+    'mid': ([(-11, 0), (-3, .8), (5, -.4), (13, -3.6), (11, 3), (3, 8.4), (-6, 6)], 7.4),
+    'wide': ([(-13, -2), (-4, 0), (5, -1.4), (15, -6), (13, 4), (4, 12.6), (-7, 9)], 10.6),
+    'round': ([(-4, 1), (1, -.6), (6, 0), (8, 4), (5, 8.4), (0, 8.4), (-4, 5)], 7.6),
+}
+
+
+def cheeks(c, head):
     # 颧骨底下凹进去一块，鼻梁两侧，法令纹：成年人的脸
     for P, d in (([(98, 98), (106, 104), (116, 112), (124, 121), (112, 120), (102, 111)], -1), ([(172, 100), (166, 106), (160, 113), (155, 121), (164, 118), (172, 108)], -1),
                  ([(136, 88), (139, 84), (142, 88), (141, 99), (136, 99)], -1)):
         c.add(c.poly(P) & head, d)
+
+
+EYES = [(119, 89, 14.0, 11.4, -1), (156, 90, 11.8, 10.8, 1)]
+
+
+def face(c, head, f):
+    f = FACES[f]
+    EY = EYES
+    cheeks(c, head)
     c.put(c.ell(EY[1][0], EY[1][1], EY[1][2] + 2.4, EY[1][3] + 2) & ~head, 'skin', 1)      # 远处那只眼鼓出脸外，外头还包着一圈眼皮
     head = c.r >= 0
     for x, y, a, b, sgn in EY:                                   # 眉骨和眼袋
@@ -298,9 +324,23 @@ def face(c, head, f):
         if f.get('tear'):
             c.put(c.ell(x + sgn * 3, y + b - 1.4, 4, 2) & ball, 'steel', 3)
             c.put(c.ell(x + sgn * 3 - 1, y + b - 1.8, 1.6, .9) & ball, 'steel', 4)
+    mouth(c, head, f['mouth'])
+
+
+def mouth(c, head, k):
+    """前三种闭嘴 / 半闭是表情自带的，后四种是说话的口型。"""
     x, y = 137, 112
-    k = f['mouth']
-    if k == 'smirk':
+    if k in TALK:
+        P, tongue = TALK[k]
+        g = c.poly([(x + u, y + v) for u, v in P])
+        c.put(g, 'ink', 0)
+        if tongue:
+            c.put(c.ell(x + 1, y + tongue, 6, 3.4) & g, 'heart', 1)
+            c.put(c.ell(x, y + tongue - .6, 3, 1.4) & g, 'heart', 2)
+        top = g & ~(ndi.shift(g.astype(int), (1, 0), order=0) > 0)
+        c.put(top, 'skin', 0)
+        c.put(c.poly([(x + 4, y - 1), (x + 9, y - 2.6), (x + 7.6, y + 4.6)], False), 'eye', 3)      # 那颗小尖牙一直在
+    elif k == 'smirk':
         for d in (0, 1):
             c.line([(x - 13 + d * 3, y + 1), (x - 6, y + 3 + d), (x + 3, y + 2.4 + d), (x + 11, y - 2 + d), (x + 16 - d, y - 6 + d)], 'skin', 0, head)
         c.line([(x - 5, y + 7), (x + 1, y + 7.4), (x + 6, y + 6)], 'skin', 1)
@@ -340,7 +380,7 @@ def levels(v, lo, hi, n=5):
     return ndi.median_filter(np.clip(np.round(lo + (v + .22) / 1.2 * (hi - lo)), lo, hi).astype(int), n)
 
 
-def hat(c, mat, lit, sh, q):
+def hat(c, mat, lit, sh, q, pose=hh.REST, hang=True):
     """宽檐旧礼帽，套在头上、往前压低。帽檐被打穿过一个洞，吊牌还没剪：偷来的。"""
     x, y, z = q
     c.put(mat == hh.FELT, 'hat', levels(lit, 1, 4))
@@ -354,8 +394,11 @@ def hat(c, mat, lit, sh, q):
     hole = k & ((x - 34) ** 2 + (z - 52) ** 2 < 20)
     c.put(k & ((x - 34) ** 2 + (z - 52) ** 2 < 40), 'hat', 4)    # 弹孔
     c.put(hole, 'hat', 0)
-    P = [hh.project(p, True)[:2] + (HX, HY) for p in ((47, -6, 8), (58, -8, 8), (66, -9, 8))]
+    P = [hh.project(p, True, pose)[:2] + (HX, HY) for p in ((47, -6, 8), (58, -8, 8), (66, -9, 8))]
     ex, ey = P[-1]
+    if not hang:                                                 # 说话时吊牌自己晃，另外画
+        c.line(P, 'glove', 1, None, False)
+        return ex, ey
     c.line(P + [(ex + 1, ey + 7), (ex, ey + 15)], 'glove', 1)    # 吊牌
     t = c.poly([(ex - 4, ey + 16), (ex, ey + 13), (ex + 5, ey + 15), (ex + 7, ey + 28), (ex - 2, ey + 30)], False)
     c.put(t, 'glove', 3, (1, 1))
@@ -394,31 +437,44 @@ def sunglasses(c, how):
         c.put(g & (u > -6) & (u < -4.4), 'glass', 3 if k < 0 else 2)
 
 
-def head(body, neck, expr='平时', shades=None, dx=9, dy=-12):
-    """头和帽子的立体在 hero_head.py，这里上颜色、画五官，再整个放到身子上。"""
-    mat, lit, sh, q, p, nk = skull3d(W, 170, HX, HY, 1., 1.5)
-    c = Cv(W, 170)
-    m = mat == hh.SKIN
+def skin(c, m, lit, p):
     c.put(m, 'skin', levels(lit, 1, 5))
     for x, y, z, r in SPOTS:
         d = np.sqrt((p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2)
         c.add(m & (d < r + 1), -1)
         if r > 4:
             c.add(m & (d < r - 2), 1)
-    face(c, m, expr)
+
+
+def scar(c, m):
     c.line([(105, 104), (110, 110), (116, 114)], 'skin', 0, m)   # 左脸一道旧疤，缝过
     for x, y in ((106, 106), (110, 110), (114, 113)):
         c.line([(x - 1, y + 2), (x + 2, y - 2)], 'skin', 0, m, False)
+
+
+def shadows(c, m, lit, sh, nk, dark=False):
     # 脖子比脸退后一层：紧挨下巴的一圈最暗，往下才透出一点光
     under = nk & (ndi.shift((m & ~nk).astype(int), (9, 3), order=0) > 0)
     c.l[nk] = np.where(under, 0, np.clip(levels(lit, 1, 4) - 1, 1, 2))[nk]
     # 帽檐投下来的影子是照着光算出来的，硬边
-    k = m & ~nk & (sh | ((c.Y < 92) & (c.X > 100) if FACES[expr].get('dark') else False))
+    k = m & ~nk & (sh | ((c.Y < 92) & (c.X > 100) if dark else False))
     s = k & (c.r == NAMES.index('skin')) & (c.l > 0)
     c.l[s] = np.maximum(1, c.l[s] - 2)
     on = c.r >= 0
     edge = on & ~(ndi.shift(on.astype(int), (-1, -1), order=0) > 0) & (c.X > 150) & (c.Y > 78) & (c.r == NAMES.index('skin'))
     c.put(edge, 'petal', 0)
+    return k
+
+
+def head(body, neck, expr='平时', shades=None, dx=9, dy=-12):
+    """头和帽子的立体在 hero_head.py，这里上颜色、画五官，再整个放到身子上。"""
+    mat, lit, sh, q, p, nk = skull3d(W, 170, HX, HY, 1., 1.5)
+    c = Cv(W, 170)
+    m = mat == hh.SKIN
+    skin(c, m, lit, p)
+    face(c, m, expr)
+    scar(c, m)
+    k = shadows(c, m, lit, sh, nk, FACES[expr].get('dark'))
     c.add(k & (c.r == NAMES.index('eye')) & (c.l < 3), -1)
     if shades:
         sunglasses(c, shades)
@@ -539,15 +595,35 @@ def paper(c):
 
 def body(expr='平时', shades=None):
     c = Cv(top=TOP)
-    # 背后藏刀的那条
+    knife_arm(c)
+    ins = lining(c)
+    for q in LEGS:
+        leg(c, *q)
+    torso(c, ins)
+    left_sleeve(c)
+    left_hand(c)
+    right_sleeve(c)
+    right_hand(c)
+    collar_back(c)
+    head(c, collar_hole(c), expr, shades)
+    collar_front(c)
+    return c
+
+
+def knife_arm(c):
+    """背后藏刀的那条"""
     c.tube([(172, 218, 11), (214, 222, 10), (243, 202, 8.6), (252, 172, 7.2), (247, 142, 5.8), (250, 122, 4.8)], hi=4, cups=1, cupstart=.35)
     knife(c, 252, 106, 8)
     c.tube([(249, 130, 5), (258, 122, 4.4), (260, 111, 3.8), (253, 106, 3.4), (246, 111, 2.8), (249, 117, 2.2)], hi=5, cast=(1, 2))
-    # 大衣里子
+
+
+def lining(c):
     ins = c.poly([(86, 226), (118, 190), (150, 190), (184, 226), (188, 249), (134, 251), (80, 249)], False)
-    c.put(ins, 'line', 0)
-    for q in LEGS:
-        leg(c, *q)
+    return c.put(ins, 'line', 0)
+
+
+def torso(c, ins):
+    """没有胳膊和领子的大衣"""
     m = coat(c)
     # 下摆开口：两片往外翻，露里子
     for side, P in ((-1, [(130, 178), (127, 205), (118, 249), (126, 251), (134, 236), (134, 200)]), (1, [(133, 178), (137, 205), (150, 249), (142, 251), (135, 236), (133, 200)])):
@@ -588,7 +664,10 @@ def body(expr='平时', shades=None):
     P = spline([(94, 207), (98, 220), (105, 222), (110, 212), (111, 186)], False, 9)
     for i, (x, y) in enumerate(P):
         c.put((np.abs(c.X - round(x)) + np.abs(c.Y - round(y)) < .5), 'brass', 4 if i % 3 == 0 else 2)
-    # 袖子：两片布，肘弯里挤褶，袖口一条平的襻带
+
+
+def left_sleeve(c):
+    """袖子：两片布，肘弯里挤褶，袖口一条平的襻带"""
     a = c.poly([(93, 125), (101, 130), (103, 146), (96, 160), (91, 178), (83, 204), (60, 202), (62, 184), (69, 164), (77, 146), (84, 131)], False)
     c.cloth(a, [(95, 124, 12), (86, 152, 13), (77, 178, 12), (70, 208, 12)], [
         ([(98, 153), (88, 158), (72, 160)], 5, 4), ([(95, 163), (84, 168), (69, 168)], 5, 4), ([(94, 168), (84, 178), (66, 180)], 5, 3.5),
@@ -597,31 +676,47 @@ def body(expr='平时', shades=None):
     c.put(k, 'coat', np.where(c.X < 72, 4, 3), (0, 1))
     c.line([(60, 202), (83, 204)], 'coat', 1, a, False)
     c.put(c.ell(79, 197, 1.2, 1.2), 'brass', 3)
-    # 垂着的手
+
+
+def left_hand(c):
     glove(c, [(65, 207), (77, 207), (82, 216), (81, 229), (71, 233), (60, 229), (60, 216)],
           [[(64, 226, 4.4), (61.5, 233, 4.4), (62, 238, 4.4)], [(71, 228, 4.6), (70.5, 236, 4.6), (71, 241.5, 4.5)], [(78, 226, 4.4), (79.5, 233, 4.4), (80, 238, 4.3)],
            [(77, 214, 4.4), (84, 219, 4.3), (87, 226, 4.1)]],
           [[(66.4, 230), (66, 242)], [(75.4, 230), (75.6, 242)], [(81, 222), (83, 231)]], ([(72, 203), (71, 209)], [(64, 206), (71, 208), (78, 207)]))
+
+
+def right_sleeve(c, hi=4):
     a = c.poly([(173, 126), (184, 129), (192, 142), (200, 158), (206, 167), (213, 157), (232, 164), (225, 178), (214, 191), (204, 196), (195, 192), (186, 178), (177, 160), (171, 144)], False)
     c.cloth(a, [(176, 124, 12), (187, 152, 12), (201, 181, 13), (213, 176, 12), (225, 156, 11)], [
         ([(204, 170), (196, 172), (184, 168)], 5, 4), ([(205, 171), (199, 180), (190, 183)], 5, 4), ([(206, 171), (208, 182), (206, 195)], 5, 4),
-        ([(208, 168), (216, 176), (219, 185)], 4, 3), ([(178, 132), (186, 148), (190, 162)], 5, 3)], hi=4, cast=(3, 4))
+        ([(208, 168), (216, 176), (219, 185)], 4, 3), ([(178, 132), (186, 148), (190, 162)], 5, 3)], hi=hi, cast=(3, 4))
     k = c.poly([(209, 163), (229, 171), (227, 176), (206, 167)], False) & a
     c.put(k, 'coat', np.where(c.X < 218, 3, 2), (0, 1))
     c.line([(213, 157), (232, 164)], 'coat', 1, a, False)
     c.put(c.ell(212, 167, 1.2, 1.2), 'brass', 3)
-    # 递花的手：三根指头一圈圈握住花梗，拇指搭在上头
+
+
+def right_hand(c):
+    """递花的手：三根指头一圈圈握住花梗，拇指搭在上头"""
     flower(c, 214, 126)
     glove(c, [(216, 126), (229, 126), (234, 136), (232, 148), (226, 154), (216, 153), (211, 142)],
           [[(226, 131, 4.4), (218, 130, 4.4), (212, 131, 4)], [(226, 139, 4.5), (217, 138.5, 4.5), (210, 139, 4.1)], [(226, 147, 4.3), (218, 146.5, 4.3), (212, 147, 3.9)],
            [(230, 133, 4.4), (227, 124, 4.2), (221, 118, 3.7)]],
           [[(207, 135), (214, 134.6), (221, 135)], [(207, 143), (214, 142.8), (220, 143)], [(216, 126), (221, 125), (226, 130), (227, 135)]],
           ([(222, 158), (222, 152)], [(215, 155), (222, 156.4), (229, 156)]))
-    # 领子：后面一圈贴着后颈，脖子插在里头，前面两片再包过来
+
+
+def collar_back(c):
+    """领子：后面一圈贴着后颈，脖子插在里头，前面两片再包过来"""
     c.put(c.poly([(99, 124), (97, 106), (103, 102), (133, 106), (163, 101), (169, 105), (168, 124), (150, 138), (133, 146), (114, 138)], False), 'coat', 0)
     c.line([(97, 106), (103, 102), (133, 106), (163, 101), (169, 105)], 'coat', 2, None, False)
-    neck = c.poly([(101, 100), (166, 100), (165, 112), (152, 128), (133, 151), (114, 130), (102, 114)], False)
-    head(c, neck, expr, shades)
+
+
+def collar_hole(c):
+    return c.poly([(101, 100), (166, 100), (165, 112), (152, 128), (133, 151), (114, 130), (102, 114)], False)
+
+
+def collar_front(c):
     # 前襟的驳头，再压上两片尖领子：都是平的一片布，只有翻折线和边
     c.put(c.poly([(114, 132), (124, 142), (133, 151), (133, 173), (124, 161), (112, 156), (116, 149), (108, 144)], False), 'coat', 3, (1, 2))
     c.line([(108, 144), (116, 149), (112, 156), (124, 161), (133, 173)], 'coat', 1, None, False)
@@ -640,7 +735,6 @@ def body(expr='平时', shades=None):
     c.line([(169, 105), (166, 108), (162, 119), (153, 129), (144, 139)], 'coat', 4, None, False)
     c.line([(172, 122), (169, 136), (163, 146), (154, 139)], 'coat', 1, R, False)
     paper(c)
-    return c
 
 
 # ================================================================ 游戏里的小人（480×270 那一档，朝右）
