@@ -1,0 +1,202 @@
+extends RefCounted
+## 把一颗星球的许多块拼成一份 walk.json 一样的数据，给 area.gd 用。写法和规则看 docs/大地图_边走边加载.md。
+## 只搬数字，不碰图：图由 stream.gd 走近了再加载。
+## 拼完以后全是整颗星球的坐标；节点、房子、小物件的名字前面都带块名：「sand_huaishu/下街西口」。
+##
+## 一颗星球可以有几圈（块写 ring，圈的事写在 rings）：每圈自己一套坐标，拼的时候从左到右排开，中间空很远，互相看不见。
+## 圈写了 wrap = 能绕回来：最左边几块在最右头外面再摆一份（块名后面加 @e），最右边几块在最左头外面再摆一份（@w）。
+## 接缝两边因此一模一样，她走过接缝一小段以后，main.gd 把她和镜头一起挪回去一整圈，看不出来。
+## 圈和圈之间的路写在 roads，走到路口按 ↑ 往里、↓ 往外。
+
+const WELD := 12.0          # 路的端点离块边多近才会和隔壁自动接上
+const WELD_Y := 4.0         # 两头高低差最多多少
+const TWIN := 900.0         # 接缝两边各多摆多远的副本：半个镜头 + 看守追出来的 160 + 余量
+const APART := 4000.0       # 两圈之间空多远，比加载范围大得多
+
+static func read(path: String) -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+static func merge(map: Dictionary) -> Dictionary:
+	var art := str(map.get("art", "res://art/areas/"))
+	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {})}
+	var by_ring := {}
+	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": read(art + str(b.id) + "/walk.json")})
+	var from := 0.0
+	for r in by_ring:
+		var cfg: Dictionary = map.get("rings", {}).get(r, {})
+		var list: Array = by_ring[r]
+		# at 可以是负的（往左、往上加块不用动别人的数）：这里统一挪到从 (0, 0) 开始
+		var least := Vector2(INF, INF)
+		var most := -INF
+		for e in list:
+			least = least.min(Vector2(e.b.at[0], e.b.at[1]))
+			most = maxf(most, e.b.at[0] + e.w.size[0])
+		var wide := most - least.x
+		var twins := []
+		var left := 0.0                  # 左头外面的副本伸出去多远
+		if cfg.get("wrap", false):
+			for e in list:
+				if e.b.at[0] - least.x < TWIN: twins.append([e, "@e", wide])
+				if most - (e.b.at[0] + e.w.size[0]) < TWIN:
+					twins.append([e, "@w", -wide])
+					left = maxf(left, most - e.b.at[0])
+		var zero := Vector2(from + left, 0) - least
+		var ring := {"name": r, "x0": from + left, "w": wide, "wrap": bool(cfg.get("wrap", false)), "home_at": Vector2.ZERO, "rect": Rect2(from + left, 0, 0, 0)}
+		var lead := str(cfg.get("home", map.home if r == str(_ring_of(map, str(map.home))) else list[0].b.id))        # 远景的高低以哪一块的街面为准
+		out.rings.append(ring)
+		for e in list:
+			_add(out, map, art, e.b, e.w, zero, "")
+			if str(e.b.id) == lead: ring.home_at = out.blocks[-1].rect.position
+		for t in twins: _add(out, map, art, t[0].b, t[0].w, zero + Vector2(t[2], 0), t[1])
+		for b in out.blocks:
+			if b.ring == out.rings.size() - 1: ring.rect = ring.rect.merge(b.rect)
+		from = ring.rect.end.x + APART
+	_weld(out)
+	for g in map.get("bridges", []):          # 跨块的梯子 / 路，两头写全名；不写 points 就是直着连
+		for tag in ["", "@e", "@w"]:
+			var a := _find(out, str(g.a), tag)
+			var b := _find(out, str(g.b), tag)
+			if a == "" or b == "": continue
+			var q: Dictionary = g.duplicate()
+			q.a = a
+			q.b = b
+			if tag != "" or not q.has("points"): q["points"] = [out.nodes[a], out.nodes[b]]
+			q["block"] = _block_of(out, q.points[0])
+			q["uid"] = "%s~%s" % [g.a, g.b]
+			out.paths.append(q)
+	for g in map.get("roads", []):            # 两圈之间的路口：a 在近的一圈，b 在远的一圈
+		for ends in [[g.a, g.b, -1], [g.b, g.a, 1]]:
+			for tag in ["", "@e", "@w"]:
+				var n := _find(out, str(ends[0]), tag)
+				if n != "": out.gates.append({"at": n, "to": _find(out, str(ends[1]), ""), "dir": ends[2]})
+	return out
+
+static func _ring_of(map: Dictionary, id: String) -> String:
+	for b in map.blocks: if str(b.id) == id: return str(b.get("ring", ""))
+	return ""
+
+## 「块/节点」在 tag 那份副本里叫什么；焊掉了就给留下的那个名字，没有就是空
+static func _find(out: Dictionary, n: String, tag: String) -> String:
+	n = n.replace("/", tag + "/")
+	n = str(out.welds.get(n, n))
+	return n if out.nodes.has(n) else ""
+
+static func _add(out: Dictionary, map: Dictionary, art: String, b: Dictionary, w: Dictionary, zero: Vector2, tag: String) -> void:
+	var k: int = out.blocks.size()
+	var dir := art + str(b.id) + "/"
+	var o := Vector2(b.at[0], b.at[1]) + zero
+	var pre := str(b.id) + tag + "/"
+	var rect := Rect2(o, Vector2(w.size[0], w.size[1]))
+	out.size = [maxf(out.size[0], rect.end.x), maxf(out.size[1], rect.end.y)]
+	out.blocks.append({"id": str(b.id) + tag, "ring": out.rings.size() - 1, "twin": tag != "", "rect": rect, "dir": dir, "pics": str(b.get("pics", dir)), "layers": w.layers, "spawn": pre + str(w.spawn)})
+	if str(b.id) + tag == out.home:
+		out["spawn"] = pre + str(w.spawn)
+		out["wall_h"] = w.get("wall_h", 90)
+		out["layers"] = w.layers
+		out["home_dir"] = dir
+		out["home_at"] = o
+	for n in w.nodes: out.nodes[pre + n] = _at(w.nodes[n], o)
+	for i in w.paths.size():
+		var q: Dictionary = w.paths[i].duplicate()
+		q.a = pre + str(q.a)
+		q.b = pre + str(q.b)
+		q.points = q.points.map(func(v): return _at(v, o))
+		for key in ["house", "closed_in"]: if q.has(key): q[key] = pre + str(q[key])
+		q["block"] = k
+		q["uid"] = "%s#%d" % [b.id, i]          # 原件和副本是同一个号
+		out.paths.append(q)
+	for key in ["open_ends", "fold_walls"]:
+		for n in w.get(key, []): out[key].append(pre + str(n))
+	for h in w.get("houses", []):
+		var q: Dictionary = h.duplicate()
+		q["file"] = str(h.id)
+		q.id = pre + str(h.id)
+		q.at = _at(h.at, o)
+		q.rooms = h.rooms.map(func(r): return [r[0] + o.x, r[1] + o.y, r[2] + o.x, r[3] + o.y])
+		if h.has("enter"): q.enter = h.enter + o.x
+		if h.has("doors"): q.doors = h.doors.map(func(d): return _at(d, o))
+		q["block"] = k
+		out.houses.append(q)
+	if tag != "": return                        # 小物件的副本由 town.gd 自己摆（挪过地方的也要跟着有）；moves 只给自测找路用
+	for p in w.get("props", []):
+		var q: Dictionary = p.duplicate()
+		q["file"] = str(p.get("file", p.id))
+		q.id = pre + str(p.id)
+		q.at = _at(p.at, o)
+		for key in ["house", "fades"]: if p.has(key): q[key] = pre + str(p[key])
+		q["pics"] = out.blocks[k].pics
+		q["block"] = k
+		out.props.append(q)
+	for m in w.get("moves", []):
+		var q: Dictionary = m.duplicate()
+		for key in ["a", "b"]: q[key] = str(m[key]) if str(m[key]).contains("/") else pre + str(m[key])       # 落到别的块上的写全名
+		if m.has("on"): q.on = m.on.map(func(n): return pre + str(n))
+		for key in ["fx", "tx"]: if m.has(key): q[key] = m[key] + o.x
+		if m.has("span"): q.span = [m.span[0] + o.x, m.span[1] + o.x]
+		q["block"] = k
+		out.moves.append(q)
+
+static func _at(v: Array, o: Vector2) -> Array:
+	return [v[0] + o.x, v[1] + o.y]
+
+static func _block_of(out: Dictionary, p: Array) -> int:
+	for i in out.blocks.size(): if (out.blocks[i].rect as Rect2).has_point(Vector2(p[0], p[1])): return i
+	return 0
+
+## 左右相邻的两块：把离接缝近、差不多高的路头接成一个点。左边那块的名字留着，右边的改成它
+static func _weld(out: Dictionary) -> void:
+	var ends := {}                          # 块 → {"l": [节点名], "r": [节点名]}
+	for p in out.paths:
+		if p.kind in ["ladder", "lift"] or p.has("house"): continue
+		var r: Rect2 = out.blocks[p.block].rect
+		for n in [p.a, p.b]:
+			var x: float = out.nodes[n][0]
+			var side := "l" if x - r.position.x <= WELD else "r" if r.end.x - x <= WELD else ""
+			if side == "": continue
+			if not ends.has(p.block): ends[p.block] = {"l": {}, "r": {}}
+			ends[p.block][side][n] = true
+	var by_left := {}
+	for i in out.blocks.size():
+		var x := roundi(out.blocks[i].rect.position.x)
+		if not by_left.has(x): by_left[x] = []
+		by_left[x].append(i)
+	var alias := {}
+	for i in ends:
+		var ra: Rect2 = out.blocks[i].rect
+		for j in by_left.get(roundi(ra.end.x), []):
+			var rb: Rect2 = out.blocks[j].rect
+			if not ends.has(j) or rb.position.y >= ra.end.y or rb.end.y <= ra.position.y: continue
+			# 本来就是同一个点的先认（设计时说好的接头，不挪地方，不然落在接缝上），再按高低差从小到大认
+			var pairs := []
+			for a in ends[i].r:
+				for b in ends[j].l:
+					var dy := absf(out.nodes[a][1] - out.nodes[b][1])
+					if dy < WELD_Y + 0.001: pairs.append([0 if absf(out.nodes[a][0] - out.nodes[b][0]) < 1.0 else 1, dy, a, b])
+			pairs.sort_custom(func(p, q): return p[0] < q[0] or p[0] == q[0] and p[1] < q[1])
+			var used := {}
+			for q in pairs:
+				var a: String = q[2]
+				var b: String = q[3]
+				if used.has(a) or used.has(b): continue
+				used[a] = true
+				used[b] = true
+				var to := [out.nodes[a][0] if q[0] == 0 else ra.end.x, (out.nodes[a][1] + out.nodes[b][1]) / 2.0]
+				if out.blocks[i].twin and not out.blocks[j].twin:          # 留真名，不留副本的
+					out.nodes[b] = to
+					alias[a] = b
+				else:
+					out.nodes[a] = to
+					alias[b] = a
+	var moved := {}
+	for b in alias:
+		moved[alias[b]] = true
+		out.nodes.erase(b)
+	for p in out.paths:
+		for e in [["a", 0], ["b", -1]]:
+			p[e[0]] = alias.get(p[e[0]], p[e[0]])
+			if moved.has(p[e[0]]) and not p.kind in ["ladder", "lift"]: p.points[e[1]] = out.nodes[p[e[0]]]
+	for m in out.moves:
+		m.a = alias.get(m.a, m.a)
+		m.b = alias.get(m.b, m.b)
+		if m.has("on"): m.on = m.on.map(func(n): return alias.get(n, n))
+	out["welds"] = alias

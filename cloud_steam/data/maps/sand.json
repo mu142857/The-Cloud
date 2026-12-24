@@ -1,0 +1,19 @@
+{
+ "_comment": "陶瓦镇这颗星球由哪些块拼成。写法看 docs/大地图_边走边加载.md。sand_tu_* 是垫在脚下的土；sand_lan_xi / sand_lan_dong 是出镇的两头拦路的东西，那边做好以后把这一块删掉就通了",
+ "home": "sand_huaishu",
+ "blocks": [
+  {"id": "sand_huaishu", "at": [0, 0]},
+  {"id": "sand_zhenxi", "at": [-1960, 0]},
+  {"id": "sand_yaopo", "at": [1440, -270]},
+  {"id": "sand_shaichang", "at": [0, -270]},
+  {"id": "sand_tukeng", "at": [3100, 220]},
+  {"id": "sand_tu_xi", "at": [-1960, 680]},
+  {"id": "sand_tu_zhong", "at": [0, 540]},
+  {"id": "sand_tu_dong", "at": [1440, 680]},
+  {"id": "sand_lan_xi", "at": [-2060, 0]},
+  {"id": "sand_lan_dong", "at": [4040, 220]}
+ ],
+ "bridges": [
+  {"a": "sand_huaishu/晒场台阶口", "b": "sand_shaichang/晒场口", "kind": "stairs"}
+ ]
+}

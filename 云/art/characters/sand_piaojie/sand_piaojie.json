@@ -1,0 +1,24 @@
+{
+ "_comment": "tools/sand_town_folk_art.py 生成，别手改。图里朝右，100ms 一帧，一行 cols 帧。frames 里重复的帧号 = 停住。eyes：每帧眼睛的位置 [x, y]（这一帧里的像素）；null = 看不见人（闭着眼、发晕、脸正对镜头）。look：每帧头朝哪，度数，0 = 正前方、往下为正、180 = 扭头看身后。",
+ "frame": [
+  80,
+  68
+ ],
+ "sheet": "sand_piaojie.png",
+ "count": 10,
+ "cols": 10,
+ "anchor": [
+  36,
+  63
+ ],
+ "faces": "right",
+ "ms": 100,
+ "note": "漂姐：拉绳吊水，不抓人",
+ "works": "绳子在脚底往右 12 格，直通画面顶上，场景里的绳子接着往上画",
+ "anims": {
+  "idle": {"frames": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1], "loop": true, "note": "两手攥着绳子歇口气"},
+  "haul": {"frames": [2, 3, 4, 5, 6, 7, 8, 9], "loop": true, "note": "招牌动作：两手倒着往下拉绳。放整遍接得上"}
+ },
+ "eyes": [null, null, null, null, null, null, null, null, null, null],
+ "look": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}

@@ -1,0 +1,2690 @@
+{
+ "_说明": [
+  "「槐树下」晌午，1440×540。坐标都是这一块里的像素，左上角 (0,0)；在整张世界图里要加 (1960,460)。人和东西的 y 都是脚底。",
+  "size / spawn / nodes / paths / open_ends / wall_h 和 cloud_steam 的 walk.json 同一个写法，可以直接拷。其他键是给摆东西用的。",
+  "纯正面，没有侧墙。layers 里 cliff、upper、lower、main 的 speed 都是 [1,1]：下街、上街、台阶是同一个地方，必须一起动。",
+  "main 层只放脚下的土、能变的东西。房子、崖面、台阶、树、竹架的柱子都放 cliff / upper / lower，不然变身会把整栋房子当成一件东西，学不了。",
+  "rooms：走进门以后才算数的地板、梯子、东西、人；在外面走街时它们不存在。按 rooms 的 rect 把前墙淡掉。下泥窖的梯子只在拉坯铺屋里。",
+  "rooms：left / right / top / floor 是范围，door.center 是门的中间；enter = door_up 是站在门口按 ↑ 进，走出范围算出来。从泥窖爬梯子上来，直接算进了拉坯铺。",
+  "lines：能站、能爬的每一条线，start / end 是两头，room 不是 null 的只在进了那间屋以后才有。和 paths 是同一批线，多了屋里的。",
+  "jumps：靠往上跳连起来的，从 from 线上的 from_at 跳到 to 线上的 to_at，rise 是高几个像素（最高 38），gap 是横着隔多远，optional 是不一定要走的。往下都是走出边缘掉下去，或按 ↓。",
+  "props：left / top 是左上角，foot 是脚底。mimic 能不能变；inside 在不在屋里（屋里的进了屋才能变）；fade_with 不是 null 的，进那间屋时跟前墙一起淡掉。people 也有 inside 和 fade_with。",
+  "front_of（和 fade_with 一样，留着给旧的用）：这件东西（这个人）在街上，挡在哪间屋前面。进那间屋时，跟前墙一起淡掉，也不能变成它。",
+  "大台阶从中段到顶写成 platform：按 ↓ 能落到拉坯铺屋顶；从屋顶左头往上跳就回到台阶上。",
+  "exits 通往还没做的地方，先立墙。",
+  "guards：大个站在粮水铺屋里，只看得见进了屋的人（patrol.gd 现在没有这条，要新写）。数哥这会儿在晒场，不在这一块。"
+ ],
+ "size": [1440, 540],
+ "spawn": "下街西口",
+ "wall_h": 90,
+ "nodes": {
+  "下街西口": [8, 401.9],
+  "大台阶脚": [444, 400],
+  "泥场梯口": [1330, 399.8],
+  "下街东口": [1432, 399.3],
+  "大台阶中段": [581, 272],
+  "大台阶顶": [680, 180],
+  "上街西口": [8, 180],
+  "屋顶梯顶": [886, 180],
+  "晒场台阶脚": [1232, 180],
+  "上街东口": [1432, 180],
+  "晒场台阶口": [1367, 64],
+  "矮墙左": [-2, 364],
+  "矮墙右": [26, 364],
+  "缸婆檐左": [27, 336],
+  "缸婆檐右": [169, 336],
+  "缸婆脊左": [34, 306],
+  "缸婆脊右": [162, 306],
+  "横板左": [158, 312],
+  "横板右": [240, 312],
+  "面铺檐左": [219, 322],
+  "面铺檐右": [439, 322],
+  "面铺脊左": [226, 284],
+  "面铺脊右": [432, 284],
+  "树枝左": [465, 280],
+  "树枝右": [535, 280],
+  "拉坯铺顶左": [596, 272],
+  "屋顶梯脚": [886, 276],
+  "瓦匠檐左": [909, 280],
+  "瓦匠脊": [972, 240],
+  "瓦匠梯顶": [1020, 271],
+  "竹架左": [1035, 280],
+  "竹架右": [1428, 280],
+  "瓦匠梯脚": [1020, 399.0],
+  "通铺脊左": [1424, 304],
+  "通铺脊右": [1432, 304],
+  "水洞口": [8, 515.9],
+  "泥窖梯脚": [830, 506.7],
+  "泥场梯脚": [1330, 511.5],
+  "旧土洞口": [1432, 514.7]
+ },
+ "paths": [
+  {
+   "a": "下街西口",
+   "b": "大台阶脚",
+   "kind": "walk",
+   "points": [
+    [8, 401.9],
+    [440, 400.0],
+    [444, 400]
+   ]
+  },
+  {
+   "a": "大台阶脚",
+   "b": "瓦匠梯脚",
+   "kind": "walk",
+   "points": [
+    [444, 400],
+    [600, 398.0],
+    [1020, 399.0]
+   ]
+  },
+  {
+   "a": "瓦匠梯脚",
+   "b": "泥场梯口",
+   "kind": "walk",
+   "points": [
+    [1020, 399.0],
+    [1330, 399.8]
+   ]
+  },
+  {
+   "a": "泥场梯口",
+   "b": "下街东口",
+   "kind": "walk",
+   "points": [
+    [1330, 399.8],
+    [1400, 400.0],
+    [1432, 399.3]
+   ]
+  },
+  {
+   "a": "大台阶脚",
+   "b": "大台阶中段",
+   "kind": "stairs",
+   "points": [
+    [444, 400],
+    [581, 272]
+   ]
+  },
+  {
+   "a": "大台阶中段",
+   "b": "大台阶顶",
+   "kind": "platform",
+   "points": [
+    [581, 272],
+    [680, 180]
+   ]
+  },
+  {
+   "a": "上街西口",
+   "b": "大台阶顶",
+   "kind": "walk",
+   "points": [
+    [8, 180],
+    [680, 180]
+   ]
+  },
+  {
+   "a": "大台阶顶",
+   "b": "屋顶梯顶",
+   "kind": "walk",
+   "points": [
+    [680, 180],
+    [886, 180]
+   ]
+  },
+  {
+   "a": "屋顶梯顶",
+   "b": "晒场台阶脚",
+   "kind": "walk",
+   "points": [
+    [886, 180],
+    [1232, 180]
+   ]
+  },
+  {
+   "a": "晒场台阶脚",
+   "b": "上街东口",
+   "kind": "walk",
+   "points": [
+    [1232, 180],
+    [1432, 180]
+   ]
+  },
+  {
+   "a": "晒场台阶脚",
+   "b": "晒场台阶口",
+   "kind": "stairs",
+   "points": [
+    [1232, 180],
+    [1367, 64]
+   ]
+  },
+  {
+   "a": "矮墙左",
+   "b": "矮墙右",
+   "kind": "platform",
+   "points": [
+    [-2, 364],
+    [26, 364]
+   ]
+  },
+  {
+   "a": "缸婆檐左",
+   "b": "缸婆檐右",
+   "kind": "platform",
+   "points": [
+    [27, 336],
+    [169, 336]
+   ]
+  },
+  {
+   "a": "缸婆脊左",
+   "b": "缸婆脊右",
+   "kind": "platform",
+   "points": [
+    [34, 306],
+    [162, 306]
+   ]
+  },
+  {
+   "a": "横板左",
+   "b": "横板右",
+   "kind": "platform",
+   "points": [
+    [158, 312],
+    [240, 312]
+   ]
+  },
+  {
+   "a": "面铺檐左",
+   "b": "面铺檐右",
+   "kind": "platform",
+   "points": [
+    [219, 322],
+    [439, 322]
+   ]
+  },
+  {
+   "a": "面铺脊左",
+   "b": "面铺脊右",
+   "kind": "platform",
+   "points": [
+    [226, 284],
+    [432, 284]
+   ]
+  },
+  {
+   "a": "树枝左",
+   "b": "树枝右",
+   "kind": "platform",
+   "points": [
+    [465, 280],
+    [535, 280]
+   ]
+  },
+  {
+   "a": "拉坯铺顶左",
+   "b": "屋顶梯脚",
+   "kind": "platform",
+   "points": [
+    [596, 272],
+    [863, 272],
+    [886, 276]
+   ]
+  },
+  {
+   "a": "屋顶梯脚",
+   "b": "瓦匠檐左",
+   "kind": "platform",
+   "points": [
+    [886, 276],
+    [909, 280]
+   ]
+  },
+  {
+   "a": "瓦匠檐左",
+   "b": "瓦匠脊",
+   "kind": "platform",
+   "points": [
+    [909, 280],
+    [972, 240]
+   ]
+  },
+  {
+   "a": "瓦匠脊",
+   "b": "瓦匠梯顶",
+   "kind": "platform",
+   "points": [
+    [972, 240],
+    [1020, 271]
+   ]
+  },
+  {
+   "a": "瓦匠梯顶",
+   "b": "竹架左",
+   "kind": "platform",
+   "points": [
+    [1020, 271],
+    [1035, 280]
+   ]
+  },
+  {
+   "a": "竹架左",
+   "b": "竹架右",
+   "kind": "platform",
+   "points": [
+    [1035, 280],
+    [1428, 280]
+   ]
+  },
+  {
+   "a": "通铺脊左",
+   "b": "通铺脊右",
+   "kind": "platform",
+   "points": [
+    [1424, 304],
+    [1432, 304]
+   ]
+  },
+  {
+   "a": "屋顶梯顶",
+   "b": "屋顶梯脚",
+   "kind": "ladder",
+   "points": [
+    [886, 180],
+    [886, 276]
+   ]
+  },
+  {
+   "a": "瓦匠梯顶",
+   "b": "瓦匠梯脚",
+   "kind": "ladder",
+   "points": [
+    [1020, 271],
+    [1020, 399.0]
+   ]
+  },
+  {
+   "a": "水洞口",
+   "b": "泥窖梯脚",
+   "kind": "walk",
+   "points": [
+    [8, 515.9],
+    [320, 512.0],
+    [600, 506.0],
+    [830, 506.7]
+   ]
+  },
+  {
+   "a": "泥窖梯脚",
+   "b": "泥场梯脚",
+   "kind": "walk",
+   "points": [
+    [830, 506.7],
+    [1220, 508.0],
+    [1330, 511.5]
+   ]
+  },
+  {
+   "a": "泥场梯脚",
+   "b": "旧土洞口",
+   "kind": "walk",
+   "points": [
+    [1330, 511.5],
+    [1432, 514.7]
+   ]
+  },
+  {
+   "a": "泥场梯口",
+   "b": "泥场梯脚",
+   "kind": "ladder",
+   "points": [
+    [1330, 399.8],
+    [1330, 511.5]
+   ]
+  }
+ ],
+ "open_ends": [
+  "矮墙左",
+  "矮墙右",
+  "缸婆檐左",
+  "缸婆檐右",
+  "缸婆脊左",
+  "缸婆脊右",
+  "横板左",
+  "横板右",
+  "面铺檐左",
+  "面铺檐右",
+  "面铺脊左",
+  "面铺脊右",
+  "树枝左",
+  "树枝右",
+  "拉坯铺顶左",
+  "竹架右",
+  "通铺脊左"
+ ],
+ "layers": [
+  {
+   "name": "sky",
+   "speed": [0, 0],
+   "holds": "天、云"
+  },
+  {
+   "name": "plain",
+   "speed": [0.12, 1],
+   "holds": "很远的红土地",
+   "repeat": true
+  },
+  {
+   "name": "cliff",
+   "speed": [1, 1],
+   "holds": "晒场的坡、上街的台地、大台阶、晒场台阶、泥窖的洞壁"
+  },
+  {
+   "name": "upper",
+   "speed": [1, 1],
+   "holds": "上街五栋、吊水架的木台"
+  },
+  {
+   "name": "lower",
+   "speed": [1, 1],
+   "holds": "下街四栋半、槐树、竹架"
+  },
+  {
+   "name": "main",
+   "speed": [1, 1],
+   "holds": "下街的路面和土、能变的东西；人站在这一层前面"
+  },
+  {
+   "name": "front",
+   "speed": [1.25, 1],
+   "holds": "前景：下街近处的矮草、绳子、罐口，很少，不挡人"
+  }
+ ],
+ "rooms": [
+  {
+   "id": "gang",
+   "name": "缸婆家",
+   "house": "缸婆家",
+   "left": 34,
+   "right": 162,
+   "top": 336,
+   "floor": 400,
+   "enter": "door_up",
+   "rect": [
+    34,
+    336,
+    128,
+    64
+   ],
+   "door": {
+    "center": 66.0,
+    "x": 52,
+    "w": 28,
+    "h": 58,
+    "foot": 400
+   },
+   "roof": {
+    "shape": "front",
+    "h": 30,
+    "overhang": 7
+   },
+   "floors": [
+    {
+     "y": 400,
+     "x0": 38,
+     "x1": 158
+    }
+   ],
+   "ladders": [],
+   "props": [
+    "补好的缸",
+    "缸婆的桌子"
+   ],
+   "people": []
+  },
+  {
+   "id": "mian",
+   "name": "面铺",
+   "house": "面铺",
+   "left": 226,
+   "right": 432,
+   "top": 322,
+   "floor": 400,
+   "enter": "door_up",
+   "rect": [
+    226,
+    322,
+    206,
+    78
+   ],
+   "door": {
+    "center": 370.0,
+    "x": 356,
+    "w": 28,
+    "h": 58,
+    "foot": 400
+   },
+   "roof": {
+    "shape": "front",
+    "h": 38,
+    "overhang": 7
+   },
+   "floors": [
+    {
+     "y": 400,
+     "x0": 230,
+     "x1": 428
+    }
+   ],
+   "ladders": [],
+   "props": [
+    "面缸",
+    "小职员的桌子"
+   ],
+   "people": [
+    "蒸姨",
+    "小职员"
+   ]
+  },
+  {
+   "id": "pi",
+   "name": "拉坯铺",
+   "house": "拉坯铺",
+   "left": 624,
+   "right": 860,
+   "top": 272,
+   "floor": 400,
+   "enter": "door_up",
+   "rect": [
+    624,
+    272,
+    236,
+    128
+   ],
+   "door": {
+    "center": 784.0,
+    "x": 770,
+    "w": 28,
+    "h": 58,
+    "foot": 400
+   },
+   "roof": {
+    "shape": "flat",
+    "h": 0,
+    "overhang": 3
+   },
+   "floors": [
+    {
+     "y": 400,
+     "x0": 628,
+     "x1": 856
+    },
+    {
+     "y": 336,
+     "x0": 628,
+     "x1": 856
+    }
+   ],
+   "ladders": [
+    {
+     "name": "上楼的梯子",
+     "x": 836,
+     "top": 336,
+     "bottom": 400
+    },
+    {
+     "name": "下泥窖的梯子",
+     "x": 830,
+     "top": 400,
+     "bottom": 506.7
+    }
+   ],
+   "props": [
+    "转盘",
+    "坯架",
+    "揉泥台",
+    "楼上的柜子"
+   ],
+   "people": [
+    "满姨"
+   ]
+  },
+  {
+   "id": "yan",
+   "name": "瓦匠家",
+   "house": "瓦匠家",
+   "left": 916,
+   "right": 1028,
+   "top": 276,
+   "floor": 400,
+   "enter": "door_up",
+   "rect": [
+    916,
+    276,
+    112,
+    124
+   ],
+   "door": {
+    "center": 942.0,
+    "x": 928,
+    "w": 28,
+    "h": 58,
+    "foot": 400
+   },
+   "roof": {
+    "shape": "gable",
+    "h": 36,
+    "overhang": 7
+   },
+   "floors": [
+    {
+     "y": 400,
+     "x0": 920,
+     "x1": 1024
+    },
+    {
+     "y": 336,
+     "x0": 920,
+     "x1": 1024
+    }
+   ],
+   "ladders": [
+    {
+     "name": "上楼的梯子",
+     "x": 934,
+     "top": 336,
+     "bottom": 400
+    }
+   ],
+   "props": [
+    "屋里的瓦",
+    "工具凳"
+   ],
+   "people": []
+  },
+  {
+   "id": "piao",
+   "name": "漂姐家",
+   "house": "漂姐家",
+   "left": 246,
+   "right": 396,
+   "top": 52,
+   "floor": 180,
+   "enter": "door_up",
+   "rect": [
+    246,
+    52,
+    150,
+    128
+   ],
+   "door": {
+    "center": 274.0,
+    "x": 260,
+    "w": 28,
+    "h": 58,
+    "foot": 180
+   },
+   "roof": {
+    "shape": "front",
+    "h": 34,
+    "overhang": 7
+   },
+   "floors": [
+    {
+     "y": 180,
+     "x0": 250,
+     "x1": 392
+    },
+    {
+     "y": 116,
+     "x0": 250,
+     "x1": 392
+    }
+   ],
+   "ladders": [
+    {
+     "name": "上楼的梯子",
+     "x": 382,
+     "top": 116,
+     "bottom": 180
+    }
+   ],
+   "props": [
+    "木盆",
+    "脏衣筐"
+   ],
+   "people": []
+  },
+  {
+   "id": "bank",
+   "name": "银行",
+   "house": "银行",
+   "left": 486,
+   "right": 590,
+   "top": 52,
+   "floor": 180,
+   "enter": "door_up",
+   "rect": [
+    486,
+    52,
+    104,
+    128
+   ],
+   "door": {
+    "center": 570.0,
+    "x": 556,
+    "w": 28,
+    "h": 58,
+    "foot": 180
+   },
+   "roof": {
+    "shape": "flat",
+    "h": 0,
+    "overhang": 3
+   },
+   "floors": [
+    {
+     "y": 180,
+     "x0": 490,
+     "x1": 586
+    },
+    {
+     "y": 116,
+     "x0": 490,
+     "x1": 586
+    }
+   ],
+   "ladders": [
+    {
+     "name": "上楼的梯子",
+     "x": 576,
+     "top": 116,
+     "bottom": 180
+    }
+   ],
+   "props": [
+    "柜台"
+   ],
+   "people": []
+  },
+  {
+   "id": "liang",
+   "name": "粮水铺",
+   "house": "粮水铺",
+   "left": 672,
+   "right": 830,
+   "top": 102,
+   "floor": 180,
+   "enter": "door_up",
+   "rect": [
+    672,
+    102,
+    158,
+    78
+   ],
+   "door": {
+    "center": 750.0,
+    "x": 728,
+    "w": 44,
+    "h": 58,
+    "foot": 180
+   },
+   "roof": {
+    "shape": "gable",
+    "h": 44,
+    "overhang": 7
+   },
+   "floors": [
+    {
+     "y": 180,
+     "x0": 676,
+     "x1": 826
+    }
+   ],
+   "ladders": [],
+   "props": [
+    "粮袋堆左",
+    "粮袋堆中",
+    "屋里的水缸"
+   ],
+   "people": [
+    "大个"
+   ]
+  },
+  {
+   "id": "tuo",
+   "name": "驼叔家",
+   "house": "驼叔家",
+   "left": 906,
+   "right": 992,
+   "top": 116,
+   "floor": 180,
+   "enter": "door_up",
+   "rect": [
+    906,
+    116,
+    86,
+    64
+   ],
+   "door": {
+    "center": 930.0,
+    "x": 916,
+    "w": 28,
+    "h": 58,
+    "foot": 180
+   },
+   "roof": {
+    "shape": "shed",
+    "h": 24,
+    "overhang": 7
+   },
+   "floors": [
+    {
+     "y": 180,
+     "x0": 910,
+     "x1": 988
+    }
+   ],
+   "ladders": [],
+   "props": [
+    "大背筐"
+   ],
+   "people": []
+  },
+  {
+   "id": "shu",
+   "name": "赶鸟人家",
+   "house": "赶鸟人家",
+   "left": 1080,
+   "right": 1214,
+   "top": 108,
+   "floor": 180,
+   "enter": "door_up",
+   "rect": [
+    1080,
+    108,
+    134,
+    72
+   ],
+   "door": {
+    "center": 1110.0,
+    "x": 1096,
+    "w": 28,
+    "h": 58,
+    "foot": 180
+   },
+   "roof": {
+    "shape": "front",
+    "h": 34,
+    "overhang": 7
+   },
+   "floors": [
+    {
+     "y": 180,
+     "x0": 1084,
+     "x1": 1210
+    }
+   ],
+   "ladders": [],
+   "props": [
+    "数哥的桌子"
+   ],
+   "people": []
+  }
+ ],
+ "lines": [
+  {
+   "id": "下街西口~大台阶脚",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [8, 401.9],
+   "end": [444, 400],
+   "points": [
+    [8, 401.9],
+    [440, 400.0],
+    [444, 400]
+   ],
+   "room": null
+  },
+  {
+   "id": "大台阶脚~瓦匠梯脚",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [444, 400],
+   "end": [1020, 399.0],
+   "points": [
+    [444, 400],
+    [600, 398.0],
+    [1020, 399.0]
+   ],
+   "room": null
+  },
+  {
+   "id": "瓦匠梯脚~泥场梯口",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [1020, 399.0],
+   "end": [1330, 399.8],
+   "points": [
+    [1020, 399.0],
+    [1330, 399.8]
+   ],
+   "room": null
+  },
+  {
+   "id": "泥场梯口~下街东口",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [1330, 399.8],
+   "end": [1432, 399.3],
+   "points": [
+    [1330, 399.8],
+    [1400, 400.0],
+    [1432, 399.3]
+   ],
+   "room": null
+  },
+  {
+   "id": "大台阶脚~大台阶中段",
+   "kind": "stairs",
+   "cn": "台阶",
+   "start": [444, 400],
+   "end": [581, 272],
+   "points": [
+    [444, 400],
+    [581, 272]
+   ],
+   "room": null
+  },
+  {
+   "id": "大台阶中段~大台阶顶",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [581, 272],
+   "end": [680, 180],
+   "points": [
+    [581, 272],
+    [680, 180]
+   ],
+   "room": null
+  },
+  {
+   "id": "上街西口~大台阶顶",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [8, 180],
+   "end": [680, 180],
+   "points": [
+    [8, 180],
+    [680, 180]
+   ],
+   "room": null
+  },
+  {
+   "id": "大台阶顶~屋顶梯顶",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [680, 180],
+   "end": [886, 180],
+   "points": [
+    [680, 180],
+    [886, 180]
+   ],
+   "room": null
+  },
+  {
+   "id": "屋顶梯顶~晒场台阶脚",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [886, 180],
+   "end": [1232, 180],
+   "points": [
+    [886, 180],
+    [1232, 180]
+   ],
+   "room": null
+  },
+  {
+   "id": "晒场台阶脚~上街东口",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [1232, 180],
+   "end": [1432, 180],
+   "points": [
+    [1232, 180],
+    [1432, 180]
+   ],
+   "room": null
+  },
+  {
+   "id": "晒场台阶脚~晒场台阶口",
+   "kind": "stairs",
+   "cn": "台阶",
+   "start": [1232, 180],
+   "end": [1367, 64],
+   "points": [
+    [1232, 180],
+    [1367, 64]
+   ],
+   "room": null
+  },
+  {
+   "id": "矮墙左~矮墙右",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [-2, 364],
+   "end": [26, 364],
+   "points": [
+    [-2, 364],
+    [26, 364]
+   ],
+   "room": null
+  },
+  {
+   "id": "缸婆檐左~缸婆檐右",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [27, 336],
+   "end": [169, 336],
+   "points": [
+    [27, 336],
+    [169, 336]
+   ],
+   "room": null
+  },
+  {
+   "id": "缸婆脊左~缸婆脊右",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [34, 306],
+   "end": [162, 306],
+   "points": [
+    [34, 306],
+    [162, 306]
+   ],
+   "room": null
+  },
+  {
+   "id": "横板左~横板右",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [158, 312],
+   "end": [240, 312],
+   "points": [
+    [158, 312],
+    [240, 312]
+   ],
+   "room": null
+  },
+  {
+   "id": "面铺檐左~面铺檐右",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [219, 322],
+   "end": [439, 322],
+   "points": [
+    [219, 322],
+    [439, 322]
+   ],
+   "room": null
+  },
+  {
+   "id": "面铺脊左~面铺脊右",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [226, 284],
+   "end": [432, 284],
+   "points": [
+    [226, 284],
+    [432, 284]
+   ],
+   "room": null
+  },
+  {
+   "id": "树枝左~树枝右",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [465, 280],
+   "end": [535, 280],
+   "points": [
+    [465, 280],
+    [535, 280]
+   ],
+   "room": null
+  },
+  {
+   "id": "拉坯铺顶左~屋顶梯脚",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [596, 272],
+   "end": [886, 276],
+   "points": [
+    [596, 272],
+    [863, 272],
+    [886, 276]
+   ],
+   "room": null
+  },
+  {
+   "id": "屋顶梯脚~瓦匠檐左",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [886, 276],
+   "end": [909, 280],
+   "points": [
+    [886, 276],
+    [909, 280]
+   ],
+   "room": null
+  },
+  {
+   "id": "瓦匠檐左~瓦匠脊",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [909, 280],
+   "end": [972, 240],
+   "points": [
+    [909, 280],
+    [972, 240]
+   ],
+   "room": null
+  },
+  {
+   "id": "瓦匠脊~瓦匠梯顶",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [972, 240],
+   "end": [1020, 271],
+   "points": [
+    [972, 240],
+    [1020, 271]
+   ],
+   "room": null
+  },
+  {
+   "id": "瓦匠梯顶~竹架左",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [1020, 271],
+   "end": [1035, 280],
+   "points": [
+    [1020, 271],
+    [1035, 280]
+   ],
+   "room": null
+  },
+  {
+   "id": "竹架左~竹架右",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [1035, 280],
+   "end": [1428, 280],
+   "points": [
+    [1035, 280],
+    [1428, 280]
+   ],
+   "room": null
+  },
+  {
+   "id": "通铺脊左~通铺脊右",
+   "kind": "platform",
+   "cn": "平台",
+   "start": [1424, 304],
+   "end": [1432, 304],
+   "points": [
+    [1424, 304],
+    [1432, 304]
+   ],
+   "room": null
+  },
+  {
+   "id": "屋顶梯顶~屋顶梯脚",
+   "kind": "ladder",
+   "cn": "梯子",
+   "start": [886, 180],
+   "end": [886, 276],
+   "points": [
+    [886, 180],
+    [886, 276]
+   ],
+   "room": null
+  },
+  {
+   "id": "瓦匠梯顶~瓦匠梯脚",
+   "kind": "ladder",
+   "cn": "梯子",
+   "start": [1020, 271],
+   "end": [1020, 399.0],
+   "points": [
+    [1020, 271],
+    [1020, 399.0]
+   ],
+   "room": null
+  },
+  {
+   "id": "水洞口~泥窖梯脚",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [8, 515.9],
+   "end": [830, 506.7],
+   "points": [
+    [8, 515.9],
+    [320, 512.0],
+    [600, 506.0],
+    [830, 506.7]
+   ],
+   "room": null
+  },
+  {
+   "id": "泥窖梯脚~泥场梯脚",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [830, 506.7],
+   "end": [1330, 511.5],
+   "points": [
+    [830, 506.7],
+    [1220, 508.0],
+    [1330, 511.5]
+   ],
+   "room": null
+  },
+  {
+   "id": "泥场梯脚~旧土洞口",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [1330, 511.5],
+   "end": [1432, 514.7],
+   "points": [
+    [1330, 511.5],
+    [1432, 514.7]
+   ],
+   "room": null
+  },
+  {
+   "id": "泥场梯口~泥场梯脚",
+   "kind": "ladder",
+   "cn": "梯子",
+   "start": [1330, 399.8],
+   "end": [1330, 511.5],
+   "points": [
+    [1330, 399.8],
+    [1330, 511.5]
+   ],
+   "room": null
+  },
+  {
+   "id": "缸婆家一楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [38, 400],
+   "end": [158, 400],
+   "points": [
+    [38, 400],
+    [158, 400]
+   ],
+   "room": "gang"
+  },
+  {
+   "id": "面铺一楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [230, 400],
+   "end": [428, 400],
+   "points": [
+    [230, 400],
+    [428, 400]
+   ],
+   "room": "mian"
+  },
+  {
+   "id": "拉坯铺一楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [628, 400],
+   "end": [856, 400],
+   "points": [
+    [628, 400],
+    [856, 400]
+   ],
+   "room": "pi"
+  },
+  {
+   "id": "拉坯铺二楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [628, 336],
+   "end": [856, 336],
+   "points": [
+    [628, 336],
+    [856, 336]
+   ],
+   "room": "pi"
+  },
+  {
+   "id": "拉坯铺上楼的梯子",
+   "kind": "ladder",
+   "cn": "梯子",
+   "start": [836, 336],
+   "end": [836, 400],
+   "points": [
+    [836, 336],
+    [836, 400]
+   ],
+   "room": "pi"
+  },
+  {
+   "id": "拉坯铺下泥窖的梯子",
+   "kind": "ladder",
+   "cn": "梯子",
+   "start": [830, 400],
+   "end": [830, 506.7],
+   "points": [
+    [830, 400],
+    [830, 506.7]
+   ],
+   "room": "pi"
+  },
+  {
+   "id": "瓦匠家一楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [920, 400],
+   "end": [1024, 400],
+   "points": [
+    [920, 400],
+    [1024, 400]
+   ],
+   "room": "yan"
+  },
+  {
+   "id": "瓦匠家二楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [920, 336],
+   "end": [1024, 336],
+   "points": [
+    [920, 336],
+    [1024, 336]
+   ],
+   "room": "yan"
+  },
+  {
+   "id": "瓦匠家上楼的梯子",
+   "kind": "ladder",
+   "cn": "梯子",
+   "start": [934, 336],
+   "end": [934, 400],
+   "points": [
+    [934, 336],
+    [934, 400]
+   ],
+   "room": "yan"
+  },
+  {
+   "id": "漂姐家一楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [250, 180],
+   "end": [392, 180],
+   "points": [
+    [250, 180],
+    [392, 180]
+   ],
+   "room": "piao"
+  },
+  {
+   "id": "漂姐家二楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [250, 116],
+   "end": [392, 116],
+   "points": [
+    [250, 116],
+    [392, 116]
+   ],
+   "room": "piao"
+  },
+  {
+   "id": "漂姐家上楼的梯子",
+   "kind": "ladder",
+   "cn": "梯子",
+   "start": [382, 116],
+   "end": [382, 180],
+   "points": [
+    [382, 116],
+    [382, 180]
+   ],
+   "room": "piao"
+  },
+  {
+   "id": "银行一楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [490, 180],
+   "end": [586, 180],
+   "points": [
+    [490, 180],
+    [586, 180]
+   ],
+   "room": "bank"
+  },
+  {
+   "id": "银行二楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [490, 116],
+   "end": [586, 116],
+   "points": [
+    [490, 116],
+    [586, 116]
+   ],
+   "room": "bank"
+  },
+  {
+   "id": "银行上楼的梯子",
+   "kind": "ladder",
+   "cn": "梯子",
+   "start": [576, 116],
+   "end": [576, 180],
+   "points": [
+    [576, 116],
+    [576, 180]
+   ],
+   "room": "bank"
+  },
+  {
+   "id": "粮水铺一楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [676, 180],
+   "end": [826, 180],
+   "points": [
+    [676, 180],
+    [826, 180]
+   ],
+   "room": "liang"
+  },
+  {
+   "id": "驼叔家一楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [910, 180],
+   "end": [988, 180],
+   "points": [
+    [910, 180],
+    [988, 180]
+   ],
+   "room": "tuo"
+  },
+  {
+   "id": "赶鸟人家一楼",
+   "kind": "walk",
+   "cn": "地面",
+   "start": [1084, 180],
+   "end": [1210, 180],
+   "points": [
+    [1084, 180],
+    [1210, 180]
+   ],
+   "room": "shu"
+  }
+ ],
+ "jumps": [
+  {
+   "from": "下街西口~大台阶脚",
+   "to": "矮墙左~矮墙右",
+   "from_at": [26.0, 401.8],
+   "to_at": [26.0, 364.0],
+   "rise": 37.8,
+   "gap": 0.0,
+   "optional": false
+  },
+  {
+   "from": "大台阶脚~大台阶中段",
+   "to": "树枝左~树枝右",
+   "from_at": [534.7, 315.3],
+   "to_at": [535.0, 280.0],
+   "rise": 35.3,
+   "gap": 0.3,
+   "optional": false
+  },
+  {
+   "from": "矮墙左~矮墙右",
+   "to": "缸婆檐左~缸婆檐右",
+   "from_at": [26.0, 364.0],
+   "to_at": [27.0, 336.0],
+   "rise": 28.0,
+   "gap": 1.0,
+   "optional": false
+  },
+  {
+   "from": "缸婆檐左~缸婆檐右",
+   "to": "缸婆脊左~缸婆脊右",
+   "from_at": [33.0, 336.0],
+   "to_at": [34.0, 306.0],
+   "rise": 30.0,
+   "gap": 1.0,
+   "optional": false
+  },
+  {
+   "from": "缸婆檐左~缸婆檐右",
+   "to": "横板左~横板右",
+   "from_at": [157.0, 336.0],
+   "to_at": [158.0, 312.0],
+   "rise": 24.0,
+   "gap": 1.0,
+   "optional": false
+  },
+  {
+   "from": "横板左~横板右",
+   "to": "缸婆脊左~缸婆脊右",
+   "from_at": [158.0, 312.0],
+   "to_at": [158.0, 306.0],
+   "rise": 6.0,
+   "gap": 0.0,
+   "optional": false
+  },
+  {
+   "from": "横板左~横板右",
+   "to": "面铺脊左~面铺脊右",
+   "from_at": [226.0, 312.0],
+   "to_at": [226.0, 284.0],
+   "rise": 28.0,
+   "gap": 0.0,
+   "optional": false
+  },
+  {
+   "from": "面铺檐左~面铺檐右",
+   "to": "横板左~横板右",
+   "from_at": [219.0, 322.0],
+   "to_at": [218.0, 312.0],
+   "rise": 10.0,
+   "gap": 1.0,
+   "optional": true
+  },
+  {
+   "from": "面铺檐左~面铺檐右",
+   "to": "面铺脊左~面铺脊右",
+   "from_at": [225.0, 322.0],
+   "to_at": [226.0, 284.0],
+   "rise": 38.0,
+   "gap": 1.0,
+   "optional": false
+  },
+  {
+   "from": "面铺脊左~面铺脊右",
+   "to": "树枝左~树枝右",
+   "from_at": [432.0, 284.0],
+   "to_at": [465.0, 280.0],
+   "rise": 4.0,
+   "gap": 33.0,
+   "optional": false
+  },
+  {
+   "from": "树枝左~树枝右",
+   "to": "大台阶脚~大台阶中段",
+   "from_at": [535.0, 280.0],
+   "to_at": [577.0, 275.8],
+   "rise": 4.2,
+   "gap": 42.0,
+   "optional": false
+  },
+  {
+   "from": "拉坯铺顶左~屋顶梯脚",
+   "to": "大台阶中段~大台阶顶",
+   "from_at": [596.0, 272.0],
+   "to_at": [595.1, 258.9],
+   "rise": 13.1,
+   "gap": 0.9,
+   "optional": false
+  },
+  {
+   "from": "通铺脊左~通铺脊右",
+   "to": "竹架左~竹架右",
+   "from_at": [1428.0, 304.0],
+   "to_at": [1428.0, 280.0],
+   "rise": 24.0,
+   "gap": 0.0,
+   "optional": false
+  }
+ ],
+ "props": [
+  {
+   "id": "大缸",
+   "kind": "jar",
+   "left": 107.0,
+   "top": 364,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "gang",
+   "x": 120,
+   "foot": 400,
+   "w": 26,
+   "h": 36,
+   "at": "street",
+   "carry": false,
+   "front_of": "gang"
+  },
+  {
+   "id": "小缸",
+   "kind": "jar",
+   "left": 139.0,
+   "top": 372,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "gang",
+   "x": 150,
+   "foot": 400,
+   "w": 22,
+   "h": 28,
+   "at": "street",
+   "carry": false,
+   "front_of": "gang"
+  },
+  {
+   "id": "面铺桌子",
+   "kind": "table",
+   "left": 292.0,
+   "top": 380,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "mian",
+   "x": 310,
+   "foot": 400,
+   "w": 36,
+   "h": 20,
+   "at": "street",
+   "carry": false,
+   "front_of": "mian"
+  },
+  {
+   "id": "柴垛",
+   "kind": "wood",
+   "left": 402.0,
+   "top": 374,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "mian",
+   "x": 416,
+   "foot": 400,
+   "w": 28,
+   "h": 26,
+   "at": "street",
+   "carry": false,
+   "front_of": "mian"
+  },
+  {
+   "id": "等着补的缸",
+   "kind": "jar",
+   "left": 576.0,
+   "top": 370,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 588,
+   "foot": 400,
+   "w": 24,
+   "h": 30,
+   "at": "street",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "拉坯铺门口的罐",
+   "kind": "jar",
+   "left": 606.0,
+   "top": 378,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 614,
+   "foot": 400,
+   "w": 16,
+   "h": 22,
+   "at": "street",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "晒干的大罐",
+   "kind": "jar",
+   "left": 835.0,
+   "top": 372,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "pi",
+   "x": 846,
+   "foot": 400,
+   "w": 22,
+   "h": 28,
+   "at": "street",
+   "carry": false,
+   "front_of": "pi"
+  },
+  {
+   "id": "没铺的瓦",
+   "kind": "tiles",
+   "left": 968.0,
+   "top": 374,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "yan",
+   "x": 988,
+   "foot": 400,
+   "w": 40,
+   "h": 26,
+   "at": "street",
+   "carry": true,
+   "front_of": "yan"
+  },
+  {
+   "id": "软瓦坯",
+   "kind": "tiles",
+   "left": 1050.0,
+   "top": 376,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1064,
+   "foot": 400,
+   "w": 28,
+   "h": 24,
+   "at": "street",
+   "carry": true,
+   "front_of": null
+  },
+  {
+   "id": "水桶",
+   "kind": "basket",
+   "left": 1234.0,
+   "top": 380,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1244,
+   "foot": 400,
+   "w": 20,
+   "h": 20,
+   "at": "street",
+   "carry": true,
+   "front_of": null
+  },
+  {
+   "id": "一堆泥",
+   "kind": "mud",
+   "left": 1263.0,
+   "top": 380,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1280,
+   "foot": 400,
+   "w": 34,
+   "h": 20,
+   "at": "street",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "烧好的瓦垛",
+   "kind": "tiles",
+   "left": 1358.0,
+   "top": 364,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1380,
+   "foot": 400,
+   "w": 44,
+   "h": 36,
+   "at": "street",
+   "carry": true,
+   "front_of": null
+  },
+  {
+   "id": "洗衣盆",
+   "kind": "tub",
+   "left": 343.0,
+   "top": 162,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "piao",
+   "x": 358,
+   "foot": 180,
+   "w": 30,
+   "h": 18,
+   "at": "upper",
+   "carry": false,
+   "front_of": "piao"
+  },
+  {
+   "id": "银行门口的花缸",
+   "kind": "jar",
+   "left": 596.0,
+   "top": 156,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 606,
+   "foot": 180,
+   "w": 20,
+   "h": 24,
+   "at": "upper",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "粮袋",
+   "kind": "sack",
+   "left": 679.0,
+   "top": 146,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "liang",
+   "x": 694,
+   "foot": 180,
+   "w": 30,
+   "h": 34,
+   "at": "upper",
+   "carry": false,
+   "front_of": "liang"
+  },
+  {
+   "id": "大水缸",
+   "kind": "jar",
+   "left": 797.0,
+   "top": 142,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "liang",
+   "x": 810,
+   "foot": 180,
+   "w": 26,
+   "h": 38,
+   "at": "upper",
+   "carry": false,
+   "front_of": "liang"
+  },
+  {
+   "id": "旧背筐",
+   "kind": "basket",
+   "left": 959.0,
+   "top": 154,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "tuo",
+   "x": 970,
+   "foot": 180,
+   "w": 22,
+   "h": 26,
+   "at": "upper",
+   "carry": true,
+   "front_of": "tuo"
+  },
+  {
+   "id": "小背筐",
+   "kind": "basket",
+   "left": 988.0,
+   "top": 162,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "tuo",
+   "x": 998,
+   "foot": 180,
+   "w": 20,
+   "h": 18,
+   "at": "upper",
+   "carry": true,
+   "front_of": "tuo"
+  },
+  {
+   "id": "鸽食桶",
+   "kind": "basket",
+   "left": 1192.0,
+   "top": 160,
+   "inside": false,
+   "mimic": true,
+   "fade_with": "shu",
+   "x": 1202,
+   "foot": 180,
+   "w": 20,
+   "h": 20,
+   "at": "upper",
+   "carry": false,
+   "front_of": "shu"
+  },
+  {
+   "id": "屋顶晾坯架",
+   "kind": "rack",
+   "left": 752.0,
+   "top": 238,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 782,
+   "foot": 272,
+   "w": 60,
+   "h": 34,
+   "at": "roof",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "屋顶湿罐",
+   "kind": "jar",
+   "left": 702.0,
+   "top": 246,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 712,
+   "foot": 272,
+   "w": 20,
+   "h": 26,
+   "at": "roof",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "竹架上的罐一",
+   "kind": "jar",
+   "left": 1080.0,
+   "top": 256,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1090,
+   "foot": 280,
+   "w": 20,
+   "h": 24,
+   "at": "roof",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "竹架上的罐二",
+   "kind": "jar",
+   "left": 1161.0,
+   "top": 260,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1170,
+   "foot": 280,
+   "w": 18,
+   "h": 20,
+   "at": "roof",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "竹架上的罐三",
+   "kind": "jar",
+   "left": 1244.0,
+   "top": 254,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1254,
+   "foot": 280,
+   "w": 20,
+   "h": 26,
+   "at": "roof",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "竹架上的瓦坯",
+   "kind": "tiles",
+   "left": 1326.0,
+   "top": 260,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1340,
+   "foot": 280,
+   "w": 28,
+   "h": 20,
+   "at": "roof",
+   "carry": true,
+   "front_of": null
+  },
+  {
+   "id": "横过来的瓦",
+   "kind": "tiles",
+   "left": 196.0,
+   "top": 295,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 206,
+   "foot": 312,
+   "w": 20,
+   "h": 17,
+   "at": "roof",
+   "carry": true,
+   "front_of": null
+  },
+  {
+   "id": "泥块1",
+   "kind": "clay",
+   "left": 616.5,
+   "top": 476.1,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 630,
+   "foot": 506.1,
+   "w": 27,
+   "h": 30,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "泥块2",
+   "kind": "clay",
+   "left": 658.5,
+   "top": 460.2,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 672,
+   "foot": 506.2,
+   "w": 27,
+   "h": 46,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "泥块3",
+   "kind": "clay",
+   "left": 700.5,
+   "top": 476.4,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 714,
+   "foot": 506.4,
+   "w": 27,
+   "h": 30,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "泥块4",
+   "kind": "clay",
+   "left": 742.5,
+   "top": 460.5,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 756,
+   "foot": 506.5,
+   "w": 27,
+   "h": 46,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "泥块5",
+   "kind": "clay",
+   "left": 888.5,
+   "top": 477.0,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 902,
+   "foot": 507.0,
+   "w": 27,
+   "h": 30,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "泥块6",
+   "kind": "clay",
+   "left": 930.5,
+   "top": 461.1,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 944,
+   "foot": 507.1,
+   "w": 27,
+   "h": 46,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "泥块7",
+   "kind": "clay",
+   "left": 972.5,
+   "top": 477.2,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 986,
+   "foot": 507.2,
+   "w": 27,
+   "h": 30,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "泥块8",
+   "kind": "clay",
+   "left": 1014.5,
+   "top": 461.4,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1028,
+   "foot": 507.4,
+   "w": 27,
+   "h": 46,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "泥块9",
+   "kind": "clay",
+   "left": 1056.5,
+   "top": 477.5,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1070,
+   "foot": 507.5,
+   "w": 27,
+   "h": 30,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "泥块10",
+   "kind": "clay",
+   "left": 1098.5,
+   "top": 461.7,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1112,
+   "foot": 507.7,
+   "w": 27,
+   "h": 46,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "水洞里的破罐",
+   "kind": "jar",
+   "left": 158.0,
+   "top": 487.9,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 170,
+   "foot": 513.9,
+   "w": 24,
+   "h": 26,
+   "at": "under",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "泥桶",
+   "kind": "basket",
+   "left": 1270.0,
+   "top": 489.9,
+   "inside": false,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1280,
+   "foot": 509.9,
+   "w": 20,
+   "h": 20,
+   "at": "under",
+   "carry": true,
+   "front_of": null
+  },
+  {
+   "id": "补好的缸",
+   "kind": "jar",
+   "left": 46.0,
+   "top": 370,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 56,
+   "foot": 400,
+   "w": 20,
+   "h": 30,
+   "at": "gang",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "缸婆的桌子",
+   "kind": "table",
+   "left": 75.0,
+   "top": 380,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 90,
+   "foot": 400,
+   "w": 30,
+   "h": 20,
+   "at": "gang",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "面缸",
+   "kind": "jar",
+   "left": 286.0,
+   "top": 372,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 296,
+   "foot": 400,
+   "w": 20,
+   "h": 28,
+   "at": "mian",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "小职员的桌子",
+   "kind": "table",
+   "left": 342.0,
+   "top": 380,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 356,
+   "foot": 400,
+   "w": 28,
+   "h": 20,
+   "at": "mian",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "转盘",
+   "kind": "wheel",
+   "left": 653.0,
+   "top": 370,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 666,
+   "foot": 400,
+   "w": 26,
+   "h": 30,
+   "at": "pi",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "坯架",
+   "kind": "rack",
+   "left": 726.0,
+   "top": 354,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 752,
+   "foot": 400,
+   "w": 52,
+   "h": 46,
+   "at": "pi",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "揉泥台",
+   "kind": "table",
+   "left": 786.0,
+   "top": 376,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 800,
+   "foot": 400,
+   "w": 28,
+   "h": 24,
+   "at": "pi",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "楼上的柜子",
+   "kind": "box",
+   "left": 737.0,
+   "top": 298,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 752,
+   "foot": 336,
+   "w": 30,
+   "h": 38,
+   "at": "pi",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "屋里的瓦",
+   "kind": "tiles",
+   "left": 967.0,
+   "top": 370,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 984,
+   "foot": 400,
+   "w": 34,
+   "h": 30,
+   "at": "yan",
+   "carry": true,
+   "front_of": null
+  },
+  {
+   "id": "工具凳",
+   "kind": "table",
+   "left": 940.0,
+   "top": 316,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 954,
+   "foot": 336,
+   "w": 28,
+   "h": 20,
+   "at": "yan",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "粮袋堆左",
+   "kind": "sack",
+   "left": 678.0,
+   "top": 136,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 694,
+   "foot": 180,
+   "w": 32,
+   "h": 44,
+   "at": "liang",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "粮袋堆中",
+   "kind": "sack",
+   "left": 718.0,
+   "top": 124,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 734,
+   "foot": 180,
+   "w": 32,
+   "h": 56,
+   "at": "liang",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "屋里的水缸",
+   "kind": "jar",
+   "left": 796.0,
+   "top": 136,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 810,
+   "foot": 180,
+   "w": 28,
+   "h": 44,
+   "at": "liang",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "木盆",
+   "kind": "tub",
+   "left": 256.0,
+   "top": 162,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 270,
+   "foot": 180,
+   "w": 28,
+   "h": 18,
+   "at": "piao",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "脏衣筐",
+   "kind": "basket",
+   "left": 345.0,
+   "top": 156,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 356,
+   "foot": 180,
+   "w": 22,
+   "h": 24,
+   "at": "piao",
+   "carry": true,
+   "front_of": null
+  },
+  {
+   "id": "柜台",
+   "kind": "box",
+   "left": 514.0,
+   "top": 154,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 534,
+   "foot": 180,
+   "w": 40,
+   "h": 26,
+   "at": "bank",
+   "carry": false,
+   "front_of": null
+  },
+  {
+   "id": "大背筐",
+   "kind": "basket",
+   "left": 960.0,
+   "top": 150,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 972,
+   "foot": 180,
+   "w": 24,
+   "h": 30,
+   "at": "tuo",
+   "carry": true,
+   "front_of": null
+  },
+  {
+   "id": "数哥的桌子",
+   "kind": "table",
+   "left": 1150.0,
+   "top": 160,
+   "inside": true,
+   "mimic": true,
+   "fade_with": null,
+   "x": 1164,
+   "foot": 180,
+   "w": 28,
+   "h": 20,
+   "at": "shu",
+   "carry": false,
+   "front_of": null
+  }
+ ],
+ "people": [
+  {
+   "name": "漂姐",
+   "inside": false,
+   "fade_with": null,
+   "sprite": null,
+   "pose": "bend",
+   "x": 104,
+   "foot": 180,
+   "facing": -1,
+   "at": "upper",
+   "doing": "摇吊架，把水拉上来",
+   "front_of": null
+  },
+  {
+   "name": "檐哥",
+   "inside": false,
+   "fade_with": null,
+   "sprite": null,
+   "pose": "lie",
+   "x": 358,
+   "foot": 284,
+   "facing": 1,
+   "at": "roof",
+   "doing": "在屋脊上睡觉",
+   "front_of": null
+  },
+  {
+   "name": "蒸姨",
+   "inside": true,
+   "fade_with": null,
+   "sprite": null,
+   "pose": "stand",
+   "x": 254,
+   "foot": 400,
+   "facing": 1,
+   "at": "mian",
+   "doing": "在灶前煮面",
+   "front_of": null
+  },
+  {
+   "name": "大坑",
+   "inside": false,
+   "fade_with": "mian",
+   "sprite": null,
+   "pose": "sit",
+   "x": 280,
+   "foot": 400,
+   "facing": 1,
+   "at": "street",
+   "doing": "吃面",
+   "front_of": "mian"
+  },
+  {
+   "name": "二坑",
+   "inside": false,
+   "fade_with": "mian",
+   "sprite": null,
+   "pose": "sit",
+   "x": 340,
+   "foot": 400,
+   "facing": -1,
+   "at": "street",
+   "doing": "吃面，坐在另一头",
+   "front_of": "mian"
+  },
+  {
+   "name": "小职员",
+   "inside": true,
+   "fade_with": null,
+   "sprite": null,
+   "pose": "sit",
+   "x": 378,
+   "foot": 400,
+   "facing": -1,
+   "at": "mian",
+   "doing": "吃面，漏下来的太阳照在脸上",
+   "front_of": null
+  },
+  {
+   "name": "驼叔",
+   "inside": false,
+   "fade_with": null,
+   "sprite": "sand_porter",
+   "pose": "idle",
+   "x": 464,
+   "foot": 400,
+   "facing": 1,
+   "at": "street",
+   "doing": "放下筐歇脚",
+   "front_of": null
+  },
+  {
+   "name": "缸婆",
+   "inside": false,
+   "fade_with": null,
+   "sprite": "sand_counter",
+   "pose": "count",
+   "x": 516,
+   "foot": 400,
+   "facing": -1,
+   "at": "street",
+   "doing": "在树荫里补碗",
+   "front_of": null
+  },
+  {
+   "name": "满姨",
+   "inside": true,
+   "fade_with": null,
+   "sprite": null,
+   "pose": "lie",
+   "x": 708,
+   "foot": 400,
+   "facing": 1,
+   "at": "pi",
+   "doing": "趴在长凳上睡午觉",
+   "front_of": null
+  },
+  {
+   "name": "豆子",
+   "inside": false,
+   "fade_with": null,
+   "sprite": "sand_kid",
+   "pose": "idle",
+   "x": 896,
+   "foot": 400,
+   "facing": 1,
+   "at": "street",
+   "doing": "拎着饭盒往外跑",
+   "front_of": null
+  },
+  {
+   "name": "牛",
+   "inside": false,
+   "fade_with": null,
+   "sprite": null,
+   "pose": "ox",
+   "x": 1144,
+   "foot": 400,
+   "facing": 1,
+   "at": "street",
+   "doing": "站着冲凉",
+   "front_of": null
+  },
+  {
+   "name": "墩子",
+   "inside": false,
+   "fade_with": null,
+   "sprite": null,
+   "pose": "bend",
+   "x": 1224,
+   "foot": 400,
+   "facing": -1,
+   "at": "street",
+   "doing": "给牛冲凉",
+   "front_of": null
+  },
+  {
+   "name": "大个",
+   "inside": true,
+   "fade_with": null,
+   "sprite": "sand_sentry",
+   "pose": "idle",
+   "x": 770,
+   "foot": 180,
+   "facing": -1,
+   "at": "liang",
+   "doing": "看着粮和水",
+   "front_of": null
+  }
+ ],
+ "guards": [
+  {
+   "name": "大个",
+   "who": "sand_sentry",
+   "kind": "guard",
+   "at": 770,
+   "room": "liang",
+   "facing": -1
+  }
+ ],
+ "exits": [
+  {
+   "at": "下街西口",
+   "to": "桥头",
+   "open": false
+  },
+  {
+   "at": "下街东口",
+   "to": "窑口",
+   "open": false
+  },
+  {
+   "at": "上街西口",
+   "to": "吊水架",
+   "open": false
+  },
+  {
+   "at": "上街东口",
+   "to": "上街尾",
+   "open": false
+  },
+  {
+   "at": "晒场台阶口",
+   "to": "晒场",
+   "open": false
+  },
+  {
+   "at": "通铺脊右",
+   "to": "窑棚屋顶",
+   "open": false
+  },
+  {
+   "at": "水洞口",
+   "to": "河沟",
+   "open": false
+  },
+  {
+   "at": "旧土洞口",
+   "to": "老窑",
+   "open": false
+  }
+ ],
+ "tree": {
+  "trunk": [548, 574],
+  "x": 560,
+  "foot": 400,
+  "h": 170
+ },
+ "leak": {
+  "name": "面铺顶上缺的瓦",
+  "x": 337,
+  "y": 312,
+  "w": 20,
+  "h": 12,
+  "stand": "面铺檐",
+  "effect": "堵住以后，屋里照在小职员脸上的光没了"
+ }
+}

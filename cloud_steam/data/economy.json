@@ -1,0 +1,404 @@
+{
+ "_说明": [
+  "《云》Steam 版的钱、银行、东西值多少。规则在 scripts/economy.gd，设计在 ../云/docs/经济系统.md。所有数都是初稿，待调；所有台词都是占位，等作者改。",
+  "价值照作者 12-09 定的表：物品 × 地方，1～5，不写 = 那里根本不收。玩家看不见这个数。",
+  "钱也是东西：一串陶片、一枚新钱都占包里的地方。每个人的 takes 写他收哪种钱、一份顶几点价值，没写的就是不收。",
+  "作者 12-24 定：钱是看得见的实物，不显示数字，柜台上摆着一大堆陶片换一枚新钱。show_numbers 只留给调试。",
+  "作者 12-24：钱「是一个丰富世界的细节，不是重点。重点就是陶瓦和日常生活」；砂岩星球是早期的星球，「可以简单一些」。所以它只有平常的买卖和一间换钱的铺子。",
+  "撕通知、印章、掀抽屉这些招都在最下面的 later，砂岩星球不用；平时不生效，只有自测会拿来跑。",
+  "砂岩星球的铺子照 ../云/docs/砂岩星球_设计.md 第五版，先填要先做的陶瓦镇和集市；place 是「大区 地方」。集市的人是建议，谁卖什么也是建议。别的大区等做到了再填。",
+  "todo: true 的星球还没定，只登记名字。",
+  "改完跑：tools/economy_test.sh，最后写「全部通过」才行。"
+ ],
+ "version": 1,
+ "show_numbers": false,
+ "bag": {
+  "slots": 16,
+  "stack": {"shard": 4, "stamped_shard": 4, "coin": 10, "shard_scrap": 2, "tax_bill": 5, "tax_paid": 5},
+  "_待调": "slots = 包有几格；stack = 一格叠几个，不写就是 1"
+ },
+ "want_max": 2,
+ "money": ["shard", "stamped_shard", "coin"],
+ "stamp": {
+  "tool": "stamp",
+  "ink": 4,
+  "makes": {"shard": "stamped_shard", "tax_bill": "tax_paid"}
+ },
+ "items": {
+  "shard": {
+   "name": {"zh": "一串陶片", "en": "String of Shards", "fr": "Chapelet de tessons"},
+   "desc": {"zh": "红陶片，中间打了孔，穿成一串。以前是钱。", "en": "Red clay discs, strung through the middle. They used to be money.", "fr": "Des tessons rouges enfilés sur une ficelle. C'était de l'argent, avant."},
+   "weight": 2,
+   "learn": [
+    {"flag": "know_shard_void", "zh": "很多年前就作废了。零头还是用它。", "en": "Void for years now. People still use it for small change.", "fr": "Annulé depuis des années. On s'en sert encore pour l'appoint."},
+    {"flag": "know_shard_local", "zh": "本地人之间还在用。", "en": "The locals still use it among themselves.", "fr": "Les gens d'ici s'en servent encore entre eux."}
+   ]
+  },
+  "stamped_shard": {
+   "name": {"zh": "盖过章的陶片", "en": "Stamped Shards", "fr": "Tessons tamponnés"},
+   "desc": {"zh": "盖了「有效」两个字，它就又是钱了。", "en": "It says VALID, so it is money again.", "fr": "C'est écrit VALABLE, donc c'est de nouveau de l'argent."},
+   "weight": 2
+  },
+  "coin": {
+   "name": {"zh": "一枚新钱", "en": "New Coin", "fr": "Pièce neuve"},
+   "desc": {"zh": "很轻，很亮，上面没有写是谁发的。", "en": "Light and shiny. It doesn't say who made it.", "fr": "Légère, brillante. Personne n'a signé."},
+   "weight": 1,
+   "learn": [
+    {"flag": "know_coin_tax", "zh": "税只收这个。", "en": "Taxes must be paid in these.", "fr": "Les impôts ne se paient qu'avec ça."},
+    {"flag": "know_coin_outside", "zh": "外面运来的东西，只收这个。", "en": "Anything shipped in is sold for these.", "fr": "Ce qui vient de l'extérieur ne se vend que contre ça."}
+   ]
+  },
+  "shard_scrap": {
+   "name": {"zh": "一把碎陶片", "en": "Broken Shards", "fr": "Tessons cassés"},
+   "desc": {"zh": "碎的不算钱，从来就不算。", "en": "Broken ones never counted.", "fr": "Cassés, ils n'ont jamais compté."},
+   "weight": 2
+  },
+  "notice": {
+   "name": {"zh": "作废通知", "en": "Void Notice", "fr": "Avis d'annulation"},
+   "desc": {"zh": "「本地货币即日起作废。」没有写是哪里的本地。", "en": "\"Local currency is void as of today.\" It doesn't say which locality.", "fr": "« La monnaie locale est annulée ce jour. » On ne dit pas laquelle."},
+   "weight": 1
+  },
+  "stamp": {
+   "name": {"zh": "税吏的印章", "en": "The Clerk's Stamp", "fr": "Tampon du percepteur"},
+   "desc": {"zh": "墨快干了，还能盖几下。", "en": "The ink is nearly dry. A few more presses.", "fr": "L'encre sèche. Encore quelques coups."},
+   "weight": 1
+  },
+  "tax_bill": {
+   "name": {"zh": "税单", "en": "Tax Bill", "fr": "Avis d'impôt"},
+   "desc": {"zh": "欠一枚新钱。下面一大片空着，等人盖章。", "en": "One new coin owed. The big empty space is for a stamp.", "fr": "Une pièce neuve à payer. Le grand vide attend un tampon."},
+   "weight": 1
+  },
+  "tax_paid": {
+   "name": {"zh": "盖好章的税单", "en": "Stamped Tax Bill", "fr": "Avis d'impôt tamponné"},
+   "desc": {"zh": "「已缴」。没有人缴过。", "en": "PAID. Nobody paid.", "fr": "PAYÉ. Personne n'a payé."},
+   "weight": 1,
+   "value": {"canyon": 5}
+  },
+  "clay_bowl": {
+   "name": {"zh": "陶碗", "en": "Clay Bowl", "fr": "Bol en terre"},
+   "desc": {"zh": "这里家家都有很多碗。", "en": "Every home here has plenty of bowls.", "fr": "Ici, chaque maison a beaucoup de bols."},
+   "weight": 2,
+   "value": {"canyon": 1}
+  },
+  "roof_tile": {
+   "name": {"zh": "一摞瓦", "en": "Stack of Roof Tiles", "fr": "Pile de tuiles"},
+   "desc": {"zh": "沉，结实。这里谁家房顶都是它。", "en": "Heavy and solid. Every roof here is made of them.", "fr": "Lourdes, solides. Tous les toits d'ici en sont faits."},
+   "weight": 4,
+   "value": {"canyon": 1}
+  },
+  "noodles": {
+   "name": {"zh": "一碗面", "en": "Bowl of Noodles", "fr": "Bol de nouilles"},
+   "desc": {"zh": "要趁热。", "en": "Best while it is hot.", "fr": "À manger chaud."},
+   "weight": 2
+  },
+  "jar": {
+   "name": {"zh": "陶罐", "en": "Clay Jar", "fr": "Jarre"},
+   "desc": {"zh": "装水、装盐、装菜，什么都装。", "en": "For water, salt, pickles, anything.", "fr": "Pour l'eau, le sel, les légumes, tout."},
+   "weight": 3,
+   "value": {"canyon": 2}
+  },
+  "salt": {
+   "name": {"zh": "一包盐", "en": "Packet of Salt", "fr": "Paquet de sel"},
+   "desc": {"zh": "从盐湖耙回来的。", "en": "Raked up at the salt lake.", "fr": "Ramassé au lac salé."},
+   "weight": 1,
+   "value": {"canyon": 2}
+  },
+  "greens": {
+   "name": {"zh": "一把菜", "en": "Bunch of Greens", "fr": "Botte de légumes"},
+   "desc": {"zh": "种在崖壁上，还带着凉气。", "en": "Grown on a cliff wall, still cool.", "fr": "Ils poussent sur la falaise, encore frais."},
+   "weight": 1,
+   "value": {"canyon": 2}
+  },
+  "melon_strip": {
+   "name": {"zh": "瓜干", "en": "Dried Melon", "fr": "Melon séché"},
+   "desc": {"zh": "风吹干的，很有嚼劲。", "en": "Dried by the wind. Very chewy.", "fr": "Séché par le vent. Il faut bien mâcher."},
+   "weight": 1,
+   "value": {"canyon": 1}
+  },
+  "cloth": {
+   "name": {"zh": "一块布", "en": "Piece of Cloth", "fr": "Morceau de tissu"},
+   "desc": {"zh": "染布的人手也是这个颜色。", "en": "The dyer's hands are the same colour.", "fr": "Les mains du teinturier ont la même couleur."},
+   "weight": 1,
+   "value": {"canyon": 3}
+  },
+  "candy": {
+   "name": {"zh": "一块糖", "en": "Piece of Candy", "fr": "Bonbon"},
+   "desc": {"zh": "粘牙。", "en": "It sticks to your teeth.", "fr": "Il colle aux dents."},
+   "weight": 1,
+   "value": {"canyon": 1}
+  },
+  "medicine": {
+   "name": {"zh": "一包药", "en": "Packet of Medicine", "fr": "Sachet de remèdes"},
+   "desc": {"zh": "很苦。郎中自己也怕吃。", "en": "Very bitter. Even the healer dreads it.", "fr": "Très amer. Même le guérisseur en a peur."},
+   "weight": 1,
+   "value": {"canyon": 3}
+  },
+  "ration": {
+   "name": {"zh": "一包干粮", "en": "Dry Ration", "fr": "Ration sèche"},
+   "desc": {"zh": "从很远的地方运来的。", "en": "Shipped in from very far away.", "fr": "Elle vient de très loin."},
+   "weight": 1,
+   "value": {"canyon": 4},
+   "learn": [{"flag": "know_ration_coin", "zh": "粮水铺有卖，只收新钱。", "en": "The grain store sells it, for new coins only.", "fr": "Le magasin de grain en vend, contre des pièces neuves seulement."}]
+  },
+  "clean_water": {
+   "name": {"zh": "一壶清水", "en": "Flask of Clean Water", "fr": "Gourde d'eau claire"},
+   "desc": {"zh": "凉的。", "en": "It is cool to the touch.", "fr": "Elle est fraîche."},
+   "weight": 3,
+   "value": {"canyon": 2}
+  },
+  "river_water": {
+   "name": {"zh": "一瓶河水", "en": "River Water", "fr": "Eau de la rivière"},
+   "desc": {"zh": "河边随手就能装一瓶。", "en": "By the river, anyone can fill one.", "fr": "Au bord de la rivière, il suffit de se baisser."},
+   "weight": 3,
+   "value": {"canyon": 2, "river": 2},
+   "learn": [{"flag": "know_water_under", "zh": "这里的水走在地底下，每个村都有井。", "en": "Here the water runs underground, and every village has a well.", "fr": "Ici, l'eau passe sous la terre, et chaque village a son puits."}]
+  },
+  "blue_stone": {
+   "name": {"zh": "蓝色石头", "en": "Blue Stone", "fr": "Pierre bleue"},
+   "desc": {"zh": "湿的时候会亮。", "en": "It glows when it is wet.", "fr": "Elle brille quand elle est mouillée."},
+   "weight": 1,
+   "value": {"canyon": 4, "river": 5}
+  },
+  "music_box": {
+   "name": {"zh": "音乐盒", "en": "Music Box", "fr": "Boîte à musique"},
+   "desc": {"zh": "转到一半会停一下。", "en": "It pauses halfway through.", "fr": "Elle s'arrête un peu au milieu."},
+   "weight": 3,
+   "value": {"canyon": 3, "river": 4}
+  },
+  "copper_bell": {
+   "name": {"zh": "铜铃", "en": "Copper Bell", "fr": "Clochette"},
+   "desc": {"zh": "偷的时候千万别晃。", "en": "Do not shake it while stealing.", "fr": "Ne pas secouer pendant un vol."},
+   "weight": 4,
+   "value": {"canyon": 3, "river": 2}
+  },
+  "spring": {
+   "name": {"zh": "弹簧", "en": "Spring", "fr": "Ressort"},
+   "desc": {"zh": "修东西的人看见会高兴。", "en": "Anyone who mends things would be glad of it.", "fr": "Un réparateur serait content de l'avoir."},
+   "weight": 1,
+   "value": {"canyon": 2, "river": 1}
+  },
+  "commute_card": {
+   "name": {"zh": "通勤卡", "en": "Commuter Card", "fr": "Carte de transport"},
+   "desc": {"zh": "这里没有车。", "en": "There are no trains here.", "fr": "Il n'y a pas de train ici."},
+   "weight": 1,
+   "value": {"river": 3}
+  }
+ },
+ "planets": {
+  "canyon": {
+   "name": {"zh": "砂岩星球", "en": "The Sandstone Planet", "fr": "La planète de grès"},
+   "ruler": "上层定哪种钱算钱；帝国警察住在船场，看着装船（建议）",
+   "local_money": "shard",
+   "change": "shard",
+   "fuel_to_leave": 6,
+   "free": ["shard_scrap"],
+   "bank": {
+    "name": {"zh": "银行", "en": "Bank", "fr": "Banque"},
+    "place": "陶瓦镇 银行",
+    "clerk": "zhiyuan",
+    "drawer": {"coin": 8},
+    "rates": [{"id": "gravel", "give": "shard", "n": 6, "get": "coin", "m": 1, "when": "normal"}],
+    "rate_words": {"gravel": {"zh": "按碎石收，论斤。", "en": "Accepted as gravel, by weight.", "fr": "Repris comme gravier, au poids."}}
+   },
+   "people": {
+    "zhiyuan": {
+     "kind": "official", "place": "陶瓦镇 银行",
+     "name": {"zh": "小职员", "en": "The Clerk", "fr": "Le commis"},
+     "takes": {"coin": 4}
+    },
+    "dage": {
+     "kind": "official", "place": "陶瓦镇 粮水铺",
+     "name": {"zh": "大个", "en": "Big Fellow", "fr": "Le Grand"},
+     "takes": {"coin": 4},
+     "stock": {"ration": 3},
+     "asks": {"ration": 4}
+    },
+    "zhengyi": {
+     "kind": "local", "place": "陶瓦镇 面铺",
+     "name": {"zh": "蒸姨", "en": "Auntie Steam", "fr": "Tante Vapeur"},
+     "takes": {"shard": 1, "coin": 4},
+     "purse": {"shard": 8},
+     "stock": {"noodles": 3},
+     "asks": {"noodles": 2},
+     "likes": {"greens": 1, "salt": 1}
+    },
+    "manyi": {
+     "kind": "local", "place": "陶瓦镇 拉坯铺",
+     "name": {"zh": "满姨", "en": "Auntie Man", "fr": "Tante Man"},
+     "takes": {"shard": 1, "coin": 4},
+     "purse": {"shard": 10},
+     "stock": {"clay_bowl": 2, "jar": 2},
+     "likes": {"candy": 1}
+    },
+    "gangpo": {
+     "kind": "local", "place": "陶瓦镇 缸婆家",
+     "name": {"zh": "缸婆", "en": "Granny Vat", "fr": "Mamie Jarre"},
+     "takes": {"shard": 1, "coin": 4},
+     "purse": {"shard": 6},
+     "stock": {"jar": 1},
+     "likes": {"copper_bell": 1}
+    },
+    "tangsao": {
+     "kind": "local", "place": "集市 主街",
+     "name": {"zh": "糖嫂", "en": "The Candy Seller", "fr": "La marchande de bonbons"},
+     "takes": {"shard": 1, "coin": 4},
+     "purse": {"shard": 10},
+     "stock": {"candy": 3},
+     "likes": {"music_box": 1}
+    },
+    "jar_seller": {
+     "kind": "local", "place": "集市 主街",
+     "name": {"zh": "卖罐子的", "en": "The Jar Seller", "fr": "Le marchand de jarres"},
+     "takes": {"shard": 1, "coin": 4},
+     "purse": {"shard": 10},
+     "stock": {"jar": 2, "clay_bowl": 1, "salt": 1},
+     "likes": {"melon_strip": 1}
+    },
+    "cloth_seller": {
+     "kind": "local", "place": "集市 主街",
+     "name": {"zh": "卖布的", "en": "The Cloth Seller", "fr": "Le marchand de tissu"},
+     "takes": {"shard": 1, "coin": 4},
+     "purse": {"shard": 12},
+     "stock": {"cloth": 2},
+     "likes": {"blue_stone": 1}
+    },
+    "greens_seller": {
+     "kind": "local", "place": "集市 主街",
+     "name": {"zh": "卖菜的", "en": "The Greens Seller", "fr": "Le marchand de légumes"},
+     "takes": {"shard": 1, "coin": 4},
+     "purse": {"shard": 8},
+     "stock": {"greens": 3, "melon_strip": 1},
+     "likes": {"jar": 1}
+    },
+    "healer": {
+     "kind": "local", "place": "集市 药铺",
+     "name": {"zh": "郎中", "en": "The Healer", "fr": "Le guérisseur"},
+     "takes": {"shard": 1, "coin": 4},
+     "purse": {"shard": 10},
+     "stock": {"medicine": 2},
+     "likes": {"river_water": 1}
+    },
+    "laobie": {
+     "kind": "local", "place": "集市 旧货滩",
+     "name": {"zh": "老瘪", "en": "Old Dent", "fr": "Vieux Cabossé"},
+     "takes": {"shard": 1, "coin": 4},
+     "purse": {"shard": 14},
+     "stock": {"spring": 1, "copper_bell": 1},
+     "likes": {"spring": 1, "commute_card": 1}
+    }
+   }
+  },
+  "home": {"todo": true, "name": {"zh": "母星", "en": "Homeworld", "fr": "Planète mère"}},
+  "forest": {"todo": true, "name": {"zh": "森林", "en": "The Forest", "fr": "La forêt"}},
+  "river": {"todo": true, "name": {"zh": "河岸", "en": "The Riverside", "fr": "La rive"}},
+  "cloud": {"todo": true, "name": {"zh": "云层", "en": "The Cloud Layer", "fr": "La couche de nuages"}},
+  "reed": {"todo": true, "name": {"zh": "芦苇地", "en": "The Reeds", "fr": "La roselière"}},
+  "snow": {"todo": true, "name": {"zh": "雪原", "en": "The Snowfield", "fr": "Le champ de neige"}},
+  "fungal": {"todo": true, "name": {"zh": "真菌地", "en": "The Fungal Land", "fr": "La terre des champignons"}}
+ },
+ "later": {
+  "_说明": "留给后面星球的招：撕通知（全村来换）、印章和税单、掀抽屉、私下换钱、换多了要登记姓名。planet 是一颗只给自测用的样板星球，人是占位的；哪颗星球要用哪一招，就把对应的几行抄过去。自测的 later 那一份拿它顶替 canyon 来跑，value 是样板星球上不一样的价值。",
+  "value": {"river_water": 5, "clean_water": 5},
+  "planet": {
+   "name": {"zh": "样板星球", "en": "Sample Planet", "fr": "Planète modèle"},
+   "local_money": "shard",
+   "change": "shard",
+   "fuel_to_leave": 6,
+   "free": ["shard_scrap"],
+   "bank": {
+    "clerk": "clerk",
+    "drawer": {"coin": 8},
+    "notice": true,
+    "queue": true,
+    "ask_name_at": 3,
+    "rates": [
+     {"id": "gravel", "give": "shard", "n": 6, "get": "coin", "m": 1, "when": "normal"},
+     {"id": "old_board", "give": "shard", "n": 2, "get": "coin", "m": 1, "when": "notice_gone", "trick": true},
+     {"id": "stamped", "give": "stamped_shard", "n": 1, "get": "coin", "m": 1, "when": "any", "trick": true}
+    ],
+    "rate_words": {
+     "gravel": {"zh": "按碎石收，论斤。", "en": "Accepted as gravel, by weight.", "fr": "Repris comme gravier, au poids."},
+     "old_board": {"zh": "墙上没有通知，那就照旧牌子换。", "en": "No notice on the wall. The old board applies, then.", "fr": "Pas d'avis au mur. On applique donc l'ancien tableau."},
+     "stamped": {"zh": "盖了章的，有效。", "en": "Stamped. Valid.", "fr": "Tamponné. Valable."}
+    }
+   },
+   "people": {
+    "clerk": {
+     "kind": "official",
+     "name": {"zh": "税吏", "en": "The Clerk", "fr": "Le percepteur"},
+     "takes": {"coin": 4},
+     "stock": {"ration": 3, "clean_water": 2},
+     "asks": {"ration": 4, "clean_water": 8},
+     "carries": {"stamp": 1}
+    },
+    "potter": {
+     "kind": "local",
+     "name": {"zh": "烧陶的", "en": "The Potter", "fr": "La poterie"},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 1},
+     "purse": {"shard": 10},
+     "stock": {"clay_bowl": 2, "roof_tile": 2, "tax_bill": 1},
+     "asks": {"tax_bill": 0},
+     "max": {"tax_paid": 1},
+     "likes": {"blue_stone": 1},
+     "swaps": [{"id": "private", "give": "coin", "n": 1, "get": "shard", "m": 4, "when": "normal"}]
+    },
+    "mender": {
+     "kind": "local",
+     "name": {"zh": "修东西的", "en": "The Mender", "fr": "L'atelier"},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 1},
+     "purse": {"shard": 8, "coin": 1},
+     "stock": {"spring": 1, "tax_bill": 1},
+     "asks": {"tax_bill": 0},
+     "max": {"tax_paid": 1},
+     "likes": {"spring": 1, "copper_bell": 1}
+    },
+    "elder": {
+     "kind": "local",
+     "name": {"zh": "老人家", "en": "The Old One", "fr": "L'ancêtre"},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 1},
+     "purse": {"shard": 12, "coin": 1},
+     "stock": {"tax_bill": 1},
+     "asks": {"tax_bill": 0},
+     "max": {"tax_paid": 1},
+     "likes": {"music_box": 1},
+     "swaps": [{"id": "private", "give": "coin", "n": 1, "get": "shard", "m": 4, "when": "normal"}]
+    }
+   }
+  }
+ },
+ "lines": {
+  "_说明": "对方的反应。前五个是给他看一件东西，后面是谈价和换钱。占位，等作者改。",
+  "local": {
+   "shrug": {"zh": "他看都没看。", "en": "He doesn't even look.", "fr": "Il ne regarde même pas."},
+   "frown": {"zh": "「我有。」", "en": "\"I have some.\"", "fr": "« J'en ai déjà. »"},
+   "nod": {"zh": "「可以。」", "en": "\"That'll do.\"", "fr": "« Ça ira. »"},
+   "look_twice": {"zh": "他看了两眼。", "en": "He looks twice.", "fr": "Il regarde deux fois."},
+   "eyes_lit": {"zh": "他把手擦干净了才来接。", "en": "He wipes his hands before touching it.", "fr": "Il s'essuie les mains avant de le prendre."},
+   "refused": {"zh": "「这个我不要。」", "en": "\"I don't want that.\"", "fr": "« Je n'en veux pas. »"},
+   "far": {"zh": "「你在开玩笑。」", "en": "\"You're joking.\"", "fr": "« Vous plaisantez. »"},
+   "near": {"zh": "「再添一点。」", "en": "\"A little more.\"", "fr": "« Encore un peu. »"},
+   "deal": {"zh": "「行。」", "en": "\"Done.\"", "fr": "« D'accord. »"},
+   "too_much": {"zh": "「你没当过家吧。」", "en": "\"You've never run a household, have you.\"", "fr": "« Vous n'avez jamais tenu une maison, vous. »"},
+   "broke": {"zh": "「我拿不出这么多。」", "en": "\"I can't pay that much.\"", "fr": "« Je n'ai pas de quoi payer. »"},
+   "keep_coin": {"zh": "「新钱要留着交税。」", "en": "\"The coin is for the tax.\"", "fr": "« La pièce, c'est pour l'impôt. »"}
+  },
+  "official": {
+   "shrug": {"zh": "「不在单子上。」", "en": "\"Not on the list.\"", "fr": "« Pas sur la liste. »"},
+   "refused": {"zh": "「本窗口只收新钱。」", "en": "\"This window takes new coins only.\"", "fr": "« Ce guichet n'accepte que les pièces neuves. »"},
+   "far": {"zh": "「不够。」", "en": "\"Insufficient.\"", "fr": "« Insuffisant. »"},
+   "near": {"zh": "「不够。」", "en": "\"Insufficient.\"", "fr": "« Insuffisant. »"},
+   "deal": {"zh": "「下一位。」后面没有人。", "en": "\"Next.\" There is no one behind you.", "fr": "« Suivant. » Il n'y a personne derrière."},
+   "too_much": {"zh": "「本窗口不找零。」", "en": "\"This window gives no change.\"", "fr": "« Ce guichet ne rend pas la monnaie. »"},
+   "drawer_empty": {"zh": "「没有钱了。银行没有钱了。」", "en": "\"No money. The bank has no money.\"", "fr": "« Plus d'argent. La banque n'a plus d'argent. »"},
+   "other_hat": {"zh": "「换钱找银行的人。」他现在戴的是税务的帽子。", "en": "\"For exchange, ask the bank.\" He is wearing the tax hat.", "fr": "« Pour le change, voyez la banque. » Il porte la casquette des impôts."},
+   "watching": {"zh": "他的手按在抽屉上。", "en": "His hand is on the drawer.", "fr": "Sa main est posée sur le tiroir."},
+   "ask_name": {"zh": "「换这么多，要登记。姓名？」", "en": "\"That amount must be registered. Name?\"", "fr": "« Pour cette somme, il faut s'inscrire. Nom ? »"}
+  },
+  "bag": {
+   "gift": {"zh": "这是别人送给云的，对云很重要。真的要给出去吗？", "en": "Someone gave you this. It matters. Really let it go?", "fr": "On vous l'a offert. Ça compte. S'en séparer vraiment ?"},
+   "bag_full": {"zh": "包里放不下了。", "en": "The bag is full.", "fr": "Le sac est plein."},
+   "not_enough": {"zh": "包里没有这么多。", "en": "There isn't enough in the bag.", "fr": "Il n'y en a pas assez dans le sac."},
+   "no_fuel": {"zh": "火还不够旺。", "en": "The fire is too low.", "fr": "Le feu est trop faible."}
+  }
+ }
+}

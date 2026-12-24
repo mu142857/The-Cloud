@@ -3,15 +3,30 @@ extends Node2D
 ##
 ## walk.json 是 Codex 按《场景设计原则》交的：nodes（具名点）、paths（a→b 的折线，kind = walk / stairs / platform /
 ## ladder / lift，可带 requires）、doors（at 节点 → to 区域的 entry 节点）、actions（at 节点按 Q 设 flag）、layers（视差）。
+## 门由 main.doors_of() 给：砂岩星球的在 data/world.json 的 links 里，雪原的还在 walk.json 里。
+## 另外认这几项：layers 里 repeat = true 左右循环铺；open_ends = 这些死胡同端点不立墙（平台边，走出去就跳下去）；
+## fold_walls = 折返点（两条路都在同一边），空的那一边立墙。
 ## 这里把它变成真的物理：
-## - walk / stairs → 单向地面（碰撞层 1），platform → 单向平台（碰撞层 3，可以 ↓+跳 落下去）；
+## - walk / stairs → 单向地面（碰撞层 1），platform → 单向平台（碰撞层 3，按 ↓ 落下去）；
 ## - 地面的死胡同端点立一道看不见的墙（碰撞层 2），区域左右边界也有墙；ladder / lift 不算地面，不挡；
-## - ladder / lift 变成攀爬段，交给 chen.gd 去爬；
+## - ladder / lift 变成攀爬段，交给 player.gd 去爬；
 ## - 带 requires 的路在条件满足前不生效，两头各立一道墙。
+## - 带 house 的路 / 梯子只在进了那栋房子以后才有（楼上的地板），两头的墙也是；house 梯子从房子底下往上爬总是行的（地窖）。
+## - 带 closed_in 的路反过来：人在那栋房子里的时候没有（窑顶，不然在窑里往上一跳就穿出去了）。
+## - 梯子写了 grounded = true：两头都落在地上（梯子脚在别的路中间、没有断成节点的时候写）。
+##
+## 大地图（data/maps/，一颗星球很多块）也走这里：worldmap.gd 先把各块的数拼成一份，路、梯子、碰撞全程都在；
+## 图交给 stream（走近了加载），房子、前墙、小物件交给 town。
+##
+## 躲藏变身（../云/scripts/octo_mimic.gd）要的三样在 mimic_source()：主层整张图、它左上角的世界坐标、地面高度函数。
 
+const FX := preload("res://scripts/area_fx.gd")
+const TOWN := preload("res://scripts/town.gd")
+const STREAM := preload("res://scripts/stream.gd")
 const L_FLOOR := 1
 const L_WALL := 2
 const L_PLATFORM := 4
+## walk.json 可以写 wall_h 换掉它：44 比跳起来的 49 矮，能翻过去掉出地图；砂岩星球用 90，已核对头上没有别的路。
 ## 死胡同 / 没开的路两头的墙高：比晨（40）高一点；太高会戳进楼上那层地面（废料站梯子顶就被挡过）
 const WALL_H := 44.0
 
@@ -22,11 +37,14 @@ var size_px := Vector2(480, 270)
 var layers: Array[Sprite2D] = []
 var ratios: Array[Vector2] = []
 var chen_z := 0
+var origin := Vector2.ZERO            # 镜头左上角（世界坐标），sync_parallax 每帧更新
 var ladders: Array[Dictionary] = []   # {points, top, bottom, kind, requires}
 var doors: Array[Dictionary] = []     # {at, pos, to, entry, requires, oneway}
 var actions: Array[Dictionary] = []   # {at, pos, flag}
 var floor_paths: Array[Dictionary] = []
 var rotors: Array[Sprite2D] = []
+var town: Node2D                      # 不是大地图就是 null
+var stream: Node2D                    # 同上
 var main: Node   # 用来问 flag（allowed）
 
 static func v(p) -> Vector2:
@@ -36,22 +54,55 @@ func build(area_id: String, owner_main: Node) -> void:
 	id = area_id
 	main = owner_main
 	name = area_id
-	book = JSON.parse_string(FileAccess.get_file_as_string("res://art/areas/%s/walk.json" % id))
+	book = main.read_book(id)
 	nodes = book.nodes
 	size_px = v(book.size)
+	if book.has("blocks"):
+		stream = STREAM.new()
+		add_child(stream)
+		stream.build(self)
 	_build_layers()
+	if stream:
+		town = TOWN.new()
+		add_child(town)
+		town.build(self, chen_z - int(TOWN.Z.player))
+		stream.town = town
 	_build_geometry()
+	_build_columns()
 	_build_effects()
 	refresh_gates()
+
+## 大地图里整颗星球共用一套的远景：不跟着世界一起动、又不是前景的层
+func is_backdrop(spec: Dictionary) -> bool:
+	return v(spec.speed).x < 1.0
+
+## 大地图里节点名前面有块名；只写了后半截的当成 home 那块的。接缝上焊成一个的点，两边的名字都认
+func key(n: String) -> String:
+	if stream == null or nodes.has(n): return n
+	if not n.contains("/"): n = str(book.home) + "/" + n
+	return str(book.welds.get(n, n))
 
 func _build_layers() -> void:
 	var z := 0
 	for spec in book.layers:
+		if stream and not is_backdrop(spec):          # 每块自己的层，走近了再加载
+			stream.z_of[str(spec.name)] = z
+			if str(spec.name) == "main":
+				chen_z = z + int(TOWN.Z.player)
+				z += 10
+			z += 10
+			continue
 		var spr := Sprite2D.new()
 		spr.name = str(spec.name)
-		spr.texture = load("res://art/areas/%s/%s.png" % [id, spec.name])
+		spr.texture = load("%s%s.png" % [book.home_dir if stream else "res://art/areas/%s/" % id, spec.name])
 		spr.centered = false
 		spr.z_index = z
+		if spec.get("repeat", false):       # 左右无缝的图：铺到镜头走到最右边也盖得住。大地图只铺一屏多，跟着镜头循环
+			var w := spr.texture.get_width()
+			var need := maxf(size_px.x - 480.0, 0.0) * v(spec.speed).x + 480.0 if stream == null else 480.0 + w
+			spr.region_enabled = true
+			spr.region_rect = Rect2(0, 0, w * ceilf(need / w), spr.texture.get_height())
+			spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		add_child(spr)
 		layers.append(spr)
 		ratios.append(v(spec.speed))
@@ -61,9 +112,34 @@ func _build_layers() -> void:
 		z += 10
 
 ## 镜头左上角 origin（世界坐标，已取整）变了以后，每层按自己的速度挪：和 Codex 测试场景里的公式一样。
-func sync_parallax(origin: Vector2) -> void:
+func sync_parallax(cam_origin: Vector2) -> void:
+	origin = cam_origin
+	if stream:
+		_sync_backdrop()
+		return
 	for i in layers.size():
 		layers[i].position = origin - (origin * ratios[i]).round()
+
+## 大地图的远景：以这一圈的 home 那块为准（在那一块里和单独一块时一模一样）；左右循环，上下到了图的头就停住。
+## laps = 往右绕了几圈，绕回来的那一下远景接着走，不跳
+var laps := 0
+func _sync_backdrop() -> void:
+	var ring := ring_at(origin.x + 240.0)
+	var rel: Vector2 = origin - ring.home_at + Vector2(laps * float(ring.w), 0)
+	for i in layers.size():
+		var size := layers[i].texture.get_size()
+		var at: Vector2 = (rel * ratios[i]).round()
+		at.x = fposmod(at.x, size.x) if layers[i].region_enabled else clampf(at.x, 0.0, size.x - 480.0)
+		layers[i].position = origin - Vector2(at.x, clampf(at.y, 0.0, size.y - 270.0))
+
+## 这个 x 在哪一圈：{x0 真的那一圈从哪开始, w 一圈多宽, wrap, rect 连副本一共占的框, home_at}
+func ring_at(x: float) -> Dictionary:
+	for r in book.rings: if x < r.rect.end.x + 2000.0: return r
+	return book.rings[-1]
+
+## 镜头不能出去的框
+func cam_box(x: float) -> Rect2:
+	return Rect2(Vector2.ZERO, size_px) if stream == null else ring_at(x).rect as Rect2
 
 func _static(layer: int, nm: String) -> StaticBody2D:
 	var b := StaticBody2D.new()
@@ -86,14 +162,18 @@ func _segment(body: StaticBody2D, a: Vector2, b: Vector2, one_way: bool) -> Coll
 
 func _build_geometry() -> void:
 	var walls := _static(L_WALL, "Walls")
+	var walls_of := {}                    # 大地图一块一个墙体：开关一扇门只惊动那一块
+	for k in book.get("blocks", []).size(): walls_of[k] = _static(L_WALL, "Walls_%d" % k)
+	var wall_h := float(book.get("wall_h", WALL_H))
 	# 区域左右边界
-	_segment(walls, Vector2(0, -400), Vector2(0, size_px.y + 400), false)
-	_segment(walls, Vector2(size_px.x, -400), Vector2(size_px.x, size_px.y + 400), false)
+	for box in ([Rect2(Vector2.ZERO, size_px)] if stream == null else book.rings.map(func(r): return r.rect)):
+		for x in [box.position.x, box.end.x]: _segment(walls, Vector2(x, -400), Vector2(x, size_px.y + 400), false)
 	var degree := {}
 	for p in book.paths:
 		var kind := str(p.kind)
 		var pts: Array[Vector2] = []
 		for q in p.points: pts.append(v(q))
+		var wall: StaticBody2D = walls_of.get(int(p.get("block", -1)), walls)
 		var req := str(p.get("requires", ""))
 		if kind in ["ladder", "lift"]:
 			var top := pts[0]
@@ -101,7 +181,7 @@ func _build_geometry() -> void:
 			for q in pts:
 				if q.y < top.y: top = q
 				if q.y > bottom.y: bottom = q
-			ladders.append({"points": pts, "top": top, "bottom": bottom, "kind": kind, "requires": req, "a": str(p.a), "b": str(p.b)})
+			ladders.append({"points": pts, "top": top, "bottom": bottom, "kind": kind, "requires": req, "a": str(p.a), "b": str(p.b), "house": str(p.get("house", "")), "grounded": bool(p.get("grounded", false))})
 			continue
 		degree[str(p.a)] = int(degree.get(str(p.a), 0)) + 1
 		degree[str(p.b)] = int(degree.get(str(p.b), 0)) + 1
@@ -113,7 +193,7 @@ func _build_geometry() -> void:
 		for i in pts.size() - 1:
 			made.append(_segment(body, pts[i], pts[i + 1], true))
 		var info := {"a": str(p.a), "b": str(p.b), "kind": kind, "points": pts, "requires": req,
-			"shapes": made, "gate_walls": [] as Array[CollisionShape2D], "branch_off": false}
+			"shapes": made, "gate_walls": [] as Array[CollisionShape2D], "branch_off": false, "house": str(p.get("house", "")), "closed_in": str(p.get("closed_in", "")), "uid": str(p.get("uid", "")), "block": int(p.get("block", -1)), "wall": wall}
 		if not req.is_empty():
 			# 没开的路：两头往路里缩进 6 像素各立一道墙（不压在节点上，免得把站在节点上的晨挤下去）
 			for end_i in [0, pts.size() - 1]:
@@ -122,32 +202,72 @@ func _build_geometry() -> void:
 				var inward := signf(nxt.x - end.x)
 				if inward == 0.0: inward = 1.0
 				var wx := end.x + inward * 6.0
-				info.gate_walls.append(_segment(walls, Vector2(wx, end.y - WALL_H), Vector2(wx, end.y + 4), false))
+				info.gate_walls.append(_segment(wall, Vector2(wx, end.y - wall_h), Vector2(wx, end.y + 4), false))
+		for h in [info.house, info.closed_in]: if h != "": _by_house.get_or_add(h, []).append(idx)
+		if info.uid != "": _by_uid.get_or_add(info.uid, []).append(idx)
 		floor_paths.append(info)
 	# 地面的死胡同：只有一条地面路连到这个点，就在节点外侧 6 像素立墙（梯子从这里往下也一样：按 ↓ 爬，不会走空掉下去）
 	for fp in floor_paths:
 		var pts: Array = fp.points
 		for end_i in [0, pts.size() - 1]:
 			var key: String = fp.a if end_i == 0 else fp.b
-			if int(degree.get(key, 0)) != 1: continue
+			var fold: bool = key in book.get("fold_walls", [])
+			if (int(degree.get(key, 0)) != 1 and not fold) or key in book.get("open_ends", []): continue
 			var end: Vector2 = pts[end_i]
 			var prev: Vector2 = pts[1] if end_i == 0 else pts[pts.size() - 2]
 			var out := signf(end.x - prev.x)
 			if out == 0.0: continue
 			var wx := end.x + out * 6.0
-			_segment(walls, Vector2(wx, end.y - WALL_H), Vector2(wx, end.y + 4), false)
+			if fp.house != "":              # 楼上的地板：墙只到楼顶那么高，出了屋就没有
+				fp.shapes.append(_segment(fp.wall, Vector2(wx, end.y - 56), Vector2(wx, end.y + 4), false))
+				continue
+			_segment(fp.wall, Vector2(wx, end.y - wall_h), Vector2(wx, end.y + 4), false)
 	# 梯子两头有没有地面：没有地面的一头（比如梯子顶上就是一扇门）晨就挂在梯子上，不松手掉下去
 	for l in ladders:
 		for end in ["a", "b"]:
 			var p: Vector2 = v(nodes[l[end]])
 			var key := "top_floor" if absf(p.y - (l.top as Vector2).y) < absf(p.y - (l.bottom as Vector2).y) else "bottom_floor"
-			l[key] = int(degree.get(l[end], 0)) > 0
+			l[key] = int(degree.get(l[end], 0)) > 0 or l.grounded
+	for l in ladders:
+		var xs: Array = l.points.map(func(q): return q.x)
+		_file(_ladders_at, l, xs.min() - 8.0, xs.max() + 8.0)
 	_find_forks()
-	for d in book.get("doors", []):
+	_find_crossings()
+	for d in main.doors_of(id):
 		doors.append({"at": str(d.at), "pos": v(nodes[str(d.at)]), "to": str(d.to), "entry": str(d.entry),
 			"requires": str(d.get("requires", "")), "oneway": bool(d.get("oneway", false))})
+	for g in book.get("gates", []):
+		gates.append({"pos": v(nodes[g.at]), "to": v(nodes[g.to]), "dir": int(g.dir), "at": g.at, "goal": g.to})
 	for a in book.get("actions", []):
 		actions.append({"at": str(a.at), "pos": v(nodes[str(a.at)]), "flag": str(a.flag)})
+
+# 大地图有几百个岔口、梯子，每帧只看脚边的：按 x 每 128 像素一格存着
+var _forks_at := {}
+var _ladders_at := {}
+var _by_house := {}                  # 房子 → 屋里的楼板、进了屋就没有的路（closed_in）的编号
+var _by_uid := {}                    # 同一条路的原件和副本
+var gates: Array[Dictionary] = []    # 两圈之间的路口：{pos, to, dir -1 往里 / 1 往外, at, goal}
+
+## 站在哪个路口，没有返回空
+func gate_near(feet: Vector2) -> Dictionary:
+	for g in gates: if absf(g.pos.x - feet.x) <= 12.0 and absf(g.pos.y - feet.y) < 6.0: return g
+	return {}
+
+## 挪过去 dx（一整圈）以后，脚下这条路是哪一条
+func twin_path(idx: int, dx: float) -> int:
+	if idx < 0: return -1
+	var x: float = floor_paths[idx].points[0].x + dx
+	for i in _by_uid.get(floor_paths[idx].uid, []): if absf(floor_paths[i].points[0].x - x) < 1.0: return i
+	return -1
+
+func near_fork() -> bool:
+	return not _hot.is_empty()
+
+func _file(into: Dictionary, what: Dictionary, x0: float, x1: float) -> void:
+	for c in range(floori(x0 / 128.0), floori(x1 / 128.0) + 1): into.get_or_add(c, []).append(what)
+
+func _near(from: Dictionary, x: float) -> Array:
+	return from.get(floori(x / 128.0), [])
 
 # ---------------------------------------------------------------- 分岔口
 ## Codex 的路是「节点 + 折线」的图，同一个节点可能往同一边分出两条路（一条往上、一条往下）。
@@ -170,11 +290,100 @@ func _find_forks() -> void:
 			var g := "%s|%d" % [key, int(signf(dx))]
 			if not groups.has(g): groups[g] = {"node": key, "pos": end, "dir": int(signf(dx)), "paths": [], "slopes": []}
 			groups[g].paths.append(i)
-			groups[g].slopes.append((nxt.y - end.y) / absf(dx))
+			groups[g].slopes.append(_lean(pts, end_i))
 	for g in groups.values():
 		if g.paths.size() >= 2:
 			g["choice"] = -1
+			g["i"] = forks.size()
 			forks.append(g)
+			_file(_forks_at, g, g.pos.x - 49.0, g.pos.x + 49.0)
+
+# ---- 交叉：一条平台和一条路在半中间打叉（街尾的台阶穿过窑棚的顶），没有共同的节点。
+## 脚下是哪条就沿着哪条走，另一条暂时不挡；想换就跳一下，站在上面那条的按 ↓ 也行
+var _crossings := {}                       # 路 → [[交叉处的 x, 另一条]]
+var _passing := {}                         # 现在让开的那几条
+
+func _find_crossings() -> void:
+	for i in floor_paths.size():
+		var p: Dictionary = floor_paths[i]
+		if p.kind != "platform": continue
+		for j in floor_paths.size():
+			var q: Dictionary = floor_paths[j]
+			if q.kind == "platform" or p.a in [q.a, q.b] or p.b in [q.a, q.b] or p.house != "" or q.house != "": continue
+			for m in p.points.size() - 1:
+				for n in q.points.size() - 1:
+					var x: Variant = Geometry2D.segment_intersects_segment(p.points[m], p.points[m + 1], q.points[n], q.points[n + 1])
+					if x == null: continue
+					_crossings.get_or_add(i, []).append([x.x, j])
+					_crossings.get_or_add(j, []).append([x.x, i])
+
+## player.gd 每个物理帧叫一次：stood = 脚下那条（在空中是 -1）
+func pass_crossings(pos: Vector2, stood: int) -> void:
+	var now := {}
+	for c in _crossings.get(stood, []): if absf(c[0] - pos.x) < 60.0: now[c[1]] = true
+	if now == _passing: return
+	var changed := _passing.keys() + now.keys()
+	_passing = now
+	_apply_shapes(changed)
+
+## 交叉处离得很近、在脚下面一点点的另一条（离得远的走平常的「落下去」）。没有返回 -1
+func lower_crossing(feet: Vector2, stood: int) -> int:
+	for c in _crossings.get(stood, []):
+		var dy: float = path_y(c[1], feet.x, -INF) - feet.y
+		if absf(c[0] - feet.x) < 60.0 and dy > 0.0 and dy <= 14.0: return c[1]
+	return -1
+
+## 从这一头往外走 40 像素，平均每像素往下多少。只看第一小段会看错：桥头和下河沟的坡头几像素一样平
+static func _lean(pts: Array, end_i: int) -> float:
+	var at: Vector2 = pts[end_i]
+	var from := at
+	var step := 1 if end_i == 0 else -1
+	var i := end_i + step
+	while i >= 0 and i < pts.size():
+		var to: Vector2 = pts[i]
+		var gone := absf(to.x - from.x)
+		if gone >= 40.0:
+			var was := absf(at.x - from.x)
+			return (lerpf(at.y, to.y, (40.0 - was) / (gone - was)) - from.y) / 40.0
+		at = to
+		i += step
+	return (at.y - from.y) / maxf(absf(at.x - from.x), 1.0)
+
+## 人在分岔口、还有一条更低（way = 1）或更高（way = -1）的路可选吗。
+## 站着不动（dir = 0）时离节点 12 像素内才算；按着左右时，前面 48 像素内（或刚过 12 像素）有往这边分开的岔口也算。
+func fork_other(pos: Vector2, stood: int, dir: int, way: int) -> bool:
+	for f in _near(_forks_at, pos.x):
+		if absf(f.pos.y - pos.y) > 48.0 or (dir != 0 and f.dir != dir): continue
+		var d: float = (f.pos.x - pos.x) * (dir if dir != 0 else 1)
+		if d < -12.0 or d > (48.0 if dir != 0 else 12.0): continue
+		var at: int = f.paths.find(stood)
+		if at < 0:
+			# 还没走上岔开的路：只有正往那边走、又是从接着这个节点的路过来的才算
+			if dir != 0 and stood >= 0 and f.node in [floor_paths[stood].a, floor_paths[stood].b]: return true
+			continue
+		var s: Array = f.slopes
+		if (s[at] < s.max() if way > 0 else s[at] > s.min()): return true
+	return false
+
+## 脚踩在哪条路上：还在原来那条（was）就不变，不然取高度最近的（差 8 像素以内）。
+## 碰撞盒是平底的，站在陡坡上盒底比坡面高十来像素，所以原来那条往下放宽到 16
+func path_under(pos: Vector2, was: int) -> int:
+	var gap := path_y(was, pos.x, INF) - pos.y if was >= 0 else INF
+	if gap >= -8.0 and gap <= 16.0: return was
+	var best := -1
+	var d := 8.0
+	for c in column(clampi(roundi(pos.x), 0, _columns.size() - 1)):
+		if absf(c.x - pos.y) <= d and not floor_paths[int(c.y)].branch_off:
+			d = absf(c.x - pos.y)
+			best = int(c.y)
+	return best
+
+func is_platform(idx: int) -> bool:
+	return idx >= 0 and floor_paths[idx].kind == "platform"
+
+## 脚底下还有没有别的地面（从平台落下去接不接得住）
+func floor_below(feet: Vector2) -> bool:
+	return floors_at(feet.x).any(func(y): return y > feet.y + 14.0)
 
 func fork_hint(path_idx: int, from_node: String) -> String:
 	for f in forks:
@@ -185,23 +394,32 @@ func fork_hint(path_idx: int, from_node: String) -> String:
 		if mine >= s.max(): return "down"
 	return ""
 
-## chen.gd 每个物理帧调用。stood = 晨脚下那条路的编号（没有就 -1）。
-func update_forks(pos: Vector2, stood: int, up: bool, down: bool) -> void:
-	var changed := false
+## 换路只在够得着的时候换（两条路在她脚下相差不到 FORK_REACH 像素），不然脚下这条关了、那条又踩不到，会从中间掉下去。
+const FORK_REACH := 8.0
+const FORK_HOP := 20.0                     # 自己按 ↑ / ↓ 选的时候：陡台阶离节点 12 像素就差了十几像素，也要换得过去
+
+## player.gd 每个物理帧调用。pos = 脚底（贴着坡面的那个点），stood = 脚下那条路的编号（没有就 -1）。
+## 返回要换上去的路的编号（player 把脚接过去），不换返回 -1。
+func update_forks(pos: Vector2, stood: int, up: bool, down: bool) -> int:
+	var hop := -1
 	var off := {}
-	for f in forks:
+	var hot := {}                          # 这一帧管着的岔口；上一帧管着、现在离开了的放手
+	for f in _near(_forks_at, pos.x):
 		var p: Vector2 = f.pos
 		var inside := absf(pos.x - p.x) <= 40.0 and absf(pos.y - p.y) <= 48.0
-		if not inside:
-			f.choice = -1
-			continue
+		if not inside: continue
+		hot[f.i] = true
 		var paths: Array = f.paths
 		var slopes: Array = f.slopes
 		var near_node := absf(pos.x - p.x) <= 12.0
-		if near_node and up:
-			f.choice = paths[slopes.find(slopes.min())]
-		elif near_node and down:
-			f.choice = paths[slopes.find(slopes.max())]
+		var want := -1
+		if near_node and up: want = paths[slopes.find(slopes.min())]
+		elif near_node and down: want = paths[slopes.find(slopes.max())]
+		if want >= 0 and stood in paths and absf(path_y(want, pos.x, pos.y) - pos.y) <= FORK_HOP:
+			if want != stood: hop = want
+			f.choice = want
+		elif want >= 0 and stood < 0 and pos.y <= path_y(want, pos.x, pos.y):
+			f.choice = want
 		elif stood in paths:
 			f.choice = stood
 		elif f.choice == -1:
@@ -209,23 +427,56 @@ func update_forks(pos: Vector2, stood: int, up: bool, down: bool) -> void:
 			for i in slopes.size():
 				if absf(slopes[i]) < absf(slopes[best]): best = i
 			f.choice = paths[best]
+		if stood < 0 and path_y(f.choice, pos.x, pos.y) < pos.y - FORK_REACH:
+			# 人在空中，已经掉到选中的那条下面：换成身子底下的那条，免得穿过去
+			for i in paths:
+				if path_y(i, pos.x, pos.y) > path_y(f.choice, pos.x, pos.y): f.choice = i
 		for i in paths:
 			if i != f.choice: off[i] = true
-	for i in floor_paths.size():
-		var want := off.has(i)
-		if floor_paths[i].branch_off != want:
-			floor_paths[i].branch_off = want
-			changed = true
-	if changed: _apply_shapes()
+	for i in _hot: if not hot.has(i): forks[i].choice = -1
+	_hot = hot
+	var changed := []
+	for i in _off: if not off.has(i): changed.append(i)
+	for i in off: if not _off.has(i): changed.append(i)
+	for i in changed: floor_paths[i].branch_off = off.has(i)
+	_off = off
+	if not changed.is_empty(): _apply_shapes(changed)
+	return hop
 
-func _apply_shapes() -> void:
-	for fp in floor_paths:
-		var open: bool = main.allowed(fp.requires)
-		for s in fp.shapes: s.set_deferred("disabled", (not open) or fp.branch_off)
+var _hot := {}
+var _off := {}                             # 现在被岔口关着的路
+
+## 全部分岔口恢复原样（自测换位置时用）
+func release_forks() -> void:
+	var were := _off.keys()
+	for i in were: floor_paths[i].branch_off = false
+	for i in _hot: forks[i].choice = -1
+	_hot = {}
+	_off = {}
+	_apply_shapes(were)
+
+## 这条路 / 梯子现在有没有
+func is_open(p: Dictionary) -> bool:
+	return main.allowed(p.requires) and (p.house == "" or town.inside(p.house)) and (p.closed_in == "" or not town.inside(p.closed_in))
+
+func _apply_shapes(which: Variant = null) -> void:
+	for i in (floor_paths.size() if which == null else which):
+		var fp: Dictionary = floor_paths[i]
+		var open := is_open(fp)
+		for s in fp.shapes: s.set_deferred("disabled", (not open) or fp.branch_off or _passing.has(i))
 		for s in fp.gate_walls: s.set_deferred("disabled", open)
 
 func _build_effects() -> void:
 	for fx in book.get("effects", []):
+		if str(fx.kind) in FX.KINDS:
+			var n := FX.new()
+			n.name = "Fx_" + str(fx.kind)
+			n.area = self
+			n.spec = fx
+			# 沙在人前面、前景后面；光在主层后面；其余在主层和人之间
+			n.z_index = chen_z + (2 if fx.kind == "sand" else (-10 if fx.kind == "slot_light" else -1))
+			add_child(n)
+			continue
 		if str(fx.kind) != "fan_sprite": continue
 		var rotor := Sprite2D.new()
 		rotor.texture = load("res://art/areas/%s/%s.png" % [id, fx.sprite])
@@ -239,20 +490,162 @@ func _build_effects() -> void:
 		guard.z_index = chen_z - 1
 		add_child(guard)
 
+# ---------------------------------------------------------------- 地面高度、变身要的贴图
+var _columns: Array[PackedVector2Array] = []   # 每一列像素有哪几层地面：(y, floor_paths 的编号)。64 列一段，用到了才算
+var _segs := {}                                # 第几段 → [[a, b, 编号], …]
+var _ready_cols := {}
+var _main_image: Image
+
+func _build_columns() -> void:
+	_columns.resize(int(size_px.x) + 1)
+	for i in floor_paths.size():
+		var pts: Array = floor_paths[i].points
+		for j in pts.size() - 1:
+			var a: Vector2 = pts[j]
+			var b: Vector2 = pts[j + 1]
+			if a.x > b.x:
+				var c := a
+				a = b
+				b = c
+			for c in range(maxi(ceili(a.x), 0) >> 6, (mini(floori(b.x), _columns.size() - 1) >> 6) + 1): _segs.get_or_add(c, []).append([a, b, i])
+
+## 第 i 列（要在 0～宽 以内）
+func column(i: int) -> PackedVector2Array:
+	var c := i >> 6
+	if not _ready_cols.has(c):
+		_ready_cols[c] = true
+		for s in _segs.get(c, []):
+			var a: Vector2 = s[0]
+			var b: Vector2 = s[1]
+			for x in range(maxi(ceili(a.x), c << 6), mini(mini(floori(b.x), _columns.size() - 1), (c << 6) + 63) + 1):
+				_columns[x].append(Vector2(a.y if a.x == b.x else lerpf(a.y, b.y, (x - a.x) / (b.x - a.x)), s[2]))
+	return _columns[i]
+
+## x 这一列现在走得上去的每层地面的 y
+func floors_at(x: float) -> Array:
+	var out := []
+	var i := roundi(x)
+	if i < 0 or i >= _columns.size(): return out
+	for c in column(i):
+		if is_open(floor_paths[int(c.y)]): out.append(c.x)
+	return out
+
+## x 处离 near 最近的那层地面；上下差超过 gap 就当没有，返回 near
+func floor_y(x: float, near: float, gap: float) -> float:
+	var best := near
+	var d := gap
+	for y in floors_at(x):
+		if absf(y - near) <= d:
+			d = absf(y - near)
+			best = y
+	return best
+
+## 第 idx 条路在 x 处的高度（路自己折回来、有好几层时取离 near 最近的）；不在这条路上返回 near
+func path_y(idx: int, x: float, near: float) -> float:
+	var best := INF
+	var i := roundi(x)
+	if idx >= 0 and i >= 0 and i < _columns.size():
+		for c in column(i):
+			if int(c.y) == idx and (best == INF or absf(c.x - near) < absf(best - near)): best = c.x
+	return near if best == INF else best
+
+## 脚心正下方的地：脚下那条路（idx）在这一列没有了（刚好站在两条路的接头上，碰撞盒的角还搭着上一条）就看和它接着的那条
+func foot_y(idx: int, pos: Vector2) -> float:
+	var on := path_y(idx, pos.x, INF)
+	if on != INF: return on
+	var i := roundi(pos.x)
+	if idx < 0 or i < 0 or i >= _columns.size(): return pos.y
+	var me: Dictionary = floor_paths[idx]
+	var best := INF
+	for c in column(i):
+		var q: Dictionary = floor_paths[int(c.y)]
+		if (q.a in [me.a, me.b] or q.b in [me.a, me.b]) and is_open(q) and c.x >= pos.y - 2.0 and c.x <= pos.y + 12.0: best = minf(best, c.x)
+	return pos.y if best == INF else best
+
+## 按着左右、正踩在分岔口最低的那条上、离节点 48 像素以内：这时候按 ↓ 是「走下面那条」，不是落下去
+func on_low_fork(pos: Vector2, idx: int, dir: int) -> bool:
+	for f in _near(_forks_at, pos.x):
+		var at: int = f.paths.find(idx)
+		if at >= 0 and f.slopes[at] >= f.slopes.max() and dir == f.dir and absf(f.pos.x - pos.x) <= 48.0 and absf(f.pos.y - pos.y) <= 48.0: return true
+	return false
+
+## 从 from 沿着脚下那条路（idx）往旁边走 dx 像素，地面在哪。走出这条路就接着跟最近的那层，没路了保持最后的高度
+func follow(idx: int, from: Vector2, dx: float) -> float:
+	var y := from.y
+	var n := ceili(absf(dx) / 2.0)
+	for k in range(1, n + 1):
+		var x := from.x + dx * k / n
+		var on := path_y(idx, x, INF)
+		y = on if absf(on - y) <= 6.0 else floor_y(x, y, 6.0)
+	return y
+
+## 地面高度函数 f(x) -> y。区域有好几层路，所以从 from（脚底）站的那层开始往两边一列一列跟着走，
+## 走到头就保持最后的高度。half = 往两边算多远（octo_mimic 最多看 208 像素）。
+func ground_fn(from: Vector2, half := 260) -> Callable:
+	var x0 := roundi(from.x) - half
+	var ys := PackedFloat32Array()
+	ys.resize(half * 2 + 1)
+	ys[half] = floor_y(from.x, from.y, 24.0)
+	for dir in [-1, 1]:
+		for i in range(1, half + 1):
+			ys[half + dir * i] = floor_y(x0 + half + dir * i, ys[half + dir * (i - 1)], 6.0)
+	return func(x: float) -> float: return ys[clampi(roundi(x) - x0, 0, half * 2)]
+
+## 人站的那条线：和 ground_fn 一样往两边跟，但走到哪算到哪（人多的时候不能每个都先算几百列）
+class GroundLine:
+	var area: Node2D
+	var x0: int
+	var right := PackedFloat32Array()
+	var left := PackedFloat32Array()
+	func at(x: float) -> float:
+		var d := roundi(x) - x0
+		if d >= 0:
+			while right.size() <= d: right.append(area.floor_y(x0 + right.size(), right[-1], 6.0))
+			return right[d]
+		while left.size() <= -d: left.append(area.floor_y(x0 - left.size(), left[-1], 6.0))
+		return left[-d]
+
+func ground_line(from: Vector2) -> Callable:
+	var g := GroundLine.new()
+	g.area = self
+	g.x0 = roundi(from.x)
+	var y := floor_y(from.x, from.y, 24.0)
+	g.right.append(y)
+	g.left.append(y)
+	return func(x: float) -> float: return g.at(x)
+
+func main_sprite() -> Sprite2D:
+	return get_node("main") as Sprite2D
+
+## 主层整张贴图（RGBA8，没压缩），第一次要的时候才取
+func main_image() -> Image:
+	if _main_image == null:
+		_main_image = main_sprite().texture.get_image()
+		if _main_image.is_compressed(): _main_image.decompress()
+		_main_image.convert(Image.FORMAT_RGBA8)
+	return _main_image
+
+## 名字和 octo.gd 的 src / src_off / src_repeat、chen.ground_fn 对着
+func mimic_source(from: Vector2) -> Dictionary:
+	if town: return town.mimic_source(from, ground_fn(from))
+	return {"src": main_image(), "src_off": main_sprite().position, "src_repeat": false, "ground_fn": ground_fn(from)}
+
 func _process(dt: float) -> void:
 	var spinning: bool = not main.flag("fanoff")
 	for r in rotors:
 		if spinning: r.rotation += dt * 6.0
 
 ## flag 变了以后调用：带 requires 的路开 / 关。
-func refresh_gates() -> void:
-	_apply_shapes()
+## 只是进出了一栋屋子就写 house，只动那栋的楼板
+func refresh_gates(house := "") -> void:
+	_apply_shapes(null if house == "" else _by_house.get(house, []))
 
 ## 晨脚下 pos 附近能爬的梯子。dir = -1 往上爬，+1 往下爬。
 func ladder_at(pos: Vector2, dir: int) -> Dictionary:
-	for l in ladders:
+	for l in _near(_ladders_at, pos.x):
 		if not main.allowed(l.requires if l.kind == "ladder" else ("lift" if l.requires.is_empty() else l.requires)):
 			continue
+		if l.house != "" and not town.inside(l.house) and pos.y < float(town.houses[l.house].spec.rooms[0][3]) + 8.0: continue
 		var top: Vector2 = l.top
 		var bottom: Vector2 = l.bottom
 		if absf(ladder_x(l, clampf(pos.y, top.y, bottom.y)) - pos.x) > 7.0: continue

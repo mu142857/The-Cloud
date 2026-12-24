@@ -1,0 +1,69 @@
+{
+ "_comment": "tools/taowa_build.py 从 ../云/docs/砂岩星球/陶瓦镇其余部分.json 生成，别手改",
+ "size": [
+  1440,
+  270
+ ],
+ "spawn": "-",
+ "wall_h": 90,
+ "nodes": {
+  "晒场左": [
+   964,
+   280
+  ],
+  "晒场口": [
+   1430,
+   280
+  ]
+ },
+ "paths": [
+  {
+   "a": "晒场左",
+   "b": "晒场口",
+   "kind": "walk",
+   "points": [
+    [
+     964,
+     280
+    ],
+    [
+     1430,
+     280
+    ]
+   ]
+  }
+ ],
+ "moves": [
+  {
+   "a": "晒场左",
+   "b": "sand_huaishu/驼叔家门口",
+   "how": "fall"
+  }
+ ],
+ "open_ends": [
+  "晒场左"
+ ],
+ "houses": [],
+ "props": [
+  {
+   "id": "晒着的瓦坯一",
+   "at": [
+    1025,
+    266
+   ],
+   "zone": "street",
+   "carry": false
+  },
+  {
+   "id": "晒着的瓦坯二",
+   "at": [
+    1165,
+    266
+   ],
+   "zone": "street",
+   "carry": false
+  }
+ ],
+ "exits": [],
+ "layers": []
+}

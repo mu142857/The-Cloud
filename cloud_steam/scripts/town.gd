@@ -1,0 +1,376 @@
+extends Node2D
+## 能自由进出的房子和它们周围的小物件。只有大地图（data/maps/）有，图由 stream.gd 走近了送来。
+## 房子、小物件的名单全程都在，节点只有附近的块才有。
+##
+## 一栋房子在 art/areas/<区域>/houses/<id>/，一张图一层，同一块画布，左上角都放在 houses[].at：
+##   屋身.png   一直看得见的：侧边、屋顶、烟囱           室内.png   前墙后面的样子
+##   前墙.png   进屋就淡掉的（开着的门洞要画成透明）     前景.png   最前面的，也跟着前墙淡（可以没有）
+## 小物件在 art/areas/<区域>/props/<图名>.png，一件一张，脚底是图的最下面一行；<图名>_影.png 是它的影子（可以没有）。
+##   章鱼怪变身只从这一层认东西，不会连墙一起抠；没有东西就拿脚下的地面 / 屋顶做一个鼓包。
+##
+## 从后往前：main 层 → 屋身 → 室内 → 屋里的小物件 → 屋里的人 → 前墙 → 屋外的小物件 → 屋外的人 → 玩家 → 前景。
+##
+## 进屋：街就从每扇门口过，所以站在门口按 ↑（或 E）才算进去；走出房间范围（rooms，[左, 顶, 右, 地面]）或在门口按 ↓ 就算出来。
+## 从地窖顺着梯子爬上来，也算进了屋。哪栋想改成「走进范围就算」，把 walk.json 里它的 enter 去掉就行。
+## 有两扇门的（通铺、凉了的窑）写 doors: [[x, 地面 y], …]，两头都能进出；窑里的地是斜的，所以每扇门自己写高度。
+## 楼上的地板、屋里的梯子只有进了屋才有，见 area.gd 的 house。
+
+const FADE := 0.4                    # 前墙淡掉 / 恢复要几秒
+const Z := {"body": 1, "inside": 2, "in_prop": 3, "in_folk": 4, "wall": 5, "out_prop": 6, "out_folk": 8, "player": 9, "front": 10}
+const REACH := 56.0                  # 多远以内的小物件能变（离它的边），和 octo_mimic 一样
+const LEVEL := 8.0                   # 小物件的脚底和她站的那层最多差几像素
+
+var area: Node2D
+var houses := {}                     # 名字 → {spec, open 0～1, inside 现在算不算在里面, walls:[跟着前墙淡的节点], body / room / front 图没到就是 null, nodes}
+var props: Array[Dictionary] = []    # {spec, k 现在在哪块, node, shadow, img, gone}
+var _index := {}                     # 小物件名字 → 编号
+var _same := {}                      # 房子、小物件的真名 → [真名, 副本的名字…]。副本只有能绕圈的地图才有，永远和真的一起变
+var _houses_in := {}                 # 块 → [房子名]
+var _props_in := {}                  # 块 → [小物件编号]
+var _live := {}                      # 正开着的块
+var _here: Array[String] = []        # 正开着的那几块里的房子。这两个每帧都要用，只在块开、放的时候重拼（_list）
+var _homes: Array[Dictionary] = []   # 同上，一栋一项：{id 真名, all [真的和副本], boxes 每一间的范围，往外多 1 像素}
+var _z0 := 0
+var _images := {}                    # 路径 → Image，图放掉时一起忘
+
+func build(a: Node2D, z0: int) -> void:
+	area = a
+	name = "Town"
+	_z0 = z0
+	for spec in area.book.houses:
+		var doors := []                    # 门口的点。只写了 enter 的就一扇门，在屋里地面的高度
+		for d in spec.get("doors", [[spec.enter, spec.rooms[0][3]]] if spec.has("enter") else []): doors.append(area.v(d))
+		_same.get_or_add(real(str(spec.id)), []).append(str(spec.id))
+		houses[str(spec.id)] = {"spec": spec, "doors": doors, "open": 0.0, "inside": false, "walls": [], "body": null, "mended": null, "room": null, "leak": null, "front": null, "awning": null, "nodes": [], "i": houses.size()}
+		_houses_in.get_or_add(int(spec.block), []).append(str(spec.id))
+	for spec in area.book.props:
+		var ring: Dictionary = area.book.rings[area.book.blocks[int(spec.block)].ring]
+		_add_prop(spec, "", 0.0)
+		if ring.wrap:                       # 能绕圈的：接缝两头外面各有一份副本，落在副本那几块里的才会真的画出来
+			_add_prop(spec.duplicate(), "@e", ring.w)
+			_add_prop(spec.duplicate(), "@w", -ring.w)
+
+func _add_prop(spec: Dictionary, tag: String, dx: float) -> void:
+	var m: Dictionary = area.main.memory.props.get(real(str(spec.id)), {})
+	if tag != "":
+		spec.at = [spec.at[0] + dx, spec.at[1]]
+		for key in ["id", "house", "fades"]: if spec.has(key): spec[key] = str(spec[key]).replace("/", tag + "/")
+	if m.has("at"): _set_down(spec, m.at, area.book.home_at + Vector2(dx, 0), tag)
+	var p := {"spec": spec, "k": _block_for(spec, tag), "node": null, "shadow": null, "img": null, "gone": bool(m.get("gone", false))}
+	_index[str(spec.id)] = props.size()
+	_same.get_or_add(real(str(spec.id)), []).append(str(spec.id))
+	if not p.gone and p.k >= 0: _props_in.get_or_add(p.k, []).append(props.size())
+	props.append(p)
+
+## 东西落在哪一块。副本只认副本那几块：别的地方没有它（圈尾的东西往右再摆一份，会摆到很远的另一圈头上）
+func _block_for(spec: Dictionary, tag: String) -> int:
+	var k: int = area.stream.block_at(_mid(spec.at))
+	if tag == "" or k < 0: return k
+	return k if str(area.book.blocks[k].id).ends_with(tag) and area.book.blocks[k].ring == area.book.blocks[int(spec.block)].ring else -1
+
+## 副本的名字（块名后面带 @e / @w）→ 真名。记忆、变身的结果都只认真名
+static func real(id: String) -> String:
+	return id.replace("@e/", "/").replace("@w/", "/")
+
+static func _mid(at: Array) -> Vector2:
+	return Vector2(at[0] + 4.0, at[1] + 4.0)
+
+func houses_in(k: int) -> Array:
+	return _houses_in.get(k, [])
+
+func props_in(k: int) -> Array:
+	return _props_in.get(k, [])
+
+## order：同一层里谁压着谁。图是后台读的，先到后到不一定，所以按固定的号插进去，不按到的先后
+func _sprite(tex: Texture2D, path: String, at: Vector2, z: int, order: int) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.centered = false
+	s.position = at
+	s.z_index = z
+	s.set_meta("path", path)
+	s.set_meta("order", order)
+	add_child(s)
+	var i := get_child_count() - 1
+	while i > 0 and int(get_child(i - 1).get_meta("order")) > order: i -= 1
+	move_child(s, i)
+	return s
+
+## 图名 → [哪一层, 存在 houses 的哪一项]。漏光 = 屋顶破洞照进来的光，盖在室内上；补瓦 = 洞补好以后的样子，盖在屋身上。两张只显示一张，见 patch()
+const PARTS := {"屋身": ["body", "body"], "补瓦": ["body", "mended"], "室内": ["inside", "room"], "漏光": ["inside", "leak"], "前墙": ["wall", "front"], "前景": ["front", "awning"]}
+
+func put_house(id: String, part: String, tex: Texture2D, path: String) -> void:
+	var h: Dictionary = houses[id]
+	var s := _sprite(tex, path, area.v(h.spec.at), _z0 + int(Z[PARTS[part][0]]), int(h.i) * 10 + PARTS.keys().find(part))
+	h[PARTS[part][1]] = s
+	h.nodes.append(s)
+	_show_patch(h)
+	if part in ["前墙", "前景"]: fade_with(id, s)
+
+## 屋顶的洞补上 / 又破了。记在 main.memory 里。现在还没有人调用（玩法没做），图先接好
+func patch(id: String, on: bool) -> void:
+	area.main.memory.patched[real(id)] = on
+	for c in _same[real(id)]: _show_patch(houses[c])
+
+func _show_patch(h: Dictionary) -> void:
+	var on: bool = area.main.memory.patched.get(real(str(h.spec.id)), false)
+	if h.mended: h.mended.visible = on
+	if h.leak: h.leak.visible = not on
+
+func put_prop(i: int, part: String, tex: Texture2D, path: String) -> void:
+	var p: Dictionary = props[i]
+	var z := int(Z.in_prop if str(p.spec.get("house", "")) != "" else Z.out_prop)
+	var s := _sprite(tex, path, area.v(p.spec.at), _z0 + z, 100000 + i * 2 + int(part == "node"))
+	p[part] = s
+	if str(p.spec.get("fades", "")) != "": fade_with(str(p.spec.fades), s)
+
+func open_block(k: int) -> void:
+	_live[k] = true
+	_list()
+
+func drop_block(k: int) -> void:
+	_live.erase(k)
+	_list()
+	for id in houses_in(k):
+		var h: Dictionary = houses[id]
+		for s in h.nodes: _free(s)
+		h.nodes = []
+		for part in PARTS.values(): h[part[1]] = null
+		h.open = 0.0
+		_set_inside(h, false)
+	for i in props_in(k): _free_prop(props[i])
+
+func _free(s: Sprite2D) -> void:
+	area.stream.release(s.get_meta("path"))
+	s.queue_free()
+
+func _free_prop(p: Dictionary) -> void:
+	for key in ["node", "shadow"]:
+		if p[key]: _free(p[key])
+		p[key] = null
+	p.img = null
+
+func forget_image(path: String) -> void:
+	_images.erase(path)
+
+# ---------------------------------------------------------------- 小物件被拿走、挪动。记在 main.memory，块放掉再回来、换区域都还记得
+func has_prop(id: String) -> bool:
+	return _index.has(id) and not props[_index[id]].gone
+
+func take(id: String) -> void:
+	if not has_prop(id): return
+	for c in _same[real(id)]:
+		_lift(_index[c])
+		props[_index[c]].gone = true
+	area.main.memory.props[real(id)] = {"gone": true}
+
+## 放到 at（左上角，整颗星球的坐标）。被拿走的也能这样放回来；放下的都算在屋外、不跟着哪面墙淡，除非说了 house
+func put(id: String, at: Vector2, house := "") -> void:
+	var ring: Dictionary = area.ring_at(at.x)
+	if ring.wrap: at.x = ring.x0 + fposmod(at.x - ring.x0, ring.w)          # 放在副本那边的，换算回真的那一圈
+	var home: Vector2 = area.book.home_at          # 记的是离 home 那块多远：以后往左边加块，记过的东西不会跟着错位
+	var to := {"x": at.x - home.x, "y": at.y - home.y, "house": real(house)}
+	area.main.memory.props[real(id)] = {"at": to}
+	for c in _same[real(id)]:
+		var i: int = _index[c]
+		var p: Dictionary = props[i]
+		var tag := "@e" if c.contains("@e/") else "@w" if c.contains("@w/") else ""
+		if not p.gone: _lift(i)
+		p.gone = false
+		_set_down(p.spec, to, home + Vector2(ring.w if tag == "@e" else -ring.w if tag == "@w" else 0.0, 0), tag)
+		p.k = _block_for(p.spec, tag)
+		if p.k < 0: continue
+		_props_in.get_or_add(p.k, []).append(i)
+		area.stream.want_prop(i, p.k)
+
+func _lift(i: int) -> void:
+	if props[i].k >= 0: _props_in[props[i].k].erase(i)
+	area.stream.cancel_prop(i)
+	_free_prop(props[i])
+
+static func _set_down(spec: Dictionary, to: Dictionary, home: Vector2, tag := "") -> void:
+	spec.at = [to.x + home.x, to.y + home.y]
+	spec.erase("fades")
+	spec.erase("house")
+	if to.house != "": spec["house"] = str(to.house).replace("/", tag + "/")
+
+# ---------------------------------------------------------------- 进屋
+## 脚在不在这栋房子的哪一间里
+func in_rooms(h: Dictionary, feet: Vector2) -> bool:
+	return h.spec.rooms.any(func(r): return feet.x >= r[0] and feet.x <= r[2] and feet.y > r[1] and feet.y <= r[3] + 4.0)
+
+## 从这一间往哪边出去：-1 左，1 右（离门近的那边）
+func nearest_exit(h: Dictionary, r: Array) -> int:
+	var door := float(h.spec.get("enter", h.spec.get("door", r[0])))
+	return -1 if door - r[0] <= r[2] - door else 1
+
+func _list() -> void:
+	_here.clear()
+	_homes.clear()
+	var done := {}
+	for k in _live:
+		for id in houses_in(k):
+			_here.append(id)
+			if done.has(real(id)): continue
+			done[real(id)] = true
+			var all := _all(id)
+			var boxes: Array[Rect2] = []
+			for h in all:
+				for r in h.spec.rooms: boxes.append(Rect2(r[0], r[1], r[2] - r[0], r[3] + 4.0 - r[1]).grow(1.0))
+			_homes.append({"id": real(id), "all": all, "boxes": boxes})
+
+func inside(id: String) -> bool:
+	return houses[id].inside
+
+func _at_door(h: Dictionary, feet: Vector2) -> bool:
+	for d in h.doors: if absf(feet.x - d.x) <= 12.0 and absf(feet.y - d.y) < 6.0: return true
+	return false
+
+## 站在哪栋「要按 ↑ 才进」的房子门口，还没进去。没有返回空
+func door_at(feet: Vector2) -> String:
+	for id in _here: if not houses[id].inside and _at_door(houses[id], feet): return id
+	return ""
+
+func _set_inside(h: Dictionary, on: bool) -> void:
+	if h.inside == on: return
+	h.inside = on
+	area.refresh_gates(str(h.spec.id))
+
+func _all(id: String) -> Array:
+	return _same[real(id)].map(func(c): return houses[c])
+
+func enter(id: String) -> void:
+	for h in _all(id): _set_inside(h, true)
+
+## 在屋里、正站在门口：能出去。没有返回空
+func way_out(feet: Vector2) -> String:
+	for id in _here: if houses[id].inside and _at_door(houses[id], feet): return id
+	return ""
+
+func leave(id: String) -> void:
+	for h in _all(id): _set_inside(h, false)
+
+func tick(dt: float, player: Node2D) -> void:
+	var feet: Vector2 = player.feet()
+	for home in _homes:
+		var all: Array = home.all           # 真的和副本一起开、一起关：绕回来那一下就什么都不用搬
+		var close := false
+		for b in home.boxes: if b.has_point(feet): close = true
+		if not close and not all.any(func(h): return h.inside or h.open != 0.0): continue      # 不在跟前、门也关着：没事可做
+		var there := close and all.any(func(h): return in_rooms(h, feet))
+		var climbed: bool = player.state == "climb" and real(player.ladder.get("house", "")) == home.id
+		for h in all:
+			_set_inside(h, there and (h.inside or climbed or h.doors.is_empty()))
+			var was: float = h.open
+			h.open = move_toward(was, 1.0 if h.inside else 0.0, dt / FADE)
+			if h.open == was: continue
+			var a := 1.0 - smoothstep(0.0, 1.0, h.open)
+			for w in h.walls: _fade(w, a)
+
+static func _fade(w: CanvasItem, a: float) -> void:
+	w.modulate.a = a
+	w.visible = a > 0.0
+
+## 街上的人挡在这间屋前面：跟着前墙一起淡
+func fade_with(id: String, who: CanvasItem) -> void:
+	var h: Dictionary = houses[id]
+	h.walls.append(who)
+	who.tree_exiting.connect(func(): h.walls.erase(who))
+	_fade(who, 1.0 - smoothstep(0.0, 1.0, h.open))
+
+# ---------------------------------------------------------------- 变身
+## 这件东西现在看得见吗：屋里的要前墙淡掉一半以上，跟着前墙淡的反过来
+func shown(p: Dictionary) -> bool:
+	var home := str(p.spec.get("house", ""))
+	var fades := str(p.spec.get("fades", ""))
+	return (home == "" or houses[home].open > 0.5) and (fades == "" or houses[fades].open < 0.5)
+
+func _image(p: Dictionary) -> Image:
+	if p.img == null:
+		p.img = _rgba(p.node)
+		p.img = p.img.get_region(p.img.get_used_rect())
+	return p.img
+
+func _rgba(s: Sprite2D, path := "") -> Image:
+	if path == "": path = s.get_meta("path")
+	if not _images.has(path):
+		var im := s.texture.get_image()
+		if im.is_compressed(): im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		_images[path] = im
+	return _images[path]
+
+## 离脚底最近、和她在同一层、看得见、能变的那件小物件；没有返回空
+func nearest(feet: Vector2, ground: Callable) -> Dictionary:
+	var best := {}
+	var far := INF
+	var near := []
+	for k in _live: near.append_array(props_in(k))
+	for i in near:
+		var p: Dictionary = props[i]
+		if p.node == null or not p.spec.get("mimic", true) or not shown(p): continue
+		var x0: float = p.spec.at[0]
+		var w: float = p.node.texture.get_width()
+		var mid := x0 + w / 2.0
+		var d := maxf(0.0, maxf(x0 - feet.x, feet.x - x0 - w))
+		if d > REACH or absf(float(p.spec.at[1]) + p.node.texture.get_height() - float(ground.call(mid))) > LEVEL: continue
+		d += absf(mid - feet.x) * 0.05          # 一样近就挑中心近的
+		if d < far:
+			far = d
+			best = p
+	return best
+
+## 给 look_octo 的：有小物件就给那一张小图；没有就给脚下这一小块地面的样子（地形和屋顶叠好），做鼓包用
+func mimic_source(feet: Vector2, ground: Callable) -> Dictionary:
+	var p := nearest(feet, ground)
+	if not p.is_empty():
+		var im := _image(p)
+		return {"prop": im, "prop_id": real(str(p.spec.id)), "prop_x": float(p.spec.at[0]) + im.get_width() / 2.0, "ground_fn": ground}
+	# 站在屋檐上：瓦在脚的上面，脚下是白墙。取上面 16 像素的瓦来用
+	var up := 0.0
+	if area.is_platform(area.main.player.on_path) and absf(ground.call(feet.x + 8) - ground.call(feet.x - 8)) < 2.0:      # 斜的屋顶脚下就是瓦
+		for id in _here:
+			var b: Sprite2D = houses[id].body
+			if b == null: continue
+			var q := Vector2i(feet + Vector2(0, -6) - b.position)
+			if Rect2i(Vector2i.ZERO, Vector2i(b.texture.get_size())).has_point(q) and _rgba(b).get_pixelv(q).a > 0.5: up = 16.0
+	# 陡坡：鼓包两边的地面高低差很多，窗口跟着往上、往下放
+	var hi := 0.0
+	var lo := 0.0
+	for dx in [-32, -16, 16, 32]:
+		var d := float(ground.call(feet.x + dx)) - feet.y
+		hi = minf(hi, d + 24.0)
+		lo = maxf(lo, d - 40.0)
+	var win := Rect2i(int(feet.x) - 56, int(feet.y + hi) - 24, 112, 88 + int(lo - hi))
+	var out := Image.create_empty(win.size.x, win.size.y, false, Image.FORMAT_RGBA8)
+	for s in area.stream.solid(Rect2(win)): _stamp(out, win, _rgba(s.node, s.path), s.at)
+	for id in _here:
+		var h: Dictionary = houses[id]
+		for s: Sprite2D in [h.body, h.room if h.open > 0.5 else h.front]:
+			if s and Rect2(s.position, s.texture.get_size()).intersects(Rect2(win)): _stamp(out, win, _rgba(s), s.position)
+	# 木板、屋檐底下是空的：一列列往下，用上面那块的颜色接着填，不然鼓包里露出黑洞
+	for x in win.size.x:
+		var last := Color.TRANSPARENT
+		for y in win.size.y:
+			var c := out.get_pixel(x, y)
+			if c.a > 0.5: last = c
+			elif last.a > 0.5: out.set_pixel(x, y, last)
+	# 整列都是空的（平台的尽头外面）：抄旁边有东西的那一列
+	var full := []
+	for x in win.size.x: full.append(out.get_pixel(x, win.size.y - 1).a > 0.5)
+	for x in win.size.x:
+		if full[x]: continue
+		for d in range(1, win.size.x):
+			var from: int = x - d if x - d >= 0 and full[x - d] else x + d if x + d < win.size.x and full[x + d] else -1
+			if from < 0: continue
+			out.blit_rect(out, Rect2i(from, 0, 1, win.size.y), Vector2i(x, 0))
+			break
+	# 地图边上：外面没有画，照着最靠边的那一列
+	var inner := clampi(int(area.cam_box(feet.x).position.x) - win.position.x, 0, win.size.x - 1)
+	for x in inner: out.blit_rect(out, Rect2i(inner, 0, 1, win.size.y), Vector2i(x, 0))
+	var edge := clampi(int(area.cam_box(feet.x).end.x) - win.position.x, 1, win.size.x)
+	for x in range(edge, win.size.x): out.blit_rect(out, Rect2i(edge - 1, 0, 1, win.size.y), Vector2i(x, 0))
+	return {"src": out, "src_off": Vector2(win.position) + Vector2(0, up), "src_repeat": false, "ground_fn": ground, "mound": true}
+
+func _stamp(out: Image, win: Rect2i, im: Image, at: Vector2) -> void:
+	out.blend_rect(im, Rect2i(win.position - Vector2i(at), win.size), Vector2i.ZERO)

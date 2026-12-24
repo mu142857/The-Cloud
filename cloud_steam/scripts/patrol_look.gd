@@ -1,0 +1,113 @@
+extends Node2D
+## 巡逻的人长什么样：一张动作图 + 一份 json，都在 art/patrol/<who>/（tools/pack_sheets.py 从 ../云/art/characters/<who> 拷来）。
+## 换人不用改代码。json 里要有：
+##   frame [宽,高]、anchor [脚底 x,y]、cols（一行几格）、anims {名字: {frames, loop, ms 可选}}，图朝右；
+##   eyes 每帧一条 [x, y]；null = 这一帧看不见人（闭着眼、发晕、脸正对镜头）；
+##   look 每帧头朝哪，度数：0 = 正前，往下是正，180 = 扭头看身后（不写就全是 0）；frames 里重复的帧号 = 停住；
+##   tops 每帧头顶在第几行（拷的时候自动加）。
+## 动作名缺了就按 BACKUP 往后找，所以图可以分批出。名字后面带 _up 的 = 本来坐着的人这时候是站着的；
+## 带 _back 的 = 身子不动，头转到背后那边（站岗的人）。没有就用不带的。
+
+const BACKUP := {
+	"idle": ["idle"], "walk": ["walk"], "run": ["run", "walk"], "pause": ["watch", "idle"],
+	"sleep": ["sleep", "idle"], "settle": ["sit_down", "sleep", "idle"], "doze": ["doze", "sleep", "idle"], "stir": ["stir", "idle"], "watch": ["watch", "idle"],
+	"pre": ["pre", "idle"], "turn": ["turn", "idle"],
+	"notice": ["notice", "idle"], "alert": ["alert", "notice", "idle"], "search": ["search", "idle"], "stunned": ["stunned", "idle"],
+	# 帝国警察多出来的（police.gd）
+	"whistle": ["whistle", "alert", "idle"], "lean": ["lean", "notice", "idle"], "giveup": ["giveup", "idle"], "grab": ["grab", "alert", "idle"],
+	"carry": ["carry", "walk"], "putdown": ["putdown", "idle"], "sit": ["sit", "idle"], "stamp": ["stamp", "sit", "idle"], "nap": ["nap", "sleep", "idle"],
+	"wake": ["wake", "alert", "idle"], "busy": ["busy", "stamp", "idle"], "walk_back": ["walk_back", "walk"],
+}
+
+var who := ""
+var frame := 0
+var book: Dictionary
+var _spr := Sprite2D.new()
+var _anim := ""
+var _i := 0
+var _t := 0.0
+var _size: Vector2i
+var _foot: Vector2i
+
+static var _books := {}               # 大地图上人反复上下场，json 只读一次
+
+func load_who(n: String) -> void:
+	who = n
+	if not _books.has(n): _books[n] = JSON.parse_string(FileAccess.get_file_as_string("res://art/patrol/%s/%s.json" % [n, n]))
+	book = _books[n]
+	_size = Vector2i(int(book.frame[0]), int(book.frame[1]))
+	_foot = Vector2i(int(book.anchor[0]), int(book.anchor[1]))
+	_spr.texture = load("res://art/patrol/%s/%s.png" % [n, n])
+	_spr.centered = false
+	_spr.region_enabled = true
+	add_child(_spr)
+	show_behind_parent = true
+	play("idle", 1, 0.0)
+
+func play(want: String, facing: int, dt: float, tail := "") -> void:
+	var a := "idle"
+	for n in BACKUP.get(want, [want, "idle"]):
+		if book.anims.has(n + tail) or book.anims.has(n):
+			a = n + tail if book.anims.has(n + tail) else n
+			break
+	if a != _anim:
+		_anim = a
+		_i = 0
+		_t = 0.0
+	else:
+		_t += dt
+	var spec: Dictionary = book.anims[a]
+	var n: int = spec.frames.size()
+	var ms := _beat(a)
+	if _t >= ms - 0.001:
+		_t = maxf(_t - ms, 0.0)
+		_i = (_i + 1) % n if spec.get("loop", true) else mini(_i + 1, n - 1)
+	frame = int(spec.frames[_i])
+	var cols := int(book.cols)
+	_spr.region_rect = Rect2i(Vector2i(frame % cols, frame / cols) * _size, _size)
+	_spr.flip_h = facing < 0
+	_spr.position = Vector2(-(_size.x - 1 - _foot.x) if facing < 0 else -_foot.x, -_foot.y - 1)
+
+## 这个动作一帧多久。站着喘气每帧放两拍，不要急；frames 里已经靠重复帧号停住的，照着放
+func _beat(a: String) -> float:
+	var spec: Dictionary = book.anims[a]
+	var slow: bool = a == "idle" and spec.frames[0] != spec.frames[1]
+	return float(spec.get("ms", 200.0 if slow else 100.0)) / 1000.0
+
+## 一遍放完要多久
+func length(a: String) -> float:
+	return _beat(a) * book.anims[a].frames.size()
+
+func has_eyes() -> bool:
+	return book.eyes[frame] != null
+
+## 眼睛离脚底多远
+func eye(facing: int) -> Vector2:
+	var e: Array = book.eyes[frame]
+	return Vector2((float(e[0]) - _foot.x) * facing, float(e[1]) - _foot.y - 1)
+
+## 拎着她的那只手离脚底多远。图里没写 hand 就用身前、比头高一点的地方
+func hand(facing: int) -> Vector2:
+	var h: Variant = book.get("hand", [])
+	var at := Vector2(_foot.x + 13, _foot.y - 47)
+	if h is Array and frame < h.size() and h[frame] != null: at = Vector2(h[frame][0], h[frame][1])
+	return Vector2((at.x - _foot.x) * facing, at.y - _foot.y - 1)
+
+## 往下低几度
+func angle() -> float:
+	return 0.0 if head() < 0 else float(book.look[frame])
+
+## 这一帧头朝哪：1 = 和身子一样，-1 = 扭到身后
+func head() -> int:
+	return -1 if absf(float(book.look[frame])) > 90.0 else 1
+
+## 只放一遍的动作放完了没有（循环的一直算放完）
+func done() -> bool:
+	var spec: Dictionary = book.anims[_anim]
+	return bool(spec.get("loop", true)) or (_i == spec.frames.size() - 1 and _t >= 0.099 - 1.0 / 60.0)
+
+## 头顶离脚底多高（负的），头上的记号放这上面
+func top() -> float:
+	var y: float = 9999.0
+	for k in book.anims[_anim].frames: y = minf(y, book.tops[int(k)])
+	return y - _foot.y - 1

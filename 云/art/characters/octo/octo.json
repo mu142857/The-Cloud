@@ -1,57 +1,62 @@
 {
- "_comment": "tools/octo_art.py 生成，别手改。图里朝右，100ms 一帧。",
- "frame": [
-  72,
-  60
- ],
+ "_comment": "tools/octo_art.py 生成，别手改。图里朝右，100ms 一帧。0~19 和第一版意思一样。动作名后面的 up1 / up2 / down1 / down2 = 往前是上坡 / 下坡，按 slopes 里的度数画的。",
+ "frame": [96, 80],
  "sheet": "octo.png",
- "anchor": [
-  36,
-  56
- ],
+ "count": 164,
+ "anchor": [48, 60],
  "faces": "right",
  "ms": 100,
+ "gait": "c",
+ "slopes": {"up1": 15, "up2": 30, "down1": -15, "down2": -30},
  "anims": {
-  "idle": {
-   "frames": [
-    0,
-    1,
-    2,
-    3,
-    4,
-    5
-   ],
-   "loop": true
-  },
-  "blink": {
-   "frames": [
-    6,
-    7,
-    6
-   ],
-   "loop": false
-  },
-  "run": {
-   "frames": [
-    8,
-    9,
-    10,
-    11,
-    12,
-    13
-   ],
-   "loop": true
-  },
-  "curl": {
-   "frames": [
-    14,
-    15,
-    16,
-    17,
-    18,
-    19
-   ],
-   "loop": false
-  }
+  "idle": {"frames": [0, 1, 2, 3, 4, 5], "loop": true, "note": "代码里每帧放两拍（200ms），呼吸不要急"},
+  "blink": {"frames": [6, 7, 6], "loop": false},
+  "run": {"frames": [8, 9, 10, 11, 12, 13], "loop": true, "note": "每帧往前 15 像素"},
+  "curl": {"frames": [14, 15, 16, 17, 18, 19], "loop": false},
+  "run_start": {"frames": [20, 21, 22], "loop": false, "note": "接 run 的第 0 帧"},
+  "run_stop": {"frames": [23, 24], "loop": false, "note": "接 idle"},
+  "jump_crouch": {"frames": [25], "loop": false, "note": "蓄力，放完才离地"},
+  "jump_rise": {"frames": [26, 27], "loop": false},
+  "jump_apex": {"frames": [28, 29], "loop": false},
+  "jump_fall": {"frames": [30, 31], "loop": false, "note": "第二帧停住，直到落地"},
+  "jump_land": {"frames": [32, 33], "loop": false, "note": "跑着落地：放第一帧，再放 run_start 的第二帧，接回 run"},
+  "idle_up1": {"frames": [34, 35, 36, 37, 38, 39], "loop": true},
+  "blink_up1": {"frames": [40, 41, 40], "loop": false},
+  "run_up1": {"frames": [42, 43, 44, 45, 46, 47], "loop": true},
+  "run_start_up1": {"frames": [48, 49, 50], "loop": false},
+  "run_stop_up1": {"frames": [51, 52], "loop": false},
+  "curl_up1": {"frames": [53, 54, 55, 17, 18, 19], "loop": false},
+  "jump_crouch_up1": {"frames": [56], "loop": false},
+  "jump_land_up1": {"frames": [57, 58], "loop": false},
+  "idle_up2": {"frames": [59, 60, 61, 62, 63, 64], "loop": true},
+  "blink_up2": {"frames": [65, 66, 65], "loop": false},
+  "run_up2": {"frames": [67, 68, 69, 70, 71, 72], "loop": true},
+  "run_start_up2": {"frames": [73, 74, 75], "loop": false},
+  "run_stop_up2": {"frames": [76, 77], "loop": false},
+  "curl_up2": {"frames": [78, 79, 80, 17, 18, 19], "loop": false},
+  "jump_crouch_up2": {"frames": [81], "loop": false},
+  "jump_land_up2": {"frames": [82, 83], "loop": false},
+  "idle_down1": {"frames": [84, 85, 86, 87, 88, 89], "loop": true},
+  "blink_down1": {"frames": [90, 91, 90], "loop": false},
+  "run_down1": {"frames": [92, 93, 94, 95, 96, 97], "loop": true},
+  "run_start_down1": {"frames": [98, 99, 100], "loop": false},
+  "run_stop_down1": {"frames": [101, 102], "loop": false},
+  "curl_down1": {"frames": [103, 104, 105, 17, 18, 19], "loop": false},
+  "jump_crouch_down1": {"frames": [106], "loop": false},
+  "jump_land_down1": {"frames": [107, 108], "loop": false},
+  "idle_down2": {"frames": [109, 110, 111, 112, 113, 114], "loop": true},
+  "blink_down2": {"frames": [115, 116, 115], "loop": false},
+  "run_down2": {"frames": [117, 118, 119, 120, 121, 122], "loop": true},
+  "run_start_down2": {"frames": [123, 124, 125], "loop": false},
+  "run_stop_down2": {"frames": [126, 127], "loop": false},
+  "curl_down2": {"frames": [128, 129, 130, 17, 18, 19], "loop": false},
+  "jump_crouch_down2": {"frames": [131], "loop": false},
+  "jump_land_down2": {"frames": [132, 133], "loop": false},
+  "climb": {"frames": [134, 135, 136, 137, 138, 139], "loop": true, "note": "往上爬，每帧 7.2 像素；往下爬倒着放。脚底锚点在梯子中线上"},
+  "climb_hang": {"frames": [140, 141, 142, 143], "loop": true, "note": "挂着不动，每帧放两拍（200ms）"},
+  "held_up": {"frames": [144, 145, 146], "loop": false, "note": "被捏住 → 提直，对警察 grab 的第 3~5 格。放完接 held / held_walk", "grip": [[40, 17], [42, 12], [46, 8]]},
+  "held": {"frames": [147, 148, 149, 150, 151, 152, 153, 154], "loop": true, "note": "提着站，和警察 hold 的 8 格一格对一格", "grip": [[48, 8], [48, 8], [48, 8], [48, 8], [48, 9], [48, 9], [48, 9], [48, 9]]},
+  "held_walk": {"frames": [155, 156, 157, 158, 159, 160, 161, 162], "loop": true, "note": "提着走，每帧往前 2.6 像素，和警察 carry 一格对一格", "grip": [[48, 9], [48, 8], [48, 8], [48, 9], [48, 9], [48, 8], [48, 8], [48, 9]]},
+  "held_down": {"frames": [163], "loop": false, "note": "对警察 drop 的第 1 格（手还捏着），下一格接 jump_land", "grip": [[48, 14]]}
  }
 }

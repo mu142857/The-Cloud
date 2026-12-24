@@ -1,0 +1,3 @@
+# 自测用的假大地图：tools/bigmap_make.py 现造，不进仓库，也别打包进正式版
+bigmap/
+ringmap/

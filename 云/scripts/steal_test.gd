@@ -6,7 +6,7 @@ extends Node
 ##                    --scale=1  窗口开成几倍（1～3，2 = 960×540；4 = 最大化，默认）。截图时默认 2。
 ##                    --size=1920x1009  截图时窗口开成这么大（看不是整数倍的窗口）。
 ##                    --shot=目录  在几个时刻各截一张图（QA 看画面用），窗口在屏幕外；启动时再加 --position -6000,-6000 就完全看不见。
-##                    --wrist=目录  截手腕；--slap=目录  截他伸手进来摸；--lie=目录  截前后矛盾；--smooth  量手腕转得匀不匀；--fit  量对话文字放不放得下（可以 --headless）。
+##                    --wrist=目录  截手腕；--slap=目录  截他伸手进来摸；--lie=目录  截前后矛盾；--smooth  量手腕转得匀不匀；--fit  量对话文字放不放得下；--loop  买、偷、结算、回市集走一整圈（这三个可以 --headless）。
 ##                    --talk=目录  让摊主把每句话说一遍并逐帧截图；--lang=zh/en/fr  这一次用哪种语言（不存）。
 ## 作者 12-23（换了电脑以后）：「全屏但是窗口化啊，我还要干别的事情呢」→ 默认开成最大化的普通窗口：有标题栏、不置顶。
 ## 不改、不存玩家的设置。启动时加 --maximized，免得先闪一下全屏。
@@ -14,6 +14,7 @@ extends Node
 ## 编辑器开着「嵌入游戏窗口」时窗口大小由编辑器管，这里改不了。
 
 const STEAL := preload("res://scripts/steal.gd")
+const MEET := preload("res://scripts/steal_meet.gd")
 const MAX_SCALE := 4          # 这一档 = 最大化
 
 var _g   # steal.gd（不写类型：要读它脚本里的变量）
@@ -50,6 +51,8 @@ func _ready() -> void:
 			_lie.call_deferred(a.trim_prefix("--lie="))
 		elif a == "--smooth":
 			_smooth.call_deferred()
+		elif a == "--loop":
+			_loop.call_deferred()
 		elif a == "--fit":
 			_fit.call_deferred()
 		elif a.begins_with("--lang="):       # 只给 QA 看别的语言，不存
@@ -60,17 +63,20 @@ func _ready() -> void:
 	_g = STEAL.new()
 	_g.name = "steal"
 	_g._auto = _auto
+	_g.skip_meet = _hidden and not Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("--shot="))      # 只看某一处的截图：跳过市集
 	layer.add_child(_g)
 	_g.finished.connect(_on_finished)
 	_g.start_standalone()
 
 
 func _shots(dir: String) -> void:
-	var at := {"1zip": 0.5, "2play": 2.2, "3play": 3.6, "4play": 5.1, "5play": 6.4, "6play": 8.0, "7play": 12.0, "8play": 24.0}
+	var at := {"0a": 0.5, "0b": 1.7, "1a": 2.15, "1b": 2.45, "1c": 2.75, "1d": 3.05, "1e": 3.35, "2play": 5.2, "3play": 6.6, "4play": 8.1, "5play": 9.4, "6play": 11.0, "7play": 15.0, "8play": 27.0}
 	var t0 := 0.0
 	for k in at:
 		await get_tree().create_timer(at[k] - t0).timeout
 		t0 = at[k]
+		if k == "0b":                        # 市集里选「偷」
+			_g._meet.choose(1)
 		if not _auto and k == "2play":       # 不自动玩时摆个姿势：瞄着瓶子
 			_g._aim = -1.389
 		await RenderingServer.frame_post_draw
@@ -206,6 +212,52 @@ func _smooth() -> void:
 	get_tree().quit()
 
 
+## --loop：走完整一圈，可以 --headless：买两次 → 偷 → 手里抓着东西时时间到 → 结算 → 回市集 → 再偷。
+## 每帧看有没有硬切：手和两边面板一帧最多挪多远，拉开的进度有没有跳
+func _loop() -> void:
+	var seen: Array = []
+	var jump := 0.0
+	var was_tip: Vector2 = _g._tip
+	var was_side := 0.0
+	var was_enter := 0.0
+	var bought := 0
+	var laps := 0
+	var t := 0.0
+	while t < 60.0 and not (laps == 1 and _g.mode == "play" and _g._phase_t > 0.3):
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		if seen.is_empty() or seen.back() != _g.mode:
+			seen.append(_g.mode)
+			if _g.mode == "play":
+				_g._time = 6.0
+		match _g.mode:
+			"meet":
+				if _g._meet._st == "pick" and _g._meet._st_t > 0.3:
+					_g._meet.choose(0 if bought < 2 else 1)
+					bought += 1
+			"play":
+				if _g._hook == "idle" and _g._time < 5.0:
+					_g._aim = -1.389
+					_g._fire()
+				if _g._hook == "back" and _g._held >= 0 and _g._path.size() == 1 and _g._tip.y < 200.0:
+					_g._time = 0.0
+			"result":
+				if _g._phase_t > 0.8:
+					laps += 1
+					_g._go_back()
+		if _g.mode in ["play", "settle"] and _g._phase_t > dt * 2.0:
+			jump = maxf(jump, was_tip.distance_to(_g._tip) / maxf(dt, 0.001) / 60.0)
+		jump = maxf(jump, absf(_g._side - was_side) * 96.0 if _g.mode == "settle" else 0.0)
+		if _g.mode in ["enter", "leave"] and absf(_g._enter - was_enter) > 0.05:
+			print("STEAL_LOOP 拉开的进度跳了 ", was_enter, " → ", _g._enter)
+		was_tip = _g._tip
+		was_side = _g._side
+		was_enter = _g._enter
+	print("STEAL_LOOP %s 买=%d 偷到=%d 每帧最多挪 %.1f 像素" % [" ".join(seen), mini(bought, 2), _g._loot.size(), jump])
+	get_tree().quit()
+
+
 ## --slap=目录：走神条放空 → 他伸手进来；朝他的手出手，第一次挣脱，之后不挣；再让他早点抽走
 func _slap(dir: String) -> void:
 	await get_tree().create_timer(1.8).timeout
@@ -246,6 +298,11 @@ func _fit() -> void:
 				if not _g._font.has_char(ch.unicode_at(0)):
 					print("STEAL_FIT 缺字 %s %s" % [ch, t[li]])
 			return int(w > lim)
+		for k in ["hello", "back", "sold", "more"]:
+			bad += one.call(MEET.TXT[k], 474.0 - MEET.SAY_X - 14.0, "市集的话")
+		for k in ["buy", "steal"]:
+			bad += one.call(MEET.TXT[k], MEET.MENU.size.x - 21.0, "买 / 偷")
+		bad += one.call(MEET.TXT["radish"], 56.0, "买到")
 		var says: Array = _g._talk["reach"] + _g.MUTTER
 		var opts: Array = _g._talk["topics"].duplicate()
 		says += _g._talk["again_ok"]

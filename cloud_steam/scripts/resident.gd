@@ -1,0 +1,83 @@
+extends Node2D
+## 谷底的居民：只做自己的事，不看她、不抓人、不挡路。谁在哪写在 data/world.json 的 residents。
+##   歇一会儿（idle 放几遍）→ 做招牌动作（act 放几遍）→ 又歇……每段都放完整，不从半截切走。
+##   没写 act 的一直放 idle；lift = 比脚下的地高几像素（躺在长凳上的）。
+##   写了 from / to 的会慢慢走：走到头 → 歇 → 招牌动作 → 歇 → 原地转身（图里有 turn 就放完再翻面）→ 往回走。
+## 长相和巡逻的人共用 patrol_look.gd。
+
+const LOOK := preload("res://scripts/patrol_look.gd")
+
+enum { IDLE, ACT, WALK, TURN }
+
+var ground_fn: Callable
+var spec := {}
+var look: Node2D
+var facing := 1
+var step := IDLE
+var _x := 0.0
+var _st := 0.0
+var _off := 0.0                             # 绕圈时整个人挪了多远（from / to 还是原来的数）
+var _acted := false                         # 走路的人：这一趟到头以后招牌动作做过了没有
+
+func setup(s: Dictionary) -> void:
+	spec = s
+	facing = int(spec.get("facing", 1))
+	_x = float(spec.at)
+	look = LOOK.new()
+	look.load_who(str(spec.who))
+	add_child(look)
+
+func _ready() -> void:
+	_stand()
+
+func _next(s: int) -> void:
+	step = s
+	_st = 0.0
+
+func _physics_process(dt: float) -> void:
+	_step(dt)
+	_stand()
+	look.play(["idle", str(spec.get("act", "idle")), "walk", "turn"][step], facing, dt)
+
+func shift(dx: float) -> void:
+	_x += dx
+	_off += dx
+
+## 走远了人会下场，回来时接着：snapshot 记下，restore 放回去再往前推 away 秒（people.gd 用）
+func snapshot() -> Dictionary:
+	return {"x": _x, "st": _st, "step": step, "facing": facing, "acted": _acted}
+
+func restore(d: Dictionary, away: float) -> void:
+	_x = d.x
+	_st = d.st
+	step = d.step
+	facing = d.facing
+	_acted = d.acted
+	for i in int(minf(away, 30.0) / 0.25): _step(0.25)
+	if spec.has("from"): _x = clampf(_x, float(spec.from), float(spec.to))
+	_stand()
+
+func _step(dt: float) -> void:
+	_st += dt
+	var walks := spec.has("from")
+	match step:
+		IDLE:
+			if spec.has("act") and _st >= look.length("idle") * int(spec.idle) - 0.001:
+				if walks and _acted:
+					_acted = false
+					_next(TURN)
+				else: _next(ACT)
+		ACT:
+			if _st >= look.length(str(spec.act)) * int(spec.times) - 0.001:
+				_acted = true
+				_next(IDLE)
+		TURN:
+			if not look.book.anims.has("turn") or _st >= look.length("turn") - 0.001:
+				facing = -facing                               # 图的最后一帧已经朝着那边，这时候翻面接得上
+				_next(WALK)
+		WALK:
+			_x += facing * float(look.book.walk) * dt          # 速度跟着图走，脚不滑
+			if (_x - _off >= float(spec.to) and facing > 0) or (_x - _off <= float(spec.from) and facing < 0): _next(IDLE)
+
+func _stand() -> void:
+	position = Vector2(roundf(_x), roundf(float(ground_fn.call(_x))) + 1 - float(spec.get("lift", 0)))

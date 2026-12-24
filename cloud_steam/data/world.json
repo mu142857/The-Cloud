@@ -1,0 +1,125 @@
+{
+ "_说明": [
+  "哪颗星球有哪些区域、从哪里出发、门怎么连。改房间图只改这里，不用动代码。",
+  "links：一条 = 一扇双向门，写成「区域.节点」；节点名看 art/areas/<区域>/walk.json 的 nodes（砂岩星球的在 tools/canyon_walk.py 里加）。",
+  "可选：oneway = true 只能从 a 到 b；requires = 要什么 flag；open = false 先登记、还没通（不会出现门）。",
+  "有 links 的星球只认这张表；没有 links 的（雪原）还用各区域 walk.json 自己的 doors。",
+  "look：这颗星球上玩家长什么样，名字对应 main.gd 的 LOOKS。",
+  "patrol_rules：巡逻的人所有数值都在这里，单位是秒、像素、像素/秒。改完存盘重开游戏就生效。",
+  "  common 三种人共用：reach 看多远；tall 高低差多少以内看得见；near 贴多近背对着也会发现；react 连着看见多久才认出来；alert 认出来以后愣多久才追；chase 追的速度（图是按 64 画的，改了脚会滑）；lose 离开多远算追丢；leash 最多离开自己的地方多远；search 追丢了站着找多久；back 走回去的速度（图是按 26 画的）；stun 追上以后愣多久。",
+  "  rest 休息：sleep 闭眼多久，stir 抬头前的预兆多久，watch 抬头看多久。pace 踱步：walk 速度，pause 走到头停多久，turn 转身多久，after 转过身再停多久。guard 站岗：hold 一边看多久，pre 转头前停多久，turn 转头那一下（两边都看不见）多久。",
+  "patrols：谁在哪。kind = rest / pace / guard；who = 长什么样（../云/art/characters 里的文件夹名，换了要跑 tools/sync_art.sh canyon）；at = 站哪；踱步写 from / to；facing = 开场朝哪（1 右 -1 左）。patrol_rules 里的数也能写在这里，只改这一个人。现在这三个是给作者试玩用的位置。",
+  "residents：居民，只做自己的事，不抓人。who / at / facing 同上；act = 招牌动作的名字，times = 连着做几遍，idle = 中间歇着的动作放几遍；写了 from / to 就在两点之间慢慢走（速度跟着图）。",
+  "陶瓦镇（sand）的人另外能写：name = 这个人叫什么（只给我们看）；y = 站在多高的那层地上；house = 在哪栋屋里（画在前墙后面；巡逻的人写了就只看得见进了这间屋的人）；fades = 站在街上、挡在哪栋屋前面（进那间屋时跟前墙一起淡）；keep = [左, 右]，站在高处的巡逻的人追人也不走出这一截；lift = 比地高几像素（躺在长凳上）；when = 一天里哪几段在（morning / noon / afternoon / evening），不写就一直在。",
+  "words：门牌和开关的字，[中, 英, 法]；键可以是区域，也可以是「区域.节点」（同一个区域有两扇门时用）。"
+ ],
+ "start": "snow",
+ "_police": "帝国警察的数，写法和人在哪见 scripts/law.gd 开头。reach 看多远；tall 上下差多少就算换了一层；freeze 停下盯住多久才开始认；react 认多久；alert 认出来愣多久；whistle 吹哨多久；hear 哨声传多远；chase 追多快；lose 离多远跟丢；arm 够得着多远；search 四处看多久；lean 凑近一件东西看多久；giveup 松肩膀多久；back 走回去多快；walk_up 走过去看看多快；wake 惊醒多久；leg 停下回头：pause 停、turn 转、glance 看身后；hold / pre / stamp 查人的看多久、低头前的预兆、低头多久。单个人也能写同名的数盖掉。who = 三种人默认长什么样",
+ "police_rules": {
+  "who": {"beat": "sand_pacer", "check": "sand_pacer", "boss": "sand_pacer"},
+  "common": {"reach": 132, "tall": 60, "near": 14, "freeze": 0.15, "react": 0.45, "alert": 0.3, "whistle": 0.5, "hear": 320, "chase": 112, "lose": 190, "arm": 18, "search": 1.4, "lean": 1.3, "giveup": 0.8, "back": 26, "walk": 26, "walk_up": 40, "wake": 0.9, "pause": 0.6, "turn": 0.6, "glance": 1.4, "hold": 3.2, "pre": 0.6, "stamp": 2.2},
+  "beat": {},
+  "check": {},
+  "boss": {}
+ },
+ "patrol_rules": {
+  "common": {"reach": 112, "tall": 60, "near": 14, "react": 0.5, "alert": 0.3, "chase": 64, "lose": 140, "leash": 160, "search": 1.2, "back": 26, "stun": 1.6},
+  "rest": {"sleep": 5.0, "stir": 0.9, "watch": 2.5},
+  "pace": {"walk": 26, "pause": 0.8, "turn": 0.6, "after": 0.2},
+  "guard": {"hold": 2.4, "pre": 0.6, "turn": 0.4}
+ },
+ "planets": {
+  "snow": {
+   "look": "chen",
+   "start": "snow_spindle",
+   "entry": "",
+   "env": "",
+   "areas": ["snow_spindle", "snow_quarters", "snow_solarium", "snow_stair", "snow_orefold",
+    "snow_deepvein", "snow_fan", "snow_heat", "snow_power", "snow_waste"]
+  },
+  "sand": {
+   "look": "octo",
+   "start": "sand",
+   "entry": "sand_zhenxi/飞船",
+   "env": "canyon",
+   "map": "res://data/maps/sand.json",
+   "areas": ["sand"],
+   "links": [],
+   "patrols": [
+    {"area": "sand_huaishu", "name": "大个", "who": "sand_sentry", "kind": "guard", "at": 770, "y": 180, "house": "liang", "facing": -1, "when": ["noon"]},
+    {"area": "sand_tukeng", "name": "瞌叔", "who": "sand_dozer", "kind": "rest", "at": 776, "y": 108, "keep": [748, 820], "facing": 1, "when": ["noon"]}
+   ],
+   "residents": [
+    {"area": "sand_huaishu", "name": "漂姐", "who": "sand_piaojie", "at": 104, "y": 180, "facing": -1, "act": "haul", "times": 4, "idle": 1, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "檐哥", "who": "sand_yange", "at": 358, "y": 284, "facing": 1, "act": "roll", "times": 1, "idle": 6, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "蒸姨", "who": "sand_zhengyi", "at": 254, "y": 400, "facing": 1, "house": "mian", "act": "scoop", "times": 2, "idle": 2, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "大坑", "who": "sand_dakeng", "at": 280, "y": 400, "facing": 1, "fades": "mian", "act": "eat", "times": 3, "idle": 2, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "二坑", "who": "sand_erkeng", "at": 340, "y": 400, "facing": -1, "fades": "mian", "act": "eat", "times": 2, "idle": 3, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "小职员", "who": "sand_zhiyuan", "at": 378, "y": 400, "facing": -1, "house": "mian", "act": "eat", "times": 2, "idle": 4, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "驼叔", "who": "sand_porter", "at": 464, "y": 400, "facing": 1, "act": "hitch", "times": 1, "idle": 3, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "缸婆", "who": "sand_counter", "at": 516, "y": 400, "facing": -1, "act": "count", "times": 4, "idle": 1, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "满姨", "who": "sand_manyi", "at": 708, "y": 400, "facing": 1, "house": "pi", "act": "shoo", "times": 1, "idle": 6, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "豆子", "who": "sand_kid", "at": 896, "y": 400, "facing": 1, "act": "toss", "times": 2, "idle": 3, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "牛", "who": "sand_niu", "at": 1144, "y": 400, "facing": 1, "act": "swish", "times": 2, "idle": 3, "when": ["noon"]},
+    {"area": "sand_huaishu", "name": "墩子", "who": "sand_dunzi", "at": 1224, "y": 400, "facing": -1, "act": "splash", "times": 2, "idle": 1, "when": ["noon"]},
+    {"area": "sand_zhenxi", "name": "店嫂", "who": "sand_diansao", "at": 1150, "y": 407, "facing": 1, "house": "che", "act": "feed", "times": 1, "idle": 2, "when": ["noon"]},
+    {"area": "sand_zhenxi", "name": "店里的牛", "who": "sand_niu", "at": 1228, "y": 407, "facing": -1, "house": "che", "act": "swish", "times": 2, "idle": 4, "when": ["noon"]},
+    {"area": "sand_zhenxi", "name": "鞭叔", "who": "sand_bianshu", "at": 1420, "y": 402, "facing": -1, "act": "crack", "times": 1, "idle": 6, "when": ["noon"]},
+    {"area": "sand_yaopo", "name": "焦叔", "who": "sand_jiaoshu", "at": 240, "y": 664, "facing": 1, "act": "peer", "times": 1, "idle": 5, "when": ["noon"]},
+    {"area": "sand_yaopo", "name": "数哥", "who": "sand_pacer", "at": 276, "y": 280, "facing": -1, "house": "peng", "when": ["noon"]}
+   ]
+  },
+  "canyon": {
+   "look": "octo",
+   "start": "canyon",
+   "entry": "landing",
+   "env": "canyon",
+   "areas": ["canyon", "canyon_slot", "canyon_foldshore", "canyon_windstairs", "canyon_colorhouse"],
+   "patrols": [
+    {"area": "canyon", "who": "sand_dozer", "kind": "rest", "at": 340, "facing": -1},
+    {"area": "canyon", "who": "sand_pacer", "kind": "pace", "at": 550, "from": 505, "to": 590, "facing": 1},
+    {"area": "canyon", "who": "sand_sentry", "kind": "guard", "at": 815, "facing": -1}
+   ],
+   "residents": [
+    {"area": "canyon", "who": "sand_kid", "at": 92, "facing": 1, "act": "toss", "times": 3, "idle": 2},
+    {"area": "canyon", "who": "sand_counter", "at": 430, "facing": 1, "act": "count", "times": 4, "idle": 1},
+    {"area": "canyon", "who": "sand_porter", "at": 655, "from": 655, "to": 735, "facing": 1, "act": "hitch", "times": 1, "idle": 2}
+   ],
+   "links": [
+    {"a": "canyon.east", "b": "canyon_slot.west", "from": "《星球设定与房间表》：谷底右 → 狭缝"},
+    {"a": "canyon_slot.east", "b": "canyon_foldshore.west", "from": "文档没写，接线时定的：钻出狭缝先看见翻层巨岩"},
+    {"a": "canyon_foldshore.wash", "b": "canyon_colorhouse.outside", "from": "Codex 文档"},
+    {"a": "canyon_foldshore.crest", "b": "canyon_windstairs.rim", "from": "Codex 文档（高路）"},
+    {"a": "canyon_foldshore.sluice", "b": "canyon_windstairs.low", "from": "Codex 文档（低路）"},
+    {"a": "canyon_colorhouse.kiln", "b": "canyon_windstairs.vat", "from": "Codex 文档"},
+    {"a": "canyon.west", "b": "canyon_cliff_base.east", "open": false, "from": "《星球设定与房间表》：谷底左 → 崖脚，那个房间还没画"}
+   ]
+  }
+ },
+ "words": {
+  "canyon": ["谷底", "Valley floor", "Fond de la vallée"],
+  "canyon_slot": ["狭缝峡谷", "The Slot", "La Fente"],
+  "canyon_foldshore": ["翻层故岸", "Foldshore", "Rive plissée"],
+  "canyon_foldshore.crest": ["翻层故岸 · 岸顶", "Foldshore, top", "Rive plissée, en haut"],
+  "canyon_foldshore.sluice": ["翻层故岸 · 岸底", "Foldshore, below", "Rive plissée, en bas"],
+  "canyon_windstairs": ["风筛天阶", "Windsieve Steps", "Marches du vent"],
+  "canyon_windstairs.rim": ["风筛天阶 · 高处", "Windsieve Steps, top", "Marches du vent, en haut"],
+  "canyon_windstairs.low": ["风筛天阶 · 低处", "Windsieve Steps, below", "Marches du vent, en bas"],
+  "canyon_colorhouse": ["验色房", "Colour house", "Maison des couleurs"],
+  "hint_free": ["←→ 走   空格 跳   X / J 躲", "←→ move   Space jump   X / J hide", "←→ marcher   Espace sauter   X / J se cacher"],
+  "hint_hidden": ["X / J 或 ←→ 出来", "X / J or ←→ to come out", "X / J ou ←→ pour sortir"],
+  "hint_ladder": ["↓ 下梯子", "↓ climb down", "↓ descendre l'échelle"],
+  "hint_drop": ["↓ 跳下去", "↓ drop down", "↓ se laisser tomber"],
+  "hint_fork": ["↓ 走下面", "↓ lower path", "↓ chemin du bas"],
+  "hint_enter": ["↑ 进屋", "↑ go inside", "↑ entrer"],
+  "hint_leave": ["↓ 出去", "↓ go outside", "↓ sortir"],
+  "hint_fork_up": ["↑ 走上面", "↑ upper path", "↑ chemin du haut"],
+  "hint_in": ["↑ 往里走", "↑ head inland", "↑ s'enfoncer"],
+  "hint_in_e": ["E 往里走", "E head inland", "E s'enfoncer"],
+  "hint_out": ["↓ 往外走", "↓ head back out", "↓ revenir vers l'avant"],
+  "hint_out_e": ["E 往外走", "E head back out", "E revenir vers l'avant"],
+  "hint_table": ["E 拿回来", "E take it back", "E le reprendre"],
+  "hint_stall": ["E 看看摊子", "E look at the stall", "E voir l'étal"],
+  "publicwater": ["水闸", "Sluice", "Vanne"]
+ }
+}

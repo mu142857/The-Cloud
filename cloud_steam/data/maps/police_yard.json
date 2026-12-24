@@ -1,0 +1,262 @@
+{
+ "_comment": "试手感的场地，tools/yard_make.py 造的，不是正式地图",
+ "home": "yard_a",
+ "blocks": [
+  {
+   "id": "yard_a",
+   "at": [
+    0,
+    0
+   ],
+   "pics": "res://art/areas/sand_huaishu/"
+  },
+  {
+   "id": "yard_b",
+   "at": [
+    1440,
+    0
+   ],
+   "pics": "res://art/areas/sand_huaishu/"
+  },
+  {
+   "id": "yard_c",
+   "at": [
+    2880,
+    0
+   ],
+   "pics": "res://art/areas/sand_huaishu/"
+  }
+ ],
+ "cast": {
+  "residents": [
+   {
+    "area": "yard_a",
+    "name": "卖罐子的",
+    "who": "sand_counter",
+    "at": 1412,
+    "y": 300,
+    "facing": -1,
+    "act": "count",
+    "times": 2,
+    "idle": 3
+   }
+  ],
+  "patrols": [],
+  "police": {
+   "officers": [
+    {
+     "id": "一队甲",
+     "type": "beat",
+     "pair": "一队",
+     "zone": "场地",
+     "posts": [
+      {
+       "when": [
+        "morning",
+        "noon",
+        "afternoon"
+       ],
+       "area": "yard_a",
+       "at": 1000,
+       "y": 300,
+       "from": 620,
+       "to": 1330,
+       "facing": 1,
+       "act": "walk"
+      }
+     ]
+    },
+    {
+     "id": "一队乙",
+     "type": "beat",
+     "pair": "一队",
+     "zone": "场地",
+     "posts": [
+      {
+       "when": [
+        "morning",
+        "noon",
+        "afternoon"
+       ],
+       "area": "yard_a",
+       "at": 1000,
+       "y": 300,
+       "from": 620,
+       "to": 1330,
+       "facing": 1,
+       "act": "walk"
+      }
+     ]
+    },
+    {
+     "id": "二队甲",
+     "type": "beat",
+     "pair": "二队",
+     "zone": "场地",
+     "posts": [
+      {
+       "when": [
+        "noon",
+        "afternoon"
+       ],
+       "area": "yard_b",
+       "at": 600,
+       "y": 300,
+       "from": 60,
+       "to": 800,
+       "facing": 1,
+       "act": "walk"
+      }
+     ]
+    },
+    {
+     "id": "二队乙",
+     "type": "beat",
+     "pair": "二队",
+     "zone": "场地",
+     "posts": [
+      {
+       "when": [
+        "noon",
+        "afternoon"
+       ],
+       "area": "yard_b",
+       "at": 600,
+       "y": 300,
+       "from": 60,
+       "to": 800,
+       "facing": 1,
+       "act": "walk"
+      }
+     ]
+    },
+    {
+     "id": "查人的",
+     "type": "check",
+     "zone": "场地",
+     "posts": [
+      {
+       "when": [
+        "morning"
+       ],
+       "area": "yard_a",
+       "at": 470,
+       "y": 300,
+       "facing": -1,
+       "act": "stand"
+      },
+      {
+       "when": [
+        "noon"
+       ],
+       "area": "yard_a",
+       "at": 470,
+       "y": 300,
+       "facing": -1,
+       "act": "sit"
+      },
+      {
+       "when": [
+        "afternoon"
+       ],
+       "area": "yard_a",
+       "at": 470,
+       "y": 300,
+       "facing": -1,
+       "act": "nap"
+      }
+     ]
+    },
+    {
+     "id": "管事的",
+     "type": "boss",
+     "zone": "场地",
+     "posts": [
+      {
+       "when": [
+        "morning",
+        "noon",
+        "afternoon"
+       ],
+       "area": "yard_b",
+       "at": 1272,
+       "y": 300,
+       "facing": -1,
+       "act": "sit",
+       "house": "gang"
+      }
+     ]
+    }
+   ],
+   "tables": [
+    {
+     "id": "桌子",
+     "zone": "场地",
+     "area": "yard_a",
+     "at": [
+      500,
+      274
+     ],
+     "size": [
+      46,
+      26
+     ],
+     "slots": [
+      [
+       506,
+       274
+      ],
+      [
+       513,
+       274
+      ],
+      [
+       520,
+       274
+      ],
+      [
+       527,
+       274
+      ],
+      [
+       534,
+       274
+      ],
+      [
+       541,
+       274
+      ]
+     ]
+    }
+   ],
+   "out": [
+    {
+     "zone": "场地",
+     "area": "yard_a",
+     "at": 80,
+     "y": 300,
+     "facing": 1
+    }
+   ],
+   "stalls": [
+    {
+     "id": "罐子摊",
+     "owner": "jar_seller",
+     "area": "yard_a",
+     "at": 1412,
+     "y": 300,
+     "stand": 1366,
+     "bag": [
+      1424,
+      294
+     ],
+     "when": [
+      "morning",
+      "noon",
+      "afternoon"
+     ]
+    }
+   ]
+  }
+ }
+}

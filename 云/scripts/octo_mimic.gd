@@ -22,7 +22,7 @@ const REACH := 56.0               # 多远以内算「身边」（像素，离�
 const CAN_W := 128                # 原物比这还大就不学了（整棵大树、整栋楼）
 const CAN_H := 120
 const GRASS := 4                  # 地面往上几像素以内当成草皮，不拿它连东西
-const SKIN := [Color8(66, 24, 42), Color8(103, 36, 48), Color8(137, 56, 48), Color8(165, 84, 62), Color8(203, 125, 91)]   # tools/octo_art.py 的 RAMP
+const SKIN := [Color8(86, 40, 50), Color8(118, 53, 58), Color8(145, 72, 62), Color8(172, 94, 71), Color8(199, 118, 86)]   # tools/octo_art.py 的 RAMP
 
 
 # ===================================================================== 1. 抠东西

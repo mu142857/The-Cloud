@@ -1,0 +1,32 @@
+{
+ "_comment": "tools/taowa_build.py 从 ../云/docs/砂岩星球/陶瓦镇其余部分.json 生成，别手改",
+ "size": [
+  100,
+  780
+ ],
+ "spawn": "-",
+ "wall_h": 90,
+ "nodes": {},
+ "paths": [],
+ "moves": [],
+ "open_ends": [],
+ "houses": [],
+ "props": [],
+ "exits": [],
+ "layers": [
+  {
+   "name": "lower",
+   "speed": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "main",
+   "speed": [
+    1,
+    1
+   ]
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "_comment": "tools/empire_folk_art.py 生成，别手改。图里朝右，100ms 一帧，一行 cols 帧。frames 里重复的帧号 = 停住。eyes：每帧眼睛的位置 [x, y]（这一帧里的像素）；null = 看不见人。look：每帧头朝哪，度数，0 = 正前方、往下为正、180 = 扭头看身后。grip：每帧拎着章鱼的那只手在哪 [x, y]；null = 没拎。",
+ "frame": [
+  52,
+  92
+ ],
+ "sheet": "empire_flag.png",
+ "count": 16,
+ "cols": 10,
+ "anchor": [
+  6,
+  89
+ ],
+ "faces": "right",
+ "ms": 100,
+ "note": "帝国的单旗：脚底点 = 旗杆落地的地方。要一排就摆几面，各自错开几帧",
+ "anims": {
+  "wave": {"frames": [0, 1, 2, 3, 4, 5, 6, 7], "loop": true, "note": "风里飘。波从旗杆往外传，8 帧接得上"},
+  "calm": {"frames": [8, 9, 10, 11, 12, 13, 14, 15], "loop": true, "note": "风小的时候，每帧 160 毫秒", "ms": 160}
+ },
+ "eyes": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+ "look": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}

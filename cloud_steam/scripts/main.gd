@@ -1,28 +1,50 @@
 extends Node2D
-## 《云》Steam 版入口：管区域、镜头、门、flag 和提示。现在只有冰脉城十个区域。
+## 《云》Steam 版入口：管区域、镜头、门、flag 和提示。有哪些星球、区域，门怎么连，都在 data/world.json。
 ##
-## 键位：←/→ 或 A/D 走，Shift 快走，空格 / Z / K 跳，↑/↓ 或 W/S 爬梯，E 进门（没梯子时 ↑ 也行），Q 操作开关，
+## 键位：←/→ 或 A/D 走，Shift 快走，空格 / Z / K 跳，↑/↓ 或 W/S 爬梯，平台上 ↓ 落下去，X / J 躲（章鱼怪），E 进门（没梯子时 ↑ 也行），Q 操作开关，
 ## Tab 换路牌语言（中 / 英 / 法）。
-## 启动参数（放在 -- 后面）：--area=<id> 从哪个区域开始，--entry=<节点>；--selftest 跑十个区域的走通自测后退出。
+## 启动参数（放在 -- 后面）：--planet=sand 陶瓦镇的「槐树下」，--planet=canyon 旧的谷底（不写 = 雪原）；--area=<id> 从哪个区域开始，--entry=<节点>；
+## --look=chen / octo 换主角的样子；--part=noon 一天里的哪一段（现在只有晌午）；--nopatrol 不放巡逻的人；
+## --hidetest 测躲藏（全部一起测用 tools/selftest.sh）；
+## --selftest 自测全部区域后退出，加 --planet= 只测那颗星球。
 
 const AREA_SCRIPT := preload("res://scripts/area.gd")
-const CHEN_SCRIPT := preload("res://scripts/chen.gd")
+const PLAYER_SCRIPT := preload("res://scripts/player.gd")
+const PEOPLE_SCRIPT := preload("res://scripts/people.gd")
+const WORLDMAP := preload("res://scripts/worldmap.gd")
+## 玩家的样子（写法看 look.gd）。哪颗星球用哪个写在 world.json 的 look；启动参数 --look=chen 可以临时换
+const LOOKS := {"chen": preload("res://scripts/look_chen.gd"), "octo": preload("res://scripts/look_octo.gd")}
 const FONT := preload("res://fonts/PixelFont_ui.ttf")
 const VIEW := Vector2(480, 270)
-const START_AREA := "snow_spindle"
-const AREAS := ["snow_spindle", "snow_quarters", "snow_solarium", "snow_stair", "snow_orefold",
-	"snow_deepvein", "snow_fan", "snow_heat", "snow_power", "snow_waste"]
+const WORLD := "res://data/world.json"
+## 每颗星球落在人身上的光（world.json 里 env 写名字）。字段看 look_chen.gd；canyon 抄自 ../云/scripts/canyon_test.gd 的 CANYON_ENV：
+## 天光淡紫，斗篷暗部往那边偏一点；左上方的斜阳给一道暖的受光边。
+const ENVS := {
+	"canyon": {"tint": Color(0.72, 0.66, 0.82), "tint_amt": 0.16, "rim": Color(1.0, 0.84, 0.62), "rim_amt": 0.34,
+		"dir": Vector2(-0.75, -0.65), "back": 0.0, "halo": Color(1.0, 0.92, 0.86)},
+}
 ## 晨在屏幕里的位置（和 Codex 测试场景一样：脚底在 (200, 203)），镜头跟随的平滑时间
 const FOOT_ON_SCREEN := Vector2(200, 203)
 const CAM_SMOOTH := 0.12
 
+var world: Dictionary
+var planet_of := {}                  # 区域 → 星球
 var flags := {}
 var area: Node2D
-var chen: CharacterBody2D
+var player: CharacterBody2D       # 移动在 player.gd，长相在 player.look
 var cam := Camera2D.new()
 var cam_pos := Vector2.ZERO          # 镜头左上角（浮点，平滑用）
 var ui := CanvasLayer.new()
 var prompt := Label.new()
+var hint := Label.new()              # 左下角的键位提示，见 hint_text()
+var look_name := ""
+var people: Node                     # 谁在场，people.gd
+var patrols: Array[Node2D] = []      # 现在在场的巡逻的人
+var patrol_on := true
+var residents: Array[Node2D] = []    # 现在在场的居民，不抓人
+var clock := 0.0                     # 开始玩了多少秒
+var memory := {"props": {}, "patched": {}}      # 要一直记得的事：哪件小物件被拿走、挪到哪了，哪栋的屋顶补好了（town.gd 写）。以后存档存这个
+var part := "noon"                   # 一天四段：morning / noon / afternoon / evening。现在只做了晌午，见 set_part()
 var fade := ColorRect.new()
 var busy := false
 var lang := 0
@@ -32,9 +54,20 @@ func _ready() -> void:
 	_bind_keys()
 	words = JSON.parse_string(FileAccess.get_file_as_string("res://data/wayfinding.json"))
 	lang = 0 if OS.get_locale_language().begins_with("zh") else (2 if OS.get_locale_language().begins_with("fr") else 1)
-	chen = CHEN_SCRIPT.new()
-	chen.name = "Chen"
-	add_child(chen)
+	world = JSON.parse_string(FileAccess.get_file_as_string(WORLD))
+	words.merge(world.words)
+	for p in world.planets:
+		for a in world.planets[p].areas: planet_of[a] = p
+	for a in OS.get_cmdline_user_args():       # 换一份大地图（自测用假的大地图）：--map=res://…json
+		if a.begins_with("--map="): world.planets.sand.map = a.substr(6)
+	people = PEOPLE_SCRIPT.new()
+	people.name = "People"
+	people.main = self
+	add_child(people)
+	player = PLAYER_SCRIPT.new()
+	player.name = "Player"
+	add_child(player)
+	_wear(str(world.planets[world.start].look))
 	cam.name = "Camera"
 	add_child(cam)
 	cam.make_current()
@@ -51,43 +84,83 @@ func _ready() -> void:
 	prompt.add_theme_stylebox_override("normal", box)
 	prompt.hide()
 	ui.add_child(prompt)
+	hint.add_theme_font_override("font", FONT)
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color8(246, 227, 199))
+	hint.add_theme_color_override("font_outline_color", Color8(25, 24, 40))
+	hint.add_theme_constant_override("outline_size", 3)
+	hint.position = Vector2(8, 250)
+	hint.hide()
+	ui.add_child(hint)
 	fade.color = Color.BLACK
 	fade.size = VIEW
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fade.modulate.a = 0.0
 	ui.add_child(fade)
 	var args := OS.get_cmdline_user_args()
-	var start := START_AREA
-	var entry := ""
+	var planet := str(world.start)
 	for a in args:
-		if a.begins_with("--area="): start = a.substr(7)
+		if a.begins_with("--planet="): planet = a.substr(9)
+	if not world.planets.has(planet):
+		push_error("没有星球 %s，有的是 %s" % [planet, world.planets.keys()])
+		planet = str(world.start)
+	var start := str(world.planets[planet].start)
+	var entry := str(world.planets[planet].entry)
+	for a in args:
+		if a.begins_with("--area="):
+			start = a.substr(7)
+			entry = ""
 		if a.begins_with("--entry="): entry = a.substr(8)
+		if a.begins_with("--part="): part = a.substr(7)
+	var hidetest: bool = Array(args).any(func(x): return x.begins_with("--hidetest"))
+	patrol_on = not ("--nopatrol" in args or "--selftest" in args or hidetest or Array(args).any(func(x): return x.begins_with("--towntest") or x.begins_with("--streamtest") or x.begins_with("--ringtest")))
 	load_area(start, entry)
 	if "--selftest" in args:
 		call_deferred("selftest")
+	for a in args:
+		if not a.begins_with("--towntest"): continue
+		var t: Node = load("res://scripts/town_selftest.gd").new()
+		t.main = self
+		add_child(t)
+		t.call_deferred("run")
+	if Array(args).any(func(x): return x.begins_with("--streamtest")):
+		var t: Node = load("res://scripts/stream_selftest.gd").new()
+		t.main = self
+		add_child(t)
+		t.call_deferred("run")
+	if Array(args).any(func(x): return x.begins_with("--ringtest")):
+		var t: Node = load("res://scripts/ring_selftest.gd").new()
+		t.main = self
+		add_child(t)
+		t.call_deferred("run")
+	if hidetest:
+		var t: Node = load("res://scripts/hide_selftest.gd").new()
+		t.main = self
+		add_child(t)
+		t.call_deferred("run")
 	for a in args:
 		if a.begins_with("--probe="): call_deferred("probe", a.substr(8))
 
 ## 调试：--area=<id> --entry=<节点> --probe=right（或 left / up / down），按住 90 帧，打印位置和碰到的东西。
 func probe(key: String) -> void:
-	chen.sim_on = true
+	player.sim_on = true
 	for f in ["pass", "badge", "fanoff", "coldheat"]: flags[f] = true
 	await _frames(20)
-	chen.sim = {key: true}
+	player.sim = {key: true}
 	for i in 90:
 		await get_tree().physics_frame
 		if i % 10 == 0:
 			var hits := PackedStringArray()
-			for j in chen.get_slide_collision_count():
-				var c := chen.get_slide_collision(j)
+			for j in player.get_slide_collision_count():
+				var c := player.get_slide_collision(j)
 				hits.append("%s n=%s" % [(c.get_collider() as Node).name, c.get_normal().round()])
-			print("PROBE f=%d pos=%s state=%s stood=%d hits=%s" % [i, chen.position, chen.state, chen.stood, hits])
+			print("PROBE f=%d pos=%s state=%s stood=%d hits=%s" % [i, player.position, player.state, player.stood, hits])
 	get_tree().quit()
 
 func _bind_keys() -> void:
 	var keys := {
 		"left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D], "up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S],
-		"jump": [KEY_SPACE, KEY_Z, KEY_K], "run": [KEY_SHIFT], "interact": [KEY_E], "use": [KEY_Q], "lang": [KEY_TAB],
+		"jump": [KEY_SPACE, KEY_Z, KEY_K], "run": [KEY_SHIFT], "hide": [KEY_X, KEY_J], "interact": [KEY_E], "use": [KEY_Q], "lang": [KEY_TAB],
 	}
 	for action in keys:
 		if not InputMap.has_action(action): InputMap.add_action(action)
@@ -113,20 +186,105 @@ func set_flag(key: String, on: bool) -> void:
 	if area: area.refresh_gates()
 
 # ---------------------------------------------------------------- 区域
+## 这个区域是不是大地图（星球写了 map：很多块拼成的一整片）
+func map_of(id: String) -> String:
+	return str(world.planets.get(planet_of.get(id, ""), {}).get("map", ""))
+
+func area_exists(id: String) -> bool:
+	return map_of(id) != "" or FileAccess.file_exists("res://art/areas/%s/walk.json" % id)
+
+func read_book(id: String) -> Dictionary:
+	if map_of(id) != "": return WORLDMAP.merge(WORLDMAP.read(map_of(id)))
+	return JSON.parse_string(FileAccess.get_file_as_string("res://art/areas/%s/walk.json" % id))
+
+## 这个区域有哪些门：[{at, to, entry, requires?, oneway?}]。星球有 links 就只认 links，没有就用 walk.json 自己的 doors。
+func doors_of(id: String) -> Array:
+	var planet: Dictionary = world.planets.get(planet_of.get(id, ""), {})
+	if not planet.has("links"): return read_book(id).get("doors", [])
+	var out := []
+	for l in planet.links:
+		if not l.get("open", true): continue
+		for ends in ([[l.a, l.b]] if l.get("oneway", false) else [[l.a, l.b], [l.b, l.a]]):
+			var from: PackedStringArray = str(ends[0]).split(".")
+			var to: PackedStringArray = str(ends[1]).split(".")
+			if from[0] == id:
+				out.append({"at": from[1], "to": to[0], "entry": to[1],
+					"requires": str(l.get("requires", "")), "oneway": bool(l.get("oneway", false))})
+	return out
+
 func load_area(id: String, entry: String) -> void:
+	if not area_exists(id):
+		push_error("没有区域 %s，改从 %s 开始" % [id, world.planets[world.start].start])
+		id = str(world.planets[world.start].start)
 	if area:
 		remove_child(area)
 		area.queue_free()
 	area = AREA_SCRIPT.new()
 	area.build(id, self)
+	if _kept != null: for l in area.layers: _kept[l.texture] = true
 	add_child(area)
 	move_child(area, 0)
-	chen.area = area
-	chen.z_index = area.chen_z
-	var key: String = entry if area.nodes.has(entry) else str(area.book.spawn)
-	chen.place(area.v(area.nodes[key]) + Vector2(0, -1))
+	player.area = area
+	player.z_index = area.chen_z
+	var wear := str(world.planets.get(planet_of.get(id, ""), {}).get("look", "chen"))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--look=") and LOOKS.has(a.substr(7)): wear = a.substr(7)
+	_wear(wear)
+	player.look.set_env(ENVS.get(str(world.planets.get(planet_of.get(id, ""), {}).get("env", "")), {}))
+	if area.stream:
+		area.stream.sheets_for = people.sheets
+		area.stream.block_on.connect(people.block_on)
+		area.stream.block_off.connect(people.block_off)
+	enter_at(entry if entry != "" and area.nodes.has(area.key(entry)) else str(area.book.spawn))
+	people.reset()
+	snap_cam()
+
+## 镜头直接到位；大地图上把这里的图等齐（会停一下，只在进星球、传送时用）
+func snap_cam() -> void:
 	cam_pos = _cam_target()
-	_apply_cam()
+	if area.stream:
+		area.stream.finish(Rect2(cam_pos.round(), VIEW))
+		people.flush()
+	_apply_cam(0.0)
+
+func _wear(n: String) -> void:
+	if n == look_name: return
+	look_name = n
+	player.set_look(LOOKS[n].new())
+	if n == "octo":
+		player.look.seen_fn = func() -> bool: return patrols.any(func(p): return p.in_sight(player.position))
+		player.look.watcher_fn = func() -> float:
+			var best := NAN              # 260 像素以内最近的那个
+			for p in patrols:
+				var d := absf(p.position.x - player.position.x)
+				if d < 260.0 and (is_nan(best) or d < absf(best - player.position.x)): best = p.position.x
+			return best
+
+## 一天四段的接口：换一段 = 这一段的人上场，其余的下场。world.json 里每个人可以写 when（["noon"] 这样），不写就一直在。
+## 现在只有晌午有人；以后「进屋再出来，时间往前走一段」调这里就行，光和影子也从这里换。
+func set_part(p: String) -> void:
+	part = p
+	people.reset()
+
+## 启动参数 --who=rest:sand_dozer,pace:sand_pacer 临时换长相，不用改 world.json
+func who(spec: Dictionary) -> Dictionary:
+	for a in OS.get_cmdline_user_args():
+		if not a.begins_with("--who="): continue
+		for part in a.substr(6).split(","):
+			if part.get_slice(":", 0) == spec.kind:
+				spec = spec.duplicate()
+				spec.who = part.get_slice(":", 1)
+	return spec
+
+## 把人放到节点上。门开在没有地面的梯子头上时（换层井、供暖站），直接抓着梯子，不会一进门就掉下去
+func enter_at(key: String) -> void:
+	key = area.key(key)
+	var at: Vector2 = area.v(area.nodes[key])
+	player.place(at + Vector2(0, -1))
+	for l in area.ladders:
+		for end in ["a", "b"]:
+			if l[end] == key and not l["top_floor" if absf(at.y - l.top.y) < absf(at.y - l.bottom.y) else "bottom_floor"]:
+				player._grab(l)
 
 func go(door: Dictionary) -> void:
 	if busy: return
@@ -142,31 +300,120 @@ func go(door: Dictionary) -> void:
 
 # ---------------------------------------------------------------- 镜头
 func _cam_target() -> Vector2:
-	var t: Vector2 = chen.position - FOOT_ON_SCREEN
-	var limit: Vector2 = (area.size_px - VIEW).max(Vector2.ZERO)
-	return t.clamp(Vector2.ZERO, limit)
+	return _cam_at(player.position)
 
-func _apply_cam() -> void:
+func _cam_at(p: Vector2) -> Vector2:
+	var box: Rect2 = area.cam_box(p.x)
+	return (p - FOOT_ON_SCREEN).clamp(box.position, box.position + (box.size - VIEW).max(Vector2.ZERO))
+
+func _apply_cam(dt: float) -> void:
 	var origin := cam_pos.round()
 	cam.position = origin + VIEW / 2
 	cam.force_update_scroll()
 	area.sync_parallax(origin)
+	if area.stream:
+		area.stream.also = _also(origin)
+		area.stream.tick(Rect2(origin, VIEW), player.feet(), dt)
+
+## 除了镜头里的，还有哪些地方要先备好：绕圈时接缝那一头的同一处；离路口 300 像素以内，路口通到的那一处
+func _also(origin: Vector2) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var ring: Dictionary = area.ring_at(origin.x + VIEW.x / 2)
+	if ring.wrap: out.append(Rect2(origin + Vector2(ring.w if origin.x - ring.x0 < ring.w / 2.0 else -ring.w, 0), VIEW))
+	for g in area.gates:
+		if absf(g.pos.x - player.position.x) < 300.0 and absf(g.pos.y - player.position.y) < 300.0: out.append(Rect2(_cam_at(g.to).round(), VIEW))
+	return out
+
+# ---------------------------------------------------------------- 绕一圈、往里走
+const PAST := 64.0                   # 走过接缝多远才挪。来回踩着接缝不会一直挪
+
+## 能绕圈的地图：走过接缝一小段，把她和镜头一起挪回去一整圈。两头的图、路、人都一样，所以看不出来
+func _wrap(past := PAST) -> void:
+	if area.stream == null or player.state == "climb" or player.look.hide_state() != player.look.FREE or area.near_fork(): return
+	var ring: Dictionary = area.ring_at(player.position.x)
+	if not ring.wrap: return
+	var at: float = player.position.x - ring.x0
+	var dx: float = -ring.w if at > ring.w + past else ring.w if at < -past else 0.0
+	if dx == 0.0: return
+	player.hop_ring(dx)
+	cam_pos.x += dx
+	area.laps -= int(signf(dx))
+
+## 跟前的路口现在按哪个键走：{gate, key "up" / "down" / "interact"}。没有路口返回空。
+## ↑ 还管爬梯子、进屋，↓ 还管下梯子、选路、跳下平台、出屋：挨在一起时谁离得近算谁的，一样近就让给它们，路口改用 E。
+func gate_now() -> Dictionary:
+	if area.stream == null or busy or player.state != "ground" or player.locked: return {}
+	var f: Vector2 = player.feet()
+	var g: Dictionary = area.gate_near(f)
+	if g.is_empty(): return {}
+	var mine := absf(g.pos.x - f.x)
+	var other := INF
+	var l: Dictionary = area.ladder_at(player.position, g.dir)
+	if not l.is_empty(): other = absf(area.ladder_x(l, clampf(f.y, l.top.y, l.bottom.y)) - f.x)
+	var id: String = area.town.door_at(f) if g.dir < 0 else area.town.way_out(f)
+	if id != "":
+		for d in area.town.houses[id].doors: other = minf(other, absf(d.x - f.x))
+	if g.dir > 0 and player.down_does() in ["fork", "drop", "cross"]: other = 0.0
+	return {"gate": g, "key": "interact" if other <= mine else "up" if g.dir < 0 else "down"}
+
+const DUST := Color8(214, 184, 158)  # 走进远处时蒙上来的那层土色
+
+## 顺着路口走到另一圈：她往里走几步淡进土色里，那一头再走出来。那边的图早就在后台备好了，不用等
+func travel(g: Dictionary) -> void:
+	if busy: return
+	busy = true
+	player.frozen = true
+	var black := fade.color
+	fade.color = DUST
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(fade, "modulate:a", 1.0, 0.5)
+	tw.tween_property(player, "modulate:a", 0.0, 0.4)
+	await tw.finished
+	player.place(g.to + Vector2(0, -1))
+	player.wait_key = "up" if g.dir < 0 else "down"       # 键还没松：那一头就算挨着梯子也不抓
+	area.laps = 0
+	snap_cam()
+	tw = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(fade, "modulate:a", 0.0, 0.6)
+	tw.tween_property(player, "modulate:a", 1.0, 0.45)
+	await tw.finished
+	fade.color = black
+	player.frozen = false
+	busy = false
+
+func _physics_process(dt: float) -> void:
+	clock += dt
+	if area: _wrap()
+	people.tick()
+	if area == null or area.town == null: return
+	var way := gate_now()
+	if not way.is_empty() and player.axis() == 0 and (player.tapped(way.key) or player.tapped("interact")):
+		travel(way.gate)
+		player.wait_key = way.key
+	elif player.state == "ground" and not player.locked and not busy:
+		var into: String = area.town.door_at(player.feet())
+		var out: String = area.town.way_out(player.feet())
+		if into != "" and (player.tapped("up") and area.ladder_at(player.position, -1).is_empty() or player.tapped("interact")):
+			area.town.enter(into)
+			player.wait_key = "up"
+		elif out != "" and player.tapped("down") and area.ladder_at(player.position, 1).is_empty(): area.town.leave(out)
+	area.town.tick(dt, player)
 
 func _process(dt: float) -> void:
 	if area == null: return
 	var k := 1.0 - exp(-dt / CAM_SMOOTH)
 	cam_pos = cam_pos.lerp(_cam_target(), k)
-	_apply_cam()
+	_apply_cam(dt)
 	_update_prompt()
-	if busy or chen.sim_on: return
+	if busy or player.sim_on or player.locked or player.stun > 0.0: return
 	if Input.is_action_just_pressed("lang"):
 		lang = (lang + 1) % 3
-	var door: Dictionary = area.door_near(chen.position)
+	var door: Dictionary = area.door_near(player.position)
 	var wants_door: bool = Input.is_action_just_pressed("interact") or \
-		(Input.is_action_just_pressed("up") and area.ladder_at(chen.position, -1).is_empty())
-	if wants_door and not door.is_empty() and chen.state != "air":
-		if allowed(door.requires): go(door)
-	var act: Dictionary = area.action_near(chen.position)
+		(Input.is_action_just_pressed("up") and area.ladder_at(player.position, -1).is_empty())
+	if wants_door and not door.is_empty() and player.state != "air":
+		if allowed(door.requires) and area_exists(door.to): go(door)
+	var act: Dictionary = area.action_near(player.position)
 	if Input.is_action_just_pressed("use") and not act.is_empty():
 		set_flag(act.flag, not flag(act.flag))
 
@@ -177,11 +424,12 @@ func _door_label(d: Dictionary) -> String:
 	var goal: String = d.to
 	var dest: String = d.entry
 	if goal == "snow_orefold" and area.id == goal:
-		goal = "upper" if area.v(area.nodes[dest]).y < chen.position.y else "lower"
+		goal = "upper" if area.v(area.nodes[dest]).y < player.position.y else "lower"
 	elif goal == "snow_stair":
 		goal = "east" if dest.begins_with("east") else "west"
 	elif goal in ["snow_solarium", "snow_quarters"] and words.has(dest):
 		goal = dest
+	if words.has("%s.%s" % [d.to, dest]): goal = "%s.%s" % [d.to, dest]
 	var s := "E  " + word(goal)
 	if not allowed(d.requires):
 		s += "  /  " + word("locked" if d.requires == "badge" else "scanned")
@@ -189,24 +437,45 @@ func _door_label(d: Dictionary) -> String:
 		s += "  /  " + word("oneway")
 	return s
 
+## 左下角：会躲的角色一直显示键位；站在能往下 / 能选路的地方，再加上 ↓、↑ 现在能干什么
+func hint_text() -> String:
+	var out := PackedStringArray()
+	if player.look.can_hide():
+		if player.look.hide_state() == player.look.HIDDEN: return word("hint_hidden")
+		out.append(word("hint_free"))
+	var down: String = player.down_does()
+	if down != "": out.append(word("hint_" + ("fork" if down == "cross" else down)))
+	if player.state == "ground" and not player.locked and area.fork_other(player.position, player.on_path, player.axis(), -1):
+		out.append(word("hint_fork_up"))
+	if area.town and not player.locked and area.town.door_at(player.feet()) != "": out.append(word("hint_enter"))
+	if area.town and not player.locked and down == "" and area.town.way_out(player.feet()) != "": out.append(word("hint_leave"))
+	var way := gate_now()
+	if not way.is_empty(): out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
+	return "   ".join(out)
+
 func _update_prompt() -> void:
 	var lines := PackedStringArray()
-	var d: Dictionary = area.door_near(chen.position)
+	var d: Dictionary = area.door_near(player.position)
 	if not d.is_empty(): lines.append(_door_label(d))
-	var a: Dictionary = area.action_near(chen.position)
+	var a: Dictionary = area.action_near(player.position)
 	if not a.is_empty(): lines.append("Q  " + word(a.flag) + ("  ON" if flag(a.flag) else ""))
-	if lines.is_empty() or busy:
+	hint.text = hint_text()
+	hint.visible = not hint.text.is_empty() and not busy
+	if lines.is_empty() or busy or player.locked:
 		prompt.hide()
 		return
-	prompt.text = "     ".join(lines)
-	prompt.show()
-	prompt.reset_size()
-	var screen: Vector2 = chen.position - cam_pos.round()
+	var say := "     ".join(lines)
+	if prompt.text != say or not prompt.visible:
+		prompt.text = say
+		prompt.show()
+		prompt.reset_size()
+	var screen: Vector2 = player.position - cam_pos.round()
 	prompt.position = Vector2(clampf(roundf(screen.x - prompt.size.x / 2), 4, VIEW.x - prompt.size.x - 4),
-		clampf(roundf(screen.y - 84), 4, VIEW.y - 24))
+		clampf(roundf(screen.y - player.look.tall() - 24), 4, VIEW.y - 24))
 
 # ---------------------------------------------------------------- 自测（headless）
-## 每个区域：出生点站得住；每条地面路从 a 走到 b 走得通、脚在路上；每架梯子上下爬得通；每扇门的目的地存在。
+## 每个区域：出生点站得住；镜头走到四角每层图都盖得住；每条地面路两个方向都走得通、脚在路上；每架梯子上下爬得通；
+## 每个门口站得住；每扇门真的过一次。最后从星球的出发点一路走着（不瞬移）去每个区域再走回来（只测有 links 的星球）。
 var fails := 0
 var checks := 0
 
@@ -219,106 +488,424 @@ func _ok(cond: bool, what: String) -> void:
 func _frames(n: int) -> void:
 	for i in n: await get_tree().physics_frame
 
+var _kept: Variant = null            # 自测来回过几百次门：读过的背景留着，不每次重读。平时是 null，走了就放掉
+
 func selftest() -> void:
-	chen.sim_on = true
+	player.sim_on = true
+	_kept = {}
 	for f in ["pass", "badge", "fanoff", "coldheat"]: flags[f] = true
+	var planets: Array = world.planets.keys()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--planet="): planets = [a.substr(9)]
 	var incoming := {}   # 区域 → 别的区域的门把人送进来的入口节点
-	for src in AREAS:
-		var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/areas/%s/walk.json" % src))
-		for d in b.get("doors", []):
+	for src in planet_of:
+		for d in doors_of(src):
 			if not incoming.has(str(d.to)): incoming[str(d.to)] = []
 			incoming[str(d.to)].append(str(d.entry))
-	for id in AREAS:
-		load_area(id, "")
-		await _frames(40)
-		_ok(chen.is_on_floor(), "%s spawn %s 没站在地上 pos=%s" % [id, area.book.spawn, chen.position])
-		for i in area.floor_paths.size():
-			await _walk_test(id, i)
-		for l in area.ladders:
-			await _ladder_test(id, l)
-		for d in area.doors:
-			var path := "res://art/areas/%s/walk.json" % d.to
-			if not FileAccess.file_exists(path):
-				print("NOTE %s 门 %s → %s 还没接进新工程（别的星球）" % [id, d.at, d.to])
-				continue
-			var other: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-			_ok(other.nodes.has(d.entry), "%s 门 %s → %s.%s 入口节点不存在" % [id, d.at, d.to, d.entry])
-		# 从别处进门落在这里：每个门口节点都要站得住（或者挂在没有地面的梯子头上）
-		var spots := {}
-		for d in area.doors: spots[d.at] = true
-		for e in incoming.get(id, []): spots[e] = true
-		for key in spots:
-			if not area.nodes.has(key): continue
-			var at: Vector2 = area.v(area.nodes[key])
-			chen.sim = {}
-			chen.place(at + Vector2(0, -1))
-			for l in area.ladders:
-				for end in ["a", "b"]:
-					if l[end] == key and not l.get("top_floor" if at.y <= (l.top as Vector2).y + 1 else "bottom_floor", true):
-						chen._grab(l)
-			await _frames(30)
-			_ok((chen.is_on_floor() or chen.state == "climb") and chen.position.distance_to(at) <= 8.0,
-				"%s 门口 %s 站不住，落到 %s" % [id, key, chen.position.round()])
-		print("AREA %s paths=%d ladders=%d doors=%d" % [id, area.floor_paths.size(), area.ladders.size(), area.doors.size()])
-	# 真的走一次门：淡出、换区域、淡入
-	load_area("snow_spindle", "")
-	await _frames(10)
-	var d0: Dictionary = area.doors[0]
-	await go(d0)
-	_ok(area.id == d0.to and fade.modulate.a < 0.01, "过门后不在 %s" % d0.to)
+	for planet in planets:
+		for id in world.planets[planet].areas:
+			await _area_test(id, incoming.get(id, []))
+	for planet in planets:
+		if world.planets[planet].has("links"): await _tour_test(planet)
 	print("SELFTEST %s checks=%d fails=%d" % ["PASS" if fails == 0 else "FAIL", checks, fails])
 	get_tree().quit(0 if fails == 0 else 1)
 
-func _walk_test(id: String, idx: int) -> void:
-	var p: Dictionary = area.floor_paths[idx]
-	var pts: Array = p.points
+func _area_test(id: String, incoming: Array) -> void:
+	load_area(id, "")
+	await _frames(40)
+	_ok(player.is_on_floor(), "%s spawn %s 没站在地上 pos=%s" % [id, area.book.spawn, player.position])
+	_cover_test(id)
+	for i in area.floor_paths.size():
+		await _walk_test(id, i, false)
+		await _walk_test(id, i, true)
+	for f in area.forks:
+		await _fork_test(id, f)
+	for l in area.ladders:
+		await _ladder_test(id, l)
+	for i in area.floor_paths.size():
+		if area.floor_paths[i].kind == "platform": await _drop_test(id, i)
+	# 从别处进门落在这里：每个门口节点都要站得住（或者挂在没有地面的梯子头上）
+	var spots := {}
+	for d in area.doors: spots[d.at] = true
+	for e in incoming: spots[e] = true
+	for key in spots:
+		_ok(area.nodes.has(key), "%s 门口节点 %s 不存在" % [id, key])
+		if area.nodes.has(key): await _stand_test(id, key)
+	# 每扇门真的过一次：站到门口、认得出这扇门、淡出换区域淡入、在那头落到入口
+	var doors: Array = area.doors.duplicate()
+	for d in doors:
+		if not area_exists(d.to):
+			print("NOTE %s 门 %s → %s 还没接进新工程（别的星球）" % [id, d.at, d.to])
+			continue
+		load_area(id, d.at)
+		await _frames(2)
+		_ok(area.door_near(player.position).get("at", "") == d.at, "%s 门 %s 站在门口认不出" % [id, d.at])
+		await go(d)
+		await _frames(2)
+		var want: Vector2 = area.v(area.nodes.get(d.entry, [-999, -999]))
+		_ok(area.id == d.to and fade.modulate.a < 0.01 and player.state != "air" and player.position.distance_to(want) <= 8.0,
+			"%s 门 %s → %s.%s 过不去，人在 %s %s %s" % [id, d.at, d.to, d.entry, area.id, player.position.round(), player.state])
+	load_area(id, "")
+	print("AREA %s paths=%d ladders=%d doors=%d" % [id, area.floor_paths.size(), area.ladders.size(), area.doors.size()])
+
+## 镜头走到区域四角，每层图都要盖满 480×270，不然会露出空白
+func _cover_test(id: String) -> void:
+	var was: Vector2 = area.origin
+	for ring in ([{"rect": Rect2(Vector2.ZERO, area.size_px)}] if area.stream == null else area.book.rings):
+		var end: Vector2 = ring.rect.position + (ring.rect.size - VIEW).max(Vector2.ZERO)
+		for corner in [ring.rect.position, end, Vector2(end.x, 0), Vector2(ring.rect.position.x, end.y), ((ring.rect.position + end) / 2).round()]:
+			area.sync_parallax(corner)
+			for i in area.layers.size():
+				var spr: Sprite2D = area.layers[i]
+				var have := Rect2(spr.position, spr.region_rect.size if spr.region_enabled else spr.texture.get_size())
+				_ok(have.encloses(Rect2(corner, VIEW)), "%s 图层 %s 盖不满：镜头在 %s，图在 %s" % [id, spr.name, corner, have])
+	area.sync_parallax(was)
+
+func _stand_test(id: String, key: String) -> void:
+	player.sim = {}
+	enter_at(key)
+	await _frames(30)
+	var at: Vector2 = area.v(area.nodes[key])
+	_ok(player.state != "air" and player.position.distance_to(at) <= 8.0,
+		"%s 门口 %s 站不住，落到 %s" % [id, key, player.position.round()])
+
+# ---- 从出发点走着去每个区域再回来
+## 整颗星球的图：站在「区域.节点」，能沿哪条路 / 梯子 / 门到哪个「区域.节点」
+func _graph(planet: String) -> Dictionary:
+	var g := {}
+	for id in world.planets[planet].areas:
+		var b := read_book(id)
+		for i in b.paths.size():
+			var p: Dictionary = b.paths[i]
+			for ends in [[p.a, p.b], [p.b, p.a]]:
+				_edge(g, id + "." + str(ends[0]), {"to": id + "." + str(ends[1]), "path": p})
+		for m in b.get("moves", []):
+			_edge(g, id + "." + str(m.a), {"to": id + "." + str(m.b), "move": m})
+		for d in doors_of(id):
+			_edge(g, id + "." + d.at, {"to": d.to + "." + d.entry, "door": d.at, "goal": d.to, "entry": d.entry})
+	return g
+
+func _edge(g: Dictionary, from: String, e: Dictionary) -> void:
+	if not g.has(from): g[from] = []
+	g[from].append(e)
+
+## 最少步数的走法；goal 是区域名就算到了那个区域任何一处
+func _route(g: Dictionary, from: String, goal: String) -> Array:
+	var back := {from: []}
+	var queue := [from]
+	while not queue.is_empty():
+		var at: String = queue.pop_front()
+		if at == goal or at.get_slice(".", 0) == goal:
+			var out := []
+			while not back[at].is_empty():
+				out.push_front(back[at][1])
+				at = back[at][0]
+			return out
+		for e in g.get(at, []):
+			if not back.has(e.to):
+				back[e.to] = [at, e]
+				queue.append(e.to)
+	return []
+
+func _tour_test(planet: String) -> void:
+	var p: Dictionary = world.planets[planet]
+	var home := "%s.%s" % [p.start, p.entry]
+	var g := _graph(planet)
+	load_area(p.start, p.entry)
+	await _frames(20)
+	for id in p.areas:
+		if id == p.start: continue
+		var there := _route(g, home, id)
+		var steps := there.duplicate()
+		if there.is_empty():
+			_ok(false, "从 %s 没有路去 %s" % [home, id])
+			continue
+		var back := _route(g, there[-1].to, home)
+		_ok(not back.is_empty(), "从 %s 没有路回 %s" % [id, home])
+		steps.append_array(back)
+		var names := PackedStringArray([home])
+		var ok := true
+		for e in steps:
+			names.append(e.to)
+			ok = await _travel(e)
+			if not ok: break
+		_ok(ok, "从 %s 走去 %s 再回来，卡在 → %s，人在 %s %s %s" % [home, id, names[-1], area.id, player.position.round(), player.state])
+		if not ok:
+			load_area(p.start, p.entry)
+			await _frames(20)
+		print("TOUR %s 来回 %d 步：%s" % [id, steps.size(), " → ".join(names)])
+
+	await _every_edge_test(planet, g, home)
+
+## 从 from 出发能到的地方：{节点: [上一个节点, 那一步]}，近的排前面
+func _reach(g: Dictionary, from: String) -> Dictionary:
+	var back := {from: []}
+	var queue := [from]
+	while not queue.is_empty():
+		var at: String = queue.pop_front()
+		for e in g.get(at, []):
+			if back.has(e.to): continue
+			back[e.to] = [at, e]
+			queue.append(e.to)
+	return back
+
+## 从出发点开始一直走，不瞬移，直到每条路、每架梯子、每扇门的两个方向都走过一遍（折返石阶的拐弯只有连着走才测得到）。
+## mine(从哪, 那一步) = 只要求走这些，路过别的不算；不写就是全部
+func _every_edge_test(planet: String, g: Dictionary, home: String, mine := Callable()) -> void:
+	var left := {}
+	for from in g:
+		for e in g[from]: if not mine.is_valid() or mine.call(from, e): left[[from, e]] = true
+	var total := left.size()
+	var at := home
+	load_area(at.get_slice(".", 0), at.get_slice(".", 1))
+	await _frames(20)
+	while not left.is_empty():
+		# 离得最近、还没走过的一步；走过去的路上经过的也算
+		var best := []
+		var back := _reach(g, at)
+		for n in back:
+			for e in g.get(n, []):
+				if left.has([n, e]):
+					best = [e]
+					break
+			if best.is_empty(): continue
+			var to: String = n
+			while not back[to].is_empty():
+				best.push_front(back[to][1])
+				to = back[to][0]
+			break
+		if best.is_empty(): break
+		for e in best:
+			var was := player.position
+			var ok := await _travel(e)
+			_ok(ok, "%s 连着走 %s → %s 走不通，从 %s 出发，人在 %s %s %s" % [planet, at, e.to, was.round(), area.id, player.position.round(), player.state])
+			left.erase([at, e])
+			at = e.to
+			if not ok:
+				load_area(at.get_slice(".", 0), at.get_slice(".", 1))
+				await _frames(20)
+	_ok(left.is_empty(), "%s 有 %d 步从 %s 走不到" % [planet, left.size(), home])
+	print("TOUR %s 不瞬移连着走：%d 步（每条路、梯子、门两个方向）剩 %d" % [planet, total, left.size()])
+
+## 走一步：从现在站的地方，像玩家一样按键，走到这条路 / 梯子 / 门的那一头
+func _travel(e: Dictionary) -> bool:
+	if e.has("door"):
+		var d: Dictionary = area.door_near(player.position)
+		if d.get("at", "") != e.door or player.state == "air": return false
+		await go(d)
+		await _frames(4)
+		return area.id == e.goal and player.state != "air"
+	var to: Vector2 = area.v(area.nodes[e.to.get_slice(".", 1)])
+	if e.has("move"): return await _travel_move(e.move)
+	if e.path.kind in ["ladder", "lift"]:
+		var key := "up" if to.y < player.position.y else "down"
+		player.sim = {key: true}
+		for i in 900:
+			await get_tree().physics_frame
+			if player.state == "ground" and absf(player.position.y - to.y) <= 3.0: break
+		player.sim = {}
+		await _frames(4)
+		return player.position.distance_to(to) <= 10.0
+	for i in area.floor_paths.size():
+		var fp: Dictionary = area.floor_paths[i]
+		if fp.a == e.path.a and fp.b == e.path.b:
+			var from: String = fp.a if e.to.get_slice(".", 1) == fp.b else fp.b
+			await _walk_to(to, area.fork_hint(i, from))
+			return player.is_on_floor() and (player.position + Vector2(0, player.sink)).distance_to(to) <= 9.0
+	return false
+
+## walk.json 的 moves：不是沿着一条路走的一步，从节点 a 到 b。how = jump 从 fx 跳到 tx / drop 在 fx 按 ↓ 落下去 / enter、leave 进出门 / indoor 在屋里走 / step 隔一条小缝走过去 / fall 从边上走出去掉下去
+func _travel_move(m: Dictionary) -> bool:
+	var to: Vector2 = area.v(area.nodes[m.b])
+	match m.how:
+		"jump":
+			for i in 4:
+				if await jump(m, i): return true
+				if absf(player.feet().y - area.v(area.nodes[m.a]).y) > 4.0: return false
+			return false
+		"drop":
+			await _walk_to(Vector2(m.fx, 0), "")
+			player.sim = {"down": true}
+			await _frames(3)
+			player.sim = {}
+			for i in 120:
+				await get_tree().physics_frame
+				if i > 6 and player.state == "ground": break
+		"fall":                                  # 从敞着的边上走出去，落到下面
+			await _walk_to(area.v(area.nodes[m.a]), "")
+			player.sim = {"right" if to.x > player.position.x else "left": true}
+			for i in 60:
+				await get_tree().physics_frame
+				if player.state != "ground": break
+			player.sim = {}
+			for i in 180:
+				await get_tree().physics_frame
+				if player.state == "ground": break
+		"enter", "leave":
+			player.sim = {"up" if m.how == "enter" else "down": true}
+			await _frames(3)
+			player.sim = {}
+			await _frames(4)
+			if area.town.houses.values().any(func(h): return h.inside) != (m.how == "enter"): return false
+	await _walk_to(to, "")
+	return player.is_on_floor() and player.feet().distance_to(to) <= 9.0
+
+## 一跳，第 n 种起跳点（0～3）。两条线上下叠着 12 像素以上的：站在底下直着往上跳，每次往里挪一点；
+## 没叠着的：从边上退开几像素助跑，按住方向到快落地（过了 tx 再 8 像素松手；落脚的地方窄就写 past）
+func jump(m: Dictionary, n: int) -> bool:
+	var to: Vector2 = area.v(area.nodes[m.b])
+	var over: bool = m.span[1] - m.span[0] >= 12.0
+	var dir := signf(m.tx - m.fx)
+	var key := ""
+	var hint := ""                          # 起跳的那条路要在分岔口选的（on = 从哪条路上跳）
+	if m.has("on"):
+		for i in area.floor_paths.size(): if [area.floor_paths[i].a, area.floor_paths[i].b] == m.on: hint = area.fork_hint(i, m.a)
+	if over: await _walk_to(Vector2(clampf(m.tx, m.span[0] + 3.0 + n * 3.0, m.span[1] - 3.0 - n * 3.0), 0), hint)
+	else:
+		key = "right" if dir > 0 else "left" if dir < 0 else ""
+		await _walk_to(Vector2(m.fx - dir * n * 6.0, 0), hint)
+	player.sim = {"jump": true}
+	if key != "": player.sim[key] = true
+	await _frames(12)
+	for i in 120:
+		await get_tree().physics_frame
+		if key != "" and (m.tx - player.position.x) * dir < -float(m.get("past", 8.0)): player.sim.erase(key)
+		if player.state == "ground": break
+	player.sim = {}
+	await _frames(4)
+	if player.state != "ground": return false
+	await _walk_to(to, "")
+	return player.is_on_floor() and player.feet().distance_to(to) <= 9.0
+
+## 走到 x 停稳；hint = 分岔口要按住的 ↑ / ↓
+func _walk_to(to: Vector2, hint: String) -> void:
+	var from := player.position.x
+	for i in int(absf(to.x - from) / player.RUN_SPEED * 90.0) + 240:
+		var left := to.x - player.position.x
+		var brake: float = player.velocity.x * player.velocity.x * player.DECEL_TIME / (2.0 * player.RUN_SPEED)
+		player.sim = {}
+		if absf(left) > brake + 2.0:
+			player.sim["right" if left > 0 else "left"] = true
+			if not hint.is_empty() and absf(player.position.x - from) <= 16.0: player.sim[hint] = true
+		elif absf(player.velocity.x) < 1.0: break
+		await get_tree().physics_frame
+	player.sim = {}
+	await _frames(4)
+
+func _walk_test(id: String, idx: int, reverse: bool) -> void:
+	var p: Dictionary = area.floor_paths[idx].duplicate()
+	var pts: Array = p.points.duplicate()
+	if reverse:
+		pts.reverse()
+		p.a = area.floor_paths[idx].b
+		p.b = area.floor_paths[idx].a
 	var a: Vector2 = pts[0]
 	var b: Vector2 = pts[pts.size() - 1]
 	if absf(b.x - a.x) < 4.0: return
-	chen.place(a + Vector2(0, -1.0))
-	chen.sim = {}
+	player.place(a + Vector2(0, -1.0))
+	player.sim = {}
 	await _frames(12)
 	var key := "right" if b.x > a.x else "left"
 	var hint: String = area.fork_hint(idx, p.a)
-	chen.sim = {key: true}
-	if not hint.is_empty(): chen.sim[hint] = true
-	var limit := int(absf(b.x - a.x) / chen.RUN_SPEED * 60.0 * 2.0) + 90
+	player.sim = {key: true}
+	if not hint.is_empty(): player.sim[hint] = true
+	var limit := int(absf(b.x - a.x) / player.RUN_SPEED * 60.0 * 2.0) + 90
 	var reached := false
 	for i in limit:
 		await get_tree().physics_frame
-		if absf(chen.position.x - a.x) > 14.0: chen.sim.erase(hint)
-		if absf(chen.position.x - b.x) <= 9.0 or (b.x > a.x and chen.position.x >= b.x) or (b.x < a.x and chen.position.x <= b.x):
+		if absf(player.position.x - a.x) > 14.0: player.sim.erase(hint)
+		if absf(player.position.x - b.x) <= 9.0 or (b.x > a.x and player.position.x >= b.x) or (b.x < a.x and player.position.x <= b.x):
 			reached = true
 			break
-	chen.sim = {}
+	player.sim = {}
 	await _frames(6)
-	_ok(reached, "%s 路 %s→%s(%s) 走不到头，停在 %s" % [id, p.a, p.b, p.kind, chen.position.round()])
+	_ok(reached, "%s 路 %s→%s(%s) 走不到头，停在 %s" % [id, p.a, p.b, p.kind, player.position.round()])
 	if reached:
-		_ok(chen.is_on_floor() and absf(chen.position.y - b.y) <= 8.0,
-			"%s 路 %s→%s 走到头脚不在路上 pos=%s 目标=%s" % [id, p.a, p.b, chen.position.round(), b])
+		var feet: float = player.position.y + player.sink
+		if p.b in area.book.get("open_ends", []) and (player.position.x - b.x) * signf(b.x - a.x) > -5.0: return      # 敞着的头：刹车刹过了，正往下掉，本来就该这样
+		_ok(player.is_on_floor() and absf(feet - area.foot_y(idx, Vector2(player.position.x, b.y))) <= 4.0,      # 过了头一两步就看接着的那条路
+			"%s 路 %s→%s 走到头脚不在路上 pos=%s 目标=%s" % [id, p.a, p.b, player.position.round(), b])
+
+## 平台：站在两头和中间，只点一下 ↓，要落到下面那层站稳（正好在梯子口就是爬着下）。底下没有地面的地方按了不许掉下去
+func _drop_test(id: String, idx: int) -> void:
+	var fp: Dictionary = area.floor_paths[idx]
+	var a: Vector2 = fp.points[0]
+	var b: Vector2 = fp.points[-1]
+	for k in [0.0, 0.12, 0.5, 0.88, 1.0]:
+		var x := roundf(lerpf(a.x, b.x, k))
+		var y: float = area.path_y(idx, x, a.y)
+		area.release_forks()
+		player.sim = {}
+		player.place(Vector2(x, y - 1.0))
+		await _frames(12)
+		if player.stood != idx: continue                    # 端点上接着别的路，站的不是这段平台
+		var below: bool = area.floors_at(x).any(func(q): return q > y + 14.0)
+		var from := player.position
+		player.sim = {"down": true}
+		await _frames(3)
+		player.sim = {}
+		await _frames(3)
+		if player.state == "climb":
+			player.sim = {"down": true}
+			for i in 600:
+				await get_tree().physics_frame
+				if player.state != "climb": break
+			player.sim = {}
+		await _frames(90)
+		if below:
+			_ok(player.is_on_floor() and player.position.y > from.y + 8.0 and absf(player.position.x - x) < 10.0,
+				"%s 平台 %s→%s 站在 x=%d 按 ↓ 下不来，人在 %s" % [id, fp.a, fp.b, x, player.position.round()])
+		else:
+			print("NOTE %s 平台 %s→%s x=%d 底下没有地面，↓ 不落" % [id, fp.a, fp.b, x])
+			_ok(player.position.distance_to(from) < 2.0, "%s 平台 %s→%s x=%d 底下是空的还掉下去了" % [id, fp.a, fp.b, x])
+
+## 分岔口：站在每条路上、离节点 0~12 像素的地方，按住 ↑ 或 ↓ 往路里走，不许从两条路中间掉下去
+func _fork_test(id: String, f: Dictionary) -> void:
+	var low := -INF
+	for i in f.paths:
+		for dx in range(0, 60, 4): low = maxf(low, area.path_y(i, f.pos.x + f.dir * dx, f.pos.y))
+	for i in f.paths:
+		for dx in range(0, 13, 3):
+			var x: float = f.pos.x + f.dir * dx
+			for hint in ["up", "down"]:
+				area.release_forks()
+				player.sim = {}
+				player.place(f.pos + Vector2(0, -200))      # 先离开岔口：上一趟关着的那条要等一帧才真的开
+				await _frames(2)
+				player.place(Vector2(x, area.path_y(i, x, f.pos.y)))
+				player._board(i)
+				player.lift = 0.0
+				player.stood = i
+				await _frames(6)
+				player.sim = {hint: true, ("right" if f.dir > 0 else "left"): true}
+				await _frames(14)
+				player.sim = {}
+				await _frames(16)
+				_ok(player.is_on_floor() and player.position.y <= low + 4.0, "%s 分岔口 %s 站在 %s→%s 离节点 %d 按 %s 掉下去了，人在 %s" %
+					[id, f.node, area.floor_paths[i].a, area.floor_paths[i].b, dx, hint, player.position.round()])
 
 func _ladder_test(id: String, l: Dictionary) -> void:
 	var top: Vector2 = l.top
 	var bottom: Vector2 = l.bottom
-	chen.place(bottom + Vector2(0, -1))
-	if not l.get("bottom_floor", true): chen._grab(l)
-	chen.sim = {}
+	player.place(bottom + Vector2(0, -1))
+	if not l.get("bottom_floor", true): player._grab(l)
+	player.sim = {}
 	await _frames(8)
-	chen.sim = {"up": true}
-	var limit := int((bottom.y - top.y) / chen.CLIMB_SPEED * 60.0 * 1.6) + 60
+	player.sim = {"up": true}
+	var limit := int((bottom.y - top.y) / player.CLIMB_SPEED * 60.0 * 1.6) + 60
 	for i in limit:
 		await get_tree().physics_frame
-		if chen.state != "climb" and chen.position.y <= top.y + 2.0: break
-	chen.sim = {}
+		if player.state != "climb" and player.position.y <= top.y + 2.0: break
+	player.sim = {}
 	await _frames(10)
-	_ok(chen.position.distance_to(top) <= 10.0, "%s 梯子 %s↔%s 往上爬不到顶，停在 %s 顶=%s" % [id, l.a, l.b, chen.position.round(), top])
-	chen.place(top + Vector2(0, -1))
-	if not l.get("top_floor", true): chen._grab(l)
+	_ok(player.position.distance_to(top) <= 10.0, "%s 梯子 %s↔%s 往上爬不到顶，停在 %s 顶=%s" % [id, l.a, l.b, player.position.round(), top])
+	player.place(top + Vector2(0, -1))
+	if not l.get("top_floor", true): player._grab(l)
 	await _frames(8)
-	chen.sim = {"down": true}
+	player.sim = {"down": true}
 	for i in limit:
 		await get_tree().physics_frame
-		if chen.state != "climb" and chen.position.y >= bottom.y - 2.0: break
-	chen.sim = {}
+		if player.state != "climb" and player.position.y >= bottom.y - 2.0: break
+	player.sim = {}
 	await _frames(10)
-	_ok(chen.position.distance_to(bottom) <= 10.0, "%s 梯子 %s↔%s 往下爬不到底，停在 %s 底=%s" % [id, l.a, l.b, chen.position.round(), bottom])
+	_ok(player.position.distance_to(bottom) <= 10.0, "%s 梯子 %s↔%s 往下爬不到底，停在 %s 底=%s" % [id, l.a, l.b, player.position.round(), bottom])

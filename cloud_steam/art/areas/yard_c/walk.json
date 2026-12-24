@@ -1,0 +1,70 @@
+{
+ "_comment": "tools/yard_make.py 造的，别手改",
+ "size": [
+  1440,
+  540
+ ],
+ "spawn": "东头",
+ "wall_h": 90,
+ "nodes": {
+  "东头": [
+   1432,
+   300
+  ],
+  "缝300": [
+   0,
+   300
+  ]
+ },
+ "paths": [
+  {
+   "a": "缝300",
+   "b": "东头",
+   "kind": "walk",
+   "points": [
+    [
+     0,
+     300
+    ],
+    [
+     1432,
+     300
+    ]
+   ]
+  }
+ ],
+ "moves": [],
+ "props": [],
+ "houses": [],
+ "layers": [
+  {
+   "name": "sky",
+   "speed": [
+    0,
+    0
+   ]
+  },
+  {
+   "name": "plain",
+   "speed": [
+    0.12,
+    1
+   ],
+   "repeat": true
+  },
+  {
+   "name": "main",
+   "speed": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "front",
+   "speed": [
+    1.25,
+    1
+   ]
+  }
+ ]
+}

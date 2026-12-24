@@ -1,0 +1,24 @@
+{
+ "_comment": "tools/sand_town_folk_art.py 生成，别手改。图里朝右，100ms 一帧，一行 cols 帧。frames 里重复的帧号 = 停住。eyes：每帧眼睛的位置 [x, y]（这一帧里的像素）；null = 看不见人（闭着眼、发晕、脸正对镜头）。look：每帧头朝哪，度数，0 = 正前方、往下为正、180 = 扭头看身后。",
+ "frame": [
+  80,
+  68
+ ],
+ "sheet": "sand_dunzi.png",
+ "count": 11,
+ "cols": 10,
+ "anchor": [
+  36,
+  63
+ ],
+ "faces": "right",
+ "ms": 100,
+ "note": "墩子：拿瓢给牛泼水，不抓人",
+ "works": "水桶已经画在图里",
+ "anims": {
+  "idle": {"frames": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1], "loop": true, "note": "拿着瓢喘气"},
+  "splash": {"frames": [2, 3, 3, 4, 5, 5, 6, 7, 8, 9, 10], "loop": false, "note": "招牌动作：舀一瓢，抡起来泼出去。牛站在他前面 35~50 格正好泼着"}
+ },
+ "eyes": [null, null, null, null, null, null, null, null, null, null, null],
+ "look": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}
