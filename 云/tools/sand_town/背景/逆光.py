@@ -6,7 +6,7 @@ import sys, json; from pathlib import Path
 sys.dont_write_bytecode = True; HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE.parent / '定调一屏'))
 from 定稿 import *
 OUT_ = ROOT / 'art/sand_town/背景/逆光'; CX0, CX1, CY0 = -2060, 4140, 181; LOW = 480 - CY0   # 陶瓦镇镜头到 3660，往东多画一屏好接集市；镜头最低时离 cy=181 多远
-SPD = dict(天=(.02, .02), 远山=(.08, .06), 沙尘=(.22, .12), 远坡=(.42, .25), 光晕=(.02, .02), 近坡=(.70, .38))
+SPD = dict(天=(.02, .02), 云丝=(.07, .04), 远山=(.08, .06), 沙尘=(.22, .12), 远坡=(.42, .25), 光晕=(.02, .02), 近坡=(.70, .38))
 SUN0 = 327                                            # 镜头在最西头时太阳的屏幕 x；往东走每 50 像素退 1
 def sun(v, cx): return SUN0 - .02 * (cx - CX0) + v * (cx - CX0)      # 镜头在 cx 时，太阳落在速度 v 那层的哪个 x
 class B(Lay):
@@ -19,15 +19,21 @@ mix = lambda c, air: (np.array(c, float) * (1 - air) + AIR.reshape(3) * air).rou
 UPY = 12                                              # 天往上多画几行，镜头升到晒场时顶上不漏
 def tian():
     l = B('天'); l.h += UPY; l.a = np.zeros((l.h, l.w, 4), np.uint8); X, Y = l.grid(); Y = Y - UPY; d = glow(X, Y, SUN0) + (fbm(l.w, l.h, 90, 14, 3) - .5) * 26; v = 1 - np.clip((d - SR) / 330, 0, 1)**.80
-    n = fbm(l.w, l.h, 150, 4.2, 8, 3); th = .66; c = (n > th) & (Y < 140) & (Y > 16); v = v + np.where(c, np.clip((n - th) * 3.2, 0, .075), 0)
     l.idx(Y > -99, clean(tone(np.clip(v, 0, .999), 17), 3), SKY); l.put(np.hypot(X - SUN0, Y - SY) < SR + 4, lch(.975, .045, 96)); l.put(np.hypot(X - SUN0, Y - SY) < SR, (255, 254, 246)); return l, -UPY
+def yunsi():
+    """薄云丝，加法叠亮，只比天亮一点点。全是横的、断断续续、两头和上下边都虚。只在镇西和最东头各有两三丝，中间一大半的屏干净。比远山走得还慢，因为它在最后头。"""
+    l = B('云丝'); l.add = True; X, Y = l.grid(); V = np.zeros(X.shape); n = fbm(l.w, l.h, 64, 2.6, 5, 3); n2 = fbm(l.w, l.h, 19, 1.6, 9, 2)
+    for x, y, L_, th in ((-60, 47, 210, 3.4), (18, 66, 120, 2.4), (-30, 91, 100, 2.0), (716, 39, 190, 3.2), (772, 58, 150, 2.6), (740, 84, 90, 1.8)):      # 左头, 高, 长, 半厚
+        t = np.clip((X - x) / L_, 0, 1); yc = y + (line1(l.w, 90, int(y), 2) - .5)[None] * 4; k = np.sin(np.pi * t)**.8 * np.clip(1 - np.abs(Y - yc) / th, 0, 1); V = np.maximum(V, k * (.35 + 1.3 * n) + (n2 - .5) * .5 * (k > 0))
+    for lo, hi, c in ((.24, .52, (3, 4, 3)), (.52, 9, (7, 8, 6))): m = (V > lo) & (V <= hi); l.a[m, :3] = c; l.a[m, 3] = 255
+    return l, 0
 def guangyun():
     l = B('光晕'); l.add = True; X, Y = l.grid(); d = glow(X, Y, SUN0, 1, 1.05) + (noise(l.w, l.h, 34, 16, 2) - .5) * 12
     for R, c in ((118, (8, 6, 3)), (82, (9, 7, 4))): m = (d < R) & (Y < 214); l.a[m, :3] += np.array(c, np.uint8); l.a[m, 3] = 255
     return l, 0
 # ---------------------------------------------------------------- 远山：平顶山和晒白的盐滩
 HZ = 184
-MESA = [(-120, 34, 128, 21), (418, 536, 120, 27), (602, 646, 140, 29)]          # x0 x1 顶 种子
+MESA = [(-120, 34, 128, 21), (402, 498, 139, 24), (602, 646, 140, 29)]          # x0 x1 顶 种子
 def yuanshan():
     l = B('远山'); X, Y = l.grid()
     for x0, x1, top, sd in MESA:
@@ -38,10 +44,22 @@ def yuanshan():
     shimmer(l, 146, 200, 2.2, 5); return l, 0
 # ---------------------------------------------------------------- 沙尘：贴地的扁沙
 def lu(w): return 195 + (line1(w, 60, 7) - .5) * 6          # 赶集路：牛车踩的那条线
+HOU = [(-20, 193), (330, 192), (430, 180), (520, 166), (590, 170), (650, 178), (720, 163), (812, 156), (862, 114), (920, 111), (1134, 111), (1154, 164), (1230, 178), (1300, 191), (1480, 190), (1600, 172), (1740, 164), (1860, 184)]        # 沙尘的顶有多高：小 = 厚。最高 111，别再往上：再高就压到太阳了。两头陡的地方（812～862、1134～1154）平顶山正好躲在尖山、土楼、大石头后头，别挪
 def shachen():
-    l = B('沙尘'); X, Y = l.grid(); D = ramp([(.72, .075, 42), (.79, .072, 54), (.86, .062, 66), (.92, .05, 78), (.965, .03, 90)], 8); n = fbm(l.w, l.h, 120, 6.5, 31, 3)
-    c = 184 + (line1(l.w, 170, 9, 2) - .5) * 26; m = (Y >= c[None] + (n - .5) * 26) & (Y < 215); q = .52 + (n - .5) * .55 - np.clip((Y - 186) / 40, 0, 1) * .15; l.idx(despeck(despeck(m, 4), 4), clean(tone(np.clip(q, 0, .99), 8), 3), D)
-    qiao(l, 1456, 201, sun(.22, 3500)); yao(l, 566, 198, sun(.22, -800))
+    """贴地的热沙尘，一段厚一段薄。厚的地方是一缕缕平的沙帘叠起来，越往上越淡；两头往外抽成长丝，不是一个鼓包。厚的那段把平顶山整座盖住。"""
+    l = B('沙尘'); X, Y = l.grid(); r = np.random.RandomState(41); n2 = fbm(l.w, l.h, 60, 3.2, 35, 3)
+    C = ramp([(.905, .052, 66), (.88, .056, 60), (.85, .060, 52), (.80, .064, 46), (.755, .070, 42)], 7); xs = np.arange(-400, l.w + 400); H = curve(xs, [(-400, 193)] + HOU + [(2300, 188)])
+    lvl = np.full(X.shape, -1); y = 104
+    while y < 216:                                                              # 一缕一缕往下排：每缕 2～4 行，左右各错开一截，两头各自收尖
+        k = r.randint(2, 5); dx = int(r.uniform(-30, 30)); wob = (line1(l.w, 34, int(r.randint(9999)), 2) - .5) * 5
+        for j in range(k):
+            if y + j >= l.h: continue
+            xx = X[0].astype(int); h = H[np.clip(xx + dx + (j - k // 2) * 7 + 400, 0, len(H) - 1)] + wob; d = (y + j - h) / np.clip(200 - h, 8, 99); lvl[y + j] = np.where(d >= 0, np.clip((d + (n2[y + j] - .5) * .16) * 7, 0, 6), -1)
+        y += k
+    on = lvl >= 0; on |= (np.cumsum(on, 0) >= 7) & (Y < 216); on = despeck(on, 4); lvl = np.where(on, np.maximum(lvl, 0), -1)      # 一列里有过 7 行沙，下面就全是沙，不留小洞
+    for i in range(7): l.put(on & (lvl >= i), C[i])
+    m = (Y > 186) & (Y < 216) & (n2 > .56); l.put(m, C[3])
+    qiao(l, 1456, 201, sun(.22, 3500)); yao(l, YX, 198, sun(.22, -800))
     c = lu(l.w); m = Y >= c[None]; gl, fc = gullies(l, c[None], 12, 30); clay(l, m, .50 + (fbm(l.w, l.h, 50, 3, 13) - .5) * .34, bands(l, 33, (1.5, 4), 1.5, gl * .2), .34); return l, 0
 # ---------------------------------------------------------------- 粘土山
 def gou(w, c, seed, s, peak):
@@ -123,7 +141,7 @@ def dagang(l, x, y, sx, k=3., air=.14):
     for a in (19.4, 24): dr.line([P(a, 0), P(a - .6, 39.4)], fill=1, width=2)
     for c in np.arange(3, 38, 3.7): dr.line([P(18.6, c), P(24.8, c + .5)], fill=1)
     dr.line([P(9, 37.6), P(25.4, 38.6)], fill=1, width=2); dr.line([P(19.4, 4), P(24, 14.5)], fill=1); dr.line([P(24, 18), P(19.2, 29)], fill=1); z = np.array(im); w.put(z, K[1]); w.put(edge(z, int(-o), 0) & (noise(w.w, w.h, 5, 11, 7) > .55), mix(RIM2, air)); l.lay(w)
-def dashi(l, x, y, sx, k=1.7, air=.15):
+def dashi(l, x, y, sx, k=1.7, air=.42):
     """条纹大石头：一整块翻起来的彩色石头，夹层是弯的，右边悬着，底下掏空看得见后头；一道裂口，太阳从里头透过来。"""
     w = l.win(x - 105 * k, x + 92 * k); X, Y = w.grid(); u, v = (X - x) / k, (Y - y) / k; P = [(-98, 2), (-88, -9), (-70, -15), (-60, -27), (-44, -33), (-36, -47), (-14, -62), (12, -70), (38, -67), (60, -55), (76, -38), (82, -24), (84, -10)]
     top = np.interp(u[0], *zip(*P))[None] + ((line1(w.w, 13, 71) - .5) * 5 / k)[None]; low = np.interp(u[0], [-98, -52, -40, -18, 8, 30, 44, 58, 70, 83], [3, 3, -4, -14, -18, -14, -3, 5, -9, -25])[None] + (line1(w.w, 9, 73) - .5)[None] * 3; m = (u > -98) & (u < 82 + (line1(w.h, 7, 74)[:, None] - .5) * 5) & (v > top) & (v < low)
@@ -168,7 +186,7 @@ def yao(l, x, y, sx, air=.30):
         cx = x + a; f = (X - cx) / ww * np.sign(sx - x); z = (np.hypot((X - cx) / ww, np.minimum(Y - y, 0) / h) < 1 + (noise(w.w, w.h, 6, 5, sd) - .5) * .06) & (Y < y + 4); ch = (np.abs(X - cx - ww * .62) < 2.6 - (y - Y) / h * .5) & (Y > y - h * YAN) & (Y < y + 3); cap = (np.abs(X - cx - ww * .62) < 3.4) & (np.abs(Y - y + h * YAN) < 1.3); al = z | ch | cap
         clay(w, al, .44 + np.where(f > .5, .15, np.where(f < -.4, -.10, 0)) + (fbm(w.w, w.h, 9, 4, sd) - .5) * .24, bands(w, sd + 60, (3, 6), 1.), air, 1., .2); w.put(cap, mix(G[6], air)); w.put(np.hypot((X - cx + ww * .15) / (ww * .26), np.minimum(Y - y, 0) / (h * .5)) < np.where(Y < y + 3, 1, 0), mix(G[2], air)); bian(w, al, sx, air, sd + 20, .36)
     l.lay(w)
-YAN = 1.75; ZUI = [(566 - 12 + 14.3, 198 - 20 * YAN), (566 + 20 + 9.3, 198 - 13 * YAN)]            # 烟囱口在沙尘层的哪里
+YAN = 1.75; YX = 624; ZUI = [(YX - 12 + 14.3, 198 - 20 * YAN), (YX + 20 + 9.3, 198 - 13 * YAN)]            # 烟囱口在沙尘层的哪里
 # ---------------------------------------------------------------- 整条的布置
 def yuanpo():
     l = B('远坡'); S = lambda cx: sun(.42, cx); P = lambda *a, **k: liang(l, *shan(l, *a, **k))
@@ -199,7 +217,7 @@ def jinpo():
          ([(1160, 216), (1290, 213), (1400, 213), (1480, 207), (1560, 200), (1600, 202), (1660, 208), (1840, 212)], 37, -350, dict(s=18)),
          ([(1680, 218), (1780, 206), (1880, 200), (1990, 204), (2120, 196), (2240, 203), (2380, 208), (2570, 212)], 43, 300, dict(step=6)),
          ([(2400, 218), (2540, 208), (2680, 200), (2800, 206), (2960, 198), (3100, 204), (3240, 209), (3460, 214)], 51, 1500, dict(dip=-.18, s=26)),
-         ([(3280, 217), (3480, 214), (3640, 216), (3800, 213), (3960, 216), (4080, 210), (4170, 203), (4230, 202), (4300, 209), (4420, 214), (4600, 214), (l.w + 60, 214)], 59, 3300, dict(s=20, jag=5))]
+         ([(3280, 217), (3480, 214), (3640, 216), (3800, 213), (3960, 216), (4080, 210), (4170, 203), (4230, 202), (4300, 209), (4420, 214), (4600, 214), (l.w + 60, 214)], 59, 3300, dict(s=78, jag=4, th=(9, 19), fold=2., cut=1.2, side=.05, near=.17, v0=.27))]
     for pts, sd, cx, k in M:
         for x in np.arange(pts[0][0] + 60, pts[-1][0] - 30, 85) + r.uniform(-30, 30, len(np.arange(pts[0][0] + 60, pts[-1][0] - 30, 85))): 
             if x < l.w - 10: q = B('近坡', x - 40, x + 40); t = Tone(q.w, q.h); tuft(t, 40, np.interp(x, *zip(*pts)) + 2, 5, r.uniform(6, 12), 4, int(x) + 500, w0=1.8); q.put(t.M, G[3]); l.lay(q)
@@ -223,15 +241,15 @@ def chen():
     Image.fromarray(strip_(F)).save(OUT_ / '牛车_沙.png')
 SW, SH = 74, 112
 def yan():
-    """窑烟：16 帧一圈，一整股往上走，不是一粒一粒的。出口细，被风带着往右歪，越高越散，到头断成几缕；背着太阳是灰玫瑰色，右上边亮。"""
-    D = np.array([mix(c, .20) for c in ramp([(.64, .06, 30), (.73, .055, 42), (.83, .05, 60), (.92, .042, 78)], 4)], np.uint8); N = 16
+    """窑烟：16 帧一圈，一整股往上走，不是一粒一粒的。出口细，被风带着往右歪，越高越散，边是碎的，过半就断成一片片，到头没了。只比后头的天深一点点，别抢。位置在太阳东边：装车台到桥西头都不压太阳。"""
+    D = np.array([mix(c, .30) for c in ramp([(.80, .055, 48), (.835, .055, 56), (.87, .055, 64), (.90, .052, 72)], 4)], np.uint8); N = 16
     for nm, k, sd in (('窑烟', 1., 3), ('窑烟_小', .62, 8)):
-        F = []; P1, P2 = 56, 28; g1, g2 = [np.random.RandomState(sd + i).rand(n, 12) for i, n in enumerate((4, 4))]
+        F = []; P1, P2 = 56, 28; g1, g2 = [np.random.RandomState(sd + i).rand(n, 12) for i, n in enumerate((4, 4))]; g3 = np.random.RandomState(sd + 5).rand(8, 34)
         def per(g, per_, x, y, sx):                                              # 上下循环的噪声，每圈正好接上
-            n = len(g); t = (y / per_ * n) % n; i = t.astype(int); f = t - i; f = f * f * (3 - 2 * f); u = np.clip(x / sx + 5, 0, 10.99); j = u.astype(int); h = u - j; h = h * h * (3 - 2 * h); return (g[i, j] * (1 - h) + g[i, j + 1] * h) * (1 - f) + (g[(i + 1) % n, j] * (1 - h) + g[(i + 1) % n, j + 1] * h) * f
+            n = len(g); t = (y / per_ * n) % n; i = t.astype(int); f = t - i; f = f * f * (3 - 2 * f); u = np.clip(x / sx + (5 if g.shape[1] < 20 else 16), 0, g.shape[1] - 1.01); j = u.astype(int); h = u - j; h = h * h * (3 - 2 * h); return (g[i, j] * (1 - h) + g[i, j + 1] * h) * (1 - f) + (g[(i + 1) % n, j] * (1 - h) + g[(i + 1) % n, j + 1] * h) * f
         for f in range(N):
-            X, Y = np.meshgrid(np.arange(SW) * 1., np.arange(SH) * 1.); up = (SH - 2 - Y) / k; t = np.clip(up / 104, 0, 1.2); a, b = Y + f * P1 / N, Y + f * P1 / N; c = 7 + (44 * t**1.7) * k + (per(g1, P1, X * 0 + 3, a, 9) - .5) * 15 * t; W_ = (1.7 + 11.5 * t**.85) * k * (.72 + .7 * per(g2, P2, X * 0 - 9, b, 9)); q = (X - c) / W_; e = per(g1, P1, X - c, a, 7) * .6 + per(g2, P2, X - c, b, 4) * .4
-            m = despeck((np.abs(q) + (e - .5) * 1.1 < 1 - np.clip(t - .55, 0, 1) * (.4 + 2.2 * e)) & (up >= 0) & (t < 1.02), 4); V = .42 + q * .26 + (e - .5) * .9 + t * .12; im = np.zeros((SH, SW, 4), np.uint8); im[m, :3] = D[clean(tone(np.clip(V, 0, .99), 4), 1, m)][m]; im[m, 3] = 255; F.append(im)
+            X, Y = np.meshgrid(np.arange(SW) * 1., np.arange(SH) * 1.); up = (SH - 2 - Y) / k; t = np.clip(up / 104, 0, 1.2); a, b = Y + f * P1 / N, Y + f * P1 / N; c = 7 + (34 * t**1.7) * k + (per(g1, P1, X * 0 + 3, a, 9) - .5) * 15 * t; W_ = (1.7 + 11.5 * t**.85) * k * (.72 + .7 * per(g2, P2, X * 0 - 9, b, 9)); q = (X - c) / W_; e = per(g1, P1, X - c, a, 7) * .6 + per(g2, P2, X - c, b, 4) * .4; fi = per(g3, P2, X - c, b, 2.6)
+            m = despeck((np.abs(q) + (e - .5) * 1.1 + (fi - .5) * (.35 + .9 * t) < 1 - np.clip(t - .34, 0, 1) * (.35 + 2.1 * e)) & (up >= 0) & (t < 1.02), 4); V = .34 + q * .22 + (e - .5) * .8 + t * .42; im = np.zeros((SH, SW, 4), np.uint8); im[m, :3] = D[clean(tone(np.clip(V, 0, .99), 4), 1, m)][m]; im[m, 3] = 255; F.append(im)
         Image.fromarray(strip_(F)).save(OUT_ / f'{nm}.png')
 KITE = [('红', (.66, .165, 32)), ('黄', (.80, .13, 78)), ('粉', (.74, .11, 12)), ('橙', (.74, .14, 55))]
 def zheng():
@@ -241,23 +259,30 @@ def zheng():
         for f in range(4):
             im = Image.new('RGBA', (26, 34)); d = ImageDraw.Draw(im); c = tuple(int(v) for v in mix(lch(L_, C_, h), .06)); c2 = tuple(int(v) for v in mix(lch(L_ - .13, C_, h), .06)); k = tuple(int(v) for v in mix(G[5], .25)); d.polygon([(8, 0), (13, 6), (8, 14), (3, 6)], fill=c); d.polygon([(8, 0), (8, 14), (3, 6)], fill=c2); d.point((8, 0), fill=tuple(int(v) for v in RIM)); P = [(8 + np.sin(t * .9 + f * np.pi / 2) * t * .22, 14 + t) for t in range(0, 11)]; d.line([(round(x), round(y)) for x, y in P], fill=k); [d.line([(round(P[t][0]) - 1, round(P[t][1])), (round(P[t][0]) + 1, round(P[t][1]))], fill=c) for t in (4, 8)]; d.line([(8, 7), (15, 17 + f % 2), (24, 33)], fill=k); F.append(np.array(im))
         Image.fromarray(strip_(F)).save(OUT_ / f'风筝_{n}.png')
+def niao():
+    """很远的鸟，6 帧：扇四下、滑两下。脸朝右，往左飞要翻。"""
+    F = ['.#...#.|..#.#..|...##..|.......', '.......|##.#.##|..###..|.......', '.......|...##..|.##.##.|#.....#', '.......|##.#.##|..###..|.......', '.......|#.....#|.#####.|.......', '.......|#.....#|.#####.|.......']; c = mix(G[4], .12); o = []
+    for f in F: im = np.zeros((4, 7, 4), np.uint8); [im.__setitem__((y, x), (*[int(v) for v in c], 255)) for y, w in enumerate(f.split('|')) for x, ch in enumerate(w) if ch == '#']; o.append(im)
+    Image.fromarray(strip_(o)).save(OUT_ / '远鸟.png')
 def jian():
     """能动的件和路，写进 件.json、路.json。"""
-    che(); chen(); yan(); zheng(); w = B('沙尘').w; c = lu(w); X = lambda cx, sx: int((cx - CX0) * .22 + sx); J = []
+    che(); chen(); yan(); zheng(); niao(); w = B('沙尘').w; c = lu(w); X = lambda cx, sx: int((cx - CX0) * .22 + sx); J = []
     for n, x, fl in (('一', 300, 0), ('三', 372, 0), ('二', 1290, 1), ('三', 1366, 1)):
         k = dict(层='沙尘', 毫秒=240, 像素每秒=5, 走='路', 从到=[-60, 860] if not fl else [900, w - 60], 翻=fl, 例x=x); J.append(dict(名='牛车_沙', 帧宽=CW, 帧高=CH, 帧数=8, **{**k, '毫秒': 130}, 跟着=f'牛车{n}', 差x=44 if not fl else 8 - CW)); J.append(dict(名=f'牛车{n}', 帧宽=52, 帧高=24, 帧数=4, **k))
     J.sort(key=lambda q: q['名'] != '牛车_沙')                                  # 沙都画在车后头，不盖住后面那辆
     for i, (x, y) in enumerate(ZUI): J.append(dict(名=('窑烟', '窑烟_小')[i], 层='沙尘', 帧宽=SW, 帧高=SH, 帧数=16, 毫秒=150, x=round(x) - 7, y=round(y) - SH + 2, 开始帧=i * 5))
     for i, (n, x, y) in enumerate((('红', 2284, 34), ('黄', 2322, 58), ('粉', 2362, 14), ('橙', 2392, 82))): J.append(dict(名=f'风筝_{n}', 层='远坡', 帧宽=26, 帧高=34, 帧数=4, 毫秒=220, 翻=1, x=x, y=y, 开始帧=i, 晃=[3, 2, 4 + i * .6]))
-    (OUT_ / '件.json').write_text(json.dumps(dict(说明='层 = 贴在哪一层前面，速度跟那层一样；写了「速」的用自己的。走=路 的 x 从「从到」一头到另一头再绕回来，脚底查 路.json；翻=1 往右走，图左右翻。牛车_沙 跟着前面那辆车，x = 车的 x + 差x，沙全部先画、车后画，翻的规矩一样。晃 = [左右像素, 上下像素, 几秒一圈]。例x 只是拼图时摆的位置。', 件=J), ensure_ascii=False, indent=1))
+    r = np.random.RandomState(5)
+    for i in range(9): J.append(dict(名='远鸟', 层='远坡', 帧宽=7, 帧高=4, 帧数=6, 毫秒=130 + int(r.randint(0, 5)) * 10, 开始帧=int(r.randint(0, 6)), 绕=dict(心=[int(972 + r.uniform(-5, 5)), int(68 + r.uniform(-24, 22))], 半径=[int(r.uniform(36, 62)), int(r.uniform(9, 24))], 几秒一圈=round(float(r.uniform(17, 24)), 1), 起点=round(float((r.uniform(0, 1)) % 1), 3))))
+    (OUT_ / '件.json').write_text(json.dumps(dict(说明='层 = 贴在哪一层前面，速度跟那层一样；写了「速」的用自己的。走=路 的 x 从「从到」一头到另一头再绕回来，脚底查 路.json；翻=1 往右走，图左右翻。牛车_沙 跟着前面那辆车，x = 车的 x + 差x，沙全部先画、车后画，翻的规矩一样。晃 = [左右像素, 上下像素, 几秒一圈]。绕 = 沿扁圆飞：t = 起点 + 秒/几秒一圈，x = 心x + 半径x·cos(2πt)，y = 心y + 半径y·sin(2πt)，这是图的正中；sin<0 是后半圈，画在这一层的后面，会被大缸挡住；cos 在变小就是往左飞，图左右翻。例x 只是拼图时摆的位置。', 件=J), ensure_ascii=False, indent=1))
     (OUT_ / '路.json').write_text(json.dumps(dict(说明='沙尘层图里的坐标 [x, y]，y 是脚底踩的那一行（按 cy=181 的行号，不用再减 层.y）', 路=[[int(x), round(float(c[x]), 1)] for x in range(0, w, 10)]), ensure_ascii=False))
-LAY = dict(天=tian, 远山=yuanshan, 沙尘=shachen, 远坡=yuanpo, 光晕=guangyun, 近坡=jinpo)
-def one(n): l, y = LAY[n](); a = l.a; ys = np.nonzero(a[..., 3].any(1))[0]; t = 0 if n in ('天', '光晕') else int(ys[0]); a = a[t:]; assert set(np.unique(a[..., 3])) <= {0, 255}; Image.fromarray(a).save(OUT_ / f'{n}.png'); return n, y + t, a.shape
+LAY = dict(天=tian, 云丝=yunsi, 远山=yuanshan, 沙尘=shachen, 远坡=yuanpo, 光晕=guangyun, 近坡=jinpo)
+def one(n): l, y = LAY[n](); a = l.a; ys = np.nonzero(a[..., 3].any(1))[0]; t = 0 if n in ('天', '光晕', '云丝') else int(ys[0]); a = a[t:]; assert set(np.unique(a[..., 3])) <= {0, 255}; Image.fromarray(a).save(OUT_ / f'{n}.png'); return n, y + t, a.shape
 if __name__ == '__main__':
     OUT_.mkdir(parents=True, exist_ok=True); w = [n for n in LAY if n in sys.argv[1:]] or list(LAY)
     from multiprocessing import get_context
     with get_context('fork').Pool(4) as p: R = {n: (y, s) for n, y, s in p.map(one, w)}
     jian()
     f = OUT_ / '层.json'; old = {q['名']: q for q in json.loads(f.read_text())['层']} if f.exists() else {}
-    for n, (y, s) in R.items(): old[n] = dict(名=n, 速=SPD[n], x=0, y=y, 宽=s[1], 高=s[0], **({'叠亮': True} if n == '光晕' else {}))
+    for n, (y, s) in R.items(): old[n] = dict(名=n, 速=SPD[n], x=0, y=y, 宽=s[1], 高=s[0], **({'叠亮': True} if n in ('光晕', '云丝') else {}))
     f.write_text(json.dumps(dict(说明='屏幕位置 = (x - round((cx+2060)*横), y - round((cy-181)*竖))。cx cy 是镜头左上角（槐树下坐标）。从后往前；叠亮 = 加法。', 层=[old[n] for n in LAY if n in old]), ensure_ascii=False, indent=1)); print(R)

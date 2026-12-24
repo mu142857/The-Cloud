@@ -122,6 +122,12 @@ class Region:
         bridges = [dict(kind=b["kind"], points=[s.N[b["a"].split("/")[1]], s.N[b["b"].split("/")[1]]], a=b["a"].split("/")[1], b=b["b"].split("/")[1], b_id=b["a"].split("/")[0]) for b in s.D["bridges"]]
         for p in [p for p in s.P if p["kind"] == "platform"]:                  # 平台中间按 ↓ 落到哪条路上，现算
             x = round((p["points"][0][0] + p["points"][-1][0]) / 2)
+            # 离台阶口 40 像素以内按 ↓ 是走下台阶（player.gd），要落下去得站远一点
+            tops = [min((q["points"][0], q["points"][-1]), key=lambda e: e[1]) for q in s.outside(s.P + bridges) if q["kind"] == "stairs"]
+            tops = [e[0] for e in tops if abs(e[1] - p["points"][0][1]) < 6]
+            free = [v for v in range(int(xs(p["points"])[0]) + 2, int(xs(p["points"])[1]) - 1) if all(abs(v - e) >= 43 for e in tops)]
+            if not free: continue
+            x = min(free, key=lambda v: abs(v - x))
             y = at(p["points"], x)
             if any(l["kind"] == "ladder" and abs(l["points"][0][0] - x) < 10 and abs(l["points"][0][1] - y) < 4 for l in s.P + bridges): continue      # 正在梯子口，按 ↓ 是下梯子
             below = [(at(q["points"], x), q) for q in s.outside(s.P + bridges) if at(q["points"], x) is not None and at(q["points"], x) > y + 14]

@@ -202,8 +202,8 @@ def planet(sh5,n5,sh6,n6):
     L.put('一屏','',fx+480*s,fy+20,56,560)
     x,y=TT['tw'](2330,950); L.put('铁栅门','镇上的地道口',x,y,56,560); x,y=D(200,560); L.put('盐水道','从左边出去，就到黑柜底下',x,y,56,560); x,y=TT['bg'](6000,1960); L.put('垃圾口','只能出，不能进',x,y,56,560); x,y=D(bitx,V.ZJ[1]); L.put('钻头','停在这儿，死路',x,y,56,560)
     for n in('盐道','羊道','柴火路','风口','岔渠','旧缆绳'): L.put('④ '+n if n=='旧缆绳' else n,'',*mid[n],50,420)
-    L.draw(); im.save(E.HERE+'/第六版_整颗星球.png'); print('整图',im.size,'标签问题',E.BAD[0])
-    v5=Image.open(E.HERE+'/旧图/第五版/整颗星球.png').convert('RGB'); k=s/.155; v5=v5.resize((int(v5.width*k),int(v5.height*k)),1); o=Image.new('RGB',(im.width,im.height+v5.height+190),PAPER); o.paste(im,(0,0)); dd=ImageDraw.Draw(o); dd.rectangle([0,im.height,im.width,im.height+130],fill=INK); dd.text((60,im.height+22),'下面是第五版，同一个比例，放在这儿比着看',font=F(74),fill=PAPER); o.paste(v5,(0,im.height+170)); o.save(E.HERE+'/第六版_和第五版比.png'); print('对比图',o.size)
+    L.draw(); im.save(E.HERE+'/旧图/第六版/第六版_整颗星球.png'); print('整图',im.size,'标签问题',E.BAD[0])
+    v5=Image.open(E.HERE+'/旧图/第五版/整颗星球.png').convert('RGB'); k=s/.155; v5=v5.resize((int(v5.width*k),int(v5.height*k)),1); o=Image.new('RGB',(im.width,im.height+v5.height+190),PAPER); o.paste(im,(0,0)); dd=ImageDraw.Draw(o); dd.rectangle([0,im.height,im.width,im.height+130],fill=INK); dd.text((60,im.height+22),'下面是第五版，同一个比例，放在这儿比着看',font=F(74),fill=PAPER); o.paste(v5,(0,im.height+170)); o.save(E.HERE+'/旧图/第六版/第六版_和第五版比.png'); print('对比图',o.size)
 if __name__=='__main__':
     s5,n5=(lambda:(setattr(V.S,'REG',V.V5),setattr(V.S,'LINK',V.V5L),V.shares(V.V5,V.V5L,V.kind5))[2])(); V.S.REG,V.S.LINK=V.REG,V.LINK; s6,n6=V.shares(V.REG,V.LINK,V.kind6)
     V.S.REG={**V.V5,**V.REG}; w=sys.argv[1:]

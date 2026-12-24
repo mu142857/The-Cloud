@@ -102,8 +102,8 @@
   {"layer": "晒场", "pic": "res://art/jing/镇/晒场_前.png", "at": [1016, 7], "size": [343, 6], "over": ["main", 10]},
   {"layer": "草_台阶脚", "pic": "res://art/jing/镇/件/草_台阶脚.png", "at": [436, 390], "size": [12, 12], "over": ["main", 10]},
   {"layer": "草_树根右", "pic": "res://art/jing/镇/件/草_树根右.png", "at": [561, 390], "size": [18, 12], "over": ["main", 10]},
-  {"layer": "最前", "pic": "res://art/jing/坡/最前.png", "at": [3037, 250], "size": [772, 270], "over": ["最前", 0], "ref": 1440, "speed": 1.35},
+  {"layer": "最前", "pic": "res://art/jing/坡/最前.png", "at": [3037, 250], "size": [772, 270], "over": ["最前", 0], "ref": 1440, "speed": 1.35, "cam_y": [-9999, 250]},
   {"layer": "最前", "pic": "res://art/jing/镇/最前_上街.png", "at": [-314, 212], "size": [153, 98], "over": ["最前", 0], "ref": 2590, "speed": 1.35, "cam_y": [-9999, 30]},
-  {"layer": "最前", "pic": "res://art/jing/镇/最前_树下.png", "at": [-541, 153], "size": [624, 355], "over": ["最前", 0], "ref": 2590, "speed": 1.35, "cam_y": [165, 9999]}
+  {"layer": "最前", "pic": "res://art/jing/镇/最前_树下.png", "at": [-541, 153], "size": [624, 355], "over": ["最前", 0], "ref": 2590, "speed": 1.35, "cam_y": [165, 238]}
  ]
 }

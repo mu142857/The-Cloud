@@ -12,12 +12,15 @@ def over(im, a, x, y, add=False):
     c = a[y0 - y:y1 - y, x0 - x:x1 - x]; m = c[..., 3] > 127; t = im[y0:y1, x0:x1]; t[m] = np.minimum(255, t[m].astype(int) + c[m][:, :3]) if add else c[m][:, :3]
 _R = {}
 def rdp(p): return _R.setdefault(str(p), np.array(Image.open(p).convert('RGBA')))
-def pieces(im, q, cx, cy, f):
+def pieces(im, q, cx, cy, f, back=False):
     for j in json.loads((OUT_ / '件.json').read_text())['件']:
-        if j['层'].replace('后', '') != q['名']: continue
+        if j['层'] != q['名']: continue
+        t = 2 * np.pi * (j['绕']['起点'] + f * .15 / j['绕']['几秒一圈']) if '绕' in j else 0
+        if ('绕' in j and np.sin(t) < 0) != back: continue
         a = rdp(OUT_ / f"{j['名']}.png"); n = (f + j.get('开始帧', 0)) % j['帧数']; a = a[:, n * j['帧宽']:(n + 1) * j['帧宽']]; v = j.get('速', q['速'])
-        if j.get('翻'): a = a[:, ::-1]
+        if j.get('翻') or '绕' in j and np.sin(t) > 0: a = a[:, ::-1]
         if '例x' in j: R = json.loads((OUT_ / '路.json').read_text())['路']; x = j['例x'] + j.get('差x', 0); y = round(np.interp(j['例x'] + 26, *zip(*R))) + 1 - j['帧高']
+        elif '绕' in j: x, y = round(j['绕']['心'][0] + j['绕']['半径'][0] * np.cos(t)) - 3, round(j['绕']['心'][1] + j['绕']['半径'][1] * np.sin(t)) - 2
         else: x, y = j['x'], j['y']
         over(im, a, x - round((cx - CX0) * v[0]), y - round((cy - CY0) * v[1]))
 def town(im, cx, cy):
@@ -25,7 +28,7 @@ def town(im, cx, cy):
     q = rdp(TMP / '镇子.png')[cy + 270:cy + 540, cx + 2060:cx + 2540]; m = q[..., 3] > 127; lab = rgb2lab(q[..., :3]); d = np.arange(270)[:, None]; b = np.stack([np.clip(.12 + (lab[..., 0] - .30) * .74, .12, .9), lab[..., 1] * .95 + .02, np.maximum(lab[..., 2], -.004) * .98 + .024], -1); c = lab2rgb(b); e = edge(m); c[e] = RIM2; im[m] = c[m]; over(im, octo_lit(), 152, 143)
 def shot(cx, cy, only=False, me=None, f=0):
     im = np.zeros((270, 480, 3), np.uint8); im[:] = (255, 0, 255); up = cy < 60
-    for q in json.loads((OUT_ / '层.json').read_text())['层']: over(im, rdp(OUT_ / f"{q['名']}.png"), q['x'] - round((cx - CX0) * q['速'][0]), q['y'] - round((cy - CY0) * q['速'][1]), q.get('叠亮')); pieces(im, q, cx, cy, f)
+    for q in json.loads((OUT_ / '层.json').read_text())['层']: pieces(im, q, cx, cy, f, True); over(im, rdp(OUT_ / f"{q['名']}.png"), q['x'] - round((cx - CX0) * q['速'][0]), q['y'] - round((cy - CY0) * q['速'][1]), q.get('叠亮')); pieces(im, q, cx, cy, f)
     if only: return im
     if not (cx < -1700 or up and cx == 200): town(im, cx, cy); return im
     if up:

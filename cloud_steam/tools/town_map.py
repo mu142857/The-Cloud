@@ -74,7 +74,7 @@ def backdrop(im):
         if SHOT:
             for k in (range(x % t.width - t.width, 480, t.width) if l.get("loop") else [x]): put(im, t, CAM[0] - X0 + k, CAM[1] - Y0 + y)
         else:
-            if l["name"] == "天色": t = t.resize((W, t.height), Image.NEAREST); im.paste(t.getpixel((0, t.height - 1)), (0, 0, W, H))
+            if l["name"] == "天色": t = t.resize((W, t.height), Image.NEAREST); im.paste(t.getpixel((0, t.height - 1)), (0, 0, W, H)); im.paste(t.getpixel((0, 0)), (0, 0, W, max(0, CAM[1] - Y0 + y)))
             for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 or l.get("loop") else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + y)
 
 

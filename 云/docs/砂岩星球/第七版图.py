@@ -23,7 +23,7 @@ def segs(r):                                              # 这间房里所有�
     lk={}
     for a,b,k,_ in V.LINK:
         for g in(a,b): lk[g]=V.LK.get(a,V.LK.get(b))
-    for g,d in v['D'].items(): out.append((V.dline(r,g),d[3],'门',lk[f'{r}.{g}']))
+    for g,d in v['D'].items(): L=V.dline(r,g); out.append((L[2:] if (r,g)==('tw','板') else L,d[3],'门',lk[f'{r}.{g}']))   # 板：只画井，别把坡也画成堵的
     return out
 def carve(im,r):
     v=ROOM[r]; d=ImageDraw.Draw(im); c=lch(*HOLE[r]); T=TALL[r]
@@ -248,7 +248,12 @@ def plan(rooms,s,file,ring=None,detail=False,pad=(90,90,90,90),head=None,z=1.):
     for r in rooms: x,y=T(*ROOM[r]['rect'][:2]); im.paste(small(r,s),(round(x),round(y)))
     if ring:
         t,Ls=path(ring); o=Image.new('RGBA',im.size,(0,0,0,0)); od=ImageDraw.Draw(o)
-        for L in Ls: Q=[T(*p) for p in L]; od.line(Q,fill=(40,190,80,150),width=round(46*z),joint='curve'); [od.ellipse([p[0]-23*z,p[1]-23*z,p[0]+23*z,p[1]+23*z],fill=(40,190,80,150)) for p in Q]
+        JP={(tuple(V.wx(a.split('.')[0],ROOM[a.split('.')[0]]['D'][a.split('.')[1]][1:3])),tuple(V.wx(b.split('.')[0],ROOM[b.split('.')[0]]['D'][b.split('.')[1]][1:3]))) for a,b,k,_ in V.LINK if k=='里'}; JP|={(b,a) for a,b in JP}; NL=[]
+        for L in Ls:
+            c=[[L[0]]]
+            for p,q_ in zip(L,L[1:]): (c.append([q_]) if (tuple(p),tuple(q_)) in JP else c[-1].append(q_))
+            NL+=c
+        for L in NL: Q=[T(*p) for p in L]; len(Q)>1 and od.line(Q,fill=(40,190,80,150),width=round(46*z),joint='curve'); [od.ellipse([p[0]-23*z,p[1]-23*z,p[0]+23*z,p[1]+23*z],fill=(40,190,80,150)) for p in Q]
         im=Image.alpha_composite(im.convert('RGBA'),o).convert('RGB')
     d=ImageDraw.Draw(im)
     for r in rooms:                                        # 框
@@ -262,36 +267,51 @@ def plan(rooms,s,file,ring=None,detail=False,pad=(90,90,90,90),head=None,z=1.):
             if k=='单向' or(n=='门' and k=='单向'): p=Q[-1]; d.polygon([(p[0]-14*z,p[1]-26*z),(p[0]+14*z,p[1]-26*z),(p[0],p[1])],fill=YEL,outline=INK)
     A_=Auto(im,(10,10,W-10,H-10)); inside=set(rooms)
     if head: A_.block(head(d,T))
+    pt=[]                                                   # 牌子要躲开的点：门、路、小房间
+    for r in rooms:
+        for L,k,n,_ in segs(r):
+            for p,q_ in zip(L,L[1:]): m=max(1,int(math.dist(p,q_)//30)); pt+=[(*T(*V.wx(r,(p[0]+(q_[0]-p[0])*i/m,p[1]+(q_[1]-p[1])*i/m))),4*z) for i in range(m+1)]
+        for g,D_ in ROOM[r]['D'].items(): pt.append((*T(*V.wx(r,D_[1:3])),(34 if D_[3]!='里' else 90)*z))
+        for n,x,y,k,t in ROOM[r]['small']: X,Y=T(*V.wx(r,(x,y))); pt.append((X,Y-14*z,24*z))
     for r in rooms:                                        # 房间牌子
-        v=ROOM[r]; a,b=T(*v['rect'][:2]); f=F(round(46*z)); g=F(round(27*z),False); t=(f'{NUM[r]} ' if r in NUM else '')+v['name']; sub=f"{v['rect'][2]/480:.1f}×{v['rect'][3]/270:.1f} 屏"+('　已搭好' if v['st']==V.有 else ''); w=max(d.textlength(t,font=f),d.textlength(sub,font=g))+28*z; h=94*z; rw=v['rect'][2]*s
-        dx,dy={'lg':(rw-w-8*z,10*z),'tw':(rw*.02,10*z),'yh':(10*z,10*z),'gj':(10*z,v['rect'][3]*s-h-8*z)}.get(r,(9*z,9*z)); a+=dx; b+=dy; d.rounded_rectangle([a,b,a+w,b+h],round(10*z),fill=C6[v['kind']],outline=GRN if v['st']==V.有 else CRM,width=round((8 if v['st']==V.有 else 3)*z)); d.text((a+14*z,b+3*z),t,font=f,fill=CRM); d.text((a+14*z,b+55*z),sub,font=g,fill=(250,232,204)); A_.block((a,b,a+w,b+h))
-    done=set()
+        v=ROOM[r]; a0,b0=T(*v['rect'][:2]); f=F(round(46*z)); g=F(round(27*z),False); t=(f'{NUM[r]} ' if r in NUM else '')+v['name']; sub=f"{v['rect'][2]/480:.1f}×{v['rect'][3]/270:.1f} 屏"+('　已搭好' if v['st']==V.有 else ''); w=max(d.textlength(t,font=f),d.textlength(sub,font=g))+28*z; h=94*z; rw=v['rect'][2]*s; rh=v['rect'][3]*s; best=None
+        for dy in range(round(9*z),max(round(9*z)+1,int(min(rh*.45,rh-h-9*z))),round(10*z)):
+            for dx in range(round(9*z),max(round(9*z)+1,int(rw-w-9*z)),round(12*z)):
+                a,b=a0+dx,b0+dy; hit=sum(a-m<x<a+w+m and b-m<y<b+h+m for x,y,m in pt); c=hit*400+dx*.6+dy*2.2
+                if best is None or c<best[0]: best=(c,a,b)
+        _,a,b=best; d.rounded_rectangle([a,b,a+w,b+h],round(10*z),fill=C6[v['kind']],outline=GRN if v['st']==V.有 else CRM,width=round((8 if v['st']==V.有 else 3)*z)); d.text((a+14*z,b+3*z),t,font=f,fill=CRM); d.text((a+14*z,b+55*z),sub,font=g,fill=(250,232,204)); A_.block((a,b,a+w,b+h))
+    done=set(); late=[]
     for a,b,k,_ in V.LINK:                                 # 门
         lk=V.LK.get(a,V.LK.get(b))
         for g in(a,b):
             r,n=g.split('.')
             if r not in inside: continue
             D_=ROOM[r]['D'][n]; x,y=T(*V.wx(r,D_[1:3])); m=11*z
-            if k=='里': badge(d,x+(0 if lk is None else 34*z),y-34*z,UPN[g],UP,round(23*z)); A_.block((x-28*z,y-60*z,x+62*z,y))
+            if k=='里':
+                bx=x+(34*z if lk is not None or D_[1]==0 else 0)
+                if any(abs(T(*V.wx(r,(q_[1],q_[2])))[0]-bx)<48*z and abs(T(*V.wx(r,(q_[1],q_[2])))[1]-y)<50*z for q_ in ROOM[r]['small']): bx+=46*z
+                late.append((bx,y-34*z,UPN[g],UP,round(23*z))); A_.block((min(x,bx)-28*z,y-60*z,bx+28*z,y))
             elif lk is None: d.rounded_rectangle([x-m,y-m-3,x+m,y+m-3],4,fill=YEL,outline=INK,width=3)
             other=b if g==a else a
-            if lk is not None and(lk not in done or k=='里'): badge(d,x,y-(3 if k!='里' else 34*z),str(lk+1),RED,round(27*z)); done.add(lk); A_.block((x-30*z,y-32*z,x+30*z,y+28*z))
+            if lk is not None and(lk not in done or k=='里'): late.append((x,y-(3 if k!='里' else 34*z),str(lk+1),RED,round(27*z))); done.add(lk); A_.block((x-30*z,y-32*z,x+30*z,y+28*z))
             if k!='里' and other.split('.')[0] not in inside: lb.append((x,y,'去 '+ROOM[other.split('.')[0]]['name'],''))
             if k=='绕': lb.append((x,y,'接最'+('左' if g==a else '右')+'边的 '+ROOM[other.split('.')[0]]['name'],''))
     for r in rooms:                                        # 房间里头堵住的
         for L,k,n,lk in segs(r):
             if lk is None or n=='门' or lk in done: continue
-            Q=[T(*V.wx(r,p)) for p in L]; m=Q[len(Q)//2] if len(Q)>2 else ((Q[0][0]+Q[-1][0])/2,(Q[0][1]+Q[-1][1])/2); badge(d,*m,str(lk+1),RED,round(27*z)); done.add(lk); A_.block((m[0]-30*z,m[1]-30*z,m[0]+30*z,m[1]+30*z))
+            Q=[T(*V.wx(r,p)) for p in L]; m=Q[len(Q)//2] if len(Q)>2 else ((Q[0][0]+Q[-1][0])/2,(Q[0][1]+Q[-1][1])/2); late.append((*m,str(lk+1),RED,round(27*z))); done.add(lk); A_.block((m[0]-30*z,m[1]-30*z,m[0]+30*z,m[1]+30*z))
     sx,sy=T(330,866)
     if 'tw' in inside: P_=round(26*z); d.ellipse([sx-P_*1.5,sy-P_*1.3,sx+P_*1.5,sy-4],fill=(238,232,220),outline=INK,width=4); d.pieslice([sx-P_*.8,sy-P_*2,sx+P_*.8,sy-P_*.5],180,360,fill=(214,110,60),outline=INK,width=4); lb.insert(0,(sx,sy-P_*1.6,'飞船','从这儿开始'))
     for r in rooms:
         for n,x,y,k,t in ROOM[r]['small']:
             X,Y=T(*V.wx(r,(x,y))); home(d,X,Y,round(17*z)); A_.block((X-18*z,Y-32*z,X+18*z,Y))
-            if not(ROOM[r]['st']==V.有 and '等' in n): lb.append((X,Y-16*z,n,''))
+            if not(ROOM[r]['st']==V.有 and '等' in n) and not(detail and n in [p[0] for p in ROOM[r]['P'].values()]): lb.append((X,Y-16*z,n,''))
         if detail and ROOM[r]['st']!=V.有:
             for i,(n,x,y) in ROOM[r]['P'].items(): X,Y=T(*V.wx(r,(x,y))); d.ellipse([X-9,Y-12,X+9,Y+6],fill=(255,255,255),outline=INK,width=3); lb.append((X,Y-3,n,f'{x},{y}'))
     for x,y,t,sub in lb: A_.put(t,sub,x,y,round((30 if not detail else 34)*z),round(330*z),round(12*z))
-    A_.draw(); im.save(HERE+'/'+file); print(file,im.size,'放不下的字',E.BAD[0]); return im
+    A_.draw()
+    for q_ in late: badge(d,*q_)
+    im.save(HERE+'/'+file); print(file,im.size,'放不下的字',E.BAD[0]); return im
 def legend(d,T):
     x,y=90,80; d.text((x,y),'砂岩星球  第七版  总房间图',font=F(100),fill=INK); y+=150
     for t in('31 间大房间，每个框就是一间，大小按真的比例。','像站在山对面看这座山：越往上越高、越靠后；上面那间，就是下面那间背景里看得见的东西。','最左边和最右边是连着的，从走私道的东头出去，就从盐水道进来。'): d.text((x,y),t,font=F(46,False),fill=INK); y+=66
@@ -308,6 +328,10 @@ def legend(d,T):
     d.rounded_rectangle([X,y-4,X+110,y+46],10,fill=PAPER,outline=GRN,width=8); d.text((X+140,y-8),'绿边的牌子：已经搭好能走',font=f,fill=INK); y+=74
     a=480*.3; d.rectangle([X,y,X+a,y+270*.3],outline=INK,width=6); d.text((X+a+24,y+12),'一屏这么大',font=f,fill=INK)
     return (0,0,3080,1010)
+def head1(d,T):
+    d.text((90,60),'第一个环：先做这一圈',font=F(110),fill=INK)
+    for i,t in enumerate(('从飞船出发，车马店按 ↑ 下暗渠，往东走到凉沟底。','在凉沟把菜筐（4 号）放下来，落到集市的鼓楼顶，','沿赶集路走回飞船。通了以后一圈两分多钟。','只有凉沟是新的，里面标了每个地方的坐标。')): d.text((90,220+i*74),t,font=F(52,False),fill=INK)
+    return (0,0,1400,560)
 def rings():                                             # 九个环，一格一个
     s=.052; W0=round(V.WRAP*s); H0=round(9585*s); G=60; cols=3; hd=250; im=Image.new('RGB',(cols*(W0+G)+G,hd+3*(H0+190)+30),PAPER); d=ImageDraw.Draw(im); d.text((G,40),'绕得回来的九个环',font=F(84),fill=INK); d.text((G,150),'秒数是捷径都通了以后，按平常跑的快慢，一直不停绕一圈要多久。红点是这一圈上原来堵着、要自己弄通的地方。',font=F(40,False),fill=INK)
     for i,(n,why,ds) in enumerate(V.RING):
@@ -327,12 +351,12 @@ def rings():                                             # 九个环，一格一
         for a_,b_,k,_ in V.LINK:
             lk=V.LK.get(a_,V.LK.get(b_)); 
             if lk is not None and(a_ in ds or b_ in ds): r,g=a_.split('.'); x,y=T(*V.wx(r,ROOM[r]['D'][g][1:3])); badge(d,x,y,str(lk+1),RED,20)
-        x,y=T(330,866); d.ellipse([x-12,y-12,x+12,y+12],fill=YEL,outline=INK,width=3)
+        x,y=T(700,600); d.ellipse([x-12,y-12,x+12,y+12],fill=YEL,outline=INK,width=3)
     im.save(HERE+'/第七版_九个环.png'); print('环',im.size)
 if __name__=='__main__':
     w=sys.argv[1:] or ['总','环','一环']; SC='/private/tmp/claude-501/s/628923563747/scratchpad/'
     for k in w:
         if k=='总': plan(ORDER,.3,'第七版_总房间图.png',V.RING[0][2],pad=(90,90,90,90),head=legend)
         elif k=='环': rings()
-        elif k=='一环': plan(['tw','gj','js','aq','lg'],.5,'第七版_第一环.png',V.RING[0][2],detail=True,pad=(90,90,90,90),z=1.25)
+        elif k=='一环': plan(['tw','gj','js','aq','lg'],.5,'第七版_第一环.png',V.RING[0][2],detail=True,pad=(150,90,150,130),z=1.25,head=head1)
         else: a=art(k).convert('RGB'); a.resize((a.width//3,a.height//3),1).save(SC+f'r7_{k}.png')

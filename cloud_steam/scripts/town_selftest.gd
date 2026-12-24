@@ -136,7 +136,8 @@ func _scenery() -> void:
 
 	# 最前面的剪影按街换；贴在外墙上的东西进屋时淡掉，只淡这一栋的
 	var one := func(n: String) -> Dictionary: return s.wides.filter(func(w): return w.path.ends_with("/%s.png" % n))[0]
-	for q in [["漂姐家门口", 1.0, 0.0], ["面铺门口", 0.0, 1.0]]:
+	for w in s.wides: if w.spec.over[0] == "最前": ok(w.spec.cam_y[1] <= w.at.y + w.size.y - home.y - 270.0, "%s 的平底会露出来" % w.path)
+	for q in [["漂姐家门口", 1.0, 0.0], ["面铺门口", 0.0, 1.0], ["泥场梯脚", 0.0, 0.0]]:
 		main.enter_at(q[0])
 		main.snap_cam()
 		await f(40)

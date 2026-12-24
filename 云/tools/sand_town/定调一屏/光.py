@@ -41,9 +41,15 @@ def long_(t,n=5):
     """朝天的边里，哪些是平的、够长的：左右 3 格、上下 1 格之内至少有 n 格也是边。斜边、草尖、豁口都不算。"""
     c=np.pad(t*1,((1,1),(3,3))); h,w=t.shape; u=sum(c[1+j:1+j+h,3+i:3+i+w] for i in range(-3,4) for j in(-1,0,1)); return u>=n
 def lift_(c): return lab2rgb(rgb2lab(c)*.80+rgb2lab(np.array(GLOW)[None])*.20)
+def leaf(im):
+    """叶子：周围一片都是绿的。"""
+    l=rgb2lab(im[...,:3]); g=((l[...,1]<.002)&(l[...,2]>.02)&(im[...,3]>127))*1.; h,w=g.shape; c=np.pad(g,2); return (im[...,3]>127)&(sum(c[2+j:2+j+h,2+i:2+i+w] for i in range(-2,3) for j in range(-2,3))/25>.45)
 def backlit(im,foot,sunx=None,x0=0,shade=None,bounce=1.,rim=True,reach=95,rimh=None,soft=False,base=.185):
     """im：RGBA。foot：图里脚底那一行。sunx、x0：太阳的屏幕 x、图左上角的屏幕 x，用来决定哪一侧勾亮。
-    shade：檐下、阳台底下的遮罩（和图一样大）。bounce：地面反光有多强，0～1。rimh：只在这一行以上勾侧边。base：墙最暗处的底，调低就更暗。soft：草、树冠这种碎东西，边勾淡一点。"""
+    shade：檐下、阳台底下的遮罩（和图一样大）。bounce：地面反光有多强，0～1。rimh：只在这一行以上勾侧边。base：墙最暗处的底，调低就更暗。soft：草、树冠这种碎东西，边勾淡一点。
+    不到 3 格厚的（碎草、叶尖）和叶子不勾白，只提亮两成。多矮的图都能用。"""
+    if im.shape[0]<20:                                      # 要看头顶 16 格，矮图上下垫空行
+        p=((20,20),(0,0)); return backlit(np.pad(im,p+((0,0),)),foot+20,sunx,x0,None if shade is None else np.pad(shade,p),bounce,rim,reach,None if rimh is None else rimh+20,soft,base)[20:-20]
     o=im.copy(); m=im[...,3]>127; h,w=m.shape; lab=rgb2lab(im[...,:3]); L=lab[...,0]; up=np.clip((foot-np.arange(h))/reach,0,1)[:,None]
     b=bounce*(1-up)**1.3; N=base+(L-.30)*.76+.085*b; a=lab[...,1]*.95+.018+.004*b; c=lab[...,2]*.98+.016+.014*b
     if shade is not None: s=shade&m; N=np.where(s,.125+(L-.30)*.42+.03*b,N); a=np.where(s,a+.004,a); c=np.where(s,c*.8,c)
@@ -51,7 +57,7 @@ def backlit(im,foot,sunx=None,x0=0,shade=None,bounce=1.,rim=True,reach=95,rimh=N
     if rim:
         t=edge(m,0,1); cov=np.zeros_like(m)
         for i in range(2,17): cov|=shift(m,0,i,False)      # 头顶 16 格里有东西挡着，晒不到
-        flat_=t&long_(t)&~cov; weak=t&~flat_&~cov; o[weak,:3]=lift_(o[weak,:3]); t=flat_; o[t,:3]=GLOW if soft else RIM; t2=shift(t,0,1,False)&m&~t; o[t2,:3]=lab2rgb(rgb2lab(o[t2,:3])*.45+rgb2lab(np.array(RIM2)[None])*.55) if not soft else o[t2,:3]
+        thin=np.zeros_like(m) if soft else t&(~shift(m,0,-2,False)|leaf(im)); flat_=t&long_(t)&~cov&~thin; weak=t&~flat_&~cov; o[weak,:3]=lift_(o[weak,:3]); t=flat_; o[t,:3]=GLOW if soft else RIM; t2=shift(t,0,1,False)&m&~t; o[t2,:3]=lab2rgb(rgb2lab(o[t2,:3])*.45+rgb2lab(np.array(RIM2)[None])*.55) if not soft else o[t2,:3]
         if sunx is not None:
             X=np.arange(w)+x0; s=(edge(m,-1,0)&(X<sunx))|(edge(m,1,0)&(X>sunx))
             if rimh is not None: s[rimh:]=False

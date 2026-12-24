@@ -33,6 +33,7 @@ var _next_x := 0.0
 var _groups := {}
 var _cam_f := 0.0
 var _still := true               # 开场那一屏就是定稿那张：人没迈步之前，镜头不动
+var _pull := 0.0                 # 迈步以后，镜头一秒里慢慢加到全力追，不猛地一晃
 var _slot := HOME                 # 人在屏幕上的第几列
 var _mask := {}                   # 站着的东西的形状
 var _shadow := Node2D.new()
@@ -257,8 +258,9 @@ func _physics_process(dt: float) -> void:
 		_apply()
 		return
 	_still = false
+	_pull = move_toward(_pull, 1.0, dt)
 	var was := _cam_f
-	_cam_f = clampf(lerpf(_cam_f, x - HOME, 1.0 - exp(-CAM_RATE * dt)), lo, hi)
+	_cam_f = clampf(lerpf(_cam_f, x - HOME, 1.0 - exp(-CAM_RATE * _pull * dt)), lo, hi)
 	var to := clampi(roundi(x) - _slot, int(lo), int(hi))
 	if absf(to - _cam_f) > 0.75 or (to - cam) * (_cam_f - was) < 0.0:
 		to = roundi(_cam_f)

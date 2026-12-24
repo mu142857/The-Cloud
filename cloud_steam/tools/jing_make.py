@@ -96,6 +96,8 @@ slope("最前", ["最前", 0])
 layer("最前_上街", ["最前", 0], ref=2590, speed=1.35, cam_y=[-9999, 30])
 layer("最前_树下", ["最前", 0], ref=2590, speed=1.35, cam_y=[165, 9999])
 assert not bits, bits.keys()
+for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），先淡掉
+    if w["over"][0] == "最前": w["cam_y"] = [w.get("cam_y", [-9999])[0], min(w.get("cam_y", [0, 9999])[1], w["at"][1] + w["size"][1] - 270)]
 
 for p in OUT.rglob("*.png"):
     if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)

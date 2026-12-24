@@ -119,6 +119,28 @@ func run() -> void:
 	# 太阳几乎不动，天和太阳一起挪
 	for l in main.layers["外"]:
 		if l.q["文件"] == "sky.png": check(roundi(main.sun().x) + int(l.mat.get_shader_parameter("scroll")) == int(main.sets["外"]["光"]["太阳"][0]) + roundi(480 * float(l.q["速度"])), "太阳和天错开了")
+	# 人从太阳底下走过去，影子尖从一侧转到另一侧，一格一格连着走（算法和 sand_look_ground.gdshader 同一条）
+	var lean: Array = main.sets["外"]["光"]["影斜"]
+	var tip := func() -> float:
+		var rel: float = main.walker.position.x - main.sun().x
+		return main.walker.position.x + 28.0 * float(lean[0]) * rel / (absf(rel) + float(lean[1]))
+	for dir in [1, -1]:
+		await walk(-200.0 if dir > 0 else 912.0 - 20.0)
+		var track := {"last": INF, "most": 0.0, "lo": INF, "hi": -INF}
+		main.walker.sim = {"right" if dir > 0 else "left": true}
+		for i in 700:
+			await get_tree().physics_frame
+			if main.way != "外": break
+			var t: float = tip.call()
+			if track.last != INF: track.most = maxf(track.most, absf(t - track.last))
+			track.last = t
+			track.lo = minf(track.lo, main.walker.position.x - main.sun().x)
+			track.hi = maxf(track.hi, main.walker.position.x - main.sun().x)
+			if (dir > 0 and main.walker.at.x > 895.0) or (dir < 0 and main.walker.at.x < -300.0): break
+		main.walker.sim = {}
+		print("LOOK 走过太阳：人在太阳左 %.0f 到右 %.0f，影子尖一格最多挪 %.1f 像素" % [-track.lo, track.hi, track.most])
+		check(track.lo < -60.0 and track.hi > 60.0, "没有从太阳一边走到另一边")
+		check(track.most < 12.0, "影子跳了 %.1f 像素" % track.most)
 	# 影子跟着人：地面收到的就是人现在的位置
 	for l in main.layers["外"]:
 		if l.kind == "地": check(l.mat.get_shader_parameter("octo_feet") == main.walker.position, "地上的影子没跟着人")

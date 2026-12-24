@@ -4,7 +4,7 @@ J = json.loads((OUT_ / '层.json').read_text())['层']; A = {q['名']: rdp(OUT_ 
 for q in J:
     a = A[q['名']]; m = a[..., 3] > 0
     if not set(np.unique(a[..., 3])) <= {0, 255} or a.shape[1] > 8192: bad.append(('半透明或太宽', q['名']))
-    if q['名'] == '光晕': print(q['名'], a.shape[1::-1], '叠亮'); continue
+    if q.get('叠亮'): print(q['名'], a.shape[1::-1], '叠亮'); continue
     lab = rgb2lab(a[m][:, :3]); C = np.hypot(lab[:, 1], lab[:, 2]); h = np.degrees(np.arctan2(lab[:, 2], lab[:, 1])) % 360; cold = float(((h > 110) & (h < 330) & (C > .02)).mean() * 100); print(q['名'], a.shape[1::-1], q['速'], '%.1f MB' % (a.size / 1e6), len(np.unique(a[m][:, :3], axis=0)), '色，冷色 %.2f%%' % cold); cold > .1 and bad.append(('冷色', q['名'], cold))
 n = 0
 for cx in list(range(-2060, 4140, 120)) + [3660, 4140]:
