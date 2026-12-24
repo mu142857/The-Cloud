@@ -532,15 +532,23 @@ def leg_mask(c, P):
 
 
 # ================================================================ 全身
-def knife(c, x, y, deg):
+def knife(c, x, y, deg, coil=None):
+    """刀。coil = 画刀把之前 / 之后各调一次的函数（缠在刀把上的触手：后半圈垫在刀把后面，前半圈压在前面）"""
     t = np.radians(deg)
     T = lambda u, v: (x + u * np.cos(t) - v * np.sin(t), y + u * np.sin(t) + v * np.cos(t))
+    if coil:
+        coil(T, False)
     c.put(c.poly([T(-3.6, -7), T(3.6, -7), T(4, -30), T(0, -41), T(-2.8, -32)], False), 'steel', 3, (1, 2))
     c.put(c.poly([T(.6, -7), T(3.6, -7), T(4, -30), T(0, -41)], False), 'steel', 1)
     c.line([T(-3, -8), T(-2.6, -31), T(0, -40)], 'steel', 4, None, False)
     c.put(c.poly([T(-7, -8), T(7, -8), T(7, -4.6), T(-7, -4.6)], False), 'brass', 3)
     c.line([T(-6, -5), T(7, -5)], 'brass', 1, None, False)
-    c.put(c.poly([T(-2.4, -4), T(2.4, -4), T(2.4, 12), T(-2.4, 12)], False), 'line', 2)
+    c.put(c.poly([T(-2.4, -4), T(2.4, -4), T(2.4, 23), T(-2.4, 23)], False), 'line', 2)
+    c.put(c.poly([T(-2.4, -4), T(-.8, -4), T(-.8, 23), T(-2.4, 23)], False), 'line', 3)
+    c.put(c.poly([T(-3.2, 23), T(3.2, 23), T(2.4, 26.4), T(-2.4, 26.4)], False), 'brass', 2)      # 刀把尾上的铜头
+    c.line([T(-3, 23.4), T(2, 23.4)], 'brass', 3, None, False)
+    if coil:
+        coil(T, True)
 
 
 def flower(c, x, y):
@@ -614,10 +622,33 @@ def body(expr='平时', shades=None):
 
 
 def knife_arm(c):
-    """背后藏刀的那条"""
-    c.tube([(172, 218, 11), (214, 222, 10), (243, 202, 8.6), (252, 172, 7.2), (247, 142, 5.8), (250, 122, 4.8)], hi=4, cups=1, cupstart=.35)
-    knife(c, 252, 106, 8)
-    c.tube([(249, 130, 5), (258, 122, 4.4), (260, 111, 3.8), (253, 106, 3.4), (246, 111, 2.8), (249, 117, 2.2)], hi=5, cast=(1, 2))
+    """背后藏刀的那条。尖儿不是捏着刀，是一圈圈缠在刀把上（作者 12-24：「让触手缠绕住刀把」）"""
+    R, PITCH, V0, TURNS = 4.0, 8.4, 21.8, 2.75
+
+    def at(T, q):                                                # 螺旋上的一点：q = 转了几圈
+        return (*T(R * np.sin(q * 2 * np.pi), V0 - q * PITCH), 3.5 - q * .42)
+
+    def coil(T, front):
+        k = -.25
+        while k < TURNS:                                          # 每半圈一段：-¼ 到 ¼ 圈在前面，¼ 到 ¾ 圈在后面
+            a, b, f = k, min(k + .5, TURNS), int(round(k * 2 + .5)) % 2 == 0
+            if f == front:
+                P = [at(T, a + (b - a) * j / 4) for j in range(5)]
+                if front:
+                    c.tube(P, hi=5, lo=1, cast=(1, 2))
+                else:
+                    c.tube(P, hi=2, cast=(0, 0))
+            k += .5
+        if front:                                                 # 尖儿从最上面一圈探出来，往外翘
+            x0, y0, r0 = at(T, TURNS)
+            c.tube([(x0, y0, r0), T(-R - 2.6, V0 - TURNS * PITCH - 2.4) + (1.9,), T(-R - 5.4, V0 - TURNS * PITCH + .6) + (1.3,)], hi=5, lo=1, cast=(1, 1))
+
+    x0, y0 = 251, 104
+    t = np.radians(8)
+    T = lambda u, v: (x0 + u * np.cos(t) - v * np.sin(t), y0 + u * np.sin(t) + v * np.cos(t))
+    e = at(T, -.25)
+    c.tube([(172, 218, 11), (214, 222, 10), (243, 202, 8.6), (253, 174, 7.2), (247, 148, 5.8), (e[0] - .6, e[1] + 7, 4.8), e], hi=4, cups=1, cupstart=.35)
+    knife(c, x0, y0, 8, coil)
 
 
 def lining(c):

@@ -79,6 +79,7 @@ var _hem_v := 0.0
 var _bob := 0.0                     # 身子被步子压下去多少
 var _bob_v := 0.0
 var _kick := 1.0
+var _push := Vector2.ZERO           # 左、右两边的下摆被伸出去的触手顶起来多少（0..1）
 
 
 func _ready() -> void:
@@ -235,6 +236,16 @@ func _cloth(delta: float, landed: int) -> void:
 	var rest := -vel * 0.026 + sin(_clock * 1.3) * 0.7             # 站着也有一点风
 	_hem_v += ((rest - _hem_x) * 95.0 - _hem_v * 8.0) * delta
 	_hem_x = clampf(_hem_x + _hem_v * delta, -4.0, 4.0)
+	# 哪边有触手伸得远，哪边的下摆角就被顶出去、掀起来一点（近排的算足，远排隔着一层算一半）
+	var want := Vector2.ZERO
+	for l in legs:
+		var reach := l.tip.x - _root(l).x
+		var k := clampf((absf(reach) - 12.0) / 26.0, 0.0, 1.0) * (0.5 if l.far else 1.0)
+		if reach < 0.0:
+			want.x = maxf(want.x, k)
+		else:
+			want.y = maxf(want.y, k)
+	_push = _push.lerp(want, 1.0 - exp(-delta * 9.0))
 
 
 ## 挡在面前的墙：比大衣下摆还高出一截就过不去
@@ -367,6 +378,8 @@ func _bend(l: Leg, delta: float) -> void:
 			if not _solid(p):
 				break
 			p.y -= 1.0
+		if p.y < r.y + 7.0:                                       # 还在大衣里的那一截只能从下摆底下出来，不能从布面上穿出去
+			p.x = clampf(p.x, _x - 9.0, _x + 9.0)
 		l.nodes[i] = l.nodes[i].lerp(p, k)
 	l.nodes[0] = r
 	l.nodes[N - 1] = l.tip - Vector2(0, 0.4)
@@ -409,6 +422,7 @@ func _paint() -> void:
 	_spr.flip_h = facing < 0
 	_spr.position = Vector2(-(FRAME.x - 1 - FOOT.x) if facing < 0 else -FOOT.x, -FOOT.y + roundf(_bob))
 	_coat.set_shader_parameter("sway", _hem_x * facing)
+	_coat.set_shader_parameter("push", _push if facing > 0 else Vector2(_push.y, _push.x))
 
 
 func _tube(l: Leg) -> void:

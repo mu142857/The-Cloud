@@ -5,7 +5,7 @@ extends Node2D
 ## 命令行（-- 后面）：--film=目录 --secs=22  自动演一遍，每 0.05 秒存一张图；--talkqa  把每种情绪、动作、角度走一遍，打 HERO_TALK_QA 后退出；--lang=zh/en/fr。
 
 const LINES := [
-	[["This is for you. ...The knife isn't. Relax.", "送你的。……刀不是，别紧张。", "C'est pour toi. ...Pas le couteau, du calme."], "sweet", "offer"],
+	[["This is for you. The knife or the flower. Pick one.", "送给你。刀和花，你选一个吧。", "C'est pour toi. Le couteau ou la fleur. Choisis."], "sweet", "choose"],
 	[["Wait. Did you just... say something nice to me?", "等等。你刚才……是在夸我吗？", "Attends. Tu viens... de me faire un compliment ?"], "love", "sniff"],
 	[["The wanted poster? No. That one's much uglier.", "通缉令上那个？不是我。那个丑多了。", "L'avis de recherche ? Non. Lui est bien plus laid."], "calm", "shrug"],
 	[["Go on. Say that again.", "来，你再说一遍。", "Vas-y. Répète un peu."], "kill", "loom"],
