@@ -39,6 +39,8 @@ RAMPS = {
     'eye': hx('8d6a5c c9a988 ecd9b2 f8efd4'),
     'iris': hx('6a3420 a85f24 dc9632 f5c95c'),
     'ink': hx('1e1424 33203a'),
+    'glass': hx('15121e 211d31 34314a 5a5d7a 98a1b6'),                       # 墨镜
+    'glow': hx('4a2420 7c4320 b87a2c'),                                   # 隔着镜片透出来的眼睛
     'leaf': hx('24423c 3c6848 64905a 98b872'),
     'petal': hx('7a4a68 b0748a dca4aa f3d0c8'),
 }
@@ -363,7 +365,36 @@ def hat(c, mat, lit, sh, q):
     c.line([(ex, ey + 25.6), (ex + 5, ey + 25)], 'glove', 0, t, False)
 
 
-def head(body, neck, expr='平时', dx=9, dy=-12):
+def sunglasses(c, how):
+    """墨镜（试戴，作者 12-24）：镜片、鼻梁、镜腿都按头的坐标摆，跟着头转。how = '戴好' 或 '滑下来'。"""
+    dy, dz = (14, 5) if how == '滑下来' else (0, 0)
+    at = lambda x, y, z: tuple(hh.project((x, y + dy, z + dz))[:2] + (HX, HY))
+    bow = lambda x: 54 - (x / 38) ** 2 * 12
+    lens = lambda k, P: c.poly([at(k * x - (4 * (1 - x / 39) if k > 0 else 0), y, bow(x)) for x, y in P], False)      # 远处那片往鼻梁多包一点，不漏眼睛
+    T = [at(-39, 13, 42), at(-46, 8 - dy * .4, 16), at(-46, -2 - dy, -14)]      # 镜腿往后伸，尾巴掖在帽檐底下
+    for d in (0, 1, 2):
+        c.line([(x, y + d) for x, y in T], 'glass', 2 if d == 0 else 0, None, False)
+    eye = (c.r == NAMES.index('iris')) | (c.r == NAMES.index('eye')) & (c.l > 1)
+    lit = (c.r == NAMES.index('iris')) & (c.l > 1)
+    F = [(4, 10), (20, 7), (39, 8), (39, 16), (36, 26), (28, 32), (17, 32), (9, 27), (5, 18)]
+    G = [(7, 12.4), (20, 10), (36.4, 11), (36.4, 16), (33.6, 24.6), (27, 29.4), (18, 29.4), (11, 25), (7.6, 18)]
+    fr = lens(-1, F) | lens(1, F)
+    c.put(fr | c.poly([at(-6, 11, 54), at(6, 11, 54), at(6, 15, 54), at(-6, 15, 54)], False), 'glass', 1, (1, 2))
+    top = fr & ~(ndi.shift(fr.astype(int), (1, 0), order=0) > 0)
+    c.put(top & (c.X < 150), 'glass', 3)
+    for k in (-1, 1):
+        g = lens(k, G)
+        c.put(g, 'glass', 0)
+        x0, y0 = at(k * 22, 20, bow(22))
+        c.put(g & (c.Y > y0 + 5), 'glass', 1)
+        c.put(g & eye, 'glow', 0)
+        c.put(g & lit, 'glow', 1)
+        u = (c.X - x0) + (c.Y - y0) * .8                         # 斜着的一道反光，硬边
+        c.put(g & (u > -13) & (u < -8), 'glass', 3 if k < 0 else 2)
+        c.put(g & (u > -6) & (u < -4.4), 'glass', 3 if k < 0 else 2)
+
+
+def head(body, neck, expr='平时', shades=None, dx=9, dy=-12):
     """头和帽子的立体在 hero_head.py，这里上颜色、画五官，再整个放到身子上。"""
     mat, lit, sh, q, p, nk = skull3d(W, 170, HX, HY, 1., 1.5)
     c = Cv(W, 170)
@@ -389,6 +420,8 @@ def head(body, neck, expr='平时', dx=9, dy=-12):
     edge = on & ~(ndi.shift(on.astype(int), (-1, -1), order=0) > 0) & (c.X > 150) & (c.Y > 78) & (c.r == NAMES.index('skin'))
     c.put(edge, 'petal', 0)
     c.add(k & (c.r == NAMES.index('eye')) & (c.l < 3), -1)
+    if shades:
+        sunglasses(c, shades)
     hat(c, mat, lit, sh, q)
     # 放到身子上
     y0 = body.top + dy
@@ -504,7 +537,7 @@ def paper(c):
     c.line([(144, 156), (174, 151)], 'coat', 5, None, False)
 
 
-def body(expr='平时'):
+def body(expr='平时', shades=None):
     c = Cv(top=TOP)
     # 背后藏刀的那条
     c.tube([(172, 218, 11), (214, 222, 10), (243, 202, 8.6), (252, 172, 7.2), (247, 142, 5.8), (250, 122, 4.8)], hi=4, cups=1, cupstart=.35)
@@ -588,7 +621,7 @@ def body(expr='平时'):
     c.put(c.poly([(99, 124), (97, 106), (103, 102), (133, 106), (163, 101), (169, 105), (168, 124), (150, 138), (133, 146), (114, 138)], False), 'coat', 0)
     c.line([(97, 106), (103, 102), (133, 106), (163, 101), (169, 105)], 'coat', 2, None, False)
     neck = c.poly([(101, 100), (166, 100), (165, 112), (152, 128), (133, 151), (114, 130), (102, 114)], False)
-    head(c, neck, expr)
+    head(c, neck, expr, shades)
     # 前襟的驳头，再压上两片尖领子：都是平的一片布，只有翻折线和边
     c.put(c.poly([(114, 132), (124, 142), (133, 151), (133, 173), (124, 161), (112, 156), (116, 149), (108, 144)], False), 'coat', 3, (1, 2))
     c.line([(108, 144), (116, 149), (112, 156), (124, 161), (133, 173)], 'coat', 1, None, False)
@@ -614,7 +647,7 @@ def body(expr='平时'):
 SW, SH, FOOT = 80, 72, (38, 66)
 
 
-def small(kind, i, n):
+def small(kind, i, n, shades=False):
     """只有帽子、头、大衣和手；露在外面的六条触手由 scripts/hero_legs.gd 现算现画，垫在这张图后面。"""
     c = Cv(SW, SH)
     sway = np.sin(i / n * 2 * np.pi) if kind == 'walk' else 0
@@ -667,6 +700,11 @@ def small(kind, i, n):
     for x, w in ((37, 26), (38, 27), (39, 27), (40, 27), (41, 27), (42, 26), (43, 25)):
         c.put((c.X == x + d) & (c.Y == w + h), 'skin', 0)
     c.put((c.X == 42 + d) & (c.Y == 27 + h), 'eye', 3)
+    if shades:
+        for x0, w in ((34, 5), (42, 5)):
+            c.put((c.X >= x0 + d) & (c.X < x0 + w + d) & (c.Y >= 19 + h) & (c.Y <= 22 + h) & ~((c.Y == 22 + h) & ((c.X == x0 + d) | (c.X == x0 + w - 1 + d))), 'glass', 0)
+            c.put((c.X == x0 + 1 + d) & (c.Y == 20 + h) | (c.X == x0 + 2 + d) & (c.Y == 19 + h), 'glass', 4 if x0 < 40 else 3)
+        c.put((c.X >= 28 + d) & (c.X <= 42 + d) & (c.Y == 19 + h) & ((c.X < 34 + d) | (c.X > 38 + d)), 'glass', 1)
     k = mat == hh.FELT
     c.put(k, 'hat', levels(lit, 1, 4, 3))
     c.put(mat == hh.BAND, 'band', levels(lit, 0, 2, 3))
