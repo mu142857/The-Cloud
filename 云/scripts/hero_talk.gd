@@ -243,6 +243,12 @@ func _mouth() -> int:
 	return MOOD[mood]["mouth"]
 
 
+## 荡到哪一格：base 起的四格是从一头到另一头，正中间用第 0 格（原来的姿势）
+func _sway(ph: float, base: int) -> int:
+	var k := int(roundf(sin(ph) * 2.0))
+	return 0 if k == 0 else base + k + (2 if k < 0 else 1)
+
+
 ## 离哪一档最近；已经在一档上时要多走一点才换，不然会在两档之间来回抖
 static func _near(v: float, stops: Array, now: int) -> int:
 	var b := now
@@ -274,8 +280,9 @@ func _show() -> void:
 	_cell("knife", int(_t / (0.07 if wild else 0.12)) % 8 + (8 if wild else 0), Vector2(body.x, 0))
 	for n in ["coat", "collar"]:
 		_cell(n, 0, body)
-	_cell("right", _pose[0], body)
-	_cell("left", _pose[1], body)
+	# 袖子里是触手：不做动作的时候两只手也各自慢慢左右荡（作者 12-24：「可以待机的时候也左右动一动」），两边不同拍
+	_cell("right", _pose[0] if _pose[0] != 0 else _sway(_t * 1.7, 11), body)
+	_cell("left", _pose[1] if _pose[1] != 0 else _sway(_t * 1.3 + 2.0, 5), body)
 	# 头
 	_at.x = _near(_head.x, _j["yaw"], _at.x)
 	_at.y = _near(_head.y, _j["pitch"], _at.y)

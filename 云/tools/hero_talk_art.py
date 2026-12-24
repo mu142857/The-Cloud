@@ -1,7 +1,7 @@
 """主角说话用的分层立绘：头（真的在转）、口型、帽子、两只手、大衣、地上的腿、背后藏刀的触手，各是一层。
 
     python3 tools/hero_talk_art.py        → art/characters/hero/talk/*.png 和 talk.json
-    python3 tools/hero_talk_art.py arms   只重出两只手和袖子
+    python3 tools/hero_talk_art.py body   头不动，只重出脖子以下（大衣、手、腿、刀）
 
 眼睛不在这里：眼珠、眼皮、瞳孔由 scripts/hero_eye.gdshader 现画，才能想看哪儿看哪儿。拼起来的是 scripts/hero_talk.gd。
 形状全部来自 hero_art.py 和 hero_head.py，改立绘以后重跑一遍这个脚本就行。
@@ -115,14 +115,16 @@ def head(k):
 
 
 # ================================================================ 胳膊
-R_REST, L_REST = (222, 160), (71, 203)                # 两只手腕
-R_W = [(173, 126, 0), (184, 129, 0), (192, 142, .1), (200, 158, .35), (206, 167, .6), (213, 157, 1), (232, 164, 1), (225, 178, .9), (214, 191, .65), (204, 196, .5), (195, 192, .4),
-       (186, 178, .25), (177, 160, .1), (171, 144, 0)]
-L_W = [(93, 125, 0), (101, 130, 0), (103, 146, .1), (96, 160, .3), (91, 178, .6), (83, 204, 1), (60, 202, 1), (62, 184, .7), (69, 164, .4), (77, 146, .15), (84, 131, 0)]
+R_REST, L_REST = (223, 162), (72, 203)                # 两只手腕
+# 摆姿势时袖子中线上每一点跟着手腕走多少：肩不动，越往袖口跟得越紧，所以整条是弯过去的，不是从手肘折过去的
+R_W = [(x, y, (i / (len(A.R_ARM) - 1)) ** 1.5) for i, (x, y, r) in enumerate(A.R_ARM)]
+L_W = [(x, y, (i / (len(A.L_ARM) - 1)) ** 1.5) for i, (x, y, r) in enumerate(A.L_ARM)]
 # 右手（拿花）：每格 = 手腕转几度、往右、往下。0 平时，1-3 递出去，4-6 收回来闻，7-8 举高，9-10 垂下去
-RIGHT = [(0, 0, 0), (7, 3, 1), (14, 8, 3), (18, 12, 2), (-9, -8, -2), (-18, -17, -4), (-25, -25, -5), (-3, -1, -8), (3, -2, -15), (12, 3, 9), (24, 5, 18)]
+RIGHT = [(0, 0, 0), (7, 3, 1), (14, 8, 3), (18, 12, 2), (-9, -8, -2), (-18, -17, -4), (-25, -25, -5), (-3, -1, -8), (3, -2, -15), (12, 3, 9), (24, 5, 18),
+         (-5, -4, 0), (-2.5, -2, 0), (2.5, 2, 0), (5, 4, 1)]       # 11-14 待机时左右摆
 # 左手：0 垂着，1 半路，2-4 摊开
-LEFT = [('hang', 0, 0, 0), ('hang', 14, -6, -5), ('open', 16, 2, 11), ('open', 0, 0, 0), ('open', -13, -4, -5)]
+LEFT = [('hang', 0, 0, 0), ('hang', 14, -6, -5), ('open', 16, 2, 11), ('open', 0, 0, 0), ('open', -13, -4, -5),
+        ('hang', 7, -6, -1), ('hang', 3.5, -3, 0), ('hang', -3.5, 3, 0), ('hang', -7, 6, -1)]      # 5-8 待机时左右摆
 
 
 def rigid(o, k):
@@ -153,8 +155,7 @@ def open_hand(c):
 
 def coat(arm=None):
     c = A.Cv(top=A.TOP)
-    ins = c.poly([(86, 226), (118, 190), (150, 190), (184, 226), (188, 249), (134, 251), (80, 249)], False)
-    A.torso(c, ins)
+    A.torso(c, None)
     flip = lambda f: (lambda x, y: (lambda q: (269 - q[0], q[1]))(f(x, y)))
     hand = None
     if arm and arm[0] == 'R':
@@ -265,16 +266,14 @@ def main():
     poses = [(y, p, r, j) for p in PITCH for r in ROLL for j in JAW for y in YAW]
     base, (br, bl) = coat()
     up = (0, -A.TOP)
-    if 'arms' in sys.argv:                                       # 只改了手和袖子：头不用重照（那要四分钟）
-        J = json.loads((OUT / 'talk.json').read_text('utf-8'))
-        arms(J, base, up)
-        (OUT / 'talk.json').write_text(json.dumps(J, ensure_ascii=False, separators=(',', ':')), 'utf-8')
-        return
+    body = 'body' in sys.argv                                    # 只改了脖子以下：头不用重照（那要四分钟）
     with ProcessPoolExecutor(3) as pool:
-        heads = pool.map(head, poses, chunksize=4)
+        heads = [] if body else pool.map(head, poses, chunksize=4)
         L, K = pool.map(legs, range(8)), pool.map(knife_arm, range(16))
         heads, L, K = list(heads), list(L), list(K)
     J = {'yaw': YAW, 'pitch': PITCH, 'roll': ROLL, 'jaw': JAW, 'mouths': MOUTHS, 'mouth_size': [MW, MH]}
+    if body:
+        J = json.loads((OUT / 'talk.json').read_text('utf-8'))
     J['knife'] = pack('knife', K, up)
     J['legs'] = pack('legs', [q[0] for q in L], up, 4)
     J['shadow'] = pack('shadow', [q[1] for q in L], up, 4)
@@ -282,6 +281,9 @@ def main():
     ch = (base.r != br) | (base.l != bl)
     J['collar'] = pack('collar', [im(np.where(ch, base.r, -1), base.l)], up, 1)
     arms(J, base, up)
+    if body:
+        (OUT / 'talk.json').write_text(json.dumps(J, ensure_ascii=False, separators=(',', ':')), 'utf-8')
+        return
     cols = len(YAW) * len(JAW)
     J['skin'] = pack('skin', [h[0] for h in heads], (CX + DX, DY), cols)
     J['hat'] = pack('hat', [h[1] for h in heads if h[1]], (CX + DX, DY), len(YAW))
