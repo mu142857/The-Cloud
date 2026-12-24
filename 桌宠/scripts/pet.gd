@@ -1,9 +1,9 @@
 extends Node2D
 ## 主角桌宠（作者 12-24：「请你把这个做成那种桌宠，参考一下便当当项目的桌宠，我要他在我的桌子上说话」）。
 ## 立绘就是《云》的 HeroTalk，启动时从 ../云 抄最新的（见 启动.ps1）。这里只管窗口、鼠标、什么时候说话。
-## 学便当当的地方：透明置顶的小窗口；只有鼠标在他身上时才接鼠标，别处点下去直接落到桌面；
+## 学便当当的地方：透明置顶的小窗口；窗口的形状就是他的轮廓，别处点下去直接落到桌面；
 ##   隔一阵自己说一句，戳一下会回嘴；按住提起来拖走；右键和托盘有菜单；台词是文本文件，改完保存就生效。
-## 命令行（-- 后面）：--petqa 自查一遍，打 PET_QA 后退出；--film=目录 --secs=20 把画面存成图。这两种窗口都放在屏幕外面。
+## 命令行（-- 后面）：--petqa 自查一遍，打 PET_QA 后退出；--film=目录 --secs=20 把画面存成图。这两种窗口都放在屏幕外面，--film 加 --big 拍放大的。
 
 const SPAN := Vector2(276, 322)
 const HEAD_X := 134.0                 # 帽子中间，字摆在这上面
@@ -12,6 +12,8 @@ const WORDS := 2.0                   # 字放大几倍
 const WIDE := 168.0                   # 一行字多宽，字的像素
 const GAP := Vector2(25, 55)          # 自己说话隔多少秒，和便当当一样
 const HOLD_SEC := 0.25                # 按住多久算提起来；按住挪几像素也算
+const CELL := 4                       # 窗口形状的一格，立绘像素
+const RESHAPE := 10.0                 # 平时隔多久把形状收紧一次（触手一晃就收太费电）；说完话、放下时马上收；要变大是当场变
 const PORT := 47142                   # 只开一个：第二次启动只是把他叫回来
 const CFG := "user://pet.cfg"
 const LANG_NAMES := {"zh": "中文", "en": "English", "fr": "Français"}
@@ -40,7 +42,13 @@ var _next := 1.2                      # 刚打开先打个招呼
 var _after := 0.0                     # 说完以后字还留多久
 var _word_t := 0.0
 var _masks := {}                      # 每一层图的像素，查鼠标是不是在他身上
-var _over := true
+var _blocks := {}                     # 图里的一块 → 有东西的格子
+var _cells := PackedByteArray()       # 窗口形状，一格一个字节
+var _cols := 0
+var _seen := {}                       # 每一层上次在哪、哪一格
+var _shape_t := 0.0
+var _shape_max := 0                   # 自查用：算一次形状最多几微秒
+var _cut := 0                         # 自查用：画了东西却落在形状外面的像素
 var _down := false
 var _right := false
 var _down_t := 0.0
@@ -70,6 +78,8 @@ func _ready() -> void:
 			_film = a.trim_prefix("--film=")
 		elif a.begins_with("--secs="):
 			_secs = float(a.trim_prefix("--secs="))
+		elif a == "--big":
+			big = true
 		elif a == "--petqa":
 			qa = true
 	_test = qa or _film != ""
@@ -130,6 +140,111 @@ func _layout() -> void:
 	get_window().size = Vector2i(w, TOP + 10 * s + int(SPAN.y) * s)
 	hero.scale = Vector2.ONE * s
 	hero.position = Vector2(floorf((w - SPAN.x * s) * 0.5), TOP + 10 * s)
+	_shape_t = 0.0
+
+
+## 窗口剪成他的轮廓。Godot 的 mouse_passthrough 在 Windows 上只穿透到同一个程序的窗口，点不到桌面（12-24 量过）；
+## 剪掉的地方才真的不挡鼠标。剪掉的地方也画不出来，所以要变大时当场变大，变小攒着一起收。
+func _shape(dt: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	var c := CELL * _s()
+	var size := get_window().size
+	_shape_t -= dt
+	var fresh := _shape_t <= 0.0
+	var old := _cells
+	if fresh:
+		_shape_t = RESHAPE
+		_seen.clear()
+		_cols = ceili(float(size.x) / c)
+		_cells = PackedByteArray()
+		_cells.resize(_cols * ceili(float(size.y) / c))
+	var grew := false
+	for n in hero._spr:
+		var s: Sprite2D = hero._spr[n]
+		if not s.visible:
+			continue
+		var now := [s.position, s.region_rect]
+		if _seen.get(n) == now:
+			continue
+		_seen[n] = now
+		for b: Vector2 in _block(n, s.region_rect):
+			grew = _fill(Rect2(hero.position + (s.position + b) * _s(), Vector2.ONE * c), c) or grew
+	for i in hero._eyes.size():
+		var at: Vector2 = hero._eyes[i].position
+		if _seen.get(i) != at:
+			_seen[i] = at
+			grew = _fill(Rect2(hero.position + (at + Vector2(6, 6)) * _s(), Vector2(32, 28) * _s()), c) or grew
+	if words.visible:
+		if _seen.get("words") != [words.position, hero.text]:
+			_seen["words"] = [words.position, hero.text]
+			for q in words._put:                         # 字会蹦、会歪、外面有一圈边，四面多留几格
+				var at: Vector2 = q[1] + Vector2(-2, -HeroWords.SIZE - 5)
+				grew = _fill(Rect2(words.position + at * WORDS, Vector2(HeroWords._wide(q[0]) + 4.0, HeroWords.SIZE + 13) * WORDS), c) or grew
+	if grew and not fresh or fresh and _cells != old:
+		get_window().mouse_passthrough_polygon = _outline(c)
+	_shape_max = maxi(_shape_max, Time.get_ticks_usec() - t0)
+
+
+func _fill(r: Rect2, c: int) -> bool:
+	var grew := false
+	var rows := _cells.size() / _cols
+	for y in range(maxi(0, floori(r.position.y / c)), mini(rows, ceili(r.end.y / c))):
+		for x in range(maxi(0, floori(r.position.x / c)), mini(_cols, ceili(r.end.x / c))):
+			if _cells[y * _cols + x] == 0:
+				_cells[y * _cols + x] = 1
+				grew = true
+	return grew
+
+
+## 这一块图里哪些小方块有像素，算过就记着
+func _block(n: String, reg: Rect2) -> PackedVector2Array:
+	var key := [n, reg]
+	if _blocks.has(key):
+		return _blocks[key]
+	var out := PackedVector2Array()
+	var im := (_masks[n] as Image).get_region(Rect2i(reg))
+	var z := im.get_size()
+	for y in range(0, z.y, CELL):
+		for x in range(0, z.x, CELL):
+			if _any(im, x, y, z):
+				out.append(Vector2(x, y))
+	_blocks[key] = out
+	return out
+
+
+static func _any(im: Image, x: int, y: int, z: Vector2i) -> bool:
+	for v in range(y, mini(y + CELL, z.y)):
+		for u in range(x, mini(x + CELL, z.x)):
+			if im.get_pixel(u, v).a > 0.0:
+				return true
+	return false
+
+
+## 一行行的横条串成一个多边形：每条都从左上角原点出发、画一圈再回原点，来回的线重合，不算面积
+func _outline(c: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var rows := _cells.size() / _cols
+	var open := {}                               # 横条 [左, 右] → 从哪一行开始；上下一样宽的并成一条
+	for y in rows + 1:
+		var runs := {}
+		if y < rows:
+			var x := 0
+			while x < _cols:
+				if _cells[y * _cols + x] == 0:
+					x += 1
+					continue
+				var a := x
+				while x < _cols and _cells[y * _cols + x] == 1:
+					x += 1
+				runs[Vector2i(a, x)] = open.get(Vector2i(a, x), y)
+		for k: Vector2i in open:
+			if not runs.has(k):
+				var p := Vector2(k.x, open[k]) * c
+				var q := Vector2(k.y, y) * c
+				out.append_array([Vector2.ZERO, p, Vector2(q.x, p.y), q, Vector2(p.x, q.y), p])
+		open = runs
+	out.append(Vector2.ZERO)
+	return out
 
 
 func _area(at: Vector2i) -> Rect2i:
@@ -304,6 +419,7 @@ func _hush() -> void:
 	hero.shut_up()
 	hero.mood = "calm"
 	words.hide()
+	_shape_t = 0.0
 
 
 func _talk_tick(dt: float) -> void:
@@ -334,6 +450,15 @@ func _process(dt: float) -> void:
 		_chores(dt)
 	elif _film != "":
 		hero.gaze_at(Vector2(150 + sin(_t) * 300.0, 100))
+		var up := fmod(_t, 8.0) > 6.0             # 每 8 秒提起来晃 2 秒
+		if up and not _held:
+			_hush()
+			_lag_v = 400.0
+			_next = 2.2
+		elif _held and not up:
+			_drop = 0.0
+			_shape_t = 0.0
+		_held = up
 	else:
 		return
 	_tick(dt)
@@ -342,6 +467,7 @@ func _process(dt: float) -> void:
 			_shot += 1
 			_grab_shot.call_deferred(_shot)
 		if _t > _secs:
+			print("PET_FILM 剪掉的像素 ", _cut, " 算形状最慢 ", _shape_max, " 微秒 格子 ", _cells.count(1), "/", _cells.size())
 			get_tree().quit()
 
 
@@ -350,6 +476,7 @@ func _tick(dt: float) -> void:
 	hero.ground = not _held
 	hero.step(dt)
 	_carry(dt)
+	_shape(dt)
 
 
 ## 提起来：触手垂下去，拖着走时落在后面晃；放下来压一下再弹起。都是整像素挪，不转图，不然像素会花。
@@ -415,12 +542,7 @@ func _mouse(dt: float) -> void:
 		hero.gaze_at((Vector2(m - win.position) - hero.position) / hero.scale)
 	else:
 		hero.gaze_free()
-	if not _down:
-		var over := win.visible and hit(Vector2(m - win.position))
-		if over != _over:
-			_over = over
-			win.mouse_passthrough = not over
-	else:
+	if _down:
 		_down_t += dt
 		if not DisplayServer.mouse_get_button_state() & MOUSE_BUTTON_MASK_LEFT:
 			_release()
@@ -440,6 +562,7 @@ func _release() -> void:
 	_down = false
 	if _held:
 		_held = false
+		_shape_t = 0.0
 		_drop = 0.0
 		hero.mood = "calm"
 		if randf() < 0.6:
@@ -469,8 +592,15 @@ func _input(e: InputEvent) -> void:
 
 # ===================================================================== 自查
 func _grab_shot(i: int) -> void:
+	var cells := _cells.duplicate()
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%04d.png" % [_film, i])
+	var im := get_viewport().get_texture().get_image()
+	im.save_png("%s/%04d.png" % [_film, i])
+	var c := CELL * _s()
+	for y in im.get_height():
+		for x in im.get_width():
+			if cells[y / c * _cols + x / c] == 0 and im.get_pixel(x, y).a > 0.0:
+				_cut += 1
 
 
 ## 三种语言、两种大小，每句话都说完：情绪动作没写错、字都放得下、说完字会收；鼠标判定；拖不出屏幕；提起放下会停稳
