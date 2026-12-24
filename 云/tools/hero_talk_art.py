@@ -1,11 +1,13 @@
 """主角说话用的分层立绘：头（真的在转）、口型、帽子、两只手、大衣、地上的腿、背后藏刀的触手，各是一层。
 
     python3 tools/hero_talk_art.py        → art/characters/hero/talk/*.png 和 talk.json
+    python3 tools/hero_talk_art.py arms   只重出两只手和袖子
 
 眼睛不在这里：眼珠、眼皮、瞳孔由 scripts/hero_eye.gdshader 现画，才能想看哪儿看哪儿。拼起来的是 scripts/hero_talk.gd。
 形状全部来自 hero_art.py 和 hero_head.py，改立绘以后重跑一遍这个脚本就行。
 """
 import json
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -143,10 +145,10 @@ def bend(T, wt):
 
 def open_hand(c):
     """摊开的手：指头松松地往上张着，不并拢也不绷直"""
-    A.glove(c, [(38, 134), (50, 132), (56, 140), (54, 150), (47, 155), (39, 152), (35, 143)],
-            [[(40, 136, 4.4), (35, 126, 4.3), (30, 119, 4)], [(45, 134, 4.6), (43, 122, 4.5), (41, 113, 4.2)], [(50, 135, 4.4), (51, 124, 4.3), (53, 116, 4)],
-             [(52, 145, 4.4), (61, 140, 4.2), (66, 133, 3.8)]],
-            [[(41.6, 135), (39.6, 127)], [(47.4, 134), (47.6, 126)], [(54, 137), (57, 139)]], ([(47, 159), (47, 153)], [(40, 156), (47, 157.4), (54, 156)]))
+    A.glove(c, [(38, 126), (50, 124), (56, 132), (54, 142), (47, 147), (39, 144), (35, 135)],
+            [[(40, 128, 4.4), (35, 118, 4.3), (30, 111, 4)], [(45, 126, 4.6), (43, 114, 4.5), (41, 105, 4.2)], [(50, 127, 4.4), (51, 116, 4.3), (53, 108, 4)],
+             [(52, 137, 4.4), (61, 132, 4.2), (66, 125, 3.8)]],
+            [[(41.6, 127), (39.6, 119)], [(47.4, 126), (47.6, 118)], [(54, 129), (57, 131)]], ([(46, 163), (47, 144)], [(40, 148), (47, 149.4), (54, 148)]))
 
 
 def coat(arm=None):
@@ -248,29 +250,38 @@ def pack(name, ims, at=(0, 0), cols=8):
     return {'at': [int(box[0]) + at[0], int(box[1]) + at[1]], 'size': [w, h], 'cols': cols}
 
 
+def arms(J, base, up):
+    for n, side, F in (('right', 'R', RIGHT), ('left', 'L', LEFT)):
+        fr = []
+        for f in F:
+            c, _ = coat((side, f))
+            d = (c.r != base.r) | (c.l != base.l)
+            fr.append(im(np.where(d, c.r, -1), c.l))
+        J[n] = pack(n, fr, up, 6)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     poses = [(y, p, r, j) for p in PITCH for r in ROLL for j in JAW for y in YAW]
+    base, (br, bl) = coat()
+    up = (0, -A.TOP)
+    if 'arms' in sys.argv:                                       # 只改了手和袖子：头不用重照（那要四分钟）
+        J = json.loads((OUT / 'talk.json').read_text('utf-8'))
+        arms(J, base, up)
+        (OUT / 'talk.json').write_text(json.dumps(J, ensure_ascii=False, separators=(',', ':')), 'utf-8')
+        return
     with ProcessPoolExecutor(3) as pool:
         heads = pool.map(head, poses, chunksize=4)
         L, K = pool.map(legs, range(8)), pool.map(knife_arm, range(16))
         heads, L, K = list(heads), list(L), list(K)
-    base, (br, bl) = coat()
     J = {'yaw': YAW, 'pitch': PITCH, 'roll': ROLL, 'jaw': JAW, 'mouths': MOUTHS, 'mouth_size': [MW, MH]}
-    up = (0, -A.TOP)
     J['knife'] = pack('knife', K, up)
     J['legs'] = pack('legs', [q[0] for q in L], up, 4)
     J['shadow'] = pack('shadow', [q[1] for q in L], up, 4)
     J['coat'] = pack('coat', [im(br, bl)], up, 1)
     ch = (base.r != br) | (base.l != bl)
     J['collar'] = pack('collar', [im(np.where(ch, base.r, -1), base.l)], up, 1)
-    for n, arms, F in (('right', 'R', RIGHT), ('left', 'L', LEFT)):
-        fr = []
-        for f in F:
-            c, _ = coat((arms, f))
-            d = (c.r != base.r) | (c.l != base.l)
-            fr.append(im(np.where(d, c.r, -1), c.l))
-        J[n] = pack(n, fr, up, 6)
+    arms(J, base, up)
     cols = len(YAW) * len(JAW)
     J['skin'] = pack('skin', [h[0] for h in heads], (CX + DX, DY), cols)
     J['hat'] = pack('hat', [h[1] for h in heads if h[1]], (CX + DX, DY), len(YAW))
