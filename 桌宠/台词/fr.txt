@@ -1,0 +1,28 @@
+# Répliques : texte | humeur | geste. Enregistrer suffit. Voir zh.txt pour la liste.
+
+[say]
+C'est pour toi. ...Pas le couteau, du calme. | sweet | offer
+L'avis de recherche ? Pas moi. Lui est bien plus laid. | calm | shrug
+Il y a des cadavres dans ta corbeille. Des fichiers, hein. | calm | nod
+Qui te fait bosser si tard ? Un nom me suffit. | kill | loom
+...Tu as changé de fenêtre sans même me regarder. | sad | nod
+Huit tentacules. Personne pour en tenir une. | calm | shrug
+La fleur est volée. Le sentiment est vrai. | sweet | sniff
+Cette pop-up. Tu veux que je m'en occupe ? | kill | loom
+Je ne te fixe pas. Je fais du repérage. | calm | nod
+Ma prime a monté. Enfin quelqu'un qui me trouve de la valeur. | sad | nod
+Bois de l'eau. Si tu meurs, je dois changer de bureau. | calm | offer
+Ne bouge pas. ...C'est bon. C'était le curseur. | wide | nod
+
+[poke]
+Attends. Tu viens... de me caresser ? | love | sniff
+Touche-moi encore. Vas-y. | kill | loom
+Cinq cents la pichenette. Les câlins sont gratuits. | calm | shrug
+Le dernier qui m'a fait ça cherche encore sa main. | wide | nod
+Je t'ai manqué ? Tu peux le dire, tu sais. | sweet | offer
+
+[drop]
+M'enlever ? Il y a la queue. | calm | shrug
+...Ça faisait longtemps qu'on ne m'avait pas porté. | love | nod
+Si mon chapeau est de travers, tu le sauras. | kill | nod
+Belle vue d'ici. Pratique pour fuir, aussi. | calm | nod

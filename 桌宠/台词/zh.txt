@@ -1,0 +1,32 @@
+# 主角桌宠的台词。改完保存就生效，不用重启。占位的，等作者写。
+# 一行一句：台词 | 情绪 | 动作
+#   情绪：calm 平时  sweet 装可怜  love 被夸了  kill 起杀心  sad 没人理  wide 愣住
+#   动作：nod 点头  offer 递花  sniff 闻花  shrug 摊手  loom 压过来
+# [say] 自己冒出来的  [poke] 被戳了一下  [drop] 被提起来又放下
+
+[say]
+送你的。……刀不是，别紧张。 | sweet | offer
+通缉令上那个？不是我。那个丑多了。 | calm | shrug
+你的回收站里有几具尸体。我说的是文件。 | calm | nod
+谁让你加班的？给我名字就行。 | kill | loom
+……你刚才切窗口的时候，看都没看我。 | sad | nod
+八条触手，没有一条有人牵。 | calm | shrug
+这花是偷的。心意是真的。 | sweet | sniff
+那个弹窗，要我去处理一下吗？ | kill | loom
+我不是盯着你。我是在踩点。 | calm | nod
+悬赏涨了。终于有人觉得我值钱了。 | sad | nod
+喝口水。你死了我就得换个桌面。 | calm | offer
+别动。……好了，没事，是光标。 | wide | nod
+
+[poke]
+等等。你刚才……是在摸我吗？ | love | sniff
+再戳一下。来。 | kill | loom
+戳一次五百。拥抱免费。 | calm | shrug
+上一个这么戳我的人，还在找他的手。 | wide | nod
+你想我了？你可以直接说的。 | sweet | offer
+
+[drop]
+绑架我？那得排队。 | calm | shrug
+……好久没人抱我了。 | love | nod
+帽子歪了的话，你会知道的。 | kill | nod
+这里视野不错。逃跑也方便。 | calm | nod
