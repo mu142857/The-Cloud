@@ -1,0 +1,405 @@
+class_name Hero
+extends Node2D
+## 主角（穿大衣、戴帽子的章鱼怪）的走路（2026-12-24）。
+## 作者：「现在的移动最好能够做到六只脚是真的会往前找的，参考红怪那种移动」。
+##
+## 不放走路帧：六条触手每一帧现算。每条自己轮流做三件事
+##   扒住 GRIP   触手尖钉在世界里的一点上，一点不滑；身子往前走，它被落在后面
+##   去找 REACH  落得太远就松开，朝前面打一扇射线，在真碰得到的地方里挑一个；先够到近一点的地方拍一下，再挪过去扒住
+##   扑空 GROPE  前面什么都碰不到（坑、崖边）：伸在空中晃，过一会儿再找
+## 身子不是自己走的：前面有几条扒住了才拉得动，一条都没有就停。身子多高看扒住的那几点有多高，所以上台阶、过沟、踩石头都不用另外画。
+## 帽子、头、大衣、手是 art/characters/hero/hero_small.png（tools/hero_art.py），盖在触手上面。
+##
+## 用法：solid_fn = func(p: Vector2) -> bool（世界里这一点是不是实的）；dir = -1 / 0 / 1；fast = 快走。position = 脚底。
+
+const SHEET := preload("res://art/characters/hero/hero_small.png")
+const FRAME := Vector2i(80, 72)
+const FOOT := Vector2i(38, 66)
+const SPEED := 84.0
+const FAST := 1.7
+const REACH_MAX := 52.0             # 触手最长够多远
+const REAR := 15.0                  # 落在根后面多远就该松开了
+const CW := 184                     # 触手画布
+const CH := 150
+const CO := Vector2i(92, 100)       # 脚底在画布里的位置
+const N := 12                       # 一条触手几个节点
+
+enum { GRIP, REACH, GROPE }
+
+# 皮肤色阶和 tools/hero_art.py 的 skin / pale 一致，暗到亮
+const SKIN: Array[Color] = [Color8(74, 34, 52), Color8(107, 47, 60), Color8(140, 64, 64), Color8(169, 85, 63), Color8(194, 109, 75), Color8(215, 138, 94)]
+const CUP := Color8(223, 165, 130)
+const LIGHT := Vector3(-0.502, -0.622, 0.602)
+
+
+class Leg:
+	var root := Vector2.ZERO        # 根在大衣底下哪里（相对脚底，朝右时）
+	var far := false                # 远排：暗一档，先画
+	var want := 30.0                # 喜欢往前够多远，每条不一样
+	var st := GRIP
+	var tip := Vector2.ZERO
+	var from := Vector2.ZERO
+	var probe := Vector2.ZERO       # 先拍一下的地方
+	var goal := Vector2.ZERO
+	var t := 0.0
+	var dur := 0.4
+	var seed := 0.0
+	var nodes := PackedVector2Array()
+
+
+var solid_fn: Callable
+var dir := 0
+var fast := false
+var facing := 1
+var vel := 0.0
+var legs: Array[Leg] = []
+var bounds := Vector2(-INF, INF)    # 左右能走到哪
+
+var _y := 0.0
+var _x := 0.0
+var _vy := 0.0
+var _clock := 0.0
+var _idle_t := 0.0
+var _next_feel := 1.2
+var _walked := 0.0
+var _anim_t := 0.0
+var _rng := RandomNumberGenerator.new()
+var _im := Image.create_empty(CW, CH, false, Image.FORMAT_RGBA8)
+var _tex: ImageTexture
+var _leg_spr := Sprite2D.new()
+var _spr := Sprite2D.new()
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_rng.seed = 7
+	_tex = ImageTexture.create_from_image(_im)
+	_leg_spr.texture = _tex
+	_leg_spr.centered = false
+	_leg_spr.position = -Vector2(CO)
+	add_child(_leg_spr)
+	_spr.texture = SHEET
+	_spr.centered = false
+	_spr.region_enabled = true
+	add_child(_spr)
+	place(position)
+
+
+## 放到某处，六条触手就地扒好
+func place(at: Vector2) -> void:
+	_x = at.x
+	_y = _drop(at.x, at.y - 60.0, 200.0)
+	_vy = 0.0
+	vel = 0.0
+	legs.clear()
+	var xs := [-8.0, 0.0, 8.0, -6.0, 2.0, 9.0]
+	var wants := [31.0, 38.0, 25.0, 34.0, 27.0, 40.0]
+	for i in 6:
+		var l := Leg.new()
+		l.root = Vector2(xs[i], -18.0)
+		l.far = i < 3
+		l.want = wants[i]
+		l.seed = i * 1.7
+		var gx: float = _x + xs[i] * 2.6
+		l.tip = Vector2(gx, _drop(gx, _y - 30.0, 80.0))
+		l.nodes.resize(N)
+		l.nodes.fill(l.tip)
+		legs.append(l)
+	for k in 30:
+		for l in legs:
+			_bend(l, 0.05)
+	_place_node()
+
+
+func _process(delta: float) -> void:
+	step(minf(delta, 0.05))
+	_paint()
+
+
+# ===================================================================== 地面
+func _solid(p: Vector2) -> bool:
+	return bool(solid_fn.call(p))
+
+
+## 从 y0 往下找第一个实的地方，返回紧贴着它上面的 y；找不到返回 NAN
+func _drop(x: float, y0: float, reach: float) -> float:
+	var y := y0
+	while y < y0 + reach:
+		if _solid(Vector2(x, y)):
+			while _solid(Vector2(x, y - 1.0)) and y > y0 - 40.0:
+				y -= 1.0
+			return y - 1.0
+		y += 1.0
+	return NAN
+
+
+## 从 a 朝 d 摸过去，碰到实的就停在它外面一格；够不着返回 Vector2.INF
+func _feel(a: Vector2, d: Vector2, reach: float) -> Vector2:
+	var p := a
+	var s := 0.0
+	while s < reach:
+		var q := a + d * s
+		if _solid(q):
+			return p
+		p = q
+		s += 1.5
+	return Vector2.INF
+
+
+# ===================================================================== 走
+func step(delta: float) -> void:
+	_clock += delta
+	if dir != 0:
+		facing = dir
+		_idle_t = 0.0
+	else:
+		_idle_t += delta
+	var f := float(facing)
+	# 前面有几条扒住了，就有多大力气
+	var ahead := 0
+	var busy := 0
+	for l in legs:
+		if l.st != GRIP:
+			busy += 1
+		elif (l.tip.x - _x) * f > 5.0:
+			ahead += 1
+	var pull: float = [0.0, 0.7, 1.0, 1.1, 1.15, 1.15, 1.15][ahead]
+	var top := SPEED * (FAST if fast else 1.0)
+	vel = move_toward(vel, dir * top * pull, (420.0 if dir != 0 else 260.0) * delta)
+	var nx := clampf(_x + vel * delta, bounds.x, bounds.y)
+	if _blocked(nx):
+		vel = 0.0
+	else:
+		_x = nx
+		_walked += absf(vel) * delta
+	_height(delta)
+	_place_node()
+	# 谁落得最远谁先松开。留至少两三条扒着
+	var limit := 4 if fast or absf(vel) > 60.0 else 3
+	var worst: Leg = null
+	var worst_k := 0.0
+	for l in legs:
+		if l.st != GRIP:
+			continue
+		var r := _root(l)
+		var lag := (r.x - l.tip.x) * f if dir != 0 else absf(l.tip.x - r.x) - 24.0
+		var k := maxf(lag - (REAR if dir != 0 else 0.0), r.distance_to(l.tip) - REACH_MAX)
+		if k > worst_k:
+			worst_k = k
+			worst = l
+	if worst == null and dir != 0 and ahead < 2 and busy < limit:  # 前面没几条扒着：不等落后了，挑最靠后的一条先去够
+		for l in legs:
+			if l.st == GRIP and (worst == null or (l.tip.x - worst.tip.x) * f < 0.0):
+				worst = l
+	if worst != null and (busy < limit or worst_k > 14.0):
+		_seek(worst, dir if dir != 0 else signi(int(_root(worst).x - worst.tip.x)))
+	elif dir == 0 and busy == 0 and _idle_t > _next_feel:        # 站着也不老实：伸一条出去摸一摸
+		_next_feel = _idle_t + _rng.randf_range(0.9, 2.4)
+		var l: Leg = legs[_rng.randi_range(0, 5)]
+		_seek(l, 1 if l.root.x * f > 0.0 else -1)
+	for l in legs:
+		_move_tip(l, delta)
+		_bend(l, delta)
+
+
+## 挡在面前的墙：比大衣下摆还高出一截就过不去
+func _blocked(nx: float) -> bool:
+	var s := signf(nx - _x)
+	return s != 0.0 and _solid(Vector2(nx + s * 11.0, _y - 40.0))
+
+
+## 身子的高度：扒住的几点的平均，再保证大衣下摆不蹭到底下的石头
+func _height(delta: float) -> void:
+	var sum := 0.0
+	var w := 0.0
+	for l in legs:
+		if l.st == GRIP:
+			var k := 1.0 / (12.0 + absf(l.tip.x - _x))
+			sum += l.tip.y * k
+			w += k
+	var goal := sum / w if w > 0.0 else _y + 60.0 * delta
+	for ox in [-10.0, -5.0, 0.0, 5.0, 10.0, facing * 15.0]:
+		var g := _drop(_x + ox, _y - 34.0, 60.0)
+		if not is_nan(g):
+			goal = minf(goal, g + 5.0)
+	goal += sin(_walked * 0.17) * 1.1 if absf(vel) > 8.0 else 0.0
+	_vy += ((goal - _y) * 150.0 - _vy * 21.0) * delta
+	_y += _vy * delta
+
+
+func _place_node() -> void:
+	position = Vector2(roundf(_x), roundf(_y))
+
+
+func _root(l: Leg) -> Vector2:
+	return Vector2(_x + l.root.x * facing, _y + l.root.y)
+
+
+# ===================================================================== 找落脚点
+func _seek(l: Leg, d: int) -> void:
+	var r := _root(l)
+	var a := Vector2(r.x, r.y + 5.0)
+	var best := Vector2.INF
+	var score := -INF
+	var ahead: float = l.want + absf(vel) * 0.16
+	if dir == 0:
+		ahead = 17.0
+	for i in 13:                                                  # 从斜上方一路摸到脚下
+		var ang := lerpf(-0.8, 1.45, i / 12.0) + _rng.randf_range(-0.05, 0.05)
+		var p := _feel(a, Vector2(cos(ang) * d, sin(ang)), REACH_MAX + absf(vel) * 0.12)
+		if p == Vector2.INF or (p.x - r.x) * d < 3.0:
+			continue
+		var s := -absf((p.x - r.x) * d - ahead) + _rng.randf_range(0.0, 6.0)
+		if not _solid(p + Vector2(0, 2.0)):
+			s -= 7.0                                              # 扒在竖着的面上，费劲一点
+		for o in legs:
+			if o != l:
+				var q := o.goal if o.st == REACH else o.tip
+				s -= maxf(0.0, 9.0 - q.distance_to(p)) * 1.6      # 别人占着的地方不挤
+		if s > score:
+			score = s
+			best = p
+	l.from = l.tip
+	l.t = 0.0
+	if best == Vector2.INF:
+		l.st = GROPE
+		l.dur = _rng.randf_range(0.35, 0.6)
+		l.goal = r + Vector2(d * 34.0, 10.0)
+		return
+	l.st = REACH
+	l.goal = best
+	var px := best.x - d * _rng.randf_range(6.0, 11.0)            # 先在近一点的地方拍一下
+	var py := _drop(px, minf(best.y, r.y) - 4.0, 70.0)
+	l.probe = Vector2(px, py) if not is_nan(py) else best + Vector2(-d * 4.0, -5.0)
+	l.dur = (0.33 + l.from.distance_to(best) * 0.0022) / (1.5 if fast else 1.0)
+	if dir == 0:
+		l.dur *= 1.7
+
+
+func _move_tip(l: Leg, delta: float) -> void:
+	if l.st == GRIP:
+		return
+	l.t += delta / l.dur
+	var d := signf(l.goal.x - l.from.x)
+	if l.st == GROPE:
+		var w := Vector2(sin(l.t * 9.0 + l.seed) * 6.0, cos(l.t * 7.0 + l.seed) * 7.0)
+		l.tip = l.tip.lerp(l.goal + w, 1.0 - exp(-delta * 11.0))
+		if l.t >= 1.0:
+			_seek(l, facing if dir != 0 else int(d if d != 0.0 else 1.0))
+		return
+	if l.t < 0.62:                                                # 甩过去，尖儿在空中左右探
+		var k := l.t / 0.62
+		var e := k * k * (3.0 - 2.0 * k)
+		var up := 7.0 + maxf(0.0, l.from.y - l.probe.y) * 0.5
+		l.tip = l.from.lerp(l.probe, e) + Vector2(sin(k * 9.0 + l.seed) * 2.4 * (1.0 - k), -sin(k * PI) * up)
+	elif l.t < 1.0:                                               # 拍一下，抬起一点，挪到真正要扒的地方
+		var k := (l.t - 0.62) / 0.38
+		l.tip = l.probe.lerp(l.goal, k * k * (3.0 - 2.0 * k)) + Vector2(0, -sin(k * PI) * 4.0)
+	else:
+		l.tip = l.goal
+		l.st = GRIP
+		return
+	for i in 14:                                                  # 半路碰到石头就从上面绕过去
+		if not _solid(l.tip):
+			break
+		l.tip.y -= 1.0
+
+
+## 触手的弯：根朝下，尖从上面搭下来，中间跟着走慢半拍；碰到地就趴在地上
+func _bend(l: Leg, delta: float) -> void:
+	var r := _root(l)
+	var v := l.tip - r
+	var loose := clampf(1.0 - v.length() / REACH_MAX, 0.0, 1.0)
+	var side := signf(v.x) if absf(v.x) > 3.0 else signf(l.root.x * facing + 0.1)
+	var c1 := r + Vector2(v.x * 0.30 + side * loose * 9.0, 7.0 + loose * 3.0)
+	var c2 := l.tip + Vector2(-v.x * 0.20 + side * loose * 4.0, -9.0 - loose * 3.0)
+	var wob := 0.5 if l.st == GRIP else 2.6
+	var k := 1.0 - exp(-delta * (26.0 if l.st == GRIP else 20.0))
+	for i in N:
+		var u := i / float(N - 1)
+		var p := r.bezier_interpolate(c1, c2, l.tip, u)
+		p.x += sin(_clock * 7.0 + l.seed + u * 5.0) * wob * sin(u * PI)
+		for j in 8:
+			if not _solid(p):
+				break
+			p.y -= 1.0
+		l.nodes[i] = l.nodes[i].lerp(p, k)
+	l.nodes[0] = r
+	l.nodes[N - 1] = l.tip
+
+
+# ===================================================================== 画
+func _paint() -> void:
+	_im.fill(Color(0, 0, 0, 0))
+	for l in legs:
+		if l.far:
+			_tube(l)
+	for l in legs:
+		if not l.far:
+			_tube(l)
+	_tex.update(_im)
+	_anim_t += get_process_delta_time()
+	var fr := 0
+	if absf(vel) > 8.0:
+		fr = 7 + int(_walked / 7.0) % 8                           # 手跟着走的路摆，不跟时间
+	else:
+		var i := int(_anim_t / 0.2)
+		fr = 6 if i % 19 == 18 else i % 6
+	_spr.region_rect = Rect2(fr * FRAME.x, 0, FRAME.x, FRAME.y)
+	_spr.flip_h = facing < 0
+	_spr.position = Vector2(-(FRAME.x - 1 - FOOT.x) if facing < 0 else -FOOT.x, -FOOT.y)
+
+
+func _tube(l: Leg) -> void:
+	var o := Vector2(CO) - position
+	var pts := PackedVector2Array()
+	var rad := PackedFloat32Array()
+	for i in N - 1:
+		for j in 4:
+			pts.append(l.nodes[i].cubic_interpolate(l.nodes[i + 1], l.nodes[maxi(i - 1, 0)], l.nodes[mini(i + 2, N - 1)], j / 4.0) + o)
+	# 尖儿：扒住时贴着地再往外长一小截，翘起来；在找的时候往前勾
+	var v := l.nodes[N - 1] - l.nodes[0]
+	var side := signf(v.x) if absf(v.x) > 2.0 else float(facing)
+	var e := l.nodes[N - 1] + o
+	pts.append(e)
+	var curl := 0.35 if l.st == GRIP else sin(_clock * 13.0 + l.seed) * 0.9
+	var a := 0.0
+	for j in 5:
+		a += curl
+		e += Vector2(cos(a) * side, -sin(a))
+		pts.append(e)
+	var n := pts.size()
+	rad.resize(n)
+	for i in n:
+		var u := i / float(n - 1)
+		rad[i] = lerpf(4.1, 0.95, pow(u, 0.8))
+	var best := {}                                                # 格子 -> [离中心几成, 第几个点]
+	for i in n:
+		var c := pts[i]
+		var r := rad[i]
+		for y in range(int(floorf(c.y - r)), int(ceilf(c.y + r)) + 1):
+			for x in range(int(floorf(c.x - r)), int(ceilf(c.x + r)) + 1):
+				var q := Vector2(x, y).distance_to(c) / r
+				if q > 1.0 or x < 0 or y < 0 or x >= CW or y >= CH:
+					continue
+				var key := Vector2i(x, y)
+				if not best.has(key) or q < best[key].x:
+					best[key] = Vector2(q, i)
+	var hi := 3 if l.far else 5
+	var hem := _hem()
+	for key: Vector2i in best:
+		var i := int(best[key].y)
+		var w := (Vector2(key) - pts[i]) / rad[i]
+		var z := sqrt(maxf(0.0, 1.0 - w.length_squared()))
+		var b := w.x * LIGHT.x + w.y * LIGHT.y + z * LIGHT.z
+		var lv := clampi(int(roundf((b + 0.55) / 1.5 * hi)), 0, hi)
+		if key.y < hem + 3:                                       # 大衣底下的影子
+			lv = maxi(lv - 2, 0)
+		var col := SKIN[lv]
+		if not l.far and i > n * 0.35 and i % 4 < 1 and w.y > 0.35 and w.y < 0.95:      # 吸盘
+			col = CUP
+		_im.set_pixelv(key, col)
+
+
+func _hem() -> int:
+	return CO.y - 13

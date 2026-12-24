@@ -1,7 +1,7 @@
 """主角的正式形象（作者 12-24：「类似人性的章鱼怪，直立行走但是有很多腿在外边，身穿一个大衣，
 其中有两个手戴着手套，缺爱，星际通缉犯，杀手，应该是一个很可爱但是又很阴险的脸」）。
 
-    python3 tools/hero_art.py [输出目录]
+    python3 tools/hero_art.py [输出目录] [试玩截图的目录，给了才重出 _preview]
 
 光从左上来，右边背光处勾一道冷光。不描边、不用纯黑纯白、没有半透明；每一格的颜色都来自下面的色阶。
 八条触手：两条进袖子戴手套，三条撑地走路，两条在底下自己牵着自己的手，一条在背后藏着刀。
@@ -24,6 +24,8 @@ RAMPS = {
     'skin': hx('4a2234 6b2f3c 8c4040 a9553f c26d4b d78a5e e8ab7c'),
     'pale': hx('7d3c44 a4594f c68066 dfa582 f0c8a2 f6dcbc'),               # 吸盘、触手里侧
     'coat': hx('141c2a 1b2a35 253b40 32504c 446758 5e8168 82a07c'),
+    'hat': hx('1a1826 262437 353349 4a475c 64606f 86808a'),
+    'band': hx('3a1828 5e2434 86383e a8544c'),
     'line': hx('2a1626 43203a 60304a 7e4458 9c5c66'),                       # 大衣里子
     'glove': hx('6f6474 958a90 bdb2a8 ddd3bf efe7d3 f7f1e2'),
     'brass': hx('4e3432 805638 b4843f dcb35c f3dc95'),
@@ -207,128 +209,157 @@ def glove(c, palm, fingers, seams, cuff, cast=(2, 3)):
 
 
 # ================================================================ 脸
-#           左眼皮高  右眼皮高  眉斜  眼珠(dx,dy)  瞳孔(宽,高)  嘴
+# lid 左右眼皮盖到哪（-1 全睁，1 全闭），slant 眼皮往鼻梁斜多少，look 眼珠偏移，pup 横瞳孔半宽半高
 FACES = {
-    '平时': dict(lid=(-.50, -.22), slant=.24, look=(2.4, .6), pup=(10.4, 7.0), mouth='smirk'),
-    '装可怜': dict(lid=(-1.2, -1.2), slant=-.26, look=(0, -1.0), pup=(11.6, 10.8), mouth='pout', tear=1),
-    '起杀心': dict(lid=(-.14, -.14), slant=.42, look=(1.5, 3.4), pup=(10.4, 3.0), mouth='grin'),
+    '平时': dict(lid=(-.12, -.02), slant=.30, look=(1.6, 1.2), pup=(6.4, 3.4), mouth='smirk'),
+    '装可怜': dict(lid=(-.8, -.8), slant=-.24, look=(0, -.6), pup=(7.4, 6.2), mouth='pout', tear=1),
+    '起杀心': dict(lid=(.12, .12), slant=.44, look=(1.0, 2.2), pup=(6.6, 1.5), mouth='grin', dark=1),
     '得手了': dict(lid=(9, 9), slant=0, look=(0, 0), pup=(7, 5), mouth='cat'),
-    '被夸了': dict(lid=(-1.2, -1.2), slant=-.12, look=(0, 0), pup=(11.8, 11.6), mouth='o', blush=1, love=1),
-    '没人理': dict(lid=(-.05, -.05), slant=-.22, look=(-4, 3.6), pup=(9.4, 6.6), mouth='sad'),
+    '被夸了': dict(lid=(-.72, -.72), slant=-.10, look=(0, 1.6), pup=(8, 8), mouth='o', love=1),
+    '没人理': dict(lid=(.06, .06), slant=-.24, look=(-3, 2.4), pup=(5.8, 3), mouth='sad'),
 }
 
 
-def face(c, head, f, ox=0, oy=0):
+def brim_y(x):
+    """帽檐影子的下沿：压过眉骨，斜着往右低"""
+    return 85 + (x - 142) * .09 - ((x - 142) / 46) ** 2 * 5
+
+
+def face(c, head, f):
     f = FACES[f]
-    EY = [(118 + ox, 85 + oy, 18.0, 17.5, -1), (166 + ox, 85 + oy, 16.5, 17.0, 1)]
+    EY = [(121, 89, 14.0, 11.4, -1), (161, 91, 13.0, 11.0, 1)]
+    # 颧骨底下凹进去一块，鼻梁两侧，法令纹：成年人的脸
+    for P, d in (([(98, 98), (106, 104), (116, 112), (124, 121), (112, 120), (102, 111)], -1), ([(185, 98), (176, 105), (168, 113), (162, 121), (174, 118), (183, 108)], -1),
+                 ([(137, 88), (141, 84), (145, 88), (144, 99), (138, 99)], -1)):
+        c.add(c.poly(P) & head, d)
+    for x, y, a, b, sgn in EY:                                   # 眉骨和眼袋
+        c.add(c.ell(x, y, a + 3.4, b + 3.6) & head, -1)
+        k = c.ell(x + sgn, y + b + 3.6, a - 2, 3.2, sgn * -8) & head
+        c.add(k, 1)
     for i, (x, y, a, b, sgn) in enumerate(EY):
-        # 眼睛长在两个鼓包上
-        bump = c.ell(x, y - 1, a + 4, b + 4) & head
-        lid_v = c.inflate(c.ell(x, y - 1, a + 4, b + 4), 100)
-        c.shade(bump, 1, 2, 1, head)
-        c.put(bump, 'skin', np.clip(np.round(1.6 + lid_v * 3.6), 2, 5).astype(int))
         ball = c.ell(x, y, a, b)
         if f['lid'][i] > 2:                                      # 眯成一道弯
-            for d, l in ((0, 0), (1, 0), (2, 1)):
-                c.line([(x - a + 2, y + 5 + d), (x - 6, y - 2 + d), (x + 1, y - 4 + d), (x + 7, y - 1 + d), (x + a - 2, y + 5 + d)], 'skin', l)
+            c.put(ball & head, 'skin', 2)
+            c.put(c.ell(x, y - 3, a - 1, b - 4) & head, 'skin', 3)
+            for d, l in ((0, 0), (1, 0)):
+                c.line([(x - a + 1, y + 4 + d), (x - 5, y - 1 + d), (x + 1, y - 2.4 + d), (x + 6, y - .4 + d), (x + a - 1, y + 4 + d)], 'skin', l)
             continue
         c.put(ball, 'eye', 2)
-        c.put(c.ell(x - 3, y - 1, a - 5, b - 4), 'eye', 3)
-        c.put(ball & ~c.ell(x, y - 2.4, a, b), 'eye', 1)
         lx, ly = x + f['look'][0], y + f['look'][1]
-        ir = 14.2
+        ir = 9.6
         iris = c.ell(lx, ly, ir, ir) & ball
         c.put(iris, 'iris', 1)
-        c.put(c.ell(lx, ly + 1.2, ir - 1.6, ir - 2) & ball, 'iris', 2)
-        c.put(c.ell(lx + 1.5, ly + 4.5, ir - 5, ir - 6.5) & ball, 'iris', 3)
+        c.put(c.ell(lx, ly + 1, ir - 1.5, ir - 1.8) & ball, 'iris', 2)
+        c.put(c.ell(lx + 1, ly + 4, ir - 4, ir - 5.4) & ball, 'iris', 3)
         pw, ph = f['pup']
         pup = (np.abs((c.X - lx) / pw) ** 2.8 + np.abs((c.Y - ly) / ph) ** 2.4 <= 1) & ball      # 章鱼的横瞳孔
         if f.get('love'):                                        # 有人夸他一句，瞳孔就变成心
-            hu, hv = np.abs(c.X - lx) / 9.6, (ly + 1 - c.Y) / 9.6
-            pup = (hu ** 2 + (hv * 1.1 - .72 * np.sqrt(hu)) ** 2 <= .8) & ball
+            hu, hv = np.abs(c.X - lx) / 7.4, (ly + 1 - c.Y) / 7.4
+            pup = (hu ** 2 + (hv * 1.1 - .72 * np.sqrt(hu)) ** 2 <= .85) & ball
         c.put(pup, 'ink', 0)
-        c.put(pup & (c.Y > ly + ph * .45), 'ink', 1)
-        # 上眼皮：斜着压下来，往中间低 = 坏
         cut = y + f['lid'][i] * b + (c.X - x) * -sgn * f['slant']
         lid = ball & (c.Y < cut)
-        c.put(lid, 'skin', np.clip(np.round(1.2 + lid_v * 3.6), 2, 4).astype(int))
-        c.put(ball & (c.Y >= cut) & (c.Y < cut + 1.6), 'skin', 0)
-        c.add(ball & (c.Y >= cut + 1.6) & (c.Y < cut + 3.6) & (c.r == NAMES.index('eye')), -1)
-        hy = max(ly - 4, cut[int(y), int(np.clip(lx - 4, 0, c.w - 1))] + 3.5)
-        c.put(c.ell(lx - 5, hy, 3.6, 3.0) & ball, 'eye', 3)
-        c.put(c.ell(lx + 5.5, ly + 3.4, 1.7, 1.5) & ball, 'eye', 2)
-        # 睫毛一样的眼角，黑眼圈
-        ex = x + sgn * (a - 1)
-        c.line([(x - 8, y + b + 2.4), (x, y + b + 3.4), (x + 8, y + b + 2.4)], 'skin', 2, head)
+        c.put(lid, 'skin', 2)
+        c.put(lid & (c.Y < cut - 5) & (c.X < x + 3), 'skin', 3)
+        c.put(ball & (c.Y >= cut) & (c.Y < cut + 2), 'skin', 0)
+        # 眼皮和帽檐的影子落在眼白上
+        c.add(ball & (c.Y >= cut + 2) & (c.Y < cut + 5.5) & (c.r == NAMES.index('eye')), -1)
+        c.add(ball & ~c.ell(x, y - 2, a, b) & (c.r == NAMES.index('eye')), -1)
+        hy = max(ly - 3, cut[int(y), int(np.clip(lx - 4, 0, c.w - 1))] + 3.6)
+        c.put(c.ell(lx - 4, hy, 1.9, 1.6) & ball, 'eye', 3)
         if f.get('tear'):
-            c.put(c.ell(x + sgn * 4, y + b - 1.5, 4, 2.4) & ball, 'steel', 3)
-            c.put(c.ell(x + sgn * 4 - 1, y + b - 2, 1.6, .9) & ball, 'steel', 4)
-    # 腮红
-    for x, y in ((104 + ox, 111 + oy), (180 + ox, 110 + oy)):
-        n = 2 if f.get('blush') else 1
-        for k in range(3):
-            c.line([(x + k * 4 - 5, y + 2), (x + k * 4 - 3, y - 2)], 'heart', 3, head, False)
-            if n > 1:
-                c.line([(x + k * 4 - 4, y + 2), (x + k * 4 - 2, y - 2)], 'heart', 3, head, False)
-    x, y = 143 + ox, 112 + oy
+            c.put(c.ell(x + sgn * 3, y + b - 1.4, 4, 2) & ball, 'steel', 3)
+            c.put(c.ell(x + sgn * 3 - 1, y + b - 1.8, 1.6, .9) & ball, 'steel', 4)
+    x, y = 143, 113
     k = f['mouth']
     if k == 'smirk':
         for d in (0, 1):
-            c.line([(x - 11 + d * 3, y - 1), (x - 5, y + 2 + d), (x + 3, y + 2 + d), (x + 10, y - 3 + d), (x + 13 - d, y - 7 + d)], 'skin', 0)
-        c.put(c.poly([(x + 3, y + 1), (x + 8, y - 1), (x + 6.5, y + 5)], False), 'eye', 3)
-        c.line([(x + 13, y - 8), (x + 14, y - 5)], 'skin', 1)
+            c.line([(x - 13 + d * 3, y + 1), (x - 6, y + 3 + d), (x + 3, y + 2.4 + d), (x + 11, y - 2 + d), (x + 16 - d, y - 6 + d)], 'skin', 0, head)
+        c.line([(x - 5, y + 7), (x + 1, y + 7.4), (x + 6, y + 6)], 'skin', 1)
+        c.put(c.poly([(x + 5, y + 1), (x + 10, y - 1.4), (x + 8.4, y + 6)], False), 'eye', 3)
     elif k == 'pout':
-        c.line([(x - 5, y + 2), (x - 3, y), (x, y - 1), (x + 3, y), (x + 5, y + 2)], 'skin', 0)
-        c.line([(x - 3, y + 4), (x + 3, y + 4)], 'skin', 1)
+        c.line([(x - 6, y + 3), (x - 3, y + 1), (x, y), (x + 3, y + 1), (x + 6, y + 3)], 'skin', 0)
+        c.line([(x - 3, y + 6), (x + 3, y + 6)], 'skin', 1)
     elif k == 'grin':
-        g = c.poly([(x - 15, y - 5), (x - 7, y - 1), (x, y), (x + 8, y - 1), (x + 16, y - 7), (x + 11, y + 4), (x, y + 8), (x - 9, y + 5)])
+        g = c.poly([(x - 19, y - 7), (x - 9, y - 2), (x, y - 1), (x + 9, y - 2), (x + 20, y - 9), (x + 14, y + 3), (x, y + 8), (x - 12, y + 4)])
         c.put(g, 'ink', 0)
-        for i in range(8):
-            q = x - 13 + i * 3.7
-            c.put(c.poly([(q, y - 6), (q + 3.7, y - 6), (q + 1.8, y + 3.4)], False) & g, 'eye', 3)
-            c.put(c.poly([(q + 1.8, y + 9), (q + 5.4, y + 9), (q + 3.6, y + 3)], False) & g, 'eye', 2)
+        for i in range(10):
+            q = x - 17 + i * 3.7
+            c.put(c.poly([(q, y - 9), (q + 3.7, y - 9), (q + 1.8, y + 2.6)], False) & g, 'eye', 2)
+            c.put(c.poly([(q + 1.8, y + 9), (q + 5.4, y + 9), (q + 3.6, y + 3)], False) & g, 'eye', 1)
     elif k == 'cat':
-        c.line([(x - 12, y - 4), (x - 8, y), (x - 4, y), (x, y - 4), (x + 4, y), (x + 8, y), (x + 12, y - 4)], 'skin', 0)
-        c.put(c.poly([(x + 4, y + 1), (x + 8, y + 1), (x + 6, y + 5)], False), 'eye', 3)
+        c.line([(x - 14, y - 4), (x - 9, y + 1), (x - 4, y + 1), (x, y - 2), (x + 4, y + 1), (x + 9, y + 1), (x + 15, y - 5)], 'skin', 0)
+        c.put(c.poly([(x + 5, y + 2), (x + 9, y + 2), (x + 7, y + 7)], False), 'eye', 3)
     elif k == 'o':
-        c.put(c.ell(x, y + 1, 4, 3.4), 'ink', 0)
-        c.put(c.ell(x, y + 2.6, 2.4, 1.5), 'heart', 2)
-        c.put(c.poly([(x + 1, y - 2), (x + 4, y - 2), (x + 2.6, y + 1.6)], False), 'eye', 3)
+        c.put(c.ell(x, y + 2, 5, 3.6), 'ink', 0)
+        c.put(c.ell(x, y + 4, 3, 1.4), 'heart', 1)
+        c.put(c.poly([(x + 1, y - 2), (x + 4.4, y - 2), (x + 2.8, y + 2.4)], False), 'eye', 3)
     elif k == 'sad':
-        c.line([(x - 9, y + 3), (x - 5, y + .4), (x + 1, y), (x + 6, y + 1), (x + 10, y + 5)], 'skin', 0)
+        c.line([(x - 11, y + 5), (x - 6, y + 1.4), (x + 1, y + 1), (x + 7, y + 2), (x + 12, y + 6)], 'skin', 0)
 
 
-HEAD = [(150, 8), (178, 20), (194, 46), (196, 78), (191, 105), (171, 122), (143, 128), (114, 124), (95, 111), (86, 95), (76, 81),
-        (63, 65), (60, 44), (74, 22), (108, 7)]
+HEAD = [(100, 58), (142, 50), (186, 60), (189, 78), (186, 94), (178, 108), (164, 122), (143, 128), (122, 123), (106, 110), (98, 95), (96, 76)]
+BAG = [(112, 48), (92, 52), (74, 62), (62, 78), (60, 94), (69, 106), (84, 107), (96, 99), (110, 92)]       # 帽子装不下、从后面垂下来的那一兜脑袋
+SPOTS = [(75, 74, 6, 4, -50), (68, 92, 4, 5, 10), (86, 62, 3.6, 2.4, -30), (84, 90, 3, 2.2, 0), (78, 101, 2, 1.4, 0), (182, 84, 1.8, 3, 0), (177, 101, 2, 2.6, 30)]
 
 
-def head(c, expr='平时', ox=0, oy=0):
-    m = c.poly([(x + ox, y + oy) for x, y in HEAD])
-    v = c.inflate(m)
-    c.put(m, 'skin', np.clip(np.round(-.1 + v * 5.6), 1, 5).astype(int), (3, 5), 2)
-    inn = ndi.binary_erosion(m, iterations=6)
-    lit = c.ell(141 + ox, 107 + oy, 41, 15) & inn
+def hat(c, hd):
+    """宽檐旧礼帽，压得很低。右边帽檐被打穿过一个洞，吊牌还没剪：偷来的。"""
+    crown = c.poly([(97, 62), (98, 44), (102, 22), (112, 9), (126, 6), (139, 13), (152, 8), (168, 9), (180, 22), (186, 44), (190, 66), (144, 74)])
+    v = c.inflate(crown, 260)
+    c.put(crown, 'hat', np.clip(np.round(.2 + v * 4.2), 1, 4).astype(int))
+    c.fold([(139, 12), (135, 24), (138, 38)], 8, -1, crown)      # 帽顶捏出来的凹
+    c.fold([(104, 24), (110, 34), (120, 38)], 4, -1, crown)
+    c.fold([(178, 26), (170, 36), (160, 40)], 4, -1, crown)
+    b = c.poly([(96, 46), (142, 53), (187, 48), (190, 60), (143, 67), (95, 58)], True, crown)
+    c.put(b, 'band', np.where(c.X < 118, 2, np.where(c.X < 158, 1, 0)))
+    c.line([(97, 47), (142, 53.6), (186, 49)], 'band', 3, b)
+    # 帽檐：左边翘一点，右边压下来
+    brim = c.poly([(66, 52), (84, 54), (100, 58), (142, 63), (184, 60), (206, 64), (218, 74), (206, 82), (180, 83), (142, 79), (104, 73), (76, 65), (64, 57)])
+    c.put(brim, 'hat', np.where(c.X < 112, 3, np.where(c.X < 172, 2, 1)), (0, 1), 1)
+    low = brim & ~(ndi.shift(brim.astype(int), (-4, 0), order=0) > 0)
+    c.add(low, -1)
+    top = brim & ~(ndi.shift(brim.astype(int), (1, 0), order=0) > 0) & (c.X < 200)
+    c.put(top & (c.X < 100) | top & (c.X > 186), 'hat', 5)
+    c.fold([(80, 60), (110, 67), (146, 71)], 3, 1, brim)
+    c.put(c.ell(199, 73, 3.4, 2.4, 10), 'hat', 0)                # 弹孔
+    c.line([(202, 70), (204, 68)], 'hat', 0, None, False)
+    c.line([(196, 71), (199, 70), (202, 71)], 'hat', 4)
+    # 吊牌
+    c.line([(178, 58), (185, 66), (190, 78), (191, 85)], 'glove', 1)
+    t = c.poly([(187, 86), (191, 83), (196, 85), (199, 98), (190, 100)], False)
+    c.put(t, 'glove', 3, (1, 1))
+    c.put(t & (c.X > 196), 'glove', 2)
+    c.put(c.ell(192, 86.6, 1, 1), 'glove', 0)
+    c.line([(190.6, 91.6), (195, 91)], 'heart', 1, t, False)
+    c.line([(191.6, 95.6), (196, 95)], 'glove', 0, t, False)
+
+
+def head(c, expr='平时'):
+    bag = c.poly(BAG)
+    v = c.inflate(bag, 200)
+    c.put(bag, 'skin', np.clip(np.round(-.2 + v * 5.2), 1, 5).astype(int), (3, 5), 2)
+    m = c.poly(HEAD)
+    v = c.inflate(m, 260)
+    c.put(m, 'skin', np.clip(np.round(-.5 + v * 5.4), 1, 4).astype(int), (2, 3), 1)
+    for x, y, a, b, d in SPOTS:
+        c.add(c.ell(x, y, a, b, d) & (m | bag), -1)
+    lit = c.poly([(104, 100), (120, 103), (143, 100), (160, 103), (168, 108), (156, 120), (142, 123), (126, 119), (112, 110)]) & m
     c.l[lit] = np.maximum(c.l[lit], 3)
-    lit = c.ell(133 + ox, 104 + oy, 24, 12) & inn
-    c.l[lit] = np.maximum(c.l[lit], 4)
-    # 斑：大的几块 + 小点，跟着头的弧度；正面留干净
-    for x, y, a, b, d in [(75, 46, 7, 5, -50), (92, 32, 6, 4, -25), (110, 22, 3.4, 2.4, -10), (71, 62, 4, 2.8, 40), (165, 38, 7, 4.6, 40),
-                          (178, 56, 4, 5.5, 0), (150, 22, 3.6, 2.4, 15), (90, 58, 3, 2.2, 0), (80, 66, 2, 1.5, 0)]:
-        k = c.ell(x + ox, y + oy, a, b, d) & m
-        c.add(k, -1)
-        if a > 4:
-            c.add(c.ell(x + ox + 1, y + oy + 1, a - 2.4, b - 2, d) & m, 0)
-    # 额头高光
-    c.put(c.ell(122 + ox, 38 + oy, 9, 3.6, -14) & m, 'skin', 6)
-    c.put(c.ell(107 + ox, 44 + oy, 2.6, 1.8, -20) & m, 'skin', 6)
-    # 头顶那道旧疤，缝过
-    c.line([(140 + ox, 44 + oy), (150 + ox, 50 + oy), (157 + ox, 60 + oy)], 'skin', 1)
-    for x, y in ((143, 46), (149, 50), (154, 56)):
-        c.line([(x - 2 + ox, y + 3 + oy), (x + 3 + ox, y - 3 + oy)], 'skin', 1, None, False)
-    # 背光边的冷光
-    edge = m & ~(ndi.shift(m.astype(int), (-1, -1), order=0) > 0) & (c.X > 150 + ox)
+    c.put(c.ell(78, 68, 5, 2, -40) & bag, 'skin', 6)
+    # 左脸一道旧疤，缝过
+    face(c, m, expr)
+    c.line([(107, 106), (112, 112), (118, 116)], 'skin', 0)
+    for x, y in ((108, 108), (112, 112), (116, 115)):
+        c.line([(x - 1, y + 2), (x + 2, y - 2)], 'skin', 0, None, False)
+    # 帽檐的影子：硬边，盖过眉骨和上半只眼睛；眼珠自己发亮
+    k = m & (c.Y < brim_y(c.X) + (7 if FACES[expr].get('dark') else 0))
+    c.add(k & (c.r == NAMES.index('skin')), -2)
+    c.add(k & (c.r == NAMES.index('eye')) & (c.l < 3), -1)
+    c.add(m & (c.X > 172 + (c.Y - 90) * -.5) & (c.r == NAMES.index('skin')), -1)
+    edge = m & ~(ndi.shift(m.astype(int), (-1, -1), order=0) > 0) & (c.X > 160)
     c.put(edge, 'petal', 0)
-    face(c, m, expr, ox, oy)
+    hat(c, m)
     return m
 
 
@@ -471,7 +502,7 @@ def body(expr='平时'):
           [[(207, 135), (214, 134.6), (221, 135)], [(207, 143), (214, 142.8), (220, 143)], [(216, 126), (221, 125), (226, 130), (227, 135)]],
           ([(222, 158), (222, 152)], [(215, 155), (222, 156.4), (229, 156)]))
     # 立起来的领子：后面一圈
-    col = c.poly([(86, 128), (82, 108), (90, 100), (110, 112), (170, 112), (190, 98), (200, 106), (194, 128), (170, 138), (110, 138)])
+    col = c.poly([(86, 128), (82, 108), (88, 97), (104, 100), (112, 112), (170, 112), (190, 98), (200, 106), (194, 128), (170, 138), (110, 138)])
     c.put(col, 'coat', 1)
     c.put(col & (c.X < 104), 'coat', 2)
     hd = head(c, expr)
@@ -491,59 +522,26 @@ def body(expr='平时'):
 
 # ================================================================ 游戏里的小人（480×270 那一档，朝右）
 SW, SH, FOOT = 80, 72, (38, 66)
-#  六条在外面的触手：根 x、节拍、远近
-LEGS = [(30, .50, 1), (45, .0, 1), (28, .0, 0), (35, .66, 0), (42, .33, 0), (48, .83, 0)]
 
 
 def small(kind, i, n):
+    """只有帽子、头、大衣和手；露在外面的六条触手由 scripts/hero_legs.gd 现算现画，垫在这张图后面。"""
     c = Cv(SW, SH)
-    ph = i / n
-    G = FOOT[1]
-    if kind == 'walk':
-        bob = [0, 1, 1, 0, -1, -1, 0, 1][i % 8] if n == 8 else 0
-        sway = np.sin(ph * 2 * np.pi)
-        lean = 1
-    else:
-        bob = [0, 0, 1, 1, 1, 0][i % 6]
-        sway, lean = 0, 0
-    y = bob
-    far = [q for q in LEGS if q[2]]
-    near = [q for q in LEGS if not q[2]]
-
-    def leg(q, hi):
-        x, p, _ = q
-        if kind == 'walk':
-            t = (ph + p) % 1
-            if t < .6:                                           # 撑地，往后走
-                fx, fy = x + 9 - t / .6 * 18, G
-            else:                                                # 抬起来往前甩
-                k = (t - .6) / .4
-                fx, fy = x - 9 + k * 18, G - np.sin(k * np.pi) * 6
-            kx = (x + fx) / 2 + 2.4
-            tip = -3.4 if t < .6 else -2.2 - 2 * np.sin((t - .6) / .4 * np.pi)
-            c.tube([(x, 47 + y, 3.1), (kx, (47 + y + fy) / 2 + 1, 2.7), (fx, fy - 1.4, 1.8), (fx + tip, fy - 1 - (t > .6) * 1.5, 1.2), (fx + tip - 1.6, fy - 2.6, .8)], lo=0, hi=hi, cast=(1, 1))
-        else:
-            d = (x - 38.5) / 9.5
-            w = np.sin(ph * 2 * np.pi + p * 6) * .7
-            fx = x + d * 9
-            c.tube([(x, 47 + y, 3.2), (x + d * 3, 56, 2.9), (fx, G - 1.6, 2), (fx + np.sign(d) * 3.4, G - 1.6, 1.3), (fx + np.sign(d) * 5.2, G - 4 + w, .8)], lo=0, hi=hi, cast=(1, 1))
-    for q in far:
-        leg(q, 2)
+    sway = np.sin(i / n * 2 * np.pi) if kind == 'walk' else 0
+    y = [0, 0, 1, 1, 1, 0][i % 6] if kind == 'idle' else 0
+    lean = 1 if kind == 'walk' else 0
     # 远处那只手
     ax = 48 + lean - sway * 5
     c.tube([(45, 32 + y, 3), (48 + lean - sway * 2, 38 + y, 3), (ax, 43 + y, 2.8)], 'coat', 0, 2)
     c.put(c.ell(ax, 46 + y, 2.5, 2.7), 'glove', 2)
     c.put(c.ell(ax - .5, 45.4 + y, 1.6, 1.8), 'glove', 3)
-    c.put(c.poly([(27, 48 + y), (50, 48 + y), (48, 51 + y), (29, 51 + y)], False), 'line', 0)
-    for q in near:
-        leg(q, 5)
     # 大衣
     k = -sway * 1.2
-    m = c.poly([(33, 28 + y), (29, 32 + y), (28, 40 + y), (24 + k, 50 + y), (31 + k, 52 + y), (39, 51.4 + y), (47 + k, 52 + y), (53 + k, 50 + y), (49, 40 + y), (49, 32 + y), (45, 28 + y)])
+    m = c.poly([(33, 28 + y), (29, 32 + y), (28, 40 + y), (24 + k, 51), (31 + k, 53), (39, 52.4), (47 + k, 53), (53 + k, 51), (49, 40 + y), (49, 32 + y), (45, 28 + y)])
     c.put(m, 'coat', np.where(c.X < 30, 4, np.where(c.X < 40, 3, np.where(c.X < 47, 2, 1))), (0, 2), 2)
-    c.fold([(33, 42 + y), (31, 47 + y), (29 + k, 53 + y)], 2, -1, m)
-    c.fold([(46, 42 + y), (48, 47 + y), (49 + k, 53 + y)], 2, -1, m)
-    c.put(c.poly([(43, 42 + y), (45.4 + k, 53 + y), (40.5 + k, 53 + y)], False) & m, 'line', 2)
+    c.fold([(33, 42 + y), (31, 47 + y), (29 + k, 53)], 2, -1, m)
+    c.fold([(46, 42 + y), (48, 47 + y), (49 + k, 53)], 2, -1, m)
+    c.put(c.poly([(43, 42 + y), (45.4 + k, 54), (40.5 + k, 54)], False) & m, 'line', 2)
     b = m & (c.Y >= 39 + y) & (c.Y <= 41 + y)
     c.put(b, 'coat', 1)
     c.put(m & (c.Y == 39 + y) & (c.X < 41), 'coat', 4)
@@ -557,38 +555,41 @@ def small(kind, i, n):
     c.put(c.ell(ax - .6, 46.4 + y, 2, 2.2), 'glove', 4)
     c.put(c.ell(ax + 2.6, 46 + y, 1.1, 1.7), 'glove', 3)
     c.put((np.abs(c.X - round(ax)) <= 2) & (c.Y == 44 + y), 'glove', 5)
-    # 头：晚半拍
-    hy = y + ([0, 0, 1, 1, 0, 0, 0, 0][i % 8] - y if kind == 'walk' else (1 if i in (3, 4) else 0) - y)
-    hy, dx = hy + 0, lean
+    # 头
+    h, d = (1 if kind == 'idle' and i in (3, 4) else 0), lean
     c.put(c.poly([(29, 31 + y), (28, 26 + y), (32, 25 + y), (48, 25 + y), (52, 26 + y), (50, 32 + y)], False), 'coat', 1)
-    P = [(41, .6), (48, 3.6), (52.8, 10), (53.8, 19), (51.4, 26.6), (44, 30), (36.6, 29.6), (31.4, 26.4), (29, 21.4), (26, 16.6), (24.4, 10.6), (27, 4.6), (33.4, 1)]
-    m = c.poly([(px + dx, py + hy) for px, py in P])
-    v = c.inflate(m, 60)
-    c.put(m, 'skin', np.clip(np.round(-.1 + v * 5.6), 1, 5).astype(int), (1, 1))
-    lit = c.ell(42 + dx, 25 + hy, 9, 3.6) & ndi.binary_erosion(m)
-    c.l[lit] = np.maximum(c.l[lit], 3)
-    for a, b_, w, h in ((28, 11, 1.6, 1.2), (33, 7, 1.2, .9), (47, 9, 1.6, 1.2), (28, 15, .8, .8)):
-        c.add(c.ell(a + dx, b_ + hy, w, h) & m, -1)
-    c.put(c.ell(36 + dx, 8 + hy, 2, .7) & m, 'skin', 6)
-    shut = kind == 'blink'
-    for x0, w in ((37, 5), (46, 5)):                             # 眼睛 5×5，上面斜着压一道眼皮
-        X, Y = x0 + dx - 2, 17 + hy
-        inn = x0 == 37
-        rows = (['.....', 'ddddd', 'dddd.', '.....', '.....'] if shut else
-                (['dd...', 'wkdd.', 'wkkid', 'wkkio', '.wio.'] if inn else ['...dd', '.ddkd', 'dkkio', 'wkkio', '.wio.']))
-        if shut:
-            rows = ['.....', '.....', 'd...d', '.ddd.', '.....']
-        for j, row in enumerate(rows):
-            for q, ch in enumerate(row):
+    bag = c.poly([(px + d, py + h) for px, py in [(33, 13), (27, 15), (23.4, 20), (23.6, 25), (28, 26.6), (33, 24)]])
+    v = c.inflate(bag, 40)
+    c.put(bag, 'skin', np.clip(np.round(-.2 + v * 5.2), 1, 5).astype(int))
+    c.add(c.ell(26 + d, 22 + h, 1.2, 1.4) & bag, -1)
+    m = c.poly([(px + d, py + h) for px, py in [(32, 14), (42, 13), (52, 15), (52.4, 21), (49.6, 26.6), (43, 30), (36.6, 28.4), (32.4, 23)]])
+    c.put(m, 'skin', np.where(c.X > 48 + d, 1, np.where(c.X < 34 + d, 2, 3)))
+    c.put(m & (c.Y < 20 + h), 'skin', 1)                         # 帽檐的影子
+    c.put(m & (c.Y >= 24 + h) & (c.X < 37 + d), 'skin', 2)
+    pal = {'d': ('skin', 0), 'w': ('eye', 2), 'k': ('ink', 0), 'i': ('iris', 2), 'o': ('iris', 3)}
+    R = {'a': ['dd...', 'wkdd.', 'wiiod', '.dd..'], 'b': ['...dd', '.ddkw', 'dioow', '..dd.']}
+    if kind == 'blink':
+        R = {'a': ['.....', '.....', 'ddddd', '.....'], 'b': ['.....', '.....', 'ddddd', '.....']}
+    for q, x0 in (('a', 35), ('b', 44)):
+        for jj, row in enumerate(R[q]):
+            for u, ch in enumerate(row):
                 if ch != '.':
-                    r_, l_ = {'d': ('skin', 0), 'w': ('eye', 3), 'k': ('ink', 0), 'i': ('iris', 2), 'o': ('iris', 3)}[ch]
-                    c.put((c.X == X + q) & (c.Y == Y + j), r_, l_)
-        if not shut:
-            c.put((c.X == X + 1) & (c.Y == Y + 2 - (0 if not inn else 1)), 'eye', 3)
-    for q, w in ((39, 24), (40, 25), (41, 25), (42, 25), (43, 25), (44, 24), (45, 23)):
-        c.put((c.X == q + dx) & (c.Y == w + hy), 'skin', 0)
-    c.put((c.X == 43 + dx) & (c.Y == 26 + hy), 'eye', 3)
-    c.put(((c.X == 33 + dx) | (c.X == 50 + dx)) & (c.Y == 23 + hy), 'heart', 3)
+                    c.put((c.X == x0 + d + u) & (c.Y == 19 + h + jj) & m, *pal[ch])
+    for x, w in ((39, 25), (40, 26), (41, 26), (42, 26), (43, 26), (44, 26), (45, 25), (46, 24)):
+        c.put((c.X == x + d) & (c.Y == w + h), 'skin', 0)
+    c.put((c.X == 44 + d) & (c.Y >= 27 + h) & (c.Y <= 27 + h), 'eye', 3)
+    # 帽子
+    cr = c.poly([(px + d, py + h) for px, py in [(32, 13), (32.6, 7), (34, 2.4), (38, .6), (42, 2.4), (46, .8), (50, 3), (51.4, 8), (52.4, 14), (42, 15)]])
+    c.put(cr, 'hat', np.where(c.X < 38 + d, 4, np.where(c.X < 47 + d, 3, 2)))
+    c.fold([(42 + d, 2 + h), (41 + d, 5 + h), (42 + d, 8 + h)], 2.4, -1, cr)
+    c.put(cr & (c.Y >= 10 + h) & (c.Y <= 12 + h), 'band', np.where(c.X < 40 + d, 2, 1))
+    br = c.poly([(px + d, py + h) for px, py in [(23, 11.6), (28, 12), (42, 13.6), (54, 13.4), (59, 15.6), (55, 18), (42, 17.6), (30, 16), (23.6, 13.4)]])
+    c.put(br, 'hat', np.where(c.X < 36 + d, 3, 2))
+    c.put(br & ~(ndi.shift(br.astype(int), (-1, 0), order=0) > 0), 'hat', 1)
+    c.put(br & ~(ndi.shift(br.astype(int), (1, 0), order=0) > 0) & (c.X < 34 + d), 'hat', 5)
+    c.line([(51 + d, 14 + h), (54 + d, 17 + h), (54 + d, 19 + h)], 'glove', 1, None, False)
+    c.put((c.X >= 53 + d) & (c.X <= 55 + d) & (c.Y >= 20 + h) & (c.Y <= 23 + h), 'glove', 3)
+    c.put((c.X == 54 + d) & (c.Y == 22 + h), 'heart', 1)
     # 领子
     L = c.poly([(28, 25 + y), (30, 23.4 + y), (33, 27 + y), (42, 31 + y), (39, 34 + y), (30, 31 + y)], False)
     c.put(L, 'coat', 4, (1, 1))
@@ -603,18 +604,19 @@ SMALL = [('idle', i, 6) for i in range(6)] + [('blink', 0, 6)] + [('walk', i, 8)
 
 def bust(expr):
     """只要头和领子的一张，表情用"""
-    return body(expr).im().crop((52, 0, 203, 156))
+    return body(expr).im().crop((56, 0, 216, 156))
 
 
-def preview(out):
-    """设计图和在砂岩镇里走路的动图，只给人看，不进游戏。"""
+def preview(out, film):
+    """设计图和走路动图，只给人看，不进游戏。film = scenes/hero_test.tscn -- --film=目录 存下来的画面，主角总在 x=220 附近。"""
     from PIL import ImageFont
     root = Path(__file__).resolve().parent.parent
     pv = out / '_preview'
     pv.mkdir(exist_ok=True)
     (pv / '.gdignore').touch()
     f = lambda n: ImageFont.truetype(str(root / 'fonts/PixelFont.ttf'), n)
-    full, faces, st = (Image.open(out / n) for n in ('hero_full.png', 'hero_faces.png', 'hero_small.png'))
+    full, faces = (Image.open(out / n) for n in ('hero_full.png', 'hero_faces.png'))
+    shots = [Image.open(q).convert('RGB') for q in sorted(Path(film).glob('*.png'))][66:]       # 开头镜头还没跟上，不要
     up = lambda im, k: im.resize((im.width * k, im.height * k), 0)
     S = Image.new('RGBA', (1500, 1080), (206, 176, 160, 255))
     d = ImageDraw.Draw(S)
@@ -624,45 +626,33 @@ def preview(out):
     d.text((100, 48), '星际通缉犯、杀手、缺爱', font=f(24), fill=(122, 60, 62))
     for i, k in enumerate(FACES):
         x, y = 852 + i % 3 * 212, 30 + i // 3 * 262
-        d.rectangle([x, y, x + 203, y + 214], fill=(158, 132, 134))
-        S.alpha_composite(up(faces.crop((151 * i + 38, 46, 151 * i + 140, 153)), 2), (x, y))
+        d.rectangle([x, y, x + 203, y + 213], fill=(158, 132, 134))
+        S.alpha_composite(up(faces.crop((160 * i + 36, 40, 160 * i + 138, 147)), 2), (x, y))
         d.text((x + 102, y + 236), k, font=f(24), fill=(74, 34, 52), anchor='mm')
-    for j, k in enumerate((0, 7, 9, 12)):
-        S.alpha_composite(up(st.crop((SW * k, 0, SW * k + SW, SH)), 3), (836 + j * 156, 556))
-    d.text((1168, 796), '游戏里的大小（放大 3 倍）', font=f(24), fill=(74, 34, 52), anchor='mm')
-    town = Image.open(root / 'art/sand_town/_preview/槐树下_外面.png').convert('RGBA')
-    gy = 434                                                      # 街面
-    shot = town.crop((560, 330, 880, 450))
-    shot.alpha_composite(st.crop((0, 0, SW, SH)), (150 - FOOT[0], gy - 330 - FOOT[1]))
-    S.paste(up(shot, 2).crop((0, 0, 628, 232)), (852, 826))
+    for j, (t, y0) in enumerate(((12, 135), (104, 85), (172, 85), (226, 100))):
+        S.paste(up(shots[t].crop((165, y0, 321, y0 + 116)), 2), (852 + j % 2 * 316, 556 + j // 2 * 246))
+    d.text((1166, 1060), '每条触手自己往前找落脚点', font=f(24), fill=(74, 34, 52), anchor='mm')
     S.convert('RGB').save(pv / '主角设计图.png')
-    frames = []
-    bg = town.crop((480, 190, 960, 460))
-    seq = [('walk', i % 8, 40 + i * 3.75) for i in range(56)] + [('idle', i // 2 % 6, 250) for i in range(20)] + [('blink', 0, 250)] * 2 + [('idle', i // 2 % 6, 250) for i in range(12)]
-    idx = {(a, b): i for i, (a, b, _) in enumerate(SMALL)}
-    mix = Image.new('RGBA', (480, 270 + SH * 4), (190, 150, 130, 255))       # 调色板里多给主角留颜色
-    mix.paste(bg, (0, 0))
-    for j in range(4):
-        mix.alpha_composite(st.crop((SW * j * 2, 0, SW * (j * 2 + 6), SH)), (0, 270 + SH * j))
-    pal = mix.convert('RGB').quantize(256, dither=0)
-    for a, b, x in seq:
-        im = bg.copy()
-        q = idx[(a, b)]
-        im.alpha_composite(st.crop((SW * q, 0, SW * q + SW, SH)), (round(x) - FOOT[0], gy - 190 - FOOT[1]))
-        frames.append(up(im, 2).convert('RGB').quantize(palette=pal, dither=0))
-    frames[0].save(pv / '在镇上走路.gif', save_all=True, append_images=frames[1:], duration=100, loop=0)
+    crop = [im.crop((90, 50, 410, 250)) for im in shots]
+    mix = Image.new('RGB', (320, 800))
+    for i in range(4):
+        mix.paste(crop[len(crop) * i // 4], (0, 200 * i))
+    pal = mix.quantize(255, dither=0)
+    fr = [up(im, 2).quantize(palette=pal, dither=0) for im in crop]
+    fr[0].save(pv / '触手找路.gif', save_all=True, append_images=fr[1:], duration=50, loop=0)
 
 
 if __name__ == '__main__':
     out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / 'art/characters/hero')
     out.mkdir(parents=True, exist_ok=True)
     body().im().save(out / 'hero_full.png')
-    sheet = Image.new('RGBA', (151 * len(FACES), 156))
+    sheet = Image.new('RGBA', (160 * len(FACES), 156))
     for i, k in enumerate(FACES):
-        sheet.paste(bust(k), (151 * i, 0))
+        sheet.paste(bust(k), (160 * i, 0))
     sheet.save(out / 'hero_faces.png')
     st = Image.new('RGBA', (SW * len(SMALL), SH))
     for i, a in enumerate(SMALL):
         st.paste(small(*a), (SW * i, 0))
     st.save(out / 'hero_small.png')
-    preview(out)
+    if len(sys.argv) > 2:
+        preview(out, sys.argv[2])
