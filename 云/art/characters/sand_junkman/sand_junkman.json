@@ -1,0 +1,24 @@
+{
+ "_comment": "tools/sand_market_folk_art.py 生成，别手改。图里朝右，100ms 一帧，一行 cols 帧。frames 里重复的帧号 = 停住。eyes：每帧眼睛的位置 [x, y]（这一帧里的像素）；null = 看不见人（闭着眼、发晕、脸正对镜头）。look：每帧头朝哪，度数，0 = 正前方、往下为正、180 = 扭头看身后。",
+ "frame": [
+  80,
+  68
+ ],
+ "sheet": "sand_junkman.png",
+ "count": 14,
+ "cols": 10,
+ "anchor": [
+  36,
+  63
+ ],
+ "faces": "right",
+ "ms": 100,
+ "note": "老瘪：收旧货，从来不问，不抓人",
+ "works": "坐在地上。旧货布铺在脚底往前 14 格以外",
+ "anims": {
+  "idle": {"frames": [0, 0, 0, 1, 1, 2, 2, 2, 2, 1, 1, 0, 0, 3, 3, 0], "loop": true, "note": "盘腿坐着，眼皮耷拉着，谁来都不看"},
+  "stash": {"frames": [4, 4, 5, 6, 6, 7, 7, 7, 8, 8, 9, 9, 10, 11, 11, 12, 13, 12, 13, 12], "loop": false, "note": "招牌动作：从地上捡起个旧零件，凑近看看，左右瞧瞧，掀开锅藏在头顶上，拍两下"}
+ },
+ "eyes": [null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+ "look": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}

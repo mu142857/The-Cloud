@@ -1,9 +1,11 @@
 #!/bin/zsh
-# tools/selftest.sh：自测分十九份跑（headless，不开窗口），打出问题、各自最后一行和用时。日志在 $TMPDIR/cloud_selftest_<名字>.log。
+# tools/selftest.sh：自测分三十一份跑（headless，不开窗口），打出问题、各自最后一行和用时。日志在 $TMPDIR/cloud_selftest_<名字>.log。
 #   snow 雪原（晨）；canyon 砂岩星球用晨走；octo 砂岩星球用章鱼怪走；hide 躲藏、变身、按键、爬梯；patrol 三种巡逻的人和三个居民
 #   陶瓦镇「槐树下」四份：walk 每条路、每一跳、任意两处走得通；roof 高处都下得来；room 进出屋、前墙、屋里的看守；prop 每件小东西旁边躲一次
 #   陶瓦镇其余的块四份，查的东西一样：walk2 roof2 room2 prop2；seam 块和块的八个接头来回跑、出镇的两头停得住、瓜棚上的瞌叔
+#   暗渠四份：qu_walk、qu_walk2（上面、底下各一份）路、梯子、从陶瓦镇按 ↑ 进来绕一圈；qu_prop 躲；qu_misc 高处、进屋、井口的光、木盆
 #   绕圈四份（假的小地图，没有就先用 tools/ringmap_make.py 造）：lap、far 近的一圈和远的一圈各绕几圈；scar 接缝上看不看得出、人和东西跟不跟得过来；road 路口按 ↑ 往里走，和梯子、门挨着谁先
+#   警察和偷窃六份（前五份在试手场地，tools/yard_make.py 造的）：law_sight 看见；law_chase 追、甩掉、哨声；law_caught 被抓、拿回来、换块；law_ways 三种过法；law_steal 偷一轮；law_town 真的陶瓦镇里那一个警察
 #   大地图三份（假的大地图，没有就先用 tools/bigmap_make.py 造）：run 从头跑到尾；turn 折返、东西和人记不记得住；edge 块边上躲、进屋、追、爬
 #   另外先用 tools/check_blocks.py 查图的大小和内存
 # 最多 JOBS 份同时跑，跑完一份补下一份，慢的排前面。
@@ -21,7 +23,7 @@ GODOT=($APP --headless --audio-driver Dummy --path $PROJ)
 JOBS=${JOBS:-4}
 LIMIT=${LIMIT:-60}      # 秒，只算正常优先级的时间
 HARD=${HARD:-240}      # 秒，全算
-ALL=(snow hide canyon octo walk2 lap far scar run walk prop2 seam turn road edge prop patrol room roof2 room2 roof)      # 从慢到快
+ALL=(snow hide canyon octo walk2 qu_walk qu_walk2 qu_prop qu_misc lap far scar run walk prop2 seam turn road edge prop patrol room roof2 room2 roof law_ways law_steal law_caught law_chase law_sight law_town)      # 从慢到快
 typeset -A ARGS
 ARGS=(
   snow   "--selftest --planet=snow"
@@ -38,6 +40,10 @@ ARGS=(
   room2  "--towntest=room --rest --planet=sand"
   prop2  "--towntest=hide --rest --planet=sand"
   seam   "--towntest=seam --planet=sand"
+  qu_walk "--towntest=walk --in=qu --slice=0/2 --planet=sand"
+  qu_walk2 "--towntest=walk --in=qu --slice=1/2 --planet=sand"
+  qu_prop "--towntest=hide --in=qu --planet=sand"
+  qu_misc "--towntest=roof,room,under --in=qu --planet=sand"
   lap    "--ringtest=lap --planet=sand --map=res://test/ringmap/map.json"
   far    "--ringtest=far --planet=sand --map=res://test/ringmap/map.json"
   scar   "--ringtest=seam --planet=sand --map=res://test/ringmap/map.json"
@@ -45,6 +51,12 @@ ARGS=(
   run    "--streamtest=run --planet=sand --map=res://test/bigmap/map.json"
   turn   "--streamtest=turn --planet=sand --map=res://test/bigmap/map.json"
   edge   "--streamtest=edge --planet=sand --map=res://test/bigmap/map.json"
+  law_town "--lawtest=town --planet=sand"
+  law_sight "--lawtest=sight --planet=sand --map=res://data/maps/police_yard.json"
+  law_chase "--lawtest=chase --planet=sand --map=res://data/maps/police_yard.json"
+  law_caught "--lawtest=caught --planet=sand --map=res://data/maps/police_yard.json"
+  law_ways "--lawtest=ways --planet=sand --map=res://data/maps/police_yard.json"
+  law_steal "--lawtest=steal --planet=sand --map=res://data/maps/police_yard.json"
 )
 
 # 下面两个是脚本自己叫自己用的，别单独跑：不拿锁
@@ -82,18 +94,23 @@ if [[ $1 == --all ]]; then
   { cat project.godot; print '\n[threading]\n\nworker_pool/max_threads=2' } > $PROJ/project.godot
   # 先看脚本编不编得过，编不过就不往下跑了
   $GODOT --quit-after 3 -- --planet=canyon > "$LOGS/cloud_selftest_compile.log" 2>&1
+  cp "$LOGS/cloud_selftest_compile.log" "$OUT/"
   grep -q ERROR "$LOGS/cloud_selftest_compile.log" && exit 1
   print -l $ALL | xargs -P $JOBS -n 1 tools/selftest.sh --one
+  cp "$LOGS"/cloud_selftest_*.log "$OUT/"
   exit 0
 fi
 
+# 结果趁锁还在手里时抄一份再看：锁一放，别的对话就可能开跑下一套，把日志清掉
+export OUT=$(mktemp -d "$LOGS/cloud_selftest_out.XXXXXX")
+trap 'rm -rf "$OUT"' EXIT
 /usr/bin/lockf -k /tmp/the_cloud_godot.lock tools/selftest.sh --all
 ok=0
 python3 tools/check_blocks.py || ok=1
-grep ERROR "$LOGS/cloud_selftest_compile.log" && { echo "脚本有错，没往下跑"; exit 1; }
-for p in snow canyon octo hide patrol walk roof room prop walk2 roof2 room2 prop2 seam lap far scar road run turn edge; do
-  log="$LOGS/cloud_selftest_$p.log"
-  grep -E "^FAIL|ERROR|^NOTE|^AREA|^TOUR|^HIDE|^TOWN|^RING|^STREAM" "$log" | sed "s/^/[$p] /"
+grep ERROR "$OUT/cloud_selftest_compile.log" && { echo "脚本有错，没往下跑"; exit 1; }
+for p in snow canyon octo hide patrol walk roof room prop walk2 roof2 room2 prop2 seam qu_walk qu_walk2 qu_prop qu_misc lap far scar road run turn edge law_sight law_chase law_caught law_ways law_steal law_town; do
+  log="$OUT/cloud_selftest_$p.log"
+  grep -E "^FAIL|ERROR|^NOTE|^AREA|^TOUR|^HIDE|^TOWN|^RING|^STREAM|^LAW" "$log" | sed "s/^/[$p] /"
   sec=$(sed -n "s/^SECONDS //p" "$log")
   grep "^SELFTEST" "$log" | sed "s/^/[$p] /; s/$/  ${sec}/" | grep . || echo "[$p] 没跑完（${sec}）"
   grep -q "^SELFTEST PASS" "$log" && ! grep -q "ERROR" "$log" || ok=1

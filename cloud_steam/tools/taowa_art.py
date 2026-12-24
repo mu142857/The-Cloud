@@ -11,8 +11,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "../云/art/sand_town"
 AREAS = ROOT / "art/areas"
-LAND = []          # 地形（整层的图和 陶瓦镇/ 里的小物件）已经交了的块。画的人还在改的别写进来，不然会接到半截的
-EARLY = {("sand_yaopo", "lower"): "窑坡_窑/lower_窑.png"}          # 地形没交之前先顶着：窑、烟囱、窑棚
+# 地形（整层的图和 陶瓦镇/ 里的小物件）已经交了的块。画的人还在改的别写进来，不然会接到半截的
+LAND = ["sand_zhenxi", "sand_yaopo", "sand_shaichang", "sand_tukeng", "sand_tu_xi", "sand_tu_zhong", "sand_tu_dong", "sand_lan_xi", "sand_lan_dong"]
 bad, todo = [], []
 
 for f in sorted(AREAS.glob("sand_*/walk.json")):
@@ -37,7 +37,7 @@ for f in sorted(AREAS.glob("sand_*/walk.json")):
     land = [f"陶瓦镇/{blk}/"] if blk in LAND else []
     for l in w["layers"]:
         if l["speed"][0] < 1 or not (AREAS / blk / (l["name"] + ".png")).exists(): continue      # 天和远景用「槐树下」那套
-        take(l["name"], [d + l["name"] + ".png" for d in land] or [EARLY.get((blk, l["name"]), "没有")])
+        take(l["name"], [d + l["name"] + ".png" for d in land])
     for h in w["houses"]:
         for part in ("屋身", "室内", "前墙"): take(f"houses/{h['id']}/{part}", [f"{h['id']}/{part}.png"])
     for p in w["props"]:

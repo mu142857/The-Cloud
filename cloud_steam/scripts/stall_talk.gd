@@ -2,7 +2,7 @@ extends Node2D
 ## 摊前：摊主招呼一句，选买 / 偷 / 走开。照 ../云/scripts/steal_meet.gd 搬的（作者 12-23：「我觉得就是可以选买或者偷，然后偷就进入那个界面」）。
 ## 不同的是这里不另画一幅市集：就在走着的街上说，话框贴着摊主头顶，街上的人照样走。
 ## 钱走 economy.gd：买 = 他摊上第一样她付得起的。正式的买卖界面做好以后换掉 _buy()。
-## 操作：↑↓ 换，空格 / 回车 / E 确定，X / Esc 走开。台词都是占位，等作者改。
+## 操作：↑↓ 换，空格 / 回车 / E 确定，X / Esc 走开。
 
 signal steal
 signal done
@@ -15,12 +15,8 @@ const TEXT := Color8(246, 227, 199)
 const DIM := Color8(176, 152, 150)
 const WARM := Color8(240, 184, 96)
 const TYPE := [0.07, 0.03, 0.03]                 # 一个字念多久：中、英、法
-const TXT := {                                   # 中、英、法
-	"hello": ["看看？都是真的。", "Have a look. All real.", "Regardez. Tout est vrai."],
-	"sold": ["拿好。碎了不管。", "Careful. Breaks are yours.", "Doucement. Cassé, c'est à vous."],
-	"poor": ["你这点不够。", "That won't cover it.", "Ça ne suffit pas."],
-	"empty": ["今天卖完了。我坐坐。", "Sold out. I'm just sitting.", "Tout vendu. Je suis juste assis."],
-	"full": ["你拿不下了。", "You can't carry any more.", "Vous n'avez plus de place."],
+const LINES := "res://data/stall_talk.json"      # 摊主说的话在这里改
+const TXT := {                                   # 菜单，中、英、法
 	"buy": ["买", "Buy", "Acheter"],
 	"steal": ["偷", "Steal", "Voler"],
 	"leave": ["走开", "Walk away", "Partir"],
@@ -46,8 +42,16 @@ func _w(k: String) -> String:
 func open(_first: bool) -> void:
 	_say("hello" if not law.eco.has(stall.owner).stock.is_empty() else "empty")
 
+static var _book := {}
+static func book() -> Dictionary:
+	if _book.is_empty(): _book = JSON.parse_string(FileAccess.get_file_as_string(LINES))
+	return _book
+
+func line(k: String) -> String:
+	return book().get(stall.owner, {}).get(k, book()._all[k])[law.main.lang]
+
 func _say(k: String) -> void:
-	_line = _w(k)
+	_line = line(k)
 	_st = "say"
 	_t = 0.0
 
@@ -99,9 +103,8 @@ func _buy() -> void:
 	var stock: Dictionary = eco.has(stall.owner).stock
 	if stock.is_empty(): return _say("empty")
 	for id in stock:
-		var give := {}
-		for m in eco.who(stall.owner).takes:          # 只拿钱付，不动包里的东西
-			while eco.count(m, false) > int(give.get(m, 0)) and eco.worth(stall.owner, give).pts < eco.ask(stall.owner, id): give[m] = int(give.get(m, 0)) + 1
+		var give: Dictionary = eco.cash_for(stall.owner, id)          # 只拿钱付，不动包里的东西
+		if give.is_empty(): continue
 		var r: Dictionary = eco.buy(stall.owner, id, give)
 		if r.ok:
 			_gain = "+ " + eco.item_name(id, ["zh", "en", "fr"][law.main.lang])

@@ -1,0 +1,26 @@
+{
+ "_comment": "tools/sand_market_folk_art.py 生成，别手改。图里朝右，100ms 一帧，一行 cols 帧。frames 里重复的帧号 = 停住。eyes：每帧眼睛的位置 [x, y]（这一帧里的像素）；null = 看不见人（闭着眼、发晕、脸正对镜头）。look：每帧头朝哪，度数，0 = 正前方、往下为正、180 = 扭头看身后。",
+ "frame": [
+  80,
+  68
+ ],
+ "sheet": "sand_goose.png",
+ "count": 21,
+ "cols": 10,
+ "anchor": [
+  36,
+  63
+ ],
+ "faces": "right",
+ "ms": 100,
+ "note": "没人要的鹅，谁走跟谁，不抓人",
+ "walk": 20,
+ "anims": {
+  "idle": {"frames": [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 0, 0, 3, 4, 3, 4, 3, 4, 0, 0], "loop": true, "note": "伸着脖子两头看看，低头理理毛"},
+  "honk": {"frames": [5, 5, 6, 7, 8, 7, 6, 7, 8, 7, 6, 6, 5, 5], "loop": false, "note": "招牌动作：伸长脖子、张开翅膀，冲着人嘎嘎叫"},
+  "walk": {"frames": [9, 10, 11, 12, 13, 14, 15, 16], "loop": true, "note": "一摇一摆地跟着走，每帧往前 2 像素（20 像素 / 秒）"},
+  "turn": {"frames": [17, 17, 18, 19, 20], "loop": false, "note": "转身。最后两格已经朝左：放完再翻面"}
+ },
+ "eyes": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+ "look": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}

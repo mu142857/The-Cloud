@@ -211,6 +211,20 @@ func _play(anim: String, i: int) -> void:
 	_t = 0.0
 	_show()
 
+## 被警察拖着：放 held_up / held / held_walk / held_down 的第 i 格，返回被攥住的点离脚底多远（朝右时）。警察那边是哪一格，这边就放哪一格
+func held(anim: String, i: int) -> Vector2:
+	level = 0
+	_play(anim, posmod(i, _anims[anim].frames.size()))
+	return held_at(anim, i)
+
+func held_at(anim: String, i: int) -> Vector2:
+	var g: Array = _anims[anim].grip[posmod(i, _anims[anim].frames.size())]
+	return Vector2(float(g[0]) - _foot.x, float(g[1]) - _foot.y)
+
+## 松手了：缩一下再站好
+func let_go() -> void:
+	_play("jump_land", 0)
+
 # ---------------------------------------------------------------- 坡
 func _want_level(deg: float) -> int:
 	var now := absi(level) if signi(level) == int(signf(deg)) else 0

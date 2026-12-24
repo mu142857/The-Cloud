@@ -31,6 +31,7 @@ var locked := false            # true = 不听按键（躲藏变身、过场）
 var frozen := false            # true = 过场里，什么键都不听
 var lead := 0                  # 过场里自己往哪边走（走到摊前站好）：-1 左 1 右
 var carried := false           # true = 被警察拎着：不走物理，位置由 law.gd 写
+var carry_fn: Callable         # 被拖着的时候每帧叫一次：站哪、放哪一格（law.gd 的 _hold_on）
 var look: Node2D
 var box := RectangleShape2D.new()
 var sink := 0.0                # 碰撞盒是平底的，站在陡坡上脚心离坡面有几像素，外形往下贴这么多
@@ -124,6 +125,7 @@ func down_does() -> String:
 	if dir == 0 and not area.ladder_at(position, 1).is_empty(): return "ladder"
 	if area.fork_other(position, on_path, dir, 1): return "fork"
 	if area.is_platform(on_path) and area.lower_crossing(feet(), on_path) >= 0: return "cross"
+	if area.is_platform(on_path) and (wait_key == "down" or area.town and area.town.indoors(feet())): return ""      # 桥洞里的屋子建在木廊上：屋里不会踩穿地板，门口按 ↓ 是出去
 	if area.is_platform(on_path) and not area.on_low_fork(feet(), on_path, dir) and area.floor_below(feet()): return "drop"
 	return ""
 
@@ -192,7 +194,7 @@ func _physics_process(dt: float) -> void:
 		state = "air"
 		if sim_on: _sim_prev = sim.duplicate()
 		look.position.y = 0.0
-		look.tick(dt)
+		if carry_fn.is_valid(): carry_fn.call()
 		return
 	_hide_keys()
 	if state == "climb":
@@ -320,14 +322,14 @@ func _climb(dt: float) -> void:
 	if position.y <= top.y:
 		if ladder.get("top_floor", true):
 			position = top + Vector2(0, -0.5)
-			if ladder.house != "": wait_key = "up"       # 屋里两架梯子挨着：从地窖上来手没松，不接着爬上二楼
+			wait_key = "up"          # 到了一层就停住，手松开再按才接着爬：不然井里半路的小洞、地窖上面的二楼都会一路爬过头
 			_release(Vector2.ZERO)
 		else:
 			position.y = top.y
 	elif position.y >= bottom.y:
 		if ladder.get("bottom_floor", true):
 			position = bottom + Vector2(0, -0.5)
-			if ladder.house != "": wait_key = "down"
+			wait_key = "down"
 			_release(Vector2.ZERO)
 		else:
 			position.y = bottom.y

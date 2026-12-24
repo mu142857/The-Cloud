@@ -9,12 +9,13 @@ extends Control
 ##   - 包里是这个摊主真有的东西（economy.gd 的 steal_list），偷到一件当场进自己的包，记成偷来的；包满了就掉回去。
 ##   - 警察（law.gd 每帧写 danger）：1 = 快走到跟前了，摊主先看见，会往那边瞟、说一句；2 = 看见了，手马上抽出来，拉链飞快合上，回到街上就得跑。
 ##   - 结算不显示隐藏价值。
-## 立绘还是 ../云 那位萝卜摊主，对话 data/steal_talk.json 也原样搬来，都等换成集市的人。
+## 立绘还是 ../云 那位萝卜摊主，只有卖罐子的有自己的。问答在 data/steal_talk_sand.json，砂岩星球的摊主一人一套。
 
 signal closed
 signal finished
 
 # ---------------------------------------------------------------- 版面
+const DAY := "jar_seller"                    # 白天集市的背景和陶片串在这个文件夹里，砂岩星球的摊主共用
 const PORTRAIT := Rect2(4, 4, 472, 76)       # 944×152 像素，和 tools/steal_portrait_art.py 一致
 const AREA := Rect2(92, 84, 296, 180)          # 改了要同步 tools/steal_art.py
 const LEFT := Rect2(4, 84, 84, 180)
@@ -49,6 +50,13 @@ const SPOTS := [Vector2(196, 198), Vector2(262, 134), Vector2(200, 102), Vector2
 const ITEM_R := 7.0            # 没有图的东西多大
 
 const ART := "res://art/steal/"
+
+# 名牌上写的，英法中。全名太长会把走神条挤没，所以像招牌一样只写卖什么；没写的用 economy.json 里的全名
+const PLATES := {
+	"jar_seller": ["Jars", "卖罐子的", "Jarres"],
+	"cloth_seller": ["Cloth", "卖布的", "Tissus"],
+	"greens_seller": ["Greens", "卖菜的", "Légumes"],
+}
 
 const TXT := {
 	"mark": ["Vendor", "摊主", "Marchand"],
@@ -152,7 +160,8 @@ const CUFF := 5.0                        # 手腕到手套口
 const WRIST := Vector2(240, 258)         # 没出手时手腕在哪（包口正中）
 
 # ---------------------------------------------------------------- 对话
-const TALK_PATH := "res://data/steal_talk.json"
+const TALK_PATH := "res://data/steal_talk.json"             # 本2兔写的，萝卜摊主那套
+const TALK_SAND := "res://data/steal_talk_sand.json"        # 砂岩星球的摊主一人一套，格式一样；没写的人用上面那套
 const PICK_FIRST := 5.5        # 第一题给几秒，越往后越短
 const PICK_LAST := 3.8
 const DRIFT := 0.05            # 走神条每秒掉多少
@@ -296,10 +305,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE      # 作者：不能用鼠标
 	_font = UITheme.font()
-	_talk = JSON.parse_string(FileAccess.get_file_as_string(TALK_PATH))
+	_talk = talk_of(owner_id)
 	for n in ["bag_inside", "zip_tooth_a", "zip_tooth_b", "zip_slider", "pebble", "glove", "sleeve", "panel_side", "frame_top",
 			"slot", "key", "key_wide", "watch", "reach", "portrait_bg", "portrait_body", "portrait_basket", "portrait_arm", "portrait_head", "portrait_jaw", "portrait_eyes", "portrait_lamp"]:
-		_tex[n] = _load(ART + n + ".png")
+		var from: String = ART + n + ".png"
+		if n.begins_with("portrait_"):                     # 这个摊主自己的半身像：art/steal/<人>/portrait_*.png，没画就用萝卜摊主的
+			var who_dir: String = DAY if n in ["portrait_bg", "portrait_lamp"] and not ResourceLoader.exists(ART + owner_id + "/" + n + ".png") else owner_id
+			if ResourceLoader.exists(ART + who_dir + "/" + n + ".png"): from = ART + who_dir + "/" + n + ".png"
+		_tex[n] = _load(from)
 	var vp := SubViewport.new()
 	vp.size = Vector2i(960, 540)
 	vp.disable_3d = true
@@ -1598,18 +1611,11 @@ func _draw_opts() -> void:
 func _draw_portrait() -> void:
 	var o := PORTRAIT.position
 	_spr("portrait_bg", o)
-	# 灯串上的灯：火苗两帧，错开闪
+	# 绳子上挂的一串串陶片：两帧，错开晃。白天的集市，没有灯光和飞虫（河流夜市那套在 ../云/scripts/steal.gd）
 	for k in 4:
 		var lx: float = [22.0, 118.0, 330.0, 448.0][k]
 		var ly: float = [4.0, 7.0, 5.0, 2.0][k]
-		var on := int(_t * 5.0 + k * 1.7) % 4 == 0
-		_glow(o + Vector2(lx + 7, ly + 10), 15.0 if on else 16.0)
-		_spr_frame("portrait_lamp", 1 if on else 0, 28, o + Vector2(lx, ly))
-	# 灯下的飞虫
-	for k in 5:
-		var a := _t * (0.9 + k * 0.23) + k * 2.1
-		var m := o + Vector2(337, 15) + Vector2(cos(a) * (12.0 + k * 3.0), sin(a * 1.7) * (6.0 + k * 1.5))
-		_cv.draw_rect(Rect2(_snap(m), Vector2(0.5, 0.5)), Color("#ffe6a0"))
+		_spr_frame("portrait_lamp", int(_t * 1.4 + k * 0.7) % 2, 28, o + Vector2(lx, ly))
 	# 摊主：呼吸 0 1 2 2 1 0，头比肩膀慢半拍；肩膀抬几个像素，头跟着抬
 	var beat := int(_t / 0.22)
 	var breath: int = [0, 0, 1, 2, 2, 2, 1, 0][beat % 8]
@@ -1632,7 +1638,7 @@ func _draw_portrait() -> void:
 	_draw_say()
 	# 名牌
 	var who_name: Dictionary = law.eco.who(owner_id).get("name", {})
-	var nm: String = I18n.row_text([who_name["en"], who_name["zh"], who_name["fr"]]) if not who_name.is_empty() else _tx("mark")
+	var nm: String = I18n.row_text(PLATES[owner_id]) if PLATES.has(owner_id) else I18n.row_text([who_name["en"], who_name["zh"], who_name["fr"]]) if not who_name.is_empty() else _tx("mark")
 	var nw := _font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	var plate := Rect2(o + Vector2(10, 54), Vector2(nw + 14, 17))
 	_cv.draw_rect(plate, Color("#442e20"))
@@ -1646,6 +1652,7 @@ func _draw_portrait() -> void:
 	# 走神条：接在名牌后面
 	var low := _attn < PEEK_WARN or _alarm_t > 0.0
 	var lx2 := plate.end.x + 6.0
+	_box(Rect2(plate.end.x + 1.0, plate.position.y, 163.0 - plate.end.x, plate.size.y), Color("#ba8a3e"), a)      # 垫一块底：白天的背景和浅衣服上看不清字
 	_text(_tx("distracted"), Vector2(lx2, plate.position.y + 1), Color(C_WARN if low and int(_t * 6.0) % 2 == 0 else C_TEXT, a), HORIZONTAL_ALIGNMENT_LEFT)
 	lx2 += roundf(_font.get_string_size(_tx("distracted"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 5.0
 	var bar := Rect2(lx2, plate.position.y + 5.0, 160.0 - lx2, 7)
@@ -1658,6 +1665,18 @@ func _draw_portrait() -> void:
 		_cv.draw_rect(Rect2(bang - Vector2(1, 1), Vector2(5, 15)), Color("#442e20"))
 		_cv.draw_rect(Rect2(bang, Vector2(3, 8)), C_WARN)
 		_cv.draw_rect(Rect2(bang + Vector2(0, 10), Vector2(3, 3)), C_WARN)
+
+
+## 名字这么长的时候，走神条还剩多宽（自测用）。l：0 英 1 中 2 法
+func bar_room(nm: String, l: int) -> float:
+	var word: String = TXT["distracted"][l]
+	var w := func(t: String) -> float: return _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	return 160.0 - (PORTRAIT.position.x + 10.0 + w.call(nm) + 14.0 + 6.0 + roundf(w.call(word)) + 5.0)
+
+
+static func talk_of(id: String) -> Dictionary:
+	var mine: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TALK_SAND))
+	return mine[id] if mine.has(id) else JSON.parse_string(FileAccess.get_file_as_string(TALK_PATH))
 
 
 func _turn(p: Vector2, row: int) -> Vector2:
@@ -1688,17 +1707,6 @@ func _eye(head: Vector2, c: Vector2, white_x: int, ball_x: int, ball_w: int, rea
 	_cv.draw_texture_rect_region(t, Rect2(head + (c - Vector2(10, 6)) * 0.5, Vector2(10, 6)), Rect2(white_x, 0, 20, 12))
 	var at := c + (_gaze * reach).round() - Vector2(3, 4)
 	_cv.draw_texture_rect_region(t, Rect2(head + at * 0.5, Vector2(ball_w, 8) * 0.5), Rect2(ball_x, 0, ball_w, 8))
-
-
-## 灯周围一圈暖光：三层硬边的圆（一行一行的横条拼，不是渐变）
-func _glow(c: Vector2, r: float) -> void:
-	for k in 3:
-		var rr := r * (1.0 - k * 0.28)
-		var y := -rr
-		while y < rr:
-			var w := roundf(sqrt(maxf(0.0, rr * rr - y * y)) * 2.0) / 2.0
-			_cv.draw_rect(Rect2(_snap(c + Vector2(-w, y)), Vector2(w * 2.0, 0.5)), Color(0.96, 0.6, 0.25, 0.07))
-			y += 0.5
 
 
 func _draw_bag(rise: float) -> void:

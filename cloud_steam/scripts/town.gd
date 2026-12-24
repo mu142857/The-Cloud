@@ -56,11 +56,25 @@ func _add_prop(spec: Dictionary, tag: String, dx: float) -> void:
 		spec.at = [spec.at[0] + dx, spec.at[1]]
 		for key in ["id", "house", "fades"]: if spec.has(key): spec[key] = str(spec[key]).replace("/", tag + "/")
 	if m.has("at"): _set_down(spec, m.at, area.book.home_at + Vector2(dx, 0), tag)
-	var p := {"spec": spec, "k": _block_for(spec, tag), "node": null, "shadow": null, "img": null, "gone": bool(m.get("gone", false))}
+	var p := {"spec": spec, "k": _block_for(spec, tag), "node": null, "shadow": null, "img": null, "gone": bool(m.get("gone", false)), "off": not _now(spec)}
 	_index[str(spec.id)] = props.size()
 	_same.get_or_add(real(str(spec.id)), []).append(str(spec.id))
-	if not p.gone and p.k >= 0: _props_in.get_or_add(p.k, []).append(props.size())
+	if not p.gone and not p.off and p.k >= 0: _props_in.get_or_add(p.k, []).append(props.size())
 	props.append(p)
+
+## 写了 when 的小物件只在那几段有（摊子开着一张图、收了一张图）。main.set_part() 换一段时叫 set_part()，换掉的图拿走，新的去读
+func _now(spec: Dictionary) -> bool:
+	return not spec.has("when") or area.main.part in spec.when
+
+func set_part() -> void:
+	for i in props.size():
+		var p: Dictionary = props[i]
+		if not p.spec.has("when") or p.off != _now(p.spec): continue
+		if not p.off and not p.gone: _lift(i)
+		p.off = not p.off
+		if p.off or p.gone or p.k < 0: continue
+		_props_in.get_or_add(p.k, []).append(i)
+		area.stream.want_prop(i, p.k)
 
 ## 东西落在哪一块。副本只认副本那几块：别的地方没有它（圈尾的东西往右再摆一份，会摆到很远的另一圈头上）
 func _block_for(spec: Dictionary, tag: String) -> int:
@@ -155,7 +169,7 @@ func forget_image(path: String) -> void:
 
 # ---------------------------------------------------------------- 小物件被拿走、挪动。记在 main.memory，块放掉再回来、换区域都还记得
 func has_prop(id: String) -> bool:
-	return _index.has(id) and not props[_index[id]].gone
+	return _index.has(id) and not props[_index[id]].gone and not props[_index[id]].off
 
 func take(id: String) -> void:
 	if not has_prop(id): return
@@ -198,6 +212,10 @@ static func _set_down(spec: Dictionary, to: Dictionary, home: Vector2, tag := ""
 ## 脚在不在这栋房子的哪一间里
 func in_rooms(h: Dictionary, feet: Vector2) -> bool:
 	return h.spec.rooms.any(func(r): return feet.x >= r[0] and feet.x <= r[2] and feet.y > r[1] and feet.y <= r[3] + 4.0)
+
+## 现在算在屋里、脚也真的在那一间里
+func indoors(feet: Vector2) -> bool:
+	return _here.any(func(id): return houses[id].inside and in_rooms(houses[id], feet))
 
 ## 从这一间往哪边出去：-1 左，1 右（离门近的那边）
 func nearest_exit(h: Dictionary, r: Array) -> int:
@@ -344,6 +362,7 @@ func mimic_source(feet: Vector2, ground: Callable) -> Dictionary:
 	var win := Rect2i(int(feet.x) - 56, int(feet.y + hi) - 24, 112, 88 + int(lo - hi))
 	var out := Image.create_empty(win.size.x, win.size.y, false, Image.FORMAT_RGBA8)
 	for s in area.stream.solid(Rect2(win)): _stamp(out, win, _rgba(s.node, s.path), s.at)
+	for i in near_cloth(Rect2(win)): _stamp(out, win, _rgba(props[i].node), props[i].node.position)
 	for id in _here:
 		var h: Dictionary = houses[id]
 		for s: Sprite2D in [h.body, h.room if h.open > 0.5 else h.front]:
@@ -371,6 +390,12 @@ func mimic_source(feet: Vector2, ground: Callable) -> Dictionary:
 	var edge := clampi(int(area.cam_box(feet.x).end.x) - win.position.x, 1, win.size.x)
 	for x in range(edge, win.size.x): out.blit_rect(out, Rect2i(edge - 1, 0, 1, win.size.y), Vector2i(x, 0))
 	return {"src": out, "src_off": Vector2(win.position) + Vector2(0, up), "src_repeat": false, "ground_fn": ground, "mound": true}
+
+## 摊子的布（写了 when 的小物件）：站在棚顶上变，要变成那块布的颜色
+func near_cloth(win: Rect2) -> Array:
+	var out := []
+	for k in _live: for i in props_in(k): if props[i].spec.has("when") and props[i].node and Rect2(props[i].node.position, props[i].node.texture.get_size()).intersects(win): out.append(i)
+	return out
 
 func _stamp(out: Image, win: Rect2i, im: Image, at: Vector2) -> void:
 	out.blend_rect(im, Rect2i(win.position - Vector2i(at), win.size), Vector2i.ZERO)

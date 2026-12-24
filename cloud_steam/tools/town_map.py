@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""把一颗星球的块全拼起来，出一张整图：python3 tools/town_map.py → docs/陶瓦镇_整张.png。上半是外面，下半是进屋以后（前墙都去掉），地图原大。
+"""把一片地方的块全拼起来，出一张整图，地图原大，上半是外面，下半是进屋以后（前墙都去掉）：
+  python3 tools/town_map.py → docs/陶瓦镇_整张.png；python3 tools/town_map.py 暗渠 → docs/暗渠_整张.png，上半加了游戏里那层暗。
 全照 data/maps/sand.json、各块的 walk.json 和 data/world.json 的人画，前后次序和 scripts/town.gd 一样；最前面那层草（front）不画。"""
-import json
+import json, sys
 from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 M = json.loads((ROOT / "data/maps/sand.json").read_text())
 P = json.loads((ROOT / "data/world.json").read_text())["planets"]["sand"]
+PLACES = {"陶瓦镇": lambda i: not i.startswith(("sand_qu_", "sand_ji_", "sand_ganji")), "暗渠": lambda i: i.startswith("sand_qu_"), "集市": lambda i: i.startswith(("sand_ji_", "sand_ganji"))}
+NAME = sys.argv[1] if len(sys.argv) > 1 else "陶瓦镇"
 B = []
 for b in M["blocks"]:
+    if not PLACES[NAME](b["id"]): continue
     d = ROOT / "art/areas" / b["id"]
     B.append(dict(id=b["id"], x=b["at"][0], y=b["at"][1], d=d, w=json.loads((d / "walk.json").read_text())))
 X0, Y0 = min(b["x"] for b in B), min(b["y"] for b in B)
 W, H = max(b["x"] + b["w"]["size"][0] for b in B) - X0, max(b["y"] + b["w"]["size"][1] for b in B) - Y0
-home = next(b for b in B if b["id"] == M["home"])
+HOME = ROOT / "art/areas" / M["home"]                                          # 天和远景整颗星球共用
+ground = next((b for b in B if b["id"] == M["home"]), B[0])                    # 地平线照这一块的高低摆
 
 
 def person(s):
@@ -31,9 +36,9 @@ def person(s):
 
 
 def whole(open_):
-    im = Image.open(home["d"] / "sky.png").convert("RGBA").resize((W, H), Image.NEAREST)
-    far = Image.open(home["d"] / "plain.png").convert("RGBA")
-    for x in range((home["x"] - X0) % far.width - far.width, W, far.width): put(im, far, x, home["y"] - Y0)
+    im = Image.open(HOME / "sky.png").convert("RGBA").resize((W, H), Image.NEAREST)
+    far = Image.open(HOME / "plain.png").convert("RGBA")
+    for x in range((ground["x"] - X0) % far.width - far.width, W, far.width): put(im, far, x, ground["y"] - Y0)
     def pic(b, n, at=(0, 0)):
         f = b["d"] / (n + ".png")
         if f.exists(): put(im, Image.open(f).convert("RGBA"), b["x"] - X0 + round(at[0]), b["y"] - Y0 + round(at[1]))
@@ -52,12 +57,48 @@ def whole(open_):
                 for tail in ("_影", ""): pic(b, f"props/{p.get('file', p['id'])}{tail}", p["at"])
     def folk(inside):
         for s in P["residents"] + P["patrols"]:
-            if bool(s.get("house")) == inside and not (open_ and s.get("fades")): put(im, *person(s))
+            if any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): put(im, *person(s))
     houses("屋身", "室内", "漏光")
     props(True); folk(True)
     if not open_: houses("前墙")
     props(False); folk(False)
     if not open_: houses("前景")
+    return im
+
+
+def veil(im, part="noon"):
+    """底下的暗和井口的光，和 scripts/under.gd 的着色器一样算（没有灰尘和她身边那一圈）"""
+    import numpy as np
+    for path in M.get("under", []):
+        U = json.loads((ROOT / path.replace("res://", "")).read_text())
+        b = next((b for b in B if b["id"] == U["block"]), None)
+        if b is None: continue
+        rx, ry, rw, rh = U["dark"]["rect"]
+        tub = Image.open(ROOT / U["tub"]["pic"].replace("res://", ""))
+        m = np.array(Image.open(ROOT / U["dark"]["pic"].replace("res://", "")).resize((rw, rh), Image.NEAREST))
+        dark, hollow = m[..., 0] / 255, m[..., 1] > 127
+        yy, xx = np.mgrid[0:rh, 0:rw] + .5
+        light, warm = np.zeros((rh, rw)), np.zeros((rh, rw))
+        for l in U["lights"]:
+            w = l["when"].get(part, {"lean": 0, "k": 0})
+            t = np.clip((yy - l["roof"]) / (l["bottom"] - l["roof"]), 0, 1)
+            off, half = abs(xx - l["x"] - w["lean"] * t), (l["w_top"] + (l["w_bottom"] - l["w_top"]) * t) / 2
+            v = w["k"] * np.where(off > half * .72, .55, 1) * (1 - .2 * t) * np.where(yy > l["bottom"] - 1, 1.25, 1)
+            light = np.maximum(light, np.where((off <= half) & (yy >= l["top"]) & (yy <= l["bottom"] + 5) & hollow, v, 0))
+        for l in U["lamps"] if part == "evening" else []:
+            d = np.hypot(xx - l["x"], yy - l["y"]) / 92
+            warm = np.maximum(warm, np.where(d < 1, np.ceil((1 - d) * (1 - d * .3) * 7) / 7 * np.where(hollow, .95, .55), 0))
+        light = np.maximum(light, warm)
+        dark = dark * (1 - .82 * np.minimum(light, 1))
+        glow = light * .17 * np.minimum(m[..., 0] / 255 * 2.5, 1)
+        sun = np.where((warm > .01)[..., None], (255, 189, 107), (255, 237, 189))
+        x, y = b["x"] - X0 + rx, b["y"] - Y0 + ry
+        a = np.array(im.convert("RGB")).astype(float)
+        c = a[y:y + rh, x:x + rw]
+        c[:] = (c * (1 - dark[..., None]) + np.array((9, 16, 17)) * dark[..., None]) * (1 - glow[..., None]) + sun * glow[..., None]
+        im = Image.fromarray(a.round().astype(np.uint8)).convert("RGBA")
+        P_ = U["tub"]["path"]
+        for q in U["tub"]["berths"]: put(im, tub.convert("RGBA"), x + q - tub.width // 2, y + np.interp(-q, [-p[0] for p in P_], [p[1] for p in P_]) - 4 - tub.height // 2)
     return im
 
 
@@ -68,6 +109,6 @@ def put(im, t, x, y):
 
 if __name__ == "__main__":
     both = Image.new("RGB", (W, H * 2 + 12), (25, 24, 40))
-    both.paste(whole(False).convert("RGB"), (0, 0)); both.paste(whole(True).convert("RGB"), (0, H + 12))
-    both.save(ROOT / "docs/陶瓦镇_整张.png")
-    print(f"docs/陶瓦镇_整张.png：{both.size}")
+    both.paste(veil(whole(False)).convert("RGB"), (0, 0)); both.paste(veil(whole(True)).convert("RGB"), (0, H + 12))
+    both.save(ROOT / f"docs/{NAME}_整张.png")
+    print(f"docs/{NAME}_整张.png：{both.size}")

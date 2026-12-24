@@ -18,7 +18,7 @@ static func read(path: String) -> Dictionary:
 
 static func merge(map: Dictionary) -> Dictionary:
 	var art := str(map.get("art", "res://art/areas/"))
-	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {})}
+	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {}), "under": map.get("under", []), "crowd": map.get("crowd", [])}
 	var by_ring := {}
 	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": read(art + str(b.id) + "/walk.json")})
 	var from := 0.0
@@ -41,7 +41,7 @@ static func merge(map: Dictionary) -> Dictionary:
 					twins.append([e, "@w", -wide])
 					left = maxf(left, most - e.b.at[0])
 		var zero := Vector2(from + left, 0) - least
-		var ring := {"name": r, "x0": from + left, "w": wide, "wrap": bool(cfg.get("wrap", false)), "home_at": Vector2.ZERO, "rect": Rect2(from + left, 0, 0, 0)}
+		var ring := {"name": r, "x0": from + left, "w": wide, "wrap": bool(cfg.get("wrap", false)), "home_at": Vector2.ZERO, "rect": Rect2(from + left, 0, 0, 0), "low": cfg.get("low", []).map(func(q): return Vector2(q[0], q[1]) + zero)}
 		var lead := str(cfg.get("home", map.home if r == str(_ring_of(map, str(map.home))) else list[0].b.id))        # 远景的高低以哪一块的街面为准
 		out.rings.append(ring)
 		for e in list:

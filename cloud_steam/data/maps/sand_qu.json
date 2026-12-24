@@ -1,0 +1,462 @@
+{
+ "_comment": "tools/anqu_build.py 生成，别手改。写法看 scripts/under.gd 开头",
+ "block": "sand_qu_s1",
+ "dark": {
+  "rect": [
+   0,
+   0,
+   4800,
+   1120
+  ],
+  "pic": "res://art/areas/sand_qu_s1/暗.png"
+ },
+ "lights": [
+  {
+   "x": 430,
+   "top": 404.9,
+   "bottom": 839.0,
+   "w_top": 26,
+   "w_bottom": 74,
+   "when": {
+    "morning": {
+     "lean": 46,
+     "k": 0.6
+    },
+    "noon": {
+     "lean": 0,
+     "k": 1
+    },
+    "afternoon": {
+     "lean": -46,
+     "k": 0.7
+    },
+    "evening": {
+     "lean": 0,
+     "k": 0
+    }
+   },
+   "through_old": false,
+   "roof": 749
+  },
+  {
+   "x": 900,
+   "top": 394.7,
+   "bottom": 834.0,
+   "w_top": 26,
+   "w_bottom": 74,
+   "when": {
+    "morning": {
+     "lean": 46,
+     "k": 0.6
+    },
+    "noon": {
+     "lean": 0,
+     "k": 1
+    },
+    "afternoon": {
+     "lean": -46,
+     "k": 0.7
+    },
+    "evening": {
+     "lean": 0,
+     "k": 0
+    }
+   },
+   "through_old": false,
+   "roof": 744
+  },
+  {
+   "x": 1190,
+   "top": 398.9,
+   "bottom": 831.5,
+   "w_top": 26,
+   "w_bottom": 74,
+   "when": {
+    "morning": {
+     "lean": 46,
+     "k": 0.6
+    },
+    "noon": {
+     "lean": 0,
+     "k": 1
+    },
+    "afternoon": {
+     "lean": -46,
+     "k": 0.7
+    },
+    "evening": {
+     "lean": 0,
+     "k": 0
+    }
+   },
+   "through_old": false,
+   "roof": 741
+  },
+  {
+   "x": 1810,
+   "top": 383.0,
+   "bottom": 822.5,
+   "w_top": 26,
+   "w_bottom": 74,
+   "when": {
+    "morning": {
+     "lean": 46,
+     "k": 0.6
+    },
+    "noon": {
+     "lean": 0,
+     "k": 1
+    },
+    "afternoon": {
+     "lean": -46,
+     "k": 0.7
+    },
+    "evening": {
+     "lean": 0,
+     "k": 0
+    }
+   },
+   "through_old": true,
+   "roof": 732
+  },
+  {
+   "x": 2300,
+   "top": 378.5,
+   "bottom": 820.0,
+   "w_top": 26,
+   "w_bottom": 74,
+   "when": {
+    "morning": {
+     "lean": 46,
+     "k": 0.6
+    },
+    "noon": {
+     "lean": 0,
+     "k": 1
+    },
+    "afternoon": {
+     "lean": -46,
+     "k": 0.7
+    },
+    "evening": {
+     "lean": 0,
+     "k": 0
+    }
+   },
+   "through_old": true,
+   "roof": 730
+  },
+  {
+   "x": 2800,
+   "top": 384.7,
+   "bottom": 794.0,
+   "w_top": 26,
+   "w_bottom": 74,
+   "when": {
+    "morning": {
+     "lean": 46,
+     "k": 0.6
+    },
+    "noon": {
+     "lean": 0,
+     "k": 1
+    },
+    "afternoon": {
+     "lean": -46,
+     "k": 0.7
+    },
+    "evening": {
+     "lean": 0,
+     "k": 0
+    }
+   },
+   "through_old": true,
+   "roof": 704
+  },
+  {
+   "x": 3390,
+   "top": 388.2,
+   "bottom": 784.2,
+   "w_top": 26,
+   "w_bottom": 74,
+   "when": {
+    "morning": {
+     "lean": 46,
+     "k": 0.6
+    },
+    "noon": {
+     "lean": 0,
+     "k": 1
+    },
+    "afternoon": {
+     "lean": -46,
+     "k": 0.7
+    },
+    "evening": {
+     "lean": 0,
+     "k": 0
+    }
+   },
+   "through_old": false,
+   "roof": 694
+  },
+  {
+   "x": 4560,
+   "top": 378.9,
+   "bottom": 758.3,
+   "w_top": 26,
+   "w_bottom": 74,
+   "when": {
+    "morning": {
+     "lean": 46,
+     "k": 0.6
+    },
+    "noon": {
+     "lean": 0,
+     "k": 1
+    },
+    "afternoon": {
+     "lean": -46,
+     "k": 0.7
+    },
+    "evening": {
+     "lean": 0,
+     "k": 0
+    }
+   },
+   "through_old": false,
+   "roof": 668
+  },
+  {
+   "x": 3990,
+   "top": 506,
+   "bottom": 764.0,
+   "w_top": 120,
+   "w_bottom": 180,
+   "when": {
+    "morning": {
+     "lean": 60,
+     "k": 0.8
+    },
+    "noon": {
+     "lean": 40,
+     "k": 1
+    },
+    "afternoon": {
+     "lean": 20,
+     "k": 0.7
+    },
+    "evening": {
+     "lean": 0,
+     "k": 0.2
+    }
+   },
+   "through_old": false,
+   "note": "塌井，最大的一片光",
+   "roof": 506
+  }
+ ],
+ "lamps": [
+  {
+   "x": 944,
+   "y": 612,
+   "when": [
+    "evening"
+   ],
+   "what": "灯洞里小渠藏的灯"
+  },
+  {
+   "x": 2150,
+   "y": 766,
+   "when": [
+    "evening"
+   ],
+   "what": "淘家窗口"
+  },
+  {
+   "x": 2262,
+   "y": 804,
+   "when": [
+    "evening"
+   ],
+   "what": "小渠膝盖上那盏"
+  }
+ ],
+ "water": [
+  {
+   "line": [
+    [
+     24,
+     852
+    ],
+    [
+     560,
+     848
+    ],
+    [
+     900,
+     844
+    ],
+    [
+     1360,
+     840
+    ],
+    [
+     1960,
+     830
+    ],
+    [
+     2300,
+     830
+    ],
+    [
+     2560,
+     828
+    ],
+    [
+     2620,
+     806
+    ],
+    [
+     2800,
+     804
+    ],
+    [
+     3100,
+     798
+    ],
+    [
+     3300,
+     796
+    ],
+    [
+     4000,
+     782
+    ],
+    [
+     4330,
+     774
+    ],
+    [
+     4500,
+     770
+    ],
+    [
+     4776,
+     762
+    ]
+   ],
+   "deep": 18,
+   "flow": -34,
+   "falls": [
+    [
+     2560,
+     2620
+    ]
+   ]
+  },
+  {
+   "line": [
+    [
+     3410,
+     890
+    ],
+    [
+     3630,
+     896
+    ],
+    [
+     3840,
+     890
+    ]
+   ],
+   "deep": 34,
+   "flow": 0,
+   "shelf": true
+  }
+ ],
+ "fish": {
+  "line": [
+   [
+    3410,
+    890
+   ],
+   [
+    3630,
+    896
+   ],
+   [
+    3840,
+    890
+   ]
+  ],
+  "count": 6
+ },
+ "tub": {
+  "path": [
+   [
+    4500,
+    768
+   ],
+   [
+    4330,
+    772
+   ],
+   [
+    4000,
+    780
+   ],
+   [
+    3300,
+    794
+   ],
+   [
+    3100,
+    796
+   ],
+   [
+    2800,
+    802
+   ],
+   [
+    2620,
+    804
+   ],
+   [
+    2560,
+    826
+   ],
+   [
+    2300,
+    828
+   ],
+   [
+    1960,
+    828
+   ],
+   [
+    1360,
+    838
+   ],
+   [
+    900,
+    842
+   ],
+   [
+    560,
+    846
+   ]
+  ],
+  "speed": 220,
+  "bumps": [
+   2590
+  ],
+  "pic": "res://art/areas/sand_qu_s1/木盆.png",
+  "berths": [
+   4500,
+   3064,
+   2158,
+   1304
+  ]
+ }
+}

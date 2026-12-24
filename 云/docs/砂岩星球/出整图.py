@@ -60,13 +60,14 @@ def legend(d,x,y):
     for c,t in(('走','地上走、台阶、桥'),('梯子','梯子、吊筐'),('洞','洞里走'),('单向','只能下去')):
         (dash(d,(x,y+18),(x+70,y+18),CK[c],8) if c=='单向' else (d.line([(x,y+18),(x+70,y+18)],fill=INK,width=13),d.line([(x,y+18),(x+70,y+18)],fill=CK[c],width=8))); d.text((x+84,y),t,font=F(28),fill=INK); x+=84+d.textlength(t,font=F(28))+44
 SUB=dict(js='长在一座老桥上的集，桥上桥下四层都在卖东西',cc='外面的船停在这儿，警察也住在这儿',dk='人都住在地底下，上面看着是一片空地',xk='一个大圆坑，坑底天天排戏',yh='全星球最平、最白的地方',ds='一整块翻起来的大石头，羊爬得比人高',lg='太阳照不到的一条深沟，往下走越来越凉',ms='沙子埋一层，他们就往上盖一层',aq='上面是一串井口，底下是一条水')
-CROP=dict(js=(40,1660),cc=(120,1240),dk=(20,1360),xk=(120,1440),yh=(120,1120),ds=(150,1760),lg=(170,2440),ms=(20,1700),aq=(0,1000))
+CROP=dict(js=(40,1600),cc=(120,1240),dk=(20,1360),xk=(120,1440),yh=(120,1120),ds=(150,1760),lg=(170,2440),ms=(20,1700),aq=(0,1120))
 def region(r,img):
     v=S.REG[r]; k=.62 if r!='lg' else .72; y0,y1=CROP[r]; m=130; w,h=int(v['w']*k),int((y1-y0)*k); im=Image.new('RGB',(w,h+m+90),PAPER); im.paste(img.crop((0,y0,v['w'],y1)).resize((w,h),1).convert('RGB'),(0,m)); d=ImageDraw.Draw(im); T=lambda x,y:(x*k,m+(y-y0)*k)
     title(d,NUM[r],v['name'],SUB[r]+f"。{v['w']}×{v['h']} 像素，方框是一屏"); gate_lines(d,r,T,6); routes(d,r,T,6); legend(d,30,h+m+28)
-    L=Auto(im,(8,m+6,w-8,h+m-8)); fx,fy={'js':(3560,400),'cc':(2300,640),'dk':(1530,640),'xk':(2010,860),'yh':(3440,430),'ds':(3080,960),'lg':(1600,1010),'ms':(2330,560),'aq':(1190,170)}[r]; a,b=T(fx,fy),T(fx+480,fy+270); d.rectangle([*a,*b],outline=INK,width=5); d.rectangle([a[0]+5,a[1]+5,b[0]-5,b[1]-5],outline=PAPER,width=2)
+    L=Auto(im,(8,m+6,w-8,h+m-8)); fx,fy={'js':(1000,470),'cc':(2300,640),'dk':(1530,640),'xk':(2010,860),'yh':(3440,430),'ds':(3080,960),'lg':(1600,1010),'ms':(2330,560),'aq':(1240,170)}[r]; a,b=T(fx,fy),T(fx+480,fy+270); d.rectangle([*a,*b],outline=INK,width=5); d.rectangle([a[0]+5,a[1]+5,b[0]-5,b[1]-5],outline=PAPER,width=2)
     if r=='js':
-        for x_ in S.STEAL: X,Y=T(x_,A.deck(x_)-84); d.polygon([(X-15,Y-22),(X+15,Y-22),(X,Y)],fill=(232,72,96),outline=INK)
+        import 集市布局 as J
+        for x_ in [k[2] for k in J.STALLS]: X,Y=T(x_,J.D(x_)-118); d.polygon([(X-15,Y-22),(X+15,Y-22),(X,Y)],fill=(232,72,96),outline=INK)
         X=w-560; d.polygon([(X,h+m+36),(X+30,h+m+36),(X+15,h+m+60)],fill=(232,72,96),outline=INK); d.text((X+44,h+m+30),'偷窃小游戏的三个摊位',font=F(28),fill=INK)
     P_=dict(sorted(v['places'].items(),key=lambda k:k[0]!='sc')); [L.block((T(*p[1:])[0]-9,T(*p[1:])[1]-13,T(*p[1:])[0]+9,T(*p[1:])[1]+5)) for p in P_.values()]
     for i,p in P_.items(): L.put(p[0],wrap(S.NOTE[r][i]),*T(p[1],p[2]-4),30,560 if r in('lg','ds','ms','js','cc') else 430)
@@ -132,7 +133,7 @@ def planet(tw,pol=False):
         g2=S.REG[last]['gates']['E'][2]+pos[last][1]; rd=road(last,ids[0],wrapl[3],H_,(g2,gy),wrapl[2]); c.alpha_composite(rd.crop((0,0,half,H_)),(x,0)); pos[wrapl[2]]=(x+half-60,g2); return c,pos
     HB,GB=3500,1420; HF,GF=2000,1000
     cb,pb=strip(back,LK[('ms','ds')],HB,GB,0); cf,pf=strip(front,LK[('cc','yh')],HF,GF,0)
-    top=170; yb=top+190; hb=int(HB*s); ym=yb+hb+230; ha=int(1000*s); yf=ym+ha+300; hf=int(HF*s); im=Image.new('RGB',(W_,yf+hf+250),PAPER); d=ImageDraw.Draw(im)
+    top=170; yb=top+190; hb=int(HB*s); ym=yb+hb+230; ha=int(1120*s); yf=ym+ha+300; hf=int(HF*s); im=Image.new('RGB',(W_,yf+hf+250),PAPER); d=ImageDraw.Draw(im)
     xb=(W_-int(cb.width*s))//2; xf=(W_-int(cf.width*s))//2; im.paste(cb.resize((int(cb.width*s),hb),1).convert('RGB'),(xb,yb)); im.paste(cf.resize((int(cf.width*s),hf),1).convert('RGB'),(xf,yf))
     a=A.aq(); k=A.sky(*a.size,430); k.alpha_composite(a); xa=int((xb+pb['lg'][0]*s)-120-4800*s+260); im.paste(k.resize((int(4800*s),ha),1).convert('RGB'),(xa,ym)); d.rectangle([xa,ym,xa+int(4800*s),ym+ha],outline=INK,width=3)
     d.text((M,30),'砂岩星球',font=F(76),fill=INK); d.text((380,34),f'十个大区，{sum(len(v["places"]) for v in S.REG.values())} 个地方。它是个小圆球：横着一直走会绕回来，近的一圈和远的一圈之间也有路。',font=F(38),fill=INK); d.text((380,88),'每一段都是横着看的样子，按同一个比例画；小方框是一屏大小',font=F(32,False),fill=DIM)
@@ -162,7 +163,7 @@ def planet(tw,pol=False):
     for r in back: v=S.REG[r]; x,_=TT[r](v['w']/2,0); big(NUM[r]+'  '+v['name'],SUB[r],x,yb-124)
     for r in front: v=S.REG[r]; x,_=TT[r](v['w']/2,0); big(NUM[r]+'  '+v['name'],SUB.get(r,'烧陶、烧瓦的小镇，飞船停在它左边'),x,yf+hf+12)
     big(NUM['aq']+'  暗渠',SUB['aq'],xa+4800*s/2,ym+ha+14)
-    PT=[('js','zj','主街'),('js','ld','鼓楼'),('js','hx','桥洞里的后巷'),('js','sk','牲口市'),('cc','cb','外来的货船'),('cc','zd','警察驻地'),('cc','fc','废船堆'),('ds','gz','罐子林'),('tw','di','飞船'),('tw','che','车马店'),('tw','shu','槐树下'),('tw','yaobei','两根窑烟囱'),('dk','td','鸽塔，地上唯一的高东西'),('dk','xs','杏树院'),('xk','xt','戏台'),('xk','bp','遮阳大布'),('yh','dt','大盐堆'),('yh','zt','澡堂'),('yh','hx','湖心石'),
+    PT=[('js','zj','主街'),('js','ld','鼓楼'),('js','hx','桥洞里的木廊'),('js','sk','牲口市'),('cc','cb','外来的货船'),('cc','zd','警察驻地'),('cc','fc','废船堆'),('ds','gz','罐子林'),('tw','di','飞船'),('tw','che','车马店'),('tw','shu','槐树下'),('tw','yaobei','两根窑烟囱'),('dk','td','鸽塔，地上唯一的高东西'),('dk','xs','杏树院'),('xk','xt','戏台'),('xk','bp','遮阳大布'),('yh','dt','大盐堆'),('yh','zt','澡堂'),('yh','hx','湖心石'),
         ('ds','sd','石头顶，全星球最高'),('ds','lf','挂布的缝'),('ds','yq','羊圈'),('lg','cp','茶棚'),('lg','gd','沟底，水从这儿走'),('ms','fz','风筝台'),('ms','lj','一百年前的老街'),('aq','dg','大缸，里面卖茶'),('aq','tq','淘渠人家')]
     for r in TT:
         for p in S.REG[r]['places'].values(): x,y=TT[r](p[1],p[2]); L.block((x-5,y-8,x+5,y+2))

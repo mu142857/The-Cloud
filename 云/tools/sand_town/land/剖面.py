@@ -28,7 +28,7 @@ def section(S):
     for a in (-13.4, 13.4): S.rod(VENT + a, surf(VENT + a) + 6, VENT + a, 492, 4.4, LOG.new(L=.50), z=13, seed=int(a) + 50)      # 通风井镶的木框
     for i, y in enumerate((338, 391, 446)): S.slab(VENT - 16, y, VENT - 10.5, y + 4, 3, LOG.new(L=.53), z=14, seed=i); S.slab(VENT + 10.5, y + 2, VENT + 16, y + 6, 3, LOG.new(L=.53), z=14, seed=i + 4)
     top(S); S.I[(np.abs(X - VENT) < 11) & (Y > G + 5) & (Y < 512)] = -1; S.Z[S.I < 0] = EMPTY
-    S.light(gain=.8, T=10); S.k -= .5 * np.clip((Y - 400) / 60, 0, 1) * (Y > np.maximum(F, 400)) * sm(-330, -30, X) * sm(1790, 1470, X) * (1 - sm(150, 330, Y - 400)); return S.paint(None)
+    S.light(gain=.8, T=10); e_ = X + 2 * wave(X, 7, 88); S.k -= (3.4 * bumpx(e_, SHIP[0] + 36, SHIP[0] + 150, 5) * (D < 2.6 + .9 * wave(X, 11, 87)) + 1.3 * bumpx(e_, SHIP[0] + 44, SHIP[0] + 132, 9) * ((D >= 2.6) & (D < 7 + 2 * wave(X, 17, 86)))) * (D > 0); S.k -= .5 * np.clip((Y - 400) / 60, 0, 1) * (Y > np.maximum(F, 400)) * sm(-330, -30, X) * sm(1790, 1470, X) * (1 - sm(150, 330, Y - 400)); return S.paint(None)
 def keep(S): S.solid = S.I >= 0
 def stones(S, pts, L=.50, C=.040): [S.dome(x, y, w, w * (.46 + .3 * (i * 3 % 4) / 3), 3, ROCKG.new(L=L + .03 * (i % 3 - 1), C=C, h=(38, 52, 28)[i % 3]), k=-.3, seed=i + int(x), rough=.42) for i, (x, y, w) in enumerate(pts)]
 def root(S, x, y, L_, a, w, seed, M=LOG.new(L=.47, C=.040)):      # 一条根，边走边弯边变细

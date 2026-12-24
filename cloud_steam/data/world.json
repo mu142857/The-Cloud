@@ -16,11 +16,11 @@
  "start": "snow",
  "_police": "帝国警察的数，写法和人在哪见 scripts/law.gd 开头。reach 看多远；tall 上下差多少就算换了一层；freeze 停下盯住多久才开始认；react 认多久；alert 认出来愣多久；whistle 吹哨多久；hear 哨声传多远；chase 追多快；lose 离多远跟丢；arm 够得着多远；search 四处看多久；lean 凑近一件东西看多久；giveup 松肩膀多久；back 走回去多快；walk_up 走过去看看多快；wake 惊醒多久；leg 停下回头：pause 停、turn 转、glance 看身后；hold / pre / stamp 查人的看多久、低头前的预兆、低头多久。单个人也能写同名的数盖掉。who = 三种人默认长什么样",
  "police_rules": {
-  "who": {"beat": "sand_pacer", "check": "sand_pacer", "boss": "sand_pacer"},
-  "common": {"reach": 132, "tall": 60, "near": 14, "freeze": 0.15, "react": 0.45, "alert": 0.3, "whistle": 0.5, "hear": 320, "chase": 112, "lose": 190, "arm": 18, "search": 1.4, "lean": 1.3, "giveup": 0.8, "back": 26, "walk": 26, "walk_up": 40, "wake": 0.9, "pause": 0.6, "turn": 0.6, "glance": 1.4, "hold": 3.2, "pre": 0.6, "stamp": 2.2},
+  "who": {"beat": ["empire_xun_nan", "empire_xun_nv"], "check": ["empire_cha"], "boss": ["empire_guan"]},
+  "common": {"reach": 132, "tall": 60, "near": 14, "freeze": 0.15, "react": 0.45, "alert": 0.3, "whistle": 0.5, "hear": 320, "chase": 112, "lose": 190, "arm": 36, "search": 1.4, "lean": 1.3, "giveup": 0.8, "back": 26, "walk": 26, "walk_up": 40, "wake": 0.9, "pause": 0.6, "turn": 0.6, "glance": 1.4, "hold": 3.2, "pre": 0.6, "stamp": 2.2},
   "beat": {},
   "check": {},
-  "boss": {}
+  "boss": {"chase": 26}
  },
  "patrol_rules": {
   "common": {"reach": 112, "tall": 60, "near": 14, "react": 0.5, "alert": 0.3, "chase": 64, "lose": 140, "leash": 160, "search": 1.2, "back": 26, "stun": 1.6},
@@ -42,6 +42,41 @@
    "start": "sand",
    "entry": "sand_zhenxi/飞船",
    "env": "canyon",
+   "police": {
+    "officers": [
+     {"id": "车马店的警察", "type": "beat", "who": "empire_cha", "zone": "陶瓦镇", "posts": [{"when": ["morning"], "at": 340, "y": 405.1, "from": 330, "to": 570, "facing": 1, "act": "walk", "area": "sand_zhenxi"}, {"when": ["noon"], "at": 1168, "y": 343, "facing": -1, "act": "nap", "house": "che", "area": "sand_zhenxi"}, {"when": ["afternoon"], "type": "check", "at": 1478, "y": 400.4, "facing": -1, "act": "sit", "area": "sand_zhenxi"}, {"when": ["evening"], "at": 1200, "y": 406.0, "from": 1180, "to": 1470, "facing": 1, "act": "walk", "area": "sand_zhenxi"}]},
+     {"id": "桥头查人的", "type": "check", "who": "empire_cha", "zone": "集市主街", "posts": [{"when": ["morning"], "area": "sand_ji_s1", "at": 1158, "y": 652.3, "facing": -1, "act": "sit"}, {"when": ["noon"], "area": "sand_ji_s1", "at": 1158, "y": 652.3, "facing": -1, "act": "nap"}, {"when": ["afternoon"], "area": "sand_ji_s1", "at": 1158, "y": 652.3, "facing": -1, "act": "sit"}]},
+     {"id": "鼓楼查人的", "type": "check", "who": "empire_cha", "zone": "集市主街", "posts": [{"when": ["morning"], "area": "sand_ji_s3", "at": 345, "y": 560.0, "facing": 1, "act": "stand"}, {"when": ["noon"], "area": "sand_ji_s3", "at": 345, "y": 560.0, "facing": 1, "act": "busy"}, {"when": ["afternoon"], "area": "sand_ji_s3", "at": 345, "y": 560.0, "facing": 1, "act": "stand"}]},
+     {"id": "西街巡逻甲", "type": "beat", "who": "empire_xun_nan", "zone": "集市主街", "pair": "西街", "posts": [{"when": ["morning", "afternoon"], "area": "sand_ji_s2", "at": 70, "y": 608.0, "from": 20, "to": 640, "facing": 1, "act": "walk"}]},
+     {"id": "西街巡逻乙", "type": "beat", "who": "empire_xun_nv", "zone": "集市主街", "pair": "西街", "posts": [{"when": ["morning", "afternoon"], "area": "sand_ji_s2", "at": 70, "y": 608.0, "from": 20, "to": 640, "facing": 1, "act": "walk"}]},
+     {"id": "东街巡逻甲", "type": "beat", "who": "empire_xun_nan", "zone": "集市主街", "pair": "东街", "posts": [{"when": ["afternoon"], "area": "sand_ji_s3", "at": 625, "y": 569.9, "from": 605, "to": 1085, "facing": 1, "act": "walk"}]},
+     {"id": "东街巡逻乙", "type": "beat", "who": "empire_xun_nv", "zone": "集市主街", "pair": "东街", "posts": [{"when": ["afternoon"], "area": "sand_ji_s3", "at": 625, "y": 569.9, "from": 605, "to": 1085, "facing": 1, "act": "walk"}]}
+    ],
+    "tables": [
+     {"id": "扣东西的桌子", "zone": "陶瓦镇", "at": [1435, 379.0], "size": [32, 22], "slots": [[1439, 379.0], [1448, 379.0], [1439, 370.0], [1448, 370.0]], "area": "sand_zhenxi"},
+     {"id": "扣东西的桌子", "zone": "集市主街", "area": "sand_ji_s1", "at": [1115.0, 634.4], "size": [32, 22], "slots": [[1119.0, 634.4], [1128.0, 634.4], [1119.0, 625.4], [1128.0, 625.4]]}
+    ],
+    "out": [
+     {"zone": "陶瓦镇", "at": 60, "y": 410.6, "facing": 1, "area": "sand_zhenxi"},
+     {"zone": "集市主街", "area": "sand_ji_s1", "at": 150, "y": 702.0, "facing": 1}
+    ],
+    "stalls": [
+     {"id": "卖罐子的那一摊", "owner": "jar_seller", "area": "sand_ji_s2", "at": 244, "y": 601.0, "stand": 282, "bag": [262, 600.3], "when": ["morning", "noon", "afternoon"]},
+     {"id": "卖布的那一摊", "owner": "cloth_seller", "area": "sand_ji_s2", "at": 574, "y": 588.1, "stand": 620, "bag": [596, 587.3], "when": ["morning", "noon", "afternoon"]},
+     {"id": "卖菜的那一摊", "owner": "greens_seller", "area": "sand_ji_s4", "at": 144, "y": 591.8, "stand": 188, "bag": [166, 592.7], "when": ["morning", "noon", "afternoon"]}
+    ],
+    "flags": [
+     {"area": "sand_zhenxi", "at": 1402, "y": 402.0},
+     {"area": "sand_ji_s1", "at": 1086, "y": 663.3},
+     {"area": "sand_ji_s1", "at": 1236, "y": 639.3},
+     {"area": "sand_ji_s2", "at": 10, "y": 610.4},
+     {"area": "sand_ji_s2", "at": 640, "y": 585.8},
+     {"area": "sand_ji_s3", "at": 247, "y": 563.5},
+     {"area": "sand_ji_s3", "at": 459, "y": 564.0},
+     {"area": "sand_ji_s3", "at": 605, "y": 569.2},
+     {"area": "sand_ji_s4", "at": 8, "y": 586.6}
+    ]
+   },
    "map": "res://data/maps/sand.json",
    "areas": ["sand"],
    "links": [],
@@ -114,6 +149,8 @@
   "hint_enter": ["↑ 进屋", "↑ go inside", "↑ entrer"],
   "hint_leave": ["↓ 出去", "↓ go outside", "↓ sortir"],
   "hint_fork_up": ["↑ 走上面", "↑ upper path", "↑ chemin du haut"],
+  "hint_tub": ["↑ 坐进木盆", "↑ sit in the tub", "↑ monter dans la bassine"],
+  "hint_tub_off": ["空格或 ↓ 下来", "Space or ↓ to get off", "Espace ou ↓ pour descendre"],
   "hint_in": ["↑ 往里走", "↑ head inland", "↑ s'enfoncer"],
   "hint_in_e": ["E 往里走", "E head inland", "E s'enfoncer"],
   "hint_out": ["↓ 往外走", "↓ head back out", "↓ revenir vers l'avant"],

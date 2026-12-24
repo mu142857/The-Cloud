@@ -14,9 +14,9 @@ const BACKUP := {
 	"pre": ["pre", "idle"], "turn": ["turn", "idle"],
 	"notice": ["notice", "idle"], "alert": ["alert", "notice", "idle"], "search": ["search", "idle"], "stunned": ["stunned", "idle"],
 	# 帝国警察多出来的（police.gd）
-	"whistle": ["whistle", "alert", "idle"], "lean": ["lean", "notice", "idle"], "giveup": ["giveup", "idle"], "grab": ["grab", "alert", "idle"],
-	"carry": ["carry", "walk"], "putdown": ["putdown", "idle"], "sit": ["sit", "idle"], "stamp": ["stamp", "sit", "idle"], "nap": ["nap", "sleep", "idle"],
-	"wake": ["wake", "alert", "idle"], "busy": ["busy", "stamp", "idle"], "walk_back": ["walk_back", "walk"],
+	"whistle": ["whistle", "alert", "idle"], "lean": ["lean", "notice", "idle"], "giveup": ["giveup", "stop", "idle"], "grab": ["grab", "alert", "idle"],
+	"carry": ["carry", "walk"], "hold": ["hold", "carry", "idle"], "putdown": ["putdown", "drop", "idle"], "sit": ["desk", "sit", "idle"], "sit_notice": ["sit_watch", "notice", "idle"], "rummage": ["rummage", "stamp", "sit", "idle"], "nap": ["nap", "sleep", "idle"],
+	"wake": ["wake", "alert", "idle"], "busy": ["busy", "stamp", "idle"],
 }
 
 var who := ""
@@ -86,12 +86,16 @@ func eye(facing: int) -> Vector2:
 	var e: Array = book.eyes[frame]
 	return Vector2((float(e[0]) - _foot.x) * facing, float(e[1]) - _foot.y - 1)
 
-## 拎着她的那只手离脚底多远。图里没写 hand 就用身前、比头高一点的地方
-func hand(facing: int) -> Vector2:
-	var h: Variant = book.get("hand", [])
-	var at := Vector2(_foot.x + 13, _foot.y - 47)
-	if h is Array and frame < h.size() and h[frame] != null: at = Vector2(h[frame][0], h[frame][1])
-	return Vector2((at.x - _foot.x) * facing, at.y - _foot.y - 1)
+## 正在放哪个动作的第几格
+func at() -> Array:
+	return [_anim, _i]
+
+## 这个动作第 i 格，攥着她的手离脚底多远（朝右时）。读 json 的 grip；没攥着返回 INF；整份没写就用胸口前面
+func grip(a: String, i: int) -> Vector2:
+	if not book.has("grip"): return Vector2(15, -38)
+	if not book.anims.has(a): return Vector2.INF
+	var g: Variant = book.grip[int(book.anims[a].frames[i])]
+	return Vector2(float(g[0]) - _foot.x, float(g[1]) - _foot.y - 1) if g != null else Vector2.INF
 
 ## 往下低几度
 func angle() -> float:

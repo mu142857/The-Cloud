@@ -1,0 +1,129 @@
+{
+ "_comment": "tools/jishi_build.py 从 ../云/docs/砂岩星球/集市.json 生成，别手改",
+ "size": [
+  900,
+  928
+ ],
+ "spawn": "-",
+ "wall_h": 90,
+ "nodes": {
+  "菜窖左": [
+   490,
+   150
+  ],
+  "菜窖梯脚": [
+   650,
+   150
+  ],
+  "菜窖右": [
+   820,
+   150
+  ]
+ },
+ "paths": [
+  {
+   "a": "菜窖左",
+   "b": "菜窖梯脚",
+   "kind": "walk",
+   "points": [
+    [
+     490,
+     150
+    ],
+    [
+     650,
+     150
+    ]
+   ]
+  },
+  {
+   "a": "菜窖梯脚",
+   "b": "菜窖右",
+   "kind": "walk",
+   "points": [
+    [
+     650,
+     150
+    ],
+    [
+     820,
+     150
+    ]
+   ]
+  }
+ ],
+ "moves": [],
+ "open_ends": [],
+ "houses": [],
+ "props": [
+  {
+   "id": "窖里的菜筐一",
+   "at": [
+    507,
+    124
+   ],
+   "zone": "under",
+   "carry": false
+  },
+  {
+   "id": "窖里的菜筐二",
+   "at": [
+    547,
+    126
+   ],
+   "zone": "under",
+   "carry": false
+  },
+  {
+   "id": "窖里的瓜一",
+   "at": [
+    691,
+    128
+   ],
+   "zone": "under",
+   "carry": false
+  },
+  {
+   "id": "窖里的瓜二",
+   "at": [
+    728,
+    130
+   ],
+   "zone": "under",
+   "carry": false
+  },
+  {
+   "id": "窖里的麻袋",
+   "at": [
+    768,
+    112
+   ],
+   "zone": "under",
+   "carry": false
+  }
+ ],
+ "exits": [],
+ "layers": [
+  {
+   "name": "cliff",
+   "speed": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "lower",
+   "speed": [
+    1,
+    1
+   ]
+  },
+  {
+   "name": "main",
+   "speed": [
+    1,
+    1
+   ]
+  }
+ ]
+}

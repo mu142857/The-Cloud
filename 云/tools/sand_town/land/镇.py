@@ -14,6 +14,7 @@ SHAI = pth('晒场口', '坡顶'); STAIR = pth('上街东口', '窑口')      # 
 KILN = (1822, 2448); DUMP = (2592, 3062); DOME = (1912, 2098, 490); VENT = 2030
 RECT = dict(sand_zhenxi=(-1960, 0, 1960, 680), sand_yaopo=(1440, -270, 1660, 950), sand_tukeng=(3100, 220, 940, 560), sand_tu_xi=(-1960, 680, 1960, 100), sand_tu_zhong=(0, 540, 1440, 240), sand_tu_dong=(1440, 680, 1660, 100), sand_lan_xi=(-2060, 0, 100, 780), sand_lan_dong=(4040, 220, 100, 560))
 def surf(x): return line_at(SURF, x)
+SHIP = (round(N2['飞船'][0]) - 92, round(N2['飞船'][1]) + 4 - 54)      # 飞船左上角：舱门正中（图里第 92 列）对着落点
 def ground(xs):                                         # 每一列脚下是第几行：台阶那几段是一级一级的，别处顺着线走
     g = np.round(surf(xs))
     for (x0, y0), (x1, y1), n in STEPS: i = np.floor((xs - x0) / (x1 - x0) * n); q = (xs >= x0) & (xs < x1); g = np.where(q, np.round(y0 + (y1 - y0) * (i + .5) / n), g)

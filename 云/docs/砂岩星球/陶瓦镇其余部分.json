@@ -5,7 +5,7 @@
   "blocks 按 cloud_steam/docs/大地图_边走边加载.md 切：at 是相对「槐树下」左上角的位置，每块都不超过 2048×1080；paths / props / people / rooms 写明归哪一块，块里的坐标 = 世界坐标减 rect 的左上角。跨块的路都在块边 12 像素以内断开，左右能自动接；上下那一处写在 bridges。",
   "falls：敞着的崖边（也写在 open_ends 里），走出去落到「槐树下」的那个地方，不立墙。",
   "jumps 里 cross=true 的是两条线打叉的地方，高差只有四五像素：平时一直沿着脚下那条走，跳一下换到上面，按 ↓ 换到下面。",
-  "to_draw：等美术补的地方，现在用色块盖着；不能变，也拿不走。",
+  "to_draw：等美术补的地方，现在用色块盖着；不能变，也拿不走。空的就是都补好了。",
   "joins：八个接头，名字和 槐树下.json 里的点一样，坐标也一样。接上以后，槐树下 exits 里那八处的墙拆掉。",
   "exits：通往别的大区。side = 左 / 右 是走到头出去；往里 是站在那儿按 ↑。那边没做好以前先立墙，往里的先不给提示。",
   "凉了的窑：从窑口按 ↑ 进，里面一路上坡，另一头从 door2 出来。它和外面的坡是同一条地面，进去以后只是窑身淡掉。通风井只有在窑里才有。",
@@ -558,6 +558,7 @@
    ],
    "people": [
     "店嫂",
+    "店里的牛",
     "鞭叔"
    ]
   },
@@ -779,7 +780,8 @@
     "客人的箱子"
    ],
    "people": [
-    "店嫂"
+    "店嫂",
+    "店里的牛"
    ],
    "exits": []
   },
@@ -1642,15 +1644,7 @@
    "b": "sand_huaishu/驼叔家门口"
   }
  ],
- "to_draw": [
-  {
-   "id": "晒场台阶上半截",
-   "block": "sand_shaichang",
-   "from": [3327, 524],
-   "to": [3390, 470],
-   "note": "槐树下的正式崖面图里没画这一截踏步，那里是个小拱门。先用色块台阶盖着，等美术补"
-  }
- ],
+ "to_draw": [],
  "props": [
   {
    "id": "装车台的瓦垛",
@@ -2394,6 +2388,19 @@
    "front_of": null
   },
   {
+   "name": "店里的牛",
+   "inside": true,
+   "fade_with": null,
+   "sprite": "sand_niu",
+   "pose": "ox",
+   "x": 1228,
+   "foot": 867,
+   "facing": -1,
+   "at": "che",
+   "doing": "拴在店里，甩尾巴",
+   "front_of": null
+  },
+  {
    "name": "鞭叔",
    "inside": false,
    "fade_with": null,
@@ -2466,6 +2473,196 @@
    "note": "只看得见爬上瓜棚的人；棚面比地面高 78，从底下走过去他看不见"
   }
  ],
+ "police": {
+  "officers": [
+   {
+    "id": "车马店的警察",
+    "type": "beat",
+    "who": "empire_cha",
+    "zone": "陶瓦镇",
+    "posts": [
+     {
+      "when": [
+       "morning"
+      ],
+      "at": 340,
+      "y": 865.1,
+      "from": 330,
+      "to": 570,
+      "facing": 1,
+      "act": "walk",
+      "note": "在飞船跟前来回走，看不出是什么。西头不能再往西，离落点至少要 260",
+      "block": "sand_zhenxi"
+     },
+     {
+      "when": [
+       "noon"
+      ],
+      "at": 1168,
+      "y": 803,
+      "facing": -1,
+      "act": "nap",
+      "house": "che",
+      "note": "在车马店楼上午睡",
+      "block": "sand_zhenxi"
+     },
+     {
+      "when": [
+       "afternoon"
+      ],
+      "type": "check",
+      "at": 1478,
+      "y": 860.4,
+      "facing": -1,
+      "act": "sit",
+      "note": "坐在桥头盖章",
+      "block": "sand_zhenxi"
+     },
+     {
+      "when": [
+       "evening"
+      ],
+      "at": 1200,
+      "y": 866.0,
+      "from": 1180,
+      "to": 1470,
+      "facing": 1,
+      "act": "walk",
+      "note": "看着牛车进镇",
+      "block": "sand_zhenxi"
+     }
+    ]
+   }
+  ],
+  "tables": [
+   {
+    "id": "扣东西的桌子",
+    "zone": "陶瓦镇",
+    "at": [1435, 839.0],
+    "size": [32, 22],
+    "slots": [
+     [1441, 839.0],
+     [1451, 839.0],
+     [1461, 839.0],
+     [1441, 830.0],
+     [1451, 830.0],
+     [1461, 830.0]
+    ],
+    "by": "车马店的警察",
+    "block": "sand_zhenxi"
+   }
+  ],
+  "out": [
+   {
+    "zone": "陶瓦镇",
+    "at": 60,
+    "y": 870.6,
+    "facing": 1,
+    "block": "sand_zhenxi"
+   }
+  ],
+  "stalls": [],
+  "flags": [
+   {
+    "at": 1402,
+    "y": 862.0,
+    "h": 84,
+    "block": "sand_zhenxi"
+   }
+  ],
+  "count": {
+   "morning": 1,
+   "noon": 1,
+   "afternoon": 1,
+   "evening": 1
+  },
+  "for_world_json": {
+   "officers": [
+    {
+     "id": "车马店的警察",
+     "type": "beat",
+     "who": "empire_cha",
+     "zone": "陶瓦镇",
+     "posts": [
+      {
+       "when": [
+        "morning"
+       ],
+       "at": 340,
+       "y": 405.1,
+       "from": 330,
+       "to": 570,
+       "facing": 1,
+       "act": "walk",
+       "area": "sand_zhenxi"
+      },
+      {
+       "when": [
+        "noon"
+       ],
+       "at": 1168,
+       "y": 343,
+       "facing": -1,
+       "act": "nap",
+       "house": "che",
+       "area": "sand_zhenxi"
+      },
+      {
+       "when": [
+        "afternoon"
+       ],
+       "type": "check",
+       "at": 1478,
+       "y": 400.4,
+       "facing": -1,
+       "act": "sit",
+       "area": "sand_zhenxi"
+      },
+      {
+       "when": [
+        "evening"
+       ],
+       "at": 1200,
+       "y": 406.0,
+       "from": 1180,
+       "to": 1470,
+       "facing": 1,
+       "act": "walk",
+       "area": "sand_zhenxi"
+      }
+     ]
+    }
+   ],
+   "tables": [
+    {
+     "id": "扣东西的桌子",
+     "zone": "陶瓦镇",
+     "at": [1435, 379.0],
+     "size": [32, 22],
+     "slots": [
+      [1441, 379.0],
+      [1451, 379.0],
+      [1461, 379.0],
+      [1441, 370.0],
+      [1451, 370.0],
+      [1461, 370.0]
+     ],
+     "by": "车马店的警察",
+     "area": "sand_zhenxi"
+    }
+   ],
+   "out": [
+    {
+     "zone": "陶瓦镇",
+     "at": 60,
+     "y": 410.6,
+     "facing": 1,
+     "area": "sand_zhenxi"
+    }
+   ],
+   "stalls": []
+  }
+ },
  "exits": [
   {
    "at": "西边",

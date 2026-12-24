@@ -1,5 +1,5 @@
 {
- "_comment": "陶瓦镇这颗星球由哪些块拼成。写法看 docs/大地图_边走边加载.md。sand_tu_* 是垫在脚下的土；sand_lan_xi / sand_lan_dong 是出镇的两头拦路的东西，那边做好以后把这一块删掉就通了",
+ "_comment": "砂岩星球由哪些块拼成。写法看 docs/大地图_边走边加载.md。sand_tu_* 是垫在脚下的土；sand_lan_* 是两头拦路的东西，那边做好以后把这一块删掉就通了；sand_qu_* 是暗渠，自己单独一圈（ring aq），从 roads 里的路口按 ↑ 进去",
  "home": "sand_huaishu",
  "blocks": [
   {"id": "sand_huaishu", "at": [0, 0]},
@@ -11,9 +11,27 @@
   {"id": "sand_tu_zhong", "at": [0, 540]},
   {"id": "sand_tu_dong", "at": [1440, 680]},
   {"id": "sand_lan_xi", "at": [-2060, 0]},
-  {"id": "sand_lan_dong", "at": [4040, 220]}
+  {"id": "sand_lan_dong", "at": [4040, 220]},
+  {"id": "sand_qu_s1", "at": [0, 0], "ring": "aq"},
+  {"id": "sand_qu_s2", "at": [1200, 0], "ring": "aq"},
+  {"id": "sand_qu_s3", "at": [2400, 0], "ring": "aq"},
+  {"id": "sand_qu_s4", "at": [3600, 0], "ring": "aq"},
+  {"id": "sand_qu_x1", "at": [0, 560], "ring": "aq"},
+  {"id": "sand_qu_x2", "at": [1200, 560], "ring": "aq"},
+  {"id": "sand_qu_x3", "at": [2400, 560], "ring": "aq"},
+  {"id": "sand_qu_x4", "at": [3600, 560], "ring": "aq"}
  ],
  "bridges": [
-  {"a": "sand_huaishu/晒场台阶口", "b": "sand_shaichang/晒场口", "kind": "stairs"}
- ]
+  {"a": "sand_huaishu/晒场台阶口", "b": "sand_shaichang/晒场口", "kind": "stairs"},
+  {"a": "sand_qu_s1/短井口", "b": "sand_qu_x1/灯洞", "kind": "ladder"},
+  {"a": "sand_qu_s2/深井口", "b": "sand_qu_x2/旧渠井", "kind": "ladder"},
+  {"a": "sand_qu_s3/歇脚井口", "b": "sand_qu_x3/旧渠东头", "kind": "ladder"},
+  {"a": "sand_qu_s4/塌井底", "b": "sand_qu_x4/塌井坡脚", "kind": "stairs"}
+ ],
+ "rings": {"": {"wrap": false}, "aq": {"wrap": false, "home": "sand_qu_s1"}},
+ "roads": [
+  {"a": "sand_zhenxi/车马店口", "b": "sand_qu_s1/上西口"},
+  {"a": "sand_zhenxi/沟里", "b": "sand_qu_x1/下西口"}
+ ],
+ "under": ["res://data/maps/sand_qu.json"]
 }

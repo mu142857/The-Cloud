@@ -452,7 +452,7 @@ for blk, (x, y, w, h) in RECT.items():
     hs = [dict(q, at=v2(q["at"], o), enter=q["enter"] - x, doors=[v2(d, o) for d in q["doors"]], rooms=[[a - x, b - y, c - x, d - y] for a, b, c, d in q["rooms"]]) for q in mine(houses)]
     lay = [dict(name=n, speed=[1.25 if n == "front" else 1, 1], **({"fade_below": FADE[blk]} if n == "front" else {})) for n in LAYERS[blk]]
     book = dict(_comment="tools/taowa_build.py 从 ../云/docs/砂岩星球/陶瓦镇其余部分.json 生成，别手改", size=[w, h], spawn="飞船" if blk == "sand_zhenxi" else "-", wall_h=D["wall_h"], nodes=nodes,
-                paths=ps, moves=ms, open_ends=[k for k in OPEN if k in nodes], houses=hs, props=[dict(p, at=v2(p["at"], o)) for p in mine(props)],
+                paths=ps, moves=ms, open_ends=[k for k in sorted(OPEN) if k in nodes], houses=hs, props=[dict(p, at=v2(p["at"], o)) for p in mine(props)],
                 exits=[e for e in D["exits"] if e["at"] in nodes], layers=lay)
     (AREAS / blk).mkdir(parents=True, exist_ok=True)
     (AREAS / blk / "walk.json").write_text(json.dumps(book, ensure_ascii=False, indent=1))

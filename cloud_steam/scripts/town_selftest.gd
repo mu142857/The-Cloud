@@ -1,7 +1,8 @@
 extends Node
 ## 能进屋的镇子的自测（headless）：main.gd 收到 --towntest 时建这个节点跑。按键全走 player.sim，和真的按键同一条路。
 ## 分几份同时跑：--towntest=walk 每条路、每一跳两个方向，再连着走遍；roof 每个高处随便站在哪都下得来；room 进出屋、看守；hide 躲。
-## 不另外写就只管「槐树下」；加 --rest 管镇子其余的块。--towntest=seam 查块和块的接头、出镇的两头、瓜棚上的瞌叔。
+## 不另外写就只管「槐树下」；加 --rest 管镇子其余的块，--in=qu 管暗渠，--in=ji 管赶集路和集市。
+## --towntest=seam 查块和块的接头、出镇的两头、瓜棚上的瞌叔；under 查暗渠的光、暗和木盆。
 
 const ID := "sand"                   # 整颗星球是一个区域；各块里的名字前面带块名
 
@@ -9,14 +10,26 @@ var main: Node
 var p: CharacterBody2D
 var look: Node2D
 var town: Node2D
-var rest := false                    # true = 管「槐树下」以外的块
+var where := "home"                  # 这一份管哪片：home 槐树下 / rest 陶瓦镇其余的块 / qu 暗渠 / ji 赶集路和集市
+var rest := false                    # true = 不是「槐树下」
 
+func place_of(id: String) -> String:
+	if id == main.area.book.home: return "home"
+	if id.begins_with("sand_qu_"): return "qu"
+	return "ji" if id.begins_with("sand_ji_") or id == "sand_ganji" else "rest"
+
+## --slice=0/3：这一片的块按顺序切成三段，只管第一段
+var slice := Vector2i(0, 1)
+var _mine := {}
 func _in(k: int) -> bool:
-	return (main.area.book.blocks[k].id != main.area.book.home) == rest
+	return _named(main.area.book.blocks[k].id + "/")
 
 ## 名字前面的块名归不归这一份管
 func _named(n: String) -> bool:
-	return n.begins_with(main.area.book.home + "/") != rest
+	if _mine.is_empty():
+		var all: Array = main.area.book.blocks.map(func(b): return b.id).filter(func(b): return place_of(b) == where)
+		for i in all.size(): if i * slice.y / all.size() == slice.x: _mine[all[i]] = true
+	return _mine.has(n.get_slice("/", 0))
 
 func f(n: int) -> void:
 	for i in n: await get_tree().physics_frame
@@ -36,14 +49,19 @@ func run() -> void:
 	look = p.look
 	town = main.area.town
 	await f(10)
-	var only := ""
-	rest = "--rest" in OS.get_cmdline_user_args()
-	for a in OS.get_cmdline_user_args(): if a.begins_with("--towntest="): only = a.substr(11)
-	if only in ["", "walk"]: await _walk()
-	if only in ["", "roof"]: await _roof()
-	if only in ["", "room"]: await _rooms()
-	if only in ["", "hide"]: await _hide()
-	if only in ["", "seam"]: await _seams()
+	var only := PackedStringArray()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--towntest"): only = a.trim_prefix("--towntest").trim_prefix("=").split(",", false)
+		if a == "--rest": where = "rest"
+		if a.begins_with("--in="): where = a.substr(5)
+		if a.begins_with("--slice="): slice = Vector2i(int(a.substr(8).get_slice("/", 0)), int(a.get_slice("/", 1)))
+	rest = where != "home"
+	if only.is_empty() or "walk" in only: await _walk()
+	if only.is_empty() or "roof" in only: await _roof()
+	if only.is_empty() or "room" in only: await _rooms()
+	if only.is_empty() or "hide" in only: await _hide()
+	if only.is_empty() or "seam" in only: await _seams()
+	if only.is_empty() or "under" in only: await _under()
 	print("SELFTEST %s checks=%d fails=%d" % ["PASS" if main.fails == 0 else "FAIL", main.checks, main.fails])
 	get_tree().quit(0 if main.fails == 0 else 1)
 
@@ -73,15 +91,17 @@ func _walk() -> void:
 	var names: Array = g.keys()
 	ok(names.size() == main.area.nodes.size(), "有 %d 个地方没有路" % (main.area.nodes.size() - names.size()))
 	var cut := 0
-	for a in names:
+	for a in names if slice.x == 0 else []:                      # 分段的只查一遍
 		var to: Dictionary = main._reach(g, a)
 		for b in names:
 			if not to.has(b):
 				cut += 1
 				if cut < 6: print("FAIL 从 %s 到不了 %s" % [a, b])
 	ok(cut == 0, "%d 对地方走不通" % cut)
-	print("TOWN %d 个地方，任意两处之间 %d 对都查过" % [names.size(), names.size() * (names.size() - 1)])
-	await main._every_edge_test("sand", g, "%s.%s" % [ID, main.area.key(str(main.area.book.spawn))], func(from: String, _e): return _named(from.trim_prefix(ID + ".")))
+	if slice.x == 0: print("TOWN %d 个地方，任意两处之间 %d 对都查过" % [names.size(), names.size() * (names.size() - 1)])
+	var from: String = main.area.key(str(main.area.book.spawn))                 # 分段的从自己那一段开头走起，不从飞船那儿一路跑过来
+	if slice.x > 0: from = names.filter(func(n): return _named(n.trim_prefix(ID + ".")))[0].trim_prefix(ID + ".")
+	await main._every_edge_test("sand", g, "%s.%s" % [ID, from], func(from: String, _e): return _named(from.trim_prefix(ID + ".")))
 
 # ---------------------------------------------------------------- 每个高处都下得来
 ## 每条比街面高的路，每隔 24 像素站一次：点 ↓ 能落就落，落不了就往两头走下去。最后都要脚踩在比原来低的地面上
@@ -102,6 +122,11 @@ func _roof() -> void:
 			var from := p.position
 			if p.state == "ground" and p.on_path == i:
 				n += 1
+				if p.down_does() == "":            # 离岔口几步远、两条路只差一点点：落不下去，走两步就下来了（屏幕上也没有提示）
+					var near_end: float = lo if x - lo < hi - x else hi
+					ok(absf(near_end - x) < 64.0, "站在 %s→%s x=%d 按 ↓ 没反应" % [fp.a, fp.b, x])
+					x += 24.0
+					continue
 				p.sim = {"down": true}
 				await f(3)
 				p.sim = {}
@@ -134,6 +159,7 @@ func _rooms() -> void:
 			ok(h.open == 0.0 and h.walls.all(func(w): return w.visible and w.modulate.a == 1.0), "%s 没人进去，前墙应该在" % id)
 			p.place(Vector2(mid, ground - 3.0))
 			await f(20)
+			await until(func(): return not main.area.stream.busy(), 5.0)       # 人是直接挪过来的，不是走来的；不开窗口时帧跑得比真的时间快，等图读完再查
 			if h.spec.has("enter"):
 				ok(not h.inside and h.open == 0.0, "%s 只是路过门口，不该算进屋" % id)
 				ok(main.hint_text().contains(main.word("hint_enter")), "%s 门口没提示怎么进" % id)
@@ -178,6 +204,7 @@ func _rooms() -> void:
 			else: ok(false, "%s 旁边没有地方走出去" % id)
 			await f(50)
 			ok(not h.inside and h.open == 0.0 and h.walls.all(func(w): return w.visible and w.modulate.a == 1.0), "%s 出来以后前墙没恢复（%.2f）" % [id, h.open])
+	if where in ["qu", "ji"]: return
 	# 从街这头跑到那头，一扇门都不按：一栋都不许开
 	for line in [["下街西口", "下街东口"], ["上街西口", "上街东口"]]:
 		main.enter_at(line[0])
@@ -191,14 +218,15 @@ func _rooms() -> void:
 	if rest: return
 	await _sentry()
 	# 一天四段的接口：现在只有晌午有人；换到别的一段人都下场，换回来又都在
-	var n: int = main.people.cast.size()
+	var folk := func(c): return c.kind != "police" and place_of(c.spec.area) in ["home", "rest"]      # 警察一天四段都在，另外有 law_town 管
+	var n: int = main.people.cast.filter(folk).size()
 	main.set_part("morning")
 	await f(3)
-	ok(n == 19 and main.residents.is_empty() and main.patrols.is_empty(), "晌午镇上该有 19 个（连牛）（现在 %d），早上该没人" % n)
+	ok(n == 19 and main.people.cast.filter(folk).is_empty(), "晌午镇上该有 19 个（连牛）（现在 %d），早上该没人" % n)
 	main.set_part("noon")
 	await f(3)
 	var here := func(c): return c.spec.area == "sand_huaishu"
-	ok(main.people.cast.size() == n and main.people.cast.filter(here).size() == 13 and main.people.cast.filter(here).all(func(c): return c.node != null), "换回晌午，人没回来")
+	ok(main.people.cast.filter(folk).size() == n and main.people.cast.filter(here).size() == 13 and main.people.cast.filter(here).all(func(c): return c.node != null), "换回晌午，人没回来")
 
 ## 大个：街上走来走去、站在门口都看不见；进了屋才看得见；跑出门就不追
 func _sentry() -> void:
@@ -404,7 +432,14 @@ func _seams() -> void:
 		var gap := absf(p.position.x - side)
 		ok(p.state == "ground" and gap < 24.0, "出镇的 %s 停在离挡路的东西 %d 像素的地方" % [e[0], gap])
 		var top := int(p.position.y - 100.0 - b.rect.position.y)
-		for y in range(top + 20, top + 96, 8): ok(im.get_pixel(side - int(b.rect.position.x), y).a > 0.5, "%s 挡路的东西在高 %d 处是空的" % [e[0], top + 100 - y])
+		# 塌下来的土、草垛都是斜着往上收的：从脚边到头顶上面，每一层往里 45 像素之内都得有东西
+		for y in range(top + 20, top + 96, 8):
+			var x: int = side - int(b.rect.position.x)
+			var deep := 0
+			while deep < 45 and im.get_pixel(x, y).a <= 0.5:
+				x += -1 if e[1] == "left" else 1
+				deep += 1
+			ok(deep < 45, "%s 挡路的东西在高 %d 处是空的" % [e[0], top + 100 - y])
 	await _dozer()
 	print("TOWN 八个接头来回都跑过；两头走到头停得住")
 
@@ -439,3 +474,105 @@ func _dozer() -> void:
 	p.place(a.v(a.nodes[T + "瓜地口"]) + Vector2(0, -2))
 	ok(await until(func(): return g.state == g.CALM and absf(g.position.x - g.home.x) < 2.0, 12.0), "她下去以后瞌叔没回去睡")
 	ok(worst < 4.0, "瞌叔追人追到半空去了（%d）" % worst)
+
+# ---------------------------------------------------------------- 暗渠：光、暗、木盆
+func _under() -> void:
+	var a: Node2D = main.area
+	var u: Node2D = a.unders[0]
+	var pos := func(n: String) -> Vector2: return a.v(a.nodes[a.key(n)])
+	# 底下是暗的，地面上不暗；梯子、出口、门口、岔口比旁边亮
+	ok(u.dark_at(pos.call("sand_qu_s1/上西口") - Vector2(0, 20)) == 0.0, "地面上也暗了")
+	ok(u.dark_at(pos.call("sand_qu_x1/渠尾") - Vector2(0, 40)) > 0.4, "水边不暗")
+	for n in ["sand_qu_x1/下西口", "sand_qu_x1/短井脚", "sand_qu_x1/窖水路口", "sand_qu_x2/深井脚", "sand_qu_x3/歇脚井脚", "sand_qu_x3/岔渠", "sand_qu_x3/岔渠底", "sand_qu_x4/塌井坡脚", "sand_qu_x2/淘家门口"]:
+		ok(u.dark_at(pos.call(n) - Vector2(0, 20)) < 0.36, "%s 太暗，看不清（%.2f）" % [n, u.dark_at(pos.call(n) - Vector2(0, 20))])
+	for l in a.ladders:
+		if where_is(l.a) != "qu" or l.house != "": continue
+		var y: float = l.top.y + 20.0
+		while y < l.bottom.y:
+			ok(u.dark_at(Vector2(l.top.x, y)) < 0.36, "梯子 %s 在高 %d 太暗" % [l.a, y])
+			y += 24.0
+	# 井口的光：晌午在正下面，早上往右、下午往左，傍晚没有；走进去人变亮
+	var foot: Vector2 = pos.call("sand_qu_x1/短井脚")
+	p.place(foot + Vector2(-140, -2))
+	main.snap_cam()
+	await f(4)
+	for t in [["morning", 34.0], ["noon", 0.0], ["afternoon", -34.0]]:
+		main.set_part(t[0])
+		await f(2)
+		await get_tree().process_frame
+		ok(u.light_at(foot + Vector2(t[1], -14)) > 0.3, "%s 短井底下没有光" % t[0])
+		if t[1] != 0.0: ok(u.light_at(foot + Vector2(-t[1], -14)) == 0.0, "%s 的光没斜" % t[0])
+	main.set_part("evening")
+	await f(2)
+	await get_tree().process_frame
+	ok(u.light_at(foot + Vector2(0, -14)) == 0.0 and u.light_at(u.at + Vector2(2150, 780)) > 0.5, "傍晚应该只剩灯")
+	main.set_part("noon")
+	p.place(foot + Vector2(-140, -2))
+	main.snap_cam()
+	await f(60)
+	var dim: float = look.modulate.r
+	p.place(foot + Vector2(-24, -2))
+	await f(60)
+	ok(look.modulate.r > dim + 0.1, "走进光里人没变亮（%.2f → %.2f）" % [dim, look.modulate.r])
+	# 变身以后跟着旁边一起暗，不然一眼就认出来
+	p.place(foot + Vector2(-140, -2))
+	await f(40)
+	if await _once("暗处"):
+		await f(40)
+		ok(absf(look.modulate.r - (1.0 - u.dark_at(p.position - Vector2(0, 14)))) < 0.08, "暗处变了身还亮着（%.2f）" % look.modulate.r)
+		await _leave()
+	# 每只盆：坐上去不管，一路漂到渠尾自己下来，一路图都在、盆和人不跳
+	var st: Node2D = a.stream
+	for b in u.boats.duplicate():
+		p.sim = {}
+		var y: float = u.at.y + u._y(u.spec.tub.path, b.home)
+		p.place(Vector2(u.at.x + b.home + 10, a.floor_y(u.at.x + b.home + 10, y - 8.0, 20.0) - 2.0))
+		main.snap_cam()
+		await f(30)
+		ok(main.hint_text().contains(main.word("hint_tub")), "盆边没提示怎么坐")
+		p.sim = {"up": true}
+		await f(2)
+		p.sim = {}
+		await f(40)
+		ok(u.riding() and main.hint_text() == main.word("hint_tub_off") or main.hint_text().contains(main.word("hint_tub_off")), "x=%d 的盆坐不上去" % b.home)
+		st.stats.late = 0
+		var last := p.position
+		var jumpy := 0
+		for i in 60 * 40:
+			await f(1)
+			if st.busy(): OS.delay_msec(4)
+			if not u.riding(): break
+			if (p.position - last).length() > 9.0: jumpy += 1
+			last = p.position
+		await f(50)
+		ok(not u.riding() and p.state == "ground" and absf(p.position.x - u.at.x - 560.0) < 60.0, "从 x=%d 漂下来停在 %s" % [b.home, p.position - u.at])
+		ok(jumpy == 0 and st.stats.late == 0, "从 x=%d 漂下来跳了 %d 下，图晚了 %d 次" % [b.home, jumpy, st.stats.late])
+		await f(200)
+	# 半路随时下得来：跳、↓ 都行，下来站在水边的路上
+	var n := 0
+	for k in 14:
+		var b: Dictionary = u.boats[0]
+		p.sim = {}
+		b.free = false
+		b.x = b.home
+		b.v = 0.0
+		p.place(Vector2(u.at.x + b.home, a.floor_y(u.at.x + b.home, u.at.y + 760.0, 20.0) - 2.0))
+		main.snap_cam()
+		await f(16)
+		p.sim = {"up": true}
+		await f(2)
+		p.sim = {}
+		await f(30)
+		b.x = b.home - 40.0 - k * 290.0
+		await f(20)
+		p.sim = {"jump" if k % 2 == 0 else "down": true}
+		await f(2)
+		p.sim = {}
+		await f(50)
+		var good: bool = not u.riding() and p.state == "ground" and absf(p.feet().y - u.at.y - u._y(u.spec.tub.path, p.position.x - u.at.x)) < 24.0
+		ok(good, "漂到 x=%d 下不来，人在 %s %s" % [b.home - 40 - k * 290, p.position - u.at, p.state])
+		if good: n += 1
+	print("TOWN 暗渠：光和暗对；四只盆都漂得到头；半路 %d 处都下得来" % n)
+
+func where_is(n: String) -> String:
+	return place_of(n.get_slice("/", 0))

@@ -4,6 +4,16 @@ HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE); sys.do
 from 镇子 import *
 import 镇子 as Z, 导出槐树下 as HS
 r1=lambda p:[round(p[0],1),round(p[1],1)]
+def police():                                      # 世界坐标一份；for_world_json 是换成块内坐标的，能直接抄进 world.json
+    import copy; B='sand_zhenxi'; P=copy.deepcopy(POLICE2); L=copy.deepcopy({k:POLICE2[k] for k in('officers','tables','out','stalls')}); sh=lambda y: round(y-460,1)
+    for o in P['officers']: [q.update(block=B) for q in o['posts']]
+    for t in P['tables']+P['out']+P['flags']: t['block']=B
+    for o in L['officers']:
+        for q in o['posts']: q['area']=B; q['y']=sh(q['y']); q.pop('note')
+    for t in L['tables']: t['area']=B; t['at'][1]=sh(t['at'][1]); t['slots']=[[x,sh(y)] for x,y in t['slots']]
+    for t in L['out']: t['area']=B; t['y']=sh(t['y'])
+    return dict(P,for_world_json=L)
+
 def where(pts):                                    # 这几个点归哪一块；块边放宽 12，晒场那条线优先归晒场
     ok=[i for i,_,(x,y,w,h),_ in BLOCKS if all(x-12<=p[0]<=x+w+12 and y-12<=p[1]<=y+h+12 for p in pts)]; return ok
 def blocks(ps):
@@ -39,7 +49,7 @@ def build():
       "blocks 按 cloud_steam/docs/大地图_边走边加载.md 切：at 是相对「槐树下」左上角的位置，每块都不超过 2048×1080；paths / props / people / rooms 写明归哪一块，块里的坐标 = 世界坐标减 rect 的左上角。跨块的路都在块边 12 像素以内断开，左右能自动接；上下那一处写在 bridges。",
       "falls：敞着的崖边（也写在 open_ends 里），走出去落到「槐树下」的那个地方，不立墙。",
       "jumps 里 cross=true 的是两条线打叉的地方，高差只有四五像素：平时一直沿着脚下那条走，跳一下换到上面，按 ↓ 换到下面。",
-      "to_draw：等美术补的地方，现在用色块盖着；不能变，也拿不走。",
+      "to_draw：等美术补的地方，现在用色块盖着；不能变，也拿不走。空的就是都补好了。",
       "joins：八个接头，名字和 槐树下.json 里的点一样，坐标也一样。接上以后，槐树下 exits 里那八处的墙拆掉。",
       "exits：通往别的大区。side = 左 / 右 是走到头出去；往里 是站在那儿按 ↑。那边没做好以前先立墙，往里的先不给提示。",
       "凉了的窑：从窑口按 ↑ 进，里面一路上坡，另一头从 door2 出来。它和外面的坡是同一条地面，进去以后只是窑身淡掉。通风井只有在窑里才有。",
@@ -52,7 +62,7 @@ def build():
      "falls":[dict(a=a,b='sand_huaishu/'+b) for a,b in FALLS2],"to_draw":[dict(id=d['id'],block='sand_shaichang',**{'from':r1(NODES2[d['from_']]),'to':r1(NODES2[d['to']])},note=d['note']) for d in FIX2],
      "props":[dict(id=p['id'],kind=p['kind'],left=round(p['x']-p['w']/2,1),top=round(p['y']-p['h'],1),inside=p['at'] in ROOM,mimic=True,fade_with=front2(p['x'],p['w'],p['at']),x=p['x'],foot=round(p['y'],1),w=p['w'],h=p['h'],at=p['at'],carry=p['move'],front_of=front2(p['x'],p['w'],p['at']),**({'cargo':CARGO_TO[p['id']]} if p['id'] in CARGO_TO else {})) for p in PROPS2],
      "people":[dict(name=n,inside=w in ROOM,fade_with=front2(x,20,w),sprite=s,pose=a,x=x,foot=round(y,1),facing=f,at=w,doing=t,front_of=front2(x,20,w)) for n,s,a,x,y,f,w,t in NOON2],
-     "guards":GUARDS2,"exits":[dict(at=a,to=b,road=r,side=s,open=False) for a,b,r,s in EXITS2]}
+     "guards":GUARDS2,"police":police(),"exits":[dict(at=a,to=b,road=r,side=s,open=False) for a,b,r,s in EXITS2]}
 H_=Z.H; CARGO_TO={'装车台的瓦垛':'戏坑 后台','装车台的罐一':'盐湖 盐砖屋','装车台的罐二':'盐湖 盐砖屋','装车台的罐三':'盐湖 盐砖屋','装车台的盐袋':'大石头 奶酪窖','装车台的面袋':'陶瓦镇 面铺'}
 def test(D):
     bad=[]; h=json.load(open(HERE+'/槐树下.json')); O=lambda p:[round(p[0]+BX,1),round(p[1]+BY,1)]

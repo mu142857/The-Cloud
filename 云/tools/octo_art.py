@@ -19,14 +19,14 @@
   换走法：python3 tools/octo_art.py --gait b（起步、停下、上下坡一起重画，帧号和帧的大小不变，代码不用改）。
 
 爬梯子（climb）：脚底锚点放在梯子中线上，每帧往上 7.2 像素；往下爬把 6 帧倒着放；停住放 climb_hang。
-被警察拎着（held_up / held / held_walk / held_down）：每帧有 grip = 头顶被捏住的点，和警察 json 的 grip 重合就对上了。
+被警察攥着头顶拖走（held_up / held / held_walk / held_down）：每帧有 grip = 头顶被攥住的点，和警察 json 的 grip 重合就对上了。
 
 帧号（一行横排，96×80，脚底 (48, 60)，朝右，100ms 一帧）见 octo.json；0~19 和第一版的意思一样。
 第一版是 72×60，坡下面那条触手会伸出画框，所以加大了。
 
 用法：python3 tools/octo_art.py [--gait a|b|c]
       python3 tools/octo_art.py --preview-climb 名字      叠在风梯的真梯子上，存 _preview/名字.gif
-      python3 tools/octo_art.py --preview-held 名字       和警察（empire_xun_nan）叠着：捏住、提着走、放下
+      python3 tools/octo_art.py --preview-held 名字       和警察（empire_xun_nan）叠着：攥住、拖着走、放下
       python3 tools/octo_art.py [--gait a|b|c] --preview 名字 走位目录
           不重画图；拿 scripts/hide_test.gd 的 --trace=走位目录 记下的真实走位，叠在红土峡谷上，存 _preview/名字.gif
 """
@@ -689,73 +689,72 @@ def frame_climb(f, breathe=0.0):
                 hr=9.0, look=0, ground=False, front_r=3.4, r1=1.3, suck=False, behind=over).a
 
 
-# --------------------------------------------------------------------- 被警察拎着（empire_xun_nan 的 grab / hold / carry / drop）
-# 手离地多高，照警察 json 里的 grip 抄的：一帧对一帧，触手尖才会一直贴着地
-HAND_UP, HAND_HOLD, HAND_CARRY, HAND_DOWN = (43, 48, 52), (52,) * 4 + (51,) * 4, (51, 52, 52, 51) * 2, 46
-LIMP = [(0, -7, -20), (0, -3, -9), (0, 3.5, 11), (0, 7.5, 21), (1, -6.5, -14.5), (1, -2.5, -4), (1, 2, 6), (1, 6.5, 16)]     # (近排?, 根, 尖)
+# --------------------------------------------------------------------- 被警察攥着头顶拖走（empire_* 的 grab / hold / carry / drop）
+# 手离地多高，照警察 json 里的 grip 抄的：一帧对一帧，触手才会一直贴着地。手比章鱼矮，所以它是塌着的
+HAND_UP, HAND_HOLD, HAND_CARRY, HAND_DOWN = (32, 35, 38), (38,) * 4 + (37,) * 4, (37, 38, 38, 37) * 2, 32
+LIMP = [(0, -7, -25), (0, -3, -11), (0, 3.5, 13), (0, 7.5, 27), (1, -6.5, -18), (1, -2.5, -5), (1, 2, 8), (1, 6.5, 20)]     # (近排?, 根, 尖)
 
 
-def held(grip, tips, swing=0.0, lag=0.0, stretch=1.0, lid=1, pinch=.75, knees=None, bend=.42):
-    """捏着头顶挂着。grip = 捏住的点；swing / lag = 身子、头各往后荡多少（弧度）；tips = 八条触手的尖落在地上哪儿"""
+def held(grip, tips, swing=-.3, lag=-.2, stretch=1.0, lid=1, pinch=.75, knees=None, bend=.42):
+    """攥着头顶，下面全塌着。grip = 攥住的点；swing / lag = 大脑袋、头各歪多少（弧度，负 = 往前）；tips = 八条触手的尖落在地上哪儿"""
     gx, gh = grip
-    ry, rx = 14.2 * stretch, 12.0 / stretch ** .5
+    ry, rx = 13.0 * stretch, 13.0 / stretch ** .5
     bag = np.array([gx - math.sin(swing) * (ry - 1.5), gh - math.cos(swing) * (ry - 1.5)])
-    head = bag + np.array([-math.sin(lag) * 12.0 + 1.2, -math.cos(lag) * 12.0]) * stretch
+    head = bag + np.array([-math.sin(lag) * 11.0 + 1.2, -math.cos(lag) * 11.0]) * stretch
     back, front = [], []
     for k, ((near, rx0, _), tx) in enumerate(zip(LIMP, tips)):
-        root = np.array([head[0] + rx0, head[1] - 7.8 + .085 * rx0 * rx0])      # 外边的长得高、中间的低，接头那儿是弧的
+        root = np.array([head[0] + rx0, max(4.0, head[1] - 7.8 + .085 * rx0 * rx0)])      # 外边的长得高、中间的低，接头那儿是弧的
         way = 1 if tx >= root[0] else -1                   # 拖着走时膝盖留在身子底下，后半截平躺在地上往后
         far = abs(tx - root[0])
         knee = root[0] + (tx - root[0]) * (bend if near else bend + .08) + (knees[k] if knees else 0)
         bow = (1.6, -1.2, 1.0, -1.6)[k % 4]                                   # 软的，每条往不同的边弯一点
-        a = [tuple(root), (root[0] + (knee - root[0]) * .3 + bow, root[1] * .55), (knee, 3.0 + .7 * (k % 2)), (tx - way * min(4, far * .3), .7), (tx, 1.3 + .35 * (k % 3))]
+        a = [tuple(root), (root[0] + (knee - root[0]) * .3 + bow, root[1] * .55), (knee, 2.6 + .7 * (k % 2)), (tx - way * min(4, far * .3), .7), (tx, 1.3 + .35 * (k % 3))]
         (front if near else back).append(a)
     c = pose(back, front, tuple(head), tuple(bag - head), rx, ry, swing, hr=9.4, lid=lid, look=0, front_r=2.9, r1=.9, suck=False, turn=0.0, pinch=pinch, calm=FY - head[1] + 10)
     top = c.at(grip)
-    for dx, n in ((-2, 6), (2, 5)):                # 捏出来的两道褶：从手底下往下散开
-        for j in range(n):
-            x, y = int(round(top[0] + dx * (.6 + j * .22) - math.sin(swing) * j)), int(round(top[1] + 3 + j))
-            lv = _LV.get(tuple(int(v) for v in c.a[y, x, :3]))
+    for dx, n in ((-2, 5), (2, 6)):                # 攥出来的两道褶：从拳头底下顺着身子散开
+        for q in range(n):
+            u, v = dx * (.6 + q * .22), 3 + q
+            x, y = int(round(top[0] + u * math.cos(swing) - v * math.sin(swing))), int(round(top[1] + u * math.sin(swing) + v * math.cos(swing)))
+            lv = _LV.get(tuple(int(t) for t in c.a[y, x, :3]))
             if c.a[y, x, 3] and lv:
                 c.a[y, x, :3] = RAMP[lv - 1]
     c.grip = [int(round(FX + gx)), int(FY - gh)]
     return c
 
 
+GRIP_X = (-14, -10, -7, -5, -8)                    # 攥住的点在章鱼脚底锚点的前后：捏住三格、拖着、放下
+
+
 def held_up(i):
-    """捏住 → 提直。手在往回收，所以身子往后走，触手还赖在前面的地上"""
-    if i == 0:                                     # 还坐着，头顶先被揪起来一点
-        back, front = rest_arms(0)
-        c = pose(back, front, (1.5, 16.4), (-5.0, 13.4), 13.0, 14.4, -.26, lid=3, pinch=.45, suck=False)
-        c.grip = [FX - 8, FY - HAND_UP[0]]
-        return c
-    slack = (9, 5)[i - 1]
-    return held(((-6, -2)[i - 1], HAND_UP[i]), [t * (1.35, 1.12)[i - 1] + slack for _, _, t in LIMP], (-.20, -.08)[i - 1], (-.30, -.16)[i - 1], (1.0, 1.10)[i - 1], pinch=(.65, .85)[i - 1])
+    """一攥住就软了（像被捏住后颈的小猫），再被拽到怀里。手在往回收，触手还赖在前面的地上"""
+    return held((GRIP_X[i], HAND_UP[i]), [t * (1.0, .95, .95)[i] + (0, 7, 8)[i] for _, _, t in LIMP], (-.86, -.62, -.42)[i], (-.30, -.30, -.26)[i], (1.02, .98, 1.02)[i],
+                lid=(3, 1, 1)[i], pinch=(.35, .6, .8)[i])
 
 
 def frame_held(i):
-    """提着站，8 帧一圈，和警察的 hold 一格对一格。身子轻轻荡，头晚一点，触手尖再晚一点"""
+    """攥着站，8 帧一圈，和警察的 hold 一格对一格。身子轻轻荡，头晚一点，触手尖再晚一点"""
     ph = i / 8 * math.tau
     w = lambda late: math.sin(ph - late)
-    return held((0, HAND_HOLD[i]), [t + 1.3 * w(1.7 + .35 * k) for k, (_, _, t) in enumerate(LIMP)], .035 * w(0), .07 * w(.8), 1.0,
+    return held((GRIP_X[3], HAND_HOLD[i]), [t + 1.3 * w(1.7 + .35 * k) for k, (_, _, t) in enumerate(LIMP)], -.30 + .035 * w(0), -.20 + .07 * w(.8), 1.0,
                 knees=[1.2 * w(1.2 + .3 * k) for k in range(8)])
 
 
 def frame_held_walk(i):
-    """提着走，8 帧两步，和 carry 一格对一格。触手全拖在后面：尖先赖在地上不动，绷住了再被一下拽上来"""
+    """拖着走，8 帧两步，和 carry 一格对一格。触手全拖在警察脚后头：尖先赖在地上不动，绷住了再被一下拽上来"""
     ph = i / 8 * math.tau
     w = lambda late: math.sin(2 * ph - late)
     tips = []
     for k, (near, root, t) in enumerate(LIMP):
         q = (i / 8 + k * .375) % 1
         slide = lerp([5.0], [-6.5], q / .62)[0] if q < .62 else lerp([-6.5], [5.0], smooth((q - .62) / .38))[0]
-        tips.append(-17.5 + t * .62 + slide)
-    return held((0, HAND_CARRY[i]), tips, .09 + .035 * w(1.6), .16 + .06 * w(2.5), 1.0, knees=[1.6 * w(3.2 + .4 * k) for k in range(8)], bend=.22)
+        tips.append(-19 + t * .72 + slide)
+    return held((GRIP_X[3], HAND_CARRY[i]), tips, -.27 + .06 * w(1.6), -.13 + .11 * w(2.5), 1.0 + .025 * w(.6), knees=[1.6 * w(3.2 + .4 * k) for k in range(8)], bend=.22)
 
 
 def frame_held_down():
-    """放下的第一格，手还捏着、降到 46：身子坐到地上，触手摊开。下一格接 jump_land"""
-    return held((0, HAND_DOWN), [t * 1.25 for _, _, t in LIMP], 0, 0, .93, pinch=.6)
+    """放下的第一格，拳头还攥着、降到 32：身子坐到地上，触手摊开。下一格接 jump_land"""
+    return held((GRIP_X[4], HAND_DOWN), [t * 1.1 for _, _, t in LIMP], -.45, -.10, .88, pinch=.6)
 
 
 # ===================================================================== 整张图
@@ -799,10 +798,10 @@ def build(gait):
     add("climb", [frame_climb(i) for i in range(N_RUN)], True, "往上爬，每帧 7.2 像素；往下爬倒着放。脚底锚点在梯子中线上")
     add("climb_hang", [frame_climb(0, b) for b in (0, .7, 1, .5)], True, "挂着不动，每帧放两拍（200ms）")
     for name, cs, loop, note in [
-            ("held_up", [held_up(i) for i in range(3)], False, "被捏住 → 提直，对警察 grab 的第 3~5 格。放完接 held / held_walk"),
-            ("held", [frame_held(i) for i in range(8)], True, "提着站，和警察 hold 的 8 格一格对一格"),
-            ("held_walk", [frame_held_walk(i) for i in range(8)], True, "提着走，每帧往前 2.6 像素，和警察 carry 一格对一格"),
-            ("held_down", [frame_held_down()], False, "对警察 drop 的第 1 格（手还捏着），下一格接 jump_land")]:
+            ("held_up", [held_up(i) for i in range(3)], False, "被攥住头顶 → 软掉 → 拽到怀里，对警察 grab 的第 3~5 格。放完接 held / held_walk"),
+            ("held", [frame_held(i) for i in range(8)], True, "攥着站，和警察 hold 的 8 格一格对一格"),
+            ("held_walk", [frame_held_walk(i) for i in range(8)], True, "拖着走，每帧往前 2.6 像素，和警察 carry 一格对一格"),
+            ("held_down", [frame_held_down()], False, "对警察 drop / putdown 的第 1 格（手还捏着），下一格接 jump_land")]:
         add(name, [c.a for c in cs], loop, note)
         anims[name]["grip"] = [c.grip for c in cs]
     return [soften_rim(tidy(f)) for f in frames], anims
@@ -891,7 +890,7 @@ def preview_climb(name, cx=1500, low=606, high=520):
 
 
 def preview_held(name):
-    """警察捏住 → 提起来 → 站着提 → 提着走 → 放下，两个人的 grip 重合。警察的图只读"""
+    """警察攥住 → 拽到怀里 → 站着 → 拖着走 → 放下，两个人的 grip 重合。警察的图只读"""
     d = os.path.join(HERE, "..", "art", "characters", "empire_xun_nan")
     P = json.load(open(os.path.join(d, "empire_xun_nan.json")))
     ps = Image.open(os.path.join(d, "empire_xun_nan.png")).convert("RGBA")

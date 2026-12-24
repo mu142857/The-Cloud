@@ -3,6 +3,7 @@
 有些显卡一张贴图最宽只认 4096；章鱼怪一行 144 帧有 13824 宽。只挪格子，不改像素：排完逐帧和原图比，差一个像素就报错。
 json 原样拷，多写一项 cols（一行几格）。第 k 帧在第 k // cols 行、第 k % cols 列，帧号不变。
 
+顺带把偷东西用的图拷进来：art/items 的小图标、art/steal 里同名的大图、每个摊主一个文件夹的半身像。
 拷哪些：章鱼怪 → art/octo；data/world.json 的 patrols / residents 里 who 写到的人、所有 sand_* → art/patrol/<名字>。
 巡逻的人 json 里要有 eyes（格式见 scripts/patrol_look.gd）。"""
 import json
@@ -38,7 +39,9 @@ def pack(name, out):
         book["tops"] = [(c.getbbox() or (0, 0))[1] for c in old]        # 每帧头顶在第几行，头上的记号放这上面
         if len(book.get("eyes", [])) != n:
             sys.exit(f"{name}.json 的 eyes 要每帧一条（{n} 条），现在有 {len(book.get('eyes', []))} 条")
-        extra_anims(book["anims"], book["eyes"], book.setdefault("look", [0] * n))
+        book.setdefault("look", [0] * n)
+        if not name.startswith("empire_"):                              # 警察的动作名自己就全，不用接
+            extra_anims(book["anims"], book["eyes"], book["look"])
     out.mkdir(parents=True, exist_ok=True)
     sheet.save(out / f"{name}.png")
     (out / f"{name}.json").write_text(json.dumps(book, ensure_ascii=False, indent=1))
@@ -72,8 +75,22 @@ pack("octo", ROOT / "art/octo")
 world = json.loads((ROOT / "data/world.json").read_text())
 folk = {p["who"] for planet in world["planets"].values() for p in planet.get("patrols", []) + planet.get("residents", [])}
 folk |= {j.parent.name for j in SRC.glob("sand_*/sand_*.json") if j.stem == j.parent.name}
+folk |= {j.parent.name for j in SRC.glob("empire_*/empire_*.json") if j.stem == j.parent.name and json.loads(j.read_text()).get("anims", {}).keys() & {"notice", "wave"}}
 for who in sorted(folk):
     if not (SRC / who / f"{who}.json").exists() and (ROOT / "art/patrol" / who / f"{who}.json").exists():
         print(f"{who}: 还没有正式图，先用 tools/taowa_build.py 出的色块")
         continue
     pack(who, ROOT / "art/patrol" / who)
+    if (SRC / who / "props.json").exists():                             # 他坐的凳子、桌子，单独的图
+        for f in ["props.json", *(k + ".png" for k in json.loads((SRC / who / "props.json").read_text()) if k[0] != "_")]:
+            (ROOT / "art/patrol" / who / f).write_bytes((SRC / who / f).read_bytes())
+
+ART = ROOT.parent / "云" / "art"
+want = [p for p in sorted((ART / "items").glob("*.png"))]
+want += [ART / "steal" / f"item_{p.stem}.png" for p in want]
+want += sorted((ART / "steal").glob("*/portrait_*.png"))
+for p in want:
+    to = ROOT / "art" / p.relative_to(ART)
+    to.parent.mkdir(parents=True, exist_ok=True)
+    to.write_bytes(p.read_bytes())
+print(f"偷东西用的图：{len(want)} 张")

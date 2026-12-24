@@ -39,12 +39,13 @@ var prompt := Label.new()
 var hint := Label.new()              # 左下角的键位提示，见 hint_text()
 var look_name := ""
 var people: Node                     # 谁在场，people.gd
+var eco: RefCounted                  # 包和买卖，economy.gd。整个游戏就这一份，law.gd 建
 var patrols: Array[Node2D] = []      # 现在在场的巡逻的人
 var patrol_on := true
 var residents: Array[Node2D] = []    # 现在在场的居民，不抓人
 var clock := 0.0                     # 开始玩了多少秒
 var memory := {"props": {}, "patched": {}}      # 要一直记得的事：哪件小物件被拿走、挪到哪了，哪栋的屋顶补好了（town.gd 写）。以后存档存这个
-var part := "noon"                   # 一天四段：morning / noon / afternoon / evening。现在只做了晌午，见 set_part()
+var part := "noon"                   # 一天四段：morning / noon / afternoon / evening。陶瓦镇只做了晌午，集市四段都有；换一段叫 set_part()
 var fade := ColorRect.new()
 var busy := false
 var lang := 0
@@ -264,6 +265,8 @@ func _wear(n: String) -> void:
 ## 现在只有晌午有人；以后「进屋再出来，时间往前走一段」调这里就行，光和影子也从这里换。
 func set_part(p: String) -> void:
 	part = p
+	if area.town: area.town.set_part()
+	for c in area.crowds: c.reset()
 	people.reset()
 
 ## 启动参数 --who=rest:sand_dozer,pace:sand_pacer 临时换长相，不用改 world.json
@@ -300,7 +303,7 @@ func go(door: Dictionary) -> void:
 
 # ---------------------------------------------------------------- 镜头
 func _cam_target() -> Vector2:
-	return _cam_at(player.position)
+	return _cam_at(player.position + people.law.cam_off)          # 走到摊前时往摊主那边挪一点
 
 func _cam_at(p: Vector2) -> Vector2:
 	var box: Rect2 = area.cam_box(p.x)
@@ -396,7 +399,9 @@ func _physics_process(dt: float) -> void:
 		if into != "" and (player.tapped("up") and area.ladder_at(player.position, -1).is_empty() or player.tapped("interact")):
 			area.town.enter(into)
 			player.wait_key = "up"
-		elif out != "" and player.tapped("down") and area.ladder_at(player.position, 1).is_empty(): area.town.leave(out)
+		elif out != "" and player.tapped("down") and area.ladder_at(player.position, 1).is_empty():
+			area.town.leave(out)
+			player.wait_key = "down"          # 桥洞里的屋子门口是木廊：这一下只管出门，不接着落下去
 	area.town.tick(dt, player)
 
 func _process(dt: float) -> void:
@@ -451,6 +456,8 @@ func hint_text() -> String:
 	if area.town and not player.locked and down == "" and area.town.way_out(player.feet()) != "": out.append(word("hint_leave"))
 	var way := gate_now()
 	if not way.is_empty(): out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
+	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
+	out.append_array(people.law.hints())                            # 摊前、查人的桌边
 	return "   ".join(out)
 
 func _update_prompt() -> void:
@@ -579,6 +586,7 @@ func _graph(planet: String) -> Dictionary:
 			var p: Dictionary = b.paths[i]
 			for ends in [[p.a, p.b], [p.b, p.a]]:
 				_edge(g, id + "." + str(ends[0]), {"to": id + "." + str(ends[1]), "path": p})
+		for w in b.get("gates", []): _edge(g, id + "." + str(w.at), {"to": id + "." + str(w.to), "gate": w})
 		for m in b.get("moves", []):
 			_edge(g, id + "." + str(m.a), {"to": id + "." + str(m.b), "move": m})
 		for d in doors_of(id):
@@ -697,6 +705,17 @@ func _travel(e: Dictionary) -> bool:
 		return area.id == e.goal and player.state != "air"
 	var to: Vector2 = area.v(area.nodes[e.to.get_slice(".", 1)])
 	if e.has("move"): return await _travel_move(e.move)
+	if e.has("gate"):                                # 两圈之间的路口：按它提示的键，等淡出淡入完
+		var way := gate_now()
+		if way.is_empty() or way.gate.at != e.gate.at: return false
+		player.sim = {way.key: true}
+		await _frames(2)
+		player.sim = {}
+		for i in 200:
+			await get_tree().physics_frame
+			if not busy: break
+		await _frames(12)
+		return player.state == "ground" and player.position.distance_to(to) <= 9.0
 	if e.path.kind in ["ladder", "lift"]:
 		var key := "up" if to.y < player.position.y else "down"
 		player.sim = {key: true}

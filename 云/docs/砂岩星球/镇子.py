@@ -169,7 +169,7 @@ WAYS2=[_way('街','walk','西边','飞船','车马店口','桥西头'),_way('街
 MID2={('桥西头','桥东头'):[(1500,856),(1940,856)],('上街东口','窑口'):[(3560,UP)],('晒场口','坡顶'):[(3950,TOP),(4080,TOP+16),(4330,560)],('坑西沿','坑东沿'):[(5076,858),(5718,858)],
  ('旧土洞口','老窑井脚'):[(x,under(x)) for x in(3400,3500,3840)],('老窑井脚','旧土洞东'):[(4060,1070),(4400,1086)],('旧土洞东','坑里洞口'):[(5236,1092)],('沟东脚','水洞口'):[(1846,1012),(1960,976)]}
 FALLS2=[('晒场左','驼叔家门口')]                 # 敞着的崖边：走出去就落到槐树下的这个地方
-FIX2=[dict(id='晒场台阶上半截',from_='晒场台阶口',to='晒场口',note='槐树下的正式崖面图里没画这一截踏步，那里是个小拱门。先用色块台阶盖着，等美术补')]
+FIX2=[]      # 等美术补的地方。晒场台阶上半截已经画进槐树下的 cliff 了
 OPEN2=['晒场左','装车台左','装车台右','台子左','通铺脊东','窑棚顶左','窑棚顶右','窑背脚','窑背顶','烟囱脚左','烟囱脚右','瓜棚左','通铺脊左']
 JOINS=['下街西口','下街东口','上街西口','上街东口','晒场台阶口','通铺脊右','水洞口','旧土洞口']
 EXITS2=[('西边','盐湖','白脚印路','左'),('东边','集市','赶集路','右'),('车马店口','暗渠','渠上路','往里'),('沟里','暗渠','水路','往里'),('瓜地口','大石头','羊道','往里')]
@@ -186,8 +186,16 @@ PROPS2=[P_('装车台的瓦垛','tiles',735,DOCK,50,40,'dock',True),P_('装车�
  P_('老窑的水罐','jar',4084,under(4084),22,30,'under'),P_('牛的草料筐','basket',4116,under(4116),26,26,'under'),P_('旧坯架','rack',4400,under(4400),44,36,'under'),P_('扔在洞里的泥桶','basket',4640,under(4640),20,20,'under'),
  P_('坯棚的架子','rack',3650,TOP,52,40,'peng'),P_('坯棚的筐','basket',3700,TOP,20,20,'peng'),P_('窑里没搬完的瓦一','tiles',3930,g(3930),28,24,'yao',True),P_('窑里没搬完的瓦二','tiles',4120,g(4120),28,24,'yao',True),P_('窑里没搬完的罐','jar',4270,g(4270),20,24,'yao',True),
  P_('通铺的木箱','box',3452,g(3452),30,22,'pu'),P_('通铺的脏衣筐','basket',3552,g(3552),22,24,'pu',True),P_('车马店的料桶','basket',1106,867,20,20,'che'),P_('客人的箱子','box',1252,867-FLOOR_H,24,24,'che',True)]
-NOON2=[('店嫂',None,'stand',1150,867,1,'che','给客人的牛添草'),('鞭叔',None,'sit',1420,g(1420),-1,'plain','坐在路边等货装完'),('焦叔',None,'sit',3640,g(3640),1,'street','坐在小床上等豆子送饭'),('数哥','sand_pacer','idle',3676,TOP,-1,'peng','在棚里吃干粮'),('瞌叔','sand_dozer','sleep',5836,788,1,'guapeng','吃完瓜又睡了')]
+NOON2=[('店嫂',None,'stand',1150,867,1,'che','给客人的牛添草'),('店里的牛','sand_niu','ox',1228,867,-1,'che','拴在店里，甩尾巴'),('鞭叔',None,'sit',1420,g(1420),-1,'plain','坐在路边等货装完'),('焦叔',None,'sit',3640,g(3640),1,'street','坐在小床上等豆子送饭'),('数哥','sand_pacer','idle',3676,TOP,-1,'peng','在棚里吃干粮'),('瞌叔','sand_dozer','sleep',5836,788,1,'guapeng','吃完瓜又睡了')]
 GUARDS2=[dict(name='数哥',who='sand_pacer',kind='pace',at=[2960,3570],y=TOP,room=None,note='晌午在坯棚里吃干粮，看不见外面；早上和下午来回走'),dict(name='瞌叔',who='sand_dozer',kind='doze',at=5836,y=788,room=None,note='只看得见爬上瓜棚的人；棚面比地面高 78，从底下走过去他看不见')]
+# 帝国警察：陶瓦镇只有这一个，住车马店楼上。写法照 cloud_steam/scripts/law.gd 开头的说明；晌午睡觉的时候，桌上扣下的东西没人看
+OFFICER2=dict(id='车马店的警察',type='beat',who='empire_cha',zone='陶瓦镇',posts=[
+ dict(when=['morning'],at=340,y=round(g(340),1),**{'from':330},to=570,facing=1,act='walk',note='在飞船跟前来回走，看不出是什么。西头不能再往西，离落点至少要 260'),
+ dict(when=['noon'],at=1168,y=867-FLOOR_H,facing=-1,act='nap',house='che',note='在车马店楼上午睡'),
+ dict(when=['afternoon'],type='check',at=1478,y=round(g(1478),1),facing=-1,act='sit',note='坐在桥头盖章'),
+ dict(when=['evening'],at=1200,y=round(g(1200),1),**{'from':1180},to=1470,facing=1,act='walk',note='看着牛车进镇')])
+POLICE2=dict(officers=[OFFICER2],tables=[dict(id='扣东西的桌子',zone='陶瓦镇',at=[1435,round(g(1451)-22,1)],size=[32,22],slots=[[1441+i*10,round(g(1451)-22-(9 if j else 0),1)] for j in(0,1) for i in range(3)],by='车马店的警察')],
+ out=[dict(zone='陶瓦镇',at=60,y=round(g(60),1),facing=1)],stalls=[],flags=[dict(at=1402,y=round(g(1402),1),h=84)],count=dict(morning=1,noon=1,afternoon=1,evening=1))
 def front2(x,w,at):
     if at=='plain': return 'che' if x+w/2>1062 and x-w/2<1276 else None
     if at=='street': return 'pu' if x+w/2>3384 and x-w/2<3580 else None

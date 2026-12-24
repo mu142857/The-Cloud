@@ -2,6 +2,7 @@ extends Node2D
 ## 谷底的居民：只做自己的事，不看她、不抓人、不挡路。谁在哪写在 data/world.json 的 residents。
 ##   歇一会儿（idle 放几遍）→ 做招牌动作（act 放几遍）→ 又歇……每段都放完整，不从半截切走。
 ##   没写 act 的一直放 idle；lift = 比脚下的地高几像素（躺在长凳上的）。
+##   base = 平时放哪个动作，不写就是 idle（躺着的写 lie）；seat = 1：坐着的人底下摆一张小凳（凳面离地 10）。
 ##   写了 from / to 的会慢慢走：走到头 → 歇 → 招牌动作 → 歇 → 原地转身（图里有 turn 就放完再翻面）→ 往回走。
 ## 长相和巡逻的人共用 patrol_look.gd。
 
@@ -12,6 +13,7 @@ enum { IDLE, ACT, WALK, TURN }
 var ground_fn: Callable
 var spec := {}
 var look: Node2D
+var _seat := Node2D.new()                   # 坐的小凳
 var facing := 1
 var step := IDLE
 var _x := 0.0
@@ -23,6 +25,14 @@ func setup(s: Dictionary) -> void:
 	spec = s
 	facing = int(spec.get("facing", 1))
 	_x = float(spec.at)
+	if spec.has("seat"):
+		_seat.draw.connect(func():
+			_seat.draw_rect(Rect2(-10, -11, 13, 3), Color("8f6f58"))
+			_seat.draw_rect(Rect2(-10, -11, 13, 1), Color("b08d70"))
+			for x in [-9, 0]: _seat.draw_rect(Rect2(x, -8, 2, 8), Color("6f5445")))
+		_seat.scale.x = facing
+		_seat.show_behind_parent = true
+		add_child(_seat)
 	look = LOOK.new()
 	look.load_who(str(spec.who))
 	add_child(look)
@@ -37,7 +47,7 @@ func _next(s: int) -> void:
 func _physics_process(dt: float) -> void:
 	_step(dt)
 	_stand()
-	look.play(["idle", str(spec.get("act", "idle")), "walk", "turn"][step], facing, dt)
+	look.play([str(spec.get("base", "idle")), str(spec.get("act", "idle")), "walk", "turn"][step], facing, dt)
 
 func shift(dx: float) -> void:
 	_x += dx
@@ -62,7 +72,7 @@ func _step(dt: float) -> void:
 	var walks := spec.has("from")
 	match step:
 		IDLE:
-			if spec.has("act") and _st >= look.length("idle") * int(spec.idle) - 0.001:
+			if spec.has("act") and _st >= look.length(str(spec.get("base", "idle"))) * int(spec.idle) - 0.001:
 				if walks and _acted:
 					_acted = false
 					_next(TURN)

@@ -23,6 +23,8 @@ extends Node2D
 const FX := preload("res://scripts/area_fx.gd")
 const TOWN := preload("res://scripts/town.gd")
 const STREAM := preload("res://scripts/stream.gd")
+const UNDER := preload("res://scripts/under.gd")
+const CROWD := preload("res://scripts/crowd.gd")
 const L_FLOOR := 1
 const L_WALL := 2
 const L_PLATFORM := 4
@@ -45,6 +47,8 @@ var floor_paths: Array[Dictionary] = []
 var rotors: Array[Sprite2D] = []
 var town: Node2D                      # 不是大地图就是 null
 var stream: Node2D                    # 同上
+var unders: Array[Node2D] = []        # 底下黑的地方：光、水、木盆，见 under.gd
+var crowds: Array[Node2D] = []       # 街上的路人，只是背景，见 crowd.gd
 var main: Node   # 用来问 flag（allowed）
 
 static func v(p) -> Vector2:
@@ -71,6 +75,14 @@ func build(area_id: String, owner_main: Node) -> void:
 	_build_columns()
 	_build_effects()
 	refresh_gates()
+	for path in book.get("under", []):
+		unders.append(UNDER.new())
+		add_child(unders[-1])
+		unders[-1].build(self, path)
+	for path in book.get("crowd", []):
+		crowds.append(CROWD.new())
+		add_child(crowds[-1])
+		crowds[-1].build(self, path)
 
 ## 大地图里整颗星球共用一套的远景：不跟着世界一起动、又不是前景的层
 func is_backdrop(spec: Dictionary) -> bool:
@@ -139,7 +151,12 @@ func ring_at(x: float) -> Dictionary:
 
 ## 镜头不能出去的框
 func cam_box(x: float) -> Rect2:
-	return Rect2(Vector2.ZERO, size_px) if stream == null else ring_at(x).rect as Rect2
+	if stream == null: return Rect2(Vector2.ZERO, size_px)
+	var ring: Dictionary = ring_at(x)
+	var box: Rect2 = ring.rect
+	for q in ring.low:                       # 各片挖得不一样深：x 在 q.x 左边的地方，镜头最低只到 q.y（再往下没有画）
+		if x < q.x: box.end.y = minf(box.end.y, q.y)
+	return box
 
 func _static(layer: int, nm: String) -> StaticBody2D:
 	var b := StaticBody2D.new()

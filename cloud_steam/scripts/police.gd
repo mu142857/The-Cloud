@@ -2,7 +2,7 @@ extends "res://scripts/patrol.gd"
 ## 帝国警察。看、画视线、长相都用 patrol.gd 的，这里只管「想」。人写在 world.json 的 police.officers，数在 police_rules。
 ##   beat  巡逻：两个一组隔 34 像素来回走。走一段停一下，后面那个回头看身后；到头一个先转、另一个后转，两边总有一双眼睛
 ##   check 查人：守一个口子。站着的左右看；坐着的看一会儿、低头盖一会儿章；晌午可以睡着（nap）
-##   boss  管事：不出屋（写 house），别的和查人的一样
+##   boss  管事：坐在屋里（写 house），看见她先喊人（附近的巡逻会跑到门口来找），再站起来慢慢走过来抓；她一出屋他就坐回去
 ## 平时在哪、朝哪、在做什么，全由 law.gd 里这一组的时间表（Beat）按时间算出来，所以走远了下场再回来、换块，都接得上。
 ##
 ## 看见她在动以后：
@@ -31,6 +31,7 @@ var hurry := true                            # GO：跑过去；只是没看清�
 var leaning := false                         # 正弯着腰看
 var _blew := false
 var _ring := 0.0                             # 绕圈时一共挪了多少
+var _own_bounds: Vector2
 var _own_ground: Callable                    # 自己那一层。被借去送人的时候会换掉
 
 const MINE := ["called", "last_x", "spots", "_blew"]
@@ -50,7 +51,8 @@ func setup(spec: Dictionary, rules: Dictionary) -> void:
 	_post_facing = facing
 	_x = float(spec.at)
 	_own_ground = ground_fn
-	if not spec.has("keep"): bounds = _reachable(bounds)
+	if not spec.has("keep") and not spec.has("house"): bounds = _reachable(bounds)          # 屋里的楼板人进去了才有，范围就是那间屋
+	_own_bounds = bounds
 	look = LOOK.new()
 	look.load_who(str(spec.who))
 	add_child(look)
@@ -137,6 +139,7 @@ func _calm_now() -> void:
 	_blew = false
 	spots = []
 	ground_fn = _own_ground
+	bounds = _own_bounds
 	_go(CALM)
 	_follow_beat()
 	_stand()
@@ -180,7 +183,7 @@ func _think(dt: float, seen: bool) -> float:
 		ALERT:
 			if _t >= float(rule.alert) and look.done(): _go(CHASING if called or _blew else WHISTLE)
 		WHISTLE:
-			if not _blew and _t >= 0.12:
+			if not _blew and _t >= 0.1:        # 图上第 2 帧开始响
 				_blew = true
 				law.whistle(self, last_x)
 			if _t >= float(rule.whistle): _go(CHASING)
@@ -218,7 +221,7 @@ func _chase(px: float) -> float:
 	var dy := absf(player.position.y - position.y)
 	if player.look.disguised() or not _same_room() or absf(px - _x) > float(rule.lose) or dy > float(rule.tall) or law.truce > 0.0:
 		hurry = true
-		_go(GO)                                       # 先到最后看见她的地方
+		_go(BACK if type == "boss" else GO)           # 先到最后看见她的地方；管事的懒得找
 		return 0.0
 	last_x = px
 	if absf(px - _x) < float(rule.arm) and dy < 34.0:
@@ -257,7 +260,7 @@ func _go(s: int) -> void:
 # ---------------------------------------------------------------- 样子
 func _pose(speed: float) -> String:
 	match state:
-		NOTICE: return "notice"
+		NOTICE: return "sit_notice" if act == "sit" and absf(_x - _plan_x()) < 2.0 else "notice"
 		ALERT: return "alert"
 		WHISTLE: return "whistle"
 		CHASING: return "run" if speed > 0.0 else "notice"
@@ -272,7 +275,7 @@ func _pose(speed: float) -> String:
 		WALK: return "walk"
 		TURN: return "turn"
 		NAP: return "nap"
-		BUSY: return "busy" if act == "busy" else "stamp"
+		BUSY: return "rummage" if act == "sit" else "busy"
 		PAUSE, PRE, HOLD:
 			if act == "sit": return "sit"
 			return "idle" if step == PAUSE else "watch"
@@ -288,8 +291,8 @@ func _sight() -> Vector2:
 func list_dots() -> void:
 	dots.clear()
 	_list_sight()
-	if state == WHISTLE and _blew: _list_whistle()
-	look.position.y = 1.0 if state == GIVEUP and _t > 0.15 else 0.0       # 肩膀一松。正式图来了 giveup 自己会画
+	if state == WHISTLE and _blew and not look.book.anims.has("whistle"): _list_whistle()      # 会吹哨的那两个图里自己画了
+	look.position.y = 1.0 if state == GIVEUP and _t > 0.15 and not look.book.anims.has("giveup") else 0.0       # 肩膀一松，图里没画才这样顶着
 
 ## 哨声：从嘴边一圈圈出去的三道短弧
 func _list_whistle() -> void:
