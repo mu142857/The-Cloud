@@ -5,7 +5,10 @@ import importlib.util as _u; _s = _u.spec_from_file_location('背景_看', Path(
 def gy(x): return float(ground(np.array([float(x)]))[0]) if x < 3119 else 398.
 def layer(n): return (Image.open(BL / f'{n}.png').convert('RGBA'), *json.loads((BL / f'{n}.json').read_text())) if (BL / f'{n}.png').exists() else None
 def put_layer(im, L, n, cx, cy):
-    if L: a, x0, y0 = L; s = SPEED.get(n, 1.); put_(im, a, round(x0 - CAM0 - (cx - CAM0) * s), y0 - cy)
+    if not L or not (k := seen(n, cy)): return
+    a, x0, y0 = L; s = SPEED.get(n, 1.)
+    if k < 1: a = a.copy(); a.putalpha(a.getchannel('A').point(lambda v: round(v * k)))
+    put_(im, a, round(x0 - CAM0 - (cx - CAM0) * s), y0 - cy)
 def put_(im, a, x, y): T.put(im, a, int(x), int(y))
 def strip(new=True): return T.town((), True) if not new else NEW()
 def NEW():

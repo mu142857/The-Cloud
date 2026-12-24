@@ -176,7 +176,8 @@ func _keys() -> void:
 		await at("canyon_colorhouse", "turn", -100)
 		p.sim = {"right": true}
 		while p.position.x < 423 - d: await f(1)
-		ok(main.hint_text().contains(main.word("hint_fork" if main.area.floor_paths[p.on_path].b != "low" else "hint_fork_up")), "岔口前 %d 像素没提示：%s" % [d, main.hint_text()])
+		var down_there: bool = main.area.floor_paths[p.on_path].b != "low"
+		ok(["hint_fork", "hint_stair"].any(func(k): return main.hint_text().contains(main.word(k + ("" if down_there else "_up")))), "岔口前 %d 像素没提示：%s" % [d, main.hint_text()])
 		p.sim["down"] = true
 		await f(70)
 		p.sim = {}
@@ -312,6 +313,8 @@ func _way_down() -> void:
 			var best := p.position.y
 			for i in 60 * 20:
 				if p.state == "climb":
+					p.sim = {"down": true}
+				elif p.down_does() == "stair" or main.area.is_stairs(p.on_path) and p.wait_key == "":      # 台阶：按住 ↓ 自己走下去
 					p.sim = {"down": true}
 				elif p.down_does() != "" and i % 2 == 0:
 					p.sim = {"down": true}

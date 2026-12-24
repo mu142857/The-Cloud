@@ -57,7 +57,7 @@ def shot(px, py=None, new=None, old=True, folk=True, me=True, cam=None, indoor=F
     for n in ('cliff', 'upper', 'lower', 'main'):
         for b in B.values(): P(newest(b['id'], n), b['x'], b['y'])
         if n == 'upper': T('崖影'); T('街后')
-        if n == 'lower': T('树影'); [T(f'{p}_后') for p in PLACE]; back(im, new, cx, cy)
+        if n == 'lower': T('树影'); [T(f'{p}_后') for p in PLACE]; bits('屋后'); [T(q) for q in ('下街_沉', '叠顶', '叠顶_沉')]; back(im, new, cx, cy)
         if n == 'main': T('剖影')
     HS = [(b, h) for b in B.values() for h in b['w'].get('houses', [])]
     def houses(*parts): [P(AR / b['id'] / 'houses' / h['id'] / f'{p}.png', b['x'] + h['at'][0], b['y'] + h['at'][1]) for p in parts for b, h in HS]
@@ -73,14 +73,14 @@ def shot(px, py=None, new=None, old=True, folk=True, me=True, cam=None, indoor=F
             if s['area'] in B and 'noon' in s.get('when', ['noon']) and bool(s.get('house')) == ins and not (indoor and s.get('fades')): c, x, y = person(s); put(im, c, round(x) - cx, round(y) - cy)
     houses('屋身', '室内', '漏光'); props(True); people(True)
     if not indoor: houses('前墙')
-    bits('影下'); T('墙根')
+    props(False); bits('影下'); T('墙根')                # 小物件在墙根、影、沉、墙的下面：照 标杆_镇里/_层/说明.json
     if not indoor: T('屋影_面铺'); T('屋影_拉坯铺')
-    [T(f'{p}_{q}') for p in PLACE for q in (('影', '墙') if not indoor else ())]; bits('人后'); props(False); people(False)
+    [T(f'{p}_{q}') for p in PLACE for q in (('影', '沉', '墙') if not indoor else ())]; bits('人后'); people(False)
     if me: c, (ax, ay) = octo(0 if me is True else me); put(im, c, round(px) - cx - ax, round(py) - cy + 1 - ay)
     if not indoor: houses('前景')
     bits('人前')
     if front:
-        if town: slow(im, BP, '脚边', cx, cy); [T(f'{p}_前') for p in PLACE]; slow(im, TN / '_层', '最前_上街', cx, cy) if cy <= 30 else slow(im, TN / '_层', '最前_树下', cx, cy) if cy >= 165 else None
+        if town: slow(im, BP, '脚边', cx, cy); [T(f'{p}_前') for p in PLACE]; slow(im, TN / '_层', '最前_上街', cx, cy) if cy <= 30 else slow(im, TN / '_层', '最前_树下', cx, cy) if 165 <= cy < 240 else None      # 再往下是地窖，那几口缸会悬在半空
         for b in B.values():
             for l in b['w']['layers']:
                 if l['name'] == 'front' and py - b['y'] <= l.get('fade_below', 9e9): put(im, pic(AR / b['id'] / 'front.png'), -int((cx - b['x']) * 1.25 + .5), b['y'] - cy)

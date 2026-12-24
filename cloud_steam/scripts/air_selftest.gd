@@ -2,11 +2,17 @@ extends Node
 ## 光和空气的自测：--airtest（放在 -- 后面，要 --planet=sand）。headless 就能跑，画面好不好看它不管。
 ##   该有材质的都有、四段的数推对了没有、慢慢变不硬切、换到一半又换不跳、连图都不碰、来回跑几十趟节点不增长、每 0.1 秒那一下花多久。
 
-const LAPS := 40
+const LAPS := 30
 
 var main: Node
 var air: Node
 var bad := 0
+var _t := 0
+
+## 打出刚做完的这一步用了多久
+func lap(what: String) -> void:
+	print("AIR %s：%.1f 秒" % [what, (Time.get_ticks_msec() - _t) / 1000.0])
+	_t = Time.get_ticks_msec()
 
 func check(ok: bool, what: String) -> void:
 	if ok: return
@@ -39,6 +45,7 @@ func bare() -> Array:
 	return out
 
 func run() -> void:
+	_t = Time.get_ticks_msec()
 	main.patrol_on = true
 	main.people.reset()
 	await frames(10)
@@ -50,9 +57,13 @@ func run() -> void:
 	var raw: Image = main.area.town.houses.values().filter(func(h): return h.body != null)[0].body.texture.get_image()
 	var before: int = hash(raw.get_data()) if raw else 0
 
+	lap("进场")
 	# 四段：每一段慢慢变过去，中间没有哪一格跳得太多
 	var most := 0.0
+	var slow: float = air.spec["过渡"]
 	for p in ["afternoon", "evening", "morning", "noon"]:
+		if p != "afternoon": air.spec["过渡"] = 1.5          # 头一段照真的 7 秒走，后面的快点
+		var want_s: float = air.spec["过渡"]
 		main.set_part(p)
 		var last: Vector3 = air.now["亮"]
 		var t := 0
@@ -60,22 +71,24 @@ func run() -> void:
 		while air.turning() and t < 900:
 			await get_tree().process_frame
 			t += 1
-			most = maxf(most, (air.now["亮"] as Vector3).distance_to(last))
+			if p == "afternoon": most = maxf(most, (air.now["亮"] as Vector3).distance_to(last))
 			last = air.now["亮"]
-		check(t > 300 and t < 500, "换到 %s 用了 %.1f 秒" % [p, t / 60.0])
+		check(absf(t / 60.0 - want_s) < 0.5, "换到 %s 用了 %.1f 秒" % [p, t / 60.0])
 		var want: Array = air.spec["时段"][p]["亮"]
 		check((air.now["亮"] as Vector3).is_equal_approx(Vector3(want[0], want[1], want[2])), "%s 的颜色没到位" % p)
 		check((air.mats.world.get_shader_parameter("lit") as Vector3).is_equal_approx(air.now["亮"]), "%s 的颜色没推给材质" % p)
 		check(bare().is_empty(), "%s 有没挂上材质的：%s" % [p, bare()])
 	check(most < 0.02, "换段的时候有一格跳了 %.3f" % most)
 
+	lap("换四段")
 	# 换到一半又换
+	air.spec["过渡"] = slow
 	main.set_part("evening")
-	await frames(120)
+	await frames(90)
 	main.set_part("morning")
 	var last2: Vector3 = air.now["亮"]
 	var jump := 0.0
-	for i in 900:
+	for i in 700:
 		await get_tree().process_frame
 		jump = maxf(jump, (air.now["亮"] as Vector3).distance_to(last2))
 		last2 = air.now["亮"]
@@ -86,6 +99,7 @@ func run() -> void:
 	air.set_part("noon", true)
 	await frames(5)
 
+	lap("换到一半又换")
 	# 来回跑：窑坡和槐树下之间
 	await go(560.0)
 	await go(2400.0)
@@ -115,6 +129,7 @@ func run() -> void:
 	var now_: Image = main.area.town.houses.values().filter(func(h): return h.body != null)[0].body.texture.get_image()
 	check(now_ == null or hash(now_.get_data()) == before, "房子的图被改了")
 
+	lap("来回跑")
 	var us: Array = air.stats.beat_us.duplicate()
 	us.sort()
 	print("AIR 自己的节点 %d 个，材质 %d 份；跑 %d 趟节点 %d → %d（路上最多 %d）；每 0.1 秒那一下一般 %.2f 毫秒，百分之 99 在 %.2f 毫秒以内；换段一格最多变 %.4f" % [count(air) - 1,

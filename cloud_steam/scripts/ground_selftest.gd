@@ -1,5 +1,5 @@
 extends RefCounted
-## 章鱼踩没踩在地上（headless）：--hidetest=ground --planet=sand，hide_selftest.gd 叫它。看的是真的画出来的那张图（look.img）。
+## 章鱼踩没踩在地上（headless）：--hidetest=ground --newocto --planet=sand，hide_selftest.gd 叫它。看的是真的画出来的那张图（look.img）。
 ##   碎瓦坡、台阶、屋脊头、街上各站一次：触手贴着地、不插进地里、影子在地面上；跑过碎瓦坡和台阶：每次落脚发的点都在地面上；
 ##   停下晃、落地沉、站久了摸；太阳、屋里、地窖、树荫颜色不同；变身读的原图颜色没变；草盖在她前面。
 
@@ -15,8 +15,8 @@ func run(by: Node) -> void:
 	main = t.main
 	p = main.player
 	look = p.look
-	look.eager = true
-	look._done.clear()
+	t.ok(look.has_signal("touched"), "这份测的是新画法，要加 --newocto")
+	if not look.has_signal("touched"): return
 	for c in [["碎瓦坡朝下", "sand_yaopo/坡顶", 150, 0], ["碎瓦坡朝上", "sand_yaopo/坡顶", 190, -1], ["碎瓦坡下半截", "sand_yaopo/坡顶", 400, 1],
 			["台阶", "sand_yaopo/窑口", -60, -1], ["屋脊头", "sand_yaopo/窑棚顶右", -3, 1], ["下街", "sand_huaishu/下街西口", 120, 1]]:
 		await _stand(c)
@@ -43,6 +43,7 @@ func at(node: String, dx: float) -> void:
 
 ## 图里每一列最低的像素离画出来的地面几像素（负 = 插进地里），悬空的列记 INF
 func _gaps() -> Dictionary:
+	look._wait_pic()
 	var g: PackedFloat32Array = look._look_down()
 	var left: bool = p.facing < 0
 	var out := {}
@@ -144,6 +145,7 @@ func _air() -> void:
 	print("GROUND 跳：影子 地上 %s → 最高处 %s（黑的总量，列数）" % [ground, least])
 
 func _ink() -> Array:
+	look._wait_pic()
 	var sum := 0.0
 	var cols := 0
 	for x in RIG.W:
@@ -186,26 +188,28 @@ func _lights() -> void:
 		t.ok(look._feet.get_child_count() > 0 and look._feet.z_index > p.z_index, "脚边的草和碎瓦没盖在她前面")
 	print("GROUND 光：%s" % [tones])
 
-## 开着窗口时图是后台线程画的：这里假装开着窗口跑一段，画出来的要和当场画的一模一样
+## 图是后台线程画的，和开着窗口时同一条路：跑、跳、转身、躲一遍，贴图始终是那两张，画出来的和当场另画一遍的一模一样
 func _thread() -> void:
 	await at("sand_yaopo/坡顶", 60)
 	look._done.clear()
-	look.HEADLESS = false
+	var tex := [look._spr.texture, look._shade.texture]
 	var seen := {}
+	var swapped := 0
+	var wrong := 0
 	for c in [[{"right": true}, 60], [{"right": true, "jump": true}, 50], [{"left": true}, 40], [{}, 60], [{"hide": true}, 2], [{}, 90], [{"left": true}, 40], [{}, 40]]:
 		p.sim = c[0]
 		for i in c[1]:
 			await t.f(1)
+			if tex != [look._spr.texture, look._shade.texture]: swapped += 1
+			if look._pic < 0: continue
+			look._wait_pic()
 			seen[hash(look.img.get_data())] = true
-	look._wait_pic()
-	var a: PackedByteArray = look.img.get_data()
-	look.HEADLESS = true
-	look._done.clear()
-	look._drawn = 0
-	look._refresh(0.1, true)
+			var again: Array = look._render(RIG.new(), look._pic_job)
+			if again[0].get_data() != look.img.get_data() or again[1].get_data() != look.shade_img.get_data(): wrong += 1
+	t.ok(swapped == 0, "贴图被换成新的 %d 次" % swapped)
 	t.ok(seen.size() >= 20, "后台画图：换过的图只有 %d 张" % seen.size())
-	t.ok(a == look.img.get_data(), "后台画的和当场画的不一样")
-	print("GROUND 后台画图：跑、跳、转身、躲、出来，换了 %d 张" % seen.size())
+	t.ok(wrong == 0, "后台画的和当场画的不一样：%d 张" % wrong)
+	print("GROUND 后台画图：跑、跳、转身、躲、出来，换了 %d 张图，贴图一直是同两张" % seen.size())
 
 ## 画一张要多久（只报数，机器忙的时候不算错）
 func _cost() -> void:
@@ -216,6 +220,7 @@ func _cost() -> void:
 		look._drawn = 0
 		var a := Time.get_ticks_usec()
 		look._refresh(0.1, true)
+		look._wait_pic()
 		us.append(Time.get_ticks_usec() - a)
 		await t.f(1)
 	p.sim = {}

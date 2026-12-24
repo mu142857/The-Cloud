@@ -383,7 +383,7 @@
   {
    "a": "大台阶中段",
    "b": "大台阶顶",
-   "kind": "platform",
+   "kind": "stairs",
    "points": [
     [
      581,

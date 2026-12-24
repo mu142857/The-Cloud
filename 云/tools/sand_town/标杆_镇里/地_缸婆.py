@@ -6,6 +6,8 @@ def shardpot(S, x, y, r, h, M, seed, plant):             # 半截缸：口是破
 VEG = GR.new(L=.56); CAB = Mat(.64, .062, 128, .4, (4, 4))
 def noodles(S, x0, x1, y, ln, seed):                     # 一杆面：一缕一缕垂着，长短不齐
     r = np.random.default_rng(seed); X, Y = S.X, S.Y; S.rod(x0 - 4, y, x1 + 4, y, 2, BAMB, z=14, seed=seed); m = (X > x0) & (X < x1) & (Y > y) & (Y < y + ln + 1.6 * wave(X, 5, seed) + 1.2 * wave(X, 13, seed + 1)) & (np.abs(X - (x0 + x1) / 2 - .6 * wave(Y, 21, seed)) > .6); S.put(10 + 1.2 * np.cos((X + .5 * wave(Y, 17, seed)) * 2 * math.pi / 4.2), m, Mat(.80, .042, 84, .2, (3, 9)), .25 * wave(X, 6, seed + 2), over=True)
+def flag(S):                                            # 布幌：画一只冒热气的碗
+    X, Y = S.X, S.Y; drape(S, 204, 219, lambda x: 327.4, 25, BLU.new(L=.50), z=13, seed=5); q = ((np.hypot((X - 211.5) / 5, (Y - 340) / 5) < 1) & (Y > 340)) | ((np.abs(X - 211.5) < 2.4) & (np.abs(Y - 345.4) < .9)); S.stain(q & (S.Z > 8), LIN, .1); [S.stain((np.abs(X - x - .7 * np.sin(Y * 1.2)) < .6) & (Y > 333) & (Y < 338.4) & (S.Z > 8), LIN, .1) for x in (209.5, 213.5)]
 def back_():
     S = board(-40, 190, 280, 211); X, Y = S.X, S.Y
     # 屋后坡上：石头垒的一道坎，上面一溜破缸种的菜
@@ -19,7 +21,7 @@ def back_():
     for k, y in enumerate(range(194, 272, 7)): crown(S, V_(y) + (-2 if k % 2 else 2), y, 11.5 - k * .6, 7.2 - k * .2, 0, 80 + k, 11 - k // 2, z=8, sz=(2.6, 4.4))
     # 两家中间：晾面的架子
     for x in (173, 217): post(S, x, 334, 401, 2.8, BAMB, z=9)
-    noodles(S, 177, 193, 339, 33, 3); noodles(S, 196, 214, 339, 29, 4); S.rod(170, 384, 220, 384, 2, BAMB, z=8); bask(S, 212, 401, 7, 8, z=16, seed=4, fill=Mat(.80, .040, 84, .2))
+    S.rod(172, 339, 218, 339, 2, BAMB, z=14, seed=3); [piece(f'晾面{i + 1}', 165, 330, 60, 60, lambda S: noodles(S, *q), '屋后', '搭在 y 339 的竹竿上（竿子也在图里），上沿不动，一缕一缕晃') for i, q in enumerate(((177, 193, 339, 33, 3), (196, 214, 339, 29, 4)))]; S.rod(170, 384, 220, 384, 2, BAMB, z=8); bask(S, 212, 401, 7, 8, z=16, seed=4, fill=Mat(.80, .040, 84, .2))
     # 院墙头上：两只小罐、一棵多肉
     for x, r, h, M in ((3, 4, 8, CLAY),): pot(S, x, 366, r, h, M, z=10, seed=int(x))
     [S.grass(x, y, h, 7, M, x, z=16) for x, y, h, M in ((-20, 401, 9, DRYG), (168, 401, 7, GR), (223, 401, 8, DRYG), (146, 284, 6, DRYG))]; done(S, '缸婆_后', T=16); cut('缸婆_后')
@@ -30,7 +32,7 @@ def face_():
     string_(S, 88, 344, 6, RED, z=9, seed=1); string_(S, 94, 344, 4, LIN, z=9, seed=2)
     S.rod(47, 372, 49, 390, 1.6, WD, z=8); [S.rod(49, 389, 49 + d, 399.4, 1.7, STRW.new(L=.62), z=9, grain=False) for d in (-3, -1.4, 0, 1.6, 3)]
     # 面铺：挑出去的布幌，画一只冒热气的碗；屋顶一席辣椒；檐下灯
-    S.rod(226, 327, 203, 325, 2, WD, z=12); drape(S, 204, 219, lambda x: 327.4, 25, BLU.new(L=.50), z=13, seed=5); q = ((np.hypot((X - 211.5) / 5, (Y - 340) / 5) < 1) & (Y > 340)) | ((np.abs(X - 211.5) < 2.4) & (np.abs(Y - 345.4) < .9)); S.stain(q & (S.Z > 8), LIN, .1); [S.stain((np.abs(X - x - .7 * np.sin(Y * 1.2)) < .6) & (Y > 333) & (Y < 338.4) & (S.Z > 8), LIN, .1) for x in (209.5, 213.5)]
+    S.rod(226, 327, 203, 325, 2, WD, z=12); piece('面铺布幌', 196, 318, 32, 44, flag, '人后', '挂在 y 327 的挑杆上，上沿不动，往右飘', T=7)
     S.poly([(372, 299), (402, 299), (408, 312), (368, 312)], 8, MATW, 0, over=True); r = np.random.default_rng(9); [S.dome(x, y, 2.4, 1.6, 2, RED.new(L=.57 + .03 * r.normal()), z=10, seed=i) for i, (x, y) in enumerate(zip(r.uniform(374, 403, 34), r.uniform(301, 310, 34)))]
     done(S, '缸婆_墙', T=7)
 def shadow_():

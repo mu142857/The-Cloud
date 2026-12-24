@@ -191,6 +191,8 @@
   "hint_hidden": ["X / J 或 ←→ 出来", "X / J or ←→ to come out", "X / J ou ←→ pour sortir"],
   "hint_ladder": ["↓ 下梯子", "↓ climb down", "↓ descendre l'échelle"],
   "hint_drop": ["↓ 跳下去", "↓ drop down", "↓ se laisser tomber"],
+  "hint_stair": ["↓ 下台阶", "↓ go down the steps", "↓ descendre les marches"],
+  "hint_stair_up": ["↑ 上台阶", "↑ climb the steps", "↑ monter les marches"],
   "hint_fork": ["↓ 走下面", "↓ lower path", "↓ chemin du bas"],
   "hint_enter": ["↑ 进屋", "↑ go inside", "↑ entrer"],
   "hint_leave": ["↓ 出去", "↓ go outside", "↓ sortir"],

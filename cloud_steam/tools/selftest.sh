@@ -1,14 +1,19 @@
 #!/bin/zsh
-# tools/selftest.sh：自测分五十七份跑（headless，不开窗口），打出问题、各自最后一行和用时。日志在 $TMPDIR/cloud_selftest_<名字>.log。
+# tools/selftest.sh：自测分七十四份跑（headless，不开窗口），打出问题、各自最后一行和用时。日志在 $TMPDIR/cloud_selftest_<名字>.log。
 #   snow 雪原（晨）；canyon 砂岩星球用晨走；octo 砂岩星球用章鱼怪走；hide 躲藏、变身、按键、爬梯；patrol 三种巡逻的人和三个居民
-#   ground 章鱼踩没踩在地上：触手贴地、影子、停下和落地的晃、环境光、脚边的草
+#   ground 章鱼贴地的新画法（默认不开，这一份加了 --newocto）：触手贴地、影子、停下和落地的晃、环境光、脚边的草
 #   陶瓦镇「槐树下」四份：walk 每条路、每一跳、任意两处走得通；roof 高处都下得来；room 进出屋、前墙、屋里的看守；prop 每件小东西旁边躲一次
 #   陶瓦镇其余的块四份，查的东西一样：walk2 roof2 room2 prop2；seam 块和块的八个接头来回跑、出镇的两头停得住、瓜棚上的瞌叔
 #   暗渠四份：qu_walk、qu_walk2（上面、底下各一份）路、梯子、从陶瓦镇按 ↑ 进来绕一圈；qu_prop 躲；qu_misc 高处、进屋、井口的光、木盆
+#   上下台阶和梯子五份：steps 槐树下；steps2 陶瓦镇其余的块；qu_steps 暗渠；ji_steps0～1 赶集路和集市。每一处上下各来一遍，早按 40、20 像素，晚按 20 像素，只按 ↑ / ↓，走、快走、跳着来
 #   赶集路和集市二十五份：ji_walk0～13 按地方从西到东切成十四段，查的和陶瓦镇的 walk 一样；ji_roof、ji_hide、ji_room 高处、躲、进屋；
 #     ji_ways 每一屏都能换层、棚顶 / 桥洞 / 河床各从西口走到东口；ji_long 从陶瓦镇一口气跑过来；ji_market 摊子四段开合、路人、最挤处一帧多久
+#   场景互动四份（碎瓦坡，docs/场景互动.md）：touch_react 每种碰一次；touch_break 碎了走远再回来；touch_laps 来回四十趟；touch_extra 坡上没摆的几种、警察听见响声
+#   光和空气一份 air（docs/光和空气.md）：没有漏挂的、四段推对、来回跑节点不增长
+#   背景一份 jing：8 层的位置照式子、盖得满；坡后面几层跨块不断不跳；最前面的剪影按街换；进屋时贴在外墙的东西跟着淡；来回跨块七趟节点数不涨
 #   绕圈四份（假的小地图，没有就先用 tools/ringmap_make.py 造）：lap、far 近的一圈和远的一圈各绕几圈；scar 接缝上看不看得出、人和东西跟不跟得过来；road 路口按 ↑ 往里走，和梯子、门挨着谁先
-#   警察和偷窃六份（前五份在试手场地，tools/yard_make.py 造的）：law_sight 看见；law_chase 追、甩掉、哨声；law_caught 被抓、拿回来、换块；law_ways 三种过法；law_steal 偷一轮；law_town 真的陶瓦镇里那一个警察
+#   警察和偷窃十二份（前五份在试手场地，tools/yard_make.py 造的）：law_sight 看见；law_chase 追、甩掉、哨声；law_caught 被抓、拿回来、换块；law_ways 三种过法；law_steal 偷一轮；law_town 真的陶瓦镇里那一个警察；
+#     真的集市六份：law_market 四段警察各在哪；law_rob 三个摊子各偷一次；law_pinch 被抓送到桥头、把东西拿回来；law_jiway0～2 棚顶 / 桥洞 / 河床带着警察走通
 #   大地图三份（假的大地图，没有就先用 tools/bigmap_make.py 造）：run 从头跑到尾；turn 折返、东西和人记不记得住；edge 块边上躲、进屋、追、爬
 #   另外先用 tools/check_blocks.py 查图的大小和内存
 # 只跑一片：tools/selftest.sh ji 只跑名字以 ji 开头的；qu、law 这些一样。不写就全跑。
@@ -27,7 +32,7 @@ GODOT=($APP --headless --audio-driver Dummy --path $PROJ)
 JOBS=${JOBS:-4}
 LIMIT=${LIMIT:-60}      # 秒，只算正常优先级的时间
 HARD=${HARD:-240}      # 秒，全算
-ALL=(ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 snow hide canyon octo walk2 qu_walk qu_walk2 qu_prop qu_misc lap far scar run walk prop2 seam turn road edge prop patrol room roof2 room2 roof ground ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market law_ways law_steal law_caught law_chase law_sight law_town)      # 从慢到快
+ALL=(touch_react touch_break touch_laps touch_extra ji_steps0 ji_steps1 qu_steps steps2 steps ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 snow hide canyon octo walk2 qu_walk qu_walk2 qu_prop qu_misc lap far scar run walk prop2 seam turn road edge prop patrol room roof2 room2 roof ground air jing ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market law_jiway0 law_jiway1 law_jiway2 law_pinch law_ways law_steal law_caught law_chase law_rob law_sight law_town law_market)      # 从慢到快
 ONLY=${ONLY:-}
 [[ $1 == [a-z]* ]] && ONLY=$1
 export ONLY
@@ -39,7 +44,7 @@ ARGS=(
   octo   "--selftest --planet=canyon --look=octo"
   hide   "--hidetest=move --planet=canyon"
   patrol "--hidetest=patrol --planet=canyon"
-  ground "--hidetest=ground --planet=sand"
+  ground "--hidetest=ground --newocto --planet=sand"
   walk   "--towntest=walk --planet=sand"
   roof   "--towntest=roof --planet=sand"
   room   "--towntest=room --planet=sand"
@@ -78,6 +83,17 @@ ARGS=(
   ji_ways2 "--towntest=ways --in=ji --slice=2/3 --planet=sand"
   ji_room "--towntest=room --in=ji --planet=sand"
   ji_market "--towntest=market --in=ji --planet=sand"
+  steps  "--towntest=steps --planet=sand"
+  steps2 "--towntest=steps --rest --planet=sand"
+  qu_steps "--towntest=steps --in=qu --planet=sand"
+  ji_steps0 "--towntest=steps --in=ji --slice=0/2 --planet=sand"
+  ji_steps1 "--towntest=steps --in=ji --slice=1/2 --planet=sand"
+  touch_react "--touchtest=react --planet=sand --entry=sand_yaopo/坡顶"
+  touch_break "--touchtest=break --planet=sand --entry=sand_yaopo/坡顶"
+  touch_laps "--touchtest=laps --planet=sand --entry=sand_yaopo/坡顶"
+  touch_extra "--touchtest=extra --planet=sand --entry=sand_yaopo/坡顶"
+  air    "--airtest --planet=sand"
+  jing   "--towntest=jing --planet=sand"
   lap    "--ringtest=lap --planet=sand --map=res://test/ringmap/map.json"
   far    "--ringtest=far --planet=sand --map=res://test/ringmap/map.json"
   scar   "--ringtest=seam --planet=sand --map=res://test/ringmap/map.json"
@@ -86,6 +102,12 @@ ARGS=(
   turn   "--streamtest=turn --planet=sand --map=res://test/bigmap/map.json"
   edge   "--streamtest=edge --planet=sand --map=res://test/bigmap/map.json"
   law_town "--lawtest=town --planet=sand"
+  law_market "--lawtest=market --planet=sand"
+  law_rob "--lawtest=rob --planet=sand"
+  law_pinch "--lawtest=pinch --planet=sand"
+  law_jiway0 "--lawtest=jiway0 --planet=sand"
+  law_jiway1 "--lawtest=jiway1 --planet=sand"
+  law_jiway2 "--lawtest=jiway2 --planet=sand"
   law_sight "--lawtest=sight --planet=sand --map=res://data/maps/police_yard.json"
   law_chase "--lawtest=chase --planet=sand --map=res://data/maps/police_yard.json"
   law_caught "--lawtest=caught --planet=sand --map=res://data/maps/police_yard.json"
@@ -143,7 +165,7 @@ ok=0
 python3 tools/check_blocks.py || ok=1
 python3 tools/ground_make.py --check || ok=1
 grep ERROR "$OUT/cloud_selftest_compile.log" && { echo "脚本有错，没往下跑"; exit 1; }
-for p in snow canyon octo hide patrol ground walk roof room prop walk2 roof2 room2 prop2 seam qu_walk qu_walk2 qu_prop qu_misc ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market lap far scar road run turn edge law_sight law_chase law_caught law_ways law_steal law_town; do
+for p in touch_react touch_break touch_laps touch_extra air jing steps steps2 qu_steps ji_steps0 ji_steps1 snow canyon octo hide patrol ground walk roof room prop walk2 roof2 room2 prop2 seam qu_walk qu_walk2 qu_prop qu_misc ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market lap far scar road run turn edge law_sight law_chase law_caught law_ways law_steal law_town law_market law_rob law_pinch law_jiway0 law_jiway1 law_jiway2; do
   (( ${ALL[(Ie)$p]} )) || continue
   log="$OUT/cloud_selftest_$p.log"
   grep -E "^FAIL|ERROR|^NOTE|^AREA|^TOUR|^HIDE|^TOWN|^RING|^STREAM|^LAW" "$log" | sed "s/^/[$p] /"

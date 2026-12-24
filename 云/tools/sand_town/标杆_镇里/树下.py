@@ -23,8 +23,13 @@ def front_():                                           # 左下几只摞着的�
     cx, cy = VW['树下']; u = cx + off('最前', cx); x0, y0 = u - 170, 150; S = Relief(x0, y0, 820, 360, base=480); X, Y = S.X, S.Y; VD = DK(.305, .034, 112)
     pr = lambda k: [(0, 17 * k), (4, 17 * k), (6, 14.5 * k), (13, 17 * k), (26, 25 * k), (44, 27 * k), (74, 22 * k)]
     jar(S, u + 6, 404, pr(1.1), DK(.345, .042, 30), 3, 5, None, None, 1, .5, 4); jar(S, u + 50, 431, pr(.86), DK(.305, .036, 20), -4, 9, lambda p, q: q < 12 - 1.7 * np.abs(p - 5 - .2 * q) + 1.4 * wave(p, 4, 3), DK(.21, .03, 10), 2, .5, 3.4); jar(S, u - 48, 432, pr(1.2), DK(.30, .036, 24), 0, 3, None, None, 3, .5, 4)
-    [S.grass(u + x, 474, h, 10, DK(.30, .032, 72), s, z=20) for x, h, s in ((84, 34, 1), (94, 46, 2), (30, 26, 3), (-20, 40, 4), (102, 26, 5))]
-    for x, ln, s, sw in ((482, 30, 1, -4), (474, 58, 2, -6), (463, 26, 3, -3), (455, 40, 4, -5), (446, 18, 5, -4), (437, 26, 6, -5), (425, 12, 7, -3), (492, 44, 8, 2), (506, 26, 9, 3), (520, 36, 10, 2)): SJ.strand(S, u + x, 190, ln, s, VD, 12 + s % 3, sw)
-    S.rod(u + 416, 187, u + 540, 193, 4.6, DK(.27), z=9, wob=1.2, seed=3); r = np.random.default_rng(9); [SJ.leaf(S, u + r.uniform(420, 535), r.uniform(186, 202), r.uniform(8, 11), r.uniform(.3, 2.8), VD.new(L=.305 + .025 * r.normal()), 15 + r.uniform(0, 2), r.uniform(-.2, .5)) for _ in range(38)]
-    S.light(gain=.55, amb=-.1, T=8); msave(S.paint(None), x0, y0, '最前_树下')
+    [S.grass(u + x, 507, h + 33, 10, DK(.30, .032, 72), s, z=20) for x, h, s in ((84, 34, 1), (94, 46, 2), (30, 26, 3), (-20, 40, 4), (102, 26, 5))]
+    for x, ln, s, sw in ((482, 30, 1, -4), (474, 58, 2, -6), (463, 26, 3, -3), (455, 40, 4, -5), (446, 18, 5, -4), (437, 26, 6, -5), (425, 12, 7, -3), (492, 44, 8, 2), (506, 26, 9, 3), (520, 36, 10, 2)): SJ.strand(S, u + x, 158, ln + 32, s, VD, 12 + s % 3, sw)      # 横枝在 y 157：这层从镜头 y 165 起才出现，枝子永远在画面外
+    S.rod(u + 412, 156, u + 544, 158, 4.6, DK(.27), z=9, wob=1.2, seed=3); r = np.random.default_rng(9); [SJ.leaf(S, u + r.uniform(420, 535), r.uniform(158, 200), r.uniform(8, 11), r.uniform(.3, 2.8), VD.new(L=.305 + .025 * r.normal()), 15 + r.uniform(0, 2), r.uniform(-.2, .5)) for _ in range(84)]
+    S.light(gain=.55, amb=-.1, T=8); a = np.array(S.paint(None)); m = a[..., 3] > 0; g = m & (Y < 300); c = g & (Y < 160)      # 没连上横枝的散叶子去掉
+    while True:
+        d = c.copy(); [np.logical_or(d, np.roll(c, (j, i), (0, 1)), out=d) for j in (-1, 0, 1) for i in (-1, 0, 1)]; d &= g
+        if (d == c).all(): break
+        c = d
+    a[g & ~c] = 0; msave(a, x0, y0, '最前_树下')
 if __name__ == '__main__': swing(); bells(); ground_(); front_()

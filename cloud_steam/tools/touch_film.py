@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """tools/touch_film.py：不开窗口看场景互动动起来的样子。先录：
   tools/gt_headless.sh 50 日志 -- --planet=sand --entry=sand_yaopo/坡顶 --touchtest=film=1085,1,330,0:,20:right,110:right+run,230:
+（章鱼照游戏里现在的画法；要拍新画法，录的那条最后加 --newocto）
 （film=从哪个 x,离地多高,录几帧,第几帧:按什么键+键…）
 再拼：python3 tools/touch_film.py 出.gif [放大几倍] [只要 a-b 张]
 背景用 云/tools/sand_town/land/标杆看.py 的那几层现拼，和游戏里的层一样挪。"""

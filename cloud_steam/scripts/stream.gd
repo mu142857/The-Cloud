@@ -3,6 +3,9 @@ extends Node2D
 ## 路和碰撞不归这里管，它们全程都在（area.gd）。这里只有：每块的背景层、房子、小物件的图，加上人的图。
 ## main.gd 每帧调 tick(镜头框)。块读完了发 block_on，放掉时发 block_off，人（people.gd）跟着上下场。
 
+## 另外还有「跨块的大图」（wides）：坡后面的几层、最前面的剪影、贴在房子外面的一层层东西。它们不属于哪一块，按自己的框走近了读、走远了放，
+## 所以过块的边不会断。写在 data/maps/sand_jing.json 的 wide 里，tools/jing_make.py 出的。
+
 signal block_on(k: int)
 signal block_off(k: int)
 
@@ -17,6 +20,8 @@ var area: Node2D
 var town: Node2D
 var blocks: Array[Dictionary] = []       # {id, rect, dir, pics, layers, state, left 还差几张, sprites, moving 其中每帧要挪或要淡的, t0}
 var z_of := {}                           # 层名 → z
+var wides: Array[Dictionary] = []        # {spec, node, path, at, ref 镜头左边在这儿时图正好在 at, ratio, size, state, a 现在露几成, z}
+var over := Node2D.new()                 # 装 wides 的，area.gd 把它排在房子后面
 var also: Array[Rect2] = []              # 除了镜头，还要备好的地方：绕圈时接缝那一头的同一处、跟前路口通到的地方（main.gd 每帧写）
 var sheets_for: Callable                 # 块号 → 这一块的人要哪些图
 var _waiting: Array[Dictionary] = []     # 还没开始读的
@@ -52,6 +57,38 @@ func build(a: Node2D) -> void:
 func now() -> int:
 	return Time.get_ticks_usec() - _paused
 
+func add_wides(list: Array) -> void:
+	over.name = "Over"
+	var o: Vector2 = area.book.home_at
+	for s in list:
+		var z: int = z_of[s.over[0]] + int(s.over[1])
+		wides.append({"spec": s, "node": null, "path": s.pic, "at": o + area.v(s.at), "ref": o.x + s.get("ref", 0.0), "ratio": Vector2(s.get("speed", 1.0), 1), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1})
+
+## 镜头左上角在 cam 时，这张图在哪
+static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
+	if w.ratio.x == 1.0: return w.at as Vector2
+	var d: float = cam.x - w.ref
+	return w.at + Vector2(d - floorf(d * w.ratio.x + 0.5), 0)
+
+## 只在镜头高低合适的时候才有的（街上最前面的剪影，换一条街就淡掉）
+func _wide_due(w: Dictionary, cam: Vector2) -> bool:
+	if not w.spec.has("cam_y"): return true
+	var y: float = cam.y - area.book.home_at.y
+	return y >= w.spec.cam_y[0] and y <= w.spec.cam_y[1]
+
+func _tick_wides(view: Rect2, dt: float) -> void:
+	for w: Dictionary in wides:
+		var due := _wide_due(w, view.position)
+		if w.state != ON:
+			if due and view.intersects(Rect2(_wide_at(w, view.position), w.size)): stats.late += 1
+			w.a = 1.0 if due else 0.0
+			continue
+		if w.ratio.x != 1.0: w.node.position = _wide_at(w, view.position)
+		if w.spec.has("cam_y"):
+			w.a = move_toward(w.a, 1.0 if due else 0.0, dt / 0.3)
+			w.node.modulate.a = w.a
+			w.node.visible = w.a > 0.0
+
 # ---------------------------------------------------------------- 每帧
 func tick(view: Rect2, feet: Vector2, dt: float) -> void:
 	var t := now()
@@ -68,6 +105,7 @@ func tick(view: Rect2, feet: Vector2, dt: float) -> void:
 				s.a = move_toward(s.a, 0.0 if feet.y - b.rect.position.y > s.below else 1.0, dt / 0.2)
 				s.node.modulate.a = s.a
 				s.node.visible = s.a > 0.0
+	_tick_wides(view, dt)
 	stats.peak_blocks = maxi(stats.peak_blocks, on)
 	stats.tick_us.append(now() - t)
 	if stats.tick_us.size() > 20000: stats.tick_us = stats.tick_us.slice(10000)
@@ -85,9 +123,22 @@ func _want(view: Rect2) -> void:
 			_start(k)
 			added = true
 		elif b.state != OFF and not close: _drop(k)
+	for i in wides.size():
+		var w: Dictionary = wides[i]
+		var reach := AHEAD if w.state == OFF else KEEP
+		var close := false
+		for q in views: if q.grow_individual(reach.x, reach.y, reach.x, reach.y).intersects(Rect2(_wide_at(w, q.position), w.size)): close = true
+		if w.state == OFF and close:
+			w.state = LOADING
+			_waiting.append({"kind": "wide", "w": i, "k": -1, "path": w.path, "n": _waiting.size(), "d": 0.0})
+			added = true
+		elif w.state != OFF and not close: _drop_wide(i)
 	if added or not _waiting.is_empty() and Engine.get_process_frames() % 10 == 0:
-		for j in _waiting: j["d"] = views.map(func(w): return _gap(blocks[j.k].rect, w.get_center())).min()
+		for j in _waiting: j["d"] = views.map(func(w): return _gap(_rect_of(j, w), w.get_center())).min()
 		_waiting.sort_custom(func(p, q): return p.d < q.d if p.d != q.d else p.n < q.n)
+
+func _rect_of(j: Dictionary, view: Rect2) -> Rect2:
+	return blocks[j.k].rect if j.k >= 0 else Rect2(_wide_at(wides[j.w], view.position), wides[j.w].size)
 
 static func _gap(r: Rect2, p: Vector2) -> float:
 	return p.distance_to(p.clamp(r.position, r.end))
@@ -142,6 +193,39 @@ func _drop(k: int) -> void:
 	b.held = []
 	town.drop_block(k)
 	block_off.emit(k)
+
+func _drop_wide(i: int) -> void:
+	var w: Dictionary = wides[i]
+	w.state = OFF
+	_waiting = _waiting.filter(func(j): return j.get("w", -1) != i)
+	for path in _flying: _flying[path] = _flying[path].filter(func(j): return j.get("w", -1) != i)
+	if w.node == null: return
+	release(w.path)
+	w.node.queue_free()
+	w.node = null
+
+func _put_wide(i: int, tex: Texture2D) -> void:
+	var w: Dictionary = wides[i]
+	_ref(w.path, tex)
+	w.state = ON
+	var s := Sprite2D.new()
+	s.name = "w%d" % i
+	s.texture = tex
+	s.centered = false
+	s.z_index = w.z
+	s.position = w.at
+	s.set_meta("order", i)
+	s.set_meta("layer", str(w.spec.layer))
+	s.set_meta("speed", w.ratio)
+	s.set_meta("inside", w.spec.has("inside"))
+	s.modulate.a = w.a
+	s.visible = w.a > 0.0
+	w.node = s
+	over.add_child(s)
+	var at := over.get_child_count() - 1
+	while at > 0 and int(over.get_child(at - 1).get_meta("order")) > i: at -= 1      # 先到后到不一定，照单子上的次序排
+	over.move_child(s, at)
+	if w.spec.has("fades"): town.fade_with(str(w.spec.fades), s)
 
 func _done(k: int) -> void:
 	blocks[k].state = ON
@@ -227,6 +311,9 @@ func _wait_for(n: int) -> void:
 		_due.append(_free_at)
 
 func _attach(j: Dictionary, tex: Texture2D) -> void:
+	if j.kind == "wide":
+		if tex: _put_wide(j.w, tex)
+		return
 	var b: Dictionary = blocks[j.k]
 	b.left -= 1
 	if tex:
@@ -304,5 +391,6 @@ func solid(win: Rect2) -> Array:
 	for b in blocks:
 		if b.state == OFF or not win.intersects(b.rect): continue
 		for s in b.sprites: if s.ratio == Vector2.ONE and s.node.z_index < area.chen_z: out.append(s)
-	out.sort_custom(func(p, q): return p.node.z_index < q.node.z_index)
+	for w in wides: if w.state == ON and w.ratio == Vector2.ONE and w.z <= int(z_of.main) and win.intersects(Rect2(w.at, w.size)): out.append(w)      # 房子前面的不算
+	out.sort_custom(func(p, q): return p.node.z_index < q.node.z_index or p.node.z_index == q.node.z_index and p.get("n", 0) < q.get("n", 0))
 	return out

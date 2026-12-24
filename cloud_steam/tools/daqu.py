@@ -114,7 +114,8 @@ class Region:
             f = min((p for p in s.outside(s.P) if at(p["points"], j["from_at"][0]) is not None), key=lambda p: abs(at(p["points"], j["from_at"][0]) - j["from_at"][1]))
             t = min((p for p in s.outside(s.P) if at(p["points"], j["to_at"][0]) is not None), key=lambda p: abs(at(p["points"], j["to_at"][0]) - j["to_at"][1]))
             if f["kind"] != "platform": continue
-            fa, fb = xs(f["points"]); same = [q for q in s.outside(s.P) if q["kind"] == "platform" and abs(q["points"][0][1] - t["points"][0][1]) < 1 and {q["a"], q["b"]} & {t["a"], t["b"]}]
+            fa, fb = xs(f["points"]); same = [t]
+            for _ in range(4): same = [q for q in s.outside(s.P) if q["kind"] == "platform" and abs(q["points"][0][1] - t["points"][0][1]) < 1 and any({q["a"], q["b"]} & {o["a"], o["b"]} for o in same)]
             if any(xs(q["points"])[0] < fb and xs(q["points"])[1] > fa for q in same): continue      # 高的那块伸到矮的上面来了：按 ↓ 就下来，不用跳
             a, b = near((t["a"], t["b"]), j["to_at"][0]), near((f["a"], f["b"]), j["from_at"][0])
             s.go(a, b, "jump", t["b_id"], on=[t["a"], t["b"]], fx=j["to_at"][0], tx=j["from_at"][0], span=[1, 0])

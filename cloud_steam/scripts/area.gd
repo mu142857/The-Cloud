@@ -24,7 +24,9 @@ const FX := preload("res://scripts/area_fx.gd")
 const TOWN := preload("res://scripts/town.gd")
 const STREAM := preload("res://scripts/stream.gd")
 const UNDER := preload("res://scripts/under.gd")
+const BACKDROP := preload("res://scripts/backdrop.gd")
 const CROWD := preload("res://scripts/crowd.gd")
+const TOUCH := preload("res://scripts/touch.gd")
 const L_FLOOR := 1
 const L_WALL := 2
 const L_PLATFORM := 4
@@ -49,6 +51,7 @@ var town: Node2D                      # 不是大地图就是 null
 var stream: Node2D                    # 同上
 var unders: Array[Node2D] = []        # 底下黑的地方：光、水、木盆，见 under.gd
 var crowds: Array[Node2D] = []       # 街上的路人，只是背景，见 crowd.gd
+var touches: Array[Node2D] = []      # 草、松瓦、罐子对她的反应，见 touch.gd
 var main: Node   # 用来问 flag（allowed）
 
 static func v(p) -> Vector2:
@@ -71,6 +74,8 @@ func build(area_id: String, owner_main: Node) -> void:
 		add_child(town)
 		town.build(self, chen_z - int(TOWN.Z.player))
 		stream.town = town
+		add_child(stream.over)              # 排在房子后面加：同一层里压着房子
+		if _scenery.has("wide"): stream.add_wides(_scenery.wide.filter(func(w): return not w.has("later") or "--later" in OS.get_cmdline_user_args()))
 	_build_geometry()
 	_build_columns()
 	_build_effects()
@@ -83,6 +88,10 @@ func build(area_id: String, owner_main: Node) -> void:
 		crowds.append(CROWD.new())
 		add_child(crowds[-1])
 		crowds[-1].build(self, path)
+	for path in book.get("touch", []):
+		touches.append(TOUCH.new())
+		add_child(touches[-1])
+		touches[-1].build(self, path)
 
 ## 大地图里整颗星球共用一套的远景：不跟着世界一起动、又不是前景的层
 func is_backdrop(spec: Dictionary) -> bool:
@@ -94,10 +103,23 @@ func key(n: String) -> String:
 	if not n.contains("/"): n = str(book.home) + "/" + n
 	return str(book.welds.get(n, n))
 
+var backdrop: BACKDROP               # 8 层背景，没有就是 null（别的星球、自测用的假地图）
+var _scenery := {}                   # data/maps/sand_jing.json
+var _plain := 0                      # layers 里前几张是 home 那块自己的远景，后面是 backdrop 的
+
 func _build_layers() -> void:
 	var z := 0
+	if str(book.get("scenery", "")) != "": _scenery = JSON.parse_string(FileAccess.get_file_as_string(book.scenery))
 	for spec in book.layers:
 		if stream and not is_backdrop(spec):          # 每块自己的层，走近了再加载
+			if _scenery.has("far") and backdrop == null:
+				_plain = layers.size()
+				backdrop = BACKDROP.new()
+				add_child(backdrop)
+				z = backdrop.build(self, _scenery.far, z)
+				for n in _scenery.slots:      # 后二、后一：在背景和崖之间
+					stream.z_of[n] = z
+					z += 10
 			stream.z_of[str(spec.name)] = z
 			if str(spec.name) == "main":
 				chen_z = z + int(TOWN.Z.player)
@@ -122,6 +144,8 @@ func _build_layers() -> void:
 			chen_z = z + 5
 			z += 10
 		z += 10
+	if stream: stream.z_of["最前"] = z
+	if backdrop == null: _plain = layers.size()
 
 ## 镜头左上角 origin（世界坐标，已取整）变了以后，每层按自己的速度挪：和 Codex 测试场景里的公式一样。
 func sync_parallax(cam_origin: Vector2) -> void:
@@ -138,7 +162,9 @@ var laps := 0
 func _sync_backdrop() -> void:
 	var ring := ring_at(origin.x + 240.0)
 	var rel: Vector2 = origin - ring.home_at + Vector2(laps * float(ring.w), 0)
-	for i in layers.size():
+	if backdrop: backdrop.sync(origin, rel, ring == book.rings[0])
+	for i in _plain:
+		layers[i].visible = backdrop == null or backdrop.a < 1.0
 		var size := layers[i].texture.get_size()
 		var at: Vector2 = (rel * ratios[i]).round()
 		at.x = fposmod(at.x, size.x) if layers[i].region_enabled else clampf(at.x, 0.0, size.x - 480.0)
@@ -247,8 +273,9 @@ func _build_geometry() -> void:
 			l[key] = int(degree.get(l[end], 0)) > 0 or l.grounded
 	for l in ladders:
 		var xs: Array = l.points.map(func(q): return q.x)
-		_file(_ladders_at, l, xs.min() - 8.0, xs.max() + 8.0)
+		_file(_ladders_at, l, xs.min() - 48.0, xs.max() + 48.0)
 	_find_forks()
+	_find_steps()
 	_find_crossings()
 	for d in main.doors_of(id):
 		doors.append({"at": str(d.at), "pos": v(nodes[str(d.at)]), "to": str(d.to), "entry": str(d.entry),
@@ -313,7 +340,7 @@ func _find_forks() -> void:
 			g["choice"] = -1
 			g["i"] = forks.size()
 			forks.append(g)
-			_file(_forks_at, g, g.pos.x - 49.0, g.pos.x + 49.0)
+			_file(_forks_at, g, g.pos.x - 60.0, g.pos.x + 60.0)
 
 # ---- 交叉：一条平台和一条路在半中间打叉（街尾的台阶穿过窑棚的顶），没有共同的节点。
 ## 脚下是哪条就沿着哪条走，另一条暂时不挡；想换就跳一下，站在上面那条的按 ↓ 也行
@@ -335,8 +362,9 @@ func _find_crossings() -> void:
 					_crossings.get_or_add(j, []).append([x.x, i])
 
 ## player.gd 每个物理帧叫一次：stood = 脚下那条（在空中是 -1）
-func pass_crossings(pos: Vector2, stood: int) -> void:
+func pass_crossings(pos: Vector2, stood: int, thru := -1) -> void:
 	var now := {}
+	if thru >= 0: now[thru] = true              # 从台阶上往下跳：这道台阶先让开
 	for c in _crossings.get(stood, []): if absf(c[0] - pos.x) < 60.0: now[c[1]] = true
 	if now == _passing: return
 	var changed := _passing.keys() + now.keys()
@@ -413,29 +441,37 @@ func fork_hint(path_idx: int, from_node: String) -> String:
 
 ## 换路只在够得着的时候换（两条路在她脚下相差不到 FORK_REACH 像素），不然脚下这条关了、那条又踩不到，会从中间掉下去。
 const FORK_REACH := 8.0
-const FORK_HOP := 20.0                     # 自己按 ↑ / ↓ 选的时候：陡台阶离节点 12 像素就差了十几像素，也要换得过去
+const FORK_HOP := 24.0                     # 自己按 ↑ / ↓ 选的时候：陡台阶离节点 12 像素就差了十几像素，也要换得过去
 
 ## player.gd 每个物理帧调用。pos = 脚底（贴着坡面的那个点），stood = 脚下那条路的编号（没有就 -1）。
 ## 返回要换上去的路的编号（player 把脚接过去），不换返回 -1。
-func update_forks(pos: Vector2, stood: int, up: bool, down: bool) -> int:
+func update_forks(pos: Vector2, stood: int, up: bool, down: bool, pick := {}, falling := false, dir := 0) -> int:
 	var hop := -1
 	var off := {}
 	var hot := {}                          # 这一帧管着的岔口；上一帧管着、现在离开了的放手
 	for f in _near(_forks_at, pos.x):
 		var p: Vector2 = f.pos
+		var mine: bool = pick.get("fork", -1) == f.i          # 边走边按选好的就是这一处：走过头一点、在空中也算
+		var gone: float = (pos.x - p.x) * f.dir
 		var inside := absf(pos.x - p.x) <= 40.0 and absf(pos.y - p.y) <= 48.0
-		if not inside: continue
+		if not inside and not (mine and gone > 0.0 and gone <= 100.0): continue
 		hot[f.i] = true
 		var paths: Array = f.paths
 		var slopes: Array = f.slopes
 		var near_node := absf(pos.x - p.x) <= 12.0
+		var hi: bool = pick.key == "up" if mine else up and (dir == 0 or dir == f.dir)      # 按着左右时只管前面那边的，身后那边的不动
+		var lo: bool = pick.key == "down" if mine else down and (dir == 0 or dir == f.dir)
+		if mine:
+			near_node = near_node or gone > 0.0
 		var want := -1
-		if near_node and up: want = paths[slopes.find(slopes.min())]
-		elif near_node and down: want = paths[slopes.find(slopes.max())]
-		if want >= 0 and stood in paths and absf(path_y(want, pos.x, pos.y) - pos.y) <= FORK_HOP:
+		if near_node and hi: want = paths[slopes.find(slopes.min())]
+		elif near_node and lo: want = paths[slopes.find(slopes.max())]
+		if want >= 0 and (stood in paths or mine and gone > 0.0 and stood >= 0) and absf(path_y(want, pos.x, pos.y) - pos.y) <= (LATE_HOP if mine else FORK_HOP):
 			if want != stood: hop = want
 			f.choice = want
 		elif want >= 0 and stood < 0 and pos.y <= path_y(want, pos.x, pos.y):
+			f.choice = want
+		elif want >= 0 and stood >= 0 and not stood in paths:      # 还没走到节点：先把要走的那条备好
 			f.choice = want
 		elif stood in paths:
 			f.choice = stood
@@ -444,6 +480,10 @@ func update_forks(pos: Vector2, stood: int, up: bool, down: bool) -> int:
 			for i in slopes.size():
 				if absf(slopes[i]) < absf(slopes[best]): best = i
 			f.choice = paths[best]
+		if stood < 0 and falling and not mine:               # 跳起来往下落：台阶在脚底下，就落在台阶上
+			for i in paths:
+				var y := path_y(i, pos.x, INF)
+				if pos.y <= y + 2.0 and y < path_y(f.choice, pos.x, INF) - 16.0: f.choice = i
 		if stood < 0 and path_y(f.choice, pos.x, pos.y) < pos.y - FORK_REACH:
 			# 人在空中，已经掉到选中的那条下面：换成身子底下的那条，免得穿过去
 			for i in paths:
@@ -459,6 +499,85 @@ func update_forks(pos: Vector2, stood: int, up: bool, down: bool) -> int:
 	_off = off
 	if not changed.is_empty(): _apply_shapes(changed)
 	return hop
+
+# ---------------------------------------------------------------- 台阶
+## 站着只按 ↑ / ↓ 也能上下台阶：离台阶脚（↑）、台阶口（↓）40 像素以内就自己走过去、一路走到那一头。
+## 除了 kind = stairs 的，岔口上往上、往下的那条坡也算。↑ / ↓ 同时碰到几样东西时谁先，见 PROJECT.md「↑ 和 ↓ 谁先」
+const STEP_NEAR := 40.0
+const LATE := 28.0                         # 边走边按：走过头这么多还接得上
+const LATE_HOP := 52.0                     # 走过头时台阶已经比脚高（低）这么多
+var _steps_at := {}                        # 每 128 像素一格：{pos 这一头, path, key 按哪个键, dir 往哪边走, stairs}
+
+func _find_steps() -> void:
+	for i in floor_paths.size(): if floor_paths[i].kind == "stairs":
+		for end_i in [0, -1]: _add_step(i, end_i)
+	for f in forks:
+		var lo: float = f.slopes.min()
+		var hi: float = f.slopes.max()
+		for want in [[lo, -1.0], [hi, 1.0]]:
+			var i: int = f.paths[f.slopes.find(want[0])]
+			if floor_paths[i].kind == "walk" and want[0] * want[1] >= 0.15 and hi - lo >= 0.15:
+				_add_step(i, 0 if floor_paths[i].a == f.node else -1, "down" if want[1] > 0 else "up")
+
+func _add_step(i: int, end_i: int, key := "") -> void:
+	var pts: Array = floor_paths[i].points
+	var at: Vector2 = pts[end_i]
+	var to: Vector2 = pts[-1 - end_i]
+	if absf(to.x - at.x) < 4.0 or key == "" and absf(to.y - at.y) < 8.0: return
+	if key == "": key = "up" if to.y < at.y else "down"
+	_file(_steps_at, {"pos": at, "path": i, "key": key, "dir": int(signf(to.x - at.x)), "stairs": floor_paths[i].kind == "stairs"}, at.x - 48.0, at.x + 48.0)
+
+func is_stairs(idx: int) -> bool:
+	return idx >= 0 and floor_paths[idx].kind == "stairs"
+
+## 这道台阶按着 key 走到哪一头
+func step_end(idx: int, key: String) -> Vector2:
+	var a: Vector2 = floor_paths[idx].points[0]
+	var b: Vector2 = floor_paths[idx].points[-1]
+	return a if (a.y < b.y) == (key == "up") else b
+
+## 站着按 key 会去走哪道台阶：最近的那个头，一样近的听脸朝哪边。not_on = 这一条不算
+func step_near(feet: Vector2, idx: int, key: String, face: int, not_on := -1, keep := -1) -> Dictionary:
+	var best := {}
+	var d := STEP_NEAR + 1.0
+	for s in _near(_steps_at, feet.x):
+		if s.key != key or s.path == not_on or not is_open(floor_paths[s.path]): continue
+		var dx: float = s.pos.x - feet.x
+		var far := absf(dx) + (0.0 if s.dir == face else 0.5) - (8.0 if s.path == keep else 0.0)      # 已经往那道走着了，不改主意
+		if far >= d or absf(follow(idx, feet, dx) - s.pos.y) > 6.0: continue
+		d = far
+		best = s
+	return best
+
+## 站着按 ↑（dir = -1）/ ↓（1）会走去爬哪架梯子：reach 像素以内、走得过去的最近一架。返回 {ladder, x}
+func ladder_near(feet: Vector2, idx: int, dir: int, reach: float) -> Dictionary:
+	var best := {}
+	var d := reach
+	for l in _near(_ladders_at, feet.x):
+		var x := ladder_x(l, clampf(feet.y, l.top.y, l.bottom.y))
+		if absf(x - feet.x) > d: continue
+		if ladder_at(Vector2(x, follow(idx, feet, x - feet.x)), dir) != l: continue
+		d = absf(x - feet.x)
+		best = {"ladder": l, "x": x}
+	return best
+
+## 按着左右又按 key：前面 56 像素、身后 LATE 像素以内的岔口，选定往上（下）的那条。返回 {fork, key, dir, stairs}
+func fork_ahead(feet: Vector2, idx: int, dir: int, key: String) -> Dictionary:
+	var best := {}
+	var d := INF
+	for f in _near(_forks_at, feet.x):
+		if f.dir != dir: continue
+		var ahead: float = (f.pos.x - feet.x) * dir
+		if ahead > 56.0 or ahead < -LATE or absf(ahead) >= d: continue
+		var want: float = f.slopes.min() if key == "up" else f.slopes.max()
+		var i: int = f.paths[f.slopes.find(want)]
+		if i == idx or not is_open(floor_paths[i]) or f.slopes.max() - f.slopes.min() < 0.05: continue
+		if f.slopes.all(func(q): return absf(q) >= absf(want)): continue          # 不按也是走这条
+		if idx >= 0 and not idx in f.paths and absf(follow(idx, feet, f.pos.x - feet.x) - f.pos.y) > 6.0: continue
+		if idx < 0 and absf(f.pos.y - feet.y) > 60.0: continue
+		d = absf(ahead)
+		best = {"fork": f.i, "key": key, "dir": dir, "x": f.pos.x, "stairs": floor_paths[i].kind == "stairs"}
+	return best
 
 var _hot := {}
 var _off := {}                             # 现在被岔口关着的路
@@ -666,8 +785,8 @@ func ladder_at(pos: Vector2, dir: int) -> Dictionary:
 		var top: Vector2 = l.top
 		var bottom: Vector2 = l.bottom
 		if absf(ladder_x(l, clampf(pos.y, top.y, bottom.y)) - pos.x) > 7.0: continue
-		if dir < 0 and pos.y > top.y + 1.0 and pos.y <= bottom.y + 3.0: return l
-		if dir > 0 and pos.y >= top.y - 3.0 and pos.y < bottom.y - 1.0: return l
+		if dir < 0 and pos.y > top.y + 8.0 and pos.y <= bottom.y + 3.0: return l
+		if dir > 0 and pos.y >= top.y - 3.0 and pos.y < bottom.y - 8.0: return l
 	return {}
 
 func ladder_x(l: Dictionary, y: float) -> float:

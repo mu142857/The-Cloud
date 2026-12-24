@@ -18,7 +18,7 @@ static func read(path: String) -> Dictionary:
 
 static func merge(map: Dictionary) -> Dictionary:
 	var art := str(map.get("art", "res://art/areas/"))
-	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {}), "under": map.get("under", []), "crowd": map.get("crowd", [])}
+	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {}), "under": map.get("under", []), "scenery": str(map.get("scenery", "")), "crowd": map.get("crowd", []), "touch": map.get("touch", [])}
 	var by_ring := {}
 	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": read(art + str(b.id) + "/walk.json")})
 	var from := 0.0

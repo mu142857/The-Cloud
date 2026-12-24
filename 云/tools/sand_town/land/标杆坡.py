@@ -75,7 +75,7 @@ def slope():
     for x, h, tl in ((2941, 50, 3), (2997, 47, -4)): S.rod(x, sf(x) + 5, x + tl, sf(x) - h, 3, LOG, z=12, w1=2.2, seed=x, wob=.4); S.dome(x, sf(x) + 1, 6, 3.4, 3, SOIL[1], z=13, seed=x, rough=.3)
     S.rod(2603, sf(2603) + 4, 2606, 103, 3.4, LOG, z=9, w1=2.6, seed=7, wob=.5); S.rod(2607, 107, 2592, 104, 2.4, LOG, z=11, w1=1.6, seed=8); S.rod(2604, 116, 2598, 106, 1.6, LOG, z=8)
     from 剖面二 import stair; from 镇 import STEPS; stair(S, *STEPS[1], 41)
-    lip = (S.I >= 0) & (Y < G - .2); S.lift = np.where(lip, .3, np.where(base, .45 - 1.5 * sm(.06, .60, f) + .5 * sm(.8, 1, f), slift)); S.light(gain=.86, amb=-.05, T=22); im = S.paint(None); al = im[..., 3] > 0; low = (D > 5) & base; core = al.copy(); [core.__iand__(np.roll(al, k, ax)) for k in (1, -1) for ax in (0, 1)]; im[low & ~core] = 0; bsave(im, x0, y0, '坡')
+    lip = (S.I >= 0) & (Y < G - .2); S.lift = np.where(lip, .3, np.where(base, .45 - 1.5 * sm(.06, .60, f) + .5 * sm(.8, 1, f), slift)); S.light(gain=.86, amb=-.05, T=22); im = S.paint(None); im[~base & (X < 2324 + 26 * bnoise(X, Y, 37, 9, 801) + 8 * bnoise(X, Y, 9, 4, 802)) & (D > 0)] = 0; al = im[..., 3] > 0; low = (D > 5) & base; core = al.copy(); [core.__iand__(np.roll(al, k, ax)) for k in (1, -1) for ax in (0, 1)]; im[low & ~core] = 0; bsave(im, x0, y0, '坡')
 def feet():                                             # 脚边：盖住触手尖的瓦茬、土块。草另外单独出图，要会动
     x0, y0 = 1440, -270; S = Relief(x0, y0, 1660, 950, base=400); r = np.random.default_rng(71); n = 0; tot = 0; x = 2526.
     while x < 3096:
@@ -108,9 +108,9 @@ def front():
             x, y = x2, y2; w *= .74; dg += q.uniform(-24, 24); ln *= .86
             if w < .9: break
     # A 坡顶右下：碎瓦堆，插着一根枯枝
-    t = mound(2690, 40, -27, 90); arch(S, 2680, t(2680) + 4, 13, 4.6, 12, FD2, 10, 0, 1); shard(S, 2712, t(2712) + 3, 19, 22, 30, FD2, 10, 0, 2); twig(2664, t(2664) + 8, 13, 112, 3.6, 7)
+    t = mound(2690, 24, -37, 90); arch(S, 2680, t(2680) + 4, 13, 4.6, 12, FD2, 10, 0, 1); shard(S, 2712, t(2712) + 3, 19, 22, 30, FD2, 10, 0, 2); twig(2664, t(2664) + 8, 13, 112, 3.6, 7)
     # B 破缸口：一只大缸只剩上半圈，横在镜头边
-    jar(S, 2962, fl(2962) + 24, [(0, 27), (5, 27), (8, 23), (14, 26), (34, 37), (60, 42), (200, 42)], FD2, 9, 9, lambda u, v: v < np.interp(u, [-24, -20, -15, -9, 0, 9, 13, 19, 48], [-2, 7, 9, 21, 26, 17, 6, -1, -2]) + 1.3 * wave(u, 3.4, 101), FD3.new(L=.215), 3, .4, 5); t = mound(2950, 36, -34, 100, 26); S.grass(2926, t(2926) + 4, 19, 9, FD3, 102, z=40, lean=-.3); shard(S, 2994, t(2994) + 2, 18, 20, 38, FD2, 34, 0, 103)
+    q_ = 2966; jar(S, q_, fl(q_) + 66, [(0, 17), (5, 17), (7, 12), (13, 12), (19, 21), (30, 28), (44, 27), (62, 16)], FD2.new(L=.315), -34, 9, lambda u, v: v < np.interp(u, [-18, -12, -7, -2, 3, 8, 18], [-2, -1, 5, 8, 4, -1, -2]) + .8 * wave(u, 3.4, 101), FD3.new(L=.195), 3, .5, 5); t = mound(q_ + 10, 30, -92, 100, 26); S.grass(q_ - 26, t(q_ - 26) + 5, 17, 8, FD3, 102, z=40, lean=-.3); shard(S, q_ + 40, t(q_ + 36) + 1, 13, 14, 34, FD2, 34, 0, 103)
     # C 坡脚：立着的屋脊瓦和一截陶管
     t = mound(3146, 32, -12, 110); shard(S, 3126, t(3126) + 2, 24, 22, -18, FD2, 11, 0, 111); arch(S, 3140, t(3140) + 8, 11, 4.4, -14, FD, 14, 0, 112); pipe(S, 3148, t(3148) + 20, 3180, t(3170) + 4, 15, FD2, 13, 115)      # 往左让开，别挡下坑的台阶
     # D 坑沿：高草和一根枯枝

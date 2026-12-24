@@ -6,7 +6,7 @@ def back_():
     for x, y in ((1040, -97), (1084, -99), (1128, -97), (1172, -98)): post(S, x, y, 11, 3.2, WD.new(L=.55), z=5)
     S.rod(1033, -91, 1179, -92, 2.4, BAMB, z=8, seed=2)
     D = ((1046, 1062, 80, ROSEC.new(L=.64, C=.075), []), (1066, 1081, 73, YEL.new(L=.74, C=.075), []), (1088, 1105, 83, LIN.new(L=.80), [(70, 1.6, RED), (74, 1., RED)]), (1109, 1124, 69, RED.new(L=.57, C=.085), []), (1133, 1149, 79, BLU.new(L=.58), [(66, 1.6, LIN)]), (1153, 1167, 72, YEL.new(L=.68, C=.07, h=62), []))
-    for i, (a, b, l, M, st) in enumerate(D): drape(S, a, b, lambda x: -91.4, l, M, st, z=9 + i * .2, seed=20 + i, slant=.05 + .025 * (i % 3))
+    for i, (a, b, l, M, st) in enumerate(D): piece(f'染布{i + 1}', 1030, -100, 160, 108, lambda S: drape(S, a, b, lambda x: -91.4, l, M, st, z=9, seed=20 + i, slant=.05 + .025 * (i % 3)), '屋后', '挂在 y -91 的横杆上，上沿不动，下摆往右飘；左右两边会叠到旁边的杆子')
     # 守坯人的布棚：四根棍，补过的布，中间压得往下坠
     for x, y in ((1300, -44), (1326, -49), (1374, -47), (1392, -39)): post(S, x, y, 11, 2.8, BAMB, z=5)
     L = lambda x: -45 + 7 * math.sin((x - 1294) / 104 * math.pi) * .5 - 5 * math.sin((x - 1294) / 34) * .5; drape(S, 1294, 1398, L, 13, LIN.new(L=.74, C=.030), [(10.5, .9, ROSEC)], z=12, seed=33); m = (S.Z > 9) & (Y < -26); S.stain(m & (np.abs(X - 1329 - .5 * wave(Y, 7, 2)) < 7) & (np.abs(Y + 38) < 5), ROSEC, .1); S.stain(m & (np.abs(X - 1372) < 5) & (np.abs(Y + 36 - .4 * wave(X, 6, 2)) < 4.4), BLU.new(L=.62), .1)

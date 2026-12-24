@@ -8,6 +8,7 @@ extends Node2D
 ## --hidetest 测躲藏（全部一起测用 tools/selftest.sh）；
 ## --selftest 自测全部区域后退出，加 --planet= 只测那颗星球。
 
+const AIR_SCRIPT := preload("res://scripts/air.gd")
 const AREA_SCRIPT := preload("res://scripts/area.gd")
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const PEOPLE_SCRIPT := preload("res://scripts/people.gd")
@@ -27,6 +28,7 @@ const ENVS := {
 const FOOT_ON_SCREEN := Vector2(200, 203)
 const CAM_SMOOTH := 0.12
 
+@export var planet := ""             # 从哪颗星球开始。空 = world.json 的 start；scenes/sand.tscn 写的是 sand，编辑器里打开它按 F6 直接进陶瓦镇
 var world: Dictionary
 var planet_of := {}                  # 区域 → 星球
 var flags := {}
@@ -65,6 +67,7 @@ func _ready() -> void:
 	people.name = "People"
 	people.main = self
 	add_child(people)
+	add_child(AIR_SCRIPT.new())             # 光和空气，--noair 关掉
 	player = PLAYER_SCRIPT.new()
 	player.name = "Player"
 	add_child(player)
@@ -99,7 +102,7 @@ func _ready() -> void:
 	fade.modulate.a = 0.0
 	ui.add_child(fade)
 	var args := OS.get_cmdline_user_args()
-	var planet := str(world.start)
+	if planet == "": planet = str(world.start)
 	for a in args:
 		if a.begins_with("--planet="): planet = a.substr(9)
 	if not world.planets.has(planet):
@@ -114,7 +117,7 @@ func _ready() -> void:
 		if a.begins_with("--entry="): entry = a.substr(8)
 		if a.begins_with("--part="): part = a.substr(7)
 	var hidetest: bool = Array(args).any(func(x): return x.begins_with("--hidetest"))
-	patrol_on = not ("--nopatrol" in args or "--selftest" in args or hidetest or Array(args).any(func(x): return x.begins_with("--towntest") or x.begins_with("--streamtest") or x.begins_with("--ringtest")))
+	patrol_on = not ("--nopatrol" in args or "--selftest" in args or hidetest or Array(args).any(func(x): return x.begins_with("--towntest") or x.begins_with("--streamtest") or x.begins_with("--ringtest") or x.begins_with("--touchtest")))
 	load_area(start, entry)
 	if "--selftest" in args:
 		call_deferred("selftest")
@@ -131,6 +134,11 @@ func _ready() -> void:
 		t.call_deferred("run")
 	if Array(args).any(func(x): return x.begins_with("--ringtest")):
 		var t: Node = load("res://scripts/ring_selftest.gd").new()
+		t.main = self
+		add_child(t)
+		t.call_deferred("run")
+	if Array(args).any(func(x): return x.begins_with("--touchtest")):
+		var t: Node = load("res://scripts/touch_selftest.gd").new()
 		t.main = self
 		add_child(t)
 		t.call_deferred("run")
@@ -251,7 +259,8 @@ func snap_cam() -> void:
 func _wear(n: String) -> void:
 	if n == look_name: return
 	look_name = n
-	player.set_look(LOOKS[n].new())
+	var new_octo := n == "octo" and "--newocto" in OS.get_cmdline_user_args()      # 章鱼贴地的新画法还没做完，默认不用，见 PROJECT.md
+	player.set_look((load("res://scripts/look_octo_new.gd") if new_octo else LOOKS[n]).new())
 	if n == "octo":
 		player.look.seen_fn = func() -> bool: return patrols.any(func(p): return p.in_sight(player.position))
 		player.look.watcher_fn = func() -> float:
@@ -356,7 +365,7 @@ func gate_now() -> Dictionary:
 	var id: String = area.town.door_at(f) if g.dir < 0 else area.town.way_out(f)
 	if id != "":
 		for d in area.town.houses[id].doors: other = minf(other, absf(d.x - f.x))
-	if g.dir > 0 and player.down_does() in ["fork", "drop", "cross"]: other = 0.0
+	if g.dir > 0 and player.down_does() in ["stair", "fork", "drop", "cross"]: other = 0.0
 	return {"gate": g, "key": "interact" if other <= mine else "up" if g.dir < 0 else "down"}
 
 const DUST := Color8(214, 184, 158)  # 走进远处时蒙上来的那层土色
@@ -396,7 +405,7 @@ func _physics_process(dt: float) -> void:
 	elif player.state == "ground" and not player.locked and not busy:
 		var into: String = area.town.door_at(player.feet())
 		var out: String = area.town.way_out(player.feet())
-		if into != "" and (player.tapped("up") and area.ladder_at(player.position, -1).is_empty() or player.tapped("interact")):
+		if into != "" and (player.tapped("up") and area.ladder_at(player.position, -1).is_empty() and (player.axis() == 0 or player.up_does() == "") or player.tapped("interact")):      # 按着左右往台阶走时，↑ 是上台阶
 			area.town.enter(into)
 			player.wait_key = "up"
 		elif out != "" and player.tapped("down") and area.ladder_at(player.position, 1).is_empty():
@@ -450,8 +459,8 @@ func hint_text() -> String:
 		out.append(word("hint_free"))
 	var down: String = player.down_does()
 	if down != "": out.append(word("hint_" + ("fork" if down == "cross" else down)))
-	if player.state == "ground" and not player.locked and area.fork_other(player.position, player.on_path, player.axis(), -1):
-		out.append(word("hint_fork_up"))
+	var up: String = player.up_does()
+	if up != "": out.append(word("hint_%s_up" % up))
 	if area.town and not player.locked and area.town.door_at(player.feet()) != "": out.append(word("hint_enter"))
 	if area.town and not player.locked and down == "" and area.town.way_out(player.feet()) != "": out.append(word("hint_leave"))
 	var way := gate_now()
@@ -564,7 +573,11 @@ func _cover_test(id: String) -> void:
 			area.sync_parallax(corner)
 			for i in area.layers.size():
 				var spr: Sprite2D = area.layers[i]
+				if not spr.is_visible_in_tree(): continue          # 镇上的 8 层和原来的远景，哪套在用才查哪套
 				var have := Rect2(spr.position, spr.region_rect.size if spr.region_enabled else spr.texture.get_size())
+				if i >= area._plain and str(spr.name) != "天色":          # 8 层背景里只有天是满的，山和地上头本来就空着
+					have.position.y = corner.y
+					have.size.y = VIEW.y
 				_ok(have.encloses(Rect2(corner, VIEW)), "%s 图层 %s 盖不满：镜头在 %s，图在 %s" % [id, spr.name, corner, have])
 	area.sync_parallax(was)
 
@@ -745,6 +758,7 @@ func _travel_move(m: Dictionary) -> bool:
 		"drop":
 			await _walk_to(Vector2(m.fx, 0), _hint(m))
 			player.sim = {"down": true}
+			if area.is_stairs(player.on_path): player.sim["jump"] = true      # 台阶上：↓ 是走下去，↓ + 跳才是穿过去
 			await _frames(3)
 			player.sim = {}
 			for i in 120:
@@ -753,9 +767,10 @@ func _travel_move(m: Dictionary) -> bool:
 		"fall":                                  # 从敞着的边上走出去，落到下面
 			await _walk_to(area.v(area.nodes[m.a]), "")
 			player.sim = {"right" if to.x > player.position.x else "left": true}
-			for i in 60:
+			var edge := player.position.y
+			for i in 60:                             # 边上有一帧半空、下一帧又搭住的，要真掉下去了才算
 				await get_tree().physics_frame
-				if player.state != "ground": break
+				if player.state != "ground" and player.position.y > edge + 4.0: break
 			player.sim = {}
 			for i in 180:
 				await get_tree().physics_frame
@@ -864,8 +879,9 @@ func _drop_test(id: String, idx: int) -> void:
 		if player.stood != idx: continue                    # 端点上接着别的路，站的不是这段平台
 		var below: bool = area.floors_at(x).any(func(q): return q > y + 14.0)
 		var from := player.position
+		var walks: bool = player.down_does() in ["stair", "fork"]      # 台阶口：按住 ↓ 是自己走下台阶，不是落下去
 		player.sim = {"down": true}
-		await _frames(3)
+		await _frames(120 if walks else 3)
 		player.sim = {}
 		await _frames(3)
 		if player.state == "climb":
@@ -876,8 +892,9 @@ func _drop_test(id: String, idx: int) -> void:
 			player.sim = {}
 		await _frames(90)
 		if below:
-			_ok(player.is_on_floor() and player.position.y > from.y + 8.0 and absf(player.position.x - x) < 10.0,
+			_ok(player.is_on_floor() and player.position.y > from.y + 8.0 and (walks or absf(player.position.x - x) < 10.0),
 				"%s 平台 %s→%s 站在 x=%d 按 ↓ 下不来，人在 %s" % [id, fp.a, fp.b, x, player.position.round()])
+		elif walks: _ok(player.is_on_floor(), "%s 平台 %s→%s 站在 x=%d 按 ↓ 走下台阶掉下去了" % [id, fp.a, fp.b, x])
 		else:
 			print("NOTE %s 平台 %s→%s x=%d 底下没有地面，↓ 不落" % [id, fp.a, fp.b, x])
 			_ok(player.position.distance_to(from) < 2.0, "%s 平台 %s→%s x=%d 底下是空的还掉下去了" % [id, fp.a, fp.b, x])

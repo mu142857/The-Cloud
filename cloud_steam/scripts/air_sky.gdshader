@@ -6,8 +6,14 @@ uniform sampler2D to_tex : filter_nearest, repeat_enable;
 uniform float turn;
 uniform float drift;          // 云自己飘了多少像素
 
+varying float fade;           // 整套背景淡出淡进（backdrop.gd）
+
+void vertex() {
+	fade = COLOR.a;
+}
+
 void fragment() {
 	vec2 uv = UV - vec2(floor(drift) / float(textureSize(from_tex, 0).x), 0.0);
 	vec4 a = texture(from_tex, uv);
-	COLOR = vec4(mix(a.rgb, texture(to_tex, uv).rgb, turn), a.a);
+	COLOR = vec4(mix(a.rgb, texture(to_tex, uv).rgb, turn), a.a * fade);
 }

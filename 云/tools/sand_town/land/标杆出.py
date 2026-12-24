@@ -1,6 +1,8 @@
 """碎瓦坡标杆：出成品、检查、动图、对比。标杆出.py 成品 | 检查 | 动图 | 对比"""
 from 标杆看 import *
 PV = BG / '_preview'; R0 = RECT['sand_yaopo']; Z_ = dict(后二='背景/ 的「近坡」之后', 后一='后二之后，崖（cliff）之前', 最前='章鱼和脚边之前，最上面')
+def fade_(n): return dict(只在=f'镜头 y 小于 {FADE[n][1]}', 淡=dict(淡出从=FADE[n][0], 淡出到=FADE[n][1]), 为什么='大缸的平底在 y 519，镜头 y 250 起会露出来；走到下面的洞里草也悬着') if n in FADE else {}
+FADE_HOW = '镜头 y = 屏幕上沿的本地坐标（块内坐标另减块左上角）。t 从 0 到 1，不透明度 = t*t*(3-2*t)，跟着镜头位置走，不跟时间走'
 def final():
     m = Image.open(TOWN / 'sand_yaopo' / 'main.png').convert('RGBA'); b = np.array(m)      # 画死在底图上的草拿掉，换成能碰的
     for xa, xb in ((2506, 2594), (3062, 3100)):
@@ -8,8 +10,8 @@ def final():
     m = Image.fromarray(b); a, x0, y0 = layer('坡'); T.put(m, a, x0 - R0[0], y0 - R0[1]); m.save(BG / 'main.png'); L = []
     R1 = RECT['sand_tukeng']; k = Image.open(TOWN / 'sand_tukeng' / 'main.png').convert('RGBA'); T.put(k, a, x0 - R1[0], y0 - R1[1]); k.save(BG / 'main_土坑.png')      # 坑西边那道台阶落在土坑这一块里
     for n, v in SPEED.items():
-        a, x0, y0 = layer(n); a.save(BG / f'{n}.png'); L.append(dict(文件=f'{n}.png', 宽高=list(a.size), speed=[v, 1], at=[round(x0 - R0[0] + (R0[0] - CAM0) * (1 - v)), y0 - R0[1]], 次序=Z_[n]))
-    (BG / '层.json').write_text(json.dumps(dict(说明='at 是 sand_yaopo 这一块里 stream.gd 的 spec.at（块左上角 + at，再按 speed 挪）；这几层比块宽，走到土坑那边还看得见，块卸掉时不能跟着没', 层=L), ensure_ascii=False, indent=1)); print(json.dumps(L, ensure_ascii=False))
+        a, x0, y0 = layer(n); a.save(BG / f'{n}.png'); L.append(dict(文件=f'{n}.png', 宽高=list(a.size), speed=[v, 1], at=[round(x0 - R0[0] + (R0[0] - CAM0) * (1 - v)), y0 - R0[1]], 次序=Z_[n], **fade_(n)))
+    (BG / '层.json').write_text(json.dumps(dict(说明='at 是 sand_yaopo 这一块里 stream.gd 的 spec.at（块左上角 + at，再按 speed 挪）；这几层比块宽，走到土坑那边还看得见，块卸掉时不能跟着没', 淡的算法=FADE_HOW, 层=L), ensure_ascii=False, indent=1)); print(json.dumps(L, ensure_ascii=False))
 def check():
     bad = []; pics = [BG / f for f in ('main.png', 'main_土坑.png', 'feet.png', *(f'{n}.png' for n in SPEED))] + sorted((BG / '件').glob('*.png'))
     for f in pics:

@@ -3,7 +3,7 @@ extends Node2D
 ##   每一种东西怎么动 → data/touch.json 的数 + touch_things.gd 的动法；每一件摆在哪 → data/maps/touch_*.json（tools/touch_make.py 生成）
 ##
 ## 不碰玩法：没有一条碰撞线，也不改 player。每个物理帧排在 player 后面跑，看她的位置、速度、站着还是在空中，自己判断起步、急停、落地；
-##   外形有 touched 信号（章鱼的触手尖落在哪）就用它的点扬尘。踩沉的木板只把外形往下挪几像素。
+##   外形有 touched 信号（章鱼的触手尖落在哪，只有新画法 --newocto 有）就用它的点扬尘，没有就按速度和姿势扬。踩沉的木板只把外形往下挪几像素。
 ## 不建节点：画全在 _back / _front 两张画布上，一张小图；只有能变身的罐子用 town 里原来那个节点。所以跑多久节点都不会多。
 ## 省时间：只算镜头里的那几格；滚到画面外的接着滚到停；停稳的不算也不重画。
 ## 记得住：挪了地方的、碎了的记在 main.memory.touch，坐标是这一块自己的，块以后挪位置也不错。
@@ -317,7 +317,7 @@ func _kick_dust() -> void:
 func _land_dust(x: float, v: float, share: float) -> void:
 	puff(x, me.y, maxi(1, roundi(clampf(v / 22.0, 4.0, 20.0) * share)), 0.0, 26.0 + v * 0.16, 8.0 + v * 0.07, 1.4 + v / 260.0)
 
-## 触手尖落在 at（整颗星球的坐标），见 look_octo.gd 的 touched
+## 触手尖落在 at（整颗星球的坐标），见 look_octo_new.gd 的 touched
 func _tip(at: Vector2, what: String, power: float) -> void:
 	if not is_inside_tree() or not me.here: return
 	var p := at - position

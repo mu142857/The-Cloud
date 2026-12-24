@@ -431,9 +431,14 @@ func _film(what: String) -> void:
 			if q.get("_idx") == null or q._idx < 0 or q._node == null or q.gone: continue
 			var c: Array = q.pic.cells[q._cell()]
 			props.append([c.slice(0, 4), [q._node.position.x - t.position.x, q._node.position.y - t.position.y]])
-		var l: Node2D = p.look                  # 她和她的影子，已经叠好翻好的那两张（look_octo.gd）
-		var im: Image = l.shade_img.duplicate()
-		im.blend_rect(l.img, Rect2i(Vector2i.ZERO, l.img.get_size()), Vector2i.ZERO)
+		var l: Node2D = p.look
+		var im: Image
+		if l.get("shade_img") != null:          # 新画法（look_octo_new.gd，--newocto）：她和影子，已经叠好翻好的两张
+			im = l.shade_img.duplicate()
+			im.blend_rect(l.img, Rect2i(Vector2i.ZERO, l.img.get_size()), Vector2i.ZERO)
+		else:                                   # 原来的画法（look_octo.gd）：图集里现在这一格
+			im = l._sheet_img.get_region(Rect2i(l._spr.region_rect))
+			if l._spr.flip_h: im.flip_x()
 		im.save_png("user://film_%03d.png" % (i / 3))
 		var spot: Vector2 = l._spr.global_position - t.position
 		out.append({"cam": [t.view.position.x, t.view.position.y], "deep": deep, "deep_x": t._deep.position.x if t._deep else 0.0, "draws": draws, "props": props, "her": [spot.x, spot.y]})

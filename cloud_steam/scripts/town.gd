@@ -197,6 +197,20 @@ func put(id: String, at: Vector2, house := "") -> void:
 		_props_in.get_or_add(p.k, []).append(i)
 		area.stream.want_prop(i, p.k)
 
+## 被碰得挪了几像素、滚远了（touch.gd 叫）：只改它在哪、算哪一块的，图不放掉重读，画面不闪。记忆由 touch.gd 自己记
+func shove(id: String, at: Vector2) -> void:
+	var by: Vector2 = at - area.v(props[_index[id]].spec.at)
+	for c in _same[real(id)]:
+		var i: int = _index[c]
+		var p: Dictionary = props[i]
+		if p.gone: continue
+		p.spec.at = [p.spec.at[0] + by.x, p.spec.at[1] + by.y]
+		var k := _block_for(p.spec, "@e" if c.contains("@e/") else "@w" if c.contains("@w/") else "")
+		if k < 0 or k == p.k or not area.stream.is_on(k): continue          # 那一块还没开：先算在原来那块，图跟着原来那块放
+		_props_in[p.k].erase(i)
+		_props_in.get_or_add(k, []).append(i)
+		p.k = k
+
 func _lift(i: int) -> void:
 	if props[i].k >= 0: _props_in[props[i].k].erase(i)
 	area.stream.cancel_prop(i)

@@ -25,6 +25,8 @@ STYLE = dict(gang=("tu", "rose", None), mian=("hui", "red", None), pi=("tu", Non
 # ---------------------------------------------------------------- 路：在门口断开成节点，加上屋里的楼板、梯子
 nodes = {k: [min(max(v[0], 6), W - 8), v[1]] for k, v in D["nodes"].items()}
 paths = [dict(a=p["a"], b=p["b"], kind=p["kind"], points=[[min(max(x, 6), W - 8), y] for x, y in p["points"]]) for p in D["paths"]]
+for p in paths:                                                         # 设计稿里这半截写成平台，可画的是台阶：站在上街按 ↓ 走不下来。算台阶；要落到拉坯铺屋顶是 ↓ + 跳
+    if (p["a"], p["b"]) == ("大台阶中段", "大台阶顶"): p["kind"] = "stairs"
 moves = []            # 不是沿着路走的：jump 跳过去 / drop 按 ↓ 落下去再走过去 / enter、leave 进出门 / indoor 在屋里走
 
 
@@ -84,7 +86,7 @@ for q in D["paths"]:                                                    # 在门
 nearest = lambda l, x: min((l["a"], l["b"]), key=lambda k: abs(nodes[k][0] - x))
 for j in D["jumps"]:
     if j["from"] == "大台阶脚~大台阶中段" and j["to"] == "拉坯铺顶左~屋顶梯脚":
-        continue                                                        # 屋顶左头就在上半段台阶底下 13 像素，往上跳只会落在台阶上；要去屋顶是在台阶上按 ↓
+        continue                                                        # 屋顶左头就在上半段台阶底下 13 像素，往上跳只会落在台阶上；要去屋顶是在台阶上按 ↓ + 跳
     if j["from"] == "面铺檐左~面铺檐右" and j["to"] == "横板左~横板右":
         continue                                                        # 板子只比屋檐高 10，跳满了会直接上到再高一截的屋脊，走哪条都行，不当成一条必过的路
     f, t = line[j["from"]], line[j["to"]]

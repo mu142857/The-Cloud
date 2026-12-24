@@ -116,7 +116,9 @@ for j in D["jumps"]:
     go(nearest(f, fx), nearest(t, tx), "jump", f["b_id"], on=[f["a"], f["b"]], fx=fx, tx=tx, span=[max(xs(f)[0], xs(t)[0]), min(xs(f)[1], xs(t)[1])], **extra)
 # 每段平台中间按 ↓ 落下去，落到哪条路上现算
 for p in [p for p in P if p["kind"] == "platform"]:
-    x = round((p["points"][0][0] + p["points"][-1][0]) / 2)
+    mid, half = (p["points"][0][0] + p["points"][-1][0]) / 2, abs(p["points"][0][0] - p["points"][-1][0]) / 2
+    clash = lambda x: any(q is not p and at(q["points"], x) is not None and -1 < at(q["points"], x) - at(p["points"], x) <= 14 for q in outside(P))      # 紧底下有一条打叉的路：在那儿按 ↓ 是换路，不是落下去
+    x = next((round(mid + d) for d in (0, 8, -8, 14, -14, 20, -20) if abs(d) < half - 3 and not clash(mid + d)), round(mid))
     y = at(p["points"], x)
     below = [(at(q["points"], x), q) for q in outside(P + HUA) if at(q["points"], x) is not None and at(q["points"], x) > y + 14]
     q = min(below, key=lambda t: t[0])[1]

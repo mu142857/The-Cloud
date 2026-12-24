@@ -143,14 +143,14 @@ func _hang_area() -> void:
 	for i in _area.layers.size():
 		var s: Sprite2D = _area.layers[i]
 		s.material = _sky_mat(str(s.name)) if spec["天"]["层"].has(str(s.name)) else _far_mat(str(s.name), _area.ratios[i])
-	for at in [_area.stream, _area.town, _area]:
+	for at in [_area.stream, _area.town, _area.stream.over if _area.stream else null, _area]:
 		if at == null: continue
 		for n in at.get_children(): _came(n)
 		at.child_entered_tree.connect(_came)
 
 ## 场景里来了一样东西。图都是先定好第几层再挂上去的，所以看层数就知道它是什么
 func _came(n: Node) -> void:
-	if not n is Node2D or n == _area.stream or n == _area.town or n is Sprite2D and n in _area.layers or n in _area.unders: return
+	if not n is Node2D or n == _area.stream or n == _area.town or _area.stream and n == _area.stream.over or n is Sprite2D and n in _area.layers or n in _area.unders: return
 	if n in _area.crowds:
 		n.material = mats.crowd           # 他们本来那份材质只会混土色，这份也会
 		return
@@ -160,6 +160,11 @@ func _came(n: Node) -> void:
 	var look: Variant = n.get("look")
 	if look is Node2D:                    # 巡逻的人、居民、警察：只给身子。头上的记号、视线画在 n 自己身上，一直是亮的
 		_hang(look, mats.indoor if town and z == int(town.Z.in_folk) else mats.body)
+		return
+	if n.has_meta("speed"):               # 跨块的大图（stream.gd 的 wides）：坡后面的、最前面的、贴在房子外面的
+		var v: Vector2 = n.get_meta("speed")
+		n.material = mats.front if v.x > 1.0 else _far_mat(n.get_meta("layer"), v) if v.x < 1.0 else mats.indoor if n.get_meta("inside") else mats.world
+		stats.hung += 1
 		return
 	if n.get_parent() == _area.stream:
 		for s in _area.stream.z_of:

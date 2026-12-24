@@ -235,10 +235,17 @@ def sky(name, part, cx, cy, t):
     return a[np.clip(y - y0, 0, a.shape[0] - 1), (x - x0) % a.shape[1]] * ((y >= y0) & (y - y0 < a.shape[0]))[..., None]
 
 
+def newest():
+    """原稿最后一次改是什么时候。缓存比它旧就重取"""
+    town = YUN / "art/sand_town"
+    fs = [*BACK.glob("*.png"), *BACK.glob("*.json"), *(town / "标杆_碎瓦坡").glob("*.*"), *(town / "标杆_碎瓦坡/_层").glob("*.*"), *(town / "标杆_碎瓦坡/件").glob("*.png"), *(town / "槐树下").glob("*.png"), *(town / "陶瓦镇").glob("sand_*/*.png")]
+    return max(f.stat().st_mtime for f in fs)
+
+
 def parts_of(shot, frame=0):
     """这一屏由哪些图组成，从后往前：[种类, 480×270 的图, 名字, 横向速度, 横向零点]。种类 sky / far / world / body（人、章鱼）/ front"""
     f = CACHE / f"{shot}_{frame}.npz"
-    if f.exists() and "--fresh" not in sys.argv:
+    if f.exists() and f.stat().st_mtime > newest():
         z = np.load(f, allow_pickle=True)
         return tuple(z["cam"]), [(k, z[f"a{i}"].astype(float), n, v) for i, (k, n, v) in enumerate(json.loads(str(z["meta"])))]
     sys.path.insert(0, str(YUN / "tools/sand_town/land")); sys.path.insert(0, str(YUN / "tools/sand_town")); sys.path.insert(0, str(YUN / "tools"))
@@ -266,7 +273,7 @@ def parts_of(shot, frame=0):
                 if z == n: G.put_(s, a, round(x - G.CAM0 - (cx - G.CAM0) * G.SPEED[z]), y - cy)
             out.append(["far", np.array(s).astype(float), n, [G.SPEED[n], 1]])
         st = CACHE / "整条.png"
-        if not st.exists(): CACHE.mkdir(parents=True, exist_ok=True); G.NEW().save(st)
+        if not st.exists() or st.stat().st_mtime < newest(): CACHE.mkdir(parents=True, exist_ok=True); G.NEW().save(st)
         im = Image.open(st)
         s = im.crop((cx + T.X0, cy + T.Y0, cx + T.X0 + VW, cy + T.Y0 + VH))
         [G.put_(s, a, x - cx, y - cy) for a, x, y, z in it if z == "后"]

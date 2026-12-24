@@ -55,10 +55,10 @@ def stair(S, A, B, n, seed, tread=Mat(.70, .046, 60, .25, (7, 2)), body=BRICKO.n
         x0, x1 = xa + (xb - xa) * i / n, xa + (xb - xa) * (i + 1) / n; y = round(ya + (yb - ya) * (i + .5) / n); e = x1 if d > 0 else x0; ln = deep * r.uniform(.55, 1.25); u = (e - X) * d
         for j in range(2):
             q = 0.; b0_ = y + 3 + j * hh / 2
-            while q < ln + (3 if j else 0): w = r.uniform(4.5, 8); S.put(11 - .22 * q, (u >= q) & (u < q + w - .7) & (Y >= b0_) & (Y < b0_ + hh / 2 - .6) & (Y > y), body.new(L=body.L + .022 * r.normal() - .0016 * q, h=body.h + 5 * r.normal()), r.uniform(-.3, .3) - .03 * q, over=True); q += w
+            while q < ln + (3 if j else 0): w = r.uniform(4.5, 8); S.put(11 - .22 * q, (u >= q) & (u < q + w - .7) & (Y >= b0_) & (Y < b0_ + hh / 2 - .6) & (Y > y), body.new(L=body.L + .022 * r.normal() - .0016 * q, h=body.h + 5 * r.normal()), r.uniform(-.3, .3) - .03 * q + (.7 if d < 0 and q == 0 else 0), over=True); q += w
     for i in range(n):
         x0, x1 = xa + (xb - xa) * i / n, xa + (xb - xa) * (i + 1) / n; y = round(ya + (yb - ya) * (i + .5) / n); e = x1 if d > 0 else x0; u = (e - X) * d; w = abs(x1 - x0) + 4; worn = r.uniform() < .3; t = (u > -2.2) & (u < w + 1.5) & (Y >= y) & (Y < y + 4) & ~((u < -1) & (Y >= y + 2.4)) & ~((u < -1.2) & (Y < y + .9))
-        S.stain((u > -.5) & (u < w + 1) & (Y >= y + 3) & (Y < y + 5.2) & (S.I >= 0), None, -1.6); S.put(17, t, tread.new(L=tread.L + .018 * r.normal()), 0, over=True); S.stain(t & (Y < y + 1.1), None, 1.2 if not worn else .5); S.stain(t & (Y >= y + 2.6), None, -1.1)
+        S.stain((u > -.5) & (u < w + 1) & (Y >= y + 3) & (Y < y + 5.2) & (S.I >= 0), None, -1.6 if d > 0 else -.7); S.put(17, t, tread.new(L=tread.L + .018 * r.normal()), 0, over=True); S.stain(t & (Y < y + 1.1), None, 1.2 if not worn else .5); S.stain(t & (Y >= y + 2.6), None, -1.1)
 def oldpipe(S, m, x, y, n, sl, seed, lift):              # 埋着的陶管，一节套一节；断了一节，水渗下去，土是湿的，长了苔
     X, Y = S.X, S.Y; r = np.random.default_rng(seed); M = Mat(.585, .066, 40, .25, (9, 4))
     for i in range(n):

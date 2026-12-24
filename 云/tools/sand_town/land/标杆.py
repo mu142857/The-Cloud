@@ -2,6 +2,10 @@
 from 镇 import *
 BG = OUT / '标杆_碎瓦坡'; BL = BG / '_层'; BL.mkdir(parents=True, exist_ok=True); (BG / '件').mkdir(exist_ok=True); CAM0 = 2590; FOOT = (200, 203)
 SPEED = dict(后二=.60, 后一=.82, 最前=1.35)
+FADE = dict(最前=(220, 248))                             # 镜头 y 从几开始淡、到几淡完：再往下大缸的平底和草根会悬在半空
+def seen(n, cy):                                         # 这一层还剩多少不透明；算法和 标杆_镇里/_层/说明.json 的「淡」一样
+    if n not in FADE: return 1.
+    a, b = FADE[n]; t = min(1., max(0., (b - cy) / (b - a))); return t * t * (3 - 2 * t)
 HZ = 146.
 def bsave(img, x0, y0, n): im = Image.fromarray(img) if not isinstance(img, Image.Image) else img; im.save(BL / f'{n}.png'); (BL / f'{n}.json').write_text(json.dumps([x0, y0]))
 def air(M, t, L=.800, C=.036, h=48):                    # 隔着空气：越远越往地平线的颜色靠

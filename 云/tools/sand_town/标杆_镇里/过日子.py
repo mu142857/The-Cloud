@@ -42,3 +42,5 @@ def string_(S, x, y, n, M, z=10, seed=0, w=2.3, gap=2.5):      # 一串辣椒、
     for i in range(n): [S.rod(x, y + 2 + i * gap, x + e * r.uniform(1.8, 3.4), y + 5 + i * gap + r.uniform(0, 1.4), w, M.new(L=M.L + .02 * r.normal()), z=z + r.uniform(), w1=w * .5, grain=False) for e in (-1, 1)]
 def shade(x0, y0, w, h, f, al=(0, 56, 98, 134)): Y, X = np.mgrid[0:h, 0:w].astype(float); X += x0 + .5; Y += y0 + .5; return shimg(f(X, Y).astype(int), al)
 def tint(a, m, c, al): a[m] = (*from_lch(*c)[:3], al)
+def piece(name, x0, y0, w, h, f, z, note, T=16):        # 会动的单件：自己一张，不画进整张层里
+    S = board(x0, y0, w, h); f(S); S.light(gain=.85, amb=.05, T=T); isave(Image.fromarray(np.ascontiguousarray(S.paint(None))), x0, y0, name, z, note)
