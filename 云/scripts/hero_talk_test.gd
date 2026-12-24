@@ -12,8 +12,11 @@ const LINES := [
 ]
 const HINT := {"zh": "鼠标：他看哪儿   空格：下一句   L：语言", "en": "Mouse: where he looks   Space: next line   L: language", "fr": "Souris : son regard   Espace : suite   L : langue"}
 
+const WORD := 1.5             # 字的一个像素多大：立绘像素的两倍
+const WIDE := 134.0           # 一行最多多宽（字的像素）
+
 var hero: HeroTalk
-var _say: Label
+var words: HeroWords
 var _hint: Label
 var _n := -1
 var _wait := 0.6
@@ -43,7 +46,10 @@ func _ready() -> void:
 	add_child(hero)
 	var ui := CanvasLayer.new()
 	add_child(ui)
-	_say = _label(ui, Vector2(262, 92), 200)
+	words = HeroWords.new()
+	words.scale = Vector2.ONE * WORD
+	words.position = Vector2(258, 66)
+	add_child(words)
 	_hint = _label(ui, Vector2(262, 248), 214)
 	_hint.modulate = Color("#c9a99a")
 	_hint.visible = _film == ""
@@ -52,6 +58,7 @@ func _ready() -> void:
 		_qa.call_deferred()
 	elif _film != "":
 		hero.auto = false
+		words.auto = false
 		DirAccess.make_dir_recursive_absolute(_film)
 		get_window().mode = Window.MODE_WINDOWED
 		get_window().size = Vector2i(1280, 720)
@@ -81,14 +88,13 @@ func _draw() -> void:
 	draw_circle(Vector2(128, 122), 112, Color("#6d4650"))
 	draw_circle(Vector2(128, 122), 88, Color("#805560"))
 	draw_rect(Rect2(0, 226, 480, 44), Color("#8f6466"))
-	draw_rect(Rect2(250, 82, 216, 74), Color("#33203a"))
-	draw_rect(Rect2(251, 83, 214, 72), Color("#43293f"))
 
 
 func _next() -> void:
 	_n = (_n + 1) % LINES.size()
 	var l: Array = LINES[_n]
 	hero.say(I18n.row_text(l[0]), l[1], l[2])
+	words.say(hero.text, l[1], WIDE)
 
 
 func _process(dt: float) -> void:
@@ -97,6 +103,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	if _film != "":
 		hero.step(dt)
+		words.step(dt)
 		_wait -= dt
 		if hero.text == "" or not hero.talking() and hero.said > hero.text.length() * hero.char_sec() + 1.3:
 			if _wait <= 0.0:
@@ -120,7 +127,7 @@ func _process(dt: float) -> void:
 			hero.gaze_at(m)
 		else:
 			hero.gaze_free()
-	_say.text = hero.text.left(int(hero.said / hero.char_sec()) + 1)
+	words.shown = hero.said / hero.char_sec() + 1.0 if hero.text != "" else 0.0
 
 
 func _grab(i: int) -> void:
@@ -175,10 +182,15 @@ func _qa() -> void:
 				if hero._mouth() != HeroTalk.MOOD[mood]["mouth"] or hero._pose != HeroTalk.REST:
 					bad.append("%s/%s 说完没收住" % [mood, act])
 		for l in LINES:
-			_say.text = I18n.row_text(l[0])
-			await get_tree().process_frame
-			if _say.get_line_count() * _say.get_line_height() > 58:
-				bad.append("字太长 " + _say.text)
+			var line := I18n.row_text(l[0])
+			words.say(line, l[1], WIDE)
+			var last: Vector2 = words._put[-1][1]
+			for q in words._put:
+				last = last.max(q[1] + Vector2(HeroWords._wide(q[0]), 4))
+				if HeroWords._glyph(q[0]).is_empty():
+					bad.append("没有这个字 " + q[0])
+			if words.position.x + last.x * WORD > 474.0 or words.position.y + last.y * WORD > 236.0:
+				bad.append("字太长 %s %s" % [line, last])
 	if shake > 0:
 		bad.append("头抖了 %d 次" % shake)
 	print("HERO_TALK_QA ", "PASSED" if bad.is_empty() else "FAILED", " 用到头的格子 ", seen.size(), " ", bad.slice(0, 6))
