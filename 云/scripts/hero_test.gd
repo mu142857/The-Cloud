@@ -24,6 +24,8 @@ var _t := 0.0
 var _shot := 0
 var _seen := {"far": 0.0, "air": 0, "ticks": 0, "slip": 0.0}
 var _last := {}
+var _dir := 0
+var _since := 0.0
 
 
 func _ready() -> void:
@@ -37,8 +39,8 @@ func _ready() -> void:
 			I18n.lang = a.trim_prefix("--lang=")
 		elif a == "--heroqa":
 			_qa = true
-			_secs = 50.0
-			_script = [[0.0, 1], [24.0, 0], [26.0, -1]]
+			_secs = 40.0
+			_script = [[0.0, 1], [18.5, 0], [21.0, -1]]
 		elif a.begins_with("--do="):
 			for s in a.trim_prefix("--do=").split(","):
 				_script.append([float(s.get_slice("@", 1)), int(s.get_slice("@", 0))])
@@ -148,7 +150,7 @@ func _process(delta: float) -> void:
 		_shot += 1
 	if (_film != "" or _qa) and _t > _secs:
 		if _qa:
-			var ok: bool = _seen["far"] > 1100.0 and hero.position.x < 300.0 and _seen["slip"] == 0.0 and _seen["buried"] == 0
+			var ok: bool = _seen["far"] > 1100.0 and hero.position.x < 300.0 and _seen["slip"] == 0.0 and is_equal_approx(_seen["slow"], Hero.SPEED) and is_equal_approx(_seen["quick"], Hero.SPEED) and _seen["buried"] == 0
 			print("HERO_QA %s %s end=%s" % ["PASSED" if ok else "FAILED", _seen, hero.position])
 		get_tree().quit()
 
@@ -169,9 +171,17 @@ func _save(i: int) -> void:
 	get_viewport().get_texture().get_image().save_png("%s/%04d.png" % [_film, i])
 
 
-## 扒住的不许滑；身子不许埋进土里；同时在找的不许太多
+## 起步以后每一帧走的路必须一样长；扒住的不许滑；身子不许埋进土里；同时在找的不许太多
 func _check() -> void:
 	_seen["ticks"] += 1
+	if hero.dir != _dir:
+		_dir = hero.dir
+		_since = 0.0
+	_since += get_process_delta_time()
+	if _dir != 0 and _since > Hero.START_TIME + 0.05 and hero.position.x > 30.0 and hero.position.x < W - 30.0:
+		_seen["slow"] = minf(_seen.get("slow", INF), absf(hero.vel))
+		_seen["quick"] = maxf(_seen.get("quick", 0.0), absf(hero.vel))
+	_seen["jolt"] = maxf(_seen.get("jolt", 0.0), absf(hero._vy))
 	_seen["far"] = maxf(_seen["far"], hero.position.x)
 	var n := 0
 	for i in hero.legs.size():

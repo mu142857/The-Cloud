@@ -7,7 +7,9 @@ extends Node2D
 ##   扒住 GRIP   触手尖钉在世界里的一点上，一点不滑；身子往前走，它被落在后面
 ##   去找 REACH  落得太远就松开，朝前面打一扇射线，在真碰得到的地方里挑一个；先够到近一点的地方拍一下，再挪过去扒住
 ##   扑空 GROPE  前面什么都碰不到（坑、崖边）：伸在空中晃，过一会儿再找
-## 身子不是自己走的：前面有几条扒住了才拉得动，一条都没有就停。身子多高看扒住的那几点有多高，所以上台阶、过沟、踩石头都不用另外画。
+## 身子一直匀速走，只有起步和停下有加减速；是触手去赶身子的节奏，不是身子等触手。身子多高看扒住的那几点有多高，慢慢升降，
+## 所以上台阶、过沟、踩石头都不用另外画。
+## 扒住的触手有重量：从大衣底下坠到地上，前半截悬着，后半截贴着地面躺平，不是拿尖儿点地。
 ## 帽子、头、大衣、手是 art/characters/hero/hero_small.png（tools/hero_art.py），盖在触手上面。
 ##
 ## 用法：solid_fn = func(p: Vector2) -> bool（世界里这一点是不是实的）；dir = -1 / 0 / 1；fast = 快走。position = 脚底。
@@ -15,7 +17,9 @@ extends Node2D
 const SHEET := preload("res://art/characters/hero/hero_small.png")
 const FRAME := Vector2i(80, 72)
 const FOOT := Vector2i(38, 66)
-const SPEED := 84.0
+const SPEED := 72.0                 # 匀速（作者 12-24：「移动肯定是平均速度，不能说一顿一顿，最多就是起步和结束的时候会有一个启动速度」）
+const START_TIME := 0.35            # 从停到匀速、从匀速到停各要多久
+const STOP_TIME := 0.25
 const FAST := 1.7
 const REACH_MAX := 52.0             # 触手最长够多远
 const REAR := 15.0                  # 落在根后面多远就该松开了
@@ -58,6 +62,7 @@ var bounds := Vector2(-INF, INF)    # 左右能走到哪
 var _y := 0.0
 var _x := 0.0
 var _vy := 0.0
+var _goal_y := 0.0
 var _clock := 0.0
 var _idle_t := 0.0
 var _next_feel := 1.2
@@ -90,6 +95,7 @@ func place(at: Vector2) -> void:
 	_x = at.x
 	_y = _drop(at.x, at.y - 60.0, 200.0)
 	_vy = 0.0
+	_goal_y = _y
 	vel = 0.0
 	legs.clear()
 	var xs := [-8.0, 0.0, 8.0, -6.0, 2.0, 9.0]
@@ -163,9 +169,9 @@ func step(delta: float) -> void:
 			busy += 1
 		elif (l.tip.x - _x) * f > 5.0:
 			ahead += 1
-	var pull: float = [0.0, 0.7, 1.0, 1.1, 1.15, 1.15, 1.15][ahead]
 	var top := SPEED * (FAST if fast else 1.0)
-	vel = move_toward(vel, dir * top * pull, (420.0 if dir != 0 else 260.0) * delta)
+	var goal_v := dir * top if busy < 6 else 0.0                   # 六条全扑空了才停
+	vel = move_toward(vel, goal_v, top / (START_TIME if dir != 0 else STOP_TIME) * delta)
 	var nx := clampf(_x + vel * delta, bounds.x, bounds.y)
 	if _blocked(nx):
 		vel = 0.0
@@ -175,7 +181,7 @@ func step(delta: float) -> void:
 	_height(delta)
 	_place_node()
 	# 谁落得最远谁先松开。留至少两三条扒着
-	var limit := 4 if fast or absf(vel) > 60.0 else 3
+	var limit := 4 if fast else 3
 	var worst: Leg = null
 	var worst_k := 0.0
 	for l in legs:
@@ -191,7 +197,7 @@ func step(delta: float) -> void:
 		for l in legs:
 			if l.st == GRIP and (worst == null or (l.tip.x - worst.tip.x) * f < 0.0):
 				worst = l
-	if worst != null and (busy < limit or worst_k > 14.0):
+	if worst != null and (busy < limit or worst_k > 9.0):
 		_seek(worst, dir if dir != 0 else signi(int(_root(worst).x - worst.tip.x)))
 	elif dir == 0 and busy == 0 and _idle_t > _next_feel:        # 站着也不老实：伸一条出去摸一摸
 		_next_feel = _idle_t + _rng.randf_range(0.9, 2.4)
@@ -218,12 +224,12 @@ func _height(delta: float) -> void:
 			sum += l.tip.y * k
 			w += k
 	var goal := sum / w if w > 0.0 else _y + 60.0 * delta
-	for ox in [-10.0, -5.0, 0.0, 5.0, 10.0, facing * 15.0]:
+	for ox in [-10.0, -5.0, 0.0, 5.0, 10.0, facing * 15.0, facing * 22.0, facing * 29.0]:
 		var g := _drop(_x + ox, _y - 34.0, 60.0)
 		if not is_nan(g):
-			goal = minf(goal, g + 5.0)
-	goal += sin(_walked * 0.17) * 1.1 if absf(vel) > 8.0 else 0.0
-	_vy += ((goal - _y) * 150.0 - _vy * 21.0) * delta
+			goal = minf(goal, g + 6.0)
+	_goal_y = lerpf(_goal_y, goal, 1.0 - exp(-delta * 9.0))         # 先磨平再跟，上台阶是慢慢升上去的
+	_vy += ((_goal_y - _y) * 130.0 - _vy * 22.0) * delta
 	_y += _vy * delta
 
 
@@ -241,12 +247,12 @@ func _seek(l: Leg, d: int) -> void:
 	var a := Vector2(r.x, r.y + 5.0)
 	var best := Vector2.INF
 	var score := -INF
-	var ahead: float = l.want + absf(vel) * 0.16
+	var ahead: float = l.want * 0.85 + absf(vel) * 0.36                 # 伸过去要时间，身子不等它，所以要够到身子将来在的地方前面
 	if dir == 0:
 		ahead = 17.0
 	for i in 13:                                                  # 从斜上方一路摸到脚下
-		var ang := lerpf(-0.8, 1.45, i / 12.0) + _rng.randf_range(-0.05, 0.05)
-		var p := _feel(a, Vector2(cos(ang) * d, sin(ang)), REACH_MAX + absf(vel) * 0.12)
+		var ang := lerpf(-0.7, 1.35, i / 12.0) + _rng.randf_range(-0.05, 0.05)
+		var p := _feel(a, Vector2(cos(ang) * d, sin(ang)), REACH_MAX + absf(vel) * 0.38)
 		if p == Vector2.INF or (p.x - r.x) * d < 3.0:
 			continue
 		var s := -absf((p.x - r.x) * d - ahead) + _rng.randf_range(0.0, 6.0)
@@ -271,7 +277,7 @@ func _seek(l: Leg, d: int) -> void:
 	var px := best.x - d * _rng.randf_range(6.0, 11.0)            # 先在近一点的地方拍一下
 	var py := _drop(px, minf(best.y, r.y) - 4.0, 70.0)
 	l.probe = Vector2(px, py) if not is_nan(py) else best + Vector2(-d * 4.0, -5.0)
-	l.dur = (0.33 + l.from.distance_to(best) * 0.0022) / (1.5 if fast else 1.0)
+	l.dur = (0.27 + l.from.distance_to(best) * 0.0022) / (1.5 if fast else 1.0)
 	if dir == 0:
 		l.dur *= 1.7
 
@@ -313,19 +319,44 @@ func _bend(l: Leg, delta: float) -> void:
 	var side := signf(v.x) if absf(v.x) > 3.0 else signf(l.root.x * facing + 0.1)
 	var c1 := r + Vector2(v.x * 0.30 + side * loose * 9.0, 7.0 + loose * 3.0)
 	var c2 := l.tip + Vector2(-v.x * 0.20 + side * loose * 4.0, -9.0 - loose * 3.0)
-	var wob := 0.5 if l.st == GRIP else 2.6
 	var k := 1.0 - exp(-delta * (26.0 if l.st == GRIP else 20.0))
+	var c := _touch(r, l.tip) if l.st == GRIP else Vector2.INF
 	for i in N:
 		var u := i / float(N - 1)
-		var p := r.bezier_interpolate(c1, c2, l.tip, u)
-		p.x += sin(_clock * 7.0 + l.seed + u * 5.0) * wob * sin(u * PI)
+		var p: Vector2
+		if c == Vector2.INF:
+			p = r.bezier_interpolate(c1, c2, l.tip, u)
+		elif u < 0.5:                                             # 坠下来的半截，落地前先鼓出去一点
+			p = r.bezier_interpolate(r + Vector2(v.x * 0.06, (c.y - r.y) * 0.6), c + Vector2(-(l.tip.x - c.x) * 0.45, -1.5), c, u * 2.0)
+		else:                                                     # 躺在地上的半截，顺着地面的起伏
+			var x := lerpf(c.x, l.tip.x, u * 2.0 - 1.0)
+			var g := _drop(x, minf(c.y, l.tip.y) - 9.0, 30.0)
+			p = Vector2(x, (l.tip.y if is_nan(g) else g) - _rad(u) + 1.2)
+		if l.st != GRIP:
+			p.x += sin(_clock * 7.0 + l.seed + u * 5.0) * 2.4 * sin(u * PI)
 		for j in 8:
 			if not _solid(p):
 				break
 			p.y -= 1.0
 		l.nodes[i] = l.nodes[i].lerp(p, k)
 	l.nodes[0] = r
-	l.nodes[N - 1] = l.tip
+	l.nodes[N - 1] = l.tip - Vector2(0, 0.4)
+
+
+## 这条触手从哪里开始挨着地。地面太陡、中间是空的，或者就在脚底下，返回 INF（那就悬着，只有尖儿扒住）
+func _touch(r: Vector2, tip: Vector2) -> Vector2:
+	if absf(tip.x - r.x) < 7.0:
+		return Vector2.INF
+	var x := lerpf(r.x, tip.x, 0.42)
+	var g := _drop(x, minf(r.y, tip.y) - 2.0, 60.0)
+	if is_nan(g) or absf(g - tip.y) > 13.0 or g < r.y + 3.0:
+		return Vector2.INF
+	return Vector2(x, g - _rad(0.5) + 1.2)
+
+
+## 触手多粗：根上粗，落地的地方被压宽一点，往尖儿收
+func _rad(u: float) -> float:
+	return lerpf(4.3, 0.95, pow(u, 0.95)) + 0.5 * exp(-pow((u - 0.5) * 7.0, 2.0))
 
 
 # ===================================================================== 画
@@ -372,7 +403,7 @@ func _tube(l: Leg) -> void:
 	rad.resize(n)
 	for i in n:
 		var u := i / float(n - 1)
-		rad[i] = lerpf(4.1, 0.95, pow(u, 0.8))
+		rad[i] = _rad(u)
 	var best := {}                                                # 格子 -> [离中心几成, 第几个点]
 	for i in n:
 		var c := pts[i]
@@ -395,6 +426,8 @@ func _tube(l: Leg) -> void:
 		var lv := clampi(int(roundf((b + 0.55) / 1.5 * hi)), 0, hi)
 		if key.y < hem + 3:                                       # 大衣底下的影子
 			lv = maxi(lv - 2, 0)
+		if w.y > 0.62 and i > n * 0.4:                            # 压着地的那一边没有光
+			lv = maxi(lv - 1, 0)
 		var col := SKIN[lv]
 		if not l.far and i > n * 0.35 and i % 4 < 1 and w.y > 0.35 and w.y < 0.95:      # 吸盘
 			col = CUP
