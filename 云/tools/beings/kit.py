@@ -55,7 +55,7 @@ class S:
         """一条会变粗细的弯线：每个点 x,y,半宽"""
         c = curve(pts, False, 16); im = Image.new('L', (s.w*SS, s.h*SS), 0); d = ImageDraw.Draw(im)
         for x, y, r in c:
-            x = (x+dx+s.dx+.5)*SS; y = (y+dy+s.dy+.5)*SS; r = r*SS
+            x = (x+dx+s.dx+.5)*SS; y = (y+dy+s.dy+.5)*SS; r = max(r-.12, .5)*SS
             d.ellipse([x-r, y-r, x+r, y+r], fill=255)
         return _down(im, s.w, s.h)
     # ---- 色
@@ -73,7 +73,7 @@ class S:
             if 0 <= X < s.w and 0 <= Y < s.h: k[Y, X] = True
         if m is not None: k &= m
         s.rgb[k] = hexc(col); s.a |= k; return k
-    def vol(s, m, ramp, light=(-.55, -.75), round_=6., lift=0., bias=0., band=None, clean=5):
+    def vol(s, m, ramp, light=(-.55, -.75), round_=6., lift=0., bias=0., bounce=None, clean=5):
         """按左上的光分大面。ramp 暗到亮。round_ 越大越鼓。"""
         d = ndi.distance_transform_edt(np.pad(m, 1))[1:-1, 1:-1]
         h = np.sqrt(np.clip(1-(1-np.clip(d/round_, 0, 1))**2, 0, 1))*round_
@@ -95,6 +95,7 @@ class S:
                         r = lab == i; e = ndi.binary_dilation(r) & m & ~r
                         if e.any(): q[r] = np.bincount(q[e]).argmax()
         for lv in range(n): s.rgb[m & (q == lv)] = hexc(ramp[lv])
+        if bounce: s.rgb[m & (ny > .42) & (d < 3.2) & (q <= n//2)] = hexc(bounce)
         s.a |= m; return m
     def px(s, x, y, rows, pal, dx=0, dy=0):
         """一格一格写：空格和 . 不动，- 擦掉"""
@@ -104,6 +105,9 @@ class S:
                 if ch in ' .' or not (0 <= X < s.w and 0 <= Y < s.h): continue
                 if ch == '-': s.a[Y, X] = False
                 else: s.rgb[Y, X] = hexc(pal[ch]); s.a[Y, X] = True
+    def cast(s, m, col, dx=0, dy=1):
+        """m 压在别的东西上，先在底下留一道影子"""
+        k = np.roll(np.roll(m, dy, 0), dx, 1) & s.a & ~m; s.rgb[k] = hexc(col)
     def erase(s, m): s.a &= ~m
     def under(s, o):
         """把 o 垫在自己后面"""
