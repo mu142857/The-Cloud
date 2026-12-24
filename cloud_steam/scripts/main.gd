@@ -743,7 +743,7 @@ func _travel_move(m: Dictionary) -> bool:
 				if absf(player.feet().y - area.v(area.nodes[m.a]).y) > 4.0: return false
 			return false
 		"drop":
-			await _walk_to(Vector2(m.fx, 0), "")
+			await _walk_to(Vector2(m.fx, 0), _hint(m))
 			player.sim = {"down": true}
 			await _frames(3)
 			player.sim = {}
@@ -776,9 +776,7 @@ func jump(m: Dictionary, n: int) -> bool:
 	var over: bool = m.span[1] - m.span[0] >= 12.0
 	var dir := signf(m.tx - m.fx)
 	var key := ""
-	var hint := ""                          # 起跳的那条路要在分岔口选的（on = 从哪条路上跳）
-	if m.has("on"):
-		for i in area.floor_paths.size(): if [area.floor_paths[i].a, area.floor_paths[i].b] == m.on: hint = area.fork_hint(i, m.a)
+	var hint := _hint(m)
 	if over: await _walk_to(Vector2(clampf(m.tx, m.span[0] + 3.0 + n * 3.0, m.span[1] - 3.0 - n * 3.0), 0), hint)
 	else:
 		key = "right" if dir > 0 else "left" if dir < 0 else ""
@@ -795,6 +793,12 @@ func jump(m: Dictionary, n: int) -> bool:
 	if player.state != "ground": return false
 	await _walk_to(to, "")
 	return player.is_on_floor() and player.feet().distance_to(to) <= 9.0
+
+## 跳、落的那条路要在分岔口选的（on = 从哪条路上）：起步时要按住哪个键
+func _hint(m: Dictionary) -> String:
+	if m.has("on"):
+		for i in area.floor_paths.size(): if [area.floor_paths[i].a, area.floor_paths[i].b] == m.on: return area.fork_hint(i, m.a)
+	return ""
 
 ## 走到 x 停稳；hint = 分岔口要按住的 ↑ / ↓
 func _walk_to(to: Vector2, hint: String) -> void:

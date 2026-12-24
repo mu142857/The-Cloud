@@ -67,7 +67,7 @@ class S:
         s.rgb[k] = hexc(col); s.a |= k; return k
     def line(s, m, pts, col, dx=0, dy=0):
         """1 格宽的实线，每一格都挨着，只画在 m 里；m=None 就随便画"""
-        c = curve(pts, False, 24); k = np.zeros((s.h, s.w), bool)
+        c = curve(pts, False, 120); k = np.zeros((s.h, s.w), bool)
         for x, y in c[:, :2]:
             X, Y = int(round(x+dx+s.dx)), int(round(y+dy+s.dy))
             if 0 <= X < s.w and 0 <= Y < s.h: k[Y, X] = True
@@ -142,7 +142,7 @@ def font(sz):
     for p in ('/System/Library/Fonts/Hiragino Sans GB.ttc', '/System/Library/Fonts/STHeiti Medium.ttc'):
         if os.path.exists(p): return ImageFont.truetype(p, sz)
 def ref(n):
-    R = {'deer': ('deer/deer_idle.png', 0, 0, 53, 58), 'rat_chef': ('rat_chef/rat_chef.png', 0, 0, 31, 40), 'snake': ('snake/snake.png', 0, 0, 62, 50),
+    R = {'deer': ('deer/deer_idle.png', 0, 0, 53, 58), 'rat_chef': ('rat_chef/rat_chef.png', 0, 0, 31, 40), 'snake': ('snake/snake.png', 0, 0, 31, 50),
          'octo': ('octo/octo.png', 0, 0, 96, 80), 'rabbit': ('rabbit/rabbit.png', 0, 0, 44, 52), 'toucan': ('toucan/toucan.png', 0, 0, 27, 29)}[n]
     i = Image.open(CH+'/'+R[0]).convert('RGBA').crop((R[1], R[2], R[1]+R[3], R[2]+R[4])); return i.crop(i.getbbox())
 def lineup(ims, scale=4, bg=(205, 165, 140), gap=8, ground=(150, 92, 84), pad=8, labels=None):

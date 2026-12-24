@@ -111,11 +111,6 @@ G.write("路西头", "jishi_build.py")
 J = Region("集市")
 X0, Y0 = J.D["offset"]
 N = {k: (v[0] - X0, v[1] - Y0) for k, v in J.N.items()}
-def ground(cn):                                                                # 某一层的地面，一条线
-    pts = sorted([q[0] - X0, q[1] - Y0] for l in J.D["lines"] if l["cn"] == cn for q in l["points"])
-    return lambda x: float(np.interp(x, [q[0] for q in pts], [q[1] for q in pts]))
-kinds = {l["cn"] for l in J.D["lines"]}
-walk_line = lambda a, b: [p for p in J.D["paths"] if p["kind"] == "walk"]
 DECK = [[q[0] - X0, q[1] - Y0] for p in J.D["paths"] if p["kind"] == "walk" and p["block"][-2] == "s" for q in p["points"]]
 BED = [[q[0] - X0, q[1] - Y0] for p in J.D["paths"] if p["kind"] == "walk" and p["block"][-2] == "x" and p["points"][0][1] < 1500 and p["points"][0][1] > 1100 for q in p["points"]]
 CIS = [[q[0] - X0, q[1] - Y0] for p in J.D["paths"] if p["kind"] == "walk" and p["points"][0][1] > 1600 for q in p["points"]]
@@ -201,10 +196,12 @@ post(l, 3990, 962, 827, 6)
 def frame(a, b, foot=D, w=5, beam=4):                                          # 棚的木头架子：两根柱子、一条能踩的梁
     a, b = N[a], N[b]
     for x in (a[0] + 5, b[0] - 10): post(l, x, foot(x), at([a, b], x), w)
-    for x in range(round(a[0]), round(b[0])): y = at([a, b], x); l.box(x, y, x + 1, y + beam, WOOD); l.box(x, y, x + 1, y + 1, WOOD_L)
+    for x in range(round(a[0]), round(b[0])): y = round(at([a, b], x)); l.box(x, y, x + 1, y + beam, WOOD); l.box(x, y, x + 1, y + 1, WOOD_L)
 for n in ("牌坊梁", "台阶口横梁", "晾布架"): frame(n + "左", n + "右", w=6, beam=7)
 frame("望台左", "望台右", lambda x: 462, 6, 7)
 for n in ("车棚顶", "仓棚顶"): frame(n + "左", n + "右"); post(l, (N[n + "左"][0] + N[n + "右"][0]) / 2, D(N[n + "左"][0] + 150), N[n + "左"][1], 5)
+for s in J.D["shops"]:
+    if s["walk"] and s["walk"] not in ("晾布架", "牲口棚顶"): frame(s["walk"] + "左", s["walk"] + "右")
 cloth(l, N["车棚顶左"][0], N["车棚顶右"][0], 592, 592, 5, 3); cloth(l, N["仓棚顶左"][0], N["仓棚顶右"][0], 596, 596, 6, 1)
 l.poly([(780, 541), (840, 541), (836, 562), (784, 562)], lch(.80, .06, 80)); l.box(790, 549, 830, 551, lch(.56, .06, 40))      # 牌坊上的木牌
 post(l, 3826, 346, 300, 3); l.poly([(3829, 300), (3858, 306), (3829, 314)], lch(.62, .14, 30))
@@ -241,12 +238,10 @@ frame("牲口棚顶左", "牲口棚顶右", B, 7); plank(l, 1652, 1168, 1812); l
 l.poly([(1592, N["草料包左"][1]), (1644, N["草料包左"][1]), (1646, B(1644) + 1), (1590, B(1592) + 1)], lch(.80, .10, 84)); l.box(1592, 1206, 1644, 1210, lch(.89, .08, 90)); l.box(1616, 1206, 1619, B(1617), lch(.62, .08, 70))
 plank(l, 3560, 1216, 3640)
 for x in (3580, 3620): disc(l, x, B(x) - 15, 16, lch(.46, .05, 48), 5)
-for n in ("墩台一", "墩台二", "晒药台", "墩台四"):                              # 桥墩边的台子
-    a = min((v for k, v in N.items() if k.startswith(n) or (n == "墩台二" and k.startswith("墩梯二")) or (n == "晒药台" and k == "药台梯顶")), key=lambda v: v[0]); y = {"墩台一": 1100, "墩台二": 1080, "晒药台": 1070, "墩台四": 1100}[n]
-for x0, x1, y in ((2000, 2120, 1100), (2500, 2624, 1080), (2796, 2904, 1070), (3556, 3696, 1100)): plank(l, x0, y, x1)
+for x0, x1, y in ((2000, 2120, 1100), (2500, 2624, 1080), (2796, 2904, 1070), (3556, 3696, 1100)): plank(l, x0, y, x1)      # 桥墩边的台子
 for p in J.D["paths"]:
     if p["kind"] == "ladder": a, b = sorted((q[1] - Y0) for q in (p["points"][0], p["points"][-1])); ladder(l, p["points"][0][0] - X0, a, b, (.62, .055, 60))
-for (n, col) in (("窖水路口", "2c2529"),):                                      # 往暗渠去的洞
+for n, col in (("窖水路口", "2c2529"),):                                      # 往暗渠去的洞
     x, y = N[n]; c.poly([(x - 18, y + 1), (x - 18, y - 38), (x - 8, y - 52), (x + 8, y - 52), (x + 18, y - 38), (x + 18, y + 1)], hexc("8c7468")); c.poly([(x - 14, y + 1), (x - 14, y - 36), (x - 6, y - 47), (x + 6, y - 47), (x + 14, y - 36), (x + 14, y + 1)], hexc(col))
 r = R(6)
 for x in (40, 150, 330, 700, 880, 4730, 4900, 5080, 5420, 5580):
@@ -383,7 +378,6 @@ for i, s in enumerate(J.D["shops"]):
         if fade: e["fades"] = fade
         stalls.append(e)
     if s["who"] not in NAMED: keepers.append(dict(shop=s["id"], x=round((x0 + x1) / 2 + (14 if s["id"] in ("剃头", "干果", "卖伞的") else -8)) - X0, y=g - Y0, when=s["open"], facing=1 if i % 2 else -1, **({"house": blk + "/" + fade} if fade else {})))
-for n, k in (("车棚", 0),): pass
 J.things(dict(lane="under", bed="under", cis="under", cel="under", roof="roof"), 60)
 J.props = stalls + J.props                                                     # 摊子在前：画的时候垫在小物件后面
 J.write("西口", "jishi_build.py")
@@ -393,7 +387,6 @@ def path(*names): return [[round(q[0] - X0, 1), round(q[1] - Y0, 1)] for n in na
 WALKS = dict(剃头桥洞=[path("剃头摊西~接缝1430_968", "接缝1430_968~剃头摊东")], 木廊西=[path("木廊一西~木廊一中", "木廊一中~折中")], 药铺前=[path("木廊二西~墩梯二上", "墩梯二上~晒药梯顶", "晒药梯顶~下货梯脚", "下货梯脚~木廊二东")],
              挂铺=[path("木廊三西~挂铺三梯脚", "挂铺三梯脚~驴坡顶"), path("挂铺二左~挂铺二上", "挂铺二上~挂铺二右")], 茶馆=[path("木廊四西~墩梯四上", "墩梯四上~茶馆台阶脚"), path("茶馆顶西~茶馆顶中", "茶馆顶中~茶馆顶东")], 缝补桥洞=[path("茶馆台阶脚~缝补摊", "缝补摊~东坡中台")])
 flow = [dict(id=f["id"], line=[[round(q[0] - X0, 1), round(q[1] - Y0, 1)] for q in G.joined("路西头~沟西沿", "沟西沿~沟底", "沟底~沟东沿", "沟东沿~路东头")], a=f["from_"] - X0 + 20, b=f["to"] - X0 - 20, crowd=f["crowd"], way=f["way"]) for f in G.D["flow"]]
-shops_x = [(k["x"], k["y"]) for k in keepers]
 for f in J.D["flow"]:
     if not any(f["crowd"].values()): continue
     ls = [DECK] if f["layer"] == "桥面" else [BED] if f["layer"] == "河床" else WALKS[f["id"]]
@@ -404,3 +397,46 @@ for f in J.D["flow"]:
 houses = [dict(id=q["block"] + "/" + q["id"], x0=q["rect"][0] - X0, x1=q["rect"][0] + q["rect"][2] - X0, y=q["floors"][0]["y"] - Y0) for q in J.D["rooms"]]
 (ROOT / "data/maps/sand_ji.json").write_text(json.dumps(dict(_comment="tools/jishi_build.py 生成，别手改。写法看 scripts/crowd.gd 开头", block="sand_ji_s1", flow=flow, keepers=keepers, houses=houses), ensure_ascii=False, indent=1))
 print(f"摊子 {len(stalls)} 张图，守摊的路人 {len(keepers)} 个，人流 {len(flow)} 段")
+
+# ---------------------------------------------------------------- 有名字的人：集市 11 个、暗渠 4 个，写进 data/world.json 的 residents
+# (谁, 哪几段) → (平时放哪个动作, 招牌动作, 招牌放几遍, 平时放几遍, 坐不坐凳子)。数据里写了、图还没画的动作先用差不多的；写 None 的那一段人先不出来（没有躺着的图）
+ACT = {"sand_healer": {"morning": ("idle", None), "noon": ("lie", None), "afternoon": ("idle", "pulse"), "evening": ("idle", None)},
+       "sand_scribe": {"*": ("idle", "ponder", 1, 2, 1)}, "sand_candy": {"morning": ("idle", None), "evening": ("idle", None), "*": ("idle", "shout", 2, 1)},
+       "sand_teller": {"morning": None, "evening": ("idle", None), "*": ("idle", "suspense", 1, 2)}, "sand_drummer": {"noon": ("lie", None), "afternoon": ("idle", None), "*": ("idle", "drum", 1, 5)},
+       "sand_cowman": {"morning": ("idle", "badmouth"), "noon": ("idle", "badmouth"), "*": ("idle", None)}, "sand_junkman": {"morning": None, "*": ("idle", "stash", 1, 3)},
+       "sand_pickpocket": {"noon": ("lie", None), "afternoon": ("idle", "snatch", 1, 4), "*": ("idle", None)}, "sand_potseller": {"*": ("idle", "startle", 1, 5, 1)},
+       "sand_clothseller": {"*": ("idle", "shake", 1, 3, 1)}, "sand_greens": {"*": ("idle", "spray", 1, 3, 1)},
+       "sand_dredger": {"morning": ("idle", "dredge", 3, 1), "afternoon": ("idle", "dredge", 3, 1), "*": ("sit", None, 1, 1, 1)}, "sand_roper": {"noon": ("sit", None, 1, 1, 1), "evening": ("idle", None), "*": ("idle", "tug", 3, 1)},
+       "sand_canalkid": {"noon": ("sit", None, 1, 1, 1), "evening": ("wait", None, 1, 1, 1), "*": ("idle", "brave", 1, 3)}, "sand_jarkeeper": {"*": ("idle", "pour", 1, 2)}}
+folk = []
+for reg in (J, Region("暗渠")):
+    for p in reg.D["people"]:
+        for d in p["day"]:
+            for part in d["when"]:
+                how = ACT[p["who"]].get(part, ACT[p["who"]].get("*"))
+                if how is None: continue
+                base, act, times, idle, seat = (list(how) + [1, 2, 0][len(how) - 2:])[:5]
+                x, y, w, h = reg.rect[d["block"]]
+                e = {"area": d["block"], "name": p["name"], "who": p["who"], "at": round(d["at"] - x, 1), "y": round(d["y"] - y, 1), "facing": d["facing"]}
+                if base != "idle": e["base"] = base
+                if act: e.update(act=act, times=times, idle=idle)
+                if seat: e["seat"] = 1
+                if d.get("house"): e["house"] = d["house"]
+                else:
+                    f = next((q["id"] for q in reg.D["rooms"] if q["block"] == d["block"] and q["rect"][0] - 12 < d["at"] < q["rect"][0] + q["rect"][2] + 12 and abs(q["floors"][0]["y"] - d["y"]) < 12), None)
+                    if f: e["fades"] = f
+                same = next((o for o in folk if {k: v for k, v in o.items() if k != "when"} == e), None)
+                if same: same["when"].append(part)
+                else: folk.append(dict(e, when=[part]))
+bx, by = J.rect["sand_ji_x2"][:2]
+for x, f, when in ((8960, 1, ["morning", "noon"]), (9060, -1, ["morning", "noon"]), (9120, -1, ["afternoon", "evening"])):      # 牛：早上晌午两头，下午起只剩舍不得卖的那头
+    folk.append({"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": x - bx, "y": round(B(x - X0) + Y0 - by, 1), "facing": f, "act": "swish", "times": 2, "idle": 2, "when": when})
+folk.append({"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 9386 - bx, "y": round(B(2186) + Y0 - by, 1), "from": 9340 - bx, "to": 9440 - bx, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": PARTS})
+f = ROOT / "data/world.json"
+s = f.read_text(); i = s.index('"residents": [', s.index('"map": "res://data/maps/sand.json"')) + len('"residents": ['); j = i
+depth = 1
+while depth: depth += {"[": 1, "]": -1}.get(s[j], 0); j += 1
+rows = [q for q in json.loads("[" + s[i:j]) if not q["area"].startswith(("sand_ji_", "sand_qu_", "sand_ganji"))] + folk
+s = s[:i] + "\n" + ",\n".join("    " + json.dumps(q, ensure_ascii=False) for q in rows) + "\n   ]" + s[j:]
+json.loads(s); f.write_text(s)
+print(f"world.json：集市和暗渠一共 {len(folk)} 条居民（同一个人一天在几处就有几条）")

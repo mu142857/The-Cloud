@@ -78,11 +78,11 @@ class Beat:
 	## 有没有哪个同伴正被惊动
 	func startled(me: Node2D) -> Node2D:
 		for m in men.values():
-			if m != me and is_instance_valid(m) and m.state != m.CALM: return m
+			if m != me and is_instance_valid(m) and (m.state != m.CALM or m.peek > 0.0): return m
 		return null
 
 	func tick(dt: float) -> void:
-		for m in men.values(): if is_instance_valid(m) and m.state != m.CALM: return
+		for m in men.values(): if is_instance_valid(m) and (m.state != m.CALM or m.peek > 0.0): return
 		t += dt
 
 ## 巡逻：甲在 u + 34，乙在 u。往哪边走，那边的人就是前面那个
@@ -207,12 +207,13 @@ func reset() -> void:
 	stalls.clear()
 	_claimed.clear()
 	truce = 0.0
-	if _icons and is_instance_valid(_icons): _icons.queue_free()
+	for n in [_icons, _desks, _indoor]:           # 先藏起来：这一帧它还会再画一次，那时 _desks 已经是新的了，会画错地方
+		if is_instance_valid(n):
+			n.hide()
+			n.queue_free()
 	_icons = null
-	if _desks and is_instance_valid(_desks): _desks.queue_free()
 	_desks = null
 	_seats.clear()
-	if _indoor and is_instance_valid(_indoor): _indoor.queue_free()
 	_indoor = null
 	_indoor_seats.clear()
 	_flags.clear()
@@ -343,6 +344,12 @@ func whistle(from: Node2D, x: float) -> void:
 		if o == from or absf(o.position.x - from.position.x) > float(o.rule.hear): continue
 		if absf(float(o.ground_fn.call(from.position.x)) + 1.0 - from.position.y) > 30.0: continue
 		o.hear(x)
+
+## 有东西响了（touch.gd 叫）：at 在哪响（世界坐标），far 传多远。只有同一层的听得见
+func noise(at: Vector2, far: float) -> void:
+	for o in police():
+		if absf(o.position.x - at.x) > far or absf(float(o.ground_fn.call(at.x)) - at.y) > float(o.rule.tall): continue
+		o.hear_noise(at.x)
 
 ## 他跟丢以后要凑近看的东西 [x, 半宽]：最近的两件小物件，加上她变的那件。别人刚看过的不再看
 func things_near(o: Node2D) -> Array:

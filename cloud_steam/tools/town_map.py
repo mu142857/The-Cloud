@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """把一片地方的块全拼起来，出一张整图，地图原大，上半是外面，下半是进屋以后（前墙都去掉）：
-  python3 tools/town_map.py → docs/陶瓦镇_整张.png；python3 tools/town_map.py 暗渠 → docs/暗渠_整张.png，上半加了游戏里那层暗。
+  python3 tools/town_map.py → docs/陶瓦镇_整张.png；python3 tools/town_map.py 暗渠 → docs/暗渠_整张.png，上半加了游戏里那层暗；
+  python3 tools/town_map.py 集市 [morning/noon/afternoon/evening] → docs/集市_整张.png，不写就是下午。
 全照 data/maps/sand.json、各块的 walk.json 和 data/world.json 的人画，前后次序和 scripts/town.gd 一样；最前面那层草（front）不画。"""
-import json, sys
+import json, os, random, sys
 from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-M = json.loads((ROOT / "data/maps/sand.json").read_text())
+M = json.loads((ROOT / os.environ.get("MAP", "data/maps/sand.json")).read_text())
 P = json.loads((ROOT / "data/world.json").read_text())["planets"]["sand"]
-PLACES = {"陶瓦镇": lambda i: not i.startswith(("sand_qu_", "sand_ji_", "sand_ganji")), "暗渠": lambda i: i.startswith("sand_qu_"), "集市": lambda i: i.startswith(("sand_ji_", "sand_ganji"))}
+PLACES = {"陶瓦镇": lambda i: not i.startswith(("sand_qu_", "sand_ji_", "sand_ganji", "sand_lan_dong")), "暗渠": lambda i: i.startswith("sand_qu_"), "集市": lambda i: i.startswith(("sand_ji_", "sand_ganji", "sand_lan_dong"))}
 NAME = sys.argv[1] if len(sys.argv) > 1 else "陶瓦镇"
+PART = sys.argv[2] if len(sys.argv) > 2 else "afternoon" if NAME == "集市" else "noon"      # 一天里的哪一段
 B = []
 for b in M["blocks"]:
     if not PLACES[NAME](b["id"]): continue
@@ -26,13 +28,34 @@ def person(s):
     who = ROOT / "art/patrol" / s["who"] / s["who"]
     k = json.loads(who.with_suffix(".json").read_text())
     (fw, fh), (ax, ay), n = k["frame"], k["anchor"], k["cols"]
-    f = (k["anims"].get(s.get("act") or ("sleep" if s.get("kind") == "rest" else "idle")) or k["anims"]["idle"])["frames"][0]
+    f = (k["anims"].get(s.get("base", "") if s.get("base") else s.get("act") or ("sleep" if s.get("kind") == "rest" else "idle")) or k["anims"]["idle"])["frames"][0]
     c = Image.open(who.with_suffix(".png")).convert("RGBA").crop((f % n * fw, f // n * fh, f % n * fw + fw, f // n * fh + fh))
     if s.get("facing", 1) < 0: c, ax = c.transpose(Image.FLIP_LEFT_RIGHT), fw - 1 - ax
     b = next(b for b in B if b["id"] == s["area"])
     ys = [p[0][1] + (p[1][1] - p[0][1]) * (s["at"] - p[0][0]) / (p[1][0] - p[0][0]) for q in b["w"]["paths"] if q["kind"] != "ladder" for p in zip(q["points"], q["points"][1:]) if min(p[0][0], p[1][0]) <= s["at"] <= max(p[0][0], p[1][0]) and p[0][0] != p[1][0]]
     y = min(ys, key=lambda v: abs(v - s["y"]))
     return c, b["x"] - X0 + s["at"] - ax, b["y"] - Y0 + round(y) + 1 - s.get("lift", 0) - ay
+
+
+def crowd(im, C, open_):
+    """路人：多密照数据，具体站哪、长什么样和游戏里不是同一批（那边是 scripts/crowd.gd 排的）"""
+    b = next((b for b in B if b["id"] == C["block"]), None)
+    if b is None: return
+    r = random.Random(3)
+    def one(x, y, f):
+        if open_ and any(h["x0"] - 12 < x < h["x1"] + 12 and abs(y - h["y"]) < 14 for h in C["houses"]): return
+        n = f"sand_crowd_{r.randint(1, 18):02d}"; k = json.loads((ROOT / f"art/patrol/{n}/{n}.json").read_text()); q = k["anims"][r.choice(["idle", "walk", "haggle"])]["frames"]; q = q[r.randrange(len(q))]
+        c = Image.open(ROOT / f"art/patrol/{n}/{n}.png").convert("RGBA").crop((q % k["cols"] * 80, q // k["cols"] * 68, q % k["cols"] * 80 + 80, q // k["cols"] * 68 + 68))
+        c = Image.composite(Image.blend(c, Image.new("RGBA", c.size, (204, 176, 145, 255)), .24), Image.new("RGBA", c.size), c.getchannel("A"))
+        if f < 0: c = c.transpose(Image.FLIP_LEFT_RIGHT)
+        put(im, c, b["x"] - X0 + round(x) - (43 if f < 0 else 36), b["y"] - Y0 + round(y) - 63)
+    for f in C["flow"]:
+        n = f["crowd"][PART]; x = f["a"] + 10
+        while n and x < f["b"]:
+            i = next(i for i in range(1, len(f["line"])) if x <= f["line"][i][0] or i == len(f["line"]) - 1); p, q = f["line"][i - 1], f["line"][i]
+            one(x, p[1] + (q[1] - p[1]) * (x - p[0]) / max(.01, q[0] - p[0]), r.choice([-1, 1])); x += (0, 200, 96, 46, 30)[n] * r.uniform(.5, 1.4)
+    for k in C["keepers"]:
+        if PART in k["when"]: one(k["x"], k["y"], k["facing"])
 
 
 def whole(open_):
@@ -53,15 +76,18 @@ def whole(open_):
     def props(inside):
         for b in B:
             for p in b["w"].get("props", []):
+                if PART not in p.get("when", [PART]): continue
                 if bool(p.get("house")) != inside or (open_ and p.get("fades")): continue
                 for tail in ("_影", ""): pic(b, f"props/{p.get('file', p['id'])}{tail}", p["at"])
     def folk(inside):
         for s in P["residents"] + P["patrols"]:
-            if any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): put(im, *person(s))
+            if PART in s.get("when", [PART]) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): put(im, *person(s))
     houses("屋身", "室内", "漏光")
     props(True); folk(True)
     if not open_: houses("前墙")
-    props(False); folk(False)
+    props(False)
+    for path in M.get("crowd", []): crowd(im, json.loads((ROOT / path.replace("res://", "")).read_text()), open_)
+    folk(False)
     if not open_: houses("前景")
     return im
 
@@ -109,6 +135,6 @@ def put(im, t, x, y):
 
 if __name__ == "__main__":
     both = Image.new("RGB", (W, H * 2 + 12), (25, 24, 40))
-    both.paste(veil(whole(False)).convert("RGB"), (0, 0)); both.paste(veil(whole(True)).convert("RGB"), (0, H + 12))
-    both.save(ROOT / f"docs/{NAME}_整张.png")
+    both.paste(veil(whole(False), PART).convert("RGB"), (0, 0)); both.paste(veil(whole(True), PART).convert("RGB"), (0, H + 12))
+    both.save(os.environ.get("OUT", ROOT / f"docs/{NAME}_整张.png"))
     print(f"docs/{NAME}_整张.png：{both.size}")

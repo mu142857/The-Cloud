@@ -1,0 +1,22 @@
+{
+ "_comment": "每一种会动的东西的手感。type 是哪一套动法（写在 scripts/touch_things.gd），其余是数。加一种新东西 = 加一行，不用写代码。长度都是像素，时间都是秒。sound: [文件名, 音量 dB]；far = 响声传多远，近处的警察会往那边看",
+ "草": {"type": "bend", "freq": 2.0, "damp": 0.17, "most": 1.15, "wind": 0.75, "land": 60, "sound": ["branch_shift", -26]},
+ "高草": {"type": "bend", "freq": 1.5, "damp": 0.14, "most": 1.15, "wind": 0.85, "land": 80, "sound": ["branch_shift", -24]},
+ "枯枝": {"type": "bend", "freq": 4.2, "damp": 0.1, "most": 0.8, "wind": 0.3, "land": 40, "sound": ["branch_shift", -22]},
+ "松瓦": {"type": "tilt", "freq": 5.0, "damp": 0.16, "sink": 1, "hit": 0.1, "sound": ["cup_set", -16], "far": 40},
+ "碎瓦": {"type": "piece", "bounce": 0.32, "rub": 0.86, "loose": 185, "kick": [50, 130], "hop": [45, 105], "sound": ["crumbs", -18], "far": 80},
+ "罐片": {"type": "piece", "bounce": 0.3, "rub": 0.8, "loose": 185, "kick": [40, 110], "hop": [35, 80], "sound": ["crumbs", -20], "far": 60},
+ "重罐": {"type": "jar", "freq": 2.6, "damp": 0.13, "most": 2, "push": 17, "crack": 245, "sound": ["cup_set", -10], "far": 60, "crash": ["screw_dish", -4], "crash_far": 200},
+ "轻罐": {"type": "jar", "freq": 3.4, "damp": 0.12, "most": 3, "push": 22, "tip": 175, "roll": 0.16, "fastest": 250, "bounce": 0.3, "crack": 215, "smash": 185, "sound": ["cup_clink", -12], "far": 110, "crash": ["screw_dish", -6], "crash_far": 200},
+ "绳": {"type": "rope", "wave": 150, "stiff": 60, "damp": 2.4, "pull": 7, "wind": 0.6, "sound": ["branch_shift", -20]},
+ "布": {"type": "cloth", "freq": 1.3, "damp": 0.2, "most": 7, "wind": 5.0, "drag": 0.045},
+ "木板": {"type": "plank", "freq": 4.5, "damp": 0.22, "press": 1.4, "most": 3, "hit": 0.11, "sound": ["wood_knock", -20], "crumbs": 5},
+ "小虫": {"type": "bug", "near": 30, "startle": 90, "speed": 62, "back": [6, 11]},
+ "鸟": {"type": "bird", "near": 44, "fast": 92, "startle": 170, "back": [12, 24], "sound": ["branch_shift", -18]},
+ "水": {"type": "water", "speed": 38, "life": 1.3, "step": 0.22, "sound": ["water_drop", -14], "splash": ["splash_in", -10]},
+ "晃罐": {"type": "jar", "freq": 2.4, "damp": 0.07, "most": 3, "push": 20, "tip": 200, "roll": 0.16, "fastest": 250, "bounce": 0.3, "crack": 245, "smash": 200, "sound": ["cup_clink", -11], "far": 60, "crash": ["screw_dish", -5], "crash_far": 200},
+ "小碗": {"type": "jar", "freq": 3.4, "damp": 0.12, "most": 1, "push": 10, "tip": 120, "roll": 0.35, "fastest": 170, "bounce": 0.3, "crack": 215, "smash": 230, "sound": ["cup_clink", -16], "far": 70, "crash": ["screw_dish", -6], "crash_far": 120},
+ "摆设": {"type": "jar", "freq": 5.0, "damp": 0.12, "most": 1, "push": 30, "sound": ["cup_set", -18], "far": 20},
+ "串": {"type": "cloth", "row": 1, "freq": 1.7, "damp": 0.05, "most": 5, "wind": 2.4, "drag": 0.05, "sound": ["tools_clink", -20]},
+ "吊筐": {"type": "cloth", "row": 1, "stiff": true, "freq": 0.55, "damp": 0.03, "most": 4, "wind": 2.6, "drag": 0.0}
+}

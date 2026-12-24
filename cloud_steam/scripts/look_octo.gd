@@ -7,15 +7,43 @@ extends "res://scripts/look.gd"
 ## 梯子：climb 6 帧，往上正着放、往下倒着放（爬速 72 = 每帧 7.2 像素，改爬速要连帧速一起改）；停手先放到第 0 帧，再接 climb_hang。
 ## 躲：蜷 6 帧 → 变 5 帧，共 1.1 秒。蜷的 0.6 秒里被看见就弹回来；开始变色以后就认不出了。
 ##   没人看的时候会睁眼瞄、伸一截触手尖；有人看就全收起来。变身的计算放在后台线程，趁蜷的时候算完。
+##
+## 踩在地上：站、走、落地这些帧不直接放 octo.png，由 octo_rig.gd 照脚下画出来的地面（ground.gd）现画，八条触手各自贴着地；
+##   空中、爬梯、蜷起来、被拖着还是原来的图。两种都走同一步上色（环境光、地面的反光），脚下的影子也在那里算。
+##   一帧 0.1 秒里只画一次；跑过台阶这种高低不齐的地方，脚下变了 2 像素以上就中途再画一次。
+##   多出来的动作只有骨架、没有帧号：settle 停住以后晃两下，land_rest 落地再沉一下，pat / feel 站久了摸摸地、摸摸跟前的东西。
+## 触手碰到地的时候发 touched，尘土、草、瓦的反应听这个（字段看信号上面那行）。
 
 signal hid
 signal shown
 signal failed                       # 被看见，没躲成
+## at 世界坐标（贴着画出来的地面），kind = step 跑动落脚 / push 起跳蹬地 / land 落地 / slide 刹住 / pat 摸一下 / drag 被拖着擦过去，power 0～1
+signal touched(at: Vector2, kind: String, power: float)
 
 const MIMIC := preload("res://scripts/octo_mimic.gd")
 const SHEET := preload("res://art/octo/octo.png")
 const TIP := preload("res://art/octo/octo_tip.png")
 const META := preload("res://art/octo/octo.json")
+const RIG := preload("res://scripts/octo_rig.gd")
+const GROUND := preload("res://scripts/ground.gd")
+const FEET := preload("res://scripts/feet.gd")
+const STEPS := [[3, 6], [25], [6], [24, 28], [-6], [26]]      # 跑的第几帧，哪几条触手刚落地（离脚底几像素，朝前是正）。换走法要跟着改
+const TILT_IN := [7.5, 22.5, 38.0]  # 骨架用的坡：比 level 多一级，给台阶
+const TILT_OUT := [5.0, 20.0, 35.0]
+const HALF := 46                    # 脚下的地面往两边看多少列
+const SEE := 34                     # 脚下两边多远的地面变了要重画
+const SHADOW := Color(0.17, 0.05, 0.08)
+## 各种地方的光：mul 身上整体偏什么颜色，rim 朝光的边，floor_amt 肚子底下沾多少地面的颜色
+const LIGHTS := {
+	"sun": {"mul": Color(1.05, 1.0, 0.95), "rim": Color(1.0, 0.80, 0.52), "rim_amt": 0.12, "floor_amt": 0.30},
+	"shade": {"mul": Color(0.85, 0.89, 0.86), "rim": Color(0.66, 0.84, 0.50), "rim_amt": 0.07, "floor_amt": 0.26},
+	"room": {"mul": Color(0.84, 0.80, 0.84), "rim": Color(1.0, 0.84, 0.66), "rim_amt": 0.06, "floor_amt": 0.32},
+	"cellar": {"mul": Color(0.70, 0.72, 0.88), "rim": Color(0.55, 0.66, 0.92), "rim_amt": 0.06, "floor_amt": 0.26},
+	"none": {"mul": Color.WHITE, "rim": Color.BLACK, "rim_amt": 0.0, "floor_amt": 0.0},
+}
+## 不是太阳底下的地方：哪一块、块里的哪一片、哪种光（暗渠另有 under.gd 管，屋里 town.gd 知道）
+const PLACES := [["sand_huaishu", Rect2(436, 290, 190, 120), "shade"],      # 老槐树底下
+	["sand_huaishu", Rect2(0, 425, 1440, 115), "cellar"], ["sand_yaopo", Rect2(0, 740, 1660, 210), "cellar"], ["sand_tukeng", Rect2(0, 330, 190, 90), "cellar"]]      # 地窖和旧土洞
 const MS := 0.1
 const DUE := MS - 0.001            # 60 帧下 6 格加起来是 0.0999…，不减一点就会拖到第 7 格，变成 117 毫秒
 const LV := {2: "_up2", 1: "_up1", 0: "", -1: "_down1", -2: "_down2"}      # octo.json 里动作名的后缀
@@ -33,6 +61,8 @@ var watcher_fn: Callable            # () -> float：最近的人在哪（世界 
 var state := FREE
 var frame := 0                      # 现在是第几帧（自测看）
 var level := 0                      # 用哪一级坡的图：-2～2，正 = 面前是上坡
+var img: Image                      # 屏幕上现在这张（headless 里贴图读不回来，自测看这个）
+var shade_img: Image
 var last := {}                      # 上一次变成了什么（octo_mimic.grab 的结果）
 
 var _size: Vector2i
@@ -66,6 +96,30 @@ var _act_t := 0.0
 var _tip_side := 1
 var _tip_edge := 0
 var _pad := 0
+var _rig: RefCounted
+var _shade := Sprite2D.new()        # 脚下的影子
+var _feet: Node2D                   # 脚边的草和碎瓦，在她前面（feet.gd）
+var _pose := []                     # 现在画的是哪个姿势：["rig", 骨架第几帧] 或 ["sheet", octo.png 第几帧]
+var _tilt := 0                      # 骨架用第几级坡，-3～3
+var _drawn := 0                     # 屏幕上这张是照什么画的（hash），一样就不重画
+var _halfway := false               # 这一帧中途查过一次地面了
+static var HEADLESS := DisplayServer.get_name() == "headless"
+var eager := false                  # headless 里也张张都画
+var _skip := 0
+var _pic := -1                      # 后台画图的任务号
+var _pic_hash := 0
+var _pic_out := []
+var _pic_left := false              # 贴着的这张是朝左的
+var _under := PackedFloat32Array()  # 上次画的时候脚下的地面
+var _since := 0.0                   # 上次画到现在多久
+var _done := {}                     # 画好的：hash(照什么画的) → [图, 影子, 两张贴图]
+var _numbers := {}                  # octo.png 第几帧 → 色号
+var _lit := false                   # 这颗星球有没有光（main.gd 的 ENVS）
+var _light: Dictionary = LIGHTS.none.duplicate()
+var _light_t := 0.0
+var _floor := Color(0.55, 0.36, 0.28)
+var _bored := 8.0                   # 再站多久去摸一下
+var _fall := 0.0                    # 落地前掉得多快
 var _drops := PackedInt32Array()    # 伪装每一列比脚底低几像素（躲在坡上）
 
 func _ready() -> void:
@@ -74,11 +128,10 @@ func _ready() -> void:
 	_anims = META.data.anims
 	_sheet_img = _rgba(SHEET)
 	_tip_img = _rgba(TIP)
-	for s: Sprite2D in [_tip, _spr, _fake]:
+	_rig = RIG.new()
+	for s: Sprite2D in [_shade, _tip, _spr, _fake]:
 		s.centered = false
 		add_child(s)
-	_spr.texture = SHEET
-	_spr.region_enabled = true
 	_tip.region_enabled = true
 	_tip.hide()
 	_fake.hide()
@@ -87,6 +140,7 @@ func _ready() -> void:
 	_show()
 
 func _exit_tree() -> void:
+	_wait_pic()
 	_finish_job()
 
 func body_size() -> Vector2:
@@ -112,6 +166,11 @@ func tick(dt: float) -> void:
 		FREE: _free(dt)
 		HIDDEN: _hidden(dt)
 		_: _play_seq()
+	_refresh(dt)
+
+func set_env(cfg: Dictionary) -> void:
+	_lit = not cfg.is_empty()
+	_light = LIGHTS[_place()].duplicate()
 
 func _free(dt: float) -> void:
 	var m: String = player.motion()
@@ -124,6 +183,7 @@ func _free(dt: float) -> void:
 		_play("jump_crouch", 0)
 		return
 	if m in ["jump", "fall"]:
+		_fall = maxf(player.velocity.y, 0.0)
 		if m == "jump" or _air_t >= AIR_MIN: _air_pose()
 		return
 	if _anim in ["jump_rise", "jump_apex", "jump_fall"]:
@@ -132,6 +192,9 @@ func _free(dt: float) -> void:
 		if _t < DUE: return
 		if m == "idle" and _i == 0:
 			_play("jump_land", 1)
+			return
+		if m == "idle":
+			_play("land_rest", 0)
 			return
 		if m == "run":
 			_play("run_start", 1)                            # 压扁了不能一下就踮高
@@ -144,7 +207,11 @@ func _free(dt: float) -> void:
 		"stop":
 			if _anim in ["run", "run_start"]: _anim_to("run_stop")
 		_:
-			if _anim not in ["idle", "blink", "run_stop"]: _anim_to("idle")
+			if _anim not in ["idle", "blink", "run_stop", "settle", "land_rest", "pat", "feel"]: _anim_to("idle")
+	_bored = _bored - dt if m == "idle" else randf_range(5.0, 9.0)
+	if _anim == "idle" and _bored <= 0.0 and _tilt == clampi(_tilt, -2, 2):
+		_bored = randf_range(8.0, 14.0)
+		_anim_to("feel" if _thing_ahead() else "pat")
 	if _anim == "idle" and _clock > _next_blink:
 		_next_blink = _clock + randf_range(2.5, 5.0)
 		_anim_to("blink")
@@ -153,17 +220,17 @@ func _free(dt: float) -> void:
 	if _t < dur - 0.001: return
 	_t = maxf(_t - dur, 0.0)
 	_i += 1
-	if _prop and _anim == "run_start": _i = _list(_anim).size()          # 只借那一帧，不接着起步
+	if _prop and _anim == "run_start": _i = _count(_anim)                # 只借那一帧，不接着起步
 	_prop = false
-	if _i >= _list(_anim).size():
+	if _i >= _count(_anim):
 		match _anim:
 			"run_start": _anim = "run"
 			"run_stop":
 				if m == "stop":                              # 快走停下来滑得久：最后一帧撑住
 					_i -= 1
 					return
-				_anim = "idle"
-			"blink": _anim = "idle"
+				_anim = "settle"
+			"blink", "settle", "land_rest", "pat", "feel": _anim = "idle"
 		_i = 0
 	_show()
 
@@ -215,6 +282,8 @@ func _play(anim: String, i: int) -> void:
 func held(anim: String, i: int) -> Vector2:
 	level = 0
 	_play(anim, posmod(i, _anims[anim].frames.size()))
+	if anim == "held_walk" and _i % 2 == 0 and _t == 0.0: _tap(-16, "drag", 0.4)
+	_refresh(0.017)
 	return held_at(anim, i)
 
 func held_at(anim: String, i: int) -> Vector2:
@@ -239,16 +308,36 @@ func _step_level() -> void:
 	if player.facing != _face:
 		_face = player.facing
 		level = -level
+		_tilt = -_tilt
 	elif player.state == "ground":
-		level += signi(_want_level(player.ground_slope()) - level)
+		var deg: float = player.ground_slope()
+		level += signi(_want_level(deg) - level)
+		var now := absi(_tilt) if signi(_tilt) == int(signf(deg)) else 0
+		var n := 0
+		for k in 3: if absf(deg) >= (TILT_OUT[k] if now > k else TILT_IN[k]): n = k + 1
+		var d := n * int(signf(deg)) - _tilt
+		_tilt += signi(d) * (2 if absi(d) > 2 else 1)
 
 func _list(anim: String) -> Array:
 	return _anims.get(anim + LV[level], _anims[anim]).frames
 
 func _show() -> void:
 	_step_level()
-	var l := _list(_anim)
-	_show_frame(int(l[_i % l.size()]))
+	if _anims.has(_anim):                                     # 没有帧号的动作：frame 留着上一个
+		var l := _list(_anim)
+		frame = int(l[_i % l.size()])
+	if not _rig.has(_anim):
+		_show_frame(frame)
+		return
+	var r: Array = _rig.anim(_anim, _tilt)
+	_pose = ["rig", int(r[_i % r.size()])]
+	_spr.show()
+	_fake.hide()
+	if is_inside_tree(): _touch()
+	_refresh(0.0, true)
+
+func _count(anim: String) -> int:
+	return _list(anim).size() if _anims.has(anim) else _rig.anim(anim, 0).size()
 
 ## 第 k 帧在图里的格子（tools/pack_sheets.py 排成了多行，一行 cols 格）
 func _cell(k: int) -> Rect2i:
@@ -259,13 +348,204 @@ func _show_frame(k: int) -> void:
 	_spr.show()
 	_fake.hide()
 	frame = k
-	_spr.region_rect = _cell(k)
-	var left: bool = player != null and player.facing < 0
-	_spr.flip_h = left
-	_spr.position = Vector2(-(_size.x - 1 - _foot.x) if left else -_foot.x, -_foot.y)
+	_pose = ["sheet", k]
+	_refresh(0.0, true)
+
+# ---------------------------------------------------------------- 踩在地上
+## 脚下的地面：从脚底往两边各 HALF 列，每列比脚底低几像素（悬空 INF），已经翻成朝右。空中看的是正下方那层
+func _look_down() -> PackedFloat32Array:
+	var at := Vector2(roundf(global_position.x), roundf(global_position.y))
+	var idx: int = player.stood if player.stood >= 0 else player.on_path
+	var from := Vector2(at.x, player.feet().y)
+	if player.state != "ground":
+		idx = -1
+		from.y = _floor_under(at)
+		if from.y == INF or from.y - at.y > 56.0:
+			var none := PackedFloat32Array()
+			none.resize(HALF * 2 + 1)
+			none.fill(INF)
+			return none
+	var g := GROUND.line(player.area, from, idx, HALF)
+	for i in g.size(): g[i] -= at.y
+	if player.facing < 0: g.reverse()
+	return g
+
+func _floor_under(at: Vector2) -> float:
+	var y := INF
+	for f in player.area.floors_at(at.x): if f >= at.y - 6.0: y = minf(y, f)
+	return y
+
+## 该重画就重画。hard = 刚换了姿势。一帧 0.1 秒里最多查两次地面：换帧的时候、过了一半的时候
+func _refresh(dt: float, hard := false) -> void:
+	if player == null or player.area == null or _pose.is_empty() or not is_inside_tree(): return
+	_since += dt
+	_light_t -= dt
+	if _light_t <= 0.0:
+		_light_t = MS
+		_step_light()
+		_grass()
+	_take(false)
+	_place_pic()
+	if not _spr.visible or not hard and (_since < 0.05 or _halfway): return
+	_halfway = not hard
+	var g := _look_down()
+	if not hard and player.state == "ground" and (_pose[0] != "rig" or not _uneven(g)): return
+	var left: bool = player.facing < 0
+	var idx: int = player.stood if player.stood >= 0 else player.on_path
+	var no := PackedByteArray()
+	no.resize(RIG.W)
+	for x in RIG.W: no[x] = int(GROUND.hidden(player.area, idx, roundi(global_position.x) + (x - RIG.FX) * player.facing))
+	_light["floor"] = _floor
+	var job := {"pose": _pose, "tilt": _tilt, "push": Vector2i(0, _settle_on(g)), "left": left, "g": g, "light": _light.duplicate(), "no": no}
+	var h := hash(job)
+	_since = 0.0
+	_under = g
+	if h == _drawn: return
+	_drawn = h
+	job["high"] = 0.0 if player.state == "ground" else maxf(g[HALF], 0.0)
+	if _pose[0] == "sheet":
+		if not _numbers.has(_pose[1]): _numbers[_pose[1]] = _rig.numbers(_sheet_img.get_region(_cell(_pose[1])))
+		job["src"] = _numbers[_pose[1]]
+		job["wide"] = _size.x
+		job["foot"] = _foot
+	if _done.has(h):                                          # 平地上来回跑，画过的那几张接着用
+		_wait_pic()
+		_show_pic(h)
+		return
+	if HEADLESS:                                              # 自测里没人看，十张画一张，够发现画不出来的地方；ground_selftest 把 eager 打开，张张都画
+		_skip += 1
+		if not eager and _skip % 10 != 1: return
+		_done[h] = _render(_rig, job)
+		_show_pic(h)
+		return
+	_wait_pic()                                               # 开着窗口：后台线程画，下一个物理帧就贴上
+	_pic_hash = h
+	_pic_out = []
+	_pic = WorkerThreadPool.add_task(_render_into.bind(_rig, job, _pic_out))
+
+## 只碰 _rig 和 Image，不碰节点：在后台线程里跑
+static func _render(rig: RefCounted, job: Dictionary) -> Array:
+	rig.set_ground(job.g)
+	if job.has("src"): rig.put(job.src, job.wide, job.foot)
+	else: rig.draw(job.pose[1], job.tilt, job.push)
+	rig.hide_shade(job.no)
+	return [rig.paint(job.light, job.left), rig.shade(SHADOW, job.left, job.high), job.left]
+
+static func _render_into(rig: RefCounted, job: Dictionary, out: Array) -> void:
+	out.append_array(_render(rig, job))
+
+func _take(wait: bool) -> void:
+	if _pic < 0 or not wait and not WorkerThreadPool.is_task_completed(_pic): return
+	WorkerThreadPool.wait_for_task_completion(_pic)
+	_pic = -1
+	_done[_pic_hash] = _pic_out
+	_show_pic(_pic_hash)
+
+func _wait_pic() -> void:
+	_take(true)
+
+func _show_pic(h: int) -> void:
+	var d: Array = _done[h]
+	if d.size() == 3: d.append_array([ImageTexture.create_from_image(d[0]), ImageTexture.create_from_image(d[1])])
+	img = d[0]
+	shade_img = d[1]
+	_pic_left = d[2]
+	_spr.texture = d[3]
+	_shade.texture = d[4]
+	_shade.visible = _spr.visible and player.state != "climb"
+	if _done.size() > 64: _done.clear()
+	_place_pic()
+
+## 图贴在脚底，对齐整像素。影子留在地上：跳起来不跟着飞
+func _place_pic() -> void:
+	var at := global_position.round()
+	_spr.position = at - global_position + Vector2(-(RIG.W - 1 - RIG.FX) if _pic_left else -RIG.FX, -RIG.FY)
+	_shade.position = _spr.position
+	_shade.visible = _spr.visible and player.state != "climb"
+	if player.state == "air" and _shade.visible:
+		var y := _floor_under(at)
+		if y != INF and _under.size() and _under[HALF] != INF: _shade.position.y += y - at.y - _under[HALF]
+
+func _uneven(g: PackedFloat32Array) -> bool:
+	for i in range(HALF - SEE, HALF + SEE + 1):
+		if g[i] != _under[i] and (g[i] == INF or _under[i] == INF or absf(g[i] - _under[i]) >= 2.0): return true
+	return false
+
+## 身子坐多低：中间这一段地面平均比那条直的坡低几像素
+func _settle_on(g: PackedFloat32Array) -> int:
+	if _pose[0] != "rig": return 0
+	var t := tan(deg_to_rad(RIG.TILT[absi(_tilt)])) * signi(_tilt)
+	var sum := 0.0
+	var n := 0
+	for dx in range(-14, 15, 2):
+		var y := g[HALF + dx]
+		if y == INF: continue
+		sum += y + dx * t
+		n += 1
+	return clampi(roundi(sum / n), -4, 5) if n else 0
+
+## 现在在哪种光里
+func _place() -> String:
+	if not _lit or player == null or player.area == null: return "none"
+	var a: Node2D = player.area
+	var p: Vector2 = player.position - Vector2(0, 14)
+	for u in a.unders: if u.dark_at(p) > 0.15: return "cellar"
+	if a.town:
+		if a.town.indoors(player.feet()): return "room"
+		for b in a.book.blocks:
+			if b.rect.has_point(p):
+				for s in PLACES: if b.id.trim_suffix("@e").trim_suffix("@w") == s[0] and s[1].has_point(p - b.rect.position): return s[2]
+	return "sun"
+
+## 光慢慢换过去（约 0.4 秒），地面的颜色也跟着挪
+func _step_light() -> void:
+	var to: Dictionary = LIGHTS[_place()]
+	for k in to:
+		var now = _light[k]
+		_light[k] = to[k] if _near(now, to[k]) else lerp(now, to[k], 0.4)
+	if player.stood < 0 and player.on_path < 0: return
+	var c := GROUND.tint(player.area, player.stood if player.stood >= 0 else player.on_path, roundi(player.position.x))
+	if c.a > 0.0 and not _near(_floor, c): _floor = _floor.lerp(c, 0.4)
+
+## 脚边盖在触手前面的那一层
+func _grass() -> void:
+	if not is_instance_valid(_feet) or _feet.get_parent() != player.area:
+		_feet = FEET.new()
+		_feet.area = player.area
+		_feet.z_index = player.area.chen_z + 1
+		player.area.add_child(_feet)
+	_feet.tick(player.position)
+
+static func _near(a, b) -> bool:
+	if a is float: return absf(a - b) < 0.01
+	return maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))) < 0.05
+
+## 面前一条触手够得到的地方有没有东西（缸、筐、墙边的物件）
+func _thing_ahead() -> bool:
+	var t: Node2D = player.area.town
+	if t == null: return false
+	var p: Vector2 = player.feet() + Vector2(player.facing * 30, -12)
+	return t.props.any(func(q): return is_instance_valid(q.node) and t.shown(q) and Rect2(q.node.position, q.node.texture.get_size()).has_point(p))
+
+## 换到这一帧的时候，哪些触手碰到了地
+func _touch() -> void:
+	match _anim:
+		"run": for x in STEPS[_i % STEPS.size()]: _tap(x, "step", 0.5)
+		"jump_crouch": for x in [-20, 20]: _tap(x, "push", 0.6)
+		"jump_land": if _i == 0: for x in [-30, -17, 0, 18, 31]: _tap(x, "land", clampf(_fall / 420.0, 0.25, 1.0))
+		"run_stop": for x in [20, -14]: _tap(x, "slide", 0.4)
+		"pat": if _i in [3, 5]: _tap(34, "pat", 0.15)
+
+func _tap(dx: float, kind: String, power: float) -> void:
+	if player == null or player.area == null or touched.get_connections().is_empty(): return
+	var g := _look_down()
+	var x := roundi(dx * cos(deg_to_rad(RIG.TILT[absi(_tilt)])))
+	var y := g[HALF + x]
+	if y != INF: touched.emit(Vector2(roundf(global_position.x) + x * player.facing, roundf(global_position.y) + y), kind, power)
 
 func _show_tex(t: Texture2D) -> void:
 	_spr.hide()
+	_shade.hide()
 	_fake.show()
 	_fake.texture = t
 	_fake.position = Vector2(-MIMIC.FX, -MIMIC.FY - _pad)

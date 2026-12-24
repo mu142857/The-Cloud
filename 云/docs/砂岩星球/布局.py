@@ -58,7 +58,7 @@ class Area:
     # ------------------------------------------------------------ 拼
     def build(s,notes):
         s.cut(); bridges=[]; O=lambda q:[round(q[0]+s.off[0],1),round(q[1]+s.off[1],1)]; CN=dict(walk='地面',stairs='台阶',platform='平台',ladder='梯子')
-        for p in s.P: w=s.where(p['pts']); p['block']=w[0] if w else None
+        for p in s.P: w=s.where(p['pts'],1 if p['kind']=='ladder' else 12); p['block']=w[0] if w else None
         for p in s.P:
             if not p['block']: assert len(p['pts'])==2,('跨块要是直的',p); bridges.append(dict(a=s.node_block(p['a'])+'/'+p['a'],b=s.node_block(p['b'])+'/'+p['b'],kind=p['kind'],**({'house':p['house']} if 'house' in p else {})))
         rooms=[]
@@ -75,7 +75,7 @@ class Area:
         D={'_说明':notes,'area':s.name,'ring':s.ring,'offset':list(s.off),'size':list(s.size),'wall_h':90,
          'nodes':{k:O(v) for k,v in s.N.items()},'paths':[dict(a=p['a'],b=p['b'],kind=p['kind'],block=p['block'],points=[O(q) for q in p['pts']],**({'house':p['house']} if 'house' in p else {})) for p in s.P],'open_ends':sorted(set(s.open)),
          'blocks':[dict(id=b['id'],name=b['name'],rect=[b['rect'][0]+s.off[0],b['rect'][1]+s.off[1],*b['rect'][2:]],holds=b['holds'],paths=[p['a']+'~'+p['b'] for p in s.P if p['block']==b['id']],rooms=[r['name'] for r in rooms if r['block']==b['id']],props=[p['id'] for p in s.props if s.home(p['x'],p['foot'])==b['id']],people=[p['name'] for p in s.people if any(s.home(q['x'],q['y'])==b['id'] for q in p['day'])],**({'note':b['note']} if 'note' in b else {})) for b in s.blocks],
-         'bridges':bridges,'rooms':rooms,'lines':s.lines,'jumps':s.jumps,'steps':s.steps,
+         'bridges':bridges,'rooms':rooms,'lines':s.lines,'jumps':s.jumps,'drops':s.drops,'steps':s.steps,
          'props':[dict(id=p['id'],kind=p['kind'],block=s.home(p['x'],p['foot']),left=round(p['x']-p['w']/2+s.off[0],1),top=round(p['foot']-p['h']+s.off[1],1),inside=p['at'] in RID,mimic=True,fade_with=near(p),x=p['x']+s.off[0],foot=round(p['foot']+s.off[1],1),w=p['w'],h=p['h'],at=p['at'],carry=p['carry'],**{k:v for k,v in p.items() if k in('look','when','cargo','stall')}) for p in s.props],
          'people':[dict(name=p['name'],who=p['who'],job=p['job'],day=[dict({k:v for k,v in q.items() if k not in('x','y')},block=s.home(q['x'],q['y']),at=q['x']+s.off[0],y=round(q['y']+s.off[1],1)) for q in p['day']]) for p in s.people]}
         D.update(s.extra); s.D=D; return D
@@ -107,6 +107,13 @@ class Area:
                 for (x,u) in(p['pts'][0],p['pts'][-1]):
                     n=[x+d for d in range(-REACH,REACH+1,4) if f(t,x+d) is not None and 0<=f(t,x+d)-u<=130]
                     if n and p['kind']=='platform': s.E[(ident(p),ident(t))]='跳下去'
+        s.drops=[]; by={ident(p):p for p in L}      # 隔着空当、按 ↓ 下不去的，写明往回跳。另开一栏，不混进 jumps
+        for j in s.jumps:
+            lo,hi=by[j['from']],by[j['to']]
+            if j['gap']<1 or j['rise']<8 or hi['kind']!='platform': continue
+            U=[q for k,q in enumerate(L) if q['kind']=='platform' and root(k)==root(L.index(hi)) and abs(q['pts'][0][1]-hi['pts'][0][1])<1]; a,b=lo['pts'][0][0],lo['pts'][-1][0]
+            if any(min(q['pts'][0][0],q['pts'][-1][0])<max(a,b) and max(q['pts'][0][0],q['pts'][-1][0])>min(a,b) for q in U): continue
+            s.drops.append({'from':j['to'],'to':j['from'],'from_at':j['to_at'],'to_at':j['from_at'],'rise':-j['rise'],'gap':j['gap']})
         def below(x,y,me):
             c=[(f(t,x),t) for t in L if t is not me and f(t,x) is not None and f(t,x)>y+8]; return min(c,key=lambda k:k[0])[1] if c else None
         s.falls=[]

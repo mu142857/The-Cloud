@@ -35,6 +35,11 @@ func run() -> void:
 	look = p.look
 	# 分两份同时跑：--hidetest=move 躲藏、按键、爬梯、墙；--hidetest=patrol 巡逻的人；只写 --hidetest 就全测
 	var args := OS.get_cmdline_user_args()
+	if "--hidetest=ground" in args:           # 触手贴地、影子、环境光
+		await load("res://scripts/ground_selftest.gd").new().run(self)
+		print("SELFTEST %s checks=%d fails=%d" % ["PASS" if main.fails == 0 else "FAIL", main.checks, main.fails])
+		get_tree().quit(0 if main.fails == 0 else 1)
+		return
 	if not "--hidetest=patrol" in args:
 		await _every_spot()
 		await _keys()

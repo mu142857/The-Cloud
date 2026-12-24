@@ -123,7 +123,7 @@ def hill(S):
     P = S.light(gain=.62, T=17); a = S.paint(1.6 * np.clip(1 - (G - S.Y) / 40, 0, 1) * S.dark); a[S.Y > G + 3] = 0
     T = Relief(S.x0, S.y0, S.w, S.h, base=510); m = tunnel(T); T.occ[~hollow(T.X, T.Y, G) & (T.Y > G)] = 22; T.light(gain=.62, amb=-.5, T=14); b = T.paint(None); b[~m] = 0; o = np.where(b[..., 3:] > 0, b, a); return o
 # ---------------------------------------------------------------- 土坑
-PM = [Mat(.600, .054, 44, .5, (19, 9)), Mat(.605, .064, 40, .5, (17, 8)), Mat(.635, .060, 55, .5, (19, 8)), Mat(.655, .030, 66, .5, (21, 8)), Mat(.565, .030, 40, .5, (17, 7))]
+PM = [Mat(.600, .054, 44, .15, (41, 9)), Mat(.605, .064, 40, .15, (41, 11)), Mat(.635, .060, 55, .15, (43, 11)), Mat(.655, .030, 66, .15, (41, 11)), Mat(.565, .030, 40, .15, (37, 11))]
 def quarry(S):
     X, Y = S.X, S.Y; G = np.broadcast_to(ground(X[0]), X.shape); rim = 403.8 + 1.7 * wave(X, 41, 501) + .9 * wave(X, 9, 502); m = (X > 3112) & (X < 3772) & (Y > rim) & (Y < G + 3); z = 2.2 * wn(X, Y, 71, 37, 503) + 1.1 * wn(X, Y, 23, 15, 504) + .4 * fnoise(X, Y, 8, 6, 505)
     E = [lambda x: 0 * x, lambda x: 436 + 5 * wave(x, 67, 511) + 1.6 * wave(x, 13, 512), lambda x: 503 + 7 * sm(3380, 3400, x) - 9 * sm(3560, 3574, x) + 3 * wave(x, 71, 513) + 1.2 * wave(x, 11, 514), lambda x: 566 - 8 * sm(3330, 3346, x) + 10 * sm(3500, 3516, x) + 3 * wave(x, 59, 515) + 1.2 * wave(x, 13, 516), lambda x: 629 + 6 * sm(3420, 3436, x) + 2.4 * wave(x, 47, 517) + 1.1 * wave(x, 9, 518), lambda x: 690 + 3 * wave(x, 51, 519) + 1.2 * wave(x, 12, 520)]      # 每一层台子的边
@@ -131,11 +131,22 @@ def quarry(S):
         t = Y - e(X); z = z + (0 if i == 0 else (7.5 if i != 1 else 1.5) * np.sqrt(np.clip(1 - (1 - np.clip(t / 6, 0, 1)) ** 2, 0, 1)))
     for i, e in enumerate(E): S.put(z, m & (Y >= e(X)), PM[min(i, 4)] if i < 5 else PM[4], over=True)
     S.stain(m & (Y >= E[5](X)), PM[3].new(L=.60, C=.026, h=50), 0)
-    for i, (a, b, w, h, sl, d) in enumerate(((436, 503, 10, 17, .25, 1.5), (503, 566, 8.5, 14, -.32, 2.1), (566, 629, 11, 19, .12, 2.2), (629, 690, 9, 13, -.16, 2.3), (690, 748, 12, 16, .38, 2.4))): q = m & (Y > E[i + 1](X) + 3) & (Y < (E[i + 2](X) if i < 4 else 999)); spade(S, q, w, h, sl, 530 + i * 7, d, .1 + .12 * (i % 3))
-    S.stain(m & (bnoise(X, Y, 41, 13, 521) > .42), None, .6); S.stain(m & (Y > 640) & (bnoise(X, Y, 25, 31, 522) > .35), PM[3].new(L=.585, C=.030, h=40), 0)      # 新挖开还湿着的
+    # 刚挖过的地方才有铲印，一片一片的；别处让风雨磨平了，只剩顺着层走的几道细纹
+    from 标杆光 import calm
+    lf = np.zeros(X.shape); FRESH = ((3318, 470, 52, 20), (3560, 462, 46, 22), (3404, 536, 50, 20), (3640, 545, 44, 18), (3500, 600, 60, 22), (3340, 598, 40, 17), (3560, 668, 54, 20), (3440, 722, 60, 18))
+    for i, (cx, cy, rx, ry) in enumerate(FRESH):
+        q = m & (np.hypot((X - cx) / rx, (Y - cy) / ry) < 1 + .22 * wave(X + Y, 23, 530 + i) + .12 * wave(X - Y, 9, 540 + i)); k = int(np.searchsorted([503, 566, 629, 690], cy)); q &= (Y > E[k + 1](X) + 4) & (Y < (E[k + 2](X) - 1 if k < 4 else 999)); spade(S, q, (10, 8.5, 11, 9)[i % 4], (15, 12, 18)[i % 3], (.3, -.34, .16)[i % 3], 530 + i * 7, 2.4, 2); lf += np.where(q, .35, 0)
+    for i, e in enumerate(E): q = m & (Y > e(X) + 3) & (Y < (E[i + 1](X) if i < 5 else 999)); lf += np.where(q, .75 * calm(X, Y - e(X), 560 + 5 * i, 130, 12), 0); d = Y - e(X) - (17, 26, 38, 21, 30, 24)[i] - 3 * wave(X, 83, 570 + i); lf += np.where(q & (np.abs(d) < 1.1) & (wave(X, 47, 580 + i) > -.2), -.9, 0) + np.where(q & (d > -2.4) & (d < -1) & (wave(X, 47, 580 + i) > 0), .7, 0)
+    # 雨水冲出来的沟：从台沿往下，上宽下窄，底下摊一小堆泥
+    for i, (gx, k, ln) in enumerate(((3254, 1, 44), (3292, 1, 30), (3487, 1, 48), (3676, 1, 40), (3310, 2, 40), (3472, 2, 34), (3590, 2, 46), (3420, 3, 38), (3622, 3, 42), (3380, 4, 40))):
+        t = (Y - E[k](X)) / ln; u = X - gx - 5 * wave(Y, 31, 590 + i) - 2 * wave(Y, 9, 600 + i); w = 6.5 * np.clip(4 * t, 0, 1) * np.clip(1 - t, 0, 1) ** .7 + .8; q = m & (t > 0) & (t < 1) & (np.abs(u) < w); S.dig(q, .5, None, 0); lf += np.where(q & (u < .15 * w), -1.0, 0) + np.where(q & (u > .55 * w), .6, 0); yb = E[k + 1](X) if k < 5 else 750; f = np.clip(1 - np.abs(X - gx - 5) / 17, 0, 1); q = m & (Y > yb - 8 * f) & (Y < yb) & (f > 0); S.put(S.Z + 4 * f, q, PM[min(k, 4)].new(L=PM[min(k, 4)].L + .015), over=True)
+    wet = m & (Y > E[3](X) + 1) & (Y < E[3](X) + 12 + 16 * np.clip(wave(X, 37, 611), 0, 1) + 5 * wave(X, 7, 612)); lf += np.where(wet, -.8, 0)      # 灰白的好泥不透水，水贴着它的顶上渗出来
+    for i, (x, y) in enumerate(((3411, 455), (3420, 462), (3653, 473))): q = m & (np.hypot((X - x) / 2.2, (Y - y) / 1.6) < 1); S.dig(q, 3, Mat(.47, .055, 34, 0), -.4)      # 沙燕的洞
+    # 太阳从左上来：左边坑沿的影子斜着落到坑壁上
+    sh = m & (X < 3136 + .92 * (Y - 403) + 5 * wave(X, 37, 620) + 2.5 * wave(X, 11, 621)); lf += np.where(sh, -1.5, 0)
     for i, e in enumerate(E[2:]): S.stain(m & (Y > e(X) - 1) & (Y < e(X) + 2.2), None, .8)
     # 没挖的土柱子：顶上还是原来的地面
-    cx = 3452; w = np.interp(Y, [398, 420, 503, 566, 640, 742], [15, 12.5, 14.5, 16, 21, 27]) + 1.8 * wave(Y, 23, 541) + .8 * wave(Y, 7, 542); u = (X - cx - 3 * wave(Y, 90, 543)) / w; p = (np.abs(u) < 1) & (Y > 398 + 1.6 * wave(X, 9, 544)) & (Y < G + 3); zz = 40 + 15 * np.sqrt(np.clip(1 - u * u, 0, 1)) + 1.4 * wn(X, Y, 13, 17, 545)
+    cx = 3452; w = np.interp(Y, [398, 420, 503, 566, 640, 742], [15, 12.5, 14.5, 16, 21, 27]) + 1.8 * wave(Y, 23, 541) + .8 * wave(Y, 7, 542); u = up = (X - cx - 3 * wave(Y, 90, 543)) / w; p = (np.abs(u) < 1) & (Y > 398 + 1.6 * wave(X, 9, 544)) & (Y < G + 3); zz = 40 + 15 * np.sqrt(np.clip(1 - u * u, 0, 1)) + 1.4 * wn(X, Y, 13, 17, 545)
     lay = [0, 436, 500, 563, 632, 691]
     for i, y in enumerate(lay): S.put(zz, p & (Y > y + (0 if i == 0 else 2 * wave(X, 17, 546 + i))), PM[min(i, 4)].new(L=PM[min(i, 4)].L + .012), over=True)
     spade(S, p & (Y > 408), 11, 17, .14, 555, 2.6, .5); S.dig(p & (np.abs(u - .25 * wave(Y, 40, 552) + .2) < .06) & (Y > 470) & (Y < 610), 2); [S.grass(cx + dx, 400, h, n, DRYG.new(L=.68, C=.055), s, z=70) for dx, h, n, s in ((-6, 9, 8, 1), (5, 7, 7, 2))]; S.hang(cx - 9, 402, 9, 7, GR.new(L=.58), 3, z=62); S.hang(cx + 10, 402, 7, 6, GR.new(L=.56), 4, z=62)
@@ -146,7 +157,7 @@ def quarry(S):
     # 靠在台子上的一架短梯，两把铲子
     x = 3558; y1, y0 = 629, 566; YA.ladder_(S, x, y0 - 6, y1 + 8, LOG.new(L=.58), 40); S.rod(3601, 633, 3607, 604, 2.2, PLANK.new(L=.66), z=40, grain=False); S.poly([(3597, 632), (3605, 633.5), (3603, 642), (3599, 641)], 44, IRON.new(L=.50, C=.015, h=60), .2)
     S.Z[~m & ~p] = np.where(Y < rim, S.Z, EMPTY)[~m & ~p]; S.I[S.Z <= EMPTY] = -1
-    occ_rect(S, 3100, 398, 3768, 403, 60); [occ_rect(S, a, 402, a + 3, 760, 8) for a in (3218, 3382, 3522, 3662)]; occ_ground(S, 34); S.lift = -.8 * sm(560, 740, Y); S.light(gain=.70, T=22); im = S.paint(None); im[Y > G + 3] = 0; return im
+    occ_rect(S, 3100, 398, 3768, 403, 60); [occ_rect(S, a, 402, a + 3, 760, 8) for a in (3218, 3382, 3522, 3662)]; occ_ground(S, 34); S.lift = -.8 * sm(560, 740, Y) + np.where(p, np.where(sh, 0, -1.2 * (up > .25)), lf); S.light(gain=.78, T=22); im = S.paint(None); im[Y > G + 3] = 0; return im
 PARTS = dict(沟=(river, -520, 60, 380, 580), 坡=(hill, 1380, 3320, -20, 650), 坑=(quarry, 3100, 3780, 380, 760))
 if __name__ == '__main__':
     for a in sys.argv[1:]: fn, x0, x1, y0, y1 = PARTS[a]; save_layer(chunked(fn, x0, x1, y0, y1), x0, y0, f'cliff_{a}')

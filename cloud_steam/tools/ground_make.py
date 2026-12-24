@@ -57,6 +57,42 @@ def edge(alpha, at, y):
     return out
 
 
+def treads(imgs, y):
+    """画在崖面上的台阶：背后也是实的，没有透明边可量。踏面上沿那一行会突然变亮，逐列找；一级踏面至少 4 列一样高，不到的算没找到"""
+    w = len(y)
+    out = np.full(w, np.nan)
+    h = max(int(a.shape[0]) for a, at, _ in imgs)
+    flatten = np.zeros((h, w, 4), float)
+    for a, at, room in imgs:
+        if room is None and at == (0, 0):
+            m = a[..., 3] > 127
+            flatten[:a.shape[0], :a.shape[1]][m[:, :w]] = a[:, :w][m[:, :w]]
+    lum = flatten[..., :3] @ [.3, .59, .11]
+    rows = np.full(w, -1)
+    steep = np.abs(np.gradient(np.nan_to_num(y))) > .3          # 台阶那条路的两头常常带一截平地，那里照平地量
+    for x in np.nonzero(~np.isnan(y) & steep)[0]:
+        r = np.arange(max(2, int(y[x]) - 3), min(h - 2, int(y[x]) + 13))
+        jump = lum[r] [:, x] - lum[r - 1][:, x]
+        if len(r) and jump.max() > 18:
+            rows[x] = r[int(jump.argmax())]
+    x = 0
+    while x < w:
+        e = x
+        while e < w and rows[e] == rows[x]:
+            e += 1
+        if rows[x] >= 0 and e - x >= 4:
+            out[x:e] = rows[x] - y[x:e]
+        x = max(e, x + 1)
+    good = np.nonzero(~np.isnan(out))[0]
+    if len(good) < .5 * (~np.isnan(y) & steep).sum():
+        return None
+    for x in np.nonzero(~np.isnan(y) & np.isnan(out))[0]:       # 两级之间没找着的那一两列，跟着近的那级
+        k = good[np.abs(good - x).argmin()]
+        if abs(k - x) <= 6:
+            out[x] = rows[k] - y[x]
+    return out
+
+
 def flat(top):
     """宽不到 5 列的尖（草、小石子）抹掉：先取最低，再取最高"""
     n = len(top)
@@ -64,6 +100,25 @@ def flat(top):
     low = np.max([pad[k:n + k] for k in range(5)], 0)
     pad = np.pad(low, 2, mode="edge")
     return np.min([pad[k:n + k] for k in range(5)], 0)
+
+
+def brink(imgs, pic, y, on, off):
+    """路的两头外面：图上还能踩几像素才到边（木板、屋脊的头）；一直是实的、或者出了这张图，写 -1"""
+    a, at = pic
+    out = []
+    for k, way in ((0, -1), (-1, 1)):
+        x0, top = int(on[k]), int(round(y[on[k]] + np.nan_to_num(off)[k])) - at[1]
+        n = -1
+        for d in range(1, 25):
+            c = x0 + way * d - at[0]
+            if not 0 <= c < a.shape[1] - 0:
+                n = -1 if at == (0, 0) else d - 1          # 整块的层到了块边：隔壁接着；房子的图到边 = 房子到头
+                break
+            if not (a[max(0, top - 3):top + 9, c, 3] > 127).any():
+                n = d - 1
+                break
+        out.append(n)
+    return out
 
 
 def measure(block, walk):
@@ -82,10 +137,18 @@ def measure(block, walk):
             e = edge(a[..., 3] > 127, at, y)[on]
             ok = ~np.isnan(e)
             if ok.mean() > .12:
-                found.append((np.abs(e[ok]).mean() - 6 * ok.mean() - (2 if p.get("house") and p["house"] == room else 0), e))
-        off = np.full(len(on), np.nan)
-        for _, e in sorted(found, key=lambda q: q[0]):       # 最贴的那张图先说了算，它没有的列再问下一张
+                found.append((np.abs(e[ok]).mean() - 6 * ok.mean() - (2 if p.get("house") and p["house"] == room else 0), (a, at), e))
+        off, hide = np.full(len(on), np.nan), None
+        for _, _, e in sorted(found, key=lambda q: q[0]):       # 最贴的那张图先说了算，它没有的列再问下一张
             off = np.where(np.isnan(off), e, off)
+        ends = [-1, -1] if not found else brink(imgs, min(found, key=lambda q: q[0])[1], y, on, off)
+        if p["kind"] == "stairs" and np.nan_to_num(off).any() == 0:
+            t = treads(imgs, y)
+            if t is not None:
+                off = np.where(np.isnan(t[on]) & (np.abs(np.gradient(y[on])) <= .3), off, t[on])
+                gone = on[np.isnan(off) & (np.abs(np.gradient(y[on])) > .3)]
+                if len(gone) > 8:                          # 台阶从棚子后面穿过去：人走在棚顶前面，影子不能落在瓦上
+                    hide = [int(gone[0]), int(gone[-1])]
         off = np.nan_to_num(off)
         top = flat(np.round(y[on] + off)) if p["kind"] != "stairs" else np.round(y[on] + off)
         # 地面的颜色：每 8 列、往下 6 像素，从最前面那张往后找
@@ -100,7 +163,9 @@ def measure(block, walk):
                             px.append(a[r, c, :3])
                             break
             tint.append("%02x%02x%02x" % tuple(int(v) for v in np.mean(px, 0)) if px else "")
-        out[f"{block}#{i}"] = {"x": int(on[0]), "d": [int(v) for v in np.round(top - np.round(y[on]))], "c": tint}
+        out[f"{block}#{i}"] = {"x": int(on[0]), "d": [int(v) for v in np.round(top - np.round(y[on]))], "c": tint, "e": ends}
+        if hide:
+            out[f"{block}#{i}"]["h"] = hide
     return out
 
 
@@ -131,7 +196,7 @@ def main():
         for k, v in got.items():
             d = np.array(v["d"])
             print(f"{k}: {len(d)} 列，和路差 {d.min()}～{d.max()}，平均 {abs(d).mean():.1f}")
-    OUT.write_text('{\n "_comment": "tools/ground_make.py 量出来的，别手改。块名#第几条路：x 从哪一列开始，d 每一列画出来的地面比路低几像素，c 每 8 列地面的颜色",\n "stamps": '
+    OUT.write_text('{\n "_comment": "tools/ground_make.py 量出来的，别手改。块名#第几条路：x 从哪一列开始，d 每一列画出来的地面比路低几像素，c 每 8 列地面的颜色，e 左右两头再走几像素就悬空（-1 = 不悬空），h 这几列的地面被前面的东西挡住了，不画影子",\n "stamps": '
                    + json.dumps(stamps) + ',\n "paths": {\n' + ",\n".join(f'  {json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in paths.items()) + "\n }\n}\n")
     print(len(paths), "条路，", OUT.stat().st_size // 1024, "KB")
 
