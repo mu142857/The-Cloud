@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b61uj0mr2kucd"
-path="res://.godot/imported/gauge.png-1fcdbc80169e1dc168425071d192e44f.ctex"
+uid="uid://b6ra6dw8otxfu"
+path="res://.godot/imported/reach.png-6abc50719c78c4cc7718a2bea99c8ef9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/steal/gauge.png"
-dest_files=["res://.godot/imported/gauge.png-1fcdbc80169e1dc168425071d192e44f.ctex"]
+source_file="res://art/steal/reach.png"
+dest_files=["res://.godot/imported/reach.png-6abc50719c78c4cc7718a2bea99c8ef9.ctex"]
 
 [params]
 

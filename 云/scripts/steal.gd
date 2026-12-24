@@ -14,23 +14,20 @@ extends Control
 ##   左：道具（石子、露脸）+ 操作提示。右：倒计时、被发现次数、偷到的东西。
 ##
 ## 规则：
-##   - 走神条：越满越没在看包。会自己慢慢掉；石子 +0.55；露脸直接满，并且 3 秒不掉（一个目标只能用一次）。
-##     目标自己也会隔 7～12 秒走一次神（手机响、有人喊）：玩家可以等机会。
-##   - 钩爪在包里、走神条又低于 SAFE（虚线）时，头上的「!」开始涨，涨满 0.5 秒 = 被发现：
-##     手上的东西掉回原处，钩爪弹回，被发现 +1。三次 = 对方拉上拉链走人（这一轮结束，不是 Game Over）。
+##   - 走神条：越满越没在看包，靠聊天维持，见下面「一心二用」。（石子、露脸、三次被发现那一套 12-23 已删。）
 ##   - 东西越重收得越慢（黄金矿工）。值多少是隐藏的，结算时只给测试看。
-##   - 60 秒倒计时；时间到 / 偷光 / 被发现三次都结束。
+##   - 60 秒倒计时；时间到 / 偷光都结束。
 ##
-## 操作（只有键盘）：←→ / A D 瞄准（按住 Shift 微调），按住空格蓄力、松开发射；（DETECTION 开着时）1 石子，2 露脸。
-##       结算画面按 R / 空格 再来一次。L：激光画全路线（测试用，正式版只画到第一次反弹后一小段）。
+## 操作（只有键盘）：←→ / A D 瞄准（按住 Shift 微调），按一下空格出手；飞的时候按 ←→ 往那边偏；↑↓ / W S 换要说的话，回车马上说。
+##       结算画面按 R / 空格 再来一次。L：画出全路线（测试用）。
 ## 单独试玩：scenes/steal_test.tscn（scripts/steal_test.gd）。
 ##
 ##
 ## 作者 12-09 试玩第二版：「没那么容易被发现」「钩子顶端应该是卡通手套，有几帧抓取的动画」
 ##           「默认从屏幕底部出发」「决定方向以后，根据蓄力决定抓取的速度」「把被发现这个设定暂时删除」
-##   → DETECTION 开关关掉（「!」、被发现、走神条、石子 / 露脸都不显示，代码留着）；
+##   → DETECTION 开关关掉（后来 12-23 换成了一心二用的对话，那一套代码删了）；
 ##     手从包底下的开口伸进来：包整个上下翻（bag_inside.png 倒着画，DIVIDERS / 东西位置也是翻过的）；
-##     按住空格蓄力（CHARGE_SEC 满），松开发射，越满伸得越快（HOOK_MIN～HOOK_MAX）；
+##     （按住空格蓄力那一套 12-23 删了，见下面）；
 ##     钩爪换成卡通手套（GLOVE 三帧像素图：张开 / 半握 / 握拳，写在代码里，机器上没有 PIL 跑 steal_art.py）。
 ##
 ## 作者 12-23：「需要有一个立绘……分辨率高一点的，像素风格……放在游戏屏幕的上面……所有的内容都需要精致一点，
@@ -43,6 +40,26 @@ extends Control
 ##     鼠标在动就盯着鼠标（整个桌面都算，出了窗口也跟），隔几秒自己看一眼别处；鼠标只管眼神，不管瞄准。
 ##     自己会眨眼；少了东西会挑眉起疑（只是表演，被发现还是关着）。其余的图：tools/steal_art.py。
 
+## 作者 12-23（换电脑以后试玩）：「在发射之前，手腕应该不是断开的，怎么扭动都是扭动手腕连接处」
+##   → 手腕钉在 WRIST，手套绕着手腕转；飞出去以后手腕也一直钉在袖子的末端（_wrist()），手套只负责转角度。
+## 作者 12-23：「要做成一个一心二用小游戏，npc会不断的问一些问题，或者是我们不断的开启一些话题，这个使用上下键来控制……
+##           要被迫的快速选择一些选项，这时候选择的选项可能就会很有节目效果」
+##   → 对话和偷同时进行，内容在 data/steal_talk.json。↑↓ 换选项，时间一到，停在哪句就脱口而出哪句（回车 = 马上说）。
+##     走神条一直掉，聊得好就涨；见底他就低头看一眼包，然后伸手进来摸（见下面）。
+##     前面说过的话他会记住再问回来（set / need），结算时列出「摊主现在相信」的事（belief）。
+##     有 again 的题隔几轮会原样再问一遍：和第一次说的不一样，他就起疑，条掉一大截（作者 12-23：「应该有一部分是有一个因果关系在的」）。
+
+## 作者 12-23：「不是很喜欢蓄力的元素……按空格慢慢飞就可以，但是，偏移的角度现在不够大，要再大一点，不能说是转弯，
+##           但是应该再飞行的过程中是会造成一定的影响的」→ 蓄力和蓄力管删掉，速度固定（HOOK_OUT）；STEER 加大。
+
+## 作者 12-23：「每次走神清醒了以后，会往包里增加障碍物……比如说他的手，放到包里面摸一摸还是可以的，摸完再抽走也可以」
+##           「现在因为我们的撒谎不连贯，然后不走神了，只是把手抓回去，这个感觉没有意思」
+##   → 拍手、少 5 秒删掉。走神条见底、或者说漏了嘴，他就把一只手伸进包里摸（_reach_*，图 reach.png）：
+##     碰到他 = 被抓住（_caught_*）。作者 12-23：「如果我的手被摸到了，这个时候qte挣脱，然后逃跑」
+##     → ← → 轮流按（上下键留给接话，抓住时选项的倒计时停着）；挣脱 = 带着东西飞快逃回来；
+##     没挣脱 = 东西被拿回去，手空着回来，他多摸一会儿，不算失败。
+##     他专往还没偷走的东西那边摸；一次比一次久；话聊得好，他会早点抽走。
+
 signal finished
 
 # ---------------------------------------------------------------- 版面
@@ -51,17 +68,13 @@ const AREA := Rect2(92, 84, 296, 180)          # 改了要同步 tools/steal_art
 const LEFT := Rect2(4, 84, 84, 180)
 const RIGHT := Rect2(392, 84, 84, 180)
 const ORIGIN := Vector2(240, 254)        # 手在包底开口里等着（包是倒着画的，开口在下边）
-const SLOT_PEBBLE := Rect2(10, 92, 72, 34)
-const SLOT_FACE := Rect2(10, 132, 72, 34)
-const BAR := Rect2(380, 30, 80, 6)
 
 # ---------------------------------------------------------------- 数值
 const TIME_LIMIT := 60.0
-const DETECTION := false       # 作者 12-09：被发现先关掉
-const HOOK_MIN := 150.0        # 没蓄力就松开：伸出去的速度（像素 / 秒）
-const HOOK_MAX := 520.0        # 蓄满
-const CHARGE_SEC := 1.0        # 蓄满要多久
+const HOOK_OUT := 180.0        # 伸出去的速度（像素 / 秒）：慢慢飞
 const GRAB_SEC := 0.2          # 碰到东西（或伸到头）停一下，手指合拢
+const STEER := 0.00226893      # 飞的时候按 ←→：每飞一个像素偏多少（0.13°，飞过整个包大约偏 20°）
+const STEER_STEP := 6.0        # 微调时路线每隔多远留一个点
 const HOOK_EMPTY := 460.0      # 空钩收回
 const PULL_BASE := 300.0       # 抓着重量 1 的东西收回的速度；重量 w：PULL_BASE / (1 + PULL_K·(w-1))
 const PULL_K := 0.55
@@ -73,18 +86,7 @@ const AIM_MIN := -3.0019663    # 左上 172°（只能往包里打：从下往�
 const AIM_MAX := -0.1396263    # 右上 8°
 const AIM_SPEED := 0.6108652   # 35° / 秒
 const AIM_FINE := 0.2094395    # 按住 Shift：12° / 秒
-const LASER_TAIL := 24.0       # 激光过了第一次反弹以后再画多长
 
-const DECAY := 0.10            # 走神条每秒掉多少
-const SAFE := 0.35             # 低于这条线，对方在看包
-const NOTICE_SEC := 0.5        # 「!」涨满要多久
-const PEBBLE_GAIN := 0.55
-const PEBBLES := 4
-const FACE_HOLD := 3.0
-const STRIKES := 3
-const EVENT_MIN := 7.0
-const EVENT_MAX := 12.0
-const EVENT_GAIN := 0.6
 
 # 包里的隔层皮带（钩爪会弹开）：右上一道竖的把蓝色石头挡在后面，得借右墙反弹；左边一道横的挡着弹簧。
 # 皮带画在 bag_inside.png 上，位置和 tools/steal_art.py 的 DIVIDERS 一样（改一边要改另一边）。
@@ -105,28 +107,23 @@ const ART := "res://art/steal/"
 
 const TXT := {
 	"mark": ["Vendor", "摊主", "Marchand"],
-	"distracted": ["Distracted", "走神", "Distrait"],
-	"pebble": ["Pebble", "石子", "Caillou"],
-	"face": ["Face", "露脸", "Visage"],
-	"used": ["used", "用过了", "utilisé"],
+	"distracted": ["Hooked", "走神", "Distrait"],
 	"loot": ["Stolen", "偷到", "Volé"],
-	"caught": ["Spotted!", "被发现了！", "Repéré !"],
-	"ugh": ["Ugh!", "呕——", "Beurk !"],
-	"plink": ["plink", "啪嗒", "plic"],
-	"phone": ["*buzz*", "（手机响了）", "*bzz*"],
-	"shout": ["*a shout*", "（有人在喊）", "*un cri*"],
 	"end_time": ["Time's up", "时间到", "Temps écoulé"],
-	"end_caught": ["The vendor zipped the bag and left", "摊主拉上拉链走了", "Le marchand a fermé son sac"],
 	"end_all": ["Cleaned out", "偷光了", "Tout est pris"],
 	"nothing": ["(nothing)", "（什么都没偷到）", "(rien)"],
 	"value": ["hidden value (test only): %d", "隐藏价值（测试用）：%d", "valeur cachée (test) : %d"],
 	"again": ["R: again", "R 再来一次", "R : recommencer"],
 	"aim": ["Aim", "瞄准", "Viser"],
-	"shift": ["Shift", "Shift", "Maj"],
-	"fine": ["Fine", "微调", "Précis"],
+	"talk": ["Talk", "接话", "Parler"],
+	"believes": ["The vendor now believes:", "摊主现在相信：", "Le marchand croit que :"],
+	"tug": ["Wriggle!", "挣脱！", "Gigote !"],
+	"touched": ["Handshakes: %d", "和他握手 %d 次", "Poignées de main : %d"],
 	"space": ["Space", "空格", "Espace"],
-	"hold": ["hold: charge", "按住蓄力", "tenir: force"],
-	"release": ["let go: grab", "松开出手", "lâcher: tir"],
+	"nudge": ["steer it too", "飞着也能偏", "guide en vol"],
+	"enter": ["Enter: now", "回车马上说", "Entrée : dire"],
+	"grab": ["Grab", "出手", "Attraper"],
+	"fine": ["Shift: slow", "Shift 微调", "Maj : précis"],
 }
 
 const C_BG := Color("#0b0b0e")          # 作者要「纯黑背景」；项目硬规矩不用纯黑，取一个看起来是黑的深色
@@ -195,7 +192,35 @@ const ACTS := {
 }
 const ACT_REST := [0, 0, 0, 0, 2, 0, 0, 0.1]
 const ACT_DOWN := [1, 0, 0, 1, 2, 0, 0, 0.1]
-const GLOVE_PIVOT := Vector2(20, 14)     # glove.png 一帧 40×44，指根这一点就是 _tip（碰撞点）
+const GLOVE_WRIST := Vector2(20, 41)     # glove.png 一帧 40×44，手腕这一点钉在袖子末端，手套绕着它转
+const REACH := 13.5                      # 手腕到指根（= _tip，碰撞点）多远：glove.png 里 (41 - 14) / 2
+const SOFT := 4.0                        # 袖子拐弯抹多圆
+const TURN_LEN := REACH * 2.0             # 过弯时手腕花多长的路转过去
+const CUFF := 5.0                        # 手腕到手套口
+const WRIST := Vector2(240, 258)         # 没出手时手腕在哪（包口正中）
+
+# ---------------------------------------------------------------- 对话
+const TALK_PATH := "res://data/steal_talk.json"
+const PICK_FIRST := 5.5        # 第一题给几秒，越往后越短
+const PICK_LAST := 3.8
+const DRIFT := 0.05            # 走神条每秒掉多少
+const BLURT_COST := 0.12       # 不是自己按回车说的、是时间到脱口而出的，少加这么多
+const PEEK_SEC := 1.3          # 他低头看包看多久
+const PEEK_WARN := 0.25        # 低于这条线，条开始闪
+const AGAIN_GAP := 3            # 隔几轮才把同一件事再问一遍；两次再问之间也隔这么久
+const AGAIN_OK := 0.35         # 对得上，走神条加这么多
+const AGAIN_BAD := -0.35       # 前后矛盾
+const REACH_WRIST := Vector2(80, 396)    # reach.png 一帧 160×480，手腕在哪
+const REACH_TIP := 26.0        # 手腕到手指中间（碰撞的圆心）多远
+const REACH_R := 9.5           # 他的手（连着上面的胳膊）多粗：半径
+const REACH_SEC := 7.0         # 第一次摸多久，之后每次多 REACH_MORE
+const REACH_MORE := 1.5
+const REACH_MAX := 11.0
+const TUG_N := 7               # ← → 轮流按几下挣脱
+const TUG_SEC := 2.8           # 这么久没挣脱，他就把东西拿回去
+const HOOK_FLEE := 380.0       # 挣脱以后抓着东西逃回来的速度
+const REACH_TALK := 1.5        # 聊得好一句，少摸这么久
+const OPT := Rect2(10, 7, 150, 50)       # 选项框（立绘左边）
 
 # ---------------------------------------------------------------- 状态
 var mode := "idle"            # zip_in / slide_in / play / slide_out / zip_out / result
@@ -209,24 +234,54 @@ var _spread := 0.0            # 拉开后两排齿往上下分开多远（0～1�
 var _items: Array = []
 var _time := TIME_LIMIT
 var _attn := 0.0              # 走神条
-var _notice := 0.0
-var _strikes := 0
-var _pebbles := PEBBLES
-var _face_used := false
-var _face_t := 0.0
-var _event_t := 9.0
 var _look := 0.0              # 目标往哪看（<0 转过去，0 看包）
 var _loot: Array = []
 var _end := ""
 
 var _aim := -PI / 2.0
 var _show_full := false
-var _charging := false
-var _charge := 0.0            # 0～1
-var _speed := HOOK_MIN        # 这一发伸出去多快
 var _grab_t := 0.0
 var _hook := "idle"           # idle / out / grab / back
 var _tip := ORIGIN
+var _hand_a := -PI / 2.0      # 手套现在画成朝哪（追着 _hand_to() 转；不取模，转弯时不会忽左忽右）
+var _aim0 := -PI / 2.0        # 这一发出手时的角度
+var _turns: Array = []        # 每个反弹点（和微调时留的点）拐了多少（带正负），和 _path[1..] 一一对应
+var _steer := 0.0             # 飞出去以后按着哪边：-1 左、1 右
+var _bend := 0.0              # 微调拐了、还没记进 _turns 的
+var _talk := {}
+var _chat := "gap"            # gap / ask / pick / said / react / peek
+var _chat_t := 0.0
+var _chat_n := 0              # 聊了几轮
+var _q := {}                  # 正在聊的这一题；自己起话头时没有 "q"
+var _opts: Array = []
+var _sel := 0
+var _pick_sec := PICK_FIRST
+var _blurted := false
+var _asked := {}              # 问过的题 / 说过的话头
+var _facts := {}              # 选过的 set
+var _fact_n := {}             # 哪一轮说的（隔一轮再问回来）
+var _beliefs: Array = []
+var _sus_t := 0.0             # 起疑的表情还剩多久
+var _chosen := {}
+var _said := {}               # 有 again 的题第一次答了什么：id → {"o": 选项, "n": 第几轮}
+var _again_n := 0             # 上一次「再问一遍」是第几轮
+var _reach := ""               # 他的手："" 不在 / in 伸进来 / feel 摸 / out 抽走
+var _reach_t := 0.0           # 这一段过了多久
+var _reach_left := 0.0        # 还要摸多久
+var _reach_wait := -1.0       # 说漏嘴以后过一会儿才伸手（负的 = 没有）
+var _reach_n := 0             # 这一轮伸进来几次
+var _rp := Vector2.ZERO       # 手指中间在哪
+var _rp_to := Vector2.ZERO
+var _reach_pat := 0.0         # 到了地方，在那里摸了多久
+var _reach_grip := 0.0        # 刚碰到什么：攥一下
+var _tug := 0                 # 挣了几下
+var _tug_side := 0            # 上一下按的哪边（-1 左、1 右、0 还没按）
+var _tug_t := 0.0             # 被抓住多久了
+var _wig := 0.0               # 挣的时候手往哪边歪了几像素
+var _caught_at := Vector2.ZERO
+var _free := false            # 这一趟已经被抓过一次：回来的路上不再抓
+var _touched := 0             # 抓住我们几次
+var _alarm_t := 0.0           # 说漏嘴：条闪红还剩多久
 var _dir := Vector2.DOWN
 var _path: Array = []         # 起点 + 每个反弹点（收回时倒着走）
 var _len := 0.0
@@ -265,8 +320,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE      # 作者：不能用鼠标
 	_font = UITheme.font()
+	_talk = JSON.parse_string(FileAccess.get_file_as_string(TALK_PATH))
 	for n in ["bag_inside", "zip_tooth_a", "zip_tooth_b", "zip_slider", "pebble", "glove", "sleeve", "panel_side", "frame_top",
-			"slot", "key", "key_wide", "watch", "gauge", "portrait_bg", "portrait_body", "portrait_basket", "portrait_arm", "portrait_head", "portrait_jaw", "portrait_eyes", "portrait_lamp"]:
+			"slot", "key", "key_wide", "watch", "reach", "portrait_bg", "portrait_body", "portrait_basket", "portrait_arm", "portrait_head", "portrait_jaw", "portrait_eyes", "portrait_lamp"]:
 		_tex[n] = _load(ART + n + ".png")
 	for it in ITEMS:
 		_tex[it["id"]] = _load(ART + "item_" + it["id"] + ".png")
@@ -286,6 +342,10 @@ func _ready() -> void:
 	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_screen.visible = false
+	_screen.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var mat := ShaderMaterial.new()                 # 窗口铺满屏幕时不是整数倍，像素也要一样粗细
+	mat.shader = preload("res://scripts/steal_screen.gdshader")
+	_screen.material = mat
 	add_child(_screen)
 
 
@@ -309,13 +369,24 @@ func _new_round() -> void:
 		d["taken"] = false
 		_items.append(d)
 	_time = TIME_LIMIT
-	_attn = 0.0
-	_notice = 0.0
-	_strikes = 0
-	_pebbles = PEBBLES
-	_face_used = false
-	_face_t = 0.0
-	_event_t = randf_range(EVENT_MIN, EVENT_MAX)
+	_attn = 0.75
+	_chat_go("gap")
+	_chat_n = 0
+	_asked.clear()
+	_facts.clear()
+	_fact_n.clear()
+	_said.clear()
+	_again_n = 0
+	_alarm_t = 0.0
+	_reach = ""
+	_reach_wait = -1.0
+	_reach_n = 0
+	_reach_grip = 0.0
+	_touched = 0
+	_beliefs.clear()
+	_opts = []
+	_sus_t = 0.0
+	_hand_a = -PI / 2.0
 	_look = 0.0
 	_react_t = 0.0
 	_say = ""
@@ -327,8 +398,6 @@ func _new_round() -> void:
 	_end = ""
 	_floats.clear()
 	_aim = -PI / 2.0
-	_charging = false
-	_charge = 0.0
 	_reset_hook()
 	_set_mode("zip_in")
 	_sfx("wire_scrape")
@@ -339,13 +408,21 @@ func _set_mode(m: String) -> void:
 	_phase_t = 0.0
 
 
+## 朝 a 这个角度时指根在哪：手腕不动，手绕着它转
+func _start(a: float) -> Vector2:
+	return WRIST + Vector2.from_angle(a) * REACH
+
+
 func _reset_hook() -> void:
 	_hook = "idle"
-	_tip = ORIGIN
-	_path = [ORIGIN]
+	_tip = _start(_aim)
+	_path = [_tip]
+	_turns = []
+	_bend = 0.0
 	_len = 0.0
 	_bounces = 0
 	_held = -1
+	_free = false
 
 
 # ================================================================ 每帧
@@ -358,6 +435,8 @@ func _process(delta: float) -> void:
 		f["t"] += delta
 	_floats = _floats.filter(func(f): return f["t"] < 1.2)
 	_react_t = maxf(0.0, _react_t - delta)
+	_sus_t = maxf(0.0, _sus_t - delta)
+	_alarm_t = maxf(0.0, _alarm_t - delta)
 	_blink_t -= delta
 	if _blink_t < -0.22:
 		_blink_t = randf_range(1.8, 4.5)
@@ -365,8 +444,6 @@ func _process(delta: float) -> void:
 	_say_tick(delta)
 	_act_tick(delta)
 	_screen.visible = true
-	# 窗口比 960 还小（1 倍窗口）时四个像素并成一个，免得丢像素；其余时候硬边
-	_screen.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if get_window().size.x < 960 else CanvasItem.TEXTURE_FILTER_NEAREST
 	match mode:
 		"zip_in":       # 拉链从左拉到右（0.7 秒）
 			_zip = _ease(_phase_t / 0.7)
@@ -415,12 +492,16 @@ func _gaze_tick(dt: float) -> void:
 		_follow_t = randf_range(5.0, 8.0)
 	if watching:
 		var win := get_window()
-		var eye := (PORTRAIT.position + Vector2(161, 0) + (EYE_NEAR + EYE_FAR) * 0.25) * (float(win.size.x) / 480.0)
+		var k := minf(win.size.x / 480.0, win.size.y / 270.0)          # 窗口不是 16:9 时两边（或上下）有黑边
+		var eye := (Vector2(win.size) - Vector2(480, 270) * k) * 0.5 \
+				+ (PORTRAIT.position + Vector2(161, 0) + (EYE_NEAR + EYE_FAR) * 0.25) * k
 		var d := Vector2(m) - Vector2(win.position) - eye
 		_gaze_to = d / (d.length() + 90.0)
 	var to := _gaze_to
 	if mode == "result":
 		to = _gaze_to if watching else Vector2.ZERO
+	elif (_chat == "peek" or _reach == "in") and mode == "play" or _attn < PEEK_WARN and mode == "play" and int(_t * 0.9) % 2 == 0:
+		to = Vector2(0.1, 1.0)          # 快不聊了：时不时往包那边瞟
 	elif _react_t > 0.0:
 		to = Vector2(0.1, 1.0) if _react_t > 0.5 else Vector2.ZERO       # 少了东西：先低头看包，再抬眼
 	elif _look < 0.0:
@@ -444,42 +525,336 @@ func _play_tick(dt: float) -> void:
 			turn -= 1.0
 		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
 			turn += 1.0
+		# 飞出去以后（作者 12-23：「飞出去以后按左右键，会有一个很轻微的偏移」）：只推这一发，不动下一发的瞄准
+		_steer = turn if _hook == "out" else 0.0
+		if _hook in ["out", "grab", "caught"]:
+			turn = 0.0
 		var spd := AIM_FINE if Input.is_key_pressed(KEY_SHIFT) else AIM_SPEED
 		_aim = clampf(_aim + turn * spd * dt, AIM_MIN, AIM_MAX)
-		if _charging:
-			if _hook != "idle":
-				_charging = false
-			else:
-				_charge = minf(1.0, _charge + dt / CHARGE_SEC)
-	# 走神条
-	if _face_t > 0.0:
-		_face_t -= dt
-		_attn = 1.0
-	else:
-		_attn = maxf(0.0, _attn - DECAY * dt)
-	_event_t -= dt
-	if _event_t <= 0.0:
-		_event_t = randf_range(EVENT_MIN, EVENT_MAX)
-		_attn = minf(1.0, _attn + EVENT_GAIN)
-		_look = -1.0
-		var phone := randf() < 0.5
-		_float(_tx("phone" if phone else "shout"), Vector2(PORTRAIT.position.x + 70, 40), C_DIM)
-		_sfx("phone_buzz" if phone else "bell_soft")
-	if _attn < SAFE:
-		_look = 0.0
-	# 被发现
-	if DETECTION and _hook != "idle" and _attn < SAFE:
-		_notice += dt
-		if _notice >= NOTICE_SEC:
-			_caught()
-	else:
-		_notice = maxf(0.0, _notice - dt * 2.0)
+		if _hook == "idle":
+			_tip = _start(_aim)
+	if _hook != "caught":          # 被抓着的时候不逼着答话
+		_chat_tick(dt)
+	_reach_tick(dt)
 	_hook_tick(dt)
+	_hand_tick(dt)
+	if _held >= 0:                 # 东西滑进手心，不是一下跳过去
+		_items[_held]["pos"] = (_items[_held]["pos"] as Vector2).lerp(_held_pos(), 1.0 - exp(-30.0 * dt))
 	if _time <= 0.0:
 		_time = 0.0
 		_finish("end_time")
 	elif _items.all(func(it): return it["taken"]) and _hook == "idle":
 		_finish("end_all")
+
+
+# ================================================================ 一心二用：边偷边聊
+func _chat_go(st: String) -> void:
+	_chat = st
+	_chat_t = 0.0
+
+
+func _chat_tick(dt: float) -> void:
+	_chat_t += dt
+	_attn = maxf(0.0, _attn - DRIFT * dt)
+	# 走神条见底：话说到一半也要停下来看一眼包（刚选完的那句让他先反应完）
+	if _attn <= 0.0 and _reach == "" and _reach_wait < 0.0 and _chat in ["gap", "ask", "pick"]:
+		_opts = []
+		_say = ""
+		_chat_go("peek")
+		_sus_t = PEEK_SEC
+		_play("peek")
+		_sfx("nav_alert")
+	match _chat:
+		"gap":
+			if _chat_t > 0.5 and _phase_t > 0.7:
+				_next_talk()
+		"ask":                    # 他还在问；问到一大半选项就出来
+			if _say == "" or _say_t > _say.length() * _say_step() * 0.6:
+				_open_pick()
+		"pick":
+			if _auto and _chat_t > 1.5:
+				_sel = randi() % _opts.size()
+				_choose(false)
+			elif _chat_t >= _pick_sec:
+				_choose(true)
+		"said":
+			if _chat_t > 0.7:
+				_opts = []
+				_say_line(_chosen["r"], _chosen.get("act", "stroke"))
+				_attn = clampf(_attn + float(_chosen["d"]) - (BLURT_COST if _blurted else 0.0), 0.0, 1.0)
+				if float(_chosen["d"]) < 0.0:
+					_sus_t = 1.8
+				if _chosen.has("lie"):
+					_sus_t = 2.6
+					_alarm_t = 1.2
+					_reach_wait = 1.4          # 话说完，手就伸进来了
+					_sfx("nav_alert")
+				elif float(_chosen["d"]) >= 0.3 and _reach == "feel":
+					_reach_left -= REACH_TALK
+				_chat_go("react")
+		"react":
+			if _say == "":
+				_chat_go("gap")
+		"peek":
+			if _chat_t > PEEK_SEC:       # 先低头看，再伸手
+				_attn = 0.5
+				_say_line(_talk["reach"].pick_random(), "peek")
+				_reach_in()
+				_chat_go("react")
+
+
+## 下一题：先问和前面说过的话有关的；每三轮、或者他快不聊了的时候，轮到我们起话头
+func _next_talk() -> void:
+	_chat_n += 1
+	_pick_sec = maxf(PICK_LAST, PICK_FIRST - 0.25 * (_chat_n - 1))
+	_q = {}
+	if _attn >= PEEK_WARN and _chat_n - _again_n >= AGAIN_GAP and _ask_again():
+		return
+	var follow: Array = []
+	var fresh: Array = []
+	for q: Dictionary in _talk["questions"]:
+		if _asked.has(q["id"]):
+			continue
+		if not q.has("need"):
+			fresh.append(q)
+		elif _facts.has(q["need"]) and _chat_n - int(_fact_n[q["need"]]) >= 2:
+			follow.append(q)
+	if follow.is_empty() and (fresh.is_empty() or _chat_n % 3 == 0 or _attn < PEEK_WARN):
+		var pool: Array = (_talk["topics"] as Array).filter(func(o): return not _asked.has(o["t"][0]))
+		if pool.size() < 3:
+			pool = (_talk["topics"] as Array).duplicate()
+		pool.shuffle()
+		_opts = pool.slice(0, 3)
+		_open_pick()
+		return
+	_q = (follow if not follow.is_empty() else fresh).pick_random()
+	_asked[_q["id"]] = true
+	_opts = []
+	_say_line(_q["q"], _q.get("act", "point"))
+	_chat_go("ask")
+
+
+## 把前面问过的一题再问一遍，三个答案一样，只有第一次说的那个对得上。没有够久以前的题 → false
+func _ask_again() -> bool:
+	for q: Dictionary in _talk["questions"]:
+		if not _said.has(q["id"]) or _chat_n - int(_said[q["id"]]["n"]) < AGAIN_GAP:
+			continue
+		var first: Dictionary = _said[q["id"]]["o"]
+		var opts: Array = []
+		for o: Dictionary in q["opts"]:
+			var d := o.duplicate()
+			var same: bool = o["t"][0] == first["t"][0]
+			d["d"] = AGAIN_OK if same else AGAIN_BAD
+			d["act"] = "show" if same else "point"
+			if same:
+				d["r"] = _talk["again_ok"].pick_random()
+				d.erase("belief")
+			else:
+				var row: Array = _talk["again_bad"].pick_random()
+				d["r"] = [0, 1, 2].map(func(i): return row[i] % str(first["t"][i]).trim_suffix("。").trim_suffix("."))
+				d["lie"] = first
+			opts.append(d)
+		_said.erase(q["id"])          # 一题只再问一次
+		_again_n = _chat_n
+		_q = {"id": q["id"], "opts": opts}
+		_opts = []
+		_say_line(q["again"], "stroke")
+		_chat_go("ask")
+		return true
+	return false
+
+
+func _open_pick() -> void:
+	if _q.has("opts"):
+		_opts = (_q["opts"] as Array).duplicate()
+		_opts.shuffle()
+	_sel = randi() % _opts.size()          # 不管的话会说出哪句，全看运气
+	_sfx("choice_ring")
+	_chat_go("pick")
+
+
+func _choose(blurt: bool) -> void:
+	_chosen = _opts[_sel]
+	_blurted = blurt
+	_asked[_chosen["t"][0]] = true
+	if _q.has("again"):
+		_said[_q["id"]] = {"o": _chosen, "n": _chat_n}
+	if _chosen.has("lie"):             # 改口了：第一次说的不算了
+		var first: Dictionary = _chosen["lie"]
+		_facts.erase(first.get("set", ""))
+		_beliefs.erase(first.get("belief"))
+		if _talk["liar"] not in _beliefs:
+			_beliefs.append(_talk["liar"])
+	if _chosen.has("set"):
+		_facts[_chosen["set"]] = true
+		_fact_n[_chosen["set"]] = _chat_n
+	if _chosen.has("belief"):
+		_beliefs.append(_chosen["belief"])
+	_say = ""
+	_sfx("ui_click")
+	_chat_go("said")
+
+
+# ================================================================ 他的手伸进包里摸
+func _reach_in() -> void:
+	_reach_wait = -1.0
+	if _reach == "in" or _reach == "feel":
+		_reach_left += 3.0              # 已经在里面了：再多摸一会儿
+		return
+	_reach_n += 1
+	_reach_left = minf(REACH_MAX, REACH_SEC + REACH_MORE * (_reach_n - 1))
+	_reach_spot()
+	_rp = Vector2(_rp_to.x, AREA.position.y - 30.0)
+	_reach_go("in")
+	_sfx("chair_drag")
+
+
+func _reach_go(st: String) -> void:
+	_reach = st
+	_reach_t = 0.0
+	_reach_pat = 0.0
+
+
+## 下一处摸哪：多半去还没偷走的东西旁边，挡在它前面。伸进来以后不越过右边那道竖皮带
+func _reach_spot() -> void:
+	var left: Array = _items.filter(func(it): return not it["taken"])
+	var strap: float = DIVIDERS[0].position.x
+	if _reach == "feel":
+		var right := _rp.x > strap
+		left = left.filter(func(it): return (float(it["pos"].x) > strap) == right)
+	var p := Vector2(randf_range(130, 290), randf_range(120, 190))
+	if _reach == "feel" and _rp.x > strap:
+		p.x = randf_range(334, 370)
+	if not left.is_empty() and randf() < 0.75:
+		p = left.pick_random()["pos"] + Vector2(randf_range(-12, 12), randf_range(4, 18))
+	if p.x > strap:
+		p.x = clampf(p.x, 334, 370)
+	else:
+		p.x = clampf(p.x, 108, 296)
+	_rp_to = Vector2(p.x, clampf(p.y, 108, 200))      # 不伸到包口那边，免得一出手就撞上
+
+
+func _reach_tick(dt: float) -> void:
+	_reach_grip = maxf(0.0, _reach_grip - dt)
+	if _reach_wait >= 0.0:
+		_reach_wait -= dt
+		if _reach_wait < 0.0:
+			_reach_in()
+	if _reach == "":
+		return
+	_reach_t += dt
+	if _hook == "caught":
+		_caught_tick(dt)
+		return
+	match _reach:
+		"in":
+			_rp = _rp.lerp(_rp_to, 1.0 - exp(-5.0 * dt))
+			if _reach_t > 0.8:
+				_reach_go("feel")
+		"feel":
+			_reach_left -= dt
+			if _reach_grip <= 0.0:                       # 攥着的时候停一下
+				var v := (_rp_to - _rp) * 3.0
+				_rp += v.limit_length(70.0) * dt
+			if _rp.distance_to(_rp_to) < 3.0:
+				_reach_pat += dt
+				if _reach_pat > 0.9:
+					_reach_pat = 0.0
+					_reach_spot()
+			if _reach_left <= 0.0:
+				_float(I18n.row_text(_talk["done"].pick_random()), _bubble_at(), C_TEXT, 1.0)
+				_reach_go("out")
+				_sfx("chair_drag")
+		"out":
+			_rp.y -= (40.0 + 420.0 * _reach_t) * dt
+			if _rp.y < AREA.position.y - 45.0:
+				_reach = ""
+				_attn = maxf(_attn, 0.45)
+	if _reach in ["in", "feel"] and _hook in ["out", "grab", "back"] and not _free \
+			and _reach_near(_tip).distance_to(_tip) < REACH_R + HOOK_R:
+		_catch()
+
+
+# ---------------------------------------------------------------- 被他抓住，挣脱
+func _catch() -> void:
+	_hook = "caught"
+	_tug = 0
+	_tug_side = 0
+	_tug_t = 0.0
+	_wig = 0.0
+	_caught_at = _tip
+	_steer = 0.0
+	_touched += 1
+	_reach_say("feel", 1.4)
+	_sfx("pat")
+
+
+## 两只手一起晃：每按一下往那边猛地一歪，再弹回来；他的拳头慢半拍跟着
+func _caught_tick(dt: float) -> void:
+	_tug_t += dt
+	_wig = lerpf(_wig, 0.0, 1.0 - exp(-9.0 * dt))
+	_tip = _caught_at + Vector2(_wig, -absf(_wig) * 0.3)
+	# 他攥的是我们的手指，手掌露在外面
+	_rp = _rp.lerp(_tip + Vector2.from_angle(_hand_a) * 9.0 + Vector2(0, 14), 1.0 - exp(-22.0 * dt))
+	if _tug_t >= TUG_SEC:
+		_let_go(false)
+
+
+func _tug_key(side: int) -> void:
+	if _hook != "caught" or side == _tug_side:      # 要左右轮流
+		return
+	_tug_side = side
+	_tug += 1
+	_wig = 5.0 * side
+	_sfx("small_click")
+	if _tug >= TUG_N:
+		_let_go(true)
+
+
+func _let_go(won: bool) -> void:
+	_tip = _caught_at
+	_hook = "back"
+	_free = true
+	_reach_grip = 0.45
+	if won:
+		_reach_say("free")
+		_sfx("rope_throw")
+	elif _held >= 0:
+		_reach_left += 2.0
+		_reach_say("take")
+		_take_back()
+	else:
+		_reach_left += 2.0
+		_reach_say("lose")
+	_reach_spot()
+
+
+## 他的手连胳膊是一条竖着的胶囊：离 p 最近的那一点
+func _reach_near(p: Vector2) -> Vector2:
+	return Vector2(_rp.x, minf(p.y, _rp.y))
+
+
+func _take_back() -> void:
+	var p: Vector2 = _items[_held]["pos"]
+	p = p.clamp(AREA.position + Vector2(10, 10), AREA.end - Vector2(10, 26))
+	for rr in DIVIDERS:
+		if (rr as Rect2).grow(8.0).has_point(p):         # 掉在皮带上够不着：放回老地方
+			p = ITEMS[_held]["pos"]
+	_items[_held]["pos"] = p
+	_held = -1
+	_sfx("pat")
+
+
+func _reach_say(k: String, more := 1.0) -> void:
+	_floats = _floats.filter(func(f): return f["c"] != C_WARM)      # 上一句还没飘走就换掉，不叠在一起
+	_float(I18n.row_text(_talk[k].pick_random()), _bubble_at(), C_WARM, more)
+
+
+## 包里飘的字放哪：他手的下面一点，左右不出包
+func _bubble_at() -> Vector2:
+	if _hook == "caught":          # 让开挣脱的提示框
+		return Vector2(clampf(_tip.x, AREA.position.x + 82.0, AREA.end.x - 82.0), clampf(_tip.y + 40.0, 120.0, 240.0))
+	return Vector2(clampf(_rp.x, AREA.position.x + 82.0, AREA.end.x - 82.0), clampf(_rp.y + 26.0, 120.0, 226.0))
 
 
 func _finish(why: String) -> void:
@@ -491,21 +866,6 @@ func _finish(why: String) -> void:
 	_sfx("kitchen_timer" if why == "end_time" else "hatch_close")
 
 
-func _caught() -> void:
-	_notice = 0.0
-	_strikes += 1
-	_attn = 0.0
-	_face_t = 0.0
-	_look = 0.0
-	if _held >= 0:
-		_items[_held]["pos"] = ITEMS[_held]["pos"]      # 掉回原处
-	_reset_hook()
-	_float(_tx("caught"), ORIGIN + Vector2(0, 20), C_WARN)
-	_sfx("nav_alert")
-	if _strikes >= STRIKES:
-		_finish("end_caught")
-
-
 # ================================================================ 钩爪
 func _fire() -> void:
 	if mode != "play" or _hook != "idle":
@@ -513,9 +873,7 @@ func _fire() -> void:
 	_reset_hook()
 	_hook = "out"
 	_dir = Vector2.from_angle(_aim)
-	_speed = lerpf(HOOK_MIN, HOOK_MAX, _charge)
-	_charging = false
-	_charge = 0.0
+	_aim0 = _aim
 	_sfx("rope_throw")
 
 
@@ -528,19 +886,35 @@ func _grab(hit: int) -> void:
 		_sfx("pickup")
 
 
+## 往按着的那一边轻轻拐：向上飞、向下飞都是「按右就往右」；已经横着飞了就推不动
+func _steer_by(s: float) -> void:
+	var a := _steer * STEER * s * clampf(-_dir.y * 3.0, -1.0, 1.0)
+	_dir = _dir.rotated(a)
+	_bend += a
+	if _tip.distance_to(_path[_path.size() - 1]) >= STEER_STEP:
+		_path.append(_tip)
+		_turns.append(_bend)
+		_bend = 0.0
+
+
 func _hook_tick(dt: float) -> void:
 	match _hook:
 		"out":
-			var dist := _speed * dt
+			var dist := HOOK_OUT * dt
 			while dist > 0.0 and _hook == "out":
 				var s := minf(STEP, dist)
 				dist -= s
 				var r: Array = _advance(_tip, _dir, s)
-				_tip = r[0]
+				var was := _dir
 				_dir = r[1]
+				if _steer != 0.0 and not r[2]:
+					_steer_by(s)
+				_tip = r[0]
 				_len += s
 				if r[2]:
 					_path.append(_tip)
+					_turns.append(_bend + angle_difference(was.angle(), _dir.angle()))
+					_bend = 0.0
 					_bounces += 1
 					_sfx("small_click")
 					if _bounces > MAX_BOUNCE:
@@ -553,14 +927,12 @@ func _hook_tick(dt: float) -> void:
 					_grab(-1)
 		"grab":
 			_grab_t += dt
-			if _held >= 0:
-				_items[_held]["pos"] = _held_pos()
 			if _grab_t >= GRAB_SEC:
 				_hook = "back"
 		"back":
 			var speed := HOOK_EMPTY
 			if _held >= 0:
-				speed = PULL_BASE / (1.0 + PULL_K * float(int(_items[_held]["w"]) - 1))
+				speed = HOOK_FLEE if _free else PULL_BASE / (1.0 + PULL_K * float(int(_items[_held]["w"]) - 1))
 			var d2 := speed * dt
 			while d2 > 0.0 and _hook == "back":
 				var target: Vector2 = _path[_path.size() - 1]
@@ -572,31 +944,65 @@ func _hook_tick(dt: float) -> void:
 						_hook_home()
 					else:
 						_path.pop_back()
+						_turns.pop_back()
 				else:
 					_tip += (target - _tip) / gap * d2
 					d2 = 0.0
-			if _held >= 0:
-				_items[_held]["pos"] = _held_pos()
 
 
-## 抓着的东西攥在拳头里：比 _tip 再往手指那边一点
+## 抓着的东西攥在拳头里：比指根再往手指那边一点
 func _held_pos() -> Vector2:
-	return _tip + _glove_dir() * 8.0
+	return _wrist() + Vector2.from_angle(_hand_a) * (REACH + 8.0)
 
 
-## 手套朝哪：伸出去时朝前进方向；收回时背对来路（手指朝外，拖着东西回来）
-func _glove_dir() -> Vector2:
-	var dir: Vector2 = Vector2.from_angle(_aim)
-	if _hook == "out":
-		dir = _dir
-	elif _hook == "back" or _hook == "grab":
-		var back_to: Vector2 = _path[_path.size() - 1]
-		dir = (_tip - back_to).normalized()
-		if _hook == "grab" or dir == Vector2.ZERO:
-			dir = _dir
-	if dir == Vector2.ZERO:
-		dir = Vector2.UP
-	return dir
+## 手臂的折线：包口的手腕 → 起点 → 每个反弹点 → 指根
+func _route() -> Array:
+	var r: Array = [WRIST]
+	if _hook != "idle":
+		r.append_array(_path)
+	r.append(_tip)
+	return r
+
+
+## 手腕在哪：顺着手臂从指根往回量 REACH。袖子画到这里为止，手套也钉在这里，所以怎么转都是连着的
+func _wrist() -> Vector2:
+	return _cut_route().back()
+
+
+func _cut_route() -> Array:
+	if _hook == "idle":
+		return [WRIST]
+	var r := _route()
+	var left := REACH
+	while r.size() > 1:
+		var b: Vector2 = r[r.size() - 1]
+		var a: Vector2 = r[r.size() - 2]
+		var ln := a.distance_to(b)
+		if ln > left:
+			r[r.size() - 1] = b.move_toward(a, left)
+			return r
+		left -= ln
+		r.pop_back()
+	return r
+
+
+## 手套该朝哪：出手的角度 + 走过的每个弯。一个弯不是一下拐完，指根离开它 TURN_LEN 这么远才拐完
+## （手腕正好在弯上时拐了一半）；收回来时照原样倒着转。只会往一个方向转，所以不抽。
+func _hand_to() -> float:
+	if _hook == "idle":
+		return _aim
+	var a := _aim0
+	var far := 0.0
+	var from := _tip
+	for i in range(_path.size() - 1, 0, -1):
+		far += from.distance_to(_path[i])
+		from = _path[i]
+		a += float(_turns[i - 1]) * smoothstep(0.0, TURN_LEN, far)
+	return a
+
+
+func _hand_tick(dt: float) -> void:
+	_hand_a = lerpf(_hand_a, _hand_to(), 1.0 - exp(-20.0 * dt))
 
 
 func _hook_home() -> void:
@@ -607,7 +1013,8 @@ func _hook_home() -> void:
 		_float("+ " + I18n.row_text(it["name"]), ORIGIN + Vector2(0, -10), C_OK)
 		_sfx("drop_in")
 		_react_t = 1.6
-		_speak(MUTTER)
+		if _chat == "gap":          # 正聊着就不打断；空着才嘀咕
+			_speak(MUTTER)
 	_reset_hook()
 
 
@@ -658,9 +1065,9 @@ func _hit_item(p: Vector2) -> int:
 ## 沿瞄准方向模拟一遍。limit_bounce 次反弹以后再走 tail 就停（预览）；
 ## 返回 {"pts": 折线, "hit": 碰到的东西（-1 没碰到）}
 func _trace(dir: Vector2, limit_bounce: int, tail: float) -> Dictionary:
-	var p := ORIGIN
+	var p := _start(dir.angle())
 	var d := dir
-	var pts: Array = [ORIGIN]
+	var pts: Array = [p]
 	var length := 0.0
 	var b := 0
 	var left := tail
@@ -686,39 +1093,11 @@ func _trace(dir: Vector2, limit_bounce: int, tail: float) -> Dictionary:
 	return {"pts": pts, "hit": -1}
 
 
-# ================================================================ 道具
-func _use_pebble() -> void:
-	if not DETECTION or mode != "play" or _pebbles <= 0:
-		return
-	_pebbles -= 1
-	_attn = minf(1.0, _attn + PEBBLE_GAIN)
-	_look = -1.0
-	_float(_tx("plink"), Vector2(PORTRAIT.position.x + 40, 26), C_DIM)
-	_sfx("pebbles")
-
-
-func _use_face() -> void:
-	if not DETECTION or mode != "play" or _face_used:
-		return
-	_face_used = true
-	_face_t = FACE_HOLD
-	_attn = 1.0
-	_look = -1.0
-	_float(_tx("ugh"), Vector2(240, 10), C_WARN)
-	_sfx("sigh")
-
-
 # ================================================================ 自动玩（QA）
 func _auto_tick() -> void:
+	if _hook == "caught" and _tug_t > 0.17 * (_tug + 1):
+		_tug_key(1 if _tug_side < 0 else -1)
 	if _hook != "idle":
-		return
-	if DETECTION and _attn < SAFE + 0.15:
-		if _pebbles > 0:
-			_use_pebble()
-		elif not _face_used:
-			_use_face()
-		return
-	if DETECTION and _attn <= 0.6:
 		return
 	var best := -1.0
 	var best_a := 0.0
@@ -727,6 +1106,10 @@ func _auto_tick() -> void:
 	while a <= AIM_MAX:
 		var tr: Dictionary = _trace(Vector2.from_angle(a), MAX_BOUNCE + 1, 0.0)
 		var h: int = tr["hit"]
+		# 擦着皮带角过去的不算：左右各偏一点也得打中同一件，不然差一帧就弹到别处去
+		for e in [-0.012, 0.012]:
+			if h >= 0 and _trace(Vector2.from_angle(a + e), MAX_BOUNCE + 1, 0.0)["hit"] != h:
+				h = -1
 		if h >= 0:
 			var it: Dictionary = _items[h]
 			var score := float(it["v"]) / float(it["w"])
@@ -737,7 +1120,7 @@ func _auto_tick() -> void:
 		a += 0.0174533
 	if found:
 		_aim = best_a
-		_charge = 1.0
+		_hand_a = best_a
 		_fire()
 
 
@@ -748,26 +1131,29 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var ke := event as InputEventKey
 	if ke == null or ke.echo:
 		return
-	if ke.keycode == KEY_SPACE and not ke.pressed:     # 松开空格：发射
-		if _charging:
-			_fire()
-		return
 	if not ke.pressed:
 		return
+	if mode == "play" and _hook == "caught":
+		if ke.keycode in [KEY_LEFT, KEY_A]:
+			_tug_key(-1)
+		elif ke.keycode in [KEY_RIGHT, KEY_D]:
+			_tug_key(1)
 	match ke.keycode:
 		KEY_SPACE:
 			if mode == "result":
 				_new_round()
 			elif mode == "play" and _hook == "idle":
-				_charging = true
-				_charge = 0.0
+				_fire()
 		KEY_R:
 			if mode == "result":
 				_new_round()
-		KEY_1, KEY_KP_1:
-			_use_pebble()
-		KEY_2, KEY_KP_2:
-			_use_face()
+		KEY_UP, KEY_W, KEY_DOWN, KEY_S:
+			if mode == "play" and _chat == "pick":
+				_sel = posmod(_sel + (-1 if ke.keycode in [KEY_UP, KEY_W] else 1), _opts.size())
+				_sfx("small_click")
+		KEY_ENTER, KEY_KP_ENTER:
+			if mode == "play" and _chat == "pick":
+				_choose(false)
 		KEY_L:
 			_show_full = not _show_full
 
@@ -786,8 +1172,9 @@ func _sfx(n: String) -> void:
 	a.finished.connect(a.queue_free)
 
 
-func _float(s: String, p: Vector2, c: Color) -> void:
-	_floats.append({"s": s, "p": p, "t": 0.0, "c": c})
+## more：多停几秒再飘走
+func _float(s: String, p: Vector2, c: Color, more := 0.0) -> void:
+	_floats.append({"s": s, "p": p, "t": -more, "c": c})
 
 
 # ================================================================ 画
@@ -832,7 +1219,7 @@ func _paint() -> void:
 		_draw_right()
 		_xf(Vector2.ZERO)
 		for f in _floats:
-			var k: float = f["t"] / 1.2
+			var k: float = maxf(0.0, f["t"] / 1.2)
 			var c: Color = f["c"]
 			c.a = 1.0 - k
 			_text(f["s"], f["p"] - Vector2(0, 10.0 * k), c, HORIZONTAL_ALIGNMENT_CENTER)
@@ -897,12 +1284,14 @@ func _panel(r: Rect2) -> void:
 
 ## 头用哪一帧：0 睁眼 1 半闭 2 闭眼 3 往左瞟 4 起疑 5 看玩家
 func _expr() -> int:
-	if mode == "result" or _notice > NOTICE_SEC * 0.5:
+	if mode == "result":
 		return 5
 	if _blink_t < 0.0:
 		return 2 if _blink_t < -0.07 and _blink_t > -0.16 else 1
 	if _react_t > 0.0:
 		return 4 if _react_t > 0.5 else 5
+	if _sus_t > 0.0:
+		return 4
 	return 3 if _look < 0.0 else 0
 
 
@@ -917,6 +1306,13 @@ func _speak(lines: Array) -> void:
 	_say_t = 0.0
 	_say_next = randf_range(6.0, 11.0)
 	_play((HAWK_ACT if lines == HAWK else MUTTER_ACT)[k])
+
+
+## 对话里的一句：比吆喝念得快
+func _say_line(row: Array, act: String) -> void:
+	_say = I18n.row_text(row)
+	_say_t = 0.0
+	_play(act)
 
 
 func _play(a: String) -> void:
@@ -962,7 +1358,7 @@ func _act_tick(dt: float) -> void:
 
 ## 一个字念多久：汉字一字一音，字母短得多
 func _say_step() -> float:
-	return 0.17 if _say.unicode_at(0) > 0x2E80 else 0.065
+	return 0.09 if I18n.lang == "zh" else 0.035
 
 
 func _say_tick(dt: float) -> void:
@@ -971,12 +1367,9 @@ func _say_tick(dt: float) -> void:
 		return
 	if _say != "":
 		_say_t += dt
-		if _say_t > _say.length() * _say_step() + 1.3:       # 说完了，字再留一会儿
+		if _say_t > _say.length() * _say_step() + 0.9:       # 说完了，字再留一会儿
 			_say = ""
 		return
-	_say_next -= dt
-	if _say_next <= 0.0 and mode == "play":
-		_speak(HAWK)
 
 
 ## 嘴用哪一帧：念到标点、空格就合上
@@ -989,21 +1382,78 @@ func _jaw() -> int:
 	return JAW_SEQ[int(_say_t / JAW_SEC) % JAW_SEQ.size()]
 
 
-## 话框：在他嘴的右边，字一个一个出来；框按整句的宽度一次开好，不跟着字变长
+## 把一句话切成不超过 w 宽的几行：有空格的按词切；汉字先找标点后面切，没有就按字切（标点不放行首）
+func _wrap(text: String, w: float) -> Array:
+	const PUNCT := "，。！？…、,.!?”»"
+	var out: Array = []
+	var line := ""
+	for ch in text:
+		line += ch
+		if ch == " " or _font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x <= w:
+			continue
+		var cut := line.rfind(" ")
+		if cut < 0:
+			cut = line.length() - 1
+			for k in range(line.length() - 1, 2, -1):
+				if line[k - 1] in PUNCT and line[k] not in PUNCT:
+					cut = k
+					break
+			while cut > 1 and line[cut] in PUNCT:
+				cut -= 1
+		out.append(line.left(cut).strip_edges())
+		line = line.substr(cut).strip_edges(true, false)
+	out.append(line)
+	return out
+
+
+func _box(r: Rect2, edge := Color("#ba8a3e")) -> void:
+	_cv.draw_rect(r, Color("#442e20"))
+	_cv.draw_rect(r.grow(-0.5), edge)
+	_cv.draw_rect(r.grow(-1.0), Color("#0a1415"))
+
+
+## 话框：在他嘴的右边，字一个一个出来；框按整句一次开好（最多两三行），不跟着字变长
 func _draw_say() -> void:
 	if _say == "":
 		return
-	var w := roundf(_font.get_string_size(_say, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 14.0
-	var r := Rect2(Vector2(minf(318.0, PORTRAIT.end.x - 6.0 - w), 12.0), Vector2(w, 18.0))
-	for q: Array in [[0.0, Color("#442e20")], [0.5, Color("#ba8a3e")], [1.0, Color("#0a1415")]]:
-		_cv.draw_rect(r.grow(-float(q[0])), q[1])
+	var rows := _wrap(_say, 140.0)
+	var w := 0.0
+	for l: String in rows:
+		w = maxf(w, roundf(_font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x))
+	var r := Rect2(Vector2(314.0, 8.0 if rows.size() > 1 else 14.0), Vector2(w + 14.0, 3.0 + 15.0 * rows.size()))
+	_box(r)
 	for k in 12:                  # 尖角：一行一行收到左下，指着嘴；左右各一像素金边
 		var y := r.end.y - 1.0 + k * 0.5
 		var x := r.position.x + 9.0 - k * 0.5
 		var tw := 6.0 - k * 0.5
 		_cv.draw_rect(Rect2(x - 0.5, y, tw + 1.0, 0.5), Color("#ba8a3e"))
 		_cv.draw_rect(Rect2(x, y, tw - 0.5, 0.5), Color("#0a1415"))
-	_text(_say.left(int(_say_t / _say_step()) + 1), r.position + Vector2(7, 1), C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	var left := int(_say_t / _say_step()) + 1
+	for k in rows.size():
+		_text((rows[k] as String).left(maxi(0, left)), r.position + Vector2(7, 1 + 15 * k), C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+		left -= (rows[k] as String).length()
+
+
+## 我们能说的三句：选中的那句亮、往右顶一点；顶上一条线是剩下的时间。时间到，停在哪句就说哪句
+func _draw_opts() -> void:
+	if _opts.is_empty() or mode != "play":
+		return
+	var said := _chat == "said"
+	var k := clampf(1.0 - _chat_t / _pick_sec, 0.0, 1.0)
+	var rush := not said and _pick_sec - _chat_t < 1.4 and int(_t * 9.0) % 2 == 0
+	_box(OPT, C_WARN if rush else Color("#ba8a3e"))
+	if not said:
+		_cv.draw_rect(Rect2(OPT.position + Vector2(1, 1), Vector2(_snap(Vector2((OPT.size.x - 2.0) * k, 0)).x, 1.5)), C_WARN if k < 0.35 else C_WARM)
+	for i in _opts.size():
+		var on := i == _sel
+		if said and not on:
+			continue
+		var at := OPT.position + Vector2(5, 3 + 15.5 * i)
+		if on:
+			_cv.draw_rect(Rect2(OPT.position.x + 1.5, at.y + 0.5, OPT.size.x - 3.0, 15), Color("#7a4a24") if said else Color("#2f4a40"))
+			for t in 5:           # 小三角
+				_cv.draw_rect(Rect2(at.x - 1.5 + t * 0.5, at.y + 5.5 + t * 0.5, 0.5, 5.0 - t), C_WARM)
+		_text(I18n.row_text(_opts[i]["t"]), at + Vector2(5.0 if on else 2.0, 0), (C_WARM if said else C_TEXT) if on else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_portrait() -> void:
@@ -1038,7 +1488,7 @@ func _draw_portrait() -> void:
 	_eye(ho, _turn(EYE_FAR, row) + EYE_SHIFT[ex], 20, 48, 6, Vector2(4, 2))
 	_spr_cell("portrait_head", ex, row, ho)
 	_spr_cell("portrait_jaw", jw, row, ho + EYE_SHIFT[ex] * 0.5)
-	_spr_cut("portrait_arm", int(_pose[0]), arms)       # 空着的手在最前面：要拢耳朵、捋胡子
+	_spr_cut("portrait_arm", 0 if _reach != "" else int(_pose[0]), arms)       # 空着的手在最前面：要拢耳朵、捋胡子
 	_spr("frame_top", o)
 	_draw_say()
 	# 名牌
@@ -1049,32 +1499,24 @@ func _draw_portrait() -> void:
 	_cv.draw_rect(plate.grow(-0.5), Color("#ba8a3e"))
 	_cv.draw_rect(plate.grow(-1.0), Color("#0a1415"))
 	_text(nm, plate.position + Vector2(7, 1), C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	var top := Vector2(224, 8)
-	# 被丑到：头边几道波浪线
-	if _face_t > 0.0:
-		for k in 3:
-			for j in 4:
-				_cv.draw_rect(Rect2(top.x + 60 + j * 2, top.y + 8 - k * 4 + (j % 2), 2, 1), C_OK)
-	if not DETECTION:
+	if mode == "result":
 		return
-	# 头边的「!」：涨到满就是被发现
-	if _notice > 0.0:
-		var k2 := clampf(_notice / NOTICE_SEC, 0.0, 1.0)
-		var h := 4.0 + 10.0 * k2
-		var wc := C_WARN
-		wc.a = 0.4 + 0.6 * k2
-		_cv.draw_rect(Rect2(top.x + 62, top.y + 16.0 - h, 3, h), wc)
-		_cv.draw_rect(Rect2(top.x + 62, top.y + 18.0, 3, 3), wc)
-	# 走神条
-	_text(_tx("distracted"), Vector2(BAR.position.x, BAR.position.y - 17), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	_cv.draw_rect(BAR.grow(1.0), C_EDGE.darkened(0.5))
-	_cv.draw_rect(BAR, Color(0.06, 0.09, 0.08))
-	_cv.draw_rect(Rect2(BAR.position, Vector2(round(BAR.size.x * _attn), BAR.size.y)), C_OK if _attn >= SAFE else C_WARN)
-	var sx := roundf(BAR.position.x + BAR.size.x * SAFE)
-	var yy := BAR.position.y - 2.0
-	while yy < BAR.end.y + 2.0:
-		_cv.draw_rect(Rect2(sx, yy, 1, 1), C_TEXT)
-		yy += 2.0
+	_draw_opts()
+	# 走神条：接在名牌后面
+	var low := _attn < PEEK_WARN or _alarm_t > 0.0
+	var lx2 := plate.end.x + 6.0
+	_text(_tx("distracted"), Vector2(lx2, plate.position.y + 1), C_WARN if low and int(_t * 6.0) % 2 == 0 else C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	lx2 += roundf(_font.get_string_size(_tx("distracted"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 5.0
+	var bar := Rect2(lx2, plate.position.y + 5.0, 160.0 - lx2, 7)
+	_box(bar.grow(1.0), C_WARN if low else Color("#ba8a3e"))
+	var fill := roundf(bar.size.x * _attn * 2.0) * 0.5
+	_cv.draw_rect(Rect2(bar.position, Vector2(fill, bar.size.y)), C_WARN if low else Color("#5f9a7c"))
+	_cv.draw_rect(Rect2(bar.position, Vector2(fill, 1.5)), Color("#f0a890") if low else C_OK)
+	if _chat == "peek":          # 他低头看包了
+		var bang := o + Vector2(284, 8 - (1 if int(_t * 10.0) % 2 == 0 else 0))
+		_cv.draw_rect(Rect2(bang - Vector2(1, 1), Vector2(5, 15)), Color("#442e20"))
+		_cv.draw_rect(Rect2(bang, Vector2(3, 8)), C_WARN)
+		_cv.draw_rect(Rect2(bang + Vector2(0, 10), Vector2(3, 3)), C_WARN)
 
 
 func _turn(p: Vector2, row: int) -> Vector2:
@@ -1150,82 +1592,109 @@ func _draw_bag() -> void:
 		_spr_mid(it["id"], p)
 		if idx == glint:
 			_glint(p + Vector2(-4, -4), fmod(_t, 1.1) / 0.45)
-	# 激光：一粒一粒往前走的光点
+	# 瞄准（作者 12-23：「把瞄准线去掉，或者改成一个特别小的」）：指尖前面三个越来越淡的小点，只给方向，不指到东西
 	if _hook == "idle" and mode == "play":
-		var tr: Dictionary = _trace(Vector2.from_angle(_aim), MAX_BOUNCE + 1 if _show_full else 1, 0.0 if _show_full else LASER_TAIL)
-		var pts: Array = tr["pts"]
-		var run := 5.0 - fmod(_t * 14.0, 5.0)
-		for k in range(pts.size() - 1):
-			var a0: Vector2 = pts[k]
-			var b0: Vector2 = pts[k + 1]
-			var ln := a0.distance_to(b0)
-			while run < ln:
-				var lc := C_LASER
-				lc.a = 1.0 if k == 0 else (0.7 if _show_full else 0.55)
-				if k > 0 or run > 14.0:          # 别画在手套上
-					var q := _snap(a0.lerp(b0, run / ln))
-					_cv.draw_rect(Rect2(q - Vector2(0.5, 0.5), Vector2(1, 1)), lc)
-					_cv.draw_rect(Rect2(q, Vector2(0.5, 0.5)), Color(1.0, 0.85, 0.7, lc.a))
-				run += 2.5 if k == 0 else 4.0
-			run -= ln
-		var th := int(tr["hit"])
-		if th >= 0:            # 对准了：四个角框住它
-			var hp: Vector2 = _items[th]["pos"]
-			var hr := roundf(float(_items[th]["r"]) + 3.0 + (0.5 if int(_t * 4.0) % 2 == 0 else 0.0))
-			for cx in [-1.0, 1.0]:
-				for cy in [-1.0, 1.0]:
-					var q2 := _snap(hp + Vector2(cx, cy) * hr)
-					_cv.draw_rect(Rect2(q2 - Vector2(3.0 if cx > 0 else 0.0, 0), Vector2(3, 1)), C_LASER)
-					_cv.draw_rect(Rect2(q2 - Vector2(1.0 if cx > 0 else 0.0, 2.0 if cy > 0 else 0.0), Vector2(1, 3)), C_LASER)
-	# 手臂：从屏幕底下穿过开口，顺着路线一直到手腕
-	var line: Array = [Vector2(ORIGIN.x, 282)]
-	if _hook == "idle":
-		line.append(ORIGIN)
-	else:
-		line.append_array(_path)
-		line.append(_tip)
+		var d := Vector2.from_angle(_hand_a)
+		for k in 3:
+			var ac := C_LASER
+			ac.a = 0.9 - 0.27 * k
+			_cv.draw_rect(Rect2(_snap(WRIST + d * (REACH + 11.0 + 4.0 * k)) - Vector2(0.5, 0.5), Vector2(1, 1)), ac)
+		if _show_full:              # L：测试用，全路线
+			var pts: Array = _trace(Vector2.from_angle(_aim), MAX_BOUNCE + 1, 0.0)["pts"]
+			for k in range(pts.size() - 1):
+				var n := int((pts[k] as Vector2).distance_to(pts[k + 1]) / 4.0)
+				for q in n:
+					_cv.draw_rect(Rect2(_snap((pts[k] as Vector2).lerp(pts[k + 1], float(q) / n)), Vector2(0.5, 0.5)), C_LASER)
+	if _hook != "caught":
+		_draw_reach()
+	# 手臂：从屏幕底下穿过开口，顺着路线一直到手腕；手腕那一下是袖子在弯，手套绕着它转
+	var line: Array = [Vector2(WRIST.x - (Vector2.from_angle(_aim).x * 7.0 if _hook == "idle" else 0.0), 284)]      # 手往左歪，小臂就往右靠一点
+	line.append_array(_cut_route())
+	var end := Vector2.from_angle(_hand_a)
+	line.append(_wrist() + end * (CUFF + SOFT * 2.0))      # 多画一截直的在手套里，抹圆以后袖口还对得准
 	_arm(line)
 	# 抓着的东西先画，手指压在它上面
 	if _held >= 0:
-		_spr_mid(_items[_held]["id"], _held_pos())
+		_spr_mid(_items[_held]["id"], _items[_held]["pos"])
 	_draw_glove()
+	if _hook == "caught":             # 他的拳头攥在我们手上面
+		_draw_reach()
+		_draw_tug()
 
 
-## 布袖子：拐弯的地方先磨成圆弧（不然像折断了），再切成薄片一片接一片铺，褶子跟着长度走
+## 挣脱的提示：手旁边两个键，该按哪个哪个亮；底下一条格子，满了就挣开；再底下一条细线是还剩多久
+func _draw_tug() -> void:
+	var c := _caught_at + Vector2(-58.0 if _caught_at.x > AREA.get_center().x else 58.0, -12.0)
+	c.y = clampf(c.y, AREA.position.y + 24.0, AREA.end.y - 40.0)
+	_box(Rect2(_snap(c - Vector2(30, 20)), Vector2(60, 50)))
+	_text(_tx("tug"), c + Vector2(0, -19), C_WARM, HORIZONTAL_ALIGNMENT_CENTER)
+	var next := _tug_side * -1
+	if next == 0:
+		next = -1 if int(_t * 5.0) % 2 == 0 else 1
+	for sd: int in [-1, 1]:
+		_key(_snap(c + Vector2(-8.0 + 11.0 * sd, 0.0)), 16, "←" if sd < 0 else "→", sd != next)
+	for k in TUG_N:
+		_cv.draw_rect(Rect2(_snap(c + Vector2(-24.0 + 7.0 * k, 20.0)), Vector2(6, 3)), C_OK if k < _tug else Color("#3a2c34"))
+	_cv.draw_rect(Rect2(_snap(c + Vector2(-24, 25)), Vector2(48.0 * (1.0 - _tug_t / TUG_SEC), 1)), C_WARM)
+
+
+
+## 他伸进来的手：高出包口的部分裁掉；底下一片影子
+func _draw_reach() -> void:
+	var t: Texture2D = _tex.get("reach")
+	if _reach == "" or t == null:
+		return
+	var f := 0
+	if _reach_grip > 0.0 or _reach == "out" or _hook == "caught":
+		f = 2
+	elif _rp.distance_to(_rp_to) > 8.0 and _reach == "feel":
+		f = 4 if _rp_to.x > _rp.x else 3               # 往哪边探，手指就往哪边伸
+	elif _reach == "feel":
+		f = [1, 0, 5, 0, 1, 5][int(_reach_t / 0.16) % 6]
+	var at := _snap(_rp - Vector2(0, REACH_TIP) - REACH_WRIST * 0.5)
+	for q: Array in [[Vector2(3, 3), C_SHADOW], [Vector2.ZERO, Color.WHITE]]:
+		var o: Vector2 = at + q[0]
+		var cut := maxf(0.0, (AREA.position.y + 2.0 - o.y) * 2.0)
+		if cut < 480.0:
+			_cv.draw_texture_rect_region(t, Rect2(o + Vector2(0, cut * 0.5), Vector2(80, 240.0 - cut * 0.5)), Rect2(f * 160, cut, 160, 480.0 - cut), q[1])
+
+
+## 布袖子：沿路线每 0.5 取一点，每个点和前后 SOFT 以内的点取平均（两遍），弯就圆了；
+## 手怎么动，袖子的形状都是连着变的。再一片一片铺布，最后 SOFT * 2 那截在手套里，不铺
 func _arm(line: Array) -> void:
 	var t: Texture2D = _tex.get("sleeve")
 	if t == null:
 		return
-	var pts: Array = [line[0]]
-	for i in range(1, line.size() - 1):
-		var v: Vector2 = line[i]
-		var a: Vector2 = line[i - 1]
-		var b: Vector2 = line[i + 1]
-		var r := minf(14.0, minf(v.distance_to(a), v.distance_to(b)) * 0.5)
-		if r < 0.5:
-			continue
-		var p0 := v.move_toward(a, r)
-		var p1 := v.move_toward(b, r)
-		for k in 9:
-			var u := k / 8.0
-			pts.append(p0.lerp(v, u).lerp(v.lerp(p1, u), u))
-	pts.append(line[line.size() - 1])
-	var run := 0.0
+	var pts := PackedVector2Array()
 	var left := 0.0
-	for i in range(pts.size() - 1):
-		var a: Vector2 = pts[i]
-		var b: Vector2 = pts[i + 1]
+	for i in range(line.size() - 1):
+		var a: Vector2 = line[i]
+		var b: Vector2 = line[i + 1]
 		var ln := a.distance_to(b)
-		if ln < 0.01:
-			continue
-		var rot := (b - a).angle() + PI / 2.0
 		while left < ln:
-			_cv.draw_set_transform(Vector2(0, _snap(Vector2(0, _oy)).y) + a.lerp(b, left / ln), rot)
-			_cv.draw_texture_rect_region(t, Rect2(-3.5, -1, 7, 2), Rect2(0, int(run * 2.0) % 28, 14, 4))
+			pts.append(a.lerp(b, left / ln))
 			left += 0.5
-			run += 0.5
 		left -= ln
+	var n := int(SOFT / 0.5)
+	pts = _soften(_soften(pts, n), n)
+	var y0 := _snap(Vector2(0, _oy)).y
+	for i in range(1, pts.size() - n * 2):
+		var rot := (pts[i + 1] - pts[i - 1]).angle() + PI / 2.0
+		_cv.draw_set_transform(Vector2(0, y0) + pts[i], rot)
+		_cv.draw_texture_rect_region(t, Rect2(-3.5, -1, 7, 2), Rect2(0, i % 28, 14, 4))
 	_xf(Vector2.ZERO)
+
+
+## 每个点换成前后 n 个点的平均；两头窗口对称地缩小，端点不动
+func _soften(p: PackedVector2Array, n: int) -> PackedVector2Array:
+	var sum := PackedVector2Array([Vector2.ZERO])
+	for v in p:
+		sum.append(sum[sum.size() - 1] + v)
+	var out := PackedVector2Array()
+	for i in p.size():
+		var k := mini(n, mini(i, p.size() - 1 - i))
+		out.append((sum[i + k + 1] - sum[i - k]) / float(k * 2 + 1))
+	return out
 
 
 ## 四角星闪一下，k 0～1
@@ -1238,7 +1707,7 @@ func _glint(p: Vector2, k: float) -> void:
 	_cv.draw_rect(Rect2(p - Vector2(0, r), Vector2(0.5, r * 2.0 + 0.5)), Color("#fff4d0"))
 
 
-## 手套（glove.png 是朝上画的，转到方向上）。帧：待机张开；蓄力时手指抖（越满越快）；
+## 手套（glove.png 是朝上画的，转到方向上）。帧：待机张开；
 ## 伸出去张开；抓的瞬间 张开 → 半握 → 握拳；抓着东西握拳，空手回来半握。
 func _glove_frame() -> int:
 	match _hook:
@@ -1249,8 +1718,8 @@ func _glove_frame() -> int:
 			return 0 if k < 0.2 else (1 if k < 0.55 else 2)
 		"back":
 			return 2 if _held >= 0 else 1
-	if _charging:
-		return int(_t * (6.0 + 14.0 * _charge)) % 2
+		"caught":                      # 空手就一张一合地挣
+			return 2 if _held >= 0 else (0 if _tug % 2 == 0 else 1)
 	return 0
 
 
@@ -1258,32 +1727,14 @@ func _draw_glove() -> void:
 	var t: Texture2D = _tex.get("glove")
 	if t == null:
 		return
-	_xf(_tip, _glove_dir().angle() + PI / 2.0)
-	_cv.draw_texture_rect_region(t, Rect2(-GLOVE_PIVOT * 0.5, Vector2(20, 22)), Rect2(_glove_frame() * 40, 0, 40, 44))
+	_xf(_wrist(), _hand_a + PI / 2.0)
+	_cv.draw_texture_rect_region(t, Rect2(-GLOVE_WRIST * 0.5, Vector2(20, 19)), Rect2(_glove_frame() * 40, 0, 40, 38))      # 底下那截画死的袖子不要，用真的
 	_xf(Vector2.ZERO)
 
 
 func _draw_left() -> void:
 	_panel(LEFT)
-	if not DETECTION:
-		_draw_help()
-		return
-	# 石子
-	var on1 := _pebbles > 0
-	_slot(SLOT_PEBBLE, on1)
-	var pb: Texture2D = _tex.get("pebble")
-	if pb != null:
-		_spr("pebble", SLOT_PEBBLE.position + Vector2(5, 5), Color(1, 1, 1, 1.0 if on1 else 0.3))
-	_text("1", SLOT_PEBBLE.position + Vector2(SLOT_PEBBLE.size.x - 9, 2), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	_text("×%d" % _pebbles, SLOT_PEBBLE.position + Vector2(17, 1), C_TEXT if on1 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(_tx("pebble"), SLOT_PEBBLE.position + Vector2(5, 17), C_TEXT if on1 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	# 露脸
-	var on2 := not _face_used
-	_slot(SLOT_FACE, on2)
-	_text("2", SLOT_FACE.position + Vector2(SLOT_FACE.size.x - 9, 2), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(_tx("face"), SLOT_FACE.position + Vector2(5, 1), C_TEXT if on2 else C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
-	if not on2:
-		_text(_tx("used"), SLOT_FACE.position + Vector2(5, 17), C_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	_draw_help()
 
 
 func _key(at: Vector2, w: float, label: String, down: bool) -> void:
@@ -1291,39 +1742,28 @@ func _key(at: Vector2, w: float, label: String, down: bool) -> void:
 		at.y += 1.0
 	_spr("key" if w < 20.0 else "key_wide", at, Color(0.82, 0.78, 0.74) if down else Color.WHITE)
 	var tw := _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	_cv.draw_string(_font, _snap(Vector2(at.x + (w - tw) / 2.0, at.y - 2.0 + _font.get_ascent(14))), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#3a2c34"))
+	_cv.draw_string(_font, _snap(Vector2(at.x + (w - tw) / 2.0, at.y - 0.5 + _font.get_ascent(14))), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#3a2c34"))
 
 
-## 键帽（按下去会陷一格）+ 蓄力管
+## 左边：三组键，每组底下一行小字
 func _draw_help() -> void:
 	var x := LEFT.position.x
-	var y := LEFT.position.y + 8.0
+	var mid := x + 42.0
+	var y := LEFT.position.y + 10.0
+	var fly := _hook == "out"
 	_key(Vector2(x + 7, y), 16, "←", Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
 	_key(Vector2(x + 24, y), 16, "→", Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D))
 	_text(_tx("aim"), Vector2(x + 44, y - 1), C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(_tx("shift") + "  " + _tx("fine"), Vector2(x + 42, y + 17), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	_key(Vector2(x + 16, y + 36), 52, _tx("space"), _charging)
-	_text(_tx("hold"), Vector2(x + 42, y + 51), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(_tx("release"), Vector2(x + 42, y + 65), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	# 蓄力管：内径 12×120 像素，液面从下往上涨，满了闪
-	var g := Vector2(x + 34, LEFT.end.y - 82)
-	_spr("gauge", g)
-	var fh := roundf(118.0 * _charge) * 0.5
-	if fh > 0.0:
-		var full := _charge >= 1.0 and int(_t * 8.0) % 2 == 0
-		var bot := g.y + 66.5
-		_cv.draw_rect(Rect2(g.x + 5.5, bot - fh, 5, fh), C_TEXT if full else Color("#c4643c"))
-		_cv.draw_rect(Rect2(g.x + 5.5, bot - fh, 2, fh), C_TEXT if full else Color("#f0a050"))
-		_cv.draw_rect(Rect2(g.x + 5.5, bot - fh, 5, 1), Color("#ffe6a0"))
-		for k in 4:            # 往上冒的泡
-			var by := fmod(_t * 26.0 + k * 17.0, 59.0)
-			if by < fh - 2.0:
-				_cv.draw_rect(Rect2(_snap(Vector2(g.x + 6.5 + (k * 3) % 4, bot - by)), Vector2(0.5, 0.5)), Color("#ffe6a0"))
-
-
-func _slot(r: Rect2, on: bool) -> void:
-	_cv.draw_rect(r, C_SLOT if on else C_SLOT_OFF)
-	_cv.draw_rect(r.grow(-0.5), C_EDGE if on else C_EDGE.darkened(0.4), false, 1.0)
+	_text(_tx("nudge"), Vector2(mid, y + 17), C_WARM if fly else C_DIM, HORIZONTAL_ALIGNMENT_CENTER)      # 正飞着：亮起来提醒
+	_text(_tx("fine"), Vector2(mid, y + 32), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	y += 59.0
+	_key(Vector2(x + 16, y), 52, _tx("space"), Input.is_key_pressed(KEY_SPACE))
+	_text(_tx("grab"), Vector2(mid, y + 17), C_DIM if fly else C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	y += 45.0
+	_key(Vector2(x + 7, y), 16, "↑", Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W))
+	_key(Vector2(x + 24, y), 16, "↓", Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S))
+	_text(_tx("talk"), Vector2(x + 44, y - 1), C_WARM if _chat == "pick" and int(_t * 4.0) % 2 == 0 else C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(_tx("enter"), Vector2(mid, y + 17), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_right() -> void:
@@ -1347,11 +1787,6 @@ func _draw_right() -> void:
 		hl += 0.5
 	_cv.draw_rect(Rect2(c - Vector2(1, 1), Vector2(2, 2)), C_WARM)
 	_text("%d" % secs, Vector2(mid, RIGHT.position.y + 43), C_WARN if hurry else C_TEXT, HORIZONTAL_ALIGNMENT_CENTER, 28)
-	# 被发现次数
-	for i in (STRIKES if DETECTION else 0):
-		var r := Rect2(mid - 16 + i * 12, RIGHT.position.y + 74, 8, 8)
-		_cv.draw_rect(r, C_WARN if i < _strikes else C_SLOT)
-		_cv.draw_rect(r.grow(-0.5), C_EDGE, false, 1.0)
 	_text(_tx("loot") + "  %d / %d" % [_loot.size(), _items.size()], Vector2(mid, RIGHT.position.y + 100), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	# 偷到的：两排三格，空格子一直在
 	for k in 6:
@@ -1371,16 +1806,21 @@ func _draw_result() -> void:
 	var total := 0
 	var n := _loot.size()
 	if n == 0:
-		_text(_tx("nothing"), Vector2(240, 140), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(_tx("nothing"), Vector2(240, 114), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	var x0 := 240.0 - (n * 25.0 - 3.0) / 2.0
 	for k in n:
 		var idx: int = _loot[k]
-		var at := Vector2(x0 + k * 25.0, 116)
+		var at := Vector2(x0 + k * 25.0, 112)
 		_spr("slot", at)
 		_spr_mid(_items[idx]["id"], at + Vector2(11, 11))
 		total += int(_items[idx]["v"])
-		_text(I18n.row_text(_items[idx]["name"]), Vector2(240 if n == 1 else (176 if k % 2 == 0 else 304), 146 + (k / 2) * 17), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-	_text(_tx("value") % total, Vector2(240, 206), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	# 刚才嘴里说出去的那些话（最多四条，留最后说的）
+	var last := _beliefs.slice(maxi(0, _beliefs.size() - 4))
+	if not last.is_empty():
+		_text(_tx("believes"), Vector2(240, 138), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	for k in last.size():
+		_text(I18n.row_text(last[k]), Vector2(240, 153 + 15 * k), C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(_tx("value") % total + ("   " + _tx("touched") % _touched if _touched > 0 else ""), Vector2(240, 217), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(_tx("again"), Vector2(240, 234), C_WARM if int(_t * 2.0) % 2 == 0 else C_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 
 
