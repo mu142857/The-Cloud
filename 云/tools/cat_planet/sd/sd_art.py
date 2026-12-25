@@ -162,8 +162,9 @@ def mid():
     for i, (cx, h, lw, rw) in enumerate(DUNES):
         cy = 190 - h
         snake = cx + 9 * np.sin((Y - cy) / 13.) + (Y - cy) * .35               # 明暗交界从丘脊蛇一样拐下来
-        shade = (own == i) & (X > snake) & (X < cx + rw + (Y - cy) * .5)
-        k = np.where(shade, -2., k)
+        foot = cx + rw * .78 + 26 * np.sin(np.clip((Y - cy) / (h + 30.), 0, 1) * np.pi) + 3 * wave(Y, 11, 30 + i)   # 背风面的脚：一道往外鼓的弧
+        shade = (X > snake) & (X < foot) & (Y < 190 + 30)
+        k = np.where(shade & (X >= foot - 9 - 4 * wave(Y, 17, 40 + i)), -1., np.where(shade, -2., k))            # 影子边上淡一档
         k = np.where((own == i) & (np.abs(X - snake) < 1.2) & (X <= snake), 2., k)   # 脊上一道亮边
     d = Y - gy
     k = k - 1. * ((d + 3 * wave(X, 70, 12)).astype(int) % 9 == 6) * (k > 0) * (d < 30)   # 迎风面上的砂纹
