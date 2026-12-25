@@ -9,8 +9,10 @@ extends Node2D
 signal block_on(k: int)
 signal block_off(k: int)
 
-const AHEAD := Vector2(720, 270)         # 镜头四周多远开始读
-const KEEP := Vector2(1000, 400)         # 离开多远才放掉
+const AHEAD := Vector2(720, 380)         # 镜头四周多远开始读
+const KEEP := Vector2(1000, 400)         # 离开多远才放掉。竖着再大，集市上下两层就同时占着，显存过 210 MB
+const DIVE := 300.0                      # 正往下掉的时候，底下再多看这么远：最快一秒掉 460，光靠 AHEAD 来不及读
+const FALLING := 320.0                   # 掉得多快才算（跳一下落回原地最快 310）
 const AHEAD_OF := 12                     # 一次交给读图线程几张。少一点，她掉头时后面的还来得及重排
 const PIXELS := 800000                   # 一帧最多挂上去多少像素（一张 1440×540 是 777600），至少挂一张
 const COUNT := 10                        # 一帧最多挂几张
@@ -35,7 +37,8 @@ const AWAY := 60.0
 const OPEN := 0.8                        # 摊子（spec 里有 when 的）开张、收摊，慢慢出来、慢慢没有要几秒
 const CELL := 8                          # solid 一格几像素，和 tools/jing_make.py 一样
 var no_front: Array = []                 # 这几块自己的 front.png 已经被新前景顶掉了
-var _sway := 0.0
+var _sway := 0.0                         # 水、火、热气走到哪一拍（秒）。一直走，飞碟来了也不停；停的是布，看 _still
+var _dive := 0.0                         # 这一帧底下多看多远：正往下掉是 DIVE，平时 0
 var _feet_x := INF
 var _held := 0.0                         # 她最后站稳的那层地，镜头该在多高（世界 y）
 var _seen := Vector2(INF, INF)           # 上一帧镜头在哪
@@ -162,7 +165,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 	var night: float = area.main.air.dusk() if fresh and area.main.air and area.main.air.on else 0.0
 	var jump := _hold(view)
 	if fresh:
-		_sway += dt * (1.0 if area.main.air == null else 1.0 - area.main.air.hush)          # 飞碟还没露头，布先慢慢停住
+		_sway += dt
 		faces = _faces(view)
 		for h in town.houses.values(): if h.inside: indoors = true
 		if absf(feet.x - _feet_x) > 0.05 and absf(feet.x - _feet_x) < 40.0: going = 1 if feet.x > _feet_x else -1      # 一帧挪 40 以上是换了地方，不是走
@@ -263,6 +266,7 @@ func _in_the_way(w: Dictionary, at: Vector2, faces: Array[Rect2]) -> bool:
 # ---------------------------------------------------------------- 每帧
 func tick(view: Rect2, feet: Vector2, dt: float) -> void:
 	var t := now()
+	_dive = DIVE if area.main.player.velocity.y > FALLING else 0.0
 	_want(view)
 	_poll(false)
 	var on := 0
@@ -282,6 +286,9 @@ func tick(view: Rect2, feet: Vector2, dt: float) -> void:
 	stats.tick_us.append(now() - t)
 	if stats.tick_us.size() > 20000: stats.tick_us = stats.tick_us.slice(10000)
 
+func _around(q: Rect2, reach: Vector2) -> Rect2:
+	return q.grow_individual(reach.x, reach.y, reach.x, reach.y + _dive)
+
 func _want(view: Rect2) -> void:
 	var views: Array[Rect2] = [view]
 	views.append_array(also)
@@ -290,17 +297,17 @@ func _want(view: Rect2) -> void:
 		var b: Dictionary = blocks[k]
 		var reach := AHEAD if b.state == OFF else KEEP          # 走近了开始读，走远了才放
 		var close := false
-		for w in views: if w.grow_individual(reach.x, reach.y, reach.x, reach.y).intersects(b.rect): close = true
+		for w in views: if _around(w, reach).intersects(b.rect): close = true
 		if b.state == OFF and close:
 			_start(k)
 			added = true
 		elif b.state != OFF and not close: _drop(k)
 	if back:
-		var at: Array = views.map(func(q): return (q.position / 16.0).floor())
+		var at: Array = views.map(func(q): return Vector3(floorf(q.position.x / 16.0), floorf(q.position.y / 16.0), _dive))
 		if at != _back_at:                   # 镜头挪了 16 像素才重新挑一遍，不用每帧挑
 			_back_at = at
-			var soon: Dictionary = back.wants(views, AHEAD)
-			var still: Dictionary = back.wants(views, KEEP)
+			var soon: Dictionary = back.wants(views, AHEAD, _dive)
+			var still: Dictionary = back.wants(views, KEEP, _dive)
 			for path in back.uses:
 				if not _backs.has(path) and soon.has(path):
 					_backs[path] = LOADING
@@ -311,7 +318,7 @@ func _want(view: Rect2) -> void:
 		var w: Dictionary = wides[i]
 		var reach := AHEAD if w.state == OFF else KEEP
 		var close := false
-		for q in views: if q.grow_individual(reach.x, reach.y, reach.x, reach.y).intersects(Rect2(_wide_at(w, q.position), w.size)): close = true
+		for q in views: if _around(q, reach).intersects(Rect2(_wide_at(w, q.position), w.size)): close = true
 		if not _wide_now(w.spec) and w.open <= 0.0: close = false
 		if w.state == OFF and close:
 			w.state = LOADING
@@ -319,7 +326,7 @@ func _want(view: Rect2) -> void:
 			added = true
 		elif w.state != OFF and not close: _drop_wide(i)
 	if added or not _waiting.is_empty() and Engine.get_process_frames() % 10 == 0:
-		for j in _waiting: j["d"] = views.map(func(w): return _gap(_rect_of(j, w), w.get_center())).min()
+		for j in _waiting: j["d"] = views.map(func(w): return _gap(_rect_of(j, w), w.get_center() + Vector2(0, _dive * 0.5))).min()
 		_waiting.sort_custom(func(p, q): return p.d < q.d if p.d != q.d else p.n < q.n)
 
 func _rect_of(j: Dictionary, view: Rect2) -> Rect2:

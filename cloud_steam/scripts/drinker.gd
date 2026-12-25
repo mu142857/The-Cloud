@@ -119,7 +119,7 @@ func choked() -> bool:
 func look() -> Vector2:
 	if gone and _end > 8.0: return Vector2.ZERO
 	var at: Vector2 = main.player.position - home
-	return Vector2(100, 0) * smoothstep(4180.0, 4330.0, at.x) * (1.0 - smoothstep(4500.0, 4700.0, at.x)) * smoothstep(-1700.0, -1600.0, at.y) * (1.0 - smoothstep(-1440.0, -1400.0, at.y))
+	return Vector2(115, 0) * smoothstep(4160.0, 4330.0, at.x) * (1.0 - smoothstep(4500.0, 4700.0, at.x)) * smoothstep(-1700.0, -1600.0, at.y) * (1.0 - smoothstep(-1440.0, -1400.0, at.y))
 
 func _near() -> bool:
 	var at: Vector2 = main.player.position - home
@@ -580,7 +580,7 @@ func _draw_mud() -> void:
 	if _bag.is_empty():
 		if main.memory.get("mud_rim", false): _sack(rim + Vector2(-16, 0), 0.0)
 		elif not gone and _rack():
-			if _rope.spec.has("on_mud"): _sack(_rope.position - home + Vector2(-4.0 * _rope.facing, 0), 0.0, 0.7)      # 坐扁了
+			if _rope.spec.has("on_mud"): _sack(_rope.position - home + Vector2(-4.0 * _rope.facing, 0), 0.0, 0.8)      # 坐扁了
 			else: _sack(_bag_at(), 0.0)
 	else:
 		var tick: float = floorf(float(_bag.t) * 10.0) / 10.0

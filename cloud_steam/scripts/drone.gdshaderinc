@@ -53,7 +53,7 @@ vec3 beam(vec2 p) {
 	if (p.y > lens.y && p.y <= (r > 0.0 ? r : f) + 2.0) {
 		float e = 1.0 - smoothstep(mix(core.x, core.y, low), 1.0, u + (n - 0.5) * 0.3);
 		e = clamp(e + (grain - 0.5) * grit * 4.0 * e * (1.0 - e) * (0.35 + 0.65 * low), 0.0, 1.0);
-		cone = e * (1.0 + (faint - 1.0) * pow(low, 0.7)) * (1.0 - murk_k / 2.0 + murk_k * n) * open;
+		cone = e * (1.0 + (faint - 1.0) * pow(low, 0.7)) * (1.0 - murk_k / 2.0 + murk_k * n) * open * (1.0 - 0.5 * smoothstep(-32.0, -18.0, p.y - (r > 0.0 ? r : f)));          // 脚边减半：她变的东西颜色不能糊掉
 	} else if (r > 0.0 && p.y > r + 7.0 && p.y <= f + 2.0 && u < 0.92) {
 		float k = (r - lens.y) / tall;
 		if (mod(mix(lens.x, aim, k) + dx / wide * (half_top + (half_low - half_top) * k), plank) < 1.6) cone = slit * (1.0 - u * 0.6);       // 这一点的光是从板上哪儿漏下来的

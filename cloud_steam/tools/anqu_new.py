@@ -57,12 +57,15 @@ to = lambda pts: [[round(x + gx, 2), round(y + gy, 2)] for x, y in pts]
 path = to(go["path"]) + ride["path"]
 assert go["speed"] == ride["speed"] and [gx + 30 + 8, gx + shut["stop"]] == sluice["gate"], "凉沟的闸和暗渠的对不上"
 far = dict(home=gx + go["path"][0][0], zone=[gx, 480, 1700, 420], stop=gx + shut["stop"], slow=shut["speed"], wob=12, line=to(LG["water"]["line"]), row=LG["tub"]["row"], back=LG["tub"]["back"], rim=LG["tub"]["rim"])
+p = OUT / "木盆.png"; used.add(p); im = Image.open(ROOT / "../云/art/sand_town/会动/暗渠_木盆.png").convert("RGBA")      # sand-air 画的，上下各多 8 行，中心没动
+if not p.exists() or Image.open(p).convert("RGBA").tobytes() != im.tobytes(): im.save(p)
+tub = "res://" + str(p.relative_to(ROOT))
 old_roof = {l["x"]: l["roof"] for l in OLD["lights"]}
 out = dict(_comment="tools/anqu_new.py 生成，别手改。写法看 scripts/under.gd、sluice.gd 开头", block="sand_qu_s1", painted=True, dark=OLD["dark"],
            lights=[dict({k: v for k, v in l.items() if k not in ("note", "through_old")}, roof=l.get("roof", old_roof[l["x"]])) for l in D["lights"]],
            lamps=lamps,
            water=[dict(line=line, deep=18, flow=0)], fish=dict(line=D["water"]["pond"], count=OLD["fish"]["count"]),
-           tub=dict(OLD["tub"], path=path, speed=ride["speed"], bumps=ride["bumps"], far=far), sluice=sluice)
+           tub=dict(OLD["tub"], pic=tub, path=path, speed=ride["speed"], bumps=ride["bumps"], far=far), sluice=sluice)
 (ROOT / "data/maps/sand_qu_new.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n")
 for p in OUT.glob("*.png"):
     if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)

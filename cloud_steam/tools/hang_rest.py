@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-FOLDERS = {"凉沟": ROOT / "art/newlook/lianggou/踩上去会动", **{n: ROOT / "art/newlook/踩上去会动" / n for n in ("集市", "暗渠", "陶瓦镇")}}
+FOLDERS = {"凉沟": ROOT / "art/newlook/lianggou/踩上去会动", **{n: ROOT / "art/newlook/踩上去会动" / n for n in ("集市", "暗渠", "陶瓦镇", "屋里")}}
 _town = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
 
 

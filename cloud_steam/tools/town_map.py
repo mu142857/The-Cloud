@@ -325,7 +325,7 @@ def whole(open_):
     def folk(inside):
         for s in P["residents"] + P["patrols"]:
             if PART in s.get("when", [PART]) and (("if" not in s) if "--通" not in sys.argv else ("unless" not in s)) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): t, x, y = person(s); put(im, world(t, x + X0, y + Y0) if TINT else t, x, y)
-    houses("屋身", "室内", "漏光")
+    houses("屋身", "室内", "漏光"); hung(im, "in")
     wides(im, [["main", 2]], open_); props(True); wides(im, [["main", 3]], open_); folk(True)
     if not open_: houses("前墙")
     wides(im, [["main", 5]], open_); hung(im, "front")                                             # 集市的棚架、摊子：前墙前面、小物件后面

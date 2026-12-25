@@ -2,6 +2,12 @@
 16 格一圈，每格 150 毫秒（窖里没风，慢一点）。出 会动/水窖_水.png、水窖_水.json；只盖原来是水的那些像素，石头、罐子不碰。python3 -B 水窖.py"""
 from 底 import *
 at=(7400,1150); W,H=970,100; N=16; 井=(7490,7940)
+def 切(e,份=5):
+    """整条一万多像素宽，显卡装不下：竖着切成五段，同一个钟，左右拼上就是一片"""
+    a=Image.open(O/e['pic']); W,H=e['size']; c=e['cells']; L=[]
+    for i in range(份):
+        x1,x2=W*i//份,W*(i+1)//份; o=Image.new('RGBA',((x2-x1)*c,H)); [o.paste(a.crop((W*n+x1,0,W*n+x2,H)),((x2-x1)*n,0)) for n in range(c)]; p=f'水窖_水_{i+1}.png'; o.save(O/p,optimize=True); L.append({**e,'pic':p,'at':[e['at'][0]+x1,e['at'][1]],'size':[x2-x1,H]})
+    (O/e['pic']).unlink(); (O/'水窖_水.json').write_text(json.dumps(L,ensure_ascii=False,indent=1)+'\n')
 def 主():
     a=取(*at,W,H); c=a[...,:3].astype(int); 绿=(c[...,1]>c[...,0]+1)&(c[...,1]>c[...,2]+6)&(c[...,0]<76)&(a[...,3]>0); 亮=(c[...,1]>c[...,2]+18)&(c[...,0]>=76)&(c[...,0]-c[...,1]<27)&(a[...,3]>0)
     Y,X=np.mgrid[0:H,0:W]; 绿&=Y>35; 顶=np.where(绿.any(0),绿.argmax(0),H); 底_=np.where(绿.any(0),H-1-绿[::-1].argmax(0),-1); 亮&=(Y>=顶)&(Y<=底_+1); 水=绿|亮
@@ -20,7 +26,7 @@ def 主():
         芯=s>高+.30; 中=s>高+.08; 边=s>高-.10; 近底=深>22
         o[边|(零>.95)]=(125,114,76); o[中|(零>1.5)]=(178,156,113); o[芯&~近底]=(206,181,137); 沿=(深<1)&水; o[沿]=c[沿]
         q=np.zeros((H,W,4),np.uint8); q[水,:3]=o[水]; q[水,3]=255; F.append(q)
-    e=存('水窖_水',F,at,layer='水窖_水',over=['main',1],look='new',sway=[k for i in range(0,N,2) for k in (i,i,i+1)]); (O/'水窖_水.json').write_text(json.dumps(e,ensure_ascii=False)+'\n'); return a,F,e
+    e=存('水窖_水',F,at,layer='水窖_水',over=['main',1],look='new',sway=[k for i in range(0,N,2) for k in (i,i,i+1)]); 切(e); return a,F,e
 if __name__=='__main__':
     a,F,e=主(); print(e); T='/private/tmp/claude-501/s/258972481156/scratchpad/door/'; G=[]
     for q in F: im=Image.fromarray(a); im.alpha_composite(Image.fromarray(q)); G.append(im.convert('RGB').crop((20,0,340,100)).resize((1280,400),0))

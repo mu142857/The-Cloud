@@ -108,7 +108,7 @@ def beam_mask(cx, cy, dx, t, hx, ly):
     n = murk((x - mid) / 15 + t * .25, y / 9 - t * .9) * .65 + murk((x - mid) / 6 - t * .4, y / 5 - t * 1.5) * .35; low = np.clip(drop, 0, 1)
     px, py = np.floor(x), np.floor(y + math.floor(t * 9)); grain = lattice(np.mod(px, 289), np.mod(py, 289))
     e = 1 - smooth(g["芯"][0] + (g["芯"][1] - g["芯"][0]) * low, 1, u + (n - .5) * .3); e = np.clip(e + (grain - .5) * g["粒"] * 4 * e * (1 - e) * (.35 + .65 * low), 0, 1)
-    m = e * (1 + (g["底"] - 1) * low ** .7) * (1 - g["灰"] / 2 + g["灰"] * n) * (y > ly)
+    m = e * (1 + (g["底"] - 1) * low ** .7) * (1 - g["灰"] / 2 + g["灰"] * n) * (y > ly) * (1 - .5 * smooth(-32, -18, y - np.where(dk > 0, dk, f)))
     k = (np.maximum(dk, ly + 1) - ly) / tall; ray = hx + (dx - hx) * k + (x - mid) / np.maximum(wide, 1) * (top + (bottom - top) * k); hit = np.where(dk > 0, dk, f)      # 这一点的光是从板上哪儿漏下来的
     slit = (dk > 0) & (y > dk + 7) & (y <= f + 2) & (u < .92) & (np.mod(ray, g["板宽"]) < 1.6) & (not SHOP)
     near = np.array([[deck(cx + i + .5 + o) or floor(cx + i + .5 + o) for i in range(480)] for o in range(-12, 13, 4)])[:, None]; clear = np.mean(y[None] <= near + 8, 0); m = m * np.clip(clear + (grain - .5) * 2 * clear * (1 - clear), 0, 1)      # 顶和墙的边外头虚着暗下去
@@ -122,7 +122,7 @@ def beam_mask(cx, cy, dx, t, hx, ly):
 
 def lamp(a, cx, cy, dx, t, hx, ly):
     """本来亮的地方少加一点，照到的东西才看得清颜色和暗面"""
-    m, pool, mote = beam_mask(cx, cy, dx, t, hx, ly); g = L["灯"]; a *= 1 - m[..., None] * .22
+    m, pool, mote = beam_mask(cx, cy, dx, t, hx, ly); g = L["灯"]; a *= 1 - m[..., None] * g["盖"]
     a += m[..., None] * np.array(g["加"], float) + pool[..., None] * np.array(g["地"], float) + (mote * g["屑"])[..., None] * np.array([1, .85, .6])
     return np.clip(np.maximum(m * 1.5, pool), 0, 1)
 

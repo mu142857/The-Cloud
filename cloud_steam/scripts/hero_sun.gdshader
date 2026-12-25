@@ -85,7 +85,7 @@ void fragment() {
 		float b = bright(p);
 		vec3 r = room_at(p);
 		float warm = max(r.x, r.y * dusk);
-		vec3 d = to_rgb(mix(tone(lab, dull * vec4(face ? 1.0 : 0.86, 1.0, 1.0, 1.0), dull_tint), tone(lab, sunny, sunny_tint), floor(b * 6.0 + 0.5) / 6.0)) * mix(vec3(1.0), lamp_mul, warm);
+		vec3 d = to_rgb(mix(tone(lab, dull * vec4(face ? 1.0 : 0.86, 1.0, 1.0, 1.0), dull_tint), tone(lab, sunny, sunny_tint) + vec3(0.0, 0.016, 0.026) * warm, floor(b * 6.0 + 0.5) / 6.0)) * mix(vec3(1.0), lamp_mul, warm);      // 灯底下和居民一样偏暖，不然帽子发蓝像贴上去的
 		float side = bright(p + vec2(9.0, 0.0)) - bright(p - vec2(9.0, 0.0));
 		bool e = side > 0.01 && texture(TEXTURE, UV + vec2(px.x, 0.0)).a < 0.5 || side < -0.01 && texture(TEXTURE, UV - vec2(px.x, 0.0)).a < 0.5 || top && up > head;
 		if (e && b > 0.25 && up > 8.0) d = mix(d, lamp_edge, 0.75 * min(b * 1.3, 1.0));

@@ -264,7 +264,7 @@ FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"],
 HOLD = set()                                      # 先别接的写在这儿（图的名字）：退回重画的时候用
 MOVE = {}                                         # 接的时候挪过位置的写在这儿：{图的名字: {"at": …, "fade_y": …}}。画的人改了位置就从这儿删掉（第三轮的四件都已经并进它的 json）
 FQ = SRC / "前景/样张"
-REDO, REDONE = SRC / "前景/重画", {"货堆", "篷布_动", "前景_一筐瓜", "前景_石榴", "前景_鱼干", "前景_旧鼓", "前景_花盆"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
+REDO, REDONE = SRC / "前景/重画", {"货堆", "篷布_动", "前景_一筐瓜", "前景_石榴", "前景_鱼干", "前景_旧鼓", "前景_花盆", "食槽", "地窖缸", "地窖缸_翻", "瓜藤", "瓜藤_翻", "竹匾_翻", "仙人掌", "撑脚", "瓦垛", "龙舌兰", "破盆"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
 gone = {o for v in FRONT.values() for o in v}
 off = lambda n: {"look": "old"} if n in gone else {}
 slope("最前", ["最前", 0], **off("坡/最前"))
@@ -405,6 +405,18 @@ for n, d, q in parts:
 hot, shop = Image.open(HOUSE / "mian/热气_动.png").convert("RGBA"), read(HOUSE / "mian/说明.json")
 assert hot.size == (shop["画布"][0] * 8, shop["画布"][1]), hot.size
 moving("热气", [hot.crop((i * shop["画布"][0], 0, (i + 1) * shop["画布"][0], hot.height)) for i in range(8)], "新/镇/面铺_热气", shop["at"], ["main", 10], **home("mian"))
+# 火、水窖的水、烟（sand-air）：图里只有会变的像素，盖上去就行。at、格数、挂哪层都在它的 json 里。钟是 stream.gd 的 _sway，飞碟来了也不停
+def alive():
+    AIR, smoke = SRC / "会动", []
+    for book, folder in (("火/火", "火"), ("面摊", ""), ("水窖_水", ""), ("烟/烟", "烟")):
+        for q in read(AIR / (book + ".json")):
+            src = AIR / folder / q["pic"]; n = q["cells"]; im = Image.open(src).convert("RGBA")
+            assert im.size == (q["size"][0] * n, q["size"][1]) and im.width <= 4096, (src, im.size)
+            on = {"look": "new", "sway": list(range(n)), "start": 0, **q, "pic": save(im, f"新/火/{src.stem}")}
+            (smoke if q["layer"] == "烟" and q["over"][0] == "cliff" else wide).append(on)
+    last = max(i for i, w in enumerate(wide) if w["layer"].startswith("后摊_"))
+    wide[last + 1:last + 1] = smoke                 # 炊烟在后排的摊子前头、鼓楼和绳桥后头
+alive()
 # 傍晚：光柱变橙了（sun.gd），它落在地上、水上的那块亮是画死在图里的，还是晌午的白。把那几块照光柱的颜色改好，单独一张盖上去，eve = 天黑几成就露几成（stream.gd）
 def evening():
     from scipy.ndimage import uniform_filter

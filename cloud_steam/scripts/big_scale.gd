@@ -28,6 +28,8 @@ const QUAKE := [[0.0, 2], [0.05, -2], [0.1, 2], [0.15, -1], [0.2, 1], [0.25, -1]
 const CRASH := [[1.05, "wood_knock"], [1.25, "hatch_close"], [1.27, "tools_clink"], [2.06, "cup_clink"]]          # 西头着地、东头砸下来、坛子碎。都是拿别的声音顶的
 ## 没事的时候眼睛 8 秒一圈：[秒, 往右看多少, 往下看多少, 睁多少]。看盘 → 扫过排队的 → 扫到桥头 → 回来 → 眨一下
 const GAZE := [[0.0, -0.32, 0.95, 0.72], [1.5, -0.32, 0.95, 0.72], [2.1, -0.95, 0.42, 0.8], [3.0, -0.98, 0.3, 0.8], [3.3, -0.9, 0.46, 0.8], [3.9, -0.9, 0.46, 0.78], [5.2, 0.92, 0.4, 0.76], [6.0, 0.92, 0.4, 0.74], [6.5, -0.32, 0.95, 0.72], [7.0, -0.32, 0.95, 0.72], [7.1, -0.32, 0.95, 0.3], [7.2, -0.32, 0.95, 0.04], [7.3, -0.32, 0.95, 0.4], [7.4, -0.32, 0.95, 0.72], [8.0, -0.32, 0.95, 0.72]]
+const NET := Color(0.7, 0.66, 0.66)     # 最前头那张链子网压暗一档，不抢后头的
+const DUST := [Color8(240, 194, 152), Color8(214, 160, 126), Color8(178, 126, 104)]
 enum { WORK, FILL, SNAP, REACT, SLAM, FALL, GONE }
 
 var law: Node
@@ -234,6 +236,7 @@ func _physics_process(dt: float) -> void:
 		_seen = 0.0
 	elif gap > 280.0: _met = false
 	_look = maxf(_look - dt, 0.0)
+	if _look > 0.0 and state < REACT and main.player.look.has_method("gaze"): main.player.look.gaze(home + Vector2(6050, 210))          # 它盯着她，她也抬头看它；不叫了自己低头
 	if state < FALL and _seen < 0.5 and _seen + dt >= 0.5: law.sfx("tools_clink")          # 链子抖起来
 	_seen += dt
 	match state:
@@ -631,7 +634,7 @@ func _gaze() -> Array:
 
 ## 自己发亮、不跟着时段变色的：平时是眼睛，倒了以后是残骸上的天光和水光。倒下来那一段的图里自己带着眼睛
 func _draw_glow() -> void:
-	if _wreck != "": _put(_front, _wreck + "_亮处")
+	if _wreck != "": _put(_front, _wreck + "_亮处", 0, Vector2.ZERO, Color.WHITE, Rect2(0, 0, 60, 38))          # 只要坛子里的水光：右边那一牙在眼睛里，它已经灭了
 	if state >= FALL: return
 	var g := _gaze()
 	var rows: Array = _kit["眼"]["行"]
@@ -647,11 +650,35 @@ func _draw_over() -> void:
 func _draw_fore() -> void:
 	if _wreck != "": return
 	if state >= FALL:
-		_put(_fore, "倒_前", _fall_i())
+		_put(_fore, "倒_前", _fall_i(), Vector2.ZERO, NET)
+		_draw_shove()
 		return
 	var r := _rattle()
-	if r >= 0: _put(_fore, "铁链_抖", r)
-	else: _put(_fore, "铁链_平时", int(_clock * 1000.0 / float(_kit["铁链_平时"]["毫秒"])) % int(_kit["铁链_平时"]["几格"]))
+	if r >= 0: _put(_fore, "铁链_抖", r, Vector2.ZERO, NET)
+	else: _put(_fore, "铁链_平时", int(_clock * 1000.0 / float(_kit["铁链_平时"]["毫秒"])) % int(_kit["铁链_平时"]["几格"]), Vector2.ZERO, NET)
+
+## 两吨铁砸下来，地上的土往两边推开：一圈矮的，贴着地，盖住脚一秒多，自己缩没了。画在人前面
+func _draw_shove() -> void:
+	var beat: float = floorf(_st * 10.0) / 10.0
+	if beat < 1.0 or beat > 3.6: return
+	for i: int in 40:
+		var s: float = fposmod(i * 0.618, 1.0)
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var a: float = (beat - (1.05 if side < 0.0 else 1.25) - 0.12 * fposmod(i * 0.37, 1.0)) / (1.35 + 0.8 * s)          # 西头先着地，东头晚 0.2 秒
+		if a <= 0.0 or a >= 1.0: continue
+		var r: float = roundf((5.0 + 6.0 * fposmod(i * 0.29, 1.0)) * minf(0.45 + a * 5.0, 1.0) * (1.0 - smoothstep(0.5, 1.0, a)))
+		if r < 1.0: continue
+		var x: float = roundf(6010.0 + side * (88.0 + 34.0 * fposmod(i * 0.43, 1.0) + 74.0 * s * (1.0 - pow(1.0 - a, 3.0))))
+		var top: float = roundf(401.0 - r * (0.9 + 0.7 * fposmod(i * 0.71, 1.0)) - 5.0 * a * s)
+		for row: int in int(r) * 2:                                                                  # 一团，边上是碎的：越散洞越多。上头亮、底下暗，几团深浅错开
+			var half: float = sqrt(maxf(r * r - pow(row + 0.5 - r, 2.0), 0.0))
+			if top + row > 401.0: break
+			var n: int = int(ceilf(half * 2.0 / 3.0))
+			for c: int in n:
+				var g: float = fposmod(sin(i * 12.9 + row / 2 * 78.2 + c * 37.7) * 43758.5, 1.0)
+				var rim: float = absf((c + 0.5) / n * 2.0 - 1.0)
+				if g < maxf(rim * 0.75 - 0.2, 0.0) + smoothstep(0.35, 1.0, a) * 0.75: continue
+				_fore.draw_rect(Rect2(roundf(x - half + c * 3.0 + g * 2.0), top + row, 3, 1), DUST[clampi(int((row / r + g * 0.7 + (i % 3) * 0.3) * 1.3), 0, 2)])
 
 ## 地图上原来那座牌坊收起来，换成会弯的这张
 func _hide_arch() -> void:

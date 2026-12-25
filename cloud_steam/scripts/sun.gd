@@ -239,7 +239,7 @@ func sheets_for(id: String) -> Array:
 	out.push_front(one + ".png")
 	if _sheets.has("%s_%s" % [map, id]): out.append(one + "_光.png")
 	if _sheets.has("%s_%s_水" % [map, id]): out.append(one + "_水.png")
-	for k in book["块"][id].get("开关", {}): out.append(one + "_光_%s.png" % k)
+	for k in book["块"][id].get("开关", {}): if _sheets.has("%s_%s_%s" % [map, id, k]): out.append(one + "_光_%s.png" % k)
 	return out
 
 ## move：绕圈地图的副本比真的那块挪了多远。同一块开两份就给不同的 key
@@ -255,14 +255,26 @@ func block_on(id: String, move := Vector2.ZERO, key: Variant = null) -> void:
 	var name_ := "%s_%s" % [map, id]
 	if _sheets.has(name_): b.beams.append(_beam(id, name_, name_ + "_光", move))
 	for k in book["块"][id].get("开关", {}):
+		if not _sheets.has(name_ + "_" + k): continue               # 数据写了、图还没烘：那道光还在整张的光里，一直亮着
 		b.beams.append(_beam(id, name_ + "_" + k, name_ + "_光_" + k, move))
 		b.beams[-1].set_meta("switch", k)
 		b.beams[-1].material.set_shader_parameter("power", float(_switches.get(k, 0.0)))
 	if _sheets.has(name_ + "_水"):
 		var w: Array = _sheets[name_ + "_水"]
 		b.water = {"tex": load(PICS + name_ + "_水.png"), "box": Rect2(w[0] + move.x, w[1] + move.y, w[2], w[3]), "move": move, "dips": {}}
+	for k in book["块"][id].get("盖", {}):                         # 井口盖得住的：盖着的时候那一框里没有光，人在里头是地底下的明暗
+		var c := im.duplicate() as Image
+		for q in book["块"][id]["盖"][k]: c.fill_rect(Rect2i(int(q[0] - f[0]), int(q[1] - f[1]), int(q[2]), int(q[3])), Color8(int(q[4]), int(q[5]), int(q[6])))
+		b.lid = {"switch": k, "open": [t, im], "shut": [ImageTexture.create_from_image(c), c]}
+		_lid(b)
 	_on[key] = b
 	_near()
+
+## 没人管的开关算开着：旧画面里没有盖子
+func _lid(b: Dictionary) -> void:
+	var now_: Array = b.lid.open if float(_switches.get(b.lid.switch, 1.0)) > 0.0 else b.lid.shut
+	b.tex = now_[0]
+	b.im = now_[1]
 
 func _beam(id: String, sheet: String, file: String, move: Vector2) -> ColorRect:
 	var r: Array = _sheets[sheet]
@@ -282,7 +294,12 @@ func _beam(id: String, sheet: String, file: String, move: Vector2) -> ColorRect:
 ## 开了才亮的光（水闸）：k = 开了几成，0～1。闸往上提的时候每帧叫就慢慢亮；块没开着也记得住
 func switch(which: String, k: float) -> void:
 	_switches[which] = k
-	for b in _on.values(): for n in b.beams: if n.get_meta("switch", "") == which: n.material.set_shader_parameter("power", k)
+	for b in _on.values():
+		for n in b.beams: if n.get_meta("switch", "") == which: n.material.set_shader_parameter("power", k)
+		if b.has("lid") and b.lid.switch == which:
+			var was: Texture2D = b.tex
+			_lid(b)
+			if b.tex != was: _near()
 
 func block_off(key: Variant) -> void:
 	if not _on.has(key): return

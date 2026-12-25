@@ -123,7 +123,7 @@ func build(l: Node) -> void:
 	edge.shader = load("res://scripts/drone_rim.gdshader")
 	_rim.material = edge
 	_beam = _sheet("res://scripts/drone_beam.gdshader", area.chen_z + 3, same)
-	_push(_beam, {"glow": _v3(lamp["加"]) / 255.0, "glow_low": _v3(lamp["地"]) / 255.0, "fleck": float(lamp["屑"]) / 255.0})
+	_push(_beam, {"glow": _v3(lamp["加"]) / 255.0, "glow_low": _v3(lamp["地"]) / 255.0, "fleck": float(lamp["屑"]) / 255.0, "veil": float(lamp["盖"])})
 	_beam.size = Vector2(240, 290)
 	_sow()
 	_push(_sand, same)

@@ -39,6 +39,28 @@ def rgb(l):
 def 木色(原, 亮=0.):
     """照原来那架梯子的颜色配：六档木头、四档绳子，明暗的中间和它一样。原 = 那些像素的 RGB。"""
     q = lab(np.asarray(原).reshape(-1, 3)); L, a, b = float(np.median(q[:, 0])) + 亮, float(np.median(q[:, 1])), float(np.median(q[:, 2])); f = lambda d, k=1.: tuple(rgb([np.clip(L + d, .12, .95), a * k, b * k])); return [f(-.15), f(-.10), f(-.05), f(0), f(.055), f(.13)], [f(-.11), f(.0, 1.1), f(.07, 1.1), f(.14, 1.)]
+def 补(a, m):
+    """m 这些像素挖掉，照同一行两边最近的颜色填上：土是一层一层横着的，梯子又只有几像素宽，看不出来。一行挖空的照原样留空"""
+    for y in np.flatnonzero(m.any(1)):
+        ok = np.flatnonzero(~m[y] & (a[y, :, 3] > 0)); xs = np.flatnonzero(m[y] & (a[y, :, 3] > 0))
+        if len(ok) and len(xs): i = np.searchsorted(ok, xs); l, r = ok[np.maximum(i - 1, 0)], ok[np.minimum(i, len(ok) - 1)]; a[y, xs] = a[y, np.where((np.abs(xs - l) <= np.abs(r - xs)) & (l < xs) | (r < xs), l, r)]
+def 跟光(T, d, 原, m, y0, 封=9.):
+    """原来那架哪几行亮、哪几行暗（洞里越往下越暗），新的照着来。原、m 从第 y0 行起"""
+    Y = [i for i in range(len(m)) if m[i].any()]; v = np.array([np.median(lab(原[i][m[i]][:, :3])[:, 0]) for i in Y]); k = np.convolve(np.pad(v, 12, 'edge'), np.ones(25) / 25, 'valid'); 中 = np.median(v)
+    for c, at in [(d['side'], d['side_at'][1])] + [(g['cell'], g['at'][1]) for g in d['rungs']]:
+        a = next(q for r, q in T.q if r is c)
+        for j in range(len(a)):
+            o = a[j, :, 3] > 0
+            if o.any(): l = lab(a[j, o, :3]); l[:, 0] = np.clip(l[:, 0] + np.minimum(np.interp(at + j - y0, Y, k) - 中, 封), .10, .95); a[j, o, :3] = rgb(l)
+    # 原来那几档朝天的边是亮的（太阳擦着、光柱照着），新的也亮：离得最近的那一档，中间一段换成那个亮色，头尾缺一两格
+    亮 = m & (lab(原[..., :3])[..., 0] > 中 + .16); r = np.random.RandomState(abs(int(d['x'])))
+    for g in d['rungs']:
+        z = slice(max(0, round(g['y']) - y0 - 4), round(g['y']) - y0 + 5); q = 亮[z]
+        if q.sum() < 4: continue
+        a = next(q_ for r_, q_ in T.q if r_ is g['cell']); 色 = np.median(原[z][q][:, :3], 0); w = a.shape[1]
+        for x in range(r.randint(1, 4), w - r.randint(1, 4)):
+            t = np.flatnonzero(a[:, x, 3] > 0)
+            if len(t): a[t[0], x, :3] = 色
 def 分块(x0, x1, w=12): n = max(3, round((x1 - x0) / w)); e = [round(x0 + (x1 - x0) * k / n) for k in range(n + 1)]; return [[a, b] for a, b in zip(e, e[1:])]
 def 抄台(名, a, ax, ay, P, th, T, soft=1., 板=None, 底=()):
     """木台、棚顶最上面那几行抄一份出来让它沉。原来的留着，只把头几行换成再上面一行，沉下去时不露缝。

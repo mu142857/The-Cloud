@@ -36,6 +36,12 @@ def quiet(a):                                            # 钉死的灰点（陶
     best = np.zeros_like(a); q = np.full(d.shape, -1.)
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0)): r = np.roll(a, (dy, dx), (0, 1)); k = np.roll(ok, (dy, dx), (0, 1)) & (r[..., 0] > q); best[k] = r[k]; q[k] = r[..., 0][k]
     a = a.copy(); a[d] = best[d]; return a
+def beam(q):
+    """一张光柱图。压 [x, y, 宽, 高, 几成]：那一框压暗；只 [x, y, 宽, 高]：别的不要"""
+    a = quiet(np.array(sun_beams.open_(TOP / q["图"]))); X, Y = q["在"]
+    for u, v, k, l, m in q.get("压", []): z = a[max(v - Y, 0):max(v - Y + l, 0), max(u - X, 0):max(u - X + k, 0), :3]; z[:] = (z * m).round()
+    if "只" in q: u, v, k, l = q["只"]; b = np.zeros_like(a); z = np.s_[max(v - Y, 0):v - Y + l, max(u - X, 0):u - X + k]; b[z] = a[z]; a = b
+    return a
 def block(s):
     """返回 遮罩图、光的图（没有就是 None）、光的框"""
     b = s["框"]; x, y, w, h = b; r = np.full((h, w), (0, 110, 255)[s.get("底", 0)], np.uint8); g = np.zeros((h, w), np.uint8); f = np.zeros((h, w), np.uint8); L = np.zeros((h, w, 4), np.uint8)
@@ -45,10 +51,12 @@ def block(s):
     soft_ = np.zeros((h, w), bool)                       # 「漫」：口子上漫进来的一大片，画照画，人身上不切出边
     for q in s.get("漫", []): soft_ |= shape(q, b)
     for q in s.get("光柱", []):
-        a = quiet(np.array(sun_beams.open_(TOP / q["图"]))); T = np.zeros_like(L); dx, dy = q["在"][0] - x, q["在"][1] - y; x0, y0, x1, y1 = max(dx, 0), max(dy, 0), min(dx + a.shape[1], w), min(dy + a.shape[0], h); T[y0:y1, x0:x1] = a[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+        a = beam(q); T = np.zeros_like(L); dx, dy = q["在"][0] - x, q["在"][1] - y; x0, y0, x1, y1 = max(dx, 0), max(dy, 0), min(dx + a.shape[1], w), min(dy + a.shape[0], h); T[y0:y1, x0:x1] = a[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
         near = np.zeros((h, w), bool)
         for d, z in zip(D, s.get("灯", [])): near |= (d * z[2] < 46) & (z[2] < 80)      # 灯自己的那一圈；半径 80 以上的是口子上漏进来的天光
-        m = (T[..., 3] > 0) & T[..., :3].any(-1); T[~m] = 0; T[m, 3] = 255; T[m & near, 3] = 160; L = np.maximum(L, T); sun = m & ~near & ~soft_; g[sun & (T[..., 0] >= 30)] = 128; g[sun & (T[..., 0] >= q.get("正中从", 80))] = 255
+        m = (T[..., 3] > 0) & T[..., :3].any(-1); T[~m] = 0; T[m, 3] = 255; T[m & near, 3] = 160; U = T.copy()
+        for u, v, k, l in q.get("去", []): U[max(v - y, 0):max(v - y + l, 0), max(u - x, 0):max(u - x + k, 0)] = 0      # 归开关管的那一条，不进这张（遮罩里照旧有，盖着时 sun.gd 换掉）
+        L = np.maximum(L, U); sun = m & ~near & ~soft_; g[sun & (T[..., 0] >= 30)] = 128; g[sun & (T[..., 0] >= q.get("正中从", 80))] = 255
     for q in s.get("平地", []): f[shape(q, b)] = 255
     e = np.zeros((h, w), np.uint8)
     for q in s.get("地影", []): m = shape(q, b); m &= box(m, 2, 2) > .5; l, n = label(m); e[m & (np.bincount(l.ravel())[l] >= 50)] = 255      # 影.png 里混着一小点一小点的，不是影子，滤掉，不然人的影子上会有洞
@@ -98,7 +106,9 @@ if __name__ == "__main__":
                 for i in range(8): w = np.array(Image.open(TOP / (q["图"] % i)).convert("RGBA")); bits = bits + (((w[..., 3] > 0) & (lum(w) < .46)).astype(np.uint8) << i)
                 keep(f"{m}_{n}_水.png", bits); sheets[f"{m}_{n}_水"] = [*q["在"], bits.shape[1], bits.shape[0]]
             for k, qs in s.get("开关", {}).items():      # 开了才亮的光，一个开关一张
-                q = qs[0]; a = quiet(np.array(Image.open(TOP / q["图"]).convert("RGBA"))); on = (a[..., 3] > 0) & a[..., :3].any(-1); a[~on] = 0; a[on, 3] = 255; keep(f"{m}_{n}_光_{k}.png", a); sheets[f"{m}_{n}_{k}"] = [*q["在"], a.shape[1], a.shape[0]]; print("  开关", k, sheets[f"{m}_{n}_{k}"])
+                q = qs[0]; a = beam(q) if "只" in q else quiet(np.array(Image.open(TOP / q["图"]).convert("RGBA"))); on = (a[..., 3] > 0) & a[..., :3].any(-1); a[~on] = 0; a[on, 3] = 255; at = list(q["在"])
+                if "只" in q: v, u = np.flatnonzero(on.any(1)), np.flatnonzero(on.any(0)); a = a[v[0]:v[-1] + 1, u[0]:u[-1] + 1]; at = [int(at[0] + u[0]), int(at[1] + v[0])]
+                keep(f"{m}_{n}_光_{k}.png", a); sheets[f"{m}_{n}_{k}"] = [*at, a.shape[1], a.shape[0]]; print("  开关", k, sheets[f"{m}_{n}_{k}"])
         for n, s in j.get("屋", {}).items():             # 名字重的（集市的药铺和龙窑都叫 yao）按哪一块的哪一栋找文件夹，拿错了就停
             blk, h = n.split("/"); assert m != "taowa" or Path(s["图"]).name == fresh.FOLDER.get((blk, h), h), f"{n} 的图该在 {fresh.FOLDER.get((blk, h), h)}/，taowa.json 写的是 {s['图']}"
             a, at = house(s); f = f"{m}_屋_{n.replace('/', '_')}"; keep(f + ".png", a); sheets[f] = at; print(m, "屋", n, at)

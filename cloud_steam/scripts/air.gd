@@ -208,6 +208,10 @@ func _came(n: Node) -> void:
 				sun.wear(look._spr, "人", o)
 		_hang(look, mats.indoor if town and z == int(town.Z.in_folk) else mats.body)
 		return
+	if sun and n.has_meta("house") and sun.has_house(n.get_meta("house")):      # 屋里会动的梯子（area.gd 的 _build_hang）：和「室内」那张一样的光
+		sun.room(n, n.get_meta("house"))
+		stats.hung += 1
+		return
 	if n.has_meta("speed"):               # 跨块的大图（stream.gd 的 wides）：坡后面的、最前面的、贴在房子外面的
 		var v: Vector2 = n.get_meta("speed")
 		n.material = mats.front if v.x > 1.0 else _far_mat(n.get_meta("layer"), v) if v.x < 1.0 else mats.indoor if n.get_meta("inside") else mats.world

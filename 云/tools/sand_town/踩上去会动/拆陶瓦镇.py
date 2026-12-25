@@ -11,35 +11,13 @@ def 图(b, n):
     p = f'逆光/{"槐树下" if b == "sand_huaishu" else "陶瓦镇/" + b}/{n}.png'
     if p not in 抠: 抠[p] = 读(ART_ / p)
     return 抠[p], *RECT[b][:2]
-def 补(a, m):
-    """m 这些像素挖掉，照同一行两边最近的颜色填上：土是一层一层横着的，梯子又只有几像素宽，看不出来。一行挖空的照原样留空"""
-    for y in np.flatnonzero(m.any(1)):
-        ok = np.flatnonzero(~m[y] & (a[y, :, 3] > 0)); xs = np.flatnonzero(m[y] & (a[y, :, 3] > 0))
-        if len(ok) and len(xs): i = np.searchsorted(ok, xs); l, r = ok[np.maximum(i - 1, 0)], ok[np.minimum(i, len(ok) - 1)]; a[y, xs] = a[y, np.where((np.abs(xs - l) <= np.abs(r - xs)) & (l < xs) | (r < xs), l, r)]
-def 跟光(d, 原, m, y0):
-    """原来那架哪几行亮、哪几行暗（洞里越往下越暗），新的照着来。原、m 从第 y0 行起"""
-    Y = [i for i in range(len(m)) if m[i].any()]; v = np.array([np.median(lab(原[i][m[i]][:, :3])[:, 0]) for i in Y]); k = np.convolve(np.pad(v, 12, 'edge'), np.ones(25) / 25, 'valid'); 中 = np.median(v)
-    for c, at in [(d['side'], d['side_at'][1])] + [(g['cell'], g['at'][1]) for g in d['rungs']]:
-        a = next(q for r, q in T.q if r is c)
-        for j in range(len(a)):
-            o = a[j, :, 3] > 0
-            if o.any(): l = lab(a[j, o, :3]); l[:, 0] = np.clip(l[:, 0] + np.interp(at + j - y0, Y, k) - 中, .10, .95); a[j, o, :3] = rgb(l)
-    # 原来那几档朝天的边是亮的（太阳擦着、光柱照着），新的也亮：离得最近的那一档，中间一段换成那个亮色，头尾缺一两格
-    亮 = m & (lab(原[..., :3])[..., 0] > 中 + .16); r = np.random.RandomState(int(d['x']))
-    for g in d['rungs']:
-        z = slice(max(0, round(g['y']) - y0 - 4), round(g['y']) - y0 + 5); q = 亮[z]
-        if q.sum() < 4: continue
-        a = next(q_ for r_, q_ in T.q if r_ is g['cell']); 色 = np.median(原[z][q][:, :3], 0); w = a.shape[1]
-        for x in range(r.randint(1, 4), w - r.randint(1, 4)):
-            t = np.flatnonzero(a[:, x, 3] > 0)
-            if len(t): a[t[0], x, :3] = 色
 def 换梯(名, b, n, x, y0, y1, 顶, sd, 样, 高, layer, m=None, 亮=-.01, 底=None):
     """把原来那架抠掉，照它的颜色画一架新的。m = 哪些像素是梯子（那一层整张的），不写 = 中线两边 8 像素全是"""
     a, X, Y = 图(b, n); 透 = m is None
     if 透: m = np.zeros(a.shape[:2], bool); m[顶 - Y:(底 or round(y1)) - Y, x - 8 - X:x + 9 - X] = True; m &= a[..., 3] > 0
     t, l = max(0, 顶 - 4 - Y), x - 30 - X; q = np.s_[t:round(y1) + 2 - Y, max(l, 0):x + 31 - X]; 原, mm = a[q].copy(), m[q]; W, R = 木色(原[mm][:, :3], 亮); d = N.做梯(名, x, round(y0), round(y1), '木', sd, W, R, T, -1, 高=高, 宽=6, 样=样); d['layer'] = layer
     if 透: a[m] = 0
-    else: 补(a, m); 跟光(d, 原, mm, t + Y)
+    else: 补(a, m); 跟光(T, d, 原, mm, t + Y)
     件.append(d); return d
 # ---- 晒场下上街的长斜板：样子、影子都不动，把那块板和钉在上头的横木条从崖上揭下来。撑着的短木头、顶脚的石头留在崖上
 class 挑:                                                                                  # 只画第几笔（relic 里那三种：板、横木条、短木头；石头是 dome）

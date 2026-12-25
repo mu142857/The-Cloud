@@ -89,10 +89,10 @@ func _note(l: Dictionary) -> void:
 		_spans.get_or_add(str(c.pic), []).append(q.merged({"x": a_, "w": b_ - a_}, true))
 
 ## 镜头在这几处、再往外 grow 这么远，用得着哪几张图：路径 → true。左右循环的那套（旧背景）还是整套一起要
-func wants(views: Array[Rect2], grow: Vector2) -> Dictionary:
+func wants(views: Array[Rect2], grow: Vector2, dive := 0.0) -> Dictionary:
 	var out := {}
 	for q in views:
-		var big := q.grow_individual(grow.x, grow.y, grow.x, grow.y)
+		var big := q.grow_individual(grow.x, grow.y, grow.x, grow.y + dive)          # dive = 正往下掉，底下多看一截
 		for i in boxes.size():
 			if not big.intersects(boxes[i]): continue
 			if not spec.get("to_end", false):

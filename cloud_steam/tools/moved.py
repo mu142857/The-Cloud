@@ -4,8 +4,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT.parent / "云/art/sand_town"
-REGIONS = ("暗渠", "陶瓦镇")
-HOME = {"茶铺_gang": ("sand_qu_s2", "gang"), "mian": ("sand_huaishu", "mian")}      # 房子的文件夹 → 在哪一块、叫什么
+REGIONS = ("暗渠", "陶瓦镇", "屋里")
+HOME = {"茶铺_gang": ("sand_qu_s2", "gang"), "mian": ("sand_huaishu", "mian"),
+        **{h: (b, h) for b, h in (("sand_huaishu", "pi"), ("sand_huaishu", "yan"), ("sand_huaishu", "piao"), ("sand_huaishu", "bank"), ("sand_zhenxi", "che"), ("sand_ji_s2", "bu"), ("sand_ji_s3", "gu"), ("sand_ji_s3", "zhan"), ("sand_ji_s4", "liang2"), ("sand_ji_x4", "cha"), ("sand_qu_x2", "tao"))}}      # 房子的文件夹 → 在哪一块、叫什么
 
 
 def moved(src):

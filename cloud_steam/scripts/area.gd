@@ -85,7 +85,7 @@ func build(area_id: String, owner_main: Node) -> void:
 		add_child(stream.over)              # 排在房子后面加：同一层里压着房子
 		stream.no_front = _scenery.get("no_front", [])
 		if _scenery.has("wide"): stream.add_wides(_scenery.wide.filter(func(w): return not w.has("later") or "--later" in OS.get_cmdline_user_args()))
-	if stream and main.newlook: for region in ["集市", "暗渠", "陶瓦镇"]: _build_hang(region)
+	if stream and main.newlook: for region in ["集市", "暗渠", "陶瓦镇", "屋里"]: _build_hang(region)
 	_build_geometry()
 	_build_columns()
 	_build_effects()
@@ -110,7 +110,7 @@ func build(area_id: String, owner_main: Node) -> void:
 		touches[-1].build(self, path)
 
 ## 踩上去会动的，按画在哪一层分成几个节点：cliff 崖和桥中间，upper、lower 就在那两层上面，main 桥那一层，front 棚架那一层。
-## 「front@sand_huaishu/yan」= 靠在这栋房子墙上的，进了这屋跟着前墙一起淡掉
+## 「front@sand_huaishu/yan」= 靠在这栋房子墙上的，进了这屋跟着前墙一起淡掉；「in@sand_huaishu/yan」= 屋里靠着后墙的，和「室内」那张一层，前墙盖着它
 func _build_hang(region: String) -> void:
 	if not FileAccess.file_exists(HANGING + region + "/件.json"): return
 	var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HANGING + region + "/件.json"))
@@ -118,13 +118,14 @@ func _build_hang(region: String) -> void:
 		var h := HANG.new()
 		h.name = "踩上去会动_%s_%s" % [region, l]
 		var at := l.get_slice("@", 0)
-		h.z_index = {"cliff": int(stream.z_of.cliff) + 1, "upper": int(stream.z_of.upper), "lower": int(stream.z_of.lower), "main": int(stream.z_of.main), "front": int(stream.z_of.main) + 5}[at]
+		h.z_index = {"cliff": int(stream.z_of.cliff) + 1, "upper": int(stream.z_of.upper), "lower": int(stream.z_of.lower), "main": int(stream.z_of.main), "front": int(stream.z_of.main) + 5, "in": int(stream.z_of.main) + int(TOWN.Z.inside)}[at]
 		h.set_meta("speed", Vector2.ONE)       # air.gd 看见这个就给地面那份光
-		h.set_meta("inside", false)
+		h.set_meta("inside", at == "in")
+		if at == "in": h.set_meta("house", l.get_slice("@", 1))      # air.gd 看见这个就给屋里那份光
 		add_child(h)
 		h.build(self, HANGING + region, v(book.home_at) - v(spec.corner), l)
 		hangs.append(h)
-		if l.contains("@"): town.fade_with(l.get_slice("@", 1), h)
+		if at == "front" and l.contains("@"): town.fade_with(l.get_slice("@", 1), h)
 
 ## 大地图里整颗星球共用一套的远景：不跟着世界一起动、又不是前景的层
 func is_backdrop(spec: Dictionary) -> bool:

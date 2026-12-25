@@ -64,7 +64,7 @@ def 拴桩(W, R, 朝, r, h=15):
 def 做梯(名, x, y0, y1, k, sd, W, R, T, 朝=1, 高=11, 宽=6, 样=''):
     """一架梯子，每架都不一样：两根杆子粗细弯直不同，横档长短、斜度、新旧不同，绑绳的、接过的各有几处。
     k='木' 靠着的，k='绳' 吊着的。样：'' 横档出头、绑绳的；'齐' 木方梯，横档卯在两根杆子里头，不出头；'竹' 竹子的，杆上有节，横档短。返回 件.json 里的那一项。"""
-    r = np.random.RandomState(sd * 131 + int(x)); 顶 = y0 - 高 - 3; n = int(y1 - 顶); g = 小图(宽 * 2 + 13, n); mx = 宽 + 6; 绳 = k == '绳'; ph = r.uniform(0, 6, 4); 档 = []; 杆 = []
+    r = np.random.RandomState(sd * 131 + abs(int(x))); 顶 = y0 - 高 - 3; n = int(y1 - 顶); g = 小图(宽 * 2 + 13, n); mx = 宽 + 6; 绳 = k == '绳'; ph = r.uniform(0, 6, 4); 档 = []; 杆 = []
     for j, s in enumerate((-1, 1)):
         头 = int(r.uniform(0, 3.4)) if not 绳 else 3; 弯 = (lambda t, j=j: .7 * np.sin((t + ph[j] * 40) / 31) + .35 * np.sin(t / 13 + ph[j + 2])) if not 绳 else (lambda t: 0.)
         cs = [mx + s * 宽 + int(round(弯(t))) for t in range(n)]; 杆.append(cs)

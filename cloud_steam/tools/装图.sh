@@ -1,6 +1,6 @@
 #!/bin/zsh
 # tools/装图.sh [区 …]：把 云/ 里画好的图装进游戏。几个人的图落在同几张 main.png、lower.png 上，后跑的会盖掉先跑的，所以只跑这一条，别单跑里头哪一步。
-#   区 = 集市 暗渠 陶瓦镇：踩上去会动的零件（云/art/sand_town/踩上去会动/<区>/），写了的才拷；不写就只更新已经装过的。
+#   区 = 集市 暗渠 陶瓦镇 屋里：踩上去会动的零件（云/art/sand_town/踩上去会动/<区>/），写了的才拷；不写就只更新已经装过的。
 # 跑完要导入、编译。中间哪一步没跑成就停，后面的不跑。一次只许一个人跑。
 cd "${0:A:h}/.." || exit 1
 lock=${TMPDIR:-/tmp}/cloud_装图.lock
@@ -9,7 +9,7 @@ trap 'rmdir "$lock"' EXIT
 out=${TMPDIR:-/tmp}/cloud_装图_一步.log
 from=../云/art/sand_town/踩上去会动 to=art/newlook/踩上去会动
 r() { local t=$SECONDS; echo "== $*"; "$@" > $out 2>&1; local c=$?; tail -${last:-3} $out; (( c )) && { echo "没跑成（$c）：$*"; tail -30 $out; exit 1 }; echo "   $((SECONDS - t)) 秒"; }
-for q in 集市 暗渠 陶瓦镇; do
+for q in 集市 暗渠 陶瓦镇 屋里; do
   [[ -e $to/$q/件.json || " $* " == *" $q "* ]] || continue
   mkdir -p $to/$q && cp $from/$q/图.png $from/$q/件.json $to/$q/ && echo "零件：$q" || exit 1
 done

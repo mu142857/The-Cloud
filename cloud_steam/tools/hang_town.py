@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """tools/hang_town.py：镇上几区（集市、暗渠、陶瓦镇）踩上去会动的东西，不开 Godot 先看。凉沟的看 hang_sim.py。镜头不动，只看一屏。
-  python3 -B tools/hang_town.py 比 出.png 倍数 "x y" ["x y" …]     每屏上下两张：现在的 / 换上以后的（没人踩）。x y = 镜头左上角，镇上大图的坐标
+  python3 -B tools/hang_town.py 比 出.png 倍数 "x y" ["x y" …]     每屏上下两张：现在的 / 换上以后的（没人踩）。x y = 镜头左上角，镇上大图的坐标。加 --屋里 = 前墙掀掉看
   python3 -B tools/hang_town.py 动 出.mp4 名字                      FILMS 里那一段
 零件读 云/art/sand_town/踩上去会动/<区>/；还没拷进游戏也能看。"""
 import json, runpy, subprocess, sys, tempfile
@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent)); import hang_sim as H
 ROOT = H.ROOT; TOP = ROOT.parent / "云/art/sand_town/踩上去会动"; 开 = Image.open; OWN = {}
+INDOOR = "--屋里" in sys.argv; INDOOR and sys.argv.remove("--屋里")          # 前墙都掀掉再看
 
 
 def load():
@@ -77,7 +78,7 @@ def shot(x, y, things, new=True):
             a = np.array(im.crop(box).convert("RGB")); dip(a, x, y, things); im.paste(Image.fromarray(a).convert("RGBA"), box[:2])
         if new: g["dipped"] = wet
         g["hung"] = hook                                    # 装过的那几区 town_map 自己会画停着的，这里要画动着的
-        full = np.array(G["whole"](False).crop(box).convert("RGB")); return keep["a"], full
+        full = np.array(G["whole"](INDOOR).crop(box).convert("RGB")); return keep["a"], full
     finally: Image.open = 开; sys.argv = old
 
 
@@ -89,7 +90,7 @@ def put(P, things):
     back, main = H.Ops(), H.Ops(); [t.paint(back, main) for t in things]; back.play(P); main.play(P)
 
 
-def base(x, y, things, sec=None):
+def base(x, y, things, sec=None, 屋里=False):
     """动图用：(第一层零件以前的一屏, 每一层零件 (层, 那以后的图, 后画上去的是哪些像素), 站在挂铺上的人 (图, 哪些像素))。跟着挂铺走的小物件先不画"""
     G = [q for t in things if t.d["type"] == "shed" for q in t.d["riders"]]; gone = {f"props/{q}.png": Image.new("RGBA", (1, 1)) for q in G}; keep = {}
     def open_(p, *a, **k):
@@ -101,7 +102,7 @@ def base(x, y, things, sec=None):
         W = runpy.run_path(str(ROOT / "tools/town_map.py"), run_name="town"); g = W["whole"].__globals__; crowd = g["crowd"]; X0, Y0 = g["X0"], g["Y0"]; box = (x - X0, y - Y0, x - X0 + 480, y - Y0 + 270); cut = lambda im: np.array(im.crop(box).convert("RGB"))
         keep["层"] = []
         def c2(im, *a): u = cut(im); crowd(im, *a); v = cut(im); keep["人"] = v, (u != v).any(-1)
-        g["CLOCK"] = sec; g["crowd"], g["hung"] = c2, lambda im, l: keep["层"].append((l, cut(im))); g["dipped"] = lambda im: keep["层"].append(("水里", cut(im))); F = cut(W["whole"](False))
+        g["CLOCK"] = sec; g["crowd"], g["hung"] = c2, lambda im, l: keep["层"].append((l, cut(im))); g["dipped"] = lambda im: keep["层"].append(("水里", cut(im))); F = cut(W["whole"](屋里))
     finally: Image.open = 开; sys.argv = old
     people, on = keep["人"]; yy, xx = np.mgrid[0:270, 0:480]; z = np.zeros_like(on)
     for t in things:
@@ -112,7 +113,7 @@ def base(x, y, things, sec=None):
 
 def film(name, out):
     q = FILMS[name]; x, y = q["cam"]; names = [t["name"] for t in A]; H.THINGS[:] = A; pick = [t["name"] for t in A if (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
-    w = H.World(pick, q["road"], q["x"], q["todo"], q["ladders"], q.get("y")); T = list(w.t.values()); 底 = [base(x, y, T, k / 10 if q.get("水") else None) for k in range(8 if q.get("水") else 1)]; a, 层, (man, z) = 底[0]; tmp = Path(tempfile.mkdtemp())
+    w = H.World(pick, q["road"], q["x"], q["todo"], q["ladders"], q.get("y")); T = list(w.t.values()); 底 = [base(x, y, T, k / 10 if q.get("水") else None, "屋里" in q) for k in range(8 if q.get("水") else 1)]; a, 层, (man, z) = 底[0]; tmp = Path(tempfile.mkdtemp())
     import jishi_art as ji
     pics = {f.stem: f for f in (ROOT / "art/newlook/areas").glob("sand_ji_*/props/*.png")}
     for i in range(int(q["sec"] * 60)):
@@ -157,6 +158,11 @@ FILMS = {
         todo=[("等", .2), ("走", -330), ("跳",), ("等", 1.2), ("跑", -120), ("跳",), ("等", 9)]),
     "沟上板": dict(cam=(4440, 230), road=[[[4400, 412.8], [4520, 412.8], [4840, 410.5], [4960, 410.5]]], x=4500, y=412, sec=8, ladders=[],
         todo=[("等", .2), ("走", 4610), ("跳",), ("等", 1.2), ("跑", 4790), ("等", 9)]),
+    # 屋里：镇坐标
+    "漂姐家": dict(cam=(120, 0), road=[[[250, 180], [394, 180]], [[250, 116], [394, 116]]], x=300, y=180, sec=8, ladders=["屋里梯_piao"], 屋里=True,
+        todo=[("等", .3), ("走", 382), ("爬", 116), ("等", .3), ("走", 340), ("等", .5), ("走", 382), ("爬", 180), ("等", 9)]),
+    "粮行": dict(cam=(8900, 120), road=[[[9000, 308.3], [9166, 308.3]], [[9004, 242], [9166, 242]]], x=9060, y=308, sec=8, ladders=["屋里梯_liang2"], 屋里=True,
+        todo=[("等", .3), ("走", 9140), ("爬", 242), ("等", .3), ("走", 9090), ("等", .5), ("走", 9140), ("爬", 308), ("等", 9)]),
 }
 if __name__ == "__main__":
     A = load(); swap(); host = H.Host(); see = lambda x, y: [H.MAKE[t["type"]](t, host) for t in A if (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
