@@ -64,7 +64,7 @@
   {"a": "sand_ji_x2/窖水路口", "b": "sand_qu_x1/窖水路口"}
  ],
  "scenery": "res://data/maps/sand_jing.json",
- "touch": ["res://data/maps/touch_suiwapo.json"],
+ "touch": ["res://data/maps/touch_suiwapo.json", "res://data/maps/touch_jishi.json", "res://data/maps/touch_ganji.json"],
  "under": ["res://data/maps/sand_qu.json"],
  "crowd": ["res://data/maps/sand_ji.json"]
 }

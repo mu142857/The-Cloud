@@ -4,6 +4,7 @@ extends Node2D
 ## 粗绳.png 是从葡萄桥那根上裁下来的一段（沟口_12_前景近 的 2～392 列，已经拉平），一段接一段铺，中间照滑子压弯。
 
 const PIC := "res://art/newlook/slider/绳结.png"
+const HERS := "res://art/newlook/slider/绳结_她打的.png"      # 老吊桥西头那个是她自己打的
 const ROPE := "res://art/newlook/slider/粗绳.png"
 const SOUND := "res://audio/sfx/slider_knock.wav"
 const THICK := 5
@@ -23,7 +24,8 @@ func build(s: Node2D) -> void:
 	position = s.base
 	z_index = int(s.area.chen_z) - 1 if s.high else int(s.area.stream.z_of["最前"])      # 老吊桥那根从她身后过
 	material = CanvasItemMaterial.new()                          # 自己带一份材质，air.gd 就不来染它
-	if ResourceLoader.exists(PIC): _tex = load(PIC)
+	var pic: String = HERS if s.high and ResourceLoader.exists(HERS) else PIC
+	if ResourceLoader.exists(pic): _tex = load(pic)
 	if s.high and ResourceLoader.exists(ROPE): _rope = load(ROPE)
 	if DisplayServer.get_name() != "headless" and ResourceLoader.exists(SOUND):
 		_voice = AudioStreamPlayer.new()

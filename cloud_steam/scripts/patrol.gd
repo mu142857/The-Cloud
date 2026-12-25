@@ -257,7 +257,7 @@ func _tally(dt: float) -> float:
 		PEEK:
 			if _st >= float(rule.peek): _on()
 		PUZZLE:
-			if _st >= float(rule.puzzle): _again()
+			if _st >= (float(rule.gasp) + float(rule.scratch) if look.book.anims.has("scratch") else float(rule.puzzle)): _again()
 		SHORT_ONE:
 			if _st >= float(rule.gasp) + float(rule.scratch):
 				short = false
@@ -328,7 +328,7 @@ func _pose(speed: float) -> String:
 			if kind == "tally" and (_st < LOOK_ROUND or _st > float(rule.hold if step == HOLD else rule.peek) - LOOK_ROUND): return "turn"
 		ABOUT: return "about"
 		TALLY: return "count"
-		PUZZLE: return "notice"
+		PUZZLE: return "scratch" if _st >= float(rule.gasp) and look.book.anims.has("scratch") else "notice"
 		SHORT_ONE: return "notice" if _st < float(rule.gasp) else "scratch" if look.book.anims.has("scratch") else "search"
 	return "walk" if speed > 0.0 else "idle"
 

@@ -3,6 +3,7 @@
 import sys, json, types, tempfile; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H.parent / '把关')); A = sys.argv[1:]; sys.argv = ['看']
 import 连着走 as W, 打磨 as M; from PIL import Image; import numpy as np
 V, P, G = M.book(); 根 = H.parents[2] / 'art/sand_town/暗渠整段/待审'; 夹 = 根 / '坑和管'
+闸 = ('关', 0); 格_ = lambda k: 闸[1] if k.get('态') == '抬' else k['格'] * 14 // 24
 def 落光(L):                                                   # 井口的光改成落在管子上：用 sand-light 的 街影/格栅光.py 现算，图只放临时文件夹，不写回
     sys.path.insert(0, str(H.parent / '街影')); import 格栅光 as K
     管 = [int(q) for q in json.loads((夹 / '位置.json').read_text())['光']['怎么来'].split()[-2:]]; g = K.画(K.洞在(), 管); 临 = Path(tempfile.gettempdir())
@@ -10,6 +11,14 @@ def 落光(L):                                                   # 井口的光�
         w = next(w for w in L if w['pic'].endswith(f'光柱_{k}.png')); a = np.array(Image.open(W.R / w['pic'][6:]).convert('RGBA')); x, y = w['at']; X, Y = np.meshgrid(np.arange(a.shape[1]) + x, np.arange(a.shape[0]) + y); 里 = (X >= 1740) & (X < 1940) & (Y < -1116); u, v = X - 1720, Y + 1400
         n = np.where((里 & (v < g.shape[0]))[..., None], g[np.clip(v, 0, g.shape[0] - 1), np.clip(u, 0, g.shape[1] - 1)], 0); a[里, :3] = n[里]; a[里, 3] = np.where(n[里].any(-1), 255, 0); f = 临 / f'看_光柱_{k}.png'; Image.fromarray(a).save(f); w['pic'] = 'res://' + str(f)
 def 拍(f, x, y, 段='noon', 净=False, 旧=False, 镜=None):
+    开_ = Image.open
+    def 开图(p, *k):                                            # 岔渠底三只罐口是一张图，最右那只正在闸板的凹槽里：拍的时候当它抹掉了（原图归 sand-houses）
+        im = 开_(p, *k)
+        if 旧 or not str(p).endswith('岔渠底_罐口.png') or not (根 / '闸板').exists(): return im
+        im = im.convert('RGBA'); im.paste((0, 0, 0, 0), (100, 0, im.width, im.height)); return im
+    try: Image.open = 开图; return 拍_(f, x, y, 段, 净, 旧, 镜)
+    finally: Image.open = 开_
+def 拍_(f, x, y, 段, 净, 旧, 镜):
     y = M.snap(P, x, y); cx, cy = 镜 or W.镜(V, G, x, y); old = sys.argv; sys.argv = ['town_map.py', '屏', str(cx), str(cy), '/dev/null', '--newlook', '--时段', 段]; t = W.R / 'tools/town_map.py'; m = types.ModuleType('t'); m.__file__ = str(t)
     try:
         exec(W.码(t), m.__dict__)
@@ -23,9 +32,10 @@ def 拍(f, x, y, 段='noon', 净=False, 旧=False, 镜=None):
             for 份 in sorted(p for p in 根.iterdir() if (p / '位置.json').exists()):
                 件 = json.loads((份 / '位置.json').read_text())
                 for n, k in 件.items():
-                    if '镇' not in k: continue
+                    if '镇' not in k or k.get('态', 闸[0]) != 闸[0]: continue      # 闸：('关', 0)、('抬', 第几格)、('开', 0)
+                    if '开着' in k and 闸[0] != '关': k['镇'] = k['开着'] if 闸[0] == '开' else [k['镇'][0], k['镇'][1] - 件['涌水']['板抬多高'][闸[1]]]
                     f_ = 份 / f'{n}.png'
-                    if '格' in k: f_ = Path(tempfile.gettempdir()) / f'看_{n}.png'; Image.open(份 / f'{n}.png').crop(((k['格'] * 14 // 24) * k['大小'][0], 0, (k['格'] * 14 // 24 + 1) * k['大小'][0], k['大小'][1])).save(f_)
+                    if '格' in k: f_ = Path(tempfile.gettempdir()) / f'看_{n}.png'; Image.open(份 / f'{n}.png').crop((格_(k) * k['大小'][0], 0, (格_(k) + 1) * k['大小'][0], k['大小'][1])).save(f_)
                     L.append(dict(at=k['镇'], size=k['大小'], pic='res://' + str(f_), layer='main', look='new', over=k.get('over', ['cliff', 1])))
                 s = 件['小东西']
                 for b in m.B: b['w']['props'] = [p for p in b['w']['props'] if p['id'] not in s['拿掉']]; [p.update(at=[p['at'][0] + int(s['挪'][p['id']][3:]), p['at'][1]]) for p in b['w']['props'] if p['id'] in s['挪']]

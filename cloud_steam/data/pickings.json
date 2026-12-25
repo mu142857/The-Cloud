@@ -20,7 +20,7 @@
   "greet": ["startle", 2.0], "after": 7.0,
   "robbed": ["startle", 2.0, "货"],
   "string": {"at": 21, "hand": [13, -17], "neck": [0, -17]},
-  "porter": {"who": "sand_crowd_08", "name": "顶罐子的", "stops": [156, 172, 182], "spare": 148, "heap": [100, 92, 106], "put": 1.7, "down": 0.6, "rest": 0.8, "away": 1.0, "jar_dx": 14}
+  "porter": {"who": "sand_crowd_08", "name": "顶罐子的", "stops": [166, 180, 188], "spare": 158, "heap": [140, 132, 146], "put": 1.7, "down": 0.6, "rest": 3.4, "away": 2.2, "jar_dx": 14}
  },
  "cloth_seller": {
   "who": "sand_clothseller", "goods": -1,

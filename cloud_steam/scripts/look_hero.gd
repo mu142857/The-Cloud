@@ -28,6 +28,7 @@ const FOOT := Vector2(92, 100)
 const HALF := 92                    # 往两边看多远的地
 const MS := 0.1
 const CURL := 0.6                   # 缩成一团几秒，这段里被看见就弹回来
+const SOFT := 0.42                   # 第几秒开始看得出在变。缩好就接着变，不干等；到 CURL 之前照样会被看见弹回来
 const TURN := 0.5                   # 变样子几秒，已经认不出了
 const AIR_MIN := 0.08
 const LOW := {"sand_huaishu/gang": 2.0, "sand_huaishu/tuo": 2.0, "sand_huaishu/pi": 2.0, "sand_huaishu/yan": 2.0, "sand_huaishu/piao": 2.0, "sand_huaishu/bank": 2.0, "sand_zhenxi/che": 2.0,
@@ -146,6 +147,7 @@ var _curled := false
 var _job := -1
 var _job_out := {}
 var _frames: Array = []
+var _from := SOFT                     # 这一次从第几秒开始变的（后台没算完就晚一点，最晚到 CURL）
 var _rest: Array = []
 var _own: Array = []                # 有专门画的样子（town.gd 的 turns_to）：[触手尖勾一下, 有人看着缩回去]。没有是空的
 var _dark := Color.BLACK
@@ -713,9 +715,9 @@ func _pushing(dt: float, at: Vector2) -> Vector2:
 	var edge := 14.0 - _shove() * lerpf(1.0, 3.0, _strain())        # 东西最近的边离身子几格
 	for far: bool in [false, true]:                          # 从下摆底下出来，往前一拱，尖儿贴着东西的肚子往上弯
 		var a := at + Vector2(f * (8.0 if far else 9.0), -14.0 - b.tuck)
-		var tip := at + Vector2(f * (edge + (4.0 if far else 11.0)), -17.0 if far else -10.0)
+		var tip := at + Vector2(f * (edge + (4.0 if far else 11.0)), -17.0 if far else lerpf(-9.0, -5.0, _strain()))      # 近处这条跟着身子一起低，不盖住下面那只手
 		var c1 := at + Vector2(f * (edge + 1.0), -8.0 if far else -3.0)
-		var c2 := at + Vector2(f * (edge + (5.0 if far else 13.0)), -9.0 if far else -3.0)
+		var c2 := at + Vector2(f * (edge + (5.0 if far else 13.0)), -9.0 if far else lerpf(-3.0, -1.0, _strain()))
 		var low := at + Vector2(f * 15.0, -2.0)
 		for i in BODY.N:
 			var u := i / (BODY.N - 1.0)
@@ -1277,6 +1279,10 @@ func _follow(at: Vector2) -> void:
 	if at != _curl_at: b.shift(at - _curl_at)
 	_curl_at = at
 
+## 第 t 秒缩到几成：往下坐的那一截照原来的快慢，后头收拢的快一点，SOFT 秒正好缩到底
+func _fold(t: float) -> float:
+	return t / CURL if t < 0.27 else minf(lerpf(0.45, 1.0, (t - 0.27) / (SOFT - 0.27)), 1.0)
+
 func _play_seq(at: Vector2) -> void:
 	_follow(at)
 	if b.cord != Vector2.ZERO: _wire(at, get_physics_process_delta_time())
@@ -1284,12 +1290,16 @@ func _play_seq(at: Vector2) -> void:
 		if _t < CURL:
 			if _watched():                                   # 还没蜷好就被看见
 				_finish_job()
-				_bounce(clampf(_t / CURL, 0.0, 1.0))
+				_bounce(minf(_fold(_t), 0.99))                 # 满 1 会被当成自己变回来
 				return
-			b.curl(_t / CURL)
-			return
-		_take_job()
-		_show_mix((_t - CURL) / TURN)
+			if _job >= 0 and (_t < SOFT or not WorkerThreadPool.is_task_completed(_job)):
+				b.curl(_fold(_t))
+				return
+		if _job >= 0:
+			_take_job()
+			_from = _t
+			b.curl(1.0)
+		_show_mix((_t - _from) / (CURL + TURN - _from))
 		if _t >= CURL + TURN - 0.001:
 			state = HIDDEN
 			_act_t = 0.0
@@ -1301,7 +1311,8 @@ func _play_seq(at: Vector2) -> void:
 		if u < 1.0 and not _frames.is_empty():
 			_show_mix(1.0 - u)
 			return
-		k = 1.0 - clampf((_t - 0.24) / 0.26, 0.0, 1.0)
+		k = clampf((_t - 0.24) / 0.26, 0.0, 1.0)             # 看得见的动静都在 0.45 往下，前头那截快点过去，不然是先蹲着不动再猛地站起来
+		k = lerpf(1.0, 0.45, k / 0.35) if k < 0.35 else 0.45 * (1.0 - (k - 0.35) / 0.65)
 	elif _t < 0.15: k = _back * _t / 0.15
 	else: k = _back * (1.0 - clampf((_t - 0.15) / 0.25, 0.0, 1.0))
 	_show_her()

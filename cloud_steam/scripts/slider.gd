@@ -10,7 +10,7 @@ extends Node2D
 ## 从后往前：桥 → 照亮的板和绳（_glow）→（人）→ 空中那一束（_beam）→ 前景那根绳 → 压弯的绳（_bend）→ 眼、头、架子（_rig）。
 ## 斜绳那只没有底板，她走的就是它骑的那根绳。绳子自己往下坠（_sag，像素），它和她压上去再坠一截，走了晃两三下停住；人、轮子、晾的布全问 _sag()。
 ## 绳子那张图是 stream.wides 里的一件：图拿过来，一列一列挪着画（_cord），挂在原来那个节点底下，光和颜色照旧。照亮归 slider_wire.gdshader（_bend），垫在她身后。
-## 葡萄桥那根绳两头各有一个疙瘩：滑到跟前撞停，咔一声，掉头。老吊桥上头也横着一根（top），它的家在西沟口的石洞里，在画外；要出来了，绳子先抖两下，洞口亮一下。她在西头打了结（top_knot），它就再也上不了桥；没打，一路滑到东头。疙瘩和那根绳归 slider_knot.gd 画。
+## 葡萄桥那根绳两头各有一个疙瘩：滑到跟前撞停，咔一声，掉头。老吊桥上头也横着一根（top），它的家在西沟口的石洞里，在画外。两只都是快露面了绳子先抖两下、画边上透一点光。她在西头打了结（top_knot），它就再也上不了桥；没打，一路滑到东头。疙瘩和那根绳归 slider_knot.gd 画。
 ## 葡萄桥的绳子画死在前景里，那层镜头横着走时挪得比地面快，所以滑子的高低每一帧照那层现在在哪算。
 
 const BOOK := "res://data/slider.json"
@@ -23,7 +23,7 @@ const AXLE := 13.0                     # 斜着的架子：两个轮子压绳的
 const TILT := 0.64                     # 架子的图是照这个坡画的
 const INK := Color(0.106, 0.043, 0.035)      # 换地方时画面往这个色里暗，和飞碟、钻洞一个色
 const KNOT := preload("res://scripts/slider_knot.gd")
-const WARN := 1.6                      # 老吊桥那只出洞前几秒开始抖绳子
+const WARN := 1.6                      # 露面以前几秒开始抖绳子
 const REACH := 40.0                    # 和 hang.gd 一样：离绳子这么近，她还跟着往下挪，起跳落地才不闪
 enum { RIDE, LOCK, DARK, BACK }
 signal hit(side: int)                  # 撞上疙瘩那一下：0 西头，1 东头
@@ -89,6 +89,10 @@ var _bend: ColorRect
 var _rig: Node2D
 var _knots: Node2D                     # 疙瘩，见 slider_knot.gd
 var _to: float = 0.0                   # 这会儿往东最远滑到哪
+var _warn: float = 9.0                 # 开始抖绳子几秒了
+var _warned: bool = true               # 这一回抖过了
+var _side: int = 0                     # 从画面哪一头来：0 左，1 右
+var _halo: Node2D                      # 画边上那点光
 var _lap_hit: float = -1.0             # 上一帧离撞上疙瘩过了几秒，-1 = 这一头没有疙瘩或者还没到
 
 ## which：vine、wire 或 top。没有那座桥、那根绳子的图，就不建
@@ -111,6 +115,7 @@ func build(l: Node, which: String) -> bool:
 	tied = _tied()
 	if tied: _to = float(rule.knot.turn)
 	if not slant:
+		_halo = _canvas(area.chen_z + 3, _draw_halo, CanvasItemMaterial.new())
 		_knots = KNOT.new()
 		area.add_child(_knots)
 		_knots.build(self)
@@ -277,17 +282,39 @@ func _home() -> float:
 	var left: float = _lap() - fposmod(_t, _lap())
 	return left if left <= _hold(false) else -1.0
 
-## 要出来了：绳子在 x 处抖几像素，两下，越往东越小
-func shiver(x: float) -> float:
-	var s: float = WARN - _home() if _home() >= 0.0 else -1.0
-	if s < 0.0: return 0.0
-	s = fmod(s, 0.55) if s < 1.1 else 1.0
-	return 3.0 * exp(-7.0 * s - maxf(x - float(rule.from), 0.0) / 420.0) * sin(TAU * 7.0 * s)
+## 第 t 秒，它或者它的灯在不在画面里
+func _shows(t: float, left: float) -> bool:
+	if high and _lap() - fposmod(t, _lap()) <= _hold(false): return false      # 停在洞里
+	var q: Array = where(t)
+	var x: float = q[0]
+	var far: float = float(rule.see[1]) * signf(float(q[1])) if absf(float(q[1])) >= 0.9 else 0.0
+	return maxf(x + 28.0, x + far) > left and minf(x - 28.0, x + far) < left + VIEW.x
 
-## 洞口亮一下：亮几成
-func _flash() -> float:
-	var left: float = _home()
-	return sin(PI * clampf((0.95 - left) / 0.6, 0.0, 1.0)) * _power if left >= 0.0 else 0.0
+## 快露面了：提前 WARN 秒，它要来的那一头绳子抖两下、画边上透一点光。一回只来一遍
+func _herald(dt: float, left: float) -> void:
+	_warn += dt
+	if slant or state != RIDE or _shows(_t, left):
+		_warned = true
+		return
+	for i: int in 16:
+		if not _shows(_t + WARN * (i + 1) / 16.0, left): continue
+		if not _warned:
+			_warned = true
+			_warn = 0.0
+			_side = 0 if at.x < left + VIEW.x / 2.0 else 1
+		return
+	_warned = false
+
+## 绳子在 x 处抖几像素，两下，离它来的那一头越远越小
+func shiver(x: float) -> float:
+	if _warn >= 1.1: return 0.0
+	var s: float = fmod(_warn, 0.55)
+	var from: float = area.origin.x - base.x + VIEW.x * _side
+	return 3.0 * exp(-6.0 * s - absf(x - from) / 260.0) * absf(sin(TAU * 4.5 * s))
+
+## 画边上透进来的光亮几成
+func _leak() -> float:
+	return sin(PI * clampf((_warn - 0.3) / 1.2, 0.0, 1.0)) * _power if _warn < 1.5 else 0.0
 
 ## 撞上疙瘩，绳子颤几像素
 func jolt() -> float:
@@ -546,12 +573,16 @@ func _process(_dt: float) -> void:
 		var r: float = _road(at.x + AXLE) + _sag(at.x + AXLE)
 		at.y = roundf((l + r) / 2.0 + float(rule.over))
 		_tilt = (r - l) / (2.0 * AXLE) - TILT if at.x > float(rule.from) + AXLE and at.x < float(rule.to) - AXLE else _slope() - TILT
-	visible = Rect2(cam, VIEW).grow(230.0).has_point(Vector2(at.x, at.y if slant else rope_top(at.x) if high else 720.0)) and (slant or gou.root.visible)
+	_herald(_dt, cam.x)
+	visible = Rect2(cam, VIEW).grow_individual(470.0, 230.0, 470.0, 230.0).has_point(Vector2(at.x, at.y if slant else rope_top(at.x) if high else 720.0)) and (slant or gou.root.visible)
 	if not visible:
 		_shine(0.0)
 		return
 	var s: Array[float] = span()
 	var on: bool = not s.is_empty()
+	if _halo != null:
+		_halo.visible = _leak() > 0.0 and rope_there() > 0.0
+		if _halo.visible: _halo.queue_redraw()
 	if slant: _show_wire(s)
 	elif high: on = _show_top(s)
 	else: on = _show_vine(s)
@@ -562,13 +593,11 @@ func _show_top(s: Array[float]) -> bool:
 	at.y = roundf(rope_top(roundf(at.x))) + roundf(5.0 + jolt() + shiver(at.x))
 	_rig.modulate.a = rope_there()
 	var on: bool = not s.is_empty() and rope_there() > 0.0
-	var wink: float = _flash()
-	_beam.visible = on or wink > 0.0 and rope_there() > 0.0
+	_beam.visible = on
 	_specks.visible = on
 	if on:
 		_cast(s)
 		_specks.queue_redraw()
-	elif _beam.visible: _cast([float(rule.deck[0][0]), float(rule.from) + float(rule.see[1])], wink)
 	return on
 
 ## 桥还收着：灯底下是空的，光往下越来越淡，淡到没有
@@ -685,8 +714,13 @@ func _top(x: float) -> float:
 	return _tops[clampi(int(x), 0, _tops.size() - 1)]
 
 func _press(o: Vector2) -> void:
-	_bend.position = Vector2(roundf(at.x) - ROPE.x / 2.0, o.y + _top(roundf(at.x) - o.x) - 19.0)
-	(_bend.material as ShaderMaterial).set_shader_parameter("deep", 5.4 + jolt())
+	var mid: float = roundf(at.x)
+	var deep: float = 5.4 + jolt()
+	if _warn < 1.1:                                                  # 它还在画外：借这一片去抖画边上那段
+		mid = roundf(area.origin.x - base.x + VIEW.x * _side)
+		deep = shiver(mid)
+	_bend.position = Vector2(mid - ROPE.x / 2.0, o.y + _top(mid - o.x) - 19.0)
+	(_bend.material as ShaderMaterial).set_shader_parameter("deep", deep)
 	var line: PackedFloat32Array = PackedFloat32Array()
 	line.resize(int(ROPE.x))
 	for i: int in line.size(): line[i] = o.y + _top(_bend.position.x + i - o.x) - _bend.position.y
@@ -756,7 +790,7 @@ func _draw_rig() -> void:
 		c0 = c1
 
 ## 空中那一束
-func _cast(s: Array[float], k: float = 1.0) -> void:
+func _cast(s: Array[float]) -> void:
 	var eye: Vector2 = _eye()
 	var from: Vector2 = Vector2(floorf(minf(s[0], eye.x)) - 4.0, eye.y)
 	_beam.position = from
@@ -767,12 +801,24 @@ func _cast(s: Array[float], k: float = 1.0) -> void:
 	m.set_shader_parameter("lens", eye - from)
 	m.set_shader_parameter("span", Vector2(s[0], s[1]) - Vector2(from.x, from.x))
 	m.set_shader_parameter("deck", deck)
-	m.set_shader_parameter("strong", (0.26 if high else 0.13) * _power * k * (1.3 if state == LOCK else 1.0))
+	m.set_shader_parameter("strong", (0.26 if high else 0.13) * _power * (1.3 if state == LOCK else 1.0))
 	m.set_shader_parameter("tail", clampf((s[1] - float(rule.deck[1][0])) / 150.0, 0.6, 1.0) if _open_air(s[1]) else 0.6)
 
 static func _h(n: float) -> float:
 	var v: float = sin(n * 12.9898 + 4.1) * 43758.5453
 	return v - floorf(v)
+
+## 画边上透进来的光：贴着画边，在灯那么高，几圈由浓到淡。不落到桥面上，桥面亮的地方才会被看见
+func _draw_halo() -> void:
+	var x: float = floorf(area.origin.x - base.x + VIEW.x * _side)
+	var y: float = roundf(rope_top(x)) + 40.0
+	var k: float = floorf(_leak() * 4.0 + 0.5) / 4.0
+	for r: float in [54.0, 38.0, 24.0, 12.0]:
+		var h: float = -r
+		while h < r:
+			var w: float = floorf(sqrt(maxf(r * r - h * h, 0.0)) * 1.25 / 2.0) * 2.0
+			_halo.draw_rect(Rect2(x - (w if _side == 1 else 0.0), y + h, w, 2.0), Color(1.0, 0.886, 0.588, 0.1 * k))
+			h += 2.0
 
 ## 灰只在束里亮
 func _draw_specks() -> void:

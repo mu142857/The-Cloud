@@ -286,6 +286,7 @@ func grain(x: float, y: float, vx: float, vy: float, life: float, size: float, c
 
 ## 一团土：n 颗，往 dir 那边（0 = 两边），多快、多高
 func puff(x: float, y: float, n: int, dir: float, speed: float, up: float, size := 2.0) -> void:
+	if not spec.get("dust", true): return      # 石板街、木桥上没有土
 	var cs := soil(x)
 	var lean := slope_at(x, y)               # 顺着坡面走，不往土里钻
 	for i in n:

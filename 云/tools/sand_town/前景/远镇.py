@@ -1,6 +1,6 @@
-"""第四轮 22：爬上鼓楼顶回头看。左边（西边）看得见她来的那座陶瓦镇：矮坡上一堆平顶房、三口窑冒着烟、那棵大槐树；赶集路从镇口弯弯曲曲过来，几辆牛车拖着长影子往回走。右边远远一点盐场的白、船场三根桅杆。
+"""第四轮 22：爬上鼓楼顶回头看。左边（西边）看得见她来的那座陶瓦镇：矮坡上一堆平顶房、三口窑冒着烟、那棵大槐树；赶集路从镇口弯弯曲曲过来，路边一伙人卸了牛歇脚。右边远远一点盐场的白、船场三根桅杆。
 都是远处的东西，颜色从河谷那层里取，比台地只深一档，不抢鼓楼和她。和「河谷」同一个速度 [.25, .06]，贴着地，不会滑。
-python3 -B 远镇.py 出  → 新件/远镇.png（和 远镇.json：接在 far_new 的 河谷 后面）"""
+python3 -B 远镇.py 出  → 新件/远镇.png、远镇_烟1～3.png（16 格一圈）、远镇.json（layer 接在 far_new.layers 的 河谷 后面，things 接进 far_new.things）"""
 import sys, json, math, numpy as np; from PIL import Image; from pathlib import Path
 OUT = Path(__file__).resolve().parents[3] / 'art/sand_town/前景/重画/新件'; W, H, 平 = 640, 204, 62      # 平 = 地平线在图里哪一行
 顶 = 7560, -300, -70, 95                                       # 镜头在这儿的时候，图的左上角在屏幕上哪里
@@ -21,23 +21,22 @@ def 房(x, 底, w, h, 塔=0, 窗=1):
 def 窑(x, 底, w, h, 囱):
     m = (np.abs(X - x) / (w / 2)) ** 2.4 + ((底 - Y) / h) ** 2.4 < 1; m &= Y < 底; 填(m, 体); 填(m & (X < x - w * .16), 影); 填(m & ~np.roll(m, -1, 1), 亮); 块(x - 2, 底 - h - 囱, x + 1, 底 - h + 2, 影); 块(x, 底 - h - 囱, x + 1, 底 - h + 2, 亮); 块(x - 1, 底 - 3, x + 1, 底, 深)
     return x - .5, 底 - h - 囱
-def 冒(x, y, 长, 宽, 种):      # 烟：先直着上，再往左飘散，越高越宽越断
-    q = np.random.default_rng(种)
-    for i in range(长):
-        u = i / 长; cx = x - 26 * u ** 1.8 + 1.6 * math.sin(i / 4.5 + 种); w = 1 + 宽 * u ** .8; yy = int(y - i * .62)
-        if u > .55 and q.uniform() < (u - .55) * 1.5: continue
-        for xx in range(int(cx - w), int(cx + w) + 1): 点(xx, yy, 烟亮 if xx > cx + w * .25 else 烟)
-def 车(x, y, k, 货):
-    """一辆往回走的牛车，脚踩在 (x, y)，k = 大小 0～3；往左走，影子拖向左下"""
-    样 = [('..#', '###'), ('.....##.', '##.####.', '.#######', '#.#..o.o'), ('........###..', '.......#####.', '##..#..#####.', '.#######=====', '..#####..o..o', '..#..#...o..o'),
-         ('...........####...', '..........######..', '.#.......########.', '##..####.########.', '.########========.', '..#######.oo..oo..', '..##..##..oo..oo..', '..#...#...oo..oo..')][k]
-    h, w = len(样), len(样[0]); 长 = [3, 9, 15, 22][k]
-    for j in range(max(1, h // 2)):                            # 影子
-        for i in range(int(w * .9) + 长 - j * 3): 点(x + w * .8 - i, y + 1 + j, 牛影) if (i + j) % 11 or k < 2 else None
-    for j, 行 in enumerate(样):
+def 冒(x, y, 长, 宽, 种):      # 烟，16 格一圈：先直着上，再往左飘散，越高越宽越断；断的地方一格格往上走。交回 (长条图, 左上角, 格宽, 格高)
+    q = np.random.default_rng(种); 碎 = q.uniform(size=(16, 9)); 左, w0, h0 = int(x) - 34, 34 + 10, int(长 * .62) + 3; o = np.zeros((h0, w0 * 16, 4), np.uint8); 根 = int(y)
+    for f in range(16):
+        for j in range(int(长 * .62)):
+            u = j / (长 * .62); cx = x - 26 * u ** 1.8 + 1.7 * u * math.sin(j / 2.8 + 种 - math.tau * f / 16) + .5; w = 1 + 宽 * u ** .8 * (1 + .18 * math.sin(j / 2.1 + 种 * 2 - math.tau * f / 16))
+            for xx in range(int(cx - w), int(cx + w) + 1):
+                if u > .45 and 碎[(j - f) % 16, (xx - int(cx) + 27) // 3 % 9] < (u - .45) * 1.55: continue
+                X_, Y_ = xx - 左, h0 - 1 - j
+                if 0 <= X_ < w0 and Y_ >= 0: o[Y_, f * w0 + X_] = (*(烟亮 if xx > cx + w * .25 else 烟), 255)
+    return o, (左, 根 - h0 + 1), w0, h0
+烟们 = []
+def 样(x, y, 行们, 货, 影长=0):      # 小人小物：# 本体、o 轮子、+ 货、_ 影子
+    for j, 行 in enumerate(行们):
         for i, c in enumerate(行):
-            if c == '.': continue
-            右 = i + 1 >= w or 行[i + 1] == '.'; 上 = j == 0 or 样[j - 1][i] == '.'; 点(x + i, y - h + 1 + j, 牛亮 if (右 or 上 and i > w * .5) and c != 'o' and k else 货 if c == '#' and i > w * .52 and j < h * .55 else 牛)
+            if c != '.': 右 = i + 1 >= len(行) or 行[i + 1] in '._'; 点(x + i, y - len(行们) + 1 + j, 牛影 if c == '_' else 货 if c == '+' and not 右 else 牛亮 if 右 and c != 'o' else 牛)
+卧牛 = ('.#........', '##..####..', '.########.', '__########'); 停车 = ('....+++++..', '...+++++++.', '.#########.', '#...oo.oo..', '____oo_oo..'); 篷 = ('.....#....', '....+++...', '...+++++..', '..++++++#.', '__++++++##')
 def 画():
     # 盐场：地平线上几道白，越近越宽
     for x0, x1, y, h in ((420, 486, 平 + 3, 1), (398, 470, 平 + 6, 2), (436, 520, 平 + 10, 2), (408, 446, 平 + 14, 1)):
@@ -60,7 +59,7 @@ def 画():
     嘴 = [窑(92, 地(92) + 1, 17, 11, 9), 窑(160, 地(160), 20, 13, 13), 窑(201, 地(201) + 1, 15, 9, 7)]
     for q in ((66, 9, 6, 0, 1), (106, 13, 9, 0, 2), (118, 10, 14, 6, 1), (129, 14, 8, 0, 2), (142, 8, 12, 0, 1), (172, 12, 11, 7, 2), (184, 9, 7, 0, 1), (212, 11, 8, 0, 2), (224, 9, 6, 0, 1), (246, 12, 8, 5, 2), (259, 9, 5, 0, 1)): 房(q[0], 地(q[0] + q[1] // 2) + 2, *q[1:])
     for q in ((78, 10, 6, 0, 1), (138, 13, 7, 0, 2), (152, 9, 5, 0, 1), (194, 12, 6, 0, 2), (234, 10, 6, 0, 1)): 房(q[0], 地(q[0]) + 7, *q[1:])
-    for (x, y), l, w, z in zip(嘴, (46, 78, 38), (3.2, 5, 2.6), (1, 2, 3)): 冒(x, y - 1, l, w, z)
+    for (x, y), l, w, z in zip(嘴, (46, 78, 38), (3.2, 5, 2.6), (1, 2, 3)): 烟们.append(冒(x, y - 1, l, w, z))
     # 赶集路：从镇口弯过来，越近越宽
     P = np.array([(268, 平 + 7), (300, 平 + 13), (322, 平 + 20), (292, 平 + 29), (236, 平 + 38), (214, 平 + 50), (262, 平 + 66), (340, 平 + 80), (404, 平 + 100), (440, 平 + 136), (452, 平 + 170)], float); t = np.linspace(0, len(P) - 1, 900); i = np.clip(t.astype(int), 0, len(P) - 2); f = (t - i)[:, None]; g = lambda k: P[np.clip(i + k, 0, len(P) - 1)]
     C = .5 * (2 * g(0) + (g(1) - g(-1)) * f + (2 * g(-1) - 5 * g(0) + 4 * g(1) - g(2)) * f ** 2 + (3 * g(0) - g(-1) - 3 * g(1) + g(2)) * f ** 3)
@@ -70,7 +69,10 @@ def 画():
         for j, (x, y) in enumerate(C): k = (y - 平) / 114; y > 平 + 30 and math.sin(j / 23 + s) + .6 * math.sin(j / 7.7 + s * 2) > -.1 and y < H and a[min(H - 1, int(y)), int(np.clip(x, 0, W - 1)), 3] and 点(x + d * (2.5 + 24 * k) + math.sin(j / 15 + s), y, (216, 168, 140))
     for i in range(46):                                         # 路边踩散的土、草根
         x, y = C[r.integers(300, 900)]; k = (y - 平) / 114; d = r.choice((-1, 1)) * (2.5 + 24 * k) * r.uniform(.95, 1.35); [点(x + d + u, y + r.uniform(-1, 1), 路边) for u in range(int(1 + 4 * k))]
-    for n, k, 货 in ((70, 0, 牛), (135, 0, 牛), (262, 1, (170, 112, 84)), (362, 1, (178, 110, 86)), (436, 2, (160, 104, 88)), (545, 3, (186, 128, 92))): x, y = C[n]; 车(x - [1, 4, 6, 9][k], y, k, 货)
+    # 路边歇脚的一伙：两辆卸了牛的车，两头卧着的牛，一顶小篷子
+    样(172, 平 + 47, 停车, (178, 110, 86)); 样(158, 平 + 50, 卧牛, 牛); 样(188, 平 + 54, 篷, (206, 146, 112)); 样(176, 平 + 58, 卧牛, 牛); 样(203, 平 + 59, 停车, (186, 128, 92))
     return a
 if __name__ == '__main__':
-    画(); Image.fromarray(a).save(OUT / '远镇.png'); cx, cy, sx, sy = 顶; q = dict(name='远镇', pic='res://art/jing/远新/远镇.png', speed=[.25, .06], at=[round(sx + (cx + 2060) * .25), round(sy + (cy - 181) * .06)], size=[W, H], **{'from': 4940}); (OUT / '远镇.json').write_text(json.dumps(q, ensure_ascii=False)); print(q)
+    画(); Image.fromarray(a).save(OUT / '远镇.png'); cx, cy, sx, sy = 顶; q = dict(name='远镇', pic='res://art/jing/远新/远镇.png', speed=[.25, .06], at=[round(sx + (cx + 2060) * .25), round(sy + (cy - 181) * .06)], size=[W, H], **{'from': 4940}); 件 = []
+    for i, (o, (x, y), w, h) in enumerate(烟们): Image.fromarray(o).save(OUT / f'远镇_烟{i + 1}.png'); 件.append(dict(layer='远镇', pic=f'res://art/jing/远新/远镇_烟{i + 1}.png', w=w, h=h, cells=16, ms=150, start=i * 5, flip=False, at=[q['at'][0] + x, q['at'][1] + y]))
+    (OUT / '远镇.json').write_text(json.dumps(dict(layer=q, things=件), ensure_ascii=False, indent=1)); print(q, 件)

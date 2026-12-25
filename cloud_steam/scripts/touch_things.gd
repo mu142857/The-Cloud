@@ -323,6 +323,7 @@ class Jar extends Piece:
 		var town: Node2D = host.area.town
 		if town._index.has(str(host.spec.block) + "/" + str(d.prop)): return
 		var sp := {"id": str(host.spec.block) + "/" + str(d.prop), "file": str(d.prop), "pics": str(host.spec.props), "at": [o.x, o.y], "block": k, "zone": "street", "carry": false}
+		if d.has("turns_to"): sp["turns_to"] = str(d.turns_to)      # 她变出来的样子单画了一套
 		town._add_prop(sp, "", 0.0)
 		var ring: Dictionary = host.area.book.rings[host.area.book.blocks[k].ring]
 		if ring.wrap:

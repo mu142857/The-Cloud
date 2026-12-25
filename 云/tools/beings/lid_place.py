@@ -3,11 +3,12 @@ import sys; sys.argv = ['x', '无']; sys.dont_write_bytecode = True
 import tou_place as T, crowd_place, crowd_spots, crowd
 from tou_place import *
 B0 = {b['id']: b['at'] for b in crowd_spots.fresh.blocks(True)}; F, J = crowd.kid_out(); A = J['anims']; crowd_place.INSIDE = False; T.WHERE = 'sand_ji_s2'; o = B0['sand_ji_s2']; w0 = B0['sand_ji_s1']; HAT = np.array(I.open(游 / 'art/newlook/candy/果壳帽.png').convert('RGBA'))
+WHO = next(x['who'] for x in json.loads((游 / 'data/world.json').read_text())['planets']['sand']['residents'] if x['name'] == '盖盖')
 S = {}
 for nm, cam, me in (('家', [o[0]+260, o[1]+430], (o[0]+340, o[1]+596)), ('棚', [w0[0]+1080, None], (w0[0]+1190, None))):
     if cam[1] is None: cam[1] = o[1]+430; me = (me[0], S['家'][2]+14)
-    S[nm] = (cam, )+stage(cam, 'sand_candy', me, 'afternoon')[::2]; S[nm] = (cam, stage(cam, 'sand_candy', me, 'afternoon')[0], S[nm][2])
-_, X, Y = stage(S['家'][0], 'sand_candy', (o[0]+340, o[1]+596), 'afternoon'); print(X, Y)
+    S[nm] = (cam, )+stage(cam, WHO, me, 'afternoon')[::2]; S[nm] = (cam, stage(cam, WHO, me, 'afternoon')[0], S[nm][2])
+_, X, Y = stage(S['家'][0], WHO, (o[0]+340, o[1]+596), 'afternoon'); print(X, Y)
 ROADY = json.loads((游 / 'data/maps/sand_ji.json').read_text())['flow'][0]['line'] if False else None
 def d(i, f=-1, x=0, hat=None, seen={}):
     k = (i, f, x, hat)

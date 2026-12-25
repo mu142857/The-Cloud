@@ -101,4 +101,5 @@ def 拆绳梯(名, x):
         for r in range(t, b): 边[r] = 上 if r < (t + b) // 2 else 下
     return dict(type='ropeladder', name=名, x=x, y0=180, y1=554, side=T.放(边), side_at=[X, Y], rungs=档, layer='upper')
 梯 = 拆绳梯('镇口绳梯', -148)
-交('陶瓦镇', T, 件, 抠, [0, 0], ['cliff', 'upper', 'lower', 'front@sand_huaishu/yan'], '拆陶瓦镇.py', '镇上大图（「槐树下」那块的左上角是 0,0）', [梯])
+坑 = 件.pop(next(i for i, d in enumerate(件) if d['name'] == '坑壁梯'))      # 湿印子那个洞（第 7 处）开了才搭上，以前收着：搭着像现在就能进
+交('陶瓦镇', T, 件, 抠, [0, 0], ['cliff', 'upper', 'lower', 'front@sand_huaishu/yan'], '拆陶瓦镇.py', '镇上大图（「槐树下」那块的左上角是 0,0）', [梯, 坑])

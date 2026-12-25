@@ -396,6 +396,7 @@ for f in J.D["flow"]:
         flow.append(dict(id=f["id"], line=[q for q in ln if a - 700 < q[0] < b + 700], a=a, b=b, crowd=f["crowd"], way=f["way"]))
 houses = [dict(id=q["block"] + "/" + q["id"], x0=q["rect"][0] - X0, x1=q["rect"][0] + q["rect"][2] - X0, y=q["floors"][0]["y"] - Y0) for q in J.D["rooms"]]
 next(f for f in flow if f["id"] == "西岸排队")["ahead"] = 694      # 大秤立着的时候，排到他过秤了：站在西腿外头、秤盘左边（给sand-build_大秤边上谁站哪.md）
+next(f for f in flow if f["id"] == "西半条街")["clear"] = [[1488, 1666]]      # 糖缸到顶姐放罐子那一截不站人：挡着糖缸，也会和顶姐叠上
 (ROOT / "data/maps/sand_ji.json").write_text(json.dumps(dict(_comment="tools/jishi_build.py 生成，别手改。写法看 scripts/crowd.gd 开头", block="sand_ji_s1", flow=flow, keepers=keepers, houses=houses), ensure_ascii=False, indent=1))
 print(f"摊子 {len(stalls)} 张图，守摊的路人 {len(keepers)} 个，人流 {len(flow)} 段")
 
@@ -436,7 +437,7 @@ folk.append({"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose
 # 晌午、下午鹅跑去菜摊边上（卖菜的被偷了冲它喊），它那块地方换一头牛。顶罐子的给罐子摊送罐子，走走停停归 scripts/pickings.gd 管
 folk.append({"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": 9386 - bx, "y": round(B(2186) + Y0 - by, 1), "facing": -1, "act": "swish", "times": 2, "idle": 3, "when": ["noon", "afternoon"]})
 folk.append({"area": "sand_ji_s4", "name": "没人要的鹅", "who": "sand_goose", "at": 62, "y": 589.0, "from": 40, "to": 84, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"]})
-folk.append({"area": "sand_ji_s2", "name": "顶罐子的", "who": "sand_crowd_08", "at": 108, "y": 606.0, "from": 108, "to": 156, "facing": 1, "when": ["morning", "noon", "afternoon"]})
+folk.append({"area": "sand_ji_s2", "name": "顶罐子的", "who": "sand_crowd_08", "at": 148, "y": 606.0, "from": 148, "to": 166, "facing": 1, "when": ["morning", "noon", "afternoon"]})
 # 水窖后门打通了（ji_cellar_open），渠边有两个人改走那头打水：if = 有这个旗子才在，unless = 有了就不在这儿（scripts/people.gd）。换时间才换地方，不会当着她的面冒出来
 bank = [l["points"] for l in json.loads((ROOT / "art/areas/sand_qu_x1/walk.json").read_text())["paths"] if l["a"] == "窖水路口"][0]
 def foot(x): (x0, y0), (x1, y1) = bank; return round(y0 + (y1 - y0) * (x - x0) / (x1 - x0), 1)
@@ -451,7 +452,7 @@ depth = 1
 while depth: depth += {"[": 1, "]": -1}.get(s[j], 0); j += 1
 rows = json.loads("[" + s[i:j])
 # 这几个人的站位在 world.json 里手改过（清掉大喝水的以后换样子、坐泥袋、给别人让位、挪开几步），重跑不冲掉：照 world.json 现在的来
-OWN = {"sand_dredger", "sand_roper", "sand_candy", "sand_scribe", "sand_junkman", "sand_canalkid", "sand_jarkeeper", "sand_goose", "sand_crowd_08"} & {q.get("who") for q in rows}
+OWN = {"sand_dredger", "sand_roper", "sand_candy", "sand_scribe", "sand_junkman", "sand_canalkid", "sand_jarkeeper", "sand_goose", "sand_crowd_08", "sand_drummer", "sand_gaigai"} & {q.get("who") for q in rows}
 folk = [q for q in folk if q["who"] not in OWN] + [q for q in rows if q.get("who") in OWN]
 rows = [q for q in rows if q.get("who") not in OWN and not q["area"].startswith(("sand_ji_", "sand_qu_", "sand_ganji"))] + folk
 s = s[:i] + "\n" + ",\n".join("    " + json.dumps(q, ensure_ascii=False) for q in rows) + "\n   ]" + s[j:]
