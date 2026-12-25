@@ -41,6 +41,26 @@ def gy(x):
     return float(GY[int(min(W - 1, max(0, x)))])
 
 
+def hairy(k, seed, n=3):
+    """明暗交界梳成一根根的：每一列往上错开 0 到 n-1 格。"""
+    off = (cellrand(np.arange(k.shape[1]), 0, seed) * n).astype(int)
+    yy = np.clip(np.arange(k.shape[0])[:, None] + off[None, :], 0, k.shape[0] - 1)
+    return np.take_along_axis(k, yy, axis=0)
+
+
+def locks(c, m, mt, rg, k=2., ymax=None, gap=(2, 6), hmax=5):
+    """上沿长出一绺一绺的毛，往左倒；每绺右边压一格暗的。"""
+    has = m.any(0); ty = np.argmax(m, 0); x = int(np.argmax(has)) + 1; x1 = len(has) - int(np.argmax(has[::-1])) - 1
+    P, N = [], []
+    while x < x1:
+        if has[x] and (ymax is None or ty[x] < ymax):
+            y = int(ty[x]); h = int(rg.integers(2, hmax + 1))
+            P += [(x - (j + 1) // 2, y - 1 - j) for j in range(h)] + [(x + 1, y - 1)] + ([(x - 1, y - 1)] if h > 3 else [])
+            N.append((x + 2, y)); N.append((x + 2, y + 1))
+        x += int(rg.integers(*gap))
+    c.put(c.pts(P) & ~m, mt, k); c.add(c.pts(N) & m, -1.)
+
+
 def mounds(c, seed, yoff, hr, wr, k0=0., weights=(.50, .14, .12, .06, .18), x_from=-24):
     """一排毛堆：一堆一个颜色，像雪堆那样鼓着，后面的被前面的压住。毛尖只长在上沿。"""
     X, Y = c.XX, c.YY; rg = np.random.default_rng(seed); x = x_from; i = 0
@@ -51,12 +71,10 @@ def mounds(c, seed, yoff, hr, wr, k0=0., weights=(.50, .14, .12, .06, .18), x_fr
              (x + w * .87, b + sl * .7 - h * .5), (x + w, b + sl + 5)]
         m = c.poly(np.vstack([spline(P, False, 10), [(x + w, c.H), (x, c.H)]]))
         mt = FURS[int(rg.choice(5, p=weights))]
-        k = q(1.7 * relief(m, 9.) + .5 * bnoise(X, Y, 2.3, 2.3, seed + i) + k0)
+        k = hairy(q(1.7 * relief(m, 9.) + .4 * bnoise(X, Y, 2.3, 2.3, seed + i)), seed + 40 + i) + k0
         c.put(m, mt, k)
         c.cast(m, 2, 2, 1., on=(c.mid >= 0) & (Y < GY[X.astype(int)] + 16))
-        top = edge(m, 0, -1) & (cellrand(X, Y, seed + 7 + i) < .42) & (Y < b + 3)
-        ys, xs = np.nonzero(top)
-        c.put(c.pts([(xx - 1, yy - 1) for xx, yy in zip(xs, ys)] + [(xx - 2, yy - 2) for xx, yy in zip(xs[::3], ys[::3])]) & ~m, mt, k0 + 2)
+        locks(c, m, mt, rg, k0 + 2, ymax=b + 3)
         x += w * rg.uniform(.42, .78); i += 1
 
 
@@ -209,16 +227,7 @@ def comb(c, x0=604):
     # 后面的两根斜撑
     for (ax, bx_) in ((x0 + 22, x0 - 26), (x1 - 22, x1 + 30)):
         st = c.line([(ax, sy1 - 6), (bx_, gy(bx_) + 4)], 3) ; c.put(st, WOODD, -1 - 1. * ((Y.astype(int) % 9) == 0))
-    # 卡在齿缝里的毛：先画，齿压在上面
-    wads = []
-    for (wx, wy, wr, mats, seed) in ((x0 + 40, 142, 13, [F_OR, F_CR], 51), (x0 + 96, 118, 10, [F_GY, F_WH], 52), (x0 + 122, 168, 15, [F_CR, F_BR, F_CR], 53),
-                                     (x0 + 62, 186, 9, [F_WH, F_CR], 54), (x0 + 28, 104, 7, [F_GY], 55), (x0 + 136, 132, 6, [F_OR], 56)):
-        wads.append(furball(c, wx, wy, wr, mats, seed, k0=-1.))
-    # 齿缝里一缕缕挂下来的
-    rg = np.random.default_rng(60)
-    for i in range(26):
-        x = int(rg.integers(x0 + 12, x1 - 12)); y = int(rg.integers(sy1 + 2, 196)); n = int(rg.integers(4, 15))
-        c.put(c.rect(x, y, x, y + n), FURS[int(rg.integers(0, 5))], -1 - (i % 2))
+    furball(c, x0 + 123, 172, 15, [F_CR, F_WH], 53, k0=-1.)                 # 一整只毛球卡在齿后面
     # 梳背：上沿是弧的
     arch = ty - 7 * (1 - ((X - cxm) / 80.) ** 2)
     spine = (X >= x0) & (X <= x1) & (Y >= arch) & (Y <= sy1)
@@ -240,6 +249,7 @@ def comb(c, x0=604):
     for yy in (ty + 4, ty + 17):
         c.put(c.rect(x0 + 106, yy, x0 + 117, yy + 1) & spine, IRON, np.where(Y == yy, 1., -1.))
     # 齿：两头是粗的护齿，中间十二根。一根断了半截，一根只剩根
+    tlist = []
     teeth = np.zeros_like(spine); specs = [(x0, 9, None), (x1 - 9, 9, None)]
     for i in range(12):
         specs.append((x0 + 16 + i * 11, 5, 148 if i == 3 else (sy1 + 9 if i == 8 else None)))
@@ -251,13 +261,30 @@ def comb(c, x0=604):
         kk = np.where(X == tx, 2., np.where(X == tx + 1, 1., np.where(X == tx + tw - 1, -2., 0.)))
         kk = kk + q(.7 * wave(Y + tx * 7, 23, 74)) - 1. * (cellrand(tx, np.floor(Y / 13), 75) < .2) * (X > tx + 1)
         c.put(t, HORN, kk)
-        teeth |= t
+        teeth |= t; tlist.append((t, kk))
     c.cast(spine, 0, 3, 2., on=teeth)                                         # 梳背压在齿根上的影子
     c.add(teeth & (Y > 196 + 5 * wave(X, 5, 76)), -1.)                        # 齿脚发黑：常年插在毛里
-    # 压在齿前面的几缕毛：绕过一两根齿
-    for (x, y, w, mt) in ((x0 + 30, 140, 22, F_OR), (x0 + 88, 116, 17, F_GY), (x0 + 110, 170, 26, F_CR), (x0 + 52, 188, 20, F_WH), (x0 + 120, 160, 12, F_BR)):
-        P = spline([(x, y), (x + w * .35, y + 3), (x + w * .7, y - 1), (x + w, y + 2)], False, 8)
-        c.put(c.line(P, 1), mt, 1)
+    # 缠在齿上的毛绺：一团横着绕过几根齿（隔一根压一根），底下垂着长短不齐的几绺
+    rg = np.random.default_rng(60)
+    for n_, (wx, wy, ww, wh, mt) in enumerate(((x0 + 14, 132, 40, 13, F_OR), (x0 + 66, 110, 36, 11, F_GY), (x0 + 40, 176, 34, 12, F_WH),
+                                               (x0 + 100, 138, 30, 10, F_BR), (x0 + 118, 104, 26, 9, F_CR))):
+        P = [(wx, wy), (wx + ww * .2, wy - wh * .5), (wx + ww * .55, wy - wh * .42), (wx + ww * .85, wy - wh * .55), (wx + ww, wy - 1),
+             (wx + ww * .8, wy + wh * .5), (wx + ww * .45, wy + wh * .38), (wx + ww * .15, wy + wh * .5)]
+        m = c.blob(P, 8)
+        hang = np.zeros_like(m)
+        for j in range(int(ww / 3.2)):                                      # 垂下来的毛绺：两格宽，越往下越细
+            lx = int(wx + 3 + rg.uniform(0, ww - 6)); ln = int(rg.integers(5, 22)); by_ = int(wy + wh * .3)
+            hang |= c.rect(lx, by_, lx + 1, by_ + ln * 2 // 3) | c.rect(lx, by_, lx, by_ + ln)
+        full = m | hang
+        c.cast(full, 1, 2, 1.5, on=teeth)
+        k = hairy(q(1.8 * relief(m, 5.)), 300 + n_)
+        c.put(hang & ~m, mt, np.where(np.roll(hang, 1, 1) & hang, -1., 0.) - 1. * (Y > wy + wh * .3 + 9))
+        c.put(m, mt, k)
+        locks(c, m, mt, rg, 1., gap=(2, 5), hmax=3)
+        for i_, (t, kk) in enumerate(tlist[2:]):                              # 隔一根齿压回到毛前面
+            if (i_ + n_) % 2 == 0:
+                z = t & grow(full, 1) & c.rect(wx - 2, wy - wh, wx + ww + 2, wy + wh + 24)
+                c.put(z & full, HORN, kk); c.add(z & m & (Y > wy), -1.)
     # 梳背下面拉着一根细绳，挂着一撮一撮系了缎带和名牌的胎毛
     cord = lambda x: sy1 + 9 + 5 * 4 * ((x - x0 - 6) / 148.) * (1 - (x - x0 - 6) / 148.)
     c.put(c.line([(x, cord(x)) for x in range(x0 + 6, x1 - 4, 4)], 1), ROPEW, -1)
