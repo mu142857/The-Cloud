@@ -235,8 +235,6 @@ def build_top(people=True):
     pot = b.poly([(40, 93), (50, 93), (48, 100), (42, 100)]); b.put(pot, RED, np.where(X < 44, 0., -2.))                   # 窗台上一盆猫草
     for i in range(7): b.put(b.line([(41 + i * 1.4, 93), (40 + i * 1.6 + math.sin(i * 2.1) * 2, 84 + (i * 5) % 6)], 1), GREEND, -(i % 2))
     b.cast(fr, 2, 3, 1., on=wall & ~win & ~fr)
-    lightp = b.poly([(92, 60), (190, 112), (190, F), (110, F), (92, 108)]) & wall                                              # 窗的光落在墙上
-    b.add(lightp, 1.)
     # ---- 洞里：往下的井壁（远），一圈一圈的箍
     neck = b.rect(HX0, F, HX1, H)
     b.put(b.rect(0, F, W, H), EARTH, 0)
@@ -342,7 +340,23 @@ def build_top(people=True):
         person(c, 336, F - 36, 54)                                            # 小个子踩在凳子最高一级上
     main = c.render()
     out = over(back, main)
-    return shade(out, [], grad=lambda y: 0. if y < F + 8 else min(.42, (y - F - 8) / 190.), keep=np.where(emis_mask(c), 0., np.where(paperish(c), .25, 1.)))
+    # 光：大厅里是暗的，只有窗户斜着打进来一道太阳（作者：「其他地方特别暗，然后这里光打过来的感觉」）
+    YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
+    xl = np.maximum(89., 34 + (YY - 100) * .52); xr = 89 + (YY - 34) * 1.62
+    beam = (YY >= 34) & (XX >= xl) & (XX <= xr) & ((YY < F) | ((XX > HX0) & (XX < HX1) & (YY < 232)))
+    beam |= (b.mid == SKYW.id)
+    pen = ndi.binary_dilation(beam, iterations=3) & ~beam
+    lampd = np.hypot(XX - 296, (YY - 60) * .9)
+    t = np.where(YY < F + 8, .50, np.minimum(.62, .50 + (YY - F - 8) / 400.))
+    t = np.where(lampd < 24, t - .12, t)
+    t = np.where(pen, t - .22, t); t = np.where(beam, 0., t)
+    t = np.where(emis_mask(c) | (b.mid == SKYW.id) & (c.mid < 0), 0., t)
+    t = np.clip(t, 0, .8)[..., None]
+    rgb = out[..., :3].astype(np.float32) * (1 - t) + np.array(SHAFT, np.float32) * t
+    wb = (beam & ~(emis_mask(c)))[..., None] * np.where(YY < F, .13, .07)[..., None]            # 光里偏暖
+    rgb = rgb * (1 - wb) + np.array(oklch(.95, .07, 88), np.float32) * wb
+    out[..., :3] = np.rint(rgb).astype(np.uint8)
+    return out
 
 
 # ================================================================ 二、中段：第三百条
