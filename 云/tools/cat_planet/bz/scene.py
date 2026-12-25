@@ -4,12 +4,12 @@
 
 这一间的主梗：猫是液体。胶囊只有小一号的，睡着的宝宝从漏斗里流进去，刚好填满。
 画面从左下往右上看：
-    漏斗（上面还蹲着下一个）→ 压盖（耳朵还露在外面）→ 第一层带子往右 → 右边提升筒
+    漏斗（头朝下流进去）→ 软垫猫爪按耳朵→ 第一层带子往右 → 右边提升筒
     → 第二层往左 → 左边提升筒 → 第三层往右 → 值班员拍一下 → 上膛口（通大炮）。
 墙上是手翻的大指标牌，翻牌的人趴在最后一格里睡着了。
 
 和大炮那间（launch_bay）的分工：这里管装、排队、大牌子、拍一下；
-那边只接封好的胶囊，管检查窗、翻倒、转轮、发射。宝宝和胶囊直接用那边的零件。
+那边的过秤、扣玻璃筒、盖章用户看过说没问题，留着；这里不画过秤和扣筒。宝宝和胶囊直接用那边的零件。
 
 画布 720×405，地面 y=345，和大炮那间一样。人物是占位（占位人物/）。
 """
@@ -545,14 +545,16 @@ def L_fill(place):
     L.paste(b2[:26], px0, T1 - B.CH - 6)                       # 头和耳朵高出筒口
     L.paste(fr[6:], px0, T1 - B.CH + 6)
     L.cut(rect(px0, T1 - B.CH, px0 + 21, T1 - B.CH - 0) & False)
-    cap = B.capsule(None)[:6]
-    L.paste(cap, px0, T1 - B.CH - 16)
-    cyl_v(L, px0 + 8, T1 - 94, px0 + 13, T1 - B.CH - 17, MET)
-    L.put(rect(px0 + 4, T1 - B.CH - 19, px0 + 17, T1 - B.CH - 17), YEL, 4)
+    py = T1 - B.CH - 13                                         # 一只软垫做的猫爪，往下按耳朵
+    L.put(rrect(px0 + 3, py, px0 + 18, py + 6, 3), CRM, 5); L.put(rect(px0 + 5, py + 6, px0 + 16, py + 6), CRM, 3)
+    for dx in (5, 9, 13):
+        L.flat(rect(px0 + dx, py + 1, px0 + dx + 2, py + 2), PINK)
+    L.flat(rect(px0 + 7, py + 4, px0 + 13, py + 5), PINK)
+    cyl_v(L, px0 + 8, T1 - 94, px0 + 13, T1 - B.CH - 14, MET)
     for dx in (-5, 26):                                         # 两根把耳朵往里掖的小拨片
         L.put(rect(px0 + dx, T1 - B.CH - 5, px0 + dx + 1, T1 - B.CH + 2), MET, 4)
         L.put(rect(px0 + dx - (0 if dx < 0 else 3), T1 - B.CH - 6, px0 + dx + (4 if dx < 0 else 1), T1 - B.CH - 5), YEL, 4)
-    place.append(dict(件='压盖', x=px0, y=T1 - B.CH - 16, 说明='耳朵没掖进去，盖子压不下来'))
+    place.append(dict(件='按耳朵的猫爪', x=px0 + 3, y=py, 说明='耳朵露在筒口外面，软垫猫爪一下一下往里按'))
     return L
 
 
