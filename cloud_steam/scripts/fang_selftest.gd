@@ -164,10 +164,10 @@ func _cloth() -> void:
 	t.ok(all.size() == 7, "染布该有 7 匹，有 %d 匹" % all.size())
 	t.ok(a.stream.wides.any(func(w): return str(w.path).ends_with("白布的绳和杆.png") and w.node and w.node.visible), "白布的绳和杆没画")
 	var seen := {}
-	for i in 120:
+	for i in 60 * 18:                       # 风十到十六秒来一阵
 		for w in all: if w.node: seen.get_or_add(w.path, {})[w.node.frame] = true
 		await t.f(1)
-	for w in all: t.ok(seen.get(w.path, {}).keys().size() == 5 and w.node.visible, "%s 两秒里放了 %s，该来回放 5 格" % [w.path.get_file(), seen.get(w.path, {}).keys()])
+	for w in all: t.ok(seen.get(w.path, {}).keys().size() >= 4 and w.node.visible, "%s 一阵风里只放了 %s 这几格" % [w.path.get_file(), seen.get(w.path, {}).keys()])
 	for q in [["粮水铺门口", "sand_huaishu/liang", "粮仓_墙_liang"], ["驼叔家门口", "sand_huaishu/tuo", "粮仓_墙_tuo"], ["赶鸟人家门口", "sand_huaishu/shu", "鸽子房_墙_shu"]]:
 		await _at(q[0])
 		var bit: Dictionary = a.stream.wides.filter(func(w): return str(w.path).get_file() == q[2] + ".png")[0]

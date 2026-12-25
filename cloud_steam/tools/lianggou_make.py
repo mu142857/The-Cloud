@@ -7,7 +7,7 @@
 画的人改了图、布局改了就重跑：python3 -B tools/lianggou_make.py，再 python3 -B tools/anqu_new.py（木盆那条水路），再导入、ground_make.py、check_blocks.py。
 不开 Godot 看一屏：python3 -B tools/lianggou_look.py。
 坐标：图和数据都是沟坐标，放进大地图时加 AT。远近层照 接入说明.md：屏幕 x = 左上x + 图里x - 横速×(镜头x - ref)，ref 只有黑道的前景是 0，别的 1000。"""
-import json, sys
+import json, math, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -53,8 +53,21 @@ def flat(rect, items):
 
 # ---------------------------------------------------------------- 走线、门、东西
 J = Region("凉沟")
-J.P = [p for p in J.P if "筐口" not in (p["a"], p["b"])]          # 码头东头～筐口那一步不是路：人跳进筐里、跳出来（lianggou.gd 的菜筐）
+J.P = [p for p in J.P if "筐口" not in (p["a"], p["b"])]          # 码头东头～筐口那一步不是路：人跳进吊篮里、跳出来（scripts/lift.gd）
 J.N.pop("筐口"); J.block_of_node.pop("筐口", None)
+# 跳空了接人的地方：码头板往下 74 像素，两扇草席帘子是平的，右边一只小兜往下坠；柱子上一溜脚蹬爬回码头。数在 data/lift.json
+LIFT = read(ROOT / "data/lift.json")["places"]["凉沟码头"]; MAT = LIFT["mat"]
+def new_path(a, b, kind, pts):
+    for n, q in ((a, pts[0]), (b, pts[-1])): J.N.setdefault(n, list(q)); J.block_of_node.setdefault(n, "sand_lg_di")
+    J.P.append(dict(a=a, b=b, kind=kind, block="sand_lg_di", points=[list(q) for q in pts], b_id="sand_lg_di"))
+STEP = 2609
+top = J.split(STEP, 2262, "脚蹬口"); foot = [STEP, MAT["y"]]
+new_path("草席左头", "脚蹬脚", "platform", [[MAT["left"], MAT["y"]], foot])
+new_path("脚蹬脚", "兜口", "platform", [foot, [MAT["x0"], MAT["y"]]])
+dip = lambda x: round(MAT["y"] + MAT["sag"] * max(math.sin(math.pi * (x - MAT["x0"]) / (MAT["x1"] - MAT["x0"])), 0)**.8, 2)      # 和 lift_paint.mat_line 一样
+new_path("兜口", "兜右头", "platform", [[x, dip(x)] for x in range(MAT["x0"], MAT["x1"], 5)] + [[MAT["x1"], MAT["y"]]])
+new_path(top, "脚蹬脚", "ladder", [J.N[top], foot])
+J.open |= {"草席左头", "兜右头"}
 RECT = J.rect
 layer_files = {d: read(SRC / f) for d, f in (("沟口", "沟口/层.json"), ("半腰", "半腰/层.json"), ("沟底", "沟底/层.json"), ("黑道", "黑道/层.json"), ("水道", "水道/水道_层.json"), ("会动的", "会动的/层.json"))}
 di, shui, hei, dong = (layer_files[k] for k in ("沟底", "水道", "黑道", "会动的"))
@@ -98,13 +111,11 @@ lay("sand_lg_yao", "main", flat(yao, [(f"半腰/{n}.png", yao) for n in ("4b_湿
 lay("sand_lg_di", "后一", pic("沟底/4b_湿沿.png"), dib)
 lay("sand_lg_di", "cliff", pic("沟底/5_崖身.png"), dib)
 six = pic("沟底/6_后排.png"); a = np.array(six); X, Y = np.meshgrid(np.arange(six.width) + dib[0], np.arange(six.height) + dib[1])
-# 起重架上吊筐的绳、环，和秤砣那根绳都会动：从不动的图里挖出来，另外画
-hang = ((np.abs(X - 2650) < 4) & (Y >= 2159) & (Y < 2204)) | ((np.abs(X - 2650) < 24) & (Y >= 2204) & (Y < 2230))
-rope2 = (X == 2686) & (Y >= 2154) & (Y < 2380)
-assert (a[hang][:, 3] > 0).sum() > 40 and (a[rope2][:, 3] > 0).sum() > 180, "吊筐的绳换了地方"
-strings = np.where(hang[..., None], a, 0); ROPE = "%02x%02x%02x" % tuple(int(v) for v in a[2180 - dib[1], 2650 - dib[0], :3])
-a[hang | rope2] = 0
-lay("sand_lg_di", "main", flat(dib, [(Image.fromarray(a), dib), ("沟底/7b_叶.png", dib), ("沟底/8_脚下.png", dib), ("沟底/件/_剩下.png", dib)]), dib)
+# 旧吊架、秤砣绳全抠掉：架子、筐、绳都归 scripts/lift.gd 画。陶管上半截在叶子后面，lift.gd 画不到那儿，烘在这一层里
+LIFTS = SRC / "吊篮"; PART = read(LIFTS / "件.json")["parts"]
+a[((X >= 2472) & (X < 2740) & (Y >= 2060) & (Y < 2262)) | ((X >= 2560) & (X < 2760) & (Y >= 2262))] = 0
+tube = PART["陶管上"]; tx, ty, tw, th = tube["cell"]; pipe = Image.open(LIFTS / "图.png").convert("RGBA").crop((tx, ty, tx + tw, ty + th))
+lay("sand_lg_di", "main", flat(dib, [(Image.fromarray(a), dib), (pipe, tube["at"]), ("沟底/7b_叶.png", dib), ("沟底/8_脚下.png", dib), ("沟底/件/_剩下.png", dib)]), dib)
 # 黑道和水道上下叠着：2014 行往上是黑道的洞壁，往下是水道。洞壁往右多画了 20，藏在半腰的崖后面
 CUT = 2014
 wall = flat([0, an[1], 1020, an[3]], [("黑道/5_洞壁.png", [-20, 1670]), ("黑道/8_脚下.png", [-20, 1670])])
@@ -121,7 +132,12 @@ for m in [m for m in J.moves if {m["a"], m["b"]} == {"小台三左", "石坎三�
         m.update(how="drop", fx=m["tx"] + 26, on=["石坎二", "石坎三口"]); del m["tx"], m["span"]
     else: J.moves.remove(m)
 save(Image.open(MOVES / "图.png").convert("RGBA"), OUT / "踩上去会动/图.png")
-(OUT / "踩上去会动/件.json").write_text((MOVES / "件.json").read_text())
+moving = read(MOVES / "件.json")
+for t in moving["things"]:
+    if t["name"] == "盆码头": t["things"] = {k: v for k, v in t["things"].items() if k not in ("绞盘", "菜筐", "绳堆")}      # 换成吊篮那套的花筐、绳盘，lift.gd 画，也跟着板沉
+(OUT / "踩上去会动/件.json").write_text(json.dumps(moving, ensure_ascii=False))
+save(Image.open(LIFTS / "图.png").convert("RGBA"), OUT / "吊篮/图.png")
+(OUT / "吊篮/件.json").write_text((LIFTS / "件.json").read_text())
 J.layers = {}
 J.write(D["spawn"], "lianggou_make.py")
 for blk in RECT:
@@ -143,7 +159,20 @@ names = lambda d, l: [f"{d}/{n}" for n in (l["图"] if isinstance(l["图"], list
 
 far = [dict(n=n, **sheet([f"远景/{n}.png"], n), at=q["左上"], speed=[q["横速"], q["竖速"]]) for q in layer_files["沟口"]["从后往前"] if q["图"].startswith("远景/") for n in [Path(q["图"]).stem]]
 by = {q["名"]: q for q in di["从后往前"]}
-out = [dict(n=n, **sheet(names("沟底", q), n), at=q["左上"], speed=[q["横速"], q["竖速"]], heat=q.get("热浪", 0)) for n, q in by.items() if q.get("罩") == "外罩.png"]
+out = [dict(n=n, **sheet(names("沟底", q), n), at=q["左上"], speed=[q["横速"], q["竖速"]], heat=q.get("热浪", 0)) for n, q in by.items() if q.get("罩") == "外罩.png" and "集市" not in n]
+# 坐吊篮下去的一路：身后的集市、半路的大遮阳布（云/tools/sand_town/凉沟/半路/画.py 出的），顶掉原来那两排一样的棚顶
+HALF = SRC / "半路"; W = read(HALF / "层.json")
+def grab(n): im = Image.open(HALF / n).convert("RGBA"); return dict(pic=save(im, OUT / "半路" / n), im=im)
+way = dict(ref=W["ref"], swap=W["swap"], cloth=W["cloth"], sun=W["sun"], leave=W["leave"], layers=[])
+for n, q in W["layers"].items():
+    for k in W["smoke"]:
+        if k["layer"] == n: way["layers"].append(dict(n=k["pic"][:-4], pic=grab(k["pic"])["pic"], size=k["size"], cells=k["cells"], at=k["at"], speed=q["speed"], ms=k["ms"], with_=n))
+    way["layers"].append(dict(n=n, pic=grab(f"{n}.png")["pic"], size=q["size"], cells=1, at=q["at"], speed=q["speed"], with_=n))
+# 沟里的天：往下坐的时候太阳慢慢挪到镇上那个太阳的地方，布过的那一刻两个对上。右边、上头照着边翻过去接长一条，挪了也不露边
+MORE = dict(right=48, top=28)
+def wider(im):
+    a = np.array(im); a = np.concatenate([a, a[:, ::-1][:, 1:MORE["right"] + 1]], 1); return Image.fromarray(np.concatenate([a[1:MORE["top"] + 1][::-1], a], 0))
+sky = next(q for q in out if q["n"] == "外_天"); im = wider(pic("沟底/外_天.png")); sky |= dict(pic=save(im, OUT / "外_天.png"), size=list(im.size), at=[sky["at"][0], sky["at"][1] - MORE["top"]])
 wet = lambda q: dict(n=q["名"], **sheet(names("沟底", q), q["名"]), at=q["左上"], speed=[q["横速"], q["竖速"]])
 full = {q["名"]: q for q in di["闸关着"]["换成"]}
 RISE = 7
@@ -178,6 +207,11 @@ for k, (q, beats) in enumerate(zip(hang["挂在"], ([(0, 520), (1, 200), (0, 380
     for i, (f, _) in enumerate(beats): row.paste(Image.fromarray(np.where(burn[..., None], glow[f], 0).astype(np.uint8)), (0, i * burn.shape[0]))
     anim.append(dict(n=f"吊灯{k + 1}", pic=save(row, OUT / f"吊灯{k + 1}.png"), size=[burn.shape[1], burn.shape[0]], cells=len(beats), at=[q["灯心"][i] - hang["灯心在图里"][i] for i in (0, 1)], z=["main", 1], ms=[t for _, t in beats]))
 
+# 水帘、茶棚的炉火、茶壶的热气（云/art/sand_town/会动/，sand-air 画的）。过了审的才写进 READY；茶棚那两样由 hang.gd 带着一起沉、一起晃（拆桥.py 里的 glows）。热气换上时 拆桥.py 的「热气会动」一起改成 True
+READY = ("水帘_一", "水帘_二", "炉火_茶棚")
+for q in read(SRC.parent / "会动/gou.anim_四条.json"):
+    if q["n"] in READY: anim.append(q | {"pic": save(Image.open(SRC.parent / f"会动/{q['n']}_竖.png").convert("RGBA"), OUT / f"{q['n']}.png")})
+
 still = [crop("沟底/8c_近岸.png", "近岸_沟底", by["8c_近岸"]["左上"], z=["main", 11]), crop("水道/水道_8c_近岸.png", "近岸_水道", sq["8c_近岸"]["左上"], z=["main", 11]),
          crop("水道/水道_9_绞盘架.png", "绞盘架", sq["9_绞盘架"]["左上"], z=["main", 6])]
 wheel = dict(n="绞盘轮", **sheet(names("水道", sq["绞盘轮"]), "绞盘轮"), at=sq["绞盘轮"]["左上"], z=["main", 6])
@@ -197,6 +231,7 @@ for d, y0 in (("沟口", 0), ("半腰", 1040)):
 for n, q in by.items():
     if n.startswith(("10_", "12_")) and pic(names("沟底", q)[0]).getbbox():
         more = {k: q[j] for k, j in (("cam_x", "镜头x"), ("cam_y", "镜头y")) if j in q} | ({"slide": "右" if "石头缝" in n else "下"} if "镜头y" in q else {})
+        if "镜头y" in q and "镜头x" not in q and q["镜头y"][0] >= 2100: more["cam_x"] = [-9999, 2262]      # 坎一、坎二、坎三、瀑布底：给西边站在石坎上的人看的。坐吊篮（镜头 x 2280）经过，不许从底下冒一下又缩回去
         front.append(crop(names("沟底", q)[0], "沟底_" + n, q["左上"], speed=[q["横速"], q["竖速"]], ref=1000, **more))
 for n in ("10_前景远", "12_前景近"): front.append(crop(names("水道", sq[n])[0], "水道_" + n, sq[n]["左上"], speed=[sq[n]["横速"], sq[n]["竖速"]], ref=1000))
 q = next(q for q in hei["静"] if q["图"] == "10_前景远.png"); front.append(crop("黑道/10_前景远.png", "黑道_10_前景远", q["左上"], speed=[1.25, 1], ref=0))
@@ -213,15 +248,6 @@ facade = dict(n="洞外的崖", pic=save(face.crop(box), OUT / "洞外的崖.png
 
 tub = dict(back=sheet([f"沟底/浮盆_{k}.png" for k in range(8)], "浮盆"), rim=sheet([f"会动的/木盆_前沿_{k}.png" for k in range(8)], "木盆前沿"), row=dong["木盆"]["前沿行"])      # tools/anqu_new.py 拿去
 
-# ---------------------------------------------------------------- 菜筐
-lock = next(q for q in D["locks"] if q["id"] == "菜筐"); ride = lock["open"]["ride"]
-CAN = [2610, 2170]                                             # 空筐那几张的画布左上角
-S = Image.fromarray(strings)
-hung = flat([*CAN, 80, 104], [(S, dib), ("筐/满筐.png", by["6c_满筐"]["左上"])])
-basket = dict(flag=lock["flag"], at=CAN, x=ride["top"][0], foot=ride["top"][1], long=ride["long"], sec=lock["opening"]["sec"], rope=ROPE, pulley=[[2650, 2159], [2686, 2154]], stone=[lock["closed"]["things"][1]["y"], lock["open"]["things"][2]["y"]],
-              edge=J.N["码头东头"], speed=130, full=dict(pic=save(hung, OUT / "满筐.png"), size=[80, 104], cells=1), **{k: sheet([f"筐/{n}.png"], n) for k, n in (("tilt", "空筐_歪"), ("back", "空筐_后壁"), ("rim", "空筐_前沿"))},
-              weight=sheet(["筐/秤砣.png"], "秤砣"), spill=dict(sheet(["筐/倒出的菜.png"], "倒出的菜"), at=[2570, 2240]))      # 秤砣：绳子接在图的上沿正中，上沿的高低就是 stone
-
 # ---------------------------------------------------------------- 写
 V = {v["name"]: v for v in D["views"]}
 views = []
@@ -229,14 +255,14 @@ for v in D["views"]:
     if v["name"] == "暗渠": continue
     v = dict(v)
     if v["name"].endswith("两条道"): v |= {"home": "sand_qu_s1", "back": 1, "drop": 24}          # 站在洞口还看得见暗渠那边的天：背景照暗渠的摆，不跳
-    elif v["name"].endswith("菜筐"): v["back"] = 1                                              # 坐筐往下，沟外头慢慢换成集市的天
+    elif v["name"].endswith("菜筐"): v["back"] = 1                                              # 坐吊篮往下，大布升过去，沟里的天换成镇上的天
     else: v["back"] = 0
     views.append(v)
-gou = dict(at=AT, far=far, far_clip=[980, 0, 1780, 3153], far_until=2606, out=out, out_mask=dict(sheet(["沟底/外罩.png"], "外罩"), at=[1560, 2000]), out_fade=[2800, 2915], water=water, anim=anim, still=still, wheel=wheel, lamp=lamp, leaves=leaves, tub=tub, curtain=dict(x=990, near=26, ms=[60, 110], pics=curtain),
-           front=front, facade=facade, peek=dict(at=J.N["出口台尖"], down=D["looks"][0]["down"], after=D["looks"][0]["after"]), basket=basket)
+gou = dict(at=AT, far=far, far_clip=[980, 0, 1780, 3153], far_until=2606, out=out, out_mask=dict(sheet(["沟底/外罩.png"], "外罩"), at=[1560, 2000]), way=way, lift=dict(place="凉沟码头", art="res://art/newlook/lianggou/吊篮"), water=water, anim=anim, still=still, wheel=wheel, lamp=lamp, leaves=leaves, tub=tub, curtain=dict(x=990, near=26, ms=[60, 110], pics=curtain),
+           front=front, facade=facade, peek=dict(at=J.N["出口台尖"], down=D["looks"][0]["down"], after=D["looks"][0]["after"]))
 r = lambda q: [round(v) for v in q]
 bridges = [b for b in D["bridges"]] + [b for b in D["joins"]["bridges"] if b["kind"] != "lift"]
-acts = [dict(at="sand_lg_di/筐绞盘", flag="lg_basket", kind="松开刹车", run="basket"), dict(at="sand_lg_an/绞盘", flag="lg_sluice", kind="摇绞盘", run="sluice")]
+acts = [dict(at="sand_lg_an/绞盘", flag="lg_sluice", kind="摇绞盘", run="sluice")]
 book = dict(_comment="tools/lianggou_make.py 生成，别手改。只有新画面读（sand_new.json 的 add）：blocks、views、bridges、actions 拼进大地图，view_patch 改已有的那几间，gou 给 scripts/lianggou.gd，全是沟坐标",
             blocks=[dict(id=k, at=[v[0] + AT[0], v[1] + AT[1]]) for k, v in RECT.items()], views=views, view_patch={"暗渠": {"frame": V["暗渠"]["frame"]}, "集市": {"rect": [5240, -145, 5700, 1745]}}, bridges=bridges, actions=acts, gou=gou)
 (ROOT / "data/maps/sand_lg.json").write_text(json.dumps(book, ensure_ascii=False, indent=1) + "\n")

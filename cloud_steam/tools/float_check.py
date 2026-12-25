@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-import fresh
+import swing, fresh
 
 ROOT = Path(__file__).resolve().parents[1]
 FAR = 12                 # 离路多远以内算摆在这条路上
@@ -166,15 +166,17 @@ def front(G):
             cams.append((min(max(x - 200, b[0]), b[0] + b[2] - 480), min(max(yy - foot, b[1]), b[1] + b[3] - 270)))
     C = np.array(cams); out = []
     for i in json.loads((ROOT / "data/maps/sand_jing.json").read_text())["wide"]:
-        if i.get("look", "new") != "new" or i.get("over", ["", 0])[0] != "最前": continue
+        if i.get("look", "new") != "new" or i.get("over", ["", 0])[0] != "最前" or "with" in i: continue      # with = 叠在别人身上的傍晚暖橙
         f = ROOT / i["pic"][6:]
         if not f.exists(): continue
-        im = Image.open(f).convert("RGBA").crop((0, 0, *i["size"])); lab, n = label(np.array(im)[..., 3] >= 128, np.ones((3, 3)))
+        im = Image.open(f).convert("RGBA"); at = 3 * i["size"][0] if "wind" in i else 0; im = swing.pose(im, i["size"], i["hang"]) if "hang" in i else im.crop((at, 0, at + i["size"][0], i["size"][1])); lab, n = label(np.array(im)[..., 3] >= 128, np.ones((3, 3)))
         for k in range(1, n + 1):
             ys, xs = np.nonzero(lab == k)
             if len(ys) < 200: continue
             sx = i["at"][0] + (C[:, 0] - i.get("ref", 0)) * (1 - i.get("speed", 1)) - C[:, 0]
-            sy = i["at"][1] - C[:, 1]
+            sy = i["at"][1] - C[:, 1]; flat, leave, h = i.get("flat", [0, 0]), i.get("leave", 0), i["size"][1]; sy = np.minimum(sy, 0) if flat[0] else sy; sy = np.maximum(sy, 270 - h) if flat[1] else sy      # 平边贴着屏幕，换层整件挪出去：和 stream.gd 一样
+            if leave:
+                g = lambda a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((C[:, 1] - a) / (b - a), 0, 1)); a = g(*i["fade_y"][:2]) * (1 - g(*i["fade_y"][2:])); sy = sy + (1 - a * a * (3 - 2 * a)) * leave * np.maximum(sy + h if leave < 0 else 270 - sy, 0)
             f0 = i.get("fade_y", [-9999, -9998, 9998, 9999]); live = (C[:, 1] > f0[0] + 6) & (C[:, 1] < f0[3] - 6)      # 换了一条街就淡掉的，淡掉以后不算
             on = live & (sx + xs.max() > 8) & (sx + xs.min() < 472) & (sy + ys.max() < 262) & (sy + ys.min() > 4)
             if on.any(): c = C[int(np.flatnonzero(on)[0])]; out.append((i["layer"] + "/" + f.stem, len(ys), int(i["at"][1] + ys.max()), tuple(int(v) for v in c), int(on.sum())))

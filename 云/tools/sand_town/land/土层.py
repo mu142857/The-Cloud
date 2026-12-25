@@ -2,8 +2,8 @@
 只算明暗（加在 崖石.rocks 的大面上），对比压得低，有一半地方是安静的。坐标是槐树下的本地坐标，整面崖共用一套层，走到哪都接得上。"""
 from 埋物 import *
 def 层表(sd):
-    r = np.random.default_rng(sd); e, k, y = [], [], -120.
-    while y < 640:
+    r = np.random.default_rng(sd); e, k, y = [], [], -160.
+    while y < 860:
         for kind, a, b in (('硬', 5, 11), ('软', 16, 40), ('硬', 3, 5), ('软', 9, 18), ('石' if r.uniform() < .55 else '硬', 8, 11), ('软', 22, 46)): e.append(y); k.append(' 硬软石'.index(kind)); y += r.uniform(a, b)
     return np.array(e), np.array(k), np.array(e[1:] + [y])
 def 层(X, Y, sd=6100, off=0.):
@@ -27,7 +27,8 @@ def 冲沟(X, Y, L):
         s = np.clip((Y - y0) / (y1 - y0), 0, 1); d = X - x - 7 * wave(Y, 83, sd) - 2.6 * wave(Y, 23, sd + 1) - .9 * wave(Y, 7, sd + 2); hw = w * (.35 + .65 * s) * (1 + .25 * bn(X * .2, Y, 9, 13, sd + 3)); k = np.clip(s * 9, 0, 1) * np.clip((1 - s) * 2.6, 0, 1) * (Y > y0)
         v += k * np.where((d > -hw) & (d < hw * .15), -.052, np.where((d >= hw * .15) & (d < hw), .026, 0)) - .018 * k * ((d > -hw * 1.9) & (d <= -hw))
     return v
-沟 = {'上': ((1118, 12, 150, 5, 6201), (1420, 12, 120, 5, 6203), (1688, 12, 170, 7, 6205), (1880, 14, 190, 6, 6207), (2078, 24, 150, 7, 6209), (2196, 40, 200, 6, 6211), (2362, 118, 250, 5, 6213)),
+沟 = {'上': ((1118, 12, 150, 5, 6201), (1420, 12, 90, 5, 6203), (1690, 12, 130, 7, 6205), (1902, 14, 96, 5, 6207), (2128, 34, 150, 6, 6209), (2362, 118, 250, 5, 6213)),
+     '桥': ((7420, 905, 1120, 6, 6241), (7760, 900, 1060, 7, 6243), (8010, 900, 1090, 6, 6245), (11800, 905, 1080, 6, 6247), (12090, 900, 1120, 7, 6249), (12400, 905, 1100, 6, 6251)),
      '下': ((236, 184, 330, 6, 6221), (470, 184, 380, 6, 6223), (838, 184, 300, 7, 6225), (1010, 184, 370, 6, 6227), (1300, 184, 330, 5, 6229), (1548, 186, 330, 6, 6231))}
 def 凹(X, Y, sd=6100):
     """这一点往里凹多少（0 硬层，往上是软层）。影子落在崖面上要跟着它拐。"""
@@ -52,6 +53,10 @@ def 草根(B, m, L_):                                       # 檐缝里钻出来
             a, l = r.uniform(-1.25, 1.25), r.uniform(6, 11)
             for t in np.linspace(0, 1, int(l * 2)): q = c & (np.abs(W.X - x - a * l * t) < .6 + .3 * (t < .4)) & (np.abs(W.Y - y + l * t * (1.15 - .95 * abs(a) * t)) < .6); W.idx(q, .15 + .22 * (i % 3) + .35 * t, GRASS, 0)
         for i in range(2): [崖石_().调(W, c & (W.X == round(x + 3 * i - 1 + 1.6 * math.sin(t * .4 + i))) & (W.Y == y + 1 + t), -.05) for t in range(int(r.uniform(7, 16)))]
+def 碎陶(B, m, L_):                                       # 嵌在土层里的碎陶片：露一个角，上沿亮一线，底下一小道影
+    for x, y, w, h, t, sd in L_:
+        W, c = win(B, m, x - w - 4, y - w - 4, x + w + 4, y + w + 4); X, Y = W.X, W.Y; a, b = (X - x) * math.cos(t) + (Y - y) * math.sin(t), -(X - x) * math.sin(t) + (Y - y) * math.cos(t) + .10 * ((X - x) * math.cos(t)) ** 2 / w * 1.6; q = c & (np.abs(a) < w / 2 - .25 * (b + h / 2) * (a > 0)) & (np.abs(b) < h / 2); 崖石_().调(W, c & (np.roll(np.roll(q, 1, 0), 1, 1) | np.roll(q, 2, 0)) & ~q, -.045); L(W, q, .40 - .05 * (b > h * .1), BRICK_, 0); L(W, q & ~np.roll(q, 1, 0), .49, BRICK_, 0)
+BRICK_ = KG.ramp([(.24, .070, 30), (.36, .095, 36), (.48, .100, 42), (.60, .085, 50), (.72, .066, 60)], 14)
 def 橛子(B, m, L_):                                       # 钉在崖上的木橛子，挂着晒干的草把和一只小筐
     for x, y, 物, sd in L_:
         W, c = win(B, m, x - 14, y - 6, x + 18, y + 30); X, Y = W.X, W.Y; z = np.zeros(X.shape, bool)
@@ -68,6 +73,24 @@ def 檐(x, y, sd=6100):                                    # 离 y 最近的一�
 def 痕(K, o):
     """west、east 都画完以后再盖上去。"""
     X, Y = K.X, K.Y; m = o & (Y > np.round(__import__('铺崖').topb(K.xs + .5))[None] + 8)
-    抹泥(K, m, 1688, 156, 40, 26, 6303); 烟口(K, m, 2050, 98, 40, 6305)
+    烟口(K, m, 2050, 98, 40, 6305)
     桩眼(K, m, ((1050, 40, 2.0), (1062, 84, 2.3), (1067, 118, 1.8))); [凿痕(K, m, *a) for a in ((1642, 128, 60, 22, 11, 6311), (1926, 88, 34, 26, 9, 6313), (2134, 74, 40, 20, 9, 6315), (978, 150, 40, 24, 8, 6317), (1050, 30, 40, 18, 7, 6319))]
-    草根(K, m, ((972, 58, 6, 6321), (1556, 68, 7, 6323), (1868, 60, 6, 6325), (1986, 44, 6, 6327), (2176, 62, 7, 6329))); 橛子(K, m, ((1711, 78, '草把', 6331), (1722, 80, '草把', 6333), (1735, 77, '筐', 6335)))
+    碎陶(K, m, ((1880, 126, 8, 4, -.1, 6343), (2012, 122, 9, 4.4, .2, 6344), (964, 112, 8, 4, .1, 6346))); 草根(K, m, ((972, 58, 6, 6321), (1556, 68, 7, 6323), (1868, 60, 6, 6325), (1986, 44, 6, 6327), (2176, 62, 7, 6329))); 橛子(K, m, ((1711, 78, '草把', 6331), (1722, 80, '草把', 6333), (1735, 77, '筐', 6335)))
+# ---------------------------------------------------------------- 大面的边：一层一层各走各的
+def 细表(sd):
+    """把厚的软层再分成几小层；每小层记着往外伸（正）还是往里缩（负）多少。"""
+    E_, K_, N_ = 层表(sd); r = np.random.default_rng(sd + 50); e, o = [], []
+    for a, k, b in zip(E_, K_, N_):
+        if k == 1: e.append(a); o.append(r.uniform(3, 11)); continue
+        if k == 3: e.append(a); o.append(r.uniform(-3, 5)); continue
+        y = a; first = True
+        while first or b - y >= 5: e.append(y); o.append(-r.uniform(7, 14) if first else -r.uniform(16, 30) if r.uniform() < .16 else r.uniform(-9, 3)); first = False; y += r.uniform(6, 13)      # 剩下不到五格就并进去
+    e = np.array(e); return e, np.r_[e[1:], e[-1] + 10], np.array(o), r.uniform(-7, 7, len(e))
+def 错(X, Y, sd=6100):
+    """每个像素去大面里查哪一点：横着按这一层伸缩多少，竖着取这一层的正中。返回 (伸缩, 摆动, 到层中间差几格)。"""
+    e, n, o, w = 细表(sd); y = Y + .045 * X + 8 * wave(X, 211, sd) + 3.4 * wave(X, 67, sd + 1) + 1.3 * wave(X, 19, sd + 2) + .7 * wave(X, 7, sd + 3); i = np.clip(np.searchsorted(e, y, side='right') - 1, 0, len(e) - 1); h = n[i] - e[i]; u = np.clip((y - e[i]) / h, 0, 1); 圆 = (2 * u - 1) ** 2      # 硬的鼓出来、上下收圆；软的中间掏进去
+    return o[i] - np.where(o[i] > 0, 5. * 圆, -4. * 圆) - np.where(o[i] > 0, 0, 3.), w[i] + 2.2 * wave(Y + 3 * o[i], 9, sd + 21) + 1.1 * wave(Y, 4, sd + 22), ((e[i] + n[i]) / 2 - y) * .62
+def 面内(X, Y, C, P, xc):
+    """P 是凿成折线的多边形；C 是 错() 的结果。"""
+    z = [c for p, q in zip(P, P[1:] + P[:1]) for c in 崖石_().chip(p, q)[:-1]]; a = np.array(z); x0, y0 = np.floor(a.min(0)).astype(int) - 2; x1, y1 = np.ceil(a.max(0)).astype(int) + 3; im = Image.new('L', (x1 - x0, y1 - y0)); __import__('PIL.ImageDraw', fromlist=['x']).Draw(im).polygon([(p - x0, q - y0) for p, q in z], fill=255); M = np.array(im) > 0
+    o, w, d = C; u = np.round(X - np.sign(X - xc) * o * np.clip(np.abs(X - xc) / 26, 0, 1) - w - x0).astype(int); v = np.round(Y + d - y0).astype(int); ok = (u >= 0) & (u < M.shape[1]) & (v >= 0) & (v < M.shape[0]); return ok & M[np.clip(v, 0, M.shape[0] - 1), np.clip(u, 0, M.shape[1] - 1)]

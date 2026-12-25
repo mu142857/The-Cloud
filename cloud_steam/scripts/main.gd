@@ -290,7 +290,8 @@ func _wear(n: String) -> void:
 	if n == look_name: return
 	look_name = n
 	var new_octo := n == "octo" and "--newocto" in OS.get_cmdline_user_args()      # 章鱼贴地的新画法还没做完，默认不用，见 PROJECT.md
-	player.set_look((load("res://scripts/look_octo_new.gd") if new_octo else LOOKS[n]).new())
+	var old_octo := n == "octo" and "--old-octo" in OS.get_cmdline_user_args()      # 主角换成穿大衣的那版了，这个开关换回老章鱼
+	player.set_look((load("res://scripts/look_octo_new.gd") if new_octo else LOOKS[n] if old_octo or n != "octo" or not newlook else load("res://scripts/look_hero.gd")).new())
 	if n == "octo":
 		player.look.seen_fn = func() -> bool: return patrols.any(func(p): return p.in_sight(player.position))
 		player.look.watcher_fn = func() -> float:

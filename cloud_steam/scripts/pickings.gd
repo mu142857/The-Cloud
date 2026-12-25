@@ -15,6 +15,8 @@ const DATA := "res://data/pickings.json"
 const JAR := "res://art/newlook/areas/sand_ganji/props/瓦罐堆_小.png"
 const SET_DOWN := "res://art/newlook/areas/sand_ji_s2/props/顶罐子的罐.png"
 const CLOTH := preload("res://scripts/pickings_cloth.gdshader")
+const PILE := "res://art/newlook/areas/sand_ji_s2/props/布叠_%s.png"
+const PILE_X := -50.0            # 布叠左边离他脚底多远
 const FONT := preload("res://fonts/PixelFont_ui.ttf")
 const WALK := 16.0
 
@@ -127,7 +129,9 @@ func _man(o: String, m: Dictionary, dt: float) -> void:
 		m.fx = Node2D.new()
 		m.fx.draw.connect(_draw_fx.bind(o))
 		m.node.add_child(m.fx)
-		if all[o].has("shadow"): _hang_cloth(m, all[o].who)
+		if all[o].has("shadow"):
+			_hang_cloth(m, all[o].who)
+			_lay_pile(m)
 	var b := _book(o)
 	var goods := int(b.goods)
 	var her := 1 if main.player.position.x >= m.node.position.x else -1
@@ -302,7 +306,7 @@ func _mist(fx: Node2D, t: float, sec: float, f: int) -> void:
 		var y := -27.0 + out * spread * 22.0 + 13.0 * u * u
 		fx.draw_rect(Rect2(Vector2(roundf(x * f), roundf(y)), Vector2(2, 1) if i % 5 == 0 else Vector2.ONE), Color(0.99, 0.94, 0.86, 0.85 * minf((1.0 - u) * 2.5, 1.0)))
 
-## 她的影子映在布上：同一张图再盖一层，只染布那几格
+## 她的影子映在布上：他那张图再盖一层，只染布那几格，形状是她这一格的轮廓
 func _hang_cloth(m: Dictionary, who: String) -> void:
 	var s := Sprite2D.new()
 	s.texture = load("res://art/patrol/%s/%s.png" % [who, who])
@@ -316,6 +320,7 @@ func _hang_cloth(m: Dictionary, who: String) -> void:
 
 func _process(dt: float) -> void:
 	var m: Dictionary = men.cloth_seller
+	_pile(m)
 	if m.cloth == null or not is_instance_valid(m.cloth): return
 	var n: Node2D = m.node
 	var dx: float = (main.player.position.x - n.position.x) * n.facing
@@ -327,11 +332,48 @@ func _process(dt: float) -> void:
 	m.cloth.region_rect = spr.region_rect
 	m.cloth.flip_h = spr.flip_h
 	m.cloth.position = spr.position + n.look.position
-	var foot: float = -spr.position.x                          # 图里他脚底在第几列
 	var mat: ShaderMaterial = m.cloth.material
+	var held: String = n.look._anim
 	mat.set_shader_parameter("face", float(n.facing))
-	mat.set_shader_parameter("foot", Vector2(foot, -spr.position.y))
-	mat.set_shader_parameter("head", Vector2(clampf(dx - 24.0, 14.0, 34.0), -31.0 + 22.0 * float(m.low)))
+	mat.set_shader_parameter("foot", -spr.position)
+	mat.set_shader_parameter("back", 6.0 if held == "shake" else -20.0)      # 举着的布一直垂到他背后
+	mat.set_shader_parameter("hem", -20.0 if held == "peek" else -17.0)
+	var her: Sprite2D = _her()
+	if her == null or her.texture == null or not her.is_visible_in_tree():
+		m.cloth.visible = false
+		return
+	var cell: Rect2 = her.region_rect if her.region_enabled else Rect2(Vector2.ZERO, her.texture.get_size())
+	var corner: Vector2 = her.global_position - main.player.global_position + her.offset - (cell.size / 2.0 if her.centered else Vector2.ZERO)
+	var ahead: float = clampf(dx - 24.0, 14.0, 34.0) if held == "shake" else clampf(dx - 34.0, -2.0, 18.0)
+	mat.set_shader_parameter("her", her.texture)
+	mat.set_shader_parameter("cell", Vector4(cell.position.x, cell.position.y, cell.size.x, cell.size.y))
+	mat.set_shader_parameter("flip", 1.0 if her.flip_h else 0.0)
+	mat.set_shader_parameter("corner", corner.round())
+	mat.set_shader_parameter("her_at", Vector2(ahead * n.facing, -18.0 + 18.0 * float(m.low)).round())      # 蹲下就落到布底下去了
+
+## 她这会儿的那张图。老章鱼、穿大衣的都叫 _spr（穿大衣的贴的是一张小画布，帽子大衣触手全在里头）
+func _her() -> Sprite2D:
+	return main.player.look.get("_spr") as Sprite2D
+
+## 脚边那叠布：手边总留一块，摊上还剩几块就再叠几块。大的那张盖得住小的，换图不跳
+func _pile(m: Dictionary) -> void:
+	var left: int = clampi(int(law.eco.has("cloth_seller").stock.get("cloth", 0)), 0, 2)
+	if not is_instance_valid(m.get("pile")) or int(m.get("left", -1)) == left: return
+	m["left"] = left
+	var t: Texture2D = load(PILE % ["一块", "两块", "三块"][left])
+	var s: Sprite2D = m.pile
+	s.texture = t
+	s.position = Vector2(PILE_X, float(m.node.ground_fn.call(m.node.position.x + PILE_X + 12.0)) - m.node.position.y + 1.0 - t.get_height()).round()
+
+func _lay_pile(m: Dictionary) -> void:
+	m["left"] = -1
+	if not ["一块", "两块", "三块"].all(func(k: String) -> bool: return ResourceLoader.exists(PILE % k)): return
+	var s: Sprite2D = Sprite2D.new()
+	s.centered = false
+	s.show_behind_parent = true
+	m.node.add_child(s)
+	m.node.move_child(s, 0)                                    # 压在他和小凳后头
+	m["pile"] = s
 
 func _draw_say() -> void:
 	if _say.is_empty() or _say.t < 0.0 or main.busy: return

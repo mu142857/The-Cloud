@@ -10,11 +10,18 @@ def put_rock(K, m, x, y, w, h, sd, l=.40, k=1.35, tilt=0., flip=1, lobes=3, cast
     q = np.zeros(K.X.shape, bool); i0 = t.x0 - K.x0; j0 = t.y0 - K.y0; W, _ = win(t, full, x - max(w, h) * .80 - 16, y - max(w, h) * .80 - 16, x + max(w, h) * .80 + 16, y + max(w, h) * .80 + 16); a0, b0 = int(W.x0 - K.x0), int(W.y0 - K.y0); q[b0:b0 + r.shape[0], a0:a0 + r.shape[1]] = r; s = np.zeros_like(q)
     for n in range(2, int(h * cast), 2): s |= np.roll(np.roll(q, n, 1), n // 2, 0)
     dim(K, s & ~q & m, .075); q &= m; K.a[q] = 0; sub = K.a[b0:b0 + r.shape[0], a0:a0 + r.shape[1]]; k = q[b0:b0 + r.shape[0], a0:a0 + r.shape[1]]; sub[k] = W.a[k]; return q
+def 洞沿(W, m, o, x, yb, w, h, sd):
+    """崖上凿出来的洞，外头先刨掉一圈：上头和左边是背光的斜面，右边迎光；刨得不齐，一镐一镐的。窗台底下常年进出、泼水，磨出一道发亮的浅槽。"""
+    X, Y = W.X, W.Y; T = max(2, int(round(w * .09))); g = o.copy(); f = o.copy()
+    for n in range(1, T + 2):
+        s = np.roll(g, 1, 1) | np.roll(g, -1, 1) | np.roll(g, -1, 0); g = g | s & ((n <= T - 1) | (bn(X, Y, 6, 5, sd + 41) > .05)) & (Y < yb)
+    e = g & ~f & m; rt = np.roll(f, T, 1) | np.roll(f, T + 1, 1) | np.roll(f, 1, 1); up = np.roll(f, -T, 0) | np.roll(f, -1, 0) | np.roll(f, -T - 1, 0); k = np.where(rt & ~up, .040, np.where(up, -.030, -.012)) + .016 * (np.mod(np.floor((Y + .6 * X) / 3.), 3) < 1); 崖石.调(W, e, k); o2 = m & ~g; 崖石.调(W, o2 & np.roll(g, -1, 0), .045); 崖石.调(W, o2 & np.roll(g, -1, 1), .030)
+    v = (Y - yb - 3) / 16.; u = (X - x - w * .06 - 1.5 * wave(Y, 13, sd + 42)) / (w * .26 * (1 - .45 * np.clip(v, 0, 1))); q = m & ~o & (v > 0) & (v < 1) & (np.abs(u) < 1); 崖石.调(W, q, np.where(np.abs(u) < .55, .030, .014) * (1 - np.clip(v, 0, 1) ** 2))
 def cave(K, m, x, yb, w, h, sd, kind='窗', jars=(), soot=0, 样='拱'):
     """崖上挖的洞：边磨圆了，有一圈厚度。顶和左边背光，右边和窗台接着一点光。"""
     W, m = win(K, m, x - w, yb - h - 34, x + w, yb + 26); X, Y = W.X, W.Y; u = (X - x + 1.0 * wave(Y, 17, sd)) / (w / 2); v = (yb - Y) / h; R = (np.abs(u) ** 2.6 + np.clip((v - .42) / .58, 0, 9) ** 2.2 if 样 != '方' else np.maximum(np.abs(u + .10 * (v - .5)), v + .06 * u) ** 6) + .10 * bn(X, Y, 9, 7, sd + 1); o = m & (R < 1) & (Y < yb + .8 * wave(X, 11, sd + 2)); T = max(2, w * .085)
     if soot: q = m & ~o & (Y < yb - h * .7) & (np.abs(X - x - 3 * wave(Y, 23, sd + 3)) < w * .36 * (1 + .25 * bn(X, Y, 13, 7, sd + 4))) & (Y > yb - h - soot + 9 * bn(X, 0 * Y, 9, 9, sd + 5)); dim(W, q, .045)
-    L(W, o, .30, EARTH, 0); inn = o & np.roll(o, int(T), 1) & np.roll(o, int(T) + 1, 0) & np.roll(o, -int(T), 1); L(W, o & ~inn & (X > x) & (v < .75), .43, EARTH, 0); L(W, o & ~inn & (X <= x), .285, EARTH, 0); L(W, o & ~inn & (v >= .75), .255, EARTH, 0)
+    洞沿(W, m, o, x, yb, w, h, sd); L(W, o, .30, EARTH, 0); inn = o & np.roll(o, int(T), 1) & np.roll(o, int(T) + 1, 0) & np.roll(o, -int(T), 1); L(W, o & ~inn & (X > x) & (v < .75), .43, EARTH, 0); L(W, o & ~inn & (X <= x), .285, EARTH, 0); L(W, o & ~inn & (v >= .75), .255, EARTH, 0)
     q = .232 + .022 * (u > .1) * (v < .55) - .022 * (v > .62) + .012 * (bn(X, Y, 13, 7, sd + 6) > .25); L(W, inn, np.maximum(q, .205), EARTH, 1)
     if kind == '门':                                      # 里头还有一间：再暗一层的门洞
         z = inn & (np.abs(X - x - w * .12) < w * .15) & (v < .58) & (v > .02); L(W, z, .205, EARTH, 0); L(W, inn & (np.abs(X - x - w * .12 - w * .15) < 1) & (v < .58), .275, EARTH, 0); L(W, inn & (Y > yb - 2), .33, EARTH, 0)

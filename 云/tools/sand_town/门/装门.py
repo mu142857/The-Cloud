@@ -53,11 +53,16 @@ def 收():
         if '/houses/' in p: w=墙[p.rsplit('/',1)[0]]; m=im[...,3]>0; w[yy:yy+im.shape[0],x:x+im.shape[1]][m]=im[m]
         else: 地.setdefault(p,[]).append((im,x,yy))
     地.setdefault('sand_zhenxi/cliff.png',[]).append((读(OUT/'沟里洞口/洞里.png'),1634,498))
-    P=json.loads((OUT/'井口/位置.json').read_text())                                        # 井口窖口：main 贴整张；lower 盖在上面，只换它本来有东西的地方；菜窖口下半截在 sand_ji_x5
+    P=json.loads((OUT/'井口/位置.json').read_text())                                        # 井口窖口和老窑井身：名字.png 贴 main / cliff，名字_前.png 贴 lower；菜窖口下半截在 sand_ji_x5
     for n,q in P.items():
-        im=读(OUT/f'井口/{n}.png'); x,yy=q['at']; p=q['图']; H=712 if n=='菜窖口' else 9999
-        地.setdefault(p,[]).append((im[:H-yy],x,yy)); 地.setdefault(p.replace('main','lower'),[]).append((im[:H-yy],x,yy,True))
-        if yy+im.shape[0]>H: 地.setdefault('sand_ji_x5/main.png',[]).append((im[H-yy:],x,0))
+        x,yy=q['at']; H=712 if n=='菜窖口' else 9999
+        梯=读(ART_/q['图'].replace('main','lower').replace('cliff','lower'))[min(yy+44,700 if H==712 else 9999),x+22:x+39,3].any()      # sand-touch 把梯子抠走以后 lower 里就没有了：改贴没有梯子的后壁，lower 不碰
+        后=OUT/f'井口/{n}_后壁.png'
+        if n=='老窑': 梯=not (ART_.parent/'踩上去会动/陶瓦镇/件.json').exists()      # 老窑的梯子画在 cliff 里，看不出抠没抠：陶瓦镇那套会动的装了才贴没有梯子的
+        for f,g in ((n if 梯 or not 后.exists() else n+'_后壁',q['图']),(n+'_前',q['图'].replace('main','lower'))):
+            if not (OUT/f'井口/{f}.png').exists() or f.endswith('_前') and not 梯: continue
+            im=读(OUT/f'井口/{f}.png'); 地.setdefault(g,[]).append((im[:H-yy],x,yy))
+            if yy+im.shape[0]>H: 地.setdefault(g.replace('_s5','_x5'),[]).append((im[H-yy:],x,0))
     for p,w in 墙.items(): Image.fromarray(w).save(O/'前墙'/(p.replace('/houses/','_')+'.png'))
     print('门扇',len(格),'大图',W.shape[1::-1],'前墙',len(墙),'房子',len(J['houses'])); return J,墙,地
 def 装(墙,地):
@@ -66,11 +71,14 @@ def 装(墙,地):
     for p in 墙: shutil.copy(O/'前墙'/(p.replace('/houses/','_')+'.png'),ART_/p/'前墙.png')
     for p,L in 地.items():
         w=读(ART_/p)
-        for im,x,y,*只换 in L:
-            m=im[...,3]>0
-            if 只换: m&=w[y:y+im.shape[0],x:x+im.shape[1],3]>0
-            w[y:y+im.shape[0],x:x+im.shape[1]][m]=im[m]
+        for im,x,y in L: m=im[...,3]>0; w[y:y+im.shape[0],x:x+im.shape[1]][m]=im[m]
         Image.fromarray(w).save(ART_/p)
+def 板车():
+    """镇外那辆板车的车辕收起来，让开菜窖口；换过的就不再换"""
+    import shutil; from 井口画 import 收车辕
+    shutil.copy(OUT/'井口/板车.png',R/'cloud_steam/art/jing/新/集/板车.png')
+    p=R/'云/art/sand_town/踩上去会动/集市/抠好的/板车.png'
+    if p.exists(): print('sand-touch 抠过的那张板车也要换：用 井口画.收车辕()，见 井口/板车_抠好的.png')
 if __name__=='__main__':
     J,墙,地=收()
-    if '装' in sys.argv[1:]: 装(墙,地); print('拷进去了，记得 --import')
+    if '装' in sys.argv[1:]: 装(墙,地); 板车(); print('拷进去了，记得 --import')

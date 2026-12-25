@@ -109,19 +109,22 @@ func build(area_id: String, owner_main: Node) -> void:
 		add_child(touches[-1])
 		touches[-1].build(self, path)
 
-## 踩上去会动的，按画在哪一层分成几个节点：cliff 崖和桥中间，main 桥那一层，front 棚架那一层
+## 踩上去会动的，按画在哪一层分成几个节点：cliff 崖和桥中间，upper、lower 就在那两层上面，main 桥那一层，front 棚架那一层。
+## 「front@sand_huaishu/yan」= 靠在这栋房子墙上的，进了这屋跟着前墙一起淡掉
 func _build_hang(region: String) -> void:
 	if not FileAccess.file_exists(HANGING + region + "/件.json"): return
 	var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HANGING + region + "/件.json"))
 	for l: String in spec.layers:
 		var h := HANG.new()
 		h.name = "踩上去会动_%s_%s" % [region, l]
-		h.z_index = {"cliff": int(stream.z_of.cliff) + 1, "main": int(stream.z_of.main), "front": int(stream.z_of.main) + 5}[l]
+		var at := l.get_slice("@", 0)
+		h.z_index = {"cliff": int(stream.z_of.cliff) + 1, "upper": int(stream.z_of.upper), "lower": int(stream.z_of.lower), "main": int(stream.z_of.main), "front": int(stream.z_of.main) + 5}[at]
 		h.set_meta("speed", Vector2.ONE)       # air.gd 看见这个就给地面那份光
 		h.set_meta("inside", false)
 		add_child(h)
 		h.build(self, HANGING + region, v(book.home_at) - v(spec.corner), l)
 		hangs.append(h)
+		if l.contains("@"): town.fade_with(l.get_slice("@", 1), h)
 
 ## 大地图里整颗星球共用一套的远景：不跟着世界一起动、又不是前景的层
 func is_backdrop(spec: Dictionary) -> bool:
@@ -148,7 +151,10 @@ func _build_layers() -> void:
 				add_child(backdrop)
 				z = backdrop.build(self, _scenery.far_new if main.newlook and _scenery.has("far_new") else _scenery.far, z)
 				stream.back = backdrop
-				for r in book.rooms: if r.name != "" and r.back > 0.0 and r.home != book.home_at: backdrop.boxes.append(r.frame)
+				for r in book.rooms:
+					if r.name == "" or r.back <= 0.0 or r.home == book.home_at: continue
+					backdrop.boxes.append(r.frame)
+					backdrop.homes.append(r.home)
 				for n in _scenery.slots:      # 后二、后一：在背景和崖之间
 					stream.z_of[n] = z
 					z += 10

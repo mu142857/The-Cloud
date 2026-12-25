@@ -10,6 +10,7 @@ tools/gt_headless.sh 100 日志 --import、python3 -B tools/ground_make.py。
 import json, sys
 import fresh
 import jishi_art as ji
+import moved
 import locks_make
 from pathlib import Path
 from PIL import Image
@@ -21,6 +22,7 @@ BLOCKS = {"sand_huaishu": "槐树下", **{b: f"陶瓦镇/{b}" for b in ("sand_zh
 HOUSE = ROOT / "../云/art/sand_town/沙漠房子/成品"
 PARTS = ("屋身", "补瓦", "室内", "漏光", "前墙", "前景")        # 和 scripts/town.gd 的 PARTS 一样
 LONGER = {"瓦匠家靠墙的长梯": (13, 20)}        # 新屋顶高了，梯子往上接两格：从第 13 行起抄 20 行（横档 10 行一格）插在那儿，sand_new.json 里的 at 跟着抬高 20
+HOLD = {}      # 写法 {("sand_huaishu", "cliff"): "为什么"}。 云/ 里的新图还没过，游戏里先用原来那张。过了就把那一行删掉
 bad, keep, wrote = [], set(), 0
 fresh.SINK.clear()                                       # 这里核对的是摆的位置，不算斜坡上往下沉的那几像素
 thing = lambda n: next((q for q in (HOUSE / f"屋里的东西/{n}.png", SRC / f"小物件/{n}.png") if q.exists()), SRC / f"小物件/{n}.png")
@@ -29,8 +31,12 @@ thing = lambda n: next((q for q in (HOUSE / f"屋里的东西/{n}.png", SRC / f"
 def take(src, blk, name, like=None, change=None):
     """要和旧图一样大（like = 和这个大小一样），只有全透明 / 不透明。change = 拷之前先过一道手（集市的桥和房子）"""
     global wrote
-    old = OLD / blk / (name + ".png")
-    if not src.exists(): return False
+    old, src = OLD / blk / (name + ".png"), moved.moved(src)      # 梯子、踩板归 hang.gd 画的，用拆掉它们的那张
+    p = OUT / blk / (name + ".png")
+    if not src.exists():
+        if "/" in name and p.exists(): keep.add(p)       # 云/ 里没有原稿、直接画进游戏的小物件（赶集路的瓦罐堆）：留着，别当废图删了
+        return False
+    if (blk, name) in HOLD and p.exists(): keep.add(p); print(f"{blk}/{name} 先不换：{HOLD[blk, name]}"); return True
     if not like and not old.exists(): return False
     im = Image.open(src).convert("RGBA")
     like = like or Image.open(old).size

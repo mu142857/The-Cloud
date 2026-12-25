@@ -9,14 +9,14 @@ FOLDERS = {"凉沟": ROOT / "art/newlook/lianggou/踩上去会动", **{n: ROOT /
 _town = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
 
 
-def still(name, x0, y0, w, h, off=()):
-    """这一片里停着的样子，RGBA。坐标是那个文件夹自己的（凉沟就是沟坐标）"""
+def still(name, x0, y0, w, h, off=(), layer="main"):
+    """这一片里停着的样子，RGBA。layer 见 scripts/area.gd 的 _build_hang。坐标是那个文件夹自己的（凉沟就是沟坐标）"""
     import hang_sim as H
-    f = FOLDERS[name]; H.ATLAS = np.array(Image.open(f / "图.png").convert("RGBA")); host = H.Host(); back, main = H.Ops(), H.Ops()
+    f = FOLDERS[name]; was = H.ATLAS; H.ATLAS = np.array(Image.open(f / "图.png").convert("RGBA")); host = H.Host(); back, main = H.Ops(), H.Ops()
     for d in json.loads((f / "件.json").read_text())["things"]:
-        if d["name"] in off or d.get("layer", "main") != "main": continue          # 堵着的两件（吊桥、沟底梯）由 locks_make 画
+        if d["name"] in off or d.get("layer", "main").split("@")[0] != layer: continue          # 堵着的两件（吊桥、沟底梯）由 locks_make 画
         H.MAKE[d["type"]](d, host).paint(back, main)
-    P = H.Paper(x0, y0, w, h); back.play(P); main.play(P)
+    P = H.Paper(x0, y0, w, h); back.play(P); main.play(P); H.ATLAS = was
     return Image.fromarray(np.dstack([P.a, P.ok.astype(np.uint8) * 255]))
 
 

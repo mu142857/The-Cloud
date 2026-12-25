@@ -182,13 +182,20 @@ def deck(B, P, seed, l=.37, over=3):
     """一条木板路：P 是走的线。板子一头一头长短不齐，底下一根梁，梁头几个。"""
     X, Y = B.X, B.Y; x0, x1 = P[0][0] - over, P[-1][0] + over; g = np.round(np.interp(X, [p[0] for p in P], [p[1] for p in P])); d = Y - g; i = (X >= x0) & (X <= x1); r = np.random.default_rng(seed); e = [x0]
     while e[-1] < x1: e.append(e[-1] + r.uniform(9, 26))
-    e = np.array(e); k = np.searchsorted(e, X, 'right'); jt = np.abs(X - e[np.clip(k - 1, 0, len(e) - 1)]) < 1; th = 4 + (cellrand(k, 1, seed) > .62); m = i & (d >= 0) & (d < th) ; L(B, m, np.where(d < 1, .78, np.where(d < 2, .56, l + .05 * (cellrand(k, 2, seed) - .5))) - .10 * (jt & (d >= 1)), WOOD, 0); b = i & (X > x0 + 4) & (X < x1 - 4) & (d >= 4) & (d < 9); timber(B, b & ~m, l - .07, seed + 1)
-    for x in np.arange(x0 + 14, x1 - 8, 1):
-        if float(cellrand(int(x) % 61, seed % 61, 990)) > .986: q = (np.abs(X - x) < 2.6) & (d >= 7) & (d < 12); L(B, q, l - .03, WOOD, 0)
+    e = np.array(e); k = np.searchsorted(e, X, 'right'); jt = np.abs(X - e[np.clip(k - 1, 0, len(e) - 1)]) < 1; new = cellrand(k, 4, seed); th = 4 + (cellrand(k, 1, seed) > .62); m = i & (d >= 0) & (d < th)
+    b = i & (X > x0 + 4) & (X < x1 - 4) & (d >= 4) & (d < 9); timber(B, b & ~m, l - .07, seed + 1); L(B, b & ~m & (d < th + 1.5), l - .13, WOOD, 0); L(B, b & (d >= 8) & (bn(X, 0 * Y, 23, 9, seed + 2) > -.3), l + .03, WOOD, 0)      # 板子压在梁上的影子；梁底接一线河床的反光
+    body = l + .13 * (cellrand(k, 2, seed) - .5) + .07 * (new > .86) - .05 * (new < .12); top = np.where(new < .12, .66, .78) - .05 * (cellrand(k, 5, seed) > .7); v = np.where(d < 1, top, np.where(d < 2, body + .17, body)) - .12 * (jt & (d >= 1)); gray = (new > .5) & (new < .72); L(B, m & ~gray, v, WOOD, 0); L(B, m & gray, v, STONE, 0); nail = m & (d >= 1) & (d < 2) & ((np.abs(X - e[np.clip(k - 1, 0, len(e) - 1)] - 3) < .6)); L(B, nail, l - .10, WOOD, 0)
+    # 一根根横梁的头，从大梁底下露出来：圆的方的都有，朝天的一边亮
+    x = x0 + r.uniform(9, 18)
+    while x < x1 - 7:
+        w = r.uniform(2.2, 3.4); q = (np.abs(X - x) < w) & (d >= 7) & (d < 7 + 2 * w) & ~((np.abs(X - x) > w - 1) & ((d < 8) | (d >= 6 + 2 * w))); t = r.uniform(-.03, .05); L(B, q, l + t - .05 * (X > x + w * .3) + .10 * (d < 8), WOOD, 0); L(B, q & (np.abs(X - x) < 1) & (np.abs(d - 7 - w) < 1), l + t - .08, WOOD, 0); x += r.choice([r.uniform(13, 20), r.uniform(26, 44)])
+    # 大梁是几根接起来的：接口斜着切，缠两道绳
+    x = x0 + r.uniform(50, 90)
+    while x < x1 - 40: q = b & (d >= 5) & (np.abs(X - x - .5 * (d - 6)) < 5); L(B, q, np.where(np.mod(np.floor(X - x - .5 * (d - 6) + 50), 3) < 2, .52, .36) - .05 * (d > 6.5), STONE, 0); x += r.uniform(80, 150)
 def steps(B, P, n, seed, l=.36):
     """木楼梯：一块块踏板，走的线从每级正中过；一根斜梁托着，底下没有踢板，看得穿。"""
     X, Y = B.X, B.Y; a, b = P[0], P[-1]; x0, x1 = min(a[0], b[0]), max(a[0], b[0]); g = np.interp(X, sorted([a[0], b[0]]), [a[1], b[1]] if a[0] < b[0] else [b[1], a[1]]); s = np.broadcast_to(stair(sorted([a, b]), B.xs, n, seed)[None], X.shape); i = (X >= x0) & (X < x1); beam = i & (Y > g + 6) & (Y < g + 15); timber(B, beam, l - .05, seed); e = beam & ~np.roll(beam, 1, 0); L(B, e, l + .02, WOOD, 0)
-    k = np.cumsum(np.pad(np.diff(s[0]), (1, 0)) != 0); d = Y - s; w = i & (d >= 0) & (d < 3 + (cellrand(k, 3, seed) > .7)[None]); L(B, w, np.where(d < 1, .76, l + .06), WOOD, 0)
+    k = np.cumsum(np.pad(np.diff(s[0]), (1, 0)) != 0); d = Y - s; w = i & (d >= 0) & (d < 3 + (cellrand(k, 3, seed) > .7)[None]); cr = cellrand(k, 5, seed)[None]; L(B, w, np.where(d < 1, .76 - .10 * (cr < .25), l + .06 + .10 * (cellrand(k, 6, seed)[None] - .5)), WOOD, 0); L(B, e & (bn(X, Y, 19, 19, seed + 3) > 0), l + .08, WOOD, 0)
     for q in np.unique(k): c = np.nonzero(k == q)[0]; o = i & (d >= 3) & (Y < g + 8) & (np.abs(X - B.xs[c].mean()) < 2.2) & np.isin(X, B.xs[c]); L(B, o, l - .05, WOOD, 0)
 def ladder(B, x, y0, y1, seed, l=.47, w=6):
     X, Y = B.X, B.Y; c = x + .8 * wave(Y, 70, seed); i = (Y >= y0) & (Y < y1); r = np.random.default_rng(seed); y = y0 + 5

@@ -1,0 +1,714 @@
+extends "res://scripts/look.gd"
+## 主角现在的样子：戴礼帽、穿大衣的章鱼，六条触手每一帧自己找落脚的地方。启动参数 --old-octo 换回老章鱼（look_octo.gd）。
+## 怎么动在 hero_body.gd（只算数），这里管三件事：看 player 在干什么 → 叫哪个动作；把算好的数交给着色器画；躲藏变身。
+## 画：一张 184×150 的小画布（SubViewport），里面三四层铺满的方块，各用一个着色器（hero_legs / hero_coat / hero_climb）；
+##   画好的整张交给 _spr，所以太阳光、影子、倒影、飞碟的光这些认 _spr 的地方都不用改。脚底在画布的 (92, 100)。
+## 碰撞、走多快、跳多高、躲多久全照老章鱼，一个数没动。图从 tools/hero_make.py 来。
+## 【12-25 写的，只在 Python 里对过样子，还没在 Godot 里跑过。】
+
+signal hid
+signal shown
+signal failed                       # 被看见，没躲成
+signal touched(at: Vector2, what: String, power: float)      # 触手尖落地，touch.gd 拿去扬灰
+
+const BODY := preload("res://scripts/hero_body.gd")
+const MORPH := preload("res://scripts/hero_morph.gd")
+const MIMIC := preload("res://scripts/octo_mimic.gd")
+const GROUND := preload("res://scripts/ground.gd")
+const SHEET := preload("res://art/hero/hero.png")
+const BALL := preload("res://art/hero/ball.png")
+const TIP := preload("res://art/octo/octo_tip.png")
+const LEGS := preload("res://scripts/hero_legs.gdshader")
+const COAT := preload("res://scripts/hero_coat.gdshader")
+const CLIMB := preload("res://scripts/hero_climb.gdshader")
+const SIZE := Vector2i(184, 150)
+const FOOT := Vector2(92, 100)
+const HALF := 92                    # 往两边看多远的地
+const MS := 0.1
+const CURL := 0.6                   # 缩成一团几秒，这段里被看见就弹回来
+const TURN := 0.5                   # 变样子几秒，已经认不出了
+const AIR_MIN := 0.08
+const FOLD := [45, 34, 50, 38, 31, 42, 48]      # 坐低的时候先叠掉大衣哪几行
+const GRIP := {"held_up": [[-14, -32], [-10, -35], [-7, -38]], "held": [[-5, -38], [-5, -38], [-5, -38], [-5, -38], [-5, -37], [-5, -37], [-5, -37], [-5, -37]],
+	"held_walk": [[-5, -37], [-5, -38], [-5, -38], [-5, -37], [-5, -37], [-5, -38], [-5, -38], [-5, -37]], "held_down": [[-8, -32]]}      # 后领被攥住的那一点，和老章鱼同一个地方
+const EYES := [[Color8(236, 217, 178), Color8(245, 201, 92), Color8(245, 201, 92), null, null, null, null, null, null, Color8(245, 201, 92), Color8(245, 201, 92), null, Color8(236, 217, 178)],
+	[null, Color8(220, 150, 50), Color8(220, 150, 50), null, null, null, null, null, null, Color8(220, 150, 50), Color8(220, 150, 50), null, null]]
+const TIP_SIZE := 12
+
+var seen_fn: Callable
+var watcher_fn: Callable
+var state := FREE
+var last := {}                      # 上一次变成了什么
+var b := BODY.new()
+
+var _vp := SubViewport.new()
+var _under: ColorRect               # 触手（大衣底下的）
+var _coat: ColorRect
+var _over: ColorRect                # 触手（盖在大衣前面的）
+var _front: ColorRect               # 缩起来时的帽子、脸、手
+var _arms: ColorRect                # 爬梯子时的大衣和胳膊
+var _shade := Node2D.new()          # 触手底下压着的一点暗
+var _spr := Sprite2D.new()
+var _tip := Sprite2D.new()
+var _fake := Sprite2D.new()
+var _eyes := Node2D.new()
+var _pts := PackedVector4Array()
+var _warp := PackedFloat32Array()
+var _cut := PackedFloat32Array()
+
+var _tick := -1                     # 这个物理帧算过了没有
+var _on := false                    # 放到地上过没有
+var _was := Vector2.INF             # 上一帧脚底
+var _seen_at := Vector2.INF         # 上回量地面时在哪
+var _seen_by := ""
+var _pose := ["", 0]                # 被带着走的时候别人叫放的姿势
+var _low := 0.0
+var _door := ""
+var _door_low := 0.0
+var _door_wide := 1.0
+var _anim := 0.0
+var _air_t := 0.0
+var _vy := 0.0
+var _ck := 0.0                      # 坐在筐里、盆里缩了几成
+var _top := 0.0                     # 正爬的梯子头在哪
+var _ladder_x := INF
+var _warps := false
+
+var _t := 0.0                       # 躲：这一段放了多久
+var _back := 0.0                    # 没躲成：缩到几成弹回来的
+var _curl_at := Vector2.ZERO
+var _curled := false
+var _job := -1
+var _job_out := {}
+var _frames: Array = []
+var _rest: Array = []
+var _dark := Color.BLACK
+var _eye_at := Vector2i(-1, -1)
+var _eye_two := false
+var _eye_open := 0
+var _eye_d := 0
+var _look := 0
+var _act_t := 0.0
+var _tip_side := 1
+var _tip_edge := 0
+var _pad := 0
+var _drops := PackedInt32Array()
+var _shades: Array[Vector3] = []    # 暗的一段：左、上、多长
+
+func _init() -> void:
+	_pts.resize(6 * BODY.P)
+	_warp.resize(SIZE.x)
+	_cut.resize(SIZE.x)
+	_drops.resize(MIMIC.CW)
+
+func _ready() -> void:
+	_vp.size = SIZE
+	_vp.transparent_bg = true
+	_vp.disable_3d = true
+	_vp.gui_disable_input = true
+	_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_vp)
+	_under = _layer(LEGS)
+	_coat = _layer(COAT)
+	_arms = _layer(CLIMB)
+	_over = _layer(LEGS)
+	_front = _layer(COAT)
+	for c in [_over, _front, _arms]: c.hide()
+	_shade.name = "脚下"
+	_shade.draw.connect(_draw_shade)
+	add_child(_shade)
+	for s: Sprite2D in [_tip, _spr, _fake]:
+		s.centered = false
+		add_child(s)
+	_spr.texture = _vp.get_texture()
+	_spr.position = -FOOT
+	_tip.region_enabled = true
+	_tip.hide()
+	_fake.hide()
+	_eyes.draw.connect(_draw_eyes)
+	add_child(_eyes)
+
+func _layer(s: Shader) -> ColorRect:
+	var c := ColorRect.new()
+	c.size = SIZE
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = s
+	if s != LEGS: m.set_shader_parameter("sheet", SHEET)
+	c.material = m
+	_vp.add_child(c)
+	return c
+
+func _exit_tree() -> void:
+	_finish_job()
+
+func body_size() -> Vector2:
+	return Vector2(10, 40)
+
+func tall() -> float:
+	return 62.0
+
+func jump_delay() -> float:
+	return MS
+
+# ---------------------------------------------------------------- 每个物理帧
+func tick(dt: float) -> void:
+	var f := Engine.get_physics_frames()
+	if _tick == f or player == null or player.area == null: return
+	_tick = f
+	_t += dt
+	var at: Vector2 = player.feet() - Vector2(0, 1)      # 最后一行空的
+	if not _on or absf(at.x - _was.x) > 40.0 or absf(at.y - _was.y) > 40.0: _jumped(at)
+	if state == FREE: _free(dt, at)
+	elif state == HIDDEN: _hidden(dt)
+	else: _play_seq(at)
+	_was = at
+	_pose = ["", 0]
+	_show()
+
+## 被拎着、坐在筐里和船上的时候 player 不叫 tick，自己跑
+func _physics_process(dt: float) -> void:
+	tick(dt)
+
+func _jumped(at: Vector2) -> void:
+	if _on and absf(at.y - _was.y) < 6.0 and absf(at.x - _was.x) > 400.0:      # 绕了一整圈
+		b.shift(at - _was)
+		_curl_at += at - _was
+		_feel(at, true)
+		return
+	_on = true
+	if state != FREE: return
+	b.facing = player.facing
+	_feel(at, true)
+	b.put(at)
+
+## 脚下的地面。走出六格、换了一条路才重新量
+func _feel(at: Vector2, now := false) -> void:
+	var by := "%s%d" % [player.state, player.stood if player.stood >= 0 else player.on_path]
+	if not now and by == _seen_by and absf(at.x - _seen_at.x) < 6.0 and absf(at.y - _seen_at.y) < 6.0: return
+	_seen_by = by
+	_seen_at = at
+	b.ground_x = roundi(at.x) - HALF
+	if player.state == "ground":
+		b.ground = GROUND.line(player.area, at + Vector2(0, 1), player.stood if player.stood >= 0 else player.on_path, HALF)
+		return
+	b.ground.resize(HALF * 2 + 1)
+	b.ground.fill(INF)
+	for i in range(HALF - 52, HALF + 52, 2):
+		var best := INF
+		for y in player.area.floors_at(b.ground_x + i): if y >= at.y - 6.0 and y < best: best = y
+		best = roundf(best) if best < at.y + 90.0 else INF
+		b.ground[i] = best
+		b.ground[i + 1] = best
+
+## 筐底、船底、升降台：脚下就一小块平的
+func _flat(at: Vector2, half: int) -> void:
+	_seen_at = Vector2.INF
+	b.ground_x = roundi(at.x) - HALF
+	b.ground.resize(HALF * 2 + 1)
+	b.ground.fill(INF)
+	for i in range(HALF - half, HALF + half + 1): b.ground[i] = roundf(at.y) + 1.0
+
+func _free(dt: float, at: Vector2) -> void:
+	b.facing = player.facing
+	b.grab = Vector2.INF
+	b.narrow = _door_wide
+	b.low = _door_low
+	if player.carried:
+		_carried(dt, at)
+		return
+	if b.mode == "curl": b.curl_end()
+	_ck = 0.0
+	var m: String = player.motion()
+	if player.state == "climb":
+		if player.ladder.get("kind", "") == "lift":
+			b.shift(Vector2(0, at.y - _was.y) if _was != Vector2.INF else Vector2.ZERO)
+			_flat(at, 24)
+			b.walk(dt, at, 0.0, 0, false)
+			return
+		_rungs()
+		b.climb(dt, at)
+		return
+	_feel(at)
+	if b.mode == "climb":
+		_ladder_x = INF
+		b.let_go(at.y <= _top + 3.0)
+	if m in ["jump", "fall"]:
+		_air_t += dt
+		if m == "jump" or _air_t >= AIR_MIN or b.mode == "air":
+			_vy = player.velocity.y
+			b.fly(dt, at, _vy)
+			return
+	else: _air_t = 0.0
+	if b.mode == "air":
+		b.pos = at
+		b.land(maxf(_vy, 0.0))
+		var hard := clampf(_vy / 420.0, 0.0, 1.0)
+		for l in b.legs: if l.i % 2 == 0: touched.emit(l.goal if l.st != BODY.GRIP else l.tip, "land", hard)
+	if m == "crouch":
+		b.crouch(dt, at, player.velocity.x, player.duck and player.frozen)
+	else:
+		if _door == "touch": b.grab = at + Vector2(player.facing * 15.0, -27.0)
+		b.walk(dt, at, player.velocity.x, player.axis() if player.axis() != 0 else player.auto, player.held("run"))
+	for p in b.landed: touched.emit(p + Vector2(0, 1), "step" if m != "stop" else "slide", clampf(absf(player.velocity.x) / 225.0, 0.0, 1.0))
+
+## 被别人带着走：carry_fn 里叫了哪个姿势就演哪个；什么都没叫的是被飞碟吸着
+func _carried(dt: float, at: Vector2) -> void:
+	var v := (at - _was) / dt if absf(at.x - _was.x) < 40.0 and absf(at.y - _was.y) < 40.0 else Vector2.ZERO
+	var how: String = _pose[0]
+	if how != "curl" and b.mode == "curl":
+		b.curl_end()
+		_ck = 0.0
+	if how == "":                                            # 吊在光里：触手一把拖着，往下垂
+		_feel(at)
+		b.narrow = 0.6
+		b.fly(dt, at, clampf(v.y * 0.5, -60.0, 20.0))
+		return
+	if GRIP.has(how):                                        # 被警察提着后领拖着走：蔫着
+		_feel(at)
+		b.narrow = 0.8
+		b.low = 3.0
+		if b.mode != "ground": b.land(0.0)
+		b.walk(dt, at, v.x, 0, false)
+		return
+	if how in ["jump_rise", "jump_fall"]:
+		_feel(at)
+		b.fly(dt, at, v.y)
+		_vy = v.y
+		return
+	b.shift(at - _was if v != Vector2.ZERO else Vector2.ZERO)      # 筐动她不动：触手跟着筐走
+	_flat(at, 15)
+	b.narrow = 0.55
+	if b.mode in ["air", "climb"]:
+		b.pos = at
+		b.land(maxf(_vy, 0.0) if b.mode == "air" else 0.0)
+	if how == "curl":
+		if b.mode != "curl": b.curl_begin()
+		_ck = move_toward(_ck, clampf(_low, 0.0, 0.7), dt / 0.45)      # 眼睛一直睁着往外看，不缩到底
+		b.curl(_ck)
+	elif how == "jump_crouch": b.crouch(dt, at, 0.0, true)
+	else: b.walk(dt, at, 0.0, 0, false)
+
+# ---------------------------------------------------------------- 梯子每一档在哪
+func _rungs() -> void:
+	var l: Dictionary = player.ladder
+	var x: float = player.area.ladder_x(l, clampf(player.position.y, l.top.y, l.bottom.y))
+	_top = l.top.y
+	b.lx = x
+	if _ladder_x == l.top.x and b.rungs.size() > 0:
+		return
+	_ladder_x = l.top.x
+	b.rungs = PackedFloat32Array()
+	b.half = 5.2
+	var all: Array = player.area.hangs.duplicate()
+	if player.area.gou and player.area.gou.get("hang"): all.append(player.area.gou.hang)
+	for h in all:                                            # 会晃的梯子写着每一档在哪
+		if not is_instance_valid(h): continue
+		for t in h.things:
+			if not t.d.has("rungs") or not t.has_ladder(player.feet() - h.where): continue
+			var wide := 0.0
+			for g: Dictionary in t.d.rungs:
+				b.rungs.append(float(g.y) + h.where.y)
+				wide += float(g.cell[2]) / t.d.rungs.size()
+			b.half = clampf(wide / 2.0 - 2.0, 4.0, 9.0)
+			return
+	var n := maxi(roundi((l.bottom.y - l.top.y) / 8.5), 2)      # 画死在墙上的：匀着分
+	for i in n: b.rungs.append(roundf(l.top.y + (i + 0.5) * (l.bottom.y - l.top.y) / n))
+
+# ---------------------------------------------------------------- 别人叫的姿势
+func _play(anim: String, i: int) -> void:
+	_pose = [anim, i]
+	_low = 0.62
+
+## 坐吊篮：low 缩了几成，lift_y 脚离筐底多高
+func in_basket(low: float, lift_y: float) -> void:
+	_pose = ["jump_fall" if lift_y > 2.0 else "curl" if low > 0.02 else "idle", 0]
+	_low = low * 0.65
+
+func held(anim: String, i: int) -> Vector2:
+	_pose = [anim, i]
+	return held_at(anim, i)
+
+func held_at(anim: String, i: int) -> Vector2:
+	var g: Array = GRIP[anim]
+	return Vector2(float(g[posmod(i, g.size())][0]), float(g[posmod(i, g.size())][1]))
+
+func let_go() -> void:
+	if state != FREE: return
+	b.land(200.0)
+
+## 进出门：touch 近处那条搭着门沿 / fold 收拢了从洞里过 / out 挤出来 / "" 完了
+func door_pose(pose: String, _k: float, i := 0, wide := 64.0) -> bool:
+	_door = pose
+	_door_low = [0.0, 1.6, 3.2, 5.0][clampi(i, 0, 3)] if pose == "fold" else 0.0
+	_door_wide = clampf(wide / 60.0, 0.35, 1.0) if pose == "fold" else 1.0
+	return true
+
+# ---------------------------------------------------------------- 交给着色器
+func _put(c: ColorRect, d: Dictionary) -> void:
+	for k: String in d: c.material.set_shader_parameter(k, d[k])
+
+## 这个节点这一帧在哪。上下由 player 刚写好；左右不算：那是门、棚子后来加的，桥往下沉也是后来加的，画要跟着它们一起挪
+func _me() -> Vector2:
+	return player.position + Vector2(0, position.y)
+
+func _show() -> void:
+	_spr.position = Vector2(b.px, b.py) - FOOT - _me()
+	var draw := _spr.visible
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if draw else SubViewport.UPDATE_DISABLED
+	_shade.visible = draw
+	if not draw: return
+	var climb := b.mode == "climb"
+	var curl := b.mode == "curl"
+	var f := b.facing
+	var left := int(f < 0)
+	var x := 51.0 if f < 0 else 54.0
+	# 触手
+	var info := PackedVector4Array()
+	var boxes := PackedVector4Array()
+	for l in b.legs:
+		var thin := (2.1 if l.i == 4 else 1.6) if climb else 1.0
+		var long: float = b.tube(l, _pts, thin)
+		var where := 0.0
+		if climb: where = 1.0
+		elif curl: where = 1.0 if b.curl_e < 0.1 else 3.0 if l.far else 2.0
+		elif l.i == 5 and b.grab != Vector2.INF: where = 4.0
+		info.append(Vector4(float(l.far), long, where, 1.0))
+		var a := Vector2(INF, INF)
+		var z := Vector2(-INF, -INF)
+		for j in BODY.P:
+			var p := _pts[l.i * BODY.P + j]
+			a = a.min(Vector2(p.x, p.y) - Vector2(p.z, p.z))
+			z = z.max(Vector2(p.x, p.y) + Vector2(p.z, p.z))
+		boxes.append(Vector4(floorf(a.x), floorf(a.y), ceilf(z.x), ceilf(z.y)))
+	var hem := b.hem()
+	if curl: hem = FOOT.y + roundf(b.curl_gy * b.curl_e) + roundf(lerpf(-13.0, -1.0, b.curl_e))
+	_bend_warp(curl)
+	var cut: bool = not climb and not curl and not (b.over and b.legs.any(func(l: BODY.Leg) -> bool: return l.st != BODY.GRIP))
+	for i in SIZE.x:
+		var g := b.floor_at(b.px - FOOT.x + i)
+		_cut[i] = g - b.py + FOOT.y if g != INF else 999.0
+	var both := {"pts": _pts, "leg": info, "box": boxes, "hem": hem, "cut": cut, "ground": _cut, "warp": _warp}
+	_over.visible = curl or b.grab != Vector2.INF
+	_put(_under, both)
+	_put(_under, {"last": 3 if curl else 5 if _over.visible else 6, "order_a": Vector4(0, 1, 2, 4 if climb else 3), "order_b": Vector2(3 if climb else 4, 5)})
+	if climb:
+		var r := PackedFloat32Array()
+		for y in b.rungs: if absf(y - b.py) < 60.0 and r.size() < 12: r.append(roundf(y) - b.py + FOOT.y)
+		while r.size() < 12: r.append(-999.0)
+		_put(_under, {"ladder": Vector4(roundf(b.lx) - b.px + FOOT.x, b.half, 0, 1), "rungs": r})
+	else: _put(_under, {"ladder": Vector4.ZERO})
+	if _over.visible:
+		_put(_over, both)
+		_put(_over, {"first": 3 if curl else 5, "last": 6})
+	# 大衣
+	_coat.visible = not climb
+	_arms.visible = climb
+	_front.visible = curl
+	if climb: _show_arms(x, left)
+	elif curl:
+		var n := roundi(clampf(b.curl_k, 0.0, 1.0) * 13.0)
+		var y := 30.0 + roundf(b.curl_gy * b.curl_e)
+		var still := {"sway": 0.0, "push": Vector2.ZERO, "puff": 0.0, "lean": 0.0, "sit": 0.0, "hat": Vector2.ZERO, "warp": _warp, "place": Vector3(x, y, left)}
+		_put(_coat, still)
+		_put(_front, still)
+		_put(_coat, {"cell": Vector2(n, 2)})
+		_put(_front, {"cell": Vector2(n, 3)})
+	else: _show_coat(x, left)
+	_shadow_spots()
+
+func _show_coat(x: float, left: int) -> void:
+	_anim += get_physics_process_delta_time()
+	var i := int(_anim / 0.2)
+	var fr := 6 if i % 19 == 18 else i % 6
+	if b.mode == "air": fr = 7 if b.puff > 0.5 else 0
+	elif absf(b.vel) > 8.0: fr = 7 + int(b.walked / 14.0) % 8
+	var sit := roundi(b.sit)
+	var rows := PackedFloat32Array()
+	for k in clampi(sit, 0, 7): rows.append(FOLD[k])
+	rows.sort()
+	while rows.size() < 7: rows.append(999.0)
+	var f := float(b.facing)
+	_put(_coat, {"place": Vector3(x, 30.0 + roundf(b.bob), left), "cell": Vector2(fr, 0), "sway": b.hem_x * f, "push": b.push if f > 0.0 else Vector2(b.push.y, b.push.x),
+		"puff": 0.0 if b.puff <= 0.3 else 1.0 if b.puff <= 0.7 else 2.0, "lean": roundf(b.lean * f), "sit": float(maxi(sit, 0)), "hat": Vector2(roundf(b.hat_x * f), roundf(b.hat)), "fold": rows, "warp": _warp})
+
+func _show_arms(x: float, left: int) -> void:
+	var near: PackedVector2Array = b.arm(b.hands[0])
+	var far: PackedVector2Array = b.arm(b.hands[1])
+	var hold := func(h: BODY.Hand) -> float: return float(h.hold and h.t >= 1.0)
+	_put(_arms, {"place": Vector3(x, 30.0 + roundf(b.bob + b.breath), left), "sway": b.hem_x * b.facing, "look_up": clampi(roundi(b.look_up), 0, 2), "nod": clampf(roundf(b.hat), -1.0, 1.0) if b.look_up < 1.0 else 0.0,
+		"near_arm": near.slice(0, 13), "far_arm": far.slice(0, 13), "near_hand": Vector3(near[13].x, near[13].y, hold.call(b.hands[0])), "far_hand": Vector3(far[13].x, far[13].y, hold.call(b.hands[1]))})
+
+## 坡上缩成一团：每一列跟着坡上下挪
+func _bend_warp(curl: bool) -> void:
+	if not curl and not _warps: return
+	_warps = curl
+	for i in SIZE.x: _warp[i] = roundf(_drop_at(i - int(FOOT.x)) * b.curl_e) if curl else 0.0
+
+## 离脚心 dx 的那一列，地面比脚心那列低几格
+func _drop_at(dx: int) -> int:
+	var c := b.floor_at(b.px)
+	var g := b.floor_at(b.px + clampi(dx, -30, 30))
+	return clampi(roundi(g - c), -7, 7) if g != INF and c != INF else 0
+
+# ---------------------------------------------------------------- 触手底下压着的一点暗：只画在有地的那几列，最多两行
+func _shadow_spots() -> void:
+	var was := _shades.duplicate()
+	_shades.clear()
+	if b.mode in ["ground", "curl"]:
+		var dark := PackedByteArray()
+		dark.resize(SIZE.x)
+		for l in b.legs:
+			var n := b.shape(l)
+			for j in n.size():
+				var i := int(n[j].x - b.px + FOOT.x)
+				var g := b.floor_at(n[j].x)
+				if g == INF or g - n[j].y > 4.0: continue
+				for k in range(maxi(i - 2, 0), mini(i + 3, SIZE.x)): dark[k] = 1
+		var i := 0
+		while i < SIZE.x:
+			var g := b.floor_at(b.px - FOOT.x + i)
+			var k := i
+			while k < SIZE.x and dark[k] == 1 and b.floor_at(b.px - FOOT.x + k) == g: k += 1
+			if k > i and g != INF: _shades.append(Vector3(b.px - FOOT.x + i, g, k - i))
+			i = maxi(k, i + 1)
+	_shade.position = -_me()
+	if was != _shades: _shade.queue_redraw()
+
+func _draw_shade() -> void:
+	for s in _shades:
+		_shade.draw_rect(Rect2(s.x, s.y, s.z, 1), Color(0.20, 0.08, 0.10, 0.42))
+		if s.z > 4.0: _shade.draw_rect(Rect2(s.x + 1, s.y + 1, s.z - 2, 1), Color(0.20, 0.08, 0.10, 0.22))
+
+# ---------------------------------------------------------------- 躲
+func can_hide() -> bool:
+	return true
+
+func hide_state() -> int:
+	return state
+
+func disguised() -> bool:
+	return state == HIDDEN or state == CURLING and _t >= CURL
+
+func _watched() -> bool:
+	return seen_fn.is_valid() and bool(seen_fn.call())
+
+func hide_now() -> void:
+	if state != FREE: return
+	_feel(player.feet() - Vector2(0, 1), true)
+	_begin_curl()
+	if _watched():                  # 有人盯着：蜷一下就弹回来
+		_bounce(0.0)
+		return
+	_finish_job()
+	for i in MIMIC.CW: _drops[i] = _drop_at(i - MIMIC.FX)
+	_pad = 0
+	for d in _drops: _pad = maxi(_pad, -d)
+	var feet: Vector2 = player.feet()
+	var job := player.area.mimic_source(feet) as Dictionary
+	job["x"] = feet.x
+	var ball := _rgba(BALL)
+	if player.facing < 0:                                    # 翻过来，脚心还在 FX 那一列
+		ball.flip_x()
+		var o := Image.create_empty(MIMIC.CW, MIMIC.CH, false, Image.FORMAT_RGBA8)
+		o.blit_rect(ball, Rect2i(0, 0, MIMIC.CW - 1, MIMIC.CH), Vector2i(1, 0))
+		ball = o
+	job["ball"] = ball
+	job["tip"] = _rgba(TIP)
+	job["tip_side"] = 1 if int(feet.x) % 2 == 0 else -1
+	job["drops"] = _drops.duplicate()
+	job["pad"] = _pad
+	_job_out = {}
+	_job = WorkerThreadPool.add_task(_compute.bind(job, _job_out))
+	state = CURLING
+	_t = 0.0
+
+func _begin_curl() -> void:
+	b.grab = Vector2.INF
+	b.vel = 0.0
+	b.curl_begin()
+	_curl_at = player.feet() - Vector2(0, 1)
+	_curled = true
+
+func _bounce(k: float) -> void:
+	state = OPENING
+	_back = maxf(k, 0.35)
+	_t = 0.0 if k <= 0.0 else 0.15
+	_frames = []
+	failed.emit()
+
+static func _rgba(t: Texture2D) -> Image:
+	var im := t.get_image()
+	if im.is_compressed(): im.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	return im
+
+## 在后台线程里跑：只碰 Image，不碰节点和贴图
+static func _compute(job: Dictionary, out: Dictionary) -> void:
+	var got: Dictionary
+	var flat := job.ball.duplicate() as Image                  # 帽子的透明度是 254，octo_mimic 不认，给它一张补满的
+	if job.has("prop"): got = {"img": MIMIC._on_canvas(MIMIC.resize(job.prop)), "kind": "prop", "id": job.prop_id, "x": job.prop_x, "size": job.prop.get_size()}
+	elif job.has("mound"): got = {"img": MIMIC._mound(job.src, job.src_off, job.x, job.ground_fn, flat, false), "kind": "ground", "x": job.x, "size": Vector2i.ZERO}
+	else: got = MIMIC.grab(job.src, job.src_off, job.x, job.ground_fn, flat, job.src_repeat)
+	var goal: Image = got.img
+	var soft: bool = got.get("kind", "") == "ground"          # 土包跟着坡走；东西站直了，底下埋进坡里
+	var base := 0 if soft else MORPH.base_of(goal, job.drops)
+	var more := 0
+	for d: int in job.drops: more = maxi(more, d)
+	var imgs := []
+	var steps: Array = MORPH.morph(job.ball, goal)
+	for k in steps.size(): imgs.append(MORPH.settle(steps[k], job.drops, base, 0.0 if soft else clampf(k / 9.0, 0.0, 1.0), job.pad, more))
+	var ramp: Array = MIMIC.ramp(goal)
+	var eye: Vector2i = MIMIC.eye_spot(goal, 13, 3)
+	out.two = eye.x >= 0
+	out.eye = eye if out.two else MIMIC.eye_spot(goal, 4, 3)
+	out.eye_d = (job.drops[clampi(out.eye.x + 2, 0, MIMIC.CW - 1)] if soft else base) if out.eye.x >= 0 else 0
+	out.breathe = MORPH.settle(MIMIC.breathe(goal), job.drops, base, 0.0 if soft else 1.0, job.pad, more)
+	out.tip = MIMIC.recolor(job.tip, ramp)
+	out.dark = ramp[0]
+	out.edge = _find_tip_edge(goal, job.tip_side)
+	out.side = job.tip_side
+	out.imgs = imgs
+	out.last = got
+
+## 触手尖贴着哪条边伸出来：看离地 3～9 像素那几行，伪装的边在哪
+static func _find_tip_edge(im: Image, side: int) -> int:
+	var edge := -1
+	for y in range(MIMIC.FY - 8, MIMIC.FY - 1):
+		for k in MIMIC.CW:
+			var x: int = MIMIC.CW - 1 - k if side > 0 else k
+			if im.get_pixel(x, y).a > 0.5:
+				if edge < 0 or (x - edge) * side < 0: edge = x
+				break
+	return (edge if edge >= 0 else MIMIC.FX) - MIMIC.FX
+
+func _finish_job() -> void:
+	if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job)
+	_job = -1
+
+func _take_job() -> void:
+	if _job < 0: return
+	_finish_job()
+	last = _job_out.last
+	_frames = _job_out.imgs.map(func(im: Image) -> ImageTexture: return ImageTexture.create_from_image(im))
+	_rest = [_frames[-1], ImageTexture.create_from_image(_job_out.breathe)]
+	_tip.texture = ImageTexture.create_from_image(_job_out.tip)
+	_dark = _job_out.dark
+	_eye_at = _job_out.eye
+	_eye_two = _job_out.two
+	_eye_d = _job_out.eye_d
+	_tip_side = _job_out.side
+	_tip_edge = _job_out.edge
+
+func come_out() -> void:
+	if state != HIDDEN: return
+	_tuck()
+	state = OPENING
+	_back = 1.0
+	_t = 0.0
+
+func cancel_hide() -> void:
+	if state == FREE: return
+	_finish_job()
+	_tuck()
+	state = FREE
+	_t = 0.0
+	_fake.hide()
+	_spr.show()
+	if _curled: b.curl_end()
+	_curled = false
+	_on = false                      # 可能已经被挪到别处了，下一帧重新站好
+
+func _show_tex(t: Texture2D) -> void:
+	_spr.hide()
+	_fake.show()
+	_fake.texture = t
+	_fake.position = _feet_row() + Vector2(-MIMIC.FX, -MIMIC.FY - _pad)
+
+## 变成的东西最底下一行在哪（这个节点里的坐标）
+func _feet_row() -> Vector2:
+	return Vector2(b.px, b.py + b.curl_gy) + (player.feet() - Vector2(0, 1) - _curl_at) - _me()
+
+func _follow(at: Vector2) -> void:
+	if at != _curl_at: b.shift(at - _curl_at)
+	_curl_at = at
+
+func _play_seq(at: Vector2) -> void:
+	_follow(at)
+	if state == CURLING:
+		if _t < CURL:
+			if _watched():                                   # 还没蜷好就被看见
+				_finish_job()
+				_bounce(clampf(_t / CURL, 0.0, 1.0))
+				return
+			b.curl(_t / CURL)
+			return
+		_take_job()
+		_show_tex(_frames[clampi(int((_t - CURL) / TURN * _frames.size()), 0, _frames.size() - 1)])
+		if _t >= CURL + TURN - 0.001:
+			state = HIDDEN
+			_act_t = 0.0
+			hid.emit()
+		return
+	var k := 0.0
+	if _back >= 1.0:                                         # 变回来：倒着放，快一倍
+		var u := _t / 0.24
+		if u < 1.0 and not _frames.is_empty():
+			_show_tex(_frames[clampi(int((1.0 - u) * _frames.size()), 0, _frames.size() - 1)])
+			return
+		k = 1.0 - clampf((_t - 0.24) / 0.26, 0.0, 1.0)
+	elif _t < 0.15: k = _back * _t / 0.15
+	else: k = _back * (1.0 - clampf((_t - 0.15) / 0.25, 0.0, 1.0))
+	_fake.hide()
+	_spr.show()
+	b.curl(k)
+	if _t >= (0.5 if _back >= 1.0 else 0.4):
+		state = FREE
+		_curled = false
+		b.curl_end()
+		_t = 0.0
+		if _back >= 1.0: shown.emit()
+
+## 变好以后：没人看就喘气、睁眼瞄一瞄、伸一截触手；一有人看就一动不动
+func _hidden(dt: float) -> void:
+	if _watched():
+		_act_t = 0.0
+		_tuck()
+		_show_tex(_rest[0])
+		return
+	_act_t += dt
+	var c := fmod(_act_t, 7.0)
+	_show_tex(_rest[1] if fmod(_act_t, 1.6) > 1.0 else _rest[0])
+	var e := 0
+	if c > 1.2 and c < 4.2: e = 1 if c < 1.35 or c > 4.05 or (c > 2.8 and c < 2.9) else 2
+	_look = 0
+	if watcher_fn.is_valid():
+		var wx: float = watcher_fn.call()
+		if not is_nan(wx): _look = signi(int(wx - player.position.x))
+	if c > 2.9 and c < 3.5: _look = -_look if _look != 0 else 1
+	_eye_open = e
+	_eyes.queue_redraw()
+	var out := 0
+	if c > 4.8 and c < 6.6: out = clampi(int(minf(c - 4.8, 6.6 - c) / MS) * 3, 0, 9)
+	_tip.visible = out > 0
+	if out > 0:
+		_tip.region_rect = Rect2(int(_act_t / (MS * 1.5)) % 4 * TIP_SIZE, 0, TIP_SIZE, TIP_SIZE)
+		_tip.flip_h = _tip_side < 0
+		_tip.position = _feet_row() + Vector2(_tip_edge - TIP_SIZE + 1 + out if _tip_side > 0 else _tip_edge - out, 1 - TIP_SIZE + _drops[clampi(_tip_edge + MIMIC.FX, 0, MIMIC.CW - 1)])
+
+func _tuck() -> void:
+	_eye_open = 0
+	_tip.hide()
+	_eyes.queue_redraw()
+
+func _draw_eyes() -> void:
+	if state != HIDDEN or _eye_open == 0 or _eye_at.x < 0: return
+	var o := _feet_row() + Vector2(_eye_at) - Vector2(MIMIC.FX - _look, MIMIC.FY - _eye_d)
+	if _fake.texture == _rest[1]: o.y += 1
+	for k in (2 if _eye_two else 1):
+		for x in range(k * 9, k * 9 + 4):
+			for y in 3:
+				if _eye_open == 1 and y < 2: continue
+				var c: Variant = EYES[y - 1][x] if y > 0 and _eye_open == 2 else null
+				_eyes.draw_rect(Rect2(o + Vector2(x, y), Vector2.ONE), c if c is Color else _dark)

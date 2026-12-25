@@ -29,6 +29,17 @@ func _pic(w: Dictionary) -> Image:
 	if not _pics.has(w.path): _pics[w.path] = Image.load_from_file(ProjectSettings.globalize_path(w.path))
 	return _pics[w.path]
 
+## 这一件自己图里 (x, y) 这一点实不实。现画的（hang）看每一件零件这会儿挪了几格
+func _hard(w: Dictionary, x: int, y: int) -> bool:
+	if not w.spec.has("hang"): return _pic(w).get_pixel(x + (w.node.frame * int(w.size.x) if w.spec.has("cells") else 0), y).a > 0.0
+	for n in w.node._off.size():
+		var b: Dictionary = w.spec.hang.bits[n]
+		var j := y - int(b.at[1])
+		if j < 0 or j >= int(b.cell[3]) or b.kind == "兜": continue
+		var i: int = x - int(b.at[0]) - w.node._off[n][j]
+		if i >= 0 and i < int(b.cell[2]) and _pic(w).get_pixel(int(b.cell[0]) + i, int(b.cell[1]) + j).a > 0.0: return true
+	return false
+
 ## 世界里这一块被前景挡住几成：[几成, 挡得最多的是谁]。淡到一半以下的不算挡
 func covered(r: Rect2) -> Array:
 	var on: Array = pieces().filter(func(w): return w.node and w.node.visible and w.node.modulate.a > HALF and Rect2(w.node.position, w.size).intersects(r))
@@ -41,7 +52,7 @@ func covered(r: Rect2) -> Array:
 		for w in on:
 			var q: Vector2 = r.position + Vector2(x, y) - w.node.position
 			if q.x < 0 or q.y < 0 or q.x >= w.size.x or q.y >= w.size.y: continue
-			if _pic(w).get_pixel(int(q.x) + w.node.frame * int(w.size.x), int(q.y)).a == 0.0: continue
+			if not _hard(w, int(q.x), int(q.y)): continue
 			hit += 1
 			by[_name(w)] = by.get(_name(w), 0) + 1
 			break
@@ -69,7 +80,7 @@ func run(test: Node) -> void:
 	for w in all: count[w.spec.part] = count.get(w.spec.part, 0) + 1
 	for k in ["镇西", "下街", "屋顶", "上街", "晒场", "窑坡", "土坑", "地下", "老窑", "暗渠", "暗上", "赶集", "集市"]: t.ok(count.has(k), "%s 的前景没接上" % k)
 	t.ok(s.wides.all(func(w): return not w.path.get_file().begins_with("最前")), "旧的剪影还叠着")
-	for w in all: t.ok(w.size == Vector2(_pic(w).get_width() / float(w.spec.get("cells", 1)), _pic(w).get_height()), "%s 的大小和图对不上" % w.path)
+	for w in all: t.ok((Vector2(_pic(w).get_size()) == a.v(w.spec.sheet) if w.spec.has("sheet") else w.size == Vector2(_pic(w).get_width() / float(w.spec.get("cells", 1)), _pic(w).get_height())), "%s 的大小和图对不上" % w.path)
 	for n in ["sand_zhenxi/飞船", "面铺门口", "sand_ganji/路西头", "上街东口", "sand_tukeng/瓜地口", "sand_yaopo/老窑井脚", "sand_qu_x1/渠尾", "sand_qu_s2/深井口"]:
 		main.enter_at(n)
 		main.snap_cam()
@@ -82,27 +93,31 @@ func run(test: Node) -> void:
 	await _clear()
 	await _walk()
 
-## 平时：一拍 100 毫秒照单子换格，不会都摆成一个样
+## 风一阵一阵：过来时一件接一件荡起来，过去了静下来，静的时候最多挪一格。快进着看两阵，不用真的等
 func _sways() -> void:
-	main.enter_at("面铺门口")
+	main.enter_at("sand_ji_s2/大台阶口")
 	main.snap_cam()
 	await t.f(30)
-	var on: Array = pieces().filter(func(w): return w.node and w.spec.has("cells"))
-	t.ok(on.size() >= 4, "面铺这一屏会晃的只有 %d 件" % on.size())
-	var seen := {}
-	var want := {}
-	var apart := false
-	for i in 240:
-		await t.get_tree().process_frame
+	await t.until(func(): return not s.busy(), 6.0)
+	var on: Array = s.wides.filter(func(w): return w.node and w.spec.has("hang") and Rect2(a.origin, main.VIEW).intersects(Rect2(w.node.position, w.size)))
+	t.ok(on.size() >= 5, "集市这一屏会晃的只有 %d 件" % on.size())
+	var most := {}                       # 哪件 → 每一拍挪得最多的几格
+	var was: float = main.clock
+	for i in 300:
 		for w in on:
-			if not seen.has(_name(w)):
-				seen[_name(w)] = {}
-				want[_name(w)] = {}
-				for k in w.spec.sway: want[_name(w)][int(k)] = true
-			seen[_name(w)][w.node.frame] = true
-		if on.any(func(w): return w.node.frame != on[0].node.frame): apart = true
-	for k in seen: t.ok(seen[k].size() == want[k].size(), "%s 四秒里只放了 %s 这几格" % [k, seen[k].keys()])
-	t.ok(apart, "几件一起晃，没错开")
+			w.node.blow(was + i * 0.1, 1.0)
+			var top := 0
+			for n in w.node._off.size(): if w.spec.hang.bits[n].kind != "兜": for d in w.node._off[n]: top = maxi(top, absi(d))
+			most.get_or_add(_name(w), []).append(top)
+	var firsts := {}
+	for k in most:
+		var line: Array = most[k]
+		if line.max() < 2: continue             # 本来就只挪一格的小件
+		firsts[line.find(line.max())] = true
+		t.ok(line.count(0) + line.count(1) >= line.size() / 3, "%s 三十秒里静不下来" % k)
+	t.ok(firsts.size() >= 2, "几件一起晃，没有先后")
+	for w in on: w.node.blow(-1.0, 0.0)
+	for w in on: for n in w.node._off.size(): if w.spec.hang.bits[n].kind != "兜": t.ok(Array(w.node._off[n]).max() == 0, "%s 没有风还歪着" % _name(w))
 
 ## 草和近处的布：走过去带一下，往左走反过来；站着不动不带；走远了再来还能带
 func _kicks() -> void:

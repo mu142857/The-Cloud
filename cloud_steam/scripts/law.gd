@@ -16,6 +16,7 @@ const ECONOMY := preload("res://scripts/economy.gd")
 const TALK := preload("res://scripts/stall_talk.gd")
 const STEAL := preload("res://scripts/steal_game.gd")
 const PICKINGS := preload("res://scripts/pickings.gd")
+const EARS := preload("res://scripts/ears.gd")
 const DRONE := preload("res://scripts/drone.gd")
 const SCALE := preload("res://scripts/big_scale.gd")
 const CELLAR := preload("res://scripts/cellar_door.gd")
@@ -38,6 +39,8 @@ var cellar: Node2D                   # 水窖后门，见 cellar_door.gd
 var cam_off := Vector2.ZERO          # 镜头挪开多少（main._cam_target 加上）
 var talk: Node2D
 var game: Control                    # 偷窃小游戏，开着的时候才有
+var ears: Node2D                 # 暗渠里的小耳朵（ears.gd）
+var _breath := {}                # 大喝水的一口气几秒，抄自 data/ears.json
 var pickings: Node2D             # 三处偷（pickings.gd），没有就照平常算
 var cue := "plain"               # 那一下他看不看得见：blind / plain / stare。包拉开的头一秒演出来
 var edge := 0.75                 # 选「偷」那一下他走神几成
@@ -212,6 +215,7 @@ func _fly() -> void:
 	scale = null
 	cellar = null
 	pickings = null
+	ears = null
 	if a == null or a.stream == null or not main.newlook or not main.patrol_on or not main.player.look.can_hide(): return
 	if Array(OS.get_cmdline_user_args()).any(func(q): return q == "--nodrone" or q.begins_with("--lawtest")): return
 	if not a.stream.blocks.any(func(b): return b.id == "sand_ganji"): return
@@ -227,6 +231,14 @@ func _fly() -> void:
 	pickings = PICKINGS.new()
 	a.add_child(pickings)
 	pickings.build(self)
+	ears = EARS.new()
+	a.add_child(ears)
+	ears.build(self)
+
+## 大喝水的这会儿是不是在吼：一口气九秒半，最后四秒。要挑它吼的时候做的事都问这个（小耳朵、短井的梯子）
+func roaring() -> bool:
+	if _breath.is_empty(): _breath = EARS.book().breath
+	return not main.flag(_breath.gone) and EARS.breath(_breath, main.clock) >= float(_breath.suck) + float(_breath.stop)
 
 ## 这个路口现在走不走得过去（main.gate_now 问）
 func shut(gate: Dictionary) -> bool:
@@ -359,6 +371,7 @@ func _physics_process(dt: float) -> void:
 	if not t.is_empty(): take(t)
 	elif not s.is_empty(): open_stall(s)
 	elif is_instance_valid(scale) and scale.near_jar(): scale.take_jar()
+	elif is_instance_valid(ears) and ears.near_gift(): ears.take_gift()
 
 func _process(dt: float) -> void:
 	if talk: talk.tick(dt)
@@ -368,7 +381,9 @@ func hints() -> PackedStringArray:
 	if main.busy or main.player.state != "ground" or main.player.locked: return out
 	if not table_here().is_empty(): out.append(main.word("hint_table"))
 	elif not stall_here().is_empty(): out.append(main.word("hint_stall"))
-	elif is_instance_valid(scale): out.append_array(scale.hints())
+	else:
+		if is_instance_valid(scale): out.append_array(scale.hints())
+		if is_instance_valid(ears): out.append_array(ears.hints())
 	return out
 
 ## 离画面 80 像素以外：没人看得见

@@ -184,12 +184,12 @@ func _newlook() -> void:
 	var b: Node2D = a.backdrop
 	var s: Node2D = a.stream
 	var home: Vector2 = a.book.home_at
-	ok(main.newlook and b.spec.layers.size() == 21 and b.sky.pics.size() == 7 and b.uses.keys().all(func(k): return b.have.get(k, false)) and b.pics.all(func(q): return Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 21 层（7 层是天），或者图没到")
+	ok(main.newlook and b.spec.layers.size() == 21 and b.sky.pics.size() == 7 and s.back_state == s.ON and b.pics.all(func(q): return q.texture == null or Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 21 层（7 层是天），或者图没到")
 	ok(b.pics.all(func(q): return q in b.sky.pics.values() or q.material is CanvasItemMaterial and q.material.blend_mode == CanvasItemMaterial.BLEND_MODE_MIX), "叠法不对：除了天都是普通叠法，旧的光也不该挂上来")
 	# 镜头走到哪都不露底、不露边。天是满的而且盖满一屏，就不会露底；别的层，左右盖满，图的上下两条边要么在画面外、要么那一行是空的、要么被前面的层挡住
 	var im := {}
 	for q in b.pics:
-		im[q] = q.texture.get_image()
+		im[q] = (load(str(b.spec.layers[b.pics.find(q)].pic)) as Texture2D).get_image()      # 离得远的几张这会儿没读进来，单独读
 		if im[q].is_compressed(): im[q].decompress()
 	var solid := func(q: Sprite2D, x: int, y: int) -> bool:
 		return x >= 0 and y >= 0 and x < im[q].get_width() and y < im[q].get_height() and im[q].get_pixel(x, y).a > 0.5
@@ -332,14 +332,14 @@ func _newlook() -> void:
 	main.enter_at("sand_ji_s2/大台阶口")
 	main.snap_cam()
 	await f(10)
-	ok(s.back_state == s.ON and b.visible and b.pics.all(func(q): return q.texture != null), "回到集市，新背景没读回来")
+	ok(s.back_state == s.ON and b.visible and not b.missing(Rect2(a.origin, main.VIEW)), "回到集市，新背景没读回来")
 	s.stats.late = 0
 	s.stats.tick_us.clear()
 	p.sim = {"left": true, "run": true}
 	var gone := 0
 	for i in 60 * 36:
 		await f(1)
-		if s.back_state != s.ON or not b.visible: gone += 1
+		if b.missing(Rect2(a.origin, main.VIEW)) or not b.visible: gone += 1
 		if p.position.x - home.x < 4300.0: break
 	p.sim = {}
 	ok(p.position.x - home.x < 4300.0, "从集市没跑回赶集路，停在 %.0f" % (p.position.x - home.x))

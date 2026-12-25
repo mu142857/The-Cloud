@@ -9,7 +9,7 @@ extends Node
 ## 太阳光没开：这几块在 data/sun/ 里没有数，自动当没填的块。
 
 const AHEAD := Vector2(720, 400)     # 镜头四周多远开始读，KEEP 以外才放掉
-const KEEP := Vector2(1000, 600)
+const KEEP := Vector2(1000, 460)       # 竖着只多留 60：人在底下集市、暗渠的时候，沟里的远崖（35 MB）不用留着
 const FLYING := 4                    # 后台同时读几张
 const GO := 110.0                    # 菜筐起步、停下有多快
 const CALL := 220.0                  # 空筐叫过来走多快

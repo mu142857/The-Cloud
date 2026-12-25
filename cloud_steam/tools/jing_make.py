@@ -126,8 +126,8 @@ for first in read(NEW / "层.json")["层"]:
                 town_.alpha_composite(im.crop(r)); im.paste((0, 0, 0, 0), (max(r[0], 0), max(r[1], 0), min(r[2], im.width), min(r[3], im.height))); q["pic"] = save(im, f"远新/{q['name']}_没有集市"); used.discard(f)
             c = town_.getbbox()
             new["layers"].append({"name": "小集市", "pic": save(town_.crop(c), "远新/小集市"), "speed": l["速"], "at": [box[0] + c[0], box[1] + c[1]], "size": [c[2] - c[0], c[3] - c[1]], "until": HIDE})
-            sky_layer("近沙", "近沙", 起=4540, 只在="地上")          # 背景/近沙.py 出的，比远坡快一点
-            sky["走法"]["地上"]["近沙高"] = [[4540, 190], [4630, 40], [4720, -60], [4880, -125], [5100, -125], [5340, 190]]          # 4720 以前就要高过集市的塔：塔 4752 才进画面，晚了就露个塔顶飘在沙上；5100 以前不能落，河谷的左边那时还在画面里
+            sky_layer("近沙", "近沙", 起=next(q["起"] for q in read(SKY / "天.json")["层"] if q["名"] == "近沙"), 只在="地上")          # 背景/近沙.py 出的，自己在跑的沙。起、近沙高、图是一套，都读 sand-far 的
+            sky["走法"]["地上"]["近沙高"] = read(SKY / "天.json")["近沙高"]          # sand-far 定的，和图是一套，要换一起换。4720 以前就要高过集市的塔：塔 4752 才进画面，晚了就露个塔顶飘在沙上
 (ROOT / "data/sky.json").write_text(json.dumps(sky, ensure_ascii=False, indent=1))
 parts = read(NEW / "件.json")
 parts = parts["件"] + [c | {"淡": True} for c in parts["件_跟着淡"]]      # 后一份属于远处的小集市，跟着「沙尘」一起淡
@@ -186,7 +186,7 @@ def bit(kind, over):
     if kind == "屋后":
         for n, b in read(HOUSE / "晒场染布/件.json").items(): cloth(n, b, over)
 
-SWAY = [3, 3, 4, 4, 5, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 2, 2]      # 一拍 100 毫秒，和前景同一阵风
+SWAY = [3, 3, 4, 4, 5, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 2, 2]      # 画的人排的次序。游戏不照它放：放第几格看风（scripts/sway.gd 的 cell），这里只拿来核对那七格是从最左歪到最右
 hung = 0
 def cloth(n, b, over):
     """晒场新的染布：一匹画了一张，上沿不动，越往下摆得越多，七格横排（0 歪到最左，3 是原样）。绳和杆不动"""
@@ -200,7 +200,7 @@ def cloth(n, b, over):
     row = Image.new("RGBA", (w * 7, h))
     for c in range(7):
         for y in range(h): row.paste(im.crop((0, y, im.width, y + 1)), (c * w + far + round((c - 3) / 3 * far * (y / (h - 1)) ** 1.5), y))
-    wide.append({"layer": n, "pic": save(row, "新/镇/件/" + n), "at": [b["x"] - far, b["y"]], "size": [w, h], "over": over, "look": "new", "cells": 7, "sway": SWAY, "start": hung * 5 % len(SWAY)})
+    wide.append({"layer": n, "pic": save(row, "新/镇/件/" + n), "at": [b["x"] - far, b["y"]], "size": [w, h], "over": over, "look": "new", "cells": 7, "wind": round(hung * 5 % 18 * .035, 2)})
     hung += 1
 
 po = {l["文件"][:-4]: l for l in read(PO / "层.json")["层"]}
@@ -263,6 +263,7 @@ FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"],
 HOLD = set()                                      # 先别接的写在这儿（图的名字）：退回重画的时候用
 MOVE = {}                                         # 接的时候挪过位置的写在这儿：{图的名字: {"at": …, "fade_y": …}}。画的人改了位置就从这儿删掉（第三轮的四件都已经并进它的 json）
 FQ = SRC / "前景/样张"
+REDO, REDONE = SRC / "前景/重画", {"货堆", "篷布_动", "前景_一筐瓜", "前景_石榴", "前景_鱼干", "前景_旧鼓", "前景_花盆"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
 gone = {o for v in FRONT.values() for o in v}
 off = lambda n: {"look": "old"} if n in gone else {}
 slope("最前", ["最前", 0], **off("坡/最前"))
@@ -281,6 +282,26 @@ def solid(im, w):
     return ["".join(".#"[int(v)] for v in r) for r in k]
 
 
+def glow(src):
+    """刚放上去的那件有没有傍晚的暖橙（同名 _傍晚.png，一样大）：裁紧了叠在它上面，位置、格数、露几成都跟着它（stream.gd 的 _follow）"""
+    f = src.with_name(src.stem + "_傍晚.png"); on = wide[-1]
+    if src.parent != REDO or not f.exists(): return
+    im = Image.open(f).convert("RGBA"); n = on.get("cells", 1); w, h = on["size"]; assert im.size == (w * n, h), f
+    cut = [im.crop((i * w, 0, (i + 1) * w, h)) for i in range(n)]; box = [b for c in cut if (b := c.getbbox())]; l, t, r, b = min(q[0] for q in box), min(q[1] for q in box), max(q[2] for q in box), max(q[3] for q in box); row = Image.new("RGBA", ((r - l) * n, b - t))
+    for i, c in enumerate(cut): row.paste(c.crop((l, t, r, b)), (i * (r - l), 0))
+    wide.append({"layer": on["layer"] + "_晚", "pic": save(row, "前/晚/" + src.stem), "at": [on["at"][0] + l, on["at"][1] + t], "size": [r - l, b - t], "over": ["最前", 1], "look": "new", "ref": on["ref"], "speed": on["speed"], "with": on["pic"], "eve": True, **{k: on[k] for k in ("cells", "wind") if k in on}})
+
+
+INNER = {"晾绳": 163, "席檐": 163, "木柱": 163, "滑轮架": 18}      # 有人站得住的地方（缸婆家屋檐、上街东口）正好在放长的那一段里，会半露：这几件往里放，到这个数全出来
+def edges(name, im, y, fy):
+    """换层时怎么走。淡得太急的（不到 30 格）往外放到 40 格：图边会露出来的那一头，stream.gd 的 _stick 让它贴着屏幕边。
+    flat = 上边、下边是不是贴着屏幕边的；leave = 不淡，整件挪出画面：-1 从屏幕上头挂下来的往上提，1 从底下立上来的往下沉。两头都贴着的（柱子、窑口）挪哪边都会露出切口，照旧淡"""
+    flat = [abs(fy[0] - y) < 1, 0 <= y + im.height - 270 - fy[3] < 20]; fy = list(fy)          # 规矩：挂着的第一个数 = 图的上边，立着的最后一个数 = 图的下边减 270
+    if -9000 < fy[0] and fy[1] - fy[0] < 30: fy[1] = INNER.get(name, fy[1]); fy[0] = fy[1] - 40
+    if fy[3] < 9000 and fy[3] - fy[2] < 30: fy[3] = fy[2] + 40
+    return {"fade_y": fy, "flat": flat, **({"leave": -1 if flat[0] else 1} if flat[0] != flat[1] else {})}
+
+
 front, n_front = read(FQ / "接入_wide.json"), 0
 assert set(FRONT) == set(front) - {"_说明"}, "接入_wide.json 里的段和 FRONT 对不上"
 for name in FRONT:
@@ -288,6 +309,7 @@ for name in FRONT:
         if Path(q["pic"]).stem in HOLD: continue
         q = q | MOVE.get(Path(q["pic"]).stem, {})
         src = FQ / "件" / (q.get("strip") or q["pic"]).split("/")[-1]
+        if src.stem in REDONE: src = REDO / src.name
         pic, _, size = put(src, "前/" + src.stem, False)
         im, (w, h) = Image.open(src).convert("RGBA"), q["size"]
         cells = q.get("cells", 1)
@@ -297,10 +319,12 @@ for name in FRONT:
         mid = (fy[1] + fy[2]) / 2                   # 平时镜头在这么高。图的边在画面外头的才是切口，在画面里的（竹匾的圆顶、陶铃的口）本来就是它的边
         if top and q["at"][1] <= mid: assert fy[0] >= q["at"][1], ("上沿切平的地方会露出来", name, q["pic"])
         if low and q["at"][1] + h - 270 >= mid: assert fy[3] <= q["at"][1] + h - 270, ("下沿切平的地方会露出来", name, q["pic"])
-        more = {k: q[k] for k in ("sway", "kick") if k in q} | ({"cells": cells, "start": n_front * 5 % len(q["sway"])} if cells > 1 else {})      # 每件错开几拍开始，别一起晃
+        more = {"kick": q["kick"]} if "kick" in q else {}
+        if cells > 1:                                 # wind = 比同一处的风晚几秒，挨着的几件错开一点
+            assert cells == 7 and q["sway"] == SWAY, ("七格要从最左歪到最右，3 不歪", q); more |= {"cells": 7, "wind": round(n_front * 5 % 18 * .035, 2)}
         if cells > 1: assert max(q["sway"] + q.get("kick", [])) < cells, q
-        wide.append({"layer": q["layer"], "pic": pic, "at": q["at"], "size": [w, h], "over": q["over"], "look": "new", "ref": q["ref"], "speed": q["speed"], "fade_y": fy, "part": name, **more, "solid": solid(im, w)})
-        n_front += 1
+        wide.append({"layer": q["layer"], "pic": pic, "at": q["at"], "size": [w, h], "over": q["over"], "look": "new", "ref": q["ref"], "speed": q["speed"], **edges(Path(q["pic"]).stem, im, q["at"][1], fy), "part": name, **more, "solid": solid(im, w)})
+        n_front += 1; glow(src)
 # 新样子才有的：照进地下的光柱（加法，盖在地面上），集市开头那一段地（那边还没重画，不盖上是一刀竖切）
 for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/sand_zhenxi", -1960, 0), "yaopo": ("陶瓦镇/sand_yaopo", 1440, -270), "tukeng": ("陶瓦镇/sand_tukeng", 3100, 220), "ganji": ("陶瓦镇/sand_ganji", 4040, 40)}.items():
     if (LIT / d / "影.png").exists(): add("影", LIT / d / "影.png", "新/影_" + blk, [x, y], ["main", 1], look="new", sunny=True)       # 地上的东西落的影子，不透明
@@ -312,7 +336,7 @@ NUDGE = {"前景_伞": -165}                         # 接的时候往旁边挪�
 SHOP = {"糖铺檐布": "sand_ji_s2/tang", "菜铺檐棚": "sand_ji_s4/cai", "茶馆的壶牌": "sand_ji_x4/cha"}      # 贴在前墙上的，进了屋跟着淡
 for n, p in ji.PIECE.items():
     if p["层"] in ("房", "小物件"): continue
-    im = Image.open(ji.thing(n)).convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
+    src = REDO / f"{n}.png" if n in REDONE else ji.thing(n); im = Image.open(src).convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
     if n in NUDGE: at = [at[0] + NUDGE[n], at[1]]
     if p["层"] == "前景":
         lo, hi = [None if v is None else v - ji.CORNER[1] for v in p["镜y"]]
@@ -320,8 +344,8 @@ for n, p in ji.PIECE.items():
         a = np.asarray(im)[..., 3] > 0
         if a[0].any() and lo is not None: assert lo >= at[1], n
         if a[-1].any() and hi is not None: assert hi <= at[1] + im.height - 270, n
-        wide.append({"layer": n, "pic": save(im, f"前/{n}"), "at": at, "size": list(im.size), "over": ["最前", 0], "look": "new", "ref": 8790 - ji.CORNER[0], "speed": 1.25, "fade_y": fy, "part": "集市", "solid": solid(im, im.width)})
-        n_front += 1; continue
+        wide.append({"layer": n, "pic": save(im, f"前/{n}"), "at": at, "size": list(im.size), "over": ["最前", 0], "look": "new", "ref": 8790 - ji.CORNER[0], "speed": 1.25, **edges(n, im, at[1], fy), "part": "集市", "solid": solid(im, im.width)})
+        n_front += 1; glow(src); continue
     if 54 < p["先后"] < 60: im = ji.under(im, p["at"])
     box = im.getbbox(); tone = [1, 1, 1] if n.endswith("点着") else DUSK.get("头顶篷" if n.startswith("头顶篷") else p["层"])
     wide.append({"layer": n, "pic": save(im.crop(box), f"新/集/{n}"), "at": [at[0] + box[0], at[1] + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": ["cliff", 1] if p["先后"] < 54 else ["main", 5], "look": "new",
@@ -389,7 +413,7 @@ def evening():
         n, (w, h) = q["cells"], q["size"]; X = np.arange(w) + q["at"][0]; sun = np.ones((h, w)) * (np.min([np.abs(X - u) for u, v, r, _ in lamps if abs(v - q["at"][1]) < 200] or [X * 0 + 999], 0) > 40)
         im = Image.open(ROOT / q["pic"][6:]).convert("RGBA"); cells = [Image.fromarray(fix(np.asarray(im.crop((i * w, 0, (i + 1) * w, h))), sun)) for i in range(n)]
         if any(c.getbbox() for c in cells): moving("水_晚", cells, f"新/晚/{Path(q['pic']).stem}", q["at"], ["main", 7], eve=True)
-# 吊着的东西会晃（作者：「吊着的东西要有物理」）：挂着的那几件抠出来算成几格，杆子、货堆留在原图里。哪几件、晃多少在 tools/swing.py
+# 吊着的东西会晃（作者：「吊着的东西要有物理」）：挂着的那几件抠出来拼成一张零件图，杆子、货堆留在原图里，怎么动是 scripts/sway.gd 现画的。哪几件、晃多少在 tools/swing.py
 def hang():
     todo = {*swing.HANG, *swing.NEAR}; out = []
     for w in wide:
@@ -399,16 +423,17 @@ def hang():
         if still_:                                        # 不动的先画，会晃的盖在上面
             b = still_.getbbox(); out.append(w | {"pic": save(still_.crop(b), name), "at": [w["at"][0] + b[0], w["at"][1] + b[1]], "size": [b[2] - b[0], b[3] - b[1]]})
         else: used.discard(OUT / (name + ".png"))
-        for i, (row, at, size, order) in enumerate(rows_):
-            q = {**w, "pic": save(row, name + "_动" + (str(i) if len(rows_) > 1 else "")), "at": [w["at"][0] + at[0], w["at"][1] + at[1]], "size": list(size), "cells": max(order) + 1, "sway": order, "start": 0}
+        for i, (sheet, at, size, bits) in enumerate(rows_):
+            q = {**w, "pic": save(sheet, name + "_动" + (str(i) if len(rows_) > 1 else "")), "at": [w["at"][0] + at[0], w["at"][1] + at[1]], "size": list(size), "sheet": list(sheet.size), "hang": bits}
             if still_: q.pop("stand", None)
-            if "solid" in w: q["solid"] = solid(row, size[0])
+            if "solid" in w: q["solid"] = solid(np.concatenate([np.asarray(swing.pose(sheet, size, bits, flat=f)) for f in (-1, 0, 1)], 1), size[0])
             out.append(q)
     assert not todo, ("swing.py 里写了、图里没有", todo); wide[:] = out
 hang()
+assert {w["with"] for w in wide if "with" in w} <= {w["pic"] for w in wide}, "傍晚的暖橙找不到底下那一件"
 evening()
 for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），之前要淡完。新前景上面查过了
-    if w["over"][0] == "最前" and "solid" not in w: assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w
+    if w["over"][0] == "最前" and "solid" not in w and "with" not in w: assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w
 
 for p in OUT.rglob("*.png"):
     if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
@@ -416,7 +441,8 @@ left = {p.stem for p in L.glob("*.png")} - {Path(w["pic"]).stem for w in wide}
 rows = lambda a: "[\n  " + ",\n  ".join(json.dumps(x, ensure_ascii=False) for x in a) + "\n ]"
 (ROOT / "data/maps/sand_jing.json").write_text('{\n "_comment": "tools/jing_make.py 生成，不要手改。写法看 scripts/backdrop.gd（far、far_new）和 scripts/stream.gd 的 wides（wide）",\n "slots": ["后二", "后一"],\n "no_front": ' + json.dumps(sorted(o for o in gone if o.startswith("sand_"))) + ',\n "far": '
     + json.dumps(far, ensure_ascii=False) + ',\n "far_new": ' + json.dumps(new, ensure_ascii=False) + ',\n "wide": ' + rows(wide) + "\n}\n")
-mb = sum(w["size"][0] * w["size"][1] * w.get("cells", 1) * 4 for w in wide) / 1048576
+area_ = lambda w: w["sheet"][0] * w["sheet"][1] if "sheet" in w else w["size"][0] * w["size"][1] * w.get("cells", 1)
+mb = sum(area_(w) * 4 for w in wide) / 1048576
 def weigh(f):
     s = [Image.open(ROOT / p[6:]).size for p in sorted({p for x in f["layers"] + f["things"] for p in (x["pic"], *x.get("more", {}).values())})]
     return f"{len(f['layers'])} 层、会动的 {len(f['things'])} 件，{sum(w * h * 4 for w, h in s) / 1048576:.1f} MB"

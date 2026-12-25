@@ -232,7 +232,8 @@ func _speed(layer: String) -> Vector2:
 ## 这个节点和它底下所有的，连以后才加的。自己有材质的不动
 func _hang(n: Node, m: ShaderMaterial, skip: Node = null) -> void:
 	if n == skip or not n is CanvasItem: return
-	if n.get_parent() and n == n.get_parent().get("_deep"): m = _far_mat("后一", Vector2(0.82, 1.0))      # touch.gd 里挂在「后一」那层上的泥筐
+	var up := n.get_parent()
+	if up and n == up.get("_deep"): m = _far_mat("后一", Vector2(up._deep_at[1], up._deep_at[3] if up._deep_at.size() > 3 else 1.0))      # touch.gd 里挂在「后一」那层上的泥筐：多快跟它自己记的走
 	if n.material == null and not n.use_parent_material:
 		n.material = m
 		stats.hung += 1
@@ -246,6 +247,7 @@ func _wear() -> void:
 	var fake: Variant = _look.get("_fake")
 	if fake is CanvasItem: fake.material = mats.fake
 	if sun and _look.get("_spr") and _look.get_script().resource_path.ends_with("look_octo.gd"): sun.wear(_look._spr, "章鱼", {"ground": _floor_below})
+	if sun and _look.get_script().resource_path.ends_with("look_hero.gd"): sun.wear(_look._spr, "主角", {"ground": _floor_below})
 	_hang(_look, mats.me, _look.get("_eyes"))
 
 func _sky_mat(layer: String) -> ShaderMaterial:

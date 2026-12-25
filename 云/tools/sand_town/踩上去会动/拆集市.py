@@ -111,6 +111,7 @@ def 主():
                 用.add(k); (_, y0), (_, y1) = v; m = (a != b).any(-1) & (a[..., 3] > 0); m[:, :max(x - 7 - ax, 0)] = 0; m[:, x + 8 - ax:] = 0; m[:max(round(y0) - ay, 0)] = 0; m[round(y1) - ay:] = 0; 架梯(f'梯{x}_{round(y0)}', x, round(y0), round(y1), a[m][:, :3], i, (9, 7, 11)[i % 3], 5); i += 1
     for 名, 图, P, th, 软 in 棚顶: a, ax, ay = 架[图]; 件.append(抄台(名, a, ax, ay, P, th, T, 软))
     远 = [n for n in 架 if 位[n]['先后'] < 54]; 远名 = [q[0] for q in 棚顶 if q[1] in 远] + [f'梯{x}_' for n in 远 for x in 街梯.get(n, [])]              # 鼓楼、皮货棚、陶碗棚在崖和桥中间，它们的梯子和顶也得排在那儿
+    sys.path.insert(0, str(H_.parent / '门')); from 井口画 import 收车辕; 架['板车'][0] = np.array(收车辕(Image.fromarray(架['板车'][0])))      # 镇外那辆板车的车辕放下来，让开菜窖口（sand-air）
     for 名, (a, _, _) in 架.items(): Image.fromarray(a).save(出 / f'抠好的/{名}.png', optimize=True)
     for k, d in enumerate(件): d['layer'] = 'main' if k < 桥数 else 'cliff' if any(d['name'].startswith(q) for q in 远名) else 'front'      # 画在哪一层：桥（吊罐、翻板压在它前头）、崖和桥中间、棚架那一层
     # ---- 搁在板上、棚顶上的小物件（town.gd 管的）：[名字, 中间在哪]，跟着那儿的板子高低

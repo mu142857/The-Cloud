@@ -87,7 +87,7 @@ def 做棚(后, 前, T):
         for c in cs[:2]: a[ty:861, c - 全[0]] = a[861 + (np.arange(861 - ty)[::-1] % 4), c - 全[0]]
         c0 = min(cs) - 全[0]
         for k, 色 in enumerate((3, 1, 2, 1, 2)): a[ty - 1 + k, c0 - 1:c0 + 3] = (*绳[色][:3], 255)
-    气图 = 读('半腰/6b_气和水.png'); 气 = np.zeros_like(a); 气[1040:1040 + len(气图)] = 气图; k = (气[..., 3] > 0) & (X > 1840) & (X < 1872) & (Y > 1170) & (Y < 1216); a[k] = 气[k]; 气图[k[1040:1040 + len(气图)]] = 0; Image.fromarray(气图).save(出 / '抠好的/半腰_6b_气和水.png', optimize=True)      # 茶壶的白气跟着棚子走
+    气图 = 读('半腰/6b_气和水.png'); 气 = np.zeros_like(a); 气[1040:1040 + len(气图)] = 气图; k = (气[..., 3] > 0) & (X > 1840) & (X < 1872) & (Y > 1170) & (Y < 1216); a[k] = 0 if 热气会动 else 气[k]; 气图[:] = 0; Image.fromarray(气图).save(出 / '抠好的/半腰_6b_气和水.png', optimize=True)      # 茶壶的白气跟着棚子走。水帘换成会动的了（lianggou_make.py 的 READY），这张就空了
     散 = []
     for x0, x1, y0, hz in ((1768, 1777, 1179, 1.5), (1777, 1784, 1179, 1.35), (1784, 1791, 1179, 1.6), (1792, 1801, 1179, 1.4), (1899, 1930, 1182, 1.1)):      # 挂着的茶碗、布幌：慢半拍跟着晃
         k = (a[..., 3] > 0) & (X >= x0) & (X < x1) & (Y >= y0) & (Y < 1216); q, qa = 剪(a, k); 散.append(dict(cell=T.放(q), at=qa, hz=hz)); a[k] = 0
@@ -98,7 +98,8 @@ def 做棚(后, 前, T):
     l = 层('c', 1, 1, *全); 底下(l); u = l.a[..., 3] > 0; ug, uat = 剪(l.a, u); 后[u & (Y > 1256)] = 0
     for c in range(1750 - 全[0], 1800 - 全[0]):                                              # 晾衣杆那四根长绳，头上往板后头接一截
         if 前排_[1263, c, 3]: 前排_[1254:1263, c] = 前排_[1263, c]
-    return dict(type='shed', name='茶棚', x0=1740, x1=1950, y=1250, top=850, join=1150, back=dict(cell=T.放(g), at=at), floor=dict(cell=T.放(fg), at=fat), under=dict(cell=T.放(ug), at=uat), loose=散, riders=['茶棚的长凳', '茶棚的大茶罐', '茶棚的碗柜'], glows=['灯_茶灶'])
+    return dict(type='shed', name='茶棚', x0=1740, x1=1950, y=1250, top=850, join=1150, back=dict(cell=T.放(g), at=at), floor=dict(cell=T.放(fg), at=fat), under=dict(cell=T.放(ug), at=uat), loose=散, riders=['茶棚的长凳', '茶棚的大茶罐', '茶棚的碗柜'], glows=['灯_茶灶', '炉火_茶棚', '热气_茶壶'])
+热气会动 = False      # 茶壶的热气过了审、写进 lianggou_make.py 的 READY 以后改成 True：棚子上画死的那缕就不要了
 def 主():
     global 前排_
     (出 / '抠好的').mkdir(parents=True, exist_ok=True)

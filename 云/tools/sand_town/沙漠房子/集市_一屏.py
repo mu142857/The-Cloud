@@ -4,7 +4,7 @@
 别的：布庄照镇上的画法画全，再把细节往墙色里收，走近看得见、远看一整块；晾布架是两大幅素布；后头叠三层房子、一座风塔、三道兜过去的篷布，只靠轮廓热闹。
 淡淡的人影是以后站人的位置，不是画的人（剪影取自 _新设计/正式 的四个居民）。
 python 集市_一屏.py <出图文件夹> [章鱼x]"""
-import json; from 厚 import *; from PIL import Image as _I, ImageFilter; from 细_暗渠 import 压平,糊; from 细_布和罐 import 幅,草顶,棚柱; from 细_上街 import 凸
+import json; from 厚 import *; from PIL import Image as _I, ImageFilter; from 细_暗渠 import 压平,糊; from 细_布和罐 import 幅,草顶,棚柱; from 细_上街 import 凸; from 布绳 import 绳,接头
 CX,CY=8790,558; 日=(8940,658); _dk=sorted({(p[0],p[1]) for l in json.loads((Path(__file__).resolve().parents[3]/'docs/砂岩星球/集市.json').read_text())['paths'] if l['kind']=='walk' and not l.get('room') and l['block'].startswith('sand_ji_s') and all(700<y<880 for _,y in l['points']) for p in l['points']})
 街=lambda x: np.interp(x,*zip(*_dk))
 def new(seed,base=.40,foot=764,x0=CX-20,y0=CY-10,x1=CX+500,y1=CY+280,bounce=.10,reach=26): return 厚(x0,y0,x1,y1,seed,base,bounce,reach,foot)
@@ -66,13 +66,17 @@ def 头顶篷():
         v=np.full(X.shape,.80); 弯=s-.0                                                                        # 褶子跟着兜的弧走，从两头的系点放出来
         for c,d in((.34,-.055),(.62,.045),(.86,-.07)): v=v+np.where(弯>c+h.lx(22)[None]*.12+.10*(np.abs(u-.5)*2)[None]**2,d,0)
         v=v-.07*np.clip(1-np.minimum(u,1-u)*9,0,1)[None]; h.put(m,'米',v,False,True)
-    透(h,h.M,.26,60); h.dv(h.M&~shift(h.M,0,-1,False),.03); h.put(h.box(8896,int(np.interp(8898,xs,绳))-1,8900,int(np.interp(8898,xs,绳))+4),'席',.42,True,True); q=h.line([(x,float(np.interp(x,xs,绳))) for x in range(8762,9086,6)]); h.put(q,'米',.92,True,True); return h
+    透(h,h.M,.26,60); h.dv(h.M&~shift(h.M,0,-1,False),.03); q=h.line([(x,float(np.interp(x,xs,绳))) for x in range(8762,9086,6)]); h.put(q,'米',.92,True,True); 接头(h,8898,int(np.interp(8898,xs,绳))); return h
 def 大篷():
-    """后头高高拉起来的一大片篷布，从布庄屋顶兜到右边的高杆。最大的一道起伏。"""
-    h=new(12,.6); [h.杆([(9262,590),(9264,680),(9262,756)],'木',.34,3)]
-    m=大布(h,[(9086,632),(9116,642),(9160,653),(9204,644),(9240,618),(9263,594)],[(9086,644),(9112,680),(9150,706),(9190,704),(9226,676),(9252,636),(9263,606)],'米',.70,0,.0,3,.05); X,Y=h.X,h.Y; u=(X-9086)/177
-    for a,b,d in((.16,.10,-.05),(.40,.02,.05),(.66,-.10,-.06),(.84,-.12,.04)): h.dv(m&(u+b*(Y-650)/40+h.ly(24)*.05>a),d)          # 褶子从两头的角上放出来
-    h.dv(m&(Y>np.interp(X,[9086,9150,9190,9263],[668,694,692,602])+h.lx(20)[None]*5),-.05); return h
+    """后头高高拉起来的一大片篷布，从布庄屋顶兜到右边的高杆。最大的一道起伏。褶子从两头拴着的角上放出来，顺着兜的弧走，越往当中越浅。"""
+    h=new(12,.6); X,Y=h.X,h.Y; xs=X[0]; h.杆([(9262,590),(9264,680),(9262,756)],'木',.34,3)
+    m=大布(h,[(9086,632),(9116,642),(9160,653),(9204,644),(9240,618),(9263,594)],[(9086,644),(9112,680),(9150,706),(9190,704),(9226,676),(9252,636),(9263,606)],'米',.70,0,.0,3,.05)
+    列=m.any(0); T=np.where(列,m.argmax(0)+h.y0,0); B=np.where(列,h.y0+m.shape[0]-1-m[::-1].argmax(0),1); u=np.clip((X-9086)/177,0,1); s=(Y-T[None])/np.maximum(B-T,1)[None]; 高=np.maximum(B-T,1)[None]; h.dv(m&(s>.66+h.lx(26)[None]*.12),-.035)
+    for n,(c,弯,a,b,d) in enumerate(((.13,.10,.0,.52,1.),(.27,.13,.30,1.,.8),(.41,.10,.0,.80,1.1),(.56,.07,.18,1.,.9),(.70,.05,.0,.60,.8),(.83,.02,.36,1.,1.))):    # 每一道只走一段：一头粗、收在角上，一头细、散在布当中
+        线=c+弯*(2*u-1)**2*(-1 if n%2 else 1)+h.lx(33)[None]*.05; e=(s-线)*高; 走=np.clip((u-a)/(b-a),0,1); 头=走 if a>.05 else 1-走; 粗=.5+2.*头*d; q=m&(u>=a)&(u<=b)&(e>=0)&(e<粗); h.dv(q,-.065); h.dv(m&(u>=a)&(u<=b)&(e<0)&(e>=-1-1.6*头),.035)
+    h.dv(m&(Y>=B[None]-1),-.05); h.dv(m&(np.abs(Y-B[None]+4)<.5)&(h.lx(12)[None]>-.12),-.035)                   # 底边卷过一道的线脚
+    # 左角拴在布庄屋檐后头，被墙挡着，不画
+    q=h.box(9258,595,9265,601); h.put(q,'席',.48,True,True); [h.dv(q&(Y==y),-.14) for y in(596,598,600)]; h.dv(q&(X>9263),-.05); 绳(h,[(9264,601),(9266,606),(9264,612)],'席',.42); return h
 def 布庄():
     """镇上那套全画：矮女儿墙、木梁头、木格凸窗、抹泥的旧痕、墙根的旧砖。画完往墙色里收。"""
     F=764; h=new(21,.42,F); X,Y=h.X,h.Y; g=np.random.RandomState(5)

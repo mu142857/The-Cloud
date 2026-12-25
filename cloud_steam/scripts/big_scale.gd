@@ -9,19 +9,23 @@ extends Node2D
 ##
 ## 存档只看 ji_scale_gone：有它就直接摆残骸。水嘴开了、闸绳松了，没演完就退出的，回来接着演（她走到跟前才演）。
 ## 残骸顶上能踩：一条平台，写在 data/maps/sand_new.json 的 sand_ji_s1 里，requires 就是 ji_scale_gone。水嘴、闸绳那两下按键塞进 area.actions，从 opens.gd 转过来叫 run()。
-## 现在全是色块，等 云/art/sand_town/大秤/ 的图。每一样画在自己的函数里，换图一样一样换。
+## 现在全是色块。换图：把 云/art/sand_town/大秤/零件/ 整个文件夹拷成 art/newlook/scale/ 再导入，零件.json 和 25 张图齐了就全部换成图（_draw_kit 起），少一张就还是色块。
 
 const DATA := "res://data/drone.json"
 const HUES := "res://data/drone_look.json"
 const JAR := "res://art/newlook/areas/sand_ganji/props/掉在路上的罐.png"
+const KIT := "res://art/newlook/scale/"
 const FONT := preload("res://fonts/PixelFont_ui.ttf")
 const NEAR := 460.0                    # 她离这么近才演「倒下来」
 const QUEUE := ["两袋它都晃。", "Two sacks and it wobbles.", "Deux sacs, et elle vacille."]
 const EDGE := Vector2(5992, 399)       # 袋子从哪儿抓起来、放回哪儿
 const HOOK := Vector2(6036, 240)       # 小钩从肚子底下伸出来的地方
-## 西岸排队、桥头、主街在它没了以前、以后各有多挤：[早上, 晌午, 下午, 傍晚]；b 是最东站到哪
-const BEFORE := {"西岸排队": {"crowd": [3, 2, 3, 3], "b": 700.0}, "桥头": {"crowd": [1, 1, 1, 1]}, "西半条街": {"crowd": [2, 1, 2, 1]}}
+## 西岸排队、桥头、主街在它没了以前、以后各有多挤：[早上, 晌午, 下午, 傍晚]；a、b 是最西、最东站到哪
+const BEFORE := {"西岸排队": {"crowd": [3, 2, 3, 3], "b": 630.0}, "桥头": {"crowd": [1, 1, 1, 1], "a": 970.0}, "西半条街": {"crowd": [2, 1, 2, 1]}}
 const AFTER := {"西岸排队": {"crowd": [1, 1, 1, 1]}, "桥头": {"crowd": [3, 2, 3, 2]}, "西半条街": {"crowd": [3, 2, 4, 2]}}
+const QUAKE := [[0.0, 2], [0.05, -2], [0.1, 2], [0.15, 1], [0.2, 1], [0.25, -1], [1.1, 3], [1.15, 3], [1.2, -3], [1.25, 3], [1.3, -1], [1.35, -1], [1.4, -1]]          # 倒的时候镜头上下抖：[第几秒, 几像素]
+## 没事的时候眼睛 8 秒一圈：[秒, 往右看多少, 往下看多少, 睁多少]。看盘 → 扫过排队的 → 扫到桥头 → 回来 → 眨一下
+const GAZE := [[0.0, -0.32, 0.95, 0.72], [1.5, -0.32, 0.95, 0.72], [2.1, -0.95, 0.42, 0.8], [3.0, -0.98, 0.3, 0.8], [3.3, -0.9, 0.46, 0.8], [3.9, -0.9, 0.46, 0.78], [5.2, 0.92, 0.4, 0.76], [6.0, 0.92, 0.4, 0.74], [6.5, -0.32, 0.95, 0.72], [7.0, -0.32, 0.95, 0.72], [7.1, -0.32, 0.95, 0.3], [7.2, -0.32, 0.95, 0.04], [7.3, -0.32, 0.95, 0.4], [7.4, -0.32, 0.95, 0.72], [8.0, -0.32, 0.95, 0.72]]
 enum { WORK, FILL, SNAP, REACT, SLAM, FALL, GONE }
 
 var law: Node
@@ -47,9 +51,14 @@ var _say_t := 9.0
 var _look := 0.0                       # 还看她几秒
 var _met := false
 var _clang := 9.0                      # 「当」过去几秒
-var _shook := 3
+var _shook := QUAKE.size()
 var _wall: StaticBody2D
 var _front: Node2D
+var _over: Node2D                      # 身子和坛子：盖在眼睛上面，眼皮才遮得住
+var _fore: Node2D                      # 铁链：人的前面
+var _kit := {}                         # 零件.json 的「件」。空的 = 图还没齐，画色块
+var _pics := {}
+var _seen := 9.0                       # 她走到跟前几秒了
 var _bubble: Node2D
 var _sent := false                     # 通了以后的样子换上没有：路人、搬过来的水缸。她走开以后才换
 var _loose := -1.0                     # 木闸掉下来几秒了，-1 = 还顶着
@@ -73,6 +82,15 @@ func build(l: Node) -> void:
 	_front.material = CanvasItemMaterial.new()
 	_front.draw.connect(_draw_eye)
 	add_child(_front)
+	_over = Node2D.new()
+	_over.draw.connect(_draw_over)
+	_fore = Node2D.new()
+	_fore.draw.connect(_draw_fore)
+	_fore.z_index = int(area.town.Z.player) - int(area.town.Z.out_prop) + 1
+	for n in [_over, _fore]:
+		n.use_parent_material = true
+		add_child(n)
+	_read_kit()
 	_bubble = Node2D.new()
 	_bubble.draw.connect(_draw_say)
 	main.ui.add_child(_bubble)
@@ -204,9 +222,12 @@ func _physics_process(dt: float) -> void:
 	# 她走到跟前：看她一眼，又看回秤盘
 	if gap < 170.0 and here and not _met:
 		_met = true
-		_look = 1.5
+		_look = 2.0
+		_seen = 0.0
 	elif gap > 280.0: _met = false
 	_look = maxf(_look - dt, 0.0)
+	if not _kit.is_empty() and state < FALL and _seen < 0.5 and _seen + dt >= 0.5: law.sfx("tools_clink")          # 链子抖起来
+	_seen += dt
 	match state:
 		WORK: _work(dt, here)
 		FILL:
@@ -231,8 +252,8 @@ func _physics_process(dt: float) -> void:
 			lift = lerpf(_lift0, float(spec.travel), k * k)
 			if k >= 1.0: _hit()
 		FALL:
-			while _shook < 3 and _st >= _shook * 0.1:
-				main.cam_pos.y += 2.0 if _shook % 2 == 0 else -2.0
+			while _shook < QUAKE.size() and _st >= QUAKE[_shook][0]:
+				main.cam_pos.y += float(QUAKE[_shook][1])
 				_shook += 1
 			if _st >= float(spec.fall[-1].t): _down()
 
@@ -315,13 +336,14 @@ func look_up() -> float:
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_pick")]) if near_jar() else PackedStringArray()
 
-# ================================================================ 画：全是色块，等图
+# ================================================================ 画：图没齐的时候用的色块，换图在最底下
 func _process(_dt: float) -> void:
 	var mid: float = area.origin.x + 240.0 - home.x
 	visible = absf(mid - float(spec.at)) < 560.0 or absf(mid - float(all.tap.jar.xy[0])) < 300.0
 	if visible:
 		queue_redraw()
-		_front.queue_redraw()
+		for n in [_front, _over, _fore]: n.queue_redraw()
+	if not _kit.is_empty(): _hide_arch()
 	_bubble.queue_redraw()
 
 func _r(x: float, y: float, w: float, h: float, c: String) -> void:
@@ -350,6 +372,9 @@ func _draw() -> void:
 	if _jar_here():
 		var t: Texture2D = load(JAR)
 		draw_texture(t, Vector2(all.tap.jar.xy[0], all.tap.jar.xy[1]) - Vector2(floorf(t.get_width() / 2.0), t.get_height() - 1))
+	if not _kit.is_empty():
+		_draw_kit()
+		return
 	_draw_trough()
 	if state >= FALL: for i in 4: _r(6016 + i * 9, 243, 2, 9, "深")               # 梁上四道爪印
 	_draw_legs()
@@ -362,6 +387,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if state < SLAM: _draw_hook()
 	if state >= FALL and _st < 3.0: _draw_dust()
+	_draw_moved()
+
+## 通了以后，卖水的把缸搬过来，傍晚顶上晒着碗
+func _draw_moved() -> void:
 	if state == GONE and _sent:
 		_r(5884, 371, 22, 28, "锈亮")                              # 卖水的把缸搬过来了
 		_r(5882, 367, 26, 5, "锈")
@@ -403,6 +432,9 @@ func _draw_wheel(turn: float) -> void:
 	for p: Vector2 in [c + Vector2(-r - 6, 13), c + Vector2(0, r + 12), cleat + Vector2(-40, -6), cleat]: rope.append(Vector2(p.x, minf(p.y + fell, 398.0)))
 	draw_polyline(rope, hue["钉"], 1.0)
 	_r(cleat.x - 2, cleat.y - 3, 4, 7, "边亮")
+	_draw_smoke(c, r)
+
+func _draw_smoke(c: Vector2, r: float) -> void:
 	if lift > 20.0 and _loose < 0.0:                       # 冒烟
 		for i in 9:
 			var a := fposmod(_clock * 0.9 + i / 9.0, 1.0)
@@ -434,6 +466,26 @@ func _draw_pan() -> void:
 		if water > 0.0: draw_rect(Rect2(px - 26, roundf(py - 31.0), 22, 2), Color("e9b98a", water))
 	else:                                                     # 砸碎了：几块陶片散开
 		for i in 6: _r(px - 26 + i * 5 + minf(_st, 0.3) * (i - 2.5) * 40.0, minf(py - 4 - (i % 3) * 5.0 * maxf(1.0 - _st * 2.0, 0.0), 395.0), 5, 4, "锈亮")
+	_draw_sacks()
+
+## 砸到底那一下，盘上的两袋一前一后滑出盘沿，往东滚两圈停在地上。她走开以后跟碎坛子一起收走
+func _draw_slid() -> void:
+	if state < FALL or _sent or main.flag(all.tap.flag): return
+	var edge: float = float(spec.pan.x) + float(spec.pan.w) / 2.0
+	var top: float = float(spec.pan.y) + float(spec.travel)
+	for q: Array in [[0.0, 23.0, 3.0, 6118.0], [0.14, 14.0, 0.0, 6096.0]]:         # [第几秒动, 原来离盘心多远, 垫高几像素, 停在哪]
+		var t: float = maxf(_st - float(q[0]), 0.0)
+		var from: float = float(spec.pan.x) + float(q[1])
+		var x: float = lerpf(from, float(q[3]), 1.0 - pow(1.0 - minf(t / 1.1, 1.0), 2.4))
+		var over: float = smoothstep(edge - 4.0, edge + 8.0, x)                      # 出了盘沿才往下掉
+		var y: float = lerpf(top - float(q[2]), 401.0, over * over) - 5.0 * absf(sin(clampf((x - edge - 8.0) / 22.0, 0.0, 1.0) * PI))
+		var k: float = (1.0 - pow(1.0 - minf(floorf(t * 10.0) / 11.0, 1.0), 2.4)) * TAU     # 位置是平滑的，样子十分之一秒一换
+		draw_set_transform(Vector2(roundf(x - 1.0), roundf(y - 9.0)), k)
+		_sack(Vector2(1, 9), 1)
+	draw_set_transform(Vector2.ZERO)
+
+func _draw_sacks() -> void:
+	_draw_slid()
 	if state == REACT and _held[0] > 0:                        # 扔开的那一袋
 		if _st < 0.8: _sack(_held[1], _held[0])
 		else:
@@ -451,7 +503,8 @@ func _sack(at: Vector2, n: int) -> void:
 ## 袋子在哪：[几袋, 袋底]。0 = 没有
 func _bag() -> Array:
 	var on := Vector2(float(spec.pan.x) + 14.0, float(spec.pan.y) + lift)
-	if state >= SLAM: return [0 if water > 0.0 or main.flag(all.tap.flag) else 2, on + Vector2(0, _drop(0.1, 392.0 - on.y))] if state != GONE else [0, on]
+	if state >= FALL: return [0, on]                            # 滑下去了，见 _draw_slid()
+	if state == SLAM: return [0 if water > 0.0 or main.flag(all.tap.flag) else 2, on]
 	if state == SNAP: return [0, on]
 	if state == REACT: return [0, on] if _st < 0.8 else [2, _carry((_st - 0.8) / 1.8, on)]
 	for q in [[0.0, 2.0, 4.5, 6.0, 1], [9.0, 11.0, 14.5, 16.0, 2]]:
@@ -524,6 +577,9 @@ func _dome(squash: float) -> void:
 	draw_circle(Vector2(0, roundf(8 * squash)), 15 * squash, hue["中"])
 
 func _draw_eye() -> void:
+	if not _kit.is_empty():
+		_kit_eye()
+		return
 	var glow := 1.0
 	var q := _pose()
 	if state == GONE: return
@@ -546,11 +602,7 @@ func _draw_eye() -> void:
 func _draw_trough() -> void:
 	var a := Vector2(all.tap.trough[0][0], all.tap.trough[0][1])
 	var b := Vector2(all.tap.trough[1][0], all.tap.trough[1][1])
-	var roof := Vector2(all.tap.roof.xy[0], all.tap.roof.xy[1])
-	_r(roof.x + 2, roof.y - 20, 4, 21, "锈")                   # 立管和嘴
-	_r(roof.x + 4, roof.y - 20, 9, 4, "锈亮")
-	_r(roof.x + 10, roof.y - 16, 3, 5, "锈")
-	if main.flag(all.tap.flag): _r(roof.x + 1, roof.y - 25, 8, 3, "边亮")
+	_draw_spout()
 	if state >= FALL and _st > 0.75:                            # 倒下来砸断了半截，断的那截掉在地上
 		var cut := a.lerp(b, 0.45)
 		var down := _drop(0.75, 94.0)
@@ -559,7 +611,19 @@ func _draw_trough() -> void:
 		b = cut
 	draw_line(a + Vector2(0, 2), b + Vector2(0, 2), hue["锈"], 5.0)
 	draw_line(a, b, hue["锈亮"], 1.0)
+	_draw_water(a, b)
+
+## 水铺屋檐上的立管和嘴
+func _draw_spout() -> void:
+	var roof := Vector2(all.tap.roof.xy[0], all.tap.roof.xy[1])
+	_r(roof.x + 2, roof.y - 20, 4, 21, "锈")                   # 立管和嘴
+	_r(roof.x + 4, roof.y - 20, 9, 4, "锈亮")
+	_r(roof.x + 10, roof.y - 16, 3, 5, "锈")
+	if main.flag(all.tap.flag): _r(roof.x + 1, roof.y - 25, 8, 3, "边亮")
+
+func _draw_water(a: Vector2, b: Vector2) -> void:
 	if state != FILL: return
+	var roof := Vector2(all.tap.roof.xy[0], all.tap.roof.xy[1])
 	var run_ := clampf(_st / 0.6, 0.0, 1.0)
 	_r(roof.x + 11, roof.y - 11, 2, minf(_st * 90.0, 14.0), "亮")
 	draw_line(a + Vector2(0, -1), a.lerp(b, run_) + Vector2(0, -1), Color("f2d8b4"), 2.0)
@@ -598,3 +662,156 @@ func _draw_say() -> void:
 	_bubble.draw_rect(r, Color(Color8(25, 24, 40), 0.88 * a))
 	_bubble.draw_rect(r.grow(-0.5), Color(Color8(246, 227, 199), 0.27 * a), false, 1.0)
 	_bubble.draw_string(FONT, r.position + Vector2(7, 2 + FONT.get_ascent(12)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Color8(246, 227, 199), a))
+
+# ================================================================ 换成图：零件.json 的 at 就是镇坐标，和这里一样
+## 从后到前：牌坊 → 槽绳 → 小钩 → 腿 → 桩、闸绳 → 水槽 → 车轮 → 秤砣、秤绳 → 吊架、木闸 → 缸、秤盘 → 爪 → 烟 →（_front）眼 →（_over）身、坛子 → 人 →（_fore）铁链
+func _read_kit() -> void:
+	if not FileAccess.file_exists(KIT + "零件.json"): return
+	var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KIT + "零件.json"))["件"]
+	for k in book:
+		if not ResourceLoader.exists(KIT + str(book[k]["图"])): return
+	for k in book: _pics[k] = load(KIT + str(book[k]["图"]))
+	_kit = book
+
+## 零件 what 的第 i 格，挪开 off
+func _put(on: CanvasItem, what: String, i := 0, off := Vector2.ZERO) -> void:
+	var q: Dictionary = _kit[what]
+	var cell := Vector2(q["格"][0], q["格"][1])
+	var cols := int(q["列"])
+	i = clampi(i, 0, int(q["几格"]) - 1)
+	on.draw_texture_rect_region(_pics[what], Rect2((Vector2(q.at[0], q.at[1]) + off).round(), cell), Rect2(Vector2(i % cols, i / cols) * cell, cell))
+
+## 一串数里离 v 最近的是第几个
+func _near(list: Array, v: float) -> int:
+	var best := 0
+	for i in list.size(): if absf(float(list[i]) - v) < absf(float(list[best]) - v): best = i
+	return best
+
+## 倒到第几格，最后一格一直留着（读档进来 _st 从 9 起，直接是最后一格）。一格多少毫秒写在 零件.json 里
+func _fall_i() -> int:
+	var q: Dictionary = _kit["倒_后"]
+	return mini(int(_st * 1000.0 / float(q["毫秒"])), int(q["几格"]) - 1)
+
+## 喘气往下沉几像素：4 秒一口，沉的那一截挂着的东西一起沉。秤砣升到一半以上梁再弯一点
+func _sag() -> int:
+	return (1 if cos(TAU * _clock / 4.0) < 0.0 else 0) + (1 if lift > float(spec.travel) / 2.0 else 0)
+
+## 她走近以后链子抖到第几格，-1 = 没在抖
+func _rattle() -> int:
+	var i := int((_seen - 0.5) * 1000.0 / float(_kit["铁链_抖"]["毫秒"]))
+	return i if _seen >= 0.5 and i < int(_kit["铁链_抖"]["几格"]) and state < FALL else -1
+
+func _wheel_i(turn: float) -> int:
+	return posmod(roundi(turn / TAU * float(_kit["车轮"]["几格"])), int(_kit["车轮"]["几格"]))
+
+func _draw_kit() -> void:
+	_draw_spout()
+	if state >= FALL:
+		var i := _fall_i()
+		var now: Dictionary = _kit["倒_后"]["逐格"][i]
+		var arch := "牌坊_爪印" if now["爪印"] else "牌坊_压弯"
+		var hung := Vector2(0, float(now["轮和吊架往下"]))
+		_put(self, arch, _near(_kit[arch]["弯"], float(now["弯"])))
+		_put(self, "吊架", 0, hung)
+		_put(self, "车轮", _wheel_i(_spin + float(spec.travel) / float(spec.wheel_r)), hung)
+		if _sent: _wreck_swept(i)
+		else: _put(self, "倒_后", i)
+		_draw_slid()
+		_draw_moved()
+		return
+	var sag := Vector2(0, _sag())
+	var r := _rattle()
+	_put(self, "牌坊_压弯", _near(_kit["牌坊_压弯"]["弯"], 5.0 + sag.y))
+	_put(self, "槽绳")
+	if _bag()[0] < 1 and not (state == REACT and _st < 0.8): _put(self, "小钩", 0, sag)
+	_put(self, "腿_西", 0, Vector2(-float(_kit["铁链_抖"]["腿往西拽"][r]) if r >= 0 else 0.0, 0))
+	_put(self, "腿_东")
+	_put(self, "桩")
+	var c := Vector2(spec.wheel[0], spec.wheel[1])
+	var fell := minf(330.0 * _loose * _loose, 396.0) if _loose >= 0.0 else 0.0
+	if _loose < 0.0: _put(self, "闸绳")
+	else:                                                      # 解开了，掉在地上
+		var rope := PackedVector2Array()
+		for p: Vector2 in [Vector2(6028, 304), Vector2(6090, 334), Vector2(6146, 350)]: rope.append(Vector2(p.x, minf(p.y + fell, 398.0)))
+		draw_polyline(rope, hue["钉"], 1.0)
+	_put(self, "水槽")
+	_put(self, "车轮", _wheel_i(lift / float(spec.wheel_r) + (PI * smoothstep(0.0, 0.5, _st) if state == REACT else 0.0)), sag)
+	var up := roundf(lift)
+	var turn: Array = _kit["秤砣"]["扭"]
+	_put(self, "秤砣", _near(turn, 0.16 * sin(TAU * _clock / 8.0)), sag + Vector2(0, -up))
+	_ropes(sag, up)
+	_put(self, "吊架", 0, sag)
+	_put(self, "木闸", 0, Vector2(0, minf(fell, 92.0)) if _loose >= 0.0 else sag)
+	_draw_smoke(c, float(spec.wheel_r))
+	var pan := sag + Vector2(0, up)
+	_put(self, "盘上的缸", 0, pan)
+	if water > 0.0: draw_rect(Rect2(6008, roundf(313.0 + pan.y), 14, 2), Color("e9b98a", water))
+	_put(self, "秤盘", 0, pan)
+	_draw_sacks()
+	if state < SLAM and (_bag()[0] > 0 or state == REACT and _st < 0.8): _draw_hook()          # 伸出去抓袋子的胳膊还没有图
+	var a := Vector2(all.tap.trough[0][0], all.tap.trough[0][1])
+	_draw_water(a, Vector2(all.tap.trough[1][0], all.tap.trough[1][1]))
+	_put(self, "爪", _near(_kit["爪"]["松"], 2.0 if _clang < 0.18 else 0.0), sag)
+	_put(self, "烟", int(_clock * 1000.0 / float(_kit["烟"]["毫秒"])) % int(_kit["烟"]["几格"]))
+
+## 秤绳：图是没升没降时的样子。盘子那边往下接一截，秤砣那边从底下收掉一截
+func _ropes(sag: Vector2, up: float) -> void:
+	var q: Dictionary = _kit["秤绳"]
+	var at := Vector2(q.at[0], q.at[1]) + sag
+	var h := float(q["格"][1])
+	var tall := clampf(h - up, 22.0, h)
+	draw_texture_rect_region(_pics["秤绳"], Rect2(at, Vector2(22, h)), Rect2(0, 0, 22, h))
+	draw_texture_rect_region(_pics["秤绳"], Rect2(at + Vector2(22, 0), Vector2(22, tall)), Rect2(22, 0, 22, tall))
+	if up > 0.0: draw_rect(Rect2(at + Vector2(0, 42), Vector2(2, up)), Color8(107, 65, 46))
+	elif up < 0.0: draw_rect(Rect2(at + Vector2(42, h), Vector2(2, -up)), Color8(107, 65, 46))
+
+## 卖水的把缸搬到 5884 以前，碎坛子收走：残骸图从 5906 往东才画
+func _wreck_swept(i: int) -> void:
+	var q: Dictionary = _kit["倒_后"]
+	var cell := Vector2(q["格"][0], q["格"][1])
+	var cut := 5906.0 - float(q.at[0])
+	draw_texture_rect_region(_pics["倒_后"], Rect2(Vector2(q.at[0] + cut, q.at[1]), cell - Vector2(cut, 0)), Rect2(Vector2(i % int(q["列"]), i / int(q["列"])) * cell + Vector2(cut, 0), cell - Vector2(cut, 0)))
+
+## 眼睛现在 [往右看多少, 往下看多少, 睁多少, 瞳孔]
+func _gaze() -> Array:
+	var from := Vector2(6050, 210)
+	if state == REACT and _st > 0.3 or state == SLAM or state == SNAP:          # 瞪大了：先看轮子，再看盘
+		var d := (Vector2(spec.wheel[0], spec.wheel[1]) if state == REACT and _st < 1.1 else Vector2(float(spec.pan.x), float(spec.pan.y) + lift)) - from
+		return [d.normalized().x, d.normalized().y, 0.96, 0.55]
+	if _look > 0.0 and state < REACT:
+		var d: Vector2 = (main.player.position - home - Vector2(0, 24) - from).normalized()
+		return [d.x, d.y, 0.96, 0.55]
+	if _bag()[0] > 0 or state == FILL: return [-0.32, 0.95, 0.72, 1.0]
+	var t := fposmod(_clock, 8.0)
+	for i in range(1, GAZE.size()):
+		if t > GAZE[i][0]: continue
+		var k: float = (t - GAZE[i - 1][0]) / (GAZE[i][0] - GAZE[i - 1][0])
+		return [lerpf(GAZE[i - 1][1], GAZE[i][1], k), lerpf(GAZE[i - 1][2], GAZE[i][2], k), lerpf(GAZE[i - 1][3], GAZE[i][3], k), 1.0]
+	return [-0.32, 0.95, 0.72, 1.0]
+
+func _kit_eye() -> void:
+	if state >= FALL: return                                   # 倒下来的图里自己带着眼睛
+	var g := _gaze()
+	var rows: Array = _kit["眼"]["行"]
+	var row := 0
+	for i in rows.size(): if absf(rows[i][0] - g[1]) + absf(rows[i][1] - g[3]) * 9.0 < absf(rows[row][0] - g[1]) + absf(rows[row][1] - g[3]) * 9.0: row = i
+	_put(_front, "眼", row * int(_kit["眼"]["列"]) + clampi(roundi((g[0] + 1.0) / 0.25), 0, 8), Vector2(0, _sag()))
+
+func _draw_over() -> void:
+	if _kit.is_empty() or state >= FALL: return
+	_put(_over, "身_眼窝是空的", _near(_kit["身_眼窝是空的"]["睁"], _gaze()[2]), Vector2(0, _sag()))
+	_put(_over, "坛子", 0, Vector2(0, _sag()))
+
+func _draw_fore() -> void:
+	if _kit.is_empty(): return
+	if state >= FALL:
+		_put(_fore, "倒_前", _fall_i())
+		return
+	var r := _rattle()
+	if r >= 0: _put(_fore, "铁链_抖", r)
+	else: _put(_fore, "铁链_平时", int(_clock * 1000.0 / float(_kit["铁链_平时"]["毫秒"])) % int(_kit["铁链_平时"]["几格"]))
+
+## 地图上原来那座牌坊收起来，换成会弯的这张
+func _hide_arch() -> void:
+	for w in area.stream.wides:
+		if str(w.spec.layer) == "牌坊" and is_instance_valid(w.node): w.node.visible = false

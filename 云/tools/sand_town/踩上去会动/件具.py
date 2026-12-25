@@ -6,6 +6,14 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '凉沟'))
 import 板 as N
+import json
+CLOUD_ = Path(__file__).resolve().parents[3]; ART_ = CLOUD_ / 'art/sand_town'
+读 = lambda p: np.array(Image.open(p).convert('RGBA'))
+def 交(区, T, 件, 抠, corner, layers, 脚本, 坐标):
+    """写 图.png、件.json 和 抠好的/（原图在 art/sand_town/ 底下的路径 → 拆过的图。cloud_steam/tools/moved.py 按这个路径找）"""
+    出 = ART_ / '踩上去会动' / 区; [f.unlink() for f in (出 / '抠好的').rglob('*.png')]; 件.sort(key=lambda d: ('deck', 'shed', 'lean', 'ropeladder').index(d['type'])); 图 = T.图(); 出.mkdir(parents=True, exist_ok=True); Image.fromarray(图).save(出 / '图.png', optimize=True)
+    for p, a in 抠.items(): q = 出 / '抠好的' / p; q.parent.mkdir(parents=True, exist_ok=True); Image.fromarray(a).save(q, optimize=True)
+    (出 / '件.json').write_text(json.dumps(dict(_说明=f'tools/sand_town/踩上去会动/{脚本} 出的，别手改。坐标 = {坐标}', corner=corner, layers=layers, things=件), ensure_ascii=False, separators=(',', ':'))); print('图', 图.shape[1::-1], len(件), '样，拆过的图', len(抠), '张，件.json', (出 / '件.json').stat().st_size // 1024, 'KB')
 class 图集:
     """先收着，最后按高矮排好再定位置（放() 给出去的那个 [x, y, 宽, 高] 到 图() 才填上）。"""
     def __init__(s, w=1024): s.w, s.q = w, []

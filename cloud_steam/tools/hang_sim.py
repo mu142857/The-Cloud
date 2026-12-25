@@ -162,7 +162,7 @@ class Lean:
             if first or foot != me["foot"]:
                 s.rest = False
                 if first or foot % 3 == 0: s.k[1] += (r["grab"] if first else r["step"]) * me["weight"] * r["knock"] * math.tau
-                if s.host.rng.random() < .25: s.host.grain(d["x"], me["y"], 1)
+                if s.host.rng.random() < .25: s.host.grain(d["x"] + d.get("slope", 0) * (me["y"] - d["y0"]), me["y"], 1)
             me["on"], me["foot"] = d, foot
         if s.rest: return
         for i, a in enumerate(s.s): a[0], a[1] = spring(*a, r["press"] if i in feet else 0., r["freq"], r["damp"], dt)
@@ -207,7 +207,7 @@ class RopeLadder:
             if me["on"] is not d:                                       # 刚抓上去
                 for i in range(n): s.v[i] += r["grab"] * me["weight"] * (i + 1) / n
                 s.w[1] += r["sway"] * me["weight"] * (1 if me["y"] > (d["y0"] + d["y1"]) / 2 else -1)
-            elif foot != me["foot"] and s.host.rng.random() < .3: s.host.grain(d["x"], me["y"], 1)
+            elif foot != me["foot"] and s.host.rng.random() < .3: s.host.grain(d["x"] + d.get("slope", 0) * (me["y"] - d["y0"]), me["y"], 1)
             me["on"], me["foot"] = d, foot
             if abs(me["vy"]) > 1:
                 was = int(me["walk"] / r["beat"] * 2); me["walk"] += dt
@@ -238,6 +238,7 @@ class Deck:
     def __init__(s, d, host):
         s.d, s.host, s.r = d, host, RULE["码头"]; s.s = [[0., 0.] for _ in d["planks"]]; s.wait = []; s.rest = True; s.mid = [(q[0] + q[1]) / 2 for q in d["planks"]]
         s.x0 = d["x0"]; th = d.get("things", {}); s.sit = {n: th[n] for n in ("菜筐", "绳堆", "绞盘") if n in th}; s.hangs = [Hang(th["灯"], 2462, 2213, RULE["吊灯"], host)] if "灯" in th else []
+        s.hangs += [Hang(q, q["x"], q["y"], RULE["吊灯"], host) for q in d.get("hang", ())]
         s.soft = d.get("soft", 1.); s.line = lambda x: float(np.interp(x, *zip(*d["line"]))) if "line" in d else d["y"]
         s.firm = [clamp(.35 + min(m - s.d["x0"], s.d["x1"] - m) / 40, 0, 1) for m in s.mid]      # 两头架在实处，沉得少
     def idx(s, x): return min(range(len(s.mid)), key=lambda i: abs(s.mid[i] - x))
@@ -277,12 +278,14 @@ class Deck:
         for n, q in s.sit.items(): x, w = q["at"][0], q["cell"][2]; back.cell(q["cell"], x, q["at"][1] + clamp(max(ys[x + 3 - d["x0"]:x + w - 3 - d["x0"]]) - d["y"], -1, 2))
         Bridge._strip(s, main, d["deck"], d["deck_top"], ys)
         if "cord" in d: q = d["cord"]; main.cell(q["cell"], q["at"][0], q["at"][1] + rnd(s.off(q["x"])))
-        for h in s.hangs: h.paint(back)
+        for h in s.hangs:
+            if "long" in h.d: h.sink = rnd(s.off(h.x))
+            h.paint(back)
 
 
 class Hang:
     """一根绳吊着的：整根一起摆。stiff：底下是重的硬东西，绳斜着、东西不斜。"""
-    def __init__(s, d, x, y, r, host): s.d, s.x, s.y, s.r, s.host = d, x, y, r, host; s.a = [0., 0.]; s.h = d["cell"][3]; s.was = 0.
+    def __init__(s, d, x, y, r, host): s.d, s.x, s.y, s.r, s.host = d, x, y, r, host; s.a = [0., 0.]; s.h = d["cell"][3]; s.was = 0.; s.sink = 0
     def shake(s, hit, x): s.a[1] += hit * s.r["shake"] * s.r["freq"] * math.tau * (1 if x < s.x else -1) * 1.
     def step(s, dt):
         r = s.r
@@ -291,7 +294,7 @@ class Hang:
         s.a[0], s.a[1] = spring(*s.a, 0., r["freq"], r["damp"], dt); s.a[0] = clamp(s.a[0], -r["most"], r["most"])
         if abs(s.a[0]) < .3 and abs(s.a[1]) < 1.: s.a = [0., 0.]
     def paint(s, on):
-        c = s.d["cell"]; long = 4; rows(on, c, *s.d["at"], [rnd(s.a[0] * min((k + s.d["at"][1] - s.y) / long, 1.)) for k in range(s.h)])
+        c = s.d["cell"]; long = s.d.get("long", 4); rows(on, c, s.d["at"][0], s.d["at"][1] + s.sink, [rnd(s.a[0] * min((k + s.d["at"][1] - s.y) / long, 1.)) for k in range(s.h)])
 
 
 # ================================================================ 绳吊着的整座棚子
@@ -367,13 +370,13 @@ class Her:
         s.t += dt; new = s._keys(dt); tap = new - s.held; s.held = new
         me = s.host.me; me.update(hit=0., jumped=False); d = ("right" in s.held) - ("left" in s.held)
         if s.state == "climb":
-            v = ("down" in s.held) - ("up" in s.held); s.vy = v * CLIMB; s.y += s.vy * dt; s.x = s.l["x"]; s.vx = 0.
+            v = ("down" in s.held) - ("up" in s.held); s.vy = v * CLIMB; s.y += s.vy * dt; s.x = s.l["x"] + s.l.get("slope", 0) * (s.y - s.l["y0"]); s.vx = 0.
             if s.y <= s.l["y0"] and v < 0 or s.y >= s.l["y1"] and v > 0: s.y = s.l["y0"] if v < 0 else s.l["y1"]; s.state, s.l, s.vy = "ground", None, 0.
         else:
             go = d * RUN * (1.5 if "run" in s.held else 1.); rate = RUN / (.3 if d else .2) * (2 if d and s.vx * d < 0 else 1) * (1.5 if "run" in s.held else 1); s.vx += clamp(go - s.vx, -rate * dt, rate * dt); s.face = d or s.face
             if s.state == "ground":
                 for l in s.ladders:
-                    if abs(l["x"] - s.x) < 7 and ("up" in s.held and abs(l["y1"] - s.y) < 4 or "down" in s.held and abs(l["y0"] - s.y) < 4): s.state, s.l = "climb", l; s.x = l["x"]; break
+                    if abs(l["x"] + l.get("slope", 0) * (s.y - l["y0"]) - s.x) < 7 and ("up" in s.held and abs(l["y1"] - s.y) < 4 or "down" in s.held and abs(l["y0"] - s.y) < 4): s.state, s.l = "climb", l; s.x = l["x"]; break
             if s.state != "climb":
                 if "jump" in tap and s.state == "ground" and s.wind <= 0: s.wind = .1 + dt
                 if s.wind > 0:
@@ -464,7 +467,7 @@ key = lambda n: next(d for d in THINGS if d["name"] == n)
 
 class World:
     def __init__(s, names, road, x, todo, ladders=(), y=None):
-        s.host = Host(); s.t = {n: MAKE[key(n)["type"]](key(n), s.host) for n in names}; ls = [dict(x=key(n)["x"], y0=key(n)["y0"], y1=key(n)["y1"], thing=key(n)) for n in ladders]; s.her = Her(s.host, road, x, ls, todo, y)
+        s.host = Host(); s.t = {n: MAKE[key(n)["type"]](key(n), s.host) for n in names}; ls = [dict(x=key(n)["x"], slope=key(n).get("slope", 0), y0=key(n)["y0"], y1=key(n)["y1"], thing=key(n)) for n in ladders]; s.her = Her(s.host, road, x, ls, todo, y)
     def step(s, dt=DT): s.her.step(dt); [t.step(dt) for t in s.t.values()]; s.host.tick(dt)
     def low(s):
         """她该画低几像素、偏几像素。离地 40 像素以内按高度慢慢收，所以起跳、落地都不会闪一下。"""

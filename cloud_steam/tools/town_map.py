@@ -205,31 +205,40 @@ def things(im, f, l, y0, x0, behind):
         put(im, c.transpose(Image.FLIP_LEFT_RIGHT) if flip else c, CAM[0] - X0 + x0 + x, CAM[1] - Y0 + y0 + y)
 
 
+CLOCK = None                                                                  # 第几秒，看风吹到哪了。None = 没有风
 def wides(im, slots, open_):
+    import swing
     for w in J["wide"] if J else []:
         if w.get("look", "new" if NEW else "old") != ("new" if NEW else "old"): continue
         if w["over"] not in slots or "later" in w and "--later" not in sys.argv or open_ and "fades" in w or PART not in w.get("when", [PART]): continue
         s = w.get("speed", 1)
         if s != 1:
             if s > 1 and not SHOT: continue
+            if "with" in w: w = {**next(q for q in J["wide"] if q["pic"] == w["with"]), "crop": w}      # 傍晚的暖橙：跟着底下那一件
             if "fade_y" in w and not w["fade_y"][0] < CAM[1] < w["fade_y"][3]: continue
             d = CAM[0] - w["ref"] if SHOT else w["at"][0] + w["size"][0] / 2 - 240 - w["ref"]
             d = d if SHOT else d / s                                            # 整张图：镜头正对着它的时候它在哪
             x = w["at"][0] + d - int(d * s // 1)
         else: x = w["at"][0]
         dy = CAM[1] - w.get("ref_y", 0); y = w["at"][1] + (dy - int((dy * w["speed_y"] + .5) // 1) if "speed_y" in w else 0)      # 坡后面的几层竖着也慢，和 stream.gd 的 _wide_at 一样
-        t = Image.open(ROOT / w["pic"][6:]).convert("RGBA")
-        if "eve" in w and not TINT: continue
+        over = w.get("crop"); t = Image.open(ROOT / (over or w)["pic"][6:]).convert("RGBA")
+        if "eve" in (over or w) and not TINT: continue
         if "sunny" in w and SHOT:
             import numpy as np
             L = json.loads((ROOT / "data/sky.json").read_text())["走法"]["地上"]["影浓"]; k = float(np.interp(CAM[0], *zip(*L)))
             if k < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * k)))
         if "fade_y" in w and SHOT:
             u = lambda a, b: min(1, max(0, (CAM[1] - a) / (b - a))); g = lambda v: v * v * (3 - 2 * v); k = g(u(*w["fade_y"][:2])) * (1 - g(u(*w["fade_y"][2:])))
+            flat, h = w.get("flat", [0, 0]), w["size"][1]; y = min(y, CAM[1]) if flat[0] else y; y = max(y, CAM[1] + 270 - h) if flat[1] else y        # 和 stream.gd 一样：平边贴着屏幕，换层整件挪出去
+            if w.get("leave"): y += int((1 - g(k)) * w["leave"] * max(y + h - CAM[1] if w["leave"] < 0 else CAM[1] + 270 - y, 0) + .5 * w["leave"]); k = 1
             if k < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * k)))
+        if over: x += over["at"][0] - w["at"][0]; y += over["at"][1] - w["at"][1]
         if TINT and w.get("add"): t = beam(t, w)
         elif TINT: t = near(t) if s > 1 and "dusk" not in w else dim(t, w.get("dusk") or [.94, .7, .62]) if "dusk" in w or s != 1 else world(t, w["at"][0], w["at"][1])
-        if "cells" in w: k = w["sway"][w["start"] % len(w["sway"])] * w["size"][0]; t = t.crop((k, 0, k + w["size"][0], w["size"][1]))      # 会晃的前景：第一拍那格
+        if "hang" in w: t = swing.pose(t, w["size"], w["hang"], CLOCK, round(x))      # 零件图：照风摆好，和 scripts/sway.gd 一样
+        elif "cells" in w:                                                     # 几格横排的：看风的挑格子，水和火照次序放
+            mid = round(x) + w["size"][0] / 2; k = (3 if CLOCK is None else 3 + round(3 * max(-1, min(1, swing.wave(int(CLOCK * 10 + 1e-6) / 10 - mid / 95 + 50 - w["wind"], 1.8))))) if "wind" in w else w["sway"][(int((CLOCK or 0) * 10) + w["start"]) % len(w["sway"])]
+            wide_ = (over or w)["size"][0]; t = t.crop((k * wide_, 0, (k + 1) * wide_, t.height))
         put(im, t, round(x) - X0, y - Y0, w.get("add"))
 
 
@@ -244,6 +253,17 @@ def locks(im, z):
         for i in range(0, len(f), 3):
             x, y, w, h = b["cells"][f[i]]
             if X0 <= f[i + 1] + w and f[i + 1] < X0 + W: t = T.crop((x, y, x + w, y + h)); put(im, world(t, f[i + 1], f[i + 2]) if TINT else t, f[i + 1] - X0, f[i + 2] - Y0)
+
+
+def hung(im, layer):
+    """踩上去会动的（hang.gd 画的：集市、暗渠、陶瓦镇的梯子、木台、棚顶），停着的样子。层次和 scripts/area.gd 的 _build_hang 一样"""
+    if not NEW: return
+    import hang_rest
+    x0, y0, w, h = (*CAM, 480, 270) if SHOT else (X0, Y0, W, H)
+    for n, f in hang_rest.FOLDERS.items():
+        if n == "凉沟" or not (f / "件.json").exists(): continue
+        c = json.loads((f / "件.json").read_text())["corner"]; t = hang_rest.still(n, round(x0) + c[0], round(y0) + c[1], w, h, layer=layer)
+        if t.getbbox(): put(im, world(t, round(x0), round(y0)) if TINT else t, round(x0) - X0, round(y0) - Y0)
 
 
 def whole(open_):
@@ -274,8 +294,9 @@ def whole(open_):
         for b in B:
             for l in b["w"]["layers"]:
                 if l["name"] == n: pic(b, n, l.get("at", (0, 0)))
+        if n != "cliff": hung(im, n)
         locks(im, n)
-        for k in range(7): wides(im, [[n, k]] if n != "main" else [["main", k - 1]] if 0 < k < 4 else [], open_)
+        for k in range(7): wides(im, [[n, k]] if n != "main" else [["main", k - 1]] if 0 < k < 4 else [], open_); n == "cliff" and k == 1 and hung(im, "cliff")
     def houses(*parts):
         for part in parts:
             for b in B:
@@ -293,7 +314,7 @@ def whole(open_):
     houses("屋身", "室内", "漏光")
     wides(im, [["main", 2]], open_); props(True); wides(im, [["main", 3]], open_); folk(True)
     if not open_: houses("前墙")
-    wides(im, [["main", 5]], open_)                                             # 集市的棚架、摊子：前墙前面、小物件后面
+    wides(im, [["main", 5]], open_); hung(im, "front")                                             # 集市的棚架、摊子：前墙前面、小物件后面
     props(False)
     wides(im, [["main", 7]], open_)
     if DEEP and NEW: gate(im, True)

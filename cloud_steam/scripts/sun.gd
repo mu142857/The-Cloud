@@ -193,7 +193,7 @@ func _body_mat(kind: String, cell: Vector4, room_name := "", o := {}) -> ShaderM
 	var key := "%s|%s|%s|%s" % [kind, cell, room_name, o.painted.resource_path if o.has("painted") else ""]
 	if not _mats.has(key):
 		var k: Dictionary = spec["种类"][kind]
-		var m := _new(BODY)
+		var m := _new(load(k["画法"]) if k.has("画法") else BODY)      # 主角有自己的一份
 		_mats[key] = m
 		_tones(m, k, {"晒": "sunny", "影": "dull", "柱": "beam"})
 		_push_to(m, {"cell": cell, "mid_y": cell.w - (float(k["脚"]) - float(k["中"][1])), "head": float(k["头"])})

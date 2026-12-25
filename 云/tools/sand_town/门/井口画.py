@@ -127,32 +127,35 @@ def 菜窖口():
     for i,(d,c) in enumerate(((0,4),(-1,5),(1,5),(0,6),(-1,5),(1,4),(0,5),(0,3))): p(a,C-3+d,上+36+i*2,石,c-1.6); p(a,C-3+d,上+37+i*2,石,c-3)      # 横木上挂着的一辫蒜
     接光(a,'菜窖口',上,深,34); 掀盖(a,上); return a,上
 def 掀盖(a,上):
-    """朝后掀起来的一块板，看见的是背面：五条板子长短不齐，钉着两根横档、一根斜撑，底下两只铰连着口沿，铁环上拴着吊杆下来的绳"""
-    高=[17,19,19,18,14]; 左=[-14,-8,-2,4,10]
-    歪=lambda x: round((14-x)*.09)                                   # 绳子拽着左边，板子左高右低
+    """朝后掀起来的一块板，看见的是背面：五条板子长短不齐，钉着两根横档、一根斜撑，底下两只铰连着口沿；右边一根木棍撑着，铁环上垂一截拉绳"""
+    高=[17,19,20,18,14]; 左=[-14,-8,-2,4,10]
+    歪=lambda x: round((14-x)*.09)                                   # 板子左高右低
     for i,(h,x0) in enumerate(zip(高,左)):
-        for x in range(x0,x0+5+(i==2)):
-            for y in range(2,h+歪(x)+1):
-                t=2.5+[.2,-.4,.4,0,-.3][i]-(.9 if x==x0+4+(i==2) else 0)-(1 if (y*5+i*13)%17==0 and x%3 else 0)-(.7 if y<5 else 0)
+        for x in range(x0,x0+5+(i==2)+(i in(0,1,3))):
+            for y in range(0,h+歪(x)+1):
+                t=2.5+[.2,-.4,.4,0,-.3][i]-(1.2 if x==x0+4+(i==2)+(i in(0,1,3)) else 0)-(1 if (y*5+i*13)%17==0 and x%3 else 0)-(.8 if y<4 else 0)
                 if y==h+歪(x): t=5.6
                 if y==h+歪(x) and i==4 and x>x0+2: continue           # 角上劈掉一块
                 p(a,C+x,上-1-y,板,t)
     for x in range(-11,9):                                           # 斜撑，从左下横档到右上横档
         y=6+round((x+11)*.42)
-        for q in(0,1): p(a,C+x,上-1-y-q,板,3.7 if q else 1.5)
+        for q in(0,1): p(a,C+x,上-1-y-q,板,3.7 if q else 1.3)
     for y0,x1 in((4,14),(14,12)):                                     # 横档：比板子短，钉子露着
         for x in range(-13,x1):
             k=y0+歪(x)
-            for q,t in((2,4.6),(1,3.4),(0,1)): p(a,C+x,上-1-k-q,板,t)
+            for q,t in((2,4.6),(1,3.4),(0,.8)): p(a,C+x,上-1-k-q,板,t)
         for x in(-12,-6,0,6,11): p(a,C+x,上-1-y0-歪(x)-1,铜,1)
-    for x in(-9,9):                                                  # 铰：铁皮从口沿上来，压过底下那根横档
-        for y in range(0,9):
-            for q in(0,1,2): p(a,C+x+q-1,上-1-y,石,(1.6 if q==0 else .6 if q==1 else 0)+(1.2 if y==8 else 0))
-        for q in range(-2,3): p(a,C+x+q,上-1,石,2.4 if q<1 else .8); p(a,C+x+q,上,石,.4)
-    绳=(0x46,0x1f,0x1b)
-    for i in range(9): x,y=-8+i,-20+i; a[上+y,C+x]=(*绳,255); a[上+y,C+x-1]=(*绳,255)      # 吊杆下来的绳，在板子前面接着往下走
-    for x,y in((-1,-12),(0,-13),(1,-13),(2,-12),(2,-11),(1,-10),(0,-10),(-1,-11)): p(a,C+x,上+y,石,.6 if y>-12 else 3.6)      # 铁环
-    for x,y in((0,-12),(1,-12),(0,-11)): a[上+y,C+x]=(*绳,255)
+    for x in(-9,8):                                                  # 铰：铁皮从口沿上来，压过底下那根横档，尖头钉在板上
+        for y in range(0,11):
+            for q in((0,1,2) if y<8 else (1,)): p(a,C+x+q-1,上-1-y,石,(1.8 if q==0 else .7 if q==1 else 0)+(.8 if y==7 else 0))
+        for y in(2,6): p(a,C+x,上-1-y,石,3.4)
+        for q in range(-2,3): p(a,C+x+q,上-1,石,2.6 if q<1 else .8); p(a,C+x+q,上,石,.3)
+    for y in range(0,16):                                            # 撑棍：脚蹬在口沿外头的土里，头顶着上面那根横档
+        x=21-round(y*.62); p(a,C+x,上-1-y,板,4.8 if y<15 else 5.6); p(a,C+x+1,上-1-y,板,1.6)
+    for q in(-1,0,1,2,3): p(a,C+21+q,上-1,石,2 if q<2 else 1)
+    for x,y in((-3,-11),(-2,-12),(-1,-12),(0,-11),(0,-10),(-1,-9),(-2,-9),(-3,-10)): p(a,C+x,上+y,石,.4 if y>-11 else 3.8)      # 铁环
+    for x,y in((-1,-9),(-1,-8),(-2,-7),(-2,-6),(-2,-5),(-1,-4),(-1,-3)): a[上+y,C+x]=(0xb8,0x92,0x68,255)      # 拉绳，绳头散开
+    a[上-2,C-2]=a[上-2,C]=(0x9a,0x72,0x50,255)
 def 斜板(a,x0,y0,dx,长,厚,色,槽):
     """铰在 (x0,y0) 的一扇，往外斜着立起来，看见的是它的侧面：长条，上沿一线亮"""
     for i in range(长):
@@ -171,14 +174,13 @@ def 活板二():
     return a,上
 def 活板三():
     上,深=19,14; a=新(上,深); 口框(a,上,石,13,2,12,6); cx,cy,rr=C+22,上-9,9
-    for x in range(12,33):                                            # 编的圆盖平放着，一边搭在口沿的木框上，看见的是编了几圈的厚边
-        底=round((32-x)*.18); 厚=5-(x in(12,32))-(x in(12,13,31,32))
+    for x in range(12,33):                                            # 编的圆盖平放着，看见的是编了几圈的厚边
+        底=0; 厚=5-(x in(12,32))-(x in(12,13,31,32))
         for q in range(厚):
             编=(x+(q//2)*2)//2%2; t=(5.6 if q==厚-1 else 3.6-q%2*.9+(.8 if 编 else -.6)) if q else .8
             if q in(2,): t-=.9
             p(a,C+x,上-1-底-q,板,t)
-        if 底>0 and x>15: a[上-1,C+x]=(*土[1],255)                       # 翘起来的那边，底下一道影
-    for x,q in((21,1),(21,2),(22,3),(23,3),(24,3),(25,2),(25,1)): p(a,C+x,上-1-round((32-x)*.18)-4-q,石,4.4 if q==3 else 2)      # 提手的绳圈
+    for x,q in((21,1),(21,2),(22,3),(23,3),(24,3),(25,2),(25,1)): p(a,C+x,上-1-4-q,石,4.4 if q==3 else 2)      # 提手的绳圈
     return a,上
 def 老窑():
     """老窑的井身：窑砖砌的，梯子画死在崖那层里，照原样留着。口子在屋里，照不着太阳，只比土亮一点"""
@@ -190,7 +192,7 @@ def 老窑():
         for y in range(y0,min(192,y0+h)):
             for x in range(20,41):
                 if not m[y,x,3]: continue
-                d=x-C; t=3.6-1.9*min(1,max(0,(y-14)/90))+(1.5*max(0,(y-150)/42))+偏[sum(x>q for q in 竖)]-(.9 if abs(d)>=9 else 0)-(1 if y==y0+h-1 or x in 竖 else 0)+(.5 if y==y0 else 0)
+                d=x-C; t=3.6-1.9*min(1,max(0,(y-14)/90))+(1.7*max(0,min(1,(y-84)/40)) if y<124 else 1.0)+偏[sum(x>q for q in 竖)]-(.9 if abs(d)>=9 else 0)-(1 if y==y0+h-1 or x in 竖 else 0)+(.5 if y==y0 else 0)
                 p(a,x,y,窑,max(t,0))
         y0+=h; n+=1
     for d,j,l in((-4,40,14),(5,74,12),(-6,118,10)): 根(a,0,d,j,l,.7,r)
@@ -218,11 +220,22 @@ def 前(n,a,上):
             elif y>上+3 and n in('水井','小井','菜窖口'): out[y,x,:3]=(l[y,x,:3]*k).astype(np.uint8)
     return out
 贴={'老窑':(老窑,'sand_yaopo',590,570),'水井':(水井,'sand_ji_x2',820,550),'小井':(小井,'sand_ji_x3',245,530),'菜窖口':(菜窖口,'sand_ji_s5',650,700),'活板二':(活板二,'sand_ji_s2',370,596),'活板三':(活板三,'sand_ji_s3',725,573)}
+def 收车辕(im):
+    """镇外那辆板车：车辕原来斜着戳在菜窖口上，改成放下来搁在车头底下。别处一个像素不动"""
+    a=np.array(im.convert('RGBA')); a[6:,72:]=0; a[:,73:]=0
+    for y in range(6,36):
+        x=70-round((y-6)*.13); a[y,x]=(0x3c,0x1d,0x18,255); a[y,x+1]=(*((0x6b,0x40,0x33) if y<14 else (0x52,0x2c,0x26)),255)
+        if y in(17,18): a[y,x-1:x+3]=(0x6b,0x40,0x33,255)              # 箍着的一圈皮
+    for x in range(65,70): a[35,x]=(0x3c,0x1d,0x18,255)
+    return Image.fromarray(a)
 if __name__=='__main__':
     O.mkdir(parents=True,exist_ok=True); J={}
     for n,(f,b,x,y) in 贴.items():
         a,上=f()
         if n in('活板二','活板三'): a[上:,C-7:C+8]=0; 淡口(a,上,n)
+        if n in('水井','小井','菜窖口'): Image.fromarray(a).save(O/f'{n}_后壁.png')       # 没有梯子的，梯子要单独动的时候贴 main 用这张
+        if n!='老窑':
+            l=前(n,a,上); Image.fromarray(l).save(O/f'{n}_前.png'); 梯=(l[...,3]>0)&(np.abs(np.arange(61)-C)<9)&(np.arange(len(l))[:,None]>=上) if n in('水井','小井','菜窖口') else np.zeros(l.shape[:2],bool); a[梯[:len(a)]]=l[:len(a)][梯[:len(a)]]
         Image.fromarray(a).save(O/f'{n}.png'); J[n]={'图':b+('/cliff.png' if n=='老窑' else '/main.png'),'at':[x-C,y-上]}
-        if n!='老窑': Image.fromarray(前(n,a,上)).save(O/f'{n}_前.png')
+    收车辕(Image.open(R/'云/art/sand_town/门/原墙/板车.png')).save(O/'板车.png')
     (O/'位置.json').write_text(json.dumps(J,ensure_ascii=False,indent=1)+'\n')

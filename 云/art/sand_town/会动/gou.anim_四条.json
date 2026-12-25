@@ -1,0 +1,74 @@
+[
+ {
+  "n": "水帘_一",
+  "size": [
+   83,
+   116
+  ],
+  "cells": 12,
+  "at": [
+   1137,
+   1915
+  ],
+  "ms": 100,
+  "z": [
+   "main",
+   1
+  ],
+  "pic": "res://art/newlook/lianggou/水帘_一.png"
+ },
+ {
+  "n": "水帘_二",
+  "size": [
+   55,
+   112
+  ],
+  "cells": 17,
+  "at": [
+   1156,
+   1918
+  ],
+  "ms": 100,
+  "z": [
+   "main",
+   1
+  ],
+  "pic": "res://art/newlook/lianggou/水帘_二.png"
+ },
+ {
+  "n": "热气_茶壶",
+  "size": [
+   12,
+   42
+  ],
+  "cells": 16,
+  "at": [
+   1861,
+   1168
+  ],
+  "ms": 100,
+  "pic": "res://art/newlook/lianggou/热气_茶壶.png",
+  "z": [
+   "main",
+   7
+  ]
+ },
+ {
+  "n": "炉火_茶棚",
+  "size": [
+   37,
+   39
+  ],
+  "cells": 12,
+  "at": [
+   1831,
+   1217
+  ],
+  "ms": 100,
+  "pic": "res://art/newlook/lianggou/炉火_茶棚.png",
+  "z": [
+   "main",
+   7
+  ]
+ }
+]

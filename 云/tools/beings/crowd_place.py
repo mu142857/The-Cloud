@@ -10,6 +10,7 @@ def plain(q, x, y, part):
     if part != 'evening': return q
     T = AIR['时段']['evening']; G = np.array(AIR['地下'], float); line = np.interp(x, G[:, 0], G[:, 1]); h, w = q.shape[:2]; yy = np.arange(h)+y
     d = np.clip(np.floor((yy-line)/7)/3, 0, 1)[:, None, None]; k = np.array(T['亮'])*(1-d)+np.array(T['地下色'])*d; o = q.copy(); o[..., :3] = np.round(np.clip(q[..., :3]*k, 0, 255)); return o
+SKIP = []
 def shot(cam, part, sheet=None, goose=None, octo_at=None, quiet=False):
     """sheet(n) -> (json, 图) 换掉路人；None = 用现在的（带混色）。octo_at = 章鱼脚底"""
     old = sys.argv, list(sys.path); sys.argv = ['town_map.py', '屏', *map(str, cam), '/dev/null', '--newlook', '--时段', part]; sys.path.insert(0, str(游 / 'tools')); s = (游 / 'tools/town_map.py').read_text()
@@ -23,6 +24,8 @@ def shot(cam, part, sheet=None, goose=None, octo_at=None, quiet=False):
             c = sheet(i, q); c = c[:, ::-1] if f < 0 else c; X = x-(43 if f < 0 else 36); Y = y-63; c = plain(c, X, Y, part)
             if cam[0]-60 < x < cam[0]+540 and cam[1]-20 < y < cam[1]+330:
                 im.alpha_composite(I.fromarray(c), (X-m.X0, Y-m.Y0)); seen.append((i, X, Y, c[..., 3] > 0))
+        for n_ in SKIP:                                                                                     # 这几件摆设先不画，等着换新的
+            k_ = 'for p in b["w"].get("props", []):\n'; assert s.count(k_) == 1; s = s.replace(k_, k_+'                if p["id"] in 不画: continue\n'); m.不画 = SKIP; break
         m.新图 = put_new
         if goose is not None: assert '    t, x, y = person(s)' not in s
         exec(compile(s, m.__file__, 'exec'), m.__dict__)

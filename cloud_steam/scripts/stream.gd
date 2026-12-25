@@ -22,11 +22,13 @@ var blocks: Array[Dictionary] = []       # {id, rect, dir, pics, layers, state, 
 var z_of := {}                           # 层名 → z
 var wides: Array[Dictionary] = []        # {spec, node, path, at, ref 镜头左上角在这儿时图正好在 at, ratio, size, state, a 现在露几成, z}
 ## 新样子的前景（spec 里有 solid 的那些）：会晃，她走过时带一下，挡住警察的脸就淡掉，她进屋就全淡掉。docs/大地图_边走边加载.md「前景」
+const SWAY := preload("res://scripts/sway.gd")      # 挂着的东西怎么晃，风什么时候来
 const BEAT := 0.1                        # 晃一格多久
 const HIDE := 0.2                        # 淡掉几秒、回来几秒
 const SHOW := 0.3
 const DUCK := 0.45                       # 给警察的脸让开：慢一点，提前一点，不会一下子没了
 const LEVEL := 0.5                       # 她换了一层地，那一层的前景几秒淡进来、淡掉
+const LIFT := 0.8                        # 换层时不淡、整件挪出画面的（spec 里的 leave）：挪出去、挪回来要几秒
 const HOP := 56.0                        # 比跳一下高一点：离地这么多以内，还算站在原来那层
 const REACH := 30.0                      # 在屏幕上离她多近就被带到；走出 AWAY 才能再带一次
 const AWAY := 60.0
@@ -38,9 +40,11 @@ var _feet_x := INF
 var _held := 0.0                         # 她最后站稳的那层地，镜头该在多高（世界 y）
 var _seen := Vector2(INF, INF)           # 上一帧镜头在哪
 var over := Node2D.new()                 # 装 wides 的，area.gd 把它排在房子后面
-var back: Node2D = null                  # 整颗星球共用的背景（backdrop.gd）：节点它自己管，图从这里读，整套一起来去
-var back_state := OFF
-var _back_left := 0
+var back: Node2D = null                  # 整颗星球共用的背景（backdrop.gd）：节点它自己管，图从这里读，哪张快进画面了读哪张
+var back_state: int:                     # 一张都没读 OFF，还有没到的 LOADING，要的都到了 ON
+	get: return OFF if _backs.is_empty() else LOADING if _backs.values().has(LOADING) else ON
+var _backs := {}                         # 背景的图：路径 → LOADING / ON
+var _back_at: Array = []                 # 上一次挑背景的图时，镜头在哪
 var also: Array[Rect2] = []              # 除了镜头，还要备好的地方：绕圈时接缝那一头的同一处、跟前路口通到的地方（main.gd 每帧写）
 var sheets_for: Callable                 # 块号 → 这一块的人要哪些图
 var _waiting: Array[Dictionary] = []     # 还没开始读的
@@ -91,6 +95,10 @@ func add_wides(list: Array) -> void:
 		wides.append({"spec": s, "node": null, "path": s.pic, "at": o + area.v(s.at), "ref": o + Vector2(s.get("ref", 0.0), s.get("ref_y", 0.0)), "ratio": Vector2(s.get("speed", 1.0), s.get("speed_y", 1.0)), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1,
 			"cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true, "open": float(_wide_now(s))})
 
+	for w in wides:                          # 傍晚叠在前景上的那层暖橙：位置、格数、露几成都跟着底下那一件
+		if not w.spec.has("with"): continue
+		w["lead"] = wides[wides.find_custom(func(q): return q.spec.pic == w.spec.with)]
+
 ## 写了 when 的只在那几段有：集市的摊子，收了就只剩架子（架子是另一张）
 func _wide_now(spec: Dictionary) -> bool:
 	return not spec.has("when") or area.main.part in spec.when
@@ -123,11 +131,9 @@ func _hold(view: Rect2) -> bool:
 
 ## 镜头抬过了挂着的图的上边，或者低过了立着的图的底：贴住屏幕的边，不露那条平边。这时它正在淡掉，或者她只是跳了一下
 static func _stick(w: Dictionary, at: Vector2, view: Rect2) -> Vector2:
-	if not w.spec.has("fade_y"): return at
-	var f: Array = w.spec.fade_y
-	var under: float = w.spec.at[1] + w.size.y - view.size.y - f[3]
-	if is_equal_approx(f[0], w.spec.at[1]): at.y = minf(at.y, view.position.y)                   # 挂着的：从图的上边起淡
-	if under >= 0.0 and under < 20.0: at.y = maxf(at.y, view.end.y - w.size.y)                   # 立着的：到图的底边淡完
+	var flat: Array = w.spec.get("flat", [false, false])          # 上边、下边是不是贴着屏幕边的（tools/jing_make.py 的 edges）
+	if flat[0]: at.y = minf(at.y, view.position.y)
+	if flat[1]: at.y = maxf(at.y, view.end.y - w.size.y)
 	return at
 
 ## 只在镜头高低合适的时候才有的（街上最前面的剪影，换一条街就淡掉）：该露几成。游戏里 cam.y 给的是 _held
@@ -161,9 +167,12 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		if absf(feet.x - _feet_x) > 0.05 and absf(feet.x - _feet_x) < 40.0: going = 1 if feet.x > _feet_x else -1      # 一帧挪 40 以上是换了地方，不是走
 		_feet_x = feet.x
 	for w: Dictionary in wides:
+		if w.has("lead"):
+			_follow(w, night)
+			continue
 		w.a = _wide_due(w, Vector2(view.position.x, _held))
 		if w.spec.has("fade_y"):
-			w["level"] = w.a if jump or not w.has("level") else move_toward(w.level, w.a, dt / LEVEL)
+			w["level"] = w.a if jump or not w.has("level") else move_toward(w.level, w.a, dt / (LIFT if w.spec.has("leave") else LEVEL))
 			w.a = w.level
 		if w.spec.has("when"):
 			if w.state != LOADING: w.open = move_toward(w.open, float(_wide_now(w.spec)), dt / OPEN)
@@ -177,19 +186,39 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		if w.state != ON:
 			if w.a > 0.0 and view.intersects(Rect2(_wide_at(w, view.position), w.size)): stats.late += 1
 			continue
+		var shift := int(w.spec.get("leave", 0))
+		if shift != 0:                       # 换层：不淡，顺着曲线整件挪出画面。挂着的往上提（-1），立着的往下沉（1）
+			at.y += roundf((1.0 - smoothstep(0.0, 1.0, w.a)) * shift * maxf(at.y + w.size.y - view.position.y if shift < 0 else view.end.y - at.y, 0.0))
 		if w.ratio.x != 1.0 or w.spec.has("fade_y"): w.node.position = at
 		if w.spec.has("cells"): w.node.frame = _cell(w)
+		elif w.spec.has("hang") and view.intersects(Rect2(w.node.position, w.size)): w.node.blow(area.main.clock, _still())
 		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec, night) if night > 0.0 else Color.WHITE
 		elif w.spec.has("keep"): w.node.modulate = Color.WHITE.lerp(_beam_tone(), night)
 		if w.spec.has("eve") or w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.get("add", false):
-			w.node.modulate.a = w.a * w.cover
+			w.node.modulate.a = (w.a if shift == 0 else float(w.a > 0.0)) * w.cover
 			w.node.visible = w.node.modulate.a > 0.0
+
+func _follow(w: Dictionary, night: float) -> void:
+	var on: Dictionary = w.lead
+	w.a = on.a * on.cover * night
+	if w.state != ON: return
+	w.node.visible = on.node != null and on.node.visible and night > 0.0
+	if not w.node.visible: return
+	w.node.position = on.node.position + w.at - on.at
+	w.node.modulate.a = on.node.modulate.a * night
+	if w.spec.has("cells"): w.node.frame = on.node.frame
+
+## 风还剩几成：飞碟还没露头，布先慢慢停住
+func _still() -> float:
+	return 1.0 if area.main.air == null else 1.0 - area.main.air.hush
 
 ## 会晃的现在放第几格。0 歪到最左，中间那格不歪，最后一格歪到最右；kick 是往右带的，往左走就反过来
 func _cell(w: Dictionary) -> int:
 	if w.kick >= 0.0:
 		var c := int(w.spec.kick[mini(int(w.kick / BEAT), w.spec.kick.size() - 1)])
 		return c if w.dir > 0 else int(w.spec.cells) - 1 - c
+	if w.spec.has("wind"): return SWAY.cell(area.main.clock, (w.node.position.x if w.node else w.at.x) + w.size.x / 2.0, float(w.spec.wind), _still())      # 画好七格的：平时停在中间那格附近，风来了才荡
+	if not w.spec.has("sway"): return int(w.spec.cells) / 2            # 数据没写怎么晃：停在中间那格
 	return int(w.spec.sway[(int(_sway / BEAT) + int(w.spec.start)) % w.spec.sway.size()])
 
 ## 她从高草、近处的布跟前走过，带一下。比的是屏幕上的位置：前景挪得比地面快，但 at 已经是照现在的镜头算好的，直接和她的世界坐标比就行
@@ -244,7 +273,7 @@ func tick(view: Rect2, feet: Vector2, dt: float) -> void:
 				s.node.modulate.a = s.a
 				s.node.visible = s.a > 0.0
 	_tick_wides(view, feet, dt)
-	if back and back_state != ON and back.visible: stats.late += 1
+	if back and back.visible and back.missing(view): stats.late += 1
 	stats.peak_blocks = maxi(stats.peak_blocks, on)
 	stats.tick_us.append(now() - t)
 	if stats.tick_us.size() > 20000: stats.tick_us = stats.tick_us.slice(10000)
@@ -263,14 +292,17 @@ func _want(view: Rect2) -> void:
 			added = true
 		elif b.state != OFF and not close: _drop(k)
 	if back:
-		var reach := AHEAD if back_state == OFF else KEEP
-		var close := views.any(func(q): return back.boxes.any(func(b): return q.grow_individual(reach.x, reach.y, reach.x, reach.y).intersects(b)))
-		if back_state == OFF and close:
-			back_state = LOADING
-			_back_left = back.uses.size()
-			for path in back.uses: _waiting.append({"kind": "back", "k": -1, "path": path, "n": _waiting.size(), "d": 0.0})
-			added = true
-		elif back_state != OFF and not close: _drop_back()
+		var at: Array = views.map(func(q): return (q.position / 16.0).floor())
+		if at != _back_at:                   # 镜头挪了 16 像素才重新挑一遍，不用每帧挑
+			_back_at = at
+			var soon: Dictionary = back.wants(views, AHEAD)
+			var still: Dictionary = back.wants(views, KEEP)
+			for path in back.uses:
+				if not _backs.has(path) and soon.has(path):
+					_backs[path] = LOADING
+					_waiting.append({"kind": "back", "k": -1, "path": path, "n": _waiting.size(), "d": 0.0})
+					added = true
+				elif _backs.has(path) and not still.has(path): _drop_back(path)
 	for i in wides.size():
 		var w: Dictionary = wides[i]
 		var reach := AHEAD if w.state == OFF else KEEP
@@ -357,26 +389,26 @@ func _drop_wide(i: int) -> void:
 	w.node.queue_free()
 	w.node = null
 
-func _drop_back() -> void:
-	back_state = OFF
-	_waiting = _waiting.filter(func(j): return j.kind != "back")
-	for path in _flying: _flying[path] = _flying[path].filter(func(j): return j.kind != "back")
-	for path in back.uses:
-		if not back.have.get(path, false): continue
-		back.put(path, null)
-		release(path)
+func _drop_back(path: String) -> void:
+	_backs.erase(path)
+	_waiting = _waiting.filter(func(j): return j.kind != "back" or j.path != path)
+	if _flying.has(path): _flying[path] = _flying[path].filter(func(j): return j.kind != "back")
+	if not back.have.get(path, false): return
+	back.put(path, null)
+	release(path)
 
 func _put_wide(i: int, tex: Texture2D) -> void:
 	var w: Dictionary = wides[i]
 	_ref(w.path, tex)
 	w.state = ON
-	var s := Sprite2D.new()
+	var s: Node2D = SWAY.new() if w.spec.has("hang") else Sprite2D.new()
 	s.name = "w%d" % i
 	s.texture = tex
+	if w.spec.has("hang"): s.spec = w.spec.hang
+	else: s.centered = false
 	if w.spec.has("cells"):
 		s.hframes = int(w.spec.cells)
 		s.frame = _cell(w)
-	s.centered = false
 	s.z_index = w.z
 	s.position = w.at
 	s.set_meta("order", i)
@@ -390,6 +422,7 @@ func _put_wide(i: int, tex: Texture2D) -> void:
 	s.modulate.a = w.a * w.cover
 	s.visible = s.modulate.a > 0.0
 	w.node = s
+	if w.spec.has("hang"): s.blow(area.main.clock, _still())
 	over.add_child(s)
 	var at := over.get_child_count() - 1
 	while at > 0 and int(over.get_child(at - 1).get_meta("order")) > i: at -= 1      # 先到后到不一定，照单子上的次序排
@@ -481,11 +514,10 @@ func _wait_for(n: int) -> void:
 
 func _attach(j: Dictionary, tex: Texture2D) -> void:
 	if j.kind == "back":
-		_back_left -= 1
+		_backs[j.path] = ON
 		if tex:
 			_ref(j.path, tex)
 			back.put(j.path, tex)
-		if _back_left == 0: back_state = ON
 		return
 	if j.kind == "wide":
 		if tex: _put_wide(j.w, tex)
@@ -567,6 +599,6 @@ func solid(win: Rect2) -> Array:
 	for b in blocks:
 		if b.state == OFF or not win.intersects(b.rect): continue
 		for s in b.sprites: if s.ratio == Vector2.ONE and s.node.z_index < area.chen_z: out.append(s)
-	for w in wides: if w.state == ON and w.ratio == Vector2.ONE and (w.z <= int(z_of.main) or w.spec.has("stand")) and win.intersects(Rect2(w.at, w.size)): out.append(w)      # 房子前面的不算，能踩的棚顶（stand）算
+	for w in wides: if w.state == ON and w.ratio == Vector2.ONE and not w.spec.has("hang") and (w.z <= int(z_of.main) or w.spec.has("stand")) and win.intersects(Rect2(w.at, w.size)): out.append(w)      # 房子前面的不算，能踩的棚顶（stand）算
 	out.sort_custom(func(p, q): return p.node.z_index < q.node.z_index or p.node.z_index == q.node.z_index and p.get("n", 0) < q.get("n", 0))
 	return out

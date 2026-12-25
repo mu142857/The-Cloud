@@ -28,7 +28,7 @@ def take(name, size, im=None):
 day = {q["n"]: q for q in G["far"] + G["out"]}
 swap = {n: day[n] | dict(pic=take(n + ".png", day[n]["size"])) for n in ("1_亮缝", "外_天")}
 # 不跟着「近」的那些，各跟哪一种。亮 = 一点不暗（画好的傍晚、自己发光的火）
-tones = dict.fromkeys([*swap, "火苗", "吊灯1", "吊灯2"], "亮") | {"2_远崖": "远", "3_中崖": "远", "4_近崖": "近崖", "倒影1": "缝影", "倒影2": "远", "倒影3": "远", "倒影4": "近崖"}
+tones = dict.fromkeys([*swap, "火苗", "炉火_茶棚", "吊灯1", "吊灯2"], "亮") | {"2_远崖": "远", "3_中崖": "远", "4_近崖": "近崖", "倒影1": "缝影", "倒影2": "远", "倒影3": "远", "倒影4": "近崖"}
 tones |= {q["n"]: "外" for q in G["out"] if q["n"] not in tones}
 lamps = [dict(n="灯_" + q["n"], pic=take(q["图"], q["size"]), size=q["size"], cells=1, at=q["at"], z=["main", 1]) | ({"fades": ROOMS[q["屋"]]} if q["屋"] else {}) for q in D["灯"]]
 # 三家屋里：和白天那张一样大、一个轮廓，盖在它上面，进了那间屋才露（scripts/lianggou.gd 当灯一样管，露不露反过来）。次序：屋 → 水光 → 小东西 → 人 → 前墙

@@ -1,0 +1,22 @@
+#!/bin/zsh
+# tools/装图.sh [区 …]：把 云/ 里画好的图装进游戏。几个人的图落在同几张 main.png、lower.png 上，后跑的会盖掉先跑的，所以只跑这一条，别单跑里头哪一步。
+#   区 = 集市 暗渠 陶瓦镇：踩上去会动的零件（云/art/sand_town/踩上去会动/<区>/），写了的才拷；不写就只更新已经装过的。
+# 跑完要导入、编译。中间哪一步没跑成就停，后面的不跑。一次只许一个人跑。
+cd "${0:A:h}/.." || exit 1
+lock=${TMPDIR:-/tmp}/cloud_装图.lock
+mkdir "$lock" 2>/dev/null || { echo "有人在装图（$lock）"; exit 1 }
+trap 'rmdir "$lock"' EXIT
+out=${TMPDIR:-/tmp}/cloud_装图_一步.log
+from=../云/art/sand_town/踩上去会动 to=art/newlook/踩上去会动
+r() { local t=$SECONDS; echo "== $*"; "$@" > $out 2>&1; local c=$?; tail -${last:-3} $out; (( c )) && { echo "没跑成（$c）：$*"; tail -30 $out; exit 1 }; echo "   $((SECONDS - t)) 秒"; }
+for q in 集市 暗渠 陶瓦镇; do
+  [[ -e $to/$q/件.json || " $* " == *" $q "* ]] || continue
+  mkdir -p $to/$q && cp $from/$q/图.png $from/$q/件.json $to/$q/ && echo "零件：$q" || exit 1
+done
+r python3 -B tools/newlook_art.py            # 地面、房子、小物件（会先找拆掉梯子的那张：jishi_art.py、moved.py）
+r python3 -B ../云/tools/sand_town/门/装门.py 装      # 门洞、井口、窖口，贴在地面和前墙上
+r python3 -B tools/jing_make.py              # 跨块的图、棚架。要在装门后头：傍晚地上的光照贴好井口的地面算，板车照拆集市.py 收了车辕的那张
+r python3 -B tools/locks_make.py             # 堵着的九处，从最新的底图上剪
+r python3 -B tools/ground_make.py            # 脚踩在哪一行
+last=6 r python3 -B tools/check_blocks.py    # 每一屏多少 MB
+echo "装好了，还要导入、编译"

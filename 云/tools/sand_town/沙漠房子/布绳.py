@@ -80,3 +80,11 @@ def 横卷(h,x0,x1,yb,H,k='席',v=.42,seed=0,绑=(.3,.72),向=0):
     e=np.hypot((X-x0)/(H*.42),(Y-cy)/(H/2)); q=e<=1; h.put(q,k,v+.13,True,True); th=np.arctan2((Y-cy)/(H/2),(X-x0)/(H*.42))/(2*np.pi); h.dv(q&((e*1.7+th)%1<.40)&(e>.2),-.16); h.dv(q&(e<=.26),-.20)
     for b in(-.3,.45): c=int(x1)-1; y=int(cy+b*r); h.put(h.box(c,y,c+g.randint(2,4),y),k,v-.02,True,True)
     return m
+def 叉杆(h,x,y,yb,斜=0,k='木',v=.44):
+    """撑头顶篷的一根长杆：树枝去了皮，顶上天生一个杈，布的接头就搁在杈口里（x,y）。中间接过一回，两道绳。"""
+    X,Y=h.X,h.Y; t=np.clip((Y-y)/(yb-y),0,1); c=x+斜*t+1.2*np.sin(t*7.)*t; w=1.05+.55*t; q=(np.abs(X-c)<=w)&(Y>=y+4)&(Y<=yb); h.put(q,k,v+(h.ns(2,17)-.5)*.08,True,True); h.dv(q&~shift(q,1,0,False),.09); h.dv(q&~shift(q,-1,0,False),-.07)
+    for s,H in((-1,5),(1,7)): h.杆([(x+s*3.4,y-H+2),(x+s*2.4,y+2),(x,y+6)],k,v+.02,2)
+    for a in(.40,.52): m=(np.abs(X-c)<=w+1)&(np.abs(Y-y-(yb-y)*a)<1.2); h.put(m,'席',.46,True,True); h.dv(m&(Y>y+(yb-y)*a),-.12)
+def 接头(h,x,y):
+    """两幅布在杈口上接着：布边攥成一把，绳绕三道，垂一截绳头。只占五格宽，两边的布另外晃。"""
+    q=h.box(x-2,y-1,x+2,y+4); h.put(q,'席',.50,True,True); [h.dv(q&(h.Y==y+i),-.14) for i in(0,2,4)]; h.dv(q&(h.X>x+1),-.05); 绳(h,[(x+1,y+5),(x+2,y+8),(x+1,y+12)],'席',.40)

@@ -675,8 +675,12 @@ class Shed extends Thing:
 
 # ================================================================ 梯子共用的
 class Ladder extends Thing:
-	func setup() -> void: box = Rect2(float(d.x) - 24.0, float(d.y0) - 24.0, 48.0, float(d.y1) - float(d.y0) + 48.0)
-	func has_ladder(f: Vector2) -> bool: return absf(f.x - float(d.x)) < 7.0 and f.y > float(d.y0) - 4.0 and f.y < float(d.y1) + 4.0
+	## 中线在哪。d.slope：往下走一像素往右偏多少（晒场下上街的那块长斜板），不写 = 竖直的
+	func mid(y: float) -> float: return float(d.x) + float(d.get("slope", 0.0)) * (y - float(d.y0))
+	func setup() -> void:
+		var a := minf(mid(d.y0), mid(d.y1))
+		box = Rect2(a - 24.0, float(d.y0) - 24.0, absf(mid(d.y1) - mid(d.y0)) + 48.0, float(d.y1) - float(d.y0) + 48.0)
+	func has_ladder(f: Vector2) -> bool: return absf(f.x - mid(f.y)) < 7.0 and f.y > float(d.y0) - 4.0 and f.y < float(d.y1) + 4.0
 	func rung(y: float) -> int:
 		var best := 0
 		for i: int in d.rungs.size(): if absf(float(d.rungs[i].y) - y + 1.0) < absf(float(d.rungs[best].y) - y + 1.0): best = i
@@ -710,7 +714,7 @@ class Lean extends Ladder:
 			if first or foot != b.foot:
 				rest = false
 				if first or foot % 3 == 0: k.y += float(r.grab if first else r.step) * b.weight * float(r.knock) * TAU
-				if host.rng.randf() < 0.25: host.grain(d.x, b.y, 1)
+				if host.rng.randf() < 0.25: host.grain(mid(b.y), b.y, 1)
 			b.on = self
 			b.foot = foot
 		if rest: return false
@@ -806,7 +810,7 @@ class RopeLadder extends Ladder:
 			if b.on != self:                   # 刚抓上去
 				for i in n: chain.v[i] += float(r.grab) * b.weight * (i + 1) / n
 				w.y += float(r.sway) * b.weight * (1.0 if b.y > (float(d.y0) + float(d.y1)) / 2.0 else -1.0)
-			elif foot != b.foot and host.rng.randf() < 0.3: host.grain(d.x, b.y, 1)
+			elif foot != b.foot and host.rng.randf() < 0.3: host.grain(mid(b.y), b.y, 1)
 			b.on = self
 			b.foot = foot
 			if absf(b.vy) > 1.0:               # 左一把右一把，身子跟着偏
@@ -856,6 +860,7 @@ class Deck extends Thing:
 		var on: Dictionary = d.get("things", {})
 		for name: String in SIT: if on.has(name): sit.append(on[name])
 		if on.has("灯"): hangs = [Hang.new(on["灯"], 2462.0, 2213.0, 4.0, host.rules["吊灯"])]
+		for g: Dictionary in d.get("hang", []): hangs.append(Hang.new(g, g.x, g.y, g.long, host.rules["吊灯"]))      # 拴在板底下的桶
 		for p: Array in d.get("line", []): path.append(Vector2(p[0], p[1]))
 		soft = float(d.get("soft", 1.0))
 		box = Rect2(float(d.x0) - 8.0, float(d.y) - 110.0, float(d.x1) - float(d.x0) + 60.0, 170.0)
@@ -866,6 +871,7 @@ class Deck extends Thing:
 		rest = true
 		_carry()
 	func _carry() -> void:
+		for h in hangs: if h.g.has("long"): h.sink = roundi(off(h.x))
 		for g: Array in d.get("riders", []):
 			var to := roundi(off(g[1]))
 			if to == int(_low.get(g[0], 0)): continue
@@ -959,6 +965,7 @@ class Hang:
 	var long := 4.0
 	var r: Dictionary
 	var a := Vector2.ZERO
+	var sink := 0                              # 拴在板底下的，板沉多少它跟着低多少
 	func _init(thing: Dictionary, at_x: float, at_y: float, hard: float, rule: Dictionary) -> void:
 		g = thing
 		x = at_x
@@ -982,4 +989,4 @@ class Hang:
 		var dx := PackedInt32Array()
 		dx.resize(int(g.cell[3]))
 		for k in dx.size(): dx[k] = _dx(k)
-		host.rows(g.cell, g.at[0], g.at[1], dx, Color(1.0, 1.0, 1.0, 1.0 - host.night))
+		host.rows(g.cell, g.at[0], float(g.at[1]) + sink, dx, Color(1.0, 1.0, 1.0, 1.0 - host.night if g.has("lit") else 1.0))

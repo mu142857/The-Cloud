@@ -61,13 +61,45 @@ X, Y = max(b[3] for b in B), max(b[4] for b in B)
 worst = (0, 0, None)
 # 跨块的大图和 8 层背景（tools/jing_make.py）。慢的层按镜头停在哪算它在哪，和 scripts/stream.gd 的 _wide_at 一样；背景有两套，一次只读一套，按大的算
 J = json.loads(res(M["scenery"]).read_text()) if "scenery" in M else {"wide": [], "far": {"layers": [], "things": []}}
-FAR = max(sum(w * h * 4 for w, h in (Image.open(res(p)).size for p in {p for l in J[k]["layers"] + J[k]["things"] for p in (l["pic"], *l.get("more", {}).values())})) for k in ("far", "far_new") if k in J)
+weigh = lambda p: (lambda q: q[0] * q[1] * 4)(Image.open(res(p)).size)
+FAR = sum(weigh(p) for p in {l["pic"] for l in J["far"]["layers"] + J["far"]["things"]})           # 旧的那套左右循环，整套一起读
+def spans():
+    """新的那套：哪张快进画面了读哪张。图 → [(镜头在 ref 时左边在屏幕哪, 多宽, ref, 横速, 从哪, 到哪, 是不是天, 只在地上吗)]。和 scripts/backdrop.gd 的 _note 一样"""
+    out, F = {}, J["far_new"]; sky = json.loads((ROOT / "data/sky.json").read_text())["图"]; inf = float("inf")
+    for l in F["layers"]:
+        s = sky[l["name"]] if l.get("sky") else None
+        q = (0, l["size"][0], s["起"], s["速"][0], s.get("从", -inf), s.get("地上到", inf), True, "只在" in s) if s else (l["at"][0], l["size"][0], F["zero"][0], l["speed"][0], l.get("from", -inf), min(l.get("until", inf), l.get("fade_x", [0, inf])[1]), False, False)
+        for p in (l["pic"], *l.get("more", {}).values()): out.setdefault(p, []).append(q)
+        for c in F["things"]:
+            if c["layer"] != l["name"]: continue
+            a, b = (c["from"], c["to"] + c["w"]) if "road" in c else (c["orbit"]["at"][0] - c["orbit"]["r"][0] - c["w"], c["orbit"]["at"][0] + c["orbit"]["r"][0] + c["w"]) if "orbit" in c else (c["at"][0] - abs(c.get("sway", [0])[0]), c["at"][0] + abs(c.get("sway", [0])[0]) + c["w"])
+            out.setdefault(c["pic"], []).append((a + c.get("dx", 0), b - a, *q[2:]))
+    return {p: (weigh(p), v) for p, v in out.items()}
+SPANS = spans() if MAIN and "far_new" in J else {}
+HOME = next(b["at"] for b in M["blocks"] if b["id"] == M["home"])
+def windows():
+    """看得见这套背景的几片地方：[(框, 原点, 是不是暗渠那间)]，和 backdrop.gd 的 boxes 一样"""
+    R = J["far_new"]["reach"]; out = [((HOME[0] + R[0] - 4000, HOME[1] + R[2], HOME[0] + R[1] + 800, HOME[1] + R[3] + 270), HOME, False)]
+    new = json.loads((ROOT / "data/maps/sand_new.json").read_text()).get("views", {})
+    for q in M.get("views", []):
+        f = {**q, **new.get(q["name"], {})}
+        if f.get("back", 0) > 0 and q["home"] != M["home"]: x, y, w, h = f["frame"]; out.append(((x, y, x + w, y + h), next(b["at"] for b in M["blocks"] if b["id"] == q["home"]), True))
+    return out
+WINDOWS = windows() if SPANS else []
+def far_new(cx, cy):
+    R, t = J["far_new"]["reach"], 0; on = [(o, d) for (l, u, r, b), o, d in WINDOWS if l < cx + VIEW[0] + KEEP[0] and r > cx - KEEP[0] and u < cy + VIEW[1] + KEEP[1] and b > cy - KEEP[1]]
+    def seen(q, o, deep):
+        x, w, ref, v, fr, un, sky, ground = q
+        if deep and ground: return False
+        a, b = (min(max(cx + s * KEEP[0] - o[0], R[0]), R[1]) for s in (-1, 1)); a, b = max(a, fr), b if deep and sky else min(b, un)
+        return a <= b and x - (b - ref) * v < 482 and x + w - (a - ref) * v > -2
+    return sum(n for n, qs in SPANS.values() if any(seen(q, o, d) for q in qs for o, d in on))
 for k in ("far", "far_new"):
     for l in J.get(k, {"layers": []})["layers"]:
         if not res(l["pic"]).exists() or list(Image.open(res(l["pic"])).size) != l["size"]: bad.append(f"{l['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
 for w in J["wide"]:
     p = res(w["pic"])
-    whole = [w["size"][0] * w.get("cells", 1), w["size"][1]]          # 会晃的：几格横排在一张里
+    whole = w.get("sheet") or [w["size"][0] * w.get("cells", 1), w["size"][1]]          # 会晃的：一张零件图（sheet），或者几格横排在一张里
     if not p.exists() or list(Image.open(p).size) != whole: bad.append(f"{w['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
 def wides(cx, cy, look):
     t = 0
@@ -75,8 +107,8 @@ def wides(cx, cy, look):
         if w.get("look", look) != look: continue
         s, (x, y), (a, b) = w.get("speed", 1), w["at"], w["size"]
         x += (cx - w["ref"]) * (1 - s) if s != 1 else 0
-        if x < cx + VIEW[0] + KEEP[0] and x + a > cx - KEEP[0] and y < cy + VIEW[1] + KEEP[1] and y + b > cy - KEEP[1]: t += a * b * 4 * w.get("cells", 1)
-    return t + FAR
+        if x < cx + VIEW[0] + KEEP[0] and x + a > cx - KEEP[0] and y < cy + VIEW[1] + KEEP[1] and y + b > cy - KEEP[1]: t += (w["sheet"][0] * w["sheet"][1] if "sheet" in w else a * b * w.get("cells", 1)) * 4
+    return t + (far_new(cx, cy) if look == "new" and SPANS else FAR)
 GOU = fresh.EXTRA.get("gou") if MAIN else None
 def gou_items():
     """scripts/lianggou.gd 自己读的图：[(哪儿看得见它 x y w h, 左上角, 横竖速, ref, 宽高, 字节)]，沟坐标。范围和它的 build 一样"""
@@ -105,7 +137,7 @@ ITEMS = gou_items() if GOU else []
 def gou(cx, cy):
     if not GOU: return 0
     cx -= GOU["at"][0]; cy -= GOU["at"][1]; t = 0
-    hit = lambda x, y, w, h: x < cx + VIEW[0] + 1000 and x + w > cx - 1000 and y < cy + VIEW[1] + 600 and y + h > cy - 600      # lianggou.gd 的 KEEP
+    hit = lambda x, y, w, h: x < cx + VIEW[0] + 1000 and x + w > cx - 1000 and y < cy + VIEW[1] + 460 and y + h > cy - 460      # lianggou.gd 的 KEEP
     for zone, (x, y), (sx, sy), ref, size, n in ITEMS:
         if hit(*zone) and hit(x + cx - (cx - ref) * sx if (sx, sy) != (1, 1) else x, y + cy * (1 - sy), *size): t += n
     return t

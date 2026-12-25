@@ -1,0 +1,156 @@
+extends RefCounted
+## 主角缩成一团以后，从下往上一圈圈变成身边的东西：先换颜色，跟着换形状，身子长上去把帽子顶起来，裂缝从底下爬上来，帽子最后沉进去。
+## 只算 Image，在后台线程里跑。抠东西、改大小还用 octo_mimic.gd。样板是 ../云/art/sand_town/主角/_design/hide_sim.py 的 morph()。
+
+const MIMIC := preload("res://scripts/octo_mimic.gd")
+const STEPS := 15
+const W := MIMIC.CW
+const H := MIMIC.CH
+const FX := MIMIC.FX
+const FY := MIMIC.FY
+
+static func _lum(c: Color) -> float:
+	return c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
+
+## 比同一行左右暗一大截的像素算裂缝。返回 [哪些是裂缝, 抹掉裂缝的那张]
+static func _cracks(goal: Image, g: Rect2i) -> Array:
+	var bad := PackedByteArray()
+	bad.resize(W * H)
+	var out := goal.duplicate() as Image
+	for y in range(g.position.y, g.end.y):
+		var xs := PackedInt32Array()
+		var ls := PackedFloat32Array()
+		for x in range(g.position.x, g.end.x):
+			var c := goal.get_pixel(x, y)
+			if c.a > 0.5:
+				xs.append(x)
+				ls.append(_lum(c))
+		var any := false
+		for i in range(1, xs.size() - 1):
+			var near := []
+			for j in range(maxi(i - 4, 0), mini(i + 5, xs.size())): if j != i and absi(xs[j] - xs[i]) <= 4: near.append(ls[j])
+			if near.is_empty(): continue
+			near.sort()
+			var n := near.size()
+			var mid: float = near[n / 2] if n % 2 == 1 else (near[n / 2 - 1] + near[n / 2]) / 2.0
+			if ls[i] < mid - 0.102:
+				bad[y * W + xs[i]] = 1
+				any = true
+		if not any: continue
+		for i in xs.size():
+			if bad[y * W + xs[i]] == 0: continue
+			for d in range(1, xs.size()):
+				var k := i - d if i - d >= 0 and bad[y * W + xs[i - d]] == 0 else i + d if i + d < xs.size() and bad[y * W + xs[i + d]] == 0 else -1
+				if k >= 0:
+					out.set_pixel(xs[i], y, goal.get_pixel(xs[k], y))
+					break
+	return [bad, out]
+
+## 把一张图按亮度换成 to 那 5 档
+static func _dye(im: Image, to: Array) -> Image:
+	var own: Array = MIMIC.ramp(im)
+	var out := im.duplicate() as Image
+	var memo := {}
+	for y in H:
+		for x in W:
+			var c := im.get_pixel(x, y)
+			if c.a < 0.5: continue
+			if not memo.has(c):
+				var best := 0
+				for k in 5: if absf(_lum(own[k]) - _lum(c)) < absf(_lum(own[best]) - _lum(c)): best = k
+				memo[c] = to[best]
+			out.set_pixel(x, y, memo[c])
+	return out
+
+## ball 里帽子的像素透明度是 254。两张都是画布大小、脚底对齐。返回 STEPS 张，最后一张就是 goal
+static func morph(ball: Image, goal: Image) -> Array:
+	var g := goal.get_used_rect()
+	if g.size.x < 2 or g.size.y < 2: return [goal]
+	var hat: Array[Vector2i] = []
+	var body := ball.duplicate() as Image
+	var brim := 0
+	var l0 := W
+	var r0 := 0
+	for y in H:
+		for x in W:
+			var a := ball.get_pixel(x, y).a
+			if a > 0.5 and a < 0.998:
+				hat.append(Vector2i(x, y))
+				body.set_pixel(x, y, Color.TRANSPARENT)
+				brim = maxi(brim, y)
+				l0 = mini(l0, x)
+				r0 = maxi(r0, x)
+	var split := _cracks(goal, g)
+	var crack: PackedByteArray = split[0]
+	var plain: Image = split[1]
+	var clay: Array = MIMIC.ramp(plain)
+	var skin := _dye(body, clay)
+	var mid := (g.position.x + g.end.x - 1) / 2.0
+	var slide := roundf(mid - (l0 + r0) / 2.0)
+	var wide := g.size.x / 2.0
+	var span: Array[Vector4] = []                            # 每一行：身子从哪到哪、东西从哪到哪（没有是 -1）
+	for y in H:
+		var s := Vector4(-1, -1, -1, -1)
+		for x in W:
+			if body.get_pixel(x, y).a > 0.5:
+				if s.x < 0.0: s.x = x
+				s.y = x + 1
+			if goal.get_pixel(x, y).a > 0.5:
+				if s.z < 0.0: s.z = x
+				s.w = x + 1
+		span.append(s)
+	var out: Array = []
+	for n in range(1, STEPS):
+		var t := float(n) / STEPS
+		var im := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+		var line := lerpf(FY + 1, g.position.y, smoothstep(0.0, 0.62, t))      # 那一圈走到第几行
+		var done := line <= g.position.y + 1
+		var sink := smoothstep(0.62, 1.0, t)
+		if not done:
+			for y in H:                                       # 圈还没到的那一截：还是她，越靠近圈越收成东西那么宽
+				var s := span[y]
+				if s.x < 0.0 or y > line + 3.0: continue
+				var k := clampf(1.0 - (line - y) / 16.0, 0.0, 1.0) * clampf(t * 6.0, 0.0, 1.0)
+				var a := lerpf(s.x, s.z, k) if s.z >= 0.0 else s.x
+				var b := lerpf(s.y, s.w, k) if s.z >= 0.0 else s.y
+				var from := skin if line - y < 7.0 else body
+				for x in range(roundi(a), roundi(b)):
+					var c := from.get_pixel(clampi(int(s.x + (x + 0.5 - a) / (b - a) * (s.y - s.x)), 0, W - 1), y)
+					if c.a > 0.5 and x >= 0 and x < W: im.set_pixel(x, y, c)
+		var dy := minf(0.0, roundf(line) - brim + 1.0) + roundf(sink * 20.0)
+		for q in hat:                                         # 帽子骑在长高的口上，最后沉进去
+			var x := q.x + int(roundf(slide * smoothstep(0.0, 0.5, t)))
+			var y := q.y + int(dy)
+			if sink > 0.05:
+				x = roundi(mid + (x - mid) * lerpf(1.0, 0.8, sink))
+				if absf(x - mid) >= wide - 1.0: continue
+			if x >= 0 and x < W and y >= 0 and y < (g.position.y if done else H): im.set_pixel(x, y, _solid(ball.get_pixelv(q)))
+		for y in range(g.position.y, g.end.y):
+			for x in range(g.position.x, g.end.x):
+				if goal.get_pixel(x, y).a < 0.5: continue
+				var e := float(g.position.y) if done else line + 2.4 * (1.0 - pow((x - mid) / wide, 2.0))
+				if y >= e: im.set_pixel(x, y, (goal if crack[y * W + x] == 1 and y > lerpf(FY + 1, g.position.y, smoothstep(0.5, 0.85, t)) else plain).get_pixel(x, y))
+				elif y >= e - 2.0: im.set_pixel(x, y, clay[4 if y >= e - 1.0 else 1])      # 正在变的那一圈：湿的，上沿一道亮
+		out.append(im)
+	out.append(goal)
+	return out
+
+static func _solid(c: Color) -> Color:
+	return Color(c.r, c.g, c.b, 1.0)
+
+## 一列一列跟着坡走。硬东西不跟着坡斜，站直了，高的那边底下埋进坡里：k = 站直几成，base = 站在哪么低
+static func settle(im: Image, drops: PackedInt32Array, base: int, k: float, pad: int, more: int) -> Image:
+	if pad == 0 and more == 0 and base == 0: return im
+	var out := Image.create_empty(W, H + pad + more, false, Image.FORMAT_RGBA8)
+	for x in W:
+		var d := roundi(lerpf(drops[x], base, k))
+		var tall := mini(H, FY + 1 + drops[x] - d)            # 陷进坡里的不画，只咬住一格
+		if tall > 0: out.blit_rect(im, Rect2i(x, 0, 1, mini(tall + 1, H)), Vector2i(x, pad + d))
+	return out
+
+## 站直的东西底下最低的那一列
+static func base_of(goal: Image, drops: PackedInt32Array) -> int:
+	var low := -99
+	for x in W: for y in range(H - 9, H):
+		if goal.get_pixel(x, y).a > 0.5: low = maxi(low, drops[x])
+	return low if low > -99 else 0

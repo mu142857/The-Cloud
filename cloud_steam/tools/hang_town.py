@@ -35,6 +35,7 @@ def H_move(t, dx, dy, cell):
     if "side_at" in t: t["side_at"] = [[a + dx, b + dy] for a, b in t["side_at"]] if isinstance(t["side_at"][0], list) else [t["side_at"][0] + dx, t["side_at"][1] + dy]
     for g in t.get("rungs", []): g["cell"] = cell(g["cell"]); g["at"] = [g["at"][0] + dx, g["at"][1] + dy]
     if "cord" in t: q = t["cord"]; t["cord"] = dict(cell=cell(q["cell"]), at=[q["at"][0] + dx, q["at"][1] + dy], x=q["x"] + dx)
+    for q in t.get("hang", []): q.update(cell=cell(q["cell"]), at=[q["at"][0] + dx, q["at"][1] + dy], x=q["x"] + dx, y=q["y"] + dy)
     for k in ("back", "floor", "under"):
         if k in t: t[k] = dict(cell=cell(t[k]["cell"]), at=[t[k]["at"][0] + dx, t[k]["at"][1] + dy])
     return t
@@ -42,6 +43,8 @@ def H_move(t, dx, dy, cell):
 
 def swap():
     """游戏里的图 → 拆掉梯子以后的那张（云/ 里的，还没拷进来）"""
+    import moved, locks_make
+    for f, blk, name in moved.every(): OWN[f"areas/{blk}/{name}.png"] = locks_make.lift(blk, name, Image.open(f))
     sys.path.insert(0, str(ROOT / "tools")); import jishi_art as ji; ji.ON = True
     J = {Path(w["pic"]).stem: w for w in json.loads((ROOT / json.loads((ROOT / "data/maps/sand.json").read_text())["scenery"][6:]).read_text())["wide"] if "/集/" in w["pic"]}
     for f in ji.MOVED.glob("*.png"):
@@ -64,13 +67,13 @@ def shot(x, y, things, new=True):
     try:
         G = runpy.run_path(str(ROOT / "tools/town_map.py"), run_name="town"); g = G["whole"].__globals__; wides = g["wides"]; keep = {}; X0, Y0 = g["X0"], g["Y0"]; box = (x - X0, y - Y0, x - X0 + 480, y - Y0 + 270)
         def lay(im, tag):
-            P = H.Paper(x, y); P.a[:] = np.array(im.crop(box).convert("RGB")); put(P, [t for t in things if t.d["layer"] == tag])
+            P = H.Paper(x, y); P.a[:] = np.array(im.crop(box).convert("RGB")); put(P, [t for t in things if t.d["layer"].split("@")[0] == tag])
             if things: im.paste(Image.fromarray(P.a).convert("RGBA"), box[:2])
             if tag == "front": keep["a"] = P.a.copy()
-        locks = g["locks"]
-        def hook(im, slots, o): wides(im, slots, o); ["cliff", 1] in slots and lay(im, "cliff"); ["main", 5] in slots and lay(im, "front")
-        def hook2(im, z): z == "main" and lay(im, "main"); locks(im, z)
-        g["locks"] = hook2; g["wides"] = hook; full = np.array(G["whole"](False).crop(box).convert("RGB")); return keep["a"], full
+        old_hung = g["hung"]
+        def hook(im, l): (lay if new else old_hung)(im, l); l == "front" and not new and keep.setdefault("a", np.array(im.crop(box).convert("RGB")))
+        g["hung"] = hook                                    # 装过的那几区 town_map 自己会画停着的，这里要画动着的
+        full = np.array(G["whole"](False).crop(box).convert("RGB")); return keep["a"], full
     finally: Image.open = 开; sys.argv = old
 
 
@@ -79,7 +82,7 @@ def put(P, things):
 
 
 def base(x, y, things):
-    """动图用：(桥那层以前的一屏, 那以后画上去的 (图, 哪些像素), 站在挂铺上的人 (图, 哪些像素))。跟着挂铺走的小物件先不画"""
+    """动图用：(第一层零件以前的一屏, 每一层零件 (层, 那以后的图, 后画上去的是哪些像素), 站在挂铺上的人 (图, 哪些像素))。跟着挂铺走的小物件先不画"""
     G = [q for t in things if t.d["type"] == "shed" for q in t.d["riders"]]; gone = {f"props/{q}.png": Image.new("RGBA", (1, 1)) for q in G}; keep = {}
     def open_(p, *a, **k):
         for q, im in (*gone.items(), *OWN.items()):
@@ -87,31 +90,28 @@ def base(x, y, things):
         return 开(p, *a, **k)
     old = sys.argv; sys.argv = ["town_map.py", "屏", str(x), str(y), "-", "--newlook"]; Image.open = open_
     try:
-        W = runpy.run_path(str(ROOT / "tools/town_map.py"), run_name="town"); g = W["whole"].__globals__; locks, crowd, wides = g["locks"], g["crowd"], g["wides"]; X0, Y0 = g["X0"], g["Y0"]; box = (x - X0, y - Y0, x - X0 + 480, y - Y0 + 270); cut = lambda im: np.array(im.crop(box).convert("RGB"))
-        def l2(im, z):
-            if z == "main": keep["a"] = cut(im)
-            locks(im, z)
+        W = runpy.run_path(str(ROOT / "tools/town_map.py"), run_name="town"); g = W["whole"].__globals__; crowd = g["crowd"]; X0, Y0 = g["X0"], g["Y0"]; box = (x - X0, y - Y0, x - X0 + 480, y - Y0 + 270); cut = lambda im: np.array(im.crop(box).convert("RGB"))
+        keep["层"] = []
         def c2(im, *a): u = cut(im); crowd(im, *a); v = cut(im); keep["人"] = v, (u != v).any(-1)
-        def w2(im, slots, o):
-            wides(im, slots, o)
-            if ["cliff", 1] in slots: P = H.Paper(x, y); P.a[:] = cut(im); put(P, [t for t in things if t.d["layer"] == "cliff"]); im.paste(Image.fromarray(P.a).convert("RGBA"), box[:2])
-        g["locks"], g["crowd"], g["wides"] = l2, c2, w2; F = cut(W["whole"](False))
+        g["crowd"], g["hung"] = c2, lambda im, l: keep["层"].append((l, cut(im))); F = cut(W["whole"](False))
     finally: Image.open = 开; sys.argv = old
     people, on = keep["人"]; yy, xx = np.mgrid[0:270, 0:480]; z = np.zeros_like(on)
     for t in things:
         if t.d["type"] == "shed": z |= on & (xx + x >= t.d["x0"]) & (xx + x < t.d["x1"]) & (yy + y < t.d["y"]) & (yy + y > t.d["y"] - 60)
-    return keep["a"], (F, (F != keep["a"]).any(-1) & ~z), (people, z)
+    L = keep["层"]; 后 = [q[1] for q in L[1:]] + [F]                                         # 每一层零件画上去以后，再盖回后来才画的那些像素
+    return L[0][1], [(l, b, (b != a).any(-1) & ~z) for (l, a), b in zip(L, 后)], (people, z)
 
 
 def film(name, out):
     q = FILMS[name]; x, y = q["cam"]; names = [t["name"] for t in A]; H.THINGS[:] = A; pick = [t["name"] for t in A if (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
-    w = H.World(pick, q["road"], q["x"], q["todo"], q["ladders"], q.get("y")); T = list(w.t.values()); a, (F, over), (man, z) = base(x, y, T); tmp = Path(tempfile.mkdtemp())
+    w = H.World(pick, q["road"], q["x"], q["todo"], q["ladders"], q.get("y")); T = list(w.t.values()); a, 层, (man, z) = base(x, y, T); tmp = Path(tempfile.mkdtemp())
     import jishi_art as ji
     pics = {f.stem: f for f in (ROOT / "art/newlook/areas").glob("sand_ji_*/props/*.png")}
     for i in range(int(q["sec"] * 60)):
         w.step()
         if i % 2: continue
-        P = H.Paper(x, y); P.a[:] = a; put(P, [t for t in T if t.d["layer"] == "main"]); P.a[over] = F[over]; put(P, [t for t in T if t.d["layer"] == "front"])
+        P = H.Paper(x, y); P.a[:] = a; 
+        for l, F, over in 层: put(P, [t for t in T if t.d["layer"].split("@")[0] == l]); P.a[over] = F[over]
         for t in T:
             if t.d["type"] != "shed": continue
             dx, dy = H.rnd(t.h[0]), H.rnd(t.v[0])
@@ -133,6 +133,20 @@ FILMS = {
         todo=[("等", .3), ("走", 5476), ("爬", 300), ("等", .3), ("走", 5600), ("跳",), ("等", 1.2), ("跑", 5740), ("等", 9)]),
     "木廊": dict(cam=(7640, 480), road=[[[7800, 608], [8344, 608]], [[8036, 778], [8144, 778]]], x=7900, y=608, sec=10, ladders=["梯10032_1068"],
         todo=[("等", .3), ("走", 7980), ("跳",), ("等", 1.), ("走", 8072), ("爬", 778), ("等", .2), ("走", 8110), ("跳",), ("等", 9)]),
+    # 暗渠：镇坐标
+    "大缸的架子": dict(cam=(2060, -1780), road=[[[2240, -1536], [2330, -1536]], [[2240, -1660], [2340, -1660]], [[2205, -1832], [2270, -1832]]], x=2322, y=-1536, sec=11, ladders=["缸沿梯", "腰板梯"],
+        todo=[("等", .2), ("走", 2300), ("爬", -1660), ("等", .2), ("走", 2322), ("跳",), ("等", 1.6), ("走", 2254), ("爬", -1832), ("等", 9)]),
+    # 陶瓦镇：镇坐标
+    "上街斜板": dict(cam=(790, -40), road=[[[960, 10], [1240, 10]], [[800, 180], [1240, 180]]], x=1100, y=180, sec=10, ladders=["上街斜板"],
+        todo=[("等", .2), ("走", 1053), ("爬", 10), ("等", .2), ("走", 1060), ("等", .5), ("走", 1013), ("爬", 180), ("等", 9)]),
+    "屋顶梯": dict(cam=(740, 120), road=[[[800, 180], [1240, 180]], [[602, 263], [860, 263], [886, 276], [912, 280], [920, 260], [935, 249], [950, 243], [972, 240], [994, 243], [1009, 249], [1020, 256], [1032, 280], [1440, 280]], [[800, 399], [1240, 399]]], x=850, y=263, sec=13, ladders=["屋顶梯", "瓦匠长梯"],
+        todo=[("等", .2), ("走", 886), ("爬", 180), ("等", .3), ("爬", 276), ("等", .2), ("走", 1020), ("等", .2), ("走", 1100), ("跳",), ("等", 1.4), ("跑", 1190), ("等", 9)]),
+    "瓜棚": dict(cam=(3680, 190), road=[[[3780, 408], [4160, 408]], [[3836, 328], [3930, 328]]], x=3990, y=408, sec=10, ladders=["瓜棚梯"],
+        todo=[("等", .2), ("走", 3930), ("爬", 328), ("等", .2), ("走", 3912), ("跳",), ("等", 1.8), ("走", 3930), ("爬", 408), ("等", 9)]),
+    "镇口木桥": dict(cam=(-500, 190), road=[[[-600, 400.4], [-480, 400.4], [-460, 396], [-20, 396], [-10, 402], [100, 402]]], x=-470, y=396, sec=8, ladders=[],
+        todo=[("等", .2), ("走", -330), ("跳",), ("等", 1.2), ("跑", -120), ("跳",), ("等", 9)]),
+    "沟上板": dict(cam=(4440, 230), road=[[[4400, 412.8], [4520, 412.8], [4840, 410.5], [4960, 410.5]]], x=4500, y=412, sec=8, ladders=[],
+        todo=[("等", .2), ("走", 4610), ("跳",), ("等", 1.2), ("跑", 4790), ("等", 9)]),
 }
 if __name__ == "__main__":
     A = load(); swap(); host = H.Host(); see = lambda x, y: [H.MAKE[t["type"]](t, host) for t in A if (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
