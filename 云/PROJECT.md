@@ -55,6 +55,11 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-25 · Claude（云端会话）· 猫娘星球 11 号暖管道的样板场景图
+
+- 新增 `tools/cat_planet/ng/`（`ng_art.py` 出图、`people.py` 睡觉的占位小人、`kit.py` 是窝街画图库的拷贝）和 `art/cat_planet/ng/`（`样板段.png` 960×270、`_preview/` 放大图、`说明.md`）。四个看点：排号的队、睡满人填平了的暖窝、贴满「别拧」的阀门、拱门底下的偷听口。
+- 只是一张给作者看的图，没接进游戏、没分层、人物是占位。验证：出图后每一块放大 6 倍看过。
+
 ### 2026-12-25 · Claude（云端会话）· 屏保里的主角用上场景光
 
 - 作者：「按照这个方式更新屏保」。`scripts/screensaver.gd`：主角走进哪一格，就按那个场景去 `data/hero_light.json` 找一套光（先按场景名，文件名去掉 `_test`；再按 SCENES 最后一项：canyon / snowfield / fungal / cloud / forest / river / underwater / city），找到就 `set_light`，找不到退回原来的整体染色。
