@@ -186,7 +186,7 @@ def board(c, wallm):
 
 
 def chute(c, wallm):
-    """公寓的洗衣滑道，出口正对着池子。"""
+    """公寓的洗衣滑道，出口正对着池子。作者 12-25 说没有逻辑、不需要，build() 里不再调用，留着备查。"""
     X, Y = c.XX, c.YY
     P = [(540, 0), (604, 0), (598, 50), (548, 62)]
     tube = c.poly(P)
@@ -300,14 +300,6 @@ def floats(c, wat):
         c.put(c.poly([(x + 2 * s, y - 3 * s), (x + 6 * s, y - 2 * s), (x + 3 * s, y - 1)]), DUCK, -1)
         c.put(c.rect(x - 2, y + 1, x + 12 * s + 1, y + 1) & wat, WATER, 4)
     duck(486, WS); duck(712, WS)
-    # 漂着的衬衫，袖子摊开；还有一只袜子
-    sh = c.poly([(640, WS - 2), (652, WS - 3), (668, WS - 2), (680, WS - 3), (686, WS), (676, WS + 2), (664, WS + 1), (648, WS + 3), (636, WS + 1)])
-    c.put(sh, PINK, np.where(Y <= WS - 2, 1., np.where(Y >= WS + 1, -3., -1.)))
-    # 床单包砸进水里的那一下：上一包刚落水
-    sx = 552
-    for (dx, dy) in ((-13, -6), (-9, -12), (-4, -17), (2, -20), (8, -15), (13, -9), (18, -4), (-18, -2), (5, -9), (-6, -7), (11, -3)):
-        c.put(c.rect(sx + dx, WS + dy, sx + dx + (1 if dy > -14 else 0), WS + dy + (2 if dy < -8 else 1)), WATER, 4 if dy % 2 else 3)
-    c.put(c.rect(sx - 16, WS - 1, sx + 20, WS) & (cellrand(X, Y, 91) < .7), WATER, 4)
 
 
 def blow_room(c, wallm):
@@ -471,7 +463,7 @@ def steam(img):
 def build():
     c = Lay(W, H)
     wm = wall(c); ceiling(c); lamps(c, wm)
-    locker_area(c, wm); lost_found(c, wm); board(c, wm); chute(c, wm); blow_room(c, wm); diving_board(c, wm)
+    locker_area(c, wm); lost_found(c, wm); board(c, wm); blow_room(c, wm); diving_board(c, wm)
     wat = pool(c); floats(c, wat); guard_chair(c)
     base = Image.fromarray(c.render())
     img = base.copy(); people(img)
