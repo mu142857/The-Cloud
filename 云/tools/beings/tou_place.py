@@ -135,3 +135,14 @@ if which == '动':                                                              
             for i in range(5): x -= 4.6; F.append((31+i, -1, max(0, round(x)), T))
             F += [(i, -1, 0, ()) for i, f, a in seq(K, [('tug', 2.2, -1)])]; F = [d(*q) for q in F]
         board([(t, ctr(q)) for t, q in P], D / f'{name}_动作_4倍.png'); w = I.new('RGB', (1920, 540)); [(w.paste(P[k][1], (480*i, 0)), w.paste(P[k][1].convert('L').convert('RGB'), (480*i, 270))) for i, k in enumerate((0, 1, 5, 7))]; w.save(D / f'{name}_四屏_原大和去色.png'); film([ctr(q) for q in F], D / f'动图_{name}.gif'); tou.look(n, str(D / f'{name}_每一格_5倍.png'))
+if which == '葱':                                                                                      # 葱爷：老吊桥东头，葱家门口。背景 lianggou_look.py 拼（凉沟的），绳子和木桩是 9_老吊桥 的
+    import subprocess, tempfile, crowd_place
+    x0, y0 = 7871-240, -2429-190; f = tempfile.mktemp(suffix='.png'); src = (游 / 'tools/lianggou_look.py').read_text(); k_ = 'for l, q in zip(book["layers"], book["frames"][now])'; assert src.count(k_) == 1; src = src.replace(k_, 'for l, q in () if one["flag"] == "top_bridge" else zip(book["layers"], book["frames"][now])')      # 旧绞盘先不画，换成木桩和绳子
+    subprocess.run([sys.executable, '-B', '-c', f"import sys; sys.path.insert(0, {str(游 / 'tools')!r}); __file__ = {str(游 / 'tools/lianggou_look.py')!r}\n"+'exec(compile(sys.stdin.read(), __file__, "exec"))', f, str(x0-5440), str(y0+3445)], input=src, text=True, check=True, cwd=游, capture_output=True); bg = I.open(f).convert('RGBA'); Path(f).unlink()
+    桥 = 云 / 'art/sand_town/沙漠房子/待审/堵路/9_老吊桥'; B_ = J(桥 / '件.json')['拍']; C = tou.cells('cong'); crowd = cellof(正 / '路人', 'sand_crowd_09', 0)
+    def d(i, beat, who=None, hx=7960):
+        im = bg.copy(); top = [q for q in B_[beat] if q['层'] == 'top']; pic = lambda q: im.alpha_composite((z := I.open(桥 / q['图']).convert('RGBA')).crop((a_ := max(0, x0-q['at'][0]), b_ := max(0, y0-q['at'][1]), min(z.width, a_+480), min(z.height, b_+270))), (max(0, q['at'][0]-x0), max(0, q['at'][1]-y0)))
+        [pic(q) for q in B_[beat] if q not in top]; im.alpha_composite(I.fromarray(C[i][1] if who is None else who), (7861-36-x0, -2429-63-y0)); [pic(q) for q in top]
+        im.alpha_composite(I.fromarray(crowd_place.hero()), (hx-92-x0, -2429-100-y0)); return im.convert('RGB')
+    P = [('平时，拽着绳', d(0, '平时1')), ('坐在地上看桥', d(1, '3_疙瘩卡住')), ('坐回小凳', d(2, '5_留下的'))]; box = (150, 95, 370, 215)
+    board([(t, q.crop(box)) for t, q in P], D / '葱爷_静图_4倍.png'); w = I.new('RGB', (1440, 540)); [(w.paste(q, (480*i, 0)), w.paste(q.convert('L').convert('RGB'), (480*i, 270))) for i, (t, q) in enumerate(P)]; w.save(D / '葱爷_静图_原大和去色.png'); P[0][1].resize((1920, 1080), 0).save(D / '葱爷_静图_整屏_4倍.png')

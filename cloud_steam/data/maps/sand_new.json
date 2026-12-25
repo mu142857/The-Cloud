@@ -227,7 +227,6 @@
  },
  "people": [
   {"area": "sand_qu_x3", "name": "淘叔", "when": ["afternoon"], "at": 50, "y": 258.8},
-  {"area": "sand_qu_s2", "name": "绳姨", "when": ["afternoon"], "at": 1174, "y": 400.4, "lift": -3},
   {"area": "sand_qu_x2", "name": "小渠", "when": ["morning"], "at": 1126, "y": 259.8},
   {"area": "sand_qu_x3", "name": "小渠", "when": ["afternoon"], "at": 474, "y": 232.5}
  ]

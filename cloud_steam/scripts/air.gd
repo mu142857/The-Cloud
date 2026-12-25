@@ -309,7 +309,7 @@ func _sun_up(a: Node2D) -> void:
 		sun.open("taowa", func() -> Vector2: return main.area.origin, {"影": z + 7, "倒影": z + 8, "屋影": z + int(a.town.Z.in_folk) if a.town else z, "窗": z + int(a.town.Z.out_prop) if a.town else z, "后尘": _world_z() - 1, "光柱": a.chen_z + 1, "前尘": a.chen_z + 2})
 		for id in sun.book["块"].keys():                    # 新图还没接进来的、数据里写了「先别开」的，当没填
 			var b: Dictionary = sun.book["块"][id]
-			if b.get("先别开", false) or b.get("等图", false) and not ResourceLoader.exists("res://art/newlook/areas/%s/main.png" % id):
+			if b.get("先别开", false) or b.get("等图", false) and not ResourceLoader.exists("res://art/newlook/areas/%s/main.png" % id) or not ResourceLoader.exists("res://art/sun/taowa_%s.png" % id):          # 最后一条：遮罩还没烘出来
 				sun.book["块"].erase(id)
 				sun.book["处"] = sun.book["处"].filter(func(q): return q.get("等图", "") != id)
 	sun.home = home

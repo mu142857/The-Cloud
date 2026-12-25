@@ -79,9 +79,9 @@ def 爬们(秒=8.6):
         差 = 弹 - 标; 差 *= min(1, (5 + 9 * (6.2 < t < 7.6)) / max(np.hypot(*差), 1e-6)); 壳心 = 标 + 差
         前_, 上_ = 键_(t, [(0, 36), (1.9, 30), (6.3, 33), (7.5, 84), (99, 84)]), 键_(t, [(0, 41), (6.3, 39), (7.5, 47), (99, 47)]); 转向 = 键_(t, [(0, 0), (1.0, 0), (1.9, .8), (2.6, 1), (99, 1)]); 前向 = np.array((math.cos(math.radians(180 + 滚_)), math.sin(math.radians(180 + 滚_)))); 梯前 = 坡向; 前v = 梯前 * (1 - 转向) + 前向 * 转向; 前v /= np.hypot(*前v); 上v = np.array((-前v[1], 前v[0])); 根 = 壳心 + 前v * 前_ + 上v * 上_; 等 = 键_(t, [(0, 0), (3.5, 0), (4.6, 1), (99, 1)]); 根 = 根 * (1 - 等) + (悬 + 候 * (1 - 键_(t, [(0, 0), (6.7, 0), (7.4, 1), (99, 1)])) + np.array((1.5 * math.sin(t * 3), 1.2 * math.sin(t * 4.3)))) * 等; 起_ = 1 - 键_(t, [(0, 0), (.5, 1), (99, 1)]); 根 = 根 * (1 - 起_) + 趴根 * 起_      # 花口先到缸口上头等着，身子随后下来
         响 = (t % .5) / .5; 颤 = .022 + .03 * math.exp(-响 * 3); v = np.array((缸x, 台 - 40)) - 根; 标朝 = math.degrees(math.atan2(v[1], v[0])) if v[1] > 6 else 90.; 标朝 = (标朝 * .8 + 90 * .2) * (1 - 等) + 等 * (90 + 26 * (1 - 键_(t, [(0, 0), (6.7, 0), (7.4, 1), (99, 1)]))); 标朝 = 标朝 * (1 - 起_) + 122 * 起_; 朝_ = 标朝 if 朝_ is None else 朝_ + (标朝 - 朝_) * .55
-        O.append(dict(线=线, 贴梯=梯, 壳心=壳心, 滚=滚_, 根=根, 朝=朝_ + 3 * math.exp(-响 * 3) * (1 if int(t * 2) % 2 else -1), 扁=.44, 张=键_(t, [(0, 0), (.3, 1), (99, 1)]), 抖=颤, 相=t * 2.2, 直=.35 * 键_(t, [(0, 0), (.3, 1), (2, 0), (99, 0)]), 换=(前 + 后) * 6 * math.pi, 藤=藤_, 松=3 * (1 - 荷), 踩=(min(p[0] for p, q in zip(线, 梯) if q), max(p[0] for p, q in zip(线, 梯) if q)) if any(梯) else None))
+        O.append(dict(线=线, 贴梯=梯, 壳心=壳心, 滚=滚_, 根=根, 朝=朝_ + 3 * math.exp(-响 * 3) * (1 if int(t * 2) % 2 else -1), 扁=.44, 张=键_(t, [(0, 0), (.3, 1), (99, 1)]), 抖=颤, 相=t * 2.2, 直=.35 * 键_(t, [(0, 0), (.3, 1), (2, 0), (99, 0)]), 换=(前 + 后) * 6 * math.pi, 顺=.6 * 起_, 藤=藤_, 松=3 * (1 - 荷), 踩=(min(p[0] for p, q in zip(线, 梯) if q), max(p[0] for p, q in zip(线, 梯) if q)) if any(梯) else None))
     return O
-镜y = lambda t: round(键_(t, [(0, 1712), (1.7, 1712), (4.6, 1827), (99, 1827)]))
+镜y = lambda t: round(键_(t, [(0, 1712), (1.7, 1712), (4.2, 1827), (99, 1827)]))
 @functools.lru_cache(None)
 def 景(y): f = 试 / f'耳景_{y}.png'; subprocess.run([sys.executable, '-B', 'tools/lianggou_look.py', str(f), '1000', str(y)], cwd=STEAM, check=True, stdout=subprocess.DEVNULL); o = Image.open(f).convert('RGBA'); o.load(); f.unlink(); return o
 @functools.lru_cache(None)

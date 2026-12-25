@@ -42,6 +42,11 @@ def beam(q):
     for u, v, k, l, m in q.get("压", []): z = a[max(v - Y, 0):max(v - Y + l, 0), max(u - X, 0):max(u - X + k, 0), :3]; z[:] = (z * m).round()
     if "只" in q: u, v, k, l = q["只"]; b = np.zeros_like(a); z = np.s_[max(v - Y, 0):v - Y + l, max(u - X, 0):u - X + k]; b[z] = a[z]; a = b
     return a
+def shed(s, b):
+    """「棚」：头上有遮的那几列，整列填满，两边抹开 24 格"""
+    k = np.zeros(b[2])
+    for q in s.get("棚", []): k = np.maximum(k, shape(q, b).any(0))
+    k = np.convolve(np.pad(k, 12, "edge"), np.ones(25) / 25, "valid"); return np.broadcast_to((k * 255).round().astype(np.uint8), (b[3], b[2]))
 def block(s):
     """返回 遮罩图、光的图（没有就是 None）、光的框"""
     b = s["框"]; x, y, w, h = b; r = np.full((h, w), (0, 110, 255)[s.get("底", 0)], np.uint8); g = np.zeros((h, w), np.uint8); f = np.zeros((h, w), np.uint8); L = np.zeros((h, w, 4), np.uint8)
@@ -63,7 +68,7 @@ def block(s):
     soft = box(np.where(g > 0, 0, np.where(r == 110, .5, r > 0)), 15, 20); deep = r == 255; lamp = np.full((h, w), float(s.get("微光", 0)))
     for d, z in zip(D, s.get("灯", [])): lamp = np.maximum(lamp, z[3] * np.exp(-d ** 2))
     soft = np.where(deep, 1 - np.maximum(.35 * (1 - box(np.where(g > 0, 0., 1.), 15, 20)), .75 * lamp), soft)
-    top = np.dstack([r, g, (soft * 255).round().astype(np.uint8)]); out = np.concatenate([top, np.dstack([f, e, f * 0])]) if f.any() else top
+    top = np.dstack([r, g, (soft * 255).round().astype(np.uint8)]); out = np.concatenate([top, np.dstack([f, e, shed(s, b)])]) if f.any() else top
     rows, cols = np.flatnonzero(L[..., 3].any(1)), np.flatnonzero(L[..., 3].any(0))
     if not len(rows): return out, None, []
     j, i = rows[0], cols[0]; H, W = rows[-1] + 1 - j, cols[-1] + 1 - i; return out, L[j:j + H, i:i + W], [int(x + i), int(y + j), int(W), int(H)]

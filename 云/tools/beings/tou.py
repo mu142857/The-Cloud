@@ -973,7 +973,69 @@ SHEN = [ # 0～2 站在井口攥着绳子　3 4 拽　5～7 弯腰等，绳子�
     dict(STOP, dy=-.4, head=(43, 26.4), tilt=11, sway=1, strand=((45, 37.6), (52, 36), (56, 43), (61, 45), (63, 53)), **paws((46, 38.6), (52.6, 36), (36, 45), (52, 42.6))),
     dict(STOP, dy=.6, head=(43.2, 27), tilt=10, sway=-.4, strand=((42, 43), (49, 44), (52, 50), (52, 57)), **paws((43, 43.6), (50, 42.6), (33.6, 46.6), (49.6, 46)))] \
     + [srun(i) for i in range(6)] + [dict(STOP, dy=2.4, lean=1, head=(43, 31), tilt=22, shut=2, sway=1.6, **paws((36, 50), (50, 45), (28, 48), (49, 47))), dict(STOP, flip=1, dy=2.4, lean=1, head=(43.6, 29), tilt=14, shut=2, sway=-1.6, **paws((37, 50), (51, 44), (28, 47.6), (49.6, 46.6))), dict(STOP, flip=1, dy=.3, head=(44, 26.4), tilt=7, **paws((36, 48.6), (51, 42), (28, 44.6), (49.6, 44)))]
-WHO3 = {'chi': (chi, CHI), 'ding': (ding, DING), 'cui': (cui, CUI), 'han': (han, HAN), 'tao': (tao, TAO), 'sao': (sao, SAO), 'piao': (piao, PIAO), 'tang': (gek, TANG), 'dian': (dian, DIAN), 'bian': (bian, BIAN), 'daz': (daz, DAZ), 'shen': (shen, SHEN)}
+# ═════ 葱爷：西沟口拉吊桥、屋顶种葱的，一颗老葱头。身子是球根，外皮干得翘边，葱管当头发，一把须根当胡子
+ONI = ramp(70, .034, [.42, .55, .67, .77, .86, .93], 34); PAP = ramp(50, .078, [.38, .49, .59, .68, .77], 16); SCA = ramp(122, .080, [.33, .44, .55, .65, .74, .83], -22); DRY = ramp(82, .056, [.42, .52, .62, .72], 10); RTS = ramp(22, .056, [.33, .45, .55, .64, .73], 26); BRD = ramp(84, .020, [.58, .69, .80, .89, .95], 6); UMB = ramp(100, .026, [.56, .67, .78, .87], 8)
+def cong(p=None):
+    """c = 球根正中，lean = 往后仰几度。手、脚的位置是桥那边定好的，绳子对着它，别挪。脚底往前 0 = 镇坐标 7861"""
+    p = {**dict(c=(36, 51), lean=26, hands=((47, 49), (55, 48)), elbows=None, feet=((44, 63, 0), (52, 63, 0)), hip=((5, 8.6), (8, 7)), knee=((48, 56), (53, 54.6)), grip='攥', shut=0, up=0, sway=0, sit=0, mouth=0), **(p or {})}
+    L = []; ly = lambda: S(80, 68); (cx, cy), le, w = p['c'], p['lean'], p['sway']; an = np.radians(-le); u = p['up']
+    def xy(x, y): return cx+x*np.cos(an)-y*np.sin(an), cy+x*np.sin(an)+y*np.cos(an)
+    def t(q): return ' '.join('%.2f,%.2f' % xy(z[0], z[1])+(',%.2f' % z[2] if len(z) > 2 else '') for z in q)
+    def leg(i, R):
+        s = ly(); fx, fy, tip = p['feet'][i]; h = xy(*p['hip'][i]); k = p['knee'][i]; flesh(s, ((*h, 2.3), ((h[0]+k[0])/2, (h[1]+k[1])/2-.4, 2.2), (*k, 2.1), ((k[0]+fx)/2+.2, (k[1]+fy)/2, 1.8), (fx-.4, fy-1.6, 1.7)), R, 4, sh=ONI[0] if i == 0 else None, inner=150, limb=1)
+        g = lambda q: rot(q, tip, fx, fy-1)
+        for x, y, r in ((-2.6, .1, 1), (3.6, .1, 1.1), (1, .3, 1.2)): lm(s, g(f'{fx-.4},{fy-2.2},1.6 {fx+x*.6},{fy-1.4},{r+.3} {fx+x},{fy-.7+y*.4},{r*.8}'), R, 2)                       # 脚是三根粗须根，叉开踩着
+        s.a[64:] = False; return s
+    def hand(s, x, y, R):
+        x, y = int(round(x)), int(round(y)); k, ox, oy = {'攥': ('.cd./bcde/accd/bcde/.ab.', -1, -2), '张': ('d.d./.dcd/bccc/.bcd/..a.', -1, -2), '搭': ('.cc./bcde/bdad/a.a.', -1, -1), '撑': ('.cd./bcde/dada', -1, -1)}[p['grip'] if isinstance(p['grip'], str) else p['grip'][R is RTS[:4]]]
+        s.px(x+ox, y+oy, k, {'a': R[0], 'b': R[1], 'c': R[2], 'd': R[3], 'e': R[-1]})
+    def armof(i, a, R):
+        h = p['hands'][i]; a = xy(*a); e = (p['elbows'] or (None, None))[i] or ((a[0]+h[0])/2, (a[1]+h[1])/2+1.8); s = ly(); q = f'{a[0]},{a[1]},2.4 {e[0]},{e[1]},2 {h[0]},{h[1]},1.5'
+        flesh(s, ((*a, 2.1), ((a[0]+e[0])/2, (a[1]+e[1])/2+.2, 1.9), (*e, 1.8), ((e[0]+h[0])/2, (e[1]+h[1])/2, 1.6), (*h, 1.3)), R, 4, sh=ONI[0] if i == 0 else None, inner=-80, limb=1); hand(s, *h, R); s.a[64:] = False; return s
+    def leaf(x0, n, a, bend, wd, kind='', R=SCA):
+        """一根葱管：从脖子里长出来，一路往下坠。折 = 中间折断耷拉下来，花 = 顶上开着葱花球，枯 = 尖儿黄了"""
+        s = ly(); x, y = xy(x0, -11.4); th = np.radians(-le+a); P = [(x, y, wd*.8)]; N = 14; cut = .56 if kind == '折' else 9
+        for i in range(1, N+1):
+            k = i/N; th += np.radians(bend+w*.9*(k > .2))/N*(1+k)
+            if k > cut: th += np.radians(118 if a > -8 else -118); cut = 9
+            x += n/N*np.sin(th); y -= n/N*np.cos(th); P.append((x, y, wd*(1.06-.62*k**1.6) if kind != '花' else wd*.72))
+        q = ' '.join('%.2f,%.2f,%.2f' % z for z in P); M = lm(s, q, R, 2); c, nn = spine(q, 1); m = len(c); s.line(M, ' '.join('%.2f,%.2f' % tuple(c[int(z*(m-1)), :2]+nn[int(z*(m-1))]*np.sign(nn[int(z*(m-1))][0]*-1 or 1)*wd*.42) for z in (.06, .3, .5)), R[-1])
+        if kind == '枯': j = int(m*.74); s.cut(M, s_poly(c[j:, :2], 2.4), DRY[1]); s.cut(M, s_poly(c[int(m*.86):, :2], 2), DRY[2])
+        if kind == '折': j = int(m*.56); s.line(M, '%.2f,%.2f %.2f,%.2f' % (*(c[j, :2]-nn[j]*wd), *(c[j, :2]+nn[j]*wd)), R[0]); s.cut(M, s_poly(c[int(m*.84):, :2], 2), DRY[1])
+        if kind == '花':
+            v(s, f'{x-3.6},{y-.4} {x-2.6},{y-3.4} {x+.4},{y-4.6} {x+3.2},{y-3} {x+3.8},{y+.2} {x+2},{y+2.4} {x-1.8},{y+2.4}', UMB, 3, sh=SCA[1])
+            for dx, dy, c_ in ((-2, -2, 3), (1, -3, 3), (2, -1, 2), (-1, 0, 2), (-3, 0, 1), (0, 1, 1), (2, 1, 0), (0, -2, 1)): s.px(int(round(x+dx)), int(round(y+dy)), 'a', {'a': UMB[c_]})
+        return s
+    def s_poly(c, r): return ' '.join(f'{x-r:.2f},{y-r*.4:.2f}' for x, y in c[::4])+' '+' '.join(f'{x+r:.2f},{y+r*.4:.2f}' for x, y in c[::-4])
+    L += [leaf(-1.4, 19, -30, -34, 1.5, '枯', SCA[:5]), leaf(1.4, 20, 14, 26, 1.5, '', SCA[:5]), leaf(.4, 23, -4, 8, 1.2, '花', SCA[:5])]
+    L += [leg(1, RTS[:4]), armof(1, (6, -1.4), RTS[:4])]
+    # 球根：下半鼓，脖子收得细，一道一道的筋从脖子拉到根
+    s = ly(); M = v(s, t([(-2.6, -13), (-4.6, -9.4), (-9, -5), (-11.4, .6), (-10.4, 6), (-5.6, 10.4), (0, 11.4), (5.6, 10.2), (10.2, 6), (11, .6), (8.8, -5), (4.6, -9.4), (2.6, -13)]), ONI, 10, bias=.02)
+    for f, c in ((-.46, 2), (-.1, 3), (.3, 3), (.72, 2)): s.line(M, t([(f*3, -11.4), (f*8.6, -5), (f*11.4, .8), (f*9.6, 6.4), (f*3, 11)]), ONI[c])
+    s.cut(M, t([(1.4, -9.6), (3.4, -9), (6.4, -5.4), (4.4, -4.6), (2, -6.4)]), ONI[5])
+    # 干了的外皮：包着后背那半边，前沿裂得一高一低，有一片翘出去
+    K = s.cut(M, t([(-3, -13), (-12, -7), (-13, 6), (-6, 12), (-5, 10.4), (-6.8, 6.4), (-4.4, 3.4), (-7.4, .6), (-5, -3.4), (-6, -6), (-2, -9.6), (-1.6, -13)]), PAP[2]); s.cut(M, t([(-7, -7.4), (-5.4, -6.6), (-6.4, -3), (-9, 0), (-9.8, -2.4)]), PAP[3]); s.cut(M, t([(-11.6, 2), (-8, 4), (-5.6, 8), (-5, 11.6), (-10, 8)]), PAP[1])
+    for q, c in (([(-3, -12), (-7.4, -5), (-9, 1), (-7.6, 7)], 1), ([(-1.6, -12.4), (-2, -9.6), (-5.8, -6), (-4.8, -3.4), (-7.2, .6), (-4.2, 3.4), (-6.6, 6.4), (-4.8, 10)], 4)): s.line(M, t(q), PAP[c])
+    s.line(M, t([(-1, -9.4), (-4.8, -5.8), (-3.8, -3.2), (-6.2, .8), (-3.2, 3.6), (-5.6, 6.6)]), ONI[1])
+    v(s, t([(-10.4, -2.6), (-13, -4.6), (-14, -3), (-12.6, .4), (-10.6, 1.4)]), PAP[1:], 1); L.append(s)
+    # 脸：眼皮耷拉，两撮干皮当眉毛，鼻头是个小疙瘩，须根胡子往下坠
+    s = ly(); f = lambda x, y: xy(x, y-u)
+    for x, y in ((3.4, -3.4), (8, -3.2)):
+        ex, ey = (int(round(z)) for z in f(x, y)); s.px(ex-1, ey-1, {0: 'bbb/kwk/.a.', 1: 'aaa/kkk', 2: 'kwk/kkk'}[p['shut']], {'k': '#22130f', 'w': '#ffe8c0', 'a': ONI[1], 'b': ONI[2]})
+    for q in ([(1, -5.4), (3.4, -6.8), (5.4, -5.6)], [(7, -5.8), (9.2, -6.4), (10.6, -4.8)]): lm(s, ' '.join('%.2f,%.2f,.8' % f(*z) for z in q), PAP[1:], 1)
+    n = f(6.6, -.6); v(s, f'{n[0]-1.6},{n[1]+.6} {n[0]-.4},{n[1]-1.4} {n[0]+1.8},{n[1]-.6} {n[0]+1.6},{n[1]+1.4} {n[0]-.4},{n[1]+1.8}', [ONI[1], PAP[2], PAP[3], PAP[4]], 1)
+    if p['mouth']: m_ = f(6.4, 2.6); s.px(int(round(m_[0]))-1, int(round(m_[1])), '.kk/kkk', {'k': '#3a1d18'})
+    b_ = f(5.4, 2); s.fill(s.limb(f'{b_[0]-.6},{b_[1]+1},4 {b_[0]+w*.3-.4},{b_[1]+7},1.6') & M, ONI[2])
+    for i, (x, ln_, d_) in enumerate(((2.8, 3.6, -1.4), (4, 5.6, -.6), (5.4, 7, .2), (6.8, 5.8, .6), (8, 3.8, 1.2))): b0 = f(x, 2.2+(.5-abs(i-2)*.3)); lm(s, f'{b0[0]},{b0[1]},1.2 {b0[0]+d_*.7+w*.2},{b0[1]+ln_*.5},1 {b0[0]+d_+w*.4},{b0[1]+ln_*.86},.6', BRD[1:] if i % 2 == 0 else BRD[:4], 1)
+    L.append(s); L.append(leg(0, RTS))
+    L += [leaf(-1.6, 21, -14, -22, 1.8), leaf(1, 19, 4, 10, 1.7, '折'), leaf(-.2, 13, -40, -60, 1.4, '枯')]
+    s = ly(); v(s, t([(-3.2, -9.6), (-3, -13.4), (0, -14.6), (3, -13.4), (3.2, -9.6), (0, -8.8)]), [ONI[2], ONI[3], ONI[4], ONI[5]], 2); s.line(s.a, t([(-1, -13.4), (-1, -9.6)]), ONI[2]); s.line(s.a, t([(1.4, -13.4), (1.6, -9.6)]), SCA[4]); L.append(s)      # 脖子：葱白，套在葱管外头
+    L.append(armof(0, (-1.4, -.6), RTS)); return L
+CONG = [ # 0 坐着往后坠，拽着绳　1 坐在地上仰头看桥　2 坐回小凳
+    dict(),
+    dict(c=(33, 51), lean=22, hands=((23, 62), (39, 58)), elbows=((25.6, 55), (39.6, 55)), feet=((46, 63, -8), (51, 62, -14)), knee=((42.6, 54.6), (46.6, 55)), grip=('搭', '撑'), up=2.4, shut=2, mouth=1, sway=1.6),
+    dict(c=(23, 40), lean=4, hands=((21, 50), (30, 50)), elbows=((17.4, 46.6), (32.4, 45.6)), feet=((25, 63, 0), (32, 63, 0)), hip=((1, 9.4), (5.4, 9)), knee=((27.4, 52.6), (33.6, 52.4)), grip='搭', up=1.6, sit=1)]
+WHO3 = {'chi': (chi, CHI), 'ding': (ding, DING), 'cui': (cui, CUI), 'han': (han, HAN), 'tao': (tao, TAO), 'sao': (sao, SAO), 'piao': (piao, PIAO), 'tang': (gek, TANG), 'dian': (dian, DIAN), 'bian': (bian, BIAN), 'daz': (daz, DAZ), 'shen': (shen, SHEN), 'cong': (cong, CONG)}
 def cells(n): f, P = WHO3[n]; return [bake(f(p)) for p in P]
 def look(n, out, k=1, cols=6, sc=5):
     A = cells(n); o = Image.new('RGB', (cols*80*sc, -(-len(A)//cols)*68*sc), (224, 168, 140))

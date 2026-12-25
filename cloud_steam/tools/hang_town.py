@@ -12,13 +12,13 @@ ROOT = H.ROOT; TOP = ROOT.parent / "云/art/sand_town/踩上去会动"; 开 = Im
 INDOOR = "--屋里" in sys.argv; INDOOR and sys.argv.remove("--屋里")          # 前墙都掀掉再看
 
 
-def load():
-    """各区的零件，坐标换成镇上大图的"""
+def load(通了=()):
+    """各区的零件，坐标换成镇上大图的。通了 = 路打通以后才有的那几架（件.json 的 locked）"""
     out = []; off = 0; at = []
     for d in sorted(p.parent for p in TOP.glob("*/件.json")):
         J = json.loads((d / "件.json").read_text()); cx, cy = J["corner"]; a = H.rgba(d / "图.png")
         def cell(c): return [c[0], c[1] + off, c[2], c[3]]
-        for t in J["things"]: out.append(H_move(t, -cx, -cy, cell))
+        for t in J["things"] + [q for q in J.get("locked", []) if q["name"] in 通了]: out.append(H_move(t, -cx, -cy, cell))
         at.append(a); off += len(a)
     w = max(a.shape[1] for a in at); H.ATLAS = np.concatenate([np.pad(a, ((0, 0), (0, w - a.shape[1]), (0, 0))) for a in at]); return out
 
@@ -152,6 +152,8 @@ FILMS = {
         todo=[("等", .2), ("走", 2300), ("爬", -1660), ("等", .2), ("走", 2322), ("跳",), ("等", 1.6), ("走", 2254), ("爬", -1832), ("等", 9)]),
     "井底倒影": dict(cam=(3200, -1310), road=[[[3260, -1166], [3440, -1166], [3620, -1166]]], x=3400, y=-1166, sec=9, ladders=["歇脚井下半截"], 水=True,
         todo=[("等", .4), ("走", 3440), ("爬", -1262), ("等", .8), ("爬", -1166), ("等", .3), ("走", 3500), ("等", 9)]),
+    "短井": dict(cam=(1300, -1310), road=[[[1400, -1126], [1700, -1126]]], x=1490, y=-1126, sec=9, ladders=["短井上半截", "短井下半截"], 通了=["短井下半截"], 水=True,
+        todo=[("等", .4), ("走", 1540), ("爬", -1250), ("等", .8), ("爬", -1126), ("等", .3), ("走", 1590), ("等", 9)]),
     # 陶瓦镇：镇坐标
     "上街斜板": dict(cam=(790, -40), road=[[[960, 10], [1240, 10]], [[800, 180], [1240, 180]]], x=1100, y=180, sec=10, ladders=["上街斜板"],
         todo=[("等", .2), ("走", 1053), ("爬", 10), ("等", .2), ("走", 1060), ("等", .5), ("走", 1013), ("爬", 180), ("等", 9)]),
@@ -172,7 +174,7 @@ FILMS = {
         todo=[("等", .3), ("走", 9140), ("爬", 242), ("等", .3), ("走", 9090), ("等", .5), ("走", 9140), ("爬", 308), ("等", 9)]),
 }
 if __name__ == "__main__":
-    A = load(); swap(); host = H.Host(); see = lambda x, y: [H.MAKE[t["type"]](t, host) for t in A if (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
+    A = load(FILMS[sys.argv[3]].get("通了", ()) if sys.argv[1] == "动" else ()); swap(); host = H.Host(); see = lambda x, y: [H.MAKE[t["type"]](t, host) for t in A if (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
     if sys.argv[1] == "比":
         k = int(sys.argv[3]); T = []
         for q in sys.argv[4:]:

@@ -1,0 +1,70 @@
+"""集市两道大坡背后的土（镇 6170～6800 的西坡、9300～9910 的东坡，就是大台阶背后那块三角）。
+照游戏里的镜头算过：平地街面底下最多露七十来格，那儿的晒土够用，不画；只有这两块露到两三百格。
+每边压两层看得出是什么的土（一层河卵石，一层裂成块的砂岩），各埋一样东西：西边塌了半边的旧铺面拱，东边一截老护墙。比台阶暗，其余留安静。
+在 land/集桥.py 出的 main.png 上画，只动坡底下的土；画埋着的东西借 land/埋物.py，不改它。集桥.py 重跑后要再跑一遍这个。
+  集市_坡背土.py     出 待审/集市/坡背土/<块>_main.png"""
+import sys,os; from pathlib import Path; H=Path(__file__).resolve().parent; sys.dont_write_bytecode=True; sys.path[:0]=[str(H.parent/'land'),str(H.parent)]
+from 集桥 import *; import 埋物 as M; from 埋物 import EARTH
+原夹=CLOUD/'art/sand_town/逆光/集市'; 出夹=CLOUD/'art/sand_town/沙漠房子/待审/集市/坡背土'; BLK={b['id']:b['rect'] for b in J['blocks']}
+E_=lambda B,m,l: L(B,m,np.maximum(l,.205),EARTH,0)
+def 拼(名='main',夹=None):
+    a=np.zeros((Y1-Y0,X1-X0,4),np.uint8)
+    for k,(x,y,w,h) in BLK.items():
+        p=(原夹/k/f'{名}.png') if 夹 is None else 夹/f'{k}_{名}.png'
+        if not p.exists(): p=原夹/k/f'{名}.png'
+        if p.exists(): q=np.array(Image.open(p).convert('RGBA')); t=max(y,Y0); a[t-Y0:y+h-Y0,x-X0:x-X0+w]=q[t-y:]
+    return a
+def 带(B,clip,线,厚_,seed,断=.0):
+    """一层土的上下沿：线(X) 是上沿；厚薄慢慢变，有几处捏没了。返回（在不在、离上沿几格、这里多厚）"""
+    X,Y=B.X,B.Y; y=线(X)+5*wave(X,190,seed)+2.4*wave(X,53,seed+1)+1.1*wave(X,13,seed+2); t=厚_*(.72+.5*bn(X,0*Y,120,9,seed+3))+1.6*bn(X,0*Y,17,9,seed+4); t=np.where(bn(X,0*Y,150,9,seed+5)<断-1,t*0,t); d=Y-y; return clip&(d>=0)&(d<t)&(t>3),d,t
+def 融(B,clip,d,t,seed,深=16):
+    """层底下的土压暗一线，往下散开：上头那层压着它。"""
+    X,Y=B.X,B.Y; k=clip&(d>=t)&(d<t+深); lab=KG.rgb2lab(B.a[k][:,:3]); q=np.clip(1-(d[k]-t[k])/深,0,1); lab[:,0]=np.maximum(lab[:,0]-.045*np.floor(q*3.99)/3,.205); B.a[k,:3]=KG.lab2rgb(lab)
+def 卵石(B,clip,线,厚_,seed,l=.335):
+    """老河床：圆石头大大小小挤在一层里，朝天的一边亮，底下压着黑缝；层边上有几颗散出去。"""
+    X,Y=B.X,B.Y; m,d,t=带(B,clip,线,厚_,seed); 融(B,clip,d,t,seed); E_(B,m,.262+.012*(bn(X,Y,15,4,seed+6)>.1)); r=np.random.default_rng(seed); x=X.min()-6
+    石=[]
+    while x<X.max()+8:
+        i=int(np.clip(x-X.min(),0,X.shape[1]-1)); top=float((Y-d)[0,i]); th=float(t[0,i])
+        y=top+r.uniform(1,4)
+        while y<top+th-1 and th>3: s=r.choice([2.4,3.4,4.6,6.4],p=[.34,.34,.22,.10]); 石.append((x+r.uniform(-3,3),y+s*.5,s*r.uniform(1.,1.45),s*r.uniform(.72,.95),r.uniform(-.3,.3))); y+=s*1.55+r.uniform(-.5,1.6)
+        x+=r.uniform(6,10)
+    石+=[(x+r.uniform(-20,20),y+r.uniform(10,22)*r.choice([-1,1]),a*.6,b*.6,c) for x,y,a,b,c in 石[::13]]
+    r.shuffle(石)
+    for cx,cy,a,b,c in 石:
+        i0,i1=int(max(cx-a-3-X.min(),0)),int(max(cx+a+4-X.min(),0)); j0,j1=int(max(cy-b-3-Y.min(),0)),int(max(cy+b+4-Y.min(),0)); s=np.s_[j0:j1,i0:i1]; x,y=X[s]-cx,Y[s]-cy
+        if x.size==0: continue
+        u,v=x*math.cos(c)+y*math.sin(c),-x*math.sin(c)+y*math.cos(c); e=(np.abs(u)/a)**2.4+(np.abs(v)/b)**2.4; o=(e<1)&clip[s]; k=l+.030*(cellrand(int(cx*7),int(cy*5),seed)-.5)*2; q=np.where(v<-b*.35,k+.050,np.where(v>b*.45,k-.050,k))-.018*(u>a*.5); W=SimpleNamespace(X=X[s],Y=Y[s])
+        z=np.zeros(X.shape,bool); z[s]=o; f=np.zeros(X.shape); f[s]=q; g=np.zeros(X.shape,bool); g[s]=(e<1.5)&(v>0)&clip[s]&~o; E_(B,g,.225); E_(B,z,f)
+def 砂岩(B,clip,线,厚_,seed,l=.350):
+    """一层硬砂岩：裂成一块一块，宽窄不一；上沿接到一线光，底下掏空了压着影子；有几块掉了，留下黑坑和滚下去的碎块。"""
+    X,Y=B.X,B.Y; m,d,t=带(B,clip,线,厚_,seed); 融(B,clip,d,t,seed,20); r=np.random.default_rng(seed); e=[X.min()-20]
+    while e[-1]<X.max()+30: e.append(e[-1]+r.choice([r.uniform(9,16),r.uniform(18,34),r.uniform(36,58)]))
+    e=np.array(e); jx=X+.22*d+1.6*bn(X,Y,9,6,seed+7); i=np.clip(np.searchsorted(e,jx)-1,0,len(e)-2); f=jx-e[i]; w=e[i+1]-e[i]; 掉=cellrand(i,3,seed+8)>.86; dy=(cellrand(i,4,seed+9)-.5)*4; dd=d-dy; 底=t-dy*.4-5*(cellrand(i,5,seed+10)>.6)-2.5*np.clip(1-np.minimum(f,w-f)/4,0,1); m=clip&(dd>=0)&(dd<底)&(t>3); 半=np.floor(dd/np.maximum(t,1)*2.2+.35*cellrand(i,9,seed))
+    q=l+(cellrand(i,1,seed+11)-.5)*.045+.016*(cellrand(i*3+半,2,seed+12)-.5)*2+.012*(bn(X,Y,23,3,seed+13)>.25)-.016*(bn(X,Y,19,2.4,seed+14)>.45); q=q+.055*(dd<1.3)+.022*((dd>=1.3)&(dd<3))-.030*(底-dd<3)-.020*(w-f<2.4)+.018*(f<1.6)
+    q=np.where((np.mod(dd/np.maximum(t,1)*2.2+.35*cellrand(i,9,seed),1)*t/2.2<1)&(dd>4)&(bn(X,Y,31,9,seed+15)>-.1),q-.045,q); q=np.where((f<1)&(bn(X,Y,9,7,seed+16)>-.5),.235,q); E_(B,m&~掉,q); E_(B,m&掉,.232+.016*(dd>底*.6)+.014*(bn(X,Y,9,4,seed+17)>.2))
+    for k in np.unique(i[掉&m]):
+        a=float((e[k]+e[k+1])/2)
+        if X.min()+30<a<X.max()-30: j=int(a-X.min()); M.rock(B,clip,a+r.uniform(-6,6),float((Y-d)[0,j]+t[0,j]+r.uniform(8,15)),r.uniform(13,20),r.uniform(9,13),seed+50+int(k),None,l-.02,1.,2,False,.4,False)
+from types import SimpleNamespace
+def 静(B,clip):
+    """原来那几摊边缘很硬的糊斑收掉：大块的深浅只留三成，细纹不动。"""
+    lab=KG.rgb2lab(B.a[...,:3]); l=np.where(clip,lab[...,0],0); w=clip.astype(float)
+    def 糊(a,n):
+        c=np.cumsum(np.pad(a,((n+1,n),(0,0))),0); a=(c[2*n+1:]-c[:-2*n-1]); c=np.cumsum(np.pad(a,((0,0),(n+1,n))),1); return c[:,2*n+1:]-c[:,:-2*n-1]
+    for n in(5,): s=糊(l,n)/np.maximum(糊(w,n),1); 
+    均=l[clip].mean(); lab[...,0]=np.where(clip,np.maximum(lab[...,0]-.7*(s-均),.205),lab[...,0]); B.a[clip,:3]=KG.lab2rgb(lab)[clip]
+def 坡(A,x0,x1,西):
+    y0,y1=840,1440; B=Board(x0,y0,x1-x0,y1-y0); s=np.s_[y0-Y0:y1-Y0,x0-X0:x1-X0]; B.a=A[s].copy(); X,Y=B.X,B.Y; g=ground(B.xs)[None]; room,_,_=cave(X,Y); d=Y-g; 界=np.where((B.xs>=A0)&(B.xs<A1)|(B.xs>A2)&(B.xs<=A3),24,96+6*wave(B.xs,40,31))[None]; 界=界+3*bn(X,Y,17,7,33)
+    clip=(d>界)&~room&~cellar(X,Y)&(B.a[...,3]>0); 静(B,clip)
+    if 西: 砂岩(B,clip,lambda X:1010+.10*(X-8130),19,4101); 卵石(B,clip,lambda X:1236+.05*(X-8130),21,4111); M.cell(B,clip,8352,1204,118,60,4121,None,1)
+    else: 砂岩(B,clip,lambda X:1292-.06*(X-11260),20,4201); 卵石(B,clip,lambda X:1040-.09*(X-11500),19,4211); M.wall(B,clip,11602,11768,1128,1216,4221,None,.325,3,3)
+    A[s]=B.a; return clip
+def 主():
+    A=拼(); 旧=A.copy(); 坡(A,8060,8790,True); 坡(A,11232,11990,False); 出夹.mkdir(parents=True,exist_ok=True); print('换了',int((A!=旧).any(-1).sum()),'轮廓变了',int((A[...,3]!=旧[...,3]).sum()))
+    for k,(x,y,w,h) in BLK.items():
+        p=原夹/k/'main.png'
+        if not p.exists(): continue
+        t=max(y,Y0); q=A[t-Y0:y+h-Y0,x-X0:x-X0+w]
+        if (q!=旧[t-Y0:y+h-Y0,x-X0:x-X0+w]).any(): f=np.array(Image.open(p).convert('RGBA')); f[t-y:]=q; Image.fromarray(f).save(出夹/f'{k}_main.png',optimize=True); print(k)
+if __name__=='__main__': 主()

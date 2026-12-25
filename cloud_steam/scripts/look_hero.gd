@@ -295,6 +295,24 @@ func _planks(at: Vector2) -> void:
 			b.planks()
 			return
 
+## 鼓楼到客栈的斜绳：脚下换成绳子画在哪一行，触手就绕上去抓。整个人跟着沉几格由 slider.gd 加，这里只管别处比脚下高多少
+func _wire(at: Vector2) -> void:
+	var was := b.cord != Vector2.ZERO
+	b.cord = Vector2.ZERO
+	var people: Variant = player.get_parent().get("people")
+	var w: Variant = people.law.slider_wire if people and is_instance_valid(people.law) else null
+	if player.state == "ground" and is_instance_valid(w):
+		var x: float = at.x - w.base.x
+		if x > float(w.rule.from) and x < float(w.rule.to) and absf(w._road(x) - (at.y + 1.0 - w.base.y)) < 6.0:
+			b.cord = Vector2(float(w.rule.tie[0]), float(w.rule.tie[1])) + Vector2(w.base.x, w.base.x)
+			var mine := roundf(w._sag(x))
+			for i in range(HALF - 60, HALF + 61):
+				var q := b.ground_x + i + 0.5
+				if b.roped(q): b.ground[i] = w._cord_y(q - w.base.x) - mine + w.base.y
+			b.planks()
+			return
+	if was and player.state == "ground": _feel(at, true)
+
 ## 筐底、船底、升降台：脚下就一小块平的
 func _flat(at: Vector2, half: int) -> void:
 	_seen_at = Vector2.INF
@@ -311,6 +329,7 @@ func _free(dt: float, at: Vector2) -> void:
 	b.low = _roof.x
 	if not player.carried: b.tuck = -float(SQUASH[_door_i])
 	b.flat = move_toward(b.flat, 0.0 if player.carried or player.state == "climb" else _roof.y, dt / 0.45)
+	if player.carried or player.state == "climb": b.cord = Vector2.ZERO
 	_look_up(dt, at)
 	if player.carried:
 		_carried(dt, at)
@@ -329,6 +348,7 @@ func _free(dt: float, at: Vector2) -> void:
 		return
 	_feel(at)
 	if player.state == "ground": _planks(at)
+	_wire(at)
 	_reaching(dt, at)
 	if b.mode == "climb":
 		_ladder_x = INF
@@ -640,7 +660,8 @@ func _show() -> void:
 	for i in SIZE.x:
 		var g := b.floor_at(b.px - FOOT.x + i)
 		var d := _drop_at(i - int(FOOT.x)) if down > 0.0 else 0
-		_data[SIZE.x + i] = Vector4(g - b.py + FOOT.y if g != INF else 999.0, roundf(d * b.curl_e) if curl else 0.0, roundf(d * down), 0)
+		var rope: float = g - b.py + FOOT.y if b.roped(b.px - FOOT.x + i) and g != INF else 999.0
+		_data[SIZE.x + i] = Vector4(g - b.py + FOOT.y if g != INF and rope == 999.0 else 999.0, roundf(d * b.curl_e) if curl else 0.0, roundf(d * down), rope)
 	if climb:
 		var n := 0
 		for y in b.rungs:
@@ -750,7 +771,7 @@ func _shadow_spots() -> void:
 			for j in n.size():
 				var i := int(n[j].x - b.px + FOOT.x)
 				var g := b.floor_at(n[j].x)
-				if g == INF or g - n[j].y > 4.0: continue
+				if g == INF or g - n[j].y > 4.0 or b.roped(n[j].x): continue
 				for k in range(maxi(i - 2, 0), mini(i + 3, SIZE.x)): dark[k] = 1
 		var i := 0
 		while i < SIZE.x:

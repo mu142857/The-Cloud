@@ -40,6 +40,9 @@ def 已有影(T,a,平):
     R_,B_=a[...,0].astype(float),a[...,2].astype(float); m=平&~格石(T,平.shape)&(a[...,:3].mean(-1)<118)&((R_-B_)<R_*.46); q=Image.fromarray(m)
     q=q.filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(5)); k=np.array(q)&平; 灰=平&~格石(T,平.shape)&((R_-B_)<R_*.50)&(a[...,:3].mean(-1)<150)
     近=np.array(Image.fromarray(k).filter(ImageFilter.MaxFilter(7))); return k|近&灰
+def 分宽窄(已,平):
+    """细的是柱子的影子，换成新颜色；宽的是石墩的，整片只往暖里带一点，明暗不动"""
+    f=lambda q,n,o: np.array(Image.fromarray(q).filter(o(n))); 补=f(f(已,15,ImageFilter.MaxFilter),15,ImageFilter.MinFilter); 芯=f(f(补,17,ImageFilter.MinFilter),25,ImageFilter.MaxFilter); 宽=补&芯; return 已&~宽,宽
 def 块里的(T,形):
     """画死在块图里的棚子、柱子、木台阶也有影子。大片的石墩、墙不算（它们的影子地上早画了）"""
     M=np.zeros(形,bool)
@@ -64,7 +67,8 @@ def 走线(T,楼梯=False):
     return L
 def 地面(T,底):
     """能铺影子的地方：从脚底往下，一直到压着的那道暗缝。返回 每列的脚 (层, x)、平地遮罩、离脚几行"""
-    a=np.array(底); H,W=a.shape[:2]; 亮=a[...,:3].mean(-1); 平=np.zeros((H,W),bool); 深=np.zeros((H,W),np.float32); 脚=np.full((H,W),-1,np.int32); 厚=np.zeros((H,W),np.int32); 毯列=[]
+    a=np.array(底); H,W=a.shape[:2]; 亮=a[...,:3].mean(-1); 平=np.zeros((H,W),bool); 深=np.zeros((H,W),np.float32); 脚=np.full((H,W),-1,np.int32); 厚=np.zeros((H,W),np.int32)
+    井=[(b['x']+p['points'][0][0],min(q[1] for q in p['points'])+b['y'],max(q[1] for q in p['points'])+b['y']) for b in T.B if b['id'].startswith('sand_ji') for p in b['w']['paths'] if p['kind']=='ladder']
     for 名,P in 走线(T):
         if '二楼' in 名 or P[0][1]>1050 or P[0][1]>500 and P[0][0]>10000: continue      # 二楼屋里、水窖和菜窖：晒不到太阳
         xs=np.arange(math.ceil(P[0][0]),math.floor(P[-1][0])+1); ys=np.interp(xs,*zip(*P)).round().astype(int); u,v=xs-T.X0,ys-T.Y0; D=np.zeros(len(xs),int)
@@ -75,7 +79,7 @@ def 地面(T,底):
         k=15; D=np.array([np.median(D[max(i-k,0):i+k+1]) for i in range(len(D))]); D=np.array([D[max(i-6,0):i+7].mean() for i in range(len(D))]).round().astype(int)
         绿=np.array([P[0][1]<430 and any(abs(x+T.X0-q)<=w+1 for q,w in 毯子) for x in u])      # 搭在街沿上的旧毯子：自己盖着石头，整列让开
         for x,y,d,g in zip(u,v,D,绿):
-            if g: 毯列.append(x); continue
+            if g or not 是石(x+T.X0,y+T.Y0) and any(abs(x+T.X0-q)<=17 and abs(y+T.Y0-t)<20 and d_>t+40 for q,t,d_ in 井): continue      # 毯子；往下的井口
             for j in range(0,d+1):
                 yy=y+j
                 if 亮[yy,x]<50 and j>1: continue
@@ -111,7 +115,7 @@ def 死影(T,a,平,深,脚厚,件,段):
     for g in (6,14,24):
         边+=np.any([取(实,从-g,f-h)&取(实,从+g,f-h) for h in range(26,112,6)],0)|(取(顶,从-g,f-22)&取(顶,从+g,f-22))
     破=噪(wx-e*1.2,e*1.,19.,5.,77)+.7*噪(wx-e*1.2,e*1.,7.,2.6,78); 软=((罩>0)|墙)&(破>np.choose(边.astype(int),(.12,-.16,-.42,-.70))+np.where(薄,.26,0))
-    S=np.zeros((H,W),np.uint8); S[ys,xs]=np.where(硬,2,np.where(软,1,0)); return S
+    global 棚图; 棚图=np.zeros((H,W),bool); 棚图[ys,xs]=((罩>0)|墙)&(e<3); S=np.zeros((H,W),np.uint8); S[ys,xs]=np.where(硬,2,np.where(软,1,0)); return S
 def 填满(S,平):
     """人影到哪儿停：有影子的地方连同漏在里头的小块太阳。小洞里不落人影，不然像一滴一滴的"""
     m=np.pad(S>0,9); f=lambda q,n,o: np.array(Image.fromarray(q).filter(o(n))); m=f(f(m,9,ImageFilter.MaxFilter),9,ImageFilter.MinFilter)[9:-9,9:-9]; return m&平
@@ -150,7 +154,7 @@ def 算(cam,段):
     """→ (白天颜色的影子图, 分档, 平地, 原来就画着的影子)。地面一律取白天的，东西取那个时段的"""
     T=开(*cam,'noon'); 底,件,人,_=录(T); a,平,深,脚=地面(T,底)
     if 段!='noon': T=开(*cam,段); _,件,人,_=录(T)
-    S=收碎(死影(T,a,平,深,脚,件,段),平); 已=已有影(T,a,平); S[已]=2; return T,压(a,S,深,格石(T,S.shape),已),S,平,已
+    S=收碎(死影(T,a,平,深,脚,件,段),平); 已=已有影(T,a,平); 细,宽=分宽窄(已,平); 细&=~np.array(Image.fromarray(宽).filter(ImageFilter.MaxFilter(23))); S[宽]=0; S[细]=2; P=压(a,S,深,格石(T,S.shape),细); 宽&=a[...,3]>0; l=a[...,:3].mean(-1)[宽]; 暖=np.stack([np.interp(l,土坡[:,0],土坡[:,i]) for i in (1,2,3)],-1); 暖*=(l/np.maximum(暖.mean(-1),1))[:,None]; P[宽,:3]=np.clip(np.round(a[宽,:3]*.5+暖*.5),0,255); P[宽,3]=255; return T,P,S,平,(已|宽)&平
 def 拼(段,屏):
     """照 影.json 的挂法摆好，人影也铺上，裁几屏出来：[(没有影子, 有影子)]。一次拼整条街，屏 = [(x, y)]；人影照每一屏自己的太阳算"""
     T=开(*屏[0],段); _,_,人,原=录(T); H,W=原.height,原.width; 平=np.zeros((H,W),bool); 遮=平.copy(); 块={b['id']:b for b in T.B}

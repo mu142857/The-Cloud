@@ -62,7 +62,7 @@ def lifted(block, layer, src=None):
 
 # ---------------------------------------------------------------- 一卷：零件 + 每一拍摆在哪
 class Reel:
-    def __init__(s, flag, **more): s.flag, s.more, s.cells, s.key, s.frames, s.seen, s.cue, s.cues, s.side, s.spots = flag, more, [], {}, [], {}, [], {}, {}, []
+    def __init__(s, flag, **more): s.flag, s.more, s.cells, s.key, s.frames, s.seen, s.cue, s.cues, s.side, s.spots, s.tie = flag, more, [], {}, [], {}, [], {}, {}, [], None
 
     def cell(s, im):
         im = im if isinstance(im, Image.Image) else Image.fromarray(im)
@@ -107,7 +107,7 @@ class Reel:
         s.more["box"] = [min(e[0] for e in ends), min(e[1] for e in ends), max(e[2] for e in ends), max(e[3] for e in ends)]      # 走到离它多近开始读图
         for k in ("go", "no"): assert seqs[k]                          # 两头接得上：放完就是打通以后的样子
         zs = [z for z in ("upper", "lower", "main", "gou", "top") if any(z in f for f in s.frames)]
-        book = dict(pic=f"res://art/newlook/locks/{s.flag}.png", ms=MS, cells=at, cue=s.cue, **({"cues": s.cues} if s.cues else {}), **({"side": s.side} if s.side else {}), **seqs, layers=zs, frames=[[f.get(z, []) for z in zs] for f in s.frames])
+        book = dict(pic=f"res://art/newlook/locks/{s.flag}.png", ms=MS, cells=at, cue=s.cue, **({"cues": s.cues} if s.cues else {}), **({"side": s.side} if s.side else {}), **({"tie": s.tie} if s.tie else {}), **seqs, layers=zs, frames=[[f.get(z, []) for z in zs] for f in s.frames])
         (BOOK / f"{s.flag}.json").write_text(json.dumps(book, ensure_ascii=False, separators=(",", ":")) + "\n")
         print(f"{s.flag}：零件 {len(s.cells)} 个（{W}×{y + h}），{len(s.frames)} 拍，放 {len(seqs['go']) * DT:.1f} 秒，json {(BOOK / f'{s.flag}.json').stat().st_size // 1024} KB")
 
@@ -211,16 +211,94 @@ def gou_things():
 
 
 def gully_ladder():
-    """15 沟底梯：用 hang.gd 的那架绳梯，放到底交还给它接着晃"""
-    r = Reel("gully_ladder", hang="梯2000_2010"); d, cut = gou_things(); g = d["梯2000_2010"]; side = cut(g["side"]); sx, sy = g["side_at"][0], g["side_at"][1]
-    rungs = g["rungs"]; edge = [sy] + [int(round((a["y"] + b["y"]) / 2)) for a, b in zip(rungs, rungs[1:])] + [sy + side.height]
-    slices = []
-    for q, y0, y1 in zip(rungs, edge, edge[1:]):
-        f = Image.new("RGBA", (side.width, y1 - y0)); f.paste(side.crop((0, y0 - sy, side.width, y1 - sy)), (0, 0)); c = cut(q["cell"]); t = Image.new("RGBA", f.size); t.paste(c, (q["at"][0] - sx, q["at"][1] - y0)); f.alpha_composite(t)
-        slices.append((r.cell(f), r.cell(c.crop((0, 0, c.width, 5))), sx + GOU[0], y0 + GOU[1]))
-    r.more["look"] = [7440, -1290]
-    out = unroll(r, "gou", slices, -1435, -1192, (thread(r), 130), Dust(r, "top", [(196, 176, 128), (150, 130, 88)], 15), Bits(r, "top", [(112, 94, 60), (70, 84, 44)], 15), 480.0)
-    out["open"] = [r.frame([])]; return r, out
+    """15 沟底梯：竹管往桶里接水，满桶把梯脚一直提到上头。竹管拨开，桶漏轻了，梯子自己坠下来，空桶蹿到滑轮底下。
+    抻直的那截从头到尾用 hang.gd 那架绳梯的零件（落到底交还给它接着晃，看不出换过），折着的一摞照 sand-buildings 的画法"""
+    r = Reel("gully_ladder", hang="梯2000_2010"); W_ = art("堵路_沟梯"); ink = Ink(r, W_); d, cut = gou_things(); g = d["梯2000_2010"]; X0, Y0, X1, Y1 = W_.框; TOP, MID = g["y0"] + GOU[1], W_.梯x
+    side, rungs = cut(g["side"]), g["rungs"]; YS = [q["y"] + GOU[1] for q in rungs]; N = len(YS); sx, sy = g["side_at"][0] + GOU[0], g["side_at"][1] + GOU[1]; END, LEN = YS[-1], g["y1"] - g["y0"]
+    phase = [0.0]                                     # 水流到哪了，0～1 一圈 0.8 秒：明暗一段段往下走
+    def fall(p, pts, thick=2, v=3.4, seed=1): a, b = W_.乱(seed, 32).uniform(0, 6, 2); p.线(W_.软(pts), "沟水", lambda i: v + .9 * math.sin(i / 7 + a - math.tau * 4 * phase[0]) + .5 * math.sin(i / 2.9 + b - math.tau * 8 * phase[0]), thick)
+    W_.水柱 = fall
+    def bands(p, z="gou", tall=40):
+        """切成一条条 40 格高的：好几拍里没动的那几条只存一份"""
+        im, out = p.图(), []
+        for y in range(0, p.h, tall):
+            c = im.crop((0, y, p.w, min(y + tall, p.h)))
+            if b := c.getbbox(): out.append((z, r.cell(c.crop(b)), p.x0 + b[0], p.y0 + y + b[1]))
+        return out
+    slack = W_.乱(15, 35).uniform(-1, 1, (N, 4))
+    def rows(foot):
+        """每一档在哪：上头 n 档抻直，剩下的一档压一档"""
+        n = next((k for k in range(N, 1, -1) if YS[k - 1] + (N - k) * 3.05 <= foot + .01), 1); Y = YS[:n] + [YS[n - 1] + 3.05 * (i + 1) + .9 * math.sin((n + i) * 2.1) for i in range(N - n)]
+        k = foot - Y[-1] if n < N else 0; Y = Y[:n] + [v + k for v in Y[n:]]; return n, Y, [MID + (0 if i < n else 1.5 * slack[i, 0] + 2.4 * math.sin(i * .9)) for i in range(N)]
+    def ladder(foot, sway=0.0):
+        n, Y, X = rows(foot); p = W_.纸(X0, Y0, X1, Y1 + 12); off = lambda y: rnd(sway * min(max((y - TOP) / LEN, 0), 1.05)); cut_y = sy + side.height if n == N else int(Y[n - 1]) + 1; im = Image.new("RGBA", (p.w, p.h))
+        for i in range(cut_y - sy): q = side.crop((0, i, side.width, i + 1)); im.paste(q, (sx + off(sy + i) - X0, sy + i - Y0), q)
+        for i in range(n): c = cut(rungs[i]["cell"]); im.alpha_composite(c, (rungs[i]["at"][0] + GOU[0] + off(YS[i]) - X0, rungs[i]["at"][1] + GOU[1] - Y0))
+        p.a[:] = np.array(im); px, py = MID, Y[n - 1] + 1
+        for i in range(n, N):
+            for s in (-6.1, 6.1): b = (3.6 + 3.8 * abs(slack[i, 1 + (s > 0)])) * (1 if (i // 2 + (s > 0)) % 2 else .3); c = math.copysign(1, s); W_.沟线(p, [(px + s, py), (px + s + c * b, (py + Y[i]) / 2 + 1.2), (X[i] + s, Y[i])], 2, 2.7 + (s < 0) * 1.1, 0., "沟木")
+            px, py = X[i], Y[i]
+        for i in range(N - 1, n - 1, -1): W_.横档(p, X[i], Y[i], 4 * slack[i, 3] + 5 * math.sin(i * 1.3), i + 40)
+        if n < N - 1:
+            for s in (-3., 4.): W_.沟线(p, [(X[-1] + s, Y[-1] + 2), (X[-1] + s * 1.5, Y[-1] + 5.5)], 1, 3.)
+        return bands(p), (X[-3] - 8.5 + sway, Y[-3] + W_.地 - 13 - YS[-3])
+    def rig(low, water, hook, lean, wag, slackness=0.0, rope=True):
+        """轮子两边的绳和桶。rope = False：右边那根不画（归 opens.gd，跟着梯子晃）"""
+        a, b = W_.纸(*W_.框), W_.纸(*W_.框); at = W_.吊(a, low, water, hook, lean, wag, slackness); x = W_.轮心[0] + W_.R - .4; W_.沟线(b, [(x, W_.轮心[1]), ((x + hook[0]) / 2 + slackness * 4, (W_.轮心[1] + hook[1]) / 2), hook], 2); b.贴(lambda u, h: [(np.hypot(u, h) < 2.4, "沟绳", 2.9 + (h > .5) * 1.3 - (h < -.8) * 1.4)], *hook)
+        if not rope: a.a[(b.a[..., 3] > 0) & (a.Y > W_.轮心[1] + 1)] = 0; b.a[b.Y <= W_.轮心[1] + 1] = 0
+        return bands(a), at, b
+    keep = {}
+    def pipe(deg): k = rnd(deg); return keep.setdefault(("管", k), ink.at("gou", lambda p: W_.管子(p, k)))
+    def frame_(turn_): k = rnd(turn_ / 5) * 5; return keep.setdefault(("架", k), ink.at("gou", lambda p: W_.架(p, k)))
+    def pool(big, v): k = (rnd(big), rnd(v * 5) / 5); return keep.setdefault(("洼", k), ink.at("top", lambda p: W_.水洼(p, 7389 - (k[0] > 17), *k)))
+    def wet(f, z="gou"): p = W_.纸(*W_.框); f(p); return bands(p, z)
+    def wall(p, deg, a, tail=0.0):                    # 贴着石壁往下爬的那股：a 秒前刚改道，只爬到 180 a 那么远
+        q = W_.纸(*W_.框); x, y = W_.竹嘴(deg); W_.壁水(q, x - 1, y + 1); q.a[q.Y > y + 190 * a] = 0; p.盖(q)
+    def stream(p, deg, by, cut_=-9999.0):                 # 从竹管嘴到桶里的那股；cut_ = 断了以后上头那截掉到哪了
+        q = W_.纸(*W_.框); x, y = W_.竹嘴(W_.角0); fall(q, [(x - 1, y + 1), (x + .6, y + 9), (x + 1, y + 60), (x + .8, by - 25)], 2, 3.8, 2); q.a[q.Y < cut_] = 0; p.盖(q)
+    HY0 = rows(W_.折脚)[1][-3] + W_.地 - 13 - YS[-3]; HY1 = W_.地 - 13.0; bucket = lambda hy: W_.桶低 + (-1372 - W_.桶低) * (hy - HY0) / (HY1 - HY0)
+    # 堵着：水一直流，桶一直漏，底下一摊水溅着；满桶慢慢地转来转去
+    shut, L0 = [], ladder(W_.折脚); q_ = [rig(W_.桶低, 1., L0[1], .9 * math.sin(math.tau * k / 16), 1.1 * math.sin(math.tau * k / 16)) for k in range(16)]
+    for k in range(96):
+        phase[0] = k % 24 / 24; h, (bx, by), _ = q_[k // 6]; k3 = k // 3
+        def w(p): stream(p, 0, by); W_.水花(p, 7404.4, by - 24.6, 3 + k3 % 8, .75); end = W_.漏(p, bx, by, 1.); W_.水花(p, end, W_.地 - .4, 14 + k3 % 8, .6)
+        shut.append(r.frame([pool(15, 2.4), pipe(W_.角0), frame_(0)] + L0[0] + h + wet(w)))
+    r.cues["shut"] = [[8, "crumbs"], [56, "crumbs"]]; no = []
+    for k in span(1.0):                                # 从底下够不着：桶让人碰得晃两下
+        t = k * DT; phase[0] = k % 24 / 24; s = math.exp(-2.6 * t) * math.sin(math.tau * 1.4 * t); h, (bx, by), _ = rig(W_.桶低, 1., L0[1], 9 * s, 5 * s)
+        def w(p): stream(p, 0, by); W_.水花(p, 7404.4, by - 24.6, 3 + k // 3 % 8, 1.); end = W_.漏(p, bx, by, 1.); W_.水花(p, end, W_.地 - .4, 14 + k // 3 % 8, .6)
+        no.append(r.frame([pool(15, 2.4), pipe(W_.角0), frame_(0)] + L0[0] + h + wet(w)))
+    moss, drops = Bits(r, "top", [(38, 76, 40), (70, 106, 50), (112, 94, 60)], 15), Bits(r, "gou", [(150, 186, 146), (200, 222, 182)], 16); dust = Dust(r, "top", [(128, 134, 88), (96, 104, 66)], 15)
+    SHUT_, LOOSE, HIT, STOP = .14, 1.0, 1.92, 3.52            # 水改道、桶开始往上走、梯子到底、全停
+    moss.drop(HIT, MID, W_.地 - 6, 26, W_.地 + 3, 15); dust.puff(HIT, MID, W_.地 + 3, 16, 20, 0, 16); dust.puff(HIT + .04, MID - 14, W_.地 + 3, 8, 8, -60, 8); dust.puff(HIT + .04, MID + 14, W_.地 + 3, 8, 8, 60, 8); moss.drop(LOOSE, MID, -1400, 8, W_.地, 10)
+    drops.drop(HIT - .1, 7410, -1384, 16, W_.地, 12, -10); drops.drop(HIT + .12, 7404, -1378, 14, W_.地, 9, -26); drops.drop(HIT + .4, 7408, -1374, 8, W_.地, 8)
+    go, foot0 = [], W_.折脚
+    for k in range(rnd(STOP / DT)):
+        t = k * DT; phase[0] = ((t - STOP) / .8) % 1; s = t - HIT; a = t - SHUT_
+        deg = float(np.interp(t, [.06, .1, SHUT_, .3, .4, .5], [W_.角0, W_.角0 + 2, W_.角0 - 3, W_.角1 - 5, W_.角1 + 2, W_.角1])); water = float(np.interp(t, [.7, 1.2, 1.9, 2.3], [.95, .6, .2, .05]))
+        if s < 0: u = max(t - LOOSE, 0) / (HIT - LOOSE); foot = foot0 + (END - foot0) * (.05 * ease(min(u / .3, 1)) + .95 * max((u - .25) / .75, 0) ** 1.9); foot = min(foot, END); sway = 0; lean, wag = 1.6 * math.sin(t * 9) * min(max(t - .3, 0), 1) * (1 + 3 * u), .8 * math.sin(t * 7) * min(t, 1) * (t < HIT)
+        else:
+            foot = END - (13 * math.sin(math.pi * s / .26) if s < .26 else 4 * math.sin(math.pi * (s - .26) / .16) if s < .42 else 0); e = math.exp(-2.9 * s); sway = 0 if s > 1.35 else 3.4 * e * math.sin(math.tau * 1.25 * s); lean = -2 - 15 * e * math.cos(math.tau * 1.15 * s) if s < 1.5 else -2; wag = 0 if s > 1.35 else -2.4 * e * math.sin(math.tau * 1.15 * s)
+        lad, hook = ladder(foot, sway); low = bucket(hook[1]) - (5 * math.exp(-5 * s) * abs(math.cos(math.tau * 1.6 * s)) if s >= 0 and s < 1.2 else 0); 
+        if s > 1.35: hook = (7431.5, HY1); low = -1372
+        h, (bx, by), _ = rig(low, water, hook, lean, wag, 1.0 * math.exp(-4 * s) if 0 <= s < 1.2 else 0); turn_ = 45 - 1.0 * (HY1 - hook[1]) if s < 1.35 else 45
+        def w(p):
+            cut_ = -1462 + 340 * a * a if a > 0 else -9999
+            if cut_ < by - 27: stream(p, 0, by, cut_)
+            if t < .95: W_.水花(p, 7404.4, by - 24.6, 3 + k // 3 % 8, .75)
+            if a > .1: wall(p, deg, a - .1)
+            if t < HIT:
+                f = float(np.interp(t, [.7, 1.2, 1.9], [1., .7, .3])); end = W_.漏(p, bx, by, f)
+                if by > W_.地 - 40: W_.水花(p, end, W_.地 - .4, 14 + k // 3 % 8, .7)
+            elif s < .8: W_.漏(p, bx, by, .1)
+        big = float(np.interp(t, [.2, 1.2, 1.9, 3.2], [15, 21, 22, 18])); go.append(r.frame([pool(big, float(np.interp(t, [.2, 1.2, 2.4, 3.2], [2.4, 2.8, 2.8, 2.2]))), pipe(deg), frame_(turn_)] + lad + h + wet(w) + drops.at(t) + moss.at(t) + dust.at(t)))
+    # 打通以后：水还顺着石壁流，桶空着吊在上头。梯子和右边那根绳不画在这儿（绳写在 tie 里，跟着梯子晃）
+    h, _, rope = rig(-1372, .05, (7431.5, HY1), -2, 0, 0, False); im, x, y = rope.裁(); r.tie = dict(thing="梯2000_2010", layer="gou", cell=r.cell(im), at=[x, y], hook=HY1 - GOU[1], top=W_.轮心[1])
+    open_ = []; phase[0] = 0
+    for k in range(24): phase[0] = k / 24; open_.append(r.frame([pool(18, 2.2), pipe(W_.角1), frame_(45)] + h + wet(lambda p: wall(p, W_.角1, 9))))
+    phase[0] = 0; go.append(r.frame([pool(18, 2.2), pipe(W_.角1), frame_(45)] + ladder(END)[0] + h + [("gou", r.tie["cell"], x, y)] + wet(lambda p: wall(p, W_.角1, 9))))
+    r.cue += [[3, "wood_knock"], [rnd(LOOSE / DT), "wire_scrape"], [rnd(HIT / DT), "wood_knock"], [rnd(HIT / DT) + 1, "tools_clink"], [rnd(HIT / DT) + 8, "pat"]]
+    r.more["look"] = [7430, -1320]; return r, dict(shut=shut, go=go, open=open_, no=no)
 
 
 def short_well():

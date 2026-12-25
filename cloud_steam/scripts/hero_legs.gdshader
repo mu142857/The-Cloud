@@ -7,7 +7,7 @@ const vec3 CUP = vec3(0.8745, 0.6471, 0.5098);          // 吸盘
 const vec3 SUN_SIDE = vec3(-0.502, -0.622, 0.602);
 uniform sampler2D data : filter_nearest;      // 要的数全在一张 184×3 的小图里（look_hero.gd 每帧填），不占 uniform：
 //   第 0 行 6 条 × 28 个点：x、y、多粗、离根多长 + 1（绕到梯子后面的是负的）
-//   第 1 行 每一列：地面在第几行、触手跟着坡挪几格（缩成一团）、大衣跟着坡挪几格（缩成一团、摊平）
+//   第 1 行 每一列：地面在第几行、触手跟着坡挪几格（缩成一团）、大衣跟着坡挪几格（缩成一团、摊平）、绳子上沿在第几行（粗三格，没有是 999）
 //   第 2 行 0～5 每条：远排是 1、总长、哪里许画（0 下摆以下，下摆外边再宽一点；1 只有下摆以下；2 根上三分之一在下摆以下；3 都画；4 = 0 加 2）、画不画；6～11 每条占哪一块：左、上、右、下；12～23 梯子每一档在第几行
 uniform vec4 order_a = vec4(0.0, 1.0, 2.0, 3.0);         // 谁先画
 uniform vec2 order_b = vec2(4.0, 5.0);
@@ -31,7 +31,7 @@ vec3 paint(vec2 w, float s, vec4 q, float y, float x) {
 void fragment() {
 	vec2 p = floor(UV * vec2(184.0, 150.0));
 	int col = int(clamp(p.x, 0.0, 183.0));
-	vec2 land = texelFetch(data, ivec2(col, 1), 0).xy;
+	vec4 land = texelFetch(data, ivec2(col, 1), 0);
 	p.y -= land.y;
 	vec4 c = vec4(0.0);
 	for (int n = first; n < last; n++) {
@@ -63,6 +63,7 @@ void fragment() {
 				wood = abs(off - ladder.y) <= 1.5;
 				if (i != 4 && off < ladder.y) for (int k = 0; k < 12; k++) wood = wood || abs(p.y - texelFetch(data, ivec2(12 + k, 2), 0).x - 0.5) < 1.2;
 			}
+			else wood = p.y >= land.w && p.y < land.w + 3.0;            // 踩着绳子
 			if (!wood) c = vec4(paint(at_b.xy, at_b.z, q, p.y, p.x) * 0.74, 1.0);
 		}
 		if (near_f <= 1.0) {

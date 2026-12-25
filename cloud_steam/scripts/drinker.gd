@@ -45,6 +45,8 @@ var _push: Dictionary = {}             # 西沿、管口那两个按键
 var _pry: Dictionary = {}
 var _was: int = -1                     # 上一帧在吸、停、吼哪一段
 var _rope: Node2D                      # 绳姨
+var _wells: Array[Dictionary] = []     # 她那两口井的绳子：{x, y, floor, a 整根晃多少, av, b 底下拽上来的那一抖, bv, wind, held 她正攥着, told 这一趟拽过了}
+var _beam: Texture2D
 var _full: float = 0.0
 var _pools: Array = []                 # 渠尾的水：[stream.wides 里那一件, 盖在上头涨起来的那张]
 var _tao: Node2D                       # 淘叔，和他说完几秒了
@@ -67,6 +69,8 @@ func build(l: Node) -> void:
 	_kit = JSON.parse_string(FileAccess.get_file_as_string(KIT + "件.json"))
 	air = EARS.book().breath
 	z_index = area.chen_z - int(area.town.Z.player) + int(area.town.Z.out_prop)
+	for w: Dictionary in all.wells.at: _wells.append({"x": float(w.x), "y": float(w.y), "floor": float(w.floor), "a": 0.0, "av": 0.0, "b": 0.0, "bv": 0.0, "wind": 1.0, "held": false, "told": false})
+	if ResourceLoader.exists(KIT + "井架.png"): _beam = load(KIT + "井架.png")
 	process_physics_priority = 12
 	gone = main.flag(str(all.flag))
 	if gone: _end = 99.0
@@ -277,11 +281,17 @@ func _wind(dt: float) -> void:
 
 # ================================================================ 稀泥：绳姨架子边那袋
 ## 她两只手都拉着绳子的时候拿得走；手空着就得拿瓜干换
+## 袋子按她在井口站的地方算，她走开了袋子不动
 func _bag_at() -> Vector2:
-	return _rope.position - home + Vector2(-24.0 * int(_rope.spec.get("facing", 1)), 0)
+	var x: float = float(_rope.spec.at) + float(_rope._off) - float(_rope.spec.get("mud", 24)) * int(_rope.spec.get("facing", 1))
+	return Vector2(x, roundf(float(_rope.ground_fn.call(x))) + 1.0 - float(_rope.spec.get("lift", 0))) - home
 
 func _rack() -> bool:
 	if choked() or _net_off() or main.memory.get("mud_rim", false) or law.eco.count(str(all.mud.item)) > 0: return false
+	return _roper()
+
+## 绳姨在不在场（拉绳的那两段，和晌午坐在袋子上的那段）
+func _roper() -> bool:
 	if not is_instance_valid(_rope) or _rope.is_queued_for_deletion():
 		_rope = null
 		for n in main.residents:                                # 不写类型：里头可能有刚收走的
@@ -294,7 +304,7 @@ func near_mud() -> bool:
 	return absf(d.x) < 16.0 and absf(d.y) < 20.0 and (_busy_hands() or law.eco.count("melon_strip") > 0)
 
 func _busy_hands() -> bool:
-	return int(_rope.step) == RESIDENT.ACT
+	return int(_rope.step) == RESIDENT.ACT and not _rope.away()
 
 func take_mud() -> void:
 	if not _busy_hands() and not law.eco.drop("melon_strip", 1, true).ok: return
@@ -304,9 +314,68 @@ func take_mud() -> void:
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_pick" if _busy_hands() else "swap_melon")]) if near_mud() else PackedStringArray()
 
+# ================================================================ 绳姨的井绳
+func _well_near(w: Dictionary, mid: Vector2) -> bool:
+	return absf(mid.x - float(w.x)) < 300.0 and mid.y > float(w.y) - 220.0 and mid.y < float(w.floor) + 150.0
+
+## 井绳一直挂在横梁上，由这里画。她攥着的时候绷直，正好在她手里那根后面；松手荡两下，慢慢停；底下拽绳，绳子一抖，她就跑回来
+func _swing(dt: float) -> void:
+	var mid: Vector2 = area.origin + main.VIEW / 2.0 - home
+	for w: Dictionary in _wells:
+		if not _well_near(w, mid): continue
+		var here: bool = _roper() and str(_rope.spec.get("act", "")) == "tug" and absf(float(_rope.spec.at) + float(_rope._off) - home.x - 18.0 - float(w.x)) < 4.0
+		var out: bool = here and _rope.away()
+		var held: bool = here and not out
+		if w.held and not held: w.av = 17.0                          # 松手
+		w.held = held
+		if out and int(_rope.step) == RESIDENT.ACT:
+			if not w.told and float(_rope._st) > _rope.look.length("shake") - 0.35:      # 底下拽了一把
+				w.told = true
+				w.bv = 60.0
+		else: w.told = false
+		w.wind = 0.0 if here else move_toward(float(w.wind), 1.0, dt / 4.0)              # 没人的时候只有风
+		if held:
+			w.a = 0.0
+			w.av = 0.0
+			w.b = 0.0
+			w.bv = 0.0
+			continue
+		var push: float = 26.0 * sin(main.clock * 1.1 + float(w.x)) * float(w.wind)
+		w.av += (push - 20.0 * float(w.a) - 2.6 * float(w.av)) * dt
+		w.a += float(w.av) * dt
+		w.bv += (-900.0 * float(w.b) - 11.0 * float(w.bv)) * dt
+		w.b += float(w.bv) * dt
+
+func _draw_wells() -> void:
+	if _beam == null: return
+	var mid: Vector2 = area.origin + main.VIEW / 2.0 - home
+	for w: Dictionary in _wells:
+		if not _well_near(w, mid): continue
+		var x: float = w.x
+		var g: float = w.y
+		var top: int = int(g) - 50
+		var end: int = int(w.floor) - 12
+		var y: int = maxi(top, floori(mid.y) - 140)
+		var stop: int = mini(end, ceili(mid.y) + 140)
+		while y < stop:                                              # 一截一截画：同一截里歪得一样多、一样暗
+			var off: float = _bend(w, float(y - top) / float(end - top))
+			var row: int = posmod(y - int(g) + 12, 9)
+			var n: int = 1
+			while n < 24 and y + n < stop and _bend(w, float(y + n - top) / float(end - top)) == off: n += 1
+			var dim: float = clampf((y - g) / 60.0, 0.0, 1.0)      # 越往井里越暗
+			draw_texture_rect_region(_beam, Rect2(x + off, y, 2, n), Rect2(58, row, 2, n), Color(1.0 - 0.54 * dim, 1.0 - 0.6 * dim, 1.0 - 0.63 * dim))
+			y += n
+		draw_texture_rect_region(_beam, Rect2(x - 34.0, g - 58.0, 56, 72), Rect2(0, 0, 56, 72))
+		draw_texture_rect_region(_beam, Rect2(x - 7.0, float(w.floor) - 13.0, 16, 14), Rect2(62, 0, 16, 14), Color(0.62, 0.56, 0.54))
+
+## 绳子在这一段歪出去几像素：两头拴着，中间鼓
+static func _bend(w: Dictionary, u: float) -> float:
+	return roundf(float(w.a) * sin(PI * u) + float(w.b) * sin(3.0 * PI * u))
+
 # ================================================================ 每帧
 func _physics_process(dt: float) -> void:
 	_full = maxf(_full - dt, 0.0)
+	_swing(dt)
 	if gone:
 		_end += dt
 		_step_on()
@@ -432,7 +501,7 @@ func _process(_dt: float) -> void:
 	_rise()
 	var mid: Vector2 = area.origin + main.VIEW / 2.0 - home
 	_fetch(mid)
-	visible = mid.x > 3700.0 and mid.x < 5400.0 and mid.y > -1950.0 and mid.y < -900.0 or not gone and _rack() and absf(mid.x - _bag_at().x) < 400.0
+	visible = mid.x > 3700.0 and mid.x < 5400.0 and mid.y > -1950.0 and mid.y < -900.0 or not gone and _rack() and absf(mid.x - _bag_at().x) < 400.0 or _wells.any(_well_near.bind(mid))
 	if visible: queue_redraw()
 
 ## 图不小，走近才读，后台读，走远放掉
@@ -470,6 +539,7 @@ func _put(i: int) -> void:
 	draw_texture_rect_region(_pic, Rect2(q[4], q[5], q[2], q[3]), Rect2(q[0], q[1], q[2], q[3]))
 
 func _draw() -> void:
+	_draw_wells()
 	if _pic != null:
 		var c: Array = _cell()
 		var q: Dictionary = _kit.clips[c[0]]
@@ -548,6 +618,10 @@ func _draw_blast() -> void:
 
 func _sack(at: Vector2, turn: float, tall: float = 1.0) -> void:
 	draw_set_transform(at.round() + Vector2(0, roundf(-8.0 * tall)), turn, Vector2(1.0 + (1.0 - tall) * 0.5, tall))
+	if _beam != null:
+		draw_texture_rect_region(_beam, Rect2(-10, -12, 20, 20), Rect2(64, 20, 20, 20))
+		draw_set_transform(Vector2.ZERO)
+		return
 	draw_rect(Rect2(-9, -7, 18, 15), MUD)
 	draw_rect(Rect2(-9, -7, 18, 2), Color8(176, 120, 84))
 	draw_rect(Rect2(-3, -11, 6, 4), Color8(150, 104, 74))

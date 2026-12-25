@@ -3,6 +3,8 @@ extends Node2D
 ##   歇一会儿（idle 放几遍）→ 做招牌动作（act 放几遍）→ 又歇……每段都放完整，不从半截切走。
 ##   没写 act 的一直放 idle；lift = 比脚下的地高几像素（躺在长凳上的）。
 ##   base = 平时放哪个动作，不写就是 idle（躺着的写 lie）；seat = 1：坐着的人底下摆一张小凳（凳面离地 10）。
+##   两头做的事不一样的：act 是在 from 那头做的，to 那头做 act_to（放 times_to 遍），做完当场掉头，不歇；back = 回 from 用哪个动作走（写 run 就跑，到了立刻做 act）。
+##     现在只有绳姨：井口拽绳 → 走到泥袋 → 抖绳子 → 跑回井口。她站着的那套手里攥着井绳，所以离了井口不放。不写 act_to 的人照旧。
 ##   写了 from / to 的会慢慢走：走到头 → 歇 → 招牌动作 → 歇 → 原地转身（图里有 turn 就放完再翻面）→ 往回走。
 ## 长相和巡逻的人共用 patrol_look.gd。
 
@@ -41,6 +43,9 @@ func setup(s: Dictionary) -> void:
 		_seat = seat
 	look = LOOK.new()
 	look.load_who(str(spec.who))
+	if spec.has("act_to") and not look.book.anims.has(str(spec.act_to)):      # 新动作的图还没装上：站着做原来那一套
+		spec = spec.duplicate()
+		for k in ["act_to", "back", "from", "to"]: spec.erase(k)
 	add_child(look)
 
 func _ready() -> void:
@@ -57,9 +62,31 @@ func _physics_process(dt: float) -> void:
 		_stand()
 		look.play(led.anim, facing, dt)
 		return
+	var was := step
+	var round_was := _round()
 	_step(dt)
 	_stand()
-	look.play([str(spec.get("base", "idle")), str(spec.get("act", "idle")), "walk", "turn"][step], facing, dt)
+	if spec.has("act_to") and step == ACT and (was != ACT or _round() != round_was): look._anim = ""      # 放几遍就真的重来几遍
+	look.play([str(spec.get("base", "idle")), _act(), str(spec.get("back", "walk")) if _hurry() else "walk", "turn"][step], facing, dt)
+
+## 离开 from 那头了：在路上，或者在 to 那头。只有写了 act_to 的人才算
+func away() -> bool:
+	return spec.has("act_to") and (step == WALK or facing > 0 or step == TURN)
+
+## 正往回赶
+func _hurry() -> bool:
+	return spec.has("back") and facing < 0
+
+## 这会儿在哪头，就是哪头的招牌动作、放几遍
+func _act() -> String:
+	return str(spec.act_to if spec.has("act_to") and facing > 0 else spec.get("act", "idle"))
+
+func _times() -> int:
+	return int(spec.get("times_to", 1) if spec.has("act_to") and facing > 0 else spec.get("times", 1))
+
+## 招牌动作放到第几遍了
+func _round() -> int:
+	return int(_st / look.length(_act())) if step == ACT else 0
 
 ## 飞碟到了跟前：手里的停下，站着不动，图里有 bow（低着头）就低头。它走远了接着做刚才的
 func _hushed() -> bool:
@@ -68,6 +95,7 @@ func _hushed() -> bool:
 	var air: Variant = main.get("air") if main else null
 	if air == null or air.hush < 0.6: return false
 	if look.book.anims.has("bow"): look.play("bow", facing, get_physics_process_delta_time())
+	elif away(): look.play("turn", facing, 0.0)              # 低着头那一格
 	elif step == WALK: look.play(str(spec.get("base", "idle")), facing, 0.0)
 	return true
 
@@ -83,11 +111,11 @@ func _flinch(dt: float) -> bool:
 	for q: Array in _jolt:
 		if k < int(q[1]):
 			_stand()
-			look.pose(int(q[0]), facing)
+			if not away(): look.pose(int(q[0]), facing)          # 走开了的：那几格手里攥着井绳，不能用，当场站住
 			return true
 		k -= int(q[1])
 	_jolt = []
-	_next(IDLE)
+	if not away(): _next(IDLE)
 	return false
 
 ## 从第一格开始做这个动作；同一个动作再叫一次就重来
@@ -126,16 +154,21 @@ func _step(dt: float) -> void:
 					_next(TURN)
 				else: _next(ACT)
 		ACT:
-			if _st >= look.length(str(spec.act)) * int(spec.times) - 0.001:
+			if _st >= look.length(_act()) * _times() - 0.001:
 				_acted = true
-				_next(IDLE)
+				if away():
+					_acted = false
+					_next(TURN)
+				else: _next(IDLE)
 		TURN:
 			if not look.book.anims.has("turn") or _st >= look.length("turn") - 0.001:
 				facing = -facing                               # 图的最后一帧已经朝着那边，这时候翻面接得上
 				_next(WALK)
 		WALK:
-			_x += facing * float(look.book.walk) * dt          # 速度跟着图走，脚不滑
-			if (_x - _off >= float(spec.to) and facing > 0) or (_x - _off <= float(spec.from) and facing < 0): _next(IDLE)
+			_x += facing * float(look.book.get(spec.back, look.book.walk) if _hurry() else look.book.walk) * dt          # 速度跟着图走，脚不滑
+			if (_x - _off >= float(spec.to) and facing > 0) or (_x - _off <= float(spec.from) and facing < 0):
+				if spec.has("act_to"): _x = _off + float(spec.to if facing > 0 else spec.from)          # 正好停在那一格，手才对得上井绳
+				_next(ACT if spec.has("act_to") and (facing > 0 or _hurry()) else IDLE)
 
 func _stand() -> void:
 	position = Vector2(roundf(_x), roundf(float(ground_fn.call(_x))) + 1 - float(spec.get("lift", 0)))

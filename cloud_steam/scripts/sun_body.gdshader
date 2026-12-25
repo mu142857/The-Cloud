@@ -23,6 +23,7 @@ varying vec2 at;
 varying vec4 tint;
 varying flat vec2 origin;
 varying flat float soft;
+varying flat float shed;                      // 头上有棚几成：亮边跟着暗，最暗剩三成
 varying flat float covered;                   // 这个人归太阳光管几成
 
 void vertex() {
@@ -31,6 +32,7 @@ void vertex() {
 	vec2 m = origin + vec2(cell.x * 0.5, mid_y);
 	soft = light_at(m + clamp((sun - m) * 0.05, vec2(-7.0, -5.0), vec2(7.0, 0.0))).b;
 	covered = cover(origin + vec2(cell.x * 0.5, cell.w));
+	shed = shed_at(origin + vec2(cell.x * 0.5, cell.w));
 	tint = COLOR;
 }
 
@@ -59,8 +61,10 @@ void fragment() {
 		bool left = to < 14.0 && texture(TEXTURE, UV - vec2(px.x * flip, 0.0)).a < 0.5;
 		bool rim = !deep && (top || ((right || left) && up > 8.0));
 		bool under = !rim && !hid && !street && up > head * 0.6 && texture(TEXTURE, UV - vec2(0.0, px.y * 2.0)).a < 0.5;
+		vec3 body = c.rgb;
 		if (rim) c.rgb = hid ? edge_dull : street ? mix(edge_dull, edge, 0.6) : top && up > head && (p.x - feet.x) * sign(to) > -10.0 ? edge_top : edge;
 		else if (under) c.rgb = edge_under;
+		c.rgb = mix(c.rgb, body, 0.7 * shed);
 	}
 	if (indoor > 0.0 && room_box.z > 0.0) {
 		float b = bright(p);
