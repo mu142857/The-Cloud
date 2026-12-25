@@ -8,8 +8,8 @@ extends Node2D
 ##   坐标是镇坐标。actions 里另外能写：look 按下去镜头看哪里（look_from 第几秒开始看）、look_no 从堵着的那头按看哪里、hang 打通以后交给 hang.gd 接着晃的那一件叫什么（堵着的时候先从它那儿拿走）。
 ## 怎么打开：
 ##   dx 站在那个点往右几格的地方按。of 同一处旁边另外能按的地方，不会打通：try 放主卷里的哪一段（搬一块坯，又滑回去）；take 拿走旁边的哪一件（抽错的木头，抽出来就一直躺着）。
-##   wait "roar" 要等大喝水的吼（law.roaring()）才放得下来，没等到就放 early 那一段。near 站到对的那根跟前，旁边哪一件自己动起来（土簌簌掉）。light 打通以后太阳光里哪一个开关亮（sun.gd）。
-##   data/locks/ 里另外两样：side 旁边自己动的小件 {名字: {layer, frames, in 还在 / out 正在倒 / gone 倒完, start 主卷打通时第几秒跟着倒, near 站在跟前才放}}；cues 除了 go，别的几段的声音（shut 的只有人在堵着的那头听得见）。
+##   wait "roar" 要等大喝水的吼（law.roaring()）才放得下来，没等到就放 early 那一段。near 站到对的那根跟前，旁边哪一件自己动起来（土簌簌掉）。light 打通以后太阳光里哪一个开关亮（sun.gd）。unlock 打通以后交给 hang.gd 的是哪一架（踩上去会动/<区>/件.json 的 locked）。
+##   data/locks/ 里另外两样：side 旁边自己动的小件 {名字: {layer, frames, in 还在 / out 正在倒 / gone 倒完, start 主卷打通时第几秒跟着倒（有 flow / flowed 的放这两段：让土冲下去）, near 站在跟前才放, behind 压在主卷底下}}；cues 除了 go，别的几段的声音（shut 的只有人在堵着的那头听得见）。
 ## 写了 run 的不放这里的图，交给凉沟（lianggou.gd 的 run）：摇绞盘开水闸、松开菜筐的刹车。放完它自己记 flag。
 ## 哪条路堵着：那条路写 requires = flag。路在别的块里、不想动它的 walk.json，就在大地图里写 locks: [{a, b, requires}]。
 
@@ -185,6 +185,7 @@ class Reel:
 	var _next := {}
 	var _held: Object                    # 从 hang.gd 拿来的那一件
 	var _place := 0
+	var _given := false                  # 收着的那架梯子已经交给 hang.gd 了
 	var _hold := 0.0                     # 刚放完，最后一拍再留一会儿：交给 hang.gd 的要等它画出来，中间不能空一下
 
 	func _init(s: Dictionary, h: Node2D) -> void:
@@ -220,6 +221,7 @@ class Reel:
 
 	func tick(dt: float, mid: Vector2, opened: bool) -> void:
 		_borrow(opened)
+		_give(opened)
 		var near: bool = box.grow(NEAR).has_point(mid)
 		if near and not ready(): _load()
 		elif not near and ready() and state != "go": _drop()
@@ -261,9 +263,11 @@ class Reel:
 				else: q.t = 0.0
 			else:
 				if q.s == "in" and (opened and state == "open" or state == "go" and t >= float(e.start)):
-					q.s = "gone" if opened else "out"
+					var pour: bool = e.has("flow")       # 没抽的那根跟着土一起冲下去，和抽错了躺在脚边的不一样
+					q.s = ("flowed" if pour else "gone") if opened else ("flow" if pour else "out")
 					q.t = 0.0
 				if q.s == "out" and int(q.t / step) >= e.out.size(): q.s = "gone"
+				if q.s == "flow" and int(q.t / step) >= e.flow.size(): q.s = "flowed"
 				seq = e[q.s]
 				if q.s == "out": for c: Array in e.get("cue", []): if int(c[0]) * step >= q.t - dt and int(c[0]) * step < q.t: host.main.people.law.sfx(str(c[1]))
 			q.part.turn(PackedInt32Array() if seq.is_empty() else e.frames[int(seq[int(q.t / step) % seq.size()])])
@@ -292,8 +296,13 @@ class Reel:
 			if not now: return
 		if not now and ResourceLoader.load_threaded_get_status(str(book.pic)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
 		tex = ResourceLoader.load_threaded_get(str(book.pic))
+		var names: Array = book.get("side", {}).keys()          # behind 的先摆：压在主卷底下（断木让土埋住半截）
+		for n: String in names: if book.side[n].has("behind"): _add_side(n)
 		for l: String in book.layers: _parts.append(_part(l))
-		for n: String in book.get("side", {}): _side[n] = {"part": _part(str(book.side[n].layer)), "s": "gone" if _kept.has(n) else "in", "t": 0.0}
+		for n: String in names: if not book.side[n].has("behind"): _add_side(n)
+
+	func _add_side(n: String) -> void:
+		_side[n] = {"part": _part(str(book.side[n].layer)), "s": "gone" if _kept.has(n) else "in", "t": 0.0}
 
 	func _part(l: String) -> Part:
 		var main_z: int = host.area.stream.z_of["main"]
@@ -340,6 +349,12 @@ class Reel:
 			_held.here = false
 			_held = null
 			hang._dirty = true
+
+	# 收着的梯子（短井下半截、镇口绳梯）：放完了、或者读档时早就通了，归 hang.gd 画，踩上去会晃。堵着的时候它自己不画
+	func _give(opened: bool) -> void:
+		if _given or not spec.has("unlock") or not (opened or state == "open") or host.area.hangs.is_empty(): return
+		_given = true
+		for h in host.area.hangs: h.unlock(str(spec["unlock"]))
 
 	func close() -> void:
 		if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)

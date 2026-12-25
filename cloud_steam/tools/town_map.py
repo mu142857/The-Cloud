@@ -250,8 +250,8 @@ def locks(im, z):
         b = json.loads((ROOT / a["reel"][6:]).read_text()); T = Image.open(ROOT / b["pic"][6:]).convert("RGBA"); go = "--通" in sys.argv
         fs = [b["frames"][LOCK.get(a["flag"], b["open" if go else "shut"][0])][b["layers"].index(z)]] if z in b["layers"] else []
         for n, e in b.get("side", {}).items():
-            k = LOCK.get(a["flag"] + "/" + n, None if "near" in e else e["gone" if go else "in"][0])
-            if e["layer"] == z and k is not None: fs.append(e["frames"][k])
+            k = LOCK.get(a["flag"] + "/" + n, None if "near" in e else e[("flowed" if "flowed" in e else "gone") if go else "in"][0])
+            if e["layer"] == z and k is not None: fs.insert(0, e["frames"][k]) if e.get("behind") else fs.append(e["frames"][k])
         for f in fs:
             for i in range(0, len(f), 3):
                 x, y, w, h = b["cells"][f[i]]
@@ -262,10 +262,11 @@ def hung(im, layer):
     """踩上去会动的（hang.gd 画的：集市、暗渠、陶瓦镇的梯子、木台、棚顶），停着的样子。层次和 scripts/area.gd 的 _build_hang 一样"""
     if not NEW: return
     import hang_rest
+    also = {a["unlock"] for a in json.loads((ROOT / "data/maps/sand_locks.json").read_text())["actions"] if "unlock" in a and LIT.get(a["flag"], "--通" in sys.argv)}
     x0, y0, w, h = (*CAM, 480, 270) if SHOT else (X0, Y0, W, H)
     for n, f in hang_rest.FOLDERS.items():
         if n == "凉沟" or not (f / "件.json").exists(): continue
-        c = json.loads((f / "件.json").read_text())["corner"]; t = hang_rest.still(n, round(x0) + c[0], round(y0) + c[1], w, h, layer=layer)
+        c = json.loads((f / "件.json").read_text())["corner"]; t = hang_rest.still(n, round(x0) + c[0], round(y0) + c[1], w, h, layer=layer, also=also)
         if t.getbbox(): put(im, world(t, round(x0), round(y0)) if TINT else t, round(x0) - X0, round(y0) - Y0)
 
 

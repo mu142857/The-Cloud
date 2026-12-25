@@ -2,7 +2,7 @@
   python3 -B 车.py 看 | 交   → art/sand_town/停车棚/"""
 from 动 import *
 from 余 import 晚色
-存 = CLOUD / 'art/sand_town/停车棚'; 棚图 = STEAM / 'art/jing/新/集/棚架_停车棚.png'; 平 = (118, 70, 58)
+存 = CLOUD / 'art/sand_town/停车棚'; 棚图 = 存 / '旧的棚_底子.png'; 平 = (118, 70, 58)
 偏 = (130, -100)      # 板上的坐标 + 偏 = 棚图里的坐标；棚图左上角在镇上 (5447,300)
 地 = lambda x: 208.9 - (x - 51) * .045
 def 车轮(s, x, r, z, 转_=0., 辐=9, T=0.):

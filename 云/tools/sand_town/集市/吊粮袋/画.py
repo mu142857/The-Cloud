@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """粮行房顶吊粮袋的机器。坐标是镇坐标（房顶 y 170、街面约 309、河床约 957，粮袋一路在 x 9200）。
   python3 -B 画.py [河床|过街|到顶]     出 云/art/sand_town/集市/吊粮袋/静图/，不写就三张都出。不开 Godot
+  python3 -B 画.py 袋子               出 袋子.png、袋子.json（空到满 12 格）
 机器：房顶边上两根木头扎成人字、斜着探出去，尖上吊一只滑轮。粮袋的绳过了滑轮绕在大轮上；大轮的细轴上反着绕另一根绳，吊一兜土坯，挂在墙前头。
 大轮转一圈，袋子走八步，土坯只走一步：袋子漏轻了，土坯往下坠，袋子就上去；换一袋满的，袋子自己下来，把土坯提回去。
 人字架往外栽，后头一根绳拽着，绑死在望台右腿的脚上，脚边压一摞土坯。"""
@@ -195,6 +196,16 @@ def shot(n, part="afternoon"):
     paste(im, G, cx, cy); paste(im, f, cx, cy); paste(im, R, cx, cy); H = Pad(X - 30, y - 40, 60, 40); hug(H, y); paste(im, H, cx, cy); im.alpha_composite(front); return im.convert("RGB")
 
 
+def bags(n=12):
+    """粮袋从空到满 n 格横排，袋子.png + 袋子.json。骑袋子的姿势（章鱼动作那边）和以后游戏里都读这一份。"""
+    W, H, KX, KY = 72, 74, 36, 14; im = Image.new("RGBA", (W * n, H)); cells = []
+    for k in range(n):
+        P, hole, _ = bag(0, k / (n - 1)); im.paste(Image.fromarray(P.a), (W * k, 0)); m = P.a[KY:, :, 3] > 0; rows = [[int(np.nonzero(r)[0].min()) - KX, int(np.nonzero(r)[0].max()) - KX] for r in m if r.any()]
+        cells.append(dict(left=round(k / (n - 1), 3), tall=len(rows), wide=max(b - a + 1 for a, b in rows), hole=[int(hole[0]) - X, int(hole[1])], sides=rows))
+    im.save(OUT.parent / "袋子.png"); (OUT.parent / "袋子.json").write_text(json.dumps(dict(_说明="画.py 出的，别手改。knot = 绳结在一格里的位置；hole、sides 都从绳结算，往右往下为正。sides 第几行就是绳结下几像素，两个数是左沿、右沿。left 剩几成", size=[W, H], cells=n, knot=[KX, KY], bags=cells), ensure_ascii=False)); return cells
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["袋子"]: sys.exit(print("\n".join(str({k: v for k, v in c.items() if k != "sides"}) for c in bags())))
     want = [a for a in sys.argv[1:] if a in SHOTS] or list(SHOTS); OUT.mkdir(parents=True, exist_ok=True)
     for n in want: im = shot(n); im.save(OUT / f"{n}.png"); im.resize((1920, 1080), 0).save(OUT / f"{n}_4倍.png")
