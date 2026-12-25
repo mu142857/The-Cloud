@@ -134,41 +134,47 @@ def locker_area(c, wallm):
 
 
 def lost_found(c, wallm):
-    """失物柜：玻璃门，里面全是奶嘴。"""
+    """失物柜：玻璃门，两层架子，摆的全是奶嘴。少而大，一眼看得出是奶嘴。"""
     X, Y = c.XX, c.YY
-    x0, y0, x1, y1 = 150, 74, 204, 124
+    x0, y0, x1, y1 = 148, 72, 206, 126
     box = c.rect(x0, y0, x1, y1); c.put(box, WOOD, np.where(Y <= y0 + 1, 2., np.where(X >= x1 - 1, -2., 0.)))
-    g = c.rect(x0 + 3, y0 + 13, x1 - 3, y1 - 3); c.put(g, DARK2, q(.6 * bnoise(X, Y, 9, 7, 51)) + 1)
-    pile = g & (Y > y0 + 19 + 4 * wave(X, 7, 52))
-    r = np.random.default_rng(53); cols = (PINK, BLUE, YELF, LILAC, WHITE, CY.new(emis=False, L=.74))
-    for i in range(150):
-        x = int(r.integers(x0 + 4, x1 - 5)); y = int(r.integers(y0 + 16, y1 - 4))
-        if not pile[y, x]: continue
-        mat = cols[int(r.integers(0, len(cols)))]; kk = float(r.integers(-1, 2))
-        c.put(c.rect(x, y, x + 2, y + 1) & g, mat, kk)                    # 奶嘴的挡板
-        c.put(c.pts([(x + 1, y - 1)]) & g, CREAM, kk + 1)                 # 奶头
-        if r.uniform() < .5: c.put(c.pts([(x, y + 2), (x + 2, y + 2), (x + 1, y + 3)]) & g, mat, kk - 1)   # 拉环
-    c.add(g & (X - Y > x0 - y0 + 16) & (X - Y < x0 - y0 + 21), 1.); c.add(g & (X - Y > x0 - y0 + 24) & (X - Y < x0 - y0 + 26), 1.)   # 玻璃反光
-    c.put(c.rect((x0 + x1) // 2, y0 + 13, (x0 + x1) // 2, y1 - 3), WOOD, -1)
+    plate = c.rect(x0 + 3, y0 + 2, x1 - 3, y0 + 14); c.put(plate, YELF, np.where(Y == y0 + 2, 1., -1. * (Y == y0 + 14)))
+    TEXT.append((x0 + 5, y0 + 2, '失物招领', INKRGB))
+    g = c.rect(x0 + 3, y0 + 17, x1 - 3, y1 - 3); c.put(g, DARK2, q(.5 * bnoise(X, Y, 11, 9, 51)) + 1)
+    cols = (PINK, BLUE, YELF, LILAC, WHITE, CY.new(emis=False, L=.74), PINK, YELF)
+    for row in range(2):
+        sy = y0 + 33 + row * 17                                            # 架板
+        c.put(c.rect(x0 + 3, sy, x1 - 3, sy + 1) & g, WOOD, np.where(Y == sy, 2., -1.))
+        for i in range(4):
+            mat = cols[row * 4 + i]; cx = x0 + 10 + i * 13 + (row * 2 - 1); by = sy - 1
+            tilt = (-1, 0, 1, 0)[(i + row) % 4]
+            ringm = c.ell(cx - 3, by - 5, cx + 3, by) & ~c.ell(cx - 1, by - 3, cx + 1, by - 2)       # 拉环，立在架子上
+            c.put(ringm & g, mat, np.where(X < cx, 0., -2.))
+            sh = c.rrect(cx - 5 + tilt, by - 9, cx + 5 + tilt, by - 6, 2)                              # 挡板
+            c.put(sh & g, mat, np.where(Y == by - 9, 2., np.where(Y == by - 6, -1., 1.)) - 1. * (X > cx + 3))
+            c.put(c.pts([(cx - 3 + tilt, by - 8), (cx + 3 + tilt, by - 8)]) & g, DARK2, 0)             # 两个透气孔
+            nip = c.ell(cx - 2 + tilt, by - 14, cx + 2 + tilt, by - 10) | c.rect(cx - 1 + tilt, by - 11, cx + 1 + tilt, by - 10)
+            c.put(nip & g, CREAM, np.where(X < cx + tilt, 2., 0.) - 1. * (Y > by - 11))
+    c.add(g & (X - Y > x0 - y0 + 10) & (X - Y < x0 - y0 + 14), 1.)                                     # 玻璃反光
+    c.put(c.rect((x0 + x1) // 2, y0 + 17, (x0 + x1) // 2, y1 - 3), WOOD, -1)
     c.cast(box, 3, 3, 2., on=wallm)
-    TEXT.append((x0 + 3, y0 - 2, '失物招领', oklch(.88, .03, 88)))
-    c.put(c.pts([(x1 - 8, y1 + 3), (x1 - 7, y1 + 4), (x1 - 9, y1 + 4), (x1 - 8, y1 + 5)]), PINK, 0)        # 塞不下掉在外面的一只
+    c.put(c.rect(x0 + 20, y1 + 1, x0 + 38, y1 + 9), WHITE, np.where(Y == y1 + 1, 0., -1.))             # 底下贴的小条
+    scribble(c, x0 + 22, y1 + 3, 15, 3, INK, 55)
 
 
 def board(c, wallm):
     """池子正上方的牌子。"""
     X, Y = c.XX, c.YY
-    x0, y0, x1, y1 = 392, 70, 478, 103
+    x0, y0, x1, y1 = 398, 72, 474, 92
     c.put(c.rect(x0 + 8, 64, x0 + 8, y0) | c.rect(x1 - 8, 64, x1 - 8, y0), IRON, 0)
     b = c.rect(x0, y0, x1, y1); c.put(b, WOOD, np.where(Y == y0, 2., np.where(Y == y1, -2., 0.)))
     p = c.rect(x0 + 2, y0 + 2, x1 - 2, y1 - 2); c.put(p, WHITE, q(-1 + .7 * bnoise(X, Y, 21, 9, 61)) - 1. * spots(X, Y, 9, 6, 62, .7))
-    card = c.rect(x0 + 31, y0 + 3, x0 + 41, y0 + 15); c.put(card, DARK2, np.where(Y == y0 + 9, -1., 0.))       # 翻牌，永远是 0
+    card = c.rect(x0 + 45, y0 + 3, x0 + 55, y0 + 16); c.put(card, DARK2, np.where(Y == y0 + 9, -1., 0.))       # 翻牌，永远是 0
     c.cast(b, 3, 3, 2., on=wallm)
-    TEXT.extend([(x0 + 6, y0 + 3, '连续', INKRGB), (x0 + 33, y0 + 3, '0', oklch(.9, .06, 88)), (x0 + 45, y0 + 3, '天没有', INKRGB),
-                 (x0 + 6, y0 + 16, '人自己下水', INKRGB)])
+    TEXT.extend([(x0 + 6, y0 + 3, '目前有', INKRGB), (x0 + 47, y0 + 3, '0', oklch(.9, .06, 88)), (x0 + 59, y0 + 3, '人', INKRGB)])
     # 旁边一块小的：别抓砖。底下的砖全是抓痕，一道一道往池子那边拖
-    s = c.rect(214, 68, 266, 82); c.put(s, YELF, np.where(Y == 68, 1., -1. * (Y == 82))); c.cast(s, 2, 2, 2., on=wallm)
-    TEXT.append((217, 68, '请勿抓墙', INKRGB))
+    s = c.rect(216, 68, 268, 82); c.put(s, YELF, np.where(Y == 68, 1., -1. * (Y == 82))); c.cast(s, 2, 2, 2., on=wallm)
+    TEXT.append((219, 68, '请勿抓墙', INKRGB))
     for (x, y, n) in ((346, 132, 30), (352, 158, 34), (340, 108, 24), (300, 84, 30), (356, 184, 26)):
         for j in range(4):
             ln = c.line([(x, y + j * 3), (x + n - j * 2, y + j * 3 + 7)], 1) & wallm
