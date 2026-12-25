@@ -8,6 +8,7 @@
 """
 import json, shutil
 import fresh
+import sun_beams
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -22,7 +23,7 @@ used = set()
 
 def put(src, name, cut=True):
     """拷一张，裁掉四边的空。返回 [路径, 裁掉的左上, 大小]"""
-    im = Image.open(src).convert("RGBA")
+    im = sun_beams.open_(src)                            # 只有光柱会补接头，别的原样
     box = im.getbbox() if cut else (0, 0, *im.size)
     p = OUT / (name + ".png")
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -54,16 +55,68 @@ for c in read(BG / "件.json")["件"]:
 
 # 大太阳逆光的新背景（--newlook 才用）：七层，不循环
 NEW = BG / "逆光"
-# 往东接到赶集路尽头的几张：画在「接在」那一层的后头一位。里头「沙尘_没有小集市」垫在「沙尘」底下，走近集市时上面那张淡掉，远处的小集市就没了
+# 往东接的几张：先接到赶集路尽头（MORE），再接到集市最东头（FAR_EAST）。画在「接在」那一层的后头一位。
+# 「沙尘_没有小集市」垫在「沙尘」底下，走到石拱挡住的时候上面那张淡掉，远处的小集市就没了
 MORE = SRC / "逆光/陶瓦镇/sand_ganji/背景"
-EAST, SWAP = 5000, [4424, 4450]
-new = {"zero": [-2060, 181], "reach": [-2060, EAST, -290, 480], "own_light": True, "layers": [], "roads": {k: v for k, v in read(NEW / "路.json").items() if k != "说明"}, "things": []}
-more = read(MORE / "层.json")["层"]
+SKY = BG / "天"                                        # 天、尘河、高台、起的沙、远处的空气：sand-far 画的，怎么走见那边的 说明.md 和 scripts/sky.gd
+FAR_EAST = SKY / "接集市"
+EAST, SWAP = 10360, [4424, 4450]
+new = {"zero": [-2060, 181], "reach": [-2060, EAST, -290, 480], "to_end": True, "own_light": True, "layers": [], "roads": {k: v for k, v in read(NEW / "路.json").items() if k != "说明"}, "things": []}
+more = [(MORE, m) for m in read(MORE / "层.json")["层"]] + [(FAR_EAST, m) for m in read(FAR_EAST / "层.json")["层"]]
+OLD_SKY = ("天", "云丝", "光晕")                         # 旧的天，一圈一圈的，不要了
+sky = read(SKY / "天.json")
+sky["说明"] = "tools/jing_make.py 照 云/art/sand_town/背景/天/天.json 出的，不要手改。scripts/sky.gd 读"
+sky["图"] = {}
+
+
+def sky_layer(name, pic, more_pics=(), **q):
+    """天的一层：白天、傍晚各一张。从 = 镜头 x 过了这儿才有；地上到 = 走到这儿就没了（暗渠地上不管，一直是第一片天）；起 = 图的左边对着哪个镜头 x；上 = 图往上多画了几行"""
+    src = next(l for l in sky["层"] if l["名"] == pic)
+    path, _, size = put(SKY / f"{pic}.png", "天/" + pic, False)
+    extra = {"dusk": put(SKY / f"傍晚/{pic}.png", "天/傍晚_" + pic, False)[0]} | {k: put(SKY / f"{n}.png", "天/" + n, False)[0] for k, n in more_pics}
+    assert size == [src["宽"], src["高"]], src
+    sky["图"][name] = {"图": path, "晚": extra.pop("dusk"), "另": extra, "速": src["速"], "上": src["上"], "起": -2060} | q
+    new["layers"].append({"name": name, "sky": True, "pic": path, "more": {"dusk": sky["图"][name]["晚"], **extra}, "speed": src["速"], "at": [0, -src["上"]], "size": size})
+
+
+def far_layer(l, src, **q):
+    pic, _, size = put(src / f"{l['名']}.png", "远新/" + l["名"], False)
+    assert size == [l["宽"], l["高"]], l
+    new["layers"].append({"name": l["名"], "pic": pic, "speed": l["速"], "at": [l["x"], l["y"]], "size": size, **q})
+
+
+def chain(name):
+    for src, m in more:
+        if m["接在"] == name: yield src, m; yield from chain(m["名"])
+
+
+turn = sky["走法"]["地上"]["段"][0]["到"]                 # 走到这儿换一片天，那时整屏是沙
+sky_layer("天", "尘河_天", 地上到=turn, 下移=sky["傍晚下移"])
+sky_layer("天_东", "高台_天", 从=turn, 起=turn, 下移=sky["傍晚下移"], 只在="地上")
+sky_layer("高台", "高台_高台", 从=turn, 起=turn, 只在="地上")
+sky_layer("尘河", "尘河_云", [("order", "尘河_次序")], 地上到=turn)
+sky_layer("沙墙", "沙墙", [("shade", "沙影"), ("glow1", "沙光_一"), ("glow2", "沙光_二"), ("glow3", "沙光_三")])
+a = np.asarray(Image.open(SKY / "沙墙.png").convert("RGBA"))[..., 3] > 0
+sky["沙顶"] = [int(v) - 44 for v in a.argmax(0)]           # 沙墙每一列从哪一行开始有沙：太阳埋多深照它算
 for first in read(NEW / "层.json")["层"]:
-    for l in [first] + [m for m in more if m["接在"] == first["名"]]:
-        pic, _, size = put((NEW if l is first else MORE) / f"{l['名']}.png", "远新/" + l["名"], False)
-        assert size == [l["宽"], l["高"]], l
-        new["layers"].append({"name": l["名"], "pic": pic, "speed": l["速"], "at": [l["x"], l["y"]], "size": size, **({"add": True} if l.get("叠亮") else {}), **({"fade_x": SWAP} if l["名"] == "沙尘" else {})})
+    if first["名"] in OLD_SKY: continue
+    for src, l in [(NEW, first), *chain(first["名"])]:
+        far_layer(l, src, **({"fade_x": SWAP} if l["名"] == "沙尘" else {}))
+        if l["名"] == "远山_集": sky_layer("空气", "空气")
+        if l["名"] == "远坡_集":
+            # 赶集路尽头远处那座小集市，立在平地上，整座裁出来自己一层（位置一格没动）。镜头走过 HIDE 它就不画了，那时近处起的沙正好盖住它；
+            # 不裁的话真集市已经到眼前，它还在后头。近沙 = 沙墙那张左右翻过来，画在远坡和近坡中间
+            box, HIDE = (3196, 0, 3556, 208), 5180
+            town_ = Image.new("RGBA", (box[2] - box[0], box[3] - box[1]))
+            for q in new["layers"][-2:]:
+                f = ROOT / q["pic"][6:]; im = Image.open(f).convert("RGBA"); r = (box[0] - q["at"][0], box[1] - q["at"][1], box[2] - q["at"][0], box[3] - q["at"][1])
+                town_.alpha_composite(im.crop(r)); im.paste((0, 0, 0, 0), (max(r[0], 0), max(r[1], 0), min(r[2], im.width), min(r[3], im.height))); q["pic"] = save(im, f"远新/{q['name']}_没有集市"); used.discard(f)
+            c = town_.getbbox()
+            new["layers"].append({"name": "小集市", "pic": save(town_.crop(c), "远新/小集市"), "speed": l["速"], "at": [box[0] + c[0], box[1] + c[1]], "size": [c[2] - c[0], c[3] - c[1]], "until": HIDE})
+            sky_layer("近沙", "沙墙", 起=4840, 翻=True, 只在="地上")
+            sky["图"]["近沙"]["速"] = new["layers"][-1]["speed"] = [.4, .2]
+            sky["走法"]["地上"]["近沙高"] = [[4900, 190], [5120, -90], [5240, -90], [5560, 190]]
+(ROOT / "data/sky.json").write_text(json.dumps(sky, ensure_ascii=False, indent=1))
 parts = read(NEW / "件.json")
 parts = parts["件"] + [c | {"淡": True} for c in parts["件_跟着淡"]]      # 后一份属于远处的小集市，跟着「沙尘」一起淡
 cart_w = {c["名"]: c["帧宽"] for c in parts}
@@ -71,7 +124,7 @@ for c in parts:
     assert "速" not in c, c                       # 说明里留了「自己的速度」，还没有哪件用；用了要在 backdrop.gd 里加
     pic, _, size = put(NEW / f"{c['名']}.png", "远新/" + c["名"], False)
     assert size == [c["帧宽"] * c["帧数"], c["帧高"]], c
-    t = {"layer": c["层"], "pic": pic, "w": c["帧宽"], "h": c["帧高"], "cells": c["帧数"], "ms": c["毫秒"], "start": c.get("开始帧", 0), "flip": bool(c.get("翻")), **({"fades": True} if c.get("淡") else {})}
+    t = {"layer": "小集市" if c["名"] == "集市_旗" else c["层"], "pic": pic, "w": c["帧宽"], "h": c["帧高"], "cells": c["帧数"], "ms": c["毫秒"], "start": c.get("开始帧", 0), "flip": bool(c.get("翻")), **({"fades": True} if c.get("淡") else {})}
     if c.get("走"): t |= {"road": c["走"], "speed": c["像素每秒"], "x": c["例x"], "from": c["从到"][0], "to": c["从到"][1], "mid": cart_w[c.get("跟着", c["名"])] // 2, "foot": 1, "dx": c.get("差x", 0)}
     elif "绕" in c: t["orbit"] = {"at": c["绕"]["心"], "r": c["绕"]["半径"], "sec": c["绕"]["几秒一圈"], "start": c["绕"]["起点"]}
     else: t |= {"at": [c["x"], c["y"]], **({"sway": c["晃"]} if "晃" in c else {})}
@@ -102,7 +155,7 @@ def layer(n, over, **more):
     """贴着旧墙画的（_墙、屋里_*_物）：那栋换了新图，新画面里就不要了。房子背后和脚下的一层（_后、_前、街后）：旁边的房子换了，就一起换成新的那张。远处的后一、后二已经换了"""
     part, tail = n.split("_")[0], n.split("_")[1:]
     if SHADE(n) or tail and ("墙" in tail or part == "屋里") and tail[-2 if part == "屋里" else -1] in DONE or OFF.get(n) in DONE: more["look"] = "old"
-    near = "gang mian" if n == "街后" else "" if n in ("后一", "后二") else PLACES.get(part, "-") if tail in (["后"], ["前"]) else "-"
+    near = "gang mian" if n == "街后" else "" if n in ("后一", "后二") else PLACES.get(part, "-") if tail in (["后"], ["前"]) or n == "竹架_墙" else "-"
     if near == "" or DONE & set(near.split()):
         lit = next((q for q in (HOUSE / f"后层/{n}.png", HOUSE / f"崖上罐架/{n}.png", LIT / f"标杆_镇里/_层/{n}.png") if q.exists()), None)
         if lit:
@@ -224,8 +277,8 @@ for name in FRONT:
         n_front += 1
 # 新样子才有的：照进地下的光柱（加法，盖在地面上），集市开头那一段地（那边还没重画，不盖上是一刀竖切）
 for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/sand_zhenxi", -1960, 0), "yaopo": ("陶瓦镇/sand_yaopo", 1440, -270), "tukeng": ("陶瓦镇/sand_tukeng", 3100, 220), "ganji": ("陶瓦镇/sand_ganji", 4040, 40)}.items():
-    if (LIT / d / "影.png").exists(): add("影", LIT / d / "影.png", "新/影_" + blk, [x, y], ["main", 1], look="new")       # 地上的东西落的影子，不透明
-    if (LIT / d / "光柱.png").exists(): add("光柱", LIT / d / "光柱.png", "新/光柱_" + blk, [x, y], ["main", 2], look="new", add=True)       # 开了会动的太阳光（air.gd 的 sun）就归它画，stream.gd 这边不露
+    if (LIT / d / "影.png").exists(): add("影", LIT / d / "影.png", "新/影_" + blk, [x, y], ["main", 1], look="new", sunny=True)       # 地上的东西落的影子，不透明
+    if (LIT / d / "光柱.png").exists() and sun_beams.open_(LIT / d / "光柱.png").getbbox(): add("光柱", LIT / d / "光柱.png", "新/光柱_" + blk, [x, y], ["main", 2], look="new", add=True)       # 开了会动的太阳光（air.gd 的 sun）就归它画，stream.gd 这边不露
 add("地", LIT / "陶瓦镇/sand_ganji/东头_接长.png", "新/赶集路东头", [5240, 340], ["main", 0], look="new")
 # 暗渠（只有新样子）。次序照 sand-land 的 渠铺.py：主层 → 影 → 小物件 → 灯火 → 光柱、波光（加法）→ 水 → 人和木盆 → 近岸。木盆、鱼、7 号水闸归 scripts/under.gd、sluice.gd（tools/anqu_new.py 出数）
 CANAL, CX, CY = LIT / "暗渠", 640, -1960
@@ -273,7 +326,7 @@ rows = lambda a: "[\n  " + ",\n  ".join(json.dumps(x, ensure_ascii=False) for x 
     + json.dumps(far, ensure_ascii=False) + ',\n "far_new": ' + json.dumps(new, ensure_ascii=False) + ',\n "wide": ' + rows(wide) + "\n}\n")
 mb = sum(w["size"][0] * w["size"][1] * w.get("cells", 1) * 4 for w in wide) / 1048576
 def weigh(f):
-    s = [Image.open(ROOT / p[6:]).size for p in sorted({x["pic"] for x in f["layers"] + f["things"]})]
+    s = [Image.open(ROOT / p[6:]).size for p in sorted({p for x in f["layers"] + f["things"] for p in (x["pic"], *x.get("more", {}).values())})]
     return f"{len(f['layers'])} 层、会动的 {len(f['things'])} 件，{sum(w * h * 4 for w, h in s) / 1048576:.1f} MB"
 print(f"背景：旧的 {weigh(far)}；新的（--newlook）{weigh(new)}，用哪套读哪套；跨块的大图 {len(wide)} 张 {mb:.0f} MB，走近了才读，其中 {sum('later' in w for w in wide)} 张要加 --later")
 print(f"新前景 {n_front} 件（{'、'.join(FRONT)}），还没接的：{'、'.join(k for k in front if k[0] != '_' and k not in FRONT)}")

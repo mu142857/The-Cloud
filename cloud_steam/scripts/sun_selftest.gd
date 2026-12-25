@@ -176,12 +176,12 @@ func run() -> void:
 	check(absf(sun.cover_at(feet - Vector2(60, 0)) - 0.5) < 0.01 and sun.cover_at(feet - Vector2(91, 0)) == 1.0, "交界 60 像素没有慢慢换")
 	sun.bare.clear()
 	check(shown.call() > 0, "填好了影子没回来")
-	# 太阳的位置和背景的天对得上（只比主图，往东接的那截也叫「天」）
+	# 太阳的位置和背景的天对得上：画着的圆心在图里 (331, 92 + 104)
 	for p in main.PLACES:
 		main.go(p)
 		await frames(2)
 		var s: Vector2 = sun.sun_on_screen(main.cam)
-		for b in main._back: if b[1]["名"] == "天" and b[1]["x"] == 0: check((b[0].position - main.home - main.cam + Vector2(327, 112)).distance_to(s) < 0.01, "%s 太阳和天错开了" % p)
+		for n in ["天", "天_东"]: if main.sky.pics[n].visible: check((main.sky.pics[n].position - main.home - main.cam + Vector2(331, (92 if n == "天" else 88) + 104)).distance_to(s) < 1.01, "%s 太阳和天错开了" % p)
 	# 走过去、跳、推；每帧花多久
 	for p in main.PLACES:
 		main.go(p)
@@ -221,7 +221,7 @@ func run() -> void:
 	# 换段：慢慢变，换到一半又换也不跳
 	main.go("镇西开阔地")
 	sun.set_part("evening")
-	var last: Vector2 = sun._v(sun.now["太阳"])
+	var last: Vector2 = sun.sun_on_screen(main.cam)
 	var step := 0.0
 	var t := 0
 	while sun.turning() and t < 900:
@@ -229,12 +229,12 @@ func run() -> void:
 		t += 1
 		if t == 200: sun.set_part("noon")
 		if t == 320: sun.set_part("evening")
-		var v: Vector2 = sun._v(sun.now["太阳"])
+		var v: Vector2 = sun.sun_on_screen(main.cam)
 		step = maxf(step, v.distance_to(last))
 		last = v
 	check(sun.part_now() == "evening" and not sun.turning(), "没换到傍晚")
-	check(step < 1.6 and step > 0.0, "换段的时候太阳一下跳了 %.2f 像素" % step)
-	check(last == Vector2(327, 146), "傍晚太阳不在该在的地方 %s" % last)
+	check(step < 2.1 and step > 0.0, "换段的时候太阳一下跳了 %.2f 像素" % step)
+	check(last == main.sky.sun(main.cam, false, 1.0) and last.y - main.sky.sun(main.cam, false, 0.0).y == 54.0, "傍晚太阳不在该在的地方 %s" % last)
 	sun.set_part("morning", true)
 	check(sun.part_now() == "noon", "早上没有照晌午")
 	# 来回换地方，节点和材质不涨

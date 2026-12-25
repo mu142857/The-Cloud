@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""太阳光测试地图的底图：python3 tools/sun_test_make.py [西 真 屋 物]，出到 art/sun_test/。
-背景、地面、房子都是真的位置、真的图。坐标是「槐树下」那套（左上角 = 0, 0）。
+"""太阳光测试地图的底图：python3 tools/sun_test_make.py [真 屋 物]，出到 art/sun_test/。
+地面、房子都是真的位置、真的图；背景直接用游戏里那份（data/maps/sand_jing.json）。坐标是「槐树下」那套（左上角 = 0, 0）。
 直接调 ../云/tools/sand_town/ 里别人的画法，不改它们；他们重画了，重跑这个就跟上。"""
 import json, sys
 from multiprocessing import get_context
@@ -11,15 +11,6 @@ sys.dont_write_bytecode = True
 R = Path(__file__).resolve().parents[1]; OUT = R / "art/sun_test"; T = R.parent / "云/tools/sand_town"; A = R.parent / "云/art/sand_town"
 save = lambda n, a: Image.fromarray(np.asarray(a, np.uint8)).save(OUT / f"{n}.png")
 def mask(m): a = np.zeros((*m.shape, 4), np.uint8); a[m] = 255; return a
-def west():
-    """镇西开阔地：只要背景那几层。"""
-    info = json.loads((A / "背景/逆光/层.json").read_text())["层"]; L = []
-    for q in info:
-        im = np.array(Image.open(A / f"背景/逆光/{q['名']}.png").convert("RGBA")); v = q["速"][0]; x0, w = 0, im.shape[1]
-        save("西_" + q["名"], im[:, x0:x0 + w]); L.append(dict(q, x=q["x"] + x0, 图="西_" + q["名"]))
-    for q in json.loads((A / "逆光/陶瓦镇/sand_ganji/背景/层.json").read_text())["层"]:      # 赶集路往东接的几张
-        im = np.array(Image.open(A / f"逆光/陶瓦镇/sand_ganji/背景/{q['名']}.png").convert("RGBA")); save("西_" + q["名"], im); i = next(i for i, p in enumerate(L) if p["名"] == q["接在"]); L.insert(i + 1, dict(q, 名=q["名"].replace("_东", ""), 图="西_" + q["名"]))
-    next(q for q in L if q["图"] == "西_沙尘")["淡"] = [4424, 4450]; return dict(层=L)
 def land():
     """整个陶瓦镇的真地面：sand-land 交的逆光图原样拷，照真位置摆。地面、洞地的折线也从它的脚本里拿。"""
     sys.path.insert(0, str(T / "land")); import 镇 as Z
@@ -49,7 +40,7 @@ def things():
     """能推的小东西，逆光那套里挑三样。"""
     for a, b in (("小物件/大水缸", "缸"), ("小物件/坑底的土筐", "筐"), ("小东西/推到半坡的柴车", "车")): save("物_" + b, np.array(Image.open(A / f"逆光/{a}.png").convert("RGBA")))
     return {}
-JOBS = dict(物=things, 西=west, 真=land, 屋=house)
+JOBS = dict(物=things, 真=land, 屋=house)
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True); f = OUT / "底图.json"; j = json.loads(f.read_text()) if f.exists() else {}
     with get_context("spawn").Pool(4) as p: r = {k: p.apply_async(JOBS[k]) for k in sys.argv[1:] or JOBS}; j.update({k: v.get() for k, v in r.items()})

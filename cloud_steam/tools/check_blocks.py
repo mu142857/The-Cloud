@@ -61,7 +61,7 @@ X, Y = max(b[3] for b in B), max(b[4] for b in B)
 worst = (0, 0, None)
 # 跨块的大图和 8 层背景（tools/jing_make.py）。慢的层按镜头停在哪算它在哪，和 scripts/stream.gd 的 _wide_at 一样；背景有两套，一次只读一套，按大的算
 J = json.loads(res(M["scenery"]).read_text()) if "scenery" in M else {"wide": [], "far": {"layers": [], "things": []}}
-FAR = max(sum(w * h * 4 for w, h in (Image.open(res(p)).size for p in {l["pic"] for l in J[k]["layers"] + J[k]["things"]})) for k in ("far", "far_new") if k in J)
+FAR = max(sum(w * h * 4 for w, h in (Image.open(res(p)).size for p in {p for l in J[k]["layers"] + J[k]["things"] for p in (l["pic"], *l.get("more", {}).values())})) for k in ("far", "far_new") if k in J)
 for k in ("far", "far_new"):
     for l in J.get(k, {"layers": []})["layers"]:
         if not res(l["pic"]).exists() or list(Image.open(res(l["pic"])).size) != l["size"]: bad.append(f"{l['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
@@ -96,7 +96,7 @@ def gou_items():
     for q in g["leaves"]["pics"]: add(q, [30, 2240, 955, 60], [30, 2240])
     for q in g["front"]: add(q, [0, 0, 2760, 3190], ref=q["ref"])
     b = g["basket"]; tall = [*b["at"], 80, 104 + b["long"]]
-    for k in ("full", "tilt", "back", "rim", "spill"): add(b[k], tall, b["at"], size=tall[2:])
+    for k in ("full", "tilt", "back", "rim", "spill", "weight"): add(b[k], tall, b["at"], size=tall[2:])
     return out
 ITEMS = gou_items() if GOU else []
 def gou(cx, cy):

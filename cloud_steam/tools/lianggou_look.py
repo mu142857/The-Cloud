@@ -93,7 +93,7 @@ def shot():
             if p.get("house") and p["house"] != room: continue
             add(303 if p.get("house") else 306, lambda im, i=i, p=p, at=at: put(im, load(f"art/newlook/areas/{i}/props/{p['id']}.png"), at[0] + p["at"][0] - CX, at[1] + p["at"][1] - CY))
     s = U["sluice"]; q = s["pics"]["闸板"]; up = s["up"][min(max(beat, 0), 24)] if beat >= 0 else s["up"][-1] if OPEN else 0
-    add(299, lambda im: put(im, load(q["pic"], 0, 1).crop((0, 0, *q["size"])), q["at"][0] - 4800 - CX, q["at"][1] + 1485 - up - CY))
+    add(299, lambda im, q=q, up=up: put(im, load(q["pic"], 0, 1).crop((0, 0, *q["size"])), q["at"][0] - 4800 - CX, q["at"][1] + 1485 - up - CY))
     for q in G["anim"]:
         if "room" in q and q["room"].split("/")[1] != room or "when" in q and (q["when"] == "open") != low: continue
         item(q, zz(q["z"]), cell(q["ms"], q["cells"], T), dy=sunk if "slide" in q else 0)
@@ -120,6 +120,7 @@ def shot():
         c = tuple(int(b["rope"][i:i + 2], 16) for i in (0, 2, 4)) + (255,)
         for (x, y), e in ((b["pulley"][0], b["at"][1] + d), (b["pulley"][1], b["stone"][0] + (b["stone"][1] - b["stone"][0]) * d / b["long"])): put(im, Image.new("RGBA", (1, round(e - y)), c), x - CX, y - CY)
     add(307, rope)
+    add(306, lambda im: put(im, load(b["weight"]["pic"]), b["pulley"][1][0] - b["weight"]["size"][0] // 2 - CX, round(b["stone"][0] + (b["stone"][1] - b["stone"][0]) * d / b["long"]) - CY))
     for q in G["front"]:
         if room or any(k in q and not q[k][0] <= v <= q[k][1] for k, v in (("cam_x", CX), ("cam_y", CY))): continue
         k = smooth(*q["edge"], CX) if "edge" in q else 1

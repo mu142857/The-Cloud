@@ -183,8 +183,8 @@ func _newlook() -> void:
 	var b: Node2D = a.backdrop
 	var s: Node2D = a.stream
 	var home: Vector2 = a.book.home_at
-	ok(main.newlook and b.spec.layers.size() == 15 and b.pics.all(func(q): return q.texture != null and Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 15 层，或者图没到")
-	ok(b.pics.all(func(q): return q.material is CanvasItemMaterial and (q.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD) == (str(q.name).get_slice("_", 0) in ["云丝", "光晕"])), "叠法不对：只有云丝和光晕是加法，旧的光也不该挂到新背景上")
+	ok(main.newlook and b.spec.layers.size() == 21 and b.sky.pics.size() == 7 and b.uses.keys().all(func(k): return b.have.get(k, false)) and b.pics.all(func(q): return Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 21 层（7 层是天），或者图没到")
+	ok(b.pics.all(func(q): return q in b.sky.pics.values() or q.material is CanvasItemMaterial and q.material.blend_mode == CanvasItemMaterial.BLEND_MODE_MIX), "叠法不对：除了天都是普通叠法，旧的光也不该挂上来")
 	# 镜头走到哪都不露底、不露边。天是满的而且盖满一屏，就不会露底；别的层，左右盖满，图的上下两条边要么在画面外、要么那一行是空的、要么被前面的层挡住
 	var im := {}
 	for q in b.pics:
@@ -192,10 +192,9 @@ func _newlook() -> void:
 		if im[q].is_compressed(): im[q].decompress()
 	var solid := func(q: Sprite2D, x: int, y: int) -> bool:
 		return x >= 0 and y >= 0 and x < im[q].get_width() and y < im[q].get_height() and im[q].get_pixel(x, y).a > 0.5
-	var sky: Sprite2D = b.pics[0]
-	ok(range(0, im[sky].get_height()).all(func(y): return range(0, im[sky].get_width(), 3).all(func(x): return solid.call(sky, x, y))), "天上有洞")
+	for sky in [b.sky.pics["天"], b.sky.pics["天_东"]]: ok(range(0, im[sky].get_height()).all(func(y): return range(0, im[sky].get_width(), 3).all(func(x): return solid.call(sky, x, y))), "天上有洞")
 	var shots := 0
-	for x in range(-2060, 5001, 124): for y in range(-290, 481, 35):
+	for x in range(-2060, 10361, 180): for y in range(-290, 481, 55):
 		var cam := Vector2(x, y)
 		b.sync(home + cam, cam, 1.0)
 		shots += 1
@@ -204,24 +203,57 @@ func _newlook() -> void:
 			var q: Sprite2D = b.pics[i]
 			var got: Vector2 = q.position - home - cam
 			var size: Vector2 = q.region_rect.size
-			ok(got == Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 181) * l.speed[1])), "%s 镜头在 %s 摆在 %s" % [l.name, cam, got]) if got != Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 181) * l.speed[1])) else null
-			if i == 0 and (got.y > 0 or got.y + size.y < 270) or not b.spans(i, home.x + x, home.x + x + 480.0): ok(false, "%s 盖不满，镜头在 %s，图在 %s" % [l.name, cam, got])
-			for row in ([] if i == 0 else [0, int(size.y) - 1]):
+			if not q.visible: continue
+			if l.get("sky", false):          # 天的几层：天要盖满一屏，别的左右盖满就行
+				if got.x > 0 or got.x + size.x < 480 or str(l.name).begins_with("天") and (got.y > 0 or got.y + size.y < 270): ok(false, "%s 盖不满，镜头在 %s，图在 %s" % [l.name, cam, got])
+				continue
+			if got != Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 181) * l.speed[1])): ok(false, "%s 镜头在 %s 摆在 %s" % [l.name, cam, got])
+			if l.has("until"): continue       # 小集市就一座，不用盖满
+			if not b.spans(i, home.x + x, home.x + x + 480.0): ok(false, "%s 盖不满，镜头在 %s，图在 %s" % [l.name, cam, got])
+			for row in [0, int(size.y) - 1]:
 				var sy := int(got.y) + int(row)
 				var out: bool = sy < 1 or sy > 268
 				if out: continue
 				for sx in range(0, 480, 4):
 					if not solid.call(q, sx - int(got.x), row) or not solid.call(q, sx - int(got.x) + 3, row): continue
-					if row == 0 and l.name != "光晕": continue          # 山尖、烟囱顶本来就在第一行
+					if row == 0: continue          # 山尖、烟囱顶本来就在第一行
 					var hid := false
 					for j in range(i + 1, b.pics.size()):
-						if b.spec.layers[j].get("add", false): continue
+						if not b.pics[j].visible: continue
 						var o: Vector2 = b.pics[j].position - home - cam
 						if solid.call(b.pics[j], sx - int(o.x), sy - int(o.y)): hid = true
 					if not hid:
 						ok(false, "%s 露出平平的%s边，镜头在 %s，屏幕 (%d, %d)" % [l.name, "上" if row == 0 else "下", cam, sx, sy])
 						break
 	ok(b.a == 1.0, "背景没全露")
+	# 换天、换小集市都在沙后头：4500 整屏是沙墙；5179 小集市露在屏幕里的每一格都被近沙盖着
+	var town_: Sprite2D = b.pics.filter(func(n): return str(n.name) == "小集市")[0]
+	for y in [60, 140, 168, 221, 260, 400]:
+		for x in [4500, 5179]:
+			var cam := Vector2(x, y)
+			b.sync(home + cam, cam, 1.0)
+			var w: Sprite2D = b.sky.pics["沙墙" if x == 4500 else "近沙"]
+			var bare := 0
+			for sx in range(0, 480, 2): for sy in range(0, 270, 2):
+				var at := cam + home + Vector2(sx, sy)
+				if x == 5179 and not solid.call(town_, int(at.x - town_.position.x), int(at.y - town_.position.y)): continue
+				var o := at - w.position
+				if not solid.call(w, int(w.region_rect.size.x - 1.0 - o.x) if w.flip_h else int(o.x), int(o.y)): bare += 1
+			ok(w.visible and bare == 0, "镜头 %s，%s有 %d 格没盖住，换的时候看得出来" % [cam, w.name, bare])
+	for q in [[5179, true], [5180, false]]:
+		b.sync(home + Vector2(q[0], 168), Vector2(q[0], 168), 1.0)
+		ok(town_.visible == q[1], "镜头 %d，远处那座小集市在不在不对" % q[0])
+	# 两片天同时只有一片；尘河到土坑东头散光；光从哪来走一路不跳
+	var last := Vector2.INF
+	for x in range(-2060, 10361, 4):
+		var at: Vector2 = a.SKY.light(Vector2(x, 181), false, 0.0)
+		if last != Vector2.INF and at.distance_to(last) > 4.0: ok(false, "镜头 %d，光的方向跳了 %.1f" % [x, at.distance_to(last)])
+		last = at
+		if x % 80 != 20: continue
+		b.sync(home + Vector2(x, 181), Vector2(x, 181), 1.0)
+		if b.sky.pics["天"].visible == b.sky.pics["天_东"].visible or b.sky.pics["尘河"].visible and x >= 3000: ok(false, "镜头 %d，天不对" % x)
+	ok(a.SKY.sun(Vector2(-2060, 181), false, 0.0) == Vector2(331, 92) and a.SKY.sun(Vector2(4500, 181), false, 1.0) == Vector2(331, 142), "太阳不在图里画的地方")
+	ok(a.SKY.shadow(4500.0, false) == 0.15 and a.SKY.shadow(0.0, false) == 1.0 and a.SKY.shadow(4500.0, true) == 1.0, "漫天沙的时候影子没淡")
 
 	# 会动的：21 件，加上远处小集市的 7 件，照说明里的式子走
 	ok(b.things.size() == 28, "会动的该有 28 件，有 %d" % b.things.size())

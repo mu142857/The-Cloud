@@ -155,7 +155,7 @@ func _hang_area() -> void:
 	for i in _area.layers.size():
 		var s: Sprite2D = _area.layers[i]
 		if s.has_meta("own_light"):                   # 新背景（--newlook）的光画在图里了
-			if sun: sun.back(s, str(s.name), _area.ratios[i].x, _area.v(_area.backdrop.spec.layers[_area.backdrop.pics.find(s)].at))
+			if sun and not s in _area.backdrop.sky.pics.values(): sun.back(s, _area.ratios[i].x)          # 天的几层自己有傍晚那张图，不乘颜色
 			continue
 		s.material = _sky_mat(str(s.name)) if spec["天"]["层"].has(str(s.name)) else _far_mat(str(s.name), _area.ratios[i])
 	for at in [_area.stream, _area.town, _area.stream.over if _area.stream else null, _area]:
@@ -479,6 +479,7 @@ static func _gap(r: Rect2, p: Vector2) -> float:
 ## 每帧：远处的层走到哪了；她在不在屋里
 func _scroll() -> void:
 	var cam: Vector2 = _area.origin
+	if sun and _area.backdrop: _area.backdrop.night = float(sun.now["夜"])
 	for n in _far:
 		var v: Vector2 = _far[n].speed
 		_far[n].mat.set_shader_parameter("cam", cam)

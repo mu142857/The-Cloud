@@ -4,7 +4,6 @@
                       下半张：R 哪里是平地，能铺长影；G 地上哪里已经有画死的影子（人的影子到这儿就停，不叠两层）。没有平地的块没有下半张
   <地图>_<块>_光.png  画好的光柱和灯晕，裁到只剩有光的那一框，钉死的灰点抹掉了。A 255 太阳的 / 160 灯的
   <地图>_屋_<块>_<名>.png  上半张：R 窗玻璃，数越小天黑时亮得越早（0 不是玻璃），G 窗外墙上和地上的一圈光，B 屋里一直亮着的灯照得多亮；下半张：R 白天从窗和门进来多少光，G 傍晚才点的灯照得多亮
-  sky.png             天的颗粒：R 天色错开多少，G 光晕错开多少
   <地图>_<块>_水.png  哪里是水，一帧一位，人的倒影用
   sheets.json         每块的光占哪个框、每栋屋占哪个框
   dust.png motes.png  沙尘、光柱里的灰。和试走场景的一样
@@ -16,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import label
 sys.dont_write_bytecode = True
+import sun_beams                                         # 光柱图补接头
 R = Path(__file__).resolve().parents[1]; TOP = R.parent; OUT = R / "art/sun"
 def box(a, rx, ry):                                      # 方框平均，边上照最近的补
     a = np.pad(a.astype(float), ((ry + 1, ry), (rx + 1, rx)), "edge").cumsum(0).cumsum(1); w, h = 2 * rx + 1, 2 * ry + 1; return (a[h:, w:] - a[:-h, w:] - a[h:, :-w] + a[:-h, :-w]) / (w * h)
@@ -44,7 +44,7 @@ def block(s):
     soft_ = np.zeros((h, w), bool)                       # 「漫」：口子上漫进来的一大片，画照画，人身上不切出边
     for q in s.get("漫", []): soft_ |= shape(q, b)
     for q in s.get("光柱", []):
-        a = quiet(np.array(Image.open(TOP / q["图"]).convert("RGBA"))); T = np.zeros_like(L); dx, dy = q["在"][0] - x, q["在"][1] - y; x0, y0, x1, y1 = max(dx, 0), max(dy, 0), min(dx + a.shape[1], w), min(dy + a.shape[0], h); T[y0:y1, x0:x1] = a[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
+        a = quiet(np.array(sun_beams.open_(TOP / q["图"]))); T = np.zeros_like(L); dx, dy = q["在"][0] - x, q["在"][1] - y; x0, y0, x1, y1 = max(dx, 0), max(dy, 0), min(dx + a.shape[1], w), min(dy + a.shape[0], h); T[y0:y1, x0:x1] = a[y0 - dy:y1 - dy, x0 - dx:x1 - dx]
         near = np.zeros((h, w), bool)
         for d, z in zip(D, s.get("灯", [])): near |= (d * z[2] < 46) & (z[2] < 80)      # 灯自己的那一圈；半径 80 以上的是口子上漏进来的天光
         m = (T[..., 3] > 0) & T[..., :3].any(-1); T[~m] = 0; T[m, 3] = 255; T[m & near, 3] = 160; L = np.maximum(L, T); sun = m & ~near & ~soft_; g[sun & (T[..., 0] >= 30)] = 128; g[sun & (T[..., 0] >= q.get("正中从", 80))] = 255
@@ -81,12 +81,9 @@ def house(s):
     for n, z in (("灯", lamp), ("晚灯", late)):
         for x, y, r, k in s.get(n, []): np.maximum(z, k * np.exp(-(np.hypot(X - x, (Y - y) * 1.1) / r) ** 2), out=z)
     day = np.maximum(day, np.clip(box(sky_, 40, 40) * 2.6, 0, .7)); u = lambda a: (np.clip(a, 0, 1) * 255).round().astype(np.uint8); return np.concatenate([np.dstack([glass, u(halo), u(lamp)]), np.dstack([u(day), u(late), glass * 0])]), [s["在"][0] - PAD, s["在"][1] - PAD, W, H]
-def sky():
-    sys.path.insert(0, str(TOP / "云/tools/sand_town/背景")); from 逆光 import B, fbm, noise, UPY
-    l = B("天"); h, w = l.h + UPY, l.w; a = (fbm(w, h, 90, 14, 3) - .5) * 26; q = np.zeros((h, w)); m = B("光晕"); n = (noise(m.w, m.h, 34, 16, 2) - .5) * 12; q[UPY:UPY + m.h, :m.w] = n[:h - UPY]; f = lambda v: np.clip(v * 4 + 128, 0, 255).round().astype(np.uint8); return np.pad(np.dstack([f(a), f(q), f(a) * 0]), ((8, 0), (0, 35), (0, 0)), "reflect")      # 从第 -20 行开始；往东接长的那一条照着镜像补
 if __name__ == "__main__":
     save = lambda n, a: Image.fromarray(a).save(OUT / n)
-    sheets = {}; used = {"sky.png", "dust.png", "motes.png"}; keep = lambda n, a: (save(n, a), used.add(n))
+    sheets = {}; used = {"dust.png", "motes.png"}; keep = lambda n, a: (save(n, a), used.add(n))
     for p in sorted((R / "data/sun").glob("*.json")):
         j = json.loads(p.read_text()); m = p.stem
         if m == "taowa":
@@ -102,6 +99,6 @@ if __name__ == "__main__":
             for k, qs in s.get("开关", {}).items():      # 开了才亮的光，一个开关一张
                 q = qs[0]; a = quiet(np.array(Image.open(TOP / q["图"]).convert("RGBA"))); on = (a[..., 3] > 0) & a[..., :3].any(-1); a[~on] = 0; a[on, 3] = 255; keep(f"{m}_{n}_光_{k}.png", a); sheets[f"{m}_{n}_{k}"] = [*q["在"], a.shape[1], a.shape[0]]; print("  开关", k, sheets[f"{m}_{n}_{k}"])
         for n, s in j.get("屋", {}).items(): a, at = house(s); f = f"{m}_屋_{n.replace('/', '_')}"; keep(f + ".png", a); sheets[f] = at; print(m, "屋", n, at)
-    (OUT / "sheets.json").write_text(json.dumps(sheets, ensure_ascii=False)); save("sky.png", sky()); shutil.copy(R / "art/sand_look/out/dust.png", OUT / "dust.png"); shutil.copy(R / "art/sand_look/shed/motes.png", OUT / "motes.png")
+    (OUT / "sheets.json").write_text(json.dumps(sheets, ensure_ascii=False)); shutil.copy(R / "art/sand_look/out/dust.png", OUT / "dust.png"); shutil.copy(R / "art/sand_look/shed/motes.png", OUT / "motes.png")
     old = [p.name for p in OUT.glob("*.png") if p.name not in used]
     if old: print("用不着了、可以删的：", " ".join(old))

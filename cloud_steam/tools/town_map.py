@@ -3,7 +3,7 @@
   python3 tools/town_map.py → docs/陶瓦镇_整张.png；python3 tools/town_map.py 暗渠 → docs/暗渠_整张.png，上半加了游戏里那层暗；
   python3 tools/town_map.py 集市 [morning/noon/afternoon/evening] → docs/集市_整张.png，不写就是下午。
 背景和跨块的图（data/maps/sand_jing.json）也叠上：背景是镜头在下街时的样子，慢的几层摆在它们正对着的地方；最前面的剪影不画。
-加 --newlook 换成大太阳逆光的新背景。暗渠那间也能看一屏：y 写 -1960 往下的数，再加 --拍 N 看水闸开到第 N 拍。屏 那种再加 --进屋 = 前墙都去掉的样子。
+加 --newlook 换成大太阳逆光的新背景，再加 --傍晚 只把天换成傍晚。暗渠那间也能看一屏：y 写 -1960 往下的数，再加 --拍 N 看水闸开到第 N 拍。屏 那种再加 --进屋 = 前墙都去掉的样子。
 只看一屏（和游戏里镜头停在那儿一样，背景、后二后一、最前都按速度摆）：python3 tools/town_map.py 屏 x y [文件]，x y = 镜头左上角，「槐树下」的坐标。
 全照 data/maps/sand.json、各块的 walk.json 和 data/world.json 的人画，前后次序和 scripts/town.gd 一样；最前面那层草（front）不画。"""
 import json, os, random, sys
@@ -75,6 +75,8 @@ def backdrop(im):
     """8 层背景。整张图：一屏一屏接不起来（每层速度不一样），就每层都从镜头最左边那一屏开始往右铺，只看大概"""
     f = J["far_new" if NEW else "far"]
     for l in f["layers"]:
+        if l.get("sky"): sky(im, l["name"]); continue
+        if "until" in l and SHOT and not DEEP and CAM[0] >= l["until"]: continue
         if not SHOT and l["at"][0] > 0: continue          # 往东接长的几张，整图里本来就是一张接一张铺满的
         t = Image.open(ROOT / l["pic"][6:]).convert("RGBA")
         if faded(l) < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * faded(l))))
@@ -88,6 +90,56 @@ def backdrop(im):
         else:
             if l["name"] in ("天色", "天"): t = t.resize((W, t.height), Image.NEAREST); im.paste(t.getpixel((0, t.height - 1)), (0, 0, W, H)); im.paste(t.getpixel((0, 0)), (0, 0, W, max(0, CAM[1] - Y0 + y)))
             for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 or l.get("loop") else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + y, l.get("add"))
+
+
+EVENING = "--傍晚" in sys.argv                                                  # 只有天换成傍晚的，别的层不乘颜色
+
+
+def sky_at():
+    """镜头照天的规矩算在哪：(x, y, 哪种走法)，和 area.gd 的 _sync_backdrop 一样"""
+    a, b, c, d = J["far_new"]["reach"]; x, y = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else CAM
+    return min(max(x, a), b), min(max(y, c), d), "暗渠地上" if DEEP else "地上"
+
+
+def sky(im, name):
+    """天的一层，和 scripts/sky.gd、sky.gdshader 一样算"""
+    import math
+    import numpy as np
+    S = json.loads((ROOT / "data/sky.json").read_text()); q = S["图"][name]; x, y, how = sky_at(); W_ = S["走法"][how]
+    r0 = lambda v: math.copysign(math.floor(abs(v) + .5), v)                   # 和 GDScript 的 roundf 一样
+    at = lambda line: float(np.interp(x, [p[0] for p in line], [p[1] for p in line]))
+    if DEEP and "只在" in q or x < q.get("从", -1e9) or not DEEP and x >= q.get("地上到", 1e9): return
+    down, gone = 0, 0
+    if "下移" in q: down = q["下移"] * EVENING
+    elif name == "沙墙":
+        if x <= W_["沙高"][0][0] or not DEEP and x >= W_["沙高"][-1][0]: return
+        down = at(W_["沙高"])
+    elif name == "近沙":
+        if not W_["近沙高"][0][0] < x < W_["近沙高"][-1][0]: return
+        down = at(W_["近沙高"])
+    elif name == "尘河":
+        gone = at(W_["散"])
+        if gone >= 1: return
+    put_ = lambda q, d=0: (-r0((x - q["起"]) * q["速"][0]), r0(d) - q["上"] - r0((y - 181) * q["速"][1]))
+    px, py = put_(q, down); load = lambda p: np.array(Image.open(ROOT / p[6:]).convert("RGBA"))
+    a = load(q["晚" if EVENING else "图"]).astype(int)
+    if q.get("翻"): a = a[:, ::-1].copy()
+    if gone > 0: a[load(q["另"]["order"])[..., 0] <= gone * 225] = 0
+    if name == "沙墙":
+        def on(t, u, v, k, sign):
+            if np.max(k) <= 0: return
+            u, v = int(u), int(v); h, w = t.shape[:2]; y0, y1, x0, x1 = max(v, 0), min(v + h, a.shape[0]), max(u, 0), min(u + w, a.shape[1])
+            if y1 > y0 and x1 > x0: g = t[y0 - v:y1 - v, x0 - u:x1 - u]; c = a[y0:y1, x0:x1, :3]; c += np.round(g[..., :3] * (g[..., 3:] > 0) * k * sign).astype(int); np.clip(c, 0, 255, out=c)
+        seg = next(s for s in W_["段"] if x < s["到"]); v = S["图"]["天"]["速"]; dx, dy = seg["日"][0] - r0((x - seg["起"]) * v[0]), seg["日"][1] + S["傍晚下移"] * EVENING - r0((y - 181) * v[1])
+        g = S["图"]["高台"]; gx, gy = put_(g); on(load(q["另"]["shade"]), gx - S["沙影"]["左多"] - px, gy - py, at(W_["影子"]) * (S["沙影"]["傍晚乘"] if EVENING else 1) if "影子" in W_ else 0, -1)
+        low = dy - py - q["上"] - S["沙顶"][int(min(max(dx - px, 0), len(S["沙顶"]) - 1))]; lit = np.array(S["光_傍晚乘"]) if EVENING else 1
+        for i, e in enumerate(S["沙光"]):
+            big = i == 2; k = (at(W_["大光"]) if "大光" in W_ else 0) if big else 0 if low <= -30 else float(np.interp(low, *zip(*S["沙光按深"][e["图"]])))
+            cx, cy = (at(W_["光三位"]), 84 - r0((y - 181) * .06)) if big and k else (dx, dy); on(load(q["另"][f"glow{i + 1}"]), r0(cx - e["宽"] / 2) - px, r0(cy - e["高"] / 2) - py, k * lit, 1) if k > 0 else None
+    t = Image.fromarray(a.astype(np.uint8))
+    if SHOT: put(im, t, CAM[0] - X0 + px, CAM[1] - Y0 + py); return
+    if name == "天": im.paste(tuple(a[-1, 0]), (0, 0, W, H)); im.paste(tuple(a[0, 0]), (0, 0, W, max(0, int(CAM[1] - Y0 + py))))
+    for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + py)
 
 
 def faded(l):
@@ -130,6 +182,10 @@ def wides(im, slots, open_):
             x = w["at"][0] + d - int(d * s // 1)
         else: x = w["at"][0]
         t = Image.open(ROOT / w["pic"][6:]).convert("RGBA")
+        if "sunny" in w and SHOT:
+            import numpy as np
+            L = json.loads((ROOT / "data/sky.json").read_text())["走法"]["地上"]["影浓"]; k = float(np.interp(CAM[0], *zip(*L)))
+            if k < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * k)))
         if "cells" in w: k = w["sway"][w["start"] % len(w["sway"])] * w["size"][0]; t = t.crop((k, 0, k + w["size"][0], w["size"][1]))      # 会晃的前景：第一拍那格
         put(im, t, round(x) - X0, w["at"][1] - Y0, w.get("add"))
 
@@ -138,7 +194,7 @@ def whole(open_):
     im = Image.open(HOME / "sky.png").convert("RGBA").resize((W, H), Image.NEAREST)
     if J:
         backdrop(im)
-        k = min(1, max(0, ((J["far_new" if NEW else "far"]["reach"][1]) + 320 - CAM[0]) / 320)) if SHOT and not DEEP else 1      # 再往东镇上的背景淡掉，换回远景那两张（scripts/backdrop.gd 的 sync、area.gd 的 _sync_backdrop）
+        k = min(1, max(0, ((J["far_new" if NEW else "far"]["reach"][1]) + 320 - CAM[0]) / 320)) if SHOT and not DEEP and not J["far_new" if NEW else "far"].get("to_end") else 1      # 再往东镇上的背景淡掉，换回远景那两张（scripts/backdrop.gd 的 sync、area.gd 的 _sync_backdrop）
         if k < 1:
             old = Image.new("RGBA", (480, 270))
             for n, sx, sy in (("sky", 0, 0), ("plain", .12, 1)):

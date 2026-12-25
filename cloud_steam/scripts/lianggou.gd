@@ -465,16 +465,16 @@ var _hop := 0.0
 var _off := -1.0                     # 到头了，正往外跳，跳到第几成
 var _from := Vector2.ZERO
 var _tip := -1.0                     # 倒菜倒到第几秒
-var _bk := {}                        # full / tilt / back / rim / spill
+var _bk := {}                        # full / tilt / back / rim / spill / weight 秤砣
 var _rope: Node2D
 
 func _build_basket() -> void:
 	var b: Dictionary = spec.basket
 	var wide := Rect2(area.v(b.at), Vector2(80, 104 + float(b.long)))
-	for k in ["full", "tilt", "back", "rim", "spill"]:
+	for k in ["full", "tilt", "back", "rim", "spill", "weight"]:
 		var q: Dictionary = b[k].duplicate()
 		if not q.has("at"): q["at"] = b.at
-		_bk[k] = _pic(q, area.chen_z + (-1 if k == "back" else -3 if k == "spill" else 1), root, {"zone": wide, "size": wide.size})
+		_bk[k] = _pic(q, area.chen_z + (-1 if k == "back" else -3 if k in ["spill", "weight"] else 1), root, {"zone": wide, "size": wide.size})
 	_rope = _drawn("筐绳", area.chen_z - 2, root, _draw_rope)
 	_veil = _drawn("洞外的黑", int(_z["最前"]) + 1, root, _draw_veil)
 	_facade = _pic(spec.facade, _z_at(spec.facade.z))
@@ -593,6 +593,8 @@ func _show_basket() -> void:
 	_put(_bk.tilt, see and _tip >= 0.25 and _tip < 0.65)
 	for k in ["back", "rim"]: _put(_bk[k], see and (free or _tip >= 0.65))
 	_put(_bk.spill, see and (free or _tip >= 0.35))
+	_put(_bk.weight, see)
+	_bk.weight.node.position = Vector2(float(b.pulley[1][0]) - floorf(float(b.weight.size[0]) / 2.0), _stone())
 	if _tip >= 0.0:
 		_bk.full.node.position.y += int(_tip * 30.0) % 2          # 咯噔一下
 		var w := maxf(_tip - 0.65, 0.0)
@@ -604,12 +606,16 @@ func _show_basket() -> void:
 	_rope.visible = _view().intersects(Rect2(2640, 2150, 60, 1210))
 	if _rope.visible: _rope.queue_redraw()
 
+## 秤砣的上沿在哪：筐下去它上来
+func _stone() -> float:
+	return roundf(lerpf(spec.basket.stone[0], spec.basket.stone[1], down / float(spec.basket.long)))
+
 func _draw_rope() -> void:
 	var b: Dictionary = spec.basket
 	var c := Color(str(b.rope))
 	var p: Array = b.pulley
 	_rope.draw_rect(Rect2(p[0][0], p[0][1], 1, float(b.at[1]) + roundf(down) - float(p[0][1])), c)
-	_rope.draw_rect(Rect2(p[1][0], p[1][1], 1, roundf(lerpf(b.stone[0], b.stone[1], down / float(b.long))) - float(p[1][1])), c)      # 秤砣那头：筐下去它上来
+	_rope.draw_rect(Rect2(p[1][0], p[1][1], 1, _stone() - float(p[1][1])), c)
 
 # ---------------------------------------------------------------- 每帧
 func _view() -> Rect2:

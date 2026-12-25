@@ -1,14 +1,17 @@
 extends Node2D
 ## 砂岩星球的背景：几层慢慢跟着镜头走的图，和贴在上面会动的东西（牛车、窑烟、风筝、远鸟）。
-## 有两套，都在 data/maps/sand_jing.json 里，tools/jing_make.py 出的：far = 晌午的 8 层（默认），far_new = 大太阳逆光的 7 层（--newlook）。
+## 有两套，都在 data/maps/sand_jing.json 里，tools/jing_make.py 出的：far = 晌午的 8 层（默认），far_new = 大太阳逆光的（--newlook）。
+## far_new 里写了 sky 的几层是天，怎么走、怎么换傍晚归 sky.gd；night 由 air.gd 给。
 ## 规则照 云/art/sand_town/背景/接入说明.md 和 背景/逆光/接入说明.md：
 ##   屏幕 x = 层.x - round((cx - x0) * 横速)，y = 层.y - round((cy - y0) * 竖速)，cx cy = 镜头左上角，home 那块的坐标。
 ## far 的云自己飘是 air_sky.gdshader 做的，这里不加；far_new 的光画死在图里（写了 own_light），air.gd 不碰它。
+## 层写 until：镜头往东走过这儿就不画了（赶集路尽头的小集市，那时近处起的沙正盖着它）。写 to_end 的那套一直画到世界东头。
 ## 层写 fade_x [从, 到]：镜头往东走过这一段时淡掉（远处的小集市，走近了就换成真的那座）。件写 fades = 跟着它那一层一起淡。
 ## 一套只够画到 reach 那么宽。再往东（赶集路、集市）和地底下，用 home 那块原来的 sky、plain：走过去时慢慢换，两边都不会露空。
 ## 图由 stream.gd 在后台读：镜头离得到它还有一屏半就开始读，走远了整套放掉。节点一直都在，只换图。
 
 const FADE := 320.0                 # 出了 reach，镜头再走多少像素换完
+const SKY := preload("res://scripts/sky.gd")
 const END := 40.0                   # 牛车走到路的两头，多少像素里淡掉
 
 var area: Node2D
@@ -16,7 +19,10 @@ var spec: Dictionary
 var pics: Array[Sprite2D] = []
 var a := 1.0                        # 现在露几成
 var things: Array[Dictionary] = []  # {node, spec, kind, road}
-var uses := {}                      # 图的路径 → [用它的 Sprite2D]
+var uses := {}                      # 图的路径 → [用它的：Sprite2D，或者 [天的哪层, 着色器里叫什么]]
+var have := {}                      # 已经到手的图
+var sky: RefCounted = null           # sky.gd，新背景才有
+var night := 0.0                    # 几成傍晚，只有天自己换图；别的层乘颜色归 sun.gd
 var boxes: Array[Rect2] = []        # 镜头框碰到哪一片就看得见这套背景（世界坐标）：镇上这一片，加上别处也露这套背景的房间（area.gd 加的）
 var _t := 0.0
 
@@ -42,6 +48,10 @@ func build(at: Node2D, spec_: Dictionary, z: int) -> int:
 			s.material = m
 			s.set_meta("own_light", true)
 		uses.get_or_add(str(l.pic), []).append(s)
+		if l.get("sky", false):
+			if sky == null: sky = SKY.new()
+			sky.add(str(l.name), s)
+			for k in l.more: uses.get_or_add(str(l.more[k]), []).append([str(l.name), k])
 		add_child(s)
 		pics.append(s)
 		area.layers.append(s)
@@ -68,7 +78,10 @@ func near(view: Rect2) -> Rect2:
 
 # ---------------------------------------------------------------- 图来了、图走了（stream.gd 叫）
 func put(path: String, tex: Texture2D) -> void:
-	for s in uses[path]: s.texture = tex
+	have[path] = tex != null
+	for s in uses[path]:
+		if s is Array: sky.dress(s[0], s[1], tex)
+		else: s.texture = tex
 
 # ---------------------------------------------------------------- 会动的
 func _process(dt: float) -> void:
@@ -97,15 +110,15 @@ func place(c: Dictionary, t: float) -> void:
 		var w: Array = q.get("sway", [0, 0, 1])
 		n.position = Vector2(q.at[0] + roundf(w[0] * sin(TAU * t / w[2])), q.at[1] + roundf(w[1] * sin(TAU * t / w[2] * 2.0)))
 
-## 第 i 层左右盖不盖得满 [从, 到]（世界坐标）。往东接长的那张（名字后面加 _东）和原来的合起来算。自测用
+## 第 i 层左右盖不盖得满 [从, 到]（世界坐标）。往东接长的那几张（名字后面加 _东、_集）和原来的合起来算。自测用
 func spans(i: int, from: float, to: float) -> bool:
 	var base := str(spec.layers[i].name).get_slice("_", 0)
 	var x := from
 	for lap in pics.size():
 		for j in pics.size():
 			var n := str(spec.layers[j].name)
-			if j != i and n != base and n != base + "_东": continue
-			if pics[j].position.x <= x: x = maxf(x, pics[j].position.x + pics[j].region_rect.size.x)
+			if j != i and not n in [base, base + "_东", base + "_集"]: continue
+			if pics[j].visible and pics[j].position.x <= x: x = maxf(x, pics[j].position.x + pics[j].region_rect.size.x)
 	return x >= to
 
 static func _road_y(road: Array, x: float) -> float:
@@ -113,15 +126,18 @@ static func _road_y(road: Array, x: float) -> float:
 	return road[-1][1]
 
 # ---------------------------------------------------------------- 跟着镜头
-## 镜头挪了。rel = 镜头左上角，home 那块的坐标；here = 这间房露几成（0 = 没有这套背景）
-func sync(cam: Vector2, rel: Vector2, here: float) -> void:
-	a = clampf((spec.reach[1] + FADE - rel.x) / FADE, 0.0, 1.0) * here
+## 镜头挪了。rel = 镜头左上角，home 那块的坐标；here = 这间房露几成（0 = 没有这套背景）；deep = 在暗渠那间，rel 是它自己的坐标
+func sync(cam: Vector2, rel: Vector2, here: float, deep := false) -> void:
+	a = here if spec.get("to_end", false) else clampf((spec.reach[1] + FADE - rel.x) / FADE, 0.0, 1.0) * here
 	visible = a > 0.0
 	if not visible: return
 	modulate.a = a
 	var at: Vector2 = rel.clamp(Vector2(spec.reach[0], spec.reach[2]), Vector2(spec.reach[1], spec.reach[3])) - area.v(spec.zero)
+	if sky: sky.sync(cam, at + area.v(spec.zero), deep, night)
 	for i in pics.size():
 		var l: Dictionary = spec.layers[i]
+		if l.get("sky", false): continue
+		if l.has("until"): pics[i].visible = at.x + spec.zero[0] < l.until
 		var p: Vector2 = area.v(l.at) - (at * area.v(l.speed)).round()
 		if l.get("loop", false): p.x = -fposmod(-p.x, l.size[0])
 		pics[i].position = cam + p

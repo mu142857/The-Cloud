@@ -1495,12 +1495,12 @@
     "pic": "res://art/newlook/lianggou/近岸_沟底.png",
     "size": [
      1426,
-     210
+     225
     ],
     "cells": 1,
     "at": [
      1000,
-     2263
+     2248
     ],
     "z": [
      "main",
@@ -2397,6 +2397,14 @@
     "size": [
      80,
      104
+    ],
+    "cells": 1
+   },
+   "weight": {
+    "pic": "res://art/newlook/lianggou/秤砣.png",
+    "size": [
+     18,
+     30
     ],
     "cells": 1
    },

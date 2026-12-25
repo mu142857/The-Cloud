@@ -94,6 +94,7 @@ static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
 ## 只在镜头高低合适的时候才有的（街上最前面的剪影，换一条街就淡掉）：露几成。只看镜头在哪，不看时间，停在中间就停在半透明
 func _wide_due(w: Dictionary, cam: Vector2) -> float:
 	if w.spec.get("add", false) and not w.spec.has("keep") and _by_sun(w): return 0.0          # 光柱归会动的太阳光画，不叠两层。keep = 水面的波光，太阳光那边不画，一直在
+	if w.spec.has("sunny"): return area.SKY.shadow(cam.x - area.book.home_at.x, false)      # 地上的长影子：赶集路漫天沙的时候淡掉
 	if not w.spec.has("fade_y"): return 1.0
 	var y: float = cam.y - area.book.home_at.y
 	var f: Array = w.spec.fade_y          # [淡入从, 淡入到, 淡出从, 淡出到]
@@ -130,7 +131,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 			continue
 		if w.ratio.x != 1.0: w.node.position = at
 		if w.spec.has("cells"): w.node.frame = _cell(w)
-		if w.spec.has("fade_y") or w.spec.get("add", false):
+		if w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.get("add", false):
 			w.node.modulate.a = w.a * w.cover
 			w.node.visible = w.node.modulate.a > 0.0
 
@@ -310,7 +311,7 @@ func _drop_back() -> void:
 	_waiting = _waiting.filter(func(j): return j.kind != "back")
 	for path in _flying: _flying[path] = _flying[path].filter(func(j): return j.kind != "back")
 	for path in back.uses:
-		if not back.uses[path][0].texture: continue
+		if not back.have.get(path, false): continue
 		back.put(path, null)
 		release(path)
 

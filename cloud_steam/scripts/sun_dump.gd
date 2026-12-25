@@ -64,7 +64,7 @@ func _mat(n: CanvasItem) -> Dictionary:
 			var v: Variant = m.get_shader_parameter(u.name)
 			if v == null: v = RenderingServer.shader_get_parameter_default(m.shader.get_rid(), u.name)          # 没推过的用着色器里写的默认值
 			if v != null and not (v is Array and v.is_empty()): un[u.name] = _a(v)
-		return {"shader": m.shader.resource_path if m.shader.resource_path != "" else "res://scripts/sun_sky.gdshader", "add": m.shader.code.contains("blend_add"), "pre": m.shader.code.contains("blend_premul_alpha"), "un": un}
+		return {"shader": m.shader.resource_path, "add": m.shader.code.contains("blend_add"), "pre": m.shader.code.contains("blend_premul_alpha"), "un": un}
 	return {"shader": "", "add": n.material is CanvasItemMaterial, "un": {}}
 
 func _items(sun: Node) -> Array:

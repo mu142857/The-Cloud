@@ -1,5 +1,5 @@
 extends Node2D
-## 太阳光：人身上朝太阳的亮边、进影子变暗、进光柱变亮，脚下跟着太阳转的影子，光柱和里面的灰，贴地的沙尘，两段的天。
+## 太阳光：人身上朝太阳的亮边、进影子变暗、进光柱变亮，脚下跟着太阳转的影子，光柱和里面的灰，贴地的沙尘。天自己归 sky.gd，这里只问它太阳在哪。
 ## 哪张地图都能挂。不认识 main / area / player，要什么都由挂它的人给。怎么接、数据怎么填看 docs/太阳光.md。
 ##   var sun := SUN.new();  add_child(sun)
 ##   sun.open("taowa", func(): return 镜头左上角的世界坐标, {"影": z, "后尘": z, "光柱": z, "前尘": z})
@@ -20,7 +20,7 @@ const DIP := preload("res://scripts/sun_dip.gdshader")
 const PUDDLE := preload("res://scripts/sun_puddle.gdshader")
 const BEAM := preload("res://scripts/sun_beam.gdshader")
 const DUST := preload("res://scripts/sun_dust.gdshader")
-const SKY := preload("res://scripts/sun_sky.gdshader")
+const SKY := preload("res://scripts/sky.gd")
 const WINDOW := preload("res://scripts/sun_window.gdshader")
 const ROOM := preload("res://scripts/sun_room.gdshader")
 const SCREEN := Vector2(480, 270)
@@ -46,6 +46,7 @@ var book := {}                       # data/sun/<地图>.json
 var home := Vector2.ZERO: set = _set_home
 var eye := Callable()                # () -> 镜头左上角的世界坐标
 var now := {}                        # 这会儿的颜色和数，名字和 sun.json「时段」里的一样
+var _haze := 1.0                     # 长影子剩几成：漫天沙的时候淡掉，换成脚下一小条
 var at := Vector2.ZERO               # 太阳这会儿在角色那一层的哪儿（槐树下坐标）
 var bodies: Array[Body] = []
 var stats := {"us": 0, "drawn": 0}
@@ -66,7 +67,6 @@ var _on := {}                        # 开着的块（钥匙）-> {tex, im, box,
 const DEEP := 48.0                   # 倒影最多往水里画多深
 var _switches := {}                  # 开关 -> 开了几成
 var _dust: Array[ColorRect] = []
-var _skies := {}
 var _backs: Array = []               # [背景的图, 乘哪个颜色]
 var _from := "noon"
 var _to := "noon"
@@ -219,25 +219,9 @@ func _tones(m: ShaderMaterial, k: Dictionary, names: Dictionary) -> void:
 		m.set_shader_parameter(names[n], Vector4(k[n][0], k[n][1], k[n][2], k[n][3]))
 		m.set_shader_parameter(names[n] + "_tint", Vector2(k[n][4], k[n][5]))
 
-## 背景的「天」和「光晕」用的材质。光晕是加法的。left_top = 这张图的左上角在哪儿（镜头在原点时）
-func sky(layer: String, left_top: Vector2) -> ShaderMaterial:
-	var key := "%s|%s" % [layer, left_top]
-	if not _skies.has(key):
-		var s := SKY
-		if layer == "光晕":
-			s = Shader.new()
-			s.code = SKY.code.replace("render_mode unshaded;", "render_mode unshaded, blend_add;")
-		_skies[key] = _new(s)
-		_push_to(_skies[key], {"grain": load(PICS + "sky.png"), "halo": layer == "光晕", "at": left_top, "big": float(spec["太阳大"])})
-		_push()
-	return _skies[key]
-
-## 背景的一层图：天和光晕换成现算的，别的跟着时段乘颜色（只动 modulate 的 rgb）。speed = 横着走多快，小于 .3 算远的；
-## left_top = 图的左上角（镜头在原点时）。往东接长的那几张（名字后面带 _东）跟着原来那层
-func back(s: Sprite2D, layer: String, speed: float, left_top: Vector2) -> void:
-	layer = layer.trim_suffix("_东")
-	if layer in ["天", "光晕"]: s.material = sky(layer, left_top)
-	elif layer != "云丝": _backs.append([s, "远" if speed < 0.3 else "景"])
+## 背景的一层图跟着时段乘颜色（只动 modulate 的 rgb）。speed = 横着走多快，小于 .3 算远的。天的几层不走这里，它们自己有傍晚那张图
+func back(s: Sprite2D, speed: float) -> void:
+	_backs.append([s, "远" if speed < 0.3 else "景"])
 	_push()
 
 # ---------------------------------------------------------------- 哪块开着
@@ -487,9 +471,6 @@ func _push() -> void:
 	for r in _dust: _push_to(r.material, {"tint": _rgb(now["尘"]), "tint_lit": _rgb(now["亮尘"])})
 	_backs = _backs.filter(func(q): return is_instance_valid(q[0]))
 	for q in _backs: q[0].modulate = Color(now[q[1]][0], now[q[1]][1], now[q[1]][2], q[0].modulate.a)
-	var bands := PackedVector3Array()
-	for c in now["天"]: bands.append(_rgb(c))
-	for s in _skies.values(): _push_to(s, {"disc": _v(now["太阳"]), "bands": bands, "face": _rgb(now["日"][0]), "ring": _rgb(now["日"][1]), "near1": _rgb(now["晕"][0]), "near2": _rgb(now["晕"][1])})
 	if book.size(): _near()
 
 # ---------------------------------------------------------------- 每帧
@@ -505,7 +486,9 @@ func _process(dt: float) -> void:
 			_push()
 		else: _near()
 	var cam := _cam()
-	var s := sun_on_screen(cam)
+	var q := _sky_at(cam)
+	var s: Vector2 = SKY.light(q[0], q[1], float(now["夜"]))          # 漫天沙的时候照沙里那团大光
+	_haze = SKY.shadow(q[0].x, q[1])
 	at = cam + s
 	for m in _lit(): m.set_shader_parameter("sun", at)
 	_shadows(cam)
@@ -517,14 +500,20 @@ func _process(dt: float) -> void:
 		if _walls[w].visible: _push_to(_walls[w].material, {"wall_a": a, "clock": _clock})
 	stats.us = Time.get_ticks_usec() - t
 
-## 太阳在屏幕上哪儿。它在很远的地方，镜头挪 50 像素它才动 1。和背景「天」那层同一个取整
+## 镜头照天的规矩算在哪：[左上角, 是不是暗渠那间]。背景画到头就不再挪了
+func _sky_at(cam: Vector2) -> Array:
+	var deep := false
+	for q in book.get("另起", []):                     # 暗渠在世界里摆在高处，天照它自己的左上角算，不然太阳会沉下去
+		if Rect2(q["框"][0], q["框"][1], q["框"][2], q["框"][3]).has_point(cam + SCREEN * 0.5):
+			cam += _v(q["挪"])
+			deep = true
+	if book.has("天到"): cam = cam.clamp(Vector2(book["天到"][0], book["天到"][2]), Vector2(book["天到"][1], book["天到"][3]))
+	return [cam, deep]
+
+## 画着的太阳在屏幕上哪儿
 func sun_on_screen(cam: Vector2) -> Vector2:
-	var c: Array = spec["太阳镜头"]
-	var v: Array = spec["太阳速"]
-	for q in book.get("另起", []):                     # 暗渠在世界里摆在高处，天照镇上那样高低算，不然太阳会沉下去
-		if Rect2(q["框"][0], q["框"][1], q["框"][2], q["框"][3]).has_point(cam + SCREEN * 0.5): cam += _v(q["挪"])
-	if book.has("天到"): cam = cam.clamp(Vector2(book["天到"][0], book["天到"][2]), Vector2(book["天到"][1], book["天到"][3]))      # 背景画到这儿就不再挪了
-	return _v(now["太阳"]) - Vector2(roundf((cam.x - c[0]) * v[0]), roundf((cam.y - c[1]) * v[1]))
+	var q := _sky_at(cam)
+	return SKY.sun(q[0], q[1], float(now["夜"]))
 
 func _shadows(cam: Vector2) -> void:
 	for p in _piles.values(): RenderingServer.canvas_item_clear(p.get_canvas_item())
@@ -570,7 +559,7 @@ func _shadows(cam: Vector2) -> void:
 		var l := p - home
 		var here := 1.0 if _bare_near.is_empty() else cover_at(l)
 		if here <= 0.0: continue
-		var long := 0.0 if b.stay else _long_at(l) * (1.0 - b.room)
+		var long := 0.0 if b.stay else _long_at(l) * (1.0 - b.room) * _haze
 		var fade := spr.modulate.a * spr.self_modulate.a
 		var dark := shade_at(l - Vector2(0, 22))
 		n += 1

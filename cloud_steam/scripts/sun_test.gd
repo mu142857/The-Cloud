@@ -51,7 +51,8 @@ var cook: Folk
 var crowd := Node2D.new()
 var things: Array[Sprite2D] = []
 var _cam_f := 0.0
-var _back: Array = []                # [精灵, 层的数据]
+var sky := preload("res://scripts/sky.gd").new()
+var _back: Array = []                # [精灵, 层的数据]，和游戏里同一份（data/maps/sand_jing.json），天的几层归 sky
 var _land: Array[Sprite2D] = []      # 真地面，还有面铺的屋身
 var _wall: Sprite2D                  # 面铺的前墙
 var _open := 0.0                     # 前墙淡了几成
@@ -61,7 +62,13 @@ var _tip := Label.new()
 var _was := {}
 
 func _ready() -> void:
-	for q in pics["西"]["层"]: _back.append([_pic(q["图"], Vector2.ZERO, 0, bool(q.get("叠亮", false))), q])
+	for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/maps/sand_jing.json")).far_new.layers:
+		var s := _pic("", Vector2.ZERO, 0)
+		s.texture = load(l.pic)
+		if l.get("sky", false):
+			sky.add(l.name, s)
+			for k in l.more: sky.dress(l.name, k, load(l.more[k]))
+		else: _back.append([s, l])
 	for q in pics["真"]["层"]: _land.append(_pic(q["图"], _v(q["在"]), {"cliff": 1, "lower": 2, "main": 8, "影": 9, "灯火": 9, "水": 10, "近岸": 22, "波光": 24}[q["层"]], q.get("叠亮", false)))
 	var mian := _v(pics["屋"]["mian"])
 	_land.append(_pic("屋_mian/屋身", mian, 3))
@@ -103,7 +110,7 @@ func _ready() -> void:
 	sun.wall(_wall, HOUSE)
 	var cb: Dictionary = cook.look.book
 	sun.wear(cook.look._spr, "人", {"cell": [cb.frame[0], cb.frame[1], cb.anchor[0], cb.anchor[1] + 1], "room": HOUSE})
-	for b in _back: sun.back(b[0], b[1]["名"], b[1]["速"][0], Vector2(b[1]["x"], b[1]["y"]))
+	for b in _back: sun.back(b[0], b[1].speed[0])
 	# ---- 到这里 ----
 
 	_tip.add_theme_font_override("font", FONT)
@@ -123,7 +130,7 @@ func _ready() -> void:
 
 func _pic(n: String, at: Vector2, z: int, add := false) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = load(PICS + n + ".png")
+	if n != "": s.texture = load(PICS + n + ".png")
 	s.centered = false
 	s.position = home + at
 	s.z_index = z
@@ -247,12 +254,15 @@ func _move_camera(dt := 1.0) -> void:
 	cam = Vector2(clampf(roundf(_cam_f), 640.0 if "渠" in str(AT[place].line) else -2060.0, 4960.0 if "渠" in str(AT[place].line) else 4750.0), minf(roundf(floor_at(walker.at.x)) - AT[place].foot, 510.0))
 	get_viewport().canvas_transform = Transform2D(0.0, -(home + cam))
 	_tip.position = home + cam + Vector2(8, 4)
-	var far := cam + (Vector2(-640, 1936) if "渠" in str(AT[place].line) else Vector2.ZERO)          # 暗渠摆在高处，远景从它自己的左上角算，街面低 24；画到头就停。和 area.gd、backdrop.gd 一样
-	far = far.clamp(Vector2(-2060, -290), Vector2(5000, 480))
+	var deep := "渠" in str(AT[place].line)
+	var far := cam + (Vector2(-640, 1936) if deep else Vector2.ZERO)          # 暗渠摆在高处，远景从它自己的左上角算，街面低 24；画到头就停。和 area.gd、backdrop.gd 一样
+	far = far.clamp(Vector2(-2060, -290), Vector2(10360, 480))
+	sky.sync(home + cam, far, deep, float(sun.now["夜"]))
 	for b in _back:
-		var v: Array = b[1]["速"]
-		b[0].position = home + cam + Vector2(b[1]["x"] - roundf((far.x + 2060) * v[0]), b[1]["y"] - roundf((far.y - 181) * v[1]))
-		if b[1].has("淡"): b[0].modulate.a = 1.0 - smoothstep(b[1]["淡"][0], b[1]["淡"][1], far.x)
+		var l: Dictionary = b[1]
+		b[0].position = home + cam + Vector2(l.at[0] - roundf((far.x + 2060) * l.speed[0]), l.at[1] - roundf((far.y - 181) * l.speed[1]))
+		if l.has("fade_x"): b[0].modulate.a = 1.0 - smoothstep(l.fade_x[0], l.fade_x[1], far.x)
+		if l.has("until"): b[0].visible = far.x < l.until
 	for s in _land: s.modulate = _c("景")
 	_wall.modulate = Color(_c("景"), _wall.modulate.a)
 	if Engine.get_physics_frames() % 10 == 0: _blocks()

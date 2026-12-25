@@ -25,6 +25,7 @@ const TOWN := preload("res://scripts/town.gd")
 const STREAM := preload("res://scripts/stream.gd")
 const UNDER := preload("res://scripts/under.gd")
 const BACKDROP := preload("res://scripts/backdrop.gd")
+const SKY := preload("res://scripts/sky.gd")
 const CROWD := preload("res://scripts/crowd.gd")
 const OPENS := preload("res://scripts/opens.gd")
 const TOUCH := preload("res://scripts/touch.gd")
@@ -114,7 +115,7 @@ func key(n: String) -> String:
 	if not n.contains("/"): n = str(book.home) + "/" + n
 	return str(book.welds.get(n, n))
 
-var backdrop: BACKDROP               # 陶瓦镇的背景（旧的 8 层，或者 --newlook 的 7 层），没有就是 null（别的星球、自测用的假地图）
+var backdrop: BACKDROP               # 陶瓦镇的背景（旧的 8 层，或者 --newlook 的那套），没有就是 null（别的星球、自测用的假地图）
 var _scenery := {}                   # data/maps/sand_jing.json
 var _plain := 0                      # layers 里前几张是 home 那块自己的远景，后面是 backdrop 的
 
@@ -176,7 +177,7 @@ func _sync_backdrop() -> void:
 	var mid := origin + Vector2(240, 135)
 	var room := room_at(mid)
 	var rel: Vector2 = origin - room.home + Vector2(laps * float(ring_at(mid.x).w), -float(room.get("drop", 0.0)))
-	if backdrop: backdrop.sync(origin, rel, rooms_at(mid).reduce(func(sum, q): return sum + q[0].back * q[1], 0.0))
+	if backdrop: backdrop.sync(origin, rel, rooms_at(mid).reduce(func(sum, q): return sum + q[0].back * q[1], 0.0), room.home != book.home_at)
 	for i in _plain:
 		layers[i].visible = backdrop == null or backdrop.a < 1.0
 		var size := layers[i].texture.get_size()

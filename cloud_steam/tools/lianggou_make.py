@@ -197,7 +197,7 @@ S = Image.fromarray(strings)
 hung = flat([*CAN, 80, 104], [(S, dib), ("筐/满筐.png", by["6c_满筐"]["左上"])])
 basket = dict(flag=lock["flag"], at=CAN, x=ride["top"][0], foot=ride["top"][1], long=ride["long"], sec=lock["opening"]["sec"], rope=ROPE, pulley=[[2650, 2159], [2686, 2154]], stone=[lock["closed"]["things"][1]["y"], lock["open"]["things"][2]["y"]],
               edge=J.N["码头东头"], speed=130, full=dict(pic=save(hung, OUT / "满筐.png"), size=[80, 104], cells=1), **{k: sheet([f"筐/{n}.png"], n) for k, n in (("tilt", "空筐_歪"), ("back", "空筐_后壁"), ("rim", "空筐_前沿"))},
-              spill=dict(sheet(["筐/倒出的菜.png"], "倒出的菜"), at=[2570, 2240]))
+              weight=sheet(["筐/秤砣.png"], "秤砣"), spill=dict(sheet(["筐/倒出的菜.png"], "倒出的菜"), at=[2570, 2240]))      # 秤砣：绳子接在图的上沿正中，上沿的高低就是 stone
 
 # ---------------------------------------------------------------- 写
 V = {v["name"]: v for v in D["views"]}

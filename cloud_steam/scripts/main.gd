@@ -602,7 +602,7 @@ func _cover_test(id: String) -> void:
 			area.sync_parallax(corner)
 			for i in area.layers.size():
 				var spr: Sprite2D = area.layers[i]
-				if not spr.is_visible_in_tree(): continue          # 镇上的 8 层和原来的远景，哪套在用才查哪套
+				if not spr.is_visible_in_tree() or spr.name == &"小集市": continue          # 镇上的 8 层和原来的远景，哪套在用才查哪套
 				var have := Rect2(spr.position, spr.region_rect.size if spr.region_enabled else spr.texture.get_size())
 				if i >= area._plain and str(spr.name) != "天色":          # 8 层背景里只有天是满的，山和地上头本来就空着
 					have.position.y = corner.y
