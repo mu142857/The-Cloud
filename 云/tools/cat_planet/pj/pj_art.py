@@ -112,7 +112,6 @@ def lobby():
     for x in segx[1:-1]: c.put(c.pts([(x, by + 6), (x, by + 7)]), YELD, -2)
     c.add(nest & (Y < by + 4) & (X > 122) & (X < 172), -1.)                                     # 坐塌的沿
     patch(c, 164, by + 11, 10, 8, PINK, 46, on=nest, tilt=1)
-    nplate = c.rect(128, by + 13, 138, by + 19); c.put(nplate, WHITE, np.where(Y == by + 13, 0., -1.)); c.put(c.pts([(131, by + 15), (131, by + 16), (131, by + 17), (134, by + 15), (135, by + 16), (134, by + 17), (135, by + 15)]), INK, 0)
     c.cast(nest, 0, 2, 2., on=c.mid == YELD.id)
     # 配重：一条装满猫砂的鱼形沙袋，挂在右柱外面，窝在底所以它在高处
     c.put(c.rect(212, 8, 212, 44), ROPE, -1)
@@ -121,13 +120,6 @@ def lobby():
     seam(c, [(212, 46), (213, 78)], on=fish, dk=-1., lip=0)
     c.put(c.pts([(209, 53), (210, 53)]), INK, 0); patch(c, 213, 62, 6, 6, BLUE, 48, on=fish)
     c.cast(fish, 3, 3, 1.5, on=wall)
-    # 柱子上的牌子：一个大的 = 六个小的
-    sg = c.rect(76, 96, 91, 124); c.put(sg, WHITE, np.where(Y == 96, 1., 0.) - 1. * spots(X, Y, 5, 5, 49, .5)); c.put(sg & ~shrink(sg, 1), RED, -1)
-    big = c.ell(79, 100, 88, 108) | c.poly([(79, 102), (80, 98), (83, 101)]) | c.poly([(88, 102), (87, 98), (84, 101)]); c.put(big, INK, 0)
-    c.put(c.rect(81, 110, 86, 110) | c.rect(81, 112, 86, 112), INK, 0)
-    for i in range(6): c.put(c.rect(79 + (i % 3) * 4, 115 + (i // 3) * 4, 80 + (i % 3) * 4, 116 + (i // 3) * 4), INK, 0)
-    c.cast(sg, 1, 2, 1.5, on=wall)
-
     # ---- 洗衣滑道：一根布筒从天花板穿到地板底下，中间一截透明，卡着一件工作服
     tx0, tx1 = 22, 45
     tube = c.rect(tx0, 8, tx1, G - 1)
@@ -148,8 +140,6 @@ def lobby():
     slv = c.poly([(29, 172), (38, 171), (40, 181), (43, 196), (41, 208), (35, 209), (33, 196), (30, 184)])    # 挂在口上的一只袖子
     c.put(slv, YELF, q(1.2 * relief(slv, 3)) - 1. * (Yi % 7 == 0)); c.put(slv & (Y > 204), CYD, 0); c.cast(slv, 2, 2, 1.5, on=tube | hatch)
     c.cast(tube, 4, 2, 1.5, on=wall | dado)
-    lbl = c.rect(49, 160, 60, 172); c.put(lbl, WHITE, -1. * spots(X, Y, 4, 4, 52, .5))                         # 「往下」的牌子
-    c.put(c.rect(54, 162, 55, 168) | c.pts([(52, 167), (53, 168), (57, 167), (56, 168), (54, 169), (55, 169), (54, 170)]), RED, 0)
     # 滑道旁的脏衣篮：满了，所以有人直接往口里塞
     bk = c.poly([(52, 196), (82, 196), (79, G - 1), (55, G - 1)])
     c.put(bk, ROPE, cylk(X, 52, 30) - 1. * ((Xi + Yi) % 3 == 0) - 1. * (Yi % 6 == 0))
@@ -171,19 +161,11 @@ def lobby():
         x = mx0 + 6 + i * 33; bx = c.rrect(x, 90, x + 27, 116, 2)
         c.put(bx, TECH, np.select([Y <= 91, Y >= 115], [2., -2.], 0.) - 1. * (X > x + 24) - 1. * spots(X, Y, 6, 5, 62 + i, .5))
         slot = c.rect(x + 4, 96, x + 23, 99); c.put(slot, DARK, 0); c.cast(~slot & bx, 0, 1, 1., on=slot)
-        c.put(c.rect(x + 9, 105, x + 18, 110), CREAMD, -1); scribble(c, x + 10, 106, 8, 2, INK, 70 + i)
         c.put(c.pts([(x + 23, 108)]), CYX if i != 2 else CYD, 0)
         c.cast(bx, 1, 2, 1., on=cab)
-    # 第二只的口上结了蛛网，第四只里有一张明信片
+    # 第二只的口上结了蛛网
     for a, b in (((338, 96), (346, 104)), ((346, 96), (339, 103)), ((342, 96), (342, 105)), ((338, 100), (346, 100))):
         c.put(c.line([a, b], 1), WHITE, -1)
-    pc = c.poly([(417, 92), (426, 93), (425, 100), (416, 99)]); c.put(pc, CREAM, 0); c.put(c.pts([(419, 95), (421, 96), (423, 95)]), RED, 0)
-    # 中间一条：发货通知的告示
-    band = c.rect(mx0 + 4, 122, mx1 - 4, 146); c.put(band, CREAMD, -1 - 1. * spots(X, Y, 9, 7, 80, .5))
-    cap = c.rrect(mx0 + 9, 126, mx0 + 21, 142, 5); c.put(cap, CYX, q(1.2 * relief(cap, 4)) + 1); c.put(c.pts([(mx0 + 13, 131), (mx0 + 17, 131), (mx0 + 12, 128), (mx0 + 18, 128)]), INK, 0)
-    ar = c.poly([(mx0 + 26, 138), (mx0 + 33, 127), (mx0 + 40, 138)]) | c.rect(mx0 + 31, 138, mx0 + 35, 143); c.put(ar, RED, 0)
-    scribble(c, mx0 + 46, 127, 52, 3, INK, 81, gap=3); scribble(c, mx0 + 46, 138, 70, 2, INK, 82, gap=3)
-    c.put(c.ell(mx1 - 24, 126, mx1 - 10, 140) & ~c.ell(mx1 - 22, 128, mx1 - 12, 138), RED, 0); c.put(c.rect(mx1 - 19, 132, mx1 - 15, 134), RED, 0)
     # 小信箱 9 只：全塞爆
     for i in range(9):
         x = mx0 + 5 + i * 14 + (i > 4); bx = c.rrect(x, 156, x + 11, 172, 1)
@@ -193,8 +175,7 @@ def lobby():
         for j in range(int(r.integers(2, 5))):                                                  # 塞不进去的通知
             px = x + int(r.integers(0, 6)); h = int(r.integers(5, 12)); t = int(r.integers(-2, 3))
             pp = c.poly([(px, 158 + j), (px + 6, 158 + j), (px + 6 + t, 158 + h + j), (px + t, 158 + h + j)])
-            c.put(pp, WHITE, -j * 1. + (0 if j else 1)); c.put(pp & (Yi == 160 + j + 1) & (Xi % 2 == 0), INK, 1)
-            if r.uniform() < .5: c.put(c.pts([(px + 4 + t, 156 + h + j)]), RED, 0)
+            c.put(pp, WHITE, -j * 1. + (0 if j else 1))
             c.cast(pp, 1, 1, 1., on=cab | bx)
     # 小个子够不着第二排？不，第二排就是给他们的；底下是一格格放不下的，直接捆成捆
     for i, (x, w, h) in enumerate(((mx0 + 6, 20, 11), (mx0 + 29, 16, 15), (mx0 + 50, 22, 9), (mx0 + 76, 18, 13), (mx0 + 100, 24, 10))):
@@ -202,18 +183,6 @@ def lobby():
         c.put(bd, WHITE, -1 - 1. * lines - 1. * (X > x + w - 3)); c.put(bd & (Xi == x + w // 2), ROPE, -1); c.put(bd & (Yi == 210 - h // 2), ROPE, -1)
     c.put(c.rect(mx0 + 3, 178, mx1 - 3, 180), WOODD, np.where(Y == 178, 1., -2.))
     c.put(c.rect(mx0 + 3, 211, mx1 - 3, 213), WOODD, np.where(Y == 211, 1., -2.))
-    # 地上的一堆：从箱子里滑出来的，一直淌到门卫脚边
-    hx = np.arange(W); hh = np.clip(11 - np.abs(hx - 372) / 9., 0, None) + np.clip(5 - np.abs(hx - 318) / 7., 0, None) + 1.5 * wave(hx, 7, 130)
-    heap2 = (Y >= G - np.rint(hh)[Xi]) & (Y < G) & (X > 282) & (X < 452)
-    lay_ = np.floor((Y + 1.6 * wave(X, 9, 131)) / 2)
-    c.put(heap2, WHITE, q((cellrand(lay_, np.floor(X / 7), 132) - .5) * 2.2 - 1.) - 1. * (Yi % 2 == 0))
-    c.put(heap2 & (cellrand(np.floor(X / 2), Y, 133) < .10) & (Yi % 2 == 1), INK, 1)
-    c.put(heap2 & (cellrand(X, Y, 134) < .012), RED, 0)
-    c.add(heap2 & ~np.roll(heap2, 1, 0), 1.)
-    for (x, y, t) in ((296, G - 7, 3), (340, G - 12, -3), (398, G - 13, 2), (431, G - 8, -2), (276, G - 4, 2)):   # 几张立着、斜着的
-        pp = c.poly([(x, y), (x + 7, y + t), (x + 7, y + t + 6), (x, y + 6)])
-        c.put(pp, WHITE, 1); c.put(pp & ((Yi - y) % 2 == 1) & (Xi % 2 == 0) & (X > x) & (X < x + 6), INK, 1); c.put(c.pts([(x + 5, y + t + 4)]), RED, 0)
-        c.cast(pp, 1, 1, 1.5, on=heap2 | dado)
     # 信箱墙上面：一排「已发货」的相框，每张盖着章；有一张被摘走了，墙上留着一块新的布色
     for i in range(5):
         x = 306 + i * 26; y = 46 + (i * 7) % 5

@@ -140,13 +140,10 @@ def hammock_layer():
     c.put(hA & c.rect(49, 186, 54, 193), CREAMD, -3); c.put(hA & c.rect(50, 187, 53, 191), LILAC, -2)
     bulb = hA & c.ell(63, 186, 69, 191); c.put(bulb, WARM, 0); c.glow(66, 189, (16, 10, 5), WARMRGB, (.10, .14, .22), clip=hA)
     qlt = hA & (Y > 205 + 2 * np.sin(X * .5)); c.put(qlt, PINKD, -1 - 1. * (((Xi // 4) + (Yi // 4)) % 2 == 0))
-    note = c.poly([(82, 180), (96, 179), (97, 196), (83, 197)]); c.put(note, WHITE, -1. * spots(X, Y, 4, 4, 351, .55)); scribble(c, 84, 182, 11, 4, INK, 352, gap=3, on=note)
-    c.put(c.rect(86, 178, 92, 180), TAPE, 0); c.put(c.pts([(93, 193), (94, 193), (94, 194)]), RED, 0); c.cast(note, 1, 2, 1., on=A_)
     for i, (x, h, m_) in enumerate(((30, 6, RED), (36, 5, CREAMD))):
         cn = c.rect(x, 168 - h, x + 4, 167); c.put(cn, m_, np.where(Xi == x, 1., np.where(Xi == x + 4, -2., 0.))); c.put(cn & (Yi == 168 - h), TECH, 2)
     pot = c.poly([(78, 158), (92, 158), (90, 167), (80, 167)]); c.put(pot, RED, np.where(X < 82, 0., -2.) + 1. * (Yi == 158))
     for i in range(9): c.put(c.line([(79 + i * 1.5, 158), (76 + i * 2.2, 146 - (i * 3) % 7)], 1), GREEN if i % 2 else GREEND, 1 - i % 3)
-    # 耳塞罐：住在吊床旁边的人家门口一罐耳塞
     f = lambda x: 62 + (x - 132) * .11 + 9 * 4 * ((x - 10) / 122.) * (1 - (x - 10) / 122.)
     c.put(c.line([(x, f(x)) for x in range(0, 121, 4)], 1), WOODD, -1)
     for (x, w, h, m_) in ((14, 26, 30, CREAM), (48, 9, 10, BLUE), (86, 22, 26, PINK)):
@@ -171,11 +168,6 @@ def hammock_layer():
         for dx in (0, 7):
             sl = c.rrect(x + dx, G - 4, x + dx + 5, G - 1, 2); c.put(sl, m_, np.where(Yi == G - 4, 1., -1.)); c.put(c.pts([(x + dx + 1, G - 2)]), CREAM, 0)
     c.put(c.rect(404, G - 2, 406, G - 1), CREAM, 0); c.put(c.rect(408, G - 2, 410, G - 1), CREAM, -1)
-    # 柱子上的牌子：吊床限一位（画着一个头）。牌子歪了
-    sg = c.poly([(170, 136), (185, 133), (187, 156), (172, 159)]); c.put(sg, WHITE, -1. * spots(X, Y, 5, 5, 360, .5)); c.put(sg & ~shrink(sg, 1), RED, -1)
-    hdm = c.ell(175, 141, 183, 148) | c.poly([(175, 143), (175, 138), (178, 141)]) | c.poly([(183, 142), (182, 137), (180, 140)]); c.put(hdm, INK, 0)
-    c.put(c.rect(176, 151, 177, 155) | c.pts([(175, 152)]), RED, 0); c.put(c.rect(180, 151, 183, 151) | c.rect(180, 153, 183, 153), INK, 0)
-
     # ---- 这层的板
     fl = shelf_board(c, -4, 452, G, 370, CREAM, th=6)
     c.cast(fl, 2, 5, 2., on=ropeish() | (c.mid == WOODD.id))
@@ -193,10 +185,6 @@ def hammock_layer():
     for yy, lv in ((G - 24, 0), (G - 12, -1)):
         c.put(c.line([(430 - 6, yy - 6), (452, yy), (482, yy + 5)], 1), ROPE, lv)
     for x in range(456, 482, 9): c.put(c.rect(x, G - 23 + int((x - 452) * .17), x, int(f2(x))), ROPE, -1)
-    bsg = c.rect(440, G - 44, 462, G - 34); c.put(bsg, WOOD, np.where(Yi == G - 44, 1., -1.)); c.put(c.poly([(462, G - 45), (468, G - 39), (462, G - 33)]), WOOD, -1)
-    for i, x in enumerate((444, 449, 454)):                                                                 # 鱼骨：天线林的记号
-        c.put(c.rect(x, G - 42, x, G - 36), CREAM, 0)
-    c.put(c.rect(442, G - 39, 458, G - 39), CREAM, 0)
     return c, dict(front=front, A=A, B=B, Cb=Cb)
 
 
@@ -215,7 +203,7 @@ def people(size):
     d.ellipse((276, G - 27, 288, G - 15), fill=PH)
     for sx in (-1, 1): d.polygon([(282 + sx * 5, G - 23), (282 + sx * 5, G - 31), (282 + sx * 1, G - 26)], fill=PH)
     d.line((287, G - 12, 296, G - 14), fill=PH, width=2)
-    person_small(d, 152, h=52, lean=2)        # 站在牌子前面抬头看的
+    person_small(d, 152, h=52, lean=2)        # 站在柱子边抬头看的
     return ph
 
 
