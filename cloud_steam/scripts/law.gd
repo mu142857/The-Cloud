@@ -237,23 +237,31 @@ func _slide(a: Node2D, which: String) -> Node2D:
 func _saucers() -> Array:
 	return (JSON.parse_string(FileAccess.get_file_as_string(DRONE.LIST)) as Dictionary).list.filter(func(q): return _now(q) and (not q.has("if") or main.flag(str(q["if"]))) and not main.flag(str(q.get("gone", ""))))
 
-## 换时段：该走的走，该来的来，一直在的接着飞
-func _shift_change(a: Node2D) -> void:
+## 换时段：该走的走，该来的来，一直在的接着飞。天自己往下走的时候，还看得见的、灯还压着她的先不走，来的也不在眼前冒出来。返回还有没有没换的
+func _shift_change(a: Node2D) -> bool:
 	var want: Array = _saucers()
 	var kept := []
+	var left := false
 	for d in drones:
 		if not is_instance_valid(d): continue
 		var i: int = want.find_custom(func(q): return q.id == d.rule.id)
-		if i < 0: d.queue_free()
+		if i < 0 and not _now(d.rule) and (main.day.on and d.press > 0.0 or main.day.sees(Rect2(d.at.x - 120.0, d.home.y + float(d.rule.lens_y) - 60.0, 240.0, 320.0))):
+			kept.append(d)
+			left = true
+		elif i < 0: d.queue_free()
 		else:
 			want.remove_at(i)
 			kept.append(d)
 	drones = kept
 	for q: Dictionary in want:
+		if q.has("lens_y") and main.day.sees(Rect2(a.book.home_at.x + float(q.start) - 120.0, a.book.home_at.y + float(q.lens_y) - 60.0, 240.0, 320.0), 160.0):
+			left = true
+			continue
 		var d: Node2D = DRONE.new()
 		a.add_child(d)
 		d.build(self, q)
 		drones.append(d)
+	return left
 
 ## 几只飞碟各有多重，取最重的推给 air（灯、长影子、布、人、声音都读它）
 func weigh() -> void:
@@ -275,7 +283,9 @@ func _no_men() -> bool:
 ## 大秤和水窖后门也在这儿建。自测不放（--nopatrol、--lawtest=…、--nodrone），路都是通的
 func _fly() -> void:
 	var a: Node2D = main.area
-	if a != null and drones.any(func(d): return is_instance_valid(d) and d.get_parent() == a): return _shift_change(a)
+	if a != null and drones.any(func(d): return is_instance_valid(d) and d.get_parent() == a):
+		_shift_change(a)
+		return
 	drones.clear()
 	slider = null
 	slider_wire = null
@@ -412,12 +422,34 @@ func reset() -> void:
 	for s in b.get("out", []):
 		var o: Vector2 = main.people.corner(s.area)
 		if o.x != INF: outs.append({"zone": str(s.get("zone", "")), "at": o + Vector2(s.at, s.y), "facing": int(s.get("facing", 1))})
-	for s in b.get("stalls", []):
+	stalls.assign(_stalls())
+	if is_instance_valid(scale): stalls.append(scale.stall())          # 卖水的
+
+## 这一段开着的摊子
+func _stalls() -> Array:
+	var out := []
+	for s in book().get("stalls", []):
 		var o: Vector2 = main.people.corner(s.area)
 		if o.x == INF or not _now(s): continue
-		stalls.append({"id": "%s/%s" % [s.area, s.id], "owner": str(s.owner), "at": o.x + s.at, "y": o.y + s.y, "stand": o.x + s.stand, "bag": o + main.area.v(s.bag)})
+		out.append({"id": "%s/%s" % [s.area, s.id], "owner": str(s.owner), "at": o.x + s.at, "y": o.y + s.y, "stand": o.x + s.stand, "bag": o + main.area.v(s.bag)})
+	return out
 
-	if is_instance_valid(scale): stalls.append(scale.stall())          # 卖水的
+## 天自己往下走的时候（day.gd）：摊子和飞碟出了镜头才换。返回还有没有没换的
+func turn_over() -> bool:
+	var left := is_instance_valid(scale) and _shift_change(main.area)          # 有大秤的那张图才有飞碟
+	var want := _stalls()
+	var has := func(all: Array, id: String) -> bool: return all.any(func(q): return q.id == id)
+	var table: Array = book().get("stalls", []).map(func(s): return "%s/%s" % [s.area, s.id])
+	var seen := func(s: Dictionary) -> bool: return main.day.sees(Rect2(s.at - 30.0, s.y - 60.0, 60.0, 64.0))
+	for s in stalls.duplicate():
+		if has.call(want, s.id) or not s.id in table: continue          # 卖水的不归这张表
+		if seen.call(s): left = true
+		else: stalls.erase(s)
+	for s in want:
+		if has.call(stalls, s.id): continue
+		if seen.call(s): left = true
+		else: stalls.append(s)
+	return left
 
 ## 警察上场：认自己的组
 func join(o: Node2D, spec: Dictionary) -> void:

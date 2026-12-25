@@ -48,7 +48,7 @@ class Lift:
         off = abs(rx) > R["edge"]; hard = vy > R["hard"]; s.on = True; s.load = 1.
         if off or hard: s.daze = R["daze"]; s.xv += R["shove"] * (1 if rx > 0 else -1); s.av += 60 * (1 if rx > 0 else -1); s.say("站不住")      # 跳歪了、砸狠了
         if hard and not s.crushed: s.crushed = 1; s.say("瓜砸烂")
-        s.rx = clamp(rx, -R["room"], R["room"]); s.bv += (vy - s.fast()) * R["land"]; s.xv += vx * R["push"]; s.say("砸进筐", clamp(vy / 420, .2, 1)); s.jolt(vy * .5)
+        s.rx = clamp(rx, -R["room"], R["room"]); s.bv += (vy - s.fast()) * R["land"]; s.xv += vx * R["push"]; s.say("砸进筐", clamp(vy / 420, .2, 1)); s.dry or s.say("绷紧", clamp(vy / 420, .2, .8)); s.jolt(vy * .5)
     def leave(s, jump, vx):
         """蹬出去：筐被往下、往后推一把，人一走筐又弹上来。"""
         s.on = False; s.load = 0.; s.bv += jump * R["kick"]; s.xv -= vx * R["push"]; s.say("蹬出去"); s.jolt(jump * .4)
@@ -109,11 +109,12 @@ class Lift:
         """没水：人站稳了，刹车给拽滑一下，筐坠几像素又咬住；人走了慢慢收回去。"""
         s.wait = s.warn = 0.; s.in_t = s.in_t + dt if s.on else 0.; to = R["slip"] if s.in_t > R["slip_wait"] else 0.; go = .5 if s.v > 0 else 0.; s.lever += clamp(go - s.lever, -dt / .1, dt / .1)
         if s.s == to: return
+        if s.s == 0 and s.v == 0: s.say("绷紧", .8)
         way = 1 if to > s.s else -1; s.v += clamp(way * (60. if way > 0 else 14.) - s.v, -240 * dt, 240 * dt); s.s += s.v * dt
         if (to - s.s) * way > 0: return
         s.s = to
         if way > 0:
-            s.say("到头一顿", .6); s.jolt(s.v * 1.2); s.xv += s.v * .2
+            s.say("咬住"); s.jolt(s.v * 1.2); s.xv += s.v * .2
             for (x, y), n in [((q["at"][0], q["at"][1] + 6), 3) for q in s.L["wheels"]] + [((s.L["drum"]["at"][0], s.L["drum"]["at"][1] + 14), 6)]:
                 for _ in range(n): s.grains.append([x + s.rng.uniform(-6, 6), y + s.rng.uniform(-3, 3), s.rng.uniform(-6, 6), s.rng.uniform(0, 14), s.rng.uniform(.5, 1.), s.rng.choice(H.DUST)])
         s.v = 0.

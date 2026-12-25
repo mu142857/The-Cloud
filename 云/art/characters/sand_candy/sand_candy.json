@@ -5,7 +5,7 @@
   68
  ],
  "sheet": "sand_candy.png",
- "count": 10,
+ "count": 28,
  "cols": 3,
  "anchor": [
   36,
@@ -65,6 +65,60 @@
    ],
    "loop": false,
    "note": "招牌动作：吸足一口气，扯开嗓子喊"
+  },
+  "look": {
+   "frames": [
+    26,
+    10,
+    11,
+    12,
+    27
+   ],
+   "loop": false,
+   "note": "头从右转到左，五个方向，看哪边脖子往哪边探，正对着缩回来。candy_cap.gd 按帽子在哪挑一格"
+  },
+  "look_back": {
+   "frames": [
+    26,
+    13,
+    14,
+    15,
+    16
+   ],
+   "loop": false,
+   "note": "头没动，眼珠子先瞟到右边，瞪大一圈"
+  },
+  "bar": {
+   "frames": [
+    17,
+    18,
+    19,
+    20,
+    20,
+    20
+   ],
+   "loop": false,
+   "note": "护着糖缸：尾巴一甩，两手接住横过来，嘴张着。杆子不在图里，另画（糖把子_横.png）"
+  },
+  "count": {
+   "frames": [
+    21,
+    24,
+    22,
+    22,
+    24,
+    23,
+    23,
+    24,
+    22,
+    23,
+    25,
+    25,
+    25,
+    25
+   ],
+   "loop": false,
+   "note": "探头看缸，一颗一颗点，点完愣住"
   }
  },
  "eyes": [
@@ -77,9 +131,45 @@
   null,
   null,
   null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
   null
  ],
  "look": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
   0,
   0,
   0,

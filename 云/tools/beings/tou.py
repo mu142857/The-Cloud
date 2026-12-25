@@ -1081,7 +1081,7 @@ LG = [_co(((7871, -2448), (7880, -2450), (7869, -2429), (7877, -2430), (7857, -2
       _co(((7850, -2434), (7867, -2437), (7860, -2429), (7867, -2429), (7860, -2443)), -8, grip=('张', '搭'), elbows=((23, 51), (43, 50)), hip=((-1, 9.4), (4, 9)), shut=1, sway=-4, dk=((1.6, -3.6), (2, -3.6))),
       dict(c=(23, 40), lean=4, hands=((21, 50), (30, 50)), elbows=((17.4, 46.6), (32.4, 45.6)), feet=((25, 63, 0), (32, 63, 0)), hip=((1, 9.4), (5.4, 9)), knee=((27.4, 52.6), (33.6, 52.4)), grip='搭', up=2, shut=2, brow=.6)]
 UP = dict(c=(32, 44), lean=0, hands=((20, 53), (42, 50)), elbows=((20, 46), (42.6, 45)), feet=((30, 63, 0), (37, 63, 0)), hip=((-2, 9.6), (3.4, 9.4)), knee=((31.4, 57.6), (38, 57.4)), grip='搭', shut=1)
-RF = {**PU[0], 'brow': -1.2, 'look': 0}; PT = {**RF, 'look': -4.4, 'shut': 3, 'mouth': 1, 'brow': 1, 'sway': -6, 'grip': ('指', '攥'), 'perk': .85, 'hands': ((15, 45), PU[0]['hands'][1]), 'elbows': ((24, 55.4), None)}
+RF = {**PU[0], 'brow': -1.2, 'look': 0}; PT = {**RF, 'look': -4.4, 'shut': 3, 'mouth': 1, 'brow': 1, 'sway': -6, 'grip': ('指', '攥'), 'perk': .85, 'hands': ((13, 45), PU[0]['hands'][1]), 'elbows': ((23, 55.8), None)}
 PK = {**PU[0], 'c': (37, 49.6), 'lean': 9, 'look': -5, 'up': 2.6, 'shut': 2, 'brow': 1.4, 'perk': .95, 'mouth': 0}
 CONG = [ # 0 拽着　1 桥要拖他　2 被拖过去　3 往回坐　4 坐到底，葱叶甩过去　5 收回来　6 歇一口气，肩膀落下
     PU[0], mix(PU[0], PU[1], .4, sway=6, shut=0, hands=PU[0]['hands']), PU[1], mix(PU[1], PU[2], .5, sway=-9, shut=3, brow=-.5, hands=PU[1]['hands']), PU[2], mix(PU[2], PU[3], .5, sway=-4, shut=1, hands=PU[2]['hands']), PU[3],
@@ -1097,8 +1097,8 @@ CONG = [ # 0 拽着　1 桥要拖他　2 被拖过去　3 往回坐　4 坐到�
     {**UP, 'c': (28, 43.4), 'lean': 4, 'hands': ((22, 53), (37, 51)), 'elbows': ((18, 47), (38.6, 46)), 'feet': ((25, 63, 0), (35, 62, 14)), 'knee': ((27, 56.6), (34.6, 56)), 'sway': 4},
     {**mix(UP, LG[4], .7), 'c': (24, 41), 'lean': -5, 'shut': 1, 'sway': -7, 'up': 0}, {**LG[4], 'c': (23, 41), 'shut': 1, 'up': 0, 'sway': 8, 'brow': 0}, LG[4], {**LG[4], 'shut': 1, 'sway': 2}, {**LG[4], 'up': 0, 'shut': 0, 'brow': 0, 'sway': 1}, {**LG[4], 'up': 0, 'shut': 0, 'brow': 0, 'sway': 5},
     # 不肯放 32 绷住 33 脸甩过去 34 甩回来 35 甩过去，小一点 36 胳膊肘抬起来 37 反手往身后一指 38 又点一下 39 抓回去　探头看结 40 直起来 41 脖子伸长往后瞅 42 眨眼 43 点头
-    {**RF, 'brow': -.8}, {**RF, 'look': -4.4, 'sway': 11, 'shut': 1}, {**RF, 'look': 2.2, 'sway': -11, 'shut': 1}, {**RF, 'look': -3.4, 'sway': 8, 'shut': 0, 'mouth': 1},
-    {**RF, 'look': -2, 'sway': -3, 'shut': 3, 'mouth': 1, 'grip': ('张', '攥'), 'hands': ((27, 46), RF['hands'][1]), 'elbows': ((31.6, 56), None)}, {**PT}, {**PT, 'hands': ((16, 41.4), RF['hands'][1]), 'elbows': ((24, 54), None), 'sway': 4, 'mouth': 0}, {**RF, 'look': -1, 'sway': 3, 'shut': 0, 'hands': ((44, 50.4), RF['hands'][1])},
+    {**RF, 'brow': -.8}, {**RF, 'look': -5.4, 'sway': 13, 'shut': 1}, {**RF, 'look': 3.2, 'sway': -13, 'shut': 1}, {**RF, 'look': -4.4, 'sway': 8, 'shut': 0, 'mouth': 1},
+    {**RF, 'look': -2, 'sway': -3, 'shut': 3, 'mouth': 1, 'grip': ('张', '攥'), 'hands': ((27, 46), RF['hands'][1]), 'elbows': ((31.6, 56), None)}, {**PT}, {**PT, 'hands': ((14, 41.4), RF['hands'][1]), 'elbows': ((23, 54.4), None), 'sway': 4, 'mouth': 0}, {**RF, 'look': -1, 'sway': 3, 'shut': 0, 'hands': ((44, 50.4), RF['hands'][1])},
     {**PK, 'look': 0, 'lean': 16, 'perk': .3, 'up': 1}, PK, {**PK, 'shut': 1, 'perk': .7}, {**PK, 'look': -1, 'lean': 18, 'up': -1.4, 'shut': 1, 'perk': .2, 'brow': 0, 'sway': 4}]
 WHO3 = {'chi': (chi, CHI), 'ding': (ding, DING), 'cui': (cui, CUI), 'han': (han, HAN), 'tao': (tao, TAO), 'sao': (sao, SAO), 'piao': (piao, PIAO), 'tang': (gek, TANG), 'dian': (dian, DIAN), 'bian': (bian, BIAN), 'daz': (daz, DAZ), 'shen': (shen, SHEN), 'cong': (cong, CONG)}
 def cells(n): f, P = WHO3[n]; return [bake(f(p)) for p in P]

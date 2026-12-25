@@ -12,6 +12,7 @@ extends Node2D
 ##   sun.more_shadows(func(): return [[脚底, 半宽, 离地], …])      会滚的东西，脚下一小条影子
 ## 人身上的光全在着色器里，加多少人这里都不多花时间；影子每人每帧往画布里放一个四边形。
 
+const DAY := preload("res://scripts/day.gd")
 const PICS := "res://art/sun/"
 const BODY := preload("res://scripts/sun_body.gdshader")
 const PROP := preload("res://scripts/sun_prop.gdshader")
@@ -73,6 +74,7 @@ var _backs: Array = []               # [背景的图, 乘哪个颜色]
 var _from := "noon"
 var _to := "noon"
 var _turn := 1.0
+var pace := 0.0                      # 这一趟变多久，0 = 照 spec 的「过渡」。air.gd 推过来
 var _clock := 0.0
 var _left := 0.0
 var _much := 0.0                     # 沙尘这会儿有几成
@@ -454,9 +456,16 @@ func _cam() -> Vector2:
 	return (eye.call() as Vector2) - home if eye.is_valid() else Vector2.ZERO
 
 # ---------------------------------------------------------------- 时间
-## 换到 p 那一段，慢慢变过去。hard = true 马上变。没单独调的段照 sun.json「时段照」
+## 早上、下午没有自己的数：在晌午和傍晚中间，几成写在 data/day.json
+func _between(p: String) -> void:
+	if spec["时段"].has(p): return
+	var row := {}
+	for key in spec["时段"]["noon"]: row[key] = _mix(spec["时段"]["noon"][key], spec["时段"]["evening"][key], float(DAY.book()["几成"][p]))
+	spec["时段"][p] = row
+
+## 换到 p 那一段，慢慢变过去。hard = true 马上变
 func set_part(p: String, hard := false) -> void:
-	p = spec["时段照"].get(p, p)
+	_between(p)
 	if hard:
 		_from = p
 		_to = p
@@ -520,7 +529,7 @@ func _process(dt: float) -> void:
 	if _left >= EVERY:
 		_left = fmod(_left, EVERY)
 		if _turn < 1.0:
-			_turn = minf(_turn + EVERY / float(spec["过渡"]), 1.0)
+			_turn = minf(_turn + EVERY / (pace if pace > 0.0 else float(spec["过渡"])), 1.0)
 			_push()
 		else: _near()
 	var cam := _cam()

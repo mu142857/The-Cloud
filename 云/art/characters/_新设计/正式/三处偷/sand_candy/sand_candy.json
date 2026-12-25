@@ -5,7 +5,7 @@
   68
  ],
  "sheet": "sand_candy.png",
- "count": 26,
+ "count": 28,
  "cols": 3,
  "anchor": [
   36,
@@ -68,18 +68,18 @@
   },
   "look": {
    "frames": [
-    0,
+    26,
     10,
     11,
     12,
-    2
+    27
    ],
    "loop": false,
-   "note": "头从右转到左，五个方向。candy_cap.gd 按帽子在哪挑一格"
+   "note": "头从右转到左，五个方向，看哪边脖子往哪边探，正对着缩回来。candy_cap.gd 按帽子在哪挑一格"
   },
   "look_back": {
    "frames": [
-    0,
+    26,
     13,
     14,
     15,
@@ -147,9 +147,13 @@
   null,
   null,
   null,
+  null,
+  null,
   null
  ],
  "look": [
+  0,
+  0,
   0,
   0,
   0,

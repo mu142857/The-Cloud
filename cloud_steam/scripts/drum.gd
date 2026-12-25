@@ -1,5 +1,5 @@
 extends Node2D
-## 鼓楼上的鼓。整条集市街听得见，越近越响，进了屋、下到棚子里变闷。早上和傍晚才敲，看 world.json 里敲鼓的哪几段有 drum。
+## 鼓楼上的鼓。整条集市街听得见，越近越响，进了屋、下到棚子里变闷。早上、下午、傍晚敲，晌午他睡觉，看 world.json 里敲鼓的哪几段有 drum。
 ## 一回三下，头两下轻，第三下重。拍子跟着敲鼓的手：他在场就读他的动作；他还没上场，这里照同样的长短接着数。
 ## 老瘪的铃（junk_bell.gd）踩的就是这个拍子，读 beat。
 ## 每一下敞亮的、闷的两份一起放，只改谁响谁轻，所以敲到一半走进棚子也是慢慢变过去的。声音是 tools/drum_sfx.py 合成的。
@@ -20,7 +20,6 @@ var area: Node2D
 var main: Node
 var beat := DRUM
 var at := Vector2.INF                    # 鼓在哪，这一段不敲就是 INF
-var _part := ""
 var _voices: Array[AudioStreamPlayer] = []
 var _level := 0.0                        # 听得见几成，慢慢走，换地方也不跳
 var _damp := 0.0                         # 闷了几成
@@ -59,12 +58,11 @@ func _drummer() -> Node2D:
 		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == WHO and str(n.spec.get("act", "")) == "drum": return n
 	return null
 
+## 鼓在哪。看场上排了谁，不看时段：天变了他还在眼前敲着的，等他走了鼓才停（day.gd）
 func _where() -> void:
-	if _part == main.part: return
-	_part = main.part
 	at = Vector2.INF
-	for s: Dictionary in main.people.specs("residents"):
-		if str(s.who) == WHO and str(s.get("act", "")) == "drum": at = Vector2(float(s.at), float(s.get("y", 0.0)) - 33.0)
+	for c: Dictionary in main.people.cast:
+		if str(c.spec.who) == WHO and str(c.spec.get("act", "")) == "drum": at = Vector2(float(c.spec.at), float(c.spec.get("y", 0.0)) - 33.0)
 
 func _physics_process(dt: float) -> void:
 	_where()

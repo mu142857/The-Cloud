@@ -179,7 +179,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 			w["level"] = w.a if jump or not w.has("level") else move_toward(w.level, w.a, dt / (LIFT if w.spec.has("leave") else LEVEL))
 			w.a = w.level
 		if w.spec.has("when"):
-			if w.state != LOADING: w.open = move_toward(w.open, float(_wide_now(w.spec)), dt / OPEN)
+			if w.state != LOADING: w.open = _turn_over(w, view, dt)
 			w.a *= w.open
 		if w.spec.has("needs"):                  # 盖子推开多少，照下来多少
 			w.open = area.opens.lit(str(w.spec.needs))
@@ -198,12 +198,20 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 			at.y += roundf((1.0 - smoothstep(0.0, 1.0, w.a)) * shift * maxf(at.y + w.size.y - view.position.y if shift < 0 else view.end.y - at.y, 0.0))
 		if w.ratio.x != 1.0 or w.spec.has("fade_y"): w.node.position = at
 		if w.spec.has("cells"): w.node.frame = _cell(w)
-		elif w.spec.has("hang") and view.intersects(Rect2(w.node.position, w.size)): w.node.blow(area.main.clock, _still())
+		elif w.spec.has("hang") and view.intersects(Rect2(w.node.position, w.size)): w.node.blow(area.main.clock, _still(), _shove(w))
 		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec, night) if night > 0.0 else Color.WHITE
 		elif w.spec.has("keep"): w.node.modulate = Color.WHITE.lerp(_beam_tone(), night)
 		if w.spec.has("eve") or w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.has("needs") or w.spec.get("add", false):
 			w.node.modulate.a = (w.a if shift == 0 else float(w.a > 0.0)) * w.cover
 			w.node.visible = w.node.modulate.a > 0.0
+
+## 开张、收摊露几成。天自己往下走的时候（day.gd）：影子和火跟着天慢慢换，摊子出了镜头才换
+func _turn_over(w: Dictionary, view: Rect2, dt: float) -> float:
+	var want := float(_wide_now(w.spec))
+	var day: Node = area.main.day
+	if not day.on or w.open == want: return move_toward(w.open, want, dt / OPEN)
+	if "/街影/" in w.path or "/火/" in w.path: return move_toward(w.open, want, dt / float(day.book()["变多久"]))
+	return w.open if day.sees(Rect2(_wide_at(w, view.position), w.size)) else want
 
 func _follow(w: Dictionary, night: float) -> void:
 	var on: Dictionary = w.lead
@@ -214,11 +222,15 @@ func _follow(w: Dictionary, night: float) -> void:
 	w.node.position = on.node.position + w.at - on.at
 	w.node.modulate.a = on.node.modulate.a * night
 	if w.spec.has("cells"): w.node.frame = on.node.frame
-	elif w.spec.has("hang"): w.node.blow(area.main.clock, _still())      # 和底下那件同一套数、同一个位置，晃到一处
+	elif w.spec.has("hang"): w.node.blow(area.main.clock, _still(), _shove(on))      # 和底下那件同一套数、同一个位置，晃到一处
 
 ## 风还剩几成：飞碟还没露头，布先慢慢停住
 func _still() -> float:
 	return 1.0 if area.main.air == null else 1.0 - area.main.air.hush
+
+## 她刚从底下跑过去，布跟着摆一下：先往她走的那边去，荡两个来回停住（-1～1）。写了 kick 的零件图才有（染线）
+func _shove(w: Dictionary) -> float:
+	return 0.0 if w.kick < 0.0 else w.dir * exp(-w.kick / 0.7) * sin(TAU * w.kick / 1.5)
 
 ## 会晃的现在放第几格。0 歪到最左，中间那格不歪，最后一格歪到最右；kick 是往右带的，往左走就反过来
 func _cell(w: Dictionary) -> int:

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """天往下走：开头早上，每清一台大机器走一段（早上 → 晌午 → 下午 → 傍晚）。三种先后各走一遍，看每样东西在用得上的时候弄不弄得到，哪些人从头到尾碰不上。
 python3 -B 打通路/时辰_核.py          照游戏里现在的数据
-python3 -B 打通路/时辰_核.py --改     当成下面 MEND 几处都改好了
-只看「那一段里走不走得到、人在不在做那件事」，不管难不难。吊篮照 lift.json 的 needs。"""
+python3 -B 打通路/时辰_核.py --改     当成下面「if MOD」那几处都改好了
+三台都清完以后能歇一觉重来，两种都算进去了。陶瓦镇的人照 day.json 的「照晌午」。只看「那一段里走不走得到、人在不在做那件事」，不管难不难。吊篮照 lift.json 的 needs。"""
 import json, sys
 from itertools import permutations
 from pathlib import Path
@@ -32,7 +32,9 @@ def open_all(big):
         if not more: DONE.clear(); DONE.update(have); return a
         have |= more
 clear = {"ji_scale_gone": (D["tap"]["roof"]["at"], D["brake"]["at"]), "pump_gone": ("sand_qu_s4/塌井西沿",), "ear_gone": ("sand_lg_yao/水帘台梯脚",)}
-def on(p, name, big, **want): return [r for r in MEN if r["name"] == name and p in r.get("when", PART) and all(r.get(k) == v for k, v in want.items()) and (not r.get("if") or r["if"] in big or r["if"] in DONE - set(BIG)) and (not r.get("unless") or r["unless"] not in big)]
+STAND = set(json.loads((STEAM / "data/day.json").read_text())["照晌午"])                      # 这几块的人一直照晌午站
+def here(p, r): return ("noon" if r["area"] in STAND else p) in r.get("when", PART)
+def on(p, name, big, **want): return [r for r in MEN if r["name"] == name and here(p, r) and all(r.get(k) == v for k, v in want.items()) and (not r.get("if") or r["if"] in big or r["if"] in DONE - set(BIG)) and (not r.get("unless") or r["unless"] not in big)]
 def near(r, a):
     x, y = r["at"] + AT[r["area"]][0], r.get("y", 0) + AT[r["area"]][1]; q = [n for n in N if n.startswith(r["area"] + "/") and abs(N[n][1] - y) < 40 or n.startswith(r["area"] + "/") and "y" not in r]
     q.sort(key=lambda n: abs(N[n][0] - x)); return any(n in a for n in q[:3]) if q else any(n in a for n in N if n.startswith(r["area"] + "/"))
@@ -58,18 +60,18 @@ seen = {o: set() for o in orders}
 for o in orders:
     print("\n" + " → ".join(BIG[f] for f in o))
     got = {k: [] for k in THING}; late = {k: 0 for k in THING}
-    for i, p in enumerate(PART + PART * MOD):                              # 改好以后：三台都清了，回飞船睡一觉天就亮，再一段一段往下走
+    for i, p in enumerate(PART + PART):                                    # 后四段：三台都清了，在客栈歇一觉，天从早上再走一遍
         big = set(o[:i]); a = open_all(o[:i])
         if i > 3:
             for k, (f, gone) in THING.items(): late[k] += bool(not gone and f(p, big, a))
         for k, (f, _) in THING.items():
             if i < 4 and (v := f(p, big, a)): got[k].append(ZH[p] + (f"（{v}）" if isinstance(v, str) else ""))
         for j, r in enumerate(MEN):
-            if p in r.get("when", PART) and r in on(p, r["name"], big) and near(r, a): seen[o].add(j)
+            if here(p, r) and r in on(p, r["name"], big) and near(r, a): seen[o].add(j)
     for k, (f, gone) in THING.items():
         use = [q for q in got[k] if not gone or q[:2] in [ZH[p] for p in PART[:o.index(gone) + 1]]]
-        print(f"  {k}：{'、'.join(got[k]) or '一直弄不到'}" + ("　← 用得上的时候弄不到" if gone and not use else "　（全清完以后睡一觉还能再来）" if late[k] else ""))
-print("\n哪种先后都碰不上的人：", "；".join(sorted({f"{MEN[j]['name']}（{'、'.join(ZH[p] for p in MEN[j].get('when', PART))}，{MEN[j]['area'][5:]}）" for j in range(len(MEN)) if MEN[j].get("when", PART) and all(j not in s for s in seen.values())})) or "没有")
+        print(f"  {k}：{'、'.join(got[k]) or '一直弄不到'}" + ("　← 用得上的时候弄不到" if gone and not use else "　（歇一觉还能再来）" if late[k] else ""))
+print("\n哪种先后都碰不上的人：", "；".join(sorted({f"{MEN[j]['name']}（{'、'.join(ZH[p] for p in MEN[j].get('when', PART))}，{MEN[j]['area'][5:]}）" for j in range(len(MEN)) if MEN[j].get("when", PART) and not (MEN[j]["area"] in STAND and "noon" not in MEN[j].get("when", PART)) and all(j not in s for s in seen.values())})) or "没有")
 for o in orders:
     q = sorted({MEN[j]["name"] for j in range(len(MEN))} - {MEN[j]["name"] for j in seen[o]}); print(" → ".join(BIG[f] for f in o), "整个人都碰不上：", "、".join(q) or "没有")
-for p in PART: print(ZH[p], "陶瓦镇有", len({r["name"] for r in MEN if p in r.get("when", PART) and r["area"] in ("sand_huaishu", "sand_zhenxi", "sand_yaopo", "sand_tukeng")}), "个有名字的")
+for p in PART: print(ZH[p], "陶瓦镇有", len({r["name"] for r in MEN if here(p, r) and r["area"] in ("sand_huaishu", "sand_zhenxi", "sand_yaopo", "sand_tukeng")}), "个有名字的")

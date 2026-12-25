@@ -38,7 +38,8 @@ def 拍_(f, x, y, 段, 净, 旧, 镜):
                     if '格' in k: f_ = Path(tempfile.gettempdir()) / f'看_{n}.png'; Image.open(份 / f'{n}.png').crop((格_(k) * k['大小'][0], 0, (格_(k) + 1) * k['大小'][0], k['大小'][1])).save(f_)
                     L.append(dict(at=k['镇'], size=k['大小'], pic='res://' + str(f_), layer='main', look='new', over=k.get('over', ['cliff', 1])))
                 s = 件['小东西']
-                for b in m.B: b['w']['props'] = [p for p in b['w']['props'] if p['id'] not in s['拿掉']]; [p.update(at=[p['at'][0] + int(s['挪'][p['id']][3:]), p['at'][1]]) for p in b['w']['props'] if p['id'] in s['挪']]
+                挪过 = json.loads((W.R / 'data/maps/sand_new.json').read_text())['blocks']['sand_qu_x1'].get('props', {}).get('漂来的木箱', {}).get('at', [0])[0] > 790      # sand-build 已经在游戏里挪好了，别再挪一遍
+                for b in m.B: b['w']['props'] = [p for p in b['w']['props'] if p['id'] not in s['拿掉']]; [p.update(at=[p['at'][0] + int(s['挪'][p['id']][3:]), p['at'][1]]) for p in b['w']['props'] if p['id'] in s['挪'] and not 挪过]
         w0 = m.wides; q = dict(脚=[x, y], 时段=段)
         def 前(im, s, o):
             if any(k[0] == '最前' for k in s):

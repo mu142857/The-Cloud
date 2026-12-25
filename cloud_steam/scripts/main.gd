@@ -15,6 +15,7 @@ const PEOPLE_SCRIPT := preload("res://scripts/people.gd")
 const WORLDMAP := preload("res://scripts/worldmap.gd")
 const LOCKS := "res://data/maps/sand_locks.json"      # 堵着的路，tools/locks_make.py 出的
 const SAVE := preload("res://scripts/save.gd")
+const DAY := preload("res://scripts/day.gd")
 const ROOM_SOUND := preload("res://scripts/room_sound.gd")
 ## 玩家的样子（写法看 look.gd）。哪颗星球用哪个写在 world.json 的 look；启动参数 --look=chen 可以临时换
 const LOOKS := {"chen": preload("res://scripts/look_chen.gd"), "octo": preload("res://scripts/look_octo.gd")}
@@ -53,7 +54,8 @@ var residents: Array[Node2D] = []    # 现在在场的居民，不抓人
 var clock := 0.0                     # 开始玩了多少秒
 var save_to := SAVE.FILE               # 存档写到哪。空 = 不读也不写（自测）
 var memory := {"props": {}, "patched": {}, "opened": []}      # opened = 打通了哪些路，进存档；KEPT 那几样也进。 要一直记得的事：哪件小物件被拿走、挪到哪了，哪栋的屋顶补好了（town.gd 写）。以后存档存这个
-var part := "noon"                   # 一天四段：morning / noon / afternoon / evening。陶瓦镇只做了晌午，集市四段都有；换一段叫 set_part()
+var part := "noon"                   # 一天四段：morning / noon / afternoon / evening。陶瓦镇只做了晌午，集市四段都有；换一段叫 set_part()。平时天自己往下走，归 day.gd
+var day: Node                        # 天走起来（day.gd，数和开关在 data/day.json）
 var fade := ColorRect.new()
 var busy := false
 var lang := 0
@@ -69,6 +71,10 @@ func _ready() -> void:
 		for a in world.planets[p].areas: planet_of[a] = p
 	for a in OS.get_cmdline_user_args():       # 换一份大地图（自测用假的大地图）：--map=res://…json
 		if a.begins_with("--map="): world.planets.sand.map = a.substr(6)
+	day = DAY.new()
+	day.name = "Day"
+	day.main = self
+	add_child(day)
 	people = PEOPLE_SCRIPT.new()
 	people.name = "People"
 	people.main = self
@@ -131,6 +137,7 @@ func _ready() -> void:
 		if a.begins_with("--part="): part = a.substr(7)
 	var hidetest: bool = Array(args).any(func(x): return x.begins_with("--hidetest"))
 	patrol_on = not ("--nopatrol" in args or "--selftest" in args or hidetest or Array(args).any(func(x): return x.begins_with("--towntest") or x.begins_with("--streamtest") or x.begins_with("--ringtest") or x.begins_with("--touchtest")))
+	part = day.begin(planet)
 	load_area(start, entry)
 	if "--selftest" in args:
 		call_deferred("selftest")
@@ -218,6 +225,7 @@ func load_save() -> void:
 	var disk: Dictionary = SAVE.read(save_to)
 	var got: Variant = disk.get("opened", [])
 	for k: String in KEPT: memory.erase(k)
+	memory["day"] = str(disk.get("day", ""))          # 天走到哪一段，旧存档没有，day.gd 照清掉几台算
 	memory.opened = got.map(func(k): return str(k)) if got is Array else []
 	if eco != null and eco.from_save(disk.get("economy")):
 		var kept: Variant = disk.get("kept", {})
@@ -239,6 +247,7 @@ func save_game() -> void:
 	var part := {"opened": memory.opened, "kept": {}}
 	for k: String in KEPT: if memory.has(k): part.kept[k] = memory[k]
 	if eco != null: part["economy"] = eco.to_save()
+	if str(memory.get("day", "")) != "": part["day"] = memory.day
 	if not SAVE.write(part, save_to): push_warning("存档没写成：" + save_to)
 
 ## 这一帧做完再写：捡一件东西，先进包、再记「地上没了」，两样都改好了才存。包一变自己会叫（economy.gd 的 changed），只改 memory 的要自己叫一声
@@ -338,7 +347,7 @@ func _wear(n: String) -> void:
 			return best
 
 ## 一天四段的接口：换一段 = 这一段的人上场，其余的下场。world.json 里每个人可以写 when（["noon"] 这样），不写就一直在。
-## 现在只有晌午有人；以后「进屋再出来，时间往前走一段」调这里就行，光和影子也从这里换。
+## 这里是一下全换，自测和 --part= 用。玩的时候天自己往下走，看不见的才换，见 day.gd。
 func set_part(p: String) -> void:
 	part = p
 	if area.town: area.town.set_part()

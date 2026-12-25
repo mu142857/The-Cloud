@@ -345,6 +345,7 @@ func _take() -> void:
 	p.frozen = true
 	p.carried = true
 	p.carry_fn = Callable()
+	if is_instance_valid(led): _stop = led.same_side(_stop)      # 别把她送过没落下来的活板
 	_same = [_stop, _same[1] + 1 if _same[0] == _stop else 1]
 	_dark = float(rule.retry.dark)
 	if _same[1] >= int(rule.retry.mercy):

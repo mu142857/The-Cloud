@@ -236,7 +236,7 @@ func run() -> void:
 	check(step < 2.1 and step > 0.0, "换段的时候太阳一下跳了 %.2f 像素" % step)
 	check(last == main.sky.sun(main.cam, false, 1.0) and last.y - main.sky.sun(main.cam, false, 0.0).y == 54.0, "傍晚太阳不在该在的地方 %s" % last)
 	sun.set_part("morning", true)
-	check(sun.part_now() == "noon", "早上没有照晌午")
+	check(sun.part_now() == "morning" and float(sun.now["夜"]) < 0.5, "早上的颜色不对")
 	# 来回换地方，节点和材质不涨
 	main.go("镇西开阔地")
 	await frames(5)

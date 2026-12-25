@@ -14,6 +14,7 @@ const NEW := "res://data/air_new.json"             # 新画面（main.newlook）
 const SUN := preload("res://scripts/sun.gd")
 const PICS := "res://art/air/"
 const PARTS := ["morning", "noon", "afternoon", "evening"]
+const DAY := preload("res://scripts/day.gd")
 const SHADER := preload("res://scripts/air.gdshader")
 const FAR := preload("res://scripts/air_far.gdshader")
 const SKY := preload("res://scripts/air_sky.gdshader")
@@ -41,6 +42,10 @@ var _from := "noon"
 var _to := "noon"
 var _next := ""                      # 正在换的时候又要换：等这次换完
 var _turn := 1.0
+var _deg := {}                       # 每一段从晌午往傍晚走了几成（data/day.json）。空的 = 旧画面，四段各有各的图
+var _k0 := 0.0                       # 从几成
+var _k1 := 1.0                       # 到几成
+var _sec := 0.0                      # 这一趟变多久，0 = 照 spec 的「过渡」
 var _left := 0.0
 var _skies := {}                     # 天和云：名字 → 材质
 var _far := {}                       # 远处的层：名字 → {mat, speed}
@@ -75,6 +80,7 @@ func _ready() -> void:
 		shade_out.air = self
 		add_child(shade_out)
 	for q in spec["地下"]: _ground.append(Vector2(q[0], q[1]))
+	if fresh: _deg = DAY.book()["几成"]
 	if "--airtest" in args:
 		var t: Node = load("res://scripts/air_selftest.gd").new()
 		t.main = main
@@ -103,10 +109,7 @@ func _bind(a: Node2D) -> void:
 	on = a != null and a.id == str(spec["只在"])
 	if not on: return
 	if mats.is_empty(): _make()
-	_from = _part()
-	_to = _from
-	_next = ""
-	_turn = 1.0
+	set_part(main.part if _deg else _part(), true, false)
 	home = a.book.home_at
 	if sun: _sun_up(a)
 	_hang_area()
@@ -329,7 +332,7 @@ func _sun_up(a: Node2D) -> void:
 			if not sun.has_block(id) and not sun.book["不用填"].has(id): sun.bare.append(Rect2(b.rect.position - home, b.rect.size))
 			elif sun.has_block(id):
 				for r in sun.book["块"][id].get("照旧", []): sun.bare.append(Rect2(r[0], r[1], r[2], r[3]))      # 填好的块里晒不到太阳的窖，照平常画
-	sun.set_part(_from, true)
+	sun.set_part(main.part if _deg else _from, true)
 
 ## 世界坐标 p 那里的光柱归不归太阳光画：填好的块归它，没填的、--nosun 的还当图画（stream.gd 问）
 func sun_at(p: Vector2) -> bool:
@@ -408,26 +411,42 @@ func _part() -> String:
 
 # ---------------------------------------------------------------- 时间
 ## 换到 p 那一段，慢慢变过去。now_ = true 马上变（测试、出图用）
-func set_part(p: String, now_ := false) -> void:
-	if sun: sun.set_part(p, now_)
-	if now_:
+func set_part(p: String, now_ := false, push := true) -> void:
+	if sun and push: sun.set_part(p, now_)
+	if _deg:                             # 新画面只有晌午、傍晚两套图，别的段在中间。换到一半又换，从这会儿接着走
+		_from = "noon"
+		_to = "evening"
+		_k0 = float(_deg[p]) if now_ else _mixed()
+		_k1 = float(_deg[p])
+		_turn = 1.0 if now_ or _k0 == _k1 else 0.0
+		if now_ and push: _push()
+	elif now_:
 		_from = p
 		_to = p
 		_next = ""
 		_turn = 1.0
-		_push()
+		if push: _push()
 	elif _turn < 1.0: _next = p if p != _to else ""
 	elif p != _to:
 		_from = _to
 		_to = p
 		_turn = 0.0
 
+## 下一趟变多久（day.gd）
+func pace(sec: float) -> void:
+	_sec = sec
+	if sun: sun.pace = sec
+
+## 从 _from 到 _to 变到第几成
+func _mixed() -> float:
+	return lerpf(_k0, _k1, smoothstep(0.0, 1.0, _turn))
+
 func turning() -> bool:
 	return _turn < 1.0
 
 ## 傍晚变到第几成：0 白天，1 全变过去了
 func dusk() -> float:
-	return lerpf(float(_from == "evening"), float(_to == "evening"), smoothstep(0.0, 1.0, _turn))
+	return lerpf(float(_from == "evening"), float(_to == "evening"), _mixed())
 
 ## 太阳底下、地底下、屋里、最前面那层各乘什么。凉沟的傍晚跟着镜头高低变，和镇上不是一套：镜头在那儿就换成它的（lianggou.gd 的 dusk），走出来慢慢换回去。
 ## 所以有凉沟的时候每帧都算，变了才推
@@ -440,7 +459,9 @@ func _tint() -> void:
 	if sun: sun.plain({"plain_lit": q.lit, "plain_below": q.below, "plain_room": q.room, "plain_ground": _floor.ground, "plain_grounds": float(_floor.grounds)})
 
 func _step(dt: float) -> void:
-	if _part() != (_next if _next != "" else _to): set_part(_part())
+	if _deg:
+		if float(_deg[main.part]) != _k1: set_part(main.part)
+	elif _part() != (_next if _next != "" else _to): set_part(_part())
 	_left += dt
 	var every: float = spec["一格"]
 	if _left < every: return
@@ -448,7 +469,7 @@ func _step(dt: float) -> void:
 	_left -= n * every
 	beat += n
 	if _turn < 1.0:
-		_turn = minf(_turn + n * every / float(spec["过渡"]) * (3.0 if _next != "" else 1.0), 1.0)      # 后面还排着一段就换快点
+		_turn = minf(_turn + n * every / (_sec if _sec > 0.0 else float(spec["过渡"])) * (3.0 if _next != "" else 1.0), 1.0)      # 后面还排着一段就换快点
 		if _turn >= 1.0 and _next != "":
 			_from = _to
 			_to = _next
@@ -477,7 +498,7 @@ static func _mix(a: Variant, b: Variant, k: float) -> Variant:
 
 func _push() -> void:
 	stats.push += 1
-	var k := smoothstep(0.0, 1.0, _turn)
+	var k := _mixed()
 	var a: Dictionary = spec["时段"][_from]
 	var b: Dictionary = spec["时段"][_to]
 	for key in a: now[key] = _mix(a[key], b[key], k)
@@ -560,7 +581,7 @@ func lights() -> Array:
 	return _lights.values()
 
 func part_now() -> String:
-	return _to if _turn > 0.5 else _from
+	return _to if _mixed() > 0.5 else _from
 
 ## 世界坐标 p 那一点现在多暗：0 太阳底下，1 最深的影子。树荫、云影、早晚照不到太阳的地方都算，光斑不算。没有光的区域一直是 0
 func shade_at(p: Vector2) -> float:
@@ -572,7 +593,7 @@ func shade_at(p: Vector2) -> float:
 		var im: Image = _small[l.id][0]
 		var q := Vector2i((p - l.box.position) / 8.0)
 		var h := im.get_height() / 4
-		if q.x < im.get_width() and q.y < h: k = lerpf(im.get_pixel(q.x, q.y + h * PARTS.find(_from)).r, im.get_pixel(q.x, q.y + h * PARTS.find(_to)).r, smoothstep(0.0, 1.0, _turn))
+		if q.x < im.get_width() and q.y < h: k = lerpf(im.get_pixel(q.x, q.y + h * PARTS.find(_from)).r, im.get_pixel(q.x, q.y + h * PARTS.find(_to)).r, _mixed())
 	return maxf(k, maxf(_low_sun(p), cloud_at(p) * float(now["云深"]))) * (1.0 - under(p))
 
 ## 0 没有云 / 0.5 边上 / 1 云影正中

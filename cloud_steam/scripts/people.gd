@@ -19,7 +19,7 @@ func specs(kind: String) -> Array:
 	var area: Node2D = main.area
 	var from: Dictionary = main.world.planets.get(main.planet_of.get(area.id, ""), {})
 	if not area.book.get("cast", {}).is_empty(): from = area.book.cast          # 地图自己带了人（现在只有自测的假地图）
-	var all: Array = law.on_duty() if kind == "police" else from.get(kind, []).filter(func(s): return (not s.has("when") or main.part in s.when) and (not s.has("if") or main.flag(s["if"])) and not (s.has("unless") and main.flag(s.unless)))      # if / unless：有这个旗子才在、有了就不在
+	var all: Array = law.on_duty() if kind == "police" else from.get(kind, []).filter(func(s): return (not s.has("when") or main.day.part_in(str(s.area)) in s.when) and (not s.has("if") or main.flag(s["if"])) and not (s.has("unless") and main.flag(s.unless)))      # if / unless：有这个旗子才在、有了就不在
 	if area.stream == null: return all.filter(func(s): return s.area == area.id)
 	var out := []
 	for s in all:
@@ -55,16 +55,47 @@ func reset() -> void:
 	for kind in ["residents", "patrols", "police"]:
 		if kind != "residents" and (not main.patrol_on or not main.player.look.can_hide()): continue        # 只在主角会躲的时候放
 		for s in specs(kind):
-			var spec: Dictionary = main.who(s) if kind == "patrols" else s
-			var c := {"spec": spec, "kind": kind, "key": "%s_%s_%d%s" % [spec.area, spec.who, int(spec.at), spec.get("id", "")], "blocks": [], "node": null, "saved": {}, "since": 0.0, "off": 0.0}
-			if main.area.stream:
-				var x0: float = minf(spec.at, spec.get("from", spec.at))
-				var x1: float = maxf(spec.at, spec.get("to", spec.at))
-				for k in main.area.stream.blocks.size():
-					if main.area.stream.blocks[k].rect.intersects(Rect2(x0 - 1, spec.y - 20, x1 - x0 + 2, 10)): c.blocks.append(k)
-			cast.append(c)
-			if main.area.stream == null or c.blocks.any(main.area.stream.is_on): _coming.append(c)
+			_join(main.who(s) if kind == "patrols" else s, kind, s.hash())
 	flush()
+
+func _join(spec: Dictionary, kind: String, row: int) -> void:
+	var c := {"spec": spec, "kind": kind, "row": row, "key": "%s_%s_%d%s" % [spec.area, spec.who, int(spec.at), spec.get("id", "")], "blocks": [], "node": null, "saved": {}, "since": 0.0, "off": 0.0}
+	if main.area.stream:
+		var x0: float = minf(spec.at, spec.get("from", spec.at))
+		var x1: float = maxf(spec.at, spec.get("to", spec.at))
+		for k in main.area.stream.blocks.size():
+			if main.area.stream.blocks[k].rect.intersects(Rect2(x0 - 1, spec.y - 20, x1 - x0 + 2, 10)): c.blocks.append(k)
+	cast.append(c)
+	if main.area.stream == null or c.blocks.any(main.area.stream.is_on): _coming.append(c)
+
+## 天自己往下走的时候（day.gd）：居民一个一个换，人和他要站的地方都出了镜头才换；同一个人没走，新的那处先空着。返回还有没有没换的
+func turn_over() -> bool:
+	var want := {}
+	for s in specs("residents"): want[s.hash()] = s
+	var left := false
+	var here := {}                                  # 还没走的旧人
+	for c in cast.duplicate():
+		if c.kind != "residents": continue
+		if want.erase(c.row): continue
+		var n: Node2D = c.node if is_instance_valid(c.node) else null
+		if n != null and _seen(n.position, false):
+			left = true
+			here[str(c.spec.get("name", ""))] = true
+			continue
+		_coming.erase(c)
+		main.residents.erase(n)
+		_free(c)
+		cast.erase(c)
+	for row in want:
+		var s: Dictionary = want[row]
+		if here.has(str(s.get("name", ""))) or _seen(Vector2(s.at, s.get("y", main.player.position.y)), true): left = true
+		else: _join(s, "residents", row)
+	return left
+
+## 能绕圈的地图：人站在离她近的那一边，三处都看一眼
+func _seen(p: Vector2, both: bool) -> bool:
+	var w: float = main.area.ring_at(p.x).w if both and main.area.ring_at(p.x).wrap else 0.0
+	return [0.0, w, -w].any(func(dx): return main.day.sees(Rect2(p.x + dx - 30, p.y - 60, 60, 64)))
 
 func _free(c: Dictionary) -> void:
 	if c.node != null and is_instance_valid(c.node): c.node.queue_free()

@@ -345,7 +345,7 @@ func _rack() -> bool:
 	if choked() or _net_off() or main.memory.get("mud_rim", false) or law.eco.count(str(all.mud.item)) > 0: return false
 	return _roper()
 
-## 绳姨在不在场（拉绳的那两段，和晌午坐在袋子上的那段）
+## 绳姨在不在场（拉绳的那两段，和晌午坐在袋子上的那段，换完也算）
 func _roper() -> bool:
 	if not is_instance_valid(_rope) or _rope.is_queued_for_deletion():
 		_rope = null
@@ -697,8 +697,7 @@ func _sack(at: Vector2, col: int = 0) -> void:
 ## 她那一袋：踩着的、拽着的、抛回去的
 func _draw_hers() -> void:
 	if not _hers.out or not is_instance_valid(_hers.who): return
-	if _rope.spec.has("on_mud"): _sack(_rope.position - home + Vector2(-4.0 * _rope.facing, 0), 1)
-	else: _sack(_hers.at(), _hers.col())
+	_sack(_hers.at(), _hers.col())
 
 func _draw_mud() -> void:
 	var rim: Vector2 = _v(all.rim)

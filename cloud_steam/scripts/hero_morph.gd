@@ -87,7 +87,6 @@ static func morph(ball: Image, goal: Image) -> Array:
 	var clay: Array = MIMIC.ramp(plain)
 	var skin := _dye(body, clay)
 	var mid := (g.position.x + g.end.x - 1) / 2.0
-	var slide := roundf(mid - (l0 + r0) / 2.0)
 	var wide := g.size.x / 2.0
 	var span: Array[Vector4] = []                            # 每一行：身子从哪到哪、东西从哪到哪（没有是 -1）
 	for y in H:
@@ -100,6 +99,25 @@ static func morph(ball: Image, goal: Image) -> Array:
 				if s.z < 0.0: s.z = x
 				s.w = x + 1
 		span.append(s)
+	var m0 := W                                             # 口有多宽：最上头三行。窄口的罐子，帽子坐在口上，不是坐在肚子上
+	var m1 := 0
+	for y in range(g.position.y, mini(g.position.y + 3, g.end.y)):
+		if span[y].z < 0.0: continue
+		m0 = mini(m0, int(span[y].z))
+		m1 = maxi(m1, int(span[y].w))
+	var mouth := (m0 + m1 - 1) / 2.0
+	var half := (m1 - m0) / 2.0
+	var slide := roundf(mouth - (l0 + r0) / 2.0)
+	var low := PackedInt32Array()                            # 帽子每一列最低到哪
+	low.resize(W)
+	for q in hat: low[q.x] = maxi(low[q.x], q.y)
+	var seat := brim                                        # 口那么宽的一段里，帽底最高的地方贴着口，帽檐两头垂在外面
+	for x in range(l0, r0 + 1):
+		if low[x] > 0 and absf(x + slide - mouth) <= half - 1.0: seat = mini(seat, low[x])
+	seat = roundi(lerpf(brim, maxi(seat, brim - 6), clampf((r0 - l0 - 5.0 - half * 2.0) / 12.0, 0.0, 1.0)))      # 口够宽就整顶搁在沿上
+	var crown := brim                                       # 帽顶在哪：沉下去的路正好是整顶帽子那么高，不早不晚
+	for q in hat: crown = mini(crown, q.y)
+	var thin := clampf((half * 2.0 + 1.0) / maxf(r0 - l0 + 1.0, 1.0), 0.3, 0.8)      # 沉进去的时候捏到口那么窄
 	var out: Array = []
 	for n in range(1, STEPS):
 		var t := float(n) / STEPS
@@ -113,22 +131,24 @@ static func morph(ball: Image, goal: Image) -> Array:
 				var s := span[y]
 				if s.x < 0.0 or y > line + 3.0: continue
 				var k := clampf(1.0 - (line - y) / 16.0, 0.0, 1.0) * clampf(t * 6.0, 0.0, 1.0)
-				var a := lerpf(s.x, s.z, k) if s.z >= 0.0 else s.x
-				var b := lerpf(s.y, s.w, k) if s.z >= 0.0 else s.y
+				if s.z < 0.0: k = maxf(k, 1.0 - clampf((line - g.position.y) / 16.0, 0.0, 1.0))      # 比东西还高的那几行，圈到顶以前收到口那么宽
+				var a := lerpf(s.x, s.z if s.z >= 0.0 else float(m0), k)
+				var b := lerpf(s.y, s.w if s.z >= 0.0 else float(m1), k)
 				var near := line - y < 7.0
 				var from := skin if near else body
 				var onto := im if near else her
 				for x in range(roundi(a), roundi(b)):
 					var c := from.get_pixel(clampi(int(s.x + (x + 0.5 - a) / (b - a) * (s.y - s.x)), 0, W - 1), y)
 					if c.a > 0.5 and x >= 0 and x < W: onto.set_pixel(x, y, c)
-		var dy := minf(0.0, roundf(line) - brim + 1.0) + roundf(sink * 20.0)
+		var dy := minf(0.0, roundf(line) - seat + 1.0) + roundf(sink * (seat - crown + 1.0))
 		for q in hat:                                         # 帽子骑在长高的口上，最后沉进去
 			var x := q.x + int(roundf(slide * smoothstep(0.0, 0.5, t)))
 			var y := q.y + int(dy)
 			if sink > 0.05:
-				x = roundi(mid + (x - mid) * lerpf(1.0, 0.8, sink))
-				if absf(x - mid) >= wide - 1.0: continue
-			if x < 0 or x >= W or y < 0 or y >= (g.position.y if done else H): continue
+				x = roundi(mouth + (x - mouth) * lerpf(1.0, thin, minf(sink * 2.5, 1.0)))
+				if y >= g.position.y and absf(x - mouth) >= half - 1.0: continue
+			if x < 0 or x >= W or y < 0 or y >= H: continue
+			if done and y >= g.position.y and (sink > 0.05 or x >= span[y].z and x < span[y].w): continue
 			her.set_pixel(x, y, _solid(ball.get_pixelv(q)))
 			im.set_pixel(x, y, Color.TRANSPARENT)
 		for y in range(g.position.y, g.end.y):

@@ -409,6 +409,14 @@ parts = [(d.name[8:], d, read(d / "位置.json")) for d in sorted(CANAL.glob("sa
 for n, d, q in parts:
     x, y = CX + q["块"][0], CY + q["块"][1]
     if (d / "影.png").exists(): still("影", d / "影.png", f"新/渠/影_{n}", [x, y], ["main", 1])
+def grown(folder, names):
+    """暗渠整段后画的（sand-key，云/art/sand_town/暗渠整段/待审/，过了审的才写在下面）：坑、陶管、拱、棚、后门的灯洞盖在崖上、小东西底下；几格的照格循环"""
+    d = SRC / "暗渠整段/待审" / folder; book = read(d / "位置.json")
+    for n in names:
+        q = book[n]; im = Image.open(d / f"{n}.png").convert("RGBA"); (w, h), c = q["大小"], q.get("格", 1); assert im.size == (w * c, h), (n, im.size, q); over = q.get("over", ["cliff", 1])
+        if c > 1: moving("渠_" + n, [im.crop((i * w, 0, (i + 1) * w, h)) for i in range(c)], f"新/渠/{n}", q["镇"], over)
+        else: still("渠_" + n, im, f"新/渠/{n}", q["镇"], over)
+grown("坑和管", ("坑", "陶管")); grown("拱和棚", ("棚", "拱", "滴水")); grown("坡和墙", ("后门", "火苗"))      # 陶坡、护墙等第 2 轮
 for t in ("灯火", "光柱", "波光", "水"):
     for n, d, q in parts:
         x, y, a = CX + q["块"][0], CY + q["块"][1], q["动画"].get(t)

@@ -7,11 +7,17 @@ extends RefCounted
 ## 下一回（robbed_sand_roper，存档）：她把袋子踩在脚底下，也不走开了。拽绳子有直起身使劲的时候，也有弯下腰、整个人压在袋子上的时候。
 ##   触手碰到袋子的那一下她得是直着的，还要趁她弯腰以前拽出 10 像素；不然袋子缩回去，触手夹一下。拽出来了她就掉下来。
 ## 拿瓜干换，什么时候都行：点一下 E。
+## 晌午（world.json 里写了 on_mud 的那个）她坐在袋子上吃饭，偷不走，只能换：她接过瓜干咬一口，挪两下屁股，站起来，转身把袋子抽出来给她，再走回架子边拽绳。
+##   没有瓜干，她拍两下、摇摇头，说一句要什么。袋子早就没了的，她一上场就在架子边拽绳，不会坐在半空。
 
 const RESIDENT := preload("res://scripts/resident.gd")
 const FLAG := "robbed_sand_roper"
 const LIFT := 9.0                      # 踩在袋子上，脚离地几像素。井绳的纹九行一圈，抬九像素正好还接得上
 const UNDER := 10.0                    # 拽出这么远，就不在她脚底下了
+const REST := {"at": 46.0, "mud": 50}      # 晌午饭吃完，她回架子边站哪（往面朝的那边走几像素）、袋子搁多远：和下午那个一样
+const SEAT := 3.0                      # 坐扁的袋子往坡里陷几像素
+const HAND := [[15, 6], [12, 3], [13, 5], [11, 1], [10, 99]]      # 伸手接、低头、咬一口（图里第几格，停几拍）
+const NOPE := [[12, 1], [10, 1], [12, 1], [10, 1], [11, 7], [10, 2]]      # 拍两下，闭眼摇头
 const ARRIVE := 0.55                   # 触手摸到袋子要几秒（look_hero.gd 的 _reaching）
 
 var d: Node2D                          # drinker.gd
@@ -31,6 +37,8 @@ var _owed: bool = false                # 她手一空就要追
 var _drop: float = -1.0                # 脚底下空了，往下掉了几秒
 var _hop: float = -1.0                 # 蹬回袋子上去
 var _hush_say: float = 0.0             # 几秒以内不再说话
+var _give: Dictionary = {}             # 晌午换袋子演到哪：{st, t, x 她坐在哪, held 触手还伸着}
+var _no: float = -1.0                  # 拍袋子摇头过去几秒，-1 = 没在摇
 
 func _init(drinker: Node2D) -> void:
 	d = drinker
@@ -61,11 +69,12 @@ func at() -> Vector2:
 			return from.lerp(main.player.feet() - d.home + Vector2(0, -8), k) - Vector2(0, 4.0 * float(_toss.high) * k * (1.0 - k))
 		var x: float = lerpf(from.x, _spot(), k if float(_toss.high) > 0.0 else 1.0 - pow(1.0 - k, 2.0))
 		return Vector2(x, lerpf(from.y, _ground(x), k) - 4.0 * float(_toss.high) * k * (1.0 - k))
+	if _sits(): return Vector2(_well() - 4.0 * _f() + slid, _ground(_well()) + SEAT)
 	var x2: float = _spot() + slid
 	return Vector2(x2, _ground(x2))
 
 func col() -> int:
-	if who.spec.has("on_mud"): return 1
+	if _sits(): return _lie if not _give.is_empty() else 1
 	if not _toss.is_empty() and float(_toss.high) > 0.0 and not _toss.get("her", false): return 3 + int(float(_toss.t) * 10.0) % 8
 	return _lie
 
@@ -73,6 +82,10 @@ func col() -> int:
 ## 两只手都在绳子上
 func busy() -> bool:
 	return int(who.step) == RESIDENT.ACT and not who.away() and who.led.is_empty()
+
+## 晌午坐在袋子上的那个
+func _sits() -> bool:
+	return who.spec.has("on_mud")
 
 ## 直起身使劲的那一截：脚跟离了袋子。拽一遍 2.2 秒，头 0.5 秒和后 0.6 秒是直着的，两遍连起来 1.1 秒
 func light() -> bool:
@@ -90,7 +103,7 @@ func _taken_in() -> bool:
 
 # ================================================================ law.gd 来问的
 func near() -> bool:
-	if not is_instance_valid(who) or not out or not _toss.is_empty() or not _after.is_empty() or who.spec.has("on_mud") or _taken_in(): return false      # 晌午她坐在袋子上吃饭，拿不走
+	if not is_instance_valid(who) or not out or not _toss.is_empty() or not _after.is_empty() or not _give.is_empty() or _taken_in(): return false
 	var to: Vector2 = main.player.feet() - d.home - at()
 	return absf(to.x) < float(q.reach) and absf(to.y) < 20.0
 
@@ -98,13 +111,21 @@ func hints() -> PackedStringArray:
 	var o: PackedStringArray = PackedStringArray()
 	if not near() or not _haul.is_empty(): return o
 	if d._full > 0.0: o.append(main.word("bag_full"))
+	elif _sits(): o.append(main.word("swap_melon" if law.eco.count("melon_strip", false) > 0 else "ask_mud"))
 	else:
 		if busy(): o.append(main.word("hint_drag"))
 		if law.eco.count("melon_strip", false) > 0: o.append(main.word("swap_melon"))
 	return o
 
 func take() -> void:
-	if _sore > 0.0 or not _haul.is_empty(): return
+	if _sore > 0.0 or not _haul.is_empty() or _no >= 0.0: return
+	if _sits():
+		if not _trade():
+			_no = 0.0
+			who.startle(NOPE, 0.0)
+			law.sfx("pat")
+			_say("rope_sit")
+		return
 	if not busy():
 		if not _trade(): _say("rope_mine")
 		return
@@ -129,7 +150,8 @@ func _trade() -> bool:
 		, {}).ok:
 		d._full = 2.0
 		return true
-	_got()
+	if _sits(): _hand()
+	else: _got()
 	return true
 
 func _got() -> void:
@@ -147,6 +169,7 @@ func tick(dt: float) -> void:
 	if who != d._rope: _meet()
 	if main.air != null and float(main.air.hush) >= 0.6:       # 飞碟在头顶：谁都不动
 		_let_go()
+		_arm_back()
 		return
 	_stock()
 	_feet(dt)
@@ -159,12 +182,17 @@ func tick(dt: float) -> void:
 			slid = 0.0
 			_lie = 1 if out and under and float(who.spec.lift) > 0.0 else 0
 	if not _haul.is_empty(): _pull(dt)
-	if not _after.is_empty(): _chase(dt)
+	if _no >= 0.0: _shake_head(dt)
+	if not _give.is_empty(): _giving(dt)
+	elif not _after.is_empty(): _chase(dt)
 	elif _toss.is_empty() and (_owed or out and slid != 0.0) and not busy(): _turn_on()
 
 func _lose() -> void:
 	out = false                                             # 先收袋子：人已经没了，_let_go 不能再去问她站哪
 	_let_go()
+	_arm_back()
+	_give = {}
+	_no = -1.0
 	who = null
 	_toss = {}
 	_after = {}
@@ -180,17 +208,21 @@ func _meet() -> void:
 	_hop = -1.0
 	_lie = 0
 	out = d._rack()
+	if _sits():
+		if out: who._x = float(who.spec.at) + float(who._off)      # 走开过又回来的：还坐在袋子上
+		else: _to_work()
 	if out: _step_up()
 
 ## 袋子只在看不见的时候添、收
 func _stock() -> void:
-	if not _haul.is_empty() or not _toss.is_empty() or not _after.is_empty() or _owed: return
+	if not _haul.is_empty() or not _toss.is_empty() or not _after.is_empty() or not _give.is_empty() or _owed: return
 	var has: bool = d._rack()
 	if has == out or not law.unseen(d.home + Vector2(_well(), _ground(_well()))) or not law.unseen(d.home + at()): return
 	out = has
 	slid = 0.0
 	_lie = 1 if under else 0
 	if has: _step_up()
+	elif _sits(): _to_work()
 	elif under: who.spec["lift"] = 0
 
 ## 被偷过：袋子挪到脚底下踩着，不再走开。她那份 spec 是大家共用的，抄一份再改
@@ -228,6 +260,102 @@ func _feet(dt: float) -> void:
 			_lie = 1
 			law.sfx("pat")
 	elif out and absf(slid) < UNDER and float(who.spec.lift) > 0.0: who.spec["lift"] = LIFT if light() or not busy() else LIFT - 1.0
+
+# ---------------------------------------------------------------- 晌午坐着换
+## 瓜干和袋子在 _trade 里已经换好了，往后都是演的：她走开、换场都不会丢东西
+func _hand() -> void:
+	who.spec = who.spec.duplicate()                         # 大家共用的，抄一份再改
+	_lie = 1
+	_give = {"st": "hand", "t": 0.0, "x": float(who._x), "held": true}
+	who.startle(HAND, 0.0)
+	main.player.frozen = true
+	main.player.velocity = Vector2.ZERO
+	if main.player.look.has_method("reach"): main.player.look.reach(who.position + Vector2(15.0 * _f(), -20.0))      # 她伸出来的那只手
+
+func _arm_back() -> void:
+	if not bool(_give.get("held", false)): return
+	_give.held = false
+	if not main.player.carried: main.player.frozen = false
+	if main.player.look.has_method("reach"): main.player.look.reach(Vector2.INF)
+
+func _step_to(st: String, anim: String = "", face: int = 1) -> void:
+	_give.st = st
+	_give.t = 0.0
+	if anim == "": return
+	who._jolt = []
+	who.lead(anim, face)
+
+func _giving(dt: float) -> void:
+	var was: float = float(_give.t)
+	_give.t = was + dt
+	var t: float = float(_give.t)
+	var f: int = _f()
+	var turn: float = who.look.length("turn")
+	match str(_give.st):
+		"hand":
+			if was < ARRIVE and t >= ARRIVE:
+				law.sfx("pickup")
+				_arm_back()
+			if t >= 1.5: _step_to("shift")
+		"shift":                                               # 挪两下，一下两像素，身子跟着颠
+			var n: float = minf(t / 0.3, 2.0)
+			var hop: float = sin(PI * fmod(n, 1.0))
+			who._x = float(_give.x) + f * 2.0 * (floorf(n) + smoothstep(0.0, 1.0, fmod(n, 1.0)))
+			who.spec["lift"] = -SEAT + roundf(2.0 * hop)
+			if floorf(was / 0.3) != floorf(t / 0.3): law.sfx("pat")
+			if t >= 0.6: _step_to("rise", "turn", f)
+		"rise":                                                # 站起来，袋子鼓回来；转过身去
+			who.spec["lift"] = lerpf(-SEAT, 0.0, minf(t / 0.2, 1.0))
+			if t >= 0.1: _lie = 0
+			if t >= turn:
+				law.sfx("chair_drag")
+				_step_to("drag")
+		"drag":                                                # 往身后拽出来一截，递过去
+			slid = -f * 10.0 * smoothstep(0.0, 0.5, t)
+			if t >= 0.1: _lie = 2 if f < 0 else 9
+			if t >= 0.6:
+				var far: float = absf(main.player.feet().x - d.home.x - at().x)
+				_got()
+				_toss.sec = clampf(far / 160.0, 0.22, 0.6)
+				_toss.high = 9.0 + minf(far * 0.2, 20.0)
+				_step_to("give")
+		"give": if _toss.is_empty() and t >= 0.7: _step_to("round", "turn", -f)
+		"round": if t >= turn: _step_to("walk", "walk", f)
+		"walk":
+			who._x = move_toward(float(who._x), _bench(), float(who.look.book.walk) * dt)
+			if float(who._x) == _bench():
+				_give = {}
+				_to_work()
+
+## 架子边她站的地方（世界坐标）
+func _bench() -> float:
+	return float(who.spec.at) + float(who._off) + float(REST.at) * _f()
+
+## 饭吃完了：和下午一样站在架子边拽绳
+func _to_work() -> void:
+	var s: Dictionary = who.spec.duplicate()
+	for k: String in ["on_mud", "base", "lift"]: s.erase(k)
+	s.at = float(s.at) + float(REST.at) * _f()
+	s.merge({"act": "tug", "times": 3, "idle": 1, "mud": REST.mud}, true)
+	who.spec = s
+	who._x = float(s.at) + float(who._off)
+	who.facing = _f()
+	who.led = {}
+	who._jolt = []
+	who._next(RESIDENT.IDLE)
+	who.look._anim = ""
+	who._stand()
+
+## 没有瓜干：拍两下，头左右摆（没有单画的，整个人晃一像素）
+func _shake_head(dt: float) -> void:
+	var was: float = _no
+	_no += dt
+	if was < 0.2 and _no >= 0.2: law.sfx("pat")
+	var x0: float = float(who.spec.at) + float(who._off)
+	who._x = x0 + (float([0, -1, 0, 1, 0, -1, 0][clampi(int((_no - 0.4) * 10.0), 0, 6)]) if _no >= 0.4 else 0.0)
+	if _no >= 1.3:
+		_no = -1.0
+		who._x = x0
 
 # ---------------------------------------------------------------- 拽
 func _let_go() -> void:

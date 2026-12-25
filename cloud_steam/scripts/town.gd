@@ -76,15 +76,21 @@ func _now(spec: Dictionary) -> bool:
 	if spec.has("stock") and area.main.eco and int(area.main.eco.has(spec.stock[0]).stock.get(spec.stock[1], 0)) < int(spec.stock[2]): return false      # 摊上少了一件，那一格就空着
 	return not spec.has("when") or area.main.part in spec.when
 
-func set_part() -> void:
+## 天自己往下走的时候（day.gd），还看得见的先不换。返回还有没有没换的
+func set_part() -> bool:
+	var left := false
 	for i in props.size():
 		var p: Dictionary = props[i]
 		if not (p.spec.has("when") or p.spec.has("stock")) or p.off != _now(p.spec): continue
+		if p.spec.has("when") and not p.spec.has("stock") and area.main.day.sees(Rect2(area.v(p.spec.at) - Vector2(60, 60), Vector2(120, 120))):
+			left = true
+			continue
 		if not p.off and not p.gone: _lift(i)
 		p.off = not p.off
 		if p.off or p.gone or p.k < 0: continue
 		_props_in.get_or_add(p.k, []).append(i)
 		area.stream.want_prop(i, p.k)
+	return left
 
 ## 东西落在哪一块。副本只认副本那几块：别的地方没有它（圈尾的东西往右再摆一份，会摆到很远的另一圈头上）
 func _block_for(spec: Dictionary, tag: String) -> int:

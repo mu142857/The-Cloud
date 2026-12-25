@@ -336,11 +336,12 @@ func _process(dt: float) -> void:
 	visible = here
 	var p: CharacterBody2D = main.player
 	if not here:
+		if _part != main.part: _light_up()          # 天自己往下走的时候（day.gd），等她不在这儿再换灯
 		if _tint != 1.0:
 			_tint = 1.0
 			p.look.modulate = Color.WHITE
 		return
-	if _part != main.part: _light_up()
+	if _part != main.part and not main.day.on: _light_up()
 	for b in boats:
 		if b.has("rim"):
 			b.node.frame = int(_t * (5.0 if _held(b.x) else 10.0)) % int(b.node.vframes)      # 闸关着，水几乎不动

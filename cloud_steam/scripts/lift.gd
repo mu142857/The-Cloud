@@ -94,6 +94,7 @@ var stats := {"us": []}
 var _seen := false
 var dry := false                                 # 渠里没水：罐子是空的，筐停在上头不动。看 places 里的 needs
 var _dry_pic: Texture2D
+var _landed := true                              # 这一滴已经落进罐子了
 var _in_t := 0.0                                 # 没水时，她在筐里站稳几秒了
 
 func build(ar: Node2D, place_name: String, folder: String, at: Vector2, hanging: Node2D = null, back_z := 0) -> void:
@@ -125,6 +126,7 @@ func build(ar: Node2D, place_name: String, folder: String, at: Vector2, hanging:
 	add_child(_front)
 	voice.name = "声音"
 	add_child(voice)
+	voice.host = main
 	voice.build(book.sounds)
 	if spot.has("mat") and hang:
 		mat = Mat.new()
@@ -215,10 +217,13 @@ func _physics_process(dt: float) -> void:
 		_front.queue_redraw()
 	elif not grains.is_empty(): grains.clear()
 	var heard := 1.0 if here or inside() else 0.0
-	voice.want("滑轮", absf(v) / 146.0 * heard)
+	# 轮子、罐子、水管都在上头：绳放得越长听得越远，轮子声顺着绳子还传得下来一点
+	var far := 1.0 - smoothstep(240.0, 900.0, absf(from.y - float(spot.rope[1])))
+	voice.want("滑轮", absf(v) / 146.0 * heard * maxf(far, 0.35 if inside() else 0.12), 0.75 + 0.35 * minf(absf(v) / 146.0, 1.6))
 	voice.want("绳子吱呀", clampf(absf(xv) / 34.0 + absf(bv) / 60.0, 0.0, 1.0) * heard)
-	voice.want("接水", fill() * heard)
-	voice.want("放水", water() * heard)
+	voice.want("接水", fill() * heard * far, 1.3 - 0.4 * clampf(wait / float(r.stay[1]), 0.0, 1.0))      # 罐子越满，音越高
+	voice.want("放水", sqrt(water()) * heard * far)
+	if dry and spot.has("dry"): _drip(far)
 	voice.want("风", clampf(s / long * 1.3, 0.0, 1.0) if on else 0.0)
 	stats.us.append(Time.get_ticks_usec() - t0)
 	if stats.us.size() > 20000: stats.us = stats.us.slice(10000)
@@ -354,6 +359,14 @@ func _water_gone(on_: bool) -> void:
 	cargo = 1
 	crushed = 0
 
+## 陶管攒出来的那一滴，落进空罐子的那一刻响一声。画在 _draw_jar()
+func _drip(far: float) -> void:
+	var u := fmod(t, float(spot.dry.drip))
+	var y := float(spot.jar.top) + (long - s) / float(spot.jar.per)
+	var lands := 490.0 * u * u >= y - float(spot.jar.spout[1])
+	if lands and not _landed and far > 0.0: _say("滴水", far)
+	_landed = lands
+
 ## 没水：人站稳了，她的分量把刹车拽滑了一下，筐坠几像素，轮子转一点又咬住，干木头上掉渣。她走了慢慢收回去
 func _stuck(dt: float) -> void:
 	_in_t = _in_t + dt if on else 0.0
@@ -361,12 +374,13 @@ func _stuck(dt: float) -> void:
 	lever = move_toward(lever, 0.5 if v > 0.0 else 0.0, dt / 0.1)
 	if s == to: return
 	var way := signf(to - s)
+	if s == 0.0 and v == 0.0: _say("绷紧", 0.8)
 	v = move_toward(v, way * (60.0 if way > 0.0 else 14.0), 240.0 * dt)
 	s += v * dt
 	if (to - s) * way > 0.0: return
 	s = to
 	if way > 0.0:
-		_say("到头一顿", 0.6)
+		_say("咬住")
 		_jolt(v * 1.2)
 		xv += v * 0.2
 		for q: Dictionary in spot.wheels: _crumbs(Vector2(q.at[0], float(q.at[1]) + 6.0), 3)
@@ -482,6 +496,7 @@ func _ride(dt: float) -> void:
 		xv += rv * float(r.push)
 		rv = 0.0
 		_say("砸进筐", clampf(upv / 420.0, 0.2, 1.0))
+		if not dry: _say("绷紧", clampf(upv / 420.0, 0.2, 0.8))      # 没水的时候等坠那一下再吱
 		_jolt(upv * 0.5)
 		return
 	if daze > 0.0:
@@ -924,30 +939,46 @@ class Mat extends "res://scripts/hang.gd".Bridge:
 # ================================================================ 声音
 ## 循环的一直放着、只改大小，等功率淡入淡出；一下子的每次新开一个，换下来的旧的淡掉，不硬切。file 空着就什么都不做
 class Voices extends Node:
+	var host: Node                       # 喇叭挂在 main 上：换地图时慢慢收，不跟着吊篮一起断
 	var book := {}
 	var loops := {}                      # 名字 -> {node, now, to}
 	var shots := {}                      # 名字 -> 正在响的那个
 	func build(q: Dictionary) -> void:
 		for k: String in q:
-			if k.begins_with("_") or str(q[k].get("file", "")) == "": continue
+			if k.begins_with("_") or str(q[k].get("file", "")) == "" or DisplayServer.get_name() == "headless" or not ResourceLoader.exists(str(q[k].file)): continue
 			book[k] = q[k]
 			if q[k].has("loop"): loops[k] = {"node": _new(k, -80.0), "now": 0.0, "to": 0.0}
+	func _exit_tree() -> void:
+		var all: Array = shots.values()
+		for k: String in loops: all.append(loops[k].node)
+		for p: Variant in all:
+			if is_instance_valid(p) and p.is_inside_tree(): _fade(p, 0.4)
+		loops.clear()
+		shots.clear()
+	func _fade(p: AudioStreamPlayer, sec: float) -> void:
+		var tw := p.create_tween()
+		tw.tween_property(p, "volume_db", -60.0, sec)
+		tw.tween_callback(p.queue_free)
 	func _new(k: String, db: float) -> AudioStreamPlayer:
 		var p := AudioStreamPlayer.new()
 		p.stream = load(str(book[k].file))
+		if book[k].has("loop"):
+			var w: AudioStreamWAV = (p.stream as AudioStreamWAV).duplicate()
+			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			w.loop_end = int(w.get_length() * w.mix_rate)
+			p.stream = w
 		p.volume_db = db
-		add_child(p)
-		p.play()
+		host.add_child(p)
+		if not book[k].has("loop"): p.play()          # 循环的等要响了再放
 		return p
-	func want(k: String, loud: float) -> void:
-		if loops.has(k): loops[k].to = clampf(loud, 0.0, 1.0)
+	func want(k: String, loud: float, pitch := 1.0) -> void:
+		if not loops.has(k): return
+		loops[k].to = clampf(loud, 0.0, 1.0)
+		if loud > 0.0: loops[k].node.pitch_scale = pitch
 	func hit(k: String, loud: float) -> void:
 		if not book.has(k) or loops.has(k): return
 		var old: Variant = shots.get(k)          # 放完的已经没了，写死类型会报错
-		if is_instance_valid(old):
-			var tw := create_tween()
-			tw.tween_property(old, "volume_db", -60.0, float(book[k].fade))
-			tw.tween_callback(old.queue_free)
+		if is_instance_valid(old): _fade(old, float(book[k].fade))
 		var p := _new(k, float(book[k].loud) + linear_to_db(maxf(loud, 0.05)))
 		p.finished.connect(p.queue_free)
 		shots[k] = p
@@ -955,4 +986,6 @@ class Voices extends Node:
 		for k: String in loops:
 			var l: Dictionary = loops[k]
 			l.now = move_toward(l.now, l.to, dt / float(book[k].fade))
+			if l.now > 0.0 and not l.node.playing: l.node.play(randf() * l.node.stream.get_length())
+			elif l.now <= 0.0 and l.node.playing: l.node.stop()
 			l.node.volume_db = float(book[k].loud) + linear_to_db(maxf(sin(l.now * PI / 2.0), 0.0001))

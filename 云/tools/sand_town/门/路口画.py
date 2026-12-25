@@ -42,9 +42,25 @@ def 铃(a,x0,x1,y,n,seed):
         x=round(x0+(x1-x0)*(i+1)/(n+1)); t=(x-x0)/(x1-x0); yy=round(y+4*4*t*(1-t)*.9)+1; b=3+(i%2)
         put(a,x,yy,绳); box(a,x-1,yy+1,x+2,yy+b,铜[1]); put(a,x-1,yy+1,铜[2]); put(a,x,yy+1,铜[2]); box(a,x-1,yy+b,x+2,yy+b+1,铜[0]); put(a,x,yy+b+1,木[0])
     for x in (x0,x1): put(a,x,y-1,木[5]); put(a,x,y,木[0])
+def 过道光(g,w,h):
+    """车马店口：过道拐了个弯，看不见那头的天。里头一档一档暗下去，太阳从右后头斜着进来，在门槛上落一小块，左边墙脚沾一点"""
+    暗=hexs('140908','1d0d0a','2a120e','381812','4a2219')
+    for y in range(h):
+        for x in range(w):
+            d=边距(w,h,x,y,0)
+            if d<4.1: continue
+            t=3.4-(d-4.1)*.55-(1.5 if y<12 else .8 if y<18 else 0)-(.9 if x>11 else 0)+(.9 if y>26 and x<8 else 0)+(.5 if (y//5+x//4)%3==0 else 0)
+            g[y,x]=(*暗[int(np.clip(round(t),0,4))],255)
+    光=hexs('5e2f20','94583a','c98f62','ecc290')
+    for y,a,b in ((h-8,12,14),(h-7,11,14),(h-6,10,14),(h-5,9,13),(h-4,8,13),(h-3,7,12),(h-2,6,12),(h-1,5,11)):      # 越近越宽，往左下斜；边上一格半明半暗
+        for x in range(a,b+1):
+            if 边距(w,h,x,y,0)<3.2: continue
+            k=0 if x in (a,b) else 1 if y<h-6 else 3 if y>h-4 and a+1<x<b-1 else 2; g[y,x]=(*光[k],255)
+    for y,k in ((h-9,0),(h-8,0),(h-7,1),(h-6,1),(h-5,1)): g[y,4]=(*光[k],255)                     # 左墙脚沾的光
+    return g
 def 车马店口():
     """贴在车马店前墙最右边那截墙上。墙上 X238–262，地面 236"""
-    w,h=19,40; a=np.zeros((60,30,4),np.uint8); g=拱门(w,h,泥砖[1:],2.6,5,远=hexs('dfb48a','b98069','9c6545','c08d61')); ox,oy=5,20; m=g[...,3]>0; a[oy:oy+h,ox:ox+w][m]=g[m]
+    w,h=19,40; a=np.zeros((60,30,4),np.uint8); g=过道光(拱门(w,h,泥砖[1:],2.6,5),w,h); ox,oy=5,20; m=g[...,3]>0; a[oy:oy+h,ox:ox+w][m]=g[m]
     box(a,ox-1,59,ox+w+1,60,泥砖[4]); box(a,ox+3,59,ox+12,60,泥砖[6]); 铃(a,4,24,12,4,3); return a,[235,177]
 def 窖水路口():
     """暗渠里：崖上一个砖洞，洞口湿的"""

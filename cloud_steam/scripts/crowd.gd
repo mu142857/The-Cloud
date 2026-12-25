@@ -33,6 +33,7 @@ var shown := 0                                    # 这一帧画了几个
 var tick_us: Array = []
 var over := {}                                    # 哪一段换成多密、从哪到哪：{flow 的 id: {crowd: [早, 午, 下午, 傍晚], a, b}}。大秤（big_scale.gd）写，写完叫 reset()
 var _pool: Array[Sprite2D] = []
+var _part := ""                                   # 现在站着的是哪一段的人
 var _clock := 0.0
 var _seed := 1
 static var _sheets := []
@@ -58,6 +59,7 @@ func build(a: Node2D, path: String) -> void:
 func reset() -> void:
 	people.clear()
 	var part: String = area.main.part
+	_part = part
 	var keep_off := _busy_spots(part)
 	for f in spec.flow: for q in f.get("clear", []): keep_off.append(Vector3((q[0] + q[1]) / 2.0, _y(f.line, (q[0] + q[1]) / 2.0), (q[1] - q[0]) / 2.0))
 	var mine := []                                  # 已经站了人的地方，[x, y]
@@ -112,6 +114,32 @@ func reset() -> void:
 		done.append(p)
 	people.append_array(keepers)
 
+## 天自己往下走的时候（day.gd）：看得见的旧人（old）接着待着，出了镜头再走；新来的（wait）等他那块地方出了镜头再上。返回还有没有没换的
+func turn_over() -> bool:
+	if _part != area.main.part:
+		var old := people.filter(func(p): return not p.has("wait") and _seen(p))
+		reset()
+		for p in people: p["wait"] = true
+		for p in old: p["old"] = true
+		people.append_array(old)
+	var left := false
+	for p in people.duplicate():
+		if not p.has("old") and not p.has("wait"): continue
+		if _seen(p): left = true
+		elif p.has("old"): people.erase(p)
+		else: p.erase("wait")
+	return left
+
+func _seen(p: Dictionary) -> bool:
+	var x0 := minf(p.x0, p.x1)
+	var x1 := maxf(p.x0, p.x1)
+	if p.has("go") and _clock >= p.go.t:               # 正往集市里走的
+		x0 = _leaving(p).x
+		x1 = x0
+		if x0 >= p.go.end: return false
+	var y := _y(p.go.line if p.has("go") else p.line, x0)
+	return area.main.day.sees(Rect2(at.x + x0 - 24.0, at.y + minf(y, _y(p.line, x1)) - 60.0, x1 - x0 + 48.0, absf(y - _y(p.line, x1)) + 64.0))
+
 ## 这个人在 x0 和 x0 + far 之间来回走。那头站了人、出了这一段，就不走
 func _stroll(p: Dictionary, far: float, f: Dictionary, keep_off: Array, mine: Array) -> void:
 	var x: float = p.x0 + far
@@ -164,7 +192,7 @@ func _busy_spots(part: String) -> Array:
 	var planet: Dictionary = area.main.world.planets.get(area.main.planet_of.get(area.id, ""), {})
 	var spot := func(s: Dictionary, x: float, y: float, d: float):
 		for b in area.book.blocks: if b.id == s.area: out.append(Vector3(b.rect.position.x + x - at.x, b.rect.position.y + y - at.y, d))
-	for s in planet.get("residents", []): if part in s.get("when", [part]): spot.call(s, s.at, s.y, 40.0)
+	for s in planet.get("residents", []): if area.main.day.part_in(str(s.area)) in s.get("when", [area.main.day.part_in(str(s.area))]): spot.call(s, s.at, s.y, 40.0)
 	var law: Dictionary = planet.get("police", {})
 	for o in law.get("officers", []): for s in o.posts: if part in s.when and s.act != "walk": spot.call(s, s.at, s.y, 46.0)
 	for s in law.get("stalls", []): spot.call(s, s.stand, s.y, 26.0)
@@ -205,6 +233,7 @@ func _process(dt: float) -> void:
 	var n := 0
 	var hush: float = area.main.air.hush if area.main.air else 0.0
 	for p in people:
+		if p.has("wait"): continue
 		if hush > p.halt: p.t0 -= dt                # 飞碟来了：一个接一个停在原地，它走了接着做刚才的
 		var off: bool = p.has("go") and _clock >= p.go.t
 		if not off and (maxf(p.x0, p.x1) < view.position.x or minf(p.x0, p.x1) > view.end.x): continue

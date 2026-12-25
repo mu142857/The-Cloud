@@ -58,3 +58,26 @@ for name, walk in (("往东走", EAST), ("往地下走", DOWN)):
         else: idle, last = 0., at
         t += sec; here = at; have |= {flag} - {""}
     print(f"  一共约 {t / 60:.0f} 分钟；超过 {MOST} 秒没事做的：", "；".join(long) or "没有")
+
+# 全打通要多久：游戏里现在每一处都打通再回飞船，下一处总挑最近的。只算打通这些要做的事，偷、换、躲街上的飞碟、看风景都不算
+from itertools import permutations
+from 路 import G, D
+BIG = {"ji_scale_gone": "大秤", "pump_gone": "大喝水的", "ear_gone": "大耳朵"}
+press = {}
+for g in G["actions"]: press.setdefault(g["flag"], []).append(g["at"])
+press |= {D["door"]["flag"]: [D["door"]["open_from"]], "gj_drone_down": ["sand_ganji/沟底"], "stable_door": ["sand_qu_s1/上西口"], "ji_scale_gone": [D["tap"]["roof"]["at"], D["brake"]["at"]], "pump_gone": ["sand_qu_s4/塌井西沿"], "ear_gone": ["sand_lg_yao/水帘台梯脚"]}
+SEC = {"goods_stairs": 15, "old_tunnel": 20, "ji_cellar_open": 15, "gj_drone_down": 110, "stable_door": 30, "pump_gone": 60, "ear_gone": 120, "ji_scale_gone": 100, "top_bridge": 15, "top_knot": 20}      # 没写的算 10 秒；大秤从背后松闸绳 15 秒
+EARS = 60                                                                 # 头一回下暗渠，两只小耳朵
+print("\n全打通（只算打通要做的）")
+for order in permutations(BIG):
+    here, have, t, run, todo = EAST[0][0], set(), float(EARS), 0., list(order)
+    left = set(press)
+    while left:
+        a = go(here, have, SHUT)
+        can = [(a[x], f, x) for f in left if f not in BIG or f == todo[0] for x in press[f] if x in a and not (f == "top_bridge" and "top_knot" not in have and "top_knot" in press)]
+        if not can: break
+        d, f, x = min(can); run += d; t += d * SLOW + (15 if f == "ji_scale_gone" and x == D["brake"]["at"] else SEC.get(f, 10)); have.add(f); left.remove(f); here = x
+        if f in BIG: todo.pop(0)
+    name = " → ".join(BIG[f] for f in order)
+    if left: print(f"  {name}：走不成，{BIG[todo[0]]}这时候还走不到"); continue
+    d = go(here, have, SHUT)[EAST[0][0]]; print(f"  {name}：约 {(t + d * SLOW) / 60:.0f} 分钟，光跑 {run + d:.0f} 秒")
