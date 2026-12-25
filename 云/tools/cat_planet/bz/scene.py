@@ -296,29 +296,7 @@ def rack(L):
             L.paste(emp, X + 6 + c * 24, yy + 4)
         L.shade(rect(X + 3, yy, X + 123, yy + 40) & (XX > X + 80 + r * 10) & (YY < yy + 14 - r * 4), .9)
         L.put(rect(X + 3, yy + 41, X + 123, yy + 42), CRM, 5)
-        for c in range(5):                                  # 每格一张小标签，写的都一样
-            lx = X + 12 + c * 24
-            L.put(rect(lx, yy + 41, lx + 9, yy + 44), PAP, 4); L.flat(rect(lx + 2, yy + 42, lx + 4, yy + 43), INK); px(L, lx + 6, yy + 43, INK)
     wear(L, rect(X, Y, X + 126, Y + 96), 31, .92, .55, 6)
-    # 尺码表：大、中、小三只，大和中划掉了
-    px0, py0 = 150, 70
-    L.shade(rect(px0 + 2, py0 + 2, px0 + 56, py0 + 62), .9)
-    L.put(rect(px0, py0, px0 + 54, py0 + 60), PAP, 3.4 + noise(12, 9) * .5)
-    L.put(rect(px0, py0 + 60, px0 + 54, py0 + 60), PAP, 1); L.put(rect(px0 + 54, py0, px0 + 54, py0 + 60), PAP, 2)
-    px(L, px0 + 27, py0 + 2, RED); px(L, px0 + 26, py0 + 2, RED)
-    for k, (w, h) in enumerate(((16, 30), (13, 24), (10, 18))):
-        cx = px0 + 5 + (0, 18, 34)[k]; cy = py0 + 44 - h
-        L.put(rrect(cx, cy, cx + w, cy + h, 3), PAP, 1)
-        L.put(rrect(cx + 1, cy + 1, cx + w - 1, cy + h - 1, 2), PAP, 4)
-        L.put(rect(cx + 1, cy + 1, cx + w - 1, cy + 3), YEL, 4); L.put(rect(cx + 1, cy + h - 3, cx + w - 1, cy + h - 1), YEL, 3)
-        if k < 2:
-            L.put(line([(cx - 1, cy + 2), (cx + w + 1, cy + h - 2)], 2), np.array([RED]), 0)
-            L.put(line([(cx + w + 1, cy + 2), (cx - 1, cy + h - 2)], 2), np.array([RED]), 0)
-        else:
-            paw(L, cx + 3, cy + 7, RED)
-    for k, w in enumerate((40, 28)):
-        L.flat(rect(px0 + 6, py0 + 50 + k * 4, px0 + 6 + w, py0 + 50 + k * 4), INK)
-    L.put(poly([(px0 + 47, py0 + 60), (px0 + 54, py0 + 60), (px0 + 54, py0 + 53)]), PAP, 1)       # 卷起来的角
 
 
 def lamps(L):
@@ -376,11 +354,6 @@ def ticket(L):
                 gx, gy = i % 3, i // 3
                 L.flat(rect(X + 8 + k * 8 + gx * 2, Y + 10 + gy * 2, X + 9 + k * 8 + gx * 2, Y + 11 + gy * 2), CYAN)
     L.put(rect(X + 14, Y + 28, X + 30, Y + 30), DARK, 0)
-    L.put(rect(X + 16, Y + 30, X + 28, Y + 52), PAP, 4); L.put(rect(X + 28, Y + 30, X + 28, Y + 52), PAP, 2)
-    L.put(poly([(X + 16, Y + 53), (X + 28, Y + 53), (X + 28, Y + 56), (X + 22, Y + 53), (X + 19, Y + 56)]), PAP, 3)
-    for k, w in enumerate((8, 5, 8)):
-        L.flat(rect(X + 18, Y + 35 + k * 4, X + 18 + w, Y + 35 + k * 4), INK)
-    paw(L, X + 20, Y + 47, RED)
     px(L, X + 38, Y + 33, CYAN); L.put(disc(X + 8.5, Y + 34.5, 3.2), YEL, 3); px(L, X + 7, Y + 33, YEL[6])
     wear(L, rect(X, Y, X + 44, Y + 42), 71, .92, .7, 5)
 
