@@ -257,9 +257,8 @@ def queue_area(c, inn):
         x = 56 + i * 4 + (i // 5) * 5; c.put(c.rect(x, 126, x, 133) & inn, CHALK, -2 if i % 3 else -1)
     c.put(c.line([(55, 132), (73, 127)], 1), CHALK, -2)
     # 叫号牌：木板、青色数码、取号机
-    b = c.rrect(338, 104, 380, 132, 2); c.cast(b, 2, 2, 1., on=inn)
+    b = c.rrect(344, 114, 375, 134, 2); c.cast(b, 2, 2, 1., on=inn)
     c.put(b, WOOD, q(1.2 * relief(b, 4)) - 1. * ((Y.astype(int) % 7) == 3) - 1. * spots(X, Y, 9, 3, 7, .6))
-    text(c, '暖窝', 347, 106, PAPER, -1)
     scr = c.rect(349, 119, 370, 129); c.put(scr, DARK, 0)
     for i, dig in enumerate('03'):                                              # 七段数码：现在叫到 03
         seg7(c, 353 + i * 8, 121, dig)
@@ -391,17 +390,6 @@ def tool_room(c, inn):
     for x, k in ((668, 0), (704, 0)):
         small_valve(c, x, 134)
     c.put(c.rect(698, 129, 710, 130), BRASS, 2)                                   # 第三个把手是黄铜的，拧得发亮
-    # 「别拧」：越贴越多
-    note(c, 566, 98, 28, 16, PAPER, 1, tilt=1, words='别拧')
-    note(c, 617, 99, 13, 12, PAPERY, 2, tilt=-1, cross=True)
-    note(c, 571, 118, 12, 9, PAPERP, 3, tilt=1)
-    note(c, 574, 130, 11, 8, PAPER, 4, tilt=-1, tape=False)
-    note(c, 618, 116, 9, 8, PAPERY, 5)
-    note(c, 655, 148, 28, 16, PAPERY, 7, tilt=-1, words='别拧')
-    note(c, 643, 108, 30, 16, PAPERP, 8, tilt=1, words='也别')
-    note(c, 691, 149, 28, 16, PAPER, 9, tilt=1, words='拧吧')
-    c.put(c.line([(692, 158), (717, 155)], 1) & c.rect(691, 150, 719, 166), REDINK, 0)       # 「拧吧」被红笔划掉
-    note(c, 597, 115, 9, 7, PAPER, 10, tape=False, curl=False)                     # 贴在大阀门自己身上的
     # 工具板：每样工具后面画着轮廓，有一把不在
     bd = c.rrect(716, 100, 762, 132, 2); c.cast(bd, 2, 2, 1., on=wallm)
     c.put(bd, CARD, q(1.0 * relief(bd, 5)) - 1. * (cellrand(X // 4, Y // 4, 3) < .0) - 1. * spots(X, Y, 8, 6, 5, .6))
@@ -417,10 +405,8 @@ def tool_room(c, inn):
     c.put(c.rect(676, 126, 680, 127), DARK, 2); c.put(c.pts([(685, 132), (686, 131), (687, 130), (687, 129)]), TECH, -1)
     for x, y, rr in ((690, 124, 3), (693, 117, 2)):
         c.tint(c.ell(x - rr, y - rr * .7, x + rr, y + rr * .7) & inn, STEAM, .12)
-    # 管工：坐在工具箱边上睡着了，耳朵上也贴着一张
+    # 管工：坐在工具箱边上睡着了
     P.paste(c, P.sit('brown', 'yellow', 'dark', head='front', seed=31), 766, FL, flip=True, shadow_on=wallm)
-    note(c, 759, 126, 9, 7, PAPERY, 12, tilt=1, tape=False)
-    c.put(c.rect(782, FL - 4, 787, FL - 1), PAPERY, 0); c.put(c.rect(782, FL - 1, 787, FL), PAPERY, -2)   # 手边一沓没贴完的
 
 
 # ---------------------------------------------------------------- 拱门底下的偷听口
@@ -442,12 +428,11 @@ def listen(c, inn):
     mouth = c.poly([(926, 100), (922, 102), (919, 126), (922, 128)]); c.put(mouth, DARK, 0)
     c.put(c.rect(921, 110, 923, 118), CYD, 0); c.put(c.rect(922, 112, 922, 116), CY, 0)
     c.glow(920, 114, (12, 7), CYRGB, (.07, .10), clip=inn)
-    # 三个听的：一个踩着箱子把耳朵凑上去，一个坐着记，一个听睡着了
+    # 三个听的：一个踩着箱子把耳朵凑上去，一个坐着，一个听睡着了
     cr = c.rect(894, FL - 11, 916, FL); c.put(cr, CARD, q(1.0 * relief(cr, 4)) - 1. * (Y > FL - 2) - 1. * spots(X, Y, 6, 4, 2, .6)); c.put(c.rect(903, FL - 11, 906, FL - 6), TAPE, 0)
     P.paste(c, P.stand('ink', 'lilac', 'white', arms='up', head='back', seed=41), 904, FL - 12, shadow_on=wallm)
     P.paste(c, P.sit('cream', 'teal', 'dark', head='front', seed=42), 870, FL, shadow_on=wallm)
     P.paste(c, P.curl('ginger', 'rust', 'white', head='open', seed=43), 822, FL, shadow_on=wallm)
-    c.put(c.rect(886, FL - 16, 892, FL - 9), PAPER, np.where(X > 888, -1., 0.)); c.put(c.rect(887, FL - 14, 890, FL - 14) | c.rect(887, FL - 12, 889, FL - 12), INK, 0)   # 手里的本子
 
 
 # ---------------------------------------------------------------- 合成
