@@ -85,11 +85,13 @@ def 撑(L, a, b, w=5, c=1):
     K, q = 窗画(L, min(a[0], b[0]) - 8, min(a[1], b[1]) - 8, max(a[0], b[0]) + 8, max(a[1], b[1]) + 8); 棍(q, K, a, b, w, c, 4); L.贴(K, q)
 # ---------------------------------------------------------------- 叶
 亮叶 = {111, 112, 122, 123, 135, 155, 182, 185, 187, 203}              # 正接着亮缝的几团才发亮，别处都是暗绿的整团
-def 团(L, x0, x1, y0, bot, vines=(), z=(5, 8), sd=1, dens=1., calm=False, core=.40, edge=.60, vz=None, bud=.15, 大=(), dl=0., rim=.09, sway=6, warm=None, 顶=0):
+def 团(L, x0, x1, y0, bot, vines=(), z=(5, 8), sd=1, dens=1., calm=False, core=.40, edge=.60, vz=None, bud=.15, 大=(), dl=0., rim=.09, sway=6, warm=None, 顶=0, 顶线=None):
     """一大团：mass 加一排垂下来的条。vines=[(x,长)…] 或 [(x,y,长)…]；大=[(x,y,半张多长,歪,色族)…] 看得见叶脉的大叶子。"""
     B = max([b for _, b in bot] + [v[-1] + (v[1] if len(v) == 3 else y0) for v in vines] + [y0]) + 40; xs = [x0, x1] + [v[0] for v in vines] + [b[0] for b in 大]; K, q = 窗画(L, min(xs) - 44, y0 - 44, max(xs) + 44, B); y = K.Ye(sd); y.warm = warm; dim = sd < 400 and sd not in 亮叶 and not calm; 亮团 = not calm and not dim; calm = True; core, edge = (.44, .14) if dim else (.40, .52) if 亮团 else (core, edge); 台_ = 30 < sd < 70; lt = np.clip(亮(K) * (.40 if dim or 台_ else .54) + (.30 if dim or 台_ else .40) + dl, 0, 1); vz = vz or (z[0] * .85, z[1] * .9)
     if bot and 顶:                                                                       # 长在崖上的一团：顶上也不齐，两头低下去
         lf, tp = y.leaf, line1(int(x1 - x0) + 3, 17, sd); y.leaf = lambda x, yy, zz, *a, **k: None if yy < y0 + 顶 * (.1 + .7 * tp[int(np.clip(x - x0, 0, x1 - x0))] + 1.5 * abs((x - x0) / (x1 - x0) - .5)**2.2 * 2) else lf(x, yy, zz, *a, **k); y.mass(x0, x1, y0, bot, z, dens); y.leaf = lf
+    elif bot and 顶线:                                                                    # 顺着斜的树枝或者崖沿长：顶线(x) 往上不许有叶子
+        lf, tp = y.leaf, line1(int(x1 - x0) + 3, 9, sd); y.leaf = lambda x, yy, zz, *a, **k: None if yy < 顶线(x) + 5 * tp[int(np.clip(x - x0, 0, x1 - x0))] else lf(x, yy, zz, *a, **k); y.mass(x0, x1, y0, bot, z, dens); y.leaf = lf
     elif bot: y.mass(x0, x1, y0, bot, z, dens)
     for v in vines: x, yy, n = v if len(v) == 3 else (v[0], y0, v[1]); y.vine(x, yy, n, vz, 1.32, sway, bud=bud)
     K.calm(y, q, lt, 日, core, edge, hi=.74); L.贴(K, q)      # 里头一整块暗，只有朝亮缝的外沿亮，亮到浅黄绿为止，不到米白
