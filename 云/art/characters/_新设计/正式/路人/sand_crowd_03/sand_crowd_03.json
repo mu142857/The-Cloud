@@ -1,0 +1,25 @@
+{
+ "_comment": "tools/beings/crowd.py 生成，别手改。图里朝右，100ms 一帧，一行 cols 帧。frames 里重复的帧号 = 停住。eyes：每帧眼睛的位置 [x, y]（这一帧里的像素）；null = 看不见人（闭着眼、发晕、脸正对镜头）。look：每帧头朝哪，度数，0 = 正前方、往下为正、180 = 扭头看身后。",
+ "frame": [
+  80,
+  68
+ ],
+ "sheet": "sand_crowd_03.png",
+ "count": 19,
+ "cols": 10,
+ "anchor": [
+  36,
+  63
+ ],
+ "faces": "right",
+ "ms": 100,
+ "note": "路人：驮家当的，背一只打补丁的大麻袋。不挡路，不抓人",
+ "walk": 20,
+ "anims": {
+  "idle": {"frames": [0, 0, 1, 1, 1, 4, 4, 4, 4, 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 2, 2, 2, 3, 3, 0, 0], "loop": true, "note": "站着看：探头瞧瞧，回头看一眼"},
+  "haggle": {"frames": [5, 5, 6, 6, 10, 10, 10, 7, 7, 9, 9, 8, 8, 8, 8, 5, 6, 5], "loop": true, "note": "讨价还价：伸手比价，瞪眼，摇头，凑近再磨一句"},
+  "walk": {"frames": [11, 12, 13, 14, 15, 16, 17, 18], "loop": true, "note": "走路，每帧往前 2.0 像素（20 像素 / 秒）"}
+ },
+ "eyes": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+ "look": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}

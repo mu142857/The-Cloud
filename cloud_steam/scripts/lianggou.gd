@@ -48,7 +48,7 @@ func build(a: Node2D, s: Dictionary) -> void:
 	settle()
 	for i in items: if i.node and _dusk.tones.has(str(i.node.name)): _toned.append([i.node, str(_dusk.tones[str(i.node.name)])])
 	for i in _lamps: _toned.append([i.node, "亮"])
-	for s in _swaps.values(): _toned.append([s[1].node, "亮"])
+	for q in _swaps.values(): _toned.append([q[1].node, "亮"])
 
 func _z_at(q: Array) -> int:
 	return int(_z[q[0]]) + int(q[1])
@@ -268,8 +268,8 @@ func _show_water() -> void:
 		_put(_masks[k], see and k == now)
 		if k == "shut": _masks[k].node.position.y += sunk()
 	for i in _refs:
-		_put(i, see and i.set == now)
-		i.node.position -= _masks[i.set].zone.position
+		_put(i, see and i["set"] == now)
+		i.node.position -= _masks[i["set"]].zone.position
 		i.node.frame = _wave(float(w.ms[0 if now == "open" else 1])) % int(i.node.vframes)
 	_drops_fall.visible = see
 	if not see: return

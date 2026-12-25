@@ -70,7 +70,7 @@ func run(test: Node) -> void:
 	for k in ["镇西", "下街", "屋顶", "上街", "晒场", "窑坡", "土坑", "地下", "老窑", "暗渠", "暗上", "赶集", "集市"]: t.ok(count.has(k), "%s 的前景没接上" % k)
 	t.ok(s.wides.all(func(w): return not w.path.get_file().begins_with("最前")), "旧的剪影还叠着")
 	for w in all: t.ok(w.size == Vector2(_pic(w).get_width() / float(w.spec.get("cells", 1)), _pic(w).get_height()), "%s 的大小和图对不上" % w.path)
-	for n in ["sand_zhenxi/飞船", "面铺门口", "sand_ganji/路西头", "上街东口", "sand_tukeng/坑底", "sand_yaopo/老窑井脚", "sand_qu_x1/灯洞", "sand_qu_s2/深井口"]:
+	for n in ["sand_zhenxi/飞船", "面铺门口", "sand_ganji/路西头", "上街东口", "sand_tukeng/瓜地口", "sand_yaopo/老窑井脚", "sand_qu_x1/渠尾", "sand_qu_s2/深井口"]:
 		main.enter_at(n)
 		main.snap_cam()
 		await t.f(30)

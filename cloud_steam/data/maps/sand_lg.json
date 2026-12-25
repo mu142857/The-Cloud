@@ -2231,12 +2231,12 @@
     "pic": "res://art/newlook/lianggou/沟口_12_前景近.png",
     "size": [
      2648,
-     369
+     351
     ],
     "cells": 1,
     "at": [
      -60,
-     671
+     689
     ],
     "speed": [
      1.6,
@@ -2252,12 +2252,12 @@
     "n": "半腰_12_前景近",
     "pic": "res://art/newlook/lianggou/半腰_12_前景近.png",
     "size": [
-     1267,
+     1224,
      681
     ],
     "cells": 1,
     "at": [
-     410,
+     453,
      1040
     ],
     "speed": [

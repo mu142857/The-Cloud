@@ -20,6 +20,11 @@ def 外头(r,m,日,R=40,地=None):
     """后墙上的窗洞：外头是太阳照着的天。离太阳近的最亮，一档一档，边是歪的。地 = 远处的坡从哪一行开始"""
     d=np.hypot(r.X-日[0],(r.Y-日[1])*1.25)+(r.ns(14,4)-.5)*12; t=np.clip(d/R,0,1.4); r.put(m,'布粉',np.floor((.76-.15*t)*24)/24,False,True); q=m&(d<R*.72); r.K[q]=ID['布黄']; r.V[q]=(np.floor((.92-.18*d/R)*22)/22)[q]; q=m&(d<R*.26); r.K[q]=ID['布白']; r.V[q]=.95
     if 地: q=m&(r.Y>地+r.lx(12)[None]*3); r.K[q]=ID['布粉']; r.V[q]=.54
+def 后窗(r,x0,y0,x1,y1,日,R=40,地=None,框='木',台=True):
+    """后墙上的一扇窗：左边和上边看得见墙的厚（背光），右边那截墙厚照得到光，底下一条窗台。返回能看出去的那块。"""
+    o=r.box(x0,y0,x1,y1); r.put(r.box(x0-2,y0-2,x1+2,y1+2),框,.27+(r.ns(9,3)-.5)*.06,True,True); r.put(o,'粉',.30,True,True); r.put(o&(r.X>x1-3),'黄',.56,True,True); m=r.box(x0+2,y0+2,x1-3,y1); 外头(r,m,日,R,地)
+    if 台: q=r.box(x0-3,y1+1,x1+3,y1+3); r.put(q,框,.40,True,True); r.dv(q&(r.Y==y1+1),.20); r.dv(r.box(x0-2,y1+4,x1+4,y1+6),-.06)
+    return m
 def 柱光(r,p,y1,w,落=True,**k): r.光(p,y1,w,land=落,**k)
 def 小图(w,h,seed,画,foot=None):
     """一件小东西，画在自己那么大的图上"""

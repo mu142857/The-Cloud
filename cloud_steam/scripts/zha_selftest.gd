@@ -54,7 +54,7 @@ func _look() -> void:
 			var due: bool = view.intersects(Rect2(w.at, w.size)) and a.stream._wide_due(w, main.cam_pos) > 0.0
 			if due: seen[w.path] = true
 			t.ok(not due or w.node != null and w.node.visible, "镜头在 %d，%s 没画出来" % [x, w.path.get_file()])
-	t.ok(seen.size() > 30, "底下一路只看见 %d 张" % seen.size())
+	t.ok(seen.size() > 24, "底下一路只看见 %d 张" % seen.size())      # 连波光一共 28 张；光柱归太阳光画，不算
 	main.enter_at("sand_qu_s1/上西口")
 	main.snap_cam()
 	await t.f(30)

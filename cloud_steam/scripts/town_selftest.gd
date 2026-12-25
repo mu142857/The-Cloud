@@ -348,14 +348,14 @@ func _newground() -> void:
 	var a: Node2D = main.area
 	var s: Node2D = a.stream
 	ok(main.newlook, "这一份要加 --newlook")
-	# 跨块的图：照左上来光画的影子一张都不许在，光柱四张都是加法
+	# 跨块的图：照左上来光画的影子一张都不许在，光柱三张都是加法（镇西那块的光柱是空图，jing_make.py 不出）
 	var beams := 0
 	for w in s.wides:
 		var n: String = w.path.get_file().get_basename()
 		ok(w.spec.get("look", "new") == "new", "%s 是旧样子的" % w.path)
 		ok(not (n in ["崖影", "树影", "剖影", "墙根"] or n.begins_with("屋影_") or n.contains("_影") and not n.begins_with("影_") and not str(w.path).contains("/渠/") or n.contains("_沉")), "旧影子 %s 还叠着" % n)
 		if n.begins_with("光柱") and not str(w.path).contains("/渠/"): beams += 1
-	ok(beams == 4, "镇上的光柱该有 4 张，有 %d" % beams)
+	ok(beams == 3, "镇上的光柱该有 3 张，有 %d" % beams)
 	# 傍晚：井口的光变橙，它落在地上、水上的那块亮跟着换成橙的那张；天亮了收掉
 	var eve: Array = s.wides.filter(func(w): return w.spec.has("eve"))
 	ok(eve.size() >= 15, "傍晚换的光斑只有 %d 张" % eve.size())

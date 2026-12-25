@@ -145,7 +145,7 @@ func _light() -> void:
 			got[str(q.spec.id).get_file()] = true
 			t.ok(q.lit.visible and q.lit.position == q.node.position and q.lit.get_index() > q.node.get_index(), "%s 在原位，光该盖在上面" % q.spec.id)
 			t.ok(not str(q.node.get_meta("path")).ends_with("_光.png") and town._image(q).get_size() == town._rgba(q.node).get_used_rect().size, "变成 %s 会带着光" % q.spec.id)
-	t.ok(got.size() == 7, "照着光的小物件该有 7 件，有 %s" % [got.keys()])
+	t.ok(got.size() == 13, "照着光的小物件该有 13 件，有 %s" % [got.keys()])
 	await _at("面铺门口")
 	var desk: Dictionary = town.props[town._index["sand_huaishu/小职员的桌子"]]
 	var jar: Dictionary = town.props[town._index["sand_huaishu/面缸"]]
@@ -171,7 +171,7 @@ func _cloth() -> void:
 	main.snap_cam()
 	await t.f(30)
 	await t.until(func(): return not a.stream.busy(), 6.0)
-	var all: Array = a.stream.wides.filter(func(w): return str(w.path).get_file().begins_with("染布"))
+	var all: Array = a.stream.wides.filter(func(w): return str(w.path).get_file().begins_with("染布") and not str(w.path).contains("/前/"))      # 前景里也有一匹
 	t.ok(all.size() == 7, "染布该有 7 匹，有 %d 匹" % all.size())
 	t.ok(a.stream.wides.any(func(w): return str(w.path).ends_with("白布的绳和杆.png") and w.node and w.node.visible), "白布的绳和杆没画")
 	var seen := {}
