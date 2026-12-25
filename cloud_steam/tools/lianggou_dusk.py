@@ -16,6 +16,12 @@ ROOMS = {h["id"]: f"{f.parent.name}/{h['id']}" for f in sorted((ROOT / "art/area
 used = set()
 
 
+def wider(im):
+    """和 lianggou_make.py 的 wider 一样：右边、上头接长，太阳往镇上那个挪的时候不露边。上头多接 28 行：傍晚镇上的太阳落得低，挪得多"""
+    import numpy as np
+    a = np.array(im); a = np.concatenate([a, a[:, ::-1][:, 1:49]], 1); return Image.fromarray(np.concatenate([a[1:29][::-1], a], 0))
+
+
 def take(name, size, im=None):
     p = OUT / name
     im = im or Image.open(SRC / name).convert("RGBA")
@@ -26,10 +32,14 @@ def take(name, size, im=None):
 
 
 day = {q["n"]: q for q in G["far"] + G["out"]}
-swap = {n: day[n] | dict(pic=take(n + ".png", day[n]["size"])) for n in ("1_亮缝", "外_天")}
+swap = {n: day[n] | dict(pic=take(n + ".png", day[n]["size"], wider(Image.open(SRC / (n + ".png")).convert("RGBA")) if n == "外_天" else None)) for n in ("1_亮缝", "外_天")}
 # 不跟着「近」的那些，各跟哪一种。亮 = 一点不暗（画好的傍晚、自己发光的火）
 tones = dict.fromkeys([*swap, "火苗", "炉火_茶棚", "吊灯1", "吊灯2"], "亮") | {"2_远崖": "远", "3_中崖": "远", "4_近崖": "近崖", "倒影1": "缝影", "倒影2": "远", "倒影3": "远", "倒影4": "近崖"}
 tones |= {q["n"]: "外" for q in G["out"] if q["n"] not in tones}
+# 坐吊篮一路身后的集市：布过去以后后头就是镇上的天，颜色照镇上傍晚的（data/sun.json 的 远、景），最远两层跟着「远」，近两层跟着「景」，中间那层取一半
+EVE = read(ROOT / "data/sun.json")["时段"]["evening"]; mid = [round((a + b) / 2, 3) for a, b in zip(EVE["远"], EVE["景"])]
+own = {"望远": EVE["远"], "望中": mid, "望近": EVE["景"], "望檐": [round(v * k, 3) for v, k in zip(EVE["景"], (.97, .94, .93))]}
+tones |= {q["n"]: q["with_"] for q in G["way"]["layers"]}
 lamps = [dict(n="灯_" + q["n"], pic=take(q["图"], q["size"]), size=q["size"], cells=1, at=q["at"], z=["main", 1]) | ({"fades": ROOMS[q["屋"]]} if q["屋"] else {}) for q in D["灯"]]
 # 三家屋里：和白天那张一样大、一个轮廓，盖在它上面，进了那间屋才露（scripts/lianggou.gd 当灯一样管，露不露反过来）。次序：屋 → 水光 → 小东西 → 人 → 前墙
 WALK = {f.parent.name: read(f) for f in (ROOT / "art/areas").glob("sand_lg_*/walk.json")}
@@ -48,9 +58,9 @@ for (h, over), qs in pile.items():
         im.alpha_composite(one, (q["at"][0] - at[0], q["at"][1] - at[1]))
     assert im.getchannel("A").tobytes() == old.getchannel("A").tobytes(), f"{h} 的 {over}：傍晚和白天的轮廓对不上"
     lamps.append(dict(n=qs[0]["图"][:-4], pic=take(qs[0]["图"], old.size, im), size=list(old.size), cells=1, at=at, z=["main", 2 if over == "室内" else 3], room=ROOMS[h]) | ({} if over == "室内" else {"prop": f"{b}/{d['id']}"}))
-book = dict(_comment="tools/lianggou_dusk.py 生成，别手改。凉沟的傍晚，scripts/lianggou.gd 的 dusk() 读。坐标是沟坐标，镜头 = 镜头左上角。names / table = 镜头 y → 每一种傍晚乘什么；deep = 地底下换成的颜色；deep_at = 哪儿算地底下：黑道和水道（y 过 1400，x 880 → 480），泉眼底下（x 1400 → 1060、y 2060 → 2200）；reach = 走出凉沟多远换回镇上的：往西 x、坐筐往下 y、往东 x",
+book = dict(_comment="tools/lianggou_dusk.py 生成，别手改。凉沟的傍晚，scripts/lianggou.gd 的 dusk() 读。坐标是沟坐标，镜头 = 镜头左上角。names / table = 镜头 y → 每一种傍晚乘什么；deep = 地底下换成的颜色；deep_at = 哪儿算地底下：黑道和水道（y 过 1400，x 880 → 480），泉眼底下（x 1400 → 1060、y 2060 → 2200）；own = 半路那几层各乘什么，不跟镜头高低变；reach = 走出凉沟多远换回镇上的：往西 x、坐吊篮往下 y、往东 x",
             names=D["乘色"]["层名"], table=D["乘色"]["表"], deep=D["乘色"]["地底"], deep_at=dict(west=[880, 480], below=1400, spring_x=[1400, 1060], spring_y=[2060, 2200]),
-            reach=dict(west=[-240, 0], down=[2700, 2883], east=[2760, 3000]), tones=tones, swap=swap, lamps=lamps)
+            reach=dict(west=[-240, 0], down=[2700, 2883], east=[2760, 3000]), tones=tones, own=own, swap=swap, lamps=lamps)
 assert book["names"] == ["近", "前", "远", "近崖", "外", "缝影"], "层名变了，lianggou.gd 的 dusk() 要跟着看一遍"
 (ROOT / "data/maps/sand_lg_dusk.json").write_text(json.dumps(book, ensure_ascii=False, indent=1) + "\n")
 for p in OUT.rglob("*.png"):

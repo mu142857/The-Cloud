@@ -13,13 +13,13 @@ extends Node2D
 ## 压迫感：离她 520 像素开始，60 以内最重，来和走是同一条曲线。这个数推给 air.press，灯、长影子、布、路人、居民自己去读。
 ## 机身有分量：远的时候高，近了慢慢沉下来；到她头上停住、眯着眼盯，灯自己从她身上扫过去，赖一会儿才追上去（drag、sunk）。at 是灯照的地方，规矩只看它；eye 是机身和灯口在哪，只管画。
 ## 它走的时候颜色从远处、从天上先流回来（ebb），沙粒落下，布再动，鸟最后回来。布和人停没停看 air.hush。
-## 从后往前：东西的长影子 →（人）→ 灯 → 沙 → 鸟 → 机身 →（最前面的剪影）→ 抽颜色的那张片（先压过来的大影子也在里头，它要爬上货包和罐子）。
+## 从后往前：东西的长影子 →（人）→ 灯 → 沙 → 鸟 → 断线 → 眼 → 机身和眼皮 →（最前面的剪影）→ 抽颜色的那张片（先压过来的大影子也在里头，它要爬上货包和罐子）。
 ## 沙一颗也不用脚本算，全在 drone_dust.gdshader 的顶点里。
 ## law.gd 建，挂在区域底下，跟着区域一起放掉。
 
 const RULES := "res://data/drone.json"
 const LOOKS := "res://data/drone_look.json"
-const PIC := "res://art/drone/body.png"        # 正式的机身，有就用。灯心在图里哪儿写在 drone_look.json 的「图」
+const PICS := "res://art/newlook/drone/"       # 机身、眼、眼皮、断线四张，一个大小的格子，灯心对着同一点。数在 drone_look.json 的「机身」
 const HUM := "res://audio/sfx/drone_hum.wav"   # 低沉的嗡声，循环的。还没有，有了自己会响
 const VIEW := Vector2(480, 270)
 const FAR := 760.0                             # 离这么远就什么都不画
@@ -44,6 +44,7 @@ var ebb := 0.0                                 # 0 它在来，1 它在走
 var caught_n := 0
 
 var _t := 0.0                                  # 这一趟飞了几秒。开头在最东边，正要往西
+var _pace := 1.0                               # 这一趟走得多快，1 = 照设计的速度
 var _st := 0.0                                 # 这个状态几秒了
 var _off := 0.0                                # 离开巡的那条线多远：下来捞人、飞回去的时候
 var _off0 := 0.0
@@ -66,7 +67,15 @@ var _jolt := 9.0                               # 头顶停着的时候她按了�
 var _tilted: Sprite2D                          # 正歪着的那张图，和它本来放哪
 var _seat := Vector2.ZERO
 var _tip := 1.0                                # 罐子往哪边歪；0 = 原地蹦一下
-var _lid := 0                                  # 眼睛眯几像素
+var _pics := {}                                # 四张图
+var _face := [-1, -1, -1, -1]                  # 正画着的：歪第几行、叶子第几格、眼皮第几格、眼睛第几格。变了才重画
+var _lean := 0.0                               # 歪几度，负的 = 西头低
+var _lean_v := 0.0
+var _slow := 0.0                               # 抹平了的快慢，拿来看它是不是在急刹
+var _fast := false                             # 刚才飞得快，这会儿刹住就抖一下
+var _jar := 9.0                                # 抖了几秒，和照着哪一串抖
+var _jars: Array = []
+var _rang := false                             # 这一趟来，铃响过了没有
 var _stop := -1                                # 她到过的最后一个躲的地方，stops 里第几个
 var _shook: Sprite2D                           # 正在抖的那张伪装
 var _flee_way := 1.0
@@ -81,6 +90,7 @@ var _rim: Node2D
 var _dust: Node2D
 var _hull: Node2D
 var _eye: Node2D
+var _wire: Node2D
 var _drain: ColorRect
 var _hum: AudioStreamPlayer
 
@@ -119,10 +129,11 @@ func build(l: Node) -> void:
 	_push(_sand, same)
 	_dust = _canvas(area.chen_z + 4, _draw_birds)
 	_dust.material = CanvasItemMaterial.new()                 # 自己带一份材质，air.gd 就不来染它
-	_hull = _canvas(area.chen_z + 5, _draw_hull)
-	_hull.material = CanvasItemMaterial.new()
-	_eye = _canvas(area.chen_z + 6, _draw_eye)
-	_eye.material = CanvasItemMaterial.new()
+	for n: String in ["机身", "眼", "眼皮", "断线"]: _pics[n] = load(PICS + n + ".png")
+	_wire = _canvas(area.chen_z + 5, _draw_wire)              # 眼窝是空的，眼要在机身后面
+	_eye = _canvas(area.chen_z + 5, _draw_eye)
+	_hull = _canvas(area.chen_z + 6, _draw_hull)
+	for n: Node2D in [_wire, _eye, _hull]: n.material = CanvasItemMaterial.new()
 	var q: Dictionary = spec["抽"]
 	_drain = _sheet("res://scripts/drone_air.gdshader", 3990, same)      # 在 indoor.gd 那张片（4000）底下
 	_drain.size = VIEW
@@ -186,6 +197,19 @@ func _place() -> void:
 	at = home + Vector2(float(p[0]) + _off, float(rule.lens_y) + _sunk + float(spec["浮"]) * sin(_clock * 1.7))
 	eye = at + Vector2(_aside, 0.0)
 
+## 她变好了，灯到她身上就慢下来，正中的时候几乎停住，看够了再走。没变的时候照旧匀速，规矩的数不变
+func _dwell(dt: float) -> float:
+	var g: Array = spec["盯"]["停灯"]
+	var her: Vector2 = main.player.feet() - home
+	var on: bool = state == FLY and main.player.look.disguised() and _level() > 0.5 and not _covered(her)
+	var want: float = lerpf(float(g[0]), 1.0, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else 1.0
+	_pace = lerpf(_pace, want, minf(dt * 12.0, 1.0))
+	return _pace
+
+func _covered(p: Vector2) -> bool:
+	for c: Dictionary in rule.cover: if p.x >= float(c.x0) and p.x <= float(c.x1) and p.y > float(c.feet_below): return true
+	return false
+
 ## 她在不在这一层：在暗渠里、集市底下两层，它和她没关系
 func _level() -> float:
 	return 1.0 - smoothstep(130.0, 260.0, absf(main.player.feet().y - home.y - 400.0))
@@ -226,7 +250,7 @@ func lit(feet: Vector2) -> bool:
 	var p := feet - home
 	var fall := (p.y - (at.y - home.y)) / maxf(land(at.x) - at.y, 1.0)
 	if fall <= 0.0 or fall > 1.4: return false
-	for c in rule.cover: if p.x >= float(c.x0) and p.x <= float(c.x1) and p.y > float(c.feet_below): return false
+	if _covered(p): return false
 	return absf(feet.x - lerpf(eye.x, at.x, minf(fall, 1.2))) < lerpf(float(rule.light_top) / 2.0, _low, clampf(fall, 0.0, 1.0))
 
 func _watch(dt: float) -> void:
@@ -369,7 +393,7 @@ func _home(dt: float) -> void:
 # ================================================================ 每帧
 func _physics_process(dt: float) -> void:
 	_clock += dt
-	if state in [FLY, BACK]: _t += dt                      # 提着她的时候这一趟先停着
+	if state in [FLY, BACK]: _t += dt * _dwell(dt)          # 提着她的时候这一趟先停着
 	if state == FLY: _watch(dt)
 	elif state == BACK:
 		_home(dt)
@@ -380,8 +404,34 @@ func _physics_process(dt: float) -> void:
 	var v := (eye.x - _was) / maxf(dt, 0.001)
 	if absf(v) > 1500.0: v = 0.0                           # 换到路口上空那一下，线不甩
 	_was = eye.x
+	_sway(v, dt)
 	_lag_v += (-(_lag + v * 0.11) * 30.0 - _lag_v * 2.2) * dt
 	_lag += _lag_v * dt
+
+## 机身歪多少：往哪边飞哪边低，起步更低，急刹翘起来再晃回去。刹住那一下、铃响那一下抖两三格
+func _sway(v: float, dt: float) -> void:
+	var b: Dictionary = spec["机身"]
+	_slow = lerpf(_slow, v, minf(dt * 8.0, 1.0))
+	var push: float = clampf((v - _slow) * 8.0, -90.0, 90.0)
+	var want: float = clampf(v * float(b["飞"]) + push * float(b["冲"]), -6.0, 6.0)
+	_lean_v += ((want - _lean) * float(b["弹"]) - _lean_v * float(b["收"])) * dt
+	_lean = clampf(_lean + _lean_v * dt, -7.0, 7.0)
+	_jar += dt
+	if absf(v) > 55.0: _fast = true
+	elif _fast and absf(v) < 18.0:
+		_fast = false
+		_shake(b["刹抖"])
+	var d: float = (eye.x - main.player.position.x) * way         # 负的 = 还没到她头上
+	if d > 0.0 or d < -float(rule.warn): _rang = false
+	elif not _rang and state == FLY and d > -float(b["铃"]) and _level() > 0.5:
+		_rang = true
+		_shake(b["铃抖"])
+		_lag_v += 60.0 * way                                       # 铃自己荡一下
+		law.sfx("clay_bell")
+
+func _shake(how: Array) -> void:
+	_jar = 0.0
+	_jars = how
 
 func _process(dt: float) -> void:
 	var p: Vector2 = main.player.feet()
@@ -401,7 +451,9 @@ func _process(dt: float) -> void:
 	_beam.position = Vector2(at.x - 120.0, at.y).round()
 	_beam.visible = near and _power > 0.0
 	_hull.position = eye.round()
+	if int(_jar / 0.05) < _jars.size(): _hull.position += Vector2(_jars[int(_jar / 0.05)][0], _jars[int(_jar / 0.05)][1])
 	_eye.position = _hull.position
+	_wire.position = _hull.position
 	_drain.visible = press > 0.001
 	_drain.position = area.origin
 	_sand.visible = press > 0.0
@@ -412,7 +464,7 @@ func _process(dt: float) -> void:
 		_push(_beam, where_)
 		if _drain.visible: _push(_drain, where_)
 		if _sand.visible: _push(_sand, where_)
-		_eye.queue_redraw()
+		_look_out()
 	if press > 0.0:
 		var line := _across()
 		line["clock"] = _clock
@@ -630,48 +682,65 @@ func _draw_birds() -> void:
 		var up: Array = WING[(int(go * 10.0) + i) % 4]
 		for dx in 5: _dust.draw_rect(Rect2(p.x + dx - 2, p.y + up[dx], 1, 1), c)
 
-## 机身只画一次，以后整个挪
-func _draw_hull() -> void:
-	if ResourceLoader.exists(PIC):
-		var o: Array = spec.get("图", {}).get("灯心", [48, 38])
-		_hull.draw_texture(load(PIC), -Vector2(o[0], o[1]))
-		return
+## 这一帧该画哪几格，变了才重画。颜色跟着时段走，眼睛自己发亮
+func _look_out() -> void:
 	var b: Dictionary = spec["机身"]
-	for r in b["行"]: _hull.draw_rect(Rect2(r[1], r[0], r[2] - r[1], 1), hue[r[3]])
-	for r in b["块"]: _hull.draw_rect(Rect2(r[0], r[1], r[2], r[3]), hue[r[4]])
+	var her: Node2D = main.player
+	var row: int = clampi(roundi((_lean + 6.0) / 2.0), 0, 6)
+	var leaf: int = int(_clock * 10.0) % 4
+	var hot: float = clampf(seen, 0.0, 1.0) if state in [FLY, BACK] else 1.0 if state in [GRAB, LIFT] else 0.0
+	# 眼皮：越起疑眯得越紧，盯着一只变好的罐子也眯；抓的时候睁大
+	var past: float = (at.x - her.position.x) * way
+	var stare: bool = state in [FLY, HOVER] and her.look.disguised() and absf(at.x - her.position.x) < 60.0 and _level() > 0.5
+	var lid: int = 0 if state in [GRAB, LIFT] else 3 if stare or hot >= float(b["疑"][1]) else 2 if hot >= float(b["疑"][0]) else 1
+	if state == HOVER and _jolt < 0.18 or state == FLY and hot < float(b["疑"][0]) and fposmod(_clock, float(b["眨"][0])) < float(b["眨"][1]): lid = 4
+	# 瞳仁看着灯正照的地方；起了疑就转到她身上。灯灭的时候看前头
+	var to := Vector2(lerpf(at.x, her.position.x, minf(hot * 3.0, 1.0)) - eye.x, land(at.x) - eye.y)
+	var see: float = clampf(to.x / 50.0, -0.9, 0.9)
+	var low: int = 2 if absf(see) < 0.5 else 1
+	if _power < 0.5:
+		see = 0.9 * way
+		low = 0
+	var red: int = 2 if hot >= float(b["红"][1]) else 1 if hot >= float(b["红"][0]) else 0
+	var pin: bool = state == HOVER or stare and past > -22.0 and past < 30.0 or red == 2      # 正盯着：瞳仁缩一下
+	var cell: int = (red * 2 + int(pin)) * 15 + low * 5 + clampi(roundi((see + 0.9) / 0.45), 0, 4)
+	var face: Array = [row, leaf, lid, cell]
+	if face != _face:
+		_face = face
+		_hull.queue_redraw()
+		_eye.queue_redraw()
+	_wire.queue_redraw()
+	var tint: Vector3 = main.air._tints.get("lit", Vector3.ONE) if is_instance_valid(main.air) and main.air.on else Vector3.ONE
+	_hull.modulate = Color(tint.x, tint.y, tint.z)
+	_wire.modulate = _hull.modulate
+	var bright: float = 0.35 + 0.65 * _power
+	_eye.modulate = Color(bright, bright, bright)
 
-## 底下的大眼睛：一圈慢慢转，瞳仁盯着她；快看见她的时候眼睛发红。还有拖着的两截断线
-func _draw_eye() -> void:
+## 四张图里取一格，灯心对着自己的原点。x、w：只取格子里从哪儿起多宽的一条
+func _cel(on: Node2D, pic: String, col: int, row: int, off := Vector2.ZERO, x := 0.0, w := 0.0) -> void:
 	var b: Dictionary = spec["机身"]
-	var wires: Array = b["线"]
-	for i in wires.size():
-		var w: Dictionary = wires[i]
-		for j in int(w["长"]): _eye.draw_rect(Rect2(float(w.x) + roundf(_lag * pow(j / 10.0, 1.5) + sin(_clock * 2.1 + i) * j / 16.0), float(w.y) + j, 1, 1), hue["深"])
-	var e: Dictionary = b["眼"]
-	var hot := clampf(seen, 0.0, 1.0) if state in [FLY, BACK] else 1.0 if state == GRAB else 0.0
-	var bright := 0.35 + 0.65 * _power
-	for q in [[0, "深"], [2, "圈"], [4, "眼暗"], [5, "眼"]]:
-		var r := int(e.r) - int(q[0])
-		var c: Color = hue[q[1]]
-		if q[0] >= 4: c = c.lerp(Color("ff5a2a"), hot * 0.75) * Color(bright, bright, bright)
-		for j in range(-r, r + 1):
-			var w := int(sqrt(r * r - j * j) + 0.5)
-			_eye.draw_rect(Rect2(-w, float(e.y) + roundf(j * 0.8), 2 * w + 1, 1), c)
-	for n in 8:
-		var q := _clock * (0.9 + 2.0 * hot) + n * PI / 4.0
-		_eye.draw_rect(Rect2(roundf(cos(q) * (e.r - 2)), float(e.y) + roundf(sin(q) * (e.r - 2) * 0.8), 1, 1), hue["深"])
-	_lid = roundi(3.0 * (1.0 - smoothstep(45.0, 90.0, absf(at.x - main.player.position.x)))) if state in [FLY, HOVER] and main.player.look.disguised() else 0
-	if state == HOVER and _jolt < 0.18: _lid = 6                 # 它眨一下眼
-	var wide := int(e.r) - 5
-	for r in _lid:                                             # 眯起眼
-		var w := int(sqrt(maxf(wide * wide - (wide - r) * (wide - r), 0.0)) + 1.5)
-		for sgn: float in [-1.0, 1.0]: _eye.draw_rect(Rect2(-w, float(e.y) + sgn * roundf((wide - r) * 0.8), 2 * w + 1, 1), hue["圈"])
-	var d: float = main.player.position.x - eye.x
-	var p := Vector2(roundf(3.0 * (clampf(d / 45.0, -1.0, 1.0) if absf(d) < (190.0 if d * way < 0.0 else 110.0) and _level() > 0.5 else way * 0.8)), float(e.y) + 1.0)
-	var past: float = (at.x - main.player.position.x) * way
-	if _lid > 0 and past > -22.0 and past < 30.0:              # 正盯着她：瞳仁缩一下
-		_eye.draw_rect(Rect2(p + Vector2(-1, -1), Vector2(3, 3)), hue["瞳"])
-		return
-	_eye.draw_rect(Rect2(p + Vector2(-1, -2), Vector2(3, 5)), hue["瞳"])
-	_eye.draw_rect(Rect2(p + Vector2(-2, -1), Vector2(5, 3)), hue["瞳"])
-	_eye.draw_rect(Rect2(p + Vector2(1, -2), Vector2(1, 1)), hue["亮"])
+	var size := Vector2(b["格"][0], b["格"][1])
+	if w == 0.0: w = size.x
+	on.draw_texture_rect_region(_pics[pic], Rect2(off + Vector2(x - float(b["灯心"][0]), -float(b["灯心"][1])), Vector2(w, size.y)), Rect2(Vector2(col * size.x + x, row * size.y), Vector2(w, size.y)))
+
+func _draw_hull() -> void:
+	if _face[0] < 0: return
+	_cel(_hull, "机身", _face[1], _face[0])
+	_cel(_hull, "眼皮", _face[2], _face[0])
+
+## 眼和断线没有歪的格子，跟着机身挪一两像素，才不会从眼窝里、边圈上错开
+func _tip_of(x: float, y: float) -> Vector2:
+	var b: Dictionary = spec["机身"]
+	var arm := Vector2(x - float(b["绕"][0]), y - float(b["绕"][1]))
+	return (arm.rotated(deg_to_rad(float(b["歪"][_face[0]]))) - arm).round()
+
+func _draw_eye() -> void:
+	if _face[0] < 0: return
+	_cel(_eye, "眼", _face[3] % 15, _face[3] / 15, _tip_of(62.0, 56.0))
+
+## 西边一截扯断的缆绳，东边一只陶铃，各跟各那头
+func _draw_wire() -> void:
+	if _face[0] < 0: return
+	var col: int = clampi(roundi((_lag + 1.5 * sin(_clock * 2.1) + 10.0) / 2.0), 0, 10)
+	_cel(_wire, "断线", col, 0, _tip_of(31.0, 45.0), 0.0, 62.0)
+	_cel(_wire, "断线", col, 0, _tip_of(95.0, 45.0), 62.0, 62.0)

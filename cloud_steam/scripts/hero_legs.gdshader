@@ -5,19 +5,17 @@ const int P = 28;
 const vec3 SKIN[6] = { vec3(0.2902, 0.1333, 0.2039), vec3(0.4196, 0.1843, 0.2353), vec3(0.5490, 0.2510, 0.2510), vec3(0.6627, 0.3333, 0.2471), vec3(0.7608, 0.4275, 0.2941), vec3(0.8431, 0.5412, 0.3686) };
 const vec3 CUP = vec3(0.8745, 0.6471, 0.5098);          // 吸盘
 const vec3 SUN_SIDE = vec3(-0.502, -0.622, 0.602);
-uniform vec4 pts[168];          // x、y、多粗、离根多长 + 1（绕到梯子后面的是负的）
-uniform vec4 leg[6];            // 远排是 1、总长、哪里许画（0 下摆以下，下摆外边再宽一点；1 只有下摆以下；2 根上三分之一在下摆以下；3 都画；4 = 0 加 2）、画不画
-uniform vec4 box[6];            // 每条占哪一块：左、上、右、下
+uniform sampler2D data : filter_nearest;      // 要的数全在一张 184×3 的小图里（look_hero.gd 每帧填），不占 uniform：
+//   第 0 行 6 条 × 28 个点：x、y、多粗、离根多长 + 1（绕到梯子后面的是负的）
+//   第 1 行 每一列：地面在第几行、触手跟着坡挪几格（缩成一团）、大衣跟着坡挪几格（缩成一团、摊平）
+//   第 2 行 0～5 每条：远排是 1、总长、哪里许画（0 下摆以下，下摆外边再宽一点；1 只有下摆以下；2 根上三分之一在下摆以下；3 都画；4 = 0 加 2）、画不画；6～11 每条占哪一块：左、上、右、下；12～23 梯子每一档在第几行
 uniform vec4 order_a = vec4(0.0, 1.0, 2.0, 3.0);         // 谁先画
 uniform vec2 order_b = vec2(4.0, 5.0);
 uniform int first = 0;
 uniform int last = 6;
 uniform float hem = 87.0;       // 下摆在第几行
 uniform bool cut = false;       // 陷进地里的切掉
-uniform float ground[184];      // 每一列地面在第几行
-uniform float warp[184];        // 缩成一团的时候，一列一列跟着坡挪几格
 uniform vec4 ladder = vec4(0.0);          // 梯子正中、立杆离正中多远、有没有
-uniform float rungs[12];
 
 vec3 paint(vec2 w, float s, vec4 q, float y, float x) {
 	float hi = q.x > 0.5 ? 4.0 : 5.0;
@@ -33,21 +31,21 @@ vec3 paint(vec2 w, float s, vec4 q, float y, float x) {
 void fragment() {
 	vec2 p = floor(UV * vec2(184.0, 150.0));
 	int col = int(clamp(p.x, 0.0, 183.0));
-	float ground_y = ground[col];
-	p.y -= warp[col];
+	vec2 land = texelFetch(data, ivec2(col, 1), 0).xy;
+	p.y -= land.y;
 	vec4 c = vec4(0.0);
 	for (int n = first; n < last; n++) {
 		int i = int((n < 4 ? order_a[n] : order_b[n - 4]) + 0.5);
-		vec4 q = leg[i];
-		vec4 b = box[i];
+		vec4 q = texelFetch(data, ivec2(i, 2), 0);
+		vec4 b = texelFetch(data, ivec2(6 + i, 2), 0);
 		if (q.w < 0.5 || p.x < b.x || p.y < b.y || p.x > b.z || p.y > b.w) continue;
 		float near_f = 1.0001;
 		float near_b = 1.0001;
 		vec3 at_f = vec3(0.0);
 		vec3 at_b = vec3(0.0);
-		vec4 a = pts[i * P];
+		vec4 a = texelFetch(data, ivec2(i * P, 0), 0);
 		for (int k = 1; k < P; k++) {
-			vec4 e = pts[i * P + k];
+			vec4 e = texelFetch(data, ivec2(i * P + k, 0), 0);
 			vec2 d = e.xy - a.xy;
 			float t = clamp(dot(p - a.xy, d) / max(dot(d, d), 0.0001), 0.0, 1.0);
 			vec2 w = (p - a.xy - d * t) / mix(a.z, e.z, t);
@@ -63,7 +61,7 @@ void fragment() {
 			if (ladder.w > 0.5) {
 				float off = abs(p.x - ladder.x);
 				wood = abs(off - ladder.y) <= 1.5;
-				if (i != 4 && off < ladder.y) for (int k = 0; k < 12; k++) wood = wood || abs(p.y - rungs[k] - 0.5) < 1.2;
+				if (i != 4 && off < ladder.y) for (int k = 0; k < 12; k++) wood = wood || abs(p.y - texelFetch(data, ivec2(12 + k, 2), 0).x - 0.5) < 1.2;
 			}
 			if (!wood) c = vec4(paint(at_b.xy, at_b.z, q, p.y, p.x) * 0.74, 1.0);
 		}
@@ -73,6 +71,6 @@ void fragment() {
 			if (ok) c = vec4(paint(at_f.xy, at_f.z, q, p.y, p.x), 1.0);
 		}
 	}
-	if (cut && floor(UV.y * 150.0) > ground_y) c.a = 0.0;          // 只咬住地面一格
+	if (cut && floor(UV.y * 150.0) > land.x) c.a = 0.0;          // 只咬住地面一格
 	COLOR = c;
 }

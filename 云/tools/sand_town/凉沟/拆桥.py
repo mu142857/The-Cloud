@@ -99,7 +99,7 @@ def 做棚(后, 前, T):
     for c in range(1750 - 全[0], 1800 - 全[0]):                                              # 晾衣杆那四根长绳，头上往板后头接一截
         if 前排_[1263, c, 3]: 前排_[1254:1263, c] = 前排_[1263, c]
     return dict(type='shed', name='茶棚', x0=1740, x1=1950, y=1250, top=850, join=1150, back=dict(cell=T.放(g), at=at), floor=dict(cell=T.放(fg), at=fat), under=dict(cell=T.放(ug), at=uat), loose=散, riders=['茶棚的长凳', '茶棚的大茶罐', '茶棚的碗柜'], glows=['灯_茶灶', '炉火_茶棚', '热气_茶壶'])
-热气会动 = False      # 茶壶的热气过了审、写进 lianggou_make.py 的 READY 以后改成 True：棚子上画死的那缕就不要了
+热气会动 = True      # 茶壶的热气换成会动的了（lianggou_make.py 的 READY），棚子上画死的那缕不要
 def 主():
     global 前排_
     (出 / '抠好的').mkdir(parents=True, exist_ok=True)

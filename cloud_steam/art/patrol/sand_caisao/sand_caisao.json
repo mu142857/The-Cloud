@@ -1,0 +1,95 @@
+{
+ "_comment": "tools/beings/tou.py 画的，脆哥那套的写法",
+ "frame": [
+  80,
+  68
+ ],
+ "sheet": "sand_caisao.png",
+ "count": 14,
+ "cols": 5,
+ "anchor": [
+  36,
+  63
+ ],
+ "faces": "right",
+ "ms": 100,
+ "note": "菜嫂：脆哥的姐姐，在凉沟种菜。也是蛤蟆，趴得更矮更宽，头上倒扣一只菜筐，眼睛半睁。不抓人",
+ "anims": {
+  "idle": {
+   "frames": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0,
+    0,
+    2,
+    0,
+    1,
+    1,
+    3,
+    3,
+    3,
+    3,
+    0,
+    0,
+    1,
+    1,
+    4,
+    4,
+    5,
+    5
+   ],
+   "loop": true,
+   "note": "蹲着喘气，慢吞吞眨眼，往边上瞟一眼，把筐往上推一推"
+  },
+  "walk": {
+   "frames": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "loop": true,
+   "note": "一摇一摆，一格 1.6 像素"
+  }
+ },
+ "eyes": [
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "look": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ]
+}

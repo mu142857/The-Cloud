@@ -5,6 +5,7 @@ uniform sampler2D water : filter_nearest;     // 一帧一位：是水、又不�
 uniform vec4 box;                             // 那张图占哪个框
 uniform vec4 cell;
 uniform vec2 home;
+uniform float wave = 1.0;                    // 左右抖得多厉害。人是 1；梯子细，抖小一点才看得出是梯子
 uniform float frame;                          // 第几个 100 毫秒，和水的八帧一起走
 varying vec2 at;
 varying flat vec4 who;
@@ -42,7 +43,7 @@ void fragment() {
 		int wet = int(texelFetch(water, w, 0).r * 255.0 + 0.5);
 		if (((wet >> int(mod(frame, 8.0))) & 1) == 1) {
 			vec2 n = vec2(p.x + 2.0 * mod(frame, 4096.0), floor(sqrt(k * 5.0)) * 7.3);
-			float amp = 0.6 + k * 0.075;
+			float amp = (0.6 + k * 0.075) * wave;
 			float x = floor(UV.x) + floor(amp * 2.0 * blob(n, vec2(26.0, 5.0), 1.0) + amp * blob(n, vec2(9.0, 5.0), 2.0) + 0.5);
 			vec2 q = floor(vec2(cell.z + (who.z < 0.0 ? -x : x), cell.w - 1.0 + who.w - floor(k * 1.95 - 1.2 * blob(n, vec2(15.0, 5.0), 3.0) + 0.5)) + 0.01);
 			if (q.x >= 0.0 && q.y >= 0.0 && q.x < cell.x && q.y < cell.y) {

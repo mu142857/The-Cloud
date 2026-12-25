@@ -62,10 +62,11 @@ static func _dye(im: Image, to: Array) -> Image:
 			out.set_pixel(x, y, memo[c])
 	return out
 
-## ball 里帽子的像素透明度是 254。两张都是画布大小、脚底对齐。返回 STEPS 张，最后一张就是 goal
+## ball 里帽子的像素透明度是 254。两张都是画布大小、脚底对齐。返回 STEPS 对 [还是她的那部分, 已经是东西的那部分]，
+## 两张叠起来是一整只：她的那部分照旧由太阳光那份着色器照，颜色不用另配。最后一对是 [null, goal]
 static func morph(ball: Image, goal: Image) -> Array:
 	var g := goal.get_used_rect()
-	if g.size.x < 2 or g.size.y < 2: return [goal]
+	if g.size.x < 2 or g.size.y < 2: return [[null, goal]]
 	var hat: Array[Vector2i] = []
 	var body := ball.duplicate() as Image
 	var brim := 0
@@ -103,6 +104,7 @@ static func morph(ball: Image, goal: Image) -> Array:
 	for n in range(1, STEPS):
 		var t := float(n) / STEPS
 		var im := Image.create_empty(W, H, false, Image.FORMAT_RGBA8)
+		var her := im.duplicate() as Image
 		var line := lerpf(FY + 1, g.position.y, smoothstep(0.0, 0.62, t))      # 那一圈走到第几行
 		var done := line <= g.position.y + 1
 		var sink := smoothstep(0.62, 1.0, t)
@@ -113,10 +115,12 @@ static func morph(ball: Image, goal: Image) -> Array:
 				var k := clampf(1.0 - (line - y) / 16.0, 0.0, 1.0) * clampf(t * 6.0, 0.0, 1.0)
 				var a := lerpf(s.x, s.z, k) if s.z >= 0.0 else s.x
 				var b := lerpf(s.y, s.w, k) if s.z >= 0.0 else s.y
-				var from := skin if line - y < 7.0 else body
+				var near := line - y < 7.0
+				var from := skin if near else body
+				var onto := im if near else her
 				for x in range(roundi(a), roundi(b)):
 					var c := from.get_pixel(clampi(int(s.x + (x + 0.5 - a) / (b - a) * (s.y - s.x)), 0, W - 1), y)
-					if c.a > 0.5 and x >= 0 and x < W: im.set_pixel(x, y, c)
+					if c.a > 0.5 and x >= 0 and x < W: onto.set_pixel(x, y, c)
 		var dy := minf(0.0, roundf(line) - brim + 1.0) + roundf(sink * 20.0)
 		for q in hat:                                         # 帽子骑在长高的口上，最后沉进去
 			var x := q.x + int(roundf(slide * smoothstep(0.0, 0.5, t)))
@@ -124,15 +128,17 @@ static func morph(ball: Image, goal: Image) -> Array:
 			if sink > 0.05:
 				x = roundi(mid + (x - mid) * lerpf(1.0, 0.8, sink))
 				if absf(x - mid) >= wide - 1.0: continue
-			if x >= 0 and x < W and y >= 0 and y < (g.position.y if done else H): im.set_pixel(x, y, _solid(ball.get_pixelv(q)))
+			if x < 0 or x >= W or y < 0 or y >= (g.position.y if done else H): continue
+			her.set_pixel(x, y, _solid(ball.get_pixelv(q)))
+			im.set_pixel(x, y, Color.TRANSPARENT)
 		for y in range(g.position.y, g.end.y):
 			for x in range(g.position.x, g.end.x):
 				if goal.get_pixel(x, y).a < 0.5: continue
 				var e := float(g.position.y) if done else line + 2.4 * (1.0 - pow((x - mid) / wide, 2.0))
 				if y >= e: im.set_pixel(x, y, (goal if crack[y * W + x] == 1 and y > lerpf(FY + 1, g.position.y, smoothstep(0.5, 0.85, t)) else plain).get_pixel(x, y))
 				elif y >= e - 2.0: im.set_pixel(x, y, clay[4 if y >= e - 1.0 else 1])      # 正在变的那一圈：湿的，上沿一道亮
-		out.append(im)
-	out.append(goal)
+		out.append([her, im])
+	out.append([null, goal])
 	return out
 
 static func _solid(c: Color) -> Color:

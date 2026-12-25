@@ -3,8 +3,9 @@
 
 hero.png 一格 80×76，脚底在 (38, 70)：
   第 0 行  15 格大衣（0～5 站着，6 眨眼，7～14 走）。帽子的像素透明度是 254，着色器靠这个认帽子
-  第 1 行  爬梯子的零件：没有胳膊的身子、平视的头、抬一半、抬足、压在下巴前头的衣领
+  第 1 行  爬梯子的零件：没有胳膊的身子、平视的头、抬一半、抬足、压在下巴前头的衣领；5～7 站着抬头抬到一半（第 0、2、4 格的大衣），8～13 抬足（第 0～5 格）
   第 2 行  缩成一团 14 格：身子    第 3 行  同上：帽子、脸、两只手（盖在近处的触手前面）
+  第 4 行  钻窄洞时摊平的大衣：0、1 正在摊开，2～9 衣摆往后飘的八格
 ball.png 96×72，缩到底的那一团，脚底在 (48, 67)，变身从它开始（scripts/hero_morph.gd）。"""
 import sys
 from pathlib import Path
@@ -16,11 +17,42 @@ import hero_sim as S, hide_sim as D, climb_sim as M
 from stage import HERO, tone, lab, rgb
 W, H, UP = 80, 76, 4
 def hat_mark(a, m): a = a.copy(); a[..., 3] = np.where(a[..., 3] > 127, 255, 0); a[..., 3][m & (a[..., 3] > 0)] = 254; return a
-sheet = np.zeros((H * 4, W * 15, 4), np.uint8)
+sheet = np.zeros((H * 5, W * 15, 4), np.uint8)
 def put(r, c, a): sheet[r * H + UP:r * H + UP + a.shape[0], c * W:c * W + W] = a
 for i in range(15): m = np.zeros((72, 80), bool); m[:19] = S.HATS[i]; put(0, i, hat_mark(S.SHEET[:, i * 80:i * 80 + 80], m))
 for i, a in enumerate([M.TORSO, *M.HEADS]): put(1, i, hat_mark(a, np.zeros((72, 80), bool)))
 cm = S.SHEET[:, :80].copy(); k = (cm[..., 3] > 127) & (cm[..., 1] > cm[..., 0]); k[:26] = k[33:] = False; cm[~k] = 0; put(1, 4, cm)
+def gaze(i, lv):
+    """站着抬头：第 i 格的大衣，换上往上看的脑袋。lv = 1 抬一半 2 抬足"""
+    a = S.SHEET[:, i * 80:i * 80 + 80].copy(); top = lambda q: np.nonzero(q[..., 3].any(1))[0][0]; d = top(a) - top(S.SHEET[:, :80])      # 喘气的时候脑袋低几格
+    c = a[..., :3].astype(int); row = np.arange(72)[:, None]; skin = (c[..., 0] > c[..., 1] * 1.35) & (c[..., 0] > 90) | (row < 26 + d); body = a.copy(); body[(row < 28 + d) & skin] = 0
+    for y in range(24 + d, 30 + d):                               # 脖子：脑袋往上仰，下巴底下露出来的用旁边的皮肤补
+        for x in range(33, 46):
+            if a[y, x, 3] and not body[y, x, 3]: body[y, x] = (128, 58, 62, 255) if x > 36 else (140, 64, 64, 255)
+    h = np.roll(M.HEADS[lv], d, 0); h0 = np.zeros((72, 80), bool); h0[:19] = S.HATS[0]; hat = np.zeros((72, 80), bool)
+    for x in range(80):
+        e = M.rnd((37 - x) * lv / 11.); j = np.nonzero(h0[:, x])[0]
+        if len(j): hat[np.clip(j + e + d, 0, 71), x] = True
+    k = h[..., 3] > 127; body[k] = h[k]; col = a.copy(); q = (a[..., 3] > 127) & (c[..., 1] > c[..., 0]); q[:26 + d] = q[33 + d:] = False; body[q] = col[q]      # 衣领压在下巴前头
+    return hat_mark(body, hat & k)
+for n, (i, lv) in enumerate([(0, 1), (2, 1), (4, 1)] + [(i, 2) for i in range(6)]): put(1, 5 + n, gaze(i, lv))
+G = [(20, 28, 42), (28, 44, 54), (36, 58, 62), (48, 80, 74), (70, 104, 86), (94, 132, 104)]
+def cape(long, ph):
+    """摊平的大衣：肩膀在帽子底下，衣摆往后拖 long 格，波纹从前往后走。脚底在 (38, 66)"""
+    o = np.zeros((72, 80, 4), np.uint8); x0 = 38 - long; X = np.arange(80); u = np.clip((X - x0) / (44. - x0), 0, 1)       # 0 = 衣摆尖 1 = 肩膀
+    wave = np.sin(X * .42 + ph) * (1 - u) ** .7 * 1.5; top = 66 - (3.6 + 11.1 * u ** 1.1 + wave); low = 66 - (1.2 + 2.2 * (1 - u) + np.sin(X * .42 + ph - .9) * (1 - u) * 1.2 + (np.sin(X * 1.1 + 1) > .55) * u)
+    for x in range(x0, 58):
+        if x > 44: top[x] = 66 - (14.7 - (x - 44) ** 2 * .072); low[x] = 66 - 1.6
+        a, b = M.rnd(top[x]), M.rnd(low[x]); a = min(a, b - min(4, 2 + (x - x0) // 3))      # 衣摆有厚度，不拖成一根线
+        for y in range(a, max(b, a + 2)):
+            v = (y - a) / max(b - a, 1); s = 3.6 - 2.3 * v - np.cos(X[x] * .42 + ph) * .7 * (1 - u[x])                              # 上沿受光，底下暗；波峰背后暗一档
+            f = (x + (y - 52) * 1.5 * (1 if x < 44 else -1) + 60) % 9                                                               # 褶从领口斜着往衣摆散开，一条暗、紧挨着一条亮
+            s += -1.2 if f < 1.3 and v > .12 else .8 if f < 2.6 and v > .12 else 0
+            if x > 50: s -= 1.
+            o[y, x] = (*G[int(np.clip(M.rnd(s), 0, 5))], 255)
+        if x > x0 + 1: o[max(b, a + 2) - 1, x, :3] = G[0] if x % 9 < 6 else G[1]
+    return o
+for n, a in enumerate([cape(16, 0.), cape(25, .8)] + [cape(34, k * np.pi / 4) for k in range(8)]): put(4, n, a)
 class Flat(D.Curl):
     """站在平地上缩，触手不画"""
     def __init__(s): s.h = S.Hero(lambda x, y: y >= 1, 0, 0); s.h.x = s.h.px = 0; s.h.y = s.h.py = 0; s.h.hem_x = 0; s.hem0 = 0; s.gy = 0; s.dy = [0] * S.CW; s.frm = [list(l.nodes) for l in s.h.legs]
@@ -41,5 +73,5 @@ for i in range(14):
     for r, q in ((2, a), (3, b)): q[..., 3] = np.where(q[..., 3] > 127, 255, 0); sheet[r * H:r * H + H, i * W:i * W + W] = q
 sheet[sheet[..., 3] == 0] = 0; out = C / "art/hero"; out.mkdir(exist_ok=True); Image.fromarray(sheet).save(out / "hero.png")
 im = Flat().paint(1.); x, y = S.CO[0] - D.FX, S.CO[1] - D.FY; ball = im[y:y + D.MH, x:x + D.MW].copy(); hat = D.cap(ball)
-ball[..., :3] = np.clip(rgb(tone(lab(ball[..., :3].astype(float)), HERO["晒"])), 0, 255).round(); ball = hat_mark(ball, hat); ball[ball[..., 3] == 0] = 0; Image.fromarray(ball).save(out / "ball.png")      # 太阳底下她身上本来就压暗一点，照着压好，变的头一格才不闪
+ball = hat_mark(ball, hat); ball[ball[..., 3] == 0] = 0; Image.fromarray(ball).save(out / "ball.png")      # 原色，不压暗：光由 hero_sun 现照
 print(sheet.shape, "眼睛", [[tuple(int(v) for v in S.SHEET[r, c, :3]) for c in range(34, 47)] for r in (21, 22)])

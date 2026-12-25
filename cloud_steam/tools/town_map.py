@@ -113,7 +113,7 @@ def backdrop(im):
         cx, cy = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else CAM      # 暗渠那间：从它自己的左上角算，街面低几像素（scripts/area.gd 的 _sync_backdrop）
         a, b = f["reach"][2:]; cy = min(max(cy, a), b) if DEEP else min(max(cy + rise(cx), a), b) if SHOT and NEW else cy
         if TINT and NEW: t = dim(t, [.96, .74, .66] if l["speed"][0] < .3 else [.94, .7, .62])
-        x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])
+        x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]) + lean(l["name"]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])
         if SHOT:
             if NEW: things(im, f, l, y - l["at"][1], x, True)
             for k in (range(x % t.width - t.width, 480, t.width) if l.get("loop") else [x]): put(im, t, CAM[0] - X0 + k, CAM[1] - Y0 + y, l.get("add"))
@@ -130,6 +130,13 @@ def sky_at():
     """镜头照天的规矩算在哪：(x, y, 哪种走法)，和 area.gd 的 _sync_backdrop 一样"""
     a, b, c, d = J["far_new"]["reach"]; x, y = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else (CAM[0], CAM[1] + rise(CAM[0]) * NEW)
     return min(max(x, a), b), min(max(y, c), d), "暗渠地上" if DEEP else "地上"
+
+
+def lean(name):
+    """鼓楼顶那一带，镇上的天整片往右挪几格，和坐吊篮下来时沟里那个太阳对上（scripts/lianggou.gd 的 _town_drift）"""
+    p = ROOT / "data/maps/sand_lg.json"
+    if DEEP or not NEW or not SHOT or name not in ("天", "天_东", "高台", "尘河", "沙墙", "远山", "远山_东", "远山_集", "空气") or not p.exists(): return 0
+    g = json.loads(p.read_text())["gou"]; w = g["way"]; return round(w["sun"]["town"] * max(0, 1 - abs(CAM[0] - g["at"][0] - w["ref"][0]) / w["sun"]["far"]))
 
 
 def beyond(line, x):
@@ -173,7 +180,7 @@ def sky(im, name):
             big = i == 2; k = (at(W_["大光"]) if "大光" in W_ else 0) if big else 0 if low <= -30 else float(np.interp(low, *zip(*S["沙光按深"][e["图"]])))
             cx, cy = (at(W_["光三位"]), 84 - r0((y - 181) * .06)) if big and k else (dx, dy); on(load(q["另"][f"glow{i + 1}"]), r0(cx - e["宽"] / 2) - px, r0(cy - e["高"] / 2) - py, k * lit, 1) if k > 0 else None
     t = Image.fromarray(a.astype(np.uint8))
-    if SHOT: put(im, t, CAM[0] - X0 + px, CAM[1] - Y0 + py); return
+    if SHOT: put(im, t, CAM[0] - X0 + px + lean(name), CAM[1] - Y0 + py); return
     if name == "天": im.paste(tuple(a[-1, 0]), (0, 0, W, H)); im.paste(tuple(a[0, 0]), (0, 0, W, max(0, int(CAM[1] - Y0 + py))))
     for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + py)
 
@@ -210,7 +217,7 @@ def wides(im, slots, open_):
     import swing
     for w in J["wide"] if J else []:
         if w.get("look", "new" if NEW else "old") != ("new" if NEW else "old"): continue
-        if w["over"] not in slots or "later" in w and "--later" not in sys.argv or open_ and "fades" in w or PART not in w.get("when", [PART]): continue
+        if w["over"] not in slots or "later" in w and "--later" not in sys.argv or open_ and "fades" in w or PART not in w.get("when", [PART]) or "needs" in w and SHOT and not LIT.get(w["needs"], "--通" in sys.argv): continue
         s = w.get("speed", 1)
         if s != 1:
             if s > 1 and not SHOT: continue
@@ -242,17 +249,22 @@ def wides(im, slots, open_):
         put(im, t, round(x) - X0, y - Y0, w.get("add"))
 
 
+LIT = {}                                                                       # 打通了才照得下来的光（深井）：名字 → 亮不亮。不写的照 --通
 LOCK = {}                                                                      # 堵着的路放到第几拍：名字 → data/locks/ 那份的 frames 编号。不写的照 --通（有 = 打通以后，没有 = 堵着）
 def locks(im, z):
-    """堵着的九处（opens.gd 画的），只有新画面有"""
+    """堵着的九处（opens.gd 画的），只有新画面有。LOCK 里还能写 "名字/旁边那件"（in / gone 那几段的编号）"""
     if not NEW or not SHOT: return
     for a in json.loads((ROOT / "data/maps/sand_locks.json").read_text())["actions"]:
-        b = json.loads((ROOT / a["reel"][6:]).read_text())
-        if z not in b["layers"]: continue
-        f = b["frames"][LOCK.get(a["flag"], (b["open"] if "--通" in sys.argv else b["shut"])[0])][b["layers"].index(z)]; T = Image.open(ROOT / b["pic"][6:]).convert("RGBA")
-        for i in range(0, len(f), 3):
-            x, y, w, h = b["cells"][f[i]]
-            if X0 <= f[i + 1] + w and f[i + 1] < X0 + W: t = T.crop((x, y, x + w, y + h)); put(im, world(t, f[i + 1], f[i + 2]) if TINT else t, f[i + 1] - X0, f[i + 2] - Y0)
+        if "of" in a: continue
+        b = json.loads((ROOT / a["reel"][6:]).read_text()); T = Image.open(ROOT / b["pic"][6:]).convert("RGBA"); go = "--通" in sys.argv
+        fs = [b["frames"][LOCK.get(a["flag"], b["open" if go else "shut"][0])][b["layers"].index(z)]] if z in b["layers"] else []
+        for n, e in b.get("side", {}).items():
+            k = LOCK.get(a["flag"] + "/" + n, None if "near" in e else e["gone" if go else "in"][0])
+            if e["layer"] == z and k is not None: fs.append(e["frames"][k])
+        for f in fs:
+            for i in range(0, len(f), 3):
+                x, y, w, h = b["cells"][f[i]]
+                if X0 <= f[i + 1] + w and f[i + 1] < X0 + W: t = T.crop((x, y, x + w, y + h)); put(im, world(t, f[i + 1], f[i + 2]) if TINT else t, f[i + 1] - X0, f[i + 2] - Y0)
 
 
 def hung(im, layer):
@@ -264,6 +276,16 @@ def hung(im, layer):
         if n == "凉沟" or not (f / "件.json").exists(): continue
         c = json.loads((f / "件.json").read_text())["corner"]; t = hang_rest.still(n, round(x0) + c[0], round(y0) + c[1], w, h, layer=layer)
         if t.getbbox(): put(im, world(t, round(x0), round(y0)) if TINT else t, round(x0) - X0, round(y0) - Y0)
+
+
+def dipped(im):
+    """井底的梯子照在水里（sun.gd 画的），停着的样子"""
+    if not NEW or not SHOT or not DEEP: return
+    import numpy as np, hang_dip, hang_rest
+    f = hang_rest.FOLDERS["暗渠"]; x, y = round(CAM[0]), round(CAM[1])
+    if not (f / "件.json").exists(): return
+    b = json.loads((f / "件.json").read_text()); c = b["corner"]; box = (x - X0, y - Y0, x - X0 + 480, y - Y0 + 270); a = np.array(im.crop(box).convert("RGB"))
+    hang_dip.paint(a, x, y, [(d, (-c[0], -c[1])) for d in b["things"]], np.array(Image.open(f / "图.png").convert("RGBA")), int((CLOCK or 0) * 10)); im.paste(Image.fromarray(a), box[:2])
 
 
 def whole(open_):
@@ -280,6 +302,7 @@ def whole(open_):
     else:
         far = Image.open(HOME / "plain.png").convert("RGBA")
         for x in range((ground["x"] - X0) % far.width - far.width, W, far.width): put(im, far, x, ground["y"] - Y0)
+    if "--只背景" in sys.argv: return im                                       # tools/lianggou_look.py 用：看哪些是一比一跟着镜头的
     wides(im, [["后二", 0]], open_); wides(im, [["后一", 0], ["后一", 1]], open_)
     def pic(b, n, at=(0, 0), p={}):
         f = b["d"] / (n + ".png")
@@ -310,13 +333,13 @@ def whole(open_):
                 if NEW and inside: pic(b, f"props/{p.get('file', p['id'])}_光", p["at"], p)          # 照着光的样子，东西在原位就是这张
     def folk(inside):
         for s in P["residents"] + P["patrols"]:
-            if PART in s.get("when", [PART]) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): t, x, y = person(s); put(im, world(t, x + X0, y + Y0) if TINT else t, x, y)
+            if PART in s.get("when", [PART]) and (("if" not in s) if "--通" not in sys.argv else ("unless" not in s)) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): t, x, y = person(s); put(im, world(t, x + X0, y + Y0) if TINT else t, x, y)
     houses("屋身", "室内", "漏光")
     wides(im, [["main", 2]], open_); props(True); wides(im, [["main", 3]], open_); folk(True)
     if not open_: houses("前墙")
     wides(im, [["main", 5]], open_); hung(im, "front")                                             # 集市的棚架、摊子：前墙前面、小物件后面
     props(False)
-    wides(im, [["main", 7]], open_)
+    wides(im, [["main", 7]], open_); dipped(im)
     if DEEP and NEW: gate(im, True)
     for path in M.get("crowd", []): crowd(im, json.loads((ROOT / path.replace("res://", "")).read_text()), open_)
     folk(False)

@@ -33,8 +33,8 @@ def cast(P, d, x, y, w, h, thin=1.):
     if thin < 1:                                                               # 树、人、帐子：脚底下一条细的，远处才张开成一团
         half = np.maximum(w * .5 * np.sqrt(np.clip(1 - ((t - .64) / .40)**2, 0, 1)) * (1 + .5 * (N(X, Y, 4, 2.5, 91) - .5)), .7 * (t < .5)); m = (t >= 0) & (np.abs(e) < half)
     else:                                                                      # 房子、摊：顶上女儿墙一高一低，影子的头也一高一低，两角磨圆
-        half = w / 2 * (1 + .06 * t); m = (t >= 0) & (np.abs(e) < half) & (t < 1 + .34 * wob - .9 * np.clip(np.abs(e) / half - .80, 0, 1))
-    P.sh[m] = np.maximum(P.sh[m], (1. - .72 * np.clip(t, 0, 1))[m]); foot = (np.abs(X - c) < (w / 2 - .5 if thin >= 1 else min(w / 2, .8 + .6 * d))) & (Y >= y) & (Y < y + (.6 if d < 3 else 1.6) + wob); P.sh[foot] = np.maximum(P.sh[foot], 1.08); return True
+        half = w / 2 * (1 + .06 * t); m = (Y > y) & (np.abs(e) < half) & (t < 1 + .34 * wob - .9 * np.clip(np.abs(e) / half - .80, 0, 1))
+    P.sh[m] = np.maximum(P.sh[m], (1. - .72 * np.clip(t, 0, 1))[m]); foot = (np.abs(X - c) < (w / 2 - 2 if thin >= 1 else min(w / 2, .8 + .6 * d))) & (Y >= y) & (Y < y + (1.6 if thin >= 1 and d > 1 or d > 2 else .6) + wob); P.sh[foot] = np.maximum(P.sh[foot], 1.08); return True
 
 
 def shaded(P, d, draw):
@@ -73,6 +73,7 @@ def house(P, d, x, y, w, h, seed, more=()):
         if d > 2: P.tone(q & (a > ww / 2 - max(1, .4 * s)) & ((X - px) * sun < 0), .22, R); P.tone(m & (a <= ww / 2 + 1) & (Y > py) & (Y <= py + max(1, .4 * s)), .74, R)
         if glow: P.tone(q & (Y > py - hh * .55), .55, CREAM[d])
     if d > 1: sun = 1 if cx < SUN else -1
+    roof = lambda px, half: float(top[(np.abs(X - px) <= half) & (np.abs(Y - y + h) < 1)].max())      # 屋顶在这几列实际多高：女儿墙一边高一边低，搁在上面的照它放，不然离着一格
     for q in more:
         k = q[0]
         if k == "窗": [hole(x + w * u, y - h * t_, 2.0 * s, 3.2 * s) for u, t_ in q[1:]]
@@ -81,11 +82,11 @@ def house(P, d, x, y, w, h, seed, more=()):
             n = max(2, int(w / (5.5 * s)))
             for i in range(n):
                 px = x + w * (i + .6 + .3 * r.rand()) / (n + .2); py = y - h + 4.2 * s + r.uniform(-.3, .3) * s; z = m & (np.abs(X - px) < .55 * s) & (np.abs(Y - py) < .55 * s); P.tone(z, .10, R); P.tone(m & (np.abs(X - px - .4 * s * -sun) < .5 * s) & (Y > py + .5 * s) & (Y < py + 2.2 * s), .24, R)
-        elif k == "风塔": tower(P, d, x + w * q[1], y - h + 1, q[2] * s, q[3] * s, seed + 5)
+        elif k == "风塔": tower(P, d, x + w * q[1], round(roof(x + w * q[1], q[2] * s / 2)) + 1, q[2] * s, q[3] * s, seed + 5)
         elif k == "棚": awning(P, d, x + w * q[1], y - h * q[2], q[3] * s, q[4] * s, q[5], seed + 9)
-        elif k == "缸": [jar(P, d, x + w * u, y - h + 1, s) for u in q[1:]]
+        elif k == "缸": [jar(P, d, x + w * u, round(roof(x + w * u, s)) + 1, s) for u in q[1:]]
         elif k == "掉皮":
-            z = m & (((X - x - w * q[1]) / (3.4 * s))**2 + ((Y - y + h * q[2]) / (2.6 * s))**2 + .9 * (N(X, Y, 2 * s, 2 * s, 33) - .5) < .8); P.tone(z, .60 + .14 * ((np.floor((X + 2.2 * s * (np.floor(Y / (1.3 * s)) % 2)) / (3 * s)) + np.floor(Y / (1.3 * s))) % 3 == 0) - .12 * (N(X, Y, 1.7 * s, 1.1 * s, 35) > .6), RED[d])
+            z = m & (((X - x - w * q[1]) / (3.4 * s))**2 + ((Y - y + h * q[2]) / (2.6 * s))**2 + .9 * (N(X, Y, 2 * s, 2 * s, 33) - .5) < .8); P.tone(z, .62 + .13 * ((np.floor((X + 2.2 * s * (np.floor(Y / (1.3 * s)) % 2)) / (3 * s)) + np.floor(Y / (1.3 * s))) % 3 == 0) - .12 * (N(X, Y, 1.7 * s, 1.1 * s, 35) > .6), R)
 
 
 def tower(P, d, x, y, w, h, seed):
@@ -295,8 +296,8 @@ def save():
     # 风：布分几段一列一列往下错，hold 是杆子的 x，靠近杆子的不动。
     cloth = dict(row=[12, 130], hold=[-96, 18, 462, 590], ms=100, beats=16)
     # 太阳：布过的那一刻镜头 y 在 2834 上下。town = 镇上的天往右挪几格（横着走远 far 这么多才松完，直着往下不松）；沟里的天在镜头 y 从 from[0] 到 from[1] 之间挪 day（天黑了挪 eve）
-    sun = dict(town=94, far=2600, during=[2150, 2800], day=[-37, 21], eve=[-37, 61])
+    sun = dict(town=94, far=2600, during=[2150, 2800], day=[-44, 16], eve=[-44, 50])
     # 怎么收：镜头离开正中左右多远、低过鼓楼顶多少开始淡、淡完。近的先走，一层走完露出后头一层，同一时间只有一两层是半透明的
-    leave = {"望檐": dict(x=[205, 245], y=[3176, 3222]), "望近": dict(x=[230, 270], y=[3206, 3252]), "望中": dict(x=[255, 297], y=[3236, 3288]), "望远": dict(x=[280, 320], y=[3272, 3326])}
+    leave = {"望檐": dict(x=[205, 245], y=[3176, 3222]), "望近": dict(x=[230, 270], y=[3206, 3252]), "望中": dict(x=[255, 297], y=[3236, 3288]), "望远": dict(x=[280, 320], y=[3272, 3326], low=2750)}      # low：镜头比这高，往左不淡（站在沟底往外看）
     (OUT / "层.json").write_text(json.dumps(dict(_comment="画.py 出的，别手改。at = 镜头左上角在沟坐标 ref 时图的左上角在屏幕哪里；swap = 大布的中线（望檐 的坐标）：线上头还是沟里的天，线下头是镇上的天。cloth 风、sun 太阳怎么对齐、leave 走远了怎么收：见 画.py 的 save()", ref=[2280, 3154], layers=J, smoke=K, swap=line, cloth=cloth, sun=sun, leave=leave), ensure_ascii=False, indent=1))
 if __name__ == "__main__": save()

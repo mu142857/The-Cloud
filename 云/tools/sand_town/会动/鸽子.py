@@ -63,6 +63,49 @@ ttwwwwdwwwggg
 .ttttwwwwwwwwwggg
 ...ttwwwwwbbbbbb
 ......bbbbbbbb''')]
+小=[切(t) for t in ('''
+.....ww
+.....www
+......wwd
+tt...wwwhh
+.ttwwwwwggb
+....bbbb''','''
+.wwwwww..hh
+ttwwwwwwwggb
+.tt..bbbb''','''
+.........hh
+tttwwwwwwggb
+.tt.wwwbbb
+...wwd
+...ww''','''
+....www
+.....wwwhh
+ttwwwwwwggb
+.tt..bbb''')]
+更小=[切(t) for t in ('''
+...w
+...ww
+twwwwh
+..bb''','''
+.www.h
+twwwwh''','''
+twwwwh
+..wbb
+..w''','''
+..ww.h
+twwwwh''')]
+点儿=[切(t) for t in ('''
+.w
+www''','''
+www
+.w''')]
+def 远(g,淡):
+    """飞远了的：越远越小，颜色越靠近洞口外头那片粉沙色，只留一点明暗。中心在 (12,12)"""
+    a=np.zeros((20,24,4),np.uint8); 外=np.array((214,178,154.)); W_=max(len(l.rstrip('.')) for l in g); x0,y0=12-W_//2,12-len(g)//2
+    for j,l in enumerate(g):
+        for i,ch in enumerate(l):
+            if ch!='.': a[y0+j,x0+i]=(*np.round(np.array(lch(*色(.55)[ch]))*(1-淡)+外*淡).astype(int),255)
+    return a
 身=[8,3,3,4]                                                       # 每一格飞的身子在第几行：对齐，扇翅膀的时候身子不跳
 睁=睡; 睡=[l.replace('e','d') for l in 睡]; 睡2=睡[:6]+[睡[5]]+睡[6:]            # 闭着眼；吸一口气，身子鼓高一格
 def 色(k):
@@ -84,8 +127,8 @@ def 画(g,k,脚=None,身=None):
 if __name__=='__main__':
     K=(.25,.55,.85); 行=[]
     for 名,头 in (('醒',[蹲,蹲2,啄1,啄2]),('睡',[睡,睡2,睁,睁])):
-        for k in K: 行.append(np.concatenate([画(g,k) for g in 头]+[画(g,k,身=s) for g,s in zip(飞,身)],1))
+        for k in K: 行.append(np.concatenate([画(g,k) for g in 头]+[画(g,k,身=s) for g,s in zip(飞,身)]+[远(g,.22) for g in 小]+[远(g,.42) for g in 更小]+[远(g,.60) for g in 点儿],1))
     Image.fromarray(np.concatenate(行,0)).save(O/'鸽子.png',optimize=True); pics={}; 件=[]
-    for r in range(6): pics[f"鸽_{'醒睡'[r//3]}{r%3}"]=dict(cells=[[c*24,r*20,24,20,12,18 if c<4 else 12] for c in range(8)],tight=14,idle=2,peck=2,fly=4)
+    for r in range(6): pics[f"鸽_{'醒睡'[r//3]}{r%3}"]=dict(cells=[[c*24,r*20,24,20,12,18 if c<4 else 12] for c in range(18)],tight=14,idle=2,peck=2,fly=4,out=dict(to=[1690,2724,50,22],lift=34,secs=2.6,at=[[0,4,4],[.34,8,4],[.62,12,4],[.86,16,2]]))
     for x,y,s,t in 站: k=np.clip((x-1240)/330,0,1); 件.append(dict(kind='鸟',pic=f"鸽_{'睡' if t=='睡' else '醒'}{int(np.argmin([abs(k-q) for q in K]))}",x=x,y=y)|({'flip':True} if s<0 else {}))
     (O/'鸽子.json').write_text(json.dumps(dict(_说明='pics、things 和 data/maps/touch_*.json 里的写法一样。x、y 是沟坐标，放进 sand_lg_di 要减 (1000, 2080)',pic='鸽子.png',pics=pics,things=件),ensure_ascii=False,indent=1)+'\n')

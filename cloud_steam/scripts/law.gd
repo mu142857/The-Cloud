@@ -19,6 +19,7 @@ const PICKINGS := preload("res://scripts/pickings.gd")
 const EARS := preload("res://scripts/ears.gd")
 const DRONE := preload("res://scripts/drone.gd")
 const SCALE := preload("res://scripts/big_scale.gd")
+const DRINKER := preload("res://scripts/drinker.gd")
 const CELLAR := preload("res://scripts/cellar_door.gd")
 const GAP := 34.0                    # 一组两个人隔多远
 const LEG := 150.0                   # 走多远停一下回头看
@@ -40,6 +41,7 @@ var cam_off := Vector2.ZERO          # 镜头挪开多少（main._cam_target 加
 var talk: Node2D
 var game: Control                    # 偷窃小游戏，开着的时候才有
 var ears: Node2D                 # 暗渠里的小耳朵（ears.gd）
+var drinker: Node2D              # 塌井里大喝水的（drinker.gd）
 var _breath := {}                # 大喝水的一口气几秒，抄自 data/ears.json
 var pickings: Node2D             # 三处偷（pickings.gd），没有就照平常算
 var cue := "plain"               # 那一下他看不看得见：blind / plain / stare。包拉开的头一秒演出来
@@ -216,6 +218,7 @@ func _fly() -> void:
 	cellar = null
 	pickings = null
 	ears = null
+	drinker = null
 	if a == null or a.stream == null or not main.newlook or not main.patrol_on or not main.player.look.can_hide(): return
 	if Array(OS.get_cmdline_user_args()).any(func(q): return q == "--nodrone" or q.begins_with("--lawtest")): return
 	if not a.stream.blocks.any(func(b): return b.id == "sand_ganji"): return
@@ -231,14 +234,23 @@ func _fly() -> void:
 	pickings = PICKINGS.new()
 	a.add_child(pickings)
 	pickings.build(self)
+	drinker = DRINKER.new()                                   # 小耳朵要问它堵没堵，先建它
+	a.add_child(drinker)
+	drinker.build(self)
 	ears = EARS.new()
 	a.add_child(ears)
 	ears.build(self)
 
+## 大喝水的堵住了没有：正憋着，或者已经瘫了
+func choked() -> bool:
+	if is_instance_valid(drinker): return drinker.choked()
+	if _breath.is_empty(): _breath = EARS.book().breath
+	return main.flag(str(_breath.gone))
+
 ## 大喝水的这会儿是不是在吼：一口气九秒半，最后四秒。要挑它吼的时候做的事都问这个（小耳朵、短井的梯子）
 func roaring() -> bool:
 	if _breath.is_empty(): _breath = EARS.book().breath
-	return not main.flag(_breath.gone) and EARS.breath(_breath, main.clock) >= float(_breath.suck) + float(_breath.stop)
+	return not choked() and EARS.breath(_breath, main.clock) >= float(_breath.suck) + float(_breath.stop)
 
 ## 这个路口现在走不走得过去（main.gate_now 问）
 func shut(gate: Dictionary) -> bool:
@@ -352,7 +364,8 @@ func _physics_process(dt: float) -> void:
 	_claimed = _claimed.filter(func(c): return c[1] > main.clock)
 	# 镜头：带弹簧的平滑，起步和停下都是慢的
 	var up: float = scale.look_up() if is_instance_valid(scale) else 0.0          # 走近大秤，镜头抬一点，看得见锅顶
-	_cam_v += ((_cam_to + Vector2(0, -up) - cam_off) * 36.0 - _cam_v * 12.0) * dt
+	var side: Vector2 = drinker.look() if is_instance_valid(drinker) else Vector2.ZERO      # 走近塌井，往它那边挪
+	_cam_v += ((_cam_to + Vector2(0, -up) + side - cam_off) * 36.0 - _cam_v * 12.0) * dt
 	cam_off += _cam_v * dt
 	for f in _flying: f.t += dt
 	_flying = _flying.filter(func(f): return f.t < f.sec)
@@ -372,6 +385,7 @@ func _physics_process(dt: float) -> void:
 	elif not s.is_empty(): open_stall(s)
 	elif is_instance_valid(scale) and scale.near_jar(): scale.take_jar()
 	elif is_instance_valid(ears) and ears.near_gift(): ears.take_gift()
+	elif is_instance_valid(drinker) and drinker.near_mud(): drinker.take_mud()
 
 func _process(dt: float) -> void:
 	if talk: talk.tick(dt)
@@ -384,6 +398,7 @@ func hints() -> PackedStringArray:
 	else:
 		if is_instance_valid(scale): out.append_array(scale.hints())
 		if is_instance_valid(ears): out.append_array(ears.hints())
+		if is_instance_valid(drinker): out.append_array(drinker.hints())
 	return out
 
 ## 离画面 80 像素以外：没人看得见
@@ -754,8 +769,10 @@ func _start_steal() -> void:
 	game.closed.connect(_end_steal)
 	main.ui.add_child(game)
 	game.open()
+	if main.player.look.has_method("reach"): main.player.look.reach(Vector2((at_stall.bag.x + float(at_stall.at)) / 2.0, main.player.feet().y - 13.0))      # 街上的她：一条触手摸过去
 
 func _end_steal() -> void:
+	if main.player.look.has_method("reach"): main.player.look.reach(Vector2.INF)
 	var got: bool = not game._took.is_empty()
 	var who: String = game.owner_id
 	game.queue_free()

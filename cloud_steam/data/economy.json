@@ -171,6 +171,12 @@
    "weight": 4,
    "value": {"canyon": 3, "river": 2}
   },
+  "wet_mud": {
+   "name": {"zh": "一袋稀泥", "en": "Sack of Wet Mud", "fr": "Sac de boue"},
+   "desc": {"zh": "渠底捞上来的，又稠又重。", "en": "Dug from the canal bed. Thick and heavy.", "fr": "Sortie du fond du canal. Épaisse et lourde."},
+   "weight": 4,
+   "value": {}
+  },
   "tap_handle": {
    "name": {"zh": "水嘴把手", "en": "Tap Handle", "fr": "Poignée de robinet"},
    "desc": {"zh": "拧水嘴用的。水嘴不在这儿。", "en": "For turning a tap. The tap is somewhere else.", "fr": "Pour tourner un robinet. Le robinet est ailleurs."},

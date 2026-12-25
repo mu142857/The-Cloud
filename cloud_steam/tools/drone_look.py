@@ -3,6 +3,7 @@
   python3 -B tools/drone_look.py 底图文件夹 镜头x 镜头y 她站的x 出.gif [从第几秒 到第几秒] [--帧 秒] [--集市]
 --集市：飞碟平时不去，借集市主街的屋檐和棚子看影子、灯落在高低不平的东西上对不对。跑完打印哪一帧发生什么。
 底图文件夹里：back.png（世界，不带最前面那层）、front0…6.png（最前面那层的七格）。先出底图：python3 -B tools/drone_look.py --底图 文件夹 镜头x 镜头y
+--傍晚：底图和飞碟都照傍晚乘颜色（底图也要带 --傍晚 出）。--她 图.png：没变的时候用这张站着的图。--抓 秒：抓住以后第几秒（0～0.35 罩住，到 1.1 提起来），只出一格。
 用过的两屏：赶集路 镜头 4666 190、她 4866、0.3～16.6 秒；集市主街 镜头 6700 90、她 6866、1.2～17.6 秒、--集市。"""
 import json, math, subprocess, sys, tempfile
 from pathlib import Path
@@ -12,6 +13,8 @@ R = Path(__file__).resolve().parents[1]
 D = json.loads((R / "data/drone.json").read_text())["drone"]; L = json.loads((R / "data/drone_look.json").read_text())
 AT = {"sand_ganji": (4040, 40), "sand_ji_s1": (5240, -292)}
 SHOP = "--集市" in sys.argv
+DUSK = "--傍晚" in sys.argv; GOT = float(sys.argv[sys.argv.index("--抓") + 1]) if "--抓" in sys.argv else None; HER = sys.argv[sys.argv.index("--她") + 1] if "--她" in sys.argv else None
+INK = np.array(json.loads((R / "data/air_new.json").read_text())["时段"]["evening"]["亮"], float) if DUSK else np.ones(3)      # 傍晚机身乘什么，眼睛不乘
 if SHOP: D.update({"from": 6240, "to": 7500, "lens_y": 142, "cover": []}); AT = {"sand_ji_s1": (5240, -292), "sand_ji_s2": (6670, -292)}
 WALKS, DECKS = [], []
 for b, (ox, oy) in AT.items():
@@ -39,6 +42,11 @@ def where(t):
     s = lambda v: v * v / (2 * e) if v < e else v - e / 2
     k = s(u) / (1 - e) if u < e else (u - e / 2) / (1 - e) if u <= 1 - e else 1 - (1 - u) ** 2 / (2 * e) / (1 - e)
     return (D["to"] + (D["from"] - D["to"]) * k if west else D["from"] + (D["to"] - D["from"]) * k), -1 if west else 1
+
+
+def pace(d):
+    """她变好了，灯到她身上就慢下来，正中的时候几乎停住。和 drone.gd 的 _dwell 一样"""
+    g = L["盯"]["停灯"]; return g[0] + (1 - g[0]) * float(smooth(g[1], g[2], abs(d)))
 
 
 def drag(s):
@@ -119,22 +127,19 @@ def lamp(a, cx, cy, dx, t, hx, ly):
     return np.clip(np.maximum(m * 1.5, pool), 0, 1)
 
 
+KIT = {n: Image.open(R / f"art/newlook/drone/{n}.png").convert("RGBA") for n in ("机身", "眼", "眼皮", "断线")}
 def body(a, cx, cy, dx, dy, look, t):
-    b = L["机身"]; ox, oy = round(dx) - cx, round(dy) - cy
-    for i, c in enumerate(b["线"]):                                          # 拖在底下的两截断线
-        lag = look["lag"]
-        for j in range(c["长"]): rect(a, ox + c["x"] + round(lag * (j / 10) ** 1.5 + math.sin(t * 2.1 + i) * j / 16), oy + c["y"] + j, 1, 1, C["深"])
-    for y, x0, x1, c in b["行"]: rect(a, ox + x0, oy + y, x1 - x0, 1, C[c])
-    for x, y, w, hh, c in b["块"]: rect(a, ox + x, oy + y, w, hh, C[c])
-    e = b["眼"]
-    for r, c in ((e["r"], "深"), (e["r"] - 2, "圈"), (e["r"] - 4, "眼暗"), (e["r"] - 5, "眼")):
-        for j in range(-r, r + 1): w = int(math.sqrt(r * r - j * j) + .5); rect(a, ox - w, oy + e["y"] + round(j * .8), 2 * w + 1, 1, C[c])
-    for n in range(8): q = look["roll"] + n * math.pi / 4; rect(a, ox + round(math.cos(q) * (e["r"] - 2)), oy + e["y"] + round(math.sin(q) * (e["r"] - 2) * .8), 1, 1, C["深"])
-    for r in range(look["lid"]):                                             # 眯起眼
-        for sgn in (-1, 1): w = int(math.sqrt(max((e["r"] - 5) ** 2 - (e["r"] - 5 - r) ** 2, 0)) + 1.5); rect(a, ox - w, oy + e["y"] + sgn * round((e["r"] - 5 - r) * .8), 2 * w + 1, 1, C["圈"])
-    px, py = look["eye"]
-    if look["pin"]: rect(a, ox + px - 1, oy + e["y"] + py - 1, 3, 3, C["瞳"]); return
-    rect(a, ox + px - 1, oy + e["y"] + py - 2, 3, 5, C["瞳"]); rect(a, ox + px - 2, oy + e["y"] + py - 1, 5, 3, C["瞳"]); rect(a, ox + px + 1, oy + e["y"] + py - 2, 1, 1, C["亮"])
+    """断线 → 眼 → 机身 → 眼皮，和 drone.gd 的 _look_out、_draw_wire 一样"""
+    b = L["机身"]; W_, H_ = b["格"]; row = min(max(round((look["lean"] + 6) / 2), 0), 6); ox, oy = round(dx) - cx - b["灯心"][0], round(dy) - cy - b["灯心"][1]
+    def tip(x, y): q = math.radians(b["歪"][row]); u, v = x - b["绕"][0], y - b["绕"][1]; return round(u * math.cos(q) - v * math.sin(q) - u), round(u * math.sin(q) + v * math.cos(q) - v)
+    def cel(n, col, r, off=(0, 0), x=0, w=W_):
+        s = np.array(KIT[n].crop((col * W_ + x, r * H_, col * W_ + x + w, r * H_ + H_))).astype(float); X, Y = ox + off[0] + x, oy + off[1]
+        s = s[max(-Y, 0):270 - Y, max(-X, 0):480 - X]
+        if not s.size: return
+        z = a[max(Y, 0):max(Y, 0) + s.shape[0], max(X, 0):max(X, 0) + s.shape[1]]; al = s[..., 3:] / 255; z[:] = z * (1 - al) + s[..., :3] * (1 if n == "眼" else INK) * al
+    col = min(max(round((look["lag"] + 1.5 * math.sin(t * 2.1) + 10) / 2), 0), 10); cel("断线", col, 0, tip(31, 45), 0, 62); cel("断线", col, 0, tip(95, 45), 62, 62)
+    see = min(max((look["aim"] - dx) / 50, -.9), .9); low = 2 if abs(see) < .5 else 1; cel("眼", low * 5 + min(max(round((see + .9) / .45), 0), 4), int(look["pin"]) + 2 * look.get("red", 0), tip(62, 56))
+    cel("机身", int(t * 10) % 4, row); cel("眼皮", look["lid"], row)
 
 
 def rise_(a, cx, cy, dx, k, t, m, her):
@@ -197,7 +202,7 @@ def eyes_up(pic):
 def plates(out, cx, cy):
     """借 town_map.py 拼一屏真画面，最前面那层单独出七格"""
     import os
-    os.chdir(R); sys.path.insert(0, str(R / "tools")); sys.argv = ["t", "屏", str(cx), str(cy), "x", "--newlook"]; out.mkdir(parents=True, exist_ok=True)
+    os.chdir(R); sys.path.insert(0, str(R / "tools")); sys.argv = ["t", "屏", str(cx), str(cy), "x", "--newlook"] + (["--时段", "evening"] if DUSK else []); out.mkdir(parents=True, exist_ok=True)
     src = (R / "tools/town_map.py").read_text().replace('if SHOT: wides(im, [["最前"', 'if False: wides(im, [["最前"'); G = {"__name__": "m", "__file__": str(R / "tools/town_map.py")}; exec(compile(src, "town_map", "exec"), G)
     x, y = cx - G["X0"], cy - G["Y0"]; box = (x, y, x + 480, y + 270); G["whole"](False).crop(box).save(out / "back.png")
     for c in range(7):
@@ -219,12 +224,15 @@ def main():
     for who, x, face in folk: q = R / f"art/patrol/sand_crowd_{who:02d}/sand_crowd_{who:02d}"; crowd.append((json.loads(q.with_suffix(".json").read_text()), Image.open(q.with_suffix(".png")).convert("RGBA"), x, face))
     one = float(sys.argv[sys.argv.index("--帧") + 1]) if "--帧" in sys.argv else None
     span = [float(v) for v in sys.argv[6:8] if v[0] != "-"]; a0, a1 = (one, one + .06) if one is not None else span if len(span) == 2 else (.3, 15.6)
-    dt = .05; tmp = Path(tempfile.mkdtemp()); held = 0.; n = 0; off = 0.; t = 0.; flee = home_ = None; lag, lv, px = 0., 0., None; hid = up = peek = open_ = None; said = {}; clock = 0.
+    dt = .05; tmp = Path(tempfile.mkdtemp()); held = 0.; n = 0; off = 0.; t = 0.; flee = home_ = None; lag, lv, px = 0., 0., None; slow = lean = leanv = 0.; B = L["机身"]; hid = up = peek = open_ = None; said = {}; clock = 0.
     note = lambda what: said.setdefault(what, (n, t))
+    trip = slowed = 0.
     while t < a1:
-        dx, way = where(t); d = dx - her; k = press(d); away = d * way > 0; ebb = float(smooth(0, 130, d * way))
+        dx, way = where(trip); d = dx - her; go = pace(d) if hid and not open_ else 1.; slowed += dt * (1 - go); k = press(d); away = d * way > 0; ebb = float(smooth(0, 130, d * way))
         off += (way * drag(d * way) - off) * min(dt * L["盯"]["跟"], 1) if px is not None else 0; hx = dx + off; dy = D["lens_y"] + sunk(d) + L["浮"] * math.sin(t * 1.7)
-        v = 0 if px is None else (hx - px) / dt; px = hx; lv += (-(lag + v * .11) * 30 - lv * 2.2) * dt; lag += lv * dt
+        v = 0 if px is None else (hx - px) / dt; px = hx; lv += (-(lag + v * .11) * 30 - lv * 2.2) * dt; lag += lv * dt; slow += (v - slow) * min(dt * 8, 1); want = min(max(v * B["飞"] + min(max((v - slow) * 8, -90), 90) * B["冲"], -6), 6)
+        for _ in range(3): leanv += ((want - lean) * B["弹"] - leanv * B["收"]) * dt / 3; lean = min(max(lean + leanv * dt / 3, -7), 7)
+        if way < 0 and hx - her < B["铃"]: note("陶铃响一声")
         still = float(smooth(0, W["布"], k) * (1 - ebb) + smooth(*W["布回"], k) * ebb); run = 1 - still; held += dt * run; clock += dt * (1 if still < .9 else 0)
         if k > 0 and flee is None: flee = t; note("鸟飞走")
         if abs(v) < 12 and abs(d) < 60 and hid: note("机身停住盯着她")
@@ -260,14 +268,13 @@ def main():
                 for ex in ([-3] if lit else [-3, 3] if peek else []):
                     tall = 2 if lit or t - peek > .15 else 1; X, Y = f[0] + shake + ex, f[1] - 9; rect(a, X - 1, Y, 3, tall, (249, 222, 167)); rect(a, X + (1 if d > 12 else -1 if d < -12 else 0), Y, 1, tall, (64, 29, 36))
             m = lamp(a, cx, cy, dx, t, hx, dy); rise_(a, cx, cy, dx, k, t, m, her)
-            see = np.clip((her - hx) / 45, -1, 1) if abs(her - hx) < (190 if away else 110) else way * .8; lid = round(3 * float(1 - smooth(45, 90, abs(d)))) if hid else 0
-            body(a, cx, cy, hx, dy, {"lid": lid, "pin": hid and -22 < d * way < 30, "lag": lag, "roll": t * .9, "eye": (round(see * 3), 1)}, t)
+            stare = bool(hid) and abs(d) < 60; body(a, cx, cy, hx, dy, {"lid": 4 if t % B["眨"][0] < B["眨"][1] else 3 if stare else 1, "pin": stare and -22 < d * way < 30, "lag": lag, "lean": lean, "aim": dx}, t)
             g = front[sway[int(held / .15) % 18]]; al = g[..., 3:] / 255; a = a * (1 - al) + g[..., :3] * al; m = m * (1 - al[..., 0] * .8)
             a = drain(a, cx, cy, hx, dy, k, m, 1, her, ebb, dx, way, t)
             im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
             if one is not None: im.resize((960, 540), 0).save(out); return
             im.save(tmp / f"{n:04d}.png"); n += 1
-        t += dt
+        t += dt; trip += dt * go
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "20", "-i", str(tmp / "%04d.png"), "-vf", "scale=iw*2:ih*2:flags=neighbor,split[a][b];[a]palettegen=max_colors=200:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", out], check=True)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "20", "-i", str(tmp / "%04d.png"), "-vf", "scale=iw*3:ih*3:flags=neighbor", "-pix_fmt", "yuv420p", "-crf", "14", str(Path(out).with_suffix(".mp4"))], check=True)
     print(out, n, "帧，一帧 50 毫秒"); [print(f"  {v[0]:4d} 帧  {v[1]:5.2f} 秒  {w}") for w, v in sorted(said.items(), key=lambda q: q[1])]

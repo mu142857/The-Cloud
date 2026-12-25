@@ -1,5 +1,5 @@
 """暗渠的木盆（照原来 58×18 的大小重画，换图就行，起伏是 under.gd 的 _bob）；集市木廊面摊的炉口火和蒸笼热气。出 会动/暗渠_木盆.png、会动/面摊_火和气.png + 面摊.json。python3 -B 盆和面摊.py"""
-from 底 import *; from 火 import 炉膛,拍,炭
+import sys; from 底 import *; from 火 import 柴火,拍,压晚,碎
 木=[(30,16,12),(46,25,18),(66,37,25),(90,53,34),(118,73,45),(152,99,60),(196,142,88),(240,206,146)]
 def 盆():
     H,W=18,58; a=np.zeros((H,W,4),np.uint8); r=np.random.RandomState(12); 缝=[3,8,14,19,25,31,36,42,47,53]; 板=r.randint(-1,2,12)
@@ -24,30 +24,36 @@ def 盆():
         p(x,前+1,2+int(右>.5))
     for x in (14,15,16): p(x,3+(x==15),5)                                                       # 搭在沿上的一小截绳头
     for y in range(4,10): p(15,y,4 if y%2 else 5)
-    return a
+    o=np.zeros((H+16,W,4),np.uint8); o[8:8+H]=a; 宽=np.nonzero(a[-2,:,3])[0]; l,r_=宽.min(),宽.max()                      # 上下各多 8 行，中心还在原处
+    for j in range(8):                                                     # 倒影：一行行错开、越往下越碎，带水的绿
+        偏=(0,1,-1,2,-2,1,3,-1)[j]
+        for x in range(l-1,r_+2):
+            q=a[max(H-2-j,6),min(max(x-偏,l),r_)]; 
+            if not q[3] or (j>1 and np.sin(x*.55+j*2.3)+.6*np.sin(x*.23+j*4.1)<-1.1+j*.27): continue
+            o[8+H+j,x]=(*np.round(q[:3]*(.42,.44,.46)+np.array((12,17,10))).astype(int),255)
+    for x in list(range(l-3,l+9))+list(range(l+13,l+19))+list(range(r_-20,r_-9))+list(range(r_-5,r_+4)): o[8+H-1+(x%13==0),x]=(*((96,104,74) if x<34 else (150,140,96)),255)       # 水线
+    return o
 def 面摊():
-    im=Image.open(G/'art/newlook/areas/sand_ji_x2/props/摊_木廊里的面.png').convert('RGBA'); at=(6670+616,420+158); A=np.zeros((90,101,4),np.uint8); A[29:]=np.array(im); m=A.astype(int); Y,X=np.mgrid[0:90,0:101]; N=16
-    洞=(X>=75)&(X<=81)&(Y>=29+52)&(Y<=29+60)&(m[...,:3].sum(-1)<120)|(m[...,0]>220)&(Y>=29+55)&(X>=75)&(X<=82); r=np.random.RandomState(3); F=[]
-    背=A[...,3]>0; YY,XX=np.mgrid[0:180,0:202]/2.
-    口=[(76,.0,.9,.9,0.),(82,.85,.6,.7,2.)]                                    # 两缕，从蒸笼盖两边漏出来
+    im=Image.open(G/'art/newlook/areas/sand_ji_x2/props/摊_木廊里的面.png').convert('RGBA'); at=(6670+616,420+158); HH=98; A=取(at[0],at[1]-29,101,HH).copy(); A[:90]=0; q=np.array(im); z=np.zeros((HH,101),bool); z[29:90]=q[...,3]>0; A[29:90][q[...,3]>0]=q[q[...,3]>0]; m=A.astype(int); Y,X=np.mgrid[0:HH,0:101]; N=16
+    洞=((X>=75)&(X<=81)&(Y>=29+52)&(Y<=29+60)&(m[...,:3].sum(-1)<120)|(m[...,0]>220)&(Y>=29+55)&(X>=75)&(X<=82)); F=[]; v=拍(N,14); 晚版=[]
+    实=(A[...,3]>0)&~洞; 晚A=压晚(A); 乱=碎(HH,101,9,7,2)
     for n in range(N):
-        f=np.zeros_like(A); 炉膛(t:=A.copy(),(0,0),洞,n,N,4,炭); f[洞]=t[洞]; D=np.zeros(XX.shape)
-        for x0,t0,d,浓,相 in 口:
-            for 几 in range(3):
-                for s in np.arange(0,d,.03):
-                    老=n*.1-t0-s+N*.1*几
-                    if not 0<=老<1.9: continue
-                    高=4*(1-np.exp(-老/.2))+15*老; x=x0+(.4+2.4*老)*np.sin(2*np.pi*s/.7+相+老)+2.2*老; y=29+28-高; w=.9+.95*老; D+=浓*min(1,(s+.05)/.15,(d-s)/.2+.1)*np.clip(1.15-老*.62,0,1)*.7/(1+老)*np.exp(-((XX-x)**2+(YY-y)**2)/(2*w*w))
-        D=D.reshape(90,2,101,2).mean((1,3))
-        for 阈,色,力 in ((.20,(236,214,186),.30),(.42,(244,226,200),.52),(.75,(252,240,218),.78)):      # 汽是透的：后头是什么就往亮里提一档，三档
-            z=(D>阈)&~洞; f[z]=(*色,int(255*力))
-        F.append(f)
-    return A,存('面摊_火和气',F,(at[0],at[1]-29),layer='火',look='new',over=['main',7],sway=list(range(N)),when=['noon','evening'])
+        D=汽(n,N,HH,101,((75.5,57.5,0.,1.,-2.6),(82.,57.5,2.4,.62,1.6)));                 # 蒸笼盖两边各漏一缕，左边那缕大，往面条和笼子中间的空当飘
+        上头=np.clip((57-Y)/14,0,1); 檐=np.zeros_like(D,bool); 檐[:29+17]=A[:29+17,:,3]>0
+        for 晚 in (0,1):
+            f=np.zeros_like(A); t=A.copy(); 柴火(t,洞,n,N,4,v[n],1,晚); f[洞]=t[洞]
+            底_=晚A if 晚 else A; R=(34 if 晚 else 11)*(1+.10*v[n]); 桥=Y>=90; 距=np.hypot(X-78.5,np.where(桥,(Y-90)*3.2,(Y-86)*1.05)); 亮=np.floor(np.clip(1.08-距/np.where(桥,R*1.15,R)+.10*乱,0,1)*5+.5)/5*(.92 if 晚 else .45)*(1+.28*v[n])
+            亮=np.where((X>84)&(Y<76),亮*.55,亮); g=np.clip(底_[...,:3]*(1+.42*亮[...,None])+np.array((92,38,6))*亮[...,None],0,255).astype(np.uint8); z=实&(亮>.05); f[z,:3]=g[z]; f[z,3]=255
+            for 阈,色_,力 in ((.13,(214,204,180),105),(.24,(234,224,200),200),(.40+.18*上头,(246,238,218),240),(.66+.7*上头,(255,252,242),255)):
+                if 晚: 色_=tuple(int(c*q) for c,q in zip(色_,(1.,.88,.78)))
+                z=(D>阈)&~檐; f[z]=(*色_,力)
+            f[np.broadcast_to(np.arange(HH)[:,None]<29+16,D.shape)]=0; (晚版 if 晚 else F).append(f)
+    k=dict(layer='火',look='new',over=['main',7],sway=list(range(N))); p=(at[0],at[1]-29)
+    return A,存('面摊_火和气',F,p,when=['noon'],**k),存('面摊_火和气_晚',晚版,p,when=['evening'],dusk=[1,1,1],**k)
 if __name__=='__main__':
-    b=盆(); Image.fromarray(b).save(O/'暗渠_木盆.png'); A,e=面摊(); (O/'面摊.json').write_text(json.dumps(e,ensure_ascii=False)+'\n'); print(e)
-    T='/private/tmp/claude-501/s/258972481156/scratchpad/door/'; x=Image.open(T+'x.png'); W=Image.new('RGB',(1600,1080),(0,0,0))
-    B=Image.fromarray(b); B8=B.resize((58*9,18*9),0); W.paste((52,40,34),(0,0,560,180)); W.paste(B8,(10,10),B8)
-    旧=Image.open(G/'art/areas/sand_qu_s1/木盆.png').convert('RGBA').resize((58*9,18*9),0); W.paste(旧,(600,10),旧)
-    s=Image.open(O/'面摊_火和气.png'); w,h=e['size']; 底图=Image.fromarray(取(7270,530,130,120)); 天=Image.new('RGBA',底图.size,(232,214,190,255)); 天.alpha_composite(底图); 摊=Image.fromarray(A); 天.alpha_composite(摊,(7286-7270,578-29-530))
-    for i,n in enumerate((0,4,8,12)): c=天.copy(); l=Image.new('RGBA',c.size); l.paste(s.crop((n*w,0,n*w+w,h)),(e['at'][0]-7270,e['at'][1]-530)); c.alpha_composite(l); W.paste(c.convert('RGB').crop((55,20,125,110)).resize((390,501),0),(i*400,200))
-    W.save(T+'see.png')
+    Image.fromarray(盆()).save(O/'暗渠_木盆.png'); A,*e=面摊(); (O/'面摊.json').write_text(json.dumps(e,ensure_ascii=False,indent=1)+'\n'); print(e)
+    if len(sys.argv)>1:
+        底图=Image.fromarray(取(7270,530,130,120)); 天=Image.new('RGBA',底图.size,(232,214,190,255)); 天.alpha_composite(底图); 天.alpha_composite(Image.fromarray(A),(16,19)); W=Image.new('RGB',(1600,1010))
+        for i in range(8):
+            c=天.copy(); q=e[i//4 and 1]; s=Image.open(O/q['pic']); w,h=q['size']; n=(i%4)*4; l=Image.new('RGBA',c.size); l.paste(s.crop((n*w,0,n*w+w,h)),(q['at'][0]-7270,q['at'][1]-530)); c.alpha_composite(l); W.paste(c.convert('RGB').crop((60,30,125,112)).resize((390,492),0),(i%4*400,i//4*505))
+        W.save(sys.argv[1])

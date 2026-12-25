@@ -178,6 +178,7 @@ func _hang_area() -> void:
 ## 场景里来了一样东西。图都是先定好第几层再挂上去的，所以看层数就知道它是什么
 func _came(n: Node) -> void:
 	if not n is Node2D or n == _area.stream or n == _area.town or _area.stream and n == _area.stream.over or n is Sprite2D and n in _area.layers or n in _area.unders: return
+	if sun and n.has_method("dips"): sun.more_dips(n.dips)      # hang.gd：井底的梯子照在水里
 	if n in _area.crowds and sun:
 		sun.wear_pool(n, "路人", {"slope": _slope, "haze": HAZE})
 		return

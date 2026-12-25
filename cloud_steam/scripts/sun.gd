@@ -60,6 +60,7 @@ var bare: Array[Rect2] = []          # 还没填光的块，槐树下坐标。�
 var _bare_near: Array = []           # 其中镜头附近的
 var _plain := {}                     # 平常的画法乘什么颜色，见 plain()
 var _more: Array[Callable] = []      # 还有谁要投小影子
+var _more_wet: Array[Callable] = []  # 还有谁要照在水里（井底的梯子）
 var _sheets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PICS + "sheets.json"))
 var _rooms := {}                     # 屋名 -> 屋里的画用的材质
 var _walls := {}                     # 前墙精灵 -> 它前面那片窗光
@@ -419,6 +420,10 @@ func enter(s: CanvasItem, id: String, k: float, move := Vector2.ZERO) -> void:
 func more_shadows(fn: Callable) -> void:
 	_more.append(fn)
 
+## fn 每帧叫一次，返回 [[图, 这一格在图里的左上, (格宽, 格高, 脚在第几列, 格高), 脚底的世界坐标, 往上一像素歪多少], …]。给井底靠着的梯子：照它这会儿的样子倒过来画在水里
+func more_dips(fn: Callable) -> void:
+	_more_wet.append(fn)
+
 static func _gap(r: Rect2, p: Vector2) -> float:
 	return p.distance_to(p.clamp(r.position, r.end))
 
@@ -609,14 +614,25 @@ func _shadows(cam: Vector2) -> void:
 			_quad(flat, null, PackedVector2Array([p + Vector2(-40, -2 - s), p + Vector2(40, -2 + s), p + Vector2(40, 5 + s), p + Vector2(-40, 5 - s)]), PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(-40, -2), Vector2(40, -2), Vector2(40, 5), Vector2(-40, 5)]))
 			n += 1
 	stats.drawn = n
+	for i in range(_more_wet.size() - 1, -1, -1):
+		if not _more_wet[i].is_valid():
+			_more_wet.remove_at(i)
+			continue
+		for q in _more_wet[i].call():
+			var p: Vector2 = q[3]
+			_dip_at(q[0], q[2], p, p - home, q[2].x, Color(q[1].x, q[1].y, 1.0, 0.0), q[4], true)
 
 func _wet() -> Array:
 	return _on.values().filter(func(b): return b.has("water")).map(func(b): return b.water)
 
 ## 人在水里的倒影：压扁一半，一行一行左右抖，染成水的青绿。算法照 sand-land 的 渠铺.py dip()。只有站在水边那条路上的人才有，跳起来倒影就往下沉
 func _dip(b: Body, p: Vector2, l: Vector2, up: float, fade: float) -> void:
+	var r := b.spr.region_rect.position if b.spr.region_enabled else Vector2.ZERO
+	_dip_at(b.spr.texture, b.cell, p, l, maxf(b.cell.z, b.cell.x - b.cell.z) + 12.0, Color(r.x, r.y, -fade if b.spr.flip_h else fade, up))
+
+## lean = 往上一像素歪多少；under = 垫在人的倒影底下
+func _dip_at(tex: Texture2D, cell: Vector4, p: Vector2, l: Vector2, half: float, col: Color, lean := 0.0, under := false) -> void:
 	for w in _wet():
-		var half := maxf(b.cell.z, b.cell.x - b.cell.z) + 12.0
 		if l.x + half < w.box.position.x or l.x - half > w.box.end.x: continue
 		for line in book.get("水面", []):
 			var q: Vector2 = l - w.move
@@ -626,15 +642,15 @@ func _dip(b: Body, p: Vector2, l: Vector2, up: float, fade: float) -> void:
 			var c := _at_line(line, q.x + half) - top
 			if absf(a) > 6.0: a = 0.0                       # 底下水面有台阶的地方就按平的画
 			if absf(c) > 6.0: c = 0.0
-			if not w.dips.has(b.cell):
+			if not w.dips.has(cell):
 				var n := _canvas(DIP, "倒影")
-				w.dips[b.cell] = n
-				_push_to(n.material, {"cell": b.cell, "home": home, "water": w.tex, "box": _box(w.box), "frame": floorf(_clock * 10.0)})
-			var r := b.spr.region_rect.position if b.spr.region_enabled else Vector2.ZERO
-			var col := Color(r.x, r.y, -fade if b.spr.flip_h else fade, up)
+				if under: move_child(n, 0)
+				w.dips[cell] = n
+				_push_to(n.material, {"cell": cell, "home": home, "water": w.tex, "box": _box(w.box), "wave": 0.55 if under else 1.0, "frame": floorf(_clock * 10.0)})
 			var y := p.y + top - q.y
-			_quad(w.dips[b.cell].get_canvas_item(), b.spr.texture, PackedVector2Array([Vector2(p.x - half, y + a), Vector2(p.x + half, y + c), Vector2(p.x + half, y + c + DEEP), Vector2(p.x - half, y + a + DEEP)]),
-				PackedColorArray([col, col, col, col]), PackedVector2Array([Vector2(-half, 0), Vector2(half, 0), Vector2(half, DEEP), Vector2(-half, DEEP)]))
+			var far := lean * 1.95 * DEEP                   # 水里压扁一半：往下 DEEP 行照的是往上 1.95 倍高的地方
+			_quad(w.dips[cell].get_canvas_item(), tex, PackedVector2Array([Vector2(p.x - half, y + a), Vector2(p.x + half, y + c), Vector2(p.x + half, y + c + DEEP), Vector2(p.x - half, y + a + DEEP)]),
+				PackedColorArray([col, col, col, col]), PackedVector2Array([Vector2(-half, 0), Vector2(half, 0), Vector2(half - far, DEEP), Vector2(-half - far, DEEP)]))
 
 static func _at_line(line: Array, x: float) -> float:
 	for i in range(1, line.size()):

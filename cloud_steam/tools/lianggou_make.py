@@ -78,6 +78,7 @@ inside = {q["名"]: (i, q) for i, s in SAY.items() for q in s["件"]}
 shui8b = pic("水道/水道_8b_小东西.png"); shui8b_at = next(q["左上"] for q in shui["从后往前"] if q["名"] == "8b_小东西")
 for q in D["props"]:
     n, blk, home = q["id"], q["block"], q["at"] if q["at"] in ROOMS else ""
+    if n in ("等着装的菜", "绞盘边的绳堆"): continue                # 换成吊篮那套的花筐、绳盘了，不然叠在一起
     if home:
         i, s = inside[n]; im, at = pic(f"屋里/{i}/{s['图']}"), s["左上"]; assert i == home, n
         if n == "葱家的小桌":                                       # 桌上那把葱没有登记成东西：画在桌子这张里，桌子搬走它也走
@@ -85,6 +86,7 @@ for q in D["props"]:
             im = flat([box[0], box[1], box[2] - box[0], box[3] - box[1]], [(im, at), (f"屋里/{i}/{up['图']}", up["左上"])]); at = box[:2]
     elif n in single:
         d, s = single[n]; im, at = pic(f"{d}/{s['图']}"), s["左上"]
+        if n == "鸽子洞的草窝": im.paste((0, 0, 0, 0), (1370 - at[0], 0, im.width, 2817 - at[1]))      # 窝边上打瞌睡的那只也归 touch_lianggou.json
     else:                                                          # 水道那四件没有单张，从合图里照数据的框（四边松 3 像素）剪
         x, y = round(q["left"]) - 3 - shui8b_at[0], round(q["top"]) - 3 - shui8b_at[1]
         im = shui8b.crop((x, y, x + round(q["w"]) + 6, y + round(q["h"]) + 6)); b = im.getbbox(); assert b, n
@@ -115,7 +117,7 @@ six = pic("沟底/6_后排.png"); a = np.array(six); X, Y = np.meshgrid(np.arang
 LIFTS = SRC / "吊篮"; PART = read(LIFTS / "件.json")["parts"]
 a[((X >= 2472) & (X < 2740) & (Y >= 2060) & (Y < 2262)) | ((X >= 2560) & (X < 2760) & (Y >= 2262))] = 0
 tube = PART["陶管上"]; tx, ty, tw, th = tube["cell"]; pipe = Image.open(LIFTS / "图.png").convert("RGBA").crop((tx, ty, tx + tw, ty + th))
-lay("sand_lg_di", "main", flat(dib, [(Image.fromarray(a), dib), (pipe, tube["at"]), ("沟底/7b_叶.png", dib), ("沟底/8_脚下.png", dib), ("沟底/件/_剩下.png", dib)]), dib)
+lay("sand_lg_di", "main", flat(dib, [(Image.fromarray(a), dib), (pipe, tube["at"]), ("沟底/7b_叶.png", dib), ("沟底/8_脚下.png", dib), (Image.open(SRC.parent / "会动/沟底_剩下_没有鸽子.png").convert("RGBA"), dib)]), dib)
 # 黑道和水道上下叠着：2014 行往上是黑道的洞壁，往下是水道。洞壁往右多画了 20，藏在半腰的崖后面
 CUT = 2014
 wall = flat([0, an[1], 1020, an[3]], [("黑道/5_洞壁.png", [-20, 1670]), ("黑道/8_脚下.png", [-20, 1670])])
@@ -208,12 +210,14 @@ for k, (q, beats) in enumerate(zip(hang["挂在"], ([(0, 520), (1, 200), (0, 380
     anim.append(dict(n=f"吊灯{k + 1}", pic=save(row, OUT / f"吊灯{k + 1}.png"), size=[burn.shape[1], burn.shape[0]], cells=len(beats), at=[q["灯心"][i] - hang["灯心在图里"][i] for i in (0, 1)], z=["main", 1], ms=[t for _, t in beats]))
 
 # 水帘、茶棚的炉火、茶壶的热气（云/art/sand_town/会动/，sand-air 画的）。过了审的才写进 READY；茶棚那两样由 hang.gd 带着一起沉、一起晃（拆桥.py 里的 glows）。热气换上时 拆桥.py 的「热气会动」一起改成 True
-READY = ("水帘_一", "水帘_二", "炉火_茶棚")
+READY = ("水帘_一", "水帘_二", "炉火_茶棚", "热气_茶壶")
 for q in read(SRC.parent / "会动/gou.anim_四条.json"):
     if q["n"] in READY: anim.append(q | {"pic": save(Image.open(SRC.parent / f"会动/{q['n']}_竖.png").convert("RGBA"), OUT / f"{q['n']}.png")})
 
 still = [crop("沟底/8c_近岸.png", "近岸_沟底", by["8c_近岸"]["左上"], z=["main", 11]), crop("水道/水道_8c_近岸.png", "近岸_水道", sq["8c_近岸"]["左上"], z=["main", 11]),
          crop("水道/水道_9_绞盘架.png", "绞盘架", sq["9_绞盘架"]["左上"], z=["main", 6])]
+grass = np.array(pic("沟底/8_脚下.png")); grass[:, :2430 - dib[0]] = 0; grass = Image.fromarray(grass); gb = grass.getbbox()      # 码头柱脚上的青苔：吊架插在主层前面，这几撮再盖回架子上（lianggou.gd 把架子塞在它后面）
+still.append(dict(n="柱脚", pic=save(grass.crop(gb), OUT / "柱脚.png"), size=[gb[2] - gb[0], gb[3] - gb[1]], cells=1, at=[dib[0] + gb[0], dib[1] + gb[1]], z=["main", 1]))
 wheel = dict(n="绞盘轮", **sheet(names("水道", sq["绞盘轮"]), "绞盘轮"), at=sq["绞盘轮"]["左上"], z=["main", 6])
 lq = dong["水道的灯"]
 lamp = dict(fire=dict(n="火苗", **sheet([f"会动的/灯火_火苗_{k}.png" for k in range(5)], "火苗"), at=lq["火苗左上"], z=["main", 6]),
@@ -265,6 +269,9 @@ bridges = [b for b in D["bridges"]] + [b for b in D["joins"]["bridges"] if b["ki
 acts = [dict(at="sand_lg_an/绞盘", flag="lg_sluice", kind="摇绞盘", run="sluice")]
 book = dict(_comment="tools/lianggou_make.py 生成，别手改。只有新画面读（sand_new.json 的 add）：blocks、views、bridges、actions 拼进大地图，view_patch 改已有的那几间，gou 给 scripts/lianggou.gd，全是沟坐标",
             blocks=[dict(id=k, at=[v[0] + AT[0], v[1] + AT[1]]) for k, v in RECT.items()], views=views, view_patch={"暗渠": {"frame": V["暗渠"]["frame"]}, "集市": {"rect": [5240, -145, 5700, 1745]}}, bridges=bridges, actions=acts, gou=gou)
+# 空洞里的鸽子：抠掉画死的那十五只，换成会啄、会吓飞的（云/tools/sand_town/会动/鸽子.py，touch.gd 画）
+BIRD = ROOT / "art/newlook/touch/lianggou/图.png"; doves = read(SRC.parent / "会动/touch_lianggou_new.json"); assert doves["block"] == "sand_lg_di" and list(RECT["sand_lg_di"][:2]) == [1000, 2080] and doves["pic"].endswith(str(BIRD.relative_to(ROOT)))
+save(Image.open(SRC.parent / "会动/鸽子.png").convert("RGBA"), BIRD); (ROOT / "data/maps/touch_lianggou.json").write_text(json.dumps(doves, ensure_ascii=False) + "\n"); book["touch"] = ["res://data/maps/touch_lianggou.json"]
 (ROOT / "data/maps/sand_lg.json").write_text(json.dumps(book, ensure_ascii=False, indent=1) + "\n")
 for root in (OUT, *(NEW / b for b in RECT)):
     for p in root.rglob("*.png"):

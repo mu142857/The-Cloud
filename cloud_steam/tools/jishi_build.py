@@ -377,7 +377,7 @@ for i, s in enumerate(J.D["shops"]):
         fade = next((q["id"] for q in J.D["rooms"] if q["rect"][0] - 4 < (x0 + x1) / 2 < q["rect"][0] + q["rect"][2] + 4 and q["rect"][1] < g - 20 < q["rect"][1] + q["rect"][3]), None)
         if fade: e["fades"] = fade
         stalls.append(e)
-    if s["who"] not in NAMED: keepers.append(dict(shop=s["id"], x=round((x0 + x1) / 2 + (14 if s["id"] in ("剃头", "干果", "卖伞的") else -8)) - X0, y=g - Y0, when=s["open"], facing=1 if i % 2 else -1, **({"house": blk + "/" + fade} if fade else {})))
+    if s["who"] not in NAMED: keepers.append(dict(shop=s["id"], x=round((x0 + x1) / 2 + (14 if s["id"] in ("剃头", "干果", "卖伞的") else -28 if s["id"] == "挂铺糖水" else -8)) - X0, y=g - Y0, when=s["open"], facing=1 if i % 2 else -1, **({"house": blk + "/" + fade} if fade else {})))
 J.things(dict(lane="under", bed="under", cis="under", cel="under", roof="roof"), 60)
 J.props = stalls + J.props                                                     # 摊子在前：画的时候垫在小物件后面
 J.write("西口", "jishi_build.py")
@@ -395,6 +395,7 @@ for f in J.D["flow"]:
         a, b = max(f["from_"] - X0, ln[0][0]) + 6, min(f["to"] - X0, ln[-1][0]) - 6
         flow.append(dict(id=f["id"], line=[q for q in ln if a - 700 < q[0] < b + 700], a=a, b=b, crowd=f["crowd"], way=f["way"]))
 houses = [dict(id=q["block"] + "/" + q["id"], x0=q["rect"][0] - X0, x1=q["rect"][0] + q["rect"][2] - X0, y=q["floors"][0]["y"] - Y0) for q in J.D["rooms"]]
+next(f for f in flow if f["id"] == "西岸排队")["ahead"] = 694      # 大秤立着的时候，排到他过秤了：站在西腿外头、秤盘左边（给sand-build_大秤边上谁站哪.md）
 (ROOT / "data/maps/sand_ji.json").write_text(json.dumps(dict(_comment="tools/jishi_build.py 生成，别手改。写法看 scripts/crowd.gd 开头", block="sand_ji_s1", flow=flow, keepers=keepers, houses=houses), ensure_ascii=False, indent=1))
 print(f"摊子 {len(stalls)} 张图，守摊的路人 {len(keepers)} 个，人流 {len(flow)} 段")
 
@@ -436,6 +437,14 @@ folk.append({"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose
 folk.append({"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": 9386 - bx, "y": round(B(2186) + Y0 - by, 1), "facing": -1, "act": "swish", "times": 2, "idle": 3, "when": ["noon", "afternoon"]})
 folk.append({"area": "sand_ji_s4", "name": "没人要的鹅", "who": "sand_goose", "at": 62, "y": 589.0, "from": 40, "to": 84, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"]})
 folk.append({"area": "sand_ji_s2", "name": "顶罐子的", "who": "sand_crowd_08", "at": 108, "y": 606.0, "from": 108, "to": 156, "facing": 1, "when": ["morning", "noon", "afternoon"]})
+# 水窖后门打通了（ji_cellar_open），渠边有两个人改走那头打水：if = 有这个旗子才在，unless = 有了就不在这儿（scripts/people.gd）。换时间才换地方，不会当着她的面冒出来
+bank = [l["points"] for l in json.loads((ROOT / "art/areas/sand_qu_x1/walk.json").read_text())["paths"] if l["a"] == "窖水路口"][0]
+def foot(x): (x0, y0), (x1, y1) = bank; return round(y0 + (y1 - y0) * (x - x0) / (x1 - x0), 1)
+for who, name, part, x in (("sand_canalkid", "小渠", "morning", 1070), ("sand_roper", "绳姨", "evening", 1130)):
+    for q in [q for q in folk if q["who"] == who and part in q["when"]]:
+        if len(q["when"]) > 1: folk.append(dict(q, when=[k for k in q["when"] if k != part])); q["when"] = [part]
+        q["unless"] = "ji_cellar_open"
+    folk.append({"area": "sand_qu_x1", "name": name, "who": who, "at": x, "y": foot(x), "facing": -1, "when": [part], "if": "ji_cellar_open"})
 f = ROOT / "data/world.json"
 s = f.read_text(); i = s.index('"residents": [', s.index('"map": "res://data/maps/sand.json"')) + len('"residents": ['); j = i
 depth = 1

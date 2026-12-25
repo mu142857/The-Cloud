@@ -12,15 +12,18 @@
   {"no": 17, "a": "sand_lg_kou/吊桥西头", "b": "sand_lg_kou/吊桥东头", "requires": "top_bridge"}
  ],
  "actions": [
-  {"at": "sand_huaishu/大台阶顶", "flag": "goods_stairs", "kind": "抽掉楔子", "other": "sand_huaishu/大台阶中段", "reel": "res://data/locks/goods_stairs.json", "look": [560, 330], "box": [431, 164, 684, 406]},
+  {"at": "sand_huaishu/大台阶顶", "flag": "goods_stairs", "kind": "拉绳子", "other": "sand_huaishu/大台阶中段", "reel": "res://data/locks/goods_stairs.json", "look": [560, 330], "dx": 18, "box": [432, 164, 712, 406]},
   {"at": "sand_zhenxi/绳梯顶", "flag": "rope_ladder", "kind": "推下去", "other": "sand_zhenxi/绳梯脚", "reel": "res://data/locks/rope_ladder.json", "look": [-148, 420], "box": [-165, 190, -134, 556]},
-  {"at": "sand_tukeng/坑里洞口", "flag": "old_tunnel", "kind": "抽掉断木头", "other": "sand_tukeng/土堆西", "reel": "res://data/locks/old_tunnel.json", "look": [3350, 650], "box": [3200, 564, 3508, 750]},
-  {"at": "sand_qu_x1/灯洞", "flag": "short_well", "kind": "放下来", "other": "sand_qu_x1/短井脚", "reel": "res://data/locks/short_well.json", "look": [1540, -1200], "box": [1523, -1321, 1559, -1121]},
-  {"at": "sand_qu_s2/深井口", "flag": "well_lid", "kind": "推开桌子", "other": "sand_qu_x2/旧渠井", "reel": "res://data/locks/well_lid.json", "look_no": [2940, -1500], "box": [2881, -1602, 2962, -1396]},
-  {"at": "sand_ji_s1/活板一", "flag": "hatch", "kind": "掀开", "other": "sand_ji_x1/挂铺一上", "reel": "res://data/locks/hatch.json", "look_no": [6656, 420], "box": [6625, 290, 6676, 489]},
+  {"at": "sand_tukeng/坑里洞口", "flag": "old_tunnel", "kind": "抽掉断木头", "other": "sand_tukeng/土堆西", "reel": "res://data/locks/old_tunnel.json", "look": [3350, 650], "dx": 10, "near": "drip", "box": [3201, 564, 3507, 750]},
+  {"at": "sand_qu_x1/灯洞", "flag": "short_well", "kind": "放下来", "other": "sand_qu_x1/短井脚", "reel": "res://data/locks/short_well.json", "look": [1540, -1200], "wait": "roar", "early": "early", "box": [1520, -1322, 1559, -1121]},
+  {"at": "sand_qu_s2/深井口", "flag": "well_lid", "kind": "推开桌子", "other": "sand_qu_x2/旧渠井", "reel": "res://data/locks/well_lid.json", "look_no": [2940, -1500], "light": "深井", "box": [2860, -1602, 3020, -1140]},
+  {"at": "sand_ji_s1/活板一", "flag": "hatch", "kind": "掀开", "other": "sand_ji_x1/挂铺一上", "reel": "res://data/locks/hatch.json", "look_no": [6656, 420], "box": [6625, 290, 6676, 491]},
   {"at": "sand_ji_x3/下货台上", "flag": "goods_lift", "kind": "拉绳结", "other": "sand_ji_s3/下货口", "reel": "res://data/locks/goods_lift.json", "box": [8156, 279, 8242, 446]},
   {"at": "sand_lg_yao/沟底梯口", "flag": "gully_ladder", "kind": "放下来", "other": "sand_lg_di/沟底梯脚", "reel": "res://data/locks/gully_ladder.json", "hang": "梯2000_2010", "look": [7440, -1290], "box": [7417, -1446, 7454, -1183]},
-  {"at": "sand_lg_kou/葱家门口", "flag": "top_bridge", "kind": "松绞盘", "other": "sand_lg_kou/吊桥西头", "reel": "res://data/locks/top_bridge.json", "hang": "沟口的老吊桥", "look": [7830, -2940], "look_from": 0.45, "box": [6500, -3055, 8054, -2420]}
+  {"at": "sand_lg_kou/葱家门口", "flag": "top_bridge", "kind": "松绞盘", "other": "sand_lg_kou/吊桥西头", "reel": "res://data/locks/top_bridge.json", "hang": "沟口的老吊桥", "look": [7830, -2940], "look_from": 0.45, "box": [6500, -3055, 8054, -2420]},
+  {"at": "sand_huaishu/大台阶顶", "flag": "goods_stairs", "of": "goods_stairs", "kind": "搬一块坯", "dx": -14, "try": "lift", "look": [590, 270]},
+  {"at": "sand_tukeng/坑里洞口", "flag": "old_tunnel", "of": "old_tunnel", "kind": "抽掉断木头", "dx": 30, "take": "log_b"},
+  {"at": "sand_tukeng/坑里洞口", "flag": "old_tunnel", "of": "old_tunnel", "kind": "抽掉断木头", "dx": 50, "take": "log_c"}
  ],
  "roads": [
   {"no": 7, "a": "sand_tukeng/洞口台东", "b": "sand_qu_x3/岔渠口", "requires": "wet_wall"}

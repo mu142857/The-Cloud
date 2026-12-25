@@ -1,6 +1,6 @@
 extends Node2D
 ## 吊篮：水罐当配重，自己一上一下运货。趁它到齐平跳进去，坐着走，跳出来；跳空了落在下面：两扇会让路的草席帘子，和右边一只固定的小兜。
-##   【还没接进游戏，也一次都没在 Godot 里跑过。】手感在 tools/lift_sim.py 里调的，算法一段段对应，改一边要改另一边。
+##   【接进凉沟了（lianggou.gd 的 _build_lift），还没在 Godot 里跑过，跑过了删掉这句。】手感在 tools/lift_sim.py 里调的，算法一段段对应，改一边要改另一边。
 ##   手感的数、摆在哪、哪几只轮子、绳子怎么绕 → data/lift.json。多一只就在 places 里多写一项，不用改这里。
 ##   零件 → 图.png、件.json（云/tools/sand_town/凉沟/吊篮/画.py 出的）。
 ##   小兜是一座没有板的软吊桥（hang.gd 的 Bridge），两扇帘子也由它报沉多少，都挂在 hang.things 里，所以人画低几像素归 hang.gd 管。
@@ -473,6 +473,13 @@ func _leap() -> void:
 	_jolt(JUMP_V * 0.4)
 	left_basket.emit()
 
+func _exit_tree() -> void:
+	if is_instance_valid(player) and inside(): _drop_her()              # 换星球、关游戏：别让她一直吊着
+
+## 她给挪到别处去了（传送、爬起来重来）：放人
+func let_go() -> void:
+	if inside() and player.feet().distance_to(position + Vector2(mid() + rx, floor_y())) > 80.0: _drop_her()
+
 func _drop_her() -> void:
 	on = false
 	falling = false
@@ -789,7 +796,7 @@ class Mat extends "res://scripts/hang.gd".Bridge:
 		for i in 9:
 			var px := lerpf(m.x0, m.x1, i / 8.0)
 			pts.append([px, curve(px)])
-		d = {"x0": m.x0, "x1": m.x1, "line": pts, "planks": [], "dangle": [], "hangers": [], "deck_c": [], "ink": ["6b4228", "ba8854"]}
+		d = {"name": "草席兜", "x0": m.x0, "x1": m.x1, "line": pts, "planks": [], "dangle": [], "hangers": [], "deck_c": [], "ink": ["6b4228", "ba8854"]}
 		setup()
 		box = box.merge(Rect2(float(m.left) - 4.0, float(m.y) - 44.0, float(m.x0) - float(m.left), 90.0))
 		for i in 2:
@@ -875,7 +882,7 @@ class Voices extends Node:
 		if loops.has(k): loops[k].to = clampf(loud, 0.0, 1.0)
 	func hit(k: String, loud: float) -> void:
 		if not book.has(k) or loops.has(k): return
-		var old: AudioStreamPlayer = shots.get(k)
+		var old: Variant = shots.get(k)          # 放完的已经没了，写死类型会报错
 		if is_instance_valid(old):
 			var tw := create_tween()
 			tw.tween_property(old, "volume_db", -60.0, float(book[k].fade))

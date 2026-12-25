@@ -124,7 +124,7 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 static func _wider(map: Dictionary, more: Dictionary, out: Dictionary) -> Dictionary:
 	var add: Dictionary = read(str(more.add))
 	map = map.duplicate()
-	for key in ["blocks", "views", "bridges", "actions"]: map[key] = map.get(key, []) + add.get(key, [])
+	for key in ["blocks", "views", "bridges", "actions", "touch"]: map[key] = map.get(key, []) + add.get(key, [])
 	var patch: Dictionary = more.get("views", {}).duplicate(true)
 	for n in add.get("view_patch", {}): patch[n] = patch.get(n, {}).merged(add.view_patch[n], true)
 	more["views"] = patch

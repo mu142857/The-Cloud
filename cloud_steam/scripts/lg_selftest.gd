@@ -1,7 +1,7 @@
 extends RefCounted
 ## 凉沟自测：--towntest=lg --newlook --planet=sand
 ## 图都在、大小对；每个地方镜头不出框、不缺图；四间屋进得去出得来；从黑道钻出来镜头滑过去不跳；没开闸走不过去；
-## 变傍晚、走出去、再天亮；摇绞盘两边的水照同一张表落；木盆关着停在闸前、开着一路漂到陶瓦镇；菜筐松刹车、坐下去、叫过来、半路掉头；来回跑节点不涨。
+## 变傍晚、走出去、再天亮；摇绞盘两边的水照同一张表落；木盆关着停在闸前、开着一路漂到陶瓦镇；吊篮落进去、坐到底、跳出来、叫过来；来回跑节点不涨。
 ## 走每条路、每一跳、上下梯子、进屋走一遍另外有六份：--towntest=walk --in=gou 分三段（lg_walk0～2），steps 分两份（lg_steps0～1），room 一份（lg_room）。
 
 var t: Node
@@ -232,67 +232,44 @@ func _winch() -> void:
 	t.ok(not g._leaves.visible or g._swept > 100.0, "开闸以后漂叶没给冲走")
 
 # ---------------------------------------------------------------- 菜筐
+## 等它上来，落进去，一路坐到鼓楼顶，跳出来，再把它叫下来
 func _basket() -> void:
-	var b: Dictionary = g.spec.basket
-	await _go("sand_lg_di/码头东头" if a.nodes.has(a.key("sand_lg_di/码头东头")) else "sand_lg_di/筐绞盘")
-	t.ok(g.basket_here() == "", "刹车没松就能坐筐")
-	await _go("sand_lg_di/筐绞盘")
-	var act: Dictionary = a.action_near(p.position)
-	t.ok(act.get("run", "") == "basket" and a.opens.press(act) and p.frozen, "刹车松不开")
-	t.ok(await t.until(func(): return g.loose(), 2.0) and not p.frozen, "菜倒完了没记上，或者人还定着")
-	await _board(0)
-	await _ride("往下坐", float(b.long), 1)
-	t.ok(str(a.room_at(p.position).name) == "集市", "坐到底下了，算在 %s" % a.room_at(p.position).name)
-	await _board(1)
-	await _ride("往上坐", 0.0, 0)
-	# 筐在上头，人在鼓楼顶：先叫下来
-	p.place(g._ends()[1] - Vector2(0, 2))
-	main.snap_cam()
-	await t.f(20)
-	t.ok(g.basket_here() == "call" and main.hint_text().contains(main.word("hint_basket_call")), "筐在上头，鼓楼顶没提示叫它")
-	await _tap("up")
-	t.ok(await t.until(func(): return g.down == float(b.long), 12.0) and not g.riding, "筐叫不下来")
-	# 半路掉头：回到原来那头下来
-	await _board(1)
-	await t.f(150)
-	t.ok(g.riding and g.down < float(b.long) - 60.0, "坐上去不走")
-	await _tap("down")
-	await _ride("半路掉头", float(b.long), 1)
-	# 刚坐进去又按回原来那头：跳出来，不会困在筐里
-	await _board(1)
-	await _tap("down")
-	t.ok(await t.until(func(): return not g.riding, 3.0) and p.state == "ground" and not p.carried, "刚坐进去就反悔，出不来")
-
-## 站到第 k 头筐边，按 ↑ 坐进去
-func _board(k: int) -> void:
-	p.sim = {}
-	p.place(g._ends()[k] - Vector2(0, 2))
-	main.snap_cam()
-	await t.f(20)
-	t.ok(g.basket_here() == "in" and main.hint_text().contains(main.word("hint_basket")), "第 %d 头筐边没提示坐，人在 %s" % [k, _me()])
-	await _tap("up")
-	await t.f(28)
-	t.ok(g.riding and p.carried, "第 %d 头坐不进去" % k)
-
-func _ride(what: String, to: float, k: int) -> void:
+	var l: Node2D = g.lift
+	await _go("sand_lg_di/码头东头")
+	t.ok(await t.until(func(): return l.side == 0 and l.wait > 1.0, 40.0), "吊篮上不来")
+	p.place(l.position + Vector2(l.mid(), l.floor_y() - 40.0))
+	t.ok(await t.until(func(): return l.on, 2.0) and p.carried, "落不进吊篮，人在 %s" % _me())
 	g.late = 0
 	a.stream.stats.late = 0
 	var last := p.position
 	var eye: Vector2 = a.origin
 	var jumpy := 0
 	var jerk := 0.0
-	for i in 60 * 20:
+	for i in 60 * 40:
 		await t.f(1)
 		if a.stream.busy(): OS.delay_msec(4)
-		if not g.riding: break
+		if l.side == 1: break
 		if (p.position - last).length() > 9.0: jumpy += 1
 		jerk = maxf(jerk, (a.origin - eye).length())
 		last = p.position
 		eye = a.origin
-	await t.f(20)
-	t.ok(not g.riding and g.down == to and p.state == "ground" and not p.carried and p.position.distance_to(g._ends()[k]) < 50.0, "%s：筐在 %.0f，人在 %s %s" % [what, g.down, _me(), p.state])
-	t.ok(jumpy == 0 and jerk < 14.0, "%s：人跳了 %d 下，镜头一帧最多挪 %.0f" % [what, jumpy, jerk])
-	t.ok(g.late == 0 and a.stream.stats.late == 0, "%s：缺图，凉沟 %d 块 %d" % [what, g.late, a.stream.stats.late])
+	t.ok(l.side == 1 and l.on, "坐不到底，筐在 %.0f" % l.s)
+	t.ok(jumpy == 0 and jerk < 14.0, "坐下去：人跳了 %d 下，镜头一帧最多挪 %.0f" % [jumpy, jerk])
+	t.ok(g.late == 0 and a.stream.stats.late == 0, "坐下去：缺图，凉沟 %d 块 %d" % [g.late, a.stream.stats.late])
+	t.ok(str(a.room_at(p.position).name) == "集市", "坐到底下了，算在 %s" % a.room_at(p.position).name)
+	var roof: Array = l.spot.calls.filter(func(c): return int(c[2]) == 1)[0]
+	p.sim = {"left" if float(roof[0]) < l.mid() else "right": true}
+	await t.f(2)
+	p.sim["jump"] = true
+	await t.f(16)
+	p.sim = {}
+	t.ok(await t.until(func(): return p.state == "ground", 3.0) and not p.carried and not l.inside(), "从吊篮里跳不出来，人在 %s" % _me())
+	# 筐走了以后站在鼓楼顶叫它
+	p.place(l.position + Vector2(roof[0], float(roof[1]) - 2.0))
+	main.snap_cam()
+	t.ok(await t.until(func(): return l.at_call() == 1, 20.0) and main.hint_text().contains(main.word("hint_basket_call")), "筐不在，鼓楼顶没提示叫它")
+	await _tap("up")
+	t.ok(await t.until(func(): return l.side == 1 and l.s == l.long, 20.0), "筐叫不下来")
 
 # ---------------------------------------------------------------- 来回跑
 # ---------------------------------------------------------------- 傍晚

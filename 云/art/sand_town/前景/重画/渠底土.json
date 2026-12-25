@@ -1,0 +1,70 @@
+[
+ {
+  "layer": "渠底土",
+  "pic": "res://art/jing/新/渠/渠底土_x1.png",
+  "at": [
+   640,
+   -1076
+  ],
+  "size": [
+   1200,
+   190
+  ],
+  "over": [
+   "main",
+   8
+  ],
+  "look": "new"
+ },
+ {
+  "layer": "渠底土",
+  "pic": "res://art/jing/新/渠/渠底土_x2.png",
+  "at": [
+   1840,
+   -1123
+  ],
+  "size": [
+   1200,
+   234
+  ],
+  "over": [
+   "main",
+   8
+  ],
+  "look": "new"
+ },
+ {
+  "layer": "渠底土",
+  "pic": "res://art/jing/新/渠/渠底土_x3.png",
+  "at": [
+   3040,
+   -1159
+  ],
+  "size": [
+   1200,
+   236
+  ],
+  "over": [
+   "main",
+   8
+  ],
+  "look": "new"
+ },
+ {
+  "layer": "渠底土",
+  "pic": "res://art/jing/新/渠/渠底土_x4.png",
+  "at": [
+   4240,
+   -1173
+  ],
+  "size": [
+   1200,
+   238
+  ],
+  "over": [
+   "main",
+   8
+  ],
+  "look": "new"
+ }
+]

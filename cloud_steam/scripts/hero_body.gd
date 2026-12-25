@@ -3,6 +3,7 @@ extends RefCounted
 ## 照 ../云/scripts/hero.gd 搬的，数和样板 ../云/art/sand_town/主角/_design/ 里的 hero_sim.py、climb_sim.py、hide_sim.py 一样，要改先在那边出动图看。
 ## 人在哪、走多快归 player.gd，这里只管样子：身子贴着地面起伏，触手扒住了就一格不滑。
 ## 坐标都是世界坐标；ground 是脚下画出来的地面（第一行实的在哪，没有地是 INF），从 ground_x 那一列开始。
+## flat = 摊平了钻窄洞：身子压低、触手平铺着往前伸（1 = 全平）。planks() 给吊桥用：扒着的触手跟着各自那块板上下。
 ## 每帧叫一样：walk 走和站 / crouch 蓄力、蹲着 / fly 在空中 / climb 爬梯子 / curl 缩成一团；落地那一帧先叫 land。
 
 enum { GRIP, REACH, GROPE }          # 扒着 / 伸过去 / 够不着，悬着
@@ -60,6 +61,8 @@ var landed: Array[Vector2] = []      # 这一帧刚落地的触手尖
 var grab := Vector2.INF               # 近处那条不踩地，伸去搭着这儿（推门）
 var narrow := 1.0                    # 触手收多拢：挤门洞的时候小于 1
 var low := 0.0                       # 屋顶矮，多坐低几格
+var flat := 0.0                      # 摊平几成
+var sneak := false                   # grab 是贴着地摸过去的，不是推门
 var rungs := PackedFloat32Array()    # 梯子每一档在哪、正中在哪
 var lx := 0.0
 var half := 5.2                      # 立杆离正中多远
@@ -87,6 +90,7 @@ var _off := 0.0
 var _off_x := 0.0
 var _base := 0.0
 var _gap := 0.0
+var _held := false                   # 近处那条上一帧还伸在外头
 var _next_feel := 1.2
 var _air_t := 0.0
 var _bob_v := 0.0
@@ -128,10 +132,17 @@ func lifted(p: Vector2, most: float) -> Vector2:
 	return Vector2(p.x, p.y - minf(most, floorf(p.y - g) + 1.0))
 
 func root_of(l: Leg) -> Vector2:
-	return Vector2(pos.x + l.root.x * facing, pos.y + l.root.y)
+	return Vector2(pos.x + l.root.x * facing * (1.0 + 0.6 * flat), pos.y + lerpf(l.root.y, -7.0, flat))
 
 func shape(l: Leg) -> PackedVector2Array:
 	return l.shown if l.shown.size() > 0 else l.nodes
+
+## 踩着的板自己在动：扒着的触手跟着它
+func planks() -> void:
+	for l in legs:
+		if l.st != GRIP or grab != Vector2.INF and l.i == 5: continue
+		var g := floor_at(l.tip.x)
+		if g != INF and absf(g - 1.0 - l.tip.y) < 9.0: l.tip.y = g - 1.0
 
 func _place() -> void:
 	px = roundf(pos.x)
@@ -232,6 +243,7 @@ func _pick(dir: int, fast: bool) -> void:
 	var f := signf(vel) if v > 12.0 else float(dir)
 	var limit := 4 if fast else 3
 	var go := v > 12.0 or dir != 0
+	var wide := 1.35 + 0.75 * flat                           # 摊平了：步子更长，往两头铺
 	var dur := clampf(25.0 / maxf(v, 1.0), 0.11, 0.26) if go else 0.24
 	var busy := 0
 	var worst: Leg = null
@@ -241,12 +253,12 @@ func _pick(dir: int, fast: bool) -> void:
 		if l.st != GRIP:
 			busy += 1
 			continue
-		var k := (pos.x + _spread(l, 1.35) - l.tip.x) * f - 13.0 if go else absf(_stand(l) - l.tip.x) - 9.0 * narrow
+		var k := (pos.x + _spread(l, wide) - l.tip.x) * f - 13.0 if go else absf(_stand(l) - l.tip.x) - 9.0 * narrow
 		if k > worst_k:
 			worst_k = k
 			worst = l
 	if worst != null and (busy < limit and _gap <= 0.0 or worst_k > 9.0 and busy < limit + 1):
-		_swing(worst, pos.x + vel * dur + _spread(worst, 1.35) + f * 16.0 if go else _stand(worst), dur)
+		_swing(worst, pos.x + vel * dur + _spread(worst, wide) + f * (16.0 + 3.0 * flat) if go else _stand(worst), dur)
 		_gap = dur * 0.36 if go else 0.07
 	elif not go and busy == 0 and idle > _next_feel:      # 站着也不老实，隔一会儿挪一条
 		_next_feel = idle + _rng.randf_range(0.7, 1.7)
@@ -281,6 +293,8 @@ func _after(dt: float) -> void:
 	if grab != Vector2.INF:
 		legs[5].st = GROPE
 		legs[5].tip = legs[5].tip.lerp(grab, 1.0 - exp(-dt * 20.0))
+	elif _held: _swing(legs[5], _stand(legs[5]), 0.24)       # 收回来，踩回地上
+	_held = grab != Vector2.INF
 	for l in legs: _bend(l, dt)
 
 func _move_tip(l: Leg, dt: float) -> void:
@@ -301,7 +315,7 @@ func _move_tip(l: Leg, dt: float) -> void:
 		l.st = GRIP
 		return
 	var k := 1.0 - pow(1.0 - l.t, 1.7)
-	l.tip = lifted(l.from.lerp(l.goal, k) - Vector2(0.0, sin(k * PI) * (8.0 + fmod(l.phase * 3.0, 4.0))), 14.0)
+	l.tip = lifted(l.from.lerp(l.goal, k) - Vector2(0.0, sin(k * PI) * (8.0 + fmod(l.phase * 3.0, 4.0)) * (1.0 - 0.65 * flat)), 14.0)
 	var r := root_of(l)
 	if l.tip.distance_to(r) > STRETCH: l.tip = r + (l.tip - r).normalized() * STRETCH
 
@@ -357,7 +371,11 @@ func _bend(l: Leg, dt: float) -> void:
 	var c2 := l.tip + Vector2(-v.x * 0.2 + side * loose * 4.0, -9.0 - loose * 3.0)
 	if l.st == REACH and mode == "ground":                   # 先往外拱出去，再从上往下搭
 		c1 = r + Vector2(v.x * 0.55 + side * 6.0, 7.0)
-		c2 = l.tip + Vector2(side * 3.0, -13.0 - loose * 3.0)
+		c2 = l.tip + Vector2(side * 3.0, (-13.0 - loose * 3.0) * (1.0 - 0.7 * flat))
+	var sly := sneak and l.i == 5 and grab != Vector2.INF
+	if sly:                                                  # 先坠到地上，贴着地过去，再从底下抬头
+		c1 = r + Vector2(side * 1.0, 21.0)
+		c2 = Vector2(l.tip.x - side * 9.0, maxf(l.tip.y + 3.0, pos.y - 1.0))
 	var k := 1.0 - exp(-dt * (26.0 if l.st == GRIP else 24.0))
 	var c := _touch(r, l.tip) if l.st == GRIP else Vector2.INF
 	var ps := PackedVector2Array()
@@ -374,7 +392,7 @@ func _bend(l: Leg, dt: float) -> void:
 			var g := drop(x, minf(c.y, l.tip.y) - 9.0, 30.0)
 			ps[i] = Vector2(x, (g if g != INF else l.tip.y) - rad(u) + 1.2)
 	var d := v.length()
-	if d > 16.0 and mode == "ground":                        # 量它离直线弯出多少，不够就补上
+	if d > 16.0 and mode == "ground" and not sly:                        # 量它离直线弯出多少，不够就补上
 		var up := Vector2(-v.y, v.x) / d
 		if up.y >= 0.0: up = -up
 		var had := _bow(ps, r, up)
@@ -388,14 +406,14 @@ func _bend(l: Leg, dt: float) -> void:
 		var p := ps[i]
 		if l.st != GRIP: p.x += sin(clock * 7.0 + l.phase + u * 5.0) * 2.4 * sin(u * PI)
 		p = lifted(p, 8.0)
-		if p.y < r.y + 7.0 and l.tip.y > r.y + 13.0: p.x = clampf(p.x, pos.x - 9.0, pos.x + 9.0)      # 还在大衣里的那一截只能从下摆底下出来
+		if p.y < r.y + 7.0 and l.tip.y > r.y + 13.0: p.x = clampf(p.x, pos.x - 9.0 - 14.0 * flat, pos.x + 9.0 + 14.0 * flat)      # 还在大衣里的那一截只能从下摆底下出来
 		l.nodes[i] = (l.nodes[i] + _adv * (1.0 - u)).lerp(p, k)
 	l.nodes[0] = r
 	l.nodes[N - 1] = l.tip - Vector2(0.0, 0.4)
 	l.shown = PackedVector2Array()
 	v = l.nodes[N - 1] - r
 	d = v.length()
-	if d <= 20.0: return
+	if d <= 20.0 or sly: return
 	var q := Vector2(-v.y, v.x) / d                          # 弯从一边翻到另一边的那一瞬，中间也不许有一帧是直的
 	var bow := _bow(l.nodes, r, q)
 	if absf(bow) > 0.1 * d: l.bent = signf(bow)
@@ -742,6 +760,19 @@ func curl(k: float) -> void:
 			l.nodes[j] = l.old[j].lerp(Vector2(px + p.x * facing, py + gy + p.y), t) - Vector2(0.0, sin(t * PI) * u * (2.0 if l.far else 3.5))
 		l.tip = l.nodes[N - 1]
 
+## 坐在盆里、筐里：缩好以后近处两条搭到沿外头去。后面那条拖在水里，前面那条扒着沿。wide = 沿离正中多远，rim、water = 沿和水面比脚底高几格
+func drape(wide: float, rim: float, water: float, k: float) -> void:
+	for i: int in [3, 5]:
+		var l := legs[i]
+		var s := float(-facing if i == 3 else facing)
+		var w := sin(clock * 2.2 + l.phase)
+		var to := PackedVector2Array([Vector2(5, -6), Vector2(wide - 6.0, -rim - 1.0), Vector2(wide, -rim - 3.0), Vector2(wide + 3.5, -rim + 2.0)])
+		if i == 3: to.append_array(PackedVector2Array([Vector2(wide + 5.0, -water), Vector2(wide + 10.0 + w, -water + 1.0), Vector2(wide + 15.0 + w * 2.0, -water + 0.5 * cos(clock * 3.1))]))
+		else: to.append_array(PackedVector2Array([Vector2(wide + 4.5, -rim + 6.0), Vector2(wide + 7.0 + w * 0.6, -rim + 7.5), Vector2(wide + 8.5 + w, -rim + 4.0)]))
+		to = thin_out(to, N)
+		for j in N: l.nodes[j] = l.nodes[j].lerp(Vector2(px + to[j].x * s, py + to[j].y), k)
+		l.tip = l.nodes[N - 1]
+
 static func _pt(w: Array, i: int) -> Vector2:
 	return Vector2(float(w[i][0]), float(w[i][1]))
 
@@ -824,4 +855,4 @@ func arm(h: Hand) -> PackedVector2Array:
 	return out
 
 func hem() -> float:
-	return FOOT.y - 13.0 + roundf(bob + (breath if mode == "climb" else 0.0))
+	return FOOT.y - lerpf(13.0, 4.0, flat) + roundf(bob + (breath if mode == "climb" else 0.0))

@@ -240,6 +240,36 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 早 · Claude（sand-lift）· 吊篮和半路的新背景接进凉沟（没编译、没导入、没开 Godot、没提交）
+- `lianggou.gd`：旧菜筐整套删了，换成 `lift.gd`；码头外头的两排棚顶换成半路四层加炊烟。大布的中线以上画沟里的天，以下露出镇上的天（`_draw_mouth`）。
+- 太阳：沟里的天随镜头往下挪一点，镇上的天整片往右挪 94（`_town_drift`，只看横着离鼓楼多远，2600 像素松完），布过的时候两边对齐。影子的方向还照原来的太阳算。
+- 离开鼓楼：近的一层先淡，远的后淡（`spec.way.leave`）。傍晚的颜色在 `lianggou_dusk.py` 的 `own`。
+- `sand_lg.json` 少了 `basket`、`out_fade`、「筐绞盘」，多了 `way`、`lift`、草席和脚蹬的走线；小物件少了「等着装的菜」「绞盘边的绳堆」。
+- 工具跟着改：`check_blocks.py`、`lianggou_look.py`（会画吊篮和半路，加了 `--没吊篮`、`--没外头`、`--没远处`）、`lift_sim.py`、`town_map.py`（`--只背景`；太阳的挪动；`locks` 里没有 `reel` 的跳过）、`lg_selftest.gd` 的 `_basket()` 按新吊篮重写，没跑。
+- 跑过：`check_blocks.py` 没问题，最挤 203 MB；`lift_sim.py 查` 都对。要先导入新图，再跑 `ground_make.py`。
+
+### 2026-12-25 早 · Claude（sand-touch）· 茶棚的火和热气、鸽子、井底倒影；陶瓦镇会动的梯子和板（没编译、没开 Godot、没提交）
+- 凉沟：炉火、茶壶热气、两处水帘换成会动的，跟着茶棚一起沉。十五只鸽子会啄、会往洞口飞走（`touch_things.gd` 的 Bird，图里写了 `out` 的才这样），`worldmap.gd` 沟里也接 `touch`。
+- 井底水里的梯子倒影由 `sun.gd` 每帧照梯子当下的样子画，原来画死的从水里拿掉了。`hang.gd` 多了 `locked`（打通以后才出来的梯子，叫 `unlock(名字)`）和 `dips()`。
+- 陶瓦镇、赶集路 19 样在 `云/art/sand_town/踩上去会动/陶瓦镇/`，还没装。过了以后跑 `tools/装图.sh 陶瓦镇`。
+- 没验：编译、导入、每帧花多少时间。短井下半截和镇口绳梯还没接到开锁上。
+
+### 2026-12-25 早 · Claude（octo-anim）· 主角接入第 2 轮：抬头、伸手拿、踩吊桥、坐木盆、钻凉窑（没编译，没开 Godot，没提交）
+- `hero_legs` 里撞名的 `LIGHT` 改成 `SUN_SIDE`；触手、大衣要的数改放一张 184×3 的数据贴图（`look_hero.gd` 每帧填），不占 uniform。每格放什么写在 `hero_legs.gdshader` 开头。
+- `look_hero.gd` 新函数，别的脚本先问 has_method 再叫：`gaze(点)` 抬头看（每帧叫）、`reach(点, 几秒)` 伸触手拿、`drape(沿宽, 沿高, 水高)` 坐盆时触手搭沿外头（每帧叫）。
+- 矮屋自动坐低、凉窑里摊平了钻，照 `LOW`、`KILN` 两个常量认房子；加了矮屋要往里添。
+- 变身时她的那一半继续走 `hero_sun`，`hero_morph.gd` 的 `morph()` 现在一步返回两张。
+- `hero.png` 多了站着抬头的 9 格和一行摊平的大衣，都从 `tools/hero_make.py` 来。`law.gd`、`under.gd` 各加几行。
+- 验过：`hero_body.gd`、`hero_morph.gd` 翻成 Python 跑过、出图看过，凉窑贴在真的窑里看过。没验：`look_hero.gd` 整份、着色器编译、真的吊桥、傍晚和地道里变身、每帧耗时。
+
+
+### 2026-12-25 早 · Claude（sand-police）· 塌井里大喝水的，小耳朵第 2 轮（没编译，没开 Godot，没提交）
+- 新 `scripts/drinker.gd`、`data/drinker.json`：趴在塌井东半边，喝 3 秒、停 2.5、吼 4，上面桥和底下渠道都堵着。两种清法：站在西沿趁它喝的时候推一袋稀泥；趁它停的时候跑到管口拧走滤网。清掉记 `pump_gone`，小耳朵跟着睡。图全是代码画的替身。
+- 问它堵没堵用 `law.choked()`，问这会儿吼没吼用 `law.roaring()`。
+- 小耳朵：被喷吹回这一层进来的那头，两只竖着听到下一声吼；连着 4 次，老鼠拽着她跑过去；拔了接头会从管子里吐出一样东西；淘叔挪到两只中间，塞着耳朵淘。
+- 调节拍改 json，再跑 `python3 -B tools/drinker_players.py`、`python3 -B tools/ears_players.py`，规矩和脚本要一致。
+- 物品加了 `wet_mud` 一袋稀泥，还没有小图。
+
 ### 2026-12-25 早 · Claude（octo-anim）· 主角换成穿大衣的章鱼，接进新画面（没开 Godot，没提交）
 - 新画面里默认是她，`--old-octo` 换回老章鱼，旧画面还是老章鱼。碰撞、走多快、跳多高、躲多久一个数没动。
 - `scripts/look_hero.gd` 管接 player 和别的脚本；`hero_body.gd` 只算六条触手怎么动；`hero_morph.gd` 算变身；`hero_legs / hero_coat / hero_climb.gdshader` 画在一张 184×150 的小画布上，`_spr` 拿这张画布当贴图，所以太阳、影子、倒影、飞碟都不用改；`hero_sun.gdshader` 是她自己的一份光。
@@ -322,8 +352,8 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - 自测跟着改：`front_selftest.gd` 的格数照单子数，`town_selftest.gd` 的十九张摊子照层名数。都没跑。
 - 没做的：茶馆的壶牌、小伞要先补绳；粮袋、鸟笼、旧货布的小旗还不动；五间屋的进出等新门进来再看。
 
-### 2026-12-25 夜 · 吊篮从零重做，交一个样板（没接进游戏，没编译、没开 Godot、没提交）
-- 新脚本 `scripts/lift.gd`、数据 `data/lift.json`：水罐当配重，自己一上一下运货；看水罐高低和水剩多少跳进去，坐着走。板头底下两扇草席帘子，筐过去时让开、过完弹平，跳空了落在上面爬回来；筐不在就拉红拉手叫它，最多等五秒（第 3 轮改的）。现在谁都没用它，凉沟的旧筐还在 `lianggou.gd` 里。
+### 2026-12-25 夜 · 吊篮从零重做，交一个样板（样板已通过，12-25 早接进游戏，见上面）
+- 新脚本 `scripts/lift.gd`、数据 `data/lift.json`：水罐当配重，自己一上一下运货；看水罐高低和水剩多少跳进去，坐着走。板头底下两扇草席帘子，筐过去时让开、过完弹平，跳空了落在上面爬回来；筐不在就拉红拉手叫它，最多等五秒（第 3 轮改的）。
 - `tools/lift_sim.py`（不开 Godot 出静图、动图、「查」）和 `tools/lift_paint.py`。手感在这里调，`lift.gd` 一段段照着翻的，改一边要改另一边。
 - 帘子和小兜接在 `hang.gd` 的吊桥上（`lift.gd` 里的 `Mat`、`Wing`）；`hang.gd`、`lianggou.gd` 都没动。
 - 图和怎么接：`云/art/sand_town/凉沟/吊篮/`，先看里面的 `接入说明.md`。跑过「查」：都对；没跑任何自测。

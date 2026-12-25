@@ -11,6 +11,7 @@ import fresh
 import jishi_art as ji
 import sun_beams
 import swing
+import moved
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -369,7 +370,7 @@ def moving(layer, files, name, at, over, **more):
         for i, f in enumerate(cut): row.paste(f.crop((l, t, r, b)), (i * (r - l), 0))
         wide.append({"layer": layer, "pic": save(row, f"{name}_{k}"), "at": [at[0] + x + l, at[1] + t], "size": [r - l, b - t], "over": over, "look": "new", "cells": len(cut), "sway": list(range(len(cut))), "start": 0, **more})
 def still(layer, src, name, at, over, **more):
-    im = Image.open(src).convert("RGBA"); im = clear(im) if more.get("add") else im; box = im.getbbox()
+    im = (src if isinstance(src, Image.Image) else Image.open(src)).convert("RGBA"); im = clear(im) if more.get("add") else im; box = im.getbbox()
     if box: wide.append({"layer": layer, "pic": save(im.crop(box), name), "at": [at[0] + box[0], at[1] + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": over, "look": "new", **more})
 parts = [(d.name[8:], d, read(d / "位置.json")) for d in sorted(CANAL.glob("sand_qu_*"))]
 for n, d, q in parts:
@@ -378,10 +379,25 @@ for n, d, q in parts:
 for t in ("灯火", "光柱", "波光", "水"):
     for n, d, q in parts:
         x, y, a = CX + q["块"][0], CY + q["块"][1], q["动画"].get(t)
-        if t == "光柱" and (d / "光柱.png").exists(): still(t, d / "光柱.png", f"新/渠/光柱_{n}", [x, y], ["main", 7], add=True)
+        if t == "光柱" and (d / "光柱.png").exists():
+            im = np.array(Image.open(d / "光柱.png").convert("RGBA")); rest_ = im.copy()
+            if n == "x2": rest_[:290, 1040:1160] = 0; still(t, Image.fromarray(np.where(rest_ == im, 0, im).astype(np.uint8)), "新/渠/光柱_深井", [x, y], ["main", 7], add=True, needs="well_lid")      # 深井的盖子推开才照得下来
+            if n == "x1": rest_[74:300, 880:924, :3] = (rest_[74:300, 880:924, :3] * np.interp(np.arange(74, 300), [170, 215], [.4, 1])[:, None, None]).astype(np.uint8)      # 短井下半截在土里，别亮成一根柱子
+            still(t, Image.fromarray(rest_), f"新/渠/光柱_{n}", [x, y], ["main", 7], add=True)
         if a:
             assert (a["帧"], a["毫秒"], a["循环"]) == (8, 100, True) and Image.open(d / f"{t}_0.png").size == (a["宽"], a["高"]), (n, t, a)
-            moving(t, [d / f"{t}_{i}.png" for i in range(8)], f"新/渠/{t}_{n}", [x + a["x"], y + a["y"]], ["main", 7], **({"add": True, "keep": True} if a["叠亮"] else {}))
+            fs = [Image.open(moved.moved(d / f"{t}_{i}.png")).convert("RGBA") for i in range(8)]
+            if (n, t) == ("x2", "水"):                   # 深井照在水上的那片碎光：单独拿出来，盖子推开了才有。底下垫的水把这片压平
+                shine = [x + a["x"], y + a["y"]], []
+                for i, f in enumerate(fs):
+                    b = np.array(f); X = np.abs(np.arange(b.shape[1]) + x + a["x"] - 2940); water = b[..., 3] > 0; g = b[..., :3].astype(int).sum(2); m = (X[None, :] < 118) & water & ((g > 170) | (b[..., 0].astype(int) > b[..., 1].astype(int) + 4)); q = b.copy(); q[~m] = 0; shine[1].append(Image.fromarray(q))
+                    for v in range(b.shape[0]):
+                        if m[v].any(): calm = np.median(b[v, water[v] & ~m[v], :3], 0) if (water[v] & ~m[v]).sum() > 20 else np.median(b[water & ~m][:, :3], 0); b[v, m[v], :3] = calm
+                    fs[i] = Image.fromarray(b)
+            moving(t, fs, f"新/渠/{t}_{n}", [x + a["x"], y + a["y"]], ["main", 7], **({"add": True, "keep": True} if a["叠亮"] else {}))
+moving("水", shine[1], "新/渠/水光_深井", shine[0], ["main", 7], needs="well_lid")
+for w in wide:
+    if w["layer"] == "波光" and w["at"][0] < 2940 < w["at"][0] + w["size"][0] and w["size"][0] < 200: w["needs"] = "well_lid"      # 深井底下那摊水光
 # 闸外头接着凉沟（tools/lianggou_make.py）；sand-land 的 东头_接长 只有崖那半截还用着，在 lianggou_make.py 的「洞外的崖」里
 for n, d, q in parts:
     if (d / "近岸.png").exists(): still("近岸", d / "近岸.png", f"新/渠/近岸_{n}", [CX + q["块"][0], CY + q["块"][1]], ["main", 11])
@@ -408,11 +424,11 @@ def evening():
             r = (x - at[0], y - at[1], x - at[0] + w, y - at[1] + h)
             if r[2] <= 0 or r[3] <= 0 or r[0] >= im.width or r[1] >= im.height: continue
             out = Image.fromarray(fix(np.asarray(im.convert("RGBA").crop(r)))); b = out.getbbox()
-            if b: wide.append({"layer": "光落地_晚", "pic": save(out.crop(b), f"新/晚/地_{Path(s['pic']).stem[3:]}_{blk[5:]}"), "at": [x + b[0], y + b[1]], "size": [b[2] - b[0], b[3] - b[1]], "over": ["main", 1], "look": "new", "eve": True})
+            if b: wide.append({"layer": "光落地_晚", "pic": save(out.crop(b), f"新/晚/地_{Path(s['pic']).stem[3:]}_{blk[5:]}"), "at": [x + b[0], y + b[1]], "size": [b[2] - b[0], b[3] - b[1]], "over": ["main", 1], "look": "new", "eve": True, **({"needs": s["needs"]} if "needs" in s else {})})
     for q in [q for q in wide if q["layer"] == "水"]:                                               # 水上的亮点子全是天光，整片改；灯底下那几点不动
         n, (w, h) = q["cells"], q["size"]; X = np.arange(w) + q["at"][0]; sun = np.ones((h, w)) * (np.min([np.abs(X - u) for u, v, r, _ in lamps if abs(v - q["at"][1]) < 200] or [X * 0 + 999], 0) > 40)
         im = Image.open(ROOT / q["pic"][6:]).convert("RGBA"); cells = [Image.fromarray(fix(np.asarray(im.crop((i * w, 0, (i + 1) * w, h))), sun)) for i in range(n)]
-        if any(c.getbbox() for c in cells): moving("水_晚", cells, f"新/晚/{Path(q['pic']).stem}", q["at"], ["main", 7], eve=True)
+        if any(c.getbbox() for c in cells): moving("水_晚", cells, f"新/晚/{Path(q['pic']).stem}", q["at"], ["main", 7], eve=True, **({"needs": q["needs"]} if "needs" in q else {}))
 # 吊着的东西会晃（作者：「吊着的东西要有物理」）：挂着的那几件抠出来拼成一张零件图，杆子、货堆留在原图里，怎么动是 scripts/sway.gd 现画的。哪几件、晃多少在 tools/swing.py
 def hang():
     todo = {*swing.HANG, *swing.NEAR}; out = []

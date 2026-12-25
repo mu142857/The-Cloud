@@ -274,7 +274,8 @@ func _hold() -> void:
 		p.look._play("jump_rise" if _hop < 0.5 else "jump_fall", 0) if p.look.has_method("_play") else null
 		return
 	p.position = to
-	if p.look.has_method("_play"): p.look._play("curl", 0)       # 缩在盆里往上看。正式的躺姿还没画
+	if p.look.has_method("_play"): p.look._play("curl", 0)       # 缩在盆里往上看
+	if p.look.has_method("drape"): p.look.drape(20.0 if _ride.has("rim") else 28.0, 11.0 if _ride.has("rim") else 9.0, 4.0 if _ride.has("rim") else 1.0)      # 两条触手搭在盆沿外头
 
 func get_off() -> void:
 	var p: CharacterBody2D = main.player

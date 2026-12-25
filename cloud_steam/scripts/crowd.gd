@@ -5,6 +5,8 @@ extends Node2D
 ##   flow    [{id, line 脚下的地, a, b 从哪到哪, crowd: {哪一段: 0 没人 / 1 零星 / 2 不断 / 3 挤 / 4 要侧身}, way}]
 ##   keepers [{shop, x, y, when 哪几段, facing, house 站在哪栋房子前面}]
 ##   houses  [{id, x0, x1, y}]：站在房子前面的人，她进了屋就跟着前墙一起淡
+##           ahead x：这一段被截短的时候（大秤挡着），最前头单独站一个，朝右，轮到他过秤
+## 站着的人让开的地方：警察、摊主、有名字的人，还有梯口和能按的地方（见 _busy_spots）
 ## 每个人都是「现在第几秒」的函数：站着的一直站着，走动的在两处之间来回，到了站一会儿再回头。所以走远了不用记，回来接得上。
 ## 只画镜头里的那些，一人一张 Sprite2D，用完放回去接着用。颜色往街上的土色里混一点，她和警察才跳得出来。
 
@@ -69,6 +71,7 @@ func reset() -> void:
 			if absf(p.x1 - x) < 40.0: p.x1 = x
 			if p.x1 != x or not keep_off.any(func(q): return absf(q.x - x) < q.z and absf(q.y - y) < 30.0): people.append(p)
 			x += GAP[level] * r.randf_range(.5, 1.4)
+		if f.has("ahead") and f.b < float(f.ahead): people.append({"id": f.id, "who": r.randi() % WHO, "x0": float(f.ahead), "x1": float(f.ahead), "line": f.line, "facing": 1, "t0": 0.0, "halt": 0.3, "act": "haggle", "home": "", "ahead": true})
 	for k in spec.keepers:
 		if part in k.when: people.append({"who": hash(k.shop) % WHO, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]], "facing": int(k.facing), "t0": float(hash(k.shop) % 50), "halt": 0.3 + (hash(k.shop) % 10) * 0.065, "act": "haggle", "home": k.get("house", "")})
 
@@ -82,6 +85,9 @@ func _busy_spots(part: String) -> Array:
 	var law: Dictionary = planet.get("police", {})
 	for o in law.get("officers", []): for s in o.posts: if part in s.when and s.act != "walk": spot.call(s, s.at, s.y, 46.0)
 	for s in law.get("stalls", []): spot.call(s, s.stand, s.y, 26.0)
+	var open := func(n: String, dx: float): out.append(Vector3(area.book.nodes[n][0] + dx - at.x, area.book.nodes[n][1] - at.y, 22.0))
+	for l in area.book.paths: if l.get("kind", "") == "ladder": for end in ["a", "b"]: open.call(str(l[end]), 0.0)      # 梯口、活板上不站人
+	for a in area.book.get("actions", []): open.call(str(a.at), float(a.get("dx", 0.0)))
 	return out
 
 func _home(x: float, y: float) -> String:
@@ -160,10 +166,15 @@ func leave(id: String, to: String, wait: float) -> void:
 		if p.get("id", "") != id: continue
 		var x: float = _now(p).x
 		p["go"] = {"x": x, "end": end - r.randf() * 500.0, "t": _clock + wait + maxf(700.0 - x, 0.0) / 90.0 + r.randf() * 0.8, "line": line}
+		if p.has("ahead"): p.go.merge({"t": _clock + 0.1, "hold": wait + 1.0}, true)          # 过秤的那个站在底下：一响就往回跑，等它砸完了再跟着大家走
 
 func _leaving(p: Dictionary) -> Dictionary:
 	var b: Dictionary = _sheets[p.who].book
 	var t: float = _clock - p.go.t
+	if p.go.has("hold"):
+		var back := minf(t * float(b.walk) * 2.4, 72.0)
+		if t < p.go.hold: return {"x": p.go.x - back, "facing": -1 if back < 72.0 else 1, "frame": b.anims.walk.frames[int(t / .05) % b.anims.walk.frames.size()] if back < 72.0 else _frame(b, t, "idle"), "fade": 1.0}
+		t -= p.go.hold + 72.0 / float(b.walk)
 	var x: float = p.go.x + t * float(b.walk)
 	return {"x": x, "facing": 1, "frame": b.anims.walk.frames[int(t / .1) % b.anims.walk.frames.size()], "fade": clampf((p.go.end - x) / 40.0, 0.0, 1.0)}
 

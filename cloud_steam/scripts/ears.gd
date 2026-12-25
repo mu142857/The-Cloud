@@ -8,16 +8,14 @@ extends Node2D
 ## 怎么学会：每层一只老鼠。她走近了，老鼠在静的时候跑，被喷回来；吼的时候跑，过去了。
 ## 清掉：顺着管子往东有一个松了的接头，拔下来，这一层两只都瘪了，老鼠也不躲了。拔也响，也得挑吼的时候。记在存档里（flag），以后一直通。
 ##   以后大喝水的清掉了（breath.gone），全都跟着睡。
-## 图还没有，画的是替身，每样一个函数。要的图写在笔记夹 缺的图_小耳朵.md。
+## 图在 art/newlook/ears/。墙灰、淘叔耳朵里的布、管子里的鼓包还是这里画的。
 
 const DATA := "res://data/ears.json"
 const ROAR := "res://audio/sfx/drinker_roar.wav"       # 替身，tools/roar_make.py 合成的
+const KIT := "res://art/newlook/ears/"           # 小耳朵、细管、接头、喷出来的气（云/art/sand_town/小耳朵 拷来的）；老鼠
 const DARK := Color8(31, 21, 25)
-const MID := Color8(104, 62, 54)
-const SKIN := Color8(132, 82, 72)
 const LIT := Color8(236, 170, 128)
 const GRIT := Color8(196, 138, 104)
-const FUR := Color8(74, 50, 44)
 
 var law: Node
 var main: Node
@@ -32,6 +30,9 @@ var _pull: Dictionary = {}                        # 正在拔：{floor, t}
 var _drag: Dictionary = {}                        # 老鼠拽着她跑：{floor, way, to 跑到哪}
 var _digger: Node2D                    # 下午在两只中间淘泥的
 var _plug: Node2D                      # 他耳朵里那两团布
+var _book: Dictionary                  # 小耳朵.json
+var _rat_book: Dictionary              # 老鼠.json
+var _pics: Dictionary = {}             # 文件名 → 图
 var _full: float = 0.0                 # 包满了捡不动：还说几秒
 var _tick: float = 0.0                       # 形状十分之一秒换一次，走路和飞是平滑的
 var _roar: AudioStreamPlayer
@@ -45,11 +46,15 @@ func build(l: Node) -> void:
 	home = area.book.home_at
 	position = home
 	all = book()
+	_book = JSON.parse_string(FileAccess.get_file_as_string(KIT + "小耳朵.json"))
+	_rat_book = JSON.parse_string(FileAccess.get_file_as_string(KIT + "老鼠.json"))
+	for n: String in ["小耳朵_下层", "小耳朵_上层", "细管_下层_西", "细管_下层_东", "细管_上层_西", "细管_上层_东", "接头_下层", "接头_上层", "喷气", "老鼠"]: _pics[n + ".png"] = load(KIT + n + ".png")
 	z_index = area.chen_z - int(area.town.Z.player) + int(area.town.Z.out_prop)
 	for f: Dictionary in all.floors:
 		var g: Dictionary = f.duplicate()
 		g["ears"] = []
-		for x: float in f.at: g.ears.append({"x": float(x), "heard": 0.0, "side": 0, "perk": 0.0, "turn": 0.0, "puff": 0.0, "deaf": 0.0, "blown": 9.0, "rat": 0.0, "turn_to": 1.0, "show": {}})
+		g["art"] = _book["层"]["下层" if floors.is_empty() else "上层"]
+		for x: float in f.at: g.ears.append({"x": float(x), "heard": 0.0, "side": 0, "perk": 0.0, "turn": 0.0, "deaf": 0.0, "blown": 9.0, "rat": 0.0, "turn_to": 1.0, "show": {}})
 		g["rat"] = {"side": -1, "x": _den(f, -1), "st": "wait", "t": 0.0, "x0": 0.0, "tried": false, "face": 1}
 		g["gone"] = 1.0 if _off(f) else 0.0
 		g["act"] = {}
@@ -86,12 +91,12 @@ static func breath(b: Dictionary, clock: float) -> float:
 
 ## 吼了几秒；没在吼是 -1
 func roar_t() -> float:
-	if main.flag(all.breath.gone): return -1.0
+	if law.choked(): return -1.0
 	var t: float = breath(all.breath, main.clock) - float(all.breath.suck) - float(all.breath.stop)
 	return t if t >= 0.0 else -1.0
 
 func _off(f: Dictionary) -> bool:
-	return main.flag(str(f.flag)) or main.flag(all.breath.gone)
+	return main.flag(str(f.flag)) or law.choked()
 
 func _ground(x: float, near: float) -> float:
 	return area.floor_y(home.x + x, home.y + near, 40.0) - home.y
@@ -325,14 +330,13 @@ func _physics_process(dt: float) -> void:
 			e.blown += dt
 			var me: float = main.player.position.x - home.x
 			var want: float = 0.0 if loud >= 0.0 else maxf(0.35 + 0.65 * e.heard if e.heard > 0.0 else 0.0, e.rat)
-			if f.alert and loud < 0.0: want = maxf(want, 0.85)
+			if f.alert and loud < 0.0: want = 1.0
 			if e.blown < 0.7: want = 1.0
-			e.perk = move_toward(e.perk, want, dt * 5.0)
+			e.perk = move_toward(e.perk, want, dt * 3.0)               # 四格竖起来
 			var to: float = e.turn
 			if e.rat > 0.0: to = e.turn_to
 			elif e.heard > 0.0 or f.alert or e.blown < 0.1 and not _hit.is_empty() and _hit.ear == e: to = 1.0 if me > e.x else -1.0
 			e.turn = move_toward(e.turn, to, dt * 8.0)
-			e.puff = smoothstep(0.0, 0.12, e.blown) * (1.0 - smoothstep(0.45, 0.8, e.blown))
 			e.deaf = move_toward(e.deaf, 1.0 if loud >= 0.0 else 0.0, dt * 6.0)
 
 # ================================================================ 拔下来以后：管子里卡着的东西，从西头那只嘴里吐出来
@@ -394,7 +398,7 @@ func _dig() -> void:
 	if not is_instance_valid(_digger) or _digger.is_queued_for_deletion():
 		_digger = null
 		if _off(floors[0]): return
-		for n: Node2D in main.residents:
+		for n in main.residents:                                # 不写类型：里头可能有刚收走的
 			if not is_instance_valid(n) or n.is_queued_for_deletion() or str(n.spec.get("name", "")) != str(all.digger.name): continue
 			if n.position.x - home.x < float(all.digger.from) or n.position.x - home.x > float(all.digger.to) or absf(n.position.y - home.y - float(floors[0].y)) > 80.0: continue
 			_digger = n
@@ -430,7 +434,7 @@ func _process(dt: float) -> void:
 	_tick += dt
 	if _tick >= 0.1:
 		_tick = fmod(_tick, 0.1)
-		for f: Dictionary in floors: for e: Dictionary in f.ears: e.show = {"perk": e.perk, "turn": e.turn, "puff": e.puff, "deaf": e.deaf}
+		for f: Dictionary in floors: for e: Dictionary in f.ears: e.show = {"perk": e.perk, "turn": e.turn, "deaf": e.deaf}
 	queue_redraw()
 
 ## 吼声：整条暗渠都听得见，离它越近越响
@@ -446,7 +450,7 @@ func _sing() -> void:
 	elif not loud and _roar.playing and much <= 0.0: _roar.stop()
 	_was_loud = loud
 
-# ================================================================ 画：全是替身
+# ================================================================ 画
 func _draw() -> void:
 	for f: Dictionary in floors:
 		_draw_pipe(f)
@@ -463,89 +467,70 @@ func _draw() -> void:
 ## 几像素上的抖。吼的时候管子抖，吼之前 0.6 秒先轻轻抖起来
 func _shake(k: float) -> float:
 	var t: float = roar_t()
-	var pre: bool = breath(all.breath, main.clock) > float(all.breath.suck) + float(all.breath.stop) - 0.6 and not main.flag(all.breath.gone)
+	var pre: bool = breath(all.breath, main.clock) > float(all.breath.suck) + float(all.breath.stop) - 0.6 and not law.choked()
 	if t < 0.0 and not pre: return 0.0
 	return signf(sin(floorf(main.clock * 10.0) * 2.1 + k)) if t >= 0.0 else maxf(signf(sin(floorf(main.clock * 10.0) * 2.1 + k)), 0.0)
 
-## 细管：钉在洞顶，东头钻进墙里，一路接到大喝水的。接头那儿垂下来一截，拔了就断成两头
+## 图里一格。img = _pics 里的名字，root = 图里哪一点放在 at，face = -1 左右翻，part = 只画这一格的哪一块（不写就整格）
+func _cel(img: String, size: Vector2, i: int, row: int, at: Vector2, root: Vector2 = Vector2.ZERO, face: float = 1.0, part: Rect2 = Rect2()) -> void:
+	if part.size == Vector2.ZERO: part = Rect2(Vector2.ZERO, size)
+	draw_set_transform(at.round(), 0.0, Vector2(face, 1.0))
+	draw_texture_rect_region(_pics[img], Rect2(part.position - root, part.size), Rect2(Vector2(i, row) * size + part.position, part.size))
+	draw_set_transform(Vector2.ZERO)
+
+static func _v(a: Array) -> Vector2:
+	return Vector2(float(a[0]), float(a[1]))
+
+## 这一层的图比原来画的地方抬了多少
+func _lift(f: Dictionary) -> Vector2:
+	return Vector2(0, float(f.roof) + 6.0 - float(f.art["根在"][0][1]))
+
+## 细管：钉在洞顶，东头钻进墙里，一路接到大喝水的。接头那儿垂下来一截，拔了就断成两头。掉在地上的那只箍不跟着管子抬、不跟着抖
 func _draw_pipe(f: Dictionary) -> void:
-	var y: float = float(f.roof) + 4.0
-	var j: float = float(f.joint)
-	var low: float = _ground(j, float(f.y)) - 34.0
-	var broke: float = f.gone if main.flag(str(f.flag)) else 0.0
-	var tug: float = 0.0
-	if not _pull.is_empty() and _pull.floor == f: tug = 3.0 * absf(sin(_pull.t * 9.0))
-	var west: PackedVector2Array = PackedVector2Array()
-	for x in range(int(f.at[0]) - 30, int(j) - 11, 24): west.append(Vector2(x, y + 2.0 * sin(x / 37.0) + _shake(x * 0.05)))
-	west.append(Vector2(j - 12.0, y + 6.0))
-	west.append(Vector2(j - 11.0 - 3.0 * broke, low - 8.0 + 14.0 * broke))
-	var east: PackedVector2Array = PackedVector2Array([Vector2(j + 12.0 + 4.0 * broke + tug, low - 8.0 + 9.0 * broke), Vector2(j + 12.0, y + 6.0), Vector2(j + 30.0, y + _shake(1.0)), Vector2(float(f.to) + 4.0, y - 6.0)])
-	if broke < 0.5: west.append_array(PackedVector2Array([Vector2(j - 5.0, low + tug), Vector2(j + 5.0 + tug, low + tug), Vector2(j + 12.0 + tug, low - 8.0)]))
-	for line: PackedVector2Array in [west, east]:
-		draw_polyline(line, DARK, 4.0)
-		draw_polyline(_up(line), MID, 1.0)
-	for x in range(int(f.at[0]) - 20, int(f.to), 74):
-		if absf(x - j) > 16.0: draw_rect(Rect2(x - 2, y - 7.0, 5, 11), MID)
-	if broke < 0.5:                                            # 接头：一圈松了的箍，吼的时候往外漏气
-		draw_rect(Rect2(j - 4.0 + tug, low - 4.0 + tug, 8, 8), SKIN)
-		draw_rect(Rect2(j - 4.0 + tug, low - 4.0 + tug, 8, 1), LIT)
-		if roar_t() >= 0.0: _hiss(Vector2(j, low - 2.0), Vector2(0.5, -1.0), 4)
-	elif roar_t() >= 0.0: _hiss(east[0], Vector2(0.3, 1.0), 8)
+	var up: Vector2 = _lift(f)
+	var shake: Vector2 = Vector2(0, _shake(0.0))
+	for k: String in ["西", "东"]: draw_texture(_pics[f.art["细管"][k]["图"]], _v(f.art["细管"][k].at) + up + shake)
+	var q: Dictionary = f.art["接头"]
+	var loud: bool = roar_t() >= 0.0
+	var act: String = "joint_hiss" if loud else "joint_idle"
+	var i: int = int(main.clock * 10.0)
+	if main.flag(str(f.flag)): act = "joint_open" if loud else "joint_broken"
+	elif not _pull.is_empty() and _pull.floor.id == f.id:
+		act = "joint_pull"
+		i = mini(int(_pull.t / float(all.pull) * 8.0), 7)
+	var size: Vector2 = _v(q["格"])
+	var row: Array = q["动作"][act]
+	i %= int(row[1])
+	var cut: float = 67.0 if up.y != 0.0 else 88.0              # 图里从哪一行往下是掉在地上的箍：矮的那张高一点
+	_cel(q["图"], size, i, int(row[0]), _v(q.at) + up + shake, Vector2.ZERO, 1.0, Rect2(0, 0, size.x, cut))
+	_cel(q["图"], size, i, int(row[0]), _v(q.at), Vector2.ZERO, 1.0, Rect2(0, cut, size.x, size.y - cut))
 
-func _up(line: PackedVector2Array) -> PackedVector2Array:
-	var out: PackedVector2Array = PackedVector2Array()
-	for p: Vector2 in line: out.append(p + Vector2(0, -2))
-	return out
-
-func _hiss(at: Vector2, way: Vector2, n: int) -> void:
-	for i in n:
-		var u: float = fposmod(main.clock * 2.2 + i / float(n), 1.0)
-		var p: Vector2 = at + way.rotated(0.5 * sin(i * 2.4)) * 20.0 * u
-		draw_rect(Rect2(p.round(), Vector2(2, 1)), Color(GRIT, 0.8 * (1.0 - u)))
-
-## 一只：脖子弯着，花口一褶一褶的。垂着听 → 冲着响的地方竖起来 → 翻开喷气；吼的时候缩成一团抖；瘪了就软软挂着
+## 一只：垂着听 → 冲着响的地方竖起来 → 翻开喷气；吼的时候捂成一团抖；断了气就软软挂着。换边的时候先垂下来，再从另一边竖起来
 func _draw_ear(f: Dictionary, e: Dictionary) -> void:
 	if e.show.is_empty(): return
 	var s: Dictionary = e.show
-	var drop: float = float(f.drop)
-	var dead: float = f.gone
-	var up: float = s.perk * (1.0 - dead)
-	var deaf: float = s.deaf * (1.0 - dead) * (1.0 - s.puff)
-	var way: float = s.turn if absf(s.turn) > 0.1 else 1.0
-	var root: Vector2 = Vector2(e.x, float(f.roof) + 6.0)
-	var bell: Vector2 = root + Vector2(way * 28.0 * up + 6.0 * dead, lerpf(drop, drop * 0.72, up) + 7.0 * dead - 6.0 * deaf + _shake(e.x))
-	var face: Vector2 = Vector2(0, 1).lerp(Vector2(way * 0.85, 0.5), up).normalized()
-	bell += face * 5.0 * s.puff
-	var knee: Vector2 = root + Vector2(way * (3.0 - 11.0 * up) , (bell.y - root.y) * lerpf(0.55, 0.7, up))
-	var neck: PackedVector2Array = PackedVector2Array()
-	for i in 9:
-		var u: float = i / 8.0
-		neck.append(root.lerp(knee, u).lerp(knee.lerp(bell, u), u))
-	draw_circle(root, 6.0, DARK)
-	draw_arc(root, 5.5, PI, PI * 1.6, 6, LIT, 1.0)
-	draw_polyline(neck, DARK, 5.0 + 2.0 * s.puff)
-	var edge: PackedVector2Array = PackedVector2Array()
-	for p: Vector2 in neck: edge.append(p + Vector2(-2, -1))
-	draw_polyline(edge, Color(LIT, 0.55), 1.0)
-	var r: float = lerpf(lerpf(11.0, 17.0, up), 23.0, s.puff) * (1.0 - 0.4 * deaf) * (1.0 - 0.25 * dead)
-	var flat: float = lerpf(lerpf(0.32, 0.5, up), 0.64, s.puff) * (1.0 - 0.4 * dead)
-	var side: Vector2 = face.orthogonal()
-	var rim: PackedVector2Array = PackedVector2Array()
-	for i in 20:
-		var a: float = TAU * i / 20.0
-		var w: float = r * (1.0 + (0.12 + 0.1 * s.puff) * (1.0 if i % 2 else -1.0))
-		rim.append(bell + side * cos(a) * w + face * sin(a) * w * flat)
-	draw_colored_polygon(rim, MID.lerp(SKIN, up))
-	for i in range(0, 20, 2): draw_line(bell, rim[i], Color(DARK, 0.6), 1.0)
-	for i in 20:
-		var b: Vector2 = rim[(i + 1) % 20]
-		if rim[i].y + b.y < bell.y * 2.0: draw_line(rim[i], b, Color(LIT, 0.8 - 0.4 * dead), 1.0)
-	draw_circle(bell, lerpf(2.5, 5.0, maxf(up, s.puff)) * (1.0 - 0.5 * deaf), DARK)
-	if s.puff > 0.1:
-		for i in 9:
-			var u: float = fposmod(i * 0.618 + e.blown * 2.6, 1.0)
-			var p: Vector2 = bell + (face.rotated((i - 4) * 0.09)) * (18.0 + 95.0 * u)
-			draw_line(p.round(), (p + face * (6.0 + 6.0 * u)).round(), Color(GRIT, s.puff * (1.0 - u)), 1.0)
+	var act: String = "hang"
+	var i: int = int(main.clock * 10.0 + e.x)
+	var up: float = s.perk * clampf(absf(s.turn) * 1.4, 0.0, 1.0)
+	if f.gone > 0.0:
+		act = "die"
+		i = mini(int(f.gone * 8.0), 7)
+	elif e.blown < 0.8:
+		act = "puff"
+		i = int(e.blown * 10.0)
+	elif s.deaf > 0.5: act = "deaf"
+	elif up > 0.96: act = "alert"
+	elif up > 0.12:
+		act = "perk"
+		i = mini(int(up * 4.0), 3)
+	var size: Vector2 = _v(_book["小耳朵"]["格"])
+	var row: Array = _book["小耳朵"]["动作"][act]
+	var face: float = -1.0 if s.turn < 0.0 else 1.0
+	var at: Vector2 = Vector2(e.x, float(f.roof) + 6.0 + _shake(0.0))
+	_cel(f.art["小耳朵"], size, i % int(row[1]), int(row[0]), at, _v(_book["小耳朵"]["根"]), face)
+	var puff: Dictionary = _book["喷气"]
+	var k: int = int((e.blown - 0.2) * 10.0)
+	if e.blown >= 0.2 and k < int(puff["几格"]): _cel("喷气.png", _v(puff["格"]), k, 0, at + Vector2(40.0 * face, 37.0 if float(f.drop) > 30.0 else 30.0), _v(puff["源"]), face)
 
 ## 墙灰：吼的时候往下掉，最后不到一秒不再有新的，稀了就是快停了
 func _draw_grit(f: Dictionary) -> void:
@@ -566,28 +551,9 @@ func _draw_grit(f: Dictionary) -> void:
 
 func _draw_rat(f: Dictionary) -> void:
 	var r: Dictionary = f.rat
-	var y: float = _ground(r.x, float(f.y))
-	var step: int = int(main.clock * 10.0)
-	var turn: float = 0.0
-	var hop: float = 0.0
-	if r.st == "blown":
-		var k: float = clampf(r.t / 0.65, 0.0, 1.0)
-		turn = -r.face * floorf(k * 8.0) * PI / 4.0
-		hop = 10.0 * sin(PI * k)
-	elif r.st in ["run", "try"]: hop = 1.0 if step % 2 else 0.0
-	var shiver: float = float(step % 2) if r.st == "shiver" else 0.0
-	draw_set_transform(Vector2(roundf(r.x) + shiver, roundf(y - 3.0 - hop)), turn, Vector2(r.face, 1))
-	if r.st in ["wait", "sit", "shiver"]:                      # 蹲着，肚子一鼓一鼓
-		draw_rect(Rect2(-4, -4 - (1 if step % 12 < 6 else 0), 7, 7 + (1 if step % 12 < 6 else 0)), FUR)
-		draw_rect(Rect2(1, -7, 5, 4), FUR)
-		draw_rect(Rect2(1, -9, 2, 2), MID)
-		draw_rect(Rect2(4, -6, 1, 1), LIT)
-		draw_line(Vector2(-4, 2), Vector2(-10, 1 + (1 if step % 8 < 4 else 0)), MID, 1.0)
-	else:
-		draw_rect(Rect2(-6, -3, 11, 4), FUR)
-		draw_rect(Rect2(4, -4, 4, 4), FUR)
-		draw_rect(Rect2(3, -6, 2, 2), MID)
-		draw_rect(Rect2(6, -3, 1, 1), LIT)
-		draw_line(Vector2(-6, -2), Vector2(-13, -3), MID, 1.0)
-		for x: int in ([-4, 3] if step % 2 else [-2, 1]): draw_rect(Rect2(x, 1, 2, 2), DARK)
-	draw_set_transform(Vector2.ZERO)
+	var act: Dictionary = _rat_book.anims["run" if r.st == "try" else str(r.st)]
+	var n: int = act.frames.size()
+	var i: int = mini(int(r.t / 0.65 * n), n - 1) if r.st == "blown" else int(main.clock * 10.0) % n
+	var cell: int = int(act.frames[i])
+	var cols: int = int(_rat_book.cols)
+	_cel("老鼠.png", _v(_rat_book.frame), cell % cols, cell / cols, Vector2(r.x, _ground(r.x, float(f.y))), _v(_rat_book.anchor), float(r.face))

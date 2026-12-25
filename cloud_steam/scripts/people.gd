@@ -19,7 +19,7 @@ func specs(kind: String) -> Array:
 	var area: Node2D = main.area
 	var from: Dictionary = main.world.planets.get(main.planet_of.get(area.id, ""), {})
 	if not area.book.get("cast", {}).is_empty(): from = area.book.cast          # 地图自己带了人（现在只有自测的假地图）
-	var all: Array = law.on_duty() if kind == "police" else from.get(kind, []).filter(func(s): return not s.has("when") or main.part in s.when)
+	var all: Array = law.on_duty() if kind == "police" else from.get(kind, []).filter(func(s): return (not s.has("when") or main.part in s.when) and (not s.has("if") or main.flag(s["if"])) and not (s.has("unless") and main.flag(s.unless)))      # if / unless：有这个旗子才在、有了就不在
 	if area.stream == null: return all.filter(func(s): return s.area == area.id)
 	var out := []
 	for s in all:

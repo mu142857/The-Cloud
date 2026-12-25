@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """不开 Godot 看一屏凉沟，和 scripts/lianggou.gd、stream.gd、town.gd 一样算：
   python3 -B tools/lianggou_look.py 文件.png x y [--脚 x y] [--开] [--拍 N] [--筐 N] [--掀 0~1] [--崖 0~1] [--屋 名字] [--秒 N] [--镇]
-x y = 镜头左上角，沟坐标（镇上的坐标减 5440、加 3445）。--脚 = 章鱼站在哪；--开 = 闸开了；--拍 = 开闸第几拍；--筐 = 菜筐降了几像素（写了就是松开过刹车的）；
+x y = 镜头左上角，沟坐标（镇上的坐标减 5440、加 3445）。--脚 = 章鱼站在哪；--开 = 闸开了；--拍 = 开闸第几拍；--筐 = 吊篮离齐平多远（不写 = 停在底下，看不见）；--没吊篮 = 架子也不画；--没外头 = 口子外头不画；
 --掀 = 眼睛习惯了外头的亮几成（不写 = 全习惯）；--崖 = 洞外头的崖盖几成（不写 = 不盖）；--跟 = 镜头照游戏里跟着 --脚 走，前面的 x y 不算；--镇 = 后面垫上暗渠、集市和天（慢，要拼整张）。没画到的地方是洋红。
 --晚 几成 = 傍晚（1 = 全变过去）。数读 data/maps/sand_lg_dusk.json，算法和 lianggou.gd 的 dusk() 一样，只算凉沟自己的，--镇 垫的那层还是白天"""
 import json, math, subprocess, sys, tempfile
@@ -36,7 +36,7 @@ DUSK = json.loads((ROOT / "data/maps/sand_lg_dusk.json").read_text())
 night = (arg("--晚") or [0])[0]
 def tones():
     d, ramp = DUSK["deep_at"], lambda r, v: min(1, max(0, (v - r[0]) / (r[1] - r[0])))
-    t = {n: np.array([np.interp(CY, [q[0] for q in DUSK["table"]], [q[k + 1][c] for q in DUSK["table"]]) for c in range(3)]) for k, n in enumerate(DUSK["names"])} | {"亮": np.ones(3)}
+    t = {n: np.array([np.interp(CY, [q[0] for q in DUSK["table"]], [q[k + 1][c] for q in DUSK["table"]]) for c in range(3)]) for k, n in enumerate(DUSK["names"])} | {"亮": np.ones(3)} | {n: np.array(v) for n, v in DUSK["own"].items()}
     k = max(ramp(d["west"], CX) if CY > d["below"] else 0, ramp(d["spring_x"], CX) * ramp(d["spring_y"], CY))
     for n in ("近", "前"): t[n] = t[n] * (1 - k) + np.array(DUSK["deep"]) * k
     return {n: 1 + (v - 1) * night for n, v in t.items()}
@@ -76,26 +76,47 @@ def person():
     im = Image.open(ROOT / "art/octo/octo.png").convert("RGBA").crop((0, 0, w, h)); return dye(im, "近") if night else im, ax, ay
 WALK = {b["id"]: (json.loads((ROOT / "art/areas" / b["id"] / "walk.json").read_text()), [b["at"][0] - AT[0], b["at"][1] - AT[1]]) for b in B["blocks"]}
 
+def gust(a, c, x0, t):
+    """风掀着大布，和 lianggou.gd 的 _gust_at、_draw_cloth 一样：上沿不动，越往下错得越多"""
+    u = int(t * 1000 / c["ms"]) % c["beats"] / c["beats"]; x = np.arange(a.shape[1]) + x0; free = np.clip(np.min([np.abs(x - p) for p in c["hold"]], 0) / 60, 0, 1); y0, y1 = c["row"]; h = y1 - y0; out = a.copy(); out[y0:y1] = 0
+    v = 2.2 * free * np.sin(2 * np.pi * (x / 150 - u)) + .9 * free * np.sin(2 * np.pi * (x / 61 - 2 * u)); dy = (np.sign(v) * np.floor(np.abs(v) + .5)).astype(int)
+    for d in np.unique(dy): w = dy == d; r = np.arange(h + d); out[y0:y0 + h + d, w] = np.where(a[y0 + ((r + .5) * h / (h + d)).astype(int)][:, w][..., 3:] > 0, a[y0 + ((r + .5) * h / (h + d)).astype(int)][:, w], out[y0:y0 + h + d, w])
+    return out
+
 def shot():
     L = {}                                       # 第几层 → [画什么]，同一层按加进来的先后；层名 ×100
     Z = {"后二": 0, "后一": 100, "cliff": 200, "main": 300, "最前": 500}
     def add(z, f): L.setdefault(z, []).append(f)
     zz = lambda q: Z[q[0]] + q[1]
+    item_on = lambda im, q: put(im, load(q["pic"]), *spot(q["at"]))
     def item(q, z, k=0, at=None, speed=None, ref=1000, dy=0, dx=0, a=1.0): add(z, lambda im: put(im, load(q["pic"], k, q["cells"]), *(lambda s: (s[0] + dx, s[1] + dy))(spot(at or q["at"], speed or q.get("speed", (1, 1)), ref)), a))
-    if CY <= G["far_until"] and CX + 480 > G["far_clip"][0]:
+    if "--没远处" not in A and CY <= G["far_until"] and CX + 480 > G["far_clip"][0]:
         for q in G["far"]: item(q, 0)
-    f = G["out_fade"]; a = 1 - smooth(f[0], f[1], CY)
-    if a:
+    V = G["way"]; ref = V["ref"]; side = CX - ref[0]
+    def left(q): l = V["leave"][q["with_"]]; return (1 - smooth(*l["x"], 0 if side < 0 and CY < l.get("low", -1) else abs(side))) * (1 - smooth(*l["y"], CY))
+    slide = lambda q: (math.floor((CX - ref[0]) * q["speed"][0] + .5), math.floor((CY - ref[1]) * q["speed"][1] + .5))
+    cloth = V["layers"][-1]; ox, oy = slide(cloth); seam = np.interp(np.arange(480) + ox, *zip(*V["swap"])) - oy if left(cloth) > 0 and CY > 2520 else np.full(480, 999 if CY < 2900 else -1)
+    if (seam > 0).any() and "--没外头" not in A:
         def outside(im):
             t = new(); b = int(T * 10) % 8
             for q in G["out"]:
                 x, y = spot(q["at"], q["speed"]); s = np.array(load(q["pic"]))
+                if q["n"] == "外_天": k = smooth(*V["sun"]["during"], CY); x, y = [v + round((d + (e - d) * night) * k) for v, d, e in zip((x, y), V["sun"]["day"], V["sun"]["eve"])]
                 if q["heat"]:
                     for r in range(s.shape[0]): s[r] = np.roll(s[r], round(q["heat"] * (.62 * math.sin(2 * math.pi * (b / 8 + (r + q["at"][1]) / 13)) + .55 * math.sin(2 * math.pi * (b / 8 + (r + q["at"][1]) / 31 + .3)))), 0)
                 put(t, Image.fromarray(s), x, y)
             m = new(); put(m, load(G["out_mask"]["pic"]), G["out_mask"]["at"][0] - CX, G["out_mask"]["at"][1] - CY)
-            t.putalpha(m.getchannel("A").point(lambda v: round(v * a))); im.alpha_composite(t)
+            t.putalpha(Image.fromarray(np.where(np.arange(270)[:, None] < seam[None], np.array(m)[..., 3], 0).astype(np.uint8))); im.alpha_composite(t)
         add(1, outside)
+    if "--没外头" not in A and any(left(q) > 0 for q in V["layers"]):
+        def halfway(im):
+            """坐吊篮一路身后的集市和大布，和 lianggou.gd 的 _show_way 一样"""
+            t = new(); m = new(); put(m, load(G["out_mask"]["pic"]), G["out_mask"]["at"][0] - CX, G["out_mask"]["at"][1] - CY); d = ImageDraw.Draw(m); d.rectangle([1560 - CX, 3190 - CY, 3199 - CX, 3589 - CY], fill=(255,) * 4); d.rectangle([2831 - CX, 2900 - CY, 3199 - CX, 3189 - CY], fill=(255,) * 4)
+            for q in V["layers"]:
+                if left(q) <= 0: continue
+                dx, dy = slide(q); s = load(q["pic"], int(T * 1000 / q.get("ms", 1000)) % q["cells"], q["cells"]); s = Image.fromarray(gust(np.array(s), V["cloth"], q["at"][0], T)) if q is cloth else s; put(t, s, q["at"][0] - dx, q["at"][1] - dy, left(q))
+            t.putalpha(Image.fromarray(np.minimum(np.array(t)[..., 3], np.array(m)[..., 3]))); im.alpha_composite(t)
+        add(1, halfway)
     W = G["water"]
     if W["cam_x"][0] <= CX <= W["cam_x"][1]:
         def pool(im):
@@ -159,13 +180,13 @@ def shot():
     tub = U["tub"]["far"]                                          # 木盆停在泉眼
     for part, z in (("back", 308), ("rim", 310)): add(z, lambda im, part=part: put(im, load(tub[part]["pic"], int(T * 5) % 8, 8), tub["home"] - 4800 - 28 - CX, line(W["line"], tub["home"] - 4800) - high - 22 - CY))
     if foot: add(309, lambda im: (lambda c: put(im, c[0], foot[0] - c[1] - CX, foot[1] - c[2] - CY))(person()))
-    b = G["basket"]; d = sink_[0] if sink_ else 0
-    for k, z in ((("back", 308), ("rim", 310), ("spill", 306)) if sink_ else (("full", 310),)): item(b[k] | {"at": b[k].get("at", b["at"])}, z, dy=d if k in ("back", "rim") else 0)
-    def rope(im):
-        c = tuple(int(b["rope"][i:i + 2], 16) for i in (0, 2, 4)) + (255,)
-        for (x, y), e in ((b["pulley"][0], b["at"][1] + d), (b["pulley"][1], b["stone"][0] + (b["stone"][1] - b["stone"][0]) * d / b["long"])): put(im, Image.new("RGBA", (1, round(e - y)), c), x - CX, y - CY)
-    add(307, rope)
-    add(306, lambda im: put(im, load(b["weight"]["pic"]), b["pulley"][1][0] - b["weight"]["size"][0] // 2 - CX, round(b["stone"][0] + (b["stone"][1] - b["stone"][0]) * d / b["long"]) - CY))
+    if "--没吊篮" not in A:
+        import lift_sim as M
+        w = M.world("运货"); w.lift.s = sink_[0] if sink_ else w.lift.long; w.lift.v = 0.
+        def part(im, f): P = M.H.Paper(CX, CY); f(P); t = Image.fromarray(np.dstack([P.a, P.ok * 255]).astype(np.uint8)); im.alpha_composite(dye(t, "近") if night else t)
+        add(301.2, lambda im: part(im, lambda P: (w.paint(P), [M.Q.put(P, k) for k in ("花筐", "绳盘")])))
+        add(301.3, lambda im: item_on(im, next(q for q in G["still"] if q["n"] == "柱脚")))
+        add(311, lambda im: part(im, lambda P: ([M.Q.put(P, k) for k in ("护木", "板下绑绳")], w.over(P))))
     for q in G["front"]:
         if room or any(k in q and not q[k][0] <= v <= q[k][1] for k, v in (("cam_x", CX), ("cam_y", CY))): continue
         k = smooth(*q["edge"], CX) if "edge" in q else 1
@@ -194,8 +215,11 @@ def shot():
     if CX < MOUTH["open"] and (not foot or band(foot[1])): add(308, lambda im: eyes(im, False)); add(501, lambda im: eyes(im, True))
     im = Image.new("RGBA", (480, 270), (255, 0, 255, 255))
     if "--镇" in A:
-        p = Path(tempfile.mkdtemp()) / "a.png"; subprocess.run([sys.executable, "-B", str(ROOT / "tools/town_map.py"), "屏", str(CX + AT[0]), str(CY + AT[1]), str(p), "--newlook"] + (["--拍", str(beat if beat >= 0 else 25)] if OPEN or beat >= 0 else []), check=True, stdout=subprocess.DEVNULL)
-        im.paste(Image.open(p))
+        p = Path(tempfile.mkdtemp()) / "a.png"
+        def town(*more): subprocess.run([sys.executable, "-B", str(ROOT / "tools/town_map.py"), "屏", str(CX + AT[0]), str(CY + AT[1]), str(p), "--newlook", *more] + (["--拍", str(beat if beat >= 0 else 25)] if OPEN or beat >= 0 else []), check=True, stdout=subprocess.DEVNULL); return Image.open(p).convert("RGBA").copy()
+        im.paste(town())
+        if CY > 2884:                              # 鼓楼和街上的房子在半路那几层前面：和只有背景的那张不一样的地方就是它们，再盖一遍
+            full = np.array(im); full[..., 3] = np.where((full != np.array(town("--只背景"))).any(-1), 255, 0); full = Image.fromarray(full); add(2, lambda im: im.alpha_composite(full))
     for z in sorted(L):
         for f in L[z]: f(im)
     return im.convert("RGB")

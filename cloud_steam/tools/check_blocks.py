@@ -130,8 +130,8 @@ def gou_items():
     dusk = json.loads((ROOT / "data/maps/sand_lg_dusk.json").read_text())      # 变傍晚那几秒，换的两张和灯都在
     for q in dusk["lamps"]: add(q)
     for n, q in dusk["swap"].items(): add(q, far if n in [f["n"] for f in g["far"]] else hole)
-    b = g["basket"]; tall = [*b["at"], 80, 104 + b["long"]]
-    for k in ("full", "tilt", "back", "rim", "spill", "weight"): add(b[k], tall, b["at"], size=tall[2:])
+    for q in g["way"]["layers"]: add(q, [*g["out_mask"]["at"], 1640, 1590], ref=g["way"]["ref"])      # 坐吊篮一路身后的集市
+    q = Image.open(res(g["lift"]["art"] + "/图.png")).size; out.append(([-9999, -9999, 29999, 29999], [0, 0], [1, 1], 1000, [9999, 9999], q[0] * q[1] * 4))      # 吊篮的零件一直在
     return out
 ITEMS = gou_items() if GOU else []
 def gou(cx, cy):
@@ -139,7 +139,8 @@ def gou(cx, cy):
     cx -= GOU["at"][0]; cy -= GOU["at"][1]; t = 0
     hit = lambda x, y, w, h: x < cx + VIEW[0] + 1000 and x + w > cx - 1000 and y < cy + VIEW[1] + 460 and y + h > cy - 460      # lianggou.gd 的 KEEP
     for zone, (x, y), (sx, sy), ref, size, n in ITEMS:
-        if hit(*zone) and hit(x + cx - (cx - ref) * sx if (sx, sy) != (1, 1) else x, y + cy * (1 - sy), *size): t += n
+        rx, ry = ref if isinstance(ref, list) else (ref, 0)
+        if hit(*zone) and hit(x + cx - (cx - rx) * sx if (sx, sy) != (1, 1) else x, y + cy - (cy - ry) * sy, *size): t += n
     return t
 for cx in range(X0, max(X0 + 1, X - VIEW[0] + 1), 80):
     for cy in range(Y0, max(Y0 + 1, Y - VIEW[1] + 1), 80):

@@ -813,8 +813,10 @@ class Bug extends Thing:
 		var g: float = host.floor_under(at, y)
 		host.put(on, pic, i, at, g if g != INF and absf(g - y) < 30.0 else y, face < 0)
 
+## 图里写了 out {to [x, y, w, h] 洞口, lift 先抬多高, secs 飞几秒, at [[飞了几成, 从哪格起, 几格], …]} 的（凉沟的鸽子）：不往画面外横着飞，
+## 往洞口亮的那头去，越远越小越淡；回来走原路，由小变大
 class Bird extends Thing:
-	enum { SIT, UP, AWAY, HOME }
+	enum { SIT, UP, AWAY, HOME, OUT, BACK }
 	var mode := SIT
 	var p := Vector2.ZERO
 	var vel := Vector2.ZERO
@@ -823,13 +825,16 @@ class Bird extends Thing:
 	var i := 0
 	var face := 1
 	var peck := 3.0
+	var hole := Vector2.ZERO
+	var secs := 1.0
+	var beat := 0.0                           # 一群一起飞的，翅膀别扇得一样齐
 	func setup() -> void:
 		p = Vector2(x, y)
 		face = -1 if flip else 1
 		peck = host.rng.randf_range(2.0, 5.0)
 	func span() -> Vector2: return Vector2(x - 6.0, x + 6.0)
 	func wake_up() -> void:
-		if mode == SIT: return
+		if mode in [SIT, OUT, BACK]: return       # 往洞口去的不出画面，窝那头进出镜头不管它
 		if not _scary(): _sit()
 	func _sit() -> void:
 		mode = SIT
@@ -844,6 +849,18 @@ class Bird extends Thing:
 		if mode == SIT and absf(hx - x) < minf(loud * 1.2, float(rule.startle)): _off(signf(x - hx))
 	func _off(dir: float) -> void:
 		if dir == 0.0: dir = 1.0
+		if pic.has("out"):
+			var o: Array = pic.out.to
+			hole = Vector2(o[0] + host.rng.randf() * o[2], o[1] + host.rng.randf() * o[3])
+			secs = float(pic.out.secs) * host.rng.randf_range(0.9, 1.15)
+			beat = host.rng.randf() * 0.4
+			mode = OUT
+			t = 0.0
+			face = 1
+			_along(0.0)
+			host.awake[self] = true
+			host.sfx(rule.sound, x)
+			return
 		mode = UP
 		t = 0.0
 		vel = Vector2(dir * 40.0, -70.0)
@@ -868,8 +885,25 @@ class Bird extends Thing:
 				p += vel * dt
 				_flap()
 				if not host.view.grow(14.0).has_point(p): _gone()
+			OUT:
+				_along(minf(t / secs, 1.0))
+				if t >= secs: _gone()
+			BACK:
+				_along(maxf(1.0 - t / secs, 0.0))
+				if t >= secs: _sit()
+				elif _scary():                    # 快到窝了又被吓着：掉头从这儿飞回去
+					mode = OUT
+					t = secs - t
+					face = 1
 			AWAY:
 				if t > wait and not _scary():
+					if pic.has("out") and host.view.grow(20.0).has_point(Vector2(x, y)):
+						mode = BACK
+						t = 0.0
+						face = -1
+						_along(1.0)
+						host.awake[self] = true
+						return true
 					if host.view.grow(20.0).has_point(Vector2(x, y)):       # 从画面外飞回来
 						mode = HOME
 						var side := 1.0 if x > host.me.x else -1.0
@@ -889,6 +923,15 @@ class Bird extends Thing:
 				if _scary(): _off(signf(x - host.me.x))
 				elif far < 1.5: _sit()
 		return mode != AWAY and was != Vector3i(i, roundi(p.x), roundi(p.y))
+	## w：0 在窝里，1 在洞口外头。先往上抬，再拐向洞口
+	func _along(w: float) -> void:
+		var a := Vector2(x, y - 8.0)
+		var c := Vector2(lerpf(a.x, hole.x, 0.22), minf(a.y, hole.y) - float(pic.out.lift))
+		var k := 1.0 - pow(1.0 - w, 1.7)
+		p = a.lerp(c, k).lerp(c.lerp(hole, k), k)
+		var row: Array = pic.out.at[0]
+		for q in pic.out.at: if w >= float(q[0]): row = q
+		i = int(row[1]) + int((t + beat) / 0.1) % int(row[2])
 	func _flap() -> void:
 		i = int(pic.idle) + int(pic.peck) + int(t / 0.1) % int(pic.fly)
 	func _gone() -> void:

@@ -15,7 +15,8 @@ uniform float lean = 0.0;
 uniform float sit = 0.0;
 uniform vec2 hat = vec2(0.0);
 uniform float fold[7];          // 叠掉哪几行，从小到大，没有的写 999
-uniform float warp[184];
+uniform sampler2D data : filter_nearest;      // 和 hero_legs 同一张，第 1 行的第三个数 = 这一列跟着坡挪几格
+uniform float bend = 1.0;       // 跟着坡挪几成
 const vec2 SIZE = vec2(80.0, 76.0);
 const float UP = 4.0;           // 格子上面多留的几行
 
@@ -48,7 +49,7 @@ bool brim(vec4 c) { return c.a > 0.5 && c.a < 0.998; }
 
 void fragment() {
 	vec2 p = floor(UV * vec2(184.0, 150.0));
-	p.y -= warp[int(clamp(p.x, 0.0, 183.0))];
+	p.y -= floor(texelFetch(data, ivec2(int(clamp(p.x, 0.0, 183.0)), 1), 0).z * bend + 0.5);
 	p -= place.xy;
 	if (place.z > 0.5) p.x = SIZE.x - 1.0 - p.x;
 	p.y -= UP;

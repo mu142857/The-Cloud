@@ -46,9 +46,9 @@ def 凿痕(B, m, x, y, w, h, n, sd):                        # 一镐一镐刨出
     r = np.random.default_rng(sd); W, c = win(B, m, x - w, y - h, x + w, y + h)
     for _ in range(n):
         a, b, l = x + w * .5 * r.uniform(-1, 1), y + h * .5 * r.uniform(-1, 1), r.uniform(4, 9); t = (W.Y - b) / l; q = c & (t >= 0) & (t < 1) & (np.abs(W.X - a + .45 * (W.Y - b)) < .9); 崖石_().调(W, q, -.030); 崖石_().调(W, c & np.roll(q, 1, 1) & ~q, .020)
-def 草根(B, m, L_):                                       # 檐缝里钻出来的一小丛：几根弯的草，底下拖两根干根
+def 草根(B, m, L_, 平=None):                                       # 檐缝里钻出来的一小丛：几根弯的草，底下拖两根干根
     for x, y, n, sd in L_:
-        y = 檐(x, y) + (5 if x in (972, 1986) else 0); r = np.random.default_rng(sd); W, c = win(B, m, x - 16, y - 14, x + 16, y + 26)
+        y = 平(x, y) if 平 else 檐(x, y) + (5 if x in (972, 1986) else 0); r = np.random.default_rng(sd); W, c = win(B, m, x - 16, y - 14, x + 16, y + 26)
         for i in range(n):
             a, l = r.uniform(-1.25, 1.25), r.uniform(6, 11)
             for t in np.linspace(0, 1, int(l * 2)): q = c & (np.abs(W.X - x - a * l * t) < .6 + .3 * (t < .4)) & (np.abs(W.Y - y + l * t * (1.15 - .95 * abs(a) * t)) < .6); W.idx(q, .15 + .22 * (i % 3) + .35 * t, GRASS, 0)

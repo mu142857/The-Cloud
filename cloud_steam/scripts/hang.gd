@@ -27,6 +27,7 @@ var lit := Node2D.new()              # 天黑了点着的灯，另一张画布�
 var night := 0.0                     # 天黑几成：点亮的灯是另一张图盖着，黑下来这张就淡掉
 var stats := {"us": []}               # 每个物理帧花了多少微秒，去测试时看这里
 var _others := {}                    # 居民节点 -> Body
+var locked := {}                     # 名字 -> 还收着的梯子（件.json 的 locked），打通以前不画也不能踩
 var _seen := {}                      # 路人的图 -> 上一帧在哪
 var busy := false                    # 镜头跟前有没有会动的
 var _dirty := true
@@ -71,13 +72,27 @@ func build(a: Node2D, folder: String, at: Vector2, layer := "") -> void:
 	tex = load(folder + "/图.png")
 	var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/件.json"))
 	for d: Dictionary in book.things:
-		if layer != "" and str(d.layer) != layer: continue
-		var t := make(str(d.type))
-		t.host = self
-		t.d = d
-		t.r = rules[t.rule()]
-		t.setup()
-		things.append(t)
+		if layer == "" or str(d.layer) == layer: things.append(_thing(d))
+	for d: Dictionary in book.get("locked", []):
+		if layer == "" or str(d.layer) == layer: locked[str(d.name)] = _thing(d)
+
+func _thing(d: Dictionary) -> Thing:
+	var t := make(str(d.type))
+	t.host = self
+	t.d = d
+	t.r = rules[t.rule()]
+	t.setup()
+	return t
+
+## 堵着的路打通了（opens.gd 放完那几拍以后叫）：收着的那架梯子从这会儿起归这里画、归这里晃
+func unlock(name_: String) -> void:
+	if not locked.has(name_): return
+	var t: Thing = locked[name_]
+	locked.erase(name_)
+	t.settle()
+	t.here = false
+	things.append(t)
+	_dirty = true
 
 static func make(type: String) -> Thing:
 	match type:
@@ -96,6 +111,15 @@ func dim(k: float) -> void:
 	lit.visible = k > 0.0
 	lit.self_modulate.a = k
 	_dirty = true
+
+## 照在水里的（sun.gd 每帧来问）：[图, 整架那张在图里的左上, (宽, 高, 脚在第几列, 高), 脚底的世界坐标, 往上一像素歪多少]
+func dips() -> Array:
+	var out := []
+	for t in things:
+		if not t.here or not t.d.has("dip"): continue
+		var c: Array = t.d.dip.cell
+		out.append([tex, Vector2(c[0], c[1]), Vector4(c[2], c[3], t.d.dip.foot, c[3]), where + Vector2(t.d.x, t.d.y1), t.tilt()])
+	return out
 
 func grain(x: float, y: float, n: int) -> void:
 	for i in n:
@@ -310,6 +334,7 @@ class Thing:
 	func floor_y(_x: float) -> float: return INF                 # 走线在这儿多高，不在这上面是 INF
 	func carries(f: Vector2) -> bool: return absf(floor_y(f.x) - f.y) < 3.0
 	func sag(_x: float) -> float: return 0.0
+	func tilt() -> float: return 0.0                              # 往上一像素歪多少（照在水里的倒影用）
 	func stand(_x: float) -> int: return 0                       # 脚该画在哪一行
 	static func spring(a: Vector2, to: float, freq: float, damp: float, dt: float) -> Vector2:
 		var w := freq * TAU
@@ -699,6 +724,7 @@ class Lean extends Ladder:
 		s.fill(Vector2.ZERO)
 		k = Vector2.ZERO
 		rest = true
+	func tilt() -> float: return maxf(k.x, 0.0) / (float(d.y1) - float(d.y0))
 	func lean(y: float) -> int: return roundi(maxf(k.x, 0.0) * clampf((float(d.y1) - y) / (float(d.y1) - float(d.y0)), 0.0, 1.1))
 	func step(dt: float) -> bool:
 		var feet := {}

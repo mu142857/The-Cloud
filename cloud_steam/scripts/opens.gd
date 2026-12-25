@@ -6,9 +6,15 @@ extends Node2D
 ## 写了 reel 的（砂岩星球那几处，tools/locks_make.py 出的）不用 pic：data/locks/ 里一份 {pic 零件图, cells 每个零件在图里哪一块, ms 一拍多久, layers 画在哪几层,
 ##   frames 每一拍每一层摆哪些零件 [第几个, x, y, …], shut / go / open / no 这四段各放哪几拍（shut 循环放；no = 从堵着的那头按，晃一下又回去）, cue 动作放到第几拍出什么声音}。
 ##   坐标是镇坐标。actions 里另外能写：look 按下去镜头看哪里（look_from 第几秒开始看）、look_no 从堵着的那头按看哪里、hang 打通以后交给 hang.gd 接着晃的那一件叫什么（堵着的时候先从它那儿拿走）。
+## 怎么打开：
+##   dx 站在那个点往右几格的地方按。of 同一处旁边另外能按的地方，不会打通：try 放主卷里的哪一段（搬一块坯，又滑回去）；take 拿走旁边的哪一件（抽错的木头，抽出来就一直躺着）。
+##   wait "roar" 要等大喝水的吼（law.roaring()）才放得下来，没等到就放 early 那一段。near 站到对的那根跟前，旁边哪一件自己动起来（土簌簌掉）。light 打通以后太阳光里哪一个开关亮（sun.gd）。
+##   data/locks/ 里另外两样：side 旁边自己动的小件 {名字: {layer, frames, in 还在 / out 正在倒 / gone 倒完, start 主卷打通时第几秒跟着倒, near 站在跟前才放}}；cues 除了 go，别的几段的声音（shut 的只有人在堵着的那头听得见）。
 ## 写了 run 的不放这里的图，交给凉沟（lianggou.gd 的 run）：摇绞盘开水闸、松开菜筐的刹车。放完它自己记 flag。
 ## 哪条路堵着：那条路写 requires = flag。路在别的块里、不想动它的 walk.json，就在大地图里写 locks: [{a, b, requires}]。
 
+const EARS := preload("res://scripts/ears.gd")
+const HEAR := 230.0                  # 堵着的那头，离多近听得见上头的动静
 const NEAR := 900.0                  # 离画面中间多近开始读图
 var area: Node2D
 var main: Node
@@ -28,7 +34,11 @@ func build(a: Node2D) -> void:
 		x["node"] = null
 		x["asked"] = false
 		x["reel"] = Reel.new(x.spec, self) if x.spec.has("reel") else null
+		if x.reel:
+			x.reel.under = x.other
+			x.reel.at = x.pos
 		list.append(x)
+	for x in list: if x.spec.has("of"): x["boss"] = list[list.find_custom(func(q): return q.reel != null and q.flag == x.spec.of)]
 
 ## 这会儿能不能打通："" 能，"side" 站错了边
 ## 带 by 的（大秤、水窖后门塞进来的）问它自己，返回的是要显示哪个词
@@ -46,18 +56,51 @@ func peek() -> Vector3:
 func _look(at: Variant, from: float, till: float) -> void:
 	if at is Array: _looking = {"at": area.v(at), "from": from, "till": maxf(till, from + LOOK_IN), "t": 0.0}
 
+## 太阳光、水光照不照得下来：0 盖着，1 开了，推开的那几秒慢慢亮。stream.gd（needs）和下面的 _shine 问
+func lit(flag: String) -> float:
+	if main.flag(flag): return 1.0
+	if _now.get("flag", "") != flag or not _now.get("reel"): return 0.0
+	return smoothstep(0.25, 0.85, _t / _now.reel.long("go"))
+
+func _shine() -> void:
+	var sun: Object = main.air.sun if main.air else null
+	if sun == null: return
+	for a in list:
+		if not a.spec.has("light"): continue
+		var k := lit(a.flag)
+		if sun._switches.get(a.spec.light, -1.0) != k: sun.switch(str(a.spec.light), k)
+
+## 大喝水的正在吼，盖得住梯子响。它清掉了、或者两层小耳朵都瘪了，就没人叫了，什么时候放都行
+func _covered() -> bool:
+	if main.people.law.roaring(): return true
+	var b: Dictionary = EARS.book()
+	return main.flag(str(b.breath.gone)) or b.floors.all(func(q): return main.flag(str(q.flag)))
+
+## 旁边另外能按的：不会打通，看得出不是它
+func _fiddle(a: Dictionary) -> bool:
+	var r: Reel = a.boss.reel
+	if a.spec.has("take"):
+		if not r.take(str(a.spec.take)): return false
+		a["used"] = true                         # 抽出来了，这儿就没得按了
+	elif r.play(str(a.spec["try"])): _look(a.spec.get("look", null), 0.0, r.long(str(a.spec["try"])) - 0.3)
+	return false
+
 func press(a: Dictionary) -> bool:
 	if not _now.is_empty() or main.flag(a.flag): return false
+	if a.spec.has("of"): return _fiddle(a)
 	var why := why_not(a, main.player.position)
 	if why != "":
-		if a.get("reel") and why == "side" and a.reel.nope():      # 站错了边：晃一下、掉点渣，又回去
+		if a.get("reel") and why == "side" and a.reel.play("no"):      # 站错了边：晃一下、掉点渣，又回去
 			a["tried"] = true
 			main.people.law.sfx("wood_knock")
 			_look(a.spec.get("look_no", null), 0.0, a.reel.long("no"))
 		return false
 	if a.has("by"): return a.by.run(a.run)
 	if a.run != "": return area.gou != null and area.gou.run(a.run)
-	if a.get("reel") and not a.reel.go(): return false             # 图还没读进来
+	if a.spec.get("wait", "") == "roar" and a.get("reel") and not _covered():
+		if a.reel.play(str(a.spec.early)): _look(a.spec.get("look", null), 0.0, a.reel.long(str(a.spec.early)) - 0.3)
+		return false
+	if a.get("reel") and not a.reel.go(): return false             # 图还没读进来，或者上一下还没完
 	_now = a
 	_t = 0.0
 	main.player.frozen = true
@@ -71,6 +114,7 @@ func finish(mid: Vector2) -> void:
 
 func _process(dt: float) -> void:
 	var mid: Vector2 = area.origin + main.VIEW / 2
+	_shine()
 	if not _looking.is_empty():
 		_looking.t += dt
 		if _looking.t > float(_looking.till) + LOOK_OUT: _looking = {}
@@ -131,7 +175,11 @@ class Reel:
 	var state := "shut"
 	var t := 0.0
 	var box := Rect2()                   # 这一处占多大
+	var under := Vector2.ZERO            # 堵着的那头
+	var at := Vector2.ZERO               # 按的地方
 	var _parts: Array[Part] = []
+	var _side := {}                      # 旁边自己动的小件：名字 → {part, s 在哪一段, t}
+	var _kept := {}                      # 哪几件已经拿走了。图放掉、再读进来还记得
 	var _task := -1
 	var _asked := false
 	var _next := {}
@@ -149,13 +197,21 @@ class Reel:
 	func long(seq: String) -> float: return book[seq].size() * float(book.ms) / 1000.0
 
 	func go() -> bool:
-		if not ready(): return false
+		if not ready() or state != "shut": return false
 		_turn("go")
 		return true
 
-	func nope() -> bool:
+	## 放一段，放完回到堵着的样子
+	func play(seq: String) -> bool:
 		if not ready() or state != "shut": return false
-		_turn("no")
+		_turn(seq)
+		return true
+
+	func take(n: String) -> bool:
+		if not ready() or state != "shut" or not _side.has(n) or _side[n].s != "in": return false
+		_side[n].s = "out"
+		_side[n].t = 0.0
+		_kept[n] = true
 		return true
 
 	func _turn(s: String) -> void:
@@ -168,24 +224,49 @@ class Reel:
 		if near and not ready(): _load()
 		elif not near and ready() and state != "go": _drop()
 		if not ready(): return
-		if opened and state in ["shut", "no"]: _turn("open")
+		if opened and not state in ["go", "open"]: _turn("open")
 		elif not opened and state == "open": _turn("shut")
 		var was := t
 		t += dt
 		var seq: Array = book[state]
 		var step := float(book.ms) / 1000.0
 		var k := int(t / step)
-		if state == "go":
-			for c: Array in book.cue: if int(c[0]) * step >= was and int(c[0]) * step < t: host.main.people.law.sfx(str(c[1]))
+		var feet: Vector2 = host.main.player.position
+		var cues: Array = book.cue if state == "go" else book.get("cues", {}).get(state, [])
+		if not cues.is_empty() and (state != "shut" or feet.distance_to(under) < HEAR and feet.distance_to(under) < feet.distance_to(at)):
+			var whole := seq.size() * step       # shut 是一圈圈放的
+			for c: Array in cues:
+				var due := int(c[0]) * step + (floorf(was / whole) * whole if state == "shut" else 0.0)
+				if due < was and state == "shut": due += whole
+				if due >= was and due < t: host.main.people.law.sfx(str(c[1]))
+		_aside(dt, step, opened, feet)
 		if k >= seq.size():
 			if state == "go":
 				state = "open"               # 旗子由 opens 下一步记上
 				_hold = 0.12
-			elif state == "no": _turn("shut")
+			elif not state in ["shut", "open"]: _turn("shut")
 		if _hold > 0.0:
 			_hold -= dt
 			_show(int(book.go[-1]))
 		else: _show(int(book[state][k % book[state].size()]))
+
+	func _aside(dt: float, step: float, opened: bool, feet: Vector2) -> void:
+		for n: String in _side:
+			var q: Dictionary = _side[n]
+			var e: Dictionary = book.side[n]
+			var seq: Array = []
+			q.t += dt
+			if e.has("near"):                    # 站到跟前才动
+				if state == "shut" and absf(feet.x - at.x) < 12.0 and absf(feet.y - at.y) < 24.0: seq = e.near
+				else: q.t = 0.0
+			else:
+				if q.s == "in" and (opened and state == "open" or state == "go" and t >= float(e.start)):
+					q.s = "gone" if opened else "out"
+					q.t = 0.0
+				if q.s == "out" and int(q.t / step) >= e.out.size(): q.s = "gone"
+				seq = e[q.s]
+				if q.s == "out": for c: Array in e.get("cue", []): if int(c[0]) * step >= q.t - dt and int(c[0]) * step < q.t: host.main.people.law.sfx(str(c[1]))
+			q.part.turn(PackedInt32Array() if seq.is_empty() else e.frames[int(seq[int(q.t / step) % seq.size()])])
 
 	## 传送、读档、进门：当场读好，画出来
 	func finish(mid: Vector2, opened: bool) -> void:
@@ -211,31 +292,36 @@ class Reel:
 			if not now: return
 		if not now and ResourceLoader.load_threaded_get_status(str(book.pic)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
 		tex = ResourceLoader.load_threaded_get(str(book.pic))
-		var zero: int = host.area.chen_z
+		for l: String in book.layers: _parts.append(_part(l))
+		for n: String in book.get("side", {}): _side[n] = {"part": _part(str(book.side[n].layer)), "s": "gone" if _kept.has(n) else "in", "t": 0.0}
+
+	func _part(l: String) -> Part:
 		var main_z: int = host.area.stream.z_of["main"]
-		for l: String in book.layers:
-			var p := Part.new()
-			p.tex = tex
-			p.position = host.area.v(spec.zero)
-			p.cells = book.cells
-			# 镇上的几层照分层来；gou = 凉沟里吊桥那一层（hang.gd 的）；top = 街上的人前面、她后面
-			p.z_index = {"gou": main_z + 1, "top": zero - 1}.get(l, int(host.area.stream.z_of[l]) if host.area.stream.z_of.has(l) else main_z)
-			host.add_child(p)
-			_parts.append(p)
+		var p := Part.new()
+		p.tex = tex
+		p.position = host.area.v(spec.zero)
+		p.cells = book.cells
+		# 镇上的几层照分层来；gou = 凉沟里吊桥那一层（hang.gd 的）；top = 街上的人前面、她后面
+		p.z_index = {"gou": main_z + 1, "top": int(host.area.chen_z) - 1}.get(l, int(host.area.stream.z_of[l]) if host.area.stream.z_of.has(l) else main_z)
+		host.add_child(p)
+		return p
 
 	func _read() -> void:
 		var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(str(spec.reel)))
 		for f: Array in b.frames: for i in f.size(): f[i] = PackedInt32Array(f[i])
+		for e: Dictionary in b.get("side", {}).values(): e.frames = e.frames.map(func(f: Array) -> PackedInt32Array: return PackedInt32Array(f))
 		b.cells = b.cells.map(func(c: Array) -> Rect2: return Rect2(c[0], c[1], c[2], c[3]))
 		_next = b
 
 	func _drop() -> void:
 		for p in _parts: p.queue_free()
+		for q in _side.values(): q.part.queue_free()
 		_parts.clear()
+		_side.clear()
 		book = {}
 		tex = null
 		_asked = false
-		if state == "no": state = "shut"
+		if state != "open": state = "shut"
 
 	# 吊桥、绳梯打通以后是 hang.gd 的（踩上去会沉会晃）。堵着、正在放下来的时候先从它那儿拿走，放完原样还回去
 	func _borrow(opened: bool) -> void:

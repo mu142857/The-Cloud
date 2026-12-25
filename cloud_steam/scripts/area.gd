@@ -417,7 +417,7 @@ func _build_geometry() -> void:
 	for g in book.get("gates", []):
 		gates.append({"pos": v(nodes[g.at]), "to": v(nodes[g.to]), "dir": int(g.dir), "at": g.at, "goal": g.to, "requires": str(g.get("requires", ""))})
 	for a in book.get("actions", []):
-		actions.append({"at": str(a.at), "pos": v(nodes[str(a.at)]), "flag": str(a.flag), "kind": str(a.get("kind", "")), "other": v(nodes[str(a.other)]) if a.has("other") else Vector2(INF, INF),
+		actions.append({"at": str(a.at), "pos": v(nodes[str(a.at)]) + Vector2(float(a.get("dx", 0.0)), 0.0), "flag": str(a.flag), "kind": str(a.get("kind", "")), "other": v(nodes[str(a.other)]) if a.has("other") else Vector2(INF, INF),
 			"run": str(a.get("run", "")), "spec": a, "pic": a.get("pic", {}), "pic_at": v(a.pic.at) if a.has("pic") else Vector2.ZERO})
 	opens = OPENS.new()
 	add_child(opens)
@@ -967,7 +967,12 @@ func door_near(pos: Vector2) -> Dictionary:
 	return {}
 
 func action_near(pos: Vector2) -> Dictionary:
+	var best := {}
+	var gap := 17.0
 	for a in actions:
-		if a.kind != "" and main.flag(a.flag): continue          # 已经打通了
-		for p: Vector2 in [a.pos, a.other]: if absf(p.x - pos.x) <= 16.0 and absf(p.y - pos.y) <= 24.0: return a
-	return {}
+		if a.kind != "" and main.flag(a.flag) or a.get("used", false): continue          # 已经打通了；抽掉了的木头
+		for p: Vector2 in [a.pos, a.other]:
+			if absf(p.x - pos.x) >= gap or absf(p.y - pos.y) > 24.0: continue            # 几处挨着的（三根断木头），挑最近的
+			gap = absf(p.x - pos.x)
+			best = a
+	return best

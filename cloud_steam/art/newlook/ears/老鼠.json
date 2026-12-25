@@ -1,0 +1,73 @@
+{
+ "_comment": "tools/beings/shu.py 生成，别手改。图里朝右，100ms 一帧，一行 cols 帧",
+ "frame": [
+  28,
+  16
+ ],
+ "sheet": "老鼠.png",
+ "count": 24,
+ "cols": 6,
+ "anchor": [
+  14,
+  15
+ ],
+ "faces": "right",
+ "ms": 100,
+ "note": "小耳朵那一段的老鼠",
+ "anims": {
+  "wait": {
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "loop": true,
+   "note": "蹲着，肚子一鼓一鼓，鼻子抽"
+  },
+  "run": {
+   "frames": [
+    6,
+    7,
+    8,
+    9
+   ],
+   "loop": true,
+   "note": "跑，一伸一缩"
+  },
+  "blown": {
+   "frames": [
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "loop": false,
+   "note": "被喷回来：掀起来，往后翻一圈，趴在地上"
+  },
+  "shiver": {
+   "frames": [
+    16,
+    17
+   ],
+   "loop": true,
+   "note": "耳朵贴着，缩成一团抖"
+  },
+  "sit": {
+   "frames": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "loop": true,
+   "note": "坐着洗脸，手从鼻子抹到耳朵后头"
+  }
+ }
+}

@@ -20,7 +20,7 @@ def 主():
         芯=s>高+.30; 中=s>高+.08; 边=s>高-.10; 近底=深>22
         o[边|(零>.95)]=(125,114,76); o[中|(零>1.5)]=(178,156,113); o[芯&~近底]=(206,181,137); 沿=(深<1)&水; o[沿]=c[沿]
         q=np.zeros((H,W,4),np.uint8); q[水,:3]=o[水]; q[水,3]=255; F.append(q)
-    e=存('水窖_水',F,at,layer='水窖_水',over=['main',1],look='new',sway=list(range(N)),ms=150); (O/'水窖_水.json').write_text(json.dumps(e,ensure_ascii=False)+'\n'); return a,F,e
+    e=存('水窖_水',F,at,layer='水窖_水',over=['main',1],look='new',sway=[k for i in range(0,N,2) for k in (i,i,i+1)]); (O/'水窖_水.json').write_text(json.dumps(e,ensure_ascii=False)+'\n'); return a,F,e
 if __name__=='__main__':
     a,F,e=主(); print(e); T='/private/tmp/claude-501/s/258972481156/scratchpad/door/'; G=[]
     for q in F: im=Image.fromarray(a); im.alpha_composite(Image.fromarray(q)); G.append(im.convert('RGB').crop((20,0,340,100)).resize((1280,400),0))

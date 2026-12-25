@@ -360,13 +360,9 @@ def aim(w, f):
 
 
 def town(cx, cy):
-    """码头底下那一路：凉沟外头和镇上的背景，用 lianggou_look.py 拼，去掉它画的旧筐和旧绳。算过的存起来。"""
-    f = Path(tempfile.gettempdir()) / f"lift_bg_{cx}_{cy}.png"
-    if not f.exists():
-        src = (Q.ROOT / "tools/lianggou_look.py").read_text(); a = src.index('    b = G["basket"]; d = sink_'); b = src.index('    for q in G["front"]:', a); src = src[:a] + src[b:]
-        old, sys.argv = sys.argv, ["x", str(f), str(cx), str(cy), "--镇"]; env = {"__name__": "bg", "__file__": str(Q.ROOT / "tools/lianggou_look.py")}
-        try: exec(compile(src, "bg", "exec"), env); env["G"]["still"] = [q for q in env["G"]["still"] if "秤砣" not in q["pic"]]; env["shot"]().save(f)
-        finally: sys.argv = old
+    """码头底下那一路：凉沟外头和镇上的背景，用 lianggou_look.py 拼，不画吊篮。算过的存起来。"""
+    f = Path(tempfile.gettempdir()) / f"lift_bg2_{cx}_{cy}.png"
+    if not f.exists(): subprocess.run([sys.executable, "-B", str(Q.ROOT / "tools/lianggou_look.py"), str(f), str(cx), str(cy), "--镇", "--没吊篮"], check=True, stdout=subprocess.DEVNULL)
     return np.array(Image.open(f).convert("RGB"))
 
 

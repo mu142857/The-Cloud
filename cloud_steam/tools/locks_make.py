@@ -26,9 +26,30 @@ rnd = lambda v: int(math.floor(v + 0.5))
 LIFT = {("sand_zhenxi", "upper"): [(1800, 190, 1825, 556)], ("sand_qu_x1", "lower"): [(890, 173, 910, 275)]}
 
 
+# 暗渠那两口直井的井壁画死在 cliff 里，从上到下一样白，像根发光的柱子。块、层 → [井壁左、右, 井口在哪一行, [这一块里有哪几截 从、到, 到底要不要亮回来]]（块坐标）
+WELL = {("sand_qu_s1", "cliff"): (886, 914, 404, [(404, 560, False)]), ("sand_qu_x1", "cliff"): (886, 914, -156, [(0, 16, True)]),
+        ("sand_qu_s2", "cliff"): (1086, 1114, 388, [(388, 560, False)]), ("sand_qu_x2", "cliff"): (1086, 1114, -172, [(0, 6, True), (80, 156, False)])}
+TOUCH = {*LIFT, *WELL}
+
+
+def deep(a, x0, top, end=None, rows=0, k=None):
+    """井壁上每一点该多亮。太阳斜着照进来一小截，断口是斜的；往下一层层暗，断口咬着砖缝，不是一刀齐。end = 底下通到有光的地方，最后一截慢慢亮回来"""
+    H, W = a.shape[:2]; Y, X = np.mgrid[0:H, 0:W]; Y = Y + rows - top; tooth = np.array([0, 3, 1, 4, 2, 5, 1, 3])[((X + x0) // 3 + Y // 15 * 3) % 8]
+    if k is None:
+        k = np.full((H, W), .27)
+        for d, v in ((150, .32), (116, .39), (88, .48), (66, .6), (48, .78)): k[Y + tooth + X * .7 < d + 8] = v
+        k[Y + tooth * .5 + X * .9 < 44] = 1
+        if end is not None:
+            for d, v in ((26, .36), (15, .46), (6, .58)): k[(end - (Y + top) + tooth < d + 4)] = np.maximum(k[(end - (Y + top) + tooth < d + 4)], v)
+    out = a.copy(); m = np.clip((1 - k) * 1.05, 0, .82)[..., None]; out[..., :3] = np.round(a[..., :3] * k[..., None] ** np.array([.8, 1, 1.15]) * (1 - m) + np.array([104, 50, 36]) * (.42 + a[..., :3].sum(2, keepdims=True) / 1250) * m).clip(0, 255); return out
+
+
 def lift(block, layer, im):
     a = np.array(im.convert("RGBA"))
     for x0, y0, x1, y1 in LIFT.get((block, layer), []): a[y0:y1, x0:x1] = 0
+    if (block, layer) in WELL:
+        x0, x1, top, runs = WELL[(block, layer)]; ends = {"sand_qu_s1": 576, "sand_qu_x1": 16, "sand_qu_s2": 566, "sand_qu_x2": 6}
+        for y0, y1, _ in runs: q = a[y0:y1, x0:x1]; a[y0:y1, x0:x1] = np.where(q[..., 3:] > 0, deep(q, x0, top, ends[block] if y0 < 80 or block[-2] == "s" else 156, y0), q)
     return Image.fromarray(a)
 
 
@@ -40,7 +61,7 @@ def lifted(block, layer, src=None):
 
 # ---------------------------------------------------------------- 一卷：零件 + 每一拍摆在哪
 class Reel:
-    def __init__(s, flag, **more): s.flag, s.more, s.cells, s.key, s.frames, s.seen, s.cue = flag, more, [], {}, [], {}, []
+    def __init__(s, flag, **more): s.flag, s.more, s.cells, s.key, s.frames, s.seen, s.cue, s.cues, s.side, s.spots = flag, more, [], {}, [], {}, [], {}, {}, []
 
     def cell(s, im):
         im = im if isinstance(im, Image.Image) else Image.fromarray(im)
@@ -56,11 +77,21 @@ class Reel:
         if k not in s.seen: s.seen[k] = len(s.frames); s.frames.append(f)
         return s.seen[k]
 
+    def aside(s, name, layer, start=None, **seqs):
+        """旁边自己动的一件（塌土边上那几根木头、对的那根跟前簌簌掉的土）：每段是一拍拍的 [(零件, x, y)]。start = 主卷打通时它还在的话，第几秒跟着倒"""
+        e = dict(layer=layer, frames=[], **({"start": start} if start is not None else {}))
+        for k, fs in seqs.items():
+            e[k] = []
+            for f in fs:
+                q = [v for c, x, y in f for v in (c, rnd(x), rnd(y))]
+                if q not in e["frames"]: e["frames"].append(q)
+                e[k].append(e["frames"].index(q))
+        s.side[name] = e
+
     def save(s, seqs):
         trim = [c.getbbox() or (0, 0, 1, 1) for c in s.cells]; s.cells = [c.crop(b) for c, b in zip(s.cells, trim)]      # 四边空的裁掉，摆的位置跟着挪
-        for f in s.frames:
-            for q in f.values():
-                for i in range(0, len(q), 3): q[i + 1] += trim[q[i]][0]; q[i + 2] += trim[q[i]][1]
+        for q in [q for f in s.frames for q in f.values()] + [q for e in s.side.values() for q in e["frames"]]:
+            for i in range(0, len(q), 3): q[i + 1] += trim[q[i]][0]; q[i + 2] += trim[q[i]][1]
         x = y = h = 0; at = [None] * len(s.cells); W = max(256, max(c.width for c in s.cells))
         for i in sorted(range(len(s.cells)), key=lambda i: (-s.cells[i].height, -s.cells[i].width)):
             c = s.cells[i]
@@ -75,7 +106,7 @@ class Reel:
         s.more["box"] = [min(e[0] for e in ends), min(e[1] for e in ends), max(e[2] for e in ends), max(e[3] for e in ends)]      # 走到离它多近开始读图
         for k in ("go", "no"): assert seqs[k]                          # 两头接得上：放完就是打通以后的样子
         zs = [z for z in ("upper", "lower", "main", "gou", "top") if any(z in f for f in s.frames)]
-        book = dict(pic=f"res://art/newlook/locks/{s.flag}.png", ms=MS, cells=at, cue=s.cue, **seqs, layers=zs, frames=[[f.get(z, []) for z in zs] for f in s.frames])
+        book = dict(pic=f"res://art/newlook/locks/{s.flag}.png", ms=MS, cells=at, cue=s.cue, **({"cues": s.cues} if s.cues else {}), **({"side": s.side} if s.side else {}), **seqs, layers=zs, frames=[[f.get(z, []) for z in zs] for f in s.frames])
         (BOOK / f"{s.flag}.json").write_text(json.dumps(book, ensure_ascii=False, separators=(",", ":")) + "\n")
         print(f"{s.flag}：零件 {len(s.cells)} 个（{W}×{y + h}），{len(s.frames)} 拍，放 {len(seqs['go']) * DT:.1f} 秒，json {(BOOK / f'{s.flag}.json').stat().st_size // 1024} KB")
 
@@ -223,8 +254,18 @@ def short_well():
             if hits > 2: break
         go.append(r.frame(look(3 - 3 * min((t - .2) / .3, 1) + (((len(go) // 2) % 2) if hits < 2 else 0), y, False, 5) + dust.at(t) + bits.at(t)))
     for k in span(.7): t += DT; go.append(r.frame(look(0 + (1 if k in (0, 1, 4, 5) else 0), Y, False, 5) + dust.at(t) + bits.at(t)))
-    go.append(r.frame([("lower", low, X, Y)] + look(0, Y, False, 5)[1:])); r.more = dict(look=[1540, -1200])
-    return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
+    go.append(r.frame([("lower", low, X, Y)] + look(0, Y, False, 5)[1:])); r.more = dict(look=[1540, -1200], wait="roar", early="early")
+    # 没赶上吼声就放：哗啦落到底，小耳朵一叫，底下的人一惊，梯子又弹回去绑着
+    dust.q.clear(); bits.q.clear(); early = [r.frame(look(3 + (1 if k % 2 else 0), Y - up - 1)) for k in span(.2)]; t = .2; y, v = Y - up, 0.0
+    while y < Y: t += DT; v += 620 * DT; y = min(y + v * DT, Y); early.append(r.frame(look(3 - 3 * min((t - .2) / .3, 1), y, False, 5)))
+    hit = len(early); dust.puff(t, X + 10, foot, 10, 14); bits.drop(t, X + 10, Y + 10, 8, foot, 9)
+    for k in span(.55): t += DT; early.append(r.frame(look(rnd(1.4 * math.exp(-5 * k * DT) * math.sin(k * 1.9)), Y - rnd(3 * math.exp(-7 * k * DT) * abs(math.sin(k * .6))), False, 5) + dust.at(t) + bits.at(t)))
+    back = len(early)
+    for k in span(.8):
+        t += DT; f = min(k * DT / .34, 1); over = 6 * math.exp(-7 * max(k * DT - .34, 0)) * math.sin(math.tau * 2.4 * max(k * DT - .34, 0)) if f >= 1 else 0
+        early.append(r.frame(look(3 * ease(f), Y - up * ease(f) - over, f >= 1, 5 if f < 1 else 0) + dust.at(t) + bits.at(t)))
+    early.append(shut[0]); r.cues["early"] = [[0, "small_click"], [hit, "tools_clink"], [hit + 1, "wood_knock"], [hit + 6, "nav_alert"], [back, "wire_scrape"], [back + 11, "wood_knock"]]
+    return r, dict(shut=shut, go=go, open=[go[-1]], no=no, early=early)
 
 
 # ---------------------------------------------------------------- 1 大台阶上的坯
@@ -238,7 +279,8 @@ def goods_stairs():
     for i, x in enumerate(range(656, 580, -15)): pile.append([(i * 2 + 1) % 4, x - 2, size[(i * 2 + 1) % 4][1] - 5])
     for i, x in enumerate(range(650, 580, -17)): pile.append([(i * 3) % 6, x, 0])
     # 滑下去以后在台阶脚码成一堆：[x, 离地多高]
-    slot = [(452, 0), (478, 0), (504, 0), (462, 20), (490, 21), (516, 0), (474, 41), (500, 20), (486, 42), (440, 0), (464, 0), (492, 1), (512, 20)]
+    # 缸婆在 491～545 数坯，别压着她：七垛堆在她左边（驼叔身后），四垛半道翻下台阶，落在她右边、树后头
+    slot = [(434, 0), (461, 0), (546, 0), (447, 20), (462, 21), (566, 0), (436, 1), (555, 20), (450, 41), (581, 0), (438, 40)]; off = {2: 566, 5: 580, 7: 572, 9: 590}
     board = Image.new("RGBA", (7, 34)); px = board.load()
     for y in range(34):
         for x, c in enumerate([(58, 32, 25), (92, 58, 40), (120, 80, 54), (104, 68, 46), (70, 42, 32)]): px[x + 1, y] = (*c, 255)
@@ -257,13 +299,29 @@ def goods_stairs():
     rail = r.cell(a)
     base = [(z, rail, 444, 188)]
     def stack(dx=lambda i: 0, skip=()): return [(z, cells[k], x + dx(i), stair(x) + 3 - h - size[k][1]) for i, (k, x, h) in enumerate(pile) if i not in skip]
-    chock = [(z, post[0], 579, 272 - 33), (z, wedges[0], 571, 272 - 7)]
-    shut = [r.frame(base + stack() + chock)]
+    # 楔子上拴着绳，绷在坯垛前头，一直拉到台阶顶上的木桩：人在上头也够得着最底下那块
+    yarn = [r.cell(np.array([[(*c, 255)] * 2, [(*d, 255)] * 2], np.uint8)) for c, d in (((222, 188, 130), (134, 98, 60)), ((186, 146, 94), (104, 72, 46)))]
+    peg = np.zeros((13, 5, 4), np.uint8); peg[:, 1:4] = [(128, 84, 58, 255), (96, 58, 42, 255), (62, 36, 28, 255)]; peg[0, 1:4] = (206, 160, 112, 255); peg[4:6] = [[(214, 180, 122, 255)] * 5, [(134, 98, 60, 255)] * 5]; peg = r.cell(peg); PX, PY = 700, 180
+    def rope(x, y, sag=2.0, wave_=0.0, t=0.0):
+        """从桩子到 (x, y)。按弯弯的线一小截一小截摆"""
+        n = max(int(math.hypot(PX - x, PY - 7 - y) / 2), 1); it = []
+        for i in range(n + 1):
+            f = i / n; it.append((z, yarn[i // 2 % 2], PX + (x - PX) * f, PY - 7 + (y - PY + 7) * f + sag * math.sin(math.pi * f) + wave_ * math.sin(math.tau * (f * 1.5 - t * 3)) * math.sin(math.pi * f)))
+        return it + [(z, peg, PX - 2, PY - 12)]
+    chock = [(z, post[0], 579, 272 - 33), (z, wedges[0], 571, 272 - 7)]; tied = rope(582, 267)
+    shut = [r.frame(base + stack() + chock + tied)]
     bits, dust = Bits(r, "upper", [(184, 124, 92), (142, 88, 66)], 1), Dust(r, "upper", SHADE, 1)
     no = []; bits.drop(.05, 600, 262, 7, 300, 12)
-    for k in span(1.0): t = k * DT; no.append(r.frame(base + stack(lambda i: rnd(2.2 * math.exp(-2.4 * t) * math.sin(math.tau * 1.6 * t + i * .25) * (1 if t > .03 else 0))) + chock + bits.at(t)))
+    for k in span(1.0): t = k * DT; no.append(r.frame(base + stack(lambda i: rnd(2.2 * math.exp(-2.4 * t) * math.sin(math.tau * 1.6 * t + i * .25) * (1 if t > .03 else 0))) + chock + tied + bits.at(t)))
+    # 从上头搬一块：最上头那垛提起来，底下的跟着往下一挪，楔子吱一声、绳子绷一下，那垛又滑回去补上。看得出是谁顶着
+    bits.q.clear(); lift_ = []; up = max((i for i in range(len(pile)) if pile[i][2] == 0), key=lambda i: pile[i][1]); bits.drop(.62, 578, 262, 6, 300, 6); bits.drop(1.32, 640, 196, 8, 236, 12)
+    for k in span(1.9):
+        t = k * DT; h = 26 * ease(t / .4) if t < 1.05 else 26 * max(1 - ((t - 1.05) / .24) ** 2, 0); push = 3.0 * ease((t - .4) / .2) * (1 - ease((t - 1.25) / .35)); jolt = math.sin(t * 60) * (.45 < t < .8)
+        it = [("main" if i == up and h > 0 else q[0], q[1], q[2] + (h * .35 if i == up else -push), q[3] - (h if i == up else 0) + (1 if i != up and .45 < t < .6 else 0)) for i, q in enumerate(stack())]
+        lift_.append(r.frame(base + it + [(z, post[0], 579 - (1 if push > 1.5 else 0), 239), (z, wedges[0], 571 - (1 if push > 1.5 else 0) + rnd(jolt * .6), 265)] + rope(582, 267, 2 - push * .8, 1.6 * (.45 < t < 1.0), t) + bits.at(t)))
+    r.cues["lift"] = [[3, "pat"], [14, "wood_knock"], [38, "pat"]]
     bits.q.clear()
-    # 按下去：楔子崩出去，整堆先斜一下，再一垛接一垛滑
+    # 拉绳：楔子崩出去，整堆先斜一下，再一垛接一垛滑
     order = sorted(range(len(pile)), key=lambda i: (pile[i][1], pile[i][2])); start = {i: .42 + n * .075 + rng.uniform(0, .03) for n, i in enumerate(order)}
     L = math.hypot(137, 128); state = {}
     for n, i in enumerate(order): state[i] = dict(x=float(pile[i][1]), h=float(pile[i][2]), v=20.0, slot=n, mode=0, a=0.0)
@@ -279,20 +337,21 @@ def goods_stairs():
                 q["v"] = min(q["v"] + 420 * DT, 330); q["x"] -= q["v"] * DT * .73; q["h"] = max(q["h"] - 60 * DT, 0)
                 hop = abs(math.sin(q["x"] / 5.0)) * 2
                 if int(t / DT) % 2 == 0: dust.puff(t, q["x"] + 14, stair(q["x"]) + 1, 1, 9, -30, 22, 1)
-                if q["x"] <= 452 + (q["slot"] % 3) * 9:
-                    q["mode"], q["t"], q["from"] = 1, t, (q["x"], stair(max(q["x"], 446)) - q["h"]); q["dur"] = .2 + .02 * (slot[q["slot"]][1] // 20)
+                if q["x"] <= off.get(q["slot"], 452 + (q["slot"] % 3) * 9):
+                    q["mode"], q["t"], q["from"] = 1, t, (q["x"], stair(max(q["x"], 446)) - q["h"]); q["dur"] = .2 + .02 * (slot[q["slot"]][1] // 20) if q["slot"] not in off else math.sqrt((ground - slot[q["slot"]][1] - q["from"][1]) / 300)
                 behind.append((z, cells[k], q["x"], stair(q["x"]) + 3 - q["h"] - size[k][1] - hop))
             if q["mode"] >= 1:
                 sx, sh = slot[q["slot"]]; f = min((t - q["t"]) / q["dur"], 1.0)
-                x = q["from"][0] + (sx - q["from"][0]) * f; y = q["from"][1] + (ground - sh - q["from"][1]) * f - 16 * math.sin(math.pi * f)
+                x = q["from"][0] + (sx - q["from"][0]) * f; y = q["from"][1] + (ground - sh - q["from"][1]) * (f if q["slot"] not in off else f * f) - (16 if q["slot"] not in off else 5) * math.sin(math.pi * f)
                 if f >= 1 and q["mode"] == 1: q["mode"] = 2; q["land"] = t; dust.puff(t, sx + 14, ground, 5, 15, 0, 30); bits.drop(t, sx + 14, ground - sh - 12, 4, ground, 13); r.cue.append([len(go), "wood_knock" if q["slot"] % 3 == 0 else "pat"])
                 squash = 1 if q["mode"] == 2 and t - q["land"] < .07 else 0
                 front.append((q["slot"], (z, cells[k], x, y - size[k][1] + squash)))
         it = base + behind
-        if t < .16: it += [(z, post[0], 579, 239), (z, wedges[0], 571 - 6 * t / .16, 265)]
-        else:                                                 # 楔子蹦下去，挡板往外倒，跟着滑到底
-            a = t - .16; x = 565 - 70 * a; y = min(262 - 95 * a + 330 * a * a, stair(max(x, 444)) - 7); y = min(y, ground - 7)
-            if x > 430: it.append((z, wedges[int(a * 14) % 12 if x > 440 else 0], x, y))
+        if t < .16: it += [(z, post[0], 579, 239), (z, wedges[0], 571 + 5 * t / .16, 265)] + rope(582 + 5 * t / .16, 266, 0)
+        else:                                                 # 楔子拽出来，挡板往外倒，跟着滑到底
+            a = t - .16
+            f = ease(a / .5); x, y = 571 + (PX + 1 - 571) * f, 262 + (PY + 16 - 262) * f - 26 * math.sin(math.pi * f) + (3 * math.exp(-4 * (a - .5)) * math.sin((a - .5) * 14) if a > .5 else 0)      # 跟着绳子飞上来，挂在桩子上晃两下
+            it += rope(x + 6, y + 1, 9 * math.sin(math.pi * f), 2 * (1 - f), t)[:-1] + [(z, wedges[int(a * 14) % 12 if a < .5 else 9], x, y), (z, peg, PX - 2, PY - 12)]
             p = min(int(a / .5 * 7), 7); xx = 579 - 6 * p - max(a - .5, 0) * 230; xx = max(xx, 446); im = r.cells[post[p]]
             flat = xx <= 456; im = r.cells[post[8]] if flat else im; it.append((z, post[8] if flat else post[p], xx - im.width / 2 + 3, ground - im.height if flat else min(stair(xx) + 2 - (im.height / 2 - 4 if p == 7 else 0), ground - 2) - im.height * (1 if p < 7 else .5) + (4 if p == 7 else 0)))
         for t0, x, vx, vy, c, w in chips:
@@ -306,8 +365,9 @@ def goods_stairs():
         if t > 3.0 and not dust.at(t): break
     go = [r.frame(it + dust.at(t) + bits.at(t)) for it, t in go]
     still = r.frame(go_last := [q for q in _last_items(r, go[-1])]); go.append(still)
-    r.cue[:0] = [[0, "small_click"], [5, "wood_knock"]]; r.more = dict(look=[560, 330])
-    return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
+    r.cue[:0] = [[0, "small_click"], [5, "wood_knock"]]; r.more = dict(look=[560, 330], dx=18)
+    r.spots = [dict(kind="搬一块坯", dx=-14, **{"try": "lift"}, look=[590, 270])]
+    return r, dict(shut=shut, go=go, open=[go[-1]], no=no, lift=lift_)
 
 
 def _last_items(r, k):
@@ -337,27 +397,43 @@ def old_tunnel():
             if y < top(x) + 3 or x > 3300: continue
             deep = y - top(x); big = 8 if deep > 26 else 6 if deep > 14 else rng.choice((3, 4, 5, 5))
             q = [l for l in lumps if l[0] == big]; clods.append([x, y, *q[rng.randrange(4)], deep])
+    clods = [(*c, "lower") for c in clods]
+    for row in range(8):                               # 从台阶前头鼓出来的一小片，压在木头头上，看得出是它顶着
+        y = 627 - row * 4.6; edge = 3287 + (y - 597) * .75 - 4
+        for col in range(9):
+            x = edge - col * 4.2 + rng.uniform(-1, 1)
+            if x > 3272 + row * 1.6: big = rng.choice((3, 4, 5)); q = [l for l in lumps if l[0] == big]; clods.append((x, y + rng.uniform(-1, 1), *q[rng.randrange(4)], 2, "main"))
     clods.sort(key=lambda c: -c[4])                    # 深处的先画，面上的小块压在外头
     pit = pic(SRC / "sand_tukeng/cliff.png"); a = np.array(pit)[265 + 90:330 + 78, 130:148]; col = a[..., :3].astype(int).sum(2).mean(0); dark = int(np.argmin(col)); s = max(min(dark - 3, 11), 0)
-    log = Image.fromarray(a[:46, s:s + 7]); logs_im = [log.crop((0, 0, 7, n)) for n in (40, 34, 44)]
+    log = Image.fromarray(a[:46, s:s + 7]); logs_im = [log.crop((0, 0, 7, n)) for n in (40, 34, 38)]
     spin = {(i, d): r.cell(turn(im, d)) for i, im in enumerate(logs_im) for d in range(-90, 91, 6)}
     def stick(i, x, y, d):                              # x y = 木头正中
         im = r.cells[spin[(i, max(min(int(round(d / 6.0)) * 6, 90), -90))]]; return ("top", spin[(i, max(min(int(round(d / 6.0)) * 6, 90), -90))], x - im.width / 2, y - im.height / 2)
-    prop0 = [(0, 3277, 604, 36), (1, 3291, 610, 6), (2, 3288, 605, 21)]
-    z = "lower"; draw = lambda c, x, y: (z, c[3], x - c[2], y - c[2] * .8)
+    # 三根断木头，只有最里头那根头上压着土；另外两根是靠在后壁上的，抽出来什么也不塌。每根隔二十格，站到哪根跟前抽哪根
+    prop0 = [(0, 3299, 613, 36)]
+    def rest(i, x, d, t):                                 # 不吃劲的一根：往外一拽，头顺着墙溜下来，平躺在地上，颠一下
+        f = min(t / .42, 1); a = d + (90 - d) * f * f; L = r.cells[spin[(i, 0)]].height; hop = 3 * abs(math.sin((t - .42) * 16)) * math.exp(-9 * (t - .42)) if t > .42 else 0
+        return stick(i, x + 5 * ease(f), 630 - max(L / 2 * math.cos(math.radians(a)), 2.5) - (2 if i == 2 else 0) - hop, a)[1:]
+    for name, i, x, d in (("log_b", 1, 3323, 28), ("log_c", 2, 3347, 10)):
+        r.aside(name, "top", .95, **{"in": [[rest(i, x, d, 0)]], "out": [[rest(i, x, d, k * DT)] for k in span(.75)], "gone": [[rest(i, x, d, 9)]]}); r.side[name]["cue"] = [[0, "small_click"], [12, "wood_knock"]]
+    z = "lower"; draw = lambda c, x, y: (c[5], c[3], x - c[2], y - c[2] * .8)
     shut = [r.frame([draw(c, c[0], c[1]) for c in clods] + [stick(*q) for q in prop0])]
     bits, dust = Bits(r, "top", SOIL + [(178, 116, 90)], 3), Dust(r, "top", SHADE, 3)
     for q in ((3216, 612), (3230, 596), (3246, 572)): bits.drop(.05, *q, 6, 630, 5, -12)
     no = [r.frame([draw(c, c[0] - (1 if .05 < t < .12 and c[4] < 8 else 0), c[1]) for c in clods] + [stick(*q) for q in prop0] + bits.at(t)) for k in span(.9) for t in [k * DT]]
+    # 走到对的那根跟前，还没碰，土先簌簌往下掉一点
+    bits.q.clear(); q = random.Random(9)
+    for k in range(14): bits.drop(k * .16, q.uniform(3276, 3296), q.uniform(592, 606), 2, 629, 4, 4)
+    drip = [[b[1:] for tt in (k * DT, k * DT + 2.2) for b in bits.at(tt)] for k in span(2.2)]; r.aside("drip", "top", near=drip)
     bits.q.clear()
-    # 抽掉中间那根：木头拽出来 0.45 秒；土先簌簌掉 0.55 秒；再从底下开始整个往坑里滑
+    # 抽掉吃着土的那根：木头拽出来 0.45 秒；土先簌簌掉 0.55 秒；再从底下开始整个往坑里滑
     for k in range(7): bits.drop(.35 + k * .1, rng.uniform(3262, 3296), rng.uniform(588, 616), 5 + k, 629, 5, 14)
     S = []
     for c in clods:
         d = .95 + (3300 - c[0]) / 210 + max(c[4], 0) * .001 + rng.uniform(0, .1) + (630 - c[1]) / 700
         S.append(dict(c=c, x=c[0], y=c[1], vx=0.0, vy=0.0, t=d, stay=None, on=False, rest=False))
-    left = sorted([s for s in S if s["x"] < 3236 and s["c"][2] <= 5 or s["x"] < 3222], key=lambda s: s["x"])[:22]
-    right = sorted([s for s in S if s["c"][2] in (3, 4, 5, 6) and not any(s is q for q in left)], key=lambda s: -s["x"])[:16]
+    left = sorted([s for s in S if s["c"][5] == "lower" and s["x"] < 3236 and s["c"][2] <= 5 or s["x"] < 3222], key=lambda s: s["x"])[:22]
+    right = sorted([s for s in S if s["c"][5] == "lower" and s["c"][2] in (3, 4, 5, 6) and not any(s is q for q in left)], key=lambda s: -s["x"])[:16]
     for x0, k, pile in ((3206, 1, left), (3266, 1, right)):      # 洞口两边各留一小堆：底下一排宽，往上收
         q, row = sorted(pile, key=lambda s: -s["c"][2]), 0
         while q:
@@ -386,12 +462,12 @@ def old_tunnel():
                     if s["stay"] is None and rng.random() < .05: dust.puff(t, s["x"], f + 2, 1, 5, s["vx"] * .4, 24, 1)
             it.append(draw(c, s["x"], s["y"]))
         pull = ease(t / .4); fall = max(t - .4, 0)
-        lx = 3291 + 17 * pull; ld = min(6 + 24 * pull + 460 * fall * fall, 90); ly = float(FLOOR(lx)) - 17 * math.cos(math.radians(ld)) - 3.5 * math.sin(math.radians(ld)) - 1
-        other = ease((t - 1.3) / .5); slide = 10 * other
-        sticks = [stick(0, 3277 - 43 * ease((t - 1.35) / .55), 604 + 8 * other, 36 - 30 * other), stick(2, 3288 - 46 * ease((t - 1.45) / .6), 605 + 4 * other, 21 - 33 * other), stick(1, lx - 0, ly, ld)]
+        lx = 3299 + 15 * pull; ld = min(36 + 10 * pull + 460 * fall * fall, 90); ly = float(FLOOR(lx)) - 20 * math.cos(math.radians(ld)) * (1 - .15 * pull) - 3.5 * math.sin(math.radians(ld)) + 1
+        sticks = [stick(0, lx, ly, ld)]
         go.append(r.frame(it + sticks + dust.at(t) + bits.at(t))); t += DT
         if t > 3.2 and all(s["rest"] or s["x"] > 3560 for s in S) and not dust.at(t): break
-    r.cue += [[0, "tools_clink"], [12, "wood_knock"], [30, "pat"], [36, "pat"], [44, "pat"]]; r.more = dict(look=[3350, 650])
+    r.cue += [[0, "tools_clink"], [12, "wood_knock"], [30, "pat"], [36, "pat"], [44, "pat"]]; r.more = dict(look=[3350, 650], dx=10, near="drip")
+    r.spots = [dict(kind="抽掉断木头", dx=30, take="log_b"), dict(kind="抽掉断木头", dx=50, take="log_c")]
     # 停下来以后：留在洞口两边的小堆、坑底散开的几块
     keep = [draw(s["c"], s["x"], s["y"]) for s in S if s["stay"] or s["rest"] and s["x"] >= 3440]
     go.append(r.frame(keep + sticks)); return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
@@ -412,9 +488,20 @@ def well_lid():
     # 井身里那道光：盖着的时候暗下去，板缝里漏一线
     cliff = np.array(pic(SRC.parent / "暗渠/sand_qu_s2/cliff.png")); CX, CY = 1840, -1960; x0, x1, y0, y1 = 2928, 2953, -1572, -1396; cliff = np.vstack([cliff[:560], np.array(pic(SRC.parent / "暗渠/sand_qu_x2/cliff.png"))[:40]])      # 井身的底在下面那块里
     shaft = cliff[y0 - CY:y1 - CY, x0 - CX:x1 - CX].copy(); lit = shaft[..., :3].astype(float).sum(2) > 430
-    dim = shaft.copy(); dim[..., :3] = (shaft[..., :3] * np.array([.56, .46, .42])).astype(np.uint8); Y, Z = np.mgrid[0:shaft.shape[0], 0:shaft.shape[1]]
-    slit = lit & ((Z == 5) | (Z == 18)); dim[slit, :3] = (shaft[slit, :3] * (1.0 - .12 * (Y[slit] / shaft.shape[0]))[:, None]).astype(np.uint8)
+    dim = deep(shaft, x0 - CX, 0, k=np.full(shaft.shape[:2], .22)); Y, Z = np.mgrid[0:shaft.shape[0], 0:shaft.shape[1]]
+    for d, v in ((176, .5), (120, .6), (70, .74), (28, .95)): slit = lit & ((Z == 5) | (Z == 18)) & (Y < d); dim[slit, :3] = (shaft[slit, :3] * v).astype(np.uint8)      # 板缝漏下来两线光，越往下越细
     strips = [(x0 + k, r.cell(Image.fromarray(dim[:, k:k + 2]))) for k in range(0, dim.shape[1], 2)]
+    # 盖着的时候，底下两摊亮和中间那截井也灭掉。光画死在 x2 的 cliff 里：照同一行两边背阴的地方压暗，三步暗到底（真的光柱归 sun.gd 的开关「深井」）
+    from scipy.ndimage import uniform_filter
+    low = np.array(lift("sand_qu_x2", "cliff", pic(SRC.parent / "暗渠/sand_qu_x2/cliff.png")))[4:280, 1020:1180]; L = low[..., :3].astype(float).sum(2); solid_ = low[..., 3] > 0; far = np.abs(np.arange(160) - 80); own = np.array([np.median(v[(far > 62) & m]) if ((far > 62) & m).sum() > 8 else 0 for v, m in zip(L, solid_)])
+    own = uniform_filter(np.where(own > 0, own, 90), 9); soft = np.maximum(uniform_filter(np.where(solid_, L, own[:, None]), (5, 9)), 1); well_ = (far[None, :] < 15) & (np.arange(276)[:, None] >= 76) & (np.arange(276)[:, None] < 153); f_ = np.where(well_, .5, np.clip(own[:, None] * 1.04 / soft, .3, 1)) * np.ones(L.shape)
+    pool = []
+    for g in (1, .66, .33):
+        q = low.copy(); f = 1 - (1 - f_) * g; q[..., :3] = np.round(low[..., :3] * f[..., None] ** np.array([1, 1.08, 1.1])); q[(f > .97) | ~solid_] = 0; pool.append(r.cell(q))
+    glow_ = [r.cell(np.full((74, 1, 4), (255, 214, 150, v), np.uint8)) for v in (84, 130)]
+    def under(k, slip=0):
+        """底下那两摊：k = 盖着几成"""
+        n = {0: None, 1: 2, 2: 1, 3: 0}[rnd(k * 3)]; return ([("upper", pool[n], 2860, -1396)] if n is not None else []) + ([("upper", glow_[1 if slip else 0], x, -1396) for x in (2933 + slip, 2946 + slip)] if k > .9 else [])
     ground = lambda x: float(np.interp(x, [2836, 2904, 2980, 3040], [-1545.9, -1575.5, -1575.5, -1547.5]))
     raw = lambda c: r.cells[c]
     def unit(cup, spin, deg):                           # 盖子、轮子、桌子、茶壶拼成一件，绕右轮着地的那一点歪
@@ -423,10 +510,15 @@ def well_lid():
         return r.cell(im.rotate(deg, Image.NEAREST, center=(x + 32, y)) if deg else im)
     def look(dx, hop=0, cup=0, spin=0, gap=0):
         x = X + dx; edge = x + 43; yl, yr = ground(x + 7), ground(x + 32); deg = int(round(math.degrees(math.atan2(yl - yr, 25)) / 2.0)) * 2
-        it = [("upper", c, sx, y0) for sx, c in strips if sx + 1 < edge and sx + 2 > x and not (gap and 3 < (sx - x0) < 21)]
+        it = [("upper", c, sx, y0) for sx, c in strips if sx + 1 < edge and sx + 2 > x and not (gap and 3 < (sx - x0) < 21)] + under(1 - ease(-dx / 30), 1 if hop or gap or cup else 0)
         return it + [("main", unit(cup, int(spin), deg), x - 14, yr - 50 - hop - gap)]
     dust, bits = Dust(r, "main", SAND, 6), Bits(r, "main", [(178, 116, 90), (120, 74, 58)], 6)
-    shut = [r.frame(look(0))]
+    # 盖着的时候不是死的：上头有人把茶桌挪一挪，板缝里的光跟着晃，土粒一路掉到井底。九秒一回，站在底下听得见
+    q = random.Random(66); shut = []
+    for k in range(3): bits.drop(1.2 + k * .22, 2940, -1568, 5, -1324, 8)
+    for k in range(4): bits.drop(3.4 + k * 1.5, q.uniform(2932, 2948), -1568, 1, -1324, 1)
+    for k in span(9.0): t = k * DT; a_ = t - 1.1; push = rnd(1.5 * math.sin(math.tau * a_ / .7)) if 0 < a_ < .7 else 0; shut.append(r.frame(look(push, 0, rnd(math.sin(a_ * 22)) if 0 < a_ < 1 else 0) + bits.at(t)))
+    r.cues["shut"] = [[33, "chair_drag"], [48, "cup_clink"], [64, "crumbs"]]; bits.q.clear()
     no = []; bits.drop(.1, 2940, -1568, 9, -1450, 9)
     for k in span(1.0): t = k * DT; no.append(r.frame(look(0, 0, rnd(4 * math.exp(-3 * t) * math.sin(math.tau * 1.7 * t)), 0, 2 if .08 < t < .3 else 0) + bits.at(t)))
     go, t = [], 0.0; W = 2.0
@@ -435,7 +527,7 @@ def well_lid():
         if .15 < t < W and int(t / DT) % 3 == 0: dust.puff(t, X + dx + 8, ground(X + dx + 8), 1, 4, 16, 14, 2); dust.puff(t, X + dx + 33, ground(X + dx + 33), 1, 4, 16, 14, 2)
         go.append(r.frame(look(dx, 1 if t < W and int(t * 9) % 4 == 0 else 0, 1 if wob > .5 else -1 if wob < -.5 else 0, -dx / 3.5) + dust.at(t))); t += DT
     go.append(r.frame(look(-36, 0, 0, 10))); r.cue += [[0, "chair_drag"], [18, "wire_scrape"], [58, "tools_clink"]]
-    r.more = dict(look_no=[2940, -1500]); return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
+    r.more = dict(look_no=[2940, -1500], light="深井"); return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
 
 
 # ---------------------------------------------------------------- 10 桥面上的活板
@@ -448,9 +540,22 @@ def hatch():
     pole = Image.new("RGBA", (40, 40)); px = pole.load()
     for k in range(20): [px.__setitem__((8 + k // 2 + j, 34 - k), (*c, 255)) for j, c in enumerate([(130, 88, 60), (76, 46, 36)])]
     pole = r.cell(pole.crop(pole.getbbox())); HX, HY = X - 14, Y - 1
-    look = lambda d, dy=0: [("main", lids[max(min(int(round(d / 4.0)) * 4, 120), 0)], HX - 40, HY - 40 - dy)]
+    # 板缝漏光：盖着是三线，开了是一片。半透明的暖黄，一截比一截淡，不挡后头的梯子和墙
+    def beam(w0, w1, rows, alpha):
+        h = sum(rows); im = np.zeros((h, w1, 4), np.uint8); y = 0
+        for n, v in zip(rows, alpha):
+            for j in range(y, y + n): w = w0 + (w1 - w0) * j / h; x = (w1 - w) / 2; im[j, int(x):int(x + w + .5)] = (255, 212, 148, v)
+            y += n
+        return r.cell(im)
+    crack = [beam(1, 1, (12, 14, 20), (150, 92, 44)), beam(2, 2, (9, 12, 14), (120, 70, 34)), beam(1, 1, (16, 16, 26), (140, 80, 36))]; wide_ = [beam(8, 14, (14, 16, 20), (96, 58, 28)), beam(20, 32, (18, 22, 28), (96, 58, 28))]; TOP = Y + 6
+    slits = lambda dark=(): [("main", c, HX + x, TOP) for i, (c, x) in enumerate(zip(crack, (2, 13, 26))) if i not in dark]
+    look = lambda d, dy=0: (slits() if d < 6 else [("main", wide_[0], HX + 12, TOP)] if d < 40 else [("main", wide_[1], HX - 2, TOP)]) + [("main", lids[max(min(int(round(d / 4.0)) * 4, 120), 0)], HX - 40, HY - 40 - dy)]
     dust, bits = Dust(r, "main", SAND, 10), Bits(r, "main", [(178, 124, 90), (112, 70, 54)], 10)
-    shut = [r.frame(look(0))]; no = []
+    # 盖着的时候上头有人走来走去：脚踩过去，板缝一条一条暗一下，落点灰。底下抬头看得出那是块板，板上是街
+    shut, steps = [], [(1.0, 1), (1.42, 1), (1.84, 1), (4.6, -1), (5.0, -1), (5.4, -1)]
+    for n, (q, way) in enumerate(steps): bits.drop(q + .05, HX + (4 + 10 * (n % 3) if way > 0 else 24 - 10 * (n % 3)), Y + 6, 3, Y + 120, 4)
+    for k in span(7.0): t = k * DT; dark = {(n % 3) if way > 0 else 2 - n % 3 for n, (q, way) in enumerate(steps) if q <= t < q + .3}; shut.append(r.frame(slits(dark) + look(0, 0)[-1:] + bits.at(t)))
+    r.cues["shut"] = [[int(q / DT), "pat"] for q, _ in steps]; bits.q.clear(); no = []
     for q in (.06, .34): bits.drop(q, X, Y + 5, 9, Y + 170, 9); dust.puff(q, X, Y - 1, 3, 13, 0, 10, 3)
     for k in span(1.0): t = k * DT; no.append(r.frame(look(0, 2 if .06 < t < .12 or .34 < t < .4 else 1 if .12 <= t < .16 or .4 <= t < .44 else 0) + dust.at(t) + bits.at(t)))
     dust.q.clear(); bits.q.clear(); go, t, d, v = [], 0.0, 0.0, 0.0
@@ -559,7 +664,7 @@ def top_bridge():
 DO = dict(goods_stairs=goods_stairs, rope_ladder=rope_ladder, old_tunnel=old_tunnel, short_well=short_well, well_lid=well_lid, hatch=hatch, goods_lift=goods_lift, gully_ladder=gully_ladder, top_bridge=top_bridge)
 # flag: 第几处, 按键写什么, 站在哪按, 堵着的那头在哪, 堵住的路两头
 ROAD = dict(
-    goods_stairs=(1, "抽掉楔子", "sand_huaishu/大台阶顶", "sand_huaishu/大台阶中段", ("sand_huaishu/大台阶中段", "sand_huaishu/大台阶顶")),
+    goods_stairs=(1, "拉绳子", "sand_huaishu/大台阶顶", "sand_huaishu/大台阶中段", ("sand_huaishu/大台阶中段", "sand_huaishu/大台阶顶")),
     rope_ladder=(2, "推下去", "sand_zhenxi/绳梯顶", "sand_zhenxi/绳梯脚", ("sand_zhenxi/绳梯顶", "sand_zhenxi/绳梯脚")),
     old_tunnel=(3, "抽掉断木头", "sand_tukeng/坑里洞口", "sand_tukeng/土堆西", ("sand_tukeng/土堆西", "sand_tukeng/坑里洞口")),
     short_well=(5, "放下来", "sand_qu_x1/灯洞", "sand_qu_x1/短井脚", ("sand_qu_x1/灯洞", "sand_qu_x1/短井脚")),
@@ -572,13 +677,16 @@ ROAD = dict(
 
 def main(only):
     more, p = {}, ROOT / "data/maps/sand_locks.json"
-    if p.exists(): more = {a["flag"]: {k: v for k, v in a.items() if k.startswith("look") or k in ("hang", "box")} for a in json.loads(p.read_text())["actions"]}
+    if p.exists(): more = {a["flag"]: {k: v for k, v in a.items() if k.startswith("look") or k in ("hang", "box", "dx", "wait", "early", "near", "light")} for a in json.loads(p.read_text())["actions"] if "of" not in a}
+    spots = {}
+    if p.exists():
+        for a in json.loads(p.read_text())["actions"]: "of" in a and spots.setdefault(a["of"], []).append({k: a[k] for k in ("kind", "dx", "try", "take", "look") if k in a})
     for flag, do in DO.items():
         if only and flag not in only: continue
-        reel, seqs = do(); reel.save(seqs); more[flag] = reel.more
+        reel, seqs = do(); reel.save(seqs); more[flag] = reel.more; spots[flag] = reel.spots
     book = dict(_comment="tools/locks_make.py 出的，别手改。堵着的路，只有新画面读（sand_new.json 的 locks）：locks = 哪条路堵着；actions = 站在哪按、动作在 data/locks/ 哪一份（写法看 scripts/opens.gd）；roads = 多出来的路口。编号和道理看 云/docs/砂岩星球/玩法_打通和时机.md 第三节",
                 locks=[dict(no=no, a=cut[0], b=cut[1], requires=f) for f, (no, _, _, _, cut) in ROAD.items()],
-                actions=[dict(at=at, flag=f, kind=word, other=other, reel=f"res://data/locks/{f}.json", **more.get(f, {})) for f, (_, word, at, other, _) in ROAD.items()],
+                actions=[dict(at=at, flag=f, kind=word, other=other, reel=f"res://data/locks/{f}.json", **more.get(f, {})) for f, (_, word, at, other, _) in ROAD.items()] + [dict(at=ROAD[f][2], flag=f, of=f, **q) for f, qs in spots.items() for q in qs],
                 roads=[dict(no=7, a="sand_tukeng/洞口台东", b="sand_qu_x3/岔渠口", requires="wet_wall")])
     s = json.dumps({k: v for k, v in book.items() if not isinstance(v, list)}, ensure_ascii=False, indent=1)[:-2]
     for k in ("locks", "actions", "roads"): s += f',\n "{k}": [\n  ' + ",\n  ".join(json.dumps(q, ensure_ascii=False) for q in book[k]) + "\n ]"

@@ -71,3 +71,37 @@ if which == '鼠':
     for a, n, dx in (('wait', 18, 0), ('run', 8, 4), ('blown', 6, -5.4), ('shiver', 12, 0), ('wait', 6, 0), ('run', 24, 5), ('sit', 24, 0)):
         for i in range(n): x += dx; F.append(at([(C[a][i % len(C[a])], round(x), 1)]).crop((130, 130, 370, 220)))
     film(F, D2 / '动图_老鼠.gif')
+if which == '鼾':
+    C, K = tou.out('han'); L = lambda i: C[i][1]; who = 'sand_potseller'; jr = tou.jar()[0]
+    r = next(x for x in J(游 / 'data/world.json')['planets']['sand']['residents'] if x['who'] == who); cam = [6670+int(r['at'])-250, 110]; draw, X, Y = stage(cam, who, (6670+int(r['at'])+84, 312)); old = cellof(游 / 'art/patrol', who, 0); bx = X-cam[0]; by = Y-cam[1]; box = (bx-72, by-78, bx+112, by+17)
+    def tie(q):                                                                                         # 照 pickings.gd 的 string：线从手指 (13,-17) 垂到罐口 (21,-17)
+        q = q.convert('RGBA'); q.alpha_composite(I.fromarray(jr), (bx+21-10, by-17)); a, z = np.array([13, -17.]), np.array([21, -17.])
+        for i in range(13): k = i/12; u = a+(z-a)*k+[0, 3*np.sin(k*np.pi)]; q.putpixel((bx+round(u[0]), by+round(u[1])), (226, 200, 160, 255))
+        for i in range(-4, 5): q.putpixel((bx+21+i, by-17), (204, 172, 130, 255))
+        return q.convert('RGB')
+    d = lambda i: draw([(L(i), 1, 0)]); P = [('现在的', draw([(old, 1, 0)])), ('换上新的，打盹', d(0)), ('头往下沉', d(2)), ('startle 猛一沉', d(5)), ('startle 惊醒', d(6)), ('startle 回头看', d(7)), ('startle 看前面', d(8)), ('数第一只', d(9)), ('数第二只', d(10)), ('数到第三只，眼皮沉了', d(11)), ('又睡着了', d(12)), ('偷过以后，线拴在手指上', tie(d(1)))]
+    ctr = lambda q: q.crop(box); board([(t, ctr(q)) for t, q in P], D / '鼾叔_街上_4倍.png'); w = I.new('RGB', (480*4, 270), (34, 22, 24)); [w.paste(q, (480*i, 0)) for i, q in enumerate((P[0][1], P[1][1], P[4][1], P[11][1]))]; w.save(D / '鼾叔_四屏_原大.png'); w.convert('L').resize((960, 135), 1).save(D / '鼾叔_四屏_去色缩小.png')
+    F = []
+    for n, (i, f, a) in enumerate(seq(K, [('idle', 3, 1), ('startle', 2, 1), ('idle', 3, 1), ('startle', 2, 1)])): q = d(i); F.append(ctr(tie(q) if n >= 50 else q))
+    film(F, D / '动图_鼾叔.gif'); tou.look('han', str(D / '鼾叔_每一格_5倍.png'))
+if which == '淘':
+    C, K = tou.out('tao'); L = lambda i: C[i][1]; who = 'sand_dredger'; cam = [2850, -1330]; draw, X, Y = stage(cam, who, (2960, -1141)); old = cellof(游 / 'art/patrol', who, 0); bx = X-cam[0]; by = Y-cam[1]; box = (bx-92, by-78, bx+92, by+17); ctr = lambda q: q.crop(box); d = lambda i: draw([(L(i), -1, 0)])
+    P = [('现在的', draw([(old, -1, 0)])), ('换上新的，拄着歇', d(0)), ('dredge 下铲', d(4)), ('dredge 舀上来', d(6)), ('dredge 抡起来', d(7)), ('dredge 往身后甩', d(8)), ('dredge 掉了一坨在头上', d(10)), ('dredge 愣着', d(11)), ('dredge 抹脸', d(13)), ('listen 停下来听', d(21)), ('listen 掏出一团布', d(22)), ('look 抬头', d(24))]
+    board([(t, ctr(q)) for t, q in P], D / '淘叔_渠边_4倍.png'); w = I.new('RGB', (480*4, 270), (34, 22, 24)); [w.paste(q, (480*i, 0)) for i, q in enumerate((P[0][1], P[1][1], P[5][1], P[11][1]))]; w.save(D / '淘叔_四屏_原大.png'); w.convert('L').resize((960, 135), 1).save(D / '淘叔_四屏_去色缩小.png')
+    film([ctr(d(i)) for i, f, a in seq(K, [('dredge', 2.1, -1), ('idle', 7.6, -1)])], D / '动图_淘叔.gif'); tou.look('tao', str(D / '淘叔_每一格_5倍.png'))
+    tou.PLUGS = False; q = tou.cells('tao'); c = K['cols']; w = I.new('RGBA', (c*80, -(-len(q)//c)*68)); [w.paste(I.fromarray(a[1]), (i % c*80, i//c*68)) for i, a in enumerate(q)]; w.save(D / 'sand_dredger/sand_dredger_没塞布.png'); tou.PLUGS = True
+if which == '嫂':                                                                                      # 她还没有位置：先站到凉沟第一层菜台的图上，旁边放脆哥比一比
+    C, K = tou.out('sao'); q = tou.cells('cui'); L = lambda i: C[i][1]; who = 'sand_greens'; cam = [8700, 130]; draw, X, Y = stage(cam, who, (8924-74, 300)); bx = X-cam[0]; by = Y-cam[1]; box = (bx-122, by-78, bx+62, by+17); ctr = lambda z: z.crop(box)
+    d = lambda i, dx=-36: draw([(q[0][1], -1, 0), (L(i), -1, dx)]); P = [('和脆哥站一起', d(0)), ('慢吞吞眨眼', d(2)), ('往边上瞟', d(3)), ('把筐往上推', d(4)), ('走 1', d(6)), ('走 3', d(8)), ('走 5', d(10)), ('走 7', d(12))]
+    board([(t, ctr(z)) for t, z in P], D / '菜嫂_街上_4倍.png'); w = I.new('RGB', (960, 270)); w.paste(P[0][1], (0, 0)); w.paste(P[0][1].convert('L').convert('RGB'), (480, 0)); w.save(D / '菜嫂_原大和去色.png')
+    F = [ctr(draw([(q[0][1], -1, 0), (L(i), -1, -10-round(1.6*n))])) for n, (i, f, a) in enumerate(seq(K, [('walk', 2.4, -1)]))]; F += [ctr(draw([(q[0][1], -1, 0), (L(i), -1, -48)])) for i, f, a in seq(K, [('idle', 4.8, -1)])]; film(F, D / '动图_菜嫂.gif'); tou.look('sao', str(D / '菜嫂_每一格_5倍.png'))
+if which == '漂':
+    C, K = tou.out('piao'); L = lambda i: C[i][1]; who = 'sand_piaojie'; cam = [-120, -10]; draw, X, Y = stage(cam, who, (190, 180), 'noon'); old = cellof(游 / 'art/patrol', who, 0); bx = X-cam[0]; by = Y-cam[1]; box = (bx-92, by-100, bx+112, by+17); ctr = lambda q: q.crop(box); d = lambda i: draw([(L(i), -1, 0)])
+    P = [('现在的', draw([(old, -1, 0)])), ('叼着绳子歇口气', d(0)), ('haul 叼住', d(2)), ('haul 往下拽', d(4)), ('haul 拽到底，脚踩住', d(6)), ('haul 松嘴', d(7)), ('haul 伸上去叼', d(9)), ('扭头往下看', d(10)), ('念叨', d(11))]
+    board([(t, ctr(q)) for t, q in P], D / '漂姐_木架上_4倍.png'); w = I.new('RGB', (480*4, 270), (34, 22, 24)); [w.paste(q, (480*i, 0)) for i, q in enumerate((P[0][1], P[1][1], P[4][1], P[7][1]))]; w.save(D / '漂姐_四屏_原大.png'); w.convert('L').resize((960, 135), 1).save(D / '漂姐_四屏_去色缩小.png')
+    film([ctr(d(i)) for i, f, a in seq(K, [('haul', 2.4, -1), ('idle', 3.6, -1)])], D / '动图_漂姐.gif'); tou.look('piao', str(D / '漂姐_每一格_5倍.png'))
+if which == '糖':
+    C, K = tou.out('tang'); L = lambda i: C[i][1]; who = 'sand_candy'; cam = [6800-250, 110]; draw, X, Y = stage(cam, who, (6884, 314)); old = cellof(游 / 'art/patrol', who, 0); bx = X-cam[0]; by = Y-cam[1]; box = (bx-72, by-78, bx+112, by+17); ctr = lambda q: q.crop(box); d = lambda i: draw([(L(i), 1, 0)])
+    P = [('现在的', draw([(old, 1, 0)])), ('拉糖', d(0)), ('拉开', d(1)), ('扭头看另一头', d(2)), ('shout 吸气', d(3)), ('shout 鼓足了', d(4)), ('shout 喊', d(5)), ('shout 喊 2', d(6)), ('舔眼睛', d(9))]
+    board([(t, ctr(q)) for t, q in P], D / '糖嫂_街上_4倍.png'); w = I.new('RGB', (480*4, 270), (34, 22, 24)); [w.paste(q, (480*i, 0)) for i, q in enumerate((P[0][1], P[1][1], P[6][1], P[8][1]))]; w.save(D / '糖嫂_四屏_原大.png'); w.convert('L').resize((960, 135), 1).save(D / '糖嫂_四屏_去色缩小.png')
+    film([ctr(d(i)) for i, f, a in seq(K, [('idle', 4.6, 1), ('shout', 1.5, 1)])], D / '动图_糖嫂.gif'); tou.look('tang', str(D / '糖嫂_每一格_5倍.png'))

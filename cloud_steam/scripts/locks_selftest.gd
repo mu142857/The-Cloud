@@ -1,6 +1,7 @@
 extends RefCounted
 ## 堵着的九处自测：--towntest=locks --newlook --locks --planet=sand
 ## 每一处：一开始走不过去；从堵着的那头按，东西晃一下、不通；从另一头按，人定住、动作放完才通；通了以后还在、不能再按；吊桥和沟底梯交还给 hang.gd；退出再进来还是通的。
+## 坯垛搬一块又滑回去、塌土抽错两根、短井不等吼就放、深井盖着没有光，也在这里。
 
 const DISK := "user://locks_test_save.json"
 var t: Node
@@ -59,6 +60,15 @@ func _one(a: Node2D, x: Dictionary) -> void:
 	t.ok(x.reel.state == "shut" and not main.flag(n), n + " 晃完没回到原样")
 	_stand(a, x.pos)
 	await t.f(20)
+	for y in a.opens.list: if y.spec.get("of", "") == n: await _wrong(a, x, y)
+	if x.spec.has("light"): t.ok(a.opens.lit(n) == 0.0, n + " 还盖着，底下就有光了")
+	if x.spec.get("wait", "") == "roar":
+		for i in 900: if main.people.law.roaring(): await t.f(1)
+		t.ok(not a.opens.press(x) and x.reel.state == x.spec.early and not p.frozen, n + " 没等它吼也放下来了")
+		await t.f(int(x.reel.long(x.spec.early) * 60.0) + 10)
+		t.ok(x.reel.state == "shut" and not main.flag(n), n + " 叫了一声以后没弹回去")
+		for i in 900: if not main.people.law.roaring(): await t.f(1)
+		t.ok(main.people.law.roaring(), n + " 等了十五秒它也没吼")
 	var cam: Vector2 = main.cam_pos
 	t.ok(a.action_near(p.position) == x and a.opens.press(x) and p.frozen and not a.opens.press(x), n + " 按了没反应，或者能连按")
 	var far := 0.0
@@ -70,6 +80,24 @@ func _one(a: Node2D, x: Dictionary) -> void:
 	await t.f(60)
 	t.ok(main.flag(n) and not p.frozen and _open(a, n) and x.reel.state == "open", n + " 放完了没通")
 	if x.spec.has("hang"): t.ok(_hung(a, x), n + " 没交还给 hang.gd")
+	if x.spec.has("light"): t.ok(a.opens.lit(n) == 1.0, n + " 推开了底下还是黑的")
 	await t.f(80)
 	t.ok(main.cam_pos.distance_to(cam) < 3.0, n + " 镜头没回来，差 %.0f" % main.cam_pos.distance_to(cam))
 	t.ok(a.action_near(p.position) != x, n + " 打通了还能再按")
+
+## 旁边那几处能按的：按了有动静，路不通
+func _wrong(a: Node2D, x: Dictionary, y: Dictionary) -> void:
+	_stand(a, y.pos)
+	await t.f(20)
+	var n := "%s 旁边的「%s」" % [x.flag, y.kind]
+	t.ok(a.action_near(p.position) == y, n + " 站在跟前按不到")
+	t.ok(not a.opens.press(y) and not p.frozen, n + " 按一下就打通了")
+	if y.spec.has("try"):
+		t.ok(x.reel.state == y.spec["try"], n + " 没动静")
+		await t.f(int(x.reel.long(y.spec["try"]) * 60.0) + 10)
+	else:
+		await t.f(60)
+		t.ok(x.reel._side[y.spec.take].s == "gone" and a.action_near(p.position) != y, n + " 抽出来了还能再抽")
+	t.ok(x.reel.state == "shut" and not main.flag(x.flag), n + " 弄完以后不是原样")
+	_stand(a, x.pos)
+	await t.f(20)

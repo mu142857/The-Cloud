@@ -101,6 +101,7 @@ func add_wides(list: Array) -> void:
 
 ## 写了 when 的只在那几段有：集市的摊子，收了就只剩架子（架子是另一张）
 func _wide_now(spec: Dictionary) -> bool:
+	if spec.has("needs") and (not area.main.flag(str(spec.needs)) if area.opens == null else area.opens.lit(str(spec.needs)) <= 0.0): return false      # 深井盖着，光照不下来
 	return not spec.has("when") or area.main.part in spec.when
 
 ## 写了 dusk 的傍晚乘到这个颜色：集市后排的剪影，照平常那样乘会比落日后的天还亮。平常那份 air.gd 已经乘了，这里只补差的
@@ -177,6 +178,9 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		if w.spec.has("when"):
 			if w.state != LOADING: w.open = move_toward(w.open, float(_wide_now(w.spec)), dt / OPEN)
 			w.a *= w.open
+		if w.spec.has("needs"):                  # 盖子推开多少，照下来多少
+			w.open = area.opens.lit(str(w.spec.needs))
+			w.a *= w.open
 		if w.spec.has("eve"): w.a *= night
 		var at := _stick(w, _wide_at(w, view.position), view) if w.state != OFF else Vector2.ZERO
 		if w.state != OFF and w.spec.has("solid"):
@@ -194,7 +198,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		elif w.spec.has("hang") and view.intersects(Rect2(w.node.position, w.size)): w.node.blow(area.main.clock, _still())
 		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec, night) if night > 0.0 else Color.WHITE
 		elif w.spec.has("keep"): w.node.modulate = Color.WHITE.lerp(_beam_tone(), night)
-		if w.spec.has("eve") or w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.get("add", false):
+		if w.spec.has("eve") or w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.has("needs") or w.spec.get("add", false):
 			w.node.modulate.a = (w.a if shift == 0 else float(w.a > 0.0)) * w.cover
 			w.node.visible = w.node.modulate.a > 0.0
 

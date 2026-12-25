@@ -3,7 +3,7 @@ wait 6 / run 4 / blown 6 / shiver 2 / sit 6。暗渠里暗，毛色取浅灰褐�
 import sys, os, json; sys.dont_write_bytecode = True
 from formal import *; from kit import *; import numpy as np; from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); DST = HERE+'/../../art/characters/_新设计/正式/老鼠'
-FUR = ramp(48, .038, [.38, .48, .58, .67, .76], 18); BEL = ramp(66, .034, [.62, .71, .79], 10); PINK = ramp(24, .080, [.50, .60, .70], 10); D = '#1e1214'
+FUR = ramp(40, .044, [.33, .43, .53, .62, .71], 18); BEL = ramp(66, .034, [.57, .66, .74], 10); PINK = ramp(24, .080, [.50, .60, .70], 10); D = '#1e1214'
 def mou(p):
     """b 身子(中心,半宽,半高) h 头(中心) ear 耳朵(往后倒多少) tail 尾巴的点 legs 四只脚 [(x, 抬多高)] paw 手举在脸边 spin 整只转多少度"""
     p = {**dict(b=(12, 10.6, 6, 4.6), h=(18.4, 9.6), ear=0, tail='7,13.4 3.6,14.2 1.6,12.6 2.6,10.8', legs=((9.4, 0), (16.4, 0)), paw=None, eye='o', spin=0, nose=0, c=(14, 9.6), hump=0), **p}; s = S(28, 16); R = lambda q: rot(q, p['spin'], *p['c']) if p['spin'] else q
