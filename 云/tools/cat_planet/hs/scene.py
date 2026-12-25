@@ -611,10 +611,15 @@ def run():
         guardL.flat(rect(fx + 2, hy_ + 3, fx + 2, hy_ + 6), c_lo)
         guardL.flat(rect(fx, hy_ + 8 - (k in (0, 3)), fx + 1, hy_ + 8 - (k in (0, 3))), c_lo)
     # 鼻涕泡和两个小 z：一眼看出是睡死了
-    nxs, nys = gx0 + gnose[0] - 5, gy0 + gnose[1] + 1
-    bub = ring(nxs, nys, 2.2, 3.6)
-    guardL.flat(disc(nxs, nys, 3.6), (150, 176, 190)); guardL.flat(bub, (206, 232, 236))
-    guardL.flat(rect(nxs - 2, nys - 2, nxs - 1, nys - 2), (250, 255, 255))
+    nxs, nys = gx0 + gnose[0] - 5, gy0 + gnose[1] + 3          # 泡挂在鼻孔外侧下方，不盖鼻子
+    bd = disc(nxs, nys, 3.6)
+    under = kit.stack([back, tiers, row2, row1, main, chairL], (0, 0, 0))
+    new = bd & ~guardL.al
+    guardL.a[new] = under[new]; guardL.al |= bd
+    guardL.lit(disc(nxs, nys, 3.6), (196, 230, 236), .38)          # 半透明：透出后面的毛
+    guardL.flat(ring(nxs, nys, 2.7, 3.7), (214, 238, 240))
+    guardL.flat(rect(nxs - 2, nys - 2, nxs - 1, nys - 2) | rect(nxs - 2, nys - 1, nxs - 2, nys - 1), (252, 255, 255))
+    guardL.flat(rect(nxs + 2, nys + 2, nxs + 2, nys + 2), (160, 200, 214))
     for (zx, zy, n) in [(nxs - 14, nys - 22, 3), (nxs - 22, nys - 33, 5)]:
         zm = rect(zx, zy, zx + n, zy) | rect(zx, zy + n, zx + n, zy + n)
         for k in range(n + 1):

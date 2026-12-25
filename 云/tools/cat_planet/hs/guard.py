@@ -22,20 +22,74 @@ SIT.update(
     apron=dict(n=6, top=(-12, 15), bot=(-4, 44), waist=49, hem=25),
     tail=dict(pts=((-6, 37), (-24, 36), (-36, 26), (-40, 12), (-45, 5), (-53, 4), (-58, 8)), r=(4.2, 2.4), sway=0),
 )
+SIT['collar_dy'] = 8
 SIT['face'] = dict(G.B_['face'], mouth='w', tusk=0, tongue=False, whisker=(0, 0))
 TILT = 17            # 头往后歪多少度
+BIB_TOP = 74         # 围裙胸片的上沿（站姿是 90，坐下以后胸口低了 16）
+
+
+def seated(B):
+    """giantess.variant_b 的坐姿版：一样的毛色、围裙和画法，只是胸片上沿跟着胸口降下来。"""
+    from scipy import ndimage as ndi
+    f = G.Fig(G.FW, G.FH)
+    G.palette(f, '灰蓝', (.84, .11, 92), (.62, .10, 25), cloth_cool=55)
+    cx = B['cx']
+    G.body(f, B)
+    hx = cx + B['head'][0]
+    f.paint(f.mask('head', 'brow') & (np.abs(f.X - hx - 2.5) < 2.2), 'pale')
+    bib, skirt, tie, waist = G.apron(f, B, BIB_TOP, 12)
+    f.light(tooth=(4, .13), fur=('fur', 'pale', 'dark'), seed=2)
+    G.apron_detail(f, B, bib, skirt, tie, waist, BIB_TOP)
+    G.stripes(f, ('tail',), n=5)
+    G.finish(f, B)
+    # 挂脖带被头和胳膊挡得只剩几粒的，抹掉；连成一条的留着
+    strap = (f.mat == f.R('cloth2')) & (G.FLOOR - f.Y > BIB_TOP + 1)
+    lab, n = ndi.label(strap, structure=np.ones((3, 3)))
+    for k in range(1, n + 1):
+        m = lab == k
+        if m.sum() < 9:
+            f.mat[m] = f.R('fur'); f.lv[m] = 2
+    return f
+
+
+def tidy(img, mask, keep):
+    """转过以后一格一格修：轮廓上孤零零凸出去的格削掉、凹进来的一格补上；
+    毛里面跟四邻都不一样颜色的单格并到邻居里。keep 里的颜色（眼、鼻、嘴、牙、耳朵里）不动。"""
+    img = img.copy(); mask = mask.copy()
+    H, W = mask.shape
+    for _ in range(2):
+        nb = sum(np.roll(mask, s, ax) for s, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1)))
+        spur = mask & (nb <= 1)
+        mask &= ~spur; img[spur] = 0
+        dent = ~mask & (nb >= 3)
+        for y, x in zip(*np.nonzero(dent)):
+            for dy, dx in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+                if mask[y + dy, x + dx]:
+                    img[y, x] = img[y + dy, x + dx]; break
+        mask |= dent
+    key = img[..., 0].astype(int) * 65536 + img[..., 1].astype(int) * 256 + img[..., 2]
+    kp = np.isin(key, [c[0] * 65536 + c[1] * 256 + c[2] for c in keep])
+    for y, x in zip(*np.nonzero(mask & ~kp)):
+        ns = [(y + dy, x + dx) for dy, dx in ((0, -1), (0, 1), (-1, 0), (1, 0)) if 0 <= y + dy < H and 0 <= x + dx < W and mask[y + dy, x + dx]]
+        if len(ns) >= 3 and all(key[n] != key[y, x] for n in ns):
+            ks = [key[n] for n in ns]
+            best = max(set(ks), key=ks.count)
+            if ks.count(best) >= 2:
+                img[y, x] = img[ns[ks.index(best)]]
+    return img, mask
 
 
 def figure():
     """返回 (rgba 朝左, 近胳膊的掩码 朝左, 换算函数 P(x, y上) → 小图里的 (列, 行), 鼻子在小图里的位置)。"""
     import math
     B = SIT
-    keep = G.scouter
+    keep, keepc = G.scouter, G.collar
+    G.collar = lambda *a, **k: None                        # 项圈等头歪好以后再画，画成完整的一圈
     G.scouter = lambda *a, **k: None                       # 睡觉不戴目镜，两只眼都看得见是闭着的
     try:
-        f = G.variant_b(B)
+        f = seated(B)
     finally:
-        G.scouter = keep
+        G.scouter, G.collar = keep, keepc
     cx, hx, hy = B['cx'], B['head'][0], B['head'][1]
     e = B['eyes']
     for ex in e[:2]:                                       # 合上眼：眼白盖掉，留一道往下弯的线
@@ -76,7 +130,26 @@ def figure():
     dark = np.array(f.ramps[f.R('fur')][1])
     fill = hole & (yy > G.FLOOR - B['neck'][1] - 9)        # 头原来压着脖子的地方：补上下巴底下的暗毛
     out[fill, :3] = dark; out[fill, 3] = 255
-    out[src] = im[v[src], u[src]]
+    head_img = np.zeros_like(im); head_img[src] = im[v[src], u[src]]
+    keep = [tuple(int(c) for c in col) for nm in ('ink', 'pink', 'bone', 'tech', 'metal') for col in f.ramps[f.R(nm)]]
+    head_img, src2 = tidy(head_img, src, keep)
+    gone = src & ~src2 & ~hole                       # 削掉的凸格底下露出原来的身子
+    out[src2] = head_img[src2]
+    out[gone] = im[gone]
+    # 项圈：下巴底下完整的一弯金属环，正中一颗青灯
+    ME, TE = f.ramps[f.R('metal')], f.ramps[f.R('tech')]
+    furry = np.isin(f.mat, [f.R('fur'), f.R('dark'), f.R('pale')]) | fill
+    x0, y0, r = cx + B['neck'][0] + 1, G.FLOOR - B['neck'][1] + 7, 12
+    for d in range(-r, r + 1):
+        ya = int(round(y0 + 3.2 * math.sqrt(max(0, 1 - (d / r) ** 2))))
+        for t in range(3):
+            x, y = int(x0 + d), ya + t
+            if furry[y, x] and not src2[y, x] and out[y, x, 3]:
+                out[y, x, :3] = ME[(3 if d < 4 else 2) if t == 0 else (2 if d < 4 else 1) if t == 1 else 0]
+    lx, ly = int(x0), int(round(y0 + 3.2))
+    for (a_, b_, lv) in ((0, 0, 3), (1, 0, 3), (0, 1, 2), (1, 1, 2), (-1, 0, 1), (2, 1, 1)):
+        if not src2[ly + b_, lx + a_]:
+            out[ly + b_, lx + a_, :3] = TE[lv]
     nose = (px_ + (nx - px_) * math.cos(-a) + (ny - py_) * math.sin(-a), py_ - (nx - px_) * math.sin(-a) + (ny - py_) * math.cos(-a))
     out = out[:, ::-1].copy()
     P = lambda x, y: (W - 1 - int(round(cx + x)), int(round(G.FLOOR - y)))
