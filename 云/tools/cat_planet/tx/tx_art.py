@@ -5,9 +5,9 @@
 这一张只画两屏宽的「主镜头」，把这间的三个看点放在一起给作者（Lyu）看，不是整间 10×5 屏的地图：
   一、高：站在全星球最高的地方，脚下是云，云底下是整个镇子和炮口；路是猫爬架的板子和一座吊桥。
   二、保安怕高：巡逻走到吊桥正中间就不敢动了，盘在桅杆上，尾巴炸成瓶刷；柱子上一路抓痕，
-      饭是别人用鱼竿吊过去的。桥头的牌子写着「别往下看」。
-  三、订单：屏幕上滚「还差 9572 只」；控制小屋（猫包）里的小个子接一单叹一口气，纸带从窗口一直垂到云里；
-      大碟子背面有人刷了一排排「正」字，最后一个只写了三笔，油漆桶还挂着。
+      饭是别人用鱼竿吊过去的。
+  三、订单：屏幕上只有一个数 9572（还差多少只，和地下发射场同一套数）；控制小屋（猫包）里的小个子接一单叹一口气，纸带从窗口一直垂到云里；
+      （12-25 作者说场景里不要中文字和便签：牌子、屏幕上的汉字、碟子背面的正字都去掉了。）
 
 画图库用窝街那一套（tools/cat_planet/street/kit.py 和 street_art.py 里的麻绳柱、绒布板、颜色），
 所以和窝街是同一种材质和明暗。时间比窝街晚：天刚擦黑，镇上的灯开始亮（房间表写的是夜里订单最多）。
@@ -259,13 +259,9 @@ def left_stage(c):
     c.put(c.rect(229, DECK - 18, 237, DECK - 14), BLUE, np.where(Y == DECK - 18, 1., 0.)); c.put(c.rect(232, DECK - 19, 234, DECK - 19), IRON, 0)
     for (x, y) in ((246, DECK - 6), (252, DECK - 6), (249, DECK - 12)):
         c.put(c.rect(x, y, x + 4, y + 5), TECH, np.where(X == x, 1., np.where(X == x + 4, -2., 0.))); c.put(c.rect(x, y + 2, x + 4, y + 3), RED, 0)
-    # 桥头的牌子
-    c.put(c.rect(262, DECK - 34, 263, DECK - 1), WOOD, 0)
-    b = c.rect(236, DECK - 52, 290, DECK - 35); c.put(b, CREAM, np.where(Y == DECK - 52, 1., 0.) - 1. * spots(X, Y, 9, 5, 4, .6) - 1. * (Y == DECK - 35))
-    c.put(c.pts([(238, DECK - 50), (288, DECK - 50), (238, DECK - 37), (288, DECK - 37)]), IRON, 0)
-    c.put(text_mask(c, '别往下看', 239, DECK - 51) & b, INK, 0)
-    c.cast(b, 1, 2, 1., on=c.mid == WOOD.id)
-    # 鱼竿：夹在牌子柱上，把一个罐头吊到保安嘴边
+    # 桥头一根短桩，夹鱼竿用（原来这儿有块写字的牌子，作者 12-25 说场景里不要中文字和便签，去掉了）
+    c.put(c.rect(262, DECK - 26, 263, DECK - 1), WOOD, 0)
+    # 鱼竿：夹在短桩上，把一个罐头吊到保安嘴边
     P = spline([(263, DECK - 22), (300, DECK - 62), (344, DECK - 90), (366, DECK - 86)], False, 14)
     c.put(c.line(P, 1), WOODD, 0)                                            # 线和罐头在 people() 里画，要盖在保安前面
 
@@ -314,7 +310,7 @@ def hut(c):
     for x in (x0 + 12, x1 - 13): c.put(c.rect(x, y0 - 16, x + 1, y0 + 1), IRON, 0)
     fr = c.rrect(x0 - 2, y0 - 40, x1 + 2, y0 - 15, 2); c.put(fr, TECHD, q(1.2 * relief(fr, 3)))
     scr = c.rect(x0 + 1, y0 - 37, x1 - 1, y0 - 18); c.put(scr, DARK, -1)
-    tm = text_mask(c, '还差 9572 只', x0 + 9, y0 - 35) & scr; c.put(tm, CY, 0)
+    tm = text_mask(c, '9572', x0 + 33, y0 - 35) & scr; c.put(tm, CY, 0)                 # 只留数字，和地下发射场的计数牌同一套数
     c.put(scr & (X == x0 + 88) & ~tm, CYX, -1)                                                   # 坏了一列，在字的右边
     c.glow((x0 + x1) / 2, y0 - 27, (38, 26), CYRGB, (.05, .08), sy=.45)
     c.put(c.pts([(x1 - 3, y0 - 38)]), WARMD, 0)
@@ -325,7 +321,7 @@ def hut(c):
 
 
 def dish(c):
-    """大碟子：背朝着你。铆的一瓣一瓣，背面被人用白漆刷了一排排「正」字。"""
+    """大碟子：背朝着你。铆的一瓣一瓣，干净的金属面。"""
     X, Y = c.XX, c.YY
     cx, cy, R = 826, 96, 60
     mast(c, cx, cy + 20, 71, w=13)
@@ -341,28 +337,7 @@ def dish(c):
     hub = c.rrect(cx - 9, cy - 8, cx + 9, cy + 8, 3); c.put(hub, TECHD, q(1.4 * relief(hub, 4))); c.put(c.pts([(cx - 5, cy - 4)]), CYD, 0); c.put(c.pts([(cx + 4, cy + 4)]), WARMD, 0)
     c.cast(hub, 2, 3, 1., on=m)
     cable(c, (cx + 6, cy + 8), (cx + 3, cy + 58), 0, DARK2, 0)
-    # 正字：7×7 一个，最后一个只写了三笔
-    ZHENG = ['#######', '...#...', '...#...', '...####', '.#.#...', '.#.#...', '#######']
-    PART = ['#######', '...#...', '...#...', '...####', '...#...', '...#...', '.......']
-    rows = ((cy - 44, cx - 30, 7), (cy - 33, cx - 44, 4), (cy - 33, cx + 16, 4), (cy - 22, cx - 52, 4), (cy - 22, cx + 16, 5), (cy + 14, cx - 50, 4), (cy + 14, cx + 16, 5), (cy + 25, cx - 44, 10), (cy + 36, cx - 30, 4))
-    r = np.random.default_rng(77); pts = []
-    for ri, (y, xs, n) in enumerate(rows):
-        for i in range(n):
-            g = PART if ri == len(rows) - 1 and i == n - 1 else ZHENG
-            jy = int(r.integers(-1, 2))
-            for j, row in enumerate(g):
-                for i2, ch in enumerate(row):
-                    if ch == '#' and r.uniform() > .05: pts.append((xs + i * 9 + i2, y + j + jy))
-    pm = c.pts(pts) & m & ~hub & (d < R - 3)
-    c.put(pm, WHITE, np.where(c.lev < -1, -3., -1.)[pm] if False else -1.)
-    c.add(pm & (c.XX > cx + 10) & (c.YY > cy), -1.)
-    # 写字的人的吊板：从碟子上沿垂下两根绳，一块板，一桶白漆，刷子搁在桶上。人不在
-    sx = cx - 4 + 4 * 9 - 30 + 6
-    for x in (sx - 8, sx + 12): c.put(c.rect(x, cy - R + 6, x, cy + 49), ROPE, -1 - (x % 2))
-    c.put(c.rect(sx - 11, cy + 49, sx + 15, cy + 50), WOOD, np.where(Y == cy + 49, 2., -1.))
-    c.put(c.rect(sx + 4, cy + 43, sx + 10, cy + 48), IRON, np.where(X == sx + 4, 1., 0.)); c.put(c.rect(sx + 4, cy + 42, sx + 10, cy + 42), WHITE, 0)
-    c.put(c.line([(sx + 2, cy + 40), (sx + 9, cy + 42)], 1), WOODD, 0); c.put(c.pts([(sx + 1, cy + 40), (sx + 1, cy + 39)]), WHITE, 0)
-    c.put(c.rect(sx + 5, cy + 45, sx + 5, cy + 47), WHITE, 0)
+    # （背面原来刷了一排排正字，还挂着吊板和油漆桶；作者不要场景里的中文字，去掉了，留干净的金属面）
     return m
 
 
