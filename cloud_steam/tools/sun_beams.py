@@ -3,6 +3,7 @@
   两架梯子的井（镇10、36、37）  光从井筒里斜着出来，原来碰到洞顶就横着宽出去一截。现在右边从井筒的右下角一条直线拉到地上
   通风井（镇39）                光顶原来平着断在拱顶底下。现在从井口一条直线下来，井筒里往上再亮一截，一档一档暗掉
   河沟的石阶（镇33）            石阶右边那块三角光不知道哪来的，去掉
+  土坑西头（镇42）              光原来到洞顶就断了，上面是一条晒白的土。土压暗了，光从地面的口子一直接下来；横跨两块，两边都补
   灯（镇38）                    三个硬圆圈换成五档、边上毛一点的"""
 import hashlib
 from pathlib import Path
@@ -10,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 LIT = Path(__file__).resolve().parents[2] / "云/art/sand_town/逆光"
-MD5 = {"槐树下": "e8bf3dfcc787ca3139c6e526ea510f1b", "陶瓦镇/sand_yaopo": "6af4bd2aa9bc10ab13d0f236d92809e9", "陶瓦镇/sand_zhenxi": "3086cf3c56f2495e36952da23df59b81"}
+MD5 = {"槐树下": "e8bf3dfcc787ca3139c6e526ea510f1b", "陶瓦镇/sand_yaopo": "6af4bd2aa9bc10ab13d0f236d92809e9", "陶瓦镇/sand_tukeng": "5084d0c3cab62a0e0d9d9c2de8f3821b", "陶瓦镇/sand_zhenxi": "3086cf3c56f2495e36952da23df59b81"}
 GRAIN = (100, 84, 56)                                    # 钉死的灰点
 LOW, HIGH = (46, 34, 19), (86, 64, 35)                   # 光柱的边、正中
 
@@ -50,6 +51,15 @@ def vent(a, lx, ly):
         for h, c in ((66 + j, .3), (44 - j, .6), (22 + j, 1.)): a[y0 - h:y0, x] = (*(int(round(v * c)) for v in LOW), 255)
 
 
+def slope(a, lx, ly):                                    # 照 y 512 那一行的样子往上推：每往上 1 往左 .52，左 2 格边、13 格正中、9 格边
+    side, mid = (34, 25, 14), (58, 42, 23); rng = np.random.default_rng(42); W = a.shape[1]
+    for y in range(408, 512):
+        l = int(round(3117 - (512 - y) * .52)); row = {x: mid if 2 <= x - l < 15 else side for x in range(max(l, 3066), l + 25)}
+        if rng.random() < .16: row[l + 2 + int(rng.integers(0, 18))] = GRAIN
+        for x, c in row.items():
+            if 0 <= x - lx < W: a[y - ly, x - lx] = (*c, 255)
+
+
 def lamps(a, lx, ly, at):
     H, W = a.shape[:2]; Y, X = np.mgrid[0:H, 0:W]; rng = np.random.default_rng(38); rag = rng.random((H // 2 + 1, W // 3 + 1)).repeat(2, 0).repeat(3, 1)[:H, :W] - .5
     for x, y in at:
@@ -57,7 +67,7 @@ def lamps(a, lx, ly, at):
         a[m, :3] = np.round(np.array((94, 67, 34)) * k[m][:, None]).astype(int); a[m & (k <= 0)] = 0
 
 
-FIX = {"槐树下": (wells, 0, 0), "陶瓦镇/sand_yaopo": (lambda a, x, y: (vent(a, x, y), lamps(a, x, y, LAMPS)), 1440, -270), "陶瓦镇/sand_zhenxi": (lambda a, x, y: a.fill(0), -1960, 0)}
+FIX = {"槐树下": (wells, 0, 0), "陶瓦镇/sand_yaopo": (lambda a, x, y: (vent(a, x, y), lamps(a, x, y, LAMPS), slope(a, x, y)), 1440, -270), "陶瓦镇/sand_tukeng": (slope, 3100, 220), "陶瓦镇/sand_zhenxi": (lambda a, x, y: a.fill(0), -1960, 0)}
 LAMPS = ((1671, 540), (2361, 586), (2716, 601))         # 三盏灯的火苗
 
 

@@ -34,12 +34,13 @@ def 大叶(L, ls, sd=1, sun=1, dl=0.):
         jag = [(u * (1 + .10 * (-1)**k * (k % 3 > 0)), v * (1 + .06 * (-1)**k)) for k, (u, v) in enumerate(GRAPE)]; Y_.leaf(x, y, z, a, 0, jag, r.uniform(-.05, .06))
     d = Y_.id; T = np.interp(Y_.n, [0, 1, 2, 3, 5], [1, .86, .68, .54, .42]); V = (.52 + dl) * T + Y_.j * 1.5 + (K.NZ(14, 9, sd) - .5) * .14; m = Y_.n > 0; V -= np.where(m & (shift(d, 0, 2, 0) > d), .10, 0); e = m & (~shift(m, -sun, 0, False) | ~shift(m, 0, 1, False) | ((shift(d, 0, 1, 0) < d) & (d > 0))) & (K.NZ(12, 12, sd + 1) > .46)
     st = Y_.stem & ~m; q.put(st, K.GR[0][1]); i = np.clip((np.clip(V, .02, .74) * 10).astype(int), 0, 7); q.put(m, K.GR[0][i]); q.put(e, K.GR[0][8 if L.v < 1.5 else 8]); L.贴(K, q)
-def 前藤(L, vs, sd=1, z=(12, 17), sun=1, 粗=2.6, 疏=.0):
-    """vs=[(x,y,长)…]：靠近镜头的藤，藤身有粗细，叶子大、看得清边。"""
+def 前藤(L, vs, sd=1, z=(12, 17), sun=1, 粗=2.6, 疏=.0, 空=()):
+    """vs=[(x,y,长)…]：靠近镜头的藤，藤身有粗细，叶子大、看得清边。空=[(y0,y1)…]：这几段正好从人前头过，只留藤身，不长叶子。"""
     for i, (x, y, n) in enumerate(vs):
         r = np.random.RandomState(sd * 13 + i); ph = r.uniform(0, 6); f = lambda t: (x + 7 * np.sin(ph + t / 46.) * min(1, t / 50), y + t); 根(L, [(*f(t), 1 - .75 * t / n) for t in np.linspace(0, n, max(4, int(n / 26)))], 粗, sd + i * 5, 褐[L.v], sun); K, q, Y_ = _叶画(L, x - 50, y - 24, x + 50, y + n + 40, sd + i); t, s = 6., 1; dn = line1(int(n) + 4, 34, sd * 7 + i); dn = (dn - dn.min()) / (np.ptp(dn) + 1e-6)
         while t < n:
             u = t / n; g = dn[int(t)]; zz = r.uniform(*z) * (1 - .40 * u**1.6) * np.interp(g, [.25, .7], [.55, 1.18]); s = s if r.rand() < .3 else -s      # 一簇密、一段秃，簇里的叶子大，边上的小
+            if any(a - zz < y + t < b + zz * .8 for a, b in 空): t += 3; continue
             if g > .40 + 疏 or r.rand() < .12:
                 for _ in range(1 + (g > .56 + 疏) + (g > .70 + 疏)): px, py = f(t + r.uniform(-4, 4)); Y_.leaf(px + s * zz * r.uniform(.3, 1.05), py + zz * r.uniform(-.1, .4), zz * r.uniform(.7, 1.1), -s * r.uniform(.1, 1.1), 0, GRAPE if r.rand() < .55 else IVY, r.uniform(-.05, .06)); s = -s
             t += zz * r.uniform(.55, 1.15)

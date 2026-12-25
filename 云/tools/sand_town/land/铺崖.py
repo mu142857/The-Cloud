@@ -25,7 +25,6 @@ def back_slope(B):
     rimline(B, m & (X < 960) & (Y > 12), -.1)
     __import__('梯和树').slant(B, m)
     if B.x0 < 1420 and B.x0 + B.w > 1220: nests(B); sun_stairs(B)
-    if B.x0 < 1790 and B.x0 + B.w > 1580: rub = m & (np.abs(Y - np.interp(X, [1600, 1778], [180, 392]) + 17 + 1.5 * wave(X, 29, 422)) < 2.6 + 1.2 * wave(X, 17, 423)) & (X > 1604) & (X < 1772) & (bn(X, Y, 23, 9, 424) > -.35); lab = KG.rgb2lab(B.a[rub][:, :3]); lab[:, 0] = np.minimum(lab[:, 0] + .085, .9); B.a[rub, :3] = KG.lab2rgb(lab)      # 抬瓦坯的人扶墙走，齐手高的地方磨亮了
 def nests(B):                                           # 崖缝里一窝一窝的燕子窝：泥糊的半只碗，贴在硬石头底下
     X, Y = B.X, B.Y; y0 = lambda x: 43 + 3 * np.sin(np.asarray(x) * .045) + 1.4 * wave(np.asarray(x) * 1., 13, 425); crev = (X > 1226) & (X < 1342) & (np.abs(Y - y0(X) - 1) < (1.3 + .9 * bn(X, Y, 11, 5, 429)) * (bn(X, 0 * Y, 19, 9, 434) > -.45)); B.put(crev, G[4]); led = (X > 1222) & (X < 1344) & (np.abs(Y - y0(X) + 3) < 1.3 + .9 * wave(X, 17, 426) + .6 * wave(X, 6, 435)); B.idx(led, .60 + .1 * bn(X, Y, 9, 3, 427), G)
     L = ((1243, 5.5), (1253, 4.2), (1261, 5), (1286, 6), (1296, 4.4), (1322, 5))
@@ -45,8 +44,8 @@ def sun_stairs(B):                                      # 上街到晒场的台�
     was = B.a.copy()
     relic(B, f, base=.37, up=.40, rim=lambda S: (wave(S.X, 9, 432) > -.2) & (np.abs(S.Y - ln_(S.X)) < 7), amb=-.10 * sm(1300, 1372, X) * sm(60, 160, Y) + .05 * bn(X, Y, 31, 9, 433), warm=1.1, dark=.20)
     # 台阶底下：不砌墙，就是背光的崖，岩层照样看得见。暗的一直跟到台阶顶，右边顺着岩缝一截一截退回来
-    low = np.floor((Y + 3 * wave(X, 41, 436)) / 13); xr = np.interp(Y, [8, 40, 64, 120, 181], [1441, 1428, 1416, 1398, 1386]) + 17 * (cellrand(low, 0 * low, 437) - .5) + 3 * wave(Y, 9, 438); gate = (X > 1319) & (X < 1353) & (Y > 143); un = (X > 1232) & (X < 1446) & (Y < 181) & (dy < -9 - 2 * (X > 1367)) & ~gate & (was[..., 3] > 0); B.a[un] = was[un]
-    k = np.clip((xr - X + 13 * bn(X, Y, 23, 5, 439) + 5 * bn(X, Y, 7, 3, 440)) / 9 + .5, 0, 1) * (.42 - .12 * np.clip((-dy - 10) / 90, 0, 1)); shade(B, un, np.ceil(k * 7 - .3) / 7)
+    xr = np.interp(Y, [8, 64, 120, 181], [1443, 1428, 1404, 1372]) + 4 * bn(X * .3, Y, 9, 37, 437) + 1.5 * bn(X * .3, Y, 9, 11, 438); gate = (X > 1319) & (X < 1353) & (Y > 143); un = (X > 1232) & (X < 1446) & (Y < 181) & (dy < -9 - 2 * (X > 1367)) & ~gate & (was[..., 3] > 0); B.a[un] = was[un]
+    k = (np.where(X < xr, 1., 0) - .45 * ((X >= xr - 13 - 5 * bn(X * .3, Y, 9, 29, 439)) & (X < xr))) * (.42 - .12 * np.clip((-dy - 10) / 90, 0, 1)); shade(B, un, np.ceil(k * 7 - .3) / 7)
     hu = un & (k > .04); lab = KG.rgb2lab(B.a[hu][:, :3]); h = np.degrees(np.arctan2(lab[:, 2], lab[:, 1])); c = np.hypot(lab[:, 1], lab[:, 2]); w = np.clip(k[hu] / .16, 0, 1); h2 = np.radians(np.where(h > 38, h + (38 + .08 * (h - 38) - h) * w, h)); lab[:, 1], lab[:, 2] = c * np.cos(h2), c * np.sin(h2); B.a[hu, :3] = KG.lab2rgb(lab)      # 黄土层落在暗影里别发绿：色相收到 38 上下，亮度不动
 # ---------------------------------------------------------------- 下街背后的崖
 def street_wall(B):
@@ -55,7 +54,6 @@ def street_wall(B):
     L1, L2 = leak(X, Y); G_ = ((236, 205, 398, 3, 13, 7), (420, 190, 402, 3, 17, 8), (872, 186, 402, 3, 11, 9), (1036, 200, 330, 2, 8, 5), (1174, 188, 300, 2, 7, 5), (1508, 190, 398, 2, 13, 8))
     v0 = np.interp(d, [0, 10, 40, 75, 130, 200, 222], [.58, .57, .50, .37, .29, .31, .38]) + .04 * wave(X, 180, 181) - .30 * np.exp(-d / 3.2) + gentle(B, m, ed, 17, .24) + .30 * L1 + .22 * L2 * sm(250, 390, Y)
     ga = np.interp(Y, [215, 262], [.22, .085]); face(B, m, v0, CLIFF, cm=.84, gl=G_, dark=.18, warm=1., rough=1.1, rib=np.interp(Y, [210, 260], [.15, .045]), gain=ga)
-    c = 268 + 6 * wave(Y, 61, 182) + 2 * wave(Y, 17, 183); w = 6 + 17 * sm(300, 184, Y) + 3 * wave(Y, 23, 184); q = np.abs(X - c) / w + .5 * bn(X, Y, 10, 13, 185) + .3 * bn(X, Y, 4, 6, 186); so = m & (Y < 300 + 9 * wave(X, 5, 188)) & (Y > 181); shade(B, so & (q < 1.3), .16); shade(B, so & (q < .95), .18); shade(B, so & (q < .55), .16)      # 油烟：贴着面铺烟囱往上，一直熏到上街的沿上
     if B.x0 < 700 and B.x0 + B.w > 280: big_stairs(B, m); mat_(B, m)
     if B.x0 < 1480 and B.x0 + B.w > 1100: yard(B, m)
     if B.x0 < 1790 and B.x0 + B.w > 1590: terrace(B)
@@ -73,11 +71,11 @@ def curb_all(B):                                        # 上街的沿：和 cur
         if x + w > B.x0 and x < B.x0 + B.w and not (296 <= x + w / 2 < 333): q = (X >= x) & (X < x + w - 1) & (Y >= 180) & (Y < 180 + h) & ~((Y == 179 + h) & ((X < x + 1) | (X > x + w - 3))); B.put((X >= x) & (X < x + w) & (Y >= 180) & (Y < 181), G[int(t * 19)]); B.put(q, G[int(t * 19)]); B.put((X >= x) & (X < x + w - (cu < .35)) & (Y == 180), hi); B.put(q & (Y == 181) & (u2 < .6), G[13]); B.put((X >= x) & (X < x + w) & (Y >= 180 + h) & (Y < 181 + h), G[5])
         x += w
 def big_stairs(B, m):                                   # 大台阶：下半截夯土一板一板，上半截拿烧坏的匣钵和缸垒的，圆底朝外
-    X, Y = B.X, B.Y; ln_ = lambda x: np.interp(x, [444, 581, 680], [400, 272, 180]); s = ln_(X) - Y; al = 12 + 8 * bn(X, Y, 23, 15, 187) + 4 * bn(X, Y, 7, 6, 189); z = m & (X > 440) & (X < 684); shade(B, z & (s < al), .18); shade(B, z & (s < al * .45), .16)
+    X, Y = B.X, B.Y; ln_ = lambda x: np.interp(x, [444, 581, 680], [400, 272, 180]); s = ln_(X) - Y; al = 12 + 8 * bn(X, Y, 23, 15, 187) + 4 * bn(X, Y, 7, 6, 189); out = 682 + .5 * (Y - 182) + 3 * bn(X * .3, Y, 9, 23, 195) + 1.2 * bn(X * .3, Y, 9, 7, 196); z = m & (X > 440) & (X < 676); shade(B, z & (s < al), .18); shade(B, z & (s < al * .45), .16); z = m & (X >= 676) & (X < out); shade(B, z, .31 - .17 * np.clip((X - 676 - .12 * (Y - 182)) / 22, 0, 1).round(1) - .10 * np.clip((Y - 215) / 70, 0, 1).round(1))
     keep = YA.RAM, YA.TREAD, YA.SAG, YA.SAGL, YA.SAGD, YA.HOLE, YA.LOG; YA.RAM, YA.TREAD, YA.SAG, YA.SAGL, YA.SAGD, YA.HOLE, YA.LOG = Mat(.60, .070, 44, .3, (17, 4)), Mat(.80, .055, 62, .3, (9, 3)), Mat(.60, .100, 40, .3, (4, 3)), Mat(.70, .080, 58, .3, (4, 3)), Mat(.50, .075, 32, .3, (4, 3)), Mat(.36, .05, 26, .2, (7, 5)), WOODD
     dk = .11 * sm(330, 402, Y) + .10 * sm(560, 684, X); relic(B, lambda S: (put_ya(S), YA.bigstairs()), base=.35, up=.42, rim=lambda S: (wave(S.X, 13, 186) > -.35) & (np.abs(S.Y - ln_(S.X)) < 7), amb=-dk + .05 * bn(X, Y, 41, 7, 191), warm=1., dark=.19); YA.RAM, YA.TREAD, YA.SAG, YA.SAGL, YA.SAGD, YA.HOLE, YA.LOG = keep
 def mat_(B, m):                                         # 晾在街沿上的草席，太阳从背后透过来一点（和 023 一样）
-    X, Y = B.X, B.Y; u, v = X - 297 - .8 * wave(Y, 17, 192), Y - 181; z = (u >= 0) & (u < 35 - (v > 9) * 1.) & (v >= 0) & (v < 46 + 2 * wave(X, 5, 193) + 1.5 * (np.mod(X, 3) < 1)); shade(B, m & (u > -3) & (u < 38) & (v < 54) & (v >= 0) & ~z, .22); s_ = np.floor(u / 5.8); t = .70 + .05 * (cellrand(s_, 1, 194) - .5) - .0022 * v + .035 * (np.mod(np.floor(v / 2) + s_, 2) - .5) + .05 * wave(X * 1.2, 11, 195) - .11 * (np.mod(u, 5.8) < 1) - .13 * ((np.abs(v - 7) < .6) | (np.abs(v - 38) < .6)); STRW = KG.ramp([(.36, .06, 45), (.55, .085, 62), (.72, .085, 76), (.86, .07, 84), (.95, .045, 88)], 12); B.idx(z, t, STRW, 0); B.put(z & (v < 1), RIM); B.put((X >= 296) & (X < 334) & (Y == 180), G[17]); [B.put((np.abs(X - x) < 1) & (Y >= 180) & (Y < 184), G[4]) for x in (302, 326)]
+    X, Y = B.X, B.Y; u, v = X - 297 - .8 * wave(Y, 17, 192), Y - 181; z = (u >= 0) & (u < 35 - (v > 9) * 1.) & (v >= 0) & (v < 46 + 2 * wave(X, 5, 193) + 1.5 * (np.mod(X, 3) < 1)); shade(B, m & (u > 2) & (u < 40 - .1 * v) & (v < 53) & (v >= 0) & ~z, .20); s_ = np.floor(u / 5.8); t = .40 + .04 * (cellrand(s_, 1, 194) - .5) - .0022 * v + .035 * (np.mod(np.floor(v / 2) + s_, 2) - .5) + .05 * wave(X * 1.2, 11, 195) - .05 * (np.mod(u, 5.8) < 1) - .08 * ((np.abs(v - 7) < .6) | (np.abs(v - 38) < .6)); STRW = KG.ramp([(.32, .052, 36), (.42, .058, 44), (.50, .060, 52), (.58, .062, 60), (.66, .060, 68)], 12); B.idx(z, t, STRW, 0); B.put(z & (v < 1) & (wave(X, 9, 197) > .1), G[14]); B.put((X >= 296) & (X < 334) & (Y == 180), G[14]); [B.put((np.abs(X - x) < 1) & (Y >= 180) & (Y < 184), G[4]) for x in (302, 326)]
 def yard(B, m):
     X, Y = B.X, B.Y
     # 泥场东头：早先的人直接从崖上抠白泥，抠进去一长条，上头的土檐悬着

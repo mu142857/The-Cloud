@@ -72,9 +72,10 @@ def town():
     for x, d, a, n, w, sd, kd in ((1716, 20, 1.75, 46, 5, 1391, 2), (1731, 12, 1.35, 22, 3, 1393, 0), (1764, 16, 1.8, 31, 4, 1395, 1)): root(B, solid | (B.a[..., 3] > 0) & (Y > 440), x, float(B.Y[np.argmax(hole[:, x + 1960]), 0]) - d, a, n, w, sd, .285, kd, K, air)      # 窑坡底下那个洞：顶上垂着根
     root(B, solid, 1962, 392, 1.35, 46, 8, 1581)
     # —— 第 3 件：晒场往东那面崖
-    崖面.calm(K); 崖面.east(K); 崖面.pit(K)
-    U = Whole(镇块, 'upper', box); 崖面.mat(U.B); U.save()
+    崖面.west(K); 崖面.east(K); 崖面.pit(K)
     unbrick(B, 2526, 2662, 0 * xs[None] + 198, 242)      # 第 10 件：窑坡尽头土里悬着的砖
+    # —— 第一轮的尾巴：街面白边、镇42 的白带子
+    崖面.street(B, np.round(surf(xs)).astype(int)); 崖面.shaft(B, K)
     M.save(); C.save()
 def rock1(B, clip, cx, cy, w, h, seed, l=.268, tilt=0., cut=3, lay=False, lip=0, sink=True):
     """一块大石头，上半截露得清楚，下半截慢慢化进土里。cut：削几个角；lay：一层一层的（硬土层顶出来的一截）。"""
@@ -116,6 +117,7 @@ def canal():
         r = np.random.default_rng(k)
         for q in range(5): cx = x + s * r.uniform(6, 56); w = r.uniform(12, 24); cy = y0 + 4 + 44 * min(1, max(0, abs(cx - x) - 15) / 46) ** .9; rock1(P, (Y > y0 + 1) & (Y < y0 + 49) & (s * (X - x) > -8), cx, cy + 3, w, w * .62, k + 20 + 3 * q, .30)
         wet = (P.a[..., 3] > 0) & (np.abs(X - x) < 60) & (Y > y0 + 30 - 0 * X) & (d < 5) & (u > 26); L(P, wet & (d >= 0) & (d < 1), .40, STONE, 0)
+    崖面.well(B, K)
     M.save(); C.save(); N.save(); jing(N)
 def jing(N):                                            # 近岸在游戏里是裁紧的小图：框没变就直接换；变了要让 sand-build 重跑 jing_make.py
     G = CLOUD.parent / 'cloud_steam/art/jing/新/渠'
