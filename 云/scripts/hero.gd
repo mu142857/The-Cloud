@@ -85,6 +85,7 @@ var _view := Sprite2D.new()
 var _light := ShaderMaterial.new()
 var _lamps: Array[Dictionary] = []  # [{at: 世界坐标, r, col}]
 var _lamp_k := 0.0
+var _lamp_repeat := 0.0
 var _lamp_dir := Vector2.UP
 var _lamp_col := Color.WHITE
 
@@ -198,6 +199,7 @@ func set_light(cfg: Dictionary, origin := Vector2.ZERO) -> void:
 	_light.set_shader_parameter("lamp_amt", 0.0)
 	_light.set_shader_parameter("eye_a", EYES[0])
 	_light.set_shader_parameter("eye_b", EYES[1])
+	_lamp_repeat = float(cfg.get("repeat", 0.0))
 	var col := Color(str(cfg.get("lamp", "#ffffff")))
 	for l: Array in cfg.get("lamps", []):
 		_lamps.append({"at": origin + Vector2(l[0], l[1]), "r": float(l[2]), "col": Color(str(l[3])) if l.size() > 3 else col})
@@ -211,10 +213,13 @@ func _update_light(delta: float) -> void:
 	var chest := position + CHEST
 	var best := 0.0
 	for l: Dictionary in _lamps:
-		var k := clampf(1.0 - chest.distance_to(l["at"]) / l["r"], 0.0, 1.0)
+		var d: Vector2 = l["at"] - chest
+		if _lamp_repeat > 0.0:                                     # 横向循环的场景：灯每隔这么远再来一盏
+			d.x = wrapf(d.x, -_lamp_repeat * 0.5, _lamp_repeat * 0.5)
+		var k := clampf(1.0 - d.length() / l["r"], 0.0, 1.0)
 		if k > best:
 			best = k
-			_lamp_dir = l["at"] - chest
+			_lamp_dir = d
 			_lamp_col = l["col"]
 	best = minf(best * 2.0, 1.0)                                   # 走进灯圈一半就全亮
 	_lamp_k = best if delta >= 1.0 else move_toward(_lamp_k, best, delta * 2.5)

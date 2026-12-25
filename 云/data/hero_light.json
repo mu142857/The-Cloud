@@ -1,5 +1,5 @@
 {
- "_note": "主角身上的场景光，一个场景一套（scripts/hero.gd 的 light_for / set_light，shader 是 scripts/hero_light.gdshader）。先按房间名找，没有再按 room.json 的 env 找。like = 先照抄另一套再改。amb 环境色、amb_amt 压多少；key 主光颜色、key_amt 受光边多亮、dir 主光在哪边（屏幕方向，x 右 y 下）、band 亮面几格、shade 背光侧再暗多少；lamps = 近处的灯 [房间 x, 房间 y, 照多远, 可选颜色]，lamp 是默认灯色，lamp_gain / lamp_fill 见 shader。",
+ "_note": "主角身上的场景光，一个场景一套（scripts/hero.gd 的 light_for / set_light，shader 是 scripts/hero_light.gdshader）。先按房间名找，没有再按 room.json 的 env 找。like = 先照抄另一套再改。amb 环境色、amb_amt 压多少；key 主光颜色、key_amt 受光边多亮、dir 主光在哪边（屏幕方向，x 右 y 下）、band 亮面几格、shade 背光侧再暗多少；lamps = 近处的灯 [房间 x, 房间 y, 照多远, 可选颜色]，lamp 是默认灯色，lamp_gain / lamp_fill 见 shader；repeat = 场景横向每隔多远循环一次（灯跟着循环）。前面几条是第二章的房间，后面是别的星球的小样（键 = scenes/<名字>_test.tscn 的名字，屏保也用这些）。",
  "river": {"amb": "#5e72a6", "amb_amt": 0.85, "key": "#b4c8ff", "key_amt": 0.45, "dir": [0.7, -0.7], "band": 2, "shade": 0.22, "lamp": "#ffb86a"},
  "underwater": {"amb": "#6490a8", "amb_amt": 0.85, "key": "#a8e0f0", "key_amt": 0.35, "dir": [0.0, -1.0], "band": 2, "shade": 0.25, "lamp": "#bfeaff"},
  "river_bank": {"like": "river", "lamps": [[996, 185, 64], [1338, 185, 64], [1806, 185, 64]]},
@@ -7,5 +7,16 @@
  "stairwell": {"like": "river", "amb": "#4c5a86", "key_amt": 0.0, "shade": 0.0, "lamps": [[86, 73, 78], [238, 127, 78], [372, 171, 78]]},
  "oldstreet": {"like": "river", "lamps": [[44, 128, 64], [162, 128, 64]]},
  "southbridge": {"like": "river", "lamps": [[148, 191, 64], [1735, 188, 70]]},
- "warehouse": {"like": "underwater", "lamps": [[38, 155, 70, "#ffb86a"], [345, 120, 120]]}
+ "warehouse": {"like": "underwater", "lamps": [[38, 155, 70, "#ffb86a"], [345, 120, 120]]},
+ "canyon": {"amb": "#e6c4bc", "amb_amt": 0.55, "key": "#ffe2b4", "key_amt": 0.3, "dir": [-0.8, -0.5], "band": 2, "shade": 0.14},
+ "canyon_slot": {"amb": "#e4bea4", "amb_amt": 0.55, "key": "#ffdca0", "key_amt": 0.35, "dir": [-0.7, -0.7], "band": 2, "shade": 0.16},
+ "snowfield": {"amb": "#c6bedc", "amb_amt": 0.6, "key": "#f2eeff", "key_amt": 0.2, "dir": [0.0, -1.0], "band": 2, "shade": 0.1},
+ "snowfield_icefall": {"like": "snowfield", "amb": "#bfc0e0"},
+ "snow_upper": {"amb": "#c2c0cc", "amb_amt": 0.6, "key": "#f0f0f8", "key_amt": 0.15, "dir": [0.0, -1.0], "band": 2, "shade": 0.1},
+ "fungal_claude": {"amb": "#d6bcdc", "amb_amt": 0.6, "key": "#ffe6f2", "key_amt": 0.22, "dir": [0.0, -1.0], "band": 2, "shade": 0.1},
+ "fungal_codex": {"amb": "#e2cce0", "amb_amt": 0.45, "key": "#fff0d8", "key_amt": 0.28, "dir": [0.7, -0.7], "band": 2, "shade": 0.12},
+ "fungal_town_ruin": {"amb": "#d2c2d6", "amb_amt": 0.55, "key": "#ffeec0", "key_amt": 0.32, "dir": [0.7, -0.7], "band": 2, "shade": 0.14},
+ "cloud": {"amb": "#7c5e94", "amb_amt": 0.85, "key": "#ffa070", "key_amt": 0.4, "dir": [-1.0, -0.2], "band": 2, "shade": 0.2},
+ "forest": {"amb": "#58826f", "amb_amt": 0.85, "key": "#a8e0c0", "key_amt": 0.25, "dir": [0.0, -1.0], "band": 2, "shade": 0.2, "lamp": "#cdeed6", "repeat": 960, "lamps": [[168, 168, 64], [618, 168, 64]]},
+ "city": {"amb": "#6a7878", "amb_amt": 0.85, "key": "#c8d4d0", "key_amt": 0.0, "dir": [0.0, -1.0], "band": 2, "shade": 0.0, "lamp": "#e6eee4", "lamp_fill": 0.5, "repeat": 240, "lamps": [[130, 160, 76]]}
 }
