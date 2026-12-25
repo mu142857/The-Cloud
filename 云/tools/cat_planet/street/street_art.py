@@ -306,32 +306,14 @@ def dome_house(c, cx=472):
     for i in range(7):
         c.put(c.line([(wx + 2 + i, wy + 5), (wx + i * 1.6 - 2, wy - 1 - (i * 3) % 5)], 1), GREEN if i % 2 else GREEND, 1 - i % 3)
 
-    # 小猫洞（右）：给小个子的。带一块搭扣的门帘，门口三级踏脚
-    fx0, fx1, ftop = cx + 72, cx + 87, by - 24
-    fl = c.rect(fx0, ftop + 6, fx1, by + 1) | c.ell(fx0, ftop, fx1, ftop + 14)
-    frm = grow(fl, 2) & ~fl & (Y <= by + 1)
-    c.put(frm, CREAM, np.where(X < fx0 + 6, 1., -1.) + 1. * (Y < ftop + 3))
-    c.put(fl, DARK, 0)
-    flap = fl & (Y < ftop + 13 + (X - fx0) * .45)                               # 帘子掀起一角
-    c.put(flap, PINKD, q(-1 + .8 * bnoise(X, Y, 3, 5, 85)) - 1. * (X.astype(int) % 4 == 0))
-    c.put(flap & (Y == ftop + 3), IRON, 1)
-    c.cast(frm, 1, 2, 1.5, on=body & ~frm & ~fl)
-    c.put(fl & ~flap & c.rect(fx0 + 3, by - 6, fx0 + 6, by - 3), CYD, 0)        # 洞里一只项圈的小灯
-    for i, (w, h) in enumerate(((24, 4), (17, 4), (10, 4))):                    # 踏脚：摞起来的罐头箱
-        sx0 = cx + 68 + i * 4; sy = G - (i + 1) * 4
-        st = c.rect(sx0, sy, sx0 + w, sy + h - 1)
-        c.put(st, WOOD, np.where(Y == sy, 1., 0.) - 1. * (X > sx0 + w - 3) - 1. * ((X.astype(int) + i * 3) % 7 == 0) * (Y > sy))
-        c.cast(st, 2, 1, 1.5, on=ring)
-    c.put(c.rect(cx + 69, G - 3, cx + 76, G - 2), CREAMD, -1)                   # 箱子上的旧标签
     # 门牌：一块鱼形的小木牌，写着号
     fx_, fy_ = cx + 58, by - 96
     sg = c.blob([(fx_, fy_), (fx_ + 7, fy_ - 4), (fx_ + 16, fy_), (fx_ + 7, fy_ + 4)], 6) | c.poly([(fx_ + 15, fy_), (fx_ + 20, fy_ - 4), (fx_ + 20, fy_ + 4)])
     c.put(sg, WOOD, q(1.2 * relief(sg, 3))); c.put(c.pts([(fx_ + 4, fy_ - 1), (fx_ + 6, fy_), (fx_ + 8, fy_ - 1), (fx_ + 10, fy_ + 1), (fx_ + 7, fy_ + 1)]), INK, 0); c.cast(sg, 1, 2, 1.5, on=body)
     c.put(c.pts([(fx_ + 7, fy_ - 5)]), IRON, 0)
-    # 大人够得着的高度：门边一只拉铃，绳头是个毛球；小个子够不着，所以猫洞边另钉了一只小的
+    # 门边一只拉铃，绳头是个毛球，挂在大人够得着的高度
     c.put(c.rect(dx1 + 12, by - 92, dx1 + 12, by - 62), ROPE, -1); pm = c.ell(dx1 + 9, by - 62, dx1 + 15, by - 56); c.put(pm, PINK, q(1.6 * relief(pm, 3)))
     c.put(c.rect(dx1 + 10, by - 95, dx1 + 14, by - 93), IRON, 1); c.cast(pm, 1, 2, 1., on=body)
-    c.put(c.rect(fx1 + 5, by - 20, fx1 + 5, by - 12), ROPE, -1); c.put(c.rect(fx1 + 4, by - 12, fx1 + 6, by - 10), PINK, 0)
     return dict(body=body, ring=ring, door=door)
 
 
@@ -612,8 +594,6 @@ def ball_lamp(c, x=622):
     c.put(c.rect(cx_ - 2, cy_ + 3, cx_ + 2, cy_ + 6) & ~bands, YELD, -2)        # 里面的铃铛
     c.put(c.rect(cx_ - 1, cy_ - 17, cx_ + 1, cy_ - 13), IRON, 0); c.put(c.pts([(cx_, cy_ - 18)]), CY, 0)
     c.glow(cx_, cy_, (30, 21, 15), WARMRGB, (.07, .10, .14))
-    # 柱子上钉的牌子：小心脚下（小个子高度）
-    sg = c.rect(x - 3, G - 34, x + 3, G - 27); c.put(sg, YELF, np.where(Y == G - 34, 1., 0.)); c.put(c.pts([(x, G - 32), (x, G - 31), (x, G - 29)]), INK, 0)
 
 
 # ---------------------------------------------------------------- 纸箱屋（不戴项圈的人住）
@@ -634,40 +614,29 @@ def box_house(c, x0=648):
     c.put(tp & m, TAPE, 0 + 1. * ((Y.astype(int) + X.astype(int)) % 9 < 2) - 1. * (X > x0 + 116))
     curl = c.poly([(x0 + 112, y0 + 64), (x0 + 119, y0 + 64), (x0 + 122, y0 + 70), (x0 + 116, y0 + 68)]); c.put(curl, TAPE, 2); c.cast(curl, 1, 2, 1.5, on=m)
     c.put(c.rect(x0 + 2, y0 + 3, x1 - 1, y0 + 6) & m & (spots(X, Y, 30, 3, 409, -.5)), TAPE, 0 - 1. * (Y == y0 + 6))   # 顶沿的封箱带，断断续续
-    # 印刷：朝上箭头、易碎杯子、一枚大爪印商标（褪色）、条码
-    def arrow(ax, ay):
-        a = c.poly([(ax, ay + 7), (ax + 5, ay), (ax + 10, ay + 7)]) | c.rect(ax + 3, ay + 7, ax + 7, ay + 15) | c.rect(ax, ay + 18, ax + 10, ay + 19)
-        c.put(a & m & ~(cellrand(X, Y, 410) < .18), CARDD, -2)
-    arrow(x0 + 8, y0 + 40); arrow(x0 + 8, y0 + 66)
-    cup = c.poly([(x0 + 8, y0 + 16), (x0 + 18, y0 + 16), (x0 + 15, y0 + 25), (x0 + 11, y0 + 25)]) | c.rect(x0 + 13, y0 + 25, x0 + 13, y0 + 30) | c.rect(x0 + 10, y0 + 31, x0 + 16, y0 + 31)
-    c.put(cup & m & ~(cellrand(X, Y, 411) < .2), CARDD, -2)
+    # 印刷：只剩一枚褪了色的大爪印商标
     pxx, pyy = x0 + 128, y0 + 56
     paw = c.ell(pxx, pyy, pxx + 20, pyy + 17)
     for dx, dy in ((-4, -11), (4, -16), (14, -16), (23, -10)): paw |= c.ell(pxx + dx, pyy + dy, pxx + 7 + dx, pyy + 8 + dy)
     c.put(paw & m & (spots(X, Y, 6, 6, 412, -.35)), RED.new(L=.60, C=.07), -1)
-    for i, w in enumerate((1, 2, 1, 1, 3, 1, 2, 1, 1, 2)):                             # 条码
-        xx = x0 + 136 + sum((1, 2, 1, 1, 3, 1, 2, 1, 1, 2)[:i]) + i; c.put(c.rect(xx, y0 + 112, xx + w - 1, y0 + 119) & m, CARDD, -3)
-    # 发货单：白纸，红戳，一角翘着
-    lx_, ly_ = x0 + 112, y0 + 84
-    lb = c.poly([(lx_, ly_), (lx_ + 22, ly_), (lx_ + 22, ly_ + 16), (lx_ + 19, ly_ + 19), (lx_, ly_ + 19)])
-    c.put(lb, WHITE, np.where(Y == ly_, 0., -1.)); c.put(c.poly([(lx_ + 19, ly_ + 19), (lx_ + 22, ly_ + 16), (lx_ + 19, ly_ + 16)]), WHITE, -3)
-    scribble(c, lx_ + 2, ly_ + 3, 14, 4, INK, 11, gap=3, on=lb); st = c.ell(lx_ + 12, ly_ + 9, lx_ + 20, ly_ + 17) & lb & ((X.astype(int) + Y.astype(int)) % 2 == 0); c.put(st, RED, 0)
-    c.cast(lb, 1, 1, 1., on=m)
-
-    # 大门：割出来的口子，瓦楞边露着；里面挂一床百衲被当门帘
+    # 大门：割出来的口子，瓦楞边露着；里面挂一幅布门帘，拢到左边用绳子系住
     dx0, dx1, dt = x0 + 28, x0 + 104, G - 128
     door = c.poly([(dx0, G), (dx0 + 1, dt + 2), (dx1 - 1, dt), (dx1, G)])                # 手割的，不正
     c.put(door, DARK, q(.8 * bnoise(X, Y, 12, 9, 420)))
     ed = grow(door, 1) & ~door & m & (Y < G)
     c.put(ed, CARD, np.where((X.astype(int) + Y.astype(int)) % 2 == 0, 2., -2.))        # 瓦楞断口
-    qx = door & (X < dx0 + 36 - 7 * np.sin((Y - dt) / 13.))                              # 掀到一边的被子
-    row = np.floor((Y + 2 * np.sin(X * .4)) / 8); col = np.floor((X + (row % 2) * 4 + cellrand(row, 3, 418) * 3) / 8)
-    pick = (cellrand(col, row, 419) * 5).astype(int)
-    for i, m_ in enumerate((PINKD, CREAMD, CREAMD, TECH, CARDD)):
-        c.put(qx & (pick == i), m_, -2 - 1. * (X > dx0 + 22) + q(.7 * bnoise(X, Y, 4, 9, 421 + i)))
-    c.add(qx & ((((Y + 2 * np.sin(X * .4)).astype(int)) % 8 == 0) | (((X + (row % 2) * 4 + cellrand(row, 3, 418) * 3).astype(int)) % 8 == 0)), -1.)
-    c.add(qx & (np.abs(X - (dx0 + 36 - 7 * np.sin((Y - dt) / 13.))) < 1.5), -1.)             # 被子边
-    c.put(door & c.rect(dx0, dt + 3, dx1, dt + 4), ROPE, 0)                               # 挂被子的绳
+    yt = G - 50                                                                         # 系绳的高度
+    e_ = np.where(Y < yt, dx0 + 15 + 30 * np.clip((yt - Y) / float(yt - dt), 0, 1) ** .55, dx0 + 15 + 11 * np.clip((Y - yt) / 50., 0, 1))
+    qx = door & (X < e_) & (Y > dt + 4) & (Y < G - 2 - (cellrand(X, 1, 418) < .25))
+    u = np.clip((X - dx0) / np.maximum(1., e_ - dx0), 0, .999) * 6; fi = u.astype(int); ff = u - fi
+    CUR = Mat(.60, .042, 250)
+    k = np.array([1., 0., 1., -1., 0., -1.])[fi] - 1. * (ff < .22) - 1. * spots(X, Y, 9, 14, 419, .62) - 1. * (X > e_ - 2)
+    c.put(qx, CUR, k - 1.)
+    c.put(qx & (Y > G - 14) & (Y < G - 10), CREAMD, k - 2.)                              # 下摆一道奶白的边
+    c.add(qx & (np.abs(Y - yt) < 6) & (ff < .5), -1.)                                     # 系住的地方褶子挤在一起
+    tie = door & c.rect(dx0, yt - 1, dx0 + 17, yt + 1); c.put(tie, ROPE, np.where(Y == yt - 1, 1., -1.)); c.put(door & c.rect(dx0 + 14, yt + 2, dx0 + 15, yt + 8), ROPE, -1)
+    for x in range(dx0 + 3, dx0 + 44, 7): c.put(door & c.rect(x, dt + 3, x + 1, dt + 6), IRON, 1)       # 帘环
+    c.put(door & c.rect(dx0, dt + 3, dx1, dt + 3), WOODD, 0)                               # 帘杆
     # 屋里：一盏蜡烛（不用青光的人家），一摞书，一把小凳
     cd = door & c.rect(dx1 - 12, G - 30, dx1 - 10, G - 24); c.put(cd, WHITE, -1); c.put(door & c.pts([(dx1 - 11, G - 32), (dx1 - 11, G - 31)]), WARM, 0)
     c.put(door & c.rect(dx1 - 18, G - 23, dx1 - 4, G - 22), WOOD, -1); c.put(door & (c.rect(dx1 - 17, G - 21, dx1 - 16, G - 1) | c.rect(dx1 - 6, G - 21, dx1 - 5, G - 1)), WOODD, -2)
@@ -721,14 +690,17 @@ def box_house(c, x0=648):
     c.put(hS & c.rect(x0 + 112, y0 - 17, x0 + 120, y0 - 12), CREAMD, -1)                       # 洞里一团睡着的毛
     # 屋顶上的风向鸡是一只纸折的鱼；一根竹竿挑着晾衣绳
     pole = c.rect(x1 - 3, y0 - 16, x1 - 2, y0); c.put(pole, WOOD, np.where(X == x1 - 3, 1., -1.))
-    # 手写的门牌：一块撕下来的纸板，歪着钉
-    bd = c.poly([(x0 + 3, G - 46), (x0 + 23, G - 49), (x0 + 24, G - 38), (x0 + 4, G - 35)]); c.put(bd, CREAM, q(.7 * bnoise(X, Y, 5, 4, 460))); scribble(c, x0 + 6, G - 45, 14, 3, INK, 13, gap=3, on=bd); c.cast(bd, 1, 2, 1.5, on=m); c.put(c.pts([(x0 + 14, G - 47)]), IRON, -1)
     c.cast(m, 3, 0, 0., on=None)
     return x1 - 3, y0 - 14
 
 
 # ---------------------------------------------------------------- 右半条街
-def right_end(c, line_from):
+LINE_FROM = (811, 62)
+LAUNDRY_FRAMES = 8
+
+
+def right_end(c, line_from, lc=None, ph=0.):
+    """lc 给了就把晾的衣服画到 lc 上（单独一层，随风摆），不给就画在 c 上。ph 是风的相位。"""
     X, Y = c.XX, c.YY
     # 激光笔路灯：一根细杆，头上一只会转的笔，在地上打一个红点
     px = 1096
@@ -747,6 +719,17 @@ def right_end(c, line_from):
     ln = c.line([(x, L_(x)) for x in range(x0, x1 + 1, 3)], 1); c.put(ln, ROPE, -2)
 
     def hang(x, w, h, mat, seed, kind='shirt', stripe=None):
+        """先在一张空的上画好，再一行行往旁边挪：夹子那一行不动，越往下摆得越开，下摆比腰慢半拍。"""
+        t = Lay(c.W, c.H); _hang(t, x, w, h, mat, seed, kind, stripe)
+        dst = lc if lc is not None else c
+        y = int(L_(x + w / 2)) - 2; A = 1.2 + h / 15.; p_ = ph - x * .021
+        for yy in range(y, min(c.H, y + h + 4)):
+            tt = max(0., (yy - y - 3) / float(h))
+            dx = int(round(A * tt ** 1.3 * math.sin(p_) + .45 * A * tt ** 2.2 * math.sin(2 * p_ - 1.1)))
+            row, lev = np.roll(t.mid[yy], dx), np.roll(t.lev[yy], dx); z = row >= 0
+            dst.mid[yy][z] = row[z]; dst.lev[yy][z] = lev[z]
+
+    def _hang(c, x, w, h, mat, seed, kind, stripe):
         y = int(L_(x + w / 2)) + 1
         if kind == 'dress':                                   # 巨大的背带裙：两根肩带、方胸片、腰上一道带子、打褶的大下摆
             wy_ = y + int(h * .34)
@@ -830,8 +813,8 @@ def street_props(c):
         if w > 20:
             c.put(bw & c.rect(x + 2, G - h + 3, x + w - 2, G - h + 4), CYX, 0); scribble(c, x + 9, G - 4, 9, 1, INK, 603, on=bw)
             fd = c.blob([(x + 4, G - h), (x + 9, G - h - 3), (x + 16, G - h - 2), (x + 23, G - h)], 6) & (Y < G - h); c.put(fd, ROPE.new(L=.52, C=.06, h=50), q(1.5 * relief(fd, 2)) - 1. * (cellrand(X, Y, 604) < .3))
-    # 奶瓶：两只满的一只空的，放在小猫洞的踏脚边
-    for i, (x, full) in enumerate(((566, 1), (571, 1), (577, 0))):
+    # 奶瓶：两只满的一只空的，放在门边
+    for i, (x, full) in enumerate(((532, 1), (537, 1), (543, 0))):
         bt = c.rect(x, G - 9, x + 3, G - 1) | c.rect(x + 1, G - 12, x + 2, G - 10)
         c.put(bt, WHITE if full else GLASS.new(L=.70, C=.03), np.where(X == x, 1., np.where(X == x + 3, -2., 0.)))
         c.put(c.rect(x + 1, G - 13, x + 2, G - 13), CYD if full else IRON, 0)
@@ -879,7 +862,8 @@ def build_main(only=None):
     dome_house(c)
     ball_lamp(c)
     lf = box_house(c)
-    right_end(c, lf)
+    assert lf == LINE_FROM, lf
+    right_end(c, lf, lc=Lay(MW, 270) if only == 'no_laundry' else None)
     street_props(c)
     ground_shadows(c)
     return c
@@ -1096,8 +1080,6 @@ def build_mid():
     wire(750, 150, 862, 96, 10, M_WOOD, -1, hang=((762, 9, 10, M_CL2), (776, 28, 34, M_CL), (822, 7, 8, M_WALL)))
     # 矮墙（压在它们前面）
     c.put(wall, M_WOOD, k - 1. * spots(X, Y, 7, 12, 902, .5))
-    for x in range(30, 960, 133):                                               # 墙上贴的旧告示
-        pp = c.rect(x, base - 17, x + 8, base - 7); c.put(pp, M_WALL, 1); scribble(c, x + 1, base - 15, 7, 2, M_DK, 940 + x, gap=3, on=pp)
     cond = c.rect(0, base - 25, 960, base - 24); c.put(cond, TECHD, np.where(Y == base - 25, 1., -1.))            # 墙头一根线管，隔一段一只灯
     for x in range(48, 960, 96): c.put(c.rect(x, base - 27, x + 2, base - 26), CYD, 0); c.glow(x + 1, base - 26, (5,), CYRGB, (.12,))
     return c.render(fog=(HAZE, .50))
@@ -1149,9 +1131,22 @@ if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True); (OUT / '_preview').mkdir(exist_ok=True)
     L = {}
     L['sky'] = build_sky(); L['ridge'] = build_ridge(); L['far'] = build_far(); L['midfar'] = build_midfar(); L['mid'] = build_mid()
-    L['main'] = build_main().render(); L['front'] = build_front()
+    full = Image.fromarray(build_main().render())                     # 带衣服的，只用来拼静态预览
+    L['main'] = build_main('no_laundry').render(); L['front'] = build_front()
     L = {k: Image.fromarray(v) for k, v in L.items()}
     for k, im in L.items(): im.save(OUT / f'{k}.png')
+    # 晾的衣服单独一层：8 帧，裁到刚好，位置写在 laundry.json（贴在 main 上面、front 下面）
+    fr = []
+    for i in range(LAUNDRY_FRAMES):
+        lc = Lay(MW, 270); right_end(Lay(MW, 270), LINE_FROM, lc=lc, ph=2 * math.pi * i / LAUNDRY_FRAMES); fr.append(lc.render())
+    al = np.max([f[..., 3] for f in fr], 0); ys, xs = np.nonzero(al); bx0, bx1, by0, by1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    sheet = np.concatenate([f[by0:by1, bx0:bx1] for f in fr], 1); Image.fromarray(sheet).save(OUT / 'laundry.png')
+    json.dump(dict(x=int(bx0), y=int(by0), w=int(bx1 - bx0), h=int(by1 - by0), frames=LAUNDRY_FRAMES, frame_ms=140, on='main'), open(OUT / 'laundry.json', 'w'))
+    gif = []
+    for f in fr:
+        m2 = Image.alpha_composite(L['main'], Image.fromarray(f)); g = compose(dict(L, main=m2), 640); gif.append(g.resize((960, 540), Image.NEAREST).convert('P', palette=Image.ADAPTIVE, colors=255))
+    gif[0].save(OUT / '_preview' / '晾衣绳_随风_2倍.gif', save_all=True, append_images=gif[1:], duration=140, loop=0)
+    main_nl = L['main']; L['main'] = full
     strip = compose(L, 0, MW); strip.save(OUT / '_preview' / '整条街.png'); strip.resize((MW * 3, 810), Image.NEAREST).save(OUT / '_preview' / '整条街_3倍.png')
     for i, x in enumerate(range(0, 1200, 240)): strip.crop((x, 30, x + 240, 270)).resize((960, 960), Image.NEAREST).save(f'/tmp/z{i}.png')
     # 尺寸对照：人物先用纯色占位（人物另有线程在画），只为了看门、路灯、踏脚的大小对不对
