@@ -35,27 +35,11 @@ const POSES := {
 			[Vector2(0, -34), Vector2(0.5, -27.8), Vector2(-2.2, -21.6), Vector2(0.9, -15.4), Vector2(1.6, -9.2), Vector2(-2, -4), Vector2(-10, -3), Vector2(-13, -6)],
 			[Vector2(0, -34), Vector2(-2.1, -27.8), Vector2(1.3, -21.6), Vector2(1.3, -15.4), Vector2(-2.1, -9.2), Vector2(2, -4), Vector2(10, -3), Vector2(13, -6)],
 			[Vector2(0, -34), Vector2(1.6, -27.8), Vector2(0.9, -21.6), Vector2(-2.2, -15.4), Vector2(0.5, -9.2), Vector2(0, -4), Vector2(3, -2)]]},
-	"bench": {"hem": Vector2(-10, -25), "rot": 1, "h": 29, "w": 0.55, "hat": Vector2(0, 0), "head": Vector2(-1, 0),
-		"arms": [[Vector2(12, -8), Vector2(23, -8)], [Vector2(14, -26), Vector2(23, -27)]], "slip": 2,
-		"legs": [[Vector2(-6, -29), Vector2(-24, -30), Vector2(-46, -30), Vector2(-60, -30)],
-			[Vector2(-6, -23), Vector2(-24, -23), Vector2(-46, -23), Vector2(-60, -24)],
-			[Vector2(-6, -24), Vector2(-28, -26), Vector2(-44, -22), Vector2(-45, -12), Vector2(-45, -3)],
-			[Vector2(-6, -26), Vector2(-26, -27), Vector2(-46, -27), Vector2(-62, -27)],
-			[Vector2(-6, -24), Vector2(-30, -25), Vector2(-51, -23), Vector2(-54, -12), Vector2(-54, -3)],
-			[Vector2(-6, -22), Vector2(-24, -22), Vector2(-40, -23), Vector2(-56, -22)]]},
 	"pot": {"hem": Vector2(0, -43), "rot": 2, "h": 18, "w": 1.0, "hat": Vector2(0, 0), "head": Vector2(0, 0),
 		"arms": [[Vector2(-22, -20), Vector2(-24, -39)], [Vector2(24, -20), Vector2(26, -39)]], "slip": 4,
 		"legs": [[Vector2(0, -41), Vector2(-16, -50), Vector2(-36, -58), Vector2(-46, -50), Vector2(-40, -44)], [Vector2(0, -41), Vector2(-3, -62), Vector2(-6, -86), Vector2(2, -96), Vector2(8, -89)],
 			[Vector2(0, -41), Vector2(16, -50), Vector2(36, -58), Vector2(46, -50), Vector2(40, -44)], [Vector2(-2, -41), Vector2(-12, -60), Vector2(-26, -80), Vector2(-37, -78), Vector2(-34, -69)],
 			[Vector2(2, -41), Vector2(12, -60), Vector2(28, -78), Vector2(39, -74), Vector2(34, -66)], [Vector2(1, -41), Vector2(6, -56), Vector2(12, -70), Vector2(20, -72), Vector2(19, -64)]]},
-	"sign": {"hem": Vector2(0, -28), "rot": 0, "h": 26, "w": 0.6, "hat": Vector2(0, 0), "head": Vector2(0, 0),
-		"arms": [[Vector2(14, -10), Vector2(42, -9)], [Vector2(26, -20), Vector2(52, -20)]], "slip": "R",
-		"legs": [[Vector2(0, -30), Vector2(2.1, -24.6), Vector2(-1.3, -19.2), Vector2(-1.2, -13.8), Vector2(2.1, -8.4), Vector2(-1, -4), Vector2(-7, -2)],
-			[Vector2(0, -30), Vector2(-1.7, -24.6), Vector2(-0.8, -19.2), Vector2(2.2, -13.8), Vector2(-0.6, -8.4), Vector2(1, -4), Vector2(7, -2)],
-			[Vector2(0, -30), Vector2(-0.4, -24.6), Vector2(2.2, -19.2), Vector2(-1, -13.8), Vector2(-1.5, -8.4), Vector2(0, -4), Vector2(0, -2)],
-			[Vector2(0, -30), Vector2(0.5, -24.6), Vector2(-2.2, -19.2), Vector2(0.9, -13.8), Vector2(1.6, -8.4), Vector2(-2, -4), Vector2(-10, -3), Vector2(-13, -6)],
-			[Vector2(0, -30), Vector2(-2.1, -24.6), Vector2(1.3, -19.2), Vector2(1.3, -13.8), Vector2(-2.1, -8.4), Vector2(2, -4), Vector2(10, -3), Vector2(13, -6)],
-			[Vector2(0, -30), Vector2(1.6, -24.6), Vector2(0.9, -19.2), Vector2(-2.2, -13.8), Vector2(0.5, -8.4), Vector2(0, -4), Vector2(3, -2)]]},
 	"teapot": {"hem": Vector2(0, -5), "rot": 0, "h": 20, "w": 1.6, "hat": Vector2(0, 0), "head": Vector2(0, 2),
 		"arms": [[Vector2(-34, -18), Vector2(-17, -4)], [Vector2(26, -2), Vector2(38, -26)]], "slip": "R",
 		"legs": [[Vector2(-2, -6), Vector2(-10, -4), Vector2(-18, -3), Vector2(-22, -5)], [Vector2(0, -6), Vector2(-2, -4), Vector2(3, -3), Vector2(6, -3)],
@@ -63,8 +47,7 @@ const POSES := {
 			[Vector2(0, -6), Vector2(2, -3), Vector2(-3, -2), Vector2(-7, -2)], [Vector2(2, -6), Vector2(7, -3), Vector2(13, -2), Vector2(17, -3)]]},
 }
 ## 周围是什么样 → 先挑哪几个（前面的更合适）
-const FIT := {"wall": ["star", "sign", "teapot", "lamp"], "tall": ["tree", "lamp", "sign", "pot"], "low": ["bench", "pot", "teapot", "tree"],
-	"open": ["pot", "lamp", "bench", "tree", "teapot"], "slope": ["tree", "lamp", "star", "sign"]}
+const FIT := {"wall": ["star"], "pole": ["lamp", "tree"], "tall": ["tree", "lamp"], "low": ["pot", "teapot"], "open": ["teapot"], "slope": ["teapot"]}
 const STAND := {"hem": Vector2(0, -13), "rot": 0, "h": 29, "w": 1.0, "hat": Vector2.ZERO, "head": Vector2.ZERO,
 	"arms": [[Vector2(-9, -12), Vector2(-6, -6)], [Vector2(13, -12), Vector2(12, -6)]]}
 const DUCK := {"hem": Vector2(0, -5), "rot": 0, "h": 15, "w": 1.15, "hat": Vector2(0, -5), "head": Vector2.ZERO,
@@ -94,6 +77,7 @@ var _shake := 0
 var _look := 0                      # 眼珠：-1 / 0 / 1
 var _eye := 1                       # 0 闭着 1 平常 2 瞪大
 var _drawn := ""
+var _hop := 0                       # 蹦起来几像素（hero_octo 挪的时候用）
 
 
 func _ready() -> void:
@@ -217,14 +201,19 @@ static func _spring(k: float) -> float:
 
 
 # ===================================================================== 挑姿势
-## 看看背后和两边：正背后是一整面 = wall；旁边有又高又细的 = tall；有矮的东西 = low；坡 = slope；什么都没有 = open
-func around() -> String:
-	if absi(_slope(-26)) > 6 or absi(_slope(26)) > 6:
-		return "slope"
-	var tall := 0
-	var low := 0
-	var wall := 0
-	for dx in range(-56, 57, 4):
+## 照真实章鱼做的那一组（scripts/hero_octo.gd）换掉这两张表
+func _poses() -> Dictionary:
+	return POSES
+
+
+func _fit() -> Dictionary:
+	return FIT
+
+
+## 左右这么远以内，每 4 像素一列：地面上的东西有多高（0 = 空地）
+func _heights(reach: int) -> Dictionary:
+	var out := {}
+	for dx in range(-reach, reach + 1, 4):
 		var hh := 0
 		for s: Dictionary in sources:
 			var im: Image = s["img"]
@@ -236,28 +225,53 @@ func around() -> String:
 				continue
 			var n := 0
 			for y in range(6, 96, 3):
-				var yy := int(_ground[SURVEY + dx] - y - o.y)
+				var yy := int(_ground[clampi(SURVEY + dx, 0, SURVEY * 2)] - y - o.y)
 				if yy < 0 or yy >= im.get_height() or im.get_pixel(x, yy).a < 0.5:
 					break
 				n = y
 			hh = maxi(hh, n)
-		if absi(dx) <= 24 and hh > 60:
-			wall += 1
-		if hh > 54:
+		out[dx] = hh
+	return out
+
+
+## 站在 at（离他几像素）那里算什么地方：背后一整面 = wall；背后正好一根又高又细的 = pole；旁边有高的 = tall；有矮的 = low；坡 = slope；什么都没有 = open
+func _place_kind(hs: Dictionary, at: int) -> String:
+	var g0 := _ground[SURVEY + at]
+	for s in [-26, 26]:
+		if absf(_ground[clampi(SURVEY + at + s, 0, SURVEY * 2)] - g0) > 6.0:
+			return "slope"
+	var wall := 0
+	var pole := 0
+	var tall := 0
+	var low := 0
+	for dx in range(-40, 41, 4):
+		var hh: int = hs.get(at + dx, 0)
+		if hh > 60:
 			tall += 1
+			wall += 1 if absi(dx) <= 24 else 0
+			pole += 1 if absi(dx) <= 4 else 0
 		elif hh > 9:
 			low += 1
 	if wall >= 11:
 		return "wall"
+	if pole >= 2:
+		return "pole"
 	if tall > 0:
 		return "tall"
 	return "low" if low > 1 else "open"
 
 
+func around() -> String:
+	return _place_kind(_heights(40), 0)
+
+
 func _pick() -> String:
 	if force != "":
 		return force
-	var list: Array = FIT[around()]
+	return _least_used(_fit()[around()])
+
+
+func _least_used(list: Array) -> String:
 	var best: String = list[0]
 	var bi := 99
 	for n: String in list:                         # 最久没用过的先来；都没用过就按合适的顺序
@@ -317,7 +331,7 @@ func _duck() -> Dictionary:
 
 
 func _goal() -> Dictionary:
-	var src: Dictionary = POSES[pose]
+	var src: Dictionary = _poses()[pose]
 	var d := src.duplicate()
 	var out: Array = []
 	for i in 6:
@@ -347,7 +361,7 @@ static func _curve(goal: Array) -> Array:
 	return out
 
 
-static func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
+func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	var o := {"rot": b["rot"] if k > 0.3 else a["rot"]}
 	for n in ["hem", "h", "w", "hat", "head"]:
 		o[n] = lerp(a[n], b[n], k)
@@ -370,13 +384,13 @@ static func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 
 # ===================================================================== 画
 func _show_pose(d: Dictionary) -> void:
-	var key := "%s|%.2f|%d|%d|%d|%.3f|%.3f" % [pose, _slip, _shake, _eye, _look, _p, _back]
+	var key := "%d|%s|%.2f|%d|%d|%d|%.3f|%.3f" % [_hop, pose, _slip, _shake, _eye, _look, _p, _back]
 	if key == _drawn:
 		return
 	_drawn = key
 	_im.fill(Color(0, 0, 0, 0))
 	var k := 1.0 if state == HIDDEN else clampf(_p / T_DUCK, 0.0, 1.0) if state == CURLING else clampf(_back * 2.0, 0.0, 1.0)
-	var o := Vector2(CO.x + _shake, CO.y + _base() * k)
+	var o := Vector2(CO.x + _shake, CO.y + _base() * k - _hop)
 	for i in 6:
 		var pts: Array = []
 		for v: Vector2 in d["legs"][i]:
@@ -492,8 +506,10 @@ func _eyes_at(at: Vector2i) -> void:
 
 func _arm_at(i: int, h: int, w: float, a: Array) -> void:
 	var sh := Vector2(LO) + Vector2((-7.0 if i == 0 else 9.0) * minf(w, 1.25), -(h - 7.0) * 0.85)
-	var m: Vector2 = Vector2(LO) + a[0]
-	var hand: Vector2 = Vector2(LO) + a[1]
+	_arm_line(i, sh, Vector2(LO) + a[0], Vector2(LO) + a[1])
+
+
+func _arm_line(i: int, sh: Vector2, m: Vector2, hand: Vector2) -> void:
 	var x0 := int(minf(sh.x, minf(m.x, hand.x))) - 5
 	var x1 := int(maxf(sh.x, maxf(m.x, hand.x))) + 6
 	var y0 := int(minf(sh.y, minf(m.y, hand.y))) - 5
