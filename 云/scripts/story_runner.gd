@@ -111,6 +111,7 @@ const STEPS := ["say", "narr", "walk", "face", "wait", "show", "hide", "give", "
 	"choice", "elephant_call", "journal_strike", "count", "journal_mark", "drawing_closeup", "treeline_match", "fuel", "camera",
 	"mechanic", "todo_mechanic", "form", "follow", "water", "closeup",   # 后六个：多房间章节（docs/river_rooms_contract.md）
 	"pose",   # pose：通用角色的图斜过来 / 挪一点 / 压到物件后面（_pose）
+	"planet",   # planet：换一颗星球在星图上的样子（scripts/star_map.gd，玩家的选择改变星球）
 	"barter",   # barter：以物易物（scripts/barter.gd，剧本顶层 "barter" 表）
 	"cycle",   # cycle：一次念一句，一直按一直往下念（_cycle_next，阿汀的河岸条例）
 	"flashback", "flashback_wake",   # 母星闪回（scripts/flashback.gd）
@@ -123,6 +124,8 @@ const COCKPIT_STEPS := {"debris_steer": "res://scripts/cockpit_debris.gd", "keep
 	"cockpit_dash": "res://scripts/cockpit_dash.gd",   # 驾驶舱（cockpit_dash：飞行一结尾往前一冲）
 	"cockpit_meteor": "res://scripts/cockpit_meteor.gd"}   # cockpit_meteor：飞行一大陨石砸中后冒烟、爆炸、永燃之木掉下去（11-08）
 const BURN_PICK_GD := preload("res://scripts/burn_pick.gd")    # burn_pick：选烧什么的模板（_burn_pick）
+const STAR_MAP := "res://scripts/star_map.gd"         # 12-25 星际地图的数据和状态；剧本 {"do": "planet", "id", "state"} 改一颗星球的样子
+const STAR_MAP_UI := "res://scripts/star_map_ui.gd"   # pick 带 "ui": "starmap"：整屏星图，挑一颗星球飞过去
 const COCKPIT_NAV := "res://scripts/cockpit_nav.gd"   # pick 带 "ui": "nav" / "action"：驾驶舱里的行动选择 + 二次确认（终章）
 const HOOKS := {
 	"crash": ["crash_wake", "wake", "crash", "intro", "opening"],
@@ -836,6 +839,8 @@ func _step(st: Dictionary) -> String:
 			await _guide(st)
 			if not pending_guide.is_empty() and not pending_guide.has("scene"):
 				return "__pause__"
+		"planet":
+			(load(STAR_MAP) as GDScript).set_state(str(st.get("id", "")), str(st.get("state", "default")))
 		"goto":
 			return str(st.get("scene", ""))
 		"pick":
@@ -2337,6 +2342,25 @@ func _pick(st: Dictionary) -> String:
 	var opts: Array = st.get("options", [])
 	if opts.is_empty():
 		return ""
+	if str(st.get("ui", "")) == "starmap":
+		# 12-25 星际地图（scripts/star_map_ui.gd）：选项的 id = 星球 id（data/star_map.json），列了的才能降落；选了哪颗就走它的 scene。
+		# 跳节拍 / 自动玩：不开界面，直接算到了那颗星球
+		var si := clampi(_auto_pick(st) if auto != "" or ff else 0, 0, opts.size() - 1)
+		var sm_gd: GDScript = load(STAR_MAP)
+		if not (auto != "" or ff):
+			var ids: Array = []
+			for o in opts:
+				ids.append(str(o.get("id", "")))
+			var sm: Control = (load(STAR_MAP_UI) as GDScript).new()
+			sm.name = "star_map"
+			dlg.add_child(sm)
+			cockpit_ui = sm
+			var picked: String = await sm.play({"allowed": ids, "sfx": dlg.sfx, "stay": st.get("stay", false)})
+			cockpit_ui = null
+			sm.queue_free()
+			si = maxi(ids.find(picked), 0)
+		sm_gd.arrive(str(opts[si].get("id", "")))
+		return str(opts[si].get("scene", ""))
 	if str(st.get("ui", "")) in ["nav", "action"] and world.cockpit != null and world.room == "cockpit":
 		var ai := _auto_pick(st) if auto != "" or ff else -1
 		if ff:
