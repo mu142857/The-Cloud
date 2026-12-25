@@ -1,17 +1,17 @@
-"""猫娘宝宝星球 · 17 包装线（bz）排队大厅那一屏（打磨稿，没接进游戏）。
+"""猫娘宝宝星球 · 17 包装线（bz）装胶囊那一屏的不动的部分（打磨稿，没接进游戏）。
 
-    python3 scene.py            出图到 art/cat_planet/bz/
+    python3 anim.py             出静态图、分层、动图到 art/cat_planet/bz/
 
 这一间的主梗：猫是液体。胶囊只有小一号的，睡着的宝宝从漏斗里流进去，刚好填满。
 画面从左下往右上看：
-    漏斗（头朝下流进去）→ 软垫猫爪按耳朵→ 第一层带子往右 → 右边提升筒
-    → 第二层往左 → 左边提升筒 → 第三层往右 → 值班员拍一下 → 上膛口（通大炮）。
+    小窝顺滑道滑下来 → 漏斗（宝宝脚朝下沉进去，从嘴底下流进胶囊）→ 软垫猫爪按耳朵
+    → 一小段带子 → 黑箱（里面的事不给看）→ 管道 → 上层出口罩 → 值班员拍一下 → 上膛口（通大炮）。
 墙上是手翻的大指标牌，翻牌的人趴在最后一格里睡着了。
 
-和大炮那间（launch_bay）的分工：这里管装、排队、大牌子、拍一下；
-那边的过秤、扣玻璃筒、盖章用户看过说没问题，留着；这里不画过秤和扣筒。宝宝和胶囊直接用那边的零件。
+作者 12-25 说宝宝太多会重复，「过了一段流水线就进入管道或者黑箱就可以了」，所以只留一段带子。
+大炮那间（launch_bay）的过秤、扣玻璃筒留在那边，这里不画。宝宝和胶囊直接用那边的零件。
 
-画布 720×405，地面 y=345，和大炮那间一样。人物是占位（占位人物/）。
+画布 720×405，地面 y=345，和大炮那间一样。人物是占位（占位人物/）。会动的东西在 anim.py。
 """
 import os, sys, json, math
 import numpy as np
@@ -25,8 +25,11 @@ import baby as B
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', '..', 'art', 'cat_planet', 'bz'))
 FLOOR = 345
 T1, T2, T3 = 318, 250, 182            # 三层带面
-T1X = (40, 560); T2X = (196, 604); T3X = (152, 672)
-PITCH = 30
+T1X = (26, 372); T3X = (556, 702)
+PITCH1, PITCH3 = 46, 30
+FX = 84                                # 漏斗底下那只胶囊的左边
+BOX = (352, 150, 472, FLOOR)           # 黑箱
+HOOD = (560, 598)                      # 第三层带子上的出口罩
 
 WALL = ramp((.46, .035, 310), (.55, .035, 340), (.64, .035, 30), (.72, .036, 62), (.79, .036, 78), (.855, .032, 88), (.905, .026, 93), (.94, .02, 96))
 TILE = ramp((.52, .035, 320), (.62, .035, 10), (.71, .036, 50), (.79, .036, 72), (.86, .032, 86), (.91, .026, 92), (.95, .018, 96))
@@ -246,13 +249,6 @@ def flipper(L, hx, hy):
     box(L, cx, cy, cx + 14, cy + 18, FLAP, 2)
     rows(L, cx + 3, cy + 3, DIG['2'], {'1': oklch(.74, .12, 20)})
     L.flat(rect(ax, hy + 31, ax + 3, hy + 35), SKIN[3]); L.flat(rect(ax, hy + 35, ax + 3, hy + 35), SKIN[1]); L.flat(rect(ax + 3, hy + 31, ax + 3, hy + 34), SKIN[2])
-    # 呼噜
-    for (dx, dy, s) in [(19, 6, 0), (24, 0, 1)]:
-        zx, zy = hx + dx, hy + dy
-        n = 3 + s
-        L.flat(rect(zx, zy, zx + n, zy), CYAND); L.flat(rect(zx, zy + n, zx + n, zy + n), CYAND)
-        for k in range(1, n):
-            px(L, zx + n - k, zy + k, CYAND)
 
 
 def stairs(L):
@@ -331,30 +327,17 @@ def lamps(L):
 
 
 def supports(L):
-    """三层带子的腿和横撑，在墙前面、带子后面。"""
-    for x in (214, 330, 446, 588):
-        L.shade(rect(x + 5, T3 + 10, x + 7, FLOOR), .9)
-        L.put(rect(x, T3 + 8, x + 2, FLOOR), MET, 3); L.put(rect(x, T3 + 8, x, FLOOR), MET, 4)
-        for yy in (T3 + 30, T2 + 30):
-            L.put(line([(x + 1, yy), (x + 13, yy - 20)], 1), MET, 2)
-    for x in (62, 140):
+    """第三层后面的走台（值班员站的地方）和底下的腿。"""
+    for x in (62,):
         L.put(rect(x, T1 + 8, x + 2, FLOOR), MET, 3)
-    # 第三层后面的走台（值班员站的地方）
-    L.shade(rect(486, T3 + 2, 706, T3 + 14), .86)
-    box(L, 480, T3 - 9, 700, T3 - 5, MET, 3, 4)
-    for x in range(484, 700, 6):
+    L.shade(rect(554, T3 + 2, 706, T3 + 14), .86)
+    box(L, 548, T3 - 9, 700, T3 - 5, MET, 3, 4)
+    for x in range(552, 700, 6):
         L.put(rect(x, T3 - 4, x + 2, T3 - 3), MET, 1)
-    for x in (490, 692):
+    for x in (556, 692):
+        L.shade(rect(x + 5, T3 + 12, x + 7, FLOOR), .9)
         L.put(rect(x, T3 - 4, x + 2, FLOOR), MET, 2); L.put(rect(x, T3 - 4, x, FLOOR), MET, 3)
-    # 值班员的小桌：搪瓷缸、一小瓶擦玻璃的水、抹布
-    box(L, 500, T3 - 46, 540, T3 - 43, CRM, 4, 9)
-    L.put(rect(503, T3 - 42, 504, T3 - 10), MET, 2); L.put(rect(536, T3 - 42, 537, T3 - 10), MET, 2)
-    L.put(rect(506, T3 - 54, 513, T3 - 47), CRM, 6); L.put(rect(512, T3 - 54, 513, T3 - 47), CRM, 4); L.put(rect(506, T3 - 54, 513, T3 - 54), MET, 4)
-    L.put(rect(514, T3 - 52, 515, T3 - 49), CRM, 5); paw(L, 507, T3 - 52, RED)
-    for (sx, sy) in [(508, T3 - 58), (510, T3 - 61)]:
-        L.lit(rect(sx, sy, sx + 1, sy + 1), (255, 255, 250), .55)
-    L.put(rect(521, T3 - 55, 525, T3 - 47), np.array([CYAND, CYAN]), 1); L.put(rect(522, T3 - 58, 524, T3 - 56), MET, 4); px(L, 525, T3 - 58, MET[4])
-    L.put(rect(529, T3 - 49, 538, T3 - 47), YEL, 4); L.put(rect(531, T3 - 50, 536, T3 - 50), YEL, 5)
+    L.put(line([(557, T3 + 60), (600, T3 + 12)], 1), MET, 2); L.put(line([(692, T3 + 60), (650, T3 + 12)], 1), MET, 2)
 
 
 def breech(L):
@@ -372,10 +355,6 @@ def breech(L):
         bx, by = int(cx + 28.5 * math.cos(a)), int(cy + 28.5 * math.sin(a))
         if bx < W:
             px(L, bx, by, MET[1]); px(L, bx, by - 1, MET[5])
-    # 胶条帘子：几条竖着的半透明条
-    for k, x in enumerate(range(684, 720, 5)):
-        m = rect(x, cy - 22, x + 2, cy + 6 + (k * 5) % 9) & hole
-        L.lit(m, (150, 170, 190), .45)
     # 口子上面一盏青灯和一块编号牌
     L.put(rect(686, T3 - 74, 700, T3 - 66), DARK, 1); L.flat(rect(688, T3 - 72, 691, T3 - 68), CYAN); L.flat(rect(694, T3 - 72, 698, T3 - 68), DARK[3])
     return hole
@@ -406,99 +385,45 @@ def ticket(L):
 
 # ---------------------------------------------------------------- 带子
 def belt(L, x0, x1, y, right, seed):
+    """带子：铆钉是会动的，在 anim.py 里画。"""
     L.put(rect(x0, y, x1, y + 6), BELT, 1)
     L.put(rect(x0, y, x1, y), BELT, 3); L.put(rect(x0, y + 1, x1, y + 1), BELT, 2); L.put(rect(x0, y + 6, x1, y + 6), BELT, 0)
-    for x in range(x0 + 3, x1 - 2, 10):
-        L.put(rect(x, y + 3, x + 1, y + 4), MET, 2); px(L, x, y + 3, MET[4])
     for xe in (x0, x1):
         L.put(disc(xe + .5, y + 3.5, 5), MET, 2); L.put(disc(xe + .5, y + 3.5, 2.2), MET, 4)
-    # 侧板：奶白，上面隔一段一个箭头
     box(L, x0 + 6, y + 7, x1 - 6, y + 11, CRM, 4, seed)
     for x in range(x0 + 30, x1 - 20, 60):
         arrow(L, x, y + 7, right, YEL[2])
     wear(L, rect(x0, y + 7, x1, y + 11), seed, .9, .5, 5)
 
 
-def lift(L, x, y_top, y_bot, up_at):
-    """提升筒：奶白的方筒，前面一条玻璃，里面看得见正往上走的一只。"""
-    L.put(rect(x, y_top, x + 35, y_bot), CRM, 4)
-    cyl_v(L, x, y_top, x + 5, y_bot, CRM); cyl_v(L, x + 30, y_top, x + 35, y_bot, CRM, 1)
-    L.put(rect(x - 1, y_top - 4, x + 36, y_top), YEL, 4); L.put(rect(x - 1, y_top - 4, x + 36, y_top - 4), YEL, 6)
-    L.put(rect(x - 1, y_bot - 3, x + 36, y_bot), YEL, 3)
-    win = rect(x + 6, y_top + 4, x + 29, y_bot - 7)
-    L.put(win, DARK, 2 - (YY - y_top) / 80)
-    return win
-
-
-def capsule_row(L, xs, y, start, seal, tag, place, tier, skip=()):
-    for k, x in enumerate(xs):
-        if k in skip:
-            continue
-        i = (start + k * 5) % len(B.BABIES)
-        c = B.capsule(i, seal=seal, tag=tag and k % 3 != 1)
-        L.paste(c, x, y - B.CH)
-        if tag and k % 3 != 1:
-            L.paste(B.make_tag(k), x + 19, y - B.CH + 9)
-        place.append(dict(件='胶囊', 宝宝=i, 层=tier, x=int(x), y=int(y - B.CH)))
-
-
-def L_line(place):
+def L_line():
     L = Layer('line')
-    # ---- 第三层（最后面先画）
-    belt(L, T3X[0], T3X[1] + 30, T3, True, 3)
-    xs3 = list(range(T3X[0] + 44, 664, PITCH))
-    capsule_row(L, xs3, T3, 2, True, True, place, 3)
-    # 值班员落在最后第二只顶上的手（身子在后面那层，这里只补压在筒盖上的几根指头）
-    G = np.array([(46, 54, 71), (68, 78, 100), (93, 104, 125), (120, 131, 151)], np.uint8)
-    hx = 620
-    L.put(rect(hx, 143, hx + 13, 148), G, 2); L.put(rect(hx + 1, 142, hx + 12, 142), G, 3)
-    L.put(rect(hx, 149, hx + 2, 150), G, 2); L.put(rect(hx + 4, 149, hx + 6, 151), G, 2); L.put(rect(hx + 8, 149, hx + 10, 151), G, 2); L.put(rect(hx + 12, 149, hx + 13, 150), G, 1)
-    for x in (hx + 3, hx + 7, hx + 11):
-        L.put(rect(x, 146, x, 150), G, 1)
-    L.put(rect(hx, 148, hx + 13, 148), G, 1)
-    # ---- 第二层
-    belt(L, T2X[0], T2X[1], T2, False, 2)
-    xs2 = list(range(T2X[0] + 6, T2X[1] - 62, PITCH))
-    capsule_row(L, xs2, T2, 7, True, False, place, 2, skip=(4,))
-    # 第二层空出来的那一格：一只倒了，横躺着照样睡
-    c = rot_sprite(B.capsule(5, seal=True), 90)
-    L.paste(c, xs2[4] - 8, T2 - 22)
-    place.append(dict(件='胶囊', 宝宝=5, 层=2, x=int(xs2[4] - 8), y=int(T2 - 22), 转=90, 说明='倒了的一只'))
-    # ---- 第一层
+    belt(L, T3X[0], T3X[1], T3, True, 3)
     belt(L, T1X[0], T1X[1], T1, True, 1)
-    xs1 = list(range(178, T1X[1] - 30, PITCH))
-    capsule_row(L, xs1, T1, 0, False, False, place, 1, skip=(6,))
-    # ---- 提升筒
-    w = lift(L, 566, T2 - 50, T1 + 12, 0)
-    L.paste(B.capsule(11, seal=False), 573, T1 - 62)
-    L.lit(w, (190, 215, 230), .22); L.lit(w & (XX < 575), (240, 250, 255), .35)
-    w = lift(L, 156, T3 - 50, T2 + 12, 0)
-    L.paste(B.capsule(14, seal=True), 163, T2 - 58)
-    L.lit(w, (190, 215, 230), .22); L.lit(w & (XX < 165), (240, 250, 255), .35)
-    for (x, y) in [(600, T2 - 54), (190, T3 - 54)]:
-        px(L, x - 6, y + 1, CYAN)
+    for x in (150, 250, 330):
+        L.put(rect(x, T1 + 12, x + 2, FLOOR), MET, 3); L.put(rect(x, T1 + 12, x, FLOOR), MET, 4)
     return L
 
 
-def L_fill(place):
-    """左下角：漏斗和压盖。"""
-    L = Layer('fill')
-    fx = 84                                   # 漏斗正下方那只胶囊的左边
-    cx = fx + 11
+def strips(L, x0, x1, y0, y1, seed):
+    """胶条帘子：一条一条，长短不齐。"""
+    r = np.random.default_rng(seed)
+    R = ramp((.42, .04, 235), (.52, .045, 228), (.62, .045, 222), (.72, .04, 215))
+    for x in range(x0, x1, 4):
+        ln = y1 - r.integers(0, 4)
+        L.put(rect(x, y0, x + 2, ln), R, 2); L.put(rect(x, y0, x, ln), R, 3); L.put(rect(x + 2, y0, x + 2, ln), R, 1)
+        L.put(rect(x + 3, y0, x + 3, y1), DARK, 0)
+
+
+def L_over(place):
+    """压在胶囊前面的东西：漏斗和机架、黑箱、出口罩、上膛口的帘子。"""
+    L = Layer('over')
+    fx = FX; cx = fx + 11
     # 机架
-    L.put(rect(fx - 22, T1 - 96, fx - 19, T1 + 6), MET, 3); L.put(rect(fx - 22, T1 - 96, fx - 22, T1 + 6), MET, 4)
-    L.put(rect(fx + 40, T1 - 96, fx + 43, T1 + 6), MET, 2)
-    box(L, fx - 26, T1 - 100, fx + 78, T1 - 95, CRM, 4, 2)
-    # 正在流下去的那只：头朝下，脸已经到了筒底，身子还拉在漏斗嘴里
-    bb = B.BABIES[3]
-    L.paste(B.capsule(None), fx, T1 - B.CH)
-    b = np.flipud(B.make_baby(bb))
-    L.paste(b[4:30], fx, T1 - 31)
-    fr = B.make_shell(False, False, None)[1]
-    L.paste(fr[6:], fx, T1 - B.CH + 6)
-    L.cut(rect(fx, T1 - B.CH, fx + 21, T1 - B.CH + 5))         # 没盖子
-    wrap = ramp((.62, .07, bb['wrap']), (.74, .065, bb['wrap']), (.83, .05, bb['wrap']))
-    L.put(rect(cx - 5, T1 - 40, cx + 4, T1 - 30), wrap, 1); L.put(rect(cx - 5, T1 - 40, cx - 3, T1 - 30), wrap, 2); L.put(rect(cx + 3, T1 - 40, cx + 4, T1 - 30), wrap, 0)
+    L.put(rect(fx - 22, T1 - 122, fx - 19, T1 + 6), MET, 3); L.put(rect(fx - 22, T1 - 122, fx - 22, T1 + 6), MET, 4)
+    L.put(rect(fx + 36, T1 - 122, fx + 39, T1 + 6), MET, 2)
+    box(L, fx - 26, T1 - 126, fx + 78, T1 - 121, CRM, 4, 2)
+    L.put(rect(fx + 74, T1 - 120, fx + 76, T1 + 6), MET, 2)
     # 漏斗
     top, neck = T1 - 82, T1 - 52
     for k in range(neck - top + 1):
@@ -512,63 +437,88 @@ def L_fill(place):
     L.put(rect(cx - 8, neck + 12, cx + 8, neck + 14), YEL, 3)
     wear(L, rect(cx - 25, top, cx + 25, neck + 14), 15, .92, .5, 5)
     paw(L, cx - 2, top + 10, YEL[3])
-    # 漏斗口上还露着的：两只脚和一截尾巴
-    hr = bb['hair']
-    for dx in (-8, 3):
-        L.flat(rect(cx + dx, top - 9, cx + dx + 4, top - 4), SKIN[3]); L.flat(rect(cx + dx + 4, top - 8, cx + dx + 4, top - 4), SKIN[2])
-        L.flat(rect(cx + dx + 1, top - 10, cx + dx + 3, top - 10), SKIN[3])
-        px(L, cx + dx + 1, top - 8, PINK); px(L, cx + dx + 3, top - 8, PINK); L.flat(rect(cx + dx + 1, top - 6, cx + dx + 3, top - 6), PINK)
-    L.put(curve([(cx + 11, top - 4), (cx + 14, top - 12), (cx + 12, top - 19), (cx + 16, top - 23)], 3), hr, 1)
-    px(L, cx + 16, top - 24, hr[2]); px(L, cx + 15, top - 23, hr[2])
-    place.append(dict(件='漏斗', x=cx - 25, y=top - 3, 说明='头朝下正在流进去的一只，漏斗口上露着脚和尾巴'))
-    # 左边的滚轮滑道，上面一只小窝托着下一个
+    place.append(dict(件='漏斗', 口沿=[cx - 25, top - 3, cx + 25, top], 嘴底=[cx, neck + 14]))
+    # 左边的滚轮滑道
     L.put(poly([(0, top - 30), (cx - 24, top - 4), (cx - 24, top), (0, top - 26)]), MET, 2)
     L.put(line([(0, top - 30), (cx - 24, top - 4)], 1), MET, 4)
-    for k in range(6):
-        rx = 6 + k * 9; ry = top - 28 + k * 4.3
+    for k in range(8):
+        rx = 4 + k * 9; ry = top - 28.5 + k * 3.3
         L.put(disc(rx, ry - 1, 2.6), CRM, 5); px(L, int(rx), int(ry - 1), MET[2])
     L.put(rect(18, top - 22, 20, T1 + 6), MET, 3)
-    nb = B.make_baby(B.BABIES[8])
-    NEST = ramp((.56, .07, 40), (.67, .08, 55), (.77, .08, 68), (.86, .065, 80))
-    nx, ny = 8, top - 40
-    L.paste(nb[4:24], nx + 3, ny - 15)
-    L.put(rrect(nx, ny, nx + 27, ny + 11, 5), NEST, 2); L.put(rrect(nx + 1, ny, nx + 26, ny + 4, 3), NEST, 3)
-    L.put(rect(nx + 3, ny + 10, nx + 24, ny + 11), NEST, 0); L.put(rect(nx + 4, ny + 1, nx + 14, ny + 1), NEST, 3.4)
-    for k in range(nx + 4, nx + 25, 5):
-        px(L, k, ny + 7, NEST[0])
-    for dx in (5, 19):
-        L.flat(rect(nx + dx, ny - 1, nx + dx + 3, ny + 1), SKIN[3]); L.flat(rect(nx + dx, ny + 1, nx + dx + 3, ny + 1), SKIN[1])
-    # 压盖：耳朵还露在外面，盖子悬在上头
-    px0 = fx + 46
-    L.paste(B.capsule(None), px0, T1 - B.CH)
-    b2 = B.make_baby(B.BABIES[0])
-    L.paste(b2[:26], px0, T1 - B.CH - 6)                       # 头和耳朵高出筒口
-    L.paste(fr[6:], px0, T1 - B.CH + 6)
-    L.cut(rect(px0, T1 - B.CH, px0 + 21, T1 - B.CH - 0) & False)
-    py = T1 - B.CH - 13                                         # 一只软垫做的猫爪，往下按耳朵
-    L.put(rrect(px0 + 3, py, px0 + 18, py + 6, 3), CRM, 5); L.put(rect(px0 + 5, py + 6, px0 + 16, py + 6), CRM, 3)
-    for dx in (5, 9, 13):
-        L.flat(rect(px0 + dx, py + 1, px0 + dx + 2, py + 2), PINK)
-    L.flat(rect(px0 + 7, py + 4, px0 + 13, py + 5), PINK)
-    cyl_v(L, px0 + 8, T1 - 94, px0 + 13, T1 - B.CH - 14, MET)
-    for dx in (-5, 26):                                         # 两根把耳朵往里掖的小拨片
-        L.put(rect(px0 + dx, T1 - B.CH - 5, px0 + dx + 1, T1 - B.CH + 2), MET, 4)
-        L.put(rect(px0 + dx - (0 if dx < 0 else 3), T1 - B.CH - 6, px0 + dx + (4 if dx < 0 else 1), T1 - B.CH - 5), YEL, 4)
-    place.append(dict(件='按耳朵的猫爪', x=px0 + 3, y=py, 说明='耳朵露在筒口外面，软垫猫爪一下一下往里按'))
+    # ---- 黑箱：胶囊进去以后的事不给看
+    x0, y0, x1, y1 = BOX
+    L.put(rrect(x0, y0, x1, y1 + 8, 10) & (YY <= y1), CRM, 4.6 - (XX - x0) / 60)
+    cyl_v(L, x0, y0 + 10, x0 + 7, y1, CRM); cyl_v(L, x1 - 7, y0 + 10, x1, y1, CRM, 2)
+    L.put(rrect(x0, y0, x1, y0 + 20, 10) & (YY <= y0 + 3), CRM, 6)
+    for yy in (y0 + 24, y1 - 30):
+        L.put(rect(x0, yy, x1, yy + 3), YEL, 4); L.put(rect(x0, yy, x1, yy), YEL, 6); L.put(rect(x0, yy + 3, x1, yy + 3), YEL, 2)
+    L.put(rect(x0, y1 - 5, x1, y1), MET, 2); L.put(rect(x0, y1 - 5, x1, y1 - 5), MET, 4)
+    # 进口：一个黑洞口，挂着胶条
+    ex0, ey0, ex1, ey1 = x0, T1 - 44, x0 + 16, T1
+    L.put(rect(ex0, ey0, ex1 + 8, ey1), DARK, 0)
+    L.put(rect(ex0, ey0 - 3, ex1 + 10, ey0 - 1), YEL, 3); L.put(rect(ex1 + 9, ey0 - 1, ex1 + 10, ey1), YEL, 2)
+    strips(L, ex0 + 4, ex1 + 8, ey0, ey1 - 2, 5)
+    # 两只黑的圆窗（里面什么也看不见）和一排小灯在 anim.py 里闪
+    for (wx, wy) in [(x0 + 50, y0 + 58), (x0 + 88, y0 + 58)]:
+        L.put(disc(wx, wy, 13), MET, 2); L.put(ring(wx, wy, 11, 13) & (YY < wy), MET, 4)
+        L.put(disc(wx, wy, 10), DARK, 0.4 + (XX - wx) / 14)
+        L.lit(line([(wx - 6, wy - 2), (wx - 2, wy - 6)], 1), (200, 220, 235), .5)
+    # 铭牌：一个爪印，一个问号
+    L.put(rect(x0 + 44, y0 + 86, x0 + 94, y0 + 104), PAP, 3); L.put(rect(x0 + 44, y0 + 104, x0 + 94, y0 + 104), PAP, 1)
+    paw(L, x0 + 50, y0 + 92, RED)
+    for (dx, dy) in [(0, 0), (1, 0), (2, 0), (3, 1), (3, 2), (2, 3), (1, 4), (1, 6)]:
+        px(L, x0 + 62 + dx, y0 + 91 + dy, INK)
+    for k, w in enumerate((18, 12)):
+        L.flat(rect(x0 + 70, y0 + 92 + k * 5, x0 + 70 + w, y0 + 92 + k * 5), INK)
+    # 表
+    gx, gy = x0 + 100, y0 + 124
+    L.put(disc(gx, gy, 9), MET, 3); L.put(disc(gx, gy, 7), PAP, 4)
+    for a in (-150, -90, -30):
+        px(L, int(gx + 5.5 * math.cos(math.radians(a))), int(gy + 5.5 * math.sin(math.radians(a))), INK)
+    # 检修门和铆钉
+    L.shade(rect(x0 + 40, y0 + 112, x0 + 84, y0 + 112) | rect(x0 + 40, y0 + 112, x0 + 40, y0 + 160) | rect(x0 + 84, y0 + 112, x0 + 84, y0 + 160) | rect(x0 + 40, y0 + 160, x0 + 84, y0 + 160), .84)
+    L.put(rect(x0 + 78, y0 + 132, x0 + 80, y0 + 140), MET, 3)
+    for yy in range(y0 + 34, y1 - 34, 22):
+        for xx in (x0 + 11, x1 - 12):
+            px(L, xx, yy, CRM[2]); px(L, xx, yy - 1, CRM[6])
+    wear(L, rect(x0, y0, x1, y1), 91, .95, 1.0, 9)
+    L.shade(rect(x0, y0, x1, y1) & (XX > x1 - 26), .93)
+    # 烟囱：顶上一根短管，冒汽
+    cyl_v(L, x0 + 22, y0 - 20, x0 + 33, y0 + 2, CRM, 1); L.put(rect(x0 + 20, y0 - 23, x0 + 35, y0 - 20), YEL, 4); L.put(rect(x0 + 20, y0 - 23, x0 + 35, y0 - 23), YEL, 6)
+    # 箱子右边的管道，通到第三层的出口罩
+    cyl_h(L, x1 - 2, T3 - 40, HOOD[0] + 4, T3 - 4, CRM)
+    for x in (x1 + 14, x1 + 52):
+        cyl_h(L, x, T3 - 42, x + 4, T3 - 2, YEL)
+    wear(L, rect(x1, T3 - 40, HOOD[0], T3 - 4), 55, .93, .6, 6)
+    L.put(rect(x1 + 34, T3 - 3, x1 + 36, FLOOR), MET, 2)
+    # 出口罩
+    hx0, hx1 = HOOD
+    L.put(rrect(hx0, T3 - 46, hx1, T3 + 4, 6) & (YY <= T3 - 1), CRM, 4.4)
+    cyl_v(L, hx0, T3 - 40, hx0 + 5, T3 - 1, CRM)
+    L.put(rect(hx0, T3 - 46, hx1, T3 - 43), YEL, 4); L.put(rect(hx0 + 3, T3 - 46, hx1 - 3, T3 - 46), YEL, 6)
+    L.put(rect(hx1 - 12, T3 - 40, hx1, T3 - 1), DARK, 0)
+    strips(L, hx1 - 11, hx1 + 1, T3 - 40, T3 - 3, 8)
+    wear(L, rect(hx0, T3 - 46, hx1, T3), 61, .92, .55, 5)
+    # 上膛口的帘子（胶囊从它后面进去）
+    cx2, cy2 = 704, T3 - 22
+    strips(L, 682, 720, cy2 - 21, T3 - 2, 12)
+    L.cut(L.al & ~disc(cx2, cy2, 22) & (XX >= 680) & (YY < T3))
+    place.append(dict(件='黑箱', 框=list(BOX), 进口=[ex0, ey0, ex1 + 8, ey1], 烟囱口=[x0 + 27, y0 - 24]))
+    place.append(dict(件='出口罩', x0=hx0, x1=hx1))
     return L
 
 
 def L_folk():
     L = Layer('folk')
     g = spr(os.path.join(OUT, '占位人物', '值班员_高个驼背.png'))
-    L.paste(g, 532, 33)             # 站在走台上，右手落在最后一只胶囊顶上
+    L.paste(g, 546, 33)             # 站在走台上，右手落在最后一只胶囊顶上
     return L
 
 
 def L_clerk():
     L = Layer('clerk')
     c = spr(os.path.join(OUT, '占位人物', '质检员_职员.png'))
-    L.paste(c, 604, FLOOR - 56 + 1)
+    L.paste(c, 500, FLOOR - 56 + 1)
     return L
 
 
@@ -610,46 +560,33 @@ def shadows(back, line_al):
 
 
 def build():
+    """返回 (底下几层, 压在胶囊前面的一层, 最前面几层, 位置)。会动的东西都在 anim.py 里画。"""
     place = []
     back = L_back()
     lamps(back)
     rack(back)
     hx, hy = board(back)
     flipper(back, hx, hy)
+    place.append(dict(件='翻牌人睡的那一格', x=hx, y=hy))
     stairs(back)
     breech(back)
     supports(back)
     ticket(back)
-    line_ = L_line(place)
-    fill = L_fill(place)
+    line_ = L_line()
+    over = L_over(place)
     folk = L_folk()
     clerk = L_clerk()
-    shadows(back, line_.al | fill.al)
-    # 灯底下的亮：三圈硬边
+    shadows(back, line_.al | over.al)
     for x in (118, 236, 676):
         back.glow(x, 50, (44, 28, 14), (255, 244, 214), (.07, .08, .10))
     floor = L_floor()
     fl_sh = np.zeros((H, W), bool)
-    fl_sh[FLOOR + 2:FLOOR + 5, 30:620] = True
+    fl_sh[FLOOR + 2:FLOOR + 5, 20:480] = True
     floor.shade(fl_sh, .9)
     front = L_front()
-    return [back, floor, folk, line_, fill, clerk, front], place
-
-
-def main_():
-    layers, place = build()
-    os.makedirs(os.path.join(OUT, '层'), exist_ok=True)
-    os.makedirs(os.path.join(OUT, '_preview'), exist_ok=True)
-    for k, l in enumerate(layers):
-        l.save(os.path.join(OUT, '层', '%02d_%s.png' % (k, l.name)))
-    img = stack(layers)
-    Image.fromarray(img).save(os.path.join(OUT, '_preview', '包装线_排队大厅.png'))
-    big(img, 2).save(os.path.join(OUT, '_preview', '包装线_排队大厅_2倍.png'))
-    for name, (x0, y0, x1, y1) in {'镜头_漏斗': (0, 190, 240, 345), '镜头_指标牌': (240, 40, 560, 200), '镜头_值班员': (460, 30, 720, 215)}.items():
-        big(img[y0:y1, x0:x1], 4).save(os.path.join(OUT, '_preview', name + '_4倍.png'))
-    json.dump({'画布': [W, H], '地面': FLOOR, '带面': {'一层': T1, '二层': T2, '三层': T3}, '东西': place},
-              open(os.path.join(OUT, '位置.json'), 'w'), ensure_ascii=False, indent=1)
+    return [back, floor, folk, line_], over, [clerk, front], place
 
 
 if __name__ == '__main__':
-    main_()
+    import anim
+    anim.main_()
