@@ -8,6 +8,7 @@
 """
 import json, shutil
 import fresh
+import jishi_art as ji
 import sun_beams
 from pathlib import Path
 import numpy as np
@@ -65,6 +66,7 @@ new = {"zero": [-2060, 181], "reach": [-2060, EAST, -290, 480], "to_end": True, 
 more = [(MORE, m) for m in read(MORE / "层.json")["层"]] + [(FAR_EAST, m) for m in read(FAR_EAST / "层.json")["层"]]
 OLD_SKY = ("天", "云丝", "光晕")                         # 旧的天，一圈一圈的，不要了
 sky = read(SKY / "天.json")
+sky["走法"]["地上"]["抬"] = [[5700, 0], [6400, 83]]      # 集市的街一路往上爬 90 像素，镜头跟着高，远处的层（河谷、断开的坡）是照「y − 377」画的：爬坡这一段把远景的镜头补回来，山不跟着往下沉。scripts/sky.gd 的 rise
 sky["说明"] = "tools/jing_make.py 照 云/art/sand_town/背景/天/天.json 出的，不要手改。scripts/sky.gd 读"
 sky["图"] = {}
 
@@ -83,6 +85,9 @@ def far_layer(l, src, **q):
     pic, _, size = put(src / f"{l['名']}.png", "远新/" + l["名"], False)
     assert size == [l["宽"], l["高"]], l
     new["layers"].append({"name": l["名"], "pic": pic, "speed": l["速"], "at": [l["x"], l["y"]], "size": size, **q})
+VALLEY = ji.LAND / "背景"                               # 集市那一片的远处：河谷，和到桥头就断开、过了桥再接上的两张坡（不换的话桥洞后头是一道黑坡）
+gorge = read(ji.LAND / "位置.json")["背景"]["河谷"]
+HIDE = 4940                                             # 镜头 x 到这儿，近沙正把一屏盖严：远处的小集市收掉，河谷换上来。真集市最西头的停车棚 4967 才露出来
 
 
 def chain(name):
@@ -101,21 +106,26 @@ sky["沙顶"] = [int(v) - 44 for v in a.argmax(0)]           # 沙墙每一列�
 for first in read(NEW / "层.json")["层"]:
     if first["名"] in OLD_SKY: continue
     for src, l in [(NEW, first), *chain(first["名"])]:
-        far_layer(l, src, **({"fade_x": SWAP} if l["名"] == "沙尘" else {}))
+        far_layer(l, VALLEY if (VALLEY / f"{l['名']}.png").exists() else src, **({"fade_x": SWAP} if l["名"] == "沙尘" else {}))
         if l["名"] == "远山_集": sky_layer("空气", "空气")
+        if l["名"] == "沙尘_集":
+            (vx, vy), (cx, cy) = gorge["速"], [gorge["镜头0"][0] - ji.CORNER[0], gorge["镜头0"][1] - 377]      # 它的镜头用集市.json 的坐标；y − 377 是远景的算法（见上面的「抬」），画到 857 为止正好是 reach 的底
+            assert cy == new["reach"][3]
+            pic, _, size = put(VALLEY / "河谷.png", "远新/河谷", False)
+            new["layers"].append({"name": "河谷", "pic": pic, "speed": [vx, vy], "at": [round(gorge["屏"][0] + (cx + 2060) * vx), round(gorge["屏"][1] + (cy - 181) * vy)], "size": size, "from": HIDE})
         if l["名"] == "远坡_集":
             # 赶集路尽头远处那座小集市，立在平地上，整座裁出来自己一层（位置一格没动）。镜头走过 HIDE 它就不画了，那时近处起的沙正好盖住它；
             # 不裁的话真集市已经到眼前，它还在后头。近沙 = 沙墙那张左右翻过来，画在远坡和近坡中间
-            box, HIDE = (3196, 0, 3556, 208), 5180
+            box = (3196, 0, 3556, 208)
             town_ = Image.new("RGBA", (box[2] - box[0], box[3] - box[1]))
             for q in new["layers"][-2:]:
                 f = ROOT / q["pic"][6:]; im = Image.open(f).convert("RGBA"); r = (box[0] - q["at"][0], box[1] - q["at"][1], box[2] - q["at"][0], box[3] - q["at"][1])
                 town_.alpha_composite(im.crop(r)); im.paste((0, 0, 0, 0), (max(r[0], 0), max(r[1], 0), min(r[2], im.width), min(r[3], im.height))); q["pic"] = save(im, f"远新/{q['name']}_没有集市"); used.discard(f)
             c = town_.getbbox()
             new["layers"].append({"name": "小集市", "pic": save(town_.crop(c), "远新/小集市"), "speed": l["速"], "at": [box[0] + c[0], box[1] + c[1]], "size": [c[2] - c[0], c[3] - c[1]], "until": HIDE})
-            sky_layer("近沙", "沙墙", 起=4840, 翻=True, 只在="地上")
+            sky_layer("近沙", "沙墙", 起=4600, 翻=True, 只在="地上")
             sky["图"]["近沙"]["速"] = new["layers"][-1]["speed"] = [.4, .2]
-            sky["走法"]["地上"]["近沙高"] = [[4900, 190], [5120, -90], [5240, -90], [5560, 190]]
+            sky["走法"]["地上"]["近沙高"] = [[4660, 190], [4880, -90], [5000, -90], [5320, 190]]
 (ROOT / "data/sky.json").write_text(json.dumps(sky, ensure_ascii=False, indent=1))
 parts = read(NEW / "件.json")
 parts = parts["件"] + [c | {"淡": True} for c in parts["件_跟着淡"]]      # 后一份属于远处的小集市，跟着「沙尘」一起淡
@@ -283,7 +293,25 @@ for name in FRONT:
 for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/sand_zhenxi", -1960, 0), "yaopo": ("陶瓦镇/sand_yaopo", 1440, -270), "tukeng": ("陶瓦镇/sand_tukeng", 3100, 220), "ganji": ("陶瓦镇/sand_ganji", 4040, 40)}.items():
     if (LIT / d / "影.png").exists(): add("影", LIT / d / "影.png", "新/影_" + blk, [x, y], ["main", 1], look="new", sunny=True)       # 地上的东西落的影子，不透明
     if (LIT / d / "光柱.png").exists() and sun_beams.open_(LIT / d / "光柱.png").getbbox(): add("光柱", LIT / d / "光柱.png", "新/光柱_" + blk, [x, y], ["main", 2], look="new", add=True)       # 开了会动的太阳光（air.gd 的 sun）就归它画，stream.gd 这边不露
-add("地", LIT / "陶瓦镇/sand_ganji/东头_接长.png", "新/赶集路东头", [5240, 340], ["main", 0], look="new")
+# 集市（只有新样子）。先后 54 是房子：54 以前的（后排、鼓楼……）放在崖和桥中间；55～59 在房子前、桥后，被桥挡住的抠掉；60 起的在桥前头。小物件是 walk.json 的 props，tools/newlook_art.py 拷
+# when = 哪几段有（摊子，收了就只剩架子）；dusk = 傍晚乘到什么颜色（sand-houses 定的，成品/接入说明.md「集市傍晚」），不写就和地面一样
+DUSK = {"最后": [.77, .57, .54], "后排": [.84, .62, .57], "头顶篷": [.80, .55, .52]}
+SHOP = {"糖铺檐布": "sand_ji_s2/tang", "菜铺檐棚": "sand_ji_s4/cai", "茶馆的壶牌": "sand_ji_x4/cha"}      # 贴在前墙上的，进了屋跟着淡
+for n, p in ji.PIECE.items():
+    if p["层"] in ("房", "小物件"): continue
+    im = Image.open(ji.THINGS / f"{n}.png").convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
+    if p["层"] == "前景":
+        lo, hi = [None if v is None else v - ji.CORNER[1] for v in p["镜y"]]
+        fy = [*((lo, lo + 20) if lo is not None else (-9999, -9998)), *((hi - 20, hi) if hi is not None else (9998, 9999))]
+        a = np.asarray(im)[..., 3] > 0
+        if a[0].any() and lo is not None: assert lo >= at[1], n
+        if a[-1].any() and hi is not None: assert hi <= at[1] + im.height - 270, n
+        wide.append({"layer": n, "pic": save(im, f"前/{n}"), "at": at, "size": list(im.size), "over": ["最前", 0], "look": "new", "ref": 8790 - ji.CORNER[0], "speed": 1.25, "fade_y": fy, "part": "集市", "solid": solid(im, im.width)})
+        n_front += 1; continue
+    if 54 < p["先后"] < 60: im = ji.under(im, p["at"])
+    box = im.getbbox(); tone = [1, 1, 1] if n.endswith("点着") else DUSK.get("头顶篷" if n.startswith("头顶篷") else p["层"])
+    wide.append({"layer": n, "pic": save(im.crop(box), f"新/集/{n}"), "at": [at[0] + box[0], at[1] + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": ["cliff", 1] if p["先后"] < 54 else ["main", 5], "look": "new",
+        **({"when": p["时"]} if p["时"] else {}), **({"dusk": tone} if tone else {}), **({"fades": SHOP[n]} if n in SHOP else {}), **({"stand": True} if p["层"] == "前排" and p["先后"] > 54 else {})})
 # 暗渠（只有新样子）。次序照 sand-land 的 渠铺.py：主层 → 影 → 小物件 → 灯火 → 光柱、波光（加法）→ 水 → 人和木盆 → 近岸。木盆、鱼、7 号水闸归 scripts/under.gd、sluice.gd（tools/anqu_new.py 出数）
 CANAL, CX, CY = LIT / "暗渠", 640, -1960
 def clear(im):

@@ -1,0 +1,50 @@
+"""集市老桥那批新图怎么贴：newlook_art.py、jing_make.py、src_check.py 共用。源图在 云/art/sand_town/逆光/集市/（桥、街面）和 沙漠房子/成品/集市/（摊子、棚、小物件，件.json）。
+画样张时从后往前是：cliff → 后排和房子（先后 60 以下）→ main → lower → 先后 60 起的 → 人。游戏里房子在 main 前面、lower 在 main 后面，改次序会牵动整颗星球，所以在图上动手，画面一个像素不差：
+  flat()   main 里被 lower 压住的地方，换成 lower 的颜色（轮廓不动，地面高低表照量）
+  under()  该在桥后头的（房子、檐布、绳子），被桥挡住的像素抠掉。写信的左上角让拱石盖住、茶馆的屋顶让露台盖住，都是这么来的"""
+import json
+from functools import lru_cache
+from pathlib import Path
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+LAND = ROOT / "../云/art/sand_town/逆光/集市"
+THINGS = ROOT / "../云/art/sand_town/沙漠房子/成品/集市"
+CORNER = (1960, 460)                                     # 集市.json 的坐标减这个 = 「槐树下」的坐标
+RECT = {b: tuple(q) for b, q in json.loads((LAND / "位置.json").read_text())["块"].items()}
+PIECE = json.loads((THINGS / "件.json").read_text())
+SAME = {"鼓楼顶的木箱": "鼓楼_箱"}                      # 小物件在那边叫别的名字
+town = lambda at: [at[0] - CORNER[0], at[1] - CORNER[1]]
+SPAN = (min(q[0] for q in RECT.values()), min(q[1] for q in RECT.values()), max(q[0] + q[2] for q in RECT.values()), max(q[1] + q[3] for q in RECT.values()))
+
+
+@lru_cache(None)
+def pic(blk, n):
+    f = LAND / blk / f"{n}.png"
+    if not f.exists(): return None
+    a = np.array(Image.open(f).convert("RGBA")); assert a.shape[:2] == RECT[blk][3:1:-1], f
+    return a
+
+
+def flat(blk):
+    a, b = pic(blk, "main").copy(), pic(blk, "lower")
+    if b is not None: m = (a[..., 3] > 0) & (b[..., 3] > 0); a[m] = b[m]
+    return Image.fromarray(a)
+
+
+@lru_cache(None)
+def bridge():
+    """整座桥（main、lower）实的地方"""
+    x0, y0, x1, y1 = SPAN; m = np.zeros((y1 - y0, x1 - x0), bool)
+    for blk, (x, y, w, h) in RECT.items():
+        for n in ("main", "lower"):
+            if pic(blk, n) is not None: m[y - y0:y - y0 + h, x - x0:x - x0 + w] |= pic(blk, n)[..., 3] > 0
+    return m
+
+
+def under(im, at):
+    """at = 左上角，集市.json 的坐标"""
+    a = np.array(im.convert("RGBA")); x, y = at[0] - SPAN[0], at[1] - SPAN[1]; b = bridge(); u, v = max(-x, 0), max(-y, 0)
+    m = b[y + v:y + a.shape[0], x + u:x + a.shape[1]]; a[v:v + m.shape[0], u:u + m.shape[1]][m] = 0
+    return Image.fromarray(a)

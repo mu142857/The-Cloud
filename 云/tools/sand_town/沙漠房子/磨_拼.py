@@ -5,6 +5,7 @@
 import sys, os, json, types; sys.dont_write_bytecode = True
 from pathlib import Path; import numpy as np; from PIL import Image as I
 云 = Path(__file__).resolve().parents[3]; 游 = 云.parent / 'cloud_steam'; 镜 = {q['号']: q for q in json.loads((云 / 'docs/砂岩星球/打磨/镜头.json').read_text())['镜头']}
+移 = {}      # 换上的图裁完以后左上角挪了多少：{路径结尾: (dx, dy)}
 def 拼(号, 换=None, 章鱼=True, 进屋=False):
     q = 镜[号]; (cx, cy), (fx, fy) = q['镜头'], q['脚']; 旧 = sys.argv, list(sys.path); sys.argv = ['town_map.py', '屏', str(cx), str(cy), '/dev/null', '--newlook'] + ['--进屋'] * 进屋; sys.path.insert(0, str(游 / 'tools'))
     try:
@@ -29,7 +30,7 @@ def 拼(号, 换=None, 章鱼=True, 进屋=False):
                 t.convert = conv; 套(t); return t
         m.Image = 图库()
         def put(im, t, x, y, add=False):
-            贴(im, t, x, y, add); p = getattr(t, '来', '?'); x, y = int(x) - ox, int(y) - oy
+            p = getattr(t, '来', '?'); d = next((v for k, v in 移.items() if p.endswith(k)), (0, 0)); x, y = x + d[0], y + d[1]; 贴(im, t, x, y, add); x, y = int(x) - ox, int(y) - oy
             if add or x >= 480 or y >= 270 or x + t.width <= 0 or y + t.height <= 0 or im.width == 480: return
             a = np.asarray(t.getchannel('A'))[max(0, -y):270 - y, max(0, -x):480 - x] > 127; v = 谁[max(0, y):max(0, y) + a.shape[0], max(0, x):max(0, x) + a.shape[1]]; v[a] = len(名); 名.append((p, x, y))
         m.put = put; im = m.whole(进屋).crop((ox, oy, ox + 480, oy + 270))

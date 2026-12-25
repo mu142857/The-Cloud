@@ -16,6 +16,10 @@ def 座(r,x0,x1,yb,h=12,往=1,d=.075):
     """单件背后墙上和脚下的影子。往 = 1 光从左边来，影子往右；-1 反过来"""
     X,Y=r.X,r.Y; a,b=(x1-2,x1+h*.42) if 往>0 else (x0-h*.42,x0+2); t=np.clip((yb-Y)/h,0,1); s=(b-a)*(1-t*.55); m=(Y<=yb)&(Y>yb-h)&((X>=a)&(X<=a+s) if 往>0 else (X<=b)&(X>=b-s)); r.dv(m&~r.C,-d); r.dv(m&r.C,-d*.5)
     q=r.box(x0-1,yb-1,x1+1,yb)|(r.box(x0+2,yb-3,x1-2,yb)); r.dv(q,-.09)
+def 外头(r,m,日,R=40,地=None):
+    """后墙上的窗洞：外头是太阳照着的天。离太阳近的最亮，一档一档，边是歪的。地 = 远处的坡从哪一行开始"""
+    d=np.hypot(r.X-日[0],(r.Y-日[1])*1.25)+(r.ns(14,4)-.5)*12; t=np.clip(d/R,0,1.4); r.put(m,'布粉',np.floor((.76-.15*t)*24)/24,False,True); q=m&(d<R*.72); r.K[q]=ID['布黄']; r.V[q]=(np.floor((.92-.18*d/R)*22)/22)[q]; q=m&(d<R*.26); r.K[q]=ID['布白']; r.V[q]=.95
+    if 地: q=m&(r.Y>地+r.lx(12)[None]*3); r.K[q]=ID['布粉']; r.V[q]=.54
 def 柱光(r,p,y1,w,落=True,**k): r.光(p,y1,w,land=落,**k)
 def 小图(w,h,seed,画,foot=None):
     """一件小东西，画在自己那么大的图上"""

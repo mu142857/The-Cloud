@@ -10,8 +10,8 @@ def left_edge(Y): return np.interp(Y, [180, 192, 210, 232, 258, 284, 306, 330, 3
 def left_edge2(Y): return np.interp(Y, [9, 11, 18, 32, 54, 78, 104, 140, 181], [961, 957, 949, 944, 947, 936, 939, 926, 915]) + 2.2 * wave(Y, 15, 403) + 1.2 * wave(Y, 5, 404)
 def topb(x): return np.where(x > 1430, line_at(SHAI, x), 10.)
 def gentle(B, m, edge, w=13, k=.16): return k * np.exp(-np.clip(B.X - edge, 0, 200) / w) * m      # 靠边的地方绕过来一点光，和后面的亮坡接得上
-def rimline(B, m, k=.2):                                # 朝天的边，一段一段地亮
-    e = m & ~KG.shift(m, 0, 1, False); B.put(e & (wave(B.X, 11, 405) > -k), RIM2); B.put(e & (wave(B.X, 13, 406) > .45), RIM)
+def rimline(B, m, k=.2, only=True):                                # 朝天的边，一段一段地亮
+    e = m & ~KG.shift(m, 0, 1, False) & only; B.put(e & (wave(B.X, 11, 405) > -k), RIM2); B.put(e & (wave(B.X, 13, 406) > .45), RIM)
 # ---------------------------------------------------------------- 晒场的坡，一直到窑背后头
 def back_slope(B):
     X, Y = B.X, B.Y; g = np.broadcast_to(ground(B.xs + .5), X.shape); tp = np.round(topb(B.xs + .5))[None]; ed = left_edge2(Y); m = (Y >= tp) & (X > ed) & (X < 2524) & (Y < np.where(X < 1440, 181, np.where(X < 1778, np.interp(X, [1600, 1778], [181, 394]), g + 3)))
@@ -57,7 +57,7 @@ def street_wall(B):
     if B.x0 < 700 and B.x0 + B.w > 280: big_stairs(B, m); mat_(B, m)
     if B.x0 < 1480 and B.x0 + B.w > 1100: yard(B, m)
     if B.x0 < 1790 and B.x0 + B.w > 1590: terrace(B)
-    rimline(B, m & (X < ed + 9) & (Y > 183) & (X < 260), .1)
+    rimline(B, m & (X < 260), .1, (X < ed + 9) & (Y > 183))
     roots_dry(B, ((214, 7), (346, 9), (431, 14), (478, 6), (742, 9), (806, 6), (1022, 12), (1108, 7), (1322, 10), (1466, 9), (1560, 13)))
     curb_all(B)
 def roots_dry(B, L):
@@ -74,8 +74,10 @@ def big_stairs(B, m):                                   # 大台阶：下半截�
     X, Y = B.X, B.Y; ln_ = lambda x: np.interp(x, [444, 581, 680], [400, 272, 180]); s = ln_(X) - Y; al = 12 + 8 * bn(X, Y, 23, 15, 187) + 4 * bn(X, Y, 7, 6, 189); out = 682 + .5 * (Y - 182) + 3 * bn(X * .3, Y, 9, 23, 195) + 1.2 * bn(X * .3, Y, 9, 7, 196); z = m & (X > 440) & (X < 676); shade(B, z & (s < al), .18); shade(B, z & (s < al * .45), .16); z = m & (X >= 676) & (X < out); shade(B, z, .31 - .17 * np.clip((X - 676 - .12 * (Y - 182)) / 22, 0, 1).round(1) - .10 * np.clip((Y - 215) / 70, 0, 1).round(1))
     keep = YA.RAM, YA.TREAD, YA.SAG, YA.SAGL, YA.SAGD, YA.HOLE, YA.LOG; YA.RAM, YA.TREAD, YA.SAG, YA.SAGL, YA.SAGD, YA.HOLE, YA.LOG = Mat(.60, .070, 44, .3, (17, 4)), Mat(.80, .055, 62, .3, (9, 3)), Mat(.60, .100, 40, .3, (4, 3)), Mat(.70, .080, 58, .3, (4, 3)), Mat(.50, .075, 32, .3, (4, 3)), Mat(.36, .05, 26, .2, (7, 5)), WOODD
     dk = .11 * sm(330, 402, Y) + .10 * sm(560, 684, X); relic(B, lambda S: (put_ya(S), YA.bigstairs()), base=.35, up=.42, rim=lambda S: (wave(S.X, 13, 186) > -.35) & (np.abs(S.Y - ln_(S.X)) < 7), amb=-dk + .05 * bn(X, Y, 41, 7, 191), warm=1., dark=.19); YA.RAM, YA.TREAD, YA.SAG, YA.SAGL, YA.SAGD, YA.HOLE, YA.LOG = keep
-def mat_(B, m):                                         # 晾在街沿上的草席，太阳从背后透过来一点（和 023 一样）
-    X, Y = B.X, B.Y; u, v = X - 297 - .8 * wave(Y, 17, 192), Y - 181; z = (u >= 0) & (u < 35 - (v > 9) * 1.) & (v >= 0) & (v < 46 + 2 * wave(X, 5, 193) + 1.5 * (np.mod(X, 3) < 1)); shade(B, m & (u > 2) & (u < 40 - .1 * v) & (v < 53) & (v >= 0) & ~z, .20); s_ = np.floor(u / 5.8); t = .40 + .04 * (cellrand(s_, 1, 194) - .5) - .0022 * v + .035 * (np.mod(np.floor(v / 2) + s_, 2) - .5) + .05 * wave(X * 1.2, 11, 195) - .05 * (np.mod(u, 5.8) < 1) - .08 * ((np.abs(v - 7) < .6) | (np.abs(v - 38) < .6)); STRW = KG.ramp([(.32, .052, 36), (.42, .058, 44), (.50, .060, 52), (.58, .062, 60), (.66, .060, 68)], 12); B.idx(z, t, STRW, 0); B.put(z & (v < 1) & (wave(X, 9, 197) > .1), G[14]); B.put((X >= 296) & (X < 334) & (Y == 180), G[14]); [B.put((np.abs(X - x) < 1) & (Y >= 180) & (Y < 184), G[4]) for x in (302, 326)]
+def mat_(B, m):                                         # 搭在街沿上的旧草席：三块平色，褶子一宽一窄，边上压一圈暗，底边是破的
+    X, Y = B.X, B.Y; u, v = X - 297 - .8 * wave(Y, 17, 192), Y - 181; end = 44 + 3 * wave(X, 7, 193) + 2 * wave(X, 3, 196) - 9 * np.clip((X - 322) / 9, 0, 1); z = m & (u >= 0) & (u < 35 - 1.5 * (v > 12)) & (v >= 0) & (v < end); shade(B, m & (u > 2) & (u < 41 - .1 * v) & (v < end + 6) & (v >= 0) & ~z, .20)
+    f = u + 1.6 * wave(Y, 29, 194); t = np.where(f < 9, 2, np.where(f < 13, 0, np.where(f < 25, 1, np.where(f < 28, 0, 1)))); t = np.where((v > 30) & (t > 0), t - 1, t); STRW = np.array([[122, 82, 56], [158, 112, 74], [186, 138, 92]], np.uint8); [B.put(z & (t == k), STRW[k]) for k in range(3)]
+    B.put(z & (np.abs(v - 9 - .5 * wave(X, 9, 195)) < 1.1), np.array([134, 62, 44], np.uint8)); B.put(z & (np.abs(v - 34 - .5 * wave(X, 9, 198)) < 1.1), np.array([112, 52, 40], np.uint8)); B.put(z & ((u >= 34 - 1.5 * (v > 12)) | (v > end - 1.2)), np.array([88, 52, 40], np.uint8)); B.put((X >= 296) & (X < 334) & (Y == 180), G[14]); [B.put((np.abs(X - x) < 1) & (Y >= 180) & (Y < 184), G[4]) for x in (302, 326)]
 def yard(B, m):
     X, Y = B.X, B.Y
     # 泥场东头：早先的人直接从崖上抠白泥，抠进去一长条，上头的土檐悬着

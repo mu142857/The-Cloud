@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import label
 sys.dont_write_bytecode = True
+import fresh
 import sun_beams                                         # 光柱图补接头
 R = Path(__file__).resolve().parents[1]; TOP = R.parent; OUT = R / "art/sun"
 def box(a, rx, ry):                                      # 方框平均，边上照最近的补
@@ -98,7 +99,9 @@ if __name__ == "__main__":
                 keep(f"{m}_{n}_水.png", bits); sheets[f"{m}_{n}_水"] = [*q["在"], bits.shape[1], bits.shape[0]]
             for k, qs in s.get("开关", {}).items():      # 开了才亮的光，一个开关一张
                 q = qs[0]; a = quiet(np.array(Image.open(TOP / q["图"]).convert("RGBA"))); on = (a[..., 3] > 0) & a[..., :3].any(-1); a[~on] = 0; a[on, 3] = 255; keep(f"{m}_{n}_光_{k}.png", a); sheets[f"{m}_{n}_{k}"] = [*q["在"], a.shape[1], a.shape[0]]; print("  开关", k, sheets[f"{m}_{n}_{k}"])
-        for n, s in j.get("屋", {}).items(): a, at = house(s); f = f"{m}_屋_{n.replace('/', '_')}"; keep(f + ".png", a); sheets[f] = at; print(m, "屋", n, at)
+        for n, s in j.get("屋", {}).items():             # 名字重的（集市的药铺和龙窑都叫 yao）按哪一块的哪一栋找文件夹，拿错了就停
+            blk, h = n.split("/"); assert m != "taowa" or Path(s["图"]).name == fresh.FOLDER.get((blk, h), h), f"{n} 的图该在 {fresh.FOLDER.get((blk, h), h)}/，taowa.json 写的是 {s['图']}"
+            a, at = house(s); f = f"{m}_屋_{n.replace('/', '_')}"; keep(f + ".png", a); sheets[f] = at; print(m, "屋", n, at)
     (OUT / "sheets.json").write_text(json.dumps(sheets, ensure_ascii=False)); shutil.copy(R / "art/sand_look/out/dust.png", OUT / "dust.png"); shutil.copy(R / "art/sand_look/shed/motes.png", OUT / "motes.png")
     old = [p.name for p in OUT.glob("*.png") if p.name not in used]
     if old: print("用不着了、可以删的：", " ".join(old))

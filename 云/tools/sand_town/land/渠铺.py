@@ -401,7 +401,7 @@ class Cell(Up):
         if s.on(4500, 4740):
             for i, y in enumerate(GAP[:6]): k = (.5, 1, .4, 1, .6, .4)[i]; ln_ = 60 + 120 * k; t = np.clip((GX - 16 - X) / ln_, 0, 1); c = y + 1 + (GX - 16 - X) * (.05 + .05 * i) + 1.5 * bn(X, Y, 23, 9, 3023); z = f.tun & (X < GX - 16) & (t < 1) & (np.abs(Y - c) < 1.4 + 3.6 * t); A[z] += (np.array([.30, .95, .26]) * 40 * k)[None] * ((1 - t[z]) ** 1.2)[:, None]
         return np.clip(A, 0, 255).astype(np.uint8)
-    def near(s):
+    def near(s):      # 老的草；现在以 磨土.py 调 水边.py 出的 近岸 为准
         B = Board(s.x0, s.y0, s.w, s.h); X, Y, f = s.X, s.Y, s.f; N = f.N; top_ = f.W + 4; ok = f.span & (Y > top_)
         for i, (x, r, h) in enumerate(NST):
             if s.on(x - 40, x + 40): q = ((X - x) / r) ** 2 + ((Y - N - 3) / (h + 3)) ** 2 + .30 * bn(X, Y, r * .7, h * .6, 2110 + i); m = (q < 1) & ok & (Y < N + 4); up = m & ~KG.shift(m, 0, 1, False); B.idx(m, .10 + .10 * bn(X, Y, 7, 4, 2120 + i), DK, 0); B.idx(up, .45 + .5 * s.L, DK, 0)

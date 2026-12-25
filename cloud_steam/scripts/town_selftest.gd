@@ -183,7 +183,7 @@ func _newlook() -> void:
 	var b: Node2D = a.backdrop
 	var s: Node2D = a.stream
 	var home: Vector2 = a.book.home_at
-	ok(main.newlook and b.spec.layers.size() == 21 and b.sky.pics.size() == 7 and b.uses.keys().all(func(k): return b.have.get(k, false)) and b.pics.all(func(q): return Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 21 层（7 层是天），或者图没到")
+	ok(main.newlook and b.spec.layers.size() == 22 and b.sky.pics.size() == 7 and b.uses.keys().all(func(k): return b.have.get(k, false)) and b.pics.all(func(q): return Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 22 层（7 层是天），或者图没到")
 	ok(b.pics.all(func(q): return q in b.sky.pics.values() or q.material is CanvasItemMaterial and q.material.blend_mode == CanvasItemMaterial.BLEND_MODE_MIX), "叠法不对：除了天都是普通叠法，旧的光也不该挂上来")
 	# 镜头走到哪都不露底、不露边。天是满的而且盖满一屏，就不会露底；别的层，左右盖满，图的上下两条边要么在画面外、要么那一行是空的、要么被前面的层挡住
 	var im := {}
@@ -208,7 +208,7 @@ func _newlook() -> void:
 				if got.x > 0 or got.x + size.x < 480 or str(l.name).begins_with("天") and (got.y > 0 or got.y + size.y < 270): ok(false, "%s 盖不满，镜头在 %s，图在 %s" % [l.name, cam, got])
 				continue
 			if got != Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 181) * l.speed[1])): ok(false, "%s 镜头在 %s 摆在 %s" % [l.name, cam, got])
-			if l.has("until"): continue       # 小集市就一座，不用盖满
+			if l.has("until") or l.has("from"): continue       # 小集市就一座、河谷只有一张，不用盖满（河谷的左边和冒出来那一下，底下另外查）
 			if not b.spans(i, home.x + x, home.x + x + 480.0): ok(false, "%s 盖不满，镜头在 %s，图在 %s" % [l.name, cam, got])
 			for row in [0, int(size.y) - 1]:
 				var sy := int(got.y) + int(row)
@@ -226,23 +226,27 @@ func _newlook() -> void:
 						ok(false, "%s 露出平平的%s边，镜头在 %s，屏幕 (%d, %d)" % [l.name, "上" if row == 0 else "下", cam, sx, sy])
 						break
 	ok(b.a == 1.0, "背景没全露")
-	# 换天、换小集市都在沙后头：4500 整屏是沙墙；5179 小集市露在屏幕里的每一格都被近沙盖着
+	# 换天、换小集市都在沙后头：4500 整屏是沙墙；4939 小集市、4940 河谷露在屏幕里的每一格都被近沙盖着
 	var town_: Sprite2D = b.pics.filter(func(n): return str(n.name) == "小集市")[0]
+	var gorge: Sprite2D = b.pics.filter(func(n): return str(n.name) == "河谷")[0]
 	for y in [60, 140, 168, 221, 260, 400]:
-		for x in [4500, 5179]:
+		for x in [4500, 4939, 4940]:
 			var cam := Vector2(x, y)
 			b.sync(home + cam, cam, 1.0)
 			var w: Sprite2D = b.sky.pics["沙墙" if x == 4500 else "近沙"]
 			var bare := 0
 			for sx in range(0, 480, 2): for sy in range(0, 270, 2):
 				var at := cam + home + Vector2(sx, sy)
-				if x == 5179 and not solid.call(town_, int(at.x - town_.position.x), int(at.y - town_.position.y)): continue
+				var held: Sprite2D = town_ if x == 4939 else gorge
+				if x != 4500 and not solid.call(held, int(at.x - held.position.x), int(at.y - held.position.y)): continue
 				var o := at - w.position
 				if not solid.call(w, int(w.region_rect.size.x - 1.0 - o.x) if w.flip_h else int(o.x), int(o.y)): bare += 1
 			ok(w.visible and bare == 0, "镜头 %s，%s有 %d 格没盖住，换的时候看得出来" % [cam, w.name, bare])
-	for q in [[5179, true], [5180, false]]:
+	for q in [[4939, true], [4940, false]]:
 		b.sync(home + Vector2(q[0], 168), Vector2(q[0], 168), 1.0)
 		ok(town_.visible == q[1], "镜头 %d，远处那座小集市在不在不对" % q[0])
+		ok(gorge.visible != q[1], "镜头 %d，河谷该和小集市同一刻换" % q[0])
+	ok(a.SKY.rise(5700.0, false) == 0.0 and a.SKY.rise(6400.0, false) == 83.0 and a.SKY.rise(9000.0, false) == 83.0 and a.SKY.rise(9000.0, true) == 0.0, "集市的街往上爬，远景的镜头没跟着补")
 	# 两片天同时只有一片；尘河到土坑东头散光；光从哪来走一路不跳
 	var last := Vector2.INF
 	for x in range(-2060, 10361, 4):
@@ -369,7 +373,7 @@ func _newground() -> void:
 			if w.node and w.spec.get("add", false): ok(w.node.material is CanvasItemMaterial and w.node.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD, "%s 不是加法" % w.path)
 	for q in ["sand_huaishu/main", "sand_huaishu/cliff", "sand_zhenxi/main", "sand_zhenxi/cliff", "sand_zhenxi/lower", "sand_yaopo/main", "sand_yaopo/cliff", "sand_tukeng/main", "sand_tukeng/cliff", "sand_ganji/main", "sand_ganji/cliff", "sand_ganji/lower", "sand_ganji/props/沟里的筐"]:
 		ok(swapped.has("res://art/newlook/areas/%s.png" % q), "新的 %s 一次也没画出来" % q)
-	ok(s.look("res://art/areas/sand_yaopo/feet.png").contains("/newlook/") and s.look("res://art/areas/sand_ji_s1/main.png") == "res://art/areas/sand_ji_s1/main.png", "没画新图的地方该用原来的")
+	ok(s.look("res://art/areas/sand_yaopo/feet.png").contains("/newlook/") and s.look("res://art/areas/sand_ji_s1/main.png").contains("/newlook/") and s.look("res://art/areas/sand_ji_s1/没有这张.png") == "res://art/areas/sand_ji_s1/没有这张.png", "没画新图的地方该用原来的")
 	for q in town.props:
 		if q.shadow and str(q.spec.get("house", "")) == "": ok(q.shadow.texture == null, "%s 的旧影子还在" % q.spec.id)
 	ok(a.touches[0].tex.resource_path.begins_with("res://art/newlook/"), "碎瓦坡的草和罐子还是旧图")
@@ -1265,7 +1269,12 @@ func _market() -> void:
 	var stalls: Array = town.props.filter(func(q): return q.spec.has("when"))
 	var shut := {}
 	for q in stalls: shut.get_or_add(str(q.spec.id).trim_suffix("_收"), []).append(q)
-	ok(shut.size() == 30, "该有 30 个摊子，现在 %d" % shut.size())
+	ok(main.newlook or shut.size() == 30, "该有 30 个摊子，现在 %d" % shut.size())
+	# 新画面：十九张摊子的货是跨块的图（when）；换段的时候慢慢出来、慢慢没有。旧摊子都让开了
+	var goods: Array = a.stream.wides.filter(func(w): return w.spec.has("when"))
+	ok(goods.size() == (19 if main.newlook else 0), "新摊子该有 19 张，现在 %d" % goods.size())
+	if main.newlook: for n in ["卖布的", "卖伞的", "灯笼", "板车上的瓜"]: ok(not shut.has(n), "旧的 %s 还叠着" % n)
+	var tinted := 0
 	# 四段：开着的那张和收了的那张不会一起出现，图都换对了，换的时候人不动
 	for part in ["morning", "noon", "evening", "afternoon"]:
 		for spot in ["sand_ji_s1/水铺梯脚", "sand_ji_s2/活板二", "sand_ji_s3/下货口", "sand_ji_s4/茶馆台阶口", "sand_ji_x3/小井", "sand_ji_x4/旧货滩东"]:
@@ -1281,8 +1290,21 @@ func _market() -> void:
 			for q in stalls:
 				if q.k < 0 or a.stream.blocks[q.k].state != a.stream.ON: continue
 				ok((q.node != null) == (part in q.spec.when), "%s 的 %s 图不对" % [part, q.spec.id])
+			if not main.newlook: continue
+			await until(func(): return goods.all(func(w): return w.open == float(part in w.spec.when) or w.state == a.stream.LOADING or w.state == a.stream.OFF), 3.0)
+			for w in goods: if w.node: ok(w.node.visible == (part in w.spec.when and w.a > 0.0), "%s 的 %s 开没开不对" % [part, w.path.get_file()])
+			# 傍晚：后排的剪影乘到说好的颜色，比平常那样乘更暗，点着的灯笼不乘
+			if part != "evening" or not main.air.on: continue
+			await until(func(): return main.air.dusk() == 1.0, 9.0)
+			await f(2)
+			var lit: Array = main.air.spec["时段"]["evening"]["亮"]
+			for w in a.stream.wides:
+				if not w.node or not w.spec.has("dusk"): continue
+				tinted += 1
+				ok(absf(w.node.modulate.r * lit[0] - w.spec.dusk[0]) < 0.01 and absf(w.node.modulate.b * lit[2] - w.spec.dusk[2]) < 0.01, "%s 傍晚的颜色不对" % w.path.get_file())
 		var folk: int = main.people.cast.filter(func(e): return e.spec.area.begins_with("sand_ji_")).size()
 		print("TOWN %s：开着 %d 个摊，有名字的 %d 个，路人 %d 个" % [part, stalls.filter(func(q): return part in q.spec.when and not str(q.spec.id).ends_with("_收")).size(), folk, c.people.size()])
+	ok(tinted > 0 or not main.newlook or not main.air.on, "傍晚一张后排都没看到")
 	# 收了摊架子还在：每个棚顶脚下都有画
 	for i in a.floor_paths.size():
 		var fp: Dictionary = a.floor_paths[i]

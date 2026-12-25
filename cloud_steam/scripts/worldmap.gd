@@ -132,6 +132,7 @@ static func _fresh(w: Dictionary, f: Dictionary) -> Dictionary:
 	if f.has("layers"): w.layers = f.layers
 	for key in ["houses", "props"]:
 		for q in w.get(key, []): q.merge(f.get(key, {}).get(str(q.id), {}), true)
+	if f.has("hide"): w.props = w.props.filter(func(q): return not f.hide.has(str(q.id)))
 	var gone: Array = f.get("drop", [])
 	w.paths = w.paths.filter(func(p): return not gone.has(p.a) and not gone.has(p.b))
 	for g in f.get("paths", []):

@@ -25,6 +25,10 @@ static func along(line: Array, x: float) -> float:
 	for i in range(1, line.size()): if x <= line[i][0]: return lerpf(line[i - 1][1], line[i][1], (x - line[i - 1][0]) / (line[i][0] - line[i - 1][0]))
 	return line[-1][1]
 
+## 远景的镜头要往下补几像素：集市的街往上爬了一截，远处的山不跟着沉下去。x = 镜头左边
+static func rise(x: float, deep: bool) -> float:
+	return along(walk(deep)["抬"], x) if walk(deep).has("抬") else 0.0
+
 static func _part(way: Dictionary, x: float) -> Dictionary:
 	for s in way["段"]: if x < s["到"]: return s
 	return way["段"][-1]

@@ -177,7 +177,9 @@ func _sync_backdrop() -> void:
 	var mid := origin + Vector2(240, 135)
 	var room := room_at(mid)
 	var rel: Vector2 = origin - room.home + Vector2(laps * float(ring_at(mid.x).w), -float(room.get("drop", 0.0)))
-	if backdrop: backdrop.sync(origin, rel, rooms_at(mid).reduce(func(sum, q): return sum + q[0].back * q[1], 0.0), room.home != book.home_at)
+	var deep: bool = room.home != book.home_at
+	var far := rel + Vector2(0, SKY.rise(rel.x, deep) if main.newlook else 0.0)
+	if backdrop: backdrop.sync(origin, far, rooms_at(mid).reduce(func(sum, q): return sum + q[0].back * q[1], 0.0), deep)
 	for i in _plain:
 		layers[i].visible = backdrop == null or backdrop.a < 1.0
 		var size := layers[i].texture.get_size()

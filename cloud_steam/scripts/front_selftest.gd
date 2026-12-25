@@ -1,6 +1,6 @@
 extends RefCounted
 ## 新样子的前景（--newlook）自测。两份：
-##   --towntest=front --newlook  十二段都在、旧的让开了；平时会晃、错开着晃；她走过草和布带一下；进屋全淡掉；下地窖、上坡顶街不飘在半空；
+##   --towntest=front --newlook  十三段都在、旧的让开了；平时会晃、错开着晃；她走过草和布带一下；进屋全淡掉；下地窖、上坡顶街不飘在半空；
 ##                               门口、梯子两头、落脚点没被挡；从飞船走到下街东头，她被挡住过半不超过 0.5 秒；一帧多久
 ##   --lawtest=front --newlook   警察的眼睛和身前那一块不许被挡住超过 0.3 秒（她走着、她变成东西躲着都算），只淡挡着的那一件，他走开就回来
 ## 挡没挡是拿真的图一个像素一个像素数的，不用 stream.gd 自己那份粗格子。
@@ -67,7 +67,7 @@ func run(test: Node) -> void:
 	var all := pieces()
 	var count := {}
 	for w in all: count[w.spec.part] = count.get(w.spec.part, 0) + 1
-	for k in ["镇西", "下街", "屋顶", "上街", "晒场", "窑坡", "土坑", "地下", "老窑", "暗渠", "暗上", "赶集"]: t.ok(count.has(k), "%s 的前景没接上" % k)
+	for k in ["镇西", "下街", "屋顶", "上街", "晒场", "窑坡", "土坑", "地下", "老窑", "暗渠", "暗上", "赶集", "集市"]: t.ok(count.has(k), "%s 的前景没接上" % k)
 	t.ok(s.wides.all(func(w): return not w.path.get_file().begins_with("最前")), "旧的剪影还叠着")
 	for w in all: t.ok(w.size == Vector2(_pic(w).get_width() / float(w.spec.get("cells", 1)), _pic(w).get_height()), "%s 的大小和图对不上" % w.path)
 	for n in ["sand_zhenxi/飞船", "面铺门口", "sand_ganji/路西头", "上街东口", "sand_tukeng/坑底", "sand_yaopo/老窑井脚", "sand_qu_x1/灯洞", "sand_qu_s2/深井口"]:
@@ -159,7 +159,7 @@ func _rooms() -> void:
 func _clear() -> void:
 	var n := 0
 	for k: String in a.nodes.keys():
-		if not k.get_slice("/", 0) in ["sand_zhenxi", "sand_huaishu", "sand_ganji", "sand_yaopo", "sand_shaichang", "sand_tukeng"] and not k.begins_with("sand_qu_") or k.contains("@") or k.contains("/接缝") or k == "sand_ganji/路东头": continue      # 这几处是两块接上的地方，不站人
+		if not k.get_slice("/", 0) in ["sand_zhenxi", "sand_huaishu", "sand_ganji", "sand_yaopo", "sand_shaichang", "sand_tukeng"] and not k.begins_with("sand_qu_") and not k.begins_with("sand_ji_") or k.contains("@") or k.contains("/接缝") or k in ["sand_ganji/路东头", "sand_ji_s1/西口"]: continue      # 这几处是两块接上的地方，不站人
 		main.enter_at(k)
 		main.snap_cam()
 		await t.f(12)

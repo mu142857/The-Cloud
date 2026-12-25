@@ -27,6 +27,7 @@ const HIDE := 0.2                        # 淡掉几秒、回来几秒
 const SHOW := 0.3
 const REACH := 30.0                      # 在屏幕上离她多近就被带到；走出 AWAY 才能再带一次
 const AWAY := 60.0
+const OPEN := 0.8                        # 摊子（spec 里有 when 的）开张、收摊，慢慢出来、慢慢没有要几秒
 const CELL := 8                          # solid 一格几像素，和 tools/jing_make.py 一样
 var no_front: Array = []                 # 这几块自己的 front.png 已经被新前景顶掉了
 var _sway := 0.0
@@ -83,7 +84,17 @@ func add_wides(list: Array) -> void:
 		if s.get("look", "") == ("old" if area.main.newlook else "new"): continue
 		var z: int = z_of[s.over[0]] + int(s.over[1])
 		wides.append({"spec": s, "node": null, "path": s.pic, "at": o + area.v(s.at), "ref": o.x + s.get("ref", 0.0), "ratio": Vector2(s.get("speed", 1.0), 1), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1,
-			"cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true})
+			"cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true, "open": float(_wide_now(s))})
+
+## 写了 when 的只在那几段有：集市的摊子，收了就只剩架子（架子是另一张）
+func _wide_now(spec: Dictionary) -> bool:
+	return not spec.has("when") or area.main.part in spec.when
+
+## 写了 dusk 的傍晚乘到这个颜色：集市后排的剪影，照平常那样乘会比落日后的天还亮。平常那份 air.gd 已经乘了，这里只补差的
+func _wide_tone(spec: Dictionary, night: float) -> Color:
+	var lit: Array = area.main.air.spec["时段"]["evening"]["亮"]
+	var c := func(i: int) -> float: return lerpf(1.0, float(spec.dusk[i]) / float(lit[i]), night)
+	return Color(c.call(0), c.call(1), c.call(2))
 
 ## 镜头左上角在 cam 时，这张图在哪
 static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
@@ -113,6 +124,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 	var faces: Array[Rect2] = []
 	var indoors := false
 	var going := 0
+	var night: float = area.main.air.dusk() if fresh and area.main.air and area.main.air.on else 0.0
 	if fresh:
 		_sway += dt
 		faces = _faces(view)
@@ -121,6 +133,9 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		_feet_x = feet.x
 	for w: Dictionary in wides:
 		w.a = _wide_due(w, view.position)
+		if w.spec.has("when"):
+			if w.state != LOADING: w.open = move_toward(w.open, float(_wide_now(w.spec)), dt / OPEN)
+			w.a *= w.open
 		var at := _wide_at(w, view.position) if w.state != OFF else Vector2.ZERO
 		if w.state != OFF and w.spec.has("solid"):
 			w.hiding = indoors or w.a > 0.0 and _in_the_way(w, at, faces)
@@ -131,7 +146,8 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 			continue
 		if w.ratio.x != 1.0: w.node.position = at
 		if w.spec.has("cells"): w.node.frame = _cell(w)
-		if w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.get("add", false):
+		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec, night) if night > 0.0 else Color.WHITE
+		if w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.get("add", false):
 			w.node.modulate.a = w.a * w.cover
 			w.node.visible = w.node.modulate.a > 0.0
 
@@ -226,6 +242,7 @@ func _want(view: Rect2) -> void:
 		var reach := AHEAD if w.state == OFF else KEEP
 		var close := false
 		for q in views: if q.grow_individual(reach.x, reach.y, reach.x, reach.y).intersects(Rect2(_wide_at(w, q.position), w.size)): close = true
+		if not _wide_now(w.spec) and w.open <= 0.0: close = false
 		if w.state == OFF and close:
 			w.state = LOADING
 			_waiting.append({"kind": "wide", "w": i, "k": -1, "path": w.path, "n": _waiting.size(), "d": 0.0})
@@ -516,6 +533,6 @@ func solid(win: Rect2) -> Array:
 	for b in blocks:
 		if b.state == OFF or not win.intersects(b.rect): continue
 		for s in b.sprites: if s.ratio == Vector2.ONE and s.node.z_index < area.chen_z: out.append(s)
-	for w in wides: if w.state == ON and w.ratio == Vector2.ONE and w.z <= int(z_of.main) and win.intersects(Rect2(w.at, w.size)): out.append(w)      # 房子前面的不算
+	for w in wides: if w.state == ON and w.ratio == Vector2.ONE and (w.z <= int(z_of.main) or w.spec.has("stand")) and win.intersects(Rect2(w.at, w.size)): out.append(w)      # 房子前面的不算，能踩的棚顶（stand）算
 	out.sort_custom(func(p, q): return p.node.z_index < q.node.z_index or p.node.z_index == q.node.z_index and p.get("n", 0) < q.get("n", 0))
 	return out

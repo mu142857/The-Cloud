@@ -62,8 +62,9 @@ def 新天(cx,cy,晚=False):
     v=B['位']['背景']['河谷']; 放(im,B['河谷'],v['屏'][0]-round((cx-v['镜头0'][0])*v['速'][0]),v['屏'][1]-round((min(cy,857)-v['镜头0'][1])*v['速'][1]),晚); c=min(max(cy-377,-290),480)
     for q,a in 坡: 放(im,a,q['x']-round((cx+100)*q['速'][0]),q['y']-round((c-181)*q['速'][1]),晚)
     桥层(im,'cliff',cx,cy,晚); return im,K
+晚色={'近':(.94,.70,.62),'后排':(.84,.62,.57),'最后':(.77,.57,.54),'头顶篷':(.80,.55,.52)}     # 傍晚各层乘什么。近 = 游戏里现在用的「景」；后头两层要乘得更重，不然比落日后的天还亮
 def 放(im,a,x,y,晚=False):
-    if 晚: a=a.copy(); a[...,:3]=a[...,:3]*np.array([.94,.70,.62])                      # 只看个大概，游戏里由 air.gd 乘
+    if 晚: a=a.copy(); a[...,:3]=a[...,:3]*np.array(晚色[晚 if isinstance(晚,str) else '近'])
     t=_I.new('RGBA',im.size); t.paste(_I.fromarray(a),(int(x),int(y))); im.alpha_composite(t)
 def 桥层(im,n,cx,cy,晚=False):
     for b,(x,y,w,h) in _读桥()['位']['块'].items():
@@ -71,7 +72,7 @@ def 桥层(im,n,cx,cy,晚=False):
 def 拼(cx,cy,章=None,前=True,晚=False,桥图=None):
     """一屏。桥、街面、河谷都是 sand-land 画好的（逆光/集市/）。桥图：老参数，不用了。"""
     甲.CX,甲.CY=cx,cy; 太阳(cx+天日(cx)[0],cy+天日(cx)[1]); im,K=新天(cx,cy,晚); D=json.loads((出处/'件.json').read_text()); 铺=False
-    def 贴(n,d): 放(im,np.array(_I.open(出处/f'{n}.png').convert('RGBA')),d['at'][0]-cx-(round(.25*(cx-8790)) if d['层']=='前景' else 0),d['at'][1]-cy,晚 and '点着' not in n)
+    def 贴(n,d): 放(im,np.array(_I.open(出处/f'{n}.png').convert('RGBA')),d['at'][0]-cx-(round(.25*(cx-8790)) if d['层']=='前景' else 0),d['at'][1]-cy,晚 and '点着' not in n and ('头顶篷' if n.startswith('头顶篷') else d['层'] if d['层'] in 晚色 else True))
     for n,d in D.items():
         if d['层']=='前景' or (d['时'] and (('evening' not in d['时']) if 晚 else d['时']==['evening'])): continue
         if not 铺 and d['先后']>=60: [桥层(im,q,cx,cy,晚) for q in('main','lower')]; 铺=True

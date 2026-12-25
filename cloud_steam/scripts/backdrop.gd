@@ -5,7 +5,7 @@ extends Node2D
 ## 规则照 云/art/sand_town/背景/接入说明.md 和 背景/逆光/接入说明.md：
 ##   屏幕 x = 层.x - round((cx - x0) * 横速)，y = 层.y - round((cy - y0) * 竖速)，cx cy = 镜头左上角，home 那块的坐标。
 ## far 的云自己飘是 air_sky.gdshader 做的，这里不加；far_new 的光画死在图里（写了 own_light），air.gd 不碰它。
-## 层写 until：镜头往东走过这儿就不画了（赶集路尽头的小集市，那时近处起的沙正盖着它）。写 to_end 的那套一直画到世界东头。
+## 层写 until：镜头往东走过这儿就不画了（赶集路尽头的小集市，那时近处起的沙正盖着它）；写 from：走到这儿才画（集市桥洞后头的河谷）。写 to_end 的那套一直画到世界东头。
 ## 层写 fade_x [从, 到]：镜头往东走过这一段时淡掉（远处的小集市，走近了就换成真的那座）。件写 fades = 跟着它那一层一起淡。
 ## 一套只够画到 reach 那么宽。再往东（赶集路、集市）和地底下，用 home 那块原来的 sky、plain：走过去时慢慢换，两边都不会露空。
 ## 图由 stream.gd 在后台读：镜头离得到它还有一屏半就开始读，走远了整套放掉。节点一直都在，只换图。
@@ -138,6 +138,7 @@ func sync(cam: Vector2, rel: Vector2, here: float, deep := false) -> void:
 		var l: Dictionary = spec.layers[i]
 		if l.get("sky", false): continue
 		if l.has("until"): pics[i].visible = at.x + spec.zero[0] < l.until
+		if l.has("from"): pics[i].visible = at.x + spec.zero[0] >= l.from
 		var p: Vector2 = area.v(l.at) - (at * area.v(l.speed)).round()
 		if l.get("loop", false): p.x = -fposmod(-p.x, l.size[0])
 		pics[i].position = cam + p

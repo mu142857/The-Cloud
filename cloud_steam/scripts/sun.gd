@@ -230,10 +230,11 @@ func has_block(id: String) -> bool:
 
 ## 开块之前要先在后台读的图
 func sheets_for(id: String) -> Array:
-	if not has_block(id): return []
+	var out := []
+	for h in book.get("屋", {}): if h.begins_with(id + "/"): out.append(house_sheet(h))      # 集市的街还没填光，屋子先填了
+	if not has_block(id): return out
 	var one := PICS + "%s_%s" % [map, id]
-	var out := [one + ".png"]
-	for h in book.get("屋", {}): if h.begins_with(id + "/"): out.append(house_sheet(h))
+	out.push_front(one + ".png")
 	if _sheets.has("%s_%s" % [map, id]): out.append(one + "_光.png")
 	if _sheets.has("%s_%s_水" % [map, id]): out.append(one + "_水.png")
 	for k in book["块"][id].get("开关", {}): out.append(one + "_光_%s.png" % k)
@@ -507,6 +508,7 @@ func _sky_at(cam: Vector2) -> Array:
 		if Rect2(q["框"][0], q["框"][1], q["框"][2], q["框"][3]).has_point(cam + SCREEN * 0.5):
 			cam += _v(q["挪"])
 			deep = true
+	cam.y += SKY.rise(cam.x, deep)                     # 和 area.gd 的 _sync_backdrop 一样，不然集市里影子和画着的太阳对不上
 	if book.has("天到"): cam = cam.clamp(Vector2(book["天到"][0], book["天到"][2]), Vector2(book["天到"][1], book["天到"][3]))
 	return [cam, deep]
 

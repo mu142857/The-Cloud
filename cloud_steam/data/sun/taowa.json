@@ -125,6 +125,17 @@
   "sand_yaopo/yao": {"图": "云/art/sand_town/沙漠房子/成品/yao/", "在": [1810, 80]},
   "sand_qu_s2/gang": {"图": "云/art/sand_town/沙漠房子/成品/茶铺_gang/", "在": [1876, -1890]},
   "sand_qu_s3/xie": {"图": "云/art/sand_town/沙漠房子/成品/xie/", "在": [3048, -1660]},
-  "sand_qu_x2/tao": {"图": "云/art/sand_town/沙漠房子/成品/tao/", "在": [2584, -1296]}
+  "sand_qu_x2/tao": {"图": "云/art/sand_town/沙漠房子/成品/tao/", "在": [2584, -1296]},
+  "sand_ji_s2/tang": {"图": "云/art/sand_town/沙漠房子/成品/tang/", "在": [6682, 189]},
+  "sand_ji_s2/bu": {"图": "云/art/sand_town/沙漠房子/成品/bu/", "在": [6993, 145]},
+  "sand_ji_s3/guan": {"图": "云/art/sand_town/沙漠房子/成品/guan/", "在": [7688, 160]},
+  "sand_ji_s3/gu": {"图": "云/art/sand_town/沙漠房子/成品/gu/", "在": [7836, 117]},
+  "sand_ji_s3/zhan": {"图": "云/art/sand_town/沙漠房子/成品/zhan/", "在": [8522, 86]},
+  "sand_ji_s4/cai": {"图": "云/art/sand_town/沙漠房子/成品/cai/", "在": [8817, 195]},
+  "sand_ji_s4/liang2": {"图": "云/art/sand_town/沙漠房子/成品/liang2/", "在": [8987, 154]},
+  "sand_ji_x2/xin": {"图": "云/art/sand_town/沙漠房子/成品/xin/", "在": [6824, 388]},
+  "sand_ji_x3/yao": {"图": "云/art/sand_town/沙漠房子/成品/药铺_yao/", "在": [7851, 510]},
+  "sand_ji_x3/bie": {"图": "云/art/sand_town/沙漠房子/成品/bie/", "在": [8426, 843]},
+  "sand_ji_x4/cha": {"图": "云/art/sand_town/沙漠房子/成品/cha/", "在": [8867, 526]}
  }
 }

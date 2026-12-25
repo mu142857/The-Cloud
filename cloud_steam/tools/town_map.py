@@ -3,7 +3,7 @@
   python3 tools/town_map.py → docs/陶瓦镇_整张.png；python3 tools/town_map.py 暗渠 → docs/暗渠_整张.png，上半加了游戏里那层暗；
   python3 tools/town_map.py 集市 [morning/noon/afternoon/evening] → docs/集市_整张.png，不写就是下午。
 背景和跨块的图（data/maps/sand_jing.json）也叠上：背景是镜头在下街时的样子，慢的几层摆在它们正对着的地方；最前面的剪影不画。
-加 --newlook 换成大太阳逆光的新背景，再加 --傍晚 只把天换成傍晚。暗渠那间也能看一屏：y 写 -1960 往下的数，再加 --拍 N 看水闸开到第 N 拍。屏 那种再加 --进屋 = 前墙都去掉的样子。
+加 --newlook 换成大太阳逆光的新背景，再加 --傍晚 只把天换成傍晚。暗渠那间也能看一屏：y 写 -1960 往下的数，再加 --拍 N 看水闸开到第 N 拍。屏 那种再加 --进屋 = 前墙都去掉的样子；--时段 morning/noon/afternoon/evening = 集市的摊子照哪一段（写了 evening，地上的东西也乘傍晚的颜色，没有灯，看个大概）。
 只看一屏（和游戏里镜头停在那儿一样，背景、后二后一、最前都按速度摆）：python3 tools/town_map.py 屏 x y [文件]，x y = 镜头左上角，「槐树下」的坐标。
 全照 data/maps/sand.json、各块的 walk.json 和 data/world.json 的人画，前后次序和 scripts/town.gd 一样；最前面那层草（front）不画。"""
 import json, os, random, sys
@@ -19,6 +19,7 @@ SHOT = [int(v) for v in sys.argv[2:4]] if sys.argv[1:2] == ["屏"] else None
 DEEP = bool(SHOT) and SHOT[1] < -700 and SHOT[0] < 5700                      # 再往东、那么高的是凉沟（tools/lianggou_look.py），底下露的是镇上的天
 NAME = sys.argv[1] if len(sys.argv) > 1 and not SHOT else "陶瓦镇"
 PART = sys.argv[2] if len(sys.argv) > 2 and not SHOT else "afternoon" if NAME == "集市" else "noon"      # 一天里的哪一段
+if "--时段" in sys.argv: PART = sys.argv[sys.argv.index("--时段") + 1]
 B = []
 for b in M["blocks"]:
     if (PLACES["暗渠"](b["id"]) != DEEP if SHOT else not PLACES[NAME](b["id"])): continue          # 一屏：地上的全算，走到赶集路、集市也看得到；y 在 -700 以上的是暗渠那间
@@ -68,6 +69,15 @@ J = json.loads((ROOT / M["scenery"].replace("res://", "")).read_text()) if "scen
 NEW = "--newlook" in sys.argv
 F = json.loads((ROOT / M["fresh"][6:]).read_text()) if NEW and "fresh" in M else {}
 ROOM = F.get("views", {}).get("暗渠", {})
+def rise(x):
+    """集市的街往上爬，远景的镜头补回来几像素，和 scripts/sky.gd 的 rise 一样"""
+    L = json.loads((ROOT / "data/sky.json").read_text())["走法"]["地上"].get("抬", [[0, 0]]); L = [L[0], *L, L[-1]]
+    if x <= L[0][0]: return L[0][1]
+    return next((a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) for a, b in zip(L, L[1:]) if a[0] < x <= b[0]), L[-1][1])
+WORLD = [1.0, .8, .66]                                                          # 傍晚地上的东西乘什么：data/air_new.json 的 亮；远处照 data/sun.json 的 远、景
+TINT = EVENING_ = bool(SHOT) and PART == "evening"
+def dim(t, c):
+    return Image.merge("RGBA", [v.point(lambda e, k=k: min(255, round(e * k))) for v, k in zip(t.split()[:3], c)] + [t.getchannel("A")])
 CAM = SHOT or [480, 199]                                                       # 整张图里背景的高低照镜头在下街时
 
 
@@ -76,12 +86,13 @@ def backdrop(im):
     f = J["far_new" if NEW else "far"]
     for l in f["layers"]:
         if l.get("sky"): sky(im, l["name"]); continue
-        if "until" in l and SHOT and not DEEP and CAM[0] >= l["until"]: continue
+        if "until" in l and SHOT and not DEEP and CAM[0] >= l["until"] or "from" in l and (not SHOT or DEEP or CAM[0] < l["from"]): continue
         if not SHOT and l["at"][0] > 0: continue          # 往东接长的几张，整图里本来就是一张接一张铺满的
         t = Image.open(ROOT / l["pic"][6:]).convert("RGBA")
         if faded(l) < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * faded(l))))
         cx, cy = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else CAM      # 暗渠那间：从它自己的左上角算，街面低几像素（scripts/area.gd 的 _sync_backdrop）
-        a, b = f["reach"][2:]; cy = min(max(cy, a), b) if DEEP else cy
+        a, b = f["reach"][2:]; cy = min(max(cy, a), b) if DEEP else min(max(cy + rise(cx), a), b) if SHOT and NEW else cy
+        if TINT and NEW: t = dim(t, [.96, .74, .66] if l["speed"][0] < .3 else [.94, .7, .62])
         x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])
         if SHOT:
             if NEW: things(im, f, l, y - l["at"][1], x, True)
@@ -92,12 +103,12 @@ def backdrop(im):
             for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 or l.get("loop") else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + y, l.get("add"))
 
 
-EVENING = "--傍晚" in sys.argv                                                  # 只有天换成傍晚的，别的层不乘颜色
+EVENING = "--傍晚" in sys.argv or SHOT and PART == "evening"                                                  # 只有天换成傍晚的，别的层不乘颜色
 
 
 def sky_at():
     """镜头照天的规矩算在哪：(x, y, 哪种走法)，和 area.gd 的 _sync_backdrop 一样"""
-    a, b, c, d = J["far_new"]["reach"]; x, y = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else CAM
+    a, b, c, d = J["far_new"]["reach"]; x, y = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else (CAM[0], CAM[1] + rise(CAM[0]) * NEW)
     return min(max(x, a), b), min(max(y, c), d), "暗渠地上" if DEEP else "地上"
 
 
@@ -172,7 +183,7 @@ def things(im, f, l, y0, x0, behind):
 def wides(im, slots, open_):
     for w in J["wide"] if J else []:
         if w.get("look", "new" if NEW else "old") != ("new" if NEW else "old"): continue
-        if w["over"] not in slots or "later" in w and "--later" not in sys.argv or open_ and "fades" in w: continue
+        if w["over"] not in slots or "later" in w and "--later" not in sys.argv or open_ and "fades" in w or PART not in w.get("when", [PART]): continue
         s = w.get("speed", 1)
         if s != 1:
             if s > 1 and not SHOT: continue
@@ -186,6 +197,10 @@ def wides(im, slots, open_):
             import numpy as np
             L = json.loads((ROOT / "data/sky.json").read_text())["走法"]["地上"]["影浓"]; k = float(np.interp(CAM[0], *zip(*L)))
             if k < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * k)))
+        if "fade_y" in w and SHOT:
+            u = lambda a, b: min(1, max(0, (CAM[1] - a) / (b - a))); g = lambda v: v * v * (3 - 2 * v); k = g(u(*w["fade_y"][:2])) * (1 - g(u(*w["fade_y"][2:])))
+            if k < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * k)))
+        if TINT and not w.get("add"): t = dim(t, w.get("dusk") or ([.8, .58, .52] if s > 1 else [.94, .7, .62] if s < 1 else WORLD))
         if "cells" in w: k = w["sway"][w["start"] % len(w["sway"])] * w["size"][0]; t = t.crop((k, 0, k + w["size"][0], w["size"][1]))      # 会晃的前景：第一拍那格
         put(im, t, round(x) - X0, w["at"][1] - Y0, w.get("add"))
 
@@ -210,7 +225,7 @@ def whole(open_):
         if NEW:
             if n.startswith("props/") and n.endswith("_影"): return
             q = ROOT / "art/newlook" / f.relative_to(ROOT / "art"); f = q if q.exists() else f
-        if f.exists(): put(im, Image.open(f).convert("RGBA"), b["x"] - X0 + round(at[0]), b["y"] - Y0 + round(at[1]))
+        if f.exists(): put(im, dim(Image.open(f).convert("RGBA"), WORLD) if TINT else Image.open(f).convert("RGBA"), b["x"] - X0 + round(at[0]), b["y"] - Y0 + round(at[1]))
     for n in ("cliff", "upper", "lower", "main"):
         if n == "main" and DEEP and NEW: gate(im, False)
         for b in B:
@@ -230,10 +245,11 @@ def whole(open_):
                 if NEW and inside: pic(b, f"props/{p.get('file', p['id'])}_光", p["at"])          # 照着光的样子，东西在原位就是这张
     def folk(inside):
         for s in P["residents"] + P["patrols"]:
-            if PART in s.get("when", [PART]) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): put(im, *person(s))
+            if PART in s.get("when", [PART]) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): put(im, dim(person(s)[0], WORLD) if TINT else person(s)[0], *person(s)[1:])
     houses("屋身", "室内", "漏光")
     wides(im, [["main", 2]], open_); props(True); wides(im, [["main", 3]], open_); folk(True)
     if not open_: houses("前墙")
+    wides(im, [["main", 5]], open_)                                             # 集市的棚架、摊子：前墙前面、小物件后面
     props(False)
     wides(im, [["main", 7]], open_)
     if DEEP and NEW: gate(im, True)

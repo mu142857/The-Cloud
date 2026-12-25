@@ -1,7 +1,7 @@
 """打磨第一轮第 3 件：晒场往东那面大崖。原来只有平铺的横纹加几道裂缝。
 现在：横纹并成几条宽的；前头鼓出来几大块崖，左边受光、右边背光，影子往右落在后头那层上；凹进去的地方是从前挖的屋子，栈道塌得只剩梁头；崖脚一堆塌下来的石头。
 只改 cliff 层 x 1448 往东、坡沿六格以下；台阶、坡沿、走的线不碰。"""
-from 埋物 import *; import 铺崖 as W_; from 铺崖 import topb, sm, ground
+from 埋物 import *; import 崖石; import 铺崖 as W_; from 铺崖 import topb, sm, ground
 STONE_ = 集桥.STONE
 BIG = seq(211, ((9, 14), (26, 40), (48, 72)), -700, p=(.32, .34, 0., .24, .10, 0.)); BIG[1][BIG[1] == 2] = 4
 def put_rock(K, m, x, y, w, h, sd, l=.40, k=1.35, tilt=0., flip=1, lobes=3, cast=.55, sink=.05):
@@ -10,15 +10,23 @@ def put_rock(K, m, x, y, w, h, sd, l=.40, k=1.35, tilt=0., flip=1, lobes=3, cast
     q = np.zeros(K.X.shape, bool); i0 = t.x0 - K.x0; j0 = t.y0 - K.y0; W, _ = win(t, full, x - max(w, h) * .80 - 16, y - max(w, h) * .80 - 16, x + max(w, h) * .80 + 16, y + max(w, h) * .80 + 16); a0, b0 = int(W.x0 - K.x0), int(W.y0 - K.y0); q[b0:b0 + r.shape[0], a0:a0 + r.shape[1]] = r; s = np.zeros_like(q)
     for n in range(2, int(h * cast), 2): s |= np.roll(np.roll(q, n, 1), n // 2, 0)
     dim(K, s & ~q & m, .075); q &= m; K.a[q] = 0; sub = K.a[b0:b0 + r.shape[0], a0:a0 + r.shape[1]]; k = q[b0:b0 + r.shape[0], a0:a0 + r.shape[1]]; sub[k] = W.a[k]; return q
-def cave(K, m, x, yb, w, h, sd, kind='窗', jars=(), soot=0):
+def cave(K, m, x, yb, w, h, sd, kind='窗', jars=(), soot=0, 样='拱'):
     """崖上挖的洞：边磨圆了，有一圈厚度。顶和左边背光，右边和窗台接着一点光。"""
-    W, m = win(K, m, x - w, yb - h - 34, x + w, yb + 26); X, Y = W.X, W.Y; u = (X - x + 1.0 * wave(Y, 17, sd)) / (w / 2); v = (yb - Y) / h; R = (np.abs(u) ** 2.6 + np.clip((v - .42) / .58, 0, 9) ** 2.2) + .10 * bn(X, Y, 9, 7, sd + 1); o = m & (R < 1) & (Y < yb + .8 * wave(X, 11, sd + 2)); T = max(2, w * .085)
+    W, m = win(K, m, x - w, yb - h - 34, x + w, yb + 26); X, Y = W.X, W.Y; u = (X - x + 1.0 * wave(Y, 17, sd)) / (w / 2); v = (yb - Y) / h; R = (np.abs(u) ** 2.6 + np.clip((v - .42) / .58, 0, 9) ** 2.2 if 样 != '方' else np.maximum(np.abs(u + .10 * (v - .5)), v + .06 * u) ** 6) + .10 * bn(X, Y, 9, 7, sd + 1); o = m & (R < 1) & (Y < yb + .8 * wave(X, 11, sd + 2)); T = max(2, w * .085)
     if soot: q = m & ~o & (Y < yb - h * .7) & (np.abs(X - x - 3 * wave(Y, 23, sd + 3)) < w * .36 * (1 + .25 * bn(X, Y, 13, 7, sd + 4))) & (Y > yb - h - soot + 9 * bn(X, 0 * Y, 9, 9, sd + 5)); dim(W, q, .045)
     L(W, o, .30, EARTH, 0); inn = o & np.roll(o, int(T), 1) & np.roll(o, int(T) + 1, 0) & np.roll(o, -int(T), 1); L(W, o & ~inn & (X > x) & (v < .75), .43, EARTH, 0); L(W, o & ~inn & (X <= x), .285, EARTH, 0); L(W, o & ~inn & (v >= .75), .255, EARTH, 0)
     q = .232 + .022 * (u > .1) * (v < .55) - .022 * (v > .62) + .012 * (bn(X, Y, 13, 7, sd + 6) > .25); L(W, inn, np.maximum(q, .205), EARTH, 1)
     if kind == '门':                                      # 里头还有一间：再暗一层的门洞
         z = inn & (np.abs(X - x - w * .12) < w * .15) & (v < .58) & (v > .02); L(W, z, .205, EARTH, 0); L(W, inn & (np.abs(X - x - w * .12 - w * .15) < 1) & (v < .58), .275, EARTH, 0); L(W, inn & (Y > yb - 2), .33, EARTH, 0)
     for f, jw, jh in jars: jar(W, inn | o & (Y > yb - 6), x + f * w / 2, yb - 1, jw, jh, sd, -1, .30)
+    if 样 == '方': q = m & (np.abs(X - x) < w / 2 + 4) & (np.abs(Y - yb + h + 1.5 - .05 * (X - x)) < 2.2); dim(W, m & np.roll(q, 3, 0) & ~q, .05); L(W, q, .40 - .07 * (Y > yb - h - 1), WOOD, 0); L(W, q & ~np.roll(q, 1, 0), .50, WOOD, 0)      # 门楣是一根木头
+    if 样 == '堵':                                        # 后来拿土坯砌死的，缺一块，看得见里头是黑的
+        j = np.floor((yb - Y) / 5.5); f = np.mod(yb - Y, 5.5); i = np.floor((X - x + 40 + 5 * np.mod(j, 2)) / 10); g = np.mod(X - x + 40 + 5 * np.mod(j, 2), 10); z = inn & ~((np.abs(X - x - w * .16) < 5) & (np.abs(Y - yb + h * .62) < 4 + bn(X, Y, 5, 5, sd))); L(W, z, .385 + (cellrand(i, j, sd) - .5) * .06 - .07 * ((f < 1) | (g < 1)) - .04 * (v > .75) - .03 * (u < -.5), EARTH, 0)
+    if 样 == '帘':                                        # 挂着半截旧布，底边是破的
+        q = inn & (v > .36 + .10 * wave(X, 5, sd) + .12 * u); fd = np.mod(X - x + 1.5 * wave(Y, 15, sd) + 20, 6); L(W, q, .43 + .05 * (fd < 2) - .05 * (fd > 4.4) - .05 * (v > .82), 集桥.STONE, 0); p = m & (np.abs(X - x) < w / 2 + 2) & (np.abs(Y - yb + h * .90) < 1.1); L(W, p, .52, WOOD, 0)
+    if 样 == '塌':                                        # 右上角塌了，石头堵了半个洞
+        q = m & (np.hypot((X - x - w * .42) / (w * .42), (Y - yb + h * .86) / (h * .42)) + .25 * bn(X, Y, 9, 7, sd + 31) < 1) & ~o; L(W, q, .30 - .05 * (Y > yb - h * .8), EARTH, 0)
+        for a, b, c_, d_ in ((.34, 0, .62, .52), (-.12, 0, .36, .26), (.52, .34, .40, .30)): 崖石.块(W, m, x + a * w, yb - b * h + 1, max(9, c_ * w), max(7, d_ * h), sd + int(a * 90) + 200, .40, 1.)
     s = m & ~o & (np.abs(X - x) < w / 2 + 2.5 + 1.5 * wave(X, 9, sd + 7)) & (Y >= yb - 1) & (Y < yb + 3); L(W, s, .50 - .10 * (Y > yb + .5), EARTH, 0); dim(W, m & ~o & ~s & (np.abs(X - x - 2) < w / 2 + 2) & (Y >= yb + 3) & (Y < yb + 6 + 2 * bn(X, 0 * Y, 9, 9, sd + 8)), .06)
     return o
 def bulge(X, Y, x0, x1, top, bot, fl, sd):
@@ -44,9 +52,8 @@ def west(K):
     o = K.a[..., 3] > 0; B = Board(170, 0, 2370, 440)
     def big(b, m, v0, bands_=None, **kw):
         up = bands_ is W_.SLOPE; X, Y = b.X, b.Y
-        if up: d = Y - np.round(topb(b.xs + .5))[None]; v0 = .60 - .0012 * np.clip(d, 0, 170) + .05 * wave(X, 210, 413) - .20 * np.exp(-np.maximum(d - 5, 0) / 4.) - .22 * sm(1420, 1700, X) * sm(60, 330, Y) + W_.gentle(b, m, W_.left_edge2(Y))
-        if not up: v0 = v0 - .075 * np.clip((250 - Y) / 40, 0, 1)
-        slabs(b, m, v0, BIG if up else LOW, UP if up else DOWN, 1. if up else .72, .84, .20 if up else .19, 1.2 if up else 1.)
+        if up: d = Y - np.round(topb(b.xs + .5))[None]; return 崖石.rocks(b, m, .455 + .30 * W_.gentle(b, m, W_.left_edge2(Y)) - .10 * np.exp(-np.maximum(d - 5, 0) / 5.) - .085 * sm(1700, 2000, X) - .06 * sm(180, 330, Y), 崖石.UP)
+        d = Y - 180; 崖石.rocks(b, m, .385 + .25 * W_.gentle(b, m, W_.left_edge(Y), 17, .24) - .10 * np.exp(-d / 6.) + .02 * sm(330, 400, Y), 崖石.DOWN, .92)
     keep = W_.face; W_.face = big
     try: W_.wall(B)
     finally: W_.face = keep
@@ -55,8 +62,8 @@ def east(K):
     whole = K; o_ = K.a[..., 3] > 0; K, o = win(K, o_, 1430, -20, 2540, 420); X, Y = K.X, K.Y; xs = K.xs; tp = np.round(topb(xs + .5))[None]; g = ground(xs + .5)[None]; d = Y - tp; st = np.interp(X, [1600, 1778], [180, 392])
     m = o & (d >= 6) & (X > 1455) & (Y < g + 3) & (Y < np.where(X < 1600, 178, np.where(X < 1790, st - 7, 999)))
     # 凹进去那一段：从前挖的屋子
-    cave(K, m, 1634, 112, 38, 46, 2101, '门', ((-.52, 9, 14), (-.12, 7, 9)), 22); cave(K, m, 1598, 92, 15, 17, 2111); cave(K, m, 1676, 88, 19, 21, 2121, jars=((.1, 8, 11),)); cave(K, m, 1652, 47, 13, 13, 2131)
-    cave(K, m, 1902, 74, 24, 24, 2141, jars=((-.3, 9, 13),)); cave(K, m, 1874, 58, 11, 12, 2151); cave(K, m, 2104, 92, 34, 34, 2161, '门', soot=16); cave(K, m, 2146, 84, 13, 14, 2171)
+    cave(K, m, 1634, 112, 38, 46, 2101, '门', ((-.52, 9, 14), (-.12, 7, 9)), 22); cave(K, m, 1598, 92, 17, 18, 2111, 样='堵'); cave(K, m, 1678, 88, 21, 23, 2121, 样='帘'); cave(K, m, 1656, 47, 15, 11, 2131, 样='方')
+    cave(K, m, 1898, 78, 30, 27, 2141, jars=((-.5, 9, 13),), 样='塌'); cave(K, m, 2100, 94, 42, 30, 2161, '门', ((-.62, 8, 12),), 14, 样='方'); cave(K, m, 2150, 86, 17, 17, 2171, 样='堵')
     # 栈道：塌得只剩插在崖里的梁头，和一块吊着的板子
     for i, (x, n) in enumerate(((1594, 5), (1611, 13), (1629, 15), (1647, 7), (1664, 14), (1682, 4), (1699, 11))):
         y = 119 + 1.2 * math.sin(i * 2.1); h = m & (np.abs(X - x) < 3.2) & (np.abs(Y - y) < 3.2); L(K, h, .225, EARTH, 0); q = m & (np.abs(X - x - .4 * (n < 8)) < 2.1) & (np.abs(Y - y) < 2.1); L(K, q, .47 - .13 * (Y > y + .5) - .06 * (X > x + 1), WOOD, 0)
@@ -65,7 +72,7 @@ def east(K):
         t = np.clip(((X - x0) * (x1 - x0) + (Y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1); r = np.hypot(X - x0 - t * (x1 - x0), Y - y0 - t * (y1 - y0)); q = m & (r < 1.7); dim(K, m & np.roll(np.roll(q, 3, 0), 3, 1) & ~q, .08); L(K, q, .46, WOOD, 0); L(K, q & ~np.roll(q, 1, 0), .60, WOOD, 0)
     # 塌下来的石头：崖脚一堆，坡上半埋着两块
     foot = m | o & (X > 1462) & (X < 1600) & (Y < 179)
-    for a in ((1566, 160, 46, 40, 2201, .43, 1.35, .3, 1), (1534, 171, 26, 20, 2203, .42, 1.35, -.2, -1), (1590, 172, 22, 16, 2205, .40, 1.35, .1, 1), (1552, 176, 15, 9, 2207, .42)): put_rock(K, foot, *a)
+    for x, yb, w, h, sd, f in ((1584, 180, 44, 34, 2201, 1), (1540, 181, 34, 21, 2203, -1), (1561, 181, 24, 13, 2205, 1), (1518, 181, 15, 9, 2207, 1)): z = 崖石.块(K, foot, x, yb, w, h, sd, .485, 1.25, flip=f); full = np.zeros(K.X.shape, bool); a0, b0 = int(max(x - w - K.x0, 0)), int(max(yb - h * 1.3 - K.y0, 0)); full[b0:b0 + z.shape[0], a0:a0 + z.shape[1]] = z; dim(K, np.roll(np.roll(full, 7, 1), 2, 0) & ~full & foot, .05)
     sky = K.Y < tp + 1                                  # 坡上半埋着的两块：背着太阳，朝天那圈亮
     for x, up, w, h, sd, t in ((2224, 5, 58, 40, 2211, -.35), (2184, 1, 24, 17, 2213, .3), (2262, 1, 18, 12, 2215, .1)):
         i = int(x - K.x0); q = put_rock(K, sky, x, float(tp[0, i]) - up, w, h, sd, .385, 1.2, t); e = q & ~np.roll(np.roll(q, 1, 0), 0, 1); L(K, e & (bn(X, Y, 11, 9, sd + 1) > -.4), .74, STONE_, 0)

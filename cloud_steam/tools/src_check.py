@@ -19,7 +19,8 @@ PEEK = ("预览", "样张", "_4倍", "4倍", "整块", "打磨", "改前", "对�
 WHY = [                                                  # 没接也对的：[路径里有这个, 为什么]，从上往下先对上哪条算哪条
     ("凉沟/补前_原图", "改前的底稿"),
     ("前景/样张/件", "会晃的前景的静止图：游戏读同名的 _动（七格），不会晃的都接了"),
-    ("成品/集市", "集市：等地面一起接"), ("成品/bie", "集市：等地面一起接"), ("成品/药铺_yao", "集市：等地面一起接"), ("成品/cha", "集市：等地面一起接"), ("成品/xin", "集市：等地面一起接"), ("成品/cai", "集市：等地面一起接"), ("成品/liang2", "集市：等地面一起接"), ("成品/zhan", "集市：等地面一起接"), ("成品/屋里的东西", "集市屋里的家具：等地面一起接"), ("成品/bu", "集市：等地面一起接"), ("成品/tang", "集市：等地面一起接"), ("成品/guan", "集市：等地面一起接"), ("成品/gu", "集市：等地面一起接"), ("逆光/集市", "集市：等地面一起接"), ("背景/集市重画", "集市背景的历次草稿"),
+    ("背景/集市重画", "集市背景的历次草稿"),
+    ("成品/集市/房_", "集市十一栋房子的整张：游戏用各自文件夹里拆开的五张"),
     ("逆光/小东西", "能变的小东西：等点头"), 
     ("挡光", "光照用的中间图，烘光没用到"), ("平地", "data/sun/taowa.json 没登记这三块的平地（登记了人才有长影子），归 sand-light"), ("窑棚顶", "给 sand-land 贴进 lower 的"),
     ("8b_小东西", "整层的小东西，已经拆成一件件接了"), ("秤砣绳", "绳子是代码画的"), ("筐/空筐", "拆成后壁、前沿两张用"), ("标杆_镇里/件/染布", "换成 成品/晒场染布 了"),
@@ -51,17 +52,22 @@ def direct():
     """不靠出图脚本，直接比：[(游戏里的, 说明)]，和比过几张"""
     sys.path.insert(0, str(ROOT / "tools"))
     import fresh
+    import jishi_art as ji
     bad, n = [], 0
     where = {i: f.parent / f"props/{i}.png" for f in sorted((ART / "逆光/暗渠").glob("sand_qu_*/位置.json")) for i in json.loads(f.read_text())["props"]}      # 同名的有两张时，登记过的那张才算
     same = lambda a, b: Image.open(a).size == Image.open(b).size and Image.open(a).convert("RGBA").tobytes() == Image.open(b).convert("RGBA").tobytes()
     for p in sorted((ROOT / "art/newlook/areas").rglob("*.png")):
         q = p.relative_to(ROOT / "art/newlook/areas"); blk = q.parts[0]
         if blk in fresh.MORE: continue                      # 凉沟是几层压成一张的，归「一」
-        if q.parts[1] == "houses": src = [ART / "沙漠房子/成品" / {("sand_qu_s2", "gang"): "茶铺_gang", ("sand_ji_x3", "yao"): "药铺_yao"}.get((blk, q.parts[2]), q.parts[2]) / q.name]
+        fair = blk in ji.RECT                              # 集市：图过了一道手（jishi_art.py），照同样的手法过一遍再比
+        if q.parts[1] == "houses": src = [ART / "沙漠房子/成品" / fresh.FOLDER.get((blk, q.parts[2]), q.parts[2]) / q.name]
+        elif q.parts[1] == "props" and fair and (ji.THINGS / f"{ji.SAME.get(q.stem, q.stem)}.png").exists(): src = [ji.THINGS / f"{ji.SAME.get(q.stem, q.stem)}.png"]
         elif q.parts[1] == "props": src = [ART / "沙漠房子/成品/屋里的东西" / q.name, *([where[q.stem]] if q.stem in where else []), ART / "逆光/小物件" / q.name, *sorted((ART / "逆光").glob(f"*/{blk}/props/{q.name}")), ART / "逆光/槐树下/props" / q.name]
         else: src = [*sorted((ART / "逆光").glob(f"*/{blk}/{q.name}")), *([ART / "逆光/槐树下" / q.name] if blk == "sand_huaishu" else []), ART / "逆光/标杆_碎瓦坡" / q.name]
         src = [s for s in src if s.exists()]; n += 1
         if not src: bad.append((q, "找不到源图"))
+        elif fair and q.name == "main.png": bad += [(q, "和源图不一样")] * (Image.open(p).convert("RGBA").tobytes() != ji.flat(blk).tobytes())
+        elif fair and q.parts[1] == "houses": bad += [(q, f"和 {src[0].relative_to(ART)} 不一样")] * (Image.open(p).convert("RGBA").tobytes() != ji.under(Image.open(src[0]), json.loads((src[0].parent / "说明.json").read_text())["at"]).tobytes())
         elif not same(p, src[0]): bad.append((q, f"和 {src[0].relative_to(ART)} 不一样" + ("（故意的：梯子接长了两格）" if q.stem == "瓦匠家靠墙的长梯" else "")))
     return bad, n
 

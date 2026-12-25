@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent
 NEW = json.loads((ROOT / "data/maps/sand_new.json").read_text())
 FRESH = NEW["blocks"]
 EXTRA = json.loads((ROOT / NEW["add"][6:]).read_text()) if "add" in NEW else {"blocks": []}      # 只有新画面有的一片：凉沟，tools/lianggou_make.py 出的
+FOLDER = {("sand_qu_s2", "gang"): "茶铺_gang", ("sand_ji_x3", "yao"): "药铺_yao"}      # 源图文件夹重名的：暗渠的大缸茶铺和缸婆家都叫 gang，集市的药铺和龙窑都叫 yao
 MORE = {b["id"] for b in EXTRA["blocks"]}
 
 
@@ -30,6 +31,7 @@ def walk(block, new=False):
     if "layers" in f: w["layers"] = f["layers"]
     for key in ("houses", "props"):
         for q in w[key]: q.update(f.get(key, {}).get(q["id"], {}))
+    w["props"] = [q for q in w["props"] if q["id"] not in f.get("hide", [])]
     gone = set(f.get("drop", []))
     keep = lambda q: q["a"] not in gone and q["b"] not in gone
     w["paths"] = [p for p in w["paths"] if keep(p)]
@@ -48,6 +50,7 @@ def faults(block):
     w, f, bad = walk(block, True), FRESH[block], []
     old = json.loads((ROOT / "art/areas" / block / "walk.json").read_text())
     bad += [f"{block} 没有 {n} 这个点，drop 写错了" for n in f.get("drop", []) if n not in old["nodes"]]
+    bad += [f"{block} 的 props 里没有 {n}，hide 写错了" for n in f.get("hide", []) if n not in [q["id"] for q in old["props"]]]
     for key in ("houses", "props"): bad += [f"{block} 的 {key} 里没有 {i}" for i in f.get(key, {}) if i not in [q["id"] for q in old[key]]]
     for p in w["paths"]:
         for n, at in ((p["a"], p["points"][0]), (p["b"], p["points"][-1])):
