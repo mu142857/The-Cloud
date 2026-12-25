@@ -258,10 +258,11 @@ func _ask_prop(k: int, i: int) -> void:
 	var s: Dictionary = town.props[i].spec
 	if not area.main.newlook or str(s.get("house", "")) != "": _ask(k, "%sprops/%s_影.png" % [s.pics, s.file], {"kind": "prop", "i": i, "part": "shadow"})      # 外头的影子是照左上来光画的，新样子里不叠
 	_ask(k, "%sprops/%s.png" % [s.pics, s.file], {"kind": "prop", "i": i, "part": "node"})
+	if area.main.newlook: _ask(k, "%sprops/%s_光.png" % [s.pics, s.file], {"kind": "prop", "i": i, "part": "lit"})
 
 func _ask(k: int, path: String, job: Dictionary) -> void:
+	path = look(path)                    # 有几张只有新样子才有（props/<名>_光.png）
 	if not ResourceLoader.exists(path): return
-	path = look(path)
 	job["k"] = k
 	job["path"] = path
 	job["n"] = _waiting.size()

@@ -6,6 +6,7 @@ extends Node2D
 ##   屋身.png   一直看得见的：侧边、屋顶、烟囱           室内.png   前墙后面的样子
 ##   前墙.png   进屋就淡掉的（开着的门洞要画成透明）     前景.png   最前面的，也跟着前墙淡（可以没有）
 ## 小物件在 art/areas/<区域>/props/<图名>.png，一件一张，脚底是图的最下面一行；<图名>_影.png 是它的影子（可以没有）。
+##   <图名>_光.png 是照着光的样子（只有新样子有，轮廓一样）：东西在原位才盖上去；变成它的时候用平常那张，不会把一截光带到街上。
 ##   章鱼怪变身只从这一层认东西，不会连墙一起抠；没有东西就拿脚下的地面 / 屋顶做一个鼓包。
 ##
 ## 从后往前：main 层 → 屋身 → 室内 → 屋里的小物件 → 屋里的人 → 前墙 → 屋外的小物件 → 屋外的人 → 玩家 → 前景。
@@ -54,9 +55,10 @@ func _add_prop(spec: Dictionary, tag: String, dx: float) -> void:
 	var m: Dictionary = area.main.memory.props.get(real(str(spec.id)), {})
 	if tag != "":
 		spec.at = [spec.at[0] + dx, spec.at[1]]
-		for key in ["id", "house", "fades"]: if spec.has(key): spec[key] = str(spec[key]).replace("/", tag + "/")
+		for key in ["id", "house", "fades", "lit"]: if spec.has(key): spec[key] = str(spec[key]).replace("/", tag + "/")
+	var born: Vector2 = area.v(spec.at)
 	if m.has("at"): _set_down(spec, m.at, area.book.home_at + Vector2(dx, 0), tag)
-	var p := {"spec": spec, "k": _block_for(spec, tag), "node": null, "shadow": null, "img": null, "gone": bool(m.get("gone", false)), "off": not _now(spec)}
+	var p := {"spec": spec, "k": _block_for(spec, tag), "node": null, "shadow": null, "lit": null, "born": born, "img": null, "gone": bool(m.get("gone", false)), "off": not _now(spec)}
 	_index[str(spec.id)] = props.size()
 	_same.get_or_add(real(str(spec.id)), []).append(str(spec.id))
 	if not p.gone and not p.off and p.k >= 0: _props_in.get_or_add(p.k, []).append(props.size())
@@ -130,12 +132,21 @@ func _show_patch(h: Dictionary) -> void:
 	var on: bool = area.main.memory.patched.get(real(str(h.spec.id)), false)
 	if h.mended: h.mended.visible = on
 	if h.leak: h.leak.visible = not on
+	for p in props: if p.lit: _show_lit(p)
+
+## 照着光的那张：离了原位就没有光；光是从屋顶破洞漏下来的（spec.lit = 哪栋），补上以后也没有
+func _show_lit(p: Dictionary) -> void:
+	var from := str(p.spec.get("lit", ""))
+	p.lit.visible = area.v(p.spec.at) == p.born and not (from != "" and area.main.memory.patched.get(real(from), false))
 
 func put_prop(i: int, part: String, tex: Texture2D, path: String) -> void:
 	var p: Dictionary = props[i]
 	var z := int(Z.in_prop if str(p.spec.get("house", "")) != "" else Z.out_prop)
-	var s := _sprite(tex, path, area.v(p.spec.at), _z0 + z, 100000 + i * 2 + int(part == "node"))
+	var s := _sprite(tex, path, area.v(p.spec.at), _z0 + z, 100000 + i * 2 + int(part != "shadow"))
 	p[part] = s
+	if p.lit:                            # 两张同一个号，先到后到不一定：照着光的盖在平常那张上面
+		if p.node and p.lit.get_index() < p.node.get_index(): move_child(p.lit, p.node.get_index())
+		_show_lit(p)
 	if str(p.spec.get("fades", "")) != "": fade_with(str(p.spec.fades), s)
 
 func open_block(k: int) -> void:
@@ -159,7 +170,7 @@ func _free(s: Sprite2D) -> void:
 	s.queue_free()
 
 func _free_prop(p: Dictionary) -> void:
-	for key in ["node", "shadow"]:
+	for key in ["node", "shadow", "lit"]:
 		if p[key]: _free(p[key])
 		p[key] = null
 	p.img = null
@@ -205,6 +216,7 @@ func shove(id: String, at: Vector2) -> void:
 		var p: Dictionary = props[i]
 		if p.gone: continue
 		p.spec.at = [p.spec.at[0] + by.x, p.spec.at[1] + by.y]
+		if p.lit: _show_lit(p)
 		var k := _block_for(p.spec, "@e" if c.contains("@e/") else "@w" if c.contains("@w/") else "")
 		if k < 0 or k == p.k or not area.stream.is_on(k): continue          # 那一块还没开：先算在原来那块，图跟着原来那块放
 		_props_in[p.k].erase(i)

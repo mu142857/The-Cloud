@@ -1,0 +1,53 @@
+"""读一块的 walk.json；new=True 时把 data/maps/sand_new.json 里新画面的改动叠上去，规则和 scripts/worldmap.gd 的 _fresh 一样（那边改了这边跟着改）。
+给 newlook_art.py、ground_make.py、town_map.py、jing_make.py 用。路叠完以后 no = 原来第几条，新加的接着往后排，data/ground_new.json 照这个号查。"""
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FRESH = json.loads((ROOT / "data/maps/sand_new.json").read_text())["blocks"]
+
+
+def houses():
+    """换了新图的房子：[(块, 房子)]"""
+    return [(b, h) for b, f in FRESH.items() for h in f.get("houses", {})]
+
+
+def walk(block, new=False):
+    w = json.loads((ROOT / "art/areas" / block / "walk.json").read_text())
+    f = FRESH.get(block)
+    if not new or f is None: return w
+    for i, p in enumerate(w["paths"]): p["no"] = i
+    n = len(w["paths"])
+    w["nodes"].update(f.get("nodes", {}))
+    for key in ("houses", "props"):
+        for q in w[key]: q.update(f.get(key, {}).get(q["id"], {}))
+    gone = set(f.get("drop", []))
+    keep = lambda q: q["a"] not in gone and q["b"] not in gone
+    w["paths"] = [p for p in w["paths"] if keep(p)]
+    for g in f.get("paths", []):
+        old = next((p for p in w["paths"] if (p["a"], p["b"]) == (g["a"], g["b"])), None)
+        if old: old["points"] = g["points"]
+        else: w["paths"].append(g | {"no": n}); n += 1
+    w["moves"] = [m for m in w.get("moves", []) if keep(m)] + f.get("moves", [])
+    w["open_ends"] = [e for e in w.get("open_ends", []) if e not in gone] + f.get("open_ends", [])
+    for g in gone: w["nodes"].pop(g, None)
+    return w
+
+
+def faults(block):
+    """叠完以后对不对得上"""
+    w, f, bad = walk(block, True), FRESH[block], []
+    old = json.loads((ROOT / "art/areas" / block / "walk.json").read_text())
+    bad += [f"{block} 没有 {n} 这个点，drop 写错了" for n in f.get("drop", []) if n not in old["nodes"]]
+    for key in ("houses", "props"): bad += [f"{block} 的 {key} 里没有 {i}" for i in f.get(key, {}) if i not in [q["id"] for q in old[key]]]
+    for p in w["paths"]:
+        for n, at in ((p["a"], p["points"][0]), (p["b"], p["points"][-1])):
+            if n not in w["nodes"]: bad.append(f"{block} 的路 {p['a']}～{p['b']}：没有 {n}")
+            elif max(abs(a - b) for a, b in zip(w["nodes"][n], at)) > 1.01: bad.append(f"{block} 的路 {p['a']}～{p['b']}：{n} 在 {w['nodes'][n]}，路头在 {at}")
+    inside = {q["name"] + "里" for q in w["houses"]}
+    bad += [f"{block} 的 moves {m['a']}～{m['b']}：没有 {n}" for m in w["moves"] for n in (m["a"], m["b"]) if n not in w["nodes"] and "/" not in n and n not in inside]
+    bad += [f"{block} 的 open_ends 里没有 {n}" for n in w["open_ends"] if n not in w["nodes"]]
+    used = {n for p in w["paths"] for n in (p["a"], p["b"])}
+    had = {n for p in old["paths"] for n in (p["a"], p["b"])} | set(f.get("nodes", {}))
+    bad += [f"{block} 的 {n} 没有路连着了" for n in w["nodes"] if n in had and n not in used]
+    return bad

@@ -1,6 +1,6 @@
 """暗渠铺整条。  渠铺.py 铺 [x0 x1]   算好各层存进草稿区 _渠/ ；   渠铺.py 缩   整条缩略图；   渠铺.py 屏 名 x 脚   拼一屏
 层：cliff 洞壁和井（人后面）  main 土、石沿、台阶  lower 东西  水_0…7  波光_0…7（叠亮）  近岸（人前面，速度 1）  光柱（叠亮，给 sand-light 当样子）"""
-import sys, time; from 标杆 import rotp; from concurrent.futures import ProcessPoolExecutor; from 渠形 import *; from 背崖 import reeds; import 渠上; from 渠上 import Up
+import os, sys, time; from 标杆 import rotp; from concurrent.futures import ProcessPoolExecutor; from 渠形 import *; from 背崖 import reeds; import 渠上; from 渠上 import Up
 MOSS = KG.ramp([(.19, .030, 100), (.25, .042, 110), (.32, .056, 116), (.41, .070, 116), (.52, .084, 112), (.66, .092, 108)], 10)
 LEAF = KG.ramp([(.22, .045, 128), (.34, .072, 124), (.50, .105, 118), (.68, .130, 112), (.82, .120, 106), (.92, .080, 100)], 12)
 WFALL = KG.ramp([(.30, .022, 128), (.44, .028, 120), (.58, .032, 114), (.72, .034, 108), (.83, .034, 104), (.91, .028, 100)], 10); GATEW_ = KG.ramp([(.3, .03, 100), (.6, .036, 100), (.85, .03, 98)], 8); GATEW = Mat(.60, .034, 96, .5, (3, 22))
@@ -471,7 +471,7 @@ def cell(a):
 FW = 5060
 def lay(nf=1, x0=0, x1=FW, y0=0, y1=1120):
     OUT.mkdir(exist_ok=True); jobs = [(x, y0, min(220, x1 - x), y1 - y0, nf) for x in range(x0, x1, 220)]; A = {}
-    with ProcessPoolExecutor(8) as ex:
+    with ProcessPoolExecutor(int(os.environ.get("JOBS", 1))) as ex:
         for x, y, o in ex.map(cell, jobs):
             for k, v in o.items():
                 f = OUT / f'{k}.npy'; A[k] = A[k] if k in A else np.load(f) if f.exists() else np.zeros((1120, FW, v.shape[2]), np.uint8); A[k][y:y + v.shape[0], x:x + v.shape[1]] = v

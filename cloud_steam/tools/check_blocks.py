@@ -64,7 +64,7 @@ for k in ("far", "far_new"):
         if not res(l["pic"]).exists() or list(Image.open(res(l["pic"])).size) != l["size"]: bad.append(f"{l['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
 for w in J["wide"]:
     p = res(w["pic"])
-    if not p.exists() or list(Image.open(p).size) != w["size"]: bad.append(f"{w['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
+    if not p.exists() or list(Image.open(p).size) != [w["size"][0] * w.get("cells", 1), w["size"][1]]: bad          # 会晃的：几格横排在一张里.append(f"{w['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
 def wides(cx, cy, look):
     t = 0
     for w in J["wide"]:

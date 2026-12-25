@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import fresh
+
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "art/areas"
 OUT = ROOT / "data/ground.json"
@@ -127,7 +129,7 @@ def measure(block, walk):
     imgs = [(np.array(Image.open(f).convert("RGBA")), at, room) for f, at, room in pics(block, walk)]
     wide, tall = int(walk["size"][0]), int(walk["size"][1])
     out = {}
-    for i, p in enumerate(walk["paths"]):
+    for i, p in ((p.get("no", i), p) for i, p in enumerate(walk["paths"])):
         if p["kind"] in ("ladder", "lift") or p["points"][0][0] == p["points"][-1][0]:
             continue
         y = line(p["points"], wide)
@@ -173,7 +175,7 @@ def measure(block, walk):
 
 def stamp(block):
     """图和路的指纹，看有没有过期"""
-    walk = json.loads((ART / block / "walk.json").read_text())
+    walk = fresh.walk(block, NEW)
     m = hashlib.md5(json.dumps([walk["paths"], walk["layers"], walk.get("houses", [])], sort_keys=True).encode())
     for f, _, _ in pics(block, walk):
         m.update(f.read_bytes())
@@ -200,7 +202,7 @@ def both():
         if old["stamps"].get(b) == stamps[b] and "--all" not in sys.argv:
             paths.update({k: v for k, v in old["paths"].items() if k.split("#")[0] == b})
             continue
-        got = measure(b, json.loads((ART / b / "walk.json").read_text()))
+        got = measure(b, fresh.walk(b, NEW))
         paths.update(got)
         for k, v in got.items():
             d = np.array(v["d"])

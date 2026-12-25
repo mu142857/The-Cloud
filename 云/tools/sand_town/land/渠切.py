@@ -23,9 +23,9 @@ def cut(dst):
     # 7 号水闸：横跨 x4 和凉沟，单独一个文件夹，坐标是整张暗渠的
     z = dst / '水闸'; z.mkdir(exist_ok=True); Z = {}; ld = lambda n: np.load(OUT / f'{n}.npy', mmap_mode='r')[560:, 4400:5060]
     a = np.array(np.load(OUT / '闸.npy', mmap_mode='r')[:, 4400:5060]); b = box(a[..., 3] > 0); Image.fromarray(a[b[1]:b[3], b[0]:b[2]]).save(z / '闸板.png'); Z['闸板'] = dict(x=b[0] + 4400, y=b[1], 宽=b[2] - b[0], 高=b[3] - b[1], 次序='cliff、lower 之后，main 之前', 往上提=92, 说明='闸板和绳子是一整张，只改 y：关着 0，提到一半 -46，开了 -92。绳子提上去的部分会让 main 盖住')
-    for n, m, w in (('漏水', '关着', '一直循环'), ('冲', '往上提的时候，和提到顶以后再放一到两遍', '循环'), ('平', '冲完以后', '只放一遍，放完就什么都不叠')):
+    for n, m, w in (('漏水', '关着', '一直循环'),):
         F = [np.array(ld(f'{n}_{i}')) for i in range(NF)]; b = box(np.any([f[..., 3] > 0 for f in F], 0)); [Image.fromarray(f[b[1]:b[3], b[0]:b[2]]).save(z / f'{n}_{i}.png') for i, f in enumerate(F)]; Z[n] = dict(x=b[0] + 4400, y=b[1] + 560, 宽=b[2] - b[0], 高=b[3] - b[1], 帧=NF, 毫秒=100, 什么时候=m, 放法=w, 次序='紧跟在 水 后面，人之前')
-    a = np.array(ld('开闸亮')); b = box(a.sum(-1) > 0); Image.fromarray(a[b[1]:b[3], b[0]:b[2]]).save(z / '开闸亮.png'); Z['开闸亮'] = dict(x=b[0] + 4400, y=b[1] + 560, 叠亮=True, 什么时候='闸提起来的时候慢慢加上，开了以后一直在')
+    old = z / '位置.json'; Z = {**({k: v for k, v in json.loads(old.read_text()).items() if k not in ('说明', *Z)} if old.exists() else {}), **Z}      # 开闸那几层是 渠闸.py 出的，留着
     (z / '位置.json').write_text(json.dumps(dict(说明='坐标是整张暗渠的（4800×1120），x 超过 4800 就是凉沟那边', **Z), ensure_ascii=False, indent=1))
 def check(D):
     bad = []; g = lambda k, n: np.array(Image.open(D / k / f'{n}.png'))

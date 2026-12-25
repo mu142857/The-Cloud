@@ -7,6 +7,7 @@
 第 91～100 遍的（下街_沉、叠顶、各处的 _沉、屋里_*）还没点头，也拷进来了，但标了 later，游戏加 --later 才画。
 """
 import json, shutil
+import fresh
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -87,7 +88,19 @@ def add(layer, src, name, at, over, **more):
 L = ZH / "_层"
 where = lambda n: read(L / f"{n}.json")
 SHADE = lambda n: n in ("崖影", "树影", "剖影", "墙根") or n.startswith("屋影_") or any(t in ("影", "沉", "光") for t in n.split("_")[1:])      # 照左上来光画的影子，新样子里不叠
-layer = lambda n, over, **more: add(n.split("_")[0], L / f"{n}.png", "镇/" + n, where(n), over, **({"look": "old"} if SHADE(n) else {}), **more)
+PLACES = {"坡顶": "peng", "车马店": "che", "通铺": "pu", "粮仓": "liang tuo", "鸽子房": "shu", "竹架": "", "缸婆": "gang mian", "拉坯铺": "pi yan", "龙窑": "yao", "晒场": ""}
+DONE = {h for _, h in fresh.houses()}                # 新画面里换了新图的房子（data/maps/sand_new.json）
+HOUSE = SRC / "沙漠房子/成品"
+def layer(n, over, **more):
+    """贴着旧墙画的（_墙、屋里_*_物）：那栋换了新图，新画面里就不要了。房子背后的一层（_后、街后）：旁边的房子换了，就一起换成新的那张。远处的后一、后二已经换了"""
+    part, tail = n.split("_")[0], n.split("_")[1:]
+    if SHADE(n) or tail and ("墙" in tail or part == "屋里") and tail[-2 if part == "屋里" else -1] in DONE: more["look"] = "old"
+    near = "gang mian" if n == "街后" else "" if n in ("后一", "后二") else PLACES.get(part, "-") if tail == ["后"] else "-"
+    if near == "" or DONE & set(near.split()):
+        lit = next((q for q in (HOUSE / f"后层/{n}.png", LIT / f"标杆_镇里/_层/{n}.png") if q.exists()), None)
+        if lit:
+            add(part, L / f"{n}.png", "镇/" + n, where(n), over, look="old", **more); add(part, lit, "新/镇/" + n, where(n), over, look="new", **more); return
+    add(part, L / f"{n}.png", "镇/" + n, where(n), over, **more)
 bits = {}
 for n, b in read(ZH / "件.json").items(): bits.setdefault(b["层"], []).append((n, b))
 def bit(kind, over):
@@ -104,13 +117,14 @@ for n, v in (("后二", .6), ("后一", .82)):
 layer("崖影", ["upper", 1])
 layer("街后", ["upper", 2])
 layer("树影", ["lower", 1])
-PLACES = {"坡顶": "peng", "车马店": "che", "通铺": "pu", "粮仓": "liang tuo", "鸽子房": "shu", "竹架": "", "缸婆": "gang mian", "拉坯铺": "pi yan", "龙窑": "yao", "晒场": ""}
 BLOCK = {"che": "sand_zhenxi", "pu": "sand_yaopo", "peng": "sand_yaopo", "yao": "sand_yaopo"}
 home = lambda h: {"fades": f"{BLOCK.get(h, 'sand_huaishu')}/{h}"} if h else {}
 for p in PLACES: layer(p + "_后", ["lower", 2])
 bit("屋后", ["lower", 3])
 layer("下街_沉", ["lower", 4], later=True)
-layer("叠顶", ["lower", 5], later=True)
+layer("叠顶", ["lower", 5], look="old", later=True)
+row = read(HOUSE / "后排/说明.json")
+add("叠顶", HOUSE / "后排/叠顶.png", "新/镇/叠顶", row["at"], ["lower", 5], look="new")
 layer("叠顶_沉", ["lower", 6], later=True)
 layer("剖影", ["main", 0])
 for h in ("gang", "mian", "pi", "che"):

@@ -3,10 +3,11 @@
   python3 tools/town_map.py → docs/陶瓦镇_整张.png；python3 tools/town_map.py 暗渠 → docs/暗渠_整张.png，上半加了游戏里那层暗；
   python3 tools/town_map.py 集市 [morning/noon/afternoon/evening] → docs/集市_整张.png，不写就是下午。
 背景和跨块的图（data/maps/sand_jing.json）也叠上：背景是镜头在下街时的样子，慢的几层摆在它们正对着的地方；最前面的剪影不画。
-加 --newlook 换成大太阳逆光的新背景。
+加 --newlook 换成大太阳逆光的新背景。屏 那种再加 --进屋 = 前墙都去掉的样子。
 只看一屏（和游戏里镜头停在那儿一样，背景、后二后一、最前都按速度摆）：python3 tools/town_map.py 屏 x y [文件]，x y = 镜头左上角，「槐树下」的坐标。
 全照 data/maps/sand.json、各块的 walk.json 和 data/world.json 的人画，前后次序和 scripts/town.gd 一样；最前面那层草（front）不画。"""
 import json, os, random, sys
+import fresh
 from pathlib import Path
 from PIL import Image, ImageChops
 
@@ -21,7 +22,7 @@ B = []
 for b in M["blocks"]:
     if (PLACES["暗渠"](b["id"]) if SHOT else not PLACES[NAME](b["id"])): continue          # 一屏：地上的全算，走到赶集路、集市也看得到
     d = ROOT / "art/areas" / b["id"]
-    B.append(dict(id=b["id"], x=b["at"][0], y=b["at"][1], d=d, w=json.loads((d / "walk.json").read_text())))
+    B.append(dict(id=b["id"], x=b["at"][0], y=b["at"][1], d=d, w=fresh.walk(b["id"], "--newlook" in sys.argv)))
 X0, Y0 = min(b["x"] for b in B), min(b["y"] for b in B)
 W, H = max(b["x"] + b["w"]["size"][0] for b in B) - X0, max(b["y"] + b["w"]["size"][1] for b in B) - Y0
 HOME = ROOT / "art/areas" / M["home"]                                          # 天和远景整颗星球共用
@@ -155,7 +156,8 @@ def whole(open_):
             for p in b["w"].get("props", []):
                 if PART not in p.get("when", [PART]): continue
                 if bool(p.get("house")) != inside or (open_ and p.get("fades")): continue
-                for tail in ("_影", ""): pic(b, f"props/{p.get('file', p['id'])}{tail}", p["at"])
+                for tail in ("_影", "") if not NEW or inside else ("",): pic(b, f"props/{p.get('file', p['id'])}{tail}", p["at"])
+                if NEW and inside: pic(b, f"props/{p.get('file', p['id'])}_光", p["at"])          # 照着光的样子，东西在原位就是这张
     def folk(inside):
         for s in P["residents"] + P["patrols"]:
             if PART in s.get("when", [PART]) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): put(im, *person(s))
@@ -223,7 +225,7 @@ if __name__ == "__main__":
     if SHOT:
         x, y = CAM[0] - X0, CAM[1] - Y0
         out = sys.argv[4] if len(sys.argv) > 4 and not sys.argv[4].startswith("--") else str(ROOT / "docs/陶瓦镇_一屏.png")
-        whole(False).crop((x, y, x + 480, y + 270)).convert("RGB").save(out)
+        whole("--进屋" in sys.argv).crop((x, y, x + 480, y + 270)).convert("RGB").save(out)
         sys.exit(print(out))
     both = Image.new("RGB", (W, H * 2 + 12), (25, 24, 40))
     both.paste(veil(whole(False), PART).convert("RGB"), (0, 0)); both.paste(veil(whole(True), PART).convert("RGB"), (0, H + 12))

@@ -22,7 +22,8 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 	var art := str(map.get("art", "res://art/areas/"))
 	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {}), "under": map.get("under", []), "scenery": str(map.get("scenery", "")), "crowd": map.get("crowd", []), "touch": map.get("touch", []), "views": [], "rooms": [], "actions": []}
 	var by_ring := {}
-	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": _only(read(art + str(b.id) + "/walk.json"), other)})
+	var fresh: Dictionary = read(str(map.fresh)).blocks if newlook and map.has("fresh") else {}
+	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": _only(_fresh(read(art + str(b.id) + "/walk.json"), fresh.get(str(b.id), {})), other)})
 	var from := 0.0
 	for r in by_ring:
 		var cfg: Dictionary = map.get("rings", {}).get(r, {})
@@ -106,12 +107,34 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 				if n != "": out.gates.append({"at": n, "to": _find(out, str(ends[1]), ""), "dir": ends[2]})
 	return out
 
+## 新画面里房子换了样子，屋顶高低、几件东西的位置跟着变：把大地图 fresh 那份 json 里写的叠上去，写法看那份开头。tools/fresh.py 是同一套，改了一起改
+static func _fresh(w: Dictionary, f: Dictionary) -> Dictionary:
+	if f.is_empty(): return w
+	for i in w.paths.size(): w.paths[i]["no"] = i          # 编号照原来的数，新加的接着往后排，ground_new.json 按它查
+	var n: int = w.paths.size()
+	w.nodes.merge(f.get("nodes", {}), true)
+	for key in ["houses", "props"]:
+		for q in w.get(key, []): q.merge(f.get(key, {}).get(str(q.id), {}), true)
+	var gone: Array = f.get("drop", [])
+	w.paths = w.paths.filter(func(p): return not gone.has(p.a) and not gone.has(p.b))
+	for g in f.get("paths", []):
+		var old: Array = w.paths.filter(func(p): return p.a == g.a and p.b == g.b)
+		if not old.is_empty(): old[0].points = g.points
+		else:
+			g["no"] = n
+			w.paths.append(g)
+			n += 1
+	w["moves"] = w.get("moves", []).filter(func(m): return not gone.has(m.a) and not gone.has(m.b)) + f.get("moves", [])
+	w["open_ends"] = w.get("open_ends", []).filter(func(e): return not gone.has(e)) + f.get("open_ends", [])
+	for g in gone: w.nodes.erase(g)
+	return w
+
 ## 去掉只在另一套画面里才有的路，和只有那些路用的点
 static func _only(w: Dictionary, other: String) -> Dictionary:
 	var drop := {}
 	for p in w.paths: if str(p.get("look", "")) == other: for n in [p.a, p.b]: drop[n] = true
 	if drop.is_empty(): return w
-	for i in w.paths.size(): w.paths[i]["no"] = i          # 编号照原来的数，ground.json 按它查
+	for i in w.paths.size(): if not w.paths[i].has("no"): w.paths[i]["no"] = i          # 编号照原来的数，ground.json 按它查
 	w.paths = w.paths.filter(func(p): return str(p.get("look", "")) != other)
 	for p in w.paths: for n in [p.a, p.b]: drop.erase(n)
 	for n in drop: w.nodes.erase(n)
@@ -176,7 +199,7 @@ static func _add(out: Dictionary, map: Dictionary, art: String, b: Dictionary, w
 		q["file"] = str(p.get("file", p.id))
 		q.id = pre + str(p.id)
 		q.at = _at(p.at, o)
-		for key in ["house", "fades"]: if p.has(key): q[key] = pre + str(p[key])
+		for key in ["house", "fades", "lit"]: if p.has(key): q[key] = pre + str(p[key])
 		q["pics"] = out.blocks[k].pics
 		q["block"] = k
 		out.props.append(q)
