@@ -19,7 +19,7 @@ extends Control
 ## 动鼠标、点鼠标、按任何键退出。
 ##
 ## 命令行（-- 后面）：--keep  动鼠标按键都不退出（看效果、录样片用）；--cycle=20  几秒换一次；--seed=3；
-##   --size=1920x1080  窗口大小（要带 --keep）；--all  每个场景一格（检查用）；--fps  每 5 秒打一次帧率。
+##   --size=1920x1080  窗口大小（要带 --keep）；--all  每个场景一格（检查用）；--fps  每 5 秒打一次帧率；--only=river,underwater  只放这几个场景（检查用）。
 ## 录样片：godot --path . --write-movie out.avi --fixed-fps 20 --quit-after 600 res://scenes/screensaver.tscn -- --keep
 
 const BG := Color(0.09, 0.09, 0.1)
@@ -29,41 +29,44 @@ const GROUND := 229.0
 const FADE := 0.7
 
 ## 场景、主角站进去时染的颜色（主角的图是峡谷白天的颜色，暗的场景里压一压）、要藏掉的节点（别的人和动物、跟着晨的影子和气泡）。
+## 最后一项是主角的场景光用哪一套（data/hero_light.json，见 hero.gd 的 light_for）：先按场景名（文件名去掉 _test）找，没有再按这一项找；
+## 都没有就退回前面那个染色。
 ## 前 13 个是横着走的小样（有 Chen 节点和 ground_fn，主角能进去走）；后面是带门和楼梯的街区，只当风景。
 ## 街区里画着居民的四个没放（snow_spindle、snow_orefold、snow_quarters、fungal_weighhouse）：人是画在图里的，藏不掉。
 const SCENES := [
-	["res://scenes/canyon_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/canyon_slot_test.tscn", Color(0.9, 0.86, 0.9), []],
-	["res://scenes/snowfield_test.tscn", Color(0.9, 0.88, 0.98), []],
-	["res://scenes/snowfield_icefall_test.tscn", Color(0.9, 0.88, 0.98), []],
-	["res://scenes/snow_upper_test.tscn", Color(0.9, 0.88, 0.98), []],
-	["res://scenes/fungal_claude_test.tscn", Color(0.97, 0.9, 0.97), []],
-	["res://scenes/fungal_codex_test.tscn", Color(0.97, 0.9, 0.97), ["FootShadow"]],
-	["res://scenes/fungal_town_ruin_test.tscn", Color(0.97, 0.9, 0.97), ["FootShadow"]],
-	["res://scenes/cloud_test.tscn", Color(0.7, 0.58, 0.74), []],
-	["res://scenes/forest_test.tscn", Color(0.42, 0.55, 0.52), ["Deer", "Snake"]],
-	["res://scenes/river_test.tscn", Color(0.42, 0.5, 0.68), []],
-	["res://scenes/underwater_test.tscn", Color(0.36, 0.52, 0.64), ["ChenBubbles"]],
-	["res://scenes/city_test.tscn", Color(0.45, 0.5, 0.55), ["Far/Crowd", "MidFar/Crowd", "Mid/Crowd", "Main/CrowdBack", "Main/CrowdMid", "MainNear/Crowd", "Passers"]],
-	["res://scenes/canyon_foldshore_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/canyon_colorhouse_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/canyon_windstairs_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/fungal_bellworks_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/fungal_dropwell_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/fungal_raftloft_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/snow_fan_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/snow_heat_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/snow_power_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/snow_stair_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/snow_waste_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/snow_deepvein_test.tscn", Color(1, 1, 1), []],
-	["res://scenes/snow_solarium_test.tscn", Color(1, 1, 1), []],
+	["res://scenes/canyon_test.tscn", Color(1, 1, 1), [], "canyon"],
+	["res://scenes/canyon_slot_test.tscn", Color(0.9, 0.86, 0.9), [], "canyon"],
+	["res://scenes/snowfield_test.tscn", Color(0.9, 0.88, 0.98), [], "snowfield"],
+	["res://scenes/snowfield_icefall_test.tscn", Color(0.9, 0.88, 0.98), [], "snowfield"],
+	["res://scenes/snow_upper_test.tscn", Color(0.9, 0.88, 0.98), [], "snowfield"],
+	["res://scenes/fungal_claude_test.tscn", Color(0.97, 0.9, 0.97), [], "fungal"],
+	["res://scenes/fungal_codex_test.tscn", Color(0.97, 0.9, 0.97), ["FootShadow"], "fungal"],
+	["res://scenes/fungal_town_ruin_test.tscn", Color(0.97, 0.9, 0.97), ["FootShadow"], "fungal"],
+	["res://scenes/cloud_test.tscn", Color(0.7, 0.58, 0.74), [], "cloud"],
+	["res://scenes/forest_test.tscn", Color(0.42, 0.55, 0.52), ["Deer", "Snake"], "forest"],
+	["res://scenes/river_test.tscn", Color(0.42, 0.5, 0.68), [], "river"],
+	["res://scenes/underwater_test.tscn", Color(0.36, 0.52, 0.64), ["ChenBubbles"], "underwater"],
+	["res://scenes/city_test.tscn", Color(0.45, 0.5, 0.55), ["Far/Crowd", "MidFar/Crowd", "Mid/Crowd", "Main/CrowdBack", "Main/CrowdMid", "MainNear/Crowd", "Passers"], "city"],
+	["res://scenes/canyon_foldshore_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/canyon_colorhouse_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/canyon_windstairs_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/fungal_bellworks_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/fungal_dropwell_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/fungal_raftloft_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/snow_fan_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/snow_heat_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/snow_power_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/snow_stair_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/snow_waste_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/snow_deepvein_test.tscn", Color(1, 1, 1), [], ""],
+	["res://scenes/snow_solarium_test.tscn", Color(1, 1, 1), [], ""],
 ]
 
 var _rng := RandomNumberGenerator.new()
 var _keep := false
 var _cycle := 150.0
 var _fps := false
+var _pick := PackedStringArray()
 var _size := Vector2i.ZERO
 var _all := false
 var _screens: Array = []       # 每块屏幕：{rect, worlds, panels}
@@ -105,6 +108,8 @@ func _ready() -> void:
 			_rng.seed = int(a.trim_prefix("--seed="))
 		elif a == "--fps":
 			_fps = true
+		elif a.begins_with("--only="):
+			_pick = a.trim_prefix("--only=").split(",")
 		elif a.begins_with("--size="):
 			_size = Vector2i(int(a.trim_prefix("--size=").get_slice("x", 0)), int(a.trim_prefix("--size=").get_slice("x", 1)))
 		elif a == "--all":
@@ -160,6 +165,8 @@ func _rect_of(s: Dictionary) -> Rect2i:
 func _draw_scene() -> Array:
 	if _bag.is_empty():
 		_bag = SCENES.duplicate()
+		if not _pick.is_empty():                      # 检查用：只放点名的这几个
+			_bag = _bag.filter(func(d: Array) -> bool: return _pick.has((d[0] as String).get_file().get_basename().trim_suffix("_test")))
 		for i in range(_bag.size() - 1, 0, -1):
 			var j := _rng.randi_range(0, i)
 			var tmp = _bag[i]
@@ -254,7 +261,7 @@ func _make_world(def: Array) -> Dictionary:
 	if chen != null:
 		chen.position.x = roundf(x0)
 	vp.add_child(scene)
-	var w := {"vp": vp, "scene": scene, "chen": chen, "tint": def[1], "x0": x0, "t": _rng.randf() * 100.0, "ground": Callable()}
+	var w := {"vp": vp, "scene": scene, "chen": chen, "tint": def[1], "room": (def[0] as String).get_file().get_basename().trim_suffix("_test"), "env": def[3], "x0": x0, "t": _rng.randf() * 100.0, "ground": Callable()}
 	for path: String in def[2]:
 		_hide(scene.get_node_or_null(path))
 	if chen != null:
@@ -424,9 +431,15 @@ func _run_hero(delta: float) -> void:
 		_hero = _hero_script.new()
 		_hero.solid_fn = func(q: Vector2) -> bool: return q.y >= float(ground.call(q.x))
 		_hero.position = Vector2(x, float(ground.call(x)))
-		_hero.modulate = w["tint"]
+		var lit := {}
+		if _hero.has_method("set_light"):
+			lit = _hero_script.light_for(w["room"], w["env"])
+		if lit.is_empty():
+			_hero.modulate = w["tint"]
 		_hero.facing = _hero_dir
 		(w["chen"] as Node2D).add_sibling(_hero)
+		if not lit.is_empty():
+			_hero.set_light(lit)
 		_hero.dir = _hero_dir
 		# 多半会在格子中间某处停一会儿，东张西望，再接着走
 		_hero_stop = _rng.randf_range(0.3, 0.7) if _rng.randf() < 0.7 else -1.0
