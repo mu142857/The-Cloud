@@ -10,7 +10,7 @@ F=lambda s:ImageFont.truetype(FONT,s)
 INK,PAPER,DIM=(58,42,40),(250,244,234),(130,108,100)
 KC={V.居:(214,120,60),V.厂:(40,44,60),V.道:(30,126,132),V.荒:(112,140,60)}
 SKY={V.居:(255,238,196),V.厂:(236,232,222),V.荒:(244,240,214)}; GND={V.居:(226,170,110),V.厂:(150,150,160),V.荒:(196,190,130)}
-CAVE={V.厂:((52,56,74),(206,210,220)),V.道:((120,72,56),(240,200,150)),V.荒:((150,128,96),(236,222,190))}
+CAVE={V.居:((120,84,70),(250,226,190)),V.厂:((52,56,74),(206,210,220)),V.道:((120,72,56),(240,200,150)),V.荒:((150,128,96),(236,222,190))}
 RED,YEL,GRN,BLU,ROAD=(214,40,40),(255,206,70),(60,190,90),(60,120,230),(252,250,244)
 X0=min(v['rect'][0] for v in ROOM.values()); Y0=min(v['rect'][1] for v in ROOM.values())
 X1=max(v['rect'][0]+v['rect'][2] for v in ROOM.values()); Y1=max(v['rect'][1]+v['rect'][3] for v in ROOM.values())
@@ -30,7 +30,7 @@ def label(d,t,x,y,size=15,c=INK,bg=PAPER,anchor='mb'):
 def draw(first_only=False,out='总房间图.png'):
     W,H=int(PAD*2+(X1-X0)*S),int(TOP+(Y1-Y0)*S+PAD); im=Image.new('RGB',(W,H),PAPER); d=ImageDraw.Draw(im)
     bad,E,D0,D1,res,steps,nbs=V.check(True); assert not bad,bad
-    ids=list(ROOM); num={r:i+1 for i,r in enumerate(ids)}
+    num=V.NUM
     lockdoor={}
     for a,b,k,_ in V.LINK:
         for g in(a,b): lockdoor[g]=V.LK.get(a,V.LK.get(b))
@@ -82,9 +82,9 @@ def draw(first_only=False,out='总房间图.png'):
         t=f"{num[r]} {v['name']}"; f=F(30); tw=d.textlength(t,font=f); d.rectangle([a[0],a[1],a[0]+tw+22,a[1]+62],fill=KC[v['kind']]); d.text((a[0]+10,a[1]+4),t,font=f,fill=(255,255,255)); d.text((a[0]+10,a[1]+40),f"{w/480:.1f}×{h/270:.1f} 屏",font=F(15),fill=(255,255,255))
     for m,n in marks: lockmark(d,m,n)
     # 标题和图例
-    d.text((PAD,18),'猫娘星球　第一版　总房间图' if not first_only else '猫娘星球　第一个环：先做这一圈',font=F(54),fill=INK)
+    d.text((PAD,18),'猫娘星球　第二版　总房间图' if not first_only else '猫娘星球　第一个环：先做这一圈',font=F(54),fill=INK)
     notes=[f'{len(ROOM)} 间大房间，每个框就是一间，大小按真的比例。上面那排在镇子后面、更高；下面两层在地底下。',
-           '地下第二层从左到右就是发货的流水线：哄睡、过秤装胶囊、盖章、排队、上膛、发射。炮管从大炮那间斜着穿出地面，镇上哪儿都看得见炮口。',
+           '一落地是逗猫公园。地下第二层从左到右是发货的流水线：哄睡、盖章、装胶囊排队、上膛发射。炮管斜着穿出地面，镇上哪儿都看得见炮口。纸箱巷在大炮后面，中后期才到。',
            '大个子保安钻不进蓝色的小猫洞，被追的时候往蓝线里跑。除了猫窝街区和地下的大炮，房间都是建议。']
     for i,t in enumerate(notes): d.text((PAD,92+i*30),t,font=F(21),fill=INK)
     lx,ly=PAD,196; f=F(19)
