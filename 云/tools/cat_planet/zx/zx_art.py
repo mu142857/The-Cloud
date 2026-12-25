@@ -280,7 +280,6 @@ def gate(c):
     c.put(rim, CARD3, np.where((X.astype(int) + Y.astype(int)) % 2 == 0, 1., -3.))        # 撕烂的毛边
     d = door(c, m, cx - 15, G, 30, 62, seed=1)
     c.put(d & (Y > G - 20) & (X > cx + 2), DARK2, 1)
-    arrow_print(c, m & ~big & ~d, 53, G - 80, 503)
     # 门口：一摞压扁捆好的纸板，一卷胶带
     for j in range(5):
         y = G - 3 - j * 3; s = c.rect(70 + (j % 2), y, 96 - (j % 3), y + 2); c.put(s, CARD2 if j % 2 else CARD, np.where(Y == y, 1., -1.) - 1. * (X.astype(int) % 4 == j % 4))
@@ -347,8 +346,6 @@ def tape_shop(c):
     hook = c.rect(x0 + 112, y0 + 30, x0 + 112, y0 + 33); c.put(hook, IRON, 0)
     gun = c.poly([(x0 + 109, y0 + 34), (x0 + 119, y0 + 34), (x0 + 119, y0 + 37), (x0 + 113, y0 + 38), (x0 + 112, y0 + 43), (x0 + 109, y0 + 43)])   # 订书枪
     c.put(gun, RED.new(L=.52, C=.09), np.where(Y == y0 + 34, 1., -1.)); c.cast(gun, 1, 1, 1., on=m)
-    barcode(c, m & ~d, x0 + 66, G - 14)
-    cup_print(c, up, x0 + 22, y0 - 30, 513)
     # 楼上的圆窗，黑着
     h2 = c.ell(x0 + 60, y0 - 30, x0 + 76, y0 - 14); window(c, up, h2, lit=False)
     return m, (x0 + 122, y0 - 22)
@@ -374,8 +371,6 @@ def tower(c):
             tt = c.line([(x - 5, y - 5 * s), (x + 5, y + 5 * s)], 3) & allm; c.put(tt, TAPE, 1. * (s > 0))
     # 印刷
     baby_print(c, u1, 282, G - 116, 526); arrow_print(c, u2, 402, G - 100, 527, down=True)       # 这只放倒了
-    cup_print(c, b, 410, G - 54, 528); barcode(c, a, 268, G - 68); label(c, a, 322, G - 44, 13)
-    baby_print(c, b, 358, G - 34, 529, mat=BLUE)
     # 门窗
     d1 = door(c, a, 272, G, 30, 62, lit=True, curtain=PINKD, seed=3)
     light(292, G - 20, (36, 24), (.07, .10))
@@ -428,7 +423,7 @@ def purr_house(c):
         sp = sp & ~shrink(m, 2)
         c.put(sp, FUR, 1. if sd == 1 else -1.); c.put(grow(sp, 1) & ~sp & ~m & (cellrand(X, Y, 542 + sd) < .5), FUR, 0)
         c.add(grow(sp, 1) & m & ~sp, -1.)
-    baby_print(c, m, x0 + 34, y0 + 36, 532); arrow_print(c, m, x1 - 22, y0 + 6, 533)
+    baby_print(c, m, x0 + 34, y0 + 36, 532)
     # 门：整个门洞被白肚子堵死，肚子还往外鼓
     dx0, dx1, dt = x0 + 52, x0 + 96, G - 56
     hole = c.poly([(dx0, G), (dx0 + 1, dt + 2), (dx1 - 1, dt), (dx1, G)])
@@ -569,7 +564,7 @@ def sand_clock(c):
     x0, x1, y0 = 664, 712, G - 34
     load = c.blob([(x0 + 4, y0 + 2), (x0 + 14, y0 - 8), (x0 + 28, y0 - 11), (x0 + 40, y0 - 6), (x1 - 4, y0 + 2)], 8); c.put(load, SAND, q(1.3 * relief(load, 5)) - 1. * (cellrand(X, Y, 97) < .1))
     m = box(c, x0, y0, x1, G - 7, 561, CARD2)
-    tape_v(c, m, x0 + 20, y0, 10, w=5, skew=0); arrow_print(c, m, x1 - 15, y0 + 3, 562)
+    tape_v(c, m, x0 + 20, y0, 10, w=5, skew=0)
     c.put(c.line([(x0, y0 + 6), (x0 - 16, y0 - 6)], 2), WOOD, 0); c.put(c.rect(x0 - 19, y0 - 8, x0 - 14, y0 - 7), WOOD, 1)      # 拉手
     roll(c, x0 + 9, G - 6, 6, TAPE2); roll(c, x1 - 9, G - 6, 6, TAPE)
     can_lamp(c, 724, G - 78, hang=5); c.put(c.rect(716, G - 84, 729, G - 84), BAMB, 0); c.put(c.rect(716, G - 84, 717, G), BAMB, np.where(X == 716, 1., -1.))
