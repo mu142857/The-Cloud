@@ -293,6 +293,17 @@ func _hero_ready() -> void:
 	_hero_light()
 
 
+## 现在画出来的这一帧，给要照抄一份的人用（水里的倒影、闪回里的残影）：{tex, offset, flip_h}，offset 相对脚底。
+## 章鱼皮：是章鱼合成好的那一张（触手 + 大衣，没过场景光）；still = true 要一张定住的（残影），不然是一直跟着动的（倒影）
+func frame_look(still := false) -> Dictionary:
+	if hero == null:
+		return {"tex": spr.sprite_frames.get_frame_texture(spr.animation, spr.frame), "offset": spr.offset, "flip_h": spr.flip_h}
+	var t: Texture2D = hero._vp.get_texture()
+	if still:
+		t = ImageTexture.create_from_image(t.get_image())
+	return {"tex": t, "offset": -Vector2(Hero.CO), "flip_h": false}
+
+
 func _hero_solid(p: Vector2) -> bool:
 	return ground_fn.is_valid() and p.y > roundf(float(ground_fn.call(p.x))) + SINK
 

@@ -536,15 +536,17 @@ func _update_reflection(_org: Vector2) -> void:
 	if a.sprite_frames == null or not a.visible:
 		_refl.visible = false
 		return
-	var tex := a.sprite_frames.get_frame_texture(a.animation, a.frame)
+	var look: Dictionary = _chen_node.frame_look() if _chen_node.has_method("frame_look") else {"tex": a.sprite_frames.get_frame_texture(a.animation, a.frame), "offset": a.offset, "flip_h": a.flip_h}
+	var tex: Texture2D = look["tex"]                       # 章鱼皮时是章鱼合成好的那一张（chen.gd 的 frame_look）
 	if tex == null:
 		_refl.visible = false
 		return
 	_refl.texture = tex
-	_refl.flip_h = a.flip_h
+	_refl.flip_h = look["flip_h"]
 	var h := float(tex.get_height())
+	var off: Vector2 = look["offset"]
 	# 原图：offset.y = −(脚那一行 + 1)，脚那一行画在脚底上面一行；翻过来以后脚那一行正好在脚底这一行
-	_refl.offset = Vector2(a.offset.x, -a.offset.y - h)
+	_refl.offset = Vector2(off.x, -off.y - h)
 	_refl.global_position = (_chen_node.global_position + a.position).round()
 	var y0 := 0.0
 	var hh := 1.0

@@ -1227,6 +1227,8 @@ func _say(st: Dictionary) -> void:
 		gn.talk(true)
 	var source_text := txt_in(st, "zh")
 	var typing_sec := clampf(float(source_text.length()) / dlg.CPS_ZH, 0.25, 4.0)
+	if who == "chen" and (st.has("mood") or st.has("act")):          # 主角的立绘这一句用什么情绪、动作（没写就让对话框自己猜）
+		dlg.hero_hint = [str(st.get("mood", "calm")), str(st.get("act", "nod"))]
 	await dlg.say(nm, NAME_COLORS.get(who, UITheme.ACCENT), text, _anchor.bind(who), bool(st.get("added", false)) and mark_added, typing_sec, txt_in(st, "en" if I18n.is_zh() else "zh"), who, rename_to)
 	if gn != null and is_instance_valid(gn):
 		gn.talk(false)
@@ -1245,11 +1247,13 @@ func _anchor(who: String) -> Vector2:
 	var n := npc(who)
 	if n != null and n.visible:
 		var hd := float(n.head) if npcs.values().has(n) else float(HEAD.get(who, 50.0))
+		if n == chen and chen.hero != null:
+			hd += chen.head_h() - float(chen.FOOT.y)                # 章鱼戴着帽子，比晨高一截
 		var a := (n.position - left + Vector2(0, -hd)) * zk
 		# 11-05 夜测（河流篇 farewell_b）：show_item 举在晨头顶的图标压在她那句话的字上：框放到图标上面
 		if n == chen and _item_show != null and is_instance_valid(_item_show) and _item_show.visible and _item_show.texture != null:
 			# 和 _update_item_show 同一个算法（刚举起来那一帧图标还没摆好位置）：头顶上 3 像素 + 图标高 + 抬起 6
-			var icon_top: float = (chen.position.y - left.y - float(chen.FOOT.y) - 4.0) * zk - _item_show.texture.get_size().y - 6.0
+			var icon_top: float = (chen.position.y - left.y - chen.head_h() - 4.0) * zk - _item_show.texture.get_size().y - 6.0
 			a.y = minf(a.y, icon_top - 1.0)
 		return a
 	# 画面外的声音：树屋在屏幕里就从门那边来（屋里的人隔着门说话），不然屏幕上方中间
@@ -2793,7 +2797,7 @@ func alarm(on: bool) -> void:
 func _engine_line(text: String) -> void:
 	if ff:
 		return
-	await dlg.say(txt(speakers.get("chen", "chen")), NAME_COLORS["chen"], text, _anchor.bind("chen"))
+	await dlg.say(txt(speakers.get("chen", "chen")), NAME_COLORS["chen"], text, _anchor.bind("chen"), false, 0.0, "", "chen")
 
 
 ## accepts 里背包现在有的东西
@@ -2887,7 +2891,7 @@ func _choice(st: Dictionary) -> String:
 		var tl := txt_lang(o)
 		await dlg.say(txt_in(speakers.get("chen", "chen"), str(tl[1])), NAME_COLORS["chen"], str(tl[0]), _anchor.bind("chen"),
 			bool(o.get("added", false)) and mark_added, clampf(float(txt_in(o, "zh").length()) / dlg.CPS_ZH, 0.25, 4.0),
-			txt_in(o, "en" if I18n.is_zh() else "zh"))
+			txt_in(o, "en" if I18n.is_zh() else "zh"), "chen")
 	return str(o.get("scene", ""))
 
 
