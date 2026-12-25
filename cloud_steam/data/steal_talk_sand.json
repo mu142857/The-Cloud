@@ -1,5 +1,5 @@
 {
- "_": "四个砂岩摊主偷东西时的问答，建议稿，等作者改。每句 [英, 中, 法]，一句一行，改这里就行，不用动代码。格式和 steal_talk.json（本2兔写的萝卜摊主那套）完全一样，各项的意思看那个文件开头。没写在这里的摊主用萝卜摊主那套",
+ "_": "四个砂岩摊主偷东西时的问答，建议稿，等作者改。每句 [英, 中, 法]，一句一行，改这里就行，不用动代码。格式和 steal_talk.json（本2兔写的萝卜摊主那套）完全一样，各项的意思看那个文件开头。没写在这里的摊主用萝卜摊主那套。卖水的阿瓢改成排队摸包（jar_line.gd），这一套问答用不上了，名字前头加了「_收起来的_」，要用就去掉；挑出来的六句在 jar_line.json 的 mutter",
  "jar_seller": {
   "questions": [
    {"id": "asleep", "act": "stroke",
@@ -695,7 +695,7 @@
    ["This one's out of season.", "这个过季了。", "Hors saison, celui-là."]
   ]
  },
- "water_seller": {
+ "_收起来的_water_seller": {
   "questions": [
    {"id": "thirsty", "act": "point", "q": ["Are you thirsty?", "你渴不渴？", "Tu as soif ?"],
     "opts": [

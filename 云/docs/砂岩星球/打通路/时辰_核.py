@@ -52,7 +52,7 @@ THING = {  # 名字 → (这一段弄不弄得到, 清掉哪台以后就没用�
  "糖": (lambda p, b, a: any(near(r, a) for r in on(p, "糖嫂", b, act="shout")) and bool(on(p, "盖盖", b)), ""),
  "罐子摊": (shop("jar_seller", "sand_ji_s2/活板二"), ""), "布": (shop("cloth_seller", "sand_ji_s2/布庄门口"), ""), "菜和瓜干": (shop("greens_seller", "sand_ji_s4/粮行门口"), ""),
  "干粮": (lambda p, b, a: any(near(r, a) for r in on(p, "大个", b)), ""),
- "小耳朵里的蓝石头和弹簧": (lambda p, b, a: (MOD or "pump_gone" not in b) and "sand_qu_x3/旧渠东头" in a, "")}
+ "小耳朵里的蓝石头和弹簧": (lambda p, b, a: "sand_qu_x3/旧渠东头" in a, "")}
 orders = []
 for o in permutations(BIG):
     if all(any(n in open_all(o[:i]) for n in clear[f]) for i, f in enumerate(o)): orders.append(o)

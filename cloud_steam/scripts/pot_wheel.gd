@@ -41,6 +41,8 @@ var _near := Vector2.ZERO
 var _bits: Array[Array] = []                      # [在哪, 多快, 还活几秒]
 var _done := false                                # 盘上这只是做好的，等她出了门满姨才收走
 var _helper: Node2D
+var _with_flies: Texture2D                        # 满姨原来那张图，松手换回去
+static var _clean := {}                           # 去掉苍蝇的，一张只算一次
 var _hum: AudioStreamPlayer
 var _was_push := 0
 var _tone := Color.WHITE
@@ -160,11 +162,16 @@ func _begin() -> void:
 	_wait = 0.0
 	_helper = null
 	for r in main.residents: if is_instance_valid(r) and str(r.spec.who) == WHO and str(r.spec.get("house", "")).ends_with("pi"): _helper = r
+	if _helper:                                                   # 托泥借的是赶苍蝇那几格，这会儿没有苍蝇
+		_with_flies = _helper.look._spr.texture
+		_helper.look._spr.texture = _no_flies(_with_flies, _helper.look._size)
 
 func _let_go() -> void:
 	on = false
 	if not main.player.carried: main.player.frozen = false
 	_pose(-1)
+	if is_instance_valid(_helper) and _with_flies: _helper.look._spr.texture = _with_flies
+	_with_flies = null
 
 func _hold(dt: float) -> void:
 	var p: CharacterBody2D = main.player
@@ -242,6 +249,35 @@ func _pose(i: int) -> void:
 	if not is_instance_valid(_helper): return
 	_helper._jolt = [] if i < 0 else [[i, 99999]]
 	_helper._jolt_t = 0.0
+
+## 每一格只留最大的那一块，和身子不挨着的小点都去掉
+static func _no_flies(tex: Texture2D, cell: Vector2i) -> Texture2D:
+	if _clean.has(tex): return _clean[tex]
+	var im := tex.get_image()
+	if im.is_compressed(): im.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	for cy in im.get_height() / cell.y: for cx in im.get_width() / cell.x:
+		var from := Vector2i(cx, cy) * cell
+		var seen := {}
+		var blobs: Array[Array] = []
+		for y in cell.y: for x in cell.x:
+			var at := from + Vector2i(x, y)
+			if seen.has(at) or im.get_pixelv(at).a < 0.5: continue
+			var blob := [at]
+			seen[at] = true
+			var i := 0
+			while i < blob.size():
+				for dy in range(-1, 2): for dx in range(-1, 2):
+					var n: Vector2i = blob[i] + Vector2i(dx, dy)
+					if not Rect2i(from, cell).has_point(n) or seen.has(n) or im.get_pixelv(n).a < 0.5: continue
+					seen[n] = true
+					blob.append(n)
+				i += 1
+			blobs.append(blob)
+		blobs.sort_custom(func(a, b): return a.size() > b.size())
+		for b in blobs.slice(1): for q: Vector2i in b: im.set_pixelv(q, Color(0, 0, 0, 0))
+	_clean[tex] = ImageTexture.create_from_image(im)
+	return _clean[tex]
 
 func _exit_tree() -> void:
 	if on and is_instance_valid(main) and is_instance_valid(main.player): main.player.frozen = false

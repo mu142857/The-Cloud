@@ -42,22 +42,34 @@ def body(sec):
         return [(x, h * (1 - .3 * k), w * (1 - .55 * k), gap) for x, h, w, end in ((-4, 27, 1.9, .55), (4, 32, 2.1, .8), (0, 42, 2.7, 9.)) if k < end]
     if sec < 140: k = (sec - 90) / 50; return [(0, 25 - 8 * k, .5, 0.)]
     return []
-def wisp(im, trail, t, sec, fast=0.):
-    """trail(秒前) → 那时候碗口正中在图上哪儿；fast = 她走得多快，0～1。每一口气：离开碗越久越高、越往后。走着的时候升得慢、往后弯，断成一团一团"""
+def wisp(im, trail, t, sec):
+    """trail(秒前) → 那时候碗口正中在图上哪儿。每一口气看它离开碗那一刻她走没走：站着的往上绕成一缕一缕，走着的是一小截一小截，留在后头慢慢升、越来越大、淡掉"""
     x0, y0 = trail(0); al = np.zeros((im.height, im.width)); yy, xx = np.mgrid[0:im.height, 0:im.width]
+    pace = lambda ago: min(abs(trail(ago)[0] - trail(ago + .12)[0]) / 13, 1.)
+    def left(ago): gone = x0 - trail(ago)[0]; return BACK * (1 - math.exp(-abs(gone) * .5 / BACK)) * (1 if gone > 0 else -1)
+    def dot(x, y, r, v):
+        d = np.hypot(xx - round(x), yy - round(y)); np.maximum(al, np.where(d <= max(r * .6, .4), v, np.where(d <= r, v * .55, 0)), out=al)
     for n, (off, tall, wide, gap) in enumerate(body(sec)):
-        life = tall / RISE; gap = max(gap, .62 * fast); steps = int(tall * (2 + 2 * fast))
-        for i in range(steps):
-            u = i / steps; ago = u * life; born = t - ago
-            on = min((noise(born * (4.6 + 3 * fast) + n * 1.9, 3.) + .8 - .75 * gap) / .3, 1.) if gap and u > .1 else 1.       # 一口有、一口没有，长短不一样，断口两头收尖
+        for i in range(int(tall * 2)):
+            u = i / int(tall * 2); ago = u * tall / RISE; born = t - ago
+            on = min((noise(born * 4.6 + n * 1.9, 3.) + .8 - .75 * gap) / .3, 1.) if gap and u > .1 else 1.       # 一口有、一口没有，长短不一样，断口两头收尖
+            on = min(on, 1 - 1.4 * pace(ago), 1 - abs(left(ago)) / 14)
             if on <= 0: continue
-            gone = x0 - trail(ago)[0]; back = BACK * (1 - math.exp(-abs(gone) * .5 / BACK)) * (1 if gone > 0 else -1)
-            x = x0 + off * (1 - .5 * u) - back + noise(born * 3.4, n * 2.1 + 1.) * (.6 + 4.6 * u) * (1 - .5 * fast)
-            y = y0 - 1 - tall * u * (1 - .38 * fast) + noise(born * 4.4, n * 3.) * 2.4 * u * fast
-            w = max(wide * math.sin(math.pi * min(.18 + u * .82, 1.)) ** .7 * (1 + .4 * noise(born * 5.3, n + 7.)) * on * (1 + .35 * fast), .3); v = (.74 if u < .5 else .56 if u < .78 else .36) * (1 - .25 * fast)
-            d = np.hypot(xx - round(x), (yy - round(y)) * (1 + .5 * fast)); al = np.maximum(al, np.where(d <= w * .55, v, np.where(d <= w, v * .55, 0))) if w >= 1 else np.maximum(al, np.where(d < .5, v, 0))
+            x = x0 + off * (1 - .5 * u) - left(ago) + noise(born * 3.4, n * 2.1 + 1.) * (.6 + 4.6 * u)
+            dot(x, y0 - 1 - tall * u, max(wide * math.sin(math.pi * min(.18 + u * .82, 1.)) ** .7 * (1 + .4 * noise(born * 5.3, n + 7.)) * on, .3), .74 if u < .5 else .56 if u < .78 else .36)
+    much = sum(w for _, _, w, _ in body(sec)) / 6.7; life = 1.1 + .5 * much
+    for k in range(int((t - life) / PUFF) - 1, int(t / PUFF) + 1) if much > 0 else ():
+        r_ = lambda n: noise(k * 7.7 + n * 3.1, n)
+        mid = t - (k + .25 * r_(1)) * PUFF; long = .1 + .025 * r_(5)                       # 一截：从碗口出来那一小会儿的气，中间粗两头尖
+        if pace(max(mid, 0)) < .4 or r_(2) < body(sec)[0][3] - .7: continue
+        for i in range(-8, 9):
+            ago = mid + long * i / 8; u = ago / life
+            if not 0 <= u < 1: continue
+            fat = 1 - (i / 9) ** 2; y = y0 - 1 - 30 * u ** 1.25 - (3 * r_(3) + 2.2 * math.sin(i * .45 + r_(6) * 3)) * min(u * 2, 1)
+            dot(x0 - left(ago), y, max((1.3 + 2.2 * math.sin(math.pi * min(.15 + u * .75, 1)) + .5 * r_(4)) * fat * (.35 + .65 * much), .4), .7 * (1 - u) ** .6)
     lay = np.zeros((im.height, im.width, 4), np.uint8); lay[..., :3] = STEAM; lay[..., 3] = (al * 255).round(); im.alpha_composite(Image.fromarray(lay))
-BACK = 58.                                                                   # 走起来最多往后拖多远
+PUFF = .3                                                                    # 走着的时候隔多久冒一口
+BACK = 100.                                                                   # 走起来最多往后拖多远
 
 def carry(n):
     """身子 80×72：两手捧着碗。n = 0 站着，1、2 走着一沉一抬"""
@@ -85,7 +97,7 @@ def walk():
         h.last = h.paint(3 / 60); past.append((h.px + h.facing * (BX - HS.FOOT[0]), h.py - HS.FOOT[1] + BY + [0, 0, 1][h.kk] + rnd(h.bob) - 9))
         def trail(ago):
             k = ago * 20; i = max(len(past) - 1 - int(k), 0); j = max(i - 1, 0); r = k % 1; return past[i][0] * (1 - r) + past[j][0] * r - h.px + CO[0], past[i][1] - h.py + CO[1]
-        def lit(*a, **k): her = Image.fromarray(real(*a, **k)); m = Image.new("RGBA", her.size); wisp(m, trail, len(past) / 20, 8., min(abs(trail(0)[0] - trail(.25)[0]) / 32, 1.)); m.alpha_composite(her); return np.array(m)      # 热气垫在她底下：脸、帽子盖住它。她走到柱子后面，气也在后面
+        def lit(*a, **k): her = Image.fromarray(real(*a, **k)); m = Image.new("RGBA", her.size); wisp(m, trail, len(past) / 20, 8.); m.alpha_composite(her); return np.array(m)      # 热气垫在她底下：脸、帽子盖住它。她走到柱子后面，气也在后面
         ST.lit = lit; ims.append(T.shot(h, g).crop((150, 60, 420, 210)))
     ST.gif(ims, OUT / "动图_端着碗走.gif", k=2); return ims
 def tiers():

@@ -1,4 +1,4 @@
-"""赶集路后半段远处空着的平地：远山那层往东再没有山了。补一组石山，两座连着、一座单的、一根细的，高低远近都不一样。贴在「远山_东」后头，速度一样。
+"""赶集路后半段远处空着的平地：远山那层往东再没有山了。补一组石山，两座连着、一座单的、一根细的，高低远近都不一样。贴在「远山_东」后头，速度一样。镜头过了 4940 就收掉，那时近处的沙正好盖满一屏（和小集市一样）。
 python3 -B 路东.py 出 → art/sand_town/远景层次/路东.png、路东.json     坐标是「远山」那一层的（层坐标减 133 就是 远山.png 的行）"""
 import sys, json; import numpy as np; from PIL import Image
 import 谷东 as 谷; from 谷东 import rgb2lab, lab2rgb, 云
@@ -11,4 +11,4 @@ def 全():
     石(185, [(172, 793), (185, 783)], [(172, 806), (185, 818)], [(788, 177), (794, 175), (796, 172), (804, 173), (808, 178)], [(172, 799), (185, 802)], 31, 9)
 if __name__ == '__main__':
     全(); M = 谷.M; o = np.zeros((h, w, 4), np.uint8); o[..., :3] = np.asarray(lab2rgb(谷.画.reshape(-1, 3))).reshape(h, w, 3); o[..., 3] = M * 255; o[~M] = 0; D = 云 / 'art/sand_town/远景层次'; Image.fromarray(o).save(D / '路东.png', optimize=True)
-    (D / '路东.json').write_text(json.dumps(dict(layer=dict(name='路东', pic='res://art/jing/远新/路东.png', speed=[.08, .06], at=[谷.X0, 谷.Y0], size=[w, h])), ensure_ascii=False, indent=1))
+    (D / '路东.json').write_text(json.dumps(dict(layer=dict(name='路东', pic='res://art/jing/远新/路东.png', speed=[.08, .06], at=[谷.X0, 谷.Y0], size=[w, h], until=4940)), ensure_ascii=False, indent=1))

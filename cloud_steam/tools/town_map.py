@@ -241,7 +241,7 @@ def wides(im, slots, open_):
     import swing
     for w in J["wide"] if J else []:
         if w.get("look", "new" if NEW else "old") != ("new" if NEW else "old"): continue
-        if w["over"] not in slots or "later" in w and "--later" not in sys.argv or open_ and "fades" in w or PART not in w.get("when", [PART]) or "needs" in w and SHOT and not LIT.get(w["needs"], "--通" in sys.argv): continue
+        if w["over"] not in slots or "later" in w and "--later" not in sys.argv or open_ and "fades" in w or PART not in w.get("when", [PART]) or "unless" in w and LIT.get(w["unless"], "--通" in sys.argv) or "needs" in w and SHOT and not LIT.get(w["needs"], "--通" in sys.argv): continue
         s = w.get("speed", 1)
         if s != 1:
             if s > 1 and not SHOT: continue
@@ -271,6 +271,10 @@ def wides(im, slots, open_):
         elif "cells" in w:                                                     # 几格横排的：看风的挑格子，水和火照次序放
             mid = round(x) + w["size"][0] / 2; k = (3 if CLOCK is None else 3 + round(3 * max(-1, min(1, swing.wave(int(CLOCK * 10 + 1e-6) / 10 - mid / 95 + 50 - w["wind"], 1.8))))) if "wind" in w else w["sway"][(int((CLOCK or 0) * 10) + w["start"]) % len(w["sway"])]
             wide_ = (over or w)["size"][0]; t = t.crop((k * wide_, 0, (k + 1) * wide_, t.height))
+            if PART == "morning" and w.get("layer") == "烟":                       # 早上没风，往右歪的烟扳直一点，和 scripts/morning.gd 一样
+                e = next(v for n, v in json.loads((ROOT / "data/day.json").read_text())["早上的烟"]["扳直"] if w["pic"].split("/")[-1].startswith(n)); h = t.height; far = round(e * h); o = Image.new("RGBA", (t.width + far, h))
+                for r in range(h): o.paste(t.crop((0, r, t.width, r + 1)), (far - round(e * (h - .5 - r)), r))
+                t = o; x -= far
         put(im, t, round(x) - X0, y - Y0, w.get("add"))
 
 
@@ -364,6 +368,7 @@ def whole(open_):
     houses("屋身", "室内", "漏光"); hung(im, "in")
     wides(im, [["main", 2]], open_); props(True); wides(im, [["main", 3]], open_); folk(True)
     if not open_: houses("前墙")
+    if NEW and SHOT and PART == "morning" and not open_: morning(im, "墙")
     wides(im, [["main", 5]], open_); hung(im, "front")                                             # 集市的棚架、摊子：前墙前面、小物件后面
     props(False)
     wides(im, [["main", 7]], open_); dipped(im)

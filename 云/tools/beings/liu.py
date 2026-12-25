@@ -126,6 +126,37 @@ DONG = [ # 0 1 拎着槌等　2 眨眼　3 抡起来　4 落槌　5 换一只抡
     dict(near=((37, 46), (47, 41)), nm=(60, 33), far=((50, 46), (53, 50)), fm=(58, 58.6), lean=.6, head=(40, 27), brow=1.4), dict(ear=6, br=.6),
     dict(near=((28, 43.4), (32.6, 49.4)), nm=(43.6, 56), far=((50.4, 36), (46.4, 21)), fm=None, prop=1, head=(40, 27.6), t=2, shut=0, brow=1.6, lean=.6), dict(near=((28, 43.4), (32.6, 49.4)), nm=(43.6, 56), far=((51.4, 36), (47.4, 21)), fm=None, prop=1, head=(41, 27.8), t=6, shut=2, brow=2.2, lean=1.4),
     dict(lie=1), dict(lie=1, br=1, foot=.6), dict(lie=1, br=2, foot=1.2), dict(lie=1, br=1.2, foot=-.8)]
+# 喝面、嚼干粮：槌子别在腰后头，两只手空出来
+BWLS = np.array(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../art/sand_town/热面/碗.png')).convert('RGBA')); BRD = ramp(66, .070, [.40, .52, .64, .75, .84], 12)
+def dong2(p=None):
+    """bowl = (碗底 x, y, 歪几度, 空了没有)；bread = ((x, y), …) 干粮；tuck 槌子别着；cheek 腮帮子；lick 舌头"""
+    p = {**(p or {})}; bowl, bread, tuck, cheek, lick = [p.pop(k, 0) for k in ('bowl', 'bread', 'tuck', 'cheek', 'lick')]
+    if not tuck: return dong(p)
+    p.update(nm=None, fm=None); L = dong(p); near = L.pop(); d = p.get('dy', 0); X, Y = p.get('head', D0['head']); r = lambda z: rot(z, p.get('t', D0['t']), X, Y)
+    s = ly()
+    for x, y, a, b in ((20.4, 37, 29, 54), (15.6, 42.6, 27, 55)):
+        lm(s, f'{x},{y+d},.8 {a},{b},.8', STK, 1); q = v(s, f'{x-3.4},{y+d} {x-2.4},{y-2.6+d} {x},{y-3.4+d} {x+2.6},{y-2.4+d} {x+3.4},{y+d} {x+2.4},{y+2.6+d} {x},{y+3.4+d} {x-2.6},{y+2.4+d}', BAL[:3] if x > 18 else BAL, 3); s.line(q, f'{x-1.6},{y+2.6+d} {x+2.8},{y+1.2+d}', RSH[1])
+    L.insert(0, s); s = ly()
+    if cheek: m = v(s, r(f'{X+1},{Y+3} {X+4},{Y+1.6-cheek*.3} {X+7},{Y+3} {X+7},{Y+6+cheek*.4} {X+3.6},{Y+7.6+cheek*.7} {X+.6},{Y+6}'), HAB[1:], 2); s.line(m, r(f'{X+2},{Y+6.4+cheek*.4} {X+5.6},{Y+6.6+cheek*.4}'), HAR[3])
+    if lick: v(s, r(f'{X+7.4},{Y+4.4} {X+10},{Y+3.4} {X+11.6},{Y+1.2} {X+12.4},{Y+2.4} {X+11},{Y+5} {X+8.4},{Y+6}'), RSH[1:], 1)
+    L.append(s)
+    if bowl:
+        x, y, a, e = bowl; im = Image.fromarray(BWLS[:, 22:44] if e else BWLS[:, :22]); o = Image.new('RGBA', (80, 68)); o.paste(im, (int(round(x))-9, int(round(y))-17)); o = np.array(o.rotate(-a, resample=0, center=(x, y-4))); s = ly(); q = o[..., 3] > 127; s.a |= q; s.rgb[q] = o[q][:, :3]; L.append(s)
+    if bread:
+        s = ly()
+        for x, y, w in bread: m = v(s, f'{x-w},{y+.6} {x-w*.7},{y-2} {x+w*.2},{y-2.6} {x+w},{y-1.4} {x+w*.9},{y+1.4} {x},{y+2.2} {x-w*.8},{y+2}', BRD, 2); s.line(m, f'{x-w*.4},{y-1.2} {x+w*.3},{y-.8}', BRD[1])
+        L.append(s)
+    L.append(near); return L
+_N = dict(tuck=1); _HB = lambda y: dict(near=((37.6, 47.6), (47.4, y)), far=((50, 46), (56.6, y-.6)))
+DONG += [ # 15 两手伸出去接　16 端住，低头闻　17 凑到嘴边　18 19 仰着脖子灌　20 放下，空了　21 折着的耳朵弹直了，舔一圈　22 哈一口气　23 咂咂嘴，没烫着
+    dict(_N, near=((38, 47), (48, 46)), far=((51, 45), (58, 45)), head=(40.4, 27.6), t=10, shut=2, brow=1.6, lean=.8), dict(_N, **_HB(45), bowl=(52, 46, 0, 0), head=(42, 29.4), t=22, shut=1, lean=1.2, ear=6),
+    dict(_N, **_HB(38), bowl=(52.6, 39, -14, 0), head=(40.6, 27.4), t=2, shut=1, lean=.4), dict(_N, near=((38.6, 45), (46.6, 33)), far=((51, 42), (56, 30)), bowl=(53.4, 33, -52, 0), head=(37.6, 26.6), t=-18, shut=1, lean=-1, ear=-14, brow=1), dict(_N, near=((38.6, 44), (47, 29.4)), far=((51, 40), (56, 26)), bowl=(53, 29, -84, 1), head=(36.4, 26.8), t=-28, shut=1, lean=-1.8, ear=-22, brow=1.4, br=.8),
+    dict(_N, **_HB(46), bowl=(52, 47, 4, 1), head=(39, 26.6), t=2, shut=1, br=1, cheek=1.6), dict(_N, **_HB(46), bowl=(52, 47, 4, 1), head=(39, 25.8), t=-4, shut=2, br=1.2, brow=2.2, prop=1, lick=1), dict(_N, **_HB(46.6), bowl=(52, 47.6, 4, 1), head=(39, 26.4), t=2, shut=1, br=.4, prop=1, brow=1.4),
+    dict(_N, **_HB(46), bowl=(52, 47, 4, 1), head=(39.6, 27.4), t=10, shut=0, lick=1, brow=-.4),
+    # 24 接过干粮　25 掰成两半　26 一半揣进背心　27 28 29 慢慢嚼　30 咽下去
+    dict(_N, near=((37, 47.6), (46.6, 46)), far=((50, 46), (55, 45.4)), bread=((51, 43, 4.4), ), head=(41, 28.6), t=16, lean=.6), dict(_N, near=((36, 47.6), (45, 45)), far=((51, 45), (56.6, 43)), bread=((47.8, 42.6, 2.8), (53.6, 41, 2.8)), head=(41, 28.4), t=14, shut=1), dict(_N, near=((29.6, 47), (37.6, 42.6)), far=((50, 44), (54, 38)), bread=((51.4, 35.6, 2.8), ), head=(40, 28), t=14),
+    dict(_N, near=((29, 45), (33, 51)), far=((50, 43), (53, 36)), bread=((50.4, 33.6, 2.6), ), head=(39.6, 27.4), t=4, shut=1, cheek=1), dict(_N, near=((29, 45), (33, 51)), far=((50, 45), (55, 41)), bread=((53, 38.4, 2), ), head=(39.6, 27.6), t=8, cheek=2.4), dict(_N, near=((29, 45), (33, 51)), far=((50, 45), (55, 41.6)), bread=((53, 39, 2), ), head=(39.4, 27), t=4, shut=1, cheek=1.4, br=.6),
+    dict(_N, near=((28, 44.6), (32.6, 50.4)), far=((49.4, 45.6), (53, 49)), head=(38.6, 26.2), t=-6, shut=1, brow=1, br=1)]
 # ═════ 哞叔：卖牛的，一头老盘羊。角是自己长的，盘了一圈半；穿件旧坎肩，拄着棍子，舍不得卖
 WOL = ramp(66, .024, [.30, .38, .47, .56, .65, .74, .82], 22); RHN = ramp(70, .044, [.34, .43, .53, .63, .73, .82], 12); MFC = ramp(56, .026, [.52, .62, .72, .81, .88], 12); KAN = ramp(30, .054, [.27, .35, .43, .51, .59], 20); YSH = ramp(80, .076, [.46, .56, .66, .75], 10); STC = ramp(50, .046, [.32, .42, .52], 14)
 M0 = dict(lean=0, dy=0, br=0, head=(41, 28), t=12, back=0, shut=0, near=((29, 45), (36.6, 48.4)), hand='fold', ear=0, mouth=0)
@@ -310,7 +341,12 @@ import json
 DO = {'qu': ('sand_canalkid', '小渠：淘叔和绳姨的孩子，怕黑，不抓人', {'sit_candy': dict(frames=[25, 25, 25, 26, 26, 27, 27, 27, 27, 28, 28, 29, 29, 29, 29, 30, 30, 31, 31, 30, 30, 31, 31], loop=False, hand=[15, -20], note='坐着接过糖，举到眼前看一眼，塞进腮帮子，眯着眼含着。hand = 接糖的手离脚底多远')})}
 LOOK = {'qu': {'morning': (('叉着腰说不怕', 5), ('一滴水', 8), ('抱着头', 11)), 'noon': (('坐着吃', 16), ('接糖', 26), ('腮帮子', 30)), 'afternoon': (('回头看', 2), ('蹦起来', 9), ('偷看', 13)), 'evening': (('捧着灯等', 22), ('回头', 24), ('晃脚', 23))}}
 SPOT['qu'] = ([('sand_qu_x2', 'morning', 70), ('sand_qu_x2', 'noon', 62), ('sand_qu_x3', 'afternoon', 70), ('sand_qu_x2', 'evening', 70)], (), ())
-DO['dong'] = ('sand_drummer', '咚伯：敲鼓的长耳兔，守鼓楼，耳朵背，不抓人', {})
+_NB = lambda F: [[round(DONG[i]['bowl'][0]-36), round(DONG[i]['bowl'][1]-63)] if DONG[i].get('bowl') else None for i in F]      # 每一格碗底离脚底多远
+DO['dong'] = ('sand_drummer', '咚伯：敲鼓的长耳兔，守鼓楼，耳朵背，不抓人', {
+    'noodle_hot': dict(frames=[15]*4+[16]*4+[17]*2+[18]*4+[19]*5+[20]*3+[21]*5+[22]*7, loop=False, take=4, empty=14, note='接过热面，一口喝干，折着的耳朵弹直了，3.4 秒。take = 从第几格起碗画在图里；empty = 第几格起碗空了'),
+    'noodle_warm': dict(frames=[15]*4+[16]*3+[17]*2+[18]*4+[19]*5+[20]*4+[23]*4+[20]*3+[23]*4, loop=False, take=4, empty=13, note='温的：也喝干，咂咂嘴，耳朵没动，3.3 秒'),
+    'ration': dict(frames=[24]*5+[25]*4+[26]*3+[27]*3+[28]*3+[29]*4+[28]*3+[29]*4+[28]*3+[29]*4+[30]*5, loop=False, take=0, note='干粮：掰一半揣进背心，另一半慢慢嚼，4.1 秒')})
+for k in ('noodle_hot', 'noodle_warm'): DO['dong'][2][k]['bowl'] = _NB(DO['dong'][2][k]['frames']); DO['dong'][2][k]['note'] += '。bowl = 每一拍碗底离脚底多远，热气跟着它'
 SPOT['dong'] = ([('sand_ji_s3', 'morning', 60), ('sand_ji_s3', 'afternoon', 60), ('sand_ji_s3', 'noon', 80)], (), ())
 LOOK['dong'] = {'morning': (('拎着槌等', 0), ('抡起来', 3), ('落槌', 4)), 'afternoon': (('换一只', 5), ('落槌', 6), ('扶着耳朵听', 10)), 'noon': (('睡着', 11), ('肚子鼓起来', 13), ('脚趾头动', 14))}
 DO['mou'] = ('sand_cowman', '哞叔：卖牛的老盘羊，舍不得卖，不抓人', {}); DO['gang'] = ('sand_jarkeeper', '缸掌柜：老鲶鱼，泡在大缸里卖茶，不抓人', {})
@@ -321,6 +357,6 @@ DO['kuai'] = ('sand_pickpocket', '快手：小偷，半大的白鼬，不抓人'
 SPOT['kuai'] = ([('sand_ji_s2', 'morning', 70), ('sand_ji_s2', 'afternoon', -60), ('sand_ji_x4', 'noon', 80)], (), ()); SPOT['qie'] = ([('sand_ji_x4', 'noon', 100), ('sand_ji_x4', 'evening', -70)], (), ())
 LOOK['kuai'] = {'morning': (('手插兜', 0), ('溜一眼', 2), ('藏到背后', 9)), 'afternoon': (('猫着腰', 6), ('抓着了', 8), ('吹口哨', 11)), 'noon': (('躺着', 12), ('脚尖一点', 14), ('落下', 15))}
 LOOK['qie'] = {'noon': (('说着书', 0), ('举着停住', 8), ('喝茶', 12)), 'evening': (('点扇子', 2), ('打开扇', 4), ('瞟一眼', 13))}
-MINE = {'qu': (qu, QU), 'dong': (dong, DONG), 'mou': (mou, MOU), 'gang': (gang, GANG), 'kuai': (kuai, KUAI), 'qie': (qie, QIE)}; tou.WHO3.update(MINE); yu.DO['shen'] = tou.NAME['shen']
+MINE = {'qu': (qu, QU), 'dong': (dong2, DONG), 'mou': (mou, MOU), 'gang': (gang, GANG), 'kuai': (kuai, KUAI), 'qie': (qie, QIE)}; tou.WHO3.update(MINE); yu.DO['shen'] = tou.NAME['shen']
 SPOT['shen'] = ([('sand_qu_s2', 'noon', 90)], (('坐着吃', 55), ('拍袋子', 41), ('正脸看你', 42), ('头转过去', 43), ('回手摸绳子', 47), ('拎起来', 49), ('套过头', 50)), ('sit_bag', 'pat', 'sit_bag', 'rise', 'idle')); tou.NAME.update(DO); yu.DO.update(DO); yu.LOOK.update(LOOK); yu.MINE.update(MINE)
 if __name__ == '__main__' and sys.argv[1:2] == ['看']: n = sys.argv[2]; tou.check(n); tou.look(n, sys.argv[3], cols=8)

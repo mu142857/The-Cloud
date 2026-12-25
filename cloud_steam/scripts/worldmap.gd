@@ -126,6 +126,7 @@ static func _wider(map: Dictionary, more: Dictionary, out: Dictionary) -> Dictio
 	var add: Dictionary = read(str(more.add))
 	map = map.duplicate()
 	for key in ["blocks", "views", "bridges", "actions", "touch"]: map[key] = map.get(key, []) + add.get(key, [])
+	map["touch"] += more.get("touch", [])      # 新画面里街上碰得到的小物件（tools/touch_street.py）
 	var patch: Dictionary = more.get("views", {}).duplicate(true)
 	for n in add.get("view_patch", {}): patch[n] = patch.get(n, {}).merged(add.view_patch[n], true)
 	more["views"] = patch

@@ -13,11 +13,11 @@ def 崩石(B, m, cx, cy, w, h, sd, 斜=0., l=.300, 埋=.30, 色=(.047, .034), �
     L = np.where(v < 棱y, l + .034, np.where(u < 棱x, l + .004, l - .026)); L = L + .016 * ((v >= 棱y) & (v < 棱y + 1.2) & (bn(X, Y, 7, 5, sd + 7) > -.2)) - .014 * ((v < 棱y) & (u > w * .22)) + .010 * (bn(u, v, 11, 3, sd + 8) > .25) - .012 * (bn(u, v, 9, 3, sd + 9) > .32)
     if 裂: k = w * r.uniform(-.22, .1) + r.uniform(-.5, .5) * v + 1.4 * wave(v, 5, sd + 10); 有 = (v > -h * .5) & (v < h * r.uniform(.05, .3)); L = L - .050 * (有 & (np.abs(u - k) < .75)) + .020 * (有 & (u - k >= .75) & (u - k < 1.9))
     崖石.调(B, m & ~z & (np.roll(np.roll(z, 2, 0), 1, 1) | np.roll(z, 1, 1)) & (Y < 土线 + 2), -.026); 崖石.调(B, m & ~z & np.roll(z, -2, 0), -.012); 涂色(B, z, L, *色); 盖 = m & ~z & (Y >= 土线) & (Y < 土线 + 1.6) & np.roll(np.roll(z, 1, 0) | np.roll(z, 2, 0), 0, 1); 崖石.调(B, 盖, .014); return z
-def 重出(名, 换):
+def 重出(名, 换, 按名=None):
     """把 洞顶.py / 地底.py 照原样跑一遍，只在内存里接住它要存的图；换：几处替换（比如不画石头）。"""
     p = Path(__file__).with_name(名 + '.py'); t = p.read_text()
     for a, b in 换: assert len(re.findall(a, t)) == 1, a; t = re.sub(a, lambda _: b, t)
-    接, 旧存 = {}, Image.Image.save; Image.Image.save = lambda im, f, *k, **kk: 接.__setitem__(Path(f).parent.name, np.array(im.convert('RGBA')))
+    接, 旧存 = {}, Image.Image.save; Image.Image.save = lambda im, f, *k, **kk: 接.__setitem__(Path(f).name if 按名 else Path(f).parent.name, np.array(im.convert('RGBA')))
     try: exec(compile(t, str(p), 'exec'), {'__name__': '__main__', '__file__': str(p)})
     finally: Image.Image.save = 旧存
     return 接

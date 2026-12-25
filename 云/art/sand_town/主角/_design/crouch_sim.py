@@ -10,13 +10,14 @@ BACK = [30.5, 28.5, 26., 22.5, 25.]            # 后背那一坨的正中
 GRIP = [(50, 57), (49, 57), (47, 57), (44, 57), (47, 53)]
 TIP = [.06, -.02, -.07, -.12, -.16]            # 帽子前后歪多少，单片眼镜跟着帽檐
 SKIP = [3, 5, 9, 12]                          # 帽子叠掉这几行，跟钻矮门洞那几格一样
-def low(n):
-    o = blank(); top = TOP[n]; hx = HX[n]; k = min(n, 3)/3; gx, gy = GRIP[n]; yy, xx = np.mgrid[:72, :80]; hat_m = np.zeros((72, 80), bool)
+def low(n, top=None, look_=None, arms=None, hands=None):
+    """look_ 换脸、arms = (远处, 近处) 换胳膊、hands(o, 哪只) 换手：端碗放到脚边用（carry_sim.py），不给就是蹲着拽"""
+    o = blank(); top = TOP[n] if top is None else top; hx = HX[n]; k = min(n, 3)/3; gx, gy = GRIP[n]; yy, xx = np.mgrid[:72, :80]; hat_m = np.zeros((72, 80), bool)
     # 远处那条胳膊，在身子后头
     far = blank(); fs = (43+hx, 52.); fe = (gx+4, gy-1) if n < 4 else (55, 47)
-    tube(far, bez(fs, (fs[0]+4, 56), (fe[0]-3, fe[1]+1), fe), 2.6, 2.2, M.FAR_); lay(o, far)
+    tube(far, bez(fs, *arms[0]) if arms else bez(fs, (fs[0]+4, 56), (fe[0]-3, fe[1]+1), fe), 2.6, 2.2, M.FAR_); lay(o, far)
     # 身子：后背拱着，屁股往后坐，衣摆堆在地上。左边是背、右边敞着怀
-    cx = BACK[n]; hump = top+13+1.*k; back = cx-11.5-1.5*k; front = 45.+hx*.35
+    cx = BACK[n]; hump = top+13+1.*k; back = cx-11.5-1.5*k; front = 45.+hx*.35+(5 if top < 26 else 0)
     t = np.clip((yy+.5-hump)/(HEM-hump), 0, 1)
     lx = back+9.*(1-t)**2.6+np.where(t > .8, (t-.8)*-9., 0); rx = front-3.*(1-t)+np.where(t > .78, (t-.78)*14, 0)
     m = (yy >= hump) & (yy <= HEM) & (xx+.5 >= lx) & (xx+.5 <= rx); u = np.clip((xx+.5-lx)/np.maximum(rx-lx, 1), 0, 1)
@@ -28,7 +29,7 @@ def low(n):
     belt = m & (np.abs(yy-(58+rnd(0))-((u-.5)*-2.).round()) < 1) & (u > .12); o[belt, :3] = (31, 33, 43)
     bx = rnd(front-8+hx*.2); o[57:60, bx:bx+3, :3] = (196, 146, 60); o[58, bx+1, :3] = (62, 48, 44)
     # 脸：咬着牙，低头，下巴埋进领子
-    h, f, c = parts(); f = strain(f) if n in (1, 2, 3) else f; keep = [y for y in range(72) if y not in SKIP]; drop = len(SKIP)
+    h, f, c = parts(); f = look_(f) if look_ else strain(f) if n in (1, 2, 3) else f; keep = [y for y in range(72) if y not in SKIP]; drop = len(SKIP)
     q = np.zeros_like(f); z = f[keep]; q[:len(z)] = z
     cc = c[26:33]; cq = blank(); cq[top+22:top+29] = cc; cq = np.roll(cq, hx, 1); lay(o, cq)
     fq = blank(); src = q[:30]; fq[top:top+30] = src; mono = fq.copy(); mono[:, :49] = 0; fq[:, 49:] = 0; fq = np.roll(fq, hx, 1); lay(o, fq)
@@ -37,7 +38,8 @@ def low(n):
     hh = np.roll(hh, hx, 1); lay(o, np.roll(np.roll(mono, rnd(12*TIP[n])+8-r0, 0), hx, 1)); lay(o, hh); hat_m = hh[..., 3] > 127
     # 近处那条胳膊：胳膊肘往后顶
     s = (cx+4.5, hump+8.5); near = blank()
-    if n < 4:
+    if arms: hands(o, 1); tube(near, bez(s, *arms[1]), 2.9, 2.3, M.NEAR); hands(near, 0)
+    elif n < 4:
         glove(o, PRESS, gx+1, gy-5, 1); el = (s[0]-3.5+k, 59.5); tube(near, bez(s, (s[0]-4, 57), (el[0]+8, 62), (gx-4, gy)), 2.9, 2.3, M.NEAR)
     else:
         tube(near, bez(s, (s[0]+1, 58), (gx-9, 59), (gx-3, gy+3)), 2.9, 2.3, M.NEAR); glove(near, M.OPEN, gx-4, gy-1); glove(o, M.OPEN, 54, 43, 1)

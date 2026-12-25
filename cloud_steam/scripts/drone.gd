@@ -33,7 +33,11 @@ const PEEP := 2.0                              # 她躲进门，灯在门口停�
 const COUNT := 1.8                             # 桌上少了东西，停下来数几秒
 const COUNT_WARY := 0.7                        # 丢过东西以后，每一趟多停几秒
 const AWAY_SEC := 1.1                          # 钩着她横着飞几秒
-enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT }
+enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT, SLEEP }
+const DOZE_UP := 1.7                           # 醒了几秒以后掉草屑、竖着升
+const DOZE_GO := 2.4                           # 几秒以后横着滑出去
+const DOZE_LIFT := 14.0                        # 先竖着升几像素
+const GLIDE := 200.0                           # 滑到起飞点平均多快
 
 var law: Node
 var main: Node
@@ -132,6 +136,9 @@ var led: Node = null                           # tether.gd：BAIT 的时候整�
 var heel := 0.0                                # tether.gd：被绳子扯着歪几度，东头低。0 = 没扯着，照自己飞的歪
 var steep := {}                                # tether.gd 给的：歪得更狠的三行，{机身, 眼皮, 歪几度}
 var tug := Vector2.ZERO                        # 机身另外偏多少，灯照的地方不跟着动
+
+var nest: Node2D = null                        # 早上睡的窝（nest.gd）；没有就不睡
+var _doze := -1.0                              # 醒了几秒，-1 = 还睡着
 
 func build(l: Node, own := {}) -> void:
 	law = l
@@ -263,13 +270,14 @@ func _lens() -> float:
 
 ## 正管着她
 func _holding() -> bool:
-	return not state in [FLY, BACK, BAIT]
+	return not state in [FLY, BACK, BAIT, SLEEP]
 
 func _place() -> void:
 	var p := where(_t)
 	way = p[1]
 	at = Vector2(home.x + float(p[0]) + _off, _lens() + _up)
 	eye = at + Vector2(_aside, 0.0) + tug
+	if state == SLEEP: _lie()
 
 ## 她变好了，灯到她身上就慢下来，正中的时候几乎停住，看够了再走。没变的时候照旧匀速，规矩的数不变
 func _dwell(dt: float) -> float:
@@ -300,13 +308,130 @@ func _peep_in(dt: float) -> void:
 func _at_porch() -> bool:
 	return (_porch - at.x) * way < 6.0
 
+## 把这一趟拨到：往西飞，sec 秒以后灯心正好在 x（镇坐标）。现在和拨过去的地方都得在 beyond（世界 x）东边，也就是镜头外头，不然不拨
+func cue(x: float, sec: float, beyond: float) -> void:
+	if state != FLY or rule.has("sync") or rule.has("steady"): return
+	var t: float = 0.0
+	while t < _leg() and float(where(t)[0]) > x: t += 1.0 / 60.0
+	if at.x < beyond or home.x + float(where(t - sec)[0]) < beyond: return
+	_t = fposmod(t - sec, 2.0 * (_leg() + float(rule.hold)))
+	_place()
+	_was = eye.x
+
 ## 她在屋里、它也看够了：它和她没关系了，不压着她
 func _lost_her() -> bool:
 	return _in and _peep < 0.0
 
+# ================================================================ 早上趴在窝里睡
+## 会不会睡：早上、有窝、没在守桌子、今天早上还没醒过（law.risen）
+func _sleepy() -> bool:
+	return is_instance_valid(nest) and str(main.part) == "morning" and not rule.has("steady") and not str(rule.id) in law.risen and state in [FLY, BACK, SLEEP]
+
+func nap() -> void:
+	seen = 0.0
+	press = 0.0
+	quiet = 0.0
+	_off = 0.0
+	_up = 0.0
+	_aside = 0.0
+	_reach = 0.0
+	_perch = INF
+	_pace = 1.0
+	_power = 0.0
+	_peep = -1.0
+	_about = false
+	_lean = 0.0
+	_lean_v = 0.0
+	_t = _leg() + float(rule.hold) if int(rule.start_dir) > 0 else 0.0
+	_doze = -1.0
+	_go(SLEEP)
+	_place()
+	_was = eye.x
+
+## 有动静，醒过来。已经在醒的不管
+func rouse() -> void:
+	if state == SLEEP and _doze < 0.0: _doze = 0.0
+
+## 不演了，直接在巡逻：看不见的时候才叫
+func up() -> void:
+	if state != SLEEP: return
+	_risen()
+	if rule.has("sync") and is_instance_valid(law.slider_wire): _t = _beat_now()
+
+func _risen() -> void:
+	law.risen.append(str(rule.id))
+	nest.full = false
+	nest.sun = -1.0
+	_power = 1.0
+	_doze = -1.0
+	_go(FLY)
+	_place()
+	_was = eye.x
+
+## 照滑子的拍子，它这会儿该飞到这一趟的第几秒
+func _beat_now() -> float:
+	var lap: float = 2.0 * (_leg() + float(rule.hold))
+	return fposmod(float(law.slider_wire._t) + float(rule.lead) + lap / 2.0, lap)
+
+## 机身整个在镜头里（露全了）
+func _shown(inset: float) -> bool:
+	return Rect2(main.cam_pos, VIEW).grow(-inset).encloses(Rect2(nest.lamp + Vector2(-58, -40), Vector2(116, 54)))
+
+## 升起来以后几秒滑到起飞点。那一点怎么飘都照巡逻的时候算
+func _glide() -> float:
+	return maxf(0.6, absf(home.x + float(where(_t)[0]) - nest.lamp.x) / GLIDE)
+
+func _sleep(dt: float) -> void:
+	var gone: bool = not Rect2(main.cam_pos, VIEW).grow(110.0).has_point(nest.lamp)
+	if _doze < 0.0:
+		if gone and (str(main.part) != "morning" or not law._errand(own_).is_empty()): return up()      # 天亮透了、要去守桌子了：看不见的时候直接回去巡逻
+		var held: bool = law.drones.any(func(d: Variant) -> bool: return is_instance_valid(d) and d._holding())
+		if held or main.busy or main.player.carried or main.fade.modulate.a > 0.3 or area.town != null and area.town.indoors(main.player.feet()) or not _shown(0.0): return
+		_doze = 0.0
+		return
+	var was: float = _doze
+	var next: float = _doze + dt
+	if was < DOZE_UP and next >= DOZE_UP and rule.has("sync") and is_instance_valid(law.slider_wire):      # 和滑子一个钟的：睁着眼等，等到升起来滑过去正好在拍子上
+		var lap: float = 2.0 * (_leg() + float(rule.hold))
+		if fposmod(_beat_now() + DOZE_GO - DOZE_UP + _glide() - _t, lap) > 0.05: return
+	_doze = next
+	if was < 1.5 and _doze >= 1.5: _shake(spec["机身"]["刹抖"])
+	if was < DOZE_UP and _doze >= DOZE_UP:
+		nest.straw = 0.0
+		if _shown(-60.0): law.sfx("crumbs")
+	if _doze >= DOZE_GO + _glide(): _risen()
+
+## 睡着、醒、起飞的时候机身在哪。最后一刻正好落在巡逻的起点上，接着飞不跳
+func _lie() -> void:
+	var go: Vector2 = eye
+	var glide: float = _glide()
+	var rise: float = clampf((_doze - DOZE_UP) / (DOZE_GO - DOZE_UP), 0.0, 1.0)
+	var k: float = smoothstep(0.0, glide, _doze - DOZE_GO)
+	var lie: Vector2 = nest.lamp - Vector2(0, DOZE_LIFT * rise * rise * (3.0 - 2.0 * rise))
+	if _doze < 0.0: lie.y -= roundf(0.5 + 0.5 * sin(_clock * TAU / float(nest.kit["睡"]["呼吸"][1])))
+	eye = lie.lerp(go, k)
+	at = eye
+	_power = smoothstep(glide - 0.3, glide, _doze - DOZE_GO)
+	nest.full = _doze < DOZE_UP + 0.35
+	nest.on = eye
+	nest.sun = _doze
+	nest.glow = 1.0 - smoothstep(0.0, 0.6, _doze - DOZE_GO)
+
+## 睡着和醒的时候换脸：[歪第几行, 叶子第几格, 眼皮第几格, 眼睛第几格]
+func _sleep_face(face: Array) -> Array:
+	if _doze < DOZE_GO:
+		face[0] = 3
+		face[1] = 0
+	face[2] = int(nest.kit["睡"]["眼皮"]) if _doze < 1.0 else [4, 3, 4, 3][mini(int((_doze - 1.0) / 0.12), 3)] if _doze < 1.5 else 1
+	if _doze >= 1.5 and _doze < DOZE_UP: face[3] = 5 + clampi(roundi(2.0 + 2.0 * sin(_clock * 1.6)), 0, 4)      # 睁着眼左右看，等拍子
+	return face
+
 ## 她在客栈里睡着、画面全黑的时候 law.gd 叫一次：半截的都收掉。离她近的那只，放到刚从门口往西走开的地方，她醒来不会一睁眼就是它。
 ## 和滑子一个钟的，滑子跟着一起拨，空当不变
 func overnight() -> void:
+	if _sleepy():
+		nap()
+		return
 	if not state in [FLY, BACK]: return
 	seen = 0.0
 	press = 0.0
@@ -488,6 +613,7 @@ func _look_over(dt: float) -> void:
 
 ## 尾巴给扯了一下（tether.gd）：身子一抖，眼睛回头看 to 那儿 sec 秒。只是看，灯和路线都不变
 func look_back(to: Vector2, sec: float) -> void:
+	if state == SLEEP: return
 	_glance_at = to
 	_glance = sec
 	_shake(spec["机身"]["刹抖"])
@@ -687,6 +813,7 @@ func _physics_process(dt: float) -> void:
 	_look_over(dt)
 	if state in [FLY, BACK]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
 	if state == FLY: _watch(dt)
+	elif state == SLEEP: _sleep(dt)
 	elif state == BACK:
 		_home(dt)
 		_watch(dt)
@@ -736,7 +863,7 @@ func _shake(how: Array) -> void:
 
 func _process(dt: float) -> void:
 	var p: Vector2 = main.player.feet()
-	var want := 0.0 if _lost_her() else weight(at.x - p.x) * _level()
+	var want := 0.0 if _lost_her() or state == SLEEP else weight(at.x - p.x) * _level()
 	press = move_toward(press, want, dt * (3.0 if absf(want - press) < 0.1 else 1.4))                  # 她被放回路口、换了地方的时候也是慢慢变
 	var q: Dictionary = spec["先后"]
 	quiet = lerpf(smoothstep(0.0, float(q["布"]), press), smoothstep(float(q["布回"][0]), float(q["布回"][1]), press), ebb)
@@ -1019,6 +1146,7 @@ func _look_out() -> void:
 	var pin: bool = state == HOVER or stare and past > -22.0 and past < 30.0 or red == 2      # 正盯着：瞳仁缩一下
 	var cell: int = (red * 2 + int(pin)) * 15 + low * 5 + clampi(roundi((see + 0.9) / 0.45), 0, 4)
 	var face: Array = [row, leaf, lid, cell]
+	if state == SLEEP: face = _sleep_face(face)
 	if face != _face:
 		_face = face
 		_hull.queue_redraw()
@@ -1034,6 +1162,13 @@ func _look_out() -> void:
 		if n.visible: n.queue_redraw()
 	var bright: float = 0.35 + 0.65 * _power
 	_eye.modulate = Color(bright, bright, bright)
+	_wire.visible = state != SLEEP or _doze >= DOZE_UP           # 趴着的时候断线压在身子底下
+	if state != SLEEP: return
+	var up_: float = smoothstep(0.0, 1.2, _doze)                 # 太阳爬上来，机身慢慢亮
+	var dim: float = lerpf(float(nest.kit["睡"]["机身乘"]), 1.0, up_)
+	_hull.modulate = Color(tint.x * dim, tint.y * dim, tint.z * dim)
+	var q: Array = nest.kit["睡"]["眼乘"]
+	_eye.modulate = Color.WHITE if _doze >= 1.5 else Color(q[0], q[1], q[2])
 
 ## 四张图里取一格，灯心对着自己的原点。x、w：只取格子里从哪儿起多宽的一条
 func _cel(on: Node2D, pic: String, col: int, row: int, off := Vector2.ZERO, x := 0.0, w := 0.0) -> void:

@@ -58,7 +58,7 @@ func near() -> bool:
 	return f.x >= REACH.x and f.x <= REACH.y and absf(f.y - FLOOR) < 8.0
 
 func hints() -> PackedStringArray:
-	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_pick")]) if near() else PackedStringArray()
+	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_ration")]) if near() else PackedStringArray()
 
 func _physics_process(dt: float) -> void:
 	if _tex == null: return

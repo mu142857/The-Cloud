@@ -49,6 +49,8 @@ var _front: Node2D
 var _pic: Texture2D
 var _kit: Dictionary = {}
 var _knot: Texture2D
+var _jolt: float = 9.0                 # 轮子压过石板缝几秒了
+var _knock: int = 0                    # 上一回响的是第几声
 var _wheel: Texture2D                  # 轮子，没有就用大缸.png 里画死的
 var _clerk: Node2D
 var _say_t: float = 0.0                # 刚说过话，等一会儿再能问
@@ -122,7 +124,7 @@ func untied() -> void:
 # ================================================================ 小职员
 func _near_clerk() -> bool:
 	if _say_t > 0.0 or main.busy or not main.flag(str(spec.open)) or main.flag(str(spec.done)): return false
-	if main.day.on and int(main.memory.get("slept", 0)) == 0: return false      # 睡过一觉，第二天他才开口。天的总开关关着就不管
+	if not dry and int(main.memory.get("slept", 0)) == 0: return false      # 睡过一觉，第二天他才开口
 	if not is_instance_valid(_clerk) or _clerk.is_queued_for_deletion():
 		_clerk = null
 		for n: Variant in main.residents: if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == CLERK: _clerk = n
@@ -160,6 +162,8 @@ func _physics_process(dt: float) -> void:
 		return
 	_st += dt
 	_ct += dt
+	_jolt += dt
+	var was: float = x
 	match state:
 		REST:
 			if _st >= float(spec.rest) and (not on() or absf(her.x - x) < 420.0):      # 她在附近才出发，不会白等一趟
@@ -171,8 +175,25 @@ func _physics_process(dt: float) -> void:
 		EAST:
 			x = minf(x + float(spec.speed) * dt, float(spec.home))
 			if x >= float(spec.home): _go(REST)
+	_seam(was)
 	_shoo(dt)
 	_play(dt)
+
+## 哪只轮子刚压过一条石板缝：颠一下，带一声很轻的木头响，三声轮着来
+func _seam(was: float) -> void:
+	if is_equal_approx(was, x): return
+	for s: Variant in spec.seams:
+		for w: float in [-float(spec.wheels), float(spec.wheels)]:
+			if (was + w < float(s)) == (x + w < float(s)): continue
+			_jolt = 0.0
+			_knock = (_knock + randi_range(1, 2)) % 3
+			if _seen(x): law.sfx("cart_seam%d" % _knock)
+			return
+
+## 颠起来几格，负的往上。缸和车先蹦一下；布檐晚一点，先坠再弹
+func _hop(cloth: bool) -> float:
+	if cloth: return 0.0 if _jolt < 0.06 or _jolt >= 0.25 else 1.0 if _jolt < 0.15 else -1.0
+	return -1.0 if _jolt < 0.08 else 0.0
 
 func _go(s: int) -> void:
 	state = s
@@ -266,6 +287,7 @@ func _play(dt: float) -> void:
 	var way: int = 1 if state == EAST else -1
 	var at: float = x - way * float(spec.push)
 	_man.position = Vector2(at, ground(at)).round()
+	if state in [WEST, EAST] and (_ct < 0.12 or _ct > 0.34 and _ct < 0.46): _man.position += Vector2(way * 2, 1)      # 推着走的时候咳：手松不开，身子跟着两声各震一下
 	var a: String = "push" if state in [WEST, EAST] else "shoo" if _tilt >= 0.0 else "cough" if _ct < 1.4 else "idle"
 	if not _man.book.anims.has(a): a = "walk" if a == "push" else "idle"
 	_man.play(a, way, dt)
@@ -303,7 +325,9 @@ func _cel(on_: Node2D, row: int) -> void:
 	var size: Vector2 = area.v(_kit["格"])
 	var col: int = roundi(lean * (int(_kit["歪几列"]) - 1))
 	if col == 0 and _flat() > 0: col = _flat()
-	on_.draw_texture_rect_region(_pic, Rect2(_foot() - area.v(_kit["脚"]), size), Rect2(Vector2(col * size.x, row * size.y), size))
+	var hop: float = _hop(row == 1)
+	if row == 0 and (_wheel == null or _flat() > 0): hop = 0.0      # 轮子画死在这张上的时候车不蹦，轮子要贴着地，只有布檐动
+	on_.draw_texture_rect_region(_pic, Rect2(_foot() - area.v(_kit["脚"]) + Vector2(0, hop), size), Rect2(Vector2(col * size.x, row * size.y), size))
 
 ## 车是照坡画的（每 6 格高 1 格），到了平地换平的。大缸.json 的「平」= [半平那列, 全平那列]；0 = 在坡上，或者没有平的图
 func _flat() -> int:

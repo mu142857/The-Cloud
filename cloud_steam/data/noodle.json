@@ -1,0 +1,31 @@
+{
+ "_说明": "一碗热面（scripts/noodle.gd）。从面铺端到鼓楼。hot、warm 端了几秒以内算热、算温，和 云/docs/砂岩星球/做法_一碗热面.md 一样。words 是中、英、法。",
+ "hot": 90,
+ "warm": 140,
+ "spill": 5,
+ "spill_every": 2,
+ "_价": "先拿钱付（economy.json 里 zhengyi 的 asks），没钱按次序拿一样东西换",
+ "shop": "zhengyi",
+ "swap": ["greens", "salt"],
+ "_挥手": "站在鼓楼底下街上：离鼓楼正中多远以内，脚在他底下多少像素",
+ "wave": {"near": 80, "under": [300, 420]},
+ "_晌午": "磕两下槌子 → 老瘪抱货进棚 → 等她进了棚 settle 秒才敲。挥手叫的最多等 patience 秒；拿干粮换的那一下一直等",
+ "settle": 1.5,
+ "patience": 25,
+ "run": 90,
+ "words": {
+  "buy": ["E 要一碗面，给", "E a bowl of noodles for", "E un bol de nouilles contre"],
+  "poor": ["两串陶片。一把菜也行。", "Two strings of shards. Or some greens.", "Deux colliers de tessons. Ou des légumes."],
+  "heat": ["E 热一热", "E warm it up", "E la réchauffer"],
+  "eat": ["按住 E 自己吃了", "Hold E to eat it yourself", "Maintenir E pour la manger"],
+  "give": ["E 把面给他", "E give him the noodles", "E lui donner le bol"],
+  "ration": ["E 给他干粮", "E give him the ration", "E lui donner la ration"],
+  "wave": ["E 朝他挥一挥", "E wave to him", "E lui faire signe"],
+  "met": ["要是有碗面，热的。", "If only there were noodles. Hot ones.", "Si seulement j'avais des nouilles. Chaudes."],
+  "cold": ["凉了。底下能热。", "Cold. They can warm it, down there.", "Froid. En bas, on peut réchauffer."],
+  "warm": ["嗯。要是还烫嘴，就更好了。", "Mm. Better still if it burned my tongue.", "Mm. Encore meilleur si ça brûlait la langue."],
+  "warm_again": ["上回那碗，还烫嘴。", "That other bowl burned my tongue.", "L'autre bol, lui, brûlait la langue."],
+  "call": ["要听鼓，在底下招招手。", "Want the drum? Wave from down there.", "Pour le tambour, fais signe d'en bas."],
+  "full": ["包满了", "Bag is full", "Le sac est plein"]
+ }
+}

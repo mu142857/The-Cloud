@@ -9,6 +9,8 @@ const HITS := [0.3, 0.8, 1.4]            # 敲鼓的 drum 那套动作，槌子�
 const DRUM := 2.5                        # 那套动作一共多久
 const ROUND := 8.5                       # 加上歇的六秒
 const WHO := "sand_drummer"
+const GAP := 2.2                         # 叫他敲的，一下和一下隔多久。他慢，她够得着一下松一道绳
+const PARK := 5.0                        # 站着没敲的时候拍子停在这儿，离哪一下都远
 const NEAR := 160.0                      # 这么近就是最响
 const FAR := 3300.0                      # 这么远刚好听不见。整条集市都在里头
 const LOUD := -2.0
@@ -20,6 +22,8 @@ var area: Node2D
 var main: Node
 var beat := DRUM
 var at := Vector2.INF                    # 鼓在哪，这一段不敲就是 INF
+var stand := Vector2.INF                 # 晌午被叫起来，站到鼓边上了（noodle.gd）。没人叫是 INF
+var _call := {}                          # 叫他敲的：{n 几下, t 离头一下几秒，负的 = 还没到}
 var _voices: Array[AudioStreamPlayer] = []
 var _level := 0.0                        # 听得见几成，慢慢走，换地方也不跳
 var _damp := 0.0                         # 闷了几成
@@ -53,6 +57,19 @@ func _exit_tree() -> void:
 		tw.tween_callback(a.queue_free)
 	_voices.clear()
 
+## 叫他敲 n 下。照三下里头一下那个拍子走，铃铛踩的还是 beat
+func call_out(n: int) -> void:
+	_call = {"n": n, "t": -1.2}
+
+func calling() -> bool:
+	return not _call.is_empty()
+
+## 离下一下还有几秒。没在叫就是 INF
+func due() -> float:
+	if _call.is_empty(): return INF
+	var left := ceilf(maxf(float(_call.t), 0.0) / GAP) * GAP - float(_call.t)
+	return left if float(_call.t) <= GAP * (int(_call.n) - 1) else INF
+
 func _drummer() -> Node2D:
 	for n in main.residents:             # 不写类型：里头可能有刚收走的
 		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == WHO and str(n.spec.get("act", "")) == "drum": return n
@@ -66,9 +83,18 @@ func _where() -> void:
 
 func _physics_process(dt: float) -> void:
 	_where()
+	if at == Vector2.INF: at = stand
 	var was := beat
 	var d := _drummer()
-	if d != null: beat = fposmod(float(d._st) + (0.0 if d.step == d.ACT else DRUM), ROUND)
+	var last := false                    # 叫他敲三下，末一下重
+	if not _call.is_empty():
+		_call.t += dt
+		var i := clampi(ceili((float(_call.t) - 0.4) / GAP), 0, int(_call.n) - 1)
+		beat = fposmod(HITS[0] + float(_call.t) - i * GAP, ROUND)
+		last = i > 0 and i == int(_call.n) - 1
+		if float(_call.t) > (int(_call.n) - 1) * GAP + 0.4: _call = {}
+	elif stand != Vector2.INF and d == null: beat = PARK
+	elif d != null: beat = fposmod(float(d._st) + (0.0 if d.step == d.ACT else DRUM), ROUND)
 	else: beat = fposmod(beat + dt, ROUND)
 	_mix(dt)
 	var gone := fposmod(beat - was, ROUND)
@@ -76,7 +102,7 @@ func _physics_process(dt: float) -> void:
 	for i in HITS.size():
 		var to := fposmod(float(HITS[i]) - _early - was, ROUND)
 		if to > 0.0 and to <= gone and _level > 0.0:
-			for k: int in ([2, 3] if i == HITS.size() - 1 else [0, 1]): _voices[k].play()
+			for k: int in ([2, 3] if last or i == HITS.size() - 1 else [0, 1]): _voices[k].play()
 
 ## 离多远、隔着什么，算出两份各多响
 func _mix(dt: float) -> void:

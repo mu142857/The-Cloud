@@ -16,6 +16,8 @@ const ECONOMY := preload("res://scripts/economy.gd")
 const TALK := preload("res://scripts/stall_talk.gd")
 const STEAL := preload("res://scripts/steal_game.gd")
 const TETHER := preload("res://scripts/tether.gd")
+const JAR_SHOW := preload("res://scripts/jar_show.gd")
+const NEST := preload("res://scripts/nest.gd")
 const PICKINGS := preload("res://scripts/pickings.gd")
 const EARS := preload("res://scripts/ears.gd")
 const DRONE := preload("res://scripts/drone.gd")
@@ -65,6 +67,8 @@ var _breath := {}                # 大喝水的一口气几秒，抄自 data/ear
 var tether: Node2D               # 赶集路的飞碟怎么清（tether.gd）；图没到就没有，路是通的
 var _opened: int = -1             # 上一帧打通了几处：多了一处，该来的飞碟来、该走的走
 var cart: Node2D                 # 滚叔的大缸和小职员的章（jar_cart.gd）；图没到就没有
+var nests: Dictionary = {}       # 哪只飞碟 → 它的窝（nest.gd）；窝一整天都在，飞碟不在也在
+var risen: Array[String] = []    # 今天早上已经醒过的飞碟。每个早上只醒一次
 var pickings: Node2D             # 三处偷（pickings.gd），没有就照平常算
 var cue := "plain"               # 那一下他看不看得见：blind / plain / stare。包拉开的头一秒演出来
 var edge := 0.75                 # 选「偷」那一下他走神几成
@@ -239,6 +243,21 @@ func _slide(a: Node2D, which: String) -> Node2D:
 	s.free()
 	return null
 
+## 会睡的几只，窝先搭好。清掉的没有窝
+func _nest(a: Node2D) -> void:
+	nests = {}
+	for q: Dictionary in (JSON.parse_string(FileAccess.get_file_as_string(DRONE.LIST)) as Dictionary).list:
+		if not NEST.has(str(q.id)) or main.flag(str(q.get("gone", ""))): continue
+		var n: Node2D = NEST.new()
+		a.add_child(n)
+		n.build(main, str(q.id), str(q.get("gone", "")))
+		nests[str(q.id)] = n
+
+## 刚建好的飞碟：给它窝，该睡的趴下
+func _tuck(d: Node2D) -> void:
+	d.nest = nests.get(str(d.rule.id))
+	if d._sleepy(): d.nap()
+
 ## 这一段该有哪几只
 func _saucers() -> Array:
 	return (JSON.parse_string(FileAccess.get_file_as_string(DRONE.LIST)) as Dictionary).list.filter(func(q): return (_now(q) or not _errand(q).is_empty()) and (not q.has("if") or main.flag(str(q["if"]))) and not main.flag(str(q.get("gone", ""))))
@@ -281,6 +300,7 @@ func _shift_change(a: Node2D) -> bool:
 		var d: Node2D = DRONE.new()
 		a.add_child(d)
 		d.build(self, q)
+		_tuck(d)
 		drones.append(d)
 	return left
 
@@ -307,9 +327,11 @@ func _fly() -> void:
 	if a != null and drones.any(func(d): return is_instance_valid(d) and d.get_parent() == a):
 		_shift_change(a)
 		if main.busy and main.fade.modulate.a >= 0.95:           # 她睡着了（day.gd），全黑着
+			risen.clear()
 			for d in drones: if is_instance_valid(d): d.overnight()
 		return
 	drones.clear()
+	_opened = -1                                # 全建完再对一遍该来谁：守桌子的那只要等大缸建好才知道来不来
 	slider = null
 	slider_wire = null
 	slider_top = null
@@ -334,16 +356,21 @@ func _fly() -> void:
 		slider.leaves.build(self, slider)
 	slider_wire = _slide(a, "wire")
 	slider_top = _slide(a, "top")
+	_nest(a)
 	for q: Dictionary in _saucers():
 		var d: Node2D = DRONE.new()
 		a.add_child(d)
 		d.build(self, q)
+		_tuck(d)
 		drones.append(d)
 	tether = TETHER.new()
 	a.add_child(tether)
 	if not tether.build(self):
 		tether.free()
 		tether = null
+	var jar: Node2D = JAR_SHOW.new()            # 牛西边的罐子，演一回自己走掉
+	a.add_child(jar)
+	if not jar.build(self): jar.free()
 	scale = SCALE.new()
 	a.add_child(scale)
 	scale.build(self)
@@ -831,6 +858,8 @@ func _desk(dt: float) -> void:
 	var was: float = _grab.t
 	_grab.t += dt
 	if was < 0.0 and _grab.t >= 0.0:
+		var by: Node2D = _over_desk(t)
+		if by != null: by.rouse()                  # 手碰到桌上的东西，它也醒
 		var at: Vector2 = t.slots[0] + Vector2(0, -4.0)
 		p.facing = 1 if at.x >= p.position.x else -1
 		if p.look.has_method("reach"): p.look.reach(at)

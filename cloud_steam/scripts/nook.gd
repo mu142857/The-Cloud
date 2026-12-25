@@ -1,15 +1,16 @@
 extends Node2D
-## 没人叫你去的地方：凉沟里三处。数全在 data/nooks.json，设定在 ../云/docs/砂岩星球/玩法_一片一片.md 第七节。
+## 没人叫你去的地方：凉沟里三处在这儿，镇上和集市的三处在 nook_town.gd，这儿带着它。数全在 data/nooks.json，设定在 ../云/docs/砂岩星球/玩法_一片一片.md 第七节。
 ##   石缝鸽子窝：外头鸽子叼着东西往缝里飞。里头当中一颗蓝石头，拿走了没放一样亮的进去，出来以后三只鸽子跟着她叫，出了凉沟才回头，再进来又跟上。
 ##   东崖风筝：台子尖上拴着一根线，拽三下，风筝从葡萄叶子里冲出来，从此一直飞着；葡萄桥、葱家、沟口抬头看得见小的那张。
 ##   大树后头：晌午两姐妹挤一张吊床分葡萄，看见她马上背过身吵。
 ## 做过的事记在 main.memory.opened（跟打通的路一起存）：nook_stone 石头拿走了，nook_swap:<物品> 换进去的是哪样，nook_kite，nook_sisters。
 ##
 ## 里头那间怎么来的：整张地图底下很远的空地方摆一张 480×270 的图、一条地、两道墙，再给 area 添一间房（镜头就锁在那张图上）和一来一回两个路口。
-## 进出因此全走 main.travel 和 mouth.gd，躲、跳、存盘都和别处一样。area.book 是这次现拼的，添进去的不会写回文件；自测用的路线图也看不见它们。
+## 进出因此全走 main.travel 和 mouth.gd，梯子也是现成那套，躲、跳、存盘都和别处一样。area.book 是这次现拼的，添进去的不会写回文件；自测用的路线图也看不见它们。
 ## main.gd 的 load_area() 里建。没有凉沟的地图、图没导入的时候自己走掉。
 
 const DATA := "res://data/nooks.json"
+const TOWN := preload("res://scripts/nook_town.gd")      # 桥墩里头、烟囱里头、车棚顶的鹅
 const KIT := "res://art/newlook/nooks/"
 const NEED := ["石缝里头", "石缝里头_傍晚", "石缝_亮斑_蓝", "石缝_亮斑_暖", "石缝_蓝石头", "石缝_亮东西", "叼东西的鸽子", "鸽子", "风筝_飞", "风筝_飞_远", "风筝_起来", "风筝_叶子", "风筝_桩",
 	"树后头", "树后头_傍晚", "树后头_两姐妹", "树后头_空吊床", "树外_第三根绳子", "树外_葡萄皮"]
@@ -26,6 +27,8 @@ var law: Node
 var spec: Dictionary
 var home := Vector2.ZERO
 var _pics := {}
+var _town: Node2D
+var _doors: Array[Dictionary] = []       # 外头那一头在屋里的路口：人在那栋屋里才有 {gate, pos, house, room}
 var _rooms := {}                         # 名字 → {at 左上角（世界）, eve 傍晚那张, cast 画人和鸽子的}
 var _t := 0.0
 var _full := 0.0                         # 「包里装不下了」还显示几秒
@@ -84,9 +87,12 @@ func _ready() -> void:
 	_layer(_far, int(z.cliff) - 1, _draw_far)
 	_noon = main.part == "noon"
 	var i := 0
+	_town = TOWN.new()
+	_town.setup(self)
 	for n: String in spec.rooms:
-		_build_room(n, spec.rooms[n], i)
+		if n in ["石缝", "树后"] or _town.has(n): _build_room(n, spec.rooms[n], i)
 		i += 1
+	add_child(_town)
 	_dress_nest()
 
 func _layer(n: Node2D, z: int, draw: Callable) -> void:
@@ -99,41 +105,40 @@ func _exit_tree() -> void:
 	if _tug >= 0.0 or _walk: _free_her()
 
 # ================================================================ 里头那间
+## 图齐了才搭：缺一张，这一间就当没有
 func _build_room(n: String, q: Dictionary, i: int) -> void:
+	var size := v(q.size)
 	var o := (Vector2(home.x + 7000.0, area.size_px.y + 3000.0 + i * 1200.0)).round()
-	var frame := Rect2(o, main.VIEW)
-	var out: Vector2 = home + v(q.door)
-	var outside: Dictionary = area.room_at(out)
+	var frame := Rect2(o, size)
+	var outside: Dictionary = area.room_at(home + v(q.gates[0].at))
 	var room: Dictionary = outside.duplicate()
 	room.merge({"name": "没人叫你去：" + n, "rect": frame, "frame": frame, "home": home, "back": 0.0}, true)      # 环境声照外头的，进出不断
 	room.erase("drop")
 	area.book.rooms.append(room)
-	# 地和两头的墙
-	var a := o + Vector2(float(q.floor[0]), float(q.floor[2]))
-	var b := o + Vector2(float(q.floor[1]), float(q.floor[2]))
-	var body: StaticBody2D = area._static(area.L_FLOOR, "没人叫你去_" + n)
+	# 几层地、两头的墙、梯子
 	var walls: StaticBody2D = area._static(area.L_WALL, "没人叫你去_墙_" + n)
-	var idx: int = area.floor_paths.size()
-	body.set_meta("path", idx)
-	var made: Array[CollisionShape2D] = [area._segment(body, a, b, true)]
-	var none: Array[CollisionShape2D] = []
-	var pts: Array[Vector2] = [a, b]
-	for x: float in [a.x - 6.0, b.x + 6.0]: area._segment(walls, Vector2(x, a.y - 120.0), Vector2(x, a.y + 4.0), false)
-	area.floor_paths.append({"a": "nook/%s左" % n, "b": "nook/%s右" % n, "kind": "walk", "points": pts, "requires": "", "shapes": made, "gate_walls": none, "branch_off": false,
-		"house": "", "closed_in": "", "uid": "", "block": -1, "wall": walls})
-	for c: int in range(int(a.x) >> 6, (int(b.x) >> 6) + 1):          # 地面高度表（area.gd 的 _build_columns）：算过的那几段补上，没算的等它自己算
-		if area._ready_cols.has(c):
-			for x: int in range(maxi(int(a.x), c << 6), mini(int(b.x), (c << 6) + 63) + 1): area._columns[x].append(Vector2(a.y, idx))
-		area._segs.get_or_add(c, []).append([a, b, idx])
-	# 一来一回两个路口
-	var inside := o + Vector2(float(q.exit), float(q.floor[2]))
-	var names := ["nook/%s_外" % n, "nook/%s_里" % n]
-	area.gates.append({"pos": out, "to": inside, "dir": -1, "at": names[0], "goal": names[1], "requires": ""})
-	area.gates.append({"pos": inside, "to": out, "dir": 1, "at": names[1], "goal": names[0], "requires": ""})
-	if area.town.door:
-		var mouths: Dictionary = area.town.door.book.get_or_add("mouths", {})
-		mouths[names[0]] = {"arch": q.door_arch, "land": q.door_land}
-		mouths[names[1]] = {"arch": q.exit_arch, "land": q.exit_land}
+	for k: int in q.floors.size(): _build_floor("%s%d" % [n, k], o, q.floors[k], walls)
+	for l: Array in q.get("ladders", []):
+		var top := o + Vector2(float(l[0]), float(l[1]))
+		var foot := o + Vector2(float(l[0]), float(l[2]))
+		var pts: Array[Vector2] = [top, foot]
+		var one := {"points": pts, "top": top, "bottom": foot, "kind": "ladder", "requires": "", "a": "nook/%s梯上" % n, "b": "nook/%s梯下" % n, "house": "", "grounded": true, "top_floor": true, "bottom_floor": true}
+		area.ladders.append(one)
+		area._file(area._ladders_at, one, top.x - 48.0, top.x + 48.0)
+	# 一来一回的路口
+	for k: int in q.gates.size():
+		var g: Dictionary = q.gates[k]
+		var out: Vector2 = home + v(g.at)
+		var inside := o + v(g["in"])
+		var names := ["nook/%s%d_外" % [n, k], "nook/%s%d_里" % [n, k]]
+		var enter := {"pos": out, "to": inside, "dir": int(g.dir), "at": names[0], "goal": names[1], "requires": ""}
+		area.gates.append(enter)
+		area.gates.append({"pos": inside, "to": out, "dir": -int(g.dir), "at": names[1], "goal": names[0], "requires": ""})
+		if g.has("house"): _doors.append({"gate": enter, "pos": out, "house": str(g.house), "room": n})
+		if area.town.door:
+			var mouths: Dictionary = area.town.door.book.get_or_add("mouths", {})
+			mouths[names[0]] = {"arch": g.arch, "land": g.land}
+			mouths[names[1]] = {"arch": g.in_arch, "land": g.in_land}
 	# 图
 	var root := Node2D.new()
 	root.name = n
@@ -147,9 +152,28 @@ func _build_room(n: String, q: Dictionary, i: int) -> void:
 		_warm = _pic(root, "石缝_亮斑_暖")
 	var cast := Node2D.new()
 	cast.material = CanvasItemMaterial.new()
-	cast.draw.connect(_draw_nest.bind(cast) if n == "石缝" else _draw_tree.bind(cast))
+	if n == "石缝": cast.draw.connect(_draw_nest.bind(cast))
+	elif n == "树后": cast.draw.connect(_draw_tree.bind(cast))
+	else: cast.draw.connect(_town.draw_room.bind(n, cast))
 	root.add_child(cast)
-	_rooms[n] = {"at": o, "eve": eve, "cast": cast, "root": root}
+	_rooms[n] = {"at": o, "box": frame, "eve": eve, "cast": cast, "root": root}
+
+func _build_floor(n: String, o: Vector2, f: Array, walls: StaticBody2D) -> void:
+	var a := o + Vector2(float(f[0]), float(f[2]))
+	var b := o + Vector2(float(f[1]), float(f[2]))
+	var body: StaticBody2D = area._static(area.L_FLOOR, "没人叫你去_" + n)
+	var idx: int = area.floor_paths.size()
+	body.set_meta("path", idx)
+	var made: Array[CollisionShape2D] = [area._segment(body, a, b, true)]
+	var none: Array[CollisionShape2D] = []
+	var pts: Array[Vector2] = [a, b]
+	for x: float in [a.x - 6.0, b.x + 6.0]: area._segment(walls, Vector2(x, a.y - 180.0), Vector2(x, a.y + 4.0), false)      # 比一层高：跳起来也出不去
+	area.floor_paths.append({"a": "nook/%s左" % n, "b": "nook/%s右" % n, "kind": "walk", "points": pts, "requires": "", "shapes": made, "gate_walls": none, "branch_off": false,
+		"house": "", "closed_in": "", "uid": "", "block": -1, "wall": walls})
+	for c: int in range(int(a.x) >> 6, (int(b.x) >> 6) + 1):          # 地面高度表（area.gd 的 _build_columns）：算过的那几段补上，没算的等它自己算
+		if area._ready_cols.has(c):
+			for x: int in range(maxi(int(a.x), c << 6), mini(int(b.x), (c << 6) + 63) + 1): area._columns[x].append(Vector2(a.y, idx))
+		area._segs.get_or_add(c, []).append([a, b, idx])
 
 ## 屋里的光画在图里了：自己带一份材质，air.gd 见了就不再给它乘一遍
 func _pic(on: Node2D, n: String) -> Sprite2D:
@@ -161,11 +185,16 @@ func _pic(on: Node2D, n: String) -> Sprite2D:
 	return s
 
 func _in(n: String) -> bool:
-	return Rect2(_rooms[n].at, main.VIEW).has_point(main.player.position)
+	return _rooms.has(n) and _rooms[n].box.has_point(main.player.position)
+
+## 她在哪间里头，"" = 在外头
+func where() -> String:
+	for n: String in _rooms: if _in(n): return n
+	return ""
 
 ## 她在里头变成东西要照着地面的图来：stream.gd 的 solid() 只认它自己管的图，进来时把这张底图借给它（一张看不见的），出去就收走
 func _lend() -> void:
-	var n := "石缝" if _in("石缝") else "树后" if _in("树后") else ""
+	var n := where()
 	if n == _lent: return
 	var wides: Array = area.stream.wides
 	if not _loan.is_empty():
@@ -186,13 +215,13 @@ func _lend() -> void:
 	var at: Vector2 = _rooms[n].at
 	s.global_position = at
 	var path: String = KIT + str(spec.rooms[n].pic) + ".png"
-	_loan = {"spec": {"layer": "没人叫你去", "pic": path, "at": [at.x, at.y], "size": [480, 270], "over": ["main", 0]}, "node": s, "path": path, "at": at, "ref": at, "ratio": Vector2.ONE, "size": main.VIEW,
+	_loan = {"spec": {"layer": "没人叫你去", "pic": path, "at": [at.x, at.y], "size": spec.rooms[n].size, "over": ["main", 0]}, "node": s, "path": path, "at": at, "ref": at, "ratio": Vector2.ONE, "size": _rooms[n].box.size,
 		"state": area.stream.ON, "z": s.z_index, "a": 1.0, "cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true, "open": 1.0}
 	area.stream._refs[path] = [1, 0]
 	wides.append(_loan)
 
 func _away() -> bool:
-	return _in("石缝") or _in("树后")
+	return where() != ""
 
 func _free() -> bool:
 	var p: CharacterBody2D = main.player
@@ -210,7 +239,7 @@ func _process(_dt: float) -> void:
 	var dusk: float = main.air.dusk() if main.air and main.air.on else float(main.part == "evening")
 	for n: String in _rooms:
 		var r: Dictionary = _rooms[n]
-		r.root.visible = Rect2(r.at, main.VIEW).intersects(Rect2(area.origin, main.VIEW))
+		r.root.visible = r.box.intersects(Rect2(area.origin, main.VIEW))
 		if not r.root.visible: continue
 		r.eve.modulate.a = dusk
 		r.eve.visible = dusk > 0.0
@@ -225,7 +254,7 @@ func hints() -> PackedStringArray:
 		if id != "": return PackedStringArray([_word("put") + " " + law.eco.item_name(id, ["zh", "en", "fr"][main.lang])])
 		if law.eco.count("blue_stone", false) > 0: return PackedStringArray([_word("back")])
 	if _by_kite(): return PackedStringArray([_word("tug")])
-	return PackedStringArray()
+	return _town.hints()
 
 func _physics_process(dt: float) -> void:
 	_t += dt

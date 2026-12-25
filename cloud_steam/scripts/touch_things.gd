@@ -313,8 +313,15 @@ class Jar extends Piece:
 		w = pic.tight
 		if d.has("prop"):
 			if d.has("add"): _add()
-			_idx = host.area.town._index[str(host.spec.block) + "/" + str(d.prop)]
+			_idx = host.area.town._index.get(str(host.spec.block) + "/" + str(d.prop), -1)
 			_home = Vector2(-pic.stand[0], -pic.stand[1])
+			if _idx < 0:                     # 那块的单子里已经没有它了（有人拿掉、改了名）
+				gone = true
+				return
+			if d.get("follow", false):       # 街上本来就有的（tools/touch_street.py）：不写坐标，它现在摆在哪就是哪，别人挪了不用重出
+				var o: Vector2 = host.area.v(host.area.town.props[_idx].spec.at) - host._at - _home
+				x = o.x
+				y = o.y
 	## walk.json 里没有的罐子：在这里登记成 town 的小物件，照样能变、能偷、走近了才加载
 	func _add() -> void:
 		var o: Vector2 = Vector2(x, y) - Vector2(pic.stand[0], pic.stand[1]) + host._at
@@ -432,7 +439,7 @@ class Jar extends Piece:
 			throw(push * 0.4, -20.0)
 			_hold(true)
 		host.sfx(rule.sound, x, lerpf(-8.0, 0.0, clampf(k, 0.0, 1.0)))
-		if k > 0.6: host.noise(x, y, float(rule.far) * 0.55)
+		if k > 0.6 and float(rule.far) > 0.0: host.noise(x, y, float(rule.far) * 0.55)      # far 0 = 街上的小物件：出声，谁都不惊动
 	func _topple(push: float) -> void:
 		if host.awake.size() >= host.MOVING: return
 		host.awake[self] = true

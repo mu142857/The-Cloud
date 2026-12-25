@@ -29,6 +29,6 @@
  "greens_seller": {"robbed": ["又是你！", "You again!", "Encore toi !"], 
   "hello": ["新鲜的。早上更新鲜。", "Fresh. Fresher this morning.", "C'est frais. Ce matin, encore plus."],
   "sold": ["快吃，它在晒太阳。", "Eat it soon. The sun is.", "Mange vite, avant le soleil."],
-  "poor": ["不够。傍晚来，便宜。", "Not enough. Come at dusk, it's cheaper.", "Pas assez. Ce soir, c'est moins cher."]
+  "poor": ["不够。差一点也不行。", "Not enough. Close doesn't count.", "Pas assez. Presque, ça ne compte pas."]
  }
 }

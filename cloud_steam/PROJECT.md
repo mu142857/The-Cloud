@@ -240,6 +240,53 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-touch）· 满姨托泥时不画苍蝇
+- `pot_wheel.gd`：扶泥的时候满姨换一张去掉苍蝇的图，松手换回来。编译过，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-build）· 装图第八趟：织毯架、暗渠的土和三处、菜窖、洞口那层水、没人用的图
+
+- 新接上的：木廊底下的织毯架和织毯的人（`sand_ji.json`，由 `jishi_build.py` 出；原来那袋「木廊的麻袋」藏了）；暗渠头顶脚下的土八块；菜圃、圆印、陶槽和水；渔网、吊灯；取土坑前的矮石头（「沉石」）；菜窖亮着的墙洞、伸出来的手、换来的东西，五样小东西在 `art/items/`；早上的火和烟在 `art/newlook/morning/`；集市两头岸脚、竖井的土。
+- 跨块的大图可以写 `"unless": "<旗子>"`：旗子亮了就不画（`stream.gd`、`town_map.py`）。土坑洞口那层水用它，岔渠底的闸板抬开（`wet_wall`）就没了。
+- 摊主可以写 `"look": 7` 指定用哪一号人（`crowd.gd`、`crowd_spots.py`）。
+- 修了 `jishi_build.py`：重出地图会把赶集路的闸口挪到错的地方。它还会把 `data/world.json` 重排一遍，跑完要还原。
+- 新工具：`tools/装图核对.py`（装完抽三十几屏跟原稿并排，错 4 格量一遍，傍晚也有，十秒左右）；`tools/没人用的图.py`（单子出在 `云/docs/砂岩星球/打磨/没人用的图.md`，只列不删）。
+- 还没审过、云/ 里又已经换掉的图，把审过的那版放进 `tools/先不换/`，装图时先认它，说明在那个文件夹的 `说明.txt`。
+- 只做了静态检查。没导入、没编译、没进游戏看过。
+
+### 2026-12-25 · Claude（sand-air）· 窑坡和晾棚的早上，歪烟早上扳直
+
+- 早上加两处：窑坡细管三根冒烟、棚顶渗一缕；瓦匠家墙上的管子冒烟、带栅栏的窗亮，进屋跟着前墙一起淡。图在 `../云/art/sand_town/街影/早上/`，还没装。
+- 平时往右歪的七张烟，早上往回扳直一点、150 毫秒一格，不用新图。数在 `data/day.json`「早上的烟」，`scripts/morning.gd` 管，`tools/town_map.py` 拼图一样。
+- 水窖东头那束光（sand-key 画的）登记了傍晚：`data/air_new.json`「漏」加一处。
+- 查过编译，看过拼图，没进过游戏。
+
+### 2026-12-25 · Claude（sand-police）· 飞碟早上趴在窝里睡（代码，等图）
+- 新的 `scripts/nest.gd`：窝、太阳爬上机身那层亮、草屑。图放 `art/newlook/nest/`，有 `件.json` 里写的那只才建窝；没有图，飞碟照旧巡逻。
+- `drone.gd` 多一个状态 `SLEEP`：西街、东街、粮行街三只早上睡着，灯灭、不看人。机身在镜头里露全了才醒，手碰到桌上的东西也醒；每个早上只醒一次（`law.risen`，不进存档）。东街那只睁着眼等到滑子的拍子对上才起飞。
+- 只做了编译检查。
+
+### 2026-12-25 · Claude（sand-houses）· 没人叫你去的后三处接进来了
+- `scripts/nook_town.gd`：桥墩里头（红门爬到罐子铺的近路）、烟囱里头的豆子、车棚顶的鹅。由 `nook.gd` 带上，`main.gd` 没动。
+- `data/nooks.json` 的 `rooms` 换了写法：`floors` 几层、`ladders`、`gates` 几个出口，`house` 是外头那一头在哪栋屋里。
+- 两件小物件进区域时拿掉：「墩台二的木箱」「车棚顶的筐」。
+- 晌午她进了烟囱，槐树下的豆子就藏起来（`visible`），过了晌午照旧。
+- 新图 14 张、`goose_honk.wav`、`basket_rub.wav` 还没导入；没导之前这三处不出现。
+- 往 `town` 里直接加节点，先写好 `order` 号，加完按号挪位置，不然房子图排不了、每个入口都报错；`--check-only` 查不出来。罐子铺的活板就栽在这儿，已改。
+- 只做了编译检查和拼图，没进游戏看。
+
+### 2026-12-25 · Claude（sand-police）· 看懂能躲：赶集路的罐蟹（代码，等图）
+- 新的 `scripts/jar_show.gd`、`data/jar_show.json`：赶集路口立着一只罐子，飞碟的灯扫过不理，灯走了它长脚走掉。只演一回，存档 `saw_jar`。`sand_crowd_11` 有了 `jar`、`out`、`in` 三个动作才建。
+- `drone.cue()`：把飞碟的一趟拨到某个时刻正好到某处，镜头外头才拨。
+- `tools/cart_sfx.py`：滚叔的咳、鹅叫。
+- 罐蟹走过去有碎脚步（`tools/crab_sfx.py` → `crab_walk.wav`）；它从她身后走到另一边，她站着的话脸转过去一次。
+- 只做了编译检查。
+
+### 2026-12-25 · Claude（octo-anim）· 蹲着拽、被浪卷走、低头时帽子在最前头
+- 蹲着拽：`look_hero.gd` 的 `hauling(at, pull, high)` 传了头顶高度（低于 46）就蹲着拽，蹲稳以后高 36；在矮的地方走路每帧叫 `ducking(high)`。图在 `hero.png` 第 8 行 10～14、第 9 行 10～13。
+- 被浪卷走：`look.washed("roll" / "hop" / "lie" / "up")`，`ride.png` 多了 29 格，原来 359 格没变。
+- 低头进门那套的第 2～5 格重画：帽子压在最前头，背和袖子不再盖住它。改了 `hero.png`，要重新导入。
+- 编译 0 错。没进过游戏，动图是照代码推算的。
+
 ### 2026-12-25 · Claude（sand-air）· 第一天每段最少待 4 分钟
 
 - 没睡过的时候，清得再快，天也是一段一段走，每段最少待 4 分钟（`data/day.json` 的「最少几分钟」），没到先欠着。三台都清了、她走进赶集客栈，4 秒内补到傍晚（「补到傍晚」）；天正变到一半也接着补。
@@ -248,14 +295,14 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ### 2026-12-25 · Claude（sand-police）· 大缸接图、赶鹅早歪半秒、睡过一觉才开始
 - 赶鹅：灯到以前 1.4 秒咳、0.8 秒歪，歪 2.7 秒；停下来时来不及咳就等下一趟。站着不动次次被抓，往前挪次次过（`大缸_走一趟.py`）。
-- 小职员要在客栈睡过一觉才开口；天的总开关关着就不管这条。
+- 小职员要在客栈睡过一觉才开口（`--jarcart` 试手感的时候不管）。
 - 绳扣横过整张桌子，章放桌子右头，解开以后飞进包里。
 - 只做了编译检查。
 
 ### 2026-12-25 · Claude（sand-air）· 进客栈会报错的一行
 
 - `scripts/inn_bed.gd` 读屋里的颜色，把 Vector3 当成数组接，一进客栈就会报错，只查编译看不出来（sand-touch 发现的）。改成 Vector3。别的脚本读 `air.now` 的地方查过，没有同样的。
-- 飞碟早上睡觉改成三只（西街、东街、粮行街），赶集路那只不睡；窝的图在 `云/art/sand_town/街影/飞碟的窝/`，sand-police 来接。
+- 飞碟早上睡觉改成三只（西街、东街、粮行街），赶集路那只不睡；窝三个样子（压扁的、好的、歪着塌了一块的），图在 `云/art/sand_town/街影/飞碟的窝/`，sand-police 来接。
 
 ### 2026-12-25 · Claude（sand-things）· 涨水着色器修好、头一次看浪自己站住；傍晚收摊三样；带布棚的大缸（没进游戏看过）
 - `flood.gdshader`：`E`、`PI`、`TAU` 是 Godot 自带的常数，不能当变量名，已改。`flood.gd`：去掉看不见的墙，她走到 x 1640 自己站住看一回浪，数在 `flood.json` 的 `first`；看过记 `canal_seen`，进存档；被卷着的四段都用 `look.washed`。
@@ -282,7 +329,7 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - 查过：导入没报错，改到的脚本语法没报错。没进游戏，没听声音。
 
 ### 2026-12-25 · Claude（sand-touch）· 拉坯写进游戏，湿印子闸板补三样
-- 满姨铺子里站到转盘左边按 E，左右两个键扶泥，歪的也收。开局一只，每清一台大机器再加一只；做完给一只现成的陶罐，能跟阿瓢换把手。她拉的那只存进 `memory.pots`，过一段天在顶姐头上、缸婆跟前看得见。新的 `pot_wheel.gd`、`my_pots.gd`、`clay.gd`、`clay.gdshader`、`tools/clay_sfx.py`、`art/newlook/clay/转盘.png`；`main.gd` 加两行、KEPT 加 `pots`，`world.json` 加一个词。
+- 满姨铺子里站到转盘左边，触手自己搭上去，按 E 开始，左右两个键扶泥，从头到尾不出字，歪的也收。中途走开，泥留在盘上慢慢停，回来接着扶。开局一只，每清一台大机器再加一只；做完给一只现成的陶罐，能跟阿瓢换把手。她拉的那只存进 `memory.pots`，过一段天在顶姐头上、缸婆跟前看得见，歪的顶姐会端下来看两秒。新的 `pot_wheel.gd`、`my_pots.gd`、`clay.gd`、`clay.gdshader`、`tools/clay_sfx.py`、`art/newlook/clay/转盘.png`；`main.gd` 加两行、KEPT 加 `pots`、`hint_text()` 加一行。`touch.gd` 去掉变身时前一次扬土（octo-anim 要的，墩那一下自己有土）。
 - 湿印子闸板：涌水退了留两摊水；梯子踹一脚再一格一格掉下来；敲三下湿的，她歪头听墙里的水声（`wall_water.wav`）。
 - 只编译过，没在游戏里跑过，`clay.gdshader` 也没编译过。
 
@@ -449,7 +496,7 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - 新图 `sand_gaigai`（盖盖，55 格，`pluck` 2），`world.json` 里他的 `who` 改成它，`jishi_build.py` 的 `OWN` 也加了。路人 14 没动。
 - `world.json`：檐哥 358 → 318，原来半截身子悬在草棚外头。
 - 墨哥、老瘪换成豪猪、蜣螂；大个多了 `scratch`。
-- `art/patrol/` 又换了八份图，动作名和原来的格号没变：`sand_niu`（连 `newlook/stable_door.png`）、`sand_canalkid`（多了 `sit_candy`）、`sand_drummer`、`sand_cowman`、`sand_jarkeeper`、`sand_pickpocket`、`sand_teller`，新的 `sand_apiao`（带 `把手.png`，json 有 `handle`、`mouth`）。`world.json`：小渠晌午 894 → 900，哞叔早和晌午 370 → 380。新添的 `_素.png` 要导入一次。
+- `art/patrol/` 又换了八份图，动作名和原来的格号没变：`sand_niu`（连 `newlook/stable_door.png`）、`sand_canalkid`（多了 `sit_candy`）、`sand_drummer`、`sand_cowman`、`sand_jarkeeper`、`sand_pickpocket`、`sand_teller`，新的 `sand_apiao`（带 `把手.png`，json 有 `handle`、`mouth`）。`world.json`：小渠晌午 894 → 900，哞叔早和晌午 370 → 380，鞭叔晌午 1420 → 1374；赶集路（`sand_huaishu`）四行牛换成 `sand_niu_duanjiao`（新图）。绳姨多了 `sit_bag`、`pat`、`rise`，`mud_bag.gd` 还没接。新添的 `_素.png` 要导入一次。
 - 檐哥换成树懒、郎中换成啄木鸟；糖嫂多了 `look` `look_back` `bar` `count`，葱爷多了 `refuse` `peek`（`locks_make.py` 要重跑）；`art/newlook/candy/糖把子_横.png` 换了。
 - 图要让 Godot 导入一次。`crowd.gd` 查过语法，没编译整个游戏，没自测。
 

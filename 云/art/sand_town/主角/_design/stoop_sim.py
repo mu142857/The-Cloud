@@ -21,7 +21,7 @@ BRIM = [[], [24], [24, 52], [24, 26, 51], [23, 25, 28, 50, 52], [23, 25, 28, 47,
 TILT = [.10, .18, .26, .32, .36, .36]; FWD = [2, 3, 5, 6, 6, 6]                             # 帽子朝前歪多少、头往前探几格
 def stoop(n):
     top = FOOT-HIGH[n]; k = (n+1)/6; hem = 54+SINK[n]; o = blank(); hat = np.zeros((72, 80), bool)
-    hump = top+[9, 5, 2, 0, 0, 0][n]; hx = FWD[n]; bx = [-1, -1, -2, -3, -3, -3][n]; low = [0, 0, 1, 2, 4, 5][n]; top += low      # low：头比背低几格
+    hump = top+[9, 5, 3, 4, 5, 5][n]; hx = FWD[n]; bx = [-1, -1, -2, -3, -3, -3][n]; low = [0, 0, 0, 0, 0, 1][n]; top += low      # low：头往下埋几格。帽顶永远是最高的，背在它后头（12-25 改：原来背和袖子盖在帽子上）
     # 大衣：下摆照旧，腰以上往前弓
     b = blank(); skirt(b, .08+.16*k, .6, top=43, half=7.+k, L=11); t = M.TORSO.copy(); t[44:] = 0; t[:33] = 0; z = t[..., 3] > 127; b[z] = t[z]
     rows = [y for y in range(33, 55) if b[y, :, 3].any()]; need = hem-(hump+8); cut = max(0, len(rows)-need); drop = np.linspace(1, len(rows)-3, cut).astype(int) if cut else []; rows = [y for i, y in enumerate(rows) if i not in set(drop)]
@@ -39,10 +39,14 @@ def stoop(n):
     c = S.SHEET[:, :80]; m = (c[..., 3] > 127) & (c[..., 1] > c[..., 0]); m[:26] = m[33:] = False; col = blank(); col[m] = c[m]; cy = fy+len(fk)+9-2      # 领子
     if n < 3: lay(o, col[26:33], hx-1, cy)
     else: lay(o, col[26:32, :38], hx-3, min(cy-1, hem-5))
+    # 近处那只手：胳膊肘架在身后，袖子从帽子后头绕上去，只有手掌压在帽檐后半边上头
+    l = sum(x < 38 for x in BRIM[n]); a = (cx-3.5, hump+8.5); hand = (hx+l+27.5+k, top+4.5-2.*k+(0 if n < 3 else 3.6)); el = (a[0]-5.5+1.5*k, a[1]+4-1.5*k); arm = bez(a, el, (hand[0]-10+2*k, hand[1]+9-3*k), (hand[0]-2., hand[1]+3))
+    def sleeve(): tube(o, [(x-.3, y+1.6) for x, y in arm[:-2]], 2.7, 2.2, [G[0]]*4); tube(o, arm, 2.7, 2.2, M.NEAR[1:]+[G[5]] if isinstance(M.NEAR, list) else M.NEAR)
+    if n >= 3: sleeve()
     h = tilt(np.concatenate([hatc[hk], np.zeros((72-len(hk), 80, 4), np.uint8)]), TILT[n], 0, 8); h = h[np.nonzero(h[..., 3].any(1))[0][0]:]; h = h[:, ck]; l = sum(x < 38 for x in BRIM[n]); lay(o, h[:30], hx+l, top, hat)
     if n < 3: lay(o, mono[13:28], hx-(80-len(ck)-l), fy+13+rnd(TILT[n]*4))
-    # 近处那只手：胳膊肘架在前头，手掌按住帽顶后半边
-    a = (cx-3.5, hump+8.5); hand = (hx+l+27.5+k, top+4.5-2.*k); el = (a[0]-5.5+1.5*k, a[1]+4-1.5*k); arm = bez(a, el, (hand[0]-10+2*k, hand[1]+9-3*k), (hand[0]-2., hand[1]+3)); tube(o, [(x-.3, y+1.6) for x, y in arm[:-2]], 2.7, 2.2, [G[0]]*4); tube(o, arm, 2.7, 2.2, M.NEAR[1:]+[G[5]] if isinstance(M.NEAR, list) else M.NEAR); glove(o, PRESS, rnd(hand[0])-2, rnd(hand[1]))
+    if n < 3: sleeve()
+    glove(o, PRESS, rnd(hand[0])-2, rnd(hand[1])); hat &= ~((o[..., 0] > 150) & (o[..., 2] > 120))
     o = clean(o); return o, hat & (o[..., 3] > 127)
 def cells(): return [stoop(n) for n in range(6)]
 if __name__ == "__main__":

@@ -358,7 +358,7 @@ for name in FRONT:
 def fourth():
     global n_front
     book, d = read(REDO / "新件/会动/会动.json"), REDO / "新件"
-    for n, part in (("泥燕窝", "集市"), ("燕子_动", "集市"), ("染线_动", "集市"), ("石柱", "集市"), ("鱼篓", "集市"), ("石锚", "集市"), ("棚杆", "集市"), ("线轴", "暗上"), ("芦苇_动", "集市"), ("吊板_动", "集市"), ("锔钉", "暗上")):
+    for n, part in (("泥燕窝", "集市"), ("燕子_动", "集市"), ("染线_动", "集市"), ("石柱", "集市"), ("鱼篓", "集市"), ("石锚", "集市"), ("棚杆", "集市"), ("线轴", "暗上"), ("芦苇_动", "集市"), ("吊板_动", "集市"), ("锔钉", "暗上"), ("沉石", "暗上")):
         q = book[n]; im = Image.open((d / "会动" if n.endswith("_动") else d) / f"{n}.png").convert("RGBA"); (w, h), c = q["size"], q.get("cells", 1); assert list(im.size) == q.get("sheet", [w * c, h]), n
         body = np.concatenate([np.asarray(swing.pose(im, (w, h), q["hang"], flat=f)) for f in (-1, 0, 1)], 1) if "hang" in q else im
         more = {k: q[k] for k in ("sheet", "hang", "cells", "wind", "sway", "start") if k in q}
@@ -474,11 +474,12 @@ moving("热气", [hot.crop((i * shop["画布"][0], 0, (i + 1) * shop["画布"][0
 # 火、水窖的水、烟（sand-air）：图里只有会变的像素，盖上去就行。at、格数、挂哪层都在它的 json 里。钟是 stream.gd 的 _sway，飞碟来了也不停
 def alive():
     AIR, smoke = SRC / "会动", []
-    for book, folder in (("火/火", "火"), ("面摊", ""), ("水窖_水", ""), ("冰砖", ""), ("烟/烟", "烟")):
+    for book, folder in (("火/火", "火"), ("面摊", ""), ("水窖_水", ""), ("冰砖", ""), ("洞口水", ""), ("烟/烟", "烟")):
         for q in read(AIR / (book + ".json")):
             src = AIR / folder / q["pic"]; n = q["cells"]; im = Image.open(src).convert("RGBA")
             assert im.size == (q["size"][0] * n, q["size"][1]) and im.width <= 4096, (src, im.size)
             on = {"look": "new", "sway": list(range(n)), "start": 0, **q, "pic": save(im, f"新/火/{src.stem}")}
+            if q["layer"] == "洞口水": on["unless"] = "wet_wall"      # 岔渠底的闸板抬开以后，水就不往这儿流了
             (smoke if q["layer"] == "烟" and q["over"][0] == "cliff" else wide).append(on)
     last = max(i for i, w in enumerate(wide) if w["layer"].startswith("后摊_"))
     wide[last + 1:last + 1] = smoke                 # 炊烟在后排的摊子前头、鼓楼和绳桥后头

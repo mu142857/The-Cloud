@@ -214,7 +214,7 @@ func set_flag(key: String, on: bool) -> void:
 	flags[key] = on
 	if area: area.refresh_gates()
 
-const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "bell_knots", "pots"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、岔渠底的罐口下回说第几句、菜窖那只手给到第几样、老瘪的铃松了几道
+const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "bell_knots", "noodle", "pots"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、岔渠底的罐口下回说第几句、菜窖那只手给到第几样、老瘪的铃松了几道、咚伯吃过面没有
 var _unsaved := false
 
 func load_save() -> void:
@@ -309,6 +309,7 @@ func load_area(id: String, entry: String) -> void:
 	if newlook: area.add_child((load("res://scripts/pipe_ear.gd") as GDScript).new())      # 岔渠底的罐口
 	if newlook: area.add_child((load("res://scripts/jar_line.gd") as GDScript).new())      # 水铺门口排队的罐子
 	if newlook: area.add_child((load("res://scripts/cellar_hand.gd") as GDScript).new())      # 菜窖墙洞里那只手
+	if newlook: area.add_child((load("res://scripts/noodle.gd") as GDScript).new())      # 一碗热面，从面铺端到鼓楼
 	if newlook and area.stream: area.add_child((load("res://scripts/morning.gd") as GDScript).new())      # 早上才生的灶火、直烟柱
 	if newlook: area.add_child((load("res://scripts/inn_bed.gd") as GDScript).new())      # 客栈二楼的地铺，傍晚能睡一觉
 	if newlook: area.add_child((load("res://scripts/pot_wheel.gd") as GDScript).new())      # 满姨铺子里的转盘，能拉坯
@@ -582,7 +583,7 @@ func hint_text() -> String:
 	if not way.is_empty(): out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
 	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
 	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
-	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "客栈的铺盖"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
+	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "一碗热面", "客栈的铺盖"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
 	out.append_array(people.law.hints())                            # 摊前、查人的桌边
 	return "   ".join(out)
 

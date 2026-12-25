@@ -13,11 +13,11 @@ from PIL import Image,ImageDraw,ImageFont
 C=Path(__file__).resolve().parent.parent; T=C.parent/"云/art/sand_town"; S=tempfile.mkdtemp()+"/"
 OUT=C.parent/"云/docs/砂岩星球/打磨/装图核对"; OUT.mkdir(parents=True,exist_ok=True)
 rd=lambda p:Image.open(p).convert("RGBA")
-BLK={'逆光/陶瓦镇/sand_zhenxi':(-1960,0),'逆光/槐树下':(0,0),'逆光/陶瓦镇/sand_yaopo':(1440,-270),'逆光/陶瓦镇/sand_tukeng':(3100,220)}
+BLK={'逆光/陶瓦镇/sand_zhenxi':(-1960,0),'逆光/槐树下':(0,0),'逆光/陶瓦镇/sand_yaopo':(1440,-270),'逆光/陶瓦镇/sand_tukeng':(3100,220),'逆光/陶瓦镇/sand_tu_zhong':(0,540),'逆光/陶瓦镇/sand_tu_dong':(1440,680)}
 for n in [f"sand_qu_{r}{i}" for r in "sx" for i in(1,2,3,4)]:
     q=json.load(open(T/f"逆光/暗渠/{n}/位置.json"))["块"]; BLK[f"逆光/暗渠/{n}"]=(640+q[0],-1960+q[1])      # 暗渠原点从 凉沟/水道/水道_层.json 的说明反推
 FRONT=json.load(open(T/"前景/重画/新件/会动/会动.json"))
-ONE={"织毯架":(T/"桥洞/织毯架/织毯架.png",lambda:json.load(open(T/"桥洞/织毯架/织毯架.json"))),"菜窖_亮着的墙洞":(T/"沙漠房子/待审/没人叫你去/菜窖_亮着的墙洞.png",lambda:json.load(open(T/"沙漠房子/待审/没人叫你去/件_集市.json"))["菜窖_亮着的墙洞"])}      # 单独一件：图、写着镇坐标 at 和一格多大的 json
+ONE={"洞口水":(T/"会动/洞口水.png",lambda:json.load(open(T/"会动/洞口水.json"))[0]),"岸脚":(T/"沙漠房子/待审/集市/坡背土/sand_ji_x2_main.png",lambda:{"at":[6670,420],"size":Image.open(T/"沙漠房子/待审/集市/坡背土/sand_ji_x2_main.png").size}),"织毯架":(T/"桥洞/织毯架/织毯架.png",lambda:json.load(open(T/"桥洞/织毯架/织毯架.json"))),"菜窖_亮着的墙洞":(T/"沙漠房子/待审/没人叫你去/菜窖_亮着的墙洞.png",lambda:json.load(open(T/"沙漠房子/待审/没人叫你去/件_集市.json"))["菜窖_亮着的墙洞"])}      # 单独一件：图、写着镇坐标 at 和一格多大的 json
 def layers(kind,cam):
     """返回 [(名, 图, 屏幕x, 屏幕y)]，从后往前"""
     L=[]
@@ -84,6 +84,7 @@ SC=[("地窖后墙","镇",(1600,380),"sand_yaopo/cliff"),("土洞口","镇",(283
  ("暗渠头顶的土","镇",(2300,-1700),"sand_qu_s2/main"),("暗渠两层中间的土","镇",(2960,-1560),"sand_qu_s3/main"),
  ("傍晚_土坑后墙","镇",(3200,400),"sand_tukeng/cliff"),("傍晚_陶槽","三处",(4080,-1340),"陶槽"),("傍晚_吊板","吊板_动",(7830,400),"吊板_动"),("傍晚_石锚","石锚",(8660,720),"石锚"),
  ("织毯架","织毯架",(7200,433),"织毯架"),("傍晚_织毯架","织毯架",(7200,433),"织毯架"),("菜窖的墙洞","菜窖_亮着的墙洞",(10270,370),"菜窖_亮着的墙洞"),("傍晚_菜窖的墙洞","菜窖_亮着的墙洞",(10270,370),"菜窖_亮着的墙洞"),
+ ("沉石","沉石",(962,-1320),"沉石"),("傍晚_沉石","沉石",(962,-1320),"沉石"),("洞口水","洞口水",(3330,430),"洞口水"),("傍晚_洞口水","洞口水",(3330,430),"洞口水"),("镇子地底的石头","镇",(900,520),"sand_tu_zhong/main"),("镇东地底的石头","镇",(2100,560),"sand_tu_dong/main"),("集市岸脚","岸脚",(6700,760),"岸脚"),
  ("葡萄桥粗绳","沟",(1600,600),"沟口/12_粗绳.png"),("下水道的顶","水道",(300,2010),"5_崖身"),("沟底崖身","沟底",(1200,2050),"5_崖身")]
 SC=[(n,k,c if c else (round((FRONT[k]["at"][0]+FRONT[k]["size"][0]/2-FRONT[k]["ref"]-240)/FRONT[k]["speed"])+FRONT[k]["ref"],FRONT[k]["at"][1]+FRONT[k]["size"][1]-250),w) for n,k,c,w in SC if c or k in FRONT]
 def game(j):

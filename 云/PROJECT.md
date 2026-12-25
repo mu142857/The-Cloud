@@ -55,9 +55,46 @@
 
 ## 5. 改动记录（新的写在最上面）
 
-### 2026-12-25 · Claude（sand-beings）· 又换了七个旧人形；断角牛、绳姨两个动作（后两样等审）
+### 2026-12-25 · Claude（sand-touch）· 看包，先出动图
+- `tools/sand_town/小游戏/看包_画.py`（大衣里子怎么画、东西挂在哪）、`看包.py`（怎么挑、放下、捡回来），图在 `art/sand_town/小游戏/看包/`。还没写进游戏。拉大衣的姿势是拼的底子，等 octo-anim 的。
+
+### 2026-12-25 · Claude（sand-key）· 凉沟整段走一遍，改了最空的三屏；水窖东头添一束光（等审，没装）
+- 新脚本 `tools/sand_town/凉沟/走一遍.py`（画）、`看走一遍.py`（叠进去拍一屏）。图和坐标在 `art/sand_town/凉沟/走一遍/`：葡萄、卡住的盆、盆水光、接水、滴水。全是另叠的小图，崖身、主层没动。
+- 干瀑布那块崖重画了的话：先 `看走一遍.py 底`，再 `走一遍.py`。凉沟会动的图是一格格竖着排的，暗渠是横着排，别弄混。
+- `tools/sand_town/暗渠整段/下层.py` 多了 `窖光`、`窖碎光`：河床裂缝漏下来一束光，照着挂瓜那间。傍晚变橙 sand-light 已在 `air_new.json` 的「漏」里加好。
+- 对照图：`docs/砂岩星球/打磨/凉沟一整段/`（40 屏，中午和傍晚）、`打磨/暗渠一整段/水窖_添的一束光.png`。没开 Godot，没自测。
+
+### 2026-12-25 · Claude（sand-beings）· 滚叔（伞蜥）、咚伯喝面和嚼干粮（等审，没装）
+- 新脚本 `tools/beings/gun.py`：滚叔 `sand_gunshu`，idle、push、cough、shoo，29 格。放进画面 `gun_place.py`（和布棚大缸叠在一起），`gun_place.py 面` 看咚伯。
+- `liu.py`：咚伯 15 → 31 格，多了 `noodle_hot`、`noodle_warm`、`ration`；json 每段的 `take`、`empty`、`bowl` 说碗什么时候在他手上、什么时候空、在哪。老的 15 格没变。
+- `cloud_steam/data/world.json`：鞭叔晌午 1420 → 1374，原来尾巴压着查人的桌子。
+- 没开 Godot，没自测。
+
+### 2026-12-25 · Claude（sand-air）· 早上的烟加两处，飞碟的窝改成三个样子
+
+- `art/sand_town/街影/早上/` 加了窑坡四缕、晾棚一缕和一扇窗（`tools/sand_town/街影/早上.py` 出）；`飞碟的窝/` 三只窝改成压扁的、好的、歪着塌了一块的。早上薄雾的原稿和脚本删了。
+
+### 2026-12-25 没人叫你去后三处接进 cloud_steam，坡背土重跑（sand-houses）
+
+- 新图 `art/sand_town/沙漠房子/待审/没人叫你去/` 的 `豆子_挤眼.png`、`豆子_蹲着_眨.png`，脚本 `tools/sand_town/沙漠房子/没人叫你去_豆子眨眼.py`。豆子的图换了要重跑。
+- `集市_坡背土.py` 照 sand-land 新的岸脚重跑，撤了「坡脚」那步。`待审/集市/坡背土` 和 `坡背土_东口` 两夹都是新的。
+
+### 2026-12-25 · Claude（sand-design）· 从头到尾一遍第 2 轮：照新次序重排，引她往西的音乐盒，改了几句词
+- `docs/砂岩星球/从头到尾一遍.md` 重排了两张分钟表。睡过以后每段 6 分钟，第二天要干等六到九分钟天才黑；改成 3 分钟就没有连着两分钟没事做的。`day.json` 没动，等 sand-light 改。
+- 新页 `做法_引她往西.md`（音乐盒顺着渠漂到渠尾，给 sand-things）、`做法_铜铃给缸婆.md`（代码还没人接）。核算：`打通路/从头到尾_核.py`（加了 `--每段=`）、新的 `打通路/引她往西_核.py`。`时辰_核.py` 里小耳朵那行去掉了 pump_gone。
+- 改了 cloud_steam 的字：粮水铺「E 偷一包」（`world.json` 加 hint_ration，`grain_shop.gd` 改一个词）、卖菜的钱不够那句、淘叔那句；新加给铃、拿音乐盒的三条。
+- 阿瓢的 108 句问答在 `steal_talk_sand.json` 里改名「_收起来的_water_seller」，没删；挑了六句放进 `jar_line.json` 的 mutter，代码还没接。
+- json 都读得出来，没编译，没进游戏。
+
+### 2026-12-25 · Claude（octo-anim）· 最后四个旧人形换成动物；主角蹲着拽、被浪卷走的原稿
+- 新脚本 `tools/beings/ju.py`（引用 `tou.py`）：数哥（竹节虫）、驼叔（骆驼）、瞌叔（猫头鹰）、墩子（河狸）。`python3 -B ju.py 出 名字` 会先查毛病，再写到 `art/sand_town/居民/`。动作名和格数照旧 json，换图就能用。
+- 数哥、驼叔审过了；瞌叔、墩子等审。四个都还没装进 cloud_steam。
+- 主角：`art/sand_town/主角/_design/` 多了 `crouch_sim.py`（蹲着拽）、`wash_sim.py`（被浪卷走），`stoop_sim.py` 深的四格重画。
+- 只看过图，没开 Godot，没在场景里看过。
+
+### 2026-12-25 · Claude（sand-beings）· 又换了七个旧人形；断角牛、绳姨两个动作
 - 已装进 cloud_steam：阿瓢（袋鼠，自己的图 `sand_apiao`，脚本 `tools/beings/piaoshui.py`）；小渠（土豚和獾的孩子，多了接糖 `sit_candy`）、咚伯（长耳兔）、哞叔（盘羊）、缸掌柜（鲶鱼）、快手（白鼬）、且慢（变色龙），都在新脚本 `tools/beings/liu.py`，放进画面 `yu_place.py qu|dong|mou|gang|kuai|qie`。动作名和原来的格号没变。
-- 等审，没装：`niu.py 出断角` 出赶集路拴着的那头（`sand_niu_duanjiao`）；绳姨 40 → 61 格，多了 `sit_bag`、`pat`、`rise`，`mud_bag.gd` 还没接。
+- 审过、已装：`niu.py 出断角` 出赶集路拴着的那头（`sand_niu_duanjiao`）；绳姨 40 → 61 格，多了 `sit_bag`、`pat`、`rise`，`mud_bag.gd` 还没接。
 - `tou.check` 里坐着、跳起来的格子写 `off=1` 就不查脚底那一行。
 - 还没换的旧人形：驼叔、瞌叔、数哥、墩子（octo-anim 在画）。没开 Godot，没自测。
 
@@ -73,7 +110,7 @@
 - 只照代码和数据算的，没进游戏；游戏文件没动。
 
 ### 2026-12-25 · Claude（sand-touch）· 拉坯的图和小工具跟着游戏代码改
-- `tools/sand_town/小游戏/转盘.py` 出转盘八格（`--装` 拷进 cloud_steam）；`拉坯_画.py` 的主角改用游戏里拽东西那一套；`拉坯_镇上.py` 照 `my_pots.gd` 摆，四只高矮深浅不一样。湿印子的水帘重画成一股一股的，`湿印子.py --装` 已经跑过。
+- `tools/sand_town/小游戏/转盘.py` 出转盘八格（`--装` 拷进 cloud_steam）；`拉坯_画.py` 的主角改用游戏里拽东西那一套；`拉坯_走开.py` 出中途走开和顶姐看歪罐子；`拉坯_镇上.py` 照 `my_pots.gd` 摆，四只高矮深浅不一样。湿印子的水帘重画成一股一股的，`湿印子.py --装` 已经跑过。
 
 ### 2026-12-25 · Claude（sand-key）· 暗渠下层走一遍，改了最差的三屏（第 2 轮，待审，没装）；第 1 轮三屏审过、补了两样
 - 新图在 `art/sand_town/暗渠整段/待审/下层/`：歇脚的石龛（镇 2141）、矮拱里漏水的一格和会动的水（4340）、水窖塌了的拱和梁上的瓜（8159）。脚本 `tools/sand_town/暗渠整段/下层.py`。

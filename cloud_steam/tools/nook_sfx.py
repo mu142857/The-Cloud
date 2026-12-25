@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""鸽子：咕咕声、扑翅膀。合成的，没有用谁的录音。python3 -B tools/nook_sfx.py → audio/sfx/pigeon_coo.wav、pigeon_flap.wav。scripts/nook.gd 用。"""
+"""没人叫你去 用的：鸽子咕咕声、扑翅膀，鹅叫，筐蹭着棚顶。合成的，没有用谁的录音。python3 -B tools/nook_sfx.py → audio/sfx/ 的 pigeon_coo、pigeon_flap、goose_honk、basket_rub。scripts/nook.gd、nook_town.gd 用。"""
 import wave
 from pathlib import Path
 import numpy as np
@@ -25,3 +25,17 @@ while t < .82:
     m = int(.075 * SR); n = np.convolve(g.normal(size=m + 24), np.ones(9) / 9, "same")[:m]; u = np.arange(m) / m
     i = int(t * SR); m2 = min(m, len(x) - i); x[i:i + m2] += (n * np.sin(np.pi * u) ** .5 * (1 - u) * k)[:m2]; t += .083 + .03 * (1 - k); k *= .87
 save("pigeon_flap", x)
+
+# 鹅叫一声：鼻子里挤出来的，嘴一张一合两下，沙
+q = np.arange(int(.62 * SR)) / SR; x = np.zeros(len(q))
+for at, d, a, b in ((.0, .2, 330, 410), (.24, .36, 430, 300)):
+    u = np.clip((q - at) / d, 0, 1); on = (q >= at) & (q < at + d); ph = 2 * np.pi * np.cumsum(np.where(on, a + (b - a) * u, 0)) / SR
+    s = sum(np.sin(k * ph) * w for k, w in ((1, .5), (2, .9), (3, 1.0), (4, .7), (5, .45), (6, .25))) * (1 + .25 * np.sin(2 * np.pi * 58 * q))
+    x += np.where(on, s * np.sin(np.pi * u) ** .45, 0)
+save("goose_honk", np.convolve(x, np.ones(3) / 3, "same"))
+
+g = np.random.default_rng(11); x = np.zeros(int(.66 * SR))          # 筐蹭着棚顶挪：草编的，细碎，一紧一松
+for i in range(46):
+    t = g.uniform(0, .58); m = int(g.uniform(.006, .022) * SR); n = np.convolve(g.normal(size=m + 8), np.ones(5) / 5, "same")[:m] * np.hanning(m); j = int(t * SR)
+    x[j:j + m] += n[:len(x) - j] * (.35 + .65 * abs(np.sin(t / .6 * np.pi * 2))) * g.uniform(.4, 1)
+save("basket_rub", x)

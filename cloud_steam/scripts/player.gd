@@ -30,6 +30,7 @@ var slope := 0.0               # 脚下的坡（度），顺着面朝的方向�
 var locked := false            # true = 不听按键（躲藏变身、过场）
 var frozen := false            # true = 过场里，什么键都不听
 var lead := 0                  # 过场里自己往哪边走（走到摊前站好）：-1 左 1 右
+var brim := false              # true = 手里端着一碗热面，按着 Shift 也跑不快（noodle.gd）
 var duck := false              # true = 在摊前蹲着（stall_talk.gd）
 var carried := false           # true = 被警察拎着：不走物理，位置由 law.gd 写
 var carry_fn: Callable         # 被拖着的时候每帧叫一次：站哪、放哪一格（law.gd 的 _hold_on）
@@ -249,12 +250,13 @@ func _move(dt: float) -> void:
 	elif dir == 0 and stun <= 0.0:
 		auto = _steps()
 		dir = auto
-	var speed := RUN_SPEED * (FAST if held("run") else 1.0)
+	var fast := FAST if held("run") and not brim else 1.0
+	var speed := RUN_SPEED * fast
 	var target := dir * speed
 	var rate := (RUN_SPEED / ACCEL_TIME) if dir != 0 else (RUN_SPEED / DECEL_TIME)
 	if dir != 0 and signf(velocity.x) != float(dir) and absf(velocity.x) > 1.0: rate *= 2.0
 	if stun > 0.0: rate = 200.0
-	velocity.x = move_toward(velocity.x, target, rate * (FAST if held("run") else 1.0) * dt)
+	velocity.x = move_toward(velocity.x, target, rate * fast * dt)
 	if dir != 0: facing = dir
 
 	# 梯子：走到梯子跟前按着 ↑ / ↓ 就抓住。按着左右、又是在岔口选路的时候不抓
