@@ -9,12 +9,12 @@
   far    0.18  960×270  大炮：从镇子后面斜着伸出来，炮口有一团烟
   midfar 0.38  960×270  远处的窝、猫爬架、纸箱堆的剪影，零星亮着的窗
   mid    0.62  960×270  后街：晾着的大件衣服、甜甜圈窝、电线
-  main   1.0   960×270  猫爬架公寓、逗猫棒路灯、拱顶窝、铃铛球灯、纸箱屋、晾衣绳、公告牌
-  front  1.4   1152×270 前景暗影：毛线团、猫草盆
+  main   1.0   1120×270 猫爬架公寓、逗猫棒路灯、拱顶窝、铃铛球灯、纸箱屋、晾衣绳、公告牌
+  front  1.4   1376×270 前景暗影：毛线团、猫草盆
 
 身份色：奶白 + 旧了的明黄，设备发青光（用户还没表态，沿用设定稿的提议）。
 造型特征：所有东西都是放大的猫用品，软的（垫子、绒布、麻绳、纸箱），边是鼓的、塌的、缝的，没有砖和瓦。
-尺寸：门、路灯、台阶按巨型女性（约 66 格高）造；男性（约 30 格高）另有小猫洞、踏脚凳和窄梯子。
+尺寸：门、路灯、晾衣绳、公告牌按巨型女性（108 到 124 格高、约 95 格宽）造；男性（约 56 格高）另有小猫洞、踏脚、窄梯子和人字梯。
 """
 import sys, math, json
 from pathlib import Path
@@ -26,7 +26,7 @@ from kit import *
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'art' / 'cat_planet' / 'street'
 G = 226                                                # 路面第一行
-MW = 960
+MW = 1120
 
 # ---------------------------------------------------------------- 颜色
 CREAM = Mat(.80, .032, 86); CREAMD = Mat(.72, .036, 78)
@@ -138,64 +138,67 @@ def ground(c):
 
 
 # ---------------------------------------------------------------- 拱顶窝
-def dome_house(c, cx=432):
+def dome_house(c, cx=472):
     X, Y = c.XX, c.YY
     by = G - 11                                            # 垫圈顶
     # 轮廓：旧垫子，右边塌一点
-    P = [(cx - 82, by + 2), (cx - 84, by - 34), (cx - 70, by - 78), (cx - 38, by - 106), (cx + 4, by - 112),
-         (cx + 44, by - 101), (cx + 72, by - 70), (cx + 83, by - 30), (cx + 81, by + 2)]
-    body = c.poly(np.vstack([spline(P, False, 14), [(cx + 81, by + 2), (cx - 82, by + 2)]])) & (Y <= by + 2)
+    S = 1.5                                                # 12-25 女性体格定在 108 到 124 格高，整栋照这个放大
+    P = [(cx - 82 * S, by + 2), (cx - 84 * S, by - 34 * S), (cx - 70 * S, by - 78 * S), (cx - 38 * S, by - 106 * S), (cx + 4 * S, by - 112 * S),
+         (cx + 44 * S, by - 101 * S), (cx + 72 * S, by - 70 * S), (cx + 83 * S, by - 30 * S), (cx + 81 * S, by + 2)]
+    body = c.poly(np.vstack([spline(P, False, 14), [(cx + 81 * S, by + 2), (cx - 82 * S, by + 2)]])) & (Y <= by + 2)
     # 耳朵（先画，身子压住根）：左耳竖着，打过补丁；右耳尖软了，折下来
-    for sx, tip, bent in ((-1, (cx - 62, by - 127), False), (1, (cx + 60, by - 118), True)):
-        bx = cx + sx * 47
-        cut = 10 if bent else 0
+    E = 1.35
+    for sx, tip, bent in ((-1, (cx - 95, by - 198), False), (1, (cx + 92, by - 186), True)):
+        bx = cx + sx * 72; ey = by - 118                    # 耳根
+        cut = 13 if bent else 0
         tp = (tip[0], tip[1] + cut)
-        ear = c.poly(spline([(bx - 19, by - 78), (bx - 15, by - 96), (tp[0] - 4, tp[1] + 3), (tp[0], tp[1]), (tp[0] + 4, tp[1] + 3), (bx + 15, by - 98), (bx + 19, by - 78)], False, 8))
-        r = relief(ear, 6)
+        ear = c.poly(spline([(bx - 19 * E, ey + 8), (bx - 15 * E, ey - 18 * E), (tp[0] - 5, tp[1] + 4), (tp[0], tp[1]), (tp[0] + 5, tp[1] + 4), (bx + 15 * E, ey - 20 * E), (bx + 19 * E, ey + 8)], False, 8))
+        r = relief(ear, 7)
         c.put(ear, YEL, q(1.8 * r + .6) - 1. * spots(X, Y, 7, 6, 30 + sx, .5))
-        inner = shrink(ear, 4) & (Y < by - 88)
-        c.put(inner, PINK, q(1.4 * relief(inner, 4) - .6) - 1. * spots(X, Y, 5, 4, 31 + sx, .55))
+        inner = shrink(ear, 5) & (Y < ey - 8)
+        c.put(inner, PINK, q(1.4 * relief(inner, 5) - .6) - 1. * spots(X, Y, 5, 4, 31 + sx, .55))
         c.add(edge(inner, -1, -1), -1.)
-        seam(c, spline([(bx - 14, by - 84), (bx - 11, by - 98), (tp[0], tp[1] + 5), (bx + 11, by - 100), (bx + 14, by - 86)], False, 10), on=ear & ~inner, dk=-1.)
+        seam(c, spline([(bx - 14 * E, ey), (bx - 11 * E, ey - 19 * E), (tp[0], tp[1] + 6), (bx + 11 * E, ey - 21 * E), (bx + 14 * E, ey - 2)], False, 10), on=ear & ~inner, dk=-1.)
         if bent:
-            fold = c.poly(spline([(tp[0] - 5, tp[1] + 2), (tp[0] + 5, tp[1] + 2), (tp[0] + 9, tp[1] + 8), (tp[0] + 10, tp[1] + 15), (tp[0] + 3, tp[1] + 8)], True, 6))
+            fold = c.poly(spline([(tp[0] - 6, tp[1] + 2), (tp[0] + 6, tp[1] + 2), (tp[0] + 11, tp[1] + 10), (tp[0] + 12, tp[1] + 19), (tp[0] + 4, tp[1] + 10)], True, 6))
             c.put(fold, YELD, q(1.6 * relief(fold, 3) - 1)); c.cast(fold, 1, 2, 1.5, on=ear)
         else:
-            patch(c, bx - 12, by - 97, 9, 8, CREAMD, 77, on=ear, tilt=2)
+            patch(c, bx - 14, ey - 30, 11, 10, CREAMD, 77, on=ear, tilt=2)
 
     # 身子：五瓣，每瓣自己鼓
-    gform = relief(body, 46, 3.)
+    gform = relief(body, 62, 3.)
     mer = []
     for t in (-.72, -.36, 0.02, .40, .74):
-        pts = spline([(cx + 4 + t * 10, by - 112), (cx + t * 62, by - 92), (cx + t * 104, by - 48), (cx + t * 112, by + 2)], False, 14)
+        pts = spline([(cx + (4 + t * 10) * S, by - 112 * S), (cx + t * 62 * S, by - 92 * S), (cx + t * 104 * S, by - 48 * S), (cx + t * 112 * S, by + 2)], False, 14)
         mer.append(pts)
-    hband = spline([(cx - 84, by - 30), (cx - 40, by - 25), (cx, by - 24), (cx + 40, by - 26), (cx + 84, by - 31)], False, 14)
+    hband = spline([(cx - 126, by - 40), (cx - 60, by - 33), (cx, by - 32), (cx + 60, by - 34), (cx + 126, by - 41)], False, 14)
+    hband2 = spline([(cx - 110, by - 112), (cx - 50, by - 104), (cx, by - 102), (cx + 55, by - 105), (cx + 112, by - 114)], False, 14)
     lines = np.zeros_like(body)
-    for pts in mer + [hband]: lines |= c.line(pts, 1)
+    for pts in mer + [hband, hband2]: lines |= c.line(pts, 1)
     panels = body & ~lines
     lab, n = ndi.label(panels)
     r = np.zeros(body.shape)
-    for i in range(1, n + 1): r += relief(lab == i, 8)
+    for i in range(1, n + 1): r += relief(lab == i, 9)
     k = q(1.9 * r + 2.3 * gform + .2)
-    fade = 1. * (spots(X, Y, 23, 14, 51, .30) & (Y < by - 66))            # 顶上晒褪了色
+    fade = 1. * (spots(X, Y, 23, 14, 51, .30) & (Y < by - 100))            # 顶上晒褪了色
     damp = -1. * ((Y > by - 20 + 5 * wave(X, 9, 52)) & body) - 1. * ((Y > by - 8 + 3 * wave(X, 5, 53)) & body)   # 墙脚返潮
     stn = -1. * spots(X, Y, 13, 17, 54, .60)
-    drip = -1. * ((wave(X, 2.3, 55) > .80) & (Y > by - 70 + 22 * wave(X, 6, 56)) & (Y < by - 30 + 20 * wave(X, 4, 57)))   # 雨水淌下来的道
+    drip = -1. * ((wave(X, 2.3, 55) > .80) & (Y > by - 120 + 30 * wave(X, 6, 56)) & (Y < by - 50 + 30 * wave(X, 4, 57)))   # 雨水淌下来的道
     pil = 1. * (cellrand(X, Y, 58) < .016)
     c.put(body, YEL, k + fade + damp + stn + drip + pil)
-    for i, pts in enumerate(mer + [hband]):
+    for i, pts in enumerate(mer + [hband, hband2]):
         seam(c, pts, on=body, dk=-2., phase=i)
     # 下半截换过一瓣布（颜色新一点），和旧的对不上
-    v = lab[int(by - 12), int(cx - 62)]
+    v = lab[int(by - 16), int(cx - 96)]
     newp = (lab == v) if v else np.zeros_like(body)
     c.put(newp, YELF, k + pil + damp)
     c.add(newp & ~shrink(newp, 1) & ((X.astype(int) + Y.astype(int)) % 3 != 0), -1.)
 
     # 垫圈：整栋坐在一只甜甜圈垫子上
-    ring = c.rrect(cx - 92, by, cx + 91, G, 6)
-    sag = c.rect(cx - 28, by, cx + 22, by + 3)                              # 门口被踩塌的一段
+    ring = c.rrect(cx - 134, by, cx + 133, G, 6)
+    sag = c.rect(cx - 47, by, cx + 39, by + 3)                              # 门口被踩塌的一段
     ring &= ~sag
-    segx = [cx - 92, cx - 71, cx - 49, cx - 29, cx + 23, cx + 47, cx + 68, cx + 92]   # 一节一节的绗缝，每节自己鼓
+    segx = [cx - 134, cx - 112, cx - 90, cx - 69, cx - 48, cx + 40, cx + 63, cx + 86, cx + 110, cx + 134]   # 一节一节的绗缝，每节自己鼓
     rr = np.zeros(body.shape)
     cuts = np.zeros_like(body)
     for x in segx[1:-1]: cuts |= c.rect(x, by, x, G)
@@ -208,46 +211,48 @@ def dome_house(c, cx=432):
     for x in segx[1:-1]:                                                    # 每道缝上一颗扣子
         c.put(c.pts([(x, by + 5), (x, by + 6)]), YELD, -1)
     c.cast(body, 0, 2, 1.5, on=ring)
-    c.add(c.rect(cx - 28, by + 3, cx + 22, by + 5) & ring, -2.)             # 塌下去的那段更脏
-    c.add(c.rect(cx - 22, by + 6, cx + 16, G) & ring & spots(X, Y, 6, 3, 63, .3), -1.)
+    c.add(c.rect(cx - 47, by + 3, cx + 39, by + 5) & ring, -2.)             # 塌下去的那段更脏
+    c.add(c.rect(cx - 40, by + 6, cx + 32, G) & ring & spots(X, Y, 6, 3, 63, .3), -1.)
     c.add(ring & (Y > G - 6 + 2 * wave(X, 6, 64)) & spots(X, Y, 8, 3, 67, .1), -1.)   # 贴地的一圈吸了潮
 
     # 大门：给巨型女性的拱门
-    dx0, dx1, dtop = cx - 27, cx + 21, by - 80
-    door = c.rect(dx0, dtop + 24, dx1, by + 2) | c.ell(dx0, dtop, dx1, dtop + 48)
-    rim = grow(door, 5) & ~door & (Y <= by + 2) & (body | sag)
+    dx0, dx1, dtop = cx - 46, cx + 38, by - 132                             # 84 宽 132 高
+    door = c.rect(dx0, dtop + 42, dx1, by + 2) | c.ell(dx0, dtop, dx1, dtop + 84)
+    rim = grow(door, 6) & ~door & (Y <= by + 2) & (body | sag)
     # 门框是一圈滚边，被毛蹭得发亮发黑
-    rd = dist(grow(door, 5)) * rim
-    k = np.select([rd <= 1, rd <= 2, rd <= 4], [-1., 0., 1.], -1.)
+    rd = dist(grow(door, 6)) * rim
+    k = np.select([rd <= 1, rd <= 2, rd <= 5], [-1., 0., 1.], -1.)
     k = np.where(X > cx - 3, k - 1, k)
     c.put(rim, YELD, k)
-    c.add(rim & (Y > by - 62) & (Y < by - 14) & spots(X, Y, 4, 9, 65, .1), -2.)     # 肩膀那么高的地方蹭黑了
-    seam(c, spline([(dx0 - 3, by), (dx0 - 3, dtop + 22), (cx - 14, dtop - 2), (cx - 3, dtop - 3), (cx + 9, dtop - 2), (dx1 + 3, dtop + 22), (dx1 + 3, by)], False, 12), on=rim, dk=-1., lip=0, on_len=1, off_len=2)
+    c.add(rim & (Y > by - 104) & (Y < by - 30) & spots(X, Y, 4, 9, 65, .1), -2.)     # 肩膀那么高的地方蹭黑了
+    seam(c, spline([(dx0 - 3, by), (dx0 - 3, dtop + 40), (cx - 30, dtop + 4), (cx - 4, dtop - 3), (cx + 22, dtop + 4), (dx1 + 3, dtop + 40), (dx1 + 3, by)], False, 12), on=rim, dk=-1., lip=0, on_len=1, off_len=2)
     c.cast(rim, 2, 2, 1.5, on=body & ~rim & ~door)
-    c.add((grow(door, 9) & ~grow(door, 5)) & body & (Y > by - 58) & spots(X, Y, 5, 7, 66, .25), -1.)   # 门边的布也蹭脏了
+    c.add((grow(door, 11) & ~grow(door, 6)) & body & (Y > by - 100) & spots(X, Y, 5, 7, 66, .25), -1.)   # 门边的布也蹭脏了
 
     # 屋里
     c.put(door, DARK, 0)
     wall = door & (Y < by - 4)
     c.put(wall, DARK, q(.9 * bnoise(X, Y, 14, 9, 70)))
     c.put(door & (Y >= by - 4), DARK2, 1 - 1. * (Y >= by))                    # 地上的垫子
-    for sy in (by - 52, by - 34):                                             # 两层搁板：罐头、奶瓶、相框
-        c.put(door & c.rect(cx - 20, sy, cx + 21, sy + 1), WOODD, np.where(Y == sy, 0, -2))
+    for sy in (by - 96, by - 74, by - 52):                                    # 三层搁板：罐头、奶瓶、相框
+        c.put(door & c.rect(cx - 38, sy, cx + 31, sy + 1), WOODD, np.where(Y == sy, 0, -2))
         r_ = np.random.default_rng(sy)
-        x = cx - 19
-        while x < cx + 16:
-            w = int(r_.integers(3, 6)); h = int(r_.integers(4, 9)); m_ = [RED, CREAMD, BLUE, YELD, LILAC, GLASS][int(r_.integers(0, 6))]
+        x = cx - 36
+        while x < cx + 26:
+            w = int(r_.integers(3, 7)); h = int(r_.integers(4, 11)); m_ = [RED, CREAMD, BLUE, YELD, LILAC, GLASS][int(r_.integers(0, 6))]
             it = door & c.rect(x, sy - h, x + w - 1, sy - 1)
             c.put(it, m_, np.where(X == x, -2, -3) + 0.); c.put(it & (Y == sy - h), m_, -2)
-            x += w + int(r_.integers(1, 4))
-    # 靠里的一只大枕头和搭着的毯子
-    pil_ = door & c.ell(cx - 30, by - 22, cx + 2, by + 4); c.put(pil_, PINKD, q(-3 + 1.6 * relief(pil_, 6)))
-    bl = door & c.poly([(cx - 6, by - 9), (cx + 22, by - 13), (cx + 22, by + 2), (cx - 12, by + 2)]); c.put(bl, BLUE, q(-3 + .9 * bnoise(X, Y, 4, 6, 72)) - 1. * ((X.astype(int) + Y.astype(int)) % 5 == 0))
+            x += w + int(r_.integers(1, 5))
+    for x in (cx - 39, cx + 31): c.put(door & c.rect(x, by - 100, x + 1, by - 6), WOODD, -2)
+    # 靠里的一只大枕头、搭着的毯子、一把给大个子坐的矮凳
+    pil_ = door & c.ell(cx - 50, by - 34, cx - 4, by + 6); c.put(pil_, PINKD, q(-3 + 1.6 * relief(pil_, 8)))
+    bl = door & c.poly([(cx - 14, by - 14), (cx + 38, by - 20), (cx + 38, by + 2), (cx - 22, by + 2)]); c.put(bl, BLUE, q(-3 + .9 * bnoise(X, Y, 4, 6, 72)) - 1. * ((X.astype(int) + Y.astype(int)) % 5 == 0))
+    c.put(door & c.rect(cx - 30, by - 118, cx - 22, by - 108), CREAMD, -3); c.put(door & c.rect(cx - 28, by - 116, cx - 24, by - 110), PINK, -2)       # 墙上一张小相片
     # 吊灯：一只小鱼灯
-    c.put(door & c.rect(cx - 4, dtop + 5, cx - 4, dtop + 20), IRON, -1)
-    lamp = c.ell(cx - 8, dtop + 20, cx, dtop + 27) & door
-    c.put(lamp, WARM, 0); c.put(c.poly([(cx, dtop + 23), (cx + 4, dtop + 20), (cx + 4, dtop + 27)]) & door, WARMD, 0)
-    c.glow(cx - 4, dtop + 24, (30, 20, 11), WARMRGB, (.10, .14, .20), clip=door)
+    c.put(door & c.rect(cx - 4, dtop + 5, cx - 4, dtop + 17), IRON, -1)
+    lamp = c.ell(cx - 9, dtop + 17, cx + 1, dtop + 26) & door
+    c.put(lamp, WARM, 0); c.put(c.poly([(cx + 1, dtop + 21), (cx + 6, dtop + 17), (cx + 6, dtop + 26)]) & door, WARMD, 0)
+    c.glow(cx - 4, dtop + 22, (40, 27, 14), WARMRGB, (.10, .14, .20), clip=door)
     # 门里上沿一道影子：墙有厚度
     c.cast(~door & grow(door, 3), 3, 4, 2., on=door)
 
@@ -272,11 +277,12 @@ def dome_house(c, cx=432):
         c.put(c.pts([(x - 1, y), (x + 1, y)]), IRON, 0)                        # 线卡子
     cab2 = c.line(mer[4], 1) & body
     c.put(np.roll(cab2, -2, 1) & body, CYX, -2)
-    jb = c.rrect(cx + 73, by - 16, cx + 84, by - 4, 1)
-    c.put(jb, TECH, np.where(X <= cx + 74, 2., np.where(Y >= by - 6, -2., 0.))); c.put(c.pts([(cx + 76, by - 13), (cx + 76, by - 11)]), CY, 0); c.put(c.rect(cx + 79, by - 13, cx + 81, by - 8), TECHD, -1)
+    jx = cx + 112
+    jb = c.rrect(jx, by - 18, jx + 11, by - 6, 1)
+    c.put(jb, TECH, np.where(X <= jx + 1, 2., np.where(Y >= by - 8, -2., 0.))); c.put(c.pts([(jx + 3, by - 15), (jx + 3, by - 13)]), CY, 0); c.put(c.rect(jx + 6, by - 15, jx + 8, by - 10), TECHD, -1)
     c.cast(jb, 1, 2, 1.5, on=body | ring)
     # 鱼骨天线，歪的
-    ax, ay = cx + 6, by - 112
+    ax, ay = cx + 8, by - 168
     c.put(c.line([(ax, ay + 2), (ax + 3, ay - 26)], 1), IRON, 0)
     for i, w in enumerate((7, 6, 5, 3)):
         yy = ay - 6 - i * 5; xx = ax + 1 + i * .6
@@ -285,7 +291,7 @@ def dome_house(c, cx=432):
     c.put(c.blob([(ax - 5, ay + 3), (ax, ay - 2), (ax + 6, ay + 3)], 6) & ~door, WOODD, 0)      # 天线根上的补丁
 
     # 圆窗（左）：窗框也是滚边，里面挂着半截帘子，窗台一盆猫草
-    wx, wy = cx - 56, by - 50
+    wx, wy = cx - 86, by - 84
     wr = c.ell(wx - 11, wy - 11, wx + 11, wy + 11); wi = c.ell(wx - 8, wy - 8, wx + 8, wy + 8)
     d_ = dist(wr)
     c.put(wr & ~wi, CREAM, np.where(d_ <= 1, -1., 1.) - 1. * (X > wx + 2) - 1. * (Y > wy + 3))
@@ -301,7 +307,7 @@ def dome_house(c, cx=432):
         c.put(c.line([(wx + 2 + i, wy + 5), (wx + i * 1.6 - 2, wy - 1 - (i * 3) % 5)], 1), GREEN if i % 2 else GREEND, 1 - i % 3)
 
     # 小猫洞（右）：给小个子的。带一块搭扣的门帘，门口三级踏脚
-    fx0, fx1, ftop = cx + 40, cx + 55, by - 24
+    fx0, fx1, ftop = cx + 72, cx + 87, by - 24
     fl = c.rect(fx0, ftop + 6, fx1, by + 1) | c.ell(fx0, ftop, fx1, ftop + 14)
     frm = grow(fl, 2) & ~fl & (Y <= by + 1)
     c.put(frm, CREAM, np.where(X < fx0 + 6, 1., -1.) + 1. * (Y < ftop + 3))
@@ -312,15 +318,20 @@ def dome_house(c, cx=432):
     c.cast(frm, 1, 2, 1.5, on=body & ~frm & ~fl)
     c.put(fl & ~flap & c.rect(fx0 + 3, by - 6, fx0 + 6, by - 3), CYD, 0)        # 洞里一只项圈的小灯
     for i, (w, h) in enumerate(((24, 4), (17, 4), (10, 4))):                    # 踏脚：摞起来的罐头箱
-        sx0 = cx + 36 + i * 4; sy = G - (i + 1) * 4
+        sx0 = cx + 68 + i * 4; sy = G - (i + 1) * 4
         st = c.rect(sx0, sy, sx0 + w, sy + h - 1)
         c.put(st, WOOD, np.where(Y == sy, 1., 0.) - 1. * (X > sx0 + w - 3) - 1. * ((X.astype(int) + i * 3) % 7 == 0) * (Y > sy))
         c.cast(st, 2, 1, 1.5, on=ring)
-    c.put(c.rect(cx + 37, G - 3, cx + 44, G - 2), CREAMD, -1)                   # 箱子上的旧标签
+    c.put(c.rect(cx + 69, G - 3, cx + 76, G - 2), CREAMD, -1)                   # 箱子上的旧标签
     # 门牌：一块鱼形的小木牌，写着号
-    sg = c.blob([(cx + 30, by - 66), (cx + 37, by - 70), (cx + 46, by - 66), (cx + 37, by - 62)], 6) | c.poly([(cx + 45, by - 66), (cx + 50, by - 70), (cx + 50, by - 62)])
-    c.put(sg, WOOD, q(1.2 * relief(sg, 3))); c.put(c.pts([(cx + 34, by - 67), (cx + 36, by - 66), (cx + 38, by - 67), (cx + 40, by - 65), (cx + 37, by - 65)]), INK, 0); c.cast(sg, 1, 2, 1.5, on=body)
-    c.put(c.pts([(cx + 37, by - 71)]), IRON, 0)
+    fx_, fy_ = cx + 58, by - 96
+    sg = c.blob([(fx_, fy_), (fx_ + 7, fy_ - 4), (fx_ + 16, fy_), (fx_ + 7, fy_ + 4)], 6) | c.poly([(fx_ + 15, fy_), (fx_ + 20, fy_ - 4), (fx_ + 20, fy_ + 4)])
+    c.put(sg, WOOD, q(1.2 * relief(sg, 3))); c.put(c.pts([(fx_ + 4, fy_ - 1), (fx_ + 6, fy_), (fx_ + 8, fy_ - 1), (fx_ + 10, fy_ + 1), (fx_ + 7, fy_ + 1)]), INK, 0); c.cast(sg, 1, 2, 1.5, on=body)
+    c.put(c.pts([(fx_ + 7, fy_ - 5)]), IRON, 0)
+    # 大人够得着的高度：门边一只拉铃，绳头是个毛球；小个子够不着，所以猫洞边另钉了一只小的
+    c.put(c.rect(dx1 + 12, by - 92, dx1 + 12, by - 62), ROPE, -1); pm = c.ell(dx1 + 9, by - 62, dx1 + 15, by - 56); c.put(pm, PINK, q(1.6 * relief(pm, 3)))
+    c.put(c.rect(dx1 + 10, by - 95, dx1 + 14, by - 93), IRON, 1); c.cast(pm, 1, 2, 1., on=body)
+    c.put(c.rect(fx1 + 5, by - 20, fx1 + 5, by - 12), ROPE, -1); c.put(c.rect(fx1 + 4, by - 12, fx1 + 6, by - 10), PINK, 0)
     return dict(body=body, ring=ring, door=door)
 
 
@@ -583,12 +594,12 @@ def wand_lamp(c, x=283):
 
 
 # ---------------------------------------------------------------- 铃铛球灯
-def ball_lamp(c, x=566):
+def ball_lamp(c, x=622):
     X, Y = c.XX, c.YY
-    sisal(c, x - 4, x + 4, G - 70, G - 4, 301, worn=[(G - 40, G - 22)])
+    sisal(c, x - 4, x + 4, G - 118, G - 4, 301, worn=[(G - 84, G - 58)])
     b = c.rrect(x - 9, G - 5, x + 9, G, 2); c.put(b, IRON, np.where(Y == G - 5, 2., 0.) - 1. * (X > x + 4))
-    c.put(c.rect(x - 6, G - 73, x + 6, G - 70), IRON, np.where(Y == G - 73, 2., -1.))
-    cx_, cy_ = x, G - 86
+    c.put(c.rect(x - 6, G - 121, x + 6, G - 118), IRON, np.where(Y == G - 121, 2., -1.))
+    cx_, cy_ = x, G - 134
     ball = c.ell(cx_ - 13, cy_ - 13, cx_ + 13, cy_ + 13)
     core = c.ell(cx_ - 8, cy_ - 8, cx_ + 8, cy_ + 8)
     c.put(ball, WARMD, 0); c.put(core, WARM, 0)
@@ -606,9 +617,9 @@ def ball_lamp(c, x=566):
 
 
 # ---------------------------------------------------------------- 纸箱屋（不戴项圈的人住）
-def box_house(c, x0=612):
+def box_house(c, x0=648):
     X, Y = c.XX, c.YY
-    x1, y0 = x0 + 132, G - 98
+    x1, y0 = x0 + 166, G - 150                              # 门 76 宽 128 高
     m = c.poly([(x0, G), (x0 + 1, y0 + 4), (x0 + 3, y0), (x1, y0), (x1 + 1, G)])
     flute = (X.astype(int) % 4 == 0)                                                   # 瓦楞透出来的竖纹
     k = 0. + 1. * (X < x0 + 3) - 1. * (X > x1 - 3)
@@ -619,46 +630,52 @@ def box_house(c, x0=612):
     c.add(m & (np.abs(Y - tide) < .7), -1.)
     c.add(m & (Y > tide) & (wave(X * 1.0 + Y * .3, 3, 407) > .6), 1.)                 # 皱起来的反光
     # 胶带：中缝一道，贴歪了；下面一截翘起来
-    tp = c.poly([(x0 + 74, y0), (x0 + 81, y0), (x0 + 83, y0 + 44), (x0 + 76, y0 + 44)])
-    c.put(tp & m, TAPE, 0 + 1. * ((Y.astype(int) + X.astype(int)) % 9 < 2) - 1. * (X > x0 + 80))
-    curl = c.poly([(x0 + 76, y0 + 44), (x0 + 83, y0 + 44), (x0 + 86, y0 + 50), (x0 + 80, y0 + 48)]); c.put(curl, TAPE, 2); c.cast(curl, 1, 2, 1.5, on=m)
+    tp = c.poly([(x0 + 110, y0), (x0 + 117, y0), (x0 + 119, y0 + 64), (x0 + 112, y0 + 64)])
+    c.put(tp & m, TAPE, 0 + 1. * ((Y.astype(int) + X.astype(int)) % 9 < 2) - 1. * (X > x0 + 116))
+    curl = c.poly([(x0 + 112, y0 + 64), (x0 + 119, y0 + 64), (x0 + 122, y0 + 70), (x0 + 116, y0 + 68)]); c.put(curl, TAPE, 2); c.cast(curl, 1, 2, 1.5, on=m)
     c.put(c.rect(x0 + 2, y0 + 3, x1 - 1, y0 + 6) & m & (spots(X, Y, 30, 3, 409, -.5)), TAPE, 0 - 1. * (Y == y0 + 6))   # 顶沿的封箱带，断断续续
     # 印刷：朝上箭头、易碎杯子、一枚大爪印商标（褪色）、条码
     def arrow(ax, ay):
         a = c.poly([(ax, ay + 7), (ax + 5, ay), (ax + 10, ay + 7)]) | c.rect(ax + 3, ay + 7, ax + 7, ay + 15) | c.rect(ax, ay + 18, ax + 10, ay + 19)
         c.put(a & m & ~(cellrand(X, Y, 410) < .18), CARDD, -2)
-    arrow(x1 - 15, y0 + 34)
-    cup = c.poly([(x1 - 15, y0 + 12), (x1 - 5, y0 + 12), (x1 - 8, y0 + 21), (x1 - 12, y0 + 21)]) | c.rect(x1 - 10, y0 + 21, x1 - 10, y0 + 26) | c.rect(x1 - 13, y0 + 27, x1 - 7, y0 + 27)
+    arrow(x0 + 8, y0 + 40); arrow(x0 + 8, y0 + 66)
+    cup = c.poly([(x0 + 8, y0 + 16), (x0 + 18, y0 + 16), (x0 + 15, y0 + 25), (x0 + 11, y0 + 25)]) | c.rect(x0 + 13, y0 + 25, x0 + 13, y0 + 30) | c.rect(x0 + 10, y0 + 31, x0 + 16, y0 + 31)
     c.put(cup & m & ~(cellrand(X, Y, 411) < .2), CARDD, -2)
-    paw = c.ell(x0 + 14, y0 + 44, x0 + 30, y0 + 58)
-    for dx, dy in ((-3, -9), (4, -13), (12, -13), (19, -8)): paw |= c.ell(x0 + 14 + dx, y0 + 44 + dy, x0 + 20 + dx, y0 + 51 + dy)
+    pxx, pyy = x0 + 128, y0 + 56
+    paw = c.ell(pxx, pyy, pxx + 20, pyy + 17)
+    for dx, dy in ((-4, -11), (4, -16), (14, -16), (23, -10)): paw |= c.ell(pxx + dx, pyy + dy, pxx + 7 + dx, pyy + 8 + dy)
     c.put(paw & m & (spots(X, Y, 6, 6, 412, -.35)), RED.new(L=.60, C=.07), -1)
     for i, w in enumerate((1, 2, 1, 1, 3, 1, 2, 1, 1, 2)):                             # 条码
-        xx = x0 + 10 + sum((1, 2, 1, 1, 3, 1, 2, 1, 1, 2)[:i]) + i; c.put(c.rect(xx, y0 + 66, xx + w - 1, y0 + 73) & m, CARDD, -3)
+        xx = x0 + 136 + sum((1, 2, 1, 1, 3, 1, 2, 1, 1, 2)[:i]) + i; c.put(c.rect(xx, y0 + 112, xx + w - 1, y0 + 119) & m, CARDD, -3)
     # 发货单：白纸，红戳，一角翘着
-    lb = c.poly([(x0 + 92, y0 + 50), (x0 + 114, y0 + 50), (x0 + 114, y0 + 66), (x0 + 111, y0 + 69), (x0 + 92, y0 + 69)])
-    c.put(lb, WHITE, np.where(Y == y0 + 50, 0., -1.)); c.put(c.poly([(x0 + 111, y0 + 69), (x0 + 114, y0 + 66), (x0 + 111, y0 + 66)]), WHITE, -3)
-    scribble(c, x0 + 94, y0 + 53, 14, 4, INK, 11, gap=3, on=lb); st = c.ell(x0 + 104, y0 + 59, x0 + 112, y0 + 67) & lb & ((X.astype(int) + Y.astype(int)) % 2 == 0); c.put(st, RED, 0)
+    lx_, ly_ = x0 + 112, y0 + 84
+    lb = c.poly([(lx_, ly_), (lx_ + 22, ly_), (lx_ + 22, ly_ + 16), (lx_ + 19, ly_ + 19), (lx_, ly_ + 19)])
+    c.put(lb, WHITE, np.where(Y == ly_, 0., -1.)); c.put(c.poly([(lx_ + 19, ly_ + 19), (lx_ + 22, ly_ + 16), (lx_ + 19, ly_ + 16)]), WHITE, -3)
+    scribble(c, lx_ + 2, ly_ + 3, 14, 4, INK, 11, gap=3, on=lb); st = c.ell(lx_ + 12, ly_ + 9, lx_ + 20, ly_ + 17) & lb & ((X.astype(int) + Y.astype(int)) % 2 == 0); c.put(st, RED, 0)
     c.cast(lb, 1, 1, 1., on=m)
 
     # 大门：割出来的口子，瓦楞边露着；里面挂一床百衲被当门帘
-    dx0, dx1, dt = x0 + 30, x0 + 76, G - 76
+    dx0, dx1, dt = x0 + 28, x0 + 104, G - 128
     door = c.poly([(dx0, G), (dx0 + 1, dt + 2), (dx1 - 1, dt), (dx1, G)])                # 手割的，不正
     c.put(door, DARK, q(.8 * bnoise(X, Y, 12, 9, 420)))
     ed = grow(door, 1) & ~door & m & (Y < G)
     c.put(ed, CARD, np.where((X.astype(int) + Y.astype(int)) % 2 == 0, 2., -2.))        # 瓦楞断口
-    qx = door & (X < dx0 + 26 - 5 * np.sin((Y - dt) / 9.))                              # 掀到一边的被子
+    qx = door & (X < dx0 + 36 - 7 * np.sin((Y - dt) / 13.))                              # 掀到一边的被子
     row = np.floor((Y + 2 * np.sin(X * .4)) / 8); col = np.floor((X + (row % 2) * 4 + cellrand(row, 3, 418) * 3) / 8)
     pick = (cellrand(col, row, 419) * 5).astype(int)
-    for i, m_ in enumerate((PINKD, LILAC, CREAMD, TECH, YELD)):
-        c.put(qx & (pick == i), m_, -1 - 1. * (X > dx0 + 16) + q(.7 * bnoise(X, Y, 4, 9, 421 + i)))
+    for i, m_ in enumerate((PINKD, CREAMD, CREAMD, TECH, CARDD)):
+        c.put(qx & (pick == i), m_, -2 - 1. * (X > dx0 + 22) + q(.7 * bnoise(X, Y, 4, 9, 421 + i)))
     c.add(qx & ((((Y + 2 * np.sin(X * .4)).astype(int)) % 8 == 0) | (((X + (row % 2) * 4 + cellrand(row, 3, 418) * 3).astype(int)) % 8 == 0)), -1.)
-    c.add(qx & (np.abs(X - (dx0 + 26 - 5 * np.sin((Y - dt) / 9.))) < 1.5), -1.)             # 被子边
+    c.add(qx & (np.abs(X - (dx0 + 36 - 7 * np.sin((Y - dt) / 13.))) < 1.5), -1.)             # 被子边
     c.put(door & c.rect(dx0, dt + 3, dx1, dt + 4), ROPE, 0)                               # 挂被子的绳
     # 屋里：一盏蜡烛（不用青光的人家），一摞书，一把小凳
     cd = door & c.rect(dx1 - 12, G - 30, dx1 - 10, G - 24); c.put(cd, WHITE, -1); c.put(door & c.pts([(dx1 - 11, G - 32), (dx1 - 11, G - 31)]), WARM, 0)
     c.put(door & c.rect(dx1 - 18, G - 23, dx1 - 4, G - 22), WOOD, -1); c.put(door & (c.rect(dx1 - 17, G - 21, dx1 - 16, G - 1) | c.rect(dx1 - 6, G - 21, dx1 - 5, G - 1)), WOODD, -2)
-    c.glow(dx1 - 11, G - 31, (22, 14, 7), WARMRGB, (.10, .16, .24), clip=door)
+    c.glow(dx1 - 11, G - 31, (30, 18, 8), WARMRGB, (.10, .16, .24), clip=door)
+    # 屋里墙上：一根绳上夹着几张照片，一只挂着的旧项圈（摘下来的）
+    c.put(door & ~qx & c.line([(dx0 + 34, dt + 30), (dx1 - 2, dt + 36)], 1), ROPE, -2)
+    for i, x in enumerate((dx0 + 44, dx0 + 54, dx0 + 65)): c.put(door & ~qx & c.rect(x, dt + 33 + i, x + 6, dt + 40 + i), (CREAMD, WHITE, PINK)[i], -3)
+    c.put(door & ~qx & (c.ell(dx1 - 16, dt + 52, dx1 - 6, dt + 62) & ~c.ell(dx1 - 14, dt + 54, dx1 - 8, dt + 60)), IRON, 0); c.put(door & c.pts([(dx1 - 11, dt + 62)]), CYX, -2)
     for i, (m_, w) in enumerate(((BLUE, 9), (RED, 8), (CREAMD, 10))):
         c.put(door & c.rect(dx1 - 19 + i, G - 3 - i * 3, dx1 - 19 + i + w, G - 1 - i * 3), m_, -2 - 1. * (Y == G - 1 - i * 3))
     c.cast(~door & grow(door, 3), 3, 4, 2., on=door & ~qx)
@@ -673,7 +690,7 @@ def box_house(c, x0=612):
     c.put(c.line([(dx0 - 11, dt + 9), (dx0 - 9, G - 1)], 1), WOODD, 1)
 
     # 窗：割三边往上掀的小窗，窗台一只罐头种着花
-    wx0, wy0 = x0 + 92, y0 + 12
+    wx0, wy0 = x0 + 126, y0 + 18
     win = c.rect(wx0, wy0, wx0 + 22, wy0 + 20); c.put(win, DARK, q(.6 * bnoise(X, Y, 7, 7, 430)))
     c.put(grow(win, 1) & ~win & m, CARD, np.where((X.astype(int) + Y.astype(int)) % 2 == 0, 2., -2.))
     c.put(win & (X == wx0 + 11), CARDD, -2)
@@ -692,46 +709,57 @@ def box_house(c, x0=612):
     c.put(hole & c.pts([(hx + 5, G - 9), (hx + 9, G - 9)]), WARM, 0)                         # 洞里一双眼睛
 
     # 顶上：一块塑料布，用砖压着；再摞一只小箱子
-    tarp = c.poly([(x0 + 4, y0 - 2), (x0 + 70, y0 - 3), (x0 + 73, y0 + 6), (x0 + 66, y0 + 4), (x0 + 58, y0 + 9), (x0 + 40, y0 + 5), (x0 + 22, y0 + 8), (x0 + 2, y0 + 5)])
+    tarp = c.poly([(x0 + 4, y0 - 2), (x0 + 88, y0 - 3), (x0 + 91, y0 + 6), (x0 + 82, y0 + 4), (x0 + 70, y0 + 10), (x0 + 48, y0 + 5), (x0 + 26, y0 + 9), (x0 + 2, y0 + 5)])
     c.put(tarp, TECH.new(L=.66, C=.04, h=200), q(1.1 * bnoise(X, Y, 6, 3, 440)) + 1. * (Y <= y0 - 1) - 1. * (Y > y0 + 4))
     c.cast(tarp, 1, 2, 1.5, on=m)
-    for bx in (x0 + 10, x0 + 52):
+    for bx in (x0 + 10, x0 + 66):
         br = c.rect(bx, y0 - 7, bx + 11, y0 - 3); c.put(br, RED.new(L=.55, C=.08, h=35), np.where(Y == y0 - 7, 1., 0.) - 1. * (X > bx + 8) - 1. * spots(X, Y, 3, 2, bx, .3))
-    S, hS = cube(c, x0 + 80, y0 - 37, x0 + 128, y0 - 1, CARD, 450, hole=(x0 + 100, y0 - 19, 9))
+    S, hS = cube(c, x0 + 96, y0 - 37, x0 + 144, y0 - 1, CARD, 450, hole=(x0 + 116, y0 - 19, 9))
     c.add(S & flute & spots(X, Y, 9, 9, 451, .1), -1.)
-    c.put(c.rect(x0 + 80, y0 - 30, x0 + 128, y0 - 27) & S, TAPE, 0 - 1. * (X > x0 + 124))
+    c.put(c.rect(x0 + 96, y0 - 30, x0 + 144, y0 - 27) & S, TAPE, 0 - 1. * (X > x0 + 140))
     c.cast(S, 2, 3, 1.5, on=m)
-    c.put(hS & c.rect(x0 + 96, y0 - 17, x0 + 104, y0 - 12), CREAMD, -1)                       # 洞里一团睡着的毛
+    c.put(hS & c.rect(x0 + 112, y0 - 17, x0 + 120, y0 - 12), CREAMD, -1)                       # 洞里一团睡着的毛
     # 屋顶上的风向鸡是一只纸折的鱼；一根竹竿挑着晾衣绳
-    pole = c.rect(x1 - 3, y0 - 44, x1 - 2, y0); c.put(pole, WOOD, np.where(X == x1 - 3, 1., -1.))
+    pole = c.rect(x1 - 3, y0 - 16, x1 - 2, y0); c.put(pole, WOOD, np.where(X == x1 - 3, 1., -1.))
     # 手写的门牌：一块撕下来的纸板，歪着钉
-    bd = c.poly([(x0 + 4, G - 46), (x0 + 24, G - 49), (x0 + 25, G - 38), (x0 + 5, G - 35)]); c.put(bd, CREAM, q(.7 * bnoise(X, Y, 5, 4, 460))); scribble(c, x0 + 7, G - 45, 14, 3, INK, 13, gap=3, on=bd); c.cast(bd, 1, 2, 1.5, on=m); c.put(c.pts([(x0 + 14, G - 47)]), IRON, -1)
+    bd = c.poly([(x0 + 3, G - 46), (x0 + 23, G - 49), (x0 + 24, G - 38), (x0 + 4, G - 35)]); c.put(bd, CREAM, q(.7 * bnoise(X, Y, 5, 4, 460))); scribble(c, x0 + 6, G - 45, 14, 3, INK, 13, gap=3, on=bd); c.cast(bd, 1, 2, 1.5, on=m); c.put(c.pts([(x0 + 14, G - 47)]), IRON, -1)
     c.cast(m, 3, 0, 0., on=None)
-    return x1 - 3, y0 - 42
+    return x1 - 3, y0 - 14
 
 
 # ---------------------------------------------------------------- 右半条街
 def right_end(c, line_from):
     X, Y = c.XX, c.YY
     # 激光笔路灯：一根细杆，头上一只会转的笔，在地上打一个红点
-    px = 936
-    c.put(c.rect(px, 96, px + 1, G - 1), IRON, np.where(X == px, 1., -1.))
+    px = 1096
+    HY = 74                                                 # 灯头的高度：比大个子的头顶高
+    c.put(c.rect(px, HY, px + 1, G - 1), IRON, np.where(X == px, 1., -1.))
     b = c.poly([(px - 4, G - 1), (px - 2, G - 9), (px + 3, G - 9), (px + 5, G - 1)]); c.put(b, IRON, cylk(X, px - 4, 10))
-    for y in (120, 160, 196): c.put(c.rect(px - 1, y, px + 2, y), TECH, 1)
-    hd = c.poly([(px - 9, 99), (px - 6, 104), (px + 6, 96), (px + 3, 91)]); c.put(hd, TECH, np.where(Y - 96 + (X - px) * .6 < 0, 2., -1.))
-    c.put(c.pts([(px - 8, 102), (px - 9, 101)]), RED, 1); c.put(c.pts([(px + 4, 93)]), CY, 0)
-    dotx = 884
+    for y in (104, 140, 176, 204): c.put(c.rect(px - 1, y, px + 2, y), TECH, 1)
+    hd = c.poly([(px - 9, HY + 3), (px - 6, HY + 8), (px + 6, HY), (px + 3, HY - 5)]); c.put(hd, TECH, np.where(Y - HY + (X - px) * .6 < 0, 2., -1.))
+    c.put(c.pts([(px - 8, HY + 6), (px - 9, HY + 5)]), RED, 1); c.put(c.pts([(px + 4, HY - 3)]), CY, 0)
+    dotx = 1012
     c.put(c.rect(dotx - 1, G, dotx + 1, G), RED.new(L=.70, C=.16, emis=True), 0)
     c.glow(dotx, G, (6, 3), oklch(.68, .17, 25), (.16, .3), sy=.5)
     # 晾衣绳：从纸箱屋顶上的竹竿拉到灯杆。大人的衣服和小个子的衣服晾在一起
-    x0, y0 = line_from; x1, y1 = px, 100
+    x0, y0 = line_from; x1, y1 = px, HY + 4
     L_ = lambda x: y0 + (y1 - y0) * (x - x0) / (x1 - x0) + 9 * 4 * ((x - x0) / (x1 - x0)) * (1 - (x - x0) / (x1 - x0))
     ln = c.line([(x, L_(x)) for x in range(x0, x1 + 1, 3)], 1); c.put(ln, ROPE, -2)
 
     def hang(x, w, h, mat, seed, kind='shirt', stripe=None):
         y = int(L_(x + w / 2)) + 1
-        if kind == 'dress':                                   # 巨大的连衣裙：肩带、收腰、下摆不齐
-            g = c.poly([(x + 6, y), (x + 10, y), (x + w / 2, y + 5), (x + w - 10, y), (x + w - 6, y), (x + w - 3, y + 16), (x + w - 5, y + 24), (x + w + 2, y + h - 2), (x + w * .6, y + h), (x + w * .3, y + h - 3), (x - 2, y + h - 1), (x + 5, y + 24), (x + 3, y + 16)])
+        if kind == 'dress':                                   # 巨大的背带裙：两根肩带、方胸片、腰上一道带子、打褶的大下摆
+            wy_ = y + int(h * .34)
+            g = c.rect(x + 9, y, x + 13, y + 10) | c.rect(x + w - 13, y, x + w - 9, y + 10) | c.rect(x + 7, y + 9, x + w - 7, wy_)
+            g |= c.poly([(x + 5, wy_), (x + w - 5, wy_), (x + w + 4, y + h - 3), (x + w * .75, y + h), (x + w * .5, y + h - 2), (x + w * .25, y + h), (x - 4, y + h - 2)])
+            pleat = ((X - x + (Y - wy_) * (X - x - w / 2) / (h * 1.6)).astype(int) % 7 == 0) & (Y > wy_ + 3)
+            c.put(g, mat, 0. + 1. * (X < x + 9) - 1. * (X > x + w - 8) - 1. * pleat - 1. * spots(X, Y, 9, 12, seed + 1, .62))
+            c.put(g & (Y >= wy_ - 1) & (Y <= wy_ + 2), PINKD, np.where(Y == wy_ - 1, 0., -1.))
+            c.put(g & c.rect(x + w / 2 - 5, y + 13, x + w / 2 + 5, y + 21), mat, -1); c.add(g & c.rect(x + w / 2 - 5, y + 13, x + w / 2 + 5, y + 13), -1.)     # 胸前的口袋
+            c.put(c.pts([(x + 11, y + 10), (x + w - 11, y + 10)]), YELD, 1)                     # 两颗扣子
+            c.add(g & ~shrink(g, 1) & (Y > y + h - 5), -1.)
+            for cx_ in (x + 11, x + w - 11): c.put(c.rect(cx_, y - 2, cx_, y + 1), WOOD, 1)
+            return g
         elif kind == 'shirt':
             g = c.poly([(x, y + 1), (x + w, y + 1), (x + w + 3, y + 5), (x + w, y + 7), (x + w, y + h), (x, y + h - 1), (x, y + 7), (x - 3, y + 5)])
         elif kind == 'sock':
@@ -745,22 +773,23 @@ def right_end(c, line_from):
         for cx_ in ((x + 2, x + w - 2) if w > 8 else (x + w // 2,)):     # 夹子
             c.put(c.rect(cx_, y - 2, cx_, y + 1), WOOD, 1)
         return g
-    hang(x0 + 12, 36, 62, PINK, 501, 'dress')
-    hang(x0 + 58, 9, 11, WHITE, 502, 'shirt')
-    hang(x0 + 72, 3, 8, LILAC, 503, 'sock'); hang(x0 + 79, 3, 8, LILAC, 504, 'sock')
-    hang(x0 + 92, 44, 38, CREAM, 505, 'blanket', stripe=BLUE)
-    hang(x0 + 146, 10, 12, YELD, 506, 'shirt')
+    hang(x0 + 14, 62, 96, PINK, 501, 'dress')
+    hang(x0 + 88, 9, 11, WHITE, 502, 'shirt')
+    hang(x0 + 102, 3, 8, LILAC, 503, 'sock'); hang(x0 + 109, 3, 8, LILAC, 504, 'sock')
+    hang(x0 + 124, 60, 46, CREAM, 505, 'blanket', stripe=BLUE)
+    hang(x0 + 196, 10, 12, YELD, 506, 'shirt')
+    hang(x0 + 214, 13, 40, LILAC, 507, 'sock'); hang(x0 + 234, 13, 40, LILAC, 508, 'sock')        # 大人的袜子，和上面那双小的是一个颜色
     # 人字梯：小个子晾衣服用的，顶上搁着一只衣篮
-    lx = x0 + 52
+    lx = x0 + 100; LT = 118
     for sx in (-1, 1):
-        rail = c.line([(lx + sx * 3, 150), (lx + sx * 14, G - 1)], 2); c.put(rail, WOOD, 1. if sx < 0 else -1.)
-    for i in range(1, 9):
-        y = 150 + i * 8.4; hw = 3 + i * 1.22; c.put(c.rect(lx - hw + 1, y, lx + hw - 1, y), WOOD, 0 if i % 3 else -1)
-    c.put(c.rect(lx - 5, 148, lx + 5, 150), WOODD, np.where(Y == 148, 1., -1.))
-    bk = c.poly([(lx - 7, 138), (lx + 7, 138), (lx + 5, 147), (lx - 5, 147)]); c.put(bk, ROPE, q(1.3 * relief(bk, 4)) - 1. * ((X.astype(int) + Y.astype(int) * 2) % 3 == 0))
-    cl = c.blob([(lx - 6, 138), (lx - 2, 133), (lx + 3, 135), (lx + 6, 138)], 6); c.put(cl, WHITE, q(1.5 * relief(cl, 3)))
+        rail = c.line([(lx + sx * 3, LT), (lx + sx * 14, G - 1)], 2); c.put(rail, WOOD, 1. if sx < 0 else -1.)
+    for i in range(1, 12):
+        y = LT + i * 8.6; hw = 3 + i * .92; c.put(c.rect(lx - hw + 1, y, lx + hw - 1, y), WOOD, 0 if i % 3 else -1)
+    c.put(c.rect(lx - 5, LT - 2, lx + 5, LT), WOODD, np.where(Y == LT - 2, 1., -1.))
+    bk = c.poly([(lx - 7, LT - 12), (lx + 7, LT - 12), (lx + 5, LT - 3), (lx - 5, LT - 3)]); c.put(bk, ROPE, q(1.3 * relief(bk, 4)) - 1. * ((X.astype(int) + Y.astype(int) * 2) % 3 == 0))
+    cl = c.blob([(lx - 6, LT - 12), (lx - 2, LT - 17), (lx + 3, LT - 15), (lx + 6, LT - 12)], 6); c.put(cl, WHITE, q(1.5 * relief(cl, 3)))
     # 公告牌：木头的，带一条窄檐。贴着本月发货的指标表、一张小孩画的画、几张告示
-    bx0, bx1, by0, by1 = 868, 918, 150, 192
+    bx0, bx1, by0, by1 = 1022, 1072, 128, 170             # 板心在大个子的眼睛高度，小个子要仰头看
     for x in (bx0 + 5, bx1 - 6): c.put(c.rect(x, by0 + 4, x + 2, G - 1), WOODD, np.where(X == x, 1., -1.) - 1. * (cellrand(X, Y, 510) < .1))
     bd = c.rect(bx0, by0, bx1, by1)
     plank = np.floor((Y - by0) / 7)
@@ -781,7 +810,7 @@ def right_end(c, line_from):
         pp = c.rect(x, y, x + w, y + h); c.put(pp, CREAM if i else YELF, -1 + 1. * (Y == y)); scribble(c, x + 1, y + 2, w - 2, (h - 2) // 3, INK, sd_, gap=3, on=pp); c.put(c.pts([(x + w // 2, y)]), RED if i % 2 else CYX, 0)
         c.cast(pp, 1, 1, 1., on=bd)
     # 鱼罐头垃圾桶：拉环掀着，露出一根鱼骨
-    tx = 788
+    tx = 828
     tb = c.rrect(tx, G - 22, tx + 17, G - 1, 2)
     rib = ((Y - G).astype(int) % 5 == 0)
     c.put(tb, TECH, cylk(X, tx, 18) - 1. * rib - 1. * spots(X, Y, 5, 7, 520, .45))
@@ -795,19 +824,19 @@ def right_end(c, line_from):
 def street_props(c):
     X, Y = c.XX, c.YY
     # 门口的饭碗：一只大得能洗脸的，旁边一只小的。大碗上写着名字
-    for x, w, h, m_, sd_ in ((303, 27, 11, WHITE, 601), (333, 9, 5, BLUE, 602)):
+    for x, w, h, m_, sd_ in ((304, 30, 13, WHITE, 601), (294, 8, 5, BLUE, 602)):
         bw = c.poly([(x, G - h), (x + w, G - h), (x + w - 3, G - 1), (x + 3, G - 1)])
         c.put(bw, m_, cylk(X, x, w + 1) + 1. * (Y == G - h) - 1. * (Y >= G - 2) - 1. * spots(X, Y, 5, 4, sd_, .55))
         if w > 20:
             c.put(bw & c.rect(x + 2, G - h + 3, x + w - 2, G - h + 4), CYX, 0); scribble(c, x + 9, G - 4, 9, 1, INK, 603, on=bw)
             fd = c.blob([(x + 4, G - h), (x + 9, G - h - 3), (x + 16, G - h - 2), (x + 23, G - h)], 6) & (Y < G - h); c.put(fd, ROPE.new(L=.52, C=.06, h=50), q(1.5 * relief(fd, 2)) - 1. * (cellrand(X, Y, 604) < .3))
     # 奶瓶：两只满的一只空的，放在小猫洞的踏脚边
-    for i, (x, full) in enumerate(((498, 1), (503, 1), (509, 0))):
+    for i, (x, full) in enumerate(((566, 1), (571, 1), (577, 0))):
         bt = c.rect(x, G - 9, x + 3, G - 1) | c.rect(x + 1, G - 12, x + 2, G - 10)
         c.put(bt, WHITE if full else GLASS.new(L=.70, C=.03), np.where(X == x, 1., np.where(X == x + 3, -2., 0.)))
         c.put(c.rect(x + 1, G - 13, x + 2, G - 13), CYD if full else IRON, 0)
     # 门垫：一块抓板，毛边
-    mt = c.rect(404, G - 2, 452, G - 1); c.put(mt, ROPE, np.where(Y == G - 2, 1., -1.) - 1. * (cellrand(X, Y, 610) < .3)); fringe(c, 400, 403, G - 2, ROPE, 611, 2); fringe(c, 453, 456, G - 2, ROPE, 612, 2)
+    mt = c.rect(422, G - 2, 514, G - 1); c.put(mt, ROPE, np.where(Y == G - 2, 1., -1.) - 1. * (cellrand(X, Y, 610) < .3)); fringe(c, 418, 421, G - 2, ROPE, 611, 2); fringe(c, 515, 518, G - 2, ROPE, 612, 2)
     # 左头：一摞发货的木箱，上面搭着一条毯子。可以躲人
     for i, (x, y, w, h) in enumerate(((2, G - 26, 31, 25), (6, G - 46, 24, 20))):
         cr = c.rect(x, y, x + w, y + h)
@@ -820,13 +849,13 @@ def street_props(c):
     bl = c.poly([(4, G - 49), (32, G - 49), (33, G - 40), (30, G - 36), (27, G - 41), (9, G - 44), (5, G - 46)])
     c.put(bl, LILAC, q(1.0 * wave(X + Y * .3, 5, 630)) + 1. * (Y <= G - 48) - 1. * (X.astype(int) % 6 == 0)); c.cast(bl, 1, 2, 1.5, on=c.mid == WOOD.id)
     # 路面：石板缝里的草、一个排水口（里面透青光）、掉在地上的羽毛和毛团
-    for x, n, sd_ in ((88, 4, 1), (270, 3, 2), (336, 5, 3), (530, 3, 4), (598, 4, 5), (760, 5, 6), (848, 3, 7), (952, 4, 8)):
+    for x, n, sd_ in ((88, 4, 1), (268, 3, 2), (610, 3, 4), (636, 4, 5), (850, 5, 6), (960, 3, 7), (1010, 4, 8), (1106, 4, 9)):
         r = np.random.default_rng(640 + sd_)
         for i in range(n):
             h = int(r.integers(2, 6)); xx = x + i * 2 + int(r.integers(0, 2)); lean = int(r.integers(-1, 2))
             c.put(c.line([(xx, G - 1), (xx + lean, G - h)], 1), GREEN if r.uniform() < .5 else GREEND, 0 if lean <= 0 else -1)
-    gr = c.rect(588, G, 604, G + 2); c.put(gr, IRON, np.where(Y == G, 1., -2.)); c.put(gr & (X.astype(int) % 3 == 0) & (Y > G), CYD, 0); c.glow(596, G + 1, (9,), CYRGB, (.10,), sy=.4)
-    for x, m_ in ((318, PINK), (470, CREAM), (832, WHITE)):
+    gr = c.rect(888, G, 904, G + 2); c.put(gr, IRON, np.where(Y == G, 1., -2.)); c.put(gr & (X.astype(int) % 3 == 0) & (Y > G), CYD, 0); c.glow(896, G + 1, (9,), CYRGB, (.10,), sy=.4)
+    for x, m_ in ((270, PINK), (630, CREAM), (940, WHITE)):
         c.put(c.pts([(x, G - 1), (x + 1, G - 1), (x + 2, G - 2), (x + 3, G - 2)]), m_, 0)
 
 
@@ -889,7 +918,7 @@ def build_sky():
 
 # ---------------------------------------------------------------- 远景
 R_HILL = Mat(.80, .040, 62, lo=-3, hi=2)
-R_CAN = Mat(.72, .030, 215, lo=-4, hi=3, warm=(.05, 80), cool=(.04, 250))
+R_CAN = Mat(.66, .034, 218, lo=-4, hi=3, warm=(.05, 80), cool=(.04, 250))
 R_TOWN = Mat(.74, .052, 72, lo=-4, hi=3)
 R_TOWN2 = Mat(.67, .050, 62, lo=-4, hi=3)
 
@@ -944,7 +973,7 @@ def build_far():
         m = c.ell(cx - r, cy - r * .8, cx + r, cy + r * .8); c.put(m, sm, k0 + q(1.3 * relief(m, r * .7)))
     for (cx, cy, r) in ((530, -2, 9), (541, 3, 6), (566, -8, 7)):
         m = c.ell(cx - r, cy - r * .7, cx + r, cy + r * .7); c.put(m, sm, q(1.0 * relief(m, r * .7)) - 1)
-    return c.render(fog=(HAZE, .30))
+    return c.render(fog=(HAZE, .20))
 
 
 def build_midfar():
@@ -1015,10 +1044,10 @@ def build_mid():
         c.put(c.rect(x + w * .47, base - 22 - h * .5, x + w * .47 + 4, base - 22 - h * .5 + 3) & hole, WARMD, 0); c.glow(x + w * .5, base - 22 - h * .45, (10, 5), WARMRGB, (.10, .18), clip=hole)
     donut(20, 96, 52, M_YEL, 910); donut(640, 110, 60, M_WALL, 912)
     # 两座后街的猫爬架，比前面的更高更旧
-    for (x, w, seed) in ((250, 44, 920), (838, 50, 922)):
+    for (x, w, seed) in ((196, 30, 920), (862, 34, 922)):
         r = np.random.default_rng(seed)
-        for px in (x, x + w - 6):
-            pm = c.rect(px, -4, px + 5, base); c.put(pm, M_WOOD, cylk(X, px, 6) - 1. * ((Y + (X - px) * .5).astype(int) % 3 == 0) * (cellrand(np.floor(Y / 3), 1, seed) < .6))
+        for px in (x, x + w - 4):
+            pm = c.rect(px, -4, px + 3, base); c.put(pm, M_WOOD, cylk(X, px, 4) - 1. * ((Y + (X - px) * .5).astype(int) % 3 == 0) * (cellrand(np.floor(Y / 3), 1, seed) < .6))
         yy = base - 46
         while yy > 0:
             ext = int(r.integers(6, 18)); side = r.choice([-1, 1])
@@ -1061,23 +1090,23 @@ def build_mid():
             y = int(f(x + w / 2)) + 1
             g = c.poly([(x, y), (x + w, y), (x + w + 1, y + h - 2), (x + w * .5, y + h), (x, y + h - 1)])
             c.put(g, m_, q(1.0 * wave(X + .3 * Y, max(3, w / 4), x)) + 1. * (X < x + 2))
-    wire(294, 60, 392, 100, 8, M_DK, 0)
-    wire(132, 140, 250, 112, 10, M_WOOD, -1, hang=((150, 30, 40, M_CL), (188, 8, 10, M_CL2), (200, 8, 9, M_WALL), (214, 24, 30, M_CL2)))
+    wire(226, 60, 392, 100, 8, M_DK, 0)
+    wire(116, 150, 196, 120, 8, M_WOOD, -1, hang=((130, 30, 40, M_CL), (168, 8, 10, M_CL2)))
     wire(488, 110, 640, 150, 12, M_WOOD, -1, hang=((540, 26, 36, M_WALL), (590, 7, 9, M_CL)))
-    wire(750, 150, 838, 96, 10, M_WOOD, -1, hang=((762, 9, 10, M_CL2), (776, 28, 34, M_CL), (812, 7, 8, M_WALL)))
+    wire(750, 150, 862, 96, 10, M_WOOD, -1, hang=((762, 9, 10, M_CL2), (776, 28, 34, M_CL), (822, 7, 8, M_WALL)))
     # 矮墙（压在它们前面）
     c.put(wall, M_WOOD, k - 1. * spots(X, Y, 7, 12, 902, .5))
     for x in range(30, 960, 133):                                               # 墙上贴的旧告示
         pp = c.rect(x, base - 17, x + 8, base - 7); c.put(pp, M_WALL, 1); scribble(c, x + 1, base - 15, 7, 2, M_DK, 940 + x, gap=3, on=pp)
     cond = c.rect(0, base - 25, 960, base - 24); c.put(cond, TECHD, np.where(Y == base - 25, 1., -1.))            # 墙头一根线管，隔一段一只灯
     for x in range(48, 960, 96): c.put(c.rect(x, base - 27, x + 2, base - 26), CYD, 0); c.glow(x + 1, base - 26, (5,), CYRGB, (.12,))
-    return c.render(fog=(HAZE, .46))
+    return c.render(fog=(HAZE, .50))
 
 
 # ---------------------------------------------------------------- 前景
 F_DK = Mat(.34, .040, 318, lo=-3, hi=3, warm=(.05, 60)); F_DK2 = Mat(.30, .045, 290, lo=-3, hi=3)
 F_GR = Mat(.36, .045, 165, lo=-3, hi=3)
-FW = 1152
+FW = 1376
 
 
 def build_front():
@@ -1090,7 +1119,7 @@ def build_front():
         band2 = ((dy * 8 - dx * 3 + np.cos(dx * 2 + seed)).astype(int) % 3 == 0) & (dx * .6 + dy * .8 > .1)
         c.put(m, F_DK, q(1.7 * relief(m, r * .8)) - 1. * (band | band2))
         st = c.curve([(cx + r * .7, cy + r * .6), (cx + r * 1.3, cy + r * 1.05), (cx + r * 2.0, cy + r * .9), (cx + r * 2.6, cy + r * 1.1)], 2); c.put(st, F_DK, -1)
-    yarn(70, 262, 62, 1); yarn(742, 280, 44, 4)
+    yarn(70, 262, 62, 1); yarn(880, 282, 44, 4)
     # 猫草盆：一只旧浴盆，草长得比人高
     def grass(x0, x1, y, seed, hmax=70):
         r = np.random.default_rng(seed)
@@ -1099,7 +1128,7 @@ def build_front():
             x = x0 + i * 2 + r.uniform(-1, 1); h = r.uniform(.35, 1) * hmax; lean = r.uniform(-.35, .35) * h
             P = spline([(x, y + 2), (x + lean * .3, y - h * .55), (x + lean, y - h)], False, 6)
             c.put(c.line(P, 2 if h > hmax * .6 else 1), F_GR, int(r.integers(-2, 2)))
-    grass(330, 400, 257, 11, 34); grass(1040, 1120, 255, 12, 40)
+    grass(300, 362, 257, 11, 30); grass(1250, 1330, 255, 12, 40)
     return c.render()
 
 
@@ -1123,15 +1152,15 @@ if __name__ == '__main__':
     L['main'] = build_main().render(); L['front'] = build_front()
     L = {k: Image.fromarray(v) for k, v in L.items()}
     for k, im in L.items(): im.save(OUT / f'{k}.png')
-    strip = compose(L, 0, 960); strip.save(OUT / '_preview' / '整条街.png'); strip.resize((2880, 810), Image.NEAREST).save(OUT / '_preview' / '整条街_3倍.png')
-    for i, x in enumerate(range(0, 960, 240)): strip.crop((x, 30, x + 240, 270)).resize((960, 960), Image.NEAREST).save(f'/tmp/z{i}.png')
+    strip = compose(L, 0, MW); strip.save(OUT / '_preview' / '整条街.png'); strip.resize((MW * 3, 810), Image.NEAREST).save(OUT / '_preview' / '整条街_3倍.png')
+    for i, x in enumerate(range(0, 1200, 240)): strip.crop((x, 30, x + 240, 270)).resize((960, 960), Image.NEAREST).save(f'/tmp/z{i}.png')
     # 尺寸对照：人物先用纯色占位（人物另有线程在画），只为了看门、路灯、踏脚的大小对不对
-    ph = Image.new('RGBA', (960, 270)); from PIL import ImageDraw; d = ImageDraw.Draw(ph); col = (*oklch(.42, .05, 320), 255)
+    ph = Image.new('RGBA', (MW, 270)); from PIL import ImageDraw; d = ImageDraw.Draw(ph); col = (*oklch(.42, .05, 320), 255)
     def person(x, h):
-        w = h * .62 if h > 40 else h * .42
+        w = h * .74 if h > 80 else h * .42
         d.rounded_rectangle((x - w / 2, G - h * .72, x + w / 2, G - 1), w * .3, fill=col); d.ellipse((x - h * .19, G - h * .98, x + h * .19, G - h * .62), fill=col)
         for sx in (-1, 1): d.polygon([(x + sx * h * .17, G - h * .86), (x + sx * h * .15, G - h * 1.08), (x + sx * h * .04, G - h * .94)], fill=col)
-    for x, h in ((380, 66), (640, 66), (520, 30), (770, 30), (236, 30)): person(x, h)
-    sc = Image.alpha_composite(strip, ph); sc.resize((2880, 810), Image.NEAREST).save(OUT / '_preview' / '尺寸对照_占位人物_3倍.png')
-    for cam in (40, 440):
+    for x, h in ((392, 124), (620, 108), (930, 116), (570, 56), (860, 56), (236, 56)): person(x, h)
+    sc = Image.alpha_composite(strip, ph); sc.resize((MW * 3, 810), Image.NEAREST).save(OUT / '_preview' / '尺寸对照_占位人物_3倍.png')
+    for cam in (40, 330, 640):
         im = compose(L, cam); im.save(OUT / '_preview' / f'cam_{cam}.png'); im.resize((1440, 810), Image.NEAREST).save(OUT / '_preview' / f'cam_{cam}_3倍.png')

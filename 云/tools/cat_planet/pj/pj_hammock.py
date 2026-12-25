@@ -215,7 +215,7 @@ def people(size):
     d.ellipse((276, G - 27, 288, G - 15), fill=PH)
     for sx in (-1, 1): d.polygon([(282 + sx * 5, G - 23), (282 + sx * 5, G - 31), (282 + sx * 1, G - 26)], fill=PH)
     d.line((287, G - 12, 296, G - 14), fill=PH, width=2)
-    person_small(d, 150, h=30, lean=1)        # 站在牌子前面抬头看的
+    person_small(d, 152, h=52, lean=2)        # 站在牌子前面抬头看的
     return ph
 
 

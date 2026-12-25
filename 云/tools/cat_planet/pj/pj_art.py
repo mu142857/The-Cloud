@@ -271,35 +271,34 @@ def lobby():
     return c, win & ~bars
 
 
-def person_big_sit(d, x, face=-1, h=62):
-    """坐着的大个子占位：一大团，头小，耳朵。"""
-    w = 50
-    d.rounded_rectangle((x - w / 2, G - h * .78, x + w / 2, G - 7), 20, fill=PH)
-    d.ellipse((x - w / 2 - 3, G - 34, x + w / 2 + 3, G - 6), fill=PH)
-    hx = x + face * 6
-    d.ellipse((hx - 13, G - h - 4, hx + 13, G - h + 20), fill=PH)
-    for sx in (-1, 1): d.polygon([(hx + sx * 12, G - h + 4), (hx + sx * 11, G - h - 11), (hx + sx * 3, G - h - 2)], fill=PH)
-    a, b = sorted((x + face * 20, x + face * 36)); d.rounded_rectangle((a, G - 16, b, G - 7), 4, fill=PH)        # 伸出去的脚
+def person_big_sit(d, x, face=-1, h=88):
+    """坐着的大个子占位（站起来约 110 到 120 格）：一大团，头小，耳朵。"""
+    w = 66
+    d.rounded_rectangle((x - w / 2, G - h * .78, x + w / 2, G - 8), 26, fill=PH)
+    d.ellipse((x - w / 2 - 4, G - 44, x + w / 2 + 4, G - 6), fill=PH)
+    hx = x + face * 8
+    d.ellipse((hx - 16, G - h - 4, hx + 16, G - h + 25), fill=PH)
+    for sx in (-1, 1): d.polygon([(hx + sx * 15, G - h + 6), (hx + sx * 14, G - h - 13), (hx + sx * 4, G - h - 2)], fill=PH)
+    a, b = sorted((x + face * 26, x + face * 46)); d.rounded_rectangle((a, G - 18, b, G - 7), 5, fill=PH)        # 伸出去的脚
 
 
-def person_small(d, x, y=G, h=30, lean=0):
-    w = h * .42
-    d.rounded_rectangle((x - w / 2, y - h * .70, x + w / 2, y - 1), w * .3, fill=PH)
+def person_small(d, x, y=G, h=52, lean=0):
+    """小个子占位（约 56 格，和主角差不多高）。"""
+    w = h * .36
+    d.rounded_rectangle((x - w / 2, y - h * .74, x + w / 2, y - 1), w * .3, fill=PH)
     hx = x + lean
-    d.ellipse((hx - h * .19, y - h * .98, hx + h * .19, y - h * .62), fill=PH)
-    for sx in (-1, 1): d.polygon([(hx + sx * h * .17, y - h * .86), (hx + sx * h * .15, y - h * 1.08), (hx + sx * h * .04, y - h * .94)], fill=PH)
+    d.ellipse((hx - h * .15, y - h * .98, hx + h * .15, y - h * .70), fill=PH)
+    for sx in (-1, 1): d.polygon([(hx + sx * h * .14, y - h * .89), (hx + sx * h * .13, y - h * 1.08), (hx + sx * h * .03, y - h * .95)], fill=PH)
 
 
 def lobby_people(size):
     ph = Image.new('RGBA', size); d = ImageDraw.Draw(ph)
-    person_big_sit(d, 254, -1)
+    person_big_sit(d, 256, -1)
     # 升降窝里挤着的一位：只看得见上半身，肉从窝沿溢出来
-    d.rounded_rectangle((116, 150, 178, 206), 22, fill=PH); d.ellipse((108, 186, 186, 206), fill=PH)
-    d.ellipse((134, 130, 160, 156), fill=PH)
-    for sx in (-1, 1): d.polygon([(147 + sx * 12, 140), (147 + sx * 11, 125), (147 + sx * 3, 134)], fill=PH)
-    person_small(d, 322, lean=-2); person_small(d, 410, h=28, lean=1)
-    st = Image.new('RGBA', ph.size); person_small(ImageDraw.Draw(st), 474, y=124, h=28, lean=1)      # 墙里楼梯上的一位，只露半个
-    ph.paste(st.crop((467, 0, 480, 270)), (467, 0))
+    d.rounded_rectangle((110, 122, 184, 206), 28, fill=PH); d.ellipse((104, 180, 190, 206), fill=PH)
+    d.ellipse((130, 92, 164, 128), fill=PH)
+    for sx in (-1, 1): d.polygon([(147 + sx * 16, 106), (147 + sx * 15, 86), (147 + sx * 4, 96)], fill=PH)
+    person_small(d, 312, lean=2); person_small(d, 447, h=50, lean=2)
     return ph
 
 
