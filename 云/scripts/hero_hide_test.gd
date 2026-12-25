@@ -1,12 +1,14 @@
 extends "res://scripts/hero_light_test.gd"
 ## 主角融进场景的试玩（2026-12-25）：scenes/hero_hide_test.tscn，编辑器里打开按 F6。
 ## 作者：「按下一个键就根据场景融入到场景里面」。
-##   ←→ / A D 走，Shift 快走；↓ / S 躲起来，变成身边的东西；再按一次 ↓、或者一走，就变回来。
+##   ←→ / A D 走，Shift 快走；↓ / S 摆个姿势装成背景；再按一次 ↓、或者一走，就变回来。
 ##   1～6、[ ]、L、- =、R、Esc 和 scenes/hero_light_test.tscn 一样（场景、光照、窗口都是它搭的）。
-## 主角是 scripts/hero_hide.gd；这里只多做一件事：把当前场景里能学的几层和物件找出来给他（_sources）。
-## 命令行多一个动作：--do=…,down@2  在第 2 秒按 ↓；--hidetest  把所有场景的几个位置都躲一遍再出来，坏了就报错退出（--only=房间,房间 只走这几个；--hideshots=目录 每处躲好时存一张图，不再出来）。
+##   V 换成上一版（蜷成一团变成身边的东西）对比着看。
+## 主角是 scripts/hero_pose.gd（上一版 scripts/hero_hide.gd）；这里只多做一件事：把当前场景里能学的几层和物件找出来给他（_sources）。
+## 命令行：--pose=star 固定用一个姿势（名字见 hero_pose.gd 的 POSES），--old 用上一版；多一个动作：--do=…,down@2  在第 2 秒按 ↓；--hidetest  把所有场景的几个位置都躲一遍再出来，坏了就报错退出（--only=房间,房间 只走这几个；--hideshots=目录 每处躲好时存一张图，不再出来）。
 
-const HERO := preload("res://scripts/hero_hide.gd")
+const HERO := preload("res://scripts/hero_pose.gd")          # 现在用的：摆搞笑姿势，身上变成背后的景
+const HERO_OLD := preload("res://scripts/hero_hide.gd")      # 上一版：蜷成一团，变成身边的东西（按 V 换着看）
 const HINT2 := {"zh": "←→ 走   ↓ 融进场景，再按一次或一走就变回来   1-6 / [ ] 换场景   L 光照", "en": "←→ move   ↓ blend in, again or move to change back   1-6 / [ ] scene   L lighting",
 	"fr": "←→ marcher   ↓ se fondre, encore ou bouger = retour   1-6 / [ ] lieu   L lumière"}
 
@@ -15,12 +17,18 @@ const SPOTS := {"river_bank": [420.0, 880.0, 1000.0, 1345.0, 1790.0], "market": 
 	"oldstreet": [120.0, 300.0, 670.0, 870.0, 1235.0], "warehouse": [60.0, 400.0, 790.0, 890.0, 1040.0, 1200.0], "southbridge": [150.0, 500.0, 900.0, 1420.0, 1740.0]}
 
 var _downs: Array = []
+var _old := false
+var _force := ""                    # --pose=star：固定用这个姿势
 var _cache := {}                    # 贴图 -> Image
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--do="):
+		if a.begins_with("--pose="):
+			_force = a.trim_prefix("--pose=")
+		elif a == "--old":
+			_old = true
+		elif a.begins_with("--do="):
 			for s in a.trim_prefix("--do=").split(","):
 				if s.begins_with("down@"):
 					_downs.append(float(s.get_slice("@", 1)))
@@ -33,7 +41,11 @@ func _ready() -> void:
 
 
 func _new_hero() -> Hero:
-	return HERO.new()
+	if _old:
+		return HERO_OLD.new()
+	var h := HERO.new()
+	h.force = _force
+	return h
 
 
 func _process(delta: float) -> void:
@@ -58,6 +70,10 @@ func _toggle() -> void:
 func _unhandled_key_input(e: InputEvent) -> void:
 	if e.pressed and not e.echo and e.keycode in [KEY_DOWN, KEY_S]:
 		_toggle()
+		return
+	if e.pressed and not e.echo and e.keycode == KEY_V:
+		_old = not _old
+		_enter(_room, hero.position.x - (stage.origin.x if stage != null else 0.0))
 		return
 	super(e)
 
@@ -122,7 +138,7 @@ func _hide_test() -> void:
 				await get_tree().process_frame
 				if h.state == HeroHide.HIDDEN and h._act_t > 0.3:
 					break
-			var ok := h.state == HeroHide.HIDDEN and h._fake.visible and not h._view.visible
+			var ok := h.state == HeroHide.HIDDEN and (h._fake.visible or h is HeroPose)
 			if shots != "":
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png("%s/%s_%04d.png" % [shots, room, x])
