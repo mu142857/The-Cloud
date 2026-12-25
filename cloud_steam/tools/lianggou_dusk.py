@@ -64,6 +64,8 @@ pile = {}                                            # 白天是哪张图 → �
 for q in D["屋里"]:
     if q["顶掉"] == "火苗": lamps.append(dict(n=q["图"][:-4], pic=take(q["图"], [q["size"][0], q["size"][1] * q["cells"]]), size=q["size"], cells=q["cells"], at=q["at"], z=["main", 3], ms=q["ms"], room=ROOMS[q["屋"]])); continue      # 屋里那盏小油灯的火，盖在屋子那张上面
     pile.setdefault((q["屋"], {"件_桌上的葱": "件_葱家的小桌"}.get(q["顶掉"], q["顶掉"])), []).append(q)
+HOME = SRC.parent.parent / "屋里摆设/傍晚"                # 姥姥家添的两件（sand-things），傍晚那张是 sand-air 给的，写法不一样，换成一样的
+for q in read(HOME / "件.json"): pile[q["house"], "件_" + q["id"]] = [dict(q, 图=HOME / q["图"], at=[q["镇"][i] - G["at"][i] for i in (0, 1)])]
 for (h, over), qs in pile.items():
     b = ROOMS[h].split("/")[0]
     d = next(p for p in WALK[b]["houses" if over == "室内" else "props"] if p["id"] == (h if over == "室内" else over[2:]))
@@ -76,7 +78,7 @@ for (h, over), qs in pile.items():
         assert list(one.size) == q["size"], q
         im.alpha_composite(one, (q["at"][0] - at[0], q["at"][1] - at[1]))
     assert im.getchannel("A").tobytes() == old.getchannel("A").tobytes(), f"{h} 的 {over}：傍晚和白天的轮廓对不上"
-    lamps.append(dict(n=qs[0]["图"][:-4], pic=take(qs[0]["图"], old.size, im), size=list(old.size), cells=1, at=at, z=["main", 2 if over == "室内" else 3], room=ROOMS[h]) | ({} if over == "室内" else {"prop": f"{b}/{d['id']}"}))
+    name = Path(qs[0]["图"]).name; lamps.append(dict(n=name[:-4], pic=take(name, old.size, im), size=list(old.size), cells=1, at=at, z=["main", 2 if over == "室内" else 3], room=ROOMS[h]) | ({} if over == "室内" else {"prop": f"{b}/{d['id']}"}))
 book = dict(_comment="tools/lianggou_dusk.py 生成，别手改。凉沟的傍晚，scripts/lianggou.gd 的 dusk() 读。坐标是沟坐标，镜头 = 镜头左上角。names / table = 镜头 y → 每一种傍晚乘什么；deep = 地底下换成的颜色；deep_at = 哪儿算地底下：黑道和水道（y 过 1400，x 880 → 480），泉眼底下（x 1400 → 1060、y 2060 → 2200）；own = 半路那几层各乘什么，不跟镜头高低变；reach = 走出凉沟多远换回镇上的：往西 x、坐吊篮往下 y、往东 x",
             names=D["乘色"]["层名"], table=D["乘色"]["表"], deep=D["乘色"]["地底"], deep_at=dict(west=[880, 480], below=1400, spring_x=[1400, 1060], spring_y=[2060, 2200]),
             reach=dict(west=[-240, 0], down=[2700, 2883], east=[2760, 3000]), tones=tones, own=own, swap=swap, lamps=lamps)

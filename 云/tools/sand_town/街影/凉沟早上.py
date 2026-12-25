@@ -11,6 +11,7 @@ import sys; from pathlib import Path; sys.dont_write_bytecode = True; import num
      ("扇 = s.多([(1478, 1758), (1499, 1758), (1516, 1690), (1460, 1690)]); 芯 = s.多([(1482, 1758), (1495, 1758), (1503, 1690), (1474, 1690)])", "扇 = s.多([(1478, 1758), (1499, 1758), (1530, 1690), (1480, 1690)]); 芯 = s.多([(1482, 1758), (1495, 1758), (1516, 1690), (1492, 1690)])"),
      ("s.打光(扇 & (s.NZ(4, 22, 30) > .22), .10, (1488, 1762, 92, 70, .56))", "s.打光(扇 & (s.NZ(4, 22, 30) > .22), .09, (1492, 1762, 92, 66, .42))")]
 挂着 = ["布(x, w, 1126, n, c, x)", "布(x, w, 1129, n, c, x, k)", "s.涂(s.线([(x, 1718), (x, 1722)]), (.32, .03, 60)); s.涂((np.abs(X - x) < 1 + (Y - 1721) * .22) & (Y > 1721) & (Y < 1721 + n * .8), (.46, .058, 104 if x % 2 else 82))"]      # 已经拆走会晃的：衣服、草药，两张都不画，免得留个印子
+净 = {'jie': (35, 42), 'lao': (999, -1)}      # 这两家用早上画的墙，只有这几行（晾衣绳，上头夹着衣服角）照旧乘；葱家的葱辫子拆走以后换成了石头，还得乘
 def 画(改):
     t = (沟 / '屋里.py').read_text()
     for a, b in 换: assert t.count(a) == 1, a[:40]; t = t.replace(a, b) if 改 else t
@@ -20,7 +21,9 @@ def 出():
     早, 午 = 画(True), 画(False); o = {}
     for h, a in 早.items():
         底 = np.array(Image.open(f'art/newlook/areas/{块[h]}/houses/{h}/室内.png').convert('RGBA')).astype(float); H, W = 底.shape[:2]; p, q = [np.pad(x[..., :3].astype(float), ((0, max(H - x.shape[0], 0)), (0, max(W - x.shape[1], 0)), (0, 0)), mode='edge')[:H, :W] for x in (a, 午[h])]
-        一样 = (底[..., :3] == q).all(-1, keepdims=True); 比 = np.clip((p + 6) / (q + 6), .4, 2.4); r = 底.copy(); r[..., :3] = np.where(一样, p, np.round(np.clip(底[..., :3] * 比, 0, 255))); o[h] = r.astype(np.uint8); print(h, (W, H), a.shape[:2], '和游戏里现在那张一样的格', round(一样.mean(), 3))
+        一样 = (底[..., :3] == q).all(-1, keepdims=True); 比 = np.clip((p + 6) / (q + 6), .4, 2.4); r = 底.copy(); r[..., :3] = np.where(一样, p, np.round(np.clip(底[..., :3] * 比, 0, 255)))
+        if h in 净: y0, y1 = 净[h]; 行 = np.arange(H)[:, None, None]; r[..., :3] = np.where((行 < y0) | (行 > y1), p, r[..., :3])      # 不一样的都是拆走的衣服、草药背后补的墙：乘出来会多一条白、几道细线，直接用早上画的
+        o[h] = r.astype(np.uint8); print(h, (W, H), a.shape[:2], '和游戏里现在那张一样的格', round(一样.mean(), 3))
     return o
 if __name__ == '__main__':
     O.mkdir(parents=True, exist_ok=True)

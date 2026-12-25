@@ -105,7 +105,7 @@ func add_wides(list: Array) -> void:
 ## 写了 when 的只在那几段有：集市的摊子，收了就只剩架子（架子是另一张）
 func _wide_now(spec: Dictionary) -> bool:
 	if spec.has("needs") and (not area.main.flag(str(spec.needs)) if area.opens == null else area.opens.lit(str(spec.needs)) <= 0.0): return false      # 深井盖着，光照不下来
-	return not spec.has("when") or (area.main.light_part() if _lit(spec) else area.main.part) in spec.when
+	return not spec.has("when") or (area.main.light_part() if _lit(spec) else area.main.part if area.shifts == null else area.shifts.part_of(str(spec.pic))) in spec.when
 
 ## 地上的影子、炉火：跟着光走，不跟着人换班
 static func _lit(spec: Dictionary) -> bool:
@@ -214,6 +214,8 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 
 ## 开张、收摊露几成。天自己往下走的时候（day.gd）：影子和火跟着天慢慢换，摊子出了镜头才换
 func _turn_over(w: Dictionary, view: Rect2, dt: float) -> float:
+	var mine: float = -1.0 if area.shifts == null else area.shifts.shown(str(w.spec.pic))      # 摊主正当面收着、摆着
+	if mine >= 0.0: return mine
 	var want := float(_wide_now(w.spec))
 	var day: Node = area.main.day
 	if not day.on or w.open == want: return move_toward(w.open, want, dt / OPEN)

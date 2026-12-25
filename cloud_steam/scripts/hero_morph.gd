@@ -170,7 +170,7 @@ static func morph(ball: Image, goal: Image, full: Image = null) -> Array:
 	seat = maxi(seat, brim - 7) - 4 if dome else roundi(lerpf(brim, maxi(seat, brim - 6), clampf((r0 - l0 - 5.0 - half * 2.0) / 12.0, 0.0, 1.0)))      # 口够宽就整顶搁在沿上
 	var crown := brim                                       # 帽顶在哪：沉下去的路正好是整顶帽子那么高，不早不晚
 	for q in hat: crown = mini(crown, q.y)
-	var thin := clampf((half * 2.0 + 1.0) / maxf(r0 - l0 + 1.0, 1.0), 0.3, 0.8)      # 沉进去的时候捏到口那么窄
+	var thin := clampf((half * 2.0 + 1.0) / maxf(r0 - l0 + 1.0, 1.0), 0.3, 0.8)      # 牌子一路挪到口沿边上
 	var head := H                                           # 帽子底下那一团最上头在哪
 	for y in range(H - 1, -1, -1):
 		if span[y].x >= 0.0: head = y
@@ -213,7 +213,7 @@ static func morph(ball: Image, goal: Image, full: Image = null) -> Array:
 				var a := lerpf(s.x, to0, far if to0 > s.x else wide_)
 				var b := lerpf(s.y, to1, far if to1 < s.y else wide_)
 				if b - a < 1.0: continue
-				var near := line - y < 7.0
+				var near := line - y < 7.0 * clampf(t * 4.5, 0.0, 1.0)      # 颜色也是一行行爬上来的，头一格不许一下子换掉一大片
 				var from := skin if near else body
 				var onto := im if near else her
 				for x in range(roundi(a), roundi(b)):
@@ -221,15 +221,15 @@ static func morph(ball: Image, goal: Image, full: Image = null) -> Array:
 					if c.a > 0.5 and x >= 0 and x < W: onto.set_pixel(x, y, c)
 		var dy := minf(0.0, roundf(maxf(line, lip)) - seat + 1.0) + roundf(fall * smoothstep(0.1, 0.62, t)) + roundf(sink * (seat - crown + 1.0))
 		var go := int(roundf(slide * smoothstep(0.0, 0.5, t)))
-		var pinch := lerpf(1.0, 0.45 if dome else thin, smoothstep(0.58, 0.88, t))
+		var pinch := lerpf(1.0, 0.45, smoothstep(0.58, 0.88, t)) if dome else 1.0
 		for q in hat:                                         # 帽子骑在长高的口上，最后沉进去
 			var x := q.x + go
 			var y := q.y + int(dy)
 			if sink > 0.05:
-				x = roundi(mouth + (x - mouth) * pinch)
-				if not dome and y >= lip and absf(x - mouth) >= half - 1.0: continue
+				x = roundi(mouth + (x - mouth) * pinch)                # 帽子不捏窄：整顶往下沉，被口沿和肩膀挡住
+				if not dome and y >= lip + roundi((4.0 if t < 0.9 else 0.0) - 6.0 * pow((x - mouth) / 17.0, 2.0)) and absf(x - mouth) >= half - 1.0: continue      # 伸在口外头的帽檐两头翘起来，不齐齐切平
 			if x < 0 or x >= W or y < 0 or y >= H: continue
-			if done and not dome and (sink > 0.05 or x >= span[y].z and x < span[y].w) and (y >= peak[x] or y >= lip + 3): continue
+			if done and not dome and (sink > 0.05 or x >= span[y].z and x < span[y].w) and (y >= peak[x] or y >= lip + 4): continue
 			if under[q.y * W + q.x] == 1 and not done and her.get_pixel(x, y).a > 0.5: continue      # 手还挡着
 			her.set_pixel(x, y, _solid(top.get_pixelv(q)))
 			im.set_pixel(x, y, Color.TRANSPARENT)
@@ -237,7 +237,7 @@ static func morph(ball: Image, goal: Image, full: Image = null) -> Array:
 		var tie := Vector2i(knot.x + go, knot.y + int(dy))      # 牌子拴在帽檐上；帽子沉进去了它还挂在口外头，最后才被拽进去
 		var pull := 0
 		if sink > 0.05:
-			tie.x = roundi(mouth + (tie.x - mouth) * pinch)
+			tie.x = roundi(mouth + (tie.x - mouth) * (pinch if dome else lerpf(1.0, thin, smoothstep(0.58, 0.88, t))))
 			if not dome:
 				var rim := roundi(mouth + half * side)          # 口窄就搭在口沿上，口宽就还在帽檐底下
 				tie.x = clampi(rim, tie.x, maxi(tie.x, knot.x + go)) if side > 0 else clampi(rim, mini(tie.x, knot.x + go), tie.x)

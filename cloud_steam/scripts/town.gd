@@ -74,7 +74,7 @@ func _add_prop(spec: Dictionary, tag: String, dx: float) -> void:
 ## 写了 when 的小物件只在那几段有（摊子开着一张图、收了一张图）。main.set_part() 换一段时叫 set_part()，换掉的图拿走，新的去读
 func _now(spec: Dictionary) -> bool:
 	if spec.has("stock") and area.main.eco and int(area.main.eco.has(spec.stock[0]).stock.get(spec.stock[1], 0)) < int(spec.stock[2]): return false      # 摊上少了一件，那一格就空着
-	return not spec.has("when") or area.main.part in spec.when
+	return not spec.has("when") or (area.main.part if area.shifts == null else area.shifts.part_of(str(spec.id))) in spec.when
 
 ## 天自己往下走的时候（day.gd），还看得见的先不换。返回还有没有没换的
 func set_part() -> bool:
@@ -91,6 +91,18 @@ func set_part() -> bool:
 		_props_in.get_or_add(p.k, []).append(i)
 		area.stream.want_prop(i, p.k)
 	return left
+
+## 只换这一件，看得见也换（stall_shift.gd：摊主当面收的）。on = 摆出来
+func turn(id: String, on: bool) -> void:
+	for c in _same.get(real(id), []):
+		var i: int = _index[c]
+		var p: Dictionary = props[i]
+		if p.off != on: continue
+		if not on and not p.gone: _lift(i)
+		p.off = not on
+		if p.off or p.gone or p.k < 0: continue
+		_props_in.get_or_add(p.k, []).append(i)
+		area.stream.want_prop(i, p.k)
 
 ## 东西落在哪一块。副本只认副本那几块：别的地方没有它（圈尾的东西往右再摆一份，会摆到很远的另一圈头上）
 func _block_for(spec: Dictionary, tag: String) -> int:

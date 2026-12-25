@@ -59,6 +59,7 @@ const HURRY := 3.0                             # 赶回桌子的时候，是平�
 const HURRY_TO := 150.0                        # 离桌子这么近就不赶了
 const WARM := 2.0                              # 送完回来先响铃，几秒以后灯全亮。最后 0.6 秒才亮起来
 const SOON := 2.0                              # 她在它身后、一掉头就照得到：掉头前几秒先响铃，眼睛先转过来。变东西要 1.1 秒
+const FIRST_LOOK := 390.0                      # 她离这一段的头还有几像素，它还全在镜头外头
 const LEAST := 1.8                             # 响了铃，至少隔几秒才许掉头
 enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT, SLEEP, SEND, DOWN }
 const DOZE_UP := 1.7                           # 醒了几秒以后掉草屑、竖着升
@@ -127,6 +128,9 @@ var _fast := false                             # 刚才飞得快，这会儿刹�
 var _jar := 9.0                                # 抖了几秒，和照着哪一串抖
 var _jars: Array = []
 var _told := 0                                 # 掉头前的铃响过了，那会儿往哪边飞。0 = 没响
+var _came := 0.0                               # 上一帧她在哪（镇坐标）
+var _bell_at := -99.0                          # 上一声铃什么时候响的
+var _open := false                             # 她正露在它照得到的那一段里：在这一层、没进棚没进屋
 var _told_at := -99.0                          # 什么时候响的
 var _rang := false                             # 这一趟来，铃响过了没有
 var _stop := -1                                # 她到过的最后一个躲的地方，stops 里第几个
@@ -345,11 +349,29 @@ func _tell() -> void:
 	_glance = 1.2
 	_bell()
 
-func _bell() -> void:
+## 铃响的时候她不在边上，响过了才从棚底下、门里、别的层、路外头进来，灯两秒内就到：补一声短的，眼睛转过来。飞的钟不动
+func _late() -> void:
+	var feet: Vector2 = main.player.feet()
+	var x: float = feet.x - home.x
+	var reach: float = float(rule.light_w) / 2.0
+	var was: bool = _open
+	_open = state == FLY and _level() > 0.5 and not _covered(feet - home) and x > float(rule.from) - reach and x < float(rule.to) + reach
+	if was or not _open or rule.has("shut") or rule.has("lid") or _clock - _bell_at < 1.0 or absf(at.x - feet.x) < reach: return      # 灯就在头上，她看得见
+	var quick: float = maxf(_keep_time(), 1.0) * (HURRY if _rush else 1.0)
+	for i: int in 20:
+		if absf(float(where(_t + (i + 1) * 0.1 * quick)[0]) - x) > reach: continue
+		_glance_at = feet - Vector2(0, 16)
+		_glance = 1.2
+		_bell(true)
+		return
+
+func _bell(brief := false) -> void:
 	_rang = true
+	_bell_at = _clock
 	_shake(spec["机身"]["铃抖"])
 	_lag_v += 60.0 * way                                           # 铃自己荡一下
-	_ring()
+	if brief: _knell.append([0.0, float(_voice("pitch")) * 1.15, true])
+	else: _ring()
 
 ## 跟滑子一个钟的：被耽误了（盯她、捞她）就慢慢赶回拍子上，不跳
 func _keep_time() -> float:
@@ -455,6 +477,28 @@ func cue(x: float, sec: float, beyond: float) -> void:
 	while t < _leg() and float(where(t)[0]) > x: t += 1.0 / 60.0
 	if at.x < beyond or home.x + float(where(t - sec)[0]) < beyond: return
 	_t = fposmod(t - sec, 2.0 * (_leg() + float(rule.hold)))
+	_place()
+	_was = eye.x
+
+## 她头一眼看见它以前（离这一段的头还有 FIRST_LOOK，它整个在镜头外头）：这一趟要是正赶上得等很久、或者得连着躲两回，就拨到只躲一回的那一刻。
+## rule.easy = [从, 到]：_t 在这中间都算松，本来就在里头的不拨。从东边来的差半圈。数核过，见 tools/drone_trip.py
+func _ease_in() -> void:
+	var x: float = main.player.position.x - home.x
+	var was: float = _came
+	_came = x
+	if not rule.has("easy") or state != FLY or _laden or _rush or _about or _again != 0 or rule.has("steady") or _level() < 0.5 or absf(x - was) > 20.0: return
+	var east: bool = was < float(rule.from) - FIRST_LOOK and x >= float(rule.from) - FIRST_LOOK
+	var west: bool = was > float(rule.to) + FIRST_LOOK and x <= float(rule.to) + FIRST_LOOK
+	if not east and not west: return
+	var lap: float = 2.0 * (_leg() + float(rule.hold))
+	var a: float = float(rule.easy[0]) + (lap / 2.0 if west else 0.0)
+	var wide: float = float(rule.easy[1]) - float(rule.easy[0])
+	if fposmod(_t - a, lap) <= wide: return
+	var to: float = fposmod(a + wide / 2.0, lap)
+	var view := Rect2(main.cam_pos, VIEW).grow(float(rule.light_w) / 2.0 + 10.0)
+	for at_x: float in [at.x, home.x + float(where(to)[0])]: if at_x > view.position.x and at_x < view.end.x: return
+	_t = to
+	_told = 0
 	_place()
 	_was = eye.x
 
@@ -700,6 +744,7 @@ func _watch(dt: float) -> void:
 		seen = maxf(seen - dt / float(rule.forget), 0.0)
 		return
 	if p.look.has_method("in_light"): p.look.in_light()      # 样子：站在光里抬手挡一下。只管画，不碰 seen
+	if p.look.has_method("in_light_from"): p.look.in_light_from(at.x)      # 飞碟在哪边：在她前头，逃掉以后就不回头看
 	var moving: bool = _rode < 0.1 if ride else p.look.hide_state() != p.look.FREE or p.state != "ground" or absf(p.velocity.x) > 8.0 or law.hand_out()      # 手在桌上和走动一样，一照就看见
 	seen += dt / float(rule.seen_move if moving else rule.seen_still)
 	if seen >= 1.0: _take()
@@ -1320,6 +1365,7 @@ func _physics_process(dt: float) -> void:
 	_look_over(dt)
 	_second_look()
 	_rounds()
+	_ease_in()
 	if state in [FLY, BACK, SEND]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
 	if state == FLY and _warm < WARM:                      # 灯慢慢亮：0.9 成以前看不见人
 		_warm += dt
@@ -1371,6 +1417,7 @@ func _sway(v: float, dt: float) -> void:
 	var d: float = (eye.x - main.player.position.x) * way         # 负的 = 还没到她头上
 	if _told != 0 and (way != _told or state != FLY): _told = 0      # 掉过头了
 	_tell()
+	_late()
 	if _told != 0: pass
 	elif d > 0.0 or d < -float(rule.warn): _rang = false
 	elif not _rang and state == FLY and not rule.has("lid") and d > -float(b["铃"]) - (140.0 if _rush else 0.0) and _level() > 0.5: _bell()      # 赶路的快，远一点就响

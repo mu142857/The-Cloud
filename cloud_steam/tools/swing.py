@@ -5,9 +5,10 @@
 要加一件：在 HANG 里写一条，重跑 tools/jing_make.py。看样子：python3 -B tools/swing.py 名字 出.gif
 一件 = (画法, 框 [左, 上, 右, 下]（图里的像素，右下不含；两件咬着的可以接着写好几个框）, 拴在哪一行, 最多挪几像素)。前面的先挑走像素。画法：
   摆  整件斜着荡，像灯笼、罐子        布  越往下越软，下摆慢半拍        兜  上沿钉死，布肚子一鼓一瘪（只往下鼓，后面的杆子不会露缺口），框的左右 = 两头拴着的地方
+  杠  秤杆：绕着支点两头上下（tip）      弦  绷着的线：两头不动，当中鼓
   不动  挨得太近、怕被别的框带走的（斜撑）
 改 wave() 或者 pose() 就要一起改 scripts/sway.gd，两边算的必须一样。"""
-import math, sys, zlib
+import json, math, sys, zlib
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -89,22 +90,25 @@ NEAR = {"前景_鱼干": [26, 57, 1.6, 3, "摆"], "前景_辣椒蒜": [24, 60, 1
 
 
 # ---------------------------------------------------------------- 风（和 scripts/sway.gd 一样）
-def wave(u, period):
-    """风推到几成，-1～1 上下。u = 秒 - x/95 + 50 - 这一件晚多少。阵风和 touch.gd 的 wind() 是同一阵（草、布一起倒），这里隔一阵才跟一阵，所以十到十六秒来一回"""
-    k = math.floor(u / 13) * 2; h = abs(math.sin(k * 78.233 + 1.3)) * 43758.5; h -= math.floor(h); s = u - k * 6.5 - h * 3; v = 0.
-    if s > 0:
-        push = math.sin(s * math.pi / 3.2) ** 2 if s < 3.2 else 0.; r = min(s / .8, 1)
-        v = (.55 + .45 * h) * (.5 * push + .95 * r * r * (3 - 2 * r) * math.exp(-max(s - 2, 0) / 1.6) * math.sin(math.tau * s / period))
-    return max(-1.1, min(1.1, v + .2 * math.sin(math.tau * u / (period * 1.7))))
+WIND = json.loads((Path(__file__).resolve().parent.parent / "data/wind.json").read_text())
+
+
+def wave(u, period, big=0.):
+    """风推到几成，-1～1 上下。u = 秒 - x/95 + 50 - 这一件晚多少。和 scripts/wind.gd 的 cloth() 一样，数在 data/wind.json。早上风小，这里不算"""
+    w, c = WIND, WIND["布"]
+    def puff(k):
+        h = abs(math.sin(k * 78.233 + 1.3)) * 43758.5; h -= math.floor(h); s = u - k * w["隔"] - h * w["晚"]
+        if s <= 0: return 0.
+        push = math.sin(s * math.pi / w["长"]) ** 2 if s < w["长"] else 0.; r = min(s / .8, 1)
+        return (.55 + .45 * h) * (1 if k % 2 == 0 else w["小阵"]) * (c["推"] * push + c["荡"] * r * r * (3 - 2 * r) * math.exp(-max(s - 2, 0) / c["停"]) * math.sin(math.tau * s / period))
+    v = c["平时"] * math.sin(math.tau * u / (period * 1.7))
+    if big <= 0: return max(-1.1, min(1.1, v + puff(math.floor(u / w["隔"] / 2) * 2)))
+    last = math.floor(u / w["隔"]); m = 1.1 * (1 + big); return max(-m, min(m, v + sum(puff(k) * (1 + big if k % 2 == 0 else 1) for k in (last, last - 1))))
 
 
 def big_wave(u, period, big):
-    """最前面那层另加一阵大的：十三秒那一阵多推 big 倍，中间那一阵照平常的来（sway.gd 的 wave(…, big)）"""
-    def puff(k):
-        h = abs(math.sin(k * 78.233 + 1.3)) * 43758.5; h -= math.floor(h); s = u - k * 6.5 - h * 3
-        if s <= 0: return 0.
-        push = math.sin(s * math.pi / 3.2) ** 2 if s < 3.2 else 0.; r = min(s / .8, 1); return (.55 + .45 * h) * (.5 * push + .95 * r * r * (3 - 2 * r) * math.exp(-max(s - 2, 0) / 1.6) * math.sin(math.tau * s / period))
-    last = math.floor(u / 6.5); v = .2 * math.sin(math.tau * u / (period * 1.7)) + sum(puff(k) * (1 + big if k % 2 == 0 else 1) for k in (last, last - 1)); return max(-1.1 * (1 + big), min(1.1 * (1 + big), v))
+    """最前面那层另加一阵大的：十三秒那一阵多推 big 倍，中间那一阵照平常的来"""
+    return wave(u, period, big)
 
 
 def late(name, i):
@@ -116,7 +120,7 @@ def late(name, i):
 def _bit(a, mask, kind, top, most, lag, **more):
     """抠一件出来：图 + 数。hold = 拴着的那行在零件里第几行，long = 从拴着的那行到最底下几行"""
     ys, xs = np.nonzero(mask); x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1; im = np.where(mask[..., None], a, 0)[y0:y1, x0:x1].astype(np.uint8)
-    return im, {"kind": kind, "at": [int(x0), int(y0)], "hold": int(top - y0), "long": int(y1 - 1 - top), "most": most, "late": round(lag, 2), **more}
+    return im, {"kind": kind, "at": [int(x0), int(y0)], "hold": int(top - y0), "long": int(top - y0 if kind == "草" else y1 - 1 - top), "most": most, "late": round(lag, 2), **more}
 
 
 def _runs(mask, x0, y0):
@@ -213,9 +217,14 @@ def pose(sheet, size, q, clock=None, x=0, flat=None, shove=0.):
                 u = min(max(b["u"][0] + b["u"][1] * (c + n / 2), 0), 1); i = min(int(u * 6), 5); f = node[i] + (node[i + 1] - node[i]) * (u * 6 - i)
                 k = int(math.sin(math.pi * u) ** .7 * b["most"] * (.5 + .5 * max(-1, min(1, f))) + .5); r = low - top + 1; row = [top + int((j + .5) * r / (r + k)) for j in range(r + k)]; lay(im[row, c:c + n], X + c, Y + top)
             continue
-        mid = x + X + w / 2; P = b.get("period", q["period"]); big = b.get("gust", 0); base = b.get("base", 0) * v(mid, 0, big, P) if "base" in b else 0; soft = b["kind"] == "布"; node = [v(mid, b["late"] + (.16 * P * i / 6 if soft else 0), big, P) for i in range(7)]
+        mid = x + X + w / 2; P = b.get("period", q["period"]); big = b.get("gust", 0); base = b.get("base", 0) * v(mid, 0, big, P) if "base" in b else 0; soft = b["kind"] == "布"; grass = b["kind"] == "草"; node = [v(mid, b["late"] + (.16 * P * i / 6 if soft or grass else 0), big, P) for i in range(7)]
+        q_ = b.get("tip"); tip = (q_[2] * v(x + q_[0], 0, big, q["period"]) + q_[4] * shove) / q_[1] if q_ else 0      # 秤：和 sway.gd 的 tip 一样
+        if b["kind"] == "杠":
+            for i in range(w): lay(im[:, i:i + 1], X + i, Y + math.floor(tip * (X + i + .5 - q_[0]) + .5))
+            continue
+        if q_: Y += math.floor(tip * (q_[3] - q_[0]) + .5)
         for j in range(h):
-            u = min(max((j - b["hold"]) / max(b["long"], 1), 0), 1); i = min(int(u * 6), 5); f = node[i] + (node[i + 1] - node[i]) * (u * 6 - i); d = math.floor(base + (b["most"] * f + b.get("kick", 0) * shove) * (u ** 1.3 if soft else u) + .5); lay(im[j:j + 1], X + d, Y + j)
+            u = min(max((b["hold"] - j if grass else j - b["hold"]) / max(b["long"], 1), 0), 1); i = min(int(u * 6), 5); f = node[i] + (node[i + 1] - node[i]) * (u * 6 - i); d = math.floor(base + (b["most"] * f + b.get("kick", 0) * shove) * (u ** 1.3 if soft else u ** 1.7 if grass else math.sin(math.pi * u) if b["kind"] == "弦" else u) + .5); lay(im[j:j + 1], X + d, Y + j)
     return Image.fromarray(out[:size[1]])
 
 

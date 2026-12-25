@@ -32,3 +32,8 @@ for blk, h in fresh.houses():
     Image.fromarray(new).save(ROOT / "art/newlook/areas" / blk / "houses" / h / "前墙.png"); done.append(f"{blk}/{h}（门洞 {m.sum()} 格）")
 print("门洞贴到重画过的前墙上：" + ("、".join(done) or "没有"))
 if bad: print("\n".join(bad)); sys.exit(1)
+# 两块活板的贴片四边带着一圈路面，是从旧路面上剪的：盖上去把 sand-land 后来补的石缝压没了，照新路面贴回来。贴片里的门和路面现在一格不差，只有石缝那几十格不同
+for b, (x, y), n in (("sand_ji_s2", (340, 581), "活板二"), ("sand_ji_s3", (695, 554), "活板三")):
+    p = ROOT / "art/newlook/areas" / b / "main.png"; road, now = (np.array(Image.open(q).convert("RGBA")) for q in (moved.stone(b, "main"), p)); h, w = np.array(Image.open(moved.held(moved.ART / f"门/井口/{n}.png"))).shape[:2]
+    a, c = road[y:y + h, x:x + w], now[y:y + h, x:x + w]; k = int((a != c).any(-1).sum()); assert k <= 120, (n, k)
+    if k: c[:] = a; Image.fromarray(now).save(p); print(f"{n}：石缝补回 {k} 格")

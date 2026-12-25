@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """赶集路和集市：读 ../云/docs/砂岩星球/赶集路.json、集市.json（只读），出 sand_ganji、sand_ji_* 的 walk.json 和色块图，
-再出 data/maps/sand_ji.json（路人往哪儿站、多密，给 scripts/crowd.gd），并把集市、暗渠有名字的人写进 data/world.json 的 residents。
+再出 data/maps/sand_ji.json（路人往哪儿站、多密，给 scripts/crowd.gd），再往 data/world.json 的 residents 里添还没有的居民（已经有的不动）。
 布局改了就重跑：python3 tools/jishi_build.py，再 --import。walk.json、sand_ji.json 不要手改。
 摊子按四段开合：每个摊两张小图，「摊_名字」是开着（布和货），「摊_名字_收」是收了（布卷在梁上）；木头架子画在 lower 层，四段都在、都能踩。"""
 from daqu import *
@@ -399,15 +399,32 @@ for f in J.D["flow"]:
         flow.append(dict(id=f["id"], line=[q for q in ln if a - 700 < q[0] < b + 700], a=a, b=b, crowd=f["crowd"], way=f["way"]))
 houses = [dict(id=q["block"] + "/" + q["id"], x0=q["rect"][0] - X0, x1=q["rect"][0] + q["rect"][2] - X0, y=q["floors"][0]["y"] - Y0) for q in J.D["rooms"]]
 next(f for f in flow if f["id"] == "西岸排队")["ahead"] = 694      # 大秤立着的时候，排到他过秤了：站在西腿外头、秤盘左边（给sand-build_大秤边上谁站哪.md）
-next(f for f in flow if f["id"] == "西岸排队")["clear"] = [[460, 712]]      # 水铺门口那一排罐子，见 scripts/jar_line.gd
-next(f for f in flow if f["id"] == "西半条街")["clear"] = [[1488, 1666], [1800, 1916]]      # 糖缸到顶姐放罐子那一截不站人：挡着糖缸，也会和顶姐叠上
-next(f for f in flow if f["id"] == "桥头")["clear"] = [[6322 - T0, 6412 - T0]]      # 查人桌跟前不站人，打伞的那个本来贴着桌腿
+# 不站人的几段（sand-things 量的，从 sand_ji_s1 左上角算）：能变的东西跟前、水铺门口那排罐子（scripts/jar_line.gd）、糖缸到顶姐放罐子那一截、查人桌、织毯架。一个 id 有几段的，每段都要
+CLEAR = {
+    "赶集路": [[-830, -772], [-668, -522], [-376, -324], [-320, -260], [-138, -82], [-80, 11]],
+    "西岸排队": [[4, 31], [51, 109], [165, 215], [460, 712], [1175, 1237], [1304, 1376]],
+    "桥头": [[1082, 1172], [1175, 1237], [1304, 1376], [1511, 1680]],
+    "西半条街": [[1175, 1237], [1304, 1376], [1488, 1680], [1800, 1934]],
+    "鼓楼西": [[2959, 3021], [3073, 3156]],
+    "鼓楼底下": [[2959, 3021], [3073, 3156], [3193, 3240], [3280, 3341], [3376, 3448]],
+    "东半条街": [[2959, 3021], [3073, 3156], [3193, 3240], [3280, 3341], [3376, 3448], [3805, 3905], [3947, 4002], [4079, 4141]],
+    "桥尾": [[3805, 3905], [3947, 4002], [4079, 4141]],
+    "东岸": [[4079, 4141]],
+    "木廊西": [[2130, 2288]],
+}
+assert CLEAR.keys() <= {f["id"] for f in flow}
+for f in flow:
+    if f["id"] in CLEAR: f["clear"] = CLEAR[f["id"]]
+next(f for f in flow if f["id"] == "茶馆" and f["line"][0][1] == 820)["empty"] = dict(noon=[3847])      # 晌午茶馆那屏 15 个人，去掉一个站着没事的，就没有两个像的同屏
 loom = json.loads((ROOT / "../云/art/sand_town/桥洞/织毯架/织毯架.json").read_text())      # 木廊上的织毯架（jing_make.py 贴图）：它前头不站人，坐着织的那个排在最前头，别的守摊的才会避开他的长相
-next(f for f in flow if f["id"] == "木廊西")["clear"] = [[loom["不站人"][0] - T0, 7528 - T0]]      # 右头放宽到 7528：再近就和架子的腿叠上
+assert CLEAR["木廊西"][0][0] <= loom["不站人"][0] - T0 and CLEAR["木廊西"][0][1] >= 7528 - T0      # 右头放宽到 7528：再近就和架子的腿叠上
 LOOK = {"板车上的瓜": 18, "花布": 17, "缝补": 16}      # 这三个定死长相，不然和路过的同脸进一屏。摊子、人流动了以后跑 tools/crowd_spots.py 看还有没有同脸的
 assert LOOK.keys() <= {k["shop"] for k in keepers}
 for k in keepers:
     if k["shop"] in LOOK: k["look"] = LOOK[k["shop"]]
+SHIFT = {"陶碗": 24, "花布": 32, "菜筐堆": -32, "卖伞的": 4, "烤饼": 24, "旧帽子": 16}      # 守摊的挪几格，别挡着自己摊前能变的东西
+assert SHIFT.keys() <= {k["shop"] for k in keepers}
+for k in keepers: k["x"] += SHIFT.get(k["shop"], 0)
 keepers.insert(0, dict(shop="织毯架", x=loom["织的人"]["脚"][0] - T0, y=loom["织的人"]["脚"][1] + 292, when=["morning", "noon", "afternoon", "evening"], facing=loom["织的人"]["朝"], look=int(loom["织的人"]["谁"][-2:])))
 (ROOT / "data/maps/sand_ji.json").write_text(json.dumps(dict(_comment="tools/jishi_build.py 生成，别手改。写法看 scripts/crowd.gd 开头", block="sand_ji_s1", flow=flow, keepers=keepers, houses=houses), ensure_ascii=False, indent=1))
 print(f"摊子 {len(stalls)} 张图，守摊的路人 {len(keepers)} 个，人流 {len(flow)} 段")
@@ -464,10 +481,9 @@ s = f.read_text(); i = s.index('"residents": [', s.index('"map": "res://data/map
 depth = 1
 while depth: depth += {"[": 1, "]": -1}.get(s[j], 0); j += 1
 rows = json.loads("[" + s[i:j])
-# 这几个人的站位在 world.json 里手改过（清掉大喝水的以后换样子、坐泥袋、给别人让位、挪开几步），重跑不冲掉：照 world.json 现在的来
-OWN = {"sand_dredger", "sand_roper", "sand_candy", "sand_scribe", "sand_junkman", "sand_canalkid", "sand_jarkeeper", "sand_goose", "sand_crowd_08", "sand_drummer", "sand_gaigai", "sand_cowman"} & {q.get("who") for q in rows}
-folk = [q for q in folk if q["who"] not in OWN] + [q for q in rows if q.get("who") in OWN]
-rows = [q for q in rows if q.get("who") not in OWN and not q["area"].startswith(("sand_ji_", "sand_qu_", "sand_ganji"))] + folk
-s = s[:i] + "\n" + ",\n".join("    " + json.dumps(q, ensure_ascii=False) for q in rows) + "\n   ]" + s[j:]
-json.loads(s); f.write_text(s)
-print(f"world.json：集市和暗渠一共 {len(folk)} 条居民（同一个人一天在几处就有几条）")
+# 集市、暗渠的人在 world.json 里都手改过了（第几天在哪、给别人让位、挪开几步）：已经有的一条都不动，只添还没有的人
+folk = [q for q in folk if q["who"] not in {r.get("who") for r in rows}]
+if folk:
+    s = s[:i] + "\n" + ",\n".join("    " + json.dumps(q, ensure_ascii=False) for q in rows + folk) + "\n   ]" + s[j:]
+    json.loads(s); f.write_text(s)
+print(f"world.json：添了 {len(folk)} 条居民")

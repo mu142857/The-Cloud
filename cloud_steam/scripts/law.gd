@@ -527,7 +527,7 @@ func _stalls() -> Array:
 	var out := []
 	for s in book().get("stalls", []):
 		var o: Vector2 = main.people.corner(s.area)
-		if o.x == INF or not _now(s) or main.eco.late(str(s.owner)): continue
+		if o.x == INF or not _now(s) or main.eco.late(str(s.owner)) or main.area.shifts != null and main.area.shifts.shut(str(s.owner)): continue      # 早上还没摆出来的，不能买也不能偷
 		out.append({"id": "%s/%s" % [s.area, s.id], "owner": str(s.owner), "at": o.x + s.at, "y": o.y + s.y, "stand": o.x + s.stand, "bag": o + main.area.v(s.bag)})
 	return out
 
@@ -535,6 +535,16 @@ func _stalls() -> Array:
 func _restock_ten() -> void:
 	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PICKINGS.DATA))
 	if main.newlook and bool(all.get("ten", false)): eco.restyle("canyon", all.get("ten_goods", {}))
+	_day_goods(all.get("day_goods", {}))
+
+## 从第几天起多几样货（pickings.json 的 day_goods）。天数到了、先做过 need 那件事，才换。need 是旗子不是人，交给 restyle 之前摘掉
+func _day_goods(book_: Dictionary) -> void:
+	var today := int(main.memory.get("slept", 0)) + 1
+	for from: String in book_:
+		var who: Dictionary = book_[from].duplicate()
+		var need := str(who.get("need", ""))
+		who.erase("need")
+		if today >= int(from) and (need == "" or main.flag(need)): eco.restyle("canyon", who)
 
 ## 昨天被她偷光货的：早上人不来、货不摆，只剩架子（economy.gd 的 late）；晌午了，那块地方出了镜头他才来，带着新货。
 ## 人看 world.json 的 unless，摊上那几层看 stream.gd 的 unless，都认 late_<谁> 这个旗子；他没来才有的（扎起来的棚布、光绳头、草席帘）认 here_<谁>。返回还有没有该来还没来的
@@ -669,6 +679,7 @@ func _physics_process(dt: float) -> void:
 	var s := stall_here()
 	if not t.is_empty(): _grab = {"table": t, "t": -0.02}
 	elif not s.is_empty(): open_stall(s)
+	elif _shut_stall(): pass                          # 摊子收着：摊主冲她摆摆手
 	elif is_instance_valid(cart) and not cart.hints().is_empty(): cart.talk()
 	elif is_instance_valid(scale) and scale.near_jar(): scale.take_jar()
 	elif is_instance_valid(ears) and ears.near_gift(): ears.take_gift()
@@ -1142,6 +1153,18 @@ func stall_here() -> Dictionary:
 	if _lamp(f) != null: return {}                    # 灯快到了，先躲
 	for s in stalls: if absf(f.x - s.stand) < 18.0 and absf(f.y - s.y) < 12.0: return s
 	return {}
+
+## 她站在一家收着的摊子跟前，摊主还在：叫他理她一下
+func _shut_stall() -> bool:
+	var f: Vector2 = main.player.feet()
+	if not is_instance_valid(pickings) or _lamp(f) != null: return false
+	for s: Dictionary in book().get("stalls", []):
+		var o: Vector2 = main.people.corner(s.area)
+		if o.x == INF or absf(f.x - o.x - float(s.stand)) > 24.0 or absf(f.y - o.y - float(s.y)) > 12.0: continue
+		if stalls.any(func(q: Dictionary) -> bool: return str(q.owner) == str(s.owner)) or not pickings.wave_off(str(s.owner)): continue
+		main.player.facing = 1 if o.x + float(s.at) >= f.x else -1
+		return true
+	return false
 
 ## 哪只飞碟的灯快到 feet、或者正照着
 func _lamp(feet: Vector2) -> Node2D:

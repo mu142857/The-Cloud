@@ -5,7 +5,7 @@ def 算(F):
     P = np.stack([((f - F[0]) * D).sum(-1) / np.maximum(长, 1) for f in F]); return P, 动, K
 if __name__ == '__main__':
     for f in sorted(Path(sys.argv[1]).glob('*.npz')):
-        F = np.load(f)['F']; P, 动, K = 算(F); 差 = np.stack([P[i] - K[i] for i in range(8)]); 坏 = 动 & (np.abs(差).max(0) > .14); 跳 = np.abs(np.diff(F.astype(int), axis=0)).max(-1); 该 = np.abs(F[7].astype(int) - F[0]).max(-1)
+        F = np.load(f)['F']; P, 动, K = 算(F); 差 = np.stack([P[i] - K[i] for i in range(8)]); 坏 = 动 & (np.abs(差).max(0) * np.sqrt((((F[7].astype(float) - F[0]) ** 2).sum(-1))) > 14); 跳 = np.abs(np.diff(F.astype(int), axis=0)).max(-1); 该 = np.abs(F[7].astype(int) - F[0]).max(-1)
         print(f"{f.stem}：会变的 {动.mean() * 100:.0f}%，其中不跟天光走的 {坏.sum()} 格；中间几格平均走到 " + ' '.join(f'{np.median(P[i][动]):.2f}/{K[i]:.2f}' for i in (1, 2, 3, 4, 5, 6)))
         ys, xs = np.nonzero(坏)
         if len(ys):

@@ -18,6 +18,6 @@
   {"id": "lg_sluice", "no": 13, "name": "渠头的水闸（已经做好）", "kind": "水闸", "cut": [], "open_from": ["sand_lg_an/绞盘"], "see": "sand_qu_x4/下东口", "pair": ["sand_qu_x4/渠头", "sand_lg_di/泉眼"]},
   {"id": "ear_gone", "no": 14, "boss": true, "name": "大耳朵", "kind": "大机器", "cut": [["sand_lg_yao/出口台", "sand_lg_yao/姥姥家西头"], ["sand_lg_yao/出口台", "sand_lg_yao/出口台尖"]], "open_from": ["sand_lg_yao/水帘台梯脚"], "see": "sand_lg_yao/水帘台梯脚", "pair": ["sand_lg_yao/出口台", "sand_lg_yao/姥姥家门口"]},
   {"id": "gully_ladder", "no": 15, "name": "沟底收上去的梯子", "kind": "收着的梯子", "cut": [["sand_lg_yao/沟底梯口", "sand_lg_di/沟底梯脚"]], "open_from": ["sand_lg_yao/沟底梯口"], "see": "sand_lg_di/沟底梯脚", "pair": ["sand_lg_di/沟底", "sand_lg_yao/洗衣台左"]},
-  {"id": "top_bridge", "no": 17, "name": "沟口拉起来的吊桥", "kind": "人拉起来的桥", "cut": [["sand_lg_kou/吊桥西头", "sand_lg_kou/吊桥东头"]], "open_from": ["sand_lg_kou/葱家门口"], "see": "sand_lg_kou/吊桥西头", "pair": ["sand_lg_kou/西沟口", "sand_lg_kou/东沟口"]}
+  {"id": "top_bridge", "no": 17, "name": "沟口拉起来的吊桥", "kind": "人拉起来的桥", "cut": [["sand_lg_kou/吊桥西头", "sand_lg_kou/吊桥东头"]], "open_from": ["sand_lg_kou/葱家门口", "sand_lg_kou/吊桥西头"], "see": "sand_lg_kou/吊桥西头", "pair": ["sand_lg_kou/西沟口", "sand_lg_kou/东沟口"]}
  ]
 }

@@ -1,0 +1,147 @@
+{
+ "layer": {
+  "name": "谷中",
+  "pic": "res://art/jing/远新/谷中.png",
+  "speed": [
+   0.25,
+   0.06
+  ],
+  "at": [
+   2422,
+   170
+  ],
+  "size": [
+   760,
+   110
+  ],
+  "from": 4940
+ },
+ "things": [
+  {
+   "layer": "谷中",
+   "pic": "res://art/jing/远新/羊_西一.png",
+   "w": 21,
+   "h": 9,
+   "cells": 32,
+   "ms": 280,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2461,
+    220
+   ]
+  },
+  {
+   "layer": "谷中",
+   "pic": "res://art/jing/远新/羊_西二.png",
+   "w": 21,
+   "h": 9,
+   "cells": 32,
+   "ms": 280,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2474,
+    218
+   ]
+  },
+  {
+   "layer": "谷中",
+   "pic": "res://art/jing/远新/羊_西三.png",
+   "w": 21,
+   "h": 9,
+   "cells": 32,
+   "ms": 280,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2495,
+    225
+   ]
+  },
+  {
+   "layer": "谷中",
+   "pic": "res://art/jing/远新/羊_西四.png",
+   "w": 21,
+   "h": 9,
+   "cells": 32,
+   "ms": 280,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2551,
+    226
+   ]
+  },
+  {
+   "layer": "谷中",
+   "pic": "res://art/jing/远新/羊_西五.png",
+   "w": 21,
+   "h": 9,
+   "cells": 32,
+   "ms": 280,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2565,
+    223
+   ]
+  },
+  {
+   "layer": "谷中",
+   "pic": "res://art/jing/远新/羊_东一.png",
+   "w": 21,
+   "h": 9,
+   "cells": 32,
+   "ms": 280,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2857,
+    237
+   ]
+  },
+  {
+   "layer": "谷中",
+   "pic": "res://art/jing/远新/羊_东二.png",
+   "w": 21,
+   "h": 9,
+   "cells": 32,
+   "ms": 280,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2873,
+    240
+   ]
+  },
+  {
+   "layer": "谷中",
+   "pic": "res://art/jing/远新/羊_东三.png",
+   "w": 21,
+   "h": 9,
+   "cells": 32,
+   "ms": 280,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2887,
+    244
+   ]
+  },
+  {
+   "layer": "谷中",
+   "pic": "res://art/jing/远新/吊杆井.png",
+   "w": 38,
+   "h": 25,
+   "cells": 16,
+   "ms": 420,
+   "start": 0,
+   "flip": false,
+   "at": [
+    3000,
+    226
+   ]
+  }
+ ]
+}

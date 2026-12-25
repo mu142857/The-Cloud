@@ -7,6 +7,8 @@ uniform vec4 dull; uniform vec2 dull_tint;
 uniform vec4 beam; uniform vec2 beam_tint;
 uniform vec3 mul_lit = vec3(1.0);
 uniform vec3 mul_dull = vec3(1.0);
+uniform vec3 plain_dull = vec3(1.0);          // 早上：图里暗的格子再乘它，偏李子色。air.gd 从 sun.plain() 推过来，和 air.gdshader 的 dull、rim 同一个数，她变的那张才和真的一个颜色
+uniform float plain_rim = 0.0;                // 早上：朝天的沿最上面一格往亮边走几成
 varying vec2 at;
 varying vec4 tint;
 
@@ -26,8 +28,26 @@ void fragment() {
 		float k = (abs(hid - born) - 0.2) * 1.25;
 		c.rgb = to_rgb(mix(lab, hid > born ? tone(lab, dull, dull_tint) : vec3(min(lab.x / dull.x, 0.93), (lab.yz - dull_tint) / dull.w), k));
 	}
+	float grey = dot(texture(TEXTURE, UV).rgb, vec3(0.3333));
 	c.rgb *= m.r > 0.8 ? vec3(1.0) : mix(mul_lit, mul_dull, hid);
 	float k = cover(p);
 	if (k < 1.0) c.rgb = mix(texture(TEXTURE, UV).rgb * plain_at(p), c.rgb, k);
+	if (m.r <= 0.8) {
+		c.rgb *= mix(plain_dull, vec3(1.0), smoothstep(0.16, 0.52, grey));
+		vec2 px = TEXTURE_PIXEL_SIZE;
+		// 照抄 air.gdshader：左右七格都平，还得比底下两格那行亮；另外乘过颜色的不加。图常常贴着边裁，图外头当透明，和她变的那张（四周有空）才一样
+		if (plain_rim > 0.0 && min(tint.r, min(tint.g, tint.b)) > 0.995 && texture(TEXTURE, UV - vec2(0.0, px.y)).a * step(px.y, UV.y) < 0.5) {
+			float flat_ = step(UV.y + 2.0 * px.y, 1.0) * step(3.0 * px.x, UV.x) * step(UV.x + 3.0 * px.x, 1.0);
+			float more = 0.0;
+			for (int i = -3; i <= 3; i++) {
+				vec2 u = UV + vec2(float(i) * px.x, 0.0);
+				vec4 a = texture(TEXTURE, u);
+				vec4 b = texture(TEXTURE, u + vec2(0.0, 2.0 * px.y));
+				flat_ *= step(0.5, a.a) * step(0.5, b.a) * step(texture(TEXTURE, u - vec2(0.0, 2.0 * px.y)).a * step(2.0 * px.y, UV.y), 0.5);
+				more += dot(a.rgb - b.rgb, vec3(0.3333)) / 7.0;
+			}
+			c.rgb = mix(c.rgb, vec3(1.0, 0.86, 0.66), plain_rim * flat_ * step(0.05, more));
+		}
+	}
 	COLOR = c * tint;
 }

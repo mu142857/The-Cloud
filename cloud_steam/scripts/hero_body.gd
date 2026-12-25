@@ -56,6 +56,7 @@ var pos := Vector2.ZERO              # 脚底：最后一行空的
 var px := 0.0
 var py := 0.0
 var facing := 1
+var face := 1.0                      # 触手的根转到哪边了：-1～1。转身时比大衣慢半拍，从这边挪到那边，不一格跳过去
 var vel := 0.0
 var mode := "ground"                 # ground / air / climb / curl / hang
 var legs: Array[Leg] = []
@@ -160,7 +161,7 @@ func roped(x: float) -> bool:
 	return x > cord.x and x < cord.y
 
 func root_of(l: Leg) -> Vector2:
-	return Vector2(pos.x + l.root.x * facing * (1.0 + 0.6 * flat - 0.05 * maxf(tuck, 0.0)), pos.y + lerpf(l.root.y, -7.0, flat) - tuck)
+	return Vector2(pos.x + l.root.x * face * (1.0 + 0.6 * flat - 0.05 * maxf(tuck, 0.0)), pos.y + lerpf(l.root.y, -7.0, flat) - tuck)
 
 func shape(l: Leg) -> PackedVector2Array:
 	return l.shown if l.shown.size() > 0 else l.nodes
@@ -179,6 +180,7 @@ func _place() -> void:
 ## 传送、一开始：站在 at，触手就地扒好
 func put(at: Vector2) -> void:
 	mode = "ground"
+	face = facing
 	tuck = 0.0
 	_off_x = 0.0
 	_off = 0.0
@@ -237,6 +239,7 @@ func walk(dt: float, at: Vector2, v: float, dir: int, fast: bool) -> void:
 
 func _move(dt: float, at: Vector2) -> void:
 	var was := pos
+	face = move_toward(face, facing, dt * 12.0)
 	_off_x *= exp(-dt * 14.0)
 	pos.x = at.x + _off_x
 	_height(dt, at.y)
@@ -541,6 +544,7 @@ func fly(dt: float, at: Vector2, vy: float) -> void:
 			_hat_v = 34.0
 	clock += dt
 	_air_t += dt
+	face = move_toward(face, facing, dt * 12.0)
 	_off_x *= exp(-dt * 14.0)
 	_off *= exp(-dt * 13.0)
 	var to := at + Vector2(_off_x, _off)
@@ -606,6 +610,7 @@ func land(vy: float) -> void:
 # ---------------------------------------------------------------- 被抓住
 ## 触手乱蹬两下，然后全耷拉下来，跟着晃、慢半拍。up = 下摆往上缩几格。脚下有地就拖在地上
 func hang(dt: float, at: Vector2, up: float) -> void:
+	face = facing
 	if mode != "hang":
 		mode = "hang"
 		hung = 0.0
@@ -662,6 +667,7 @@ func hang(dt: float, at: Vector2, up: float) -> void:
 # ---------------------------------------------------------------- 爬梯子
 ## at.x = 梯子正中，at.y = 脚底；身子挂在梯子的一边。rungs、lx 先放好
 func climb(dt: float, at: Vector2) -> void:
+	face = facing
 	var f := float(facing)
 	if mode != "climb":
 		mode = "climb"
@@ -868,6 +874,7 @@ func let_go(up: bool) -> void:
 # ---------------------------------------------------------------- 缩成一团
 func curl_begin() -> void:
 	mode = "curl"
+	face = facing
 	tuck = 0.0
 	var g := floor_at(px)
 	curl_gy = g - 1.0 - py if g != INF else 0.0

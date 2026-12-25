@@ -61,6 +61,7 @@ var touches: Array[Node2D] = []      # 草、松瓦、罐子对她的反应，�
 var gou: Node = null               # 凉沟里会动的、远处的崖、前景、菜筐，见 lianggou.gd。只有新画面有
 var underfoot: Node2D                # 她脚下的沙、土、石，见 underfoot.gd
 var hangs: Array[Node2D] = []         # 集市、暗渠、陶瓦镇踩上去会动的梯子、木台、挂铺、棚顶，见 hang.gd。凉沟的归 gou
+var shifts: Node = null               # 看得见的摊子当面收、当面开，见 stall_shift.gd。没开就是 null
 var main: Node   # 用来问 flag（allowed）
 
 static func v(p) -> Vector2:
@@ -86,7 +87,7 @@ func build(area_id: String, owner_main: Node) -> void:
 		add_child(stream.over)              # 排在房子后面加：同一层里压着房子
 		stream.no_front = _scenery.get("no_front", [])
 		if _scenery.has("wide"): stream.add_wides(_scenery.wide.filter(func(w): return not w.has("later") or "--later" in OS.get_cmdline_user_args()))
-	if stream and main.newlook: for region in ["集市", "暗渠", "陶瓦镇", "屋里"]: _build_hang(region)
+	if stream and main.newlook: for region in ["集市", "暗渠", "陶瓦镇", "屋里", "擦过去"]: _build_hang(region)
 	_build_geometry()
 	_build_columns()
 	_build_effects()

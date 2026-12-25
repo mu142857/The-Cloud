@@ -6,7 +6,7 @@ ly = lambda: S(80, 68)
 # ═════ 滚叔：推大缸的，一头老伞蜥。脖子上那圈皮平时耷拉着像条旧披肩；一咳就啪地撑开，里头是亮橙的，老远看得见。赶鹅也靠它
 LIZ = ramp(62, .038, [.27, .35, .43, .51, .60, .69, .78], 22); LIB = ramp(80, .034, [.55, .65, .75, .84, .91], 8); FRO = ramp(48, .050, [.28, .36, .45, .54, .63], 20)
 FRI = ramp(44, .135, [.44, .54, .64, .74, .83], 26); FRC = ramp(86, .080, [.72, .82, .90], 6); VES = ramp(128, .042, [.28, .36, .44, .52, .60, .68], -22); PAD = ramp(56, .046, [.30, .39, .48, .57], 16); TRO = ramp(76, .034, [.44, .54, .64, .74, .82, .89], 14); CLO = ramp(78, .030, [.52, .63, .74, .84, .91], 10); MTH = ('#4c1a1c', '#b85a50')
-G0 = dict(hip=(32, 49), sh=(37, 34), head=(43, 23), t=6, fr=0, shut=0, mouth=0, near=((33, 44), (41, 45)), far=((44, 42), (46, 45)), feet=((31, 0), (41, 0)), tail=0, br=0, cloth=None, brow=0, puff=0, prop=0)
+G0 = dict(hip=(32, 49), sh=(37, 34), head=(43, 23), t=6, fr=0, shut=0, mouth=0, near=((33, 44), (41, 45)), far=((44, 42), (46, 45)), feet=((31, 0), (41, 0)), tail=0, br=0, cloth=None, brow=0, puff=0, prop=0, knee=0)
 def bez(P, n=40):
     t = np.linspace(0, len(P)-1, n); P = np.array(P, float); i = np.minimum(t.astype(int), len(P)-2); return P[i]+(P[i+1]-P[i])*(t-i)[:, None]
 def gun(p=None):
@@ -19,11 +19,12 @@ def gun(p=None):
     for a in (8, 12, 16, 20): s.line(m, f'{hx-a},{hy+4+a*.12} {hx-a-1.4},{hy+9+a*.16}', LIZ[1])
     L.append(feetcut(s))
     def leg(ft, R, near):
-        s = ly(); fx, up = ft; ax, ay = hx+(0 if near else 2.6), hy+2; fy = 61.2-up; d = np.array([fx-ax, fy-ay]); g = max(17.6-np.hypot(*d), 0)*.55+1.6; q = np.array([d[1], -d[0]])/max(np.hypot(*d), 1)*g; kx, ky = ax+d[0]*.5+q[0], ay+d[1]*.5+q[1]
-        flesh(s, ((ax, ay, 5), ((ax+kx)/2+.4, (ay+ky)/2, 4.8), (kx, ky, 3.7), ((kx+fx)/2-.6, (ky+fy)/2, 2.7), (fx-.6, fy-1, 2.2)), R, 5, sh=R[0], inner=200 if near else None, limb=0)
-        w = np.array([kx-ax, ky-ay]); T_ = TRO if near else TRO[:4]; bx, by = kx+(fx-kx)*.42, ky+(fy-ky)*.42
-        m = lm(s, f'{ax-.6},{ay-1.6},5.6 {(ax+kx)/2-.4},{(ay+ky)/2+.6},5.7 {kx-.6},{ky+.6},4.8 {bx-.8},{by+.4},3.9', T_, 5, sh=T_[0]); s.line(m, f'{ax+1.4},{ay+1} {kx+.6},{ky-1.4} {kx+2},{ky+1.6}', T_[-1]); s.line(m, f'{ax-2.6},{ay+2.4} {kx-2.4},{ky+.4} {bx-1.6},{by-1}', T_[1]); s.line(m, f'{kx-.4},{ky-.4} {bx+.6},{by-.4}', T_[1]); lm(s, f'{bx-3},{by+2.6},.9 {bx+1.6},{by+2.8},.9', PAD[:3] if near else PAD[:2], 1)
-        t = min(up*3, 24); q2 = lambda z: rot(z, t, fx, fy)
+        s = ly(); fx, up = ft; ax, ay = hx+(0 if near else 2.6), hy+2; kn = p['knee']; he = kn*np.clip((ax-fx-1)/6, 0, 1)*2.6; fy = 61.2-up; fx0 = fx; fx -= he*.5; fy -= he; d = np.array([fx-ax, fy-ay]); g = max(17.6-np.hypot(*d), 0)*.55+1.6; q = np.array([d[1], -d[0]])/max(np.hypot(*d), 1)*g; kx, ky = ax+d[0]*.5+q[0], ay+d[1]*.5+q[1]
+        if kn: kx, ky = (ax+fx)/2+np.clip(5.6+.35*(fx-ax), 2.2, 5.6), (ay+fy)/2-1.2+max(0, ax-fx)*.12            # 使劲蹬地的时候膝盖在前头，不许往地里折
+        flesh(s, ((ax, ay, 5), ((ax+kx)/2+.4, (ay+ky)/2, 4.8), (kx, ky, 3.7-kn*.5), ((kx+fx)/2-.6-kn*.5, (ky+fy)/2, 2.7-kn*.3), (fx-.6, fy-1, 2.2-kn*.4)), R, 5, sh=R[0], inner=200 if near else None, limb=0)
+        w = np.array([kx-ax, ky-ay]); T_ = TRO if near else TRO[:4]; bx, by = kx+(fx-kx)*(.42-kn*.12), ky+(fy-ky)*(.42-kn*.12)
+        m = lm(s, f'{ax-.6},{ay-1.6},{5.6-kn*.4} {(ax+kx)/2-.4},{(ay+ky)/2+.6-kn*.6},{5.7-kn*1.1} {kx-.6-kn*.4},{ky+.6},{4.8-kn*1.1} {bx-.8-kn*.4},{by+.4},{3.9-kn*.7}', T_, 5, sh=T_[0]); s.line(m, f'{ax+1.4},{ay+1} {kx+.6},{ky-1.4} {kx+2},{ky+1.6}', T_[-1]); s.line(m, f'{ax-2.6},{ay+2.4} {kx-2.4},{ky+.4} {bx-1.6},{by-1}', T_[1]); s.line(m, f'{kx-.4},{ky-.4} {bx+.6},{by-.4}', T_[1]); lm(s, f'{bx-3},{by+2.6},.9 {bx+1.6},{by+2.8},.9', PAD[:3] if near else PAD[:2], 1)
+        fx = fx0; fy = 61.2-up; he > .4 and lm(s, f'{fx-he*.5-.8},{fy-he-.6},1.9 {fx},{fy+.2},1.6', R, 2); t = min(up*3, 24); q2 = lambda z: rot(z, t, fx, fy)
         for o, l in ((-.6, 5.4), (.5, 7.4), (1.4, 5.6)): lm(s, rot_(f'{fx-1.6},{fy+.2},1.8 {fx+l*.5},{fy+.6+o*.3},1.3 {fx+l},{fy+1.5},.8', q2), R[1:] if o < 1 else R, 1)
         s.line(s.a, q2(f'{fx+1},{fy+1.6} {fx+5},{fy+1.9}'), R[0]); return feetcut(s)
     def arm(a, e, h, R, near):
@@ -80,11 +81,11 @@ def gun(p=None):
 # 推：身子压在两只手上，八格一圈，一格往前 5 像素
 def push(i):
     a, b = gait(i, 8, 5, 26, 4.4), gait(i+4, 8, 5, 27.4, 4.4); d = (0, .8, .4, -.3)[i % 4]
-    return dict(hip=(25.6, 50+d), sh=(35.4, 40+d*.7), head=(40.6+(.6 if i % 4 == 1 else 0), 29.6+d), t=18, near=((35, 49.4+d), (42.4, 41.6)), far=((43, 47), (44, 36)), feet=(a, b), tail=(0, 1, 2, 2, 1, 0, -.6, -.6)[i], shut=1 if i in (1, 5) else 0, brow=-.4, off=1)
+    return dict(hip=(25.6, 50+d), sh=(35.4, 40+d*.7), head=(40.6+(.6 if i % 4 == 1 else 0), 29.6+d), t=18, near=((35, 49.4+d), (42.4, 41.6)), far=((43, 47), (44, 36)), feet=(a, b), tail=(0, 1, 2, 2, 1, 0, -.6, -.6)[i], shut=1 if i in (1, 5) else 0, brow=-.4, off=1, knee=1)
 # 往回拖：脸还朝着缸，屁股坐下去往后仰，两只手扒着缸沿，倒着走，一格往后 5 像素；一圈里拽两把，每把先攒劲再一挣
 def pull(i):
     a, b = gait((8-i) % 8, 8, 5, 34.4, 4.2), gait((12-i) % 8, 8, 5, 36, 4.2); w = (0, .5, 1, .6, 0, .5, 1, .6)[i]; j = (.6, 0, -1, -.2)[i % 4]
-    return dict(hip=(28-w*.6, 50+j*.6), sh=(25.6-w*1.6, 37.6+w*.8+j*.5), head=(28.4-w*2.2, 26.4+w*1.2+j*.4), t=-8-w*7, near=((33.4-w*1.2, 48.4+w*.4), (42.6, 43)), far=((35.6-w*.8, 44), (44, 37.4)), feet=(a, b), tail=(2, 3, 4, 3, 2, 3, 4, 3)[i], shut=1 if w == 1 else 0, brow=-.6, mouth=1.6*(w == 1), br=w, off=1)
+    return dict(hip=(28-w*.6, 50+j*.6), sh=(25.6-w*1.6, 37.6+w*.8+j*.5), head=(28.4-w*2.2, 26.4+w*1.2+j*.4), t=-8-w*7, near=((33.4-w*1.2, 48.4+w*.4), (42.6, 43)), far=((35-w*.8, 41-w*.6), (44, 37.4)), feet=(a, b), tail=(2, 3, 4, 3, 2, 3, 4, 3)[i], shut=1 if w == 1 else 0, brow=-.6, mouth=1.6*(w == 1), br=w, off=1, knee=1)
 # 咳：身子往后一收，整个人往前一冲，颈圈跟着弹开；连着两声，后一声大
 _CO = dict(near=((38, 46), (46.6, 38)), far=((44, 43), (47, 41)), shut=1)
 CO = lambda f, m, dx=0, **q: {**_CO, **dict(fr=f, mouth=m, head=(46+dx, 27+dx*.5), sh=(39+dx*.5, 36), hip=(31, 49.6), t=16+dx, tail=2+dx*.4), **q}

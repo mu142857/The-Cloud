@@ -75,22 +75,32 @@ def 根帘_翻(): return 帘('根帘_翻', [((5,), 1.8, .10), ((6,), 3, .28), ((
     '吊灯': (28, [('摆', [0, 0, 88, 216], 0, 4, .12, 0), ('摆', [88, 0, 150, 216], 0, 5, .0, 0)]),
     '撑木': (24, [('摆', [344, 90, 390, 236], 88, 3, 0, 0)]),
 }
+撤 = {'陶铃': (0, 2)}                                    # 框里第几件不要了（崖里 12～16 格减件，12-25 主会话准的：三只留最大的一只）
 def 中(n):
     """七格图「不歪」的那一格，和它傍晚那一层。从画的人那边读，不读游戏里的：接进去以后游戏里就是零件图了"""
     p = next(p for p in (OUT / f'{n}_动.png', OUT / '补头尾' / f'{n}_动.png', OUT.parent / '样张/件' / f'{n}_动.png') if p.exists() and (p.parent == OUT or p.parent.name != '补头尾' or n in ('滑轮架', '大风筝'))); im = Image.open(p).convert('RGBA'); w = im.width // 7; a = np.array(im)[:, 3 * w:4 * w]; e = np.zeros_like(a); f = p.with_name(f'{n}_动_傍晚.png')
     if p.parent == OUT and f.exists(): e = np.array(Image.open(f).convert('RGBA'))[:, 3 * w:4 * w]
     return a, e
 def 拆(n):
-    a, e = 中(n); 拍, 件 = 框[n]; 剩 = a[..., 3] > 0; 出 = []
+    a, e = 中(n); 拍, 件 = 框[n]; 剩 = a[..., 3] > 0; 出, 丢 = [], []
     for 法, B, *数_ in 件:
         m = np.zeros_like(剩)
         for l, t, r, b in zip(*[iter(B)] * 4): m[t:b, l:r] = 剩[t:b, l:r]
-        assert m.any(), (n, B); 剩 = 剩 & ~m; 出.append((a, e, m, 法, *数_))
+        assert m.any(), (n, B); 剩 = 剩 & ~m
+        if len(出) + len(丢) in 撤.get(n, ()):              # 连枝子底下露着的那点线头一起抹掉：左右三格外都是空的才算线头
+            丢.append(m); x = int(np.median(np.nonzero(m[B[1] + 12])[0])); 枝 = np.zeros_like(剩)      # 框里压着的那截枝子要还回去：从框顶上接下来、没断开的才是枝子
+            for u in range(B[0], B[2]):
+                v = next((k for k in range(B[1], B[1] + 5) if m[k, u]), B[3])                      # 枝子上沿有几列就在框里
+                while abs(u - x) > 2 and v < B[3] and m[v, u]: 枝[v, u] = True; v += 1
+            for u in range(x - 2, x + 3): 枝[:, u] = 枝[:, x - 3] & 枝[:, x + 3] & m[:, u]                # 线那几列照两边的枝子底
+            空 = ~(剩 | 枝); q = np.zeros_like(剩); q[B[1] - 8:B[1], x - 2:x + 3] = True; 剩 = (剩 & ~(q & np.roll(空, 4, 1) & np.roll(空, -4, 1))) | 枝; continue
+        出.append((a, e, m, 法, *数_))
     return 合(n + '_动', ([(a, e, 剩, '摆', 0, 0, 0, 0)] if 剩.any() else []) + 出, 拍)
 做 = dict(染布_动=染布, 大风筝_动=大风筝, 稻草人_动=稻草人, 根帘_动=根帘, 根帘_翻_动=根帘_翻)
 if __name__ == '__main__':
-    账 = {n: f() for n, f in 做.items()} | {n + '_动': 拆(n) for n in 框}
-    for n, q in 账.items():                               # 没风的时候要和原来「不歪」的那一格对得上
+    账 = json.loads((出处 / '会晃.json').read_text()) if len(sys.argv) > 2 else {}; 要 = sys.argv[2:]      # 会晃.py 出 陶铃 = 只重出这几件
+    账 |= {n: f() for n, f in 做.items() if not 要 or n[:-2] in 要} | {n + '_动': 拆(n) for n in 框 if not 要 or n in 要}
+    for n, q in ((n, q) for n, q in 账.items() if not 要 or n[:-2] in 要):                               # 没风的时候要和原来「不歪」的那一格对得上
         p = np.array(swing.pose(Image.open(出处 / f'{n}.png'), q['size'], q['hang'])); 旧 = 中(n[:-2])[0]; w = 旧.shape[1]; p = p[:, q['左边多出']:q['左边多出'] + w]
         print(n, q['size'], q['sheet'], '不动时颜色不一样的', int((p != 旧).any(-1).sum()), '形状对不上的', int(((p[..., 3] > 0) != (旧[..., 3] > 0)).sum()))
     (出处 / '会晃.json').write_text(json.dumps(账, ensure_ascii=False, indent=1))

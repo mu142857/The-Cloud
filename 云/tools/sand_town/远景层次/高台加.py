@@ -1,6 +1,6 @@
 """集市和赶集路东段最后面那道平顶山（高台），墙面原来只有几道很淡的竖影，看着是一整块。这里照它自己的颜色加出厚度：
 墙分成一个个往外突的垛子，朝太阳的半边亮、背的半边暗，垛子中间是沟；横的岩层断断续续；墙脚一堆堆的落石坡。太阳缺口在图里 x 330。
-**别再跑**：平顶山 2026-12-25 加宽到 960，这套加法搬进了 背景/高台加宽.py 的 加厚()，在宽图上再跑会叠两遍。
+**别再跑**：平顶山 2026-12-25 加宽到 960，背景/高台加宽.py 从这儿出的三张接着做。天/ 里现在是接宽以后的，拿它再跑会叠两遍，还会冲掉 远景层次/ 的底。
 python3 -B 高台加.py 出 [晚] → art/sand_town/远景层次/高台_高台.png、高台_高台_傍晚.png"""
 import sys; from pathlib import Path; import numpy as np; from PIL import Image
 H = Path(__file__).resolve().parent; 云 = H.parents[2]; sys.path.insert(0, str(H.parent / '凉沟')); from 铺 import rgb2lab, lab2rgb

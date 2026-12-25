@@ -10,12 +10,14 @@ def 时(秒): return np.arange(int(秒 * SR)) / SR
 def 贴(y, at, x):                                                                          # 绕圈加进去：尾巴超出去的接到开头
     i = (int(at * SR) + np.arange(len(x))) % len(y); np.add.at(y, i, x)
 def 起落(t, a, d): return np.minimum(t / a, 1) * np.exp(-np.maximum(t - a, 0) / d)
-def 风(g, n):       # 空地上的风：低低的一片，一阵一阵
-    阵 = slow(g, n, .22); return band(g, n, 110, 420) * (.30 + .70 * 阵 ** 1.5) + .28 * band(g, n, 420, 1100) * 阵 ** 2.4
+# 风、高处的风、树叶都做成平的，只留一点点细碎的抖：一阵一阵是游戏里按 wind.gd 那阵风调出来的（ambience.gd 的「平」），和草、布同一刻起、同一刻落
+def 抖(g, n, 多少=.22): return 1 - 多少 * slow(g, n, 2.5)
+def 风(g, n):       # 空地上的风：低低的一片
+    return band(g, n, 110, 420) * 抖(g, n) + .16 * band(g, n, 420, 1100) * 抖(g, n, .4)
 def 高处(g, n):     # 坡顶、楼顶：风从边角上刮过去，带一点呜呜的，音高慢慢滑
-    阵 = slow(g, n, .3); y = np.zeros(n); f = np.fft.rfftfreq(n, 1 / SR); x = np.fft.rfft(g.standard_normal(n)); h0 = [430, 520, 640]
-    for k, h in enumerate(h0): u = np.fft.irfft(x / (1 + ((f - h) / 38) ** 2), n); y += u / u.std() * slow(g, n, .25) ** 3 * (.5, .4, .25)[k]
-    return .75 * band(g, n, 160, 700) * (.25 + .75 * 阵 ** 1.6) + y * .55
+    y = np.zeros(n); f = np.fft.rfftfreq(n, 1 / SR); x = np.fft.rfft(g.standard_normal(n)); h0 = [430, 520, 640]
+    for k, h in enumerate(h0): u = np.fft.irfft(x / (1 + ((f - h) / 38) ** 2), n); y += u / u.std() * (.35 + .65 * slow(g, n, .25)) * (.5, .4, .25)[k]      # 三个呜声还是各自慢慢换着来，合起来差不多平
+    return .75 * band(g, n, 160, 700) * 抖(g, n) + y * .40
 def 人声(g, n):     # 集市：二十八个人各说各的，听不出字。一个字一个字地换嘴形，再在街面上糊开
     y = np.zeros(n); 元 = [(320, 900), (560, 1050), (430, 1500), (700, 1180), (300, 1700), (480, 850)]
     for v in range(28):
@@ -58,7 +60,7 @@ def 叫(g, n, 只, 低, 高, 颤, 几颤, 隔):
 def 夜虫(g, n): return 叫(g, n, 9, 2300, 3300, (24, 34), (4, 9), (.8, 1.7)) + .10 * band(g, n, 1500, 3000)      # 傍晚的虫子：一声一声，短
 def 沟虫(g, n):     # 凉沟里白天的虫子：一长声一长声，软的，压得低
     return .8 * 叫(g, n, 16, 1700, 2500, (52, 70), (80, 170), (3.5, 7)) + .35 * band(g, n, 1300, 2600) * slow(g, n, .4)
-def 树叶(g, n): 阵 = slow(g, n, .3); return band(g, n, 900, 3200) * (.35 + .65 * 阵 ** 2) + .4 * band(g, n, 300, 900) * 阵
+def 树叶(g, n): return band(g, n, 900, 3200) * 抖(g, n, .35) + .2 * band(g, n, 300, 900) * 抖(g, n)
 做 = {"wind": (风, 19), "high": (高处, 17), "crowd": (人声, 23), "water": (渠水, 13), "spring": (泉水, 11), "fall": (远瀑, 9), "kiln": (窑火, 12), "cave": (地底, 24), "cricket": (夜虫, 14), "cicada": (沟虫, 21), "leaf": (树叶, 16)}
 def 存(名, x):
     n = len(x); f = np.fft.rfftfreq(n, 1 / SR); X = np.fft.rfft(x) * (f / 60) ** 2 / (1 + (f / 60) ** 2) / (1 + (f / 5200) ** 6); m = n * OUTSR // SR; y = np.fft.irfft(X[:m // 2 + 1], m) * m / n      # 绕圈地收高音、减半，接头不会断

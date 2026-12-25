@@ -376,6 +376,23 @@ def fourth():
             e = Image.open(eve).convert("RGBA"); assert e.size == im.size, n; on = wide[-1]
             wide.append({"layer": "近前_晚", "pic": save(e, f"前/晚/{n}"), "eve": True, "with": on["pic"], **{k: on[k] for k in ("at", "size", "over", "look", "ref", "speed", "sheet", "hang")}})
 fourth()
+# 镇西到集市东头补的、换的（sand-key，前景/镇上新/）：撤 = 换下来的两件，挪 = 往右让开的，傍晚那张都跟着
+def fresh_front():
+    global n_front
+    d = SRC / "前景/镇上新"; book = read(d / "位置.json"); name_ = lambda w: Path(w["pic"]).name
+    for n in book["撤"]: assert any(name_(w) == n and "speed" in w for w in wide), n
+    wide[:] = [w for w in wide if not ("speed" in w and name_(w) in book["撤"])]
+    for n, dx in book["挪"].items():
+        hit = [w for w in wide if "speed" in w and name_(w) == n.replace("_动", "")]; assert len(hit) == 2, (n, len(hit))      # 会晃的零件到后面才拆成 _动，这会儿还是整张；白天、傍晚各一条
+        for w in hit: w["at"] = [w["at"][0] + dx, w["at"][1]]
+    for q in book["件"]:
+        if q["图"] in NOT_YET: continue
+        n = Path(q["图"]).stem; pic, _, size = put(d / q["图"], "前/" + n, False); assert size == q["size"], n
+        im = Image.open(moved.held(d / q["图"])).convert("RGBA"); assert set(im.getchannel("A").tobytes()) <= {0, 255}, n
+        wide.append({"look": "new"} | {k: v for k, v in q.items() if k not in ("图", "傍晚")} | {"pic": pic, "solid": solid(im, im.width)}); n_front += 1
+        pic_, _, size = put(d / q["傍晚"], "前/晚/" + n, False); assert size == q["size"], n
+        wide.append({"layer": q["layer"] + "_晚", "pic": pic_, "eve": True, "with": pic, "look": "new", "over": [q["over"][0], q["over"][1] + 1], **{k: q[k] for k in ("at", "size", "ref", "speed")}})
+NOT_YET = ()                                         # 还没审过、先不接的
 q_ = read(SRC / "河床前景/位置.json")             # 冲下来的树干（sand-land）
 for n, to in (("冲下来的树干", "前/冲下来的树干"), ("晚_冲下来的树干", "前/晚/冲下来的树干")):
     q = q_[n]; pic, _, size = put(SRC / "河床前景" / q["pic"], to, False); assert size == q["size"], n
@@ -422,6 +439,7 @@ OURS = ("吊粮的梁", "吊着的粮袋", "漏下来的粮")      # 换成会�
 STREET = SRC / "集市街上/待审"; BEHIND = read(STREET / "位置.json")["换"]      # 最远那排楼并成矮墙（sand-key 的 集市街上），全街八张；鼓楼西边那根细土柱收矮了
 GONE_TOWER = read(STREET / "位置.json")["拿掉"]; assert set(BEHIND) | set(GONE_TOWER) <= set(ji.PIECE)
 CLOTHS = SRC / "集市街上/布庄"; q_ = read(CLOTHS / "位置.json"); FRONT, GONE_TOWER = q_["换"], GONE_TOWER + q_["拿掉"]; assert set(FRONT) | set(q_["拿掉"]) <= set(ji.PIECE)      # 布庄前头的布和杆子（sand-key）。「新」里那条白布归 hang.gd，这儿不贴
+TENTS = SRC / "沙漠房子/待审/风塔帐篷"
 for n, p in ji.PIECE.items():
     if n in GONE_TOWER: continue
     if n in BEHIND:
@@ -443,6 +461,9 @@ for n, p in ji.PIECE.items():
     box = im.getbbox(); tone = [1, 1, 1] if n.endswith("点着") else DUSK.get("头顶篷" if n.startswith("头顶篷") else p["层"])
     wide.append({"layer": n, "pic": save(im.crop(box), f"新/集/{n}"), "at": [at[0] + box[0], at[1] + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": ["cliff", 1] if p["先后"] < 54 else ["main", 5], "look": "new",
         **({"when": p["时"]} if p["时"] else {}), **({"dusk": tone} if tone else {}), **({"fades": SHOP[n]} if n in SHOP else {}), **({"stand": True} if p["层"] == "前排" and p["先后"] > 54 else {})})
+    if (TENTS / f"{n}.png").exists():                              # 断开的帐篷排、矮了一截的风塔（sand-houses 照装着的这张改的，已经裁过边）
+        im = Image.open(moved.held(TENTS / f"{n}.png")).convert("RGBA"); assert [*im.size] == wide[-1]["size"], n; save(im, f"新/集/{n}")
+fresh_front()                                        # 前景_辣椒蒜 是上面这一段才加的，所以放在这儿
 # 昨天被偷光了货的摊子早上不来（sand-things 的 不出摊/，旗子归 law.gd 的 _late）。罐子摊借傍晚那张扎起来的棚；草席帘垫在檐棚底下。不写 when：晌午他还没来，这几样也还在
 for q in read(SRC / "不出摊/位置.json"):
     pic, cut, size = put(SRC / "不出摊" / q["pic"], "新/集/" + q["layer"])

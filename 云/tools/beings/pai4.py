@@ -165,7 +165,7 @@ def ke(s):
     x, z = s.at(40.6-b*4.6, 49.2+y); dorface(s, x, z, b, s.p['e'], (s.p['arm'] == 3)*1)
     if d == 1: cap(s, lambda t: K._turn(t, 13, 36, 44, 1, 4.4)); sleeve(s, 40, 53.6, DOR, sh=NUTS[0], k=0); return            # 壳斗滑下来盖住眼睛
     if d == 2: cap(s, lambda t: K._turn(t, -9, 36, 44, 0, -1.2)); x, z = s.at(47.6, 46.4); sleeve(s, 41, 54, DOR, to=(x, z), sh=NUTS[0], k=3); return       # 伸手往上顶回去
-    cap(s, lambda t: K._turn(t, 0, 36, 44, 0, y)); sleeve(s, 41, 52.6+y, DOR, sh=NUTS[0])
+    cap(s, lambda t: K._turn(t, 0 if ph is None else 2.4*np.sin((ph-1.2)/4*2*np.pi), 36, 44, 0, 0 if ph is None else -1.5*abs(np.sin((ph-1)/8*2*np.pi)))); sleeve(s, 41, 52.6+y, DOR, sh=NUTS[0])
 def ke_h(s, k):
     shin(s, 33, 56, 32, 0, DOR[:4], NUTS[0], 1.9); shin(s, 39.6, 56, 39.6, 0, DOR, NUTS[0], 1.9); ke_body(s, 0 if k else -.6); x, y = s.at(40-k*.8, 48.4-k*1.4)
     if k: cap(s, lambda t: K._turn(t, -34, 30, 46, -2.6, 0)); dorface(s, x, y, 0, 'O', 2, -20); s.lb('30,41,1.6 28.6,39,1.2', DOR[2:], 2)
@@ -191,7 +191,7 @@ def dai(s):
     sackbody(s, m, [('31,34.6 26.4,40 23,47 23,55.4 26.6,52 29.6,43 34.4,36', 1), ('36,34.4 36.6,42 34.6,50 37.6,47 38.4,40 37.6,34.6', 1), ('41,34 46,39.4 50,47 50.6,55 48,49 44.6,41', 1), ('32,37 30.4,43 28.6,50 31.6,48 34,42 34,37.6', 4), ('21,55 28,57.6 36,58.4 44,57.4 52,54 50,60 24,62', 1), ('30,56.4 33,53 37,55 35,57.4', 2)])
     s.lb('31,31.6,1.5 36,32.8,1.6 42,31.4,1.5', CRD, 2, SAK[0]); s.lb('33,32.6,1.4 29.4,34.6,1.2 28.4,37.6,.8', CRD, 1, SAK[0]); s.lb('34,33,1.2 34.4,36.6,.9 33.4,39,.7', CRD[:4], 1, SAK[0])
     patch(s, m, '22.6,48.6! 29.4,47! 31,54.4! 24,56!', (('23.6,49.6 29,48.4', 3), ('24.6,54.6 30.4,53.2', 1), ('26,49.4 27,54.4', 1)))
-    x, y = s.at(43.6-b*7, 44.6); snout(s, x, y, b, '-' if d == 2 else s.p['e'], g=-4 if d == 2 else 0, sniff=d*.8); sleeve(s, 46, 51.4, SHR, sh=SAK[0], w=2)
+    x, y = s.at(43.6-b*7, 44.6); snout(s, x, y, b, '-' if d == 2 else s.p['e'], g=-4 if d == 2 else 0, sniff=d*.8+k*.35); sleeve(s, 46, 51.4, SHR, sh=SAK[0], w=2)
 def dai_h(s, k):
     if k == 0:
         shin(s, 30, 58, 27, 0, SHR[:4], SAK[0], 2.1); shin(s, 41, 58, 45, 0, SHR, SAK[0], 2.3)

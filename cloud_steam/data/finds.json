@@ -8,5 +8,6 @@
   "path": [{"x": 6667, "y": 306, "sec": 0.24}, {"x": 6658, "y": 447, "up": 3, "sfx": "wood_knock"}, {"x": 6676, "y": 446, "up": 11, "sfx": "wood_knock"}, {"x": 6702, "y": 492, "up": 5, "sfx": "bowl_set"}, {"x": 6706, "y": 492, "up": 3, "sfx": "cup_clink"}, {"x": 6709, "y": 492, "sec": 0.3}]},
  "鱼干": {"item": "dried_fish", "if": ["short_well", "pump_gone"], "how": "swirl", "at": [1700, -1102], "bank": -1128, "wide": 21, "tall": 8, "turn": 5.5, "reach": 0.7, "_reach": "离岸最近那一点前后几弧度够得着，0.7 = 一圈里 1.2 秒"},
  "罐子": {"item": "jar", "if": ["well_lid"], "how": "lie", "at": [2114, -1536]},
- "布": {"item": "cloth", "if": ["rope_ladder"], "how": "lie", "at": [-172, 554]}
+ "布": {"item": "cloth", "if": ["rope_ladder"], "how": "lie", "at": [-172, 554]},
+ "飞船边的罐子": {"item": "jar", "if": ["ship_gift"], "how": "lie", "at": [-1510, 404]}
 }

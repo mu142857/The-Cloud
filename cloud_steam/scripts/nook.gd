@@ -3,6 +3,7 @@ extends Node2D
 ##   石缝鸽子窝：外头鸽子叼着东西往缝里飞。里头当中一颗蓝石头，拿走了没放一样亮的进去，出来以后三只鸽子跟着她叫，出了凉沟才回头，再进来又跟上。
 ##   东崖风筝：台子尖上拴着一根线，拽三下，风筝从葡萄叶子里冲出来，从此一直飞着；葡萄桥、葱家、沟口抬头看得见小的那张。
 ##   大树后头：晌午和下午两姐妹挤一张吊床分葡萄，看见她马上背过身吵。
+##   晌午的帘子：太阳太晒，几家的窗帘一家一家放下来，过了晌午再收上去。挂在前墙上，光和前墙一样，她进屋跟着前墙淡。数在 shades。
 ## 做过的事记在 main.memory.opened（跟打通的路一起存）：nook_stone 石头拿走了，nook_swap:<物品> 换进去的是哪样，nook_kite，nook_sisters。
 ##
 ## 里头那间怎么来的：整张地图底下很远的空地方摆一张 480×270 的图、一条地、两道墙，再给 area 添一间房（镜头就锁在那张图上）和一来一回两个路口。
@@ -67,6 +68,9 @@ var _far := Node2D.new()
 static func v(p: Variant) -> Vector2:
 	return Vector2(float(p[0]), float(p[1]))
 
+var _blinds: Array[Dictionary] = []      # 晌午的帘子 {q 数, pic, h 哪栋（真的和副本各一条）, node, k 放下几成, wait 再等几秒}
+var _sun_up := false                     # 上一帧是不是晌午
+
 func _ready() -> void:
 	area = get_parent() as Node2D
 	main = area.main
@@ -95,6 +99,12 @@ func _ready() -> void:
 		i += 1
 	add_child(_town)
 	_dress_nest()
+	for q: Dictionary in spec.get("shades", []):
+		if not ResourceLoader.exists(KIT + str(q.pic) + ".png"): continue
+		for id: String in area.town.houses:
+			if area.town.real(id) == str(q.house): _blinds.append({"q": q, "pic": load(KIT + str(q.pic) + ".png"), "h": area.town.houses[id], "node": null, "k": 0.0, "wait": 0.0})
+	_sun_up = main.light_part() == "noon"
+	for b: Dictionary in _blinds: b.k = float(_sun_up)
 
 func _layer(n: Node2D, z: int, draw: Callable) -> void:
 	n.z_index = z
@@ -273,6 +283,45 @@ func _physics_process(dt: float) -> void:
 	_following(dt)
 	_kite(dt)
 	_sisters(dt)
+	_shades(dt)
+
+# ================================================================ 晌午的帘子
+## 天到了晌午：先等 late 秒，再放下来，越落越快，到底弹一下。过了晌午慢慢往上收。黑着屏的时候一下换好
+func _shades(dt: float) -> void:
+	var noon: bool = main.light_part() == "noon"
+	if noon != _sun_up:
+		_sun_up = noon
+		for b: Dictionary in _blinds: b.wait = float(b.q.late)
+	for b: Dictionary in _blinds:
+		b.wait = maxf(b.wait - dt, 0.0)
+		if main.fade.modulate.a >= 0.95:
+			b.k = float(noon)
+			b.wait = 0.0
+		elif b.wait <= 0.0: b.k = move_toward(b.k, float(noon), dt / (1.1 if noon else 2.4))
+		var f = b.h.front
+		if not is_instance_valid(f): continue          # 那一块没读进来，前墙不在；回来的时候再挂
+		if not is_instance_valid(b.node):
+			b.node = Node2D.new()
+			b.node.name = str(b.q.pic)
+			b.node.use_parent_material = true
+			b.node.position = v(b.q.at)
+			b.node.draw.connect(_draw_shade.bind(b, b.node))
+			f.add_child(b.node)
+		if b.node.get_index() < f.get_child_count() - 1: f.move_child(b.node, -1)      # door.gd 淡墙的那层是后加的，会把帘子盖住
+		b.node.visible = b.k > 0.0
+		if b.node.visible: b.node.queue_redraw()
+
+func _draw_shade(b: Dictionary, on: Node2D) -> void:
+	var size: Vector2 = b.pic.get_size()
+	var k: float = b.k
+	if _sun_up: k = k * k / 0.5625 if k < 0.75 else 1.0 - 0.12 * sin(PI * (k - 0.75) / 0.25)
+	else: k = smoothstep(0.0, 1.0, k)
+	var n := roundf(size.y * k)
+	var a := 1.0
+	if b.h.has("way") and area.town.door:                # 墙从门边往外淡，轮到这扇窗的时候帘子一起没
+		var d: Node2D = area.town.door
+		a = 1.0 - d.gone(d._off(on.get_parent().position + on.position + size * 0.5, b.h.way.from) / d.reach(b.h), d.front(b.h))
+	if n > 0.0 and a > 0.0: on.draw_texture_rect_region(b.pic, Rect2(0, 0, size.x, n), Rect2(0, size.y - n, size.x, n), Color(1, 1, 1, a))
 
 # ================================================================ 鸽子窝
 func _swapped() -> String:

@@ -6,6 +6,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = {"凉沟": ROOT / "art/newlook/lianggou/踩上去会动", **{n: ROOT / "art/newlook/踩上去会动" / n for n in ("集市", "暗渠", "陶瓦镇", "屋里")}}
+if (ROOT / "art/newlook/踩上去会动/擦过去/件.json").exists(): FOLDERS["擦过去"] = ROOT / "art/newlook/踩上去会动/擦过去"      # 身子擦过去会动的（sand-touch），装过了才有；corner 是 0，用镇坐标
 _town = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
 
 

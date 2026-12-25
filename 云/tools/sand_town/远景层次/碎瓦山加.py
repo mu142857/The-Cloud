@@ -44,4 +44,4 @@ def 全():
     for i in range(46):
         k = r.random() ** 1.7; x = int(np.interp(r.random(), [0, .4, 1], [500, 552, 690])); y0 = np.interp(x, [498, 508, 524, 550, 566, 590, 622, 650, 690], [118, 146, 164, 176, 195, 208, 216, 214, 234]); 片(int(x - 16 * k), int(y0 + 2 + 15 * k), 100 + i)
 if __name__ == '__main__':
-    全(); 新 = np.asarray(lab2rgb(画.reshape(-1, 3))).reshape(h, w, 3); 改 = 有 & (np.abs(画 - 原).max(2) > 1e-6); B[改, :3] = 新[改]; Image.fromarray(A).save(云 / 'art/sand_town/远景层次/后二.png', optimize=True); print('改了', 改.sum(), '格')
+    全(); 新 = np.asarray(lab2rgb(画.reshape(-1, 3))).reshape(h, w, 3); 改 = 有 & (np.abs(画 - 原).max(2) > 1e-6); B[改, :3] = 新[改]; Image.fromarray(A).save(云 / 'art/sand_town/远景层次/后二.png', optimize=True); print('改了', 改.sum(), '格'); import 去尖; 去尖.全()

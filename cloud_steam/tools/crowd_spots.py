@@ -31,10 +31,30 @@ def unlike(p, done):
     for i in range(WHO - 1):
         who = pick(p["who"] % (WHO - 1) + i * 7)
         if who in NAMED: continue
-        far = min([9.] + [d - (q["who"] == who and d < 1) for q in done if KIN[q["who"]] == KIN[who] for d in [apart(p, q)]])
+        far = far_of(who, p, done)
         if far > most: best, most = who, far
         if far >= 1: break
     return best
+def far_of(who, p, all_):
+    """_far()"""
+    return min([9.] + [d - (q["who"] == who and d < 1) for q in all_ if q is not p and KIN[q["who"]] == KIN[who] for d in [apart(p, q)]])
+def sort_out(all_):
+    """_sort_out()、_trade()：还有像的两个同屏，换一换"""
+    for _ in range(2):
+        for p in all_:
+            now_ = far_of(p["who"], p, all_)
+            if not p["id"] or now_ >= 1: continue
+            who = unlike(p, all_)
+            if far_of(who, p, all_) > now_: p["who"] = who; continue
+            was = p["who"]
+            for i in range(WHO - 1):
+                who = pick(i)
+                if who in NAMED or who == was: continue
+                by = [q for q in all_ if q is not p and KIN[q["who"]] == KIN[who] and apart(p, q) < 1]
+                if len(by) != 1 or not by[0]["id"]: continue
+                q = by[0]; his = q["who"]; p["who"] = who; q["who"] = unlike(q, all_)
+                if far_of(q["who"], q, all_) >= 1: break
+                q["who"] = his; p["who"] = was
 def die(): S[0] = S[0] * 48271 % 2147483647; return S[0] / 2147483647.0
 def level_y(line, x):
     if x <= line[0][0]: return line[0][1]
@@ -102,11 +122,12 @@ def people(part, gone=False):
                 if to_right: stroll(knot[-1], far)
                 else: owed = far
             x = knot[-1]["x0"] + gap
+        for gone_ in f.get("empty", {}).get(part, []): out = [p for p in out if not (p["id"] == f["id"] and p["line"] == f["line"] and abs(p["x0"] - gone_) < 10)]
         if "ahead" in f and f["b"] < f["ahead"]: out.append(dict(id=f["id"], who=num(f["id"]), x0=f["ahead"], x1=f["ahead"], line=f["line"], facing=1, t0=0., act="haggle", home=""))
     done = list(keep)
     if "--骑过粮袋" in sys.argv: NAMED.update(int(s["who"][-2:]) - 1 for s in J("data/world.json")["planets"]["sand"]["residents"] if "only" in s and part in s["when"])
     for p in out: p["who"] = unlike(p, done); done.append(p)
-    NAMED.clear()
+    sort_out(done); NAMED.clear()
     return out + keep
 
 def book(who):

@@ -1,9 +1,11 @@
 extends Node
 ## 砂岩星球的底声：风、集市的人声、渠水、泉水、窑火、虫子、树叶、地道里的空气。一直转着的几条，走到哪儿各有多响按位置算，全都慢慢起、慢慢收，叠着换，没有硬切。
+## 风、高处的风、树叶的文件是平的，一阵一阵按 wind.gd 那阵风调大小，和草、布一起起落。
 ## 进屋、下地道：外头的声音过一道收高音的，闷下去、轻一点，不断；井口底下还漏一点下来。早中晚轻重不一样。
 ## 在哪儿听得见什么、多响 → data/ambience.json。声音 → tools/ambience_sfx.py 合的。全图走一遍、画声音地图 → tools/ambience_check.py，算法照抄 heard()，改一边要改另一边。
 ## room_sound.gd 建，挂在 main 底下，换区域它还在。要让的三样：飞碟的嗡声（air.press）、大喝水的吼声（law.ears）、铃（底声本来就比它轻）。
 
+const WIND := preload("res://scripts/wind.gd")
 const DATA := "res://data/ambience.json"
 const PARTS := ["morning", "noon", "afternoon", "evening"]
 const BUS := ["底声外", "底声里"]
@@ -18,6 +20,7 @@ var _to := 0.0
 var _in := 0.0                       # 屋里几成
 var _in_to := 0.0
 var _hush := 1.0                     # 让飞碟、让吼声，剩几成
+var _gust := 0.0                     # 她站的地方这会儿那阵风多大，0～1
 var _part := [0.0, 0.0, 0.0, 0.0]    # 早中晚各占几成
 var _at := Vector2.INF               # 听的地方。进了「没人叫你去」的小洞，还算在洞口
 var _hole := false
@@ -73,6 +76,7 @@ func _physics_process(dt: float) -> void:
 	var hz: Array = r["收高音"]
 	_pass[0].cutoff_hz = float(hz[0]) * pow(float(hz[1]) / float(hz[0]), clampf(maxf(shut, _in * 0.85), 0.0, 1.0))
 	_pass[1].cutoff_hz = float(hz[0]) * pow(float(hz[1]) / float(hz[0]), _in * 0.6)
+	_gust = move_toward(_gust, _blow(), dt * 1.5)      # 风自己最快一秒变一成不到一倍，跟得上；只有换了地方那一下才慢慢接过去
 	for n: String in now: _turn(n, dt)
 
 func _here() -> bool:
@@ -105,6 +109,14 @@ func _quiet() -> float:
 		k *= db_to_linear(float(r["让吼"]) * hear)
 	return k
 
+## 和草、布、沙同一阵风。飞碟快来了风先停（still），声音也跟着平下去
+func _blow() -> float:
+	return WIND.gust(WIND.now, _at.x + main.area.book.home_at.x) * WIND.still if _here() and _at != Vector2.INF else 0.0
+
+## 没风的时候剩「平」那么多分贝，一阵最大的时候全响。不跟风的一直是 1
+static func swell(s: Dictionary, g: float) -> float:
+	return lerpf(db_to_linear(float(s["平"])), 1.0, g) if s.has("平") else 1.0
+
 ## 一条底声：该响就起，没了就慢慢收，收干净了才停
 func _turn(n: String, dt: float) -> void:
 	var to: float = want.get(n, 0.0)
@@ -128,4 +140,4 @@ func _turn(n: String, dt: float) -> void:
 		add_child(a)
 		a.play(randf() * s.get_length())
 		_nodes[n] = a
-	_nodes[n].volume_db = float(r["大小"]) + linear_to_db(maxf(now[n] * _hush, 0.0001))
+	_nodes[n].volume_db = float(r["大小"]) + linear_to_db(maxf(now[n] * _hush * swell(r["声"][n], _gust), 0.0001))

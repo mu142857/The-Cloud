@@ -1,4 +1,4 @@
-"""菜嫂（卖菜的蛤蟆）的半身像 → 云/art/steal/新/greens_seller/。跟街上的小人是同一位：灰绿的疙瘩皮、半睁的黄眼睛、一张大嘴、
+"""菜嫂（卖菜的蛤蟆）的半身像 → 云/art/steal/新/caisao/（没人用，留着画法给 face_cui 借）。跟街上的小人是同一位：灰绿的疙瘩皮、半睁的黄眼睛、一张大嘴、
 浅肚皮、背上搭一块土黄的布，头上倒扣一只菜篮子，插着一片菜叶。怀里那只菜篮是本2兔画的那只，一笔没改。python3 -B face_cai.py 出"""
 import sys, inspect, math; from pathlib import Path; from face_kit import *; from face_han import POSE, REACH, grid, EYES, EY, TILT, EXPR, JAW
 from face_chi import cloth, save
@@ -149,4 +149,4 @@ def reach(i):
     palm(c, 80+(180-deg)*.12, 394, deg, fg, 1, K, arm=(m, z, T-np.clip((372-c.V)/150, 0, 1)*1.2), pl=.80 if i != 2 else 1.12, ln=1.26, w0=4.1, pad=1.02, fan=1.0, gap=1.); c.rid[476:] = -1; return c
 def sheets():
     return dict(portrait_body=grid([[body(i) for i in range(3)]]), portrait_basket=grid([[basket(i) for i in range(5)]]), portrait_arm=grid([[arm(i) for i in range(16)]]), portrait_head=grid([[head(e, t) for e in EXPR] for t in TILT]), portrait_jaw=grid([[jaw(i, t) for i in range(5)] for t in TILT]), portrait_eyes=eyes(), reach=grid([[reach(i) for i in range(6)]]))
-if __name__ == '__main__' and sys.argv[1:] == ['出']: save('greens_seller', sheets())
+if __name__ == '__main__' and sys.argv[1:] == ['出']: save('caisao', sheets())                    # 12-25 起 greens_seller 归 face_cui（脆哥）

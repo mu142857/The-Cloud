@@ -30,7 +30,7 @@ MOVES = SRC / "踩上去会动"                                       # 吊桥�
 
 
 NEW_DOORS = SRC.parent / "沙漠房子/待审/新门"; HOLES = {"沟口/6_后排.png": "葱家", "半腰/6_后排.png": "姥姥家"}      # 凉沟这两家的门画在崖上（sand-houses）
-LAST = ("吊绳", "剩下的", "黑道亮", "重复的")      # 同一张好几个夹里都有，前头的是接着后头的画的
+LAST = ("细缝", "吊绳", "剩下的", "黑道亮", "重复的")      # 同一张好几个夹里都有，前头的是接着后头的画的
 
 
 def pic(p, semi=False):
@@ -230,6 +230,7 @@ move("泉水", names("沟底", by["泉水"]), by["泉水"]["左上"], ["main", 2
 move("泉水_满", names("沟底", full["泉水_满"]), full["泉水_满"]["左上"], ["main", 2], 200, when="shut")
 move("水道_水面", names("水道", sq["水面"]), sq["水面"]["左上"], ["main", 7], 100, when="open")
 move("水道_水面_满", names("水道", shui["闸关着"]["换成"][0]), shui["闸关着"]["换成"][0]["左上"], ["main", 7], 200, when="shut", slide=True)
+move("水道_闸前", [f"水道/水道_闸前_{k}.png" for k in range(8)], [0, 2242], ["main", 7], 100, when="shut")      # 闸板左边那一小条水。和 水道_水面_满 一套（sand-key 的 细缝）；不跟着滑
 move("水道_旧渠水", [f"水道/水道_旧渠水_{k}.png" for k in range(8)], [734, 2202], ["main", 2], 100)      # 塌了半边的旧砖渠口，水从泥上淌下来（land/沟土.py）
 move("黑道_碎光", [f"黑道/碎光_{k}.png" for k in range(4)], hei["碎光"]["左上"], ["cliff", 1], hei["碎光"]["毫秒"])
 move("黑道_水滴", [f"黑道/水滴_{k}.png" for k in range(8)], hei["水滴"]["左上"], ["cliff", 1], hei["水滴"]["毫秒"])
@@ -261,6 +262,8 @@ for n in ("葡萄", "盆水光", "卡住的盆", "低崖", "豆架", "垂根", "
     d = dict(n=n, pic=save(im, OUT / f"{n}.png"), size=[w, h], cells=c, at=q["沟"], z=q["over"])
     if c > 1: anim.append(d | {"ms": round(q["每格秒"] * 1000)})
     else: still.append(d)
+q = read(SRC / "缝藤/位置.json"); im = Image.open(moved.held(SRC / "缝藤" / q["图"])).convert("RGBA"); assert [*im.size] == q["size"]      # 缝口那根粗藤，在她后头。手抓哪儿在 look_hero.gd 的 VINE，和这张图的 抓手_镇y 是一套
+still.append(dict(n=q["n"], pic=save(im, OUT / q["图"]), size=q["size"], cells=q["cells"], at=q["at"], z=q["z"]))
 still.append(dict(n="柱脚", pic=save(grass.crop(gb), OUT / "柱脚.png"), size=[gb[2] - gb[0], gb[3] - gb[1]], cells=1, at=[dib[0] + gb[0], dib[1] + gb[1]], z=["main", 1]))
 wheel = dict(n="绞盘轮", **sheet(names("水道", sq["绞盘轮"]), "绞盘轮"), at=sq["绞盘轮"]["左上"], z=["main", 6])
 lq = dong["水道的灯"]

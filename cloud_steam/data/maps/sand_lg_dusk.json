@@ -897,6 +897,44 @@
    ],
    "room": "sand_lg_yao/lao",
    "prop": "sand_lg_yao/姥姥的药罐"
+  },
+  {
+   "n": "屋_lao_姥姥_听水的竹筒",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥_听水的竹筒.png",
+   "size": [
+    20,
+    19
+   ],
+   "cells": 1,
+   "at": [
+    1480,
+    1740
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/lao",
+   "prop": "sand_lg_yao/姥姥_听水的竹筒"
+  },
+  {
+   "n": "屋_lao_姥姥_洗脚盆",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥_洗脚盆.png",
+   "size": [
+    17,
+    9
+   ],
+   "cells": 1,
+   "at": [
+    1510,
+    1751
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/lao",
+   "prop": "sand_lg_yao/姥姥_洗脚盆"
   }
  ]
 }

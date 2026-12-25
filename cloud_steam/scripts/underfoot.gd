@@ -9,6 +9,7 @@ const DATA := "res://data/underfoot.json"
 const GROUND := preload("res://scripts/ground.gd")
 const HANG := preload("res://scripts/hang.gd")
 const STEPS := preload("res://scripts/footstep.gd")
+const WATER := preload("res://scripts/wet.gd")
 const SHADE := Color(0.25, 0.10, 0.09)     # 坑里的暗。只往原来的地上叠，不另外上色：走进阴影里不会亮出一排点
 const HAZE := Color(0.96, 0.86, 0.72)      # 扬起来的往这个颜色靠
 const LIT := Color(1.0, 0.95, 0.80)        # 坑沿上朝着太阳的那一两格
@@ -35,6 +36,7 @@ var kinds: Dictionary = {}
 var floors: Dictionary = {}          # 上头没管的路（屋顶、长凳、二楼）踩上去是哪种声音
 var decks: Dictionary = {}           # 会沉的台子里不是木头的：草棚布棚是沙沙的，树根托着的是湿土
 var steps: Node                      # 脚步声
+var water: Node2D                    # 她和水，见 wet.gd
 var _rungs := []                     # 爬梯子的两条触手各搭在多高
 var prints: Array[Dictionary] = []   # {x, ys: 每一列地面在哪, t: 多久了, more: 这一个多留几成, sun: 太阳在它哪边 1 右 -1 左 0 正上头, lit: 晒得着几成}
 var grains: Array = []               # [x, y, vx, vy, 还剩几秒, 一共几秒, 多大, 颜色, 落到哪一行就没, 落得多快]
@@ -64,6 +66,10 @@ func build(a: Node2D) -> void:
 	steps = STEPS.new()
 	add_child(steps)
 	name = "脚下的地"
+	if FileAccess.file_exists(WATER.DATA):      # 身上的水、水面的圈、水窖和水道的倒影
+		water = WATER.new()
+		add_child(water)
+		water.build(a, self)
 	process_physics_priority = 11        # 排在 touch.gd 后面，那时 look.position 已经写好
 	z_index = area.chen_z - int(area.town.Z.player) + int(area.town.Z.out_prop)
 	set_meta("speed", Vector2.ONE)       # air.gd 看见这个就给地面那份光

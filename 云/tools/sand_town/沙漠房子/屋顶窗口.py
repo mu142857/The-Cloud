@@ -1,7 +1,7 @@
 """屋顶和二楼窗口第 1 轮：死黑的窗里头有了后墙和东西，空屋顶有了人用过的样子，一刀直的墙侧边鼓出来几处。
 底是游戏里现在的 屋身.png、前墙.png；只往上加，原来的轮廓一格不挖，墙的颜色不动，门洞不碰。
 python3 -B -W ignore 屋顶窗口.py      出 待审/屋顶窗口/areas/<块>/houses/<屋>/：屋身.png、前墙.png（整张，给 屋顶.py --新 看）、贴片_屋身.png、贴片_前墙.png（只有改过的格子）
-原_*.png 是没画以前的，重跑都从它起；谁重画了那栋的底，先删掉那家的 原_*.png。时段/ 里是中午放下来的帘子、傍晚的灯，照 件.json 摆"""
+原_*.png 是没画以前的，重跑都从它起；谁重画了那栋的底，先删掉那家的 原_*.png。时段/ 里是中午放下来的帘子"""
 import json; from pathlib import Path; import numpy as np; from PIL import Image
 from 屋顶过日子 import 纸,色,草,木,陶,泥
 HH=Path(__file__).resolve().parent; G=HH.parents[3]/'cloud_steam/art/newlook/areas'; OUT=HH.parents[2]/'art/sand_town/沙漠房子/待审/屋顶窗口'
@@ -174,7 +174,7 @@ def 写信():
         if w: b.加(b.盒(148,y0,155+w,y0+1)&b.有,.03); b.加(b.盒(148,y1-1,155+w,y1)&b.有,-.05)
     板=b.盒(146,86,159,93)&~b.盒(158,86,159,87); b.体(板,木+[.10,.004,.01],.10,.02,4,边=.06,竖=.6); b.加(b.盒(148,89,149,90)|b.盒(155,89,156,90),-.14); b.加(影(b,板,1,1)&b.有,-.06); s.完()
 def 时段():
-    """中午太晒，帘子放下来；傍晚只有车马店塔上点一盏灯，给走夜路的人认门；漂姐家当中那块帘子后头也亮一下（隔着四屏，不在一屏里）"""
+    """中午太晒，帘子放下来。scripts/nook.gd 的 _shades 放和收，数在 data/nooks.json 的 shades。傍晚的灯在 傍晚灯.py"""
     D=OUT/'时段'; D.mkdir(exist_ok=True); 件们=[]
     def 出(名,k,层,m,画,when,over):
         s=屋(k); t=s.层[层]; t.动[:]=False; 画(t,m(t)); y,x=np.nonzero(t.动); a=t.图(); a[~t.动]=0; bx=(x.min(),y.min(),x.max()+1,y.max()+1); Image.fromarray(a).crop(bx).save(D/f'{名}.png'); 件们.append(dict(layer=名,house=k,at_in_house=[int(bx[0]),int(bx[1])],size=[int(bx[2]-bx[0]),int(bx[3]-bx[1])],when=when,over=over))
@@ -183,7 +183,5 @@ def 时段():
             y,x=np.nonzero(m); 底=y.max()-留; w=1.2*np.sin((t.X-x.min())*1.1); q=m&(t.Y>=y.min()+1)&(t.Y<=底+w); t.涂(q,c); 褶=(t.X+(t.噪(6,9,k)*2).astype(int))%4; t.加(q&(褶==0),.06); t.加(q&(褶==2),-.055); t.加(q&(t.Y<y.min()+4),-.06); t.加(q&(t.Y>底-2),-.03); t.加(q&(t.X>x.max()-2),-.04)
         return f
     出('午帘_车马店拱窗','sand_zhenxi/che','前墙',lambda t:洞(t,137,126,152,147),帘(色(.55,.068,52),3,2),['noon'],'前墙'); 出('午帘_客栈左窗','sand_ji_s3/zhan','前墙',lambda t:洞(t,17,96,30,116),帘(色(.50,.055,40),4,1),['noon'],'前墙'); 出('午帘_漂姐塔窗','sand_huaishu/piao','前墙',lambda t:洞(t,50,106,59,125,50),帘(色(.53,.062,56),5,3),['noon'],'前墙')
-    def 灯(t,m):
-        里(t,m,.40,1,55,.075); d=np.hypot((t.X-83)/1.05,t.Y-99); 光=np.clip(1-d/13,0,1); t.o[m,0]+=(np.round(.30*光/.05)*.05)[m]; t.o[m,1:]+=(np.array([.012,.035])*光[...,None])[m]; t.涂(t.圆(83,99,1.6,2.6)&m,色(.93,.085,85)); 件(t,m,t.多([(80,103.6),(81,101.6),(86,101.6),(87,103.6)]),色(.33,.050,42),.05); 件(t,m,t.盒(78,104,91,105),色(.36,.055,46),.05); 件(t,m,t.盒(78,92,91,93),色(.34,.045,42),0)
-    出('晚灯_车马店塔窗','sand_zhenxi/che','屋身',lambda t:洞(t,77,89,92,107),灯,['evening'],'屋身'); (D/'件.json').write_text(json.dumps(dict(_='at_in_house 是那张 屋身／前墙 图里的左上角。画在那一层上头，跟着那家一起淡（fades）',件=件们),ensure_ascii=False,indent=1))
+    (D/'件.json').write_text(json.dumps(dict(_='at_in_house 是那张 屋身／前墙 图里的左上角。已经由 nook.gd 接了，不用再进 sand_jing.json',件=件们),ensure_ascii=False,indent=1))
 if __name__=='__main__': 车马店(); 漂姐家(); 银行(); 淘渠(); 小窗(); 敲鼓家(); 歇脚屋(); 糖铺(); 写信(); 时段()

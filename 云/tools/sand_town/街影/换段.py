@@ -25,8 +25,8 @@ def 一格(源, x, y, 从, 到, t, 新, 她):
     def 露(w):
         if 'when' not in w: return 1
         p, q = 从 in w['when'], 到 in w['when']
-        if '/街影/' not in w['pic'] and '/火/' not in w['pic']: return int(p)
-        o = 1 if p and q else 走 if q else 1 - 走 if p else 0; return min(o * 2, 1) if '/街影/' in w['pic'] else o
+        if '/街影/' not in w['pic'] and '/火/' not in w['pic'] or 新 and '面摊' in w['pic']: return int(p)
+        o = 1 if p and q else 走 if q else 1 - 走 if p else 0; return min(o * (1 if '_晚' in w['pic'] else 1.5), 1) if 新 else min(o * 2, 1) if '/街影/' in w['pic'] else o
     for n in ('town_map', 'fresh', 'crowd_spots', 'swing', 'hang_rest', 'hang_sim', 'hang_town'): sys.modules.pop(n, None)
     sys.argv = ['town_map.py', '屏', str(x), str(y), '--newlook', '--时段', 从]; T = types.ModuleType('town_map'); T.__file__ = str(Path('tools/town_map.py').resolve()); T.给, T.露, T.直, T.早亮 = 给, 露, 早, 早; sys.modules['town_map'] = T; exec(compile(源, T.__file__, 'exec'), T.__dict__); Y.T = T
     全 = T.B; T.B = [b for b in 全 if b['x'] < x + 900 and b['x'] + b['w']['size'][0] > x - 420]; T.X0, T.Y0, T.W, T.H = x - 200, y - 200, 880, 670; T.person = lambda s: (Image.new('RGBA', (1, 1)), 0, 0); T.crowd = lambda *a: None; 原 = T.world

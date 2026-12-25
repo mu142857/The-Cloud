@@ -121,7 +121,7 @@ def lei(s):
     moss(s, '21.6,34.6 24,28.4 30,24.4 37,23.6 42,25.8 39.6,28 36,26.8 33.6,30 30,28.4 27.6,32.6 25,31.6 23.6,36', ()); [s.ln(None, z, LEAF[c]) for z, c in (('29,25 27.4,20.6', 3), ('30,24.6 30.4,18.6', 4), ('31,24.6 33.4,20.6', 2))]
     b = s.p['bk']; u = d*.4; toadface(s, 42-b*5, 36.6+u, BUFFS, 'o' if d else s.p['e'], b)
     if d: x, y = (17.6, 35) if d == 1 else (14.6, 61.6); x, y = s.at(x, y); y = y if d == 1 else 62; s.px(int(x), int(y)-1, '.ab./abbc/.bc.' if d == 1 else '.ab/abb/bbc', {'a': BUFFS[5], 'b': BUFFS[3], 'c': BUFFS[1]})
-    if s.p['arm'] in (0, 4) or s.p['ph'] is not None: x, y = s.at(50, 53); crate(s, x, y); a, c = s.at(45, 43); stonearm(s, 45, 43, BUFFS, GAP, to=(x-3+(s.p['arm'] == 4)*5, y-3.4-(s.p['arm'] == 4)*4))
+    if s.p['arm'] in (0, 4) or s.p['ph'] is not None: x, y = s.at(50, 53); x += 0 if s.p['ph'] is None else 1.5*np.sin((s.p['ph']-2)/8*2*np.pi); crate(s, x, y); a, c = s.at(45, 43); stonearm(s, 45, 43, BUFFS, GAP, to=(x-3+(s.p['arm'] == 4)*5, y-3.4-(s.p['arm'] == 4)*4))
     else: x, y = s.at(50, 57.6); crate(s, x, 56.4); stonearm(s, 45, 43, BUFFS, GAP)
 def crate(s, x, y):
     """柳条篮子：一层压一层的编纹，提手，里头几根菜"""
@@ -226,7 +226,7 @@ def gai_ns():
     sub(inspect.getsource(K.kid), [("v(s, f'{X-1.5},{63.4-up}! {X-1.5},{61.6-up} {X+1},{60.8-up} {X+3.2},{62-up} {X+3.2},{63.4-up}!', C, 2, light=UP)", "foot(s, X, 63-up, C)", 1), ("s.b(f'{p[0]-1.6},{p[1]-.4} {p[0]},{p[1]-1.8} {p[0]+1.8},{p[1]-.4} {p[0]},{p[1]+1.7}', C, 2)", "paw_(s, p, C)", 1), ("SKIN, DARK)", "SKIN, ROSE[0])", 2), ("R, 9)\n", "R, 9); grain(s, m, y0)\n", 1), ("SKIN[3]); s.ln(m, f'29,", "SKIN[3]); f is not None and blush(s, f, y0); s.ln(m, f'29,", 1)]); return g
 def gais():
     import tou; g = gai_ns(); k, v_ = SAMPLE[13]; o = []
-    for q in POSE: s = g['B'](q, {**v_, 'R': K.NUT}); g['nut'](s); o.append(np.array(s.tidy().im()))
+    for q in POSE: s = g['B'](q, {**v_, 'R': K.NUT, 'mv': K.MV_GAI}); g['nut'](s); o.append(np.array(s.tidy().im()))
     o += [g['kid'](q) for q in K.KID]; return o, [tou.lit(q, 1, q[..., 3] > 0) for q in o]
 
 ST3 = {'guo': ('sand_crowd_07', guo, guo_h, 6), 'lei': ('sand_crowd_15', lei, lei_h, 14), 'shi': ('sand_crowd_01', shi, shi_h, 0), 'hu': ('sand_crowd_17', hu, None, 16)}

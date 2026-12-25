@@ -51,6 +51,12 @@
   "mid": 5664, "y": 300, "reach": 30, "every": [5.0, 9.0], "peck": 50, "away": 84,
   "look": 90, "_look": "啄完镜头往右挪多少：让她看见大秤背面那根木闸。大秤清掉了就不挪"
  },
+ "_shades": "晌午放下来的帘子：at 是那家前墙图里的左上角，late 天到了晌午再等几秒才放（一家一家来）。图是 云/tools/sand_town/沙漠房子/屋顶窗口.py 出的",
+ "shades": [
+  {"house": "sand_zhenxi/che", "pic": "午帘_车马店拱窗", "at": [137, 127], "late": 3.0},
+  {"house": "sand_huaishu/piao", "pic": "午帘_漂姐塔窗", "at": [51, 108], "late": 9.0},
+  {"house": "sand_ji_s3/zhan", "pic": "午帘_客栈左窗", "at": [18, 98], "late": 5.5}
+ ],
  "words": {
   "lift": ["E 掀开", "E lift it", "E soulever"],
   "bean": ["嘘。你没看见我。", "Shh. You didn't see me.", "Chut. Tu ne m'as pas vu."],

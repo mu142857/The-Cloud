@@ -1,5 +1,5 @@
 {
- "_": "at_in_house 是那张 屋身／前墙 图里的左上角。画在那一层上头，跟着那家一起淡（fades）",
+ "_": "at_in_house 是那张 屋身／前墙 图里的左上角。已经由 nook.gd 接了，不用再进 sand_jing.json",
  "件": [
   {
    "layer": "午帘_车马店拱窗",
@@ -48,22 +48,6 @@
     "noon"
    ],
    "over": "前墙"
-  },
-  {
-   "layer": "晚灯_车马店塔窗",
-   "house": "sand_zhenxi/che",
-   "at_in_house": [
-    78,
-    89
-   ],
-   "size": [
-    14,
-    18
-   ],
-   "when": [
-    "evening"
-   ],
-   "over": "屋身"
   }
  ]
 }

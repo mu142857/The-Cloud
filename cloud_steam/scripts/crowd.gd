@@ -7,6 +7,7 @@ extends Node2D
 ##   houses  [{id, x0, x1, y}]：站在房子前面的人，她进了屋就跟着前墙一起淡
 ##           clear [[从, 到]]：这一段不站人（前头有东西挡着脸），走过去可以
 ##           gate {a, b, ahead, crowd, way, line, look}：赶集路的活板立着的时候换成这些；look = 板子落了走过去，头几个从这儿起站住回头看一眼
+##           empty {哪一段: [x]}：排好以后，站在 x 附近的那个不要了，别人不挪
 ##           ahead x：这一段被截短的时候（大秤挡着），最前头单独站一个，朝右，轮到他过秤
 ## 站着的人让开的地方：警察、摊主、有名字的人，还有梯口和能按的地方（见 _busy_spots）
 ## 每个人都是「现在第几秒」的函数：站着的一直站着，走动的在两处之间来回，到了站一会儿再回头。所以走远了不用记，回来接得上。
@@ -17,7 +18,7 @@ extends Node2D
 
 const WHO := 18                                   # sand_crowd_01 … 18
 const DING := 7                                   # sand_crowd_08 是顶姐，有名字的人，路人里不许再冒出一个
-const KIN := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 15, 16, 17]      # 每个号像谁：只有 01 和 15 都是石摞。写组里头一个的下标，换了图跟着改
+const KIN := [0, 1, 2, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 12, 16, 17]      # 每个号像谁：01 和 15 都是石摞，02 和 04、13 和 16 站在一起太像。写组里头一个的下标，换了图跟着改
 const APART := 46.0                               # 站着的两个人最少隔多远：新图最宽的有 46
 const KNOT := [[], [1, 3, 48, 58, 320, 470], [3, 4, 47, 57, 230, 330], [4, 5, 46, 54, 108, 136], [5, 5, 46, 49, 92, 104]]       # 每一档：一堆几个（少、多），堆里隔多远（近、远），堆和堆隔多远（近、远）
 const SCREEN := Vector2(520, 330)                 # 两个人隔开这么远，就不会一起在镜头里
@@ -126,12 +127,15 @@ func reset() -> void:
 				if to_right: _stroll(knot[-1], far, f, keep_off, mine)
 				else: owed = far
 			x = knot[-1].x0 + gap
+		for gone in f.get("empty", {}).get(part, []):
+			for i in range(people.size() - 1, -1, -1): if people[i].id == f.id and people[i].line == f.line and absf(people[i].x0 - gone) < 10.0: people.remove_at(i)
 		if f.has("ahead") and f.b < float(f.ahead): people.append({"id": f.id, "who": _num(f.id), "x0": float(f.ahead), "x1": float(f.ahead), "line": f.line, "facing": 1, "t0": 0.0, "halt": 0.3, "act": "haggle", "home": "", "ahead": true})
 	var done := keepers.duplicate()
 	_named = _faces(part)
 	for p in people:
 		p.who = _unlike(p, done)
 		done.append(p)
+	_sort_out(done)
 	_named.clear()
 	people.append_array(keepers)
 
@@ -178,16 +182,45 @@ func _unlike(p: Dictionary, done: Array) -> int:
 	for i in WHO - 1:
 		var who := _pick(int(p.who) % (WHO - 1) + i * 7)
 		if who in _named: continue
-		var far := 9.0
-		for q in done:
-			if KIN[q.who] != KIN[who]: continue
-			var d := _apart(p, q)
-			far = minf(far, d - 1.0 if q.who == who and d < 1.0 else d)
+		var far := _far(who, p, done)
 		if far > most:
 			most = far
 			best = who
 		if far >= 1.0: break
 	return best
+
+## 他要是长成 who，离最近的一个像他的隔几个屏。一模一样的扣 1
+func _far(who: int, p: Dictionary, all: Array) -> float:
+	var far := 9.0
+	for q in all:
+		if is_same(p, q) or KIN[q.who] != KIN[who]: continue
+		var d := _apart(p, q)
+		far = minf(far, d - 1.0 if q.who == who and d < 1.0 else d)
+	return far
+
+## 挨个挑完，还有像的两个同屏：先自己换；换不开，就占一张只有一个人挡着的脸，请那个人换别的。守摊的不动。走两遍
+func _sort_out(all: Array) -> void:
+	for n in 2:
+		for p in all:
+			var now := _far(p.who, p, all)
+			if not p.has("id") or now >= 1.0: continue
+			var who := _unlike(p, all)
+			if _far(who, p, all) > now: p.who = who
+			else: _trade(p, all)
+
+func _trade(p: Dictionary, all: Array) -> void:
+	var was: int = p.who
+	for i in WHO - 1:
+		var who := _pick(i)
+		if who in _named or who == was: continue
+		var by := all.filter(func(q): return not is_same(p, q) and KIN[q.who] == KIN[who] and _apart(p, q) < 1.0)
+		if by.size() != 1 or not by[0].has("id"): continue
+		var his: int = by[0].who
+		p.who = who
+		by[0].who = _unlike(by[0], all)
+		if _far(by[0].who, by[0], all) >= 1.0: return
+		by[0].who = his
+		p.who = was
 
 ## 用路人的脸、又有名字的（world.json 写了 only），这一段在街上的是哪几张脸
 func _faces(part: String) -> Array[int]:

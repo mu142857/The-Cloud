@@ -13,11 +13,21 @@ HEMP = ramp(60, .044, [.31, .39, .47, .54, .60], 12); BARK = ramp(42, .040, [.25
 ROSE = ramp(30, .050, [.29, .36, .43, .50, .56], 16); LEAF = ramp(66, .046, [.29, .35, .42, .48, .54], -14); SKIN = ramp(34, .054, [.33, .41, .49, .56, .61], 16)
 SK2 = ramp(40, .056, [.30, .38, .46, .53, .58], 14); ORED = ramp(30, .062, [.31, .37, .43, .48]); OCH = ramp(68, .070, [.38, .46, .54, .60]); DARK = '#2b1a18'; DOT = '#1f1416'
 POSE = [{}, dict(dy=.8), dict(le=3, dy=.4), dict(le=4, dy=1.4, e='-'), dict(bk=1, le=-1.4), dict(arm=1, le=.5), dict(arm=2, le=1.4), dict(arm=3, e='O', dy=-.6), dict(arm=4, le=-1.4), dict(arm=4, le=-2, e='-', bk=.4), dict(arm=2, le=4, dy=1)]+[dict(ph=i, dy=(0, .7, .9, .3)[i % 4]) for i in range(8)]
+def mv(ph, x, y, bob=2., low=1., nod=.8, roll=0., hem=0., hy=55, lag=.7, back=0., peck=0., tip=None):
+    """走路时身子上每一点挪多少。bob 落脚往下沉几像素（low = 沉到底是第几格），头比腰晚 lag 格；nod 沉下去时上身往前送；
+    roll 一步往前一步往后地晃；hem 下摆跟着腿荡，晚一格；back 背后的东西（x 小的一头）再晚几格；peck 头自己一伸一收（鸟那样）；
+    tip = (梗在哪 x, 多高以上才算 y, 几像素)：叶子、布角这些梢头，身子往下沉的时候还翘着。脚不归它管"""
+    k = np.clip((50-y)/24, 0, 1); p = ph-lag*k-back*np.clip((32-x)/12, 0, 1); w = np.clip((61-y)/12, 0, 1); d = (1+np.cos((p-low)/4*2*np.pi))/2; h = np.exp(-((y-hy)/6)**2); u = 0
+    if tip: cx, ty, am = tip; q = np.clip((ty-y)/4, 0, 1)*np.clip(abs(x-cx)/10, 0, 1.2); u = am*q*np.sin((ph-low-.4)/4*2*np.pi)
+    return nod*(d-.5)*2*k+peck*np.sin((ph-low+.6)/4*2*np.pi)*np.clip((30-y)/5, 0, 1)+roll*np.sin((p-low)/8*2*np.pi)*np.clip((60-y)/30, 0, 1)-hem*np.sin((ph-1)/8*2*np.pi)*h, bob*d*w+u
 class B(S):
     """一个路人：带着姿势的画布"""
     def __init__(s, p, v):
         super().__init__(80, 68); s.p = {**dict(le=0, dy=0, bk=0, e='o', arm=0, ph=None), **p}; s.v = v
-    def at(s, x, y): x = 36+(x-36)*s.v.get('sx', 1); y = 63.4+(y-63.4)*s.v.get('sy', 1); t = np.clip((60-y)/42, 0, 1.3); return x+s.p['le']*t, y+s.p['dy']*np.clip((61-y)/14, 0, 1)
+    def at(s, x, y):
+        x = 36+(x-36)*s.v.get('sx', 1); y = 63.4+(y-63.4)*s.v.get('sy', 1); t = np.clip((60-y)/42, 0, 1.3)
+        if s.p['ph'] is not None and s.v.get('mv'): dx, dy = mv(s.p['ph'], x, y, **s.v['mv']); return x+dx, y+dy
+        return x+s.p['le']*t, y+s.p['dy']*np.clip((61-y)/14, 0, 1)
     def W(s, pts):
         o = []
         for q, c in parse(pts): x, y = s.at(q[0], q[1]); o.append(','.join('%.2f' % k for k in [x, y]+q[2:])+'!'*c)
@@ -274,6 +284,10 @@ WHO = [
     ('披鳞', dict(sx=.88), '披鳞的，弓着背，戴草帽，抄着手')]
 WALK = [18, 14, 20, 11, 16, 20, 22, 16, 20, 18, 14, 11, 20, 22, 20, 18, 14, 16]
 SAMPLE = [(k, dict(v_, walk=w)) for (k, v_, _), w in zip(WHO, WALK)]
+# 动起来第 1 轮（12-25）：这几位走路时身子跟着沉、跟着晃（mv）。没写的照旧
+MV = {0: dict(bob=2, nod=.4, roll=.6, lag=.6, peck=1.3), 1: dict(bob=2, nod=.4, roll=2.2, lag=.9), 4: dict(bob=1.6, nod=1.1, hem=2.6, hy=53, lag=1.1), 6: dict(bob=1.6, low=.2, nod=.9, roll=.6, hem=1.8, lag=.9, tip=(35, 32, 1.8)), 14: dict(bob=2, nod=.4, roll=1.6, lag=.5, tip=(30, 24, 1)), 15: dict(bob=1.8, nod=.7, roll=1.1, hem=2.6, hy=52, lag=1.2, tip=(36, 30, 1.4))}
+MV_GAI = dict(bob=1.4, low=.2, nod=.6, roll=1.9, lag=1.3)
+for i_, q_ in MV.items(): SAMPLE[i_][1]['mv'] = q_
 def rim(a):
     """头顶断断续续一点暖光，别的边都不勾"""
     m = a[..., 3] > 0; t = m & ~np.roll(m, 1, 0); top = np.where(m.any(1))[0][0]; H, W = m.shape; y, x = np.mgrid[0:H, 0:W]; k = t & (y < top+(63-top)*.42) & ((x*7//5) % 5 != 0)

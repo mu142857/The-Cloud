@@ -115,9 +115,10 @@
     {"area": "sand_ji_s1", "name": "小职员", "who": "sand_zhiyuan", "at": 930, "y": 687, "facing": 1, "when": ["afternoon"], "if": "clerk_asked"},
     {"area": "sand_huaishu", "name": "啃饼的", "who": "sand_crowd_07", "at": 640, "y": 180, "facing": -1, "fades": "bank", "when": ["afternoon"]},
     {"area": "sand_zhenxi", "name": "小职员", "who": "sand_zhiyuan", "at": 1392, "y": 403, "facing": 1, "when": ["evening"]},
-    {"area": "sand_huaishu", "name": "驼叔", "who": "sand_porter", "at": 640, "y": 180, "facing": 1, "from": 624, "to": 862, "act": "hitch", "times": 1, "idle": 1, "hail": "cart_hook", "hail_unless": "gj_drone_down", "when": ["morning"], "unless": "road_day"},
+    {"area": "sand_huaishu", "name": "驼叔", "who": "sand_porter", "at": 640, "y": 180, "facing": 1, "from": 624, "to": 862, "act": "hitch", "times": 1, "idle": 1, "hail": "cart_hook", "hail_unless": "gj_drone_down", "when": ["morning"], "unless": "gj_drone_down"},
+    {"area": "sand_huaishu", "name": "驼叔", "who": "sand_porter", "at": 640, "y": 180, "facing": 1, "from": 624, "to": 862, "act": "hitch", "times": 1, "idle": 1, "hail": "cart_free", "when": ["morning"], "if": "gj_drone_down", "unless": "road_day"},
     {"area": "sand_huaishu", "name": "驼叔", "who": "sand_porter", "at": 464, "y": 400, "facing": 1, "act": "hitch", "times": 1, "idle": 3, "when": ["noon"], "unless": "gj_drone_down"},
-    {"area": "sand_ganji", "name": "驼叔", "who": "sand_porter", "at": 500, "y": 372, "facing": 1, "from": 500, "to": 1150, "act": "hitch", "times": 1, "idle": 2, "when": ["noon"], "if": "gj_drone_down"},
+    {"area": "sand_ganji", "name": "驼叔", "who": "sand_porter", "at": 500, "y": 372, "facing": 1, "from": 500, "to": 1150, "act": "hitch", "times": 1, "idle": 2, "hail": "cart_free", "when": ["noon"], "if": "gj_drone_down"},
     {"area": "sand_ganji", "name": "过路的", "who": "sand_crowd_05", "at": 1040, "y": 352, "facing": 1, "when": ["noon", "afternoon"], "if": "gj_drone_down"},
     {"area": "sand_ganji", "name": "罐蟹", "who": "sand_guanxie", "at": 1118, "y": 360, "facing": 1, "base": "jar", "when": ["noon", "afternoon"], "if": "gj_drone_down"},
     {"area": "sand_zhenxi", "name": "驼叔", "who": "sand_porter", "at": 1520, "y": 400, "facing": 1, "from": 1510, "to": 1900, "act": "hitch", "times": 1, "idle": 2, "when": ["afternoon"]},
@@ -249,7 +250,11 @@
     {"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": 756, "y": 548.1, "facing": -1, "act": "swish", "times": 2, "idle": 3, "when": ["noon", "afternoon"]},
     {"area": "sand_ji_s4", "name": "没人要的鹅", "who": "sand_goose", "fades": "cai", "at": 62, "y": 589.0, "from": 40, "to": 84, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"], "unless": "other_day"},
     {"area": "sand_ji_s3", "name": "没人要的鹅", "who": "sand_goose", "at": 550, "y": 567.5, "facing": -1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"], "if": "other_day"},
-    {"area": "sand_ji_s2", "name": "顶罐子的", "who": "sand_crowd_08", "unless": "late_jar_seller", "fades": "tang", "at": 148, "y": 606.0, "from": 148, "to": 166, "facing": 1, "when": ["morning", "noon", "afternoon"]}
+    {"area": "sand_ji_s2", "name": "顶罐子的", "who": "sand_crowd_08", "unless": "late_jar_seller", "fades": "tang", "at": 148, "y": 606.0, "from": 148, "to": 166, "facing": 1, "when": ["morning", "noon", "afternoon"]},
+    {"area": "sand_yaopo", "name": "慢伯", "who": "sand_crowd_04", "only": 1, "at": 680, "y": 881, "facing": 1, "from": 680, "to": 980, "idle": 4, "when": ["morning", "evening"], "if": "tunnel_folk"},
+    {"area": "sand_lg_kou", "name": "席子", "who": "sand_crowd_06", "only": 1, "at": 1623, "y": 420, "facing": -1, "when": ["afternoon"], "if": "bridge_folk"},
+    {"area": "sand_lg_di", "name": "芽芽", "who": "sand_crowd_07", "only": 1, "at": 935, "y": 171.9, "facing": -1, "when": ["morning"], "if": "ladder_kids"},
+    {"area": "sand_lg_di", "name": "沟底的盖盖", "who": "sand_gaigai", "at": 815, "y": 169.9, "facing": 1, "from": 815, "to": 865, "idle": 3, "when": ["morning"], "if": "ladder_kids"}
    ]
   },
   "canyon": {
@@ -371,6 +376,7 @@
   "go_east": ["集市往东。桥头要排队。", "Market's east. There's a queue at the bridge.", "Le marché, c'est à l'est. On fait la queue au pont."],
   "kid_roar": ["墙上有耳朵的那段，它吼了我才跑。", "Where the walls have ears, I only run while it roars.", "Là où les murs ont des oreilles, je cours seulement quand il rugit."],
   "cart_hook": ["赶集路桥上那只飞碟，见包就钩。", "That saucer over the Market Road bridge hooks any bag it sees.", "La soucoupe du pont, sur la route du marché, accroche tous les sacs qu'elle voit."],
+  "cart_free": ["桥上那只没了，牛都肯走了。", "The one on the bridge is gone. Even the ox will cross now.", "Celle du pont n'est plus là. Même le bœuf veut bien passer."],
   "candy_wind": ["夜里风大，早上路上净是掉的东西。", "Windy nights. By morning the roads are full of dropped things.", "La nuit, le vent souffle. Au matin, il y a plein de choses par terre."],
   "hint_jar": ["E 贴上去听", "E listen", "E écouter"],
   "jar_say_1": ["粮水铺那个大个，一弯腰数缸，喊也没用。", "That big fellow at the grain shop. Once he bends down to count his jars, no use shouting.", "Le grand de la boutique de grain, quand il se penche pour compter ses jarres, inutile de crier."],

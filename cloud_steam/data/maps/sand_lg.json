@@ -2051,6 +2051,25 @@
     "slide": true
    },
    {
+    "n": "水道_闸前",
+    "pic": "res://art/newlook/lianggou/水道_闸前.png",
+    "size": [
+     40,
+     55
+    ],
+    "cells": 8,
+    "at": [
+     0,
+     2242
+    ],
+    "z": [
+     "main",
+     7
+    ],
+    "ms": 100,
+    "when": "shut"
+   },
+   {
     "n": "水道_旧渠水",
     "pic": "res://art/newlook/lianggou/水道_旧渠水.png",
     "size": [
@@ -2418,6 +2437,23 @@
     "z": [
      "main",
      1
+    ]
+   },
+   {
+    "n": "缝口_藤",
+    "pic": "res://art/newlook/lianggou/缝口_藤.png",
+    "size": [
+     76,
+     156
+    ],
+    "cells": 1,
+    "at": [
+     1052,
+     2222
+    ],
+    "z": [
+     "main",
+     2
     ]
    },
    {

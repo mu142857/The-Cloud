@@ -31,6 +31,10 @@ const BACK := {"木": [[0.0, 4], [0.3, 3], [0.46, 2], [0.58, 1], [0.66, 0], [0.7
 # 门带的那一下风：[到第几格的时候, 多重, 门槛扬几粒土]。推开往门里吸一点，合上往外推；木门磕上最重，帘子是落下来
 const SUCK := {"木": [2, -0.35, 2], "帘": [1, -0.25, 0]}
 const SLAM := {"木": [0, 1.0, 9], "帘": [5, 0.7, 4]}
+const FRIEND := {"sand_huaishu/gang": "door_gang", "sand_qu_x2/tao": "door_tao", "sand_zhenxi/che": "door_che"}      # 熟人家的木门：旗子由 day.gd 立，没立就和别的木门一样
+const NEAR := 46.0                  # 离门多远开始推
+const PASSED := 28.0                # 走过去多远才合
+const SOFT := 0.3                   # 只是走过去带开的：声音、风、扬的土剩几成
 const SETTLED := 0.74               # 磕过这一下以后再弹回来的那格不算
 
 var town: Node2D
@@ -144,12 +148,20 @@ func hole(h: Dictionary) -> Rect2:
 	if h.open >= 1.0: return a.merge(h.way.box)
 	return a.merge(a.grow(roundf(maxf(0.0, (front(h) - BAND * 0.6) * reach(h)))).intersection(h.way.box))
 
-## 门口挂的是帘子：她从跟前走过去、跑过去也掀起来，站住不掀。木门不动
+## 门口挂的是帘子：她从跟前走过去、跑过去也掀起来，站住不掀。木门不动，除了熟人家的（FRIEND，旗子立了才算）：
+## 离得远一点就开始推，她跑到门口刚好推到底；在门口站住就一直开着，走开了才合上
 func _brush(h: Dictionary, w: Dictionary) -> bool:
-	if w.d.kind != "帘" or h.inside or not act.is_empty(): return false
+	if h.inside or not act.is_empty(): return false
 	var p: CharacterBody2D = town.area.main.player
-	if p.carried or p.state != "ground" or absf(p.velocity.x) <= 15.0 or absf(p.feet().y - w.hole.end.y) >= 14.0: return false
-	var past: float = (p.position.x - w.x) * signf(p.velocity.x)
+	if p.carried or p.state != "ground" or absf(p.feet().y - w.hole.end.y) >= 14.0: return false
+	var off: float = p.position.x - w.x
+	if w.d.kind != "帘":
+		if absf(off) >= NEAR or not town.area.main.flag(FRIEND.get(town.real(str(h.spec.id)), "")): return false
+		if absf(p.velocity.x) <= 15.0: return w.push and absf(off) < PASSED
+		var by := off * signf(p.velocity.x)
+		return by > -NEAR and by < PASSED
+	if absf(p.velocity.x) <= 15.0: return false
+	var past: float = off * signf(p.velocity.x)
 	return past > -14.0 and past < 28.0      # 走过去一截才放：在她正后头落的话，全让她挡住了
 
 func still(h: Dictionary) -> bool:
@@ -191,14 +203,17 @@ func _around(h: Dictionary) -> Rect2:
 func _swing(h: Dictionary, w: Dictionary, dt: float) -> void:
 	if not w.d.has("kind"): return
 	var mine: bool = not act.is_empty() and town.real(act.id) == town.real(str(h.spec.id)) and w.i == act.way.i
-	var push: bool = mine or w.get("guest", false) or _brush(h, w) or h.open > NONE and h.way.from == w.hole
+	var real_: bool = mine or w.get("guest", false) or h.open > NONE and h.way.from == w.hole      # 真有人进出
+	var push: bool = real_ or _brush(h, w)
+	if real_: w.soft = false
+	elif push and not w.push: w.soft = w.d.kind != "帘"
 	var table: Array = (PUSH if push else BACK)[w.d.kind]
 	var was: int = w.f
 	if push != w.push:
 		w.push = push
 		w.t = 0.0
-		if not push: w.hard = clampf(float(w.f) / float(table[0][1]), 0.0, 1.0)      # 只推开一半又合上的，磕得轻
-		if push: _voice(h, w, "推", 1.0)
+		if not push: w.hard = clampf(float(w.f) / float(table[0][1]), 0.0, 1.0) * (SOFT if w.get("soft", false) else 1.0)      # 只推开一半又合上的，磕得轻
+		if push: _voice(h, w, "推", SOFT if w.get("soft", false) else 1.0)
 		else: _quiet(w)
 		if push and w.f > 0: w.t = table[1][0]
 		for q in table:
@@ -211,7 +226,7 @@ func _swing(h: Dictionary, w: Dictionary, dt: float) -> void:
 		if w.t >= q[0]: w.f = q[1]
 	var k: Array = (SUCK if push else SLAM)[w.d.kind]
 	if w.f != was and w.f == k[0] and (was < w.f if push else w.t < SETTLED):
-		_stir(w.hole, k[1] * (1.0 if push else float(w.get("hard", 1.0))), k[2])
+		_stir(w.hole, k[1] * ((SOFT if w.get("soft", false) else 1.0) if push else float(w.get("hard", 1.0))), 0 if push and w.get("soft", false) else k[2])
 		if not push: _voice(h, w, "合", float(w.get("hard", 1.0)))
 
 ## 门边上吊着的推一下，门槛扬几粒土。她、别人推的都一样

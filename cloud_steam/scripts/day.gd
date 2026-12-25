@@ -71,6 +71,12 @@ func _other() -> void:
 	var need: Dictionary = book()["隔天"]
 	main.set_flag("slept_once", _slept())      # 第二天起天天都在的（茶馆二楼听书的）。不进存档
 	for k: String in need: main.set_flag(k, odd and (need[k] == "" or main.flag(str(need[k]))))
+	var grow: Dictionary = book().get("攒着", {})      # 每天多一点：到了第几天、又先做过那件事，立起来以后天天在
+	for k: String in grow:
+		if k.begins_with("_"): continue
+		var after := str(grow[k][1])
+		var done: bool = not (main.memory.get("pots", []) as Array).is_empty() if after == "pots" else main.flag(after)      # pots 不是标记，是拉过的坯
+		main.set_flag(k, done and int(main.memory.get("slept", 0)) + 1 >= int(grow[k][0]))
 
 ## 该走到第几段了
 func _due() -> int:
@@ -168,8 +174,10 @@ func wake() -> void:
 	_since = 0.0
 	_out = false
 	_behind = false
+	if main.eco != null and is_instance_valid(main.people) and is_instance_valid(main.people.law): main.people.law._restock_ten()      # 先换货单再进货，不然多等一天
 	if main.eco != null: main.eco.restock()
 	_other()
 	sky = _name(0)
+	if main.area.shifts != null: main.area.shifts.dawn()      # 有几家等看得见了才开
 	main.set_part(sky)
 	main.air.set_part(sky, true)

@@ -198,6 +198,20 @@ var _neck_x := 0.0                   # 远处那片领子，同上
 var _neck_v := 0.0
 var _vel_was := 0.0
 var _flick := 1.0
+# 转身：头先转正（大衣还朝旧的那边），再是大衣转正（头已经朝新的那边），各 4 个物理帧，然后才是整个朝新的那边。
+# 只换画。player.facing、速度、碰撞在按下去那一帧就是新的
+const SPIN := 8.0 / 60.0
+const SPIN_CELLS := {"站": Vector2(10, 4), "碗": Vector2(12, 4), "绳": Vector2(11, 6)}      # 每样两格，头一格朝旧的那边画。hero.png，照 turn_sim.py
+const SPIN_LOW := Vector2(9, 7)      # 弯着腰的只有正面一格：加上弯到第几格（1～4）
+const SPIN_BOWL := Vector2(43, 46)   # 转的时候碗底在哪
+var _face := 0                       # 上一帧朝哪边，0 = 还没画过
+var _spin := -1.0                    # 转到第几秒，-1 = 没在转
+var _spun_now := false               # 这一帧画的是不是转身那几格
+# 松手停下来：手臂从摆到一半的地方先收一格，再站好；起步从手贴着身子的那格走起
+const SETTLE := {7: 8, 9: 8, 10: 9, 11: 12, 12: 8, 13: 8, 14: 13}
+var _pace := 8                       # 走路走到第几格
+var _pace_from := -1.0               # 这趟从 b.walked 等于几开始走的，-1 = 没在走
+var _settle_t := 9.0
 var _loose := Vector3.ZERO           # 这 0.1 秒画的：衣摆、牌子、领子
 var _tilt := 0                      # 走绳子：胳膊这 0.1 秒歪到第几格，-2～2
 var _ahead := Sprite2D.new()        # 搭在筐外头的触手和手，高两层
@@ -233,6 +247,13 @@ var _lit_ask := false               # 被飞碟的灯照着：照了几秒、灯
 var _lit_t := 0.0
 var _lit_out := 0.0
 var _lit_i := -1
+# 走着、跳着、端着碗被照到：腾不出手，脖子一缩、帽檐一压，照走不误。跑出来了头转正、往背后看一眼、再转回来。
+# 都只换头，步子还是原来那一格（hero.png 第 18～21 行，照 shy_sim.py）。速度、朝向、能不能动都不碰
+const PEEK := 0.5                    # 看一眼多久：0.1 正脸，0.3 往后，0.1 正脸
+var _shy := -1.0                     # 缩了几秒，-1 = 没缩
+var _shy_out := 0.0                  # 灯离开几秒了
+var _peek := -1.0
+var _lit_x := INF                    # 飞碟在哪边，没人说就当在背后
 var _work := ""                     # 正在动手开哪一处、第几秒、那一处站的点
 var _work_t := 0.0
 var _work_cell := -1
@@ -367,6 +388,7 @@ func _jumped(at: Vector2) -> void:
 		_feel(at, true)
 		return
 	_on = true
+	_face = 0
 	if state != FREE: return
 	b.facing = player.facing
 	_feel(at, true)
@@ -612,6 +634,7 @@ func _free(dt: float, at: Vector2) -> void:
 	at.x += _inward
 	_working()
 	b.facing = player.facing
+	_spinning(dt)
 	b.grab = Vector2.INF
 	b.sneak = false
 	b.press = false
@@ -632,6 +655,9 @@ func _free(dt: float, at: Vector2) -> void:
 		_lit_i = -1
 		_lit_t = 0.0
 		_lit_out = 0.0
+		if player.carried or player.state == "climb":
+			_shy = -1.0
+			_peek = -1.0
 		_tend_off()
 		b.aft = 0.0
 		_path.clear()
@@ -703,6 +729,30 @@ func _free(dt: float, at: Vector2) -> void:
 		if not _path.is_empty(): b.legs[5].shown = _path.duplicate()
 		if _push_k > 0.0: b.legs[2].shown = _far_path.duplicate()
 	for p in b.landed: touched.emit(p + Vector2(0, 1), "step" if m != "stop" else "slide", clampf(absf(player.velocity.x) / 225.0, 0.0, 1.0))
+
+## 换了边就开始转。转到一半又按回来：正脸接着转回去，不从头来
+func _spinning(dt: float) -> void:
+	_spun_now = false
+	if _face == 0 or player.carried or player.state == "climb" or BALL.get_width() < MIMIC.CW * 3 or SHEET.get_height() < 1672:      # 最后一条：新图还没导入，转身那几格是空的，照旧一下翻过去
+		_face = player.facing
+		_spin = -1.0
+	elif player.facing != _face:
+		_face = player.facing
+		_spin = SPIN * 0.5 if _spin >= 0.0 and _spin < SPIN * 0.5 else 0.0
+		var calm := 1.0 - clampf(absf(player.velocity.x) / 150.0, 0.0, 0.7)
+		b._hem_v -= _face * 30.0 * calm                       # 衣摆、帽子、牌子都落在后头，转过去了才跟上来
+		b._hatx_v -= _face * 16.0 * calm
+		_tag_v -= _face * 30.0
+	elif _spin >= 0.0:
+		_spin += dt
+		if _spin >= SPIN - 0.001: _spin = -1.0
+
+## 转身的时候画朝哪边：[朝哪边, 贴图往右几格, 翻不翻, 第几格]
+func _spun(kind: String) -> Array:
+	_spun_now = true
+	var late := _spin >= SPIN * 0.5 - 0.001
+	var way := _face if late else -_face
+	return [way, 51.0 if way < 0 else 54.0, int(way < 0), SPIN_CELLS[kind] + Vector2(float(late), 0.0)]
 
 ## 被别人带着走：carry_fn 里叫了哪个姿势就演哪个；什么都没叫的是被飞碟吸着
 func _carried(dt: float, at: Vector2) -> void:
@@ -875,6 +925,7 @@ func bowl_at() -> Vector2:
 		return _spr.to_global(Vector2(q[0], q[1] + _rim_at(int(q[0]), clampi(roundi(_rim * 4.0), -31, 31))))      # 碗搁在沿上，沿歪它也跟着
 	if _cup_i < 0 or _ride != "" or not _spr.visible or b.mode in ["curl", "hang"]: return Vector2.INF
 	var c: Vector2 = BOWL[_cup_i] if _flinch < 0 else FLINCH[_flinch]
+	if _spun_now and _spin >= 0.0: c = SPIN_BOWL if _cup_i < 6 else SPIN_BOWL + Vector2(0, [7, 16, 18][_cup_i - 6])      # 转身：碗收到身前，跟着手换到那一边
 	if b.mode == "climb": c = Vector2(18, 43 + roundf(b.bob + b.breath))
 	return _cell_to(c)
 
@@ -921,7 +972,8 @@ func asleep() -> void:
 
 ## hero.png 一格里（不算上头空的四行）的第几列、第几行，在世界的哪儿
 func _cell_to(c: Vector2) -> Vector2:
-	return _spr.to_global(Vector2(FOOT.x + (c.x - 38.0) * b.facing, 34.0 + c.y))
+	var way: int = _spun("站")[0] if _spun_now and _spin >= 0.0 else b.facing
+	return _spr.to_global(Vector2(FOOT.x + (c.x - 38.0) * way, 34.0 + c.y))
 
 ## 拧到哪一格；打滑那下整个人往后让 5 格，触手自己跟上，看着手的时候再挪回来
 func _twisting(at: Vector2) -> Vector2:
@@ -988,16 +1040,56 @@ func _show_handling(x: float, left: int) -> void:
 		var way := _open_side * b.facing
 		var head := 0 if way == 0 else 1 if way == -1 else 2 if way == 1 else 3 + int(_t / 0.14) % 2
 		_put(_front, {"place": Vector3(x, 30.0 + float(beat > 1), left), "cell": Vector2(head, 12), "bend": 0.0, "sway": 0.0, "push": Vector2.ZERO, "puff": 0.0, "lean": 0.0, "sit": 0.0, "hat": Vector2.ZERO})
-	_show_still(cell, Vector3(x, 30.0, left), b.hem_x * b.facing if cell.y == 10 and cell.x < 6 else 0.0)
+	if _spin >= 0.0 and (_cup_i >= 0 and _cup_i <= 2 or _low_cup()) and _flinch < 0:
+		var q := _spun("碗")
+		if _cup_i > 2: q[3] = Vector2(1 + _cup_i, 15)           # 弯着腰端着碗：只有正脸一格
+		_show_still(q[3], Vector3(q[1], 30.0, q[2]), b.hem_x * q[0])
+		return
+	var hem := b.hem_x * b.facing if cell.y == 10 and cell.x < 6 else 0.0
+	if cell.y == 10 and cell.x < 3 and _head_row() > 0: cell = Vector2(cell.x + [0, 12, 6][_head_row() - 18], 21)
+	_show_still(cell, Vector3(x, 30.0, left), hem)
+
+## 在矮门洞里弯着腰端着碗，没在放下、没在洒
+func _low_cup() -> bool:
+	return _door_i > 0 and _cup_i >= 6 and _cup_i <= 8 and not _cup in ["spill", "down", "up"]
 
 ## 站着被飞碟的灯照着，每个物理帧叫一次，不叫就收：眼睛一睁、两只手抓住帽檐，把帽子拽下来往上瞄，缩着发抖；灯走了掀起帽檐斜眼看一下。
 ## 走动、跳、手里有事的时候不演
 func in_light() -> void:
 	_lit_ask = true
 
+## 飞碟在哪儿（世界坐标的 x），跟 in_light 一起叫。不叫也行，就当它在背后
+func in_light_from(x: float) -> void:
+	_lit_x = x
+
+func _shying(dt: float, free: bool) -> void:
+	var able: bool = SHEET.get_height() >= 1672 and state == FREE and not player.carried and b.mode in ["ground", "air"] and b.flat <= 0.02 and _door_i == 0
+	if _lit_ask and able and not free:
+		_shy = maxf(_shy, 0.0) + dt
+		_shy_out = 0.0
+		_peek = -1.0
+	elif _shy >= 0.0:
+		_shy += dt
+		_shy_out += dt
+		if not able or free and _lit_ask: _shy = -1.0
+		elif _shy_out >= 0.1 and _shy >= 0.2:                 # 光边上一进一出，别一闪一闪的
+			_shy = -1.0
+			if _lit_x == INF or signf(_lit_x - b.pos.x) != float(b.facing): _peek = 0.0      # 它在前头就不用回头了
+			_lit_x = INF
+	elif _peek >= 0.0:
+		_peek += dt
+		if _peek >= PEEK - 0.001 or not able or _spin >= 0.0: _peek = -1.0
+
+## 换头：缩着在第几行，回头的正脸、往后看在第几行；没这回事就是 0
+func _head_row() -> int:
+	if _shy >= 0.0: return 18
+	if _peek >= 0.0: return 19 if _peek < 0.1 or _peek >= PEEK - 0.1 else 20
+	return 0
+
 func _lighting(dt: float) -> void:
 	var free: bool = player.state == "ground" and not player.carried and absf(player.velocity.x) <= 40.0 and b.flat <= 0.02 and _door_i == 0 and _cup_i < 0 \
 			and _path.is_empty() and _take == Vector2.INF and _tend_cell.x < 0.0 and _open_k <= 0.0 and _suck <= 0.0 and _wave < 0.0 and not player.duck
+	_shying(dt, free)
 	if _lit_ask and free:
 		if _lit_t <= 0.0: b._hat_v -= 26.0
 		_lit_t += dt
@@ -1450,10 +1542,9 @@ func _turning(dt: float) -> void:
 	if _turn >= 0.15 and player.facing != _turn_dir:
 		player.facing = _turn_dir
 		b.facing = _turn_dir
-		b._hem_v += _turn_dir * -34.0
-		b._hatx_v += _turn_dir * -16.0
+		_spinning(0.0)
 	if _turn >= 0.1 and _turn < 0.2: b.tuck = -2.0
-	_tend_cell = Vector2(0, 14) if _turn < 0.1 else Vector2(6, 0) if _turn < 0.2 else Vector2(1, 14)
+	_tend_cell = Vector2(-1, 14) if _spin >= 0.0 else Vector2(0, 14) if _turn < 0.1 else Vector2(6, 0) if _turn < 0.15 else Vector2(1, 14)      # -1：正在转，照转身那两格画
 
 func _show_tend(x: float, left: int) -> void:
 	var hug := _tend_cell.y == 14.0 and _tend_cell.x >= 2.0
@@ -1803,11 +1894,19 @@ func _show() -> void:
 		_anim += get_physics_process_delta_time()
 		var n := roundi(minf(b.flat * 1.5, 1.0) * 8.0)
 		if b.flat >= 1.0: n += roundi(sin(b.walked * 0.11))              # 一伸一缩
-		_show_low(Vector2(x, 30.0 + roundf(b.bob * 0.5)), left, n, minf(b.flat, _behind_her()), roundf(b.flat * (3.0 if absf(b.vel) > 8.0 else 1.0)) * f)
+		var trail := _behind_her()
+		if _spin >= 0.0:                                     # 掉头：拖在后头的大衣先收拢，翻过去，再往另一边摊开
+			var q := _spun("站")
+			x = q[1]
+			left = q[2]
+			f = q[0]
+			trail = minf(trail, 0.55 + 0.4 * absf(1.0 - 2.0 * _spin / SPIN))
+		_show_low(Vector2(x, 30.0 + roundf(b.bob * 0.5)), left, n, minf(b.flat, trail), roundf(b.flat * (3.0 if absf(b.vel) > 8.0 else 1.0)) * f)
 	elif _lit_i >= 0 and b.mode == "ground": _show_still(Vector2(_lit_i, 15), Vector3(x, 30.0, left), 0.0)
 	elif _twist_i >= 0: _show_still(Vector2(_twist_i, 13), Vector3(x, 30.0, left), 0.0)
 	elif _cup_i >= 0 or _wave >= 0.0 or _open_k > 0.0 or _no >= 0.0: _show_handling(x, left)
 	elif _tend_cell.x >= 0.0 and b.mode == "ground": _show_tend(x, left)
+	elif _door_i > 0 and _door_i < 5 and _spin >= 0.0 and b.mode == "ground" and not (tug and _haul_k > 0.5): _show_still(SPIN_LOW + Vector2(_door_i, 0), Vector3(_spun("站")[1], 30.0, _spun("站")[2]), 0.0)
 	elif _door_i > 0 and b.mode == "ground" and not (tug and _haul_k > 0.5): _show_still(Vector2(_door_i - 1, 7), Vector3(x, 30.0, left), 0.0)
 	elif _suck > 0.0 and b.mode == "ground": _show_still(Vector2(6 + int(_suck / MS) % 4, 7), Vector3(x, 30.0, left), 0.0)
 	elif tug and _haul_k > 0.5: _show_haul(x, left)
@@ -1830,11 +1929,12 @@ func _show_low(at: Vector2, left: int, n: int, wide: float, ahead: float) -> voi
 	_put(_coat, still)
 	_put(_front, still)
 	var cell := Vector2(n, 2)
+	var front := _spin >= 0.0 and _spin < SPIN * 0.5 - 0.001 and b.mode != "curl" and n >= 7 and n <= 9      # 贴着地掉头：前一半头转正
 	if wide >= 0.9: cell = Vector2(2 + posmod(int(b.walked / 6.0 + _anim * 4.0), 8), 4)
 	elif wide > 0.7: cell = Vector2(1, 4)
 	elif wide > 0.5: cell = Vector2(0, 4)
 	_put(_coat, {"cell": cell, "place": Vector3(at.x, at.y, left), "bend": 1.0})
-	var head := Vector2(n, 3)
+	var head := Vector2(n, 3) if not front else Vector2(n - 3, 15)
 	if _nap_t > 0.0:                                         # 睡着：帽子拉下来，喘气一上一下
 		head = Vector2(9 + mini(int(_nap_t / MS), 4), 11)
 		if _nap_t > 0.6 and sin((_nap_t - 0.6) * 1.8) > 0.0: at.y -= 1.0
@@ -1846,7 +1946,15 @@ func _show_coat(x: float, left: int) -> void:
 	var i := int(_anim / 0.2)
 	var fr := 6 if i % 19 == 18 else i % 6
 	if b.mode == "air": fr = 7 if b.puff > 0.5 else 0
-	elif absf(b.vel) > 8.0: fr = 7 + int(b.walked / 14.0) % 8
+	elif absf(b.vel) > 8.0:
+		if _pace_from < 0.0: _pace_from = b.walked - 14.0
+		_pace = 7 + int((b.walked - _pace_from) / 14.0) % 8
+		_settle_t = 0.0
+		fr = _pace
+	else:
+		_pace_from = -1.0
+		if _settle_t < MS and SETTLE.has(_pace): fr = SETTLE[_pace]
+		_settle_t += get_physics_process_delta_time()
 	var sit := roundi(b.sit)
 	var rows := PackedFloat32Array()
 	for k in clampi(sit, 0, 7): rows.append(FOLD[k])
@@ -1859,8 +1967,16 @@ func _show_coat(x: float, left: int) -> void:
 	if b.roped(b.pos.x) and b.mode == "ground":              # 走绳子：胳膊张开找平衡；绳子在晃就蹲低
 		if int(_anim / MS) != int((_anim - get_physics_process_delta_time()) / MS): _tilt = roundi(b.tilt * 2.0)
 		cell = Vector2(5 + _tilt, 6) if b.brace < 0.5 else Vector2(9 + roundi(sin(_anim * 9.0)), 6)
-	_put(_coat, {"place": Vector3(x, 30.0 + roundf(b.bob), left), "cell": cell, "bend": 0.0, "sway": _loose.x * f, "collar": roundf(_loose.z * f), "tag": _loose.y * f, "push": b.push if f > 0.0 else Vector2(b.push.y, b.push.x),
-		"puff": 0.0 if b.puff <= 0.3 else 1.0 if b.puff <= 0.7 else 2.0, "lean": roundf(b.lean * f), "sit": float(maxi(sit, 0)), "hat": Vector2(roundf(b.hat_x * f), roundf(b.hat)), "fold": rows})
+	var turning := _spin >= 0.0
+	if cell.y == 0.0 and _head_row() > 0: cell.y = _head_row()
+	if turning:
+		var q := _spun("绳" if cell.y == 6.0 else "站")
+		f = q[0]
+		x = q[1]
+		left = q[2]
+		cell = q[3]
+	_put(_coat, {"place": Vector3(x, 30.0 + roundf(b.bob), left), "cell": cell, "bend": 0.0, "sway": _loose.x * f, "collar": 0.0 if turning else roundf(_loose.z * f), "tag": _loose.y * f, "push": b.push if f > 0.0 else Vector2(b.push.y, b.push.x),
+		"puff": 0.0 if b.puff <= 0.3 else 1.0 if b.puff <= 0.7 else 2.0, "lean": roundf(b.lean * f), "sit": float(maxi(sit, 0)), "hat": Vector2(roundf(b.hat_x * f), roundf(b.hat) + (3.0 if turning and _shy >= 0.0 else 0.0)), "fold": rows})
 
 ## 被抓着：大衣翻上去的那几格（第 5 行）。帽子有手按着，不自己晃
 func _show_caught(x: float, left: int) -> void:
@@ -1868,7 +1984,9 @@ func _show_caught(x: float, left: int) -> void:
 	var i := 0
 	if _scruff: i = 8 + int(t / 0.2) % 2 if t < 0.8 else 10 if t < 1.0 else 11 + int((t - 1.0) / 0.2) % 4
 	else: i = int(t / 0.1) if t < 0.2 else 2 + int((t - 0.2) / 0.1) % 6
-	_show_still(Vector2(i, 5), Vector3(x, 30.0, left), b.hem_x * b.facing if _scruff and t >= 1.0 else 0.0)
+	var cell := Vector2(i, 5)
+	if not _scruff and t < 0.5 and SHEET.get_height() >= 1672: cell = Vector2([3, 4, 5, 9, 10][mini(i, 4)], 21)      # 刚吸住：眼睛睁圆
+	_show_still(cell, Vector3(x, 30.0, left), b.hem_x * b.facing if _scruff and t >= 1.0 else 0.0)
 
 ## 整格照放，只有下摆能甩
 ## 换姿势时中间垫一格（0.1 秒），手和帽子不一下子跳过去。只换画，时间、碰撞、触手都不等它
@@ -1891,14 +2009,17 @@ const HEM_LOW := [1, 1, 4, 2, 2, 2, 6]      # 第 17 行每一格衣摆低几格
 func _kind_of(c: Vector2) -> String:
 	if _open_k > 0.0: return "开"
 	var r := int(c.y)
-	if r <= 1: return "站"
-	if r == 7 and c.x < 6.0: return "弯"
+	if r <= 1 or r >= 18 and r <= 20: return "站"
+	if r == 21: return "捧"
+	if r == 7 and (c.x < 6.0 or c.x >= 10.0): return "弯"
+	if r == 4 and c.x >= 10.0: return "站" if c.x < 12.0 else "捧"
 	if r == 8: return "拽" if c.x < 4.0 else "够" if c.x in [8.0, 9.0] else "放" if c.x == 14.0 else "蹲" if c.x >= 10.0 else ""
 	if r == 9 and c.x < 4.0: return "推"
 	if r == 10 and c.x < 12.0: return "深" if c.x in [8.0, 9.0] else "低" if c.x in [6.0, 7.0] else "捧"
 	if r == 11 or r == 12: return "开"
 	if r == 13: return "拧"
 	if r == 14: return "站" if c.x < 2.0 else "抱"
+	if r == 15 and c.x >= 7.0: return "低"
 	if r == 15: return "灯" if c.x < 3.0 else "松"
 	if r == 16 and c.x in [7.0, 8.0, 9.0]: return "听"
 	return ""
@@ -2029,10 +2150,11 @@ func hide_now() -> void:
 	var feet: Vector2 = player.feet()
 	var job := player.area.mimic_source(feet) as Dictionary
 	job["x"] = feet.x
-	var both := _rgba(BALL)                                  # 左半是缩着的她，右半是同一个位置上整顶帽子和牌子（手没挡着的样子）
-	for i in both.get_width() / MIMIC.CW:
-		var im := both.get_region(Rect2i(i * MIMIC.CW, 0, MIMIC.CW, MIMIC.CH))
-		if player.facing < 0:                                # 翻过来，脚心还在 FX 那一列
+	var both := _rgba(BALL)                                  # 三块：朝右缩好的她；同一个位置上整顶帽子和牌子（手没挡着的样子）；朝左缩好的她。缩好的两块就是她最后一格的样子，一个点不差，接上去不闪
+	var three := both.get_width() >= MIMIC.CW * 3
+	for i in 2:
+		var im := both.get_region(Rect2i((2 if i == 0 and player.facing < 0 and three else i) * MIMIC.CW, 0, MIMIC.CW, MIMIC.CH))
+		if player.facing < 0 and (i == 1 or not three):                     # 帽子那块翻过来，脚心还在 FX 那一列
 			im.flip_x()
 			var o := Image.create_empty(MIMIC.CW, MIMIC.CH, false, Image.FORMAT_RGBA8)
 			o.blit_rect(im, Rect2i(0, 0, MIMIC.CW - 1, MIMIC.CH), Vector2i(1, 0))
@@ -2050,6 +2172,10 @@ func hide_now() -> void:
 	_t = 0.0
 
 func _begin_curl() -> void:
+	_spin = -1.0
+	_settle_t = 9.0
+	if _shy >= 0.0: _peek = 0.0                               # 被照着躲起来的：变回来先往背后看一眼
+	_shy = -1.0
 	b.grab = Vector2.INF
 	b.vel = 0.0
 	b.curl_begin()

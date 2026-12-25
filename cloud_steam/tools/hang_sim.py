@@ -374,6 +374,7 @@ class Bough:
 
 # ================================================================ 吊着的（露天的那种）、种在地里的
 TOWN_X = 5440                                                          # 沟坐标 → 镇坐标，风是一阵阵从左往右过去的
+def calm(me, damp): return max(damp * 2.5, .45) if me.get("hidden") else damp      # 她变成东西了：快点停，hang.gd 的 calm
 class Dangle:
     def __init__(s, d, host): s.d, s.host, s.r = d, host, RULE["吊着"]; n = len(d["bits"]); s.a = [[0., 0.] for _ in range(n)]; s.tail = [[0., 0.] for _ in range(n)]; s.was = [0.] * n; s.cap = [float(g["most"]) for g in d["bits"]]; s.on = [False] * n; s.off = [[0] * g["cell"][2 if g["kind"] == "叶" else 3] for g in d["bits"]]; s.t = s.clock = 0.; s.tie = None; s.rest = True
     def lean(s, x): return 0. if s.tie.rest else (s.tie.sag(x + 24) - s.tie.sag(x - 24)) / 48 * s.r["pole"]
@@ -389,11 +390,12 @@ class Dangle:
         me, r = s.host.me, s.r; s.rest = True; s.clock += dt
         for i, g in enumerate(s.d["bits"]):
             l, top = g["at"]; r1, low = l + g["cell"][2], top + g["cell"][3]; w = math.tau / g["period"]; near = l - 9 < me["x"] < r1 + 9 and top - 6 < me["y"] < low + r["reach"]
-            if near and not s.on[i] and abs(me["vx"]) > 15: s.a[i][1] += math.copysign(1, me["vx"]) * g["most"] * w * clamp(abs(me["vx"]) / 150, .4, 1) * (1 if low > me["y"] - 40 else r["air"])
+            if near and not s.on[i] and abs(me["vx"]) > 15: s.a[i][1] += math.copysign(1, me["vx"]) * g["most"] * w * clamp(abs(me["vx"]) / 150, .4, 1.5) * (1 if low > me["y"] - 40 else r["air"])
+            if near and not s.on[i] and abs(me["vx"]) > 15: s.cap[i] = max(s.cap[i], g["most"] * clamp(abs(me["vx"]) / 150, .4, 1.5))
             s.on[i] = near
             if s.tie: to = s.lean((l + r1) / 2); s.a[i][0] -= to - s.was[i]; s.was[i] = to
             if s.a[i] == [0, 0] and s.tail[i] == [0, 0]: continue
-            soft = g["kind"] != "摆"; s.a[i] = list(spring(*s.a[i], 0, w / math.tau, r["soft_damp"] if soft else r["damp"], dt)); s.a[i][0] = clamp(s.a[i][0], -s.cap[i], s.cap[i])
+            soft = g["kind"] != "摆"; s.a[i] = list(spring(*s.a[i], 0, w / math.tau, calm(me, r["soft_damp"] if soft else r["damp"]), dt)); s.a[i][0] = clamp(s.a[i][0], -s.cap[i], s.cap[i])
             s.tail[i] = list(spring(*s.tail[i], s.a[i][0], w / math.tau * 1.3, .5, dt)) if soft else list(s.a[i]); s.tail[i][0] = clamp(s.tail[i][0], -s.cap[i] * 1.3, s.cap[i] * 1.3)
             if (s.tie is None or s.tie.rest) and max(abs(s.a[i][0]), abs(s.tail[i][0])) < .2 and max(abs(s.a[i][1]), abs(s.tail[i][1])) < .2 * w: s.a[i], s.tail[i], s.cap[i] = [0., 0.], [0., 0.], float(g["most"])
             else: s.rest = False
@@ -415,14 +417,14 @@ class Rooted:
         for i, g in enumerate(s.d["bits"]):
             near = 0 < me["x"] - g["at"][0] < g["cell"][2] and g["at"][1] < me["y"] < s.d["foot"] + 12; go = near and abs(me["vx"]) > 15
             if near: s.hit[i] = me["y"] - 22
-            if go: s.a[i][1] += math.copysign(1, me["vx"]) * r["push"] * math.tau * r["freq"] * clamp(abs(me["vx"]) / 150, .4, 1) * (2.2 * dt if s.on[i] else .7)
-            s.shiver[i] = 1. if go else max(s.shiver[i] - dt / r["shiver"], 0.); s.on[i] = near; s.a[i] = list(spring(*s.a[i], 0, r["freq"], r["damp"], dt)); s.a[i][0] = clamp(s.a[i][0], -r["push"], r["push"])
+            if go: s.a[i][1] += math.copysign(1, me["vx"]) * g.get("push", r["push"]) * math.tau * g.get("freq", r["freq"]) * clamp(abs(me["vx"]) / 150, .4, 1.5) * (2.2 * dt if s.on[i] else .7)
+            s.shiver[i] = 1. if go else max(s.shiver[i] - dt / r["shiver"] * (2.5 if me.get("hidden") else 1), 0.); s.on[i] = near; s.a[i] = list(spring(*s.a[i], 0, g.get("freq", r["freq"]), calm(me, g.get("damp", r["damp"])), dt)); s.a[i][0] = clamp(s.a[i][0], -1.5 * g.get("push", r["push"]), 1.5 * g.get("push", r["push"]))
         s.t += dt
         if s.t < .1: return
         s.t = 0.; beat = math.floor(s.clock / .1) % 1000
         for i, g in enumerate(s.d["bits"]):
             tall = s.d["foot"] - g["at"][1]; u = math.floor(s.clock / .1 + 1e-5) * .1 - (TOWN_X + g["at"][0] + g["cell"][2] / 2) / 95 + 50
-            for k in range(g["cell"][3]): up = clamp(1 - k / tall, 0, 1); y = (g["at"][1] + k - s.hit[i]) / r["wide"]; s.off[i][k] = rnd(wave(u - up * r["late"], g["period"]) * r["most"] * up ** 1.4 + (s.a[i][0] + s.shiver[i] * .9 * math.sin(k // 5 * 2.1 + beat * 2.6 + i)) * math.exp(-y * y) * min(up * 12, 1))
+            for k in range(g["cell"][3]): up = clamp(1 - k / tall, 0, 1); y = (g["at"][1] + k - s.hit[i]) / r["wide"]; s.off[i][k] = rnd(wave(u - up * r["late"], g["period"]) * g.get("blow", r["most"]) * up ** 1.4 + (s.a[i][0] + s.shiver[i] * .9 * math.sin(k // 5 * 2.1 + beat * 2.6 + i)) * math.exp(-y * y) * min(up * 12, 1))
     def paint(s, back, main): [rows(back, g["cell"], *g["at"], s.off[i]) for i, g in enumerate(s.d["bits"])]
 
 

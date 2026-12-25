@@ -42,7 +42,17 @@
     {"after": "柜台", "id": "银行_数到一半", "at": [518, 144], "zone": "indoor", "carry": false, "mimic": false, "house": "bank"},
     {"after": "银行_数到一半", "id": "银行_三把锁的柜子", "at": [529, 90], "zone": "indoor", "carry": false, "mimic": false, "house": "bank"},
     {"after": "缸婆的桌子", "id": "缸婆_拼到一半的罐", "at": [73, 372], "zone": "indoor", "carry": false, "mimic": false, "house": "gang"},
-    {"after": "缸婆_拼到一半的罐", "id": "缸婆_一排锔钉", "at": [131, 374], "zone": "indoor", "carry": false, "mimic": false, "house": "gang"}
+    {"after": "缸婆_拼到一半的罐", "id": "缸婆_一排锔钉", "at": [131, 374], "zone": "indoor", "carry": false, "mimic": false, "house": "gang"},
+    {"after": "银行_三把锁的柜子", "id": "板_银行的图章", "at": [492, 70], "zone": "indoor", "carry": false, "mimic": false, "house": "bank"},
+    {"after": "缸婆_一排锔钉", "id": "床_缸婆", "at": [116, 375], "zone": "indoor", "carry": false, "mimic": false, "house": "gang"},
+    {"after": "水缸_细高", "id": "板_大个的绳账", "at": [678, 115], "zone": "indoor", "carry": false, "mimic": false, "house": "liang"},
+    {"after": "小职员的凳子", "id": "床_蒸姨", "at": [394, 377], "zone": "indoor", "carry": false, "mimic": false, "house": "mian"},
+    {"after": "脏衣筐", "id": "床_漂姐", "at": [248, 90], "zone": "indoor", "carry": false, "mimic": false, "house": "piao"},
+    {"after": "床_漂姐", "id": "板_漂姐的皂", "at": [252, 74], "zone": "indoor", "carry": false, "mimic": false, "house": "piao"},
+    {"after": "数哥的桌子", "id": "床_数哥", "at": [1180, 141], "zone": "indoor", "carry": false, "mimic": false, "house": "shu"},
+    {"after": "大背筐", "id": "床_驼叔", "at": [905, 149], "zone": "indoor", "carry": false, "mimic": false, "house": "tuo"},
+    {"after": "床_驼叔", "id": "板_驼叔的水囊", "at": [908, 130], "zone": "indoor", "carry": false, "mimic": false, "house": "tuo"},
+    {"after": "工具凳", "id": "床_檐哥", "at": [988, 303], "zone": "indoor", "carry": false, "mimic": false, "house": "yan"}
    ],
    "nodes": {
     "缸婆檐左": [26, 325], "缸婆檐右": [170, 325],
@@ -75,12 +85,18 @@
    "open_ends": ["瓦坯垛左", "瓦坯垛右"]
   },
   "sand_zhenxi": {
+   "more": [
+    {"after": "客人的箱子", "id": "床_店嫂", "at": [1067, 313], "zone": "indoor", "carry": false, "mimic": false, "house": "che"},
+    {"after": "床_店嫂", "id": "床_赶路的", "at": [1140, 331], "zone": "indoor", "carry": false, "mimic": false, "house": "che"},
+    {"after": "床_赶路的", "id": "板_店嫂的存粮", "at": [1065, 292], "zone": "indoor", "carry": false, "mimic": false, "house": "che"}
+   ],
    "houses": {"che": {"at": [1014, 172]}}
   },
   "sand_yaopo": {
    "more": [
     {"after": "窑里没搬完的瓦一", "id": "垫石_窑里没搬完的瓦一", "at": [513, 593], "zone": "indoor", "carry": false, "mimic": false, "house": "yao"},
-    {"after": "窑里没搬完的瓦二", "id": "垫石_窑里没搬完的瓦二", "at": [703, 526], "zone": "indoor", "carry": false, "mimic": false, "house": "yao"}
+    {"after": "窑里没搬完的瓦二", "id": "垫石_窑里没搬完的瓦二", "at": [703, 526], "zone": "indoor", "carry": false, "mimic": false, "house": "yao"},
+    {"after": "通铺的脏衣筐", "id": "板_河马的碗", "at": [146, 615], "zone": "indoor", "carry": false, "mimic": false, "house": "pu"}
    ],
    "houses": {"pu": {"at": [-44, 524]}, "peng": {"at": [176, 158]}, "yao": {"at": [370, 350]}}
   },

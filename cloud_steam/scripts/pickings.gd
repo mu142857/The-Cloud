@@ -36,6 +36,7 @@ var _thud := 99.0                # 「咚」过去几秒
 var _jars: Array[Sprite2D] = []       # 放在摊边上的
 var _yard := Node2D.new()            # 地上的罐子都挂在这儿，她绕圈时跟着人一起挪
 var _heap: Array[Sprite2D] = []       # 还堆在那头的
+var _falls: Array[Dictionary] = []       # 正往大缸里掉的：{s 图, from, to 左上角到哪, sill 缸口, t, rang}
 var _bubble: Node2D
 var _pic: Texture2D              # 拴着的那只小罐
 var _say := {}                   # {who, text, t}
@@ -51,7 +52,7 @@ func build(l: Node) -> void:
 	if ResourceLoader.exists(JAR): _pic = load(JAR)
 	for o in all:
 		if all[o] is Dictionary and all[o].has("steps"): men[o] = {"t": 0.0, "k": -1, "over": {}, "node": null, "fx": null, "cloth": null}
-	porter = {"st": "in", "t": 0.0, "n": 0, "x": 0.0, "has": true, "laid": false, "spare": null, "node": null}
+	porter = {"st": "in", "t": 0.0, "n": 0, "x": 0.0, "has": true, "laid": false, "spare": null, "goal": null, "node": null}
 	add_child(_yard)
 	_bubble = Node2D.new()
 	_bubble.draw.connect(_draw_say)
@@ -105,6 +106,10 @@ func can_duck(o: String) -> bool:
 func sold_out(o: String) -> bool:
 	return law.eco.has(o).stock.is_empty()
 
+## 货收着：傍晚当着她的面收了，或者早上还没摆
+func _packed(o: String) -> bool:
+	return area.shifts != null and area.shifts.shut(o)
+
 ## 包里几只罐子拴着线
 func ties(o: String) -> int:
 	if not all.get(o, {}).has("string"): return 0
@@ -113,6 +118,16 @@ func ties(o: String) -> int:
 ## 跟她说话的时候他先看着她
 func greet(o: String) -> void:
 	if men.has(o): _interrupt(o, all[o].greet[0], float(all[o].greet[1]), "她")
+
+## 摊子收着，她站到跟前按了 E：摊主冲她摆摆手，再指指天。人不在就没有。返回有没有理她
+func wave_off(o: String) -> bool:
+	if not men.has(o) or not is_instance_valid(men[o].node) or men[o].node.is_queued_for_deletion() or _cowed(men[o].node): return false
+	var n: Node2D = men[o].node
+	var anim := "shut" if n.look.book.anims.has("shut") else str(all[o].greet[0])      # 还没有这段图的，先看着她
+	var sec: float = n.look.length(anim) if anim == "shut" else float(all[o].greet[1])
+	if area.shifts != null and area.shifts.holds(n): area.shifts.wave_off(n, anim, sec)      # 手里正收着：停下来，摆完接着收
+	elif men[o].over.is_empty(): _interrupt(o, anim, sec, "她")
+	return true
 
 ## 偷完了，拉链合上以后
 ## took = 偷到的那几样，hands = 手给他抓住过几回。什么也没偷到、手给抓住过，也来一趟：不算偷成一回
@@ -204,6 +219,7 @@ func _physics_process(dt: float) -> void:
 	var hush: bool = main.air and main.air.hush >= 0.6
 	_thud += dt                                            # 扬起来的土、喷出去的水雾照样落
 	for o in men: _float(o, men[o], hush, dt)
+	_fall(dt)                                              # 正往缸里掉的照样掉完
 	if hush: return                                        # 飞碟在头顶：谁都不动
 	for o in men: _man(o, men[o], dt)
 	_carry(dt)
@@ -254,6 +270,8 @@ func _man(o: String, m: Dictionary, dt: float) -> void:
 			_lay_pile(m)
 		if o == "jar_seller": _lay_dish(m)
 	if _cowed(m.node): return                              # 缩着：这时候叫他换动作，缩的那段会从头放。松开了接着刚才的
+	if o == "jar_seller": m.fx.modulate.a = move_toward(m.fx.modulate.a, 0.0 if _packed(o) else 1.0, dt / 0.4)      # 拴着的那只跟着收起来
+	if area.shifts != null and area.shifts.holds(m.node): return      # 正收摊、摆摊（stall_shift.gd）
 	var b := _book(o)
 	var goods := int(b.goods)
 	var her := 1 if main.player.position.x >= m.node.position.x else -1
@@ -314,17 +332,26 @@ func _carry(dt: float) -> void:
 		if p.node == null:
 			for s in _jars + _heap: s.visible = false       # 收摊了一起收
 			return
+		var day := int(main.memory.get("slept", 0))
+		if int(p.get("day", day)) != day: _afresh()            # 睡过一觉：昨天的收走了，今天重新搬
+		p["day"] = day
 		_lay_heap()
 		for s in _jars + _heap: s.visible = true
 		if is_instance_valid(p.spare): p.spare.queue_free()
 		p.x = 0.0
 		p.has = not sold_out("jar_seller")
-		_go("in" if p.has else "away")
+		_go("away" if not p.has or _packed("jar_seller") else "in")
 	var n: Node2D = p.node
 	if n.ducking(): return                                 # 飞碟刚走，她还没直起腰（resident.gd）：先别挪，不然松开以后会跳一截
 	p.t += dt
 	# 罐子摊卖空了：地上的一起淡掉，顶罐子的不再往这儿送。头上还有一只就接着往西走，顶出她看得见的地方，空着手回来歇着，等进了货再来
-	var out := sold_out("jar_seller")
+	var out: bool = sold_out("jar_seller")
+	if _packed("jar_seller") and not out:
+		_yard.modulate.a = move_toward(_yard.modulate.a, 1.0, dt / 0.4)
+		if main.part == "evening" and _can_put(): _stow(n, dt)      # 收摊：放下的那几只倒进缸里
+		_stand(n)                                          # 早上还没摆出来：顶着罐子在那一堆边上等
+		return
+	if str(p.st).begins_with("s_"): _go("back")            # 收着收着又开了（换了一天）
 	if out and p.has and p.st in ["back", "away"] and law.unseen(n.position):
 		p.has = false
 		_go("home" if p.x < 0.0 else p.st)
@@ -365,8 +392,109 @@ func _carry(dt: float) -> void:
 			if p.x < 0.0: if not out: _go("in" if p.has else "home")
 			elif out and p.has: _go("back")
 			elif p.t >= float(b.away) and not out: _go("in" if p.has else "take")
-	n._x = float(n.spec.from) + p.x + n._off
+	_stand(n)
+
+func _stand(n: Node2D) -> void:
+	n._x = float(n.spec.from) + porter.x + n._off
 	_yard.position.x = n._off
+
+## 收摊：把手头的事做完，再一只只顶起来，走到大缸跟前倒进去。都完了空着手走回那一堆边上
+##   s_to 走去拿哪只（goal）、s_pick 顶起来、s_go 顶到缸边、s_wait 等缸口空出来、s_tip 倒、s_home 走回去、s_done 歇着
+func _stow(n: Node2D, dt: float) -> void:
+	var b: Dictionary = all.jar_seller.porter
+	var p := porter
+	var vat: Array = b.vat
+	var zero: float = float(n.spec.to) - float(n.spec.from) - float(b.stops[0])      # 摊子那块的第 0 格，在她的 x 里是多少
+	match p.st:
+		"put":                                              # 正弯着腰的，做完再说
+			if p.t >= float(b.down) and p.t - dt < float(b.down): _down(n)
+			if p.t >= float(b.put): _stow_next(n)
+		"pick":
+			if p.t >= float(b.put) - float(b.down): _up()
+			if p.t >= float(b.put): _stow_next(n)
+		"take":
+			if p.t >= float(b.put) - float(b.down) and not p.has:
+				p.has = true
+				if not _heap.is_empty(): _heap.pop_back().queue_free()
+			if p.t >= float(b.put): _stow_next(n)
+		"s_to": if not is_instance_valid(p.goal) or _step_to(_spot(n, p.goal), dt): _go("s_pick" if is_instance_valid(p.goal) else "s_home")
+		"s_pick":
+			if p.t >= float(b.put) - float(b.down) and is_instance_valid(p.goal):
+				_jars.erase(p.goal)
+				if is_same(p.spare, p.goal): p.spare = null
+				p.goal.queue_free()
+				p.goal = null
+				p.has = true
+			if p.t >= float(b.put): _go("s_go")
+		"s_go": if _step_to(zero + float(vat[0]), dt): _go("s_wait")
+		"s_wait": if not area.shifts.mouth_busy(): _go("s_tip")
+		"s_tip":
+			var k := int(p.t / 0.1)
+			if k >= 4 and p.has: _tip(n)
+			n.led = {"anim": "put", "i": [0, 0, 0, 1][k] if k < 4 else 14}
+			if p.t >= 1.0: _stow_next(n)
+		"s_home": if _step_to(0.0, dt): _go("s_done")
+		"s_done": pass
+		_: _stow_next(n)
+
+func _stow_next(n: Node2D) -> void:
+	if porter.has: return _go("s_go")
+	var left: Array = _jars + ([porter.spare] if is_instance_valid(porter.spare) else [])
+	if left.is_empty(): return _go("s_home")
+	left.sort_custom(func(a: Sprite2D, b: Sprite2D) -> bool: return a.position.x > b.position.x)      # 离缸近的先拿
+	porter["goal"] = left[0]
+	_go("s_to")
+
+## 顶起这只要站在哪
+func _spot(n: Node2D, jar: Sprite2D) -> float:
+	return roundf(jar.position.x + jar.texture.get_width() / 2.0) - float(all.jar_seller.porter.jar_dx) - float(n.spec.from)
+
+## 往 x 走一步，到了返回 true。人朝着走的那边，到了转回来朝着缸
+func _step_to(x: float, dt: float) -> bool:
+	var d: float = x - float(porter.x)
+	if absf(d) <= WALK * dt:
+		porter.x = x
+		return true
+	porter.node.facing = 1 if d > 0.0 else -1
+	porter.x += signf(d) * WALK * dt
+	return false
+
+## 罐子离手：从她举着的地方翻进缸口
+func _tip(n: Node2D) -> void:
+	porter.has = false
+	var vat: Array = all.jar_seller.porter.vat
+	var c: Vector2 = main.people.corner("sand_ji_s2")
+	var s := _jar_at(0.0)
+	s.position = Vector2(n.position.x - n._off - 5.0, n.position.y - 50.0).round()      # 「放下」第二格里那只罐子的左上角
+	s.region_enabled = true
+	_falls.append({"s": s, "from": s.position, "to": c + Vector2(float(vat[1]) - s.texture.get_width() / 2.0, float(vat[2]) - s.texture.get_height()), "sill": c.y + float(vat[2]), "t": 0.0, "rang": false})
+
+func _fall(dt: float) -> void:
+	for f: Dictionary in _falls:
+		f.t += dt
+		var s: Sprite2D = f.s
+		var size: Vector2 = s.texture.get_size()
+		var u: float = minf(float(f.t) / 0.35, 1.0)
+		var at: Vector2 = (f.from as Vector2).lerp(f.to, u) - Vector2(0, 4.0 * 9.0 * u * (1.0 - u))
+		var down: float = maxf(float(f.t) - 0.35, 0.0)
+		at.y += 70.0 * down + 300.0 * down * down
+		s.position = at.round()
+		var rows: float = clampf(float(f.sill) - s.position.y, 0.0, size.y) if down > 0.0 else size.y      # 过了缸口的那几行看不见
+		s.region_rect = Rect2(0, 0, size.x, rows)
+		s.visible = rows > 0.0
+		if down > 0.16 and not f.rang:
+			f.rang = true
+			if absf(main.player.position.x - s.position.x) < 320.0: law.sfx("cup_clink", 0.8, -8.0)
+		if rows <= 0.0: s.queue_free()
+	_falls = _falls.filter(func(f: Dictionary) -> bool: return not f.s.is_queued_for_deletion())
+
+## 新的一天：摊边上一只都没有，那一堆又是三只
+func _afresh() -> void:
+	for s in _jars + _heap: s.queue_free()
+	if is_instance_valid(porter.spare): porter.spare.queue_free()
+	_jars.clear()
+	_heap.clear()
+	porter.merge({"spare": null, "goal": null, "n": 0, "laid": false}, true)
 
 ## 换一步。头上有没有罐子看 porter.has；空着头的图还没有，就一直用顶着的
 func _go(st: String) -> void:
@@ -375,9 +503,9 @@ func _go(st: String) -> void:
 	var anims: Dictionary = porter.node.look.book.anims
 	var how := "idle"
 	match st:
-		"in", "back", "home": how = "walk"
+		"in", "back", "home", "s_to", "s_go", "s_home": how = "walk"
 		"put": how = "put" if anims.has("put") else "haggle"
-		"pick", "take": how = "pick"
+		"pick", "take", "s_pick": how = "pick"
 	if how in ["walk", "idle"] and not porter.has and anims.has(how + "_bare"): how += "_bare"
 	porter.node.lead(how, -1 if st in ["back", "take", "away"] else 1)
 

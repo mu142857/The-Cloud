@@ -5,7 +5,7 @@ import json, sys, math, wave
 from pathlib import Path
 import numpy as np
 import ambience_check as A
-R = Path(__file__).resolve().parents[1]; S = 22050; 长 = 30; N = S * 长; M = json.loads((R / "data/mix.json").read_text()); B = A.B; W = {}; 步 = 1024
+R = Path(__file__).resolve().parents[1]; S = 22050; 长 = 30; N = S * 长; M = json.loads((R / "data/mix.json").read_text()); B = A.B; W = {}; 步 = 1024; 起风 = 0      # 从风的第几秒听起
 lin = lambda d: 10 ** (np.asarray(d) / 20); ss = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1))
 def 读(n):
     if n not in W:
@@ -31,6 +31,7 @@ def 来(中, 宽, 高=1.): return 高 * ss(1 - np.abs(T - 中) / 宽)
  "老槐树下": ((560, 400), 1, 走("土", 0, 10) + 走("土", 18, 30) + [("clay_bell", 8, -6, .62), ("clay_bell", 2, -12, 1), ("slurp", 3.2, -6, 1), ("slurp", 21, -6, 1), ("cup_set", 4, -10, 1), ("cup_set", 5, -20, 1), ("cup_set", 5.2, -20, 1), ("cup_set", 5.4, -20, 1), ("crumbs", 5.6, -20, 1), ("branch_shift", 6.5, -24, 1), ("bowl_set", 9.4, -6, 1), ("goose_honk", 22.5, -7, 1), ("pat", 25, -6, 1), ("box_pop", 27, -6, 1)], [("clay_spin", 来(24, 5), -16)], 来(13, 6)),
  "暗渠等吼声": ((1500, -1120), 1, 吼(5.5, -14) + 走("湿", 0, 5.2) + 走("湿", 9.8, 14.6) + 走("湿", 19.5, 24) + [("lift_drip", .8 + 3.2 * k, -24, .72) for k in range(9)] + [("clay_bell", 2.4 + 6.4 * k, -26, 1) for k in range(5)] + [("flood_drip%d" % (k % 3), 1.5 + 2.3 * k, -16, 1) for k in range(5)] + [("wire_scrape", 10.5, -6, 1), ("tools_clink", 12, -6, 1), ("pat", 15.2, -6, 1), ("rope_throw", 20.5, -6, 1), ("splash_in", 22, -10, 1)], [("flood_run", 来(14, 3), -14), ("flood_lap", 来(19, 6), -14), ("flood_fall", 来(25, 4), -14)], T * 0),
  "凉沟早上": ((8080, -1190), 0, 走("湿", 0, 6.5) + 走("木", 6.5, 11, .4) + 走("木", 23, 26, .4) + 走("湿", 26, 30) + [("lift_brake", 12, -10, 1), ("lift_creak", 12.2, -10, 1), ("lift_in", 11.4, -8, 1), ("lift_stop", 22, -8, 1), ("lift_drip", 4, -13, 1), ("lift_drip", 13.5, -13, 1), ("lift_drip", 16, -13, 1), ("lift_mat", 18, -14, 1), ("lift_bite", 22.2, -7, 1), ("lid_clink", 14, -24, 1), ("cup_clink", 25.5, -21, 1), ("branch_shift", 2, -24, 1), ("branch_shift", 27, -24, 1), ("crumbs", 28, -22, 1), ("wood_knock", 8.6, -20, 1)], [("lift_wheel", ss((T - 12) / 1.5) * ss((22 - T) / 1), -14), ("lift_rope", ss((T - 12.5) / 1) * ss((22.5 - T) / 1) * .6, -14), ("lift_fill", ss((T - 6) / 1) * ss((11.5 - T) / 1), -16), ("lift_pour", ss((T - 12) / 1) * ss((17 - T) / 2) * .7, -14)], T * 0),
+ "镇西风里": ((-1500, 300), 1, 走("沙", 0, 9) + 走("沙", 20, 30), [], T * 0),      # 试听风用的：别的都没有
  "大耳朵跟前": ((6665, -1500), 0, 走("湿", 0, 6) + 走("湿", 20, 30) + [("ear_low", 2, -4, 1), ("ear_up", 6, -4, 1), ("ear_high", 7.5, -4, 1), ("ear_down", 11.5, -4, 1), ("ear_low", 13, -4, 1), ("ear_sniff", 17, -4, 1), ("ear_bell", 18, -4, 1), ("cup_clink", 5, -12, 1), ("lift_drip", 9, -13, 1), ("jar_thump", 15, -6, 1), ("rope_throw", 24, -6, 1)], [], T * 0),
 }
 F = np.fft.rfftfreq(步, 1 / S); 界 = [60, 100, 150, 200, 260, 330, 410, 510, 630, 770, 920, 1080, 1270, 1480, 1720, 2000, 2320, 2700, 3150, 3700, 4400, 5300, 6400, 7700, 9500]; f2 = F ** 2
@@ -58,8 +59,8 @@ def 合(名, 新=True):
                 if m == n: 久 = q["秒"] or len(读(n)) / S; 让 = np.minimum(让, q["让"] * np.clip((db - q["从"]) / (q["到"] - q["从"]), 0, 1) * ss((T - t + .06) / .06) * ss((t + 久 + .5 - T) / .5))
     for n in 条:
         if n not in M["要听的"]: 条[n] = 条[n] * lin(让)
-    o, m = A.heard(at, 段); 底 = np.zeros(N)
-    for n, k in o.items(): 底 += 圈("amb_" + n, k)
+    o, m = A.heard(at, 段); 底 = np.zeros(N); 停 = 1 - np.clip(近 * 2, 0, 1); 风 = np.interp(T, np.arange(0, 长 + .1, .05), [A.阵(t + 起风, at[0], 段) for t in np.arange(0, 长 + .1, .05)]) * 停      # 飞碟快来了风先停
+    for n, k in o.items(): g = A.B["声"][n]; 底 += 圈("amb_" + n, k * (1 + (1 / lin(g["平"]) - 1) * 风 if "平" in g else 1))
     底 *= 10 ** (B["大小"] / 20) * (1 - B["让飞碟"] * ss(近 / B["让到头"])); r = np.zeros(N)
     for n, t, db, p in 事:
         if n == "drinker_roar": r = np.maximum(r, ss((T - t + .5) / .5) * ss((t + 4.3 - T) / .5))
@@ -100,5 +101,5 @@ if __name__ == "__main__":
         for 新 in ((False, True) if len(sys.argv) < 2 else (True,)):
             条 = 看(名, 新)
     if len(sys.argv) > 1:
-        for 序, 名 in enumerate(("集市晌午", "凉沟早上", "暗渠等吼声"), 1):
-            y = sum(合(名)[0].values()) * lin(8); y[:S // 2] *= np.linspace(0, 1, S // 2); y[-S:] *= np.linspace(1, 0, S); 峰 = np.abs(y).max(); w = wave.open(str(Path(sys.argv[1]) / f"{序}_{名}.wav"), "wb"); w.setparams((1, 2, S, 0, "NONE", "")); w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes()); w.close(); print(名, "峰", round(峰, 2))
+        for 序, 名 in enumerate(("集市晌午", "凉沟早上", "暗渠等吼声", "镇西风里"), 1):
+            y = sum(合(名)[0].values()) * lin(20 if 名 == "镇西风里" else 8); y[:S // 2] *= np.linspace(0, 1, S // 2); y[-S:] *= np.linspace(1, 0, S); 峰 = np.abs(y).max(); w = wave.open(str(Path(sys.argv[1]) / f"{序}_{名}.wav"), "wb"); w.setparams((1, 2, S, 0, "NONE", "")); w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes()); w.close(); print(名, "峰", round(峰, 2))

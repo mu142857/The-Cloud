@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""底声全图走一遍：python3 -B tools/ambience_check.py [出图的路径]。照 scripts/ambience.gd 的 heard() 算，沿每条路每 8 像素站一下，四个时段都算。
+"""底声全图走一遍：python3 -B tools/ambience_check.py [出图的路径]。照 scripts/ambience.gd 的 heard() 算，沿每条路每 8 像素站一下，四个时段都算，按没风的时候算（最静）。
 报：死静的（最响一条都不到 -58）、走一步变太多的、每块地方听得见什么。响度 = 照人耳听的分贝，文件都做成 -30。"""
 import json, sys, math, collections
 from pathlib import Path
@@ -8,7 +8,13 @@ R = Path(__file__).resolve().parents[1]; B = json.loads((R / "data/ambience.json
 lin = lambda d: 10 ** (d / 20)
 def ss(a, b, x): u = min(max((x - a) / (b - a), 0), 1); return u * u * (3 - 2 * u)
 def near(p, b, s): return 1 - ss(0, 1, math.hypot(max(b[0] - p[0], p[0] - b[2], 0) / s[0], max(b[1] - p[1], p[1] - b[3], 0) / s[1]))
-def heard(p, part, 屋=False):
+风_ = json.loads((R / "data/wind.json").read_text())
+def 阵(t, x, part):
+    """和 wind.gd 的 gust() 一样：第 t 秒 x 那儿的风多大，0～1"""
+    u = t - x / 风_["快"] + 50; k = math.floor(u / 风_["隔"]); h = abs(math.sin(k * 78.233 + 1.3)) * 43758.5; h -= math.floor(h); a = (u - k * 风_["隔"] - h * 风_["晚"]) / 风_["长"]
+    return math.sin(a * math.pi) ** 2 * (.55 + .45 * h) * (1 if k % 2 == 0 else 风_["小阵"]) * (风_["早上"] if part == 0 else 1) if 0 < a < 1 else 0.
+def 涨(n, g): s = B["声"][n]; return lin(s["平"]) + (1 - lin(s["平"])) * g if "平" in s else 1.      # ambience.gd 的 swell()
+def heard(p, part, 屋=False, 风=0.):
     deep = max(near(p, *q) for q in B["地下"]); leak = B["漏"][2]; o = {}
     for x, a, b in B["井"]:
         if a < p[1] < b: leak = max(leak, B["漏"][0] * (1 - ss(30, B["漏"][1], abs(p[0] - x))))
@@ -17,7 +23,7 @@ def heard(p, part, 屋=False):
         if k > 0: o[n] = max(o.get(n, 0), k * lin(db))
     for n in o:
         s = B["声"][n]; t = s["时"][part]; o[n] *= (lin(t) if t > -59 else 0) * lin(s["db"]) * (1 if s.get("里") else 1 + (leak - 1) * deep) * (lin(B["屋里"]) if 屋 and not s.get("里") else 1)
-    return o, deep * (1 - .4 * leak)
+    return {n: k * 涨(n, 风) for n, k in o.items()}, deep * (1 - .4 * leak)
 def dB(k): return 文件 + B["大小"] + 20 * math.log10(max(k, 1e-5))
 def 总(o): return dB(math.sqrt(sum(v * v for v in o.values())))
 def 路():

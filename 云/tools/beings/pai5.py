@@ -41,6 +41,7 @@ def wicker(s, x, y, w=5.4, h=6.4):
     m = v(s, f'{x-w},{y+.4} {x+w},{y} {x+w*.94},{y+h*.6} {x+w*.6},{y+h} {x-w*.56},{y+h} {x-w*.92},{y+h*.6}', WIC, 4, light=UP); s.line(m, f'{x-w},{y+2.4} {x},{y+3} {x+w},{y+2.2}', WIC[1]); s.line(m, f'{x-w*.8},{y+4.6} {x},{y+5} {x+w*.8},{y+4.4}', WIC[1]); [s.line(m, f'{x+i},{y+2} {x+i*.8},{y+h}', WIC[0]) for i in (-2.6, 1, 3.4)]; s.line(s.a, f'{x-w},{y+.6} {x},{y+1} {x+w},{y+.4}', WIC[4])
 def bei(s):
     b = s.p['bk']; d = s.p.get('do') or 0; X, h = gait(s, 30, .5, 2.6); shin(s, 30.6, 56, X, h, SOF[:4], SHC[0], 2); X, h = gait(s, 39.6, 0, 2.6); shin(s, 39.6, 56, X, h, SOF[:5], SHC[0], 2.1); g = {0: 0, 1: 11, 2: -5}[d]
+    if s.p['ph'] is not None: g = 3*np.sin((s.p['ph']-1.6)/4*2*np.pi)                                              # 走一步壳扇一下，比落脚晚
     # 远的那片壳在脸后头，壳里是暗的
     T = lambda t: K._turn(t, -g*.5+(3 if s.p['arm'] in (1, 3) else 0), 36, 59); s.b(T('35,60! 39,50 42,42 46,38.4 50,39.6 54,39.4 56.6,42 58.4,44.6 58,48.6 58.4,52 55,55.4 51,58 45,60!'), SHC[:5], 8)
     s.b('37,57 40,47 43,41.6 49,40.6 54.6,43.4 55.6,49 50,56', [SHC[0]]*2, 6); feelers(s, [(54, 51, 2.6, .8)], sw(s, .8)); s.b('34,57 37,47 43,42 50,46 51,53 46,58.4 38,59.4', SOF[:5], 6)
@@ -149,8 +150,8 @@ def lin(s):
     s.b('30,35 38,34 40,42 38,52 36,60 25,60 21,54 23,43', SCB[:2], 8); s.lb(f'26,54,5.4 19,58,4.2 {13+r*.6},60.4,2.8 {7.6+r},61.6,1.5', SCB[:5], 4); X, h = gait(s, 31, .5); shin(s, 32, 54, X, h, PAN[:4], SCB[0], 2.6)
     m = s.b('34,33 42,32.4 46.4,38 47.6,46 46,53 41,59 33,60 27,57 26,48', PAN, 9); [s.ln(m, z, PAN[2]) for z in ('38,42 42,43.4 46.6,42', '37,48 42,49.6 47,48', '36,54 41,55.6 45,54')]
     scales(s, SPN, [(8.6+r, 61.4, 176, 3.6, 1.6), (12.4+r*.7, 60.2, 172, 4.4, 2.2), (16.4+r*.4, 58.6, 166, 5, 2.8), (20.6, 56.4, 158, 5.2, 3.2)]); X, h = gait(s, 40, 0); shin(s, 40, 55, X, h, PAN, SCB[0], 2.8); x, y = s.at(38, 54); plate(s, x, y, 96, 4.4, 2.8, SCB, PAN[0])
-    x, y = s.at(46.6-b*6, 29.6); panhead(s, x, y, b, s.p['e'], 6 if d else 0, {0: 0, 1: .6, 2: 2}[d])
-    A = s.p['arm']; a, c = s.at(46, 43.6); lm(s, f'{a-2},{c-1},1.7 {a+1.6},{c+3},1.5 {a+5},{c+1.4},1.2', PAN[:3], 2); H = sleeve(s, 39.6, 41.6, PAN, to=(a+4, c+2.6) if A == 0 and s.p['ph'] is None else None, sh=PAN[0], w=2.4); claw(s, H); x, y = s.at(39, 40.4); plate(s, x, y, 74, 4.6, 3, SCA, PAN[0])
+    x, y = s.at(46.6-b*6, 29.6); panhead(s, x, y, b, s.p['e'], (6 if d else 0)+s.p.get('tilt', 0), {0: 0, 1: .6, 2: 2}[d])
+    A = s.p['arm']; a, c = s.at(46, 43.6); lm(s, f'{a-2},{c-1},1.7 {a+1.6},{c+3},1.5 {a+5},{c+1.4},1.2', PAN[:3], 2); H = s.p['limb'](s) if s.p.get('limb') else sleeve(s, 39.6, 41.6, PAN, to=s.p.get('to') or ((a+4, c+2.6) if A == 0 and s.p['ph'] is None else None), sh=PAN[0], w=2.4); s.p['fing'](s, H) if s.p.get('fing') else claw(s, H); x, y = s.at(39, 40.4); plate(s, x, y, 74, 4.6, 3, SCA, PAN[0])
 
 ST5 = {'bei': ('sand_crowd_02', bei, bei_h, 1), 'mo': ('sand_crowd_03', mo, mo_h, 2), 'gui': ('sand_crowd_06', gui, gui_h, 5), 'lin': ('sand_crowd_18', lin, None, 17)}
 P.ALLN.clear(); P.ALLN.update({k: q[0] for k, q in ST5.items()}); P.STREET.clear(); P.STREET.update(ST5); P.NM.clear(); P.NM.update(bei='路人02', mo='路人03', gui='路人06', lin='路人18'); P.MORE.clear(); P.MORE.update({k: 2 for k in ST5}); P.OKAY.clear(); P.DO.clear()

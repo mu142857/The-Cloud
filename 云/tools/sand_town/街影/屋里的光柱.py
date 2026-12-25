@@ -1,6 +1,6 @@
-"""屋里的光从画里拿掉，改由 sun_room.gdshader 照天的早晚画。九间光柱、六间地上的光斑。
+"""屋里的光从画里拿掉，改由 sun_room.gdshader 照天的早晚画。九间光柱、七间地上的光斑。
   python3 -B 云/tools/sand_town/街影/屋里的光柱.py        → 云/art/sand_town/屋里早中晚/无光/<块_栋>.png，照「新室内装好以后」的样子出，看图用
-  python3 -B 云/tools/sand_town/街影/屋里的光柱.py 装     → cloud_steam/art/newlook/shafts/，照游戏里现在那张 室内.png 出。谁换了这十五间的室内，装完图都要跑一遍
+  python3 -B 云/tools/sand_town/街影/屋里的光柱.py 装     → cloud_steam/art/newlook/shafts/，照游戏里现在那张 室内.png 出。谁换了这十六间的室内，装完图都要跑一遍
 出来的图：没有光柱、没有光斑的「室内」。A：255 墙，250 东西（光打上去比墙亮），245 窗洞（光柱不盖），240 本来有光斑的格子（着色器从 室内.png 那儿取光斑，挪着画）。
 光柱：原来的画图脚本跑两遍，一遍照旧、一遍不画光，变了的格子才动。光斑：在框里找亮的格子，拿上头的墙翻下来补。"""
 import sys, os, json, types; sys.dont_write_bytecode = True
@@ -44,7 +44,7 @@ def 坯(): a = 磨.压里('pi', A['pi']()[0]['室内']); return a if 关 else �
 屋 = {'sand_huaishu/gang': lambda: A['gang']()[0]['室内'], 'sand_huaishu/shu': lambda: A['shu']()[0]['室内'], 'sand_huaishu/pi': 坯, 'sand_ji_s4/liang2': 走.屋四['liang2'][0], 'sand_ji_x4/cha': 走.屋一['cha'][0],
      'sand_qu_s2/gang': lambda: (暗茶.铺 if 关 else A['茶铺_gang'])()[0]['室内'], 'sand_huaishu/tuo': lambda: A['tuo']()[0]['室内'], 'sand_huaishu/bank': lambda: (暗街.ALL if 关 else A)['bank']()[0]['室内'], 'sand_zhenxi/che': lambda: (暗车.ALL if 关 else A)['che']()[0]['室内']}
 # 地上的光斑：框（屋子自己图里的坐标，左 上 右 下）、多亮才算
-斑 = {'sand_ji_x3/bie': ((40, 107, 84, 118), 120), 'sand_ji_x2/xin': ((30, 110, 90, 124), 110), 'sand_yaopo/pu': ((34, 146, 175, 150), 100), 'sand_ji_s4/cai': ((60, 102, 114, 109), 95), 'sand_qu_s3/xie': ((80, 118, 130, 132), 95), 'sand_huaishu/liang': ((108, 216, 178, 228), 150)}
+斑 = {'sand_ji_x3/bie': ((40, 107, 84, 118), 120), 'sand_ji_x2/xin': ((30, 110, 90, 124), 110), 'sand_yaopo/pu': ((34, 146, 175, 150), 100), 'sand_ji_s4/cai': ((60, 102, 114, 109), 95), 'sand_qu_s3/xie': ((80, 118, 130, 132), 95), 'sand_huaishu/liang': ((108, 216, 178, 228), 150), 'sand_huaishu/yan': ((94, 137, 126, 140), 150)}
 夹 = {'sand_qu_s2/gang': '茶铺_gang'}
 裂 = [(1394, 196), (1390, 210), (1396, 226), (1389, 244), (1393, 262), (1387, 276)]      # 茶铺后墙那条裂缝，照 细_茶铺.py
 def 现在(n, 预):

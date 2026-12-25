@@ -50,6 +50,10 @@ class Body:
 	var walk := 0.0
 	var foot := -1                   # 踩着第几档、第几块
 	var down := 0                    # 他的图这会儿被往下挪了几像素
+	var hidden := false              # 变成东西了：旁边还在荡的快点停，别让飞碟看出刚有人过去
+	## 擦过去带多大劲：走（150）是 1，跑（225）是 1.5
+	func brush() -> float: return clampf(absf(vx) / 150.0, 0.4, 1.5)
+	func calm(damp: float) -> float: return maxf(damp * 2.5, 0.45) if hidden else damp
 	var on: Thing
 
 class Grain:
@@ -207,6 +211,7 @@ func _watch() -> void:
 	me.vy = player.velocity.y
 	me.ground = player.state == "ground" and not player.carried
 	me.crouch = player.wind > 0.0
+	me.hidden = player.look.can_hide() and player.look.hide_state() != player.look.FREE
 	me.hit = maxf(was_vy, 0.0) if me.ground and not was_ground and not jump else 0.0
 	if me.hit < 60.0: me.hit = 0.0    # 下坡的小腾空不算落地
 	me.jumped = was_ground and player.state == "air" and me.vy < -60.0 and not jump
@@ -1175,7 +1180,8 @@ class Dangle extends Thing:
 			var w := TAU / float(g.period)
 			var near: bool = inside and me.x > l - HALF and me.x < r1 + HALF and me.y > top - 6.0 and me.y < low + float(r.reach)
 			if near and not on[i] and absf(me.vx) > 15.0:      # 碰得到的（头够着它）荡得开，只是从底下走过的带一点风
-				a[i].y += signf(me.vx) * float(g.most) * w * clampf(absf(me.vx) / 150.0, 0.4, 1.0) * (1.0 if low > me.y - 40.0 else float(r.air))
+				a[i].y += signf(me.vx) * float(g.most) * w * me.brush() * (1.0 if low > me.y - 40.0 else float(r.air))
+				cap[i] = maxf(cap[i], float(g.most) * me.brush())
 				if g.has("sound"): _clink(g.sound, absf(me.vx))
 			on[i] = near
 			if inside and me.hit > 0.0 and me.y <= top + 6.0 and me.y > top - 40.0 and absf(me.x - (l + r1) / 2.0) < float(r.wide):      # 她在它头顶的楼板上落地
@@ -1186,7 +1192,7 @@ class Dangle extends Thing:
 				lean[i] = to
 			if a[i] == Vector2.ZERO and tail[i] == Vector2.ZERO: continue
 			var soft: bool = g.kind != "摆"
-			a[i] = Thing.spring(a[i], 0.0, w / TAU, float(r.soft_damp) if soft else float(r.damp), dt)
+			a[i] = Thing.spring(a[i], 0.0, w / TAU, me.calm(float(r.soft_damp) if soft else float(r.damp)), dt)
 			a[i].x = clampf(a[i].x, -cap[i], cap[i])
 			tail[i] = Thing.spring(tail[i], a[i].x, w / TAU * 1.3, 0.5, dt) if soft else a[i]
 			tail[i].x = clampf(tail[i].x, -cap[i] * 1.3, cap[i] * 1.3)
@@ -1304,11 +1310,13 @@ class Rooted extends Thing:
 			var x := me.x - float(g.at[0])
 			var near: bool = x > 0.0 and x < float(g.cell[2]) and me.y > float(g.at[1]) and me.y < float(d.foot) + 12.0
 			if near: hit_y[i] = me.y - BODY
-			if near and absf(me.vx) > 15.0: a[i].y += signf(me.vx) * float(r.push) * TAU * float(r.freq) * clampf(absf(me.vx) / 150.0, 0.4, 1.0) * (0.7 if not on[i] else 2.2 * dt)      # 钻进去碰一下，走在里头一路带着
-			shiver[i] = 1.0 if near and absf(me.vx) > 15.0 else maxf(shiver[i] - dt / float(r.shiver), 0.0)
+			var push := float(g.get("push", r.push))      # 轻的（葱、菜叶）晃得快停得也快，重的（豆架、高粱）慢：每件自己写，没写用 hang.json 的
+			var freq := float(g.get("freq", r.freq))
+			if near and absf(me.vx) > 15.0: a[i].y += signf(me.vx) * push * TAU * freq * me.brush() * (0.7 if not on[i] else 2.2 * dt)      # 钻进去碰一下，走在里头一路带着
+			shiver[i] = 1.0 if near and absf(me.vx) > 15.0 else maxf(shiver[i] - dt / float(r.shiver) * (2.5 if me.hidden else 1.0), 0.0)
 			on[i] = near
-			a[i] = Thing.spring(a[i], 0.0, float(r.freq), float(r.damp), dt)
-			a[i].x = clampf(a[i].x, -float(r.push), float(r.push))
+			a[i] = Thing.spring(a[i], 0.0, freq, me.calm(float(g.get("damp", r.damp))), dt)
+			a[i].x = clampf(a[i].x, -push * 1.5, push * 1.5)
 		t += dt
 		if t < BEAT: return false
 		t = 0.0
@@ -1319,7 +1327,7 @@ class Rooted extends Thing:
 		var g: Dictionary = d.bits[i]
 		var tall := float(d.foot) - float(g.at[1])
 		var u: float = floorf(host.main.clock / BEAT + 0.00001) * BEAT - (host.where.x + float(g.at[0]) + float(g.cell[2]) / 2.0) / 95.0 + 50.0
-		var still: float = host.area.stream._still() * float(r.most)
+		var still: float = host.area.stream._still() * float(g.get("blow", r.most))
 		var beat := floori(host.main.clock / BEAT) % 1000
 		var moved := false
 		for k in off[i].size():
@@ -1365,4 +1373,4 @@ class Hang:
 		var dx := PackedInt32Array()
 		dx.resize(int(g.cell[3]))
 		for k in dx.size(): dx[k] = _dx(k)
-		host.rows(g.cell, g.at[0], float(g.at[1]) + sink, dx, Color(1.0, 1.0, 1.0, 1.0 - host.night if g.has("lit") else 1.0))
+		host.rows(g.cell, g.at[0], float(g.at[1]) + sink, dx, Color(1.0, 1.0, 1.0, 0.0 if g.has("lit") and host.night >= 1.0 else 1.0))      # 点着的那张盖在上头淡进来，这张一直实着，两张都半透就看得见后头的墙

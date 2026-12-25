@@ -71,9 +71,15 @@ def 沙边(a, 连=(277, 426)):
             旁 = [g[yy, xx] for y, x in zip(ys, xs) for yy, xx in ((y - 1, x), (y + 1, x)) if 0 <= yy < h and g[yy, xx] not in (q, -1)]
             if 旁 and L[q] < min(L[v] for v in 旁) - 12: a[ys, xs, :3] = u[max(set(旁), key=旁.count)]
     return a
+def 抬山(b, 几成=.10):
+    """傍晚只把两座山身抬亮一点，好让前头后排楼的亮墙从山上分出来（横着走 35 格）。沟和暗面几乎不动，山顶那一线也不动，所以还是原来的褶子，不是蒙一层。地、豁口里的矮山不碰。"""
+    o = b.astype(float); h, w = b.shape[:2]; 顶 = (b[..., 3] > 0).argmax(0); Y = np.arange(h)[:, None]; L = o[..., :3] @ (.299, .587, .114); 列 = np.arange(w); 在 = ((列 < 286) | (列 >= 385 + 加)) & (顶 < UP + 128)
+    m = (b[..., 3] > 0) & 在[None] & (Y > 顶[None]) & (Y < UP + 131); 亮 = np.clip((L - 76) / 22, .1, 1); 脚 = np.clip((UP + 131 - Y) / 22, 0, 1); k = 几成 * np.round(亮 * 4) / 4 * np.ceil(脚 * 4) / 4
+    o[..., :3] *= 1 + np.where(m, k, 0)[..., None]; o[..., :3] = np.clip(o[..., :3].round(), 0, 255); return o.astype(np.uint8)
 if __name__ == '__main__':
     A, B, S = 读(原 / '高台_高台.png'), 读(原 / '高台_高台_傍晚.png'), 读(原 / '沙影.png'); 行, 列_ = 当中(A); a, b, c = 接(A, 行, 列_), 接(B, 行, 列_), 接影(S)
     for 旧, 新, k in ((A, a, 缝), (B, b, 缝), (S, c, 缝 + 左多)): assert (新[:, :k] == 旧[:, :k]).all() and (新[:, k + 加:] == 旧[:, k:]).all()      # 原来的一格没动
+    b = 抬山(b)
     墙 = [沙边(读(图 / f'傍晚走一遍/{n}.png')) for n in ('沙墙', '傍晚_沙墙')]                # 沙墙从游戏里用的那两张起，不是 天/ 里的底稿
     出 = {'高台_高台': a, '傍晚/高台_高台': b, '沙影': c, '沙墙': 墙[0], '傍晚/沙墙': 墙[1]}
     for n, v in 出.items(): print(n, v.shape[1], '×', v.shape[0])

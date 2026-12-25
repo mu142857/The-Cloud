@@ -570,7 +570,7 @@ func _tint() -> void:
 	if q != _tints:
 		_tints = q
 		for m in mats: for key in q: mats[m].set_shader_parameter(key, q[key])
-	if sun: sun.plain({"plain_lit": q.lit, "plain_below": q.below, "plain_room": q.room, "plain_ground": _floor.ground, "plain_grounds": float(_floor.grounds)})
+	if sun: sun.plain({"plain_lit": q.lit, "plain_below": q.below, "plain_room": q.room, "plain_ground": _floor.ground, "plain_grounds": float(_floor.grounds), "plain_dull": q.dull, "plain_rim": q.rim})
 
 func _step(dt: float) -> void:
 	if _own:

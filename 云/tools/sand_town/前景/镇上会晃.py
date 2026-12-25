@@ -18,7 +18,9 @@ def 记(名):
 def 画(名, 藏=()):
     账.update(深=0, 数=0, 藏=set(藏), 主=None, 笔={}); a = 新.表[名]().copy(); e = 新.晚[名].copy() if 名 in 新.晚 else np.zeros_like(a)
     b, k = ND.label(a[..., 3] > 0, np.ones((3, 3))); 碎 = np.isin(b, np.flatnonzero(np.bincount(b.ravel()) < 6)); a[碎] = 0; e[碎] = 0; return a, e, 账['主'], dict(账['笔'])
-def 在(笔, 框, 除=()): return [n for n, (_, *q) in 笔.items() if any(q[0] >= f[0] and q[1] >= f[1] and q[2] <= f[2] and q[3] <= f[3] for f in 框) and not any(q[0] >= f[0] and q[1] >= f[1] and q[2] <= f[2] and q[3] <= f[3] for f in 除)]
+def 在(笔, 框, 除=()):
+    if 框 and isinstance(框[0], int): return [n for n in 框 if n in 笔]      # 直接点名第几笔（暗渠会晃.py 用）
+    return [n for n, (_, *q) in 笔.items() if any(q[0] >= f[0] and q[1] >= f[1] and q[2] <= f[2] and q[3] <= f[3] for f in 框) and not any(q[0] >= f[0] and q[1] >= f[1] and q[2] <= f[2] and q[3] <= f[3] for f in 除)]
 # 名: (一个来回几拍, [件…])，写在前头的在最前面。件 = 叫什么, 画法, [框…]（整笔都在框里的算它的）, [除开的框], 拴在第几行, 最多几格, 晚几成, 大风多几倍, 她走过带几格, 拴在杠上哪个 x
 # 秤 = 支点 x, 臂长, 两头最多几格, 她走过带几格
 单 = {
@@ -47,10 +49,10 @@ def 拆(名, 位):
     for b in hang['bits']:
         if 'tip' in b: b['tip'][0] += pad; b['tip'][3] += pad
     for (a, e, m), (im, b) in zip(出[::-1], bits): x, y, w, h = b['cell']; X, Y = b['at'][0] - pad, b['at'][1]; 晚图[y:y + h, x:x + w] = np.where(m[..., None], e, 0)[Y:Y + h, X:X + w]
-    出处.mkdir(exist_ok=True); sheet.save(出处 / f'{名}_动.png'); Image.fromarray(晚图).save(出处 / f'{名}_动_傍晚.png')
+    出处.mkdir(exist_ok=True); sheet.save(出处 / f'{名}_动.png'); 有晚 = 夜.exists(); 有晚 and Image.fromarray(晚图).save(出处 / f'{名}_动_傍晚.png')
     静 = np.array(swing.pose(sheet, size, hang))[:, pad:pad + 宽]; 静晚 = np.array(swing.pose(Image.fromarray(晚图), size, hang))[:, pad:pad + 宽]; 旧晚 = np.array(Image.open(夜).convert('RGBA')) if 夜.exists() else 全晚 * 0
     print(名, size, sheet.size, '不动时和原图不一样的', int((静 != 全).any(-1).sum()), '傍晚', int(((静晚 != 旧晚).any(-1) & ((静晚[..., 3] > 0) | (旧晚[..., 3] > 0))).sum()))
-    q = next(q for q in 位['件'] if q['图'] == f'{名}.png'); return {**q, '图': f'会动/{名}_动.png', '傍晚': f'会动/{名}_动_傍晚.png', 'at': [q['at'][0] - pad, q['at'][1]], 'size': list(size), 'sheet': list(sheet.size), 'hang': hang, 'kick': [0] * 30}
+    q = next(q for q in 位['件'] if q['图'] == f'{名}.png'); return {**q, '图': f'会动/{名}_动.png', **({'傍晚': f'会动/{名}_动_傍晚.png'} if 有晚 else {}), 'at': [q['at'][0] - pad, q['at'][1]], 'size': list(size), 'sheet': list(sheet.size), 'hang': hang, 'kick': [0] * 30}
 if __name__ == '__main__':
     位 = json.loads((新.夹 / '位置.json').read_text()); f = 出处 / '位置.json'; 有 = {q['图']: q for q in json.loads(f.read_text())['件']} if f.exists() else {}
     for n in 令 or 单: q = 拆(n, 位); 有[q['图']] = q

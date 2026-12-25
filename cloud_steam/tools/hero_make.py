@@ -18,14 +18,14 @@ hero.png 一格 80×76，脚底在 (38, 70)：
   第 16 行 0～6 一脸灰：闭眼、睁眼、甩头两格、摘帽子倒灰两格、戴回去 7～9 贴着罐口听 10、11 甩头，灰掉了一半（soot_sim.py）
   第 7 行  进矮门：弯腰低头、一只手扶帽子，越来越低六格，高矮写在 look_hero.gd 的 STOOP；第 6～9 格 大耳朵吸气，大衣和帽檐往前飘（tumble_sim.py 的 sucked）
   第 6 行  挤门洞（旧的，不用了）：侧着身、手压着帽子，越来越窄三格；3～7 走斜绳，胳膊弯着张开，从往后歪到往前歪；8～10 绳子在晃，蹲低
-ball.png 192×72：左半 96 是缩到底的那一团，脚底在 (48, 67)；右半同一个位置，只有整顶帽子（透明度 254）和牌子（253）。变身从它开始（scripts/hero_morph.gd）。"""
+ball.png 288×72，三块：朝右缩到底的那一团，脚底在 (48, 67)；同一个位置，只有整顶帽子（透明度 254）和牌子（253）。变身从它开始（scripts/hero_morph.gd）。第三块是朝左缩到底的那一团。"""
 import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
 sys.dont_write_bytecode = True
 C = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(C.parent / "云/art/sand_town/主角/_design"))
-import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K, rope_sim as R, stoop_sim as T, tumble_sim as U, tug_sim as V, push_sim as W_, toss_sim as Z_, crouch_sim as Y_, carry_sim as C_, hug_sim as B_, lit_sim as I_, soot_sim as J_, mid_sim as Q_, coat_sim as O_, nap_sim as N_, twist_sim as X_
+import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K, rope_sim as R, stoop_sim as T, tumble_sim as U, tug_sim as V, push_sim as W_, toss_sim as Z_, crouch_sim as Y_, carry_sim as C_, hug_sim as B_, lit_sim as I_, soot_sim as J_, mid_sim as Q_, coat_sim as O_, nap_sim as N_, twist_sim as X_, turn_sim as TU, shy_sim as SH
 from stage import HERO, tone, lab, rgb
 W, H, UP = 80, 76, 4
 def hat_mark(a, m): a = a.copy(); a[..., 3] = np.where(a[..., 3] > 127, 255, 0); a[..., 3][m & (a[..., 3] > 0)] = 254; return a
@@ -125,9 +125,13 @@ for i in range(14):
     a, b = f.two(i / 13)
     for r, q in ((2, a), (3, b)): q[..., 3] = np.where(q[..., 3] > 127, 255, 0); sheet[r * H:r * H + H, i * W:i * W + W] = q
 for n, q in enumerate(N_.make(sheet[3 * H:4 * H, 13 * W:14 * W])): q[..., 3] = np.where(q[..., 3] > 127, 255, 0); sheet[11 * H:12 * H, (9 + n) * W:(10 + n) * W] = q
-whole_hat(sheet); sheet[sheet[..., 3] == 0] = 0; out = C / "art/hero"; out.mkdir(exist_ok=True); Image.fromarray(sheet).save(out / "hero.png")
-im = Flat().paint(1.); x, y = S.CO[0] - D.FX, S.CO[1] - D.FY; ball = im[y:y + D.MH, x:x + D.MW].copy(); hat = D.cap(ball)
-ball = hat_mark(ball, hat); ball[ball[..., 3] == 0] = 0; full = np.zeros_like(ball)
-y, x = np.nonzero(np.isin(sheet[:H, :W, 3], (253, 254))); full[y + 30, x + 10] = sheet[y, x]      # 右半：站着那格的整顶帽子和牌子，挪到缩着的帽子那儿
-Image.fromarray(np.concatenate([ball, full], 1)).save(out / "ball.png")      # 原色，不压暗：光由 hero_sun 现照
+whole_hat(sheet)
+get = lambda r, c: sheet[r * H:r * H + H, c * W:c * W + W].copy()      # 转身的中间格：第 4 行 10、11 站着 12、13 端碗；第 6 行 11、12 走绳子（turn_sim.py）
+for (r, c), q in zip([(4, 10), (4, 11), (4, 12), (4, 13), (6, 11), (6, 12)], TU.make(get)): sheet[r * H:r * H + H, c * W:c * W + W] = q
+for (r, c), q in SH.turns(get).items(): sheet[r * H:r * H + H, c * W:c * W + W] = q      # 第 7 行 10～13 弯着腰扶帽檐，第 15 行 4～6 贴地、7～9 矮门里端碗（shy_sim.py）
+sheet = np.concatenate([sheet[:18 * H], np.concatenate([np.concatenate(list(r), 1) for r in SH.rows(get)])])      # 第 18～21 行只换头：走着被照到、回头的正脸、往后看；第 21 行是端碗的和刚被吸住的
+sheet[sheet[..., 3] == 0] = 0; out = C / "art/hero"; out.mkdir(exist_ok=True); Image.fromarray(sheet).save(out / "hero.png")
+two = np.array(Image.open(C.parent / "云/art/sand_town/主角/_design/缩好_朝右朝左.png").convert("RGBA")); ball, back = two[:, :96], two[:, 96:]; full = np.zeros_like(ball)      # 缩到底最后一格游戏里画出来的样子，左右各一张。改了缩成一团的样子，这张要重新存
+y, x = np.nonzero(np.isin(sheet[:H, :W, 3], (253, 254))); full[y + 30, x + 10] = sheet[y, x]      # 中间：站着那格的整顶帽子和牌子，挪到缩着的帽子那儿
+Image.fromarray(np.concatenate([ball, full, back], 1)).save(out / "ball.png")      # 原色，不压暗：光由 hero_sun 现照
 print(sheet.shape, "眼睛", [[tuple(int(v) for v in S.SHEET[r, c, :3]) for c in range(34, 47)] for r in (21, 22)])
