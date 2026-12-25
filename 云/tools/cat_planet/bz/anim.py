@@ -61,12 +61,35 @@ def squish(spr, sx, sy):
     return np.array(Image.fromarray(spr).resize((nw, nh), Image.NEAREST))
 
 
+def jelly(col, sx, sy, lag=None, dx=0):
+    """整只拉长压扁以后，耳朵和脸晚半拍：
+    lag = 半拍以前的 sy（比现在大，耳朵就还翘在上头；比现在小，耳朵就还压着）；dx = 头和耳朵往旁边甩几格。
+    col 最上面 6 行是耳朵、往下 12 行是头。底不动，返回的小图可能比 col 高。"""
+    out = squish(col, sx, sy)
+    if lag is None and not dx:
+        return out
+    n_ear = max(2, int(round(6 * sy))); n_head = max(4, int(round(12 * sy)))
+    e = int(round(max(-3., min(4., ((lag if lag is not None else sy) - sy) * 14))))
+    ears, rest = out[:n_ear], out[n_ear:].copy()
+    if e > 0:
+        ears = squish(ears, 1, (n_ear + e) / float(n_ear))
+    elif e < 0:
+        ears = ears[:max(1, n_ear + e)] if n_ear + e >= 2 else ears[:2]
+    if dx:
+        ears = np.roll(ears, dx, 1); rest[:n_head] = np.roll(rest[:n_head], dx, 1)
+        if dx > 0:
+            ears[:, :dx] = 0; rest[:n_head, :dx] = 0
+        else:
+            ears[:, dx:] = 0; rest[:n_head, dx:] = 0
+    return np.concatenate([ears, rest])
+
+
 def body(i):
     """宝宝有东西的那 26 行（耳朵尖到襁褓底）。"""
     return BABY[i][6:32]
 
 
-def open_capsule(i, off=0, sy=1., sx=1., drop=None, cliptop=0):
+def open_capsule(i, off=0, sy=1., sx=1., drop=None, cliptop=0, lag=None, dx=0):
     """没盖子的胶囊（22×(36+HR)）。
     i = 宝宝（None = 空的）；off = 往上顶了几格（负数，-6 是耳朵露在筒口外）；
     sy、sx = 拉长压扁，底不动；
@@ -77,8 +100,8 @@ def open_capsule(i, off=0, sy=1., sx=1., drop=None, cliptop=0):
     if i is not None:
         b = BABY[i]
         col = b[6:32] if drop is not None else np.concatenate([b[6:32]] + [b[31:32]] * (-off))
-        if abs(sy - 1) > 1e-3 or abs(sx - 1) > 1e-3:
-            col = squish(col, min(sx, 1.), sy)
+        if abs(sy - 1) > 1e-3 or abs(sx - 1) > 1e-3 or lag is not None or dx:
+            col = jelly(col, min(sx, 1.), sy, lag, dx)
         bot = HR + 32 - int(round(drop or 0))
         top = bot - col.shape[0]
         lay = np.zeros((hh, 22, 4), np.uint8)
@@ -108,7 +131,7 @@ def spring(t, amp, freq, damp):
     return amp * math.exp(-damp * t) * math.cos(freq * t) if t >= 0 else 0.
 
 
-T_SIT, T_G1, T_SLAM, T_OUT, T_LAND = 11., 15., 20., 22.6, 24.   # 坐下、咽第一口、整只吞下去、从嘴里挤出来、落到筒底
+T_SIT, T_G1, T_SLAM, T_OUT, T_LAND = 11., 15., 20., 22.2, 25.2   # 坐下、咽第一口、整只吞下去、从嘴里挤出来、落到筒底
 
 
 def sunk(ff):
@@ -165,18 +188,22 @@ def draw_frame(base, over_rgba, top_rgba, n):
                 blit(img, open_capsule(None), x, y)
             elif ff < T_LAND:                                        # 从嘴里挤出来：又细又长，脚先到底
                 p = (ff - T_OUT) / (T_LAND - T_OUT)
-                blit(img, open_capsule(i, sy=1.55, sx=.6, drop=33 * (1 - ease(p * 1.25)), cliptop=HR), x, y)
+                q = .55 * ease(p / .4) + .45 * ease((p - .5) / .35)            # 挤两下：先出来半截，顿一下，再出来
+                blit(img, open_capsule(i, sy=1.5 + .12 * math.sin(p * 9), sx=.62 + .06 * math.sin(p * 9 + 2), drop=33 * (1 - q), cliptop=HR - 1), x, y)
             else:                                                    # 落到底压成一摊，再弹起来（耳朵蹿出筒口），抖几下
-                blit(img, open_capsule(i, -6, sy=1 + spring(ff - T_LAND, -.52, 1.9, .30)), x, y + hop)
+                tl = ff - T_LAND
+                blit(img, open_capsule(i, -6, sy=1 + spring(tl, -.52, 1.9, .30), lag=1 + spring(tl - .8, -.52, 1.9, .30) if tl > .8 else None,
+                                       dx=int(round(spring(tl - .5, 1.6, 3.3, .28))) if tl > .5 else 0), x, y + hop)
         elif j == 2:
-            off = -6; sy = 1.
+            off = -6; sy = 1.; lag2 = None; dx2 = 0
             if ff < 8:
-                sy = 1 + spring(ff + CYC - T_LAND, -.52, 1.9, .30)
+                tl = ff + CYC - T_LAND
+                sy = 1 + spring(tl, -.52, 1.9, .30); lag2 = 1 + spring(tl - .8, -.52, 1.9, .30); dx2 = int(round(spring(tl - .5, 1.6, 3.3, .28)))
             if f >= 10:
                 off = {10: -4, 11: -2, 22: -2, 23: -4, 24: -4, 25: -2}.get(f, 0)
                 if 12 <= ff < 19 or ff >= 26:
                     sy = 1 + spring(ff - (12 if ff < 19 else 26), -.10, 2.4, .5)
-            blit(img, open_capsule(i, off, sy=sy), x, y)
+            blit(img, open_capsule(i, off, sy=sy, lag=lag2, dx=dx2), x, y)
         else:
             blit(img, open_capsule(i, 0, sy=1 + wob * (1 if j % 2 else -1)), x, y)
 
@@ -203,7 +230,10 @@ def draw_frame(base, over_rgba, top_rgba, n):
             sy = 1 + sq; sx = 1 - sq * .85
             bcx += round(1.2 * math.sin((ff - T_G1 - 1.6) * 3.2)) if T_G1 + 1.6 <= ff < T_SLAM else 0
             bot = rim + 2 + sunk(ff)
-        s2 = squish(nb, sx, sy)
+        lagv = None; dxs = 0
+        if ff >= T_SIT + .7:
+            lagv = 1 + spring(ff - .7 - T_SIT, -.36, 2.3, .5) + spring(ff - .7 - T_G1 - 1.6, -.22, 2.8, .45)
+        s2 = jelly(nb, sx, sy, lagv, dxs)
         blit(img, s2, int(round(bcx - s2.shape[1] / 2.)), int(round(bot - s2.shape[0])), clip=(0, 0, W, rim))
     if T_SLAM + 1.5 <= ff < T_SLAM + 2.7:                            # 「啵」地进去，口沿上溅两下
         k = int((ff - T_SLAM - 1.5) * 3)
