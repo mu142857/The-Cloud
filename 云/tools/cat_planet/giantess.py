@@ -156,14 +156,64 @@ def fingers(f):
                 f.px([(fx, by)], 'bone', 1)
 
 
+def closed_spline(P, n=6):
+    P = np.array(P, float); m, out = len(P), []
+    for i in range(m):
+        a, b, c, d = P[(i - 1) % m], P[i], P[(i + 1) % m], P[(i + 2) % m]
+        for t in np.arange(n) / n:
+            out.append(tuple(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return out
+
+
+def ears_detail(f, B):
+    """耳朵里面：外缘留一圈毛边（外侧宽、内侧窄），里面是粉的，越往耳根越深；耳根一簇浅色的毛把接缝盖住。
+    打光之后画。"""
+    from scipy import ndimage as ndi
+    for c, by, w, h, tilt, sg, tg in getattr(f, 'ears', []):
+        m = f.mask(tg)
+        if not m.any():
+            continue
+        inner = ndi.binary_erosion(m, iterations=2)
+        inner &= np.roll(m, int(sg * 2), 1) & np.roll(m, int(sg * 1), 1)        # 外侧的毛边宽一格
+        inner &= np.roll(m, 2, 0)                                                # 尖上多留一点
+        inner &= f.Y <= by + 1
+        rel = (by + 1 - f.Y) / max(1, h)                                         # 0 耳根 → 1 耳尖
+        f.mat[inner] = f.R('pink')
+        f.lv[inner] = np.where(rel > .55, 2, np.where(rel > .22, 1, 0))[inner]
+        # 朝外的那道毛边受光亮一级，耳内靠外缘压一道影子
+        rim = m & ~inner & (f.mat == f.R(B.get('ear_mat', 'fur')))
+        f.add(inner & ~np.roll(inner, int(sg), 1) & (rel > .2), -1) if sg > 0 else None
+        # 耳根的一簇毛：三撮，从耳根内侧斜着往上往外
+        cx_, cy_ = int(round(c)), int(round(by))
+        tuft = [(-sg * 3, 1), (-sg * 3, 0), (-sg * 2, -1), (-sg * 2, -2), (-sg * 1, 1), (-sg * 1, 0), (0, -1), (0, -2), (sg * 1, -3),
+                (sg * 1, 1), (sg * 2, 0), (sg * 2, -1), (0, 1), (0, 0), (-sg * 2, 1), (-sg * 2, 0), (sg * 3, 1)]
+        tm = B.get('ear_mat', 'fur')
+        for dx, dy in tuft:
+            x, y = cx_ + dx, cy_ + dy
+            if m[y, x] or f.mat[y, x] >= 0:
+                f.mat[y, x] = f.R(tm); f.lv[y, x] = 5 if dy < 0 else 4
+        for k in range(3):                                               # 耳朵里面往外支出来的三根浅色长毛，压在粉色上
+            x0 = cx_ - sg * (2 - k * 2)
+            for j in range(3 + (k == 1)):
+                x, y = x0 + sg * (j // 2), cy_ - 2 - j
+                if inner[y, x]:
+                    f.mat[y, x] = f.R('pale'); f.lv[y, x] = 4
+
+
 def head(f, B, P):
     hx, hy, ha, hb = B['head']
     hz = 12
+    f.ears = []
     for ex, ey, w, h, tilt, tg in B['ears']:
-        base = P(hx + ex, hy + ey)
-        tip = (base[0] + tilt, base[1] - h)
-        f.poly([(base[0] - w, base[1] + 4), tip, (base[0] + w, base[1] + 4)], 'fur', tg, hz + B.get('ear_z', 7), bulge=2.5, flow=(0, -1))
-        f.poly([(base[0] - w + 3, base[1] + 4), (tip[0] + .2, tip[1] + 4.5), (base[0] + w - 2.6, base[1] + 4)], 'pink', tg + '_in', hz + B.get('ear_z', 7) + 3, flow=(0, -1))
+        # 耳朵坐在头顶两侧：耳根宽，压着头顶的弧线；外缘往外鼓一点，尖是钝的
+        top = hb * math.sqrt(max(0, 1 - (ex / ha) ** 2))
+        c, by = P(hx + ex, hy + top - 3.5)
+        sg = -1 if ex < 0 else 1                                  # 外侧在哪边
+        out = [(c + sg * w, by + 3), (c + sg * (w + .9), by - h * .45), (c + tilt + sg * 1.3, by - h + 1.4), (c + tilt, by - h),
+               (c + tilt - sg * 1.4, by - h + 1.6), (c - sg * w * .8, by - h * .38), (c - sg * w, by + 3)]
+        pts = closed_spline(out)
+        f.poly(pts, 'fur', tg, hz + 3, bulge=3, flow=(0, -1))
+        f.ears.append((c, by, w, h, tilt, sg, tg))
     f.ell(P(hx, hy), ha, hb, 0, 'fur', 'head', hz, 1.15)
     for ch in B.get('cheeks', ()):
         f.ell(P(hx + ch[0], hy + ch[1]), ch[2], ch[3], ch[4], 'fur', 'cheek', hz + 4 + ch[5], .8, flow=(ch[6], 1))
@@ -297,11 +347,11 @@ def scouter(f, B, on=True):
     for x in range(x0 + 1, x0 + 8):
         f.px([(x, y0 - 1)], 'metal', 2)
     ex = int(cx + hx + B['head'][2] - 2)
-    f.line((x0 + 7, y0 - 1), (ex, y0 - 1), 'metal', 1)
-    for yy in range(-3, 2):
+    f.line((x0 + 7, y0 + 2), (ex, y0 + 2), 'metal', 1)                # 机盒挂在太阳穴，耳朵下面，不挡耳朵
+    for yy in range(0, 5):
         for xx in range(0, 3):
             f.px([(ex + xx, y0 + yy)], 'metal', 2 if xx == 0 else 1)
-    f.px([(ex + 1, y0 - 1)], 'tech', 3)
+    f.px([(ex + 1, y0 + 2)], 'tech', 3)
 
 
 # ------------------------------------------------------------------ 三种体格
@@ -314,7 +364,7 @@ A = dict(  # 一、大猩猩架子：肩最宽，胳膊垂到膝盖，腿短，�
     sh=(-33, 70), el=(-41, 46), wr=(-37, 22), far_sh=(31, 70), far_el=(38, 47), far_wr=(35, 24),
     arm_r=(10.5, 9.5, 10.5, 8.5), hand=9,
     head=(3, 93, 18, 14.5), jaw=(1, -7, 16, 9), muzzle=(3, -6, 8, 6),
-    ears=((-12, 8, 7, 12, -3, 'ear'), (13, 8, 6.5, 12, 3, 'ear2')), brow=(-12, 5, 14, 5, 2.6),
+    ears=((-10, 0, 7, 13, -2, 'ear'), (11, 0, 6, 13, 2, 'ear2')), brow=(-12, 5, 14, 5, 2.6),
     cheeks=((-16, -7, 6, 7, 20, -1, -.6), (17, -7, 5, 6, -20, -2, .6)),
     eyes=(-11, 8, 7),
     face=dict(eye=(4, 3), lid=True, pup=((0, 1), (2, 0)), mouth='wide', tusk=2, tongue=True, whisker=(6, 3)),
@@ -404,7 +454,7 @@ B_ = dict(  # 二、高个驼背：最高，胳膊长到小腿，脖子往前探
     sh=(-22, 92), el=(-29, 62), wr=(-25, 33), far_sh=(28, 90), far_el=(34, 62), far_wr=(31, 35),
     arm_r=(9, 8, 9.5, 7.5), hand=9,
     head=(13, 110, 13, 12), jaw=(1, -11, 13, 11), muzzle=(3, -11, 8, 8),
-    ears=((-10, 6, 4.5, 7, -6, 'ear'), (9, 7, 4, 7, 5, 'ear2')), brow=(-10, 3, 12, 3, 3.0),
+    ears=((-8, 0, 5, 10, -3, 'ear'), (8, 0, 4.5, 10, 3, 'ear2')), brow=(-10, 3, 12, 3, 3.0),
     cheeks=((-12, -13, 4, 5, 20, -1, -.6), (13, -13, 3.5, 4, -20, -2, .6)),
     eyes=(-7, 6, 3),
     face=dict(eye=(3, 2), lid=False, pup=((1, 0), (1, 0)), pupil=1, mouth='frown', mouth_w=8, mouth_dy=2, tusk=3, tongue=False, whisker=(7, 4), marks=()),
@@ -422,7 +472,7 @@ C_ = dict(  # 三、大力士：桶一样的胸和肚子，脖子一圈鬃毛，
     sh=(-34, 73), el=(-45, 53), wr=(-45, 33), far_sh=(33, 73), far_el=(43, 54), far_wr=(43, 35),
     arm_r=(10.5, 9, 10, 8), hand=8.5,
     head=(2, 97, 19, 15.5), jaw=(0, -7, 17, 10), muzzle=(2, -6, 8, 6),
-    ears=((-13, 9, 7, 11, -3, 'ear'), (13, 9, 6.5, 11, 3, 'ear2')), brow=(-13, 6, 15, 6, 2.6),
+    ears=((-11, 0, 7.5, 13, -2, 'ear'), (12, 0, 6.5, 13, 2, 'ear2')), ear_mat='dark', brow=(-13, 6, 15, 6, 2.6),
     cheeks=((-18, -6, 6, 8, 20, -1, -.7), (19, -6, 5, 7, -20, -2, .7)),
     mane=((-14, 83, 9, 7, 25, 0, -.6), (15, 83, 8, 7, -25, -1, .6), (1, 79, 13, 7, 0, 1, 0)),
     eyes=(-13, 9, 6),
@@ -519,6 +569,7 @@ def shorts(f, B, top, hem):
 
 def finish(f, B, devices=True, tuft_tags=('arm', 'forearm', 'far_arm', 'cheek', 'jaw', 'belly', 'trap', 'mane', 'tail')):
     fingers(f)
+    ears_detail(f, B)
     f.tufts(tuft_tags, seed=3)
     face(f, B); collar(f, B, devices); scouter(f, B, devices)
     return f
