@@ -237,9 +237,6 @@ def build_top(people=True):
     b.cast(fr, 2, 3, 1., on=wall & ~win & ~fr)
     lightp = b.poly([(92, 60), (190, 112), (190, F), (110, F), (92, 108)]) & wall                                              # 窗的光落在墙上
     b.add(lightp, 1.)
-    # 墙上的东西：排号牌、历年合同编号的锦旗
-    pl = b.rect(126, 40, 168, 64); b.put(pl, WOOD, np.where(Y == 40, 1., 0.) - 1. * (X > 164) - 1. * spots(X, Y, 20, 3, 11, .5)); b.cast(pl, 2, 2, 1., on=wall)
-    paw(b, 131, 46, PAPER, 0); paw(b, 159, 46, PAPER, 0); digits(b, 140, 50, '0001', CYD)
     # ---- 洞里：往下的井壁（远），一圈一圈的箍
     neck = b.rect(HX0, F, HX1, H)
     b.put(b.rect(0, F, W, H), EARTH, 0)
