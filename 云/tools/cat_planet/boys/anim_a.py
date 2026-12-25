@@ -30,12 +30,13 @@ def frame(i):
         b = a.copy(); b[~m] = 0; return Image.fromarray(b)
     dy = 1 if i in (3, 4, 5) else 0
     t = math.sin(i / 8 * 2 * math.pi)
-    tl = np.array(part(tail)); tl2 = np.zeros_like(tl)
+    tl = np.pad(np.array(part(tail)), ((0, 0), (1, 1), (0, 0)))   # 先留出左右各一格再挪，不会绕到另一边
+    tl2 = tl.copy()
     for y in range(31, H):                       # 越靠尾巴尖摆得越多
         dx = max(-1, min(1, int(round(t * max(0, (38 - y)) / 3.5))))
-        tl2[y] = np.roll(tl[y], dx, 0) if dx <= 0 else np.roll(tl[y], dx, 0)
+        tl2[y] = np.roll(tl[y], dx, 0)
     canvas = Image.new('RGBA', (W + 2, H), (0, 0, 0, 0))
-    canvas.alpha_composite(Image.fromarray(np.pad(tl2, ((0, 0), (1, 1), (0, 0)))), (0, 0))
+    canvas.alpha_composite(Image.fromarray(tl2), (0, 0))
     rest = part(~tail & ~upper); canvas.alpha_composite(rest, (1, 0))
     canvas.alpha_composite(part(upper), (1, dy))
     return canvas
