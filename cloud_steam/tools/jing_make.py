@@ -375,6 +375,11 @@ def fourth():
             e = Image.open(eve).convert("RGBA"); assert e.size == im.size, n; on = wide[-1]
             wide.append({"layer": "近前_晚", "pic": save(e, f"前/晚/{n}"), "eve": True, "with": on["pic"], **{k: on[k] for k in ("at", "size", "over", "look", "ref", "speed", "sheet", "hang")}})
 fourth()
+q_ = read(SRC / "河床前景/位置.json")             # 冲下来的树干（sand-land）
+for n, to in (("冲下来的树干", "前/冲下来的树干"), ("晚_冲下来的树干", "前/晚/冲下来的树干")):
+    q = q_[n]; pic, _, size = put(SRC / "河床前景" / q["pic"], to, False); assert size == q["size"], n
+    wide.append(q | {"pic": pic} | ({"with": "res://art/jing/前/" + q["with"]} if "with" in q else {}))
+n_front += 1
 far_town = read(REDO / "新件/远镇.json")      # 站在鼓楼顶回头看得见来时的陶瓦镇：和河谷一个速度，紧跟在它后面画
 put(REDO / "新件/远镇.png", "远新/远镇", False); new["layers"].insert(next(i for i, l in enumerate(new["layers"]) if l["name"] == "河谷") + 1, far_town["layer"])
 for t in far_town["things"]: n = Path(t["pic"]).stem; assert put(REDO / f"新件/{n}.png", "远新/" + n, False)[2] == [t["w"] * t["cells"], t["h"]], n; new["things"].append(t)

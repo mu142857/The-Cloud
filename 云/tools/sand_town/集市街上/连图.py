@@ -1,5 +1,5 @@
 """街后头那几层（["cliff",1]，跟着地走的）按世界坐标连成一条，看新旧房子像不像一拨人画的。 python3 -B 连图.py 输出.png [晚] [原来]"""
-from 看新 import *
+from 看后排 import *
 def 连(新=True, 晚=False, x0=6220, x1=9640, y0=60, y1=360):
     J = json.loads((K.W.R / 'data/maps/sand_jing.json').read_text())['wide']; 新 and 换新(J); o = Image.new('RGBA', (x1 - x0, y1 - y0), (196, 112, 92, 255) if 晚 else (240, 200, 174, 255))
     for w in J:

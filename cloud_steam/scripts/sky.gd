@@ -7,6 +7,7 @@ extends RefCounted
 const DATA := "res://data/sky.json"
 const SHADER := preload("res://scripts/sky.gdshader")
 const FROM := Vector2(-2060, 181)
+const BIG_DROP := 70.0             # 傍晚沙里那团大光往下掉几格，落到地平线
 
 static var _book := {}
 
@@ -49,14 +50,14 @@ static func sun(at: Vector2, deep: bool, night: float) -> Vector2:
 static func light(at: Vector2, deep: bool, night: float) -> Vector2:
 	var s := sun(at, deep, night)
 	var k := soft(at.x, deep)
-	return s if k <= 0.0 else s.lerp(_big(at, walk(deep)), k)
+	return s if k <= 0.0 else s.lerp(_big(at, walk(deep), night), k)
 
 ## 沙里那团大光有几成
 static func soft(x: float, deep: bool) -> float:
 	return along(walk(deep)["大光"], x) if walk(deep).has("大光") else 0.0
 
-static func _big(at: Vector2, way: Dictionary) -> Vector2:
-	return Vector2(along(way["光三位"], at.x), 84.0 - roundf((at.y - FROM.y) * 0.06))
+static func _big(at: Vector2, way: Dictionary, low: float) -> Vector2:
+	return Vector2(along(way["光三位"], at.x), 84.0 + roundf(BIG_DROP * low) - roundf((at.y - FROM.y) * 0.06))
 
 ## 地上的长影子有几成：漫天沙的时候淡掉
 static func shadow(x: float, deep: bool) -> float:
@@ -117,9 +118,14 @@ func _glow(s: Sprite2D, put: Vector2, way: Dictionary, at: Vector2, deep: bool, 
 	var disc := sun(at, deep, low)
 	var top: Array = book()["沙顶"]
 	var deepness: float = disc.y - put.y - float(book()["图"]["沙墙"]["上"]) - top[clampi(int(disc.x - put.x), 0, top.size() - 1)]      # 太阳在沙顶下面多深
+	var big := _big(at, way, low) if soft(at.x, deep) > 0.0 else disc
 	for i in 3:
 		var g: Dictionary = book()["沙光"][i]
-		var k := soft(at.x, deep) if i == 2 else 0.0 if deepness <= -30.0 else along(book()["沙光按深"][g["图"]], deepness)
-		var mid := _big(at, way) if i == 2 and k > 0.0 else disc
+		var u := soft(at.x, deep)
+		var k := u if i == 2 else 0.0 if deepness <= -30.0 else along(book()["沙光按深"][g["图"]], deepness)
+		var mid := big if i == 2 and k > 0.0 else disc
+		if i == 0:                       # 最紧那团傍晚跟着大光走，地平线上看得出太阳在哪
+			k = maxf(k, u * night)
+			mid = disc.lerp(big, u * night)
 		m.set_shader_parameter("glow%d_k" % (i + 1), k)
 		if k > 0.0: m.set_shader_parameter("glow%d_at" % (i + 1), (mid - Vector2(g["宽"], g["高"]) * 0.5).round() - put)

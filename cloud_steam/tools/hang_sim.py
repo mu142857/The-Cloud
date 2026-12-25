@@ -385,7 +385,7 @@ class Dangle:
             s.on[i] = near
             if s.tie: to = s.lean((l + r1) / 2); s.a[i][0] -= to - s.was[i]; s.was[i] = to
             if s.a[i] == [0, 0] and s.tail[i] == [0, 0]: continue
-            soft = g["kind"] == "布"; held = math.copysign(g["most"], me["vx"]) if "lift" in g and near and abs(me["vx"]) > 15 and low > me["y"] - 40 else 0; s.a[i] = list(spring(*s.a[i], held, w / math.tau, r["soft_damp"] if soft else r["damp"], dt)); s.a[i][0] = clamp(s.a[i][0], -g["most"], g["most"])
+            soft = g["kind"] == "布"; s.a[i] = list(spring(*s.a[i], 0, w / math.tau, r["soft_damp"] if soft else r["damp"], dt)); s.a[i][0] = clamp(s.a[i][0], -g["most"], g["most"])
             s.tail[i] = list(spring(*s.tail[i], s.a[i][0], w / math.tau * 1.3, .5, dt)) if soft else list(s.a[i]); s.tail[i][0] = clamp(s.tail[i][0], -g["most"] * 1.3, g["most"] * 1.3)
             if (s.tie is None or s.tie.rest) and max(abs(s.a[i][0]), abs(s.tail[i][0])) < .2 and max(abs(s.a[i][1]), abs(s.tail[i][1])) < .2 * w: s.a[i], s.tail[i] = [0., 0.], [0., 0.]
             else: s.rest = False
@@ -396,12 +396,7 @@ class Dangle:
             u = math.floor(s.clock / .1 + 1e-5) * .1 - (TOWN_X + g["at"][0] + g["cell"][2] / 2) / 95 + 50 - g["late"]; soft = g["kind"] == "布"; blow = g.get("blow", g["most"]); wind = wave(u, g["period"]) * blow; low = wave(u - g["period"] * .16, g["period"]) * blow if soft else wind
             for k in range(g["cell"][3]):
                 q = clamp((k + g["at"][1] - g["hold"]) / g["long"], 0, 1); s.off[i][k] = rnd(lerp(s.a[i][0] + wind, s.tail[i][0] + low, q) * q ** 1.3) if soft else rnd((s.a[i][0] + wind) * (math.sin(math.pi * q) if "pin" in g else q))
-    def paint(s, back, main):
-        for i, g in enumerate(s.d["bits"]): s.up(main, g, s.off[i]) if "lift" in g and s.off[i][-1] else rows(back if "tie" in s.d else main, g["cell"], *g["at"], s.off[i])
-    def up(s, on, g, off):
-        """门帘撩起来：布长不变，往旁边去多少，下摆就抬多少"""
-        X, Y, w, h = g["cell"]; hold = int(g["hold"] - g["at"][1]); k = max(1 - (1.5 * off[-1] / g["long"])**2, .36)**.5
-        for r in range(hold + rnd((h - hold) * k)): f = r if r < hold else min(hold + int((r - hold) / k), h - 1); on.cell([X, Y + f, w, 1], g["at"][0] + off[f], g["at"][1] + r)
+    def paint(s, back, main): [rows(back if "tie" in s.d else main, g["cell"], *g["at"], s.off[i]) for i, g in enumerate(s.d["bits"])]
 
 
 class Rooted:

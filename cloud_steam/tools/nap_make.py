@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""快手在茶馆睡着那几格：python3 -B tools/nap_make.py。都从他躺着的那一格（第 12 格）改出来，不另画人。scripts/nap_pick.gd 用。
+"""（不用了：这几格 12-25 起由 云/tools/beings/liu.py 的 kuai_lie 重画，跑这个会把新图盖掉，所以要加 --旧图 才跑。）
+快手在茶馆睡着那几格：python3 -B tools/nap_make.py。都从他躺着的那一格（第 12 格）改出来，不另画人。scripts/nap_pick.gd 用。
 接在 sand_pickpocket 那张图 16 格后面：16～21 胸口从瘪到鼓；22 帽子动一下，23、24 翘着的脚放下来；25 翻到一半；26～28 背朝外睡，喘气；
 29～31 只有一条胳膊（举起来、压住、抱着），画在主角前面，才压得住触手。
 两张图（逆光的、素的）都改，../云/art/characters 和 art/patrol 两处都写。那边 tools/beings/tou.py 重出了图，再跑一遍这个就行：只留前 16 格，后头重接。"""
@@ -107,4 +108,7 @@ def main():
         p.write_text(json.dumps(book, ensure_ascii=False, indent=1 if p.read_text().startswith("{\n \"") else None))
         print(d, OLD + n)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+    import sys
+    if "--旧图" not in sys.argv: sys.exit("没跑：快手睡着那几格归 云/tools/beings/liu.py 画了，跑这个会把新图盖掉")
+    main()

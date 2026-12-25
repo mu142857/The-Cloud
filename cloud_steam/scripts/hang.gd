@@ -1163,8 +1163,7 @@ class Dangle extends Thing:
 				lean[i] = to
 			if a[i] == Vector2.ZERO and tail[i] == Vector2.ZERO: continue
 			var soft: bool = g.kind == "布"
-			var held := signf(me.vx) * float(g.most) if g.has("lift") and near and absf(me.vx) > 15.0 and low > me.y - 40.0 else 0.0      # 门帘：她在底下走着就一直给她撩着，走过去才落
-			a[i] = Thing.spring(a[i], held, w / TAU, float(r.soft_damp) if soft else float(r.damp), dt)
+			a[i] = Thing.spring(a[i], 0.0, w / TAU, float(r.soft_damp) if soft else float(r.damp), dt)
 			a[i].x = clampf(a[i].x, -float(g.most), float(g.most))
 			tail[i] = Thing.spring(tail[i], a[i].x, w / TAU * 1.3, 0.5, dt) if soft else a[i]
 			tail[i].x = clampf(tail[i].x, -float(g.most) * 1.3, float(g.most) * 1.3)
@@ -1215,19 +1214,7 @@ class Dangle extends Thing:
 	func paint_back() -> void: if d.has("tie"): _all()      # 葡萄在桥的扶手后头
 	func paint() -> void: if not d.has("tie"): _all()
 	func _all() -> void:
-		for i in a.size():
-			if d.bits[i].has("lift") and off[i][-1] != 0: _raise(i)
-			else: host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1], off[i])
-	## 门帘撩起来：布长不变，往旁边去多少，下摆就抬多少（跳着少画几行）
-	func _raise(i: int) -> void:
-		var g: Dictionary = d.bits[i]
-		var hold := int(g.hold) - int(g.at[1])
-		var long := float(g.long)
-		var k := sqrt(maxf(1.0 - pow(1.5 * off[i][-1] / long, 2.0), 0.36))      # 1.5：布是弯着的，抬得比直的多
-		var tall := hold + roundi((off[i].size() - hold) * k)
-		for r in tall:
-			var from := r if r < hold else mini(hold + int((r - hold) / k), off[i].size() - 1)
-			host.draw_texture_rect_region(host.tex, Rect2(float(g.at[0]) + off[i][from], float(g.at[1]) + r, g.cell[2], 1), Rect2(g.cell[0], float(g.cell[1]) + from, g.cell[2], 1))
+		for i in a.size(): host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1], off[i])
 	func paint_lit(on_: Node2D) -> void:
 		for i in a.size(): if d.bits[i].has("eve"): host.rows(d.bits[i].eve, d.bits[i].at[0], d.bits[i].at[1], off[i], Color.WHITE, on_)
 

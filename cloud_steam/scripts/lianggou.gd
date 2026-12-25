@@ -575,7 +575,8 @@ func _show_small(dt: float) -> void:
 	for i in _lamps: if i.on and int(i.q.cells) > 1: i.node.frame = cell(i.q.ms, int(i.q.cells), _t)      # 火苗晃，光跟着晃
 	var b: int = under.sluice.beat()
 	_put(_wheel, view.intersects(_wheel.zone))
-	_wheel.node.frame = b % 8 if b >= 0 and b < 10 else 2 if under.sluice.is_open() or b >= 10 else 0
+	var w := b - 3                         # 轮子晚三拍转，等她的手够到。闸板、水不晚
+	_wheel.node.frame = w % 8 if w >= 0 and w < 10 else 2 if under.sluice.is_open() or w >= 10 else 0
 	var l: Array = spec.lamp.beats[int(_t * 1000.0 / float(spec.lamp.ms)) % spec.lamp.beats.size()]
 	_put(_fire, view.intersects(_fire.zone))
 	_fire.node.frame = int(l[0])
@@ -822,6 +823,12 @@ func run(what: String) -> bool:
 # ---------------------------------------------------------------- 每帧
 func _view() -> Rect2:
 	return Rect2(_cam, main.VIEW)
+
+## 摇绞盘：她在跟前按下去的才演（闸也会自己开）。每个物理帧叫一次，不叫她自己收回来
+func _physics_process(_dt: float) -> void:
+	if not under.sluice.opening(): return
+	var act: Dictionary = area.actions[area.actions.find_custom(func(a: Dictionary) -> bool: return a.flag == "lg_sluice")]
+	if main.player.position.distance_to(act.pos) < 60.0: main.player.look.work("lg_sluice", under.sluice._t, act.pos)
 
 func _process(dt: float) -> void:
 	_t += dt

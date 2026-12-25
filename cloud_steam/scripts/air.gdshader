@@ -14,6 +14,7 @@ uniform float turn;           // 变到第几成
 uniform vec3 lit;             // 太阳底下乘什么颜色
 uniform vec3 leaf;            // 树荫、棚子底下乘什么颜色
 uniform vec3 below;           // 地底下
+uniform float rim = 0.0;         // 早上：横着的房沿、棚沿、石板顶上最上面一格往亮边走几成。别的时段是 0
 uniform vec3 dull = vec3(1.0);   // 早上背光的地方：图里暗的那些格再乘它，偏李子色。亮的不乘。别的时段是 1
 uniform vec3 room;            // 屋里
 uniform float cloud_deep;
@@ -44,10 +45,12 @@ uniform int open_count = 0;
 uniform vec2 crust = vec2(-99999.0);      // 这一列往西、这一行往上是地面，亮的地方乘 lit。再往东是凉沟，它自己有一套
 varying vec2 at;
 varying flat float shown;          // 露几成
+varying flat float plain;          // 1 = 没另外乘过颜色。集市后排乘过，不给窄亮
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 	shown = COLOR.a;
+	plain = step(0.995, min(COLOR.r, min(COLOR.g, COLOR.b)));
 }
 
 float under(vec2 p) {
@@ -124,6 +127,18 @@ void fragment() {
 		m = mix(m, lamp, g);
 		m *= mix(mix(dull, vec3(1.0), smoothstep(0.16, 0.52, dot(c, vec3(0.3333)))), vec3(1.0), max(g, deep));      // tools/town_map.py 的 world() 照它
 		vec3 o = c * m;
+		if (rim > 0.0 && plain > 0.5 && deep < 0.01 && texture(TEXTURE, UV - vec2(0.0, TEXTURE_PIXEL_SIZE.y)).a < 0.5) {      // tools/town_map.py 的 world() 照它
+			float flat_ = 1.0;
+			float more = 0.0;
+			for (int i = -3; i <= 3; i++) {      // 左右七格都平，还得本来就画得比底下两格那行亮，才算朝天的沿。墙上盖着的图边、裂缝不算
+				vec4 a = texture(TEXTURE, UV + vec2(float(i) * TEXTURE_PIXEL_SIZE.x, 0.0));
+				vec4 b = texture(TEXTURE, UV + vec2(float(i), 2.0) * TEXTURE_PIXEL_SIZE);
+				flat_ *= step(0.5, a.a) * step(0.5, b.a) * step(texture(TEXTURE, UV + vec2(float(i), -2.0) * TEXTURE_PIXEL_SIZE).a, 0.5);
+				more += dot(a.rgb - b.rgb, vec3(0.3333)) / 7.0;
+			}
+			flat_ *= step(0.05, more);
+			o = mix(o, vec3(1.0, 0.86, 0.66), rim * flat_ * (1.0 - g));
+		}
 		o += beam_add * beam * (1.0 - cloud) * (1.0 - 0.25 * step(0.6, fract(beam * 0.37 + beat * 0.0168)));
 		if (own && self_lit) {
 			bool fire = c.r - c.b > 0.549;

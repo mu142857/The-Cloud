@@ -71,7 +71,7 @@ def lit(t):
     m = lambda a, b: [m(p, q) for p, q in zip(a, b)] if isinstance(a, list) else a + (b - a) * LIGHT["几成"] if not isinstance(a, str) else a
     return {k: LIGHT.get(k, m(t["noon"][k], t["evening"][k])) for k in t["noon"]}
 EVE = lit(AIR["时段"]); WORLD = EVE["亮"]      # 傍晚地上的东西乘什么；远处照 data/sun.json 的 远、景
-SUN = lit(json.loads((ROOT / "data/sun.json").read_text())["时段"]); BEAM = SUN["柱光"]; LOW = LIGHT.get("日低", LIGHT["几成"]); WASH = LIGHT.get("天", [1, 1, 1])                                 # 傍晚太阳光柱、水面波光乘什么；灯照的不乘
+SUN = lit(json.loads((ROOT / "data/sun.json").read_text())["时段"]); BEAM = SUN["柱光"]; LOW = LIGHT.get("日低", LIGHT["几成"]); _u = min(1, max(0, (SHOT[0] - 4420) / 320)) if SHOT and NAME == "陶瓦镇" else 0; LOW += (LIGHT.get("日低集", LIGHT["几成"]) - LOW) * _u * _u * (3 - 2 * _u); WASH = LIGHT.get("天", [1, 1, 1])                                 # 傍晚太阳光柱、水面波光乘什么；灯照的不乘
 TINT = bool(SHOT) and PART != "noon"
 def dim(t, c):
     return Image.merge("RGBA", [v.point(lambda e, k=k: min(255, round(e * k))) for v, k in zip(t.split()[:3], c)] + [t.getchannel("A")])
@@ -96,7 +96,11 @@ def world(t, x, y):
             n = np.clip((np.hypot((X - cx)[None] / rx, (Y - cy)[:, None] / ry) - .55) / .45, 0, 1); n = 1 - n * n * (3 - 2 * n); i = n > 0; o[i] = (m + (np.array(EVE["井里"]) - m) * n[..., None])[i]; f[i] = .18
         g = np.clip((a[..., :3].mean(-1) / 255 - f) / .22, 0, 1)[..., None]; m = m + (o - m) * g * g * (3 - 2 * g) * np.broadcast_to(k, m.shape)
     if EVE["背光"] != [1, 1, 1]: g = np.clip((a[..., :3].mean(-1, keepdims=True) / 255 - .16) / .36, 0, 1); g = g * g * (3 - 2 * g); m = m * (1 + (np.array(EVE["背光"]) - 1) * (1 - g) * (1 - k))      # 早上背光的地方偏李子色
-    a[..., :3] = np.round(a[..., :3] * m); return Image.fromarray(a)
+    raw = a[..., :3].astype(float); a[..., :3] = np.round(a[..., :3] * m)
+    if EVE["窄亮"]:                                                             # 横着的沿最上面一格，早上朝太阳那道窄亮，和 air.gdshader 的 rim 一样
+        A = np.pad(a[..., 3] > 127, ((2, 2), (3, 3))); w = A.shape[1]; l = np.pad(raw.mean(-1) / 255, ((0, 2), (3, 3))); more = sum(l[:-2, 3 + i:w - 3 + i] - l[2:, 3 + i:w - 3 + i] for i in range(-3, 4)) / 7; f = np.all([A[2:-2, 3 + i:w - 3 + i] & A[4:, 3 + i:w - 3 + i] & ~A[:-4, 3 + i:w - 3 + i] for i in range(-3, 4)], 0) & ~A[1:-3, 3:-3] & (more >= .05) & (k[..., 0] < .01)
+        a[f, :3] = np.round(a[f, :3] * (1 - EVE["窄亮"]) + np.array([255, 219, 168]) * EVE["窄亮"])
+    return Image.fromarray(a)
 def beam(t, w):
     """傍晚的光柱：太阳的变橙，灯照的那几圈不变（art/sun 那张 A = 160 的是灯）"""
     import numpy as np
@@ -187,8 +191,10 @@ def sky(im, name):
         low = dy - py - q["上"] - S["沙顶"][int(min(max(dx - px, 0), len(S["沙顶"]) - 1))]; lit_ = 1 + (np.array(S["光_傍晚乘"]) - 1) * K
         for i, e in enumerate(S["沙光"]):
             big = i == 2; k = (at(W_["大光"]) if "大光" in W_ else 0) if big else 0 if low <= -30 else float(np.interp(low, *zip(*S["沙光按深"][e["图"]])))
-            cx, cy = (at(W_["光三位"]), 84 - r0((y - 181) * .06)) if big and k else (dx, dy); on(load(q["另"][f"glow{i + 1}"]), r0(cx - e["宽"] / 2) - px, r0(cy - e["高"] / 2) - py, k * lit_, 1) if k > 0 else None
-    a[..., :3] = (a[..., :3] * np.array(WASH if SHOT else [1, 1, 1])).round(); t = Image.fromarray(a.astype(np.uint8))
+            cx, cy = (at(W_["光三位"]), 84 + r0(70 * LOW) - r0((y - 181) * .06)) if big and k else (dx, dy)
+            if i == 0 and "大光" in W_: u = at(W_["大光"]) * K; k = max(k, u); cx += (at(W_["光三位"]) - cx) * u; cy += (84 + r0(70 * LOW) - r0((y - 181) * .06) - cy) * u      # 和 sky.gd 的 _glow 一样
+            if k > 0: on(load(q["另"][f"glow{i + 1}"]), r0(cx - e["宽"] / 2) - px, r0(cy - e["高"] / 2) - py, k * lit_, 1)
+    a[..., :3] = np.where(load(q["图"])[:, ::-1 if q.get("翻") else 1, 2:3] >= 237, a[..., :3], a[..., :3] * np.array(WASH if SHOT else [1, 1, 1])).round(); t = Image.fromarray(a.astype(np.uint8))
     if SHOT: put(im, t, CAM[0] - X0 + px + lean(name), CAM[1] - Y0 + py); return
     if name == "天": im.paste(tuple(a[-1, 0]), (0, 0, W, H)); im.paste(tuple(a[0, 0]), (0, 0, W, max(0, int(CAM[1] - Y0 + py))))
     for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + py)

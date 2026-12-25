@@ -769,6 +769,7 @@ func _physics_process(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	_still = _still + dt if p.state == "ground" and absf(p.velocity.x) < 4.0 else 0.0
 	p.brim = holding()
+	_front.z_index = 3 if str(p.look.get("_ride")) == "sit" else 1      # 坐在吊篮里：碗搁在筐沿上，压过筐外那层手和触手（look_hero.gd 的 _ahead 高 2 层）
 	if holding(): _carry(dt)
 	else:
 		_down = false

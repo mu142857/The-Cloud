@@ -25,7 +25,10 @@ for blk, h in fresh.houses():
     m = (door != old).any(-1); solid = old[..., 3] > 0
     if m.sum() > solid.sum() / 2: continue
     if new.shape != old.shape or ((new[..., 3] > 0) != solid).sum() > solid.sum() * .05: bad.append(f"{blk}/{h} 的轮廓和 门/原墙 里那张不一样，门洞没敢贴"); continue
-    gone = solid & (new[..., 3] == 0); new[gone] = old[gone]; new[~solid] = 0; new[m] = door[m]
+    raw = read(moved.ART / "沙漠房子/成品" / fresh.FOLDER.get((blk, h), h) / "前墙.png")
+    gone = solid & (new[..., 3] == 0)
+    if raw.shape == new.shape: gone &= raw[..., 3] == 0      # 原画上有、拆走了的（吊篮）归 hang.gd 画，后头本来就是空的，别填回去
+    new[gone] = old[gone]; new[~solid] = 0; new[m] = door[m]
     Image.fromarray(new).save(ROOT / "art/newlook/areas" / blk / "houses" / h / "前墙.png"); done.append(f"{blk}/{h}（门洞 {m.sum()} 格）")
 print("门洞贴到重画过的前墙上：" + ("、".join(done) or "没有"))
 if bad: print("\n".join(bad)); sys.exit(1)

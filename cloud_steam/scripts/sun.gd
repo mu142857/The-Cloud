@@ -464,8 +464,8 @@ func _cam() -> Vector2:
 ## 四段各是什么样：早上、下午的数在 data/day.json。日低、天 是 sun.json 里没有的两样，晌午 0 和不乘，傍晚 1 和不乘
 func _parts() -> void:
 	var t: Dictionary = spec["时段"]
-	t.noon.merge({"日低": 0.0, "天": [1, 1, 1]})
-	t.evening.merge({"日低": 1.0, "天": [1, 1, 1]})
+	t.noon.merge({"日低": 0.0, "日低集": 0.0, "天": [1, 1, 1]})
+	t.evening.merge({"日低": 1.0, "日低集": 1.0, "天": [1, 1, 1]})
 	for p in ["morning", "afternoon"]: t[p] = DAY.light(t, p)
 
 ## 换到 p 那一段，慢慢变过去。hard = true 马上变
@@ -539,7 +539,7 @@ func _process(dt: float) -> void:
 		else: _near()
 	var cam := _cam()
 	var q := _sky_at(cam)
-	var s: Vector2 = SKY.light(q[0], q[1], float(now["日低"]))          # 漫天沙的时候照沙里那团大光
+	var s: Vector2 = SKY.light(q[0], q[1], low_at(q))          # 漫天沙的时候照沙里那团大光
 	_haze = SKY.shadow(q[0].x, q[1])
 	at = cam + s
 	for m in _lit(): m.set_shader_parameter("sun", at)
@@ -563,10 +563,14 @@ func _sky_at(cam: Vector2) -> Array:
 	if book.has("天到"): cam = cam.clamp(Vector2(book["天到"][0], book["天到"][2]), Vector2(book["天到"][1], book["天到"][3]))
 	return [cam, deep]
 
+## 太阳在这儿往下掉几成。集市的房顶高，早上照别处那样掉就整个落到房子后头了，单有一个数（日低集）；在赶集路漫天沙那一段里换过去，看不见
+func low_at(q: Array) -> float:
+	return float(now["日低"]) if q[1] else lerpf(float(now["日低"]), float(now["日低集"]), smoothstep(4420.0, 4740.0, q[0].x))
+
 ## 画着的太阳在屏幕上哪儿
 func sun_on_screen(cam: Vector2) -> Vector2:
 	var q := _sky_at(cam)
-	return SKY.sun(q[0], q[1], float(now["日低"]))
+	return SKY.sun(q[0], q[1], low_at(q))
 
 func _shadows(cam: Vector2) -> void:
 	for p in _piles.values(): RenderingServer.canvas_item_clear(p.get_canvas_item())

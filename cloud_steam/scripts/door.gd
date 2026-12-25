@@ -137,6 +137,14 @@ func hole(h: Dictionary) -> Rect2:
 	if h.open >= 1.0: return a.merge(h.way.box)
 	return a.merge(a.grow(roundf(maxf(0.0, (front(h) - BAND * 0.6) * reach(h)))).intersection(h.way.box))
 
+## 门口挂的是帘子：她从跟前走过去、跑过去也掀起来，站住不掀。木门不动
+func _brush(h: Dictionary, w: Dictionary) -> bool:
+	if w.d.kind != "帘" or h.inside or not act.is_empty(): return false
+	var p: CharacterBody2D = town.area.main.player
+	if p.carried or p.state != "ground" or absf(p.velocity.x) <= 15.0 or absf(p.feet().y - w.hole.end.y) >= 14.0: return false
+	var past: float = (p.position.x - w.x) * signf(p.velocity.x)
+	return past > -14.0 and past < 28.0      # 走过去一截才放：在她正后头落的话，全让她挡住了
+
 func still(h: Dictionary) -> bool:
 	return h.dim == 0.0 and h.hush == 0.0 and h.open == 0.0 and h.way.doors.all(func(w: Dictionary) -> bool: return w.t > 1.0 and not w.push and not w.get("guest", false))
 
@@ -176,7 +184,7 @@ func _around(h: Dictionary) -> Rect2:
 func _swing(h: Dictionary, w: Dictionary, dt: float) -> void:
 	if not w.d.has("kind"): return
 	var mine: bool = not act.is_empty() and town.real(act.id) == town.real(str(h.spec.id)) and w.i == act.way.i
-	var push: bool = mine or w.get("guest", false) or h.open > NONE and h.way.from == w.hole
+	var push: bool = mine or w.get("guest", false) or _brush(h, w) or h.open > NONE and h.way.from == w.hole
 	var table: Array = (PUSH if push else BACK)[w.d.kind]
 	if push != w.push:
 		w.push = push

@@ -6,7 +6,9 @@ extends Node2D
 ##   板桥东头的活板给它尾巴上的缆绳吊着，立在那儿，桥上、沟里两条路都堵住。缆绳绕过杆顶的轮子，它飞远了绷直，飞近了耷拉下来，板子跟着歪一点，横木抵着，倒不下来。
 ##   桥上放着一只布包，绳子一头搭在桥桩上，一头从板缝垂到桥底下。
 ##   在桥桩上按住 E 把绳子绕紧；躲到桥底下按住 E 拽，灯正照着布包的时候布包一动，它就下来钩。
-##   绳子没绕紧：连布包带绳子一起提上去，看一眼不是她，扔回来。绳头在半空里晃着，看得见是哪儿没拴住。
+##   她还没动过布包的时候，飞碟头两回经过，带起的风把布包掀得一歪，它马上放下钩子往下探，布包不动了，又收回去。她在桥上就不演。
+##   绳子没绕紧：布包一提，桩子上那几圈先勒紧，再一圈一圈滑脱，连布包带绳子一起提上去，看一眼不是她，扔回来。
+##   扔回来以后绳子就摊在桥板上，桩子光着，等她重新绕。
 ##   绕紧了：绳子绷直，它使劲提三下，灯一闪一闪，栽进沟里。缆绳松了，横木震开，板子落下来，磕一下、弹一下、平了。记 gj_drone_down：它再也不来，板子就是路，残骸留着。
 ## 上过一回当（提上去看过、扔回来过），布包再动它就不扑了：停下来眯着眼盯着。盯着的时候一动，它认定是假的，走了，这一趟不再理。
 ##   牛一甩头，它扭头去看牛，这一会儿扯一下，它回头看见布包挪了窝，马上来钩。一共扭两回头。连着两趟都动早了，第三趟它急了，和头一回一样见动就扑。设计 → ../云/docs/砂岩星球/做法_第二回不一样.md
@@ -22,6 +24,13 @@ const HEFT := 0.35                     # 刚提起来先往下一沉，几秒
 const HAUL := 1.9                      # 绷直以后撑几秒
 const DROP := 0.55                     # 栽下来几秒
 const PEEK := 1.0                      # 没拴住：提上去看几秒
+const COILS := [0.5, 0.72, 0.94]       # 没拴住：提起来第几秒松一圈、再松一圈、整根滑脱
+const UP := 1.35                       # 没拴住：几秒提到顶
+const NIP := 16.0                      # 勒紧的时候布包离桥几像素
+const WHIFFS := 2                      # 头几回经过演「掀一下、探一下」
+const GUST := 58.0                     # 灯心离布包这么近，风到了
+const FLAP := 0.32                     # 隔多久再掀一下
+const SNIFF := [0.12, 0.62, 1.3, 1.95] # 掀起来以后第几秒：钩子开始放、放到头、开始收、收完
 const BONK := [[0.08, 0.2], [0.34, 0.42]]      # 脑门碰上去以后哪几段工夫板子换成另一格：歪过来、弹回去
 const TURN := 0.15                     # 缆绳扯到飞碟尾巴，晚几秒
 const GLANCE := 1.3                    # 它回头看几秒
@@ -59,7 +68,14 @@ var _yank_t: float = -1.0              # 正拽着，离上一下几秒
 var _bag: Vector2 = Vector2.ZERO       # 布包底下正中
 var _bag_v: float = 0.0
 var _shook: float = 9.0                # 布包被扯了一下，过去几秒
-var _slip: bool = false                # 绳子从桩上滑下来了，吊着
+var _slip: bool = false                # 绳子从桩上滑下来了，布包还没落回桥上（jar_show.gd 也问）
+var _loose: bool = false               # 桩子光着：绳子吊着，或者摊在桥板上，重新绕了才算回去
+var _slid: float = 9.0                 # 滑脱过去几秒，绳头甩下来那一下
+var _coil: float = -1.0                # 桩子上的绳子正吃着劲，几秒了，没有是 -1
+var _whiff: float = -1.0               # 风掀了布包，过去几秒，没在演是 -1
+var _whiffs: int = 0                   # 演过几回了
+var _whiff_way: int = 0                # 往哪边掀的：-1 西 1 东；0 = 她在底下扯的
+var _pulled: bool = false              # 她扯过布包了
 var _was: float = 0.0                  # 上一帧 fly 到第几秒
 var _hung: bool = false                # 布包在钩子上
 var _from: Vector2 = Vector2.ZERO      # 栽下来的时候从哪开始
@@ -93,6 +109,7 @@ func build(l: Node) -> bool:
 		_pics[n] = load(KIT + n + ".png")
 	spec = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	kit = JSON.parse_string(FileAccess.get_file_as_string(KIT + "件.json"))
+	if ResourceLoader.exists(KIT + "桥桩_空.png"): _pics["桥桩_空"] = load(KIT + "桥桩_空.png")
 	if ResourceLoader.exists(KIT + "牛.png") and FileAccess.file_exists(KIT + "牛.json"):
 		_pics["牛"] = load(KIT + "牛.png")
 		kit["牛"] = JSON.parse_string(FileAccess.get_file_as_string(KIT + "牛.json"))
@@ -180,6 +197,7 @@ func _physics_process(dt: float) -> void:
 	_crash += dt
 	_thud += dt
 	_puff += dt
+	_slid += dt
 	_stoop()
 	_bump_board(dt)
 	if _wall != null and gone and _crash >= float(FALLS[2][0]):      # 板子磕到桥上，才走得过去
@@ -210,6 +228,7 @@ func _physics_process(dt: float) -> void:
 			_bag = area.v(spec.bag)
 			_bag_v = 0.0
 			_slip = false
+			_whiff_way = 0
 			_shook = 0.0
 			_sfx("pat")
 	if is_instance_valid(_drone): _tease(dt)
@@ -271,7 +290,9 @@ func _hum() -> float:
 func _carry_bag() -> void:
 	if not is_instance_valid(_drone):
 		_hung = false
+		_coil = -1.0
 		_slip = true
+		_loose = not tied
 		_bag_v = 0.01
 		return
 	_bag = (_drone.eye.round() + Vector2(roundf(_drone._swing), roundf(_drone._reach)) - home - _ear(3)).round()
@@ -309,6 +330,7 @@ func _tie(dt: float) -> void:
 	if _tie_t == 0.0 and main.player.look.has_method("reach"): main.player.look.reach(home + area.v(spec.post) + Vector2(0, -20))
 	var was: float = _tie_t
 	_tie_t += dt
+	if _tie_t >= 0.3: _loose = false                                 # 触手够着了，绳子回到桩上
 	if fmod(was, 0.4) > fmod(_tie_t, 0.4) or was == 0.0: law.sfx("rope_throw")
 	if _tie_t < float(spec.tie_sec): return
 	tied = true
@@ -328,6 +350,8 @@ func _pull(dt: float) -> void:
 	if main.player.look.has_method("hauling"): main.player.look.hauling(home + _end(), 0.4 + 0.6 * sin(PI * k), clampf(main.player.feet().y - home.y - float(spec.bag[1]), 36.0, 40.0))
 	if on < 0.0 or was >= HAND and int((was - HAND) / float(spec.yank)) == int(on / float(spec.yank)): return
 	_shook = 0.0
+	_whiff_way = 0
+	_pulled = true
 	law.sfx("chair_drag")
 	if _look >= 0.0: _moved()
 	elif is_instance_valid(_drone) and not _snub and _drone.state == _drone.FLY and absf(_drone.at.x - home.x - _bag.x) < float(spec.near) and _bag_v == 0.0: _bite()
@@ -427,19 +451,27 @@ func fly(t: float, dt: float) -> void:
 ## 没拴住：提上去，凑近看一眼，扔了
 func _peek(s: float, over: float, down: float) -> void:
 	var d: Node2D = _drone
-	var k: float = smoothstep(0.0, 0.7, s)
 	d._off = over
-	d._up = lerpf(down, -14.0, k)
 	d._reach = d.HOOK
-	if s > 0.12 and not _slip:
-		_slip = true
-		_sfx("rope_throw")
-	if _hung and s >= 0.7 + PEEK:
+	var was: float = _was - BITE
+	if not _loose:                                                    # 先提得绳子绷直，顿住，桩子上一圈一圈松
+		_coil = s
+		d._up = down - NIP * smoothstep(0.0, 0.25, s) + 1.5 * sin(s * 50.0) * smoothstep(0.2, 0.3, s) * (1.0 - smoothstep(0.42, 0.5, s))
+		if was < 0.25 and s >= 0.25: _sfx("lift_creak")
+		for i: int in 2: if was < float(COILS[i]) and s >= float(COILS[i]): _sfx("lift_rope")
+		if s >= float(COILS[2]):
+			_slip = true
+			_loose = true
+			_slid = 0.0
+			_coil = -1.0
+			_sfx("rope_throw")
+	d._up = lerpf(d._up if _coil >= 0.0 else down - NIP * smoothstep(0.0, 0.25, s), -14.0, smoothstep(float(COILS[0]), UP, s))
+	if _hung and s >= UP + PEEK:
 		_hung = false
 		_fooled = true
 		_huffs = 0
 		_bag_v = 0.01
-	if s >= 0.7 + PEEK + 0.35: d.bait_over()
+	if s >= UP + PEEK + 0.35: d.bait_over()
 
 ## 拴死了：刚提起来先往下一沉，绳子绷直，使劲三下，一下比一下歪，桥跟着颤、板缝往下漏土，最后栽下来
 func _strain(s: float, _dt: float, line: float, over: float, down: float) -> void:
@@ -491,7 +523,7 @@ func _down() -> void:
 ## 飞到牛头上放下钩子，咬住往前走，走不动，松开。只动机身和钩子，灯在地上照旧走，规矩的数不变
 func _tease(dt: float) -> void:
 	var d: Node2D = _drone
-	if not _pics.has("牛"): return
+	if _sniff_bag(dt) or not _pics.has("牛"): return
 	if d.state != d.FLY:
 		if _ox > 0.0: _let_ox()
 		d.tug = d.tug.move_toward(Vector2.ZERO, 160.0 * dt)
@@ -507,6 +539,44 @@ func _tease(dt: float) -> void:
 		_ox = minf(_ox + 7.0 * dt, 1.0)
 		d._lean = clampf(d._lean + d.way * 0.35, -6.0, 6.0)
 	elif _ox > 0.0: _let_ox()
+
+## 头两回经过布包：风先把布包掀得一歪，它放下钩子往布包上探，停一会儿，布包不动了，收回去接着走。
+## 和钩牛一样只动机身和钩子，灯在地上照旧走
+func _sniff_bag(dt: float) -> bool:
+	var d: Node2D = _drone
+	if d.state != d.FLY:
+		_whiff = -1.0
+		return false
+	var s: float = (d.at.x - home.x - _bag.x) * d.way
+	if _whiff < 0.0:
+		if _whiffs >= WHIFFS or _pulled or tied or _loose or _tie_t >= 0.0 or _bag_v > 0.0 or s < -GUST or s > -GUST + 12.0 or not _watching(): return false
+		_whiff = 0.0
+		_gust()
+		d.look_back(home + _bag - Vector2(0, 14.0), float(SNIFF[2]))
+	var was: float = _whiff
+	_whiff += dt
+	if was < FLAP and _whiff >= FLAP: _gust()
+	if was < 1.0 and _whiff >= 1.0: _whiffs += 1                       # 演到一半她上桥了，不算
+	if _whiff < float(SNIFF[2]) and (_on_deck(float(spec.deck[0]) - 30.0) or tied or _tie_t >= 0.0): _whiff = float(SNIFF[3])      # 她上桥了：收起来，别让人以为钩的是她
+	var k: float = smoothstep(float(SNIFF[0]), float(SNIFF[1]), _whiff) * (1.0 - smoothstep(float(SNIFF[2]), float(SNIFF[3]), _whiff))
+	var low: float = home.y + _bag.y + _ear().y - 20.0 - d.HOOK - d.at.y      # 钩尖停在布包顶上一点点，不碰着
+	d.tug = Vector2(move_toward(d.tug.x, -d.way * clampf(s, -30.0, 36.0) * k, 130.0 * dt), move_toward(d.tug.y, low * k, 160.0 * dt))
+	d._reach = move_toward(d._reach, d.HOOK * k, 140.0 * dt)
+	if was < float(SNIFF[1]) and _whiff >= float(SNIFF[1]): _sfx("lift_creak")
+	if _whiff >= float(SNIFF[3]) + 0.4:
+		_whiff = -1.0
+	return true
+
+## 灯带过来的风：布包往它飞的那边歪一下，桥底下的绳头跟着抖
+func _gust() -> void:
+	_shook = 0.0
+	_whiff_way = int(_drone.way)
+	_sfx("pigeon_flap")
+
+## 布包在画面里，她人也在跟前、没在桥上
+func _watching() -> bool:
+	var c: Vector2 = area.origin + Vector2(240, 135) - home - _bag
+	return absf(c.x) < 195.0 and c.y > -115.0 and c.y < 95.0 and not main.busy and not _on_deck(float(spec.deck[0]) - 30.0)
 
 func _let_ox() -> void:
 	_ox = 0.0
@@ -541,15 +611,26 @@ func _draw_back() -> void:
 	_draw_board()
 	if _pics.has("牛"): _draw_ox()
 	var post: Vector2 = area.v(spec.post) + Vector2(0, _bump())
-	var wound: int = 2 if tied or gone else 1 if _tie_t >= 0.0 else 0
-	_cel(_back, "桥桩", wound, post)
+	var wound: int = 2 if tied or gone or _coil >= 0.05 and _coil < float(COILS[0]) else 1 if _tie_t >= 0.3 or _coil >= 0.0 and _coil < float(COILS[1]) and _coil >= 0.05 else 0
+	if _loose and _pics.has("桥桩_空"): _back.draw_texture(_pics["桥桩_空"], (post - area.v(kit["桥桩"]["脚"])).round())
+	else: _cel(_back, "桥桩", wound, post)
 	var from: Vector2 = post + area.v(kit["桥桩"]["绳从哪出"][wound]) - area.v(kit["桥桩"]["脚"])
 	var knot: Vector2 = _bag_at() + area.v(kit["布包"]["绳子系"][_bag_col()]) - area.v(kit["布包"]["脚"])
-	if _slip: _rope(knot, knot + Vector2(6.0 * sin(_clock * 5.0), 46.0), 0.0)                      # 绳头在半空里晃
-	else: _rope(from, knot, 0.0 if tied and _hung else maxf(float(spec.bag[1]) - (from.y + knot.y) / 2.0, 0.0))
+	if _loose:                                                        # 绳头在半空里晃；落到桥板上就往桩子那边摊开
+		var over: float = clampf(knot.y + 46.0 - float(spec.bag[1]) + 1.0, 0.0, 46.0) / 46.0
+		var tip: Vector2 = knot + Vector2(6.0 * sin(_clock * 5.0) * maxf(1.0 - 1.3 * over, 0.0) + 24.0 * over, 46.0 * (1.0 - over))
+		_rope(knot, from.lerp(tip, smoothstep(0.0, 0.3, _slid)), 4.0 * over)
+	else: _rope(from, knot, _give() if _hung else maxf(float(spec.bag[1]) - (from.y + knot.y) / 2.0, 0.0))
 	var hole: Vector2 = Vector2(float(spec.hole), float(spec.bag[1]))
 	if knot.y > float(spec.bag[1]) - 16.0: _rope(Vector2(knot.x - 14.0, hole.y - 1.0), hole, 0.0)
 	_rope(hole, _end(), 0.0)
+
+## 刚松掉一圈，绳子一下长出来一截，又给提直
+func _give() -> float:
+	if _coil < 0.0: return 0.0
+	var g: float = 0.0
+	for i: int in 2: if _coil >= float(COILS[i]): g = 7.0 * exp(-(_coil - float(COILS[i])) / 0.06)
+	return g
 
 ## 活板、横木、杆和缆绳
 func _draw_board() -> void:
@@ -588,7 +669,7 @@ func _breeze(late: float) -> float:
 
 ## 垂到桥底下的绳头：拽一下往下走几像素
 func _end() -> Vector2:
-	return Vector2(float(spec.hole) - 2.0, float(spec.end) + roundf(7.0 * _jerk()))
+	return Vector2(float(spec.hole) - 2.0, float(spec.end) + roundf(7.0 * _jerk() * (1.0 if _whiff_way == 0 else -0.6 * _whiff_way)))
 
 func _jerk() -> float:
 	return sin(PI * minf(_shook / 0.3, 1.0))
@@ -597,7 +678,7 @@ func _bag_col() -> int:
 	return 3 if _hung else [1, 2, 0][mini(int(_shook / 0.1), 2)]
 
 func _bag_at() -> Vector2:
-	return _bag if _hung or _bag_v > 0.0 else _bag + Vector2(-roundf(4.0 * _jerk()), _bump())
+	return _bag if _hung or _bag_v > 0.0 else _bag + Vector2(roundf((-4.0 if _whiff_way == 0 else 4.0 * _whiff_way) * _jerk()), _bump())
 
 func _draw_front() -> void:
 	_cel(_front, "布包", _bag_col(), _bag_at())

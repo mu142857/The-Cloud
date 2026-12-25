@@ -2,7 +2,7 @@ extends Node2D
 ## 坐在窑坡大烟囱上的那只飞碟。大秤倒了以后它没地方待，嫌冷，一屁股坐在烟囱口上，像锅盖。烟出不去，全从旁边矮烟囱的门洞喷出来，坡顶过不去；
 ## 烟也顺着通风井灌进老土洞，底下一样走不通。
 ## 一圈 11 秒：喷烟，它给顶得一跳一跳 → 给吵醒了，飘起来照坡顶 → 坐回去睡，最后一秒锅盖先响。
-## 清法：把手边那只罐子推进门洞，下一口烟会把它顶出来，滚回原处。再推进去，自己挨着它变成罐子，两只顶得住。烟憋不住了，「嘭」，飞碟像瓶塞一样冲上天。
+## 清法：把手边那只罐子推进门洞，下一口烟把它抖着一点一点推出来，她去顶也顶不住，两秒后飞出去，滚回原处。趁它往外退，或者再推进去，自己挨着它变成罐子，两只顶得住。烟憋不住了，「嘭」，飞碟像瓶塞一样冲上天。
 ## 数 → data/lid.json，里头的 on 是总开关，关着的时候什么都不建。law.gd 建，挂在区域底下。坐标全是镇坐标（自己站在 home，画的时候直接用镇坐标）。
 ##
 ## 飞碟就是一只平常的 drone.gd（law.gd 的 _saucers() 问 saucer() 要）：照见、抓走、扣东西都是它自己的规矩。它这会儿在哪、灯亮几成、眼皮睁多大，回头来问这里（drone.led）。
@@ -49,6 +49,8 @@ var folk: Node2D                               # 走到坡顶呛着的路人，�
 var jiao: Node2D                               # 窑口扇烟的焦叔、拱门砖缝里的烟和火光，见 lid_jiao.gd
 var _sooty := -1.0                             # 她给喷出来几秒了，等她站住了演一脸灰。-1 = 没有
 var _drag := Vector2.INF                       # 掉下来拖的烟：上一团出在哪
+var _run := 0.0                                # 掉下来拖着烟走了多远
+var _braced := false                           # 这一帧正挨着罐子：烟给罐子挡着，不直接推她
 var _sunk := false                             # 飞碟挪到坡后头那一层去了
 var _tex: Texture2D
 var _kiln: Texture2D
@@ -148,8 +150,8 @@ func lens() -> Vector2:
 	var sit: Vector2 = _v(spec.sit)
 	var aim: Vector2 = _v(spec.aim)
 	match state:
-		BUILD: return sit - Vector2(0, 1.0 + 4.0 * st / float(spec.grace) * absf(sin(st * 14.0)))
-		HOLD: return sit - Vector2(0, 1.0 + 5.0 * st / float(spec.hold) * absf(sin(st * 17.0)))
+		BUILD: return sit - Vector2(0, 1.0 + 9.0 * st / float(spec.grace) * absf(sin(st * 14.0)))
+		HOLD: return sit - Vector2(0, 1.0 + (7.0 + 6.0 * st / float(spec.hold)) * absf(sin(st * 17.0)))
 		POP:
 			var q: Dictionary = spec.pop
 			if st >= float(q.fall):                                  # 打着滚掉到坡后头去
@@ -317,13 +319,20 @@ func _corked() -> bool:
 	var d: Vector2 = p.feet() - home - _v(spec.door)
 	return p.look.disguised() and not p.carried and absf(d.x) < float(spec.near) and d.y > -46.0 and d.y < 14.0
 
-## 只有一只：憋一会儿，顶出来
+## 烟一股一股地憋：这一下正往外冲
+func _gush() -> bool:
+	return state == BUILD and fmod(st, 0.4) < 0.2
+
+## 只有一只：抖着往外退，两秒后飞出去。她这时候变成罐子挨上来，就顶住了
 func _build_up(dt: float) -> void:
-	_knocking(dt, 0.18)
+	_knocking(dt, lerpf(0.22, 0.12, st / float(spec.grace)))
 	if _plugs() >= 2 and jars.any(func(j: Dictionary) -> bool: return j.at == "in"):
 		_go(HOLD)
 		return
-	if st >= float(spec.grace): _spit()
+	if st < float(spec.grace): return
+	var p: CharacterBody2D = main.player                 # 正缩到一半：等她缩完，不差这一下
+	if p.look.hide_state() == p.look.CURLING and not p.carried and absf(p.position.x - home.x - float(spec.door[0])) < float(spec.near) and st < float(spec.grace) + 1.5: return
+	_spit()
 
 func _hold(dt: float) -> void:
 	_knocking(dt, lerpf(0.3, 0.1, st / float(spec.hold)))
@@ -342,7 +351,7 @@ func _knocking(dt: float, every: float) -> void:
 	if _tick < every: return
 	_tick = 0.0
 	_sfx("lid_clink")
-	_quake(10.0 + 22.0 * st)
+	_quake(10.0 + (22.0 if state == HOLD else 12.0) * st)
 
 ## 一口气全喷出来：罐子滚回原处，她也给顶开
 func _spit() -> void:
@@ -418,7 +427,7 @@ func _wind(dt: float) -> void:
 		var blow: bool = state == ROUND and t < float(spec.puff)
 		var v := 0.0
 		for q: Array in spec.gust if blow else spec.leak: v = maxf(v, float(q[1]) * (1.0 - smoothstep(float(q[0]) * 0.5, float(q[0]), absf(d))))
-		if v <= 1.0: continue
+		if v <= 1.0 or i == 0 and _braced: continue
 		var way: float = -1.0 if d < 0.0 else 1.0
 		if blow: v *= smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(float(spec.puff) - 0.4, float(spec.puff), t))
 		var was: float = area.floor_y(p.position.x, p.feet().y, 14.0)
@@ -453,7 +462,7 @@ func _borrow() -> void:
 			one.a = 0.0
 			one.v = 0.0
 			one._hold(false)
-			jars.append({"t": one, "side": int(q.side), "home": x, "edge": float(q.edge), "w": float(one.pic.tight), "x": x, "y": y, "at": "out", "u": 0.0, "vy": 0.0, "from": Vector2.ZERO})
+			jars.append({"t": one, "side": int(q.side), "home": x, "edge": float(q.edge), "w": float(one.pic.tight), "x": x, "y": y, "at": "out", "u": 0.0, "vy": 0.0, "from": Vector2.ZERO, "slip": 0.0, "seat": x, "met": false})
 			_settle(jars[-1])
 
 func _give_back() -> void:
@@ -475,6 +484,7 @@ func _throw(j: Dictionary) -> void:
 	_sfx("clay_flop")
 
 func _jars(dt: float) -> void:
+	_braced = false
 	for j: Dictionary in jars:
 		match str(j.at):
 			"out", "push": _shove(j, dt)
@@ -484,7 +494,7 @@ func _jars(dt: float) -> void:
 				j.x = move_toward(j.x, float(spec.door[0]), 70.0 * dt)
 				if j.y >= float(spec.door[1]) and is_equal_approx(j.x, float(spec.door[0])): _plug(j)
 				j.y = minf(j.y, float(spec.door[1]))
-			"in": j.t.lv = int(sin(st * 60.0) * 1.9) if state in [BUILD, HOLD] else 0
+			"in": _squeeze(j, dt)
 			"fly": _roll_out(j, dt)
 		_settle(j)
 
@@ -492,7 +502,53 @@ func _plug(j: Dictionary) -> void:
 	j.at = "in"
 	j.vy = 0.0
 	j.t.lv = 0
+	j.slip = 0.0
+	j.seat = j.x
+	j.met = false
 	_sfx("cup_set")
+
+## 堵在门洞里的这一只。只有它自己：烟冲一下它退一点，东边的顺着坡往外挪，西边的给烟从洞口托起来。
+## 她站在后头往里顶，退得慢些，可脚底下跟着往后滑。变成罐子的她烟推不动，它碰上她就停住，「咚」
+func _squeeze(j: Dictionary, dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	var out: int = int(j.side)
+	var full: float = float(spec.slip[0])
+	var d: float = (p.position.x - home.x - float(j.seat)) * out              # 她在它外头多远
+	var hers: bool = d > 0.0 and p.state == "ground" and not p.carried and not main.busy and not p.frozen \
+		and absf(p.feet().y - home.y - _ground(j.seat + out * (full + 6.0), 146.0 if out > 0 else 124.0)) < 16.0
+	var free: bool = p.look.hide_state() == p.look.FREE
+	j.t.lv = int(sin(st * 60.0) * 1.9) if state in [BUILD, HOLD] else 0
+	match state:
+		BUILD:
+			var step: float = full / float(spec.grace) * 2.0 * dt if _gush() else 0.0
+			var room: float = d - j.w / 2.0 - 3.0                              # 退到这儿就碰着她
+			var high: bool = j.y - float(j.t.pic.high) < p.feet().y - home.y - 6.0      # 西边那只还在洞里，没露出来，够不着
+			if hers and high and j.slip + step >= room - 1.0 and room > -10.0:
+				if free:
+					var press: bool = p.axis() == -out
+					if press:
+						step *= float(spec.slip[1])
+						if p.look.has_method("pushing"): p.look.pushing(-out, 0.0)
+					_braced = true
+					var to: float = home.x + j.seat + out * (j.slip + step + j.w / 2.0 + 3.0)
+					var was: float = area.floor_y(p.position.x, p.feet().y, 14.0)
+					p.position.x = to
+					p.position.y += area.floor_y(to, p.feet().y, 14.0) - was
+					p.velocity.x = 0.0
+				else: step = 0.0
+			j.slip = minf(j.slip + step, full)
+		HOLD:
+			var to_: float = j.slip
+			if hers and not free: to_ = clampf(d - j.w / 2.0 - 12.0, 0.0, full + 4.0)
+			j.slip = move_toward(j.slip, to_, 90.0 * dt)
+			if not j.met and is_equal_approx(j.slip, to_):
+				j.met = true
+				_sfx("jar_thump")
+				_quake(40.0)
+		ROUND: j.slip = move_toward(j.slip, 0.0, 30.0 * dt)
+	j.x = float(j.seat) + out * float(j.slip)
+	if out > 0: j.y = _ground(j.x, 150.0)
+	else: j.y = lerpf(float(spec.door[1]), _ground(j.seat + out * full, 124.0), clampf(j.slip / full, 0.0, 1.0))
 
 ## 她顶着罐子往门洞推：每秒 60 像素（lid.json 的 push），她跟着慢下来
 func _shove(j: Dictionary, dt: float) -> void:
@@ -582,6 +638,7 @@ func _step_smoke(dt: float) -> void:
 			q.age += 1.5 * dt
 		q.v.y -= float(q.up) * dt
 		if not q.has("big"): q.v.x += 7.0 * dt
+		if q.has("wind"): q.v.x += float(q.wind) * dt      # 越早冒的越往顺风那边歪
 		q.p += q.v * dt
 		if q.has("low"): q.p.y = minf(q.p.y, float(q.low))      # 贴着地滚，不钻进地里
 		if q.has("hug"):                                         # 贴着坡脊铺开，慢慢浮起来一点
@@ -589,26 +646,28 @@ func _step_smoke(dt: float) -> void:
 			q.p.y = _ridge(q.p.x) - float(q.hug)
 	_puffs = _puffs.filter(func(q: Dictionary) -> bool: return q.age < q.life)
 	var blow: bool = state == ROUND and t < float(spec.puff)
-	var door: float = 0.0 if state in [POP, GONE] else 3.0 if state in [BUILD, HOLD] else (120.0 if _strong else 85.0) * (1.0 - smoothstep(float(spec.puff) - 0.6, float(spec.puff), t)) + 5.0 if blow else 5.0
+	var door: float = 0.0 if state in [HOLD, POP, GONE] else 3.0 if state == BUILD else (120.0 if _strong else 85.0) * (1.0 - smoothstep(float(spec.puff) - 0.6, float(spec.puff), t)) + 5.0 if blow else 5.0
 	if _kiln != null:                                    # 大团的一团顶好几团
-		door = 0.0 if state in [POP, GONE] else 1.5 if state in [BUILD, HOLD] else 2.0
+		door = 0.0 if state in [HOLD, POP, GONE] else 1.5 if state == BUILD else 2.0
 		if blow: door += (30.0 if _strong else 21.0) * (1.0 - smoothstep(float(spec.puff) - 0.6, float(spec.puff), t))
 		_flow("arch", 4.0 if blow else 0.0, true, dt)      # 大烟囱脚下那个黑拱门也冒一点，不然它比真冒烟的门洞还显眼
+	_flow("jet", 90.0 if _gush() else 0.0, true, dt)      # 从罐子边上一股一股往外滋
 	_flow("door", door, blow, dt)
 	_flow("shaft", door, blow, dt)
 	if wall != null and not state in [POP, GONE]: _flow("crack", 1.6, false, dt)      # 砖缝里往外渗
 	_flow("seam", jiao.seep() if not state in [POP, GONE] else 0.0, false, dt)      # 窑口拱门倒冒的
 	_flow("top", 0.0 if state != POP else (16.0 if _kiln != null else 40.0) * (1.0 - smoothstep(1.2, 2.4, st)), true, dt)
-	if state == POP and st > float(spec.pop.fall) and st < float(spec.pop.thud):      # 越掉越快：按走过的路出，每 7 像素一团，不会断成一颗颗
+	if state == POP and st > float(spec.pop.fall) and st < float(spec.pop.thud):      # 越掉越快：按走过的路出，每 6 像素一团，只在 gaps 那两处断开
 		var to: Vector2 = lens()
 		if _drag == Vector2.INF: _drag = to
-		while _drag.distance_to(to) >= 7.0:
-			_drag = _drag.move_toward(to, 7.0)
-			_puff("trail", false)
+		while _drag.distance_to(to) >= 6.0:
+			_drag = _drag.move_toward(to, 6.0)
+			_run += 6.0
+			if not (spec.pop.gaps as Array).any(func(g: Array) -> bool: return _run > float(g[0]) and _run < float(g[1])): _puff("trail", false)
 	_flow("dust", (6.0 if _kiln != null else 9.0) * (1.0 - smoothstep(float(spec.pop.thud) + 0.5, float(spec.pop.sec), st)) if state == POP and st > float(spec.pop.thud) else 0.0, false, dt)
 
 func _flow(from: String, many: float, hard: bool, dt: float) -> void:
-	var at: Vector2 = _v(spec.sit) if from in ["top", "trail", "dust"] else wall.crack(0) if from == "crack" else jiao.seam(0) if from == "seam" else _v(spec[from])
+	var at: Vector2 = _v(spec.sit) if from in ["top", "trail", "dust"] else wall.crack(0) if from == "crack" else jiao.seam(0) if from == "seam" else _v(spec.door) if from == "jet" else _v(spec[from])
 	if many <= 0.0 or absf(area.origin.x + 240.0 - home.x - at.x) > FAR or absf(area.origin.y + 135.0 - home.y - at.y) > 330.0:
 		_owe[from] = 0.0
 		return
@@ -646,6 +705,18 @@ func _puff(from: String, hard: bool) -> void:
 			q["life"] = r.call(1.3, 2.4)
 			q["far"] = true
 			q["soil"] = true
+		"jet":                                               # 罐子两边、上头的缝里滋出来，冲一下就散
+			var in_: Array = jars.filter(func(j: Dictionary) -> bool: return j.at == "in")
+			if in_.is_empty(): return
+			var way: float = -1.0 if _rng.randf() < 0.5 else 1.0
+			var over: bool = _rng.randf() < 0.35
+			q["p"] = Vector2(in_[0].x + way * (r.call(0.0, 6.0) if over else in_[0].w / 2.0 - 1.0), in_[0].y - (float(in_[0].t.pic.high) if over else r.call(5.0, float(in_[0].t.pic.high) - 3.0)))
+			q["v"] = Vector2(way * r.call(20.0, 60.0), r.call(-90.0, -40.0)) if over else Vector2(way * r.call(70.0, 170.0), r.call(-34.0, 4.0))
+			q["drag"] = 4.0
+			q["up"] = 14.0
+			q["life"] = r.call(0.25, 0.6)
+			q["row"] = 1
+			q["start"] = 0                                     # 从一小点挤出来，不是一上来就一大团
 		"seam":                                              # 从砖缝里挤出来，往他脸上飘
 			q["p"] = jiao.seam(_rng.randi() % 4)
 			q["v"] = Vector2(r.call(-17.0, -3.0), r.call(-13.0, -4.0))
@@ -691,13 +762,16 @@ func _big(from: String, hard: bool) -> void:
 			q["v"] = Vector2(way * r.call(4.0, 20.0), r.call(-20.0, -8.0))
 			q["front"] = true
 			q["foot"] = at.y + 14.0
-		"trail":                                             # 飞碟掉下来拖的：只用越来越碎的后四格，一团压着一团
-			q["p"] = at + Vector2(r.call(-6.0, 6.0), r.call(-8.0, -3.0))
-			q["v"] = Vector2(r.call(-7.0, 7.0), r.call(1.0, 7.0))
-			q["up"] = 6.0
-			q["life"] = r.call(1.25, 1.6)
+		"trail":                                             # 飞碟掉下来拖的：刚离开它的小而密，越早冒的散得越开、越大越稀，顺着风歪过去
+			q["p"] = at + Vector2(r.call(-2.5, 2.5), r.call(-7.0, -4.0))
+			q["v"] = Vector2(r.call(-20.0, 20.0), r.call(-9.0, 7.0))
+			q["row"] = int(_rng.randf() < 0.2)                 # 扁的那排少用，叠起来像一摞饼
+			q["drag"] = 0.5
+			q["wind"] = 26.0
+			q["up"] = 3.0
+			q["life"] = r.call(0.8, 2.3)
 			q["far"] = true
-			q["first"] = 4
+			q["first"] = 0
 			q["dim"] = Vector3(0.84, 0.70, 0.62)
 		"dust":                                              # 落地扬起来的土：贴着坡脊往两边铺，不堆在一处
 			q["p"] = at + Vector2(r.call(-10.0, 10.0), 0.0)
@@ -760,7 +834,7 @@ func _draw_smoke(on_: Node2D) -> void:
 		if not q.has("far") and absf(q.p.y - float(spec.door[1])) < 90.0: off = clampf((absf(q.p.x - float(spec.door[0])) - 30.0) / 150.0, 0.0, 1.0)
 		var old: float = clampf(maxf(a, off), 0.0, 1.0)
 		var row: int = q.row
-		var k: int = clampi((3 if row == 1 else 1) + int(old * 6.0), 0, 7)
+		var k: int = clampi((int(q.start) if q.has("start") else 3 if row == 1 else 1) + int(old * 6.0), 0, 7)
 		var up: float = 0.36 if q.has("far") else (float(spec.shaft[1] if absf(q.p.x - float(spec.shaft[0])) < 200.0 else spec.door[1]) - q.p.y) / 74.0
 		if (q.p.x - float(spec.door[0])) * (sun_x - q.p.x) > 0.0: up += 0.18      # 朝太阳的那半边亮一排
 		var shade: int = 4 if q.has("soil") else int(q.ramp) + int(old * 1.9) if q.has("ramp") else clampi(int((up - 0.12) * 3.4 + 0.12 * int(q.n)), 0, 3)

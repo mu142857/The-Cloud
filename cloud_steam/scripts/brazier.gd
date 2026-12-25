@@ -296,4 +296,4 @@ func _draw_add() -> void:
 	if kit.is_empty() or not _pics.has("火光"): return
 	var g := glow()
 	var size := Vector2.ONE * float(g[1]) * 2.0
-	_add.draw_texture_rect(_pics["火光"], Rect2((g[0] - size / 2.0).round(), size.round()), false, Color(1, 1, 1, g[2] * 0.6))
+	_add.draw_texture_rect(_pics["火光"], Rect2((g[0] - size / 2.0).round(), size.round()), false, Color(1, 1, 1, g[2] * 0.2))      # 再亮天上就是一大圈圆斑，人也泡白。船和沙地上的亮归 fire_cast.gd。看图：云/tools/sand_town/街影/火盆的光.py

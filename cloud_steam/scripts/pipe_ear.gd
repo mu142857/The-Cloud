@@ -85,12 +85,21 @@ func _physics_process(dt: float) -> void:
 	if _t >= 0.0:
 		_t += dt
 		if _t >= _sec or not _by(): _t = -1.0          # 说完了，或者她走开了
+		else: _lean_in()
 	_show = move_toward(_show, float(_t >= 0.0), dt / FADE)
 	_talk_k = move_toward(_talk_k, float(_t >= 0.0), dt / FADE)
 	_murmur_k = move_toward(_murmur_k, (1.0 - _talk_k) * (1.0 - smoothstep(20.0, HEAR, far)), dt / FADE)
 	_mix(_talk, _talk_k, -6.0)
 	_mix(_murmur, _murmur_k, -22.0)
 	_board.queue_redraw()
+
+## 她凑上去听：脸朝罐口，身子自己退到罐口边上（look_hero.gd）。站着不动的时候才转脸，按着方向键就随她走
+func _lean_in() -> void:
+	var p: CharacterBody2D = main.player
+	if not p.look.has_method("listening"): return
+	var off: float = position.x + MOUTH.x - p.feet().x
+	if p.axis() == 0 and absf(p.velocity.x) < 4.0 and absf(off) > 2.0: p.facing = 1 if off > 0.0 else -1
+	p.look.listening(position + MOUTH)
 
 func _mix(a: AudioStreamPlayer, k: float, loud: float) -> void:
 	if a == null: return

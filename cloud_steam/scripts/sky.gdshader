@@ -28,5 +28,6 @@ void fragment() {
 	vec2 p = floor(UV / TEXTURE_PIXEL_SIZE);
 	c.rgb = max(c.rgb - pick(shade, p - shade_at, shade_k), vec3(0.0));
 	c.rgb += (pick(glow1, p - glow1_at, glow1_k) + pick(glow2, p - glow2_at, glow2_k) + pick(glow3, p - glow3_at, glow3_k)) * mix(vec3(1.0), glow_dusk, night);
-	COLOR = vec4(min(c.rgb, vec3(1.0)), c.a) * tint;
+	float core = step(0.93, texture(TEXTURE, UV).b);      // 太阳的圆心：早上天色乘粉，它不乘，还是白亮的。只有两张天的图里有这么白的
+	COLOR = vec4(min(c.rgb, vec3(1.0)) * mix(tint.rgb, vec3(1.0), core), c.a * tint.a);
 }
