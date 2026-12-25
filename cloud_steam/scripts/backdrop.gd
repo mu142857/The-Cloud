@@ -17,7 +17,7 @@ var pics: Array[Sprite2D] = []
 var a := 1.0                        # 现在露几成
 var things: Array[Dictionary] = []  # {node, spec, kind, road}
 var uses := {}                      # 图的路径 → [用它的 Sprite2D]
-var box := Rect2()                  # 镜头框碰到这里就看得见这套背景（世界坐标）
+var boxes: Array[Rect2] = []        # 镜头框碰到哪一片就看得见这套背景（世界坐标）：镇上这一片，加上别处也露这套背景的房间（area.gd 加的）
 var _t := 0.0
 
 ## 从第 z 层开始往上放，返回下一个空的 z
@@ -26,7 +26,7 @@ func build(at: Node2D, spec_: Dictionary, z: int) -> int:
 	spec = spec_
 	name = "Backdrop"
 	var home: Vector2 = area.book.home_at
-	box = Rect2(home.x + spec.reach[0] - 4000.0, home.y + spec.reach[2], spec.reach[1] - spec.reach[0] + 4000.0 + FADE + 480.0, spec.reach[3] - spec.reach[2] + 270.0)
+	boxes = [Rect2(home.x + spec.reach[0] - 4000.0, home.y + spec.reach[2], spec.reach[1] - spec.reach[0] + 4000.0 + FADE + 480.0, spec.reach[3] - spec.reach[2] + 270.0)]
 	for l in spec.layers:
 		var s := Sprite2D.new()
 		s.name = str(l.name)
@@ -60,6 +60,11 @@ func _thing(c: Dictionary, on: Sprite2D, l: Dictionary) -> void:
 	uses.get_or_add(str(c.pic), []).append(s)
 	on.add_child(s)
 	things.append({"node": s, "spec": c, "road": spec.roads[c.road] if c.has("road") else []})
+
+## 离这一屏最近的那一片
+func near(view: Rect2) -> Rect2:
+	var c := view.get_center()
+	return boxes.reduce(func(p, q): return q if c.distance_to(c.clamp(q.position, q.end)) < c.distance_to(c.clamp(p.position, p.end)) else p)
 
 # ---------------------------------------------------------------- 图来了、图走了（stream.gd 叫）
 func put(path: String, tex: Texture2D) -> void:

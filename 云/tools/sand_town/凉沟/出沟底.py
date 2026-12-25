@@ -11,7 +11,7 @@ def 主程():
         for i, a in enumerate(fs): c = np.zeros((h, w, 4), np.uint8); s = a[max(y, 0):y + h, max(x, 0):x + w]; c[max(-y, 0):max(-y, 0) + s.shape[0], max(-x, 0):max(-x, 0) + s.shape[1]] = s; n = l.n + (f'_{i}' if len(fs) > 1 else '') + '.png'; Image.fromarray(c).save(D3 / n, optimize=True); 名.append(n)
         t['图'] = 名 if len(fs) > 1 else 名[0]; len(fs) > 1 and t.update(毫秒=100)
         if l in 外: t['罩'] = '外罩.png'; l.n in 热层 and t.update(热浪=热层[l.n])
-        elif getattr(l, '罩', None): t['镜头x'] = [1000, 1480]; t['罩'] = '水罩_满.png' if l.n.endswith('_满') else '水罩.png'
+        elif getattr(l, '罩', None): t['镜头x'] = [520, 1480]; t['罩'] = '水罩_满.png' if l.n.endswith('_满') else '水罩.png'
         if 说: t['说明'] = 说
         T.append(t)
     for l in 开:

@@ -1,6 +1,6 @@
 """python 出细.py <文件夹> [gang mian pi …]：每栋一个文件夹，几张图加一张 说明.json。"""
 import sys,json; from pathlib import Path; from PIL import Image; import numpy as np, importlib
-sys.path.insert(0,str(Path(__file__).parent)); MODS=['细_下街一','细_下街二','细_上街','细_车马','细_茶铺']
+sys.path.insert(0,str(Path(__file__).parent)); MODS=['细_下街一','细_下街二','细_上街','细_车马','细_茶铺','细_暗渠']
 def 全(): d={}; [d.update(importlib.import_module(m).ALL) for m in MODS]; return d
 def 出(out,ids):
     A=全()

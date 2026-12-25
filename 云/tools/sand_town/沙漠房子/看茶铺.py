@@ -23,4 +23,4 @@ if __name__=='__main__':
     for n,k in(('门口',dict(cx=1210,cy=184,章=(1376,424))),('缸沿',dict(cx=1230,cy=30,章=(1560,128),背=(-1040,120))),('屋里',dict(cx=1210,cy=184,里=True,章=(1390,424)))):
         im=屏(**k); a=np.array(im); im.save(O/f'茶_{n}.png'); m=K.measure(a,'露天'); print(n,m)
         if n=='屋里': L=a[0:241,120:357]@np.array([.299,.587,.114]); print('  房间 中',round(float(np.median(L))),'暗占',round(float((L<45).mean()*100),1),'到230',round(float((L>=230).mean()*100),2))
-    屏(1210,60,540,400).save(O/'茶_整只.png')
+    屏(1210,60,540,400).save(O/'茶_整只.png'); 屏(1210,60,540,400,里=True).save(O/'茶_整只屋里.png')

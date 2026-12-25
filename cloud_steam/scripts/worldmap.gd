@@ -20,9 +20,11 @@ static func read(path: String) -> Dictionary:
 static func merge(map: Dictionary, newlook := false) -> Dictionary:
 	var other := "old" if newlook else "new"
 	var art := str(map.get("art", "res://art/areas/"))
-	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {}), "under": map.get("under", []), "scenery": str(map.get("scenery", "")), "crowd": map.get("crowd", []), "touch": map.get("touch", []), "views": [], "rooms": [], "actions": []}
+	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {}), "under": map.get("under", []), "scenery": str(map.get("scenery", "")), "crowd": map.get("crowd", []), "touch": map.get("touch", []), "views": [], "rooms": [], "actions": [], "folk": []}
 	var by_ring := {}
-	var fresh: Dictionary = read(str(map.fresh)).blocks if newlook and map.has("fresh") else {}
+	var more: Dictionary = read(str(map.fresh)) if newlook and map.has("fresh") else {}
+	var fresh: Dictionary = more.get("blocks", {})
+	out.folk = more.get("people", [])
 	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": _only(_fresh(read(art + str(b.id) + "/walk.json"), fresh.get(str(b.id), {})), other)})
 	var from := 0.0
 	for r in by_ring:
@@ -57,6 +59,7 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 		out.rooms.append(whole)
 		for q in map.get("views", []):        # 一间房 / 镜头在这一片里怎么摆，写法看 area.gd 的「一间房」
 			if str(q.get("ring", "")) != str(r): continue
+			q = q.merged(more.get("views", {}).get(str(q.name), {}), true)
 			for dx in ([0.0, wide, -wide] if ring.wrap else [0.0]):
 				var o: Vector2 = zero + Vector2(dx, 0)
 				var view := {"name": str(q.name), "rect": _box(q.rect, o)}
@@ -65,7 +68,7 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 				var room: Dictionary = whole.duplicate()
 				room.merge(view, true)
 				room["frame"] = _box(q.frame, o)
-				if q.has("back"): room["back"] = float(q.back)
+				for key in ["back", "drop"]: if q.has(key): room[key] = float(q[key])
 				for b in out.blocks: if b.id == str(q.get("home", "")): room["home"] = b.rect.position + Vector2(dx, 0)
 				for key in ["sound", "loud"]: if q.has(key): room[key] = q[key]
 				out.rooms.append(room)
@@ -113,6 +116,7 @@ static func _fresh(w: Dictionary, f: Dictionary) -> Dictionary:
 	for i in w.paths.size(): w.paths[i]["no"] = i          # 编号照原来的数，新加的接着往后排，ground_new.json 按它查
 	var n: int = w.paths.size()
 	w.nodes.merge(f.get("nodes", {}), true)
+	if f.has("layers"): w.layers = f.layers
 	for key in ["houses", "props"]:
 		for q in w.get(key, []): q.merge(f.get(key, {}).get(str(q.id), {}), true)
 	var gone: Array = f.get("drop", [])

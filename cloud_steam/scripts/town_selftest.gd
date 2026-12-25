@@ -80,6 +80,7 @@ func run() -> void:
 	if "view" in only: await load("res://scripts/view_selftest.gd").new().run(self)
 	if "front" in only: await load("res://scripts/front_selftest.gd").new().run(self)
 	if "fang" in only: await load("res://scripts/fang_selftest.gd").new().run(self)
+	if "zha" in only: await load("res://scripts/zha_selftest.gd").new().run(self)
 	if "foot" in only: await _foot()
 	if "long" in only: await _long()
 	if "ways" in only: await _ways()
@@ -1043,8 +1044,9 @@ func _under() -> void:
 		while y < l.bottom.y:
 			ok(u.dark_at(Vector2(l.top.x, y)) < 0.36, "梯子 %s 在高 %d 太暗" % [l.a, y])
 			y += 24.0
-	# 井口的光：晌午在正下面，早上往右、下午往左，傍晚没有；走进去人变亮
-	var foot: Vector2 = pos.call("sand_qu_x1/短井脚")
+	# 井口的光：晌午在正下面，早上往右、下午往左，傍晚没有；走进去人变亮。新画面里短井盖住了，只剩地上一片碎光，光柱看深井的
+	var short: Vector2 = pos.call("sand_qu_x1/短井脚")
+	var foot: Vector2 = pos.call("sand_qu_x2/深井脚") if u.painted else short
 	p.place(foot + Vector2(-140, -2))
 	main.snap_cam()
 	await f(4)
@@ -1052,12 +1054,12 @@ func _under() -> void:
 		main.set_part(t[0])
 		await f(2)
 		await get_tree().process_frame
-		ok(u.light_at(foot + Vector2(t[1], -14)) > 0.3, "%s 短井底下没有光" % t[0])
+		ok(u.light_at(foot + Vector2(t[1], -14)) > 0.3, "%s 井底下没有光" % t[0])
 		if t[1] != 0.0: ok(u.light_at(foot + Vector2(-t[1], -14)) == 0.0, "%s 的光没斜" % t[0])
 	main.set_part("evening")
 	await f(2)
 	await get_tree().process_frame
-	ok(u.light_at(foot + Vector2(0, -14)) == 0.0 and u.light_at(u.at + Vector2(2150, 780)) > 0.5, "傍晚应该只剩灯")
+	ok(u.light_at(short + Vector2(0, -14)) == 0.0 and u.light_at(u.at + Vector2(2150, 780)) > 0.5, "傍晚应该只剩灯")
 	main.set_part("noon")
 	p.place(foot + Vector2(-140, -2))
 	main.snap_cam()
@@ -1065,13 +1067,13 @@ func _under() -> void:
 	var dim: float = look.modulate.r
 	p.place(foot + Vector2(-24, -2))
 	await f(60)
-	ok(look.modulate.r > dim + 0.1, "走进光里人没变亮（%.2f → %.2f）" % [dim, look.modulate.r])
-	# 变身以后跟着旁边一起暗，不然一眼就认出来
-	p.place(foot + Vector2(-140, -2))
+	ok(look.modulate.r > dim + (0.04 if u.painted else 0.1), "走进光里人没变亮（%.2f → %.2f）" % [dim, look.modulate.r])
+	# 变身以后跟着旁边一起暗，不然一眼就认出来。新画面里东西的图本来就画暗了，不再压
+	p.place(short + Vector2(-140, -2))
 	await f(40)
 	if await _once("暗处"):
 		await f(40)
-		ok(absf(look.modulate.r - (1.0 - u.dark_at(p.position - Vector2(0, 14)))) < 0.08, "暗处变了身还亮着（%.2f）" % look.modulate.r)
+		ok(absf(look.modulate.r - (1.0 if u.painted else 1.0 - u.dark_at(p.position - Vector2(0, 14)))) < 0.08, "暗处变了身还亮着（%.2f）" % look.modulate.r)
 		await _leave()
 	# 每只盆：坐上去不管，一路漂到渠尾自己下来，一路图都在、盆和人不跳
 	var st: Node2D = a.stream

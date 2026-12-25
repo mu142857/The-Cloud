@@ -64,14 +64,15 @@ for k in ("far", "far_new"):
         if not res(l["pic"]).exists() or list(Image.open(res(l["pic"])).size) != l["size"]: bad.append(f"{l['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
 for w in J["wide"]:
     p = res(w["pic"])
-    if not p.exists() or list(Image.open(p).size) != [w["size"][0] * w.get("cells", 1), w["size"][1]]: bad          # 会晃的：几格横排在一张里.append(f"{w['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
+    whole = [w["size"][0] * w.get("cells", 1), w["size"][1]]          # 会晃的：几格横排在一张里
+    if not p.exists() or list(Image.open(p).size) != whole: bad.append(f"{w['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
 def wides(cx, cy, look):
     t = 0
     for w in J["wide"]:
         if w.get("look", look) != look: continue
         s, (x, y), (a, b) = w.get("speed", 1), w["at"], w["size"]
         x += (cx - w["ref"]) * (1 - s) if s != 1 else 0
-        if x < cx + VIEW[0] + KEEP[0] and x + a > cx - KEEP[0] and y < cy + VIEW[1] + KEEP[1] and y + b > cy - KEEP[1]: t += a * b * 4
+        if x < cx + VIEW[0] + KEEP[0] and x + a > cx - KEEP[0] and y < cy + VIEW[1] + KEEP[1] and y + b > cy - KEEP[1]: t += a * b * 4 * w.get("cells", 1)
     return t + FAR
 for cx in range(X0, max(X0 + 1, X - VIEW[0] + 1), 80):
     for cy in range(Y0, max(Y0 + 1, Y - VIEW[1] + 1), 80):

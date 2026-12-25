@@ -1,6 +1,6 @@
 extends RefCounted
 ## 新画面换了新图的房子自测：--towntest=fang --newlook --planet=sand
-## 图和位置都换了；贴着旧墙的几层不在了；屋顶走线底下真的有画；从街西头的矮墙一路跳到拉坯铺屋顶；
+## 图和位置都换了；贴着旧墙的几层不在了；屋顶走线底下真的有画；从街西头的矮墙一路跳到拉坯铺屋顶，再走过瓦匠家的圆拱；
 ## 补瓦：洞漏下来的光、桌子凳子上的光一起没；照着光的小物件离了原位就不亮，变成它的时候也不带光。
 ## 走每条路、上下梯子、进出每扇门、高处下得来，由 walk / steps / room / roof 加 --newlook 查，这里不重复。
 
@@ -43,7 +43,7 @@ func _house(block: String, id: String, f: Dictionary) -> void:
 		t.ok(s != null and str(s.get_meta("path")).begins_with("res://art/newlook/") and s.position == o + a.v(f.at), "%s 的 %s 不是新图，或者没摆在 %s" % [h.spec.name, part, f.at])
 	for w in a.stream.wides:
 		var n: String = w.path.get_file().get_basename()
-		t.ok(not (n.ends_with("_墙_" + id) or n.begins_with("屋里_%s_" % id) or n.ends_with("_沉_" + id) or n.ends_with("_影_" + id)), "%s 换了新图，贴着旧墙画的 %s 还在" % [h.spec.name, n])
+		t.ok(not (n.ends_with("_墙_" + id) or n.begins_with("屋里_%s_" % id) or n.ends_with("_沉_" + id) or n.ends_with("_影_" + id) or id == "pu" and n == "通铺_墙"), "%s 换了新图，贴着旧墙画的 %s 还在" % [h.spec.name, n])
 
 ## 新加的、挪过的屋顶走线，每隔 6 像素看一眼，脚下 3 像素里要有画
 func _roofs(fresh: Dictionary) -> void:
@@ -76,11 +76,11 @@ func _solid(q: Vector2i) -> bool:
 func _hit(im: Image, q: Vector2i) -> bool:
 	return Rect2i(Vector2i.ZERO, im.get_size()).has_point(q) and im.get_pixelv(q).a > 0.5
 
-## 街西头的矮墙 → 缸婆家 → 横杆 → 面铺 → 瓦坯垛 → 槐树粗枝 → 大台阶 → 拉坯铺 → 屋顶梯脚
+## 街西头的矮墙 → 缸婆家 → 横杆 → 面铺 → 瓦坯垛 → 槐树粗枝 → 大台阶 → 拉坯铺 → 屋顶梯脚 → 瓦匠家的圆拱 → 竹架
 func _hop() -> void:
 	var at := "矮墙右"
 	await _at(at)
-	for n in ["缸婆檐左", "缸婆檐右", "横板左", "面铺檐左", "面铺檐右", "瓦坯垛左", "瓦坯垛右", "树枝左", "树枝右", "大台阶中段", "拉坯铺顶左", "屋顶梯脚"]:
+	for n in ["缸婆檐左", "缸婆檐右", "横板左", "面铺檐左", "面铺檐右", "瓦坯垛左", "瓦坯垛右", "树枝左", "树枝右", "大台阶中段", "拉坯铺顶左", "屋顶梯脚", "瓦匠檐左", "瓦匠脊", "瓦匠梯顶", "竹架左"]:
 		var from := _full(at)
 		var to := _full(n)
 		var m: Array = a.book.moves.filter(func(q): return q.a == from and q.b == to)

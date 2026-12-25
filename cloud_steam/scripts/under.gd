@@ -1,13 +1,17 @@
 extends Node2D
 ## 底下黑的地方：盖一层暗，井口下来的光柱、晚上的灯、渠里流动的水、池子里的鱼、能坐着漂的木盆。
 ## 哪里有、长什么样全在一份数据里（大地图 json 的 under 列着文件名，现在只有暗渠 data/maps/sand_qu.json，tools/anqu_build.py 生成）。
+## 新画面读同名加 _new 的那份（tools/anqu_new.py 生成），写了 painted：暗、光柱、流水都画在图里了，这里不再盖暗、不画光柱和水纹，只剩小油灯的光、鱼、木盆，和 7 号水闸（sluice.gd）。
 ##   block  坐标从哪一块的左上角算         dark   {rect, pic}：pic 的 R = 这里多暗（0～1），G = 是不是空的（光只照空的地方，不照土）
 ##   lights 每束 {x, top, roof, bottom, w_top, w_bottom, when: {哪一段: {lean 往右斜几像素, k 多亮}}}：roof 以上是井筒，直的；出了井筒才斜、才变宽
-##   lamps  晚上点的灯 {x, y}              water  {line, flow 每秒流几像素, falls: [[从哪, 到哪], …]}     fish {line, count}
+##          beam_x 光柱从这个 x 起（井心还是 x）；patch {rect, k: {哪一段: 多亮}} 没有光柱、地上一片碎光；thin 平台底下漏的细光，太弱，不算人亮不亮
+##   lamps  灯 {x, y, when 哪几段点着, painted 灯和光晕已经画在图里，只管把走近的人照亮}              water  {line, flow 每秒流几像素, falls: [[从哪, 到哪], …]}     fish {line, count}
 ##   tub    木盆 {path 从上游到下游, berths 停在哪几处, speed, bumps, pic}：站在盆边按 ↑ 坐进去，自己漂，跳或者 ↓ 随时下来，漂到头自己下来
 ## 暗盖在东西上面、人的下面，所以人、章鱼一直看得清。变身的时候身子要跟着暗下去，不然一眼就认出来。
 
+const SLUICE := preload("res://scripts/sluice.gd")
 const REACH := 20.0                  # 离盆多近能坐
+const LAMP := 92.0                   # 一盏灯照多远
 const LEAN := {"lean": 0.0, "k": 0.0}
 const SHADER := "
 shader_type canvas_item;
@@ -16,7 +20,8 @@ uniform sampler2D mask : filter_nearest;
 uniform vec2 size;
 uniform vec4 shaft[12];
 uniform vec4 beam[12];
-uniform vec3 lamp[6];
+uniform vec3 lamp[8];
+uniform float deep;          // 盖多暗：1 照遮罩，0 不盖（暗已经画在图里）
 uniform int shafts;
 uniform int lamps;
 uniform vec2 her;
@@ -51,6 +56,7 @@ void fragment() {
 		light = max(light, v);
 		warm = max(warm, v);
 	}
+	dark *= deep;
 	float near = distance(p, her);
 	dark *= near < 34.0 ? .72 : near < 58.0 ? .86 : 1.0;
 	dark *= 1.0 - .82 * min(light, 1.0);
@@ -79,6 +85,8 @@ var _hop := 0.0                      # 正往盆里跳，跳到第几成
 var _from := Vector2.ZERO
 var _fish: Array[Dictionary] = []
 var _tint := 1.0
+var painted := false                 # 新画面：暗、光、水都在图里
+var sluice: Node2D = null            # 7 号水闸，旧画面没有
 
 func build(a: Node2D, path: String) -> void:
 	area = a
@@ -88,6 +96,7 @@ func build(a: Node2D, path: String) -> void:
 	var r: Array = spec.dark.rect
 	rect = Rect2(at + Vector2(r[0], r[1]), Vector2(r[2], r[3]))
 	position = at
+	painted = spec.get("painted", false)
 	var tex: Texture2D = load(spec.dark.pic)
 	_mask = tex.get_image()
 	if _mask.is_compressed(): _mask.decompress()
@@ -99,8 +108,9 @@ func build(a: Node2D, path: String) -> void:
 	_mat.shader = sh
 	_mat.set_shader_parameter("mask", tex)
 	_mat.set_shader_parameter("size", Vector2(r[2], r[3]))
+	_mat.set_shader_parameter("deep", 0.0 if painted else 1.0)
 	_veil.material = _mat
-	_water.z_index = under_her - 1
+	_water.z_index = under_her - (0 if painted else 1)      # 新画面的水画在 under_her 那层，鱼要在它上面
 	_water.draw.connect(_draw_water)
 	add_child(_water)
 	add_child(_veil)
@@ -113,6 +123,10 @@ func build(a: Node2D, path: String) -> void:
 	for i in int(spec.fish.count):
 		var l: Array = spec.fish.line
 		_fish.append({"x": lerpf(l[0][0] + 40, l[-1][0] - 40, (i + .5) / spec.fish.count), "v": 0.0, "deep": 6 + i * 7 % 17, "go": 1, "off": (i - 2.5) * 9.0})
+	if spec.has("sluice"):
+		sluice = SLUICE.new()
+		add_child(sluice)
+		sluice.build(self, spec.sluice)
 	_light_up()
 
 static func _y(line: Array, x: float) -> float:
@@ -128,17 +142,18 @@ func _light_up() -> void:
 	var shaft := PackedVector4Array()
 	var beam := PackedVector4Array()
 	var lamp := PackedVector3Array()
-	for l in spec.lights:
+	for l in ([] if painted else spec.lights):
 		var w: Dictionary = l.when.get(_part, LEAN)
 		if w.k <= 0.0: continue
 		shaft.append(Vector4(l.x, l.top, l.roof, l.bottom))
 		beam.append(Vector4(l.w_top, l.w_bottom, w.lean, w.k))
-	if _part == "evening": for l in spec.lamps: lamp.append(Vector3(l.x, l.y, 92.0))
+	for l in spec.lamps: if _part in l.when and not l.has("painted"): lamp.append(Vector3(l.x, l.y, LAMP))
 	_mat.set_shader_parameter("shafts", shaft.size())
 	_mat.set_shader_parameter("lamps", lamp.size())
+	_veil.visible = not painted or not lamp.is_empty()
 	shaft.resize(12)
 	beam.resize(12)
-	lamp.resize(6)
+	lamp.resize(8)
 	_mat.set_shader_parameter("shaft", shaft)
 	_mat.set_shader_parameter("beam", beam)
 	_mat.set_shader_parameter("lamp", lamp)
@@ -155,10 +170,13 @@ func light_at(p: Vector2) -> float:
 	var best := 0.0
 	for l in spec.lights:
 		var w: Dictionary = l.when.get(_part, LEAN)
+		if l.has("patch"):
+			if Rect2(l.patch.rect[0], l.patch.rect[1], l.patch.rect[2], l.patch.rect[3]).has_point(q): best = maxf(best, l.patch.k.get(_part, 0.0))
+			continue
 		if q.y < l.top or q.y > l.bottom + 5.0: continue
 		var t := clampf((q.y - l.roof) / (l.bottom - l.roof), 0.0, 1.0)
-		if absf(q.x - l.x - w.lean * t) <= lerpf(l.w_top, l.w_bottom, t) / 2.0: best = maxf(best, w.k)
-	if _part == "evening": for l in spec.lamps: best = maxf(best, 1.0 - q.distance_to(Vector2(l.x, l.y)) / 92.0)
+		if absf(q.x - l.get("beam_x", l.x) - w.lean * t) <= lerpf(l.w_top, l.w_bottom, t) / 2.0: best = maxf(best, w.k)
+	for l in spec.lamps: if _part in l.when: best = maxf(best, 1.0 - q.distance_to(Vector2(l.x, l.y)) / LAMP)
 	return best
 
 # ---------------------------------------------------------------- 木盆
@@ -167,7 +185,7 @@ func boat_here() -> Dictionary:
 	var p: CharacterBody2D = main.player
 	if not _ride.is_empty() or main.busy or p.state != "ground" or p.locked or p.carried or not rect.has_point(p.position): return {}
 	for b in boats:
-		var q: Vector2 = at + Vector2(b.x, _y(spec.tub.path, b.x))
+		var q: Vector2 = at + Vector2(b.x, _top(b.x))
 		if not b.free and absf(q.x - p.position.x) <= REACH and q.y - p.position.y > -4.0 and q.y - p.position.y < 24.0: return b
 	return {}
 
@@ -179,13 +197,26 @@ func hints() -> PackedStringArray:
 	return PackedStringArray() if boat_here().is_empty() else PackedStringArray([main.word("hint_tub")])
 
 func _sit() -> Vector2:
-	return at + Vector2(_ride.x, _y(spec.tub.path, _ride.x) + _bob(_ride) - 1.0)
+	return at + Vector2(_ride.x, _top(_ride.x) + _bob(_ride) - 1.0)
+
+## 盆浮在多高：开闸那一下水会涨
+func _top(x: float) -> float:
+	return _y(spec.tub.path, x) - (sluice.rise(x) if sluice else 0.0)
 
 ## 跟着水上下晃；过小水坎的时候往下一沉再浮上来
 func _bob(b: Dictionary) -> float:
 	var y := sin(_t * 2.6 + b.home) * 1.2
 	for x in spec.tub.bumps: y += 5.0 * exp(-pow((b.x - x + 26.0) / 16.0, 2.0)) * minf(b.v / 100.0, 1.0)
 	return y
+
+## 闸外头挡着一只空盆：闸板提起来、浪过去了（第 10 拍）就跟着漂进来，漂出画面就没了
+func drift_in(x: float) -> void:
+	var s := Sprite2D.new()
+	s.texture = load(spec.tub.pic)
+	s.z_index = area.chen_z + 1
+	s.position = Vector2(x, _top(x) - 4.0).round()
+	add_child(s)
+	boats.append({"node": s, "home": x, "x": x, "v": 0.0, "free": true, "once": true})
 
 func _get_on(b: Dictionary) -> void:
 	var p: CharacterBody2D = main.player
@@ -233,14 +264,18 @@ func _physics_process(dt: float) -> void:
 		if not b.is_empty() and p.axis() == 0 and p.tapped("up") and area.ladder_at(p.position, -1).is_empty() and main.gate_now().is_empty() and area.town.door_at(p.feet()) == "": _get_on(b)
 	var end: float = spec.tub.path[-1][0]
 	for b in boats:
-		var go: bool = b.free or (b == _ride and _hop >= 1.0)
+		var go: bool = (b.free or (b == _ride and _hop >= 1.0)) and not (b.has("once") and sluice.opening() and sluice.beat() < 10)
 		if go:                                                    # 慢慢漂快，到头之前慢慢停
 			b.v = minf(move_toward(b.v, spec.tub.speed, 110.0 * dt), sqrt(2.0 * 90.0 * maxf(b.x - end, 0.0)) + 6.0)
 			b.x = maxf(b.x - b.v * dt, end)
+		if b.has("once"): continue
 		if b.free and not _seen(b.x) and not _seen(b.home):         # 漂出画面了：原来的地方又停着一只
 			b.free = false
 			b.x = b.home
 			b.v = 0.0
+	for b in boats.filter(func(q): return q.has("once") and not sluice.opening() and not _seen(q.x)):
+		b.node.queue_free()
+		boats.erase(b)
 
 func _seen(x: float) -> bool:
 	return Rect2(main.cam_pos, main.VIEW).grow(60.0).has_point(at + Vector2(x, _y(spec.tub.path, x)))
@@ -257,12 +292,14 @@ func _process(dt: float) -> void:
 			p.look.modulate = Color.WHITE
 		return
 	if _part != main.part: _light_up()
-	for b in boats: b.node.position = Vector2(b.x, _y(spec.tub.path, b.x) + _bob(b) - 4.0).round()
+	for b in boats: b.node.position = Vector2(b.x, _top(b.x) + _bob(b) - 4.0).round()
 	_mat.set_shader_parameter("her", p.position - at - Vector2(0, 16))
 	var mid := p.position - Vector2(0, 14)
 	var lit := light_at(mid)
 	var d := dark_at(mid) * (1.0 - 0.82 * lit)
 	var want := 1.0 - d if p.look.disguised() else 1.0 - d * 0.2 + (0.1 * lit if dark_at(mid) > 0.0 else 0.0)
+	if painted:                                                   # 变成的东西照旁边的图取色，本来就暗；开了会动的太阳光，人也归它照
+		want = 1.0 if p.look.disguised() or main.air and main.air.sun else minf(want, 1.0)
 	_tint = move_toward(_tint, want, dt * 2.5)
 	p.look.modulate = Color(_tint, _tint, _tint)
 	_swim(dt)
@@ -287,10 +324,11 @@ const FOAM := Color8(196, 214, 196)
 const RIPPLE := Color8(92, 142, 134)
 const SUN := Color8(244, 226, 168)
 const FISH := Color8(232, 230, 214)
+const DEEP := Color8(24, 62, 54)     # 新画面里塘水的颜色：鱼隔着水看，掺一点
 func _draw_water() -> void:
 	var x0: float = main.cam_pos.x - at.x - 8.0
 	var x1: float = x0 + main.VIEW.x + 16.0
-	for w in spec.water:
+	for w in ([] if painted else spec.water):
 		var l: Array = w.line
 		var a := maxi(ceili(maxf(x0, l[0][0])), 0)
 		var b := floori(minf(x1, l[-1][0]))
@@ -314,8 +352,8 @@ func _draw_water() -> void:
 				var x := lerpf(q[1], q[0], k)
 				_water.draw_rect(Rect2(roundf(x), roundf(_y(l, x)) + (i * 7) % 15, 3 + i % 5, 2 if i % 3 == 0 else 1), FOAM)
 			for i in 9: _water.draw_rect(Rect2(q[0] - 26 + (i * 11 + _beat * 3) % 30, roundf(_y(l, q[0])) + (i * 5) % 9, 4, 1), FOAM)
-	if _part == "evening":                                       # 三盏小油灯
-		for q in spec.lamps:
+	for q in spec.lamps:                                         # 小油灯
+		if _part in q.when and not q.has("painted"):
 			_water.draw_rect(Rect2(q.x - 4, q.y, 8, 3), Color8(150, 96, 66))
 			_water.draw_rect(Rect2(q.x - 2, q.y + 3, 4, 2), Color8(112, 70, 52))
 			_water.draw_rect(Rect2(q.x - 1, q.y - 4 + _beat % 3 % 2, 2, 4), Color8(255, 226, 150))
@@ -323,9 +361,10 @@ func _draw_water() -> void:
 		if f.x < x0 or f.x > x1: continue
 		var y: float = roundf(_y(spec.fish.line, f.x)) + f.deep
 		var s := -1 if f.v < 0.0 else 1
-		_water.draw_rect(Rect2(roundf(f.x) - 3, y, 7, 2), FISH)
-		_water.draw_rect(Rect2(roundf(f.x) - 2, y - 1, 4, 4), FISH)
-		_water.draw_rect(Rect2(roundf(f.x) - s * 5 - 1, y - 1 + _beat % 2, 2, 3), FISH.darkened(.15))
+		var c := FISH.lerp(DEEP, 0.45) if painted else FISH
+		_water.draw_rect(Rect2(roundf(f.x) - 3, y, 7, 2), c)
+		_water.draw_rect(Rect2(roundf(f.x) - 2, y - 1, 4, 4), c)
+		_water.draw_rect(Rect2(roundf(f.x) - s * 5 - 1, y - 1 + _beat % 2, 2, 3), c.darkened(.15))
 
 ## 光照到的水纹：用这一列光柱落地的高度
 func l_bank(x: float) -> float:

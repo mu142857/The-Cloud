@@ -84,6 +84,7 @@ func build(area_id: String, owner_main: Node) -> void:
 	_build_effects()
 	refresh_gates()
 	for path in book.get("under", []):
+		if main.newlook and FileAccess.file_exists(path.replace(".json", "_new.json")): path = path.replace(".json", "_new.json")
 		unders.append(UNDER.new())
 		add_child(unders[-1])
 		unders[-1].build(self, path)
@@ -122,6 +123,7 @@ func _build_layers() -> void:
 				add_child(backdrop)
 				z = backdrop.build(self, _scenery.far_new if main.newlook and _scenery.has("far_new") else _scenery.far, z)
 				stream.back = backdrop
+				for r in book.rooms: if r.name != "" and r.back > 0.0 and r.home != book.home_at: backdrop.boxes.append(r.frame)
 				for n in _scenery.slots:      # 后二、后一：在背景和崖之间
 					stream.z_of[n] = z
 					z += 10
@@ -167,7 +169,7 @@ var laps := 0
 func _sync_backdrop() -> void:
 	var mid := origin + Vector2(240, 135)
 	var room := room_at(mid)
-	var rel: Vector2 = origin - room.home + Vector2(laps * float(ring_at(mid.x).w), 0)
+	var rel: Vector2 = origin - room.home + Vector2(laps * float(ring_at(mid.x).w), -float(room.get("drop", 0.0)))
 	if backdrop: backdrop.sync(origin, rel, rooms_at(mid).reduce(func(sum, q): return sum + q[0].back * q[1], 0.0))
 	for i in _plain:
 		layers[i].visible = backdrop == null or backdrop.a < 1.0
@@ -183,7 +185,7 @@ func ring_at(x: float) -> Dictionary:
 
 # ---------------------------------------------------------------- 一间房
 ## 大地图的 views 里写了 frame 的就是一间房：{name, rect 人站在这里面算在这间, frame 镜头不能出去的框,
-## back 露几成镇上的背景（0 = 没有）, home 远景的高低以哪一块为准, sound 环境声, loud 多响（分贝）}，坐标和 blocks 的 at 一样。哪间都不在就是整圈。
+## back 露几成镇上的背景（0 = 没有）, home 远景的高低以哪一块为准, drop 这间的街面比陶瓦镇的低几像素（背景跟着低）, sound 环境声, loud 多响（分贝）}，坐标和 blocks 的 at 一样。哪间都不在就是整圈。
 ## 只写 foot 的（脚底在屏幕上多高）是另一回事，可以和房间叠着。
 ## 都只看人在哪，不看时间：从一间走到另一间，左右 FOOT_X、上下 FOOT_Y 像素里慢慢变过去，站着不动镜头就不动，来回踩着边也不会晃
 const FOOT := 203.0

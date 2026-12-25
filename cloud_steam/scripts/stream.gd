@@ -93,7 +93,7 @@ static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
 
 ## 只在镜头高低合适的时候才有的（街上最前面的剪影，换一条街就淡掉）：露几成。只看镜头在哪，不看时间，停在中间就停在半透明
 func _wide_due(w: Dictionary, cam: Vector2) -> float:
-	if w.spec.get("add", false) and area.main.air and area.main.air.sun: return 0.0          # 光柱归会动的太阳光画，不叠两层
+	if w.spec.get("add", false) and not w.spec.has("keep") and area.main.air and area.main.air.sun: return 0.0          # 光柱归会动的太阳光画，不叠两层。keep = 水面的波光，太阳光那边不画，一直在
 	if not w.spec.has("fade_y"): return 1.0
 	var y: float = cam.y - area.book.home_at.y
 	var f: Array = w.spec.fade_y          # [淡入从, 淡入到, 淡出从, 淡出到]
@@ -205,7 +205,7 @@ func _want(view: Rect2) -> void:
 		elif b.state != OFF and not close: _drop(k)
 	if back:
 		var reach := AHEAD if back_state == OFF else KEEP
-		var close := views.any(func(q): return q.grow_individual(reach.x, reach.y, reach.x, reach.y).intersects(back.box))
+		var close := views.any(func(q): return back.boxes.any(func(b): return q.grow_individual(reach.x, reach.y, reach.x, reach.y).intersects(b)))
 		if back_state == OFF and close:
 			back_state = LOADING
 			_back_left = back.uses.size()
@@ -227,7 +227,7 @@ func _want(view: Rect2) -> void:
 		_waiting.sort_custom(func(p, q): return p.d < q.d if p.d != q.d else p.n < q.n)
 
 func _rect_of(j: Dictionary, view: Rect2) -> Rect2:
-	if j.kind == "back": return back.box
+	if j.kind == "back": return back.near(view)
 	return blocks[j.k].rect if j.k >= 0 else Rect2(_wide_at(wides[j.w], view.position), wides[j.w].size)
 
 static func _gap(r: Rect2, p: Vector2) -> float:

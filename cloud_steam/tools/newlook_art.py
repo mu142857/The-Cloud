@@ -14,9 +14,10 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "../云/art/sand_town/逆光"
 OLD, OUT = ROOT / "art/areas", ROOT / "art/newlook/areas"
-BLOCKS = {"sand_huaishu": "槐树下", **{b: f"陶瓦镇/{b}" for b in ("sand_zhenxi", "sand_yaopo", "sand_shaichang", "sand_tukeng", "sand_tu_xi", "sand_tu_zhong", "sand_tu_dong", "sand_lan_xi", "sand_lan_dong", "sand_ganji")}}
+BLOCKS = {"sand_huaishu": "槐树下", **{b: f"陶瓦镇/{b}" for b in ("sand_zhenxi", "sand_yaopo", "sand_shaichang", "sand_tukeng", "sand_tu_xi", "sand_tu_zhong", "sand_tu_dong", "sand_lan_xi", "sand_lan_dong", "sand_ganji")}, **{f"sand_qu_{r}{i}": f"暗渠/sand_qu_{r}{i}" for r in "sx" for i in range(1, 5)}}
 HOUSE = ROOT / "../云/art/sand_town/沙漠房子/成品"
 PARTS = ("屋身", "补瓦", "室内", "漏光", "前墙", "前景")        # 和 scripts/town.gd 的 PARTS 一样
+LONGER = {"瓦匠家靠墙的长梯": (13, 20)}        # 新屋顶高了，梯子往上接两格：从第 13 行起抄 20 行（横档 10 行一格）插在那儿，sand_new.json 里的 at 跟着抬高 20
 bad, keep, wrote = [], set(), 0
 
 
@@ -31,28 +32,45 @@ def take(src, blk, name, like=None):
     if im.size != tuple(like): bad.append(f"{src.parent.name}/{src.name} 是 {im.size}，该是 {tuple(like)}"); return False
     if not set(im.getchannel("A").tobytes()) <= {0, 255}: bad.append(f"{src.parent.name}/{src.name} 有半透明的像素"); return False
     p = OUT / blk / (name + ".png"); keep.add(p); p.parent.mkdir(parents=True, exist_ok=True)
+    if src.stem in LONGER:
+        y, n = LONGER[src.stem]
+        new = Image.new("RGBA", (im.width, im.height + n))
+        for part, top in ((im.crop((0, 0, im.width, y + n)), 0), (im.crop((0, y, im.width, im.height)), y + n)): new.paste(part, (0, top))
+        if not p.exists() or Image.open(p).convert("RGBA").tobytes() != new.tobytes(): new.save(p); wrote += 1
+        return True
     if not p.exists() or p.read_bytes() != src.read_bytes(): p.write_bytes(src.read_bytes()); wrote += 1
     return True
 
 
+# 暗渠的小物件：东西的大小、摆哪儿都照这一块的 位置.json（和旧图不一样大）；有几件换到隔壁那块去了，按名字找
+CANAL = {n: (f.parent / f"props/{n}.png", [at[0] + J["块"][0], at[1] + J["块"][1]]) for f in sorted((SRC / "暗渠").glob("sand_qu_*/位置.json")) for J in [json.loads(f.read_text())] for n, at in J["props"].items()}
 for blk, d in BLOCKS.items():
-    w = json.loads((OLD / blk / "walk.json").read_text())
-    layers = [l["name"] for l in w["layers"] if l["speed"][0] >= 1 and (OLD / blk / (l["name"] + ".png")).exists()]
-    got = [n for n in layers if take(SRC / d / f"{n}.png", blk, n)]
+    w = fresh.walk(blk, True)
+    canal = blk.startswith("sand_qu_")
+    layers = [l["name"] for l in w["layers"] if l["speed"][0] >= 1 and ((OLD / blk / (l["name"] + ".png")).exists() or canal)]
+    got = [n for n in layers if take(SRC / d / f"{n}.png", blk, n, w["size"] if canal else None)]
     if (SRC / "标杆_碎瓦坡/feet.png").exists() and blk == "sand_yaopo": take(SRC / "标杆_碎瓦坡/feet.png", blk, "feet")
     props = sorted({p.get("file", p["id"]) for p in w["props"]})
-    lit = [n for n in props if take(SRC / f"小物件/{n}.png", blk, f"props/{n}") or take(SRC / d / f"props/{n}.png", blk, f"props/{n}")]
+    lit = [] if canal else [n for n in props if take(SRC / f"小物件/{n}.png", blk, f"props/{n}") or take(SRC / d / f"props/{n}.png", blk, f"props/{n}")]
+    if canal:
+        x0, y0 = json.loads((SRC / d / "位置.json").read_text())["块"][:2]
+        for p in w["props"]:
+            if p["id"] not in CANAL: continue
+            src, at = CANAL[p["id"]]
+            if [p["at"][0] + x0, p["at"][1] + y0] != at: bad.append(f"{p['id']} 该摆在暗渠坐标 {at}，sand_new.json 写的是 {blk} 里 {p['at']}")
+            if take(src, blk, f"props/{p['id']}", Image.open(src).size): lit.append(p["id"])
     print(f"{blk}：地面 {'、'.join(got) or '没有'}（还是旧的：{'、'.join(n for n in layers if n not in got) or '没有'}），小物件 {len(lit)}/{len(props)}" + (f"，还是旧的：{'、'.join(n for n in props if n not in lit)}" if len(lit) < len(props) else ""))
     for n in lit:                                    # 照着光的那张要和平常那张轮廓一样，盖上去才严实
         a, b = SRC / f"小物件/{n}_光.png", OUT / blk / f"props/{n}.png"
         if a.exists() and take(a, blk, f"props/{n}_光", Image.open(b).size) and Image.open(a).convert("RGBA").getchannel("A").tobytes() != Image.open(b).convert("RGBA").getchannel("A").tobytes(): bad.append(f"{n}_光 和 {n} 的轮廓不一样")
 CORNER = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
 for blk, h in fresh.houses():
-    say = json.loads((HOUSE / h / "说明.json").read_text())
+    src = HOUSE / (f"茶铺_{h}" if blk.startswith("sand_qu_") else h)              # 暗渠的大缸茶铺也叫 gang，和缸婆家重名
+    say = json.loads((src / "说明.json").read_text())
     at = fresh.FRESH[blk]["houses"][h]["at"]
-    if [at[0] + CORNER[blk][0], at[1] + CORNER[blk][1]] != say["at"]: bad.append(f"{h} 该摆在镇子坐标 {say['at']}，sand_new.json 写的是块里 {at}")
+    if [at[0] + CORNER[blk][0], at[1] + CORNER[blk][1]] != [say["at"][k] + (CORNER["sand_qu_s1"][k] if blk.startswith("sand_qu_") else 0) for k in (0, 1)]: bad.append(f"{h} 该摆在镇子坐标 {say['at']}，sand_new.json 写的是块里 {at}")
     had = [p for p in PARTS if (OLD / blk / "houses" / h / f"{p}.png").exists()]
-    got = [p for p in PARTS if take(HOUSE / h / f"{p}.png", blk, f"houses/{h}/{p}", say["画布"])]
+    got = [p for p in PARTS if take(src / f"{p}.png", blk, f"houses/{h}/{p}", say["画布"])]
     if got != had: bad.append(f"{h} 的图对不上：旧的有 {had}，新的有 {got}")
     print(f"{blk} 的 {say['名']}：{'、'.join(got)}")
 for blk in fresh.FRESH: bad += fresh.faults(blk)

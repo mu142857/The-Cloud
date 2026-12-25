@@ -19,6 +19,7 @@ def walk(block, new=False):
     for i, p in enumerate(w["paths"]): p["no"] = i
     n = len(w["paths"])
     w["nodes"].update(f.get("nodes", {}))
+    if "layers" in f: w["layers"] = f["layers"]
     for key in ("houses", "props"):
         for q in w[key]: q.update(f.get(key, {}).get(q["id"], {}))
     gone = set(f.get("drop", []))

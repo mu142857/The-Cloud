@@ -91,13 +91,14 @@ SHADE = lambda n: n in ("崖影", "树影", "剖影", "墙根") or n.startswith(
 PLACES = {"坡顶": "peng", "车马店": "che", "通铺": "pu", "粮仓": "liang tuo", "鸽子房": "shu", "竹架": "", "缸婆": "gang mian", "拉坯铺": "pi yan", "龙窑": "yao", "晒场": ""}
 DONE = {h for _, h in fresh.houses()}                # 新画面里换了新图的房子（data/maps/sand_new.json）
 HOUSE = SRC / "沙漠房子/成品"
+OFF = {"通铺_墙": "pu"}                              # 名字里没写是哪栋的墙：那栋换了新图就不要。龙窑_墙不算，窑的外轮廓没变
 def layer(n, over, **more):
     """贴着旧墙画的（_墙、屋里_*_物）：那栋换了新图，新画面里就不要了。房子背后的一层（_后、街后）：旁边的房子换了，就一起换成新的那张。远处的后一、后二已经换了"""
     part, tail = n.split("_")[0], n.split("_")[1:]
-    if SHADE(n) or tail and ("墙" in tail or part == "屋里") and tail[-2 if part == "屋里" else -1] in DONE: more["look"] = "old"
+    if SHADE(n) or tail and ("墙" in tail or part == "屋里") and tail[-2 if part == "屋里" else -1] in DONE or OFF.get(n) in DONE: more["look"] = "old"
     near = "gang mian" if n == "街后" else "" if n in ("后一", "后二") else PLACES.get(part, "-") if tail == ["后"] else "-"
     if near == "" or DONE & set(near.split()):
-        lit = next((q for q in (HOUSE / f"后层/{n}.png", LIT / f"标杆_镇里/_层/{n}.png") if q.exists()), None)
+        lit = next((q for q in (HOUSE / f"后层/{n}.png", HOUSE / f"崖上罐架/{n}.png", LIT / f"标杆_镇里/_层/{n}.png") if q.exists()), None)
         if lit:
             add(part, L / f"{n}.png", "镇/" + n, where(n), over, look="old", **more); add(part, lit, "新/镇/" + n, where(n), over, look="new", **more); return
     add(part, L / f"{n}.png", "镇/" + n, where(n), over, **more)
@@ -188,6 +189,50 @@ for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/san
     if (LIT / d / "影.png").exists(): add("影", LIT / d / "影.png", "新/影_" + blk, [x, y], ["main", 1], look="new")       # 地上的东西落的影子，不透明
     if (LIT / d / "光柱.png").exists(): add("光柱", LIT / d / "光柱.png", "新/光柱_" + blk, [x, y], ["main", 2], look="new", add=True)       # 开了会动的太阳光（air.gd 的 sun）就归它画，stream.gd 这边不露
 add("地", LIT / "陶瓦镇/sand_ganji/东头_接长.png", "新/赶集路东头", [5240, 340], ["main", 0], look="new")
+# 暗渠（只有新样子）。次序照 sand-land 的 渠铺.py：主层 → 影 → 小物件 → 灯火 → 光柱、波光（加法）→ 水 → 人和木盆 → 近岸。木盆、鱼、7 号水闸归 scripts/under.gd、sluice.gd（tools/anqu_new.py 出数）
+CANAL, CX, CY = LIT / "暗渠", 640, -1960
+def save(im, name):
+    p = OUT / (name + ".png"); p.parent.mkdir(parents=True, exist_ok=True); used.add(p)
+    if not p.exists() or Image.open(p).size != im.size or Image.open(p).convert("RGBA").tobytes() != im.tobytes(): im.save(p)
+    return "res://" + str(p.relative_to(ROOT))
+def clear(im):
+    """加法的图：黑的地方加了也没用，改成透明，好裁掉"""
+    a = np.array(im); a[a[..., :3].sum(-1) == 0] = 0
+    return Image.fromarray(a)
+def moving(layer, files, name, at, over, **more):
+    """循环的几格：竖着切成 400 宽一段、各自裁紧，每段几格横排成一张，读起来一张不超过一帧的量"""
+    fs = [Image.open(f).convert("RGBA") for f in files]
+    if more.get("add"): fs = [clear(f) for f in fs]
+    for k, x in enumerate(range(0, fs[0].width, 400)):
+        cut = [f.crop((x, 0, min(x + 400, f.width), f.height)) for f in fs]
+        box = [b for f in cut if (b := f.getbbox())]
+        if not box: continue
+        l, t, r, b = min(q[0] for q in box), min(q[1] for q in box), max(q[2] for q in box), max(q[3] for q in box)
+        row = Image.new("RGBA", ((r - l) * len(cut), b - t))
+        for i, f in enumerate(cut): row.paste(f.crop((l, t, r, b)), (i * (r - l), 0))
+        wide.append({"layer": layer, "pic": save(row, f"{name}_{k}"), "at": [at[0] + x + l, at[1] + t], "size": [r - l, b - t], "over": over, "look": "new", "cells": len(cut), "sway": list(range(len(cut))), "start": 0, **more})
+def still(layer, src, name, at, over, **more):
+    im = Image.open(src).convert("RGBA"); im = clear(im) if more.get("add") else im; box = im.getbbox()
+    if box: wide.append({"layer": layer, "pic": save(im.crop(box), name), "at": [at[0] + box[0], at[1] + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": over, "look": "new", **more})
+parts = [(d.name[8:], d, read(d / "位置.json")) for d in sorted(CANAL.glob("sand_qu_*"))]
+for n, d, q in parts:
+    x, y = CX + q["块"][0], CY + q["块"][1]
+    if (d / "影.png").exists(): still("影", d / "影.png", f"新/渠/影_{n}", [x, y], ["main", 1])
+for t in ("灯火", "光柱", "波光", "水"):
+    for n, d, q in parts:
+        x, y, a = CX + q["块"][0], CY + q["块"][1], q["动画"].get(t)
+        if t == "光柱" and (d / "光柱.png").exists(): still(t, d / "光柱.png", f"新/渠/光柱_{n}", [x, y], ["main", 7], add=True)
+        if a:
+            assert (a["帧"], a["毫秒"], a["循环"]) == (8, 100, True) and Image.open(d / f"{t}_0.png").size == (a["宽"], a["高"]), (n, t, a)
+            moving(t, [d / f"{t}_{i}.png" for i in range(8)], f"新/渠/{t}_{n}", [x + a["x"], y + a["y"]], ["main", 7], **({"add": True, "keep": True} if a["叠亮"] else {}))
+# 东头接长的一段：凉沟还没接，镜头走到水闸跟前要看得到闸外头。凉沟接上以后把这几张删掉
+END = CANAL / "东头_接长"
+for l, over in (("cliff", ["cliff", 0]), ("main", ["main", 0]), ("影", ["main", 1])): still(l, END / f"{l}.png", f"新/渠/东头_{l}", [CX + 4800, CY], over)
+e = read(END / "位置.json")["水"]
+moving("水", [END / f"水_{i}.png" for i in range(8)], "新/渠/水_东头", [CX + 4800 + e[0], CY + e[1]], ["main", 7])
+for n, d, q in parts:
+    if (d / "近岸.png").exists(): still("近岸", d / "近岸.png", f"新/渠/近岸_{n}", [CX + q["块"][0], CY + q["块"][1]], ["main", 11])
+still("近岸", END / "近岸.png", "新/渠/近岸_东头", [CX + 4800, CY], ["main", 11])
 for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），之前要淡完。新前景上面查过了
     if w["over"][0] == "最前" and "solid" not in w: assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w
 

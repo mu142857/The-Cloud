@@ -3,7 +3,7 @@
   python3 tools/town_map.py → docs/陶瓦镇_整张.png；python3 tools/town_map.py 暗渠 → docs/暗渠_整张.png，上半加了游戏里那层暗；
   python3 tools/town_map.py 集市 [morning/noon/afternoon/evening] → docs/集市_整张.png，不写就是下午。
 背景和跨块的图（data/maps/sand_jing.json）也叠上：背景是镜头在下街时的样子，慢的几层摆在它们正对着的地方；最前面的剪影不画。
-加 --newlook 换成大太阳逆光的新背景。屏 那种再加 --进屋 = 前墙都去掉的样子。
+加 --newlook 换成大太阳逆光的新背景。暗渠那间也能看一屏：y 写 -1960 往下的数，再加 --拍 N 看水闸开到第 N 拍。屏 那种再加 --进屋 = 前墙都去掉的样子。
 只看一屏（和游戏里镜头停在那儿一样，背景、后二后一、最前都按速度摆）：python3 tools/town_map.py 屏 x y [文件]，x y = 镜头左上角，「槐树下」的坐标。
 全照 data/maps/sand.json、各块的 walk.json 和 data/world.json 的人画，前后次序和 scripts/town.gd 一样；最前面那层草（front）不画。"""
 import json, os, random, sys
@@ -16,15 +16,16 @@ M = json.loads((ROOT / os.environ.get("MAP", "data/maps/sand.json")).read_text()
 P = json.loads((ROOT / "data/world.json").read_text())["planets"]["sand"]
 PLACES = {"陶瓦镇": lambda i: not i.startswith(("sand_qu_", "sand_ji_", "sand_ganji", "sand_lan_dong")), "暗渠": lambda i: i.startswith("sand_qu_"), "集市": lambda i: i.startswith(("sand_ji_", "sand_ganji", "sand_lan_dong"))}
 SHOT = [int(v) for v in sys.argv[2:4]] if sys.argv[1:2] == ["屏"] else None
+DEEP = bool(SHOT) and SHOT[1] < -700
 NAME = sys.argv[1] if len(sys.argv) > 1 and not SHOT else "陶瓦镇"
 PART = sys.argv[2] if len(sys.argv) > 2 and not SHOT else "afternoon" if NAME == "集市" else "noon"      # 一天里的哪一段
 B = []
 for b in M["blocks"]:
-    if (PLACES["暗渠"](b["id"]) if SHOT else not PLACES[NAME](b["id"])): continue          # 一屏：地上的全算，走到赶集路、集市也看得到
+    if (PLACES["暗渠"](b["id"]) != DEEP if SHOT else not PLACES[NAME](b["id"])): continue          # 一屏：地上的全算，走到赶集路、集市也看得到；y 在 -700 以上的是暗渠那间
     d = ROOT / "art/areas" / b["id"]
     B.append(dict(id=b["id"], x=b["at"][0], y=b["at"][1], d=d, w=fresh.walk(b["id"], "--newlook" in sys.argv)))
 X0, Y0 = min(b["x"] for b in B), min(b["y"] for b in B)
-W, H = max(b["x"] + b["w"]["size"][0] for b in B) - X0, max(b["y"] + b["w"]["size"][1] for b in B) - Y0
+W, H = max(b["x"] + b["w"]["size"][0] for b in B) - X0 + 260 * DEEP, max(b["y"] + b["w"]["size"][1] for b in B) - Y0
 HOME = ROOT / "art/areas" / M["home"]                                          # 天和远景整颗星球共用
 ground = next((b for b in B if b["id"] == M["home"]), B[0])                    # 地平线照这一块的高低摆
 
@@ -65,6 +66,8 @@ def crowd(im, C, open_):
 
 J = json.loads((ROOT / M["scenery"].replace("res://", "")).read_text()) if "scenery" in M and NAME == "陶瓦镇" else None
 NEW = "--newlook" in sys.argv
+F = json.loads((ROOT / M["fresh"][6:]).read_text()) if NEW and "fresh" in M else {}
+ROOM = F.get("views", {}).get("暗渠", {})
 CAM = SHOT or [480, 199]                                                       # 整张图里背景的高低照镜头在下街时
 
 
@@ -75,7 +78,9 @@ def backdrop(im):
         if not SHOT and l["at"][0] > 0: continue          # 往东接长的几张，整图里本来就是一张接一张铺满的
         t = Image.open(ROOT / l["pic"][6:]).convert("RGBA")
         if faded(l) < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * faded(l))))
-        x = l["at"][0] - round((CAM[0] - f["zero"][0]) * l["speed"][0]); y = l["at"][1] - round((CAM[1] - f["zero"][1]) * l["speed"][1])
+        cx, cy = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else CAM      # 暗渠那间：从它自己的左上角算，街面低几像素（scripts/area.gd 的 _sync_backdrop）
+        a, b = f["reach"][2:]; cy = min(max(cy, a), b) if DEEP else cy
+        x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])
         if SHOT:
             if NEW: things(im, f, l, y - l["at"][1], x, True)
             for k in (range(x % t.width - t.width, 480, t.width) if l.get("loop") else [x]): put(im, t, CAM[0] - X0 + k, CAM[1] - Y0 + y, l.get("add"))
@@ -88,7 +93,7 @@ def backdrop(im):
 def faded(l):
     """这一层现在露几成，和 backdrop.gd 的 sync 一样"""
     if "fade_x" not in l or not SHOT: return 1
-    k = min(1, max(0, (CAM[0] - l["fade_x"][0]) / (l["fade_x"][1] - l["fade_x"][0])))
+    k = min(1, max(0, (CAM[0] - (ground["x"] if DEEP else 0) - l["fade_x"][0]) / (l["fade_x"][1] - l["fade_x"][0])))
     return 1 - k * k * (3 - 2 * k)
 
 
@@ -143,10 +148,11 @@ def whole(open_):
             q = ROOT / "art/newlook" / f.relative_to(ROOT / "art"); f = q if q.exists() else f
         if f.exists(): put(im, Image.open(f).convert("RGBA"), b["x"] - X0 + round(at[0]), b["y"] - Y0 + round(at[1]))
     for n in ("cliff", "upper", "lower", "main"):
+        if n == "main" and DEEP and NEW: gate(im, False)
         for b in B:
             for l in b["w"]["layers"]:
                 if l["name"] == n: pic(b, n, l.get("at", (0, 0)))
-        for k in range(1, 7): wides(im, [[n, k]] if n != "main" else [["main", k - 1]] if k < 4 else [], open_)
+        for k in range(7): wides(im, [[n, k]] if n != "main" else [["main", k - 1]] if 0 < k < 4 else [], open_)
     def houses(*parts):
         for part in parts:
             for b in B:
@@ -166,13 +172,36 @@ def whole(open_):
     if not open_: houses("前墙")
     props(False)
     wides(im, [["main", 7]], open_)
+    if DEEP and NEW: gate(im, True)
     for path in M.get("crowd", []): crowd(im, json.loads((ROOT / path.replace("res://", "")).read_text()), open_)
     folk(False)
     wides(im, [["main", 8]], open_)
     if not open_: houses("前景")
-    wides(im, [["main", 10]], open_)
+    wides(im, [["main", 10], ["main", 11]], open_)
     if SHOT: wides(im, [["最前", 0]], open_); wides(im, [["最前", 1]], open_)
     return im
+
+
+def gate(im, water):
+    """暗渠东头的水闸，和 scripts/sluice.gd 一样算。--拍 N = 开闸第 N 拍，不写 = 关着，25 起 = 开了。water = 主层前面的几样，False = 主层后面的闸板"""
+    q = json.loads((ROOT / M["under"][0][6:].replace(".json", "_new.json")).read_text())["sluice"]
+    t = int(sys.argv[sys.argv.index("--拍") + 1]) if "--拍" in sys.argv else -1
+    x0, y0, up, i = ground["x"] - X0, ground["y"] - Y0, 0 if t < 0 else q["up"][min(t, 24)], 0
+    front = -10 ** 6 if t >= 20 or t < 0 else q["front"][min(max(t - 2, 0), 17)]
+    def one(n, k, at=None, cut=0, add=False, dim=1):
+        p = q["pics"][n]; w, h = p["size"]; a = at or p["at"]; c = min(max(cut - a[0], 0), w)
+        s = Image.open(ROOT / p["pic"][6:]).convert("RGBA").crop((c, k * h, w, k * h + h))
+        if dim < 1: s = Image.merge("RGBA", [v.point(lambda e: int(e * dim)) for v in s.split()[:3]] + [s.getchannel("A")])
+        put(im, s, x0 + a[0] + c, y0 + a[1], add)
+    if not water: return one("闸板", 0, [q["pics"]["闸板"]["at"][0], q["pics"]["闸板"]["at"][1] - up])
+    if t < 0: return one("漏水", i)
+    if up: one("开闸光", 0, add=True, dim=up / 92)
+    if t >= 15: one("开闸水光", i)
+    if t < 9: one("沟落", t)
+    if 3 <= t < 15: one("涨水", i, cut=front + 22)
+    if 15 <= t < 25: one("退水", t - 15, cut=front + 22)
+    if 2 <= t < 20: one("浪头", t - 2, q["crest"][t - 2])
+    if 1 <= t < 17: one("喷", t - 1)
 
 
 def veil(im, part="noon"):

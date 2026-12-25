@@ -159,7 +159,7 @@ p = draw_prop("tub", 58, 18, 7); p.box(4, 0, 54, 2, lch(.70, .05, 60)); p.im.sav
 roofs = lambda l: l["top"] if l["w_top"] > 60 else round(roof_low(l["x"]) + 6)
 ride = D["rides"][0]
 out = dict(_comment="tools/anqu_build.py 生成，别手改。写法看 scripts/under.gd 开头", block="sand_qu_s1", dark=dict(rect=[Q.x0, Q.y0, Q.w, Q.h], pic="res://art/areas/sand_qu_s1/暗.png"),
-           lights=[dict(l, roof=roofs(l)) for l in D["lights"]], lamps=D["lamps"], water=[dict(line=D["water"]["main"], deep=18, flow=-34, falls=[[f["x0"], f["x1"]] for f in D["water"]["fall"]]), dict(line=P, deep=34, flow=0, shelf=True)],
+           lights=[dict(l, roof=l.get("roof", roofs(l))) for l in D["lights"]], lamps=D["lamps"], water=[dict(line=D["water"]["main"], deep=18, flow=-34, falls=[[f["x0"], f["x1"]] for f in D["water"]["fall"]]), dict(line=P, deep=34, flow=0, shelf=True)],
            fish=dict(line=P, count=6), tub=dict(path=ride["path"], speed=ride["speed"], bumps=ride["bumps"], pic="res://art/areas/sand_qu_s1/木盆.png", berths=[berth(n) for n in ride["get_on"]]))
 (ROOT / "data/maps/sand_qu.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
 print("木盆停在", out["tub"]["berths"])
