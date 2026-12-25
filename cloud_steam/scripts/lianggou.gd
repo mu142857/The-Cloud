@@ -133,15 +133,19 @@ func _draw_heat(i: Dictionary) -> void:
 
 func _show_far() -> void:
 	var on: bool = _cam.y <= float(spec.far_until) and _cam.x + 480.0 > float(spec.far_clip[0])
-	for i in _far: _put(i, on and _shown(i))
+	for i in _far: _put(i, on and _shown(i) and _seen(i))
 	var f: Array = spec.out_fade            # 坐筐往下：沟里自己那套外头，慢慢换成镇上的天
 	var a := 1.0 - smoothstep(float(f[0]), float(f[1]), _cam.y)
 	var see: bool = a > 0.0 and _view().intersects(_out_mask.zone)
 	_out_mask.node.self_modulate.a = a
 	_put(_out_mask, see)
 	for i in _out:
-		_put(i, see and _shown(i))
-		i.node.position -= _out_mask.node.position
+		_put(i, see and _shown(i) and _seen(i))
+		if i.on: i.node.position -= _out_mask.node.position
+
+## 走得慢的远处：滚到画面外头了就不画（也不读，见 _near）
+func _seen(i: Dictionary) -> bool:
+	return _view().intersects(Rect2(place(i, _cam), i.size))
 
 # ---------------------------------------------------------------- 傍晚
 ## 每种东西乘的颜色不一样，跟着镜头高低慢慢变。「近」和「前」顶掉 air.gd 推给材质的（它每帧来问 dusk()），别的在自己的 self_modulate 上补：想要的 ÷ 材质已经乘过的。
@@ -205,7 +209,7 @@ func dusk(q: Dictionary, k: float) -> void:
 	var was := night
 	night = k
 	if k == 0.0 and was == 0.0: return
-	var cam := area.origin - at
+	var cam: Vector2 = area.origin - at
 	var w := share(cam)
 	var tones := tones_at(cam)
 	for n in tones: tones[n] = Vector3.ONE.lerp(tones[n], k)

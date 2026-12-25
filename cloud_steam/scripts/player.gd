@@ -275,6 +275,7 @@ func _move(dt: float) -> void:
 
 	if buffer_t > 0.0 and on_floor and held("down") and area.is_stairs(on_path) and area.floor_below(feet()):      # 台阶上按着 ↓ 跳：穿下去
 		thru = on_path
+		step = {}
 		drop_t = 0.25
 		drop_y = position.y
 		position.y += 2.0
@@ -299,6 +300,7 @@ func _move(dt: float) -> void:
 			if wind <= 0.0: wind = look.jump_delay() + dt
 		else:
 			velocity.y = -JUMP_V
+			step = {}
 		buffer_t = 0.0
 		coyote_t = 0.0
 	if wind > 0.0:
@@ -355,29 +357,37 @@ func _choose(dir: int) -> void:
 ## 只按 ↑ / ↓：上下台阶、走去爬梯子，返回自己往哪边走。松开就停；到了那一头就停，松开再按才接着走
 func _steps() -> int:
 	var key := "up" if held("up") else "down"
-	if held("up") == held("down") or key == wait_key or not is_on_floor() or wind > 0.0:
+	if held("up") == held("down") or key == wait_key or wind > 0.0:
+		step = {}
+		return 0
+	# 上陡台阶时身子会离地一帧两帧：脚还在正走着的那道边上，就当没离开，接着走。不然一帧地上一帧空中，走着走着就停在半腰。跳起来、穿下去的已经把 step 清掉了
+	var mine := on_path
+	if mine < 0 and step.get("in", false) and step.key == key:
+		var gap: float = area.path_y(step.path, position.x, INF) - position.y
+		if gap >= -8.0 and gap <= 16.0: mine = step.path
+	if not is_on_floor() and mine < 0:
 		step = {}
 		return 0
 	if step.is_empty() and not area.ladder_at(position, -1 if key == "up" else 1).is_empty(): return 0      # 就站在梯子跟前：梯子先
 	var f := feet()
-	var on: bool = area.is_stairs(on_path) or step.get("path", -2) == on_path and step.key == key
-	if step.get("in", false) and step.path != on_path and absf(area.step_end(step.path, "down" if key == "up" else "up").x - f.x) < 14.0: on = false      # 刚迈上去，脚跟还搭着旁边那条
+	var on: bool = area.is_stairs(mine) or step.get("path", -2) == mine and step.key == key
+	if step.get("in", false) and step.path != mine and absf(area.step_end(step.path, "down" if key == "up" else "up").x - f.x) < 14.0: on = false      # 刚迈上去，脚跟还搭着旁边那条
 	if on:
-		var end: Vector2 = area.step_end(on_path, key)
+		var end: Vector2 = area.step_end(mine, key)
 		var left := end.x - f.x
-		var next: Dictionary = area.step_near(end, on_path, key, facing, on_path)
+		var next: Dictionary = area.step_near(end, mine, key, facing, mine)
 		if not next.is_empty() and next.pos.distance_to(end) > 2.0: next = {}
 		if absf(left) > 3.0:
 			var brake := velocity.x * velocity.x * DECEL_TIME / (2.0 * RUN_SPEED)
-			step = {"path": on_path, "key": key, "in": true}
+			step = {"path": mine, "key": key, "in": true}
 			return int(signf(left)) if absf(left) > brake + 1.0 or not next.is_empty() else 0
 		if next.is_empty():
 			if absf(velocity.x) < 20.0:
 				wait_key = key                      # 到了：键不松，不顺手去爬旁边的梯子
 				step = {}
 			return 0
-	var s: Dictionary = area.step_near(f, on_path, key, facing, on_path if on else -1, step.get("path", -1))
-	var l: Dictionary = area.ladder_near(f, on_path, -1 if key == "up" else 1, area.STEP_NEAR if key == "up" or not area.is_platform(on_path) else 0.0)
+	var s: Dictionary = area.step_near(f, mine, key, facing, mine if on else -1, step.get("path", -1))
+	var l: Dictionary = area.ladder_near(f, mine, -1 if key == "up" else 1, area.STEP_NEAR if key == "up" or not area.is_platform(mine) else 0.0)
 	if not l.is_empty() and (s.is_empty() or absf(l.x - f.x) <= absf(s.pos.x - f.x)) and not step.get("in", false):
 		return int(signf(l.x - f.x)) if absf(l.x - f.x) > 2.0 else 0
 	if s.is_empty():

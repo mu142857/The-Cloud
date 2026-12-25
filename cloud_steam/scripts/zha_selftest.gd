@@ -112,6 +112,7 @@ func _open() -> void:
 	t.ok(tub.x < from, "浪过去了盆没跟来")
 
 func _after() -> void:
+	var tub: Dictionary = u.boats[-1]
 	await t.get_tree().process_frame
 	t.ok(s.is_open() and not s.opening() and not s.pull() and s.head() == 0.0 and not p.frozen, "开完了状态不对")
 	_only(["闸板", "开闸光", "开闸水光"] if not s.by_sun() else ["闸板", "开闸水光"], "开了以后")

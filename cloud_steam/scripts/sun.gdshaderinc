@@ -54,7 +54,7 @@ float cover(vec2 p) {
 }
 vec3 plain_at(vec2 p) {
 	float line = plain_ground[0].y;
-	for (int i = 0; float(i) < plain_grounds - 1.0; i++) {
+	for (int i = 0; i < int(plain_grounds) - 1; i++) {          // 条件不能拿 float(…) 开头，Godot 会当成在声明变量
 		if (p.x >= plain_ground[i].x) line = mix(plain_ground[i].y, plain_ground[i + 1].y, clamp((p.x - plain_ground[i].x) / (plain_ground[i + 1].x - plain_ground[i].x), 0.0, 1.0));
 	}
 	float deep = plain_grounds > 0.0 ? clamp(floor((p.y - line) / 7.0) / 3.0, 0.0, 1.0) : 0.0;

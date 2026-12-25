@@ -76,7 +76,7 @@ func _outside_ladders() -> void:
 				town.leave(id)
 	t.ok(n >= 3, "只试了 %d 处，瓦匠家的长梯没试到" % n)
 	await _at("sand_huaishu/瓦匠家门口")
-	var long: Dictionary = town.props.filter(func(q): return str(q.spec.id) == "瓦匠家靠墙的长梯")[0]
+	var long: Dictionary = town.props[town._index["sand_huaishu/瓦匠家靠墙的长梯"]]
 	t.ok(long.node != null and long.node.visible, "人在街上，看不见瓦匠家的长梯")
 	town.enter("sand_huaishu/yan")
 	await t.f(60)
@@ -102,19 +102,8 @@ func _roofs(fresh: Dictionary) -> void:
 				var y := 0.0
 				for i in pts.size() - 1: if x >= pts[i].x and x <= pts[i + 1].x: y = lerpf(pts[i].y, pts[i + 1].y, (x - pts[i].x) / (pts[i + 1].x - pts[i].x))
 				n += 1
-				t.ok(_solid(Vector2i(x, roundi(y))), "%s→%s 在 %d 脚下没有画" % [g.a, g.b, x - o.x])
+				t.ok(t.footed(Vector2i(x, roundi(y))), "%s→%s 在 %d 脚下没有画" % [g.a, g.b, x - o.x])
 	t.ok(n > 60, "只看了 %d 处屋顶" % n)
-
-func _solid(q: Vector2i) -> bool:
-	for d in range(0, 4):
-		for h in town.houses.values():
-			if h.body and _hit(town._rgba(h.body), q + Vector2i(0, d) - Vector2i(h.body.position)): return true
-		for s in a.stream.solid(Rect2(q, Vector2(2, 6))): if _hit(town._rgba(s.node, s.path), q + Vector2i(0, d) - Vector2i(s.at)): return true
-		for w in a.stream.wides: if w.node and w.ratio.x == 1.0 and _hit(town._rgba(w.node, w.path), q + Vector2i(0, d) - Vector2i(w.node.position)): return true
-	return false
-
-func _hit(im: Image, q: Vector2i) -> bool:
-	return Rect2i(Vector2i.ZERO, im.get_size()).has_point(q) and im.get_pixelv(q).a > 0.5
 
 ## 街西头的矮墙 → 缸婆家 → 横杆 → 面铺 → 瓦坯垛 → 槐树粗枝 → 大台阶 → 拉坯铺 → 屋顶梯脚 → 瓦匠家的圆拱 → 竹架
 func _hop() -> void:

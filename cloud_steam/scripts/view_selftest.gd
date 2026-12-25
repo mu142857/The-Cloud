@@ -32,7 +32,7 @@ func _rooms() -> void:
 		var r: Dictionary = a.room_at(p.position)
 		t.ok(r.name == q[1], "%s 该算在 %s，算成了 %s" % [q[0], q[1], r.name])
 		t.ok(r.frame.encloses(Rect2(main.cam_pos.round(), main.VIEW)), "%s 镜头 %s 出了框 %s" % [q[0], main.cam_pos, r.frame])
-		t.ok(a.backdrop.visible == (q[1] == "陶瓦镇" or q[1] in ["赶集路", "集市"] and a.backdrop.a > 0.0), "%s 镇上的背景露不露不对" % q[0])
+		t.ok(a.backdrop.visible == (main.newlook or q[1] == "陶瓦镇" or q[1] in ["赶集路", "集市"] and a.backdrop.a > 0.0), "%s 镇上的背景露不露不对" % q[0])      # 新画面里暗渠上头也看得见远处的天（sand_new.json 的 back）
 	# 每个地方都在一间有名字的房里
 	for n in a.nodes:
 		var k: Dictionary = a.room_at(a.v(a.nodes[n]))

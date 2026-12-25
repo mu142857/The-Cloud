@@ -286,6 +286,18 @@ func _segment(body: StaticBody2D, a: Vector2, b: Vector2, one_way: bool) -> Coll
 	body.add_child(cs)
 	return cs
 
+## 立在 (x, y) 的挡墙最高能多高：头上有别的路横过去（台阶从死胡同顶上跨过），墙只到那条路底下，不然走在上面的人也给挡住
+func _headroom(x: float, y: float, most: float) -> float:
+	for p in floor_paths:
+		if p.house != "": continue
+		for i in p.points.size() - 1:
+			var a: Vector2 = p.points[i]
+			var b: Vector2 = p.points[i + 1]
+			if a.x == b.x or x < minf(a.x, b.x) or x > maxf(a.x, b.x): continue
+			var gap := y - lerpf(a.y, b.y, (x - a.x) / (b.x - a.x))
+			if gap > 20.0: most = minf(most, gap - 2.0)
+	return most
+
 func _build_geometry() -> void:
 	var walls := _static(L_WALL, "Walls")
 	var walls_of := {}                    # 大地图一块一个墙体：开关一扇门只惊动那一块
@@ -347,7 +359,7 @@ func _build_geometry() -> void:
 			if fp.house != "":              # 楼上的地板：墙只到楼顶那么高，出了屋就没有
 				fp.shapes.append(_segment(fp.wall, Vector2(wx, end.y - 56), Vector2(wx, end.y + 4), false))
 				continue
-			_segment(fp.wall, Vector2(wx, end.y - wall_h), Vector2(wx, end.y + 4), false)
+			_segment(fp.wall, Vector2(wx, end.y - _headroom(wx, end.y, wall_h)), Vector2(wx, end.y + 4), false)
 	# 梯子两头有没有地面：没有地面的一头（比如梯子顶上就是一扇门）晨就挂在梯子上，不松手掉下去
 	for l in ladders:
 		for end in ["a", "b"]:

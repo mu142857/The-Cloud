@@ -143,7 +143,8 @@ static func _fresh(w: Dictionary, f: Dictionary) -> Dictionary:
 			g["no"] = n
 			w.paths.append(g)
 			n += 1
-	w["moves"] = w.get("moves", []).filter(func(m): return not gone.has(m.a) and not gone.has(m.b)) + f.get("moves", [])
+	var steps: Array = f.get("moves", [])          # 同一步（a、b、how 都一样）的用新的
+	w["moves"] = w.get("moves", []).filter(func(m): return not gone.has(m.a) and not gone.has(m.b) and not steps.any(func(g): return g.a == m.a and g.b == m.b and g.how == m.how)) + steps
 	w["open_ends"] = w.get("open_ends", []).filter(func(e): return not gone.has(e)) + f.get("open_ends", [])
 	for g in gone: w.nodes.erase(g)
 	return w

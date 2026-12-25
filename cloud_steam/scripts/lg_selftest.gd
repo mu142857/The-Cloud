@@ -2,7 +2,7 @@ extends RefCounted
 ## 凉沟自测：--towntest=lg --newlook --planet=sand
 ## 图都在、大小对；每个地方镜头不出框、不缺图；四间屋进得去出得来；从黑道钻出来镜头滑过去不跳；没开闸走不过去；
 ## 变傍晚、走出去、再天亮；摇绞盘两边的水照同一张表落；木盆关着停在闸前、开着一路漂到陶瓦镇；菜筐松刹车、坐下去、叫过来、半路掉头；来回跑节点不涨。
-## 走每条路、每一跳、上下梯子、进屋走一遍另外有一份：--towntest=walk,steps,room --in=gou（lg_walk）。
+## 走每条路、每一跳、上下梯子、进屋走一遍另外有六份：--towntest=walk --in=gou 分三段（lg_walk0～2），steps 分两份（lg_steps0～1），room 一份（lg_room）。
 
 var t: Node
 var main: Node
@@ -82,6 +82,7 @@ func _places() -> void:
 	print("TOWN 凉沟 %d 个地方都站过" % n)
 
 func _rooms() -> void:
+	var lamps: Array = g._lamps.map(func(i): return i.node)      # 傍晚才亮的灯和屋里，现在是晌午
 	for id in a.town.houses:
 		if not str(id).begins_with("sand_lg_"): continue
 		var h: Dictionary = a.town.houses[id]
@@ -92,7 +93,7 @@ func _rooms() -> void:
 		await _tap("up")
 		t.ok(await t.until(func(): return h.open >= 1.0, 3.0), "%s 进不去" % id)
 		await t.f(20)
-		for w in h.inner: t.ok(w.visible, "进了 %s，屋里的东西没出来" % id)
+		for w in h.inner: t.ok(w.visible != (w in lamps), "进了 %s，屋里的 %s %s" % [id, w.name, "没出来" if not w.visible else "晌午就亮了"])
 		t.ok(g._cover == 0.0 and g._front.all(func(i): return not i.node.visible), "进了 %s，前景还挡着" % id)
 		await t.f(20)
 		await _tap("down")
