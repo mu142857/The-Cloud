@@ -242,7 +242,7 @@ def nest_and_mast(c, mast=True, nest=True):
         c.put(c.line([(bx + 1, 26), (bx + 22, by + 15)], 1) & (c.mid < 0), IRON, -1)             # 拉线
         c.put(c.pts([(bx, 1)]), ORG, 0)
     if not nest: return
-    # 窝：搭在炮口最高的那个角上。草棍、一截毛线、两根羽毛
+    # 窝：搭在炮口最高的那个角上。草棍、两颗蛋
     nx, ny = 211, 37
     ne = c.ell(nx - 9, ny - 3, nx + 9, ny + 5) & (Y >= ny - 1)
     c.put(ne, TWIG, q(1.4 * relief(ne, 3)) - 1. * (((X * 2 + Y * 3).astype(int) % 5) == 0) + 1. * (((X * 3 - Y * 2).astype(int) % 7) == 0))
@@ -250,7 +250,6 @@ def nest_and_mast(c, mast=True, nest=True):
     for i in range(11):
         x0 = nx + r.uniform(-9, 9); y0 = ny + r.uniform(-1, 4); d = r.uniform(-1, 1)
         c.put(c.line([(x0, y0), (x0 + 5 * d, y0 - r.uniform(1, 4))], 1), TWIG, int(r.integers(-2, 2)))
-    c.put(c.curve([(nx - 7, ny + 3), (nx - 11, ny + 8), (nx - 9, ny + 13), (nx - 12, ny + 17)], 1), PINK, 0)     # 垂下来的毛线
     c.put(c.pts([(nx - 2, ny - 2), (nx - 1, ny - 2), (nx + 3, ny - 2)]), WHITE, 0)                               # 两颗蛋的顶
     c.put(c.pts([(nx - 2, ny - 1), (nx - 1, ny - 1), (nx + 3, ny - 1), (nx + 4, ny - 1)]), WHITE, -1)
 

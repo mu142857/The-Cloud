@@ -19,7 +19,8 @@ import pk_art as A
 from pk_art import Lay, G, MW, MX, MY, UX, UY, NX, NY, HW, q, relief
 
 OUT = A.OUT / '_preview'
-N, FIRE, FPS = 84, 18, 20
+N, FIRE, FPS = 84, 18, 20                    # 一发 84 帧；样片连打两发
+AWAY = False                                 # 这一发鸟巢是不是整个飞走（少见）。平时只是被震到上方再落回来
 RECOIL = [8, 9, 8, 6, 5, 4, 3, 2, 2, 1, 1]
 SHAKE = [(0, 8), (3, -7), (-3, 6), (2, -5), (-1, 4), (1, -3), (0, 3), (-1, -2), (0, 2), (1, -2), (0, 1), (0, -1), (0, 1), (0, -1), (0, 1), (0, 0), (0, -1)]
 NEST_X, NEST_Y = 211, 40                     # 窝那一块的中心（平时搭在炮口最高的角上）
@@ -119,6 +120,10 @@ BIRDS = [(-50, -8, 0, 0), (-28, -24, 3, 0), (14, -26, 1, 0), (-62, 6, 5, 0), (0,
 def nest_pos(f):
     """窝的中心和转了几个 90 度。震飞：往左上抛出去打转；被鸟接住以后拎回来。"""
     fly = lambda t: (NEST_X - 2.6 * t, NEST_Y - 3.2 * t + .16 * t * t)
+    if not AWAY:                                          # 常见：直直弹起来 25 格，落回原位，再颠两下
+        if f < 0: return NEST_X, NEST_Y, 0
+        if f <= 22: return NEST_X + (1 if 4 < f < 18 else 0), NEST_Y - 4.6 * f + .21 * f * f, 0
+        return NEST_X, NEST_Y - (3, 4, 3, 0, 1, 1, 0)[f - 23] if f < 30 else NEST_Y, 0
     if f < 0 or f >= HOME: return NEST_X, NEST_Y, 0
     if f < CATCH: return (*fly(f), (f + 1) // 2)
     x0, y0 = fly(CATCH); t = (f - CATCH) / (HOME - CATCH); e = t * t * (3 - 2 * t)
@@ -127,7 +132,7 @@ def nest_pos(f):
 
 def draw_nest(img, L, f, rec):
     x, y, rot = nest_pos(f)
-    if f < 0 or f >= HOME: x, y = x - .707 * rec, y + .707 * rec
+    if f < 0 or (AWAY and f >= HOME): x, y = x - .707 * rec, y + .707 * rec
     sp = np.rot90(L['nest'], -rot)
     x0, y0 = int(round(x)) - 12, int(round(y)) - 12
     for yy in range(24):
@@ -137,11 +142,11 @@ def draw_nest(img, L, f, rec):
 
 def birds(img, f):
     nx, ny = 211, 35
-    if f < 0 or f >= HOME + 7:                                   # 蹲在窝里：只露两个头
+    if f < 0 or f >= (HOME + 7 if AWAY else 54):                                   # 蹲在窝里：只露两个头
         for dx in (-3, 4): img[ny - 1, nx + dx] = (*WHITE, 255); img[ny - 1, nx + dx + 1] = (*BEAK, 255)
         return
     for i, (tx, ty, ph, small) in enumerate(BIRDS):
-        dur = HOME + ph
+        dur = (HOME + ph) if AWAY else 40 + ph * 2
         t = min(1., f / dur)
         if t >= 1: continue
         out = math.sin(math.pi * min(1., t * 1.15) ** .6) if t < .87 else math.sin(math.pi * 1. ** .6) + (1 - t) / .13 * 0
@@ -150,7 +155,7 @@ def birds(img, f):
         ca, sa = math.cos(ang), math.sin(ang)
         x = nx + (tx * ca - ty * sa) * out; y = ny - 3 + (tx * sa + ty * ca) * out * .9 - 6 * out
         vx = (tx * ca - ty * sa) * (1 if t < .45 else -1)
-        if f >= CATCH - 8:                                # 去追窝：四只大的叼着边拎回来，小的跟在后面
+        if AWAY and f >= CATCH - 8:                                # 去追窝：四只大的叼着边拎回来，小的跟在后面
             gx, gy, _ = nest_pos(max(f, CATCH))
             ox, oy = ((-9, -7), (9, -8), (-4, -10), (5, -11), (0, -15), (-14, -3), (14, -4), (-19, 2))[i]
             w_ = min(1., (f - (CATCH - 8)) / 8.)
@@ -256,11 +261,13 @@ if __name__ == '__main__':
     only = [int(a) for a in sys.argv[1:]]
     L = static_layers()
     if only:
-        for i in only: Image.fromarray(frame(L, i)).resize(((MW - 16) * 3, 254 * 3), Image.NEAREST).save(f'/tmp/pk_f{i:02d}.png')
+        for i in only: globals()['AWAY'] = i >= N; Image.fromarray(frame(L, i % N)).resize(((MW - 16) * 3, 254 * 3), Image.NEAREST).save(f'/tmp/pk_f{i:02d}.png')
         sys.exit()
     tmp = Path('/tmp/pk_frames'); tmp.mkdir(exist_ok=True)
-    for i in range(N):
-        Image.fromarray(frame(L, i)).save(tmp / f'{i:03d}.png')
+    for shot, away in enumerate((False, True)):
+        globals()['AWAY'] = away
+        for i in range(N):
+            Image.fromarray(frame(L, i)).save(tmp / f'{shot * N + i:03d}.png')
     for i, name in ((FIRE, '开火那一帧'), (FIRE + 3, '开火后第3帧'), (FIRE + 12, '开火后第12帧')):
         Image.open(tmp / f'{i:03d}.png').resize(((MW - 16) * 3, 254 * 3), Image.NEAREST).save(OUT / f'发射_{name}_3倍.png')
     ff = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS), '-i', str(tmp / '%03d.png')]
