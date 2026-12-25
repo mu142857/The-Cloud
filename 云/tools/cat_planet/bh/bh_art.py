@@ -436,8 +436,8 @@ def build_front():
 # ---------------------------------------------------------------- 梦幻的光
 # 作者（Lyu）12-25：「整体光照不够梦幻」。做法：天换成黄昏刚过的紫，所有层乘一层暗紫蓝；
 # 花穗、小花和项圈的灯不乘（自己发光），再在它们周围叠两圈硬边的光晕；加一轮大月亮、月光柱和萤火。
-DUSK = [(.36, .060, 285), (.40, .068, 292), (.45, .075, 300), (.51, .080, 312), (.58, .085, 328), (.65, .088, 345),
-        (.72, .085, 5), (.78, .080, 25), (.83, .075, 45), (.87, .070, 62), (.89, .065, 75)]
+DUSK = [(.24, .050, 280), (.27, .058, 285), (.30, .066, 290), (.34, .072, 296), (.38, .078, 304), (.43, .082, 314),
+        (.48, .084, 326), (.53, .084, 340), (.58, .082, 355), (.63, .080, 12), (.67, .078, 28)]
 MOON = oklch(.96, .035, 95); MOONX, MOONY, MOONR = 318, 74, 25
 GLOW_L = oklch(.86, .07, 310); GLOW_C = oklch(.88, .085, 196); FLY = oklch(.95, .10, 105)
 
@@ -452,7 +452,7 @@ def build_sky():
     for i in range(70):                                                     # 星星：越往上越多
         x, y = int(r.uniform(0, W)), int(r.uniform(0, 120) ** 1.0 * r.uniform(.2, 1))
         a[y, x] = a[y, x] * .35 + np.array(oklch(.95, .02, 250), float) * .65
-    cl_hi, cl_lo = np.array(oklch(.80, .07, 20), float), np.array(oklch(.56, .075, 320), float)       # 云：下沿被余晖照成粉的
+    cl_hi, cl_lo = np.array(oklch(.62, .08, 10), float), np.array(oklch(.36, .07, 310), float)       # 云：下沿被余晖照成粉的
     for (cx, cy, w, h) in ((90, 78, 120, 6), (400, 58, 130, 7), (210, 126, 170, 5), (430, 150, 110, 4), (60, 160, 130, 4)):
         d = ((XX - cx) / w) ** 2
         top = cy - h * (1 - d) * (.6 + .4 * np.sin(XX * .11 + cy)) - 1.2 * np.sin(XX * .31 + cy)
@@ -567,14 +567,14 @@ if __name__ == '__main__':
     (OUT / '_preview').mkdir(parents=True, exist_ok=True)
     L = {}
     L['sky'] = build_sky()
-    L['ridge'] = dusk(S.build_ridge(), (.62, .50, .74), lift=(22, 14, 30), glow=False)
-    L['far'] = dusk(S.build_far(), (.52, .48, .72), lift=(16, 10, 26), glow=False)
-    L['midfar'] = dusk(S.build_midfar(), (.50, .46, .70), lift=(12, 8, 22), glow=False)
-    L['mid'] = dusk(build_mid(), (.52, .59, .75), lift=(8, 6, 18), keep=.8)
+    L['ridge'] = dusk(S.build_ridge(), (.40, .32, .52), lift=(14, 8, 24), glow=False)
+    L['far'] = dusk(S.build_far(), (.34, .31, .50), lift=(10, 6, 20), glow=False)
+    L['midfar'] = dusk(S.build_midfar(), (.31, .29, .47), lift=(8, 5, 16), glow=False)
+    L['mid'] = dusk(build_mid(), (.33, .39, .53), lift=(5, 4, 12), keep=.7)
     back, front = build_main()
-    L['main'] = light_pools(dusk(np.array(flatten_main(back, front)), (.50, .61, .76)))
+    L['main'] = light_pools(dusk(np.array(flatten_main(back, front)), (.34, .43, .57)))
     L['light'] = build_light()
-    L['front'] = dusk(build_front(), (.42, .44, .66), keep=.7)
+    L['front'] = dusk(build_front(), (.26, .28, .46), keep=.55)
     L = {k: Image.fromarray(v) for k, v in L.items()}
     for k, im in L.items(): im.save(OUT / f'{k}.png')
     strip = compose(L, 0, MW); strip.save(OUT / '_preview' / '整片田.png')
