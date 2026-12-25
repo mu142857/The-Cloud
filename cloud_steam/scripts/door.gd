@@ -111,6 +111,8 @@ func still(h: Dictionary) -> bool:
 func step(h: Dictionary, dt: float) -> void:
 	var on: bool = h.inside
 	var w: Dictionary = h.way
+	var hush: float = h.hush
+	var was := [h.open, w.doors.map(func(d: Dictionary) -> int: return d.f)]
 	if on != w.was:
 		w.was = on
 		if act.is_empty() and (h.open <= NONE or h.open >= 1.0): w.from = _around(h)
@@ -123,8 +125,11 @@ func step(h: Dictionary, dt: float) -> void:
 		if h.open < 0.1: h.hush = move_toward(h.hush, 0.0, dt / HUSH)
 		if h.hush > 0.0 or h.dim > 0.0: h.open = maxf(h.open, NONE * 0.5)      # open 归零 = 全都还原了，别处都认这个
 	for d in w.doors: _swing(h, d, dt)
-	var a := 1.0 - smoothstep(0.0, 1.0, h.hush)
-	for n in h.walls: if n != h.front: town._fade(n, a)
+	if h.hush != hush:                   # 没变就不碰：别处也在管它们的淡入淡出
+		var a := 1.0 - smoothstep(0.0, 1.0, h.hush)
+		for n in h.walls:
+			if n != h.front: town._fade(n, a)
+	if was == [h.open, w.doors.map(func(d: Dictionary) -> int: return d.f)]: return
 	if h.spec.get("inner", false): _show_inner(h)
 	elif h.front: _cut(h)
 

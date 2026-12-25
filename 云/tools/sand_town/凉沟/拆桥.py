@@ -126,6 +126,10 @@ def 主():
             r = np.random.RandomState(x); [立(后, [(g, [x + o - gx, y0 - gy])]) for o in (-6, 6) for g, (gx, gy) in (N.拴桩(W, R, J.朝(x), r),)]
     for t in 台们: 件.append(抄台(t, 前, 后, T))
     for i, (x0, x1, c, sd) in enumerate(床们): q, m, a = 做床(f'吊床{i + 1}', x0, x1, c, sd, T); 件.append(q); 后[m] = a[m]
+    for x0, x1, *_ in 床们:                                                                  # 绳头在横杆上绕三道
+        for cx in (x0 - 14, x1 + 13):
+            c = cx - 全[0]; r = np.nonzero(后[1436:1462, c - 3, 3])[0] + 1436; r0, r1 = r.min(), r.max()
+            for y in range(r0 - 1, r1 + 2): 后[y, c - 1:c + 2] = (*绳[3 if y < r0 + 1 else (1, 2)[(y - r0) % 2]][:3], 255); 后[y, c + 1] = (*绳[1][:3], 255)
     件.append(做棚(后, 前, T)); 件.append(拆码头(前, 后, T))
     for n, a in 底.items():
         for b, (_, y, _, h) in 块们.items():

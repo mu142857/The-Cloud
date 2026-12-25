@@ -69,18 +69,14 @@ def steps(v, n):
     return np.floor(np.clip(v, 0, 1) * n + .5) / n
 
 
-def shadow(a, cx, cy, dx, way, k):
-    """先压过来的大影子：地面上一个扁圆，走的那头伸得很远，比机身早到。头上有顶的地方，顶上也落一道"""
-    s = L["大影"]; much = float(smooth(0, s["几成到位"], k)) * s["深"]; soft = s["边"][0] + (s["边"][1] - s["边"][0]) * k
-    for i in range(0, 480, 2):
-        x = cx + i + 1; u = x - dx; r = s["前"] if u * way > 0 else s["后"]
-        for part in (0, .5, 1):                              # 外沿一圈圈实下去，越近越窄越硬
-            v = abs(u) / (r + soft * (1 - part) - soft * .5)
-            if v >= 1: continue
-            deep = round(s["厚"] * math.sqrt(1 - v * v)); top = deck(x)
-            for y0, dd in [(round(floor(x)) - cy, deep)] + ([(round(top) - cy, min(deep, 7))] if top else []):
-                m = a[max(y0 - 1, 0):max(y0 + dd, 0), i:i + 2]; m *= 1 - (1 - np.array(s["乘"])) * much / 3
-    return a
+def shade(c, cx, cy, dx, way, k, here, t):
+    """先压过来的大影子：一大块软的暗，前沿毛毛的，贴着地面高低走，爬上地上的货包、罐子，不盖天。比机身早一秒半。返回每个像素乘多少"""
+    s = L["大影"]; x, y = XX + cx, YY + cy; f = np.array([floor(cx + i + .5) for i in range(480)])[None]; top = np.array([deck(cx + i + .5) or 0 for i in range(480)])[None]
+    u = (x - dx) * way; r = np.where(u > 0, s["前"], s["后"]); n = murk(x / 34 + t * .2, y / 13) * .7 + murk(x / 9, y / 5 + t * .3) * .3
+    e = 1 - smooth(-s["边"], 0, np.abs(u) - r + (n - .5) * 60); lum = c @ np.array([.3, .59, .11])
+    up = smooth(-s["高"], -s["高"] * .4, y - f) * (1 - smooth(.6, .76, lum)); low = 1 - smooth(.25, 1, (y - f) / s["厚"]); on = np.where(y >= f, low, up)
+    on = np.maximum(on, (top > 0) & (y > top - 1) & (y < top + 7)); m = steps(e * on * float(smooth(0, s["几成到位"], k)), 10) * (1 - (1 - s["天暗了留"]) * here)
+    return 1 - (1 - np.array(s["乘"])) * m[..., None]
 
 
 def throw(a, pic, foot, dx, k):
@@ -135,7 +131,9 @@ def body(a, cx, cy, dx, dy, look, t):
     for n in range(8): q = look["roll"] + n * math.pi / 4; rect(a, ox + round(math.cos(q) * (e["r"] - 2)), oy + e["y"] + round(math.sin(q) * (e["r"] - 2) * .8), 1, 1, C["深"])
     for r in range(look["lid"]):                                             # 眯起眼
         for sgn in (-1, 1): w = int(math.sqrt(max((e["r"] - 5) ** 2 - (e["r"] - 5 - r) ** 2, 0)) + 1.5); rect(a, ox - w, oy + e["y"] + sgn * round((e["r"] - 5 - r) * .8), 2 * w + 1, 1, C["圈"])
-    px, py = look["eye"]; rect(a, ox + px - 1, oy + e["y"] + py - 2, 3, 5, C["瞳"]); rect(a, ox + px - 2, oy + e["y"] + py - 1, 5, 3, C["瞳"]); rect(a, ox + px + 1, oy + e["y"] + py - 2, 1, 1, C["亮"])
+    px, py = look["eye"]
+    if look["pin"]: rect(a, ox + px - 1, oy + e["y"] + py - 1, 3, 3, C["瞳"]); return
+    rect(a, ox + px - 1, oy + e["y"] + py - 2, 3, 5, C["瞳"]); rect(a, ox + px - 2, oy + e["y"] + py - 1, 5, 3, C["瞳"]); rect(a, ox + px + 1, oy + e["y"] + py - 2, 1, 1, C["亮"])
 
 
 def rise_(a, cx, cy, dx, k, t, m, her):
@@ -165,14 +163,14 @@ def birds(a, cx, cy, go_, back, way, spots):
         for dx, up in enumerate(WING[int(go * 10 + i) % 4]): rect(a, fx - cx + dx - 2, fy - cy + up, 1, 1, C["鸟"])
 
 
-def drain(a, cx, cy, dx, dy, k, m, k_on, her, ebb):
+def drain(a, cx, cy, dx, dy, k, m, k_on, her, ebb, aim, way, t):
     """颜色抽走，和 drone_air.gdshader 一样。a 0～255。ebb：0 它在来，1 它在走。走的时候从远处、从天上先流回来，最后才是她脚边"""
     if k <= 0: return a
     q = L["抽"]; c = a / 255; x, y = XX + cx, YY + cy; d = np.hypot(x - dx, (y - dy) * .8); hy = floor(her)
     v = k * q["漫"] - d / q["远"]; far = smooth(0, 170, hy - y)
     loc = smooth(0, 1, (v - .5) * (1 + q["退"][0] * ebb) + .5 - q["退"][1] * ebb * far); lum = np.clip(c @ np.array([.3, .59, .11]), 0, 1)
     ash = lum[..., None] ** q["硬"] * np.array(q["灰"]); ash = ash + (c - ash) * (q["亮处留"] * smooth(.78, .95, lum))[..., None]      # 最亮的边还留着一点暖
-    o = c + (ash - c) * (loc * q["几成"])[..., None]
+    o = (c + (ash - c) * (loc * q["几成"])[..., None]) * shade(c, cx, cy, aim, way, k, loc, t)
     o *= (1 - q["身边暗"] * k * (1 - smooth(40, 320, d)))[..., None]
     v = np.hypot((XX - 240) / 240, (YY - 135) / 135); o *= (1 - q["四角"] * k * smooth(.55, 1.3, v))[..., None]
     keep = np.maximum(np.clip(m, 0, 1) * q["光里留"] * k_on, np.where(np.hypot(x - dx, (y - dy - 2) * 1.2) < 11, 1, 0))
@@ -240,14 +238,14 @@ def main():
         if peek and t - peek > 1.1 and open_ is None: open_ = t; note("变回来")
         if away and abs(d) > W["鸟回"] and home_ is None: home_ = t; note("鸟往回飞")
         if cx + 480 > hx - 48 and way < 0 and hx - cx > 240: note("机身进画面")
-        if float(smooth(0, L["大影"]["几成到位"], k)) > .12 and way < 0: note("影子看得见")
+        if way < 0 and dx - L["大影"]["前"] < cx + 440 and k > L["大影"]["几成到位"] / 2: note("影子爬进画面")
         if t >= a0:
             a = back.copy(); f = (her - cx, round(floor(her)) - cy); lit = abs(d) < 58 and hid and t - hid > 1.1
             if hid is None or (open_ and t - open_ >= .5): pic = cel(O["anims"]["idle"]["frames"][int(t / .2) % 6]); pic = eyes_up(pic) if up and hid is None else pic
             elif open_: pic = jar if t - open_ < .1 else cel(curl[[5, 3, 2, 1][min(int((t - open_ - .1) / .1), 3)]])
             else: pic = cel(curl[int((t - hid) / .1)]) if t - hid < .6 else jar
             shake = (1 if h(int(t / .1)) > .5 else -1) if lit and h(int(t / .1) + .3) < W["抖"] else 0
-            shadow(a, cx, cy, dx, way, k); throw(a, pic, f, hx, k)
+            throw(a, pic, f, hx, k)
             for name, x, y in ([] if SHOP else L["_动图影"]): throw(a, Image.open(R / f"art/newlook/areas/sand_ganji/props/{name}.png").convert("RGBA"), (x - cx, y - cy), hx, k)
             put = []
             for b, sh, x, face in crowd:                      # 路人：它一近就停住。没有低头的格子，先用站着的
@@ -262,9 +260,9 @@ def main():
                     tall = 2 if lit or t - peek > .15 else 1; X, Y = f[0] + shake + ex, f[1] - 9; rect(a, X - 1, Y, 3, tall, (249, 222, 167)); rect(a, X + (1 if d > 12 else -1 if d < -12 else 0), Y, 1, tall, (64, 29, 36))
             m = lamp(a, cx, cy, dx, t, hx, dy); rise_(a, cx, cy, dx, k, t, m, her)
             see = np.clip((her - hx) / 45, -1, 1) if abs(her - hx) < (190 if away else 110) else way * .8; lid = round(3 * float(1 - smooth(45, 90, abs(d)))) if hid else 0
-            body(a, cx, cy, hx, dy, {"lid": lid, "lag": lag, "roll": t * .9, "eye": (round(see * 3), 1)}, t)
+            body(a, cx, cy, hx, dy, {"lid": lid, "pin": hid and -22 < d * way < 30, "lag": lag, "roll": t * .9, "eye": (round(see * 3), 1)}, t)
             g = front[sway[int(held / .15) % 18]]; al = g[..., 3:] / 255; a = a * (1 - al) + g[..., :3] * al; m = m * (1 - al[..., 0] * .8)
-            a = drain(a, cx, cy, hx, dy, k, m, 1, her, ebb)
+            a = drain(a, cx, cy, hx, dy, k, m, 1, her, ebb, dx, way, t)
             im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
             if one is not None: im.resize((960, 540), 0).save(out); return
             im.save(tmp / f"{n:04d}.png"); n += 1

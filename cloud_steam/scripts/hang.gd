@@ -25,9 +25,10 @@ var view := Rect2()
 var where := Vector2.ZERO            # 件.json 的 (0, 0) 在世界哪里
 var lit := Node2D.new()              # 天黑了点着的灯，另一张画布：别的都暗下去，它不暗（叫它的人管颜色，这里只管淡入淡出）
 var night := 0.0                     # 天黑几成：点亮的灯是另一张图盖着，黑下来这张就淡掉
-var stats := {"us": []}
+var stats := {"us": []}               # 每个物理帧花了多少微秒，去测试时看这里
 var _others := {}                    # 居民节点 -> Body
 var _dirty := true
+var _drawn := 0.0                    # 上回画的时候镜头在哪
 
 ## 踩在上面的人。坐标是这个节点里的（凉沟就是沟坐标），y 是脚底
 class Body:
@@ -130,8 +131,10 @@ func _physics_process(dt: float) -> void:
 			g.at += g.v * dt
 			g.life -= dt
 			if g.life <= 0.0: grains.remove_at(i)
+	if any and absf(view.position.x - _drawn) > EDGE * 0.6: _dirty = true      # 长的只画镜头跟前那段，镜头挪了要补画，不然走着走着地板没了
 	if _dirty:
 		_dirty = false
+		_drawn = view.position.x
 		queue_redraw()
 		if lit.visible: lit.queue_redraw()
 	stats.us.append(Time.get_ticks_usec() - t0)
@@ -315,12 +318,15 @@ class Bridge extends Thing:
 	var i1 := 0
 	const FAR := 160.0                         # 镜头外多远以内还算
 	func rule() -> String: return "吊桥"
-	func _span() -> void:
+	func _span() -> bool:
 		var a := maxi(0, floori((host.view.position.x - FAR - x0) / gap))
 		var b := mini(n, ceili((host.view.end.x + FAR - x0) / gap))
 		for i in range(i0, i1 + 1): if i < a or i > b: _drop(i)      # 出了这一段的直接算停
+		var moved := a != i0 or maxi(b, a) != i1
 		i0 = a
 		i1 = maxi(b, a)
+		if moved: _rows = rows()
+		return moved
 	func _drop(i: int) -> void:
 		p[i] = 0.0
 		pv[i] = 0.0
@@ -397,7 +403,7 @@ class Bridge extends Thing:
 			var k := 1.0 - absf(x0 + i * gap - x) / wide
 			if k > 0.0: pv[i] += v * k
 	func step(dt: float) -> bool:
-		_span()
+		var moved := _span()
 		var wide := float(r.wide)
 		var load_x := PackedFloat32Array()
 		var load_n := PackedFloat32Array()
@@ -420,7 +426,7 @@ class Bridge extends Thing:
 			else: b.walk = 0.0
 			load_x.append(b.x)
 			load_n.append(w)
-		if rest and load_x.is_empty() and calm(pv, 1.0): return false
+		if rest and load_x.is_empty() and calm(pv, 1.0): return moved      # 停着，但镜头挪了：露出来的那一段要画
 		rest = false
 		_swing(dt, load_x, load_n)
 		_boards(dt, load_x)
@@ -559,7 +565,7 @@ class Shed extends Thing:
 	var _was := Vector2i.ZERO
 	func rule() -> String: return "吊棚"
 	func setup() -> void:
-		c.resize(d.loose.size())
+		c.resize(d.get("loose", []).size())
 		box = Rect2(float(d.x0) - 24.0, d.top, float(d.x1) - float(d.x0) + 48.0, float(d.y) - float(d.top) + 70.0)
 	func settle() -> void:
 		v = Vector2.ZERO
@@ -614,12 +620,12 @@ class Shed extends Thing:
 		var to := Vector2i(roundi(h.x), roundi(v.x))
 		if to == _was: return
 		_was = to
-		for name: String in d.riders:
+		for name: String in d.get("riders", []):
 			for id: String in host.area.town._index:
 				if id != name and not id.ends_with("/" + name): continue
 				var node: Variant = host.area.town.props[host.area.town._index[id]].node
 				if node is Sprite2D and is_instance_valid(node): node.offset = to
-		for name: String in d.glows:
+		for name: String in d.get("glows", []):
 			var node := host.get_parent().get_node_or_null(name)
 			if node is Sprite2D: node.offset = to
 	func paint_back() -> void:
@@ -633,7 +639,7 @@ class Shed extends Thing:
 		host.rows([b[0], b[1], b[2], k], x, y, dx)
 		var to := Vector2i(roundi(h.x), roundi(v.x))
 		if to.y > 0: host.part(b[0], float(b[1]) + k - to.y, b[2], to.y, x + to.x, y + k)      # 沉下去，绳子露出来一小截
-		host.part(b[0], float(b[1]) + k, b[2], float(b[3]) - k, x + to.x, y + k + to.y)
+		if float(b[3]) > k: host.part(b[0], float(b[1]) + k, b[2], float(b[3]) - k, x + to.x, y + k + to.y)
 		for i in c.size():
 			var g: Dictionary = d.loose[i]
 			var n := int(g.cell[3])
@@ -641,7 +647,7 @@ class Shed extends Thing:
 			ds.resize(n)
 			for j in n: ds[j] = roundi(lerpf(h.x, c[i].x, minf((j + 1.0) / n * 1.3, 1.0)))
 			host.rows(g.cell, g.at[0], float(g.at[1]) + to.y, ds)
-		host.cell(d.under.cell, float(d.under.at[0]) + to.x, float(d.under.at[1]) + to.y)
+		if d.has("under"): host.cell(d.under.cell, float(d.under.at[0]) + to.x, float(d.under.at[1]) + to.y)
 	func paint() -> void: host.cell(d.floor.cell, float(d.floor.at[0]) + roundi(h.x), float(d.floor.at[1]) + roundi(v.x))
 
 # ================================================================ 梯子共用的
@@ -815,6 +821,8 @@ class Deck extends Thing:
 	var mid := PackedFloat32Array()
 	var wait: Array[Vector3] = []              # 往外传的那一圈：还要多久、第几块、多大劲
 	var hangs: Array[Hang] = []
+	var path := PackedVector2Array()           # 斜的台子：走线。平的是空的，就用 d.y
+	var soft := 1.0                            # 草棚布棚的顶比木板软
 	var _ys := PackedInt32Array()
 	func rule() -> String: return "码头"
 	func setup() -> void:
@@ -824,31 +832,35 @@ class Deck extends Thing:
 		var on: Dictionary = d.get("things", {})
 		for name: String in SIT: if on.has(name): sit.append(on[name])
 		if on.has("灯"): hangs = [Hang.new(on["灯"], 2462.0, 2213.0, 4.0, host.rules["吊灯"])]
-		box = Rect2(float(d.x0) - 8.0, float(d.y) - 110.0, float(d.x1) - float(d.x0) + 60.0, 140.0)
+		for p: Array in d.get("line", []): path.append(Vector2(p[0], p[1]))
+		soft = float(d.get("soft", 1.0))
+		box = Rect2(float(d.x0) - 8.0, float(d.y) - 110.0, float(d.x1) - float(d.x0) + 60.0, 170.0)
 	func settle() -> void:
 		s.fill(Vector2.ZERO)
 		wait.clear()
 		for h in hangs: h.a = Vector2.ZERO
 		rest = true
 	func idx(x: float) -> int:
-		var best := 0
-		for i in mid.size(): if absf(mid[i] - x) < absf(mid[best] - x): best = i
-		return best
-	func floor_y(x: float) -> float: return float(d.y) if x >= float(d.x0) and x < float(d.x1) else INF
+		var j := clampi(mid.bsearch(x), 1, mid.size() - 1)
+		return j if mid[j] - x < x - mid[j - 1] else j - 1
+	func floor_y(x: float) -> float:
+		if x < float(d.x0) or x >= float(d.x1): return INF
+		if path.is_empty(): return float(d.y)
+		for i in range(1, path.size()):
+			if x <= path[i].x: return lerpf(path[i - 1].y, path[i].y, (x - path[i - 1].x) / (path[i].x - path[i - 1].x))
+		return path[-1].y
 	## 板是连着弯的：两块板中间那点到那点拉直线
 	func off(x: float) -> float:
-		var j := idx(x)
-		if x < mid[j]: j -= 1
-		j = clampi(j, 0, mid.size() - 2)
+		var j := clampi(mid.bsearch(x) - 1, 0, mid.size() - 2)
 		return lerpf(s[j].x, s[j + 1].x, clampf((x - mid[j]) / (mid[j + 1] - mid[j]), 0.0, 1.0))
 	func sag(x: float) -> float: return off(x) if floor_y(x) != INF else 0.0
-	func stand(x: float) -> int: return int(d.y) + roundi(sag(x))
+	func stand(x: float) -> int: return roundi(floor_y(x)) + roundi(sag(x))
 	func step(dt: float) -> bool:
-		var y := float(d.y)
 		var press := PackedFloat32Array()
 		press.resize(s.size())
 		var on := false
 		for b: Body in host.who:
+			var y := floor_y(clampf(b.x, float(d.x0), float(d.x1) - 0.1))
 			if not b.ground or b.x < float(d.x0) - 4.0 or b.x > float(d.x1) + 4.0 or absf(b.y - y) >= 3.0:
 				if b.on == self:
 					b.on = null
@@ -860,12 +872,12 @@ class Deck extends Thing:
 				host.grain(b.x, y + 17.0, int(float(r.crumbs) * b.weight * clampf(b.hit / 300.0, 0.3, 1.2)))
 				for j in mid.size():
 					var far := absf(mid[j] - b.x)
-					if far < float(r.spread): wait.append(Vector3(far / float(r.speed), j, b.hit * b.weight * float(r.land) * firm[j] * (1.0 - far / float(r.spread))))
+					if far < float(r.spread): wait.append(Vector3(far / float(r.speed), j, b.hit * b.weight * float(r.land) * soft * firm[j] * (1.0 - far / float(r.spread))))
 				for h in hangs: h.shake(b.hit * b.weight, b.x)
 			elif b.on == self and i != b.foot and host.rng.randf() < 0.45: host.grain(mid[i], y + 17.0, 1)
 			b.on = self
 			b.foot = i
-			for j in mid.size(): press[j] = maxf(press[j], firm[j] * float(r.press) * b.weight * pow(cos(minf(absf(mid[j] - b.x) / float(r.wide), 1.0) * PI / 2.0), 2.0))
+			for j in mid.size(): press[j] = maxf(press[j], firm[j] * soft * float(r.press) * b.weight * pow(cos(minf(absf(mid[j] - b.x) / float(r.wide), 1.0) * PI / 2.0), 2.0))
 		if on or not wait.is_empty(): rest = false
 		var moved := false
 		for h in hangs: moved = h.step(dt, host.who) or moved
@@ -878,7 +890,7 @@ class Deck extends Thing:
 		var still := not on and wait.is_empty()
 		for j in s.size():
 			s[j] = spring(s[j], press[j], r.freq, r.damp, dt)
-			s[j].x = clampf(s[j].x, -1.0, float(r.most))
+			s[j].x = clampf(s[j].x, -1.0, float(r.most) * soft)
 			still = still and absf(s[j].x) < 0.3 and absf(s[j].y) < 4.0
 		if still:                              # 板停了，灯和筐还可以接着晃
 			s.fill(Vector2.ZERO)
@@ -887,7 +899,15 @@ class Deck extends Thing:
 	func paint_back() -> void:
 		var x0 := int(d.x0)
 		_ys.resize(int(d.x1) - x0)
-		for i in _ys.size(): _ys[i] = int(d.y) + roundi(off(x0 + i))
+		_ys.fill(host.GAP)
+		var a := clampi(floori(host.view.position.x) - x0, 0, _ys.size())      # 只画镜头跟前的
+		var b := clampi(ceili(host.view.end.x) - x0, a, _ys.size())
+		if rest: for i in range(a, b): _ys[i] = int(d.y)
+		else:
+			var j := clampi(mid.bsearch(x0 + a) - 1, 0, mid.size() - 2)
+			for i in range(a, b):
+				while j < mid.size() - 2 and x0 + i > mid[j + 1]: j += 1
+				_ys[i] = int(d.y) + roundi(lerpf(s[j].x, s[j + 1].x, clampf((x0 + i - mid[j]) / (mid[j + 1] - mid[j]), 0.0, 1.0)))
 		for g in sit:
 			var from := int(g.at[0]) + 3 - x0
 			var low := -1

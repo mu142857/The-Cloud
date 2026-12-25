@@ -103,7 +103,7 @@ class Hero:
         rest = -s.vel * .016 + math.sin(s.clock * 1.3) * .7 + clamp(s.incl * s.vel * .05, 0, 4.2) * s.facing; s.hem_v += ((rest - s.hem_x) * 95 - s.hem_v * 8) * dt; s.hem_x = clamp(s.hem_x + s.hem_v * dt, -4, 4)
         want = [0., 0.]
         for l in s.legs:
-            q = l.tip.real - s.root(l).real; k = clamp((abs(q) - 12) / 26, 0, 1) * (.5 if l.far else 1); i = q >= 0; want[i] = max(want[i], k)
+            q = l.tip.real - s.root(l).real; k = clamp((abs(q) - 12) / 26, 0, 1) * (.5 if l.far else 1); i = int(q >= 0); want[i] = max(want[i], k)
         e = 1 - math.exp(-dt * 9); s.push = [lerp(a, b, e) for a, b in zip(s.push, want)]
     def height(s, dt):
         """砂岩：高低归 player.gd，不再等触手扒稳了才跟：身子 = 脚下左右 14 像素这一段坡的平均，下坡再快也不会浮起来。踩过瓦沿、台阶这种一下子的高低，用弹簧磨平"""
@@ -219,7 +219,7 @@ class Hero:
         for i in range(N):
             u = i / (N - 1)
             if c is None: p = bez(r, c1, c2, l.tip, u)
-            elif u < .5: p = bez(r, r + V(v.real * .06, (c.imag - r.imag) * .6), c + V(-(l.tip.real - c.real) * .45, -1.5), c, u * 2)
+            elif u < .5: h = c.imag - r.imag; o = clamp((h - 13) * .55, 1, 8); p = bez(r, r + V(side * o * 1.3, h * .2), c + V(side * o, -h * .45), c, u * 2)      # 砂岩：膝盖那里往外鼓，不是直筒子
             else: x = lerp(c.real, l.tip.real, u * 2 - 1); g = s.drop(x, min(c.imag, l.tip.imag) - 9, 30); p = V(x, (g if g == g else l.tip.imag) - rad(u) + 1.2)
             P.append(p)
         d = abs(v); q = v / d * 1j if d > 1 else 1j; q = q if q.imag < 0 else -q; bow = max((((p - r) * q.conjugate()).real for p in P), key=abs); lack = .19 * d - abs(bow)      # 砂岩：不许绷直。量它离直线弯出多少，不够就顺着原来的弯补上；几乎直的往上拱
@@ -289,12 +289,16 @@ FOLD = [45, 34, 50, 38, 31, 42, 48]                                 # 坐下去�
 def _hat(i): h = SHEET[:19, i * FW:i * FW + FW].astype(int); return (h[..., 3] > 127) & ((h[..., 2] >= h[..., 0] - 6) | (np.arange(19)[:, None] < 15))
 HATS = [_hat(i) for i in range(SHEET.shape[1] // FW)]      # 帽子：蓝灰的像素，加上红帽带
 def rad(u): return lerp(4.3, .95, u ** .95) + .5 * math.exp(-((u - .5) * 7) ** 2)
-def draw_tube(im, pts, far, hem=-99):
+def draw_tube(im, pts, far, hem=-99, only=None, thin=1.):
     p = np.array(pts); d = np.r_[0, np.cumsum(abs(np.diff(p)))]; n = max(12, int(d[-1] / .8)); t = np.linspace(0, d[-1], n) if d[-1] > 0 else np.zeros(n)      # 砂岩：按长短均匀取点，走得快、拉得长也不会断成一串点
-    p = np.interp(t, d, p.real) + 1j * np.interp(t, d, p.imag); r = np.array([max(rad(i / (n - 1)), 1.) for i in range(n)]); px, py = p.real, p.imag
+    p = np.interp(t, d, p.real) + 1j * np.interp(t, d, p.imag); r = np.array([max(rad(i / (n - 1)), thin) for i in range(n)]); px, py = p.real, p.imag
+    if only is not None:                                          # 只画这几段（爬梯子：绕到后面的先画，前面的后画）
+        k = np.array(only)[np.clip(np.round(np.interp(t, d, np.arange(len(d)))).astype(int), 0, len(only) - 1)]
+        if not k.any(): return
+        p, r, no = p[k], r[k], np.nonzero(k)[0]; px, py = p.real, p.imag
     x0, x1, y0, y1 = max(int((px - r).min()) - 1, 0), min(int((px + r).max()) + 2, CW), max(int((py - r).min()) - 1, 0), min(int((py + r).max()) + 2, CH)
     if x1 <= x0 or y1 <= y0: return
-    yy, xx = np.mgrid[y0:y1, x0:x1]; wx = (xx[..., None] - px) / r; wy = (yy[..., None] - py) / r; q = np.hypot(wx, wy); i = q.argmin(-1); g = np.take_along_axis; w = g(wx, i[..., None], -1)[..., 0]; h = g(wy, i[..., None], -1)[..., 0]; d = q.min(-1)
+    yy, xx = np.mgrid[y0:y1, x0:x1]; wx = (xx[..., None] - px) / r; wy = (yy[..., None] - py) / r; q = np.hypot(wx, wy); i = q.argmin(-1); g = np.take_along_axis; w = g(wx, i[..., None], -1)[..., 0]; h = g(wy, i[..., None], -1)[..., 0]; d = q.min(-1); i = i if only is None else no[i]
     m = (d <= 1) & ((yy >= hem) | (abs(xx - CO[0]) > 12) & (yy >= hem - 9)); hi = 4 if far else 5; z = np.sqrt(np.maximum(0, 1 - w * w - h * h)); lv = np.clip(np.floor((w * LIGHT[0] + h * LIGHT[1] + z * LIGHT[2] + .55) / 1.5 * hi + .5), 0, hi).astype(int)
     lv = np.where((yy < hem + 2) & (abs(xx - CO[0]) < 13), np.maximum(lv - 1, 0), lv); lv = np.where((h > .62) & (i > n * .4), np.maximum(lv - 1, 0), lv); c = np.dstack([SKIN[lv], np.full(lv.shape, 255, np.uint8)])
     if not far: c[(i > n * .35) & (i % 5 < 1) & (h > .35) & (h < .95), :3] = CUP

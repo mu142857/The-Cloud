@@ -3,6 +3,10 @@
  "add": "res://data/maps/sand_lg.json",
  "sink": "res://data/maps/sand_sink.json",
  "blocks": {
+  "sand_ganji": {
+   "more": [{"after": "路边的石头", "id": "瓦罐堆_大", "at": [1175, 340], "zone": "street", "carry": false}, {"after": "瓦罐堆_大", "id": "瓦罐堆_红", "at": [1197, 344], "zone": "street", "carry": false},
+    {"after": "瓦罐堆_红", "id": "瓦罐堆_小", "at": [1163, 347], "zone": "street", "carry": false}]
+  },
   "sand_huaishu": {
    "houses": {"gang": {"at": [4, 262]}, "mian": {"at": [206, 238]}, "pi": {"at": [586, 206]}, "yan": {"at": [886, 196]},
     "piao": {"at": [206, -34]}, "bank": {"at": [448, -54]}, "liang": {"at": [632, -60]}, "tuo": {"at": [846, 54]}, "shu": {"at": [1040, -62]}},

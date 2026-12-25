@@ -12,7 +12,8 @@ extends Node2D
 ## 压迫感：离她 520 像素开始，60 以内最重，来和走是同一条曲线。这个数推给 air.press，灯、长影子、布、路人、居民自己去读。
 ## 机身有分量：远的时候高，近了慢慢沉下来；到她头上停住、眯着眼盯，灯自己从她身上扫过去，赖一会儿才追上去（drag、sunk）。at 是灯照的地方，规矩只看它；eye 是机身和灯口在哪，只管画。
 ## 它走的时候颜色从远处、从天上先流回来（ebb），沙粒落下，布再动，鸟最后回来。布和人停没停看 air.hush。
-## 画在五张画布上，从后往前：大影子（乘暗）→ 东西的长影子 →（人）→ 灯 → 沙和鸟和机身 →（最前面的剪影）→ 抽颜色的那张片。
+## 从后往前：东西的长影子 →（人）→ 灯 → 沙 → 鸟 → 机身 →（最前面的剪影）→ 抽颜色的那张片（先压过来的大影子也在里头，它要爬上货包和罐子）。
+## 沙一颗也不用脚本算，全在 drone_dust.gdshader 的顶点里。
 ## law.gd 建，挂在区域底下，跟着区域一起放掉。
 
 const RULES := "res://data/drone.json"
@@ -66,7 +67,7 @@ var _black := Color.BLACK
 var _land := {}                                # 世界 x → 地面 y
 var _roof := {}                                # 世界 x → 头上的板面 y，没有是 0
 var _tops: Array = []                          # cover 那两处头上的平台：[左头, 右头]
-var _shade: Node2D
+var _sand: MultiMeshInstance2D
 var _cast: Node2D
 var _beam: ColorRect
 var _rim: Node2D
@@ -93,10 +94,6 @@ func build(l: Node) -> void:
 			var b: Vector2 = f.points[f.points.size() - 1]
 			if f.kind == "platform" and a.x <= mid and b.x >= mid and a.y - home.y < float(c.feet_below) and a.y - home.y > float(rule.lens_y): _tops.append([a, b])
 	var z: int = area.chen_z - (int(area.town.Z.player) - int(area.town.Z.wall) if area.town else 4)          # 房子前面、街上的小物件后面
-	_shade = _canvas(z, _draw_shade)
-	var mul := CanvasItemMaterial.new()
-	mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
-	_shade.material = mul
 	_cast = _canvas(z, _draw_cast)
 	var flat := ShaderMaterial.new()
 	flat.shader = Shader.new()
@@ -111,7 +108,9 @@ func build(l: Node) -> void:
 	_beam = _sheet("res://scripts/drone_beam.gdshader", area.chen_z + 3, same)
 	_push(_beam, {"glow": _v3(lamp["加"]) / 255.0, "glow_low": _v3(lamp["地"]) / 255.0, "fleck": float(lamp["屑"]) / 255.0})
 	_beam.size = Vector2(240, 290)
-	_dust = _canvas(area.chen_z + 4, _draw_dust)
+	_sow()
+	_push(_sand, same)
+	_dust = _canvas(area.chen_z + 4, _draw_birds)
 	_dust.material = CanvasItemMaterial.new()                 # 自己带一份材质，air.gd 就不来染它
 	_hull = _canvas(area.chen_z + 5, _draw_hull)
 	_hull.material = CanvasItemMaterial.new()
@@ -121,6 +120,8 @@ func build(l: Node) -> void:
 	_drain = _sheet("res://scripts/drone_air.gdshader", 3990, same)      # 在 indoor.gd 那张片（4000）底下
 	_drain.size = VIEW
 	_push(_drain, {"spread": q["漫"], "reach": q["远"], "hard": q["硬"], "ash": _v3(q["灰"]), "drained": q["几成"], "near_dark": q["身边暗"], "corners": q["四角"], "kept": q["光里留"], "bright_kept": q["亮处留"], "her_kept": q["留她"], "ebb_by": Vector2(q["退"][0], q["退"][1])})
+	var g: Dictionary = spec["大影"]
+	_push(_drain, {"shade_by": _v3(g["乘"]), "shade_size": Vector4(g["前"], g["后"], g["厚"], g["高"]), "shade_soft": g["边"], "shade_full": g["几成到位"], "shade_dim": g["天暗了留"]})
 	process_priority = 92                                     # 等人和镜头都走完这一帧
 	_was = float(rule.start)
 	_place()
@@ -374,19 +375,31 @@ func _process(dt: float) -> void:
 	_eye.position = _hull.position
 	_drain.visible = press > 0.001
 	_drain.position = area.origin
+	_sand.visible = press > 0.0
+	_sand.position = area.origin
 	if near:
 		var where_ := _under()
 		where_["clock"] = _clock
 		_push(_beam, where_)
 		if _drain.visible: _push(_drain, where_)
+		if _sand.visible: _push(_sand, where_)
 		_eye.queue_redraw()
+	if press > 0.0:
+		var line := _across()
+		line["clock"] = _clock
+		line["her"] = p.round()
+		line["corner"] = area.origin
+		line["power"] = _power if near else 0.0
+		line["aim"] = roundf(at.x)
+		_push(_sand, line)
+		_push(_drain, line)
+		_push(_drain, {"way": float(way), "dark": _power})
 	if _drain.visible: _push(_drain, {"much": press, "corner": area.origin, "lens": eye.round(), "ebb": ebb, "her": p.round(), "power": _power if near else 0.0})
 	_push(_rim, {"k": smoothstep(0.35, 0.8, press)})
 	_rim.queue_redraw()
 	_left += dt
 	if _left < BEAT: return
 	_left = fmod(_left, BEAT)
-	_shade.queue_redraw()
 	_cast.queue_redraw()
 	_dust.queue_redraw()
 
@@ -404,6 +417,16 @@ func _under() -> Dictionary:
 		ground.append(land(x))
 		above.append(roof(x))
 	return {"lens": l, "aim": mid, "ground_y": land(mid), "half_low": _low, "power": _power, "land": ground, "roof": above}
+
+## 这一屏从左到右的地和顶，每 4 像素一个
+func _across() -> Dictionary:
+	var ground := PackedFloat32Array()
+	var above := PackedFloat32Array()
+	for i in 121:
+		var x: float = area.origin.x + i * 4.0
+		ground.append(land(x))
+		above.append(roof(x))
+	return {"line_y": ground, "line_top": above}
 
 ## 路面：灯底下最低的那层地（板桥底下就是沟底）
 func land(x: float) -> float:
@@ -438,32 +461,6 @@ func _sing(_dt: float) -> void:
 	_hum.pitch_scale = 0.92 + 0.08 * press
 
 # ================================================================ 画
-func _draw_shade() -> void:
-	var s: Dictionary = spec["大影"]
-	var k := press
-	var much: float = smoothstep(0.0, s["几成到位"], k) * float(s["深"]) * _power
-	if much <= 0.0: return
-	var soft: float = lerpf(s["边"][0], s["边"][1], k)
-	var c := Color(1.0 - (1.0 - s["乘"][0]) * much / 3.0, 1.0 - (1.0 - s["乘"][1]) * much / 3.0, 1.0 - (1.0 - s["乘"][2]) * much / 3.0)
-	for part in [0.0, 0.5, 1.0]:                             # 外沿一圈圈实下去，越近越窄越硬
-		var more: float = soft * (1.0 - part) - soft * 0.5
-		var left: float = float(s["后"] if way > 0 else s["前"]) + more
-		var right: float = float(s["前"] if way > 0 else s["后"]) + more
-		var pts := PackedVector2Array()
-		var back := PackedVector2Array()
-		for i in 33:
-			var u := -1.0 + i / 16.0
-			var x := roundf(at.x + u * (left if u < 0.0 else right))
-			var y := land(x) - 1.0
-			pts.append(Vector2(x, y))
-			back.append(Vector2(x, y + 0.5 + roundf(float(s["厚"]) * sqrt(maxf(1.0 - u * u, 0.0)))))
-		back.reverse()
-		_shade.draw_colored_polygon(pts + back, c)
-		for q in _tops:                                      # 头上有顶的地方，顶上也落一道
-			var x0 := maxf(q[0].x, at.x - left)
-			var x1 := minf(q[1].x, at.x + right)
-			if x1 - x0 > 4.0: _shade.draw_rect(Rect2(roundf(x0), roundf(q[0].y) - 1.0, roundf(x1 - x0), 8.0), c)
-
 ## 东西的长影子：倒着铺在土坡上，背着飞碟的灯歪过去
 func _draw_cast() -> void:
 	if press <= 0.0 or _power <= 0.0: return
@@ -497,40 +494,37 @@ static func _h(n: float) -> float:
 	var v := sin(n * 12.9898) * 43758.5453
 	return v - floorf(v)
 
-## 沙粒和灰离了地往上飘，远中近三层：它越近飘得越高越密，它走远了一颗颗落回地上。灯里的发亮，灯外的是暗的。全是「现在第几秒」的函数
-func _draw_dust() -> void:
-	_draw_birds()
-	if press <= 0.0: return
-	var cam: Vector2 = area.origin
-	var her: Vector2 = main.player.feet()
+## 沙：三层一共几颗算好，一颗一个小方块，位置和颜色都在着色器里算
+func _sow() -> void:
 	var layers: Array = spec["沙"]
-	for n in layers.size():
-		var g: Dictionary = layers[n]
-		var gap: float = g["隔"]
-		for c in range(floori((cam.x - home.x) / gap) - 2, floori((cam.x - home.x + VIEW.x) / gap) + 3):
-			if weight(home.x + c * gap - at.x) <= 0.0: continue
-			for j in int(g["叠"]):
-				var s := c * 7.0 + j * 1301.0 + n * 377.0
-				var u := _clock / (float(g["命"]) * (0.7 + 0.6 * _h(s))) + _h(s + 1.0)
-				var a := u - floorf(u)
-				s += floorf(u) * 53.0
-				var x := home.x + (c + _h(s + 2.0)) * gap
-				var near := weight(x - at.x)
-				var deep: float = clampf((near * 1.2 - _h(s + 3.0)) * 5.0, 0.0, 1.0) * minf(minf(a * 6.0, (1.0 - a) * 3.0), 1.0) * float(g["浓"])
-				if deep <= 0.05: continue
-				var y := land(x) + 5.0 * _h(s + 5.0) - float(g["高"]) * (0.35 + 0.65 * _h(s + 4.0)) * pow(a, 1.5) * pow(near, 0.8)
-				x += (at.x - x) * 0.22 * near * a * a + sin(a * 5.0 + s) * 2.5
-				if absf(x - her.x) < 13.0 and y < her.y + 2.0 and y > her.y - 26.0: continue          # 不挡着她，眼睛才看得清
-				var big := maxf(1.0, roundf(float(g["大"]) * (0.6 + 0.6 * _h(s + 6.0))))
-				var bright := _h(s + 7.0) < 0.15 or _in_light(Vector2(x, y))
-				_dust.draw_rect(Rect2(floorf(x), floorf(y), big, minf(big, 2.0)), Color(hue["沙亮" if bright else "沙暗"], deep))
-
-func _in_light(p: Vector2) -> bool:
-	if _power < 0.3 or p.y < at.y or absf(p.x - at.x) > 110.0: return false
-	var top := roof(p.x)
-	if top > 0.0 and p.y > top: return false
-	var fall := clampf((p.y - at.y) / maxf(land(at.x) - at.y, 1.0), 0.0, 1.0)
-	return absf(p.x - lerpf(eye.x, at.x, fall)) < 0.8 * lerpf(float(rule.light_top) / 2.0, _low, fall)
+	var a := PackedVector4Array()
+	var b := PackedVector3Array()
+	var all := 0
+	for g: Dictionary in layers:
+		a.append(Vector4(float(g["隔"]), float(g["叠"]), float(g["高"]), float(g["命"])))
+		b.append(Vector3(float(g["大"]), float(g["浓"]), float(all)))
+		all += (ceili(VIEW.x / float(g["隔"])) + 5) * int(g["叠"])
+	var quad := ArrayMesh.new()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_FLAG_USE_2D_VERTICES)
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_2D
+	many.mesh = quad
+	many.instance_count = all
+	for i in all: many.set_instance_transform_2d(i, Transform2D.IDENTITY)
+	many.custom_aabb = AABB(Vector3(-20, -20, -1), Vector3(VIEW.x + 40.0, VIEW.y + 40.0, 2))          # 位置在着色器里才有，告诉它一直在屏幕上
+	_sand = MultiMeshInstance2D.new()
+	_sand.multimesh = many
+	_sand.z_index = area.chen_z + 4
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/drone_dust.gdshader")
+	_sand.material = m
+	add_child(_sand)
+	_push(_sand, {"lay_a": a, "lay_b": b, "near_far": Vector2(float(spec["最重"]), float(rule.warn)), "home_x": home.x, "bright": hue["沙亮"], "dim": hue["沙暗"]})
 
 ## 灯扫过她变成的东西：微微发抖
 func _shiver() -> void:
@@ -624,6 +618,10 @@ func _draw_eye() -> void:
 		for sgn: float in [-1.0, 1.0]: _eye.draw_rect(Rect2(-w, float(e.y) + sgn * roundf((wide - r) * 0.8), 2 * w + 1, 1), hue["圈"])
 	var d: float = main.player.position.x - eye.x
 	var p := Vector2(roundf(3.0 * (clampf(d / 45.0, -1.0, 1.0) if absf(d) < (190.0 if d * way < 0.0 else 110.0) and _level() > 0.5 else way * 0.8)), float(e.y) + 1.0)
+	var past: float = (at.x - main.player.position.x) * way
+	if _lid > 0 and past > -22.0 and past < 30.0:              # 正盯着她：瞳仁缩一下
+		_eye.draw_rect(Rect2(p + Vector2(-1, -1), Vector2(3, 3)), hue["瞳"])
+		return
 	_eye.draw_rect(Rect2(p + Vector2(-1, -2), Vector2(3, 5)), hue["瞳"])
 	_eye.draw_rect(Rect2(p + Vector2(-2, -1), Vector2(5, 3)), hue["瞳"])
 	_eye.draw_rect(Rect2(p + Vector2(1, -2), Vector2(1, 1)), hue["亮"])

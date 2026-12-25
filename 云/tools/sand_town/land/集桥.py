@@ -251,7 +251,7 @@ def go(x0=X0, x1=X1, step=700, pad=60):                 # 一段一段画，两�
     SC.mkdir(exist_ok=True); h = Y1 - Y0; old = {n: Image.open(SC / f'{n}.png').convert('RGBA') if (SC / f'{n}.png').exists() else None for n in ('main', 'lower', 'cliff')}; O = {n: np.array(q) if q and q.size == (X1 - X0, h) else np.zeros((h, X1 - X0, 4), np.uint8) for n, q in old.items()}
     for a in range(x0, x1, step):
         b = min(a + step, x1); n0 = lambda: Board(a - pad, Y0, b - a + 2 * pad, h); put = lambda n, B: O[n].__setitem__((slice(None), slice(a - X0, b - X0)), B.a[:, pad:pad + b - a])
-        A = n0(); bridge(A); C = n0(); land(C); m = C.a[..., 3] > 0; A.a[m] = C.a[m]; put('main', A); A = n0(); woods(A); east(A); trim(A); put('lower', A); A = n0(); valley(A); put('cliff', A); print(a, end=' ', flush=True)
+        A = n0(); import 桥石; 桥石.墙(A); 桥石.合(A); put('main', A); A = n0(); woods(A); east(A); trim(A); put('lower', A); A = n0(); valley(A); put('cliff', A); print(a, end=' ', flush=True)
     [Image.fromarray(q).save(SC / f'{n}.png') for n, q in O.items()]; Image.fromarray(river().a).save(SC / '河谷.png'); print()
 def sky():
     import importlib.util; av = sys.argv; sys.argv = av[:1]; M = []

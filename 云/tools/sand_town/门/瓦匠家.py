@@ -46,7 +46,7 @@ def 做():
     for y in range(lh-2):                                  # 第三块是新换的：颜色浅，断口在底下
         for x in range(x5,x5+2):
             if leaf[y,x,:3].sum()>120: leaf[y,x,:3]=np.minimum(leaf[y,x,:3].astype(int)+(26,20,12),255)
-    铰链(leaf,6); 铰链(leaf,lh-9); 把手(leaf,lw-5,round(lh*.5))
+    铰链(leaf,6); 铰链(leaf,lh-9); 把手(leaf,lw-5,round(lh*.5),'瓦')
     leaf[0]=(*影,255)
     F=[]
     for k in (0,.36,.58,.8,1):

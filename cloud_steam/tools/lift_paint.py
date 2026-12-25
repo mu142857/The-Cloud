@@ -68,7 +68,7 @@ def draw(P, L, s):
     for k in L["still"]["back"]: put(P, k)
     d = L.get("drum")
     if d: wheel(P, d["rim"], *d["at"], go / d["per"]); put(P, L["shoe"], pull(L["shoe"]))
-    for q in L["wheels"]: x, y = q["at"][0], q["at"][1] + (bend if q.get("bend") else 0); wheel(P, q["part"], x, y, go / q["per"]); "wrap" in q and turn(P, q["wrap"], x, y, go * (1 if PARTS[q["wrap"]]["cell"][2] > 19 else .2))
+    for q in L["wheels"]: x, y = q["at"][0], q["at"][1] + (bend if q.get("bend") else 0); wheel(P, q["part"], x, y, go / q["per"]); "wrap" in q and turn(P, q["wrap"], x, y, go * q.get("crawl", 1))
     for q in L["ropes"]: rope(q)
     if "jar" in L: jar(P, L["jar"], s)
     if d: turn(P, d["wrap"], *d["at"], go); wheel(P, d["part"], *d["at"], go / d["per"])

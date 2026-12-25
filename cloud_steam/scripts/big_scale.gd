@@ -55,6 +55,7 @@ var _sent := false                     # 通了以后的样子换上没有：路
 var _loose := -1.0                     # 木闸掉下来几秒了，-1 = 还顶着
 var _held := [0, Vector2.ZERO]         # 松闸那一下手上正拿着的袋子
 var _lift0 := 0.0
+var _full := 0.0                       # 包满了捡不动：还说几秒
 
 func build(l: Node) -> void:
 	law = l
@@ -92,9 +93,9 @@ func build(l: Node) -> void:
 		add_child(_wall)
 		_free = main.flag(all.brake.flag)
 		if _free: _loose = 9.0
-		if main.flag(all.tap.flag): _go(FILL)
+		if main.flag(all.tap.flag): _go(FILL)                 # 已经在灌了，闸绳不用再解
 		else: _act(all.tap.flag, "装上拧开", Vector2(all.tap.roof.xy[0], all.tap.roof.xy[1]), "tap")
-		if not _free: _act(all.brake.flag, "解开闸绳", Vector2(all.brake.xy[0], all.brake.xy[1]), "brake")
+		if not _free and state == WORK: _act(all.brake.flag, "解开闸绳", Vector2(all.brake.xy[0], all.brake.xy[1]), "brake")
 	_people(AFTER if state == GONE else BEFORE)
 	stock()
 
@@ -140,6 +141,7 @@ func run(what: String) -> bool:
 		_let_loose()
 		_go(REACT)
 	main.open_up(all[what].flag)
+	_drop_acts()                                          # 一头动了手，另一头就不再问，免得按了没反应
 	stock()
 	return true
 
@@ -177,6 +179,7 @@ func take_jar() -> void:
 	if law.eco.find(all.tap.jar.item).ok:
 		main.memory["bridge_jar"] = true
 		law.sfx("pickup")
+	else: _full = 2.0
 
 # ================================================================ 每帧
 func _physics_process(dt: float) -> void:
@@ -184,6 +187,7 @@ func _physics_process(dt: float) -> void:
 	_st += dt
 	_clang += dt
 	_say_t += dt
+	_full = maxf(_full - dt, 0.0)
 	if _loose >= 0.0: _loose += dt
 	var p: Vector2 = main.player.feet() - home
 	var gap := absf(p.x - float(spec.at))
@@ -212,14 +216,16 @@ func _physics_process(dt: float) -> void:
 			water = clampf((_st - 0.6) / float(spec.fill.sec), 0.0, 1.0)
 			if not _calm(): _t += dt
 			lift = maxf(_idle(_t), float(spec.fill.to) * water)
-			if water >= 1.0: _go(SNAP)
+			if water >= 1.0 and here: _go(SNAP)                 # 拧开就跑掉的：水满着，等她回来看得见了再断
 		SNAP:
 			if _st >= float(spec.fill.snap):
 				_let_loose()
 				law.sfx("wood_knock")
 				_lift0 = lift
 				_go(SLAM)
-		REACT: _react(dt)
+		REACT:
+			if not here: _st = minf(_st, 2.5)                 # 同上：两袋举在半空，等她
+			_react(dt)
 		SLAM:
 			var k := minf(_st / float(spec.fill.slam), 1.0)
 			lift = lerpf(_lift0, float(spec.travel), k * k)
@@ -301,7 +307,7 @@ func _gone() -> void:
 	_wall = null
 
 func hints() -> PackedStringArray:
-	return PackedStringArray([main.word("hint_pick")]) if near_jar() else PackedStringArray()
+	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_pick")]) if near_jar() else PackedStringArray()
 
 # ================================================================ 画：全是色块，等图
 func _process(_dt: float) -> void:

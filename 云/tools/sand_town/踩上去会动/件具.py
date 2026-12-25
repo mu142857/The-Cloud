@@ -1,0 +1,46 @@
+"""各区拆「踩上去会动」的东西共用的几样：图集、从大图里剪一块、照原来梯子的颜色配一套木头色、把木台最上面那层抄一份出来。
+坐标都是各区自己的大图坐标；底 = dict(a=整张 RGBA, x0, y0)。画梯子的在 ../凉沟/板.py。"""
+import sys; sys.dont_write_bytecode = True
+from pathlib import Path
+import numpy as np
+from PIL import Image
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '凉沟'))
+import 板 as N
+class 图集:
+    """先收着，最后按高矮排好再定位置（放() 给出去的那个 [x, y, 宽, 高] 到 图() 才填上）。"""
+    def __init__(s, w=1024): s.w, s.q = w, []
+    def 放(s, a): r = [0, 0, a.shape[1], a.shape[0]]; s.q.append((r, a)); return r
+    def 图(s):
+        x = y = h = 0
+        for r, a in sorted(s.q, key=lambda q: (-q[1].shape[0], -q[1].shape[1])):
+            if x + r[2] > s.w: x, y, h = 0, y + h + 1, 0
+            r[0], r[1] = x, y; x += r[2] + 1; h = max(h, r[3])
+        o = np.zeros((y + h, s.w, 4), np.uint8)
+        for (x, y, w, h), a in s.q: o[y:y + h, x:x + w] = a
+        return o
+def 剪(a, m, x0, y0):
+    """m 这些像素剪成一小张：(小图, 左上角坐标)"""
+    Y, X = np.nonzero(m); t, b, l, r = Y.min(), Y.max() + 1, X.min(), X.max() + 1
+    return np.where(m[t:b, l:r, None], a[t:b, l:r], 0).astype(np.uint8), [int(l + x0), int(t + y0)]
+def _lin(c): c = np.asarray(c, float) / 255; return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+def lab(c):
+    m = _lin(c) @ np.array([[.4122214708, .2119034982, .0883024619], [.5363325363, .6806995451, .2817188376], [.0514459929, .1073969566, .6299787005]]); return np.cbrt(m) @ np.array([[.2104542553, 1.9779984951, .0259040371], [.7936177850, -2.4285922050, .7827717662], [-.0040720468, .4505937099, -.8086757660]])
+def rgb(l):
+    l = np.asarray(l, float); q = np.stack([l[..., 0] + .3963377774 * l[..., 1] + .2158037573 * l[..., 2], l[..., 0] - .1055613458 * l[..., 1] - .0638541728 * l[..., 2], l[..., 0] - .0894841775 * l[..., 1] - 1.2914855480 * l[..., 2]], -1) ** 3
+    c = q @ np.array([[4.0767416621, -1.2684380046, -.0041960863], [-3.3077115913, 2.6097574011, -.7034186147], [.2309699292, -.3413193965, 1.7076147010]]); c = np.clip(c, 0, 1); return np.round(255 * np.where(c <= .0031308, 12.92 * c, 1.055 * c ** (1 / 2.4) - .055)).astype(int)
+def 木色(原, 亮=0.):
+    """照原来那架梯子的颜色配：六档木头、四档绳子，明暗的中间和它一样。原 = 那些像素的 RGB。"""
+    q = lab(np.asarray(原).reshape(-1, 3)); L, a, b = float(np.median(q[:, 0])) + 亮, float(np.median(q[:, 1])), float(np.median(q[:, 2])); f = lambda d, k=1.: tuple(rgb([np.clip(L + d, .12, .95), a * k, b * k])); return [f(-.15), f(-.10), f(-.05), f(0), f(.055), f(.13)], [f(-.11), f(.0, .9), f(.07, .9), f(.14, .8)]
+def 分块(x0, x1, w=12): n = max(3, round((x1 - x0) / w)); e = [round(x0 + (x1 - x0) * k / n) for k in range(n + 1)]; return [[a, b] for a, b in zip(e, e[1:])]
+def 抄台(名, a, ax, ay, P, th, T, soft=1., 板=None, 底=()):
+    """木台、棚顶最上面那几行抄一份出来让它沉。原来的留着，只把头两行换成再上面一行，沉下去时不露缝。
+    P 是走线 [(x,y),…]；a 是要抠的那张（改在上头），底 是压在它底下、也要一起抠的几张 [(图, x0, y0)…]。"""
+    x0, x1 = round(P[0][0]), round(P[-1][0]); xs = np.arange(x0, x1); ys = np.round(np.interp(xs, *zip(*P))).astype(int); y0, y1 = ys.min(), ys.max(); g = np.zeros((y1 - y0 + th, x1 - x0, 4), np.uint8)
+    for i, y in enumerate(ys):
+        c = a[y - ay:y - ay + th, x0 + i - ax].copy(); g[y - y0:y - y0 + len(c), i] = c
+        for q, qx, qy in ((a, ax, ay), *底):
+            if 0 <= x0 + i - qx < q.shape[1] and 0 < y - qy < q.shape[0] - 2: u = q[y - qy - 1, x0 + i - qx].copy(); q[y - qy:y - qy + 2, x0 + i - qx] = u if u[3] else 0
+    o = dict(type='deck', name=名, y=int(y0), x0=x0, x1=x1, planks=板 or 分块(x0, x1), deck=T.放(g), deck_top=0)
+    if soft != 1: o['soft'] = soft
+    if y1 > y0: o['line'] = [[float(p[0]), float(p[1])] for p in P]
+    return o

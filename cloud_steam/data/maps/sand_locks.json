@@ -1,0 +1,28 @@
+{
+ "_comment": "tools/locks_make.py 出的，别手改。堵着的路，只有新画面读（sand_new.json 的 locks）：locks = 哪条路堵着；actions = 站在哪按、动作在 data/locks/ 哪一份（写法看 scripts/opens.gd）；roads = 多出来的路口。编号和道理看 云/docs/砂岩星球/玩法_打通和时机.md 第三节",
+ "locks": [
+  {"no": 1, "a": "sand_huaishu/大台阶中段", "b": "sand_huaishu/大台阶顶", "requires": "goods_stairs"},
+  {"no": 2, "a": "sand_zhenxi/绳梯顶", "b": "sand_zhenxi/绳梯脚", "requires": "rope_ladder"},
+  {"no": 3, "a": "sand_tukeng/土堆西", "b": "sand_tukeng/坑里洞口", "requires": "old_tunnel"},
+  {"no": 5, "a": "sand_qu_x1/灯洞", "b": "sand_qu_x1/短井脚", "requires": "short_well"},
+  {"no": 6, "a": "sand_qu_s2/深井口", "b": "sand_qu_x2/旧渠井", "requires": "well_lid"},
+  {"no": 10, "a": "sand_ji_s1/活板一", "b": "sand_ji_x1/挂铺一上", "requires": "hatch"},
+  {"no": 11, "a": "sand_ji_s3/下货口", "b": "sand_ji_x3/下货台上", "requires": "goods_lift"},
+  {"no": 15, "a": "sand_lg_yao/沟底梯口", "b": "sand_lg_di/沟底梯脚", "requires": "gully_ladder"},
+  {"no": 17, "a": "sand_lg_kou/吊桥西头", "b": "sand_lg_kou/吊桥东头", "requires": "top_bridge"}
+ ],
+ "actions": [
+  {"at": "sand_huaishu/大台阶顶", "flag": "goods_stairs", "kind": "抽掉楔子", "other": "sand_huaishu/大台阶中段", "reel": "res://data/locks/goods_stairs.json", "look": [560, 330]},
+  {"at": "sand_zhenxi/绳梯顶", "flag": "rope_ladder", "kind": "推下去", "other": "sand_zhenxi/绳梯脚", "reel": "res://data/locks/rope_ladder.json", "look": [-148, 420]},
+  {"at": "sand_tukeng/坑里洞口", "flag": "old_tunnel", "kind": "抽掉断木头", "other": "sand_tukeng/土堆西", "reel": "res://data/locks/old_tunnel.json", "look": [3350, 650]},
+  {"at": "sand_qu_x1/灯洞", "flag": "short_well", "kind": "放下来", "other": "sand_qu_x1/短井脚", "reel": "res://data/locks/short_well.json", "look": [1540, -1200]},
+  {"at": "sand_qu_s2/深井口", "flag": "well_lid", "kind": "推开桌子", "other": "sand_qu_x2/旧渠井", "reel": "res://data/locks/well_lid.json", "look_no": [2940, -1500]},
+  {"at": "sand_ji_s1/活板一", "flag": "hatch", "kind": "掀开", "other": "sand_ji_x1/挂铺一上", "reel": "res://data/locks/hatch.json", "look_no": [6656, 420]},
+  {"at": "sand_ji_x3/下货台上", "flag": "goods_lift", "kind": "拉绳结", "other": "sand_ji_s3/下货口", "reel": "res://data/locks/goods_lift.json"},
+  {"at": "sand_lg_yao/沟底梯口", "flag": "gully_ladder", "kind": "放下来", "other": "sand_lg_di/沟底梯脚", "reel": "res://data/locks/gully_ladder.json", "hang": "梯2000_2010", "look": [7440, -1290]},
+  {"at": "sand_lg_kou/葱家门口", "flag": "top_bridge", "kind": "松绞盘", "other": "sand_lg_kou/吊桥西头", "reel": "res://data/locks/top_bridge.json", "hang": "沟口的老吊桥", "look": [7830, -2940], "look_from": 0.45}
+ ],
+ "roads": [
+  {"no": 7, "a": "sand_tukeng/洞口台东", "b": "sand_qu_x3/岔渠口", "requires": "wet_wall"}
+ ]
+}

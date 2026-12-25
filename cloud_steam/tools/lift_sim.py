@@ -166,8 +166,9 @@ class Mat(H.Bridge):
     def aside(s, l, x):
         """筐快到帘子这儿了，站在上头的人往哪边让：-1、1，0 = 不用。"""
         g = R["gate"]; f = l.floor(); y = s.m["y"]; a, b = s.m["gate"]
-        if not (a - 4 < x < b + 6) or not l.v: return 0
-        if l.v > 0 and f - g["tall"] > y or l.v < 0 and f < y - 6 or f < y - g["early"] - 50 or f - g["tall"] > y + g["early"]: return 0
+        if not (a - 4 < x < b + 22) or not l.v: return 0
+        far = g["early"] * abs(l.v)                               # 提前这么多就让：筐越快让得越早
+        if l.v > 0 and not -far - 50 < f - y < g["tall"] or l.v < 0 and not -6 < f - y < g["tall"] + far: return 0
         return -1 if x < l.mid() else 1
     def y(s, x):
         """站在 x 处脚底多高。中缝两边各十几像素从一扇慢慢换到另一扇，不会一脚踏空。"""
@@ -365,23 +366,22 @@ def shot(w, cx, cy):
     P = H.Paper(cx, cy); P.a[:] = town(cx, cy); w.paint(P); w.over(P); return P.a
 
 
-def _part(name, tmp, full, k, n):
-    """第 k 份：每份都把整段走一遍（快），只画自己那几张（慢）。"""
-    f = FILMS[name]; w = world(name); cx, cy = aim(w, f); e = 1 - math.exp(-DT / .12); j = 0
-    for i in range(int(f["sec"] * 60)):
-        w.step(); tx, ty = aim(w, f); cx, cy = lerp(cx, tx, e), lerp(cy, ty, e); w.coat_tick()
-        if i % 2 == 0 or full:
-            if j % n == k: Image.fromarray(shot(w, rnd(cx), rnd(cy))).save(tmp / f"{j:04d}.png", compress_level=1)
-            j += 1
-    return w.log, w.lift.heard
-
-
 def film(name, out):
-    tmp = Path(tempfile.mkdtemp()); full = "--60" in sys.argv; got = [_part(name, tmp, full, 0, 1)]
-    ff = ["ffmpeg", "-y", "-v", "error", "-framerate", "60" if full else "30", "-i", str(tmp / "%04d.png")]; out = Path(out)
-    if full: subprocess.run(ff + ["-vf", "scale=iw*3:ih*3:flags=neighbor", "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", str(out.with_suffix(".mp4"))], check=True)
-    else: subprocess.run(ff + ["-filter_complex", "fps=100/3,scale=iw*2:ih*2:flags=neighbor,split[a][b];[a]palettegen=max_colors=255:stats_mode=full[p];[b][p]paletteuse=dither=none", str(out)], check=True)
-    print(out, tmp, *got[0])
+    """出一段。最后报相邻两帧差得最大的几处：镜头挪了的先对齐再比，数是一屏里变了的像素占几成。"""
+    full = "--60" in sys.argv; out = Path(out); f = FILMS[name]; w = world(name); cx, cy = aim(w, f); e = 1 - math.exp(-DT / .12); j = 0; old = None; jump = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for i in range(int(f["sec"] * 60)):
+            w.step(); tx, ty = aim(w, f); cx, cy = lerp(cx, tx, e), lerp(cy, ty, e); w.coat_tick()
+            if i % 2 and not full: continue
+            x, y = rnd(cx), rnd(cy); a = shot(w, x, y); Image.fromarray(a).save(tmp / f"{j:04d}.png", compress_level=1); j += 1
+            if old is not None:
+                b, ox, oy = old; dx, dy = x - ox, y - oy; m, n = a[max(-dy, 0):270 - max(dy, 0), max(-dx, 0):480 - max(dx, 0)], b[max(dy, 0):270 - max(-dy, 0), max(dx, 0):480 - max(-dx, 0)]; jump.append((round(float((np.abs(m.astype(int) - n).max(-1) > 24).mean() * 100), 1), round(w.t, 2), round(w.lift.s)))
+            old = a, x, y
+        ff = ["ffmpeg", "-y", "-v", "error", "-framerate", "60" if full else "30", "-i", str(tmp / "%04d.png")]
+        if full: subprocess.run(ff + ["-vf", "scale=iw*3:ih*3:flags=neighbor", "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", str(out.with_suffix(".mp4"))], check=True)
+        else: subprocess.run(ff + ["-filter_complex", "fps=100/3,scale=iw*2:ih*2:flags=neighbor,split[a][b];[a]palettegen=max_colors=255:stats_mode=full[p];[b][p]paletteuse=dither=none", str(out)], check=True)
+    print(out, w.log); print("相邻两帧变得最多的（几成像素、第几秒、筐离齐平多远）：", sorted(jump, reverse=True)[:6], "中位数", sorted(jump)[len(jump) // 2][0])
 
 
 def still(out, at=0., rider=True):

@@ -1,9 +1,9 @@
 extends Node2D
-## 吊篮：水罐当配重，自己一上一下运货。趁它到齐平跳进去，坐着走，跳出来；跳空了落在下面的草席兜里。
+## 吊篮：水罐当配重，自己一上一下运货。趁它到齐平跳进去，坐着走，跳出来；跳空了落在下面：两扇会让路的草席帘子，和右边一只固定的小兜。
 ##   【还没接进游戏，也一次都没在 Godot 里跑过。】手感在 tools/lift_sim.py 里调的，算法一段段对应，改一边要改另一边。
 ##   手感的数、摆在哪、哪几只轮子、绳子怎么绕 → data/lift.json。多一只就在 places 里多写一项，不用改这里。
 ##   零件 → 图.png、件.json（云/tools/sand_town/凉沟/吊篮/画.py 出的）。
-##   草席兜就是一座没有板的软吊桥，直接用 hang.gd 的 Bridge，挂进它的 things，所以踩上去沉多少、人画低几像素都归它管。
+##   小兜是一座没有板的软吊桥（hang.gd 的 Bridge），两扇帘子也由它报沉多少，都挂在 hang.things 里，所以人画低几像素归 hang.gd 管。
 ##
 ## 用法：var l := LIFT.new(); 放人的那一层.add_child(l); l.build(area, "凉沟码头", 零件文件夹, 沟的 (0,0) 在世界哪里, hang, 架子放哪层 z)
 ## 人：只用 player 的位置、速度和 carried / carry_fn，不认长相。外形要是有 in_basket(缩了几成, 离筐底多高) 就叫它，没有就放旧章鱼的格子。
@@ -20,10 +20,12 @@ const FRONT := 28.0                              # 筐口半宽，歪的时候�
 const ROPE_DARK := Color8(107, 66, 40)
 const ROPE_MID := Color8(140, 92, 54)
 const ROPE_LIT := Color8(186, 136, 84)
+const ROPE_EDGE := Color8(222, 180, 122)         # 粗绳朝太阳的那条边
+const ROPE_DEEP := Color8(78, 45, 31)            # 拉木杆的那根，最细最暗
 const WATER_DARK := Color8(196, 170, 132)
 const WATER := Color8(236, 214, 172)
 const WATER_LIT := Color8(255, 246, 214)
-const SUN_X := 2652.0                            # 绳子朝哪边亮
+const SUN_X := 2655.0                            # 绳子朝哪边亮
 const JUMP_V := 310.0                            # 和 player.gd 的 JUMP_V、RUN_SPEED、GRAVITY 一样
 const RUN := 150.0
 const FALL_G := 980.0
@@ -65,7 +67,14 @@ var hum := 0.0
 var jx := 0.0
 var jv := 0.0
 var t := 0.0
+var cargo := 0                                   # 装的什么：0 往上走的粮，1 往下走的菜
+var crushed := 0                                 # 瓜烂了
+var bell := 0.0                                  # 铃晃了几度
+var bellv := 0.0
+var tug := 0.0                                   # 拉手正被往下拉
+var near := false                                # 她在拉手跟前
 # 人
+var daze := 0.0                                  # 跳歪了、砸狠了：还要多久才站得稳
 var on := false                                  # 站在筐底上了
 var falling := false                             # 刚进筐口，还没落到底
 var rx := 0.0                                    # 站在筐里哪儿
@@ -147,8 +156,10 @@ func at_call() -> int:
 		if absf(d.x) < 18.0 and absf(d.y) < 14.0 and can_call(int(c[2])): return int(c[2])
 	return -1
 
+## 她不在筐里，筐没停在这头，也还没被叫过。已经在往这头走的也能叫，催它快点
 func can_call(to: int) -> bool:
-	return not inside() and not (goal == to and (wait > 0.0 or warn > 0.0 or v != 0.0))
+	if inside() or (called and goal == to): return false
+	return not (side == to and s == long * to and (wait > 0.0 or warn > 0.0))
 
 ## 站在那一头叫它过来：走着的掉头，停着的不等水满
 func call_to(to: int) -> void:
@@ -157,12 +168,15 @@ func call_to(to: int) -> void:
 		wait = 0.0
 		warn = float(r.warn)
 		_say("绷紧")
-	elif v != 0.0:
+	elif v != 0.0 and goal != to:
 		_jolt(60.0)
 		hum = float(r.hum_most)
 	goal = to
 	called = true
+	bellv += float(r.bell.pull)
+	tug = 1.0
 	_say("刹车松开")
+	_say("陶铃")
 
 func _say(what: String, loud := 1.0) -> void:
 	sound.emit(what, loud)
@@ -175,8 +189,11 @@ func _physics_process(dt: float) -> void:
 	var here := view.intersects(_box())
 	if here and not _seen: _greet(view)
 	_seen = here
+	var from := player.feet() - position
+	near = not inside() and player.state == "ground" and absf(from.x - float(spot.calls[0][0])) < float(r.bell.near) and absf(from.y - float(spot.calls[0][1])) < 14.0 if spot.has("bell") else false
 	_people(dt)
 	step(dt)
+	if mat: mat.gates(dt)
 	visible = here
 	if here:
 		_dust(dt)
@@ -213,6 +230,7 @@ func _greet(view: Rect2) -> void:
 
 func step(dt: float) -> void:
 	t += dt
+	daze = maxf(daze - dt, 0.0)
 	var v0 := v
 	_engine(dt)
 	var acc := (v - v0) / dt
@@ -236,7 +254,17 @@ func step(dt: float) -> void:
 			_jolt(xv * 0.3)
 		x = float(spot.wall[2])
 		xv = maxf(-xv * 0.35, 0.0)
-	var q: Vector2 = HANG.Thing.spring(Vector2(a, av), float(r.lean) * rx / float(r.room) * load_n - clampf(xv * 0.03, -1.2, 1.2), r.lean_freq, r.lean_damp, dt)
+	if mat and mat.held and absf(x) > float(r.gate.hold):         # 夹在两扇帘子中间
+		x = signf(x) * float(r.gate.hold)
+		xv *= -0.2
+	var q: Vector2
+	if spot.has("bell"):
+		if can_call(0) and fmod(t, float(r.bell.every)) < dt: bellv += float(r.bell.nudge) * (2.0 if near else 1.0)
+		q = HANG.Thing.spring(Vector2(bell, bellv), 0.0, r.bell.freq, r.bell.damp, dt)
+		bell = clampf(q.x, -36.0, 36.0)
+		bellv = q.y
+		tug = maxf(tug - dt / 0.45, 0.0)
+	q = HANG.Thing.spring(Vector2(a, av), float(r.lean) * rx / float(r.room) * load_n - clampf(xv * 0.03, -1.2, 1.2), r.lean_freq, r.lean_damp, dt)
 	a = clampf(q.x, -4.6, 4.6)
 	av = q.y
 	# 绳子吃多少劲 → 横着那段垂多少、梁头弯多少
@@ -274,9 +302,9 @@ func _engine(dt: float) -> void:
 	var way := 1.0 if to > s else -1.0
 	var fast := float(r.call) if called else 1.0
 	var top := float((r.down if way > 0.0 else r.up)[1 if on else 0]) * fast
-	var go := float(r.go) * (2.2 if v * way < 0.0 else fast)
+	var go := float(r.go) * (maxf(2.2, fast) if v * way < 0.0 else fast)
 	v = move_toward(v, way * top, go * dt)
-	var most := sqrt(2.0 * float(r.stop) * absf(to - s)) + float(r.bite)
+	var most := sqrt(2.0 * float(r.stop) * fast * absf(to - s)) + float(r.bite)
 	if v * way > most: v = way * most
 	s += v * dt
 	if (s < 0.0 or s > long) and v * way < 0.0:  # 快到头被叫回去，来不及掉头：到头为止
@@ -291,8 +319,15 @@ func _engine(dt: float) -> void:
 	called = false
 	wait = float(r.stay[side])
 	_say("到头一顿")
+	_swap()
 	_jolt(k * 1.5 * (1.5 if on else 1.0))
 	xv += k * 0.28
+
+## 到头换货：上去的是粮，下来的是菜，烂了的也清掉。只在看不见的那头换；看得见的那头要有人搬，还没有
+func _swap() -> void:
+	if inside() or Rect2(main.cam_pos - position, main.VIEW).grow(40.0).has_point(Vector2(mid(), floor_y() - 20.0)): return
+	cargo = 1 - side
+	crushed = 0
 
 ## 架子吃了一下：梁头一颤，绳子嗡一下，绑绳里掉灰
 func _jolt(k: float) -> void:
@@ -320,9 +355,11 @@ func _people(dt: float) -> void:
 		return
 	crouch = 0.0
 	cover = 0.0
+	daze = 0.0
 	var f: Vector2 = player.feet() - position
 	var last := was
 	was = f.y - floor_y()
+	if mat and player.state == "ground" and not player.carried: _on_mat(f)
 	if player.carried or player.state != "air" or pass_t > 0.0:
 		if player.state == "ground" and player.tapped("up") and player.axis() == 0:
 			var c := at_call()
@@ -347,11 +384,22 @@ func _people(dt: float) -> void:
 				player.position.x = position.x + edge
 				player.velocity.x = minf(player.velocity.x, 0.0) - 20.0
 
+## 站在帘子和兜上：两头走不出去；筐快到了就往边上让
+func _on_mat(f: Vector2) -> void:
+	var m: Dictionary = spot.mat
+	if f.x < float(m.left) - 4.0 or f.x > float(m.x1) or absf(f.y - float(m.y)) > 14.0: return
+	var to := mat.aside(f.x)
+	if to != 0: player.velocity.x = to * float(r.gate.aside)
+	var keep := clampf(f.x, float(m.left) + 3.0, float(m.x1) - 8.0)
+	if keep == f.x: return
+	player.position.x += keep - f.x
+	player.velocity.x = 0.0
+
 func _enter(f: Vector2) -> void:
 	falling = true
 	up = -was
 	upv = player.velocity.y
-	rx = clampf(f.x - mid(), -float(r.room), float(r.room))
+	rx = f.x - mid()
 	rv = player.velocity.x
 	player.carried = true
 	player.carry_fn = _hold
@@ -365,11 +413,25 @@ func _ride(dt: float) -> void:
 		up = 0.0
 		falling = false
 		on = true
+		var way := 1.0 if rx > 0.0 else -1.0
+		var hard := upv > float(r.hard)
+		if hard or absf(rx) > float(r.edge):         # 跳歪了、砸狠了：站不住
+			daze = float(r.daze)
+			xv += float(r.shove) * way
+			av += 60.0 * way
+			_say("站不住")
+		if hard and crushed == 0:
+			crushed = 1
+			_say("瓜砸烂")
+		rx = clampf(rx, -float(r.room), float(r.room))
 		bv += (upv - v - bv) * float(r.land)
 		xv += rv * float(r.push)
 		rv = 0.0
 		_say("砸进筐", clampf(upv / 420.0, 0.2, 1.0))
 		_jolt(upv * 0.5)
+		return
+	if daze > 0.0:
+		rv = 0.0
 		return
 	var low: bool = player.held("hide") or player.held("down")
 	crouch = move_toward(crouch, 1.0 if low else 0.0, dt / 0.22)
@@ -414,6 +476,7 @@ func _drop_her() -> void:
 	crouch = 0.0
 	cover = 0.0
 	wind = 0.0
+	daze = 0.0
 	rv = 0.0
 	if player.carry_fn == Callable(self, "_hold"):
 		player.carried = false
@@ -422,9 +485,10 @@ func _drop_her() -> void:
 ## player 每帧叫：站在哪、放哪一格
 func _hold() -> void:
 	var lift_y := up if falling else 0.0
+	var low := maxf(crouch, 0.3 * minf(daze * 4.0, 1.0))         # 站不住的时候身子一矮
 	player.position = position + Vector2(roundf(mid()) + roundf(rx), floor_y_drawn() + _skew(rx) - roundf(lift_y))
 	if player.look == null: return
-	if player.look.has_method("in_basket"): player.look.in_basket(crouch, lift_y)
+	if player.look.has_method("in_basket"): player.look.in_basket(low, lift_y)
 	elif player.look.has_method("_play"): player.look._play("jump_fall" if falling else "jump_crouch" if wind > 0.0 else "curl" if crouch > 0.3 else "idle", 0)
 
 func floor_y_drawn() -> float: return float(spot.floor) + roundf(s + b)
@@ -456,7 +520,7 @@ func _slant(d: Node2D, k: String, move: Vector2, i := 0) -> void:
 		from = to
 
 ## 绳子：折线，一格挨一格，拐弯处边挨着边。同一列（行）的并成一段画。粗绳的亮面上有搓出来的纹，跟着放出去的绳长走
-func _rope(pts: PackedVector2Array, thick: int) -> void:
+func _rope(pts: PackedVector2Array, thick: int, deep := false) -> void:
 	var done := 0                                # 前面画了多少格，纹路接着数
 	var view := Rect2(main.cam_pos - position, main.VIEW).grow(4.0)
 	for i in pts.size() - 1:
@@ -478,16 +542,14 @@ func _rope(pts: PackedVector2Array, thick: int) -> void:
 				if flat: box = box.grow_side(SIDE_RIGHT if q.x > p.x else SIDE_LEFT, 1.0)
 				else: box = box.grow_side(SIDE_BOTTOM if q.y > p.y else SIDE_TOP, 1.0)
 			if not view.intersects(box.grow(1.0)): pass
-			elif thick == 1: _back.draw_rect(box, ROPE_MID)
-			elif flat:
+			elif thick == 1: _back.draw_rect(box, ROPE_DEEP if deep else ROPE_MID)
+			else:                                # 粗 3：中间走纹，朝太阳一条亮边，另一边暗；粗 2 没有亮边
+				var side_way := Vector2.DOWN if flat else Vector2.LEFT if at.x < SUN_X else Vector2.RIGHT
+				if thick == 2 and not flat: side_way = Vector2.RIGHT
+				_back.draw_rect(Rect2(box.position + side_way, box.size), ROPE_DARK)
+				if thick == 3: _back.draw_rect(Rect2(box.position - side_way, box.size), ROPE_EDGE)
 				_back.draw_rect(box, ROPE_LIT)
-				_back.draw_rect(Rect2(box.position + Vector2.DOWN, box.size), ROPE_DARK)
 				_twist(at, (end - at).sign(), to - from, done + from, view)
-			else:
-				var lit_right := at.x < SUN_X
-				_back.draw_rect(box, ROPE_DARK if lit_right else ROPE_LIT)
-				_back.draw_rect(Rect2(box.position + Vector2.RIGHT, box.size), ROPE_LIT if lit_right else ROPE_DARK)
-				_twist(at + (Vector2.RIGHT if lit_right else Vector2.ZERO), (end - at).sign(), to - from, done + from, view)
 			from = to + 1
 		done += n
 
@@ -500,23 +562,34 @@ func _twist(at: Vector2, way: Vector2, n: int, count: int, view: Rect2) -> void:
 		if i + 2 >= 0 and (view.has_point(p) or view.has_point(q)): _back.draw_rect(Rect2(p.min(q), (q - p).abs() + Vector2.ONE), ROPE_MID)
 		i += 7
 
+func _pull(k: String) -> int: return roundi(lever * (int(parts[k].cells) - 1))
+func _still(d: Node2D, k: String) -> void: _cell(d, k, _at(k))
+## 绕在轮子上的那一段绳，纹跟着绳走
+func _turn(k: String, at: Vector2, walked: float) -> void: _cell(_back, k, at.round() + _at(k), floori(walked))
+
 func _draw_back() -> void:
 	var dip := roundf(bend)
-	for k: String in spot.still.back: _cell(_back, k, _at(k))
-	for q: Dictionary in spot.wheels: _wheel(q.part, Vector2(q.at[0], float(q.at[1]) + (dip if q.has("bend") else 0.0)), s / float(q.per))
-	for q: Dictionary in spot.ropes:
-		var pts := PackedVector2Array()
-		var p := Vector2(q.pts[0][0], q.pts[0][1])
-		var e := Vector2(q.pts[1][0], float(q.pts[1][1]) + (dip if q.has("bend") else 0.0))
-		var h := slack * float(q.get("sag", 0.0))
-		for i in (11 if h > 0.0 else 2):
-			var u := i / (10.0 if h > 0.0 else 1.0)
-			pts.append(p.lerp(e, u) + Vector2(0.0, 4.0 * h * u * (1.0 - u) + (hum * 0.6 * sin(u * PI) * sin(t * 52.0) if h > 0.0 else 0.0)))
-		_rope(pts, int(q.thick))
+	for k: String in spot.still.back: _still(_back, k)
+	var d: Dictionary = spot.get("drum", {})
+	var hub := Vector2(d.at[0], d.at[1]) if not d.is_empty() else Vector2.ZERO
+	if not d.is_empty():
+		_wheel(d.rim, hub, s / float(d.per))
+		_cell(_back, spot.shoe, _at(spot.shoe), _pull(spot.shoe))
+	for q: Dictionary in spot.wheels:
+		var at := Vector2(q.at[0], float(q.at[1]) + (dip if q.has("bend") else 0.0))
+		_wheel(q.part, at, s / float(q.per))
+		if q.has("wrap"): _turn(q.wrap, at, s * float(q.get("crawl", 1.0)))
+	for q: Dictionary in spot.ropes: _line(q, dip)
 	if spot.has("jar"): _draw_jar(spot.jar)
-	if spot.has("drum"): _wheel(spot.drum.part, Vector2(spot.drum.at[0], spot.drum.at[1]), s / float(spot.drum.per))
-	for k: String in spot.still.front: _cell(_back, k, _at(k))
-	if spot.has("lever"): _cell(_back, spot.lever, _at(spot.lever), roundi(lever * (int(parts[spot.lever].cells) - 1)))
+	if not d.is_empty():
+		_turn(d.wrap, hub, s)
+		_wheel(d.part, hub, s / float(d.per))
+	for k: String in spot.still.front: _still(_back, k)
+	if not d.is_empty():
+		_cell(_back, spot.lever, _at(spot.lever), _pull(spot.lever))
+		_wheel(d.spool, hub, s / float(d.per))
+	for q: Dictionary in spot.get("ropes_front", []): _line(q, dip)
+	if spot.has("bell"): _draw_bell(spot.bell)
 	# 主绳、横担、两边的绳、筐的后壁、货
 	var fy := floor_y_drawn()
 	var cx := float(spot.x) + roundf(x)
@@ -528,12 +601,43 @@ func _draw_back() -> void:
 	for i in n + 1:
 		var u := i / float(n)
 		line.append(Vector2(top.x + roundf(x) * u + shake * sin(u * PI) * sin(t * 40.0), lerpf(top.y, ring, u)))
-	_rope(line, 2)
+	_rope(line, 3)
 	for q in [-23.0, 23.0]: _rope(PackedVector2Array([Vector2(cx, ring), Vector2(cx + q, ring + 8.0 + _skew(q))]), 1)
 	for q in [-25.0, 25.0]: _rope(PackedVector2Array([Vector2(cx + q, ring + 11.0 + _skew(q)), Vector2(cx + q, fy - 26.0 + _skew(q))]), 1)
+	_cell(_back, "铁环", Vector2(cx - 5.0, ring - 7.0))
 	var move := _basket_move(fy)
-	for k in ["筐后", "横担", "货"]: _slant(_back, k, move)
+	_slant(_back, "筐后", move)
+	_slant(_back, "横担", move)
+	_slant(_back, "货", move, cargo * 2 + crushed)
 	for g: Array in grains: _back.draw_rect(Rect2(g[0].round(), Vector2.ONE), g[3])
+	for k: String in spot.still.get("set", []):  # 摆在码头板上的，跟着板沉
+		var at := _at(k)
+		_cell(_back, k, at + Vector2(0.0, float(hang.sag_at(position + Vector2(at.x + 15.0, float(spot.floor)))) if hang else 0.0))
+
+## 架子上固定的一段绳：两头一条直线，不吃劲就垂下来
+func _line(q: Dictionary, dip: float) -> void:
+	var p := Vector2(q.pts[0][0], q.pts[0][1])
+	var e := Vector2(q.pts[1][0], float(q.pts[1][1]) + (dip if q.has("bend") else 0.0))
+	var h := slack * float(q.get("sag", 0.0))
+	var pts := PackedVector2Array()
+	for i in (11 if h > 0.0 else 2):
+		var u := i / (10.0 if h > 0.0 else 1.0)
+		pts.append(p.lerp(e, u) + Vector2(0.0, 4.0 * h * u * (1.0 - u) + (hum * 0.6 * sin(u * PI) * sin(t * 52.0) if h > 0.0 else 0.0)))
+	_rope(pts, int(q.thick), q.has("dark"))
+
+## 铃和拉手。拉手的绳绕过短木，另一头拴在弯杆上：往下一拉，弯杆抬起来，闸就松了
+func _draw_bell(q: Dictionary) -> void:
+	var down := roundf(float(r.bell.down) * sin(minf(tug, 1.0) * PI))
+	var lit := 1 if near and can_call(0) else 0
+	var half := int(parts["铃"].cells) / 2
+	var k := clampi(roundi(bell / 9.0), -(half / 2), half / 2) + half / 2
+	var top := Vector2(q.cord[0][0], q.cord[0][1])
+	var grip := Vector2(q.grip[0], q.grip[1])
+	_rope(PackedVector2Array([top, Vector2(q.cord[1][0], float(q.cord[1][1]) - roundf(lever * 6.0) - (1.0 if down > 2.0 else 0.0))]), 1)
+	_still(_back, q.frame)
+	_rope(PackedVector2Array([Vector2(grip.x, top.y), grip + Vector2(0.0, down)]), 1)
+	_cell(_back, "铃", Vector2(q.at[0], q.at[1]) + _at("铃"), k + half * lit)
+	_cell(_back, "拉手", grip + _at("拉手") + Vector2(roundf(bell * 0.03), down), lit)
 
 ## 零件是按 x 2650、筐底 2262 画的，挪到现在的地方
 func _basket_move(fy: float) -> Vector2: return Vector2(float(spot.x) - 2650.0 + roundf(x), fy - 2262.0)
@@ -548,70 +652,184 @@ func _draw_front() -> void:
 		var at := Vector2(float(spot.x) + roundf(x) + q - (1.0 if q > 0.0 else 0.0), fy - 28.0 + _skew(q) + (3.0 if q < 0.0 else 0.0))
 		_front.draw_rect(Rect2(at, Vector2(2, 4)), ROPE_LIT)
 		_front.draw_rect(Rect2(at + Vector2(0, 4), Vector2(2, 1)), ROPE_DARK)
-	if mat: mat.show_on(_front, tex, parts[spot.mat.part].cell)
+	for q: String in spot.still.get("over", []): _still(_front, q)
+	if not mat: return
+	mat.show_on(_front, tex, parts[spot.mat.part].cell)
+	for i in 2:
+		var w: Wing = mat.wings[i]
+		var name_of: String = ["席左", "席右"][i]
+		var cells := int(parts[name_of].cells)
+		_cell(_front, name_of, Vector2(w.hx, w.y) + _at(name_of), clampi(roundi(w.deg / 8.0) + cells / 2, 0, cells - 1))
 
 func _draw_jar(q: Dictionary) -> void:
 	var y := float(q.top) + (long - s) / float(q.per)
 	var px := float(q.x) + jx
 	for l: Array in q.lines: _rope(PackedVector2Array([Vector2(l[0], l[1]), Vector2(px + float(l[2]), y - 19.0)]), 1)
-	if fill() > 0.0: _pour(Vector2(q.spout[0], q.spout[1]), roundi(y) + 1, fill(), false)
+	if fill() > 0.0: _fall(Vector2(q.spout[0], q.spout[1]), Vector2(px, y).round() + Vector2.ONE)
 	_wheel(q.block, Vector2(px, y - 19.0), s / float(q.block_per))
+	_turn(q.wrap, Vector2(px, y - 19.0), s * 0.2)
 	_cell(_back, q.part, Vector2(px, y).round() + _at(q.part))
-	if water() > 0.0: _pour(Vector2(px, y + float(q.drain)).round(), roundi(y + float(q.drain)) + 64, water(), true)
+	if water() > 0.0: _pour(roundf(px), roundf(y) + float(q.drain), float(q.get("hit", 0.0)), water())
 
-## 一股水。粗的 3 像素，快没了剩 1 像素。loose：下面没有东西接，越往下越细，最后散成几粒落下去
-func _pour(from: Vector2, bottom: int, k: float, loose: bool) -> void:
+func _dot(px: float, py: float, c: Color, high := 1.0) -> void: _back.draw_rect(Rect2(px, py, 1.0, high), c)
+
+## 管口到罐口：一小股弯着落进去
+func _fall(from: Vector2, to: Vector2) -> void:
+	var n := maxi(int(to.y - from.y), 1)
+	for i in n + 1:
+		var px := roundf(lerpf(from.x, to.x, sqrt(i / float(n))) + 0.4 * sin(i * 0.9 - t * 14.0))
+		_dot(px, from.y + i, WATER_LIT)
+		_dot(px + 1.0, from.y + i, WATER)
+
+## 罐底放出来的水：刚出来拧在一起，越往下分得越开、断得越碎。hit：打在木杆上溅开，再从杆底下滴进草席里。快放完时只剩中间一股
+func _pour(px: float, y0: float, hit: float, k: float) -> void:
 	var w := 3 if k > 0.66 else 2 if k > 0.33 else 1
-	var n := maxi(bottom - int(from.y), 1)
-	var cut := int(n * (0.35 + 0.3 * minf(k * 1.6, 1.0))) if loose else n
-	for i in cut:
-		var u := i / float(n)
-		var wide := maxi(1, w - int(u * 3.0)) if loose else w
-		var y := from.y + i
-		var px := from.x + (roundf(0.7 * sin(y * 0.19 - t * 15.0)) if loose and u > 0.15 else 0.0) - wide / 2
-		_back.draw_rect(Rect2(px, y, wide, 1), WATER)
-		_back.draw_rect(Rect2(px + (1 if wide > 1 else 0), y, 1, 1), WATER_LIT)
-		if wide > 2: _back.draw_rect(Rect2(px + 2, y, 1, 1), WATER_DARK)
-	if not loose: return
-	for i in 5:
-		var u := fposmod(t * 1.7 + i * 0.2, 1.0)
-		_back.draw_rect(Rect2(from.x + roundf(sin(i * 2.4) * (1.0 + 3.0 * u)), from.y + cut - 3 + roundf((n - cut + 26) * u * u + 4.0 * u), 1, 2 if u < 0.6 else 1), WATER if u < 0.7 else WATER_DARK)
+	for i in maxi(int(hit - y0) if hit > 0.0 else 64, 1):
+		var u := i / 64.0
+		for n in w:
+			var j := -1 if n == 2 else n
+			if u > 0.22 and sin(i * 0.5 - t * 24.0 + j * 2.1) < (u - 0.22) * 2.2 - 0.9: continue
+			_dot(px + roundf(j * (1.0 + 5.0 * u * u) + 0.8 * sin(i * 0.3 - t * 13.0 + j) * minf(u * 5.0, 1.0)), y0 + i, WATER_LIT if j == 0 else WATER if j == 1 else WATER_DARK)
+	if hit <= 0.0: return
+	for i in 3 * w:                              # 溅起来的
+		var u := fposmod(t * 2.3 + i * 0.37, 1.0)
+		var far := (-1.0 if i % 2 == 1 else 1.0) * (3 + (i * 5) % 9)
+		_dot(px + roundf(far * u), hit - 1.0 - roundf((3 + (i * 7) % 5) * 4.0 * u * (1.0 - u)) + roundf(5.0 * u * u), WATER_LIT if u < 0.5 else WATER)
+	_back.draw_rect(Rect2(px - 2.0, hit - 1.0, 5.0, 1.0), WATER_LIT if sin(t * 30.0) > 0.0 else WATER)
+	for i in 3:
+		var u := fposmod(t * 1.5 + i * 0.41, 1.0)
+		_dot(px - 5.0 + i * 5.0, hit + 6.0 + roundf(9.0 * u * u), WATER, 2.0 if u < 0.5 else 1.0)
 
-# ================================================================ 接菜的草席兜
-## 一座没有板的软吊桥。沉多少由 hang.gd 每帧算；图由 lift.gd 画，因为它要挡在人和筐的前面
+# ================================================================ 接人的地方
+## 一扇草席帘子，绕着铰转，deg 往下为正。平时弹在平的地方；筐的外形碰到它就把它推开，推到刚好不碰为止，筐过去它自己弹回来
+class Wing:
+	var hx := 0.0
+	var y := 0.0
+	var way := 1.0
+	var n := 39.0
+	var deg := 0.0
+	var v := 0.0
+	var from := 1.0                      # 这一趟往哪边推：1 往下，-1 往上
+	var shut := true
+	var g := {}
+	## 帘子转到 to 度，碰不碰筐
+	func hit(to: float, l: Node2D) -> bool:
+		var c := cos(deg_to_rad(to))
+		var e := sin(deg_to_rad(to)) * from
+		var f: float = l.floor_y()
+		var m: float = l.mid()
+		var tall := float(g.tall)
+		var q := 9.0
+		while q <= n:
+			var over := f - (y + q * e)          # 这一点比筐底高多少
+			if over > 0.0 and over < tall:
+				var w := lerpf(g.bottom, g.rim, minf(over / 14.0, 1.0)) if over <= float(l.r.rim) else float(g.cord) if over < tall - 10.0 else float(g.yoke) * (tall - over) / 10.0
+				if (hx + way * q * c - m) * -way < w: return true
+			q += 5.0
+		return false
+	## load_n 0～1：人站得离尖多近；kick 砸下来多快。返回这一下是不是刚被筐碰到
+	func step(dt: float, l: Node2D, load_n: float, kick: float) -> bool:
+		var f: float = l.floor_y()
+		var most := float(g.most)
+		if f < y: from = 1.0
+		elif f - float(g.tall) > y: from = -1.0
+		v += kick * float(g.hit) * 10.0
+		var q: Vector2 = HANG.Thing.spring(Vector2(deg, v), float(g.man) * load_n, g.freq, g.damp, dt)
+		deg = q.x
+		v = q.y
+		var need := 0.0
+		if f - float(g.tall) - n < y and y < f + n:
+			while need < most and hit(need, l): need += 2.0
+		var fresh := need > 0.0 and shut
+		shut = need == 0.0
+		if need > 0.0 and deg * from < need:
+			v = clampf((need * from - deg) / dt, -420.0, 420.0)
+			deg = need * from
+		deg = clampf(deg, -most, most)
+		return fresh
+	func at(px: float) -> float: return y + clampf((px - hx) * way, 0.0, n + 3.0) * tan(deg_to_rad(clampf(deg, -45.0, 45.0)))
+
+## 左边两扇帘子（筐从中间过），右边一只固定的小兜。沉多少由 hang.gd 每帧问；图由 lift.gd 画，因为它要挡在人和筐的前面。
+## 走线（walk）：帘子那一段是平的，高低只在画的时候挪
 class Mat extends "res://scripts/hang.gd".Bridge:
+	const STRAW: Array[Color] = [Color8(186, 136, 84), Color8(140, 92, 54), Color8(222, 180, 122)]
 	var m := {}
 	var lift: Node2D
-	func step(dt: float) -> bool:
-		for b: HANG.Body in host.who:
-			if b.hit > 0.0 and b.x > x0 and b.x < x1 and absf(b.y - line(b.x)) < 3.0: lift._say("落进草席", clampf(b.hit / 420.0, 0.2, 1.0))
-		return super(dt)
+	var wings: Array[Wing] = []
+	var held := false                    # 筐正夹在两扇中间
 	var move := Vector2.ZERO             # hang.gd 用的是整张地图的坐标，lift.gd 的节点已经挪过了
-	func take(q: Dictionary, by: Vector2) -> void:
+	func take(spec: Dictionary, by: Vector2) -> void:
 		move = by
-		m = q.duplicate()
+		m = spec.duplicate(true)
 		m.x0 += by.x
 		m.x1 += by.x
 		m.y += by.y
+		m.left += by.x
 		var pts := []
-		for i in 13:
-			var px := lerpf(m.x0, m.x1, i / 12.0)
+		for i in 9:
+			var px := lerpf(m.x0, m.x1, i / 8.0)
 			pts.append([px, curve(px)])
 		d = {"x0": m.x0, "x1": m.x1, "line": pts, "planks": [], "dangle": [], "hangers": [], "deck_c": [], "ink": ["6b4228", "ba8854"]}
 		setup()
+		box = box.merge(Rect2(float(m.left) - 4.0, float(m.y) - 44.0, float(m.x0) - float(m.left), 90.0))
+		for i in 2:
+			var w := Wing.new()
+			w.hx = float(spec.gate[i])
+			w.y = float(spec.y)
+			w.way = 1.0 if i == 0 else -1.0
+			w.n = float(spec.long)
+			w.g = lift.r.gate
+			wings.append(w)
 	func rule() -> String: return "草席兜"
+	func on_wing(px: float) -> bool: return px >= float(m.left) and px < float(m.x0)
 	func curve(px: float) -> float:
 		return float(m.y) + float(m.sag) * pow(maxf(sin(PI * clampf((px - float(m.x0)) / (float(m.x1) - float(m.x0)), 0.0, 1.0)), 0.0), 0.8)
-	func stand(px: float) -> int: return roundi(line(px) + sag(px))
+	func floor_y(px: float) -> float: return float(m.y) if on_wing(px) else super(px)
+	## 中缝两边各十几像素从一扇慢慢换到另一扇，不会一脚高一脚低
+	func sag(px: float) -> float:
+		if not on_wing(px): return super(px)
+		var at_x := px - move.x
+		if at_x < wings[0].hx: return 0.0
+		return lerpf(wings[0].at(at_x), wings[1].at(at_x), clampf((at_x - (wings[0].hx + wings[1].hx) / 2.0) / 26.0 + 0.5, 0.0, 1.0)) - wings[0].y
+	func stand(px: float) -> int: return roundi((float(m.y) if on_wing(px) else line(px)) + sag(px))
+	func step(dt: float) -> bool:
+		for b: HANG.Body in host.who:
+			if b.hit > 0.0 and absf(b.y - floor_y(b.x)) < 3.0: lift._say("落进草席", clampf(b.hit / 420.0, 0.2, 1.0))
+		return super(dt)
+	func gates(dt: float) -> void:
+		var her: HANG.Body = host.me
+		var px := her.x - move.x
+		var standing: bool = her.ground and on_wing(her.x) and absf(her.y - float(m.y)) < 14.0
+		var half := (wings[0].hx + wings[1].hx) / 2.0
+		var fresh := false
+		held = false
+		for w in wings:
+			var k := clampf((px - w.hx) * w.way / w.n, 0.0, 1.0) * clampf((half - px) * w.way / 16.0 + 0.5, 0.0, 1.0) if standing else 0.0
+			if w.step(dt, lift, k, her.hit * k): fresh = true
+			if not w.shut: held = true
+		if not fresh: return
+		lift._say("扫过草席", clampf(absf(lift.v) / 150.0, 0.2, 1.0))
+		lift.hum = minf(lift.hum + 0.4, float(lift.r.hum_most))
+		var rng: RandomNumberGenerator = lift.rng
+		for w in wings:
+			for i in 4: lift.grains.append([Vector2(w.hx + w.way * rng.randf_range(10.0, 34.0), w.y + rng.randf_range(-3.0, 14.0)), Vector2(rng.randf_range(-14.0, 14.0), rng.randf_range(-20.0, 40.0)), rng.randf_range(0.6, 1.2), STRAW[rng.randi() % STRAW.size()]])
+	## 筐快到了，站在 px（沟坐标）的人往哪边让：-1、1，0 = 不用。筐越快让得越早
+	func aside(px: float) -> int:
+		if px < wings[0].hx - 4.0 or px > wings[1].hx + 22.0 or lift.v == 0.0: return 0
+		var off: float = lift.floor_y() - wings[0].y
+		var far: float = float(lift.r.gate.early) * absf(lift.v)
+		var tall := float(lift.r.gate.tall)
+		if lift.v > 0.0 and (off < -far - 50.0 or off > tall) or lift.v < 0.0 and (off < -6.0 or off > tall + far): return 0
+		return -1 if px < lift.mid() else 1
 	func paint_back() -> void: pass
 	func paint() -> void: pass
 	func show_on(node: Node2D, sheet: Texture2D, c: Array) -> void:
 		var from := 0
 		var width := int(c[2])
 		while from < width:
-			var y := roundi(curve(x0 + from) + sag(x0 + from))
+			var y := roundi(curve(x0 + from) + super.sag(x0 + from))
 			var to := from + 1
-			while to < width and roundi(curve(x0 + to) + sag(x0 + to)) == y: to += 1
+			while to < width and roundi(curve(x0 + to) + super.sag(x0 + to)) == y: to += 1
 			node.draw_texture_rect_region(sheet, Rect2(x0 + from - move.x, y - int(m.row) - move.y, to - from, c[3]), Rect2(float(c[0]) + from, c[1], to - from, c[3]))
 			from = to
 

@@ -13,6 +13,7 @@ const AREA_SCRIPT := preload("res://scripts/area.gd")
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const PEOPLE_SCRIPT := preload("res://scripts/people.gd")
 const WORLDMAP := preload("res://scripts/worldmap.gd")
+const LOCKS := "res://data/maps/sand_locks.json"      # 堵着的路，tools/locks_make.py 出的
 const SAVE := preload("res://scripts/save.gd")
 const ROOM_SOUND := preload("res://scripts/room_sound.gd")
 ## 玩家的样子（写法看 look.gd）。哪颗星球用哪个写在 world.json 的 look；启动参数 --look=chen 可以临时换
@@ -207,7 +208,9 @@ func set_flag(key: String, on: bool) -> void:
 	if area: area.refresh_gates()
 
 func load_save() -> void:
-	if save_to == "": return
+	if save_to == "":                      # 自测：路全是通的，走路、看图那些才跑得完。要测堵着的加 --locks
+		if not "--locks" in OS.get_cmdline_user_args(): for q in WORLDMAP.read(LOCKS).locks: flags[str(q.requires)] = true
+		return
 	var got: Variant = SAVE.read(save_to).get("opened", [])
 	memory.opened = got.map(func(k): return str(k)) if got is Array else []
 	for k in memory.opened: flags[k] = true
@@ -386,7 +389,7 @@ func gate_now() -> Dictionary:
 	if area.stream == null or busy or player.state != "ground" or player.locked: return {}
 	var f: Vector2 = player.feet()
 	var g: Dictionary = area.gate_near(f)
-	if g.is_empty() or people.law.shut(g): return {}
+	if g.is_empty() or not allowed(g.requires) or people.law.shut(g): return {}
 	var mine := absf(g.pos.x - f.x)
 	var other := INF
 	var l: Dictionary = area.ladder_at(player.position, g.dir)
@@ -397,6 +400,7 @@ func gate_now() -> Dictionary:
 	if g.dir > 0 and player.down_does() in ["stair", "fork", "drop", "cross"]: other = 0.0
 	return {"gate": g, "key": "interact" if other <= mine else "up" if g.dir < 0 else "down"}
 
+const MOUTH := preload("res://scripts/mouth.gd")
 const DUST := Color8(214, 184, 158)  # 走进远处时蒙上来的那层土色
 
 ## 顺着路口走到另一圈：她往里走几步淡进土色里，那一头再走出来。那边的图早就在后台备好了，不用等
@@ -404,6 +408,12 @@ func travel(g: Dictionary) -> void:
 	if busy: return
 	busy = true
 	player.frozen = true
+	var two: Array = MOUTH.pair(self, g)
+	if not two.is_empty():                                 # 新画面里画了洞口的：照着洞口收黑、张开（mouth.gd）
+		var m := MOUTH.new()
+		ui.add_child(m)
+		m.start(self, g, two)
+		return
 	var black := fade.color
 	fade.color = DUST
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -419,6 +429,18 @@ func travel(g: Dictionary) -> void:
 	tw.tween_property(player, "modulate:a", 1.0, 0.45)
 	await tw.finished
 	fade.color = black
+	player.frozen = false
+	busy = false
+
+## mouth.gd 叫的。全黑的那一下：她到了那一头，往里站 inward 那么远
+func land(g: Dictionary, inward: Vector2) -> void:
+	player.place(g.to + inward + Vector2(0, -1))
+	player.wait_key = "up" if g.dir < 0 else "down"
+	area.laps = 0
+	snap_cam()
+
+## 张开到一半，她能走了
+func landed() -> void:
 	player.frozen = false
 	busy = false
 

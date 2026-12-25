@@ -298,6 +298,12 @@ func _headroom(x: float, y: float, most: float) -> float:
 			if gap > 20.0: most = minf(most, gap - 2.0)
 	return most
 
+## 一条路的两头：[0 或 -1, 从那头往路里走是往左 -1 还是往右 1]
+static func _ends(pts: Array) -> Array:
+	var out := []
+	for e in [[0, pts[1][0] - pts[0][0]], [-1, pts[-2][0] - pts[-1][0]]]: out.append([e[0], -1 if e[1] < 0 else 1])
+	return out
+
 func _build_geometry() -> void:
 	var walls := _static(L_WALL, "Walls")
 	var walls_of := {}                    # 大地图一块一个墙体：开关一扇门只惊动那一块
@@ -307,6 +313,12 @@ func _build_geometry() -> void:
 	for box in ([Rect2(Vector2.ZERO, size_px)] if stream == null else book.rings.map(func(r): return r.rect)):
 		for x in [box.position.x, box.end.x]: _segment(walls, Vector2(x, -400), Vector2(x, size_px.y + 400), false)
 	var degree := {}
+	var leads := {}                       # 「点|往左还是往右」→ 有几条路从这个点往那边走
+	for p in book.paths:
+		if str(p.kind) in ["ladder", "lift"]: continue
+		for e in _ends(p.points):
+			var way := "%s|%d" % [p.a if e[0] == 0 else p.b, e[1]]
+			leads[way] = int(leads.get(way, 0)) + 1
 	for p in book.paths:
 		var kind := str(p.kind)
 		var pts: Array[Vector2] = []
@@ -333,8 +345,11 @@ func _build_geometry() -> void:
 		var info := {"a": str(p.a), "b": str(p.b), "kind": kind, "points": pts, "requires": req,
 			"shapes": made, "gate_walls": [] as Array[CollisionShape2D], "branch_off": false, "house": str(p.get("house", "")), "closed_in": str(p.get("closed_in", "")), "uid": str(p.get("uid", "")), "block": int(p.get("block", -1)), "wall": wall}
 		if not req.is_empty() and not p.get("bare", false):          # bare：没开的时候什么都没有，也不立墙（大秤的残骸顶）
-			# 没开的路：两头往路里缩进 6 像素各立一道墙（不压在节点上，免得把站在节点上的晨挤下去）
-			for end_i in [0, pts.size() - 1]:
+			# 没开的路：两头往路里缩进 6 像素各立一道墙（不压在节点上，免得把站在节点上的晨挤下去）。
+			# 那一头还有别的路往同一边走（街从台阶口上头过去、桥头旁边就是下崖的台阶）就不立，不然连那条也挡住了
+			for e in _ends(p.points):
+				if int(leads["%s|%d" % [p.a if e[0] == 0 else p.b, e[1]]]) > 1: continue
+				var end_i: int = 0 if e[0] == 0 else pts.size() - 1
 				var end: Vector2 = pts[end_i]
 				var nxt: Vector2 = pts[1] if end_i == 0 else pts[pts.size() - 2]
 				var inward := signf(nxt.x - end.x)
@@ -376,7 +391,7 @@ func _build_geometry() -> void:
 		doors.append({"at": str(d.at), "pos": v(nodes[str(d.at)]), "to": str(d.to), "entry": str(d.entry),
 			"requires": str(d.get("requires", "")), "oneway": bool(d.get("oneway", false))})
 	for g in book.get("gates", []):
-		gates.append({"pos": v(nodes[g.at]), "to": v(nodes[g.to]), "dir": int(g.dir), "at": g.at, "goal": g.to})
+		gates.append({"pos": v(nodes[g.at]), "to": v(nodes[g.to]), "dir": int(g.dir), "at": g.at, "goal": g.to, "requires": str(g.get("requires", ""))})
 	for a in book.get("actions", []):
 		actions.append({"at": str(a.at), "pos": v(nodes[str(a.at)]), "flag": str(a.flag), "kind": str(a.get("kind", "")), "other": v(nodes[str(a.other)]) if a.has("other") else Vector2(INF, INF),
 			"run": str(a.get("run", "")), "pic": a.get("pic", {}), "pic_at": v(a.pic.at) if a.has("pic") else Vector2.ZERO})
@@ -440,6 +455,20 @@ func _find_forks() -> void:
 			g["i"] = forks.size()
 			forks.append(g)
 			_file(_forks_at, g, g.pos.x - 60.0, g.pos.x + 60.0)
+
+## 岔口里堵着的那条先拿掉：不然「选最平的」会选中它，剩下能走的那条反而关了，人就掉下去。打通了再放回来
+func _live_forks() -> void:
+	for f in forks:
+		if not f.has("all"):
+			if not f.paths.any(func(i): return floor_paths[i].requires != ""): continue
+			f["all"] = [f.paths, f.slopes]
+		f.paths = []
+		f.slopes = []
+		f.choice = -1
+		for k in f.all[0].size():
+			if not main.allowed(floor_paths[f.all[0][k]].requires): continue
+			f.paths.append(f.all[0][k])
+			f.slopes.append(f.all[1][k])
 
 # ---- 交叉：一条平台和一条路在半中间打叉（街尾的台阶穿过窑棚的顶），没有共同的节点。
 ## 脚下是哪条就沿着哪条走，另一条暂时不挡；想换就跳一下，站在上面那条的按 ↓ 也行
@@ -561,6 +590,7 @@ func update_forks(pos: Vector2, stood: int, up: bool, down: bool, pick := {}, fa
 		if not inside and not (mine and gone > 0.0 and gone <= 100.0): continue
 		hot[f.i] = true
 		var paths: Array = f.paths
+		if paths.is_empty(): continue          # 两条都还堵着
 		var slopes: Array = f.slopes
 		var near_node := absf(pos.x - p.x) <= 12.0
 		var hi: bool = pick.key == "up" if mine else up and (dir == 0 or dir == f.dir)      # 按着左右时只管前面那边的，身后那边的不动
@@ -878,6 +908,7 @@ func _process(dt: float) -> void:
 ## flag 变了以后调用：带 requires 的路开 / 关。
 ## 只是进出了一栋屋子就写 house，只动那栋的楼板
 func refresh_gates(house := "") -> void:
+	if house == "": _live_forks()
 	_apply_shapes(null if house == "" else _by_house.get(house, []))
 
 ## 晨脚下 pos 附近能爬的梯子。dir = -1 往上爬，+1 往下爬。

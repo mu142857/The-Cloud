@@ -238,17 +238,18 @@ class Deck:
     def __init__(s, d, host):
         s.d, s.host, s.r = d, host, RULE["码头"]; s.s = [[0., 0.] for _ in d["planks"]]; s.wait = []; s.rest = True; s.mid = [(q[0] + q[1]) / 2 for q in d["planks"]]
         s.x0 = d["x0"]; th = d.get("things", {}); s.sit = {n: th[n] for n in ("菜筐", "绳堆", "绞盘") if n in th}; s.hangs = [Hang(th["灯"], 2462, 2213, RULE["吊灯"], host)] if "灯" in th else []
+        s.soft = d.get("soft", 1.); s.line = lambda x: float(np.interp(x, *zip(*d["line"]))) if "line" in d else d["y"]
         s.firm = [clamp(.35 + min(m - s.d["x0"], s.d["x1"] - m) / 40, 0, 1) for m in s.mid]      # 两头架在实处，沉得少
     def idx(s, x): return min(range(len(s.mid)), key=lambda i: abs(s.mid[i] - x))
     def off(s, x):
         """板是连着弯的：两块板中间那点到那点拉直线。"""
         m = s.mid; j = clamp(s.idx(x) - (x < m[s.idx(x)]), 0, len(m) - 2); return lerp(s.s[j][0], s.s[j + 1][0], clamp((x - m[j]) / (m[j + 1] - m[j]), 0, 1))
     def sag(s, x): return s.off(x) if s.d["x0"] <= x <= s.d["x1"] else 0.
-    def stand(s, x): return s.d["y"] + rnd(s.sag(x))
+    def stand(s, x): return rnd(s.line(x)) + rnd(s.sag(x))
     def step(s, dt):
         r = s.r; press = [0.] * len(s.mid); on = False
         for me in s.host.who:
-            if not (me["ground"] and s.d["x0"] - 4 <= me["x"] <= s.d["x1"] + 4 and abs(me["y"] - s.d["y"]) < 3):
+            if not (me["ground"] and s.d["x0"] - 4 <= me["x"] <= s.d["x1"] + 4 and abs(me["y"] - s.line(me["x"])) < 3):
                 if me["on"] is s: me["on"], me["foot"] = None, -1
                 continue
             on = True; i = s.idx(me["x"])
@@ -256,11 +257,11 @@ class Deck:
                 s.host.grain(me["x"], s.d["y"] + 17, int(r["crumbs"] * me["weight"] * clamp(me["hit"] / 300, .3, 1.2)))
                 for j, m in enumerate(s.mid):
                     k = 1 - abs(m - me["x"]) / r["spread"]
-                    if k > 0: s.wait.append([abs(m - me["x"]) / r["speed"], j, me["hit"] * me["weight"] * r["land"] * k * s.firm[j]])
+                    if k > 0: s.wait.append([abs(m - me["x"]) / r["speed"], j, me["hit"] * me["weight"] * r["land"] * s.soft * k * s.firm[j]])
                 for h in s.hangs: h.shake(me["hit"] * me["weight"], me["x"])
             elif me["on"] is s and i != me["foot"] and s.host.rng.random() < .45: s.host.grain(s.mid[i], s.d["y"] + 17, 1)
             me["on"], me["foot"] = s, i
-            for j, m in enumerate(s.mid): press[j] = max(press[j], s.firm[j] * r["press"] * me["weight"] * math.cos(min(abs(m - me["x"]) / r["wide"], 1.) * math.pi / 2)**2)
+            for j, m in enumerate(s.mid): press[j] = max(press[j], s.firm[j] * s.soft * r["press"] * me["weight"] * math.cos(min(abs(m - me["x"]) / r["wide"], 1.) * math.pi / 2)**2)
         if on or s.wait: s.rest = False
         for h in s.hangs: h.step(dt)
         if s.rest: return
@@ -269,7 +270,7 @@ class Deck:
             if w[0] <= 0: s.s[w[1]][1] += w[2] * r["freq"]
         s.wait = [w for w in s.wait if w[0] > 0]
         for j, a in enumerate(s.s):
-            a[0], a[1] = spring(*a, press[j], r["freq"], r["damp"], dt); a[0] = clamp(a[0], -1., r["most"])
+            a[0], a[1] = spring(*a, press[j], r["freq"], r["damp"], dt); a[0] = clamp(a[0], -1., r["most"] * s.soft)
         if not on and not s.wait and all(abs(a) < .3 and abs(v) < 4 for a, v in s.s): s.s = [[0., 0.] for _ in s.s]; s.rest = True
     def paint(s, back, main):
         d = s.d; ys = [d["y"] + rnd(s.off(x)) for x in range(d["x0"], d["x1"])]
@@ -324,7 +325,9 @@ class Shed:
         if dy > 0: back.cell([c[0], c[1] + k - dy, c[2], dy], ax + dx, ay + k)      # 沉下去，绳子露出来一小截
         back.cell([c[0], c[1] + k, c[2], c[3] - k], ax + dx, ay + k + dy)
         for a, g in zip(s.c, d.get("loose", ())): n = g["cell"][3]; rows(back, g["cell"], g["at"][0], g["at"][1] + dy, [rnd(lerp(s.h[0], a[0], min((i + 1) / n * 1.3, 1.))) for i in range(n)])
-        for n, on in (("under", back), ("floor", main)): g = d[n]; on.cell(g["cell"], g["at"][0] + dx, g["at"][1] + dy)
+        for n, on in (("under", back), ("floor", main)):
+            if n not in d: continue
+            g = d[n]; on.cell(g["cell"], g["at"][0] + dx, g["at"][1] + dy)
 
 
 MAKE = dict(shed=Shed, bridge=Bridge, lean=Lean, ropeladder=RopeLadder, deck=Deck)
@@ -535,7 +538,7 @@ class Ops:
 MASK = rgba(ART / "沟底/外罩.png")
 BRIDGE = [[1950, 1250], [2060, 1226], [2160, 1180]]
 FILMS = {
-    "桥": dict(names=["茶棚到姐妹家", "姐妹家顶到门前"], blocks=("沟口", "半腰"), road=[[[1740, 1250], *BRIDGE, [2440, 1180]]], x=1905, sec=13.4,
+    "桥": dict(names=["茶棚", "茶棚到姐妹家", "姐妹家顶到门前"], blocks=("沟口", "半腰"), road=[[[1740, 1250], *BRIDGE, [2440, 1180]]], x=1905, sec=13.4,
         todo=[("等", .6), ("走", 2050), ("等", 1.5), ("跳",), ("等", 1.6), ("走", 2185), ("等", 1.8), ("冲", 2125), ("跳",), ("跑", 1890), ("等", 9)]),
     "茶棚": dict(names=["茶棚", "茶棚到姐妹家", "菜墙到茶棚"], blocks=("沟口", "半腰"), road=[[[1440, 1240], [1590, 1262], [1740, 1250], *BRIDGE]], x=1700, sec=10,
         todo=[("等", .3), ("走", 1800), ("等", 1.6), ("跳",), ("等", 1.8), ("走", 1925), ("跳",), ("等", 9)]),

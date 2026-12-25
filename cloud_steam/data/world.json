@@ -204,6 +204,7 @@
   "拔掉门闩": ["拔掉门闩", "Pull out the bar", "Retirer la barre"],
   "need_handle": ["差一个把手", "The handle is missing", "Il manque la poignée"],
   "barred": ["从里头闩着", "Barred from the inside", "Barrée de l'intérieur"],
+  "bag_full": ["包里装不下了", "Your bag is full", "Le sac est plein"],
   "hint_pick": ["E 捡起来", "E pick it up", "E le ramasser"],
   "wrong_side": ["这一边打不开", "Can't open from this side", "Impossible de ce côté"],
   "hint_enter": ["↑ 进屋", "↑ go inside", "↑ entrer"],

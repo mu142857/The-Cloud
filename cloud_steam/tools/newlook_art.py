@@ -10,6 +10,7 @@ tools/gt_headless.sh 100 日志 --import、python3 -B tools/ground_make.py。
 import json, sys
 import fresh
 import jishi_art as ji
+import locks_make
 from pathlib import Path
 from PIL import Image
 
@@ -56,7 +57,7 @@ for blk, d in BLOCKS.items():
     w = fresh.walk(blk, True)
     canal, fair = blk.startswith("sand_qu_"), blk in ji.RECT
     layers = [l["name"] for l in w["layers"] if l["speed"][0] >= 1 and ((OLD / blk / (l["name"] + ".png")).exists() or canal)]
-    got = [n for n in layers if take(SRC / d / f"{n}.png", blk, n, w["size"] if canal else None, (lambda im: ji.flat(blk)) if fair and n == "main" else None)]
+    got = [n for n in layers if take(SRC / d / f"{n}.png", blk, n, w["size"] if canal else None, (lambda im: ji.flat(blk)) if fair and n == "main" else (lambda im, n=n: locks_make.lift(blk, n, im)) if (blk, n) in locks_make.LIFT else None)]          # 堵着的两架梯子剪掉，由 opens.gd 画
     if (SRC / "标杆_碎瓦坡/feet.png").exists() and blk == "sand_yaopo": take(SRC / "标杆_碎瓦坡/feet.png", blk, "feet")
     props = sorted({p.get("file", p["id"]) for p in w["props"]})
     lit = [] if canal or fair else [n for n in props if take(thing(n), blk, f"props/{n}") or take(SRC / d / f"props/{n}.png", blk, f"props/{n}")]

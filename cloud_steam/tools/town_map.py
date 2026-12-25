@@ -3,7 +3,7 @@
   python3 tools/town_map.py → docs/陶瓦镇_整张.png；python3 tools/town_map.py 暗渠 → docs/暗渠_整张.png，上半加了游戏里那层暗；
   python3 tools/town_map.py 集市 [morning/noon/afternoon/evening] → docs/集市_整张.png，不写就是下午。
 背景和跨块的图（data/maps/sand_jing.json）也叠上：背景是镜头在下街时的样子，慢的几层摆在它们正对着的地方；最前面的剪影不画。
-加 --newlook 换成大太阳逆光的新背景，再加 --傍晚 只把天换成傍晚。暗渠那间也能看一屏：y 写 -1960 往下的数，再加 --拍 N 看水闸开到第 N 拍。屏 那种再加 --进屋 = 前墙都去掉的样子；--时段 morning/noon/afternoon/evening = 集市的摊子照哪一段（写了 evening，地上的东西也乘傍晚的颜色，没有灯，看个大概）。
+加 --newlook 换成大太阳逆光的新背景，再加 --傍晚 只把天换成傍晚。暗渠那间也能看一屏：y 写 -1960 往下的数，再加 --拍 N 看水闸开到第 N 拍。屏 那种再加 --进屋 = 前墙都去掉的样子；--通 = 堵着的九处都打通了的样子；--时段 morning/noon/afternoon/evening = 集市的摊子照哪一段（写了 evening，地上的东西也乘傍晚的颜色，没有灯，看个大概）。
 只看一屏（和游戏里镜头停在那儿一样，背景、后二后一、最前都按速度摆）：python3 tools/town_map.py 屏 x y [文件]，x y = 镜头左上角，「槐树下」的坐标。
 全照 data/maps/sand.json、各块的 walk.json 和 data/world.json 的人画，前后次序和 scripts/town.gd 一样；最前面那层草（front）不画。"""
 import json, os, random, sys
@@ -233,6 +233,19 @@ def wides(im, slots, open_):
         put(im, t, round(x) - X0, y - Y0, w.get("add"))
 
 
+LOCK = {}                                                                      # 堵着的路放到第几拍：名字 → data/locks/ 那份的 frames 编号。不写的照 --通（有 = 打通以后，没有 = 堵着）
+def locks(im, z):
+    """堵着的九处（opens.gd 画的），只有新画面有"""
+    if not NEW or not SHOT: return
+    for a in json.loads((ROOT / "data/maps/sand_locks.json").read_text())["actions"]:
+        b = json.loads((ROOT / a["reel"][6:]).read_text())
+        if z not in b["layers"]: continue
+        f = b["frames"][LOCK.get(a["flag"], (b["open"] if "--通" in sys.argv else b["shut"])[0])][b["layers"].index(z)]; T = Image.open(ROOT / b["pic"][6:]).convert("RGBA")
+        for i in range(0, len(f), 3):
+            x, y, w, h = b["cells"][f[i]]
+            if X0 <= f[i + 1] + w and f[i + 1] < X0 + W: t = T.crop((x, y, x + w, y + h)); put(im, world(t, f[i + 1], f[i + 2]) if TINT else t, f[i + 1] - X0, f[i + 2] - Y0)
+
+
 def whole(open_):
     im = Image.open(HOME / "sky.png").convert("RGBA").resize((W, H), Image.NEAREST)
     if J:
@@ -261,6 +274,7 @@ def whole(open_):
         for b in B:
             for l in b["w"]["layers"]:
                 if l["name"] == n: pic(b, n, l.get("at", (0, 0)))
+        locks(im, n)
         for k in range(7): wides(im, [[n, k]] if n != "main" else [["main", k - 1]] if 0 < k < 4 else [], open_)
     def houses(*parts):
         for part in parts:
@@ -285,6 +299,7 @@ def whole(open_):
     if DEEP and NEW: gate(im, True)
     for path in M.get("crowd", []): crowd(im, json.loads((ROOT / path.replace("res://", "")).read_text()), open_)
     folk(False)
+    locks(im, "top")
     wides(im, [["main", 8]], open_)
     if not open_: houses("前景")
     wides(im, [["main", 10], ["main", 11]], open_)

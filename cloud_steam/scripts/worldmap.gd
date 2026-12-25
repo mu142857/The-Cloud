@@ -25,6 +25,10 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 	var more: Dictionary = read(str(map.fresh)) if newlook and map.has("fresh") else {}
 	var sink: Dictionary = read(str(more.sink)) if more.has("sink") else {}          # 斜路上的小物件往下沉几像素
 	if more.has("add"): map = _wider(map, more, out)
+	if more.has("locks"):                    # 堵着的路（data/maps/sand_locks.json）：locks、actions、roads 接在后面
+		var shut: Dictionary = read(str(more.locks))
+		map = map.duplicate()
+		for key in ["locks", "actions", "roads"]: map[key] = map.get(key, []) + shut.get(key, [])
 	var fresh: Dictionary = more.get("blocks", {})
 	out.folk = more.get("people", [])
 	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": _only(_sunk(_fresh(read(art + str(b.id) + "/walk.json"), fresh.get(str(b.id), {})), sink.get(str(b.id), {})), other)})
@@ -109,7 +113,7 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 		for ends in [[g.a, g.b, -1], [g.b, g.a, 1]]:
 			for tag in ["", "@e", "@w"]:
 				var n := _find(out, str(ends[0]), tag)
-				if n != "": out.gates.append({"at": n, "to": _find(out, str(ends[1]), ""), "dir": ends[2]})
+				if n != "": out.gates.append({"at": n, "to": _find(out, str(ends[1]), ""), "dir": ends[2], "requires": str(g.get("requires", ""))})
 	return out
 
 ## 新画面里多出来的一片（凉沟，data/maps/sand_lg.json，tools/lianggou_make.py 出的）：块、镜头、跨块的路、动作接在后面，

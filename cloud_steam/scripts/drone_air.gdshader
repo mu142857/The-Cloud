@@ -18,9 +18,32 @@ uniform float ebb = 0.0;      // 0 它在来，1 它在走。走的时候从远�
 uniform vec2 her;             // 她脚底，世界坐标
 uniform float her_kept = 0.8; // 她身上的颜色留几成：一眼认得出哪个是她
 uniform vec2 corner;          // 镜头左上角，世界坐标
+uniform float way = -1.0;     // 往哪边飞
+uniform float dark = 1.0;     // 大影子有几成。灯关着飞回去的时候没有
+uniform vec3 shade_by;        // 大影子：每样颜色剩几成
+uniform vec4 shade_size = vec4(390.0, 150.0, 105.0, 46.0);          // 前头伸多远、后头伸多远、往地里多深、往地上爬多高
+uniform float shade_soft = 120.0;
+uniform float shade_full = 0.07;
+uniform float shade_dim = 0.35;            // 颜色抽走的地方，影子只留几成，不然太黑
+uniform float line_y[121];       // 从 corner.x 起每 4 像素一个：地在哪一行
+uniform float line_top[121];      // 顶在哪一行，0 = 没有
 varying vec2 at;
 
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy; }
+
+// 先压过来的大影子：一大块软的暗，前沿毛毛的，贴着地面高低走，爬上地上的货包、罐子，不盖天。比机身早一秒半
+float shade(vec2 p, float lum, float here) {
+	float q = clamp((p.x - corner.x) / 4.0, 0.0, 119.9);
+	int i = int(q);
+	float f = mix(line_y[i], line_y[i + 1], fract(q));
+	float top = line_top[i];
+	float u = (p.x - aim) * way;
+	float n = murk(vec2(p.x / 34.0 + clock * 0.2, p.y / 13.0)) * 0.7 + murk(vec2(p.x / 9.0, p.y / 5.0 + clock * 0.3)) * 0.3;
+	float e = 1.0 - smoothstep(-shade_soft, 0.0, abs(u) - (u > 0.0 ? shade_size.x : shade_size.y) + (n - 0.5) * 60.0);
+	float on = p.y >= f ? 1.0 - smoothstep(0.25, 1.0, (p.y - f) / shade_size.z) : smoothstep(-shade_size.w, -shade_size.w * 0.4, p.y - f) * (1.0 - smoothstep(0.6, 0.76, lum));
+	if (top > 0.0 && p.y > top - 1.0 && p.y < top + 7.0) on = 1.0;
+	return steps_of(e * on * smoothstep(0.0, shade_full, much), 10.0) * (1.0 - (1.0 - shade_dim) * here);
+}
 
 void fragment() {
 	vec2 p = floor(at) + 0.5;
@@ -31,7 +54,7 @@ void fragment() {
 	float lum = clamp(dot(c, vec3(0.3, 0.59, 0.11)), 0.0, 1.0);
 	vec3 pale = pow(lum, hard) * ash;
 	pale = mix(pale, c, bright_kept * smoothstep(0.78, 0.95, lum));
-	vec3 o = mix(c, pale, here * drained);
+	vec3 o = mix(c, pale, here * drained) * (1.0 - (1.0 - shade_by) * shade(p, lum, here) * dark);
 	o *= 1.0 - near_dark * much * (1.0 - smoothstep(40.0, 320.0, d));
 	o *= 1.0 - corners * much * smoothstep(0.55, 1.3, length((p - corner - vec2(240.0, 135.0)) / vec2(240.0, 135.0)));
 	vec3 b = beam(p);
