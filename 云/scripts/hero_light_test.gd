@@ -96,13 +96,14 @@ func _enter(room: String, at := NAN) -> void:
 	chen = null
 	_room = room
 	get_viewport().canvas_transform = Transform2D.IDENTITY
-	hero = Hero.new()
+	hero = _new_hero()
 	if room in ROOMS:
 		stage = ROOM_GD.new()
 		add_child(stage)
 		stage.setup(room, null)
 		var walls: Vector2 = stage.walls()
-		hero.solid_fn = func(p: Vector2) -> bool: return p.y >= stage.ground_y(p.x)
+		var st := stage                          # 换场景的那一帧 stage 已经没了，旧的主角还会再走一步
+		hero.solid_fn = func(p: Vector2) -> bool: return p.y >= st.ground_y(p.x)
 		hero.bounds = walls + Vector2(14, -14)
 		var x: float = walls.x + 90.0 if is_nan(at) else stage.origin.x + at
 		hero.position = Vector2(x, stage.ground_y(x))
@@ -129,6 +130,10 @@ func _enter(room: String, at := NAN) -> void:
 		hero.position = Vector2(x, float(ground.call(x)))
 		chen.add_sibling(hero)
 	_light()
+
+
+func _new_hero() -> Hero:              # hero_hide_test.gd 换成会躲的那个
+	return Hero.new()
 
 
 func _hide(n: Node) -> void:
