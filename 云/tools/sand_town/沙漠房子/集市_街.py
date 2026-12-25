@@ -25,11 +25,15 @@ def _():
 # ================================================================ 出和拼
 def 裁(a,x,y):
     ys,xs=np.nonzero(a[...,3]); return a[ys.min():ys.max()+1,xs.min():xs.max()+1],int(x+xs.min()),int(y+ys.min())
+# 前景有一头平切着（画外还有），或者挂在画外的东西上：镜头左上角的 y 出了这一段就看得见切口，不画。[最小, 最大]
+镜高={'前景_大罐':(None,690),'前景_筐':(None,689),'前景_歪柱':(None,690),'前景_一筐瓜':(None,690),'前景_粗柱':(480,710),'前景_挂着的席子':(470,None),'前景_篷布':(501,None),'前景_伞':(515,None)}
 def 出件(ids=()):
     出处.mkdir(parents=True,exist_ok=True); J=出处/'件.json'; D=json.loads(J.read_text()) if J.exists() else {}
     for n in ids or 件:
         p=件[n]; 太阳(*p['日']); h=p['g'](); a=图(h,p['air'],p['rim']) if not isinstance(h,tuple) else h[0]; x,y=(h.x0,h.y0) if not isinstance(h,tuple) else h[1]
+        if p['层'] in('最后','后排'): a=a.copy(); a[np.arange(a.shape[0])[:,None]+y>街(np.arange(a.shape[1])+x)[None]+24]=0     # 桥洞是空的：街面往下 24 格以后不画，不然从洞顶上露出来
         a,x,y=裁(a,x,y); _I.fromarray(a).save(出处/f'{n}.png'); D[n]=dict(at=[x,y],大小=[a.shape[1],a.shape[0]],先后=p['z'],层=p['层'],时=p['时'])
+        if p['层']=='前景': D[n]['镜y']=list(镜高[n])
     D=dict(sorted(D.items(),key=lambda q:q[1]['先后'])); J.write_text(json.dumps(D,ensure_ascii=False,indent=1)); return D
 _天=[]
 def _新():
@@ -38,20 +42,42 @@ def _新():
         import importlib; p=str(Path(__file__).resolve().parents[1]/'背景'); sys.path.append(p); av=sys.argv; sys.argv=av[:1]; _天.append(importlib.import_module('天')); sys.argv=av; _天.append(甲.天()[1])
     return _天
 def 天日(cx): return _新()[0].站(cx-1960)[1]                                              # 太阳在屏幕上哪儿
-def 新天(cx,cy,晚=False): t,K=_新(); return _I.fromarray(t.景(cx-1960,cy-377,晚)),K
-def 拼(cx,cy,章=None,前=True,桥梯=(9000,),天x=6830,晚=False,桥图=None,真桥=False):
-    """真桥：街面以下用 sand-land 画好的（逆光/集市/西半，x 8310～9790），没画到的地方还是临时桥。"""
+桥处=出处.parents[2]/'逆光/集市'; _桥={}
+def _读桥():
+    if not _桥:
+        P=json.loads((桥处/'位置.json').read_text()); _桥['位']=P; _桥['河谷']=np.array(_I.open(桥处/'背景/河谷.png').convert('RGBA'))
+        for b in P['块']:
+            for n in('cliff','main','lower'):
+                f=桥处/b/f'{n}.png'
+                if f.exists(): _桥[b,n]=np.array(_I.open(f).convert('RGBA'))
+        t=_新()[0]; t.景(6000,200)
+        for i,(q,a) in enumerate(t.景层):
+            if (桥处/'背景'/f"{q['名']}.png").exists(): t.景层[i]=(q,np.array(_I.open(桥处/'背景'/f"{q['名']}.png").convert('RGBA')))
+    return _桥
+def 新天(cx,cy,晚=False):
+    """天、远处、河谷、坡、河对面的沙坡：房子后头的都在这儿。次序照 逆光/集市/怎么接.md"""
+    t,K=_新(); B=_读桥(); 全=list(t.景层); 坡=[z for z in 全 if '坡' in z[0]['名']]; t.景层[:]=[z for z in 全 if '坡' not in z[0]['名']]
+    try: im=_I.fromarray(t.景(cx-1960,cy-377,晚))
+    finally: t.景层[:]=全
+    v=B['位']['背景']['河谷']; 放(im,B['河谷'],v['屏'][0]-round((cx-v['镜头0'][0])*v['速'][0]),v['屏'][1]-round((min(cy,857)-v['镜头0'][1])*v['速'][1]),晚); c=min(max(cy-377,-290),480)
+    for q,a in 坡: 放(im,a,q['x']-round((cx+100)*q['速'][0]),q['y']-round((c-181)*q['速'][1]),晚)
+    桥层(im,'cliff',cx,cy,晚); return im,K
+def 放(im,a,x,y,晚=False):
+    if 晚: a=a.copy(); a[...,:3]=a[...,:3]*np.array([.94,.70,.62])                      # 只看个大概，游戏里由 air.gd 乘
+    t=_I.new('RGBA',im.size); t.paste(_I.fromarray(a),(int(x),int(y))); im.alpha_composite(t)
+def 桥层(im,n,cx,cy,晚=False):
+    for b,(x,y,w,h) in _读桥()['位']['块'].items():
+        if (b,n) in _桥 and x<cx+480 and x+w>cx and y<cy+270 and y+h>cy: 放(im,_桥[b,n],x-cx,y-cy,晚)
+def 拼(cx,cy,章=None,前=True,晚=False,桥图=None):
+    """一屏。桥、街面、河谷都是 sand-land 画好的（逆光/集市/）。桥图：老参数，不用了。"""
     甲.CX,甲.CY=cx,cy; 太阳(cx+天日(cx)[0],cy+天日(cx)[1]); im,K=新天(cx,cy,晚); D=json.loads((出处/'件.json').read_text()); 铺=False
-    def 贴(n,d): t=_I.new('RGBA',im.size); t.paste(_I.open(出处/f'{n}.png'),(d['at'][0]-cx-(round(.25*(cx-8790)) if d['层']=='前景' else 0),d['at'][1]-cy)); im.alpha_composite(t)
-    def 桥贴():
-        Q=出处.parents[2]/'逆光/集市/西半'; P=json.loads((Q/'位置.json').read_text()); x,y=P.get('at') or P.get('左上角') or (8310,540)
-        for n in('main','lower'): t=_I.new('RGBA',im.size); t.paste(_I.open(Q/f'{n}.png').convert('RGBA'),(int(x)-cx,int(y)-cy)); im.alpha_composite(t)
+    def 贴(n,d): 放(im,np.array(_I.open(出处/f'{n}.png').convert('RGBA')),d['at'][0]-cx-(round(.25*(cx-8790)) if d['层']=='前景' else 0),d['at'][1]-cy,晚 and '点着' not in n)
     for n,d in D.items():
         if d['层']=='前景' or (d['时'] and (('evening' not in d['时']) if 晚 else d['时']==['evening'])): continue
-        if not 铺 and d['先后']>=60: h=(桥图 or 甲.桥)(); im.alpha_composite(_I.fromarray(图(h,.02,0)),(0,0),(cx-h.x0,cy-h.y0,cx-h.x0+480,cy-h.y0+270)); 铺=True; 桥贴() if 真桥 else None
+        if not 铺 and d['先后']>=60: [桥层(im,q,cx,cy,晚) for q in('main','lower')]; 铺=True
         贴(n,d)
     if 章: x,y=章 if isinstance(章,tuple) else (章,街(章)); t=K.D.octo_lit(); t=t if hasattr(t,'getbbox') else _I.fromarray(np.asarray(t).astype(np.uint8)); c=_I.new('RGBA',im.size); c.paste(t,(x-cx-48,round(y-cy)-61)); im.alpha_composite(c)
-    if 前: [贴(n,d) for n,d in D.items() if d['层']=='前景']
+    if 前: [贴(n,d) for n,d in D.items() if d['层']=='前景' and (d['镜y'][0] or -9999)<=cy<=(d['镜y'][1] or 9999)]
     return im.convert('RGB'),K
 # ================================================================ 布庄：屋身、前墙、室内
 房={}

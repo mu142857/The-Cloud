@@ -30,7 +30,7 @@ def 缝晚():
     A = (1 - 亮) * 阴C * np.cos(np.radians(阴h)) + 亮 * 亮C * np.cos(np.radians(亮h)); B = (1 - 亮) * 阴C * np.sin(np.radians(阴h)) + 亮 * 亮C * np.sin(np.radians(亮h)); o[..., :3] = lab2rgb(np.stack([np.round(L2 / .008) * .008, A, B], -1).reshape(-1, 3)).reshape(*a.shape[:2], 3); return o
 def 外天晚():
     """码头外头的天，换成镇上傍晚那张，太阳放在原来的地方偏低一点。"""
-    b = np.array(Image.open(ROOT / 'art/sand_town/背景/天/傍晚/尘河_天.png').convert('RGBA')); b = np.pad(b, ((0, 0), (90, 0), (0, 0)), 'reflect'); x, y = 331 + 90 - 418, 200 - 176; return b[y:y + 360, x:x + 545]
+    import 瀑布; return 瀑布.外天(True, 落=20)
 # 点起来的灯和窗。(名字, 哪间屋的墙, 灯芯 x, y, 照多远, 照多亮, 玻璃的框 [左, 上, 右, 下] 或 None, 玻璃 = 窗里黑的点亮 / 灯 = 原来就亮的留着)
 灯们 = [('葱家的窗', 'cong', 2336, 977, 30, .55, (2329, 968, 2344, 985), '窗'), ('姐妹家的灯笼', 'jie', 2190, 1131, 40, .80, (2185, 1123, 2196, 1139), '灯'), ('姐妹家的窗', 'jie', 2227, 1142, 22, .42, (2219, 1131, 2236, 1152), '窗'),
         ('姥姥家的灯笼', 'lao', 1386, 1717, 40, .80, (1381, 1709, 1392, 1724), '灯'), ('姥姥家的圆窗', 'lao', 1432, 1718, 26, .55, (1423, 1710, 1442, 1727), '灯'), ('茶灶', '', 1846, 1246, 42, .85, (1834, 1238, 1858, 1254), '灯'),
@@ -82,6 +82,17 @@ def 屏(cx, cy, 多=(), 工程=None, 晚=True, 灯=True):
             if 灯: g['G']['still'] += [dict(n=q['n'], pic='晚/' + q['图'], size=q['size'], cells=1, at=q['at'], z=['main', 1]) for q in __import__('json').loads((O / '傍晚.json').read_text())['灯']]
         return np.array(g['shot']())
     finally: sys.argv = 旧
+def 屋晚():
+    """三家屋里的傍晚：整间一张 + 几样小东西，都画好了颜色。只在人进了那间屋才看得见。返回要写进 傍晚.json 的表，和自查用的拼图。"""
+    import 屋里; 屋里.晚 = True; 表_ = []; 看_ = []
+    for f in (屋里.葱, 屋里.姐, 屋里.姥):
+        s, _ = f(); 室, 墙, 件 = s.收(None); n = f'屋_{s.id}.png'; Image.fromarray(室).save(O / n, optimize=True); 表_.append(dict(屋=s.id, 顶掉='室内', 图=n, at=[int(s.x0), int(s.y0)], size=[int(s.W), int(s.H)])); p = 室.copy()
+        if hasattr(s, '加件'): z = s.加件 & s.内; ys, xs = np.nonzero(z); w = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1)); q = s.色()[w].copy(); q[~z[w]] = 0; 件['桌上的葱'] = (q, (int(xs.min() + s.x0), int(ys.min() + s.y0)))
+        for k, (a, at) in 件.items():
+            白 = Image.open(ROOT / f'art/sand_town/凉沟/屋里/{s.id}/件_{k}.png'); assert 白.size == (a.shape[1], a.shape[0]) and (np.array(白.convert('RGBA'))[..., 3] == a[..., 3]).all(), k      # 跟白天那件一个轮廓，直接换
+            n = f'屋_{s.id}_{k}.png'; Image.fromarray(a).save(O / n, optimize=True); 表_.append(dict(屋=s.id, 顶掉='件_' + k, 图=n, at=list(at), size=[a.shape[1], a.shape[0]])); x, y = at[0] - s.x0, at[1] - s.y0; m = a[..., 3] > 0; p[y:y + a.shape[0], x:x + a.shape[1]][m] = a[m]
+        看_.append((s, p))
+    屋里.晚 = False; return 表_, 看_
 if __name__ == '__main__':
     A = sys.argv[1:]; 工程 = None
     if '--工程' in A: i = A.index('--工程'); 工程 = Path(A[i + 1]); del A[i:i + 2]
@@ -90,4 +101,4 @@ if __name__ == '__main__':
     if '灯' not in A: Image.fromarray(缝晚()).save(O / '1_亮缝.png', optimize=True); Image.fromarray(外天晚()).save(O / '外_天.png', optimize=True)
     灯表 = []
     for q in 灯们: a, at = 点灯(q, 工程); n = f'灯_{q[0]}.png'; Image.fromarray(a).save(O / n, optimize=True); 灯表.append(dict(n=q[0], 图=n, at=list(at), size=[a.shape[1], a.shape[0]], 屋=q[1]))
-    (O / '傍晚.json').write_text(json.dumps(dict(乘色={'层名': 层名, '表': [[y, *map(list, v)] for y, v in sorted(表.items())], '地底': list(地底), '地底几成': 'max(夹((880-x)/400) 且 y>1400, 夹((1400-x)/340) × 夹((y-2060)/140))，x y = 镜头左上角，夹 = 收到 0～1'}, 灯=灯表), ensure_ascii=False, indent=1)); print('出好了', len(灯表), '盏')
+    (O / '傍晚.json').write_text(json.dumps(dict(乘色={'层名': 层名, '表': [[y, *map(list, v)] for y, v in sorted(表.items())], '地底': list(地底), '地底几成': 'max(夹((880-x)/400) 且 y>1400, 夹((1400-x)/340) × 夹((y-2060)/140))，x y = 镜头左上角，夹 = 收到 0～1'}, 灯=灯表, 屋里=屋晚()[0]), ensure_ascii=False, indent=1)); print('出好了', len(灯表), '盏')

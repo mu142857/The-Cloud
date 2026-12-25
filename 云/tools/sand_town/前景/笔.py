@@ -14,7 +14,7 @@ MATS = [木, 陶, 酒, 草, 席, 石, 铁, 叶, 土, 绳, 砖, 瓜, 布米, 布�
 锈 = ramp(.034, .072, 30, 46, .150, .375); MATS.append(锈)
 HX = lambda *a: [np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], np.uint8) for c in a]
 EDGE = dict(天=HX('#cc986e', '#be835b', '#ae6e4b'), 灯=HX('#8c4a34', '#83422f', '#7a3b2b'), 渠=HX('#8c4a34', '#83422f', '#7a3b2b'))      # 亮边三档：亮、中、暗（定调说明 7.5）
-亮 = dict(远=43, 近=34, 地下远=35, 地下近=29); 档次 = dict(现='远', 自己=None)               # 一件自己的中间亮度。画之前由 摆.py 设好是远一档还是近一档
+亮 = dict(远=43, 近=34, 地下远=35, 地下近=29); 档次 = dict(现='远', 自己=None, 倍=1.)               # 一件自己的中间亮度。画之前由 摆.py 设好是远一档还是近一档
 LUM = lambda c: c[..., 0] * .299 + c[..., 1] * .587 + c[..., 2] * .114
 def tone(o, m, want):                                    # 整件往上抬，抬到中间亮度正好：每一格深浅一起抬，档数不变，暗处抬得多一点
     lab = rgb2lab(o[m][:, :3]); a, b = 0., .36
@@ -31,8 +31,9 @@ def spline(P, step=.6):                                  # 过这些点的一条
     return np.vstack(o + [P[-1:]])
 class F:
     def __init__(s, w, h, seed=1, up=0):                  # up：上头多画几行（y 从 -up 起），挂着的东西镜头往上挪也不露切口
-        h += up; s.up = up; s.w, s.h, s.seed = w, h, seed; s.Y, s.X = np.mgrid[0:h, 0:w] + .5; s.Y -= up; s.Z = np.full((h, w), -99.); s.M = np.full((h, w), -1); s.T = np.zeros((h, w)); s.E = np.ones((h, w)); s.r = np.random.default_rng(seed); s.n = 0
-    def nz(s, cx, cy, k=0): return noise(s.w, s.h, cx, cy, s.seed * 31 + k) - .5
+        k = s.k = 档次['倍']; s.up = up / k; w, h = round(w * k), round(h * k) + up; s.w, s.h, s.seed = w, h, seed; s.Y, s.X = (np.mgrid[0:h, 0:w] + .5) / k; s.Y -= s.up      # 倍：整件放大几倍，形状按倍数画，像素还是一格一格的；上头多画的几行不跟着放
+        s.Z = np.full((h, w), -99.); s.M = np.full((h, w), -1); s.T = np.zeros((h, w)); s.E = np.ones((h, w)); s.r = np.random.default_rng(seed); s.n = 0
+    def nz(s, cx, cy, k=0): return noise(s.w, s.h, max(1, cx * s.k), max(1, cy * s.k), s.seed * 31 + k) - .5
     def put(s, m, z, mat, t=0., e=1.):                   # 比底下高才盖得住
         z = np.broadcast_to(z, s.Z.shape); m = m & (z >= s.Z); s.Z[m] = z[m]; s.M[m] = next(i for i, q in enumerate(MATS) if q is mat); s.T[m] = np.broadcast_to(t, s.Z.shape)[m]; s.E[m] = e; return m
     def tint(s, m, t): s.T[m & (s.M >= 0)] += t if np.isscalar(t) else t[m & (s.M >= 0)]
@@ -43,11 +44,11 @@ class F:
         """沿着一条线走的圆管。w0→w1 粗细，rough 表皮的疙瘩，twist 拧着的绳子一股一股。"""
         s.n += 1; L = spline(P); w1 = w0 if w1 is None else w1; d = np.r_[0, np.cumsum(np.hypot(*np.diff(L[:, :2], axis=0).T))]; u = d / max(d[-1], 1e-6); R = (w0 + (w1 - w0) * u ** pw) / 2
         if rough: q = line1(int(d[-1]) + 12, 9, s.seed * 7 + s.n); R = R * (1 + rough * 2 * (np.interp(d, np.arange(len(q)), q) - .5))
-        x0, x1, y0, y1 = L[:, 0].min() - w0 - 2, L[:, 0].max() + w0 + 2, L[:, 1].min() - w0 - 2, L[:, 1].max() + w0 + 2; i0, i1, j0, j1 = max(0, int(x0)), min(s.w, int(x1) + 1), max(0, int(y0) + s.up), min(s.h, int(y1) + 1 + s.up)
+        x0, x1, y0, y1 = L[:, 0].min() - w0 - 2, L[:, 0].max() + w0 + 2, L[:, 1].min() - w0 - 2, L[:, 1].max() + w0 + 2; i0, i1, j0, j1 = max(0, int(x0 * s.k)), min(s.w, int(x1 * s.k) + 1), max(0, int((y0 + s.up) * s.k)), min(s.h, int((y1 + s.up) * s.k) + 1)
         if i1 <= i0 or j1 <= j0: return
         X, Y = s.X[j0:j1, i0:i1], s.Y[j0:j1, i0:i1]; B = np.full(X.shape, 1e9); K = np.zeros(X.shape, int)
         for a in range(0, len(L), 256): D = np.hypot(X[..., None] - L[a:a + 256, 0], Y[..., None] - L[a:a + 256, 1]) - R[a:a + 256]; k = D.argmin(-1); v = np.take_along_axis(D, k[..., None], -1)[..., 0]; m = v < B; B[m] = v[m]; K[m] = (k + a)[m]
-        r = R[K]; m = B < np.maximum(0, .52 - r); q = np.clip((B + r) / np.maximum(r, .3), 0, 1); Z = np.full(s.Z.shape, -99.); Z[j0:j1, i0:i1] = np.where(m, z + r * flat * np.sqrt(1 - q * q), -99); T = np.zeros(s.Z.shape) + t
+        r = R[K]; m = B < np.maximum(0, .52 / s.k - r); q = np.clip((B + r) / np.maximum(r, .3), 0, 1); Z = np.full(s.Z.shape, -99.); Z[j0:j1, i0:i1] = np.where(m, z + r * flat * np.sqrt(1 - q * q), -99); T = np.zeros(s.Z.shape) + t
         if twist: tx, ty = np.gradient(L[:, 0]), np.gradient(L[:, 1]); side = (X - L[K, 0]) * -ty[K] + (Y - L[K, 1]) * tx[K]; T[j0:j1, i0:i1] += np.where(np.mod(d[K] / twist + side / np.maximum(r, .5) * .20 / np.hypot(tx[K], ty[K]).clip(.01), 1) < .42, -.16, .03)
         M = np.zeros(s.Z.shape, bool); M[j0:j1, i0:i1] = m; s.put(M, Z, mat, T, e); return M
     def poly(s, P, z, mat, t=0., e=1.):
@@ -65,7 +66,7 @@ class F:
         m = (np.abs(b + wob * 1.6) < w / 2) & (a > j * frayed * 14 - 0) & (a < ln + j * frayed * 22); g = np.interp(b * 1.0 + wob * 3 + 200, np.arange(400), line1(400, 3, s.seed + s.n + 3)) * (.4 + 1.2 * noise(s.w, s.h, 30, 9, s.seed + s.n)); q = np.clip((w / 2 - np.abs(b + wob * 1.6)) / 1.6, 0, 1); s.put(m, z + thick * (.55 + .45 * q), mat, t + grain * (g - .5) * 1.4, e); return m
     def pot(s, cx, top, prof, mat=陶, z=0., t=0., lip=3.2, seed=0, bands=(), dark=True):
         """罐子：prof 是 [(往下多少, 半宽), …]，顺着它转一圈。口是一道厚沿，里头是黑的。"""
-        P = np.array(prof, float); q = spline(P, .5); yy = np.arange(s.h) + .5 - s.up - top; o = np.argsort(q[:, 0]); r = np.where((yy >= P[0, 0]) & (yy <= P[-1, 0]), np.interp(yy, q[o, 0], q[o, 1]), 0)[:, None]; b = s.X - cx + .8 * s.nz(60, 18, 3); m = np.abs(b) < r
+        P = np.array(prof, float); q = spline(P, .5); yy = (np.arange(s.h) + .5) / s.k - s.up - top; o = np.argsort(q[:, 0]); r = np.where((yy >= P[0, 0]) & (yy <= P[-1, 0]), np.interp(yy, q[o, 0], q[o, 1]), 0)[:, None]; b = s.X - cx + .8 * s.nz(60, 18, 3); m = np.abs(b) < r
         Z = z + .75 * np.sqrt(np.clip(r * r - b * b, 0, None)); T = t + .10 * s.nz(30, 5, 8) + 0 * Z
         for y, dt in bands: T = T + dt * (np.abs(s.Y - top - y - (b / np.maximum(r, 1)) ** 2 * 1.6) < .9)
         s.put(m, Z, mat, T); r0 = P[0, 1]
@@ -97,27 +98,27 @@ class F:
         for k in (.18, .52): s.tube([(x0 + w * u, f(u) + ln * k * .72 + 1.0 * math.sin(u * 23 + k * 9)) for u in np.linspace(0, 1, 26)], 1.7, None, 绳, z + 3.2, -.02)
     def cloth(s, x, y, w, h, mat=酒, n=3., amp=3.2, droop=5., psi=0., z=0., t=0., tear=0., stripe=None, slant=0., seed=0, tilt=0., lift=0.):
         """lift：右下角让风掀起多高。挂着的一块布：上沿跟着绳子垂，褶子一道压一道，下边不齐。amp 褶子多鼓，psi 褶子走到哪儿，stripe=(间隔, 粗, 深浅) 织进去的横条。"""
-        S_, T_ = np.meshgrid(np.linspace(0, 1, int(w * 6)), np.linspace(0, 1, int(h * 5))); ph = 2 * np.pi * (n * S_ ** .92 + .22 * T_) + psi; g = .30 + .70 * T_ ** .6; dz = amp * np.cos(ph) * g; up = droop * 4 * S_ * (1 - S_) + tilt * S_; nb = np.interp(S_, np.linspace(0, 1, 64), line1(64, 11, seed + 5)) - .5
+        S_, T_ = np.meshgrid(np.linspace(0, 1, int(w * 6 * s.k)), np.linspace(0, 1, int(h * 5 * s.k))); ph = 2 * np.pi * (n * S_ ** .92 + .22 * T_) + psi; g = .30 + .70 * T_ ** .6; dz = amp * np.cos(ph) * g; up = droop * 4 * S_ * (1 - S_) + tilt * S_; nb = np.interp(S_, np.linspace(0, 1, 64), line1(64, 11, seed + 5)) - .5
         px = x + w * S_ + amp * .85 * np.sin(ph) * g + slant * T_; py = y + up + (h * (1 + .13 * nb) - (up - tilt * S_) * .55 - tilt * S_ * .75) * T_ + .5 * dz * T_ - lift * np.clip((S_ - .62) / .38, 0, 1) ** 1.8 * T_ ** 1.3 * 2; px = px + lift * .5 * np.clip((S_ - .62) / .38, 0, 1) ** 2 * T_; k = np.ones(px.shape, bool)
         if tear: k = T_ < 1 - tear * np.clip(np.interp(S_, np.linspace(0, 1, 80), line1(80, 6, seed + 9)) - .45, 0, 1) * 1.8
         v = .11 * np.sin(ph) * g - .10 * T_ + t
         if stripe: v = v + stripe[2] * (np.mod(T_ * h, stripe[0]) < stripe[1])
-        v = np.where(T_ > 1 - 2.2 / h, v - .10, v); ix, iy = np.floor(px).astype(int), np.floor(py + s.up).astype(int); ok = k & (ix >= 0) & (ix < s.w) & (iy >= 0) & (iy < s.h); o = np.argsort(dz[ok], kind='stable'); Z = np.full(s.Z.shape, -99.); V = np.zeros(s.Z.shape); Z[iy[ok][o], ix[ok][o]] = z + dz[ok][o] * .5 + 2; V[iy[ok][o], ix[ok][o]] = v[ok][o]; m = Z > -90; P_ = np.pad(m, 1).astype(int); nn = P_[:-2, 1:-1] + P_[2:, 1:-1] + P_[1:-1, :-2] + P_[1:-1, 2:]
+        v = np.where(T_ > 1 - 2.2 / h, v - .10, v); ix, iy = np.floor(px * s.k).astype(int), np.floor((py + s.up) * s.k).astype(int); ok = k & (ix >= 0) & (ix < s.w) & (iy >= 0) & (iy < s.h); o = np.argsort(dz[ok], kind='stable'); Z = np.full(s.Z.shape, -99.); V = np.zeros(s.Z.shape); Z[iy[ok][o], ix[ok][o]] = z + dz[ok][o] * .5 + 2; V[iy[ok][o], ix[ok][o]] = v[ok][o]; m = Z > -90; P_ = np.pad(m, 1).astype(int); nn = P_[:-2, 1:-1] + P_[2:, 1:-1] + P_[1:-1, :-2] + P_[1:-1, 2:]
         hole = ~m & (nn >= 3); Z[hole] = z + 2; m = (m & (nn >= 2)) | hole; s.put(m, Z, mat, V, .8); return m
     def rot(s, k=1):                                     # 整张转 90 度（躺倒的东西先竖着画）
         for n in ('Z', 'M', 'T', 'E'): setattr(s, n, np.rot90(getattr(s, n), k).copy())
-        s.h, s.w = s.Z.shape; s.Y, s.X = np.mgrid[0:s.h, 0:s.w] + .5; s.up = 0; return s
+        s.h, s.w = s.Z.shape; s.Y, s.X = (np.mgrid[0:s.h, 0:s.w] + .5) / s.k; s.up = 0; return s
     def paste(s, q, x, y, z=0.):                         # 把另一张板上的东西摆过来
-        j0, i0 = max(0, y), max(0, x); j1, i1 = min(s.h, y + q.h), min(s.w, x + q.w); a = (slice(j0, j1), slice(i0, i1)); b = (slice(j0 - y, j1 - y), slice(i0 - x, i1 - x)); m = (q.M[b] >= 0) & (q.Z[b] + z >= s.Z[a])
+        x, y = round(x * s.k), round((y + s.up) * s.k); j0, i0 = max(0, y), max(0, x); j1, i1 = min(s.h, y + q.h), min(s.w, x + q.w); a = (slice(j0, j1), slice(i0, i1)); b = (slice(j0 - y, j1 - y), slice(i0 - x, i1 - x)); m = (q.M[b] >= 0) & (q.Z[b] + z >= s.Z[a])
         for n in ('Z', 'M', 'T', 'E'): t = getattr(s, n)[a]; t[m] = getattr(q, n)[b][m] + (z if n == 'Z' else 0)
     # ------------------------------------------------------------ 打光
     def out(s, 光=(.5, -.86), 档=5, 边=1., 色='天', 底=.36, 沉=.20, k=1., 厚=1, keep=4):
         """档：用几档深浅（近的 5，更近的 3）。沉：往下、往画面外头再暗多少。边：亮边有多连贯。"""
-        m = s.M >= 0; Z = np.where(m, s.Z, np.nan); p = np.pad(np.where(m, s.Z, s.Z[m].min() - 3), 1, 'edge'); gx = np.clip((p[1:-1, 2:] - p[1:-1, :-2]) / 2, -2.5, 2.5); gy = np.clip((p[2:, 1:-1] - p[:-2, 1:-1]) / 2, -2.5, 2.5); n = np.sqrt(1 + gx * gx + gy * gy); d = (-gx * 光[0] - gy * 光[1]) / n
-        f = np.where(m, s.Z, np.nanmin(Z)); ao = np.clip((_blur(f, 4) - f) / 7, 0, 1); v = 底 + .36 * k * d + s.T * (1 if 档 > 3 else .55) - .22 * ao + .07 * s.nz(34, 16, 77) - 沉 * np.clip(s.Y / s.h - .45, 0, 1) * 1.5; i = np.clip(np.floor(v * 7 + .15), 0, 档 - 1 + (档 > 3)).astype(int); i = _tidy(i, m, s.M)
+        m = s.M >= 0; H_ = s.Z * s.k; Z = np.where(m, H_, np.nan); p = np.pad(np.where(m, H_, H_[m].min() - 3), 1, 'edge'); gx = np.clip((p[1:-1, 2:] - p[1:-1, :-2]) / 2, -2.5, 2.5); gy = np.clip((p[2:, 1:-1] - p[:-2, 1:-1]) / 2, -2.5, 2.5); n = np.sqrt(1 + gx * gx + gy * gy); d = (-gx * 光[0] - gy * 光[1]) / n
+        f = np.where(m, H_, np.nanmin(Z)); ao = np.clip((_blur(f, 4) - f) / 7, 0, 1); v = 底 + .36 * k * d + s.T * (1 if 档 > 3 else .55) - .22 * ao + .07 * s.nz(34, 16, 77) - 沉 * np.clip(s.Y * s.k / s.h - .45, 0, 1) * 1.5; i = np.clip(np.floor(v * 7 + .15), 0, 档 - 1 + (档 > 3)).astype(int); i = _tidy(i, m, s.M)
         o = np.zeros((s.h, s.w, 4), np.uint8)
         for j, q in enumerate(MATS): w = m & (s.M == j); o[w, :3] = q[np.minimum(i[w], 6)]
-        tone(o, m, 档次.get('自己') or 亮[档次['现']]); o[m, 3] = 255; lx, ly = 光; H = np.where(m, s.Z, -99); hit = np.zeros(m.shape, bool); force = np.zeros(m.shape)
+        tone(o, m, 档次.get('自己') or 亮[档次['现']]); o[m, 3] = 255; lx, ly = 光; H = np.where(m, H_, -99); hit = np.zeros(m.shape, bool); force = np.zeros(m.shape)
         for dx, dy, c in ((1, 0, lx), (-1, 0, -lx), (0, -1, -ly), (0, 1, ly)):
             if c <= .12: continue
             nb = shift(H, -dx, -dy, -99); g = m & (nb > -90) & (H - nb > 9); out_ = m & (nb < -90); hit |= g | out_; force = np.maximum(force, np.where(out_, c, np.where(g, c * .45, 0)))

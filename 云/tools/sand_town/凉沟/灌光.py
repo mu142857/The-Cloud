@@ -13,6 +13,17 @@ def 一笔(a, x, y, L_, w, c, d, x0, y0, r, 限=None, 抖=1.):
     if 限 is not None: m &= 限[Y0:Y1, X0:X1]
     s = a[Y0:Y1, X0:X1]
     if m.any(): s[m, :3] = c(s[m, :3]) if callable(c) else c
+def 石面(a, B, y0, x0, sd):
+    """上半截（y 330 往上，再往下 130 行里慢慢换回一笔一笔的）：崖缝两边一层一层往后退的石头面：越靠光越亮，每一面一个颜色，往下分几大段慢慢变；里侧那条边让光擦亮。颜色都从匀过的 B 里取，深浅分布不变。"""
+    r = np.random.RandomState(sd); H, W = a.shape[:2]; h = min(720 - y0, H); Y, X = np.mgrid[0:h, 0:W]; y, x = Y + y0, X + x0; ys = np.arange(h) + y0; q = rgb2lab(B[:h].reshape(-1, 3).astype(float)).reshape(h, W, 3); o = q.copy(); 张 = 1 + .34 * np.clip((150 - ys) / 190., 0, 1)**1.3
+    花 = noise(W, h, 46, 26, sd + 1) - .5; 斜_ = np.abs(x - 日[0]) * .55; 张 = 张
+    def 段y(错, 高): 段 = np.floor((y + 斜_ * .4 + 花 * 22 + 错) / 高); return np.clip(np.round(段 * 高 + 高 / 2 - 斜_ * .4 - 错), y0, y0 + h - 1).astype(int) - y0      # 一段一段往下变。每一面的段各错各的，才不会连成一道横线
+    for s in (-1, 1):
+        R, k = 25., 0
+        while R < 520:
+            w = r.uniform(20, 32) * (1 + R / 190.); 台_ = (np.floor((ys + r.uniform(0, 60)) / r.uniform(46, 74)) % 3 - 1) * r.uniform(1, 3.2); 边 = R * 张 + (line1(h, 74, sd * 13 + k + 50 * (s > 0), 2) - .5) * (9 + R * .10) + (line1(h, 9, sd * 17 + k + 50 * (s > 0)) - .5) * 3.4 + 台_; u = (x - 日[0]) * s - 边[:, None]; m = u >= 0; 列 = int(np.clip(round(日[0] + s * (R + w * .5) * 1.04 - x0), 0, W - 1)); c = q[np.clip(段y(r.uniform(0, 200), r.uniform(17, 30)) + int(r.uniform(-46, 46)), 0, h - 1), 列].copy()
+            c[..., 0] += r.uniform(-.012, .012); 擦 = m & (u < 1.6 + 3.2 * (line1(h, 26, sd + k)[:, None] - .2)) & (花 > -.16); c[..., 0] += np.where(擦, .022, 0); 折 = m & (u > w * r.uniform(.45, .62)) & (u < w * 1.3); c[..., 0] -= np.where(折, .014, 0); o[m] = c[m]; R += w; k += 1
+    o[..., 0] = np.round(o[..., 0] / .012) * .012; k = np.clip((330 + (noise(W, h, 60, 90, sd + 2) - .5) * 60 - y) / 130 + 1, 0, 1)[..., None]; 下 = rgb2lab(a[:h, :, :3].reshape(-1, 3).astype(float)).reshape(h, W, 3); o = o * k + 下 * (1 - k); 改 = k[..., 0] > 0; o[..., 0] = np.where(k[..., 0] < 1, np.round(o[..., 0] / .012) * .012, o[..., 0]); a[:h][改, :3] = lab2rgb(o[改])
 def 缝(l, sd=5):
     r = np.random.RandomState(sd); a = l.a; 底 = a[720 - l.y0:, :, :3].copy(); B = a[..., :3].copy(); x0, y0, H, W = l.x0, l.y0, l.h, l.w; 取 = lambda x, y: B[int(np.clip(round(y - y0), 0, H - 1)), int(np.clip(round(x - x0), 0, W - 1))]; 几成 = lambda y: np.clip((720 - y) / 240., 0, 1)
     # 粉到绿原来只隔六十来行就换完，两边一打散就成了一片片羽毛：先把这一段上下拉长
@@ -26,11 +37,15 @@ def 缝(l, sd=5):
             x, y = r.uniform(x0 - 20, x0 + W + 20), r.uniform(y0 - 60, 720)
             if r.rand() > 几成(y)**.8: continue
             d = 向(x, y); L_, w = r.uniform(La, Lb), r.uniform(wa, wb); s = L_ * 挪 * r.uniform(-.5, 1.6); 一笔(a, x, y, L_, w, 取(x - d[0] * s, y - d[1] * s), d, x0, y0, r)
+    # 上半截换成石头面：12-25 打磨第二轮说沟口的光像碎玻璃。取色的底先匀一遍
+    淡 = B[:560 - y0].astype(float)
+    for 轴, 半_ in ((1, 13), (0, 20)): 垫 = [(0, 0)] * 3; 垫[轴] = (半_ + 1, 半_); 和 = np.cumsum(np.pad(淡, 垫, 'edge'), 轴); 淡 = (np.take(和, np.arange(2 * 半_ + 1, 和.shape[轴]), 轴) - np.take(和, np.arange(0, 和.shape[轴] - 2 * 半_ - 1), 轴)) / (2 * 半_ + 1)
+    B[:len(淡)] = np.clip(np.round(淡), 0, 255); 石面(a, B, y0, x0, sd)
     # 几道看得清的光：从太阳往两边斜着下来，直的，两层，只比旁边亮一点
     def 亮一点(k, 顶):
         def f_(p): u = rgb2lab(p.astype(float)); z = np.maximum(np.minimum(u[:, 0] + k, 顶), u[:, 0]); u[:, 0] = z; return lab2rgb(u)
         return f_
-    for x, y, L_, w, k in ((236, 268, 190, 34, .030), (228, 262, 170, 15, .030), (428, 280, 200, 38, .030), (440, 276, 170, 16, .030), (176, 300, 150, 24, .024), (498, 312, 160, 26, .024)): 一笔(a, x, y, L_, w, 亮一点(k, .955), 向(x, y, .80), x0, y0, r, 抖=0)
+    for x, y, L_, w, k in ((176, 300, 170, 24, .016), (498, 312, 180, 26, .016)): 一笔(a, x, y, L_, w, 亮一点(k, .955), 向(x, y, .80), x0, y0, r, 抖=0)
     # 太阳：一层一层小下去的亮笔触，左上角让两笔尘压住
     for 半, n, c in ((62, 46, (.972, .050, 88)), (44, 40, (.980, .038, 90)), (28, 30, (.988, .024, 92)), (15, 20, (.996, .010, 95))):
         for _ in range(n):

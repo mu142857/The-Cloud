@@ -1,4 +1,5 @@
 """没有前景的底片：整条街各拍一条走过去的镜头，存成 npy，前景反复改的时候不用重拍。
+  python3 -B 底片.py 线 [屋顶 暗上]              只存镜头和章鱼遮罩，不拍图（查遮挡够用）。镜头照 把关/打磨.py 的 cam 算，和游戏一样
   python3 -B 底片.py [镇西 下街 老窑 暗渠 赶集]     存到 $前景底片（默认草稿区）；镇西、下街一格 7.5 像素、50 毫秒，别的 15 像素、100 毫秒，章鱼平常走路 150 像素/秒
 每屏存：<名>.npy (格, 270, 480, 3)、<名>_章.npy 章鱼的遮罩、<名>.json 每格的镜头左上角、脚底"""
 import sys, os, json, time; from pathlib import Path
@@ -36,8 +37,20 @@ def one(job):
         o = G.DG.octo_lit()[..., 3] > 0; r = int(round(px)); fy = float(G.g1(r)); fy = 412. if 4512 <= r <= 4844 else fy; cx, cy = r - 200, int(fy - 224); a, _ = G.screen(cx, fy, TT.parents[1] / 'art/sand_town/逆光/陶瓦镇/sand_ganji', px=r); ox, oy = r - cx - 48, int(fy) - cy - 60
     M = np.zeros((270, 480), bool); h, w = o.shape; ox, oy = int(ox), int(oy); w = min(w, 480 - ox); h = min(h, 270 - oy); M[oy:oy + h, ox:ox + w] = o[:h, :w]; return i, np.asarray(a, np.uint8), M, [int(cx), int(cy), round(float(fy), 1), float(px)]
 def _dim(a): return a
+线段 = dict(屋顶=([(20, 311), (200, 311), (420, 263), (980, 263), (1100, 280), (1395, 280), (1460, 304), (1780, 304)], (0, 0)), 暗上=([(700, -1540), (5400, -1540)], (640, -1960)))      # 屋顶：下街那排房顶和崖边的木台；暗上：暗渠上头的沙地
+def 走线(n):
+    sys.path[:0] = [str(TT / '把关')]; sys.argv = ['x', '--newlook']; import 打磨 as D
+    V, P, G = D.book(); L, (ox, oy) = 线段[n]; X, Y = zip(*L); o = json.loads((D.R / 'art/octo/octo.json').read_text()); w, h = o['frame']; oc = np.array(Image.open(D.R / 'art/octo/octo.png').convert('RGBA').crop((0, 0, w, h)))[..., 3] > 0; J = []; M = []
+    for x in range(X[0], X[-1], 15):
+        for d in (0, 25, -25, 45, -45, 80, -80, 120):      # 地有高有低，找最近的一条能走的线
+            try: y = D.snap(P, x, float(np.interp(x, X, Y)) + d); break
+            except AssertionError: y = None
+        if y is None: continue
+        cx, cy = D.cam(V, G, x, y); m = np.zeros((270, 480), bool); a, b = x - cx - o['anchor'][0], y - cy - o['anchor'][1]; j0, i0 = max(0, b), max(0, a); q = oc[j0 - b:270 - b, i0 - a:480 - a]; m[j0:j0 + q.shape[0], i0:i0 + q.shape[1]] = q; M.append(m); J.append([cx - ox, cy - oy, float(y - oy), float(x - ox)])
+    np.save(OUT / f'{n}_章.npy', np.stack(M + M[-1:])); (OUT / f'{n}.json').write_text(json.dumps(J + J[-1:])); print(n, len(J), '格')
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
+    if ARG[:1] == ['线']: [走线(n) for n in ARG[1:] or 线段]; sys.exit()
     for n in ARG or SC:
         t = time.time(); (x0, x1), key, *_ = SC[n]; J = [(n, i, x0 + STEP.get(n, 15) * i, True) for i in range(int((x1 - x0) / STEP.get(n, 15)))] + [(n, 999, key, False)]
         R = sorted(map(one, J), key=lambda r: r[0])           # 只用一个进程：12-24 死机以后定的，别再改回并行

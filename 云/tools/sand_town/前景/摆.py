@@ -9,22 +9,23 @@ CLOUD = TT.parents[1]; ART = CLOUD / 'art/sand_town/前景/样张'; DOC = CLOUD 
 Q = (-2, -1, -.5, 0, .5, 1, 2)                           # 七格：歪到最左 … 不动 … 歪到最右
 SWAY = [3, 3, 4, 4, 5, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 2, 2]; KICK = [4, 5, 6, 6, 5, 4, 3, 2, 1, 1, 2, 3, 4, 4]      # 平时轻轻晃一圈 1.8 秒；被往右带一下，再荡回来
 PUT = dict(
-    # 12-25 打磨第一轮：一屏留一样大的，让开主角、门和路。拿掉的：枯枝、高草、喷口、吊线、近草、挽具、破缸、罐堆、坯架、街尾那只吊筐
-    镇西=[('船壳圈', -1820, 208, 2), ('撑脚', -1100, -28, 40), ('食槽', -740, 120, 226)],      # 圈框住飞船和太阳；枯树那屏让给枯树
-    下街=[('晾绳', -380, 120, -8), ('吊筐', -20, 74, -46), ('席檐', 330, -92, -12), ('木柱', 330, -34, -20), ('封口缸', 700, 356, 206), ('竹匾', 1060, 330, 222), ('陶铃', 1060, 290, -14), ('柴垛', 1720, 6, 208)],      # 大槐树那屏（章鱼在 480～560）和瓦匠家往东一屏空着
-    老窑=[('土根', 1790, 210, -20), ('撑木', 2150, 212, -36), ('匣钵和破缸', 2150, -34, 194), ('窑口', 2620, 8, 0), ('吊钩', 2880, 300, -30), ('地窖缸', 3230, 250, 200, 1)],
-    上街=[('大叶', 120, 330, -14), ('花栏', 330, 230, 166), ('招牌', 700, 250, -34), ('鸟笼', 1240, 330, -30), ('罐堆', 1230, 120, 212, 1)],      # 850～940 空着，给粮水铺
-    晒场=[('染布', 1060, 40, -52), ('竹匾', 1460, 200, 194, 1), ('枯枝', 2190, 240, -30, 1), ('高草', 2250, 300, 216, 1)],        # 1810～1850 空着
-    窑坡=[('瓦垛', 1980, 260, 226), ('坯架', 2130, 200, -30, 1, 110)],
-    土坑=[('泥桶担', 2800, 240, -20, 0, 130), ('矮草', 3360, 330, 214, 1), ('独轮车', 3620, 230, 184)],
-    地下=[('破缸', -60, 250, 212, 1), ('地窖缸', 420, 40, 198), ('封口缸', 830, 200, 208, 1), ('匣钵和破缸', 1180, 60, 194, 1)],      # 头顶是街面，不吊东西
-    暗渠=[('水草', 150, 60, 150), ('悬石', 210, 330, -26), ('石拱', 520, 200, -34), ('挂绳', 800, 240, -50, 1), ('破盆', 990, 220, 186), ('渔网', 1260, 180, -4),       # 1520～1650 空着
-        ('陶管', 1850, 260, -30), ('铁栅', 2061, 330, -10), ('水车', 2480, 300, 152), ('吊灯', 2790, 260, -36), ('破盆', 4330, 200, 186, 1), ('悬石', 4400, 330, -26, 1), ('渔网', 4600, 230, -4, 1), ('水草', 4640, 330, 150, 1),
-        ('挂绳', 3090, 330, -50), ('湿石', 3190, 380, 186), ('根帘', 3420, -162, -10), ('粗根', 3420, 366, -30), ('近蕨', 3420, -80, 130), ('根帘', 3800, 210, -26, 1), ('近蕨', 3900, 330, 146, 1), ('湿石', 3990, 330, 196, 1)],
+    # 12-25 打磨第二轮：前景要多、要大，一屏一件，靠边靠角或者从上头垂下来；连着两三屏重，就空一屏。去掉哪些、为什么，在 docs/砂岩星球/打磨/前景单子.md
+    镇西=[('船壳圈', -1820, 234, 2), ('撑脚', -1100, -28, 40), ('食槽', -740, 112, 214)],
+    下街=[('晾绳', -380, 120, -8), ('吊筐', -20, 90, -52), ('席檐', 330, -92, -12), ('木柱', 330, -34, -20), ('封口缸', 700, 316, 194), ('陶铃', 1060, 262, -14), ('柴垛', 1720, -20, 200)],
+    屋顶=[('滑轮架', 1200, 288, -10)],
+    老窑=[('土根', 1790, 210, -20), ('撑木', 2150, 212, -36), ('窑口', 2620, 8, 0), ('吊钩', 2880, 286, -30), ('地窖缸', 3230, 250, 200, 1)],
+    上街=[('龙舌兰', -100, -86, 14), ('大叶', 120, 330, -14), ('花栏', 330, 230, 174), ('招牌', 700, 250, -34), ('鸟笼', 1240, 330, -30)],
+    晒场=[('染布', 1060, 40, -52), ('竹匾', 1460, 224, 176, 1), ('稻草人', 2080, -74, -12)],
+    窑坡=[('瓦垛', 1980, 262, 158)],
+    土坑=[('大风筝', 3400, 262, -14), ('独轮车', 3620, 296, 192)],
+    地下=[('地窖缸', 420, 56, 184)],
+    暗渠=[('水草', 150, 60, 150), ('石拱', 520, 200, -34), ('挂绳', 800, 240, -50, 1), ('破盆', 990, 220, 186), ('渔网', 1260, 180, -8), ('陶管', 1850, 260, -30), ('吊灯', 2480, 250, -36), ('水车', 2800, 270, 154), ('根帘', 3420, -162, -10), ('粗根', 3420, 366, -30), ('近蕨', 3420, -80, 130), ('根帘', 3800, 210, -26, 1)],
+    暗上=[('兽骨', 600, -30, 4), ('仙人掌', 2040, 316, 102), ('倒罐', 3440, 296, 190), ('风蚀石', 4200, -160, -8)],
     赶集=[('瓜藤', 4250, 40, 196), ('车轮', 4500, -22, 200), ('篷布', 4500, 236, -6), ('货堆', 4820, 225, 202), ('翻倒的车', 5060, 356, 112), ('瓜藤', 5170, 200, 200, 1)])
+倍 = dict(倒罐=.76, 吊筐=1.3, 封口缸=1.3, 陶铃=1.35, 柴垛=1.15, 吊钩=1.4, 竹匾=1.2, 鸟笼=1.2, 独轮车=1.15, 瓦垛=1.2, 地窖缸=1.1)                                                 # 整件放大几倍
 暗件 = dict(土根=25)                                     # 要比同一档更暗的
 def draw(n):
-    it = ITEMS[n]; f = globals()[n]; 档次['现'] = ('地下' if it[0] in ('老窑', '地下', '暗渠') else '') + ('近' if it[1] > 1.5 else '远')
+    it = ITEMS[n]; f = globals()[n]; 档次['现'] = ('地下' if it[0] in ('老窑', '地下', '暗渠') else '') + ('近' if it[1] > 1.5 else '远'); 档次['倍'] = 倍.get(n, 1.)
     档次['自己'] = 暗件.get(n)
     if not it[2]: return n, [f(0)]
     if it[2] == '自': return n, [f(q) for q in Q]
@@ -34,7 +35,7 @@ DT = lambda J: (J[1][3] - J[0][3]) / 150                  # 一格多少秒
 TI = lambda f, J: int(f * DT(J) * 10 + 1e-6)               # 第几个 100 毫秒
 def cells(n, flip=0, 上=0, 下=0, 名=0):                          # 上、下：照最外一行再接多长（上下坡时镜头竖着走，绳和柱子要够长）
     if not _C.get('全'):
-        P = TMP / '件缓存.npz'; stamp = str(max((TT / '前景' / f).stat().st_mtime for f in ('笔.py', '件.py')))
+        P = TMP / '件缓存.npz'; stamp = str(max((TT / '前景' / f).stat().st_mtime for f in ('笔.py', '件.py'))) + repr((倍, 暗件))
         if P.exists() and str((Z := np.load(P))['stamp']) == stamp: _C.update({k: list(Z[k]) for k in Z.files if k != 'stamp'})
         else:
             _C.update(dict(map(draw, ITEMS)))                 # 只用一个进程，别改回并行
@@ -44,8 +45,8 @@ def cells(n, flip=0, 上=0, 下=0, 名=0):                          # 上、下�
     if k not in _C: _C[k] = [np.vstack([np.repeat(a[:1], 上, 0), a, np.repeat(a[-1:], 下, 0)]) for a in ([a[:, ::-1] for a in _C[n]][::-1] if flip else _C[n])]
     return _C[k]
 def cam(s, px, J): j = min(J[:-1], key=lambda j: abs(j[3] - px)); return j[0], j[1]
-LEGS = '撑木 木柱 粗根 篷布 铁栅'.split()          # 从上头一直通到底下的
-接着 = dict(镇西=('下街',), 下街=('镇西', '窑坡'), 窑坡=('下街', '土坑', '晒场'), 土坑=('窑坡', '赶集', '晒场'), 晒场=('土坑', '窑坡'), 赶集=('土坑',), 地下=('老窑',), 老窑=('地下',))                # 走到头能看见隔壁那段的前景
+LEGS = '撑木 木柱 粗根 篷布 大风筝 滑轮架 风蚀石'.split()          # 从上头一直通到底下的
+接着 = dict(镇西=('下街',), 下街=('镇西', '窑坡'), 窑坡=('下街', '土坑', '晒场'), 土坑=('窑坡', '赶集', '晒场'), 晒场=('土坑', '窑坡'), 赶集=('土坑',), 地下=('老窑',), 老窑=('地下',), 屋顶=('上街',), 暗上=('暗渠',))                # 走到头能看见隔壁那段的前景
 def where(s, J, 邻=True):
     o = []
     for z in (s, *(接着.get(s, ()) if 邻 else ())):
@@ -73,7 +74,7 @@ def kicks(W, J):                                         # 每件什么时候被
         for i, j in enumerate(J[:-1]):
             if x - (j[0] - c0) * v + w / 2 < 215 + 30: o[k] = TI(i, J); break
     return {k: v for k, v in o.items() if v > 0}
-def load_(s): return np.load(BASE / f'{s}.npy', mmap_mode='r'), np.load(BASE / f'{s}_章.npy', mmap_mode='r'), json.loads((BASE / f'{s}.json').read_text())
+def load_(s): return np.load(BASE / f'{s}.npy', mmap_mode='r') if (BASE / f'{s}.npy').exists() else np.broadcast_to(np.uint8(0), (9999, 270, 480, 3)), np.load(BASE / f'{s}_章.npy', mmap_mode='r'), json.loads((BASE / f'{s}.json').read_text())
 def look(S, step=170, wide_=6):                         # 整条街每隔 step 像素一格，从左到右、从上到下
     for s in S:
         A, O, J = load_(s); W = where(s, J); K = kicks(W, J); F_ = list(range(0, len(J) - 1, max(1, round(step / (J[1][3] - J[0][3]))))); T = Image.new('RGB', (wide_ * 482, -(-len(F_) // wide_) * 272), (20, 16, 18))
@@ -99,7 +100,7 @@ def check(S=None):
     print('PASS' if not bad else f'{bad} 屏不合格')
 def targets(s):                                          # 不许挡的：门、梯子两头、东西、人。(名, 左, 上, 右, 下)
     AR = CLOUD.parent / 'cloud_steam'; T = []
-    if s not in ('暗渠', '赶集'):
+    if s not in ('暗渠', '暗上', '赶集'):
         sys.path[:0] = [str(TT / d) for d in ('小东西',)]; import 屏 as P
         for b in P.B.values():
             for q in b['w'].get('paths', []):
@@ -111,7 +112,7 @@ def targets(s):                                          # 不许挡的：门、
             if t: x, y = q['bx'] + q['at'][0], q['by'] + q['at'][1]; T.append((str(q['名']), x, y, x + t.width, y + t.height))
         for q in P.PL['residents'] + P.PL['patrols']:
             if q['area'] in P.B and not q.get('house'): b = P.B[q['area']]; x = b['x'] + q['at']; y = P.floor(x, b['y'] + q['y']); T.append(('人 ' + str(q.get('id', q['who'])), x - 11, y - 40, x + 11, y))
-    elif s == '暗渠':
+    elif s in ('暗渠', '暗上'):
         d = json.loads((CLOUD / 'docs/砂岩星球/暗渠.json').read_text()); T += [(p['id'], p['left'], p['top'], p['left'] + p.get('w', 30), p['foot']) for p in d['props'] if 'left' in p]; T += [('人 ' + p['name'], q['at'] - 11, q['y'] - 40, q['at'] + 11, q['y']) for p in d['people'] for q in p['day'] if 'at' in q and 'house' not in q]; T.append(('堵着的近路 岔渠', 3249, 746, 3279, 786))
         for p in d['paths']:
             if p['kind'] in ('ladder', 'stairs'): T += [('梯口', e[0] - 9, e[1] - 34, e[0] + 9, e[1]) for e in (p['points'][0], p['points'][-1])]
@@ -119,7 +120,7 @@ def targets(s):                                          # 不许挡的：门、
         D = CLOUD / 'art/sand_town/逆光/陶瓦镇/sand_ganji/props'
         for n, (x, y) in json.loads((D / '位置.json').read_text()).items(): t = Image.open(D / f'{n}.png'); T.append((n, x, y, x + t.width, y + t.height))
     M = {b['id'][5:]: b['at'] for b in json.loads((AR / 'data/maps/sand.json').read_text())['blocks']}       # 跳上去、跳下来落脚的地方
-    for b in () if s == '暗渠' else ('ganji',) if s == '赶集' else ('huaishu', 'zhenxi', 'yaopo', 'shaichang', 'tukeng'):
+    for b in () if s in ('暗渠', '暗上') else ('ganji',) if s == '赶集' else ('huaishu', 'zhenxi', 'yaopo', 'shaichang', 'tukeng'):
         j = json.loads((AR / f'art/areas/sand_{b}/walk.json').read_text()); bx, by = M[b]; N = j['nodes']
         for m in j['moves']:
             if m['how'] in ('jump', 'drop') and m['b'] in N: x = bx + (m.get('tx') or m['fx']); y = by + N[m['b']][1]; T.append((f"落脚 {m['b']}", x - 14, y - 14, x + 14, y + 2))
@@ -146,7 +147,7 @@ def cops():                                              # 警察要站、要走
 def guard(S=None):                                       # 警察走的整段路：章鱼在哪儿都算一遍，他只要在画面里，眼睛（头那一块）和手电（身前两边）都不许被挡掉三成
     bad = 0
     for s in S or PUT:
-        if s == '暗渠': continue
+        if s in ('暗渠', '暗上'): continue
         J = json.loads((BASE / f'{s}.json').read_text())[:-1]; W = where(s, J); names = [q[0] for q in W]
         for n, a, b, y in cops():
             D = {}; seen = 0; Z = np.zeros((270, 480, 3), np.uint8); X = np.arange(a, b + 1, 10)
@@ -167,7 +168,7 @@ def guard(S=None):                                       # 警察走的整段路
 NO = dict(镇西=(180, '镇西飞船'), 下街=(181, '下街面铺'), 老窑=(182, '老窑'), 暗渠=(183, '暗渠大洞'), 赶集=(184, '赶集路石头洞'))
 WIDE = {}
 def wide(s, f, q):                                       # 换成 stream.gd 的 wide 写法：镜头左边在 ref 时图正好在 at；fade_y 让它在镜头太高太低（下地窖、上屋顶）时淡掉，不露平切口
-    (cx, cy), (x, y), (w, h) = q['镜头'], q['屏'], q['大']; ox, oy = (640, -1960) if s == '暗渠' else (0, 0); up, lo = -y, y + h - 270; cx += ox; cy += oy
+    (cx, cy), (x, y), (w, h) = q['镜头'], q['屏'], q['大']; ox, oy = (640, -1960) if s in ('暗渠', '暗上') else (0, 0); up, lo = -y, y + h - 270; cx += ox; cy += oy
     fy = [cy - up, cy - up + 16] if up > 0 else [cy - 90, cy - 60]; fy += [cy + lo - 20, cy + lo] if lo > 0 else [cy + 60, cy + 90]
     o = dict(layer='近前' if q['横'] > 1.5 else '最前', pic=f'res://art/front/{f}.png', at=[cx + x, cy + y], size=[w, h], over=['最前', 1 if q['横'] > 1.5 else 0], ref=cx, speed=q['横'], fade_y=fy)
     if '动' in q: o.update(cells=7, sway=q['平时'], strip=f'res://art/front/{f}_动.png'); o.update({'kick': q['碰到']} if '碰到' in q else {})
@@ -186,7 +187,7 @@ def pieces():                                            # 件图和摆放表。
     save = lambda n, q, z: (ART / n).write_text(json.dumps(dict(_说明=z, 件=q), ensure_ascii=False, indent=1))
     (ART / '接入_wide.json').write_text(json.dumps({'_说明': '能直接并进 data/maps/sand_jing.json 的 wide；cells/strip/sway/kick 是会动的那几件，stream.gd 现在不认识，见 接入说明.md', **WIDE}, ensure_ascii=False, indent=1))
     T = '镜头左上角在「镜头」时，图的左上角在屏幕「屏」；镜头每走 1，图往回走「横」「竖」。写在前面的画在后头。平时、碰到：每 100 毫秒放哪一格。坐标：'
-    save('件.json', [q for z in PUT if z not in ('暗渠', '赶集') for q in J[z]], T + '镇子（槐树下左上角是 0,0）'); save('件_暗渠.json', J['暗渠'], T + '暗渠.json 自己那套'); save('件_赶集.json', J['赶集'], T + '镇子')
+    save('件.json', [q for z in PUT if z not in ('暗渠', '暗上', '赶集') for q in J[z]], T + '镇子（槐树下左上角是 0,0）'); save('件_暗渠.json', J['暗渠'] + J['暗上'], T + '暗渠.json 自己那套'); save('件_赶集.json', J['赶集'], T + '镇子')
 RNG = dict(镇西=(-1860, -900), 下街=(-300, 660), 老窑=(1760, 2720), 暗渠=(3060, 4020), 赶集=(4250, 5210))      # 五屏样张各走哪一段
 QU = ART.parent / '全镇'
 def walkgif(s, a, b, out):                               # 从 a 走到 b 的动图，480×270
