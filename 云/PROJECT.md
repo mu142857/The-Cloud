@@ -55,6 +55,11 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-25 · Claude（云端会话）· 猫娘星球：13 澡堂的大池子场景图第一稿（没接进游戏）
+- 作者（Lyu）要每个小场景单开线程打磨；澡堂这个题材是排总图时提议的，作者还没表态。
+- `tools/cat_planet/zt/bath_art.py`（用窝街的 kit.py 和布料、麻绳小件）→ `art/cat_planet/zt/大池子.png`（960×270）和 `_preview/`；说明在 `art/cat_planet/zt/说明.md`。
+- 人物是占位（`tools/cat_planet/zt/占位/`，取自人物线程的草稿）。只出了图并放大看过，没有分层、动画，没搭场景，没跑游戏。
+
 ### 2026-12-25 · Claude（云端会话）· 猫娘星球：猫窝街道重画成七层（没接进游戏）
 - 作者（Lyu）说第一版概念图太粗糙，要求对照现有美术分线程打磨；这条只管街道这一个场景。
 - `tools/cat_planet/street/kit.py`（每个像素记材质和明暗档，影子后压，上色办法照砂岩星球渲染器的 color()）、`street_art.py` → `art/cat_planet/street/` 七层 PNG 和 `_preview/`。量过的标准、和第一版的差距、每样东西的坐标、能躲能偷的位置写在 `art/cat_planet/street/说明.md`。
