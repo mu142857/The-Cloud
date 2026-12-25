@@ -10,6 +10,7 @@ PARTS = ["morning", "noon", "afternoon", "evening"]
 GD = (ROOT / "scripts/crowd.gd").read_text()
 KNOT = json.loads(re.search(r"const KNOT := (\[.*?\]\])", GD)[1]); APART = float(re.search(r"const APART := ([\d.]+)", GD)[1]); WHO = int(re.search(r"const WHO := (\d+)", GD)[1])
 OVER = {k: json.loads(re.search(r"const %s := (\{.*\})" % k, (ROOT / "scripts/big_scale.gd").read_text())[1]) for k in ("BEFORE", "AFTER")}
+SCREEN = [float(v) for v in re.search(r"const SCREEN := Vector2\(([\d.]+), ([\d.]+)\)", GD).groups()]
 BOOK = {}
 S = [1]
 
@@ -18,6 +19,17 @@ def num(s):
     for b in s.encode(): h = (h * 31 + b) % 2147483647
     return max(h, 1)
 def pick(n): n %= WHO - 1; return n + (n >= 7)              # 跳过 sand_crowd_08：那是顶姐
+def apart(p, q):
+    """_apart()"""
+    return max((min(p["x0"], p["x1"]) - max(q["x0"], q["x1"])) / SCREEN[0], (min(q["x0"], q["x1"]) - max(p["x0"], p["x1"])) / SCREEN[0], abs(level_y(p["line"], p["x0"]) - level_y(q["line"], q["x0"])) / SCREEN[1])
+def unlike(p, done):
+    """_unlike()：一屏里不出现两个一样的"""
+    best, most = 0, -1.
+    for i in range(WHO - 1):
+        who = pick(p["who"] % (WHO - 1) + i * 7); far = min([9.] + [apart(p, q) for q in done if q["who"] == who])
+        if far > most: best, most = who, far
+        if far >= 1: break
+    return best
 def die(): S[0] = S[0] * 48271 % 2147483647; return S[0] / 2147483647.0
 def level_y(line, x):
     if x <= line[0][0]: return line[0][1]
@@ -52,15 +64,17 @@ def people(part, gone=False):
     spec = J("data/maps/sand_ji.json"); at = next(b["at"] for b in fresh.blocks(True) if b["id"] == spec["block"]); off = busy(part, at) + [((q[0] + q[1]) / 2, level_y(f["line"], (q[0] + q[1]) / 2), (q[1] - q[0]) / 2) for f in spec["flow"] for q in f.get("clear", [])]; mine, out, keep = [], [], []; over = OVER["AFTER" if gone else "BEFORE"]
     taken = lambda x, y: any(abs(q[0] - x) < q[2] and abs(q[1] - y) < 30 for q in off) or any(abs(q[0] - x) < APART and abs(q[1] - y) < 30 for q in mine)
     home = lambda x, y: next((h["id"] for h in spec["houses"] if h["x0"] - 12 < x < h["x1"] + 12 and abs(y - h["y"]) < 14), "")
+    every = []
     for k in spec["keepers"]:
+        no = num(k["shop"]); q = dict(who=no, x0=k["x"], x1=k["x"], line=[[k["x"], k["y"]]]); q["who"] = unlike(q, every); every.append(q)
         if part not in k["when"]: continue
-        no = num(k["shop"]); keep.append(dict(id="", who=pick(no), x0=k["x"], x1=k["x"], line=[[k["x"], k["y"]]], facing=int(k["facing"]), t0=float(no % 50), act="haggle", home=k.get("house", ""))); mine.append((k["x"], k["y"]))
+        keep.append(dict(id="", who=q["who"], x0=k["x"], x1=k["x"], line=[[k["x"], k["y"]]], facing=int(k["facing"]), t0=float(no % 50), act="haggle", home=k.get("house", ""))); mine.append((k["x"], k["y"]))
     for n, f in enumerate(spec["flow"]):
         lv = f["crowd"][part]
         if f["id"] in over: lv = over[f["id"]]["crowd"][PARTS.index(part)]; f = f | over[f["id"]]
         if not lv: continue
         S[0] = num(f"{f['id']}{part}{n}"); [die() for _ in range(3)]
-        k = KNOT[lv]; x = f["a"] + die() * min(k[4] * .6, (f["b"] - f["a"]) * .4); last = -1; owed = 0.
+        k = KNOT[lv]; x = f["a"] + die() * min(k[4] * .6, (f["b"] - f["a"]) * .4); owed = 0.
         def stroll(p, far):
             x = p["x0"] + far
             if p["x1"] != p["x0"] or abs(far) < APART or x < f["a"] or x > f["b"] or taken(x, level_y(f["line"], x)): return
@@ -71,9 +85,8 @@ def people(part, gone=False):
                 while x < f["b"] and taken(x, level_y(f["line"], x)): x += 4.
                 if x >= f["b"]: break
                 who = int(die() * (WHO - 1))
-                if who == last: who = (who + 7) % (WHO - 1)
-                last = who; y = level_y(f["line"], x); right = die() < (.8 if f["way"] == "往右" else .75 if i * 2 < many else .25); t0 = die() * 60; die()
-                knot.append(dict(id=f["id"], who=pick(who), x0=x, x1=x, line=f["line"], facing=1 if right else -1, t0=t0, act="haggle" if die() < .45 else "idle", home=home(x, y))); mine.append((x, y)); x += k[2] + die() * (k[3] - k[2])
+                y = level_y(f["line"], x); right = die() < (.8 if f["way"] == "往右" else .75 if i * 2 < many else .25); t0 = die() * 60; die()
+                knot.append(dict(id=f["id"], who=who, x0=x, x1=x, line=f["line"], facing=1 if right else -1, t0=t0, act="haggle" if die() < .45 else "idle", home=home(x, y))); mine.append((x, y)); x += k[2] + die() * (k[3] - k[2])
             if not knot: break
             out += knot
             if owed > 0: stroll(knot[0], -owed)
@@ -82,7 +95,9 @@ def people(part, gone=False):
                 if to_right: stroll(knot[-1], far)
                 else: owed = far
             x = knot[-1]["x0"] + gap
-        if "ahead" in f and f["b"] < f["ahead"]: out.append(dict(id=f["id"], who=pick(num(f["id"])), x0=f["ahead"], x1=f["ahead"], line=f["line"], facing=1, t0=0., act="haggle", home=""))
+        if "ahead" in f and f["b"] < f["ahead"]: out.append(dict(id=f["id"], who=num(f["id"]), x0=f["ahead"], x1=f["ahead"], line=f["line"], facing=1, t0=0., act="haggle", home=""))
+    done = list(keep)
+    for p in out: p["who"] = unlike(p, done); done.append(p)
     return out + keep
 
 def book(who):
@@ -110,4 +125,4 @@ if __name__ == "__main__":
             for i, p in enumerate(st):
                 for q in st[:i]:
                     if abs(level_y(p["line"], p["x0"]) - level_y(q["line"], q["x0"])) < 30: near = min(near, abs(p["x0"] - q["x0"]))
-            print("路通了" if gone else "秤立着", part, f"路人 {len(fl)}（原来约 {was:.0f}）走动 {sum(p['x0'] != p['x1'] for p in fl)} 守摊 {len(P) - len(fl)} 站着的最近隔 {near:.0f}")
+            print("路通了" if gone else "秤立着", part, f"路人 {len(fl)}（原来约 {was:.0f}）走动 {sum(p['x0'] != p['x1'] for p in fl)} 守摊 {len(P) - len(fl)} 站着的最近隔 {near:.0f} 会一起进镜头的同样两个 {sum(p["who"] == q["who"] and apart(p, q) < 1 for i, p in enumerate(P) for q in P[:i])} 对")

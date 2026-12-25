@@ -24,12 +24,13 @@ AT = D["joins"]["at"]["凉沟放进地上那一圈"]
 used, wrote = set(), 0
 
 
+REDO = SRC.parent / "前景/重画/凉沟"                               # 前景的石头、叶子重画过的，先读这里；SRC 里那几张是它的底稿，不动
 MOVES = SRC / "踩上去会动"                                       # 吊桥、梯子、码头板拆出来的零件，和抠掉它们以后的层（云/tools/sand_town/凉沟/拆桥.py 出的）。由 scripts/hang.gd 画
 
 
 def pic(p, semi=False):
     cut = MOVES / "抠好的" / str(p).replace("/", "_")
-    im = Image.open(cut if cut.exists() else SRC / p).convert("RGBA")
+    im = Image.open(cut if cut.exists() else REDO / p if (REDO / p).exists() else SRC / p).convert("RGBA")
     assert semi or set(im.getchannel("A").tobytes()) <= {0, 255}, f"{p} 有半透明的像素"
     return im
 

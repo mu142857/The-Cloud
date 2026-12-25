@@ -483,11 +483,14 @@ func _show() -> void:
 	var left := int(f < 0)
 	var x := 51.0 if f < 0 else 54.0
 	# 触手
+	var roll: bool = _door_i == 3 and b.mode == "ground"                  # 最矮的门洞：卷成三个圆卷
+	if roll: b.rolls()
 	for l in b.legs:
 		var thin := (2.1 if l.i == 4 else 1.6) if climb else 1.0
 		var long: float = b.tube(l, _data, thin)
 		var where := 0.0
-		if climb or b.mode == "hang" or _door_i > 0 and not curl: where = 1.0
+		if roll: where = 3.0
+		elif climb or b.mode == "hang" or _door_i > 0 and not curl: where = 1.0
 		elif curl: where = 1.0 if b.curl_e < 0.1 and b.flat < 0.5 else 3.0 if l.far else 2.0
 		elif l.i == 5 and b.grab != Vector2.INF: where = 4.0
 		if curl and _tub_on and l.i in [3, 5]: where = 3.0

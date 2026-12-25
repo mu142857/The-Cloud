@@ -833,6 +833,17 @@ func drape(wide: float, rim: float, water: float, k: float) -> void:
 		for j in N: l.nodes[j] = l.nodes[j].lerp(Vector2(px + to[j].x * s, py + to[j].y), k)
 		l.tip = l.nodes[N - 1]
 
+## 门洞最矮那一档：触手卷成三个圆卷坐在大衣底下，两边各露大半个。每帧 walk 以后叫，下一帧 walk 自己会还原
+func rolls() -> void:
+	for l in legs:
+		var way := -1.0 if l.i % 3 == 0 else 1.0
+		var c := Vector2(px + [-9.0, 0.0, 9.0][l.i % 3] * facing, pos.y - 4.0)
+		l.shown = PackedVector2Array()
+		for j in N:
+			var u := j / (N - 1.0)
+			var a := -PI * 0.5 + way * facing * TAU * 1.35 * u + 0.12 * sin(clock * 3.0 + l.phase)
+			l.shown.append(c + Vector2(cos(a), sin(a)) * lerpf(3.4, 0.6, u))
+
 static func _pt(w: Array, i: int) -> Vector2:
 	return Vector2(float(w[i][0]), float(w[i][1]))
 
@@ -869,7 +880,7 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 		for i in last: for j in 4: fine.append(n[i].cubic_interpolate(n[i + 1], n[maxi(i - 1, 0)], n[mini(i + 2, last)], j / 4.0))
 		var e := n[last]
 		fine.append(e)
-		if mode != "curl":                                   # 尖儿：伸出去时卷着，搭到地再摊开；站着时一卷一松
+		if mode != "curl" and tuck > -7.0:                   # 尖儿：伸出去时卷着，搭到地再摊开；站着时一卷一松
 			var v := e - n[0]
 			var side := signf(v.x) if absf(v.x) > 2.0 else float(facing)
 			var turn := sin(clock * 13.0 + l.phase) * 0.5
@@ -893,9 +904,9 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 			at += 1
 		var t := clampf((want - run) / maxf(fine[at].distance_to(fine[at + 1]), 0.000001), 0.0, 1.0)
 		var p := fine[at].lerp(fine[at + 1], t) + o
-		if tuck < 0.0 and mode == "ground": p.y = maxf(p.y, minf(hem() - 1.0 + (rad(j / (P - 1.0)) + absf(p.x - FOOT.x) * 0.3 - 3.0) * smoothstep(7.0, 12.0, absf(p.x - FOOT.x)), 98.0) if absf(p.x - FOOT.x) > 7.0 else p.y)      # 侧身挤门洞：露在大衣外面的膝盖压到下摆底下，不然露在大衣外面的上沿是一刀切平的
+		if tuck < 0.0 and tuck > -7.0 and mode == "ground": p.y = maxf(p.y, minf(hem() - 1.0 + (rad(j / (P - 1.0)) + absf(p.x - FOOT.x) * 0.3 - 3.0) * smoothstep(7.0, 12.0, absf(p.x - FOOT.x)), 98.0) if absf(p.x - FOOT.x) > 7.0 else p.y)      # 侧身挤门洞：露在大衣外面的膝盖压到下摆底下，不然露在大衣外面的上沿是一刀切平的
 		var behind := z.size() > 0 and z[at if t < 0.5 else at + 1] == 1
-		out[l.i * P + j] = Vector4(p.x, p.y, maxf(rad(j / (P - 1.0)), thin), -(want + 1.0) if behind else want + 1.0)
+		out[l.i * P + j] = Vector4(p.x, p.y, maxf(rad(j / (P - 1.0)) * (0.62 if tuck <= -7.0 and mode == "ground" else 1.0), thin), -(want + 1.0) if behind else want + 1.0)
 	return long
 
 ## 爬梯子的一只胳膊：13 个点（大衣那一格里的坐标，脚底在 38, 70），最后一个点后面跟着手在哪

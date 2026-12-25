@@ -52,9 +52,9 @@ def bricks(P, rows, base, seed=0):
         y -= hh
 
 
-def wheel(P, y):
+def wheel(P, y, rise=None):
     """大轮：两圈木沿夹着绳槽，六根辐条，边上磨亮。y = 袋口多高，定转到哪儿。"""
-    x0, y0, r = WHEEL; dx, dy = P.X - x0, P.Y - y0; d = np.hypot(dx, dy); a = np.arctan2(dy, dx); go = (LOW - y) / r
+    x0, y0, r = WHEEL; dx, dy = P.X - x0, P.Y - y0; d = np.hypot(dx, dy); a = np.arctan2(dy, dx); go = (LOW - y if rise is None else rise) / r
     P.tone((d <= r - 3) & (d > r - 4.2), .18, WOOD)
     for k in range(6):
         q = go + k * math.pi / 3; u, v = dx * math.cos(q) + dy * math.sin(q), -dx * math.sin(q) + dy * math.cos(q); m = (u > 1) & (d < r - 2) & (np.abs(v) < 1.35 - .3 * u / r); P.tone(m, np.clip(.36 - .16 * v * math.cos(q) + .14 * (N(u, v * 0 + k, 7, 3, 21) - .5), .1, .8), WOOD)
@@ -68,13 +68,13 @@ def hub(P):
     x0, y0, _ = WHEEL; d = np.hypot(P.X - x0, P.Y - y0); P.tone(d <= 3.6, np.clip(.34 - .05 * (P.Y - y0) + .05 * (P.X - x0), .1, .8), WOOD); P.tone(d <= 1.3, .78, ROPE)
 
 
-def machine(y, tug=0):
-    """整架机器，袋子除外。y = 袋口多高；tug = 吃力，土坯跳起几格。"""
-    P = Pad(9080, 60, 160, 260); x0, y0, r = WHEEL; foot = (9131, 150)
+def machine(y, tug=0, rise=None, net_y=None, nx=0, dip=0, slack=0, hop=None):
+    """整架机器，袋子除外。y = 袋口多高；tug = 吃力，土坯跳起几格。会动的时候（动.py）另给：rise 袋子升了多高，net_y、nx 土坯兜在哪，dip 架子尖低几格，slack 后拽绳垂几格，hop 三层土坯各跳几格。"""
+    P = Pad(9080, 60, 160, 260); x0, y0, r = WHEEL; foot = (9131, 150); hop = hop or (tug, tug, tug); TIP = (globals()["TIP"][0], globals()["TIP"][1] + dip); PULL = (globals()["PULL"][0], globals()["PULL"][1] + dip, 6)
     # 后头拽着的绳：一头在人字架尖上绕两圈，一头在望台右腿脚上绕三圈，绳尾压在土坯底下
-    rope2(P, [(TIP[0] - 2, TIP[1] + 3), (foot[0] + 2, foot[1])]); A.lash(P, foot[0], foot[1] + 1, 9, 8, True, 3); P.line([(foot[0] - 3, foot[1] + 5), (foot[0] - 5, foot[1] + 9), (foot[0] - 5, foot[1] + 14)], tuple(int(v) for v in ROPE[5]), 1)
+    a, b = (TIP[0] - 2, TIP[1] + 3), (foot[0] + 2, foot[1]); rope2(P, [(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + 4 * slack * u * (1 - u)) for u in np.linspace(0, 1, 13 if slack else 2)]); A.lash(P, foot[0], foot[1] + 1, 9, 8, True, 3); P.line([(foot[0] - 3, foot[1] + 5), (foot[0] - 5, foot[1] + 9), (foot[0] - 5, foot[1] + 14)], tuple(int(v) for v in ROPE[5]), 1)
     # 人字架：远的那根先画。两只脚各卡在一块凿了窝的木墩里，中间一根横档
-    A.beam(P, (9148, 168), (9196, 71), 5, base=.26, sd=4, taper=.22, bend=-1.2, knots=((38, .6),)); A.beam(P, (9173, 168), (9189, 69), 5.6, base=.33, sd=9, taper=.25, bend=.9, knots=((30, -.7), (61, .5)))
+    A.beam(P, (9148, 168), (9196, 71 + dip), 5, base=.26, sd=4, taper=.22, bend=-1.2, knots=((38, .6),)); A.beam(P, (9173, 168), (9189, 69 + dip), 5.6, base=.33, sd=9, taper=.25, bend=.9, knots=((30, -.7), (61, .5)))
     A.beam(P, (9160, 143), (9180, 141), 3.2, base=.34, sd=14); [A.lash(P, x, y_, 6, 6, True, s_) for x, y_, s_ in ((9161, 143, 5), (9177, 141, 6))]
     for x, s_ in ((9148, 3), (9172, 5)): Z = (np.abs(P.X - x) <= 6) & (P.Y >= 165 + (np.abs(P.X - x) > 5.2)) & (P.Y <= 170); P.tone(Z, np.clip(.34 + .30 * (P.Y < 166) - .10 * (P.Y > 168) + .16 * (N(P.X, P.Y, 6, 2, s_) - .5) + .12 * (P.X > x + 5), .1, .9), WOOD)
     # 滑轮：吊在尖上，两片木夹板
@@ -82,17 +82,22 @@ def machine(y, tug=0):
     d = np.hypot(P.X - px, P.Y - py); P.tone(d <= pr + .5, np.clip(.50 + .05 * (P.X - px) - .06 * (P.Y - py), .2, .92), ROPE); P.tone(d <= pr - 1.3, np.clip(.30 - .05 * (P.Y - py), .1, .7), WOOD); Z = (np.abs(P.X - px) <= 1.6) & (P.Y > py - pr - 3) & (P.Y < py + 4); P.tone(Z, np.clip(.40 + .16 * (P.X > px + .6), 0, 1), WOOD); P.tone(d < 1, .86, ROPE)
     A.lash(P, TIP[0], TIP[1], 11, 9, True, 2)
     # 大轮、两根撑它的短腿、轴；轴上的绳往下挂着土坯兜，挂在墙前头
-    wheel(P, y)
+    wheel(P, y, rise)
     for x1, s_ in ((9152, 6), (9168, 8)): A.beam(P, (x1, 170), (x0 + (.6 if x1 > x0 else -.6), y0 - 1), 3.4, base=.36, sd=s_)
-    A.beam(P, (9149, 169), (9171, 169), 3, base=.36, sd=17); hub(P); t = round(net_top(y)) - tug
-    P.line([(x0 + 2, y0), (x0 + 2, t)], tuple(int(v) for v in ROPE[7]), 1); P.line([(x0 + 3, y0 + 1), (x0 + 3, t)], tuple(int(v) for v in ROPE[2]), 1); net(P, x0 + 2, t)
-    bricks(P, [(9113, 9122, 9131), (9117, 9127), (9122,)], 170 - tug, 3); return P
+    A.beam(P, (9149, 169), (9171, 169), 3, base=.36, sd=17); hub(P); t = round(net_top(y)) - tug if net_y is None else round(net_y); nx = round(nx)
+    P.line([(x0 + 2, y0), (x0 + 2 + nx, t)], tuple(int(v) for v in ROPE[7]), 1); P.line([(x0 + 3, y0 + 1), (x0 + 3 + nx, t)], tuple(int(v) for v in ROPE[2]), 1); net(P, x0 + 2 + nx, t)
+    for i, xs in enumerate(((9113, 9122, 9131), (9117, 9127), (9122,))): bricks(P, [()] * i + [xs], 170 - round(hop[i]), 3)
+    return P
 
 
-def pole():
-    """二楼门洞里伸出来的钩竿：袋子漏空了，里头的人拿它把空袋勾进去、把满的递出来。平时搭在墙上的木橛子上。"""
-    P = Pad(9120, 180, 90, 60); A.beam(P, (9118, 239), (9184, 205), 2.6, base=.40, sd=23, taper=.25); P.cut((P.X < 9127) | (P.Y > 234)); Z = (P.X < 9152) & (P.a[..., 3] > 0); P.a[Z, :3] = P.a[Z, :3] * np.clip(.40 + (P.X[Z] - 9127) / 60, 0, .8)[:, None]
-    A.beam(P, (9168, 219), (9172, 212), 3, base=.30, sd=24); A.lash(P, 9169, 213, 5, 5, True, 9); P.line([(9183, 205), (9187, 203), (9190, 205), (9189, 209), (9186, 210)], tuple(int(v) for v in WOOD[3]), 2); P.line([(9183, 205), (9187, 203), (9190, 204)], tuple(int(v) for v in WOOD[9]), 1); return P
+WINDOW = (9127, 9150, 196, 234)                                               # 二楼门洞里头的左右上下
+def pole(tip=None):
+    """二楼门洞里伸出来的钩竿：袋子漏空了，里头的人拿它把空袋勾进去、把满的递出来。平时（tip 不写）搭在墙上的木橛子上。"""
+    P = Pad(9110, 140, 110, 100); rest = tip is None; tip = tip or (9187, 203); hx, hy = 9142, 226; d = max(math.hypot(tip[0] - hx, tip[1] - hy), 1); ux, uy = (tip[0] - hx) / d, (tip[1] - hy) / d
+    A.beam(P, (tip[0] - ux * 78, tip[1] - uy * 78), (tip[0] - ux * 3, tip[1] - uy * 3), 2.6, base=.40, sd=23, taper=.25); a, b, c, e = WINDOW; inside = (P.X >= a) & (P.X <= b) & (P.Y >= c) & (P.Y <= e); back = (P.X - hx) * ux + (P.Y - hy) * uy < 6
+    P.cut(back & ~inside); Z = back & (P.a[..., 3] > 0); P.a[Z, :3] = P.a[Z, :3] * np.clip(.40 + (P.X[Z] - 9127) / 60, 0, .8)[:, None]
+    x, y = round(tip[0]), round(tip[1]); P.line([(x - 4, y + 2), (x, y), (x + 3, y + 2), (x + 2, y + 6), (x - 1, y + 7)], tuple(int(v) for v in WOOD[3]), 2); P.line([(x - 4, y + 2), (x, y), (x + 3, y + 1)], tuple(int(v) for v in WOOD[9]), 1)
+    A.beam(P, (9168, 219), (9172, 212), 3, base=.30, sd=24); rest and A.lash(P, 9169, 213, 5, 5, True, 9); return P
 
 
 def net(P, x, t):
@@ -102,7 +107,7 @@ def net(P, x, t):
     P.line([(x, t + 2), (x - 1, b - 13), (x - 1, b + 2)], tuple(int(v) for v in ROPE[6]), 1); d = np.hypot(P.X - x, (P.Y - t - 1) * .8); P.tone(d < 2.7, np.clip(.60 + .10 * (P.X - x) - .10 * (P.Y - t), .2, .95), ROPE)
 
 
-def bag(y, full, seed=0):
+def bag(y, full, seed=0, plug=False):
     """粮袋。y = 袋口（扎绳的地方），full = 还剩几成。满的滚圆；漏掉一半，上头瘪下去、粮坠在底下；快空了就是一条软布。"""
     P = Pad(X - 36, y - 14, 72, 74); XX, YY = P.X - X, P.Y - y; T = np.array([0, .10, .24, .42, .62, .80, .92, 1.])
     S = {1.: (46, [4, 11, 17.5, 21.5, 22.5, 20.5, 16, 8]), .5: (47, [4, 7.5, 10, 14, 19, 19.5, 16, 8.5]), .1: (33, [4, 6.5, 7.5, 7, 8, 9.5, 8.5, 4])}; ks = sorted(S); hi = next(k for k in ks if k >= full - 1e-6); lo = max([k for k in ks if k <= full + 1e-6] or [ks[0]])
@@ -119,6 +124,7 @@ def bag(y, full, seed=0):
     if len(ys):
         for gy, gx in ((ys.min() + 1, xs[ys == ys.min() + 1].min()), (ys.min() + 1, xs[ys == ys.min() + 1].max()), (ys.max() - 1, xs[ys == ys.max() - 1].min()), (ys.max() - 1, xs[ys == ys.max() - 1].max())): P.a[gy, gx] = (*BAG[3], 255)
     hx, hy = round(X - np.interp(.80, T, W) * .62 + float(lean[int(14 + .8 * H), 36])), round(y + H * .80); z = np.hypot((P.X - hx) / 2.4, (P.Y - hy) / 1.7) < 1; P.tone(z & m, .10, BAG); P.tone(m & (np.hypot((P.X - hx) / 3.9, (P.Y - hy) / 3.) < 1) & ~z, .66, BAG)      # 漏粮的洞，边磨毛了
+    if plug: z = np.hypot((P.X - hx) / 2.6, (P.Y - hy) / 2.2) < 1; P.tone(z, np.clip(.62 - .09 * (P.Y - hy) + .05 * (P.X - hx), .3, .95), A.CLOTH); P.line([(hx - 1, hy + 2), (hx - 2, hy + 5)], tuple(int(v) for v in A.CLOTH[6]), 2)      # 满的拿一团布塞着洞，一夹就挤掉
     # 袋口：扎紧的脖子上面张开一圈布边，绳绕三道，结在前面
     m2 = (YY < 0) & (YY > -9) & (np.abs(XX) < 2.6 + .42 * -YY + .8 * np.sin(XX * 1.7)); P.tone(m2, np.clip(.40 + .03 * XX + .18 * (np.abs(np.sin(XX * .9 + 1)) > .8) - .10 * (YY > -3), .1, .92), BAG); P.tone(m2 & ~np.roll(m2, 1, 0), .66, BAG); A.lash(P, X, y, 10, 6, True, 7); return P, (hx, hy), y + round(H)
 

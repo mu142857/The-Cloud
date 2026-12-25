@@ -18,6 +18,7 @@ const STEAL := preload("res://scripts/steal_game.gd")
 const PICKINGS := preload("res://scripts/pickings.gd")
 const EARS := preload("res://scripts/ears.gd")
 const DRONE := preload("res://scripts/drone.gd")
+const SLIDER := preload("res://scripts/slider.gd")
 const SCALE := preload("res://scripts/big_scale.gd")
 const DRINKER := preload("res://scripts/drinker.gd")
 const CELLAR := preload("res://scripts/cellar_door.gd")
@@ -34,6 +35,7 @@ var outs: Array[Dictionary] = []     # {zone, at, facing}
 var stalls: Array[Dictionary] = []   # {id, owner, at, y, stand, bag, zone}
 var truce := 0.0                     # 刚被放下：这么多秒没人看她
 var carrying: Node2D                 # 正拎着她的那个
+var slider: Node2D                   # 葡萄桥绳子上的滑子，见 slider.gd。没有凉沟就没有
 var drone: Node2D                    # 赶集路上空的飞碟，跟着区域一起放掉。见 drone.gd
 var scale: Node2D                    # 趴在牌坊上的大秤，见 big_scale.gd
 var cellar: Node2D                   # 水窖后门，见 cellar_door.gd
@@ -214,6 +216,7 @@ func _fly() -> void:
 	var a: Node2D = main.area
 	if is_instance_valid(drone) and a != null and drone.get_parent() == a: return
 	drone = null
+	slider = null
 	scale = null
 	cellar = null
 	pickings = null
@@ -225,6 +228,11 @@ func _fly() -> void:
 	drone = DRONE.new()
 	a.add_child(drone)
 	drone.build(self)
+	slider = SLIDER.new()
+	a.add_child(slider)
+	if not slider.build(self):
+		slider.queue_free()
+		slider = null
 	scale = SCALE.new()
 	a.add_child(scale)
 	scale.build(self)

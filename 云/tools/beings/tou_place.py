@@ -2,11 +2,11 @@
 import sys; which = sys.argv[1]; sys.argv0 = list(sys.argv); sys.argv = ['x']; sys.dont_write_bytecode = True
 from crowd_place import *
 import tou
-D = Path(tou.DST3)
+D = Path(tou.DST3); WHERE = ''                                # WHERE：一个人有几个去处时，指明哪一块
 def stage(cam, who, octo_at, part='afternoon'):
     """底图、章鱼那一层、谁站哪。返回 draw(格, 朝向, 影子?, 别的东西) → 480×270"""
     e = np.zeros((68, 80, 4), np.uint8); base, clean, _ = shot(cam, part, crowd_new, {who: (e, 1)}, octo_at); base = np.array(base); o = (base != clean).any(-1)
-    r = next(x for x in J(游 / 'data/world.json')['planets']['sand']['residents'] if x['who'] == who and part in x['when']); b = next(x for x in J(游 / 'data/maps/sand.json')['blocks'] if x['id'] == r['area'])
+    r = next(x for k in ('residents', 'patrols') for x in J(游 / 'data/world.json')['planets']['sand'][k] if x['who'] == who and part in x['when'] and WHERE in ('', x['area'])); b = next(x for x in J(游 / 'data/maps/sand.json')['blocks'] if x['id'] == r['area'])
     X, Y = b['at'][0]+r['at'], b['at'][1]+round(r['y'])+1; seat = r.get('seat')
     def draw(cells, things=()):
         im = I.fromarray(clean).convert('RGBA')
@@ -112,3 +112,10 @@ if which in ('店', '鞭'):
     T = {'店': [('叉腰，嚼着', 0), ('扭头看店里', 3), ('feed 弯腰抓', 6), ('feed 抱起来', 7), ('feed 往后收', 8), ('feed 撒出去', 9), ('feed 落下来', 10), ('feed 拍拍手', 12)], '鞭': [('坐着', 0), ('伸一下舌头', 3), ('crack 往后收', 5), ('crack 甩过头顶', 7), ('crack 啪', 8), ('crack 落下来', 9), ('走', 17), ('掉头，缩成一团', 29)]}[which]
     P = [('现在的', draw([(old, f_, 0)]))]+[(t, d(i)) for t, i in T]; board([(t, ctr(q)) for t, q in P], D / f'{name}_4倍.png'); w = I.new('RGB', (480*4, 270), (34, 22, 24)); [w.paste(q, (480*i, 0)) for i, q in enumerate((P[0][1], P[1][1], P[5][1], P[7][1]))]; w.save(D / f'{name[:2]}_四屏_原大.png'); w.convert('L').resize((960, 135), 1).save(D / f'{name[:2]}_四屏_去色缩小.png')
     film([ctr(d(i)) for i, f, a in seq(K, {'店': [('idle', 4.6, 1), ('feed', 1.4, 1)], '鞭': [('idle', 3.2, 1), ('crack', 1.4, 1), ('idle', 1.6, 1)]}[which])], D / f'动图_{name[:2]}.gif'); tou.look(n, str(D / f'{name[:2]}_每一格_5倍.png'))
+if which == '静':                                                                                      # 大个、绳姨先交静图：站、走、干活各一格，放进各人真待的地方
+    import crowd_place
+    for n, who, area, part, name, sx, cx, W_ in (('daz', 'sand_sentry', 'sand_huaishu', 'noon', '大个', 1, -240, (132, 96)), ('shen', 'sand_roper', 'sand_qu_s2', 'afternoon', '绳姨', 1, -240, (112, 112))):
+        WHERE = area; crowd_place.INSIDE = n == 'daz'; C = tou.cells(n); r = next(x for k in ('residents', 'patrols') for x in J(游 / 'data/world.json')['planets']['sand'][k] if x['who'] == who and part in x['when'] and x['area'] == area); b = next(x for x in J(游 / 'data/maps/sand.json')['blocks'] if x['id'] == area); f_ = r['facing']
+        X = b['at'][0]+r['at']; Y = b['at'][1]+round(r['y'])+1; cam = [X+cx, Y-190]; draw, X, Y = stage(cam, who, (X-f_*70, Y-1), part); old = cellof(游 / 'art/patrol', who, 0); bx = X-cam[0]; by = Y-cam[1]; box = (bx-W_[0], by-82, bx+W_[1], by+17)
+        P = [(t, draw([(c, f, dx)])) for t, c, f, dx in (('现在的', old, f_, 0), ('站', C[0][1], f_, 0), ('走', C[1][1], f_, 0), ('干活，挪到缸跟前摸' if n == 'daz' else '干活，等底下拽绳子', C[2][1], 1 if n == 'daz' else f_, 7 if n == 'daz' else 0))]
+        board([(t, q.crop(box)) for t, q in P], D / f'{name}_静图_4倍.png', 2); w = I.new('RGB', (1920, 540)); [(w.paste(q, (480*i, 0)), w.paste(q.convert('L').convert('RGB'), (480*i, 270))) for i, (t, q) in enumerate(P)]; w.save(D / f'{name}_静图_原大和去色.png'); P[1][1].resize((1920, 1080), 0).save(D / f'{name}_静图_整屏_4倍.png')

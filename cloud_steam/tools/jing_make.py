@@ -264,7 +264,9 @@ FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"],
 HOLD = set()                                      # 先别接的写在这儿（图的名字）：退回重画的时候用
 MOVE = {}                                         # 接的时候挪过位置的写在这儿：{图的名字: {"at": …, "fade_y": …}}。画的人改了位置就从这儿删掉（第三轮的四件都已经并进它的 json）
 FQ = SRC / "前景/样张"
-REDO, REDONE = SRC / "前景/重画", {"货堆", "篷布_动", "前景_一筐瓜", "前景_石榴", "前景_鱼干", "前景_旧鼓", "前景_花盆", "食槽", "地窖缸", "地窖缸_翻", "瓜藤", "瓜藤_翻", "竹匾_翻", "仙人掌", "撑脚", "瓦垛", "龙舌兰", "破盆"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
+REDO, REDONE = SRC / "前景/重画", {"货堆", "篷布_动", "前景_一筐瓜", "前景_石榴", "前景_鱼干", "前景_旧鼓", "前景_花盆", "食槽", "地窖缸", "地窖缸_翻", "瓜藤", "瓜藤_翻", "竹匾_翻", "仙人掌", "撑脚", "瓦垛", "龙舌兰", "破盆",
+    "倒罐", "封口缸", "染布_动", "根帘_动", "根帘_翻_动", "兽骨", "稻草人_动", "大风筝_动"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
+TALL = {k: v for k, v in read(REDO / "补头尾/补头尾.json")["件"].items() if k in ("木柱_动", "窑口", "石拱", "滑轮架_动", "大风筝_动", "粗根")}      # 补了头尾的：照它的左上角和大小，露出来的高矮还是 edges() 算
 gone = {o for v in FRONT.values() for o in v}
 off = lambda n: {"look": "old"} if n in gone else {}
 slope("最前", ["最前", 0], **off("坡/最前"))
@@ -310,7 +312,9 @@ for name in FRONT:
         if Path(q["pic"]).stem in HOLD: continue
         q = q | MOVE.get(Path(q["pic"]).stem, {})
         src = FQ / "件" / (q.get("strip") or q["pic"]).split("/")[-1]
+        if src.stem in TALL: q = q | {k: TALL[src.stem][k] for k in ("at", "size")}
         if src.stem in REDONE: src = REDO / src.name
+        elif src.stem in TALL: src = REDO / "补头尾" / src.name
         pic, _, size = put(src, "前/" + src.stem, False)
         im, (w, h) = Image.open(src).convert("RGBA"), q["size"]
         cells = q.get("cells", 1)

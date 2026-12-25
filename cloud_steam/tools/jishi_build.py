@@ -432,7 +432,7 @@ for reg in (J, Region("暗渠")):
 bx, by = J.rect["sand_ji_x2"][:2]
 for x, f, when in ((8960, 1, ["morning", "noon"]), (9060, -1, ["morning", "noon"]), (9120, -1, ["afternoon", "evening"])):      # 牛：早上晌午两头，下午起只剩舍不得卖的那头
     folk.append({"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": x - bx, "y": round(B(x - X0) + Y0 - by, 1), "facing": f, "act": "swish", "times": 2, "idle": 2, "when": when})
-folk.append({"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 9372 - bx, "y": round(B(2186) + Y0 - by, 1), "from": 9340 - bx, "to": 9440 - bx, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["morning", "evening"]})
+folk.append({"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 9372 - bx, "y": round(B(2172) + Y0 - by, 1), "from": 9340 - bx, "to": 9440 - bx, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["morning", "evening"]})
 # 晌午、下午鹅跑去菜摊边上（卖菜的被偷了冲它喊），它那块地方换一头牛。顶罐子的给罐子摊送罐子，走走停停归 scripts/pickings.gd 管
 folk.append({"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": 9386 - bx, "y": round(B(2186) + Y0 - by, 1), "facing": -1, "act": "swish", "times": 2, "idle": 3, "when": ["noon", "afternoon"]})
 folk.append({"area": "sand_ji_s4", "name": "没人要的鹅", "who": "sand_goose", "at": 62, "y": 589.0, "from": 40, "to": 84, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"]})
@@ -449,7 +449,11 @@ f = ROOT / "data/world.json"
 s = f.read_text(); i = s.index('"residents": [', s.index('"map": "res://data/maps/sand.json"')) + len('"residents": ['); j = i
 depth = 1
 while depth: depth += {"[": 1, "]": -1}.get(s[j], 0); j += 1
-rows = [q for q in json.loads("[" + s[i:j]) if not q["area"].startswith(("sand_ji_", "sand_qu_", "sand_ganji"))] + folk
+rows = json.loads("[" + s[i:j])
+# 淘叔、绳姨、糖嫂的站位在 world.json 里手改过（清掉大喝水的以后换样子、坐泥袋、给别人让位），重跑不冲掉：照 world.json 现在的来
+OWN = {"sand_dredger", "sand_roper", "sand_candy"} & {q.get("who") for q in rows}
+folk = [q for q in folk if q["who"] not in OWN] + [q for q in rows if q.get("who") in OWN]
+rows = [q for q in rows if q.get("who") not in OWN and not q["area"].startswith(("sand_ji_", "sand_qu_", "sand_ganji"))] + folk
 s = s[:i] + "\n" + ",\n".join("    " + json.dumps(q, ensure_ascii=False) for q in rows) + "\n   ]" + s[j:]
 json.loads(s); f.write_text(s)
 print(f"world.json：集市和暗渠一共 {len(folk)} 条居民（同一个人一天在几处就有几条）")

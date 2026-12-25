@@ -11,12 +11,14 @@ extends Node2D
 ## 每个人都是「现在第几秒」的函数：站着的一直站着，走动的在两处之间来回，到了站一会儿再回头。所以走远了不用记，回来接得上。
 ## 只画镜头里的那些，一人一张 Sprite2D，用完放回去接着用。新图自己已经压暗，不再往土色里混（混多少还是 air.gd 的 HAZE 管）。
 ## 三五个一堆，一堆里隔 46 以上，堆和堆中间空着，一个空档最多一个人来回走（KNOT）。
+## 一屏里没有两个长得一样的（_unlike）；守摊的一整天都是同一个。
 ## 随机数是自己算的（_die），tools/crowd_spots.py 照抄了一份给拼图用：这里的 reset、_now 改了，那边要跟着改。
 
 const WHO := 18                                   # sand_crowd_01 … 18
 const DING := 7                                   # sand_crowd_08 是顶姐，有名字的人，路人里不许再冒出一个
 const APART := 46.0                               # 站着的两个人最少隔多远：新图最宽的有 46
 const KNOT := [[], [1, 3, 48, 58, 320, 470], [3, 4, 47, 57, 230, 330], [4, 5, 46, 54, 108, 136], [5, 5, 46, 49, 92, 104]]       # 每一档：一堆几个（少、多），堆里隔多远（近、远），堆和堆隔多远（近、远）
+const SCREEN := Vector2(520, 330)                 # 两个人隔开这么远，就不会一起在镜头里
 const EDGE := 60.0
 const HAZE := "shader_type canvas_item;
 uniform float k = .0;
@@ -59,10 +61,13 @@ func reset() -> void:
 	for f in spec.flow: for q in f.get("clear", []): keep_off.append(Vector3((q[0] + q[1]) / 2.0, _y(f.line, (q[0] + q[1]) / 2.0), (q[1] - q[0]) / 2.0))
 	var mine := []                                  # 已经站了人的地方，[x, y]
 	var keepers: Array[Dictionary] = []
+	var all := []                                   # 全部守摊的，这会儿不在的也算：早上晚上才是同一个
 	for k in spec.keepers:
-		if not part in k.when: continue
 		var no := _num(k.shop)
-		keepers.append({"who": _pick(no), "x0": k.x, "x1": k.x, "line": [[k.x, k.y]], "facing": int(k.facing), "t0": float(no % 50), "halt": 0.3 + (no % 10) * 0.065, "act": "haggle", "home": k.get("house", "")})
+		var who := _unlike({"who": no, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]]}, all)
+		all.append({"who": who, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]]})
+		if not part in k.when: continue
+		keepers.append({"who": who, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]], "facing": int(k.facing), "t0": float(no % 50), "halt": 0.3 + (no % 10) * 0.065, "act": "haggle", "home": k.get("house", "")})
 		mine.append([float(k.x), float(k.y)])
 	for n in spec.flow.size():
 		var f: Dictionary = spec.flow[n]
@@ -75,7 +80,6 @@ func reset() -> void:
 		for i in 3: _die()
 		var k: Array = KNOT[level]
 		var x: float = f.a + _die() * minf(k[4] * .6, (f.b - f.a) * .4)
-		var last := -1
 		var owed := 0.0                              # 上一个空档没人走，这一堆的头一个往回走这么远
 		while x < f.b:
 			var many := int(k[0]) + int(_die() * (k[1] - k[0] + 1))
@@ -85,11 +89,9 @@ func reset() -> void:
 				while x < f.b and _taken(keep_off, mine, x, _y(f.line, x)): x += 4.0
 				if x >= f.b: break
 				var who := int(_die() * (WHO - 1))
-				if who == last: who = (who + 7) % (WHO - 1)
-				last = who
 				var y := _y(f.line, x)
 				var right := _die() < (.8 if f.way == "往右" else .75 if i * 2 < many else .25)       # 一堆人脸朝里，像在说话；排队的都朝前
-				knot.append({"id": f.id, "who": _pick(who), "x0": x, "x1": x, "line": f.line, "facing": 1 if right else -1, "t0": _die() * 60.0, "halt": 0.3 + _die() * 0.65, "act": "haggle" if _die() < .45 else "idle", "home": _home(x, y)})
+				knot.append({"id": f.id, "who": who, "x0": x, "x1": x, "line": f.line, "facing": 1 if right else -1, "t0": _die() * 60.0, "halt": 0.3 + _die() * 0.65, "act": "haggle" if _die() < .45 else "idle", "home": _home(x, y)})
 				mine.append([x, y])
 				x += k[2] + _die() * (k[3] - k[2])
 			if knot.is_empty(): break
@@ -102,7 +104,11 @@ func reset() -> void:
 				if to_right: _stroll(knot[-1], far, f, keep_off, mine)
 				else: owed = far
 			x = knot[-1].x0 + gap
-		if f.has("ahead") and f.b < float(f.ahead): people.append({"id": f.id, "who": _pick(_num(f.id)), "x0": float(f.ahead), "x1": float(f.ahead), "line": f.line, "facing": 1, "t0": 0.0, "halt": 0.3, "act": "haggle", "home": "", "ahead": true})
+		if f.has("ahead") and f.b < float(f.ahead): people.append({"id": f.id, "who": _num(f.id), "x0": float(f.ahead), "x1": float(f.ahead), "line": f.line, "facing": 1, "t0": 0.0, "halt": 0.3, "act": "haggle", "home": "", "ahead": true})
+	var done := keepers.duplicate()
+	for p in people:
+		p.who = _unlike(p, done)
+		done.append(p)
 	people.append_array(keepers)
 
 ## 这个人在 x0 和 x0 + far 之间来回走。那头站了人、出了这一段，就不走
@@ -114,6 +120,25 @@ func _stroll(p: Dictionary, far: float, f: Dictionary, keep_off: Array, mine: Ar
 
 func _taken(keep_off: Array, mine: Array, x: float, y: float) -> bool:
 	return keep_off.any(func(q): return absf(q.x - x) < q.z and absf(q.y - y) < 30.0) or mine.any(func(q): return absf(q[0] - x) < APART and absf(q[1] - y) < 30.0)
+
+## 他长什么样：先要抽中的那种，done 里有一样的、又会一起进镜头，就换一种。17 种都占了，挑离得最远的
+func _unlike(p: Dictionary, done: Array) -> int:
+	var best := 0
+	var most := -1.0
+	for i in WHO - 1:
+		var who := _pick(int(p.who) % (WHO - 1) + i * 7)
+		var far := 9.0
+		for q in done: if q.who == who: far = minf(far, _apart(p, q))
+		if far > most:
+			most = far
+			best = who
+		if far >= 1.0: break
+	return best
+
+## 两个人最近的时候隔几个屏，1 以上就不会同时看见
+func _apart(p: Dictionary, q: Dictionary) -> float:
+	var dx := maxf(minf(p.x0, p.x1) - maxf(q.x0, q.x1), minf(q.x0, q.x1) - maxf(p.x0, p.x1))
+	return maxf(dx / SCREEN.x, absf(_y(p.line, p.x0) - _y(q.line, q.x0)) / SCREEN.y)
 
 func _pick(n: int) -> int:
 	n %= WHO - 1

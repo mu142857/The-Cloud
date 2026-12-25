@@ -5,10 +5,11 @@ import sys,json,math; from pathlib import Path
 import numpy as np; from PIL import Image,ImageFilter
 R=Path(__file__).resolve().parents[4]; G=R/'cloud_steam'; O=R/'云/art/sand_town/街影'
 时段={'noon':dict(压=2.1,斜=1.3,半=38.,浓=1.),'evening':dict(压=1.35,斜=1.6,半=44.,浓=.92)}
+毯子=[(x-738,w) for x,w in ((8338,15),(9560,12),(10566,16),(11172,13))]                       # 桥石.py 的 毯处，它的坐标比镇上多 738
 X1,X2=5240,10840                                                     # 集市从哪到哪（镇坐标）
 def 开(x,y,段):
     """town_map 当模块用：一次一个镜头、一个时段"""
-    for k in ('town_map','fresh','crowd_spots','swing'): sys.modules.pop(k,None)
+    for k in ('town_map','fresh','crowd_spots','swing','hang_rest','hang_sim','hang_town'): sys.modules.pop(k,None)
     sys.argv=['town_map.py','屏',str(x),str(y),'--newlook','--时段',段]; p=str(G/'tools')
     if p not in sys.path: sys.path.insert(0,p)
     import town_map as T; return T
@@ -54,19 +55,22 @@ def 走线(T,楼梯=False):
     return L
 def 地面(T,底):
     """能铺影子的地方：从脚底往下，一直到压着的那道暗缝。返回 每列的脚 (层, x)、平地遮罩、离脚几行"""
-    a=np.array(底); H,W=a.shape[:2]; 亮=a[...,:3].mean(-1); 毯=(a[...,1].astype(int)>a[...,0].astype(int)*.90)&(亮<150); 平=np.zeros((H,W),bool); 深=np.zeros((H,W),np.float32); 脚=np.full((H,W),-1,np.int32)
+    a=np.array(底); H,W=a.shape[:2]; 亮=a[...,:3].mean(-1); 平=np.zeros((H,W),bool); 深=np.zeros((H,W),np.float32); 脚=np.full((H,W),-1,np.int32); 厚=np.zeros((H,W),np.int32); 毯列=[]
     for 名,P in 走线(T):
         if '楼' in 名: continue                                            # 二楼屋里
         xs=np.arange(math.ceil(P[0][0]),math.floor(P[-1][0])+1); ys=np.interp(xs,*zip(*P)).round().astype(int); u,v=xs-T.X0,ys-T.Y0; D=np.zeros(len(xs),int)
         for i,(x,y) in enumerate(zip(u,v)):
             c=亮[y+1:y+48,x]; q=np.flatnonzero(c[5:]<52); D[i]=5+q[0] if len(q) else 14
+        if P[0][1]<430: D=np.minimum(D,16)                                  # 街沿：搭着毯子的地方没有那道暗缝，封个顶
         k=15; D=np.array([int(np.median(D[max(i-k,0):i+k+1])) for i in range(len(D))])
-        for x,y,d in zip(u,v,D):
+        绿=np.array([P[0][1]<430 and any(abs(x+T.X0-q)<=w+1 for q,w in 毯子) for x in u])      # 搭在街沿上的旧毯子：自己盖着石头，整列让开
+        for x,y,d,g in zip(u,v,D,绿):
+            if g: 毯列.append(x); continue
             for j in range(0,d+1):
                 yy=y+j
-                if 亮[yy,x]<50 and j>1 or 毯[yy,x]: continue
-                平[yy,x]=True; 深[yy,x]=j; 脚[yy,x]=y
-    return a,平,深,脚
+                if 亮[yy,x]<50 and j>1: continue
+                平[yy,x]=True; 深[yy,x]=j; 脚[yy,x]=y; 厚[yy,x]=d
+    return a,平,深,(脚,厚)
 def 日x(cam):
     """画着的太阳在屏幕上哪一列（sky.gd 的 sun）"""
     b=json.loads((G/'data/sky.json').read_text()); s=next((q for q in b['走法']['地上']['段'] if cam<q['到']),b['走法']['地上']['段'][-1]); return s['日'][0]-round((cam-s['起'])*b['图']['天']['速'][0])
@@ -75,9 +79,9 @@ def 噪(X,Y,gx,gy,sd):
     return (f(i,j)*(1-a)+f(i+1,j)*a)*(1-b)+(f(i,j+1)*(1-a)+f(i+1,j+1)*a)*b-.5
 def 斜(x,段):
     q=时段[段]; rel=240-np.array([日x(v-240) for v in np.atleast_1d(x)],float); return q['斜']*rel/(np.abs(rel)+q['半'])
-def 死影(T,a,平,深,脚,件,段):
+def 死影(T,a,平,深,脚厚,件,段):
     """返回每个像素暗几档：0 / 1（房子、棚底下）/ 2（柱子、货、摊腿）"""
-    H,W=平.shape; q=时段[段]; 实=块里的(T,(H,W)); 顶=np.zeros((H,W),bool)
+    脚,厚=脚厚; H,W=平.shape; q=时段[段]; 实=块里的(T,(H,W)); 顶=np.zeros((H,W),bool)
     for 类,t,x,y in 件:
         m=np.array(t)[...,3]>127; h,w=m.shape; y0,x0=max(y,0),max(x,0); y1,x1=min(y+h,H),min(x+w,W)
         if y1<=y0 or x1<=x0: continue
@@ -88,28 +92,31 @@ def 死影(T,a,平,深,脚,件,段):
     v=np.zeros(len(xs))
     for i in (-1,0,1):
         for j in (-1,0,1): v+=取(实,从+i*(1+.06*e),f-3-e*q['压']+j*1.5)
-    薄=深列=np.zeros(W,int); np.maximum.at(深列,xs,e.astype(int)); 薄=深列[xs]<20                       # 街面只有十来格高：货堆只在脚边压一道，柱子才拖到底
-    窄=~(取(实,从-6,f-3-e*q['压'])&取(实,从+6,f-3-e*q['压'])); 硬=(v/9+晃*(.18+.012*e)>.45)&(~薄|窄|(e<4.2+3*晃))
+    薄=厚[ys,xs]<20                       # 街面只有十来格高：货堆只在脚边压一道，柱子才拖到底
+    窄=~(取(实,从-6,f-3-e*q['压'])|取(实,从+6,f-3-e*q['压'])); 硬=(v/9+晃*(.18+.012*e)>.45)&(~薄|窄|(e<2.4+3*晃))
     罩=np.zeros(len(xs))
     for h in range(26,112,3): 罩=np.maximum(罩,取(实,从,f-h)&取(实,从-9,f-h)&取(实,从+9,f-h))          # 头顶上横着一片的才算棚
     墙=取(顶,从,f-14)|取(顶,从,f-30)
     边=np.zeros(len(xs))                                                # 离棚子边多远：越靠边越碎，漏进来一块块太阳
     for g in (6,14,24):
         边+=np.any([取(实,从-g,f-h)&取(实,从+g,f-h) for h in range(26,112,6)],0)|(取(顶,从-g,f-22)&取(顶,从+g,f-22))
-    破=噪(wx-e*1.2,e*1.,19.,5.,77)+.7*噪(wx-e*1.2,e*1.,7.,2.6,78); 软=((罩>0)|墙)&(破>np.choose(边.astype(int),(.12,-.16,-.42,-.70))+np.where(薄,.17,0))
+    破=噪(wx-e*1.2,e*1.,19.,5.,77)+.7*噪(wx-e*1.2,e*1.,7.,2.6,78); 软=((罩>0)|墙)&(破>np.choose(边.astype(int),(.12,-.16,-.42,-.70))+np.where(薄,.26,0))
     S=np.zeros((H,W),np.uint8); S[ys,xs]=np.where(硬,2,np.where(软,1,0)); return S
+def 填满(S,平):
+    """人影到哪儿停：有影子的地方连同漏在里头的小块太阳。小洞里不落人影，不然像一滴一滴的"""
+    m=np.pad(S>0,9); f=lambda q,n,o: np.array(Image.fromarray(q).filter(o(n))); m=f(f(m,17,ImageFilter.MaxFilter),17,ImageFilter.MinFilter)[9:-9,9:-9]; return m&平
 def 收碎(S,平):
     """一两个像素的碎点、碎洞收掉"""
     for _ in range(2):
         n=sum((np.roll(S,d,ax)==S).astype(int) for d,ax in ((1,0),(-1,0),(1,1),(-1,1))); 邻=np.maximum(np.roll(S,1,1),np.roll(S,-1,1)); 低=np.minimum(np.roll(S,1,1),np.roll(S,-1,1)); S=np.where((n<=1)&平,np.where(S>0,低,邻),S).astype(np.uint8)
     return S*平
 档=((118.,.36),(86.,.30))
-坡=np.array([(30,34,14,13),(52,74,34,24),(76,112,56,38),(98,140,78,52),(122,170,102,68),(150,198,132,90)],float)      # 影子里的石头和土：深褐到赭红，不发灰不发青
+坡=np.array([(30,38,18,16),(52,72,38,28),(76,102,62,45),(98,128,84,60),(122,156,110,80),(150,188,142,104)],float)      # 影子里的石头和土：深褐到暖褐，不发灰不发青，也不锈
 def 压(a,S,深):
     """暗一档、两档：亮的往下收到那一档，本来就暗的几乎不动，所以叠几层都不会更黑。颜色往暖里收。街沿最上头那一线朝天，留得亮一点"""
     o=a.astype(float).copy(); L=np.maximum(o[...,:3].mean(-1),1); 沿=26*(深<2)
     for n,(T_,k) in enumerate(档,1):
-        z=S==n; t=T_+沿; l=np.where(L>t,t+(L-t)*k,L*.97)[z]; 暖=np.stack([np.interp(l,坡[:,0],坡[:,i]) for i in (1,2,3)],-1); 原=o[z,:3]*(l/L[z])[:,None]; o[z,:3]=原*.35+暖*.65
+        z=S==n; t=T_+沿; l=np.where(L>t,t+(L-t)*k,L*.97)[z]; 暖=np.stack([np.interp(l,坡[:,0],坡[:,i]) for i in (1,2,3)],-1); 原=o[z,:3]*(l/L[z])[:,None]; o[z,:3]=原*.3+暖*.7
     o[S==0]=0; return np.clip(np.round(o),0,255).astype(np.uint8)                         # 只留有影子的地方，不透明；傍晚的颜色由游戏去染
 细=np.array((0x8a,0x34,0x18),float); 墨=np.array((0x29,0x0c,0x13),float)
 def 人影(im,T,cam,平,S,人,段,浓):
@@ -126,7 +133,7 @@ def 人影(im,T,cam,平,S,人,段,浓):
             for j in range(-2,3):
                 u=np.floor(ox+.5+i*(1+1.3*cl)).astype(int); w=np.floor(oy+.5+j*(1+1.3*cl)).astype(int); z=(u>=0)&(u<cw)&(w>=0)&(w<ch); v+=np.where(z,m[np.clip(w,0,ch-1),np.clip(u,0,cw-1)],0)
         f=np.clip(E*q['压']/(cwf-3),0,1); n=噪(XX+T.X0,E*1.,13.,3.4,9)*(.22+f*.30); g=np.clip((v/25-.10*np.exp(-E/1.2)-.42+n)/(.10+f*.45)+.5,0,1)*(1-.62*np.clip((f-.25)/.75,0,1)); Yp=py+E+1; ok=(Yp>=0)&(Yp<H); A[Yp[ok],XX[ok]]=np.maximum(A[Yp[ok],XX[ok]],g[ok])
-    A*=平*(S==0)*q['浓']*浓; A=np.floor(A*6+.5)/6; o=im.astype(float); c=细+(墨-细)*(A*A)[...,None]; k=np.where(A>0,A,1)**.7*.88*(A>0); o[...,:3]=o[...,:3]*(1-k[...,None])+c*k[...,None]; return np.clip(np.round(o),0,255).astype(np.uint8)
+    A*=平*~填满(S,平)*q['浓']*浓; A=np.floor(A*6+.5)/6; o=im.astype(float); c=细+(墨-细)*(A*A)[...,None]; k=np.where(A>0,A,1)**.7*.88*(A>0); o[...,:3]=o[...,:3]*(1-k[...,None])+c*k[...,None]; return np.clip(np.round(o),0,255).astype(np.uint8)
 def 算(cam,段):
     """→ (白天颜色的影子图, S, 平, 深, 人)。地面一律取白天的，东西取那个时段的"""
     T=开(*cam,'noon'); 底,件,人,_=录(T); a,平,深,脚=地面(T,底)

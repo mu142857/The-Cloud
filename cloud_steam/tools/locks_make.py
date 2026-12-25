@@ -399,6 +399,7 @@ def goods_stairs():
         first = [q for x, q in dirt if x > on(tail + 8, 0)[0]] + [q for s, q in stuck if s > tail + 12]
         wood = [clamp] if t < .2 else [ink.set(z, ink.piece("卡", lambda: J.木杆(6, 6, 13, v=3.2), 43 + 900 * (t - .2), step=20), on(-25, 0)[0] - 130 * (t - .2), on(-25, 0)[1] - 70 * (t - .2) + 420 * (t - .2) ** 2)] if t < .75 else []
         it = base + ([shade] if tail > 20 else []) + first + wood + slide[:] + slide_b + ([straw] if t < .2 else []) + smoke.at(t) + bits.at(t)
+        land.sort(key=lambda q: [heap[i][1] for i in home].index(q[1]) if q[1] in [h[1] for h in heap.values()] else 9)      # 落定的几垛谁压着谁，和最后一张一样
         it += [*land, *on_top, *ends] + floor.at(t) + [wedge(t)]
         go.append(r.frame(it)); t += DT
         if len([1 for u in S.values() if u["on"] == 2]) == 7 and t > last + 1.5 and not floor.at(t) and not smoke.at(t) and wedge(t) == wedge(t + DT) == wedge(t + 4 * DT): break
@@ -420,7 +421,8 @@ def rope_ladder():
     shut = [r.frame([back, ropes[rnd(3.6 + 2.6 * math.sin(math.tau * k / 78))], pack]) for k in range(78)]
     bits, smoke = Bits(r, "main", WOOD, 2), Smoke(ink, z)
     no = []; bits.drop(.05, X, KNOT + 30, 6, 400, 9)
-    for k in span(1.2): t = k * DT; a = math.exp(-2.4 * t) * math.sin(math.tau * 1.5 * t); no.append(r.frame([back, ropes[rnd(3.6 + 10 * a)], (*pack[:2], pack[2] + rnd(1.4 * a), pack[3] + (1 if t < .1 else 0))] + bits.at(t)))
+    swing_ = lambda t: math.exp(-2.4 * t) * math.sin(math.tau * 1.5 * t) if t > 0 else 0.0
+    for k in span(2.2): t = k * DT; a = swing_(t); no.append(r.frame([back, ropes[rnd(3.6 + 10 * swing_(t - .2))], (*pack[:2], pack[2] + rnd(1.4 * a), pack[3] + (1 if t < .1 else 0))] + bits.at(t)))
     bits.q.clear()
     cords = [ink.at(z, lambda p, q=q, v=v: p.线(q, "绳", v, 2)) for q, v in (([(X + 12, 186), (X + 16, 206), (X + 11, 222), (X + 19, 236), (X + 15, 247)], 5), ([(X + 12, 186), (X + 14, 204), (X + 12, 214)], 4.6), ([(X + 12, 186), (X + 13, 204), (X + 13.5, 216)], 4.6), ([(X + 12, 186), (X + 13, 199), (X + 12.5, 207), (X + 16, 212), (X + 13.5, 218), (X + 16, 223)], lambda i: 4.8 if (i // 7) % 3 else 3.9))]
     def coil(p):
@@ -429,7 +431,7 @@ def rope_ladder():
     coil = ink.at(z, coil)
     def rungs(front, sway, dy=lambda i: 0.0): return [(z, c, x + sway(q), y + dy(i)) for i, (c, x, y, q) in enumerate(slices) if q < front - 1.5]
     go, t, front, v, hit = [], 0.0, KNOT, 0.0, None
-    for k in span(.3):                                    # 扣一松：勒着的绳弹开，捆子鼓起来、往下一坠
+    for k in span(.3):                                    # 粗绳头总比捆子慢半拍。扣一松：勒着的绳弹开，捆子鼓起来、往下一坠
         a = k * DT / .3; turn_ = 2.5 - 9.5 * ease(a); q = pack if k < 2 else ink.at(z, lambda p: L.捆(p, X + a, KNOT, 7, turn_, False, 1.2 * a))
         go.append([back, ink.at(z, lambda p: L.垂绳(p, X + 3 + a, KNOT + 22 + 8 * a, 481 + 8 * a, 2.4 - 5.4 * a)), q] + ([cords[0]] if k >= 2 else [])); t += DT
     while hit is None:
@@ -438,7 +440,7 @@ def rope_ladder():
         if low >= FOOT - 2: hit = t; r.cue.append([len(go), "wood_knock"]); [smoke.puff(t + d, x_, FOOT + 1, s, 24) for d, x_, s in ((0, X - 12, 3), (.03, X + 14, 5), (.1, X, 8))]; bits.drop(t, X, FOOT - 22, 9, FOOT, 12)
         else:
             it = rungs(front, wob)
-            if low < FOOT - 30: it.append(ink.at(z, lambda p: L.垂绳(p, x + 2, low - 2, min(low + 225, FOOT - 5), 4.0 * math.sin(t * 9))))
+            if low < FOOT - 30: it.append(ink.at(z, lambda p: L.垂绳(p, x + 2, low - 2, min(low + 225, FOOT - 5), 4.0 * math.sin((t - .16) * 9))))
             go.append(it + [ink.at(z, lambda p: L.捆(p, rnd(x), rnd(front), n_, deg, False, .6)), cords[0 if f < .15 else 1]])
     while t - hit < 2.3:                                  # 绷直了弹两下，左右晃着停下来
         a = t - hit; t += DT; b = abs(math.sin(math.tau * 1.9 * a)) * 6.0 * math.exp(-4.2 * a); s = 5.0 * math.exp(-1.7 * a)
@@ -507,7 +509,7 @@ def old_tunnel():
     r.aside("drip", "top", near=[[b[1:] for tt in (k * DT, k * DT + 2.2) for b in bits.at(tt)] for k in span(2.2)]); bits.q.clear()
     # 另外两根
     START = .5
-    for name, i, stand, flow in (("log_b", 0, (3331, 631.5, 33), [(.5, 3332, 631.5, 37), (.92, 3334, 624, 55), (1.5, 3366, 632, 38), (2.15, 3398, 718, -40), (2.6, 3428, 741, -72)]), ("log_c", 2, (3353, 633, 50), [(.5, 3354, 633, 52), (.92, 3356, 628, 72), (1.5, 3398, 690, -50), (2.0, 3452, 740, -80), (2.3, 3459, 742, -84)])):
+    for name, i, stand, flow in (("log_b", 0, (3331, 631.5, 33), [(.5, 3332, 631.5, 37), (.92, 3334, 624, 55), (1.5, 3366, 632, 38), (2.15, 3398, 718, -40), (2.6, 3428, 741, -72)]), ("log_c", 2, (3353, 633, 50), [(.5, 3354, 633, 52), (.92, 3356, 628, 72), (1.5, 3396, 706, -50), (1.62, 3414, 738, -64), (2.0, 3450, 741, -80), (2.3, 3459, 742, -84)])):
         l, w, sd, head, foot = G.木[i]; log = lambda x, y, d: ink.set("top", ink.piece(("木", i), lambda: G.木杆(l, w, sd, head, foot, 3.2), d, step=4), x, y)[1:]
         def drop(t):                                      # 不吃劲的：往外一拽，头顺着墙溜下来，平躺在地上，颠一下
             f = min(t / .42, 1); x, y, d = stand; a = d + (90 - d) * f * f; hop = 3 * abs(math.sin((t - .42) * 16)) * math.exp(-9 * (t - .42)) if t > .42 else 0; return log(x + 5 * ease(f), y + (628.5 - y) * f - hop, a)
@@ -516,7 +518,7 @@ def old_tunnel():
     # 抽掉吃着土的那根
     for k in range(6): bits.drop(.12 + k * .11, rng.uniform(3284, 3304), rng.uniform(590, 612), 5 + k, 629, 5, 14)
     for k in range(9): bits.drop(.95 + k * .11, 3330 + k * 13, 612 + max(k - 3, 0) * 16, 5, 640 + max(k - 2, 0) * 17, 8, 60)
-    for q in ((.3, 3294, 629, 4, 18), (.8, 3352, 631, 7, 30), (.95, 3374, 662, 9, 20), (1.3, 3340, 628, 6, 30), (1.4, 3412, 735, 5, 34), (1.5, 3438, 741, 8, 20), (2.0, 3440, 740, 5, 40), (2.05, 3372, 668, 6, 34), (2.15, 3476, 743, 9, 26)): smoke.puff(*q[:5], slow=.16)
+    for q in ((.3, 3294, 629, 4, 18), (.8, 3352, 631, 7, 30), (.95, 3374, 662, 9, 20), (1.3, 3340, 628, 6, 30), (1.4, 3412, 735, 5, 34), (1.5, 3438, 741, 8, 20), (2.0, 3440, 740, 5, 40), (2.05, 3364, 660, 6, 26), (2.15, 3476, 743, 9, 26)): smoke.puff(*q[:5], slow=.16)
     go, t, seen = [], 0.0, None
     for k in span(3.5):
         t = k * DT
