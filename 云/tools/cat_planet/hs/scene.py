@@ -566,11 +566,11 @@ def run():
     chair_and_guard(chairL, guardL, CX)
     # 值班的：定稿的高个驼背（guard.py），坐着睡着了，朝左对着小窝
     import guard
-    gim, garm, GP = guard.figure()
+    gim, garm, GP, gnose = guard.figure()
     gx0, gy0 = CX + 4 - GP(0, 0)[0], FLOOR - 1 - GP(0, 0)[1]
     S = lambda x, y: (gx0 + GP(x, y)[0], gy0 + GP(x, y)[1])          # 骨架里的 (x, y上) → 画面
     # 垂在扶手外面的那只手捏着一只倒过来的大号奶瓶：先画瓶子，手盖在上面
-    bx, byy = S(41, 22)
+    bx, byy = S(51, 26)
     bx -= 4
     G_ = ramp((.62, .03, 220), (.74, .03, 215), (.86, .025, 210), (.94, .015, 205))
     guardL.put(rect(bx, byy, bx + 7, byy + 12), G_, 2.6 - (XC - bx) / 8 * 2.0)
@@ -586,13 +586,40 @@ def run():
     # 肚子上趴着一个宝宝（最黏人的那个，放不下来）：先贴宝宝，再把搂着它的那条胳膊盖回去
     spr, b = baby_head(7)
     wr = hue_ramp(b['wrap'], .06, .50, .90)
-    ux, uy = S(-7, 57)
+    ux, uy = S(-7, 59)
     bund = blob([(ux - 11, uy + 6), (ux - 7, uy - 2), (ux + 7, uy - 2), (ux + 11, uy + 6), (ux + 9, uy + 17), (ux - 9, uy + 17)])
     bump(guardL, bund, wr, 2.6, 1.4, 2.4)
     guardL.put(curve([(ux - 8, uy + 8), (ux, uy + 5), (ux + 9, uy + 9)], 1) & bund, wr, 1)
     guardL.paste(spr, ux - 11, uy - 19)
     armspr = gim.copy(); armspr[~garm] = 0
     guardL.paste(armspr, gx0, gy0)
+    # 胳膊和宝宝之间压一道暗边，分清谁在前
+    am = np.zeros((H, W), bool); am[gy0:gy0 + garm.shape[0], gx0:gx0 + garm.shape[1]] = garm
+    guardL.shade(grow(am, 1) & ~am & grow(bund | rect(ux - 11, uy - 19, ux + 10, uy), 0) & (YC < uy + 4), .62)
+    # 搂着宝宝的那只手：从小臂头上伸出来，扣在襁褓上（颜色取她胳膊上的毛色）
+    ac = gim[garm][:, :3].astype(int); br = ac.sum(1)
+    c_hi, c_mid, c_lo = (tuple(int(v) for v in np.median(ac[(br >= np.percentile(br, lo)) & (br <= np.percentile(br, hi))], 0))
+                         for lo, hi in ((85, 100), (40, 70), (0, 15)))
+    hx_, hy_ = S(-1, 49)
+    palm = ell(hx_ - 6, hy_ - 5, hx_ + 4, hy_ + 4)
+    guardL.flat(palm, c_mid)
+    guardL.flat(palm & (YC < hy_ - 2), c_hi)
+    for k in range(4):                                             # 四根指头，朝下扣着
+        fx = hx_ - 6 + k * 3
+        guardL.flat(rect(fx, hy_ + 2, fx + 1, hy_ + 7 - (k in (0, 3))), c_mid)
+        guardL.flat(rect(fx, hy_ + 2, fx, hy_ + 3), c_hi)
+        guardL.flat(rect(fx + 2, hy_ + 3, fx + 2, hy_ + 6), c_lo)
+        guardL.flat(rect(fx, hy_ + 8 - (k in (0, 3)), fx + 1, hy_ + 8 - (k in (0, 3))), c_lo)
+    # 鼻涕泡和两个小 z：一眼看出是睡死了
+    nxs, nys = gx0 + gnose[0] - 5, gy0 + gnose[1] + 1
+    bub = ring(nxs, nys, 2.2, 3.6)
+    guardL.flat(disc(nxs, nys, 3.6), (150, 176, 190)); guardL.flat(bub, (206, 232, 236))
+    guardL.flat(rect(nxs - 2, nys - 2, nxs - 1, nys - 2), (250, 255, 255))
+    for (zx, zy, n) in [(nxs - 14, nys - 22, 3), (nxs - 22, nys - 33, 5)]:
+        zm = rect(zx, zy, zx + n, zy) | rect(zx, zy + n, zx + n, zy + n)
+        for k in range(n + 1):
+            zm |= rect(zx + n - k, zy + k, zx + n - k, zy + k)
+        guardL.flat(zm, (214, 204, 226)); EMIT[zm] = True
 
     # 小茶几和台灯：整间屋唯一一盏像样的灯，灯罩是两只猫耳朵
     tx = 592

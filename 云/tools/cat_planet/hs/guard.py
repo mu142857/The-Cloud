@@ -10,41 +10,82 @@ import giantess as G
 
 SIT = dict(G.B_)
 SIT.update(
-    # 坐着：胯落在椅面上，大腿朝前平伸，小腿垂到地
-    hip=(-10, 35), kn=(8, 33), an=(9, 7), far_hip=(9, 35), far_kn=(25, 33), far_an=(26, 7),
+    # 坐着：胯落在椅面上，大腿朝前伸出去，膝盖弯下来，小腿垂到地
+    hip=(-10, 35), kn=(15, 35), an=(16, 7), far_hip=(9, 35), far_kn=(32, 35), far_an=(33, 7),
     pelvis=(0, 37, 17, 11), belly=(1, 51, 18, 15), chest=(3, 70, 23, 16),
     neck=(8, 84, 10),
-    # 近的那条胳膊弯过来搂着肚子上的宝宝；远的那条搭在扶手外面垂下去
-    sh=(-22, 76), el=(-28, 53), wr=(-5, 53),
-    far_sh=(28, 74), far_el=(38, 54), far_wr=(41, 32),
-    # 头往前耷拉：打瞌睡
-    head=(15, 92, 13, 12),
-    apron=dict(n=6, top=(-12, 15), bot=(-8, 34), waist=49, hem=17),
+    # 近的那条胳膊弯过来搂着怀里的宝宝；远的那条搭在扶手外面垂下去
+    sh=(-22, 76), el=(-28, 51), wr=(-6, 51),
+    far_sh=(28, 74), far_el=(42, 55), far_wr=(51, 36),
+    head=(14, 93, 13, 12),
+    # 围裙从腰上搭到膝盖前面
+    apron=dict(n=6, top=(-12, 15), bot=(-4, 44), waist=49, hem=25),
     tail=dict(pts=((-6, 37), (-24, 36), (-36, 26), (-40, 12), (-45, 5), (-53, 4), (-58, 8)), r=(4.2, 2.4), sway=0),
 )
-SIT['face'] = dict(G.B_['face'], whisker=(7, 4))
+SIT['face'] = dict(G.B_['face'], mouth='w', tusk=0, tongue=False, whisker=(0, 0))
+TILT = 17            # 头往后歪多少度
 
 
 def figure():
-    """返回 (rgba 朝左, 近胳膊的掩码 朝左, 换算函数 P(x, y上) → 小图里的 (列, 行))。"""
+    """返回 (rgba 朝左, 近胳膊的掩码 朝左, 换算函数 P(x, y上) → 小图里的 (列, 行), 鼻子在小图里的位置)。"""
+    import math
     B = SIT
-    f = G.variant_b(B)
+    keep = G.scouter
+    G.scouter = lambda *a, **k: None                       # 睡觉不戴目镜，两只眼都看得见是闭着的
+    try:
+        f = G.variant_b(B)
+    finally:
+        G.scouter = keep
     cx, hx, hy = B['cx'], B['head'][0], B['head'][1]
     e = B['eyes']
     for ex in e[:2]:                                       # 合上眼：眼白盖掉，留一道往下弯的线
         x, y = int(round(cx + hx + ex)), int(round(G.FLOOR - hy - e[2])) + 2
-        f.px([(x + a, y + b) for a in range(3) for b in range(2)], 'fur', 3)
+        f.px([(x + a, y + b) for a in range(-1, 4) for b in range(-1, 3)], 'fur', 3)
         f.px([(x - 1, y), (x, y + 1), (x + 1, y + 1), (x + 2, y + 1), (x + 3, y)], 'ink', 0)
+    mz = B['muzzle']
+    nx, ny = int(round(cx + hx + mz[0])), int(round(G.FLOOR - hy - (mz[1] + mz[3] - 2.4)))
+    my = ny + 4
+    # 嘴张着打呼：一个黑洞，两颗小尖牙，舌头
+    f.px([(nx + a, my + b) for a in range(-3, 4) for b in range(-1, 5)], 'pale', 3)
+    f.px([(nx + a, my + b) for a in range(-2, 3) for b in range(0, 5) if not (abs(a) == 2 and b in (0, 4))], 'ink', 0)
+    f.px([(nx - 1, my + 3), (nx, my + 3), (nx + 1, my + 3), (nx, my + 4)], 'pink', 1)
+    f.px([(nx - 1, my), (nx + 1, my)], 'bone', 2)
+    # 围裙口袋里的小零碎是按站姿的位置点的，坐下以后有几格落在胯上，抹掉
+    box = (f.X > cx - 22) & (f.X < cx - 3) & (f.Y > G.FLOOR - 45) & (f.Y < G.FLOOR - 27)
+    odd = box & ~np.isin(f.mat, [-1, f.R('fur'), f.R('dark'), f.R('cloth'), f.R('cloth2')])
+    f.mat[odd] = f.R('fur'); f.lv[odd] = 2
+    pit = (np.abs(f.X - (cx - 13)) <= 3) & (np.abs(f.Y - (G.FLOOR - 34)) <= 3) & (f.mat >= 0)      # 尾巴根和胯之间打光打出来的一个黑坑
+    f.mat[pit] = f.R('fur'); f.lv[pit] = 3
     arm = f.mask('arm', 'forearm', 'hand', 'hand_f', 'hand_th')
-    im = np.array(f.rgba())[:, ::-1].copy()
-    W = im.shape[1]
+    hm = f.mask('head', 'cheek', 'jaw', 'muzzle', 'brow', 'ear', 'ear2')
+    im = np.array(f.rgba())
+    hm &= im[..., 3] > 0
+    # 把头整个往后歪：绕着脖子根转
+    px_, py_ = cx + B['neck'][0], G.FLOOR - B['neck'][1] - 2
+    a = math.radians(-TILT)
+    H, W = im.shape[:2]
+    yy, xx = np.mgrid[0:H, 0:W]
+    dx, dy = xx - px_, yy - py_
+    u = np.rint(px_ + dx * math.cos(a) + dy * math.sin(a)).astype(int)
+    v = np.rint(py_ - dx * math.sin(a) + dy * math.cos(a)).astype(int)
+    ok = (u >= 0) & (u < W) & (v >= 0) & (v < H)
+    src = np.zeros((H, W), bool); src[ok] = hm[v[ok], u[ok]]
+    out = im.copy()
+    hole = hm & ~src
+    out[hole] = 0
+    dark = np.array(f.ramps[f.R('fur')][1])
+    fill = hole & (yy > G.FLOOR - B['neck'][1] - 9)        # 头原来压着脖子的地方：补上下巴底下的暗毛
+    out[fill, :3] = dark; out[fill, 3] = 255
+    out[src] = im[v[src], u[src]]
+    nose = (px_ + (nx - px_) * math.cos(-a) + (ny - py_) * math.sin(-a), py_ - (nx - px_) * math.sin(-a) + (ny - py_) * math.cos(-a))
+    out = out[:, ::-1].copy()
     P = lambda x, y: (W - 1 - int(round(cx + x)), int(round(G.FLOOR - y)))
-    return im, arm[:, ::-1].copy(), P
+    return out, arm[:, ::-1].copy(), P, (W - 1 - int(round(nose[0])), int(round(nose[1])))
 
 
 if __name__ == '__main__':
     from PIL import Image
-    im, arm, P = figure()
+    im, arm, P, nose = figure()
     bg = np.zeros_like(im); bg[:] = (120, 110, 130, 255)
     a = im[..., 3:4] / 255.
     out = (bg[..., :3] * (1 - a) + im[..., :3] * a).astype(np.uint8)
