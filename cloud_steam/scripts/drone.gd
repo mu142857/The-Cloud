@@ -29,6 +29,7 @@ const WING := [[-1, 0, 0, 0, -1], [0, 0, 0, 0, 0], [1, 0, 0, 0, 1], [0, 0, 0, 0,
 const HOOK := 50.0                             # 钩子放到最长，钩尖在灯口下几像素
 const NECK := 38.0                             # 她的后领比脚高几像素（look_hero.gd 的 nape()）
 const INK := Color(0.106, 0.043, 0.035)       # 换地方的时候画面往这个色里暗：和钻洞的 mouth.gdshader 一个深暖褐
+const PEEP := 2.0                              # 她躲进门，灯在门口停几秒
 const AWAY_SEC := 1.1                          # 钩着她横着飞几秒
 enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT }
 
@@ -113,6 +114,9 @@ var _claw: Node2D                              # 最底下 8 行在她前面，�
 var _rider := Vector2.INF                      # 她骑着粮袋的时候，上一帧在哪
 var _rode := 9.0                               # 停住几秒了
 var _hum: AudioStreamPlayer
+var _in := false                               # 她在屋里
+var _peep := -1.0                              # 她刚躲进门：灯停在门口往里张望了几秒，-1 = 没在张望
+var _porch := 0.0                              # 哪扇门，世界 x
 var led: Node = null                           # tether.gd：BAIT 的时候整个听它的；平时它只借机身去钩一下牛
 var tug := Vector2.ZERO                        # 机身另外偏多少，灯照的地方不跟着动
 
@@ -258,12 +262,64 @@ func _dwell(dt: float) -> float:
 	var g: Array = spec["盯"]["停灯"]
 	var her: Vector2 = main.player.feet() - home
 	var on: bool = state == FLY and main.player.look.disguised() and _level() > 0.5 and not _covered(her)
-	var want: float = lerpf(float(g[0]), 1.0, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else 1.0
+	var want: float = 0.0 if _peep >= 0.0 and _at_porch() else lerpf(float(g[0]), 1.0, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else 1.0
 	_pace = lerpf(_pace, want, minf(dt * 12.0, 1.0))
 	return _pace
 
+## 她在灯跟前躲进了门：灯到门口停两秒，瞳仁左右扫一遍，没看见就走。她半路又出来，就不张望了
+func _peep_in(dt: float) -> void:
+	var was: bool = _in
+	_in = area.town != null and area.town.indoors(main.player.feet())
+	if _in and not was and state == FLY and _level() > 0.5:
+		var gap: float = (main.player.position.x - at.x) * way
+		if seen > 0.0 or gap > -60.0 and gap < 150.0:
+			_peep = 0.0
+			_porch = main.player.position.x
+	if not _in or state != FLY: _peep = -1.0
+	if _peep < 0.0 or not _at_porch(): return
+	_peep += dt
+	if _peep >= PEEP: _peep = -1.0
+
+func _at_porch() -> bool:
+	return (_porch - at.x) * way < 6.0
+
+## 她在屋里、它也看够了：它和她没关系了，不压着她
+func _lost_her() -> bool:
+	return _in and _peep < 0.0
+
+## 她在客栈里睡着、画面全黑的时候 law.gd 叫一次：半截的都收掉。离她近的那只，放到刚从门口往西走开的地方，她醒来不会一睁眼就是它。
+## 和滑子一个钟的，滑子跟着一起拨，空当不变
+func overnight() -> void:
+	if not state in [FLY, BACK]: return
+	seen = 0.0
+	press = 0.0
+	quiet = 0.0
+	_peep = -1.0
+	_off = 0.0
+	_up = 0.0
+	_aside = 0.0
+	_reach = 0.0
+	_perch = INF
+	_pace = 1.0
+	_power = 1.0
+	_low = float(rule.light_w) / 2.0
+	_go(FLY)
+	var lap: float = 2.0 * (_leg() + float(rule.hold))
+	var wire: bool = rule.has("sync") and is_instance_valid(law.slider_wire)
+	if wire: _t = fposmod(float(law.slider_wire._t) + float(rule.lead) + lap / 2.0, lap)
+	var her: float = main.player.position.x - home.x
+	if _level() > 0.5 and her < float(rule.to) + float(rule.warn):
+		var t: float = 0.0
+		while t < _leg() and float(where(t)[0]) > her - 70.0: t += 0.05
+		if t < _leg():
+			if wire: law.slider_wire._t += fposmod(t - _t, lap)
+			_t = t
+	_place()
+	_was = eye.x
+
 func _covered(p: Vector2) -> bool:
 	if _riding(): return p.y > float(rule.get("level", 400.0)) + 57.0      # 骑着粮袋的在棚子前头，棚子不挡她；整个人在街面底下才算躲好。57 = 绳结到帽顶
+	if area.town and area.town.indoors(p + home): return true      # 进了屋，隔着屋顶照不到
 	for c: Dictionary in rule.cover: if p.x >= float(c.x0) and p.x <= float(c.x1) and p.y > float(c.feet_below): return true
 	return false
 
@@ -273,12 +329,13 @@ func _level() -> float:
 
 ## 机身偏多少、沉多少，慢慢跟上。提着她的时候在她正上方
 func _heave(dt: float) -> void:
-	var d: float = at.x - main.player.position.x
-	var much := _level() if state == FLY else 0.0
+	var d: float = at.x - (_porch if _peep >= 0.0 else main.player.position.x)
+	var near: float = 0.0 if _lost_her() else _level()
+	var much := near if state == FLY else 0.0
 	_aside = lerpf(_aside, way * drag(d * way) * much, minf(dt * (float(spec["盯"]["跟"]) if state == FLY else 10.0), 1.0))
 	var g: Dictionary = spec["沉"]
 	var low: float = lerpf(g["低"], g["高"], smoothstep(g["几远"][0], g["几远"][1], absf(d)))
-	_sunk = lerpf(_sunk, lerpf(g["高"], low, _level()), minf(dt * 6.0, 1.0))
+	_sunk = lerpf(_sunk, lerpf(g["高"], low, near), minf(dt * 6.0, 1.0))
 	ebb = move_toward(ebb, smoothstep(0.0, 130.0, d * way), dt * 0.8)
 
 ## 机身比灯照的地方超前多少。s：灯过了她多远，没到是负的。先赶上来，在她头上停住，赖着，再追上去
@@ -402,6 +459,7 @@ func _carry(dt: float) -> void:
 			var k := _soft(_st / 0.35)
 			_low = lerpf(float(rule.light_w) / 2.0, 20.0, k)
 			_off = lerpf(_off0, _from.x - line, k)
+			_reach = move_toward(_reach, 0.0, dt * 200.0)            # 正钩着牛的话，先收回来
 			if _st >= 0.35:
 				_black = main.fade.color
 				main.fade.color = INK
@@ -550,6 +608,7 @@ func _home(dt: float) -> void:
 # ================================================================ 每帧
 func _physics_process(dt: float) -> void:
 	_clock += dt
+	_peep_in(dt)
 	if state in [FLY, BACK]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
 	if state == FLY: _watch(dt)
 	elif state == BACK:
@@ -600,7 +659,7 @@ func _shake(how: Array) -> void:
 
 func _process(dt: float) -> void:
 	var p: Vector2 = main.player.feet()
-	var want := weight(at.x - p.x) * _level()
+	var want := 0.0 if _lost_her() else weight(at.x - p.x) * _level()
 	press = move_toward(press, want, dt * (3.0 if absf(want - press) < 0.1 else 1.4))                  # 她被放回路口、换了地方的时候也是慢慢变
 	var q: Dictionary = spec["先后"]
 	quiet = lerpf(smoothstep(0.0, float(q["布"]), press), smoothstep(float(q["布回"][0]), float(q["布回"][1]), press), ebb)
@@ -857,7 +916,7 @@ func _look_out() -> void:
 	var hot: float = clampf(seen, 0.0, 1.0) if state in [FLY, BACK] else 1.0 if state in [GRAB, LIFT, BITE, AWAY] else 0.0
 	# 眼皮：越起疑眯得越紧，盯着一只变好的罐子也眯；抓的时候睁大
 	var past: float = (at.x - her.position.x) * way
-	var stare: bool = state in [FLY, HOVER] and her.look.disguised() and absf(at.x - her.position.x) < 60.0 and _level() > 0.5
+	var stare: bool = state in [FLY, HOVER] and her.look.disguised() and absf(at.x - her.position.x) < 60.0 and _level() > 0.5 and not _in
 	var lid: int = 0 if state in [GRAB, LIFT, BITE, AWAY] else 3 if stare or hot >= float(b["疑"][1]) else 2 if hot >= float(b["疑"][0]) else 1
 	if state == HOVER and _jolt < 0.18 or state == FLY and hot < float(b["疑"][0]) and fposmod(_clock, float(b["眨"][0])) < float(b["眨"][1]): lid = 4
 	# 瞳仁看着灯正照的地方；起了疑就转到她身上。灯灭的时候看前头
@@ -867,6 +926,10 @@ func _look_out() -> void:
 	if _power < 0.5:
 		see = 0.9 * way
 		low = 0
+	if _peep >= 0.0 and _at_porch():                       # 往门里张望：右、左，再回到正中
+		see = 0.9 * sin(TAU * _peep / PEEP)
+		low = 2
+		lid = 2
 	var red: int = 2 if hot >= float(b["红"][1]) else 1 if hot >= float(b["红"][0]) else 0
 	var pin: bool = state == HOVER or stare and past > -22.0 and past < 30.0 or red == 2      # 正盯着：瞳仁缩一下
 	var cell: int = (red * 2 + int(pin)) * 15 + low * 5 + clampi(roundi((see + 0.9) / 0.45), 0, 4)

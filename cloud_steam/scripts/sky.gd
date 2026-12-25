@@ -76,7 +76,9 @@ func dress(n: String, key: String, tex: Texture2D) -> void:
 	pics[n].material.set_shader_parameter(key, tex)
 
 ## cam = 镜头左上角的世界坐标
-func sync(cam: Vector2, at: Vector2, deep: bool, night: float) -> void:
+## night = 天的图几成傍晚，low = 太阳往下掉了几成，wash = 乘什么（早上、下午的天色）
+func sync(cam: Vector2, at: Vector2, deep: bool, night: float, low := -1.0, wash := Color.WHITE) -> void:
+	if low < 0.0: low = night
 	var way := walk(deep)
 	for n in pics:
 		var q: Dictionary = book()["图"][n]
@@ -85,7 +87,7 @@ func sync(cam: Vector2, at: Vector2, deep: bool, night: float) -> void:
 		if not s.visible: continue
 		var up: float = q["上"]
 		var down := 0.0
-		if q.has("下移"): down = float(q["下移"]) * night
+		if q.has("下移"): down = float(q["下移"]) * low
 		elif n == "沙墙": down = beyond(way["沙高"], at.x)
 		elif n == "近沙": down = beyond(way["近沙高"], at.x)
 		s.position = cam + Vector2(-roundf((at.x - q["起"]) * q["速"][0]), roundf(down) - up - roundf((at.y - FROM.y) * q["速"][1]))
@@ -93,10 +95,11 @@ func sync(cam: Vector2, at: Vector2, deep: bool, night: float) -> void:
 			s.visible = false
 			continue
 		s.material.set_shader_parameter("night", night)
+		s.self_modulate = wash
 		if n == "尘河":
 			var k := along(way["散"], at.x)
 			s.material.set_shader_parameter("gone", k * 225.0 / 255.0 if k > 0.0 else -1.0)
-		elif n == "沙墙": _glow(s, s.position - cam, way, at, deep, night)
+		elif n == "沙墙": _glow(s, s.position - cam, way, at, deep, night, low)
 
 func _here(n: String, q: Dictionary, way: Dictionary, x: float, deep: bool) -> bool:
 	if deep and q.has("只在") or x < q.get("从", -INF) or not deep and x >= q.get("地上到", INF): return false
@@ -104,14 +107,14 @@ func _here(n: String, q: Dictionary, way: Dictionary, x: float, deep: bool) -> b
 	return true
 
 ## 沙后头两座高台的影子，和埋在沙里的太阳。put = 沙墙的左上角在屏幕上哪儿
-func _glow(s: Sprite2D, put: Vector2, way: Dictionary, at: Vector2, deep: bool, night: float) -> void:
+func _glow(s: Sprite2D, put: Vector2, way: Dictionary, at: Vector2, deep: bool, night: float, low: float) -> void:
 	var m: ShaderMaterial = s.material
 	var dark := along(way["影子"], at.x) if way.has("影子") else 0.0
 	m.set_shader_parameter("shade_k", dark * lerpf(1.0, float(book()["沙影"]["傍晚乘"]), night))
 	if dark > 0.0:                       # 位置和「高台」那层一样，左边多画了几格。沙落下去，露出来的正好是它们
 		var q: Dictionary = book()["图"]["高台"]
 		m.set_shader_parameter("shade_at", Vector2(-roundf((at.x - q["起"]) * q["速"][0]) - float(book()["沙影"]["左多"]), -float(q["上"]) - roundf((at.y - FROM.y) * q["速"][1])) - put)
-	var disc := sun(at, deep, night)
+	var disc := sun(at, deep, low)
 	var top: Array = book()["沙顶"]
 	var deepness: float = disc.y - put.y - float(book()["图"]["沙墙"]["上"]) - top[clampi(int(disc.x - put.x), 0, top.size() - 1)]      # 太阳在沙顶下面多深
 	for i in 3:

@@ -21,6 +21,7 @@ def 算(src, 改, 水, i):
     lab = KG.rgb2lab(src[sy, sx][..., :3]); L_ = lab[..., 0]; L2 = .165 + np.maximum(L_ - .17, 0) * (.70 - .004 * k) - .0011 * k; dk = (.74 - .55 * np.clip((L_ - .42) / .35, 0, 1)) * (1 - .55 * np.clip((np.hypot(lab[..., 1], lab[..., 2]) - .115) / .03, 0, 1)); T = np.array([math.cos(math.radians(168)), math.sin(math.radians(168))]) * .040
     lab[..., 1:] = lab[..., 1:] * (1 - dk[..., None]) * .95 + T * dk[..., None]; lab[..., 0] = np.round(np.clip(L2, .15, .95) * 34) / 34; return KG.lab2rgb(lab), 改[sy, sx] & 水
 if __name__ == '__main__':
+    if '核' not in sys.argv and '再来' not in sys.argv: sys.exit('12-25 已经写回 逆光/暗渠 了，再跑会把倒影叠两遍。渠铺.py 重跑过以后才用「再来」，写完照 笔记 拷回去再跑 格栅光.py')
     旧, 新, 改 = 源(); q = {i: json.loads((渠_ / f'sand_qu_x{i}/位置.json').read_text())['动画']['水'] for i in (1, 2, 3)}; 核 = '核' in sys.argv
     for i in range(1 if 核 else NF):
         全 = np.zeros((560, 3600, 4), np.uint8)

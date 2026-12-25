@@ -105,7 +105,11 @@ func add_wides(list: Array) -> void:
 ## 写了 when 的只在那几段有：集市的摊子，收了就只剩架子（架子是另一张）
 func _wide_now(spec: Dictionary) -> bool:
 	if spec.has("needs") and (not area.main.flag(str(spec.needs)) if area.opens == null else area.opens.lit(str(spec.needs)) <= 0.0): return false      # 深井盖着，光照不下来
-	return not spec.has("when") or area.main.part in spec.when
+	return not spec.has("when") or (area.main.light_part() if _lit(spec) else area.main.part) in spec.when
+
+## 地上的影子、炉火：跟着光走，不跟着人换班
+static func _lit(spec: Dictionary) -> bool:
+	return "/街影/" in str(spec.pic) or "/火/" in str(spec.pic)
 
 ## 写了 dusk 的傍晚乘到这个颜色：集市后排的剪影，照平常那样乘会比落日后的天还亮。平常那份 air.gd 已经乘了，这里只补差的
 func _wide_tone(spec: Dictionary, night: float) -> Color:
@@ -210,7 +214,7 @@ func _turn_over(w: Dictionary, view: Rect2, dt: float) -> float:
 	var want := float(_wide_now(w.spec))
 	var day: Node = area.main.day
 	if not day.on or w.open == want: return move_toward(w.open, want, dt / OPEN)
-	if "/街影/" in w.path or "/火/" in w.path: return move_toward(w.open, want, dt / float(day.book()["变多久"]))
+	if _lit(w.spec): return move_toward(w.open, want, dt / float(day.book()["变多久"]))
 	return w.open if day.sees(Rect2(_wide_at(w, view.position), w.size)) else want
 
 func _follow(w: Dictionary, night: float) -> void:

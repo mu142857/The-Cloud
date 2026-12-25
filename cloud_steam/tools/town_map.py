@@ -65,9 +65,14 @@ def rise(x):
     L = json.loads((ROOT / "data/sky.json").read_text())["走法"]["地上"].get("抬", [[0, 0]]); L = [L[0], *L, L[-1]]
     if x <= L[0][0]: return L[0][1]
     return next((a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) for a, b in zip(L, L[1:]) if a[0] < x <= b[0]), L[-1][1])
-AIR = json.loads((ROOT / "data/air_new.json").read_text()); EVE = AIR["时段"]["evening"]; WORLD = EVE["亮"]      # 傍晚地上的东西乘什么；远处照 data/sun.json 的 远、景
-BEAM = json.loads((ROOT / "data/sun.json").read_text())["时段"]["evening"]["柱光"]                                 # 傍晚太阳光柱、水面波光乘什么；灯照的不乘
-TINT = EVENING_ = bool(SHOT) and PART == "evening"
+AIR = json.loads((ROOT / "data/air_new.json").read_text()); LIGHT = json.loads((ROOT / "data/day.json").read_text())["光"][PART if SHOT else "evening"]
+def lit(t):
+    """这一段的数：自己写了的用自己的，没写的在晌午和傍晚中间，和 scripts/day.gd 的 light 一样"""
+    m = lambda a, b: [m(p, q) for p, q in zip(a, b)] if isinstance(a, list) else a + (b - a) * LIGHT["几成"] if not isinstance(a, str) else a
+    return {k: LIGHT.get(k, m(t["noon"][k], t["evening"][k])) for k in t["noon"]}
+EVE = lit(AIR["时段"]); WORLD = EVE["亮"]      # 傍晚地上的东西乘什么；远处照 data/sun.json 的 远、景
+SUN = lit(json.loads((ROOT / "data/sun.json").read_text())["时段"]); BEAM = SUN["柱光"]; LOW = LIGHT.get("日低", LIGHT["几成"]); WASH = LIGHT.get("天", [1, 1, 1])                                 # 傍晚太阳光柱、水面波光乘什么；灯照的不乘
+TINT = bool(SHOT) and PART != "noon"
 def dim(t, c):
     return Image.merge("RGBA", [v.point(lambda e, k=k: min(255, round(e * k))) for v, k in zip(t.split()[:3], c)] + [t.getchannel("A")])
 def near(t):
@@ -112,7 +117,7 @@ def backdrop(im):
         cx, cy = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else CAM      # 暗渠那间：从它自己的左上角算，街面低几像素（scripts/area.gd 的 _sync_backdrop）
         a, b = f["reach"][2:]; cy = min(max(cy, a), b) if DEEP else min(max(cy + rise(cx), a), b) if SHOT and NEW else cy
         if SHOT: cx = min(max(cx, f["reach"][0]), f["reach"][1])                          # 左右也夹住，和 scripts/backdrop.gd 的 sync 一样：不夹的话世界东头远坡会断一截
-        if TINT and NEW: t = dim(t, [.96, .74, .66] if l["speed"][0] < .3 else [.94, .7, .62])
+        if TINT and NEW: t = dim(t, SUN["远"] if l["speed"][0] < .3 else SUN["景"])
         x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]) + lean(l["name"]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])
         if SHOT:
             if NEW: things(im, f, l, y - l["at"][1], x, True)
@@ -154,7 +159,7 @@ def sky(im, name):
     at = lambda line: float(np.interp(x, [p[0] for p in line], [p[1] for p in line]))
     if DEEP and "只在" in q or x < q.get("从", -1e9) or not DEEP and x >= q.get("地上到", 1e9): return
     down, gone = 0, 0
-    if "下移" in q: down = q["下移"] * EVENING
+    if "下移" in q: down = q["下移"] * LOW
     elif name == "沙墙":
         down = beyond(W_["沙高"], x)
     elif name == "近沙":
@@ -165,7 +170,7 @@ def sky(im, name):
     put_ = lambda q, d=0: (-r0((x - q["起"]) * q["速"][0]), r0(d) - q["上"] - r0((y - 181) * q["速"][1]))
     if SHOT and put_(q, down)[1] >= 270: return                                # 整片还在屏幕底下
     px, py = put_(q, down); load = lambda p: np.array(Image.open(ROOT / p[6:]).convert("RGBA"))
-    a = load(q["晚" if EVENING else "图"]).astype(int)
+    K = LIGHT["几成"] if SHOT else float(bool(EVENING)); a = load(q["图"]).astype(float); a[..., :3] = a[..., :3] * (1 - K) + load(q["晚"])[..., :3] * K if K else a[..., :3]; a = a.round().astype(int)
     if q.get("翻"): a = a[:, ::-1].copy()
     if gone > 0: a[load(q["另"]["order"])[..., 0] <= gone * 225] = 0
     if name == "沙墙":
@@ -173,13 +178,13 @@ def sky(im, name):
             if np.max(k) <= 0: return
             u, v = int(u), int(v); h, w = t.shape[:2]; y0, y1, x0, x1 = max(v, 0), min(v + h, a.shape[0]), max(u, 0), min(u + w, a.shape[1])
             if y1 > y0 and x1 > x0: g = t[y0 - v:y1 - v, x0 - u:x1 - u]; c = a[y0:y1, x0:x1, :3]; c += np.round(g[..., :3] * (g[..., 3:] > 0) * k * sign).astype(int); np.clip(c, 0, 255, out=c)
-        seg = next(s for s in W_["段"] if x < s["到"]); v = S["图"]["天"]["速"]; dx, dy = seg["日"][0] - r0((x - seg["起"]) * v[0]), seg["日"][1] + S["傍晚下移"] * EVENING - r0((y - 181) * v[1])
-        g = S["图"]["高台"]; gx, gy = put_(g); on(load(q["另"]["shade"]), gx - S["沙影"]["左多"] - px, gy - py, at(W_["影子"]) * (S["沙影"]["傍晚乘"] if EVENING else 1) if "影子" in W_ else 0, -1)
-        low = dy - py - q["上"] - S["沙顶"][int(min(max(dx - px, 0), len(S["沙顶"]) - 1))]; lit = np.array(S["光_傍晚乘"]) if EVENING else 1
+        seg = next(s for s in W_["段"] if x < s["到"]); v = S["图"]["天"]["速"]; dx, dy = seg["日"][0] - r0((x - seg["起"]) * v[0]), seg["日"][1] + S["傍晚下移"] * LOW - r0((y - 181) * v[1])
+        g = S["图"]["高台"]; gx, gy = put_(g); on(load(q["另"]["shade"]), gx - S["沙影"]["左多"] - px, gy - py, at(W_["影子"]) * (1 + (S["沙影"]["傍晚乘"] - 1) * K) if "影子" in W_ else 0, -1)
+        low = dy - py - q["上"] - S["沙顶"][int(min(max(dx - px, 0), len(S["沙顶"]) - 1))]; lit_ = 1 + (np.array(S["光_傍晚乘"]) - 1) * K
         for i, e in enumerate(S["沙光"]):
             big = i == 2; k = (at(W_["大光"]) if "大光" in W_ else 0) if big else 0 if low <= -30 else float(np.interp(low, *zip(*S["沙光按深"][e["图"]])))
-            cx, cy = (at(W_["光三位"]), 84 - r0((y - 181) * .06)) if big and k else (dx, dy); on(load(q["另"][f"glow{i + 1}"]), r0(cx - e["宽"] / 2) - px, r0(cy - e["高"] / 2) - py, k * lit, 1) if k > 0 else None
-    t = Image.fromarray(a.astype(np.uint8))
+            cx, cy = (at(W_["光三位"]), 84 - r0((y - 181) * .06)) if big and k else (dx, dy); on(load(q["另"][f"glow{i + 1}"]), r0(cx - e["宽"] / 2) - px, r0(cy - e["高"] / 2) - py, k * lit_, 1) if k > 0 else None
+    a[..., :3] = (a[..., :3] * np.array(WASH if SHOT else [1, 1, 1])).round(); t = Image.fromarray(a.astype(np.uint8))
     if SHOT: put(im, t, CAM[0] - X0 + px + lean(name), CAM[1] - Y0 + py); return
     if name == "天": im.paste(tuple(a[-1, 0]), (0, 0, W, H)); im.paste(tuple(a[0, 0]), (0, 0, W, max(0, int(CAM[1] - Y0 + py))))
     for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + py)
@@ -208,7 +213,7 @@ def things(im, f, l, y0, x0, behind):
         if back != behind: continue
         k = q["start"] % q["cells"]
         c = Image.open(ROOT / q["pic"][6:]).convert("RGBA").crop((k * q["w"], 0, (k + 1) * q["w"], q["h"]))
-        if TINT and NEW: c = dim(c, [.96, .74, .66] if l["speed"][0] < .3 else [.94, .7, .62])      # 和它那一层乘一样的，游戏里也是跟着那一层
+        if TINT and NEW: c = dim(c, SUN["远"] if l["speed"][0] < .3 else SUN["景"])      # 和它那一层乘一样的，游戏里也是跟着那一层
         if q.get("fades"): c.putalpha(c.getchannel("A").point(lambda v: round(v * faded(l))))
         put(im, c.transpose(Image.FLIP_LEFT_RIGHT) if flip else c, CAM[0] - X0 + x0 + x, CAM[1] - Y0 + y0 + y)
 
@@ -237,6 +242,7 @@ def wides(im, slots, open_):
         dy = CAM[1] - w.get("ref_y", 0); y = w["at"][1] + (dy - int((dy * w["speed_y"] + .5) // 1) if "speed_y" in w else 0)      # 坡后面的几层竖着也慢，和 stream.gd 的 _wide_at 一样
         over = w.get("crop"); t = Image.open(ROOT / (over or w)["pic"][6:]).convert("RGBA")
         if "eve" in (over or w) and not TINT: continue
+        if "eve" in (over or w) and LIGHT["几成"] < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * LIGHT["几成"])))
         if "sunny" in w and SHOT:
             import numpy as np
             L = json.loads((ROOT / "data/sky.json").read_text())["走法"]["地上"]["影浓"]; k = float(np.interp(CAM[0], *zip(*L)))
@@ -248,7 +254,7 @@ def wides(im, slots, open_):
             if k < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * k)))
         if over: x += over["at"][0] - w["at"][0]; y += over["at"][1] - w["at"][1]
         if TINT and w.get("add"): t = beam(t, w)
-        elif TINT: t = near(t) if s > 1 and "dusk" not in w else dim(t, w.get("dusk") or [.94, .7, .62]) if "dusk" in w or s != 1 else world(t, w["at"][0], w["at"][1])
+        elif TINT: t = near(t) if s > 1 and "dusk" not in w else dim(t, [v * (1 + (d / e - 1) * LIGHT["几成"]) for v, d, e in zip(WORLD, w["dusk"], AIR["时段"]["evening"]["亮"])] if "dusk" in w else SUN["景"]) if "dusk" in w or s != 1 else world(t, w["at"][0], w["at"][1])
         if "hang" in w: t = swing.pose(t, w["size"], w["hang"], CLOCK, round(x))      # 零件图：照风摆好，和 scripts/sway.gd 一样
         elif "cells" in w:                                                     # 几格横排的：看风的挑格子，水和火照次序放
             mid = round(x) + w["size"][0] / 2; k = (3 if CLOCK is None else 3 + round(3 * max(-1, min(1, swing.wave(int(CLOCK * 10 + 1e-6) / 10 - mid / 95 + 50 - w["wind"], 1.8))))) if "wind" in w else w["sway"][(int((CLOCK or 0) * 10) + w["start"]) % len(w["sway"])]

@@ -38,10 +38,15 @@ def 样(x, y, 行们, 货, 影长=0):      # 小人小物：# 本体、o 轮子�
             if c != '.': 右 = i + 1 >= len(行) or 行[i + 1] in '._'; 点(x + i, y - len(行们) + 1 + j, 牛影 if c == '_' else 货 if c == '+' and not 右 else 牛亮 if 右 and c != 'o' else 牛)
 卧牛 = ('.#........', '##..####..', '.########.', '__########'); 停车 = ('....+++++..', '...+++++++.', '.#########.', '#...oo.oo..', '____oo_oo..'); 篷 = ('.....#....', '....+++...', '...+++++..', '..++++++#.', '__++++++##')
 def 画():
-    # 盐场：地平线上几道白，越近越宽
-    for x0, x1, y, h in ((420, 486, 平 + 3, 1), (398, 470, 平 + 6, 2), (436, 520, 平 + 10, 2), (408, 446, 平 + 14, 1)):
-        for x in range(x0, x1): e = min(x - x0, x1 - x); (e > 5 or r.uniform() < .55) and [点(x, y + j, 盐 if j < h - 1 or h == 1 else 盐影) for j in range(h)]
-    for x, h in ((452, 4), (459, 6), (467, 3)): [块(x - j, 平 + 10 - h + j, x + j + 1, 平 + 11 - h + j, 盐) for j in range(h)]; [块(x - j, 平 + 10 - h + j, x, 平 + 11 - h + j, 盐影) for j in range(1, h)]
+    # 盐场：一片碎白，两头碎、中间密，每一截都短，截和截错开，不连成线；盐堆是矮矮三个尖，脚下空一行才有碎光，别跟光连成框
+    for k in range(46):
+        u = r.normal(0, .42); v = abs(r.normal(0, .5)); x = int(462 + u * 62); y = 平 + 11 + int(v * 9); n = int(r.integers(2, 9) * (1 - min(abs(u), .8)) + 2)
+        if abs(u) > 1.1 or v > 1.2: continue
+        for i in range(n): (0 < i < n - 1 or r.uniform() < .6) and 点(x + i, y, 盐 if v < .45 and abs(u) < .5 else 盐影)
+    for x, h, w in ((449, 3, 5), (459, 5, 8), (470, 2, 4)):
+        for j in range(h):
+            k = round(w * (j + 1) / h)
+            for i in range(-k, k + 1): 点(x + i, 平 + 9 - h + j, 盐 if i > k * .1 else 盐影)
     # 船场：两条翘着头的旧船，三根桅杆
     for x0, l, s in ((556, 34, 1), (598, 26, -1)):
         沿 = lambda x: 平 + 5 - 5 * abs((x - x0) / (l / 2)) ** 2.6; [块(x, int(沿(x)), x + 1, 平 + 9 - int(3 * abs((x - x0) / (l / 2)) ** 3), 影 if x < x0 else 体) for x in range(x0 - l // 2, x0 + l // 2)]; [点(x, 沿(x), 亮) for x in range(x0, x0 + l // 2)]

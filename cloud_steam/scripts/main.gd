@@ -225,7 +225,7 @@ func load_save() -> void:
 	var disk: Dictionary = SAVE.read(save_to)
 	var got: Variant = disk.get("opened", [])
 	for k: String in KEPT: memory.erase(k)
-	memory["day"] = str(disk.get("day", ""))          # 天走到哪一段，旧存档没有，day.gd 照清掉几台算
+	memory["slept"] = int(disk.get("slept", 0))       # 在飞船里睡过几觉。天走到哪一段 = 清掉几台 + 睡了几觉，day.gd 算
 	memory.opened = got.map(func(k): return str(k)) if got is Array else []
 	if eco != null and eco.from_save(disk.get("economy")):
 		var kept: Variant = disk.get("kept", {})
@@ -247,7 +247,7 @@ func save_game() -> void:
 	var part := {"opened": memory.opened, "kept": {}}
 	for k: String in KEPT: if memory.has(k): part.kept[k] = memory[k]
 	if eco != null: part["economy"] = eco.to_save()
-	if str(memory.get("day", "")) != "": part["day"] = memory.day
+	if int(memory.get("slept", 0)) > 0: part["slept"] = memory.slept
 	if not SAVE.write(part, save_to): push_warning("存档没写成：" + save_to)
 
 ## 这一帧做完再写：捡一件东西，先进包、再记「地上没了」，两样都改好了才存。包一变自己会叫（economy.gd 的 changed），只改 memory 的要自己叫一声
@@ -353,6 +353,10 @@ func set_part(p: String) -> void:
 	if area.town: area.town.set_part()
 	for c in area.crowds: c.reset()
 	people.reset()
+
+## 光在哪一段。天自己走的时候光先变，变完了人才换（day.gd）
+func light_part() -> String:
+	return day.sky if day.on else part
 
 ## 启动参数 --who=rest:sand_dozer,pace:sand_pacer 临时换长相，不用改 world.json
 func who(spec: Dictionary) -> Dictionary:
@@ -569,6 +573,7 @@ func hint_text() -> String:
 	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
 	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
 	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
+	out.append_array(day.hints())                                   # 飞船跟前：睡一觉
 	out.append_array(people.law.hints())                            # 摊前、查人的桌边
 	return "   ".join(out)
 

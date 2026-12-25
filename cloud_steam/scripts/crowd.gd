@@ -6,6 +6,7 @@ extends Node2D
 ##   keepers [{shop, x, y, when 哪几段, facing, house 站在哪栋房子前面}]
 ##   houses  [{id, x0, x1, y}]：站在房子前面的人，她进了屋就跟着前墙一起淡
 ##           clear [[从, 到]]：这一段不站人（前头有东西挡着脸），走过去可以
+##           gate {a, b, ahead, crowd, way, line, look}：赶集路的活板立着的时候换成这些；look = 板子落了走过去，头几个从这儿起站住回头看一眼
 ##           ahead x：这一段被截短的时候（大秤挡着），最前头单独站一个，朝右，轮到他过秤
 ## 站着的人让开的地方：警察、摊主、有名字的人，还有梯口和能按的地方（见 _busy_spots）
 ## 每个人都是「现在第几秒」的函数：站着的一直站着，走动的在两处之间来回，到了站一会儿再回头。所以走远了不用记，回来接得上。
@@ -21,6 +22,8 @@ const APART := 46.0                               # 站着的两个人最少隔�
 const KNOT := [[], [1, 3, 48, 58, 320, 470], [3, 4, 47, 57, 230, 330], [4, 5, 46, 54, 108, 136], [5, 5, 46, 49, 92, 104]]       # 每一档：一堆几个（少、多），堆里隔多远（近、远），堆和堆隔多远（近、远）
 const SCREEN := Vector2(520, 330)                 # 两个人隔开这么远，就不会一起在镜头里
 const EDGE := 60.0
+const LOOKERS := 3                                # 活板落了，头几个走过去会回头看残骸
+const LOOK_SEC := 2.2
 const HAZE := "shader_type canvas_item;
 uniform float k = .0;
 void fragment() { COLOR.rgb = mix(COLOR.rgb, vec3(.80, .69, .57), k); }"
@@ -29,6 +32,7 @@ var area: Node2D
 var at := Vector2.ZERO
 var spec := {}
 var people: Array[Dictionary] = []                # {who, x0, x1, line, facing, t0 错开几秒, act, home}
+var _shut := false                                # 赶集路的活板立着，人过不去
 var shown := 0                                    # 这一帧画了几个
 var tick_us: Array = []
 var over := {}                                    # 哪一段换成多密、从哪到哪：{flow 的 id: {crowd: [早, 午, 下午, 傍晚], a, b}}。大秤（big_scale.gd）写，写完叫 reset()
@@ -74,6 +78,7 @@ func reset() -> void:
 		mine.append([float(k.x), float(k.y)])
 	for n in spec.flow.size():
 		var f: Dictionary = spec.flow[n]
+		if _shut and f.has("gate"): f = f.merged(f.gate, true)
 		var level := int(f.crowd[part])
 		if over.has(f.id):
 			level = int(over[f.id].crowd[["morning", "noon", "afternoon", "evening"].find(part)])
@@ -229,6 +234,7 @@ func density(pos: Vector2) -> int:
 func _process(dt: float) -> void:
 	var t := Time.get_ticks_usec()
 	_clock += dt
+	_watch_gate()
 	var view := Rect2(area.origin - at, Vector2(480, 270)).grow(EDGE)
 	var n := 0
 	var hush: float = area.main.air.hush if area.main.air else 0.0
@@ -263,22 +269,42 @@ func _process(dt: float) -> void:
 	tick_us.append(Time.get_ticks_usec() - t)
 	if tick_us.size() > 6000: tick_us = tick_us.slice(3000)
 
+## 赶集路的活板（tether.gd）：立着就把人排到桥西头，落平了一个一个过去。图没齐、旧存档，它都不拦，这里就照平常
+func _watch_gate() -> void:
+	var law: Node = area.main.people.law if area.main.people != null else null
+	var t: Variant = law.tether if law != null else null
+	var on: bool = is_instance_valid(t) and t.get_parent() == area and not t._open
+	if on == _shut: return
+	_shut = on
+	if on: reset()
+	elif is_instance_valid(t) and t.gone:
+		for f in spec.flow: if f.has("gate"): leave(f.id, "西岸排队", 1.6, 1.1, float(f.gate.look))
+	else: reset()
+
 ## 路通了：id 这一段的人过 wait 秒开始，前头的先走，一个接一个往 to 那一段走过去，走到头混进人堆里
-func leave(id: String, to: String, wait: float) -> void:
+## each：隔几秒走一个，不写就按离得多远。look：头几个走到这儿站住，回头看一眼
+func leave(id: String, to: String, wait: float, each: float = 0.0, look: float = INF) -> void:
 	var line := []
-	var end := 0.0
+	var end := -INF
 	for f in spec.flow:
 		if f.id != id and f.id != to: continue
+		if f.id == id and f.has("gate"): f = f.merged(f.gate, true)
+		if over.has(f.id): f = f.merged(over[f.id], true)
 		line += f.line
 		end = maxf(end, f.b)
 	line.sort_custom(func(p, q): return p[0] < q[0])
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(id)
-	for p in people:
-		if p.get("id", "") != id: continue
+	var row := people.filter(func(p): return p.get("id", "") == id)
+	row.sort_custom(func(p, q): return _now(p).x > _now(q).x)
+	for i in row.size():
+		var p: Dictionary = row[i]
 		var x: float = _now(p).x
 		p["go"] = {"x": x, "end": end - r.randf() * 500.0, "t": _clock + wait + maxf(700.0 - x, 0.0) / 90.0 + r.randf() * 0.8, "line": line}
-		if p.has("ahead"): p.go.merge({"t": _clock + 0.1, "hold": wait + 1.0}, true)          # 过秤的那个站在底下：一响就往回跑，等它砸完了再跟着大家走
+		if each > 0.0:
+			p.go.t = _clock + wait + i * each + r.randf() * 0.4
+			if i < LOOKERS: p.go["look"] = look + (LOOKERS - 1 - i) * APART      # 头一个走得最远，后面的不站在一处
+		elif p.has("ahead"): p.go.merge({"t": _clock + 0.1, "hold": wait + 1.0}, true)          # 过秤的那个站在底下：一响就往回跑，等它砸完了再跟着大家走
 
 func _leaving(p: Dictionary) -> Dictionary:
 	var b: Dictionary = _sheets[p.who].book
@@ -287,6 +313,10 @@ func _leaving(p: Dictionary) -> Dictionary:
 		var back := minf(t * float(b.walk) * 2.4, 72.0)
 		if t < p.go.hold: return {"x": p.go.x - back, "facing": -1 if back < 72.0 else 1, "frame": b.anims.walk.frames[int(t / .05) % b.anims.walk.frames.size()] if back < 72.0 else _frame(b, t, "idle"), "fade": 1.0}
 		t -= p.go.hold + 72.0 / float(b.walk)
+	if p.go.has("look"):
+		var there: float = maxf(p.go.look - p.go.x, 0.0) / float(b.walk)
+		if t >= there and t < there + LOOK_SEC: return {"x": p.go.x + there * float(b.walk), "facing": -1, "frame": _frame(b, t - there, "idle"), "fade": 1.0}
+		if t >= there: t -= LOOK_SEC
 	var x: float = p.go.x + t * float(b.walk)
 	return {"x": x, "facing": 1, "frame": b.anims.walk.frames[int(t / .1) % b.anims.walk.frames.size()], "fade": clampf((p.go.end - x) / 40.0, 0.0, 1.0)}
 

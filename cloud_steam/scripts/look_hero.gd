@@ -29,6 +29,8 @@ const HALF := 92                    # 往两边看多远的地
 const MS := 0.1
 const CURL := 0.6                   # 缩成一团几秒，这段里被看见就弹回来
 const SOFT := 0.42                   # 第几秒开始看得出在变。缩好就接着变，不干等；到 CURL 之前照样会被看见弹回来
+const LEAD := 2.3                    # 变身时触手比身子快：先把触手收好，帽子最后扣下来
+const SINK := [4, 3, 6, 16, 26, 34, 37, 38, 38, 38, 37, 37, 37, 37]      # 缩的那 14 格，帽顶各在第几行
 const TURN := 0.5                   # 变样子几秒，已经认不出了
 const AIR_MIN := 0.08
 const LOW := {"sand_huaishu/gang": 2.0, "sand_huaishu/tuo": 2.0, "sand_huaishu/pi": 2.0, "sand_huaishu/yan": 2.0, "sand_huaishu/piao": 2.0, "sand_huaishu/bank": 2.0, "sand_zhenxi/che": 2.0,
@@ -147,6 +149,10 @@ var _curled := false
 var _job := -1
 var _job_out := {}
 var _frames: Array = []
+var _undo := 0.0                     # 变了个底被看见：从变到的那一步倒着放回去
+var _bump := []                       # 变完那一下的三张：墩矮、口沿歪过来、歪过去
+var _bump_t := 9.0
+var _wide := Vector2i.ZERO            # 变成的东西左右两边离脚心多远
 var _from := SOFT                     # 这一次从第几秒开始变的（后台没算完就晚一点，最晚到 CURL）
 var _rest: Array = []
 var _own: Array = []                # 有专门画的样子（town.gd 的 turns_to）：[触手尖勾一下, 有人看着缩回去]。没有是空的
@@ -157,6 +163,7 @@ var _eye_open := 0
 var _eye_d := 0
 var _look := 0
 var _act_t := 0.0
+var _t_mix := 0.0                     # 上一次画到变的第几秒
 var _tip_side := 1
 var _tip_edge := 0
 var _pad := 0
@@ -977,7 +984,10 @@ func _show() -> void:
 	elif curl:
 		var n := maxi(roundi(clampf(b.curl_k, 0.0, 1.0) * 13.0), roundi(minf(b.flat * 1.5, 1.0) * 8.0))
 		var wide := b.flat * (1.0 - clampf(b.curl_k * 3.0, 0.0, 1.0))      # 摊平着缩起来：衣摆先收回来
-		_show_low(Vector2(x, 30.0 + roundf(b.curl_gy * b.curl_e)), left, n, wide, 0.0)
+		var part := clampf(b.curl_k, 0.0, 1.0) * 13.0 - n         # 两格之间差得多的，补上中间的高低，不一跳十格
+		var next := clampi(n + int(signf(part)), 0, 13)
+		var mid := roundf(absf(part) * (SINK[next] - SINK[n])) if absf(part) <= 0.5 and n < 14 else 0.0
+		_show_low(Vector2(x, 30.0 + roundf(b.curl_gy * b.curl_e) + mid), left, n, wide, 0.0)
 	elif b.flat > 0.02:
 		_anim += get_physics_process_delta_time()
 		var n := roundi(minf(b.flat * 1.5, 1.0) * 8.0)
@@ -1063,6 +1073,13 @@ func _show_arms(x: float, left: int) -> void:
 		"near_arm": near.slice(0, 13), "far_arm": far.slice(0, 13), "near_hand": Vector3(near[13].x, near[13].y, hold.call(b.hands[0])), "far_hand": Vector3(far[13].x, far[13].y, hold.call(b.hands[1]))})
 
 ## 离脚心 dx 的那一列，地面比脚心那列低几格
+## 离脚心 dx 那一列的地比脚下低几格，不封在 7 格（宽的东西两头差得多）
+func _land_at(dx: int) -> int:
+	if b.roped(b.px): return 0
+	var c := b.floor_at(b.px)
+	var g := b.floor_at(b.px + clampi(dx, -30, 30))
+	return clampi(roundi(g - c), -24, 24) if g != INF and c != INF else 0
+
 func _drop_at(dx: int) -> int:
 	if b.roped(b.px): return 0                               # 绳子上：身子是正的，不顺着坡歪
 	var c := b.floor_at(b.px)
@@ -1122,7 +1139,9 @@ func hide_now() -> void:
 	_finish_job()
 	for i in MIMIC.CW: _drops[i] = _drop_at(i - MIMIC.FX)
 	_pad = 0
-	for d in _drops: _pad = maxi(_pad, -d)
+	var land := PackedInt32Array()                           # 真的坡。身子歪不过 7 格，变成的东西要贴着地
+	for i in MIMIC.CW: land.append(_land_at(i - MIMIC.FX))
+	for i in MIMIC.CW: _pad = maxi(_pad, maxi(-_drops[i], -land[i]))
 	var feet: Vector2 = player.feet()
 	var job := player.area.mimic_source(feet) as Dictionary
 	job["x"] = feet.x
@@ -1136,9 +1155,11 @@ func hide_now() -> void:
 	job["tip"] = _rgba(TIP)
 	job["tip_side"] = 1 if int(feet.x) % 2 == 0 else -1
 	job["drops"] = _drops.duplicate()
+	job["land"] = land
 	job["pad"] = _pad
 	_job_out = {}
 	_job = WorkerThreadPool.add_task(_compute.bind(job, _job_out))
+	_bump_t = 9.0
 	state = CURLING
 	_t = 0.0
 
@@ -1153,7 +1174,7 @@ func _bounce(k: float) -> void:
 	state = OPENING
 	_back = maxf(k, 0.35)
 	_t = 0.0 if k <= 0.0 else 0.15
-	_frames = []
+	_undo = 0.0
 	failed.emit()
 
 static func _rgba(t: Texture2D) -> Image:
@@ -1171,17 +1192,17 @@ static func _compute(job: Dictionary, out: Dictionary) -> void:
 	else: got = MIMIC.grab(job.src, job.src_off, job.x, job.ground_fn, flat, job.src_repeat)
 	var goal: Image = got.img
 	var soft: bool = got.get("kind", "") == "ground"          # 土包跟着坡走；东西站直了，底下埋进坡里
-	var base := 0 if soft else MORPH.base_of(goal, job.drops)
+	var aim := MORPH.aim_of(goal, job.land, soft)
 	var more := 0
-	for d: int in job.drops: more = maxi(more, d)
+	for x in MIMIC.CW: more = maxi(more, maxi(job.drops[x], maxi(job.land[x], aim[x])))
 	var imgs := []
 	var her := []
 	var steps: Array = MORPH.morph(job.ball, goal)
 	for k in steps.size():
-		var up := 0.0 if soft else clampf(k / 9.0, 0.0, 1.0)
-		imgs.append(MORPH.settle(steps[k][1], job.drops, base, up, job.pad, more))
+		var up := clampf(k / 9.0, 0.0, 1.0)
+		imgs.append(MORPH.settle(steps[k][1], job.drops, aim, job.land, up, job.pad, more))
 		if steps[k][0] == null: continue
-		var part := MORPH.settle(steps[k][0], job.drops, base, up, job.pad, more)
+		var part := MORPH.settle(steps[k][0], job.drops, aim, job.land, up, job.pad, more)
 		var all := Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)      # 放到和小画布一样大的一张上：光、影子接着用同一份
 		all.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(int(FOOT.x) - MIMIC.FX, int(FOOT.y) - MIMIC.FY - job.pad))
 		her.append(all)
@@ -1190,14 +1211,18 @@ static func _compute(job: Dictionary, out: Dictionary) -> void:
 	var eye: Vector2i = MIMIC.eye_spot(goal, 13, 3)
 	out.two = eye.x >= 0
 	out.eye = eye if out.two else MIMIC.eye_spot(goal, 4, 3)
-	out.eye_d = (job.drops[clampi(out.eye.x + 2, 0, MIMIC.CW - 1)] if soft else base) if out.eye.x >= 0 else 0
-	out.breathe = MORPH.settle(MIMIC.breathe(goal), job.drops, base, 0.0 if soft else 1.0, job.pad, more)
-	out.own = [] if not job.has("own") else job.own.slice(1).map(func(im: Image) -> Image: return MORPH.settle(MIMIC._on_canvas(im), job.drops, base, 1.0, job.pad, more))
+	out.eye_d = aim[clampi(out.eye.x + 2, 0, MIMIC.CW - 1)] if out.eye.x >= 0 else 0
+	out.land = job.land
+	out.breathe = MORPH.settle(MIMIC.breathe(goal), job.drops, aim, job.land, 1.0, job.pad, more)
+	out.own = [] if not job.has("own") else job.own.slice(1).map(func(im: Image) -> Image: return MORPH.settle(MIMIC._on_canvas(im), job.drops, aim, job.land, 1.0, job.pad, more))
 	out.tip = MIMIC.recolor(job.tip, ramp)
 	out.dark = ramp[0]
 	out.edge = _find_tip_edge(goal, job.tip_side)
 	out.side = job.tip_side
 	out.imgs = imgs
+	out.bump = MORPH.bump(goal, soft).map(func(im: Image) -> Image: return MORPH.settle(im, job.drops, aim, job.land, 1.0, job.pad, more))
+	var box := goal.get_used_rect()
+	out.wide = Vector2i(box.position.x - MIMIC.FX, box.end.x - 1 - MIMIC.FX)
 	out.last = got
 
 ## 触手尖贴着哪条边伸出来：看离地 3～9 像素那几行，伪装的边在哪
@@ -1221,6 +1246,9 @@ func _take_job() -> void:
 	last = _job_out.last
 	_frames = _job_out.imgs.map(func(im: Image) -> ImageTexture: return ImageTexture.create_from_image(im))
 	_her = _job_out.her.map(func(im: Image) -> ImageTexture: return ImageTexture.create_from_image(im))
+	_bump = _job_out.bump.map(func(im: Image) -> ImageTexture: return ImageTexture.create_from_image(im))
+	_wide = _job_out.wide
+	_drops = _job_out.land
 	_rest = [_frames[-1], ImageTexture.create_from_image(_job_out.breathe)]
 	_own = _job_out.own.map(func(im: Image) -> ImageTexture: return ImageTexture.create_from_image(im))
 	_tip.texture = ImageTexture.create_from_image(_job_out.tip)
@@ -1235,6 +1263,7 @@ func come_out() -> void:
 	if state != HIDDEN: return
 	_tuck()
 	state = OPENING
+	_bump_t = 9.0
 	_back = 1.0
 	_t = 0.0
 
@@ -1283,23 +1312,45 @@ func _follow(at: Vector2) -> void:
 func _fold(t: float) -> float:
 	return t / CURL if t < 0.27 else minf(lerpf(0.45, 1.0, (t - 0.27) / (SOFT - 0.27)), 1.0)
 
+## 站起来，u 0～1。看得见的动静都在 0.45 往下，前头那截快点过去；站过头三格，再落回去
+func _unfold(u: float) -> float:
+	u = clampf(u, 0.0, 1.0)
+	return lerpf(1.0, 0.45, u / 0.25) if u < 0.25 else lerpf(0.45, 0.08, (u - 0.25) / 0.47) if u < 0.72 else 0.08 * (1.0 - (u - 0.72) / 0.28)
+
+## 变完那一下：墩到地上，两边脚底各冒一点土
+func _thump() -> void:
+	_bump_t = 0.0
+	for x: int in [_wide.x, _wide.y]:
+		touched.emit(_curl_at + Vector2(x, 1 + _drops[clampi(x + MIMIC.FX, 0, MIMIC.CW - 1)]), "land", 0.15)
+
+func _show_bump(dt: float) -> void:
+	_show_tex(_bump[mini(int(_bump_t / 0.07), 2)])
+	_bump_t += dt
+
 func _play_seq(at: Vector2) -> void:
 	_follow(at)
 	if b.cord != Vector2.ZERO: _wire(at, get_physics_process_delta_time())
 	if state == CURLING:
 		if _t < CURL:
 			if _watched():                                   # 还没蜷好就被看见
+				var got := _job < 0                          # 已经开始变了
 				_finish_job()
 				_bounce(minf(_fold(_t), 0.99))                 # 满 1 会被当成自己变回来
+				if got: _undo = (_t_mix - _from) / (CURL + TURN - _from)
 				return
 			if _job >= 0 and (_t < SOFT or not WorkerThreadPool.is_task_completed(_job)):
-				b.curl(_fold(_t))
+				b.curl(_fold(_t), LEAD)
 				return
 		if _job >= 0:
 			_take_job()
 			_from = _t
-			b.curl(1.0)
-		_show_mix((_t - _from) / (CURL + TURN - _from))
+			b.curl(1.0, LEAD)
+		_t_mix = _t
+		var p := (_t - _from) / (CURL + TURN - _from)
+		if p * _frames.size() < _frames.size() - 1: _show_mix(p)
+		else:
+			if _bump_t > 1.0: _thump()
+			_show_bump(get_physics_process_delta_time())
 		if _t >= CURL + TURN - 0.001:
 			state = HIDDEN
 			_act_t = 0.0
@@ -1311,12 +1362,16 @@ func _play_seq(at: Vector2) -> void:
 		if u < 1.0 and not _frames.is_empty():
 			_show_mix(1.0 - u)
 			return
-		k = clampf((_t - 0.24) / 0.26, 0.0, 1.0)             # 看得见的动静都在 0.45 往下，前头那截快点过去，不然是先蹲着不动再猛地站起来
-		k = lerpf(1.0, 0.45, k / 0.35) if k < 0.35 else 0.45 * (1.0 - (k - 0.35) / 0.65)
+		k = _unfold((_t - 0.24) / 0.26)
 	elif _t < 0.15: k = _back * _t / 0.15
-	else: k = _back * (1.0 - clampf((_t - 0.15) / 0.25, 0.0, 1.0))
+	else:
+		var back := _undo * 0.24                               # 倒回去和自己变回来一样快；总共还是 0.25 秒弹开
+		if _t - 0.15 < back:
+			_show_mix(_undo * (1.0 - (_t - 0.15) / back))
+			return
+		k = _back * _unfold((_t - 0.15 - back) / (0.25 - back))
 	_show_her()
-	b.curl(k)
+	b.curl(k, LEAD)
 	if _t >= (0.5 if _back >= 1.0 else 0.4):
 		state = FREE
 		_curled = false
@@ -1330,6 +1385,9 @@ func _hidden(dt: float) -> void:
 		_act_t = 0.0
 		_tuck()
 		_show_tex(_own[1] if not _own.is_empty() else _rest[0])
+		return
+	if _bump_t < 0.21:                         # 刚墩下去，口沿还在晃
+		_show_bump(dt)
 		return
 	_act_t += dt
 	var c := fmod(_act_t, 7.0)

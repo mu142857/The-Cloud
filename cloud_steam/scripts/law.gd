@@ -25,6 +25,7 @@ const SCALE := preload("res://scripts/big_scale.gd")
 const DRINKER := preload("res://scripts/drinker.gd")
 const CELLAR := preload("res://scripts/cellar_door.gd")
 const STABLE := preload("res://scripts/stable_door.gd")
+const WET := preload("res://scripts/wet_gate.gd")
 const GAP := 34.0                    # 一组两个人隔多远
 const LEG := 150.0                   # 走多远停一下回头看
 const WALK_OFF := 1.2                # 拎着走几秒，画面才暗下去
@@ -51,6 +52,7 @@ var ride: Node2D                     # 正带着她走、灯照得到的东西�
 var scale: Node2D                    # 趴在牌坊上的大秤，见 big_scale.gd
 var cellar: Node2D                   # 水窖后门，见 cellar_door.gd
 var stable: Node2D                   # 车马店边上那扇小门，牛顶着，见 stable_door.gd
+var wet: Node2D                      # 坑壁上的湿印子、岔渠底的闸板，见 wet_gate.gd
 var cam_off := Vector2.ZERO          # 镜头挪开多少（main._cam_target 加上）
 var talk: Node2D
 var game: Control                    # 偷窃小游戏，开着的时候才有
@@ -285,6 +287,8 @@ func _fly() -> void:
 	var a: Node2D = main.area
 	if a != null and drones.any(func(d): return is_instance_valid(d) and d.get_parent() == a):
 		_shift_change(a)
+		if main.busy and main.fade.modulate.a >= 0.95:           # 她睡着了（day.gd），全黑着
+			for d in drones: if is_instance_valid(d): d.overnight()
 		return
 	drones.clear()
 	slider = null
@@ -294,6 +298,7 @@ func _fly() -> void:
 	tether = null
 	cellar = null
 	stable = null
+	wet = null
 	pickings = null
 	ears = null
 	drinker = null
@@ -327,6 +332,9 @@ func _fly() -> void:
 	stable = STABLE.new()
 	a.add_child(stable)
 	stable.build(self)
+	wet = WET.new()
+	a.add_child(wet)
+	wet.build(self)
 	pickings = PICKINGS.new()
 	a.add_child(pickings)
 	pickings.build(self)

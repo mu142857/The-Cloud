@@ -1,6 +1,6 @@
 """把画好的门收成游戏要的样子，放在 云/art/sand_town/门/成品/：
   doors.png   所有门扇一张大图：一扇一行，一格一格往右排，最后一格是门洞里的暗
-  doors.json  每栋房子：box 前墙占哪一块，doors 每扇门的洞、门扇在大图哪儿；body 主角四格多大；mouths 换地方的三对洞口
+  doors.json  每栋房子：box 前墙占哪一块，doors 每扇门的洞、门扇在大图哪儿；body 主角四格多大；mouths 换地方的四对洞口
   前墙/块_房子.png   改过门洞的前墙
 python3 -B 装门.py        只出成品
 python3 -B 装门.py 装     再拷进 cloud_steam（要先问过主对话），拷完要 --import
@@ -17,7 +17,8 @@ R=Path(__file__).resolve().parents[4]; ART_=R/'cloud_steam/art/newlook/areas'; O
 凉沟={'sand_lg_kou/houses/cong':[74,34,102,88],'sand_lg_yao/houses/jie':[55,38,82,92],'sand_lg_yao/houses/lao':[87,38,114,92],'sand_lg_an/houses/quan':[58,31,86,88]}       # 屋外画在崖上，只有洞
 路口={'sand_zhenxi/沟里':dict(arch=[2,0,18,53],land=[0,0],wet=True),'sand_qu_x1/下西口':dict(arch=[0,0,18,53],land=[160,0],wet=True),
      'sand_ji_x2/窖水路口':dict(arch=[2,0,13,50],land=[0,0],wet=True),'sand_qu_x1/窖水路口':dict(arch=[-20,0,14,46],land=[0,0],wet=True),
-     'sand_zhenxi/车马店口':dict(arch=[23,0,9,40],land=[0,0]),'sand_qu_s1/上西口':dict(arch=[4,0,12,43],land=[0,0])}
+     'sand_zhenxi/车马店口':dict(arch=[23,0,9,40],land=[0,0]),'sand_qu_s1/上西口':dict(arch=[4,0,12,43],land=[0,0]),
+     'sand_tukeng/坑壁梯顶':dict(arch=[2,0,19,26],land=[0,0],wet=True),'sand_qu_x3/岔渠口':dict(arch=[-9,0,17,28],land=[-14,0],wet=True)}
 def 读(p): return np.array(Image.open(p).convert('RGBA'))
 def 框(a): ys,xs=np.nonzero(a[...,3]>0); return [int(xs.min()),int(ys.min()),int(xs.max())+1,int(ys.max())+1]
 def 收():

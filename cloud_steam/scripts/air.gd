@@ -42,7 +42,10 @@ var _from := "noon"
 var _to := "noon"
 var _next := ""                      # 正在换的时候又要换：等这次换完
 var _turn := 1.0
-var _deg := {}                       # 每一段从晌午往傍晚走了几成（data/day.json）。空的 = 旧画面，四段各有各的图
+var _own := false                    # 新画面：图只有晌午、傍晚两套，四段的数在 data/day.json。旧画面四段各有各的图
+var _goal := "noon"                  # 正往哪一段走
+var _row0 := {}                      # 这一趟从什么数
+var _row1 := {}                      # 到什么数
 var _k0 := 0.0                       # 从几成
 var _k1 := 1.0                       # 到几成
 var _sec := 0.0                      # 这一趟变多久，0 = 照 spec 的「过渡」
@@ -80,7 +83,7 @@ func _ready() -> void:
 		shade_out.air = self
 		add_child(shade_out)
 	for q in spec["地下"]: _ground.append(Vector2(q[0], q[1]))
-	if fresh: _deg = DAY.book()["几成"]
+	_own = fresh
 	if "--airtest" in args:
 		var t: Node = load("res://scripts/air_selftest.gd").new()
 		t.main = main
@@ -109,7 +112,7 @@ func _bind(a: Node2D) -> void:
 	on = a != null and a.id == str(spec["只在"])
 	if not on: return
 	if mats.is_empty(): _make()
-	set_part(main.part if _deg else _part(), true, false)
+	set_part(main.light_part() if _own else _part(), true, false)
 	home = a.book.home_at
 	if sun: _sun_up(a)
 	_hang_area()
@@ -332,7 +335,7 @@ func _sun_up(a: Node2D) -> void:
 			if not sun.has_block(id) and not sun.book["不用填"].has(id): sun.bare.append(Rect2(b.rect.position - home, b.rect.size))
 			elif sun.has_block(id):
 				for r in sun.book["块"][id].get("照旧", []): sun.bare.append(Rect2(r[0], r[1], r[2], r[3]))      # 填好的块里晒不到太阳的窖，照平常画
-	sun.set_part(main.part if _deg else _from, true)
+	sun.set_part(main.light_part() if _own else _from, true)
 
 ## 世界坐标 p 那里的光柱归不归太阳光画：填好的块归它，没填的、--nosun 的还当图画（stream.gd 问）
 func sun_at(p: Vector2) -> bool:
@@ -407,18 +410,25 @@ func _floor_below(x: float) -> float:
 
 ## 现在按哪一段的颜色。没单独调的段照别的
 func _part() -> String:
-	return spec.get("时段照", {}).get(main.part, main.part)
+	return spec.get("时段照", {}).get(main.light_part(), main.light_part())
 
 # ---------------------------------------------------------------- 时间
 ## 换到 p 那一段，慢慢变过去。now_ = true 马上变（测试、出图用）
 func set_part(p: String, now_ := false, push := true) -> void:
 	if sun and push: sun.set_part(p, now_)
-	if _deg:                             # 新画面只有晌午、傍晚两套图，别的段在中间。换到一半又换，从这会儿接着走
+	if _own:                             # 换到一半又换，从这会儿接着走
 		_from = "noon"
 		_to = "evening"
-		_k0 = float(_deg[p]) if now_ else _mixed()
-		_k1 = float(_deg[p])
-		_turn = 1.0 if now_ or _k0 == _k1 else 0.0
+		var row := DAY.light(spec["时段"], p)
+		var k := smoothstep(0.0, 1.0, _turn)
+		var mid := {}
+		if not now_: for key in row: mid[key] = DAY.mix(_row0[key], _row1[key], k)
+		_row0 = row if now_ else mid
+		_k0 = DAY.deg(p) if now_ else _mixed()
+		_row1 = row
+		_k1 = DAY.deg(p)
+		_goal = p
+		_turn = 1.0 if now_ else 0.0
 		if now_ and push: _push()
 	elif now_:
 		_from = p
@@ -459,8 +469,8 @@ func _tint() -> void:
 	if sun: sun.plain({"plain_lit": q.lit, "plain_below": q.below, "plain_room": q.room, "plain_ground": _floor.ground, "plain_grounds": float(_floor.grounds)})
 
 func _step(dt: float) -> void:
-	if _deg:
-		if float(_deg[main.part]) != _k1: set_part(main.part)
+	if _own:
+		if main.light_part() != _goal: set_part(main.light_part())
 	elif _part() != (_next if _next != "" else _to): set_part(_part())
 	_left += dt
 	var every: float = spec["一格"]
@@ -499,9 +509,9 @@ static func _mix(a: Variant, b: Variant, k: float) -> Variant:
 func _push() -> void:
 	stats.push += 1
 	var k := _mixed()
-	var a: Dictionary = spec["时段"][_from]
-	var b: Dictionary = spec["时段"][_to]
-	for key in a: now[key] = _mix(a[key], b[key], k)
+	var a: Dictionary = _row0 if _own else spec["时段"][_from]
+	var b: Dictionary = _row1 if _own else spec["时段"][_to]
+	for key in a: now[key] = _mix(a[key], b[key], smoothstep(0.0, 1.0, _turn))
 	var c: Dictionary = spec["云影"]
 	var ring: Dictionary = _area.ring_at(_area.origin.x + 240.0) if _area.stream else {"w": 0.0, "home_at": Vector2.ZERO}
 	home = _area.room_at(_area.origin + Vector2(240, 135)).home if _area.stream else Vector2.ZERO
@@ -564,7 +574,10 @@ static func _gap(r: Rect2, p: Vector2) -> float:
 ## 每帧：远处的层走到哪了；她在不在屋里
 func _scroll() -> void:
 	var cam: Vector2 = _area.origin
-	if sun and _area.backdrop: _area.backdrop.night = float(sun.now["夜"])
+	if sun and _area.backdrop:
+		_area.backdrop.night = float(sun.now["夜"])
+		_area.backdrop.low = float(sun.now["日低"])
+		_area.backdrop.wash = Color(sun.now["天"][0], sun.now["天"][1], sun.now["天"][2])
 	for n in _far:
 		var v: Vector2 = _far[n].speed
 		_far[n].mat.set_shader_parameter("cam", cam)

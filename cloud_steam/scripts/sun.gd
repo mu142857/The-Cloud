@@ -84,6 +84,7 @@ var _spots: Array = []               # 镜头附近的几「处」
 
 func _init() -> void:
 	process_priority = 90            # 等人和镜头都走完这一帧
+	_parts()
 
 func open(map_name: String, eye_: Callable, z := {}) -> void:
 	map = map_name
@@ -456,16 +457,15 @@ func _cam() -> Vector2:
 	return (eye.call() as Vector2) - home if eye.is_valid() else Vector2.ZERO
 
 # ---------------------------------------------------------------- 时间
-## 早上、下午没有自己的数：在晌午和傍晚中间，几成写在 data/day.json
-func _between(p: String) -> void:
-	if spec["时段"].has(p): return
-	var row := {}
-	for key in spec["时段"]["noon"]: row[key] = _mix(spec["时段"]["noon"][key], spec["时段"]["evening"][key], float(DAY.book()["几成"][p]))
-	spec["时段"][p] = row
+## 四段各是什么样：早上、下午的数在 data/day.json。日低、天 是 sun.json 里没有的两样，晌午 0 和不乘，傍晚 1 和不乘
+func _parts() -> void:
+	var t: Dictionary = spec["时段"]
+	t.noon.merge({"日低": 0.0, "天": [1, 1, 1]})
+	t.evening.merge({"日低": 1.0, "天": [1, 1, 1]})
+	for p in ["morning", "afternoon"]: t[p] = DAY.light(t, p)
 
 ## 换到 p 那一段，慢慢变过去。hard = true 马上变
 func set_part(p: String, hard := false) -> void:
-	_between(p)
 	if hard:
 		_from = p
 		_to = p
@@ -489,18 +489,10 @@ func press_to(k: float) -> void:
 func turning() -> bool:
 	return _turn < 1.0
 
-static func _mix(a: Variant, b: Variant, k: float) -> Variant:
-	if a is Array:
-		var out := []
-		for i in a.size(): out.append(_mix(a[i], b[i], k))
-		return out
-	if a is String: return "#" + Color(a).lerp(Color(b), k).to_html(false) if k > 0.0 and k < 1.0 else a if k <= 0.0 else b
-	return lerpf(a, b, k)
-
 ## 颜色和形状推给所有材质。只在换段、添新材质的时候做
 func _push() -> void:
 	var k := smoothstep(0.0, 1.0, _turn)
-	for key in spec["时段"][_to]: now[key] = _mix(spec["时段"][_from][key], spec["时段"][_to][key], k)
+	for key in spec["时段"][_to]: now[key] = DAY.mix(spec["时段"][_from][key], spec["时段"][_to][key], k)
 	now["影压"] = float(now["影压"]) * (1.0 - 0.45 * _press)
 	var body := {"edge_top": _rgb(now["亮边"]), "edge": _rgb(now["侧边"]), "edge_under": _rgb(now["边下"]), "edge_dull": _rgb(now["影边"]), "mul_lit": _v(now["亮"]), "mul_dull": _v(now["暗"]), "home": home}
 	body.merge(_plain)
@@ -534,7 +526,7 @@ func _process(dt: float) -> void:
 		else: _near()
 	var cam := _cam()
 	var q := _sky_at(cam)
-	var s: Vector2 = SKY.light(q[0], q[1], float(now["夜"]))          # 漫天沙的时候照沙里那团大光
+	var s: Vector2 = SKY.light(q[0], q[1], float(now["日低"]))          # 漫天沙的时候照沙里那团大光
 	_haze = SKY.shadow(q[0].x, q[1])
 	at = cam + s
 	for m in _lit(): m.set_shader_parameter("sun", at)
@@ -561,7 +553,7 @@ func _sky_at(cam: Vector2) -> Array:
 ## 画着的太阳在屏幕上哪儿
 func sun_on_screen(cam: Vector2) -> Vector2:
 	var q := _sky_at(cam)
-	return SKY.sun(q[0], q[1], float(now["夜"]))
+	return SKY.sun(q[0], q[1], float(now["日低"]))
 
 func _shadows(cam: Vector2) -> void:
 	for p in _piles.values(): RenderingServer.canvas_item_clear(p.get_canvas_item())

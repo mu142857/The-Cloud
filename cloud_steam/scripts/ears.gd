@@ -7,7 +7,7 @@ extends Node2D
 ## 过去：大喝水的一口气九秒半，最后四秒在吼。吼的时候它听不见，花口缩起来抖，墙灰往下掉；灰稀了就是快停了。
 ## 怎么学会：每层一只老鼠。她走近了，老鼠在静的时候跑，被喷回来；吼的时候跑，过去了。
 ## 清掉：顺着管子往东有一个松了的接头，拔下来，这一层两只都瘪了，老鼠也不躲了。拔也响，也得挑吼的时候。记在存档里（flag），以后一直通。
-##   以后大喝水的清掉了（breath.gone），全都跟着睡。
+##   以后大喝水的清掉了（breath.gone），全都跟着睡。接头还拔得下来，这时候静着拔也没人听，管子里剩的一口气照样把卡着的东西吐出来。
 ## 图在 art/newlook/ears/。墙灰、淘叔耳朵里的布、管子里的鼓包还是这里画的。
 
 const DATA := "res://data/ears.json"
@@ -62,7 +62,7 @@ func build(l: Node) -> void:
 		g["came"] = -1                                         # 上回被喷时从哪头来的
 		g["alert"] = false                                     # 喷过以后还竖着，到下一声吼
 		g["spit"] = 9.0 if main.flag(str(f.flag)) else -1.0     # 拔下来几秒了
-		if not _off(f):
+		if not _pulled(f):
 			g.act = {"at": "", "pos": home + Vector2(float(f.joint), _ground(float(f.joint), float(f.y))), "flag": str(f.flag), "kind": "拔下来", "other": Vector2(INF, INF), "run": str(f.id), "pic": {}, "pic_at": Vector2.ZERO, "by": self}
 			area.actions.append(g.act)
 		floors.append(g)
@@ -98,6 +98,10 @@ func roar_t() -> float:
 func _off(f: Dictionary) -> bool:
 	return main.flag(str(f.flag)) or law.choked()
 
+## 这一层的接头已经拔下来了
+func _pulled(f: Dictionary) -> bool:
+	return main.flag(str(f.flag))
+
 func _ground(x: float, near: float) -> float:
 	return area.floor_y(home.x + x, home.y + near, 40.0) - home.y
 
@@ -111,7 +115,7 @@ func why_not(_a: Dictionary) -> String:
 func run(what: String) -> bool:
 	if not (_hit.is_empty() and _pull.is_empty() and _drag.is_empty()): return false
 	for f: Dictionary in floors:
-		if f.id != what or _off(f): continue
+		if f.id != what or _pulled(f): continue
 		_pull = {"floor": f, "t": 0.0, "heard": false}
 		main.player.frozen = true
 		law.sfx("wire_scrape")
@@ -124,7 +128,7 @@ func _pulling(dt: float) -> void:
 	var f: Dictionary = _pull.floor
 	if was < float(all.pull_loud) and _pull.t >= float(all.pull_loud):
 		law.sfx("tools_clink")
-		if roar_t() < 0.0:                                     # 静的时候拔，铁碰铁，它听得一清二楚
+		if roar_t() < 0.0 and not _off(f):                     # 静的时候拔，铁碰铁，它听得一清二楚
 			var e: Dictionary = f.ears[-1]
 			_pull = {}
 			_wake(f, e)
@@ -320,7 +324,7 @@ func _physics_process(dt: float) -> void:
 	for f: Dictionary in floors:
 		f.gone = move_toward(f.gone, 1.0 if _off(f) else 0.0, dt / 0.8)
 		if loud >= 0.0 or _off(f): f.alert = false
-		if not f.act.is_empty() and _off(f) and _pull.is_empty():      # 大喝水的先没了：接头不用拔了
+		if not f.act.is_empty() and _pulled(f) and _pull.is_empty():
 			area.actions.erase(f.act)
 			f.act = {}
 		if f.spit >= 0.0: _spitting(f, dt)

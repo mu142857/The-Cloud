@@ -69,7 +69,7 @@ func at() -> Vector2:
 			return from.lerp(main.player.feet() - d.home + Vector2(0, -8), k) - Vector2(0, 4.0 * float(_toss.high) * k * (1.0 - k))
 		var x: float = lerpf(from.x, _spot(), k if float(_toss.high) > 0.0 else 1.0 - pow(1.0 - k, 2.0))
 		return Vector2(x, lerpf(from.y, _ground(x), k) - 4.0 * float(_toss.high) * k * (1.0 - k))
-	if _sits(): return Vector2(_well() - 4.0 * _f() + slid, _ground(_well()) + SEAT)
+	if _sits(): return Vector2(_well() - 4.0 * _f() + slid, _ground(_well() + slid) + SEAT)
 	var x2: float = _spot() + slid
 	return Vector2(x2, _ground(x2))
 
@@ -270,7 +270,7 @@ func _hand() -> void:
 	who.startle(HAND, 0.0)
 	main.player.frozen = true
 	main.player.velocity = Vector2.ZERO
-	if main.player.look.has_method("reach"): main.player.look.reach(who.position + Vector2(15.0 * _f(), -20.0))      # 她伸出来的那只手
+	if main.player.look.has_method("reach"): main.player.look.reach(who.position + Vector2(25.0 * _f(), -25.0))      # 她伸出来的那只手
 
 func _arm_back() -> void:
 	if not bool(_give.get("held", false)): return

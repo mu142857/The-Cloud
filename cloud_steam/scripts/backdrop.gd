@@ -22,6 +22,8 @@ var things: Array[Dictionary] = []  # {node, spec, kind, road}
 var uses := {}                      # 图的路径 → [用它的：Sprite2D，或者 [天的哪层, 着色器里叫什么]]
 var have := {}                      # 已经到手的图
 var sky: RefCounted = null           # sky.gd，新背景才有
+var low := 0.0                      # 太阳往下掉了几成
+var wash := Color.WHITE             # 天的几层乘什么
 var night := 0.0                    # 几成傍晚，只有天自己换图；别的层乘颜色归 sun.gd
 var boxes: Array[Rect2] = []        # 镜头框碰到哪一片就看得见这套背景（世界坐标）：镇上这一片，加上别处也露这套背景的房间（area.gd 加的）
 var homes: Array[Vector2] = []      # 上面每一片的原点（世界坐标），和 boxes 一一对着
@@ -189,7 +191,7 @@ func sync(cam: Vector2, rel: Vector2, here: float, deep := false) -> void:
 	if not visible: return
 	modulate.a = a
 	var at: Vector2 = rel.clamp(Vector2(spec.reach[0], spec.reach[2]), Vector2(spec.reach[1], spec.reach[3])) - area.v(spec.zero)
-	if sky: sky.sync(cam, at + area.v(spec.zero), deep, night)
+	if sky: sky.sync(cam, at + area.v(spec.zero), deep, night, low, wash)
 	for i in pics.size():
 		var l: Dictionary = spec.layers[i]
 		if l.get("sky", false): continue

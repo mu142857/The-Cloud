@@ -387,6 +387,8 @@ def path(*names): return [[round(q[0] - X0, 1), round(q[1] - Y0, 1)] for n in na
 WALKS = dict(剃头桥洞=[path("剃头摊西~接缝1430_968", "接缝1430_968~剃头摊东")], 木廊西=[path("木廊一西~木廊一中", "木廊一中~折中")], 药铺前=[path("木廊二西~墩梯二上", "墩梯二上~晒药梯顶", "晒药梯顶~下货梯脚", "下货梯脚~木廊二东")],
              挂铺=[path("木廊三西~挂铺三梯脚", "挂铺三梯脚~驴坡顶"), path("挂铺二左~挂铺二上", "挂铺二上~挂铺二右")], 茶馆=[path("木廊四西~墩梯四上", "墩梯四上~茶馆台阶脚"), path("茶馆顶西~茶馆顶中", "茶馆顶中~茶馆顶东")], 缝补桥洞=[path("茶馆台阶脚~缝补摊", "缝补摊~东坡中台")])
 flow = [dict(id=f["id"], line=[[round(q[0] - X0, 1), round(q[1] - Y0, 1)] for q in G.joined("路西头~沟西沿", "沟西沿~沟底", "沟底~沟东沿", "沟东沿~路东头")], a=f["from_"] - X0 + 20, b=f["to"] - X0 - 20, crowd=f["crowd"], way=f["way"], clear=[[-668, -536]]) for f in G.D["flow"]]                 # clear：沟底堆着筐和破缸，站在后头只剩半个身子，这一段不站人
+gate = flow[0]                                                                     # 赶集路的活板立着（tether.gd）的时候：人在牛的西边排队，头一个站在桥头；落了板从桥面过去，头几个回头看残骸
+gate["gate"] = dict(a=gate["a"], b=4430 - X0, ahead=4560 - X0, crowd=dict(morning=3, noon=2, afternoon=3, evening=2), way="往右", line=[q for q in gate["line"] if not 4520 - X0 < q[0] < 4840 - X0], look=4884 - X0)
 for f in J.D["flow"]:
     if not any(f["crowd"].values()): continue
     ls = [DECK] if f["layer"] == "桥面" else [BED] if f["layer"] == "河床" else WALKS[f["id"]]

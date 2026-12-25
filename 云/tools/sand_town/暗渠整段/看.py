@@ -3,6 +3,7 @@
 import sys, json, types, tempfile; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H.parent / '把关')); A = sys.argv[1:]; sys.argv = ['看']
 import 连着走 as W, 打磨 as M; from PIL import Image; import numpy as np
 V, P, G = M.book(); 根 = H.parents[2] / 'art/sand_town/暗渠整段/待审'; 夹 = 根 / '坑和管'
+前移 = {'石拱': None, '渔网_动': ([2065, -1386], 1900), '吊灯_动': ([860, -1426], 780)}      # 等 sand-far 真挪好了就清空
 闸 = ('关', 0); 格_ = lambda k: 闸[1] if k.get('态') == '抬' else k['格'] * 14 // 24
 def 落光(L):                                                   # 井口的光改成落在管子上：用 sand-light 的 街影/格栅光.py 现算，图只放临时文件夹，不写回
     sys.path.insert(0, str(H.parent / '街影')); import 格栅光 as K
@@ -24,8 +25,10 @@ def 拍_(f, x, y, 段, 净, 旧, 镜):
         exec(W.码(t), m.__dict__)
         if not 旧:
             L = m.J['wide']; 落光(L)
+            for n_, v_ in 前移.items():                               # 前景试新位置：None 是拿掉，不然是 (at, ref)
+                for w in [w for w in L if w['pic'].split('/')[-1] == n_ + '.png' and '/前/' in w['pic']]: L.remove(w) if v_ is None else w.update(at=list(v_[0]), ref=v_[1])
             for w in [w for w in L if w['layer'] == '水' and w['pic'].split('水_')[-1][:2] in ('x1', 'x2', 'x3')]:      # 重算过倒影的水：整条水剪成游戏里那样一段一段
-                b = w['pic'].split('水_')[-1][1]; q_ = 根 / f'倒影/sand_qu_x{b}'
+                b = w['pic'].split('水_')[-1][1]; q_ = H.parents[2] / f'art/sand_town/逆光/暗渠/sand_qu_x{b}'
                 if not (q_ / '水_0.png').exists(): continue
                 o_ = json.loads((H.parents[2] / f'art/sand_town/逆光/暗渠/sand_qu_x{b}/位置.json').read_text())['动画']['水']; u, v = w['at'][0] - 640 - (int(b) - 1) * 1200 - o_['x'], w['at'][1] + 1400 - o_['y']; 条 = Image.new('RGBA', (w['size'][0] * 8, w['size'][1])); [条.paste(Image.open(q_ / f'水_{i}.png').convert('RGBA').crop((u, v, u + w['size'][0], v + w['size'][1])), (i * w['size'][0], 0)) for i in range(8)]
                 f_ = Path(tempfile.gettempdir()) / ('看_' + Path(w['pic']).name); 条.save(f_); w['pic'] = 'res://' + str(f_)

@@ -145,7 +145,7 @@ static func morph(ball: Image, goal: Image) -> Array:
 			var x := q.x + int(roundf(slide * smoothstep(0.0, 0.5, t)))
 			var y := q.y + int(dy)
 			if sink > 0.05:
-				x = roundi(mouth + (x - mouth) * lerpf(1.0, thin, minf(sink * 2.5, 1.0)))
+				x = roundi(mouth + (x - mouth) * lerpf(1.0, thin, smoothstep(0.58, 0.88, t)))
 				if y >= g.position.y and absf(x - mouth) >= half - 1.0: continue
 			if x < 0 or x >= W or y < 0 or y >= H: continue
 			if done and y >= g.position.y and (sink > 0.05 or x >= span[y].z and x < span[y].w): continue
@@ -161,17 +161,45 @@ static func morph(ball: Image, goal: Image) -> Array:
 	out.append([null, goal])
 	return out
 
+## 变完那一下：[墩矮两格, 口沿歪过来, 歪过去]。土包软，只墩一下
+static func bump(goal: Image, soft: bool) -> Array:
+	var g := goal.get_used_rect()
+	var h := g.size.y
+	if h < 10: return [goal, goal, goal]
+	var low := MIMIC._on_canvas_at(MIMIC._fit_rows(goal.get_region(g), h - (2 if h > 20 else 1)), g.position.x, g.end.y)
+	if soft: return [low, low, goal]
+	var out := [low]
+	var rim := clampi(h / 6, 2, 5)
+	for d: int in [1, -1]:
+		var im := goal.duplicate() as Image
+		im.fill_rect(Rect2i(0, g.position.y, W, rim), Color.TRANSPARENT)
+		im.blit_rect(goal, Rect2i(g.position.x, g.position.y, g.size.x, rim), g.position + Vector2i(d, 0))
+		out.append(im)
+	return out
+
 static func _solid(c: Color) -> Color:
 	return Color(c.r, c.g, c.b, 1.0)
 
-## 一列一列跟着坡走。硬东西不跟着坡斜，站直了，高的那边底下埋进坡里：k = 站直几成，base = 站在哪么低
-static func settle(im: Image, drops: PackedInt32Array, base: int, k: float, pad: int, more: int) -> Image:
-	if pad == 0 and more == 0 and base == 0: return im
+## 一列一列跟着坡走：k = 0 是她缩成一团时的样子（drops），k = 1 是东西该站的样子（aim）。land 是真的地面，陷进坡里的不画，只咬住一格
+static func settle(im: Image, drops: PackedInt32Array, aim: PackedInt32Array, land: PackedInt32Array, k: float, pad: int, more: int) -> Image:
+	if pad == 0 and more == 0: return im
 	var out := Image.create_empty(W, H + pad + more, false, Image.FORMAT_RGBA8)
 	for x in W:
-		var d := roundi(lerpf(drops[x], base, k))
-		var tall := mini(H, FY + 1 + drops[x] - d)            # 陷进坡里的不画，只咬住一格
+		var d := roundi(lerpf(drops[x], aim[x], k))
+		var tall := mini(H, FY + 1 + roundi(lerpf(drops[x], land[x], k)) - d)
 		if tall > 0: out.blit_rect(im, Rect2i(x, 0, 1, mini(tall + 1, H)), Vector2i(x, pad + d))
+	return out
+
+## 每一列该放在多低。土包贴着坡；硬东西站直，高的那边埋进坡里，埋掉的不超过四成半：又宽又矮的（倒扣的船）就顺着坡躺
+static func aim_of(goal: Image, land: PackedInt32Array, soft: bool) -> PackedInt32Array:
+	if soft: return land
+	var low := base_of(goal, land)
+	var high := low
+	for x in W: for y in range(H - 9, H):
+		if goal.get_pixel(x, y).a > 0.5: high = mini(high, land[x])
+	var k := clampf(goal.get_used_rect().size.y * 0.45 / maxf(low - high, 1.0), 0.0, 1.0)
+	var out := PackedInt32Array()
+	for x in W: out.append(roundi(lerpf(land[x], low, k)))
 	return out
 
 ## 站直的东西底下最低的那一列

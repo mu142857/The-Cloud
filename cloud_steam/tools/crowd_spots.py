@@ -12,6 +12,7 @@ KNOT = json.loads(re.search(r"const KNOT := (\[.*?\]\])", GD)[1]); APART = float
 KIN = json.loads(re.search(r"const KIN := (\[.*?\])", GD)[1])
 OVER = {k: json.loads(re.search(r"const %s := (\{.*\})" % k, (ROOT / "scripts/big_scale.gd").read_text())[1]) for k in ("BEFORE", "AFTER")}
 SCREEN = [float(v) for v in re.search(r"const SCREEN := Vector2\(([\d.]+), ([\d.]+)\)", GD).groups()]
+SHUT = (ROOT / "art/newlook/tether/活板.png").exists() or "--活板" in sys.argv      # 赶集路的活板立着：人在桥西头排队（crowd.gd 的 _watch_gate）
 BOOK = {}
 S = [1]
 
@@ -71,6 +72,7 @@ def people(part, gone=False):
         if part not in k["when"]: continue
         keep.append(dict(id="", who=q["who"], x0=k["x"], x1=k["x"], line=[[k["x"], k["y"]]], facing=int(k["facing"]), t0=float(no % 50), act="haggle", home=k.get("house", ""))); mine.append((k["x"], k["y"]))
     for n, f in enumerate(spec["flow"]):
+        if SHUT and not gone and "gate" in f: f = f | f["gate"]
         lv = f["crowd"][part]
         if f["id"] in over: lv = over[f["id"]]["crowd"][PARTS.index(part)]; f = f | over[f["id"]]
         if not lv: continue

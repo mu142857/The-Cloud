@@ -72,7 +72,7 @@ func build(l: Node) -> bool:
 	process_priority = 91                                            # 比飞碟画图早一点
 	_back = _canvas(area.chen_z - 1, _draw_back)
 	_front = _canvas(area.chen_z + 2, _draw_front)
-	_open = gone or not spec.has("wall") or main.flag("ji_scale_gone")                       # 老存档大秤都清了，人可能在东边：不拦
+	_open = gone or not spec.has("wall")                              # 先从背后清了大秤也一样要清它：读档总是从飞船那头开始，不会关在东边
 	if gone: return true
 	if not _open: _shut()
 	_tie_key = _key("绕紧绳子", area.v(spec.post), "tie")
@@ -154,16 +154,19 @@ func _physics_process(dt: float) -> void:
 		_wall = null
 		_open = true
 		_thud = 0.0
-		law._cam_v += Vector2(0, 50.0)
-		law.sfx("wood_knock")
+		_quake(50.0)
+		_sfx("wood_knock")
+		if _on_deck(float(spec.board[0]) - 76.0) and not main.player.carried and not main.player.frozen and not main.busy: main.player.knock(-1)      # 板子正好落在她站的地方：弹开
 	_ox_t += dt
+	if _on_deck(float(spec.deck[0])) and not main.player.carried: main.player.look.position.y += _bump()      # 主角这一帧已经摆好了，下一帧自己会重摆
 	if gone: return
 	if not is_instance_valid(_drone): _find()
 	_show_key(_tie_key, not tied and not _busy() and _bag_v == 0.0)
 	_show_key(_pull_key, not _busy())
 	_tie(dt)
 	_pull(dt)
-	if not _hung and _bag.y < float(spec.bag[1]):                     # 扔回来
+	if _hung: _carry_bag()                                           # 不看镜头在不在：她走开了也得照样扔回来
+	elif _bag_v > 0.0:                                               # 扔回来
 		_bag_v += 700.0 * dt
 		_bag.y += _bag_v * dt
 		if _bag.y >= float(spec.bag[1]):
@@ -171,8 +174,34 @@ func _physics_process(dt: float) -> void:
 			_bag_v = 0.0
 			_slip = false
 			_shook = 0.0
-			law.sfx("pat")
+			_sfx("pat")
 	if is_instance_valid(_drone): _tease(dt)
+
+## 布包在钩子上。刚咬住先把包袱拉长，底还在桥上；再往上才离地。飞碟半路没了（换时段），就当它松了手
+func _carry_bag() -> void:
+	if not is_instance_valid(_drone):
+		_hung = false
+		_slip = true
+		_bag_v = 0.01
+		return
+	_bag = (_drone.eye.round() + Vector2(roundf(_drone._swing), roundf(_drone._reach)) - home - _ear(3)).round()
+	_bag.y = minf(_bag.y, float(spec.bag[1]))
+
+## 她站在桥面上，从 x 往东
+func _on_deck(x: float) -> bool:
+	var f: Vector2 = main.player.feet() - home
+	return main.player.state == "ground" and f.x > x and f.x < float(spec.deck[1]) and absf(f.y - float(spec.bag[1])) < 12.0
+
+## 桥被扯一下、板子砸下来，桥上的东西和她一起上下颠
+func _bump() -> float:
+	return roundf(2.5 * exp(-6.0 * _thud) * sin(TAU * 6.0 * _thud)) if _thud < 0.8 else 0.0
+
+## 她走远了就不响、镜头也不震
+func _sfx(n: String) -> void:
+	if _seen(float(spec.bag[0])): law.sfx(n)
+
+func _quake(v: float) -> void:
+	if _seen(float(spec.bag[0])): law._cam_v += Vector2(0, v)
 
 func _find() -> void:
 	for d: Variant in law.drones: if is_instance_valid(d) and str(d.rule.id) == str(spec.drone): _drone = d
@@ -213,7 +242,7 @@ func _bite() -> void:
 	_was = 0.0
 	_yank_t = -1.0
 	_drone.bait()
-	law.sfx("nav_alert")
+	_sfx("nav_alert")
 
 ## 布包底下正中到钩子咬的那一点：放着的时候，吊着的时候（拉长了）
 func _ear(col: int = 0) -> Vector2:
@@ -239,7 +268,7 @@ func fly(t: float, dt: float) -> void:
 	else: _peek(s, over, down)
 	if _was < BITE and t >= BITE:
 		_hung = true
-		law.sfx("wire_scrape")
+		_sfx("wire_scrape")
 		d._shake(d.spec["机身"]["铃抖"])
 	_was = t
 
@@ -252,7 +281,7 @@ func _peek(s: float, over: float, down: float) -> void:
 	d._reach = d.HOOK
 	if s > 0.12 and not _slip:
 		_slip = true
-		law.sfx("rope_throw")
+		_sfx("rope_throw")
 	if _hung and s >= 0.7 + PEEK:
 		_hung = false
 		_bag_v = 0.01
@@ -272,13 +301,13 @@ func _strain(s: float, _dt: float, line: float, over: float, down: float) -> voi
 		d._power = 1.0 if n == 0 else 1.0 if fmod(_clock, 0.2) < 0.13 else 0.25
 		var was: float = _was - BITE - HEFT - 0.25
 		if pull >= 0.0 and (was < 0.0 or int(was / (HAUL / 3.0)) < n):
-			law.sfx("wire_scrape" if n < 2 else "tools_clink")
+			_sfx("wire_scrape" if n < 2 else "tools_clink")
 			d._shake(d.spec["机身"]["刹抖"])
 			_thud = 0.0
-			law._cam_v += Vector2(0, 18.0 + 10.0 * n)
+			_quake(18.0 + 10.0 * n)
 		_from = Vector2(d._off, d._up)
 		return
-	var k: float = minf((pull - HAUL) / DROP, 1.0)                    # 往东栽到铁栅上
+	var k: float = minf((pull - HAUL) / DROP, 1.0)                    # 往东栽进沟里
 	d._power = 0.0
 	d._lean = lerpf(8.0, 7.0, k)
 	d._off = lerpf(_from.x, home.x + _nose().x - line, k)
@@ -291,10 +320,10 @@ func _down() -> void:
 	gone = true
 	_crash = 0.0
 	_thud = 0.0
-	law._cam_v += Vector2(0, 110.0)                                  # 镜头跟着一震
+	_quake(110.0)                                  # 镜头跟着一震
 	_bag = area.v(spec.bag)
-	law.sfx("pan_bong")
-	law.sfx("jar_thump")
+	_sfx("pan_bong")
+	_sfx("jar_thump")
 	for a: Dictionary in [_tie_key, _pull_key]: _show_key(a, false)
 	_drone.led = null
 	_drone.queue_free()                                              # 残骸这一帧接上
@@ -335,9 +364,6 @@ func _process(_dt: float) -> void:
 	visible = Rect2(area.origin - home, Vector2(480, 270)).grow(160.0).intersects(Rect2(4400, 230, 560, 240))
 	if not visible: return
 	if main.air != null and main.air.mats.has("world"): for n: Node2D in [_back, _front]: n.material = main.air.mats.world
-	if _hung:                                                         # 刚咬住先把包袱拉长，底还在桥上；再往上才离地
-		_bag = (_drone.eye.round() + Vector2(roundf(_drone._swing), roundf(_drone._reach)) - home - _ear(3)).round()
-		_bag.y = minf(_bag.y, float(spec.bag[1]))
 	_back.queue_redraw()
 	_front.queue_redraw()
 
@@ -355,7 +381,7 @@ func _draw_back() -> void:
 	_draw_board()
 	if gone: _set_piece(_back, "残骸_后", "残骸", 0)
 	_draw_ox()
-	var post: Vector2 = area.v(spec.post) + Vector2(0, roundf(2.0 * exp(-6.0 * _thud) * sin(TAU * 6.0 * _thud)))
+	var post: Vector2 = area.v(spec.post) + Vector2(0, _bump())
 	var wound: int = 2 if tied else 1 if _tie_t >= 0.0 else 0
 	_cel(_back, "桥桩", wound, post)
 	var from: Vector2 = post + area.v(kit["桥桩"]["绳从哪出"][wound]) - area.v(kit["桥桩"]["脚"])
@@ -408,7 +434,7 @@ func _bag_col() -> int:
 	return 3 if _hung else [1, 2, 0][mini(int(_shook / 0.1), 2)]
 
 func _bag_at() -> Vector2:
-	return _bag if _hung else _bag - Vector2(roundf(4.0 * _jerk()), 0.0)
+	return _bag if _hung or _bag_v > 0.0 else _bag + Vector2(-roundf(4.0 * _jerk()), _bump())
 
 func _draw_front() -> void:
 	if not gone or _crash > 0.3:

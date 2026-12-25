@@ -47,9 +47,9 @@ def 画水(a, 原, t, 时):
     y, d = 水面(t); h, w = a.shape[:2]; y = y - 顶界; r = np.random.default_rng(int(t * 10)); 走 = int(t * 16); 午 = 时 == 'noon'; 亮 = np.array((206, 190, 148) if 午 else (226, 154, 100)); 沫 = np.array((222, 208, 172) if 午 else (238, 182, 132)); 中 = np.array((58, 80, 62) if 午 else (80, 74, 54)); 暗 = np.array((18, 30, 26)); 纹 = 水纹(原)
     断 = noise(w + 400, 3, 15, 2, 9)[1]; 细 = noise(w + 400, 3, 4, 2, 12)[1]; 碎 = np.stack([np.roll(noise(w + 400, 3, 7 + k % 4, 2, 21)[1], k * 173) for k in range(40)])
     for i in range(w):
-        g = 地列[i] + 12; 前 = 0 <= d[i] < 60; 顶 = int(round(y[i] + .8 * math.sin(i * .11 + t * 5) * (not 前))); 西亮 = max(0, 1 - i / 130)
+        g = 地列[i] + 12; 前 = 0 <= d[i] < 84; 顶 = int(round(y[i] + .8 * math.sin(i * .11 + t * 5) * (not 前))); 西亮 = max(0, 1 - i / 130)
         if 顶 >= g: continue
-        行 = np.arange(max(顶, 0), g); k = 行 - 顶; c = 纹[k % 28, (i + 走 // 2) % 124] * (1 - .10 * (k > 8))[:, None]; 路上 = 行 < g - 1; a[行, i] = np.where(路上[:, None], a[行, i] * .06 + c * .94, c)
+        行 = np.arange(max(顶, 0), g); k = 行 - 顶; c = 纹[k % 28, (i + 走 // 2) % 124]; 路上 = 行 < g - 1; a[行, i] = np.where(路上[:, None], a[行, i] * .06 + c * .94, c)
         for q in 行[1:]:      # 日头照进来的渠口那头，水上的碎光多
             if 碎[(q - 顶) % 40, (i + 走) % (w + 400)] > (.86 - .34 * 西亮 ** 1.5): a[q, i] = 亮 if 西亮 > .2 else 中
         if not 前:
@@ -58,9 +58,10 @@ def 画水(a, 原, t, 时):
         x_ = d[i]      # 浪的正面，脚薄，顶上陡
         for q in 行:
             v = q - 顶; z = math.sin(x_ * .42 - v * .9 + 走 * .7)
-            if z > .70 and 细[(i + q * 7) % w] > .30: a[q, i] = 中 * 1.25
-            elif z < -.82 and v > 1: a[q, i] = 暗
-        a[顶, i] = 沫 if x_ > 30 or 细[(i * 2 + 走) % w] > .46 else 中 * 1.3
+            淡 = max(0, x_ - 42) / 42      # 往浪背上去，纹慢慢散掉
+            if z > .70 and 细[(i + q * 7) % w] > .30 + .7 * 淡: a[q, i] = 中 * 1.25
+            elif z < -.82 and v > 1 and 细[(i * 2 + q * 5) % w] > 淡: a[q, i] = 暗
+        a[顶, i] = 沫 if 30 < x_ < 62 or x_ <= 30 and 细[(i * 2 + 走) % w] > .46 else 中 * 1.3 if x_ < 62 or 断[(i + 走) % w] < .6 else 亮
         if 33 < x_ < 58:
             for q in range(1, 1 + int(4.6 * 细[(i * 2 + 走 * 3) % w] * (1 - abs(x_ - 46) / 14) + .6)): a[min(顶 + q, h - 1), i] = 沫 if r.random() < .78 else 中 * 1.5
             if r.random() < .13: a[max(顶 - r.integers(2, 6), 0), max(i - r.integers(2, 9), 0)] = 沫
@@ -107,6 +108,8 @@ def 贴(a, q, x, y):      # 图、镇坐标左上角
     if x1 > x0 and y1 > y0: p = q[y0 - Y:y1 - Y, x0 - X:x1 - X]; m = p[..., 3] > 0; a[y0:y1, x0:x1][m] = p[..., :3][m]
 木盆, 草堆 = (Image.open(件夹 / f'渠尾的{n}.png').convert('RGBA') for n in ('木盆', '水草堆'))
 墩们 = [墩图(k) for k in range(4)]
+def 出gif(L, f, ms, k=2, 人=None):      # 调色板里单给她留一份，不然帽子和大衣会并进水的绿里
+    取 = [L[int(i * (len(L) - 1) / 5)] for i in range(6)]; w, h = L[0].size; 板_ = Image.new('RGB', (w, h * 6 + 200)); [板_.paste(q, (0, h * i)) for i, q in enumerate(取)]; 人 and [板_.paste(人.resize((80, 100), 0), (80 * i, h * 6 + 100 * j)) for i in range(w // 80) for j in range(2)]; pal = 板_.quantize(255, dither=0); P = [q.resize((q.width * k, q.height * k), 0).quantize(palette=pal, dither=0) for q in L]; P[0].save(f, save_all=True, append_images=P[1:], duration=ms, loop=0)
 def 漂(a, t):      # 木盆拴着绳子：浪一到被推出去，绷住，水晃回来又荡回来；草堆散掉一半跟着浪头走
     y, d = 水面(t); u = t % 口; r = np.random.default_rng(3)
     for q, 家, 远, 沉 in ((草堆, 750, 46, 7), (木盆, 798, 40, 6)):
@@ -156,7 +159,7 @@ if __name__ == '__main__':
         for i, v in enumerate(T): q = min(L, key=lambda z: abs(z[0] - v))[1]; o.paste(q.crop((60 if 哪 != '懂' else 0, 110, 420 if 哪 != '懂' else 360, 270)).resize((720, 320), 0), (720 * (i % 2), 330 * (i // 2)))
         o.crop((0, 0, 1440, 330 * ((len(T) + 1) // 2))).save(试 / 'q.png')
     if c == '出':
-        裁 = lambda q: q.crop((0, 100, 480, 270)); 甲 = 演(4.6, 18.9, 看懂); 出gif([裁(q) for _, q, _ in 甲], 存 / '浪_看懂了的.gif', 50); 乙 = 演(24.6, 34.2, 赶上, x0=975, 台=1); 出gif([裁(q) for _, q, _ in 乙], 存 / '浪_被赶上的.gif', 50)
+        裁 = lambda q: q.crop((0, 100, 480, 270)); 甲 = 演(4.6, 18.9, 看懂); 脸 = 甲[0][1].crop((16, 122, 66, 180)); 出gif([裁(q) for _, q, _ in 甲], 存 / '浪_看懂了的.gif', 50, 人=脸); 乙 = 演(24.6, 34.2, 赶上, x0=975, 台=1); 出gif([裁(q) for _, q, _ in 乙], 存 / '浪_被赶上的.gif', 50, 人=脸)
         丙 = 演(7.4, 8.9, [(0, '等')], 步=1 / 60); 出gif([w.crop((780 - 左界, 130, 1100 - 左界, 250)) for _, _, w in 丙[20:]], 存 / '浪_近看_慢三倍.gif', 50, 3)
         晚 = 演(4.6, 12.1, 看懂, 'evening'); 取 = lambda L, v: min(L, key=lambda z: abs(z[0] - v))[2]; o = Image.new('RGB', (1000 * 2, 7 * 300), (18, 14, 14))
         for i, (L, v) in enumerate(((甲, 5.0), (甲, 6.6), (甲, 8.0), (甲, 8.4), (甲, 11.0), (甲, 12.7), (晚, 8.2))): o.paste(取(L, v).crop((0, 118, 1000, 266)).resize((2000, 296), 0), (0, 300 * i))

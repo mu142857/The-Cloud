@@ -90,6 +90,7 @@ var brace := 0.0                     # 绳子在晃：蹲低、绕紧几成
 var tilt := 0.0                      # 走绳子往哪边歪，-1～1，胳膊和垂着的两条跟着找
 var over := false                    # 刚翻上来：还挂在边沿下面的先别切掉
 var curl_k := 0.0
+var curl_tip := 0.0                  # 缩着的时候触手尖那一小卷还留几成
 var curl_e := 0.0                    # 缩到几成（会弹一下）
 var curl_gy := 0.0                   # 缩到底时往下挪几格，脚才贴地
 
@@ -857,9 +858,10 @@ func curl_begin() -> void:
 	for l in legs: l.old = thin_out(shape(l), N)
 	puff = 0.0
 
-## k = 0 站直 1 缩到底
-func curl(k: float) -> void:
+## k = 0 站直 1 缩到底。lead = 触手比身子快多少；大于 2 就是变身：触手先收好，帽子最后才扣下来
+func curl(k: float, lead := 1.45) -> void:
 	curl_k = k
+	curl_tip = 1.0 - smoothstep(0.05, 0.4, k) if lead > 2.0 else 0.0
 	var e := -0.05 * sin(k / 0.14 * PI)
 	if k >= 0.14:
 		var q := (k - 0.14) / 0.86
@@ -876,7 +878,7 @@ func curl(k: float) -> void:
 			var u := j / (N - 1.0)
 			var a := mini(int(u * (n - 1)), n - 2)
 			var p := _pt(w, a).cubic_interpolate(_pt(w, a + 1), _pt(w, maxi(a - 1, 0)), _pt(w, mini(a + 2, n - 1)), u * (n - 1) - a)
-			var t := smoothstep(0.0, 1.0, clampf(k * 1.45 - 0.1 - (1.0 - u) * 0.3, 0.0, 1.0))
+			var t := smoothstep(0.0, 1.0, clampf(k * lead - 0.1 - (1.0 - u) * 0.3, 0.0, 1.0))
 			if on and l.i not in [1, 4]:                       # 躲在绳子上：前后四条伸出去绕着绳子，剩下两条盘着身子
 				var x := px + float(ROPE_AT[l.i]) * facing * 0.86
 				var end := Vector2(x, floor_at(x) - 1.0) - Vector2(px, py + gy)
@@ -969,7 +971,7 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 			z.resize(fine.size())
 			z.fill(0)
 			_coil(l, fine, z)
-		elif mode != "curl" and tuck > -7.0 and not (l.free and l.far):                   # 尖儿：伸出去时卷着，搭到地再摊开；站着时一卷一松
+		elif (mode != "curl" or curl_tip > 0.0) and tuck > -7.0 and not (l.free and l.far):                   # 尖儿：伸出去时卷着，搭到地再摊开；站着时一卷一松
 			var v := e - n[0]
 			var side := signf(v.x) if absf(v.x) > 2.0 else float(facing)
 			var turn := sin(clock * 13.0 + l.phase) * 0.5
@@ -981,7 +983,7 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 			var a := 0.0
 			for k in 5:
 				a += turn
-				e += Vector2(cos(a) * side, -sin(a))
+				e += Vector2(cos(a) * side, -sin(a)) * (curl_tip if mode == "curl" else 1.0)
 				fine.append(e)
 	var fat := maxf(thin, 1.75 * l.hold if mode in ["ground", "curl"] else 0.0)      # 绕着绳子的那几圈粗一点，才看得出在使劲
 	var long := 0.0

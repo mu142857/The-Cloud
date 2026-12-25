@@ -296,7 +296,7 @@ def solid(im, w):
 def glow(src):
     """刚放上去的那件有没有傍晚的暖橙（同名 _傍晚.png，一样大）：裁紧了叠在它上面，位置、格数、露几成都跟着它（stream.gd 的 _follow）"""
     f = moved.held(src.with_name(src.stem + "_傍晚.png")); on = wide[-1]
-    if src.parent != REDO or not f.exists(): return
+    if src.parent not in (REDO, REDO / "新件") or not f.exists(): return
     im = Image.open(f).convert("RGBA"); n = on.get("cells", 1); w, h = on["size"]; assert im.size == (w * n, h), f
     cut = [im.crop((i * w, 0, (i + 1) * w, h)) for i in range(n)]; box = [b for c in cut if (b := c.getbbox())]; l, t, r, b = min(q[0] for q in box), min(q[1] for q in box), max(q[2] for q in box), max(q[3] for q in box); row = Image.new("RGBA", ((r - l) * n, b - t))
     for i, c in enumerate(cut): row.paste(c.crop((l, t, r, b)), (i * (r - l), 0))
@@ -351,6 +351,22 @@ for name in FRONT:
         if cells > 1: assert max(q["sway"] + q.get("kick", [])) < cells, q
         wide.append({"layer": q["layer"], "pic": pic, "at": q["at"], "size": [w, h], "over": q["over"], "look": "new", "ref": q["ref"], "speed": q["speed"], **edges(Path(q["pic"]).stem, im, q["at"][1], fy), "part": name, **more, "solid": solid(im, w)})
         n_front += 1; glow(src)
+# 第四轮新加的（sand-far，前景/重画/新件/会动/会动.json）：过了审的才写在这儿，写的是归哪一段。还差 芦苇、锔钉、吊板（要让开人，在改）
+def fourth():
+    global n_front
+    book, d = read(REDO / "新件/会动/会动.json"), REDO / "新件"
+    for n, part in (("泥燕窝", "集市"), ("燕子_动", "集市"), ("染线_动", "集市"), ("石柱", "集市"), ("鱼篓", "集市"), ("石锚", "集市"), ("棚杆", "集市"), ("线轴", "暗上")):
+        q = book[n]; im = Image.open((d / "会动" if n.endswith("_动") else d) / f"{n}.png").convert("RGBA"); (w, h), c = q["size"], q.get("cells", 1); assert list(im.size) == q.get("sheet", [w * c, h]), n
+        assert "hang" in q or n in ("燕子_动",) or c == 1, n; body = np.concatenate([np.asarray(swing.pose(im, (w, h), q["hang"], flat=f)) for f in (-1, 0, 1)], 1) if "hang" in q else im
+        more = {k: q[k] for k in ("sheet", "hang", "cells", "sway", "start") if k in q}
+        if any("kick" in b for b in q.get("hang", {}).get("bits", [])): more["kick"] = [0] * 30      # 不是格子：stream.gd 借它的长度计时，三秒里跟着她摆一下（_shove）
+        wide.append({"layer": "近前", "pic": save(im, "前/" + n), "at": q["at"], "size": [w, h], "over": ["最前", 1], "look": "new", "ref": q["ref"], "speed": q["speed"], "fade_y": q["fade_y"], "flat": q["flat"], "leave": q["leave"], "part": part, **more, "solid": solid(body, w)})
+        n_front += 1
+        if "hang" not in q and c == 1: glow(d / f"{n}.png")
+fourth()
+far_town = read(REDO / "新件/远镇.json")      # 站在鼓楼顶回头看得见来时的陶瓦镇：和河谷一个速度，紧跟在它后面画
+put(REDO / "新件/远镇.png", "远新/远镇", False); new["layers"].insert(next(i for i, l in enumerate(new["layers"]) if l["name"] == "河谷") + 1, far_town["layer"])
+for t in far_town["things"]: n = Path(t["pic"]).stem; assert put(REDO / f"新件/{n}.png", "远新/" + n, False)[2] == [t["w"] * t["cells"], t["h"]], n; new["things"].append(t)
 for q in read(REDO / "渠底土.json"):              # 暗渠脚下的土断面，盖在地面前头（sand-far，前景第 6 轮）
     pic, cut, size = put(REDO / Path(q["pic"]).name, "新/渠/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
 for q in read(SRC / "街影/影.json"):               # 集市街上的影子：棚、摊、柱、房子落在地上的，白天傍晚各一套（sand-light 的 街影/出.py）。摊子挪了先重跑它
@@ -416,7 +432,7 @@ def grown(folder, names):
         q = book[n]; im = Image.open(d / f"{n}.png").convert("RGBA"); (w, h), c = q["大小"], q.get("格", 1); assert im.size == (w * c, h), (n, im.size, q); over = q.get("over", ["cliff", 1])
         if c > 1: moving("渠_" + n, [im.crop((i * w, 0, (i + 1) * w, h)) for i in range(c)], f"新/渠/{n}", q["镇"], over)
         else: still("渠_" + n, im, f"新/渠/{n}", q["镇"], over)
-grown("坑和管", ("坑", "陶管")); grown("拱和棚", ("棚", "拱", "滴水")); grown("坡和墙", ("后门", "火苗"))      # 陶坡、护墙等第 2 轮
+grown("坑和管", ("坑", "陶管")); grown("拱和棚", ("棚", "拱", "滴水")); grown("坡和墙", ("后门", "火苗", "陶坡", "护墙"))      # 陶坡、护墙要盖在渠底土上头，所以这一串写在渠底土后面
 for t in ("灯火", "光柱", "波光", "水"):
     for n, d, q in parts:
         x, y, a = CX + q["块"][0], CY + q["块"][1], q["动画"].get(t)
