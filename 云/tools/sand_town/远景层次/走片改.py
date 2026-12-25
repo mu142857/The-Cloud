@@ -1,12 +1,12 @@
 """把远景从最西走到最东拼成长条（把关/远景走片.py）以后，收最糟的五处。只挪位置、补接缝、补遮挡，认可过的山和天一格不动。
-python3 -B 走片改.py [沙尘 谷西 牛车 坡 数]  → art/sand_town/远景层次/走片/  和 走片.json；  走片改.py 试装 夹  → 把图和数摆进夹里，给 把关/远景走片.py --新 夹 看
+python3 -B 走片改.py [沙尘 谷西 牛车 坡 石拱 数]  → art/sand_town/远景层次/走片/  和 走片.json；  走片改.py 试装 夹 [暗渠]  → 把图和数摆进夹里，给 把关/远景走片.py --新 夹 看
 沙尘：赶集路上看得见的集市镇原来落到身后左边才淡掉，往前挪 挪 格，正好从石拱里看见它，跟着被沙吞掉。两张要一起换，走在桥上的人和旗、烟一起挪
 谷西：沙暴散开以后，那座孤石脚下空着、悬在天上，补一道矮沙梁托住；空谷里补一条从赶集路接到远镇的车路，路边一处歇脚的院子
 坡：集市东头远坡、近坡的头是一刀切的，改成一截一截错下去的石头"""
 import sys, json; from pathlib import Path; import numpy as np; from PIL import Image
 import 谷东 as 谷; from 谷东 import rgb2lab, lab2rgb, 云, 暖, 绿; D = 云 / 'art/sand_town'; 出 = D / '远景层次/走片'; 出.mkdir(parents=True, exist_ok=True)
 开 = lambda p: np.array(Image.open(D / p).convert('RGBA')); 存 = lambda a, n: Image.fromarray(np.where(a[..., 3:] > 0, a, 0).astype(np.uint8)).save(出 / f'{n}.png', optimize=True)
-挪 = 250
+挪 = 270
 def 沙尘():
     a, b = 开('背景/逆光/沙尘.png'), 开('逆光/陶瓦镇/sand_ganji/背景/沙尘_没有小集市.png'); c = np.s_[:62, 1150:1570]
     码 = lambda q: (q[..., 0].astype(int) << 16) + (q[..., 1].astype(int) << 8) + q[..., 2]; 沙 = set(np.unique(np.concatenate([码(b[:, s])[b[:, s, 3] > 0] for s in (np.s_[700:1100], np.s_[1600:1845])])).tolist())
@@ -87,23 +87,30 @@ def 坡():
         if d < 0: a[h + d:, i] = c[h + d:]
     a, _ = 错(a, 1752, [(0, 74), (26, 52), (70, 35), (92, 21), (151, 9), (196, 0)], 12, 全亮=True); a[:, :1600] = 原[:, :1600]; 存(a, '远坡_集')
     b = 开('逆光/集市/背景/近坡_集.png'); 原 = b.copy(); b, _ = 错(b, 3096, [(0, 66), (34, 47), (58, 26), (118, 15), (149, 6), (205, 0)], 41, .22); b[:, :2900] = 原[:, :2900]; 存(b, '近坡_集'); print('坡 好')
+def 石拱():
+    """石拱单拆一张：近坡_东 里不带它，坡顶照东边那段接过去；石拱 叠在 近坡_东 上头，同一层速度、同一个左上角，暗渠那边不画它"""
+    a = 开('远景层次/厚度/近坡_东.png'); Y, X = np.mgrid[:a.shape[0], :a.shape[1]]; 地 = 125; m = (Y < 地) & (X < 292) & (a[..., 3] > 0); 拱 = np.where(m[..., None], a, 0); b = a.copy(); b[m] = 0
+    for x in range(34, 292):
+        y0 = 105; q = a[y0:地, x + 285].copy(); 深 = min(1, (x - 34) / 14); 顶 = np.flatnonzero(q[:, 3]); 顶 = 顶[0] if len(顶) else 地 - y0; 留 = int(round((地 - y0 - 顶) * 深))
+        if 留: b[地 - 留:地, x] = q[顶:顶 + 留]
+    存(b, '近坡_东'); 存(拱, '石拱'); print('石拱', int(m.sum()))
 def 数():
     """接法：sand_jing.json 的 far_new 要改的几样，另存一份 走片.json；试装(J) 照它改一份，给 远景走片.py --新 用"""
     车 = lambda x, sp, 翻, st: dict(layer='谷西', pic='res://art/jing/远新/谷西_牛车.png', w=24, h=8, cells=4, ms=300, start=st, flip=翻, road='谷西路', speed=sp, x=x, mid=12, foot=1, dx=0, when=[53.5, 6, 60], **{'from': 1802, 'to': 2384})
-    q = dict(说明='远景走片第 1 轮（sand-far）。坐标都是那一层的', 换图={n: f'远景层次/走片/{n}.png' for n in ('沙尘', '沙尘_没有小集市', '远坡_集', '近坡_集')}, 去掉的层=['小集市'], 去掉的件=['集市_旗'], 路东_at=[830, 108],
+    q = dict(说明='远景走片第 1 轮（sand-far）。坐标都是那一层的', 换图={n: f'远景层次/走片/{n}.png' for n in ('沙尘', '沙尘_没有小集市', '远坡_集', '近坡_集', '近坡_东')}, 去掉的层=['小集市'], 去掉的件=['集市_旗'], 路东_at=[840, 108],
              往右挪=dict(格=挪, 路='桥路', 件=['赶路_牵驴', '赶路_袍子', '赶路_挑担', '赶路_背筐', '赶路_牛车', '远集市_旗', '远集市_烟']),
-             添层=dict(name='谷西', pic='res://art/jing/远新/谷西.png', speed=[.25, .06], at=[1802 + W0, 54 + V0], size=[W1 - W0, V1 - V0], 画在='河谷 后头一位', **{'from': 4940}), 添路={'谷西路': [[1802 + x, round(54 + float(np.interp(x, *zip(*路))), 1)] for x in range(0, 601, 10)]}, 添件=[车(1990, 2.4, False, 0), 车(2215, 2.0, True, 2)])
+             添层=dict(name='谷西', pic='res://art/jing/远新/谷西.png', speed=[.25, .06], at=[1802 + W0, 54 + V0], size=[W1 - W0, V1 - V0], 画在='河谷 后头一位', **{'from': 4940}), 石拱=dict(name='石拱', pic='res://art/jing/远新/石拱.png', speed=[.7, .38], at=[4486, 90], size=[937, 295], 画在='近坡_东 后头一位', 只在='地上，暗渠那间不画'), 添路={'谷西路': [[1802 + x, round(54 + float(np.interp(x, *zip(*路))), 1)] for x in range(0, 601, 10)]}, 添件=[车(1990, 2.4, False, 0), 车(2215, 2.0, True, 2)])
     (出 / '走片.json').write_text(json.dumps(q, ensure_ascii=False, indent=1))
-def 试装(夹):
+def 试装(夹, 地上=True):
     夹 = Path(夹); q = json.loads((出 / '走片.json').read_text()); J = json.loads((云.parent / 'cloud_steam/data/maps/sand_jing.json').read_text()); F = J['far_new']; 名 = lambda t: t['pic'].split('/')[-1][:-4]; d = q['往右挪']
     F['layers'] = [l for l in F['layers'] if l['name'] not in q['去掉的层']]; F['things'] = [t for t in F['things'] if 名(t) not in q['去掉的件']]; next(l for l in F['layers'] if l['name'] == '路东')['at'] = q['路东_at']; F['roads'][d['路']] = [[x + d['格'], y] for x, y in F['roads'][d['路']]]
     for t in F['things']:
         if 名(t) in d['件'] and t['layer'] == '沙尘':
             if 'road' in t: t['x'] += d['格']; t['from'] += d['格']; t['to'] += d['格']
             else: t['at'][0] += d['格']
-    F['layers'].insert([l['name'] for l in F['layers']].index('河谷') + 1, q['添层']); F['roads'] |= q['添路']; F['things'] += q['添件']; (夹 / 'sand_jing.json').write_text(json.dumps(J, ensure_ascii=False))
-    for n in ('沙尘', '沙尘_没有小集市', '谷西', '谷西_牛车', '近坡_集'): Image.open(出 / f'{n}.png').save(夹 / f'jing/远新/{n}.png')
+    F['layers'].insert([l['name'] for l in F['layers']].index('河谷') + 1, q['添层']); 地上 and F['layers'].insert([l['name'] for l in F['layers']].index('近坡_东') + 1, q['石拱']); F['roads'] |= q['添路']; F['things'] += q['添件']; (夹 / 'sand_jing.json').write_text(json.dumps(J, ensure_ascii=False))
+    for n in ('沙尘', '沙尘_没有小集市', '谷西', '谷西_牛车', '近坡_集', '近坡_东', '石拱'): Image.open(出 / f'{n}.png').save(夹 / f'jing/远新/{n}.png')
     a = Image.open(云.parent / 'cloud_steam/art/jing/远新/远坡_集_没有集市.png').convert('RGBA'); n = Image.open(出 / '远坡_集.png').convert('RGBA'); a.paste(n.crop((1700, 0, n.width, n.height)), (1700, 0)); a.save(夹 / 'jing/远新/远坡_集_没有集市.png')
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['试装']: 试装(sys.argv[2])
-    else: [globals()[n]() for n in sys.argv[1:] or ['沙尘', '谷西', '牛车', '坡', '数']]
+    if sys.argv[1:2] == ['试装']: 试装(sys.argv[2], '暗渠' not in sys.argv)
+    else: [globals()[n]() for n in sys.argv[1:] or ['沙尘', '谷西', '牛车', '坡', '石拱', '数']]

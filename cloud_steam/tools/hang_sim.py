@@ -389,7 +389,7 @@ class Dangle:
     def step(s, dt):
         me, r = s.host.me, s.r; s.rest = True; s.clock += dt
         for i, g in enumerate(s.d["bits"]):
-            l, top = g["at"]; r1, low = l + g["cell"][2], top + g["cell"][3]; w = math.tau / g["period"]; near = l - 9 < me["x"] < r1 + 9 and top - 6 < me["y"] < low + r["reach"]
+            l, top = g["at"]; r1, low = l + g["cell"][2], top + g["cell"][3]; w = math.tau / g["period"]; near = l - 9 < me["x"] < r1 + 9 and top - 6 < me["y"] < low + g.get("reach", r["reach"])
             if near and not s.on[i] and abs(me["vx"]) > 15: s.a[i][1] += math.copysign(1, me["vx"]) * g["most"] * w * clamp(abs(me["vx"]) / 150, .4, 1.5) * (1 if low > me["y"] - 40 else r["air"])
             if near and not s.on[i] and abs(me["vx"]) > 15: s.cap[i] = max(s.cap[i], g["most"] * clamp(abs(me["vx"]) / 150, .4, 1.5))
             s.on[i] = near

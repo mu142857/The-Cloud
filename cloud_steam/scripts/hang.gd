@@ -24,6 +24,7 @@ var rng := RandomNumberGenerator.new()
 var view := Rect2()
 var where := Vector2.ZERO            # 件.json 的 (0, 0) 在世界哪里
 var lit := Node2D.new()              # 天黑了点着的灯，另一张画布：别的都暗下去，它不暗（叫它的人管颜色，这里只管淡入淡出）
+var flick := 0                       # 墙上那团光这会儿是第几档：照在藤上的跟着它换
 var night := 0.0                     # 天黑几成：点亮的灯是另一张图盖着，黑下来这张就淡掉
 var stats := {"us": []}               # 每个物理帧花了多少微秒，去测试时看这里
 var _others := {}                    # 居民节点 -> Body
@@ -81,9 +82,9 @@ func build(a: Node2D, folder: String, at: Vector2, layer := "") -> void:
 		if layer == "" or str(d.layer) == layer: things.append(_thing(d))
 	for d: Dictionary in book.get("locked", []):
 		if layer == "" or str(d.layer) == layer: locked[str(d.name)] = _thing(d)
-	for t in things: if t is Dangle: for g: Dictionary in t.d.bits: evening = evening or g.has("eve")
-	if evening:
-		lit.z_index = 1                    # 傍晚那张整间图和这个节点同一层，后加的，会盖住它
+	for t in things: if t is Dangle: for g: Dictionary in t.d.bits: evening = evening or g.has("eve") or g.has("lamp")
+	if evening: lit.z_index = 1            # 傍晚那张整间图和这个节点同一层，后加的，会盖住它；灯照在墙上的光原来也高一层
+	if evening and layer.contains("@"):
 		area.town.show_with(layer.get_slice("@", 1), lit)
 
 ## 傍晚那份跟着凉沟的灯走：一样的材质、一样的颜色、一样淡
@@ -1142,6 +1143,9 @@ class Dangle extends Thing:
 			var rows := PackedInt32Array()
 			rows.resize(int(g.cell[2] if g.kind == "叶" else g.cell[3]))
 			off.append(rows)
+			if g.has("lamp"):                   # 光照得比灯远：灯在画面外头，光还在里头也要画
+				var glow: Dictionary = g.lamp.glow
+				for c: Array in glow.cells.map(func(k: Array) -> Array: return k[0]): box = box.merge(Rect2(glow.at[0], glow.at[1], c[2], c[3]))
 		box = box.grow(8.0)
 	func settle() -> void:
 		rest = true
@@ -1201,6 +1205,7 @@ class Dangle extends Thing:
 				tail[i] = Vector2.ZERO
 				cap[i] = float(g.most)
 			else: rest = false
+		if d.get("lamps", false): moved = _lamps() or moved
 		t += dt
 		if t < BEAT and (out or not rest or d.bits[0].has("draft")): return moved
 		t = 0.0
@@ -1260,6 +1265,54 @@ class Dangle extends Thing:
 				off[i][k] = x
 				moved = true
 		return moved
+	## 挂着的灯（g.lamp）：火苗跟着灯走；墙上那团光按灯偏了几格换一张，亮几档跟着火苗跳。d.wall = 靠着哪间屋，前墙淡掉光也淡
+	##   g.lamp.with = [件, 样]：灯归凉沟那份画（盆码头的灯），这里只画光，跟着它偏
+	var _lit_k := 1.0
+	var _aside := 0
+	func _flick(i: Dictionary) -> int:
+		var gone := fmod(host.main.clock * 1000.0, float(i.sum))
+		for k in i.ms.size():
+			gone -= float(i.ms[k])
+			if gone < 0.0: return k
+		return i.ms.size() - 1
+	func _lamps() -> bool:
+		var moved := false
+		for g: Dictionary in d.bits:
+			if not g.has("lamp"): continue
+			for q: Dictionary in [g.lamp.fire, g.lamp.glow] if g.lamp.has("fire") else [g.lamp.glow]:
+				if not q.has("sum"): q["sum"] = q.ms.reduce(func(sum, v): return sum + v, 0.0)
+				var k := _flick(q)
+				if k != int(q.get("now", -1)):
+					q["now"] = k
+					moved = true
+			if g.lamp.has("with") and host.area.gou != null:
+				for o: Thing in host.area.gou.hang.things:
+					if o is Deck and str(o.d.name) == str(g.lamp.with) and not o.hangs.is_empty():
+						var to: int = o.hangs[0]._dx(12)
+						if to != _aside:
+							_aside = to
+							moved = true
+			host.flick = int(g.lamp.glow.level[int(g.lamp.glow.now)])
+		if d.has("wall"):
+			var k: float = 1.0 - smoothstep(0.0, 1.0, float(host.area.town.houses[d.wall].hush))
+			if k != _lit_k:
+				_lit_k = k
+				moved = true
+		return moved
+	func _fire(i: int, on_: Node2D, tone: Color) -> void:
+		var q: Dictionary = d.bits[i].lamp.fire
+		var c: Array = q.cells[int(q.get("now", 0))]
+		var k := int(q.at[1]) - int(d.bits[i].at[1])      # 灯身是一行一行歪的，火光照着的那几行跟它同一行歪同样多
+		host.rows(c, q.at[0], q.at[1], off[i].slice(k, k + int(c[3])), tone, on_)
+	func _glow(i: int, on_: Node2D) -> void:
+		var q: Dictionary = d.bits[i].lamp.glow
+		var tone := Color(1.0, 1.0, 1.0, _lit_k)
+		var level := int(q.level[int(q.get("now", 0))])
+		var c: Array = q.cells[clampi(off[i][-1] + _aside + int(q.zero), 0, q.cells.size() - 1)][level]
+		if c[2] > 0: on_.draw_texture_rect_region(host.tex, Rect2(q.at[0], q.at[1], c[2], c[3]), Rect2(c[0], c[1], c[2], c[3]), tone)
+		if not d.bits[i].lamp.has("fire"): return
+		host.rows(q.body[level], d.bits[i].at[0], d.bits[i].at[1], off[i], tone, on_)
+		_fire(i, on_, tone)
 	func paint_back() -> void: if d.has("tie"): _all()      # 葡萄在桥的扶手后头
 	func paint() -> void: if not d.has("tie"): _all()
 	func _all() -> void:
@@ -1267,8 +1320,10 @@ class Dangle extends Thing:
 		for i in a.size():
 			if d.bits[i].kind == "叶": host.strip(d.bits[i].cell, int(d.bits[i].at[1]), d.bits[i].at[0], off[i])
 			else: host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1] + seat, off[i])
+			if d.bits[i].has("lamp") and d.bits[i].lamp.has("fire"): _fire(i, host, Color.WHITE)
 	func paint_lit(on_: Node2D) -> void:
-		for i in a.size(): if d.bits[i].has("eve"): host.rows(d.bits[i].eve, d.bits[i].at[0], d.bits[i].at[1], off[i], Color.WHITE, on_)
+		for i in a.size(): if d.bits[i].has("lamp"): _glow(i, on_)
+		for i in a.size(): if d.bits[i].has("eve"): host.rows(d.bits[i].eve[host.flick] if d.bits[i].eve[0] is Array else d.bits[i].eve, d.bits[i].at[0], d.bits[i].at[1], off[i], Color.WHITE, on_)
 
 ## 种在地里、爬满竿子的一面（凉沟沟底的豆架）：贴着地的不动，越高越软，风从底下一格一格传上去。
 ##   她钻过去，身子碰着的那一截往她走的那边带一下，荡两下停。一面分几丛，各晃各的，切在只剩横绳的地方，两边多留几格叠着，晃开了也不露缝
@@ -1294,6 +1349,7 @@ class Rooted extends Thing:
 			var rows := PackedInt32Array()
 			rows.resize(int(g.cell[3]))
 			off.append(rows)
+		if d.has("dips"): box.end.y += 60.0      # 倒影在它脚底下
 		box = box.grow(6.0)
 	func settle() -> void:
 		rest = true
@@ -1317,11 +1373,16 @@ class Rooted extends Thing:
 			on[i] = near
 			a[i] = Thing.spring(a[i], 0.0, freq, me.calm(float(g.get("damp", r.damp))), dt)
 			a[i].x = clampf(a[i].x, -push * 1.5, push * 1.5)
+		_dip()
 		t += dt
 		if t < BEAT: return false
 		t = 0.0
 		var moved := false
 		for i in a.size(): moved = _rows(i) or moved
+		if d.has("prop") and _stands() != _there:
+			_there = not _there
+			moved = true
+		_wet = _wet or moved
 		return moved
 	func _rows(i: int) -> bool:
 		var g: Dictionary = d.bits[i]
@@ -1339,7 +1400,55 @@ class Rooted extends Thing:
 				moved = true
 		return moved
 	func paint() -> void:
+		if d.has("prop") and not _stands(): return
 		for i in a.size(): host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1], off[i])
+	## d.prop = 它本来是镇上的一件小物件（能变成它）：摆着的那张藏起来，由这里画。给拿走了、挪开了、图还没读进来，这里就不画
+	var _there := false
+	func _stands() -> bool:
+		var town: Node = host.area.town
+		if not town.has_prop(d.prop): return false
+		var p: Dictionary = town.props[town._index[d.prop]]
+		var node: Variant = p.node
+		if not is_instance_valid(node) or not node is Sprite2D: return false
+		var home: bool = host.area.v(p.spec.at) == p.born      # 给碰走了、放到别处去了：那边照平常的小物件画，老地方不画
+		node.self_modulate.a = 0.0 if home else 1.0
+		if not home: return false
+		return node.is_visible_in_tree()
+	## g.dip = 照在凉沟泉眼水里的那一份（lianggou.gd 的 倒影5 里抠出来的）：夹在倒影和水面中间，水波照旧一格一格换，再跟着岸上那棵歪
+	var _dips: Array[Dictionary] = []
+	func _dip() -> void:
+		if not d.has("dips") or host.area.gou == null: return
+		if _dips.is_empty():
+			for q: Dictionary in host.area.gou._refs:
+				if not d.dips.has(str(q.node.name)): continue
+				var n := Node2D.new()
+				n.name = "晃着的倒影"
+				q.node.get_parent().add_child(n)
+				q.node.get_parent().move_child(n, q.node.get_index() + 1)
+				var one := {"from": q.node, "node": n, "spec": d.dips[str(q.node.name)], "frame": -1}
+				n.draw.connect(_draw_dip.bind(one))
+				_dips.append(one)
+		for q in _dips:
+			q.node.visible = q.from.visible and q.from.texture != null
+			q.node.position = q.from.position
+			q.node.material = q.from.material
+			q.node.self_modulate = q.from.self_modulate      # 傍晚乘的颜色
+			if q.node.visible and (q.frame != q.from.frame or _wet):
+				q.frame = q.from.frame
+				q.node.queue_redraw()
+		_wet = false
+	var _wet := true
+	func _draw_dip(q: Dictionary) -> void:
+		if q.frame < 0: return
+		var c: Array = q.spec.cells[q.frame]
+		var o := off[0]
+		var i := 0
+		while i < int(c[3]):
+			var k := o[clampi(o.size() - 1 - int(i * float(q.spec.tall)), 0, o.size() - 1)]
+			var j := i + 1
+			while j < int(c[3]) and o[clampi(o.size() - 1 - int(j * float(q.spec.tall)), 0, o.size() - 1)] == k: j += 1
+			q.node.draw_texture_rect_region(host.tex, Rect2(float(q.spec.at[0]) + k, float(q.spec.at[1]) + i, c[2], j - i), Rect2(c[0], float(c[1]) + i, c[2], j - i))
+			i = j
 
 ## 一根绳吊着的：整根一起摆。long：从拴着的地方往下多长以后就不再斜（底下是硬东西）
 class Hang:

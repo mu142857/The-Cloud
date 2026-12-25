@@ -29,6 +29,11 @@ def 图(名):
             u, v = (np.array(Image.open(d / f).convert('RGBA')) for f in (旧, '室内.png'))
             if u.shape == v.shape == q.shape: m = (u != v).any(-1); q[m] = v[m]
     return q.astype(float)
+def 着了(s, 夜, H, W):
+    """每一格听离它近的那盏灯点没点，和 sun_house.gdshaderinc 的 lamp_on 一样"""
+    Y, X = np.mgrid[:H, :W].astype(float); 全 = 亮 = 0.
+    for (x, y, r, *_), 点 in zip(s['晚灯'], s['点']): w = 1 / ((((X - x) ** 2 + (Y - y) ** 2) / r ** 2) ** 2 + .001); 全 = 全 + w; 亮 = 亮 + w * np.clip((夜 - 点) / .009, 0, 1)
+    return (亮 / 全)[..., None]
 def 屋(n, 段, 室内=None, 晚灯=None, 带灯=True, 旧=False, 秒=0.):
     新光 = n in T and ('束' in T[n] or '斑' in T[n]) and not 旧; a = 图(n) if 室内 is None else 室内.astype(float); 底 = np.array(Image.open(无光 / (n.replace('/', '_') + '.png'))).astype(float) if 新光 else None; a = np.dstack([挪斑(a, 底, 混(T[n].get('斑'), 段))[..., :3], a[..., 3]]) if 新光 else a; H, W = a.shape[:2]; c = a[..., :3] / 255; h = n.split('/')[1]
     if n in 沟:
@@ -42,6 +47,7 @@ def 屋(n, 段, 室内=None, 晚灯=None, 带灯=True, 旧=False, 秒=0.):
     if key not in _烘: _烘[key] = B.house(s)
     r, at = _烘[key]; P = B.PAD; hh = r.shape[0] // 2; up, lo = r[P:P + H, P:P + W] / 255., r[hh + P:hh + P + H, P:P + W] / 255.
     q = 数(段); x, y = up[..., 2:3], 近灯(lo[..., 1:2]); g = c.mean(-1, keepdims=True)
+    if s.get('点') and 晚灯 is None: y = y * 着了(s, q['夜'], H, W)      # 火苗没着，它照的那片墙不亮
     def 染(c):
         g = c.mean(-1, keepdims=True); m = q['屋远'] + (q['屋灯'] - q['屋远']) * np.floor(x * 6 + .5) / 6; hot = 热(c, q); m = m + (hot - m) * np.floor(y * 6 + .5) / 6 * q['夜']
         sky = np.floor(ss(.54, .7, c[..., 1:2]) * 4 + .5) / 4 * (1 - np.clip(x * 2, 0, 1)); m = m + (q['亮'] - m) * sky; return np.clip(np.maximum(c * m, np.minimum(c, [.16, .065, .055])), 0, 1)

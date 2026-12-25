@@ -5,7 +5,7 @@
 import sys; sys.dont_write_bytecode = True
 from pathlib import Path
 _三 = Path(__file__).resolve().parent; exec(compile((_三 / '出二.py').read_text().split('# ---- 沟底：')[0].replace("__file__", "str(_三 / '出二.py')"), str(_三 / '出二.py'), 'exec'))
-sys.path.insert(0, str(_三)); import 窑绳
+sys.path.insert(0, str(_三)); import 窑绳, 根须
 O = C / '云/art/sand_town/擦过去三'
 # ---- 花布棚顶上的两块布：最上面一行（y 179）拴着，整块跟着棚顶沉
 _f = C / '云/art/sand_town/棚顶上/花布拆开'; _j = json.loads((_f / '件.json').read_text()); 布 = []
@@ -28,8 +28,10 @@ for d, (秒, 多, 风) in zip(json.loads((_q / '位置.json').read_text())['条'
     o = 原[y - ay:y - ay + h, x - ax:x - ax + w]; o[:] = s; g = 画[d['n'] - 1]; 露 = 读(_q / d['件'])[..., 3] > 0; g = g.copy(); g[(s[..., 3] == 0) & ~露] = 0; k = g[..., 3] > 0; o[k] = g[k]
     窑.append(挂('摆' if d['n'] in (3, 5) else '布', g, x, y, d['拴着的行'], 秒, 多, 风, round(.1 * d['n'], 2)))
 加('dangle', '老窑井拱吊着的', 'cliff', 'cliff', 'sand_yaopo', 窑)
-# ---- 暗渠地下的枯树井：井口垂下来的一大把根须，互相缠着，分不开，整把慢慢歪；她在底下跳起来才碰得到
+# ---- 暗渠地下的枯树井：井口垂下来的一大把根须，分成五条（根须.py），各歪各的；最长那根梢上擦得着她的帽子，走过就带得动，别的跟着带一点风
 新, 原, (ax, ay) = 图('sand_qu_x4', 'cliff'); _q = C / '云/art/sand_town/补墙/暗渠枯树井'; 现 = 读(S / 'art/newlook/areas/sand_qu_x4/cliff.png'); d = json.loads((_q / '位置.json').read_text())['条'][0]
 墙, 根, (x, y) = 读(_q / d['墙']), 读(_q / d['件']), d['at']; h, w = 墙.shape[:2]; 段 = np.s_[y - ay:y - ay + h, x - ax:x - ax + w]; m = 墙[..., 3] > 0; s = 现[段].copy(); s[m] = 墙[m]; 新[段] = s; k = 根[..., 3] > 0; s = s.copy(); s[k] = 根[k]; 原[段] = s
-加('dangle', '暗渠枯树井的根须', 'cliff', 'cliff', 'sand_qu_x4', [挂('布', 根, x, y, d['拴着的行'], 1.9, 3., .5)])
+根数 = {'左边的': (1.25, 2.4, .5, .1), '最长的': (2.1, 3.6, .5, 0.), '当中的': (1.1, 2.2, .5, .22), '往下的': (1.7, 3., .5, .15), '右边的': (1.55, 3.2, .6, .3)}      # 秒、最多几格、风、晚。越长越慢，最长那根最晚停
+加('dangle', '暗渠枯树井的根须', 'cliff', 'cliff', 'sand_qu_x4', [挂('布', g, x, y, y + (6 if n == '右边的' else 0), *根数[n]) for n, g in 根须.分(根).items()])
+for b in 件[-1]['bits']: b['reach'] = 96                          # 短的那两条离她头顶远，也跟着带一点：缠在一起的，不能只动长的
 if __name__ == '__main__': 收('擦过去三')

@@ -4,7 +4,8 @@ extends Node2D
 ## 只有新画面有，town.gd 建一个。图和数都在 data/doors.json、art/newlook/doors.png（../云/tools/sand_town/门/装门.py 出的），缺一样就不建，进屋照旧整面墙淡掉。
 ##
 ## 每栋房子三个数，都是 0～1，一格一格往目标走，所以走到一半反着按也不会跳：
-##   hush 墙前面的人和东西没了几成。先没干净了墙才开始淡，墙快盖回来了才回来：墙敞着的时候前面一定没有人
+##   hush 墙前面的人没了几成。先没干净了墙才开始淡，墙快盖回来了才回来：墙敞着的时候前面一定没有人
+##        挂在墙上、立在墙根的东西和影子不看它，跟着自己那一块墙走（_strip），不会墙还在、东西先没
 ##   open 墙淡到几成       dim 镜头往屋里收了几成（town.lean）
 ## 算出来的：shown 前墙一共没了几成
 ## 她被定住 FREE 秒，过了就能走，后面的画面自己放完。定住的时候反着按了，记着，一能动就照办。
@@ -187,11 +188,12 @@ func step(h: Dictionary, dt: float) -> void:
 	if h.hush != hush:                   # 没变就不碰：别处也在管它们的淡入淡出
 		var a := 1.0 - smoothstep(0.0, 1.0, h.hush)
 		for n in h.walls:
-			if n != h.front: town._fade(n, a)
+			if n != h.front and not _stuck(n): town._fade(n, a)
 	if was == [h.open, w.doors.map(func(d: Dictionary) -> int: return d.f)]: return
 	if h.spec.get("inner", false): _show_inner(h)
 	elif h.front: _cut(h)
 	else: h.shown = _share(h)            # 前墙的图还没到
+	_strip(h)
 
 ## 不是从门进出的（地窖的梯子、上屋顶）：洞从她身上那一点开始，也收到那一点
 func _around(h: Dictionary) -> Rect2:
@@ -262,19 +264,20 @@ func _quiet(w: Dictionary) -> void:
 func _net(h: Dictionary, s: Sprite2D) -> Dictionary:
 	var a: Rect2 = h.way.from
 	var old: Dictionary = h.way.nets.get(s, {})
-	if not old.is_empty() and old.of == a: return old
+	if not old.is_empty() and old.of == a and old.at == s.position: return old
 	var size := s.texture.get_size()
 	var door := Rect2(a.position - s.position, a.size)
 	var xs := _lines(size.x, door.position.x, door.end.x)
 	var ys := _lines(size.y, door.position.y, door.end.y)
 	var far := reach(h)
-	var n := {"of": a, "points": PackedVector2Array(), "uv": PackedVector2Array(), "far": PackedFloat32Array(), "all": PackedInt32Array(), "wall": PackedInt32Array()}
+	var most := 1.0 if s != h.front and h.walls.has(s) else INF      # 墙上的东西伸到屋子外头去的那截，和墙的最远处一起没
+	var n := {"of": a, "at": s.position, "points": PackedVector2Array(), "uv": PackedVector2Array(), "far": PackedFloat32Array(), "all": PackedInt32Array(), "wall": PackedInt32Array()}
 	for j in ys.size():
 		for i in xs.size():
 			var p := Vector2(xs[i], ys[j])
 			n.points.append(p)
 			n.uv.append(p / size)
-			n.far.append(_off(p + s.position, a) / far)
+			n.far.append(minf(_off(p + s.position, a) / far, most))
 			if i == 0 or j == 0: continue
 			var k := j * xs.size() + i
 			var q := [k, k - 1, k - 1 - xs.size(), k, k - 1 - xs.size(), k - xs.size()]
@@ -300,7 +303,7 @@ func _paint(on: Node2D, h: Dictionary, s: Sprite2D, show_: bool) -> void:
 	for i in n.far.size():
 		var g := gone(n.far[i], f)
 		tint[i] = Color(1, 1, 1, g if show_ else 1.0 - g)
-	var which: PackedInt32Array = n.all if show_ else n.wall
+	var which: PackedInt32Array = n.wall if s == h.front and not show_ else n.all
 	if not which.is_empty(): RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), which, n.points, tint, n.uv, PackedInt32Array(), PackedFloat32Array(), s.texture.get_rid())
 
 ## 整面墙一共没了几成：在屋子那个框里均匀点 12×8 个点（图里框外头多半是透明的，不能算）
@@ -332,6 +335,33 @@ func _cut(h: Dictionary) -> void:
 	var r := grown(h.open)
 	for d in w.doors:
 		if d.shade: d.shade.modulate.a = clampf(1.0 - r * 6.0, 0.0, 1.0)
+
+## 挂在墙上、立在墙根的（影子也算）：一张图的，或者 sway.gd 晃着的。人、她跟前那一层不算
+func _stuck(n: CanvasItem) -> bool:
+	if n.z_index >= town.area.chen_z: return false
+	return n is Sprite2D and n.texture != null and not n.centered or n.get("spec") is Dictionary and n.spec.has("bits")
+
+## 它们跟着墙走：一张图的照墙那样切成格子，晃着的、一格一格放的整件按正中那一点算
+func _strip(h: Dictionary) -> void:
+	for n in h.walls:
+		if n == h.front or not _stuck(n): continue
+		n.modulate.a = 1.0
+		n.visible = h.open < 1.0
+		if not n.visible: continue
+		if n is Sprite2D and n.hframes * n.vframes == 1 and not n.region_enabled:
+			var c: Node2D = n.get_node_or_null("让开")
+			if c == null: c = _child(n, func() -> void: _paint(n.get_node("让开"), h, n, false))
+			n.self_modulate.a = 0.0 if h.open > NONE else 1.0
+			c.visible = h.open > NONE
+			c.queue_redraw()
+			continue
+		var r := Rect2()
+		if n is Sprite2D: r = Rect2(n.position, n.region_rect.size if n.region_enabled else n.texture.get_size() / Vector2(n.hframes, n.vframes))
+		else:
+			for b in n.spec.bits:
+				var q := Rect2(n.position + Vector2(b.at[0], b.at[1]), Vector2(b.cell[2], b.cell[3]))
+				r = q if r.size == Vector2.ZERO else r.merge(q)
+		n.modulate.a = 1.0 - gone(minf(_off(r.get_center(), h.way.from) / reach(h), 1.0), front(h))
 
 ## 前墙到了：挂上格子和门扇、门洞里的暗。前墙放掉的时候它们跟着没
 func _dress(h: Dictionary) -> void:

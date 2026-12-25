@@ -478,18 +478,21 @@ func _house_at(p: Vector2) -> String:
 		if sun.has_house(id) and _area.town.in_rooms(h, p): return id
 	return ""
 
+const IN_FROM := 0.28                  # 镜头那个钟走到几成，前墙开始让：door.gd 的 HUSH / DIM
 ## 她进了哪栋屋、前墙淡了几成
 func _indoors() -> void:
 	if not _waiting.is_empty(): _props_wait()
 	if not _area.town or not _look.get("_spr"): return
 	var best := ""
 	var k := 0.0
+	var way := false                   # 这栋有没有门。best 是 real() 转过的名字，副本那栋不能拿它回头查
 	for id in _area.town._here:
 		var h: Dictionary = _area.town.houses[id]
 		if h.dim > k:
 			k = h.dim
+			way = h.has("way")
 			best = _area.town.real(id)
-	sun.enter(_look._spr, best, smoothstep(0.0, 1.0, k))
+	sun.enter(_look._spr, best, smoothstep(IN_FROM if way else 0.0, 1.0, k))      # 墙让开了，屋里的光才照到她身上，和屋里一起稳
 
 ## p 脚下那条路的坡，往右 1 往下多少
 func _slope(p: Vector2) -> float:

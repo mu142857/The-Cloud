@@ -266,7 +266,7 @@ bit("人前", ["main", 10])
 # 新样子的前景（sand-things 画的，云/art/sand_town/前景/样张/接入_wide.json）：横速 1.25 的贴近一点，1.6 的几乎贴着镜头。
 # 后面写的是这一段顶掉的旧东西：旧的剪影，和这几块自己那张 front.png。为什么留、为什么去看 云/docs/砂岩星球/打磨/前景单子.md
 FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"], "屋顶": [], "上街": ["最前_上街"], "晒场": [], "窑坡": ["坡/最前"], "土坑": ["sand_tukeng"], "地下": [], "老窑": [], "暗渠": [], "暗上": [], "赶集": []}
-HOLD = {"石拱"}                                      # 先别接的写在这儿（图的名字）：退回重画的时候用。石拱：盖住暗渠取土坑的右半，不要了，换成了矮的「沉石」（fourth()）
+HOLD = {"石拱", "木柱", "稻草人", "前景_挂着的席子"}                                      # 先别接的写在这儿（图的名字）：退回重画的时候用。石拱：盖住暗渠取土坑的右半，不要了，换成了矮的「沉石」（fourth()）
 STAY = set()                                     # 已经在游戏里，画的人还在改：改好之前用游戏里现在这张。好了就删掉
 MOVE = {"仙人掌": {"at": [2650, -1755]},      # 仙人掌：往西挪 136，原来正好盖住从深井盖上冲下来的茶桌
     "花栏": {"at": [280, 151]},
@@ -340,7 +340,7 @@ for name in FRONT:
         if src.stem in STAY: src = OUT / "前" / src.name
         if src.stem in SWUNG and src.stem not in STAY:
             g, src = SWUNG[src.stem], REDO / "会晃" / src.name; pad, (w, h) = g["左边多出"], g["size"]; assert [w - 2 * pad, h] == q["size"] and q["speed"] > 1 and "kick" not in q, q
-            sheet = Image.open(src).convert("RGBA"); assert list(sheet.size) == g["sheet"], src; fy = q["fade_y"]; more = {k: g[k] for k in ("size", "sheet", "hang")}; at = [q["at"][0] - pad, q["at"][1]]
+            sheet = Image.open(moved.held(src)).convert("RGBA"); assert list(sheet.size) == g["sheet"], src; fy = q["fade_y"]; more = {k: g[k] for k in ("size", "sheet", "hang")}; at = [q["at"][0] - pad, q["at"][1]]
             assert fy[0] >= q["at"][1] and (fy[3] <= q["at"][1] + h - 270 or q["at"][1] + h - 270 < (fy[1] + fy[2]) / 2), ("切平的边会露出来", name, q["pic"])
             wide.append({"layer": q["layer"], "pic": save(sheet, "前/" + src.stem), "at": at, "over": q["over"], "look": "new", "ref": q["ref"], "speed": q["speed"], **edges(Path(q["pic"]).stem, sheet.crop((0, 0, 1, h)), q["at"][1], fy), "part": name, **more, "solid": solid(np.concatenate([np.asarray(swing.pose(sheet, (w, h), g["hang"], flat=f)) for f in (-1, 0, 1)], 1), w)})
             n_front += 1; on, e = wide[-1], src.with_name(src.stem + "_傍晚.png")
@@ -390,6 +390,7 @@ def fresh_front():
         for w in hit: w["at"] = [w["at"][0] + dx, w["at"][1]]
     for d in (d, SRC / "前景/暗渠新"):                    # 后一夹是暗渠前景八处（sand-key）。会动/ = 会晃的（sand-touch 拆的，镇上六件、暗渠五样）：一件换掉同名的那条
         book = read(d / "位置.json"); hung = {Path(q["图"]).stem.removesuffix("_动"): q for q in read(d / "会动/位置.json")["件"]}; assert set(hung) <= {Path(q["图"]).stem for q in book["件"]}
+        if d.name == "镇上新": hung["线轮"] |= read(SRC / "前景/挪开/线轮_动.json") | {"图": "../挪开/线轮_动.png", "傍晚": "../挪开/线轮_动_傍晚.png"}      # 往左让开，斜着上天的线改成垂到筐里（sand-far）。at 已经是挪好的
         for q in book["件"]: fresh_one(d, hung.get(Path(q["图"]).stem, q))
     assert not book["撤"]
 def fresh_one(d, q):
@@ -422,13 +423,17 @@ for n, turns in LIVE["轮值"].items():               # 各在第几秒动（bac
     mine = [t for t in new["things"] if Path(t["pic"]).stem == n]; assert len(mine) == len(turns), n
     for t, w in zip(mine, turns): t.update(w)
 q = read(SRC / "远景层次/崖顶.json"); assert put(SRC / "远景层次/崖顶.png", "新/镇/崖顶", False)[2] == q["size"]; wide.append(q)      # 窑坡崖顶上的窗，盖在崖上（sand-far）
-for d in ("地上地下", "地上地下二", "棚顶上"):          # 梯子口的沿、空棚顶上搁的东西（sand-land）。棚顶七件跟着棚子沉：图名写在 拆集市.py 的「挂」里，跑完这个再跑它
+for d in ("地上地下", "地上地下二", "棚顶上", "口子"):          # 梯子口的沿、空棚顶上搁的东西、三对换场的口子（sand-land）。棚顶七件跟着棚子沉：图名写在 拆集市.py 的「挂」里，跑完这个再跑它
     for q in read(SRC / d / "件.json"):
         if q.get("凉沟"): continue                       # 归 lianggou_make.py
         pic, _, size = put(SRC / d / f"{q['名']}.png", "新/口子/" + q["名"], False); assert size == q["size"], q["名"]
         wide.append({"layer": q["名"], "pic": pic, "at": q["at"], "size": size, "over": q["over"], "look": "new"})
 for q in read(REDO / "渠底土.json"):              # 暗渠脚下的土断面，盖在地面前头（sand-far，前景第 6 轮）
     pic, cut, size = put(REDO / Path(q["pic"]).name, "新/渠/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
+for q in [q | {"夹": d} for d in ("脚底下的土", "脚底下的土二") for q in read(SRC / d / "件.json")]:          # 脚底下的土两批（sand-land）：渠 32、33、34 三件盖在渠底土上，要排在它后头
+    if q.get("凉沟"): continue                       # 归 lianggou_make.py
+    pic, _, size = put(SRC / q["夹"] / f"{q['名']}.png", "新/口子/" + q["名"], False); assert size == q["size"], q["名"]
+    wide.append({"layer": q["名"], "pic": pic, "at": q["at"], "size": size, "over": q["over"], "look": "new"})
 for q in read(SRC / "踩得动/大图.json"):          # 踩上去会动的三件：大车、破车架、草料包，从 lower 里抠出来的（云/tools/sand_town/踩得动/出.py，装图.sh 里先跑）
     pic, _, size = put(SRC / "踩得动" / q["pic"], "新/踩/" + Path(q["pic"]).stem, False); assert size == q["size"]; wide.append(q | {"pic": pic})
 for q in read(SRC / "街影/影.json"):               # 集市街上的影子：棚、摊、柱、房子落在地上的，白天傍晚各一套（sand-light 的 街影/出.py）。摊子挪了先重跑它
@@ -462,13 +467,13 @@ OURS = ("吊粮的梁", "吊着的粮袋", "漏下来的粮")      # 换成会�
 STREET = SRC / "集市街上/待审"; BEHIND = read(STREET / "位置.json")["换"]      # 最远那排楼并成矮墙（sand-key 的 集市街上），全街八张；鼓楼西边那根细土柱收矮了
 GONE_TOWER = read(STREET / "位置.json")["拿掉"]; assert set(BEHIND) | set(GONE_TOWER) <= set(ji.PIECE)
 CLOTHS = SRC / "集市街上/布庄"; q_ = read(CLOTHS / "位置.json"); FRONT, GONE_TOWER = q_["换"], GONE_TOWER + q_["拿掉"]; assert set(FRONT) | set(q_["拿掉"]) <= set(ji.PIECE)      # 布庄前头的布和杆子（sand-key）。「新」里那条白布归 hang.gd，这儿不贴
-TENTS = SRC / "沙漠房子/待审/风塔帐篷"
+TENTS, ROW = SRC / "沙漠房子/待审/风塔帐篷", SRC / "集市街上/后排帐篷"; assert len([*ROW.glob("后摊_*.png")]) == 9      # 后排帐篷九张连着画的，要一起换（sand-far）
 for n, p in ji.PIECE.items():
     if n in GONE_TOWER: continue
     if n in BEHIND:
         pic, cut, size = put(STREET / f"{n}.png", f"新/集/{n}"); assert size == BEHIND[n]["size"], n
         wide.append({"layer": n, "pic": pic, "at": BEHIND[n]["at"], "size": size, "over": ["cliff", 1], "look": "new", "dusk": DUSK[p["层"]]}); continue
-    if p["层"] in ("房", "小物件") or n in OURS: continue
+    if p["层"] in ("房", "小物件") or n in OURS or n in HOLD: continue
     if n in FRONT: p = p | {"at": [FRONT[n]["at"][i] + ji.CORNER[i] for i in (0, 1)], "大小": FRONT[n]["size"]}; assert FRONT[n].get("when") == p["时"], n
     src = CLOTHS / f"{n}.png" if n in FRONT else REDO / f"{n}.png" if n in REDONE else ji.thing(n); im = Image.open(moved.held(src)).convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
     if n in NUDGE: at = [at[0] + NUDGE[n], at[1]]
@@ -484,7 +489,9 @@ for n, p in ji.PIECE.items():
     box = im.getbbox(); tone = [1, 1, 1] if n.endswith("点着") else DUSK.get("头顶篷" if n.startswith("头顶篷") else p["层"])
     wide.append({"layer": n, "pic": save(im.crop(box), f"新/集/{n}"), "at": [at[0] + box[0], at[1] + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": ["cliff", 1] if p["先后"] < 54 else ["main", 5], "look": "new",
         **({"when": p["时"]} if p["时"] else {}), **({"dusk": tone} if tone else {}), **({"fades": SHOP[n]} if n in SHOP else {}), **({"stand": True} if p["层"] == "前排" and p["先后"] > 54 else {})})
-    if (TENTS / f"{n}.png").exists():                              # 断开的帐篷排、矮了一截的风塔（sand-houses 照装着的这张改的，已经裁过边）
+    if (ROW / f"{n}.png").exists():
+        im = Image.open(moved.held(ROW / f"{n}.png")).convert("RGBA"); assert [*im.size] == wide[-1]["size"], n; save(im, f"新/集/{n}")
+    elif (TENTS / f"{n}.png").exists():                              # 断开的帐篷排、矮了一截的风塔（sand-houses 照装着的这张改的，已经裁过边）
         im = Image.open(moved.held(TENTS / f"{n}.png")).convert("RGBA"); assert [*im.size] == wide[-1]["size"], n; save(im, f"新/集/{n}")
 FEET = SRC / "沙漠房子/待审/脚下"                       # 照游戏里那张（裁过边的）改的几处脚下（sand-houses）：街后、两堆菜筐，另添一截石墙尾
 for f in sorted((FEET / "jing").rglob("*.png")):
@@ -492,7 +499,16 @@ for f in sorted((FEET / "jing").rglob("*.png")):
 for q in read(FEET / "件_加.json"):
     pic, _, size = put(FEET / Path(q["pic"]).name, q["pic"][len("res://art/jing/"):-4], False); assert size == q["size"] and "res://" + pic[6:] == q["pic"], q
     wide.insert(next(i for i, w in enumerate(wide) if w["pic"] == "res://art/jing/新/镇/街后.png") + 1, q | {"pic": pic})
-fresh_front()                                        # 前景_辣椒蒜 是上面这一段才加的，所以放在这儿
+fresh_front()
+for n, (dx, dy, many) in {"大秤": (-40, 110, 2), "土根": (-40, 0, 1), "地窖缸": (0, 16, 1), "水车": (-80, 0, 1),
+        "沙筛": (0, 75, 2), "吊筐": (0, -75, 1), "前景_一筐瓜": (80, 30, 2), "前景_鱼干": (0, -50, 1)}.items():      # 让开梯子口、井口（sand-far 的 前景/挪开_第1轮.json）。大秤白天、傍晚两条一起挪，地底下的三件只有一条。第二行是 sand-air 的 主次再看：别盖住她、别压着太阳，中午和傍晚挪一样多；大秤还要再往下 110，等它核完
+    hit = [w for w in wide if "speed" in w and Path(w["pic"]).stem.removesuffix("_动") == n]; assert len(hit) == many, (n, len(hit))
+    for w in hit: w["at"] = [w["at"][0] + dx, w["at"][1] + dy]
+CROW = SRC / "主次再看/稻草人"
+for q in read(CROW / "件.json"):                     # 晒场的稻草人换成小的，站在坡顶；近处换一捆草（sand-air 的 主次再看第 2 轮）
+    n = "前景_草捆_傍晚" if q.get("eve") else Path(q["pic"]).stem; im = Image.open(moved.held(CROW / f"{n}.png")).convert("RGBA"); assert [*im.size] == q.get("sheet", q["size"]), n
+    assert save(im, q["pic"][len("res://art/jing/"):-len(".png")]) == q["pic"], n; wide.append(q)
+# 前景_辣椒蒜 是上面这一段才加的，所以放在这儿
 # 昨天被偷光了货的摊子早上不来（sand-things 的 不出摊/，旗子归 law.gd 的 _late）。罐子摊借傍晚那张扎起来的棚；草席帘垫在檐棚底下。不写 when：晌午他还没来，这几样也还在
 for q in read(SRC / "不出摊/位置.json"):
     pic, cut, size = put(SRC / "不出摊" / q["pic"], "新/集/" + q["layer"])
@@ -606,7 +622,7 @@ def evening():
         if any(c.getbbox() for c in cells): moving("水_晚", cells, f"新/晚/{Path(q['pic']).stem}", q["at"], ["main", 7], eve=True, **({"needs": q["needs"]} if "needs" in q else {}))
 # 吊着的东西会晃（作者：「吊着的东西要有物理」）：挂着的那几件抠出来拼成一张零件图，杆子、货堆留在原图里，怎么动是 scripts/sway.gd 现画的。哪几件、晃多少在 tools/swing.py
 def hang():
-    todo = {*swing.HANG, *swing.NEAR}; out = []; late = {w["with"]: w for w in wide if "with" in w}; split = set()
+    todo = {*swing.HANG, *swing.NEAR} - HOLD; out = []; late = {w["with"]: w for w in wide if "with" in w}; split = set()
     for w in wide:
         n = Path(w["pic"]).stem
         if w.get("with") in split: used.discard(ROOT / w["pic"][6:]); continue      # 傍晚的暖橙跟着那件一起拆了，见下面

@@ -1,7 +1,7 @@
 """远景走片：沿着路每 60 像素一张，只留天、远景、中远景（后二、后一），前头的地面、房子、崖压成一片暗色，看得出玩家到底看得见哪些。查交界处换掉、重复、露边、错位用。
   python3 -B 远景走片.py 拍 夹 路 时段 [从 到 [步]]     路 = 街 凉沟 暗渠 老窑 崖上；存 路_时段_序号.png 和 路_时段.json（每张脚在哪、镜头在哪）
   python3 -B 远景走片.py 条 夹 路 时段 出.png [从 到 [一行几张 [隔几张取一张]]]    一行八张缩一半，一行四张以下原大
-  python3 -B 远景走片.py 动 夹 路 时段 出.gif [从 到]
+  python3 -B 远景走片.py 动 夹 路 时段 出.gif [从 到]    超过 70 张就缩一半
   加 --全 = 不压暗，前头什么都不画。加 --新 夹 = 那个夹里有同名图就用它（试改用），夹里有 sand_jing.json / sky.json 也用它
 读的是 cloud_steam 里装着的图和数，只读。"""
 import sys, json, types; from pathlib import Path; H = Path(__file__).resolve().parent; sys.dont_write_bytecode = True; sys.path.insert(0, str(H))
@@ -76,7 +76,7 @@ if __name__ == '__main__':
         (夹 / f'{路}_{段}.json').write_text(json.dumps(表)); print(路, 段, len(q), '张')
     else:
         出, *B = B; a, b, 行, 隔 = [int(v) for v in B] + [0, 9999, 8, 1][len(B):]; F = [(int(f.stem.split('_')[-1]), f) for f in sorted(夹.glob(f'{路}_{段}_[0-9][0-9][0-9]*.png'))]; F = [f for f in F if a <= f[0] < b][::隔]
-        if 做 == '动': I = [Image.open(f).convert('RGB').quantize(128, dither=0) for _, f in F]; I[0].save(出, save_all=True, append_images=I[1:], duration=160, loop=0)
+        if 做 == '动': 缩 = 2 if len(F) > 70 else 1; I = [Image.open(f).convert('RGB').resize((480 // 缩, 270 // 缩), Image.BOX).quantize(128, dither=0) for _, f in F]; I[0].save(出, save_all=True, append_images=I[1:], duration=160, loop=0)
         if 做 == '条':
             from PIL import ImageDraw
             T = {i: (x, y) for i, x, y, *_ in json.loads((夹 / f'{路}_{段}.json').read_text())}; 小 = 2 if 行 > 4 else 1; w, h = 480 // 小, 270 // 小; W = Image.new('RGB', (行 * (w + 2), -(-len(F) // 行) * (h + 13)), (20, 20, 20)); D = ImageDraw.Draw(W)

@@ -25,11 +25,11 @@ import numpy as np
 from PIL import Image
 sys.dont_write_bytecode = True
 C = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(C.parent / "云/art/sand_town/主角/_design"))
-import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K, rope_sim as R, stoop_sim as T, tumble_sim as U, tug_sim as V, push_sim as W_, toss_sim as Z_, crouch_sim as Y_, carry_sim as C_, hug_sim as B_, lit_sim as I_, soot_sim as J_, mid_sim as Q_, coat_sim as O_, nap_sim as N_, twist_sim as X_, turn_sim as TU, shy_sim as SH, busy_sim as BU, pick_sim as PK
+import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K, rope_sim as R, stoop_sim as T, tumble_sim as U, tug_sim as V, push_sim as W_, toss_sim as Z_, crouch_sim as Y_, carry_sim as C_, hug_sim as B_, lit_sim as I_, soot_sim as J_, mid_sim as Q_, coat_sim as O_, nap_sim as N_, twist_sim as X_, turn_sim as TU, shy_sim as SH, busy_sim as BU, pick_sim as PK, tired_sim as TD
 from stage import HERO, tone, lab, rgb
 W, H, UP = 80, 76, 4
 def hat_mark(a, m): a = a.copy(); a[..., 3] = np.where(a[..., 3] > 127, 255, 0); a[..., 3][m & (a[..., 3] > 0)] = 254; return a
-sheet = np.zeros((H * 18, W * 15, 4), np.uint8)
+sheet = np.zeros((H * 20, W * 15, 4), np.uint8)      # 18、19 两行借来认帽子，认完挪走
 def put(r, c, a): sheet[r * H + UP:r * H + UP + a.shape[0], c * W:c * W + W] = a
 for i in range(15): m = np.zeros((72, 80), bool); m[:19] = S.HATS[i]; put(0, i, hat_mark(S.SHEET[:, i * 80:i * 80 + 80], m))
 for i, a in enumerate([M.TORSO, *M.HEADS]): put(1, i, hat_mark(a, np.zeros((72, 80), bool)))
@@ -93,7 +93,7 @@ def whole_hat(sheet):
     """帽子整顶标全：红帽带、灰绳头也算帽子（254），帽檐上的小牌子单独标 253。拿第 0 行第 0 格的帽子去别的格里找，斜着的帽子一列一列对。只改标记，不改颜色"""
     q0 = sheet[:H, :W].astype(int); ys, xs = np.nonzero(q0[..., 3] == 254); c0 = q0[ys, xs, :3]; own = np.unique(c0, axis=0); pick = np.arange(0, len(ys), 17); left = []
     tag = (q0[..., 3] > 0) & ((q0[..., :3] == (221, 211, 191)).all(-1) | (q0[..., :3] == (138, 44, 64)).all(-1)); tag[:, :50] = tag[:, 55:] = False; tag[28:] = False; ty, tx = np.nonzero(tag); tc = q0[ty, tx, :3]; joined = []; assert len(ty) == 12
-    for r in range(18):
+    for r in range(20):
         for c in range(15):
             cell = sheet[r * H:r * H + H, c * W:c * W + W]
             if not (cell[..., 3] == 254).any(): continue
@@ -125,15 +125,18 @@ for i in range(14):
     a, b = f.two(i / 13)
     for r, q in ((2, a), (3, b)): q[..., 3] = np.where(q[..., 3] > 127, 255, 0); sheet[r * H:r * H + H, i * W:i * W + W] = q
 for n, q in enumerate(N_.make(sheet[3 * H:4 * H, 13 * W:14 * W])): q[..., 3] = np.where(q[..., 3] > 127, 255, 0); sheet[11 * H:12 * H, (9 + n) * W:(10 + n) * W] = q
-for i, (a, m) in enumerate(PK.cells()): put(14, 8 + i, hat_mark(a, m))      # 借第 14 行的空格认帽子，认完挪走
+for i, (a, m) in enumerate(PK.cells() + [TD.sky(0), TD.sky(1)] + TD.spots()): put(18, i, hat_mark(a, m))
+for i, (a, m) in enumerate(TD.cells()): put(19, i, hat_mark(a, m))
 whole_hat(sheet)
-low = sheet[14 * H:15 * H, 8 * W:11 * W].copy(); sheet[14 * H:15 * H, 8 * W:11 * W] = 0
+low, sky, tired = sheet[18 * H:19 * H, :3 * W].copy(), np.zeros((H, W * 15, 4), np.uint8), sheet[19 * H:].copy(); sky[:, :8 * W] = sheet[18 * H:19 * H, 3 * W:11 * W]
 get = lambda r, c: sheet[r * H:r * H + H, c * W:c * W + W].copy()      # 转身的中间格：第 4 行 10、11 站着 12、13 端碗；第 6 行 11、12 走绳子（turn_sim.py）
 for (r, c), q in zip([(4, 10), (4, 11), (4, 12), (4, 13), (6, 11), (6, 12)], TU.make(get)): sheet[r * H:r * H + H, c * W:c * W + W] = q
 for (r, c), q in SH.turns(get).items(): sheet[r * H:r * H + H, c * W:c * W + W] = q      # 第 7 行 10～13 弯着腰扶帽檐，第 15 行 4～6 贴地、7～9 矮门里端碗（shy_sim.py）
 sheet = np.concatenate([sheet[:18 * H], np.concatenate([np.concatenate(list(r), 1) for r in list(SH.rows(get)) + list(BU.rows(get))])])      # 第 18～21 行只换头：走着被照到、回头的正脸、往后看；第 21 行是端碗的和刚被吸住的
 for i in range(6): sheet[14 * H:15 * H, (8 + i) * W:(9 + i) * W] = BU.stoop_shy(get, i)      # 第 14 行 8～13 弯着腰过矮门时被照到
 sheet[24 * H:25 * H, 12 * W:15 * W] = low      # 第 24 行 12～14 蹲下捡东西（pick_sim.py）
+sky[:, 8 * W:14 * W] = np.concatenate(BU.fear(get, BU.SPILT), 1)
+sheet = np.concatenate([sheet, np.concatenate(BU.fear(get), 1), tired, sky])      # 第 25 行再补十五样被照到的，第 26、27 行累和怕（tired_sim.py）
 sheet[H:2 * H, 14 * W:15 * W] = BU.head(get)      # 第 1 行 14 爬着被照到的头，第 22～24 行手里有事时被照到、咬牙拽（busy_sim.py）
 sheet[sheet[..., 3] == 0] = 0; out = C / "art/hero"; out.mkdir(exist_ok=True); Image.fromarray(sheet).save(out / "hero.png")
 two = np.array(Image.open(C.parent / "云/art/sand_town/主角/_design/缩好_朝右朝左.png").convert("RGBA")); ball, back = two[:, :96], two[:, 96:]; full = np.zeros_like(ball)      # 缩到底最后一格游戏里画出来的样子，左右各一张。改了缩成一团的样子，这张要重新存

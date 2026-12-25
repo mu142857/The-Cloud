@@ -127,7 +127,11 @@ def lay(blk, name, im, at):
 
 kou, yao, dib, an = (RECT[b] for b in ("sand_lg_kou", "sand_lg_yao", "sand_lg_di", "sand_lg_an"))
 lay("sand_lg_kou", "main", flat(kou, [(f"沟口/{n}.png", kou) for n in ("5_崖身", "6_后排", "7_前排", "7b_叶", "8_脚下")]), kou)
-lay("sand_lg_yao", "main", flat(yao, [(f"半腰/{n}.png", yao) for n in ("4b_湿沿", "5_崖身", "6_后排", "7_前排", "7b_叶", "6b_气和水", "8_脚下")]), yao)
+def swap(im, blk, box):
+    """只换这一框（sand-air 的 主次再看第 2 轮）。它那张是照擦过去抠过的画的，葱、菜台、衣裳都不在上头，整张换会丢；框里没有会晃的"""
+    new = Image.open(moved.held(SRC.parent / f"主次再看/沟/{blk}_main.png")).convert("RGBA"); x, y, u, v = im.getbbox(); assert new.size == (u - x, v - y), blk      # 存的时候裁过边（lay），框也从裁过的左上角数
+    im.paste(new.crop(box), (box[0] + x, box[1] + y)); assert im.getbbox() == (x, y, u, v), blk; return im
+lay("sand_lg_yao", "main", swap(flat(yao, [(f"半腰/{n}.png", yao) for n in ("4b_湿沿", "5_崖身", "6_后排", "7_前排", "7b_叶", "6b_气和水", "8_脚下")]), "sand_lg_yao", (168, 881, 305, 1040)), yao)
 lay("sand_lg_di", "后一", pic("沟底/4b_湿沿.png"), dib)
 lay("sand_lg_di", "cliff", pic("沟底/5_崖身.png"), dib)
 six = pic("沟底/6_后排.png"); a = np.array(six); X, Y = np.meshgrid(np.arange(six.width) + dib[0], np.arange(six.height) + dib[1])
@@ -135,7 +139,7 @@ six = pic("沟底/6_后排.png"); a = np.array(six); X, Y = np.meshgrid(np.arang
 LIFTS = SRC / "吊篮"; PART = read(LIFTS / "件.json")["parts"]
 a[((X >= 2472) & (X < 2740) & (Y >= 2060) & (Y < 2262)) | ((X >= 2560) & (X < 2760) & (Y >= 2262))] = 0
 tube = PART["陶管上"]; tx, ty, tw, th = tube["cell"]; pipe = Image.open(LIFTS / "图.png").convert("RGBA").crop((tx, ty, tx + tw, ty + th))
-lay("sand_lg_di", "main", flat(dib, [(Image.fromarray(a), dib), (pipe, tube["at"]), ("沟底/7b_叶.png", dib), ("沟底/8_脚下.png", dib), (Image.open(SRC.parent / "会动/沟底_剩下_没有鸽子.png").convert("RGBA"), dib)]), dib)
+lay("sand_lg_di", "main", swap(flat(dib, [(Image.fromarray(a), dib), (pipe, tube["at"]), ("沟底/7b_叶.png", dib), ("沟底/8_脚下.png", dib), (Image.open(SRC.parent / "会动/沟底_剩下_没有鸽子.png").convert("RGBA"), dib)]), "sand_lg_di", (215, 0, 304, 70)), dib)
 # 黑道和水道上下叠着：2014 行往上是黑道的洞壁，往下是水道。洞壁往右多画了 20，藏在半腰的崖后面
 CUT = 2014
 HOLE = {k: v for k, v in read(SRC / "洞口/位置.json").items() if k[0] != "_"}                      # 黑道两头的石壁和厚边（land/洞口.py）
@@ -264,7 +268,7 @@ for n in ("葡萄", "盆水光", "卡住的盆", "低崖", "豆架", "垂根", "
     d = dict(n=n, pic=save(im, OUT / f"{n}.png"), size=[w, h], cells=c, at=q["沟"], z=q["over"])
     if c > 1: anim.append(d | {"ms": round(q["每格秒"] * 1000)})
     else: still.append(d)
-for d in ("地上地下", "地上地下二"):                # 码头东头的脚蹬柱头、瀑布梯后头那道岩层（sand-land）。件.json 写的是镇坐标
+for d in ("地上地下", "地上地下二", "脚底下的土", "脚底下的土二"):                # 码头东头的脚蹬柱头、瀑布梯后头那道岩层（sand-land）。件.json 写的是镇坐标
     for q in read(SRC.parent / d / "件.json"):
         if not q.get("凉沟"): continue
         im = Image.open(moved.held(SRC.parent / d / f"{q['名']}.png")).convert("RGBA"); assert [*im.size] == q["size"] and set(im.getchannel("A").tobytes()) <= {0, 255}, q["名"]

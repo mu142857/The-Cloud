@@ -19,6 +19,7 @@ const MARKS := 1.8                             # 他的视线和头上的记号�
 
 const LEAD := 0.72                             # dim 走到几成，外头暗够了（0.56 秒）。这三个数一起改，改完跑 云/tools/sand_town/沙漠房子/进出门.py --蹭
 const LATE := 0.4                              # dim 走到几成，屋里的光才开始往上走
+const HERS := 0.72                             # 她站在门口、四周暗下去的时候，她自己留几成亮。1 = 一点不暗，像剪下来贴上去的；进了屋跟着屋里那块亮走，不看它
 const LOW := 0.55                              # 墙让开的时候屋里先有几成亮。再低，中间会黑一下
 
 var air: Node
@@ -93,7 +94,7 @@ func _process(_dt: float) -> void:
 	_people(area, open, much, Color(dark.x, dark.y, dark.z))
 	_drones(area, open, Color.WHITE.lerp(Color(dark.x, dark.y, dark.z), much))
 
-## 她不跟着暗：片在她自己的轮廓上空出来。在屋里本来就空着，这是给出门、上屋顶那不到半秒的。变成东西的时候画的是 _fake
+## 她只跟着暗一点点（HERS）：片在她自己的轮廓上空出来。在屋里本来就空着，这是给出门、上屋顶那不到半秒的。变成东西的时候画的是 _fake
 func _her(look: Node2D) -> void:
 	if look.scale != Vector2.ONE:                 # 正挤在门洞里（door.gd），本来就在屋子那一块里头
 		_push("me_box", Vector4())
@@ -107,6 +108,7 @@ func _her(look: Node2D) -> void:
 	var from: Rect2 = s.region_rect if s.region_enabled else Rect2(Vector2.ZERO, s.texture.get_size())
 	var at: Vector2 = (s.global_position + s.offset).round()
 	_push("me", s.texture)
+	_push("me_lit", HERS)
 	_push("me_box", Vector4(at.x, at.y, from.size.x, from.size.y))
 	_push("me_from", from.position)
 	_push("me_flip", 1.0 if s.flip_h else 0.0)

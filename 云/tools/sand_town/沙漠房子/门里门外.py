@@ -9,9 +9,13 @@ if '--新' in A:
     for q in 审.glob('*/houses/*/贴片_*.png'):
         if q.stem=='贴片_无光': continue      # 贴在 shafts 上的，见下面
         p=L.R/'art/newlook/areas'/q.relative_to(审).parent/q.name[3:]; b=Image.open(p).convert('RGBA'); b.alpha_composite(Image.open(q).convert('RGBA'))
-        if '--样' in A and q.name=='贴片_前墙.png' and (样:=q.with_name('样_金光_室内.png')).exists():      # 光还没做，先看个样子
-            p2=p.with_name('室内.png'); b2=Image.open(p2).convert('RGBA'); b2.alpha_composite(Image.open(样).convert('RGBA'))
-            for r in (p2,p2.relative_to(L.R)): L._pics[str(r)]=b2
+        if '--样' in A and q.name=='贴片_前墙.png' and (样:=q.with_name('样_金光_室内.png')).exists():      # 光还没做，先看个样子。糖铺灶边那圈亮墙是「糖铺炉火」自己画的，十六格都叠
+            光=np.array(Image.open(样).convert('RGBA'))
+            for 名,角 in (('糖铺炉火',(13,57)),('糖铺炉火_晚',(8,43))):
+                p2=L.R/f'art/jing/新/火/{名}.png'; e=np.array(Image.open(p2).convert('RGBA')); w,h_=(144,71) if 名=='糖铺炉火' else (161,85)
+                for oy in range(0,e.shape[0],h_):
+                    for ox in range(0,e.shape[1],w): c=e[oy:oy+h_,ox:ox+w]; s=光[角[1]:角[1]+c.shape[0],角[0]:角[0]+c.shape[1]]; d=c[:s.shape[0],:s.shape[1]]; k=(s[...,3]>0)&(d[...,3]>0); y,x=np.mgrid[:d.shape[0],:d.shape[1]]; 远=np.hypot((x+角[0]-95)/23.,(y+角[1]-103)/15.5); 灶=(y+角[1]>=103)&(x+角[0]<107); g=np.floor(np.clip(1.8-远,0,.8)/.2+.5)*.07*~灶; f=d[...,:3]*(1+g[...,None]*np.array([1.3,1.,.6])); f[k]=s[k][:,:3]; d[...,:3]=np.clip(f,0,255)
+                for r in (p2,p2.relative_to(L.R)): L._pics[str(r)]=Image.fromarray(e)
         if (挖:=q.with_name('挖_'+q.name[3:])).exists(): e=np.array(b); e[np.array(Image.open(挖).convert('RGBA'))[...,3]>0]=0; b=Image.fromarray(e)      # 挖透的口子，后头就是屋里
         for r in (p,p.relative_to(L.R)): L._pics[str(r)]=b
     无=出/'_无光'; 无.mkdir(parents=True,exist_ok=True)

@@ -1,0 +1,121 @@
+{
+ "_说明": "云/tools/sand_town/擦过去/ 出的，别手改。坐标 = 镇坐标",
+ "corner": [
+  0,
+  0
+ ],
+ "layers": [
+  "cliff",
+  "lower"
+ ],
+ "things": [
+  {
+   "type": "dangle",
+   "name": "黑道洞口的细根",
+   "layer": "cliff",
+   "图层": "cliff",
+   "块": [
+    "sand_lg_an"
+   ],
+   "bits": [
+    {
+     "kind": "布",
+     "cell": [
+      0,
+      0,
+      30,
+      102
+     ],
+     "at": [
+      5647,
+      -1657
+     ],
+     "hold": -1657,
+     "long": 101,
+     "period": 1.7,
+     "most": 4.0,
+     "blow": 0.5,
+     "late": 0.0
+    },
+    {
+     "kind": "布",
+     "cell": [
+      31,
+      0,
+      12,
+      68
+     ],
+     "at": [
+      5751,
+      -1607
+     ],
+     "hold": -1607,
+     "long": 67,
+     "period": 1.35,
+     "most": 3.6,
+     "blow": 0.5,
+     "late": 0.1
+    }
+   ]
+  },
+  {
+   "type": "dangle",
+   "name": "窖水路的干草捆",
+   "layer": "lower",
+   "图层": "lower",
+   "块": [
+    "sand_qu_x2"
+   ],
+   "bits": [
+    {
+     "kind": "布",
+     "cell": [
+      59,
+      0,
+      18,
+      32
+     ],
+     "at": [
+      1961,
+      -1036
+     ],
+     "hold": -1036,
+     "long": 31,
+     "period": 1.0,
+     "most": 3.0,
+     "blow": 0.7,
+     "late": 0.0
+    }
+   ]
+  },
+  {
+   "type": "rooted",
+   "name": "窖水路的铁锹",
+   "layer": "lower",
+   "图层": "lower",
+   "块": [
+    "sand_qu_x2"
+   ],
+   "bits": [
+    {
+     "cell": [
+      44,
+      0,
+      14,
+      47
+     ],
+     "at": [
+      2105,
+      -1037
+     ],
+     "period": 0.72,
+     "freq": 2.22,
+     "push": 2.0,
+     "damp": 0.16,
+     "blow": 0.0
+    }
+   ],
+   "foot": -990
+  }
+ ]
+}

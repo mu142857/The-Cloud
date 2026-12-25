@@ -36,7 +36,11 @@ def 席(b):
 底=np.array(Image.open('art/newlook/shafts/sand_ji_x4_cha.png')); 席面=(底[...,3]==255)&框(a,184,27,225,54)&是(底,'512d25 45231d 391a16 2f1312 5e392e 6b4639'); s=席(b); m=天&框(a,183,28,224,69)&~帘; 换(k,m,s)
 无光=np.zeros_like(底); 无光[席面,:3]=np.round(s[席面]*.7); 无光[席面,3]=255      # 屋里那头：游戏里用的是没有光柱的那张（shafts），贴在出光柱那一步后头；室内.png 是带光柱的旧样子，跟着亮一点就行
 亮屋=图(k,'室内')[...,:3].astype(float); 换(k,席面,s*.7*np.clip((亮屋+1)/(底[...,:3].astype(float)+1),1,1.25),'室内')
-挖=np.zeros_like(a); 挖[天&框(a,107,22,158,69)]=(255,0,255,255); d=审/'sand_ji_x4/houses/cha'; d.mkdir(parents=True,exist_ok=True); Image.fromarray(挖).save(d/'挖_前墙.png'); Image.fromarray(无光).save(d/'贴片_无光.png')
+# 大茶壶从墙上拆下来单独成一件：说书的不在，摆在当中窗台上；他在（中午、下午），挪到左边那口拱的栏杆后头。两张画布一样大、放同一个地方，换时段就一起换
+壶=是(a,'572e26')&框(a,106,50,139,69); 壶图=np.zeros((22,100,4),np.uint8); 壶二=壶图.copy(); 边=壶&~np.roll(壶,1,0)&(X>112); 壶色=np.where(边[...,None],hx('8d5443'),np.where((np.hypot((X-126)/9.,(Y-60)/5.)<.62)[...,None],hx('663529'),hx('572e26')))      # 天光从后头来，上沿一线亮
+壶图[壶[48:70,40:140],:3]=壶色[48:70,40:140][壶[48:70,40:140]]; 壶图[壶[48:70,40:140],3]=255
+壶二[:,:36]=壶图[:,64:]; 栏=~天[48:70,40:140]; 壶二[栏]=0      # 栏杆、拱边挡在它前头
+挖=np.zeros_like(a); 挖[(天|壶)&框(a,107,22,158,69)]=(255,0,255,255); d=审/'sand_ji_x4/houses/cha'; d.mkdir(parents=True,exist_ok=True); Image.fromarray(挖).save(d/'挖_前墙.png'); Image.fromarray(无光).save(d/'贴片_无光.png'); Image.fromarray(壶图).save(d/'茶壶_当中.png'); Image.fromarray(壶二).save(d/'茶壶_左边.png')
 
 # 药铺：当中那扇窗后头是药柜，一格格抽屉
 k='sand_ji_x3/yao'; a=图(k,'前墙'); b=里(k); 换(k,是(a,'301513 2c1411 1d0504 220807 351916')&框(a,116,50,133,69),b*.86)
@@ -59,7 +63,7 @@ for y in range(87,97): 勺[y,[97+(96-y)//2,98+(96-y)//2]]=1
 # 屋里：灶台后面的墙上同样一团金光。光归 sand-air，这里只出一张样子（样_金光.png），不装
 b=里(k,False); g=b.copy(); 金=np.hypot((X-95)/23.,(Y-103)/15.5); 圈=hx('f3d394 eec880 e7bb6f e0ad5f')
 for r,q in ((1.,3),(.78,2),(.56,1),(.34,0)): g[金<=r]=圈[q]
-晕=(金>1)&(金<1.75); g[晕]=np.clip(g[晕]*(1+.55*(1.75-金[晕])[:,None]/.75*np.array([1.15,.95,.7])),0,255); m=(金<1.75)&(Y<103)
+m=(金<=1)&((Y<103)|(X>=107))      # 灶身挡住的那块不画；灶右边是空墙，圆的下半边接着画完，别切成一条平边
 样=np.zeros_like(图(k,'室内')); 样[m,:3]=np.round(g[m]); 样[m,3]=255; d=审/'sand_ji_s2/houses/tang'; d.mkdir(parents=True,exist_ok=True); Image.fromarray(样).save(d/'样_金光_室内.png')
 # 菜铺：铺面里头那片黑，换成屋里真的后墙。菜架、萝卜、白菜长在铺面口上，不动
 k='sand_ji_s4/cai'; a=图(k,'前墙'); b=里(k); L=a[...,:3].astype(int); 换(k,框(a,30,38,98,97)&(L[...,0]<66)&(L[...,0]-L[...,2]>18)&(L[...,1]<34)&(np.arange(a.shape[0])[:,None]>43)&(np.arange(a.shape[0])[:,None]<84),np.minimum(b,hx('6e4030'))*深(a,44,80,.55,.86))

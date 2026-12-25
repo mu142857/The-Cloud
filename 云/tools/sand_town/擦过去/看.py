@@ -12,9 +12,12 @@ AX, AY = 5440, -3445; f = 1 / 60; rd = lambda v: math.floor(v + .5); 几成 = fl
 场二 = {'大叶子': (AX + 1530, AX + 1690, AY + 2246), '老根': (AX + 2080, AX + 2150, AY + 2240), '码头': (AX + 2390, AX + 2460, AY + 2240), '香蒲': (AX + 1260, AX + 1330, AY + 2236), '姐妹灯': (AX + 2150, AX + 2230, AY + 1180), '姥姥灯': (AX + 1350, AX + 1430, AY + 1770),
        '闸门': (5350, 5440, -1210), '缸顶': (1960, 2030, -1830), '地道': (520, 610, 508), '粮窖': (10470, 10690, 570)}
 场三 = {'花布': (8176, 8214, 178), '枯井一': (6516, 6604, -1075), '枯井二': (6590, 6655, -945), '枯井三': (6640, 6730, -785), '窑拱': (1932, 2090, 606), '暗井': (5170, 5260, -1195)}
-二 = A[0] in 场二; 三 = A[0] in 场三; 场 = (场三 if 三 else 场二 if 二 else 场)[A[0]]
-if 二 or 三: O = O.parent / ('擦过去三' if 三 else '擦过去二')
-x0, x1, 近 = 场; mid = (x0 + x1) // 2; 沟 = x0 > AX and 近 < 0; 路 = []
+场四 = {'洞根': (5640, 5775, -1522), '窖水路': (1950, 2125, -990), '塌井': (4440, 4640, -1456), '东坡': (9340, 9480, 880), '沙堆': (3425, 3540, 740), '渠尾': (1130, 1300, -1123), '下西口': (690, 860, -1119), '岔渠': (3600, 3760, -1168)}      # 走着都会动：补的八屏，掉渣照 走着都会动/渣算.py
+二 = A[0] in 场二; 三 = A[0] in 场三; 四 = A[0] in 场四; 场 = (场四 if 四 else 场三 if 三 else 场二 if 二 else 场)[A[0]]
+if 二 or 三 or 四: O = O.parent / ('擦过去四' if 四 else '擦过去三' if 三 else '擦过去二')
+粒 = None
+if 四: sys.path.insert(0, str(H.parents[1] / '走着都会动')); import 渣算; 粒 = 渣算.渣()
+x0, x1, 近 = 场; mid = (x0 + x1) // 2; 沟 = x0 > AX - 60 and 近 < 0 and x0 < 9000; 路 = []
 GN = json.loads((R / 'data/ground_new.json').read_text())['paths']
 for b_ in fresh.blocks(True) + json.loads((R / 'data/maps/sand_lg.json').read_text())['blocks']:
     for i, p in enumerate(fresh.walk(b_['id'], True)['paths']):
@@ -125,6 +128,8 @@ for 做, 到, 快 in 戏:
         if 变: vx = 0.
         x += vx * f; b.facing = 向 or b.facing; y = 高(x) - 1.; b.walk(f, V2(x, y), vx, 向, False); anim += f
         host.me.update(x=x, y=y + 1, vx=vx, vy=0., ground=True, hidden=变, hit=300. if '--落地' in A and 段 == '走' and 做 != '等' and x - vx * f < mid <= x else 0.); [q.step(f) for q in 会动]
+        if 粒 and not 变: 粒.步(x, y + 1, vx, f, [(p.x, p.y + 1) for p in b.landed])
+        elif 粒: 粒.走(f)
         for q in 会动:
             for i, a in enumerate(q.a):
                 k = (q.d['name'], i, 段); m = abs(a[0]); 记[k] = max(记.get(k, 0), m); 停在.setdefault(k, 0.)
@@ -133,9 +138,10 @@ for 做, 到, 快 in 戏:
                 if 变 and (k, '变') not in 停在: 停在[k, '变'] = n * f
         if n % 6 == 0:
             im = 点灯(加(int(n * f / .2) % 拍数), n * f)
+            if 粒: 粒.画(im, X, Y, True)
             if 变: o, l, u = 罐图, rd(x) - 罐图.shape[1] // 2, int(y) + 1 - 罐图.shape[0]
             else: o, l, u = E.frame(b, anim), b.px - 92, b.py - 100
-            j, i = np.nonzero(o[..., 3] > 127); jj, ii = j + u - Y, i + l - X; k = (ii >= 0) & (ii < 480) & (jj >= 0) & (jj < 270); im[jj[k].astype(int), ii[k].astype(int)] = o[j[k], i[k], :3]; F.append(im)
+            j, i = np.nonzero(o[..., 3] > 127); jj, ii = j + u - Y, i + l - X; k = (ii >= 0) & (ii < 480) & (jj >= 0) & (jj < 270); im[jj[k].astype(int), ii[k].astype(int)] = o[j[k], i[k], :3]; 粒 and (粒.画(im, X, Y), 粒.数.setdefault('每张', []).append(len(粒.b))); F.append(im)
         n += 1
 名 = A[0] + (f'_晚{几成:g}' if 几成 < 1 else '_傍晚' if 晚 else ''); 出.mkdir(parents=True, exist_ok=True); l, r = max(mid - X - 160, 0), mid - X + 160
 big = [Image.fromarray(a[70:250, l:r]).resize((960, 540), 0) for a in F]; pal = big[len(big) // 2].quantize(255); q = [i.quantize(palette=pal, dither=0) for i in big]; q[0].save(出 / f'{名}.gif', save_all=True, append_images=q[1:], duration=100, loop=0)
@@ -143,3 +149,4 @@ W = Image.new('RGB', (2 * 965, 2 * 545)); [W.paste(i, (k % 2 * 965, k // 2 * 545
 for d in 件:
     for i in range(len(d['bits'])):
         k = [(d['name'], i, s) for s in '走跑变']; print(d['name'], i, '走 %.1f 跑 %.1f 格' % (记[k[0]], 记[k[1]]), '走完 %.1f 秒停' % max(停在[k[0]] - 停在.get((k[0], '过'), 0), 0), '变完 %.1f 秒停' % max(停在[k[2]] - 停在.get((k[2], '变'), 1e9), 0))
+if 粒: print('掉了几粒', 粒.数)

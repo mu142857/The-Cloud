@@ -3,7 +3,7 @@ python3 -B 六刻.py 出图的文件夹 [--傍晚] [--看 秒,秒…] 块/屋[#�
 主角跑的是 scripts/hero_body.gd 本身，前墙、门扇、洞照 scripts/door.gd，压暗用 scripts/indoor.gdshader 真的着色器，别的照 tools/town_map.py。屋里的灯光（sun_room.gdshader）没算"""
 import sys, os, json, math, inspect
 from pathlib import Path
-HERE = Path(__file__).resolve().parent; R = HERE.parents[3] / "cloud_steam"; ARGS = sys.argv[1:]; os.chdir(R); sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent; R = Path(os.environ.get("GT_R") or HERE.parents[3] / "cloud_steam"); ARGS = sys.argv[1:]; os.chdir(R); sys.dont_write_bytecode = True
 sys.path[:0] = [str(R / "tools"), str(HERE / "主角推算")]
 import numpy as np
 from PIL import Image

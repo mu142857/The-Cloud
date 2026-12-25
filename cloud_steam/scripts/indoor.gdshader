@@ -18,9 +18,10 @@ uniform vec4 gate_a = vec4(0.0);               // 前墙从哪个门洞开始让
 uniform vec4 gate_b = vec4(0.0);
 uniform vec2 part_a = vec2(9.0, 100000.0);
 uniform vec2 part_b = vec2(9.0, 100000.0);
-uniform sampler2D me : filter_nearest;         // 她这一帧的图：她站在屋外的那一小会儿（出门、上屋顶），她自己不跟着暗
+uniform sampler2D me : filter_nearest;         // 她这一帧的图：她站在屋外的那一小会儿（出门、上屋顶），她自己只暗一点点
 uniform vec4 me_box = vec4(0.0);               // 画在世界里哪个框
 uniform vec2 me_from = vec2(0.0);              // 从图的哪儿开始取
+uniform float me_lit = 1.0;                    // 她自己留几成亮
 uniform float me_flip = 0.0;                   // 1 = 左右翻
 varying vec2 at;
 
@@ -168,6 +169,6 @@ void fragment() {
 	float light = 0.0;
 	if (lit_a > 0.0) light = hole(p, true) * lit_a * parted(p, gate_a, part_a);
 	if (lit_b > 0.0) light = max(light, hole(p, false) * lit_b * parted(p, gate_b, part_b));
-	light = max(light, hers(p));
+	light = max(light, hers(p) * me_lit);
 	COLOR = vec4(mix(vec3(1.0), dark, much * (1.0 - light)), 1.0);
 }

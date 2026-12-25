@@ -16,6 +16,9 @@ ROOF = ("sand_huaishu/bank", "sand_huaishu/gang", "sand_huaishu/piao", "sand_ji_
 INSIDE = {"xie": "sand_qu_s3/xie", "tao": "sand_qu_x2/tao"}      # 里外三：屋里补的窗。淘渠人家的灯要先让到 (107,58)（屋里的灯.py）
 walls = [(q, k, "前墙") for d, ks in OK.items() for k in ks for q in (SRC / d / k / "贴片.png", SRC / d / k / "探到地面.png") if q.exists()]
 for k in ROOF: walls += [(q, k, t) for t in ("屋身", "前墙") if (q := SRC / f"屋顶窗口/areas/{k.replace('/', '/houses/')}/贴片_{t}.png").exists()]
+NEAR = ("sand_huaishu/yan", "sand_huaishu/bank", "sand_huaishu/shu", "sand_huaishu/piao", "sand_huaishu/pi", "sand_ji_s3/zhan", "sand_ji_x4/cha", "sand_qu_s2/gang")      # 墙面近看（sand-houses），贴在最后
+for k in NEAR:
+    q = [(p, k, t) for t in ("屋身", "前墙") if (p := SRC / f"墙面/areas/{k.replace('/', '/houses/')}/贴片_{t}.png").exists()]; assert q, k; walls += q
 if "室内" in sys.argv: walls = [(SRC / f"里外三/{h}/贴片.png", k, "室内") for h, k in INSIDE.items()]
 for p, k, part in walls:      # 探到地面 = 土往地面上摊的一两行，跟墙一起淡，要叠在贴片后头
     b, h = k.split("/"); to = HERE / f"art/newlook/areas/{b}/houses/{h}/{part}.png"

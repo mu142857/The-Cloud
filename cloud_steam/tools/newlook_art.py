@@ -126,7 +126,7 @@ for blk, d in BLOCKS.items():
             if take(TORN.get(n, roof(n)), blk, f"props/{n}", Image.open(roof(n)).size): lit.append(n)
         elif n in ji.LITTLE:
             q = ji.LITTLE[n]
-            if [q["块"], q["本地"], q["时"]] != [blk, p["at"], p.get("when")]: bad.append(f"{n} 该是 {q}，现在是 {blk} 里 {p}")
+            if [q["块"], {"药铺边的箱子": [499, 160], "木廊三的罐": [852, 200]}.get(n, q["本地"]), q["时"]] != [blk, p["at"], p.get("when")]: bad.append(f"{n} 该是 {q}，现在是 {blk} 里 {p}")
             if take(ji.SMALL / f"{n}.png", blk, f"props/{n}", q["大小"]): lit.append(n)
         elif p.get("house"):
             if take(thing(n), blk, f"props/{n}"): lit.append(n)

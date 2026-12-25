@@ -8,10 +8,17 @@ import pai as PA; _b6 = PA.bake6
 STR = dict(PA.STREET)
 import pai3 as P3; _b3 = PA.bake6
 import pai4 as P4, tou as T, liu as LI
-G = '../../../cloud_steam/art/patrol/'; W = dict(guo='sand_crowd_07', chong='sand_crowd_12', mu='sand_crowd_05', ding='sand_crowd_08', shi='sand_crowd_01', niao='sand_crowd_10', xie='sand_crowd_11', mou='sand_cowman')
+G = '../../../cloud_steam/art/patrol/'; W = dict(guo='sand_crowd_07', chong='sand_crowd_12', mu='sand_crowd_05', ding='sand_crowd_08', shi='sand_crowd_01', niao='sand_crowd_10', xie='sand_crowd_11', mou='sand_cowman',
+         yan='sand_yange', gang='sand_jarkeeper', gai='sand_gaigai', shu='sand_pacer', jiao='sand_jiaoshu', gen='sand_crowd_09', lin='sand_crowd_18')
 def cells(n):
     if n == 'ding': C = T.cells('ding'); return [c[0] for c in C], [c[1] for c in C]
     if n == 'mou': C = [T.bake(LI.mou(q)) for q in LI.MOU]; return [c[0] for c in C], [c[1] for c in C]
+    if n in ('yan', 'gang', 'shu'):                                                            # 第 3 轮：有名字的几位
+        import yu, ju; f, Q = {'yan': (yu.yange, yu.YAN), 'gang': (LI.gang, LI.GANG), 'shu': (ju.shuge, ju.SHU)}[n]; C = [T.bake(f(q)) for q in Q]; return [c[0] for c in C], [c[1] for c in C]
+    if n == 'jiao': return _b6('jiao')
+    if n == 'gai': return P3.gais()
+    if n == 'gen': import lian; A, _ = P4.bake4(n); A = lian.FIX('09', [clean(q) for q in A]); return A, A
+    if n == 'lin': import pai5 as P5, lian; A = P5.cells('lin') if hasattr(P5, 'cells') else P5.bake5('lin')[0]; A = lian.FIX('18', [clean(q) for q in A]); return A, A
     if n == 'xie': A, _ = P4.bake4(n); return A, A
     if n in ('guo', 'shi'): A, _ = P3.bake3(n); return A, A
     PA.STREET.clear(); PA.STREET.update(STR); A = PA.street(n)

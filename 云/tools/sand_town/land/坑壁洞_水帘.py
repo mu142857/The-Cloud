@@ -1,7 +1,7 @@
 """坑壁梯顶通岔渠口的洞：原来只有 41 格宽、27 格高，她一站正好全挡住，像对着墙蹲下去。往外扩一圈（57×41），带一圈让水和身子磨圆的边沿。
 出 云/art/sand_town/坑壁洞_水帘/洞沿_坑壁.png + 件.json（世界坐标，cliff 2）。洞沿和 坑壁洞.py 一样；水是从洞顶石沿翻下来的那版，另有停水十格、湿印子三格。走路的石台一格不动。
 python3 -B 坑壁洞_水帘.py      在项目根跑，读游戏里 sand_tukeng 的 cliff"""
-import importlib, json, random
+import importlib, json, random, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -69,7 +69,7 @@ def 存(a, 名, over, 说, **更):
 存(夜, '洞沿_坑壁_晚', ['cliff', 3], '同一圈边沿，傍晚的颜色', 晚=True, 装进="art/jing/新/晚/坡_洞沿_坑壁.png")
 # 水没停的时候（闸板没抬）：水从洞顶那道石沿上翻出来往下挂，宽到差不多盖住整个洞，两边露一点黑；砸在洞底缺缺角角的石沿上，从缺口接着淌，再砸在凸石上溅开。石沿就是能站的石台：一大两小三块，站的宽窄、高低和原来一样；水停前后同一套石头，一格不变，只有湿和干。
 # 洞口水 八格循环；洞口水_停 十格：两边先收，越来越细，断成一截一截，最后剩石头上一片湿，接到干洞
-SX, SY, SW, SH = 3526, 512, 72, 92; 停格 = 13; 流格 = 10      # 停水十格，后头三格是石头上的湿印子，慢慢褪
+SX, SY, SW, SH = 3526, 512, 72, 92; 长 = '长' in sys.argv; 停格, 流格 = (23, 20) if 长 else (13, 10)      # 停水十格 + 湿印子三格是游戏用的。加「长」出另一份：水断二十格（两秒，没有重复格），前十五格收窄变细，后五格断掉，放 二十三格/
 阶 = np.array(Image.open('云/art/sand_town/地上地下/石棱_坑壁梯.png').convert('RGBA'))[..., 3] > 0; 阶层 = np.zeros((SH, SW), bool); 阶层[570 - SY:, 3546 - SX:3546 - SX + 25] = 阶[:SH - (570 - SY)]
 R8 = np.random.RandomState(21); 粗 = np.convolve(R8.rand(SW + 8), np.ones(5) / 5, 'same')[4:-4]; 粗 = (粗 - 粗.min()) / np.ptp(粗); 细 = R8.rand(SW); 调 = .55 * 粗 + .45 * 细; 错 = R8.randint(0, 24, SW); 错 = np.where(R8.rand(SW) < .5, np.roll(错, 1), 错); 亮长 = np.where(调 > .66, R8.randint(3, 7, SW), 0); 洞噪 = R8.rand(3, SW)
 石 = [(3530, 3542, 560, 7), (3543, 3574, 561, 8), (3576, 3591, 561, 6)]      # 左、右、顶、厚：中间最宽最平，右上角缺一块；左边略高，右边薄
@@ -100,7 +100,7 @@ def 水图(崖, 晚, 停=False):
     最亮, 次亮, 中, 薄, 深 = ((227, 198, 162), (196, 166, 136), (130, 98, 85), (92, 61, 54), (62, 32, 34)) if not 晚 else ((226, 158, 106), (193, 133, 89), (108, 62, 43), (72, 37, 28), (40, 18, 15)); 石亮, 石中 = ((158, 106, 78), (112, 63, 49)) if not 晚 else ((132, 66, 42), (74, 36, 29)); n = 停格 if 停 else 8; O = np.zeros((SH, SW * n, 4), np.uint8)
     洞顶 = [next((y for y in range(H) if 洞[y, x + SX - X0]), None) for x in range(SW)]; 心 = 3561
     for f in range(n):
-        p = min(1, (f + 1) / 流格) if 停 else 0; 湿 = 1 if f < 流格 else (.72, .44, .20)[f - 流格]; 格 = np.zeros((SH, SW, 4), int); 半 = 26 * (1 - p) ** .85 + 4 * (p < 1) if 停 else 99; 斑 = bn2[:, :]
+        p = (.07 + .43 * f / 14 if 长 and f < 15 else min(1, (f + 1 - (10 if 长 else 0)) / 10)) if 停 else 0; 湿 = 1 if f < 流格 else (.72, .44, .20)[f - 流格]; 格 = np.zeros((SH, SW, 4), int); 半 = 26 * (1 - p) ** .85 + 4 * (p < 1) if 停 else 99; 斑 = bn2[:, :]
         def 点(x, y, c):
             if 0 <= x - SX < SW and 0 <= y - SY < SH and not 阶层[y - SY, x - SX]: 格[y - SY, x - SX] = (*np.clip(np.asarray(c, float), 0, 255).astype(int), 255)
         def 水色(x, y, 往下):
@@ -154,7 +154,7 @@ def 水图(崖, 晚, 停=False):
             for m in range(int(round((8, 6, 4)[k] * 力))): 溅((a - 1 if m % 2 == 0 else b) + (m // 4) * (1 if m % 2 else -1), y0 + 1, m * 3 + k + m // 3, (6, 5, 4)[k] - m // 3, (4 + m) * (-1 if m % 2 == 0 else 1))
         for m in range(int(7 * 力)): 溅(3540 + m * 7, 560 + m % 2, m * 2 + 1, 3 + m % 3, (3, -3, 4, -4, 2, -2, 3)[m])      # 洞底石沿上也溅
         if 停 and p > .55 and 湿 > .6:                                    # 最后从石沿边上往下滴
-            for m, x in enumerate((3550, 3569, 3581)): y = 568 + int(((f * 2 + m * 3) % 8) ** 1.5); 点(x, y, 次亮); 点(x, y - 1, 中)
+            for m, x in enumerate((3550, 3569, 3581)): y = 568 + int((((f - (10 if 长 else 0)) * 2 + m * 3) % 8) ** 1.5); 点(x, y, 次亮); 点(x, y - 1, 中)
         O[:, f * SW:f * SW + SW] = 格
     return O
 for 名, q, 晚 in (('洞沿_坑壁', 崖, False), ('洞沿_坑壁_晚', 晚崖, True)):      # 干的石沿并进洞沿那两张，一直在
@@ -162,6 +162,8 @@ for 名, q, 晚 in (('洞沿_坑壁', 崖, False), ('洞沿_坑壁_晚', 晚崖,
     for y, x in zip(*np.nonzero(M)): i[y + dy, x + dx] = (*np.clip(O[y, x], 0, 255).astype(np.uint8), 255)
     Image.fromarray(i).save(出 / f'{名}.png'); e['说'] += '；连着洞底的石沿'
 for 名, q, 晚, 停 in (('洞口水', 崖, False, False), ('洞口水_晚', 晚崖, True, False), ('洞口水_停', 崖, False, True), ('洞口水_停_晚', 晚崖, True, True)):
-    Image.fromarray(水图(q, 晚, 停)).save(出 / f'{名}.png'); 更 = dict(晚=True, 装进=f"art/jing/新/晚/坡_{名.replace('_晚', '')}.png") if 晚 else {}
+    去 = 出 / '二十三格' if 长 else 出; 去.mkdir(exist_ok=True)
+    if 长 and not 停: continue
+    Image.fromarray(水图(q, 晚, 停)).save(去 / f'{名}.png'); 更 = dict(晚=True, 装进=f"art/jing/新/晚/坡_{名.replace('_晚', '')}.png") if 晚 else {}
     件.append(dict(名=名, at=[SX, SY], size=[SW, SH], over=['cliff', 4 if 晚 else 3], 说='水停下来那一段，放一遍就没了' if 停 else '水没停的时候：从洞顶翻下来的水、洞底石沿、溅起来的', 格=停格 if 停 else 8, 除非='wet_wall', **({'只放一遍': True} if 停 else {}), **更))
-(出 / '件.json').write_text(json.dumps(件, ensure_ascii=False, indent=1))
+长 or (出 / '件.json').write_text(json.dumps(件, ensure_ascii=False, indent=1))

@@ -1,0 +1,88 @@
+"""scripts/grit.gd 的照抄（加上 wet.gd 里渠沿那两粒渣和水圈），给 擦过去/看.py 用。坐标 = 镇坐标。改一边要改另一边"""
+import json, math; from pathlib import Path
+import numpy as np; from PIL import Image
+C = Path(__file__).resolve().parents[4]; S = C / 'cloud_steam'; G = 420.; 色 = lambda c: tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)); sgn = lambda v: (v > 0) - (v < 0)
+class 渣:
+    def __init__(s, 种=7):
+        j = json.loads((C / '云/art/sand_town/走着都会动/grit.json').read_text()); s.q = j['spots']; s.沿 = j['edge']; s.r = np.random.RandomState(种); s.b = []; s.左 = 90.; s.在 = {}; s.圈 = []; s.数 = {}
+        s.面 = [w for w in json.loads((S / 'data/wet.json').read_text())['水面']]; s.环 = np.array(Image.open(S / 'art/newlook/lianggou/水圈.png').convert('RGBA'))
+    def u(s, a, b): return s.r.uniform(a, b)
+    def 顶(s, q, x): t = q['tops']; return t[min(max(int(math.floor(x - q['x0'])), 0), len(t) - 1)]
+    def 面高(s, x, y):
+        for w in s.面:
+            l = w['线']
+            if l[0][0] <= x <= l[-1][0]:
+                v = float(np.interp(x, *zip(*l)))
+                if -4 < v - y < 18: return v
+    def 加(s, q, how, x, y, vx, vy, t, late=0., big=False):
+        if len(s.b) < 60: s.b.append([x, y, vx, vy, t, how, q, 色(q['ink'][s.r.randint(len(q['ink']))]), late, False, big]); s.数[q['name']] = s.数.get(q['name'], 0) + 1
+    def 步(s, x, y, vx, f, 落):
+        """落 = 这一帧触手尖落在哪几处"""
+        if abs(vx) > 60:
+            v = s.面高(x, y)
+            if v is not None and v > y:
+                s.左 -= abs(vx) * f
+                if s.左 <= 0:
+                    s.左 = s.u(90, 180); d = sgn(vx)
+                    for i in range(2 + int(s.r.rand() < .5)): s.加(dict(name='渠沿', ink=s.沿, foot=v + s.u(4, 10)), '水', x - d * s.u(4, 16), y + 1, d * s.u(4, 20), -s.u(6, 26), 2., i * .07, i == 0)
+        for tx, ty in 落:
+            for q in s.q:
+                if q['kind'] not in ('台阶', '漏') or not q['x0'] <= tx < q['x0'] + len(q['tops']) or abs(s.顶(q, tx) - ty) > 7: continue
+                if s.r.rand() < .22 + .14 * min(abs(vx) / 225, 1): s.撒(q, tx, 1 + int(s.r.rand() < .5))
+                break
+        for i, q in enumerate(s.q):
+            if q['kind'] == '沙堆': 到 = q['x0'] - 14 < x < q['x0'] + len(q['tops']) + 6 and abs(y - q['foot']) < 8
+            elif q['kind'] == '蹭土': 到 = q['x0'] < x < q['x1'] and y - 34 < q['y'] < y
+            else: continue
+            if 到 == (q['kind'] == '蹭土') and 到 != s.在.get(i, False) and abs(vx) > 15:
+                if q['kind'] == '沙堆':
+                    a = q['x0'] + len(q['tops']) * s.u(.5, .62)
+                    for k in range(20): s.加(q, '滑', a + s.u(-3, 3), 0, -s.u(9, 17), 0, 2.2, k * .035, k % 4 == 1)
+                else:
+                    for k in range(6): s.加(q, '落', (q['x0'] + q['x1']) / 2 + s.u(-4, 4), q['y'] - s.u(0, 12), sgn(vx) * s.u(2, 14), s.u(0, 8), 1.4, k * .06)
+            s.在[i] = 到
+        s.走(f)
+    def 撒(s, q, x, n):
+        d = 1 if s.顶(q, x + 24) > s.顶(q, x - 24) else -1
+        for i_ in range(n):
+            if q['kind'] == '漏':
+                l = next((x + d * (i + 1) for i in range(30) if s.顶(q, x + d * (i + 1)) > s.顶(q, x) + 3), x)
+                for k in range(5): s.加(q, '漏', l + d * s.u(0, 1.5), s.顶(q, x) + 3, d * s.u(0, 5), s.u(0, 10), .7, k * .045)
+            else: s.加(q, '滚', x + s.u(-3, 3), s.顶(q, x) - 1, d * s.u(16, 38), -s.u(22, 48), 2.4, 0., i_ == 0)
+    def 走(s, f):
+        for b in s.b:
+            if b[8] > 0: b[8] -= f; continue
+            b[4] -= f; q = b[6]
+            if b[9]: continue
+            if b[5] == '滚':
+                b[3] += G * f; b[0] += b[2] * f; b[1] += b[3] * f; y = s.顶(q, b[0]) - 1
+                if b[1] >= y:
+                    if b[1] > y + 5 and b[3] < 60: b[2] *= -.4; b[0] += sgn(b[2]); continue
+                    b[1] = y
+                    if b[3] < 34 and abs(b[2]) < 9: b[9] = True; b[4] = min(b[4], .8)
+                    b[2] *= .74; b[3] *= -.36
+            elif b[5] == '滑':
+                坡 = s.顶(q, b[0] - 2) - s.顶(q, b[0] + 1); b[2] = min(max(b[2] - (坡 * 26 - 12) * f, -34), -4); b[0] += b[2] * f; b[1] = s.顶(q, b[0])
+                if b[0] <= q['x0'] - 2: b[1] = q['foot'] - 1; b[9] = True; b[4] = min(b[4], .6)
+            elif b[5] == '水':
+                b[3] += G * f; b[0] += b[2] * f; b[1] += b[3] * f
+                if b[1] >= q['foot']: b[4] = 0; s.圈.append([b[0], q['foot'], 0., 9 if b[10] else 5])
+            else:
+                b[3] += G * (.55 if b[5] == '落' else .4) * f; b[0] += b[2] * f; b[1] += b[3] * f; y = (s.顶(q, b[0]) if b[5] == '漏' else q['foot']) - 1
+                if b[1] >= y: b[1] = y; b[9] = True; b[4] = min(b[4], .35)
+        s.b = [b for b in s.b if b[4] > 0]
+        for c in s.圈: c[2] += f
+        s.圈 = [c for c in s.圈 if c[2] < (c[3] + 1) * .09]
+    def 画(s, im, X, Y, 后=False):
+        h, w = im.shape[:2]
+        if 后:
+            for x, y, t, _ in s.圈:
+                k = min(int(t / .09), 11); g = s.环[:, k * 52:k * 52 + 52]
+                for j, i in zip(*np.nonzero(g[..., 3])):
+                    v, u = int(y) - 7 + j - Y, int(x) - 26 + i - X
+                    if 0 <= v < h and 0 <= u < w: a = g[j, i, 3] / 255; im[v, u] = im[v, u] * (1 - a) + g[j, i, :3] * (.58, .66, .6) * a
+            return
+        for b in s.b:
+            v, u = math.floor(b[1]) - Y, math.floor(b[0]) - X; a = min(b[4] / .25, 1)
+            for dv, du, c in ((-1, 0, 色(b[6]['ink'][0])), (-1, 1, 色(b[6]['ink'][0])), (0, 0, 色(b[6]['ink'][-1])), (0, 1, 色(b[6]['ink'][-1]))) if b[10] else ((0, 0, b[7]),):
+                if b[8] <= 0 and 0 <= v + dv < h and 0 <= u + du < w: im[v + dv, u + du] = im[v + dv, u + du] * (1 - a) + np.array(c) * a

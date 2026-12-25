@@ -65,6 +65,8 @@ var hands: Array[Hand] = []
 var landed: Array[Vector2] = []      # 这一帧刚落地的触手尖
 var grab := Vector2.INF               # 近处那条不踩地，伸去搭着这儿（推门）
 var narrow := 1.0                    # 触手收多拢：挤门洞的时候小于 1
+var askew := false                   # 站久了换个撑法：触手往身子底下收，一条一条来
+const ASKEW := [10, -11, 0, 0, 0, -10]
 var squat := 0.0                      # 蹲着捡东西蹲到几成：触手往两边折开，膝弯鼓在大衣外头，落点不动
 var aft := 0.0                       # 触手往身后多踩几格：推东西
 var low := 0.0                       # 屋顶矮，多坐低几格
@@ -272,7 +274,7 @@ func _spread(l: Leg, wide: float) -> float:
 ## 站着的时候这条该搭在哪。斜的地方往高的那边收，低的那边就不会伸出一条长腿
 func _stand(l: Leg) -> float:
 	if roped(pos.x): return pos.x + float(ROPE_AT[l.i]) * facing * (1.0 - 0.15 * brace) - clampf(_incl, -0.8, 0.8) * 5.0
-	return _one_up(pos.x - aft * facing + _spread(l, 2.3) - clampf(_incl, -0.8, 0.8) * 13.0)
+	return _one_up(pos.x - aft * facing + (float(ASKEW[l.i]) * facing if askew else 0.0) + _spread(l, 2.3) - clampf(_incl, -0.8, 0.8) * 13.0)
 
 ## 站在台阶上往高处搭，最多搭高一级；再高就收回来，本来伸得远的还在外头
 func _one_up(x: float) -> float:
