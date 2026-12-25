@@ -358,6 +358,36 @@ def shaft(c, x0, gmask):
     lip = c.rect(x0 - 2, g, x0 + 29, g + 2) & ~hole; c.put(lip, WOODD, 0)
 
 
+FOSSIL = [
+    "........................................",
+    "...hh.......h.h.h.h.h...................",
+    "..hHHh.....hHHHHHHHHHh.hh...............",
+    ".hHoHHh.hHHHhHhHhHhHhHHHHh..............",
+    "hHHHHHHHHh.h.H.H.H.H.h.hHHh.............",
+    ".hHhHHhh...H.H.H.H.H.h..hHHh............",
+    "..i.hh.....h.H.H.H.h.hHh..hHh...........",
+    "...........hh.h.h.h..H.hH..hHh..........",
+    "..........hH.........H..h...hHh.........",
+    ".........hH..........hH......hHhh.......",
+    "........hHh...........hHh......hhHhh....",
+    ".......hh.h............h.h........hhHHhh",
+]
+
+
+def fossil(c, x, y, on):
+    """毛毡里压着的一副老鼠骨架（作者 12-25：可以做成老鼠的化石）。一格一格摆的，周围一圈压得更实的毡。"""
+    P = {ch: [] for ch in "hHoi"}
+    for j, row in enumerate(FOSSIL):
+        for i, ch in enumerate(row):
+            if ch in P: P[ch].append((x + i, y + j))
+    allm = c.pts(sum(P.values(), []))
+    slab = grow(allm, 3) & on
+    c.add(slab & ~allm, -1.)
+    c.put(c.pts(P["h"]) & on, CREAMD, 0); c.put(c.pts(P["H"]) & on, CREAM, 1); c.put(c.pts(P["i"]) & on, CREAM, 2)
+    c.put(c.pts(P["o"]) & on, FELTD, -3)
+    c.cast(allm, 1, 1, 1., on=slab & ~allm)
+
+
 # ---------------------------------------------------------------- 各层
 def build_main():
     c = Lay(W, H); X, Y = c.XX, c.YY; xi = X.astype(int)
@@ -400,6 +430,7 @@ def build_main():
     deep = gmask & (d > 58 + 5 * wave(X, 29, 237)); c.put(deep, FELTD, q(.8 * bnoise(X, Y, 17, 5, 238) - (d - 58) / 26.))
     c.add(fz & (d < 26 + 2.5 * wave(X, 19, 230)), -1.)                    # 毛和毡交界的一道暗线
     # （第一版这里埋过项圈、断梳子、玩具老鼠，作者 12-25 说不好玩也不细致，去掉了）
+    fossil(c, 688, int(gy(706)) + 40, fz | deep)
     shaft(c, 838, gmask)
     # ---- 风里的毛：从右上的镇子往左下刮
     rg = np.random.default_rng(250)
