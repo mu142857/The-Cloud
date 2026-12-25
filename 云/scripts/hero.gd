@@ -463,6 +463,8 @@ func _tube(l: Leg) -> void:
 	var hi := 4 if l.far else 5                                  # 远排只暗一档：再暗就像腿上贴了一块影子
 	var hem := _hem()
 	for key: Vector2i in best:
+		if key.y < hem:                                           # 下摆底边以上一格腿都不画：触手只从大衣底下出来（作者 12-25：「明显章鱼腿在大衣外边」）
+			continue
 		var i := int(best[key].y)
 		var w := (Vector2(key) - pts[i]) / rad[i]
 		var z := sqrt(maxf(0.0, 1.0 - w.length_squared()))
