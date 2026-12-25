@@ -23,7 +23,7 @@ from street_art import (CREAM, CREAMD, YEL, YELD, YELF, PINK, PINKD, ROPE, ROPEW
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'art' / 'cat_planet' / 'ht'
-FONT = ImageFont.truetype(str(ROOT / 'fonts' / 'PixelFont.ttf'), 10)
+FONT = ImageFont.truetype(str(ROOT / 'fonts' / 'PixelFont.ttf'), 12)
 W, H = 480, 270
 
 PAPER = Mat(.845, .030, 88, lo=-6, hi=2); PAPERO = Mat(.79, .045, 80, lo=-6, hi=2)          # 合同纸 / 旧发黄的
@@ -288,7 +288,7 @@ def build_top(people=True):
     cxf = lambda y: 238 + (1.5 * math.sin((y - F) / 38.) if y > F else 0)
     dim = lambda y: 0. if y < F + 6 else -min(4., (y - F) / 26.)
     sm, marks = scroll(c, cxf, 64, 18, H, 61, 1, 52, sign_to=236, dim=dim, head=34)
-    hd = text(c, 227, 24, '合同', INKP, -1, on=sm)
+    hd = text(c, 226, 23, '合同', INKP, -1, on=sm)
     c.put(c.rect(212, 38, 264, 38) & sm, INKP, 0); c.put(c.rect(212, 40, 264, 40) & sm, INKP, 1)
     paw(c, 214, 27, REDI, 1, on=sm); paw(c, 257, 27, REDI, 1, on=sm)
     clip = c.poly([(200, 12), (276, 12), (278, 22), (198, 22)]); c.put(clip, IRON, np.select([Y <= 13, Y >= 21], [2., -2.], 0.) - 1. * (X > 270) + 1. * ((X > 208) & (X < 216)))
@@ -410,7 +410,7 @@ def build_mid(people=True):
     c.put(c.rect(gx0, gy0 + 90, gx1, gy0 + 93) & box, TAPE, np.where(Y == gy0 + 90, 1., 0.) - 1. * spots(X, Y, 9, 2, 318, .3))                # 封箱带
     for ax in (gx0 + 12, gx0 + 22):                                              # 「此面向上」的箭头
         c.put(c.pts([(ax, wy1 + 6 + i) for i in range(8)] + [(ax - 1, wy1 + 7), (ax + 1, wy1 + 7), (ax - 2, wy1 + 8), (ax + 2, wy1 + 8)]), CARDD, -2)
-    lab = c.rect(gx0 + 34, wy1 + 4, gx0 + 74, wy1 + 12); c.put(lab, PAPERO, np.where(Y == wy1 + 4, 1., 0.)); text(c, gx0 + 36, wy1 + 3, '第', INKP, 0, on=lab); digits(c, gx0 + 47, wy1 + 6, '17', REDI, -1); text(c, gx0 + 57, wy1 + 3, '年', INKP, 0, on=lab)
+    lab = c.rect(gx0 + 34, wy1 + 2, gx0 + 76, wy1 + 13); c.put(lab, PAPERO, np.where(Y == wy1 + 2, 1., 0.)); text(c, gx0 + 36, wy1 + 1, '第', INKP, 0, on=lab); digits(c, gx0 + 51, wy1 + 5, '17', REDI, -1); text(c, gx0 + 62, wy1 + 1, '年', INKP, 0, on=lab)
     cal = c.rect(gx0 + 84, wy1 + 4, gx0 + 110, wy1 + 12); c.put(cal, PAPER, np.where(Y == wy1 + 4, 1., -1.)); scribble(c, gx0 + 86, wy1 + 6, 22, 3, INKP, 319, on=cal)
     pg = c.poly([(gx1 - 22, wy1 + 1), (gx1 - 12, wy1 + 1), (gx1 - 13, wy1 - 6), (gx1 - 21, wy1 - 6)]); c.put(pg, RED, np.where(X < gx1 - 18, 0., -2.))          # 窗台上的猫草
     for i in range(7): c.put(c.line([(gx1 - 20 + i * 1.2, wy1 - 6), (gx1 - 21 + i * 1.5 + math.sin(i * 2.3) * 2, wy1 - 14 - (i * 5) % 6)], 1), GREEN, -(i % 2))
@@ -543,7 +543,7 @@ def build_bottom(people=True):
     c.put(page, PAPER, np.where(X == pgx0, 1., 0.) - 1. * (X >= pgx1 - 1) + 1. * (Y <= dt + 1) - 1. * ((Y >= dt + 5) & (Y <= dt + 5)) - 1. * spots(X, Y, 13, 11, 409, .64))
     c.cast(page, 2, 2, 2., on=body)
     digits(c, pgx0 + 3, dt + 9, 612, INKP, -1); scribble(c, pgx0 + 17, dt + 10, 44, 2, INKP, 411, gap=3, on=page); scribble(c, pgx0 + 5, dt + 16, 54, 2, INKP, 412, gap=3, on=page)
-    text(c, pgx0 + 4, dt + 25, '签字', INKP, -1, on=page)
+    text(c, pgx0 + 3, dt + 24, '签字', INKP, -1, on=page)
     c.put(c.rect(pgx0 + 27, dt + 35, pgx1 - 5, dt + 35), INKP, 0)                 # 签字栏：空的
     c.put(c.pts([(pgx0 + 28 + i, dt + 29 + i) for i in range(4)] + [(pgx0 + 31 - i, dt + 29 + i) for i in range(4)]), INKP, 0)
     for i, yy in enumerate((dt + 27, dt + 32, dt + 38)):                          # 「签这里」的小旗，贴了三张
