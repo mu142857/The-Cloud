@@ -1,0 +1,518 @@
+extends Node
+## 砂岩星球的光和空气：云影、树荫里的光斑和光束、远处的沙尘和热气、一天四段的颜色。怎么在别的块摆、每个参数什么意思看 docs/光和空气.md。
+## 参数全在 data/air.json，图在 art/air/（tools/air_bake.py 烘的）。不开窗口看效果用 tools/air_look.py，和这里算法一样。
+##
+## 做法：不盖整屏的东西。每张图画的时候自己把光算上去（air.gdshader / air_far.gdshader），这里只管两件事：
+##   1. 谁出现在场景里就给谁挂上对的材质（_hang），同一种共用一份；自己已经有材质的不碰。
+##   2. 每 0.1 秒把云走到哪、现在是哪一段推给这几份材质。远处的层还要每帧告诉它走到哪了。
+## 图的颜色没有改过，变身照旧读原图。启动参数 --noair 整个不要。
+## 用法：main.gd 里 add_child 一个就行，换区域、换时间段它自己会看见。
+
+const DATA := "res://data/air.json"
+const NEW := "res://data/air_new.json"             # 新画面（main.newlook）用这一份
+const SUN := preload("res://scripts/sun.gd")
+const PICS := "res://art/air/"
+const PARTS := ["morning", "noon", "afternoon", "evening"]
+const SHADER := preload("res://scripts/air.gdshader")
+const FAR := preload("res://scripts/air_far.gdshader")
+const SKY := preload("res://scripts/air_sky.gdshader")
+const STREET := 199.0                # 镜头在街上时的 y。远层的行数都是照这时候写的
+const LIFE := preload("res://scripts/air_life.gd")
+
+var main: Node
+var spec: Dictionary
+var on := false                      # 这个区域有没有光
+var now := {}                        # 现在的颜色和数，名字和 air.json「时段」里的一样，三个数的是 Vector3
+var beat := 0                        # 第几个 0.1 秒
+var _waiting: Array = []              # 等着挂太阳光的小物件：[精灵, 名字]
+var _born := {}                       # 小物件名字 -> 原来摆的地方有几成暗
+var home := Vector2.ZERO
+var lap := 0.0
+var mats := {}                       # 种类 → 材质
+var life: Array[Node2D] = []         # 两个画烟、鸟、草籽的：远的、近的
+var stats := {"hung": 0, "beat_us": [], "push": 0}
+var _area: Node2D
+var _look: Node2D
+var _from := "noon"
+var _to := "noon"
+var _next := ""                      # 正在换的时候又要换：等这次换完
+var _turn := 1.0
+var _left := 0.0
+var _skies := {}                     # 天和云：名字 → 材质
+var _far := {}                       # 远处的层：名字 → {mat, speed}
+var _lights := {}                    # 开着的块（连副本）→ {tex, box}
+var _small := {}                     # 块的真名 → [小图, 框]，shade_at 用
+var _cloud: Image
+var _skyline: Image
+var _ground := PackedVector2Array()
+var _old_sheets: Callable
+var _in := 0.0                       # 她在屋里几成
+var sun: Node2D                      # 会动的太阳光（sun.gd，docs/太阳光.md）：新画面加 --sun 才有。人和影子归它，这里只管景
+
+func _ready() -> void:
+	name = "Air"
+	main = get_parent()
+	var args := OS.get_cmdline_user_args()
+	if "--noair" in args:
+		set_process(false)
+		return
+	var fresh: bool = main.get("newlook") or "--newlook" in args          # main 挂上这里以后才读启动参数，所以自己也看一眼
+	spec = JSON.parse_string(FileAccess.get_file_as_string(NEW if fresh else DATA))
+	if fresh and "--sun" in args:
+		sun = SUN.new()
+		add_child(sun)
+	for q in spec["地下"]: _ground.append(Vector2(q[0], q[1]))
+	if "--airtest" in args:
+		var t: Node = load("res://scripts/air_selftest.gd").new()
+		t.main = main
+		t.air = self
+		add_child(t)
+		t.call_deferred("run")
+
+# ---------------------------------------------------------------- 进、出一个区域
+func _process(dt: float) -> void:
+	if main.area != _area: _bind(main.area)
+	if not on: return
+	if main.player.look != _look: _wear()
+	if sun: _indoors()
+	_step(dt)
+	_scroll()
+
+func _bind(a: Node2D) -> void:
+	_area = a
+	_look = null
+	_lights.clear()
+	_far.clear()
+	_skies.clear()
+	for l in life: l.queue_free()
+	life.clear()
+	on = a != null and a.id == str(spec["只在"])
+	if not on: return
+	if mats.is_empty(): _make()
+	_from = _part()
+	_to = _from
+	_next = ""
+	_turn = 1.0
+	home = a.book.home_at
+	if sun: _sun_up(a)
+	_hang_area()
+	if a.stream:
+		_old_sheets = a.stream.sheets_for
+		a.stream.sheets_for = _sheets
+		a.stream.block_on.connect(_block_on)
+		a.stream.block_off.connect(_block_off)
+		for k in a.stream.blocks.size(): if a.stream.is_on(k): _block_on(k)
+	for near in [false, true]:
+		var l: Node2D = LIFE.new()
+		l.air = self
+		l.near = near
+		l.z_index = a.chen_z + 1 if near else _world_z() - 1
+		life.append(l)
+		add_child(l)
+	_push()
+	_scroll()
+
+## 最靠后的一层跟世界一起走的图在第几层。鸟、大烟囱的烟画在它后面
+func _world_z() -> int:
+	var z: int = _area.chen_z
+	for s in _area.book.layers: if _area.v(s.speed) == Vector2.ONE and _area.stream and _area.stream.z_of.has(str(s.name)): z = mini(z, _area.stream.z_of[str(s.name)])
+	return z
+
+func _make() -> void:
+	_cloud = _image("cloud.png")
+	_skyline = _image("skyline.png")
+	var man: float = spec["云影"]["人"]
+	# 种类: [影子打几折, 自己会不会发光, 是不是在屋里]
+	var kinds := {"world": [1.0, true, 0.0], "prop": [1.0, false, 0.0], "body": [man, false, 0.0], "indoor": [1.0, false, 1.0],
+		"me": [man, false, 0.0], "fake": [1.0, false, 0.0], "crowd": [man, false, 0.0], "front": [1.0, false, 0.0]}
+	for k in kinds:
+		var set_: Array = kinds[k]
+		var m := _material(SHADER)
+		m.set_shader_parameter("spots_tex", load(PICS + "spots.png"))
+		m.set_shader_parameter("soft", set_[0])
+		m.set_shader_parameter("own", set_[1])
+		m.set_shader_parameter("inside", set_[2])
+		m.set_shader_parameter("front", k == "front")
+		mats[k] = m
+	mats.crowd.set_shader_parameter("haze", Vector4(0.80, 0.69, 0.57, 0.24))
+
+func _material(shader: Shader) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("cloud_tex", load(PICS + "cloud.png"))
+	m.set_shader_parameter("skyline_tex", load(PICS + "skyline.png"))
+	m.set_shader_parameter("cloud_rim", float(spec["云影"]["边"]))
+	return m
+
+static func _image(n: String) -> Image:
+	var im: Image = (load(PICS + n) as Texture2D).get_image()
+	if im.is_compressed(): im.decompress()
+	return im
+
+# ---------------------------------------------------------------- 挂材质
+func _hang_area() -> void:
+	for i in _area.layers.size():
+		var s: Sprite2D = _area.layers[i]
+		if s.has_meta("own_light"):                   # 新背景（--newlook）的光画在图里了
+			if sun: sun.back(s, str(s.name), _area.ratios[i].x, _area.v(_area.backdrop.spec.layers[_area.backdrop.pics.find(s)].at))
+			continue
+		s.material = _sky_mat(str(s.name)) if spec["天"]["层"].has(str(s.name)) else _far_mat(str(s.name), _area.ratios[i])
+	for at in [_area.stream, _area.town, _area.stream.over if _area.stream else null, _area]:
+		if at == null: continue
+		for n in at.get_children(): _came(n)
+		at.child_entered_tree.connect(_came)
+
+## 场景里来了一样东西。图都是先定好第几层再挂上去的，所以看层数就知道它是什么
+func _came(n: Node) -> void:
+	if not n is Node2D or n == _area.stream or n == _area.town or _area.stream and n == _area.stream.over or n is Sprite2D and n in _area.layers or n in _area.unders: return
+	if n in _area.crowds and sun:
+		sun.wear_pool(n, "路人", {"slope": _slope})
+		return
+	if sun and n in _area.touches:        # touch.gd：草、瓦、滚着的罐子都画在它的两张画布上。图按晒得到的地方画的
+		_hang(n, sun.prop(0.0))
+		if n.has_method("shades"): sun.more_shadows(n.shades)
+		return
+	if sun and n.get_parent() == _area.town and n is Sprite2D and n.has_meta("path") and _sunny(n): return
+	if n in _area.crowds:
+		n.material = mats.crowd           # 他们本来那份材质只会混土色，这份也会
+		return
+	if n == main.people.law.get("_icons"): return           # 飞进包里的小图标，不是场景里的东西
+	var town: Node2D = _area.town
+	var z: int = n.z_index - (_area.chen_z - int(town.Z.player)) if town else 0
+	var look: Variant = n.get("look")
+	if look is Node2D:                    # 巡逻的人、居民、警察：只给身子。头上的记号、视线画在 n 自己身上，一直是亮的
+		if sun and look.get("_spr"):
+			var b: Dictionary = look.book
+			var o := {"cell": [b.frame[0], b.frame[1], b.anchor[0], b.anchor[1] + 1], "slope": _slope}
+			var house := _house_at(n.global_position) if town and z == int(town.Z.in_folk) else ""
+			if house != "": o.room = house
+			if house != "" or not (town and z == int(town.Z.in_folk)): sun.wear(look._spr, "人", o)      # 屋里的人，那栋还没填灯的照旧
+		_hang(look, mats.indoor if town and z == int(town.Z.in_folk) else mats.body)
+		return
+	if n.has_meta("speed"):               # 跨块的大图（stream.gd 的 wides）：坡后面的、最前面的、贴在房子外面的
+		var v: Vector2 = n.get_meta("speed")
+		n.material = mats.front if v.x > 1.0 else _far_mat(n.get_meta("layer"), v) if v.x < 1.0 else mats.indoor if n.get_meta("inside") else mats.world
+		stats.hung += 1
+		return
+	if n.get_parent() == _area.stream:
+		for s in _area.stream.z_of:
+			if _area.stream.z_of[s] != n.z_index: continue
+			var speed: Vector2 = _speed(s)
+			n.material = mats.world if speed == Vector2.ONE else mats.front if speed.x > 1.0 else _far_mat(s, speed)
+		stats.hung += 1
+		return
+	if n.get_parent() == town:
+		n.material = mats.indoor if z >= int(town.Z.inside) and z <= int(town.Z.in_folk) else mats.prop if z == int(town.Z.out_prop) else mats.world
+		stats.hung += 1
+		return
+	if n is CanvasItem: _hang(n, mats.indoor if town and z >= int(town.Z.inside) and z <= int(town.Z.in_folk) else mats.prop)
+
+func _speed(layer: String) -> Vector2:
+	for b in _area.stream.blocks: for s in b.layers: if str(s.name) == layer: return _area.v(s.speed)
+	return Vector2.ONE
+
+## 这个节点和它底下所有的，连以后才加的。自己有材质的不动
+func _hang(n: Node, m: ShaderMaterial, skip: Node = null) -> void:
+	if n == skip or not n is CanvasItem: return
+	if n.get_parent() and n == n.get_parent().get("_deep"): m = _far_mat("后一", Vector2(0.82, 1.0))      # touch.gd 里挂在「后一」那层上的泥筐
+	if n.material == null and not n.use_parent_material:
+		n.material = m
+		stats.hung += 1
+	for c in n.get_children(): _hang(c, m, skip)
+	var more := _hang.bind(m, skip)
+	if not n.child_entered_tree.is_connected(more): n.child_entered_tree.connect(more)
+
+## 主角换了样子。眼睛不管：黑地方也要看得见她看哪；变成的东西和真的东西一样亮，不然一眼就认出来
+func _wear() -> void:
+	_look = main.player.look
+	var fake: Variant = _look.get("_fake")
+	if fake is CanvasItem: fake.material = mats.fake
+	if sun and _look.get("_spr") and _look.get_script().resource_path.ends_with("look_octo.gd"): sun.wear(_look._spr, "章鱼", {"ground": _floor_below})
+	_hang(_look, mats.me, _look.get("_eyes"))
+
+func _sky_mat(layer: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SKY
+	_skies[layer] = m
+	return m
+
+func _far_mat(layer: String, speed: Vector2) -> ShaderMaterial:
+	if _far.has(layer): return _far[layer].mat
+	var f: Dictionary = spec["远层"].get(layer, spec["远层"]["后二"])
+	var m := _material(FAR)
+	m.set_shader_parameter("dust_tex", load(PICS + "dust.png"))
+	m.set_shader_parameter("span", Vector2(f["高"][0], f["高"][1]))
+	m.set_shader_parameter("shadow", float(f["影"]))
+	m.set_shader_parameter("low_from", float(f["底从"]))
+	m.set_shader_parameter("shimmer_at", float(f.get("热", 0.0)))
+	_far[layer] = {"mat": m, "speed": speed, "f": f}
+	return m
+
+# ---------------------------------------------------------------- 光照图跟着块来去
+func _light_path(id: String) -> String:
+	return "%slight_%s.png" % [PICS, id] if spec["图"].has(id) else ""
+
+## 排在人的图后面，一起在后台读
+func _sheets(k: int) -> Array:
+	var out: Array = _old_sheets.call(k) if _old_sheets.is_valid() else []
+	var p := _light_path(_real(k))
+	if sun: out = out + sun.sheets_for(_real(k))
+	return out if p == "" else out + [p]
+
+func _real(k: int) -> String:
+	return str(_area.stream.blocks[k].id).get_slice("@", 0)
+
+func _block_on(k: int) -> void:
+	var id := _real(k)
+	var move := Vector2.ZERO              # 副本比真的那块挪了多远
+	for b in _area.stream.blocks: if b.id == id: move = _area.stream.blocks[k].rect.position - b.rect.position
+	if sun: sun.block_on(id, move, k)
+	if not spec["图"].has(id): return
+	var f: Array = spec["图"][id]["框"]
+	_lights[k] = {"tex": load(_light_path(id)), "box": Rect2(f[0] + move.x, f[1] + move.y, f[2], f[3]), "id": id, "move": move}
+	if not _small.has(id): _small[id] = [_image("shade_%s.png" % id), Rect2(f[0], f[1], f[2], f[3])]
+	_push()
+
+func _block_off(k: int) -> void:
+	_lights.erase(k)
+	if sun: sun.block_off(k)
+
+## 太阳光挂上来。人站的那层下面画影子，人前面画光柱和近处的沙尘
+func _sun_up(a: Node2D) -> void:
+	var z: int = a.chen_z - (int(a.town.Z.player) if a.town else 9)
+	if sun.book.is_empty():
+		sun.open("taowa", func() -> Vector2: return main.area.origin, {"影": z + 7, "屋影": z + int(a.town.Z.in_folk) if a.town else z, "窗": z + int(a.town.Z.out_prop) if a.town else z, "后尘": _world_z() - 1, "光柱": a.chen_z + 1, "前尘": a.chen_z + 2})
+		for id in sun.book["块"].keys():                    # 新图还没接进来的，先当没填
+			if sun.book["块"][id].get("等图", false) and not ResourceLoader.exists("res://art/newlook/areas/%s/main.png" % id):
+				sun.book["块"].erase(id)
+				sun.book["处"] = sun.book["处"].filter(func(q): return q.get("等图", "") != id)
+	sun.home = home
+	sun.set_part(_from, true)
+
+## 房子的前墙、屋里的画、小物件：太阳光那边接得住就接过去，返回 true
+func _sunny(n: Sprite2D) -> bool:
+	var path: String = n.get_meta("path")
+	var town: Node2D = _area.town
+	if "/houses/" in path:
+		var id := path.get_base_dir().get_file()
+		var part := path.get_file().get_basename()
+		if not sun.has_house(id): return false
+		var at: Array = sun.book["屋"][id]["在"]
+		if part == "前墙": sun.wall(n, id)
+		elif part in ["室内", "漏光"]:
+			sun.room(n, id, n.position - sun.home - Vector2(at[0], at[1]))
+			return true
+		return false
+	var i := int(n.get_meta("order")) - 100000
+	if i < 0: return false
+	var q: Dictionary = town.props[i / 2]
+	var house := str(q.spec.get("house", "")).get_file()
+	if house != "":
+		if sun.has_house(house): sun.room(n, house)
+		return sun.has_house(house)
+	if i % 2 == 0: return false             # 单独一张的旧影子，跟着地走
+	n.material = mats.prop
+	_waiting.append([n, str(q.spec.id)])
+	return true
+
+## 小物件要等它那一块的影子图开了，才知道摆的地方背不背阴。挪过的按没挪之前的算
+func _props_wait() -> void:
+	for i in range(_waiting.size() - 1, -1, -1):
+		var n: Variant = _waiting[i][0]
+		if is_instance_valid(n):
+			var p: Vector2 = n.position - sun.home + n.texture.get_size() * 0.5
+			if not sun.ready_at(p): continue
+			n.material = sun.prop(_born.get_or_add(_waiting[i][1].replace("@e", "").replace("@w", ""), sun.shade_at(p)))
+		_waiting.remove_at(i)
+
+func _house_at(p: Vector2) -> String:
+	for h in _area.town.houses.values():
+		var id := str(h.spec.id).get_file()
+		if sun.has_house(id) and _area.town.in_rooms(h, p): return id
+	return ""
+
+## 她进了哪栋屋、前墙淡了几成
+func _indoors() -> void:
+	if not _waiting.is_empty(): _props_wait()
+	if not _area.town or not _look.get("_spr"): return
+	var best := ""
+	var k := 0.0
+	for id in _area.town._here:
+		var h: Dictionary = _area.town.houses[id]
+		if h.open > k:
+			k = h.open
+			best = id.get_file()
+	sun.enter(_look._spr, best, smoothstep(0.0, 1.0, k))
+
+## p 脚下那条路的坡，往右 1 往下多少
+func _slope(p: Vector2) -> float:
+	var a: float = _area.floor_y(p.x - 8.0, p.y, 12.0)
+	return (_area.floor_y(p.x + 8.0, p.y, 12.0) - a) / 16.0
+
+## 她脚底下最近的一层地，世界 y。没有就是 INF
+func _floor_below(x: float) -> float:
+	var y: float = main.player.feet().y - 8.0
+	var best := INF
+	for f in _area.floors_at(x): if f >= y and f < best: best = f
+	return best
+
+## 现在按哪一段的颜色。没单独调的段照别的
+func _part() -> String:
+	return spec.get("时段照", {}).get(main.part, main.part)
+
+# ---------------------------------------------------------------- 时间
+## 换到 p 那一段，慢慢变过去。now_ = true 马上变（测试、出图用）
+func set_part(p: String, now_ := false) -> void:
+	if sun: sun.set_part(p, now_)
+	if now_:
+		_from = p
+		_to = p
+		_next = ""
+		_turn = 1.0
+		_push()
+	elif _turn < 1.0: _next = p if p != _to else ""
+	elif p != _to:
+		_from = _to
+		_to = p
+		_turn = 0.0
+
+func turning() -> bool:
+	return _turn < 1.0
+
+func _step(dt: float) -> void:
+	if _part() != (_next if _next != "" else _to): set_part(_part())
+	_left += dt
+	var every: float = spec["一格"]
+	if _left < every: return
+	var n := int(_left / every)
+	_left -= n * every
+	beat += n
+	if _turn < 1.0:
+		_turn = minf(_turn + n * every / float(spec["过渡"]) * (3.0 if _next != "" else 1.0), 1.0)      # 后面还排着一段就换快点
+		if _turn >= 1.0 and _next != "":
+			_from = _to
+			_to = _next
+			_next = ""
+			_turn = 0.0
+	var t := Time.get_ticks_usec()
+	_push()
+	for l in life: l.beat()
+	stats.beat_us.append(Time.get_ticks_usec() - t)
+	if stats.beat_us.size() > 5000: stats.beat_us = stats.beat_us.slice(2500)
+
+func seconds() -> float:
+	return beat * float(spec["一格"])
+
+static func _mix(a: Variant, b: Variant, k: float) -> Variant:
+	if a is Array: return Vector3(lerpf(a[0], b[0], k), lerpf(a[1], b[1], k), lerpf(a[2], b[2], k))
+	return lerpf(float(a), float(b), k)
+
+func _push() -> void:
+	stats.push += 1
+	var k := smoothstep(0.0, 1.0, _turn)
+	var a: Dictionary = spec["时段"][_from]
+	var b: Dictionary = spec["时段"][_to]
+	for key in a: now[key] = _mix(a[key], b[key], k)
+	var c: Dictionary = spec["云影"]
+	var ring: Dictionary = _area.ring_at(_area.origin.x + 240.0) if _area.stream else {"w": 0.0, "home_at": Vector2.ZERO}
+	home = _area.room_at(_area.origin + Vector2(240, 135)).home if _area.stream else Vector2.ZERO
+	lap = float(_area.laps) * float(ring.w)
+	var deep: bool = home != _area.book.home_at           # 暗渠那一间整个在地底下
+	var all := {"home": home, "lap": lap, "slope": now["斜"], "cloud_grow": now["云"], "cloud_run": seconds() * float(c["快"]),
+		"cloud_reach": Vector3(c["哪里"][0][0], c["哪里"][0][1], c["收边"]), "low": now["底"], "low_line": Vector2(now["日线"], now["日线起伏"]),
+		"beat": float(beat), "dark": now["暗"]}
+	var here := all.duplicate()
+	here.merge({"frame": Vector2(PARTS.find(_from), PARTS.find(_to)), "turn": k, "lit": now["亮"], "leaf": now["荫"], "below": now["地下色"], "room": now["屋里"],
+		"cloud_deep": now["云深"], "spots": now["斑"], "beam_add": now["束色"] / 255.0 * 0.062 * now["束"], "lamps": now["灯"], "lamp": now["灯色"],
+		"window": now["窗"] / 255.0, "front_mul": now["近"], "grounds": 2 if deep else _ground.size(),
+		"ground": PackedVector2Array([Vector2(-9999, -9999), Vector2(9999, -9999)]) if deep else _ground})
+	var near := _nearest()
+	for i in 2:
+		var tail := "" if i == 0 else "2"
+		here["box" + tail] = Vector4() if i >= near.size() else Vector4(near[i].box.position.x, near[i].box.position.y, near[i].box.size.x, near[i].box.size.y)
+		if i < near.size(): here["light_tex" + tail] = near[i].tex
+	for m in mats: for key in here: mats[m].set_shader_parameter(key, here[key])
+	for n in _skies:
+		var pic: String = PICS + str(spec["天"]["层"][n]["图"])
+		_skies[n].set_shader_parameter("from_tex", load("%s_%s.png" % [pic, _from]))
+		_skies[n].set_shader_parameter("to_tex", load("%s_%s.png" % [pic, _to]))
+		_skies[n].set_shader_parameter("turn", k)
+		_skies[n].set_shader_parameter("drift", seconds() * float(spec["天"]["层"][n].get("飘", 0.0)))
+	for n in _far:
+		var f: Dictionary = _far[n].f
+		var m: ShaderMaterial = _far[n].mat
+		for key in all: m.set_shader_parameter(key, all[key])
+		m.set_shader_parameter("far_mul", now["远"])
+		m.set_shader_parameter("air_color", now["气色"] / 255.0)
+		m.set_shader_parameter("air", Vector2(f["气"][0], f["气"][1]) * now["气"])
+		m.set_shader_parameter("dust", float(f["尘"]) * now["尘"])
+		m.set_shader_parameter("dust_run", seconds() * float(f["流"]))
+		m.set_shader_parameter("shimmer", float(f.get("抖", 0)) * now["抖"])
+
+## 离镜头最近的两张光照图。一块至少有一屏宽，所以一屏里最多同时看见两张
+func _nearest() -> Array:
+	var mid: Vector2 = _area.origin + Vector2(240, 135) - home
+	var out := _lights.values()
+	out.sort_custom(func(p, q): return _gap(p.box, mid) < _gap(q.box, mid))
+	return out.slice(0, 2)
+
+static func _gap(r: Rect2, p: Vector2) -> float:
+	return p.distance_to(p.clamp(r.position, r.end))
+
+## 每帧：远处的层走到哪了；她在不在屋里
+func _scroll() -> void:
+	var cam: Vector2 = _area.origin
+	for n in _far:
+		var v: Vector2 = _far[n].speed
+		_far[n].mat.set_shader_parameter("cam", cam)
+		_far[n].mat.set_shader_parameter("scroll", Vector2(floorf((cam.x - home.x + lap) * v.x + 0.5), STREET + floorf((cam.y - home.y - STREET) * v.y + 0.5)))
+	var want := 1.0 if _area.town and _area.town.indoors(main.player.feet()) else 0.0
+	if _in != want:
+		_in = move_toward(_in, want, get_process_delta_time() / 0.4)
+		mats.me.set_shader_parameter("inside", _in)
+		mats.fake.set_shader_parameter("inside", _in)
+
+# ---------------------------------------------------------------- 给别人查
+func lights() -> Array:
+	return _lights.values()
+
+func part_now() -> String:
+	return _to if _turn > 0.5 else _from
+
+## 世界坐标 p 那一点现在多暗：0 太阳底下，1 最深的影子。树荫、云影、早晚照不到太阳的地方都算，光斑不算。没有光的区域一直是 0
+func shade_at(p: Vector2) -> float:
+	if not on: return 0.0
+	p = (p - home).floor()
+	var k := 0.0
+	for l in _lights.values():
+		if not l.box.has_point(p): continue
+		var im: Image = _small[l.id][0]
+		var q := Vector2i((p - l.box.position) / 8.0)
+		var h := im.get_height() / 4
+		if q.x < im.get_width() and q.y < h: k = lerpf(im.get_pixel(q.x, q.y + h * PARTS.find(_from)).r, im.get_pixel(q.x, q.y + h * PARTS.find(_to)).r, smoothstep(0.0, 1.0, _turn))
+	return maxf(k, maxf(_low_sun(p), cloud_at(p) * float(now["云深"]))) * (1.0 - under(p))
+
+## 0 没有云 / 0.5 边上 / 1 云影正中
+func cloud_at(p: Vector2) -> float:
+	var c: Dictionary = spec["云影"]
+	var r: Array = c["哪里"][0]
+	var edge: float = c["收边"]
+	var th: float = 128.0 - now["云"] + clampf(maxf(r[0] + edge - p.x, p.x - r[1] + edge) / edge, 0.0, 1.0) * 140.0
+	var x := p.x + lap - floorf(p.y * now["斜"]) - floorf(seconds() * float(c["快"]))
+	var h := roundf(_cloud.get_pixel(posmod(int(x), _cloud.get_width()), posmod(int(p.y), _cloud.get_height())).r * 255.0) + 0.01
+	return (float(h >= th) + float(h >= th + float(c["边"]))) * 0.5
+
+func _low_sun(p: Vector2) -> float:
+	var line: float = now["日线"] - floorf(_skyline.get_pixel(posmod(int(p.x + lap), _skyline.get_width()), 0).r * now["日线起伏"] + 0.001)
+	return now["底"] * (float(p.y >= line) + float(p.y >= line + 4.0)) * 0.5
+
+## 地底下 1，地上 0
+func under(p: Vector2) -> float:
+	if _area.stream and home != _area.book.home_at: return 1.0
+	return clampf(floorf((p.y - ground_y(p.x)) / 7.0) / 3.0, 0.0, 1.0)
+
+func ground_y(x: float) -> float:
+	var y := _ground[0].y
+	for i in _ground.size() - 1:
+		if x >= _ground[i].x: y = lerpf(_ground[i].y, _ground[i + 1].y, clampf((x - _ground[i].x) / (_ground[i + 1].x - _ground[i].x), 0.0, 1.0))
+	return y

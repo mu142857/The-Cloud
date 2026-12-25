@@ -1287,7 +1287,7 @@ func _go_back() -> void:
 # ================================================================ 声音（先借项目里现成的，拉链声要补）
 func _sfx(n: String) -> void:
 	var path := "res://audio/sfx/%s.wav" % n
-	if not ResourceLoader.exists(path):
+	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path):      # 自测跑得比声音快，退出时会报没放完
 		return
 	var a := AudioStreamPlayer.new()
 	a.stream = load(path)

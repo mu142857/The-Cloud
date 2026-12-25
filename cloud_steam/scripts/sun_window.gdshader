@@ -1,0 +1,27 @@
+shader_type canvas_item;
+render_mode unshaded, blend_premul_alpha;
+// 天黑下来，窗子一扇一扇亮：玻璃换成暖的，墙上和窗下的地上多一圈光。盖在前墙前面，前墙淡掉它跟着淡（wall_a）。
+uniform sampler2D house : filter_nearest;     // tools/sun_bake.py 烘的：R 玻璃（数越小越早亮），G 外面那一圈
+uniform sampler2D wall : filter_nearest;      // 前墙那张图：玻璃上原来画的深浅留着
+uniform vec2 pad;                             // 烘的图四边多留多少
+uniform float evening;                        // 天黑了几成
+uniform float wall_a = 1.0;
+uniform vec3 glass; uniform vec3 glow;
+uniform float clock;
+varying vec2 at;
+
+void vertex() { at = VERTEX; }
+
+float lit(float r) { return clamp((evening - 0.25 - r * 0.6) * 9.0, 0.0, 1.0); }
+
+void fragment() {
+	vec2 p = floor(at);
+	vec3 h = texelFetch(house, ivec2(p), 0).rgb;
+	vec4 c = vec4(0.0);
+	if (h.r > 0.0) {
+		vec3 w = texelFetch(wall, ivec2(p - pad), 0).rgb;
+		float k = floor(lit(h.r) * 4.0 + 0.5) / 4.0;
+		c = vec4(glass * clamp(0.62 + dot(w, vec3(0.3333)) * 0.75, 0.0, 1.12), 1.0) * k;
+	} else if (h.g > 0.0) c.rgb = glow * h.g * floor(clamp((evening - 0.45) * 2.5, 0.0, 1.0) * 10.0 + 0.5) / 10.0 * (0.98 + 0.03 * sin(floor(clock * 4.0) * 2.3));
+	COLOR = c * wall_a;
+}

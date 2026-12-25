@@ -78,11 +78,11 @@ class Beat:
 	## 有没有哪个同伴正被惊动
 	func startled(me: Node2D) -> Node2D:
 		for m in men.values():
-			if m != me and is_instance_valid(m) and m.state != m.CALM: return m
+			if m != me and is_instance_valid(m) and (m.state != m.CALM or m.peek > 0.0): return m
 		return null
 
 	func tick(dt: float) -> void:
-		for m in men.values(): if is_instance_valid(m) and m.state != m.CALM: return
+		for m in men.values(): if is_instance_valid(m) and (m.state != m.CALM or m.peek > 0.0): return
 		t += dt
 
 ## 巡逻：甲在 u + 34，乙在 u。往哪边走，那边的人就是前面那个
@@ -160,6 +160,10 @@ func _boot() -> void:
 		t.call_deferred("run")
 		return
 
+func _exit_tree() -> void:
+	_pics.clear()                                 # 共用的图放掉，不然退出时引擎会报还有东西没放
+	_flag.clear()
+
 func book() -> Dictionary:
 	var from: Dictionary = main.world.planets.get(main.planet_of.get(main.area.id, ""), {})
 	if not main.area.book.get("cast", {}).is_empty(): from = main.area.book.cast
@@ -207,12 +211,13 @@ func reset() -> void:
 	stalls.clear()
 	_claimed.clear()
 	truce = 0.0
-	if _icons and is_instance_valid(_icons): _icons.queue_free()
+	for n in [_icons, _desks, _indoor]:           # 先藏起来：这一帧它还会再画一次，那时 _desks 已经是新的了，会画错地方
+		if is_instance_valid(n):
+			n.hide()
+			n.queue_free()
 	_icons = null
-	if _desks and is_instance_valid(_desks): _desks.queue_free()
 	_desks = null
 	_seats.clear()
-	if _indoor and is_instance_valid(_indoor): _indoor.queue_free()
 	_indoor = null
 	_indoor_seats.clear()
 	_flags.clear()
@@ -343,6 +348,12 @@ func whistle(from: Node2D, x: float) -> void:
 		if o == from or absf(o.position.x - from.position.x) > float(o.rule.hear): continue
 		if absf(float(o.ground_fn.call(from.position.x)) + 1.0 - from.position.y) > 30.0: continue
 		o.hear(x)
+
+## 有东西响了（touch.gd 叫）：at 在哪响（世界坐标），far 传多远。只有同一层的听得见
+func noise(at: Vector2, far: float) -> void:
+	for o in police():
+		if absf(o.position.x - at.x) > far or absf(float(o.ground_fn.call(at.x)) - at.y) > float(o.rule.tall): continue
+		o.hear_noise(at.x)
 
 ## 他跟丢以后要凑近看的东西 [x, 半宽]：最近的两件小物件，加上她变的那件。别人刚看过的不再看
 func things_near(o: Node2D) -> Array:
@@ -547,9 +558,12 @@ func take(t: Dictionary) -> Dictionary:
 	return r
 
 ## 世界里的小图标。art/items/<物品>.png 有就用，没有先画一个小色块（正式图还没画）
+static var _pics := {}                 # 桌上的东西每帧都画，图要留着，不然每帧重读
 static func icon(id: String) -> Texture2D:
-	var path := "res://art/items/%s.png" % id
-	return load(path) if ResourceLoader.exists(path) else null
+	if not _pics.has(id):
+		var path := "res://art/items/%s.png" % id
+		_pics[id] = load(path) if ResourceLoader.exists(path) else null
+	return _pics[id]
 
 static func stand_in(id: String) -> Color:
 	return Color.from_hsv(fposmod(id.hash() * 0.000137, 1.0), 0.42, 0.72)
@@ -585,11 +599,13 @@ func _draw_flags() -> void:
 	var frames: Array = f.anims.wave.frames
 	for i in _flags.size():                            # 几面旗各自错开几帧
 		var k := int(frames[(int(main.clock * 10.0) + i * 3) % frames.size()])
-		_desks.draw_texture_rect_region(load(FLAG + ".png"), Rect2((_flags[i] - Vector2(f.anchor[0], f.anchor[1])).round(), size), Rect2(Vector2(k % int(f.cols), k / int(f.cols)) * size, size))
+		_desks.draw_texture_rect_region(_flag.tex, Rect2((_flags[i] - Vector2(f.anchor[0], f.anchor[1])).round(), size), Rect2(Vector2(k % int(f.cols), k / int(f.cols)) * size, size))
 
 static var _flag := {}
 static func _flag_book() -> Dictionary:
-	if _flag.is_empty(): _flag = JSON.parse_string(FileAccess.get_file_as_string(FLAG + ".json"))
+	if _flag.is_empty():
+		_flag = JSON.parse_string(FileAccess.get_file_as_string(FLAG + ".json"))
+		_flag["tex"] = load(FLAG + ".png")          # 留着：不留的话画完就放掉，每帧、每面旗都从硬盘重读一遍
 	return _flag
 
 func _put_icon(on: Node2D, id: String, foot: Vector2, a := 1.0) -> void:
@@ -630,7 +646,7 @@ func open_stall(s: Dictionary) -> void:
 	var p: CharacterBody2D = main.player
 	p.frozen = true
 	var mid := (float(s.stand) + float(s.at)) / 2.0
-	_cam_to = Vector2(mid - 240.0 + main.FOOT_ON_SCREEN.x - float(s.stand), 0)
+	_cam_to = Vector2(mid - 240.0 + main.FOOT_X - float(s.stand), 0)
 	for i in 90:                                      # 自己走两步站到位
 		var left: float = s.stand - p.position.x
 		var brake: float = p.velocity.x * p.velocity.x * p.DECEL_TIME / (2.0 * p.RUN_SPEED)

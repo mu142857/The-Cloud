@@ -13,10 +13,13 @@ SRC = ROOT / "../云/art/sand_town"
 AREAS = ROOT / "art/areas"
 # 地形（整层的图和 陶瓦镇/ 里的小物件）已经交了的块。画的人还在改的别写进来，不然会接到半截的
 LAND = ["sand_zhenxi", "sand_yaopo", "sand_shaichang", "sand_tukeng", "sand_tu_xi", "sand_tu_zhong", "sand_tu_dong", "sand_lan_xi", "sand_lan_dong"]
+# 碎瓦坡标杆：这两块的 main 用它的（里面已经有 陶瓦镇/ 那张的改动）
+SLOPE = {"sand_yaopo": "标杆_碎瓦坡/main.png", "sand_tukeng": "标杆_碎瓦坡/main_土坑.png"}
 bad, todo = [], []
 
 for f in sorted(AREAS.glob("sand_*/walk.json")):
     blk = f.parent.name
+    if blk not in LAND: continue                                   # 集市、暗渠的房子 id 有几个和镇上的重名，没交图之前别去找
     if blk == "sand_huaishu": continue                              # 那块是 tools/huaishu_art.py
     w = json.loads(f.read_text())
     got = {}
@@ -35,8 +38,11 @@ for f in sorted(AREAS.glob("sand_*/walk.json")):
         got[name] = p.read_bytes()
 
     land = [f"陶瓦镇/{blk}/"] if blk in LAND else []
+    if blk in SLOPE: take("main", [SLOPE[blk]])
+    if blk == "sand_yaopo": got["feet"] = (SRC / "标杆_碎瓦坡/feet.png").read_bytes()      # 脚边的草和松瓦，章鱼的新画法（--newocto）才用
     for l in w["layers"]:
         if l["speed"][0] < 1 or not (AREAS / blk / (l["name"] + ".png")).exists(): continue      # 天和远景用「槐树下」那套
+        if l["name"] == "main" and blk in SLOPE: continue
         take(l["name"], [d + l["name"] + ".png" for d in land])
     for h in w["houses"]:
         for part in ("屋身", "室内", "前墙"): take(f"houses/{h['id']}/{part}", [f"{h['id']}/{part}.png"])

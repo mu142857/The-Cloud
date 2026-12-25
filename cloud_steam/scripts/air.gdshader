@@ -1,0 +1,96 @@
+shader_type canvas_item;
+render_mode unshaded;
+// 跟着世界走的东西（地、房子、小物件、人）身上的光：云影、树荫和光斑、光束、早晚照不到太阳的地方、灯。用法看 docs/光和空气.md。
+// 只在原来的颜色上乘和加，不读也不改贴图；自己那张图透明的地方照样透明。所以人走进树荫、云影里，光斑会从身上滑过去。
+#include "res://scripts/air.gdshaderinc"
+
+uniform sampler2D light_tex : filter_nearest;     // 这一块不动的明暗，四段叠成一张，tools/air_bake.py 烘的
+uniform sampler2D spots_tex : filter_nearest;
+uniform vec4 box;             // 上面那张管世界哪一片：x y 宽 高。宽 0 = 这一块没有
+uniform sampler2D light_tex2 : filter_nearest;    // 隔壁那一块的。一屏最多同时看见两块
+uniform vec4 box2;
+uniform vec2 frame;           // 从哪一段变到哪一段
+uniform float turn;           // 变到第几成
+uniform vec3 lit;             // 太阳底下乘什么颜色
+uniform vec3 leaf;            // 树荫、棚子底下乘什么颜色
+uniform vec3 below;           // 地底下
+uniform vec3 room;            // 屋里
+uniform float cloud_deep;
+uniform float spots;
+uniform vec3 beam_add;
+uniform float lamps;
+uniform vec3 lamp;
+uniform vec3 window;
+uniform vec2 ground[12];      // 地底下从哪一行开始，一串折点
+uniform int grounds;
+uniform float soft = 1.0;     // 影子打几折：人身上淡一点，看得清
+uniform bool own = true;      // 自己发光的窗和火只算在墙上，不算在路过的人身上
+uniform float inside = 0.0;   // 在屋里几成
+uniform bool front = false;   // 最前面那层：只跟着时段变色
+uniform vec3 front_mul;
+uniform vec4 haze = vec4(0.0);     // 街上的路人：先往这个颜色里混几成，她和警察才跳得出来（原来写在 crowd.gd 里）
+varying vec2 at;
+
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+}
+
+float under(vec2 p) {
+	float line = ground[0].y;
+	for (int i = 0; i < grounds - 1; i++) {
+		if (p.x >= ground[i].x) line = mix(ground[i].y, ground[i + 1].y, clamp((p.x - ground[i].x) / (ground[i + 1].x - ground[i].x), 0.0, 1.0));
+	}
+	return clamp(floor((p.y - line) / 7.0) / 3.0, 0.0, 1.0);
+}
+
+vec3 baked(vec2 p, float f, bool second) {
+	if (second) return texelFetch(light_tex2, ivec2(p - box2.xy + vec2(0.0, box2.w * f)), 0).rgb;
+	return texelFetch(light_tex, ivec2(p - box.xy + vec2(0.0, box.w * f)), 0).rgb;
+}
+
+bool within(vec2 p, vec4 b) {
+	vec2 q = p - b.xy;
+	return q.x >= 0.0 && q.y >= 0.0 && q.x < b.z && q.y < b.w;
+}
+
+void fragment() {
+	vec3 c = mix(COLOR.rgb, haze.rgb, haze.a);
+	if (front) {
+		COLOR.rgb = c * front_mul;
+	} else {
+		vec2 p = floor(at) - home;
+		float deep = under(p);
+		float cloud = cloud_at(p, slope, 1.0, cloud_run);
+		float base = low_sun(p);
+		float k = 0.0;
+		float glow = 0.0;
+		float beam = 0.0;
+		bool self_lit = false;
+		bool one = within(p, box);
+		if (one || within(p, box2)) {
+			vec3 a = baked(p, frame.x, !one);
+			vec3 b = baked(p, frame.y, !one);
+			k = mix(a.r, b.r, turn) * 255.0 / 127.0 - 128.0 / 127.0;
+			glow = b.g * 255.0;
+			beam = floor(mix(a.b, b.b, turn) * 2.55 + 0.5);
+			self_lit = glow > 250.0;
+		}
+		float sway = floor(1.6 * sin(beat * 0.088) + 0.5);
+		vec2 s = cell(spots_tex, p + vec2(sway, 0.0)).rg;
+		float open = s.r - (0.34 + 0.20 * sin(beat * 0.128 + s.g * 6.2832));
+		float spot = (step(0.0, open) + step(0.16, open)) * 0.5 * spots * step(0.55, k) * (1.0 - cloud);
+		k = clamp(k, 0.0, 1.0) * (1.0 - 0.82 * spot);
+		float other = max(base, cloud * cloud_deep);
+		float shade = max(k, other) * (1.0 - deep) * soft;
+		vec3 m = mix(mix(lit, k > other ? leaf : dark, shade), below, deep);
+		float g = (self_lit ? (own ? 0.0 : 0.8) : glow / 200.0) * lamps;
+		m = mix(m, lamp, g);
+		vec3 o = c * m;
+		o += beam_add * beam * (1.0 - cloud) * (1.0 - 0.25 * step(0.6, fract(beam * 0.37 + beat * 0.0168)));
+		if (own && self_lit) {
+			bool fire = c.r - c.b > 0.549;
+			o = fire ? c : mix(c * m, window * clamp(0.88 + 0.25 * dot(c, vec3(0.3333)), 0.0, 1.04), lamps * 0.94);
+		}
+		COLOR.rgb = mix(o, c * room, inside);
+	}
+}

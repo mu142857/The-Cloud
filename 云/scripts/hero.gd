@@ -80,22 +80,41 @@ var _bob := 0.0                     # 身子被步子压下去多少
 var _bob_v := 0.0
 var _kick := 1.0
 var _push := Vector2.ZERO           # 左、右两边的下摆被伸出去的触手顶起来多少（0..1）
+var _vp := SubViewport.new()        # 触手 + 大衣先在这里合成一张，再整张打光（见「场景光」）
+var _view := Sprite2D.new()
+var _light := ShaderMaterial.new()
+var _lamps: Array[Dictionary] = []  # [{at: 世界坐标, r, col}]
+var _lamp_k := 0.0
+var _lamp_repeat := 0.0
+var _lamp_dir := Vector2.UP
+var _lamp_col := Color.WHITE
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_rng.seed = 7
 	_tex = ImageTexture.create_from_image(_im)
+	_vp.size = Vector2i(CW, CH)
+	_vp.transparent_bg = true
+	_vp.disable_3d = true
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	add_child(_vp)
 	_leg_spr.texture = _tex
 	_leg_spr.centered = false
-	_leg_spr.position = -Vector2(CO)
-	add_child(_leg_spr)
+	_vp.add_child(_leg_spr)
 	_spr.texture = SHEET
 	_spr.centered = false
 	_spr.region_enabled = true
 	_coat.shader = preload("res://scripts/hero_coat.gdshader")
 	_spr.material = _coat
-	add_child(_spr)
+	_vp.add_child(_spr)
+	_light.shader = preload("res://scripts/hero_light.gdshader")
+	_view.texture = _vp.get_texture()
+	_view.centered = false
+	_view.position = -Vector2(CO)
+	_view.material = _light
+	add_child(_view)
 	place(position)
 
 
@@ -129,6 +148,84 @@ func place(at: Vector2) -> void:
 func _process(delta: float) -> void:
 	step(minf(delta, 0.05))
 	_paint()
+
+
+# ===================================================================== 场景光
+## 作者 12-25：「可以做一个游戏内的光照效果了，这个应该是根据不同场景有不同的效果……给游戏内角色加上一个符合对应颜色和气氛的光影 mask」。
+## 只叠在画好的主角上面，不改原画：大衣和触手先在 _vp 里合成一张图，再整张过 scripts/hero_light.gdshader。
+## 用法：进一个场景时 hero.set_light(Hero.light_for(房间名, room.json 的 env), 房间的 origin)；给 {} = 不要光照，和原画一模一样。
+## 每个场景一套颜色、方向、强弱和灯的位置，都在 data/hero_light.json（键的意思写在它的 _note 和 shader 开头）。
+const LIGHT_JSON := "res://data/hero_light.json"
+const EYES: Array[Color] = [Color8(220, 150, 50), Color8(245, 201, 92)]   # 小人眼睛的两个颜色（tools/hero_art.py 的 iris），夜里不跟着暗
+const CHEST := Vector2(0, -30)      # 拿哪一点去量离灯多远
+
+static var _light_table := {}
+
+
+## 这个场景的那一套：先按房间名找，没有再按 env 找，都没有就是 {}
+static func light_for(room: String, env_name := "") -> Dictionary:
+	if _light_table.is_empty():
+		var j = JSON.parse_string(FileAccess.get_file_as_string(LIGHT_JSON))
+		_light_table = j if j is Dictionary else {"_": 0}
+	for k in [room, env_name]:
+		var c = _light_table.get(k)
+		if c is Dictionary:
+			var out := {}
+			var base = _light_table.get(str(c.get("like", "")))
+			if base is Dictionary:
+				out = base.duplicate()
+			out.merge(c, true)
+			return out
+	return {}
+
+
+func set_light(cfg: Dictionary, origin := Vector2.ZERO) -> void:
+	_lamps.clear()
+	_lamp_k = 0.0
+	var on := not cfg.is_empty()
+	_light.set_shader_parameter("on", on)
+	if not on:
+		return
+	var d: Array = cfg.get("dir", [0.7, -0.7])
+	_light.set_shader_parameter("amb", Color(str(cfg.get("amb", "#ffffff"))))
+	_light.set_shader_parameter("amb_amt", float(cfg.get("amb_amt", 0.0)))
+	_light.set_shader_parameter("key_col", Color(str(cfg.get("key", "#ffffff"))))
+	_light.set_shader_parameter("key_amt", float(cfg.get("key_amt", 0.0)))
+	_light.set_shader_parameter("key_dir", Vector2(d[0], d[1]))
+	_light.set_shader_parameter("band", int(cfg.get("band", 2)))
+	_light.set_shader_parameter("shade", float(cfg.get("shade", 0.0)))
+	_light.set_shader_parameter("lamp_gain", float(cfg.get("lamp_gain", 0.2)))
+	_light.set_shader_parameter("lamp_fill", float(cfg.get("lamp_fill", 0.35)))
+	_light.set_shader_parameter("lamp_amt", 0.0)
+	_light.set_shader_parameter("eye_a", EYES[0])
+	_light.set_shader_parameter("eye_b", EYES[1])
+	_lamp_repeat = float(cfg.get("repeat", 0.0))
+	var col := Color(str(cfg.get("lamp", "#ffffff")))
+	for l: Array in cfg.get("lamps", []):
+		_lamps.append({"at": origin + Vector2(l[0], l[1]), "r": float(l[2]), "col": Color(str(l[3])) if l.size() > 3 else col})
+	_update_light(1.0)
+
+
+## 最近的那盏灯照到多少、在哪边。亮度慢慢跟（走进走出不跳），方向直接用（shader 里归到八个方向）
+func _update_light(delta: float) -> void:
+	if _lamps.is_empty():
+		return
+	var chest := position + CHEST
+	var best := 0.0
+	for l: Dictionary in _lamps:
+		var d: Vector2 = l["at"] - chest
+		if _lamp_repeat > 0.0:                                     # 横向循环的场景：灯每隔这么远再来一盏
+			d.x = wrapf(d.x, -_lamp_repeat * 0.5, _lamp_repeat * 0.5)
+		var k := clampf(1.0 - d.length() / l["r"], 0.0, 1.0)
+		if k > best:
+			best = k
+			_lamp_dir = d
+			_lamp_col = l["col"]
+	best = minf(best * 2.0, 1.0)                                   # 走进灯圈一半就全亮
+	_lamp_k = best if delta >= 1.0 else move_toward(_lamp_k, best, delta * 2.5)
+	_light.set_shader_parameter("lamp_amt", _lamp_k)
+	_light.set_shader_parameter("lamp_dir", _lamp_dir)
+	_light.set_shader_parameter("lamp_col", _lamp_col)
 
 
 # ===================================================================== 地面
@@ -420,7 +517,8 @@ func _paint() -> void:
 		fr = 6 if i % 19 == 18 else i % 6
 	_spr.region_rect = Rect2(fr * FRAME.x, 0, FRAME.x, FRAME.y)
 	_spr.flip_h = facing < 0
-	_spr.position = Vector2(-(FRAME.x - 1 - FOOT.x) if facing < 0 else -FOOT.x, -FOOT.y + roundf(_bob))
+	_spr.position = Vector2(CO) + Vector2(-(FRAME.x - 1 - FOOT.x) if facing < 0 else -FOOT.x, -FOOT.y + roundf(_bob))
+	_update_light(get_process_delta_time())
 	_coat.set_shader_parameter("sway", _hem_x * facing)
 	_coat.set_shader_parameter("push", _push if facing > 0 else Vector2(_push.y, _push.x))
 

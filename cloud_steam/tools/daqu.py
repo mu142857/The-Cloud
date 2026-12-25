@@ -108,25 +108,37 @@ class Region:
             t = min((p for p in s.outside(s.P) if at(p["points"], tx) is not None), key=lambda p: abs(at(p["points"], tx) - j["to_at"][1]))
             s.go(near((f["a"], f["b"]), fx), near((t["a"], t["b"]), tx), "jump", f["b_id"], on=[f["a"], f["b"]], fx=fx, tx=tx,
                  span=[max(xs(f["points"])[0], xs(t["points"])[0]), min(xs(f["points"])[1], xs(t["points"])[1])])
-        # 只有往上跳进来、没有别的路能到的高处（矮一点的屋顶）：从旁边高的那块走下去也算一步
-        got = {m["b"] for m in s.moves} | {k for p in s.P + s.D["bridges"] if p["kind"] in ("ladder", "stairs") for k in (p["a"].split("/")[-1], p["b"].split("/")[-1])}
+        # 数据里只写了往上跳的那一下：隔着空当的两块平台，从高的那块往矮的跳回去也算一步
         for j in s.D["jumps"]:
-            if j["rise"] < 8: continue
+            if j["rise"] < 8 or j["gap"] < 8: continue
             f = min((p for p in s.outside(s.P) if at(p["points"], j["from_at"][0]) is not None), key=lambda p: abs(at(p["points"], j["from_at"][0]) - j["from_at"][1]))
             t = min((p for p in s.outside(s.P) if at(p["points"], j["to_at"][0]) is not None), key=lambda p: abs(at(p["points"], j["to_at"][0]) - j["to_at"][1]))
-            if f["kind"] != "platform" or {f["a"], f["b"]} & got: continue
+            if f["kind"] != "platform": continue
+            fa, fb = xs(f["points"]); same = [t]
+            for _ in range(4): same = [q for q in s.outside(s.P) if q["kind"] == "platform" and abs(q["points"][0][1] - t["points"][0][1]) < 1 and any({q["a"], q["b"]} & {o["a"], o["b"]} for o in same)]
+            if any(xs(q["points"])[0] < fb and xs(q["points"])[1] > fa for q in same): continue      # 高的那块伸到矮的上面来了：按 ↓ 就下来，不用跳
             a, b = near((t["a"], t["b"]), j["to_at"][0]), near((f["a"], f["b"]), j["from_at"][0])
-            s.go(a, b, "jump", t["b_id"], on=[t["a"], t["b"]], fx=j["to_at"][0], tx=j["from_at"][0], span=[1, 0]); got |= {f["a"], f["b"]}
+            s.go(a, b, "jump", t["b_id"], on=[t["a"], t["b"]], fx=j["to_at"][0], tx=j["from_at"][0], span=[1, 0])
         bridges = [dict(kind=b["kind"], points=[s.N[b["a"].split("/")[1]], s.N[b["b"].split("/")[1]]], a=b["a"].split("/")[1], b=b["b"].split("/")[1], b_id=b["a"].split("/")[0]) for b in s.D["bridges"]]
         for p in [p for p in s.P if p["kind"] == "platform"]:                  # 平台中间按 ↓ 落到哪条路上，现算
             x = round((p["points"][0][0] + p["points"][-1][0]) / 2)
+            # 离台阶口 40 像素以内按 ↓ 是走下台阶（player.gd），要落下去得站远一点
+            tops = [min((q["points"][0], q["points"][-1]), key=lambda e: e[1]) for q in s.outside(s.P + bridges) if q["kind"] == "stairs"]
+            tops = [e[0] for e in tops if abs(e[1] - p["points"][0][1]) < 6]
+            free = [v for v in range(int(xs(p["points"])[0]) + 2, int(xs(p["points"])[1]) - 1) if all(abs(v - e) >= 43 for e in tops)]
+            if not free: continue
+            # 离底下哪块平台的头太近也不行：身子有宽度，会搭在那个头上，落到的就不是算出来的那条
+            ends = [e[0] for q in s.outside(s.P + bridges) if q["kind"] == "platform" for e in (q["points"][0], q["points"][-1]) if e[1] > p["points"][0][1] + 14]
+            ends = [e for e in ends if sum(e in xs(q["points"]) for q in s.outside(s.P + bridges) if q["kind"] == "platform") == 1]
+            free = [v for v in free if all(abs(v - e) >= 12 for e in ends)] or free
+            x = min(free, key=lambda v: abs(v - x))
             y = at(p["points"], x)
             if any(l["kind"] == "ladder" and abs(l["points"][0][0] - x) < 10 and abs(l["points"][0][1] - y) < 4 for l in s.P + bridges): continue      # 正在梯子口，按 ↓ 是下梯子
             below = [(at(q["points"], x), q) for q in s.outside(s.P + bridges) if at(q["points"], x) is not None and at(q["points"], x) > y + 14]
             if not below: continue
             q = min(below, key=lambda t: t[0])[1]
             to = min(((q["a"], q["points"][0]), (q["b"], q["points"][-1])), key=lambda e: abs(e[1][0] - x))[0]
-            s.go(min((p["a"], p["b"]), key=lambda k: abs(s.N[k][0] - x)), to, "drop", p["b_id"], fx=x)
+            s.go(min((p["a"], p["b"]), key=lambda k: abs(s.N[k][0] - x)), to, "drop", p["b_id"], fx=x, on=[p["a"], p["b"]])
 
     # ------------------------------------------------ 画布
     def canvas(s):

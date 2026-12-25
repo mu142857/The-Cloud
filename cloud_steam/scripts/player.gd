@@ -41,6 +41,13 @@ var buffer_t := 0.0
 var drop_t := 0.0
 var drop_y := 0.0              # 从多高开始落的
 var wait_key := ""             # "up" / "down"：这个键松开以前不抓梯子。刚按 ↑ 进了屋（楼梯就在门边）、刚爬完屋里的一架（另一架就在旁边）
+var auto := 0                  # 只按 ↑ / ↓ 上下台阶时，自己往哪边走
+var step := {}                 # 正在走的那道台阶：{path, key, in 已经到了它那一头}
+var pick := {}                 # 边走边按选好的岔口，见 area.fork_ahead()。按早了记着，走过去才换
+var back := {}                 # 按着左右、走过梯子一点点才按的 ↑ / ↓：{key, x} 退回去爬
+var was_ground := false
+var thru := -1                 # 正从哪道台阶上往下跳
+var regrab_t := 0.0            # 从梯子上跳开以后，这么久不再抓
 var safe_pos := Vector2.ZERO
 var safe_t := 0.0
 var wind := 0.0                # 还要蓄力多久才离地（look.jump_delay()）
@@ -88,7 +95,7 @@ func motion() -> String:
 	match state:
 		"climb": return "climb" if held("up") or held("down") else "hang"
 		"air": return "jump" if velocity.y < 0.0 else "fall"
-	if axis() != 0: return "run"
+	if axis() != 0 or auto != 0: return "run"
 	return "stop" if absf(velocity.x) > 8.0 else "idle"
 
 # ---------------------------------------------------------------- 输入（键盘或自测）
@@ -115,6 +122,7 @@ func axis() -> int:
 # ---------------------------------------------------------------- ↓ 只管往下
 ## 现在按 ↓ 会怎样（屏幕提示也读这个，两边不会对不上）：
 ##   "ladder" 站在梯子口、没按左右 → 下梯子
+##   "stair"  没按左右，台阶口就在 40 像素以内 → 走下台阶
 ##   "fork"   在分岔口，还有一条更低的路 → 走下面那条
 ##   "cross"  平台和别的路打叉的地方，那条就在脚下一点点 → 换到那条上
 ##   "drop"   平台上，底下有地面 → 落下去
@@ -123,11 +131,22 @@ func down_does() -> String:
 	if state != "ground" or locked or stun > 0.0: return ""
 	var dir := axis()
 	if dir == 0 and not area.ladder_at(position, 1).is_empty(): return "ladder"
-	if area.fork_other(position, on_path, dir, 1): return "fork"
+	if dir == 0 and wait_key != "down" and not (area.town and area.town.way_out(feet()) != ""):
+		var s: Dictionary = area.step_near(feet(), on_path, "down", facing)
+		if not s.is_empty(): return "stair" if s.stairs else "fork"
+	if area.fork_other(position, on_path, dir, 1) or dir != 0 and not area.fork_ahead(feet(), on_path, dir, "down").is_empty(): return "fork"
 	if area.is_platform(on_path) and area.lower_crossing(feet(), on_path) >= 0: return "cross"
 	if area.is_platform(on_path) and (wait_key == "down" or area.town and area.town.indoors(feet())): return ""      # 桥洞里的屋子建在木廊上：屋里不会踩穿地板，门口按 ↓ 是出去
 	if area.is_platform(on_path) and not area.on_low_fork(feet(), on_path, dir) and area.floor_below(feet()): return "drop"
 	return ""
+
+## 现在按 ↑ 能不能上台阶、走上面："stair" / "fork" / ""（屏幕提示读这个）
+func up_does() -> String:
+	if state != "ground" or locked or stun > 0.0: return ""
+	var dir := axis()
+	var s: Dictionary = area.step_near(feet(), on_path, "up", facing) if dir == 0 else area.fork_ahead(feet(), on_path, dir, "up")
+	if not s.is_empty(): return "stair" if s.stairs else "fork"
+	return "fork" if area.fork_other(position, on_path, dir, -1) else ""
 
 # ---------------------------------------------------------------- 躲
 ## 躲藏单独一个键（X / J）。脚踩在地上才行，空中、梯子上、蓄力起跳时不能躲。
@@ -164,6 +183,11 @@ func place(p: Vector2) -> void:
 	locked = false
 	wind = 0.0
 	wait_key = ""
+	step = {}
+	pick = {}
+	back = {}
+	auto = 0
+	thru = -1
 	stun = 0.0
 	sink = 0.0
 	position = p
@@ -205,14 +229,25 @@ func _physics_process(dt: float) -> void:
 	var n := get_floor_normal() if state == "ground" else Vector2.UP
 	slope = -rad_to_deg(asin(clampf(n.x * facing, -1.0, 1.0)))
 	lift = move_toward(lift, 0.0, STEP_V * dt)
+	var sank := sink
 	sink = clampf(area.foot_y(stood if stood >= 0 else on_path, position) - position.y, 0.0, 16.0) if state == "ground" else 0.0
+	if (state == "ground") != was_ground: lift += sank - sink          # 陡坡上离地、落地：贴坡的那几像素慢慢收，脚不闪一下
+	was_ground = state == "ground"
 	if look:
 		look.position.y = roundf(lift + sink)
 		look.tick(dt)
 
 func _move(dt: float) -> void:
+	if wait_key != "" and not _held(wait_key): wait_key = ""
 	var dir := axis()
 	if stun > 0.0: dir = 0
+	_choose(dir)
+	auto = 0
+	var walking := not step.is_empty()        # 上一帧就在走台阶了：路过的梯子不抓
+	if not back.is_empty(): dir = int(signf(back.x - position.x))
+	elif dir == 0 and stun <= 0.0:
+		auto = _steps()
+		dir = auto
 	var speed := RUN_SPEED * (FAST if held("run") else 1.0)
 	var target := dir * speed
 	var rate := (RUN_SPEED / ACCEL_TIME) if dir != 0 else (RUN_SPEED / DECEL_TIME)
@@ -221,11 +256,12 @@ func _move(dt: float) -> void:
 	velocity.x = move_toward(velocity.x, target, rate * (FAST if held("run") else 1.0) * dt)
 	if dir != 0: facing = dir
 
-	# 梯子：没按左右时，站在梯子上按 ↑ / ↓ 抓住（按着左右时 ↑ / ↓ 是在分岔口选路）
-	if wait_key != "" and not _held(wait_key): wait_key = ""
-	for d in ([-1, 1] if dir == 0 else []):
-		if wait_key == ("up" if d < 0 else "down"): continue
-		if held("up" if d < 0 else "down"):
+	# 梯子：走到梯子跟前按着 ↑ / ↓ 就抓住。按着左右、又是在岔口选路的时候不抓
+	regrab_t = maxf(regrab_t - dt, 0.0)
+	for d in [-1, 1]:
+		var key := "up" if d < 0 else "down"
+		if wait_key == key or regrab_t > 0.0 or pick.get("key", "") == key and absf(pick.x - position.x) <= 16.0 or area.is_stairs(on_path) and (axis() != 0 or walking): continue
+		if held(key):
 			var l: Dictionary = area.ladder_at(position, d)
 			if not l.is_empty():
 				_grab(l)
@@ -237,7 +273,15 @@ func _move(dt: float) -> void:
 	drop_t = maxf(drop_t - dt, 0.0)
 	if position.y > drop_y + 14.0: drop_t = 0.0        # 已经离开原来那层：下面隔得近的平台要接得住
 
-	if tapped("down") and on_floor and down_does() == "drop":
+	if buffer_t > 0.0 and on_floor and held("down") and area.is_stairs(on_path) and area.floor_below(feet()):      # 台阶上按着 ↓ 跳：穿下去
+		thru = on_path
+		drop_t = 0.25
+		drop_y = position.y
+		position.y += 2.0
+		buffer_t = 0.0
+		coyote_t = 0.0
+		on_floor = false
+	elif tapped("down") and on_floor and down_does() == "drop":
 		drop_t = 0.25
 		drop_y = position.y
 		position.y += 2.0
@@ -268,8 +312,9 @@ func _move(dt: float) -> void:
 	if on_floor and velocity.y > 0.0: velocity.y = 0.0
 	# 落的头 0.1 秒（约 7 像素）连台阶也不挡：平台接着台阶的地方，脚后跟会搭在台阶上落不下去
 	collision_mask = MASK_NORMAL & ~(5 if drop_t > 0.15 else 4 if drop_t > 0.0 else 0)
-	area.pass_crossings(position, on_path if on_floor and velocity.y >= 0.0 else -1)
-	var hop: int = area.update_forks(position + Vector2(0, sink), stood if stood >= 0 else on_path, held("up"), held("down"))
+	if thru >= 0 and (position.y > drop_y + 24.0 or on_floor and drop_t <= 0.0): thru = -1
+	area.pass_crossings(position, on_path if on_floor and velocity.y >= 0.0 else -1, thru)
+	var hop: int = area.update_forks(position + Vector2(0, sink), stood if stood >= 0 else on_path, held("up"), held("down"), pick, velocity.y > 0.0 and thru < 0, dir)
 	if hop >= 0:
 		_board(hop)
 		on_path = hop          # 这一帧多半还没撞到新的那条，不记下来的话下一帧又被拉回旧的
@@ -289,8 +334,61 @@ func _move(dt: float) -> void:
 		if safe_t > 0.25 and absf(velocity.x) < RUN_SPEED * 2.0: safe_pos = position
 	else:
 		safe_t = 0.0
-	if position.y > area.size_px.y + 80.0:
+	if state == "air" and area.fallen(position, safe_pos):
 		place(safe_pos)
+
+## 边走边按 ↑ / ↓：记住要走哪条。掉头、停下来、走过去太远就不算了
+func _choose(dir: int) -> void:
+	for key in ["up", "down"]:
+		if dir == 0 or not held(key) or held("up") == held("down"): continue
+		var a: Dictionary = area.fork_ahead(feet() if state == "ground" else position, on_path, dir, key)
+		if not a.is_empty() and a.fork != pick.get("fork", -1): pick = a
+		elif pick.is_empty() and tapped(key) and state == "ground":
+			var l: Dictionary = area.ladder_near(feet(), on_path, -1 if key == "up" else 1, 24.0)
+			if not l.is_empty() and (l.x - position.x) * dir < -7.0 and (key == "up" or not area.is_platform(on_path)): back = {"key": key, "x": l.x}
+	if not pick.is_empty():
+		var gone: float = (position.x - pick.x) * pick.dir
+		if state == "air": pick["air"] = true
+		if dir == -pick.dir or gone > (100.0 if pick.has("air") else 40.0) or gone < -64.0 or dir == 0 and absf(velocity.x) < 10.0: pick = {}
+	if not back.is_empty() and (not held(back.key) or absf(back.x - position.x) > 60.0): back = {}
+
+## 只按 ↑ / ↓：上下台阶、走去爬梯子，返回自己往哪边走。松开就停；到了那一头就停，松开再按才接着走
+func _steps() -> int:
+	var key := "up" if held("up") else "down"
+	if held("up") == held("down") or key == wait_key or not is_on_floor() or wind > 0.0:
+		step = {}
+		return 0
+	if step.is_empty() and not area.ladder_at(position, -1 if key == "up" else 1).is_empty(): return 0      # 就站在梯子跟前：梯子先
+	var f := feet()
+	var on: bool = area.is_stairs(on_path) or step.get("path", -2) == on_path and step.key == key
+	if step.get("in", false) and step.path != on_path and absf(area.step_end(step.path, "down" if key == "up" else "up").x - f.x) < 14.0: on = false      # 刚迈上去，脚跟还搭着旁边那条
+	if on:
+		var end: Vector2 = area.step_end(on_path, key)
+		var left := end.x - f.x
+		var next: Dictionary = area.step_near(end, on_path, key, facing, on_path)
+		if not next.is_empty() and next.pos.distance_to(end) > 2.0: next = {}
+		if absf(left) > 3.0:
+			var brake := velocity.x * velocity.x * DECEL_TIME / (2.0 * RUN_SPEED)
+			step = {"path": on_path, "key": key, "in": true}
+			return int(signf(left)) if absf(left) > brake + 1.0 or not next.is_empty() else 0
+		if next.is_empty():
+			if absf(velocity.x) < 20.0:
+				wait_key = key                      # 到了：键不松，不顺手去爬旁边的梯子
+				step = {}
+			return 0
+	var s: Dictionary = area.step_near(f, on_path, key, facing, on_path if on else -1, step.get("path", -1))
+	var l: Dictionary = area.ladder_near(f, on_path, -1 if key == "up" else 1, area.STEP_NEAR if key == "up" or not area.is_platform(on_path) else 0.0)
+	if not l.is_empty() and (s.is_empty() or absf(l.x - f.x) <= absf(s.pos.x - f.x)) and not step.get("in", false):
+		return int(signf(l.x - f.x)) if absf(l.x - f.x) > 2.0 else 0
+	if s.is_empty():
+		step = {}
+		return 0
+	if step.get("path", -1) != s.path: step = {"path": s.path, "key": key, "in": false}
+	var dx: float = s.pos.x - f.x
+	if absf(dx) <= 3.0 or dx * s.dir < 0.0 and absf(dx) <= 11.0: step["in"] = true
+	if step["in"]: return s.dir
+	if dx * s.dir < 0.0 and absf(dx) - 8.0 <= velocity.x * velocity.x * DECEL_TIME / (2.0 * RUN_SPEED) and velocity.x * dx > 0.0: return 0      # 到了要掉头：先慢下来，别冲过去
+	return int(signf(dx))
 
 ## 把脚接到第 idx 条路上（只差几像素），外形从原来的高度平滑跟过去。碰撞盒是平底的，要让两个底角都不陷进坡里。
 func _board(idx: int) -> void:
@@ -303,6 +401,10 @@ func _board(idx: int) -> void:
 
 func _grab(l: Dictionary) -> void:
 	ladder = l
+	step = {}
+	pick = {}
+	back = {}
+	auto = 0
 	state = "climb"
 	wind = 0.0
 	collision_mask = 0
@@ -317,6 +419,7 @@ func _climb(dt: float) -> void:
 	position.y += d * speed * dt
 	position.x = area.ladder_x(ladder, clampf(position.y, top.y, bottom.y))
 	if tapped("jump"):
+		regrab_t = 0.25
 		_release(Vector2(axis() * RUN_SPEED * 0.6, -JUMP_V * 0.6))
 		return
 	if position.y <= top.y:

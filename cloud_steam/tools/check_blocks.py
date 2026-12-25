@@ -56,10 +56,27 @@ B = [b for b in B if b[6] == next(iter(b[6] for b in B if b[0] == M["home"]))]  
 X0, Y0 = min(b[1] for b in B), min(b[2] for b in B)
 X, Y = max(b[3] for b in B), max(b[4] for b in B)
 worst = (0, 0, None)
+# 跨块的大图和 8 层背景（tools/jing_make.py）。慢的层按镜头停在哪算它在哪，和 scripts/stream.gd 的 _wide_at 一样；背景有两套，一次只读一套，按大的算
+J = json.loads(res(M["scenery"]).read_text()) if "scenery" in M else {"wide": [], "far": {"layers": [], "things": []}}
+FAR = max(sum(w * h * 4 for w, h in (Image.open(res(p)).size for p in {l["pic"] for l in J[k]["layers"] + J[k]["things"]})) for k in ("far", "far_new") if k in J)
+for k in ("far", "far_new"):
+    for l in J.get(k, {"layers": []})["layers"]:
+        if not res(l["pic"]).exists() or list(Image.open(res(l["pic"])).size) != l["size"]: bad.append(f"{l['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
+for w in J["wide"]:
+    p = res(w["pic"])
+    if not p.exists() or list(Image.open(p).size) != w["size"]: bad.append(f"{w['pic']} 和 sand_jing.json 写的对不上，重跑 tools/jing_make.py")
+def wides(cx, cy, look):
+    t = 0
+    for w in J["wide"]:
+        if w.get("look", look) != look: continue
+        s, (x, y), (a, b) = w.get("speed", 1), w["at"], w["size"]
+        x += (cx - w["ref"]) * (1 - s) if s != 1 else 0
+        if x < cx + VIEW[0] + KEEP[0] and x + a > cx - KEEP[0] and y < cy + VIEW[1] + KEEP[1] and y + b > cy - KEEP[1]: t += a * b * 4
+    return t + FAR
 for cx in range(X0, max(X0 + 1, X - VIEW[0] + 1), 80):
     for cy in range(Y0, max(Y0 + 1, Y - VIEW[1] + 1), 80):
         on = [b for b in B if b[1] < cx + VIEW[0] + KEEP[0] and b[3] > cx - KEEP[0] and b[2] < cy + VIEW[1] + KEEP[1] and b[4] > cy - KEEP[1]]
-        worst = max(worst, (sum(b[5] for b in on), len(on), (cx, cy)), key=lambda t: t[0])
+        worst = max(worst, (sum(b[5] for b in on) + max(wides(cx, cy, "old"), wides(cx, cy, "new")), len(on), (cx, cy)), key=lambda t: t[0])
 mb = worst[0] / 1048576
 if mb > LIMIT_MB: bad.append(f"最挤的地方要 {mb:.0f} MB，超过 {LIMIT_MB} MB")
 print(f"{arg.name}：{len(B)} 块，{X - X0}×{Y - Y0}；最大的一块 {max(b[5] for b in B) / 1048576:.0f} MB；最挤的地方（镜头在 {worst[2]}）同时 {worst[1]} 块、{mb:.0f} MB（不含人）")

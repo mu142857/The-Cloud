@@ -13,7 +13,6 @@ enum { IDLE, ACT, WALK, TURN }
 var ground_fn: Callable
 var spec := {}
 var look: Node2D
-var _seat := Node2D.new()                   # 坐的小凳
 var facing := 1
 var step := IDLE
 var _x := 0.0
@@ -25,14 +24,16 @@ func setup(s: Dictionary) -> void:
 	spec = s
 	facing = int(spec.get("facing", 1))
 	_x = float(spec.at)
-	if spec.has("seat"):
-		_seat.draw.connect(func():
-			_seat.draw_rect(Rect2(-10, -11, 13, 3), Color("8f6f58"))
-			_seat.draw_rect(Rect2(-10, -11, 13, 1), Color("b08d70"))
-			for x in [-9, 0]: _seat.draw_rect(Rect2(x, -8, 2, 8), Color("6f5445")))
-		_seat.scale.x = facing
-		_seat.show_behind_parent = true
-		add_child(_seat)
+	if spec.has("seat"):                        # 坐的小凳。只有坐着的人才造：造了不挂上去，人下场时它不会跟着放掉
+		var seat := Node2D.new()
+		seat.name = "Seat"
+		seat.draw.connect(func():
+			seat.draw_rect(Rect2(-10, -11, 13, 3), Color("8f6f58"))
+			seat.draw_rect(Rect2(-10, -11, 13, 1), Color("b08d70"))
+			for x in [-9, 0]: seat.draw_rect(Rect2(x, -8, 2, 8), Color("6f5445")))
+		seat.scale.x = facing
+		seat.show_behind_parent = true
+		add_child(seat)
 	look = LOOK.new()
 	look.load_who(str(spec.who))
 	add_child(look)

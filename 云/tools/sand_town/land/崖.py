@@ -132,7 +132,7 @@ def slope_():                                            # 晒场的坡：晒得
         if y + h < 200 and x > 850: occ_rect(T, x - 7, y - r_['roof']['h'], x + w + 7, y + h, 15)
     T.light(gain=.62); im = T.paint(1.6 * np.clip(1 - (180 - Y) / 40, 0, 1) * T.dark); globals()['S'] = keep; globals()['X'], globals()['Y'] = o; im[181:] = 0; return im
 def cellar():                                           # 地窖后壁：左头老水道、中间泥窖、右头旧土洞。暗，但分得出东西
-    T = Relief(y0=396, h=144, base=510); X, Y = T.X, T.Y; W0 = Mat(.405, .030, 24, .5, (23, 13), lo=-4); W1 = Mat(.385, .026, 8, .5, (27, 7), lo=-4); W2 = Mat(.400, .034, 30, .5, (17, 15), lo=-4)
+    T = Relief(y0=396, h=144, base=510); X, Y = T.X, T.Y; W0 = Mat(.405, .030, 24, .15, (43, 13), lo=-4); W1 = Mat(.385, .026, 8, .15, (47, 11), lo=-4); W2 = Mat(.400, .034, 30, .15, (43, 13), lo=-4)
     a, b = bumpx(X, -40, 420, 60), bumpx(X, 1190, 1500, 40); z = 3.4 * fnoise(X, Y, 57, 41, 171) + 1.2 * fnoise(X, Y, 25, 18, 172) + .3 * fnoise(X, Y, 9, 7, 173)
     z = z + a * (2.6 * wave(Y + 5 * wave(X, 83, 174) + 1.5 * wave(X, 19, 175), 10, 176))      # 水磨出来的横纹
     T.put(z, np.ones(X.shape, bool), W0, over=True); T.put(z, a + .55 * bnoise(X, Y, 61, 27, 178) + .2 * bnoise(X, Y, 17, 11, 179) - .6 * (a < .02) > .5, W1, over=True); T.put(z, b + .55 * bnoise(X, Y, 53, 25, 180) + .2 * bnoise(X, Y, 15, 11, 181) - .6 * (b < .02) > .5, W2, over=True); T.stain(bnoise(X, Y, 43, 13, 177) > .4, None, .7)
