@@ -272,10 +272,7 @@ def box_seat(c, x0, x1, top, seed):
     tp = c.rect((x0 + x1) // 2 - 3, top, (x0 + x1) // 2 + 3, G - 1) & m; c.put(tp, TAPE, np.where(X < (x0 + x1) // 2, 1., 0.) - 1. * (cellrand(X, Y, seed + 3) < .1))
     tear = c.poly([(x1 + 1, top), (x1 - 5, top + 11), (x1 + 2, top + 9)]); c.put(tear & m, DARK, 0)
     t2 = c.poly([(x1 - 9, top + 6), (x1 + 3, top + 9), (x1 + 3, top + 13), (x1 - 9, top + 10)]) & m; c.put(t2, TAPE, 0)
-    lab = c.rect(x0 + 4, top + 12, x0 + 14, top + 19); c.put(lab, WHITE, -1); scribble(c, x0 + 5, top + 14, 9, 2, INK, seed + 4, gap=3, on=lab)
-    # 「此面朝上」的箭头，箱子是倒着放的
-    ax, ay = x1 - 12, G - 13
-    c.put(c.rect(ax, ay - 5, ax + 1, ay) | c.poly([(ax - 3, ay), (ax + 4, ay), (ax + .5, ay + 4)]), CARDD, -2)
+    # 12-25 Lyu：不要便签和字。箱子上原来的标签和「此面朝上」箭头拿掉了
     return m
 
 
@@ -481,9 +478,7 @@ def people_tower(c, tx):
     c.put(c.pts([(x + 9, T - 36), (x + 11, T - 33)]), WHITE, 2)                      # 哈欠的泪花
     px, py = x + 17, T - 10
     c.put(c.rect(px, py - 1, px + 5, py), TECH, np.where(Y == py - 1, 1., -1.)); c.put(c.pts([(px + 6, py)]), LASER, 0)
-    # 管理处的牌子：钉在柱子上，一张值班表
-    bd = c.rect(tx - 1, G - 40, tx + 12, G - 24); c.put(bd, WHITE, q(.7 * bnoise(X, Y, 5, 5, 85)) - 1.); c.add(bd & ~shrink(bd, 1), -1.)
-    c.put(c.rect(tx + 1, G - 38, tx + 3, G - 36), LASER, 0); scribble(c, tx + 5, G - 37, 7, 1, INK, 86, on=bd); scribble(c, tx + 1, G - 33, 11, 3, INK, 87, gap=3, on=bd)
+    # 12-25 Lyu：不要便签和字。柱子上原来贴的值班表拿掉了，空着
     return (px + 6, py)
 
 
