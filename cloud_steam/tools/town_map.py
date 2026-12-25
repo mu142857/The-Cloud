@@ -167,7 +167,7 @@ def sky(im, name):
     at = lambda line: float(np.interp(x, [p[0] for p in line], [p[1] for p in line]))
     if DEEP and "只在" in q or x < q.get("从", -1e9) or not DEEP and x >= q.get("地上到", 1e9): return
     down, gone = 0, 0
-    sink = min(at(W_["傍晚沉"]), 50 + r0((y - 181) * .06)) if "傍晚沉" in W_ else 0      # 和 sky.gd 的 sink 一样
+    _t = min(1, max(0, (LOW - .62) / .38)); sink = min(at(W_["傍晚沉"]), 50 + r0((y - 181) * .06)) * _t * _t * (3 - 2 * _t) if "傍晚沉" in W_ else 0      # 和 sky.gd 的 sink 一样。只在傍晚沉：.62 是 day.json 里早上的「日低」
     if "下移" in q: down = (q["下移"] + sink) * LOW
     elif name == "沙墙":
         down = beyond(W_["沙高"], x)

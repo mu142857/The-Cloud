@@ -8,7 +8,7 @@ extends Node2D
 ##   没弯腰就伸手 → 够不着，缩回来，罐子晃一下，他抬头看看又低下去。看见 strikes 回，轮到她就推出去。
 ## 拿到以后（存档 robbed_water_seller）一肚子水，出来走一路滴一路，半分钟滴干。包里有什么看 economy.json 里他还有什么：把手，没有把手就是陶片，陶片也没了包就是空的。
 ## 下一回他先敲两下竖着耳朵听：响的是空的，才舀；闷的是满的，瞧一眼就放过去。她敲起来是软的，不对，推出去。要挨在那只满的前头，他敲她，满的跟着闷响，他就弯腰来瞧。
-## 剩下 keep 只他就歇着，等她排进来：不会等她走到跟前队伍已经没了。罐子只在看不见的时候重新摆。
+## 剩下 keep 只他就歇着，等她排进来：不会等她走到跟前队伍已经没了。前头只留一只：看他舀完一只，下一只就是她。罐子只在看不见的时候重新摆。
 
 const DATA := "res://data/jar_line.json"
 const FLAG := "robbed_water_seller"
@@ -60,6 +60,7 @@ var _hush: float = 0.0                   # 滴水声隔一会儿才响一回
 var _drops: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
 var _was_air: bool = false
+var _knocked: float = 9.0               # 走过去碰着罐子，上一声响过去几秒
 var _line: Dictionary = {}                # 他嘟囔着的：{s, t}
 var _since: float = 99.0                 # 上一句过去几秒
 var _told: Dictionary = {}               # 哪一句 → 过去几秒了
@@ -134,11 +135,15 @@ func _set_out() -> void:
 	_row = str(q["again" if _wise else "first"].row)
 	var pots: String = str(q["again" if _wise else "first"].pots)
 	jars.clear()
-	pulled = 0.0
-	front = 0
+	front = _start()
+	pulled = float(front)
 	for i in _row.length():
 		if _row[i] == "_": continue
-		jars.append({"slot": i, "x": slot_x(i), "pot": int(pots[i]), "water": 1.0 if _row[i] == "F" else 0.0, "sink": 0.0, "sv": 0.0, "wob": 9.0})
+		jars.append({"slot": i, "x": slot_x(i), "pot": int(pots[i]), "water": 1.0 if _row[i] == "F" else 0.5 if _row[i] == "H" else 0.0, "sink": 0.0, "sv": 0.0, "wob": 9.0})
+
+## 摆出来的时候已经舀好几只了
+func _start() -> int:
+	return int(q["again" if _wise else "first"].get("start", 0))
 
 func _mine() -> bool:
 	return not her.is_empty() and her.place in ["line", "over"]
@@ -315,7 +320,7 @@ func _decide(f: Dictionary) -> void:
 			for i in int(n): _plan.append("scoop")
 			_plan.append("look")
 		_plan.pop_back()
-	else: for i in int(q.scoops) + int(int(f.pot) == int(q.leaky)): _plan.append("scoop")      # 漏的那只他多舀一瓢，还是不满
+	else: for i in 1 if float(f.water) >= 0.4 and int(f.pot) != int(q.leaky) else int(q.scoops) + int(int(f.pot) == int(q.leaky)): _plan.append("scoop")      # 半满的一瓢就够；漏的那只他多舀一瓢，还是不满
 	_next()
 
 func _next() -> void:
@@ -515,7 +520,7 @@ func _physics_process(dt: float) -> void:
 		_gone()
 	var home: Vector2 = position + Vector2(float(q.stand), float(q.y))
 	var close: bool = absf(main.cam_pos.x + main.VIEW.x / 2.0 - home.x) < 480.0 and absf(main.cam_pos.y + main.VIEW.y / 2.0 - home.y) < 300.0
-	if not close and her.is_empty() and law.unseen(home) and law.unseen(home + Vector2(-150, 0)) and law.unseen(home + Vector2(100, 0)) and (front > 0 or _wise != main.flag(FLAG)):
+	if not close and her.is_empty() and law.unseen(home) and law.unseen(home + Vector2(-150, 0)) and law.unseen(home + Vector2(100, 0)) and (front > _start() or _wise != main.flag(FLAG)):
 		_set_out()
 		_step_to("rest")
 	var still: bool = main.air != null and float(main.air.hush) >= 0.6      # 飞碟在头顶：谁都不动
@@ -523,6 +528,7 @@ func _physics_process(dt: float) -> void:
 		if close and not still: _run(dt)
 		_reach(dt)
 	if not _roll.is_empty(): _rolling(dt)
+	_brush(dt)
 	for j: Dictionary in jars:
 		_spring(j, dt)
 		_leak(j, dt)
@@ -568,9 +574,28 @@ func _spring(j: Dictionary, dt: float) -> void:
 	j.sv += (-130.0 * float(j.sink) - 10.0 * float(j.sv)) * dt
 	j.sink += float(j.sv) * dt
 	j.wob += dt
+	if float(j.wob) > 0.6: j.erase("hard")
+
+## 没变，只是从罐子跟前走过去：碰着哪只，哪只晃几下、陶的一声；满的泼出两滴
+func _brush(dt: float) -> void:
+	_knocked += dt
+	var p: CharacterBody2D = main.player
+	var at: Vector2 = _me()
+	var on: bool = her.is_empty() and not p.carried and p.state == "ground" and absf(at.y - _ground(at.x)) < 14.0 and absf(p.velocity.x) > 20.0
+	for j: Dictionary in jars:
+		var was: float = float(j.get("by", 0.0))
+		j.by = signf(at.x - float(j.x)) if on and absf(at.x - float(j.x)) < 40.0 else 0.0
+		if was == 0.0 or float(j.by) == 0.0 or was == float(j.by): continue
+		j.wob = 0.0
+		j.hard = 2.0
+		j.sv += 26.0
+		if float(j.water) >= 1.0: _splash(_mouth(j), 2)
+		if _knocked < 0.4: continue
+		_knocked = 0.0
+		_say("clay_rub")
 
 func _wobble(j: Dictionary) -> float:
-	return roundf(1.6 * sin(float(j.wob) * 34.0) * exp(-float(j.wob) * 7.0)) if float(j.wob) < 0.6 else 0.0
+	return roundf(1.6 * float(j.get("hard", 1.0)) * sin(float(j.wob) * 34.0) * exp(-float(j.wob) * 7.0)) if float(j.wob) < 0.6 else 0.0
 
 # ---------------------------------------------------------------- 水
 func _mouth(j: Dictionary) -> Vector2:

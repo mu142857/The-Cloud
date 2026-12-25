@@ -1,5 +1,11 @@
 {
+ "ten": true,
+ "_ten": "偷十回：三家各有各的难，第 1、3、10 回起越来越紧。改成 false 就全回到三家一个样：60 秒、不响、货也是原来的。只管新画面。设计 云/docs/砂岩星球/偷十回.md。各家的 bag 一档一行：from 第几回起；time 怀表几秒 [没看见她, 平常, 正盯着]；hand 他自己伸手：first 第几秒头一回、gap 抽走以后隔几秒、sec 摸几秒；noise 抓到会响的掉几成条；pull 收回来的速度乘几；tied 几只罐子拴着线。没写的照 steal_game.gd 原来的。wise_ten = 偷过一回以后街上怎么做，盖在 wise 上。ten_goods = 换成这些货；extra 是只有一回的，拿走就没了",
+ "ten_goods": {"cloth_seller": {"purse": {"shard": 8}, "stock": {"cloth": 3}, "extra": {"button": 1}}},
  "_comment": "三处偷：摊主一轮一轮在做什么，哪几秒看不见她。scripts/pickings.gd 读。做一轮 = steps 从头放到尾：[动作, 几秒, 脸朝哪：货 / 她]。blind = 这一轮第几秒到第几秒看不见，stare = 正盯着她；别的时候算平常。wise = 被偷过一次以后换成这一套。porter = 顶罐子的：从 world.json 她的 from 那儿取罐子，stops 是一趟趟放到哪（跟 to 一样的坐标），放满三只以后在 spare 歇一下再顶回去；heap 是罐子原来堆在哪。blame = 被偷了他赖谁。greet = 她来搭话时先看着她做的那一下，做完从 after 秒接着做。",
+ "_lamp": "正偷着飞碟来了。near = 灯心还差几像素就提醒；calm = 被赶回街上以后几秒不看她（躲要 1.0，核过，见 偷着飞碟来_量.py）。_late = 昨天被她偷光货的，早上不来：摊子上这几层跟着收掉（sand_jing.json 的 layer），只剩架子",
+ "lamp": {"near": 220, "calm": 1.2},
+ "late": {"jar_seller": ["摊_卖罐子的_货", "摊_卖罐子的_布"], "cloth_seller": ["摊_卖布的"], "greens_seller": []},
  "chance": {"blind": 0.95, "plain": 0.75, "stare": 0.45},
  "greens_seller": {
   "who": "sand_greens", "goods": -1,
@@ -10,6 +16,11 @@
    "steps": [["idle", 3.6, "货"], ["spray", 1.7, "货"], ["idle", 0.7, "她"], ["idle", 1.5, "货"]],
    "blind": [6.0, 7.4], "stare": [5.3, 6.0], "mist": [4.2, 7.6]
   },
+  "bag": [
+   {"from": 1, "time": [50, 50, 50]},
+   {"from": 3, "time": [34, 28, 22]},
+   {"from": 10, "time": [28, 23, 18]}
+  ],
   "robbed": ["idle", 1.2, "货"],
   "blame": "sand_goose"
  },
@@ -19,6 +30,11 @@
   "stare": [5.0, 7.0],
   "thud": 2.0,
   "greet": ["startle", 2.0], "after": 7.0,
+  "bag": [
+   {"from": 1, "pull": 0.8, "noise": {"jar": 0.1, "clay_bowl": 0.05}, "tied": 0},
+   {"from": 3, "time": [42, 35, 28], "pull": 0.5, "noise": {"jar": 0.3, "clay_bowl": 0.15}, "tied": 1},
+   {"from": 10, "time": [36, 30, 23], "pull": 0.4, "noise": {"jar": 0.3, "clay_bowl": 0.15}, "tied": 2}
+  ],
   "robbed": ["startle", 2.0, "货"],
   "string": {"at": 21, "hand": [13, -17], "neck": [0, -17]},
   "porter": {"who": "sand_crowd_08", "name": "顶罐子的", "stops": [166, 180, 188], "spare": 158, "heap": [140, 132, 146], "put": 1.7, "down": 0.6, "rest": 3.4, "away": 2.2, "jar_dx": 14}
@@ -29,6 +45,12 @@
   "blind": [2.9, 5.9],
   "shadow": ["morning", "afternoon"],
   "greet": ["idle", 1.6], "after": 0.0,
+  "wise_ten": {"steps": [["idle", 2.8, "货"], ["shake", 1.6, "她"], ["idle", 1.6, "货"]], "blind": [4.5, 5.9], "shadow": []},
+  "bag": [
+   {"from": 1, "hand": {"first": 15, "gap": 14, "sec": 4}},
+   {"from": 3, "time": [42, 34, 26], "hand": {"first": 5, "gap": 5, "sec": 8}},
+   {"from": 10, "time": [36, 29, 22], "hand": {"first": 3, "gap": 4, "sec": 11}}
+  ],
   "robbed": ["shake", 1.6, "货"]
  }
 }

@@ -186,7 +186,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 			w.a = w.level
 		if w.spec.has("when"):
 			if w.state != LOADING: w.open = _turn_over(w, view, dt)
-			w.a *= w.open
+			w.a *= minf(w.open * 2.0, 1.0) if "/街影/" in str(w.spec.pic) else w.open      # 街影新旧两张都不透明，各露一半会先变淡再暗回来：新的前半程露满，旧的后半程才退
 		if w.spec.has("needs"):                  # 盖子推开多少，照下来多少
 			w.open = area.opens.lit(str(w.spec.needs))
 			w.a *= w.open
@@ -217,7 +217,10 @@ func _turn_over(w: Dictionary, view: Rect2, dt: float) -> float:
 	var want := float(_wide_now(w.spec))
 	var day: Node = area.main.day
 	if not day.on or w.open == want: return move_toward(w.open, want, dt / OPEN)
-	if _lit(w.spec): return move_toward(w.open, want, dt / float(day.book()["变多久"]))
+	if _lit(w.spec):                         # 街影、炉火跟着天走：黑着屏就一下换好，「补到傍晚」天走几秒它也几秒
+		if area.main.fade.modulate.a >= 0.95: return want
+		var sun: Node = area.main.air.sun if area.main.air else null
+		return move_toward(w.open, want, dt / (float(sun.pace) if sun and sun.pace > 0.0 else float(day.book()["变多久"])))
 	return w.open if day.sees(Rect2(_wide_at(w, view.position), w.size)) else want
 
 func _follow(w: Dictionary, night: float) -> void:

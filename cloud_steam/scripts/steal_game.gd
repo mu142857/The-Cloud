@@ -52,6 +52,9 @@ const ITEM_R := 7.0            # 没有图的东西多大
 const ART := "res://art/steal/"
 const NEW := "res://art/steal/新/"             # 新画面的，见 _dress()
 const DUSK := Color(0.80, 0.62, 0.56)          # 傍晚全黑下来时摊主身上乘的颜色
+const LAMP_DARK := Color(0.72, 0.52, 0.42)     # 灯罩过来的时候街上的天光压成这个色
+const LAMP_SEC := 0.5                          # 几秒暗下去、几秒亮回来
+const LAMP_SFX := "lamp_near"                  # 灯来了单独一声：低，连着两下。tools/drone_sfx.py
 const BUST := ["portrait_body", "portrait_basket", "portrait_arm", "portrait_head", "portrait_jaw", "portrait_eyes"]
 
 # 名牌上写的，英法中。全名太长会把走神条挤没，所以像招牌一样只写卖什么；没写的用 economy.json 里的全名
@@ -194,6 +197,9 @@ var owner_id := ""            # economy.json 里的谁
 var _eye_near := EYE_NEAR     # 新画面的摊主眼睛、脖子可以在别处（_dress）
 var _eye_far := EYE_FAR
 var _neck := NECK
+var lamp_side := -1.0          # 飞碟的灯在哪一边：-1 左 1 右。law.gd 每帧写
+var _lamp_k := 0.0             # 天光暗了几成：灯来了慢慢暗，走了慢慢亮
+var _act_flip := false         # 这个动作左右反过来做：往右边瞟
 var danger := 0               # 警察：0 没有 1 快到跟前了 2 看见了
 var _warned := 0.0            # 刚提醒过，隔一会儿再说
 var _took := []               # 这一趟偷到的（自测看）
@@ -217,6 +223,12 @@ var _items: Array = []
 var _time := TIME_LIMIT
 var first_attn := 0.75       # 开场走神几成：平时 0.75，挑对了时候 0.95，他正盯着 0.45（law.gd 传）
 var cue := "plain"           # 选「偷」那一下他看不看得见：blind / plain / stare
+var rule: Dictionary = {}    # 这一回照哪一档（pickings.json 的 bag，law.gd 传）。空的就用这里原来的数
+var _clock := TIME_LIMIT     # 怀表满的时候是几秒 = 挑准了时候能有几秒
+var _self_in := INF          # 还有几秒他自己伸手进来（不是起疑）；INF = 他不会
+var _peek_t := 0.0           # 自己伸手前低头看包，还剩几秒
+var _clat_t := 9.0           # 抓到的罐子响了几秒了
+var _clat_from := 0.0        # 响之前走神条有几成：掉下去的那一截还亮一会儿
 var _cue_t := 0.0            # 包拉开以后过了几秒
 var _attn := 0.0              # 走神条
 var _look := 0.0              # 目标往哪看（<0 转过去，0 看包）
@@ -400,6 +412,11 @@ func _shade(amount := 1.0) -> Color:
 	return Color.WHITE.lerp(DUSK, _dusk() * amount) if _tex.get("portrait_bg_傍晚") != null else Color.WHITE
 
 
+## 灯罩过来的时候人身上跟着暗几成，比天光轻
+func _lampshade(amount := 0.4) -> Color:
+	return Color.WHITE.lerp(LAMP_DARK, _smooth(_lamp_k) * amount)
+
+
 func _load(path: String) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
@@ -432,10 +449,15 @@ func _new_round() -> void:
 		var tex := _load(ART + "item_" + it["id"] + ".png")
 		if law.main.newlook and _new_path("item_" + it["id"]) != "": tex = _load(_new_path("item_" + it["id"]))
 		_tex[it["id"]] = tex
-		var tied: bool = is_instance_valid(law.pickings) and law.pickings.tied(owner_id, it["id"]) and not _items.any(func(q): return q["tied"])
+		var tied: bool = it["id"] == "jar" and is_instance_valid(law.pickings) and _items.filter(func(q): return q["tied"]).size() < law.pickings.ties(owner_id)
 		_items.append({"tied": tied, "id": it["id"], "name": it["name"], "w": it["w"], "v": it["v"], "pos": at, "home": at, "taken": false,
 				"r": ITEM_R if tex == null else clampf(maxf(tex.get_width(), tex.get_height()) * 0.25, 6.0, 9.0)})
-	_time = TIME_LIMIT
+	var secs: Array = rule.get("time", [TIME_LIMIT, TIME_LIMIT, TIME_LIMIT])
+	_clock = float(secs[0])
+	_time = float(secs[maxi(["blind", "plain", "stare"].find(cue), 0)])
+	_self_in = float(rule.hand.first) if rule.has("hand") else INF
+	_peek_t = 0.0
+	_clat_t = 9.0
 	_attn = first_attn
 	_cue_t = 0.0
 	_chat_go("gap")
@@ -535,6 +557,7 @@ func _process(delta: float) -> void:
 	_gaze_tick(delta)
 	_say_tick(delta)
 	_act_tick(delta)
+	if law.main.newlook: _lamp_k = move_toward(_lamp_k, float(danger > 0), delta / LAMP_SEC)      # 结算那一页也跟着：天亮回来了，灯就过去了
 	_screen.visible = true
 	match mode:
 		"enter":
@@ -585,12 +608,12 @@ func _gaze_tick(dt: float) -> void:
 		to = Vector2(0.1, 1.0)          # 没挑对时候：包一拉开他就正往下看
 	elif mode == "result":
 		to = _gaze_to if watching else Vector2.ZERO
-	elif (_chat == "peek" or _reach == "in") and mode == "play" or _attn < PEEK_WARN and mode == "play" and int(_t * 0.9) % 2 == 0:
+	elif (_chat == "peek" or _reach == "in" or _peek_t > 0.0 or _clat_t < 0.6) and mode == "play" or _attn < PEEK_WARN and mode == "play" and int(_t * 0.9) % 2 == 0:
 		to = Vector2(0.1, 1.0)          # 快不聊了：时不时往包那边瞟
 	elif _react_t > 0.0:
 		to = Vector2(0.1, 1.0) if _react_t > 0.5 else Vector2.ZERO       # 少了东西：先低头看包，再抬眼
 	elif danger == 1:
-		to = Vector2(-1.0, 0.0)          # 往街那边瞟
+		to = Vector2(lamp_side, 0.0)     # 往灯来的那边瞟
 	elif _look < 0.0:
 		to = Vector2(-1.0, 0.0)
 	_gaze = _gaze.lerp(to, 1.0 - exp(-16.0 * dt))
@@ -627,6 +650,7 @@ func _settle_tick(dt: float) -> void:
 
 ## 震动、布屑、飞进格子的东西
 func _juice_tick(dt: float) -> void:
+	_clat_t += dt
 	_kick = _kick.lerp(Vector2.ZERO, 1.0 - exp(-18.0 * dt))
 	for d in _dust:
 		d["t"] += dt
@@ -675,7 +699,8 @@ func _play_tick(dt: float) -> void:
 		else:
 			_float(I18n.row_text(COPS), Vector2(240, 100), C_WARM, 1.6)
 			_play("lookout")
-		_sfx("nav_alert")
+		_act_flip = lamp_side > 0.0
+		_sfx(LAMP_SFX if law.main.newlook and ResourceLoader.exists("res://audio/sfx/%s.wav" % LAMP_SFX) else "nav_alert")
 	if _auto:
 		_auto_tick()
 	else:
@@ -695,6 +720,7 @@ func _play_tick(dt: float) -> void:
 			_tip = _start(_aim)
 	if _hook != "caught":          # 被抓着的时候不逼着答话
 		_chat_tick(dt)
+	_self_tick(dt)
 	_reach_tick(dt)
 	_hook_tick(dt)
 	_hand_tick(dt)
@@ -856,6 +882,22 @@ func _choose(blurt: bool) -> void:
 
 
 # ================================================================ 他的手伸进包里摸
+## 没起疑也自己伸手进来的（卖布的，老在包里摸料子）：先低头看 PEEK_SEC 秒，再进来。不打断说话
+func _self_tick(dt: float) -> void:
+	if _self_in == INF or _hook == "caught": return
+	if _reach != "" or _reach_wait >= 0.0 or _chat == "peek":      # 已经进来了、正要进来：等抽走了再数
+		_peek_t = 0.0
+		return
+	var was := _self_in
+	_self_in -= dt
+	_peek_t = _self_in if _self_in < PEEK_SEC else 0.0
+	if was >= PEEK_SEC and _self_in < PEEK_SEC and _say == "": _play("peek")
+	if _self_in > 0.0: return
+	_peek_t = 0.0
+	_reach_in()
+	_reach_left = float(rule.hand.sec)
+
+
 func _reach_in() -> void:
 	_reach_wait = -1.0
 	if _reach == "in" or _reach == "feel":
@@ -930,6 +972,7 @@ func _reach_tick(dt: float) -> void:
 			if _rp.y < AREA.position.y - 45.0:
 				_reach = ""
 				_attn = maxf(_attn, 0.45)
+				if _self_in != INF: _self_in = float(rule.hand.gap)
 	if _reach in ["in", "feel"] and _hook in ["out", "grab", "back"] and not _free \
 			and _reach_near(_tip).distance_to(_tip) < REACH_R + HOOK_R:
 		_catch()
@@ -1053,6 +1096,13 @@ func _grab(hit: int) -> void:
 			_attn = 0.0
 			_alarm_t = 1.2
 			_sfx("tools_clink")
+		elif rule.get("noise", {}).has(_items[hit]["id"]):      # 陶的，一抓就响：罐子晃、出声、条往下掉，同一下
+			_clat_t = 0.0
+			_clat_from = _attn
+			_attn = maxf(0.0, _attn - float(rule.noise[_items[hit]["id"]]))
+			_sfx("lid_clink" if _items[hit]["id"] == "jar" else "cup_clink")
+			_puff(_items[hit]["pos"], Vector2.UP, 5, Color("#f0c890"))
+			return
 		_sfx("pickup")
 
 
@@ -1104,7 +1154,7 @@ func _hook_tick(dt: float) -> void:
 		"back":
 			var speed := HOOK_EMPTY
 			if _held >= 0:
-				speed = HOOK_FLEE if _free else PULL_BASE / (1.0 + PULL_K * float(int(_items[_held]["w"]) - 1))
+				speed = HOOK_FLEE if _free else PULL_BASE * float(rule.get("pull", 1.0)) / (1.0 + PULL_K * float(int(_items[_held]["w"]) - 1))
 			var d2 := speed * dt
 			while d2 > 0.0 and _hook == "back":
 				var target: Vector2 = _path[_path.size() - 1]
@@ -1560,6 +1610,7 @@ func _say_line(row: Array, act: String) -> void:
 
 func _play(a: String) -> void:
 	_act = a
+	_act_flip = false
 	_act_i = 0
 	_act_t = 0.0
 	_act_loop = false
@@ -1594,9 +1645,10 @@ func _act_tick(dt: float) -> void:
 				_act = ""
 				_pose = ACT_REST
 	var k := 1.0 - exp(-22.0 * dt)
-	_head_at = _head_at.lerp(Vector2(_pose[2], _pose[3]), k)
-	_body_at = _body_at.lerp(Vector2(_pose[5], -float(_pose[6])), k)
-	_tilt = lerpf(_tilt, float(_pose[4]), k)
+	var side := -1.0 if _act_flip else 1.0
+	_head_at = _head_at.lerp(Vector2(float(_pose[2]) * side, _pose[3]), k)
+	_body_at = _body_at.lerp(Vector2(float(_pose[5]) * side, -float(_pose[6])), k)
+	_tilt = lerpf(_tilt, 2.0 + (float(_pose[4]) - 2.0) * side, k)
 
 
 ## 一个字念多久：汉字一字一音，字母短得多
@@ -1703,14 +1755,17 @@ func _draw_opts() -> void:
 
 func _draw_portrait() -> void:
 	var o := PORTRAIT.position
+	var sky := Color.WHITE.lerp(LAMP_DARK, _smooth(_lamp_k))
 	var tone := _shade()
-	_spr("portrait_bg", o)
-	if _tex.get("portrait_bg_傍晚") != null and _dusk() > 0.0: _spr("portrait_bg_傍晚", o, Color(1, 1, 1, _dusk()))
+	var strings := tone * sky
+	tone *= _lampshade()
+	_spr("portrait_bg", o, sky)
+	if _tex.get("portrait_bg_傍晚") != null and _dusk() > 0.0: _spr("portrait_bg_傍晚", o, Color(sky, _dusk()))
 	# 绳子上挂的一串串陶片：两帧，错开晃。白天的集市，没有灯光和飞虫（河流夜市那套在 ../云/scripts/steal.gd）
 	for k in 4:
 		var lx: float = [22.0, 118.0, 330.0, 448.0][k]
 		var ly: float = [4.0, 7.0, 5.0, 2.0][k]
-		_spr_frame("portrait_lamp", int(_t * 1.4 + k * 0.7) % 2, 28, o + Vector2(lx, ly), tone)
+		_spr_frame("portrait_lamp", int(_t * 1.4 + k * 0.7) % 2, 28, o + Vector2(lx, ly), strings)
 	# 摊主：呼吸 0 1 2 2 1 0，头比肩膀慢半拍；肩膀抬几个像素，头跟着抬
 	var beat := int(_t / 0.22)
 	var breath: int = [0, 0, 1, 2, 2, 2, 1, 0][beat % 8]
@@ -1755,7 +1810,10 @@ func _draw_portrait() -> void:
 	var fill := roundf(bar.size.x * _attn * 2.0) * 0.5
 	_cv.draw_rect(Rect2(bar.position, Vector2(fill, bar.size.y)), Color(C_WARN if low else Color("#5f9a7c"), a))
 	_cv.draw_rect(Rect2(bar.position, Vector2(fill, 1.5)), Color(Color("#f0a890") if low else C_OK, a))
-	if _chat == "peek" and mode == "play":          # 他低头看包了
+	if _clat_t < 0.7 and _clat_from > _attn:        # 罐子响，掉下去的那一截：亮着，往左缩没
+		var gone := roundf(bar.size.x * lerpf(_clat_from, _attn, _smooth(maxf(_clat_t - 0.15, 0.0) / 0.55)) * 2.0) * 0.5
+		if gone > fill: _cv.draw_rect(Rect2(bar.position + Vector2(fill, 0), Vector2(gone - fill, bar.size.y)), Color(C_WARN, a))
+	if (_chat == "peek" or _peek_t > 0.0) and mode == "play":          # 他低头看包了
 		var bang := o + Vector2(284, 8 - (1 if int(_t * 10.0) % 2 == 0 else 0))
 		_cv.draw_rect(Rect2(bang - Vector2(1, 1), Vector2(5, 15)), Color("#442e20"))
 		_cv.draw_rect(Rect2(bang, Vector2(3, 8)), C_WARN)
@@ -1799,9 +1857,9 @@ func _eye(head: Vector2, c: Vector2, white_x: int, ball_x: int, ball_w: int, rea
 	var t: Texture2D = _tex.get("portrait_eyes")
 	if t == null:
 		return
-	_cv.draw_texture_rect_region(t, Rect2(head + (c - Vector2(10, 6)) * 0.5, Vector2(10, 6)), Rect2(white_x, 0, 20, 12), _shade(0.5))
+	_cv.draw_texture_rect_region(t, Rect2(head + (c - Vector2(10, 6)) * 0.5, Vector2(10, 6)), Rect2(white_x, 0, 20, 12), _shade(0.5) * _lampshade(0.2))
 	var at := c + (_gaze * reach).round() - Vector2(3, 4)
-	_cv.draw_texture_rect_region(t, Rect2(head + at * 0.5, Vector2(ball_w, 8) * 0.5), Rect2(ball_x, 0, ball_w, 8), _shade(0.5))
+	_cv.draw_texture_rect_region(t, Rect2(head + at * 0.5, Vector2(ball_w, 8) * 0.5), Rect2(ball_x, 0, ball_w, 8), _shade(0.5) * _lampshade(0.2))
 
 
 func _draw_bag(rise: float) -> void:
@@ -1869,7 +1927,8 @@ func _draw_bag(rise: float) -> void:
 	_arm(line)
 	# 抓着的东西先画，手指压在它上面
 	if _held >= 0:
-		_spr_mid(_items[_held]["id"], _items[_held]["pos"])
+		var jolt := 2.5 * exp(-7.0 * _clat_t) * sin(38.0 * _clat_t)      # 响的那只在手里左右晃
+		_spr_mid(_items[_held]["id"], _items[_held]["pos"] + Vector2(jolt, -absf(jolt) * 0.4))
 		if _items[_held]["tied"]: _draw_string_to(_items[_held]["pos"], 1.0)
 	_draw_glove()
 	if _hook == "caught":             # 他的拳头攥在我们手上面
@@ -1919,7 +1978,7 @@ func _draw_reach() -> void:
 	elif _reach == "feel":
 		f = [1, 0, 5, 0, 1, 5][int(_reach_t / 0.16) % 6]
 	var at := _snap(_rp - Vector2(0, REACH_TIP) - REACH_WRIST * 0.5)
-	for q: Array in [[Vector2(3, 3), C_SHADOW], [Vector2.ZERO, _shade()]]:
+	for q: Array in [[Vector2(3, 3), C_SHADOW], [Vector2.ZERO, _shade() * _lampshade()]]:
 		var o: Vector2 = at + q[0]
 		var cut := maxf(0.0, (AREA.position.y + 2.0 - o.y) * 2.0)
 		if cut < 480.0:
@@ -2034,6 +2093,11 @@ func _draw_help() -> void:
 	_text(_tx("stop"), Vector2(mid, y + 36), C_WARM if danger > 0 and int(_t * 5.0) % 2 == 0 else C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+## 拉链刚拉开的时候怀表上是几秒
+func _time_at_open() -> float:
+	return float((rule.get("time", [_clock, _clock, _clock]) as Array)[maxi(["blind", "plain", "stare"].find(cue), 0)])
+
+
 func _draw_right() -> void:
 	_panel(RIGHT)
 	var mid := RIGHT.get_center().x
@@ -2044,10 +2108,14 @@ func _draw_right() -> void:
 	_spr("watch", w)
 	var c := w + Vector2(18, 23)
 	for k in 30:
-		if k * 2 < secs:
+		var dot := k * _clock / 30.0
+		if dot >= secs and dot >= _time_at_open() and _cue_t < 1.9:      # 没等准时候，一拉开就少的那一截：红着，慢慢灭
+			var b := (k + 0.5) / 30.0 * TAU
+			_cv.draw_rect(Rect2(_snap(c + Vector2(sin(b), -cos(b)) * 9.5), Vector2(1, 1)), Color(C_WARN, 1.0 - _smooth((_cue_t - 0.7) / 1.2)))
+		if dot < secs:
 			var a := (k + 0.5) / 30.0 * TAU
 			_cv.draw_rect(Rect2(_snap(c + Vector2(sin(a), -cos(a)) * 9.5), Vector2(0.5, 0.5) if secs > 10 else Vector2(1, 1)), C_WARN if secs <= 10 else C_WARM)
-	var ha := _time / TIME_LIMIT * TAU
+	var ha := _time / _clock * TAU
 	var hd := Vector2(sin(ha), -cos(ha))
 	var hl := 0.0
 	while hl < 8.0:

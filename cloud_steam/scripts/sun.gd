@@ -65,7 +65,7 @@ var _more: Array[Callable] = []      # 还有谁要投小影子
 var _more_wet: Array[Callable] = []  # 还有谁要照在水里（井底的梯子）
 var _sheets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PICS + "sheets.json"))
 var _rooms := {}                     # 屋名 -> 屋里的画用的材质
-var _shafts: Array = []              # 光柱会跟着天走的那几间，taowa.json「屋」里写了「束」的
+var _shafts: Array = []              # 光柱会跟着天走的那几间，taowa.json「屋」里写了「束」（光柱）、「斑」（地上的光斑）的
 var _walls := {}                     # 前墙精灵 -> 它前面那片窗光
 var _my_room := 0.0                  # 主角在屋里几成：屋里没有沙尘
 var _on := {}                        # 开着的块（钥匙）-> {tex, im, box, beams}
@@ -412,8 +412,8 @@ func room(s: CanvasItem, id: String, move := Vector2.ZERO, what := "") -> void:
 		_push_to(_rooms[key], _room_book(id, move))
 		_rooms[key].set_shader_parameter("home", home)
 		if walks:
-			_rooms[key].set_meta("束", _shafts.find(id))
-			_rooms[key].set_meta("是", what)
+			_rooms[key].set_meta("beam", _shafts.find(id))
+			_rooms[key].set_meta("beam_what", what)
 			if what == "室内": _push_to(_rooms[key], {"no_beam": load(bare_), "shell": true})
 		_push()
 	s.material = _rooms[key]
@@ -481,15 +481,20 @@ func _parts() -> void:
 ## 屋里的光柱每段从哪儿到哪儿：写在各地图自己那本里，读完那本才放得进去
 func _shaft_parts() -> void:
 	var t: Dictionary = spec["时段"]
-	_shafts = book.get("屋", {}).keys().filter(func(id): return book["屋"][id].has("束"))
-	for p in ["noon", "evening", "morning"]: t[p]["束"] = _shafts.map(func(id): return book["屋"][id]["束"][p])
-	t.afternoon["束"] = DAY.mix(t.noon["束"], t.evening["束"], DAY.deg("afternoon"))
-	if t.has("_半路"): t["_半路"]["束"] = t[_to]["束"]
+	var homes: Dictionary = book.get("屋", {})
+	_shafts = homes.keys().filter(func(id): return homes[id].has("束") or homes[id].has("斑"))
+	for p in ["noon", "evening", "morning"]:
+		t[p]["束"] = _shafts.map(func(id): return homes[id].get("束", {}).get(p, []))
+		t[p]["斑"] = _shafts.map(func(id): return homes[id].get("斑", {}).get(p, [0, 1, 0]))
+	for key in ["束", "斑"]: t.afternoon[key] = DAY.mix(t.noon[key], t.evening[key], DAY.deg("afternoon"))
+	if t.has("_半路"): t["_半路"].merge({"束": t[_to]["束"], "斑": t[_to]["斑"]}, true)
 
 ## 屋里那几道光柱这会儿从哪儿到哪儿。小东西照着光的那张是晌午画的：光柱离开晌午那儿它就退，换成光柱扫到谁谁亮
 func _beams(m: ShaderMaterial) -> void:
-	var i := int(m.get_meta("束"))
-	var what := str(m.get_meta("是"))
+	var i := int(m.get_meta("beam"))
+	var what := str(m.get_meta("beam_what"))
+	if what == "室内": m.set_shader_parameter("slip", _v(now["斑"][i]))
+	if now["束"][i].is_empty(): return          # 只有地上的光斑
 	var noon: Array = spec["时段"].noon["束"][i][0]
 	var first: Array = now["束"][i][0]
 	var near := clampf(1.0 - absf(float(first[2]) - float(noon[2])) / float(noon[5]), 0.0, 1.0)
@@ -547,7 +552,7 @@ func _push() -> void:
 	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_sky": _v(now["亮"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"])}
 	for m in _rooms.values():
 		_push_to(m, dim)
-		if m.has_meta("束"): _beams(m)
+		if m.has_meta("beam"): _beams(m)
 	for m in _mats.values(): _push_to(m, {"dusk": dim.dusk, "window_light": dim.window_light, "lamp_mul": _v(spec["屋"]["人灯"]), "lamp_edge": _rgb(spec["屋"]["人边"])})
 	for n in _walls.values(): n.material.set_shader_parameter("evening", float(now["夜"]))
 	for b in _on.values(): for n in b.beams: n.material.set_shader_parameter("daylight", _v(now["柱光"]))

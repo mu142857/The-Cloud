@@ -466,6 +466,8 @@ func reset() -> void:
 	stalls.clear()
 	_claimed.clear()
 	truce = 0.0
+	_restock_ten()
+	_late(false)
 	for n in [_icons, _desks, _indoor]:           # 先藏起来：这一帧它还会再画一次，那时 _desks 已经是新的了，会画错地方
 		if is_instance_valid(n):
 			n.hide()
@@ -517,13 +519,39 @@ func _stalls() -> Array:
 	var out := []
 	for s in book().get("stalls", []):
 		var o: Vector2 = main.people.corner(s.area)
-		if o.x == INF or not _now(s): continue
+		if o.x == INF or not _now(s) or main.eco.late(str(s.owner)): continue
 		out.append({"id": "%s/%s" % [s.area, s.id], "owner": str(s.owner), "at": o.x + s.at, "y": o.y + s.y, "stand": o.x + s.stand, "bag": o + main.area.v(s.bag)})
 	return out
+
+## 偷十回开着：换过货的那几家换上（卖布的多两块布、一颗扣子）
+func _restock_ten() -> void:
+	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PICKINGS.DATA))
+	if main.newlook and bool(all.get("ten", false)): eco.restyle("canyon", all.get("ten_goods", {}))
+
+## 昨天被她偷光货的：早上人不来、货不摆，只剩架子（economy.gd 的 late）；晌午了，那块地方出了镜头他才来，带着新货。
+## 人看 world.json 的 unless，摊上那几层看 stream.gd 的 unless，都认 late_<谁> 这个旗子。返回还有没有该来还没来的
+func _late(hidden: bool) -> bool:
+	var left := false
+	for s: Dictionary in book().get("stalls", []):
+		var o := str(s.owner)
+		var key := "late_" + o
+		var corner: Vector2 = main.people.corner(s.area)
+		if main.eco.late(o) and (main.part != "morning" or not main.newlook):
+			left = true
+			if hidden and corner.x != INF and main.day.sees(Rect2(corner.x + float(s.at) - 70.0, corner.y + float(s.y) - 110.0, 160.0, 120.0)): continue
+			main.eco.arrive(o)
+			if main.area.town: main.area.town.set_part()
+		var off: bool = main.eco.late(o)
+		if off and main.area.stream:
+			var layers: Array = (JSON.parse_string(FileAccess.get_file_as_string(PICKINGS.DATA)) as Dictionary).late.get(o, [])
+			for w: Dictionary in main.area.stream.wides: if str(w.spec.get("layer", "")) in layers: w.spec["unless"] = key
+		if main.flag(key) != off: main.set_flag(key, off)
+	return left
 
 ## 天自己往下走的时候（day.gd）：摊子和飞碟出了镜头才换。返回还有没有没换的
 func turn_over() -> bool:
 	var left := is_instance_valid(scale) and _shift_change(main.area)          # 有大秤的那张图才有飞碟
+	left = _late(true) or left
 	var want := _stalls()
 	var has := func(all: Array, id: String) -> bool: return all.any(func(q): return q.id == id)
 	var table: Array = book().get("stalls", []).map(func(s): return "%s/%s" % [s.area, s.id])
@@ -586,6 +614,7 @@ func _physics_process(dt: float) -> void:
 	var side: Vector2 = drinker.look() if is_instance_valid(drinker) else Vector2.ZERO      # 走近塌井，往它那边挪
 	if is_instance_valid(big_ear): side += big_ear.look()      # 站在水帘台上，抬一点看得见喇叭朝哪边
 	if is_instance_valid(flood): side += flood.look()          # 头一次从水窖后门到渠尾，往西看一回浪
+	if is_instance_valid(tether): side += tether.look()        # 拽了布包，飞碟在远处没看见：往它那边偏一点
 	_cam_v += ((_cam_to + Vector2(0, -up) + side - cam_off) * 36.0 - _cam_v * 12.0) * dt
 	cam_off += _cam_v * dt
 	for f in _flying: f.t += dt
@@ -1153,6 +1182,7 @@ func _start_steal() -> void:
 	game.owner_id = at_stall.owner
 	game.first_attn = edge
 	game.cue = cue
+	if is_instance_valid(pickings): game.rule = pickings.bag(game.owner_id)
 	game.closed.connect(_end_steal)
 	main.ui.add_child(game)
 	game.open()
@@ -1162,6 +1192,7 @@ func _end_steal() -> void:
 	if main.player.look.has_method("reach"): main.player.look.reach(Vector2.INF)
 	var got: bool = not game._took.is_empty()
 	var who: String = game.owner_id
+	if main.newlook and game._end == "seen" and is_instance_valid(pickings): truce = maxf(truce, float(pickings.all.lamp.calm))      # 给灯赶回街上：先不看她，来得及变样子
 	game.queue_free()
 	game = null
 	if got and is_instance_valid(pickings): pickings.robbed(who)
@@ -1179,5 +1210,7 @@ func _watch_thief() -> void:
 		if not is_instance_valid(d) or d._level() < 0.5: continue
 		var gap: float = (p.x - d.at.x) * d.way
 		if d.lit(main.player.feet()) and not main.player.look.disguised(): level = 2
-		elif gap > 0.0 and gap < 220.0: level = maxi(level, 1)
+		elif d.comes(main.player.feet(), float(pickings.all.lamp.near)) if main.newlook and is_instance_valid(pickings) else gap > 0.0 and gap < 220.0: level = maxi(level, 1)
+		else: continue
+		game.lamp_side = -1.0 if d.at.x < p.x else 1.0       # 摊主往灯来的那边瞟
 	game.danger = level

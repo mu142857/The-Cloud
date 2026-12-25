@@ -79,7 +79,7 @@ def 出洞():
         们 = [z for z in 们 if z[0][0] not in 透]
         for q, k in 们: m |= k; print(h, q[0], int(k.sum()), '格', [int(v) for v in (np.nonzero(k.any(0))[0][0], np.nonzero(k.any(1))[0][0], np.nonzero(k.any(0))[0][-1], np.nonzero(k.any(1))[0][-1])])
         c = a.copy(); c[m] = 0; Image.fromarray(c).save(夹 / f'{屋}_{图}.png'); Image.fromarray((m * 255).astype(np.uint8)).save(夹 / f'{屋}_{图}_洞.png')
-过审 = 2      # 过到第几轮就写几（1、2），再跑 拆屋里.py。没过的那几件照旧画在墙上。没过审的不许混进 抠好的/，不然谁一装图就装一半进去
+过审 = 3      # 过到第几轮就写几（1、2），再跑 拆屋里.py。没过的那几件照旧画在墙上。没过审的不许混进 抠好的/，不然谁一装图就装一半进去
 ## 面铺、通铺东门的门帘不在这儿：门洞和帘子归 door.gd（云/tools/sand_town/门/），装图时墙上画的那块会切掉，这儿再抠就成两块
 def 铃件(T, 件, 角, 试=False):
     """两处路口门洞上的一串驼铃（门/路口画.py 的 铃）：绳子不动，一只一只晃。用它自己的画法再出一张只有绳子的门洞 路口/<名>_没铃.png，装门.py 看见 件.json 里有铃就贴那张"""
@@ -123,7 +123,7 @@ def 拆(T, 件, 抠, 角, 试=False):
             名, _, 画法, _, 拴, _, 荡, 秒, 风, *定 = q
             if 名 in 代: f, fx, fy, 拴 = 代[名]; g = 读(ART_ / f); at = [fx + dx, fy + dy]
             else: g, at = 剪(取(q, a), k, dx, dy)
-            长 = 定[0] if 定 else max(at[1] + g.shape[0] - 1 - 拴 - dy, 1); (淡 if 名 in 跟墙淡 else 出).append(dict(kind=画法, cell=T.放(g), at=at, hold=拴 + (dx if 画法 == '叶' else dy), long=长, most=荡, blow=风, period=秒, late=round(i * .31, 2)) | ({'shade': 跟[名]} if 名 in 跟 else {}))
+            长 = 定[0] if 定 else max(at[1] + g.shape[0] - 1 - 拴 - dy, 1); (淡 if 名 in 跟墙淡 and (试 or 过审 >= 3) else 出).append(dict(kind=画法, cell=T.放(g), at=at, hold=拴 + (dx if 画法 == '叶' else dy), long=长, most=荡, blow=风, period=秒, late=round(i * .31, 2)) | ({'shade': 跟[名]} if 名 in 跟 else {}))
         件.append(dict(type='dangle', name=f'墙上吊着_{屋}_{图}', bits=出, layer=f'front@{b}/{h}' if 图 == '前墙' else 'front')); 抠[p] = 底
         if 淡: 件.append(dict(type='dangle', name=f'墙上吊着_{屋}_{图}_跟墙淡', bits=淡, layer=f'front@{b}/{h}'))
     for 名, b, 物, (bx, by), f, 拴, 荡, 秒, 风 in 搭着 if 试 or 过审 >= 2 else []:

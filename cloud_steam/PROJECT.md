@@ -240,6 +240,64 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-air）· 屋里早中晚第 2 轮
+- 大缸茶铺、驼叔家、银行、车马店的光柱从图里拿掉，由 `sun_room.gdshader` 照天的早晚画；老瘪的棚、送信的家、通铺、菜铺、歇脚屋、粮水铺地上的光斑早晚挪一点。数在 `data/sun/taowa.json`「屋」的「束」「斑」。
+- 光柱里的灰改成分两层慢慢往上飘，每粒自己亮和暗。
+- 底图十五张在 `cloud_steam/art/newlook/shafts/`，由 `云/tools/sand_town/街影/屋里的光柱.py 装` 出；这十五间谁的 室内.png 换了，都要再跑一遍。
+- 照新窗重烘的光八张在 `云/art/sand_town/新窗的光/`，还没拷进工程。客栈「窗里的天」照新窗重抠，`街影/客栈睡觉.py` 现在会自己从头出。
+- `sun.gd` 编译过。没导入、没自测、没进游戏看过。
+
+### 2026-12-25 · Claude（sand-things）· 干粮换布包、通勤卡晒旧、面铺挂木牌（要装图、导入）
+- 新图：`art/items/` 的 ration、commute_card，`art/steal/新/` 的 item_ration、item_commute_card、item_spring、item_copper_bell、item_button。跑过 `pack_sheets.py` 要再跑 `../云/tools/sand_town/图标查一遍.py 装`。
+- `tools/swing.py`：面铺布幌换成木牌，从「布」改成「摆」。要再跑一趟 `装图.sh`。
+- `finds.gd`：渠里的鱼干不再另外加亮（图标自己亮了）。
+
+### 2026-12-25 · Claude（sand-build）· 第十五趟：布庄前头那屏、吊着的第 2 轮、脚边的石头、水窖断陶管、换时段
+- 布庄前头：`jing_make.py` 从 `集市街上/布庄/位置.json` 换五件、拿掉「错棚_布庄右」；`swing.py` 的 HANG 跟着改；`jishi_build.py`「西半条街」多空出 [1800, 1916]。
+- `jishi_build.py` 会把 `world.json` 里集市、暗渠的居民整段重写，盖掉手加的行。要重出 `sand_ji.json`，先在一份副本里跑，只拷这一个文件回来。
+- 吊着的第 2 轮：灯笼影子、车马店的布、菜叶、滤沙布、缸婆家的吊桶。牲口棚顶那只盆换成没布的（`newlook_art.py` 的 TORN）。
+- 脚边的石头十四张：`moved.py` 的 FOOT，压在整面土、单独的石头之上。那两样再改，要先重跑 `land/脚边石头.py`。
+- 水窖断陶管进了 WHOLE；矮烟囱脚的门洞换成补矮的那张。
+- `sky.gd`、`town_map.py`：太阳多沉的那几格只在傍晚用，早上不动。`stream.gd`：街影换的时候不再先淡后暗，快进时影子和炉火跟着天走。
+- 屋里早中晚的五张底图放进 `art/newlook/shafts/`。
+- `tools/先不换/` 压着罐子铺、写信屋、缸婆家的旧外墙，等新屋里和新光一起换。
+- 没开 Godot、没编译、没自测，没在游戏里看过。新图要导入。
+
+### 2026-12-25 · Claude（sand-lift）· 碗放在挪开的身子旁边，也弯腰捡
+- `noodle.gd`：变回来捡碗时，碗离她多远照画出来的身子算（`look_hero.gd` 的 `aside()`），搬坯挪开 18 格也会弯腰端，不会自己飞回手里。octo-anim 要的一行。语法查过，没进游戏试过。
+
+### 2026-12-25 · Claude（octo-anim）· 拉大衣补一格、矮顶下洒了面吓一跳
+
+- 拉大衣中间多一格：手攥住衣襟刚往外带、衣摆还合着；总时间还是 0.25 秒。放下碗接拉大衣，手一拍从跳 45 格降到 29 格。
+- 顶着矮顶洒了面会吓一跳：帽子一压、碗搂回怀里，0.3 秒。
+- `look_hero.gd` 多了 `stand_aside()`、`aside()`，给「端着碗搬坯，先放碗」用；`opens.gd`、`noodle.gd` 那几行还没加。
+- `hero.png` 第 17 行多四格，要重新导入。只编译过，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-lift）· 机关碰一下都有反应
+- `tether.gd`：飞碟不在头顶时拽布包，包来回晃两秒多自己停住，绳头跟着松回来；镜头往飞碟那边偏一点（头三回，`look()`，`law.gd` 加了一行来问）。从包跟前走过去也会蹭得晃。
+- `sack.gd`、`jar_line.gd`：走过去碰着，粮袋荡开再荡回来；罐子晃一下，满的泼两滴。各加一个 `_brush()`。
+- `flood.gd`：螃蟹见她走近往旁边横一步再挪回来；细腰的石墩踩上去晃一下、掉渣（`_touch()`）。
+- `big_scale.gd`：顶着它走，链子抖一阵，眼睛看她一眼（`_shoved()`）。`drinker.gd`：草糊着的时候拽滤网，网和草往下一顿一顿。
+- `junk_bell.gd`：帽子蹭着，锅和铃轻轻晃，不响；跳起来顶到铃才响，他停下来听（`_head()`）。
+- 语法都查过，没进游戏试过。
+
+### 2026-12-25 · Claude（sand-police）· 偷着灯来了改三条；偷光的摊子早上不出摊
+- `law.gd`：`_end_steal()` 被灯赶出来的，`truce` 1.2 秒；`_watch_thief()` 改问 `drone.gd` 的 `comes()`，灯到头也照不到她的不提醒，并把灯在哪边写进 `lamp_side`。数在 `data/pickings.json` 的 `lamp`。
+- `steal_game.gd`：灯来了单独一声 `lamp_near`（`tools/drone_sfx.py`，没导入前用老的），摊主往灯那边瞟，天光 0.5 秒暗下去、亮回来（`LAMP_DARK`），结算页也跟着。
+- 偷光货的摊子：`economy.gd` 的 `emptied / late / arrive`，存在各人名下；`law.gd` 的 `_late()` 立旗子 `late_<谁>`，`world.json` 三个摊主的 `unless` 认它，摊上的货那几层（`pickings.json` 的 `late`）也认它。早上只剩架子，晌午出了镜头才来。
+- 没进游戏看过，没自测，语法查过。
+
+### 2026-12-25 · Claude（sand-touch）· 房子上吊着的第 3 轮：棕榈叶、门口的铃、龙窑两件、帽子棚绳头
+- `scripts/hang.gd`、`tools/hang_sim.py`：吊着的多一种画法「叶」，横着长的叶子一列一列上下动，叶尖比叶根动得多。
+- `tools/swing.py`：龙窑靠柱子的灯笼和布、傍晚旧帽子棚的绳头会晃；`POST` 是柱子被挡那截照哪一行补。由 `ROUND3` 管着，等过审，现在是关的。
+- hang.gd 编译过，没自测，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-lift）· 没做成那一下，快点能再来
+- `junk_bell.gd`：老瘪听见两声把铃摘下来，抱着听 2.1 秒，没动静自己又挂回梁上（摘下来的动作倒着放，新状态 `BACK`），绳子只多绕回一道。不用出门再进来，也不用从头解。
+- `tether.gd`：布包没拴紧给提走、或者动早了飞碟哼一声走掉，它飞出去 175 / 110 像素就掉头回来（`AGAIN`、`SOON`），不用等它巡完一趟。绳子没重新绕好它不掉头。
+- `flood.gd`：头一回给冲回石墩，趴 1.2 秒以后按键就能起来（`FIRST_LIE`），原来要趴到水退干。水什么时候退没变。
+- 三个脚本语法查过。没进游戏试过，动图是拿现成的图照代码拼的。
+
 ### 2026-12-25 · Claude（sand-air）· 罐子铺、写信屋挪窗以后的窗光
 
 - `tools/sun_bake.py`、`scripts/sun_window.gdshader`：大窗（600 格往上）傍晚亮起来，离灯远的地方暗一些；小窗不变。
@@ -298,6 +356,7 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - 新 `scripts/finds.gd`、`data/finds.json`：打通了的路上，早上多出干粮、碗、鱼干、裂罐子、布（稿子 `../云/docs/砂岩星球/回头路.md`）。碗碰到会滚下活板洞，鱼干在渠里打转，转到靠岸才捞得着，另外三样走过去捡。没捡的不会越积越多。`main.gd` 三处：建它、提示名单、`KEPT` 加 `finds`。
 - 踩得动的六样：`scripts/touch_tread.gd`、`tools/touch_tread.py`；`touch_things.gd`、`data/touch.json`、`touch_street.py`、`ground_make.py`、`jing_make.py`、`装图.sh` 各加几行。大车、破车架、草料包由 `装图.sh` 里新的一步从 lower 上抠下来。sand-build 已跑过 `装图.sh`，还要导入。`newlook_art.py`、`出.py 装` 都别单跑。
 - 缸婆门口大缸、小缸傍晚的草盖，奶白的边收到 d2a870。`art/items/coin.png`、`art/steal/新/item_stamped_shard.png` 是新的。
+- 墙洞的手要的碎陶片、作废通知、一摞瓦、税单，加盖好章的税单，小图在 `art/items/`，大图在 `art/steal/`，都是新的，要导入。
 - 验证：脚本语法过了；`finds.gd` 在假场景里跑过；装图流程在副本里整条跑过，那三屏装前装后一个像素不差。没进游戏，声音没听过。
 
 ### 2026-12-25 · Claude（sand-beings）· 檐哥、郎中躺着的新图装进来了（要导入）

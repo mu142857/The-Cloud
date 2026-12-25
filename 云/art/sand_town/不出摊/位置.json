@@ -1,0 +1,43 @@
+[
+ {
+  "layer": "不出摊_草席帘",
+  "pic": "菜铺_草席帘.png",
+  "at": [
+   8847,
+   232
+  ],
+  "size": [
+   71,
+   62
+  ],
+  "over": [
+   "main",
+   5
+  ],
+  "look": "new",
+  "fades": "cai",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "不出摊_绳头",
+  "pic": "布摊_绳头.png",
+  "at": [
+   7200,
+   202
+  ],
+  "size": [
+   57,
+   16
+  ],
+  "over": [
+   "main",
+   5
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ }
+]

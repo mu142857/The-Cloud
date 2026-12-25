@@ -14,8 +14,10 @@ extends Node2D
 const DATA := "res://data/flood.json"
 const KIT := "res://art/newlook/flood/"
 const EARS := preload("res://scripts/ears.gd")
+const CRUMB := [Color8(150, 98, 72), Color8(196, 138, 98)]
 const WET := Color8(38, 22, 20)
 const SHINE := Color8(120, 116, 88)
+const SHY := [0.18, 1.1, 1.9, 2.4]       # 螃蟹躲她：几秒躲开、几秒往回挪、几秒挪回来、几秒以后才会再躲
 const DROP := Color8(214, 200, 160)
 const FULL := -1133.0
 const WEEDS: Array[float] = [742, 871, 886, 951, 1012, 1027, 1041, 1155, 1296, 1310, 1433, 1502]      # 水草团原来搁在哪，一簇一簇的
@@ -30,6 +32,9 @@ var all: Dictionary = {}
 var air: Dictionary = {}                 # 一口气几秒
 var home: Vector2 = Vector2.ZERO
 var washed_n: int = 0
+var _shy: Dictionary = {}               # 哪只螃蟹让她吓着了：第几只 → {t 几秒了, way 往哪边躲}
+var _wag: float = 9.0                   # 细腰的那块石墩给踩了一下，过去几秒
+var _trod: bool = false
 
 var _near: bool = false
 var _live: bool = false                  # 这会儿路上那道浪是真来了的
@@ -207,6 +212,7 @@ func _physics_process(dt: float) -> void:
 	_w = u - float(all.come) if u >= early else u + EARS.beat(air) - float(all.come)
 	if not _live or _w > 6.8: _w = -9.0
 	_drift(dt)
+	_touch(p, f, dt)
 	if not _her.is_empty(): _carry(dt)
 	else:
 		_track(p, f)
@@ -214,6 +220,36 @@ func _physics_process(dt: float) -> void:
 	_first(f, dt)
 	_float_all(u)
 	_sounds(f, u, dt)
+
+## 水没来的时候碰一碰：螃蟹往旁边横一步，等一会儿再挪回来；细腰的那块石墩踩上去晃一下，腰上掉渣
+func _touch(p: CharacterBody2D, f: Vector2, dt: float) -> void:
+	_wag += dt
+	for n: int in _shy.keys():
+		_shy[n].t += dt
+		if float(_shy[n].t) > SHY[3]: _shy.erase(n)
+	var k: int = int(all.again.down)
+	var on: bool = _stands(k) and _on(f.x) == k and p.state == "ground" and absf(f.y - _top(k)) < 5.0
+	if on and not _trod:
+		_wag = 0.0
+		_voice("crumbs")
+	_trod = on
+	if not _her.is_empty() or p.carried or p.state != "ground" or p.look.disguised(): return
+	var u: float = _beat()
+	for n: int in all.crabs.size():
+		if _shy.has(n) or _crab_runs(n, u): continue
+		var c: Vector2 = _crab_at(n, u)
+		if absf(c.x - f.x) > 15.0 or absf(c.y - f.y) > 12.0: continue
+		_shy[n] = {"t": 0.0, "way": 1.0 if c.x >= f.x else -1.0}
+		_voice("crab_walk", c)
+
+## 躲开几像素。站在石墩顶上的只有一点地方可挪
+func _sidle(n: int, at: Vector2) -> Vector2:
+	if not _shy.has(n): return at
+	var t: float = float(_shy[n].t)
+	var k: float = smoothstep(0.0, SHY[0], t) * (1.0 - smoothstep(SHY[1], SHY[2], t))
+	var high: bool = at.y < road(at.x) - 14.0
+	var x: float = at.x + float(_shy[n].way) * (4.0 if high else 11.0) * k
+	return Vector2(x, at.y + (0.0 if high else road(x) - road(at.x)))
 
 ## 最后踩稳的是哪一头，往哪边走就看它
 func _track(p: CharacterBody2D, f: Vector2) -> void:
@@ -502,10 +538,12 @@ func _draw() -> void:
 		if not _stands(k):
 			draw_texture(_broken, Vector2(roundf(_mid(k)) - 62.0, roundf(road(_mid(k))) - 31.0))
 			continue
-		draw_texture_rect_region(_stones, Rect2(roundf(_mid(k)) - 38.0, roundf(road(_mid(k))) - 31.0, 76, 38), Rect2(76 * k, 0, 76, 38))
+		var wag: float = roundf(1.7 * exp(-3.0 * _wag) * sin(13.0 * _wag)) if k == int(all.again.down) and _wag < 1.2 else 0.0
+		draw_texture_rect_region(_stones, Rect2(roundf(_mid(k)) - 38.0 + wag, roundf(road(_mid(k))) - 31.0, 76, 38), Rect2(76 * k, 0, 76, 38))
 	for n: int in all.crabs.size():
-		var c: Vector2 = _crab_at(n, u).round()
-		draw_texture_rect_region(_crab, Rect2(c.x - 5.0, c.y - 5.0, 11, 7), Rect2(11 * (int(_t * 12.0 + n) % 2) if _crab_runs(n, u) else 0, 0, 11, 7))
+		var c: Vector2 = _sidle(n, _crab_at(n, u)).round()
+		var busy: bool = _shy.has(n) and (float(_shy[n].t) < SHY[0] or float(_shy[n].t) > SHY[1] and float(_shy[n].t) < SHY[2])
+		draw_texture_rect_region(_crab, Rect2(c.x - 5.0, c.y - 5.0, 11, 7), Rect2(11 * (int(_t * 12.0 + n) % 2) if busy or _crab_runs(n, u) else 0, 0, 11, 7))
 
 func _crab_way(n: int) -> Array:                                            # [家, 石墩边, 站哪, 路上几秒]
 	var q: Array = all.again.crabs[n] if _down else all.crabs[n]
@@ -556,6 +594,13 @@ func _draw_weeds() -> void:
 
 func _draw_fore() -> void:
 	_draw_weeds()
+	if _wag < 0.7:                                                             # 腰上掉的渣
+		var mid: float = _mid(int(all.again.down))
+		for i: int in 9:
+			var late: float = float(i * 7 % 5) * 0.05
+			var t: float = _wag - late
+			var y: float = road(mid) - 13.0 + 200.0 * t * t
+			if t > 0.0 and y < road(mid) - 1.0: _fore.draw_rect(Rect2(roundf(mid + float(i * 11 % 25) - 12.0 + float(i % 3 - 1) * 14.0 * t), roundf(y), 1 + i % 2, 1), CRUMB[i % 2])
 	if not _coming(): return
 	var u: float = _beat() - float(air.suck) - float(air.stop)
 	if u <= 0.0: return

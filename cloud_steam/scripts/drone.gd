@@ -597,11 +597,14 @@ func looms(x: float) -> bool:
 ## 灯快到她头上了，或者正照着：摊前的菜单合上，也打不开。CLOSE 像素飞过来 1.5 秒，躲要 1.1
 func nears(feet: Vector2) -> bool:
 	if not state in [FLY, BACK] or _level() < 0.5 or rule.has("shut") or _covered(feet - home): return false
-	if lit(feet): return true
+	return lit(feet) or comes(feet, CLOSE)
+
+## 灯正往 feet 飞过来，还差不到 far 像素。到头还照不到她的不算
+func comes(feet: Vector2, far: float) -> bool:
 	var gap: float = (at.x - feet.x) * way
 	var half: float = float(rule.light_w) / 2.0
 	var ends: float = home.x + float(rule.to if way > 0 else rule.from)
-	return state == FLY and gap > -CLOSE and gap < 0.0 and (ends - feet.x) * way > -half      # 到头还照不到她的不算
+	return state == FLY and gap > -far and gap < 0.0 and (ends - feet.x) * way > -half
 
 ## 站在 feet（世界坐标）会不会被照到
 func lit(feet: Vector2) -> bool:

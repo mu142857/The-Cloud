@@ -63,6 +63,21 @@ func _exit_tree() -> void:
 func wise(o: String) -> bool:
 	return main.flag("robbed_" + o)
 
+## 偷十回的那套数开着没有：只在新画面里
+func ten() -> bool:
+	return main.newlook and bool(all.get("ten", false))
+
+## 这一回是偷他的第几回。记在他名下（economy.gd），跟着存档走。老存档里只记着偷没偷过，算偷过两回
+func nth(o: String) -> int:
+	return int(law.eco.has(o).get("robs", 2 if wise(o) else 0)) + 1
+
+## 这一回包里照哪一档。没开、没写就是空的，steal_game.gd 用原来的数
+func bag(o: String) -> Dictionary:
+	var out: Dictionary = {}
+	if not ten(): return out
+	for q: Dictionary in all.get(o, {}).get("bag", []): if nth(o) >= int(q.from): out = q
+	return out
+
 ## 他这会儿看得见她吗：blind / plain / stare
 func sight(o: String) -> String:
 	if not men.has(o) or not is_instance_valid(men[o].node): return "plain"
@@ -88,9 +103,10 @@ func can_duck(o: String) -> bool:
 func sold_out(o: String) -> bool:
 	return law.eco.has(o).stock.is_empty()
 
-## 包里这件拴着线吗
-func tied(o: String, id: String) -> bool:
-	return id == "jar" and wise(o) and all.get(o, {}).has("string")
+## 包里几只罐子拴着线
+func ties(o: String) -> int:
+	if not all.get(o, {}).has("string"): return 0
+	return int(bag(o).get("tied", 0)) if ten() else int(wise(o))
 
 ## 跟她说话的时候他先看着她
 func greet(o: String) -> void:
@@ -99,6 +115,8 @@ func greet(o: String) -> void:
 ## 偷完了，拉链合上以后
 func robbed(o: String) -> void:
 	if not men.has(o): return
+	if main.newlook: law.eco.emptied(o)                       # 偷光了：明天早上他不来。写在存档前头
+	if main.newlook: law.eco.has(o)["robs"] = nth(o)
 	main.open_up("robbed_" + o)
 	var b: Array = all[o].robbed
 	_interrupt(o, b[0], float(b[1]), b[2], 0.9)
@@ -111,6 +129,7 @@ func robbed(o: String) -> void:
 func _book(o: String) -> Dictionary:
 	var b: Dictionary = all[o].duplicate()
 	if wise(o): b.merge(b.get("wise", {}), true)
+	if wise(o) and ten(): b.merge(b.get("wise_ten", {}), true)
 	return b
 
 static func _within(spans: Array, t: float) -> bool:
@@ -378,7 +397,7 @@ func _draw_fx(o: String) -> void:
 		var sec := float(b.mist[1]) - float(b.mist[0])
 		if m.over.is_empty() and m.t >= b.mist[0] and m.t < b.mist[1]: _mist(fx, m.t - float(b.mist[0]), sec, int(b.goods), m.get("cut", 0.0))
 		for q: Array in m.get("puffs", []): _mist(fx, q[2], sec, int(b.goods), q[0], q[1])
-	if b.has("string") and wise(o) and _pic and not sold_out(o):
+	if b.has("string") and ties(o) > 0 and _pic and not sold_out(o):
 		var q: Dictionary = b.string
 		var t := _pic
 		var x := roundf(float(q.at) * f)
@@ -432,7 +451,8 @@ func _process(dt: float) -> void:
 	if m.cloth == null or not is_instance_valid(m.cloth): return
 	var n: Node2D = m.node
 	var dx: float = (main.player.position.x - n.position.x) * n.facing
-	var up: bool = m.over.is_empty() and _within(all.cloth_seller.blind, m.t) and main.part in all.cloth_seller.shadow
+	var b := _book("cloth_seller")                             # 偷过以后换了一套：没举布就没有影子
+	var up: bool = m.over.is_empty() and _within(b.blind, m.t) and main.part in b.shadow
 	m.cloth.visible = up and dx > 12.0 and dx < 90.0 and absf(main.player.position.y - n.position.y) < 24.0
 	m["low"] = move_toward(float(m.get("low", 0.0)), 1.0 if main.player.duck else 0.0, dt * 4.0)
 	if not m.cloth.visible: return

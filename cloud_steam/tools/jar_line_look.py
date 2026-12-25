@@ -12,7 +12,7 @@ P = {(i, s): Image.open(K / f"罐_{i}{s}.png").convert("RGBA") for i in range(5)
 ST = [(232, 196, 138), (196, 148, 96), (140, 92, 54), (86, 43, 30)]; WATER = (236, 214, 172); SKIN = [(118, 53, 58), (145, 72, 62), (172, 94, 71), (199, 118, 86)]
 g = lambda x: (704 + (x - 300) * (692 - 704) / 320) - 692 + 200                       # 水铺门口的地是斜的
 row, pots = q["first"]["row"], q["first"]["pots"]; HER = 4; rnd = random.Random(5)
-jars = [dict(slot=i, pot=int(pots[i]), water=0., sink=0., sv=0., wob=9.) for i, c in enumerate(row) if c != "_"]; her = dict(slot=HER, pot=0, water=0., sink=0., sv=0., wob=9.); jars.append(her)
+jars = [dict(slot=i, pot=int(pots[i]), water={"F": 1., "H": .5}.get(c, 0.), sink=0., sv=0., wob=9.) for i, c in enumerate(row) if c != "_"]; her = dict(slot=HER, pot=0, water=0., sink=0., sv=0., wob=9.); jars.append(her)
 pulled = 0.; front = 0; drops = []; out = []; took = False; tug = 0.; fly = None
 sx = lambda i: min(q["stand"] - q["arm"] - q["pitch"] * (i - pulled), q["heap"] - q["close"] * i)
 smooth = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(min(max((x - a) / (b - a), 0), 1))
@@ -84,11 +84,10 @@ def pull():
     for j in jars: j["wob"] = 0.
 if __name__ == "__main__":
     pulled = front = 1                                                                  # 头一只已经舀好了，从漏的那只看起
-    for j in jars[:1]: j["water"] = 1. if j["pot"] != q["leaky"] else 0.
     play("idle", .6)
     for i in range(3):
         f = next(j for j in jars if j["slot"] == front)
-        for _ in range(q["scoops"] + (f["pot"] == q["leaky"])): play("scoop")
+        for _ in range(1 if f["water"] >= .4 and f["pot"] != q["leaky"] else q["scoops"] + (f["pot"] == q["leaky"])): play("scoop")
         pull(); play("idle", q["rest"])
     play("bend", reach=.45)
     for n in q["her"]:

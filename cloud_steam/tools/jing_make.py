@@ -421,13 +421,15 @@ SHOP = {"糖铺檐布": "sand_ji_s2/tang", "菜铺檐棚": "sand_ji_s4/cai", "�
 OURS = ("吊粮的梁", "吊着的粮袋", "漏下来的粮")      # 换成会动的了，归 scripts/sack.gd 画（云/tools/sand_town/集市/吊粮袋/装.py）
 STREET = SRC / "集市街上/待审"; BEHIND = read(STREET / "位置.json")["换"]      # 最远那排楼并成矮墙（sand-key 的 集市街上），全街八张；鼓楼西边那根细土柱收矮了
 GONE_TOWER = read(STREET / "位置.json")["拿掉"]; assert set(BEHIND) | set(GONE_TOWER) <= set(ji.PIECE)
+CLOTHS = SRC / "集市街上/布庄"; q_ = read(CLOTHS / "位置.json"); FRONT, GONE_TOWER = q_["换"], GONE_TOWER + q_["拿掉"]; assert set(FRONT) | set(q_["拿掉"]) <= set(ji.PIECE)      # 布庄前头的布和杆子（sand-key）。「新」里那条白布归 hang.gd，这儿不贴
 for n, p in ji.PIECE.items():
     if n in GONE_TOWER: continue
     if n in BEHIND:
         pic, cut, size = put(STREET / f"{n}.png", f"新/集/{n}"); assert size == BEHIND[n]["size"], n
         wide.append({"layer": n, "pic": pic, "at": BEHIND[n]["at"], "size": size, "over": ["cliff", 1], "look": "new", "dusk": DUSK[p["层"]]}); continue
     if p["层"] in ("房", "小物件") or n in OURS: continue
-    src = REDO / f"{n}.png" if n in REDONE else ji.thing(n); im = Image.open(moved.held(src)).convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
+    if n in FRONT: p = p | {"at": [FRONT[n]["at"][i] + ji.CORNER[i] for i in (0, 1)], "大小": FRONT[n]["size"]}; assert FRONT[n].get("when") == p["时"], n
+    src = CLOTHS / f"{n}.png" if n in FRONT else REDO / f"{n}.png" if n in REDONE else ji.thing(n); im = Image.open(moved.held(src)).convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
     if n in NUDGE: at = [at[0] + NUDGE[n], at[1]]
     if p["层"] == "前景":
         lo, hi = [None if v is None else v - ji.CORNER[1] for v in p["镜y"]]

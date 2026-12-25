@@ -7,10 +7,11 @@ uniform vec3 mul_far = vec3(1.0);             // 没灯的地方乘什么
 uniform vec3 mul_lamp = vec3(1.0);            // 一直亮着的灯底下乘什么
 uniform vec3 mul_new = vec3(1.0);             // 刚点上的灯底下乘什么
 uniform vec3 mul_sky = vec3(1.0);             // 窗外的天、地上晒着的那块：跟外面一个颜色
-// 光柱从画里拿掉了的几间（taowa.json「束」）：由这里照天的早晚画，起落点跟着走。no_beam = 没有光柱的那张，A：255 墙，250 东西，245 窗洞
+// 光柱从画里拿掉了的几间（taowa.json「束」）：由这里照天的早晚画，起落点跟着走。no_beam = 没有光柱的那张，A：255 墙，250 东西，245 窗洞，240 画着光斑
 uniform sampler2D no_beam : filter_nearest;
 uniform bool shell = false;                    // 整间屋那张（用 no_beam 的底），不是屋里摆的小东西
 uniform float shown = 1.0;                    // 「照着光」那张盖着几成：光柱挪走了就退掉
+uniform vec3 slip = vec3(0.0, 1.0, 0.0);      // 地上的光斑：往右挪几格、拉长几倍、从哪儿往外拉。(0, 1, _) = 原来那样
 uniform int beams = 0;
 uniform vec4 beam_line[3];                    // 起 x、起 y、落 x、落 y，屋子自己图里的坐标
 uniform vec4 beam_look[3];                    // 起宽（负 = 从侧墙的窗横着进来）、落宽、多亮（负 = 从楼板缝漏下来，断成三条）、落地光斑半宽
@@ -23,8 +24,14 @@ vec3 shafts(vec3 o, vec2 p, int kind) {
 	float rough = 3.4 * sin(p.x * 0.11 + p.y * 0.05 + 1.0) + 2.6 * sin(p.y * 0.17 - p.x * 0.07) + 2.2 * sin(p.x * 0.31 + sin(p.y * 0.23) * 1.6);
 	float clear = kind == 2 ? 0.0 : 1.0;
 	float thing = kind == 1 ? 1.0 : 0.0;
-	vec2 mote = p + vec2(-floor(TIME * 1.5), floor(TIME * 2.5));                // 灰慢慢往上飘，一格一格走
-	float speck = step(0.991, fract(sin(dot(mod(mote, 289.0), vec2(12.9898, 78.233))) * 43758.5453));
+	// 飘的灰：两层，一快一慢往上走，每粒自己亮一会儿、暗一会儿
+	float speck = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float n = float(i);
+		vec2 g = mod(p + vec2(-floor(TIME * (0.3 + 0.4 * n) + 1.5 * sin(TIME * 0.35 + n * 2.0)), floor(TIME * (0.7 + 0.8 * n))) + 71.0 * n, 289.0);
+		float r = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
+		speck += step(0.993, r) * smoothstep(0.1, 0.7, sin(TIME * 0.8 + fract(r * 9173.0) * 6.283));
+	}
 	for (int i = 0; i < beams; i++) {
 		vec4 l = beam_line[i];
 		vec4 q = beam_look[i];
@@ -43,7 +50,9 @@ vec3 shafts(vec3 o, vec2 p, int kind) {
 		o += g * mix(1.0, 0.6, thing) * daylight * vec3(0.085, 0.062, 0.050);
 		float along = step(0.0, t) * step(t, 1.02);
 		float in_ = along * step(abs(d), w * 0.5) * clear;
-		if (q.z < 0.0) {
+		if (q.z < 0.0 && q.y < 13.0) {
+			if (d >= -1.2 && d < 0.6) in_ = 0.0;                                // 细的：小窗当中一根铁条
+		} else if (q.z < 0.0) {
 			float ring = edge + rough * 0.35;
 			o += (step(ring, 14.0) * 0.6 + step(ring, 24.0) * 0.4) * along * power * daylight * vec3(0.20, 0.135, 0.03);
 			if ((d >= -9.0 && d < -7.0) || (d >= -4.0 && d < -1.5) || (d >= 2.0 && d < 5.5)) in_ = 0.0;
@@ -72,7 +81,13 @@ void fragment() {
 	if (shell) {
 		vec4 b = texture(no_beam, UV);
 		c.rgb = b.rgb;
-		kind = b.a < 0.97 ? 2 : b.a < 0.99 ? 1 : 0;
+		kind = b.a < 0.951 ? 0 : b.a < 0.97 ? 2 : b.a < 0.99 ? 1 : 0;
+		vec2 px = floor(UV * vec2(textureSize(TEXTURE, 0)));
+		ivec2 from = ivec2(int(floor((px.x - slip.z) / slip.y + slip.z - slip.x + 0.5)), int(px.y));
+		if (kind == 0 && from.x >= 0 && from.x < textureSize(no_beam, 0).x) {
+			float a = texelFetch(no_beam, from, 0).a;
+			if (a > 0.9 && a < 0.951) c.rgb = texelFetch(TEXTURE, from, 0).rgb;
+		}
 	}
 	vec3 r = room_at(floor(at));
 	vec3 m = mix(mul_far, mul_lamp, floor(r.x * 6.0 + 0.5) / 6.0);

@@ -43,7 +43,8 @@ const EASY := 0.25                     # 刚回头那一下还算
 const SETTLE := 0.7                    # 刚停下来，还没盯住，动了不算
 const HUFF := 0.7                      # 哼一声，几秒走
 const PATIENT := 2                     # 连着哼走几趟，下一趟就急了，见动就扑
-const AGAIN := 175.0                   # 上了当、哼走了：飞出去这么远又掉头回来看，不用等它巡完一整趟。再近的话她还没躲回桥底下
+const AGAIN := 175.0                   # 没拴紧给它提走了：飞出去这么远又掉头回来看，不用等它巡完一整趟。再近的话她还没躲回桥底下
+const SOON := 110.0                    # 动早了它哼走的：她本来就躲在桥底下，近一点就掉头
 const STOOP := 0.4                     # 盯着的时候放低几成
 const TAUT := 30.0                     # 绕紧了，布包最多提这么高
 
@@ -91,7 +92,11 @@ var _look: float = -1.0                # 盯着布包几秒了，没在盯是 -1
 var _huffs: int = 0                    # 连着哼走几趟了
 var _huff: float = -1.0                # 哼了几秒
 var _snub: bool = false                # 这一趟不理布包了，飞远了才忘
-var _owed: bool = false                # 刚才没成，它还要掉头回来一次
+var _owed: float = 0.0                 # 刚才没成，它飞出去这么远还要掉头回来一次；0 = 没有
+var _rock: Vector2 = Vector2.ZERO        # 布包给碰了、扯了以后来回晃：歪几像素，多快
+var _side: float = 0.0                 # 她上一帧在布包哪一边，走过去蹭一下
+var _vain: float = 9.0                 # 拽了、它没看见，过去几秒
+var _vains: int = 0
 var _bit: float = 0.0                  # 盯着看了几秒才来钩的，后头的时刻从这儿数
 var _aloft: bool = false               # 这一跳已经碰过了
 var _puff: float = 99.0                # 扬土放到第几秒
@@ -201,6 +206,7 @@ func _physics_process(dt: float) -> void:
 	_puff += dt
 	_slid += dt
 	_stoop()
+	_rocking(dt)
 	_bump_board(dt)
 	if _wall != null and gone and _crash >= float(FALLS[2][0]):      # 板子磕到桥上，才走得过去
 		_wall.queue_free()
@@ -239,18 +245,38 @@ func _physics_process(dt: float) -> void:
 
 ## 没拴紧给它提走了、或者动早了它哼一声走了：绳子重新绕好以后，它飞出去一截，听见绳子响，抖一下，掉头回来
 func _come_back() -> void:
-	if not _owed or not tied or _drone.state != _drone.FLY: return
+	if _owed <= 0.0 or not tied or _drone.state != _drone.FLY: return
 	var off: float = home.x + _bag.x - _drone.at.x
 	if off * _drone.way >= 0.0:                                      # 本来就正往回飞
-		if absf(off) >= AGAIN: _owed = false
+		if absf(off) >= _owed: _owed = 0.0
 		return
-	if absf(off) < AGAIN: return
-	_owed = false
+	if absf(off) < _owed: return
+	_owed = 0.0
 	_snub = false
 	_drone.look_back(home + _bag - Vector2(0, 14.0), GLANCE)
 	_drone.turn_back(home.x + _bag.x)
 	_shook = 0.0
 	_sfx("lift_creak")
+
+## 扯完、蹭完以后，布包来回晃几下，越晃越小，自己停住；绳头跟着一上一下松回来
+func _rocking(dt: float) -> void:
+	_vain += dt
+	if _shook >= 0.3 and _shook - dt < 0.3 and not _hung and _bag_v == 0.0: _rock.y += 46.0 if _whiff_way == 0 else -46.0 * _whiff_way      # 接着刚才那一扯弹回来
+	if _hung or _bag_v > 0.0: _rock = Vector2.ZERO
+	_rock.y += (-46.0 * _rock.x - 1.7 * _rock.y) * dt
+	_rock.x += _rock.y * dt
+	var p: CharacterBody2D = main.player
+	var was: float = _side
+	_side = signf(p.feet().x - home.x - _bag.x) if _on_deck(float(spec.deck[0])) and not p.carried and not _hung and _bag_v == 0.0 else 0.0
+	if gone or was == 0.0 or _side == 0.0 or was == _side or absf(p.velocity.x) < 20.0: return
+	_rock.y += 0.2 * p.velocity.x
+	_sfx("lift_mat")
+
+## 拽了一下，它在远处，没看见：镜头往它那边偏一点，看得见它的灯照旧慢慢扫过去（law.gd 每帧来问，弹簧在那边）
+func look() -> Vector2:
+	if gone or _vain > 1.7 or not is_instance_valid(_drone) or _drone.state != _drone.FLY: return Vector2.ZERO
+	var off: float = _drone.at.x - main.player.position.x
+	return Vector2(signf(off) * clampf(absf(off) - 170.0, 0.0, 90.0), 0.0) * smoothstep(0.0, 0.25, _vain)
 
 ## 桥底下矮，站不直
 func _stoop() -> void:
@@ -374,6 +400,9 @@ func _pull(dt: float) -> void:
 	law.sfx("chair_drag")
 	if _look >= 0.0: _moved()
 	elif is_instance_valid(_drone) and not _snub and _drone.state == _drone.FLY and absf(_drone.at.x - home.x - _bag.x) < float(spec.near) and _bag_v == 0.0: _bite()
+	elif not _busy() and _vains < 3:
+		_vains += 1
+		_vain = 0.0
 
 # ================================================================ 它来钩布包
 func _bite() -> void:
@@ -424,7 +453,7 @@ func _eye_bag(t: float, dt: float, over: float, down: float) -> void:
 	if _huff < HUFF and t < BORED: return
 	_look = -1.0
 	_snub = true
-	_owed = _huff >= 0.0                                               # 都没动、看腻了走的，不回头
+	_owed = SOON if _huff >= 0.0 else 0.0                              # 都没动、看腻了走的，不回头
 	_yank_t = -1.0
 	d.bait_over()
 
@@ -489,7 +518,7 @@ func _peek(s: float, over: float, down: float) -> void:
 	if _hung and s >= UP + PEEK:
 		_hung = false
 		_fooled = true
-		_owed = true
+		_owed = AGAIN
 		_huffs = 0
 		_bag_v = 0.01
 	if s >= UP + PEEK + 0.35: d.bait_over()
@@ -691,16 +720,17 @@ func _breeze(late: float) -> float:
 
 ## 垂到桥底下的绳头：拽一下往下走几像素
 func _end() -> Vector2:
-	return Vector2(float(spec.hole) - 2.0, float(spec.end) + roundf(7.0 * _jerk() * (1.0 if _whiff_way == 0 else -0.6 * _whiff_way)))
+	return Vector2(float(spec.hole) - 2.0 + (roundf(0.5 * _rock.x) if _yank_t < 0.0 else 0.0), float(spec.end) + roundf(7.0 * _jerk() * (1.0 if _whiff_way == 0 else -0.6 * _whiff_way) - 0.7 * _rock.x))
 
 func _jerk() -> float:
 	return sin(PI * minf(_shook / 0.3, 1.0))
 
 func _bag_col() -> int:
-	return 3 if _hung else [1, 2, 0][mini(int(_shook / 0.1), 2)]
+	if _hung or _shook < 0.2: return 3 if _hung else [1, 2][int(_shook / 0.1)]
+	return 2 if _rock.x > 1.3 else 1 if _rock.x < -1.3 else 0
 
 func _bag_at() -> Vector2:
-	return _bag if _hung or _bag_v > 0.0 else _bag + Vector2(roundf((-4.0 if _whiff_way == 0 else 4.0 * _whiff_way) * _jerk()), _bump())
+	return _bag if _hung or _bag_v > 0.0 else _bag + Vector2(roundf((-4.0 if _whiff_way == 0 else 4.0 * _whiff_way) * _jerk() + 0.5 * _rock.x), _bump())
 
 func _draw_front() -> void:
 	_cel(_front, "布包", _bag_col(), _bag_at())

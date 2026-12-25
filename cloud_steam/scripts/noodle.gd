@@ -864,7 +864,7 @@ func _carry(dt: float) -> void:
 		_toss(from, _where, true, DROP)                  # 变身不等它：她照样当场缩，碗自己落
 		_fly["drop"] = true
 	elif _down and not hid:                             # 变回来：蹲下端起来；挪开过的就捞回手里
-		var gap: Vector2 = _where - p.feet()
+		var gap: Vector2 = _where - p.feet() - Vector2(p.look.aside() if p.look.has_method("aside") else 0.0, 0)      # 身子挪开几格画的时候，照画出来的身子算
 		var air: bool = _fly.has("drop")                 # 还没落地就弹回来了：半空里捞住
 		var from: Vector2 = _fly_at() if air else _where
 		_fly = {}

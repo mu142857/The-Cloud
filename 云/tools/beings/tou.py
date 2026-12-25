@@ -1197,7 +1197,7 @@ def check(n):
         m = q[..., 3] > 0; lab, c = ndi.label(m, np.ones((3, 3))); sz = sorted(ndi.sum(m, lab, range(1, c+1)))[:-1]; sz = [] if P[k].get('fly') and len(sz) <= len(P[k]['fly']) else sz; ys, xs = np.where(m); w = []
         if set(np.unique(q[..., 3]))-{0, 255}: w.append('半透明')
         if (ys.min() < 1 and n != 'piao') or xs.min() < 1 or xs.max() > 78: w.append('碰边')
-        if ys.max() != base and not P[k].get('off'): w.append(f'脚底 {ys.max()}')
+        if ys.max() != P[k].get('low', base) and not P[k].get('off'): w.append(f'脚底 {ys.max()}')
         if sz and not P[k].get('air'): w.append(f'单独的块 {[int(z) for z in sz]}')
         if w: print(n, k, w); bad += 1
     print(n, len(P), '格，毛病', bad); return bad

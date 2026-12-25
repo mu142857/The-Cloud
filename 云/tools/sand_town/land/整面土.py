@@ -1,14 +1,15 @@
 """找「整面土、没东西」的屏：16×16 一格，格里亮暗差不到 .085、颜色是土色的算空；挨着的空格并起来，按最大那一片占屏几成排。只报数，好不好看还得自己看。
+量的只是夹子里拍到的屏：镜头表没站过的地方（大台阶、楼台）量不到，先跑 漏拍.py 补拍再量。
 整面土.py 拍好的夹子 [输出.png]"""
 import sys, numpy as np; from pathlib import Path; from PIL import Image, ImageDraw
 from 埋石 import lab_
 class B_: pass
-R = []
+R = []; 限 = float(__import__('os').environ.get('限', '.085'))      # 只有几条淡纹的整面土 .085 会漏一半，补量时用 .11
 for f in sorted(Path(sys.argv[1]).glob('*.png')):
     im = Image.open(f).convert('RGBA'); b = B_(); b.a = np.array(im).astype(float)
     if im.size != (480, 270): continue
     L = lab_(b); g = L[:256, :, :].reshape(16, 16, 30, 16, 3).transpose(0, 2, 1, 3, 4).reshape(16, 30, 256, 3); l = np.sort(g[..., 0], -1); 差 = l[..., 238] - l[..., 17]; 中 = np.median(g, 2)
-    空 = (差 < .085) & (中[..., 1] > .018) & (中[..., 0] > .20) & (中[..., 0] < .60); 标 = np.zeros(空.shape, int); 大 = []
+    空 = (差 < 限) & (中[..., 1] > .018) & (中[..., 0] > .20) & (中[..., 0] < .60); 标 = np.zeros(空.shape, int); 大 = []
     for i, j in zip(*np.nonzero(空)):
         if 标[i, j]: continue
         k = len(大) + 1; 栈 = [(i, j)]; 标[i, j] = k; n = 0

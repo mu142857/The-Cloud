@@ -1,5 +1,6 @@
 {
  "sand_huaishu/gang": [
+  "71e5aae0b7",
   "edfbeb19ae"
  ],
  "sand_huaishu/pi": [
@@ -10,9 +11,11 @@
  ],
  "sand_huaishu/piao": [
   "3265ebdc25",
+  "9b76cc210e",
   "a93c9b5428"
  ],
  "sand_huaishu/bank": [
+  "b7a7c16cfd",
   "f2dfe3b346"
  ],
  "sand_huaishu/liang": [
@@ -41,6 +44,7 @@
   "0576726982"
  ],
  "sand_ji_s2/bu": [
+  "8ecfaba3fc",
   "c3a87d3d62"
  ],
  "sand_ji_s3/guan": [
@@ -50,13 +54,16 @@
   "cd72c3541a"
  ],
  "sand_ji_s3/zhan": [
-  "2ba88d016c"
+  "2ba88d016c",
+  "2fe6549c14"
  ],
  "sand_ji_s4/cai": [
-  "181e2b7aba"
+  "181e2b7aba",
+  "fe1ea37fd0"
  ],
  "sand_ji_s4/liang2": [
   "509346e8e9",
+  "82a70f42d3",
   "c79117daf0"
  ],
  "sand_ji_x2/xin": [
@@ -70,7 +77,8 @@
   "5d95938ea4"
  ],
  "sand_ji_x4/cha": [
-  "69e58f28a5"
+  "69e58f28a5",
+  "7f841ec555"
  ],
  "sand_huaishu/mian": [
   "b7bdd35f90"

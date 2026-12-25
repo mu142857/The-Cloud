@@ -7,6 +7,8 @@ STEAM=Path(__file__).resolve().parents[4]/'cloud_steam'
 A=(92,84,388,264); DV=[(312,84,317,173),(104,153,168,158)]; SP=[(196,198),(262,134),(200,102),(356,102),(330,220),(130,140)]
 RR=dict(shard=7.5,jar=6.5,clay_bowl=7.25,salt=6.,cloth=7.75,greens=7.,melon_strip=8.,button=6.); WT=dict(shard=2,jar=3,clay_bowl=2,salt=1,cloth=1,greens=1,melon_strip=1,button=1)
 BAG=dict(jar_seller=['shard','jar','clay_bowl','salt','shard','jar'],cloth_seller=['shard','cloth']+['shard']*4,greens_seller=['shard','greens','melon_strip','shard','greens','shard'])
+EASY=[(196,198),(330,220),(262,134),(200,102),(130,140),(356,102)]      # 从好够到难够（sand-police 量的）
+VAL=dict(shard=1,jar=2,clay_bowl=1,salt=2,cloth=3,greens=2,melon_strip=1,button=0)
 TK=json.load(open(STEAM/'data/steal_talk_sand.json')); AMIN,AMAX=-3.0019663,-.1396263; ANG=np.arange(AMIN,AMAX,math.radians(.5)); W=(240,258)
 def trace(pos,rad,ang=ANG):
     """每个角度：打中谁、飞多远、弹几次、路上的点"""
@@ -27,8 +29,10 @@ def trace(pos,rad,ang=ANG):
     return hit,ln,b,np.stack(T)
 def near(pt,rp): return math.hypot(rp[0]-pt[0],min(pt[1],rp[1])-pt[1])<12.5
 def play(who,attn,talk,look,wise=False,rng=random,err=1.,think=.5,P=None):
-    CFG={**dict(time=60,drift=.05,noise={},hand=None,pull=1.,tied=int(bool(wise)),bag=None),**(P or {})}; TIME,DR,PULL=CFG['time'],CFG['drift'],300*CFG['pull']; nexth=CFG['hand'][0] if CFG['hand'] else 1e9
-    R=rng; t=TK[who]; spots=SP[:]; R.shuffle(spots); it=[dict(id=k,pos=p,home=p,r=RR[k],w=WT[k],got=False,tied=False) for k,p in zip(CFG['bag'] or BAG[who],spots)]
+    CFG={**dict(time=60,drift=.05,noise={},hand=None,order='乱',pull=1.,tied=int(bool(wise)),bag=None),**(P or {})}; TIME,DR,PULL=CFG['time'],CFG['drift'],300*CFG['pull']; nexth=CFG['hand'][0] if CFG['hand'] else 1e9
+    R=rng; t=TK[who]; spots=SP[:]; R.shuffle(spots); inside=list(CFG['bag'] or BAG[who])
+    if CFG['order']!='乱': inside.sort(key=lambda k:k=='shard'); spots=EASY[:] if CFG['order']=='近' else EASY[::-1]
+    it=[dict(id=k,pos=p,home=p,r=RR[k],w=WT[k],got=False,tied=False) for k,p in zip(inside,spots)]
     for i in [i for i in it if i['id']=='jar'][:CFG['tied']]: i['tied']=True
     dt=1/60; T=0; chat='gap'; ct=0; cn=0; ask=set(); facts={}; said={}; an=0; say=0; st=0; reach=''; rt=0; rl=0; rn=0; rw=-1; rp=[0,0]; to=(0,0); pat=0; grip=0; hook='idle'; aim=-math.pi/2; plan=None; held=-1; free=False; tug=0; Q={}; ch=None; pick=5.5; wait=think; out=dict(got=0,catch=0,lost=0,reach=0,first=None,rsec=0.,shots=0,miss=0,peek=0); path=[]; li=0
     def spot():
@@ -130,19 +134,41 @@ def play(who,attn,talk,look,wise=False,rng=random,err=1.,think=.5,P=None):
 开={'blind':.95,'plain':.75,'stare':.45}
 JB=BAG['jar_seller']; CB=['shard','cloth','button','shard','cloth','shard']; CB2=['shard','cloth','shard','cloth','shard','cloth']
 T3=lambda t:dict(zip(('blind','plain','stare'),t))          # 怀表开场有几秒：看不见、平常、正盯着
+ORD={'blind':'近','plain':'乱','stare':'远'}; FIRST={'blind':'近','plain':'近','stare':'近'}      # 好东西摆在包口还是里头
 改={
- '罐':('jar_seller',[('头一回',dict(time=T3((60,60,60)),noise={'jar':.1,'clay_bowl':.05},pull=.8)),('第三回',dict(time=T3((42,34,26)),noise={'jar':.3,'clay_bowl':.15},pull=.5,tied=1)),('第十回',dict(time=T3((36,28,20)),noise={'jar':.3,'clay_bowl':.15},pull=.4,tied=2))]),
- '菜':('greens_seller',[('头一回',dict(time=T3((45,45,45)))),('第三回',dict(time=T3((28,22,16)))),('第十回',dict(time=T3((22,17,12))))]),
- '布':('cloth_seller',[('头一回',dict(time=T3((60,60,60)),bag=CB,hand=(15,14,4))),('第三回',dict(time=T3((40,32,24)),bag=CB2,hand=(5,5,8))),('第十回',dict(time=T3((34,26,18)),bag=CB2,hand=(3,4,11)))])}
-def row(name,n,who,edge,h,P):
-    tk,look,e,th=手[h]; P={**P,'time':P['time'][edge] if 'time' in P else 60}
-    r=[play(who,开[edge],tk,look,False,random,e,th,P) for _ in range(n)]; m=lambda k:sum(k(o) for o in r)/n
-    print(f"{name} {h} {edge:5s} 偷到 {m(lambda o:o['got']):.1f} 件，{sum(WT[i] for o in r for i in o.get('what',[]))/n:4.1f} 斤，用时 {m(lambda o:o['T']):3.0f} 秒，偷光 {100*m(lambda o:o['got']==6):3.0f}%，伸手 {m(lambda o:o['reach']):.1f}，被抓住 {m(lambda o:o['catch']):.1f}",flush=True)
+ '罐':('jar_seller',[('头一回',dict(order=FIRST)),('第三回',dict(noise={'jar':.25,'clay_bowl':.15},tied=1,order=ORD)),('第十回',dict(noise={'jar':.35,'clay_bowl':.2},tied=2,order=ORD))]),
+ '菜':('greens_seller',[('头一回',dict(time=T3((45,45,45)),order=FIRST)),('第三回',dict(time=T3((28,22,16)),order=ORD)),('第十回',dict(time=T3((22,17,12)),order=ORD))]),
+ '布':('cloth_seller',[('头一回',dict(bag=CB,order=FIRST)),('第三回',dict(bag=CB2,hand=(7,5,3),order=ORD)),('第十回',dict(bag=CB2,hand=(4,5,4),order=ORD))])}
+# 灯：西街那只，照 drone.gd 的起停（again_watch.py 同一套）。随便什么时候开口，拉链拉开以后几秒照到
+sys.path.insert(0,str(STEAM/'tools')); import again_watch as W_
+NEAR=400                                                            # 灯离她多少像素以内、正飞过来，他就不开口（现在 175）
+def rooms(x,near=175):
+    out=[]; end=lambda w:W_.D['to'] if w>0 else W_.D['from']
+    for i in range(0,int(W_.LAP*10)):
+        t=i/10; a,w=W_.at(t)
+        if abs(x-a)<W_.HALF or -near<(a-x)*w<0 and (end(w)-x)*w>-W_.HALF: continue      # 灯就在跟前，开不了口
+        s=1.7
+        while abs(x-W_.at(t+s)[0])>=W_.HALF: s+=.05
+        out.append(s-1.7)
+    return out
+OLD={'jar_seller':rooms(6952),'cloth_seller':rooms(7290),'greens_seller':[60.]}; NEW={**OLD,'jar_seller':rooms(6952,NEAR),'cloth_seller':rooms(7290,NEAR)}
+def row(name,n,who,edge,h,P,lamp='碰上',ROOM=NEW):
+    """lamp：碰上 = 随便什么时候开口；挑好 = 灯刚过去就开口（最长的那一成）；没有 = 不算灯"""
+    tk,look,e,th=手[h]; P=dict(P); clock=P['time'][edge] if 'time' in P else 60
+    if 'order' in P: P['order']=P['order'][edge]
+    L=sorted(ROOM[who]); L=L[-max(1,len(L)//10):] if lamp=='挑好' else [60.] if lamp=='没有' else L
+    r=[play(who,开[edge],tk,look,False,random,e,th,{**P,'time':min(clock,random.choice(L))}) for _ in range(n)]; m=lambda k:sum(k(o) for o in r)/n
+    w=m(lambda o:sum(WT[i] for i in o.get('what',[]))); v=m(lambda o:sum(VAL[i] for i in o.get('what',[]))); g=m(lambda o:sum(i!='shard' for i in o.get('what',[])))
+    print(f"{name} {h} {edge:5s} {lamp} 偷到 {m(lambda o:o['got']):.1f} 件，货 {g:.1f} 件，{w:4.1f} 斤，值 {v:4.1f} 串，用时 {m(lambda o:o['T']):3.0f} 秒，空手 {100*m(lambda o:o['got']==0):3.0f}%，伸手 {m(lambda o:o['reach']):.1f}，被抓住 {m(lambda o:o['catch']):.1f}",flush=True)
 if __name__=='__main__':
     n=int(sys.argv[1]) if len(sys.argv)>1 else 25; which=sys.argv[2] if len(sys.argv)>2 else '罐'; random.seed(7); t0=time.time()
-    if which=='旧':
+    if which=='灯':
+        for z,(w,_) in 改.items(): 
+            for q,R in (('现在',OLD),(f'改成 {NEAR}',NEW)): L=sorted(R[w]); print(f"{z} {q}：能开口的时候 {len(L)/W_.LAP*10:.0f}%；拉开包以后几秒灯照到，最短 {L[0]:.1f}，一半 {L[len(L)//2]:.1f}，最长 {L[-1]:.1f}")
+    elif which=='旧':
         for z,w in(('罐','jar_seller'),('菜','greens_seller'),('布','cloth_seller')):
-            for h in 手: row(z+' 现在',n,w,'plain',h,{})
+            for h in 手:
+                for q in ('碰上','挑好'): row(z+' 现在',n,w,'plain',h,{},q,OLD)
     elif which=='场':
         for z,(w,L) in 改.items():
             for nm,P in L[1:]:
@@ -150,5 +176,6 @@ if __name__=='__main__':
     else:
         w,L=改[which]
         for nm,P in L:
-            for h in 手: row(f'{which} {nm}',n,w,'plain',h,P)
+            for h in 手:
+                for q in ('碰上','挑好')[:1+(w!='greens_seller')]: row(f'{which} {nm}',n,w,'plain',h,P,q)
     print(round(time.time()-t0),'秒')

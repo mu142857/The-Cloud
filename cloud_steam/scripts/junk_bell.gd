@@ -2,6 +2,7 @@ extends Node2D
 ## 老瘪棚里挂着的铜铃，下午和傍晚；晌午要先把咚伯叫起来敲鼓，他才进棚（noodle.gd）。他背对着门理货，不回头，只听。鼓楼敲鼓的那一下铃响他听不出来，跟着鼓一下一下把绳松开。
 ## 鼓：一回三下，第三下最重，拍子和声音都归 drum.gd。每一下棚顶掉灰，挂着的锅和铃跟着颤。
 ## 按 E 离鼓点 SLACK 秒以内：绳结松了 → 铃滑下来一截 → 抱走。一下只算一次，做到哪步停在哪步，走开了、换了图、读了档，回来都接着做。
+## 头一下以前 LEAD 秒，咚伯往后抡槌子，梁先吃一下劲：她头顶那条缝漏一细股灰，锅微微抖。这时按 E 只是把触手先搭到绳上，不响，等鼓落下来再按。
 ## 没按中：铃响，他停下手听 LISTEN 秒。这中间再响一声，他把铃摘下来抱着，听 HUG 秒，没动静了自己又挂回去，绳多绕一道（松了两道的退回一道）。不用出门。
 ## 连着错两回，后面的灰掉得大些，锅也晃得大些，直到按中。
 ## 拿到了：存档记 robbed_laobie。他把挂着的挨个摇一遍。下回挂出来的那只铃里塞了布，不响，随时能拿。
@@ -19,6 +20,7 @@ const BEAT := preload("res://scripts/drum.gd")
 const HITS := BEAT.HITS                  # 鼓的拍子、声音都在 drum.gd
 const ROUND := BEAT.ROUND
 const SLACK := 0.22
+const LEAD := 1.0                        # 头一下以前几秒，梁先响一声
 const LISTEN := 2.0
 const PERK := 0.2                        # 触角弹开要这么久，这是给她的信号。还没弹开就又按的不算
 const REACH := Vector2(799.0, 816.0)      # 站在哪一段够得着。按下去自己挪到 STAND
@@ -58,6 +60,8 @@ var _bell := Vector2.ZERO                # 摆到哪，摆多快
 var _pan := Vector2.ZERO
 var _slid := 0.0
 var _fly := 9.0
+var _bumped := false                     # 这一跳顶着过东西了
+var _by := Vector2.ZERO                  # 她上一帧在锅、铃的哪一边
 var _dust: Node2D
 var _plump := 3.0                        # 坐垫鼓到第几格
 var _grains: Array[Dictionary] = []
@@ -125,7 +129,8 @@ func _press() -> void:
 		_take()
 		return
 	if apart(_beat, h) > SLACK:
-		_ring()
+		if _coming(): _bell.y += 0.25       # 鼓就要下来了，触手先搭上去
+		else: _ring()
 		return
 	if h == _used: return                   # 同一下鼓里多按的不算，也不算错
 	_used = h
@@ -134,6 +139,34 @@ func _press() -> void:
 	else:
 		_untie(done + 1)
 		_bell.y += 0.8
+
+## 梁吃着劲，头一下还没落下来
+func _coming() -> bool:
+	return fposmod(HITS[0] - _beat, ROUND) <= LEAD
+
+## 没伸手，帽子碰着了。走过去：锅和铃轻轻晃，不响。跳起来顶：锅哐一声；铃真的响，他停下来听。他正听着的时候再顶，铃只晃，不算又响一回
+func _head() -> void:
+	var p: CharacterBody2D = main.player
+	var x: float = p.feet().x - position.x
+	var was: Vector2 = _by
+	_by = Vector2(signf(x - PAN_X), signf(x - BELL_X))
+	if p.carried or p.frozen or not area.town.inside(HOUSE): return
+	var way: float = 1.0 if p.velocity.x >= 0.0 else -1.0
+	if p.state != "air":
+		_bumped = false
+		if absf(p.velocity.x) < 20.0: return
+		if was.x * _by.x < 0.0: _pan.y += 1.6 * way
+		if was.y * _by.y < 0.0: _bell.y += 1.3 * way
+		return
+	if _bumped or p.velocity.y > 0.0: return
+	if absf(x - PAN_X) < 9.0:
+		_bumped = true
+		_pan.y += 3.0 * way
+		main.people.law.sfx("lid_clink")
+	elif _hangs() and absf(x - BELL_X) < 9.0:
+		_bumped = true
+		if _stuffed or _ear > 0.0: _bell.y += 2.4 * way
+		else: _ring()
 
 func _untie(n: int) -> void:
 	done = n
@@ -211,11 +244,14 @@ func _let() -> void:
 # ---------------------------------------------------------------- 每帧
 ## 他一起身，坐垫鼓回来，草席那样窸窣一下，很轻
 func _puff() -> void:
+	_soft("lift_mat", -24.0, 0.8)
+
+func _soft(n: String, db: float, pitch: float) -> void:
 	if DisplayServer.get_name() == "headless": return
 	var a: AudioStreamPlayer = AudioStreamPlayer.new()
-	a.stream = load("res://audio/sfx/lift_mat.wav")
-	a.volume_db = -24.0
-	a.pitch_scale = 0.8
+	a.stream = load("res://audio/sfx/%s.wav" % n)
+	a.volume_db = db
+	a.pitch_scale = pitch
 	add_child(a)
 	a.play()
 	a.finished.connect(a.queue_free)
@@ -243,6 +279,7 @@ func _physics_process(dt: float) -> void:
 	_pan = _swing(_pan, 10.0, 2.0, dt)
 	_fall(dt)
 	if near() and main.player.tapped("interact"): _press()
+	_head()
 	_shuffle = maxf(_shuffle - dt, 0.0)
 	if _shuffle > 0.0 and main.player.state == "ground" and main.player.axis() == 0 and not main.player.locked and not main.player.frozen:
 		main.player.position.x = move_toward(main.player.position.x, position.x + STAND, 36.0 * dt)      # 挪一小步，最多十格
@@ -299,10 +336,20 @@ func _count(dt: float) -> void:
 	_beat = float(area.get_node("鼓声").beat) if area.has_node("鼓声") else fposmod(_beat + dt, ROUND)
 	var gone := fposmod(_beat - was, ROUND)
 	if gone > 0.2: return                   # 敲鼓的刚上场、刚下场，对一下拍子，这一帧不算
+	var lead := fposmod(HITS[0] - LEAD - was, ROUND)
+	if lead > 0.0 and lead <= gone: _creak()
 	for h: float in HITS:
 		var to := fposmod(h - was, ROUND)
 		if to > 0.0 and to <= gone: _boom(1.4 if h == HITS[-1] else 0.85)
 	if _used >= 0.0 and apart(_beat, _used) > SLACK + 0.02: _used = -1.0
+
+## 只有她头顶那一条缝，细细一股，一直漏到鼓落下来；和鼓落下来五条缝一起掉分得开
+func _creak() -> void:
+	if _left or not _here(): return
+	_pan.y += 0.45 if _pan.y >= 0.0 else -0.45
+	_soft("lift_creak", -20.0, 0.75)
+	for i in 16:
+		_grains.append({"x": CRACKS[2] + randf_range(-1.6, 1.6), "y": BEAM, "vx": randf_range(-2.0, 2.0), "vy": randf_range(4.0, 14.0), "tall": randi_range(1, 3), "wide": 1, "wait": randf() * LEAD, "end": FLOOR - randf_range(0.0, 3.0), "lie": 0.0})
 
 func _boom(hard: float) -> void:
 	if _left or not _here(): return

@@ -77,17 +77,58 @@ func _land() -> void:
 		here.bank = {"drawer": p.bank.drawer.duplicate(), "notice": "up" if p.bank.get("notice", false) else "", "hat": "bank", "got": 0, "turn": 0}
 
 
+## 换过货的那几家（pickings.json 的 ten_goods）：并进人的那张表，已经开了张的当场换上。extra 只给一回，记在 given 里，拿走就没了。law.gd 每次重摆都叫，叫几遍都一样
+func restyle(pl: String, people: Dictionary) -> void:
+	for pid: String in people:
+		var want: Dictionary = _ints(people[pid])
+		data.planets[pl].people[pid].merge(want, true)
+		var him: Dictionary = s.places.get(pl, {}).get("people", {}).get(pid, {})
+		if him.is_empty() or him.has("given"): continue
+		him["given"] = want.get("extra", {}).duplicate()
+		for id: String in him.given: him.carries[id] = int(him.carries.get(id, 0)) + int(him.given[id])
+		if him.stock.is_empty(): continue                 # 刚给她偷光的，等明早
+		for id: String in want.get("purse", {}): him.purse[id] = mini(int(him.purse.get(id, 0)), int(want.purse[id]))
+		for id: String in want.get("stock", {}): him.stock[id] = maxi(int(him.stock.get(id, 0)), int(want.stock[id]))
+
+
 ## 天亮进货（睡醒的时候 day.gd 叫）：每个人的货和钱包，少了的补回数据里写的数，多的不动。
 ## 数据里 once 列着的不补：全星球就那么几件，拿走就没了。只能偷的（carries）也不动。收过几件（bought）清掉，第二天他接着收
 func restock() -> void:
 	var once: Array = planet().get("once", [])
 	for pid in planet().get("people", {}):
-		for box in ["stock", "purse"]:
-			var full: Dictionary = who(pid).get(box, {})
-			var now: Dictionary = has(pid)[box]
-			for id in full:
-				if not id in once: now[id] = maxi(int(now.get(id, 0)), int(full[id]))
-		has(pid).bought.clear()
+		var him: Dictionary = has(pid)
+		var dry: bool = him.get("dry", false) and him.stock.is_empty()
+		him.erase("dry")
+		him.erase("late")
+		if dry:                                       # 昨天被她偷光了：早上不出摊，货等他来了再补
+			him["late"] = true
+			him.bought.clear()
+			continue
+		_fill(pid, once)
+		him.bought.clear()
+	changed.emit()
+
+
+func _fill(pid: String, once: Array) -> void:
+	for box in ["stock", "purse"]:
+		var full: Dictionary = who(pid).get(box, {})
+		var now: Dictionary = has(pid)[box]
+		for id in full:
+			if not id in once: now[id] = maxi(int(now.get(id, 0)), int(full[id]))
+
+
+## 货被她偷光了，记一笔：明天早上他不出摊，晌午才来（law.gd 的 _late）。花钱买光的不记
+func emptied(pid: String) -> void:
+	if has(pid).stock.is_empty(): has(pid)["dry"] = true
+
+## 今天还没来的
+func late(pid: String) -> bool:
+	return bool(s.places.get(s.planet, {}).get("people", {}).get(pid, {}).get("late", false))
+
+## 来了：带着新货
+func arrive(pid: String) -> void:
+	has(pid).erase("late")
+	_fill(pid, planet().get("once", []))
 	changed.emit()
 
 

@@ -43,6 +43,7 @@ var caught_n: int = 0
 var _walls: Array[StaticBody2D] = []
 var _her: Dictionary = {}              # 正吸着她、吹着她：{suck, t, a 从哪, net 抱着网, shook}
 var _open_t: float = 0.0               # 在没遮挡的地方待了几秒
+var _pry_t: float = 0.0                # 草糊着，她拽着滤网几秒了
 var _twist: float = -1.0               # 正拧着滤网，几秒了
 var _bag: Dictionary = {}              # 正滚着的泥袋：{st down / lie / back, t}
 var _end: float = -1.0                 # 卡住几秒了；没卡住是 -1
@@ -197,6 +198,10 @@ func _wad_go(to: String) -> void:
 static func _step_y(x: float) -> float:
 	return _pit(x) if x > float(PIT[0][0]) else float(PIT[0][1])
 
+## 草糊着的时候她拽一下滤网，往下出来两像素
+func _tugged() -> float:
+	return roundf(2.0 * sin(PI * minf(fmod(_pry_t, 0.5) / 0.28, 1.0))) if _twist >= 0.0 and _wad == "in" else 0.0
+
 ## 这团水草底下正中在哪、转了多少
 func _wad_at() -> Array:
 	var q: Dictionary = all.wad
@@ -215,6 +220,7 @@ func _wad_at() -> Array:
 			if k >= 1.0:
 				var held: float = u - float(air.suck)
 				if held > 0.0: at.x += signf(sin(u * 55.0)) * (1.0 if held < 0.4 else 2.0)
+			at.y += _tugged()
 			return [at, TAU * k]
 		"out":
 			var k: float = clampf(_wad_t / float(q.out), 0.0, 1.0)
@@ -303,6 +309,7 @@ func run(what: String) -> bool:
 	if what == "net":
 		if phase() != 1 or _net_off() or _coughing(): return false
 		_twist = 0.0
+		_pry_t = 0.0
 		main.player.frozen = true
 		law.sfx("wire_scrape")
 		return true
@@ -317,7 +324,10 @@ func run(what: String) -> bool:
 
 func _twisting(dt: float) -> void:
 	_twist += dt
-	if _wad == "in": _twist = minf(_twist, 0.15)               # 草还糊着，拧不动
+	if _wad == "in":                                           # 草还糊着，拧不动：网给拽出来一点又弹回去，草跟着抖
+		_twist = minf(_twist, 0.15)
+		if int(_pry_t / 0.5) != int((_pry_t + dt) / 0.5): law.sfx("lift_creak")
+		_pry_t += dt
 	if phase() == 2 or _coughing():                            # 没赶上，它吐了、咳了
 		_twist = -1.0
 		main.player.frozen = false
@@ -772,7 +782,10 @@ func _draw_net(q: Dictionary, i: int) -> void:
 	var n: int = clampi(int(main.memory.get("pump_loose", 0)), 0, 2)
 	var turn: float = lerpf(8.0 * n, 51.0, clampf(_twist / float(all.twist), 0.0, 1.0))
 	if _twist >= 0.0 and turn >= 16.0: _bit(1, clampi(roundi((turn - 16.0) / 5.0), 0, 7), Vector2(4480, -1490))
-	else: _put(q["网" if n == 0 else "网%d" % n][i])
+	else:
+		draw_set_transform(Vector2(0, _tugged()))
+		_put(q["网" if n == 0 else "网%d" % n][i])
+		draw_set_transform(Vector2.ZERO)
 
 ## 风、草、泥：吸的时候往管口去，吐的时候从网上喷开，顺着台阶一路吹上西沿
 func _draw_blast() -> void:

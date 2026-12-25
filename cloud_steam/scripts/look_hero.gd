@@ -96,6 +96,7 @@ var _sucked := false
 const BOWL := [Vector2(58, 48), Vector2(58, 48), Vector2(58, 49), Vector2(64, 49), Vector2(55, 46), Vector2(57, 48), Vector2(62, 54), Vector2(64, 60), Vector2(65, 65), Vector2(65, 65), Vector2(62, 48), Vector2(67, 47)]      # 端着碗的每一格，碗底正中在哪，照 carry_sim.py
 const TWIST := [Vector2(50, 48), Vector2(55, 48), Vector2(55, 48), Vector2(54, 48), Vector2(52, 38), Vector2(15, 38), Vector2(50, 39), Vector2(50, 35), Vector2(50, 36), Vector2(47, 45), Vector2(50, 46), Vector2(55, 45), Vector2(47, 47)]      # 拧水嘴每一格近处那只手的正中
 const BOWL_TIP := {3: 3.0, 4: -2.0}
+const FLINCH := [Vector2(55, 52), Vector2(57, 59), Vector2(58, 65)]      # 吓一跳那三格的碗底，照 mid_sim.py
 const LINING := [Rect2(9, 36, 24, 26), Rect2(47, 36, 24, 26)]      # 大衣全开，两片里子挂东西的地方，照 coat_sim.py
 const TUMBLE := [0, 1, 2, 3, 4, 6, 8, 9, 11, 13]      # 被吹落地放哪几格（ride.png 的 tumble 有 14 格）
 var _door_wide := 1.0
@@ -160,6 +161,10 @@ var _wave := -1.0                   # 挥手挥到第几秒
 var _open_ask := false
 var _open_side := 0
 var _open_k := 0.0                  # 大衣拉开几成
+var _open_up := false               # 正在拉开，不是在合
+var _open_from: Array = [Vector2(0, 11)]      # 拉开那 0.25 秒依次放哪几格
+var _flinch := -1                   # 顶着矮顶洒了面，吓一跳：哪种弯法，-1 = 没有
+var _aside := INF                   # 叫她站到哪儿（世界坐标 x），见 stand_aside()
 var _nap := false
 var _nap_t := 0.0                   # 帽子拉了多久
 var _wash := ""                    # 被浪卷着到哪一段
@@ -615,9 +620,9 @@ func _free(dt: float, at: Vector2) -> void:
 	_ear = Vector2.INF
 	_lighting(dt)
 	if player.state == "ground" and _door_i == 0 and b.flat <= 0.0:      # 触手的根跟着画出来的那一格走：垫着半蹲，就别先落到底
-		if _own_low() and b.tuck <= 0.0: b.tuck = -4.0 if _mids[0].y == 10.0 else -float([1, 1, 4, 2, 2, 2, 6][int(_mids[0].x)])
+		if _own_low() and b.tuck <= 0.0: b.tuck = -4.0 if _mids[0].y == 10.0 else -float(HEM_LOW[int(_mids[0].x)])
 		if _lift >= 0 or _cup_i >= 6: b.tuck = maxf(b.tuck, _tuck_was - 3.0)
-		if _open_k > 0.0 and _tend == "" and _mids.is_empty() and b.tuck < 0.0: b.tuck = 0.0        # 大衣还没合上，先别蹲
+		if _open_k > 0.0 and _tend == "" and _mids.is_empty() and b.tuck <= 0.0: b.tuck = -4.0 if _opening().y == 10.0 else -float(HEM_LOW[int(_opening().x)]) if _opening().y == 17.0 and _opening() != GRAB else 0.0        # 大衣还没合上，先别蹲
 	_tuck_was = b.tuck
 	if b.mode == "climb":
 		_ladder_x = INF
@@ -788,11 +793,11 @@ func bowl_at() -> Vector2:
 		var q: Array = _ride_book.sit_bowl_at[_rx]
 		return _spr.to_global(Vector2(q[0], q[1]))
 	if _cup_i < 0 or _ride != "" or not _spr.visible or b.mode in ["curl", "hang"]: return Vector2.INF
-	var c: Vector2 = BOWL[_cup_i]
+	var c: Vector2 = BOWL[_cup_i] if _flinch < 0 else FLINCH[_flinch]
 	if b.mode == "climb": c = Vector2(18, 43 + roundf(b.bob + b.breath))
 	return _cell_to(c)
 
-func bowl_tip() -> float: return BOWL_TIP.get(_cup_i, 0.0) * b.facing
+func bowl_tip() -> float: return (BOWL_TIP.get(_cup_i, 0.0) if _flinch < 0 else -2.0) * b.facing
 
 ## 仰着头，举手挥两下，叫一次，1 秒。走开、跳起来就算了；手里端着碗不理
 func wave_up() -> void:
@@ -853,6 +858,7 @@ func _handling(dt: float) -> void:
 	var going: bool = absf(player.velocity.x) > 40.0
 	_twist_i = -1
 	_cup_i = -1
+	_flinch = -1
 	if _cup_ask and b.flat <= 0.02:
 		var t := _cup_t
 		if _cup == "up": t = 0.4999 - t
@@ -863,6 +869,7 @@ func _handling(dt: float) -> void:
 			"take": _cup_i = 11 if t < 0.1 else 10
 			_: _cup_i = 6 if _door_i == 1 else 7 if _door_i in [2, 3] else 8 if _door_i > 3 else clampi(roundi(b.bob) + 1, 0, 2) if absf(b.vel) > 8.0 or b.mode == "air" else [0, 0, 1, 2, 2, 1][int(_t / 0.25) % 6]
 		if _door_i > 0 and _cup in ["spill", "down", "up"]: _cup_i = maxi(_cup_i if _cup != "spill" else 0, 6 if _door_i == 1 else 7 if _door_i < 4 else 8)      # 顶矮的地方洒了、放下碗，也不许站直
+		if _door_i > 0 and _cup == "spill" and t < 0.3: _flinch = _cup_i - 6
 		if still and _door_i == 0 and _cup_i in [6, 7, 8, 9]: b.tuck = -float([1, 4, 8, 8][_cup_i - 6])
 	_cup_ask = false
 	if _wave >= 0.0:
@@ -873,6 +880,8 @@ func _handling(dt: float) -> void:
 	if _open_ask and _tend == "" and _cup_i < 0:             # 她拉开大衣了：手里那样已经收好，不浮在大衣前头
 		_pay = -1.0
 		_snatch = -1.0
+	if _open_ask and _open_k <= 0.0: _open_from = COAT_IN.get(_kind, [Vector2(0, 11)]) + [GRAB, Vector2(1, 11), Vector2(2, 11)]
+	_open_up = _open_ask
 	_open_k = move_toward(_open_k, float(_open_ask), dt / (0.25 if _open_ask else 0.18))
 	if going or not still or _cup_i >= 0 or _wave >= 0.0 or _door_i > 0: _open_k = 0.0
 	_open_ask = false
@@ -882,11 +891,16 @@ func _handling(dt: float) -> void:
 	if going or not still or _cup_i >= 0 or _wave >= 0.0 or _door_i > 0: _no = -1.0
 	_nap_t = _nap_t + dt if _nap and b.mode == "curl" and b.curl_k >= 0.97 else 0.0
 
+## 大衣拉到一半，这会儿是哪一格。合上还是原来那三格
+func _opening() -> Vector2:
+	if not _open_up: return Vector2(int(_open_k * 3.0), 11)
+	return _open_from[mini(int(_open_k * _open_from.size() + 0.001), _open_from.size() - 1)]
+
 func _show_handling(x: float, left: int) -> void:
-	var cell := Vector2(_cup_i, 10)
+	var cell := Vector2(_cup_i, 10) if _flinch < 0 else Vector2(8 + _flinch, 17)
 	if _cup_i < 0 and _wave >= 0.0: cell.x = 12 if _wave < 0.1 or _wave >= 0.9 else 13 + int((_wave - 0.1) / 0.2) % 2
 	elif _cup_i < 0 and _open_k <= 0.0: cell = Vector2(5 + int(_no / 0.14) % 2, 12)
-	elif _cup_i < 0 and _open_k < 1.0: cell = Vector2(int(_open_k * 3.0), 11)
+	elif _cup_i < 0 and _open_k < 1.0: cell = _opening()
 	elif _cup_i < 0:                                         # 全开：身子一格，头另一格盖在上头
 		var beat := int(_t / 0.35) % 4
 		cell = Vector2(3 + beat, 11)
@@ -1246,6 +1260,10 @@ func _doing(dt: float, at: Vector2) -> void:
 	if _tend_cell.y == 16.0 and _tend_cell.x >= 0.0: b.narrow = minf(b.narrow, 0.7)      # 触手收拢，根藏在下摆里
 	if _ear == Vector2.INF: _ear_t = 0.0
 
+## 要在旁边先放下手里的东西再动手：身子挪到世界坐标 x 那儿（40 格以内），每个物理帧叫一次，不叫就走回来。aside() 是这会儿挪了几格，右是正
+func stand_aside(x: float) -> void: _aside = x
+func aside() -> float: return -float(_yield_f) * roundf(_yield)
+
 ## 离火盆太近就退开：烤火要 34 格，拉大衣要 50 格
 func _back_off(dt: float, x: float) -> float:
 	var f := float(player.facing)
@@ -1261,6 +1279,8 @@ func _back_off(dt: float, x: float) -> float:
 	if _work != "" and player.state == "ground": want = clampf((x - _work_at.x - float(WORK[_work][1])) * f, 0.0, 40.0) if _work_t < float(WORK[_work][2][0][1]) else 0.0      # 手松开就走回来
 	if _ear != Vector2.INF and player.state == "ground" and _work == "": want = clampf(19.0 - (_ear.x - x) * f, 0.0, 40.0)
 	if _pay >= 0.0 and _hand_at != Vector2.INF and _work == "": want = clampf((24.0 if player.feet().y - _hand_at.y < 15.0 else 29.0) - (_hand_at.x - x) * f, 0.0, 40.0)
+	if _aside != INF and player.state == "ground" and _work == "": want = clampf((x - _aside) * f, -40.0, 40.0)
+	_aside = INF
 	if _work != "" or _tend != "" or want > 0.0: _work_slow = _work != ""
 	var was := _yield
 	_yield = move_toward(_yield, want, (50.0 if _work_slow and want < _yield else 95.0) * dt)
@@ -1759,13 +1779,19 @@ const BETWEEN := {"站灯": [Vector2(0, 17)], "捧灯": [Vector2(0, 17)], "抱�
 	"站捧": [Vector2(1, 17)], "捧站": [Vector2(1, 17)], "站抱": [Vector2(1, 17)], "站推": [Vector2(1, 17), Vector2(3, 17)], "推捧": [Vector2(3, 17)],
 	"站低": [Vector2(2, 17)], "低站": [Vector2(2, 17)], "捧低": [Vector2(2, 17)], "低捧": [Vector2(2, 17)], "抱低": [Vector2(2, 17)], "低抱": [Vector2(1, 17)],
 	"站深": [Vector2(2, 17), CROUCH, Vector2(7, 10)], "深站": [Vector2(7, 10), CROUCH, Vector2(2, 17)], "捧深": [CROUCH], "深捧": [Vector2(7, 10), CROUCH], "深灯": [Vector2(7, 10), CROUCH], "灯深": [CROUCH], "深抱": [Vector2(7, 10), CROUCH],
-	"开深": [Vector2(2, 17), CROUCH, Vector2(7, 10)], "开低": [Vector2(2, 17), CROUCH], "深开": [Vector2(7, 10), CROUCH], "低开": [Vector2(2, 17)], "抱开": [Vector2(1, 17)], "推开": [Vector2(3, 17)], "开推": [Vector2(1, 17), Vector2(3, 17)],
+	"开深": [Vector2(2, 17), CROUCH, Vector2(7, 10)], "开低": [Vector2(2, 17), CROUCH], "开推": [Vector2(1, 17), Vector2(3, 17)],
 	"拽低": [Vector2(1, 17), CROUCH, Vector2(7, 10)], "拧低": [Vector2(2, 17), CROUCH, Vector2(7, 10)], "推够": [Vector2(3, 17), Vector2(1, 17)],
 	"蹲弯": [Vector2(9, 10)], "放弯": [Vector2(9, 10)], "放站": [Vector2(9, 10), CROUCH],
 	"推站": [Vector2(3, 17)], "推抱": [Vector2(3, 17)], "够抱": [Vector2(4, 17)], "够站": [Vector2(4, 17)], "够捧": [Vector2(4, 17)], "够灯": [Vector2(4, 17)],
 	"站听": [Vector2(5, 17)], "听站": [Vector2(5, 17)], "听捧": [Vector2(5, 17)], "拧站": [Vector2(1, 17)], "拧灯": [Vector2(1, 17)]}
 
+## 拉开大衣一共 0.25 秒，不另外多垫：头一格看刚才在做什么，接着 GRAB 是两只手刚把衣襟往外带、衣摆还合着
+const GRAB := Vector2(7, 17)
+const COAT_IN := {"深": [Vector2(7, 10), CROUCH], "低": [Vector2(2, 17)], "推": [Vector2(3, 17)], "抱": [Vector2(1, 17)], "捧": [Vector2(1, 17)]}
+const HEM_LOW := [1, 1, 4, 2, 2, 2, 6]      # 第 17 行每一格衣摆低几格，触手的根跟着
+
 func _kind_of(c: Vector2) -> String:
+	if _open_k > 0.0: return "开"
 	var r := int(c.y)
 	if r <= 1: return "站"
 	if r == 7 and c.x < 6.0: return "弯"

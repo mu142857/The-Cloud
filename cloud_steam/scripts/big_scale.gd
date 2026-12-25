@@ -54,6 +54,7 @@ var _said := false
 var _say_t := 9.0
 var _look := 0.0                       # 还看她几秒
 var _met := false
+var _leant := 9.0                      # 她顶着它走，过去几秒
 var _clang := 9.0                      # 「当」过去几秒
 var _shook := QUAKE.size()
 var _wall: StaticBody2D
@@ -507,6 +508,7 @@ func _physics_process(dt: float) -> void:
 		_look = 2.0
 		_seen = 0.0
 	elif gap > 280.0: _met = false
+	_shoved(p, dt)
 	_look = maxf(_look - dt, 0.0)
 	if _look > 0.0 and state < REACT and main.player.look.has_method("gaze"): main.player.look.gaze(home + Vector2(6050, 210))          # 它盯着她，她也抬头看它；不叫了自己低头
 	if state < FALL and _seen < 0.5 and _seen + dt >= 0.5: law.sfx("tools_clink")          # 链子抖起来
@@ -541,6 +543,19 @@ func _physics_process(dt: float) -> void:
 				_shook += 1
 			for q: Array in CRASH: if _st - dt < float(q[0]) and _st >= float(q[0]): law.sfx(str(q[1]))
 			if _st >= float(spec.fall[-1].t): _down()
+
+## 她空手顶上去：链子哗啦抖一阵，眼睛转下来看她一眼，又看回秤盘。秤砣不动
+func _shoved(p: Vector2, dt: float) -> void:
+	_leant += dt
+	var her: CharacterBody2D = main.player
+	if state != WORK or _leant < 3.0 or her.carried or her.frozen or main.busy or p.y < float(spec.wall[1]) or p.y > float(spec.wall[3]) + 10.0: return
+	var way: float = signf(float(her.axis()))
+	var edge: float = float(spec.wall[0]) - p.x if way > 0.0 else p.x - float(spec.wall[2])
+	if way == 0.0 or edge < -4.0 or edge > 16.0 or absf(her.velocity.x) > 40.0: return
+	_leant = 0.0
+	_look = maxf(_look, 1.3)
+	_seen = 0.5                                                # 链子从头抖一阵
+	law.sfx("tools_clink")
 
 ## 过秤，一轮一轮
 func _work(dt: float, here: bool) -> void:

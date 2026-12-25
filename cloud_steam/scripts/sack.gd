@@ -75,6 +75,7 @@ var nx := 0.0
 var nxv := 0.0
 var hop: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]      # 三层土坯：(离地几格, 速度)
 # 她
+var _by := 0.0                        # 她上一帧在绳子哪一边
 var her := OFF
 var lean := 0.0
 var leanv := 0.0
@@ -320,6 +321,7 @@ func _people(dt: float) -> void:
 	var d := player.position - position - knot()
 	var last := _was
 	_was = d.y
+	_brush(d)
 	if main.busy or player.carried or player.locked or player.frozen or player.stun > 0.0 or _pass > 0.0: return
 	if state == WAIT and player.state == "ground" and absf(d.x) < 90.0 and d.y > 30.0 and d.y < 64.0:
 		if not _ridden and at > 2.4:                     # 头一次：袋子自己往上提一下又坐回去
@@ -335,6 +337,16 @@ func _people(dt: float) -> void:
 		var speed := player.velocity                     # 从高处正好落在袋口上
 		_take(ON)
 		_sit(speed)
+
+## 没骑，只是走过去蹭着了：袋子荡开，慢慢荡回来，洞口掉几粒。不升
+func _brush(d: Vector2) -> void:
+	var was := _by
+	_by = signf(d.x) if d.y > -8.0 and d.y < 64.0 and state in [WAIT, RIDE, FALL] else 0.0
+	if was == 0.0 or _by == 0.0 or was == _by or absf(player.velocity.x) < 20.0: return
+	xv += player.velocity.x * 0.055
+	bv += 7.0
+	_jolt(0.3)
+	if _seen: main.people.law.sfx("lift_mat")
 
 func _take(how: int) -> void:
 	her = how
