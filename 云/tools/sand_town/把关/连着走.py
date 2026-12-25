@@ -28,14 +28,26 @@ def 单():
             o.append(dict(号=f'{a}_{层}_{n:02d}', 层=层, 脚=[x, py], 镜头=镜(V, G, x, py), 时段='afternoon' if a == '集' else 'noon'))
     return o
 def 人(m, q, P):
-    x, y = q['脚']; 地 = lambda a: next((v for v in [我地.get(int(a))] if v is not None), 1e9); 我地 = {}
+    x, y = q['脚']; 地 = lambda a: next((v for v in [我地.get(int(a))] if v is not None), y + 500); 我地 = {}
     for a in range(int(x) - 90, int(x) + 91):
         try: 我地[a] = M.snap(P, a, 我地.get(a - 1, y) if a > x else y)
         except AssertionError: pass
-    h = Hero(lambda a, b: b >= 地(a), x, y - 1, 1); [h.step(1 / 60) for _ in range(100)]; return np.array(h.paint(1 / 60)), h.px - CO[0], h.py - CO[1]
+    for 实 in (lambda a, b: b >= 地(a), lambda a, b: b >= y):                       # 站在窄边上会掉下去，就改站平地
+        h = Hero(实, x, y - 1, 1); [h.step(1 / 60) for _ in range(100)]
+        if abs(h.px - x) < 30 and abs(h.py - y) < 30 and all(n == n for l in h.legs for n in l.nodes): break
+    return np.array(h.paint(1 / 60)), h.px - CO[0], h.py - CO[1]
 def 拍(q, f, P, 主角=True):
     (x, y), (fx, fy) = q['镜头'], q['脚']
-    if y < -500 and x + 480 > 5440 or y < -2000: M.shoot({k: v for k, v in q.items() if k != '时段'} | {'号': Path(f).stem}, Path(f).parent); return
+    if y < -500 and x + 480 > 5440 or y < -2000:                                    # 凉沟：lianggou_look.py，只把画章鱼那个函数换成新主角
+        dark = fx < 6428 and -1645 < fy < -1485; t = R / 'tools/lianggou_look.py'
+        A = [f, x - 5440, y + 3445, '--脚', fx - 5440, fy + 3445, *(['--掀', 0] if dark else []), *(['--崖', 1] if fx < 5426 else []), *(['--镇'] if x < 5460 or fy > -900 else []), *q.get('多', [])]
+        old = sys.argv; sys.argv = [str(t), *map(str, A)]
+        try:
+            m = types.ModuleType('沟图'); m.__file__ = str(t); exec(码(t), m.__dict__); a, u, v = 人(m, q, P)
+            m.person = lambda: (m.dye(Image.fromarray(a), '近') if m.night else Image.fromarray(a), fx - u, fy - v)
+            m.shot().save(f)
+        finally: sys.argv = old
+        return
     old = sys.argv; sys.argv = ['town_map.py', '屏', str(x), str(y), f, '--newlook', '--时段', q.get('时段', 'noon'), *q.get('多', [])]
     try:
         t = R / 'tools/town_map.py'; m = types.ModuleType('镇图'); m.__file__ = str(t); exec(码(t), m.__dict__); wides = m.wides
@@ -52,6 +64,8 @@ if __name__ == '__main__':
     if 做 == '单': L = 单(); (夹 / '单.json').write_text(json.dumps(L, ensure_ascii=False)); print(len(L)); import collections; print(collections.Counter(q['号'].rsplit('_', 1)[0] for q in L))
     if 做 == '拍':
         V, P, G = M.book()
-        for q in json.loads((夹 / '单.json').read_text())[int(A[0]):int(A[1])]: 拍(q, str(夹 / (q['号'] + '.png')), P)
+        for q in json.loads((夹 / '单.json').read_text())[int(A[0]):int(A[1])]:
+            try: 拍(q, str(夹 / (q['号'] + '.png')), P)
+            except OSError as e: print('没拍成', q['号'], e)                       # 别的会话正在写那张图
     if 做 == '点':
         V, P, G = M.book(); x, y = int(A[1]), int(A[2]); 拍(dict(脚=[x, M.snap(P, x, y)], 镜头=镜(V, G, x, M.snap(P, x, y)), 时段=A[3] if len(A) > 3 else 'noon'), str(夹 / (A[0] + '.png')), P); print(镜(V, G, x, M.snap(P, x, y)))

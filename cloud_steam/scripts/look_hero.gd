@@ -108,6 +108,8 @@ var _ride_tex: Array[ImageTexture] = []      # 身子、垫在后头的、盖在
 var _ride_now := [-1, -1, -1]
 var _ride_flip := false
 var _behind := Sprite2D.new()       # 袋子后头的触手，低两层
+var _lash := Sprite2D.new()         # 躲在绳子上：变成的东西后头，还绕着绳子的那四条
+var _tilt := 0                      # 走绳子：胳膊这 0.1 秒歪到第几格，-2～2
 var _ahead := Sprite2D.new()        # 搭在筐外头的触手和手，高两层
 var _t := 0.0                       # 躲：这一段放了多久
 var _back := 0.0                    # 没躲成：缩到几成弹回来的
@@ -152,13 +154,14 @@ func _ready() -> void:
 	_shade.name = "脚下"
 	_shade.draw.connect(_draw_shade)
 	add_child(_shade)
-	for s: Sprite2D in [_tip, _behind, _spr, _ahead, _fake]:
+	for s: Sprite2D in [_tip, _behind, _lash, _spr, _ahead, _fake]:
 		s.centered = false
 		add_child(s)
 	_behind.z_index = -2
 	_ahead.z_index = 2
 	_behind.hide()
 	_ahead.hide()
+	_lash.hide()
 	_spr.texture = _vp.get_texture()
 	_spr.position = -FOOT
 	_tip.region_enabled = true
@@ -203,7 +206,11 @@ func tick(dt: float) -> void:
 	var at: Vector2 = player.feet() - Vector2(0, 1)      # 最后一行空的
 	if not _on or absf(at.x - _was.x) > 40.0 or absf(at.y - _was.y) > 40.0: _jumped(at)
 	if state == FREE: _free(dt, at)
-	elif state == HIDDEN: _hidden(dt)
+	elif state == HIDDEN:
+		if b.cord != Vector2.ZERO:                           # 绳子还在晃，绕着的跟着
+			_wire(at, dt)
+			b.curl(1.0)
+		_hidden(dt)
 	else: _play_seq(at)
 	_was = at
 	_pose = ["", 0]
@@ -296,11 +303,12 @@ func _planks(at: Vector2) -> void:
 			return
 
 ## 鼓楼到客栈的斜绳：脚下换成绳子画在哪一行，触手就绕上去抓。整个人跟着沉几格由 slider.gd 加，这里只管别处比脚下高多少
-func _wire(at: Vector2) -> void:
+func _wire(at: Vector2, dt: float) -> void:
 	var was := b.cord != Vector2.ZERO
 	b.cord = Vector2.ZERO
 	var people: Variant = player.get_parent().get("people")
 	var w: Variant = people.law.slider_wire if people and is_instance_valid(people.law) else null
+	var hit := 0.0
 	if player.state == "ground" and is_instance_valid(w):
 		var x: float = at.x - w.base.x
 		if x > float(w.rule.from) and x < float(w.rule.to) and absf(w._road(x) - (at.y + 1.0 - w.base.y)) < 6.0:
@@ -309,9 +317,12 @@ func _wire(at: Vector2) -> void:
 			for i in range(HALF - 60, HALF + 61):
 				var q := b.ground_x + i + 0.5
 				if b.roped(q): b.ground[i] = w._cord_y(q - w.base.x) - mine + w.base.y
-			b.planks()
-			return
-	if was and player.state == "ground": _feel(at, true)
+			if b.mode == "ground": b.planks()
+			if absf(w.at.x - x) < 64.0 or absf(w._bob_v) > 16.0: hit = 1.0      # 滑子压过来，或者绳子正在弹
+	b.brace = move_toward(b.brace, hit, dt / (0.18 if hit > b.brace else 0.55)) if b.cord != Vector2.ZERO else 0.0
+	if b.cord == Vector2.ZERO and was:
+		if player.state == "ground": _feel(at, true)
+		else: b.off_rope()
 
 ## 筐底、船底、升降台：脚下就一小块平的
 func _flat(at: Vector2, half: int) -> void:
@@ -329,7 +340,7 @@ func _free(dt: float, at: Vector2) -> void:
 	b.low = _roof.x
 	if not player.carried: b.tuck = -float(SQUASH[_door_i])
 	b.flat = move_toward(b.flat, 0.0 if player.carried or player.state == "climb" else _roof.y, dt / 0.45)
-	if player.carried or player.state == "climb": b.cord = Vector2.ZERO
+	if player.carried or player.state == "climb": b.off_rope()
 	_look_up(dt, at)
 	if player.carried:
 		_carried(dt, at)
@@ -348,7 +359,7 @@ func _free(dt: float, at: Vector2) -> void:
 		return
 	_feel(at)
 	if player.state == "ground": _planks(at)
-	_wire(at)
+	_wire(at, dt)
 	_reaching(dt, at)
 	if b.mode == "climb":
 		_ladder_x = INF
@@ -623,11 +634,17 @@ func _me() -> Vector2:
 	return player.position + Vector2(0, position.y)
 
 func _show() -> void:
-	var draw := _spr.visible and _spr.texture == _vp.get_texture()
+	var lash: bool = b.cord != Vector2.ZERO and b.mode == "curl" and _fake.visible
+	_lash.visible = lash
+	var draw := lash or _spr.visible and _spr.texture == _vp.get_texture()
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if draw else SubViewport.UPDATE_DISABLED
 	_shade.visible = _spr.visible
 	if not draw: return
-	_spr.position = Vector2(b.px, b.py) - FOOT - _me()
+	if lash:
+		_lash.texture = _vp.get_texture()
+		_lash.material = _spr.material
+		_lash.position = Vector2(b.px, b.py) - FOOT - _me()
+	else: _spr.position = Vector2(b.px, b.py) - FOOT - _me()
 	var climb := b.mode == "climb"
 	var curl := b.mode == "curl"
 	var f := b.facing
@@ -644,8 +661,8 @@ func _show() -> void:
 		elif climb or b.mode == "hang" or _door_i > 0 and not curl: where = 1.0
 		elif curl: where = 1.0 if b.curl_e < 0.1 and b.flat < 0.5 else 3.0 if l.far else 2.0
 		elif l.i == 5 and b.grab != Vector2.INF: where = 4.0
-		if curl and _tub_on and l.i in [3, 5]: where = 3.0
-		_data[SIZE.x * 2 + l.i] = Vector4(float(l.far), long, where, 1.0)
+		if curl and (_tub_on and l.i in [3, 5] or l.hold > 0.0): where = 3.0
+		_data[SIZE.x * 2 + l.i] = Vector4(float(l.far), long, where, 0.0 if lash and l.i in [1, 4] else 1.0)
 		var a := Vector2(INF, INF)
 		var z := Vector2(-INF, -INF)
 		for j in BODY.P:
@@ -684,7 +701,9 @@ func _show() -> void:
 	_coat.visible = not climb
 	_arms.visible = climb
 	_front.visible = curl or b.flat > 0.02
-	if climb: _show_arms(x, left)
+	if lash:
+		for c: CanvasItem in [_coat, _arms, _front]: c.hide()
+	elif climb: _show_arms(x, left)
 	elif b.mode == "hang": _show_caught(x, left)
 	elif curl:
 		var n := maxi(roundi(clampf(b.curl_k, 0.0, 1.0) * 13.0), roundi(minf(b.flat * 1.5, 1.0) * 8.0))
@@ -731,6 +750,9 @@ func _show_coat(x: float, left: int) -> void:
 	var cell := Vector2(fr, 0)
 	if fr < 7 and _up >= 1.5: cell = Vector2(8 + i % 6, 1)
 	elif fr < 7 and _up >= 0.5: cell = Vector2(5 + i % 6 / 2, 1)
+	if b.roped(b.pos.x) and b.mode == "ground":              # 走绳子：胳膊张开找平衡；绳子在晃就蹲低
+		if int(_anim / MS) != int((_anim - get_physics_process_delta_time()) / MS): _tilt = roundi(b.tilt * 2.0)
+		cell = Vector2(5 + _tilt, 6) if b.brace < 0.5 else Vector2(9 + roundi(sin(_anim * 9.0)), 6)
 	_put(_coat, {"place": Vector3(x, 30.0 + roundf(b.bob), left), "cell": cell, "bend": 0.0, "sway": b.hem_x * f, "push": b.push if f > 0.0 else Vector2(b.push.y, b.push.x),
 		"puff": 0.0 if b.puff <= 0.3 else 1.0 if b.puff <= 0.7 else 2.0, "lean": roundf(b.lean * f), "sit": float(maxi(sit, 0)), "hat": Vector2(roundf(b.hat_x * f), roundf(b.hat)), "fold": rows})
 
@@ -755,6 +777,7 @@ func _show_arms(x: float, left: int) -> void:
 
 ## 离脚心 dx 的那一列，地面比脚心那列低几格
 func _drop_at(dx: int) -> int:
+	if b.roped(b.px): return 0                               # 绳子上：身子是正的，不顺着坡歪
 	var c := b.floor_at(b.px)
 	var g := b.floor_at(b.px + clampi(dx, -30, 30))
 	return clampi(roundi(g - c), -7, 7) if g != INF and c != INF else 0
@@ -804,6 +827,7 @@ func _watched() -> bool:
 func hide_now() -> void:
 	if state != FREE: return
 	_feel(player.feet() - Vector2(0, 1), true)
+	_wire(player.feet() - Vector2(0, 1), 0.0)
 	_begin_curl()
 	if _watched():                  # 有人盯着：蜷一下就弹回来
 		_bounce(0.0)
@@ -968,6 +992,7 @@ func _follow(at: Vector2) -> void:
 
 func _play_seq(at: Vector2) -> void:
 	_follow(at)
+	if b.cord != Vector2.ZERO: _wire(at, get_physics_process_delta_time())
 	if state == CURLING:
 		if _t < CURL:
 			if _watched():                                   # 还没蜷好就被看见

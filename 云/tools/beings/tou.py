@@ -975,9 +975,10 @@ SHEN = [ # 0～2 站在井口攥着绳子　3 4 拽　5～7 弯腰等，绳子�
     + [srun(i) for i in range(6)] + [dict(STOP, dy=2.4, lean=1, head=(43, 31), tilt=22, shut=2, sway=1.6, **paws((36, 50), (50, 45), (28, 48), (49, 47))), dict(STOP, flip=1, dy=2.4, lean=1, head=(43.6, 29), tilt=14, shut=2, sway=-1.6, **paws((37, 50), (51, 44), (28, 47.6), (49.6, 46.6))), dict(STOP, flip=1, dy=.3, head=(44, 26.4), tilt=7, **paws((36, 48.6), (51, 42), (28, 44.6), (49.6, 44)))]
 # ═════ 葱爷：西沟口拉吊桥、屋顶种葱的，一颗老葱头。身子是球根，外皮干得翘边，葱管当头发，一把须根当胡子
 ONI = ramp(70, .034, [.42, .55, .67, .77, .86, .93], 34); PAP = ramp(50, .078, [.38, .49, .59, .68, .77], 16); SCA = ramp(122, .080, [.33, .44, .55, .65, .74, .83], -22); DRY = ramp(82, .056, [.42, .52, .62, .72], 10); RTS = ramp(22, .056, [.33, .45, .55, .64, .73], 26); BRD = ramp(84, .020, [.58, .69, .80, .89, .95], 6); UMB = ramp(100, .026, [.56, .67, .78, .87], 8)
+RTF = ramp(10, .040, [.27, .35, .43, .51], 20)       # 远的那条腿、那只手：压暗一档
 def cong(p=None):
     """c = 球根正中，lean = 往后仰几度。手、脚的位置是桥那边定好的，绳子对着它，别挪。脚底往前 0 = 镇坐标 7861"""
-    p = {**dict(c=(36, 51), lean=26, hands=((47, 49), (55, 48)), elbows=None, feet=((44, 63, 0), (52, 63, 0)), hip=((5, 8.6), (8, 7)), knee=((48, 56), (53, 54.6)), grip='攥', shut=0, up=0, sway=0, sit=0, mouth=0), **(p or {})}
+    p = {**dict(c=(36, 51), lean=26, hands=((47, 49), (55, 48)), elbows=None, feet=((44, 63, 0), (52, 63, 0)), hip=((5, 8.6), (8, 7)), knee=((48, 56), (53, 54.6)), grip='攥', shut=0, up=0, sway=0, sit=0, mouth=0, perk=0, brow=0, look=0), **(p or {})}
     L = []; ly = lambda: S(80, 68); (cx, cy), le, w = p['c'], p['lean'], p['sway']; an = np.radians(-le); u = p['up']
     def xy(x, y): return cx+x*np.cos(an)-y*np.sin(an), cy+x*np.sin(an)+y*np.cos(an)
     def t(q): return ' '.join('%.2f,%.2f' % xy(z[0], z[1])+(',%.2f' % z[2] if len(z) > 2 else '') for z in q)
@@ -987,28 +988,28 @@ def cong(p=None):
         for x, y, r in ((-2.6, .1, 1), (3.6, .1, 1.1), (1, .3, 1.2)): lm(s, g(f'{fx-.4},{fy-2.2},1.6 {fx+x*.6},{fy-1.4},{r+.3} {fx+x},{fy-.7+y*.4},{r*.8}'), R, 2)                       # 脚是三根粗须根，叉开踩着
         s.a[64:] = False; return s
     def hand(s, x, y, R):
-        x, y = int(round(x)), int(round(y)); k, ox, oy = {'攥': ('.cd./bcde/accd/bcde/.ab.', -1, -2), '张': ('d.d./.dcd/bccc/.bcd/..a.', -1, -2), '搭': ('.cc./bcde/bdad/a.a.', -1, -1), '撑': ('.cd./bcde/dada', -1, -1)}[p['grip'] if isinstance(p['grip'], str) else p['grip'][R is RTS[:4]]]
+        x, y = int(round(x)), int(round(y)); k, ox, oy = {'攥': ('.cd./bcde/accd/bcde/.ab.', -1, -2), '张': ('d.d./.dcd/bccc/.bcd/..a.', -1, -2), '搭': ('.cc./bcde/bdad/a.a.', -1, -1), '撑': ('.cd./bcde/dada', -1, -1)}[p['grip'] if isinstance(p['grip'], str) else p['grip'][R is RTF]]
         s.px(x+ox, y+oy, k, {'a': R[0], 'b': R[1], 'c': R[2], 'd': R[3], 'e': R[-1]})
     def armof(i, a, R):
         h = p['hands'][i]; a = xy(*a); e = (p['elbows'] or (None, None))[i] or ((a[0]+h[0])/2, (a[1]+h[1])/2+1.8); s = ly(); q = f'{a[0]},{a[1]},2.4 {e[0]},{e[1]},2 {h[0]},{h[1]},1.5'
         flesh(s, ((*a, 2.1), ((a[0]+e[0])/2, (a[1]+e[1])/2+.2, 1.9), (*e, 1.8), ((e[0]+h[0])/2, (e[1]+h[1])/2, 1.6), (*h, 1.3)), R, 4, sh=ONI[0] if i == 0 else None, inner=-80, limb=1); hand(s, *h, R); s.a[64:] = False; return s
     def leaf(x0, n, a, bend, wd, kind='', R=SCA):
         """一根葱管：从脖子里长出来，一路往下坠。折 = 中间折断耷拉下来，花 = 顶上开着葱花球，枯 = 尖儿黄了"""
-        s = ly(); x, y = xy(x0, -11.4); th = np.radians(-le+a); P = [(x, y, wd*.8)]; N = 14; cut = .56 if kind == '折' else 9
+        a, bend = a*(1-.5*p['perk']), bend*(1-1.2*p['perk']); s = ly(); x, y = xy(x0, -11.4); th = np.radians(-le*(1-.5*max(p['perk'], 0))+a); P = [(x, y, wd*.8)]; N = 14; cut = .56 if kind == '折' else 9
         for i in range(1, N+1):
             k = i/N; th += np.radians(bend+w*.9*(k > .2))/N*(1+k)
-            if k > cut: th += np.radians(118 if a > -8 else -118); cut = 9
+            if k > cut: th += np.radians((118 if a > -8 else -118)*(1-.45*p['perk'])); cut = 9
             x += n/N*np.sin(th); y -= n/N*np.cos(th); P.append((x, y, wd*(1.06-.62*k**1.6) if kind != '花' else wd*.72))
         q = ' '.join('%.2f,%.2f,%.2f' % z for z in P); M = lm(s, q, R, 2); c, nn = spine(q, 1); m = len(c); s.line(M, ' '.join('%.2f,%.2f' % tuple(c[int(z*(m-1)), :2]+nn[int(z*(m-1))]*np.sign(nn[int(z*(m-1))][0]*-1 or 1)*wd*.42) for z in (.06, .3, .5)), R[-1])
         if kind == '枯': j = int(m*.74); s.cut(M, s_poly(c[j:, :2], 2.4), DRY[1]); s.cut(M, s_poly(c[int(m*.86):, :2], 2), DRY[2])
         if kind == '折': j = int(m*.56); s.line(M, '%.2f,%.2f %.2f,%.2f' % (*(c[j, :2]-nn[j]*wd), *(c[j, :2]+nn[j]*wd)), R[0]); s.cut(M, s_poly(c[int(m*.84):, :2], 2), DRY[1])
         if kind == '花':
             v(s, f'{x-3.6},{y-.4} {x-2.6},{y-3.4} {x+.4},{y-4.6} {x+3.2},{y-3} {x+3.8},{y+.2} {x+2},{y+2.4} {x-1.8},{y+2.4}', UMB, 3, sh=SCA[1])
-            for dx, dy, c_ in ((-2, -2, 3), (1, -3, 3), (2, -1, 2), (-1, 0, 2), (-3, 0, 1), (0, 1, 1), (2, 1, 0), (0, -2, 1)): s.px(int(round(x+dx)), int(round(y+dy)), 'a', {'a': UMB[c_]})
+            s.cut(s.a.copy(), f'{x-.6},{y-4.8} {x+4.4},{y-4} {x+4.2},{y+.6} {x+1.6},{y-1}', UMB[3]); s.cut(s.a.copy(), f'{x-4.4},{y-.2} {x-1},{y+.6} {x+2.4},{y+3} {x-3},{y+3}', UMB[0]); s.px(int(round(x-2)), int(round(y-2)), 'aa', {'a': UMB[2]})
         return s
     def s_poly(c, r): return ' '.join(f'{x-r:.2f},{y-r*.4:.2f}' for x, y in c[::4])+' '+' '.join(f'{x+r:.2f},{y+r*.4:.2f}' for x, y in c[::-4])
     L += [leaf(-1.4, 19, -30, -34, 1.5, '枯', SCA[:5]), leaf(1.4, 20, 14, 26, 1.5, '', SCA[:5]), leaf(.4, 23, -4, 8, 1.2, '花', SCA[:5])]
-    L += [leg(1, RTS[:4]), armof(1, (6, -1.4), RTS[:4])]
+    L += [leg(1, RTF), armof(1, (6, -1.4), RTF)]
     # 球根：下半鼓，脖子收得细，一道一道的筋从脖子拉到根
     s = ly(); M = v(s, t([(-2.6, -13), (-4.6, -9.4), (-9, -5), (-11.4, .6), (-10.4, 6), (-5.6, 10.4), (0, 11.4), (5.6, 10.2), (10.2, 6), (11, .6), (8.8, -5), (4.6, -9.4), (2.6, -13)]), ONI, 10, bias=.02)
     for f, c in ((-.46, 2), (-.1, 3), (.3, 3), (.72, 2)): s.line(M, t([(f*3, -11.4), (f*8.6, -5), (f*11.4, .8), (f*9.6, 6.4), (f*3, 11)]), ONI[c])
@@ -1021,8 +1022,8 @@ def cong(p=None):
     # 脸：眼皮耷拉，两撮干皮当眉毛，鼻头是个小疙瘩，须根胡子往下坠
     s = ly(); f = lambda x, y: xy(x, y-u)
     for x, y in ((3.4, -3.4), (8, -3.2)):
-        ex, ey = (int(round(z)) for z in f(x, y)); s.px(ex-1, ey-1, {0: 'bbb/kwk/.a.', 1: 'aaa/kkk', 2: 'kwk/kkk'}[p['shut']], {'k': '#22130f', 'w': '#ffe8c0', 'a': ONI[1], 'b': ONI[2]})
-    for q in ([(1, -5.4), (3.4, -6.8), (5.4, -5.6)], [(7, -5.8), (9.2, -6.4), (10.6, -4.8)]): lm(s, ' '.join('%.2f,%.2f,.8' % f(*z) for z in q), PAP[1:], 1)
+        ex, ey = (int(round(z)) for z in f(x, y)); s.px(ex-1, ey-1, {0: 'bbb/kwk/.a.', 1: 'aaa/kkk', 2: 'wkk/wkk/.w.', 3: 'kkk/kwk/kkk', 4: 'bbb/wkk'}[p['shut']], {'k': '#22130f', 'w': '#ffe8c0', 'a': ONI[1], 'b': ONI[2]})
+    for q in ([(1, -5.4), (3.4, -6.8), (5.4, -5.6)], [(7, -5.8), (9.2, -6.4), (10.6, -4.8)]): lm(s, ' '.join('%.2f,%.2f,.8' % f(z[0], z[1]-p['brow']) for z in q), PAP[1:], 1)
     n = f(6.6, -.6); v(s, f'{n[0]-1.6},{n[1]+.6} {n[0]-.4},{n[1]-1.4} {n[0]+1.8},{n[1]-.6} {n[0]+1.6},{n[1]+1.4} {n[0]-.4},{n[1]+1.8}', [ONI[1], PAP[2], PAP[3], PAP[4]], 1)
     if p['mouth']: m_ = f(6.4, 2.6); s.px(int(round(m_[0]))-1, int(round(m_[1])), '.kk/kkk', {'k': '#3a1d18'})
     b_ = f(5.4, 2); s.fill(s.limb(f'{b_[0]-.6},{b_[1]+1},4 {b_[0]+w*.3-.4},{b_[1]+7},1.6') & M, ONI[2])
@@ -1031,10 +1032,38 @@ def cong(p=None):
     L += [leaf(-1.6, 21, -14, -22, 1.8), leaf(1, 19, 4, 10, 1.7, '折'), leaf(-.2, 13, -40, -60, 1.4, '枯')]
     s = ly(); v(s, t([(-3.2, -9.6), (-3, -13.4), (0, -14.6), (3, -13.4), (3.2, -9.6), (0, -8.8)]), [ONI[2], ONI[3], ONI[4], ONI[5]], 2); s.line(s.a, t([(-1, -13.4), (-1, -9.6)]), ONI[2]); s.line(s.a, t([(1.4, -13.4), (1.6, -9.6)]), SCA[4]); L.append(s)      # 脖子：葱白，套在葱管外头
     L.append(armof(0, (-1.4, -.6), RTS)); return L
-CONG = [ # 0 坐着往后坠，拽着绳　1 坐在地上仰头看桥　2 坐回小凳
-    dict(),
-    dict(c=(33, 51), lean=22, hands=((23, 62), (39, 58)), elbows=((25.6, 55), (39.6, 55)), feet=((46, 63, -8), (51, 62, -14)), knee=((42.6, 54.6), (46.6, 55)), grip=('搭', '撑'), up=2.4, shut=2, mouth=1, sway=1.6),
-    dict(c=(23, 40), lean=4, hands=((21, 50), (30, 50)), elbows=((17.4, 46.6), (32.4, 45.6)), feet=((25, 63, 0), (32, 63, 0)), hip=((1, 9.4), (5.4, 9)), knee=((27.4, 52.6), (33.6, 52.4)), grip='搭', up=1.6, sit=1)]
+def _co(town, le, **k):
+    """town = 左手、右手、左脚、右脚、球根正中，镇坐标，照 给sand-beings_葱爷拉桥.md"""
+    q = [(x-7861+36, y+2429+63) for x, y in town]; f = k.pop('tip', (0, 0)); kn = k.pop('dk', ((3, -8), (3, -9.4))); return dict(c=q[4], lean=le, hands=(q[0], q[1]), feet=((*q[2], f[0]), (*q[3], f[1])), knee=tuple((q[2+i][0]+kn[i][0], q[2+i][1]+kn[i][1]) for i in (0, 1)), **k)
+def mix(a, b, t, **k):
+    """两格之间补一格。数字走中间，抓法和眼神到一半就换"""
+    d = dict(c=(36, 51), lean=26, hip=((5, 8.6), (8, 7)), elbows=None, grip='攥', shut=0, up=0, sway=0, mouth=0, perk=0, brow=0); a, b = {**d, **a}, {**d, **b}
+    def m(x, y): return x if x is y or isinstance(x, str) or isinstance(y, str) or x is None or y is None else tuple(m(i, j) for i, j in zip(x, y)) if isinstance(x, tuple) else x+(y-x)*t
+    o = {q: (b if t >= .5 else a)[q] if q in ('shut', 'mouth', 'grip') or None in (a[q], b[q]) else m(a[q], b[q]) for q in a}; return {**o, **k}
+PU = [_co(((7872, -2443), (7880, -2444), (7869, -2429), (7877, -2429), (7861, -2441)), 26),
+      _co(((7875, -2444), (7883, -2444), (7870, -2429), (7878, -2429), (7865, -2443)), 15, brow=.8, sway=-5, shut=3, dk=((2, -8.6), (2.4, -10))),
+      _co(((7871, -2442), (7879, -2443), (7869, -2429), (7877, -2429), (7859, -2441)), 33, shut=1, sway=7, dk=((1.6, -6.6), (2, -8))),
+      _co(((7872, -2443), (7880, -2444), (7869, -2429), (7877, -2429), (7861, -2441)), 28, shut=1, sway=2)]
+SE = _co(((7873, -2443), (7881, -2444), (7869, -2429), (7877, -2429), (7863, -2442)), 20, shut=2, up=2, brow=1.4, perk=.9, mouth=1)
+LG = [_co(((7871, -2448), (7880, -2450), (7869, -2429), (7877, -2430), (7857, -2441)), 40, grip='张', elbows=((38, 55), (45, 54.4)), shut=3, brow=1.6, mouth=1, sway=-10, perk=.3, tip=(-6, -14)),
+      _co(((7847, -2434), (7870, -2447), (7872, -2434), (7877, -2437), (7857, -2441)), 52, grip=('撑', '张'), elbows=((22, 52), (41, 51)), shut=1, brow=-.4, mouth=1, sway=14, perk=-.3, tip=(-40, -46), dk=((-5, -4), (-5, -5))),
+      _co(((7848, -2430), (7864, -2434), (7871, -2429), (7876, -2430), (7858, -2440)), 22, grip=('撑', '搭'), elbows=((25, 55), (39, 53)), shut=2, up=3, brow=1.2, mouth=1, sway=2, tip=(-8, -14), dk=((-3.4, -8), (-3.6, -7.6))),
+      _co(((7850, -2434), (7867, -2437), (7860, -2429), (7867, -2429), (7860, -2443)), -8, grip=('张', '搭'), elbows=((23, 51), (43, 50)), hip=((-1, 9.4), (4, 9)), shut=1, sway=-4, dk=((1.6, -3.6), (2, -3.6))),
+      dict(c=(23, 40), lean=4, hands=((21, 50), (30, 50)), elbows=((17.4, 46.6), (32.4, 45.6)), feet=((25, 63, 0), (32, 63, 0)), hip=((1, 9.4), (5.4, 9)), knee=((27.4, 52.6), (33.6, 52.4)), grip='搭', up=2, shut=2, brow=.6)]
+UP = dict(c=(32, 44), lean=0, hands=((20, 53), (42, 50)), elbows=((20, 46), (42.6, 45)), feet=((30, 63, 0), (37, 63, 0)), hip=((-2, 9.6), (3.4, 9.4)), knee=((31.4, 57.6), (38, 57.4)), grip='搭', shut=1)
+CONG = [ # 0 拽着　1 桥要拖他　2 被拖过去　3 往回坐　4 坐到底，葱叶甩过去　5 收回来　6 歇一口气，肩膀落下
+    PU[0], mix(PU[0], PU[1], .4, sway=6, shut=0, hands=PU[0]['hands']), PU[1], mix(PU[1], PU[2], .5, sway=-9, shut=3, brow=-.5, hands=PU[1]['hands']), PU[2], mix(PU[2], PU[3], .5, sway=-4, shut=1, hands=PU[2]['hands']), PU[3],
+    # 7 愣住　8 葱叶全竖起来，抬头看　9 落回去一点　10 眨一下
+    mix(PU[0], SE, .4, shut=3, perk=-.25, hands=PU[0]['hands']), {**SE, 'perk': 1.15, 'up': 2.6}, SE, {**SE, 'shut': 1, 'brow': .6, 'perk': .8},
+    # 11 手一松　12 往后倒　13 坐到地上，脚翘起来　14 弹一下　15 脚落下
+    LG[0], mix(LG[0], LG[1], .5, sway=-14, grip='张', shut=3, c=(32, 52), elbows=((37, 53), (45, 51))), LG[1], mix(LG[1], LG[2], .3, sway=-12, shut=1, perk=.2), mix(LG[1], LG[2], .75, sway=6, shut=0),
+    # 16 抬头看桥　17 疙瘩卡住，一缩　18 缩着往上瞄　19 松口气
+    LG[2], {**LG[2], 'c': (33, 52), 'up': -1, 'shut': 1, 'brow': -1, 'perk': 1.1, 'mouth': 0, 'lean': 18}, {**LG[2], 'c': (33, 52), 'up': 1, 'shut': 4, 'perk': .8, 'mouth': 0, 'lean': 18}, {**LG[2], 'mouth': 0, 'shut': 1, 'brow': 0, 'up': .6, 'sway': -2},
+    # 20 往前倾，撑腿　21 站起来一半　22 站直　23 24 拍屁股上的土
+    mix(LG[2], LG[3], .5, sway=8, shut=1, mouth=0, grip=('撑', '搭')), LG[3], {**UP, 'sway': 5}, {**UP, 'hands': ((18, 52), (42, 50)), 'elbows': ((19.4, 45.4), (42.6, 45)), 'sway': -3, 'lean': 3}, {**UP, 'hands': ((23, 56), (42, 50)), 'elbows': ((18.6, 50), (42.6, 45)), 'sway': 2, 'lean': 5},
+    # 25 往后退一步　26 往下坐　27 坐实　28 坐在凳上看桥　29 眨眼　30 低头歇着　31 葱叶晃
+    {**UP, 'c': (28, 43.4), 'lean': 4, 'hands': ((22, 53), (37, 51)), 'elbows': ((18, 47), (38.6, 46)), 'feet': ((25, 63, 0), (35, 62, 14)), 'knee': ((27, 56.6), (34.6, 56)), 'sway': 4},
+    {**mix(UP, LG[4], .7), 'c': (24, 41), 'lean': -5, 'shut': 1, 'sway': -7, 'up': 0}, {**LG[4], 'c': (23, 41), 'shut': 1, 'up': 0, 'sway': 8, 'brow': 0}, LG[4], {**LG[4], 'shut': 1, 'sway': 2}, {**LG[4], 'up': 0, 'shut': 0, 'brow': 0, 'sway': 1}, {**LG[4], 'up': 0, 'shut': 0, 'brow': 0, 'sway': 5}]
 WHO3 = {'chi': (chi, CHI), 'ding': (ding, DING), 'cui': (cui, CUI), 'han': (han, HAN), 'tao': (tao, TAO), 'sao': (sao, SAO), 'piao': (piao, PIAO), 'tang': (gek, TANG), 'dian': (dian, DIAN), 'bian': (bian, BIAN), 'daz': (daz, DAZ), 'shen': (shen, SHEN), 'cong': (cong, CONG)}
 def cells(n): f, P = WHO3[n]; return [bake(f(p)) for p in P]
 def look(n, out, k=1, cols=6, sc=5):
@@ -1058,8 +1087,13 @@ def check(n):
         if w: print(n, k, w); bad += 1
     print(n, len(P), '格，毛病', bad); return bad
 if __name__ == '__main__' and sys.argv[1] == '看': check(sys.argv[3]); look(sys.argv[3], sys.argv[2])
+HOLD = [0]*6+[1, 2, 2, 3, 4, 4, 4, 5]+[6]*7+[0]*5+[1, 2, 3, 4, 4, 5]+[6]*8+[0]*4
+CONGA = {'idle': dict(frames=HOLD, loop=True, note='拽着绳往后坠。桥一沉把他拖过去，他再一屁股坐回来'), 'see': dict(frames=[7, 7, 8, 9, 9, 9, 10, 9, 9, 9], loop=False, note='看见滑子掉头：愣一下，葱叶竖起来'),
+         'let_go': dict(frames=[11, 12, 13, 13, 14, 15, 16, 16, 16, 16, 17, 17, 18, 18, 18, 19, 19, 19, 20, 21, 21, 22, 23, 24, 23, 24, 22, 25, 26, 27, 27, 28, 28, 28], loop=False, note='松手、坐倒、抬头看桥卡住、站起来拍土、坐回小凳'),
+         'stool': dict(frames=[28]*10+[29]+[28]*6+[30]*6+[31, 31]+[30]*5+[29]+[30]*4+[31]*2+[28]*3, loop=True, note='桥放下以后，坐在小凳上看一眼桥，低头歇着')}
+ROPE_AT = {**{k: '平时1' for k in (0, 1, 7)}, 2: '平时2', 3: '平时2', 4: '平时3', 5: '平时3', 6: '平时4', 8: '看见灯掉头', 9: '看见灯掉头', 10: '看见灯掉头', 11: '1_手一松', 12: '2_绳往上抽', 13: '2_绳往上抽', 14: '3_疙瘩卡住', 15: '3_疙瘩卡住', 16: '3_疙瘩卡住', 17: '4_绳一抖', 18: '4_绳一抖'}      # 哪一格配哪一拍的绳；没写的都是 5_留下的
 DST3 = OUT+'/正式/三处偷'; PAT = HERE+'/../../../cloud_steam/art/patrol/'
-NAME = {'shen': ('sand_roper', '绳姨：井口放绳子的，一只獾，斜挎一盘绳。不抓人', {
+NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳子。脚底对镇坐标 (7861, -2429)，每一格都一样，走动画在格子里头了', CONGA), 'shen': ('sand_roper', '绳姨：井口放绳子的，一只獾，斜挎一盘绳。不抓人', {
     'walk': dict(frames=list(range(16, 26)), loop=True, note='每帧往前 1.6 像素'), 'shake': dict(frames=[26, 26, 27, 28, 29, 28, 29, 30, 30, 26, 26], loop=False, note='走几步停下来，扯出一截绳子抖两下'),
     'run': dict(frames=list(range(31, 37)), loop=True, note='底下拽绳，跑回井口。每帧往前 4.6 像素'), 'turn': dict(frames=[37, 37, 38, 39], loop=False, note='先低头再转身。最后一帧已经朝左：放完再翻面')}),
  'daz': ('sand_sentry', '大个：粮水铺看缸的，一头老犀牛，拄着量水的木杆。眼神不好，缸得凑近了用手摸着数', {
@@ -1091,11 +1125,12 @@ NAME = {'shen': ('sand_roper', '绳姨：井口放绳子的，一只獾，斜挎
 def out(n):
     import json
     who, note, more = NAME[n]; assert not check(n); C = cells(n); d = f'{DST3}/{who}'; os.makedirs(d, exist_ok=True)
-    J = json.load(open(f'{PAT}{who}/{who}.json')) if n != 'sao' else dict(_comment='tools/beings/tou.py 画的，脆哥那套的写法', frame=[80, 68], sheet='sand_caisao.png', count=0, cols=5, anchor=[36, 63], faces='right', ms=100, note='', anims={
+    J = json.load(open(f'{PAT}{who}/{who}.json')) if n not in ('sao', 'cong') else dict(_comment='tools/beings/tou.py 画的', frame=[80, 68], sheet=f'{who}.png', count=0, cols=8, anchor=[36, 63], faces='right', ms=100, note='', anims={}) if n == 'cong' else dict(_comment='tools/beings/tou.py 画的，脆哥那套的写法', frame=[80, 68], sheet='sand_caisao.png', count=0, cols=5, anchor=[36, 63], faces='right', ms=100, note='', anims={
         'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 2, 0, 1, 1, 3, 3, 3, 3, 0, 0, 1, 1, 4, 4, 5, 5], loop=True, note='蹲着喘气，慢吞吞眨眼，往边上瞟一眼，把筐往上推一推'), 'walk': dict(frames=list(range(6, 14)), loop=True, note='一摇一摆，一格 1.6 像素')}); c = J['cols']; old = J['count']
     for k, suf in ((1, ''), (0, '_素')):
         w = Image.new('RGBA', (c*80, -(-len(C)//c)*68)); [w.paste(Image.fromarray(q[k]), (i % c*80, i//c*68)) for i, q in enumerate(C)]; w.save(f'{d}/{who}{suf}.png')
     J.pop('tops', None); J.update(_comment=J['_comment'].replace(J['_comment'].split(' ')[0], 'tools/beings/tou.py'), frame=[80, 68], anchor=[36, 63], count=len(C), note=note, eyes=[None]*len(C), look=[0]*len(C)); J['anims'].update(more)
+    if who == 'sand_cong': J['rope'] = [ROPE_AT.get(i, '5_留下的') for i in range(len(C))]                    # 每一格配 9_老吊桥/件.json 里哪一拍的绳
     if who == 'sand_roper': J.update(walk=16, run=46)
     if who == 'sand_sentry':
         J['anims']['stunned'] = dict(frames=list(range(30, 36)), loop=True)                                  # 弹开、爬起来由 pack_sheets.py 接上，这里别接，不然接两遍

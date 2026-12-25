@@ -9,14 +9,16 @@ extends Node2D
 ## 收场：肚子越鼓越大 → 停住 → 嗝 → 管子崩开 → 瘫成一张皮。记 pump_gone：不吼了，小耳朵跟着睡，墙没了。
 ## 以后：渠尾的水慢慢涨回来一截（_rise），淘叔掏出耳朵里的布，说一句「这几天水自己会走」，她走远了他就收工，再也不来（_farewell，记 tao_told）。
 ##
-## 图 → art/newlook/drinker/，tools/drinker_pack.py 从 云/art/sand_town/大喝水的/动/ 拼的，100 毫秒一格：喝、停、吼 接着 beat() 走，塞、崩 接着 _end 走，崩完最后一格一直留着。泥袋还是替身。走近了才读，走远了放掉。
+## 图 → art/newlook/drinker/，tools/drinker_pack.py 从 云/art/sand_town/大喝水的/动/ 拼的，100 毫秒一格：喝、停、吼 接着 beat() 走，塞、崩 接着 _end 走，走近了才读，走远了放掉。小件.png 是泥袋和拧着、掉下来的网，一直在。
+## 崩完换成残骸：身 在人后头，前 在人前头（_fore）；晾布等她离开这屏再回来才有。
+## 打瞌睡：连着三口没碰上人，她又在看得见它、离眼睛 200 以外的地方，下一口就不喝了，睡过去，也不吼。走近 200 以内、附近有东西响、推泥袋，都会惊醒：
+##   睁眼瞪着，到下一口才接着喝。睡着和瞪着都算「停」（phase 是 1）：不吸不吹，网拧得下来，推下去的泥袋等着下一口喂进去。
 
 const DATA := "res://data/drinker.json"
 const EARS := preload("res://scripts/ears.gd")
 const RESIDENT := preload("res://scripts/resident.gd")
 const DARK := Color8(31, 21, 25)
 const LIT := Color8(246, 206, 150)
-const BRASS := Color8(150, 116, 76)
 const MUD := Color8(104, 66, 46)
 const GRASS := Color8(98, 96, 58)
 const WATER := Color8(240, 206, 168)
@@ -57,6 +59,13 @@ var _kit: Dictionary = {}              # 件.json
 var _pic: Texture2D
 var _rock: Texture2D
 var _asked: bool = false               # 图正在读
+var _bits: Texture2D                   # 小件.png
+var _fore: Node2D                      # 人前头那层
+var _cloth: bool = false               # 残骸上晾着布了
+var _quiet: int = -1                   # 连着几口没碰上人
+var _nap: bool = false                 # 这一口在打瞌睡（惊醒了也还算，到下一口为止）
+var _woke: float = -1.0                # 这口气第几秒惊醒的
+var _last: float = 0.0                 # 上一帧这口气第几秒
 
 func build(l: Node) -> void:
 	law = l
@@ -68,11 +77,17 @@ func build(l: Node) -> void:
 	all = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	_kit = JSON.parse_string(FileAccess.get_file_as_string(KIT + "件.json"))
 	air = EARS.book().breath
+	if ResourceLoader.exists(KIT + "小件.png"): _bits = load(KIT + "小件.png")
+	_fore = Node2D.new()
+	_fore.z_index = int(area.town.Z.player) - int(area.town.Z.out_prop) + 1
+	_fore.draw.connect(_draw_fore)
+	add_child(_fore)
 	z_index = area.chen_z - int(area.town.Z.player) + int(area.town.Z.out_prop)
 	for w: Dictionary in all.wells.at: _wells.append({"x": float(w.x), "y": float(w.y), "floor": float(w.floor), "a": 0.0, "av": 0.0, "b": 0.0, "bv": 0.0, "wind": 1.0, "held": false, "told": false})
 	if ResourceLoader.exists(KIT + "井架.png"): _beam = load(KIT + "井架.png")
 	process_physics_priority = 12
 	gone = main.flag(str(all.flag))
+	_cloth = gone
 	if gone: _end = 99.0
 	else:
 		for w: Array in all.walls:
@@ -115,14 +130,52 @@ static func _pit(x: float) -> float:
 func beat() -> float:
 	return EARS.breath(air, main.clock)
 
-## 0 吸 1 停 2 吐
+## 0 吸 1 停 2 吐。打瞌睡算停
 func phase() -> int:
+	if _nap: return 1
 	var u: float = beat()
 	return 0 if u < float(air.suck) else 1 if u < float(air.suck) + float(air.stop) else 2
 
 ## 卡住了，或者已经没了：不吼了（ears.gd、law.gd 来问）
 func choked() -> bool:
 	return gone or _end >= 0.0
+
+# ---------------------------------------------------------------- 打瞌睡
+## 这一口没在吼（ears.gd、law.gd 来问）
+func napping() -> bool:
+	return _nap
+
+func _doze() -> void:
+	var u: float = beat()
+	var q: Dictionary = all.nap
+	var close: bool = (main.player.position - home).distance_to(_v(q.eye)) < float(q.wake)
+	if u < _last:                                                  # 又一口
+		_quiet = 0 if _nap else _quiet + 1
+		_nap = _quiet >= int(q.after) and _near() and not close
+		_woke = -1.0
+	_last = u
+	if close or not _her.is_empty() or _twist >= 0.0 or not _bag.is_empty():
+		_quiet = -1
+		_startle()
+
+## 有东西响了（law.noise 转过来）：at 在哪响（世界坐标），far 传多远
+func hear(at: Vector2, far: float) -> void:
+	if _nap and (at - home).distance_to(_v(all.nap.eye)) < maxf(far, float(all.nap.hear)): _startle()
+
+func _startle() -> void:
+	if not _nap or _woke >= 0.0 or beat() > EARS.beat(air) - 0.7: return      # 本来就快醒了
+	_woke = beat()
+	law.sfx("tools_clink")
+
+## 睡的图一圈四秒，一口气九秒半：先从吼完那个样子接进去打个小盹，再睡两圈，末了正好接上喝的第一格
+func _nap_cell() -> int:
+	var i: int = int(beat() * 10.0)
+	if _woke < 0.0: return 6 + i if i < 9 else 22 - i if i < 16 else (i - 10) % 40
+	var n: int = int((beat() - _woke) * 10.0)
+	var left: int = int((EARS.beat(air) - beat()) * 10.0)
+	if n < 3: return 28 + n                                        # 一激灵
+	if left < 12: return (44 - left) % 40                          # 眼皮又往下掉，接着喝
+	return 30 + int([0, 1, 2, 1][int((n - 2) / 3.0) % 4])
 
 ## 走近了镜头往它那边挪，看得见整个肚子
 func look() -> Vector2:
@@ -151,6 +204,7 @@ func run(what: String) -> bool:
 		return true
 	if not _bag.is_empty(): return false
 	if not main.memory.get("mud_rim", false) and not law.eco.drop(str(all.mud.item), 1, true).ok: return false
+	_startle()
 	main.memory["mud_rim"] = true                              # 推下去半路退出的：袋子还在西沿
 	_bag = {"st": "down", "t": 0.0}
 	law.sfx("pat")
@@ -195,6 +249,7 @@ func _roll(dt: float) -> void:
 
 func _choke(what: String) -> void:
 	_what = what
+	_nap = false
 	_lag = maxf(1.5 - beat(), 0.0)
 	_end = 0.0 if _lag > 0.0 else 0.3          # 过了 1.5 秒才卡住的：直接从管子猛抽那一下接
 	if not main.flag(str(all.fed)): main.open_up(str(all.fed))
@@ -244,6 +299,7 @@ func _carry_her(dt: float) -> void:
 	if f >= 1.0:
 		if _her.net and not _net_off():
 			law.sfx("tools_clink")
+			main.memory["net_rim"] = true                     # 网跟着她落在西沿
 			main.open_up(str(all.net))
 		_her.shook += dt
 		for k: String in ["left", "right", "up", "down", "jump", "hide"]:
@@ -385,6 +441,7 @@ func _physics_process(dt: float) -> void:
 		_checked = true
 		var at: Vector2 = main.player.position - home
 		if at.x > 4506.0 and at.x < 4745.0 and at.y > -1900.0 and at.y < -1440.0: main.player.place(home + _v(all.rim) - Vector2(0, 1))
+	if _end < 0.0 and _stone < 0.0: _doze()
 	if not _her.is_empty(): _carry_her(dt)
 	elif _twist >= 0.0: _twisting(dt)
 	elif _end < 0.0: _wind(dt)
@@ -502,7 +559,10 @@ func _process(_dt: float) -> void:
 	var mid: Vector2 = area.origin + main.VIEW / 2.0 - home
 	_fetch(mid)
 	visible = mid.x > 3700.0 and mid.x < 5400.0 and mid.y > -1950.0 and mid.y < -900.0 or not gone and _rack() and absf(mid.x - _bag_at().x) < 400.0 or _wells.any(_well_near.bind(mid))
-	if visible: queue_redraw()
+	if gone and not _cloth and _end > float(all.end.flat) and (absf(mid.x - 4640.0) > 460.0 or absf(mid.y + 1490.0) > 260.0): _cloth = true      # 这一屏看不见了才晾上
+	if visible:
+		queue_redraw()
+		_fore.queue_redraw()
 
 ## 图不小，走近才读，后台读，走远放掉
 func _fetch(mid: Vector2) -> void:
@@ -528,15 +588,33 @@ func _cell() -> Array:
 	if gone or _end >= float(q.pop): return ["崩", clampi(int((_end - float(q.pop)) * 10.0), 0, _kit.clips["崩"]["身"].size() - 1)]
 	if _lag > 0.0: return ["喝", clampi(int((1.5 - _lag) * 10.0), 0, 14)]
 	if _end >= 0.0: return ["塞", mini(int(_end * 10.0), 29)]
+	if _nap: return ["睡", _nap_cell()]
 	var u: float = beat()
 	var from: Array = [0.0, float(air.suck), float(air.suck) + float(air.stop)]
 	var n: String = ["喝", "停", "吼"][phase()]
 	return [n, clampi(int((u - float(from[phase()])) * 10.0), 0, _kit.clips[n]["身"].size() - 1)]
 
-func _put(i: int) -> void:
+func _put(i: int, on: Node2D = null) -> void:
 	if i < 0: return
+	if on == null: on = self
 	var q: Array = _kit.parts[i]
-	draw_texture_rect_region(_pic, Rect2(q[4], q[5], q[2], q[3]), Rect2(q[0], q[1], q[2], q[3]))
+	on.draw_texture_rect_region(_pic, Rect2(q[4], q[5], q[2], q[3]), Rect2(q[0], q[1], q[2], q[3]))
+
+## 小件.png 里第 row 行第 col 格，一格 40×40，左上角放在 at
+func _bit(row: int, col: int, at: Vector2, on: Node2D = null) -> void:
+	if on == null: on = self
+	if _bits != null: on.draw_texture_rect_region(_bits, Rect2(at.round(), Vector2(40, 40)), Rect2(col * 40, row * 40, 40, 40))
+
+## 崩完了，摊着
+func _flat() -> bool:
+	return _pic != null and _end >= float(all.end.pop) and int(_cell()[1]) == _kit.clips["崩"]["身"].size() - 1
+
+func _draw_fore() -> void:
+	if _flat():
+		_put(_kit["残骸"]["前"], _fore)
+		if _cloth: _put(_kit["残骸"]["晾布"], _fore)
+	if not _her.is_empty() and _her.net and _her.t > float(all.pull) + float(all.stuck) and not _net_off():      # 抱着网飞
+		_bit(1, 9, main.player.position - home + Vector2(-20, -39), _fore)
 
 func _draw() -> void:
 	_draw_wells()
@@ -549,9 +627,10 @@ func _draw() -> void:
 		if not (_stone >= 0.0 or _what == "stone"): _draw_stone()
 		_put(q["后"][i])
 		_put(wet["后"][w])
-		_put(q["身"][i])
+		_put(_kit["残骸"]["身"] if _flat() else q["身"][i])
 		if _stone >= 0.0 or _what == "stone": _draw_stone()
-		_draw_net(q["网"][i])
+		_draw_net(q, i)
+		if _what == "mud" or gone and not _net_off(): _put(q["泥"][i] if q.has("泥") else _kit.clips["塞"]["泥"][0])
 		_put(wet["前"][w])
 		_put(q["泄"][i])
 		_put(q["板"][i])
@@ -579,15 +658,17 @@ func _draw_stone() -> void:
 	draw_texture(_rock, Vector2(-30, -21))
 	draw_set_transform(Vector2.ZERO)
 
-## 管口的滤网。每被吸上去一回就歪一点；掉了、正抱着它飞，就不画
-func _draw_net(i: int) -> void:
-	if _net_off() or _her.get("net", false) and _her.t > float(all.pull) + float(all.stuck): return
-	var tilt: float = 0.14 * int(main.memory.get("pump_loose", 0)) if _end < 0.0 else 0.0
-	if _twist >= 0.0: tilt += 0.9 * _twist / float(all.twist)
-	var m: Vector2 = _v(all.mouth) + Vector2(0, -4)
-	draw_set_transform(m - m.rotated(tilt), tilt)
-	_put(i)
-	draw_set_transform(Vector2.ZERO)
+## 管口的滤网。每被吸上去一回就松一扣，歪一点；拧下来的掉在管口边上，抱着飞出来的落在西沿
+func _draw_net(q: Dictionary, i: int) -> void:
+	if _net_off():
+		if main.memory.get("net_rim", false): _bit(1, 10, _v(all.rim) + Vector2(-66, -28))
+		else: _bit(1, 8, Vector2(4454, _pit(4474.0) - 28.0))
+		return
+	if _her.get("net", false) and _her.t > float(all.pull) + float(all.stuck): return
+	var n: int = clampi(int(main.memory.get("pump_loose", 0)), 0, 2)
+	var turn: float = lerpf(8.0 * n, 51.0, clampf(_twist / float(all.twist), 0.0, 1.0))
+	if _twist >= 0.0 and turn >= 16.0: _bit(1, clampi(roundi((turn - 16.0) / 5.0), 0, 7), Vector2(4480, -1490))
+	else: _put(q["网" if n == 0 else "网%d" % n][i])
 
 ## 风、草、泥：吸的时候往管口去，吐的时候从网上喷开，顺着台阶一路吹上西沿
 func _draw_blast() -> void:
@@ -616,36 +697,27 @@ func _draw_blast() -> void:
 			var at: Vector2 = m + Vector2.from_angle(PI + 0.9 * (_r(i) - 0.2)) * (90.0 + 150.0 * _r(i + 5)) * t2 + Vector2(0, 150.0 * t2 * t2)
 			if at.y < _pit(at.x): draw_rect(Rect2(at.round(), Vector2(3, 2)), GRASS if i % 3 == 0 else MUD)
 
-func _sack(at: Vector2, turn: float, tall: float = 1.0) -> void:
-	draw_set_transform(at.round() + Vector2(0, roundf(-8.0 * tall)), turn, Vector2(1.0 + (1.0 - tall) * 0.5, tall))
-	if _beam != null:
-		draw_texture_rect_region(_beam, Rect2(-10, -12, 20, 20), Rect2(64, 20, 20, 20))
-		draw_set_transform(Vector2.ZERO)
-		return
-	draw_rect(Rect2(-9, -7, 18, 15), MUD)
-	draw_rect(Rect2(-9, -7, 18, 2), Color8(176, 120, 84))
-	draw_rect(Rect2(-3, -11, 6, 4), Color8(150, 104, 74))
-	draw_set_transform(Vector2.ZERO)
+## 一袋稀泥，袋底正中在 at。col：0 立着 1 坐扁 2 躺着，3 往后是滚的八个方向，每个往右多倒 45 度
+func _sack(at: Vector2, col: int = 0) -> void:
+	_bit(0, col, at - Vector2(20, 32))
 
 func _draw_mud() -> void:
 	var rim: Vector2 = _v(all.rim)
 	if _bag.is_empty():
-		if main.memory.get("mud_rim", false): _sack(rim + Vector2(-16, 0), 0.0)
+		if main.memory.get("mud_rim", false): _sack(rim + Vector2(-16, 0))
 		elif not gone and _rack():
-			if _rope.spec.has("on_mud"): _sack(_rope.position - home + Vector2(-4.0 * _rope.facing, 0), 0.0, 0.8)      # 坐扁了
-			else: _sack(_bag_at(), 0.0)
-	else:
-		var tick: float = floorf(float(_bag.t) * 10.0) / 10.0
-		match _bag.st:
-			"down":
-				var x: float = lerpf(rim.x, float(all.mouth[0]) - 4.0, pow(clampf(_bag.t / float(all.mud.slide), 0.0, 1.0), 1.5))
-				_sack(Vector2(x, _pit(x)), 0.35 + 0.2 * sin(tick * 30.0))
-			"lie": _sack(Vector2(float(all.mouth[0]) - 4.0, _pit(float(all.mouth[0]) - 4.0)), 0.3)
-			"back":                                                  # 喷上去，越过西沿，再慢慢滚回脚边
-				var k: float = clampf(_bag.t / 0.8, 0.0, 1.0)
-				if k < 1.0: _sack(Vector2(lerpf(float(all.mouth[0]), rim.x - 60.0, k), lerpf(_pit(float(all.mouth[0])), rim.y, k) - 70.0 * sin(PI * k)), tick * -9.0)
-				else:
-					var j: float = smoothstep(0.0, 1.0, (_bag.t - 0.8) / (float(all.mud.back) - 0.8))
-					_sack(Vector2(lerpf(rim.x - 60.0, rim.x - 16.0, j), rim.y), roundf((j - 1.0) * 8.0) * PI / 4.0)
-	if not _her.is_empty() and _her.net and _her.t > float(all.pull) + float(all.stuck):      # 抱着网飞
-		draw_rect(Rect2((main.player.position - home + Vector2(-12, -22)).round(), Vector2(24, 6)), BRASS)
+			if _rope.spec.has("on_mud"): _sack(_rope.position - home + Vector2(-4.0 * _rope.facing, 0), 1)
+			else: _sack(_bag_at())
+		return
+	var n: int = int(float(_bag.t) * 10.0)                       # 换方向一格 100 毫秒，走是平滑的
+	match _bag.st:
+		"down":                                                  # 连滚带滑，到底是躺着的
+			var x: float = lerpf(rim.x, float(all.mouth[0]) - 4.0, pow(clampf(_bag.t / float(all.mud.slide), 0.0, 1.0), 1.5))
+			_sack(Vector2(x, _pit(x)), 3 + roundi(10.0 * pow(clampf(n / (float(all.mud.slide) * 10.0), 0.0, 1.0), 1.5)) % 8)
+		"lie": _sack(Vector2(float(all.mouth[0]) - 4.0, _pit(float(all.mouth[0]) - 4.0)), 2)
+		"back":                                                  # 喷上去，越过西沿，再慢慢滚回脚边，立住
+			var k: float = clampf(_bag.t / 0.8, 0.0, 1.0)
+			if k < 1.0: _sack(Vector2(lerpf(float(all.mouth[0]), rim.x - 60.0, k), lerpf(_pit(float(all.mouth[0])), rim.y, k) - 70.0 * sin(PI * k)), 3 + posmod(2 - n, 8))
+			else:
+				var j: float = smoothstep(0.0, 1.0, (_bag.t - 0.8) / (float(all.mud.back) - 0.8))
+				_sack(Vector2(lerpf(rim.x - 60.0, rim.x - 16.0, j), rim.y), 3 + posmod(-roundi((1.0 - j) * 6.0), 8))

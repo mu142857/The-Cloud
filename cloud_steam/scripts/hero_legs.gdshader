@@ -56,7 +56,7 @@ void fragment() {
 			else if (m < near_f) { near_f = m; at_f = vec3(w, s); }
 			a = e;
 		}
-		if (near_b <= 1.0 && p.y >= hem) {                            // 绕到后面的半圈：暗一档，被木头挡住
+		if (near_b <= 1.0 && (p.y >= hem || q.z > 2.5 || (abs(p.x - 92.0) > 12.0 && p.y >= hem - 15.0))) {                            // 绕到后面的半圈：暗一档，被木头挡住
 			bool wood = false;
 			if (ladder.w > 0.5) {
 				float off = abs(p.x - ladder.x);

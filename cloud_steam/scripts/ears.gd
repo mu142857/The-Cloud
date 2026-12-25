@@ -91,7 +91,7 @@ static func breath(b: Dictionary, clock: float) -> float:
 
 ## 吼了几秒；没在吼是 -1
 func roar_t() -> float:
-	if law.choked(): return -1.0
+	if law.choked() or law.napping(): return -1.0
 	var t: float = breath(all.breath, main.clock) - float(all.breath.suck) - float(all.breath.stop)
 	return t if t >= 0.0 else -1.0
 
@@ -467,7 +467,7 @@ func _draw() -> void:
 ## 几像素上的抖。吼的时候管子抖，吼之前 0.6 秒先轻轻抖起来
 func _shake(k: float) -> float:
 	var t: float = roar_t()
-	var pre: bool = breath(all.breath, main.clock) > float(all.breath.suck) + float(all.breath.stop) - 0.6 and not law.choked()
+	var pre: bool = breath(all.breath, main.clock) > float(all.breath.suck) + float(all.breath.stop) - 0.6 and not law.choked() and not law.napping()
 	if t < 0.0 and not pre: return 0.0
 	return signf(sin(floorf(main.clock * 10.0) * 2.1 + k)) if t >= 0.0 else maxf(signf(sin(floorf(main.clock * 10.0) * 2.1 + k)), 0.0)
 

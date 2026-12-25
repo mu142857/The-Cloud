@@ -4,7 +4,7 @@ extends Node2D
 ##
 ## 只看前头：灯照着的那一段（它前面 16 到 150 像素），亮的地方就是会被看见的地方，一格不多一格不少。背后全瞎，转脸的时候没有灯。
 ## 看见：在灯里动 0.35 秒，站着 0.8 秒；变好了照多久都没事。路两头外面照不到。
-## 抓到：它停住，脖子伸长，灯缩成一小块罩住她 → 蒙一层土色 → 放回她刚走过的那一处（stops），已经是变好的样子，一按键就还原。同一处连着三次，第三次灯灭 2 秒，放她过去。
+## 抓到：它停住，脖子伸长，灯缩成一小块罩住她 → 画面暗进深褐里 → 放回她刚走过的那一处（stops），已经是变好的样子，一按键就还原。同一处连着三次，第三次灯灭 2 秒，放她过去。
 ## 位置只看 _t（这一趟走了几秒），她走远了它照样走，不用存。
 ##
 ## 从后往前：桥 → 照亮的板和绳（_glow）→（人）→ 空中那一束（_beam）→ 前景那根绳 → 压弯的绳（_bend）→ 眼、头、架子（_rig）。
@@ -20,6 +20,7 @@ const ROPE := Vector2(320, 48)         # 压弯的绳那一片多大
 const SLANT := Vector2(340, 300)       # 斜绳那一片：两边各照得到 150
 const AXLE := 13.0                     # 斜着的架子：两个轮子压绳的地方离正中各几像素
 const TILT := 0.64                     # 架子的图是照这个坡画的
+const INK := Color(0.106, 0.043, 0.035)      # 换地方时画面往这个色里暗，和飞碟、钻洞一个色
 const REACH := 40.0                    # 和 hang.gd 一样：离绳子这么近，她还跟着往下挪，起跳落地才不闪
 enum { RIDE, LOCK, DARK, BACK }
 
@@ -352,18 +353,18 @@ func _free_her() -> void:
 		main.fade.modulate.a = 0.0
 		main.fade.color = _black
 
-## 盯住 0.65 秒 → 蒙上土色 0.4 → 放好 → 土色退掉 0.45，这时候她已经能动了
+## 盯住 0.65 秒 → 暗下去 0.35 → 放好 → 亮起来 0.35，这时候她已经能动了
 func _carry() -> void:
 	var p: CharacterBody2D = main.player
 	match state:
 		LOCK:
 			if _st >= 0.65:
 				_black = main.fade.color
-				main.fade.color = main.DUST
+				main.fade.color = INK
 				_go(DARK)
 		DARK:
-			main.fade.modulate.a = smoothstep(0.0, 1.0, _st / 0.4)
-			if _st < 0.45: return
+			main.fade.modulate.a = smoothstep(0.0, 1.0, _st / 0.35)
+			if _st < 0.38: return
 			var to: Vector2 = base + Vector2(float(rule.stops[maxi(_stop, 0)]), 0.0)
 			to.y = area.floor_y(to.x, base.y + _road(to.x - base.x), 20.0)
 			p.frozen = false
@@ -382,8 +383,8 @@ func _carry() -> void:
 			law.truce = maxf(law.truce, _dark)
 			_go(BACK)
 		BACK:
-			main.fade.modulate.a = 1.0 - smoothstep(0.0, 1.0, _st / 0.45)
-			if _st < 0.45: return
+			main.fade.modulate.a = 1.0 - smoothstep(0.0, 1.0, _st / 0.35)
+			if _st < 0.35: return
 			main.fade.modulate.a = 0.0
 			main.fade.color = _black
 			_go(RIDE)

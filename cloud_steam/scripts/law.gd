@@ -25,8 +25,8 @@ const DRINKER := preload("res://scripts/drinker.gd")
 const CELLAR := preload("res://scripts/cellar_door.gd")
 const GAP := 34.0                    # 一组两个人隔多远
 const LEG := 150.0                   # 走多远停一下回头看
-const WALK_OFF := 1.2                # 拎着走几秒，画面才蒙上土色
-const NEAR_OUT := 90.0               # 落点这么近就一路拎过去，不蒙
+const WALK_OFF := 1.2                # 拎着走几秒，画面才暗下去
+const NEAR_OUT := 90.0               # 落点这么近就一路拎过去，不暗
 
 var main: Node
 var eco: RefCounted                  # 整个游戏就这一份包
@@ -59,7 +59,7 @@ var edge := 0.75                 # 选「偷」那一下他走神几成
 var at_stall := {}                   # 正在哪个摊前
 var caught_n := 0                    # 被抓了几次（自测看）
 var whistles := 0
-var _black := Color.BLACK             # 蒙土色之前那块布是什么颜色
+var _black := Color.BLACK             # 暗下去之前那块布是什么颜色
 var _run := 0                        # 正在演的过场是第几次。换时段、换区域时加一，演到一半的就停下
 var _claimed: Array = []             # 刚有人凑近看过的地方 [x, 到什么时候]
 var _icons: Node2D                   # 正在飞的小东西
@@ -313,10 +313,14 @@ func choked() -> bool:
 	if _breath.is_empty(): _breath = EARS.book().breath
 	return main.flag(str(_breath.gone))
 
+## 大喝水的这一口在打瞌睡，不吼
+func napping() -> bool:
+	return is_instance_valid(drinker) and drinker.napping()
+
 ## 大喝水的这会儿是不是在吼：一口气九秒半，最后四秒。要挑它吼的时候做的事都问这个（小耳朵、短井的梯子）
 func roaring() -> bool:
 	if _breath.is_empty(): _breath = EARS.book().breath
-	return not choked() and EARS.breath(_breath, main.clock) >= float(_breath.suck) + float(_breath.stop)
+	return not choked() and not napping() and EARS.breath(_breath, main.clock) >= float(_breath.suck) + float(_breath.stop)
 
 ## 这个路口现在走不走得过去（main.gate_now 问）
 func shut(gate: Dictionary) -> bool:
@@ -493,6 +497,7 @@ func whistle(from: Node2D, x: float) -> void:
 
 ## 有东西响了（touch.gd 叫）：at 在哪响（世界坐标），far 传多远。只有同一层的听得见
 func noise(at: Vector2, far: float) -> void:
+	if is_instance_valid(drinker): drinker.hear(at, far)
 	for o in police():
 		if absf(o.position.x - at.x) > far or absf(float(o.ground_fn.call(at.x)) - at.y) > float(o.rule.tall): continue
 		o.hear_noise(at.x)
@@ -642,11 +647,11 @@ func _carry(o: Node2D) -> void:
 	if out.is_empty() or left >= 0.0 and left <= NEAR_OUT and o.can_walk_to(goal - o.facing * drop, out.at.y):
 		await _over(maxf(left / walk, 0.1), carry)
 		if run != _run: return
-	else:                                              # 拖着往前走几步，土色盖满的时候换到这一片外面
+	else:                                              # 拖着往前走几步，全暗的时候换到这一片外面
 		await _over(WALK_OFF, carry)
 		if run != _run: return
 		_black = main.fade.color
-		main.fade.color = main.DUST
+		main.fade.color = DRONE.INK
 		await _over(0.5, func(k):
 			carry.call(k)
 			main.fade.modulate.a = _soft(k))

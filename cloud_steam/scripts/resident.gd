@@ -1,6 +1,7 @@
 extends Node2D
 ## 谷底的居民：只做自己的事，不看她、不抓人、不挡路。谁在哪写在 data/world.json 的 residents。
 ##   歇一会儿（idle 放几遍）→ 做招牌动作（act 放几遍）→ 又歇……每段都放完整，不从半截切走。
+##   招牌动作写了放几遍（times）、图又是放一遍就停的：两遍之间回到 base 歇 0.6 到 1.2 秒，每个人、每一回都不一样长（_gap）。图自己会循环的接着放，不歇。
 ##   没写 act 的一直放 idle；lift = 比脚下的地高几像素（躺在长凳上的）。
 ##   base = 平时放哪个动作，不写就是 idle（躺着的写 lie）；seat = 1：坐着的人底下摆一张小凳（凳面离地 10）。
 ##   两头做的事不一样的：act 是在 from 那头做的，to 那头做 act_to（放 times_to 遍），做完当场掉头，不歇；back = 回 from 用哪个动作走（写 run 就跑，到了立刻做 act）。
@@ -67,7 +68,7 @@ func _physics_process(dt: float) -> void:
 	_step(dt)
 	_stand()
 	if spec.has("act_to") and step == ACT and (was != ACT or _round() != round_was): look._anim = ""      # 放几遍就真的重来几遍
-	look.play([str(spec.get("base", "idle")), _act(), str(spec.get("back", "walk")) if _hurry() else "walk", "turn"][step], facing, dt)
+	look.play([str(spec.get("base", "idle")), _act() if _round() >= 0 else str(spec.get("base", "idle")), str(spec.get("back", "walk")) if _hurry() else "walk", "turn"][step], facing, dt)
 
 ## 离开 from 那头了：在路上，或者在 to 那头。只有写了 act_to 的人才算
 func away() -> bool:
@@ -84,9 +85,30 @@ func _act() -> String:
 func _times() -> int:
 	return int(spec.get("times_to", 1) if spec.has("act_to") and facing > 0 else spec.get("times", 1))
 
-## 招牌动作放到第几遍了
+## 第 k 遍完了歇多久：名字和站的地方定下来的，读档、下场再回来都一样。绳姨手里攥着绳，不歇
+func _gap(k: int) -> float:
+	if spec.has("act_to") or not look.book.anims.has(_act()) or bool(look.book.anims[_act()].get("loop", true)): return 0.0
+	return 0.6 + 0.1 * (absi(hash("%s %s %d" % [spec.get("name", spec.who), spec.at, k])) % 7)
+
+## 招牌动作放到第几遍了，-1 = 两遍中间歇着
 func _round() -> int:
-	return int(_st / look.length(_act())) if step == ACT else 0
+	if step != ACT: return 0
+	var one: float = look.length(_act())
+	var t := _st
+	for k in _times():
+		if t < one - 0.001: return k
+		t -= one
+		if k == _times() - 1: return k
+		var rest := _gap(k)
+		if t < rest - 0.001: return -1
+		t -= rest
+	return 0
+
+## 招牌动作从头到尾要多久，连中间歇的
+func _all() -> float:
+	var t: float = look.length(_act()) * _times()
+	for k in _times() - 1: t += _gap(k)
+	return t
 
 ## 飞碟到了跟前：手里的停下，站着不动，图里有 bow（低着头）就低头。它走远了接着做刚才的
 func _hushed() -> bool:
@@ -154,7 +176,7 @@ func _step(dt: float) -> void:
 					_next(TURN)
 				else: _next(ACT)
 		ACT:
-			if _st >= look.length(_act()) * _times() - 0.001:
+			if _st >= _all() - 0.001:
 				_acted = true
 				if away():
 					_acted = false

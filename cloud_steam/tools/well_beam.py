@@ -22,7 +22,26 @@ def post(x0, x1, wide, knots):
 for x0, n in ((2, 5), (43, 11)):                                                                    # 柱子的影子，往右下斜，和架子、泥筐的一个方向
     for k in range(n):
         for i in range(4 - (k > n - 3)): p[x0 + 2 + k + i, G + 2 + k] = (40, 16, 30, 150 - 7 * k)
-post(2, 4, 3, (23, 41)); post(43, 42, 3, (30,))
+def brace(foot, head, y1, side):
+    """斜撑：脚在外头，顶在柱子腰上。side = 脚在柱子哪边"""
+    n = G - y1
+    for y in range(y1, G + 1):
+        k = (y - y1) / n; x = round(head + (foot - head) * k + .8 * k * (1 - k) * 4 * side); lit = 4 if side < 0 and y < G - 6 else 3
+        dot(x, y, W[1]); dot(x + 1, y, W[2]); dot(x + 2, y, W[lit] if k < .9 else W[2])
+    for i in range(4): dot(head - 1 + i, y1 - 1 + (i > 1), W[3 if i < 3 else 2])                      # 削斜了抵住柱子的那一头
+
+def stone(x, wide, high, tone):
+    """塞在柱脚的石头：下半截埋着，右上受光"""
+    for i in range(wide):
+        u = (i + .5) / wide * 2 - 1; top = round(high * (1 - abs(u + .15) ** 2.4)); 
+        for h in range(max(top, 1)):
+            y = G + 1 - h; c = 1 if h == 0 else 2; c += (h >= top - 1) + (i > wide * .45 and h >= high * .4) - (i < 2 and h < top - 1)
+            dot(x + i, y, STONE[max(0, min(5, c + tone))])
+
+STONE = [(74, 46, 42), (112, 76, 66), (150, 108, 90), (184, 140, 112), (216, 174, 136), (240, 206, 162)]
+brace(13, 5, 38, 1); brace(53, 45, 41, 1)                                                          # 都撑在右边：井绳往左拽，架子往左倒
+post(2, 4, 3, (23, 41)); post(43, 42, 4, (30, 47))
+stone(0, 4, 4, 0); stone(4, 6, 3, -1); stone(38, 5, 3, -1); stone(45, 6, 5, 0)
 for x in range(0, 52):                                                                              # 横梁：一根不太直的圆木，中间压得低一格
     y = 4 + (14 < x < 42) + (x < 3)
     if x in (0, 51): dot(x, y + 1, W[3]); dot(x, y + 2, W[2]); continue                             # 两头是圆的

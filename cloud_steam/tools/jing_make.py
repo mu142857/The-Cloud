@@ -336,6 +336,8 @@ for name in FRONT:
         n_front += 1; glow(src)
 for q in read(REDO / "渠底土.json"):              # 暗渠脚下的土断面，盖在地面前头（sand-far，前景第 6 轮）
     pic, cut, size = put(REDO / Path(q["pic"]).name, "新/渠/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
+for q in read(SRC / "街影/影.json"):               # 集市街上的影子：棚、摊、柱、房子落在地上的，白天傍晚各一套（sand-light 的 街影/出.py）。摊子挪了先重跑它
+    pic, cut, size = put(SRC / "街影" / Path(q["pic"]).name, "新/集/街影/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
 # 新样子才有的：照进地下的光柱（加法，盖在地面上），集市开头那一段地（那边还没重画，不盖上是一刀竖切）
 for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/sand_zhenxi", -1960, 0), "yaopo": ("陶瓦镇/sand_yaopo", 1440, -270), "tukeng": ("陶瓦镇/sand_tukeng", 3100, 220), "ganji": ("陶瓦镇/sand_ganji", 4040, 40)}.items():
     if (LIT / d / "影.png").exists():                                                                                             # 地上的东西落的影子，不透明

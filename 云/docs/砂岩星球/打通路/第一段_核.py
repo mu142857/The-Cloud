@@ -67,7 +67,7 @@ def stubborn(p, hover, dark0, mercy):
         k = max([i for i, s in enumerate(d["stops"]) if abs(x - s) < 14 and i != 1] + [k])
         on = since > dark and abs(x - at) < HALF and not any(c["x0"] <= x <= c["x1"] and c["name"] != "板桥底下" for c in d["cover"])
         m = m + DT / d["seen_move"] if on else max(0, m - DT / d["forget"])
-        if m >= 1: x = q["first"][0] if k < 0 else d["stops"][k]; x0, m, since, n, el = x, 0., -OUT, n + 1, el + 2.1 + hover + OUT; same = same + 1 if last == k else 1; last = k; free = same >= mercy; dark = q["mercy_dark"] if free else dark0; same *= not free; sec = max(abs(drone(t) - x) / q["home_speed"], q["home_min"])
+        if m >= 1: x = q["first"][0] if k < 0 else d["stops"][k]; x0, m, since, n, el = x, 0., -OUT, n + 1, el + 3.9 + hover + OUT; same = same + 1 if last == k else 1; last = k; free = same >= mercy; dark = q["mercy_dark"] if free else dark0; same *= not free; sec = max(abs(drone(t) - x) / q["home_speed"], q["home_min"])
     return el, n
 q = d["retry"]
 for n, a in (("原来（灯灭 2 秒）", (0., 2., 99)), ("现在", (q["hover"], q["dark"], q["mercy"]))):

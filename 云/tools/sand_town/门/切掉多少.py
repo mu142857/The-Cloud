@@ -2,7 +2,7 @@
 from 六刻 import *
 def cut(h, q):
     """被墙挡住的：全部几格、帽子（最上面 14 行）几格、最高被切掉几行"""
-    a = draw_her(q)[..., 3] > 127; b = q["body"]; X, Y = int(b.px) - 92 + int(q["dx"]), int(b.py) - 100; f = np.array(wall(h, q, False)[0])[..., 3] > 0; ys, xs = np.nonzero(a); top = ys.min(); y, x = ys + Y - h["at"][1], xs + X - h["at"][0]
+    a = draw_her(q)[..., 3] > 127; b = q["body"]; X, Y = int(b.px) - 92 + int(q["dx"]), int(b.py) - 100; f = np.array(wall(h, q, False)[0])[..., 3] > 127; ys, xs = np.nonzero(a); top = ys.min(); y, x = ys + Y - h["at"][1], xs + X - h["at"][0]
     ok = (y >= 0) & (y < f.shape[0]) & (x >= 0) & (x < f.shape[1]); hid = np.zeros(len(ys), bool); hid[ok] = f[y[ok], x[ok]]; d = h["d"]
     return int(hid.sum()), int((hid & (ys < top + 14)).sum()), 101 - int(top), int(xs.max() - xs.min() + 1)
 def run(key):

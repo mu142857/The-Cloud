@@ -5,9 +5,9 @@ extends Node2D
 ##
 ## 看见：站在光里不动，1.5 秒；在动（走、跳、蜷到一半、往外伸），0.35 秒；变好了，照多久都没事。离开光，1 秒慢慢忘掉。
 ## 照不到：写在 cover 里的两处（板桥底下、车棚底下）。灯画出来也是碰到那两处的顶就停。
-## 抓到：光收窄罩住她 → 提起来 → 蒙一层土色 → 放回上一个躲的地方（stops；一个都没到过就是 retry.first）→ 在她头顶再停 1.5 秒看这只罐子，按键只晃一下 → 灯灭 0.3 秒，亮着飞回去，路上照到动的照样抓。
+## 抓到：光收窄罩住她 → 吸起来，钩子伸下来 → 咬住后领 → 横着飞 1.1 秒（又被同一只抓到就减半），飞着飞着画面暗进深褐里 → 放回上一个躲的地方（stops；一个都没到过就是 retry.first），自己变成罐子 → 在她头顶再停 0.8 秒看这只罐子，按键只晃一下 → 灯灭 0.3 秒，亮着飞回去，路上照到动的照样抓。
 ## 同一处连着被抓三次，第三次灯灭 2 秒，放她过去。偷来的不扣。数在 drone.json 的 retry，为什么这么定看设计稿。
-##   放下来的时候她已经在变了，一按键就还原；只有板桥底下照不到，不用变。
+##   落了地才变，一按键就还原；只有板桥底下照不到，不用变。
 ## 位置只看 _t（这一趟走了几秒），她走远了它照样走，不用存。
 ##
 ## 压迫感：离她 520 像素开始，60 以内最重，来和走是同一条曲线。这个数推给 air.press，灯、长影子、布、路人、居民自己去读。
@@ -26,7 +26,11 @@ const VIEW := Vector2(480, 270)
 const FAR := 760.0                             # 离这么远就什么都不画
 const BEAT := 0.05                             # 影子、沙、鸟多久重画一次
 const WING := [[-1, 0, 0, 0, -1], [0, 0, 0, 0, 0], [1, 0, 0, 0, 1], [0, 0, 0, 0, 0]]
-enum { FLY, GRAB, LIFT, LOWER, HOVER, BACK }
+const HOOK := 50.0                             # 钩子放到最长，钩尖在灯口下几像素
+const NECK := 38.0                             # 她的后领比脚高几像素（look_hero.gd 的 nape()）
+const INK := Color(0.106, 0.043, 0.035)       # 换地方的时候画面往这个色里暗：和钻洞的 mouth.gdshader 一个深暖褐
+const AWAY_SEC := 1.1                          # 钩着她横着飞几秒
+enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK }
 
 var law: Node
 var main: Node
@@ -95,6 +99,17 @@ var _eye: Node2D
 var _wire: Node2D
 var _drain: ColorRect
 var _copy: BackBufferCopy
+var _up := 0.0                                 # 灯口比平时高低多少，负的 = 更高。放她下来的时候机身自己降下来
+var _up0 := 0.0
+var _perch := INF                              # 放回高处（房顶）的时候，那儿的地面 y
+var _toward := 1.0                             # 钩着她往哪边飞
+var _go_v := 0.0                               # 飞得多快
+var _reach := 0.0                              # 钩子放下来多长
+var _swing := 0.0                              # 钩子甩开几像素
+var _swing_v := 0.0
+var _hooks := {}                               # 钩子.json
+var _chain: Node2D                             # 链条在她后面
+var _claw: Node2D                              # 最底下 8 行在她前面，咬着领子
 var _rider := Vector2.INF                      # 她骑着粮袋的时候，上一帧在哪
 var _rode := 9.0                               # 停住几秒了
 var _hum: AudioStreamPlayer
@@ -140,7 +155,11 @@ func build(l: Node, own := {}) -> void:
 	_wire = _canvas(area.chen_z + 5, _draw_wire)              # 眼窝是空的，眼要在机身后面
 	_eye = _canvas(area.chen_z + 5, _draw_eye)
 	_hull = _canvas(area.chen_z + 6, _draw_hull)
-	for n: Node2D in [_wire, _eye, _hull]: n.material = CanvasItemMaterial.new()
+	_pics["钩子"] = load(PICS + "钩子.png")
+	_hooks = JSON.parse_string(FileAccess.get_file_as_string(PICS + "钩子.json"))
+	_chain = _canvas(area.chen_z - 1, _draw_chain)
+	_claw = _canvas(area.chen_z + 1, _draw_claw)
+	for n: Node2D in [_wire, _eye, _hull, _chain, _claw]: n.material = CanvasItemMaterial.new()
 	var q: Dictionary = spec["抽"]
 	_copy = BackBufferCopy.new()                              # 两只离得近的时候各抽各的，后一只要读到前一只抽完的
 	_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
@@ -187,7 +206,7 @@ func _exit_tree() -> void:
 	press = 0.0
 	quiet = 0.0
 	if is_instance_valid(law): law.weigh()
-	if state in [GRAB, LIFT, LOWER, HOVER]: _free_her()
+	if _holding(): _free_her()
 
 # ================================================================ 飞到哪
 func _ease() -> float:
@@ -218,10 +237,18 @@ func where(t: float) -> Array:
 	else: k = 1.0 - (1.0 - u) * (1.0 - u) / (2.0 * e) / (1.0 - e)
 	return [lerpf(rule.to, rule.from, k) if west else lerpf(rule.from, rule.to, k), -1 if west else 1]
 
+## 灯口平时在多高
+func _lens() -> float:
+	return home.y + float(rule.lens_y) + _sunk + float(spec["浮"]) * sin(_clock * 1.7)
+
+## 正管着她
+func _holding() -> bool:
+	return state != FLY and state != BACK
+
 func _place() -> void:
 	var p := where(_t)
 	way = p[1]
-	at = home + Vector2(float(p[0]) + _off, float(rule.lens_y) + _sunk + float(spec["浮"]) * sin(_clock * 1.7))
+	at = Vector2(home.x + float(p[0]) + _off, _lens() + _up)
 	eye = at + Vector2(_aside, 0.0)
 
 ## 她变好了，灯到她身上就慢下来，正中的时候几乎停住，看够了再走。没变的时候照旧匀速，规矩的数不变
@@ -321,6 +348,8 @@ func _take() -> void:
 	if _same[1] >= int(rule.retry.mercy):
 		_dark = float(rule.retry.mercy_dark)
 		_same[1] = 0
+	p.position.y += p.sink                                    # 陡坡上脚比碰撞盒低几像素：并进去，提起来那一下不闪
+	p.sink = 0.0
 	_from = p.position
 	_off0 = _off
 	_go(GRAB)
@@ -342,63 +371,85 @@ func _free_her() -> void:
 	p.carry_fn = Callable()
 	p.frozen = false
 	main.busy = false
-	if state == LIFT or state == LOWER:
+	if state in [LIFT, BITE, AWAY, LOWER]:
 		main.fade.modulate.a = 0.0
 		main.fade.color = _black
 
-## 加起来 3.6 秒：罩住 0.35、提起来 0.75、放下 1.0、头顶停着看 1.5
+## 罩住 0.35、吸起来 0.75、咬住 0.4、横着飞 1.1、放下 0.9、落地 0.4，再在头顶停着看 0.8。她的位置在 _pin() 里写：等机身走完这一帧
 func _carry(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	_st += dt
 	var line: float = home.x + float(where(_t)[0])
+	var back: float = 14.0 * p.facing                             # 后领在她身后这么远，机身要偏过去才是直着吊
 	match state:
 		GRAB:
 			var k := _soft(_st / 0.35)
 			_low = lerpf(float(rule.light_w) / 2.0, 20.0, k)
 			_off = lerpf(_off0, _from.x - line, k)
-			p.position = _from + Vector2(0, -3.0 * k)
 			if _st >= 0.35:
 				_black = main.fade.color
-				main.fade.color = main.DUST
+				main.fade.color = INK
+				_up0 = minf(_from.y - 14.0 - HOOK - NECK - _lens(), 0.0)      # 她站在房顶上，离灯口太近：机身自己往上让
 				_go(LIFT)
 		LIFT:
-			var k := minf(_st / 0.75, 1.0)
-			p.position = _from + Vector2(sin(_st * 7.0) * 1.5 * k, -3.0 - 74.0 * k * k)          # 先慢后快地离地
-			main.fade.modulate.a = _soft((_st - 0.35) / 0.4)
+			var k := _soft(_st / 0.75)
+			_off = _from.x - back * k - line
+			_up = _up0 * k
+			_reach = HOOK * _soft((_st - 0.3) / 0.45)
 			if _st >= 0.75:
-				_from = _stand(_stop)
-				_from.y = area.floor_y(_from.x, _from.y, 20.0)
-				var table: Dictionary = law.table_of(str(rule.get("seize", "")))      # 画面正蒙着土色：偷来的摆到查人的桌上，能再偷回来
-				if not table.is_empty(): law.eco.seize(table.key)
-				if not _under_bridge(_stop):               # 画面正蒙着土色：在地上变好，再从半空放下来
-					p.position = _from
-					p.look.hide_now()
-				_off = _from.x - line
-				p.position = _from + Vector2(0, -70)
-				_place()
-				main.snap_cam()
-				_go(LOWER)
+				law.sfx("wire_scrape")
+				_shake(spec["机身"]["铃抖"])
+				_go(BITE)
+		BITE:
+			_reach = HOOK
+			if _st < 0.4: return
+			var to: float = _stand(_stop).x - _from.x
+			_toward = signf(to) if absf(to) > 40.0 else float(way)
+			_go_v = 0.0
+			_go(AWAY)
+		AWAY:
+			_go_v = minf(_go_v + 260.0 * dt, 130.0)
+			_off += _toward * _go_v * dt
+			var far: float = AWAY_SEC if caught_n < 2 else AWAY_SEC / 2.0      # 又被这一只抓到：横飞减半
+			main.fade.modulate.a = _soft((_st - far + 0.38) / 0.35)
+			if _st < far: return
+			_from = _stand(_stop)
+			_from.y = area.floor_y(_from.x, _from.y, 20.0)
+			_perch = INF
+			if absf(land(_from.x) - _from.y) > 40.0: _perch = _from.y
+			var table: Dictionary = law.table_of(str(rule.get("seize", "")))      # 画面正暗着：偷来的摆到查人的桌上，能再偷回来
+			if not table.is_empty(): law.eco.seize(table.key)
+			_go(LOWER)
+			_down(line, back)
+			_place()
+			_swing = -4.0 * _toward
+			_swing_v = 0.0
+			_pin(0.0)
+			main.snap_cam()
 		LOWER:
-			var k := _soft(_st / 0.95)
-			_off = _from.x - line
-			p.position = _from + Vector2(sin((1.0 - k) * 6.0) * 1.5 * (1.0 - k), -70.0 * (1.0 - k) - 0.5)
-			main.fade.modulate.a = 1.0 - _soft(_st / 0.45)
-			if _st >= 1.0:
-				main.fade.modulate.a = 0.0
-				main.fade.color = _black
-				p.position = _from + Vector2(0, -0.5)
-				_jolt = 9.0
-				_go(HOVER)
+			_down(line, back)
+			main.fade.modulate.a = 1.0 - _soft(_st / 0.35)
+			if _st < 0.9: return
+			main.fade.modulate.a = 0.0
+			main.fade.color = _black
+			law.sfx("pat")
+			_go(LAND)
+		LAND:
+			_let_up(line, dt)
+			if _st < 0.4: return
+			if not _under_bridge(_stop):
+				p.position = _from
+				p.look.hide_now()
+			_jolt = 9.0
+			_go(HOVER)
 		HOVER:
-			_off = _from.x - line
+			_let_up(line, dt)
 			_jolt += dt
 			for a in ["left", "right", "up", "down", "jump", "hide"]:
-				if _jolt < 0.2 or not p._tapped(a): continue
+				if _jolt < 0.2 or not p.look.disguised() or not p._tapped(a): continue
 				_jolt = 0.0
 				_tip = -1.0 if a == "left" else 1.0 if a == "right" else 0.0
 				law.sfx("cup_clink")
-			var hop := -5.0 * sin(PI * minf(_jolt / 0.24, 1.0)) if _tip == 0.0 else 0.0
-			p.position = _from + Vector2(0, hop - 0.5)
 			if _st >= float(rule.retry.hover):
 				_free_her()
 				if _under_bridge(_stop) or p.look.hide_state() == p.look.FREE:
@@ -413,9 +464,56 @@ func _carry(dt: float) -> void:
 					p.locked = true
 				law.truce = maxf(law.truce, _dark)
 				_off0 = _off
+				_up0 = _up
 				_go(BACK)
-				return
-	p.look.tick(dt)
+
+## 放下来：从 70 像素高到离地 8 像素，机身跟着降，一边降一边刹住
+func _down(line: float, back: float) -> void:
+	var k: float = 1.0 - pow(1.0 - clampf(_st / 0.9, 0.0, 1.0), 2.0)
+	_off = _from.x - back - 24.0 * _toward * (1.0 - k) - line
+	_up = _from.y - lerpf(70.0, 8.0, k) - HOOK - NECK - _lens()
+
+## 松开她：钩子收回去，机身回到她正上方平时那么高
+func _let_up(line: float, dt: float) -> void:
+	if _st > 0.12 or state == HOVER: _reach = move_toward(_reach, 0.0, dt * 130.0)
+	_off = lerpf(_off, _from.x - line, minf(dt * 4.0, 1.0))
+	_up = lerpf(_up, _level_up(), minf(dt * 3.0, 1.0))
+
+## 停在她头上的时候灯口该高低多少：放在房顶上的，和在街上时离地一样高
+func _level_up() -> float:
+	return 0.0 if is_inf(_perch) else _perch - home.y - float(rule.get("level", 400.0))
+
+## 钩尖在世界哪里
+func _tip_at() -> Vector2:
+	return eye.round() + Vector2(roundf(_swing), HOOK)
+
+## 后领在哪。换回旧主角（--old-octo）的时候没有这几个姿势，就只是吊着
+func _nape() -> Vector2:
+	var look: Node2D = main.player.look
+	return look.nape() if look.has_method("nape") else main.player.feet() + Vector2(-14.0 * main.player.facing, -NECK)
+
+func _pose(stage: String) -> void:
+	if main.player.look.has_method("hooked"): main.player.look.hooked(stage)
+
+## 她在哪、演哪个姿势。机身已经摆好了，后领对准钩尖
+func _pin(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	match state:
+		GRAB: p.position = _from + Vector2(0, -3.0 * _soft(_st / 0.35))
+		LIFT:
+			var k: float = minf(_st / 0.75, 1.0)
+			var hung: Vector2 = p.position + _tip_at() - _nape()
+			p.position = (_from + Vector2(0, -3.0)).lerp(hung, k * k * (3.0 - 2.0 * k)) + Vector2(sin(_st * 7.0) * 1.5 * k * (1.0 - k), 0)
+		BITE, AWAY, LOWER:
+			_pose("bite" if state == BITE else "fly" if state == AWAY else "down")
+			p.position += _tip_at() - _nape()
+		LAND:
+			_pose("land")
+			p.position = _from + Vector2(0, -0.5)
+		HOVER:
+			if _under_bridge(_stop) and p.look.has_method("held"): p.look.held("idle", 0)          # 板桥底下照不到，不用变，站着等
+			p.position = _from + Vector2(0, (-5.0 * sin(PI * minf(_jolt / 0.24, 1.0)) if _tip == 0.0 else 0.0) - 0.5)
+	if dt > 0.0: p.look.tick(dt)
 
 ## 灯灭一下，亮着飞回刚才的地方
 func _home(dt: float) -> void:
@@ -423,9 +521,13 @@ func _home(dt: float) -> void:
 	var sec := maxf(absf(_off0) / float(rule.retry.home_speed), float(rule.retry.home_min))
 	_off = _off0 * (1.0 - _soft(_st / sec))
 	_low = float(rule.light_w) / 2.0
-	_power = maxf(1.0 - _soft(_st / 0.08), _soft((_st - _dark + 0.12) / 0.12))
+	_up = _up0 * (1.0 - _soft(_st / sec))
+	_reach = 0.0
+	if _st > 0.1: _perch = INF                                 # 灯正灭着
+	_power = maxf(1.0 - _soft(_st / 0.08), _soft((_st - _dark + 0.12) / 0.12) * (1.0 - smoothstep(20.0, 60.0, absf(_up))))      # 还在高处的，飞低了灯才亮
 	if _st >= maxf(sec, _dark):
 		_off = 0.0
+		_up = 0.0
 		_power = 1.0
 		_go(FLY)
 
@@ -437,12 +539,16 @@ func _physics_process(dt: float) -> void:
 	elif state == BACK:
 		_home(dt)
 		_watch(dt)
-	if state in [GRAB, LIFT, LOWER, HOVER]: _carry(dt)
+	var held: bool = _holding()
+	if held: _carry(dt)
 	_heave(dt)
 	_place()
 	var v := (eye.x - _was) / maxf(dt, 0.001)
 	if absf(v) > 1500.0: v = 0.0                           # 换到路口上空那一下，线不甩
 	_was = eye.x
+	_swing_v += ((clampf(-v * 0.06, -8.0, 8.0) - _swing) * 60.0 - _swing_v * 6.0) * dt
+	_swing = clampf(_swing + _swing_v * dt, -8.0, 8.0)
+	if held and _holding(): _pin(dt)
 	_sway(v, dt)
 	_lag_v += (-(_lag + v * 0.11) * 30.0 - _lag_v * 2.2) * dt
 	_lag += _lag_v * dt
@@ -550,6 +656,7 @@ func _across() -> Dictionary:
 
 ## 路面：灯底下最低的那层地（板桥底下就是沟底）
 func land(x: float) -> float:
+	if not is_inf(_perch): return _perch
 	var i := roundi(x)
 	if not _land.has(i):
 		var low := -INF
@@ -727,11 +834,11 @@ func _look_out() -> void:
 	var her: Node2D = main.player
 	var row: int = clampi(roundi((_lean + 6.0) / 2.0), 0, 6)
 	var leaf: int = int(_clock * 10.0) % 4
-	var hot: float = clampf(seen, 0.0, 1.0) if state in [FLY, BACK] else 1.0 if state in [GRAB, LIFT] else 0.0
+	var hot: float = clampf(seen, 0.0, 1.0) if state in [FLY, BACK] else 1.0 if state in [GRAB, LIFT, BITE, AWAY] else 0.0
 	# 眼皮：越起疑眯得越紧，盯着一只变好的罐子也眯；抓的时候睁大
 	var past: float = (at.x - her.position.x) * way
 	var stare: bool = state in [FLY, HOVER] and her.look.disguised() and absf(at.x - her.position.x) < 60.0 and _level() > 0.5
-	var lid: int = 0 if state in [GRAB, LIFT] else 3 if stare or hot >= float(b["疑"][1]) else 2 if hot >= float(b["疑"][0]) else 1
+	var lid: int = 0 if state in [GRAB, LIFT, BITE, AWAY] else 3 if stare or hot >= float(b["疑"][1]) else 2 if hot >= float(b["疑"][0]) else 1
 	if state == HOVER and _jolt < 0.18 or state == FLY and hot < float(b["疑"][0]) and fposmod(_clock, float(b["眨"][0])) < float(b["眨"][1]): lid = 4
 	# 瞳仁看着灯正照的地方；起了疑就转到她身上。灯灭的时候看前头
 	var to := Vector2(lerpf(at.x, her.position.x, minf(hot * 3.0, 1.0)) - eye.x, land(at.x) - eye.y)
@@ -752,6 +859,11 @@ func _look_out() -> void:
 	var tint: Vector3 = main.air._tints.get("lit", Vector3.ONE) if is_instance_valid(main.air) and main.air.on else Vector3.ONE
 	_hull.modulate = Color(tint.x, tint.y, tint.z)
 	_wire.modulate = _hull.modulate
+	for n: Node2D in [_chain, _claw]:
+		n.visible = _reach > 17.0
+		n.position = eye.round()
+		n.modulate = _hull.modulate
+		if n.visible: n.queue_redraw()
 	var bright: float = 0.35 + 0.65 * _power
 	_eye.modulate = Color(bright, bright, bright)
 
@@ -776,6 +888,28 @@ func _tip_of(x: float, y: float) -> Vector2:
 func _draw_eye() -> void:
 	if _face[0] < 0: return
 	_cel(_eye, "眼", _face[3] % 15, _face[3] / 15, _tip_of(62.0, 56.0))
+
+## 钩子图里取一条：放下来多长取最近的一档，多出来的上头那截藏在机身里。from、to = 从钩尖往上数第几行到第几行
+func _hook_part(on: Node2D, from: float, to: float) -> void:
+	var long_: Array = _hooks["长"]
+	var row: int = 0
+	while row < long_.size() - 1 and float(long_[row]) < _reach: row += 1
+	var swings: Array = _hooks["甩"]
+	var bend: float = _swing * clampf(_reach / HOOK, 0.0, 1.0)
+	var col: int = clampi(roundi(bend / 4.0) + 2, 0, swings.size() - 1)
+	var size: Vector2 = Vector2(_hooks["格"][0], _hooks["格"][1])
+	var tip: float = float(_hooks["灯心"][1]) + float(long_[row])
+	var reach: float = roundf(_reach)
+	var top: float = minf(to, reach - 17.0)                      # 灯口下 17 像素以上是机身
+	if top < from: return
+	var wide: float = roundf(bend - float(_hooks["尖"][row][col][0]))
+	on.draw_texture_rect_region(_pics["钩子"], Rect2(wide - float(_hooks["灯心"][0]), reach - top, size.x, top - from + 1.0), Rect2(col * size.x, row * size.y + tip - top, size.x, top - from + 1.0))
+
+func _draw_chain() -> void:
+	_hook_part(_chain, 8.0, 99.0)
+
+func _draw_claw() -> void:
+	_hook_part(_claw, 0.0, 7.0)
 
 ## 西边一截扯断的缆绳，东边一只陶铃，各跟各那头
 func _draw_wire() -> void:

@@ -8,6 +8,9 @@ extends Node2D
 ##
 ## 漏空以前一定到得了顶：漏了几成只看升了多高（left()），不看时间，停多少次都一样。
 ## 前后：机器 → 她的远触手 → 袋子、粮 → 她 → 绳，都在街和路人前头，所以穿过街面那层不会一截前一截后。
+## 捂洞不写字：头几回骑上去 DAB_AT 秒没按互动键，一条触手自己够一下洞口，粮断一下、袋子顿一下，又缩回来。一共最多 DABS 回，按过就再也不做。
+##   她够的那一下和真的捂住走同一条路，动.py 里把 hold 按 DAB 秒就是一样的。
+## 挂在粮行墙外的（钩竿、土坯兜）单独一层，她进了粮行跟着前墙一起淡掉。
 ## 警察：她坐稳了写 law.ride = self，这时 player.position 是绳结；松手清掉。被提走时飞碟叫 let_go()。
 ## 她的姿势：外形有 on_sack(剩几成, 捂没捂住, 往下多快) 就用它的，没有就画图里现成的那套，把外形藏起来。
 ## 用法：区域.add_child(SACK.new())，main.gd 的 load_area() 里建。没有粮行那块的地图自己走掉。
@@ -23,6 +26,11 @@ const SIDE := 15.0                               # 她坐在绳左边几格
 const FOOT := 11.0                               # 脚比绳结低几格
 const RUN := 150.0                               # 和 player.gd 的 RUN_SPEED、JUMP_V 一样
 const JUMP_V := 310.0
+const DAB_AT := 1.5                              # 多久没按就够一下
+const DAB := 0.22                                # 够到洞口就缩
+const DABS := 2
+const HOUSE := "sand_ji_s4/liang2"               # 粮行
+const ROOF := 170.0                              # 它的房顶
 const SPLASH := 12                               # 半空里最多几颗溅起来的粮
 enum { OFF, HOP_ON, ON, HOP_OFF }
 enum { WAIT, RIDE, TOP, SWAP, FALL }
@@ -74,6 +82,10 @@ var _reach := 0.0                                # 触手伸到洞口几成
 var _pass := 0.0                                 # 刚松手，这么久不再接她
 var _was := 999.0                                # 上一步她的脚比绳结低几格
 var _ridden := false                             # 骑过了就不再提示
+var _held := false                               # 自己按过捂洞了
+var _dabs := 0                                   # 触手自己够过几回
+var _idle := 0.0                                 # 漏着粮、没按，几秒了
+var _dab := 0.0                                  # 正够着，还剩几秒
 # 粮、鸽子
 var _air: Array = []                             # 半空的粮：[几时漏的, x, y, 往下多快, 漏得多大, 往旁边多快]
 var _splash: Array = []                          # [位置, 速度]
@@ -85,6 +97,7 @@ var rng := RandomNumberGenerator.new()
 
 var _ground := Node2D.new()
 var _mach := Node2D.new()
+var _wall := Node2D.new()
 var _back := Node2D.new()
 var _bag := Node2D.new()
 var _front := Node2D.new()
@@ -93,7 +106,7 @@ func _ready() -> void:
 	area = get_parent() as Node2D
 	main = area.main
 	if area.stream == null or not FileAccess.file_exists(DATA) or not ResourceLoader.exists(PIC) or not (area.stream.blocks as Array).any(func(q: Dictionary) -> bool: return str(q.id) == BLOCK):
-		for n: Node2D in [_ground, _mach, _back, _bag, _front]: n.free()
+		for n: Node2D in [_ground, _mach, _wall, _back, _bag, _front]: n.free()
 		queue_free()
 		return
 	name = "吊粮袋"
@@ -110,12 +123,13 @@ func _ready() -> void:
 	for q: Array in [[9178.0, 0.0, false], [9166.0, 0.7, false], [9222.0, 0.4, true]]:
 		_birds.append({"x": q[0], "ph": q[1], "flip": q[2], "out": -1.0, "back": -1.0})      # out、back：几时飞走、几时往回飞，-1 = 没有
 	var z := int(area.chen_z)
-	for q: Array in [[_ground, "地上", z - 1, _draw_ground], [_mach, "机器", z - 3, _draw_mach], [_back, "她后", z, _draw_back], [_bag, "袋子", z + 1, _draw_bag], [_front, "她前", z + 2, _draw_front]]:
+	for q: Array in [[_ground, "地上", z - 1, _draw_ground], [_mach, "机器", z - 3, _draw_mach], [_wall, "墙外", z - 3, _draw_wall], [_back, "她后", z, _draw_back], [_bag, "袋子", z + 1, _draw_bag], [_front, "她前", z + 2, _draw_front]]:
 		var n: Node2D = q[0]
 		n.name = str(q[1])
 		n.z_index = int(q[2])
 		n.draw.connect(q[3] as Callable)
 		add_child(n)
+	if area.town and area.town.houses.has(HOUSE): area.town.fade_with(HOUSE, _wall)
 	_built = true
 
 func _exit_tree() -> void:
@@ -124,6 +138,7 @@ func _exit_tree() -> void:
 # ================================================================ 数
 func knot() -> Vector2: return Vector2(float(r.rope) + x, float(r.low) - rise + b)
 func tight() -> float: return clampf(load_k * 1.25, 0.0, 1.0)
+func shut() -> bool: return hold or _dab > 0.0
 func weight() -> float: return (0.0 if state == SWAP else 0.62 * full) + (0.38 if her == ON else 0.0)
 func road(px: float) -> float: return float(look.road[1]) + (px - float(look.road[0])) * float(look.road[2])
 
@@ -159,7 +174,7 @@ func _physics_process(dt: float) -> void:
 	_pigeons(dt)
 	visible = _seen
 	if not _seen: return
-	for n: Node2D in [_ground, _mach, _back, _bag, _front]: n.queue_redraw()
+	for n: Node2D in [_ground, _mach, _wall, _back, _bag, _front]: n.queue_redraw()
 
 func step(dt: float) -> void:
 	at += dt
@@ -171,7 +186,7 @@ func step(dt: float) -> void:
 				plug = false
 				_pop = [knot() + _hole(), Vector2(-46.0, -70.0)]
 				_say("塞子挤掉")
-			open = move_toward(open, 0.0 if hold or plug else 1.0, dt / float(r.reach))
+			open = move_toward(open, 0.0 if shut() or plug else 1.0, dt / float(r.reach))
 			var want := (float(r.v0) + (float(r.v1) - float(r.v0)) * pow(1.0 - full, float(r.bend))) * open * (1.0 if her == ON else float(r.alone))
 			v = move_toward(v, want, (float(r.go) if want > v else float(r.stop)) * dt)
 			rise += v * dt
@@ -253,7 +268,7 @@ func step(dt: float) -> void:
 	dip = clampf(s.x, -3.0, 5.0)
 	dipv = s.y + (bv * 5.0 + (v - _pv) / dt * 0.10) * dt
 	_pv = v
-	_reach = move_toward(_reach, 1.0 if hold and her == ON else 0.0, dt / float(r.reach))
+	_reach = move_toward(_reach, 1.0 if shut() and her == ON else 0.0, dt / float(r.reach))
 
 func _to(s: int) -> void:
 	state = s
@@ -288,6 +303,8 @@ func _people(dt: float) -> void:
 func _take(how: int) -> void:
 	her = how
 	hold = false
+	_idle = 0.0
+	_dab = 0.0
 	player.facing = 1
 	player.carried = true
 	player.carry_fn = _hold
@@ -314,11 +331,13 @@ func _ride(dt: float) -> void:
 				_free(position + Vector2(look.roof[0], float(look.roof[1]) - 1.0))
 		ON:
 			hold = player.held("interact")
+			_try(dt)
 			if state == TOP and (player.tapped("jump") or at > 0.35 and player.axis() < 0):
 				_from = position + knot() + Vector2(-SIDE, FOOT)
 				_u = 0.0
 				her = HOP_OFF
 				hold = false
+				_dab = 0.0
 				player.facing = -1
 				_unride()
 				_kick(-118.0)
@@ -328,6 +347,22 @@ func _ride(dt: float) -> void:
 				player.velocity = Vector2(dir * RUN, -JUMP_V)
 				_kick(dir * RUN)
 			elif player.tapped("hide") or player.tapped("down"): let_go()
+
+## 没人告诉她能捂：触手自己去够一下
+func _try(dt: float) -> void:
+	if hold: _held = true
+	if _held or state != RIDE:
+		_dab = 0.0
+		return
+	if _dab > 0.0:
+		_dab = maxf(_dab - dt, 0.0)
+		if _dab == 0.0: dipv -= 16.0                     # 蹭着了，一缩
+		return
+	_idle += dt
+	if _dabs >= DABS or _idle < DAB_AT or plug: return
+	_idle = 0.0
+	_dabs += 1
+	_dab = DAB
 
 ## 哪儿都能松手：自己松的、被飞碟提走。脚下总有一层接着：街面、茶馆顶、木廊、河床
 func let_go() -> void:
@@ -355,6 +390,7 @@ func _free(to: Vector2) -> void:
 func _drop() -> void:
 	her = OFF
 	hold = false
+	_dab = 0.0
 	_pass = 0.35
 	_was = 999.0
 	_unride()
@@ -375,7 +411,7 @@ func _poses() -> bool: return is_instance_valid(player.look) and player.look.has
 func _hold() -> void:
 	if her == ON:
 		player.position = position + knot().round()
-		if _poses(): player.look.on_sack(full, hold, -v)
+		if _poses(): player.look.on_sack(full, shut(), -v)
 		else:
 			player.look.visible = false
 			if player.look.has_method("_play"): player.look._play("jump_fall", 0)      # 藏着也照样走，露出来那一下是正在往下掉的样子
@@ -481,7 +517,6 @@ func _pole() -> Dictionary:
 
 func _draw_mach() -> void:
 	var down := clampi(roundi(tip), -1, 3)
-	_cell(_mach, "竿", int(_pole().i))
 	var want := float(r.slack) * (1.0 - tight())
 	var si := 0
 	for i in 4: if absf(float(look.slacks[i]) - want) < absf(float(look.slacks[si]) - want): si = i
@@ -493,6 +528,17 @@ func _draw_mach() -> void:
 	var turn := fposmod(rise / float(look.wheel[2]), PI / 3.0) / (PI / 3.0)
 	_cell(_mach, "轮", roundi(far * 3.0) * 8 + int(turn * 8.0) % 8)
 	_cell(_mach, "腿", 0)
+	_net(_mach, false)
+	for i in 3: _cell(_mach, "坯", i, 0.0, -roundf(hop[i].x))
+
+func _draw_wall() -> void:
+	_cell(_wall, "竿", int(_pole().i))
+	_net(_wall, true)
+
+## 土坯绳和兜：房顶以上的跟着机器，房顶以下的在墙外头
+func _net(d: Node2D, below: bool) -> void:
+	var wx := float(look.wheel[0])
+	var wy := float(look.wheel[1])
 	var qx := wx + float(look.net)
 	var qy := roundf(181.0 + (float(look.low) - float(r.low) + rise) / float(r.ratio) + net)
 	var off := roundi(nx)
@@ -501,9 +547,11 @@ func _draw_mach() -> void:
 		var col := _c(look.rope_dark if k == 1 else look.rope_lit)
 		for j in n:
 			var y0 := wy + k + floorf((qy - wy) * j / n)
-			_mach.draw_rect(Rect2(qx + k + j * signi(off), y0, 1.0, wy + k + floorf((qy - wy) * (j + 1) / n) - y0), col)
-	_cell(_mach, "兜", 0, qx + off, qy)
-	for i in 3: _cell(_mach, "坯", i, 0.0, -roundf(hop[i].x))
+			var y1 := wy + k + floorf((qy - wy) * (j + 1) / n)
+			var a := maxf(y0, ROOF) if below else y0
+			var z := y1 if below else minf(y1, ROOF)
+			if z > a: d.draw_rect(Rect2(qx + k + j * signi(off), a, 1.0, z - a), col)
+	if below: _cell(d, "兜", 0, qx + off, qy)
 
 func _draw_ground() -> void:
 	_cell(_ground, "影", 0, roundf(knot().x), 0.0, clampf(1.0 - rise / 160.0, 0.0, 1.0))
@@ -566,7 +614,7 @@ func _draw_bag() -> void:
 		src = Rect2(src.position + Vector2((cut.position.x - dst.position.x) / wide, cut.position.y - dst.position.y).round(), Vector2(cut.size.x / wide, cut.size.y).round())
 		dst = cut
 	dst = Rect2(dst.position.round(), dst.size.round())
-	if dst.size.x > 0.0 and dst.size.y > 0.0: _bag.draw_texture_rect_region(tex, dst, src)
+	if dst.size.x > 0.0 and dst.size.y > 0.0: _bag.draw_texture_rect_region(tex, dst, src, Color(1, 1, 1, _wall.modulate.a if wide < 1.0 else 1.0))      # 还在门洞里的那袋跟着墙淡
 	_draw_grain()
 	for q: Array in _splash:
 		var at_: Vector2 = q[0]

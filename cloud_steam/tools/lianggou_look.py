@@ -171,7 +171,8 @@ def shot():
     for one in json.loads((ROOT / "data/maps/sand_locks.json").read_text())["actions"]:
         if "hang" not in one: continue
         book = json.loads((ROOT / one["reel"][6:]).read_text()); now = LOCK.get(one["flag"], (book["open"] if "--通" in A else book["shut"])[0])
-        if now != book["open"][0]: held.append(one["hang"])
+        if now not in book["open"]: held.append(one["hang"])
+        if now in book["open"] and "tie" in book: k = book["tie"]; add(301.56, lambda im, book=book, k=k: reel(im, book, [k["cell"], *k["at"]]))      # 拴在梯子上的那根绳
         for l, q in zip(book["layers"], book["frames"][now]): add({"gou": 301.55, "top": 308.9}.get(l, Z.get(l, 300) + .4), lambda im, book=book, q=q: reel(im, book, q))
     add(301.5, lambda im: put(im, (lambda t: dye(t, "近") if night else t)(hang_rest.still("凉沟", CX, CY, 480, 270, held)), 0, 0))      # 吊桥、梯子、码头板
     if night:

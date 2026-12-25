@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""三种人清大喝水的，各 400 次，不开 Godot：python3 -B tools/drinker_players.py。规矩和 scripts/drinker.gd 一样，数读 data/drinker.json、data/ears.json，改一边要改另一边。"""
+"""三种人清大喝水的，各 400 次，不开 Godot：python3 -B tools/drinker_players.py。规矩和 scripts/drinker.gd 一样，数读 data/drinker.json、data/ears.json，改一边要改另一边。
+打瞌睡（nap）没算进来：它只会让人更容易，不会更难。"""
 import json, random
 from pathlib import Path
 P = Path(__file__).resolve().parents[1] / "data"; D = json.loads((P / "drinker.json").read_text()); B = json.loads((P / "ears.json").read_text())["breath"]

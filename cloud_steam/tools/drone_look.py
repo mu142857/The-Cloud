@@ -179,7 +179,7 @@ def drain(a, cx, cy, dx, dy, k, m, k_on, her, ebb, aim, way, t):
     o = (c + (ash - c) * (loc * q["几成"])[..., None]) * shade(c, cx, cy, aim, way, k, loc, t)
     o *= (1 - q["身边暗"] * k * (1 - smooth(40, 320, d)))[..., None]
     v = np.hypot((XX - 240) / 240, (YY - 135) / 135); o *= (1 - q["四角"] * k * smooth(.55, 1.3, v))[..., None]
-    keep = np.maximum(np.clip(m, 0, 1) * q["光里留"] * k_on, np.where(np.hypot(x - dx, (y - dy - 2) * 1.2) < 11, 1, 0))
+    keep = np.maximum(np.clip(m, 0, 1) * q["光里留"] * k_on, np.where(np.hypot(x - dx, (y - dy - 2) * 1.2) < 11, smooth(.35, .55, c.max(-1)), 0))
     keep = np.maximum(keep, q["留她"] * (1 - smooth(.85, 1.25, np.hypot((x - her) / 10, (y - hy + 10) / 12))))
     return np.clip(o + (c - o) * keep[..., None], 0, 1) * 255
 

@@ -282,6 +282,6 @@ if __name__ == '__main__':
         后们, 前们, 逐格 = [], [], []
         for i in range(58):
             t = i / 20; 后, 前, 震 = 倒(t); 后 = [np.array(q) for n, q in enumerate(后) if q is not None and n not in (5, 6)]; 后 = 埋(后[1:]); 后们.append(np.array(叠大(*[转图(q) if q.shape[0] == H else q for q in 后]))); 前们.append(np.array(叠大(*[q for q in 埋(前) if q is not None]))); 逐格.append(dict(秒=t, 弯=round(弯度(t)), 爪印=t > .74, 轮和吊架往下=round(弯度(t) - 5), 震=list(map(int, 震))))
-        条(J, '倒_后', 后们, 10, 毫秒=50, 逐格=逐格, 层='牌坊、吊架、车轮之后，人之前'); 条(J, '倒_前', 前们, 10, 毫秒=50, 层='人前面（铁链、贴地的土）'); (D / '零件.json').write_text(json.dumps(J, ensure_ascii=False, indent=1)); print(len(J['件']))
+        条(J, '倒_后', 后们, 10, 毫秒=50, 逐格=逐格, 层='牌坊、吊架、车轮之后，人之前'); 条(J, '倒_前', 前们, 10, 毫秒=50, 层='人前面（铁链、贴地的土）'); (D / '零件.json').write_text(json.dumps(J, ensure_ascii=False, indent=1)); print(len(J['件'])); print('倒_后、倒_前 重出了：回 cloud_steam 跑一次 python3 -B tools/scale_dust.py，不然灰的左边是一条直线')
     if c == '近':      # 近 x0 y0 x1 y1 秒…（板内坐标）
         x0, y0, x1, y1 = map(int, sys.argv[2:6]); T = [float(x) for x in sys.argv[6:]]; k = 5; w, h = (x1 - x0) * k + 6, (y1 - y0) * k + 6; n = max(1, 1800 // w); o = Image.new('RGB', (n * w, math.ceil(len(T) / n) * h)); [o.paste(大(倒图(t).crop((x0 + X0 - 镜[0], y0, x1 + X0 - 镜[0], y1)), k), (i % n * w, i // n * h)) for i, t in enumerate(T)]; o.save(试 / '近.png')

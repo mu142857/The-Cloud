@@ -58,7 +58,7 @@ void fragment() {
 	o *= 1.0 - near_dark * much * (1.0 - smoothstep(40.0, 320.0, d));
 	o *= 1.0 - corners * much * smoothstep(0.55, 1.3, length((p - corner - vec2(240.0, 135.0)) / vec2(240.0, 135.0)));
 	vec3 b = beam(p);
-	float keep = max(clamp(max(b.x * 1.5, b.y), 0.0, 1.0) * kept * power, step(length((p - lens - vec2(0.0, 2.0)) * vec2(1.0, 1.2)), 11.0));
+	float keep = max(clamp(max(b.x * 1.5, b.y), 0.0, 1.0) * kept * power, step(length((p - lens - vec2(0.0, 2.0)) * vec2(1.0, 1.2)), 11.0) * smoothstep(0.35, 0.55, max(c.r, max(c.g, c.b))));      // 眼睛自己是亮的；前景的布挡在前头时，布照样抽掉颜色
 	keep = max(keep, her_kept * (1.0 - smoothstep(0.85, 1.25, length((p - her + vec2(0.0, 10.0)) / vec2(10.0, 12.0)))));
 	COLOR = vec4(mix(o, c, keep), 1.0);
 }

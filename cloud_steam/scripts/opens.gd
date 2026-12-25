@@ -10,7 +10,7 @@ extends Node2D
 ##   startle 放 go 的时候旁边谁吓一跳，写法看 _startle。
 ##   dx 站在那个点往右几格的地方按。of 同一处旁边另外能按的地方，不会打通：try 放主卷里的哪一段（搬一块坯，又滑回去）；take 拿走旁边的哪一件（抽错的木头，抽出来就一直躺着）。
 ##   wait "roar" 要等大喝水的吼（law.roaring()）才放得下来，没等到就放 early 那一段。near 站到对的那根跟前，旁边哪一件自己动起来（土簌簌掉）。light 打通以后太阳光里哪一个开关亮（sun.gd）。unlock 打通以后交给 hang.gd 的是哪一架（踩上去会动/<区>/件.json 的 locked）。
-##   data/locks/ 里另外两样：side 旁边自己动的小件 {名字: {layer, frames, in 还在 / out 正在倒 / gone 倒完, start 主卷打通时第几秒跟着倒（有 flow / flowed 的放这两段：让土冲下去）, near 站在跟前才放, behind 压在主卷底下}}；cues 除了 go，别的几段的声音（shut 的只有人在堵着的那头听得见）。
+##   data/locks/ 里另外两样：side 旁边自己动的小件 {名字: {layer, frames, in 还在 / out 正在倒 / gone 倒完, start 主卷打通时第几秒跟着倒（有 flow / flowed 的放这两段：让土冲下去）, near 站在跟前才放, behind 压在主卷底下}}；tie 拴在绳梯上的那根绳，打通以后跟着梯子晃（写法看最下面的 Tie）；cues 除了 go，别的几段的声音（shut 的只有人在堵着的那头听得见）。
 ## 写了 run 的不放这里的图，交给凉沟（lianggou.gd 的 run）：摇绞盘开水闸、松开菜筐的刹车。放完它自己记 flag。
 ## 哪条路堵着：那条路写 requires = flag。路在别的块里、不想动它的 walk.json，就在大地图里写 locks: [{a, b, requires}]。
 
@@ -194,6 +194,7 @@ class Reel:
 	var _held: Object                    # 从 hang.gd 拿来的那一件
 	var _place := 0
 	var _given := false                  # 收着的那架梯子已经交给 hang.gd 了
+	var _tie: Tie                        # 拴在梯子上的那根绳，打通以后跟着梯子晃
 	var _hold := 0.0                     # 刚放完，最后一拍再留一会儿：交给 hang.gd 的要等它画出来，中间不能空一下
 
 	func _init(s: Dictionary, h: Node2D) -> void:
@@ -287,6 +288,7 @@ class Reel:
 
 	func _show(f: int) -> void:
 		for i in _parts.size(): _parts[i].turn(book.frames[f][i])
+		if _tie: _tie.follow(state == "open" and _hold <= 0.0)
 
 	# 表最大的有 1 MB，放到别的线程里读，走过来的时候不顿
 	func _load(now := false) -> void:
@@ -308,20 +310,28 @@ class Reel:
 		for n: String in names: if book.side[n].has("behind"): _add_side(n)
 		for l: String in book.layers: _parts.append(_part(l))
 		for n: String in names: if not book.side[n].has("behind"): _add_side(n)
+		if book.has("tie") and host.area.gou and host.area.gou.hang:
+			_tie = Tie.new()
+			_tie.hang = host.area.gou.hang
+			_tie.q = book.tie
+			_place_part(_tie, str(book.tie.layer))
 
 	func _add_side(n: String) -> void:
 		_side[n] = {"part": _part(str(book.side[n].layer)), "s": "gone" if _kept.has(n) else "in", "t": 0.0}
 
 	func _part(l: String) -> Part:
-		var main_z: int = host.area.stream.z_of["main"]
 		var p := Part.new()
+		_place_part(p, l)
+		return p
+
+	func _place_part(p: Part, l: String) -> void:
+		var main_z: int = host.area.stream.z_of["main"]
 		p.tex = tex
 		p.position = host.area.v(spec.zero)
 		p.cells = book.cells
 		# 镇上的几层照分层来；gou = 凉沟里吊桥那一层（hang.gd 的）；top = 街上的人前面、她后面
 		p.z_index = {"gou": main_z + 1, "top": int(host.area.chen_z) - 1}.get(l, int(host.area.stream.z_of[l]) if host.area.stream.z_of.has(l) else main_z)
 		host.add_child(p)
-		return p
 
 	func _read() -> void:
 		var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(str(spec.reel)))
@@ -335,6 +345,8 @@ class Reel:
 		for q in _side.values(): q.part.queue_free()
 		_parts.clear()
 		_side.clear()
+		if _tie: _tie.queue_free()
+		_tie = null
 		book = {}
 		tex = null
 		_asked = false
@@ -383,3 +395,33 @@ class Part extends Node2D:
 		for i in range(0, now.size(), 3):
 			var c: Rect2 = cells[now[i]]
 			draw_texture_rect_region(tex, Rect2(Vector2(now[i + 1], now[i + 2]), c.size), c)
+
+## 一头绕在滑轮上、一头拴在绳梯脚边的那根绳。梯子归 hang.gd 晃，它一行行跟着偏：滑轮那头不动，拴着的那头和梯子偏得一样多
+class Tie extends Part:
+	var hang: Node2D
+	var q := {}                          # {thing 拴在哪一件上, cell, at, top 滑轮多高（镇坐标）, hook 拴在多高（那一件自己的坐标）}
+	var _on := false
+	var _dx := PackedInt32Array()
+
+	func follow(on: bool) -> void:
+		var to := PackedInt32Array()
+		if on:
+			var c: Rect2 = cells[int(q.cell)]
+			var pull := 0.0
+			for t in hang.things: if str(t.d.name) == str(q.thing): pull = t.off(float(q.hook))
+			var low := float(q.at[1]) + c.size.y - 2.0
+			for i in int(c.size.y): to.append(roundi(pull * clampf((float(q.at[1]) + i - float(q.top)) / (low - float(q.top)), 0.0, 1.0)))
+		if on == _on and to == _dx: return
+		_on = on
+		_dx = to
+		queue_redraw()
+
+	func _draw() -> void:
+		if tex == null or not _on: return
+		var c: Rect2 = cells[int(q.cell)]
+		var i := 0
+		while i < _dx.size():                # 挨着的几行偏得一样就一块画
+			var j := i + 1
+			while j < _dx.size() and _dx[j] == _dx[i]: j += 1
+			draw_texture_rect_region(tex, Rect2(float(q.at[0]) + _dx[i], float(q.at[1]) + i, c.size.x, j - i), Rect2(c.position + Vector2(0, i), Vector2(c.size.x, j - i)))
+			i = j

@@ -25,7 +25,7 @@ class P:
             s.m+=dt/(D['seen_move'] if v or s.hid>0 else D['seen_still'])
         else: s.m=max(0,s.m-dt/D['forget'])
         if s.m>=1:
-            s.caught.append((round(s.t,1),int(s.x),s.stop));s.m=0;q=D['retry'];z=2.1+q['hover'];s.t+=z;s.ph-=z;n=s.same[1]+1 if s.same[0]==s.stop else 1;free=n>=q['mercy'];s.same=[s.stop,0 if free else n];s.dark=q['mercy_dark'] if free else q['dark'];s.x=4210. if s.stop<0 else float(D['stops'][s.stop]);s.low=s.stop==1;s.hid=0 if s.stop==1 else 1.1;s.x0=s.x;s.gone=0.;s.sec=max(abs(where(s.ph+s.t)[0]-s.x)/q["home_speed"],q["home_min"])
+            s.caught.append((round(s.t,1),int(s.x),s.stop));s.m=0;q=D['retry'];z=3.9+q['hover'];s.t+=z;s.ph-=z;n=s.same[1]+1 if s.same[0]==s.stop else 1;free=n>=q['mercy'];s.same=[s.stop,0 if free else n];s.dark=q['mercy_dark'] if free else q['dark'];s.x=4210. if s.stop<0 else float(D['stops'][s.stop]);s.low=s.stop==1;s.hid=0 if s.stop==1 else 1.1;s.x0=s.x;s.gone=0.;s.sec=max(abs(where(s.ph+s.t)[0]-s.x)/q["home_speed"],q["home_min"])
             return True
 def careful(p,rng):
     dx,w=p.lamp();d=dx-p.x;near=d*w<0

@@ -87,7 +87,7 @@ def beam(t, w):
     for n, q in json.loads((ROOT / "art/sun/sheets.json").read_text()).items():
         if "屋" in n or "水" in n or w["layer"] != "光柱": continue
         x, y = q[0] - w["at"][0], q[1] - w["at"][1]; x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + q[2], t.width), min(y + q[3], t.height)
-        if x1 > x0 and y1 > y0: lamp[y0:y1, x0:x1] |= np.array(Image.open(ROOT / f"art/sun/{n}_光.png").convert("RGBA"))[y0 - y:y1 - y, x0 - x:x1 - x, 3] == 160
+        if x1 > x0 and y1 > y0: lamp[y0:y1, x0:x1] |= np.array(Image.open(ROOT / "art/sun" / (n + "_光.png" if n.count("_") < 4 else "_光_".join(n.rsplit("_", 1)) + ".png")).convert("RGBA"))[y0 - y:y1 - y, x0 - x:x1 - x, 3] == 160
     a[..., :3] = np.where(lamp[..., None], a[..., :3], np.round(a[..., :3] * np.array(BEAM))); return Image.fromarray(a)
 CAM = SHOT or [480, 199]                                                       # 整张图里背景的高低照镜头在下街时
 

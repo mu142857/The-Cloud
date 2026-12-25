@@ -2,55 +2,62 @@
   python3 -B 大耳朵_吼.py 看 秒 秒 …  → 草稿    |  交  → art/sand_town/大耳朵/大耳朵_吸一口吹回去.gif"""
 import 大耳朵 as E_; from 大耳朵 import *
 import hide_sim as HS, caught_sim as CS
-镜x, 镜_y, 沿y = 925, 1660, 1900; 吹起, 吹停 = 2.4, 3.5
-def 地(向上): return (lambda x: np.where(np.asarray(x) < 1322, 1890 - 9.2 * (np.asarray(x) - 1184) / 10.1, 1761.)) if 向上 else (lambda x: np.full(np.shape(x), float(沿y)))
+镜x, 镜_y, 沿y = 925, 1660, 1900; 吹起, 吹停 = 2.4, 3.5; 画高 = 270
+def 地(向上):
+    if 向上 == 'b': return lambda x: np.where(np.asarray(x) < 1239, float(沿y), 2030.)      # 水帘台：风翻过崖沿掉下去
+    return (lambda x: np.where(np.asarray(x) < 1322, 1890 - 9.2 * (np.asarray(x) - 1184) / 10.1, 1761.)) if 向上 else (lambda x: np.full(np.shape(x), float(沿y)))
 # ------------------------------------------------ 风：从花口出来，散开，碰到地就贴着地走
 def 口在(k, 偏, 探):
     P, 根, 朝, 扁 = 势(k); a = math.radians(朝 + 偏); d = np.array((math.cos(a), math.sin(a))); return np.array((1080., 1660.)) + 根 + d * (探 + 33), 朝 + 偏
 @functools.lru_cache(None)
-def 流(k, 偏, 探, o):
+def 流(k, 偏, 探, o, 台=False):
     """o：-1～1，从花口哪一边出来的。每一步 2 像素。"""
+    if 台:
+        p, 朝 = 口在(k, 偏, 探); n = np.array((-math.sin(math.radians(朝)), math.cos(math.radians(朝)))); p = p + n * 24 * o; a = 朝 + 9 * o; L = [p]; 高 = 7 + 11 * (o + 1) / 2; 沿 = 1244 + 13 * (o + 1) + 3 * math.sin(o * 9)
+        for i in range(230):
+            目 = 90. if p[0] > 沿 - 10 and p[1] < 2030 - 高 - 26 else 0. + 5 * math.sin(i / 13 + o * 5); 弯 = 1. if p[0] > 沿 - 10 else float(阶(46, 0, 沿y - p[1] - 高)); d = (目 - a + 180) % 360 - 180; a += d * .15 * 弯; p = p + 2 * np.array((math.cos(math.radians(a)), math.sin(math.radians(a)))); p[1] = min(p[1], (沿y if p[0] < 1239 else 2030) - 3); L.append(p)
+        return np.array(L)
     p, 朝 = 口在(k, 偏, 探); 上 = k > 1; g = 地(上); 平 = 0. if 上 else 180.; a = 朝 + 11 * o; n = np.array((-math.sin(math.radians(朝)), math.cos(math.radians(朝)))); p = p + n * 24 * o; L = [p]; 高 = 6 + (26 if 上 else 15) * (o * (1 if 上 else -1) * -1 + 1) / 2 + 4 * math.sin(o * 9)
     for i in range(150):
         离 = float(g(p[0])) - p[1]; 弯 = float(阶(46, 0, 离 - 高)); 目 = 平 + (-1 if 上 else 1) * 5 * math.sin(i / 13 + o * 5) + (3 if 离 < 高 else 0) * (-1 if 上 else 1); d = (目 - a + 180) % 360 - 180; a += d * .16 * 弯; p = p + 2 * np.array((math.cos(math.radians(a)), math.sin(math.radians(a)))); p[1] = min(p[1], float(g(p[0])) - 3); L.append(p)
     return np.array(L)
 叶形 = [["...11", ".1122", "1223.", ".33.."], [".11.", "112.", "1223", ".23."], ["1112..", ".12233"], [".1.", "112", "122", "233", ".3."], ["..11", ".122", "1223", "33.."], ["11...", ".1222", "...33"]]
 叶色 = [[底.R[id(藤料)][i] for i in (4, 6, 8)], [np.array(c) for c in ((206, 190, 104), (170, 146, 74), (122, 98, 52))], [np.array(c) for c in ((188, 196, 112), (136, 156, 84), (84, 112, 62))]]
-def 风(t, k=0., 偏=12., 探=13., 长=吹停 - 吹起, 前=True):
+def 风(t, k=0., 偏=12., 探=13., 长=吹停 - 吹起, 前=True, 台=False):
     """t：从吹起算的秒。出一张 480×270 的透明图，左上角是镜头。吸的时候 t 是负的：草籽往口里飘。"""
-    o = np.zeros((270, 480, 4), np.uint8); g = np.random.default_rng(11 if 前 else 12); 原 = np.array((镜x, 镜_y)); G = 地(k > 1)
+    末 = 229 if 台 else 149; 命 = 1.05 if 台 else .85; o = np.zeros((画高, 480, 4), np.uint8); g = np.random.default_rng(11 if 前 else 12); 原 = np.array((镜x, 镜_y)); G = 地('b' if 台 else k > 1)
     def 点(x, y, c, a=255):
         x, y = int(math.floor(x)), int(math.floor(y))
-        if 0 <= x < 480 and 0 <= y < 270 and o[y, x, 3] <= a: o[y, x] = (*np.asarray(c).astype(int), a)
+        if 0 <= x < 480 and 0 <= y < 画高 and o[y, x, 3] <= a: o[y, x] = (*np.asarray(c).astype(int), a)
     if t >= 0:
         for j in range(30):      # 一股一股的气：头几股宽的淡的打底，后头细的亮的
-            宽 = [5, 4, 3][j % 3] if j < 12 else 1 + (j % 4 == 0); t0, 边, 速, 长_, 重 = g.uniform(-.06, 长 - .1), g.uniform(-1, 1), g.uniform(380, 560), g.uniform(34, 80) * (1.3 if j < 12 else 1), g.uniform(.6, 1); q = 流(k, 偏, 探, round(边, 1)); u = t - t0; 头 = u * 速 / 2 * (1 - .28 * u)
-            if u < 0 or u > .85: continue
-            for s_ in np.arange(max(头 - 长_ / 2, 0), min(头, 149), .25):
-                n0 = int(s_); p = q[n0] + (q[n0 + 1] - q[n0]) * (s_ - n0) - 原; w = np.clip((头 - s_) / 5, 0, 1) * np.clip((s_ - 头 + 长_ / 2) / (长_ / 3), 0, 1); a = (62 if j < 12 else 190) * 重 * w * np.clip((.85 - u) / .3, 0, 1); a = int(a // 21 * 21); h_ = max(int(round(宽 * min(1, .3 + w))), 1)
-                for z in range(h_): a > 20 and 点(p[0], p[1] - h_ / 2 + z, (222, 228, 172) if j < 12 else (244, 242, 200), a)
+            宽 = [5, 4, 3][j % 3] if j < 12 else 1 + (j % 4 == 0); t0, 边, 速, 长_, 重 = g.uniform(-.06, 长 - .1), g.uniform(-1, 1), g.uniform(380, 560), g.uniform(34, 80) * (1.3 if j < 12 else 1), g.uniform(.6, 1); q = 流(k, 偏, 探, round(边, 1), 台); u = t - t0; 头 = u * 速 / 2 * (1 - .28 * u)
+            if u < 0 or u > 命: continue
+            for s_ in np.arange(max(头 - 长_ / 2, 0), min(头, 末), .25):
+                n0 = int(s_); p = q[n0] + (q[n0 + 1] - q[n0]) * (s_ - n0) - 原; w = np.clip((头 - s_) / 5, 0, 1) * np.clip((s_ - 头 + 长_ / 2) / (长_ / 3), 0, 1); a = (40 if j < 12 else 104) * 重 * w * (math.sin(s_ * .31 + j * 2.1) + math.sin(s_ * .117 + j * 1.3) > -.55) * np.clip((命 - u) / .3, 0, 1); a = int(a // 13 * 13); h_ = max(int(round(宽 * min(1, .3 + w))), 1)
+                for z in range(h_): a > 12 and 点(p[0], p[1] - h_ / 2 + z, (222, 228, 172) if j < 12 else (244, 242, 200), a)
         for j in range(34):      # 叶子
-            t0, 边, 速, 形, 色, 落 = g.uniform(0, 长 - .1), g.uniform(-1, 1), g.uniform(190, 300), g.integers(0, 6), g.integers(0, 3), g.uniform(.5, 1.0); q = 流(k, 偏, 探, round(边, 1)); u = t - t0
+            t0, 边, 速, 形, 色, 落 = g.uniform(0, 长 - .1), g.uniform(-1, 1), g.uniform(190, 300), g.integers(0, 6), g.integers(0, 3), g.uniform(.5, 1.0); q = 流(k, 偏, 探, round(边, 1), 台); u = t - t0
             if u < 0: continue
-            v = min(u, 落 + .3); s_ = min(速 / 2 * (v - .30 * v * v), 149); p = q[int(s_)].copy(); p[1] += 4 * math.sin(u * 11 + j) * (u < 落); 地y = float(G(p[0])) - 1; 沉 = max(u - 落, 0); p[1] = min(p[1] + 沉 * 34, 地y - 1); 停 = p[1] >= 地y - 1.5 and u > 落
+            v = min(u, 落 + .3); s_ = min(速 / 2 * (v - .30 * v * v), 末); p = q[int(s_)].copy(); p[1] += 4 * math.sin(u * 11 + j) * (u < 落); 地y = float(G(p[0])) - 1; 沉 = max(u - 落, 0); p[1] = min(p[1] + 沉 * 34, 地y - 1); 停 = p[1] >= 地y - 1.5 and u > 落
             if u > 落 + 1.1: continue
             F_ = 叶形[(形 + (0 if 停 else int(u * 10))) % 6]; [点(p[0] - 原[0] + x - 2, p[1] - 原[1] + y - len(F_) + 1, 叶色[色][int(ch) - 1]) for y, r in enumerate(F_) for x, ch in enumerate(r) if ch != '.']
         for j in range(46):      # 草籽：一格，后头拖半格淡的
-            t0, 边, 速 = g.uniform(0, 长), g.uniform(-1, 1), g.uniform(240, 400); q = 流(k, 偏, 探, round(边, 1)); u = t - t0; s_ = 速 / 2 * (u - .3 * u * u)
-            if u < 0 or u > .75 or s_ > 148: continue
+            t0, 边, 速 = g.uniform(0, 长), g.uniform(-1, 1), g.uniform(240, 400); q = 流(k, 偏, 探, round(边, 1), 台); u = t - t0; s_ = 速 / 2 * (u - .3 * u * u)
+            if u < 0 or u > .75 or s_ > 末 - 1: continue
             p = q[int(s_)] - 原 + (0, 4 * math.sin(j * 7 + u * 9)); r = q[max(int(s_) - 2, 0)] - 原 + (0, 3 * math.sin(j * 7 + u * 9)); 点(*p, (244, 238, 190)); 点(*r, (214, 212, 150), 150)
     else:
         for j in range(22):      # 吸：四下的草籽、两三片叶子慢慢飘过去，越近越快
-            边, 起, 形 = g.uniform(-1, 1), g.uniform(26, 74), g.integers(0, 6); u = (t + .55) / .55; e = float(np.clip(u * 1.2 - g.uniform(0, .25), 0, 1)) ** 2.2; q = 流(k, 偏, -7, round(边, 1))
+            边, 起, 形 = g.uniform(-1, 1), g.uniform(26, 74), g.integers(0, 6); u = (t + .55) / .55; e = float(np.clip(u * 1.2 - g.uniform(0, .25), 0, 1)) ** 2.2; q = 流(k, 偏, -7, round(边, 1), 台)
             if u <= 0 or e >= .97: continue
             p = q[int(起 * (1 - e))] - 原 + (0, 3 * math.sin(j * 5 + t * 6))
             if j % 7 == 0: F_ = 叶形[(形 + int(u * 6)) % 6]; [点(p[0] + x, p[1] + y, 叶色[j % 3][int(ch) - 1]) for y, r in enumerate(F_) for x, ch in enumerate(r) if ch != '.']
             else: 点(*p, (240, 234, 186)); 点(*(q[min(int(起 * (1 - e)) + 2, 149)] - 原 + (0, 3 * math.sin(j * 5 + t * 6))), (214, 212, 150), 120)
     return o
 # ------------------------------------------------ 它
-def 吼(t, 上=False):
+def 吼(t, 上=False, 台=False):
     """t 从听见「嗒」那一下算起：0 猛地探过去 → .6 吸，花瓣往里收、壳鼓起来 → 1.1 张开，吹 1.1 秒 → 2.2 收 → 3.1 回到听着的样子。31 格。"""
-    K = lambda *q: 键_(t, [(-1, q[0][1]), *q, (99, q[-1][1])]); 吹 = 1.1 <= t < 2.2; 底偏 = 60. if 上 else 12.
+    K = lambda *q: 键_(t, [(-1, q[0][1]), *q, (99, q[-1][1])]); 吹 = 1.1 <= t < 2.2; 底偏 = 60. if 上 else -24. if 台 else 12.
     return dict(k=2. if 上 else 0., 张=K((0, 0), (.1, .75), (.6, .75), (1.0, -.62), (1.02, -.62), (1.1, 1.28), (2.15, 1.1), (2.6, -.12), (2.9, 0)), 探=K((0, 0), (.1, 9), (.6, 9), (1.0, -9), (1.02, -9), (1.1, 13), (2.15, 11), (2.6, -3), (3.0, 0)), 直=K((0, 0), (.1, 1), (.6, .9), (1.0, 0), (1.1, .9), (2.15, .8), (2.6, 0)), 气=K((0, 0), (.6, 0), (1.02, 4.6), (1.25, 1.5), (2.15, -2.5), (2.7, .6), (3.1, 0)), 偏=K((0, 0), (.1, 底偏), (2.15, 底偏), (2.8, 0)) + (1.6 * (-1) ** int(round(t * 10)) if 吹 else 0), 抖=.016 + .03 * math.exp(-max(t, 0) * 6) + (.05 if 吹 else 0) + (.02 if .6 < t < 1.1 else 0), 相=t * (5.3 if 吹 else 1.43), 波=0.)
 # ------------------------------------------------ 她
 格们 = CS.cells()

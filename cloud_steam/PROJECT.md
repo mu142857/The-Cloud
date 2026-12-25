@@ -240,6 +240,29 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-police）· 大喝水的会打瞌睡，残骸分两层；被吊走往深褐里暗（五个脚本查过语法，没开画面、没提交）
+- `drinker.gd`：三口没碰上人就睡一口（`_doze`、`_nap_cell`，数在 `drinker.json` 的 `nap`），睡着和惊醒都算「停」。`law.napping()` 给 `ears.gd` 和 `roaring()` 问；`law.noise()` 会转给它。残骸 `前`、晾布画在 `_fore`（人前头）。泥袋、拧着的网在 `小件.png`。
+- `tools/drinker_pack.py`：多出 睡、网1、网2、泥、残骸 和 `小件.png`。存档多一条 `net_rim`。
+- `drone.gd`、`slider.gd`、`law.gd`：换地方时往 `INK`（深褐，和 `mouth.gdshader` 一个色）里暗，前后各 0.35 秒。头顶停 0.8 秒；又被同一只抓到，横飞减半。
+
+### 2026-12-25 · Claude（sand-lift）· 两口井的井壁改成砖；井架加斜撑和垫脚石；招牌动作真的放满几遍（没编译没试玩，没提交）
+- 井壁：`tools/locks_make.py` 的 `deep()` / `brick()`，重出 sand_qu_s1、s2、x2 的 cliff。原来最上面 35 行近白，梯子一挡像漏了天。
+- 井架：`tools/well_beam.py` → `art/newlook/drinker/井架.png`。
+- `scripts/resident.gd`：`times` 大于 1、图又不循环的，以前第二遍起停在最后一格；现在每遍从头放，中间歇 0.6～1.2 秒（`_gap`）。
+
+### 2026-12-25 · Claude（octo-anim）· 鼓楼斜绳上，主角的触手绕着绳子抓（没开 Godot、没自测）
+- `hero_body.gd`：`cord` 是哪一段是绳子，`_coil()` 让踩住的触手尖绕一圈；`look_hero.gd` 的 `_wire()` 每帧从 `slider.gd` 读绳子画在哪一行；`hero_legs.gdshader` 让绳子挡住绕到后头的半圈。
+- 平地走路和改以前逐像素比过，一样。绳子晃着、坠着的时候没看过。
+
+### 2026-12-25 · Claude（sand-lift）· 吊粮袋：触手自己够一下洞口当提示，墙外的东西进屋会让开（没编译没试玩，没提交）
+- 只改 `scripts/sack.gd`：骑上去 1.5 秒没按互动键，触手自己够一下洞口，最多两回，按过就不再做。钩竿、土坯兜单独一层，跟着粮行前墙一起淡。
+- 欠着：漏粮的沙沙声。
+
+### 2026-12-25 · Claude（sand-police）· 被飞碟抓到会钩着飞一段（没编译、没开 Godot、没提交）
+- `drone.gd`：吸起来 → 钩子咬住后领 → 横着飞 1.1 秒 → 蒙土色 → 放下 → 落地才变罐子。机身的高低由 `_up` 管，她的位置在 `_pin()` 里写，后领对准钩尖。
+- 钩子的图和数在 `art/newlook/drone/钩子.png`、`钩子.json`，姿势叫 `look_hero.gd` 的 `hooked()`、`nape()`。
+- `drone_air.gdshader`：眼睛被前景挡住时，布上不再露出一块红斑。
+
 ### 2026-12-25 · Claude（sand-lift）· 绳姨会走了，两口井有了横梁和井绳（没开 Godot，没编译没试玩，没提交）
 - `resident.gd`：写了 from / to 的人可以两头各做各的：`act_to`、`times_to`、`back`，写法在文件头上。现在只有绳姨用，她的新图装上才生效。
 - `drinker.gd`：泥袋按她的 at 和 `mud` 算，不跟着人跑；`_draw_wells()` 画横梁和井绳，数在 `data/drinker.json` 的 wells，图由 `tools/well_beam.py` 出，别手改。wells 的 x 要等于绳姨的 at + 所在块 - 18，挪她就要一起改。

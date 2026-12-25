@@ -54,11 +54,32 @@ def 静(B,clip):
         c=np.cumsum(np.pad(a,((n+1,n),(0,0))),0); a=(c[2*n+1:]-c[:-2*n-1]); c=np.cumsum(np.pad(a,((0,0),(n+1,n))),1); return c[:,2*n+1:]-c[:,:-2*n-1]
     for n in(5,): s=糊(l,n)/np.maximum(糊(w,n),1); 
     均=l[clip].mean(); lab[...,0]=np.where(clip,np.maximum(lab[...,0]-.7*(s-均),.205),lab[...,0]); B.a[clip,:3]=KG.lab2rgb(lab)[clip]
+def 旧铺面(B,clip,cx,yb,w,h,seed):
+    """塌了半边的旧铺面拱：形借 埋物.cell，砖提亮到看得出一块块，外圈那道硬黑边化进土里，塌下来的土接回旁边的土色。"""
+    c=B.a.copy(); M.cell(B,clip,cx,yb,w,h,seed,None,1); X,Y=B.X,B.Y; u=(X-cx)/(w/2); yy=np.clip(yb-Y,0,None); R=(np.abs(u)**2.3+(yy/h)**2.3)**(1/2.3); T=9/(w/2); lab=KG.rgb2lab(B.a[...,:3]); 旧_=KG.rgb2lab(c[...,:3]); l=lab[...,0]; 砖=clip&(Y<yb)&(R>=1-.02)&(R<1+T*1.05)&(l>.235)&(u<.62+.1*bn(X,Y,15,11,seed+8)); l=np.where(砖,l+.062-.02*(u>.2),l)
+    外=clip&(Y<yb)&(R>=1+T*1.05)&(R<1+T*1.75)&(l<.235); l=np.where(外,旧_[...,0]-.028*(R<1+T*1.35),l); 里_=clip&(Y<yb)&(R<1)&~砖; l=np.where(里_&(l>.243),l+.022,l); ht=h*np.interp(u,[.10,.30,.55,.80,1.2],[0,.16,.46,.98,1.35]); 高=ht-yy+2.5*bn(X,0*Y,13,9,seed+7); 土=clip&(u>.1)&(高>0)&(Y<yb+3)&(R<1+T*1.6)&(l<.262)&~砖; 界_=1+T*(.2+.9*bn(X,Y,13,9,seed+20)); 土2=土&(R<界_); 围=clip&(R>1.25)&(R<1.6)&(Y<yb); 中=np.median(旧_[围],0); l=np.where(土2,中[0]-.012+.034*(高<2.5)-.014*(高>14)-.010*(高>34)+.016*(bn(X,Y,11,5,seed+21)>.2)-.030*(bn(X+.8*Y,Y,17,3.4,seed+22)>.42),l); 化=土&~土2; l=np.where(化,旧_[...,0]-.010,l); 外|=化|土2
+    空=clip&(Y<yb)&((1-R)*h>8)&~土; 露=np.zeros(X.shape,bool)
+    for a,b,p_,q_ in ((-.02,.30,19,11),(.17,.62,17,10),(-.52,.40,9,13)): 露|=((X-cx-a*w/2)/p_)**2+((yy-b*h)/q_)**2+.5*bn(X,Y,11,7,seed+23)<1
+    露&=空; 行=np.floor(yy/6); 列=np.mod(X+6*np.mod(行,2)+2*cellrand(行,1,seed),13); 缝=(np.mod(yy,6)<1)|(列<1); 砖色=.262+.022*(cellrand(np.floor((X+6*np.mod(行,2))/13),行,seed+25)-.5)
+    l=np.where(空,.226+.012*(bn(X,Y,31,15,seed+24)>.1)-.012*(yy>h*.72),l); l=np.where(露,np.where(缝,.222,砖色),l); 沿=空&~露&np.roll(露,1,0); l=np.where(沿,.250,l); l=np.where(空&(yy<5),l-.012,l)
+    架=clip&(np.abs(X-cx+w*.12)<w*.17)&(np.abs(yy-h*.60-.03*(X-cx))<1.6)&里_; l=np.where(架,np.where(yy>h*.60+.03*(X-cx),.345,.262),l); lab[...,0]=np.where(clip,l,lab[...,0]); q=外|砖|里_|土|空; 罐=[(cx-w*.19,8,11),(cx-w*.11,6,8)]; lab[...,1]=np.where(外,np.where(土2,中[1],旧_[...,1]),lab[...,1]); lab[...,2]=np.where(外,np.where(土2,中[2],旧_[...,2]),lab[...,2]); B.a[q,:3]=KG.lab2rgb(lab)[q]; [M.jar(B,clip,x,round(yb-h*.60-.03*(x-cx))-1,a,b,seed,-1,.300) for x,a,b in 罐]; [M.jar(B,clip&~土,cx+f*w/2,yb-1,a,b,seed,-1,.305) for f,a,b in ((-.60,13,19),(-.33,18,27),(-.02,11,14))]
+def 去草(B,z):
+    """土面上原来那几棵草收掉，拿旁边十几格的土补上。"""
+    lab=KG.rgb2lab(B.a[...,:3]); g=z&(lab[...,1]<.012)&(lab[...,2]>.03); g=M.grow(g,1)&z
+    for k in (14,-14,23,-23): c=np.roll(B.a,k,1); o=g&~np.roll(g,k,1)&np.roll(z,k,1); B.a[o]=c[o]; g&=~o
+def 草(B,clip,x,y,叶):
+    """石缝里的一小丛：从一个根上分出几片，朝光的两片亮。"""
+    from 集细 import 草色
+    for k,(dx,dy) in enumerate(叶):
+        n=max(abs(dx),abs(dy))
+        for t in range(n+1):
+            i,j=x+round(dx*(t/n)**1.5)-int(B.X[0,0]),y+round(dy*t/n)-int(B.Y[0,0])
+            if clip[j,i]: B.a[j,i,:3]=草色[min(3+k%3+(t>n*.6),len(草色)-1)]
 def 坡(A,x0,x1,西):
     y0,y1=840,1440; B=Board(x0,y0,x1-x0,y1-y0); s=np.s_[y0-Y0:y1-Y0,x0-X0:x1-X0]; B.a=A[s].copy(); X,Y=B.X,B.Y; g=ground(B.xs)[None]; room,_,_=cave(X,Y); d=Y-g; 界=np.where((B.xs>=A0)&(B.xs<A1)|(B.xs>A2)&(B.xs<=A3),24,96+6*wave(B.xs,40,31))[None]; 界=界+3*bn(X,Y,17,7,33)
-    clip=(d>界)&~room&~cellar(X,Y)&(B.a[...,3]>0); 静(B,clip)
-    if 西: 砂岩(B,clip,lambda X:1010+.10*(X-8130),19,4101); 卵石(B,clip,lambda X:1236+.05*(X-8130),21,4111); M.cell(B,clip,8352,1204,118,60,4121,None,1)
-    else: 砂岩(B,clip,lambda X:1292-.06*(X-11260),20,4201); 卵石(B,clip,lambda X:1040-.09*(X-11500),19,4211); M.wall(B,clip,11602,11768,1128,1216,4221,None,.325,3,3)
+    clip=(d>界)&~room&~cellar(X,Y)&(B.a[...,3]>0); 去草(B,(d>6)&(界<60)&~room&(B.a[...,3]>0)); 静(B,clip)
+    if 西: 砂岩(B,clip,lambda X:1010+.10*(X-8130),19,4101); 卵石(B,clip,lambda X:1236+.05*(X-8130),21,4111); 旧铺面(B,clip,8338,1214,158,84,4121); 草(B,clip,8185,1026,((-4,4),(-2,7),(1,9),(3,5)))
+    else: 砂岩(B,clip,lambda X:1292-.06*(X-11260),20,4201); 卵石(B,clip,lambda X:1040-.09*(X-11500),19,4211); M.wall(B,clip,11602,11768,1128,1216,4221,None,.325,3,3); 草(B,clip,11700,1172,((-5,-3),(-3,-6),(0,-8),(3,-5),(6,-2)))
     A[s]=B.a; return clip
 def 主():
     A=拼(); 旧=A.copy(); 坡(A,8060,8790,True); 坡(A,11232,11990,False); 出夹.mkdir(parents=True,exist_ok=True); print('换了',int((A!=旧).any(-1).sum()),'轮廓变了',int((A[...,3]!=旧[...,3]).sum()))
@@ -66,5 +87,5 @@ def 主():
         p=原夹/k/'main.png'
         if not p.exists(): continue
         t=max(y,Y0); q=A[t-Y0:y+h-Y0,x-X0:x-X0+w]
-        if (q!=旧[t-Y0:y+h-Y0,x-X0:x-X0+w]).any(): f=np.array(Image.open(p).convert('RGBA')); f[t-y:]=q; Image.fromarray(f).save(出夹/f'{k}_main.png',optimize=True); print(k)
+        if (q!=旧[t-Y0:y+h-Y0,x-X0:x-X0+w]).any(-1).sum()>50: f=np.array(Image.open(p).convert('RGBA')); f[t-y:]=q; Image.fromarray(f).save(出夹/f'{k}_main.png',optimize=True); print(k)
 if __name__=='__main__': 主()

@@ -16,6 +16,7 @@ const REACH_MAX := 47.0
 const OFF := 13.0                    # 爬梯子时身子离梯子正中多远
 const CATCH := {5: [-16.0, -3.0], 3: [3.0, 16.0]}      # 搭横档的两条，各在脚底上下哪一段；过了头就换一档
 const ROOTS := [-8.0, 0.0, 8.0, -6.0, 2.0, 9.0]
+const ROPE_AT := [-30.0, 0.0, 26.0, -14.0, 0.0, 15.0]      # 走绳子：前后各两条抓在离身子多远，中间两条（1、4）垂着
 const WRAP := [[[-4, -5], [-15, -4], [-19, -9], [-15, -14], [-11, -11]], [[2, -6], [8, -9], [4, -11], [-2, -9], [-5, -7]], [[4, -5], [15, -4], [19, -8], [16, -13], [12, -11]],
 	[[-3, -4], [9, -3], [16, -5], [8, -10], [-5, -10], [-9, -7]], [[0, -4], [-10, -3], [-16, -5], [-9, -7], [2, -5], [6, -3]], [[3, -3], [8, -2], [13, -3], [12, -7], [8, -6]]]      # 缩起来时每条盘在哪
 
@@ -38,6 +39,7 @@ class Leg:
 	var anchor := INF                # 爬梯子：搭在哪一档
 	var next := INF
 	var hold := 0.0                  # 踩在绳子上：尖儿绕上去几成
+	var free := false                # 走绳子：不抓，垂在绳子底下找平衡
 
 class Hand:
 	var near := false
@@ -83,6 +85,8 @@ var breath := 0.0
 var look_up := 0.0
 var push := Vector2.ZERO
 var cord := Vector2.ZERO             # 从哪到哪是一根绳子（世界坐标）：这一段的 ground 就是绳子上沿，尖儿绕着它抓。ZERO = 没踩着绳子
+var brace := 0.0                     # 绳子在晃：蹲低、绕紧几成
+var tilt := 0.0                      # 走绳子往哪边歪，-1～1，胳膊和垂着的两条跟着找
 var over := false                    # 刚翻上来：还挂在边沿下面的先别切掉
 var curl_k := 0.0
 var curl_e := 0.0                    # 缩到几成（会弹一下）
@@ -99,6 +103,7 @@ var _next_feel := 1.2
 var _air_t := 0.0
 var _bob_v := 0.0
 var _sit_v := 0.0
+var _low := 0.0
 var _hat_v := 0.0
 var _hatx_v := 0.0
 var _hem_v := 0.0
@@ -134,6 +139,12 @@ func lifted(p: Vector2, most: float) -> Vector2:
 	var g := floor_at(p.x)
 	if g == INF or p.y < g: return p
 	return Vector2(p.x, p.y - minf(most, floorf(p.y - g) + 1.0))
+
+## 离开绳子：跳起来、被抓走、上梯子
+func off_rope() -> void:
+	cord = Vector2.ZERO
+	brace = 0.0
+	for l in legs: l.free = false
 
 func roped(x: float) -> bool:
 	return x > cord.x and x < cord.y
@@ -207,8 +218,10 @@ func walk(dt: float, at: Vector2, v: float, dir: int, fast: bool) -> void:
 	walked += absf(v) * dt
 	var want := clampf(_incl * -10.0 * (1.0 if absf(vel) > 20.0 else 0.4) + vel * 0.008, -6.0, 6.0)      # 上坡往前压、下坡往后坐
 	lean += (want - lean) * (1.0 - exp(-dt * 6.0))
+	if brace > 0.0: _sit_v += 5.9 * brace * 190.0 * dt
 	_sway(dt)
 	_move(dt, at)
+	_balance(dt)
 	_pick(dir, fast)
 	_after(dt)
 
@@ -243,35 +256,52 @@ func _spread(l: Leg, wide: float) -> float:
 
 ## 站着的时候这条该搭在哪。斜的地方往高的那边收，低的那边就不会伸出一条长腿
 func _stand(l: Leg) -> float:
+	if roped(pos.x): return pos.x + float(ROPE_AT[l.i]) * facing * (1.0 - 0.15 * brace) - clampf(_incl, -0.8, 0.8) * 5.0
 	return pos.x + _spread(l, 2.3) - clampf(_incl, -0.8, 0.8) * 13.0
+
+## 走绳子：中间两条松开垂下去。下了绳子再踩回地上
+func _balance(dt: float) -> void:
+	var on := roped(pos.x)
+	var want := sin(clock * 1.7) * 0.55 + sin(clock * 0.9 + 1.0) * 0.35 + vel * 0.0022 * facing if on else 0.0
+	tilt += (clampf(want + brace * sin(clock * 9.0) * 0.5, -1.0, 1.0) - tilt) * (1.0 - exp(-dt * 7.0))
+	for i: int in [1, 4]:
+		var l := legs[i]
+		if l.free and not on: _swing(l, _stand(l), 0.2)
+		l.free = on
+
+func _reach_at(l: Leg, wide: float, on: bool) -> float:
+	return float(ROPE_AT[l.i]) * facing if on else _spread(l, wide)
 
 ## 一条接一条地换：被身子落在后头的先抬。同一刻最多三条（快走四条）离地
 func _pick(dir: int, fast: bool) -> void:
 	var v := absf(vel)
 	var f := signf(vel) if v > 12.0 else float(dir)
-	var limit := 4 if fast else 3
+	var on := roped(pos.x)
+	var limit := (1 if v < 90.0 else 2) if on else 4 if fast else 3      # 绳子上一次松一条；走快了一前一后各松一条，前两条、后两条都不同时松
 	var go := v > 12.0 or dir != 0
 	var wide := 1.35 + 0.75 * flat                           # 摊平了：步子更长，往两头铺
-	var dur := clampf(25.0 / maxf(v, 1.0), 0.11, 0.26) if go else 0.24
+	var dur := clampf((17.0 if on else 25.0) / maxf(v, 1.0), 0.1 if on else 0.11, 0.26) if go else 0.24
 	var busy := 0
 	var worst: Leg = null
 	var worst_k := 0.0
 	_gap -= 1.0 / 60.0
 	for l in legs:
+		if l.free: continue
 		if l.st != GRIP:
 			busy += 1
 			continue
-		var k := (pos.x + _spread(l, wide) - l.tip.x) * f - 13.0 if go else absf(_stand(l) - l.tip.x) - 9.0 * narrow
+		if on and legs[(l.i + 3) % 6].st != GRIP: continue
+		var k := (pos.x + _reach_at(l, wide, on) - l.tip.x) * f - (9.0 if on else 13.0) if go else absf(_stand(l) - l.tip.x) - 9.0 * narrow
 		if k > worst_k:
 			worst_k = k
 			worst = l
 	if worst != null and (busy < limit and _gap <= 0.0 or worst_k > 9.0 and busy < limit + 1):
-		_swing(worst, pos.x + vel * dur + _spread(worst, wide) + f * (16.0 + 3.0 * flat) if go else _stand(worst), dur)
+		_swing(worst, pos.x + vel * dur + _reach_at(worst, wide, on) + f * (13.0 if on else 16.0 + 3.0 * flat) if go else _stand(worst), dur)
 		_gap = dur * 0.36 if go else 0.07
 	elif not go and busy == 0 and idle > _next_feel:      # 站着也不老实，隔一会儿挪一条
 		_next_feel = idle + _rng.randf_range(0.7, 1.7)
 		var l: Leg = legs[_rng.randi_range(0, 5)]
-		_swing(l, _stand(l) + _rng.randf_range(-5.0, 5.0), 0.42)
+		if not l.free: _swing(l, _stand(l) + _rng.randf_range(-5.0, 5.0) * (0.5 if on else 1.0), 0.42)
 
 func _swing(l: Leg, x: float, dur: float) -> void:
 	var g := INF
@@ -310,6 +340,12 @@ func _after(dt: float) -> void:
 		_bend(l, dt)
 
 func _move_tip(l: Leg, dt: float) -> void:
+	if l.free:                                               # 垂着：身子往这边歪，它往那边甩，晚一点到
+		l.st = GROPE
+		var s := (1.0 if l.i == 4 else -1.0) * facing
+		var at := root_of(l) + Vector2(s * (3.0 + 2.0 * brace) - 3.0 * facing - tilt * facing * 9.0 - vel * 0.045 + sin(clock * 2.3 + l.phase) * 2.0, 36.0 - 7.0 * brace - absf(tilt) * 3.0 + s * facing * 2.0)
+		l.tip = (l.tip + _adv * 0.85).lerp(at, 1.0 - exp(-dt * 7.0))
+		return
 	if l.st == GRIP or grab != Vector2.INF and l.i == 5: return
 	l.t += dt / l.dur
 	if l.st == GROPE:
@@ -338,8 +374,10 @@ func _cloth(dt: float, n: int) -> void:
 		_hat_v -= 5.0
 		_hem_v += _kick * 13.0
 		_kick = -_kick
+	bob -= _low
 	_bob_v += (-bob * 210.0 - _bob_v * 15.0) * dt
-	bob = clampf(bob + _bob_v * dt, -1.0, 2.0)
+	_low = 7.0 * smoothstep(0.0, 1.0, brace)                 # 绳子在晃：整个身子往绳子上坐
+	bob = clampf(bob + _bob_v * dt, -1.0, 2.0) + _low
 	var rest := -vel * 0.016 + sin(clock * 1.3) * 0.7 + clampf(_incl * vel * 0.05, 0.0, 4.2) * facing
 	_hem_v += ((rest - hem_x) * 95.0 - _hem_v * 8.0) * dt
 	hem_x = clampf(hem_x + _hem_v * dt, -4.0, 4.0)
@@ -417,7 +455,7 @@ func _bend(l: Leg, dt: float) -> void:
 		var u := i / (N - 1.0)
 		var p := ps[i]
 		if l.st != GRIP: p.x += sin(clock * 7.0 + l.phase + u * 5.0) * 2.4 * sin(u * PI)
-		p = lifted(p, 8.0)
+		if not l.free: p = lifted(p, 8.0)
 		if p.y < r.y + 7.0 and l.tip.y > r.y + 13.0: p.x = clampf(p.x, pos.x - 9.0 - 14.0 * flat, pos.x + 9.0 + 14.0 * flat)      # 还在大衣里的那一截只能从下摆底下出来
 		l.nodes[i] = (l.nodes[i] + _adv * (1.0 - u)).lerp(p, k)
 	l.nodes[0] = r
@@ -557,6 +595,7 @@ func hang(dt: float, at: Vector2, up: float) -> void:
 	vel = _adv.x / dt if hung <= dt else lerpf(vel, _adv.x / dt, 1.0 - exp(-dt * 6.0))      # 拎着她的那只手一格一格地挪，磨匀了再用
 	_place()
 	bob = 0.0
+	_low = 0.0
 	sit = 0.0
 	hat = 0.0
 	lean = 0.0
@@ -817,6 +856,7 @@ func curl(k: float) -> void:
 		e = 1.0 - pow(1.0 - q, 3.0) * cos(q * 4.4)
 	curl_e = clampf(e, 0.0, 1.0)
 	var gy := roundf(curl_gy * curl_e)
+	var on := roped(px)
 	for l in legs:
 		var w: Array = WRAP[l.i]
 		var n := w.size()
@@ -827,8 +867,14 @@ func curl(k: float) -> void:
 			var a := mini(int(u * (n - 1)), n - 2)
 			var p := _pt(w, a).cubic_interpolate(_pt(w, a + 1), _pt(w, maxi(a - 1, 0)), _pt(w, mini(a + 2, n - 1)), u * (n - 1) - a)
 			var t := smoothstep(0.0, 1.0, clampf(k * 1.45 - 0.1 - (1.0 - u) * 0.3, 0.0, 1.0))
+			if on and l.i not in [1, 4]:                       # 躲在绳子上：前后四条伸出去绕着绳子，剩下两条盘着身子
+				var x := px + float(ROPE_AT[l.i]) * facing * 0.86
+				var end := Vector2(x, floor_at(x) - 1.0) - Vector2(px, py + gy)
+				p = Vector2(signf(end.x) * 4.0, -8.0).bezier_interpolate(Vector2(end.x * 0.55, -13.0), Vector2(end.x * 1.05, minf(end.y - 9.0, -5.0)), end, u)
+				p.x *= facing
 			l.nodes[j] = l.old[j].lerp(Vector2(px + p.x * facing, py + gy + p.y), t) - Vector2(0.0, sin(t * PI) * u * (2.0 if l.far else 3.5))
 		l.tip = l.nodes[N - 1]
+		l.hold = smoothstep(0.45, 1.0, k) if on and l.i not in [1, 4] else 0.0
 
 ## 坐在盆里、筐里：缩好以后近处两条搭到沿外头去。后面那条拖在水里，前面那条扒着沿。wide = 沿离正中多远，rim、water = 沿和水面比脚底高几格
 func drape(wide: float, rim: float, water: float, k: float) -> void:
@@ -876,7 +922,7 @@ static func thin_out(ps: PackedVector2Array, n: int) -> PackedVector2Array:
 		out.append(ps[a].lerp(ps[mini(a + 1, ps.size() - 1)], q - a))
 	return out
 
-## 尖儿绕着绳子抓住：从上头搭过来，绕到前面，兜过底下，从后面翻上来再压住自己。1、3、5 绕一圈多，别的从前面勾住半圈
+## 尖儿绕着绳子抓住：从上头搭过来，绕到前面，兜过底下，从后面翻上来再压住自己。绕一圈多，绳子在晃就两圈，圈也收紧
 func _coil(l: Leg, fine: PackedVector2Array, z: PackedByteArray) -> void:
 	var e := fine[fine.size() - 1]
 	var v := e - fine[0]
@@ -884,12 +930,12 @@ func _coil(l: Leg, fine: PackedVector2Array, z: PackedByteArray) -> void:
 	var up := Vector2(along.y, -along.x)
 	var way := signf(v.x) if absf(v.x) > 3.0 else signf(l.root.x * facing + 0.1)
 	var c := Vector2(e.x, e.y + 2.4) - up * 0.4
-	var most := (1.35 if l.i % 2 == 1 else 0.5) * TAU * l.hold
+	var most := (1.3 + 0.75 * brace) * TAU * l.hold
 	var n := ceili(most / 0.42)
 	for j in range(1, n + 1):
 		var a := most * j / n
 		var depth := sin(a)                                    # 正的在绳子前面
-		fine.append(c + up * cos(a) * 3.2 + along * way * a / TAU * 7.0 + Vector2(0.0, depth * 0.6))
+		fine.append(c + up * cos(a) * 3.2 + along * way * a / TAU * lerpf(6.5, 4.6, brace) + Vector2(0.0, depth * 0.6))
 		z.append(int(depth < 0.0))
 
 ## 一条触手画成 P 个点：x、y（画布里）、多粗、离根多长（绕到后面的写成负的，都加了 1）。返回总长
@@ -906,15 +952,20 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 		for i in last: for j in 4: fine.append(n[i].cubic_interpolate(n[i + 1], n[maxi(i - 1, 0)], n[mini(i + 2, last)], j / 4.0))
 		var e := n[last]
 		fine.append(e)
-		if mode == "ground" and l.hold > 0.0:
+		if l.free and l.far and mode == "ground":            # 远处那条从绳子后头垂下去
 			z.resize(fine.size())
+			for k in fine.size(): z[k] = int(fine[k].y > floor_at(fine[k].x) - 1.0)
+		if mode in ["ground", "curl"] and l.hold > 0.0:
+			z.resize(fine.size())
+			z.fill(0)
 			_coil(l, fine, z)
-		elif mode != "curl" and tuck > -7.0:                   # 尖儿：伸出去时卷着，搭到地再摊开；站着时一卷一松
+		elif mode != "curl" and tuck > -7.0 and not (l.free and l.far):                   # 尖儿：伸出去时卷着，搭到地再摊开；站着时一卷一松
 			var v := e - n[0]
 			var side := signf(v.x) if absf(v.x) > 2.0 else float(facing)
 			var turn := sin(clock * 13.0 + l.phase) * 0.5
 			if mode == "air" and l.i in [2, 3, 5]: turn = 0.75 - 0.5 * puff
 			elif mode == "hang": turn = lerpf(0.55, 0.24 + 0.1 * sin(clock * 1.7 + l.phase), smoothstep(0.75, 1.15, hung))
+			elif l.free: turn = 0.4 + 0.25 * sin(clock * 1.9 + l.phase)
 			elif l.st == GRIP: turn = 0.3 + 0.3 * sin(clock * 1.9 + l.phase * 2.0)
 			elif l.st == REACH and mode == "ground": turn = 0.35 + 0.55 * (1.0 - clampf(l.t, 0.0, 1.0))
 			var a := 0.0
@@ -922,7 +973,7 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 				a += turn
 				e += Vector2(cos(a) * side, -sin(a))
 				fine.append(e)
-	var fat := maxf(thin, 1.75 * l.hold if mode == "ground" else 0.0)      # 绕着绳子的那几圈粗一点，才看得出在使劲
+	var fat := maxf(thin, 1.75 * l.hold if mode in ["ground", "curl"] else 0.0)      # 绕着绳子的那几圈粗一点，才看得出在使劲
 	var long := 0.0
 	for i in range(1, fine.size()): long += fine[i].distance_to(fine[i - 1])
 	var at := 0

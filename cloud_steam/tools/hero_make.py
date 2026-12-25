@@ -7,7 +7,7 @@ hero.png 一格 80×76，脚底在 (38, 70)：
   第 2 行  缩成一团 14 格：身子    第 3 行  同上：帽子、脸、两只手（盖在近处的触手前面）
   第 4 行  钻窄洞时摊平的大衣：0、1 正在摊开，2～9 衣摆往后飘的八格
   第 5 行  被抓：0、1 大衣正被吸起来，2～7 翻着飘的六格；8、9 被提着后领乱抓，10 手放下来，11～14 垂着晃
-  第 6 行  挤门洞：侧着身、手压着帽子，越来越窄三格
+  第 6 行  挤门洞：侧着身、手压着帽子，越来越窄三格；3～7 走斜绳，胳膊弯着张开，从往后歪到往前歪；8～10 绳子在晃，蹲低
 ball.png 96×72，缩到底的那一团，脚底在 (48, 67)，变身从它开始（scripts/hero_morph.gd）。"""
 import sys
 from pathlib import Path
@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image
 sys.dont_write_bytecode = True
 C = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(C.parent / "云/art/sand_town/主角/_design"))
-import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K
+import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K, rope_sim as R
 from stage import HERO, tone, lab, rgb
 W, H, UP = 80, 76, 4
 def hat_mark(a, m): a = a.copy(); a[..., 3] = np.where(a[..., 3] > 127, 255, 0); a[..., 3][m & (a[..., 3] > 0)] = 254; return a
@@ -57,6 +57,7 @@ def cape(long, ph):
 for n, a in enumerate([cape(16, 0.), cape(25, .8)] + [cape(34, k * np.pi / 4) for k in range(8)]): put(4, n, a)
 for n, (a, hat) in enumerate(K.cells()): put(5, n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
 for n in range(3): a, hat = K.squeeze(n); put(6, n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
+for n, (a, hat) in enumerate(R.cells()): put(6, 3 + n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
 class Flat(D.Curl):
     """站在平地上缩，触手不画"""
     def __init__(s): s.h = S.Hero(lambda x, y: y >= 1, 0, 0); s.h.x = s.h.px = 0; s.h.y = s.h.py = 0; s.h.hem_x = 0; s.hem0 = 0; s.gy = 0; s.dy = [0] * S.CW; s.frm = [list(l.nodes) for l in s.h.legs]
