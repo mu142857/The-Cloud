@@ -442,18 +442,19 @@ MOON = oklch(.96, .035, 95); MOONX, MOONY, MOONR = 318, 74, 25
 GLOW_L = oklch(.86, .07, 310); GLOW_C = oklch(.88, .085, 196); FLY = oklch(.95, .10, 105)
 
 
-def build_sky():
-    W, H = 480, 270
+def build_sky(W=480, moon_x=MOONX):
+    """天不跟镜头走，游戏里就是一屏宽、一个月亮。拼整片田的长图时另出一张同样宽的（W=MW），免得一屏的天平铺出第二个月亮。"""
+    H = 270; MOONX = moon_x
     YY, XX = np.mgrid[0:H, 0:W].astype(float)
     cols = np.array([oklch(*c) for c in DUSK], np.uint8)
     t = (YY / 205.) ** .85 * (len(DUSK) - 1) + .35 * np.sin(XX / 480 * 2 * np.pi + YY * .02) + .25 * np.sin(XX / 480 * 6 * np.pi + 1.3)
     a = cols[np.clip(t.astype(int), 0, len(DUSK) - 1)].astype(float)
     r = np.random.default_rng(3)
-    for i in range(70):                                                     # 星星：越往上越多
+    for i in range(70 * W // 480):                                          # 星星：越往上越多
         x, y = int(r.uniform(0, W)), int(r.uniform(0, 120) ** 1.0 * r.uniform(.2, 1))
         a[y, x] = a[y, x] * .35 + np.array(oklch(.95, .02, 250), float) * .65
     cl_hi, cl_lo = np.array(oklch(.62, .08, 10), float), np.array(oklch(.36, .07, 310), float)       # 云：下沿被余晖照成粉的
-    for (cx, cy, w, h) in ((90, 78, 120, 6), (400, 58, 130, 7), (210, 126, 170, 5), (430, 150, 110, 4), (60, 160, 130, 4)):
+    for (cx, cy, w, h) in [(cx + k * 480, cy, w, h) for k in range(W // 480 + 1) for (cx, cy, w, h) in ((90, 78, 120, 6), (400, 58, 130, 7), (210, 126, 170, 5), (430, 150, 110, 4), (60, 160, 130, 4))]:
         d = ((XX - cx) / w) ** 2
         top = cy - h * (1 - d) * (.6 + .4 * np.sin(XX * .11 + cy)) - 1.2 * np.sin(XX * .31 + cy)
         bot = cy + h * .45 * (1 - d) + .8 * np.sin(XX * .23)
@@ -492,12 +493,12 @@ def dusk(a, mul, lift=(0, 0, 0), glow=True, keep=1.):
     return out.round().astype(np.uint8)
 
 
-BEAMS = ((128, 26, 48), (214, 14, 36), (408, 34, 54), (490, 12, 34), (738, 30, 50), (784, 10, 34), (908, 22, 44), (1108, 18, 36))   # (顶上的 x, 落地时的宽, 浓度)
-BEAM = oklch(.985, .03, 95); SLOPE = .55      # 月亮的颜色；比黄昏的天亮，从上到下都看得见
+BEAMS = ((376, 26, 48), (462, 14, 36), (656, 34, 54), (738, 12, 34), (986, 30, 50), (1032, 10, 34), (1156, 22, 44), (1356, 18, 36))   # (顶上的 x, 落地时的宽, 浓度)
+BEAM = oklch(.985, .03, 95); SLOPE = -.55      # 月亮的颜色；比黄昏的天亮，从上到下都看得见
 
 
 def beam_masks():
-    """每道月光：从画面最顶上（天上）斜着照下来，越往下越宽一点，照到草地那一行为止，不进土里。"""
+    """每道月光：从画面最顶上（天上）往左下斜着照下来（月亮在右上），越往下越宽一点，照到草地那一行为止，不进土里。"""
     YY, XX = np.mgrid[0:270, 0:MW].astype(float); GY = gy(XX)
     out = []
     for x0, w, al in BEAMS:
@@ -526,31 +527,78 @@ def light_pools(a):
 
 
 def build_light():
-    """叠在主层上面的一层光：月光柱（硬边、很淡，上浓下淡分三档）、光柱里的尘、飘着的花粉、萤火。跟主层一起走。"""
+    """叠在主层上面的一层光：只有月光柱（硬边、很淡，上浓下淡分三档）。不动。跟主层一起走。
+    光柱里的尘、花粉、萤火是会动的，单独在 particles() 里。"""
     a = np.zeros((270, MW, 4), np.uint8)
-    r = np.random.default_rng(7)
     beams, YY, XX, GY = beam_masks()
     for m, core, al, x0, w in beams:
         fade = np.select([YY < 80, YY < 150], [1., .92], .84)
         a[m, :3] = BEAM
         a[..., 3] = np.where(m, np.maximum(a[..., 3], (al * fade).round()), a[..., 3]).astype(np.uint8)
         a[..., 3] = np.where(core, np.maximum(a[..., 3], ((al + 16) * fade).round()), a[..., 3]).astype(np.uint8)
-        for i in range(int(w * 2.2)):                                        # 光柱里的尘，从上到下都有
-            y = r.uniform(4, 224); wy = w * (.55 + .45 * y / 226.)
-            x = x0 + y * SLOPE + r.uniform(-wy / 2 + 1, wy / 2 - 1)
-            if 0 <= x < MW and y < gy(x): a[int(y), int(x)] = (*oklch(.95, .03, 250), 230)
-    for i in range(120):                                                     # 花粉
-        x, y = int(r.uniform(60, MW - 60)), int(r.uniform(60, 222))
-        a[y, x] = (*oklch(.9, .05, 310), 190)
-    for i in range(46):                                                      # 萤火：一格亮芯，四周一圈淡的
-        x, y = int(r.uniform(70, MW - 70)), int(r.uniform(120, 220))
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): a[y + dy, x + dx] = (*FLY, 70)
-        for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (-1, 1), (1, -1), (-1, -1)): a[y + dy, x + dx] = (*FLY, 28)
-        a[y, x] = (*FLY, 255)
     return a
 
 
-LAYERS = [('sky', 0.), ('ridge', .06), ('far', .18), ('midfar', .38), ('mid', .62), ('main', 1.), ('light', 1.), ('front', 1.4)]
+# ---------------------------------------------------------------- 会动的：光尘、花粉、萤火
+# 作者（Lyu）12-25：「闪光点以及萤火虫……应该是在缓慢的动的……他们应该是单独的元素」。
+# 每一粒都是单独的元素，位置只由时间算出来；所有周期都是整圈数，所以 LOOP 帧以后正好回到原处。
+LOOP, FPS = 120, 12                                   # 10 秒一个循环
+DUST_C = oklch(.95, .03, 250); POLLEN_C = oklch(.9, .05, 310)
+
+
+def make_particles():
+    """生成一次，存成 particles.json 给游戏用。坐标是主层 main.png 里的。"""
+    r = np.random.default_rng(7); P = []
+    for bi, (x0, w, al) in enumerate(BEAMS):                                 # 光柱里的尘：顺着光慢慢往下飘，一明一灭
+        for i in range(int(w * 2.0)):
+            P.append(dict(kind='dust', beam=bi, s0=float(r.uniform(0, 1)), off=float(r.uniform(-.45, .45)), turns=1,
+                          sway=float(r.uniform(.5, 2.)), sway_k=int(r.integers(1, 4)), ph=float(r.uniform(0, 6.283)), tw_k=int(r.integers(2, 6))))
+    for i in range(120):                                                     # 花粉：很慢地横着飘，上下浮
+        P.append(dict(kind='pollen', x=float(r.uniform(60, MW - 60)), y=float(r.uniform(60, 220)), ax=float(r.uniform(4, 12)), ay=float(r.uniform(2, 6)),
+                      kx=1, ky=int(r.integers(1, 3)), ph=float(r.uniform(0, 6.283)), ph2=float(r.uniform(0, 6.283)), tw_k=int(r.integers(1, 4))))
+    for i in range(46):                                                      # 萤火：绕着一小圈懒懒地飞，亮一阵暗一阵
+        P.append(dict(kind='fly', x=float(r.uniform(80, MW - 80)), y=float(r.uniform(128, 214)), ax=float(r.uniform(6, 16)), ay=float(r.uniform(3, 8)),
+                      kx=int(r.integers(1, 3)), ky=int(r.integers(1, 4)), ph=float(r.uniform(0, 6.283)), ph2=float(r.uniform(0, 6.283)), tw_k=int(r.integers(2, 5))))
+    return P
+
+
+def particle_state(p, f):
+    """第 f 帧这一粒在哪、多亮（0..1）。"""
+    T = 2 * math.pi * f / LOOP
+    if p['kind'] == 'dust':
+        x0, w, al = BEAMS[p['beam']]
+        s = (p['s0'] + p['turns'] * f / LOOP) % 1.
+        y = 4 + s * 220; wy = w * (.55 + .45 * y / 226.)
+        x = x0 + y * SLOPE + p['off'] * wy + p['sway'] * math.sin(p['sway_k'] * T + p['ph'])
+        b = .5 + .5 * math.sin(p['tw_k'] * T + p['ph']); b *= min(1., s * 8, (1 - s) * 8)      # 刚进光里和快落地时淡
+        if y >= gy(x) - 1 or abs(x - (x0 + y * SLOPE)) > wy / 2: b = 0.
+        return x, y, b
+    x = p['x'] + p['ax'] * math.sin(p['kx'] * T + p['ph']); y = p['y'] + p['ay'] * math.sin(p['ky'] * T + p['ph2'])
+    if p['kind'] == 'pollen': return x, y, .45 + .55 * (.5 + .5 * math.sin(p['tw_k'] * T + p['ph2']))
+    return x, y, max(0., math.sin(p['tw_k'] * T + p['ph'])) ** .6
+
+
+def particles_frame(P, f):
+    """第 f 帧所有会动的小东西画成一张 RGBA（主层大小）。"""
+    a = np.zeros((270, MW, 4), np.uint8)
+    def px(x, y, rgb, al):
+        x, y = int(round(x)), int(round(y))
+        if 0 <= x < MW and 0 <= y < 270 and al > a[y, x, 3]: a[y, x] = (*rgb, int(al))
+    for p in P:
+        x, y, b = particle_state(p, f)
+        if b <= .08: continue
+        if p['kind'] == 'dust': px(x, y, DUST_C, 60 + 180 * b)
+        elif p['kind'] == 'pollen': px(x, y, POLLEN_C, 50 + 150 * b)
+        else:
+            if b > .35:
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): px(x + dx, y + dy, FLY, 80 * b)
+            if b > .7:
+                for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (-1, 1), (1, -1), (-1, -1)): px(x + dx, y + dy, FLY, 30 * b)
+            px(x, y, FLY, 255 * min(1., b * 1.4))
+    return a
+
+
+LAYERS = [('sky', 0.), ('ridge', .06), ('far', .18), ('midfar', .38), ('mid', .62), ('main', 1.), ('light', 1.), ('motes', 1.), ('front', 1.4)]
 
 
 def compose(L, cam, w=480):
@@ -575,10 +623,34 @@ if __name__ == '__main__':
     L['main'] = light_pools(dusk(np.array(flatten_main(back, front)), (.34, .43, .57)))
     L['light'] = build_light()
     L['front'] = dusk(build_front(), (.26, .28, .46), keep=.55)
+    P = make_particles()
+    L['motes'] = particles_frame(P, 0)                                       # 静止预览用第 0 帧；游戏里照 particles.json 自己画
     L = {k: Image.fromarray(v) for k, v in L.items()}
-    for k, im in L.items(): im.save(OUT / f'{k}.png')
-    strip = compose(L, 0, MW); strip.save(OUT / '_preview' / '整片田.png')
+    for k, im in L.items():
+        if k != 'motes': im.save(OUT / f'{k}.png')
+    import json
+    (OUT / 'particles.json').write_text(json.dumps(dict(loop_frames=LOOP, fps=FPS, beams=[dict(x_top=x, width=w, slope=SLOPE) for x, w, _ in BEAMS],
+        colors=dict(dust=DUST_C, pollen=POLLEN_C, fly=FLY), particles=P), ensure_ascii=False, indent=1))
+    Lw = dict(L); Lw['sky'] = Image.fromarray(build_sky(MW, 800))
+    strip = compose(Lw, 0, MW); strip.save(OUT / '_preview' / '整片田.png')
     strip.resize((MW * 3, 810), Image.NEAREST).save(OUT / '_preview' / '整片田_3倍.png')
     for cam in (0, 360, 720):
         im = compose(L, cam); im.save(OUT / '_preview' / f'cam_{cam}.png'); im.resize((1440, 810), Image.NEAREST).save(OUT / '_preview' / f'cam_{cam}_3倍.png')
     for i, x in enumerate(range(0, MW, 240)): strip.crop((x, 0, x + 240, 270)).resize((960, 1080), Image.NEAREST).save(f'/tmp/bh_z{i}.png')
+    # 动图：镜头停在 cam=360，只有光尘、花粉、萤火在动。2 倍。
+    if '--gif' in sys.argv:
+        cam = 360; frames = []; pal = None
+        base = Image.new('RGBA', (480, 270))
+        for name, f_ in LAYERS[:7]:
+            im = L[name]; off = int(round(cam * f_)) % im.width if name != 'sky' else 0
+            t = Image.new('RGBA', (480, 270)); x = -off
+            while x < 480: t.paste(im, (x, 0)); x += im.width
+            base = Image.alpha_composite(base, t)
+        fr = Image.new('RGBA', (480, 270)); off = int(round(cam * 1.4)) % L['front'].width; x = -off
+        while x < 480: fr.paste(L['front'], (x, 0)); x += L['front'].width
+        for f in range(LOOP):
+            m = Image.fromarray(particles_frame(P, f)).crop((cam, 0, cam + 480, 270))
+            im = Image.alpha_composite(Image.alpha_composite(base, m), fr).convert('RGB').resize((960, 540), Image.NEAREST)
+            if pal is None: pal = im.quantize(200, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+            frames.append(im.quantize(palette=pal, dither=Image.Dither.NONE))            # 全片一套颜色，背景不闪
+        frames[0].save(OUT / '_preview' / '光尘和萤火_2倍.gif', save_all=True, append_images=frames[1:], duration=int(1000 / FPS), loop=0)
