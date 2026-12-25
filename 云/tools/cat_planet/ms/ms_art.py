@@ -336,6 +336,33 @@ def people_on_ship(c, fus, can, B):
     b = body(c, [curl, e2, hd, tl], FIG_M, seed=110)
     shut_eye(c, 193, by - 8, 3)
     c.cast(b, 1, 2, 2., on=(c.mid == HULL.id))
+    hull = (c.mid == HULL.id) | (c.mid == TEAL.id) | (c.mid == FIG_F.id)
+    # 小个子挂在尾翼尖上：肚皮搭着，手脚两边垂
+    tl = limb(c, [(10, B - 88), (4, B - 92), (3, B - 101)], 3, 2)
+    lg = limb(c, [(12, B - 86), (9, B - 72)], 5, 4) | limb(c, [(15, B - 85), (14, B - 73)], 5, 4)
+    tr = limb(c, [(11, B - 88), (21, B - 91), (31, B - 87)], 10, 9)
+    hd = c.ell(29, B - 96, 44, B - 81)
+    er = c.poly([(30, B - 90), (29, B - 101), (36, B - 95)]) | c.poly([(38, B - 95), (42, B - 102), (44, B - 91)])
+    ar = limb(c, [(30, B - 85), (32, B - 74)], 4, 3)
+    m1 = body(c, [tl, lg, tr, er, hd, ar], FIG_M, seed=112)
+    shut_eye(c, 37, B - 88, 3); c.cast(m1, 1, 2, 2., on=hull)
+    # 小个子坐在大个子背上，抱着膝盖
+    tl = limb(c, [(70, R - 38), (62, R - 36), (59, R - 42)], 3, 2)
+    lg = limb(c, [(74, R - 38), (86, R - 46), (88, R - 36)], 6, 5)
+    tr = limb(c, [(76, R - 40), (77, R - 52)], 11, 9)
+    hr = c.poly([(68, R - 64), (80, R - 68), (78, R - 50), (69, R - 50)])
+    hd = c.ell(70, R - 68, 85, R - 53)
+    er = c.poly([(70, R - 62), (69, R - 73), (76, R - 67)]) | c.poly([(79, R - 67), (83, R - 74), (85, R - 63)])
+    ar = limb(c, [(79, R - 50), (86, R - 46), (88, R - 41)], 4, 3)
+    m2 = body(c, [tl, lg, tr, hr, er, hd, ar], FIG_M, seed=114, floor=R - 30)
+    c.put(c.pts([(80, R - 61)]), WHITE, 1); c.put(c.pts([(81, R - 61)]), INK, 0); c.cast(m2, 1, 2, 1., on=hull)
+    # 小个子盘在座舱盖顶上：盖子打不开了
+    cy_ = B - 57
+    curl = c.ell(140, cy_ - 13, 166, cy_ + 1); hd = c.ell(140, cy_ - 13, 152, cy_ - 2)
+    e3 = c.poly([(140, cy_ - 9), (140, cy_ - 17), (145, cy_ - 12)]) | c.poly([(146, cy_ - 12), (150, cy_ - 17), (152, cy_ - 9)])
+    t3 = limb(c, [(164, cy_ - 3), (158, cy_ + 1), (148, cy_)], 3, 2)
+    m3 = body(c, [curl, e3, hd, t3], FIG_M, seed=116)
+    shut_eye(c, 144, cy_ - 7, 3); c.cast(m3, 1, 2, 2., on=hull)
     # 睡着的呼噜：三个越来越大的小 z
     for i, (zx, zy) in enumerate(((137, R - 40), (143, R - 48), (151, R - 58))):
         n = 2 + i
@@ -565,11 +592,12 @@ def turf(c):
     return m
 
 
-def build_main():
+def build_main(crew=True):
+    """crew=False 是刚落地：船上没人。crew=True 是主角转一圈回来：船顶、船头、尾翼、座舱盖上都趴了人。"""
     c = Lay(MW, 270)
     turf(c)
     fus, can, B = ship(c)
-    people_on_ship(c, fus, can, B)
+    if crew: people_on_ship(c, fus, can, B)
     people_beach(c)
     las = people_tower(c, 626)
     people_right(c, las)
@@ -675,14 +703,19 @@ def compose(L, cam, w=480):
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True); (OUT / '_preview').mkdir(exist_ok=True)
     L = {'sky': S.build_sky(), 'ridge': S.build_ridge(), 'far': S.build_far(), 'mid': build_mid(),
-         'main': build_main().render(), 'front': build_front()}
+         'main': build_main(False).render(), 'front': build_front()}
+    full = build_main(True).render()
     L = {k: Image.fromarray(v) for k, v in L.items()}
     fa = np.array(L['far']).astype(float); z = fa[..., 3] > 0                 # 大炮在这儿更远：再往天色里褪一层
     fa[z, :3] = fa[z, :3] * .45 + np.array(HAZE, float) * .55; L['far'] = Image.fromarray(fa.round().astype(np.uint8))
-    for k in ('mid', 'main', 'front'): L[k].save(OUT / f'{k}.png')
-    strip = compose(L, 0, MW); strip.save(OUT / '_preview' / '整个公园.png')
-    strip.resize((MW * 3, 810), Image.NEAREST).save(OUT / '_preview' / '整个公园_3倍.png')
+    # 船上的人单独一层：和空船那张不一样的格子（人和他们压在船壳上的影子），游戏里回来时再叠上去
+    base = np.array(L['main']); df = (full != base).any(-1); crew = np.zeros_like(full); crew[df] = full[df]
+    L['ship_crew'] = Image.fromarray(crew)
+    for k in ('mid', 'main', 'ship_crew', 'front'): L[k].save(OUT / f'{k}.png')
+    for tag, withcrew in (('刚落地', False), ('回来时', True)):
+        if withcrew: L['main'] = Image.alpha_composite(L['main'], L['ship_crew'])
+        strip = compose(L, 0, MW); strip.save(OUT / '_preview' / f'整个公园_{tag}.png')
+        strip.resize((MW * 3, 810), Image.NEAREST).save(OUT / '_preview' / f'整个公园_{tag}_3倍.png')
+        strip.crop((0, 60, 240, 240)).resize((1440, 1080), Image.NEAREST).save(OUT / '_preview' / f'飞船_{tag}_6倍.png')
     for cam in (0, 470):
         im = compose(L, cam); im.save(OUT / '_preview' / f'cam_{cam}.png'); im.resize((1440, 810), Image.NEAREST).save(OUT / '_preview' / f'cam_{cam}_3倍.png')
-    for i, x in enumerate(range(0, MW - 10, 190)):
-        strip.crop((x, 80, x + 190, 270)).resize((1140, 1140), Image.NEAREST).save(f'/tmp/v/z{i}.png')
