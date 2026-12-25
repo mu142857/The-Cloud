@@ -8,7 +8,8 @@
 
 主梗：
   1. 房子是发货剩下的包装箱，箱子上还印着「胶囊宝宝 ×1」的商标——不戴项圈的人住在发宝宝的包装里，天黑点蜡烛。
-  2. 猫见了箱子就要钻：老呼噜把自己塞进一只装不下她的箱子，箱子鼓了、胶带崩断，门洞被肚子堵死，只伸出一只脚。
+  2. 猫见了箱子就要钻：老呼噜把自己塞进一只装不下她的箱子，箱子鼓了，后背从盖子中间拱出来；
+     她趴在正面的大口子里睡，脸把口子填满，两只前爪搭在外面，尾巴从另一头的小洞拖出来。
      巷口那只箱门上有一个大个子形状的破洞，拿胶带补了一层又一层（她出过一次门）。
   3. 头顶是没有人的猫砂荒地。砂漏了很多年，把管顶漏穿了：一线白砂一直落在一束天光里，
      巷子里的人拿砂堆当钟看（杆子上的胶带是刻度），每天铲一次拿去垫箱子。胶带铺老板自己家是订书钉钉的。
@@ -407,62 +408,114 @@ def purr_house(c):
     back = c.blob([(x0 + 30, y0 + 6), (x0 + 44, y0 - 10), (x0 + 72, y0 - 17), (x0 + 100, y0 - 12), (x0 + 116, y0 + 6)], 10)
     c.put(back, FUR, q(1.7 * relief(back, 9, 1.4)))
     c.put(grow(back, 1) & ~back & (Y < y0 - 2) & (cellrand(X, Y, 541) < .3), FUR, 1)
-    ear = c.poly([(x0 + 112, y0 - 2), (x0 + 119, y0 - 17), (x0 + 127, y0 - 1)]); c.put(ear, FUR, np.where(X < x0 + 119, 1., -1.)); c.put(c.poly([(x0 + 116, y0 - 2), (x0 + 119, y0 - 11), (x0 + 123, y0 - 2)]), BEAN, -1)
     m = box(c, x0, y0, x1, G, 531, CARD, bulge=5)
     for (pa, pb, pc) in (((x0 + 4, y0 + 1), (x0 + 30, y0 - 12), (x0 + 36, y0 + 1)), ((x1 - 4, y0 + 1), (x1 - 22, y0 - 14), (x1 - 34, y0 + 1))):   # 两片掀起来的盖子
         f = c.poly([pa, pb, (pb[0] + (3 if pa[0] < pb[0] else -3), pb[1] + 2), pc]); c.put(f, CARD2, 1. - 1. * (X.astype(int) % 4 == 1) - 1. * (Y > y0 - 2))
-    # 绷着的胶带：一横一竖。横的那条右半截崩断了，卷起来
-    tape_h(c, m, x0 - 6, x0 + 96, y0 + 22, 5, sag=2.)
-    snap = c.curve([(x0 + 96, y0 + 25), (x0 + 104, y0 + 27), (x0 + 108, y0 + 34), (x0 + 103, y0 + 38), (x0 + 99, y0 + 34)], 3); c.put(snap, TAPE, 2); c.cast(snap, 1, 2, 1.5, on=m)
-    snap2 = c.curve([(x1 + 5, y0 + 26), (x1 - 8, y0 + 27), (x1 - 13, y0 + 21), (x1 - 9, y0 + 17)], 3); c.put(snap2, TAPE, 1)
+    # 绷着的胶带：一横一竖
+    tape_h(c, m, x0 - 6, x1 + 6, y0 + 9, 5, sag=2.)
     tape_v(c, m, x0 + 18, y0 - 2, 87, w=6, skew=0)
     c.add(m & (np.abs(X - (x0 + 21)) < 9) & ((Y - X * .5).astype(int) % 7 == 0) & (c.mid == CARD.id), -1.)      # 胶带两边勒出来的褶
-    # 箱子撑裂了：角上的缝里挤出毛
-    for (xa, ya, xb, yb, sd) in ((x0 + 1, y0 + 40, x0 - 3, y0 + 66, 1), (x1 - 2, y0 + 44, x1 + 3, y0 + 72, 2)):
-        sp = c.line([(xa, ya), ((xa + xb) / 2 + (1 if sd == 2 else -1), (ya + yb) / 2), (xb, yb)], 4)
-        sp = sp & ~shrink(m, 2)
-        c.put(sp, FUR, 1. if sd == 1 else -1.); c.put(grow(sp, 1) & ~sp & ~m & (cellrand(X, Y, 542 + sd) < .5), FUR, 0)
-        c.add(grow(sp, 1) & m & ~sp, -1.)
-    baby_print(c, m, x0 + 34, y0 + 36, 532)
-    # 门：整个门洞被白肚子堵死，肚子还往外鼓
-    dx0, dx1, dt = x0 + 52, x0 + 96, G - 56
-    hole = c.poly([(dx0, G), (dx0 + 1, dt + 2), (dx1 - 1, dt), (dx1, G)])
+    baby_print(c, m, x1 - 36, y0 + 36, 532)
+    # 正面割了一个大口子。她趴在里面，脸把口子填满，下巴搁在口沿上，两只前爪搭在外面
+    hx0, hx1, ht, hb = x0 + 34, x0 + 104, G - 64, G - 17
+    hole = c.rrect(hx0, ht, hx1, hb, 9)
+    c.put(hole, DARK, -1.)
     cut_edge(c, hole, m)
-    belly = c.blob([(dx0 - 2, G), (dx0 - 5, G - 24), (dx0 + 1, dt - 1), ((dx0 + dx1) / 2, dt - 3), (dx1 - 1, dt - 1), (dx1 + 5, G - 22), (dx1 + 2, G)], 8) & (Y < G)
-    c.put(belly, FUR, q(1.8 * relief(belly, 10, 1.6)) - 1. * (Y > G - 8))
-    bx_, by_ = (dx0 + dx1) / 2 - 1, (dt + G) / 2 + 6                                                  # 灰毛中间一块白肚皮，边是锯齿的
-    rr = np.hypot((X - bx_) / 17., (Y - by_) / 27.) + .10 * np.sin(np.arctan2(Y - by_, X - bx_) * 11)
-    white = belly & (rr < 1)
-    c.put(white, FURL, q(1.6 - 2.6 * np.hypot((X - bx_ + 5) / 17., (Y - by_ + 9) / 27.)) - 1. * (Y > G - 7))
-    c.put(grow(belly, 1) & ~belly & (Y < G) & (cellrand(X, Y, 545) < .45), FUR, 0)                # 挤出门框的毛尖
-    for (vx, vy) in ((dx0 + 14, dt + 16), (dx0 + 27, dt + 11), (dx0 + 20, dt + 30), (dx0 + 33, dt + 27), (dx0 + 10, dt + 40)):
-        c.add(c.pts([(vx, vy), (vx + 1, vy + 1), (vx + 2, vy)]), -1.)                                  # 肚子上几撮毛
-    c.add(c.pts([(dx0 + 22, G - 20), (dx0 + 23, G - 20)]), -3.)                                       # 肚脐
-    c.cast(m & ~belly & grow(belly, 3), 1, 2, 1., on=belly)
-    c.add(grow(belly, 2) & ~belly & m & (X > dx1), -1.)
-    # 一只脚从门底下伸出来，脚底朝外
-    foot = c.blob([(dx1 - 12, G - 1), (dx1 - 15, G - 12), (dx1 - 6, G - 19), (dx1 + 6, G - 17), (dx1 + 10, G - 8), (dx1 + 7, G - 1)], 8) & (Y < G)
-    c.put(foot, FUR, q(1.5 * relief(foot, 5))); c.cast(foot, 2, 1, 1.5, on=belly)
-    pad = c.ell(dx1 - 8, G - 10, dx1 + 3, G - 3); c.put(pad, BEAN, np.where(Y < G - 7, 0., -1.))
-    for (px, py) in ((dx1 - 11, G - 14), (dx1 - 6, G - 17), (dx1, G - 17), (dx1 + 5, G - 13)):
-        c.put(c.rect(px, py, px + 2, py + 2), BEAN, 0)
-    # 圆窗：脸贴在窗上睡，一只闭着的眼，胡子戳到外面
-    wx, wy, wr = x0 + 119, y0 + 30, 12
-    wh = c.ell(wx - wr, wy - wr, wx + wr, wy + wr)
-    cut_edge(c, wh, m)
-    c.put(wh, FUR, q(1.3 * relief(wh, 9, 1.2)))
-    c.put(wh & (Y > wy + 3) & (X < wx + 4), FURL, q(1. * relief(wh, 9)))                           # 白嘴套
-    c.put(c.curve([(wx - 6, wy - 2), (wx - 2, wy + 1), (wx + 3, wy - 2)], 1) & wh, FURD, -3)        # 眼
-    c.put(c.rect(wx - 7, wy + 4, wx - 5, wy + 5) & wh, BEAN, 0)                                     # 鼻尖
-    for (dx, dy) in ((-16, 3), (-17, 7), (-15, 11)):
-        c.put(c.line([(wx - 8, wy + 7), (wx + dx - 4, wy + dy)], 1), TW, 0)
-    c.cast(~wh & grow(wh, 2), 1, 2, 1., on=wh)
+    cx, cy = (hx0 + hx1) / 2., G - 37.
+    # 身子：口子里头后面一大片暗的灰毛，把洞堵满
+    bodyb = hole & (np.hypot((X - cx) / 40., (Y - (cy - 4)) / 30.) < 1); c.put(bodyb, FUR, -3.)
+    # 头：宽脸，两只耳朵顶着口子的上沿
+    head = c.ell(cx - 27, cy - 17, cx + 27, cy + 20)
+    earL = c.poly([(cx - 25, cy - 6), (cx - 23, cy - 25), (cx - 8, cy - 15)]); earR = c.poly([(cx + 25, cy - 6), (cx + 23, cy - 25), (cx + 8, cy - 15)])
+    hd = (head | earL | earR) & hole
+    c.put(hd, FUR, q(1.5 * relief(hd, 12, 1.5)) + 0.)
+    c.put(c.poly([(cx - 22, cy - 9), (cx - 21, cy - 20), (cx - 13, cy - 14)]) & hole, BEAN, -2.)        # 耳朵里
+    c.put(c.poly([(cx + 22, cy - 9), (cx + 21, cy - 20), (cx + 13, cy - 14)]) & hole, BEAN, -3.)
+    c.put(grow(hd, 1) & ~hd & hole & (cellrand(X, Y, 545) < .4) & (np.abs(X - cx) > 16) & (Y > cy - 4), FUR, 0.)   # 腮帮子的毛尖
+    # 白嘴套、鼻子、嘴
+    muz = (np.hypot((X - cx) / 13., (Y - (cy + 9)) / 8.5) < 1) & hd
+    c.put(muz, FURL, np.where(Y < cy + 8, 0., -1.) - 1. * (X > cx + 6))
+    c.put(c.rect(cx - 2, cy + 3, cx + 1, cy + 4) | c.rect(cx - 1, cy + 5, cx, cy + 5), BEAN, -1.)
+    c.add(c.pts([(cx - 1, cy + 7), (cx, cy + 7), (cx - 2, cy + 8), (cx - 3, cy + 9), (cx - 4, cy + 9), (cx - 5, cy + 8), (cx + 1, cy + 8), (cx + 2, cy + 9), (cx + 3, cy + 9), (cx + 4, cy + 8)]), -3.)
+    # 闭着的眼：两道往下弯的弧
+    for sx in (-1, 1):
+        ex = cx + sx * 13
+        c.put(c.pts([(ex - 4, cy - 3), (ex - 3, cy - 2), (ex - 2, cy - 1), (ex - 1, cy - 1), (ex, cy - 1), (ex + 1, cy - 1), (ex + 2, cy - 2), (ex + 3, cy - 3)]) & hd, FURD, -3.)
+    # 胡子：每边两根，伸到口子外面一点
+    for sx in (-1, 1):
+        for dy, ln in ((0, 15), (4, 13)):
+            c.put(c.line([(cx + sx * 12, cy + 9 + dy * .5), (cx + sx * (12 + ln), cy + 7 + dy)], 1), TW, 0.)
+    c.cast(m & ~hole & grow(hole, 3), 1, 3, 1., on=hd | bodyb)                                          # 口沿压在脸上的影子
+    # 两只前爪：从口沿里面搭出来，白手套，三道趾缝
+    for sx in (-1, 1):
+        px_ = cx + sx * 15
+        paw = c.rrect(px_ - 7, hb - 6, px_ + 7, hb + 9, 6)
+        c.put(paw, FURL, q(1.3 * relief(paw, 5, 1.)) - 1. * (Y > hb + 6))
+        c.put(paw & (Y < hb - 1), FUR, q(1.2 * relief(paw, 5)))                                         # 口沿以上是灰的胳膊
+        c.add(c.rect(px_ - 3, hb + 5, px_ - 3, hb + 8) | c.rect(px_ + 2, hb + 5, px_ + 2, hb + 8), -2.)
+        c.cast(paw & (Y > hb), 1, 2, 1.5, on=m & ~paw & ~hole)
     # 右下角的小洞：尾巴拖在外面
     th = c.ell(x1 - 20, G - 14, x1 - 6, G + 8) & (Y < G) & m; c.put(th, DARK, 0); cut_edge(c, th, m)
     tail = c.curve([(x1 - 13, G - 5), (x1 + 2, G - 4), (x1 + 16, G - 5), (x1 + 27, G - 9), (x1 + 30, G - 17), (x1 + 26, G - 21)], 6, 10) & (Y < G)
     c.put(tail, FUR, q(1.4 * relief(tail, 3)) - 1. * ((X.astype(int) // 6) % 2 == 0) * (X > x1 + 4))
     c.put(grow(tail, 1) & ~tail & (Y < G - 3) & (cellrand(X, Y, 547) < .25) & ~m, FUR, 1)
     return m
+
+
+# ---------------------------------------------------------------- 晾着的东西：一件一张图，会飘
+HUNG = []                                                                                # (x, y, 种类, 颜色, 种子)：夹子夹住的那一点在主层里的坐标
+GPAD, GW, GH = 6, 76, 40                                                                 # 每件小图的大小；夹住的点在小图的 (GPAD, 3)
+SWAY_N = 12
+
+
+def garment(kind, mat, seed):
+    """一件晾着的东西，垂着不动的样子（RGBA）。"""
+    global LIGHTS
+    keep, LIGHTS = LIGHTS, []
+    c = Lay(GW, GH); X, Y = c.XX, c.YY; x, y = GPAD, 3
+    if kind == 'sock':
+        m = c.poly([(x, y), (x + 4, y), (x + 5, y + 8), (x + 9, y + 9), (x + 9, y + 12), (x + 1, y + 12)]); c.put(m, mat, np.where(X < x + 3, 0., -1.)); c.put(m & (Y == y + 2), RED, 0)
+    elif kind == 'shirt':
+        m = c.poly([(x, y), (x + 14, y), (x + 18, y + 3), (x + 17, y + 8), (x + 14, y + 7), (x + 14, y + 19), (x, y + 19), (x, y + 7), (x - 3, y + 8), (x - 4, y + 3)])
+        c.put(m, mat, q(.9 * np.sin(X * .9)) - 1. * (Y > y + 15) - 1. * spots(X, Y, 6, 6, seed, .5)); c.put(m & (Y.astype(int) % 5 == 2) & (Y > y + 2), BLUE, -1)
+    elif kind == 'big':                                                                          # 老呼噜的大裤衩，一条顶别人一排
+        m = c.poly([(x, y), (x + 44, y), (x + 46, y + 30), (x + 26, y + 31), (x + 22, y + 15), (x + 18, y + 31), (x - 2, y + 30)])
+        c.put(m, mat, q(1.1 * np.sin(X * .45)) - 1. * (X > x + 38) - 1. * spots(X, Y, 9, 8, seed, .55) + 1. * (Y <= y + 1))
+        for (hx, hy) in ((8, 8), (20, 6), (33, 9), (10, 20), (36, 20), (40, 12), (27, 3)):
+            c.put(c.rect(x + hx, y + hy, x + hx + 1, y + hy + 1) & m, PINKD, 0)
+        c.put(m & (Y >= y + 2) & (Y <= y + 3), CREAMD, -2)                                       # 松紧带
+        patch(c, x + 30, y + 21, 7, 6, YELD, seed + 1, on=m)
+    elif kind == 'towel':
+        m = c.poly([(x, y), (x + 16, y), (x + 16, y + 22), (x, y + 23)]); c.put(m, mat, q(.9 * np.sin(X * .8)) - 1. * (Y > y + 18))
+        c.put(m & ((Y - y).astype(int) % 6 == 3), CREAM, 0)
+    c.put(c.rect(x + 1, y - 2, x + 2, y + 1), WOOD, 1)                                           # 夹子
+    if kind in ('big', 'shirt', 'towel'): c.put(c.rect(x + (42 if kind == 'big' else 12), y - 2, x + (43 if kind == 'big' else 13), y + 1), WOOD, 1)
+    out = finish(c, shaft=False)
+    LIGHTS = keep
+    return out
+
+
+def sway(img, t, seed, kind):
+    """随风飘的一帧。t 0..1 一个循环。一行一行整格地往右错开：夹子那一行不动，越往下摆得越多，
+    摆动从上往下传。不转图，所以每一格还是原来的一格。"""
+    out = np.zeros_like(img); H = img.shape[0]
+    h = {'sock': 12., 'shirt': 19., 'big': 31., 'towel': 23.}[kind]
+    amp = {'sock': 1.6, 'shirt': 2.2, 'big': 3.2, 'towel': 3.0}[kind]
+    ph = (seed * 2.399) % (2 * math.pi)
+    for r in range(H):
+        v = max(0., r - 4.) / h
+        d = int(round((amp * .9 + amp * math.sin(2 * math.pi * t + ph - v * 2.2)) * v ** 1.3))
+        d = max(0, d)
+        out[r, d:] = img[r, :img.shape[1] - d] if d else img[r]
+    return out
+
+
+def laundry_layer(t):
+    """整层（和主层一样大、一样跟镜头）在 t 时刻的样子。"""
+    im = Image.new('RGBA', (W, 270))
+    for (x, y, kind, mat, seed) in HUNG:
+        g = Image.fromarray(sway(garment(kind, mat, seed), t, seed + x, kind)); im.alpha_composite(g, (x - GPAD, y - 3)) if x - GPAD >= 0 else None
+    return im
 
 
 # ---------------------------------------------------------------- E 晾衣绳：炮一响，热风从左边吹过来
@@ -475,25 +528,7 @@ def laundry(c, anchor):
     tops = [(x + 1, y - h + 3) for (x, y, h) in poles]
 
     def hang(x, y, kind, mat, seed):
-        """挂着的东西全往右飘：下摆比上沿偏右 s 格。"""
-        x, y = int(x), int(y)
-        if kind == 'sock':
-            m = c.poly([(x, y), (x + 4, y), (x + 6, y + 8), (x + 10, y + 9), (x + 10, y + 12), (x + 2, y + 12)]); c.put(m, mat, np.where(X < x + 3, 0., -1.)); c.put(m & (Y == y + 2), RED, 0)
-        elif kind == 'shirt':
-            m = c.poly([(x, y), (x + 14, y), (x + 20, y + 3), (x + 19, y + 8), (x + 16, y + 7), (x + 19, y + 19), (x + 5, y + 19), (x + 2, y + 7), (x - 2, y + 7), (x - 3, y + 3)])
-            c.put(m, mat, q(.9 * np.sin((X - Y * .3) * .9)) - 1. * (Y > y + 15) - 1. * spots(X, Y, 6, 6, seed, .5)); c.put(m & (Y.astype(int) % 5 == 2) & (Y > y + 2), BLUE, -1)
-        elif kind == 'big':                                                                          # 老呼噜的大裤衩，一条顶别人一排
-            m = c.poly([(x, y), (x + 44, y), (x + 54, y + 30), (x + 33, y + 31), (x + 27, y + 15), (x + 22, y + 31), (x + 4, y + 30)])
-            c.put(m, mat, q(1.1 * np.sin((X - Y * .25) * .45)) - 1. * (X > x + 40 + (Y - y) * .3) - 1. * spots(X, Y, 9, 8, seed, .55) + 1. * (Y <= y + 1))
-            for (hx, hy) in ((8, 8), (20, 6), (33, 9), (12, 20), (40, 20), (45, 12), (27, 3)):
-                c.put(c.rect(x + hx + (hy // 6), y + hy, x + hx + 1 + (hy // 6), y + hy + 1) & m, PINKD, 0)                   # 小鱼骨头印花就算了，圆点
-            c.put(m & (Y >= y + 2) & (Y <= y + 3), CREAMD, -2)                                       # 松紧带
-            patch(c, x + 34, y + 21, 7, 6, YELD, seed + 1, on=m)
-        elif kind == 'towel':
-            m = c.poly([(x, y), (x + 16, y), (x + 21, y + 22), (x + 5, y + 23)]); c.put(m, mat, q(.9 * np.sin((X - Y * .25) * .8)) - 1. * (Y > y + 18))
-            c.put(m & ((Y - y).astype(int) % 6 == 3), CREAM, 0)
-        c.put(c.rect(x + 1, y - 2, x + 2, y + 1), WOOD, 1)
-        if kind in ('big', 'shirt', 'towel'): c.put(c.rect(x + (42 if kind == 'big' else 12), y - 2, x + (43 if kind == 'big' else 13), y + 1), WOOD, 1)
+        HUNG.append((int(x), int(y), kind, mat, seed))                                              # 东西本身不画进主层，见 garment()
 
     def line(a, b, sag, items, seed):
         n = 40; f = lambda t: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + sag * math.sin(t * math.pi))
@@ -634,6 +669,9 @@ WALL = Mat(.44, .028, 240, lo=-5, hi=3); WALLR = Mat(.44, .060, 46, lo=-5, hi=3)
 B_A = Mat(.56, .050, 60, lo=-4, hi=3); B_B = Mat(.50, .050, 52, lo=-4, hi=3); B_W = Mat(.86, .10, 78, emis=True)
 GLARE = Mat(.95, .035, 95, emis=True); GLARE2 = Mat(.86, .07, 80, emis=True); GLARE3 = Mat(.70, .08, 60, emis=True)
 WW = 960
+FAN = (250, 104, 56)                                                                    # 风扇在 wall.png 里的圆心和半径
+FAN_N = 12                                                                              # 四片叶子，转四分之一圈是一个循环，分 12 帧
+WALL_GRADE = dict(mult=(.58, .56, .74), fog=(oklch(.30, .035, 285), .18), shaft=False)
 
 
 def build_wall():
@@ -655,14 +693,11 @@ def build_wall():
     hz = (Y > 168) & (Y < 178) & (((X + Y).astype(int) // 7) % 2 == 0) & spots(X, Y, 20, 5, 708, -.2); c.put(hz, WALLY, k - 1)
     for ax in (880,):
         ar = c.poly([(ax, 84), (ax + 40, 84), (ax + 40, 74), (ax + 62, 92), (ax + 40, 110), (ax + 40, 100), (ax, 100)]) & spots(X, Y, 8, 8, 709, -.25); c.put(ar, WALLY, k - 1)
-    # 大风扇：停了很多年，叶片上晾着东西
-    fx, fy, fr = 250, 104, 56
-    d = np.hypot(X - fx, Y - fy); ang = np.arctan2(Y - fy, X - fx)
+    # 大风扇的外框和黑洞（叶片和护栏是单独的图，见 build_fan）
+    fx, fy, fr = FAN
+    d = np.hypot(X - fx, Y - fy)
     c.put(d < fr + 7, WALL, np.where(d > fr + 3, 2., -1.) - 1. * (Y > fy + 20))
     c.put(d < fr, DARK, 0. - 1. * (d < fr - 6))
-    blade = (d < fr - 3) & (d > 9) & (np.cos(ang * 4 + d * .018 + .6) > .25)
-    c.put(blade, WALL, np.where(np.cos(ang * 4 + d * .018 + .6) > .8, 1., -1.) - 2.)
-    c.put(d < 10, WALL, np.where(Y < fy - 2, 1., -1.))
     for a_ in np.arange(8) / 8 * 2 * math.pi: c.put(c.pts([(fx + (fr + 5) * math.cos(a_), fy + (fr + 5) * math.sin(a_))]), WALL, 3)
     # 通大炮的口子
     mx, my = 40, 150
@@ -691,12 +726,41 @@ def build_wall():
         x += w + int(r.integers(-4, 16))
     c.put(c.rect(0, base, WW, 270), DARK, -1)
     post = c.post; c.post = []
-    out = finish(c, mult=(.58, .56, .74), fog=(oklch(.30, .035, 285), .18), shaft=False)
+    out = finish(c, **WALL_GRADE)
     rgb = out[..., :3].astype(np.float32)
     em = np.array([m.emis for m in MATS] + [False])[c.mid]
     for mask, col, t in post:
         z = mask & ~em; rgb[z] = rgb[z] * (1 - t) + np.array(col, np.float32) * t
     out[..., :3] = np.clip(np.rint(rgb), 0, 255).astype(np.uint8)
+    LIGHTS = keep
+    return out
+
+
+def build_fan(phase=0.):
+    """风扇的叶片（会转）和护栏（不动），都是 (2r+1) 见方的小图，贴在 wall.png 的 (fx-r, fy-r)。
+    叶片不是把一张图拿去转：每一帧都按叶片自己的角度重新写一遍形状，所以边不会碎。
+    phase 0..1 是四分之一圈。"""
+    global LIGHTS
+    keep, LIGHTS = LIGHTS, []
+    fx, fy, fr = FAN; n = 2 * fr + 1
+    out = []
+    for kind in ('blades', 'guard'):
+        c = Lay(n, n); X, Y = c.XX, c.YY
+        d = np.hypot(X - fr, Y - fr); ang = np.arctan2(Y - fr, X - fr)
+        if kind == 'blades':
+            w = np.cos((ang - phase * math.pi / 2) * 4 + d * .018 + .6)
+            blade = (d < fr - 3) & (d > 8) & (w > .25)
+            # 明暗跟着屏幕走（光从左上来），不跟着叶片转
+            lit = np.where(Y < fr - 6, 0., -1.) + np.where(X < fr, 0., -1.)
+            c.put(blade, WALL, lit + np.where(w > .8, 1., -1.) - 1.)
+            c.put(blade & (d > fr - 6), WALL, lit - 2.)
+        else:
+            for a_ in (math.radians(20), math.radians(110)):                                    # 两根横档
+                P = [(fr + (fr - 1) * math.cos(a_ + t), fr + (fr - 1) * math.sin(a_ + t)) for t in (0, math.pi)]
+                bar = c.line(P, 2) & (d < fr); c.put(bar, WALL, 1.); c.put(bar & ~np.roll(bar, 1, 0), WALL, 2.)
+            hub = d < 9; c.put(hub, WALL, np.where(Y < fr - 2, 1., -1.) + 1. * (d < 3))
+            ring = (np.abs(d - 30) < .8); c.put(ring, WALL, 0.)
+        out.append(finish(c, **WALL_GRADE))
     LIGHTS = keep
     return out
 
@@ -724,7 +788,7 @@ def build_front():
     return c.render()
 
 
-LAYS = [('wall', .62), ('shaft', 1.), ('main', 1.), ('front', 1.4)]
+LAYS = [('wall', .62), ('fan', .62), ('guard', .62), ('shaft', 1.), ('main', 1.), ('laundry', 1.), ('front', 1.4)]
 
 
 def compose(L, cam, w=480, skip=()):
@@ -732,7 +796,8 @@ def compose(L, cam, w=480, skip=()):
     for name, f in LAYS:
         if name in skip: continue
         im = L[name]; off = int(round(cam * f))
-        t = Image.new('RGBA', (w, 270)); t.paste(im, (-off, 0))
+        px, py = (FAN[0] - FAN[2], FAN[1] - FAN[2]) if name in ('fan', 'guard') else (0, 0)
+        t = Image.new('RGBA', (w, 270)); t.paste(im, (px - off, py))
         out = Image.alpha_composite(out, t)
     return out
 
@@ -740,9 +805,29 @@ def compose(L, cam, w=480, skip=()):
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True); PV = OUT / '_preview'; PV.mkdir(exist_ok=True); (PV / '.gdignore').touch()
     c = build_main()
-    L = {'main': finish(c), 'wall': build_wall(), 'shaft': build_shaft(), 'front': build_front()}
+    frames = [build_fan(i / FAN_N) for i in range(FAN_N)]
+    L = {'main': finish(c), 'wall': build_wall(), 'shaft': build_shaft(), 'front': build_front(), 'fan': frames[0][0], 'guard': frames[0][1]}
     L = {k: Image.fromarray(v) for k, v in L.items()}
-    for k, im in L.items(): im.save(OUT / f'{k}.png')
+    for k, im in L.items():
+        if k not in ('fan', 'guard'): im.save(OUT / f'{k}.png')
+    n = 2 * FAN[2] + 1; sheet = Image.new('RGBA', (n * FAN_N, n))                                  # 叶片 12 帧横排一张
+    for i, (bl, _) in enumerate(frames): sheet.paste(Image.fromarray(bl), (i * n, 0))
+    sheet.save(OUT / 'fan_blades_12帧.png'); L['guard'].save(OUT / 'fan_guard.png')
+    # 晾着的东西：每件一张 12 帧横排的小图，位置写在 laundry/位置.json
+    LD = OUT / 'laundry'; LD.mkdir(exist_ok=True); pos = []
+    for i, (x, y, kind, mat, seed) in enumerate(HUNG):
+        g = garment(kind, mat, seed); sh = Image.new('RGBA', (GW * SWAY_N, GH))
+        for f in range(SWAY_N): sh.paste(Image.fromarray(sway(g, f / SWAY_N, seed + x, kind)), (f * GW, 0))
+        name = f'{i:02d}_{kind}.png'; sh.save(LD / name); pos.append({'file': name, 'x': x - GPAD, 'y': y - 3, 'w': GW, 'h': GH, 'frames': SWAY_N})
+    import json
+    (LD / '位置.json').write_text(json.dumps(pos, ensure_ascii=False, indent=1), encoding='utf8')
+    lay_f = [laundry_layer(f / SWAY_N) for f in range(SWAY_N)]
+    gif = []
+    for i in range(FAN_N):
+        L['fan'] = Image.fromarray(frames[i][0]); L['laundry'] = lay_f[i % SWAY_N]
+        gif.append(compose(L, 0, W).resize((W * 2, 540), Image.NEAREST).convert('P', palette=Image.ADAPTIVE, colors=255))
+    gif[0].save(PV / '风扇和晾的衣服_2倍.gif', save_all=True, append_images=gif[1:], duration=110, loop=0)
+    L['fan'] = Image.fromarray(frames[0][0]); L['laundry'] = lay_f[0]
     strip = compose(L, 0, W); strip.save(PV / '整条巷子.png'); strip.resize((W * 3, 810), Image.NEAREST).save(PV / '整条巷子_3倍.png')
     for cam in (0, 360):
         im = compose(L, cam); im.save(PV / f'cam_{cam}.png'); im.resize((1440, 810), Image.NEAREST).save(PV / f'cam_{cam}_3倍.png')
