@@ -168,9 +168,20 @@ func tick(dt: float) -> void:
 	if main.air != null and float(main.air.hush) >= 0.6:       # 飞碟在头顶：谁都不动
 		_let_go()
 		_arm_back()
+		_flight(dt)                                         # 已经在半空的袋子照样落下来，脚底下空了的照样掉
+		if _drop >= 0.0 or _hop >= 0.0: _feet(dt)
 		return
 	_stock()
 	_feet(dt)
+	_flight(dt)
+	if not _haul.is_empty(): _pull(dt)
+	if _no >= 0.0: _shake_head(dt)
+	if not _give.is_empty(): _giving(dt)
+	elif not _after.is_empty(): _chase(dt)
+	elif _toss.is_empty() and (_owed or out and slid != 0.0) and not busy(): _turn_on()
+
+## 袋子扔起来，落到地方
+func _flight(dt: float) -> void:
 	if not _toss.is_empty():
 		_toss.t += dt
 		if float(_toss.t) >= float(_toss.sec):
@@ -179,11 +190,6 @@ func tick(dt: float) -> void:
 			_toss = {}
 			slid = 0.0
 			_lie = 1 if out and under and float(who.spec.lift) > 0.0 else 0
-	if not _haul.is_empty(): _pull(dt)
-	if _no >= 0.0: _shake_head(dt)
-	if not _give.is_empty(): _giving(dt)
-	elif not _after.is_empty(): _chase(dt)
-	elif _toss.is_empty() and (_owed or out and slid != 0.0) and not busy(): _turn_on()
 
 func _lose() -> void:
 	out = false                                             # 先收袋子：人已经没了，_let_go 不能再去问她站哪

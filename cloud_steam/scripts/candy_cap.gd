@@ -174,7 +174,8 @@ func _start_over() -> void:
 
 func _ground(x: float) -> float: return float(_road.call(x))
 func _here() -> bool: return _kid != null and _lady != null and _lady.position.x < o.x + JAR.x      # 傍晚她挪到布摊那头去了，不算
-func _hushed() -> bool: return main.air != null and float(main.air.hush) >= 0.6
+## 飞碟在头顶，或者它刚走、他俩还没松开（resident.gd 的 ducking）
+func _hushed() -> bool: return main.air != null and float(main.air.hush) >= 0.6 or _kid != null and _kid.ducking() or _lady != null and _lady.ducking()
 func _wise() -> bool: return main.flag(FLAG)
 func _stock() -> int: return int(main.people.law.eco.has(WHO).stock.get(WHAT, 0))
 

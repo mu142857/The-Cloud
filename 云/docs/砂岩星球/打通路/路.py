@@ -33,11 +33,15 @@ edge("sand_lg_di/码头东头", "sand_ji_s3/鼓楼筐口", 13, json.loads((STEAM
 G = json.loads((STEAM / "data/maps/sand_locks.json").read_text()); D = json.loads((STEAM / "data/drone.json").read_text())
 for g in G["roads"]: edge(g["a"], g["b"], 1.5, g.get("requires", ""))
 # 游戏里真有的墙。凡是 data/*.json 顶上又写了 flag 又写了 walls（好几堵）或者 wall（一堵）的都算：大喝水的 drinker.json、大耳朵 big_ear.json；写了 at 的是沟坐标，加上去才是镇坐标。再加大秤那一堵
-WALLS = [(D["scale"]["flag"], *D["scale"]["wall"])]
+# 写了 after 的（坡顶那只飞碟 lid.json）不是从头就在：after 那台清了它才来，单独记在 LATER，go() 自己会看；on 是 false 就当没有，命令行加 --盖子 当它开着
+WALLS = [(D["scale"]["flag"], *D["scale"]["wall"])]; LATE, LATER = [], {}
 for f in sorted((STEAM / "data").glob("*.json")):
     if '"wall' not in (t := f.read_text()) or not isinstance(top := json.loads(t), dict): continue
     for q in [top] + [i for i in top.get("list", []) if isinstance(i, dict)]:                # drones.json 那种一串的，每一只自己写 flag 和 wall 也认
         if "flag" not in q or not ("wall" in q or "walls" in q): continue
+        if "after" in q:
+            if q.get("on", True) or "--盖子" in sys.argv: LATE += [(q["after"], q["flag"], *w) for w in q.get("walls", []) + ([q["wall"]] if "wall" in q else [])]
+            continue
         X, Y = q["at"] if isinstance(q.get("at"), list) else (0, 0); WALLS += [(q["flag"], w[0] + X, w[1] + Y, w[2] + X, w[3] + Y) for w in q.get("walls", []) + ([q["wall"]] if "wall" in q else [])]
 def hits(p, q, w, half):
     """从 p 走到 q，身子（高 40）会不会给这堵墙挡住。half：跳过去的要站得下半个身子"""
@@ -53,6 +57,12 @@ if (DOOR4 := STEAM / "data/stable_door.json").exists(): DOOR4 = json.loads(DOOR4
 for a, b, pts, half in LINES:
     for flag, *w in WALLS:
         if any(hits(p, q, w, half) for p, q in zip(pts, pts[1:])): SHUT[a, b] = flag
+    for after, flag, *w in LATE:
+        if any(hits(p, q, w, half) for p, q in zip(pts, pts[1:])): LATER[a, b] = after, flag
+if LATER: one("sand_yaopo/烟囱脚右", "sand_yaopo/坡顶", .7)      # 高 22 的小台子，右头没墙，走出去就落地。走路图里只写了左边那条落法，烟一堵就像下不来
+def late(a, b, have):
+    """这条路这会儿给后来的那只堵着吗"""
+    k = LATER.get((a, b)) or LATER.get((b, a)); return bool(k) and k[0] in have and k[1] not in have
 def go(start, have, cut={}):
     d, q = {start: 0.}, [(0., start)]
     while q:
@@ -60,6 +70,6 @@ def go(start, have, cut={}):
         if c > d[n]: continue
         for m, w, tag in E.get(n, []):
             t = cut.get((n, m)) or cut.get((m, n))
-            if tag and tag not in have or t and t not in have: continue
+            if tag and tag not in have or t and t not in have or late(n, m, have): continue
             if c + w < d.get(m, 1e9): d[m] = c + w; heapq.heappush(q, (d[m], m))
     return d

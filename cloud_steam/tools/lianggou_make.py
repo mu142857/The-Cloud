@@ -144,6 +144,8 @@ moving = read(MOVES / "件.json")
 for t in moving["things"]:
     if t["name"] == "盆码头": t["things"] = {k: v for k, v in t["things"].items() if k not in ("绞盘", "菜筐", "绳堆")}      # 换成吊篮那套的花筐、绳盘，lift.gd 画，也跟着板沉
 (OUT / "踩上去会动/件.json").write_text(json.dumps(moving, ensure_ascii=False))
+save(Image.open(moved.held(MOVES / "前藤.png")).convert("RGBA"), OUT / "踩上去会动/前藤.png")      # 最靠前的大藤（云/tools/sand_town/凉沟/拆藤.py 出的），由 scripts/vines.gd 画，上面那几层图里已经没有它们
+(OUT / "踩上去会动/前藤.json").write_text(moved.held(MOVES / "前藤.json").read_text())
 save(Image.open(LIFTS / "图.png").convert("RGBA"), OUT / "吊篮/图.png")
 save(Image.open(LIFTS / "干.png").convert("RGBA"), OUT / "吊篮/干.png")      # 没水时的水垢、水印，tools/lift_dry.py 出的
 (OUT / "吊篮/件.json").write_text((LIFTS / "件.json").read_text())

@@ -4,7 +4,8 @@ extends Node2D
 ##
 ## 它不追、不抓，22 秒一轮：一袋重，秤砣升一点；两袋重，秤砣碰到爪子，它晃一下。木闸拖着，太慢，砸不开。两个办法：
 ##   水嘴：把手装上、拧开，水灌满盘上的空缸，越来越重，木闸冒烟、断开，盘子砸到底。把手找卖水的：买 / 偷 / 拿一只陶罐换（桥底下有一只）。
-##   闸绳：从背后那头解开。轮子当场空转、秤砣往下坠，它慌了，扔开手上的去抓那两袋（data/drone.json 的 brake.react），没有闸，秤砣直接冲上去。
+##   闸绳：从背后那头解，绕了三道（ROPE）。盘上有袋子绳子就绷着，拽不动；盘空了绳子耷拉下来，按住解一道，它马上抓袋子来压，两回中间歇得越来越短。
+##     袋子落盘手还没松：绳子一绷把她扯倒，绕回去一道。第三道一松，轮子当场空转、秤砣往下坠，它慌了，扔开手上的去抓那两袋（data/drone.json 的 brake.react），没有闸，秤砣直接冲上去。
 ## 两边最后是同一段：秤砣砸中爪子 → 爪子弹开 → 身子往西歪、顺梁滑下来 → 落地 → 眼睛闪三下灭 → 路通了。
 ##
 ## 存档只看 ji_scale_gone：有它就直接摆残骸。水嘴开了、闸绳松了，没演完就退出的，回来接着演（她走到跟前才演）。
@@ -71,7 +72,26 @@ var _held_arm: Array = ["", 0, false]  # 那时候胳膊伸到哪一格，见 _a
 var _lift0 := 0.0
 var _full := 0.0                       # 包满了捡不动：还说几秒
 var _wrest: Dictionary = {}            # 她在拧水嘴，端着面就多 lay、up（搁碗、端碗还剩几秒）：{how "slip" 拧不动 / "turn" 拧得动, t 第几秒，负的 = 还在走过去, walk 走了几秒}
+var _untie: Dictionary = {}            # 她在解闸绳：{st go 走过去 / pull 拽着 / snap 被扯倒 / end 端碗, t, walk, hard 一上来就绷着, a 从哪摔的}
+var _off := 0                          # 解开几道了
+var _slips := 0                        # 被扯倒几回了
+var _ta := 0.0                         # 画胳膊用的 _t：它手快的时候也是十分之一秒换一格
+var _ta_left := 0.0
+var _hurry := false                    # 刚松了一道：赶着去抓袋子
+var _fuss := 9.0                       # 松了一道几秒了：瞪轮子、看绳子
+var _slack := 1.0                      # 绳子耷拉几成，0 = 绷直
+var _slack_v := 0.0
+var _twang := 9.0                      # 绳子绷直那一下几秒了：弹着抖
+var _tail := 0.0                       # 桩上垂下来的绳头长出几像素
+var _drop := 0.0                       # 松了几道，秤砣坠下去一点
+var _drop_v := 0.0
+var _whirl := 0.0                      # 轮子空转过去多少
 var _dribble := 9.0                    # 打滑以后多滴的那一滴，几秒了
+## 解闸绳：站哪、一道按住几秒、几道、两回中间快几倍（解了 0、1、2 道）、拽一把几秒、最多绕回去几回
+const ROPE := {"stand": 6170.0, "pull": 1.1, "turns": 3, "pace": [1.0, 1.8, 3.0], "yank": 0.55, "back": 3}
+## 绷着的绳子从木闸到桩走过哪些点（量的 木闸_带绳.png）
+const TAUT := [[6028, 306], [6033, 310], [6039, 315], [6045, 319], [6051, 322], [6063, 327], [6075, 331], [6087, 334], [6099, 337], [6111, 341], [6123, 344], [6135, 347], [6146, 350]]
+const HEMP := [Color8(156, 109, 73), Color8(107, 65, 46), Color8(123, 78, 54)]
 const REST := 5916.0                   # 拧水嘴站哪：方头杆左边 17 格（look_hero.gd 的 twisting）
 const LONG := {"slip": 1.15, "turn": 0.8}
 const ROD := [Color8(119, 91, 76), Color8(206, 142, 92), Color8(236, 178, 116)]
@@ -123,6 +143,11 @@ func build(l: Node) -> void:
 		add_child(_wall)
 		_free = main.flag(all.brake.flag)
 		if _free: _loose = 9.0
+		else:                                                 # 上回解到第几道，接着解
+			_off = clampi(int(main.memory.get("brake_off", 0)), 0, int(ROPE.turns) - 1)
+			_tail = 12.0 * _off
+			_drop = -2.5 * _off
+			_whirl = PI * _off
 		if main.flag(all.tap.flag): _go(FILL)                 # 已经在灌了，闸绳不用再解
 		else: _act(all.tap.flag, "装上拧开", Vector2(all.tap.roof.xy[0], all.tap.roof.xy[1]), "tap")
 		if not _free and state == WORK: _act(all.brake.flag, "解开闸绳", Vector2(all.brake.xy[0], all.brake.xy[1]), "brake")
@@ -131,7 +156,9 @@ func build(l: Node) -> void:
 
 func _exit_tree() -> void:
 	if is_instance_valid(_bubble): _bubble.queue_free()
-	if is_instance_valid(main) and is_instance_valid(main.player): _let_her()
+	if is_instance_valid(main) and is_instance_valid(main.player):
+		_let_her()
+		_let_go()
 
 func _act(flag: String, kind: String, at: Vector2, run_: String) -> void:
 	acts.append({"at": "", "pos": home + at, "flag": flag, "kind": kind, "other": Vector2(INF, INF), "run": run_, "pic": {}, "pic_at": Vector2.ZERO, "by": self})
@@ -167,16 +194,28 @@ func run(what: String) -> bool:
 		_wrest = {"how": "turn" if law.eco.count(all.tap.item) > 0 else "slip", "t": -1.0, "walk": 0.0}
 		p.frozen = true
 		return true
-	else:
-		law.sfx("rope_throw")
-		_held = _bag()
-		_held_arm = _arm()
-		_held_arm.append(_held[0] > 0 and (_held_arm[1] < 21 or _held_arm[1] >= (45 if _held[0] == 1 else 55)))
-		_lift0 = lift
-		_let_loose()
-		_go(REACT)
-	_done(what)
+	var her: CharacterBody2D = main.player
+	if not _wrest.is_empty() or not _untie.is_empty() or her.frozen or her.carried or main.busy or her.look.disguised(): return false
+	_untie = {"st": "go", "t": 0.0, "walk": 0.0, "hard": false}
+	her.frozen = true
 	return true
+
+## 解了几道存着，退出去再来不用从头解
+func _keep() -> void:
+	main.memory["brake_off"] = _off
+	main.save_soon()
+
+## 最后一道松开了
+func _undone() -> void:
+	law.sfx("rope_throw")
+	_held = _bag()
+	_held_arm = _arm()
+	_held_arm.append(_held[0] > 0 and (_held_arm[1] < 21 or _held_arm[1] >= (45 if _held[0] == 1 else 55)))
+	_lift0 = lift
+	_let_loose()
+	_go(REACT)
+	main.memory.erase("brake_off")
+	_done("brake")
 
 func _done(what: String) -> void:
 	main.open_up(all[what].flag)
@@ -190,14 +229,8 @@ func _wresting(dt: float) -> void:
 		p.lead = 0
 		_wrest = {}
 		return
-	var left: float = home.x + REST - p.position.x
 	if float(_wrest.t) < 0.0:
-		_wrest.walk += dt
-		var brake: float = p.velocity.x * p.velocity.x * p.DECEL_TIME / (2.0 * p.RUN_SPEED)
-		p.lead = int(signf(left)) if absf(left) > brake + 2.0 and float(_wrest.walk) < 1.5 else 0
-		if p.lead != 0 or absf(p.velocity.x) > 1.0: return
-		p.position.x = move_toward(p.position.x, home.x + REST, 40.0 * dt)
-		if absf(home.x + REST - p.position.x) > 0.5 and float(_wrest.walk) < 2.0: return
+		if not _walked(_wrest, REST, dt): return
 		if not _wrest.has("lay"):                         # 端着面：碗先搁在背后那边，前头是水嘴和槽
 			var soup: Node = _soup()
 			if soup != null and soup.holding(): p.facing = -1
@@ -225,6 +258,169 @@ func _wresting(dt: float) -> void:
 		if float(_wrest.up) > 0.0: p.facing = -1
 	_wrest.up -= dt
 	if float(_wrest.up) <= 0.0: _let_her()
+
+## 自己走到 x 站好，站稳了才是 true
+func _walked(q: Dictionary, x: float, dt: float) -> bool:
+	var p: CharacterBody2D = main.player
+	var left: float = home.x + x - p.position.x
+	q.walk += dt
+	var brake: float = p.velocity.x * p.velocity.x * p.DECEL_TIME / (2.0 * p.RUN_SPEED)
+	p.lead = int(signf(left)) if absf(left) > brake + 2.0 and float(q.walk) < 1.5 else 0
+	if p.lead != 0 or absf(p.velocity.x) > 1.0: return false
+	p.position.x = move_toward(p.position.x, home.x + x, 40.0 * dt)
+	return absf(home.x + x - p.position.x) <= 0.5 or float(q.walk) >= 2.0
+
+# ---------------------------------------------------------------- 解闸绳
+## 盘上搁着袋子：轮子往下坠，绳子绷着
+func _loaded() -> bool:
+	var s: Array = spec.idle
+	return _t >= float(s[1].t) and _t < float(s[2].t) or _t >= float(s[4].t) and _t < float(s[6].t)
+
+## 还有几秒袋子落盘。小钩还没伸出去的时候是 9
+func _until() -> float:
+	if _loaded(): return 0.0
+	var next: float = float(spec.idle[1].t)
+	if _t >= float(spec.idle[6].t): next += float(spec.idle[-1].t)
+	elif _t >= float(spec.idle[2].t): next = float(spec.idle[4].t)
+	return (next - _t) / _rate() if next - _t < 2.0 else 9.0
+
+## 这会儿它的手快几倍。盘上搁着的时候照旧，它要看清楚
+func _rate() -> float:
+	if _loaded(): return 1.0
+	if _hurry: return 6.0 if _calm() else 2.0
+	return float(ROPE.pace[clampi(_off, 0, 2)])
+
+func _grip() -> Vector2:
+	return home + Vector2(all.brake.cleat[0], all.brake.cleat[1]) + Vector2(2, 2)
+
+func _untying(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	if p.carried and _untie.st != "snap":                 # 半路让飞碟提走了，松不松开归它管
+		p.lead = 0
+		_untie = {}
+		return
+	match str(_untie.st):
+		"go":
+			if not _walked(_untie, float(ROPE.stand), dt): return
+			if not _untie.has("lay"):                         # 端着面：碗先搁在背后那边
+				var soup: Node = _soup()
+				if soup != null and soup.holding(): p.facing = 1
+				_untie.lay = float(soup.lay_by()) if soup != null else 0.0
+			_untie.lay -= dt
+			if float(_untie.lay) > 0.0: return
+			p.facing = -1
+			_untie.st = "pull"
+			_untie.t = 0.0
+			_untie.hard = _loaded()
+		"pull": _pulling(dt)
+		"snap": _snapped(dt)
+		"end":
+			if not _untie.has("up"):
+				var soup: Node = _soup()
+				_untie.up = float(soup.take_up()) if soup != null else 0.0
+				if float(_untie.up) > 0.0: p.facing = 1
+			_untie.up -= dt
+			if float(_untie.up) <= 0.0: _let_go()
+
+func _pulling(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	var was: float = _untie.t
+	_untie.t += dt
+	var t: float = _untie.t
+	if _untie.hard:                                       # 绷着：使多大劲都不动，手自己松开
+		if t < 0.6: p.look.hauling(_grip(), smoothstep(0.1, 0.3, t))
+		if was < 0.3 and t >= 0.3:
+			_twang = 0.0
+			law.sfx("wood_knock")
+		if t >= 0.8: _untie.st = "end"
+		return
+	if _loaded():                                         # 袋子落盘了，手还在绳上
+		_slips += 1
+		if _off > 0 and _slips <= int(ROPE.back):
+			_off -= 1
+			_keep()
+		_untie.st = "snap"
+		_untie.t = 0.0
+		_untie.a = p.position
+		_twang = 0.0
+		_look = 2.5
+		law.sfx("rope_throw")
+		law.sfx("tools_clink")
+		main.busy = true
+		p.look.cancel_hide()
+		p.locked = false
+		p.velocity = Vector2.ZERO
+		p.carried = true
+		p.carry_fn = Callable()
+		return
+	var yank: float = float(ROPE.yank)
+	p.look.hauling(_grip(), 0.3 + 0.7 * absf(sin(PI * t / yank)))
+	if was <= 0.0 or fmod(was, yank) > fmod(t, yank): law.sfx("chair_drag")
+	if t >= float(ROPE.pull):
+		_off += 1
+		_untie.st = "end"
+		if _off >= int(ROPE.turns):
+			_undone()
+			return
+		_keep()
+		_fuss = 0.0
+		_clang = 0.0
+		_seen = 0.5                                        # 链子跟着抖一阵
+		_hurry = true
+		law.sfx("rope_throw")
+		law.sfx("tools_clink")
+	elif t > 0.25 and not main.act_held(): _untie.st = "end"
+
+## 绳子一绷：先被扯过去半步，手脱了，往后一屁股坐下，扶正帽子起来
+func _snapped(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	_untie.t += dt
+	var t: float = _untie.t
+	var x: float = _untie.a.x - 6.0 * smoothstep(0.0, 0.12, t)
+	var sat: float = t - 0.12
+	if sat > 0.0:
+		x += 22.0 * (1.0 - pow(1.0 - minf(sat / 0.4, 1.0), 2.0))
+		p.look.tumbled()
+		if sat - dt <= 0.0: law.sfx("pat")
+	else: p.look.hauling(_grip(), 0.0)
+	p.position = Vector2(x, area.floor_y(x, _untie.a.y, 24.0) - 0.5)
+	p.look.tick(dt)
+	var up: bool = sat > 0.4 and (p._held("left") or p._held("right") or p._held("jump") or p._held("hide"))
+	if sat < 1.2 and not up: return
+	_unseat()
+	_untie.st = "end"
+
+func _unseat() -> void:
+	var p: CharacterBody2D = main.player
+	p.carried = false
+	p.carry_fn = Callable()
+	p.place(p.position)
+	main.busy = false
+
+func _let_go() -> void:
+	if _untie.is_empty(): return
+	if _untie.st == "snap": _unseat()
+	_untie = {}
+	main.player.lead = 0
+	main.player.frozen = false
+
+## 绳子、绳头、秤砣、轮子跟着松紧动，每帧
+func _loosen(dt: float) -> void:
+	_fuss += dt
+	_twang += dt
+	var pulls: bool = _untie.get("st", "") == "pull" and not _untie.hard
+	var gone: float = float(_untie.t) / float(ROPE.pull) if pulls else 0.0
+	var tight: bool = _loaded() if state == WORK else not main.flag(all.brake.flag)          # 解开了就一直耷拉着掉下去
+	var want: float = 0.0 if tight else minf(_until() / 0.5, 1.0) * (0.55 if pulls else 1.0)
+	_slack_v += ((900.0 if tight else 120.0) * (want - _slack) - (48.0 if tight else 9.0) * _slack_v) * dt
+	_slack += _slack_v * dt
+	if _slack < 0.0:
+		_slack = 0.0
+		_slack_v = 0.0
+	_tail = move_toward(_tail, 12.0 * (minf(_off, 2) + 0.8 * gone), (60.0 if _twang > 0.4 else 200.0) * dt)
+	_drop_v += (260.0 * ((-2.5 * _off if state == WORK else 0.0) - _drop) - 11.0 * _drop_v) * dt
+	_drop += _drop_v * dt
+	_whirl = lerpf(_whirl, PI * minf(_off, 2), 1.0 - exp(-dt * 7.0))
 
 ## 她端着的那碗面（noodle.gd）
 func _soup() -> Node:
@@ -288,6 +484,8 @@ func _physics_process(dt: float) -> void:
 	_dribble += dt
 	for a: Dictionary in acts: if a.run == "tap": a.kind = "装上拧开" if law.eco.count(all.tap.item) > 0 else "拧拧看"
 	if not _wrest.is_empty(): _wresting(dt)
+	if not _untie.is_empty(): _untying(dt)
+	if state < SLAM: _loosen(dt)
 	if _loose >= 0.0: _loose += dt
 	var p: Vector2 = main.player.feet() - home
 	var gap := absf(p.x - float(spec.at))
@@ -321,7 +519,8 @@ func _physics_process(dt: float) -> void:
 				return
 			water = clampf((_st - 0.6) / float(spec.fill.sec), 0.0, 1.0)
 			if not _calm(): _t += dt
-			lift = maxf(_idle(_t), float(spec.fill.to) * water)
+			_ta = _t
+			lift = maxf(_rest(), float(spec.fill.to) * water)
 			if water >= 1.0 and here: _go(SNAP)                 # 拧开就跑掉的：水满着，等她回来看得见了再断
 		SNAP:
 			if _st >= float(spec.fill.snap):
@@ -346,10 +545,11 @@ func _physics_process(dt: float) -> void:
 ## 过秤，一轮一轮
 func _work(dt: float, here: bool) -> void:
 	var was := _t
-	_t += dt
+	_t += dt * _rate()
 	if _free:                                      # 闸松了没演完就退出的：回来等她走近，直接去抓那两袋
 		lift = 0.0
 		_t = 7.0
+		_ta = _t
 		if here:
 			_held = [0, Vector2.ZERO, 0]
 			_held_arm = ["", 0, false]
@@ -360,7 +560,12 @@ func _work(dt: float, here: bool) -> void:
 		_clang = 0.0
 		if here: law.sfx("tools_clink")
 	_t = fposmod(_t, float(spec.idle[-1].t))
-	lift = _idle(_t)
+	lift = _rest()
+	if _loaded(): _hurry = false
+	_ta_left -= dt
+	if _rate() == 1.0 or _ta_left <= 0.0:
+		_ta = _t
+		_ta_left = 0.1
 	if here and absf(main.player.position.x - home.x - float(spec.at)) < 300.0: _watched += dt
 	if not _said and _watched > 22.0 and _t > 14.6 and _t < 15.6:
 		_said = true
@@ -390,6 +595,11 @@ func _idle(t: float) -> float:
 		if t < float(steps[i].t): break
 		a = lerpf(a, float(steps[i].get("travel", 0.0)), smoothstep(0.0, 1.0, (t - float(steps[i].t)) / float(steps[i].get("in", 0.2))))
 	return a
+
+## 松过几道，空着的时候秤砣低一点；两袋压上去照样碰得到爪子
+func _rest() -> float:
+	var up: float = _idle(_t)
+	return up + _drop * (1.0 - clampf(up / float(spec.travel), 0.0, 1.0))
 
 func _hit() -> void:
 	lift = float(spec.travel)
@@ -477,8 +687,8 @@ func _draw_flung(front: bool) -> void:
 func _draw_waiting() -> void:
 	if state == WORK or state == FILL: if _arm()[0] != "": return
 	if state != REACT or _st < 0.8:
-		var last: bool = _t >= 16.0
-		var u: float = (_t - 16.0) / 6.0 if last else (_t - 6.0) / 3.0
+		var last: bool = _ta >= 16.0
+		var u: float = (_ta - 16.0) / 6.0 if last else (_ta - 6.0) / 3.0
 		if u >= 0.0 and u <= 1.0 and _held[0] < 1:
 			var gone: float = 1.0 - smoothstep(0.15, 0.4, u)
 			var next: float = smoothstep(0.6, 0.85, u)
@@ -521,8 +731,8 @@ func _arm() -> Array:
 		if from <= 8: return [_held_arm[0], int(from * (1.0 - k))]              # 还在地上：从来的路缩回去
 		if from >= last - 6: return [_held_arm[0], from + int((last - from) * k)]
 		return [_held_arm[0], [24, 25, last, 0][clampi(int(k * 4.0), 0, 3)]]          # 举在半空：直接收上去
-	if _t < 6.0: return ["小钩_一袋", mini(int(_t * 10.0), 59)]
-	if _t >= 9.0 and _t < 16.0: return ["小钩_两袋", mini(int((_t - 9.0) * 10.0), 69)]
+	if _ta < 6.0: return ["小钩_一袋", mini(int(_ta * 10.0), 59)]
+	if _ta >= 9.0 and _ta < 16.0: return ["小钩_两袋", mini(int((_ta - 9.0) * 10.0), 69)]
 	return ["", 0]
 
 ## 袋子：[几袋, 袋底在哪, 怎么歪]。0 = 没有。拿在手里的时候一格一格跟着爪子，放在盘上跟着盘子
@@ -645,18 +855,54 @@ func _draw_brake(sag: Vector2) -> void:
 	var smoke: float = smoothstep(20.0, 34.0, lift) if _loose < 0.0 else maxf(1.0 - _loose * 2.0, 0.0) if main.flag(all.tap.flag) else 0.0
 	if main.flag(all.brake.flag):
 		var fell: float = minf(330.0 * _loose * _loose, 396.0) if _loose >= 0.0 else 0.0
-		var rope: PackedVector2Array = PackedVector2Array()
-		for p: Vector2 in [Vector2(6028, 304), Vector2(6090, 334), Vector2(6146, 350)]: rope.append(Vector2(p.x, minf(p.y + fell, 398.0)))
-		draw_polyline(rope, Color8(107, 65, 46), 1.0)
+		_draw_rope(0.0, fell)
+		_draw_coils(fell)
 		_put(self, "木闸", 0, Vector2(0, minf(fell, 92.0)))
-	elif _loose < 0.0: _put(self, "木闸_带绳", 3 if state == SNAP else 1 + _turn("流水") % 2 if lift > 20.0 else 0, sag)
+	elif _loose < 0.0 and state != SNAP and (_slack > 0.04 or _twang < 0.7):      # 耷拉着、弹着：木闸是图，绳子自己画
+		_put(self, "木闸", 0, sag)
+		_draw_rope(sag.y, 0.0)
+		_draw_coils()
+	elif _loose < 0.0:
+		_draw_coils()
+		_put(self, "木闸_带绳", 3 if state == SNAP else 1 + _turn("流水") % 2 if lift > 20.0 else 0, sag)
 	else:
 		var down: float = 330.0 * _loose * _loose
+		_draw_coils()
 		if down >= 46.0: _put(self, "木闸_带绳", 5)
 		else:                                                    # 上半截还挂着，下半截带着绳子掉
 			_put(self, "木闸_带绳", 4, Vector2.ZERO, Color.WHITE, Rect2(0, 0, 140, 38))
 			_put(self, "木闸_带绳", 4, Vector2(0, down), Color.WHITE, Rect2(0, 38, 140, 106))
 	if smoke > 0.0: _put(self, "闸烟", _turn("闸烟"), Vector2(0, -20.0 * maxf(_loose, 0.0)), Color(1, 1, 1, smoke))
+
+## 木闸到桩的那根绳子：绷着的样子往下坠一截。fell：木闸掉下去几像素了
+func _draw_rope(down: float, fell: float) -> void:
+	var from: float = float(TAUT[0][0])
+	var wide: float = float(TAUT[-1][0]) - from
+	var deep: float = _slack * (10.0 + 5.0 * minf(_off, 2))
+	var hum: float = 3.0 * sin(_twang * 70.0) * exp(-6.0 * _twang)
+	var i: int = 0
+	var last: int = -1
+	for x: int in range(int(from), int(from + wide) + 1):
+		if x > int(TAUT[i + 1][0]) and i < TAUT.size() - 2: i += 1
+		var u: float = (x - from) / wide
+		var y: float = lerpf(float(TAUT[i][1]), float(TAUT[i + 1][1]), (x - float(TAUT[i][0])) / (float(TAUT[i + 1][0]) - float(TAUT[i][0])))
+		var at: int = roundi(minf(y + down * (1.0 - u) + deep * 4.0 * u * (1.0 - u) + hum * sin(PI * u) + fell, 398.0))
+		var top: int = at if last < 0 else mini(at, last + 1) if at > last else at
+		var tall: int = maxi(at - top + 1, 1) if last < 0 or at >= last else maxi(last - at, 1)
+		draw_rect(Rect2(x, top, 1, tall), HEMP[2 if sin(x * 0.13) > 0.45 else 1])
+		last = at
+
+## 桩上还绕着几道，和松出来垂着的绳头
+func _draw_coils(fell := 0.0) -> void:
+	for i: int in int(ROPE.turns) - _off:
+		var x: float = 6143.0 + 2.0 * i
+		draw_rect(Rect2(x, 347, 1, 5), HEMP[2])
+		draw_rect(Rect2(x + 1.0, 347, 1, 5), HEMP[1])
+		draw_rect(Rect2(x, 346, 2, 1), HEMP[0])
+	var x0: float = 6146.0
+	for k: int in roundi(_tail):                              # 接着图里那截往下长，越往下晃得越多
+		var x1: float = x0 + roundf(1.4 * sin(_clock * 1.7) * k / 24.0)
+		draw_rect(Rect2(x1, minf(366.0 + k + roundf(fell), 398.0), 1, 1), HEMP[2])
 
 ## 过桥的水缸：空、三成、七成、满，满了就往外溢
 func _jug_i() -> int:
@@ -674,7 +920,7 @@ func _draw_whole() -> void:
 	_draw_arm(sag)
 	_put(self, "桩")
 	_put(self, "水槽")
-	_put(self, "车轮", _wheel_i(lift / float(spec.wheel_r) + (PI * smoothstep(0.0, 0.5, _st) if state == REACT else 0.0)), sag)
+	_put(self, "车轮", _wheel_i(lift / float(spec.wheel_r) + _whirl + (PI * smoothstep(0.0, 0.5, _st) if state == REACT else 0.0)), sag)
 	var up := roundf(lift)
 	_put(self, "秤砣", _near(_kit["秤砣"]["扭"], 0.16 * sin(TAU * _clock / 8.0)), sag + Vector2(0, -up))
 	_ropes(sag, up)
@@ -699,7 +945,7 @@ func _draw_gate() -> int:
 	_draw_tap()
 	_put(self, arch, _near(_kit[arch]["弯"], float(now["弯"])))
 	_put(self, "吊架", 0, hung)
-	_put(self, "车轮", _wheel_i(_spin + float(spec.travel) / float(spec.wheel_r)), hung)
+	_put(self, "车轮", _wheel_i(_spin + _whirl + float(spec.travel) / float(spec.wheel_r)), hung)
 	return i
 
 func _draw_fall() -> void:
@@ -745,6 +991,9 @@ func _gaze() -> Array:
 	if state == REACT and _st > 0.3 or state == SLAM or state == SNAP:          # 瞪大了：先看轮子，再看盘
 		var d := (Vector2(spec.wheel[0], spec.wheel[1]) if state == REACT and _st < 1.1 else Vector2(float(spec.pan.x), float(spec.pan.y) + lift)) - from
 		return [d.normalized().x, d.normalized().y, 0.96, 0.55]
+	if state == WORK and _fuss < 1.7:                                            # 松了一道：先瞪轮子，再看绳子那头
+		var d: Vector2 = ((Vector2(spec.wheel[0], spec.wheel[1]) if _fuss < 0.9 else Vector2(all.brake.cleat[0], all.brake.cleat[1])) - from).normalized()
+		return [d.x, d.y, 0.96, 0.55]
 	if _look > 0.0 and state < REACT:
 		var d: Vector2 = (main.player.position - home - Vector2(0, 24) - from).normalized()
 		return [d.x, d.y, 0.96, 0.55]

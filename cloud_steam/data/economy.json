@@ -283,7 +283,7 @@
      "kind": "local", "place": "陶瓦镇 缸婆家",
      "name": {"zh": "缸婆", "en": "Granny Vat", "fr": "Mamie Jarre"},
      "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
-     "purse": {"shard": 6},
+     "purse": {"shard": 7},
      "stock": {"jar": 1},
      "likes": {"copper_bell": 1}
     },
@@ -318,7 +318,7 @@
      "name": {"zh": "卖布的", "en": "The Cloth Seller", "fr": "Le marchand de tissu"},
      "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 12},
-     "stock": {"cloth": 2},
+     "stock": {"cloth": 1},
      "likes": {"blue_stone": 1},
      "swaps": {"blue_stone": "cloth"}
     },
@@ -346,6 +346,12 @@
      "purse": {"shard": 14},
      "stock": {"spring": 1, "copper_bell": 2},
      "likes": {"spring": 1, "commute_card": 1}
+    },
+    "pickpocket": {
+     "kind": "official", "place": "集市 茶馆二楼，睡着了。不跟他买卖，所以不算 local：什么也不收，只有怀里那一串（nap_pick.gd）",
+     "name": {"zh": "快手", "en": "Quickfingers", "fr": "Doigts-Vifs"},
+     "takes": {},
+     "purse": {"shard": 5}
     }
    }
   },

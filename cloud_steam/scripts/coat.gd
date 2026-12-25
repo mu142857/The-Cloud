@@ -3,7 +3,7 @@ extends Node2D
 ## E 放在脚边，还能捡回来；再按 B 合上。跳、躲、上下、按住左右走开，都当场合上。没有满屏的格子。
 ## 拉着的时候世界不停，灯照到照样看见：所以不能用 player.frozen（飞碟和查人的都把它当过场，看不见），用 player.hands，只是左右键不走路。
 ## 包装不下的时候（economy.gd 的 full），自己拉开看一眼，左右摇摇头，合上。
-## 挑好了也能交给别的东西：area 底下哪个节点有 wants(脚底)、hint()、take(第几条, 图标, 图标那块, 从哪飞)，站在它跟前 E 就归它（火盆，brazier.gd）。
+## 挑好了也能交给别的东西：area 底下哪个节点有 wants(脚底)，站在它跟前 E 就归它（火盆，brazier.gd）。它还要有 hint()、take(第几条, 图标, 图标那块, 挂着的正中)、again()、busy()、beside()、face()。
 ## 放在地上的记在 memory.laid（main.gd 的 KEPT）：[{id, stolen?, from?, quote?, at: [x, y]}]，at 从 area.book.home_at 算。偷来的捡回来仍算偷来的。飞碟不管地上的。
 ## 挂在哪、怎么晃和 ../云/tools/sand_town/小游戏/看包_画.py、看包.py 一样，改一处要改两处。
 ## main.gd 的 load_area() 里建。主角没有这个姿势（晨）的地图自己走掉。
@@ -40,6 +40,8 @@ var _hush := 0.0
 var _tell := 0.0
 var _fly := {}                           # 正往下落的
 var _to: Node = null                     # 挑好了交给谁，空的 = 放在脚边
+var _shy := false                        # 她舍不得挑好的这件，正捧着、抱着：里子上不画它，包里还有
+var _shut := false                       # 抱着的那件又扔了：扔完就算合上
 var _sure := -1                          # 别人送的这一条，已经说过一回了，再按才给
 var _t := 0.0
 var _floor := Node2D.new()               # 地上的，画在主角后头
@@ -120,9 +122,11 @@ static func _at(q: Dictionary) -> Vector2: return Vector2(q.at[0], q.at[1])
 func hints() -> PackedStringArray:
 	if on: return PackedStringArray([main.word("hint_coat_empty" if _items.is_empty() else _to.hint() if _to else "hint_coat")])
 	var out := PackedStringArray()
-	if _telling() and can_open(): out.append(main.word("hint_coat_open"))      # 只在头一回偷到东西以后出一次
+	if (_telling() or _cold()) and can_open(): out.append(main.word("hint_coat_open"))      # 头一回偷到东西以后出一次；站在火盆跟前、一样都还没烧过，也出
 	if _by() >= 0: out.append(main.word("hint_pick"))
 	return out
+
+func _cold() -> bool: return int(eco.s.fuel) == 0 and not eco.s.bag.is_empty() and _taker() != null
 
 func _telling() -> bool: return not main.memory.has("coat_seen") and eco.s.bag.any(func(e): return e.has("stolen"))
 
@@ -160,6 +164,10 @@ func _open() -> void:
 	main.memory["coat_seen"] = 1
 	_held = -1.0                                                           # 走着按的 B：手还没松的左右键不算
 	_pick = 0
+	_shy = false
+	_shut = false
+	_to = _taker()
+	if _to: _to.face()
 	_hang()
 	_chosen()
 	_swing.y = 26.0
@@ -167,13 +175,28 @@ func _open() -> void:
 
 func _close() -> void:
 	on = false
+	_shy = false
 	main.player.hands = false
 
 func _hold(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	if not _free(): return _close()
+	var off: bool = p._tapped("bag") or p._tapped("jump") or p._tapped("hide") or p._tapped("up") or p._tapped("down")
+	if is_instance_valid(_to) and _to.busy():                              # 正扔着、正舍不得
+		if not _shy: return
+		if off or p._tapped("left") or p._tapped("right"): return _close()
+		if p._tapped("interact"):
+			var r: Dictionary = _to.again()
+			if r.ok:
+				main.people.law.sfx("pat")
+				_drop_one(_items[_pick], r.gone)
+				_shy = false
+				_shut = true
+		return
+	if _shy or _shut: return _close()                                      # 大衣早合上了
 	_to = _taker()
-	if p._tapped("bag") or p._tapped("jump") or p._tapped("hide") or p._tapped("up") or p._tapped("down"): return _close()      # 先松开，主角这一拍自己就接着跳、躲（主角在后头算）
+	if _to: _to.beside()
+	if off: return _close()      # 先松开，主角这一拍自己就接着跳、躲（主角在后头算）
 	var way := int(p._held("right")) - int(p._held("left"))
 	if way == 0: _held = 0.0
 	elif _held >= 0.0:
@@ -199,6 +222,7 @@ func _give() -> void:
 	if r.ok:
 		main.people.law.sfx("pat")
 		_drop_one(it, r.gone)
+	elif r.why == "shy": _shy = true
 	elif r.why == "gift":                                                  # 别人送的：旁边那行字换成这一句，再按一次才算
 		_sure = int(it.k)
 		_chosen(eco.line("bag", "gift", ART[main.lang]))
@@ -439,7 +463,7 @@ func _fold(line: String, room: float) -> PackedStringArray:
 func _process(dt: float) -> void:
 	if _says.is_empty(): return
 	var look: Node2D = main.player.look
-	var show_it: bool = on and look.coat_open() >= 1.0 and not _items.is_empty()
+	var show_it: bool = on and not _shy and look.coat_open() >= 1.0 and not _items.is_empty()
 	for i in 2:
 		var l := _says[i]
 		l.modulate.a = move_toward(l.modulate.a, float(show_it and i == _say), dt / 0.12)
@@ -458,7 +482,7 @@ func _draw() -> void:
 	var order := range(_items.size())                                      # 照挂的先后画：大的先，小的压在上头，挤满了也看得见
 	order.sort_custom(func(a, b): return _items[a].get("z", a) < _items[b].get("z", b))
 	for i: int in order: if i != _pick or not on: _one(_items[i], i, k, false)
-	if on and not _items.is_empty(): _one(_items[_pick], _pick, k, k >= 1.0)      # 挑到的最后画，别的压不着它
+	if on and not _shy and not _items.is_empty(): _one(_items[_pick], _pick, k, k >= 1.0)      # 挑到的最后画，别的压不着它
 
 func _one(it: Dictionary, i: int, k: float, mine: bool) -> void:
 	var at := _place(it) - global_position

@@ -28,6 +28,7 @@
   {"at": "sand_tukeng/坑里洞口", "flag": "old_tunnel", "of": "old_tunnel", "kind": "抽掉断木头", "dx": 50, "take": "log_c"}
  ],
  "roads": [
-  {"no": 7, "a": "sand_tukeng/坑壁梯顶", "b": "sand_qu_x3/岔渠口", "requires": "wet_wall"}
+  {"no": 7, "a": "sand_tukeng/坑壁梯顶", "b": "sand_qu_x3/岔渠口", "requires": "wet_wall"},
+  {"no": 18, "a": "sand_yaopo/老窑井脚", "b": "sand_qu_x2/旧渠西头", "requires": "yao_lid_gone"}
  ]
 }

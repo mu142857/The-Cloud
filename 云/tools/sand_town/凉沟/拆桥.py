@@ -110,7 +110,7 @@ def 摘(T, 前排):
     """从前排里摘下来。四串都是单独挂着的，左右 16 格里没有别的东西"""
     出_ = []
     for x, 秒, 多 in 前排葡萄:
-        m = np.zeros(前排.shape[:2], bool); m[730 - 全[1]:800 - 全[1], x - 16 - 全[0]:x + 17 - 全[0]] = True; m &= 前排[..., 3] > 0; assert m.sum() > 60, x
+        m = np.zeros(前排.shape[:2], bool); m[720 - 全[1]:800 - 全[1], x - 16 - 全[0]:x + 17 - 全[0]] = True; m &= 前排[..., 3] > 0; assert m.sum() > 60, x
         g, (l, t) = 剪(前排, m); 前排[m] = 0; 出_.append(dict(kind='摆', cell=T.放(g), at=[int(l), int(t)], hold=int(t), long=g.shape[0], period=秒, most=多, late=0.))
     return 出_
 def 垂根(T):
@@ -131,6 +131,24 @@ def 葡萄架(T, 切=(66, 122, 178), 叠=3):
     边 = [0, *切, w]
     for i, (s, e) in enumerate(zip(边, 边[1:])): s, e = max(s - 叠, 0), min(e + 叠, w); 丛.append(dict(kind='布', cell=T.放(叶[:, s:e]), at=[x0 + s, y0], hold=y0 + 8, long=h - 30, period=(1.7, 1.9, 1.8, 1.6)[i], most=2.2, late=0.))
     return dict(type='dangle', name='葡萄', tie='葡萄桥', bits=丛)
+def 架叶(T, 后, 叠=3):
+    """葡萄桥整条架子上的叶子（沟口.py 的 葡萄桥() 画在后排里的那条）：从后排里摘下来，底下的梁和杆子露出来，竖着切成一丛一丛。
+    照着有叶子、没叶子各画一遍，差的就是叶子。切口挑叶子最少的那一列，两边各多留 叠 格；梁底下垂着的不切。当中那架（x 1834）晃得最大，越往两头越小"""
+    def 画(有):
+        旧 = G.团; G.团 = 旧 if 有 else lambda l, *a, **k: None if l.n == 't' else 旧(l, *a, **k); L = [层(n, 1, 1, *块们['沟口']) for n in 'abc']
+        try: G.葡萄桥(*L)
+        finally: G.团 = 旧
+        G.收青(L[0]); return L[0].a
+    a, b = 画(True), 画(False); m = (a != b).any(-1) & (a[..., 3] > 0); d = 后[:a.shape[0]]; assert (d[m] == a[m]).all(), '叶子上头还压着别的'; d[m] = b[m]
+    n = m.sum(0); xs = np.nonzero(n)[0]; 边 = [int(xs.min())]; 出_ = []
+    while xs.max() + 1 - 边[-1] > 84: c = 边[-1] + 44; 边.append(c + int(np.argmin(n[c:c + 30])))
+    边.append(int(xs.max()) + 1); 顶 = np.interp(np.arange(m.shape[1]) + 全[0], [1290, 1560, 1830, 2100, 2390], [716, 738, 750, 740, 716])
+    from scipy.ndimage import label
+    低, 几 = label(m & (np.arange(m.shape[0])[:, None] > 顶 + 12), np.ones((3, 3))); 归 = [np.nonzero(低 == j + 1)[1].mean() for j in range(几)]      # 梁底下垂着的一条一条：整条归一丛，切开了晃起来边上掉碎点
+    for i, (l, r) in enumerate(zip(边, 边[1:])):
+        k = m & (低 == 0); k[:, :max(l - 叠, 0)] = 0; k[:, r + 叠:] = 0; k |= np.isin(低, [j + 1 for j, x in enumerate(归) if l <= x < r]); g, (x, y) = 剪(a, k); 梁 = int(np.interp((l + r) / 2 + 全[0], [1290, 1560, 1830, 2100, 2390], [716, 738, 750, 740, 716]))
+        出_.append(dict(kind='布', cell=T.放(g), at=[x, y], hold=梁 - 6, long=26, period=(1.7, 1.9, 1.6, 1.8, 2.0)[i % 5], most=round(float(np.interp(abs((l + r) / 2 + 全[0] - 1834), [60, 560], [2.2, 1.2])), 2), late=0.))
+    return 出_
 def 主():
     global 前排_
     (出 / '抠好的').mkdir(parents=True, exist_ok=True)
@@ -164,7 +182,7 @@ def 主():
             c = cx - 全[0]; r = np.nonzero(后[1436:1462, c - 3, 3])[0] + 1436; r0, r1 = r.min(), r.max()
             for y in range(r0 - 1, r1 + 2): 后[y, c - 1:c + 2] = (*绳[3 if y < r0 + 1 else (1, 2)[(y - r0) % 2]][:3], 255); 后[y, c + 1] = (*绳[1][:3], 255)
     件.append(做棚(后, 前, T)); 件.append(拆码头(前, 后, T))
-    串们 = 摘(T, 前排)                                                                       # 要在存「抠好的」以前摘
+    串们 = 架叶(T, 后) + 摘(T, 前排)                                                         # 要在存「抠好的」以前摘。叶子先画，葡萄在它前头
     for n, a in 底.items():
         for b, (_, y, _, h) in 块们.items():
             if (O / b / f'{n}.png').exists(): Image.fromarray(a[y:y + h]).save(出 / '抠好的' / f'{b}_{n}.png', optimize=True)

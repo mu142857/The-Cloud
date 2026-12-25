@@ -5,6 +5,7 @@ extends Node2D
 ## 它怕堵。两种清法，收场是同一段：
 ##   喂泥：一袋稀泥，站在西沿按 E 推下去，滑到管口的时候它正好在吸才吃得进去；不然下一口吐就喷回来，泥袋还在。
 ##   抢滤网：躲在台阶上那块石头后面，等它停的时候跑到管口拧下来。没了网，下一口它自己把石头吸进去。
+## 台阶上有一团水草（数在 wad）：挨着石头的，下一口就糊在网上，停下来 0.7 秒的时候咳出来，那会儿没遮挡的连人一起喷回去，咳完网是干净的；在西沿上头的，下一口只滚到石头跟前。所以跑之前先看它在哪。
 ## 石头往东没有遮挡：吸的时候被吸到网上，它憋得抖两下，把她喷回西沿；吐的时候直接被吹回去。每吸上去一回网就松一扣，第三回抱着网一起飞出来。
 ## 收场：肚子越鼓越大 → 停住 → 嗝 → 管子崩开 → 瘫成一张皮。记 pump_gone：不吼了，小耳朵跟着睡，墙没了。
 ## 以后：渠尾的水慢慢涨回来一截（_rise），淘叔掏出耳朵里的布，说一句「这几天水自己会走」，她走远了他就收工，再也不来（_farewell，记 tao_told）。
@@ -18,6 +19,9 @@ const DATA := "res://data/drinker.json"
 const EARS := preload("res://scripts/ears.gd")
 const RESIDENT := preload("res://scripts/resident.gd")
 const MUD_BAG := preload("res://scripts/mud_bag.gd")
+const WEED := "res://art/newlook/areas/sand_qu_x1/props/渠尾的水草堆.png"
+const ROLL := 1.8                      # 水草退到坑底几秒，再几秒沉下去
+const SINK := 1.6
 const DARK := Color8(31, 21, 25)
 const LIT := Color8(246, 206, 150)
 const MUD := Color8(104, 66, 46)
@@ -67,6 +71,11 @@ var _cloth: bool = false               # 残骸上晾着布了
 var _quiet: int = -1                   # 连着几口没碰上人
 var _nap: bool = false                 # 这一口在打瞌睡（惊醒了也还算，到下一口为止）
 var _woke: float = -1.0                # 这口气第几秒惊醒的
+var _wad: String = ""                  # 那团水草在干什么："" 搁着 / up 往石头跟前滚 / in 往网上飞、糊在网上 / out 咳出来了 / stone 跟着石头进去 / drain 管子崩了，跟着水退下去、沉掉 / eaten 没了
+var _wad_t: float = 0.0
+var _wad_x: float = 0.0                # 搁在哪
+var _wad_n: int = 0                    # 咳出来几回了
+var _weed: Texture2D
 var _last: float = 0.0                 # 上一帧这口气第几秒
 
 func build(l: Node) -> void:
@@ -89,7 +98,10 @@ func build(l: Node) -> void:
 	for w: Dictionary in all.wells.at: _wells.append({"x": float(w.x), "y": float(w.y), "floor": float(w.floor), "a": 0.0, "av": 0.0, "b": 0.0, "bv": 0.0, "wind": 1.0, "held": false, "told": false})
 	if ResourceLoader.exists(KIT + "井架.png"): _beam = load(KIT + "井架.png")
 	process_physics_priority = 12
+	_wad_x = float(all.wad.near)                              # 头一口一定糊上：先看见它怎么咳
+	_weed = load(WEED)
 	gone = main.flag(str(all.flag))
+	if gone: _wad = "eaten"
 	_cloth = gone
 	if gone: _end = 99.0
 	else:
@@ -143,6 +155,94 @@ func phase() -> int:
 ## 卡住了，或者已经没了：不吼了（ears.gd、law.gd 来问）
 func choked() -> bool:
 	return gone or _end >= 0.0
+
+# ---------------------------------------------------------------- 糊在网上的那团水草
+## 正咳着：没遮挡的都要喷回去
+func _coughing() -> bool:
+	return _wad == "out" and _wad_t < float(all.wad.puff) and phase() == 1
+
+func _wad_tick(dt: float) -> void:
+	var q: Dictionary = all.wad
+	var u: float = beat()
+	_wad_t += dt
+	if _end >= float(all.end.pop) + 1.0 and _wad in ["", "up", "out"]:      # 石头滚回去了，喷上来的水往坑里退，把它也带下去
+		_wad_x = Vector2(_wad_at()[0]).x
+		_wad_go("drain")
+	match _wad:
+		"":
+			if _stone >= 0.0 and _wad_x > float(q.far) + 1.0: _wad_go("stone")
+			elif phase() == 0 and u < minf(float(q.up[0]), float(q.fly[0])) and _near() and not choked() and not _net_off() and _bag.is_empty(): _wad_go("in" if _wad_x > float(q.far) + 1.0 else "up")
+		"up":
+			if u >= float(q.up[1]) or phase() != 0:
+				_wad_x = float(q.near)
+				_wad_go("")
+				if _near(): law.sfx("pat")
+		"in":
+			if u >= float(q.fly[1]) and u - dt < float(q.fly[1]) and _near(): law.sfx("pat")
+			if _end >= float(all.end.pop): _wad_go("eaten")
+			elif choked(): return
+			elif phase() != 0 and u >= float(air.suck) + float(q.cough) or _net_off() or _her.get("net", false) and _her.t > float(all.pull) + float(all.stuck):
+				_wad_x = float(q[q.land[_wad_n % q.land.size()]])
+				_wad_n += 1
+				_wad_go("out")
+				if _near(): law.sfx("ear_puff")
+		"out": if _wad_t >= float(q.out): _wad_go("")
+		"stone": if _wad_t >= 0.5: _wad_go("eaten")
+		"drain": if _wad_t >= ROLL + SINK: _wad_go("eaten")
+
+func _wad_go(to: String) -> void:
+	_wad = to
+	_wad_t = 0.0
+
+static func _step_y(x: float) -> float:
+	return _pit(x) if x > float(PIT[0][0]) else float(PIT[0][1])
+
+## 这团水草底下正中在哪、转了多少
+func _wad_at() -> Array:
+	var q: Dictionary = all.wad
+	var u: float = beat()
+	var near: Vector2 = Vector2(float(q.near), _step_y(float(q.near)))
+	var net: Vector2 = Vector2(float(all.mouth[0]) - 2.0, float(all.mouth[1]) + 2.0)
+	match _wad:
+		"up":
+			var k: float = clampf((u - float(q.up[0])) / (float(q.up[1]) - float(q.up[0])), 0.0, 1.0)
+			var x: float = lerpf(float(q.far), float(q.near), k * k * (2.0 - k))
+			return [Vector2(x, _step_y(x) - 5.0 * absf(sin(k * k * PI * 4.0)) * (1.0 - k)), 2.0 * TAU * k * k * (2.0 - k)]
+		"in":
+			var k: float = clampf((u - float(q.fly[0])) / (float(q.fly[1]) - float(q.fly[0])), 0.0, 1.0)
+			if k <= 0.0: return [near + Vector2(roundf(0.6 + 0.6 * sin(u * 26.0)) * smoothstep(0.2, 0.8, u), 0), 0.0]      # 先被吸得直抖
+			var at: Vector2 = near.lerp(net, pow(k, 1.4)) - Vector2(0, 46.0 * sin(PI * k))
+			if k >= 1.0:
+				var held: float = u - float(air.suck)
+				if held > 0.0: at.x += signf(sin(u * 55.0)) * (1.0 if held < 0.4 else 2.0)
+			return [at, TAU * k]
+		"out":
+			var k: float = clampf(_wad_t / float(q.out), 0.0, 1.0)
+			var e: float = 1.0 - pow(1.0 - k, 1.6)
+			return [net.lerp(Vector2(_wad_x, _step_y(_wad_x)), e) - Vector2(0, 66.0 * sin(PI * e)), -2.0 * TAU * e]
+		"stone":
+			var k: float = pow(clampf(_wad_t / 0.5, 0.0, 1.0), 2.0)
+			return [near.lerp(net, k) - Vector2(0, 40.0 * sin(PI * k)), TAU * k]
+		"drain":
+			var k: float = smoothstep(0.0, 1.0, _wad_t / ROLL)
+			var x: float = lerpf(_wad_x, net.x, k)
+			return [Vector2(x, _step_y(x)), TAU * k * roundf((net.x - _wad_x) / 90.0)]
+	return [Vector2(_wad_x, _step_y(_wad_x)), 0.0]
+
+func _draw_wad() -> void:
+	if _wad == "eaten" or _weed == null: return
+	if _wad == "drain" and _wad_t > ROLL:                      # 到水里了：晃着往下沉，水面以下的不画
+		var s: float = (_wad_t - ROLL) / SINK
+		var top: float = roundf(float(all.mouth[1]) - 17.0 + 19.0 * s * s)
+		var tall: float = minf(19.0, float(all.mouth[1]) + 2.0 - top)
+		if tall > 0.0: draw_texture_rect_region(_weed, Rect2(float(all.mouth[0]) - 19.0 + roundf(1.5 * sin(_wad_t * 4.0) * (1.0 - s)), top, 34, tall), Rect2(0, 0, 34, tall))
+		return
+	var c: Array = _wad_at()
+	var turn: float = roundf(float(c[1]) / (PI / 8.0)) * PI / 8.0          # 一格一格转，和石头一样
+	var half: float = lerpf(9.0, 15.0, absf(sin(turn)))
+	draw_set_transform(Vector2(c[0]).round() - Vector2(0, half), turn)
+	draw_texture(_weed, Vector2(-17, -10))
+	draw_set_transform(Vector2.ZERO)
 
 # ---------------------------------------------------------------- 打瞌睡
 ## 这一口没在吼（ears.gd、law.gd 来问）
@@ -201,7 +301,7 @@ func why_not(_a: Dictionary) -> String:
 func run(what: String) -> bool:
 	if not _her.is_empty() or _twist >= 0.0 or choked(): return false
 	if what == "net":
-		if phase() != 1 or _net_off(): return false
+		if phase() != 1 or _net_off() or _coughing(): return false
 		_twist = 0.0
 		main.player.frozen = true
 		law.sfx("wire_scrape")
@@ -217,7 +317,8 @@ func run(what: String) -> bool:
 
 func _twisting(dt: float) -> void:
 	_twist += dt
-	if phase() == 2:                                           # 没赶上，它吐了
+	if _wad == "in": _twist = minf(_twist, 0.15)               # 草还糊着，拧不动
+	if phase() == 2 or _coughing():                            # 没赶上，它吐了、咳了
 		_twist = -1.0
 		main.player.frozen = false
 		_take_her(false)
@@ -336,7 +437,7 @@ func _wind(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	var at: Vector2 = p.position - home
 	var out: bool = at.x > float(all.open[0]) and at.x < float(all.open[1]) + 4.0 and at.y > float(all.open[2]) and at.y < float(PIT[2][1]) + 12.0
-	var ph: int = phase()
+	var ph: int = 2 if _coughing() else phase()
 	if not out or ph == 1 or main.busy or p.frozen or p.carried or ph == 0 and _net_off():
 		_open_t = 0.0
 		return
@@ -431,6 +532,7 @@ func _physics_process(dt: float) -> void:
 	_hers.tick(dt)
 	if gone:
 		_end += dt
+		_wad_tick(dt)
 		_step_on()
 		_farewell(dt)
 		return
@@ -439,6 +541,7 @@ func _physics_process(dt: float) -> void:
 		var at: Vector2 = main.player.position - home
 		if at.x > 4506.0 and at.x < 4745.0 and at.y > -1900.0 and at.y < -1440.0: main.player.place(home + _v(all.rim) - Vector2(0, 1))
 	if _end < 0.0 and _stone < 0.0: _doze()
+	_wad_tick(dt)
 	if not _her.is_empty(): _carry_her(dt)
 	elif _twist >= 0.0: _twisting(dt)
 	elif _end < 0.0: _wind(dt)
@@ -462,7 +565,7 @@ func _physics_process(dt: float) -> void:
 	_was = ph
 	var ready_: bool = not choked() and _stone < 0.0 and _her.is_empty() and _twist < 0.0
 	_show_key(_push, ready_ and not _net_off() and _bag.is_empty() and (main.memory.get("mud_rim", false) or law.eco.count(str(all.mud.item)) > 0))
-	_show_key(_pry, ready_ and not _net_off() and ph == 1)
+	_show_key(_pry, ready_ and not _net_off() and ph == 1 and not _coughing())
 
 # ================================================================ 清掉以后
 ## 渠尾那一截的水涨回来：塌下来的石头往西，一共涨 all.rise.up 像素，要 all.rise.sec 秒；读档进来就是涨好的。
@@ -587,6 +690,8 @@ func _cell() -> Array:
 	if _end >= 0.0: return ["塞", mini(int(_end * 10.0), 29)]
 	if _nap: return ["睡", _nap_cell()]
 	var u: float = beat()
+	if phase() == 1 and _wad == "in": return ["停", [0, 1, 2, 21, 22, 23, 24][clampi(int((u - float(air.suck)) * 10.0), 0, 6)]]      # 管子越憋越细
+	if _coughing(): return ["吼", clampi(int(_wad_t * 10.0), 0, 2)]
 	var from: Array = [0.0, float(air.suck), float(air.suck) + float(air.stop)]
 	var n: String = ["喝", "停", "吼"][phase()]
 	return [n, clampi(int((u - float(from[phase()])) * 10.0), 0, _kit.clips[n]["身"].size() - 1)]
@@ -619,14 +724,16 @@ func _draw() -> void:
 		var c: Array = _cell()
 		var q: Dictionary = _kit.clips[c[0]]
 		var i: int = c[1]
-		var wet: Dictionary = _kit.water["吸" if _lag > 0.0 else "停" if choked() else ["吸", "停", "吐"][phase()]]
+		var wet: Dictionary = _kit.water["吸" if _lag > 0.0 else "停" if choked() else "吐" if _coughing() else ["吸", "停", "吐"][phase()]]
 		var w: int = int(main.clock * 10.0) % 8
+		if _wad == "drain": _draw_wad()                         # 从石头后头过去
 		if not (_stone >= 0.0 or _what == "stone"): _draw_stone()
 		_put(q["后"][i])
 		_put(wet["后"][w])
 		_put(_kit["残骸"]["身"] if _flat() else q["身"][i])
 		if _stone >= 0.0 or _what == "stone": _draw_stone()
 		_draw_net(q, i)
+		if _wad != "drain": _draw_wad()
 		if _what == "mud" or gone and not _net_off(): _put(q["泥"][i] if q.has("泥") else _kit.clips["塞"]["泥"][0])
 		_put(wet["前"][w])
 		_put(q["泄"][i])
@@ -679,7 +786,11 @@ func _draw_blast() -> void:
 			if at.y < _pit(at.x): draw_rect(Rect2(at.round(), Vector2(2, 2)), Color(WATER if i % 2 else MUD, clampf(1.4 - t, 0.0, 1.0)))
 		return
 	var ph: int = phase()
-	if ph == 1: return
+	var thin: float = 1.0
+	if ph == 1:                                                # 咳的那一下也喷，散得快
+		if _wad != "out" or _wad_t > 0.8: return
+		ph = 2
+		thin = 1.0 - smoothstep(float(all.wad.puff), 0.8, _wad_t)
 	for i: int in 34:
 		var k: float = fposmod(_r(i) + main.clock * (0.9 + 0.5 * _r(i + 7)), 1.0)
 		var far: float = (1.0 - k) if ph == 0 else k
@@ -687,12 +798,12 @@ func _draw_blast() -> void:
 		var x: float = m.x - 8.0 - reach * far
 		var y: float = _pit(x) - 3.0 - 26.0 * _r(i + 40) * (0.4 + 0.6 * far) - 6.0
 		var ink: Color = GRASS if i % 5 == 0 else MUD if i % 5 == 1 else WATER
-		draw_rect(Rect2(roundf(x), roundf(y), 2 if i % 5 < 2 else 5, 2 if i % 5 < 2 else 1), Color(ink, 0.75 * sin(PI * k)))
+		draw_rect(Rect2(roundf(x), roundf(y), 2 if i % 5 < 2 else 5, 2 if i % 5 < 2 else 1), Color(ink, 0.75 * sin(PI * k) * thin))
 	if ph == 2 and beat() < 6.3:                               # 糊在网上那一坨，一下子喷开
-		var t2: float = beat() - float(air.suck) - float(air.stop)
+		var t2: float = _wad_t if phase() == 1 else beat() - float(air.suck) - float(air.stop)
 		for i: int in 24:
 			var at: Vector2 = m + Vector2.from_angle(PI + 0.9 * (_r(i) - 0.2)) * (90.0 + 150.0 * _r(i + 5)) * t2 + Vector2(0, 150.0 * t2 * t2)
-			if at.y < _pit(at.x): draw_rect(Rect2(at.round(), Vector2(3, 2)), GRASS if i % 3 == 0 else MUD)
+			if at.y < _pit(at.x): draw_rect(Rect2(at.round(), Vector2(3, 2)), Color(GRASS if i % 3 == 0 else MUD, thin))
 
 ## 一袋稀泥，袋底正中在 at。col：0 立着 1 坐扁 2 躺着，3 往后是滚的八个方向，每个往右多倒 45 度
 func _sack(at: Vector2, col: int = 0) -> void:

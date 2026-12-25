@@ -1,8 +1,9 @@
 {
- "_comment": "飞船边的火盆（scripts/brazier.gd）。on 改成 false 就整个没有。at、窗、船尾都从 block 那一块的左上角算。烧够要多少在 economy.json 的 fuel_to_leave。设计 → ../云/docs/砂岩星球/做法_火盆.md",
+ "_comment": "飞船边的火盆（scripts/brazier.gd）。on 改成 false 就整个没有。at、窗、船尾都从 block 那一块的左上角算。烧够要多少在 economy.json 的 fuel_to_leave。look = 烧够以后抬头看的那一点（飞船比她矮，看的是尾翼上头的天）。设计 → ../云/docs/砂岩星球/做法_火盆.md",
  "on": true,
  "block": "sand_zhenxi",
  "at": [390, 405],
+ "look": [366, 300],
  "near": 40,
  "warm": 36,
  "low": 6,

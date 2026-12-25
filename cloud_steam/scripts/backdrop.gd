@@ -53,6 +53,7 @@ func build(at: Node2D, spec_: Dictionary, z: int) -> int:
 			if l.get("add", false): m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 			s.material = m
 			s.set_meta("own_light", true)
+			if l.has("dusk"): s.set_meta("dusk", l.dusk)      # 这一层傍晚自己的颜色，sun.gd 的 back() 那几张用
 		uses.get_or_add(str(l.pic), []).append(s)
 		if l.get("sky", false):
 			if sky == null: sky = SKY.new()

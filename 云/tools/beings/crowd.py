@@ -349,6 +349,7 @@ def h_crawler(s, k):
 
 def h_nut(s, k):
     """啃饼的孩子：不会躲，就是定住了。饼举到一半，嘴还张着，眼睛溜圆，头上两片叶子直直竖起来"""
+    if s.v.get('cap'): return h_kid(s, k)
     R = s.v.get('R', HUSK); d = -1 if k == 0 else 0
     s.legs([(33, 55, 32, 1.6, 0), (39, 55, 39.6, 1.6, 0)], SKIN[:4], 2.4, 2.6, .4)
     s.lb(f'35,{39+d},1.4 34.6,{33+d},1.2', LEAF, 2)
@@ -416,17 +417,100 @@ def h_bulb(s, k):
     for z in ('29,33 23.6,41 19,52', '37.6,33 43,43 45.6,54'): s.ln(q, z, A[3])
     s.lb('34,30,1.7 33.6,26,1.5 35.6,23.6,1.3', A, 2)
     s.ct(q, '43,52 45.6,47.6 48.4,51.6 48.8,58 45,58.4', R[0]); b = s.b('44.4,55.6 47,51.6 50.6,52 56.4,51 57.4,52.4 51.6,55.6 48,57.6', HUSK, 3, sh=R[0]); x, y = s.at(49.4, 53.4); s.px(int(x), int(y), 'd', {'d': DOT})
-HUSH = {'石摞': h_cairn, '背壳': h_crawler, '果壳': h_nut, '家当': h_mover, '扇贝': h_clam, '大叶': h_bulb}
-HU = {1: '塌矮一截，成了一堆石头，脑袋歪在上头闭着眼', 15: '塌矮一截，篮子撂在旁边', 4: '头和腿全缩进壳里，壳往地上一墩', 7: '定住了：饼举到一半，嘴张着，头上两片叶子竖起来', 3: '趴下，麻袋滑到前头，人蹲在麻袋后头，只露眼睛', 6: '趴下，最上头一卷席子抖开，挂在脸前当帘子', 2: '两片壳合上，菜篮子撂在外头', 9: '头顶的大叶子耷下来，把自己和怀里的小东西一起罩住'}      # 14 不画：跟盖盖一个身子，盖盖那样已经有了
+def _turn(q, g, px, py, dx=0, dy=0):
+    """一串点绕 (px, py) 转 g 度，再挪开。! 留着"""
+    c, z = np.cos(np.radians(g)), np.sin(np.radians(g)); o = []
+    for p in q.split():
+        e = '!' if p.endswith('!') else ''; n = [float(k) for k in p.rstrip('!').split(',')]; x, y = n[0]-px, n[1]-py; o.append(','.join(['%.2f' % (px+x*c-y*z+dx), '%.2f' % (py+x*z+y*c+dy)]+[str(k) for k in n[2:]])+e)
+    return ' '.join(o)
+def h_drift(s, k):
+    """枯木：直挺挺往后一倒，躺在地上，就是一截没人要的木头。红布还搭在身上，两条根翘着"""
+    o = s.v; R = o.get('R', BARK); C = o.get('cloth', ORED); T = (lambda q: _turn(q, -90, 36, 60, 24, -6.6)) if k else (lambda q: _turn(q, -20, 33, 60, 4, 0))
+    if k: s.b(T('33,52 30,58 31.4,63 34,61 35,54'), R[:3], 3); s.b(T('39,52 42,57 45.6,61.6! 43,63 38,59'), R[:4], 3)
+    else: s.legs([(34, 53, 30, 2.6, 0)], R[:3], 3.4, 0, 0); s.b('44,50 47.4,54 52,55.6! 52,58 46,58 41,54', R[:4], 3, sh=R[0])
+    m = s.b(T('28,54 28.6,44 27.6,35 28,26 31,20.6 31.6,16.4! 34,19.6! 37,15! 39.4,18.8! 42.6,17.4! 44.6,25 43.6,34 42,42 43,53 36,56'), R, 8)
+    for q in ('32,22 31,32 34,42 33,53', '38,21 39,30 37,40 39,53'): s.ln(m, T(q), R[1])
+    s.ln(m, T('41.6,24 41.4,33 40,44') if k else T('30,24 29,34 31,44'), R[4]); s.b(T('43,29 47.6,27 49.4,29.6 47.4,32.4 43,34' if k else '31,27 26,26 24.4,28.6 26,31 31,32'), R, 3)
+    s.ln(m, T('33,31 37,32.4 42,31'), R[1])
+    if k:
+        q = s.b(T('26.4,36 34,34 45,35 46,40 45,47 46.4,52 39,51 34,53 28,51 26.4,46'), C, 5); s.ln(q, T('30,37 31.4,44 29.6,51'), C[0]); s.ln(q, T('38,36 36.6,43 38,51'), C[0]); s.ln(q, T('44,37 43.4,44 44.4,50'), C[3])
+        for u in ('36.6,26', '40.6,26'): x, y = [float(z) for z in T(u).split(',')]; x, y = s.at(x, y); s.px(int(round(x)), int(round(y)), 'd/d', {'d': DOT})
+    else:
+        q = s.b(T('27,35 34,33 44,35 45,40 43,47 45,53 40,51 35,54 30,51 27,53 27,44'), C, 4); s.ln(q, T('33,36 32,44 33,52'), C[0]); s.ln(q, T('39,36 40,44 39,50'), C[0]); x, y = [float(z) for z in T('38,26').split(',')]; s.eyes(x, y, 4)
+
+def h_wader(s, k):
+    """长腿葫芦：两条长腿一折坐下来，脖子贴着地往前一放，只剩一只干葫芦搁在路边，眼睛还往上瞟"""
+    o = s.v; R = o.get('R', HUSK); d = 18.6 if k else 9; D = lambda q, e=d: _turn(q, 0, 0, 0, 0, e)
+    if k: s.b('24,61 21,56 24,52 32,55 34,63.4! 22,63.4!', SK2[:3], 3)
+    else: lm(s, s.W('31,48,1.8 25,53.6,1.7 30,61.4,1.5'), SK2[:3], 3); v(s, s.W('28.6,63.4! 28.6,61.6 31,60.8 34,62 34,63.4!'), SK2[:3], 2, light=UP)
+    n = '40,54,3.4 47,59.6,2.6 54,61,2.3 60,60.6,2.4' if k else '41,41,3.4 49,38,2.4 53,42,2.2 56,46,2.4'; X, Y = (63, 58.4) if k else (59, 48)
+    s.lb(n, R, 4); h = s.b(f'{X-5},{Y+1} {X-3},{Y-4} {X+2},{Y-5} {X+6},{Y-2} {X+6.4},{Y+2} {X+2},{Y+4.6} {X-4},{Y+4.4}', R, 6, sh=R[0]); s.lb(f'{X-1},{Y-4},1.3 {X-3.4},{Y-7},1.1 {X-6},{Y-6.6},1', LEAF, 2)
+    s.eyes(X+.6, Y-(2.4 if k else 1), 4)
+    m = s.b(D('22,34 23,27 29,22 37,23 44,28 47,34 43,41 34,44 26,41') if not k else '20,55 20.6,47 27,41 36,41 44.6,46 48,54 45,61 38,63.4! 28,63.4! 22,60.6', R, 10, sh=R[0] if k else None)
+    s.ln(m, D('25,31 30,26 36,26'), R[4]); s.ln(m, D('26,38 34,41 42,38'), R[1]); s.ln(m, D('33,24 31,32 33,42'), R[1])
+    if k: lm(s, s.W('36,58.4,2 45,55.4,2 50,60.6,1.7'), SK2[:4], 3, sh=R[0]); v(s, s.W('48,63.4! 48.4,61.4 51,60.6 54,62 54,63.4!'), SK2[:4], 2, light=UP)
+    else: lm(s, s.W('37,50,1.9 44,55,1.8 38,61.4,1.6'), SK2[:4], 3, sh=R[0]); v(s, s.W('36.4,63.4! 36.4,61.6 39,60.8 42,62 42,63.4!'), SK2[:4], 2, light=UP)
+
+def h_bolster(s, k):
+    """铺盖卷：头往肚子底下一钻，把自己卷成一卷铺盖，中间露一点脸"""
+    C = [HEMP, CLAY, HEMP, OCH+OCH[-1:], HEMP]
+    if k == 0:
+        Q = [(17, 56, 5.4), (23.6, 53.6, 7), (32, 51, 7.8), (40.6, 47.4, 7.4), (47.6, 48.6, 6.4)]; s.legs([(19+i*6.4, 56, 18+i*6.4, 1.4, 0) for i in range(4)], SK2[:3], 1.4, 0, 0)
+        for i, (x, y, r_) in enumerate(Q): m = s.b(' '.join(f'{x+r_*(np.cos(a)*.84):.2f},{y+r_*np.sin(a):.2f}' for a in np.linspace(0, 2*np.pi, 11)[:-1]), C[i], 6, sh=DARK); s.ln(m, f'{x-1.6},{y-r_*.8} {x-3},{y} {x-1.6},{y+r_*.8}', C[i][1]); s.ln(m, f'{x+2.4},{y-r_*.7} {x+1.4},{y} {x+2.4},{y+r_*.6}', C[i][3])
+        X, Y = 51, 55.6; s.b(f'{X-6},{Y} {X-3},{Y-5} {X+3},{Y-5} {X+6},{Y-1} {X+4.6},{Y+4} {X-1},{Y+5} {X-5},{Y+3.4}', SKIN, 6, sh=DARK); s.eyes(X, Y, 4)
+        for q in (0, 3.4): s.lb(f'{X+2+q*.6},{Y-4},1 {X+5+q},{Y-6.6},.9 {X+8+q*.4},{Y-4-q},1.1', SK2, 2)
+        return
+    cx, cy = 35, 49.2; T = np.radians(np.linspace(20, 20+360, 6)); a_ = lambda u, r: f'{cx+r*np.cos(u):.2f},{min(cy+r*np.sin(u), 63.4):.2f}'
+    for i in (4, 3, 2, 1, 0):                                                                          # 一节压一节，绕成一圈；每节外沿鼓一下，压在底下的那边暗
+        a0, a1 = T[i]-.16, T[i+1]+.1; am = (a0+a1)/2
+        m = s.b(' '.join([a_(a0, 13), a_(am-.34, 14.6), a_(am+.34, 14.6), a_(a1, 13), a_(a1, 6), a_(am, 5), a_(a0, 6)]), C[i], 6, sh=DARK)
+        s.ln(m, ' '.join(a_(a1-.2+w, u) for u, w in ((13, 0), (10, .06), (7, 0))), C[i][0]); s.ln(m, ' '.join(a_(am-.1+w, u) for u, w in ((13, 0), (10, .1), (8, 0))), C[i][1]); s.ln(m, ' '.join(a_(a0+.24+w, u) for u, w in ((12.4, 0), (10, .05), (8, 0))), C[i][3])
+    s.b(f'{cx-6},{cy+.4} {cx-4},{cy-4.6} {cx+2},{cy-5.4} {cx+6},{cy-1.6} {cx+5},{cy+4} {cx-1},{cy+5.6} {cx-5.4},{cy+3.6}', SKIN, 5, sh=DARK); s.eyes(cx-1, cy, 4)
+    for q in (0, 3): s.lb(f'{cx-.6+q},{cy-4.4},1 {cx-1.6+q*1.5},{cy-7.4},.9', SK2[1:], 2)
+
+def h_kid(s, k):
+    """扣壳斗的孩子：唯一一个不躲的。帽檐往上一掀，仰着头，张着嘴看它飞过去"""
+    R = s.v.get('R', HUSK)
+    s.legs([(33, 55, 31, 1.6, 0), (39, 55, 39, 1.6, 0)], SKIN[:4], 2.4, 2.6, .4)
+    m = s.b('25,50 26.6,43 32,38.6 40,38 46.4,42.6 47,50 43,57 34,58.4 27.4,56', R, 9)
+    if k == 0:
+        s.ct(m, '33,47 38,42.6 47,42 48,51 41,54.4 35,52', SKIN[3]); s.ln(m, '28.6,44 28,50 32,57', R[1]); s.eyes(40, 45, 4)
+        q = s.b('23,46 23.4,39.6 27,34.4 34,32.4 41,34 45.6,38 47,42 43,42.6 35,43 28,45.6 25,48', BARK, 7, sh=R[0]); s.lb('32,33,1.4 30,29,1.2', BARK, 2); s.ln(q, '24,41 33,37.6 45.4,39.4', BARK[1]); s.ln(q, '29,35.6 31,42', BARK[1]); s.ln(q, '39.6,35 40,41', BARK[1]); s.hand(41, 51, SKIN, 1.4, 'hold'); return
+    s.ct(m, '35,49 35,42 39,36 46,37 49,44 47,51 41,53', SKIN[3]); s.ct(m, '36,43 40,37.4 45.4,38 46,41 40,42', SKIN[4]); s.ln(m, '29,46 28.6,51 32,57', R[1])
+    q = s.b('21.6,53 17.6,47 18.4,40 23,34.4 30,31.4 37.4,32.4 40.4,35 36,38.4 31,43.4 27.4,49 25.4,54', BARK, 7, sh=R[0]); s.lb('21,38,1.4 17.4,35,1.2', BARK, 2); s.ln(q, '23.4,51.4 26,43.4 31.4,37.4 38,34.6', BARK[1]); s.ln(q, '20.4,45 27,45.6', BARK[1]); s.ln(q, '26.4,34.4 31,38.6', BARK[1])
+    for a, b in ((40, 40.4), (44.6, 40.8)): x, y = s.at(a, b); s.px(int(round(x)), int(round(y))-1, 'wd/dd', {'d': DOT, 'w': '#d8b48c'})
+    x, y = s.at(43.6, 45.4); s.px(int(round(x)), int(round(y)), '.d/dd/dd', {'d': DARK})
+    x, y = s.at(38, 51); arm(s, f'{x},{y},1.6 {x+3},{y+5},1.5 {x+7.6},{y+4},1.4', SKIN[1:], 3, sh=SKIN[0])
+
+def h_pouch(s, k):
+    """口袋：一下泄了气，瘪成一摊旧布，扎口的那头耷拉在地上，补丁朝天"""
+    R = s.v.get('R', HEMP)
+    if k == 0:
+        s.legs([(30, 58, 27, 2.4, 0), (41, 58, 45, 2.4, 0)], ROSE[:4], 3, 0, .4)
+        q = s.b('32,41 29,37 25.4,36! 26,32.4 30.6,34 33.4,30! 38,33 42.4,31! 44,34.6 48.6,35.6! 46,39 42,42', R, 5); [s.ln(q, z, R[1]) for z in ('29.4,35 33.4,40', '37,34 37,40', '43.4,35.6 40.4,40')]
+        m = s.b('33,40 41,40 48.6,45 54,52 53.6,58 47,61 36,61.4 25,61 19,57 18.6,51 25,44', R, 13); s.lb('31.4,40.4,1.7 36.6,41.6,1.7 42.6,40.2,1.7', ORED+ORED[-1:], 2, R[0])
+        for z in ('33,43 27,49 24,58', '41,43 48,49 50,57'): s.ln(m, z, R[1])
+        q = s.ct(m, '22,52! 30,50.4! 31.4,57! 23.4,58.4!', CLAY[2]); s.ln(q, '23,53.6 30,52', CLAY[3]); s.eyes(41, 49, 5); return
+    m = s.b('13,62.6 11,60 14,56.6 19,54.6 22,49.6 28,46.6 34,49.6 39,47.4 45,50.4 48.6,55 53,57.4 54,61 50,63.4! 17,63.4!', R, 11)
+    for z in ('21.6,52 24.6,56 21,61', '29,48 31.4,53 28,58', '37,49.6 39,55 45,58.4 47,62', '46,53 48,57 52.4,60'): s.ln(m, z, R[1])
+    for z in ('24,50.4 28,54 26.6,59', '40.4,49 43,54 48.4,57.6', '15.4,58.4 18.4,60'): s.ln(m, z, R[4])
+    q = s.ct(m, '18.6,55.4! 26,52.4! 29.4,58! 21.4,60.4!', CLAY[2]); s.ln(q, '20,56.4 26,54', CLAY[3])
+    q = s.b('51,58 55,54.4 57.6,56 61,53.6! 61.4,57 66,56.4! 64.6,59.4 67,62! 62,63.4 54,63.4 50.6,61.4', R, 5, sh=R[0]); [s.ln(q, z, R[1]) for z in ('54.6,58.6 61,56', '55,61 64,60')]; s.lb('51.4,56,1.7 53,59.4,1.8 52,62,1.6', ORED+ORED[-1:], 2, R[0])
+    s.ct(m, '31.4,55.6 36,54.4 41.4,55.8 40.6,59 35,59.6 31.6,58', R[0]); x, y = s.at(33.4, 57); x, y = int(round(x)), int(round(y)); [s.px(x+i, y-1, 'od/dd', {'o': '#c9a070', 'd': DOT}) for i in (0, 4)]
+HUSH = {'石摞': h_cairn, '背壳': h_crawler, '果壳': h_nut, '家当': h_mover, '扇贝': h_clam, '大叶': h_bulb, '枯木': h_drift, '长腿': h_wader, '铺盖卷': h_bolster, '口袋': h_pouch}
+HU = {1: '塌矮一截，成了一堆石头，脑袋歪在上头闭着眼', 15: '塌矮一截，篮子撂在旁边', 4: '头和腿全缩进壳里，壳往地上一墩', 7: '定住了：饼举到一半，嘴张着，头上两片叶子竖起来', 3: '趴下，麻袋滑到前头，人蹲在麻袋后头，只露眼睛', 6: '趴下，最上头一卷席子抖开，挂在脸前当帘子', 2: '两片壳合上，菜篮子撂在外头', 9: '头顶的大叶子耷下来，把自己和怀里的小东西一起罩住',
+      5: '直挺挺往后一倒，装成一截没人要的木头', 10: '长腿一折坐下，脖子贴着地放平，眼睛往上瞟', 12: '头往肚子底下一钻，把自己卷成一卷铺盖', 14: '不躲：帽檐一掀，仰着头张着嘴看', 16: '泄了气，瘪成一摊旧布'}
 def hush_cell(i, k): kind, v_ = SAMPLE[i]; s = B(dict(e='-' if k and kind == '石摞' else 'O' if k == 0 else 'o'), v_); HUSH[kind](s, k); return rim(np.array(s.tidy().im()))
 # ═════ 出图
 DST2 = OUT+'/正式/路人'
 def cells(i): k, v_ = SAMPLE[i]; return [draw(k, v_, q) for q in POSE]+([hush_cell(i, 0), hush_cell(i, 1)] if i+1 in HU else [])
 def sheet(n, F, note, com):
     import json
-    J = json.load(open(f'{CH}/{n}/{n}.json')); assert J['count'] == len(F) and J['cols'] == 10; d = f'{DST2}/{n}'; os.makedirs(d, exist_ok=True); o = Image.new('RGBA', (800, 68*-(-len(F)//10)))
+    J = json.load(open(f'{CH}/{n}/{n}.json')); m = 21 if n[-2:].isdigit() and int(n[-2:]) in HU else J['count']; assert len(F) == m and J['cols'] == 10; d = f'{DST2}/{n}'; os.makedirs(d, exist_ok=True); o = Image.new('RGBA', (800, 68*-(-len(F)//10)))
     for i, q in enumerate(F): o.paste(Image.fromarray(q), (i % 10*80, i//10*68))
-    o.save(f'{d}/{n}.png'); t = open(f'{CH}/{n}/{n}.json').read(); t = t.replace(com, 'tools/beings/crowd.py').replace(json.dumps(J['note'], ensure_ascii=False)[1:-1], note, 1); json.loads(t); open(f'{d}/{n}.json', 'w').write(t); return J
+    o.save(f'{d}/{n}.png'); t = open(f'{CH}/{n}/{n}.json').read(); t = t.replace(com, 'tools/beings/crowd.py').replace(json.dumps(J['note'], ensure_ascii=False)[1:-1], note, 1); J = json.loads(t)
+    if m == 21: J.update(count=21, eyes=[None]*21, look=[0]*21); J['anims']['bow'] = dict(frames=[19, 20], loop=False, note='飞碟来了：'+HU[int(n[-2:])]+'。停在最后一格，松开时倒着放'); J['anims']['unbow'] = dict(frames=[19], loop=False, note='松开：经过缩到一半那格'); t = json.dumps(J, ensure_ascii=False, indent=1)      # crowd.gd 的 _stopped 放
+    open(f'{d}/{n}.json', 'w').write(t); return J
 BALD = ramp(66, .046, [.62, .74, .83, .90], 14)
 def kid(q):
     """盖盖（14 号小果壳）帽子掉了那几套。cap：None 光头，或者 (挪x, 挪y, 转几度)；legs：两只脚 (x, 离地)；near、far：手；el：两个胳膊肘；up：眼睛往上看几格"""
@@ -488,6 +572,7 @@ def kid_out():
     for k, suf in ((1, ''), (0, '_素')): o = Image.new('RGBA', (800, 68*-(-len(F)//10))); [o.paste(Image.fromarray(q[k]), (i % 10*80, i//10*68)) for i, q in enumerate(F)]; o.save(f'{d}/{n}{suf}.png')
     J.update(_comment='tools/beings/crowd.py 画的', sheet=n+'.png', note='盖盖：小果壳孩子，戴一顶果壳帽。帽子会被拿走', cols=10, count=len(F), pluck=2, eyes=[None]*len(F), look=[0]*len(F)); J.pop('tops', None)
     for k, (f, loop, note) in KID_A.items(): J['anims'][k] = dict(frames=f, loop=bool(loop), note=note)
+    J['anims']['bow'].update(hold=list(range(35, 43)), bare=list(range(19, 35)))                             # resident.gd：帽子正拿在手里的不缩，光着头的放 bow_bare
     json.dump(J, open(f'{d}/{n}.json', 'w'), ensure_ascii=False, indent=1); print(n, len(F), {k: len(a['frames']) for k, a in J['anims'].items()}); return F, J
 def look():
     bad = 0; ALL = [cells(i) for i in range(18)]

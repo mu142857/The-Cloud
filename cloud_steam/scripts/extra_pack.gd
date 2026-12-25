@@ -18,6 +18,7 @@ const PIC := "res://art/items/ration.png"
 const NEAR := 64.0                       # 放在他多近，他看得见。coat.gd 放东西最远离脚 58
 const ARM := 26.0                        # 弯腰的时候手在脚前多远
 const LOOK := 1.0                        # 发现了，探头看多久
+const COUNTING := 1.8                    # 掰着指头从头再数一遍，多久（idle 就是掰指头）
 const HUG := 0.2                         # grab 第几秒手碰到地上的东西
 const LIFT := 0.3                        # 从地上到怀里要多久
 const HANDS := Vector2(17, -26)          # 抱着走，东西的底在哪，从脚底算，朝右
@@ -27,6 +28,7 @@ const PEEK := [46.0, 90.0]               # 她带着干粮走到多近他探一�
 const PEEK_FOR := 1.4
 
 enum { WAIT, SEE, COUNT, TURN, GO, HUG_IT, CARRY, IN, BACK }
+const ANIM := {SEE: "notice", COUNT: "idle", TURN: "turn", GO: "walk", HUG_IT: "grab", CARRY: "walk", IN: "idle", BACK: "walk"}
 
 var area: Node2D
 var main: Node
@@ -93,21 +95,23 @@ func _physics_process(dt: float) -> void:
 		_look_in = 0.5
 		_find()
 		if not _alive(): return
+	if him.ducking(): return                # 飞碟刚走，他还没直起腰
 	_t += dt
 	match step:
 		WAIT: _waiting(dt)
 		SEE:
-			if _t >= LOOK: _go(COUNT, "watch")
+			if _t >= LOOK: _go(COUNT)
 		COUNT:
-			if _t < him.look.length("watch"): return
+			if _t < COUNTING: return
 			if not _laid().has(_what): return _done()          # 她又捡走了
-			_head_for(_at.x - _side() * ARM if absf(_at.x - him._x) > ARM + 8.0 else him._x, _side(), HUG_IT)
+			_go(GO if absf(_at.x - him._x) > ARM + 8.0 else HUG_IT)      # 早就朝着它了；够得着就不用走
 		TURN:
 			if _t >= him.look.length("turn"):
 				him.facing = -him.facing                         # 图的最后一格已经朝着那边
-				_begin(_after)
+				if _after == WAIT: _done()
+				else: _go(_after)
 		GO:
-			if _walk(_at.x - him.facing * ARM, dt): _begin(HUG_IT)
+			if _walk(_at.x - him.facing * ARM, dt): _go(HUG_IT)
 		HUG_IT: _hug()
 		CARRY:
 			var on: bool = not _walk(_door(), dt)
@@ -115,10 +119,11 @@ func _physics_process(dt: float) -> void:
 			if not on:
 				main.people.law.sfx("pat")
 				_put_down()
-				_go(IN, "idle")
+				_go(IN)
 		IN:
 			if _t < INSIDE: return
-			_go(BACK, "walk", signi(int(_home() - _door())))
+			him.facing = signi(int(_home() - _door()))            # 人在屋里，看不见他转身
+			_go(BACK)
 		BACK:
 			var there: bool = _walk(_home(), dt)
 			him.modulate.a = smoothstep(0.0, STEP_IN, absf(him._x - _door()))
@@ -129,7 +134,6 @@ func _waiting(dt: float) -> void:
 		_peek += dt
 		if _peek >= PEEK_FOR:
 			_peek = -1.0
-			him.facing = int(him.spec.get("facing", 1))
 			_let()
 	if not main.flag(FLAG): return
 	if not main.player.hands:                 # 大衣合上了再说：她可能还要挪一挪
@@ -137,32 +141,27 @@ func _waiting(dt: float) -> void:
 		if not _what.is_empty():
 			_peek = -1.0
 			_at = _where(_what)
-			return _go(SEE, "notice", _side())
+			return _face(_side(), SEE)
 	var d: Vector2 = main.player.feet() - him.position
 	if absf(d.x) > PEEK[1] or absf(d.y) > 40.0: _peeked = false
-	elif not _peeked and absf(d.x) < PEEK[0] and absf(d.y) < 12.0 and main.eco.count(WHAT) > 0 and not main.player.look.disguised() and not area.town.indoors(main.player.feet()):
+	elif not _peeked and absf(d.x) < PEEK[0] and absf(d.y) < 12.0 and d.x * him.facing > 0.0 and main.eco.count(WHAT) > 0 and not main.player.look.disguised() and not area.town.indoors(main.player.feet()):
 		_peeked = true
 		_peek = 0.0
-		him.lead("notice", 1 if d.x > 0.0 else -1)
+		him.lead("notice", him.facing)
 
 ## 那包在他哪一边
 func _side() -> int: return 1 if _at.x >= him._x else -1
 
-func _go(s: int, anim: String, face := 0) -> void:
+func _go(s: int) -> void:
 	step = s
 	_t = 0.0
-	him.lead(anim, face if face != 0 else him.facing)
-
-## 要去 x，面朝 face，到了做 s。已经在那儿就直接做
-func _head_for(x: float, face: int, s: int) -> void:
-	var go := GO if s == HUG_IT and absf(x - him._x) > 0.5 else s
-	if face == him.facing: return _begin(go)
-	_after = go
-	_go(TURN, "turn")
-
-func _begin(s: int) -> void:
 	if s == HUG_IT: _got = false
-	_go(s, "grab" if s == HUG_IT else "walk")
+	him.lead(ANIM[s], him.facing)
+
+## 先转过去朝着 face，再做 s。已经朝着就直接做
+func _face(face: int, s: int) -> void:
+	_after = s
+	_go(s if face == him.facing else TURN)
 
 func _walk(x: float, dt: float) -> bool:
 	him._x = move_toward(him._x, x, float(him.look.book.walk) * dt)      # 快慢跟着图走，脚不滑
@@ -182,7 +181,7 @@ func _hug() -> void:
 		var from: Vector2 = _at - him.position
 		_pack.position = from.lerp(Vector2(HANDS.x * him.facing, HANDS.y), smoothstep(0.0, 1.0, (_t - HUG) / LIFT)).round()
 	if _t >= maxf(him.look.length("grab"), HUG + LIFT):
-		_head_for(_door(), signi(int(_door() - him._x)), CARRY)
+		_face(1 if _door() > him._x else -1, CARRY)
 
 ## 还了：地上的、大个那儿的、记着的，一起改，一起存
 func _give_back() -> void:
@@ -213,15 +212,16 @@ func _let() -> void:
 		him.led = {}
 		him._next(him.IDLE)
 
-## 回到原处，接着数他的
+## 完了：走回原处，转回原来那边，接着数他的
 func _done() -> void:
 	_put_down()
 	_what = {}
-	step = WAIT
 	_peeked = true
 	him.modulate.a = 1.0
-	him._x = _home() if absf(him._x - _home()) < 1.0 else him._x
-	if absf(him._x - _home()) >= 1.0:          # 白跑一趟的（她又捡走了）：走回去
-		return _go(BACK, "walk", signi(int(_home() - him._x)))
-	him.facing = int(him.spec.get("facing", 1))
+	var way: float = _home() - him._x
+	if absf(way) >= 0.5: return _face(1 if way > 0.0 else -1, BACK)      # 她又捡走了，他半路上，也走回去
+	him._x = _home()
+	var face := int(him.spec.get("facing", 1))
+	if him.facing != face: return _face(face, WAIT)
+	step = WAIT
 	_let()

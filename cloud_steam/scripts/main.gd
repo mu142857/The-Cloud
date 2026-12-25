@@ -217,7 +217,7 @@ func set_flag(key: String, on: bool) -> void:
 	flags[key] = on
 	if area: area.refresh_gates()
 
-const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "bell_knots", "noodle", "pots", "laid", "coat_seen", "candy_day", "fire_met"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、糖嫂的糖拿到第几觉、岔渠底的罐口下回说第几句、菜窖那只手给到第几样、老瘪的铃松了几道、咚伯吃过面没有
+const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "bell_knots", "noodle", "pots", "laid", "coat_seen", "candy_day", "fire_met", "brake_off", "goose_day"]      # memory 里跟着包一起存的：鹅是第几觉领回菜摊的、大秤的闸绳解了几道、桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、糖嫂的糖拿到第几觉、岔渠底的罐口下回说第几句、菜窖那只手给到第几样、老瘪的铃松了几道、咚伯吃过面没有
 var _unsaved := false
 
 func load_save() -> void:
@@ -318,13 +318,21 @@ func load_area(id: String, entry: String) -> void:
 	if newlook: area.add_child((load("res://scripts/pot_wheel.gd") as GDScript).new())      # 满姨铺子里的转盘，能拉坯
 	if newlook: area.add_child((load("res://scripts/my_pots.gd") as GDScript).new())      # 拉好的那几只，过一段天在顶姐头上、缸婆跟前
 	if newlook: area.add_child((load("res://scripts/gang_bell.gd") as GDScript).new())      # 铜铃给缸婆，数完一遍摇一下
+	if newlook: area.add_child((load("res://scripts/gang_jar.gd") as GDScript).new())      # 罐子给缸婆，换陶片。排在她的铃后面
+	if newlook: area.add_child((load("res://scripts/steam_wave.gd") as GDScript).new())      # 头一天进面铺，蒸姨摇摇漏勺
 	if newlook: area.add_child((load("res://scripts/nook.gd") as GDScript).new())      # 没人叫你去的地方：鸽子窝、风筝、大树后头
 	var wear := str(world.planets.get(planet_of.get(id, ""), {}).get("look", "chen"))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look=") and LOOKS.has(a.substr(7)): wear = a.substr(7)
 	_wear(wear)
 	area.add_child((load("res://scripts/coat.gd") as GDScript).new())      # 看包：拉开大衣。要问主角有没有这个姿势，所以排在换样子后头
+	if newlook: area.add_child((load("res://scripts/rubble.gd") as GDScript).new())      # 飞船西边推不动的塌石
+	if newlook: area.add_child((load("res://scripts/vines.gd") as GDScript).new())      # 凉沟最靠前的大藤，走过碰到会荡
 	if newlook: area.add_child((load("res://scripts/brazier.gd") as GDScript).new())      # 飞船边的火盆，看包挑一样扔进去。data/brazier.json 的 on 能整个关掉
+	if newlook: area.add_child((load("res://scripts/extra_pack.gd") as GDScript).new())      # 把干粮放在数哥脚边，他多数出一包，抱回去还了
+	if newlook: area.add_child((load("res://scripts/tale_stop.gd") as GDScript).new())      # 说书的卖关子时，在台前变一下身
+	if newlook: area.add_child((load("res://scripts/goose_home.gd") as GDScript).new())      # 换地方的日子：拿着菜把鹅领回菜摊
+	if newlook: area.add_child((load("res://scripts/nap_pick.gd") as GDScript).new())      # 换地方的日子傍晚：茶馆二楼，快手睡着了，怀里一串陶片
 	player.look.set_env(ENVS.get(str(world.planets.get(planet_of.get(id, ""), {}).get("env", "")), {}))
 	if area.stream:
 		area.stream.sheets_for = people.sheets
@@ -591,7 +599,7 @@ func hint_text() -> String:
 	if not way.is_empty(): out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
 	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
 	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
-	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "一碗热面", "缸婆的铃", "客栈的铺盖", "看包"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
+	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "一碗热面", "缸婆的铃", "给缸婆的罐子", "客栈的铺盖", "快手的怀里", "看包"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
 	out.append_array(people.law.hints())                            # 摊前、查人的桌边
 	if area.has_node("看包") and area.get_node("看包").hushing():      # 装不下：主角自己拉开大衣看，不出字
 		var full := out.find(word("bag_full"))

@@ -5,7 +5,7 @@
 import collections, json, sys
 from pathlib import Path
 H = Path(__file__).resolve().parent; sys.path.insert(0, str(H))
-from 路 import N, E, G, D, M, L, STEAM, SHUT, go
+from 路 import N, E, G, D, M, L, STEAM, SHUT, LATER, go
 MOST = .4                                                                  # 一处都没打通就走得到的，超过这么多算没堵严。作者定的：不许随便走通全图
 B = json.loads((H / "打通路.json").read_text()); LK = B["locks"]; SHIP = B["ship"]; GAME = "--游戏" in sys.argv
 shut, press = {}, {}                                                       # 游戏里：flag → 堵住的路（路.py 从 sand_locks.json、后门和几堵墙算出来的）、站在哪能打通
@@ -26,6 +26,9 @@ for l in LK:                                                               # 游
 if GAME:
     LK = [l | ({"cut": shut[l["id"]], "open_from": press[l["id"]]} if l["id"] in shut else {}) for l in LK if l["id"] in shut or l["id"] in READY]
     print("游戏里现在有的：", "、".join(l["name"] for l in LK)); print("还没做、现在不堵的：", "、".join(l["name"] for l in B["locks"] if l["id"] not in {q["id"] for q in LK} and l["id"] != "wet_wall"), "；湿印子那条路加上了，等能打开它的那个阀门")
+LID = next(iter(LATER.values()), None)                                      # 坡顶那只飞碟：(清了哪台才来, 它自己的标记)。开关关着就没有，加 --盖子 当它开着
+if LID: LK = LK + [{"id": LID[1], "no": 17, "name": "坡顶的飞碟", "kind": "堵烟", "cut": [], "open_from": ["sand_yaopo/凉了的窑后门口", "sand_yaopo/坡顶"], "pair": ["sand_yaopo/坡顶", "sand_qu_x2/旧渠西头"], "see": "sand_yaopo/坡顶"}]      # 门洞两边各有一只罐子，哪边都清得掉
+can = lambda x, have: not LID or x != LID[1] or LID[0] in have             # 它还没来，就没得清
 ALL = frozenset(l["id"] for l in LK)
 CUT = {tuple(c): l["id"] for l in LK for c in l["cut"]}; name = {l["id"]: l["name"] for l in LK}
 for l in LK:
@@ -33,7 +36,7 @@ for l in LK:
     for a, b in l["cut"]: assert any(m == b for m, *_ in E[a]) or any(m == a for m, *_ in E[b]), (a, b)
 # 不用打通什么就能来回走的点并成一团，后面只在团和团之间算，快很多
 from collections import defaultdict
-fr = {a: [m for m, w, t in E[a] if not t and not CUT.get((a, m)) and not CUT.get((m, a))] for a in E}; bk = defaultdict(list)
+fr = {a: [m for m, w, t in E[a] if not t and not CUT.get((a, m)) and not CUT.get((m, a)) and (a, m) not in LATER and (m, a) not in LATER] for a in E}; bk = defaultdict(list)
 for a in fr: [bk[m].append(a) for m in fr[a]]
 def flood(s, g):
     seen, q = set(s), list(s)
@@ -50,8 +53,9 @@ for n in N:
 W = defaultdict(set)
 for a in E:
     for m, w, t in E[a]:
-        if team[a] != team[m]: W[team[a]].add((team[m], frozenset(x for x in (t, CUT.get((a, m)) or CUT.get((m, a))) if x)))
+        if team[a] != team[m]: W[team[a]].add((team[m], frozenset(x for x in (t, CUT.get((a, m)) or CUT.get((m, a)), "没烟" if (a, m) in LATER or (m, a) in LATER else "") if x)))
 def reach(k, have):
+    if LID and (LID[0] not in have or LID[1] in have): have = have | {"没烟"}
     s, q = {k}, [k]
     while q:
         for m, need in W[q.pop()]:
@@ -60,12 +64,12 @@ def reach(k, have):
 HOME, KEY = team[SHIP], {l["id"]: {team[n] for n in l["open_from"]} for l in LK}
 seen, todo, ways, stuck, oneway = {frozenset()}, [frozenset()], {}, [], set()
 while todo:                                         # 每一种「已经打通了哪些」都查一遍
-    s = todo.pop(); d = reach(HOME, s); left = ALL - s; nxt = [x for x in name if x in left and KEY[x] & d]; ways[s] = nxt
+    s = todo.pop(); d = reach(HOME, s); left = ALL - s; nxt = [x for x in name if x in left and KEY[x] & d and can(x, s)]; ways[s] = nxt
     for k in d:                                     # 掉下去回不了飞船的地方：那儿得有别的事可做（打通一处就又多一条路）
         r = reach(k, s)
         if HOME in r: continue
         oneway.add(k)
-        if not any(KEY[x] & r for x in left): stuck.append((sorted(s), sorted(crowd[k])[:2]))
+        if not any(KEY[x] & r and can(x, s) for x in left): stuck.append((sorted(s), sorted(crowd[k])[:2]))
     if left and not nxt: stuck.append((sorted(s), "没事可做"))
     for x in nxt:
         if (t := s | {x}) not in seen: seen.add(t); todo.append(t)
@@ -85,7 +89,7 @@ for n, x, y, where in down:
         if there not in reach(HOME, s): continue
         have, first = set(s), []
         while HOME not in (r := reach(team[spot], frozenset(have))):
-            more = [f for f in name if f not in have and KEY[f] & r]
+            more = [f for f in name if f not in have and KEY[f] & r and can(f, have)]
             if not more: lost[n, spot] = s; break
             have |= set(more); first += more
         if first and HOME in r: slow[n] = min(slow.get(n, first), first, key=len)

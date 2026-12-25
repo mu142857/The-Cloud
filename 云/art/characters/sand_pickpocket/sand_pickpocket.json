@@ -5,7 +5,7 @@
   68
  ],
  "sheet": "sand_pickpocket.png",
- "count": 16,
+ "count": 32,
  "cols": 4,
  "anchor": [
   36,
@@ -101,6 +101,22 @@
   null,
   null,
   null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
   null
  ],
  "look": [
@@ -119,6 +135,23 @@
   0,
   0,
   0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
   0
- ]
+ ],
+ "_nap": "16 格以后是 cloud_steam/tools/nap_make.py 接上的：睡着喘气、翻身、抱住触手"
 }

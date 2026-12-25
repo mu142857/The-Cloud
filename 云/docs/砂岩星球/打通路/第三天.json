@@ -5,7 +5,7 @@
   {"area": "sand_ji_s1", "name": "驼叔", "who": "sand_porter", "at": 1040, "y": 670, "facing": 1, "from": 1040, "to": 1110, "act": "hitch", "times": 1, "idle": 2, "when": ["morning"], "if": "road_day"},
   {"area": "sand_qu_x3", "name": "墩子", "who": "sand_dunzi", "at": 116, "y": 258.1, "facing": -1, "act": "splash", "times": 1, "idle": 4, "when": ["noon"], "if": "other_day"},
   {"area": "sand_ji_s4", "name": "菜嫂", "who": "sand_caisao", "at": 62, "y": 589, "facing": 1, "fades": "cai", "when": ["noon"], "if": "other_day"},
-  {"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 600, "y": 543, "from": 580, "to": 660, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"], "if": "other_day"},
+  {"area": "sand_ji_s3", "name": "没人要的鹅", "who": "sand_goose", "at": 550, "y": 567.5, "facing": -1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"], "if": "other_day"},
   {"area": "sand_huaishu", "name": "老瘪", "who": "sand_junkman", "at": 580, "y": 400, "facing": -1, "act": "listen", "times": 1, "idle": 2, "when": ["noon"], "if": "bell_day"},
   {"area": "sand_huaishu", "name": "数哥", "who": "sand_pacer", "at": 908, "y": 180, "facing": -1, "act": "watch", "times": 1, "idle": 6, "when": ["noon"], "if": "count_day"},
   {"area": "sand_ji_x2", "name": "鞭叔", "who": "sand_bianshu", "at": 270, "y": 533.5, "facing": 1, "base": "stand", "when": ["afternoon"], "if": "road_day"},

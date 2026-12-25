@@ -4,7 +4,11 @@ import os, numpy as np; from PIL import Image
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../../cloud_steam'))
 S='../云/art/sand_town/街影/'; D='art/newlook/areas/sand_zhenxi/'; X0,Y0,W,H=200,300,330,150
 def 图(n): return np.array(Image.open(D+n+'.png').convert('RGBA').crop((X0,Y0,X0+W,Y0+H))).astype(float)/255
-地,船=图('main'),图('lower'); 盆=(390-X0,392-Y0); Y,X=np.mgrid[0:H,0:W]
+def 船图():                                                       # 飞船和船前的土拆成单独两张了（sand_jing.json），镇坐标 + 1960 = 镇西这块图里的位置
+    im=Image.fromarray((图('lower')*255).round().astype(np.uint8))
+    for n,x,y in (('飞船',-1722,355),('船前的土',-1701,399)): im.alpha_composite(Image.open('art/jing/新/镇/'+n+'.png').convert('RGBA'),(x+ZX-X0,y+ZY-Y0))
+    return np.array(im).astype(float)/255
+ZX,ZY=1960,0; 地,船=图('main'),船图(); 盆=(390-X0,392-Y0); Y,X=np.mgrid[0:H,0:W]
 def 乱(x,y): v=np.sin(x*12.9898+y*78.233)*43758.5453; return v-np.floor(v)
 def 匀(x,y):
     i,j=np.floor(x),np.floor(y); f,g=x-i,y-j; f,g=f*f*(3-2*f),g*g*(3-2*g); return (乱(i,j)*(1-f)+乱(i+1,j)*f)*(1-g)+(乱(i,j+1)*(1-f)+乱(i+1,j+1)*f)*g

@@ -2,7 +2,7 @@ extends Node2D
 ## 跟着大缸走：小职员的章给扣在集市桌上，西街的飞碟守着桌子不走。滚叔推一口大缸过来，缸上支着布棚，棚子底下灯照不到，跟着它走到桌边，出去把绳扣解开，再跟着回来。
 ## 数 → data/jar_cart.json；照着做的一页 → ../云/docs/砂岩星球/做法_跟着大缸走.md；核算 → 同一夹 打通路/大缸_核.py。law.gd 建，挂在区域底下，坐标是镇坐标。
 ##
-##   小职员：集市通了、在客栈睡过一觉，走到他跟前按 E，他说章的事，记 clerk_asked。拿到章记 clerk_stamp，拿回去给他，他把她包里的陶片和单子当场盖一回，记 clerk_done。
+##   小职员：集市通了、在客栈睡过一觉，走到他跟前按 E，他说章的事，记 clerk_asked。拿到章记 clerk_stamp，拿回去给他，他把她包里的陶片和单子当场盖一回，记 clerk_done。包里一串陶片都没有就先不记，有了再来找他盖。
 ##   缸：从陶碗棚东头往西，停四处，停稳了滚叔咳两声。第二处有只鹅挡道：灯快到了他才探身去赶，棚子跟着往前歪，影子往前挪一截，她得缩到缸和鹅中间。
 ##   最后停在桌边等她。她解开了、回到棚子底下，缸就往回推；一直没去，等满 20 秒也往回推。拿到章以后他照旧推，只是不等人。
 ##   绳扣、桌子在 law.gd 的 _desk()；影子挡灯在 drone.gd 的 _covered()；飞碟换路在 law.gd 的 _errands()。
@@ -142,10 +142,11 @@ func talk() -> void:
 	var line: String = "clerk_lost"
 	if main.flag(str(spec.got)):
 		line = "clerk_valid"
+		var shards: bool = law.eco.s.bag.any(func(e: Dictionary) -> bool: return e.id == "shard" and not e.has("from"))      # 跟 stamp_all() 认的一样：别人送的不盖
 		law.eco.stamp_all()
 		law.sfx("wood_knock")
 		main.player.look.reach(_clerk.position + Vector2(0, -20), 0.3)
-		main.open_up(str(spec.done))
+		if shards: main.open_up(str(spec.done))
 	elif not main.flag(str(spec.asked)): main.open_up(str(spec.asked))
 	_say_t = 3.2
 	if is_instance_valid(law.pickings): law.pickings.say(_clerk, main.word(line))

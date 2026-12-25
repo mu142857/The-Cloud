@@ -149,8 +149,10 @@ func _wronged(dt: float) -> void:
 		_goose = {}
 
 func _physics_process(dt: float) -> void:
-	if main.air and main.air.hush >= 0.6: return              # 飞碟在头顶：谁都不动
-	_thud += dt
+	var hush: bool = main.air and main.air.hush >= 0.6
+	_thud += dt                                            # 扬起来的土、喷出去的水雾照样落
+	for o in men: _float(o, men[o], hush, dt)
+	if hush: return                                        # 飞碟在头顶：谁都不动
 	for o in men: _man(o, men[o], dt)
 	_carry(dt)
 	_wronged(dt)
@@ -159,8 +161,29 @@ func _physics_process(dt: float) -> void:
 		if _say.t > 3.0: _say = {}
 	_bubble.queue_redraw()
 
+## 喷到一半停了（飞碟来了、他吓一跳）：不再喷新的，已经喷出去的照样往下落、散掉。
+## m.puffs = 停过的几口：[这一口从第几秒喷到第几秒, 现在第几秒]；m.cut = 停过以后从第几秒接着喷
+func _float(o: String, m: Dictionary, hush: bool, dt: float) -> void:
+	if not is_instance_valid(m.node) or m.node.is_queued_for_deletion() or not is_instance_valid(m.fx): return
+	if o == "jar_seller" and _thud < 0.8: m.fx.queue_redraw()
+	var b := _book(o)
+	if not b.has("mist"): return
+	var on: bool = m.t >= b.mist[0] and m.t < b.mist[1]
+	var stop: bool = hush or not m.over.is_empty() or _cowed(m.node)
+	if not on: m["cut"] = 0.0
+	elif stop and not m.get("stop", false):
+		var now: float = m.t - float(b.mist[0])
+		m.get_or_add("puffs", []).append([m.get("cut", 0.0), now, now])
+		m["cut"] = now
+	m["stop"] = stop
+	if m.get("puffs", []).is_empty(): return
+	for q: Array in m.puffs: q[2] += dt
+	m.puffs = m.puffs.filter(func(q: Array) -> bool: return q[2] < float(b.mist[1]) - float(b.mist[0]))
+	m.fx.queue_redraw()
+
 ## 飞碟来了，这个摊主正缩、缩着、或者正松开（动作由 resident.gd 放）。没有那段图的不算
 func _cowed(n: Node2D) -> bool:
+	if n.ducking(): return true
 	if not n.look.book.anims.has("cower"): return false
 	return law.looming(n.position.x) or str(n.look.at()[0]) in ["cower", "cower_hold", "uncower"]
 
@@ -245,6 +268,7 @@ func _carry(dt: float) -> void:
 		p.has = not sold_out("jar_seller")
 		_go("in" if p.has else "away")
 	var n: Node2D = p.node
+	if n.ducking(): return                                 # 飞碟刚走，她还没直起腰（resident.gd）：先别挪，不然松开以后会跳一截
 	p.t += dt
 	# 罐子摊卖空了：地上的一起淡掉，顶罐子的不再往这儿送。头上还有一只就接着往西走，顶出她看得见的地方，空着手回来歇着，等进了货再来
 	var out := sold_out("jar_seller")
@@ -350,7 +374,10 @@ func _draw_fx(o: String) -> void:
 	var b := _book(o)
 	var fx: Node2D = m.fx
 	var f: int = m.node.facing
-	if b.has("mist") and m.over.is_empty() and m.t >= b.mist[0] and m.t < b.mist[1]: _mist(fx, m.t - float(b.mist[0]), float(b.mist[1]) - float(b.mist[0]), int(b.goods))
+	if b.has("mist"):
+		var sec := float(b.mist[1]) - float(b.mist[0])
+		if m.over.is_empty() and m.t >= b.mist[0] and m.t < b.mist[1]: _mist(fx, m.t - float(b.mist[0]), sec, int(b.goods), m.get("cut", 0.0))
+		for q: Array in m.get("puffs", []): _mist(fx, q[2], sec, int(b.goods), q[0], q[1])
 	if b.has("string") and wise(o) and _pic and not sold_out(o):
 		var q: Dictionary = b.string
 		var t := _pic
@@ -374,9 +401,10 @@ static func _r(i: int) -> float:
 	return fposmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0)
 
 ## 一口水喷出去，散成一团雾挡在他脸前头，慢慢往菜上落
-func _mist(fx: Node2D, t: float, sec: float, f: int) -> void:
+func _mist(fx: Node2D, t: float, sec: float, f: int, from: float = 0.0, to: float = INF) -> void:
 	for i in 130:
 		var born := _r(i) * 0.7
+		if born < from or born >= to: continue              # 这一口里没有它
 		var u := (t - born) / (sec - 0.7)
 		if u <= 0.0 or u >= 1.0: continue
 		var out := 1.0 - pow(1.0 - minf((t - born) / 0.45, 1.0), 2.0)

@@ -31,6 +31,8 @@ void fragment() { COLOR.rgb = mix(COLOR.rgb, vec3(.80, .69, .57), k); }"
 var area: Node2D
 var at := Vector2.ZERO
 var spec := {}
+const RESIDENT := preload("res://scripts/resident.gd")
+
 var people: Array[Dictionary] = []                # {who, x0, x1, line, facing, t0 错开几秒, act, home}
 var _shut := false                                # 赶集路的活板立着，人过不去
 var shown := 0                                    # 这一帧画了几个
@@ -242,7 +244,8 @@ func _process(dt: float) -> void:
 	var hush: float = area.main.air.hush if area.main.air else 0.0
 	for p in people:
 		if p.has("wait"): continue
-		if hush > p.halt: p.t0 -= dt                # 飞碟来了：一个接一个停在原地，它走了接着做刚才的
+		if hush > 0.0 or p.has("quiet"): _ease(p, hush, dt)
+		if p.get("quiet", 0.0) > p.halt: p.t0 -= dt  # 飞碟来了：一个接一个停在原地，它走了接着做刚才的
 		var off: bool = p.has("go") and _clock >= p.go.t
 		if not off and (maxf(p.x0, p.x1) < view.position.x or minf(p.x0, p.x1) > view.end.x): continue
 		var a := _leaving(p) if off else _now(p)
@@ -270,6 +273,24 @@ func _process(dt: float) -> void:
 	shown = n
 	tick_us.append(Time.get_ticks_usec() - t)
 	if tick_us.size() > 6000: tick_us = tick_us.slice(3000)
+
+## 他自己觉得多紧（quiet）：飞碟来的时候跟着 hush 走；它走了，离她近的先松，远的后松，差零点几秒，松的时候也经过缩到一半那格
+func _ease(p: Dictionary, hush: float, dt: float) -> void:
+	var q: float = p.get("quiet", 0.0)
+	if hush >= 0.6 or hush > p.halt:
+		p["quiet"] = maxf(q, minf(hush, maxf(q, p.halt + 0.001) + _deep(p) * 0.5 * dt / 0.1))      # 灯来得再快，缩到一半那格也停够 0.1 秒
+		p.erase("lag")
+	elif q <= p.halt: p.erase("quiet")
+	elif not p.has("lag"):
+		var x: float = _now(p).x
+		p["lag"] = RESIDENT.late((at + Vector2(x, _y(p.line, x))).distance_to(area.main.player.position), int(p.halt * 1000.0))
+	elif p.lag > 0.0: p.lag -= dt
+	else:
+		var mid := _deep(p) * 0.5
+		p.quiet = minf(q, p.halt + mid) - mid * dt / 0.15
+
+## 从开始缩到缩好，hush 走多少
+static func _deep(p: Dictionary) -> float: return minf(0.12, (1.0 - p.halt) * 0.8)
 
 ## 赶集路的活板（tether.gd）：立着就把人排到桥西头，落平了一个一个过去。图没齐、旧存档，它都不拦，这里就照平常
 func _watch_gate() -> void:
@@ -332,7 +353,7 @@ func _leaving(p: Dictionary) -> Dictionary:
 func _now(p: Dictionary) -> Dictionary:
 	var b: Dictionary = _sheets[p.who].book
 	var t: float = _clock + p.t0
-	if area.main.air and area.main.air.hush > p.halt: return _stopped(p, b, t)
+	if p.get("quiet", 0.0) > p.halt: return _stopped(p, b, t)
 	if p.x0 == p.x1:                                 # 站着：看两遍，讨价还价一遍
 		return {"x": p.x0, "facing": p.facing, "frame": _frame(b, t, p.act)}
 	var go: float = absf(p.x1 - p.x0) / float(b.walk)
@@ -344,9 +365,12 @@ func _now(p: Dictionary) -> Dictionary:
 	if t < go: return {"x": lerpf(p.x1 if back else p.x0, p.x0 if back else p.x1, t / go), "facing": -dir if back else dir, "frame": b.anims.walk.frames[int(t / .1) % b.anims.walk.frames.size()]}
 	return {"x": p.x0 if back else p.x1, "facing": -dir if back else dir, "frame": b.anims.idle.frames[mini(int((t - go) / .1), b.anims.idle.frames.size() - 1)]}
 
-## 飞碟在头上：站住不动。图里有 bow（低着头）就用它，没有就用站着的第一格
+## 飞碟在头上：站住不动。图里有 bow 就缩（塌下来、缩进壳、合上），停在最后一格；没有就用站着的第一格。
+## 缩到第几格看 quiet 超过他自己那条线（halt）多少，所以松开的时候一格一格倒着来
 func _stopped(p: Dictionary, b: Dictionary, t: float) -> Dictionary:
-	var f: int = (b.anims.get("bow", b.anims.idle).frames as Array)[0]
+	var bow: Array = b.anims.bow.frames if b.anims.has("bow") else [b.anims.idle.frames[0]]
+	var deep: float = (p.quiet - p.halt) / _deep(p)
+	var f: int = bow[clampi(int(deep * bow.size()), 0, bow.size() - 1)]
 	if p.x0 == p.x1: return {"x": p.x0, "facing": p.facing, "frame": f}
 	var go: float = absf(p.x1 - p.x0) / float(b.walk)
 	var rest: float = b.anims.idle.frames.size() * .1

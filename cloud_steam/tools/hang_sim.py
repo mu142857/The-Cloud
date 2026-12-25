@@ -604,6 +604,7 @@ def scene(L, blocks, cx, cy, w=None):
                 for q in w.host.grains: P.px(rnd(q[0]), rnd(q[1]), q[5])
         else:
             for b in blocks: [put(l) for l in L[b] if l["n"] == n or n in ("10_", "12_") and l["n"].startswith(n)]
+            if hasattr(w, "vines") and n in ("7b_叶", "10_", "12_"): w.vines.paint({"7b_叶": "后", "10_": "远", "12_": "近"}[n], cx, cy, P.img)      # 大藤，见 vine_sim.py
         if n == "8b_小东西" and w and "茶棚" in w.t and w.t["茶棚"].d["y"] == 1250:      # 凳子、茶罐、碗柜跟着棚子走：这儿凑合着把那一块重贴一遍
             t = w.t["茶棚"]; dx, dy = rnd(t.h[0]), rnd(t.v[0])
             if dx or dy:

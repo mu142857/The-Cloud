@@ -79,6 +79,9 @@ def near(t):
     """最前面那层的傍晚：整件乘「近」，朝太阳的亮边乘太阳底下的颜色，和 scripts/air.gdshader 的 front 一样。地底下的前景没有亮边，不用分"""
     import numpy as np
     a = np.array(t.convert("RGBA")); rim = a[..., :1] / 255 >= .66; a[..., :3] = np.round(a[..., :3] * np.where(rim, WORLD, EVE["近"])); return Image.fromarray(a)
+def far_tone(l):
+    """背景一层傍晚乘什么：写了 dusk 的用自己的，和 scripts/sun.gd 的 _push 一样"""
+    return [1 + (v - 1) * LIGHT["几成"] for v in l["dusk"]] if "dusk" in l else SUN["远"] if l["speed"][0] < .3 else SUN["景"]
 def world(t, x, y):
     """傍晚街上和地底下乘的不一样（地下色）：地底下从哪一行开始、分三档过去，算法和 scripts/air.gdshader 的 under 一样。x、y = 这张图在镇里的左上角"""
     import numpy as np
@@ -117,7 +120,7 @@ def backdrop(im):
         cx, cy = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else CAM      # 暗渠那间：从它自己的左上角算，街面低几像素（scripts/area.gd 的 _sync_backdrop）
         a, b = f["reach"][2:]; cy = min(max(cy, a), b) if DEEP else min(max(cy + rise(cx), a), b) if SHOT and NEW else cy
         if SHOT: cx = min(max(cx, f["reach"][0]), f["reach"][1])                          # 左右也夹住，和 scripts/backdrop.gd 的 sync 一样：不夹的话世界东头远坡会断一截
-        if TINT and NEW: t = dim(t, SUN["远"] if l["speed"][0] < .3 else SUN["景"])
+        if TINT and NEW: t = dim(t, far_tone(l))
         x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]) + lean(l["name"]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])
         if SHOT:
             if NEW: things(im, f, l, y - l["at"][1], x, True)
@@ -226,7 +229,7 @@ def things(im, f, l, y0, x0, behind):
         if back != behind: continue
         k = q["start"] % q["cells"]
         c = Image.open(ROOT / q["pic"][6:]).convert("RGBA").crop((k * q["w"], 0, (k + 1) * q["w"], q["h"]))
-        if TINT and NEW: c = dim(c, SUN["远"] if l["speed"][0] < .3 else SUN["景"])      # 和它那一层乘一样的，游戏里也是跟着那一层
+        if TINT and NEW: c = dim(c, far_tone(l))      # 和它那一层乘一样的，游戏里也是跟着那一层
         if q.get("fades"): c.putalpha(c.getchannel("A").point(lambda v: round(v * faded(l))))
         put(im, c.transpose(Image.FLIP_LEFT_RIGHT) if flip else c, CAM[0] - X0 + x0 + x, CAM[1] - Y0 + y0 + y)
 

@@ -24,6 +24,14 @@ def still(name, x0, y0, w, h, off=(), layer="main", also=()):
     return im
 
 
+def vines(layer):
+    """凉沟最靠前的大藤停着的样子（scripts/vines.gd 画的）：[(图, 这一层图的左上角 + 它在图里的位置)], 横速。layer = 后 / 远 / 近。还没装进来就是空的，那会儿它们还在原来那几层图里"""
+    f = FOLDERS["凉沟"]
+    if not (f / "前藤.json").exists(): return [], [1, 1]
+    b, im = json.loads((f / "前藤.json").read_text()), Image.open(f / "前藤.png").convert("RGBA"); q = b["layers"][layer]
+    return [(im.crop((d["cell"][0], d["cell"][1], d["cell"][0] + d["cell"][2], d["cell"][1] + d["cell"][3])), [q["at"][k] + d["at"][k] for k in (0, 1)]) for d in b["vines"] if d["layer"] == layer], q["speed"]
+
+
 def lamps(name):
     """天黑了点着的灯：[(图, x, y)]"""
     f = FOLDERS[name]; im = Image.open(f / "图.png").convert("RGBA"); out = []

@@ -47,7 +47,21 @@ def 沙墙():
     底图 = im.copy()
     for p, 沉 in ((沙色, 2.7), (沙暗, 3.0)):
         p = np.asarray(p)[:, :3]; k = (底图[..., None, :3].astype(int) == p[None, None]).all(-1); 有 = k.any(-1) & m; m = m & ~有; i = np.argmax(k, -1); 新_ = clean(np.clip(np.round(i - 沉 * (1 - 近) - 花), 0, len(p) - 1).astype(int), 3); im[有, :3] = p[新_][有]
-    换布(720, 330); return im
+    换布(720, 330); return 去断线(im)
+def 去断线(a):
+    """山脊底下一道一两像素细的影边，断成一点一点，远看是一串黑点；沙顶那圈亮边里也夹着几粒。细到这份上的暗点一律换成挨着它的颜色（下面的；顶边上的换成旁边的亮边）"""
+    a = a.copy(); 光 = np.array([.299, .587, .114]); 总 = 0
+    for _ in range(4):
+        L = np.where(a[..., 3] > 0, a[..., :3] @ 光, -1); 改 = np.zeros(L.shape, bool); b = a.copy()
+        for k in (1, 2):                                                   # 上下夹着的：厚一像素、两像素
+            上, 下 = np.roll(L, 1, 0), np.roll(L, -k, 0); z = (L >= 0) & (上 >= 0) & (下 >= 0) & (上 - L > 8) & (下 - L > 8); z[:1] = z[-k:] = False; z &= ~改; b[z] = np.roll(a, -k, 0)[z]; 改 |= z
+        顶 = (L >= 0) & (np.roll(L, 1, 0) < 0)                              # 顶边上夹在亮边当中的：左右五格里头都有更亮的
+        for y, x in zip(*np.nonzero(顶[:, 6:-6])):
+            x += 6; 左 = [(L[v, x - i], v, x - i) for i in range(1, 6) for v in (y - 1, y, y + 1) if 0 <= v < L.shape[0]]; 右 = [(L[v, x + i], v, x + i) for i in range(1, 6) for v in (y - 1, y, y + 1) if 0 <= v < L.shape[0]]; l, r = max(左), max(右)
+            if min(l[0], r[0]) - L[y, x] > 20: q = min(l, r); b[y, x] = a[q[1], q[2]]; 改[y, x] = True
+        a = b; 总 += 改.sum()
+        if not 改.any(): break
+    return a
 def 沙光():
     """太阳埋进沙里以后的光，加上去的，只加在沙墙自己身上。三张，由紧到散；边是一笔一笔的，不是圈。"""
     o = {}
@@ -134,7 +148,7 @@ def 站(cx, 处='地上', 晚=False):
     if s['天'] == '尘河_天' and k < 1: o.append(('尘河', 散(读('尘河_云', 晚), 读('尘河_次序')[..., 0], k), 河速, 河起, UP, 0))
     dy = 插(cx, q['沙高']); 光 = None
     if q['沙高'][0][0] < cx < (5750 if 处 == '地上' else 99999):
-        a = 读('沙墙', 晚).copy(); x = 日[0] + 沙速[0] * (cx - 沙起); 列 = a[:, int(np.clip(x, 0, SW - 1)), 3]; 沿 = int(np.argmax(列 > 0)) - UP; 深 = 日[1] - (沿 + dy); k3 = 沙光几成(深); 三 = 插(cx, q['大光']) if '大光' in q else 0; 光 = [(n, w, 位) for n, w, 位 in (('沙光_一', k3[0], 日), ('沙光_二', k3[1], 日), ('沙光_三', 三, [插(cx, q['光三位']), 84] if 三 else 0)) if w > 0]
+        a = 读('沙墙', 晚).copy(); x = 日[0] + 沙速[0] * (cx - 沙起); 列 = a[:, int(np.clip(x, 0, SW - 1)), 3]; 沿 = int(np.argmax(列 > 0)) - UP; 深 = 日[1] - (沿 + dy); k3 = 沙光几成(深); 三 = 插(cx, q['大光']) if '大光' in q else 0; 光 = [(n, w, 位) for n, w, 位 in (('沙光_一', k3[0], 日), ('沙光_二', k3[1], 日), ('沙光_三', 三, [插(cx, q['光三位']), 84 + 70 * 晚] if 三 else 0)) if w > 0]
         影 = 插(cx, q['影子']) if '影子' in q else 0
         if 影: g = 读('沙影'); X0 = round(沙速[0] * (cx - 沙起)) - round(台速[0] * (cx - 4500)) - 40; Y0 = -round(dy); h_, w_ = g.shape[:2]; w_ = min(w_, SW - X0); s_ = a[Y0:Y0 + h_, X0:X0 + w_]; m = s_[..., 3] > 0; s_[m, :3] = np.maximum(s_[..., :3].astype(int) - np.round(g[:s_.shape[0], :w_, :3] * 影).astype(int), 0)[m]
         for n, w, 位 in 光:

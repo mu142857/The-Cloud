@@ -132,7 +132,12 @@ def 死影(T,a,平,深,脚厚,件,段):
         (顶 if 类=='墙' else 实)[y0:y1,x0:x1]|=m[y0-y:y1-y,x0-x:x1-x]
         if 类=='布': 布[y0:y1,x0:x1]|=m[y0-y:y1-y,x0-x:x1-x]
         if 类=='摊': 单[y0:y1,x0:x1]|=m[y0-y:y1-y,x0-x:x1-x]
-    矮=矮的(单,平&~是石(np.arange(W)[None]+T.X0,np.arange(H)[:,None]+T.Y0),深,脚)
+    土=平&~是石(np.arange(W)[None]+T.X0,np.arange(H)[:,None]+T.Y0); 矮=矮的(单,土,深,脚)
+    for 类,t,x,y in 件:                                                # 自己矮、却挨着高东西（牌坊边的石头）：连在一起认不出来，单独再认一遍
+        if 类!='摊' or t.width>80 or t.height>60 or x<0 or y<0 or x+t.width>W or y+t.height>H: continue
+        M=np.zeros((H,W),bool); M[y:y+t.height,x:x+t.width]=np.array(t)[...,3]>127
+        for m,x0,f0 in 矮的(M,土,深,脚):
+            if not any(x0<u+n.shape[1] and u<x0+m.shape[1] and abs(f0-v)<40 for n,u,v in 矮): 矮.append((m,x0,f0)); print('挨着高东西的',(x0+T.X0,f0+T.Y0))
     for m,x0,f0 in 矮: 实[f0-len(m)+1:f0+1,x0:x0+m.shape[1]]&=~m      # 它自己那一截倒影不要了
     ys,xs=np.nonzero(平); e=深[ys,xs]; f=脚[ys,xs]; 列=np.arange(W); 斜_=斜(列[::1]+T.X0,段)[xs]; wx=xs+T.X0
     晃=噪(wx,e*1.,13.,3.4,41); 从=xs-斜_*e+晃*(1.2+.35*e)

@@ -4,7 +4,7 @@ extends Node2D
 ## 泥往哪边歪就往另一边推（clay.gd）。头一回跟着歪的那边按，塌了，满姨睁一只眼，伸手在另一边托一下，接着睡。
 ## 转盘自己停下来就算做完，歪的也收。形状一层一层存进 memory.pots（main.gd 的 KEPT），以后镇上看得见（my_pots.gd）。
 ## 做完当场换一只现成烧好的带走（够高的给陶罐，矮的给碗；包满了就没有），陶罐能跟阿瓢换把手（economy.json 的 swaps）。她拉的那只留下进窑。
-## 开局能做一只，以后每清一台大机器能再做一只；没得做的时候盘上没有泥。扶着的时候再按 E、跳、躲都是撒手走开，泥歪着留在盘上，慢慢停（clay.rest），回来接着扶。
+## 开局能做一只，以后每清一台大机器、每在客栈睡一觉，能再做一只；没得做的时候盘上没有泥。扶着的时候再按 E、跳、躲都是撒手走开，泥歪着留在盘上，慢慢停（clay.rest），回来接着扶。
 ## 图：../云/tools/sand_town/小游戏/转盘.py 出的转盘八格；泥是 clay.gdshader 画的。近处那条触手是主角自己的（look.hauling），远的那条从泥后头绕过去，这里画。
 ## 没有图、没有拉坯铺的地图自己走掉。main.gd 的 load_area() 里建。
 
@@ -97,7 +97,7 @@ func pots() -> Array: return main.memory.get("pots", [])
 ## 清掉几台大机器了
 func cleared() -> int: return main.day.book()["大机器"].filter(func(f): return main.flag(f)).size()
 
-func can_make() -> bool: return pots().size() <= cleared()
+func can_make() -> bool: return pots().size() <= cleared() + int(main.memory.get("slept", 0))
 
 ## 盘上搁一坨新的泥，没得做就空着
 func _lump() -> void:

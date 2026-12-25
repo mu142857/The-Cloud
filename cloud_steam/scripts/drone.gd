@@ -18,6 +18,7 @@ extends Node2D
 ## 沙一颗也不用脚本算，全在 drone_dust.gdshader 的顶点里。
 ## 闭着眼飞的那只（rule.shut，粮行街）：两头停下来才睁眼亮灯，路上合着眼、没有灯，撞上也不抓。睁眼前 warn 秒先抖两下眼皮、灯漏一点光。
 ## 桌上有赃物的时候，有 watch 的那只（西街）巡一趟街、守两趟桌子：只在两头停着的时候换下一头飞到哪，不跳。
+## 坐在烟囱上的那只（rule.lid，lid.gd）：在哪、灯亮几成、眼皮睁多大都问 lid.gd，照见、抓走还是这里的规矩。
 ## law.gd 建，挂在区域底下，跟着区域一起放掉。
 
 const RULES := "res://data/drone.json"
@@ -202,8 +203,7 @@ func build(l: Node, own := {}) -> void:
 	var z: int = area.chen_z - (int(area.town.Z.player) - int(area.town.Z.wall) if area.town else 4)          # 房子前面、街上的小物件后面
 	_cast = _canvas(z, _draw_cast)
 	var flat := ShaderMaterial.new()
-	flat.shader = Shader.new()
-	flat.shader.code = "shader_type canvas_item;\nrender_mode unshaded;\nvarying vec4 ink;\nvoid vertex() { ink = COLOR; }\nvoid fragment() { COLOR = vec4(ink.rgb, step(0.5, texture(TEXTURE, UV).a) * ink.a); }"
+	flat.shader = load("res://scripts/drone_cast.gdshader")
 	_cast.material = flat
 	var lamp: Dictionary = spec["灯"]
 	var same := {"half_top": float(rule.light_top) / 2.0, "core": Vector2(lamp["芯"][0], lamp["芯"][1]), "grit": lamp["粒"], "faint": lamp["底"], "murk_k": lamp["灰"], "plank": lamp["板宽"], "slit": lamp["缝"], "pool_deep": lamp["地厚"]}
@@ -299,6 +299,7 @@ func _keep_time() -> float:
 
 ## 这一趟第 t 秒：[镇坐标 x, 往哪边]。两头慢慢停、慢慢起步
 func where(t: float) -> Array:
+	if rule.has("lid"): return [led.lens().x if is_instance_valid(led) else float(rule.start), -1]
 	var leg: float = _leg()
 	var hold := float(rule.hold)
 	t = fposmod(t, 2.0 * (leg + hold))
@@ -339,6 +340,7 @@ func _shut_lid() -> int:
 
 ## 灯口平时在多高
 func _lens() -> float:
+	if rule.has("lid"): return home.y + (led.lens().y if is_instance_valid(led) else float(rule.lens_y))
 	return home.y + float(rule.lens_y) + _sunk + float(spec["浮"]) * sin(_clock * 1.7)
 
 ## 正管着她
@@ -555,7 +557,7 @@ func _level() -> float:
 func _heave(dt: float) -> void:
 	var d: float = at.x - (_porch if _peep >= 0.0 else main.player.position.x)
 	var near: float = 0.0 if _lost_her() else _level()
-	var much := near if state == FLY else 0.0
+	var much := near if state == FLY and not rule.has("lid") else 0.0
 	_aside = lerpf(_aside, way * drag(d * way) * much, minf(dt * (float(spec["盯"]["跟"]) if state == FLY else 10.0), 1.0))
 	var g: Dictionary = spec["沉"]
 	var low: float = lerpf(g["低"], g["高"], smoothstep(g["几远"][0], g["几远"][1], absf(d)))
@@ -619,6 +621,7 @@ func _watch(dt: float) -> void:
 	if not fair or p.look.disguised() or not lit(p.position if ride else p.feet()):
 		seen = maxf(seen - dt / float(rule.forget), 0.0)
 		return
+	if p.look.has_method("in_light"): p.look.in_light()      # 样子：站在光里抬手挡一下。只管画，不碰 seen
 	var moving: bool = _rode < 0.1 if ride else p.look.hide_state() != p.look.FREE or p.state != "ground" or absf(p.velocity.x) > 8.0 or law.hand_out()      # 手在桌上和走动一样，一照就看见
 	seen += dt / float(rule.seen_move if moving else rule.seen_still)
 	if seen >= 1.0: _take()
@@ -1118,7 +1121,7 @@ func _home(dt: float) -> void:
 	_reach = 0.0 if not _trip else TRIP_HOOK * (1.0 - _soft((_st / sec - 0.7) / 0.3))      # 空着回来的，快到了才把钩子收上去
 	if _st > 0.1: _perch = INF                                 # 灯正灭着
 	_power = maxf(1.0 - _soft(_st / 0.08), _soft((_st - _dark + 0.12) / 0.12) * (1.0 - smoothstep(20.0, 60.0, absf(_up))))      # 还在高处的，飞低了灯才亮
-	if rule.has("shut"): _power = maxf(1.0 - _soft(_st / 0.08), 0.0)      # 合着眼飞回去
+	if rule.has("shut") or rule.has("lid"): _power = maxf(1.0 - _soft(_st / 0.08), 0.0)      # 合着眼飞回去
 	if _trip: _power = 0.0                                     # 送完东西黑着回来
 	if _st >= maxf(sec, _dark):
 		_off = 0.0
@@ -1154,6 +1157,7 @@ func _physics_process(dt: float) -> void:
 	var held: bool = _holding()
 	if held: _carry(dt)
 	if state == FLY and rule.has("shut"): _power = _wink()
+	if state == FLY and rule.has("lid"): _power = led.lamp() if is_instance_valid(led) else 0.0
 	_heave(dt)
 	_place()
 	var v := (eye.x - _was) / maxf(dt, 0.001)
@@ -1182,7 +1186,7 @@ func _sway(v: float, dt: float) -> void:
 		_shake(b["刹抖"])
 	var d: float = (eye.x - main.player.position.x) * way         # 负的 = 还没到她头上
 	if d > 0.0 or d < -float(rule.warn): _rang = false
-	elif not _rang and state == FLY and d > -float(b["铃"]) and _level() > 0.5:
+	elif not _rang and state == FLY and not rule.has("lid") and d > -float(b["铃"]) and _level() > 0.5:
 		_rang = true
 		_shake(b["铃抖"])
 		_lag_v += 60.0 * way                                       # 铃自己荡一下
@@ -1194,7 +1198,7 @@ func _shake(how: Array) -> void:
 
 func _process(dt: float) -> void:
 	var p: Vector2 = main.player.feet()
-	var want := 0.0 if _lost_her() or state == SLEEP else weight(at.x - p.x) * _level()
+	var want: float = 0.0 if _lost_her() or state == SLEEP else weight(at.x - p.x) * _level() * (led.heavy() if rule.has("lid") and is_instance_valid(led) else 1.0)
 	press = move_toward(press, want, dt * (3.0 if absf(want - press) < 0.1 else 1.4))                  # 她被放回路口、换了地方的时候也是慢慢变
 	var q: Dictionary = spec["先后"]
 	quiet = lerpf(smoothstep(0.0, float(q["布"]), press), smoothstep(float(q["布回"][0]), float(q["布回"][1]), press), ebb)
@@ -1216,6 +1220,7 @@ func _process(dt: float) -> void:
 	if int(_jar / 0.05) < _jars.size(): _hull.position += Vector2(_jars[int(_jar / 0.05)][0], _jars[int(_jar / 0.05)][1])
 	_eye.position = _hull.position
 	_wire.position = _hull.position
+	if rule.has("lid") and is_instance_valid(led): for n: Node2D in [_hull, _eye, _wire]: n.rotation = led.turns() * PI / 2.0
 	_drain.visible = press > 0.001
 	_copy.visible = _drain.visible
 	_drain.position = area.origin
@@ -1306,7 +1311,7 @@ func _sing(_dt: float) -> void:
 	_hum.pitch_scale = 0.92 + 0.08 * press
 
 # ================================================================ 画
-## 东西的长影子：倒着铺在土坡上，背着飞碟的灯歪过去
+## 东西的长影子：倒着铺在土坡上，背着飞碟的灯歪过去。灯远就又长又斜，灯到了头顶缩成脚边一小摊；直着往下铺会像倒影
 func _draw_cast() -> void:
 	if press <= 0.0 or _power <= 0.0: return
 	var view := Rect2(area.origin, VIEW).grow(50.0)
@@ -1324,15 +1329,18 @@ func _throw(s: Sprite2D, foot: Vector2, view: Rect2) -> void:
 	if s == null or s.texture == null or s.centered or not view.has_point(foot) or absf(land(foot.x) - foot.y) > 14.0: return
 	var q: Dictionary = spec["长影"]
 	var st: float = lerpf(q["长"][0], q["长"][1], press)
-	var lean: float = clampf((foot.x - eye.x) / 150.0, -1.0, 1.0) * float(q["歪"]) * press
+	var away := foot.x - eye.x
+	st *= lerpf(0.22, 1.0, smoothstep(0.0, 80.0, absf(away)))
+	var lean: float = clampf(away / 45.0, -1.0, 1.0) * float(q["歪"]) * (0.75 + 0.25 * press)
 	var from: Rect2 = s.region_rect if s.region_enabled else Rect2(Vector2.ZERO, s.texture.get_size())
 	var p: Vector2 = (s.global_position + s.offset).round()
 	from.size.y = minf(from.size.y, foot.y - p.y)                  # 脚底下面的不要
 	if from.size.y <= 0.0: return
 	var up := foot.y - p.y
 	var flip := s.flip_h
+	var all := s.texture.get_size()                                # 着色器要的四个数，见 drone_cast.gdshader
 	_cast.draw_set_transform_matrix(Transform2D(Vector2(-1.0 if flip else 1.0, 0), Vector2(-lean * st, -st), Vector2(p.x + (from.size.x if flip else 0.0) + lean * st * up, foot.y + st * up)))
-	_cast.draw_texture_rect_region(s.texture, Rect2(Vector2.ZERO, from.size), from, Color(hue["影"], float(q["深"]) * press * s.modulate.a))
+	_cast.draw_texture_rect_region(s.texture, Rect2(Vector2.ZERO, from.size), from, Color((from.position.y + from.size.y) / all.y, from.size.y / all.y, from.position.x / all.x, float(q["深"]) * press * s.modulate.a))
 	_cast.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 static func _h(n: float) -> float:
@@ -1488,6 +1496,7 @@ func _look_out() -> void:
 	var face: Array = [row, leaf, lid, cell]
 	if state == SLEEP: face = _sleep_face(face)
 	if rule.has("shut") and _shut_lid() >= 0: face[2] = _shut_lid()
+	if rule.has("lid") and state in [FLY, BACK]: face[2] = 4 if state == BACK or not is_instance_valid(led) else led.lids() if led.lids() >= 0 else face[2]
 	if face != _face:
 		_face = face
 		_hull.queue_redraw()

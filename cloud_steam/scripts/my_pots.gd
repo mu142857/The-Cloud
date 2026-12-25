@@ -9,6 +9,7 @@ const COUNTER := "sand_counter"                   # 缸婆
 const TAG := "她拉的罐子"
 const HEAD := [0, 0, 2, 3, -1, 1, 2, 0, -1, -1, 3, 1, 1, 1, 1, 1, 1, 1, 1]      # 顶姐的图里，每一格头上那只罐子的口偏多少；再往后的格是空着头，不画
 const DOWN := {19: Vector2(0, -55), 20: Vector2(4, -50), 21: Vector2(14, -38), 22: Vector2(15, -27)}      # 端下来那几格，摞的口在哪
+const DUCK := [44, 45, 46, 47, 48]                # 飞碟来了，她扶着罐子矮下去那几格：口没偏，只跟着往下
 const STEADY := [[4, 7]]                          # 伸手扶一下
 const LOOK := [[19, 2], [20, 1], [21, 2], [22, 20], [21, 2], [20, 1], [19, 2]]
 const EVERY := 9.0                                # 隔几秒
@@ -84,9 +85,9 @@ func _ride(r: Node2D, it: Node2D, dt: float) -> void:
 		_due = EVERY
 		r.startle(LOOK if _crooked() else STEADY, 0.0)
 	var f: int = r.look.frame
-	it.visible = f < HEAD.size() or DOWN.has(f)
+	it.visible = f < HEAD.size() or DOWN.has(f) or f in DUCK
 	if it.visible:
-		var at: Vector2 = DOWN[f] if DOWN.has(f) else Vector2(HEAD[f], float(r.look.book.tops[f]) - 63.0)
+		var at: Vector2 = DOWN[f] if DOWN.has(f) else Vector2(HEAD[f] if f < HEAD.size() else 0, float(r.look.book.tops[f]) - 63.0)
 		it.position = Vector2(at.x * r.facing, at.y)
 
 ## 最近做的那只歪不歪

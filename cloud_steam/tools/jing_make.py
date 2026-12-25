@@ -386,16 +386,28 @@ for q in read(REDO / "渠底土.json"):              # 暗渠脚下的土断面�
 for q in read(SRC / "街影/影.json"):               # 集市街上的影子：棚、摊、柱、房子落在地上的，白天傍晚各一套（sand-light 的 街影/出.py）。摊子挪了先重跑它
     pic, cut, size = put(SRC / "街影" / Path(q["pic"]).name, "新/集/街影/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
 # 新样子才有的：照进地下的光柱（加法，盖在地面上），集市开头那一段地（那边还没重画，不盖上是一刀竖切）
+def ship(shade):
+    """飞船从 lower 里拆出来单独一张，往后要抖、要飞走（sand-land 的 飞船抠出来/件.json）。同一层照这儿的先后画：抖的时候只挪「飞船」，土不动；坑平时整个被飞船影盖着。
+    lower 换成没飞船的那张在 moved.py 的 LATER。lower 或影子重出过，要先重跑 land/飞船抠出来.py，不然这里会停下"""
+    d = SRC / "飞船抠出来"; at = read(d / "件.json"); a = lambda im: np.asarray(im.convert("RGBA"))
+    whole = SRC / "踩上去会动/陶瓦镇/抠好的/逆光/陶瓦镇/sand_zhenxi/lower.png"
+    assert np.array_equal(a(Image.open(whole)), a(Image.open(d / "原样/lower.png"))) and np.array_equal(a(shade), a(Image.open(d / "原样/影_zhenxi.png"))), "sand_zhenxi 的 lower 或影子换过了：先重跑 云/tools/sand_town/land/飞船抠出来.py"
+    for n, name, over in (("飞船", "飞船", ["lower", 1]), ("船前的土", "飞船", ["lower", 1]), ("坑", "飞船", ["main", 1]), ("影_zhenxi_没飞船", "影", ["main", 1]), ("飞船影", "影", ["main", 1])):
+        pic, cut, size = put(d / f"{n}.png", "新/影_zhenxi" if n.startswith("影_") else "新/镇/" + n)
+        wide.append({"layer": name, "pic": pic, "at": [at[n]["在"][0] + cut[0] - 1960, at[n]["在"][1] + cut[1]], "size": size, "over": over, "look": "new", **({"sunny": True} if name == "影" else {})})
+
+
 for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/sand_zhenxi", -1960, 0), "yaopo": ("陶瓦镇/sand_yaopo", 1440, -270), "tukeng": ("陶瓦镇/sand_tukeng", 3100, 220), "ganji": ("陶瓦镇/sand_ganji", 4040, 40)}.items():
     if (LIT / d / "影.png").exists():                                                                                             # 地上的东西落的影子，不透明
         im = np.array(Image.open(LIT / d / "影.png").convert("RGBA")); g = np.array(Image.open(LIT / d / "main.png").convert("RGBA"))[:im.shape[0], :im.shape[1]]
         t = im[:g.shape[0], :g.shape[1]]; t[(t[..., :3].astype(int).sum(2) > g[..., :3].astype(int).sum(2) + 30) & (g[..., 3] > 0)] = 0      # 影子不许比地亮：地面换过、影子还是照旧地面画的，会露出一粒粒亮点
         if blk == "ganji": sack = im[356:371, 357:394].copy(); im[356:371, 357:394] = 0; to = im[356:371, 376:413]; to[sack[..., 3] > 0] = sack[sack[..., 3] > 0]      # 路上的麻袋往东挪了 19（罐蟹要站它原来的地方，位置在 sand_new.json），脚下的影子跟着挪
+        if blk == "zhenxi": ship(Image.fromarray(im).crop(Image.fromarray(im).getbbox())); continue
         im = Image.fromarray(im); box = im.getbbox(); wide.append({"layer": "影", "pic": save(im.crop(box), "新/影_" + blk), "at": [x + box[0], y + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": ["main", 1], "look": "new", "sunny": True})
     if (LIT / d / "光柱.png").exists() and sun_beams.open_(LIT / d / "光柱.png").getbbox(): add("光柱", LIT / d / "光柱.png", "新/光柱_" + blk, [x, y], ["main", 2], look="new", add=True)       # 开了会动的太阳光（air.gd 的 sun）就归它画，stream.gd 这边不露
 # 集市（只有新样子）。先后 54 是房子：54 以前的（后排、鼓楼……）放在崖和桥中间；55～59 在房子前、桥后，被桥挡住的抠掉；60 起的在桥前头。小物件是 walk.json 的 props，tools/newlook_art.py 拷
 # when = 哪几段有（摊子，收了就只剩架子）；dusk = 傍晚乘到什么颜色（sand-houses 定的，成品/接入说明.md「集市傍晚」），不写就和地面一样
-DUSK = {"最后": [.77, .57, .54], "后排": [.84, .62, .57], "头顶篷": [.80, .55, .52]}
+DUSK = {"最后": [.70, .48, .47], "后排": [.63, .41, .40], "头顶篷": [.90, .62, .51]}
 NUDGE = {"前景_伞": -165}                         # 接的时候往旁边挪几像素。伞：弯把子和后面摊子的横梁一样高，原来走过去有半屏钩在一起；挪到鼓楼那面空墙前头，它在画面里的时候横梁总在它右边
 SHOP = {"糖铺檐布": "sand_ji_s2/tang", "菜铺檐棚": "sand_ji_s4/cai", "茶馆的壶牌": "sand_ji_x4/cha"}      # 贴在前墙上的，进了屋跟着淡
 OURS = ("吊粮的梁", "吊着的粮袋", "漏下来的粮")      # 换成会动的了，归 scripts/sack.gd 画（云/tools/sand_town/集市/吊粮袋/装.py）
@@ -549,6 +561,13 @@ for p in OUT.rglob("*.png"):
     if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
 left = {p.stem for p in L.glob("*.png")} - {Path(w["pic"]).stem for w in wide}
 rows = lambda a: "[\n  " + ",\n  ".join(json.dumps(x, ensure_ascii=False) for x in a) + "\n ]"
+# 远处几层傍晚各有自己的颜色，不写的照 data/sun.json 的「远、景」（sand-far 的 傍晚走一遍）。背景的归 sun.gd 的 back()，坡后头两张归 stream.gd 的 _wide_tone()
+FAR_DUSK = {"远山": [.80, .56, .50], "远山_东": [.80, .56, .50], "远山_集": [.80, .56, .50], "路东": [.80, .56, .50], "远坡_集": [.88, .64, .60], "近坡_集": [.78, .54, .52]}
+HILL_DUSK = {"新/坡/后二": [.80, .56, .52], "新/坡/后一": [.72, .48, .46]}
+assert set(FAR_DUSK) <= {l["name"] for l in new["layers"]} and all(any(q["pic"].endswith(f"/{n}.png") for q in wide) for n in HILL_DUSK), "傍晚要变色的那几层改名了"
+for l in new["layers"]: l |= {"dusk": FAR_DUSK[l["name"]]} if l["name"] in FAR_DUSK else {}
+for q in wide:
+    for n in HILL_DUSK: q |= {"dusk": HILL_DUSK[n]} if q["pic"] == f"res://art/jing/{n}.png" else {}
 (ROOT / "data/maps/sand_jing.json").write_text('{\n "_comment": "tools/jing_make.py 生成，不要手改。写法看 scripts/backdrop.gd（far、far_new）和 scripts/stream.gd 的 wides（wide）",\n "slots": ["后二", "后一"],\n "no_front": ' + json.dumps(sorted(o for o in gone if o.startswith("sand_"))) + ',\n "far": '
     + json.dumps(far, ensure_ascii=False) + ',\n "far_new": ' + json.dumps(new, ensure_ascii=False) + ',\n "wide": ' + rows(wide) + "\n}\n")
 area_ = lambda w: w["sheet"][0] * w["sheet"][1] if "sheet" in w else w["size"][0] * w["size"][1] * w.get("cells", 1)

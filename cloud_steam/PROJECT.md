@@ -240,6 +240,86 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-touch）· 凉沟的大藤会荡，火盆的提示，飞船抖两下
+- 新的 `scripts/vines.gd`（`main.gd` 加一行）：凉沟最靠前的 17 根藤，碰到会荡开再荡回来，没碰到只在风里微微动，一屏明显在动的最多三处。手感在 `tools/vine_sim.py`，两边要一起改。要重跑 `lianggou_make.py`、`lianggou_dusk.py` 才看得见。
+- `coat.gd`：站在火盆跟前、包里有东西、还没烧过，出「B 看包」那句。
+- `brazier.gd`、`fire_cast.gd`：烧够那一下船身抬一格、停、再抬；舷窗、火光跟着挪，船前的土不动。
+- 只过了语法检查，没在游戏里看过，没自测。
+
+### 2026-12-25 · Claude（sand-design）· 不偷的人也走得通了
+- 新 `scripts/gang_jar.gd`：缸婆收陶罐，头一只两串陶片，第二只一串，睡一觉又收。她接过去、重数一遍、敲两下缸，图全是现成的。新词一句 `hint_jar_give`（建议）。她的钱 6 → 7 串（`economy.json`），铜铃没给以前留四串买铃。
+- 新 `scripts/steam_wave.gd`：头一天进面铺，蒸姨举着漏勺摇两下，睡过一觉就没有了。
+- `pot_wheel.gd` 的 `can_make()`：每睡一觉多拉一只坯。`jar_cart.gd` 的 `talk()`：包里没有陶片，还章不算办完，有了再来盖。
+- `main.gd` 加两行建它们，提示名单加「给缸婆的罐子」。
+- 编译过，没自测，没进游戏。
+
+### 2026-12-25 · Claude（sand-build）· 第十一趟：傍晚走一遍（sand-far）
+- 背景和坡后头的图层可以各写各的傍晚颜色了：`jing_make.py` 的 `FAR_DUSK`、`HILL_DUSK`。背景的由 `backdrop.gd` 记下、`sun.gd` 的 `_push()` 乘；坡后头两张走 `stream.gd` 的 `_wide_tone()`，走得比地面慢的改成除以「远」。`town_map.py` 同步了。
+- 集市后排的 `DUSK` 换了数；傍晚的沙墙、近沙，远处那条沙路换了图（`moved.py` 的 `LATER`）。
+- 没导入，没编译，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-air）· 飞碟灯照出来的长影子
+
+- 灯到头顶时不再直直往下铺成倒影：远了斜出去，近了缩成脚边一小摊，越远越窄越碎，颜色往暖褐里压。改 `drone.gd` 的 `_throw()`，新文件 `drone_cast.gdshader`。试画：`云/tools/sand_town/街影/飞碟的长影.py`。
+- 编译过；着色器没在游戏里跑过，没进游戏看过。
+
+### 2026-12-25 · Claude（sand-build）· 第十一趟：飞船单独成一张，西边的塌石
+- 飞船从 sand_zhenxi 的 lower 里拆出来了。`jing_make.py` 的 `ship()` 给 `sand_jing.json` 的 wide 加：飞船、船前的土（lower+1），坑、影、飞船影（main+1），同一层照表里先后画。要抖、要飞走，挪「飞船.png」那条。
+- lower 换成没飞船的那张，在 `moved.py` 的 `LATER`。原来的 lower 或影子重出过，`jing_make.py` 会停下，要先重跑 `云/tools/sand_town/land/飞船抠出来.py`。
+- 塌石两张在 `art/newlook/rubble/`，由 `rubble.gd` 画。
+- 没导入，没编译，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-police）· 大烟囱上坐着的飞碟（总开关关着，玩家还看不见）
+- 新：`scripts/lid.gd`、`data/lid.json`。大秤倒了以后，一只飞碟坐在窑坡大烟囱口上，烟从矮烟囱的门洞喷出来，坡顶和老土洞走不通。推一只罐子堵门洞，自己再变成罐子挨着它，飞碟就给顶上天。标记 `yao_lid_gone`。
+- **总开关是 `lid.json` 的 `on`，现在 `false`**：飞碟、烟、墙都不建，和以前一样。sand-design 核过卡不卡死再改成 `true`。
+- 飞碟还是 `drone.gd` 那一只（`rule.lid`），在哪、灯亮几成、眼皮多大回头问 `lid.gd`。镜头抬高走 `law.gd` 的弹簧。
+- 多一个路口：老窑井脚通旧渠西头，要有 `yao_lid_gone` 才通（`locks_make.py` 和 `sand_locks.json` 都手加了这一条，没重跑脚本）。
+- 那个路口开着的时候挪到砖墙跟前（`lid.json` 的 `gates`）：老窑底 (1981, 606)，旧渠西头 (2234, -1298)。
+- 砖墙在 `scripts/lid_wall.gd`：飞碟清了以后，她头一回走到哪一边跟前，当着她的面冲开，记 `yao_wall_seen`。图从 `云/art/sand_town/老窑砖墙/` 整个拷进 `art/newlook/lid/` 再导入就用上；没拷以前不画也不挡。
+- 飞碟的灯照到她、她没躲着，叫 `look.in_light()`（`drone.gd` 的 `_watch`），抓帽檐往上看。只管样子。
+- 卖布的一天只有一块布（`economy.json`）。
+- 单独查过语法，没进游戏，没跑自测。四样图还没有，单子在 `云/docs/砂岩星球/做法_第二只卡路口的飞碟.md` 最后。
+
+### 2026-12-25 · Claude（sand-air）· 四间屋的灯挪了位置（等审）
+- `data/sun/taowa.json` 里 bu、piao、bank、pi 的「晚灯」改了。`art/newlook/lamps/` 和 `art/sun/` 还是旧位置，要一起装、重烘。
+
+### 2026-12-25 · Claude（octo-anim）· 她三样干站着的补上动作
+- `look_hero.gd` 加 `in_light()`（站着被飞碟的灯照着，等 `drone.gd` 叫）、`work(名字, 秒, 点)`（动手开路九处，等 `opens.gd` 叫，东西晚 0.3 秒再动）；端着碗骑粮袋自己认，不用接。
+- `hero.png` 多第 15 行，`ride.png` 多 `sack_bowl` 110 格，旧格子一格没变。编译过，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-houses）· 三个小图标
+
+- `art/items/` 加三张小图标：stamped_shard（盖过章的陶片）、blue_stone（蓝色石头）、commute_card（通勤卡）。.import 已经有了；没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-design）· 茶馆二楼第二天起有人听书
+- `day.gd` 的 `_other()` 多立一个 `slept_once`（睡过一觉就有，不进存档）。`world.json` 茶馆二楼加两位茶客，晌午、下午在。
+- `tale_stop.gd`：两位茶客会仰，大坑改用抬头瞪眼那格。编译过，没跑自测，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-beings）· 飞碟来了，街上的人会缩、会松开
+- 播放在 `resident.gd` 的 `_ducks()`、路人在 `crowd.gd` 的 `_stopped()`；`pickings.gd`、`candy_cap.gd`、`my_pots.gd` 各改一两行。细节见 `云/PROJECT.md` 同名那条。
+- `art/patrol` 换了 14 个人的图和 json，格子排法变了，先导入再开。
+- 五个脚本 --check-only 过了；缩、停、松开、接着做，用假飞碟在后台走了一遍。没进游戏看过。
+
+### 2026-12-25 · Claude（sand-touch）· 火盆接上五个动作、推塌石
+- `brazier.gd`、`coat.gd`：转身、烤火、扔、舍不得、抬头看船都接到 `look_hero.gd` 的 `turn_to`、`tending`、`by_fire`、`gaze`。舍不得的那件在她手里时包里还有，再按 E 才烧。
+- 新 `scripts/rubble.gd`：飞船西边的塌石，走到头还往左顶就掉一撮沙、小石子磕一下。图要放 `art/newlook/rubble/`，没放就不出来。
+- 编译过，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-build）· 第十一趟上半补：垂根和葡萄会晃、两姐妹家和姥姥家地上的光
+- 都过审了，从 `tools/先不换/` 放开，重跑 `lianggou_make.py`、`lianggou_dusk.py`。葱家还压着，等小修。
+- 没导入，没编译，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-build）· 第十一趟上半：没审的退回去压住
+- 上半六样在第十趟收口时已经装了。这回把混进来的没审的图退回审过那版：凉沟三家屋里的光、会晃的垂根、葱家小桌。
+- `lianggou_dusk.py`：抠过的傍晚图也认 `tools/先不换/`，以前不认。
+- `tools/先不换/说明.txt` 头一行写「正在装 / 装完了」，提交、编译前先看它。底下写着压了什么、什么时候放。
+- 没导入，没编译，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-design）· 把干粮还给数哥、说书的卖关子时变身
+- 新 `scripts/extra_pack.gd`：第三天晌午把一包干粮放在数哥脚边，他再数一遍，抱进粮水铺。抱起来那一下收掉 `robbed_dage` 并存档：大个不再回头看，第五天数哥不来，再偷又会来。老存档不用转。
+- 新 `scripts/tale_stop.gd`：说书的卖关子时（`suspense` 第 0.4 到 2.4 秒），她在台前变身，他指着她接着讲，听的人仰一下。
+- `main.gd` 的 `load_area()` 加两行。没有新图、新词、新存档项。编译过，没跑自测，没在游戏里看过。
+
 ### 2026-12-25 · Claude（sand-police）· 蓝石头换布，布不管哪儿来的都裹得住赃物
 - `economy.json` 卖布的加 `"swaps": {"blue_stone": "cloth"}`，菜单里会多一条「给 蓝色石头」。他的布卖完了就换不了，睡一觉补货。
 - 被抓搜身：包里有布就只扣一块布，偷的、买的、换的都算，有偷来的布先扣偷来的。`economy.gd` 的 `seize()`、`law.gd` 的 `loot()`。身上没有偷来的东西，布不会给收走。
@@ -291,7 +371,7 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 ### 2026-12-25 · Claude（sand-things）· 音乐盒给糖嫂、街上的草会倒、又十处吊着的会晃、四张长凳能站
 - 音乐盒给了糖嫂，摆在糖摊上转着响，她跟着晃头，响到傍晚收摊；走近听得见，走远没有，飞碟来了照样响。`candy_cap.gd`、`main.gd` 多记一个 `candy_day`、`world.json` 糖嫂那条拆成给了和没给两份；`art/patrol/sand_candy` 多三格。
 - 街上的草 `tools/touch_grass.py`：11 块地 224 丛，用碎瓦坡那 18 种。镇上原来画死的方块草，新样子里不画了（`jing_make.py` 里叫它的 `old_out`），小石子留着。写 `touch_草_*.json`。
-- `tools/swing.py` 加十处会晃的，另加 `FILL`：抠走以后会露洞的小地方照旁边的墙色补。
+- `tools/swing.py` 加十处会晃的（面铺后头塔中间的旗被屋顶挡死，撤了，换成集市台阶口横梁上的帘子，这一处要再导入一次），另加 `FILL`：抠走以后会露洞的小地方照旁边的墙色补。
 - 长凳 `tools/touch_bench.py`：水铺、客栈、茶馆外、茶铺四张能跳上去，凳面往下弯一两格（`touch_things.gd` 的 `Bench`）。站的平台写在 `sand_new.json`。
 - 街上小罐小缸的响声：全街一秒最多两声，同一件三秒内不再响（`touch.gd` 的 `small`，`touch.json` 的 `again`）。
 - 验过：`touch.gd`、`touch_things.gd`、`candy_cap.gd`、`main.gd` 语法没错；糖嫂、响声、长凳用假场景跑过。没导入、没进游戏、没听声音、没跑自测。凳子高 15 上下，飞碟和巡逻的人碰到它会怎样没试。
@@ -434,6 +514,7 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - `lift.gd`：手里端着面坐吊篮，站着不坐下。
 - 晌午叫老瘪进棚，没有跑的图时，等他被前景或者主角挡住的那一下才淡掉，最多等 12 秒（`PEEK`）。
 - 热面这条线：被抓时碗从手里弹出去、翻个儿、落地才碎才响（`noodle.gd` 的 `_smash()`、`_tumble()`、`_shatter()`；面还是当场就没）；咚伯脚边一直搁着空碗，她在近处时每敲三回他看一次，她端着面从楼下走过他探头闻（`_hint_at()`）；老瘪起跑先转身 0.1 秒，推门轻轻磕一声。
+- 两个最薄的卡时机各加一层（`云/docs/砂岩星球/做法_最薄的两个.md`）：大秤的闸绳绕了三道，盘子空着、绳子耷拉的时候按住解，袋子落盘还没松手就被扯倒、绕回去一道（`big_scale.gd` 的 `ROPE`、`_untying()`）；大喝水的台阶上多一团水草，挨着石头的下一口就糊在网上，停下来 0.7 秒咳出来，跑早了连人一起喷回去（`drinker.gd` 的 `_wad`，数在 `drinker.json` 的 `wad`，改完跑 `tools/drinker_players.py`）。罐子摊卖空时顶罐子的空手回来（`pickings.gd`）。编译过，没进游戏。
 - 端着热面拧水嘴：先把碗搁在背后那侧，拧完自己端起来（`noodle.gd` 的 `lay_by()`、`take_up()`，`big_scale.gd` 的 `_wresting()` 叫）。卖罐子的卖空、大喝水的还在，换一句「卖完了」（`stall_talk.json` 的 `empty_well`）。缸婆摇的铃颜色只归材质乘一遍，她在屋里就用屋里的材质（`gang_bell.gd`）。
 - 摊子卖空：菜单里没有「偷」和「蹲下」（`stall_talk.gd` 的 `_list()`）；罐子摊地上的罐子淡掉、顶罐子的不再送来，布叠没了，菜桌和菜筐空了，进货以后都回来（`pickings.gd` 的 `sold_out()`）。大耳朵还在时，卖菜的换一句「卖完了」（`stall_talk.json` 的 `empty_ear`）。
 - 陶罐能换热面（`noodle.json` 的 `swap`）；抬镜头看咚伯，招手和闻面合起来只有一回（存档 `seen_up`）。

@@ -515,7 +515,13 @@ func _push() -> void:
 	for b in _on.values(): for n in b.beams: n.material.set_shader_parameter("daylight", _v(now["柱光"]))
 	for r in _dust: _push_to(r.material, {"tint": _rgb(now["尘"]), "tint_lit": _rgb(now["亮尘"])})
 	_backs = _backs.filter(func(q): return is_instance_valid(q[0]))
-	for q in _backs: q[0].modulate = Color(now[q[1]][0], now[q[1]][1], now[q[1]][2], q[0].modulate.a)
+	for q in _backs:
+		var c: Array = now[q[1]]
+		if q[0].has_meta("dusk"):              # 这一层傍晚有自己的颜色（backdrop.gd 的层写的 dusk）；别的时段不乘
+			var d: Array = q[0].get_meta("dusk")
+			var night := float(now["夜"])
+			c = [lerpf(1.0, float(d[0]), night), lerpf(1.0, float(d[1]), night), lerpf(1.0, float(d[2]), night)]
+		q[0].modulate = Color(c[0], c[1], c[2], q[0].modulate.a)
 	if book.size(): _near()
 
 # ---------------------------------------------------------------- 每帧

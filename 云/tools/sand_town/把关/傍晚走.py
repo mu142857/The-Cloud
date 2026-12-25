@@ -1,6 +1,6 @@
 """傍晚整颗星球走一遍：每隔大半屏（320 像素）拍一屏，主角站进去，拼成长条。镜头、主角、路人都借 连着走.py。
   python3 -B 傍晚走.py 单 夹               写 夹/单.json，印出每条路第几屏到第几屏
-  python3 -B 傍晚走.py 拍 夹 从 到 [中午]   一次别超过 20 屏（一分钟以内）。中午 = 同一批位置拍中午的，存成 号_午.png
+  python3 -B 傍晚走.py 拍 夹 从 到 [中午]   一次别超过 20 屏（一分钟以内）。中午 = 同一批位置拍中午的，存成 号_午.png。没装的先看样子：环境变量 HUAN 换图、WANSE 换傍晚颜色，都是 json；GUANG=70 是沙里的日头落到地平线；JIA 换位置、加新件：{"改": {图名: {at, size, …}}, "加": [[跟在哪张图名后面, {整条}], …]}
   python3 -B 傍晚走.py 拼 夹 从 到 出.png [列] [中午]"""
 import sys, json; sys.dont_write_bytecode = True; from pathlib import Path; from PIL import Image, ImageDraw
 A = sys.argv[1:]; sys.argv = sys.argv[:1]; import 连着走 as L; M = L.M; np = L.np; 步 = 320
@@ -10,12 +10,23 @@ A = sys.argv[1:]; sys.argv = sys.argv[:1]; import 连着走 as L; M = L.M; np = 
       ('渠上', [(880, -1540), (4120, -1540), (4540, -1454), (5200, -1540)]), ('渠下', [(880, -1150), (4480, -1150), (4840, -1192), (5200, -1201)])]
 沟 = [(6620, -3011), (7270, -2963), (7900, -3006), (8000, -2765), (7270, -2609), (6700, -2515), (7760, -2429), (7030, -2183), (7760, -2265), (6700, -2045), (7760, -2075), (6950, -1685), (7500, -1655), (6660, -1415), (7530, -1435), (6740, -1210), (7100, -1200), (7460, -1192), (7820, -1184)]
 晚色 = {}          # 试傍晚的颜色：{远景层名、wide 图路径里的一截: [r, g, b]}，不写的照旧。环境变量 WANSE = json 也行
+日几成 = 1.0; 光降 = 0             # 沙里那团大光傍晚往下掉几格（最紧那团也跟着走）。环境变量 GUANG，定的是 70；sky.gd、town_map.py 接好以后就不用了
 _码 = L.码; _存 = {}
+加件 = {}
+def 摆(W):
+    o = []
+    for w in W:
+        n = Path(w['pic']).stem; 新 = w.get('look') != 'old'; o.append({**w, **加件.get('改', {}).get(n, {})} if 新 else w); o += [q for k, q in 加件.get('加', []) if k == n and 新]
+    return o
 def 码(t):
-    if t.name != 'town_map.py' or not 晚色: return _码(t)
+    if t.name != 'town_map.py' or not (晚色 or 光降 or 加件): return _码(t)
     if t not in _存:
-        s = t.read_text(); a = 'SUN["远"] if l["speed"][0] < .3 else SUN["景"]'; assert s.count(a) == 2; s = s.replace(a, f'{晚色!r}.get(l["name"]) or l.get("dusk") or ({a})')
-        b = 'for w in J["wide"] if J else []:'; assert s.count(b) == 1, b; s = s.replace(b, b + f'\n        w = {{**w, "dusk": next(v for k, v in {晚色!r}.items() if k in w["pic"])}} if "eve" not in w and any(k in w["pic"] for k in {晚色!r}) else w'); _存[t] = compile(s, str(t), 'exec')
+        s = t.read_text(); g = '84 - r0((y - 181) * .06)'
+        if 光降: assert s.count(g) == 1; s = s.replace(g, f'84 + {光降} * LOW - r0((y - 181) * .06)')
+        g = '(dx, dy); on(load(q["另"][f"glow{i + 1}"])'
+        if 光降: assert s.count(g) == 1; s = s.replace(g, f'(dx, dy); u_ = at(W_["大光"]) * K if i == 0 and "大光" in W_ else 0; k = max(k, u_ * {日几成}); cx, cy = (cx + (at(W_["光三位"]) - cx) * u_, cy + (84 + {光降} * LOW - r0((y - 181) * .06) - cy) * u_) if u_ else (cx, cy); on(load(q["另"][f"glow{{i + 1}}"])')
+        a = '    return [1 + (v - 1) * LIGHT["几成"] for v in l["dusk"]]'; assert s.count(a) == 1; s = s.replace(a, f'    if l["name"] in {晚色!r}: return {晚色!r}[l["name"]]\n' + a)
+        b = 'for w in J["wide"] if J else []:'; assert s.count(b) == 1, b; s = s.replace(b, b.replace('J["wide"]', 'JIA(J["wide"])') + f'\n        w = {{**w, "dusk": next(v for k, v in {晚色!r}.items() if k in w["pic"])}} if "eve" not in w and any(k in w["pic"] for k in {晚色!r}) else w'); _存[t] = compile(s, str(t), 'exec')
     return _存[t]
 L.码 = 码
 换 = {}            # 没装的图先换上看：{游戏里图路径的结尾: 拿来换的图}。环境变量 HUAN = json
@@ -52,10 +63,10 @@ def 单():
         print(名, k, len(o))
     return o
 _exec = exec
-def 执行(c, d): _exec(c, d); 'whole' in d and 'CAM' in d and 快(d)
+def 执行(c, d): d['JIA'] = 摆; _exec(c, d); 'whole' in d and 'CAM' in d and 快(d)
 L.exec = 执行
 if __name__ == '__main__':
-    import os; 晚色.update(json.loads(os.environ.get('WANSE', '{}'))); 换.update(json.loads(os.environ.get('HUAN', '{}'))); 做, 夹 = A[0], Path(A[1]).resolve(); 夹.mkdir(parents=True, exist_ok=True); 午 = '中午' in A; 尾 = '_午' if 午 else ''
+    import os; 晚色.update(json.loads(os.environ.get('WANSE', '{}'))); 换.update(json.loads(os.environ.get('HUAN', '{}'))); 光降 = int(os.environ.get('GUANG', 0)); 加件.update(json.loads(os.environ.get('JIA', '{}'))); 做, 夹 = A[0], Path(A[1]).resolve(); 夹.mkdir(parents=True, exist_ok=True); 午 = '中午' in A; 尾 = '_午' if 午 else ''
     if 做 == '单': (夹 / '单.json').write_text(json.dumps(单(), ensure_ascii=False))
     else: 批 = json.loads((夹 / '单.json').read_text())[int(A[2]):int(A[3])]
     if 做 == '拍':

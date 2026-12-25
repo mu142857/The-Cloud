@@ -1241,7 +1241,7 @@ NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳�
     'look': dict(frames=[26, 10, 11, 12, 27], loop=False, note='头从右转到左，五个方向，看哪边脖子往哪边探，正对着缩回来。candy_cap.gd 按帽子在哪挑一格'), 'look_back': dict(frames=[26, 13, 14, 15, 16], loop=False, note='头没动，眼珠子先瞟到右边，瞪大一圈'),
     'bar': dict(frames=[17, 18, 19, 20, 20, 20], loop=False, note='护着糖缸：尾巴一甩，两手接住横过来，嘴张着。杆子不在图里，另画（糖把子_横.png）'), 'count': dict(frames=[21, 24, 22, 22, 24, 23, 23, 24, 22, 23, 25, 25, 25, 25], loop=False, note='探头看缸，一颗一颗点，点完愣住'),
     'sway': dict(frames=[28, 29, 30], loop=False, note='眯着眼跟着音乐盒晃头：右、正中、左。candy_cap.gd 按小调走到哪挑一格'),
-    'bow': dict(frames=[31, 31, 32, 33], loop=False, note='飞碟来了：嗓门最大的那个，两手捂住自己的嘴，眼睛往上翻。最后一格停住'), 'unbow': dict(frames=[34, 34, 34, 35, 35], loop=False, note='灯走了：眼睛先下来，手再松开，糖粘在嘴上扯出丝')}),
+    'bow': dict(frames=[31, 31, 32, 33], hold=[17, 18, 19, 20], loop=False, note='飞碟来了：嗓门最大的那个，两手捂住自己的嘴，眼睛往上翻。最后一格停住'), 'unbow': dict(frames=[34, 34, 34, 35, 35], loop=False, note='灯走了：眼睛先下来，手再松开，糖粘在嘴上扯出丝')}),
  'cui': ('sand_greens', '脆哥：卖菜的，一只蛤蟆，腮帮子一鼓就往菜上喷水。菜嫂的弟弟。不抓人', {'turn': dict(frames=[12, 13], loop=False, note='坐着把头转过来，最后一格已经朝着那边'),
     'bow': dict(frames=[14, 14, 15, 16, 17, 17, 17, 17, 17, 18], loop=False, note='飞碟来了：剩下的叶子塞进嘴，拽着叶帽两边往下一拉，蹲成一棵菜；半秒后前沿掀起一条缝，一只眼盯着自己的菜，停在这一格。灯照不到他，所以他不算没看见'), 'unbow': dict(frames=[18, 18, 19, 19], loop=False, note='灯走了：把帽子推上去')}),
  'ding': ('sand_crowd_08', '顶姐：顶罐子的，一截晒白的浮木，走路从来不用手扶。不挡路，不抓人', {
@@ -1249,7 +1249,7 @@ NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳�
     'pick': dict(frames=[30, 27, 26, 25, 25, 25, 29, 29, 25, 29, 29, 24, 23, 22, 21, 20, 19], loop=False, note='顶起罐子，1.7 秒。抱住，挣两下，1.1 秒离地'),
     'idle_bare': dict(frames=[30, 30, 31, 31, 42, 42, 43, 43, 43, 43, 42, 33, 33, 33, 33, 31], loop=True, note='空着头站着：眼皮耷下来，身子塌一截，歇过来抹一把汗'),
     'walk_bare': dict(frames=list(range(34, 42)), loop=True, note='空着头走，一格 1.6 像素'),
-    'bow': dict(frames=[44, 44, 45, 46], loop=False, note='飞碟来了：低不了头，一只手托着罐底，一只手够上去扶住罐口，膝盖弯下去半截，闭眼。最后一格停住'), 'unbow': dict(frames=[47, 47, 47, 48, 48], loop=False, note='灯走了：眼睛先往上瞧一眼罐子，再直起来'),
+    'bow': dict(frames=[44, 44, 45, 46], hold=list(range(19, 30)), bare=list(range(30, 44)), loop=False, note='飞碟来了：低不了头，一只手托着罐底，一只手够上去扶住罐口，膝盖弯下去半截，闭眼。最后一格停住'), 'unbow': dict(frames=[47, 47, 47, 48, 48], loop=False, note='灯走了：眼睛先往上瞧一眼罐子，再直起来'),
     'bow_bare': dict(frames=[49, 49, 50], loop=False, note='空着头：抱着自己蹲下去，头顶两片芽合上'), 'unbow_bare': dict(frames=[51, 51, 51, 52, 52], loop=False, note='空着头：睁眼，芽张开，直起来')})}
 ONLY = set()                                            # 这几位的动作整套换掉，旧的一段不留
 def out(n):

@@ -950,7 +950,8 @@ def main(only):
                 + [dict(no=7, a="sand_tukeng/坑壁梯顶", b="sand_tukeng/坑壁梯脚", requires="wet_ladder")],      # 湿印子：洞口那架梯子先收着（件.json 的 locked）。wet_wall 是闸板抬了没有，wet_ladder 是她头一回从洞里出来、把梯子放下去了没有，两样都归 wet_gate.gd 记
                 actions=[dict(q, of=f) for f, qs in spots.items() for q in qs if "tie" in q]      # 打结写在最前头：和「推推看」站在同一处，先轮到它
                 + [dict(at=at, flag=f, kind=word, other=other, reel=f"res://data/locks/{f}.json", **more.get(f, {})) for f, (_, word, at, other, _) in ROAD.items()] + [dict(at=ROAD[f][2], flag=f, of=f, **q) for f, qs in spots.items() for q in qs if "tie" not in q],
-                roads=[dict(no=7, a="sand_tukeng/坑壁梯顶", b="sand_qu_x3/岔渠口", requires="wet_wall")])
+                roads=[dict(no=7, a="sand_tukeng/坑壁梯顶", b="sand_qu_x3/岔渠口", requires="wet_wall"),
+                       dict(no=18, a="sand_yaopo/老窑井脚", b="sand_qu_x2/旧渠西头", requires="yao_lid_gone")])      # 大烟囱上那只飞碟给顶飞的时候冲开的砖墙（lid.gd）。它的总开关没开，这个标记就不会有，路口也就不通
     s = json.dumps({k: v for k, v in book.items() if not isinstance(v, list)}, ensure_ascii=False, indent=1)[:-2]
     for k in ("locks", "actions", "roads"): s += f',\n "{k}": [\n  ' + ",\n  ".join(json.dumps(q, ensure_ascii=False) for q in book[k]) + "\n ]"
     p.write_text(s + "\n}\n")

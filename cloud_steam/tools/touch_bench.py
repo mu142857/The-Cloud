@@ -1,5 +1,5 @@
 """街上能站上去的长凳：python3 -B tools/touch_bench.py，再 --import。
-站上去凳面往下弯一两格，腿不动（scripts/touch_things.gd 的 Bench）。写 art/newlook/touch/凳/图.png、data/maps/touch_凳_<块>.json，
+站上去凳面往下弯，两头腿上不动，她站在哪儿哪儿最深，松开往上弹过头一格（scripts/touch_things.gd 的 Bench）。写 art/newlook/touch/凳/图.png、data/maps/touch_凳_<块>.json，
 和 data/maps/sand_new.json 里那一块的 nodes、paths、open_ends（站的那条平台，两头走出去就下来）。凳子的图换了、挪了就重跑。"""
 import json
 from pathlib import Path
@@ -8,16 +8,25 @@ from PIL import Image
 import fresh
 R = Path(__file__).resolve().parent.parent
 BENCH = [("sand_ji_s1", "水铺的长凳"), ("sand_ji_s3", "客栈的长凳"), ("sand_ji_x4", "茶馆外的长凳"), ("sand_qu_s2", "茶铺的长凳")]
-SEAT = 4             # 凳面几行厚
+PEAK = [.18, .34, .5, .66, .82]      # 最深的地方在两条腿中间的几分之几：她站在哪头就用哪一个
+DEEP = [1, 2, 3, -1]                 # 一处四格：沉 1、沉 2（站着）、沉 3（刚落上去）、往上弹过头 1
 
 
-def bent(a, k):
-    """凳面弯 k 格：中间沉 k，两头少沉一格；露出来的上沿空着，腿顶那一两行让凳面盖住"""
-    h, w = a.shape[:2]; out = a.copy(); out[:SEAT] = 0; u = np.abs(np.arange(w) - (w - 1) / 2) / (w / 2)
-    for x in range(w):
-        d = k if k == 1 and u[x] < .8 or k == 2 and u[x] < .55 else k - 1
-        out[d:d + SEAT, x] = np.where(a[:SEAT, x, 3:] > 0, a[:SEAT, x], out[d:d + SEAT, x])
-        for y in range(d): out[y, x] = 0
+def legs(a):
+    """左腿的右边、右腿的左边在第几列：中间那段凳面才弯"""
+    k = a[..., 3] > 0; row = max((r for r in k[5:]), key=lambda r: int((np.diff(r.astype(int)) == 1).sum()) * 100 - r.sum()); x = np.flatnonzero(row); gap = np.argmax(np.diff(x)); return int(x[gap]), int(x[gap + 1])
+
+
+def dip(w, l, r, p, k):
+    """每一列沉几格：腿上 0，往里一格一格下去，p 那里最深"""
+    u = np.clip((np.arange(w) - l) / (r - l), 0, 1); t = np.where(u <= p, u / p, (1 - u) / (1 - p)); return (np.sign(k) * np.floor(abs(k) * np.sin(t * np.pi / 2) + .5)).astype(int)
+
+
+def bent(a, d):
+    """上头多留一行，往上弹那格用。每一列从凳面到下头第一个空当这一段一起挪，腿和横档不动"""
+    h, w = a.shape[:2]; out = np.zeros((h + 1, w, 4), np.uint8); out[1:] = a
+    for x in np.flatnonzero(d):
+        solid = a[:, x, 3] > 0; top = int(np.argmax(solid)); n = int(np.argmin(np.append(solid[top:], False))); n = min(n, 7); out[1 + top:1 + top + n, x] = 0; out[1 + top + d[x]:1 + top + d[x] + n, x] = a[top:top + n, x]
     return out
 
 
@@ -26,10 +35,12 @@ def main():
     for h in (R / "data/maps").glob("touch_凳_*.json"): h.unlink()
     for b, n in BENCH:
         p = next(q for q in fresh.walk(b, True)["props"] if q["id"] == n); a = np.array(Image.open(R / f"art/newlook/areas/{b}/props/{n}.png").convert("RGBA")); h, w = a.shape[:2]; cells = []
-        for k in range(3): rows.append((Image.fromarray(bent(a, k) if k else a), 1 + k * (w + 1), y)); cells.append([1 + k * (w + 1), y, w, h, w // 2, 0])
-        y += h + 1; x0, top = p["at"]; L, Q = n + "左", n + "右"
+        l, r = legs(a); dips = []
+        for p_, q in enumerate(PEAK):
+            for i, k in enumerate(DEEP): d = dip(w, l, r, q, k); u = 1 + (p_ * 4 + i) * (w + 1); rows.append((Image.fromarray(bent(a, d)), u, y)); cells.append([u, y, w, h + 1, w // 2, 1]); dips.append(d.tolist())
+        y += h + 2; x0, top = p["at"]; L, Q = n + "左", n + "右"
         (R / f"data/maps/touch_凳_{b}.json").write_text(json.dumps({"_comment": "tools/touch_bench.py 生成，不要手改", "id": "凳_" + b, "block": b, "pic": "res://art/newlook/touch/凳/图.png", "props": "", "dust": False, "rect": [x0 - 60, top - 80, w + 120, 160], "soil": [[0, "#a97f66", "#8a5f49", "#6b4438"]],
-            "pics": {n: {"cells": cells, "tight": w}}, "things": [{"kind": "长凳", "pic": n, "prop": n, "x": x0 + w / 2, "y": top, "w": w, "key": n}]}, ensure_ascii=False) + "\n")
+            "pics": {n: {"cells": cells, "tight": w, "legs": [l, r], "peak": PEAK, "dips": dips}}, "things": [{"kind": "长凳", "pic": n, "prop": n, "x": x0 + w / 2, "y": top, "w": w, "key": n}]}, ensure_ascii=False) + "\n")
         i = next(i for i, l in enumerate(lines) if l.startswith(f'  "{b}": {{')); e = next(j for j in range(i, len(lines)) if lines[j].startswith("  }"))
         own = json.loads("{" + "\n".join(lines[i:e]) + "}}")[b]; nodes = {L: [x0, top], Q: [x0 + w, top]}; path = {"a": L, "b": Q, "kind": "platform", "points": [[x0, top], [x0 + w, top]]}
         for key, new, had in (("nodes", nodes, own.get("nodes", {})), ("paths", path, [g for g in own.get("paths", []) if g["a"] != L]), ("open_ends", [L, Q], [g for g in own.get("open_ends", []) if g not in (L, Q)])):

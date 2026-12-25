@@ -2,7 +2,7 @@ extends Node2D
 ## 铜铃给缸婆。大耳朵清了以后，包里的铜铃没别的用处，她要：站到她跟前按 E，她从裂缝里伸手接过去，给四串陶片（economy.json 里写好的价，这里只叫 eco.sell）。设计 → ../云/docs/砂岩星球/做法_铜铃给缸婆.md
 ## 给过以后（存档 gang_bell_given）她每数完一遍，停一下，举着铃摇一下。下午她不数，光伸手，就不响。
 ## 没有铃的时候，她数两遍，拿陶片敲一下缸，闷的，愣一下，又从头数：看得出她想要个响。
-## 包里有铃、从她身前走过：铃在包里叮一声，她停下手，从裂缝里把手伸出来摊着，手指勾两下；走开就缩回去。摊着的时候按 E 就给她。
+## 包里有铃、从她身前走过：铃在包里叮一声（塞了布的不响，她看得见），她停下手，从裂缝里把手伸出来摊着，手指勾两下；走开就缩回去。摊着的时候按 E 就给她。
 ## 老瘪要是坐在她旁边（换地方的日子，晌午），铃一响，触角弹开竖着听两秒。
 ## 图全是现成的：接铃用 reach，摇铃是举着陶片的两格来回放，铃是包里那张小图。main.gd 的 load_area() 里建。
 
@@ -46,6 +46,7 @@ var _voice: AudioStreamPlayer
 var _palm: float = -1.0                   # 手伸出来几秒了，-1 = 没伸
 var _back: float = -1.0                   # 缩回去几秒了
 var _tap: float = -1.0                    # 敲缸敲了几秒
+var _mute: bool = false                   # 递过去的是塞了布的那只
 var _held_out: bool = false               # 递的时候她手已经摊着
 var _rounds: int = 0                      # 没有铃的时候数了几遍
 
@@ -91,6 +92,10 @@ func _same_room() -> bool:
 func _offers() -> bool:
 	return is_instance_valid(her) and _give < 0.0 and not main.flag(FLAG) and main.flag("ear_gone") and law.eco.count(WHAT) > 0
 
+## 手里只剩塞了布的那只：晃着不响（和 big_ear.gd 的 _muffled 一个问法）
+func _muffled() -> bool:
+	return main.flag("bell_stuffed") and not main.flag("bell_clear") and law.eco.count(WHAT) == 1
+
 ## 从她身前走过
 func _passing() -> bool:
 	if not _offers() or main.busy or main.player.carried or main.player.look.disguised(): return false
@@ -109,9 +114,11 @@ func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("hint_bell_give")]) if near() else PackedStringArray()
 
 func _hand_it() -> void:
+	var mute: bool = _muffled()
 	var got: Dictionary = law.eco.sell("gangpo", WHAT, false, true)
 	if not got.ok: return
 	main.open_up(FLAG)
+	_mute = mute
 	var ready: bool = _palm >= OUT.size() * 0.1                     # 手已经摊着了：不缩回去重来，铃直接飞过去
 	_give = 0.3 if ready else 0.0
 	_ring = -1.0
@@ -174,7 +181,7 @@ func _hand_out(dt: float) -> void:
 		if _palm < 0.0:
 			_palm = -STOP
 			_tap = -1.0
-			_chime()
+			if not _muffled(): _chime()
 			return
 	elif _palm > -1.0 and _back < 0.0:
 		if _palm < 0.0: _palm = -1.0                                 # 手还没伸，人已经走了
@@ -243,7 +250,7 @@ func _giving(dt: float) -> void:
 		her.lead("reach", her.facing)
 		her.look.play("reach", her.facing, 0.0)
 		her.look._i = 6
-	if was < TAKE[1] and _give >= TAKE[1]: law.sfx("clay_bell")
+	if was < TAKE[1] and _give >= TAKE[1]: law.sfx("pat" if _mute else "clay_bell")          # 塞着布的落在手心是闷的，收进缸里她才把布抽掉
 	for i in _paid: if was < PAY + 0.12 * i and _give >= PAY + 0.12 * i: law.sfx("pickup" if i == _paid - 1 else "pat")
 	if was < 2.0 and _give >= 2.0:
 		her.led = {}

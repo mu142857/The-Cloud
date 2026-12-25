@@ -113,7 +113,7 @@ static func _lit(spec: Dictionary) -> bool:
 
 ## 写了 dusk 的傍晚乘到这个颜色：集市后排的剪影，照平常那样乘会比落日后的天还亮。平常那份 air.gd 已经乘了，这里只补差的
 func _wide_tone(spec: Dictionary, night: float) -> Color:
-	var lit: Array = area.main.air.spec["时段"]["evening"]["亮"]
+	var lit: Array = area.main.air.spec["时段"]["evening"]["远" if float(spec.get("speed", 1.0)) < 1.0 else "亮"]      # 走得比地面慢的（坡后头两张）底下乘的是「远」
 	var c := func(i: int) -> float: return lerpf(1.0, float(spec.dusk[i]) / float(lit[i]), night)
 	return Color(c.call(0), c.call(1), c.call(2))
 

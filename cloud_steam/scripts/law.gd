@@ -29,6 +29,7 @@ const CELLAR := preload("res://scripts/cellar_door.gd")
 const STABLE := preload("res://scripts/stable_door.gd")
 const WET := preload("res://scripts/wet_gate.gd")
 const CART := preload("res://scripts/jar_cart.gd")
+const LID := preload("res://scripts/lid.gd")
 const GAP := 34.0                    # 一组两个人隔多远
 const LEG := 150.0                   # 走多远停一下回头看
 const WALK_OFF := 1.2                # 拎着走几秒，画面才暗下去
@@ -54,6 +55,7 @@ var drone: Node2D:                   # 压得最重的那只；都离得远就�
 var ride: Node2D                     # 正带着她走、灯照得到的东西（吊粮袋）：她骑上去写进来，放手叫 let_go()
 var scale: Node2D                    # 趴在牌坊上的大秤，见 big_scale.gd
 var cellar: Node2D                   # 水窖后门，见 cellar_door.gd
+var lid: Node2D                      # 坐在窑坡大烟囱上的那只飞碟，见 lid.gd。data/lid.json 的 on 关着就没有
 var stable: Node2D                   # 车马店边上那扇小门，牛顶着，见 stable_door.gd
 var wet: Node2D                      # 坑壁上的湿印子、岔渠底的闸板，见 wet_gate.gd
 var cam_off := Vector2.ZERO          # 镜头挪开多少（main._cam_target 加上）
@@ -265,7 +267,7 @@ func _tuck(d: Node2D) -> void:
 
 ## 这一段该有哪几只
 func _saucers() -> Array:
-	return (JSON.parse_string(FileAccess.get_file_as_string(DRONE.LIST)) as Dictionary).list.filter(func(q): return (_now(q) or not _errand(q).is_empty()) and (not q.has("if") or main.flag(str(q["if"]))) and not main.flag(str(q.get("gone", ""))))
+	return ((JSON.parse_string(FileAccess.get_file_as_string(DRONE.LIST)) as Dictionary).list + LID.saucer()).filter(func(q): return (_now(q) or not _errand(q).is_empty()) and (not q.has("if") or main.flag(str(q["if"]))) and not main.flag(str(q.get("gone", ""))))
 
 ## 这会儿要不要照 while 那条路飞：托了她去拿章，还没拿到。大缸没建（图没到）就没有这回事
 func _errand(q: Dictionary) -> Dictionary:
@@ -346,6 +348,7 @@ func _fly() -> void:
 	tether = null
 	cellar = null
 	stable = null
+	lid = null
 	wet = null
 	pickings = null
 	cart = null
@@ -388,6 +391,11 @@ func _fly() -> void:
 	stable = STABLE.new()
 	a.add_child(stable)
 	stable.build(self)
+	lid = LID.new()
+	a.add_child(lid)
+	if not lid.build(self):
+		lid.free()
+		lid = null
 	wet = WET.new()
 	a.add_child(wet)
 	wet.build(self)
@@ -437,7 +445,7 @@ func roaring() -> bool:
 
 ## 这个路口现在走不走得过去（main.gate_now 问）
 func shut(gate: Dictionary) -> bool:
-	return is_instance_valid(cellar) and cellar.shut(gate) or is_instance_valid(stable) and stable.shut(gate)
+	return is_instance_valid(cellar) and cellar.shut(gate) or is_instance_valid(stable) and stable.shut(gate) or is_instance_valid(lid) and lid.shut(gate)
 
 func reset() -> void:
 	_run += 1
@@ -574,6 +582,7 @@ func _physics_process(dt: float) -> void:
 	_claimed = _claimed.filter(func(c): return c[1] > main.clock)
 	# 镜头：带弹簧的平滑，起步和停下都是慢的
 	var up: float = scale.look_up() if is_instance_valid(scale) else 0.0          # 走近大秤，镜头抬一点，看得见锅顶
+	if is_instance_valid(lid): up += lid.look_up()            # 走到坡顶，抬到看得见烟囱口
 	var side: Vector2 = drinker.look() if is_instance_valid(drinker) else Vector2.ZERO      # 走近塌井，往它那边挪
 	if is_instance_valid(big_ear): side += big_ear.look()      # 站在水帘台上，抬一点看得见喇叭朝哪边
 	if is_instance_valid(flood): side += flood.look()          # 头一次从水窖后门到渠尾，往西看一回浪

@@ -69,6 +69,7 @@ func _slept() -> bool:
 func _other() -> void:
 	var odd := _slept() and int(main.memory.slept) % 2 == 0
 	var need: Dictionary = book()["隔天"]
+	main.set_flag("slept_once", _slept())      # 第二天起天天都在的（茶馆二楼听书的）。不进存档
 	for k: String in need: main.set_flag(k, odd and (need[k] == "" or main.flag(str(need[k]))))
 
 ## 该走到第几段了

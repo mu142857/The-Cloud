@@ -13,6 +13,20 @@ const LOOK := preload("res://scripts/patrol_look.gd")
 
 enum { IDLE, ACT, WALK, TURN }
 
+## 图里有东西正在半空的那几格：飞碟来了，人停下之前先把它放完，一格一格走到右边写的那格。-1 = 站着的第一格
+const MIDAIR := {
+	"sand_canalkid": {6: 7, 7: 8, 8: 9, 9: 10, 10: 11},                     # 水滴砸下来，他蹦起来再落地，抱着头
+	"sand_diansao": {9: 10, 10: 11, 11: 12, 12: 13},                       # 扔出去的草
+	"sand_dredger": {6: 7, 7: 8, 8: 9, 9: 10, 10: 11},                      # 甩出去的泥
+	"sand_dunzi": {6: 7, 7: 8, 8: 9, 9: 10, 10: -1},                        # 泼出去的水
+	"sand_jarkeeper": {8: 10, 9: 10},                                      # 倒着的那条线
+	"sand_jiaoshu": {8: 10, 9: 10, 10: 4},                                 # 挠下来的灰
+	"sand_kid": {4: 5, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10, 10: 11, 11: 12},     # 抛起来的陶片，接住了再停
+	"sand_manyi": {4: 11, 5: 11, 6: 10, 7: 10, 8: 7, 9: 10, 10: 11},       # 苍蝇飞走了，手放下来
+	"sand_pickpocket": {10: 9, 11: 9},                                     # 吹出来的口哨
+	"sand_porter": {12: 13, 13: 14, 14: 15, 15: 16, 16: 17},                # 颠掉的那片，掉到地上
+}
+
 var ground_fn: Callable
 var spec := {}
 var look: Node2D
@@ -25,6 +39,12 @@ var led := {}                               # 别人（pickings.gd）让他做�
 var _jolt := []                              # 旁边有东西塌下来，愣一下：[[图里第几格, 停几拍], …]。空的 = 没事
 var _jolt_t := 0.0
 var _seat: Node2D
+var _duck := ""                             # 飞碟来了，正放哪一段：bow / cower 缩下去，cower_hold 缩着，unbow / uncower 松开。空的 = 没缩
+var _bare := ""                             # 头上空着的那套后面带 _bare（顶姐没顶罐子、盖盖没帽子）
+var _kept := []                             # 缩之前放到哪儿了：[动作, 第几拍, 这一拍过了多久, 朝哪]，松开以后从这儿接着放
+var _still := false                         # 他自己觉得飞碟还在：来的时候跟着 hush，走的时候离她近的先松
+var _late := -1.0                           # 还要等几秒才松，-1 = 还没开始数
+var _air_t := 0.0                           # 半空那一格过了多久
 var _acted := false                         # 走路的人：这一趟到头以后招牌动作做过了没有
 
 func setup(s: Dictionary) -> void:
@@ -57,7 +77,7 @@ func _next(s: int) -> void:
 	_st = 0.0
 
 func _physics_process(dt: float) -> void:
-	if _hushed(): return
+	if _hushed(dt): return
 	if not _jolt.is_empty() and led.is_empty() and _flinch(dt): return
 	if not led.is_empty():
 		_stand()
@@ -110,16 +130,93 @@ func _all() -> float:
 	for k in _times() - 1: t += _gap(k)
 	return t
 
-## 飞碟到了跟前：手里的停下，站着不动，图里有 bow（低着头）就低头。它走远了接着做刚才的
-func _hushed() -> bool:
+## 飞碟到了跟前：手里的停下，站着不动，图里有 bow 就缩一下。它走远了先放完 unbow，再接着做刚才的
+func _hushed(dt: float) -> bool:
 	var a: Node2D = get_parent() as Node2D
 	var main: Variant = a.get("main") if a else null
 	var air: Variant = main.get("air") if main else null
-	if air == null or air.hush < 0.6: return false
-	if look.book.anims.has("bow"): look.play("bow", facing, get_physics_process_delta_time())
-	elif away(): look.play("turn", facing, 0.0)              # 低着头那一格
-	elif step == WALK: look.play(str(spec.get("base", "idle")), facing, 0.0)
+	if air == null: return false
+	var hush: bool = air.hush >= 0.6 if look.book.anims.has("cower") else _slow(main, air.hush >= 0.6, dt)
+	if _ducks(main, hush, dt): return true
+	if not hush: return false
+	if away(): look.play("turn", facing, 0.0)              # 低着头那一格
+	elif step == WALK and led.is_empty(): look.play(str(spec.get("base", "idle")), facing, 0.0)
+	else: _land(dt)
+	if spec.has("lift"): _stand()                          # 脚底下的袋子刚被抽走的（mud_bag.gd）：照样掉下来
 	return true
+
+## 飞碟走了，离她近的先松开，远的后松开，差零点几秒。有人正叫他做动作的不等。
+## 卖东西的（有 cower）不走这里：灯从谁跟前过去，谁先松
+func _slow(main: Variant, hush: bool, dt: float) -> bool:
+	if hush:
+		_still = true
+		_late = -1.0
+	elif _still:
+		if _late < 0.0: _late = late(position.distance_to(main.player.position), absi(hash(str(spec.get("name", spec.who)))))
+		_late -= dt
+		if _late <= 0.0 or _duck == "" and not led.is_empty(): _still = false
+	return _still
+
+## 离她 far 像素的人晚几秒松开。no = 他自己的一个数，一样远的也差一点点。街上的人也用（crowd.gd）
+static func late(far: float, no: int) -> float:
+	return minf(far / 480.0, 1.0) * 0.8 + 0.012 * (no % 10)
+
+## 手里的东西已经飞出去了：接着放，到它落完再停。这几格算放过了，松开以后不重来
+func _land(dt: float) -> void:
+	var to: Dictionary = MIDAIR.get(look.who, {})
+	if look._anim == "" or not to.has(look.frame):
+		_air_t = 0.0
+		return
+	_air_t += dt
+	if _air_t < 0.099: return
+	_air_t = 0.0
+	var all: Array = look.book.anims[look._anim].frames
+	var was: int = look._i
+	var k: int = all.find(float(to[look.frame]), was)
+	if k < 0:
+		look._show(int(look.book.anims.idle.frames[0]), facing)
+		k = was + 1
+	else:
+		look._i = k
+		look._t = 0.0
+		look._show(int(all[k]), facing)
+	if led.is_empty(): _st += 0.1 * (k - was)
+
+## 缩、停住、松开。返回 true = 这一帧归它管。
+## 有 cower 的（卖罐子的、卖布的）看灯到没到他跟前（law.looming），别人看 hush。缩到一半灯就走了，也先缩完再松开。
+## 图的 json 里 bow 可以写两样，都是图里第几格：hold = 正在这几格的不缩，手里的停在半空；bare = 这几格头上空着，放 _bare 那套
+func _ducks(main: Variant, hush: bool, dt: float) -> bool:
+	var all: Dictionary = look.book.anims
+	var down := "cower" if all.has("cower") else "bow"
+	if not all.has(down): return false
+	var near := hush
+	if down == "cower":
+		var law: Node = main.people.law if main.people != null else null
+		near = law != null and law.looming(position.x)
+	if _duck == "":
+		if not near or float(look.frame) in all[down].get("hold", []): return false
+		_bare = "_bare" if float(look.frame) in all[down].get("bare", []) else ""
+		_kept = [look._anim, look._i, look._t, facing]
+		_duck = down
+	elif look.done():                                      # 循环的那段（cower_hold）每一帧都算放完
+		if _duck == "un" + down:
+			if near: _duck = down
+			elif not hush: return _rise()
+		elif near: _duck = down + "_hold" if all.has(down + "_hold") else _duck
+		elif all.has("un" + down + _bare): _duck = "un" + down
+		else: return _rise()
+	look.play(_duck + _bare, int(_kept[3]), dt)
+	return true
+
+func _rise() -> bool:
+	_duck = ""
+	look._anim = _kept[0]
+	look._i = _kept[1]
+	look._t = _kept[2]
+	return false
+
+## 正缩着，或者正松开。别处要挪他、换他的动作，先问这个（pickings.gd、candy_cap.gd）
+func ducking() -> bool: return _duck != ""
 
 ## 旁边有东西塌下来：过 wait 秒抬头、往后缩，完了坐回去接着做自己的事。opens.gd 叫，数在 tools/locks_make.py 的 STARTLE
 func startle(poses: Array, wait: float) -> void:
@@ -145,7 +242,8 @@ func lead(anim: String, face: int) -> void:
 	led = {"anim": anim}
 	facing = face
 	if _seat: _seat.scale.x = face
-	look._anim = ""
+	if _duck == "": look._anim = ""
+	else: _kept = ["", 0, 0.0, _kept[3]]                   # 缩着的时候有人叫他换动作：缩完再从头放，不打断
 
 func shift(dx: float) -> void:
 	_x += dx

@@ -4,12 +4,6 @@
 import sys, types, tempfile; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H.parent / '把关')); A = sys.argv[1:]; sys.argv = ['看']
 import 连着走 as W, 打磨 as M; from PIL import Image, ImageDraw; import numpy as np
 V, P, G = M.book()
-import hang_sim                                                    # 吊着的小东西（路牌上的红布那些），看图工具还不认：照停着的样子贴
-if 'dangle' not in hang_sim.MAKE:
-    class 吊着:
-        def __init__(s, d, host): s.d = d
-        def paint(s, back, main): [main.cell(g['cell'], *g['at']) for g in s.d['bits']]
-    hang_sim.MAKE['dangle'] = 吊着
 街 = [(x, y) for x, y in zip(range(3960, 5521, 120), np.interp(range(3960, 5521, 120), [3960, 4120, 4480, 4650, 4840, 5060, 5240, 5520], [404, 411, 402, 447, 411, 392, 407, 411]))]
 河 = [(6530, 693), (6670, 825)] + [(x, float(np.interp(x, [6800, 7080, 7490, 7695, 7940, 8128, 8360, 8640, 9090, 9300], [948, 958, 970, 959, 950, 946, 956, 964, 958, 948]))) for x in range(6800, 9301, 120)]
 def 拍(x, y, 段='noon', 净=False, 镜=None):

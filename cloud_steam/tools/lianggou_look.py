@@ -176,6 +176,7 @@ def shot():
         if now not in book["open"]: held.append(one["hang"])
         if now in book["open"] and "tie" in book: k = book["tie"]; add(301.56, lambda im, book=book, k=k: reel(im, book, [k["cell"], *k["at"]]))      # 拴在梯子上的那根绳
         for l, q in zip(book["layers"], book["frames"][now]): add({"gou": 301.55, "top": 308.9}.get(l, Z.get(l, 300) + .4), lambda im, book=book, q=q: reel(im, book, q))
+    for one, at in hang_rest.vines("后")[0]: add(301.45, lambda im, one=one, at=at: put(im, dye(one, "近") if night else one, at[0] - CX, at[1] - CY))      # 桥底下那四束大藤
     add(301.5, lambda im: put(im, (lambda t: dye(t, "近") if night else t)(hang_rest.still("凉沟", CX, CY, 480, 270, held)), 0, 0))      # 吊桥、梯子、码头板
     if night:
         for t, x, y in hang_rest.lamps("凉沟"): add(301.6, lambda im, t=t, x=x, y=y: put(im, t, x - CX, y - CY, night))
@@ -200,10 +201,15 @@ def shot():
             if near <= 0: continue
             d = Image.new("RGBA", (2 if turn > .55 and i % 3 == 0 else 1, 1), (246, 240, 202, 255) if turn > -.35 else (222, 219, 158, 255)); put(im, dye(d, "近") if night else d, x - CX, y - CY, min(near / G["fluff"]["edge"], 1))
     if not room: add(zz(G["fluff"]["z"]), fluff)
+    def hung(name, z):                                              # 最靠前的大藤，和那两张前景一样走、一样变色
+        v, speed = hang_rest.vines(name); k = smooth(952, 1000, CX)
+        for one, at in v:
+            if not room and k: add(z, lambda im, one=one, at=at: put(im, dye(one, "前") if night else one, at[0] - math.floor((CX - 1000) * speed[0] + .5), at[1] - CY, k))
     for q in G["front"]:
         if room or any(k in q and not q[k][0] <= v <= q[k][1] for k, v in (("cam_x", CX), ("cam_y", CY))): continue
         k = smooth(*q["edge"], CX) if "edge" in q else 1
         if k: item(q, zz(q["z"]) if "z" in q else 500, ref=q["ref"], a=k)
+    hung("远", 500.5); hung("近", 501)
     shown = smooth(.55, 1, face)
     if face:
         q = load(G["facade"]["pic"]); black = np.array(q); black[..., :3] = black[..., :3] * [.055, .035, .026]; black = black[:MOUTH["floor"] - G["facade"]["at"][1]]; black = Image.fromarray(black)

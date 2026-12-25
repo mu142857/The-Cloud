@@ -769,12 +769,14 @@ class Plank extends Thing:
 	func paint(on: Node2D) -> void:
 		if pic.has("cells"): host.put(on, pic, 0, x, y + lv, flip)
 
-# ================================================================ 长凳：站上去凳面往下弯一两格，腿不动
-## 凳子还是 town 里那件小物件（d.prop），这里只换它显示哪一格（tools/touch_bench.py 出的 0、1、2：弯几像素）。站的那条平台在 sand_new.json 里
+# ================================================================ 长凳：站上去凳面往下弯，腿不动；她站在哪儿哪儿最深，松开往上弹过头一格
+## 凳子还是 town 里那件小物件（d.prop），这里只换它显示哪一格。格子和每一列沉几像素是 tools/touch_bench.py 出的：
+## 最深的地方五处，一处四格（沉 1、2、3、弹上去 1）。站的那条平台在 sand_new.json 里
 class Bench extends Plank:
 	var _idx := -1
 	var _node: Sprite2D
-	var _shown := 0
+	var _shown := -1                          # 现在是第几格，-1 = 原图
+	var _peak := 2
 	func setup() -> void:
 		super.setup()
 		_idx = host.area.town._index.get(str(host.spec.block) + "/" + str(d.prop), -1)
@@ -782,23 +784,32 @@ class Bench extends Plank:
 	func step(dt: float) -> bool:
 		if gone: return false
 		super.step(dt)
+		if pushed:
+			var u: float = (float(host.me.x) - x + half - float(pic.legs[0])) / float(pic.legs[1] - pic.legs[0])
+			for i: int in pic.peak.size(): if absf(u - float(pic.peak[i])) + 0.02 < absf(u - float(pic.peak[_peak])): _peak = i
 		var node: Sprite2D = host.area.town.props[_idx].node      # 走远了 town 会放掉，再来是新的一个
-		if node == null or node == _node and _shown == maxi(lv, 0): return false
-		_node = node
-		_shown = maxi(lv, 0)
+		var now := _cell()
+		if node == null or node == _node and _shown == now: return false
 		if not node.has_meta("stand"): node.set_meta("stand", node.texture)
-		if _shown == 0:
+		if node != _node and is_instance_valid(_node) and _shown >= 0: _node.offset.y += 1.0
+		if (_shown < 0 or node != _node) and now >= 0: node.offset.y -= 1.0      # 弯的格子上头多一行
+		elif node == _node and _shown >= 0 and now < 0: node.offset.y += 1.0
+		_node = node
+		_shown = now
+		if now < 0:
 			node.texture = node.get_meta("stand")
 			return false
 		var one := AtlasTexture.new()
-		var c: Array = pic.cells[_shown]
+		var c: Array = pic.cells[now]
 		one.atlas = host.tex
 		one.region = Rect2(c[0], c[1], c[2], c[3])
 		node.texture = one
 		return false                              # 画的是 town，不用重画这边的画布
-	func sag(f: Vector2) -> int:              # 两头少沉一格，和图一样
-		var k := maxi(super.sag(f), 0)
-		return k if k == 0 or absf(f.x - x) / half < (0.8 if k == 1 else 0.55) else k - 1
+	func _cell() -> int: return -1 if lv == 0 else _peak * 4 + (lv - 1 if lv > 0 else 3)
+	func sag(f: Vector2) -> int:              # 她脚下那一列沉了几格
+		if super.sag(f) <= 0: return 0
+		var dips: Array = pic.dips[_cell()]
+		return int(dips[clampi(int(f.x - x + half), 0, dips.size() - 1)])
 	func _crumbs(_k: int) -> void: pass
 	func paint(_on: Node2D) -> void: pass
 
