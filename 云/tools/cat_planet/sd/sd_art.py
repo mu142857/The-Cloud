@@ -7,7 +7,7 @@
 这张是把整间（10×5 屏）压进 720×270 的一张「主梗图」，不是最后的布局：口子的真位置看 docs/猫娘星球/房间表.md。
 主梗：全镇唯一「官方」的挖宝办法是一把立在车上的大猫砂铲，筛了多少年，筛出来的只有挖宝的人。
 从左到右：横着停死的铲砂车和大猫砂铲（西口，堵着的捷径 11）→ 满地的坑和「这儿没有」→
-先插好牌子再开挖的大个子 → 藏宝图摊 → 挖宝的大坑（坑底有灯光，有人趴着听）。
+先插好牌子、铲子还没动的大个子 → 藏宝图摊 → 挖宝的大坑（坑底有灯光，有人趴着听）。
 远处：炮口、一直排到天边的牌子。人物全是占位。
 """
 import sys, math
@@ -213,7 +213,7 @@ def scoop_truck(c):
     # 铲底睡着一个挖宝的（占位小个子）：筛了这么多年，筛出来的只有人
     lip = y1 - 6
     boy(c, 106, lip, pose='sit')
-    c.put(c.line([(121, lip - 1), (132, lip - 24)], 1), WOODD, 0); c.put(c.poly([(130, lip - 24), (136, lip - 26), (137, lip - 33), (132, lip - 31)]), TECH, 0)
+    shovel(c, 133, lip - 38, lip, lean=-6)                                              # 他的铲子靠在旁边
     text5(c, 96, lip - 40, 'z', CREAM); text5(c, 89, lip - 49, 'Z', CREAM)
     # 槽里往下漏的砂帘
     r = np.random.default_rng(37)
@@ -292,58 +292,20 @@ def boy(c, x, gy, pose='stand', coat=BLUE, flip=False):
     return body | head | hair
 
 
-def digger(c, cx, sy):
-    """先插好牌子再开挖的大个子（占位），腰以下在坑里。sy 是坑沿。"""
+def shovel(c, x, y0, y1, lean=0, blade_up=False):
+    """一把看得出是铲子的铲子：D 形把手、细杆、带肩的尖头铲面。(x,y0) 是把手顶，y1 是铲尖；lean 是铲尖比把手偏多少格。"""
     X, Y = c.XX, c.YY
-    parts = []
-    torso = c.poly(spline([(cx - 34, sy + 12), (cx - 38, sy - 26), (cx - 32, sy - 52), (cx - 14, sy - 64), (cx + 14, sy - 64),
-                           (cx + 32, sy - 52), (cx + 38, sy - 26), (cx + 34, sy + 12)], False, 10))
-    r = relief(torso, 16, 1.6)
-    c.put(torso, RED, q(2.3 * r - .2) - 1. * spots(X, Y, 9, 6, 141, .55))
-    stripe = ((Y - sy + 3 * ((X - cx) / 30.) ** 2).astype(int) % 9 < 2)
-    c.put(torso & stripe & (Y > sy - 50), CREAM, q(2.3 * r - 1.2))
-    belly = torso & (Y > sy - 6 - 2 * np.cos((X - cx) / 12.)); c.put(belly, FUR, q(1.8 * r)); parts.append(belly)
-    c.add(torso & ~belly & np.roll(belly, -1, 0), -2.)
-    # 铲子：斜着举过肩，刚扬出去一铲
-    shaft = c.line([(cx - 44, sy - 14), (cx + 46, sy - 78)], 3); c.put(shaft, WOOD, 0); c.add(shaft & np.roll(shaft, 1, 0) & np.roll(shaft, -1, 0), 1.)
-    blade = c.poly([(cx + 42, sy - 84), (cx + 54, sy - 92), (cx + 68, sy - 86), (cx + 62, sy - 70), (cx + 48, sy - 70)]); solid(c, blade, TECH, 4., 0., 1.6)
-    # 两只手
-    armL = c.poly(spline([(cx - 30, sy - 54), (cx - 46, sy - 44), (cx - 52, sy - 24), (cx - 44, sy - 8), (cx - 32, sy - 10), (cx - 34, sy - 28), (cx - 22, sy - 46)], True, 8))
-    solid(c, armL & (Y < sy - 34), RED, 6., -.3, 1.8); a2 = armL & (Y >= sy - 34); solid(c, a2, FUR, 6., 0., 1.8); parts.append(a2)
-    armR = c.poly(spline([(cx + 24, sy - 56), (cx + 40, sy - 50), (cx + 44, sy - 66), (cx + 34, sy - 80), (cx + 24, sy - 74), (cx + 28, sy - 64), (cx + 20, sy - 46)], True, 8))
-    solid(c, armR & (Y > sy - 62), RED, 6., -.2, 1.8); a3 = armR & (Y <= sy - 62); solid(c, a3, FUR, 5., .3, 1.8); parts.append(a3)
-    c.cast(armL, 2, 1, 1.5, on=torso)
-    # 头
-    hy = sy - 74
-    for sx in (-1, 1):
-        ear = c.poly([(cx + sx * 8, hy - 9), (cx + sx * 15, hy - 22), (cx + sx * 20, hy - 4)]); solid(c, ear, FUR, 3., 0., 1.4); parts.append(ear)
-        c.put(c.poly([(cx + sx * 11, hy - 9), (cx + sx * 15, hy - 17), (cx + sx * 17, hy - 7)]), PINK, -1)
-    head = c.poly(spline([(cx - 20, hy + 2), (cx - 17, hy - 11), (cx, hy - 16), (cx + 17, hy - 11), (cx + 20, hy + 2),
-                          (cx + 22, hy + 12), (cx + 12, hy + 20), (cx - 12, hy + 20), (cx - 22, hy + 12)], True, 10))
-    solid(c, head, FUR, 9., .4, 2.0); parts.append(head)
-    c.cast(head, 0, 3, 2., on=torso)
-    for dx in (-3, 0, 3): c.put(c.rect(cx + dx, hy - 14, cx + dx, hy - 11 + abs(dx) // 3), FURD, 0)
-    mz = c.ell(cx - 9, hy + 4, cx + 9, hy + 16); c.put(mz, CREAM, q(.5 + 1.2 * relief(mz, 4)))
-    c.put(c.rect(cx - 1, hy + 5, cx + 1, hy + 5) | c.pts([(cx, hy + 6)]), PINK, -1)
-    c.put(c.pts([(cx, hy + 7), (cx, hy + 8)]) | c.rect(cx - 4, hy + 9, cx + 4, hy + 9), HAIR, -1)
-    for sx in (-1, 1):                                                               # 呆呆的圆眼睛，看着铲子
-        ex = cx + sx * 11
-        c.put(c.rect(ex - 2, hy - 1, ex + 2, hy + 2), WHITE, 0); c.put(c.rect(ex, hy - 1, ex + 1, hy), DARK, 0)
-        c.put(c.rect(ex - 2, hy - 2, ex + 2, hy - 2), FURD, -1)
-        c.put(c.pts([(cx + sx * 12, hy + 8), (cx + sx * 15, hy + 7), (cx + sx * 13, hy + 11), (cx + sx * 16, hy + 12)]), CREAM, 1)
-    fur = np.zeros((H, W), bool)
-    for p in parts: fur |= p
-    body = fur | torso | armL | armR
-    out = (np.roll(fur, 1, 1) | np.roll(fur, 1, 0)) & ~body
-    c.put(out & (cellrand(X, Y, 150) < .30) & (c.mid < 0), FURD, -1)
-    # 扬出去的砂
-    r_ = np.random.default_rng(151)
-    pts = []
-    for t in np.linspace(0, 1, 60):
-        x = cx + 66 + 46 * t; y = sy - 88 - 30 * t + 62 * t * t
-        for _ in range(int(4 * (1 - t) + 1)): pts.append((x + r_.normal(0, 2 + 5 * t), y + r_.normal(0, 2 + 4 * t)))
-    c.put(c.pts(pts) & (c.mid < 0), WHITE, -1)
-    return body
+    bl = 13
+    fx = lambda y: x + lean * (y - y0) / max(1, (y1 - y0))
+    sh = c.line([(fx(y0 + 5), y0 + 5), (fx(y1 - bl), y1 - bl)], 2); c.put(sh, WOOD, 0); c.add(sh & ~np.roll(sh, 1, 1), 1.)
+    hx = int(round(fx(y0)))
+    grip = c.rect(hx - 3, y0, hx + 4, y0 + 5) & ~c.rect(hx - 1, y0 + 2, hx + 2, y0 + 3); c.put(grip, WOODD, 0); c.add(c.rect(hx - 3, y0, hx + 4, y0), 1.)
+    bx = fx(y1 - bl)
+    blade = c.poly([(bx - 5, y1 - bl), (bx + 6, y1 - bl), (bx + 6, y1 - 5), (fx(y1) + 1, y1), (fx(y1), y1), (bx - 5, y1 - 5)])
+    c.put(blade, TECH, np.where(X < bx - 1, 1., np.where(X > bx + 3, -1., 0.)))
+    c.put(c.rect(int(bx) - 5, y1 - bl, int(bx) + 6, y1 - bl), TECHD, -1)                # 踩脚的肩
+    c.put(c.rect(int(bx), y1 - bl + 2, int(bx) + 1, y1 - 6), TECHD, 0)                  # 中间的筋
+    return blade | sh
 
 
 def map_stall(c, x0, gy):
@@ -402,11 +364,11 @@ def ground(c, midgy):
     m = Y >= gy
     d = Y - gy
     slope = np.gradient(gy, axis=1)
-    k = q(.4 - .9 * np.clip(slope, -.9, .9) + .5 * bnoise(X, Y, 26, 4, 81)) + 1. * (d < 1) - 1. * (d > 16) - 1. * (d > 34)
-    k = k - 1. * spots(X, Y, 12, 2, 82, .60) + 1. * (cellrand(X, Y, 83) < .035)
+    k = q(.4 - .9 * np.clip(ndi.gaussian_filter1d(slope, 4, axis=1), -.9, .9) + .4 * bnoise(X, Y, 60, 6, 81)) + 1. * (d < 1) - 1. * (d > 16) - 1. * (d > 34)
+    k = k - 1. * spots(X, Y, 22, 3, 82, .66) + 1. * (cellrand(X, Y, 83) < .012)
     c.put(m, SAND, k)
-    c.put(m & (cellrand(X // 2, Y // 2, 84) < .012) & (d > 2), CLUMP, 0)                  # 结块
-    c.add(m & ((d + 2 * wave(X, 15, 85)).astype(int) % 7 == 4) & (d > 2) & (d < 20), -1.)   # 砂纹
+    c.put(m & (cellrand(X // 2, Y // 2, 84) < .004) & (d > 3), CLUMP, 0)                  # 结块
+    c.add(m & ((d + 3 * wave(X, 46, 85)).astype(int) % 9 == 5) & (d > 3) & (d < 15) & (wave(X, 31, 86) > -.2), -1.)   # 砂纹
     # 脚印：从车那边一路过来，到大坑边上就没了
     for x in range(250, 640, 9):
         y = int(gy[0, x]) + 2 + (x // 9) % 2
@@ -429,7 +391,12 @@ def build():
     pit_back(c, 302, 20, 208)
     pit_back(c, 392, 36, 206)
     big_pit(c, 680, 48, gy)
-    digger(c, 392, 216)
+    pb = c.render(); a = pb[..., 3] > 0; out[a] = pb[a][:, :3]
+    # 先插好牌子再开挖的大个子：人物线程定稿的「大猩猩架子」（PR 15 的 giantess.variant_a 出的一帧），站在坑里
+    sp = np.array(Image.open(ROOT / 'art' / 'cat_planet' / 'sd' / '占位_大个子.png').convert('RGBA'))
+    ox, oy = 392 - 66, 250 - 134
+    reg = out[oy:oy + sp.shape[0], ox:ox + sp.shape[1]]; a = sp[..., 3] > 0; reg[a] = sp[a][:, :3]
+    c = Lay(W, H); X, Y = c.XX, c.YY
     scoop_truck(c)
     gm = ground(c, midgy)
     gm2 = np.zeros_like(gm)
@@ -440,16 +407,17 @@ def build():
     gi = lambda x: int(c.gy[0, x])
     sign(c, 274, gi(274), '这儿没有', lean=1)
     sign(c, 340, gi(340), '也没有', lean=-1, post=9)
-    sign(c, 450, gi(450) + 2, '这儿没有', lean=0, post=17, mat=CREAM, k=1.)             # 她的：崭新的，先插上了
+    sign(c, 478, gi(478) + 2, '这儿没有', lean=0, post=17, mat=CREAM, k=1.)             # 她的：崭新的，先插上了
     # 图摊和卖图的
-    boy(c, 556, gi(556) - 14, coat=GREEN)
-    map_stall(c, 508, gi(530) + 1)
-    sign(c, 596, gi(596), '快到了', lean=1, post=13)                                    # 大坑边上那块
+    boy(c, 572, gi(572) - 14, coat=GREEN)
+    map_stall(c, 524, gi(546) + 1)
+    sign(c, 612, gi(612), '快到了', lean=1, post=16)                                    # 大坑边上那块
     # 趴在大坑边上听的人
-    boy(c, 628, gi(622) + 1, pose='lie', coat=LILAC)
+    boy(c, 634, gi(626) + 1, pose='lie', coat=LILAC)
     # 插着的铲子、一只空桶
-    for x in (242,):
-        y = gi(x); c.put(c.rect(x, y - 24, x + 1, y + 2), WOOD, np.where(X == x, 0., -1.)); c.put(c.rect(x - 3, y - 27, x + 4, y - 25), WOODD, 0)
+    for sx, top, ln, lean in ((438, 44, 54, -5), (246, 36, 46, 3)):                     # 插在砂里的铲子：铲面埋进去一半
+        bl = shovel(c, sx, gi(sx) - top, gi(sx) - top + ln, lean=lean)
+        bur = bl & (Y > c.gy + 3 + wave(X, 5, sx)); c.put(bur, SAND, q(.3 + .4 * bnoise(X, Y, 60, 6, 81)))
     # 影子：傍晚，往右下拖
     obj = (c.mid >= 0) & ~gm & ~gm2
     c.cast(obj & (Y > 150), 6, 3, 1.5, on=gm | gm2, grow=0)
