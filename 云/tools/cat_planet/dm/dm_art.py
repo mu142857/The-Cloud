@@ -399,17 +399,7 @@ def build_main():
         c.put(fl & ((cellrand(X // 2, Y, 236) * 5).astype(int) == i), mt, -2)
     deep = gmask & (d > 58 + 5 * wave(X, 29, 237)); c.put(deep, FELTD, q(.8 * bnoise(X, Y, 17, 5, 238) - (d - 58) / 26.))
     c.add(fz & (d < 26 + 2.5 * wave(X, 19, 230)), -1.)                    # 毛和毡交界的一道暗线
-    # 埋着的：一只旧项圈（还亮着）、一把断梳子、一只玩具老鼠
-    cxk, cyk = 236, int(gy(236)) + 38
-    ringm = c.ell(cxk - 6, cyk - 3, cxk + 6, cyk + 3) & ~c.ell(cxk - 4, cyk - 2, cxk + 4, cyk + 2); c.put(ringm & fz, TECHD, -1)
-    c.put(c.pts([(cxk, cyk + 3)]), CYD, 0); c.glow(cxk, cyk + 3, (5,), CYRGB, (.14,), clip=fz)
-    bx, by = 500, int(gy(500)) + 42
-    c.put(c.rect(bx, by, bx + 22, by + 2) & fz, HORND, -1)
-    for i in range(1, 22, 3):
-        if i not in (7, 16): c.put(c.rect(bx + i, by + 3, bx + i, by + 7) & fz, HORND, -2)
-    mx, my = 706, int(gy(706)) + 48
-    mo = c.ell(mx - 5, my - 3, mx + 5, my + 3) & fz; c.put(mo, F_GY, q(-2 + 1.2 * relief(mo, 3))); c.put(c.pts([(mx - 6, my - 3), (mx - 5, my - 4)]) & fz, PINKD, -1)
-    c.put(c.curve([(mx + 5, my), (mx + 10, my + 3), (mx + 15, my + 1)], 1) & fz, PINKD, -2)
+    # （第一版这里埋过项圈、断梳子、玩具老鼠，作者 12-25 说不好玩也不细致，去掉了）
     shaft(c, 838, gmask)
     # ---- 风里的毛：从右上的镇子往左下刮
     rg = np.random.default_rng(250)
