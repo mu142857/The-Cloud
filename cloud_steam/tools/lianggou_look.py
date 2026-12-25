@@ -90,7 +90,7 @@ def shot():
             if h["id"] != room: continue
             for part, z in (("室内", 302), ("前墙", 310)): add(z, lambda im, i=i, h=h, at=at, part=part: put(im, load(f"art/newlook/areas/{i}/houses/{h['id']}/{part}.png"), at[0] + h["at"][0] - CX, at[1] + h["at"][1] - CY))
         for p in w["props"]:
-            if p.get("house") and p["house"] != room: continue
+            if p.get("house") and p["house"] != room or room and p.get("fades") == room: continue      # 门外的东西跟着前墙淡
             add(303 if p.get("house") else 306, lambda im, i=i, p=p, at=at: put(im, load(f"art/newlook/areas/{i}/props/{p['id']}.png"), at[0] + p["at"][0] - CX, at[1] + p["at"][1] - CY))
     s = U["sluice"]; q = s["pics"]["闸板"]; up = s["up"][min(max(beat, 0), 24)] if beat >= 0 else s["up"][-1] if OPEN else 0
     add(299, lambda im, q=q, up=up: put(im, load(q["pic"], 0, 1).crop((0, 0, *q["size"])), q["at"][0] - 4800 - CX, q["at"][1] + 1485 - up - CY))
@@ -103,9 +103,9 @@ def shot():
     if l[1]: item(G["lamp"]["wall"][l[1]], 202)
     def leaves(im):
         q = G["leaves"]
-        for g in range(4):
-            x0 = (g * q["gap"] + 180 - T * q["speed"]) % (q["gap"] * 4) - 60
-            for k, (n, dx, dy) in enumerate(q["group"]):
+        for g, (first, group) in enumerate(q["groups"]):
+            x0 = (first + 180 - T * q["speed"]) % (q["gap"] * 4) - 60
+            for k, (n, dx, dy) in enumerate(group):
                 x = x0 + dx + 3 * math.sin(.7 * T + 2 * k + g)
                 if not q["range"][0] <= x <= q["range"][1]: continue
                 p = q["pics"][n + (3 if x <= q["dark"] else 0)]; put(im, load(p["pic"], (cell(p["ms"], 4, T) + k) % 4, 4), x - p["mid"][0] - CX, line(W["line"], x) - high + dy - p["mid"][1] - CY)

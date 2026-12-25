@@ -340,10 +340,11 @@ func _show_small(dt: float) -> void:
 func _draw_leaves() -> void:
 	var l: Dictionary = spec.leaves
 	var up: float = 0.0 if low() else float(spec.water.rise) - sunk()
-	for g in 4:
-		var x0 := fposmod(g * float(l.gap) + 180.0 - _t * float(l.speed), float(l.gap) * 4.0) - 60.0
-		for k in l.group.size():
-			var q: Array = l.group[k]
+	for g in l.groups.size():             # 几组各不一样：[从哪出发, [[种, 往右, 水线下]…]]
+		var x0 := fposmod(float(l.groups[g][0]) + 180.0 - _t * float(l.speed), float(l.gap) * 4.0) - 60.0
+		var group: Array = l.groups[g][1]
+		for k in group.size():
+			var q: Array = group[k]
 			var x := x0 + float(q[1]) + 3.0 * sin(0.7 * _t + 2.0 * k + g) - _swept
 			if x < float(l.range[0]) or x > float(l.range[1]): continue
 			var n := int(q[0]) + (3 if x <= float(l.dark) else 0)

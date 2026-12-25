@@ -218,6 +218,7 @@
   {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_x1.png", "at": [640, -1115], "size": [1076, 55], "over": ["main", 11], "look": "new"},
   {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_x2.png", "at": [1948, -1130], "size": [1092, 58], "over": ["main", 11], "look": "new"},
   {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_x3.png", "at": [3040, -1164], "size": [899, 85], "over": ["main", 11], "look": "new"},
-  {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_x4.png", "at": [4642, -1179], "size": [699, 49], "over": ["main", 11], "look": "new"}
+  {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_x4.png", "at": [4642, -1179], "size": [699, 49], "over": ["main", 11], "look": "new"},
+  {"layer": "热气", "pic": "res://art/jing/新/镇/面铺_热气_0.png", "at": [238, 272], "size": [52, 85], "over": ["main", 10], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0, "fades": "sand_huaishu/mian"}
  ]
 }

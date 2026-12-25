@@ -4,6 +4,7 @@
 画的人改了图就重跑：python3 -B tools/newlook_art.py，再 python3 -B tools/jing_make.py（背景、跨块的图、光柱）、python3 -B tools/touch_make.py --逆光、
 tools/gt_headless.sh 100 日志 --import、python3 -B tools/ground_make.py。
 房子接哪几栋看 data/maps/sand_new.json 的 houses：新图比旧图大，位置和屋顶的走线也在那里。凉沟那几块不归这里，归 tools/lianggou_make.py。要接下一栋，把它的 at 和走线写进去再跑。
+小物件先找 沙漠房子/成品/屋里的东西/（跟着屋里一起重画的），没有再找 逆光/小物件/。暗渠摆在外头的照 位置.json，屋里的没登记在那儿，位置照 walk.json。
 屋里的小物件有「_光」的（照着光的样子）一起拷，scripts/town.gd 决定什么时候用。
 """
 import json, sys
@@ -19,6 +20,7 @@ HOUSE = ROOT / "../云/art/sand_town/沙漠房子/成品"
 PARTS = ("屋身", "补瓦", "室内", "漏光", "前墙", "前景")        # 和 scripts/town.gd 的 PARTS 一样
 LONGER = {"瓦匠家靠墙的长梯": (13, 20)}        # 新屋顶高了，梯子往上接两格：从第 13 行起抄 20 行（横档 10 行一格）插在那儿，sand_new.json 里的 at 跟着抬高 20
 bad, keep, wrote = [], set(), 0
+thing = lambda n: next((q for q in (HOUSE / f"屋里的东西/{n}.png", SRC / f"小物件/{n}.png") if q.exists()), SRC / f"小物件/{n}.png")
 
 
 def take(src, blk, name, like=None):
@@ -51,17 +53,20 @@ for blk, d in BLOCKS.items():
     got = [n for n in layers if take(SRC / d / f"{n}.png", blk, n, w["size"] if canal else None)]
     if (SRC / "标杆_碎瓦坡/feet.png").exists() and blk == "sand_yaopo": take(SRC / "标杆_碎瓦坡/feet.png", blk, "feet")
     props = sorted({p.get("file", p["id"]) for p in w["props"]})
-    lit = [] if canal else [n for n in props if take(SRC / f"小物件/{n}.png", blk, f"props/{n}") or take(SRC / d / f"props/{n}.png", blk, f"props/{n}")]
+    lit = [] if canal else [n for n in props if take(thing(n), blk, f"props/{n}") or take(SRC / d / f"props/{n}.png", blk, f"props/{n}")]
     if canal:
         x0, y0 = json.loads((SRC / d / "位置.json").read_text())["块"][:2]
         for p in w["props"]:
-            if p["id"] not in CANAL: continue
+            if p["id"] not in CANAL:
+                n = p.get("file", p["id"])
+                if p.get("house") and take(thing(n), blk, f"props/{n}"): lit.append(n)
+                continue
             src, at = CANAL[p["id"]]
             if [p["at"][0] + x0, p["at"][1] + y0] != at: bad.append(f"{p['id']} 该摆在暗渠坐标 {at}，sand_new.json 写的是 {blk} 里 {p['at']}")
             if take(src, blk, f"props/{p['id']}", Image.open(src).size): lit.append(p["id"])
     print(f"{blk}：地面 {'、'.join(got) or '没有'}（还是旧的：{'、'.join(n for n in layers if n not in got) or '没有'}），小物件 {len(lit)}/{len(props)}" + (f"，还是旧的：{'、'.join(n for n in props if n not in lit)}" if len(lit) < len(props) else ""))
     for n in lit:                                    # 照着光的那张要和平常那张轮廓一样，盖上去才严实
-        a, b = SRC / f"小物件/{n}_光.png", OUT / blk / f"props/{n}.png"
+        a, b = thing(n + "_光"), OUT / blk / f"props/{n}.png"
         if a.exists() and take(a, blk, f"props/{n}_光", Image.open(b).size) and Image.open(a).convert("RGBA").getchannel("A").tobytes() != Image.open(b).convert("RGBA").getchannel("A").tobytes(): bad.append(f"{n}_光 和 {n} 的轮廓不一样")
 CORNER = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
 for blk, h in fresh.houses():

@@ -288,7 +288,7 @@ def clear(im):
     return Image.fromarray(a)
 def moving(layer, files, name, at, over, **more):
     """循环的几格：竖着切成 400 宽一段、各自裁紧，每段几格横排成一张，读起来一张不超过一帧的量"""
-    fs = [Image.open(f).convert("RGBA") for f in files]
+    fs = [f if isinstance(f, Image.Image) else Image.open(f).convert("RGBA") for f in files]
     if more.get("add"): fs = [clear(f) for f in fs]
     for k, x in enumerate(range(0, fs[0].width, 400)):
         cut = [f.crop((x, 0, min(x + 400, f.width), f.height)) for f in fs]
@@ -315,6 +315,10 @@ for t in ("灯火", "光柱", "波光", "水"):
 # 闸外头接着凉沟（tools/lianggou_make.py）；sand-land 的 东头_接长 只有崖那半截还用着，在 lianggou_make.py 的「洞外的崖」里
 for n, d, q in parts:
     if (d / "近岸.png").exists(): still("近岸", d / "近岸.png", f"新/渠/近岸_{n}", [CX + q["块"][0], CY + q["块"][1]], ["main", 11])
+# 面铺锅里冒的热气：八格横排，和面铺同一个 at，盖在面铺的 前景 上面，进了屋跟着 前景 一起收掉
+hot, shop = Image.open(HOUSE / "mian/热气_动.png").convert("RGBA"), read(HOUSE / "mian/说明.json")
+assert hot.size == (shop["画布"][0] * 8, shop["画布"][1]), hot.size
+moving("热气", [hot.crop((i * shop["画布"][0], 0, (i + 1) * shop["画布"][0], hot.height)) for i in range(8)], "新/镇/面铺_热气", shop["at"], ["main", 10], **home("mian"))
 for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），之前要淡完。新前景上面查过了
     if w["over"][0] == "最前" and "solid" not in w: assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w
 

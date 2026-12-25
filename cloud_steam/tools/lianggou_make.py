@@ -155,6 +155,16 @@ move("黑道_水滴", [f"黑道/水滴_{k}.png" for k in range(8)], hei["水滴"
 for i in ("lao", "quan"):
     move(f"水光_{i}", [f"屋里/{i}/水光_{k}.png" for k in range(4)], SAY[i]["at"], ["main", 2], 260, room=f"{SAY[i]['块']}/{i}")
 
+# 门口吊着的两盏陶灯：盖在崖上画死的那盏上面。每盏自己一串次序，亮的那张（0）多一点，一张停 180～600 毫秒，两盏不同时换。垫在屋里的图底下，进了屋不会透出来。
+# 只留三张里会变的那几格火光：吊绳有一段在叶子后面，整张盖上去绳子就跑到叶子前面来了
+hang = dong["吊灯"]
+glow = [np.array(pic(f"会动的/灯火_吊灯_{f}.png")) for f in range(3)]
+burn = (glow[0] != glow[1]).any(-1) | (glow[0] != glow[2]).any(-1)
+for k, (q, beats) in enumerate(zip(hang["挂在"], ([(0, 520), (1, 200), (0, 380), (2, 180), (0, 600), (1, 260), (0, 300), (2, 220), (1, 180), (0, 460)], [(0, 430), (2, 200), (0, 590), (1, 240), (0, 350), (1, 180), (2, 190), (0, 560), (1, 310)]))):
+    row = Image.new("RGBA", (burn.shape[1], burn.shape[0] * len(beats)))
+    for i, (f, _) in enumerate(beats): row.paste(Image.fromarray(np.where(burn[..., None], glow[f], 0).astype(np.uint8)), (0, i * burn.shape[0]))
+    anim.append(dict(n=f"吊灯{k + 1}", pic=save(row, OUT / f"吊灯{k + 1}.png"), size=[burn.shape[1], burn.shape[0]], cells=len(beats), at=[q["灯心"][i] - hang["灯心在图里"][i] for i in (0, 1)], z=["main", 1], ms=[t for _, t in beats]))
+
 still = [crop("沟底/8c_近岸.png", "近岸_沟底", by["8c_近岸"]["左上"], z=["main", 11]), crop("水道/水道_8c_近岸.png", "近岸_水道", sq["8c_近岸"]["左上"], z=["main", 11]),
          crop("水道/水道_9_绞盘架.png", "绞盘架", sq["9_绞盘架"]["左上"], z=["main", 6])]
 wheel = dict(n="绞盘轮", **sheet(names("水道", sq["绞盘轮"]), "绞盘轮"), at=sq["绞盘轮"]["左上"], z=["main", 6])
@@ -162,7 +172,7 @@ lq = dong["水道的灯"]
 lamp = dict(fire=dict(n="火苗", **sheet([f"会动的/灯火_火苗_{k}.png" for k in range(5)], "火苗"), at=lq["火苗左上"], z=["main", 6]),
             wall={k: dict(n=f"墙光_{k}", **sheet([f"会动的/{q['图']}"], f"墙光_{k}"), at=q["左上"], z=["cliff", 2]) for k, q in (("大", lq["墙光"]["墙光_大"]), ("小", lq["墙光"]["墙光_小"]))}, ms=lq["每拍毫秒"], beats=[[q["火苗"], q["墙光"]] for q in lq["十六拍"]])
 lf = shui["漂叶"]
-leaves = dict(pics=[dict(sheet(names("水道", q), q["名"]), mid=q["中心在图里"], ms=q["毫秒"]) for q in lf["图"]], group=[[q["种"] - 1, q["往右"], q["水线下"]] for q in lf["群"]], gap=lf["隔几格一组"], speed=lf["每秒往左"], range=[lf["到"], lf["从"]], dark=340)
+leaves = dict(pics=[dict(sheet(names("水道", q), q["名"]), mid=q["中心在图里"], ms=q["毫秒"]) for q in lf["图"]], groups=[[g["出发"], [[q["种"] - 1, q["往右"], q["水线下"]] for q in g["片"]]] for g in lf["四组"]], gap=lf["隔几格一组"], speed=lf["每秒往左"], range=[lf["到"], lf["从"]], dark=340)
 curtain = [dict(n=f"门帘_{s}", **sheet([f"黑道/门帘_{s}_{k}.png" for k in range(4)], f"门帘_{s}"), at=hei["门帘"]["左上"]) for s in ("左", "右")]
 
 front = []
