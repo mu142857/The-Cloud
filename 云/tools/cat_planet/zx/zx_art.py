@@ -10,8 +10,8 @@
   1. 房子是发货剩下的包装箱，箱子上还印着「胶囊宝宝 ×1」的商标——不戴项圈的人住在发宝宝的包装里，天黑点蜡烛。
   2. 猫见了箱子就要钻：老呼噜把自己塞进一只装不下她的箱子，箱子鼓了、胶带崩断，门洞被肚子堵死，只伸出一只脚。
      巷口那只箱门上有一个大个子形状的破洞，拿胶带补了一层又一层（她出过一次门）。
-  3. 头顶是猫砂荒地，挖宝的人挖穿的是他们的屋顶：猫砂还在往下漏，砂堆里倒栽着两条腿；
-     旁边的「失物招领」架上，铲子、靴子、掉下来的人，每样都系着签等人来领。胶带铺老板自己家是订书钉钉的。
+  3. 头顶是没有人的猫砂荒地。砂漏了很多年，把管顶漏穿了：一线白砂一直落在一束天光里，
+     巷子里的人拿砂堆当钟看（杆子上的胶带是刻度），每天铲一次拿去垫箱子。胶带铺老板自己家是订书钉钉的。
 
 尺寸：小门 30×62（男性约 56 格、主角约 65 格），大个子女性约 110 格，钻不进任何一扇门。
 """
@@ -200,7 +200,7 @@ def can_lamp(c, x, y, hang=6):
     c.put(c.rect(x + 4, y - hang, x + 4, y - 1), IRON, 0)
     m = c.rect(x, y, x + 8, y + 9); c.put(m, TECH, cylk(c.XX, x, 9) - 1. * (c.YY >= y + 8))
     c.put(c.rect(x, y + 3, x + 8, y + 5), RED.new(L=.56, C=.07), cylk(c.XX, x, 9))
-    hole = c.rect(x + 2, y + 1, x + 6, y + 6); c.put(hole, LIT2, 0); c.put(c.rect(x + 4, y + 2, x + 4, y + 5), LIT, 0); c.put(c.pts([(x + 4, y + 2)]), FLAME, 0)
+    hole = c.rect(x + 2, y + 1, x + 6, y + 6); c.put(hole, LIT2, 0); c.put(c.rect(x + 3, y + 3, x + 5, y + 6), LIT, 0); c.put(c.pts([(x + 4, y + 4), (x + 4, y + 5)]), FLAME, 0)
     light(x + 4, y + 4, (26, 17, 9), (.07, .09, .13))
 
 
@@ -253,8 +253,9 @@ def ceiling(c):
     c.put(sandlip & (grow(hole, 7)), SAND, q(-1 + bnoise(X, Y, 3, 3, 65)) - 1. * (Y > CEIL - 2))
     for (x, ln) in ((140, 30), (146, 18), (352, 44), (560, 26), (566, 40), (700, 16)):      # 垂下来的旧线
         P = [(x + 1.5 * math.sin(t * .4), CEIL + t) for t in range(ln)]; c.put(c.line(P, 1), DARK2, -1)
-    hatch = c.rect(LADX - 5, CEIL - 3, LADX + 17, CEIL + 1); c.put(hatch, TECHD, np.where(Y <= CEIL - 2, 1., -2.))  # 通荒地的盖子
-    c.put(c.rect(LADX + 3, CEIL + 2, LADX + 9, CEIL + 3), IRON, 0)
+    pipe = c.rect(LADX - 5, 0, LADX + 17, CEIL + 5); c.put(pipe, DARK, -1)                         # 一截通到砂面的旧排气管，梯子架进去
+    c.put(c.rect(LADX - 8, CEIL + 3, LADX - 5, CEIL + 6) | c.rect(LADX + 17, CEIL + 3, LADX + 20, CEIL + 6), TECHD, 1)
+    c.put(c.rect(LADX + 2, 0, LADX + 10, 4), DAY2, 0)
 
 
 # ---------------------------------------------------------------- A 巷口：大个子形状的补丁
@@ -393,8 +394,8 @@ def tower(c):
     lx = 428
     for x in (lx + 2, lx + 12): c.put(c.rect(x, G - 64, x + 1, G), WOOD, np.where(X == x, 1., -1.))
     for y in range(G - 58, G - 2, 8): c.put(c.rect(lx + 2, y, lx + 13, y), WOOD, 0); c.put(c.rect(lx + 2, y + 1, lx + 13, y + 1), WOODD, -1)
-    for x in (LADX, LADX + 10): c.put(c.rect(x, CEIL + 2, x + 1, G - 108), WOOD, np.where(X == x, 1., -1.))
-    for y in range(CEIL + 8, G - 110, 8): c.put(c.rect(LADX, y, LADX + 11, y), WOOD, 0); c.put(c.rect(LADX, y + 1, LADX + 11, y + 1), WOODD, -1)
+    for x in (LADX, LADX + 10): c.put(c.rect(x, 5, x + 1, G - 108), WOOD, np.where(X == x, 1., -1.))
+    for y in range(8, G - 110, 8): c.put(c.rect(LADX, y, LADX + 11, y), WOOD, 0); c.put(c.rect(LADX, y + 1, LADX + 11, y + 1), WOODD, -1)
     for x in (LADX - 1, LADX + 9): c.put(c.rect(x, G - 176, x + 3, G - 170), TAPE, np.where(Y % 2 == 0, 1., 0.))
     # 屋顶：一篮收好的毛，一只空罐头烟囱
     bk = c.poly([(366 + 0, G - 118), (386, G - 118), (384, G - 108), (368, G - 108)]); c.put(bk, ROPE, -1. * ((X + Y).astype(int) % 3 == 0) - 1. * (X > 380))
@@ -522,7 +523,7 @@ def bowl(c):
     fish = c.poly([(x0 - 26, G - 6), (x0 - 20, G - 8), (x0 - 16, G - 6), (x0 - 20, G - 3)]) | c.poly([(x0 - 16, G - 6), (x0 - 13, G - 8), (x0 - 13, G - 3)]); c.add(fish, -2.)
 
 
-# ---------------------------------------------------------------- F 失物招领：上面掉下来的铲子和人，等人来领
+# ---------------------------------------------------------------- F 流砂眼和砂钟
 def tag(c, x, y, on=None):
     c.put(c.rect(x, y - 3, x, y - 1), ROPE, -1); t = c.rect(x - 2, y, x + 2, y + 5); c.put(t, WHITE, np.where(c.YY == y, 0., -1.)); c.put(c.pts([(x - 1, y + 2), (x, y + 2), (x + 1, y + 2), (x - 1, y + 4), (x, y + 4)]), INK, 0)
     c.put(c.pts([(x, y + 1)]), RED, 0)
@@ -538,59 +539,40 @@ def shovel(c, x, y, ln, ang, tagat=None):
     if tagat: tag(c, int(x + ux * tagat), int(y + uy * tagat) + 2)
 
 
-def lost_found(c):
+def sand_clock(c):
+    """流砂眼：荒地的砂漏了很多年，把管顶漏穿了。一线白砂一直落，巷子里的人拿砂堆当钟看，每天铲一次拿去垫箱子。"""
     X, Y = c.XX, c.YY
-    # 砂堆：从顶上的洞漏下来的猫砂，还在漏。结团的是蓝的
     cx = (HOLE[0] + HOLE[1]) / 2 + 2
     h = 64 * np.clip(1 - np.abs(X - cx) / 78., 0, 1) ** 1.25 + 2 * wave(X, 9, 91) + 1.5 * wave(X, 4, 92)
     pile = (Y >= G - h) & (Y < G) & (h > 1.5)
     d = (Y - (G - h))
     k = np.where(X < cx - 2, 1., -1.) + 1. * (d < 1.5) - 1. * spots(X, Y, 10, 7, 93, .5) + q(.6 * bnoise(X, Y, 5, 3, 94))
-    # —— 砂堆里倒栽着一位：两条腿一条尾巴，尾巴上系着招领的签（先画，砂再盖住下半截）
-    lx = int(cx) - 30; ly = G - 36
-    for i, (ox, lean) in enumerate(((0, -3), (13, 4))):
-        leg = c.line([(lx + ox, ly + 10), (lx + ox + lean, ly - 14)], 8); c.put(leg, TW, q(1.2 * relief(leg, 3)) - (i == 1) * 1.)
-        fx, fy = lx + ox + lean, ly - 16
-        foot = c.ell(fx - 5, fy - 7, fx + 5, fy + 2); c.put(foot, TW, q(1.3 * relief(foot, 3)))
-        c.put(c.rect(fx - 2, fy - 3, fx + 1, fy - 1), BEAN, 0); c.put(c.pts([(fx - 3, fy - 5), (fx - 1, fy - 6), (fx + 1, fy - 6), (fx + 3, fy - 5)]), BEAN, 0)
-    tail = c.curve([(lx + 7, ly + 6), (lx + 6, ly - 6), (lx + 10, ly - 20), (lx + 18, ly - 29), (lx + 24, ly - 26)], 5, 10); c.put(tail, TW, q(1.2 * relief(tail, 2)))
+    # 量砂的杆子：插在砂堆正中，一道道胶带是刻度，最上面那道以上涂红（该铲了）
+    px = int(cx) - 9
+    c.put(c.rect(px, G - 92, px + 1, G), BAMB, np.where(X == px, 1., -1.))
+    for i, y in enumerate(range(G - 86, G - 20, 9)):
+        c.put(c.rect(px - 1, y, px + 2, y + 1), RED.new(L=.56) if i == 0 else TAPE, np.where(Y == y, 1., 0.))
     c.put(pile, SAND, k)
     c.put(pile & (cellrand(X, Y, 95) < .10), SAND, k - 2); c.put(pile & (cellrand(X, Y, 96) < .05), SAND, k + 2)
-    c.put(pile & spots(X, Y, 5, 4, 97, .72) & (d > 5), SANDC, -1)
-    tag(c, lx + 21, ly - 21)
-    rim = pile & (Y >= G - 2) ; c.add(rim, -1.)
-    # 还在漏的一线砂
+    c.add(pile & (Y >= G - 2), -1.)
+    # 昨天铲过的那一面：一道陡的铲痕
+    cutm = pile & (X > cx + 26) & (X < cx + 44) & (d < 9 + (X - cx - 26) * .5)
+    c.add(cutm & (d > 1), -1.)
+    # 还在落的一线砂，落点溅起一点
     r = np.random.default_rng(9)
     for y in range(CEIL - 2, int(G - 64)):
-        if r.uniform() < .78: c.put(c.pts([(cx + (1 if r.uniform() < .3 else 0), y)]), SAND, 1)
-        if r.uniform() < .2: c.put(c.pts([(cx + int(r.integers(-2, 4)), y)]), SAND, -1)
-    shovel(c, cx + 30, G - 26, 40, .5, tagat=30); shovel(c, cx + 56, G - 6, 34, -.35)
-    # 招领架：一只隔成四格的箱子，每样东西都系着签
-    x0, x1, y0 = 652, 716, G - 74
-    m = box(c, x0, y0, x1, G, 561, CARD2)
-    tape_v(c, m, x0 + 30, y0, 12, w=5, skew=0); tape_h(c, m, x0, x1, G - 38, 3, mat=TAPE2)
-    cells = [(x0 + 5, y0 + 14, x0 + 29, G - 41), (x0 + 36, y0 + 14, x1 - 5, G - 41), (x0 + 5, G - 33, x0 + 29, G - 4), (x0 + 36, G - 33, x1 - 5, G - 4)]
-    for (a, b, cc, dd) in cells:
-        hh = c.rect(a, b, cc, dd); c.put(hh, DARK2, 0. - 1. * (Y < b + 3) - 1. * (X < a + 2)); cut_edge(c, hh, m)
-    a, b, cc, dd = cells[0]; shovel(c, a + 7, dd - 1, 22, .25, tagat=None); shovel(c, a + 15, dd - 1, 20, -.2); tag(c, a + 19, b + 8)
-    a, b, cc, dd = cells[1]                                                                     # 一只靴子、一顶矿灯帽
-    boot = c.poly([(a + 3, dd), (a + 3, dd - 12), (a + 9, dd - 12), (a + 9, dd - 5), (a + 15, dd - 4), (a + 15, dd)]); c.put(boot, PINKD.new(L=.46), np.where(X < a + 6, 1., -1.)); tag(c, a + 12, dd - 12)
-    hat = c.ell(a + 15, dd - 9, a + 26, dd + 6) & (Y <= dd); c.put(hat, YEL, q(1.3 * relief(hat, 3))); c.put(c.rect(a + 19, dd - 8, a + 21, dd - 6), LIT, 0)
-    a, b, cc, dd = cells[2]                                                                     # 一筐挖出来的「宝」：全是结了团的砂
-    bk = c.poly([(a + 2, dd - 9), (cc - 2, dd - 9), (cc - 4, dd), (a + 4, dd)]); c.put(bk, ROPE, -1. * ((X + Y).astype(int) % 3 == 0) - 1.)
-    for (ox, oy) in ((5, 11), (10, 13), (15, 11), (8, 9)): c.put(c.ell(a + ox, dd - oy - 3, a + ox + 5, dd - oy + 1), SANDC, np.where(Y < dd - oy - 1, 0., -1.))
-    tag(c, cc - 5, dd - 20)
-    a, b, cc, dd = cells[3]                                                                     # 这一格坐着个人，也系着签，在等
-    body = c.ell(a + 4, dd - 16, a + 20, dd + 4) & (Y <= dd); c.put(body, TK, q(1.4 * relief(body, 5)))
-    head = c.ell(a + 6, dd - 27, a + 18, dd - 15) | c.poly([(a + 6, dd - 21), (a + 6, dd - 30), (a + 11, dd - 25)]) | c.poly([(a + 18, dd - 21), (a + 18, dd - 30), (a + 13, dd - 25)])
-    head &= c.rect(a, b, cc, dd); c.put(head, TK, q(1.2 * relief(head, 4)) + 1.); c.put(c.pts([(a + 10, dd - 21), (a + 15, dd - 21)]), LIT, 0); tag(c, a + 12, dd - 13)
-    # 牌子：一把铲子、一个问号
-    sg = c.rect(x0 + 10, y0 - 20, x1 - 10, y0 - 3); c.put(sg, CARD, np.where(Y == y0 - 20, 1., 0.) - 1. * (X > x1 - 13)); c.put(c.rect(x0 + 30, y0 - 3, x0 + 33, y0), WOOD, -1)
-    staples(c, [(x0 + 12, y0 - 18), (x1 - 15, y0 - 18)])
-    c.add(c.rect(x0 + 15, y0 - 17, x0 + 20, y0 - 12) | c.rect(x0 + 17, y0 - 12, x0 + 18, y0 - 6), -4.)
-    qm = c.pts([(x0 + 28, y0 - 16), (x0 + 29, y0 - 17), (x0 + 30, y0 - 17), (x0 + 31, y0 - 17), (x0 + 32, y0 - 16), (x0 + 32, y0 - 15), (x0 + 31, y0 - 14), (x0 + 30, y0 - 13), (x0 + 30, y0 - 12), (x0 + 30, y0 - 11), (x0 + 30, y0 - 8), (x0 + 30, y0 - 7)])
-    c.put(qm | np.roll(qm, 1, 1), RED.new(L=.50), 0)
-    can_lamp(c, x1 + 3, y0 - 6, hang=5); c.put(c.rect(x1 - 2, y0 - 11, x1 + 8, y0 - 11), IRON, 0)
+        if r.uniform() < .82: c.put(c.pts([(cx + (1 if r.uniform() < .3 else 0), y)]), SAND, 2)
+        if r.uniform() < .2: c.put(c.pts([(cx + int(r.integers(-2, 4)), y)]), SAND, 0)
+    for i in range(10): c.put(c.pts([(cx + int(r.integers(-6, 8)), G - 64 - int(r.integers(0, 5)))]), SAND, 1)
+    shovel(c, cx + 46, G - 10, 40, .32)
+    # 一只装砂的箱子车：箱子底下四只胶带卷当轮子，装了半车
+    x0, x1, y0 = 664, 712, G - 34
+    load = c.blob([(x0 + 4, y0 + 2), (x0 + 14, y0 - 8), (x0 + 28, y0 - 11), (x0 + 40, y0 - 6), (x1 - 4, y0 + 2)], 8); c.put(load, SAND, q(1.3 * relief(load, 5)) - 1. * (cellrand(X, Y, 97) < .1))
+    m = box(c, x0, y0, x1, G - 7, 561, CARD2)
+    tape_v(c, m, x0 + 20, y0, 10, w=5, skew=0); arrow_print(c, m, x1 - 15, y0 + 3, 562)
+    c.put(c.line([(x0, y0 + 6), (x0 - 16, y0 - 6)], 2), WOOD, 0); c.put(c.rect(x0 - 19, y0 - 8, x0 - 14, y0 - 7), WOOD, 1)      # 拉手
+    roll(c, x0 + 9, G - 6, 6, TAPE2); roll(c, x1 - 9, G - 6, 6, TAPE)
+    can_lamp(c, 724, G - 78, hang=5); c.put(c.rect(716, G - 84, 729, G - 84), BAMB, 0); c.put(c.rect(716, G - 84, 717, G), BAMB, np.where(X == 716, 1., -1.))
     # 地上滚着的胶带卷
     roll(c, 242, G - 7, 7, TAPE2); roll(c, 252, G - 3, 6, TAPEP, flat=True)
 
@@ -608,14 +590,14 @@ def shadows(c, pave):
 def build_main():
     c = Lay(W, 270)
     pave = ground(c)
+    ceiling(c)
     gate(c)
     _, anchor = tape_shop(c)
     tower(c)
     purr_house(c)
     laundry(c, anchor)
     bowl(c)
-    lost_found(c)
-    ceiling(c)
+    sand_clock(c)
     shadows(c, pave)
     return c
 
