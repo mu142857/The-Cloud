@@ -5,9 +5,10 @@ import sys, json, os; sys.dont_write_bytecode = True; from pathlib import Path; 
 import 傍晚走 as D; from PIL import Image, ImageDraw; L, M = D.L, D.M; 做, 夹, 从, 到 = A[0], Path(A[1]).resolve(), int(A[2]), int(A[3]); 午 = '中午' in A; 旧 = '旧' in A; 批 = json.loads((夹 / '单.json').read_text())[从:到]; 试 = json.loads(os.environ.get('ZAO', '{}'))
 码0 = L.码; 存 = {}
 影 = """
-if J and PART == "morning":      # 早上那套街影还没装进游戏的时候，直接拿 云/ 里的
-    _q = json.loads((ROOT.parent / "云/art/sand_town/街影/影.json").read_text()); _i = next((i for i, w in enumerate(J["wide"]) if w["layer"] == "街影_白天"), 0)
-    J["wide"] = [w for w in J["wide"][:_i] if w["layer"] != "街影_早上"] + [w | {"pic": "res://../" + w["pic"]} for w in _q if w["layer"] == "街影_早上"] + [w | ({"when": [v for v in w["when"] if v != "morning"]} if w["layer"] == "街影_白天" else {}) for w in J["wide"][_i:] if w["layer"] != "街影_早上"]
+if J and PART == "morning":      # 早上那套街影直接拿 云/ 里的。先后和游戏一样：排在别的街影、大篷漏下来的斜光后面，压在它们上头（stream.gd 照单子的次序叠）
+    _q = [w | {"pic": "res://../" + w["pic"]} for w in json.loads((ROOT.parent / "云/art/sand_town/街影/影.json").read_text()) if w["layer"] == "街影_早上"]
+    _w = [w | ({"when": [v for v in w["when"] if v != "morning"]} if w["layer"] == "街影_白天" else {}) for w in J["wide"] if w["layer"] != "街影_早上"]
+    _i = max((i for i, w in enumerate(_w) if w["layer"].startswith("街影_")), default=-1) + 1; J["wide"] = _w[:_i] + _q + _w[_i:]
 """
 def 码(t):
     if t.name != 'town_map.py' or 旧: return 码0(t)

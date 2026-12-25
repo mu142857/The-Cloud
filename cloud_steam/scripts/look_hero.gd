@@ -1652,7 +1652,7 @@ func risen(high: float) -> bool:
 func _put(c: ColorRect, d: Dictionary) -> void:
 	if c == _front: _front_new = true
 	if c == _coat and d.has("cell"):
-		if not d.has("tag"): d.merge({"tag": Vector3.ZERO, "collar": 0.0})      # 别的姿势照原图
+		if not d.has("tag"): d.merge({"tag": 0.0, "collar": 0.0})      # 别的姿势照原图
 		_cell_now = d["cell"]
 		_place_now = d["place"]
 	for k: String in d: c.material.set_shader_parameter(k, d[k])
@@ -1811,7 +1811,7 @@ func _show_coat(x: float, left: int) -> void:
 	if b.roped(b.pos.x) and b.mode == "ground":              # 走绳子：胳膊张开找平衡；绳子在晃就蹲低
 		if int(_anim / MS) != int((_anim - get_physics_process_delta_time()) / MS): _tilt = roundi(b.tilt * 2.0)
 		cell = Vector2(5 + _tilt, 6) if b.brace < 0.5 else Vector2(9 + roundi(sin(_anim * 9.0)), 6)
-	_put(_coat, {"place": Vector3(x, 30.0 + roundf(b.bob), left), "cell": cell, "bend": 0.0, "sway": _loose.x * f, "collar": roundf(_loose.z * f), "tag": Vector3.ZERO if cell.y == 6.0 else Vector3(roundf(b.hat_x * f) + _loose.y * f, roundf(b.hat), signf(_loose.y * f) if absf(_loose.y) > 1.0 else 0.0), "push": b.push if f > 0.0 else Vector2(b.push.y, b.push.x),
+	_put(_coat, {"place": Vector3(x, 30.0 + roundf(b.bob), left), "cell": cell, "bend": 0.0, "sway": _loose.x * f, "collar": roundf(_loose.z * f), "tag": _loose.y * f, "push": b.push if f > 0.0 else Vector2(b.push.y, b.push.x),
 		"puff": 0.0 if b.puff <= 0.3 else 1.0 if b.puff <= 0.7 else 2.0, "lean": roundf(b.lean * f), "sit": float(maxi(sit, 0)), "hat": Vector2(roundf(b.hat_x * f), roundf(b.hat)), "fold": rows})
 
 ## 被抓着：大衣翻上去的那几格（第 5 行）。帽子有手按着，不自己晃

@@ -30,8 +30,17 @@ def 污(a,cx,cy,rx,ry,c,k,seed=0):
     r=rnd(seed); h,w=a.shape[:2]
     for y in range(max(0,int(cy-ry*1.4)),min(h,int(cy+ry*1.4)+1)):
         for x in range(max(0,int(cx-rx*1.4)),min(w,int(cx+rx*1.4)+1)):
-            d=((x-cx)/rx)**2+((y-cy)/ry)**2+.35*np.sin(x*1.7+y*.9+seed)+.25*np.sin(y*1.3-x*.6)
-            if d<1 and a[y,x,3]: q=k*(1 if d<.45 else .55); a[y,x,:3]=(a[y,x,:3]*(1-q)+np.array(c)*q).round()
+            d=((x-cx)/rx)**2+((y-cy)/ry)**2+.22*np.sin(x*.5+y*.33+seed)+.14*np.sin(y*.7-x*.4+seed*2)
+            if d<1 and a[y,x,3]: q=k*(1 if d<.35 else .72 if d<.68 else .4); a[y,x,:3]=(a[y,x,:3]*(1-q)+np.array(c)*q).round()
+def 蹭(a,cy,ry,c,off):
+    """麻袋一趟趟横着蹭过去的一道白：一行行长短不齐，两扇门连着，不是圆斑"""
+    h,w=a.shape[:2]
+    for y in range(int(cy-ry),int(cy+ry)+1):
+        r=rnd(y*7+1); k=.40*(1-((y-cy)/ry)**2)*(.6+.5*r.random()); x0=int(r.integers(0,7)); x1=22-int(r.integers(0,7))
+        for x in range(w):
+            if x0<=x+off<x1: 混点(a,x,y,c,k)
+def 混点(a,x,y,c,k):
+    if 0<=x<a.shape[1] and 0<=y<a.shape[0] and a[y,x,3] and k>0: a[y,x,:3]=(a[y,x,:3]*(1-k)+np.array(c)*k).round()
 def 厚边(a,色=木,t=4):
     """门扇自己的上沿一线亮、左边贴着合页那条暗、底下一线暗"""
     h,w=a.shape[:2]; box(a,0,0,w,1,色[min(6,t+1)]); box(a,0,h-1,w,h,色[0]); [put(a,0,y,色[max(0,t-1)]) for y in range(1,h-1)]
@@ -44,13 +53,16 @@ def 转(leaf,deg,厚=4,边=木,底=4,闩=None,左=True):
     """真往里转：门面按角度收窄，越往里越暗；转出来的是门的厚度，厚边上看得见板头和锁舌。最后剩一条立着的门边"""
     if not 左: return 转(leaf[:,::-1],deg,厚,边,底,闩)[:,::-1]
     h,w=leaf.shape[:2]; s,c=np.sin(np.radians(deg)),np.cos(np.radians(deg)); n=max(2,round(w*c)); d=round(厚*s); out=np.zeros_like(leaf)
-    pick=np.minimum((np.arange(n)+.5)*w/n,w-1).astype(int); f=leaf[:,pick].astype(float); u=(np.arange(n)+.5)/n; f[...,:3]*=(1-.16*s-.34*s*u)[None,:,None]; out[:,:n]=f.round()
+    pick=np.minimum((np.arange(n)+.5)*w/n,w-1).astype(int); f=leaf[:,pick].astype(float); u=(np.arange(n)+.5)/n; f[...,:3]*=(1-.16*s-.34*s*u)[None,:,None]
+    if deg>80:                                                           # 只剩两三格宽了：百叶、合页压成一格一格的点，抹匀，暗下去
+        for x in range(n): q=f[:,x,3]>0; f[q,x,:3]=(f[q,x,:3]*.18+np.median(f[q,x,:3],axis=0)*.82)*.8
+    out[:,:n]=f.round()
     if d:
         满=leaf[:,-3:,3].max(1)>0
         for y in range(h):
             if not 满[y]: continue
             for i in range(d):
-                if n+i<w: t=底+(1 if i==0 else -1 if i==d-1 else 0)-(1 if (y*5+3)%17<2 and 0<i<d-1 else 0); put(out,n+i,y,度(边[int(np.clip(t,0,6))],.94-.1*s))
+                if n+i<w: t=底+(1 if i==0 else -1 if i==d-1 else 0)-(1 if (y*5+3)%17<2 and 0<i<d-1 else 0); put(out,n+i,y,度(边[int(np.clip(t,0,6))],.92-.16*s))
         if 闩 is not None and d>=2:
             for q in (0,1,2): put(out,min(w-1,n+d//2),闩+q,铁[5 if q==0 else 4 if q==1 else 1])
         ys=np.nonzero(满)[0]; [put(out,n+i,ys[0],边[min(6,底+1)]) for i in range(d) if n+i<w]
@@ -64,11 +76,11 @@ def 洞(shape,X0,X1,Y0,Y1,墙色,斜=(.12,.62),深=86):
     s=np.zeros((*shape,4),np.uint8); 地=hexs('5c382a','7a4d37','a77450','d3a06e')
     for y in range(Y0,Y1):
         for x in range(X0,X1):
-            v=(y-Y0)/(Y1-Y0); d=min(y-Y0-2,(x-X0-2)*1.3); al=深+max(0,60-d*11)-26*v; s[y,x]=(*影,int(np.clip(al,40,235)))
+            v=(y-Y0)/(Y1-Y0); d=min(y-Y0-2,(x-X0-2)*1.3); al=深+max(0,60-d*11)-26*v; q=(x-X0)/(X1-X0)-斜[0]+(.95-v)*.42; al-=(54 if .06<q<斜[1]-斜[0]-.06 else 27)*(v>.34)*(1 if v<.62 or q>.12 else .6) if 0<q<斜[1]-斜[0] and v>.34 else 0; s[y,x]=(*影,int(np.clip(al,40,235)))
     厚=3
     for y in range(Y0+2,Y1):                                             # 墙的厚度（右边那面朝着光）
         for i in range(厚): put(s,X1-厚+i,y,度(墙色,(.62,.74,.86)[i]*(.8 if y<Y0+5 else 1)*(1.05 if (y//5)%3==1 else 1)))
-    box(s,X0,Y0,X0+2,Y1,度(墙色,.48)); box(s,X0,Y0,X1,Y0+2,度(墙色,.42)); box(s,X0+2,Y0+2,X1,Y0+3,影)
+    暗=lambda k: tuple(int(墙色[i]*k*.6+(92,46,40)[i]*k*.9) for i in range(3)); box(s,X0,Y0,X0+2,Y1,暗(.62)); box(s,X0,Y0,X1,Y0+2,暗(.5)); box(s,X0+2,Y0+2,X1,Y0+3,影)
     for j,y in enumerate(range(Y1-5,Y1)):
         for x in range(X0+2,X1-厚+(j>2)):
             u=(x-X0)/(X1-X0)+(4-j)*.055; 亮=斜[0]<u<斜[1]; put(s,x,y,地[(3 if j>2 else 2) if 亮 else 1 if j>2 else 0],255 if 亮 or j>0 else 190)
@@ -78,33 +90,33 @@ def 瓦匠家(w,h):
     """一天抱着湿坯进出几十趟，手上全是泥：拿胳膊肘和脚开门。门是两块厚板，手高的地方糊着干了的泥，脚踢的地方钉了一片旧瓦"""
     l=板面(w,h,[7,8,7],201,底=4); 泥色=(196,158,130)
     for y in (6,): box(l,1,y,w-1,y+3,木[5]); box(l,1,y,w-1,y+1,木[6]); box(l,1,y+3,w-1,y+4,木[2]); put(l,4,y+1,木[2]); put(l,w-5,y+1,木[2])
-    污(l,w-7,h*.43,5.5,5,泥色,.55,1); 污(l,w-11,h*.6,3.5,4,泥色,.34,4); 污(l,5,h*.36,2.6,4.5,泥色,.26,7)
-    for i,L in enumerate((6,8,7,4)): [put(l,w-10+i*2,int(h*.43)+4+j,度(泥色,.9-.02*j)) for j in range(L-2) if (i+j)%5]                                       # 四根手指往下一抹
+    污(l,w-7,h*.40,5,4.4,泥色,.5,1); 污(l,6,h*.5,3.2,5,泥色,.24,7)
+    for i,L in enumerate((4,6,5,3)): [混点(l,w-11+i*2,int(h*.40)+3+j,泥色,.62-.08*j) for j in range(L)]                                       # 四根手指往下一抹
     y=h-10
     for i,(x,q) in enumerate(((1,7),(8,6),(14,w-15))):                                                                                                   # 三片旧瓦当踢脚，高矮不齐
         t=(2,1,2)[i]; dy=(0,1,0)[i]; box(l,x,y+dy,x+q,h-1,瓦[t]); box(l,x,y+dy,x+q,y+dy+1,瓦[3]); box(l,x+q-1,y+dy+1,x+q,h-1,瓦[0]); put(l,x+q//2,y+dy+2,木[1]); box(l,x+1,h-3,x+q-1,h-2,瓦[max(0,t-1)])
-    污(l,w*.6,h-4,5,3,泥色,.3,9); 把手(l,w-5,round(h*.43),'绳'); 带铰(l,7,9); 带铰(l,h-14,7); 厚边(l); return [(l,True,round(h*.43))]
+    污(l,w*.6,h-4,5,3,泥色,.3,9); 把手(l,w-5,round(h*.43),'瓦'); 带铰(l,7,9); 带铰(l,h-14,7); 厚边(l); return [(l,True,round(h*.43))]
 def 银行(w,h):
     """最重的一扇。关着门办事，来人先敲，里头拉开小窗看一眼：眼睛高的地方一扇小窗，窗沿让手搭得发亮"""
     l=板面(w,h,[7,7,7],211,底=3); 
     for x0,x1 in ((0,3),(w-3,w)): box(l,x0,0,x1,h,木[3]); [put(l,x0,y,木[4]) for y in range(h)]; [put(l,x1-1,y,木[1]) for y in range(h)]
     for y,g in ((3,4),(h-7,5)): box(l,0,y,w,y+g,铁[2]); box(l,0,y,w,y+1,铁[4]); box(l,0,y+g-1,w,y+g,铁[1]); box(l,0,y+g,w,y+g+1,木[1]); [ (box(l,x,y+1,x+2,y+3,铁[4]),put(l,x+1,y+2,铁[1])) for x in (2,w//2-1,w-4)]
-    x0,x1,y=5,w-5,11; box(l,x0,y,x1,y+8,木[1]); box(l,x0,y,x1,y+1,木[5]); box(l,x0,y,x0+1,y+8,木[4]); box(l,x0+1,y+1,x1-1,y+7,木[4]); box(l,x0+1,y+1,x1-1,y+2,木[2]); box(l,x0+2,y+4,x0+6,y+5,木[2]); put(l,x0+2,y+3,木[6]); box(l,x1-4,y+1,x1-1,y+7,影)      # 小窗的拉板，没拉严，露着一条黑
-    box(l,x0-1,y+8,x1+1,y+10,木[5]); box(l,x0-1,y+8,x1+1,y+9,木[6]); box(l,x0+2,y+8,x1-3,y+9,hexs("c9a274")[0]); box(l,x0-1,y+10,x1+1,y+11,木[1])
-    m=h-14; box(l,w-9,m-2,w-3,m+4,铁[2]); box(l,w-9,m-2,w-3,m-1,铁[4]); box(l,w-9,m+3,w-3,m+4,铁[0]); box(l,w-7,m,w-6,m+2,影); put(l,w-7,m-1,铁[5]); 污(l,w-6,m-5,3,3,(190,140,104),.35,3); 厚边(l,t=3); return [(l,True,m)]
+    x0,x1,y=5,w-5,10; box(l,x0-1,y-1,x1+1,y+7,木[4]); box(l,x0-1,y-1,x1+1,y,木[5]); box(l,x0,y,x1,y+6,影); box(l,x0,y+1,x1-3,y+6,木[3]); box(l,x0,y+1,x1-3,y+2,木[2]); box(l,x1-4,y+1,x1-3,y+6,木[5]); box(l,x0+2,y+3,x0+5,y+4,木[5]); box(l,x0+2,y+4,x0+5,y+5,木[1])      # 小窗的拉板没拉严，右边露着一条黑
+    box(l,x0-2,y+7,x1+2,y+9,木[5]); box(l,x0-2,y+7,x1+2,y+8,木[6]); box(l,x0+1,y+7,x1-2,y+8,hexs('c9a274')[0]); box(l,x0-2,y+9,x1+2,y+10,木[1])                      # 窗沿，胳膊肘搭亮的
+    m=h-12; box(l,w-8,m-2,w-4,m+3,铁[2]); box(l,w-8,m-2,w-4,m-1,铁[4]); box(l,w-8,m+2,w-4,m+3,铁[0]); box(l,w-6,m,w-5,m+2,影); 污(l,7,m,4,3,(170,120,90),.25,3); 厚边(l,t=3); return [(l,True,m)]
 def 车马店(w,h):
     """牲口认门。上半扇白天一直敞着，扣在里头，牛脖子能伸出来；下半扇拦着，顶上一条让牲口啃得坑坑洼洼、蹭得发白"""
     m=17; l=np.zeros((h,w,4),np.uint8); b=板面(w,h-m,[6,5,6,6],221,底=4); l[m:]=b; r=rnd(5)
-    for x in range(w): n=(0,0,1,2,2,1,0,1,3,3,2,1,0,0,0,1,2,1,0,0,1,1,0,0)[x%24]; l[m:m+n,x]=0; [put(l,x,m+n+j,(hexs('cfa67c')[0],hexs('b58a64')[0],木[5])[j]) for j in range(3)]      # 啃过的上沿
+    for x in range(w): n=(0,0,0,1,1,2,2,2,2,1,1,1,1,0,0,0,0,1,1,1,1,0,0,0)[x%24]; l[m:m+n,x]=0; [put(l,x,m+n+j,(hexs('bd9168')[0],hexs('a2775a')[0],木[5])[j]) for j in range(3)]      # 啃过的上沿
     box(l,1,m+6,w-1,m+9,木[5]); box(l,1,m+6,w-1,m+7,木[6]); box(l,1,m+9,w-1,m+10,木[2]); box(l,1,h-6,w-1,h-3,木[5]); box(l,1,h-6,w-1,h-5,木[6]); box(l,1,h-3,w-1,h-2,木[2])
     n=h-6-(m+9)
-    for i in range(n): x=2+round(i*(w-7)/(n-1)); y=m+9+i; box(l,x,y,x+4,y+1,木[5]); put(l,x,y,木[6]); put(l,x+4,y,木[2])                                      # 斜撑从上合页拉到下角
-    污(l,w-7,m+7,5,3,(206,166,124),.4,2); 污(l,w*.5,h-3,9,3,(150,112,86),.4,6); 带铰(l,m+7,8); 带铰(l,h-5,8)
+    for i in range(n): x=2+round(i*(w-7)/(n-1)); y=m+9+i; box(l,x,y,x+5,y+1,木[5]); put(l,x+4,y,木[6]); put(l,x-1,y,木[2])                                      # 斜撑从上合页拉到下角
+    污(l,w*.5,h-3,9,3,(150,112,86),.4,6); 带铰(l,m+7,8); 带铰(l,h-5,8)
     for i,(x,y) in enumerate(((0,0),(1,0),(2,0),(3,1),(3,2))): put(l,w-5+x-1,m+11+y,铁[5 if i<3 else 3])                                                    # 弯钩：扣在门框上
     [put(l,0,y,木[3]) for y in range(m+3,h-1)]; box(l,0,h-1,w,h,木[0]); u=板面(w,m-1,[6,5,6,6],227,底=3); box(u,0,0,w,1,木[5]); box(u,1,m-6,w-1,m-3,木[4]); box(u,1,m-6,w-1,m-5,木[5]); box(u,0,m-2,w,m-1,木[1]); 带铰(u,4,7); return [(l,True,m+10)],u
 def 漂姐家(w,h):
     """屋里常年是湿衣裳，门得透气：上半截是百叶的斜条，下半截一块板，水泼得发白，脚下一截总是潮的"""
-    白=hexs('3f2a25','5b4239','7b6052','987b69','b39783','cbb19b','dec9b3'); l=板面(w,h,[7,6,7],231,色=白,底=4)
+    白=hexs('3a2420','573c31','6f5143','856452','987661','ac8a72','c09f83'); l=板面(w,h,[7,6,7],231,色=白,底=4)
     for x0,x1 in ((0,3),(w-3,w)): box(l,x0,0,x1,h,白[4]); [put(l,x0,y,白[5]) for y in range(h)]; [put(l,x1-1,y,白[2]) for y in range(h)]
     m=h-14
     for y in range(3,m):                                                                                                                                  # 百叶：每片三行，亮沿、面、缝；有一片掉了一头，歪着
@@ -120,22 +132,22 @@ def 漂姐家(w,h):
     [put(l,w-5+(1 if j in (3,4) else 0),m+4+j,粉[5 if j<4 else 4]) for j in range(6)]; box(l,w-6,m+1,w-4,m+4,白[1]); put(l,w-6,m+1,白[6]); put(l,w-5,m+2,白[6]); 带铰(l,5,6); 带铰(l,m+5,6); box(l,0,h-1,w,h,白[0]); return [(l,True,m+1)],None,dict(边=白,底=4)
 def 通铺西门(w,h):
     """赶路的人住一宿就走，门坏了随手拿东西钉：一张旧板车的车厢板横过来当门，短了一截，底下漏着屋里的光"""
-    l=np.zeros((h,w,4),np.uint8); n=h-6; b=板面(w,n-2,[6,8,5,9,6],241,底=4,横=True,差=(0,1,0,2,0,1)); l[2:n]=b; r=rnd(8)
+    l=np.zeros((h,w,4),np.uint8); n=h-6; b=板面(w,n-2,[6,8,5,9,6],241,底=4,横=True,差=(1,0,-1,1,0,2)); l[2:n]=b; r=rnd(8)
     漆=(116,128,96)
     for y in range(2,n):                                                                                                                                  # 车厢板上的旧漆，剩几片
         for x in range(w):
-            v=np.sin(x*.55+1)+np.sin(y*.8+x*.21)+.6*np.sin(x*1.3-y*.5)
-            if v>1.15 and 9<y<24: l[y,x,:3]=(l[y,x,:3]*.45+np.array(漆)*.55).round()
+            v=2 if 6<=x<w-6 and 9<=y<14 and x<13+1.8*np.sin(y*2.1) and not(x>10 and y==9) else 0
+            if v>1.2 and 8<y<16: l[y,x,:3]=(l[y,x,:3]*.62+np.array(漆)*.38).round()
     for x0,t in ((2,5),(w-6,4)): box(l,x0,1,x0+4,n+1,木[t]); [put(l,x0,y,木[6]) for y in range(1,n+1)]; [put(l,x0+3,y,木[2]) for y in range(1,n+1)]; [put(l,x0+1+(q%2),y,铁[1]) for q,y in enumerate((5,13,19,28))]
     for x in range(w): k=(0,0,1,1,0,2,1,0,0,1,0)[x%11]; l[n+1-k:n+2,x]=0 if not (2<=x<6 or w-6<=x<w-2) else l[n+1-k:n+2,x]
-    污(l,w*.5,n-4,8,4,(150,106,80),.4,5); 污(l,w-5,h*.42,3,4,(200,150,110),.35,3); 把手(l,w-9,round(h*.42),'绳'); 带铰(l,6,6); 带铰(l,n-8,6); return [(l,True,round(h*.42))]
+    污(l,w*.5,n-4,8,4,(150,106,80),.3,5); 把手(l,w-4,round(h*.44),'绳'); 带铰(l,6,6); 带铰(l,n-8,6); return [(l,True,round(h*.42))]
 def 粮行(w,h):
     """扛着粮袋进出，一扇不够宽，做成对开的。肩膀高的地方让麻袋蹭得又光又白；右边那扇底下锯了个猫洞"""
     a=w//2; L=[]
     for i,q in enumerate((a,w-a)):
         l=板面(q,h,[6,q-6] if i==0 else [5,q-5],251+i,底=4)
         for y in (4,h//2+3,h-8): box(l,0,y,q,y+3,木[5]); box(l,0,y,q,y+1,木[6]); box(l,0,y+3,q,y+4,木[2])
-        污(l,q*(.62 if i==0 else .4),h*.30,5.2,7,(214,182,142),.5,3+i); 污(l,q*.5,h-2,6,3,(188,150,108),.45,6); 厚边(l)
+        蹭(l,h*.31,6.5,(200,160,122),i*a); 厚边(l)
         L.append(l)
     l,r_=L; [put(l,a-1,y,木[1]) for y in range(1,h)]; [put(r_,0,y,木[5]) for y in range(1,h)]
     for y in range(h-10,h-1):                                                                                                                              # 猫洞：圆顶，边上磨亮
@@ -144,7 +156,7 @@ def 粮行(w,h):
     f=r_[:,::-1].copy(); 带铰(f,5,6); 带铰(f,h//2+4,6); r_=f[:,::-1]; return [(l,True,round(h*.47)),(r_,False,None)]
 def 写信的(w,h):
     """替人写信要亮：上半截糊纸的格子，里头点着灯，纸透着黄；有一格破了，拿写废的信补上。门板上留着没人来取的两封"""
-    l=板面(w,h,[8,7,7],261,底=4); 纸=hexs('8a6a4e','b08a62','cfa977','e4c48f','f0d9ab'); m=26
+    l=板面(w,h,[8,7,7],261,底=4); 纸=hexs('7d5c45','9d7857','b9946a','cdab7c','dcc094'); m=26
     for x0,x1 in ((0,3),(w-3,w)): box(l,x0,0,x1,h,木[4]); [put(l,x0,y,木[5]) for y in range(h)]; [put(l,x1-1,y,木[2]) for y in range(h)]
     box(l,3,3,w-3,m,木[2]); 列=((3,8),(9,13),(14,w-3)); 行=((4,10),(11,18),(19,m-1))
     for i,(x0,x1) in enumerate(列):
@@ -170,7 +182,7 @@ def 淘渠人家(w,h):
     for y0 in (9,):
         for x in range(1,w-1): y=y0+round(x*2/w); box(l,x,y,x+1,y+3,木[5]); put(l,x,y,木[6]); put(l,x,y+3,木[2])
     [put(l,w-9+q,17+abs(q-2)//2,草[4 if q%3 else 5]) for q in range(6)]; [put(l,w-6+(q%2 if q>5 else 0),18+q,草[4 if q<7 else 3]) for q in range(10)]; box(l,w-7,28,w-4,30,草[5]); 带铰(l,10,7)
-    挡=np.zeros((h,w,4),np.uint8); b=板面(w,9,[5,4],277,底=4,横=True); 挡[h-9:]=b; box(挡,0,h-9,w,h-8,木[6]); 污(挡,w*.45,h-9,7,1.6,(214,176,132),.6,2); [put(挡,x,h-2+(x%5==0),(70,62,40)) for x in range(w)]; box(挡,0,h-1,w,h,木[0])
+    挡=np.zeros((h,w,4),np.uint8); b=板面(w,9,[5,4],277,底=4,横=True); 挡[h-9:]=b; box(挡,0,h-9,w,h-8,木[6]); 污(挡,w*.45,h-9,7,1.6,(214,176,132),.6,2); [put(挡,x,y,(66,54,38)) for x in range(w) for y in range(h-2-(1 if 4<x<11 or x>17 else 0),h)]; box(挡,0,h-1,w,h,木[0])
     for x in (2,w-4): box(挡,x,h-9,x+2,h,木[3]); [put(挡,x,y,木[5]) for y in range(h-9,h)]
     return [(l,True,20)],None,dict(挡=挡)
 八={'瓦匠家':(瓦匠家,'sand_huaishu/houses/yan',(.1,.55)),'银行':(银行,'sand_huaishu/houses/bank',(.3,.72)),'车马店':(车马店,'sand_zhenxi/houses/che',(.05,.7)),'漂姐家':(漂姐家,'sand_huaishu/houses/piao',(.2,.6)),

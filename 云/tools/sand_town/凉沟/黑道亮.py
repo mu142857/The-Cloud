@@ -27,7 +27,7 @@ def 石头(L, 实):
     """按接缝分块。回：每格属于哪块、是不是接缝、离接缝多远、往里的方向"""
     缝 = 实 & (L < N.median_filter(L, 9) - .012); 缝 |= 实 & (L < N.percentile_filter(L, 75, 7) - .028); 号, n = N.label(实 & ~缝); d = N.distance_transform_edt(实 & ~缝); s = N.gaussian_filter(d, 1.); gy, gx = np.gradient(s); g = np.hypot(gx, gy) + 1e-6; return 号, n, 缝, d, gx / g, gy / g
 def 照(L, C, h, X, Y, 实, 种=3, 乘=1.):
-    号, n, 缝, d, nx, ny = 石头(L, 实); r = np.random.RandomState(种); 偏 = np.r_[0, r.uniform(-.5, .5, n)]; O = 底(L); 圆 = 号[1880 - Y0, 612 - X0]; O = np.where((号 == 圆) & (圆 > 0), O + .035, O)      # 这块又圆又黑，像个小门洞
+    号, n, 缝, d, nx, ny = 石头(L, 实); r = np.random.RandomState(种); 偏 = np.r_[0, r.uniform(-.5, .5, n)]; O = 底(L); 圆 = 号[1880 - Y0, 612 - X0] if L.shape[1] > 700 else 0; O = np.where((号 == 圆) & (np.hypot((X - 612) / 17, (Y - 1880) / 14) < 1), O + .03, O) if 圆 else O      # 这块又圆又黑，像个小门洞
     for k, (x, y, a, b, 亮, c2, h2) in 光.items():
         g = 场(X, Y, k); 均 = np.r_[0, N.mean(g, 号, np.arange(1, n + 1))] if n else np.zeros(1); 大 = np.r_[1, N.sum(实, 号, np.arange(1, n + 1))]; w = np.where(大[号] > 900, np.floor((g + (种噪(X, Y, 种) - .5) * .10) * 7) / 7, 均[号]); w = np.clip(w * (1 + .55 * 偏[号]), 0, 1); w = np.where(缝, g * .28, w)
         dx, dy = x - X, (y - 14) - Y; m = np.hypot(dx, dy) + 1e-6; 朝 = -(nx * dx + ny * dy) / m; 边 = np.where(d <= 1.5, 1., np.where(d <= 3.2, .55, 0)) * (~缝)
@@ -113,6 +113,7 @@ def 脚下():
     水 = 实 & ((np.abs(X_ + 2) / 12)**2 + ((深 - 2.6) / 2.1)**2 < 1); O = np.where(水, .27, O); C = np.where(水, .040, C); h = np.where(水, 82, h)      # 滴水的那摊水
     for x, y, n, l in ((-9, 2, 6, .52), (0, 1, 8, .80), (-4, 3, 5, .66), (4, 3, 4, .44), (-2, 4, 3, .40)): z = 实 & (X_ >= x) & (X_ < x + n) & (深 == y); O = np.where(z, l, O); C = np.where(z, .05, C)
     沿 = 实 & (深 < 1) & 内 & (np.abs(X_ + 1) > 3); O = np.where(沿 & (np.floor(X / 3) % 5 != 2), .80, O)
+    进 = np.clip((X + (np.sin(Y * 2.3) * 5 + np.sin(Y * 1.1) * 4)) / 46, 0, 1); 进 = np.floor(进 * 6 + .5) / 6; z = 实 & (X < 60) & (深 < 14); 外 = np.where(深 < 1, .36, .285 - .004 * 深); O = np.where(z, 外 + (O - 外) * 进, O); C, h = 混(C, h, np.where(z, 1 - 进, 0), .052, 56)      # 从洞外的暗路慢慢亮起来，x 0 上不留一刀
     a[实, :3] = 出色(O, np.maximum(C, .024), h, X, Y=Y)[实]; return a
 def 洞口墙(墙_):
     a = 开('洞口/2_洞口石壁.png'); X, Y = 格(a, -10, 1670); 实 = a[..., 3] > 0; L, C, h = 拆(a); O = 底(L); f = np.floor(场(X, Y, '西') * 6) / 6; O += .05 * f * (L > .22); a[实, :3] = 出色(O, np.maximum(C, .024), h, X, Y=Y)[实]
@@ -124,7 +125,7 @@ def 厚边(n, x0, y0, 墙_=None, 路_=None):
     if 墙_ is not None:
         A = np.empty(a.shape, np.uint8); A[:] = 墙_[4:40, 960 - X0].mean(0).round(); j = (Y - Y0).astype(int); i = np.minimum((X - X0).astype(int), 墙_.shape[1] - 1); z = (j >= 0) & (j < 墙_.shape[0]); A[z] = 墙_[j[z], i[z]]; z = j < 0; A[z] = 墙_[np.clip(-j[z], 0, 90) % 90, i[z]]; b = a.copy(); b[实, :3] = 出色(O, C, h, X)[实]; b[黑_, :3] = A[黑_][:, :3]; return b
     l, c_, h_ = 拆(开('黑道/5_洞壁.png')); j = (200 - np.abs((Y - y0).astype(int) % 280 - 140)).clip(105, 235); i = (X - x0).astype(int) % 60 + 850; l = l[j, i]; O = np.where(黑_, 底(l) - .012, O); C = np.where(黑_, .028, C); h = np.where(黑_, 54, h); a[实, :3] = 出色(O, C, h, X, Y=Y)[实]
-    if 路_ is not None: j, i = (Y - Y0).astype(int), (X - X0).astype(int); z = 实 & (Y >= 1911); z[z] &= 路_[j[z], i[z], 3] > 0; a[z] = 路_[j[z], i[z]]      # 底下带的那一截路，跟脚下那张一样
+    if 路_ is not None: j, i = (Y - Y0).astype(int), (X - X0).astype(int); z = 实 & (Y >= 1911) & (Y < 地(X) + 5) & (X > 2 + 5 * np.sin(Y * 2.3)); z[z] &= 路_[j[z], i[z], 3] > 0; a[z] = 路_[j[z], i[z]]      # 底下带的那一截路，跟脚下那张一样
     return a
 def 前根():
     """贴着镜头那几条黑根：有树皮的纹，朝出口那边一道断断续续的绿边。它在最前面，不吃洞里那层压暗"""

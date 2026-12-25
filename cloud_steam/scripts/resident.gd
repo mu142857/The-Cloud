@@ -27,6 +27,9 @@ const MIDAIR := {
 	"sand_porter": {12: 13, 13: 14, 14: 15, 15: 16, 16: 17},                # 颠掉的那片，掉到地上
 }
 
+## 招牌动作开头几秒以前，先摆出这几格（图里第几格，一格一拍，停在最后一格）。咚伯：槌子举过头，绷着，和老瘪棚里的梁响同时（junk_bell.gd 的 LEAD 减去 0.3）
+const READY := {"sand_drummer": {"sec": 1.3, "cells": [7, 3]}}
+
 var ground_fn: Callable
 var spec := {}
 var look: Node2D
@@ -81,7 +84,10 @@ func _physics_process(dt: float) -> void:
 	if not _jolt.is_empty() and led.is_empty() and _flinch(dt): return
 	if not led.is_empty():
 		_stand()
-		look.play(led.anim, facing, dt)
+		if led.has("up"):
+			led.up += dt
+			_brace(float(led.up))
+		else: look.play(led.anim, facing, dt)
 		return
 	var was := step
 	var round_was := _round()
@@ -89,6 +95,15 @@ func _physics_process(dt: float) -> void:
 	_stand()
 	if spec.has("act_to") and step == ACT and (was != ACT or _round() != round_was): look._anim = ""      # 放几遍就真的重来几遍
 	look.play([str(spec.get("base", "idle")), _act() if _round() >= 0 else str(spec.get("base", "idle")), str(spec.get("back", "walk")) if _hurry() else "walk", "turn"][step], facing, dt)
+
+	if step == IDLE and READY.has(look.who) and spec.has("act") and not spec.has("from"):
+		var left: float = look.length(str(spec.get("base", "idle"))) * int(spec.idle) - _st
+		if left < float(READY[look.who].sec): _brace(float(READY[look.who].sec) - left)
+
+## 举起来了 t 秒
+func _brace(t: float) -> void:
+	var c: Array = READY[look.who].cells
+	look.pose(int(c[mini(int(t * 10.0 + 0.001), c.size() - 1)]), facing)
 
 ## 离开 from 那头了：在路上，或者在 to 那头。只有写了 act_to 的人才算
 func away() -> bool:

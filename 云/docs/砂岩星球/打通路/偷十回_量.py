@@ -140,7 +140,7 @@ ORD={'blind':'近','plain':'乱','stare':'远'}; FIRST={'blind':'近','plain':'�
  '菜':('greens_seller',[('头一回',dict(time=T3((50,50,50)),order=FIRST)),('第三回',dict(time=T3((34,28,22)),order=ORD)),('第十回',dict(time=T3((28,23,18)),order=ORD))]),
  '布':('cloth_seller',[('头一回',dict(bag=CB,order=FIRST)),('第三回',dict(time=T3((42,34,26)),bag=CB2,hand=(7,5,3),order=ORD)),('第十回',dict(time=T3((36,29,22)),bag=CB2,hand=(4,5,4),order=ORD))])}
 def 游戏():
-    """cloud_steam/data/pickings.json 里现在真有的三档。没写摆在哪 = 随便摆"""
+    """cloud_steam/data/pickings.json 里现在真有的三档，连摆在哪、灯多近不开包一起读"""
     G=json.load(open(STEAM/'data/pickings.json')); out={}
     for z,(w,L) in 改.items():
         q=[]
@@ -149,6 +149,7 @@ def 游戏():
             if 'time' in b: P['time']=T3(b['time'])
             if 'hand' in b: P['hand']=(b['hand']['first'],b['hand']['gap'],b['hand']['sec'])
             if w=='cloth_seller': P['bag']=CB if nm=='头一回' else CB2
+            if 'put' in G: P['order']=FIRST if nm=='头一回' else ORD
             q.append((nm,P))
         out[z]=(w,q)
     return out
@@ -164,7 +165,8 @@ def rooms(x,near=175):
         while abs(x-W_.at(t+s)[0])>=W_.HALF: s+=.05
         out.append(s-1.7)
     return out
-OLD={'jar_seller':rooms(6952),'cloth_seller':rooms(7290),'greens_seller':[60.]}; NEW={**OLD,'jar_seller':rooms(6952,NEAR),'cloth_seller':rooms(7290,NEAR)}
+OPEN=json.load(open(STEAM/'data/pickings.json')).get('lamp',{}).get('open',175)      # 游戏里现在的
+OLD={'jar_seller':rooms(6952),'cloth_seller':rooms(7290),'greens_seller':[60.]}; NEW={**OLD,'jar_seller':rooms(6952,NEAR),'cloth_seller':rooms(7290,NEAR)}; NOW={**OLD,'jar_seller':rooms(6952,OPEN),'cloth_seller':rooms(7290,OPEN)}
 def row(name,n,who,edge,h,P,lamp='碰上',ROOM=NEW):
     """lamp：碰上 = 随便什么时候开口；挑好 = 灯刚过去就开口（最长的那一成）；没有 = 不算灯"""
     tk,look,e,th=手[h]; P=dict(P); clock=P['time'][edge] if 'time' in P else 60
@@ -178,7 +180,7 @@ if __name__=='__main__':
     if which=='游戏':
         for z,(w,L) in 游戏().items():
             for nm,P in L:
-                for h in ('中等','生手') if nm=='头一回' else ('中等',): row(f'{z} 游戏里 {nm}',n,w,'plain',h,P,ROOM=OLD)
+                for h in 手 if nm=='头一回' else ('中等',): row(f'{z} 游戏里 {nm}',n,w,'plain',h,P,ROOM=NOW)
     elif which=='灯':
         for z,(w,_) in 改.items(): 
             for q,R in (('现在',OLD),(f'改成 {NEAR}',NEW)): L=sorted(R[w]); print(f"{z} {q}：能开口的时候 {len(L)/W_.LAP*10:.0f}%；拉开包以后几秒灯照到，最短 {L[0]:.1f}，一半 {L[len(L)//2]:.1f}，最长 {L[-1]:.1f}")

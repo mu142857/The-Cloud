@@ -89,12 +89,43 @@ class Flat(D.Curl):
                 c = S.SHEET[y, fx + x]
                 if c[3] > 127: s.put(x, hem - hh - (D.NECK - 1 - y), c)
         hands(s, k, hem, hh, e1); return a, s.cut()
+def whole_hat(sheet):
+    """帽子整顶标全：红帽带、灰绳头也算帽子（254），帽檐上的小牌子单独标 253。拿第 0 行第 0 格的帽子去别的格里找，斜着的帽子一列一列对。只改标记，不改颜色"""
+    q0 = sheet[:H, :W].astype(int); ys, xs = np.nonzero(q0[..., 3] == 254); c0 = q0[ys, xs, :3]; own = np.unique(c0, axis=0); pick = np.arange(0, len(ys), 17); left = []
+    tag = (q0[..., 3] > 0) & ((q0[..., :3] == (221, 211, 191)).all(-1) | (q0[..., :3] == (138, 44, 64)).all(-1)); tag[:, :50] = tag[:, 55:] = False; tag[28:] = False; ty, tx = np.nonzero(tag); tc = q0[ty, tx, :3]; joined = []; assert len(ty) == 12
+    for r in range(18):
+        for c in range(15):
+            cell = sheet[r * H:r * H + H, c * W:c * W + W]
+            if not (cell[..., 3] == 254).any(): continue
+            pad = np.zeros((H + 140, W + 140, 4), int); pad[70:70 + H, 70:70 + W] = cell; out = pad[..., 3].copy()
+            m, dy, dx = min((int((pad[ys[pick] + j + 70, xs[pick] + i + 70, :3] != c0[pick]).any(-1).sum()), j, i) for j in range(-6, 56) for i in range(-45, 46))
+            if m > len(pick) * .5: continue                          # 压扁了、转过去的帽子认不出来，照原来标的
+            for x in range(xs.min(), xs.max() + 1):
+                k = xs == x; e = min(range(-5, 6), key=lambda e: (int(((pad[ys[k] + dy + e + 70, x + dx + 70, :3] != c0[k]).any(-1)).sum()), abs(e)))
+                y = ys[k] + dy + e + 70; ok = (pad[y, x + dx + 70, :3] == c0[k]).all(-1) & (pad[y, x + dx + 70, 3] > 0)
+                if ok.mean() > .6: out[y[ok], x + dx + 70] = 254
+            hue = (pad[..., :3][:, :, None] == own).all(-1).any(-1) & (pad[..., 3] > 0)
+            for x in np.nonzero((out == 254).any(0))[0]: y = np.nonzero(out[:, x] == 254)[0]; out[y[0]:y[-1] + 1, x][hue[y[0]:y[-1] + 1, x]] = 254      # 夹在当中、是帽子颜色的也算
+            box = [(j, i) for j in range(dy - 6, dy + 7) for i in range(dx - 6, dx + 7)]; same = lambda j, i: (pad[ty + j + 70, tx + i + 70, :3] == tc).all(-1) & (pad[ty + j + 70, tx + i + 70, 3] > 0)
+            n, _, j, i = max((int(same(j, i).sum()), -abs(j - dy) - abs(i - dx), j, i) for j, i in box)
+            if n >= 7: k = same(j, i); out[ty[k] + j + 70, tx[k] + i + 70] = 253      # 有几格会被帽檐压住
+            else: left.append((r, c))
+            cell[..., 3] = out[70:70 + H, 70:70 + W]
+            my, mx = np.nonzero(cell[..., 3] == 253); sy, sx = np.nonzero((cell[..., :3] == (149, 138, 144)).all(-1) & (cell[..., 3] == 254))
+            if len(my) < 12 or not len(sy): continue               # 绳头和牌子中间空着的，顺着绳头往下接到牌子上
+            k = np.lexsort((abs(sx - mx.min() - 1), -sy))[0]; y, x = sy[k], sx[k]; aim = int(np.clip(x, mx.min(), mx.max())); path = []
+            while y < my.min() - 1: y += 1; path.append((y, x))
+            while x != aim: x += int(np.sign(aim - x)); path.append((y, x))
+            path = [q for q in path if not cell[q][3]]
+            for q in path: cell[q] = (149, 138, 144, 254)
+            if path: joined.append((r, c, len(path)))
+    print("帽子认出来、没找着小牌子的格", left); print("绳头接上了", joined)
 f = Flat()
 for i in range(14):
     a, b = f.two(i / 13)
     for r, q in ((2, a), (3, b)): q[..., 3] = np.where(q[..., 3] > 127, 255, 0); sheet[r * H:r * H + H, i * W:i * W + W] = q
 for n, q in enumerate(N_.make(sheet[3 * H:4 * H, 13 * W:14 * W])): q[..., 3] = np.where(q[..., 3] > 127, 255, 0); sheet[11 * H:12 * H, (9 + n) * W:(10 + n) * W] = q
-sheet[sheet[..., 3] == 0] = 0; out = C / "art/hero"; out.mkdir(exist_ok=True); Image.fromarray(sheet).save(out / "hero.png")
+whole_hat(sheet); sheet[sheet[..., 3] == 0] = 0; out = C / "art/hero"; out.mkdir(exist_ok=True); Image.fromarray(sheet).save(out / "hero.png")
 im = Flat().paint(1.); x, y = S.CO[0] - D.FX, S.CO[1] - D.FY; ball = im[y:y + D.MH, x:x + D.MW].copy(); hat = D.cap(ball)
 ball = hat_mark(ball, hat); ball[ball[..., 3] == 0] = 0; Image.fromarray(ball).save(out / "ball.png")      # 原色，不压暗：光由 hero_sun 现照
 print(sheet.shape, "眼睛", [[tuple(int(v) for v in S.SHEET[r, c, :3]) for c in range(34, 47)] for r in (21, 22)])

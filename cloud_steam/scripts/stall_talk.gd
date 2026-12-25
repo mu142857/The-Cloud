@@ -54,7 +54,8 @@ func open(_first: bool) -> void:
 func _empty() -> String:
 	var his: Dictionary = book().get(stall.owner, {})
 	if his.has("empty_ear") and not law.main.flag("ear_gone"): return "empty_ear"
-	return "empty_well" if his.has("empty_well") and not law.choked() else "empty"      # choked = 已经堵上了，不吼了
+	var stolen: bool = not law.main.newlook or int(law.eco.has(stall.owner).get("dry", 0)) > 0      # 花钱买空的不提那口井
+	return "empty_well" if stolen and his.has("empty_well") and not law.choked() else "empty"      # choked = 已经堵上了，不吼了
 
 ## 有他想换的东西，多一项「给」。货卖完了就没得偷
 func _list() -> void:

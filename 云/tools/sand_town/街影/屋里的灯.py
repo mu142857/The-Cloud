@@ -7,7 +7,7 @@ import json, re, math, numpy as np; from PIL import Image
 D='../云/art/sand_town/街影/屋里的灯/'; P='data/sun/taowa.json'
 #   屋              x    y   多远 多亮  式    顶
 灯={'sand_huaishu/gang':[(128,103,44,.9,'火',109)],
- 'sand_huaishu/mian':[(153,103,74,.9,'吊碗',88),(219,107,46,1.,'碟',0)],
+ 'sand_huaishu/mian':[(153,103,62,.9,'吊碗',88),(219,107,46,1.,'碟',0)],
  'sand_huaishu/pi':[(170,152,64,.9,'吊碗',137),(173,101,52,1.,'壁',0)],
  'sand_huaishu/yan':[(128,116,46,.9,'壁',0),(93,162,50,.9,'铁笼',147)],
  'sand_huaishu/piao':[(80,114,66,.95,'吊碗',89),(66,176,58,.9,'壁',0)],

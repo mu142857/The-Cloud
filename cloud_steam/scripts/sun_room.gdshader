@@ -6,6 +6,7 @@ render_mode unshaded;
 uniform vec3 mul_far = vec3(1.0);             // 没灯的地方乘什么
 uniform vec3 mul_lamp = vec3(1.0);            // 一直亮着的灯底下乘什么
 uniform vec3 mul_new = vec3(1.0);             // 刚点上的灯底下乘什么
+uniform float less_red = 0.0;                 // 红陶罐子在刚点上的灯底下少红几成，不然全是亮朱红
 uniform vec3 mul_sky = vec3(1.0);             // 窗外的天、地上晒着的那块：跟外面一个颜色
 // 有光柱的那几间（sun_house.gdshaderinc 的 beams）。no_beam = 没有光柱的那张，A：255 墙，250 东西，245 窗洞，240 画着光斑
 uniform sampler2D no_beam : filter_nearest;
@@ -91,11 +92,12 @@ void fragment() {
 	}
 	vec3 r = room_at(floor(at));
 	vec3 m = mix(mul_far, mul_lamp, floor(r.x * 6.0 + 0.5) / 6.0);
-	vec3 hot = mix(mul_new, mul_sky, stool ? 0.0 : smoothstep(0.32, 0.56, dot(c.rgb, vec3(0.3333))));      // 本来就亮的（帘子、窗、晒着的床）灯再照也只跟着天变暖，乘两倍会烧成一片白
+	vec3 lamp = mul_new * vec3(1.0 - less_red * smoothstep(0.34, 0.55, c.r) * smoothstep(0.12, 0.28, c.r - c.g), 1.0, 1.0);
+	vec3 hot = mix(lamp, mul_sky, stool ? 0.0 : smoothstep(0.32, 0.56, dot(c.rgb, vec3(0.3333))));      // 本来就亮的（帘子、窗、晒着的床）灯再照也只跟着天变暖，乘两倍会烧成一片白
 	m = mix(m, hot, floor(r.y * 6.0 + 0.5) / 6.0 * dusk);
 	float sky = floor(smoothstep(0.54, 0.7, c.g) * 4.0 + 0.5) / 4.0 * (1.0 - clamp(r.x * 2.0, 0.0, 1.0));      // 一直亮着的灯照着的不算
 	if (!stool) m = mix(m, mul_sky, sky);
-	float far_ = kind == 2 ? 1.0 : 0.0;
+	float far_ = kind == 2 && c.g > 0.5 ? 1.0 : 0.0;          // 不画光柱的墙也记成 2，亮的才是天
 	vec2 spot = floor(at) - room_box.xy - vec2(30.0);
 	for (int i = 0; i < outs; i++) if (spot.x >= out_box[i].x && spot.y >= out_box[i].y && spot.x < out_box[i].z && spot.y < out_box[i].w) far_ = floor(smoothstep(0.30, 0.42, c.g) * 4.0 + 0.5) / 4.0;
 	m = mix(m, mul_out, far_);

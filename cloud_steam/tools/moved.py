@@ -12,7 +12,8 @@ HOME = {"茶铺_gang": ("sand_qu_s2", "gang"), "mian": ("sand_huaishu", "mian"),
 
 
 WHOLE = ("sand_qu_x3", "sand_yaopo", "sand_zhenxi", "sand_ji_x5", "sand_qu_x1", "sand_ji_x2")      # 渠底土_x3 和 sand_qu_x3 要一起换
-FOOT = ("路面打散", "大台阶底下", "脚边石头")      # 都是照游戏里那张接着改的（sand-land）：同一块两个夹里都有，前头的画在后头的上面
+FOOT = ("漏拍空土", "路面打散", "大台阶底下", "脚边石头")      # 都是照游戏里那张接着改的（sand-land）：同一块两个夹里都有，前头的画在后头的上面
+BACK = {("漏拍空土", "sand_ji_x2"), ("漏拍空土", "sand_ji_x3")}      # 打回了的（陶缸、土屋），当它没有；审过了从这儿去掉
 WAIT = ROOT / "tools/先不换"      # 云/ 里换掉了、还没审过的：这儿存着审过的那版，路径一样。审过了把那张删掉
 
 
@@ -34,7 +35,7 @@ def held(src):
 def stone(blk, name):
     """单独立着的石头重画过（sand-land 的 单独的石头/<块>/），大小、位置没变：有就用它。sand_qu_s2 的 cliff 也在里头，是照游戏里那张改的，拿来就用，别再加工"""
     for d in FOOT:
-        if (p := ART / d / blk / f"{name}.png").exists(): return held(p)      # 脚边的石头、大台阶底下的土（sand-land）：照游戏里那张改的，压在下面几样之上。那几样再改要先重跑 云/tools/sand_town/land/脚边石头.py
+        if (d, blk) not in BACK and (p := ART / d / blk / f"{name}.png").exists(): return held(p)      # 脚边的石头、大台阶底下的土（sand-land）：照游戏里那张改的，压在下面几样之上。那几样再改要先重跑 云/tools/sand_town/land/脚边石头.py
     if (blk, name) == ("sand_huaishu", "cliff"): return held(ART / "崖脚层次/cliff.png")      # 崖脚的土添了层次（sand-land），也是照游戏里那张改的
     if name == "main" and blk in WHOLE: return held(ART / "整面土" / blk / "main.png")      # 整面土里添了东西（sand-land），也是照游戏里那张改的
     p = ART / "单独的石头" / blk / (Path(name).name + ".png")

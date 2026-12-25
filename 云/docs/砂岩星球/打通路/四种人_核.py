@@ -9,10 +9,9 @@ with contextlib.redirect_stdout(io.StringIO()):
 s, near = M.s, M.near; P = M.ECO["planets"]["canyon"]["people"]; M.W["button"] = 1
 P["cloth_seller"]["stock"] = {"cloth": 3, "button": 1}; P["cloth_seller"]["purse"] = {"shard": 8}      # 主对话定的：布三块、扣子一颗
 SIX = ["shard", "greens", "melon_strip", "shard", "greens", "shard"]
-# 头一回各拿什么：偷十回_量.py 算的平均件数、斤数凑成整件。游戏里 = pickings.json 现在的数；稿子 = 偷十回.md（好东西摆包口，灯近了不开包）
-SETS = {"游戏里": {"生手": {"罐": [], "布": ["shard"], "菜": SIX[:5]}, "中等": {"罐": ["shard"], "布": ["cloth", "button", "shard"], "菜": SIX}, "熟手": {"罐": ["shard", "salt"], "布": ["cloth", "button", "shard", "shard"], "菜": SIX}},
- "稿子": {"生手": {"罐": ["jar"], "布": ["cloth", "button"], "菜": SIX}, "中等": {"罐": ["jar", "salt"], "布": ["cloth", "button", "shard"], "菜": SIX}, "熟手": {"罐": ["jar", "clay_bowl", "salt"], "布": ["cloth", "cloth", "button", "shard"], "菜": SIX}}}
-TAKE = SETS["游戏里"]["中等"]
+# 头一回、第二回各拿什么：偷十回_量.py 算的平均件数、斤数凑成整件。12 月 25 日 pickings.json 里接上的就是这一版
+SETS = {"生手": {"罐": ["jar"], "布": ["cloth", "button"], "菜": SIX}, "中等": {"罐": ["jar", "salt"], "布": ["cloth", "button", "shard"], "菜": SIX}, "熟手": {"罐": ["jar", "clay_bowl", "salt"], "布": ["cloth", "cloth", "button", "shard"], "菜": SIX}}
+TAKE = SETS["中等"]
 take = TAKE
 def grab(box, most=4):
     k = "菜" if "greens" in box else "布" if "cloth" in box else "罐"; out = []
@@ -53,12 +52,18 @@ SLEEP = SLEEP + M.PUMP + M.EAR + [M.LIFT] + OVER + [M.s("sand_ji_s3/赶集客栈
 cutb = [i for i, x in enumerate(M.BUYER) if x[4] == "烧"][2] + 1; BUYER = M.BUYER[:cutb] + DAY * 4
 WELL2 = THIEF[:-len(M.LIDS) - 1] + M.WELL + M.CANAL + M.PUMP + [M.GATE, FIRE(.5)]
 if __name__ == "__main__":
-    for which, T in SETS.items():
-        for nm, take in T.items():
-            show(f"偷的，{which}，{nm}，不够就去拉坯", THIEF + [POT, FIRE(.5)] + MORE * 2); show(f"偷的，{which}，{nm}，不够就回去再偷", THIEF + MORE * 2); show(f"瞎逛的，{which}，{nm}", M.ROAM + [pick("鱼干", 11), pick("罐子"), pick("布"), POT, POT, FIRE(.5)] + MORE)
+    for nm, take in SETS.items():
+        show(f"偷的，{nm}，不够就去拉坯", THIEF + [POT, FIRE(.5)] + MORE * 2); show(f"偷的，{nm}，不够就回去再偷", THIEF + MORE * 2); show(f"瞎逛的，{nm}", M.ROAM + [pick("鱼干", 11), pick("罐子"), pick("布"), POT, POT, FIRE(.5)] + MORE)
+        show(f"偷的，{nm}，听见井里吼，先走一趟暗渠再回来", WELL2 + [POT, FIRE(.5)])
     take = TAKE
     show("买的，不捡路上的", M.BUYER); show("买的，睡醒一路捡", BUYER)
     show("只睡觉的，拉坯，路上看见就捡", SLEEP); show("只睡觉的，只捡不拉坯", [x for x in SLEEP if x is not POT]); show("只睡觉的，只拉坯不捡", [x for x in SLEEP if "捡：" not in x[1]])
     print("\n让偷的人长一点")
-    show("听见井里吼，先走一趟暗渠再回来", WELL2 + [POT, FIRE(.5)]); FULL_ = M.FULL; M.FULL = 999
+    FULL_ = M.FULL; M.FULL = 999
     show("大机器倒一台，窗露一扇：三台都清完", THIEF + M.WELL + M.CANAL + [M.GATE] + M.PUMP + M.EAR + [M.LIFT, BACK, FIRE(.5)]); M.FULL = FULL_
+    print("\n让买的人快一点")
+    LEFT = {"卖罐子的：买不起": "jar", "卖布的：买不起": "cloth", "卖菜的：买不起": "greens"}      # 办法一：没偷过他的，买不起，他把卖不掉的给她
+    def gift(plan): return [(x[0], x[1] + "，他把卖不掉的给她", x[2] + 4, 1, x[4], [LEFT[k]], 1) if (k := next((k for k in LEFT if x[1].startswith(k)), None)) else x for x in plan]
+    def told(plan): i = next(i for i, x in enumerate(plan) if x[4] == "睡") + 2; return plan[:i] + FINDS + [FIRE(.5)] + plan[i:]      # 办法二：头一个早上就有人告诉她路上掉了东西，见过咚伯以后一路捡回镇上，路过飞船倒掉
+    show("买的，买不起他就送", gift(BUYER)); show("买的，头一个早上就知道去捡", told(BUYER)); show("买的，两样一起", told(gift(BUYER)))
+    bed = next(i for i, x in enumerate(BUYER) if x[4] == "睡"); show("买的，睡醒不给咚伯端面、不找章，直接捡东西拉坯", BUYER[:bed + 1] + DAY[1:] + DAY * 3)      # 对照：慢的是那几件事，不是攒柴

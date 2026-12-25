@@ -556,6 +556,17 @@ func press_to(k: float) -> void:
 func turning() -> bool:
 	return _turn < 1.0
 
+## 地底下照人的：墙上的油灯、没填光的窖里那几道井口光。数在各地图自己那本里
+func _below() -> Dictionary:
+	var oil := PackedVector4Array()
+	var well := PackedVector4Array()
+	var look := PackedVector3Array()
+	for q: Array in book.get("油灯", []): oil.append(_v(q))
+	for q: Array in book.get("井光", []):
+		well.append(Vector4(q[0], q[1], q[2], q[3]))
+		look.append(Vector3(q[4], q[5], q[6]))
+	return {"oil": oil, "oils": oil.size(), "well": well, "well_look": look, "wells": well.size()}
+
 ## 颜色和形状推给所有材质。只在换段、添新材质的时候做
 func _push() -> void:
 	var k := smoothstep(0.0, 1.0, _turn)
@@ -563,6 +574,8 @@ func _push() -> void:
 	now["影压"] = float(now["影压"]) * (1.0 - 0.45 * _press)
 	var body := {"edge_top": _rgb(now["亮边"]), "edge": _rgb(now["侧边"]), "edge_under": _rgb(now["边下"]), "edge_dull": _rgb(now["影边"]), "mul_lit": _v(now["亮"]), "mul_dull": _v(now["暗"]), "home": home}
 	body.merge(_plain)
+	body.merge(_below())
+	body["daylight"] = _v(now["柱光"])
 	for m in _mats.values(): _push_to(m, body)
 	var thin := _rgb(spec["影色"][0])
 	var ink := _rgb(spec["影色"][1])
@@ -571,12 +584,12 @@ func _push() -> void:
 	for f in [_flat, _flat_in]: if f:
 		f.material.set_shader_parameter("ink", Vector4(ink.x, ink.y, ink.z, float(spec["扁影透"])))
 		f.material.set_shader_parameter("warm", thin)
-	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_sky": _v(now["亮"]), "mul_out": _v(now["窗外天"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"])}
+	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_sky": _v(now["亮"]), "mul_out": _v(now["窗外天"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"]), "less_red": float(spec["屋"]["朱收"]), "lamp_fall": float(spec["屋"]["灯收"])}
 	for m in _rooms.values():
 		_push_to(m, dim)
 		if m.has_meta("beam"): _beams(m)
 	for m in _mats.values():
-		_push_to(m, {"dusk": dim.dusk, "window_light": dim.window_light, "mul_far": dim.mul_far, "lamp_mul": _v(spec["屋"]["人灯"]), "lamp_edge": _rgb(spec["屋"]["人边"])})
+		_push_to(m, {"dusk": dim.dusk, "window_light": dim.window_light, "mul_far": dim.mul_far, "lamp_fall": dim.lamp_fall, "lamp_mul": _v(spec["屋"]["人灯"]), "lamp_edge": _rgb(spec["屋"]["人边"])})
 		if m.has_meta("beam"): _beams(m)
 	for n in _walls.values(): n.material.set_shader_parameter("evening", float(now["夜"]))
 	for b in _on.values(): for n in b.beams: n.material.set_shader_parameter("daylight", _v(now["柱光"]))

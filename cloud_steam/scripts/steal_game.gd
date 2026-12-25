@@ -1076,8 +1076,15 @@ func _finish(why: String) -> void:
 	if mode != "play":
 		return
 	_end = why
-	if _held >= 0:                 # 时间到，手里那件不算
-		_take_back()
+	if _held >= 0:                 # 时间到，手里那件不算。头两回给灯赶出来：抓着的那件跟着手一起走，算她的
+		var it: Dictionary = _items[_held]
+		if why == "seen" and _hook != "caught" and rule.get("keep", false) and law.eco.steal(owner_id, it["id"]).ok:
+			_took.append(it["id"])
+			it["taken"] = true
+			_loot.append(_held)
+			_slot_t.append(9.0)
+			_sfx("pickup")
+		else: _take_back()
 	if _hook in ["out", "grab", "caught"]:
 		_hook = "back"
 	_steer = 0.0

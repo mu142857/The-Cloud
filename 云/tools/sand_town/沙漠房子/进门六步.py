@@ -1,5 +1,5 @@
 """进门六步：门外 → 门开 → 墙没一半 → 全进屋 → 往回一半 → 到门外。层次、时间照 door.gd；补上 六刻.py 没算的：吊着的跟墙淡、屋里的光（光柱、灯）、外墙新图
-python3 -B 六步.py 出夹 [--傍晚] 块/屋[#n] …"""
+python3 -B 六步.py 出夹 [--改] [--新门] [--傍晚] 块/屋[#n] …"""
 import sys,json,time; from pathlib import Path
 HH=Path.cwd(); 成=HH.parents[2]/'art/sand_town/沙漠房子/成品'; sys.path[:0]=[str(HH.parent/'门'),str(HH.parent/'街影')]; A=sys.argv[1:]; EVE='--傍晚' in A; 出=HH/A[0]; 出.mkdir(parents=True,exist_ok=True); 要=[a for a in A[1:] if '/' in a]
 sys.argv=['x']+(['--傍晚'] if EVE else [])
@@ -33,6 +33,13 @@ if '--改' in A:      # 这一轮改的：压暗片换成改好的那份；布�
     S.G.program('res://scripts/indoor.gdshader'); S.G.PROG['res://scripts/indoor.gdshader']=S.G.program(str(HH/'进门六步_改/indoor.gdshader'))
     布影=np.array(Image.open(成.parent/'待审/吊着的洞/单出/bu_白布影.png')); q=np.array(Image.open(成.parent/'待审/吊着的洞/补好/bu_前墙.png')); g=np.array(S.pic(S.R/'art/newlook/areas/sand_ji_s2/houses/bu/前墙.png').convert('RGBA')); m=布影[...,3]>0; g[m]=q[m]
     for r in (Path('.'),S.R): S._pics[str(r/'art/newlook/areas/sand_ji_s2/houses/bu/前墙.png')]=Image.fromarray(g)
+if '--新门' in A:      # 待审/新门 里重画的八扇，贴进门扇大图里同一格
+    D=json.loads((S.R/'data/doors.json').read_text())['houses']; g=S.LEAF.convert('RGBA')
+    for n,(k,i) in {'瓦匠家':('sand_huaishu/yan',0),'银行':('sand_huaishu/bank',0),'车马店':('sand_zhenxi/che',0),'漂姐家':('sand_huaishu/piao',0),'通铺西门':('sand_yaopo/pu',0),'粮行':('sand_ji_s4/liang2',0),'写信的':('sand_ji_x2/xin',0),'淘渠人家':('sand_qu_x2/tao',0)}.items():
+        d=D[k]['doors'][i]; c=d['cell']; x,y=d['at']; P=成.parent/'待审/新门'/n
+        for j,q in enumerate([P/f'门_{j}.png' for j in range(5)]+[P/'洞影.png']):
+            im=Image.open(q).convert('RGBA'); b=im.getbbox(); assert b[0]>=x and b[1]>=y and b[2]<=x+c[2] and b[3]<=y+c[3],(n,j,b,x,y,c); g.paste(im.crop((x,y,x+c[2],y+c[3])),(c[0]+c[2]*j if j<5 else d['shade'][0],c[1]))
+    S.LEAF=g
 段='evening' if EVE else 'noon'; 册={}
 def 书(n):
     if n not in 册: f=HR.FOLDERS[n]; 册[n]=(f,json.loads((f/'件.json').read_text()),Image.open(f/'图.png').convert('RGBA'))

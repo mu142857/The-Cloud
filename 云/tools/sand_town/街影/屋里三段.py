@@ -9,7 +9,16 @@ T = json.loads(Path('data/sun/taowa.json').read_text())['屋']; SUN = json.loads
 沟 = {'sand_lg_an/quan': '泉眼', 'sand_lg_kou/cong': '葱家', 'sand_lg_yao/jie': '两姐妹家', 'sand_lg_yao/lao': '姥姥家'}; 名 |= 沟
 def 数(段):
     a, b = SUN['时段']['noon'], SUN['时段']['evening']; l = 光[段]; k = l['几成']
-    return {q: np.array(l.get(q, (np.array(a[q]) * (1 - k) + np.array(b[q]) * k)), float) for q in ('夜', '屋远', '屋灯', '亮', '窗光', '柱光', '窗外天')}
+    r = {q: np.array(l.get(q, (np.array(a[q]) * (1 - k) + np.array(b[q]) * k)), float) for q in ('夜', '屋远', '屋灯', '亮', '窗光', '柱光', '窗外天')}
+    if not 收: r['屋远'] = np.array(l.get('屋远', 1 - (1 - np.array([.74, .6, .6])) * k), float)
+    return r
+收 = dict(幂=SUN['屋']['灯收'], 朱=SUN['屋']['朱收'])      # 灯的远近，和 sun_house.gdshaderinc 的 room_at、sun_room.gdshader 一样。None = 12-25 以前的老样子
+def 近灯(y): return np.minimum(y * 1.1, 1) ** 收['幂'] if 收 else y
+def 热(c, q):
+    """刚点上的灯把画照亮几倍。c 0~1"""
+    g = c.mean(-1, keepdims=True); hot = np.array(SUN['屋']['新灯']) * np.ones_like(c)
+    if 收: hot = hot * np.concatenate([1 - 收['朱'] * ss(.34, .55, c[..., :1]) * ss(.12, .28, c[..., :1] - c[..., 1:2]), np.ones_like(c[..., :2])], -1)
+    return hot + (q['亮'] - hot) * ss(.32, .56, g)
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 _烘 = {}
 def 图(名):
@@ -25,18 +34,19 @@ def 屋(n, 段, 室内=None, 晚灯=None, 带灯=True, 旧=False, 秒=0.):
     if n in 沟:
         f = np.array(光[段].get('凉沟', [1, 1, 1]), float); k = 光[段]['几成']; f = f * (1 + (np.array([.93, .85, .77]) - 1) * k) if h == 'quan' else f; p = Path(f'art/newlook/lianggou_dusk/屋_{h}.png'); d = np.array(Image.open(p).convert('RGBA')).astype(float) / 255 if p.exists() else None
         if d is not None and d.shape[:2] != (H, W): d = d[:H, :W]
+        早 = Path(f'art/newlook/lianggou_dawn/屋_{h}.png'); c = np.array(Image.open(早)).astype(float)[..., :3] / 255 if 段 == 'morning' and 早.exists() and 室内 is None else c      # 早上那张（凉沟早上.py）
         o = c * f; o = o * (1 - k) + d[..., :3] * k if d is not None and k > 0 else o; return np.round(np.clip(o, 0, 1) * 255 * (a[..., 3:] > 127)).astype(np.uint8)
     s = {'晚灯': []} | T[n]
     if 晚灯 is not None: s['晚灯'] = 晚灯
     key = json.dumps([n, s['晚灯']]);
     if key not in _烘: _烘[key] = B.house(s)
     r, at = _烘[key]; P = B.PAD; hh = r.shape[0] // 2; up, lo = r[P:P + H, P:P + W] / 255., r[hh + P:hh + P + H, P:P + W] / 255.
-    q = 数(段); x, y = up[..., 2:3], lo[..., 1:2]; g = c.mean(-1, keepdims=True)
+    q = 数(段); x, y = up[..., 2:3], 近灯(lo[..., 1:2]); g = c.mean(-1, keepdims=True)
     def 染(c):
-        g = c.mean(-1, keepdims=True); m = q['屋远'] + (q['屋灯'] - q['屋远']) * np.floor(x * 6 + .5) / 6; hot = np.array(SUN['屋']['新灯']); hot = hot + (q['亮'] - hot) * ss(.32, .56, g); m = m + (hot - m) * np.floor(y * 6 + .5) / 6 * q['夜']
+        g = c.mean(-1, keepdims=True); m = q['屋远'] + (q['屋灯'] - q['屋远']) * np.floor(x * 6 + .5) / 6; hot = 热(c, q); m = m + (hot - m) * np.floor(y * 6 + .5) / 6 * q['夜']
         sky = np.floor(ss(.54, .7, c[..., 1:2]) * 4 + .5) / 4 * (1 - np.clip(x * 2, 0, 1)); m = m + (q['亮'] - m) * sky; return np.clip(np.maximum(c * m, np.minimum(c, [.16, .065, .055])), 0, 1)
-    m = q['屋远'] + (q['屋灯'] - q['屋远']) * np.floor(x * 6 + .5) / 6; hot = np.array(SUN['屋']['新灯']); hot = hot + (q['亮'] - hot) * ss(.32, .56, g); m = m + (hot - m) * np.floor(y * 6 + .5) / 6 * q['夜']
-    sky = np.floor(ss(.54, .7, c[..., 1:2]) * 4 + .5) / 4 * (1 - np.clip(x * 2, 0, 1)); m = m + (q['亮'] - m) * sky; 远 = (abs(底[..., 3:] - 245) < 2) * 1. if 新光 else np.zeros((H, W, 1))
+    m = q['屋远'] + (q['屋灯'] - q['屋远']) * np.floor(x * 6 + .5) / 6; hot = 热(c, q); m = m + (hot - m) * np.floor(y * 6 + .5) / 6 * q['夜']
+    sky = np.floor(ss(.54, .7, c[..., 1:2]) * 4 + .5) / 4 * (1 - np.clip(x * 2, 0, 1)); m = m + (q['亮'] - m) * sky; 远 = (abs(底[..., 3:] - 245) < 2) * (c[..., 1:2] > .5) * 1. if 新光 else np.zeros((H, W, 1))
     for x0, y0, x1, y1 in T[n].get('外', []): 远[y0:y1, x0:x1] = (np.floor(ss(.30, .42, c[..., 1:2]) * 4 + .5) / 4)[y0:y1, x0:x1]
     m = m + (q['窗外天'] - m) * 远; o = np.clip(np.maximum(c * m, np.minimum(c, [.16, .065, .055])), 0, 1); o = (束光(o, 底, 束在(n, 段), q['柱光'], 秒) if 新光 else o)
     近 = max(0., 1 - abs(束在(n, 段)[0][2] - T[n]['束']['noon'][0][2]) / T[n]['束']['noon'][0][5]) if 新光 and '束' in T[n] else 1.

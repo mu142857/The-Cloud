@@ -228,7 +228,7 @@ func _cue(was: int) -> void:
 		gone = true
 		_hang_vine()
 		var f: Vector2 = _feet()
-		if f.y > 1960.0 and f.y < 2090.0 and absf(f.x - 1215.0) < 200.0: law.let_see(Vector2(clampf(1240.0 - f.x, -60.0, 60.0), -130.0), 1.8)      # 还站在水帘台上：抬上去看一眼，楼梯空了
+		if f.y > 1960.0 and f.y < 2090.0 and absf(f.x - 1215.0) < 200.0: law.let_see(Vector2(clampf(1240.0 - f.x, -60.0, 60.0), -66.0), 1.8)      # 还站在水帘台上：抬一眼，楼梯从头到脚空了，她还在画面底下
 
 ## 藤：从水帘台爬到楼梯上。它坐稳了才加，之前藤压着它
 func _hang_vine() -> void:

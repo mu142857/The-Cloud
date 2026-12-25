@@ -15,12 +15,15 @@ def 拼(名='main',夹=None):
         if not p.exists(): p=原夹/k/f'{名}.png'
         if p.exists(): q=np.array(Image.open(p).convert('RGBA')); t=max(y,Y0); a[t-Y0:y+h-Y0,x-X0:x-X0+w]=q[t-y:]
     return a
+def 收(X):
+    """两道坡这一头一尾（8060、11990）一百五十格里慢慢收成零：层、压暗、收糊斑都在画布边上齐断过，镇 6100、10030 各留一条笔直的竖切。"""
+    e=np.clip(np.minimum(X-8060.,11990.-X)/150,0,1); return e*e*(3-2*e)
 def 带(B,clip,线,厚_,seed,断=.0):
     """一层土的上下沿：线(X) 是上沿；厚薄慢慢变，有几处捏没了。返回（在不在、离上沿几格、这里多厚）"""
-    X,Y=B.X,B.Y; y=线(X)+5*wave(X,190,seed)+2.4*wave(X,53,seed+1)+1.1*wave(X,13,seed+2); t=厚_*(.72+.5*bn(X,0*Y,120,9,seed+3))+1.6*bn(X,0*Y,17,9,seed+4); t=np.where(bn(X,0*Y,150,9,seed+5)<断-1,t*0,t); d=Y-y; return clip&(d>=0)&(d<t)&(t>3),d,t
+    X,Y=B.X,B.Y; y=线(X)+5*wave(X,190,seed)+2.4*wave(X,53,seed+1)+1.1*wave(X,13,seed+2); t=厚_*(.72+.5*bn(X,0*Y,120,9,seed+3))+1.6*bn(X,0*Y,17,9,seed+4); t=np.where(bn(X,0*Y,150,9,seed+5)<断-1,t*0,t); t=t*收(X+9*wave(Y,37,seed+8)); d=Y-y; return clip&(d>=0)&(d<t)&(t>3),d,t
 def 融(B,clip,d,t,seed,深=16):
     """层底下的土压暗一线，往下散开：上头那层压着它。"""
-    X,Y=B.X,B.Y; k=clip&(d>=t)&(d<t+深); lab=KG.rgb2lab(B.a[k][:,:3]); q=np.clip(1-(d[k]-t[k])/深,0,1); lab[:,0]=np.maximum(lab[:,0]-.045*np.floor(q*3.99)/3,.205); B.a[k,:3]=KG.lab2rgb(lab)
+    X,Y=B.X,B.Y; k=clip&(d>=t)&(d<t+深*收(X))&(t>3); lab=KG.rgb2lab(B.a[k][:,:3]); q=np.clip(1-(d[k]-t[k])/深,0,1); lab[:,0]=np.maximum(lab[:,0]-.045*np.floor(q*3.99)/3,.205); B.a[k,:3]=KG.lab2rgb(lab)
 def 卵石(B,clip,线,厚_,seed,l=.335):
     """老河床：圆石头大大小小挤在一层里，朝天的一边亮，底下压着黑缝；层边上有几颗散出去。"""
     X,Y=B.X,B.Y; m,d,t=带(B,clip,线,厚_,seed); 融(B,clip,d,t,seed); E_(B,m,.262+.012*(bn(X,Y,15,4,seed+6)>.1)); r=np.random.default_rng(seed); x=X.min()-6
@@ -54,7 +57,7 @@ def 静(B,clip):
     def 糊(a,n):
         c=np.cumsum(np.pad(a,((n+1,n),(0,0))),0); a=(c[2*n+1:]-c[:-2*n-1]); c=np.cumsum(np.pad(a,((0,0),(n+1,n))),1); return c[:,2*n+1:]-c[:,:-2*n-1]
     for n in(5,): s=糊(l,n)/np.maximum(糊(w,n),1); 
-    均=l[clip].mean(); lab[...,0]=np.where(clip,np.maximum(lab[...,0]-.7*(s-均),.205),lab[...,0]); B.a[clip,:3]=KG.lab2rgb(lab)[clip]
+    均=l[clip].mean(); lab[...,0]=np.where(clip,np.maximum(lab[...,0]-.7*收(B.X)*(s-均),.205),lab[...,0]); B.a[clip,:3]=KG.lab2rgb(lab)[clip]
 def 旧铺面(B,clip,cx,yb,w,h,seed):
     """塌了半边的旧铺面拱：形借 埋物.cell，砖提亮到看得出一块块，外圈那道硬黑边化进土里，塌下来的土接回旁边的土色。"""
     c=B.a.copy(); M.cell(B,clip,cx,yb,w,h,seed,None,1); X,Y=B.X,B.Y; u=(X-cx)/(w/2); yy=np.clip(yb-Y,0,None); R=(np.abs(u)**2.3+(yy/h)**2.3)**(1/2.3); T=9/(w/2); lab=KG.rgb2lab(B.a[...,:3]); 旧_=KG.rgb2lab(c[...,:3]); l=lab[...,0]; 砖=clip&(Y<yb)&(R>=1-.02)&(R<1+T*1.05)&(l>.235)&(u<.62+.1*bn(X,Y,15,11,seed+8)); l=np.where(砖,l+.062-.02*(u>.2),l)

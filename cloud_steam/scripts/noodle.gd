@@ -590,7 +590,9 @@ func _calling(dt: float) -> void:
 			var him: Node2D = _on_stage(DRUMMER)
 			if him != null and str(him.spec.get("house", "")) == "":
 				if drum.due() <= 0.3 and drum.due() + dt > 0.3: _lead(him, "drum")      # 槌子落在第 0.3 秒，和声音对上
-				elif drum.due() <= 1.6 and drum.due() + dt > 1.6: _lead(him, "idle")
+				elif drum.due() <= 1.6 and drum.due() + dt > 1.6:
+					_lead(him, "idle")
+					if him.READY.has(DRUMMER): him.led["up"] = 0.0      # 先举起来，绷着
 			if not drum.calling():
 				_let(him)
 				_over(drum)

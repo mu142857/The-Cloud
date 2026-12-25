@@ -29,6 +29,7 @@ varying vec4 tint;
 varying flat vec2 origin;
 varying flat float soft;
 varying flat float shed;                      // 头上有棚几成：亮边跟着暗，最暗剩三成
+varying flat vec4 near_oil;                   // 离这个人最近的那盏油灯
 varying flat float covered;                   // 这个人归太阳光管几成
 
 void vertex() {
@@ -38,6 +39,7 @@ void vertex() {
 	soft = light_at(m + clamp((sun - m) * 0.05, vec2(-7.0, -5.0), vec2(7.0, 0.0))).b;
 	covered = cover(origin + vec2(cell.x * 0.5, cell.w));
 	shed = shed_at(origin + vec2(cell.x * 0.5, cell.w));
+	near_oil = oil_near(origin + vec2(cell.x * 0.5, mid_y));
 	tint = COLOR;
 }
 
@@ -88,6 +90,13 @@ void fragment() {
 		c.rgb = mix(c.rgb, d, indoor);
 	}
 	if (covered < 1.0) c.rgb = mix(mix(raw, plain_haze.rgb, plain_haze.a) * plain_at(p), c.rgb, covered);
+	float down = well_at(p);
+	if (down > 0.0) {
+		c.rgb = mix(c.rgb, to_rgb(tone(lab, beam * vec4(shaft_tone, 1.0, 1.0, 1.0), beam_tint)) * daylight * shaft_mul, down);
+		if (top) c.rgb = mix(c.rgb, up > head ? edge_top : edge, 0.8 * down);
+	}
+	float oil_side = near_oil.x > feet.x ? 1.0 : -1.0;
+	c.rgb = by_lamp(c.rgb, p, clamp((p.x - feet.x) * oil_side / 10.0, -1.0, 1.0), texture(TEXTURE, UV + vec2(px.x * flip * oil_side, 0.0)).a < 0.5, near_oil);
 	float warm_side = fire.x > feet.x ? 1.0 : -1.0;
 	c.rgb = by_fire(c.rgb, p, clamp((p.x - feet.x) * warm_side / 10.0, -1.0, 1.0), texture(TEXTURE, UV + vec2(px.x * flip * warm_side, 0.0)).a < 0.5);
 	COLOR = c * tint;

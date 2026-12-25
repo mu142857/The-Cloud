@@ -606,6 +606,13 @@ func comes(feet: Vector2, far: float) -> bool:
 	var ends: float = home.x + float(rule.to if way > 0 else rule.from)
 	return state == FLY and gap > -far and gap < 0.0 and (ends - feet.x) * way > -half
 
+## 刚从 feet 头上过去，可是快到头了，掉头飞回来一共不到 far 像素
+func returns(feet: Vector2, far: float) -> bool:
+	var ends: float = home.x + float(rule.to if way > 0 else rule.from)
+	var other: float = home.x + float(rule.from if way > 0 else rule.to)
+	if state != FLY or (at.x - feet.x) * way < 0.0 or (feet.x - other) * way < 0.0: return false
+	return absf(ends - at.x) + absf(ends - feet.x) < far
+
 ## 站在 feet（世界坐标）会不会被照到
 func lit(feet: Vector2) -> bool:
 	if _power < 0.9 or not state in [FLY, BACK]: return false

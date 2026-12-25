@@ -568,7 +568,7 @@ func turn_over() -> bool:
 		else: stalls.append(s)
 	return left
 
-## 打通了：镜头平着滑过去 off 那么远，停 sec 秒，再滑回来。等她站定了才让（最多等 wait 秒，一直在走就算了）；让着的时候她一按方向、跳、躲，马上还给她
+## 打通了：镜头平着滑过去 off 那么远，停 sec 秒，再滑回来。等她站定了才让（最多等 wait 秒，一直在走就算了）；让着的时候她一按键，马上还给她
 func let_see(off: Vector2, sec: float, wait := 2.5) -> void:
 	_new_road = {"off": off, "sec": sec, "wait": wait, "t": 0.0, "k": 0.0}
 
@@ -576,7 +576,7 @@ func _seeing(dt: float) -> Vector2:
 	if main.fade.modulate.a > 0.9: _new_road = {}          # 黑场了，换地方了
 	if _new_road.is_empty(): return Vector2.ZERO
 	var p: CharacterBody2D = main.player
-	var idle: bool = p.axis() == 0 and not p._held("jump") and not p._held("hide") and carrying == null and _cam_to == Vector2.ZERO
+	var idle: bool = p.axis() == 0 and not ["jump", "hide", "up", "down", "interact"].any(func(a: String) -> bool: return p._held(a)) and carrying == null and _cam_to == Vector2.ZERO
 	if float(_new_road.t) <= 0.0 and not idle:
 		_new_road.wait -= dt
 		if float(_new_road.wait) <= 0.0: _new_road = {}
@@ -1137,10 +1137,12 @@ func _lamp(feet: Vector2) -> Node2D:
 	for d: Variant in drones: if is_instance_valid(d) and d.nears(feet): return d
 	return null
 
-## 灯还远，可是正往她这边来：拉链刚拉开就得抽手，先不开包（pickings.json 的 lamp.open）。返回那只飞碟
+## 灯还远，可是正往她这边来：拉链刚拉开就得抽手，先不开包（pickings.json 的 put 里的 open，头两回远一点）。返回那只飞碟
 func lamp_soon() -> Node2D:
 	if not is_instance_valid(pickings) or not pickings.ten(): return null
-	for d: Variant in drones: if is_instance_valid(d) and d.comes(main.player.feet(), float(pickings.all.lamp.open)): return d
+	var feet: Vector2 = main.player.feet()
+	var far := float(pickings.bag(str(at_stall.owner)).get("open", 400))
+	for d: Variant in drones: if is_instance_valid(d) and (d.comes(feet, far) or d.returns(feet, far)): return d
 	return null
 
 ## 她抬头看它一眼

@@ -22,10 +22,10 @@ def 图(色=色, 名='沙梁'):
 杆列 = (261, 699)                                                        # 望檐.png 里，左边两根木杆的右沿、右边两根的左沿
 滑 = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
 沉 = {'望远': 58, '望中': 66, '望近': 40}
-def 几成(cx, cy, V):
+def 几成(cx, cy, V, 头=3176):
     """0 = 全在，1 = 全盖住了。竖着往下、横着走开，取大的那个"""
     s = cx - V['ref'][0]; s = 0 if s < 0 and cy < V['leave']['望远']['low'] else abs(s); 直 = lambda a, b, x: min(1, max(0, (x - a) / (b - a)))
-    return max(直(3176, 3340, cy), 直(380, 620, s))                       # 走绳桥只跟着高度升，横着这一条是给别处那几个高屋顶的
+    return max(直(头, 3340, cy), 直(380, 620, s))                       # 走绳桥只跟着高度升，横着这一条是给别处那几个高屋顶的
 def 装(src):
     """把 lianggou_look.py 里 left 和 halfway 的那几句换成新算法"""
     a = 'for q in V["layers"]:\n                if left(q) <= 0: continue\n                dx, dy = slide(q);'
@@ -50,7 +50,8 @@ def 杆(s, q, cx, cy, V):
 def 收住(q, dx):
     """望近那张走远了右边不够宽，慢慢收住"""
     return dx if q['n'] != '望近' or dx <= 83 else round(83 + 27 * (1 - math.exp(-(dx - 83) / 27)))
-def 落(q, cx, cy, V): return round(沉[q['with_']] * 滑(.25, 1, 几成(cx, cy, V))) if q['with_'] in 沉 else 0
+def 落(q, cx, cy, V):          # 从楼顶第一步起匀着沉：屋顶在屏幕上一秒只往下 12 格；原来挤在后半段，一秒 40 格，看得出在掉
+    return round(沉[q['with_']] * 几成(cx, cy, V, 3154)) if q['with_'] in 沉 else 0
 def 梁顶(cx, cy, V): k = 几成(cx, cy, V); return round(272 + (154 - 272) * (1 - (1 - k) ** 1.35))
 def 盖(t, q, cx, cy, V, night, 亮):
     if q['n'] != '望近': return t

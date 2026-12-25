@@ -77,7 +77,7 @@ func bag(o: String) -> Dictionary:
 	var out: Dictionary = {}
 	if not ten(): return out
 	for q: Dictionary in all.get(o, {}).get("bag", []): if nth(o) >= int(q.from): out = q.duplicate()
-	for q: Dictionary in all.get("put", []): if nth(o) >= int(q.from): out["put"] = q.at
+	for q: Dictionary in all.get("put", []): if nth(o) >= int(q.from): out.merge({"put": q.at, "open": q.open, "keep": q.keep}, true)
 	return out
 
 ## 他这会儿看得见她吗：blind / plain / stare
