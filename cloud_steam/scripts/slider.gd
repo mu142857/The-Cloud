@@ -355,8 +355,8 @@ func _tied() -> bool:
 	return high and (main.flag(str(rule.knot.flag)) or main.flag(str(rule.knot.open)))      # 桥早就放下来的老存档，当成打过了
 
 ## 这会儿能不能打：它在洞里，离出来还有 sec 秒。它在桥上的时候打，就把它关在桥这边了
-func can_tie() -> bool:
-	return high and not tied and state == RIDE and _home() >= float(rule.knot.sec)
+func can_tie(need := -1.0) -> bool:
+	return high and not tied and state == RIDE and _home() >= (float(rule.knot.sec) if need < 0.0 else need)      # need = 绳子已经搭着，只差几秒
 
 ## 葱爷抬手指对岸：让它正好从中间往东滑。看得见它的时候不挪。返回它在世界哪里
 func come(x: float = 1700.0) -> Vector2:

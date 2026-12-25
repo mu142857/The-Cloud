@@ -1,19 +1,32 @@
 """每间三格：她站在门外、门正化开、她站在门里，世界位置钉死，看门窗、天、人和脚跳不跳。屋里的光和窗外的天用 街影/屋里三段.py 算，是真的那个时辰。不开 Godot。
 python3 -B -W ignore 门里门外.py 出夹 [--早上|--傍晚] [--新] [块/屋 …]     一间存一张 屋_段.png（三格并排，原大）和 数.jsonl（脚、门洞、镜头）。不写屋名 = 全部
---新 = 把 待审/门里门外/areas/ 的 贴片_室内 / 贴片_前墙 / 贴片_屋身 叠上去再拍"""
+--新 = 把 待审/门里门外/areas/ 的 贴片_室内 / 贴片_前墙 / 贴片_屋身 叠上去、照 挖_前墙 挖透再拍；再加 --样 = 糖铺屋里那团金光也叠上（光归 sand-air）"""
 import sys,json; from pathlib import Path; A=sys.argv[1:]; 出=Path(A[0]).resolve(); 段='morning' if '--早上' in A else 'evening' if '--傍晚' in A else 'noon'; H=Path(__file__).resolve().parent; 审=H.parents[2]/'art/sand_town/沙漠房子/待审/门里门外/areas'
 sys.argv=['x',str(出)]+[a for a in A if a in ('--早上','--傍晚')]; sys.path[:0]=[str(H),str(H.parent/'街影')]
 import 进出门 as D; L=D.L; import numpy as np; from PIL import Image; import 屋里三段 as R
 def 图(k,f): return L.R/f'art/newlook/areas/{k.replace("/","/houses/")}/{f}.png'
 if '--新' in A:
     for q in 审.glob('*/houses/*/贴片_*.png'):
+        if q.stem=='贴片_无光': continue      # 贴在 shafts 上的，见下面
         p=L.R/'art/newlook/areas'/q.relative_to(审).parent/q.name[3:]; b=Image.open(p).convert('RGBA'); b.alpha_composite(Image.open(q).convert('RGBA'))
+        if '--样' in A and q.name=='贴片_前墙.png' and (样:=q.with_name('样_金光_室内.png')).exists():      # 光还没做，先看个样子
+            p2=p.with_name('室内.png'); b2=Image.open(p2).convert('RGBA'); b2.alpha_composite(Image.open(样).convert('RGBA'))
+            for r in (p2,p2.relative_to(L.R)): L._pics[str(r)]=b2
+        if (挖:=q.with_name('挖_'+q.name[3:])).exists(): e=np.array(b); e[np.array(Image.open(挖).convert('RGBA'))[...,3]>0]=0; b=Image.fromarray(e)      # 挖透的口子，后头就是屋里
         for r in (p,p.relative_to(L.R)): L._pics[str(r)]=b
+    无=出/'_无光'; 无.mkdir(parents=True,exist_ok=True)
+    for q in (L.R/R.无光).glob('*.png'):
+        b=Image.open(q).convert('RGBA'); 块,屋_=q.stem.rsplit('_',1); 贴=审/块/'houses'/屋_/'贴片_无光.png'
+        if 贴.exists(): e=np.array(b); f=np.array(Image.open(贴).convert('RGBA')); g=f[...,3]>0; e[g,:3]=f[g,:3]; b=Image.fromarray(e)      # A 记着哪里是窗洞，不动
+        b.save(无/q.name)
+    R.无光=无
 _真={}; _藏=set()
+柱=('sand_ji_x4/cha',)      # 晌午也按没有光柱的那张算，不用画死在 室内.png 上的那条
+透={'cha':(.62,.5,.44)}      # 挖透的口子后头的人：门关着压到这么暗，和 indoor.gd 的 THROUGH 一样
 def 备(h):
     """屋里那张换成算好光的；屋里的小件它已经画进去了，原来的就不再画"""
     k=h['key']; p=图(k,'室内'); t=L.pic(str(p)).convert('RGBA'); 键=(t.size,hash(t.tobytes()))
-    if 段!='noon' and 键 not in _真:
+    if (段!='noon' or k in 柱) and 键 not in _真:
         o=R.屋(k,段,np.array(t).astype(float) if '--新' in A else None,带灯=False); a=np.array(t); a=np.dstack([o,a[...,3]]); _真[键]=Image.fromarray(a.astype(np.uint8))
         _藏.update((h['at'][0]+dx,h['at'][1]+dy) for _,(dx,dy) in R.小件(k)) if k in R.T else None
 _t=L.town
@@ -24,7 +37,13 @@ def 镇(deep):
         def 天(t,x,y,*a):
             if (x,y) in _藏: return Image.new('RGBA',t.size)
             return _真.get((t.size,hash(t.tobytes()))) or w(t,x,y,*a)
-        m.world=天
+        m.world=天; w2=m.person
+        def 人(s):
+            if '--新' in A and s.get('who')=='sand_teller' and s.get('house')=='cha': s=s|{'at':206}      # 往左 24 格，扇子不被拱柱挡住
+            t,x,y=w2(s); h,q=D.此
+            if '--新' not in A or s.get('house') not in 透 or h is None: return t,x,y
+            f=np.array(透[s['house']]); a=np.array(t.convert('RGBA')).astype(float); 开=1-min(max(float(L.at_shown(q)) if hasattr(L,'at_shown') else D.sm(0,1,q['open']),0),1); a[...,:3]*=1-(1-f)*开; return Image.fromarray(a.round().astype(np.uint8)),x,y
+        m.person=人
     return m
 L.town=镇
 def 拍(k,n=0):

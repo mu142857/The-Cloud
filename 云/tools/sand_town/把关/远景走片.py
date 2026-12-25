@@ -53,6 +53,7 @@ def 沟屏(x, y, fx, fy, 段):
     if _沟码 is None: s = _读(t); 找 = [l for l in s.split('\n') if 'sorted(L' in l]; assert len(找) == 1, 找; _沟码 = {k: compile(s.replace('sorted(L)', f'sorted(z for z in L if {c})'), str(t), 'exec') for k, c in (('远', 'z < 200'), ('近', '200 <= z < 500'))}
     出 = []; dark = fx < 6428 and -1645 < fy < -1485; 参 = ['x.png', x - 5440, y + 3445, '--脚', int(fx - 5440), int(fy + 3445), *(['--掀', 0] if dark else []), *(['--镇'] if fy > -900 else []), '--时段', 段]
     for k in ('远',) if 全 else ('远', '近'):
+        if k == '近' and '--镇' in 参: 参.remove('--镇')
         old = sys.argv; sys.argv = [str(t), *map(str, 参)]
         try: m = types.ModuleType('沟图'); m.__file__ = str(t); exec(_沟码[k], m.__dict__); m.person = lambda: (Image.new('RGBA', (1, 1)), 0, 0); 出.append(m.shot().convert('RGBA'))
         finally: sys.argv = old
@@ -74,7 +75,7 @@ if __name__ == '__main__':
             if a <= i < b: 屏(路, int(c[0]), int(c[1]), x, y, 段).save(夹 / f'{路}_{段}_{i:03}.png')
         (夹 / f'{路}_{段}.json').write_text(json.dumps(表)); print(路, 段, len(q), '张')
     else:
-        出, *B = B; a, b, 行, 隔 = [int(v) for v in B] + [0, 9999, 8, 1][len(B):]; F = [(int(f.stem[-3:]), f) for f in sorted(夹.glob(f'{路}_{段}_[0-9][0-9][0-9].png'))]; F = [f for f in F if a <= f[0] < b][::隔]
+        出, *B = B; a, b, 行, 隔 = [int(v) for v in B] + [0, 9999, 8, 1][len(B):]; F = [(int(f.stem.split('_')[-1]), f) for f in sorted(夹.glob(f'{路}_{段}_[0-9][0-9][0-9]*.png'))]; F = [f for f in F if a <= f[0] < b][::隔]
         if 做 == '动': I = [Image.open(f).convert('RGB').quantize(128, dither=0) for _, f in F]; I[0].save(出, save_all=True, append_images=I[1:], duration=160, loop=0)
         if 做 == '条':
             from PIL import ImageDraw

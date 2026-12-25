@@ -94,6 +94,9 @@ func _ready() -> void:
 		shade_out = INDOOR.new()
 		shade_out.air = self
 		add_child(shade_out)
+		var fronts := preload("res://scripts/room_front.gd").new()      # 屋里的大前景
+		fronts.air = self
+		add_child(fronts)
 	for q in spec["地下"]: _ground.append(Vector2(q[0], q[1]))
 	_own = fresh
 	if "--airtest" in args:

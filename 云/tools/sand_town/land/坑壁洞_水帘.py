@@ -1,5 +1,5 @@
 """坑壁梯顶通岔渠口的洞：原来只有 41 格宽、27 格高，她一站正好全挡住，像对着墙蹲下去。往外扩一圈（57×41），带一圈让水和身子磨圆的边沿。
-出 云/art/sand_town/坑壁洞_水帘/洞沿_坑壁.png + 件.json（世界坐标，cliff 2）。洞沿和 坑壁洞.py 一样；水是从洞顶石沿翻下来的那版，另有停水十格。走路的石台一格不动。
+出 云/art/sand_town/坑壁洞_水帘/洞沿_坑壁.png + 件.json（世界坐标，cliff 2）。洞沿和 坑壁洞.py 一样；水是从洞顶石沿翻下来的那版，另有停水十格、湿印子三格。走路的石台一格不动。
 python3 -B 坑壁洞_水帘.py      在项目根跑，读游戏里 sand_tukeng 的 cliff"""
 import importlib, json, random
 from pathlib import Path
@@ -67,19 +67,40 @@ def 存(a, 名, over, 说, **更):
 午 = 画(崖, False); 夜 = 画(晚崖, True); 漏 = (午[..., 3] > 0) & (夜[..., 3] == 0) & (晚崖[..., 3] > 0); 夜[漏] = np.concatenate([晚崖[..., :3], np.full((H2, W, 1), 255)], -1)[漏]      # 中午盖住的地方，傍晚都要有自己的颜色
 存(午, '洞沿_坑壁', ['cliff', 2], '坑壁梯顶的洞扩大一圈，磨圆的边沿')
 存(夜, '洞沿_坑壁_晚', ['cliff', 3], '同一圈边沿，傍晚的颜色', 晚=True, 装进="art/jing/新/晚/坡_洞沿_坑壁.png")
-# 水没停的时候（闸板没抬）：水从洞顶那道石沿上翻出来往下挂，宽到差不多盖住整个洞，两边露一点黑；砸在洞底缺缺角角的石沿上，从缺口接着淌，再砸在凸石上溅开。石台藏在石沿后头。
+# 水没停的时候（闸板没抬）：水从洞顶那道石沿上翻出来往下挂，宽到差不多盖住整个洞，两边露一点黑；砸在洞底缺缺角角的石沿上，从缺口接着淌，再砸在凸石上溅开。石沿就是能站的石台：一大两小三块，站的宽窄、高低和原来一样；水停前后同一套石头，一格不变，只有湿和干。
 # 洞口水 八格循环；洞口水_停 十格：两边先收，越来越细，断成一截一截，最后剩石头上一片湿，接到干洞
-SX, SY, SW, SH = 3526, 512, 72, 92; 停格 = 10
+SX, SY, SW, SH = 3526, 512, 72, 92; 停格 = 13; 流格 = 10      # 停水十格，后头三格是石头上的湿印子，慢慢褪
 阶 = np.array(Image.open('云/art/sand_town/地上地下/石棱_坑壁梯.png').convert('RGBA'))[..., 3] > 0; 阶层 = np.zeros((SH, SW), bool); 阶层[570 - SY:, 3546 - SX:3546 - SX + 25] = 阶[:SH - (570 - SY)]
 R8 = np.random.RandomState(21); 粗 = np.convolve(R8.rand(SW + 8), np.ones(5) / 5, 'same')[4:-4]; 粗 = (粗 - 粗.min()) / np.ptp(粗); 细 = R8.rand(SW); 调 = .55 * 粗 + .45 * 细; 错 = R8.randint(0, 24, SW); 错 = np.where(R8.rand(SW) < .5, np.roll(错, 1), 错); 亮长 = np.where(调 > .66, R8.randint(3, 7, SW), 0); 洞噪 = R8.rand(3, SW)
-石 = [(3528, 3538, 560, 7), (3543, 3548, 562, 4), (3561, 3566, 559, 8), (3578, 3589, 561, 6), (3589, 3594, 563, 4)]      # 石沿剩下的几块：左、右、顶、厚；中间冲缺了
+石 = [(3530, 3542, 560, 7), (3543, 3574, 561, 8), (3576, 3591, 561, 6)]      # 左、右、顶、厚：中间最宽最平，右上角缺一块；左边略高，右边薄
+def 沿图(崖, 晚):
+    """石沿（干的）：盖住原来那条笔直的亮线。回两张：颜色、有没有"""
+    亮, 次, 中, 暗 = ((204, 158, 118), (168, 116, 84), (122, 70, 53), (78, 38, 32)) if not 晚 else ((172, 98, 60), (138, 72, 46), (82, 40, 31), (48, 20, 18)); O = np.zeros((SH, SW, 3)); M = np.zeros((SH, SW), bool)
+    def 画(x, y, c): O[y - SY, x - SX] = c; M[y - SY, x - SX] = True
+    for x in range(3530, 3592):                                  # 石头背后和底下：暗的土，把原来的石台全盖住
+        for y in range(560 if x < 3543 else 561, 570): 画(x, y, 崖[573 + (y * 5 + x // 6) % 7 - Y0, x - X0, :3] * (.50 if y < 565 else .72 if y < 568 else .88))
+    for k, (a, b, 顶, 厚) in enumerate(石):
+        for x in range(a, b):
+            i, j = x - a, b - 1 - x; 削 = (1 if i < 2 else 0) + (1 if j < 2 else 0)
+            if k == 1: 削 = 1 if i == 0 else 4 if j == 0 else 3 if j < 3 else 1 if j < 5 or i in (13, 14) else 0        # 右上角缺一块，当中一处磨凹了
+            if k == 2: 削 += i in (6, 7)
+            底 = 顶 + 厚 + [0, 1, 1, 0, -1, 0, 1][(x // 3 + k) % 7] - (2 if min(i, j) == 0 else 1 if min(i, j) == 1 else 0)
+            for y in range(顶 + 削, 底):
+                深 = y - 顶 - 削; c = (亮 if k == 1 and 削 < 2 and (x // 4) % 5 != 2 else 次) if 深 == 0 else 次 if 深 == 1 and i < (b - a) * .55 and (x // 3) % 3 else 中
+                if y >= 底 - 2: c = 暗
+                elif j == 0: c = np.array(中) * .8
+                画(x, y, c)
+    for x, y in ((3562, 562), (3562, 563), (3561, 564), (3561, 565), (3560, 566)): 画(x, y, 暗)                        # 大石头上一道裂
+    return O, M
 凸 = [(3548, 3557, 570), (3563, 3571, 582), (3551, 3557, 590)]      # 水砸到的凸石：左、右、顶
 股 = [(3538, 3543, 578), (3547, 3562, 601), (3566, 3578, 597), (3584, 3586, 574)]      # 石沿下头几股：左、右、淌到哪
+bn2 = np.array([[np.sin(x / 5.3 + 1.7 * np.sin(y / 4.1)) * .5 + np.sin(x / 2.3 + y / 3.1) * .25 + .5 for x in range(SW)] for y in range(SH)])      # 湿印子先从哪儿干
 def 水图(崖, 晚, 停=False):
+    沿, 有沿 = 沿图(崖, 晚)
     最亮, 次亮, 中, 薄, 深 = ((227, 198, 162), (196, 166, 136), (130, 98, 85), (92, 61, 54), (62, 32, 34)) if not 晚 else ((226, 158, 106), (193, 133, 89), (108, 62, 43), (72, 37, 28), (40, 18, 15)); 石亮, 石中 = ((158, 106, 78), (112, 63, 49)) if not 晚 else ((132, 66, 42), (74, 36, 29)); n = 停格 if 停 else 8; O = np.zeros((SH, SW * n, 4), np.uint8)
     洞顶 = [next((y for y in range(H) if 洞[y, x + SX - X0]), None) for x in range(SW)]; 心 = 3561
     for f in range(n):
-        p = (f + 1) / n if 停 else 0; 格 = np.zeros((SH, SW, 4), int); 半 = 26 * (1 - p) ** .85 + 4 * (p < 1) if 停 else 99; 剩石 = p < .25
+        p = min(1, (f + 1) / 流格) if 停 else 0; 湿 = 1 if f < 流格 else (.72, .44, .20)[f - 流格]; 格 = np.zeros((SH, SW, 4), int); 半 = 26 * (1 - p) ** .85 + 4 * (p < 1) if 停 else 99; 斑 = bn2[:, :]
         def 点(x, y, c):
             if 0 <= x - SX < SW and 0 <= y - SY < SH and not 阶层[y - SY, x - SX]: 格[y - SY, x - SX] = (*np.clip(np.asarray(c, float), 0, 255).astype(int), 255)
         def 水色(x, y, 往下):
@@ -95,7 +116,7 @@ def 水图(崖, 晚, 停=False):
             近 = min((max(a - x, x - b + 1, 0) + (99 if y0 < 570 else 0) for a, b, y0 in 股), default=99)
             if 近 <= 2:
                 底 = max(q[2] for q in 股 if max(q[0] - x, x - q[1] + 1, 0) == 近) - 2 - 近 * 6 - int(6 * 细[x - SX])
-                for y in range(569, 底): 点(x, y, 崖[y - Y0, x - X0, :3] * (.72 + .2 * max(0, p - .7) / .3))
+                for y in range(569, 底): 点(x, y, 崖[y - Y0, x - X0, :3] * (.72 if 湿 == 1 else .80 if 湿 > .6 else .87)) if 斑[y - SY, x - SX] < .15 + 湿 or 湿 == 1 else None
         for x in range(SX, SX + SW):                             # 挂在洞里的那一张
             t0 = 洞顶[x - SX]
             if t0 is None or not 3531 <= x <= 3590: continue
@@ -110,16 +131,13 @@ def 水图(崖, 晚, 停=False):
                 elif y == t0 + 1: c = 中 if c is not None else None
                 if 停 and p > .62 and y < t0 + (p - .62) * 110 - 14 * 细[(x // 2 * 2 - SX) % SW]: c = None                                   # 上头先断
                 if c is not None: 点(x, y, c)
-        if 剩石 or not 停:
-            for x in range(3532, 3591):                          # 洞底：先铺一层暗的把石台盖住，再摆剩下的石头
-                for y in range(560 if 洞[559 - Y0, x - X0] else 561, 569): 点(x, y, 崖[min(H2 - 1, 573 + (y * 5 + x // 6) % 7 - Y0), x - X0, :3] * (.62 if y < 565 else .80))
-            for k, (a, b, 顶, 厚) in enumerate(石):
-                for x in range(a, b):
-                    削 = max(0, 2 - (x - a)) if k % 2 else max(0, 2 - (b - 1 - x)); 削 += (x * 7 + k) % 5 == 0; 亮0 = True
-                    for y in range(顶 + 削, 顶 + 厚 + (x + k) % 2): 点(x, y, 石亮 if y == 顶 + 削 else np.array(石中) * (1.1 if y < 顶 + 3 and x < a + (b - a) * .6 else .92 if y < 顶 + 厚 - 2 else .66))
+        for y, x in zip(*np.nonzero(有沿)):                        # 湿着的石沿：还是那几块，暗一点，顶上几处反光；停水以后一片一片干回去
+            if 湿 == 1 or 斑[y, x] < .1 + 湿:
+                点(x + SX, y + SY, 沿[y, x] * (.70 if 湿 == 1 else .80 if 湿 > .6 else .88))
+                if 湿 == 1 and (y == 0 or not 有沿[y - 1, x] or 沿[y, x].sum() > 沿[y - 1, x].sum() * 1.6) and (x * 5 + f * (2 if p < 1 else 0)) % 11 < (3 if p < .8 else 1): 点(x + SX, y + SY, 次亮)
         for a, b, 底 in 股:                                       # 从缺口接着往下
             for x in range(a - 1, b + 1):
-                for y in range(559 if 剩石 or not 停 else 561, 底):
+                for y in range(559, 底):
                     t = (y - 560) / (底 - 560); 中心 = (a + b - 1) / 2 + .9 * np.sin(y / 6. + a); 宽 = (b - a) / 2 * (1 - .5 * max(0, t) ** 1.3)
                     if abs(x - 中心) > 宽 or not 在(x, y) or y > 底 - 9 * 细[x - SX]: continue
                     c = 水色(x, y, .4 + .8 * t)
@@ -135,10 +153,14 @@ def 水图(崖, 晚, 停=False):
                 if 顶 and (x * 5 + f * 3 + k) % 7 < 4 * 力 and 在(x, y0): 点(x, 顶 - 1, 次亮 if (x + f) % 3 else 中)
             for m in range(int(round((8, 6, 4)[k] * 力))): 溅((a - 1 if m % 2 == 0 else b) + (m // 4) * (1 if m % 2 else -1), y0 + 1, m * 3 + k + m // 3, (6, 5, 4)[k] - m // 3, (4 + m) * (-1 if m % 2 == 0 else 1))
         for m in range(int(7 * 力)): 溅(3540 + m * 7, 560 + m % 2, m * 2 + 1, 3 + m % 3, (3, -3, 4, -4, 2, -2, 3)[m])      # 洞底石沿上也溅
-        if 停 and .55 < p < 1:                                    # 最后从石台边往下滴
+        if 停 and p > .55 and 湿 > .6:                                    # 最后从石沿边上往下滴
             for m, x in enumerate((3550, 3569, 3581)): y = 568 + int(((f * 2 + m * 3) % 8) ** 1.5); 点(x, y, 次亮); 点(x, y - 1, 中)
         O[:, f * SW:f * SW + SW] = 格
     return O
+for 名, q, 晚 in (('洞沿_坑壁', 崖, False), ('洞沿_坑壁_晚', 晚崖, True)):      # 干的石沿并进洞沿那两张，一直在
+    e = next(t for t in 件 if t['名'] == 名); i = np.array(Image.open(出 / f'{名}.png').convert('RGBA')); O, M = 沿图(q, 晚); dx, dy = SX - e['at'][0], SY - e['at'][1]
+    for y, x in zip(*np.nonzero(M)): i[y + dy, x + dx] = (*np.clip(O[y, x], 0, 255).astype(np.uint8), 255)
+    Image.fromarray(i).save(出 / f'{名}.png'); e['说'] += '；连着洞底的石沿'
 for 名, q, 晚, 停 in (('洞口水', 崖, False, False), ('洞口水_晚', 晚崖, True, False), ('洞口水_停', 崖, False, True), ('洞口水_停_晚', 晚崖, True, True)):
     Image.fromarray(水图(q, 晚, 停)).save(出 / f'{名}.png'); 更 = dict(晚=True, 装进=f"art/jing/新/晚/坡_{名.replace('_晚', '')}.png") if 晚 else {}
     件.append(dict(名=名, at=[SX, SY], size=[SW, SH], over=['cliff', 4 if 晚 else 3], 说='水停下来那一段，放一遍就没了' if 停 else '水没停的时候：从洞顶翻下来的水、洞底石沿、溅起来的', 格=停格 if 停 else 8, 除非='wet_wall', **({'只放一遍': True} if 停 else {}), **更))

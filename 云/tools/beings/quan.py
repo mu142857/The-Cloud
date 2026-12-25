@@ -7,9 +7,14 @@ SKIP = lambda w: w.startswith('empire') or w.startswith('sand_niu') or w.endswit
 NAMES = [w for w in A.NAMES if not SKIP(w)]; BG = '#b98f73'
 A.WHO.update(sand_scribe='墨哥', sand_teller='且慢', sand_goose='鹅', sand_crowd_04='慢伯', sand_crowd_05='枯木', sand_crowd_06='席子')
 def crop(a): ys, xs = np.nonzero(a[..., 3]); return Image.fromarray(a).crop((xs.min(), 0, xs.max()+1, 68))
+NEW = Path('../../art/characters/_新设计/正式/重画')
+def first(w):
+    """站着那一格：等着装的新图有就用新图"""
+    if not (NEW/w/f'{w}.png').exists(): return A.two(w)[0]
+    j = json.load(open(NEW/w/f'{w}.json')); a = np.array(Image.open(NEW/w/f'{w}.png').convert('RGBA')); i = (j['anims'].get('idle') or next(iter(j['anims'].values())))['frames'][0]; c = j['cols']; return a[i//c*68:i//c*68+68, i % c*80:i % c*80+80]
 if __name__ == '__main__':
     if sys.argv[1] == '排':
-        D = Path(sys.argv[2]); D.mkdir(parents=True, exist_ok=True); T = [(w, crop(A.two(w)[0])) for w in NAMES]; W = 640; x = y = 0; P = []
+        D = Path(sys.argv[2]); D.mkdir(parents=True, exist_ok=True); T = [(w, crop(first(w))) for w in NAMES]; W = 640; x = y = 0; P = []
         for k, (w, c) in enumerate(T):
             if x+c.width+8 > W: x = 0; y += 82
             P.append((x+4, y, k, w, c)); x += c.width+8

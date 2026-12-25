@@ -152,22 +152,29 @@ func _process(dt: float) -> void:
 func place(c: Dictionary, t: float) -> void:
 	var q: Dictionary = c.spec
 	var n: Sprite2D = c.node
-	n.frame = (int(q.get("start", 0)) + int(t * 1000.0 / q.ms)) % int(q.cells)
+	var s := t                        # 这件自己的钟
+	var fade := 1.0
+	if q.has("when"):                 # [第几秒起, 走多长, 多久一圈]：钟只在这段里走，别的时候停住，下回接着走。puff = 烟起头收尾各用几秒
+		var u := fposmod(t - float(q.when[0]), float(q.when[2]))
+		s = floorf((t - float(q.when[0])) / float(q.when[2])) * float(q.when[1]) + minf(u, float(q.when[1]))
+		if q.has("puff"): fade = clampf(minf(u, float(q.when[1]) - u) / float(q.puff), 0.0, 1.0)
+		n.modulate.a = fade
+	n.frame = posmod(int(q.get("start", 0)) + floori(s * 1000.0 / float(q.ms) + 0.001), int(q.cells))
 	if q.has("road"):                 # 沿路走，走到头绕回来。x = 图的左边；路的高低按车的正中查，沙跟着车
 		var long: float = q.to - q.from
-		var x := fposmod(q.x - q.from + (1.0 if q.flip else -1.0) * q.speed * t, long)
+		var x := fposmod(q.x - q.from + (1.0 if q.flip else -1.0) * q.speed * s, long)
 		var at := floorf(q.from + x)
 		n.position = Vector2(at + q.get("dx", 0.0), roundf(_road_y(c.road, at + q.mid)) + q.get("foot", 0.0) - q.h)
-		n.modulate.a = clampf(minf(x, long - x) / END, 0.0, 1.0)
+		n.modulate.a = clampf(minf(x, long - x) / END, 0.0, 1.0) * fade
 	elif q.has("orbit"):              # 绕着飞：后半圈在这一层后面
 		var o: Dictionary = q.orbit
-		var k: float = TAU * (o.start + t / o.sec)
+		var k: float = TAU * (o.start + s / o.sec)
 		n.position = (Vector2(o.at[0] + o.r[0] * cos(k), o.at[1] + o.r[1] * sin(k)) + Vector2(0.5, 0.5)).floor() - Vector2(floorf(q.w / 2.0), floorf(q.h / 2.0))
 		n.z_index = -1 if sin(k) < 0.0 else 0
 		n.flip_h = sin(k) > 0.0
 	else:
 		var w: Array = q.get("sway", [0, 0, 1])
-		n.position = Vector2(q.at[0] + roundf(w[0] * sin(TAU * t / w[2])), q.at[1] + roundf(w[1] * sin(TAU * t / w[2] * 2.0)))
+		n.position = Vector2(q.at[0] + roundf(w[0] * sin(TAU * s / w[2])), q.at[1] + roundf(w[1] * sin(TAU * s / w[2] * 2.0)))
 
 ## 第 i 层左右盖不盖得满 [从, 到]（世界坐标）。往东接长的那几张（名字后面加 _东、_集）和原来的合起来算。自测用
 func spans(i: int, from: float, to: float) -> bool:

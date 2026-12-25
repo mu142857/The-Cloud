@@ -20,7 +20,7 @@ def 叶(o, 源, x, y, 翻): b = 源[:, ::-1] if 翻 else 源; h, w = b.shape[:2]
 if __name__ == '__main__':
     dx = int(sys.argv[1]) if len(sys.argv) > 1 else 0; 出.mkdir(parents=True, exist_ok=True); o = np.zeros((H, W, 4), np.uint8)
     d = json.load(open(游 / '踩上去会动/前藤.json')); z = np.array(Image.open(游 / '踩上去会动/前藤.png').convert('RGBA')); q = {v['name']: v for v in d['vines']}; X = lambda v: v - X0; Y = lambda v: v - Y0
-    藤(o, [(X(619), 0), (X(614), 330), (X(620), Y(1236))], 5, 7, 3); [藤(o, L, 4, w, k) for k, (L, w) in enumerate((([(X(619), Y(1228)), (X(598), Y(1252)), (X(552), Y(1272)), (X(535), Y(1290)), (X(531), Y(1297))], 4.4), ([(X(619), Y(1230)), (X(616), Y(1262)), (X(609), Y(1290)), (X(610), Y(1307))], 7), ([(X(620), Y(1230)), (X(645), Y(1256)), (X(676), Y(1290)), (X(674), Y(1318))], 6)), 5)]
+    藤(o, [(X(619), 0), (X(614), 330), (X(620), Y(1236))], 5, 7, 3); [藤(o, L, 3, w, k) for k, (L, w) in enumerate((([(X(619), Y(1228)), (X(598), Y(1252)), (X(552), Y(1272)), (X(535), Y(1290)), (X(531), Y(1299))], 4.6), ([(X(619), Y(1230)), (X(616), Y(1262)), (X(609), Y(1290)), (X(611), Y(1312))], 6.2), ([(X(620), Y(1230)), (X(645), Y(1256)), (X(676), Y(1290)), (X(671), Y(1323))], 5.6)), 5)]
     藤(o, [(X(907), 0), (X(913), 300), (X(908), 640), (X(909), Y(1300))], 5, 8, 9); [藤(o, L, 5, 6, k) for k, L in ((21, [(X(909), Y(1292)), (X(901), Y(1310)), (X(901), Y(1332))]), (22, [(X(909), Y(1292)), (X(918), Y(1310)), (X(919), Y(1332))]))]
     丛 = []                                  # 从旁边两根藤上取整丛的小叶子：一行行看，只剩藤那么窄的地方分开
     for n in ('近处一根', '近处二根'):
@@ -36,5 +36,17 @@ if __name__ == '__main__':
     Image.fromarray(z).save(出 / '前藤.png'); d['vines'] = [v for v in d['vines'] if v['name'] != '横绳上一丛']
     for v in d['vines']:
         if v['name'] in ('大叶子一丛', '鸟窝'): v['at'][0] += dx; v['mid'] = [k + dx for k in v['mid']]
-    Image.fromarray(o).save(出 / '半腰_12_吊藤.png'); (出 / '前藤.json').write_text(json.dumps(d, ensure_ascii=False))
-    (出 / '件.json').write_text(json.dumps({'n': '半腰_12_吊藤', 'pic': 'res://art/newlook/lianggou/半腰_12_吊藤.png', 'size': [W, H], 'cells': 1, 'at': [X0 + dx, Y0], 'speed': [1.6, 1], 'ref': 1000, 'edge': [952, 1000], '_说明': '顶掉 半腰_12_前景近'}, ensure_ascii=False))
+    # 老藤和它吊着的东西拼成一整根，根在桥底，vines.gd 一行一行一起挪，接头不会差格
+    大 = np.zeros((z.shape[0] + 1400, max(z.shape[1], 560), 4), np.uint8); 大[:z.shape[0], :z.shape[1]] = z; 左 = 0; L_ = d['layers']['近']['at'][0]
+    for 名, 段 in (('大叶子一丛', slice(0, 300)), ('鸟窝', slice(300, W))):
+        v = next(v for v in d['vines'] if v['name'] == 名); x, y, w, h = v['cell']; b = o[:, 段]; c = np.flatnonzero(b[..., 3].any(0)); b = b[:, c[0]:c[-1] + 1]; bx = X0 + dx + 段.start + c[0] - L_      # 这一层里的横坐标
+        x0, x1 = min(bx, v['at'][0]), max(bx + b.shape[1], v['at'][0] + w); 高 = v['at'][1] + h - Y0; m = np.zeros((高, x1 - x0, 4), np.uint8); m[:min(H, 高), bx - x0:bx - x0 + b.shape[1]] = b[:高]
+        下 = m[v['at'][1] - Y0:, v['at'][0] - x0:v['at'][0] - x0 + w]; 叶_ = z[y:y + h, x:x + w]; k = 叶_[..., 3] > 0; 下[k] = 叶_[k]
+        l, n = N.label(m[..., 3] > 0, np.ones((3, 3))); 数_ = np.bincount(l.ravel()); m[(数_[l] < 12)] = 0
+        大[z.shape[0]:z.shape[0] + 高, 左:左 + m.shape[1]] = m; v.update(cell=[左, z.shape[0], m.shape[1], 高], at=[int(x0), Y0], hold=Y0 + 2); 左 += m.shape[1] + 2; mid, half = [], []
+        for yy in range(2, 高, 24):
+            c = np.flatnonzero(m[max(yy - 3, 0):yy + 4, :, 3].any(0)); c = c if len(c) else np.array([mid[-1] - x0] * 2); mid.append(int(x0 + (c[0] + c[-1]) // 2)); half.append(int((c[-1] - c[0]) // 2 + 1))
+        v['mid'], v['half'] = mid, half; print(名, '一整根', v['cell'], len(mid), '节')
+    大 = 大[:np.flatnonzero(大[..., 3].any(1))[-1] + 1]; Image.fromarray(大).save(出 / '前藤.png', optimize=True)
+    (出 / '前藤.json').write_text(json.dumps(d, ensure_ascii=False))
+    (出 / '件.json').write_text(json.dumps({'_说明': '半腰_12_前景近 整条拿掉（横绳），不用别的顶。老藤并进 前藤 的「大叶子一丛」「鸟窝」两根里了'}, ensure_ascii=False))

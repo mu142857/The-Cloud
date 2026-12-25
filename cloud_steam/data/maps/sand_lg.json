@@ -368,6 +368,25 @@
      0.12
     ],
     "heat": 2.0
+   },
+   {
+    "n": "外_鸟",
+    "size": [
+     78,
+     34
+    ],
+    "cells": 96,
+    "ms": 230,
+    "at": [
+     747,
+     338
+    ],
+    "speed": [
+     0.42,
+     0.12
+    ],
+    "heat": 0,
+    "pic": "res://art/newlook/lianggou/外_鸟.png"
    }
   ],
   "out_mask": {
@@ -2341,7 +2360,7 @@
     "n": "近岸_沟底",
     "pic": "res://art/newlook/lianggou/近岸_沟底.png",
     "size": [
-     1426,
+     1323,
      225
     ],
     "cells": 1,
@@ -2437,6 +2456,40 @@
     "z": [
      "main",
      1
+    ]
+   },
+   {
+    "n": "脚蹬柱头",
+    "pic": "res://art/newlook/lianggou/脚蹬柱头.png",
+    "size": [
+     14,
+     31
+    ],
+    "cells": 1,
+    "at": [
+     2603,
+     2249
+    ],
+    "z": [
+     "main",
+     5
+    ]
+   },
+   {
+    "n": "岩层_瀑布梯",
+    "pic": "res://art/newlook/lianggou/岩层_瀑布梯.png",
+    "size": [
+     146,
+     27
+    ],
+    "cells": 1,
+    "at": [
+     2262,
+     2288
+    ],
+    "z": [
+     "cliff",
+     2
     ]
    },
    {

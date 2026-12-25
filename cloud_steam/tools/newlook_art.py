@@ -25,6 +25,7 @@ LONGER = {"瓦匠家靠墙的长梯": (13, 20)}        # 新屋顶高了，梯�
 HOLD = {}      # 写法 {("sand_huaishu", "cliff"): "为什么"}。 云/ 里的新图还没过，游戏里先用原来那张。过了就把那一行删掉
 bad, keep, wrote = [], set(), 0
 fresh.SINK.clear()                                       # 这里核对的是摆的位置，不算斜坡上往下沉的那几像素
+FLAT, FLAT_NOT = SRC.parent / "沙漠房子/待审/平色件", ("props/罐子摊的小罐",)      # 平色的罐子和桌子重画过（sand-houses）。小罐用 能变的东西 那张
 EXTRA = {"卸下来的车轮": [38, 36]}                         # 新添的能变的（sand-things 的 能变的东西/），大小写在这儿
 thing = lambda n: next((q for q in (SRC.parent / f"屋里摆设/{n}.png", SRC.parent / f"屋里的床/{n}.png", SRC.parent / f"能变的东西/{n}.png" if n in EXTRA else SRC / "没有", HOUSE / f"屋里的东西/{n}.png", SRC / f"小物件/{n}.png") if q.exists()), SRC / f"小物件/{n}.png")
 
@@ -37,6 +38,9 @@ def take(src, blk, name, like=None, change=None):
     global wrote
     old, src = OLD / blk / (name + ".png"), moved.stone(blk, name) or moved.moved(src)
     if moved.stone(blk, name) and (name == "cliff" or name == "main" and (blk in moved.WHOLE or any(d in str(moved.stone(blk, name)) for d in moved.FOOT))): change = None      # 照游戏里那张改的，拆过、裁过了，别再来一遍
+    if (f := FLAT / blk / (name + ".png")).exists() and name not in FLAT_NOT:
+        src = f
+        if not like and not old.exists() and (OUT / blk / (name + ".png")).exists(): like = Image.open(OUT / blk / (name + ".png")).size      # 赶集路的瓦罐堆没有旧图可比
     # 梯子、踩板归 hang.gd 画的，用拆掉它们的那张
     p = OUT / blk / (name + ".png")
     if not src.exists():

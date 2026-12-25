@@ -120,7 +120,7 @@ def shot():
         def outside(im):
             t = new(); b = int(T * 10) % 8
             for q in G["out"]:
-                x, y = spot(q["at"], q["speed"]); s = np.array(load(q["pic"]))
+                x, y = spot(q["at"], q["speed"]); s = np.array(load(q["pic"], cell(q["ms"], q["cells"], T) if q["cells"] > 1 else 0, q["cells"]))
                 if q["n"] == "外_天": k = smooth(*V["sun"]["during"], CY); x, y = [v + round((d + s * 54 * FALL) * k) for v, d, s in zip((x, y), V["sun"]["day"], (0, 1))]      # 和 lianggou.gd 的 _sun_drift 一样
                 if q["heat"]:
                     for r in range(s.shape[0]): s[r] = np.roll(s[r], round(q["heat"] * (.62 * math.sin(2 * math.pi * (b / 8 + (r + q["at"][1]) / 13)) + .55 * math.sin(2 * math.pi * (b / 8 + (r + q["at"][1]) / 31 + .3)))), 0)

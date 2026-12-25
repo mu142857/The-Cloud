@@ -28,6 +28,7 @@ var _t := 0.0
 var _fuss := {}                      # 正在旁边搬坯、抽木头：{a, seq 哪一段, t, at 她站的地方}。不锁住她，一走开就算了
 var _bowl := {}                      # 端着面来搬：碗先搁在背后，做完再端。{a, soup, way 干活脸朝哪边, x 身子站到哪, at 她站的地方, t, st down 放 / work 干活 / up 端 / off 走开了}
 var _tying := {}                     # 正按着打结：{a, t, tug 离下一拽还有几秒}
+var _left := 0.0                     # 松了手、绳子还搭着：打到第几秒了。0 = 没搭着
 var _toss: Toss                      # 甩上去的那截绳
 var _saying := {}                    # 过一会儿要喊的那句：{t, at, key}
 var _mouth: Node2D                   # 画在卷里的人（葱爷）没有节点，说话的框挂在这儿
@@ -60,7 +61,7 @@ func build(a: Node2D) -> void:
 ## 带 by 的（大秤、水窖后门塞进来的）问它自己，返回的是要显示哪个词
 func why_not(a: Dictionary, at: Vector2) -> String:
 	if a.has("by"): return a.by.why_not(a)
-	if a.spec.has("tie"): return "" if _on_rope() == null or _on_rope().can_tie() else "knot_wait"
+	if a.spec.has("tie"): return "" if _on_rope() == null or _may_tie() else "knot_wait"
 	return "side" if at.distance_to(a.other) < at.distance_to(a.pos) else ""
 
 ## 镜头往动静那边挪几成：x y = 看哪里，z = 几成。main.gd 的 _cam_target 每帧来问
@@ -99,9 +100,15 @@ func _on_rope() -> Node2D:
 	var law: Node = main.people.law
 	return law.slider_top if is_instance_valid(law.slider_top) else null
 
+## 剩下那几秒够不够：绳子搭着的，已经打过的不算
+func _may_tie() -> bool:
+	var s: Node2D = _on_rope()
+	return s != null and s.can_tie(float(s.rule.knot.sec) - _left)
+
 func _tie(a: Dictionary) -> bool:
-	if _on_rope() == null or not _on_rope().can_tie() or not _tying.is_empty(): return false
-	_tying = {"a": a, "t": 0.0}
+	if not _may_tie() or not _tying.is_empty(): return false
+	_tying = {"a": a, "t": _left}
+	_left = 0.0
 	main.player.frozen = true
 	main.player.velocity = Vector2.ZERO
 	main.player.facing = 1
@@ -123,7 +130,14 @@ func _tie_on(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	var q: Dictionary = _tying.a.spec.tie
 	if not main.act_held() or p.state != "ground" or p.carried or p.stun > 0.0 or main.busy or p.look.disguised() or _on_rope() == null or _on_rope().state != 0 or ["left", "right", "jump", "hide"].any(p._held):
+		var at: float = _tying.t
+		var hers: bool = p.state == "ground" and not p.carried and p.stun <= 0.0 and not main.busy and not p.look.disguised() and _on_rope() != null and _on_rope().state == 0
 		_untie()
+		if hers and at >= float(Toss.FLY[1]):      # 自己松的手，绳子已经搭上：就搭在那儿，再按从这儿接着拽
+			_left = at
+			_toss.t = at
+			_toss.hand = Vector2.INF
+			_toss.queue_redraw()
 		return
 	var was: float = _tying.t
 	_tying.t += dt
@@ -313,6 +327,13 @@ func _process(dt: float) -> void:
 		if a.spec.has("tie"):
 			a["used"] = main.flag(str(a.spec.tie.open)) or _on_rope() == null
 			var tied: bool = _on_rope() != null and _on_rope().tied
+			if _left > 0.0:                      # 搭着没人拽：滑子要出洞了、她走开了、被提走了、结打好了，就掉下来
+				if tied or not _may_tie() or main.player.carried or main.player.position.distance_to(a.pos) > 60.0:
+					_left = 0.0
+					_toss.t = -1.0
+				elif _tying.is_empty() and _toss.knot != _hook():
+					_toss.knot = _hook()
+					_toss.queue_redraw()
 			if tied: _toss.knot = _hook()
 			if tied != _toss.done or _toss.t != _toss.drawn: _toss.queue_redraw()
 			_toss.done = tied
@@ -646,7 +667,11 @@ class Toss extends Node2D:
 	func _draw() -> void:
 		drawn = t
 		if done: return _rope(post, knot, 3.0)
-		if t < 0.0 or hand == Vector2.INF: return                  # 触手还没伸出来
+		if t < 0.0: return
+		if hand == Vector2.INF:              # 触手还没伸出来。松了手、绳子还搭着：从桩到疙瘩，绳头垂着
+			if t < FLY[1]: return
+			_rope(post, knot, 9.0)
+			return _rope(knot + Vector2(2, 0), knot + Vector2(3.0, maxf(24.0 - (t - FLY[1]) * 16.0, 8.0)), 0.0)
 		_rope(post, hand, 9.0)
 		if t < FLY[0]: return _rope(hand, hand + Vector2(3, 15), 0.0)      # 还攥着，绳头垂着
 		var k := clampf((t - FLY[0]) / (FLY[1] - FLY[0]), 0.0, 1.0)

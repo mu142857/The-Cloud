@@ -113,7 +113,7 @@ func _build_far() -> void:
 	_out_mask = _own(_drawn("外罩", int(_z["后二"]) + 1, root, _draw_mouth), spec.out_mask, int(_z["后二"]) + 1, root, {})
 	_out_mask.node.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	for q in spec.out:
-		var more := {"speed": area.v(q.speed), "zone": _out_mask.zone, "heat": _heat(float(q.heat), int(q.size[1]), int(q.at[1]))}
+		var more := {"speed": area.v(q.speed), "zone": _out_mask.zone, "q": q, "heat": _heat(float(q.heat), int(q.size[1]), int(q.at[1]))}
 		if float(q.heat) == 0.0:
 			_out.append(_pic(q, 0, _out_mask.node, more))
 			_swap(_out, q, 0, _out_mask.node)
@@ -155,6 +155,7 @@ func _show_far() -> void:
 	for i in _out:
 		_put(i, see and _shown(i) and _seen(i))
 		if not i.on: continue
+		if i.has("q") and int(i.q.cells) > 1: i.node.frame = cell(i.q.ms, int(i.q.cells), _t)      # 码头外头的鸟
 		i.node.position -= _out_mask.node.position
 		if str(i.path).get_file() == "外_天.png": i.node.position += _sun_drift(i.has("eve"))      # 白天、傍晚两张
 

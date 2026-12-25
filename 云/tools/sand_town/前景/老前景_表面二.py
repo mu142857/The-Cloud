@@ -180,7 +180,8 @@ def 篷布():
     for x in range(s.w): q = np.flatnonzero(布[:, x]); 顶[x], 底[x] = (q[0], q[-1]) if len(q) > 6 else (np.nan, np.nan)
     for k in range(7):                                  # 每一格布的上沿、下沿；下沿有线头，抹平
         for e, z in ((顶, 5), (底, 9)): q = e[k * W:(k + 1) * W]; 好 = ~np.isnan(q); i = np.arange(W); q[:] = np.interp(i, i[好], q[好]); q[:] = ND.median_filter(q, z)
-    s.开(布, 抹=1.8, 留=1., 顶=3, 稳色=.4)
+    折 = s.m & np.isin(s.o[..., 0], (130, 147)) & np.isin(s.o[..., 1], (58, 70)); 布 &= ~折      # 受光的那几道折子照原样留，抹开就成一团光、还跟着格子跑
+    s.开(布, 抹=1.1, 留=1.12, 顶=5, 稳色=.4, 档=7)
     # 花样画在头一格上，别的格照布的上下沿跟着拉
     s0 = 面('jing/前/篷布_动.png', 'x', s.光, 53); z = s0; z.a, z.o = z.a[:, :W], z.o[:, :W]; z.h, z.w = z.a.shape[:2]; z.m, z.L, z.lab, z.X, z.Y, z.边 = (q[:, :W] for q in (z.m, z.L, z.lab, z.X, z.Y, z.边)); B0 = 布[:, :W]; z.R = B0; z.D = np.zeros((z.h, W)); z.H = z.D.copy(); T0, D0 = 顶[None, :W], 底[None, :W]; v = (z.Y - T0) / np.maximum(D0 - T0, 1); z.k = 0
     织(z, B0, z.X, z.Y + .10 * z.X, 2, .32, .1)

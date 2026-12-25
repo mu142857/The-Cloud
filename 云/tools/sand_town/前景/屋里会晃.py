@@ -42,9 +42,12 @@ def 摆出(sheet, q, 歪):
         for j in range(h):
             u = min(max((b['hold'] - j if b['kind'] == '草' else j - b['hold']) / 长, 0), 1); d = math.floor(推 * (u ** 1.3 if b['kind'] == '布' else u ** 1.7 if b['kind'] == '草' else u) + .5); r = a[cy + j, cx:cx + w]; k = r[:, 3] > 0; o[Y + j, X + d:X + d + w][k] = r[k]
     return o
+响 = {('叫人铃', '铃3'): ['cup_clink', -30, 1.35, 1.6]}                  # 快停稳的时候轻轻碰响一声：声音、分贝、音高、停稳几秒以后。别用 clay_bell，那是飞碟和铜铃的，别的声音都会让它
 def 拆(n, 位):
     件 = 单[n]; 拆法.单 = {n: (10, [(名, 法, 笔, [], 顶, 0, 0, 0, 多) for 名, 法, 笔, 顶, 多, _, _ in 件], None)}; q = 拆法.拆(n, 位); q.pop('kick'); b = q['hang']['bits']; pad = (q['size'][0] - next(k for k in 位['件'] if k['图'] == f'{n}.png')['size'][0]) // 2
     for (*_, 多, 秒, 晚), k in zip(件, b[::-1]): k.update(period=秒, late=晚); k.setdefault('kick', 0)
+    for 谁, k in zip(件, b[::-1]):
+        if (n, 谁[0]) in 响: k['ring'] = 响[n, 谁[0]]
     if len(b) > len(件): b[0].update(period=1., late=0., kick=0)
     q['框'] = [q['框'][0] + pad, q['框'][1], q['框'][2] + pad, q['框'][3]]; return q
 if __name__ == '__main__':

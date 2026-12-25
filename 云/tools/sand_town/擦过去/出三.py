@@ -1,7 +1,7 @@
-"""身子擦过去会动的第三批（sand-touch，12-25）：花布棚顶上压着石头晾的两块布、凉沟枯树井里垂着的七样、一丛白花、老窑井拱里吊着的五条（重画过，窑绳.py）。
+"""身子擦过去会动的第三批（sand-touch，12-25）：花布棚顶上压着石头晾的两块布、凉沟枯树井里垂着的七样、一丛白花、老窑井拱里吊着的五条（重画过，窑绳.py）、暗渠枯树井口那把根须。
   python3 -B 出三.py       出 云/art/sand_town/擦过去三/
   python3 -B 出三.py 装    再拷进游戏。排在 出二.py 装 后头；要 hang.gd 认得 with = 大图名（布跟着棚顶沉）。花布：棚顶_花布.png 先换成「身」（棚顶上/花布拆开/），不然叠两层
-怎么抠、怎么收都在 出.py、出二.py。老窑井拱那张大图连 补墙/ 的墙一起换掉，不用另外装墙。"""
+怎么抠、怎么收都在 出.py、出二.py。老窑井拱、暗渠枯树井那两张大图连 补墙/ 的墙一起换掉，不用另外装墙。"""
 import sys; sys.dont_write_bytecode = True
 from pathlib import Path
 _三 = Path(__file__).resolve().parent; exec(compile((_三 / '出二.py').read_text().split('# ---- 沟底：')[0].replace("__file__", "str(_三 / '出二.py')"), str(_三 / '出二.py'), 'exec'))
@@ -28,4 +28,8 @@ for d, (秒, 多, 风) in zip(json.loads((_q / '位置.json').read_text())['条'
     o = 原[y - ay:y - ay + h, x - ax:x - ax + w]; o[:] = s; g = 画[d['n'] - 1]; 露 = 读(_q / d['件'])[..., 3] > 0; g = g.copy(); g[(s[..., 3] == 0) & ~露] = 0; k = g[..., 3] > 0; o[k] = g[k]
     窑.append(挂('摆' if d['n'] in (3, 5) else '布', g, x, y, d['拴着的行'], 秒, 多, 风, round(.1 * d['n'], 2)))
 加('dangle', '老窑井拱吊着的', 'cliff', 'cliff', 'sand_yaopo', 窑)
+# ---- 暗渠地下的枯树井：井口垂下来的一大把根须，互相缠着，分不开，整把慢慢歪；她在底下跳起来才碰得到
+新, 原, (ax, ay) = 图('sand_qu_x4', 'cliff'); _q = C / '云/art/sand_town/补墙/暗渠枯树井'; 现 = 读(S / 'art/newlook/areas/sand_qu_x4/cliff.png'); d = json.loads((_q / '位置.json').read_text())['条'][0]
+墙, 根, (x, y) = 读(_q / d['墙']), 读(_q / d['件']), d['at']; h, w = 墙.shape[:2]; 段 = np.s_[y - ay:y - ay + h, x - ax:x - ax + w]; m = 墙[..., 3] > 0; s = 现[段].copy(); s[m] = 墙[m]; 新[段] = s; k = 根[..., 3] > 0; s = s.copy(); s[k] = 根[k]; 原[段] = s
+加('dangle', '暗渠枯树井的根须', 'cliff', 'cliff', 'sand_qu_x4', [挂('布', 根, x, y, d['拴着的行'], 1.9, 3., .5)])
 if __name__ == '__main__': 收('擦过去三')

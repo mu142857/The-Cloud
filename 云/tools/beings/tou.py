@@ -213,16 +213,18 @@ def jar():
 def bend(a, b, L, side, least=1.5):
     """两头定了，中间往哪边拱：绳子一样软，长度不变"""
     a, b = np.array(a, float), np.array(b, float); d = np.linalg.norm(b-a); h = max(least, np.sqrt(max(0, L*L-d*d))*.5); n = np.array([-(b-a)[1], (b-a)[0]])/(d+1e-6); m = (a+b)/2+n*h*side; return m
+BRK = ramp(40, .042, [.30, .37, .45, .53, .62], 16)      # 没剥的树皮
+SHAWL = ramp(64, .066, [.38, .47, .56, .65, .73], 14)      # 披巾：比原来那条围巾灰一点，面积大了
 WRAP = ramp(48, .046, [.34, .42, .50, .58, .66, .73], 16)      # 旧麻布
 DRIFT = ramp(58, .044, [.32, .41, .51, .61, .71, .80, .87], 14)      # 晒白的浮木，暗的地方也是暖的
 def ding(p=None):
     p = {**dict(hip=(34.4, 50), neck=(35.6, 38.4), nod=(0, 0), feet=((32, 0), (39.6, 0)), jar=None, near='hang', far='hang', skirt=0, eyes='o', gaze=1, leaf=0, turn=0, bow=1.6, mouth=0, jy=0), **(p or {})}
     hx, hy = p['hip']; nx, ny = p['neck']; X, Y = nx+1.6+p['nod'][0], ny-6+p['nod'][1]; L = []; ly = lambda: S(80, 68); w = p['skirt']
     J = p['jar']; J = (X-10, Y-9-17+p['jy']) if J == 'head' else J; J = J and (int(round(J[0])), int(round(J[1])))
-    B = bend((hx, min(hy+2, 54.4)), (nx, ny+2), 11.4, -1 if nx > hx+4 else 1, p['bow']); T = f'{hx},{min(hy+2.4, 54.6)},8 {B[0]:.2f},{B[1]:.2f},6.1 {nx},{ny+1},5 {X-.4},{Y-.4},7.3 {X-.4},{Y-4.8},6'      # 胯沉，腰收，脖子细，眉骨最宽
+    B = bend((hx, min(hy+2, 54.4)), (nx, ny+2), 11.4, -1 if nx > hx+4 else 1, p['bow']); wx, wy = B[0]*.5+(hx+nx)/2*.5+2, B[1]+1.4; T = f'{hx-1},{min(hy+2.6, 54.8)},7.4 {wx:.2f},{wy:.2f},4.3 {nx+.2},{ny+4},6.2 {nx+.6},{ny},5.2 {X-.2},{Y-.4},7.4 {X-.4},{Y-4.8},6'      # 胯往后、腰往前塌、肩宽、脖子被罐子压短；眉骨最宽
     def hand(which):
-        q = p[which]; s0 = (nx+(5 if which == 'far' else -4), ny+3.4)
-        if q == 'hang': q = (s0[0]+(3.4 if which == 'far' else -4.4)-w*.6, s0[1]+(11 if which == 'far' else 11.4))      # 垂着的手离开身子
+        q = p[which]; s0 = (nx+(5.6 if which == 'far' else -6.2), ny+3)
+        if q == 'hang': q = (s0[0]+(4.6 if which == 'far' else -7)-w*.6, min(s0[1]+(9.6 if which == 'far' else 10.4), 57))      # 垂着的手离开身子，腰和胳膊之间露一条背景
         if q == 'jar': q = (J[0]+(18.6 if which == 'far' else .8), J[1]+13.6) if J[1] < 16 else (J[0]+(15 if which == 'far' else 2.4), J[1]+(15.4 if which == 'far' else 12))      # 顶着时托两边，端在身前时一手抄底一手扶腰
         if q == '罐底': q = (J[0]+3.4, J[1]+16.4)                                                             # 飞碟来了：一只手从底下托着，一只手够上去扶住罐口
         if q == '罐口': q = (J[0]+15, J[1]+4.6)
@@ -230,7 +232,7 @@ def ding(p=None):
     def armof(which):
         s = ly(); a, q = hand(which); d = np.hypot(q[0]-a[0], q[1]-a[1]); up = q[1] < a[1]-10; hang = p[which] == 'hang'; m = bend(a, q, 13 if hang else max(17, d*(1.16 if p[which] == '罐口' else 1.3)), (-1 if which == 'near' else 1) if up else (1 if which == 'near' else -1) if hang else 1); R = TWIG if which == 'near' else TWIG[:4]
         if not up and not hang and m[1] < min(a[1], q[1])+1.5: m[1] = min(a[1], q[1])+1.5
-        A, M, Q = (np.array(z, float) for z in (a, m, q)); u = (Q-M)/max(np.hypot(*(Q-M)), .1); g_ = lambda z, r: f'{z[0]:.2f},{z[1]:.2f},{r}'; R = DRIFT[1:6] if which == 'near' and not up else DRIFT[:5] if which == 'near' else DRIFT[:4]
+        A, M, Q = (np.array(z, float) for z in (a, m, q)); u = (Q-M)/max(np.hypot(*(Q-M)), .1); g_ = lambda z, r: f'{z[0]:.2f},{z[1]:.2f},{r}'; R = DRIFT[:5] if which == 'near' else DRIFT[:4]
         lm(s, ' '.join((g_(A, 3), g_((A+M)/2, 2.5), g_(M, 1.9))), R, 4, sh=WOOD[1]); lm(s, ' '.join((g_(M, 2.3), g_(M+(Q-M)*.36, 2.2), g_(M+(Q-M)*.84, 1.2), g_(Q, 1.3))), R, 3, sh=R[0])                                                    # 浮木胳膊：肩头圆，肘是个树节，小臂先鼓再收，腕子最细
         s.line(s.a, f'{M[0]-1.4},{M[1]-1} {M[0]},{M[1]-1.8} {M[0]+1.4},{M[1]-1}', R[-1]); s.px(int(round(M[0])), int(round(M[1])), 'a', {'a': R[0]}); x, y = q; f = 1 if q[0] >= a[0] else -1; v(s, f'{x-1.6},{y+.2} {x-.4},{y-1.8} {x+1.6},{y-1} {x+1.8},{y+1.2} {x},{y+2} {x-1.4},{y+1.6}', R[1:], 2, sh=R[0])      # 巴掌
         for ex, ey in (((-1.6, 3), (.4, 3.8), (2.2, 2.8)) if hang else ((3.4*f, -1.4), (3.8*f, .6), (2*f, 2.4))): lm(s, f'{x+ex*.3},{y+ey*.3},1.1 {x+ex*.7},{y+ey*.65},.9 {x+ex},{y+ey},.6', R[1:] if abs(ey) < 1 or ex == .4 else R[:-1], 2)      # 三根枝梢当手指，中间那根亮
@@ -243,24 +245,30 @@ def ding(p=None):
         v(s, f'{fx-1.6},{63.4-up}! {fx-1.2*e},{61.4-up} {fx+2*e},{61-up} {fx+5.4*e},{62.6-up} {fx+5.6*e},{63.4-up}!', R[1:], 2, sh=R[0])
     H = lm(s, T, WOOD, 9); c, nn = spine(T); N = len(c)-1; at = lambda t, o: (c[int(t*N), 0]+nn[int(t*N), 0]*c[int(t*N), 2]*o, c[int(t*N), 1]+nn[int(t*N), 1]*c[int(t*N), 2]*o)
     P_ = lambda t, o: '%.2f,%.2f' % at(t, o)
-    for o, k, a, b, z in ((-.6, 1, .0, .5, .1), (-.2, 2, .0, .44, .12), (.36, 2, .0, .42, .1), (.68, 4, .06, .46, .05), (-.72, 1, .66, .97, .06)): s.line(H, ' '.join(P_(t, o+z*np.sin(t*7)) for t in np.linspace(a, b, 7)), WOOD[k])                                     # 拧着的木纹
-    s.cut(H, ' '.join(P_(t, o) for t, o in ((.04, -.95), (.12, -.55), (.2, -.62), (.26, -.95), (.14, -1.1))), MOSSY[1]); s.cut(H, ' '.join(P_(t, o) for t, o in ((.02, -1), (.1, -.7), (.14, -1))), MOSSY[0]); s.cut(H, ' '.join(P_(t, o) for t, o in ((.2, .1), (.27, -.1), (.3, .2), (.24, .4))), TWIG[0])      # 背阴一面长着苔，肚子上一个树疤
+    for o, k, a, b, z in ((-.5, 1, .02, .4, .12), (.1, 2, .0, .4, .14), (.6, 4, .06, .4, .06)): s.line(H, ' '.join(P_(t, o+z*np.sin(t*9)) for t in np.linspace(a, b, 7)), WOOD[k])                                                                    # 拧着的木纹，顺着腰收
+    s.cut(H, ' '.join(P_(t, o) for t, o in ((.25, .3), (.31, .05), (.35, .35), (.3, .62))), TWIG[0]); s.cut(H, ' '.join(P_(t, o) for t, o in ((.16, -1.05), (.24, -.6), (.34, -.7), (.36, -1.05))), MOSSY[1])                                          # 肚子上一个树疤，背阴一面长着苔
     # 围在胯上的旧布：腰上勒着一道绳，布从绳子底下鼓出来，往下坠，褶子上窄下宽，下摆一高一低，慢半拍
-    a, b = at(.13, -1.04), at(.13, 1.04); g0 = min(hy+8, 61.4); g1 = min(hy+6, 61); mx, my = (a[0]+b[0])/2, (a[1]+b[1])/2; K = v(s, f'{a[0]},{a[1]} {mx},{my+.6} {b[0]},{b[1]} {hx+9.4-w*.4},{(b[1]+g1)/2} {hx+9.4-w*.9},{g1} {hx+4-w},{g1+1.6} {hx-1-w},{g0} {hx-5-w},{g0-.6} {hx-10-w*1.1},{g0-1.2} {hx-9.6-w*.4},{(a[1]+g0)/2}', WRAP[1:], 6, sh=WOOD[0])
-    for z in (-4.6, 2.6): s.cut(K, f'{mx+z*.7-.3},{my+1.6} {mx+z*.7+.5},{my+1.6} {hx+z+1.4-w*.6},{hy+4} {hx+z+1.8-w},{g0+1} {hx+z-1.4-w},{g0+1} {hx+z-.4-w*.6},{hy+4}', WRAP[1]); s.cut(K, f'{mx+z*.7+1},{my+1.4} {mx+z*.7+2.4},{my+1.4} {hx+z+4-w*.6},{hy+4} {hx+z+4.6-w},{g0-1.4} {hx+z+2.4-w},{g0-1.4} {hx+z+2-w*.6},{hy+4}', WRAP[4])      # 只打两道褶，一深一浅
-    s.line(K, f'{hx-10-w*1.1},{g0-1.6} {hx-5-w},{g0-1} {hx-1-w},{g0-.6} {hx+4-w},{g1+1} {hx+9.4-w*.9},{g1-.6}', WRAP[1]); Q = v(s, f'{a[0]-.6},{a[1]-1} {mx},{my-.2} {b[0]+.6},{b[1]-1} {b[0]+.6},{b[1]+1} {mx},{my+1.8} {a[0]-.6},{a[1]+1}', STRAW, 2, sh=WRAP[0])
-    # 围巾：厚布，绕两圈，尾巴搭在背后，慢半拍
-    a, b = at(.5, -1.12), at(.5, 1.1); m = ((a[0]+b[0])/2, (a[1]+b[1])/2+2.2); K = v(s, f'{a[0]},{a[1]-2} {m[0]},{m[1]-2} {b[0]},{b[1]-1.6} {b[0]+.4},{b[1]+1.4} {m[0]+1},{m[1]+2.6} {a[0]-.4},{a[1]+2}', SCARF, 4, sh=WOOD[0]); s.line(K, f'{a[0]},{a[1]+.2} {m[0]},{m[1]+.6} {b[0]},{b[1]}', SCARF[0]); s.line(K, f'{m[0]-1},{m[1]-1.4} {b[0]-1},{b[1]-1}', SCARF[4])
-    tx, ty = a[0]+1.4, a[1]+.6; K = v(s, f'{tx-1.8},{ty} {tx+2},{ty+.4} {tx+1.6-w*.5},{ty+6} {tx+1.8-w*1.3},{ty+11.4}! {tx-1-w*1.4},{ty+10.6} {tx-3.4-w*1.3},{ty+11.6}! {tx-2.6-w*.5},{ty+5.4}', SCARF[:4], 4, sh=WOOD[0]); s.line(K, f'{tx},{ty+1} {tx-.4-w*.5},{ty+6} {tx-.8-w*1.3},{ty+11}', SCARF[0]); s.line(K, f'{tx-3-w*1.1},{ty+9.4} {tx+1.6-w*1.1},{ty+9.2}', '#8a4a3c'); L.append(s)
+    lie = float(np.clip((nx-hx-3)/6, 0, 1)); a, b = at(.2, -1.08), at(.2, 1.08); b = (b[0], b[1]*(1-lie*.6)+(a[1]+3)*lie*.6); mx, my = (a[0]+b[0])/2, (a[1]+b[1])/2; g0 = min(hy+8.4, 61.4); g1 = min(hy+5.6, 60.6)
+    K = v(s, f'{a[0]},{a[1]} {mx},{my+.6} {b[0]},{b[1]} {b[0]+1.8-w*.2},{(b[1]*2+g1)/3} {hx+8.4-w*.7},{g1-2} {hx+8-w*.9},{g1} {hx+4.6-w},{g1+1.4} {hx+2-w},{g1+.6} {hx-1.6-w},{g0} {hx-5-w},{g0-.6} {hx-9-w*1.1},{g0-2.4} {hx-8.8-w*.7},{(a[1]+g0*2)/3-.6} {hx-7-w*.3},{(a[1]*2+g0)/3}', WRAP[1:], 7, sh=WOOD[0])
+    for z in (-4.2, 2.4): t0 = mx+z*.45; s.cut(K, f'{t0-.3},{my+1.4} {t0+.5},{my+1.4} {hx+z*1.2+.6-w*.6},{hy+4} {hx+z*1.3+1.4-w},{g0+1} {hx+z*1.3-1.6-w},{g0+1} {hx+z*1.2-.8-w*.6},{hy+4}', WRAP[1]); s.cut(K, f'{t0+.8},{my+1.4} {t0+1.8},{my+1.4} {hx+z*1.2+3-w*.6},{hy+3} {hx+z*1.3+4-w},{g0-2.4} {hx+z*1.3+1.8-w},{g0-2} {hx+z*1.2+1.2-w*.6},{hy+3}', WRAP[4])      # 两道褶，从绳子底下散开
+    s.line(K, f'{hx-9-w*1.1},{g0-2.8} {hx-5-w},{g0-1} {hx-1.6-w},{g0-.6} {hx+2-w},{g1+.2} {hx+4.6-w},{g1+.8} {hx+8-w*.9},{g1-.6}', WRAP[1]); v(s, f'{a[0]-.6},{a[1]-1} {mx},{my-.2} {b[0]+.6},{b[1]-1} {b[0]+.6},{b[1]+1} {mx},{my+1.6} {a[0]-.6},{a[1]+1}', STRAW, 2, sh=WRAP[0])
+    # 披巾：厚布压在两边肩膀上，领口卷一圈，胸前打一个结，褶子从结那儿散开；背后拖一条，慢半拍
+    tx, ty = nx-6.4, ny+3; K = v(s, f'{tx-2},{ty} {tx+2},{ty+.4} {tx+1-w*.5},{ty+4.4} {tx+.8-w*1.2},{ty+7}! {tx-1-w*1.3},{ty+6.4} {tx-2.8-w*1.2},{ty+7.6}! {tx-2.6-w*.5},{ty+4}', SHAWL[:4], 3, sh=WOOD[0]); s.line(K, f'{tx-.4},{ty+1} {tx-.8-w*1.1},{ty+6.6}', SHAWL[0])
+    K = v(s, f'{nx-5.4},{ny-1.6} {nx},{ny+1} {nx+5.8},{ny-1.4} {nx+8.4},{ny+1.6} {nx+8.8},{ny+4} {nx+5},{ny+4.6} {nx+2.4},{ny+6.4} {nx-1.6},{ny+4.8} {nx-8.4},{ny+5.6} {nx-9},{ny+2.4} {nx-7.6},{ny-.4}', SHAWL, 5, sh=WOOD[0])
+    for z in (f'{nx+1.6},{ny+2.4} {nx-3.4},{ny+3} {nx-6.6},{ny+5}', f'{nx+3.4},{ny+2.4} {nx+6},{ny+2.8} {nx+7.4},{ny+4}'): s.line(K, z, SHAWL[1])
+    s.line(K, f'{nx-8.4},{ny+4.8} {nx-1.6},{ny+4} {nx+2.4},{ny+5.6} {nx+5},{ny+3.8} {nx+8.6},{ny+3.2}', SHAWL[0])
+    C_ = v(s, f'{nx-6},{ny-1.4} {nx-3},{ny-2.6} {nx+3},{ny-2.4} {nx+6.4},{ny-1.4} {nx+5.4},{ny+1.4} {nx+.6},{ny+3} {nx-5},{ny+1.6}', SHAWL[1:], 3, sh=SHAWL[0]); s.line(C_, f'{nx-4.6},{ny+.8} {nx},{ny+1.8} {nx+4.8},{ny+.6}', SHAWL[1])
+    v(s, f'{nx+.8},{ny+2} {nx+3},{ny+1.4} {nx+4},{ny+3.4} {nx+2.4},{ny+5} {nx+.6},{ny+4}', SHAWL[2:], 2, sh=SHAWL[0]); L.append(s)
     # 脸：木头上长出来的。眉棱是一道翻起来的树皮，眼窝陷进去，腮上两块橙色的地衣，嘴是一道裂
     h = ly(); h.a |= s.a & (np.mgrid[0:68, 0:80][0] < Y+7) & H; h.rgb[h.a] = s.rgb[h.a]; F = h.a.copy()
     C = lambda z, c: h.cut(F, ' '.join('%.2f,%.2f' % (X+float(a), Y+float(b)) for a, b in (t.split(',') for t in z.split())), c); N_ = lambda z, c: h.line(F, ' '.join('%.2f,%.2f' % (X+float(a), Y+float(b)) for a, b in (t.split(',') for t in z.split())), c)
-    C('-1.4,-8 1.4,-8.4 2,-5.4 1.4,-3.6 -.6,-3.6 -1.8,-5.4', WOOD[4]); N_('-2.8,-8 -3.4,-5.6 -2.6,-3.8', WOOD[2]); N_('3.4,-8 3,-5.8 4,-4.2', WOOD[2]); N_('-5.6,-5 -5.6,-1 -5,4', WOOD[1])                  # 顺着额头往下的木纹，到眉棱那儿分开
+    h.vol(F, BRK, round_=6); C('-4.4,-7.4 -1,-8.6 3,-8.4 6.8,-7 8.4,-3 8.2,2 6.6,5.6 2,7.4 -2.6,6.4 -4.6,3.4 -4,.4 -5,-3', WOOD[3]); C('-3.4,-6.8 0,-8 4,-7.6 6,-5 3,-4.4 -2.4,-4', WOOD[4]); N_('-4.8,-7 -5.2,-3 -4.4,.4 -5,3.4 -3,6.4', BRK[4])      # 剥开的边翻起来一道
+    C('-1.4,-8 1.4,-8.4 2,-5.4 1.4,-3.6 -.6,-3.6 -1.8,-5.4', WOOD[4]); N_('3.4,-8 3,-5.8 4,-4.2', WOOD[3]); N_('-7,-6 -6.4,-1 -7,4', BRK[0])                  # 顺着额头往下的木纹，到眉棱那儿分开
     C('-3.6,-2.6 1,-2.4 7,-2.6 7,1.2 2.6,.8 -3.4,1.2', WOOD[2]); C('-4.4,-2.6 -2.6,-4 .4,-3.6 1.2,-2.6 3.4,-3.8 7,-3.4 7,-2.6 1.4,-2.2 -3.6,-2.2', WOOD[5])                                               # 浅眼窝，上头翻起来的一道树皮接着光
     C('-5,1.4 -2.4,1 -1,2.6 -1.8,5 -4.6,4.8', WOOD[4]); C('-4.6,1.4 -2.2,1.4 -2,3.6 -4.4,3.8', LICH[1]); C('-4.4,1.4 -3,1.4 -3,2.4 -4.4,2.4', LICH[2]); C('5.4,1.6 7,1.4 7,3.4 5.6,3.2', LICH[1])        # 近的那边腮鼓着，两块橙色地衣
     N_('-.6,6.4 2.4,7 5,6.2', WOOD[2])
     x, y = int(round(X)), int(round(Y)); W, D = '#f0e2c6', '#2a1a18'; e = p['eyes']; K_ = {'w': W, 'd': D, 'k': WOOD[1], 'm': '#5a3f38', 'l': WOOD[4]}
-    h.px(x+1, y-1, '.a./aab/aab/cdb', {'a': WOOD[5], 'b': WOOD[3], 'c': WOOD[2], 'd': WOOD[1]})      # 一个圆树节当鼻子：左边接着光，右边和底下沉下去
+    h.px(x+1, y-1, '.a./aab/aab/cdb', {'a': '#f2dfc4', 'b': WOOD[3], 'c': WOOD[2], 'd': WOOD[1]})      # 一个圆树节当鼻子：左边接着光，右边和底下沉下去
     for i in (x-2, x+4):                                                                          # 上眼皮压一道，比原来多一格厚
         g = p['gaze'] > 0; r = {'o': 'kk/ww/wd/wd' if g else 'kk/ww/dw/dw', '-': '../../mm/ll', 'u': 'kk/wd/ww/ll', 's': '../kk/wd/ll', '>': None, '^': None}[e]
         if r: h.px(i, y-3, r, K_)
@@ -278,6 +286,7 @@ def ding(p=None):
     v(h, f'{X-7},{top+2.6} {X-6},{top} {X-.4},{top-.8} {X+5.4},{top} {X+6.4},{top+2.6} {X-.4},{top+4}', STRAW, 2, sh=WOOD[1]); h.line(h.a, f'{X-5.4},{top+2.4} {X-.4},{top+3} {X+5},{top+2.2}', STRAW[0]); L.append(h)
     if J: L.append(('贴', J, jar()))
     if p['near'] != 'no': L.append(armof('near'))
+    s = ly(); m = v(s, f'{nx-9.4},{ny+3.8} {nx-8.4},{ny+.2} {nx-5.4},{ny-1} {nx-2.8},{ny+.8} {nx-3},{ny+3.6} {nx-5.8},{ny+5.4} {nx-8.8},{ny+5.4}', SHAWL, 3, sh=WOOD[0]); s.line(m, f'{nx-8.4},{ny+4.6} {nx-5.8},{ny+4.6} {nx-3.4},{ny+3}', SHAWL[1]); L.append(s)          # 披巾搭在胳膊根上
     return L
 def W8(i):
     """走：踩着地的脚每格往后退 1.6，后头那条根也自己迈，不在地上拖。落脚后一格沉到底，腰先沉、肩晚半格、罐子和围巾再晚"""

@@ -135,6 +135,8 @@ for first in read(NEW / "层.json")["层"]:
 (ROOT / "data/sky.json").write_text(json.dumps(sky, ensure_ascii=False, indent=1))
 parts = read(NEW / "件.json")
 parts = parts["件"] + [c | {"淡": True} for c in parts["件_跟着淡"]]      # 后一份属于远处的小集市，跟着「沙尘」一起淡
+LIVE, VALE = read(SRC / "远景层次/活气.json"), read(SRC / "远景层次/谷中.json")      # 远处的活气（sand-far）：去掉哪几件、添哪几件、各在第几秒动
+parts = [c for c in parts if c["名"] not in LIVE["去"]]
 cart_w = {c["名"]: c["帧宽"] for c in parts}
 for c in parts:
     assert "速" not in c, c                       # 说明里留了「自己的速度」，还没有哪件用；用了要在 backdrop.gd 里加
@@ -408,10 +410,23 @@ for n, to in (("冲下来的树干", "前/冲下来的树干"), ("晚_冲下来�
 n_front += 1
 far_town = read(REDO / "新件/远镇.json")      # 站在鼓楼顶回头看得见来时的陶瓦镇：和河谷一个速度，紧跟在它后面画
 put(REDO / "新件/远镇.png", "远新/远镇", False); new["layers"].insert(next(i for i, l in enumerate(new["layers"]) if l["name"] == "河谷") + 1, far_town["layer"])
-for t in far_town["things"]: n = Path(t["pic"]).stem; assert put(REDO / f"新件/{n}.png", "远新/" + n, False)[2] == [t["w"] * t["cells"], t["h"]], n; new["things"].append(t)
-for n, i in (("谷东", next(i for i, l in enumerate(new["layers"]) if l["name"] == "河谷") + 1), ("路东", next(i for i, l in enumerate(new["layers"]) if l["name"] == "空气"))):      # 远景里空的两段（sand-far 的 远景层次/）：河谷东头、赶集路东头
+for t in far_town["things"]:
+    n = Path(t["pic"]).stem
+    if n in LIVE["去"]: continue
+    assert put(REDO / f"新件/{n}.png", "远新/" + n, False)[2] == [t["w"] * t["cells"], t["h"]], n; new["things"].append(t)
+for n, i in (("谷东", next(i for i, l in enumerate(new["layers"]) if l["name"] == "河谷") + 1), ("谷中", next(i for i, l in enumerate(new["layers"]) if l["name"] == "河谷") + 1), ("路东", next(i for i, l in enumerate(new["layers"]) if l["name"] == "空气"))):      # 远景里空的两段（sand-far 的 远景层次/）：河谷东头、赶集路东头
     q = read(SRC / f"远景层次/{n}.json")["layer"]; assert put(SRC / f"远景层次/{n}.png", "远新/" + n, False)[2] == q["size"], n; new["layers"].insert(i, q)
+for t in VALE["things"] + LIVE["加"]:
+    n = Path(t["pic"]).stem; assert put(SRC / f"远景层次/{n}.png", "远新/" + n, False)[2] == [t["w"] * t["cells"], t["h"]], n; new["things"].append(t)
+for n, turns in LIVE["轮值"].items():               # 各在第几秒动（backdrop.gd 的 place()）。同名两件的照先后各一条
+    mine = [t for t in new["things"] if Path(t["pic"]).stem == n]; assert len(mine) == len(turns), n
+    for t, w in zip(mine, turns): t.update(w)
 q = read(SRC / "远景层次/崖顶.json"); assert put(SRC / "远景层次/崖顶.png", "新/镇/崖顶", False)[2] == q["size"]; wide.append(q)      # 窑坡崖顶上的窗，盖在崖上（sand-far）
+for d in ("地上地下", "地上地下二", "棚顶上"):          # 梯子口的沿、空棚顶上搁的东西（sand-land）。棚顶七件跟着棚子沉：图名写在 拆集市.py 的「挂」里，跑完这个再跑它
+    for q in read(SRC / d / "件.json"):
+        if q.get("凉沟"): continue                       # 归 lianggou_make.py
+        pic, _, size = put(SRC / d / f"{q['名']}.png", "新/口子/" + q["名"], False); assert size == q["size"], q["名"]
+        wide.append({"layer": q["名"], "pic": pic, "at": q["at"], "size": size, "over": q["over"], "look": "new"})
 for q in read(REDO / "渠底土.json"):              # 暗渠脚下的土断面，盖在地面前头（sand-far，前景第 6 轮）
     pic, cut, size = put(REDO / Path(q["pic"]).name, "新/渠/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
 for q in read(SRC / "踩得动/大图.json"):          # 踩上去会动的三件：大车、破车架、草料包，从 lower 里抠出来的（云/tools/sand_town/踩得动/出.py，装图.sh 里先跑）
@@ -482,6 +497,8 @@ fresh_front()                                        # 前景_辣椒蒜 是上�
 for q in read(SRC / "不出摊/位置.json"):
     pic, cut, size = put(SRC / "不出摊" / q["pic"], "新/集/" + q["layer"])
     i = next((i for i, w in enumerate(wide) if w["layer"] == q.get("under")), len(wide)); wide.insert(i, {k: v for k, v in q.items() if k != "under"} | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
+q = read(SRC / "光落下/灯笼棚/落光.json"); im = Image.open(moved.held(SRC / "光落下/灯笼棚" / q["pic"])).convert("RGBA"); assert im.size == (q["size"][0] * q["cells"], q["size"][1])      # 灯笼照在棚底、柱子、箱盖上的光
+wide.insert(next(i for i, w in enumerate(wide) if w["layer"] == "摊_灯笼_点着") + 1, q | {"pic": save(im, "新/集/摊_灯笼_落光")})
 q = next(w for w in wide if w["layer"] == "收摊_条纹棚"); wide.insert(wide.index(q) + 1, {k: v for k, v in q.items() if k != "when"} | {"layer": "不出摊_条纹棚", "unless": "here_jar_seller"})
 for q in read(SRC / "手边/位置.json"):              # 居民脚边各人搁的一样小东西（sand-things 的 手边.py），人在的时段才有
     pic, cut, size = put(SRC / "手边" / q["pic"], "新/件/" + q["layer"]); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
@@ -615,6 +632,8 @@ for w in wide:                                      # 最前面的剪影底边�
 
 import touch_grass                                  # 画死在街边的草，新样子里换成会倒的：原来在哪记下来，touch_grass.py 照着种
 (ROOT / "data/maps/草_原来在哪.json").write_text(json.dumps({"_comment": "tools/jing_make.py 写，tools/touch_grass.py 读。镇坐标", "at": touch_grass.old_out(wide, save)}, ensure_ascii=False) + "\n")
+for q in read(SRC / "前景/屋里新/位置.json")["件"]: put(SRC / "前景/屋里新" / q["图"], "屋里/" + Path(q["图"]).stem, False)      # 屋里的大前景，scripts/room_front.gd 画
+(OUT / "屋里/位置.json").write_text(json.dumps(read(SRC / "前景/屋里新/位置.json"), ensure_ascii=False) + "\n")
 for p in OUT.rglob("*.png"):
     if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
 left = {p.stem for p in L.glob("*.png")} - {Path(w["pic"]).stem for w in wide}

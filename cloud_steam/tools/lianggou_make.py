@@ -30,7 +30,7 @@ MOVES = SRC / "踩上去会动"                                       # 吊桥�
 
 
 NEW_DOORS = SRC.parent / "沙漠房子/待审/新门"; HOLES = {"沟口/6_后排.png": "葱家", "半腰/6_后排.png": "姥姥家"}      # 凉沟这两家的门画在崖上（sand-houses）
-LAST = ("两种地", "细缝", "吊绳", "剩下的", "黑道亮", "重复的")      # 同一张好几个夹里都有，前头的是接着后头的画的
+LAST = ("地上地下二", "地上地下", "两种地", "细缝", "吊绳", "剩下的", "黑道亮", "重复的")      # 同一张好几个夹里都有，前头的是接着后头的画的
 
 
 def pic(p, semi=False):
@@ -211,6 +211,8 @@ MORE = dict(right=48, top=28)
 def wider(im):
     a = np.array(im); a = np.concatenate([a, a[:, ::-1][:, 1:MORE["right"] + 1]], 1); return Image.fromarray(np.concatenate([a[1:MORE["top"] + 1][::-1], a], 0))
 sky = next(q for q in out if q["n"] == "外_天"); im = wider(pic("沟底/外_天.png")); sky |= dict(pic=save(im, OUT / "外_天.png"), size=list(im.size), at=[sky["at"][0], sky["at"][1] - MORE["top"]])
+q = read(SRC.parent / "远景层次/活气.json")["沟外_鸟"]; im = Image.open(moved.held(SRC.parent / "远景层次/沟外_鸟.png")).convert("RGBA"); assert im.size == (q["size"][0], q["size"][1] * q["cells"])      # 码头外头那只鸟兜圈，从 外_远坡 上抹下来的（sand-far）
+out.append(q | dict(pic=save(im, OUT / "外_鸟.png")))
 wet = lambda q: dict(n=q["名"], **sheet(names("沟底", q), q["名"]), at=q["左上"], speed=[q["横速"], q["竖速"]])
 full = {q["名"]: q for q in di["闸关着"]["换成"]}
 RISE = 7
@@ -262,6 +264,11 @@ for n in ("葡萄", "盆水光", "卡住的盆", "低崖", "豆架", "垂根", "
     d = dict(n=n, pic=save(im, OUT / f"{n}.png"), size=[w, h], cells=c, at=q["沟"], z=q["over"])
     if c > 1: anim.append(d | {"ms": round(q["每格秒"] * 1000)})
     else: still.append(d)
+for d in ("地上地下", "地上地下二"):                # 码头东头的脚蹬柱头、瀑布梯后头那道岩层（sand-land）。件.json 写的是镇坐标
+    for q in read(SRC.parent / d / "件.json"):
+        if not q.get("凉沟"): continue
+        im = Image.open(moved.held(SRC.parent / d / f"{q['名']}.png")).convert("RGBA"); assert [*im.size] == q["size"] and set(im.getchannel("A").tobytes()) <= {0, 255}, q["名"]
+        still.append(dict(n=q["名"], pic=save(im, OUT / f"{q['名']}.png"), size=q["size"], cells=1, at=[q["at"][0] - AT[0], q["at"][1] - AT[1]], z=q["over"]))
 q = read(SRC / "缝藤/位置.json"); im = Image.open(moved.held(SRC / "缝藤" / q["图"])).convert("RGBA"); assert [*im.size] == q["size"]      # 缝口那根粗藤，在她后头。手抓哪儿在 look_hero.gd 的 VINE，和这张图的 抓手_镇y 是一套
 still.append(dict(n=q["n"], pic=save(im, OUT / q["图"]), size=q["size"], cells=q["cells"], at=q["at"], z=q["z"]))
 still.append(dict(n="柱脚", pic=save(grass.crop(gb), OUT / "柱脚.png"), size=[gb[2] - gb[0], gb[3] - gb[1]], cells=1, at=[dib[0] + gb[0], dib[1] + gb[1]], z=["main", 1]))
