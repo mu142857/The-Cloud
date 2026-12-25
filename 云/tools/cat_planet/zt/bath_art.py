@@ -244,9 +244,6 @@ def pool(c):
     c.put(wat, WATER, k)
     stepv = c.rect(PX0 + 6, WS + 6, PX0 + 13, PB) | c.rect(PX0 + 14, WS + 18, PX0 + 27, PB) | c.rect(PX0 + 28, WS + 30, PX0 + 41, PB)
     c.put(stepv, WATER.new(L=.66, C=.035, h=170), q(-(Y - WS) / 9.) + 1. * (np.isin((Y - WS).astype(int), (6, 18, 30))) - 1. * (X.astype(int) % 12 == 0))
-    # 水尺：浅、深、别
-    for (x, y, s) in ((PX0 + 15, WS + 4, '浅'), (PX0 + 150, PB - 15, '深'), (PX1 - 70, PB - 15, '别')):
-        TEXT.append((x, y, s, oklch(.80, .035, 180)))
     # 池底：地漏和链子、沉底的奶嘴和肥皂
     dr = c.rect(598, PB - 1, 610, PB); c.put(dr, IRON, np.where(X.astype(int) % 2 == 0, -1., 1.))
     c.put(c.pts([(604 + int(3 * math.sin(i * .7)), PB - 2 - i) for i in range(0, 30, 2)]), TECH, 0)
