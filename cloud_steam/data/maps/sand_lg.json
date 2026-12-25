@@ -2501,6 +2501,19 @@
    ],
    "dark": 340
   },
+  "fluff": {
+   "area": [
+    1035,
+    1030,
+    1765,
+    1135
+   ],
+   "edge": 60,
+   "z": [
+    "后一",
+    3
+   ]
+  },
   "tub": {
    "back": {
     "pic": "res://art/newlook/lianggou/浮盆.png",
@@ -2566,28 +2579,6 @@
    ]
   },
   "front": [
-   {
-    "n": "11_飞絮",
-    "pic": "res://art/newlook/lianggou/11_飞絮.png",
-    "size": [
-     1645,
-     1027
-    ],
-    "cells": 1,
-    "at": [
-     35,
-     931
-    ],
-    "speed": [
-     0.85,
-     0.9
-    ],
-    "ref": 1000,
-    "z": [
-     "后一",
-     3
-    ]
-   },
    {
     "n": "沟口_10_前景远",
     "pic": "res://art/newlook/lianggou/沟口_10_前景远.png",

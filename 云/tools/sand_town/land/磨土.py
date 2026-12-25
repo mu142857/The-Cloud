@@ -137,17 +137,33 @@ def road():
     a = np.array(Image.open(o).convert('RGBA')); h, w = a.shape[:2]; Y, X = np.mgrid[0:h, 0:w].astype(float); top = np.argmax(a[..., 3] > 0, 0); out = a.copy(); x0 = 948
     m = (a[..., 3] > 0) & (X >= x0 + 6 * bn(X * .2, Y, 9, 13, 5301) + 3 * bn(X * .2, Y, 9, 5, 5302)); d = Y - top[None]; m &= d > 9 + 3 * bn(X, 0 * Y, 23, 9, 5303) + 1.5 * bn(X, 0 * Y, 7, 9, 5304); jj, ii = np.nonzero(m); si = 2 * x0 - ii; si = np.where(si < 770, 1540 - si, si); sj = np.clip(top[si] + d[m] + 3 * wave(X[m], 61, 5305), 0, h - 1).astype(int); sj = np.maximum(sj, top[si]); out[jj, ii] = a[sj, si]; assert (out[..., 3] == a[..., 3]).all(); Image.fromarray(out).save(f); print('改了 sand_ganji/main.png', int((out != a).any(-1).sum()))
     if 进: (GAME / 'sand_ganji/main.png').write_bytes(f.read_bytes())
-def 接集市():
-    """赶集路东头和集市西头（镇 5240）：两边土色不一样，原来一刀竖着换。让集市的土照着土层一条条伸过来，长短不一。先跑 赶、再跑集桥，最后跑这个。"""
-    import 土层; f = LIT / '陶瓦镇/sand_ganji/main.png'; a = np.array(Image.open(f).convert('RGBA')); h, w = a.shape[:2]; S = [np.array(Image.open(LIT / f'集市/sand_ji_{k}/main.png').convert('RGBA')) for k in ('s1', 'x1')]; b = np.concatenate([S[0], S[1]], 0); n = 210; m = b[:, :n + 2]; ta = np.argmax(a[..., 3] > 0, 0); tb = np.argmax(m[..., 3] > 0, 0)
-    Y, X = np.mgrid[0:h, 0:w].astype(int); u = w - 1 - X; d = Y - ta[None]; o, k, _ = 土层.错(X * 1. - 40, d * 1., 6190); L_ = 62 + 9 * k + 5 * o + 30 * bn(X * .3, d * 1., 60, 22, 6191); z = (a[..., 3] > 0) & (u < np.clip(L_ + 26 + 30 * wave(d * 1., 41, 6195), 40 + 30 * wave(d * 1., 23, 6194), n - 4)) & (d > 7 + .06 * u + 2 * wave(X * 1., 17, 6192)); jj, ii = np.nonzero(z); uu = u[jj, ii]; sj = tb[uu] + d[jj, ii]; ok = (sj < m.shape[0]); sj = np.clip(sj, 0, m.shape[0] - 1); ok &= m[sj, uu, 3] > 0; a[jj[ok], ii[ok]] = m[sj[ok], uu[ok]]
-    e = np.zeros((h, w), bool); e[jj[ok], ii[ok]] = True; q = (a[..., 3] > 0) & ~e & (d > 34 + 4 * wave(X * 1., 19, 6196)) & (u < 230); lab = KG.rgb2lab(a[q][:, :3]); c = KG.rgb2lab(m[:, :60][(m[:, :60, 3] > 0) & (np.arange(m.shape[0])[:, None] - tb[None, :60] > 40)][:, :3]).mean(0); t = np.ceil(np.clip(1.15 - u[q] / 200 + .12 * bn(X, Y, 40, 14, 6197)[q], 0, 1) * 10) / 10 * .62; lab += (c - lab) * t[:, None]; a[q, :3] = KG.lab2rgb(lab)      # 老土越靠近接口越往新土的颜色靠
-    e2 = ~e & np.roll(e, 1, 0) & (a[..., 3] > 0) & (d > 30) & (u < n) & (wave(X * 1., 13, 6193) > -.2); lab = KG.rgb2lab(a[e2][:, :3]); lab[:, 0] -= .03; a[e2, :3] = KG.lab2rgb(lab); Image.fromarray(a).save(f); print('接上了', int(ok.sum()))
+def 赶土():
+    """赶集路底下，从土坑东边那条阶梯（镇 3650）一直到 5240：换成和集市、桥头同一套土层，走过去没有接缝。路面的沙、阶梯、破车、草不动；沙和土的分界照旧。先跑 赶，再跑这个。
+    坐标换成集市的（x + 1960，y + 460），土层、大面都和 桥石.崖面 用同一把尺。"""
+    import 土层, 桥石; P = {'陶瓦镇/sand_tukeng': (3100, 220), '陶瓦镇/sand_ganji': (4040, 40)}; x0, y0, x1, y1 = 3520, 380, 5240, 780; C = np.zeros((y1 - y0, x1 - x0, 4), np.uint8); im = {}
+    for k, (px, py) in P.items():
+        f = LIT / k / 'main.png'; o = OLD.parent / '赶土前' / k / 'main.png' if 'tukeng' in k else f
+        if not o.exists(): o.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(f, o)
+        a = np.array(Image.open(o).convert('RGBA')); im[k] = (f, a, px, py); h, w = a.shape[:2]; X0, Y0_, X1, Y1_ = max(px, x0), max(py, y0), min(px + w, x1), min(py + h, y1); C[Y0_ - y0:Y1_ - y0, X0 - x0:X1 - x0] = a[Y0_ - py:Y1_ - py, X0 - px:X1 - px]
+    B = Board(x0 + 1960, y0 + 460, x1 - x0, y1 - y0); B.a[...] = C; X, Y = B.X, B.Y; xt = X - 1960; ok = C[..., 3] > 0; lab = KG.rgb2lab(C[..., :3]); top = np.where(ok.any(0), np.argmax(ok, 0), 0); d = Y - B.y0 - top[None]
+    from PIL import ImageFilter; g = np.array(Image.fromarray(np.clip(lab[..., 0] * 255, 0, 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(9)).filter(ImageFilter.GaussianBlur(3))) / 255.
+    # 沙到哪儿为止：从底下往上数，一直是暗的就是土；再顺着横里磨一磨
+    dark = (g < .33) | ~ok; low = np.minimum.accumulate(dark[::-1], 0)[::-1]; lip = np.argmax(low, 0) - top; 坑 = (B.xs - 1960 > 4082) & (B.xs - 1960 < 4322); first = np.argmax((lab[..., 0] < .27) & (d > 7), 0) - top; lip = np.where(坑, np.minimum(lip, first), lip); lip = np.clip(lip, np.where(坑, 7, 16), 58).astype(float); raw = lip.copy(); k_ = np.ones(31) / 31; lip = np.convolve(np.pad(lip, 15, 'edge'), k_, 'valid') + 4 * wave(B.xs, 41, 5801) + 2 * wave(B.xs, 13, 5802) + 1.2 * wave(B.xs, 5, 5803); n_ = len(raw); lo_ = np.array([raw[max(0, i - 11):i + 12].min() for i in range(n_)]); lo_ = np.convolve(np.pad(lo_, 12, 'edge'), np.ones(25) / 25, 'valid') + 1.6 * wave(B.xs, 23, 5804) + .8 * wave(B.xs, 7, 5805); bl = np.clip(np.minimum(B.xs - 6030, 6294 - B.xs) / 24, 0, 1); lip = lip * (1 - bl) + np.minimum(lo_, lip) * bl
+    b5 = np.clip((B.xs - 7100) / 92., 0, 1) ** 1.3; lip = lip * (1 - b5) + np.minimum(lip, 51 + 1.5 * wave(B.xs, 13, 5802)) * b5      # 5240 那头，沙的下沿顺到集市那边的高低
+    # 阶梯：砖和踏步是暖的亮的，让开；阶梯背后那条影子留着
+    石 = ok & ((lab[..., 0] > .335) | (lab[..., 1] > .062) & (lab[..., 0] > .30)) & (xt < 3800); near = np.array(Image.fromarray((石 * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 0; 埋到 = 706 + 2 * wave(X, 19, 5806) + 1.5 * wave(X, 7, 5807) - .05 * (xt - 3620); 车 = ok & (xt > 3592) & (xt < 3746) & (Y - 460 > np.where(xt > 3684, 655, 648)) & (Y - 460 < 埋到) & (lab[..., 0] > .322); near |= np.array(Image.fromarray((车 * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0; 坡 = np.interp(Y - 460, [400, 640, 652, 760], [3770, 3650, 3600, 3540]); m = ok & (d > lip[None]) & (xt > 坡 + 3) & ~(near & ((xt < 坡 + 16) | (Y - 460 > np.where(xt > 3684, 652, 640)) & (Y - 460 < 埋到) & (xt < 3746)))
+    o, w, dd = 土层.错(X - 7900, Y - 780, 6150); base = .272 - .03 * np.exp(-np.maximum(d - lip[None], 0) / 7.) + 桥石.大面(X, Y, o, w, dd, 1) * .85 + (lambda t: np.where(t < 0, .55 * t, -.35 * t))(土层.层(X - 7900, Y - 780, 6150)[0]); keep = B.a.copy(); 崖石.rocks(B, m, base, (), .9, .040, 土='桥')
+    q = KG.rgb2lab(B.a[m][:, :3]); q[:, 1] += (.052 - q[:, 1]) * .77; q[:, 2] += (.029 - q[:, 2]) * .77; q[:, 0] = np.maximum(桥石.P_(q[:, 0]), .22); B.a[m, :3] = KG.lab2rgb(q); e = m & ~np.roll(m, 1, 0) & (xt > 3790); 崖石.调(B, e & (bn(X, Y, 13, 9, 5671) > -.2), .040); 唇 = m & (xt > 3588) & (xt < 3664) & (Y - 460 >= 埋到) & (Y - 460 < 埋到 + 2); 崖石.调(B, 唇, .030); 崖石.调(B, m & (xt > 3588) & (xt < 3664) & (Y - 460 >= 埋到 + 2) & (Y - 460 < 埋到 + 6), -.022); up = ok & ~m & np.roll(m, -3, 0) & (d > 12) & (xt > 3790); dim(B, up, .03)
+    # 5240 路面那层沙：集市的沙照着土层一条条伸过来
+    S = np.concatenate([np.array(Image.open(LIT / f'集市/sand_ji_{t}/main.png').convert('RGBA')) for t in ('s1', 'x1')], 0)[:, :220]; tb = np.argmax(S[..., 3] > 0, 0); u = 7199 - X; di = d.astype(int); L_ = 70 + 7 * (土层.错(X - 40., d * 2.2, 6190)[0]) + 30 * bn(X * .3, d * 1., 60, 10, 6191); z = ok & ~m & (d > 5 + .07 * u + 1.5 * wave(X, 17, 6192)) & (u >= 0) & (u < np.clip(L_, 12, 210)); jj, ii = np.nonzero(z); uu = u[jj, ii].astype(int); B.a[jj, ii] = S[np.minimum(tb[uu] + di[jj, ii], S.shape[0] - 1), uu]
+    平 = lambda x, y: 土层.檐(x - 7900, y - 780, 6150) + 780
+    土层.草根(B, m, ((5846, 918, 6, 5811), (6668, 900, 6, 5815), (7050, 912, 6, 5817)), 平); assert (B.a[..., 3] == C[..., 3]).all()
+    for k, (f, a, px, py) in im.items(): h, w_ = a.shape[:2]; X0, Y0_, X1, Y1_ = max(px, x0), max(py, y0), min(px + w_, x1), min(py + h, y1); a = a.copy(); s = a[Y0_ - py:Y1_ - py, X0 - px:X1 - px]; s[...] = np.where((s[..., 3] > 0)[..., None], B.a[Y0_ - y0:Y1_ - y0, X0 - x0:X1 - x0], s); Image.fromarray(a).save(f); 进 and (GAME / k.split('/')[1] / 'main.png').write_bytes(f.read_bytes())
+    print('赶集路底下', int(m.sum()))
 if __name__ == '__main__':
     A = sys.argv[1:]
-    if '接集市' in A: 接集市()
     if '镇' in A: town()
     if '渠' in A: canal()
-    if '赶' in A: road()
+    if '赶' in A: road(); 赶土()
     if '退' in A:
         for o in OLD.rglob('*.png'): f = LIT / o.relative_to(OLD); f.write_bytes(o.read_bytes()); b = {**镇块, **渠块, '陶瓦镇/sand_ganji': ('sand_ganji', 0, 0)}[str(o.parent.relative_to(OLD))][0]; g = GAME / b / o.name; 进 and g.exists() and g.write_bytes(o.read_bytes())

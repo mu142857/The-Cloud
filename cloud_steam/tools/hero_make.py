@@ -6,6 +6,8 @@ hero.png 一格 80×76，脚底在 (38, 70)：
   第 1 行  爬梯子的零件：没有胳膊的身子、平视的头、抬一半、抬足、压在下巴前头的衣领；5～7 站着抬头抬到一半（第 0、2、4 格的大衣），8～13 抬足（第 0～5 格）
   第 2 行  缩成一团 14 格：身子    第 3 行  同上：帽子、脸、两只手（盖在近处的触手前面）
   第 4 行  钻窄洞时摊平的大衣：0、1 正在摊开，2～9 衣摆往后飘的八格
+  第 5 行  被抓：0、1 大衣正被吸起来，2～7 翻着飘的六格；8、9 被提着后领乱抓，10 手放下来，11～14 垂着晃
+  第 6 行  挤门洞：侧着身、手压着帽子，越来越窄三格
 ball.png 96×72，缩到底的那一团，脚底在 (48, 67)，变身从它开始（scripts/hero_morph.gd）。"""
 import sys
 from pathlib import Path
@@ -13,11 +15,11 @@ import numpy as np
 from PIL import Image
 sys.dont_write_bytecode = True
 C = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(C.parent / "云/art/sand_town/主角/_design"))
-import hero_sim as S, hide_sim as D, climb_sim as M
+import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K
 from stage import HERO, tone, lab, rgb
 W, H, UP = 80, 76, 4
 def hat_mark(a, m): a = a.copy(); a[..., 3] = np.where(a[..., 3] > 127, 255, 0); a[..., 3][m & (a[..., 3] > 0)] = 254; return a
-sheet = np.zeros((H * 5, W * 15, 4), np.uint8)
+sheet = np.zeros((H * 7, W * 15, 4), np.uint8)
 def put(r, c, a): sheet[r * H + UP:r * H + UP + a.shape[0], c * W:c * W + W] = a
 for i in range(15): m = np.zeros((72, 80), bool); m[:19] = S.HATS[i]; put(0, i, hat_mark(S.SHEET[:, i * 80:i * 80 + 80], m))
 for i, a in enumerate([M.TORSO, *M.HEADS]): put(1, i, hat_mark(a, np.zeros((72, 80), bool)))
@@ -53,6 +55,8 @@ def cape(long, ph):
         if x > x0 + 1: o[max(b, a + 2) - 1, x, :3] = G[0] if x % 9 < 6 else G[1]
     return o
 for n, a in enumerate([cape(16, 0.), cape(25, .8)] + [cape(34, k * np.pi / 4) for k in range(8)]): put(4, n, a)
+for n, (a, hat) in enumerate(K.cells()): put(5, n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
+for n in range(3): a, hat = K.squeeze(n); put(6, n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
 class Flat(D.Curl):
     """站在平地上缩，触手不画"""
     def __init__(s): s.h = S.Hero(lambda x, y: y >= 1, 0, 0); s.h.x = s.h.px = 0; s.h.y = s.h.py = 0; s.h.hem_x = 0; s.hem0 = 0; s.gy = 0; s.dy = [0] * S.CW; s.frm = [list(l.nodes) for l in s.h.legs]

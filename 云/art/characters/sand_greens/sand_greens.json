@@ -1,25 +1,102 @@
 {
- "_comment": "tools/sand_market_folk_art.py 生成，别手改。图里朝右，100ms 一帧，一行 cols 帧。frames 里重复的帧号 = 停住。eyes：每帧眼睛的位置 [x, y]（这一帧里的像素）；null = 看不见人（闭着眼、发晕、脸正对镜头）。look：每帧头朝哪，度数，0 = 正前方、往下为正、180 = 扭头看身后。",
+ "_comment": "tools/beings/tou.py 生成，别手改。图里朝右，100ms 一帧，一行 cols 帧。frames 里重复的帧号 = 停住。eyes：每帧眼睛的位置 [x, y]（这一帧里的像素）；null = 看不见人（闭着眼、发晕、脸正对镜头）。look：每帧头朝哪，度数，0 = 正前方、往下为正、180 = 扭头看身后。",
  "frame": [
   80,
   68
  ],
  "sheet": "sand_greens.png",
- "count": 12,
- "cols": 10,
+ "count": 14,
+ "cols": 3,
  "anchor": [
   36,
   63
  ],
  "faces": "right",
  "ms": 100,
- "note": "卖菜的，不抓人",
+ "note": "脆哥：卖菜的，一只蛤蟆，腮帮子一鼓就往菜上喷水。菜嫂的弟弟。不抓人",
  "seat": 10,
  "works": "spray 的水落在往前 20 到 40 格、离地 20 格，菜摊放那儿",
  "anims": {
-  "idle": {"frames": [0, 0, 0, 1, 1, 2, 3, 2, 3, 2, 3, 0], "loop": true, "note": "自己啃着菜叶子，头上的叶子一颤一颤"},
-  "spray": {"frames": [4, 4, 5, 6, 6, 6, 7, 7, 7, 8, 9, 10, 10, 11, 11, 11, 4], "loop": false, "note": "招牌动作：含一大口水，鼓着腮帮子，噗地喷在菜上，抹抹嘴"}
+  "idle": {
+   "frames": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    2,
+    3,
+    2,
+    3,
+    2,
+    3,
+    0
+   ],
+   "loop": true,
+   "note": "自己啃着菜叶子，头上的叶子一颤一颤"
+  },
+  "spray": {
+   "frames": [
+    4,
+    4,
+    5,
+    6,
+    6,
+    6,
+    7,
+    7,
+    7,
+    8,
+    9,
+    10,
+    10,
+    11,
+    11,
+    11,
+    4
+   ],
+   "loop": false,
+   "note": "招牌动作：含一大口水，鼓着腮帮子，噗地喷在菜上，抹抹嘴"
+  },
+  "turn": {
+   "frames": [
+    12,
+    13
+   ],
+   "loop": false,
+   "note": "坐着把头转过来，最后一格已经朝着那边"
+  }
  },
- "eyes": [null, null, null, null, null, null, null, null, null, null, null, null],
- "look": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+ "eyes": [
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "look": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ]
 }

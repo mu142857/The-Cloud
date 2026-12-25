@@ -4,7 +4,7 @@ extends RefCounted
 ## 人在哪、走多快归 player.gd，这里只管样子：身子贴着地面起伏，触手扒住了就一格不滑。
 ## 坐标都是世界坐标；ground 是脚下画出来的地面（第一行实的在哪，没有地是 INF），从 ground_x 那一列开始。
 ## flat = 摊平了钻窄洞：身子压低、触手平铺着往前伸（1 = 全平）。planks() 给吊桥用：扒着的触手跟着各自那块板上下。
-## 每帧叫一样：walk 走和站 / crouch 蓄力、蹲着 / fly 在空中 / climb 爬梯子 / curl 缩成一团；落地那一帧先叫 land。
+## 每帧叫一样：walk 走和站 / crouch 蓄力、蹲着 / fly 在空中 / climb 爬梯子 / curl 缩成一团 / hang 被吸着、被提着；落地那一帧先叫 land。
 
 enum { GRIP, REACH, GROPE }          # 扒着 / 伸过去 / 够不着，悬着
 const N := 12                        # 一条触手几个节点
@@ -54,7 +54,7 @@ var px := 0.0
 var py := 0.0
 var facing := 1
 var vel := 0.0
-var mode := "ground"                 # ground / air / climb / curl
+var mode := "ground"                 # ground / air / climb / curl / hang
 var legs: Array[Leg] = []
 var hands: Array[Hand] = []
 var landed: Array[Vector2] = []      # 这一帧刚落地的触手尖
@@ -63,6 +63,8 @@ var narrow := 1.0                    # 触手收多拢：挤门洞的时候小�
 var low := 0.0                       # 屋顶矮，多坐低几格
 var flat := 0.0                      # 摊平几成
 var sneak := false                   # grab 是贴着地摸过去的，不是推门
+var tuck := 0.0                      # 下摆往上缩了几格，触手的根跟着：被抓着往上，挤门洞往下（负的）
+var hung := 0.0                      # 被抓了多久
 var rungs := PackedFloat32Array()    # 梯子每一档在哪、正中在哪
 var lx := 0.0
 var half := 5.2                      # 立杆离正中多远
@@ -132,7 +134,7 @@ func lifted(p: Vector2, most: float) -> Vector2:
 	return Vector2(p.x, p.y - minf(most, floorf(p.y - g) + 1.0))
 
 func root_of(l: Leg) -> Vector2:
-	return Vector2(pos.x + l.root.x * facing * (1.0 + 0.6 * flat), pos.y + lerpf(l.root.y, -7.0, flat))
+	return Vector2(pos.x + l.root.x * facing * (1.0 + 0.6 * flat - 0.05 * maxf(tuck, 0.0)), pos.y + lerpf(l.root.y, -7.0, flat) - tuck)
 
 func shape(l: Leg) -> PackedVector2Array:
 	return l.shown if l.shown.size() > 0 else l.nodes
@@ -151,6 +153,7 @@ func _place() -> void:
 ## 传送、一开始：站在 at，触手就地扒好
 func put(at: Vector2) -> void:
 	mode = "ground"
+	tuck = 0.0
 	_off_x = 0.0
 	_off = 0.0
 	vel = 0.0
@@ -500,6 +503,7 @@ func fly(dt: float, at: Vector2, vy: float) -> void:
 
 func land(vy: float) -> void:
 	mode = "ground"
+	tuck = 0.0
 	puff = 0.0
 	_sit_v = minf(vy, 420.0) * 0.30
 	_hat_v = -minf(vy, 420.0) * 0.11
@@ -523,6 +527,61 @@ func land(vy: float) -> void:
 	_bob_v += 30.0
 	_next_feel = 0.3
 	idle = 0.0
+
+# ---------------------------------------------------------------- 被抓住
+## 触手乱蹬两下，然后全耷拉下来，跟着晃、慢半拍。up = 下摆往上缩几格。脚下有地就拖在地上
+func hang(dt: float, at: Vector2, up: float) -> void:
+	if mode != "hang":
+		mode = "hang"
+		hung = 0.0
+		puff = 0.0
+		tuck = 0.0
+		for l in legs:
+			l.nodes = thin_out(shape(l), N)
+			l.shown = PackedVector2Array()
+	clock += dt
+	hung += dt
+	tuck = move_toward(tuck, up, dt * 30.0)
+	_adv = at - pos
+	pos = at
+	vel = _adv.x / dt if hung <= dt else lerpf(vel, _adv.x / dt, 1.0 - exp(-dt * 6.0))      # 拎着她的那只手一格一格地挪，磨匀了再用
+	_place()
+	bob = 0.0
+	sit = 0.0
+	hat = 0.0
+	lean = 0.0
+	_hem_v += ((-clampf(vel * 0.03, -3.0, 3.0) + sin(clock * 3.1) * 1.2 - hem_x) * 95.0 - _hem_v * 6.0) * dt
+	hem_x = clampf(hem_x + _hem_v * dt, -4.0, 4.0)
+	landed.clear()
+	for l in legs:
+		var r := root_of(l)
+		var side := signf(l.root.x * facing + 0.1)
+		var long: float = [27.0, 32.0, 25.0, 29.0, 34.0, 26.0][l.i]
+		var limp := smoothstep(0.75, 1.15, hung - 0.03 * l.i)
+		# 蹬：先缩起来再踹出去，两下。几条差一点点先后
+		var k := fposmod(hung / 0.4 - 0.09 * (l.i % 3), 1.0)
+		var out := smoothstep(0.3, 0.55, k) * (1.0 - smoothstep(0.8, 1.0, k))
+		var kick := r + Vector2(side * lerpf(3.0, 25.0 - l.i % 3 * 6.0, out), lerpf(11.0, 14.0 + l.i % 3 * 6.0, out))
+		var knee := r + Vector2(side * lerpf(16.0, 6.0, out), lerpf(3.0, 11.0, out))
+		var g := floor_at(r.x)
+		var deep := maxf(g - r.y - 3.0, 4.0) if g != INF else INF      # 脚下有地：垂到地就往后拖着躺平
+		var trail := (-signf(vel) if absf(vel) > 5.0 else side) * (0.75 + 0.25 * (l.i % 2))
+		l.st = GROPE
+		for j in N:
+			var u := j / (N - 1.0)
+			var a := r.bezier_interpolate(knee, knee.lerp(kick, 0.6) + Vector2(0.0, 5.0 * out), kick, u)
+			var w := sin(clock * 2.3 + l.phase - u * 2.6) * 4.0 * u + side * 4.0 * sin(u * PI)
+			var b := r + Vector2(w + l.root.x * facing * 0.35 * u, minf(long * u, deep))
+			b.x += trail * (maxf(long * u - deep, 0.0) + (13.0 * u if deep < INF else 0.0))
+			var p := lifted(a.lerp(b, limp), 40.0)
+			var was := l.nodes[j] + _adv * (1.0 - 0.55 * u)
+			l.nodes[j] = lifted(was.lerp(p, 1.0 - exp(-dt * lerpf(30.0, lerpf(24.0, 7.0, limp), u))), 40.0)
+		l.nodes[0] = r
+		for j in range(1, N):                                    # 一节一节别扯长
+			var d := l.nodes[j] - l.nodes[j - 1]
+			var most := long * 1.25 / (N - 1.0)
+			if d.length() > most: l.nodes[j] = l.nodes[j - 1] + d.normalized() * most
+		l.tip = l.nodes[N - 1]
 
 # ---------------------------------------------------------------- 爬梯子
 ## at.x = 梯子正中，at.y = 脚底；身子挂在梯子的一边。rungs、lx 先放好
@@ -733,6 +792,7 @@ func let_go(up: bool) -> void:
 # ---------------------------------------------------------------- 缩成一团
 func curl_begin() -> void:
 	mode = "curl"
+	tuck = 0.0
 	var g := floor_at(px)
 	curl_gy = g - 1.0 - py if g != INF else 0.0
 	for l in legs: l.old = thin_out(shape(l), N)
@@ -814,6 +874,7 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 			var side := signf(v.x) if absf(v.x) > 2.0 else float(facing)
 			var turn := sin(clock * 13.0 + l.phase) * 0.5
 			if mode == "air" and l.i in [2, 3, 5]: turn = 0.75 - 0.5 * puff
+			elif mode == "hang": turn = lerpf(0.55, 0.24 + 0.1 * sin(clock * 1.7 + l.phase), smoothstep(0.75, 1.15, hung))
 			elif l.st == GRIP: turn = 0.3 + 0.3 * sin(clock * 1.9 + l.phase * 2.0)
 			elif l.st == REACH and mode == "ground": turn = 0.35 + 0.55 * (1.0 - clampf(l.t, 0.0, 1.0))
 			var a := 0.0
@@ -855,4 +916,4 @@ func arm(h: Hand) -> PackedVector2Array:
 	return out
 
 func hem() -> float:
-	return FOOT.y - lerpf(13.0, 4.0, flat) + roundf(bob + (breath if mode == "climb" else 0.0))
+	return FOOT.y - lerpf(13.0, 4.0, flat) + roundf(bob + (breath if mode == "climb" else 0.0) - tuck)

@@ -7,6 +7,7 @@ extends Node2D
 ##   抢滤网：躲在台阶上那块石头后面，等它停的时候跑到管口拧下来。没了网，下一口它自己把石头吸进去。
 ## 石头往东没有遮挡：吸的时候被吸到网上，它憋得抖两下，把她喷回西沿；吐的时候直接被吹回去。每吸上去一回网就松一扣，第三回抱着网一起飞出来。
 ## 收场：肚子越鼓越大 → 停住 → 嗝 → 管子崩开 → 瘫成一张皮。记 pump_gone：不吼了，小耳朵跟着睡，墙没了。
+## 以后：渠尾的水慢慢涨回来一截（_rise），淘叔拄着勺子说一句「这几天水自己会走」，她走远了他就收工，再也不来（_farewell，记 tao_told）。
 ##
 ## 图全是替身，要画的写在 缺的图_大喝水的.md。
 
@@ -46,6 +47,9 @@ var _pry: Dictionary = {}
 var _was: int = -1                     # 上一帧在吸、停、吼哪一段
 var _rope: Node2D                      # 绳姨
 var _full: float = 0.0
+var _pools: Array = []                 # 渠尾的水：[stream.wides 里那一件, 盖在上头涨起来的那张]
+var _tao: Node2D                       # 淘叔，和他说完几秒了
+var _told: float = -1.0
 var _checked: bool = false
 
 func build(l: Node) -> void:
@@ -271,11 +275,11 @@ func _rack() -> bool:
 	if not is_instance_valid(_rope) or _rope.is_queued_for_deletion():
 		_rope = null
 		for n in main.residents:                                # 不写类型：里头可能有刚收走的
-			if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.get("name", "")) == "绳姨" and str(n.spec.get("act", "")) == "tug": _rope = n
+			if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.get("name", "")) == "绳姨" and (str(n.spec.get("act", "")) == "tug" or n.spec.has("on_mud")): _rope = n
 	return _rope != null
 
 func near_mud() -> bool:
-	if not _rack(): return false
+	if not _rack() or _rope.spec.has("on_mud"): return false      # 晌午她坐在袋子上吃饭，拿不走
 	var d: Vector2 = main.player.feet() - home - _bag_at()
 	return absf(d.x) < 16.0 and absf(d.y) < 20.0 and (_busy_hands() or law.eco.count("melon_strip") > 0)
 
@@ -295,6 +299,7 @@ func _physics_process(dt: float) -> void:
 	_full = maxf(_full - dt, 0.0)
 	if gone:
 		_end += dt
+		_farewell(dt)
 		return
 	if not _checked:                                          # 老存档停在它趴着的地方：挪到西沿
 		_checked = true
@@ -324,6 +329,61 @@ func _physics_process(dt: float) -> void:
 	_show_key(_push, ready_ and not _net_off() and _bag.is_empty() and (main.memory.get("mud_rim", false) or law.eco.count(str(all.mud.item)) > 0))
 	_show_key(_pry, ready_ and not _net_off() and ph == 1)
 
+# ================================================================ 清掉以后
+## 渠尾那一截的水涨回来：塌下来的石头往西，一共涨 all.rise.up 像素，要 all.rise.sec 秒；读档进来就是涨好的。
+## 水面的图底边是近岸的形状，不能整张往上挪（底下会露空）：原来那张不动，上头再盖一张往上挪过的。反光是透明的，直接挪
+func _rise() -> void:
+	var q: Dictionary = all.rise
+	var up: float = roundf(float(q.up) * clampf((_end - float(all.end.flat)) / float(q.sec), 0.0, 1.0)) if gone else 0.0
+	for u: Node2D in area.unders: if u.get("swell") != null: u.swell = up
+	if up <= 0.0: return
+	if _pools.is_empty():
+		for w: Dictionary in area.stream.wides: if str(w.spec.layer) in q.layers and float(w.spec.at[0]) < float(q.to): _pools.append([w, null])
+	for p: Array in _pools:
+		var w: Dictionary = p[0]
+		if not is_instance_valid(w.node): continue
+		if str(w.spec.layer) != "水":
+			w.node.position.y = w.at.y - up
+			continue
+		var wide: float = minf(w.size.x, float(q.to) - float(w.spec.at[0]))
+		if p[1] == null or not is_instance_valid(p[1]):
+			var s: Sprite2D = Sprite2D.new()
+			s.texture = w.node.texture
+			s.centered = false
+			s.region_enabled = true
+			s.use_parent_material = true
+			w.node.add_child(s)
+			p[1] = s
+		p[1].region_rect = Rect2(w.node.frame * w.size.x, 0, wide, w.size.y)
+		p[1].position.y = -up
+
+## 不用淘了：他拄着勺子站着。她走近，他说一句；她走远了他就收工
+func _farewell(dt: float) -> void:
+	if _told >= 0.0:
+		_told += dt
+		if _told < 3.0: return
+		if not main.flag("tao_told"): main.open_up("tao_told")
+		if not is_instance_valid(_tao) or _tao.is_queued_for_deletion(): _tao = null
+		elif absf(_tao.position.x - main.cam_pos.x - 240.0) > 420.0 or absf(_tao.position.y - main.cam_pos.y - 135.0) > 300.0:
+			for c: Dictionary in main.people.cast.filter(func(e: Dictionary) -> bool: return e.node == _tao):
+				main.people._free(c)
+				main.people.cast.erase(c)
+			main.residents.erase(_tao)
+			_tao = null
+		return
+	if main.flag("tao_told"): return
+	if not is_instance_valid(_tao) or _tao.is_queued_for_deletion():
+		_tao = null
+		for n in main.residents:                                # 不写类型：里头可能有刚收走的
+			if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.get("name", "")) == "淘叔" and not n.spec.has("house"): _tao = n
+		if _tao == null: return
+		if _tao.spec.has("act"): _tao.lead("idle", _tao.facing)      # 正淘着的停下
+	var d: Vector2 = main.player.position - _tao.position
+	if absf(d.x) > 64.0 or absf(d.y) > 30.0 or main.busy or main.player.frozen or _end < float(all.end.flat) + 1.0 or not is_instance_valid(law.pickings): return
+	_told = 0.0
+	_tao.lead("look", 1 if d.x > 0.0 else -1)
+	law.pickings.say(_tao, main.word("tao_water"))
+
 func _down() -> void:
 	gone = true
 	for w: StaticBody2D in _walls: w.queue_free()
@@ -334,6 +394,7 @@ func _down() -> void:
 
 # ================================================================ 画：全是替身
 func _process(_dt: float) -> void:
+	_rise()
 	var mid: Vector2 = area.origin + main.VIEW / 2.0 - home
 	visible = mid.x > 3700.0 and mid.x < 5400.0 and mid.y > -1950.0 and mid.y < -900.0 or not gone and _rack() and absf(mid.x - _bag_at().x) < 400.0
 	if visible: queue_redraw()
@@ -507,8 +568,8 @@ func _draw_blast() -> void:
 			var at: Vector2 = m + Vector2.from_angle(PI + 0.9 * (_r(i) - 0.2)) * (90.0 + 150.0 * _r(i + 5)) * t2 + Vector2(0, 150.0 * t2 * t2)
 			if at.y < _pit(at.x): draw_rect(Rect2(at.round(), Vector2(3, 2)), GRASS if i % 3 == 0 else MUD)
 
-func _sack(at: Vector2, turn: float) -> void:
-	draw_set_transform(at.round() + Vector2(0, -8), turn)
+func _sack(at: Vector2, turn: float, tall: float = 1.0) -> void:
+	draw_set_transform(at.round() + Vector2(0, roundf(-8.0 * tall)), turn, Vector2(1.0 + (1.0 - tall) * 0.5, tall))
 	draw_rect(Rect2(-9, -7, 18, 15), MUD)
 	draw_rect(Rect2(-9, -7, 18, 2), Color8(176, 120, 84))
 	draw_rect(Rect2(-3, -11, 6, 4), Color8(150, 104, 74))
@@ -518,7 +579,9 @@ func _draw_mud() -> void:
 	var rim: Vector2 = _v(all.rim)
 	if _bag.is_empty():
 		if main.memory.get("mud_rim", false): _sack(rim + Vector2(-16, 0), 0.0)
-		elif not gone and _rack(): _sack(_bag_at(), 0.0)
+		elif not gone and _rack():
+			if _rope.spec.has("on_mud"): _sack(_rope.position - home + Vector2(-4.0 * _rope.facing, 0), 0.0, 0.7)      # 坐扁了
+			else: _sack(_bag_at(), 0.0)
 	else:
 		var tick: float = floorf(float(_bag.t) * 10.0) / 10.0
 		match _bag.st:

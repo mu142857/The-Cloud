@@ -203,7 +203,7 @@ def plates(out, cx, cy):
     """借 town_map.py 拼一屏真画面，最前面那层单独出七格"""
     import os
     os.chdir(R); sys.path.insert(0, str(R / "tools")); sys.argv = ["t", "屏", str(cx), str(cy), "x", "--newlook"] + (["--时段", "evening"] if DUSK else []); out.mkdir(parents=True, exist_ok=True)
-    src = (R / "tools/town_map.py").read_text().replace('if SHOT: wides(im, [["最前"', 'if False: wides(im, [["最前"'); G = {"__name__": "m", "__file__": str(R / "tools/town_map.py")}; exec(compile(src, "town_map", "exec"), G)
+    src = (R / "tools/town_map.py").read_text().replace('if SHOT: wides(im, [["最前"', 'if False: wides(im, [["最前"').replace('for path in M.get("crowd", [])', 'for path in []'); G = {"__name__": "m", "__file__": str(R / "tools/town_map.py")}; exec(compile(src, "town_map", "exec"), G)
     x, y = cx - G["X0"], cy - G["Y0"]; box = (x, y, x + 480, y + 270); G["whole"](False).crop(box).save(out / "back.png")
     for c in range(7):
         im = Image.new("RGBA", (G["W"], G["H"]))
@@ -230,6 +230,8 @@ def main():
     while t < a1:
         dx, way = where(trip); d = dx - her; go = pace(d) if hid and not open_ else 1.; slowed += dt * (1 - go); k = press(d); away = d * way > 0; ebb = float(smooth(0, 130, d * way))
         off += (way * drag(d * way) - off) * min(dt * L["盯"]["跟"], 1) if px is not None else 0; hx = dx + off; dy = D["lens_y"] + sunk(d) + L["浮"] * math.sin(t * 1.7)
+        if GOT is not None:                                   # 抓她：灯收窄罩住，眼睛睁大全红，提起来
+            q = smooth(0, 1, GOT / .35); dx = hx = her; d = off = 0.; D["light_w"] = 120 - 80 * float(q); dy = D["lens_y"] + sunk(0); lag = lean = leanv = 0.; k = 1.; ebb = 0.; hid = None; rise = 3 * float(q) + 74 * min(max(GOT - .35, 0) / .75, 1) ** 2
         v = 0 if px is None else (hx - px) / dt; px = hx; lv += (-(lag + v * .11) * 30 - lv * 2.2) * dt; lag += lv * dt; slow += (v - slow) * min(dt * 8, 1); want = min(max(v * B["飞"] + min(max((v - slow) * 8, -90), 90) * B["冲"], -6), 6)
         for _ in range(3): leanv += ((want - lean) * B["弹"] - leanv * B["收"]) * dt / 3; lean = min(max(lean + leanv * dt / 3, -7), 7)
         if way < 0 and hx - her < B["铃"]: note("陶铃响一声")
@@ -253,6 +255,8 @@ def main():
             if hid is None or (open_ and t - open_ >= .5): pic = cel(O["anims"]["idle"]["frames"][int(t / .2) % 6]); pic = eyes_up(pic) if up and hid is None else pic
             elif open_: pic = jar if t - open_ < .1 else cel(curl[[5, 3, 2, 1][min(int((t - open_ - .1) / .1), 3)]])
             else: pic = cel(curl[int((t - hid) / .1)]) if t - hid < .6 else jar
+            if HER and hid is None or HER and open_ and t - open_ >= .5: pic = Image.open(HER).convert("RGBA")
+            if GOT is not None: f = (f[0], f[1] - round(rise))
             shake = (1 if h(int(t / .1)) > .5 else -1) if lit and h(int(t / .1) + .3) < W["抖"] else 0
             throw(a, pic, f, hx, k)
             for name, x, y in ([] if SHOP else L["_动图影"]): throw(a, Image.open(R / f"art/newlook/areas/sand_ganji/props/{name}.png").convert("RGBA"), (x - cx, y - cy), hx, k)
@@ -262,13 +266,13 @@ def main():
                 throw(a, p, (x - cx, round(floor(x)) - cy), hx, k); put.append((p, (x - cx, round(floor(x)) - cy)))
             birds(a, cx, cy, -1 if flee is None else t - flee, -1 if home_ is None else t - home_, -1, spots)
             for pic_, at in put + [(rim(pic, float(smooth(.35, .8, k))) if pic is jar else pic, (f[0] + shake, f[1]))]:
-                s = np.array(pic_).astype(float); w = pic_.width; x0, y0 = at[0] - w // 2, at[1] + 1 - pic_.height; al = s[max(-y0, 0):, max(-x0, 0):, 3:] / 255
+                s = np.array(pic_).astype(float); s[..., :3] *= INK; w = pic_.width; x0, y0 = at[0] - w // 2, at[1] + 1 - pic_.height; al = s[max(-y0, 0):, max(-x0, 0):, 3:] / 255
                 z = a[max(y0, 0):y0 + pic_.height, max(x0, 0):x0 + w]; al = al[:z.shape[0], :z.shape[1]]; z[:] = z * (1 - al) + s[max(-y0, 0):, max(-x0, 0):, :3][:z.shape[0], :z.shape[1]] * al
             if pic is jar and hid and t - hid > 1.1:          # 罐子上的眼睛：灯照着的时候漏一只，盯着它；走远了两只都睁开
                 for ex in ([-3] if lit else [-3, 3] if peek else []):
                     tall = 2 if lit or t - peek > .15 else 1; X, Y = f[0] + shake + ex, f[1] - 9; rect(a, X - 1, Y, 3, tall, (249, 222, 167)); rect(a, X + (1 if d > 12 else -1 if d < -12 else 0), Y, 1, tall, (64, 29, 36))
             m = lamp(a, cx, cy, dx, t, hx, dy); rise_(a, cx, cy, dx, k, t, m, her)
-            stare = bool(hid) and abs(d) < 60; body(a, cx, cy, hx, dy, {"lid": 4 if t % B["眨"][0] < B["眨"][1] else 3 if stare else 1, "pin": stare and -22 < d * way < 30, "lag": lag, "lean": lean, "aim": dx}, t)
+            stare = bool(hid) and abs(d) < 60; body(a, cx, cy, hx, dy, {"lid": 4 if t % B["眨"][0] < B["眨"][1] else 3 if stare else 1, "pin": stare and -22 < d * way < 30, "lag": lag, "lean": lean, "aim": dx, **({"lid": 0, "red": 2, "pin": True} if GOT is not None else {})}, t)
             g = front[sway[int(held / .15) % 18]]; al = g[..., 3:] / 255; a = a * (1 - al) + g[..., :3] * al; m = m * (1 - al[..., 0] * .8)
             a = drain(a, cx, cy, hx, dy, k, m, 1, her, ebb, dx, way, t)
             im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))

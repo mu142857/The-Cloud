@@ -341,7 +341,7 @@ func _physics_process(dt: float) -> void:
 
 # ================================================================ 拔下来以后：管子里卡着的东西，从西头那只嘴里吐出来
 func _taken(f: Dictionary) -> bool:
-	return main.memory.get("gift_" + str(f.id), false)
+	return main.flag("gift_" + str(f.id))
 
 func _spitting(f: Dictionary, dt: float) -> void:
 	var was: float = f.spit
@@ -367,7 +367,7 @@ func near_gift() -> bool:
 func take_gift() -> void:
 	var f: Dictionary = _gift_here()
 	if law.eco.find(str(f.gift)).ok:
-		main.memory["gift_" + str(f.id)] = true
+		main.open_up("gift_" + str(f.id))                     # 进存档，不能再捡一次
 		law.sfx("pickup")
 	else: _full = 2.0
 

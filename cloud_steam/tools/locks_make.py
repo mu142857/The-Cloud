@@ -488,8 +488,9 @@ def well_lid():
     # 井身里那道光：盖着的时候暗下去，板缝里漏一线
     cliff = np.array(pic(SRC.parent / "暗渠/sand_qu_s2/cliff.png")); CX, CY = 1840, -1960; x0, x1, y0, y1 = 2928, 2953, -1572, -1396; cliff = np.vstack([cliff[:560], np.array(pic(SRC.parent / "暗渠/sand_qu_x2/cliff.png"))[:40]])      # 井身的底在下面那块里
     shaft = cliff[y0 - CY:y1 - CY, x0 - CX:x1 - CX].copy(); lit = shaft[..., :3].astype(float).sum(2) > 430
-    dim = deep(shaft, x0 - CX, 0, k=np.full(shaft.shape[:2], .22)); Y, Z = np.mgrid[0:shaft.shape[0], 0:shaft.shape[1]]
-    for d, v in ((176, .5), (120, .6), (70, .74), (28, .95)): slit = lit & ((Z == 5) | (Z == 18)) & (Y < d); dim[slit, :3] = (shaft[slit, :3] * v).astype(np.uint8)      # 板缝漏下来两线光，越往下越细
+    dim = deep(shaft, x0 - CX, 0, k=np.full(shaft.shape[:2], .22)); cold = dim.copy(); Y, Z = np.mgrid[0:shaft.shape[0], 0:shaft.shape[1]]
+    for d, v in ((176, .16), (128, .3), (84, .46), (44, .64), (16, .85)):                      # 板缝漏下来两线光，从盖子底下直着下来，越往下越淡
+        slit = ((Z == 11) | (Z == 16)) & (Y < d + (Z == 16) * 9) & (Y > 3) & (shaft[..., 3] > 0); dim[slit, :3] = (cold[slit, :3] * (1 - v) + np.array([246, 204, 146]) * v).astype(np.uint8)
     strips = [(x0 + k, r.cell(Image.fromarray(dim[:, k:k + 2]))) for k in range(0, dim.shape[1], 2)]
     # 盖着的时候，底下两摊亮和中间那截井也灭掉。光画死在 x2 的 cliff 里：照同一行两边背阴的地方压暗，三步暗到底（真的光柱归 sun.gd 的开关「深井」）
     from scipy.ndimage import uniform_filter
@@ -501,7 +502,7 @@ def well_lid():
     glow_ = [r.cell(np.full((74, 1, 4), (255, 214, 150, v), np.uint8)) for v in (84, 130)]
     def under(k, slip=0):
         """底下那两摊：k = 盖着几成"""
-        n = {0: None, 1: 2, 2: 1, 3: 0}[rnd(k * 3)]; return ([("upper", pool[n], 2860, -1396)] if n is not None else []) + ([("upper", glow_[1 if slip else 0], x, -1396) for x in (2933 + slip, 2946 + slip)] if k > .9 else [])
+        n = {0: None, 1: 2, 2: 1, 3: 0}[rnd(k * 3)]; return ([("upper", pool[n], 2860, -1396)] if n is not None else []) + ([("upper", glow_[1 if slip else 0], x, -1396) for x in (2939 + slip, 2944 + slip)] if k > .9 else [])
     ground = lambda x: float(np.interp(x, [2836, 2904, 2980, 3040], [-1545.9, -1575.5, -1575.5, -1547.5]))
     raw = lambda c: r.cells[c]
     def unit(cup, spin, deg):                           # 盖子、轮子、桌子、茶壶拼成一件，绕右轮着地的那一点歪
@@ -547,7 +548,7 @@ def hatch():
             for j in range(y, y + n): w = w0 + (w1 - w0) * j / h; x = (w1 - w) / 2; im[j, int(x):int(x + w + .5)] = (255, 212, 148, v)
             y += n
         return r.cell(im)
-    crack = [beam(1, 1, (12, 14, 20), (150, 92, 44)), beam(2, 2, (9, 12, 14), (120, 70, 34)), beam(1, 1, (16, 16, 26), (140, 80, 36))]; wide_ = [beam(8, 14, (14, 16, 20), (96, 58, 28)), beam(20, 32, (18, 22, 28), (96, 58, 28))]; TOP = Y + 6
+    crack = [beam(1, 1, (12, 14, 16, 14, 12), (150, 100, 58, 30, 14)), beam(2, 2, (9, 12, 12, 11, 10), (120, 78, 46, 24, 12)), beam(1, 1, (16, 16, 18, 16, 14), (140, 92, 54, 28, 13))]; wide_ = [beam(8, 16, (14, 16, 16, 14, 12), (96, 62, 38, 20, 10)), beam(20, 36, (18, 20, 20, 18, 16), (96, 64, 40, 22, 10))]; TOP = Y + 6
     slits = lambda dark=(): [("main", c, HX + x, TOP) for i, (c, x) in enumerate(zip(crack, (2, 13, 26))) if i not in dark]
     look = lambda d, dy=0: (slits() if d < 6 else [("main", wide_[0], HX + 12, TOP)] if d < 40 else [("main", wide_[1], HX - 2, TOP)]) + [("main", lids[max(min(int(round(d / 4.0)) * 4, 120), 0)], HX - 40, HY - 40 - dy)]
     dust, bits = Dust(r, "main", SAND, 10), Bits(r, "main", [(178, 124, 90), (112, 70, 54)], 10)

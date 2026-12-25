@@ -27,8 +27,8 @@ K = list(N)
 for i, a in enumerate(K):
     for b in K[i + 1:]:
         if a.split("/")[0] != b.split("/")[0] and abs(N[a][0] - N[b][0]) <= 12 and abs(N[a][1] - N[b][1]) <= 4: edge(a, b, .05)
-# 菜筐：松了刹车，码头和鼓楼顶两头都能坐（lianggou.gd）
-edge("sand_lg_di/码头东头", "sand_ji_s3/鼓楼筐口", 10, "lg_basket")
+# 吊篮：一直自己上上下下，码头和鼓楼顶两头都能坐，不用打通（cloud_steam/scripts/lift.gd）。13 秒 = 路上，等它来的几秒没算
+edge("sand_lg_di/码头东头", "sand_ji_s3/鼓楼筐口", 13)
 # 游戏里堵着的九处和多出来的路口（坑壁上的湿印子）：cloud_steam/tools/locks_make.py 出的
 G = json.loads((STEAM / "data/maps/sand_locks.json").read_text()); D = json.loads((STEAM / "data/drone.json").read_text())
 for g in G["roads"]: edge(g["a"], g["b"], 1.5, g.get("requires", ""))

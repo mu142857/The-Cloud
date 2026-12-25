@@ -8,13 +8,17 @@ extends Node2D
 ##           ahead x：这一段被截短的时候（大秤挡着），最前头单独站一个，朝右，轮到他过秤
 ## 站着的人让开的地方：警察、摊主、有名字的人，还有梯口和能按的地方（见 _busy_spots）
 ## 每个人都是「现在第几秒」的函数：站着的一直站着，走动的在两处之间来回，到了站一会儿再回头。所以走远了不用记，回来接得上。
-## 只画镜头里的那些，一人一张 Sprite2D，用完放回去接着用。颜色往街上的土色里混一点，她和警察才跳得出来。
+## 只画镜头里的那些，一人一张 Sprite2D，用完放回去接着用。新图自己已经压暗，不再往土色里混（混多少还是 air.gd 的 HAZE 管）。
+## 三五个一堆，一堆里隔 46 以上，堆和堆中间空着，一个空档最多一个人来回走（KNOT）。
+## 随机数是自己算的（_die），tools/crowd_spots.py 照抄了一份给拼图用：这里的 reset、_now 改了，那边要跟着改。
 
 const WHO := 18                                   # sand_crowd_01 … 18
-const GAP := [0.0, 200.0, 96.0, 46.0, 30.0]       # 每一档平均隔多远站一个
+const DING := 7                                   # sand_crowd_08 是顶姐，有名字的人，路人里不许再冒出一个
+const APART := 46.0                               # 站着的两个人最少隔多远：新图最宽的有 46
+const KNOT := [[], [1, 3, 48, 58, 320, 470], [3, 4, 47, 57, 230, 330], [4, 5, 46, 54, 108, 136], [5, 5, 46, 49, 92, 104]]       # 每一档：一堆几个（少、多），堆里隔多远（近、远），堆和堆隔多远（近、远）
 const EDGE := 60.0
 const HAZE := "shader_type canvas_item;
-uniform float k = .24;
+uniform float k = .0;
 void fragment() { COLOR.rgb = mix(COLOR.rgb, vec3(.80, .69, .57), k); }"
 
 var area: Node2D
@@ -26,6 +30,7 @@ var tick_us: Array = []
 var over := {}                                    # 哪一段换成多密、从哪到哪：{flow 的 id: {crowd: [早, 午, 下午, 傍晚], a, b}}。大秤（big_scale.gd）写，写完叫 reset()
 var _pool: Array[Sprite2D] = []
 var _clock := 0.0
+var _seed := 1
 static var _sheets := []
 
 func build(a: Node2D, path: String) -> void:
@@ -50,7 +55,13 @@ func reset() -> void:
 	people.clear()
 	var part: String = area.main.part
 	var keep_off := _busy_spots(part)
-	var r := RandomNumberGenerator.new()
+	var mine := []                                  # 已经站了人的地方，[x, y]
+	var keepers: Array[Dictionary] = []
+	for k in spec.keepers:
+		if not part in k.when: continue
+		var no := _num(k.shop)
+		keepers.append({"who": _pick(no), "x0": k.x, "x1": k.x, "line": [[k.x, k.y]], "facing": int(k.facing), "t0": float(no % 50), "halt": 0.3 + (no % 10) * 0.065, "act": "haggle", "home": k.get("house", "")})
+		mine.append([float(k.x), float(k.y)])
 	for n in spec.flow.size():
 		var f: Dictionary = spec.flow[n]
 		var level := int(f.crowd[part])
@@ -58,22 +69,63 @@ func reset() -> void:
 			level = int(over[f.id].crowd[["morning", "noon", "afternoon", "evening"].find(part)])
 			f = f.merged(over[f.id], true)
 		if level == 0: continue
-		r.seed = hash("%s%s%d" % [f.id, part, n])
-		var x: float = f.a + r.randf() * GAP[level] * .6
+		_seed = _num("%s%s%d" % [f.id, part, n])
+		for i in 3: _die()
+		var k: Array = KNOT[level]
+		var x: float = f.a + _die() * minf(k[4] * .6, (f.b - f.a) * .4)
 		var last := -1
+		var owed := 0.0                              # 上一个空档没人走，这一堆的头一个往回走这么远
 		while x < f.b:
-			var who := r.randi() % WHO
-			if who == last: who = (who + 7) % WHO
-			last = who
-			var y := _y(f.line, x)
-			var p := {"id": f.id, "who": who, "x0": x, "x1": x, "line": f.line, "facing": 1 if r.randf() < (.8 if f.way == "往右" else .5) else -1, "t0": r.randf() * 60.0, "halt": r.randf_range(0.3, 0.95), "act": "haggle" if r.randf() < .45 else "idle", "home": _home(x, y)}
-			if f.way != "坐着" and r.randf() < .45: p.x1 = clampf(x + r.randf_range(60, 200) * (1 if r.randf() < .5 else -1), f.a, f.b)
-			if absf(p.x1 - x) < 40.0: p.x1 = x
-			if p.x1 != x or not keep_off.any(func(q): return absf(q.x - x) < q.z and absf(q.y - y) < 30.0): people.append(p)
-			x += GAP[level] * r.randf_range(.5, 1.4)
-		if f.has("ahead") and f.b < float(f.ahead): people.append({"id": f.id, "who": r.randi() % WHO, "x0": float(f.ahead), "x1": float(f.ahead), "line": f.line, "facing": 1, "t0": 0.0, "halt": 0.3, "act": "haggle", "home": "", "ahead": true})
-	for k in spec.keepers:
-		if part in k.when: people.append({"who": hash(k.shop) % WHO, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]], "facing": int(k.facing), "t0": float(hash(k.shop) % 50), "halt": 0.3 + (hash(k.shop) % 10) * 0.065, "act": "haggle", "home": k.get("house", "")})
+			var many := int(k[0]) + int(_die() * (k[1] - k[0] + 1))
+			var gap: float = k[4] + _die() * (k[5] - k[4])
+			var knot: Array[Dictionary] = []
+			for i in many:
+				while x < f.b and _taken(keep_off, mine, x, _y(f.line, x)): x += 4.0
+				if x >= f.b: break
+				var who := int(_die() * (WHO - 1))
+				if who == last: who = (who + 7) % (WHO - 1)
+				last = who
+				var y := _y(f.line, x)
+				var right := _die() < (.8 if f.way == "往右" else .75 if i * 2 < many else .25)       # 一堆人脸朝里，像在说话；排队的都朝前
+				knot.append({"id": f.id, "who": _pick(who), "x0": x, "x1": x, "line": f.line, "facing": 1 if right else -1, "t0": _die() * 60.0, "halt": 0.3 + _die() * 0.65, "act": "haggle" if _die() < .45 else "idle", "home": _home(x, y)})
+				mine.append([x, y])
+				x += k[2] + _die() * (k[3] - k[2])
+			if knot.is_empty(): break
+			people.append_array(knot)
+			if owed > 0.0: _stroll(knot[0], -owed, f, keep_off, mine)
+			owed = 0.0
+			var far := minf(APART + _die() * 154.0, gap - APART)
+			var to_right := _die() < .5
+			if f.way != "坐着" and _die() < .9:
+				if to_right: _stroll(knot[-1], far, f, keep_off, mine)
+				else: owed = far
+			x = knot[-1].x0 + gap
+		if f.has("ahead") and f.b < float(f.ahead): people.append({"id": f.id, "who": _pick(_num(f.id)), "x0": float(f.ahead), "x1": float(f.ahead), "line": f.line, "facing": 1, "t0": 0.0, "halt": 0.3, "act": "haggle", "home": "", "ahead": true})
+	people.append_array(keepers)
+
+## 这个人在 x0 和 x0 + far 之间来回走。那头站了人、出了这一段，就不走
+func _stroll(p: Dictionary, far: float, f: Dictionary, keep_off: Array, mine: Array) -> void:
+	var x: float = p.x0 + far
+	if p.x1 != p.x0 or absf(far) < APART or x < f.a or x > f.b or _taken(keep_off, mine, x, _y(f.line, x)): return
+	p.x1 = x
+	mine.append([x, _y(f.line, x)])
+
+func _taken(keep_off: Array, mine: Array, x: float, y: float) -> bool:
+	return keep_off.any(func(q): return absf(q.x - x) < q.z and absf(q.y - y) < 30.0) or mine.any(func(q): return absf(q[0] - x) < APART and absf(q[1] - y) < 30.0)
+
+func _pick(n: int) -> int:
+	n %= WHO - 1
+	return n + 1 if n >= DING else n
+
+func _num(s: String) -> int:
+	var h := 7
+	for b in s.to_utf8_buffer(): h = (h * 31 + b) % 2147483647
+	return maxi(h, 1)
+
+## 0 到 1 之间的下一个随机数
+func _die() -> float:
+	_seed = _seed * 48271 % 2147483647
+	return _seed / 2147483647.0
 
 ## 站着的人不站在这些地方：警察站岗的跟前、她和摊主说话的地方、有名字的人站的地方。x, y, 让开多远
 func _busy_spots(part: String) -> Array:
@@ -81,7 +133,7 @@ func _busy_spots(part: String) -> Array:
 	var planet: Dictionary = area.main.world.planets.get(area.main.planet_of.get(area.id, ""), {})
 	var spot := func(s: Dictionary, x: float, y: float, d: float):
 		for b in area.book.blocks: if b.id == s.area: out.append(Vector3(b.rect.position.x + x - at.x, b.rect.position.y + y - at.y, d))
-	for s in planet.get("residents", []): if part in s.get("when", [part]): spot.call(s, s.at, s.y, 20.0)
+	for s in planet.get("residents", []): if part in s.get("when", [part]): spot.call(s, s.at, s.y, 40.0)
 	var law: Dictionary = planet.get("police", {})
 	for o in law.get("officers", []): for s in o.posts: if part in s.when and s.act != "walk": spot.call(s, s.at, s.y, 46.0)
 	for s in law.get("stalls", []): spot.call(s, s.stand, s.y, 26.0)

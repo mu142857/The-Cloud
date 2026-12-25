@@ -40,7 +40,16 @@ tones |= {q["n"]: "外" for q in G["out"] if q["n"] not in tones}
 EVE = read(ROOT / "data/sun.json")["时段"]["evening"]; mid = [round((a + b) / 2, 3) for a, b in zip(EVE["远"], EVE["景"])]
 own = {"望远": EVE["远"], "望中": mid, "望近": EVE["景"], "望檐": [round(v * k, 3) for v, k in zip(EVE["景"], (.97, .94, .93))]}
 tones |= {q["n"]: q["with_"] for q in G["way"]["layers"]}
-lamps = [dict(n="灯_" + q["n"], pic=take(q["图"], q["size"]), size=q["size"], cells=1, at=q["at"], z=["main", 1]) | ({"fades": ROOMS[q["屋"]]} if q["屋"] else {}) for q in D["灯"]]
+# 十盏灯会晃的那份（sand-air 画的，云/art/sand_town/会动/灯/）：一格一格竖着排，第一格就是原来那张。茶灶那盏照拆出去会晃的茶棚重画过，放在茶罐前面
+FLAME = {q["n"]: q for q in read(SRC.parent.parent / "会动/灯/灯.json")}
+
+
+def lamp(q):
+    n = "灯_" + q["n"]; f = FLAME[n]; w, h = f["size"]; assert len(f["ms"]) == f["cells"], n
+    return dict(n=n, pic=take(n + ".png", [w, h * f["cells"]], Image.open(SRC.parent.parent / f"会动/灯/{n}.png").convert("RGBA")), size=[w, h], cells=f["cells"], at=f["at"], z=f.get("z", ["main", 1]), ms=f["ms"])
+
+
+lamps = [lamp(q) | ({"fades": ROOMS[q["屋"]]} if q["屋"] else {}) for q in D["灯"]]
 # 三家屋里：和白天那张一样大、一个轮廓，盖在它上面，进了那间屋才露（scripts/lianggou.gd 当灯一样管，露不露反过来）。次序：屋 → 水光 → 小东西 → 人 → 前墙
 WALK = {f.parent.name: read(f) for f in (ROOT / "art/areas").glob("sand_lg_*/walk.json")}
 pile = {}                                            # 白天是哪张图 → 傍晚画成几张。桌上的葱白天画在桌子那张里，傍晚分开给的，拼回去

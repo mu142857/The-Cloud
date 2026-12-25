@@ -16,6 +16,7 @@ const EYES := preload("res://scripts/cave_eyes.gdshader")
 const HANG := preload("res://scripts/hang.gd")
 const HANGING := "res://art/newlook/lianggou/踩上去会动"      # 吊桥、梯子、码头板的零件
 const LIFT := preload("res://scripts/lift.gd")
+const FLUFF := preload("res://scripts/fluff.gd")
 const SUNNY := ["天", "天_东", "高台", "尘河", "沙墙", "远山", "远山_东", "远山_集", "空气"]      # 镇上的背景里跟太阳画在一起的几层：要挪一起挪
 const DUSK := "res://data/maps/sand_lg_dusk.json"      # 傍晚，tools/lianggou_dusk.py 出的
 
@@ -514,7 +515,7 @@ var _swept := 0.0                    # 开闸以后漂叶给冲走了多远
 
 func _build_small() -> void:
 	for q in _dusk.lamps:                # 在吊灯的火苗下面，所以先加
-		var i := _pic(q, _z_at(q.z), root, {"eve": true, "prop": str(q.get("prop", ""))})
+		var i := _pic(q, _z_at(q.z), root, {"eve": true, "prop": str(q.get("prop", "")), "q": q})
 		_lamps.append(i)
 		if q.has("fades"): area.town.fade_with(q.fades, i.node)
 		if q.has("room"): area.town.show_with(q.room, i.node)      # 三家屋里的傍晚：盖在白天那张上面，进了屋才露
@@ -569,6 +570,7 @@ func _show_small(dt: float) -> void:
 		if q.has("slide"): i.node.position.y += sunk()
 	for i in _still: _put(i, view.intersects(i.zone))
 	for i in _lamps: _put(i, _shown(i) and i.node.modulate.a > 0.0 and view.intersects(i.zone) and _home(i))      # 墙上的灯跟着前墙淡掉，屋里的反过来
+	for i in _lamps: if i.on and int(i.q.cells) > 1: i.node.frame = cell(i.q.ms, int(i.q.cells), _t)      # 火苗晃，光跟着晃
 	var b: int = under.sluice.beat()
 	_put(_wheel, view.intersects(_wheel.zone))
 	_wheel.node.frame = b % 8 if b >= 0 and b < 10 else 2 if under.sluice.is_open() or b >= 10 else 0
@@ -610,7 +612,14 @@ var _front: Array[Dictionary] = []
 var _cover := 1.0                    # 进了屋，前景全淡掉
 const SLIDE := 0.25                  # 脚边那几组滑进来、滑出去多久
 
+var _fluff: Node2D                  # 飘着的飞絮，见 fluff.gd
+
 func _build_front() -> void:
+	_fluff = FLUFF.new()
+	_fluff.name = "飞絮"
+	_fluff.z_index = _z_at(spec.fluff.z)
+	root.add_child(_fluff)
+	_fluff.build(spec.fluff)
 	var all := Rect2(0, 0, 2760, 3190)
 	for q in spec.front:
 		var i := _pic(q, _z_at(q.z) if q.has("z") else int(_z["最前"]), root, {"speed": area.v(q.speed), "ref": Vector2(q.ref, 0), "zone": all, "q": q, "k": 1.0})
@@ -624,6 +633,7 @@ func _due(q: Dictionary) -> bool:
 func _show_front(dt: float) -> void:
 	var inside: bool = area.town.houses.values().any(func(h): return h.inside)
 	_cover = move_toward(_cover, 0.0 if inside else 1.0, dt / 0.25)
+	_fluff.show_at(_cam, dt, _cover)
 	for i in _front:
 		i.k = move_toward(i.k, 1.0 if _due(i.q) else 0.0, dt / SLIDE)
 		var p := place(i, _cam)

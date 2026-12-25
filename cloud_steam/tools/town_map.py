@@ -7,7 +7,7 @@
 只看一屏（和游戏里镜头停在那儿一样，背景、后二后一、最前都按速度摆）：python3 tools/town_map.py 屏 x y [文件]，x y = 镜头左上角，「槐树下」的坐标。
 全照 data/maps/sand.json、各块的 walk.json 和 data/world.json 的人画，前后次序和 scripts/town.gd 一样；最前面那层草（front）不画。"""
 import json, os, random, sys
-import fresh
+import crowd_spots, fresh
 from pathlib import Path
 from PIL import Image, ImageChops
 
@@ -45,24 +45,15 @@ def person(s):
 
 
 def crowd(im, C, open_):
-    """路人：多密照数据，具体站哪、长什么样和游戏里不是同一批（那边是 scripts/crowd.gd 排的）"""
+    """路人：站哪、谁、第几格都和游戏里一样（tools/crowd_spots.py 照抄 scripts/crowd.gd），是第 20 秒的样子"""
     b = next((b for b in B if b["id"] == C["block"]), None)
     if b is None: return
-    r = random.Random(3)
-    def one(x, y, f):
-        if open_ and any(h["x0"] - 12 < x < h["x1"] + 12 and abs(y - h["y"]) < 14 for h in C["houses"]): return
-        n = f"sand_crowd_{r.randint(1, 18):02d}"; k = json.loads((ROOT / f"art/patrol/{n}/{n}.json").read_text()); q = k["anims"][r.choice(["idle", "walk", "haggle"])]["frames"]; q = q[r.randrange(len(q))]
-        c = Image.open(ROOT / f"art/patrol/{n}/{n}.png").convert("RGBA").crop((q % k["cols"] * 80, q // k["cols"] * 68, q % k["cols"] * 80 + 80, q // k["cols"] * 68 + 68))
-        c = Image.composite(Image.blend(c, Image.new("RGBA", c.size, (204, 176, 145, 255)), .24), Image.new("RGBA", c.size), c.getchannel("A"))
+    for p in crowd_spots.people(PART, "--通" in sys.argv):
+        if open_ and p["home"]: continue
+        n, q, f, x, y = crowd_spots.now(p, 20.0)
+        k = crowd_spots.book(p["who"])[1]["cols"]; c = Image.open(ROOT / f"art/patrol/{n}/{n}.png").convert("RGBA").crop((q % k * 80, q // k * 68, q % k * 80 + 80, q // k * 68 + 68))
         if f < 0: c = c.transpose(Image.FLIP_LEFT_RIGHT)
         put(im, c, b["x"] - X0 + round(x) - (43 if f < 0 else 36), b["y"] - Y0 + round(y) - 63)
-    for f in C["flow"]:
-        n = f["crowd"][PART]; x = f["a"] + 10
-        while n and x < f["b"]:
-            i = next(i for i in range(1, len(f["line"])) if x <= f["line"][i][0] or i == len(f["line"]) - 1); p, q = f["line"][i - 1], f["line"][i]
-            one(x, p[1] + (q[1] - p[1]) * (x - p[0]) / max(.01, q[0] - p[0]), r.choice([-1, 1])); x += (0, 200, 96, 46, 30)[n] * r.uniform(.5, 1.4)
-    for k in C["keepers"]:
-        if PART in k["when"]: one(k["x"], k["y"], k["facing"])
 
 
 J = json.loads((ROOT / M["scenery"].replace("res://", "")).read_text()) if "scenery" in M and NAME == "陶瓦镇" else None

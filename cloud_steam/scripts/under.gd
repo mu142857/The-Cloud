@@ -90,6 +90,7 @@ var _from := Vector2.ZERO
 var _fish: Array[Dictionary] = []
 var _tint := 1.0
 var painted := false                 # 新画面：暗、光、水都在图里
+var swell := 0.0                     # 大喝水的没了，渠尾的水涨了几像素（drinker.gd 每帧写）
 var sluice: Node2D = null            # 7 号水闸，旧画面没有
 
 func build(a: Node2D, path: String) -> void:
@@ -223,11 +224,15 @@ func _sit() -> Vector2:
 
 ## 盆浮在多高：开闸那一下水会涨
 func _top(x: float) -> float:
-	return _y(spec.tub.path, x) - (sluice.rise(x) if sluice else 0.0)
+	return _y(spec.tub.path, x) - (sluice.rise(x) if sluice else 0.0) - _swell(x)
+
+## 渠尾涨回来的那几像素，到塌下来的石头为止
+func _swell(x: float) -> float:
+	return swell * (1.0 - smoothstep(1730.0, 1780.0, x))
 
 ## 泉眼那只：水线在哪。闸外头照凉沟的水线，进了暗渠照水路往下 2
 func _wl(x: float) -> float:
-	return (_y(_far.line, x) if x >= float(_far.line[0][0]) else _y(spec.tub.path, x) + 2.0) - sluice.rise(x)
+	return (_y(_far.line, x) if x >= float(_far.line[0][0]) else _y(spec.tub.path, x) + 2.0) - sluice.rise(x) - _swell(x)
 
 ## x 这儿的水让闸挡着：关着，或者正在开、浪还没过去（第 10 拍以前）
 func _held(x: float) -> bool:

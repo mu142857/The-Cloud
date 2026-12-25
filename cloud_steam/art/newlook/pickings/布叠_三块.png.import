@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://depv5pyqydpgj"
-path="res://.godot/imported/11_飞絮.png-2dcb0c306db094c78e4d65589ca0048a.ctex"
+uid="uid://bav8i22bccpgo"
+path="res://.godot/imported/布叠_三块.png-ea3c0e3d44f9f26e29ec1c83c37fea9a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/newlook/lianggou/11_飞絮.png"
-dest_files=["res://.godot/imported/11_飞絮.png-2dcb0c306db094c78e4d65589ca0048a.ctex"]
+source_file="res://art/newlook/pickings/布叠_三块.png"
+dest_files=["res://.godot/imported/布叠_三块.png-ea3c0e3d44f9f26e29ec1c83c37fea9a.ctex"]
 
 [params]
 

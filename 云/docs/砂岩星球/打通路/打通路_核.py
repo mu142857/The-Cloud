@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """核「哪里堵着、怎么打通」：python3 -B 打通路/打通路_核.py（一分钟以内，不开 Godot）。
-不带参数核的是稿子（打通路.json，十七处全算上）；带 --游戏 核的是游戏里现在真有的：堵哪条路、站在哪按都从 cloud_steam 的 data/maps/sand_locks.json 和 data/drone.json 读，还没做的那几处算没堵。
+不带参数核的是稿子（打通路.json，十六处全算上）；带 --游戏 核的是游戏里现在真有的：堵哪条路、站在哪按都从 cloud_steam 的 data/maps/sand_locks.json 和 data/drone.json 读，还没做的那几处算没堵。
 查：堵着的时候确实少走路或者走不到；每一处都打得开；走到哪一步都回得了飞船、都还有事可做（不会卡死）；先后有几种；同一种堵法别超过三次。"""
 import collections, json, sys
 from pathlib import Path
@@ -14,7 +14,7 @@ door, sc = D["door"], D["scale"]; shut[door["flag"]], press[door["flag"]] = [[do
 lock8 = next(l for l in LK if l["id"] == sc["flag"]); x0, y0, x1, y1 = sc["wall"]                      # 大秤是一堵墙：墙挡住的就是稿子里那几条，挡不住的不算
 across = lambda a, b: min(N[a][0], N[b][0]) <= x1 and max(N[a][0], N[b][0]) >= x0 and min(N[a][1], N[b][1]) < y1 + 60 and max(N[a][1], N[b][1]) > y0
 shut[sc["flag"]], press[sc["flag"]] = [c for c in lock8["cut"] if across(*c)], [D["tap"]["roof"]["at"], D["brake"]["at"]]
-READY = {"lg_sluice", "lg_basket"}                                         # 凉沟早就做好的两处，条件写在 sand_lg.json 和 lianggou.gd 里
+READY = {"lg_sluice"}                                                      # 凉沟早就做好的一处，条件写在 sand_lg.json 和 lianggou.gd 里
 bad = []
 for l in LK:                                                               # 游戏和稿子对一对
     if l["id"] not in shut: continue

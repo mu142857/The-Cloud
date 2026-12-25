@@ -9,7 +9,7 @@ B = json.loads((H / "打通路.json").read_text()); LK = B["locks"]; CUT = {tupl
 F = lambda n: ImageFont.truetype("/System/Library/Fonts/Hiragino Sans GB.ttc", n); INK, RED, GOLD, OR, GREY, BLUE = (62, 36, 40), (196, 58, 40), (250, 206, 110), (214, 96, 44), (206, 190, 176), (74, 128, 92)
 W, HH = 2400, 2330; im = Image.new("RGB", (W, HH), (246, 232, 212)); q = ImageDraw.Draw(im); K = .165
 P = lambda x, y, o: (50 + (x + 2060) * .178, o + (y + 3100) * K)
-SPOT = {"goods_stairs": (620, 230), "rope_ladder": (-148, 370), "old_tunnel": (3060, 632), "stable_door": (664, -1528), "short_well": (1540, -1230), "well_lid": (2940, -1450), "wet_wall": (3890, -1008), "ji_scale_gone": (6050, 300), "ji_cellar_open": (7412, 1194), "hatch": (6656, 410), "goods_lift": (8180, 360), "pump_gone": (4540, -1490), "lg_sluice": (5416, -1208), "ear_gone": (6695, -1615), "gully_ladder": (7440, -1310), "lg_basket": (8060, -1120), "top_bridge": (7270, -3025)}
+SPOT = {"goods_stairs": (620, 230), "rope_ladder": (-148, 370), "old_tunnel": (3060, 632), "stable_door": (664, -1528), "short_well": (1540, -1230), "well_lid": (2940, -1450), "wet_wall": (3890, -1008), "ji_scale_gone": (6050, 300), "ji_cellar_open": (7412, 1194), "hatch": (6656, 410), "goods_lift": (8180, 360), "pump_gone": (4540, -1490), "lg_sluice": (5416, -1208), "ear_gone": (6695, -1615), "gully_ladder": (7440, -1310), "top_bridge": (7270, -3025)}
 TIME = [("一", 5000, 405), ("二", 1000, -1120), ("三", 3200, -1141), ("四", 4400, -1600), ("五", 7100, -2620), ("六", 7450, 292), ("七", 8340, 30)]
 def draw(o, title, have, after):
     q.text((40, o - 70), title, font=F(34), fill=INK); a = go(B["ship"], have, CUT)
@@ -25,7 +25,7 @@ def draw(o, title, have, after):
     for t, x, y in (TIME if after else []): x, y = P(x, y, o); q.rounded_rectangle([x - 15, y - 44, x + 15, y - 14], 6, fill=BLUE); q.text((x - 10, y - 40), t, font=F(20), fill=(255, 250, 236))
     for t, x, y in (("陶瓦镇", 500, 760), ("赶集路", 4500, 500), ("集市", 9500, 1060), ("暗渠", 2300, -1870), ("凉沟", 8250, -2300)): q.text(P(x, y, o), t, font=F(28), fill=(150, 104, 88))
 draw(110, "没打通：从飞船只走得到橙色的", set(), False); draw(960, "打通以后：红点全变灰，绿牌子是七段卡时机", ALL, True)
-q.text((40, 1720), "堵着的十七处", font=F(30), fill=INK)
+q.text((40, 1720), "堵着的十六处", font=F(30), fill=INK)
 for i, l in enumerate(LK):
     x, y = 40 + (i // 6) * 780, 1775 + (i % 6) * 40; q.text((x, y), f"{l['no']}　{l['name']}" + ("（大机器）" if l.get("boss") else ""), font=F(25), fill=RED if l.get("boss") else INK)
 q.text((40, 2040), "七段卡时机", font=F(30), fill=INK)

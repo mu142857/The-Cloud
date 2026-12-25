@@ -147,7 +147,7 @@ def shot():
     add(299, lambda im, q=q, up=up: put(im, load(q["pic"], 0, 1).crop((0, 0, *q["size"])), q["at"][0] - 4800 - CX, q["at"][1] + 1485 - up - CY))
     for q in DUSK["lamps"] if night else []:
         if "room" in q and q["room"].split("/")[1] != room: continue
-        if q.get("fades", "/").split("/")[1] != room or not room: item(q, zz(q["z"]), a=night)
+        if q.get("fades", "/").split("/")[1] != room or not room: item(q, zz(q["z"]), cell(q["ms"], q["cells"], T) if q["cells"] > 1 else 0, a=night)
     for q in G["anim"]:
         if "room" in q and q["room"].split("/")[1] != room or "when" in q and (q["when"] == "open") != low: continue
         item(q, zz(q["z"]), cell(q["ms"], q["cells"], T), dy=sunk if "slide" in q else 0)
@@ -187,6 +187,16 @@ def shot():
         add(301.2, lambda im: part(im, lambda P: (w.paint(P), [M.Q.put(P, k) for k in ("花筐", "绳盘")])))
         add(301.3, lambda im: item_on(im, next(q for q in G["still"] if q["n"] == "柱脚")))
         add(311, lambda im: part(im, lambda P: ([M.Q.put(P, k) for k in ("护木", "板下绑绳")], w.over(P))))
+    def fluff(im):
+        """飞絮，和 scripts/fluff.gd 一样"""
+        h = lambda n: (lambda v: v - math.floor(v))(math.sin(n * 12.9898) * 43758.5453); X, Y, W, H = G["fluff"]["area"]; t = int(T * 10) / 10
+        for i in range(48):
+            far, a = .8 + .12 * h(i + 3), h(i + 20); g = 9 * math.sin(t * .31 - a * 2.6) + 5 * math.sin(t * .83 - a * 5)
+            x = CX + math.floor((a * 560 + t * (3 + 5 * h(i)) + g - CX * far) % 560 - 40); y = CY + math.floor((h(i + 31) * 340 + t * (1.2 + 2.2 * h(i + 7)) + 4 * math.sin(t * .9 + i * 2) - CY * far) % 340 - 35)
+            near = min(x - X, X + W - x, y - Y, Y + H - y); turn = math.sin(t * (.9 + 1.2 * h(i + 11)) + i)
+            if near <= 0: continue
+            d = Image.new("RGBA", (2 if turn > .55 and i % 3 == 0 else 1, 1), (246, 240, 202, 255) if turn > -.35 else (222, 219, 158, 255)); put(im, dye(d, "近") if night else d, x - CX, y - CY, min(near / G["fluff"]["edge"], 1))
+    if not room: add(zz(G["fluff"]["z"]), fluff)
     for q in G["front"]:
         if room or any(k in q and not q[k][0] <= v <= q[k][1] for k, v in (("cam_x", CX), ("cam_y", CY))): continue
         k = smooth(*q["edge"], CX) if "edge" in q else 1

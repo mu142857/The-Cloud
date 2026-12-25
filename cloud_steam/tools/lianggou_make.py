@@ -226,12 +226,13 @@ lf = shui["漂叶"]
 leaves = dict(pics=[dict(sheet(names("水道", q), q["名"]), mid=q["中心在图里"], ms=q["毫秒"]) for q in lf["图"]], groups=[[g["出发"], [[q["种"] - 1, q["往右"], q["水线下"]] for q in g["片"]]] for g in lf["四组"]], gap=lf["隔几格一组"], speed=lf["每秒往左"], range=[lf["到"], lf["从"]], dark=340)
 curtain = [dict(n=f"门帘_{s}", **sheet([f"黑道/门帘_{s}_{k}.png" for k in range(4)], f"门帘_{s}"), at=hei["门帘"]["左上"]) for s in ("左", "右")]
 
+fluff = dict(area=[1035, 1030, 1765, 1135], edge=60, z=["后一", 3])      # 飞絮自己飘（scripts/fluff.gd），不用 半腰/11_飞絮 那张定图了。飘在地后面的沟里；这一片就是那张图随镜头扫过的地方，两边、上下慢慢淡掉
+
 front = []
 for d, y0 in (("沟口", 0), ("半腰", 1040)):
     for q in layer_files[d]["从后往前"]:
         n = Path(q["图"]).stem
         if n in ("10_前景远", "12_前景近") and pic(q["图"]).getbbox(): front.append(crop(q["图"], f"{d}_{n}", q["左上"], speed=[q["横速"], q["竖速"]], ref=1000, edge=[952, 1000]))
-        if n == "11_飞絮": front.append(crop(q["图"], n, q["左上"], speed=[q["横速"], q["竖速"]], ref=1000, z=["后一", 3]))      # 走得比地慢，只能飘在地后面的沟里
 for n, q in by.items():
     if n.startswith(("10_", "12_")) and pic(names("沟底", q)[0]).getbbox():
         more = {k: q[j] for k, j in (("cam_x", "镜头x"), ("cam_y", "镜头y")) if j in q} | ({"slide": "右" if "石头缝" in n else "下"} if "镜头y" in q else {})
@@ -262,7 +263,7 @@ for v in D["views"]:
     elif v["name"].endswith("菜筐"): v["back"] = 1                                              # 坐吊篮往下，大布升过去，沟里的天换成镇上的天
     else: v["back"] = 0
     views.append(v)
-gou = dict(at=AT, far=far, far_clip=[980, 0, 1780, 3153], far_until=2606, out=out, out_mask=dict(sheet(["沟底/外罩.png"], "外罩"), at=[1560, 2000]), way=way, lift=dict(place="凉沟码头", art="res://art/newlook/lianggou/吊篮"), water=water, anim=anim, still=still, wheel=wheel, lamp=lamp, leaves=leaves, tub=tub, curtain=dict(x=990, near=26, ms=[60, 110], pics=curtain),
+gou = dict(at=AT, far=far, far_clip=[980, 0, 1780, 3153], far_until=2606, out=out, out_mask=dict(sheet(["沟底/外罩.png"], "外罩"), at=[1560, 2000]), way=way, lift=dict(place="凉沟码头", art="res://art/newlook/lianggou/吊篮"), water=water, anim=anim, still=still, wheel=wheel, lamp=lamp, leaves=leaves, fluff=fluff, tub=tub, curtain=dict(x=990, near=26, ms=[60, 110], pics=curtain),
            front=front, facade=facade, peek=dict(at=J.N["出口台尖"], down=D["looks"][0]["down"], after=D["looks"][0]["after"]))
 r = lambda q: [round(v) for v in q]
 bridges = [b for b in D["bridges"]] + [b for b in D["joins"]["bridges"] if b["kind"] != "lift"]

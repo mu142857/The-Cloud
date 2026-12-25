@@ -20,7 +20,7 @@ const SKY := preload("res://scripts/air_sky.gdshader")
 const STREET := 199.0                # 镜头在街上时的 y。远层的行数都是照这时候写的
 const LIFE := preload("res://scripts/air_life.gd")
 const INDOOR := preload("res://scripts/indoor.gd")
-const HAZE := Vector4(0.80, 0.69, 0.57, 0.24)      # 路人往街上的土色里混多少
+const HAZE := Vector4(0.80, 0.69, 0.57, 0.0)       # 路人往街上的土色里混多少。外星身形的新图自己已经压暗，不混
 
 var main: Node
 var spec: Dictionary

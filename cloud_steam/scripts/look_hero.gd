@@ -31,6 +31,7 @@ const AIR_MIN := 0.08
 const LOW := {"sand_huaishu/gang": 2.0, "sand_huaishu/tuo": 2.0, "sand_huaishu/pi": 2.0, "sand_huaishu/yan": 2.0, "sand_huaishu/piao": 2.0, "sand_huaishu/bank": 2.0, "sand_zhenxi/che": 2.0,
 	"sand_yaopo/pu": 2.0, "sand_yaopo/peng": 2.0, "sand_ji_s2/bu": 2.0, "sand_ji_s3/gu": 2.0, "sand_ji_s3/zhan": 2.0, "sand_ji_s4/liang2": 2.0, "sand_ji_x4/cha": 2.0, "sand_qu_x2/tao": 2.0}      # 屋顶比她矮几格，进去自己坐低
 const KILN := "sand_yaopo/yao"      # 凉了的窑：矮 9～22 格，摊平了钻
+const SQUASH := [0, 3, 6, 8]         # 挤门洞缩到第几格，下摆往下坐几格，和 hero.png 第 6 行对着
 const FOLD := [45, 34, 50, 38, 31, 42, 48]      # 坐低的时候先叠掉大衣哪几行
 const GRIP := {"held_up": [[-14, -32], [-10, -35], [-7, -38]], "held": [[-5, -38], [-5, -38], [-5, -38], [-5, -38], [-5, -37], [-5, -37], [-5, -37], [-5, -37]],
 	"held_walk": [[-5, -37], [-5, -38], [-5, -38], [-5, -37], [-5, -37], [-5, -38], [-5, -38], [-5, -37]], "held_down": [[-8, -32]]}      # 后领被攥住的那一点，和老章鱼同一个地方
@@ -78,11 +79,12 @@ var _take_t := 0.0
 var _take_sec := 0.0
 var _take_back := -1.0
 var _door := ""
-var _door_low := 0.0
+var _door_i := 0                    # 挤门洞缩到第几格，0 = 没缩
 var _door_wide := 1.0
 var _anim := 0.0
 var _air_t := 0.0
 var _vy := 0.0
+var _scruff := false                 # 被抓着：后领攥在警察手里，不是吸在光里
 var _ck := 0.0                      # 坐在筐里、盆里缩了几成
 var _top := 0.0                     # 正爬的梯子头在哪
 var _ladder_x := INF
@@ -236,6 +238,13 @@ func _under_roof() -> Vector2:
 		return Vector2(float(LOW.get(name_, 0.0)), 0)
 	return Vector2.ZERO
 
+## 摊平了起跳：窑顶只比帽子高七格，画出来最多窜五格。人真跳多高没改
+func _under_kiln(at: Vector2) -> Vector2:
+	var g := b.floor_at(at.x)
+	if b.flat <= 0.0 or g == INF: return at
+	var up := maxf(g - 1.0 - at.y, 0.0)
+	return Vector2(at.x, at.y + (up - 5.0 * (1.0 - exp(-up / 8.0))) * smoothstep(0.2, 0.7, b.flat))
+
 ## 吊桥、木板：每块板这会儿多高。整个人往下沉几格由 hang.gd 加，这里只管别处的板比脚下这块高多少
 func _planks(at: Vector2) -> void:
 	if _line.size() != b.ground.size(): return
@@ -272,7 +281,8 @@ func _free(dt: float, at: Vector2) -> void:
 	b.grab = Vector2.INF
 	b.sneak = false
 	b.narrow = _door_wide
-	b.low = maxf(_door_low, _roof.x)
+	b.low = _roof.x
+	if not player.carried: b.tuck = -float(SQUASH[_door_i])
 	b.flat = move_toward(b.flat, 0.0 if player.carried or player.state == "climb" else _roof.y, dt / 0.45)
 	_look_up(dt, at)
 	if player.carried:
@@ -296,11 +306,12 @@ func _free(dt: float, at: Vector2) -> void:
 	if b.mode == "climb":
 		_ladder_x = INF
 		b.let_go(at.y <= _top + 3.0)
+	if b.mode == "hang": b.land(0.0)
 	if m in ["jump", "fall"]:
 		_air_t += dt
 		if m == "jump" or _air_t >= AIR_MIN or b.mode == "air":
 			_vy = player.velocity.y
-			b.fly(dt, at, _vy)
+			b.fly(dt, _under_kiln(at), _vy)
 			return
 	else: _air_t = 0.0
 	if b.mode == "air":
@@ -322,17 +333,10 @@ func _carried(dt: float, at: Vector2) -> void:
 	if how != "curl" and b.mode == "curl":
 		b.curl_end()
 		_ck = 0.0
-	if how == "":                                            # 吊在光里：触手一把拖着，往下垂
+	if how == "" or GRIP.has(how):                           # 吸在光里、被吹着走 / 被警察提着后领
 		_feel(at)
-		b.narrow = 0.6
-		b.fly(dt, at, clampf(v.y * 0.5, -60.0, 20.0))
-		return
-	if GRIP.has(how):                                        # 被警察提着后领拖着走：蔫着
-		_feel(at)
-		b.narrow = 0.8
-		b.low = 3.0
-		if b.mode != "ground": b.land(0.0)
-		b.walk(dt, at, v.x, 0, false)
+		_scruff = how != ""
+		b.hang(dt, at, 3.0 if _scruff else 6.0)
 		return
 	if how in ["jump_rise", "jump_fall"]:
 		_feel(at)
@@ -342,7 +346,7 @@ func _carried(dt: float, at: Vector2) -> void:
 	b.shift(at - _was if v != Vector2.ZERO else Vector2.ZERO)      # 筐动她不动：触手跟着筐走
 	_flat(at, 15)
 	b.narrow = 0.55
-	if b.mode in ["air", "climb"]:
+	if b.mode in ["air", "climb", "hang"]:
 		b.pos = at
 		b.land(maxf(_vy, 0.0) if b.mode == "air" else 0.0)
 	if how == "curl":
@@ -455,7 +459,7 @@ func let_go() -> void:
 ## 进出门：touch 近处那条搭着门沿 / fold 收拢了从洞里过 / out 挤出来 / "" 完了
 func door_pose(pose: String, _k: float, i := 0, wide := 64.0) -> bool:
 	_door = pose
-	_door_low = [0.0, 1.6, 3.2, 5.0][clampi(i, 0, 3)] if pose == "fold" else 0.0
+	_door_i = clampi(i, 0, 3) if pose in ["fold", "out"] else 0
 	_door_wide = clampf(wide / 60.0, 0.35, 1.0) if pose == "fold" else 1.0
 	return true
 
@@ -483,7 +487,7 @@ func _show() -> void:
 		var thin := (2.1 if l.i == 4 else 1.6) if climb else 1.0
 		var long: float = b.tube(l, _data, thin)
 		var where := 0.0
-		if climb: where = 1.0
+		if climb or b.mode == "hang" or _door_i > 0 and not curl: where = 1.0
 		elif curl: where = 1.0 if b.curl_e < 0.1 and b.flat < 0.5 else 3.0 if l.far else 2.0
 		elif l.i == 5 and b.grab != Vector2.INF: where = 4.0
 		if curl and _tub_on and l.i in [3, 5]: where = 3.0
@@ -526,6 +530,7 @@ func _show() -> void:
 	_arms.visible = climb
 	_front.visible = curl or b.flat > 0.02
 	if climb: _show_arms(x, left)
+	elif b.mode == "hang": _show_caught(x, left)
 	elif curl:
 		var n := maxi(roundi(clampf(b.curl_k, 0.0, 1.0) * 13.0), roundi(minf(b.flat * 1.5, 1.0) * 8.0))
 		var wide := b.flat * (1.0 - clampf(b.curl_k * 3.0, 0.0, 1.0))      # 摊平着缩起来：衣摆先收回来
@@ -535,6 +540,7 @@ func _show() -> void:
 		var n := roundi(minf(b.flat * 1.5, 1.0) * 8.0)
 		if b.flat >= 1.0: n += roundi(sin(b.walked * 0.11))              # 一伸一缩
 		_show_low(Vector2(x, 30.0 + roundf(b.bob * 0.5)), left, n, b.flat, roundf(b.flat * (3.0 if absf(b.vel) > 8.0 else 1.0)) * f)
+	elif _door_i > 0 and b.mode == "ground": _show_still(Vector2(_door_i - 1, 6), Vector3(x, 30.0, left), 0.0)
 	else: _show_coat(x, left)
 	_shadow_spots()
 
@@ -568,6 +574,18 @@ func _show_coat(x: float, left: int) -> void:
 	_put(_coat, {"place": Vector3(x, 30.0 + roundf(b.bob), left), "cell": cell, "bend": 0.0, "sway": b.hem_x * f, "push": b.push if f > 0.0 else Vector2(b.push.y, b.push.x),
 		"puff": 0.0 if b.puff <= 0.3 else 1.0 if b.puff <= 0.7 else 2.0, "lean": roundf(b.lean * f), "sit": float(maxi(sit, 0)), "hat": Vector2(roundf(b.hat_x * f), roundf(b.hat)), "fold": rows})
 
+## 被抓着：大衣翻上去的那几格（第 5 行）。帽子有手按着，不自己晃
+func _show_caught(x: float, left: int) -> void:
+	var t := b.hung
+	var i := 0
+	if _scruff: i = 8 + int(t / 0.2) % 2 if t < 0.8 else 10 if t < 1.0 else 11 + int((t - 1.0) / 0.2) % 4
+	else: i = int(t / 0.1) if t < 0.2 else 2 + int((t - 0.2) / 0.1) % 6
+	_show_still(Vector2(i, 5), Vector3(x, 30.0, left), b.hem_x * b.facing if _scruff and t >= 1.0 else 0.0)
+
+## 整格照放，只有下摆能甩
+func _show_still(cell: Vector2, place: Vector3, sway: float) -> void:
+	_put(_coat, {"place": place, "cell": cell, "bend": 0.0, "sway": sway, "push": Vector2.ZERO, "puff": 0.0, "lean": 0.0, "sit": 0.0, "hat": Vector2.ZERO})
+
 func _show_arms(x: float, left: int) -> void:
 	var near: PackedVector2Array = b.arm(b.hands[0])
 	var far: PackedVector2Array = b.arm(b.hands[1])
@@ -585,7 +603,7 @@ func _drop_at(dx: int) -> int:
 func _shadow_spots() -> void:
 	var was := _shades.duplicate()
 	_shades.clear()
-	if b.mode in ["ground", "curl"]:
+	if b.mode in ["ground", "curl", "hang"]:
 		var dark := PackedByteArray()
 		dark.resize(SIZE.x)
 		for l in b.legs:

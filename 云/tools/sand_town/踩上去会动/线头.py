@@ -9,21 +9,31 @@ from scipy import ndimage as N
 ROOT = Path.cwd(); assert (ROOT / 'project.godot').exists()
 J = lambda p: json.loads((ROOT / p).read_text()); at = lambda r: ROOT / r.replace('res://', '')
 不查 = ('水', '光', '波光', '影', '灯火', '落叶', '草', '鸽子', '烟', '飞絮', '热气', '亮缝', '沙')
-def 线头(M, 小=16):
-    厚 = N.binary_opening(np.pad(M, 6, mode='edge'), np.ones((5, 5)))[6:-6, 6:-6]; 细 = M & ~厚
-    L, n = N.label(细, np.ones((3, 3)))
-    for k, s in enumerate(N.find_objects(L), 1):
-        h, w = s[0].stop - s[0].start, s[1].stop - s[1].start
-        if max(h, w) < 小: continue
-        y, x = np.nonzero(L[s] == k)
-        if len(y) > 3.2 * np.hypot(h, w) or len(y) < .6 * max(h, w): continue
-        y += s[0].start; x += s[1].start
-        if w >= .4 * h: 头 = [(x.min(), '左'), (x.max(), '右')]; 头 = [(int(v), int(np.median(y[x == v])), d) for v, d in 头]
-        else: v = y.min(); 头 = [(int(np.median(x[y == v])), int(v), '上')]
-        for hx, hy, d in 头:
-            if hx < 2 or hy < 2 or hx > M.shape[1] - 3 or hy > M.shape[0] - 3: continue      # 在图边上：接着下一块
-            自 = L == k; q = np.s_[max(hy - 3, 0):hy + 4, max(hx - 3, 0):hx + 4]
-            yield hx, hy, d, w, h, bool((M[q] & ~自[q]).any())
+def 圈(r):
+    q = [(dx, -r) for dx in range(-r, r + 1)] + [(r, dy) for dy in range(-r + 1, r + 1)] + [(dx, r) for dx in range(r - 1, -r - 1, -1)] + [(-r, dy) for dy in range(r - 1, -r, -1)]
+    return np.array(q)
+def 线头(M):
+    """就地看：围着一点画方圈，圈上碰到的都细、都在同一侧，这点就是线头。半径 5 看单根绳，半径 10 看两根一起走的（桥的扶手和板）。
+    绳要朝上走才算垂下来的那头，不要；朝下走的是桩、杆的顶，也不要。只留横着、斜着的"""
+    P = np.pad(M, 24); 厚 = N.binary_opening(P, np.ones((5, 5))); 细 = P & ~厚; 点 = []
+    for r in (5, 10):
+        C = 圈(r); Z = np.array([(0, 0)])
+        for a, b in zip(*np.nonzero(细)):
+            箱 = P[a - r:a + r + 1, b - r:b + r + 1]; L, _ = N.label(箱, np.ones((3, 3))) if 箱.sum() < 60 else (None, 0)
+            if L is None: continue
+            我 = L == L[r, r]; v = 我[C[:, 1] + r, C[:, 0] + r]; n = v.sum()                        # 圈上只数和它连着的
+            if not 0 < n <= (4 if r == 5 else 8): continue
+            u = C[v] / np.hypot(*C[v].T)[:, None]; d = u.mean(0)
+            if np.hypot(*d) < (.93 if r == 5 else .80) or abs(d[0]) < .45: continue
+            t = 箱 & ~我
+            if t[r - 3:r + 4, r - 3:r + 4].any() or not 细[a - r:a + r + 1, b - r:b + r + 1][我].mean() > .9: continue      # 3 像素里有别的东西，或者本身是一块不是一根
+            f = 2.6 * r; q = [P[round(a + d[1] / np.hypot(*d) * t) - 4:round(a + d[1] / np.hypot(*d) * t) + 5, round(b + d[0] / np.hypot(*d) * t) - 4:round(b + d[0] / np.hypot(*d) * t) + 5].any() for t in np.linspace(r, min(f, 19), 5)]
+            if all(q): 点.append((b - 24, a - 24, '左' if d[0] > 0 else '右', r, float(np.hypot(*(np.argwhere(我) - r).T).min())))
+    出 = []                                                                # 挨着的一堆点只留最靠外的一个
+    for q in sorted(点, key=lambda q: q[0] if q[2] == '左' else -q[0]):
+        if all(abs(q[0] - o[0]) > 14 or abs(q[1] - o[1]) > 14 or q[2] != o[2] for o in 出): 出.append(q)
+    for x, y, d, r, _ in 出:
+        if 2 < x < M.shape[1] - 3 and 2 < y < M.shape[0] - 3: yield int(x), int(y), d, r, 0, False
 块 = {b['id']: b['at'] for b in J('data/maps/sand.json')['blocks']}
 层 = []                                                                    # (名字, 遮罩, 世界左上, 跟地走, 是崖)
 def 加(名, p, 左上, 跟地=True, 崖=False, 格=1, 竖=False):

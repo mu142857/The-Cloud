@@ -99,7 +99,7 @@
   {"layer": "缸婆", "pic": "res://art/jing/镇/缸婆_沉_mian.png", "at": [236, 284], "size": [204, 116], "over": ["main", 7], "fades": "sand_huaishu/mian", "later": true, "look": "old"},
   {"layer": "拉坯铺", "pic": "res://art/jing/镇/拉坯铺_沉_pi.png", "at": [620, 276], "size": [232, 124], "over": ["main", 7], "fades": "sand_huaishu/pi", "later": true, "look": "old"},
   {"layer": "拉坯铺", "pic": "res://art/jing/镇/拉坯铺_沉_yan.png", "at": [915, 346], "size": [114, 54], "over": ["main", 7], "fades": "sand_huaishu/yan", "later": true, "look": "old"},
-  {"layer": "坡顶", "pic": "res://art/jing/镇/坡顶_墙.png", "at": [1655, -60], "size": [145, 54], "over": ["main", 7], "fades": "sand_yaopo/peng"},
+  {"layer": "坡顶", "pic": "res://art/jing/镇/坡顶_墙.png", "at": [1655, -69], "size": [151, 63], "over": ["main", 7], "fades": "sand_yaopo/peng"},
   {"layer": "车马店", "pic": "res://art/jing/镇/车马店_墙.png", "at": [-871, 259], "size": [150, 148], "over": ["main", 7], "fades": "sand_zhenxi/che", "look": "old"},
   {"layer": "通铺", "pic": "res://art/jing/镇/通铺_墙.png", "at": [1425, 288], "size": [369, 113], "over": ["main", 7], "fades": "sand_yaopo/pu", "look": "old"},
   {"layer": "粮仓", "pic": "res://art/jing/镇/粮仓_墙_liang.png", "at": [668, 75], "size": [170, 107], "over": ["main", 7], "fades": "sand_huaishu/liang", "look": "old"},

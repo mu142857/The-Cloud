@@ -13,9 +13,11 @@ extends Node2D
 
 const DATA := "res://data/pickings.json"
 const JAR := "res://art/newlook/areas/sand_ganji/props/瓦罐堆_小.png"
-const SET_DOWN := "res://art/newlook/areas/sand_ji_s2/props/顶罐子的罐.png"
+const SET_DOWN := "res://art/newlook/pickings/顶罐子的罐.png"
 const CLOTH := preload("res://scripts/pickings_cloth.gdshader")
-const PILE := "res://art/newlook/areas/sand_ji_s2/props/布叠_%s.png"
+const PILE := "res://art/newlook/pickings/布叠_%s.png"       # 别放 areas/ 里：tools/newlook_art.py 会把它不认识的清掉
+const TABLE := "菜摊矮桌"         # sand_ji_s4 的小物件：满的是它自己的图，少一把、空了换成下面两张
+const TABLE_PIC := "res://art/newlook/pickings/菜摊矮桌_%s.png"
 const PILE_X := -50.0            # 布叠左边离他脚底多远
 const FONT := preload("res://fonts/PixelFont_ui.ttf")
 const WALK := 16.0
@@ -26,6 +28,7 @@ var area: Node2D
 var all: Dictionary
 var men := {}                    # owner → {t 这一轮第几秒, k 正在第几步, over 插进来的动作, node, fx, cloth}
 var porter := {}                 # 顶罐子的：{st 在做什么, t, n 搬完几只, x 离开头几像素, has 头上有没有罐子, laid 那一堆摆了没有, spare 放满以后临时搁着的, node}
+var _desks: Array[int] = []      # 菜桌是 town.props 里第几件
 var _thud := 99.0                # 「咚」过去几秒
 var _jars: Array[Sprite2D] = []       # 放在摊边上的
 var _yard := Node2D.new()            # 地上的罐子都挂在这儿，她绕圈时跟着人一起挪
@@ -135,12 +138,17 @@ func _man(o: String, m: Dictionary, dt: float) -> void:
 	var b := _book(o)
 	var goods := int(b.goods)
 	var her := 1 if main.player.position.x >= m.node.position.x else -1
+	if not m.get("turn", []).is_empty():                   # 头转完了，翻面，做本来要做的
+		m.turn[2] -= dt
+		if m.turn[2] <= 0.0:
+			m.node.lead(m.turn[0], m.turn[1])
+			m.turn = []
 	if not m.over.is_empty():
 		m.over.wait -= dt
 		if m.over.wait <= 0.0:
 			if not m.over.on:
 				m.over.on = true
-				m.node.lead(m.over.anim, her if m.over.face == "她" else goods)
+				_lead(m, str(m.over.anim), her if m.over.face == "她" else goods)
 			m.over.left -= dt
 			if m.over.left <= 0.0:
 				m.over = {}
@@ -163,10 +171,19 @@ func _man(o: String, m: Dictionary, dt: float) -> void:
 					if wise(o) and m.node.look.book.anims.has("peek"): anim = "peek"
 					elif m.node.look.book.anims.has("raise"): anim = "raise"
 				# 转过去抖布：她站在货那一边的时候也朝着她
-				m.node.lead(anim, her if s[2] == "她" and absf(main.player.position.x - m.node.position.x) < 120.0 else -goods if s[2] == "她" else goods)
+				_lead(m, anim, her if s[2] == "她" and absf(main.player.position.x - m.node.position.x) < 120.0 else -goods if s[2] == "她" else goods)
 			break
 		from += float(s[1])
 	m.fx.queue_redraw()
+
+## 换一边坐的，有转头的图就先转头，不一下翻过去
+func _lead(m: Dictionary, anim: String, face: int) -> void:
+	m["turn"] = []
+	if face == m.node.facing or not m.node.look.book.anims.has("turn"):
+		m.node.lead(anim, face)
+		return
+	m.turn = [anim, face, float(m.node.look.length("turn"))]
+	m.node.lead("turn", m.node.facing)
 
 # ---------------------------------------------------------------- 顶罐子的
 ## 从堆着的地方顶一只过来，放下，空手回去再取。三只都搬完以后还是来回走：放下歇一口气，这只再顶回去，所以「咚」一直有
@@ -319,6 +336,7 @@ func _hang_cloth(m: Dictionary, who: String) -> void:
 	m.cloth = s
 
 func _process(dt: float) -> void:
+	_table()
 	var m: Dictionary = men.cloth_seller
 	_pile(m)
 	if m.cloth == null or not is_instance_valid(m.cloth): return
@@ -344,12 +362,15 @@ func _process(dt: float) -> void:
 		return
 	var cell: Rect2 = her.region_rect if her.region_enabled else Rect2(Vector2.ZERO, her.texture.get_size())
 	var corner: Vector2 = her.global_position - main.player.global_position + her.offset - (cell.size / 2.0 if her.centered else Vector2.ZERO)
-	var ahead: float = clampf(dx - 24.0, 14.0, 34.0) if held == "shake" else clampf(dx - 34.0, -2.0, 18.0)
+	var ahead: float = clampf(dx - 24.0, 14.0, 34.0) if held == "shake" else clampf(dx - 34.0, -2.0, 14.0)
+	var tall: float = main.player.look.tall() + 4.0 if main.player.look.has_method("tall") else 48.0      # 帽子顶还高一点
+	var small: float = minf(27.0 / tall, 0.52)                 # 整个人连帽子装得进一块布
+	mat.set_shader_parameter("small", small)
 	mat.set_shader_parameter("her", her.texture)
 	mat.set_shader_parameter("cell", Vector4(cell.position.x, cell.position.y, cell.size.x, cell.size.y))
 	mat.set_shader_parameter("flip", 1.0 if her.flip_h else 0.0)
 	mat.set_shader_parameter("corner", corner.round())
-	mat.set_shader_parameter("her_at", Vector2(ahead * n.facing, -18.0 + 18.0 * float(m.low)).round())      # 蹲下就落到布底下去了
+	mat.set_shader_parameter("her_at", Vector2(ahead * n.facing, lerpf(-18.0, tall * small - 16.0, float(m.low))).round())      # 蹲下就整个落到布底下去了
 
 ## 她这会儿的那张图。老章鱼、穿大衣的都叫 _spr（穿大衣的贴的是一张小画布，帽子大衣触手全在里头）
 func _her() -> Sprite2D:
@@ -365,6 +386,21 @@ func _pile(m: Dictionary) -> void:
 	s.texture = t
 	s.position = Vector2(PILE_X, float(m.node.ground_fn.call(m.node.position.x + PILE_X + 12.0)) - m.node.position.y + 1.0 - t.get_height()).round()
 
+## 菜桌：她拿走或买走一把，桌上就少一把；一把不剩就是空桌子。桌子那块读进来的时候是满的，这里再换。绕圈的那份副本一起换
+func _table() -> void:
+	if area == null or area.town == null: return
+	if _desks.is_empty():
+		for i: int in area.town.props.size(): if str(area.town.props[i].spec.file) == TABLE: _desks.append(i)
+	var left: int = int(law.eco.has("greens_seller").stock.get("greens", 0))
+	var all_of: int = int(law.eco.data.planets.canyon.people.greens_seller.stock.greens)
+	var want: String = "满" if left >= all_of else "少一把" if left > 0 else "空"
+	for i: int in _desks:
+		var s: Sprite2D = area.town.props[i].node as Sprite2D
+		if s == null or not is_instance_valid(s) or str(s.get_meta("shown", "满")) == want: continue
+		if not s.has_meta("full"): s.set_meta("full", s.texture)
+		s.set_meta("shown", want)
+		s.texture = s.get_meta("full") if want == "满" else load(TABLE_PIC % want)
+
 func _lay_pile(m: Dictionary) -> void:
 	m["left"] = -1
 	if not ["一块", "两块", "三块"].all(func(k: String) -> bool: return ResourceLoader.exists(PILE % k)): return
@@ -375,10 +411,15 @@ func _lay_pile(m: Dictionary) -> void:
 	m.node.move_child(s, 0)                                    # 压在他和小凳后头
 	m["pile"] = s
 
+## 别处的人也借这个框说一句：drinker.gd 的淘叔
+func say(who: Node2D, text: String) -> void:
+	_say = {"who": "", "node": who, "text": text, "t": 0.0}
+
 func _draw_say() -> void:
 	if _say.is_empty() or _say.t < 0.0 or main.busy: return
-	var n: Node2D = men[_say.who].node
-	if not is_instance_valid(n): return
+	var from: Variant = _say.node if _say.has("node") else men[_say.who].node      # 不写类型：人可能刚收走
+	if not is_instance_valid(from): return
+	var n: Node2D = from
 	var a := minf(minf(_say.t * 5.0, (3.0 - _say.t) * 3.0), 1.0)
 	var head: Vector2 = (n.position + Vector2(0, -44) - main.cam_pos).round()
 	var w := FONT.get_string_size(_say.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0

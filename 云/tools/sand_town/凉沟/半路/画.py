@@ -224,8 +224,24 @@ def layer4():
         wide = N(f, Y * 0, 15, 9, 63 + i); thin = N(f, Y * 0, 5.5, 9, 80 + i); ridge = np.abs(N(f, Y * 0, 11, 9, 95 + i) - .5)
         q = .56 + .15 * glow + .34 * (wide - .5) + .16 * (thin - .5) * (1 - .5 * v) - .12 * (ridge < .05) + .05 * (N(X, Y, 60, 26, 64) - .5) - .16 * sm(.72, 1, v) - .10 * (1 - sm(0, .13, v)); P.tone(z, np.clip(q, .06, .92), R)
         seam = z & (X - xa - 3 * np.sin(Y * .05 + i) < 2); P.tone(seam, np.clip(q - .20, .04, .9), R)
-    for x, y, w, h in ((322, -140, 23, 12),):      # 补丁：比底布只深一档，四边一圈针脚压出来的暗
-        ax, ay = np.abs((X - x) * .93 + (Y - y) * .36), np.abs((Y - y) * .93 - (X - x) * .36); z = m & (ax < w / 2) & (ay < h / 2); P.tone(z, np.clip(.50 + .46 * (N(X, Y * 0, 4, 4, 66) - .5) + .12 * (N(X, Y, 5, 4, 67) - .5) - .22 * ((ax > w / 2 - 1) | (ay > h / 2 - 1)), 0, 1), RED[4])
+    for x, y, w, h in ((322, -140, 25, 14),):      # 补丁：缝在布上，跟着底下那几道褶一起亮一起暗；中间压着一道暗褶，边跟着褶错开一点；四边的针脚一针长一针短，跨在边上
+        i = max(k for k in range(len(E)) if E[k] <= x); f = X + 5 * (v - .5) * np.sin(i * 2.1 + 1) + 2 * np.sin(v * 2.6 + i); wide = N(f, Y * 0, 15, 9, 63 + i); thin = N(f, Y * 0, 5.5, 9, 80 + i)
+        fold = f - (x + 3); dip = 1.6 * np.exp(-((fold / 3.2)**2)) + 1.5 * (wide - .5); u = (X - x) * .93 + (Y - y - dip) * .36; w2 = (Y - y - dip) * .93 - (X - x) * .36
+        ax, ay = np.abs(u) - w / 2 - .7 * (N(Y, X * 0, 4, 4, 71) - .5), np.abs(w2) - h / 2 - .9 * (N(X, Y * 0, 5, 4, 72) - .5); z = m & (ax < 0) & (ay < 0); lit = np.where(fold < 0, .10, 0) * (fold > -5)
+        q = .50 + .55 * (wide - .5) + .30 * (thin - .5) + lit - .20 * (np.abs(fold) < 1.1) - .09 * ((fold >= 1.3) & (fold < 4)) + .10 * (N(X, Y, 5, 4, 67) - .5) - .10 * sm(0, h / 2, w2); P.tone(z, np.clip(q, .05, .92), RED[4])
+        P.tone(m & ~z & (ax < 1.4) & (ay < 1.4) & (w2 > -h / 2), .26, CLAY if C[i] == "红" else CREAM[4])                      # 压在布上的一道影，朝下、朝边
+        ys, xs = np.nonzero(z); x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max(); pin = np.zeros_like(z); knot = np.zeros_like(z)      # 针脚：按格点放，从边上往里压两三格，外头露一格深线头；边还是一整条
+        for k, c in enumerate((3, 7, 17, 21, 24)):
+            r = np.nonzero(z[:, x0 + c])[0]; n = 2 + (k % 2)
+            if len(r) > 5: pin[r[0]:r[0] + n, x0 + c] = 1; knot[r[0] - 1, x0 + c] = 1
+        for k, c in enumerate((5, 10, 19, 23)):
+            r = np.nonzero(z[:, x0 + c])[0]; n = 3 - (k % 2)
+            if len(r) > 5: pin[r[-1] - n + 1:r[-1] + 1, x0 + c] = 1; knot[r[-1] + 1, x0 + c] = 1
+        for r, left in ((7, 1), (11, 1), (9, 0), (13, 0)):
+            c = np.nonzero(z[y0 + r])[0]
+            if left: pin[y0 + r, c[0]:c[0] + 2] = 1; knot[y0 + r, c[0] - 1] = 1
+            else: pin[y0 + r, c[-1] - 1:c[-1] + 1] = 1; knot[y0 + r, c[-1] + 1] = 1
+        P.tone(pin, .56, CREAM[4]); P.tone(knot & m, .16, CREAM[4])
     P.tone(m & (Y < t + 1.3), .95, CREAM[4]); P.tone(m & (Y > b - 2), .18, RED[4])
     for i in range(46):                                                        # 下沿的穗，长短不齐、疏密不匀
         x = -236 + i * 20.6 + 7 * math.sin(i * 2.3); y = float(hem(x, 1)); h = 5 + 4 * math.sin(i * 1.7)**2; w = 1.3 + .8 * math.sin(i * 3.1)**2; z = (np.abs(X - x) < w * (.6 + .5 * (Y - y) / h)) & (Y >= y - 1) & (Y < y + h); P.tone(z, np.clip(.40 + .22 * (X > x) - .2 * (Y < y + 1.5), 0, 1), RED[4] if i % 3 else CREAM[4])

@@ -96,7 +96,14 @@ def 台(名, b, n, P, th, soft=1., 板=None, layer=None, 挂着=(), 搁=()):
 台('坑上长板', 'sand_tukeng', 'lower', [(3100, 401), (3116, 398), (3758, 398), (3768, 406.1)], 4, 1.4)
 台('沟上板', 'sand_ganji', 'lower', [(4520, 412.8), (4840, 410.5)], 4, 1.1)
 台('窑棚顶', 'sand_yaopo', 'lower', [(1627, 304), (1803, 304)], 6, 1.5, None, None, [挂('sand_yaopo', 'lower', (1728, 342, 1738, 364), 1733, 341), 挂('sand_yaopo', 'lower', (1762, 342, 1784, 373), 1773, 341)])
-# ---- 镇口高台上卷着的绳梯：原来画成一架木梯，卷不起来。换成真的绳梯，绳子从台子底下出来。堵着时是卷着的，所以写进 locked；底图里那架归 locks_make.py 的 lift() 剪
-绳 = [(96, 66, 38), (134, 98, 60), (176, 136, 84), (206, 170, 112)]; a, X, Y = 图('sand_zhenxi', 'upper'); q = a[190 - Y:556 - Y, -160 - X:-135 - X]; W, _ = 木色(q[q[..., 3] > 0][:, :3], .03)
-梯 = N.做梯('镇口绳梯', -148, 193, 554, '绳', 31, W, 绳, T, -1, 高=5, 宽=6); 梯.update(y0=180, layer='upper')
+# ---- 镇口高台上卷着的绳梯：sand-buildings 画的（堵着的九处·2，已过审），整架放下来的那张拆成两根绳和一档一档。堵着时是卷着的，所以写进 locked；底图里那架归 locks_make.py 的 lift() 剪
+def 拆绳梯(名, x):
+    夹 = next(q for q in (ART_ / f'沙漠房子/{k}/堵路/2_绳梯' for k in ('成品', '待审')) if q.exists()); J = json.loads((夹 / '件.json').read_text()); a = 读(夹 / J['零件']['整架梯子']['图']); X, Y = (-v for v in J['零件']['整架梯子']['脚']); 边, 档 = a.copy(), []
+    范 = [(round(y) - Y - 3, min(round(y) - Y + 5, len(a))) for y in J['横档y']]
+    for y, (t, b) in zip(J['横档y'], 范):
+        c, at = 剪(a, (a[..., 3] > 0) & (np.arange(len(a))[:, None] >= t) & (np.arange(len(a))[:, None] < b), X, Y); 档.append(dict(y=y, at=at, cell=T.放(c)))
+        上 = a[t - 1].copy(); 下 = a[b].copy() if b < len(a) else 上                             # 横档后头补上绳子：上半照上一行，下半照下一行，横档往下沉的时候绳子不断
+        for r in range(t, b): 边[r] = 上 if r < (t + b) // 2 else 下
+    return dict(type='ropeladder', name=名, x=x, y0=180, y1=554, side=T.放(边), side_at=[X, Y], rungs=档, layer='upper')
+梯 = 拆绳梯('镇口绳梯', -148)
 交('陶瓦镇', T, 件, 抠, [0, 0], ['cliff', 'upper', 'lower', 'front@sand_huaishu/yan'], '拆陶瓦镇.py', '镇上大图（「槐树下」那块的左上角是 0,0）', [梯])
