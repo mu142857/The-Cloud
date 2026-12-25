@@ -531,16 +531,8 @@ def old_tunnel():
 
 
 def well_lid():
-    r = Reel("well_lid"); table = prop("sand_qu_s2", "缸里的矮桌"); TOP = -1576; X = 2920
-    a = np.array(table); desk = r.cell(Image.fromarray(a[7:20])); pot = r.cell(Image.fromarray(a[0:7])); H = 13
-    wood = np.array(prop("sand_qu_x2", "淘家的饭桌"))[0:4, 0:44]
-    lid = np.zeros((6, 46, 4), np.uint8); lid[0:4, 1:45] = wood; lid[4, 2:44] = (52, 28, 24, 255)
-    for x in (6, 7, 36, 37): lid[:5, x] = (186, 146, 94, 255); lid[2, x] = (128, 92, 58, 255)
-    lid[0, 1:45][lid[0, 1:45, 3] > 0] = (206, 158, 112, 255); lid = r.cell(lid)
-    wheel = []
-    for k in range(4):
-        w = np.zeros((7, 7, 4), np.uint8); Y, Z = np.mgrid[-3:4, -3:4]; m = Y * Y + Z * Z <= 11; w[m] = (60, 34, 28, 255); w[(Y * Y + Z * Z <= 11) & (Y * Y + Z * Z > 5)] = (112, 72, 50, 255)
-        spoke = np.abs(np.sin(k * math.pi / 4) * Z - np.cos(k * math.pi / 4) * Y) < .7; w[m & spoke] = (170, 118, 80, 255); w[3, 3] = (40, 22, 18, 255); wheel.append(r.cell(w))
+    """有人在井盖上摆摊：盖子捆在井栏上，带轮子的茶桌停在盖上，拿半块砖塞住。井底的亮和灭是这儿自己的（upper 那层）"""
+    r = Reel("well_lid")
     # 井身里那道光：盖着的时候暗下去，板缝里漏一线
     cliff = np.array(pic(SRC.parent / "暗渠/sand_qu_s2/cliff.png")); CX, CY = 1840, -1960; x0, x1, y0, y1 = 2928, 2953, -1572, -1396; cliff = np.vstack([cliff[:560], np.array(pic(SRC.parent / "暗渠/sand_qu_x2/cliff.png"))[:40]])      # 井身的底在下面那块里
     shaft = cliff[y0 - CY:y1 - CY, x0 - CX:x1 - CX].copy(); lit = shaft[..., :3].astype(float).sum(2) > 430
@@ -559,31 +551,59 @@ def well_lid():
     def under(k, slip=0):
         """底下那两摊：k = 盖着几成"""
         n = {0: None, 1: 2, 2: 1, 3: 0}[rnd(k * 3)]; return ([("upper", pool[n], 2860, -1396)] if n is not None else []) + ([("upper", glow_[1 if slip else 0], x, -1396) for x in (2939 + slip, 2944 + slip)] if k > .9 else [])
-    ground = lambda x: float(np.interp(x, [2836, 2904, 2980, 3040], [-1545.9, -1575.5, -1575.5, -1547.5]))
-    raw = lambda c: r.cells[c]
-    def unit(cup, spin, deg):                           # 盖子、轮子、桌子、茶壶拼成一件，绕右轮着地的那一点歪
-        im = Image.new("RGBA", (90, 70)); x, y = 14, 50
-        for c, px, py in ((lid, x - 3, y - 6), (wheel[spin % 4], x + 4, y - 7), (wheel[spin % 4], x + 29, y - 7), (desk, x, y - 5 - H), (pot, x + cup, y - 12 - H + 0)): im.alpha_composite(raw(c), (px, py))
-        return r.cell(im.rotate(deg, Image.NEAREST, center=(x + 32, y)) if deg else im)
-    def look(dx, hop=0, cup=0, spin=0, gap=0):
-        x = X + dx; edge = x + 43; yl, yr = ground(x + 7), ground(x + 32); deg = int(round(math.degrees(math.atan2(yl - yr, 25)) / 2.0)) * 2
-        it = [("upper", c, sx, y0) for sx, c in strips if sx + 1 < edge and sx + 2 > x and not (gap and 3 < (sx - x0) < 21)] + under(1 - ease(-dx / 30), 1 if hop or gap or cup else 0)
-        return it + [("main", unit(cup, int(spin), deg), x - 14, yr - 50 - hop - gap)]
-    dust, bits = Dust(r, "main", SAND, 6), Bits(r, "main", [(178, 116, 90), (120, 74, 58)], 6)
+    W_ = art("堵路_井盖"); ink = Ink(r, W_); X0, RIM, TOP_, slope = W_.X, W_.栏, W_.面, W_.坡; at = lambda f: ink.at("main", f)
+    def five(q, n=5): d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(q, float), axis=0).T))]); u = np.linspace(0, d[-1], n); return np.stack([np.interp(u, d, [v[k] for v in q]) for k in (0, 1)], 1)
+    def mouth(right, slip=0):
+        """井身里那道光：盖子右边沿到哪儿，哪儿往左还是暗的"""
+        k = max(min((right - x0) / 24, 1), 0); return [("upper", c, sx, y0) for sx, c in strips if sx + 1 < right] + under(k, slip)
+    def closed(push=0, rattle=0.0, pull=0.0):
+        def f(p): p.贴(W_.盖(), X0, RIM); W_.勒(p); W_.桌(p, X0 - 1 + push, TOP_, 0, (-7, 0, 5 * rattle), ((5, 0, 9 * rattle), (11.5, 0, -8 * rattle))); W_.砖头(p, X0 + 18.6, TOP_, -8 * pull)
+        return at(f)
+    keep = {}
+    def rest(push=0, rattle=0, slip=0):
+        k = (push, rattle); keep.setdefault(k, None); keep[k] = keep[k] or closed(*k); return mouth(9999, slip) + [keep[k]]
+    bits, smoke = Bits(r, "main", [(178, 116, 90), (120, 74, 58)], 6), Smoke(ink, "main")
     # 盖着的时候不是死的：上头有人把茶桌挪一挪，板缝里的光跟着晃，土粒一路掉到井底。九秒一回，站在底下听得见
     q = random.Random(66); shut = []
     for k in range(3): bits.drop(1.2 + k * .22, 2940, -1568, 5, -1324, 8)
     for k in range(4): bits.drop(3.4 + k * 1.5, q.uniform(2932, 2948), -1568, 1, -1324, 1)
-    for k in span(9.0): t = k * DT; a_ = t - 1.1; push = rnd(1.5 * math.sin(math.tau * a_ / .7)) if 0 < a_ < .7 else 0; shut.append(r.frame(look(push, 0, rnd(math.sin(a_ * 22)) if 0 < a_ < 1 else 0) + bits.at(t)))
+    for k in span(9.0): t = k * DT; a_ = t - 1.1; push = rnd(1.5 * math.sin(math.tau * a_ / .7)) if 0 < a_ < .7 else 0; shut.append(r.frame(rest(push, rnd(math.sin(a_ * 22)) if 0 < a_ < 1 else 0, 1 if push else 0) + bits.at(t)))
     r.cues["shut"] = [[33, "chair_drag"], [48, "cup_clink"], [64, "crumbs"]]; bits.q.clear()
     no = []; bits.drop(.1, 2940, -1568, 9, -1450, 9)
-    for k in span(1.0): t = k * DT; no.append(r.frame(look(0, 0, rnd(4 * math.exp(-3 * t) * math.sin(math.tau * 1.7 * t)), 0, 2 if .08 < t < .3 else 0) + bits.at(t)))
-    go, t = [], 0.0; W = 2.0
-    while t < W + .8:
-        k = ease(t / W); wob = math.sin(t * 23) * (1 if t < W else math.exp(-9 * (t - W))); dx = -36 * k - (2 * math.sin(math.tau * 2.2 * (t - W)) * math.exp(-6 * (t - W)) if t > W else 0)
-        if .15 < t < W and int(t / DT) % 3 == 0: dust.puff(t, X + dx + 8, ground(X + dx + 8), 1, 4, 16, 14, 2); dust.puff(t, X + dx + 33, ground(X + dx + 33), 1, 4, 16, 14, 2)
-        go.append(r.frame(look(dx, 1 if t < W and int(t * 9) % 4 == 0 else 0, 1 if wob > .5 else -1 if wob < -.5 else 0, -dx / 3.5) + dust.at(t))); t += DT
-    go.append(r.frame(look(-36, 0, 0, 10))); r.cue += [[0, "chair_drag"], [18, "wire_scrape"], [58, "tools_clink"]]
+    for k in span(1.0): t = k * DT; no.append(r.frame(rest(-1 if .06 < t < .3 else 0, rnd(1.6 * math.exp(-3 * t) * math.sin(math.tau * 1.7 * t)), 1 if .08 < t < .3 else 0) + bits.at(t)))
+    bits.q.clear()
+    # 绳一松，砖蹦起来在桌面上磕一下，翻到前头去；桌子推着盖一起走，盖子左头扎到沙上，桌子顺着它冲下去，正好让那块砖垫住
+    L31, L28, REST = W_.靠着((2874, -1562.), 31), W_.靠着((2874.5, -1563.), 28), W_.靠
+    lid = [(0, X0, RIM, 0), (.35, X0, RIM, 0), (.55, X0 - 3, RIM, 0), (.95, X0 - 24, RIM + .6, 4), (1.22, *L31), (1.45, *L28), (1.6, *REST)]
+    ride = [(0, -1, 0, -7, 0, 0, 5, 0, 0, 11.5, 0, 0), (.3, -2, 0, -6.5, 0, 3, 5.5, 0, -6, 11.8, 0, 5), (.55, -5, -1.5, -6, 0, 4, 6, 1, -8, 12, 0, 6), (.95, -5, 0, -7, 0, 8, 4, 2, -16, 9, 0, 10), (1.22, -15, 0, -8, 1.5, 20, 2, 6, -40, 9, 8, 60)]
+    hit = 1.5; brick = [(0, X0 + 18.6, TOP_, 0), (.1, X0 + 18.6, TOP_, 0), (.42, X0 - 4, TOP_ - 23.5, 200), (1.02, 2830, slope(2830) - .5, 540), (1.18, 2833.5, slope(2833) - .3, 382)]; hops = [(.1, .42, 20), (.42, 1.02, 26), (1.02, 1.18, 4)]
+    loose1 = [[(X0 - 23, RIM - 1), (X0 - 27, RIM + 4), (X0 - 24, RIM + 9), (X0 - 29, RIM + 12)], [(X0 - 16, RIM + 2), (X0 - 19, RIM + 7), (X0 - 14, RIM + 11)], [(X0 + 17, RIM + 1), (X0 + 22, RIM - 5), (X0 + 28, RIM - 3), (X0 + 31, RIM + 3)], [(X0 + 20, RIM + 3), (X0 + 17, RIM + 8), (X0 + 22, RIM + 12)]]
+    loose2 = [[(X0 - 15, RIM + 3), (X0 - 19, RIM + 8), (X0 - 13, RIM + 12)], [(X0 + 16, RIM + 3), (X0 + 21, RIM + 7), (X0 + 17, RIM + 12), (X0 + 23, RIM + 13)]]
+    tied = [[(X0 + z, TOP_), (X0 + z, RIM + 2), (X0 + z, RIM + 8)] for z in (-18, -16, 16, 18)]; pose = [[five(v) for v in g] for g in (tied, loose1, [loose2[0]] * 2 + [loose2[1]] * 2, [W_.留绳[0]] * 2 + [W_.留绳[1]] * 2)]
+    def cords(t): u = float(np.interp(t, [.08, .24, .5, 1.3, 1.7], [0, 1, 2, 2, 3])); k = min(int(u), 2); return [[tuple(v) for v in a + (b - a) * (u - k)] for a, b in zip(pose[k], pose[k + 1])][::1 if u < 2 else 2]
+    for t0, x, y, sd, wide, lit in ((.1, X0 + 18, RIM, 4, 16, False), (.62, X0 - 10, RIM, 4, 16, False), (.92, X0 - 14, RIM, 4, 18, False), (1.2, 2868, slope(2868), 5, 24, True), (1.24, 2856, slope(2856), 6, 18, True), (hit, 2840, slope(2840), 5, 28, True)): smoke.puff(t0, x, y, sd, wide, lit)
+    bits.drop(.95, 2935, RIM + 12, 9, -1396, 8); bits.drop(hit, 2838, slope(2838) - 4, 9, slope(2838), 26)
+    go = []
+    for k in span(2.7):
+        t = k * DT; lx, ly, la = ways(lid, t); bx, by, ba = ways(brick, t); by -= sum(h * math.sin(math.pi * (t - a) / (b - a)) for a, b, h in hops if a < t < b)
+        u, da, *m = ways(ride, min(t, 1.22)); shake = 1.4 * math.sin(t * 47) * (.35 < t < 1.3)
+        if t < 1.22: tx, ty = W_.盖上(lx, ly, la, u); deg = la + da; cup = (*m[3:5], m[5] + shake * 4); fly = None
+        else:                                         # 离了盖子：冲到砖跟前，一顿，往回坐半格
+            sx, sy = W_.盖上(*L31, -15); f = min((t - 1.22) / (hit - 1.22), 1); back_ = math.exp(-7 * (t - hit)) * math.sin(math.tau * 3 * (t - hit)) if t > hit else 0
+            tx = sx + (2847.6 - sx) * f + .4 * (t > hit) + 1.6 * back_; ty = slope(tx) if f >= 1 else sy + (slope(2848) - sy) * f; deg = (31 + (21 - 31) * f) + 5 * back_
+            m[:3] = [-8, 1.5 * (1 - f), 20 * (1 - f) + 9 * back_]; m[6:] = [9 + 4.2 * f, 8 * (1 - f) + 2 * abs(back_), 60 * (1 - f) + 74 * math.exp(-8 * max(t - hit, 0)) * f * abs(math.cos(9 * (t - hit)))]; cup = None
+            g = min((t - 1.22) / .42, 1); c0 = (sx + 2, sy - 28); fly = (c0[0] + (2870 - c0[0]) * g, c0[1] + (slope(2870) - c0[1]) * g * g - 12 * math.sin(math.pi * g), -40 - 402 * g)
+        def f_(p):
+            p.贴(W_.盖(), lx, ly, la)
+            if t < .08: W_.勒(p)
+            W_.桌(p, tx, ty, deg, tuple(m[:3]), tuple(c for c in (cup, tuple(m[6:9])) if c))
+            if hit <= t < hit + .24: p.贴(W_.溅(6 + int((t - hit) / .07), 8, 11, 9), 2858, slope(2858) - 21 + 40 * (t - hit) ** 2 * 6)
+            if fly: p.贴(W_.杯, *fly)
+            W_.砖头(p, bx, by, ba)
+            if t >= .08: W_.散绳(p, cords(t))
+        go.append(r.frame(mouth(lx + 24.5 if t > .35 else 9999, 1 if .1 < t < .5 else 0) + [at(f_)] + smoke.at(t) + bits.at(t)))
+    done = at(lambda p: p.盖(W_.通了()[0])); go.append(r.frame([done]))
+    r.cue += [[2, "small_click"], [12, "cup_clink"], [14, "chair_drag"], [30, "pat"], [36, "wood_knock"], [45, "tools_clink"]]
     r.more = dict(look_no=[2940, -1500], light="深井"); return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
 
 
@@ -627,29 +647,39 @@ def hatch():
 
 # ---------------------------------------------------------------- 11 卡在半空的粮包
 def goods_lift():
-    r = Reel("goods_lift"); X, Y0, FL = 8180, 279, 415; bag = prop("sand_ji_x3", "下货的麻袋"); LONG = 44; W, H = bag.size
-    lean = {d: r.cell(turn(bag, d)) for d in range(-28, 29, 4)}; flat = bag.resize((W + 4, H - 3), Image.NEAREST); wide = bag.resize((W + 2, H - 1), Image.NEAREST); flats = [r.cell(flat), r.cell(wide), lean[0]]
-    rope = [r.cell(np.array([[(204, 166, 110, 255), (112, 76, 48, 255)]] * 2 + [[(142, 100, 62, 255), (84, 54, 38, 255)]] * 2, np.uint8))]; knot = r.cell(np.array([[(0, 0, 0, 0), (204, 166, 110, 255), (204, 166, 110, 255), (0, 0, 0, 0)], [(170, 128, 80, 255)] * 4, [(112, 76, 48, 255)] * 4, [(0, 0, 0, 0), (84, 54, 38, 255), (84, 54, 38, 255), (0, 0, 0, 0)]], np.uint8))
-    def line(ang, n, curl=0.0): return [("main", rope[0], X - 1 + math.sin(ang * (1 + curl * k / n)) * k, Y0 + math.cos(ang) * k) for k in range(0, n, 4)]
-    def hung(ang):
-        ex, ey = X + math.sin(ang) * LONG, Y0 + math.cos(ang) * LONG; d = max(min(int(round(math.degrees(ang) / 4)) * 4, 28), -28); im = r.cells[lean[d]]
-        return line(ang, LONG) + [("main", lean[d], ex + math.sin(ang) * H / 2 - im.width / 2, ey + math.cos(ang) * H / 2 - im.height / 2), ("main", knot, ex - 2, ey - 2)]
-    P = 66; shut = [r.frame(hung(.075 * math.sin(math.tau * k / P))) for k in range(P)]
-    bits, dust = Bits(r, "main", [(216, 176, 112), (178, 134, 84)], 11), Dust(r, "main", SHADE, 11)
-    bits.drop(.1, X, Y0 + LONG + H, 8, 446, 8); no = [r.frame(hung(.22 * math.exp(-1.9 * t) * math.sin(math.tau * 1.0 * t) + .0) + bits.at(t)) for k in span(1.4) for t in [k * DT]]; bits.q.clear()
-    go, t = [], 0.0
-    # 够着了拉一把：往左让一下，荡到右边最高处绳结松开
-    while t < .95: ang = -.18 * math.sin(math.pi * t / .4) if t < .4 else .46 * math.sin(math.pi / 2 * (t - .4) / .55); go.append(r.frame(hung(ang))); t += DT
-    ex, ey = X + math.sin(.46) * LONG - W / 2 + math.sin(.46) * H / 2, Y0 + math.cos(.46) * LONG; x, y, v, t0, land = ex, ey, 0.0, t, None; r.cue += [[0, "rope_throw"], [len(go), "small_click"]]
-    while t < t0 + 2.6:
-        a = t - t0; ang = .46 * math.exp(-1.5 * a) * math.cos(math.tau * 1.15 * a); loose = line(ang, LONG - 4, .5) + [("main", knot, X - 2 + math.sin(ang * 1.5) * (LONG - 4), Y0 + math.cos(ang) * (LONG - 4) - 1)]
-        if land is None:
-            v += 640 * DT; y += v * DT; x += 26 * DT; d = max(min(int(round((26 - 60 * a) / 4)) * 4, 28), 0)
-            if y + H >= FL: land = t; r.cue.append([len(go), "pat"]); r.cue.append([len(go) + 1, "wood_knock"]); dust.puff(t, x + W / 2, FL, 18, 20, 0, 34); bits.drop(t, x + W / 2, FL - 20, 12, FL, 14)
-            bagat = [("main", lean[d], x, y)]
-        if land is not None: b = t - land; k = 0 if b < .07 else 1 if b < .14 else 2; im = r.cells[flats[k]]; bagat = [("main", flats[k], x + W / 2 - im.width / 2, FL - im.height)]
-        go.append(r.frame(loose + bagat + dust.at(t) + bits.at(t))); t += DT
-    go.append(r.frame(line(0, LONG - 4) + [("main", knot, X - 2, Y0 + LONG - 5), ("main", flats[2], x, FL - H)])); return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
+    """桥洞口横一根梁吊着滑轮，粮包卡在梯子当中，绳子绕过轮子拴在台上的木橛上。结一松：一坠、荡出去、砸在箱子上压扁；绳头的疙瘩跑到轮子边卡住"""
+    B = art("堵路_粮包"); r = Reel("goods_lift"); ink = Ink(r, B); at = lambda f: ink.at("main", f); (wx, wy), R_, (px, py), (hx, hy), lf, rt = B.轮心, B.R, B.橛, B.箱, B.左, B.右; made = {}
+    def one(k, f): made[k] = made.get(k) or at(f); return made[k]
+    frame_ = lambda deg: one(("架", rnd(deg / 6) * 6 % 90), lambda p: (B.架(p, rnd(deg / 6) * 6), B.搭(p)))
+    peg = {k: at(lambda p: B.橛子(p, k)) for k in (True, False)}; cord = lambda q, v=4.4: at(lambda p: B.绳道(p, q, 2, v))
+    bag = lambda x, y, deg, squash=1., net=1.: at(lambda p: B.吊着(p, x, y, deg, 3, squash, net)); sit = lambda squash, net, deg=0., up=0.: at(lambda p: p.贴(B.粮包(3, 13.5, 34., squash, net), hx, hy + .4 - up, deg))
+    tight = cord([(lf, wy), (px - 1, py - 10)])
+    def hung(a, pull=0.):                               # 拴着的时候：短短一截绳底下晃，晃不大
+        a = rnd(a); x, y = rt + .6 + 18 * math.sin(math.radians(a)), wy + 18 * math.cos(math.radians(a)); k = ("挂", a); made[k] = made.get(k) or [cord([(rt, wy), (x - .6, y + 2)], 4.6), bag(x, y, 3 + a)]
+        return [tight if not pull else cord([(lf, wy), (lf - pull, 372), (px - 1, py - 10)])] + [frame_(20)] + made[k] + [peg[True]]
+    P = 66; shut = [r.frame(hung(3.4 * math.sin(math.tau * k / P))) for k in range(P)]
+    bits, smoke = Bits(r, "main", [(216, 176, 112), (178, 134, 84)], 11), Smoke(ink, "main")
+    bits.drop(.1, rt, 350, 8, 446, 8); no = [r.frame(hung(9 * math.exp(-1.9 * t) * math.sin(math.tau * t), rnd(4 * math.exp(-4 * t) * math.sin(math.tau * 5 * t))) + bits.at(t)) for k in span(1.4) for t in [k * DT]]; bits.q.clear()
+    LAND = .86; way = [(0, rt + .6, 318, 3), (.1, rt + .6, 318, 3), (.26, rt + 1.4, 336, -5), (.42, 8191, 343, 6), (.58, 8202, 349, 19), (.7, 8211, 362, 15), (LAND, hx - 1, hy - 34, 0)]
+    def eight(q, n=8): d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(q, float), axis=0).T))]); u = np.linspace(0, d[-1], n); return np.stack([np.interp(u, d, [v[k] for v in q]) for k in (0, 1)], 1)
+    left = [(0, [(lf, wy), (px - 1, py - 10)]), (.1, [(lf, wy), (px - 1, py - 10)]), (.26, [(lf, wy), (lf - 3, 330), (lf + 3, 366), (lf - 6, 392), (lf + 1, 410), (lf - 5, 420)]), (.58, [(lf, wy), (lf - 4, 314), (lf + 2, 334), (lf - 6, 350)]), (LAND, [(lf, wy), (lf - .5, wy + 5), (lf - 1.5, wy + 10)])]
+    last = [(rt, wy), (rt + .4, 356), (8184, 374), (8193, 384), (8203, 382), (8211, 390), (hx - 1, hy - 25)]
+    slack = [(LAND + .06, [(rt, wy), (8184, 338), (8203, 372), (hx - 1, hy - 23)]), (LAND + .2, [(rt, wy), (rt + 1, 352), (8190, 378), (8206, 376), (hx - 1, hy - 28)]), (LAND + .55, [(rt, wy), (rt - .6, 358), (8181, 379), (8192, 388), (8204, 385), (hx - 1, hy - 25)]), (LAND + .95, last)]
+    def rope_at(rows, t):
+        T_ = [q[0] for q in rows]; k = max(min(int(np.searchsorted(T_, t, "right")) - 1, len(rows) - 2), 0); f = ease(min(max((t - T_[k]) / (T_[k + 1] - T_[k]), 0), 1)); a, b = (eight(rows[k + i][1]) for i in (0, 1)); return [tuple(v) for v in a + (b - a) * f]
+    for k in (-1, 1): smoke.puff(LAND, hx + k * 17, hy, 6 + k, 18, True, .11)
+    bits.drop(.1, 8180, 356, 6, 446, 8); bits.drop(.42, 8192, 380, 7, 446, 12); bits.drop(LAND, hx, hy - 22, 12, hy, 24); go = []
+    stop_ = at(B.疙瘩); wisps = at(lambda p: B.绳道(p, [(8211, 416), (8208, 421), (8211, 427), (8209, 432)], 2, 3.4))
+    for k in span(2.3):
+        t = k * DT; deg = float(np.interp(t, [0, .1, .26, .58, LAND, LAND + .2, LAND + .5], [20, 20, 75, 190, 264, 252, 250])); b = t - LAND; it = []
+        if t < LAND:
+            q = rope_at(left, t); it += [cord(q, 4.2)] + ([] if t < .1 else [ink.set("main", ink.piece("结", lambda: B.结(2.8, 4.6)), *q[-1])]) + [frame_(deg)]; x, y, a = ways(way, t); mid = ((rt + x) / 2 + (2.5 if .1 < t < .2 else 0), (wy + y) / 2); it += [cord([(rt, wy), mid, (x - .4, y + 2)], 4.6), bag(x, y, a)]
+        else:
+            squash, net, up, tilt = (float(np.interp(b, [0, .06, .2, .32, .44, .6], v)) for v in ([.86, .70, .86, .74, .79, .78], [.8, .6, .4, .15, 0, 0], [0, 0, 3.5, 0, 0, 0], [0, 0, -3, -2.5, -2, -2]))
+            it += [frame_(deg), stop_, cord(rope_at(slack, t), 4.3) if b < 1.0 else one("末绳", lambda p: B.绳道(p, last, 2, 4.2)), one("末包", lambda p: p.贴(B.粮包(3, 13.5, 34., .78, 0.), hx, hy + .4, -2)) if b >= .6 else sit(squash, net, tilt, up)] + ([wisps] if b > .3 else [])
+        go.append(r.frame(it + [peg[t < .1]] + smoke.at(t) + bits.at(t)))
+    go.append(r.frame([frame_(250), stop_, one("末绳", None), one("末包", None), peg[False], wisps]))
+    r.cue += [[2, "small_click"], [4, "rope_throw"], [int(LAND / DT), "pat"], [int(LAND / DT) + 1, "wood_knock"]]; return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
 
 
 # ---------------------------------------------------------------- 17 沟口的老吊桥

@@ -34,7 +34,18 @@ def town(deep):
     def wides(im, slots, open_):
         keep = m.J["wide"]; m.J["wide"] = [w for w in keep if not gone(w.get("fades"), "")]; real(im, slots, open_); m.J["wide"] = keep
     if m.J: m.wides = wides
-    m.ALL = m.B; _town[deep] = m; return m
+    def crowd(im, C, open_):                       # 和 crowd.gd 的 _past 一样：路人走到她进去的那家前面就淡掉
+        b = next((b for b in m.B if b["id"] == C["block"]), None)
+        if b is None: return
+        for p in m.crowd_spots.people(m.PART, False):
+            n, q, f, x, y = m.crowd_spots.now(p, 20.0); a = 1.
+            for h in C["houses"]:
+                if h["id"] == HUSH[0] and abs(y - h["y"]) < 14: a = min(a, 1 - sm(0, 1, HUSH[1]) * (sm(0, 24, min(x - h["x0"] + 24, h["x1"] + 24 - x)) if p["x0"] != p["x1"] else float(p["home"] == h["id"])))
+            k = m.crowd_spots.book(p["who"])[1]["cols"]; c = pic(R / f"art/patrol/{n}/{n}.png").convert("RGBA").crop((q % k * 80, q // k * 68, q % k * 80 + 80, q // k * 68 + 68))
+            if f < 0: c = c.transpose(Image.FLIP_LEFT_RIGHT)
+            if a < 1: c.putalpha(c.getchannel("A").point(lambda v: round(v * a)))
+            m.put(im, c, b["x"] - m.X0 + round(x) - (43 if f < 0 else 36), b["y"] - m.Y0 + round(y) - 63)
+    m.crowd = crowd; m.ALL = m.B; _town[deep] = m; return m
 def gone(f, block):
     """跟着这家前墙淡掉的"""
     if not f or not HUSH[0]: return False
@@ -70,12 +81,12 @@ class Go:
     """按 ↑ 进去，站到屋里，再按 ↓ 出来。每一帧记下所有的数和她的样子"""
     def __init__(s, h, face=1, wait=1.6, out=1.4, still=.5):
         s.h = h; s.b = b = E.g["Body"](); x = h["x"]; b.ground_x = int(x) - 200; b.ground = GL(ground(h, b.ground_x, 401)); b.facing = face; s.face = face; g = b.floor_at(x); y = (g if g < 1e9 else h["y"]) - 1; b.put(V2(x, y)); s.at = (x, y)
-        s.hush = s.open = s.dim = 0.; s.f = 0; s.t = 9.; s.push = False; s.act = None; s.anim = 0.; s.fr = {}
+        s.hush = s.open = s.dim = 0.; s.f = 0; s.t = 9.; s.push = False; s.act = None; s.anim = 0.; s.on = False; s.fr = {}
         for i in range(int(still / F)): s.her("", 0, 64, 0)
         s.keep(-9.)
-        s.act = [1, 0.]
+        s.act = [1, 0.]; s.on = True
         for i in range(int(wait / F)): s.step(True); s.keep((i + 1) * F)
-        s.act = [-1, 0.]
+        s.act = [-1, 0.]; s.on = False
         for i in range(int(out / F)): s.step(False); s.keep(-(i + 1) * F)
     def step(s, on):
         s.dim = to(s.dim, float(on), F / DIM)
@@ -97,7 +108,9 @@ class Go:
             s.t += F
             for t, f in tb:
                 if s.t >= t: s.f = f
-        a = s.act; door = s.h["hole"][2] - s.h["hole"][0]; q = s.hole(); wide = min(door - 1 + (q[2] - q[0] - door) * .8, 64); fold = 3 if wide < 36 else 2 if wide < 44 else 1 if wide < 54 else 0; high = s.at[1] + 1 - q[1]
+        a = s.act; door = s.h["hole"][2] - s.h["hole"][0]; q = s.hole(); x = s.at[0]; w = q[2] - q[0]
+        if not OLD: w = min(w, 2 * max(door * .5, min(x - q[0], q[2] - x)))
+        wide = min(door - 1 + (w - door) * .8, 64) if OLD or s.open < 1 else 64; fold = 3 if wide < 36 else 2 if wide < 44 else 1 if wide < 54 else 0; high = s.at[1] + 1 - q[1]
         if not OLD and s.open < 1: fold = max(fold, 3 if high < 46 else 2 if high < 57 else 1 if high < 64 else 0)
         s.behind = False; s.dx = 0; s.mul = 1.
         if a is None: return s.her("", 0, 64, 0)
@@ -106,18 +119,19 @@ class Go:
             if t < HUSH_ and not OLD: i = 0 if t < .1 else 1 if t < .16 else 2; return s.her("touch" if i == 0 and "kind" in s.h["d"] else "fold", i, 64 - 10 * i, t / HUSH_)
             if t < HUSH_: return s.her("touch" if "kind" in s.h["d"] else "fold", 1 if t < .1 else 2, 64, t / HUSH_)
             if t >= FREE and wide >= 60 and (OLD or fold == 0): s.act = None; return s.her("", 0, 64, 0)
+            if not OLD: fold = max(fold, 3 - int((t - HUSH_) / .07))
             s.behind = True; s.mul = lit; return s.her("fold", fold, wide, 1)
         if t >= FREE:
             k = (t - FREE) / LEAVE
             if t > 1.1: s.act = None
-            return s.her("out" if k < 1 else "", (2 if k < .5 else 1) if k < 1 else 0, 64, 1)
+            return s.her("out" if k < 1 else "", min(2 if k < .5 else 1, 3 if OLD else s.last) if k < 1 else 0, 64, 1)
         s.behind = True; s.mul = lit; s.dx = math.copysign(1, s.b.facing) * E.rt(9 * ease(min(1, max(0, (t - .34) / .1))) - 5 * sm(.45, .5, t))
-        if not OLD: s.dx = math.copysign(min(abs(s.dx), max(0, (q[2] - q[0] - 28) // 2)), s.b.facing)
+        if not OLD: s.dx = math.copysign(min(abs(s.dx), max(0, (q[2] - x if s.b.facing > 0 else x - q[0]) - 14) // 1), s.b.facing); s.last = fold
         s.her("fold", min(fold, 1 if t < .1 else 2 if t < .2 else 3) if OLD else fold, wide, 1)
     def her(s, pose, i, wide, k):
         """look_hero.gd 的 door_pose 和 _free"""
         i, wide = look(pose, i, wide, k); b = s.b; b.narrow = wide; b.tuck = -float(SQUASH[i]); b.low = LOW.get(s.h["key"], 0.) if s.dim > .3 else 0.; b.grab = V2(s.at[0] + b.facing * 15, s.at[1] - 27) if pose == "touch" else V2.INF
-        if s.h["key"] == "sand_yaopo/yao": b.flat = to(b.flat, float(s.dim > 0 and s.act is None or s.dim >= .5), F / .45)
+        if s.h["key"] == "sand_yaopo/yao": b.flat = to(b.flat, float(s.on or s.act is not None and s.act[0] < 0 and s.act[1] < FREE), F / .45)
         b.walk(F, V2(*s.at), 0., 0, False); s.anim += F; s.i = i; s.touch = pose == "touch"
     def hole(s):
         r = grown(s.open); a, b = s.h["hole"], s.h["box"]; p = [E.rt(lerp(a[0], b[0], r)), E.rt(lerp(a[1], b[1], r))]; e = [E.rt(lerp(a[2], b[2], r)), E.rt(lerp(a[3], b[3], r))]; return [*p, *e]

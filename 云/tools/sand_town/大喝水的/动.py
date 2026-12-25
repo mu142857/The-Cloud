@@ -139,7 +139,7 @@ def 存段(名):
     for i, p, 层 in 算(名):
         for n in 层名:
             if n != '泄' or 层['动泄']: Image.fromarray(层[n]).save(d / f'{n}_{i:02d}.png')
-        J.append(dict(格=i, 板=[[round(x, 1), round(y, 1), round(math.degrees(a), 1)] for x, y, a in 层['位']], 背=[round(层['线'](x), 1) for x in range(4530, 4751, 20)]))
+        J.append(dict(格=i, 板=[[round(x, 1), round(y, 1), round(math.degrees(a), 1)] for x, y, a in 层['位']], 背=[round(float(min(层['线'](x), 踏(x))), 1) for x in range(4530, 4751, 20)]))
     (动 / f'{名}.json').write_text(json.dumps(dict(说明='镇坐标。板：七块板的中心 x、y、斜几度。背：x 从 4530 起每 20 像素，背有多高。左上：后、身、网、板四层；泄左上：出水管和褶裙那层', 左上=[X0, Y0], 泄左上=list(泄原点), 毫秒=100, 格=J), ensure_ascii=False))
 def 读段(名):
     读 = lambda f: np.array(Image.open(f)); d = 动 / 名; 静_ = 读(动 / '泄_不动.png'); return [{n: 读(d / f'{n}_{i:02d}.png') if (d / f'{n}_{i:02d}.png').exists() else 静_ for n in 层名} for i in range(数[名])]
@@ -147,13 +147,21 @@ def 动图(L, f, k=2):
     """几格一张共用的色板，不抖色。"""
     L = [倍(a, k) for a in L]; 小图 = Image.new('RGB', (480, 270 * min(len(L), 12))); [小图.paste(L[int(i * len(L) / min(len(L), 12))].resize((480, 270), 0), (0, i * 270)) for i in range(min(len(L), 12))]; [小图.paste(L[int(i * len(L) / min(len(L), 12))].crop((300, 200, 460, 300)).resize((240, 270), 0), (240, i * 270)) for i in range(0, min(len(L), 12), 2)]; 板_ = 小图.quantize(255, Image.Quantize.MEDIANCUT, dither=0); Q = [a.quantize(palette=板_, dither=0) for a in L]; Q[0].save(f, save_all=True, append_images=Q[1:], duration=100, loop=0, disposal=1)
 def 条(L, f, 列=5, 隔=2, 框=(60, 40, 360, 240)): L = L[::隔]; w, h = 框[2] - 框[0] + 4, 框[3] - 框[1] + 4; o = Image.new('RGB', (列 * w - 4, (len(L) + 列 - 1) // 列 * h - 4), (247, 232, 212)); [o.paste(a.crop(框), (i % 列 * w, i // 列 * h)) for i, a in enumerate(L)]; o.save(f)
+def 残骸():
+    """崩完那张皮单独出：身、出水管（瘪的）、晾布三张，和能走的上沿（每 6 像素一个高度，断箍翘起来的头不算）。"""
+    p = 崩(1.79); q = dict(p); q['断'] = {i: (-99, [(4430 + k, -1400) for k in range(5)]) for i in range(4)}; f = 背线(身子(q)); X = list(range(4514, 4757, 6)); 高 = np.array([min(f(x), float(踏(x)) - 2) for x in X]); 顺 = np.convolve(np.pad(高, 2, 'edge'), np.ones(5) / 5, 'valid')
+    Image.fromarray(身子(p)).save(动 / '残骸_身.png'); Image.fromarray(泄层(p)).save(动 / '残骸_泄.png'); Image.fromarray(晾布()).save(动 / '残骸_晾布.png'); (动 / '残骸.json').write_text(json.dumps(dict(说明='镇坐标。上沿：[x, y]，已经顺过，可以直接当脚底线。身、晾布左上 = 左上，泄左上 = 泄左上', 左上=[X0, Y0], 泄左上=list(泄原点), 上沿=[[x, round(float(y), 1)] for x, y in zip(X, 顺)]), ensure_ascii=False)); return 高, 顺
 def 拼(要):
     景_ = {}; 取 = lambda n: 景_.setdefault(n, [景(n, i, q) for i, q in enumerate(读段(n))])
-    for n in 要: 动图(取(n), 动 / f'{n}_2倍.gif'); 条(取(n), 动 / f'{n}_逐格.png', 隔=2 if 数[n] > 20 else 1)
+    连 = {'连_喝停吼': ('喝', '停', '吼'), '连_塞崩': ('塞', '崩')}
+    for n in 要:
+        if n in 连: 动图([a for m in 连[n] for a in 取(m)] + ([取('崩')[-1]] * 8 if n == '连_塞崩' else []), 动 / f'{n}_2倍.gif')
+        else: 动图(取(n), 动 / f'{n}_2倍.gif'); 条(取(n), 动 / f'{n}_逐格.png', 隔=2 if 数[n] > 20 else 1)
 if __name__ == '__main__':
     k = sys.argv[1]
     if k in 段: 存段(k)
     if k == '拼': 拼(sys.argv[2:] or list(段))
+    if k == '残骸': h, w = 残骸(); print(np.round(w - h, 1), np.round(np.diff(w), 1))
     if k == '水':
         (动 / '水').mkdir(parents=True, exist_ok=True); [Image.fromarray(水图(m, i, b)).save(动 / '水' / f"{m}_{'前' if b else '后'}_{i}.png") for m in ('吸', '吐', '停') for i in range(8) for b in (False, True)]
     if k == '试':

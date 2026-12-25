@@ -67,7 +67,7 @@ func begin(id: String, dir: int) -> void:
 	if way.is_empty(): return
 	var had := not act.is_empty()
 	if had: _straight()
-	act = {"id": id, "h": h, "way": way, "dir": dir, "t": 0.0, "next": false, "free": false}
+	act = {"id": id, "h": h, "way": way, "dir": dir, "t": 0.0, "next": false, "free": false, "i": 0}      # i = 她缩到第几档
 	if not had: _z = p.z_index
 	p.frozen = true
 	p.velocity.x = 0.0
@@ -76,6 +76,10 @@ func begin(id: String, dir: int) -> void:
 	p.back = {}
 	if h.open <= NONE or h.open >= 1.0:
 		for c in town._all(id): c.way.from = c.way.doors[way.i].hole
+
+## 正从这栋挤出来、人还在墙后面：look_hero.gd 问的，屋顶矮的（凉了的窑）还不能站直
+func leaving(id: String) -> bool:
+	return not act.is_empty() and act.dir < 0 and not act.free and act.id == id
 
 ## 站直，不管她了
 func _drop() -> void:
@@ -312,7 +316,13 @@ func _physics_process(dt: float) -> void:
 ## 洞有多宽，她就撑到多宽
 func _room() -> float:
 	var door: float = act.way.hole.size.x
-	return minf(door - 1.0 + (hole(act.h).size.x - door) * 0.8, 64.0)
+	var q := hole(act.h)
+	var w := q.size.x
+	if _coat():                          # 门开在屋子边上的，洞往两边长得不一样宽：照窄的那边算
+		if act.h.open >= 1.0: return 64.0
+		var x: float = town.area.main.player.position.x
+		w = minf(w, 2.0 * maxf(door * 0.5, minf(x - q.position.x, q.end.x - x)))
+	return minf(door - 1.0 + (w - door) * 0.8, 64.0)
 
 func _fold(wide: float) -> int:
 	var i := 3 if wide < 36.0 else 2 if wide < 44.0 else 1 if wide < 54.0 else 0
@@ -338,22 +348,26 @@ func _go_in(p: CharacterBody2D, t: float) -> void:
 		_drop()
 		return
 	p.z_index = _behind()
-	_pose(p, "fold", _fold(wide), wide, smoothstep(0.0, 1.0, grown(act.h.open) * 1.4))
+	act.i = maxi(_fold(wide), 3 - int((t - HUSH) / 0.07)) if _coat() else _fold(wide)      # 洞长得快，她还是一档一档直起来
+	_pose(p, "fold", act.i, wide, smoothstep(0.0, 1.0, grown(act.h.open) * 1.4))
 
 func _go_out(p: CharacterBody2D, t: float) -> void:
 	if act.free:                         # 挤出来了，站直；她还在门口，门就先别合
 		p.z_index = _z
 		var k := (t - FREE) / LEAVE
-		if k < 1.0: _pose(p, "out", 2 if k < 0.5 else 1, 64.0, 1.0)
+		if k < 1.0: _pose(p, "out", mini(2 if k < 0.5 else 1, act.i if _coat() else 3), 64.0, 1.0)
 		else: _straight()
 		if t > 1.1: _drop()
 		return
 	p.z_index = _behind()
 	var wide := _room()
 	var slow := 1 if t < 0.1 else 2 if t < 0.2 else 3
-	_pose(p, "fold", _fold(wide) if _coat() else mini(_fold(wide), slow), wide, smoothstep(0.0, 1.0, grown(act.h.open) * 1.4))
+	act.i = _fold(wide) if _coat() else mini(_fold(wide), slow)
+	_pose(p, "fold", act.i, wide, smoothstep(0.0, 1.0, grown(act.h.open) * 1.4))
 	var side := roundf(9.0 * ease_(clampf((t - 0.34) / 0.1, 0.0, 1.0)) - 5.0 * smoothstep(0.45, 0.5, t))      # 门边露半张脸，再往中间挪
-	if _coat(): side = minf(side, maxf(0.0, floorf((hole(act.h).size.x - WIDE) * 0.5)))      # 帽子大衣是直的，露半边就像被门框切了一刀：只在洞里挪
+	if _coat():                          # 帽子大衣是直的，露半边就像被门框切了一刀：只在洞里挪
+		var q := hole(act.h)
+		side = minf(side, maxf(0.0, floorf((q.end.x - p.position.x if p.facing > 0 else p.position.x - q.position.x) - WIDE * 0.5)))
 	p.look.position.x += signf(p.facing) * side
 
 ## 墙后面，屋里的人那一层

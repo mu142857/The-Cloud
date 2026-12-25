@@ -1,5 +1,5 @@
 extends Node2D
-## 赶集路上空的帝国飞碟：沿着路慢慢来回飞，一道灯照着底下，照见动的、照见没变成东西的，就把人捞起来放回路口。
+## 帝国飞碟：第一只在赶集路上空，新画面里集市和陶瓦镇的警察也都是它（data/drones.json 一共几只，各改了哪些数）。沿着路慢慢来回飞，一道灯照着底下，照见动的、照见没变成东西的，就把人捞起来放回路口。
 ## 规矩的数 → data/drone.json（tools/drone_data.py 从设计稿抄的，别手改）；长相和压迫感的数 → data/drone_look.json。
 ## 不开窗口看样子：tools/drone_look.py，和这里算法一样，改一边要改另一边。
 ##
@@ -18,6 +18,7 @@ extends Node2D
 ## law.gd 建，挂在区域底下，跟着区域一起放掉。
 
 const RULES := "res://data/drone.json"
+const LIST := "res://data/drones.json"
 const LOOKS := "res://data/drone_look.json"
 const PICS := "res://art/newlook/drone/"       # 机身、眼、眼皮、断线四张，一个大小的格子，灯心对着同一点。数在 drone_look.json 的「机身」
 const HUM := "res://audio/sfx/drone_hum.wav"   # 低沉的嗡声，循环的。还没有，有了自己会响
@@ -36,6 +37,7 @@ var hue := {}                                  # 名字 → 颜色
 var home := Vector2.ZERO                       # 镇坐标的 0,0 在世界哪里
 var state := FLY
 var press := 0.0                               # 现在有多近，0～1
+var quiet := 0.0                               # 布和人该停几成。有好几只，law.gd 的 weigh() 取最重的推给 air
 var seen := 0.0                                # 看见了几成，1 = 抓
 var way := -1                                  # 往哪边飞
 var at := Vector2.ZERO                         # 灯照在哪：x 是光正中，y 是灯口的高。世界坐标
@@ -92,15 +94,20 @@ var _hull: Node2D
 var _eye: Node2D
 var _wire: Node2D
 var _drain: ColorRect
+var _copy: BackBufferCopy
+var _rider := Vector2.INF                      # 她骑着粮袋的时候，上一帧在哪
+var _rode := 9.0                               # 停住几秒了
 var _hum: AudioStreamPlayer
 
-func build(l: Node) -> void:
+func build(l: Node, own := {}) -> void:
 	law = l
 	main = l.main
 	area = main.area
-	name = "Drone"
+	name = "Drone_" + str(own.get("id", ""))
 	home = area.book.home_at
 	rule = (JSON.parse_string(FileAccess.get_file_as_string(RULES)) as Dictionary).drone
+	rule.merge(own, true)
+	if own.has("first"): rule.retry.first = own.first
 	spec = JSON.parse_string(FileAccess.get_file_as_string(LOOKS))
 	for k in spec["色"]: hue[k] = Color(str(spec["色"][k]))
 	_low = float(rule.light_w) / 2.0
@@ -135,12 +142,17 @@ func build(l: Node) -> void:
 	_hull = _canvas(area.chen_z + 6, _draw_hull)
 	for n: Node2D in [_wire, _eye, _hull]: n.material = CanvasItemMaterial.new()
 	var q: Dictionary = spec["抽"]
+	_copy = BackBufferCopy.new()                              # 两只离得近的时候各抽各的，后一只要读到前一只抽完的
+	_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	_copy.z_index = 3990
+	add_child(_copy)
 	_drain = _sheet("res://scripts/drone_air.gdshader", 3990, same)      # 在 indoor.gd 那张片（4000）底下
 	_drain.size = VIEW
 	_push(_drain, {"spread": q["漫"], "reach": q["远"], "hard": q["硬"], "ash": _v3(q["灰"]), "drained": q["几成"], "near_dark": q["身边暗"], "corners": q["四角"], "kept": q["光里留"], "bright_kept": q["亮处留"], "her_kept": q["留她"], "ebb_by": Vector2(q["退"][0], q["退"][1])})
 	var g: Dictionary = spec["大影"]
 	_push(_drain, {"shade_by": _v3(g["乘"]), "shade_size": Vector4(g["前"], g["后"], g["厚"], g["高"]), "shade_soft": g["边"], "shade_full": g["几成到位"], "shade_dim": g["天暗了留"]})
 	process_priority = 92                                     # 等人和镜头都走完这一帧
+	if int(rule.start_dir) > 0: _t = _leg() + float(rule.hold)
 	_was = float(rule.start)
 	_place()
 	_show(false)
@@ -172,19 +184,34 @@ static func _v3(a: Array) -> Vector3:
 ## 区域放掉的时候正提着她：放开手，别的由换区域的那边摆
 func _exit_tree() -> void:
 	if not is_instance_valid(main): return
-	if is_instance_valid(main.air): main.air.press_to(0.0)
-	if is_instance_valid(main.air): main.air.hush = 0.0
+	press = 0.0
+	quiet = 0.0
+	if is_instance_valid(law): law.weigh()
 	if state in [GRAB, LIFT, LOWER, HOVER]: _free_her()
 
 # ================================================================ 飞到哪
+func _ease() -> float:
+	return float(rule.get("ease", spec["起停"]))
+
+## 单程几秒：起停多花的时间另算，中间那段正好是设计的速度
+func _leg() -> float:
+	return (float(rule.to) - float(rule.from)) / float(rule.speed) + _ease()
+
+## 跟滑子一个钟的：被耽误了（盯她、捞她）就慢慢赶回拍子上，不跳
+func _keep_time() -> float:
+	if not rule.has("sync") or not is_instance_valid(law.slider_wire): return 1.0
+	var lap: float = 2.0 * (_leg() + float(rule.hold))
+	var off: float = fposmod(float(law.slider_wire._t) + float(rule.lead) + lap / 2.0 - _t + lap / 2.0, lap) - lap / 2.0      # 滑子从 0 秒往右；它从 0 秒往左，差半趟
+	return 1.0 + clampf(off * 0.6, -0.35, 0.35)
+
 ## 这一趟第 t 秒：[镇坐标 x, 往哪边]。两头慢慢停、慢慢起步
 func where(t: float) -> Array:
-	var leg: float = (float(rule.to) - float(rule.from)) / float(rule.speed) + float(spec["起停"])          # 起停多花的时间另算，中间那段正好是设计的速度
+	var leg: float = _leg()
 	var hold := float(rule.hold)
 	t = fposmod(t, 2.0 * (leg + hold))
 	var west := t < leg + hold
 	var u := minf((t if west else t - leg - hold) / leg, 1.0)
-	var e: float = float(spec["起停"]) / leg
+	var e: float = _ease() / leg
 	var k := 0.0
 	if u < e: k = u * u / (2.0 * e) / (1.0 - e)
 	elif u <= 1.0 - e: k = (u - e / 2.0) / (1.0 - e)
@@ -207,12 +234,13 @@ func _dwell(dt: float) -> float:
 	return _pace
 
 func _covered(p: Vector2) -> bool:
+	if _riding(): return p.y > float(rule.get("level", 400.0)) + 57.0      # 骑着粮袋的在棚子前头，棚子不挡她；整个人在街面底下才算躲好。57 = 绳结到帽顶
 	for c: Dictionary in rule.cover: if p.x >= float(c.x0) and p.x <= float(c.x1) and p.y > float(c.feet_below): return true
 	return false
 
 ## 她在不在这一层：在暗渠里、集市底下两层，它和她没关系
 func _level() -> float:
-	return 1.0 - smoothstep(130.0, 260.0, absf(main.player.feet().y - home.y - 400.0))
+	return 1.0 - smoothstep(130.0, 260.0, absf(main.player.feet().y - home.y - float(rule.get("level", 400.0))))
 
 ## 机身偏多少、沉多少，慢慢跟上。提着她的时候在她正上方
 func _heave(dt: float) -> void:
@@ -249,19 +277,22 @@ func lit(feet: Vector2) -> bool:
 	if _power < 0.9 or not state in [FLY, BACK]: return false
 	var p := feet - home
 	var fall := (p.y - (at.y - home.y)) / maxf(land(at.x) - at.y, 1.0)
-	if fall <= 0.0 or fall > 1.4: return false
+	if fall <= 0.08 or fall > 1.4: return false              # 和灯口差不多高的房顶照不到
 	if _covered(p): return false
 	return absf(feet.x - lerpf(eye.x, at.x, minf(fall, 1.2))) < lerpf(float(rule.light_top) / 2.0, _low, clampf(fall, 0.0, 1.0))
 
 func _watch(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	if p.state == "ground":
-		for i in rule.stops.size(): if absf(p.feet().x - home.x - float(rule.stops[i])) < 14.0 and absf(p.feet().y - _stand(i).y) < 14.0: _stop = i
-	var fair: bool = not main.busy and not p.frozen and not p.carried and law.carrying == null and law.truce <= 0.0
-	if not fair or p.look.disguised() or not lit(p.feet()):
+		for i in rule.stops.size(): if absf(p.feet().x - _stand(i).x) < 14.0 and absf(p.feet().y - _stand(i).y) < 14.0: _stop = i
+	var ride: bool = _riding()
+	var fair: bool = not main.busy and law.carrying == null and law.truce <= 0.0 and (ride or not p.frozen and not p.carried)
+	_rode = 0.0 if not ride or p.position.distance_to(_rider) > 0.3 else _rode + dt
+	_rider = p.position if ride else Vector2.INF
+	if not fair or p.look.disguised() or not lit(p.position if ride else p.feet()):
 		seen = maxf(seen - dt / float(rule.forget), 0.0)
 		return
-	var moving: bool = p.look.hide_state() != p.look.FREE or p.state != "ground" or absf(p.velocity.x) > 8.0
+	var moving: bool = _rode < 0.1 if ride else p.look.hide_state() != p.look.FREE or p.state != "ground" or absf(p.velocity.x) > 8.0
 	seen += dt / float(rule.seen_move if moving else rule.seen_still)
 	if seen >= 1.0: _take()
 
@@ -270,8 +301,13 @@ func _go(s: int) -> void:
 	state = s
 	_st = 0.0
 
+## 她正骑在会动的东西上（粮袋）：那东西自己写 law.ride = self，放手叫 let_go()
+func _riding() -> bool:
+	return is_instance_valid(law.ride) and main.player.carried
+
 func _take() -> void:
 	var p: CharacterBody2D = main.player
+	if _riding(): law.ride.let_go()
 	seen = 0.0
 	caught_n += 1
 	main.busy = true
@@ -293,11 +329,12 @@ func _take() -> void:
 ## 第 i 个躲的地方，脚站在哪。板桥底下那个站在沟里，别的站在路上
 func _stand(i: int) -> Vector2:
 	if i < 0: return home + Vector2(rule.retry.first[0], rule.retry.first[1])
+	if rule.stops[i] is Array: return home + Vector2(rule.stops[i][0], rule.stops[i][1])
 	var x: float = home.x + float(rule.stops[i])
 	return Vector2(x, land(x))
 
 func _under_bridge(i: int) -> bool:
-	return i >= 0 and roof(home.x + float(rule.stops[i])) > 0.0
+	return i >= 0 and roof(_stand(i).x) != 0.0 and _covered(_stand(i) - home)
 
 func _free_her() -> void:
 	var p: CharacterBody2D = main.player
@@ -331,6 +368,8 @@ func _carry(dt: float) -> void:
 			if _st >= 0.75:
 				_from = _stand(_stop)
 				_from.y = area.floor_y(_from.x, _from.y, 20.0)
+				var table: Dictionary = law.table_of(str(rule.get("seize", "")))      # 画面正蒙着土色：偷来的摆到查人的桌上，能再偷回来
+				if not table.is_empty(): law.eco.seize(table.key)
 				if not _under_bridge(_stop):               # 画面正蒙着土色：在地上变好，再从半空放下来
 					p.position = _from
 					p.look.hide_now()
@@ -393,7 +432,7 @@ func _home(dt: float) -> void:
 # ================================================================ 每帧
 func _physics_process(dt: float) -> void:
 	_clock += dt
-	if state in [FLY, BACK]: _t += dt * _dwell(dt)          # 提着她的时候这一趟先停着
+	if state in [FLY, BACK]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
 	if state == FLY: _watch(dt)
 	elif state == BACK:
 		_home(dt)
@@ -437,10 +476,9 @@ func _process(dt: float) -> void:
 	var p: Vector2 = main.player.feet()
 	var want := weight(at.x - p.x) * _level()
 	press = move_toward(press, want, dt * (3.0 if absf(want - press) < 0.1 else 1.4))                  # 她被放回路口、换了地方的时候也是慢慢变
-	if main.air:
-		main.air.press_to(press)
-		var q: Dictionary = spec["先后"]
-		main.air.hush = lerpf(smoothstep(0.0, float(q["布"]), press), smoothstep(float(q["布回"][0]), float(q["布回"][1]), press), ebb)
+	var q: Dictionary = spec["先后"]
+	quiet = lerpf(smoothstep(0.0, float(q["布"]), press), smoothstep(float(q["布回"][0]), float(q["布回"][1]), press), ebb)
+	law.weigh()
 	_sing(dt)
 	_scare(dt)
 	_shiver()
@@ -455,6 +493,7 @@ func _process(dt: float) -> void:
 	_eye.position = _hull.position
 	_wire.position = _hull.position
 	_drain.visible = press > 0.001
+	_copy.visible = _drain.visible
 	_drain.position = area.origin
 	_sand.visible = press > 0.0
 	_sand.position = area.origin
@@ -516,8 +555,8 @@ func land(x: float) -> float:
 		var low := -INF
 		for y in area.floors_at(i):
 			var h: float = y - home.y
-			if h > float(rule.lens_y) + 90.0 and h < float(rule.lens_y) + 200.0: low = maxf(low, y)
-		if low == -INF: return home.y + 408.0              # 路还没算好、出了这一段
+			if h > float(rule.lens_y) + 90.0 and h < float(rule.lens_y) + float(rule.get("deep", 200.0)): low = maxf(low, y)
+		if low == -INF: return home.y + float(rule.get("level", 400.0)) + 8.0              # 路还没算好、出了这一段
 		_land[i] = low
 	return _land[i]
 
@@ -668,7 +707,7 @@ func _scare(dt: float) -> void:
 
 func _draw_birds() -> void:
 	var c: Color = hue["鸟"]
-	var spots: Array = spec["鸟"]
+	var spots: Array = rule.get("birds", spec["鸟"])
 	for i in spots.size():
 		var p := home + Vector2(spots[i][0], spots[i][1])
 		var go := _flee - 0.12 * i - 0.25 * _h(i + 3.0)

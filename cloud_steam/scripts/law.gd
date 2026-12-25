@@ -37,7 +37,13 @@ var truce := 0.0                     # 刚被放下：这么多秒没人看她
 var carrying: Node2D                 # 正拎着她的那个
 var slider: Node2D                   # 葡萄桥绳子上的滑子，见 slider.gd。没有凉沟就没有
 var slider_wire: Node2D              # 鼓楼斜绳上那只
-var drone: Node2D                    # 赶集路上空的飞碟，跟着区域一起放掉。见 drone.gd
+var drones: Array = []               # 几只飞碟，跟着区域一起放掉。见 drone.gd、data/drones.json。不写类型：里头可能有刚放掉的
+var drone: Node2D:                   # 压得最重的那只；都离得远就是第一只
+	get:
+		var best: Node2D = null
+		for d in drones: if is_instance_valid(d) and (best == null or d.press > best.press): best = d
+		return best
+var ride: Node2D                     # 正带着她走、灯照得到的东西（吊粮袋）：她骑上去写进来，放手叫 let_go()
 var scale: Node2D                    # 趴在牌坊上的大秤，见 big_scale.gd
 var cellar: Node2D                   # 水窖后门，见 cellar_door.gd
 var cam_off := Vector2.ZERO          # 镜头挪开多少（main._cam_target 加上）
@@ -193,6 +199,7 @@ func _now(s: Dictionary) -> bool:
 ## 这一段谁当班，每人一条，坐标还是块内的。people.gd 拿去换算、上场
 func on_duty() -> Array:
 	var out := []
+	if _no_men(): return out
 	var seen := {}
 	for o in book().get("officers", []):
 		for p in o.get("posts", []):
@@ -218,12 +225,50 @@ func _slide(a: Node2D, which: String) -> Node2D:
 	s.free()
 	return null
 
+## 这一段该有哪几只
+func _saucers() -> Array:
+	return (JSON.parse_string(FileAccess.get_file_as_string(DRONE.LIST)) as Dictionary).list.filter(func(q): return _now(q))
+
+## 换时段：该走的走，该来的来，一直在的接着飞
+func _shift_change(a: Node2D) -> void:
+	var want: Array = _saucers()
+	var kept := []
+	for d in drones:
+		if not is_instance_valid(d): continue
+		var i: int = want.find_custom(func(q): return q.id == d.rule.id)
+		if i < 0: d.queue_free()
+		else:
+			want.remove_at(i)
+			kept.append(d)
+	drones = kept
+	for q: Dictionary in want:
+		var d: Node2D = DRONE.new()
+		a.add_child(d)
+		d.build(self, q)
+		drones.append(d)
+
+## 几只飞碟各有多重，取最重的推给 air（灯、长影子、布、人、声音都读它）
+func weigh() -> void:
+	if not is_instance_valid(main.air): return
+	var k := 0.0
+	var hush := 0.0
+	for d in drones:
+		if not is_instance_valid(d): continue
+		k = maxf(k, d.press)
+		hush = maxf(hush, d.quiet)
+	main.air.press_to(k)
+	main.air.hush = hush
+
+## 新画面里不放人形的警察，全是飞碟（作者：外星球不画人）。旧画面和警察的自测照旧
+func _no_men() -> bool:
+	return main.newlook and not Array(OS.get_cmdline_user_args()).any(func(q): return q.begins_with("--lawtest"))
+
 ## 飞碟：新画面、主角会躲的时候才有。换时段它接着飞，换区域才重来
 ## 大秤和水窖后门也在这儿建。自测不放（--nopatrol、--lawtest=…、--nodrone），路都是通的
 func _fly() -> void:
 	var a: Node2D = main.area
-	if is_instance_valid(drone) and a != null and drone.get_parent() == a: return
-	drone = null
+	if a != null and drones.any(func(d): return is_instance_valid(d) and d.get_parent() == a): return _shift_change(a)
+	drones.clear()
 	slider = null
 	slider_wire = null
 	scale = null
@@ -234,11 +279,13 @@ func _fly() -> void:
 	if a == null or a.stream == null or not main.newlook or not main.patrol_on or not main.player.look.can_hide(): return
 	if Array(OS.get_cmdline_user_args()).any(func(q): return q == "--nodrone" or q.begins_with("--lawtest")): return
 	if not a.stream.blocks.any(func(b): return b.id == "sand_ganji"): return
-	drone = DRONE.new()
-	a.add_child(drone)
-	drone.build(self)
 	slider = _slide(a, "vine")
 	slider_wire = _slide(a, "wire")
+	for q: Dictionary in _saucers():
+		var d: Node2D = DRONE.new()
+		a.add_child(d)
+		d.build(self, q)
+		drones.append(d)
 	scale = SCALE.new()
 	a.add_child(scale)
 	scale.build(self)
@@ -802,4 +849,9 @@ func _watch_thief() -> void:
 		if o.state in [o.ALERT, o.WHISTLE, o.CHASING]: level = 2
 		elif o.state == o.NOTICE: level = maxi(level, 1)
 		elif o.can_walk_to(p.x, p.y) and (p.x - o.position.x) * o.gaze() > 0.0 and absf(p.x - o.position.x) < float(o.rule.reach) + 90.0 and not o.blind(): level = maxi(level, 1)
+	for d in drones:                                  # 灯正往这边来，摊主先看见；照到了，手马上抽出来
+		if not is_instance_valid(d) or d._level() < 0.5: continue
+		var gap: float = (p.x - d.at.x) * d.way
+		if d.lit(main.player.feet()) and not main.player.look.disguised(): level = 2
+		elif gap > 0.0 and gap < 220.0: level = maxi(level, 1)
 	game.danger = level

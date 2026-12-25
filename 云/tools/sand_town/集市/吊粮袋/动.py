@@ -33,7 +33,7 @@ class Sack:
     def jolt(s, k):
         s.tipv += 26 * k
         for i, h in enumerate(s.hop):
-            if h[0] <= 0: h[1] = (22 + 16 * i) * k                                # 上头那块跳得最高
+            if h[0] <= 0: h[1] = (16 + 9 * i) * k                                # 上头那块跳得最高
     def enter(s, vx, vy):
         s.on = True; s.state = "ride"; s.at = 0.; s.bv += vy * R["land"]; s.xv += vx * .30; s.jolt(.8); s.say("骑上")
     def let_go(s, kick=0.):

@@ -75,6 +75,8 @@ float spill(vec2 p, bool first) {
 float hole(vec2 p, bool first) {
 	if ((first ? in_a(p) : in_b(p)) > 0.5) return 1.0;
 	bool wall = (first ? wall_a(p) : wall_b(p)) > 0.5;
+	// 屋顶最上头那两行太阳照的亮边，跟着天一起暗：屋里顶到屋顶的，不然黑里浮着一条亮线
+	if (wall && (first ? wall_a(p - vec2(0.0, 2.0)) : wall_b(p - vec2(0.0, 2.0))) < 0.5) return 0.0;
 	for (int r = 1; r < 5; r++) {
 		float d = RING * float(r);
 		float s = floor(d * 0.7 + 0.5);

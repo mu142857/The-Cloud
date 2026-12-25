@@ -40,7 +40,9 @@ def head(o, dx=0, dy=0, mouth=False, hat=0):
     """头和帽子。dx、dy = 头挪几格；hat = 帽子再晚几格"""
     h = M.HEADS[0].copy(); hm = np.zeros((72, 80), bool); hm[:19] = S.HATS[0]; f = h.copy(); f[hm] = 0; c = h.copy(); c[~hm] = 0
     if mouth: f[26:28, 39:42] = (74, 34, 52, 255); f[25, 40:42] = (107, 47, 60, 255)
-    f = np.roll(f, (dy, dx), (0, 1)); c = np.roll(c, (dy, dx+hat), (0, 1)); o[f[..., 3] > 127] = f[f[..., 3] > 127]; o[c[..., 3] > 127] = c[c[..., 3] > 127]; return o
+    f = np.roll(f, (dy, dx), (0, 1)); o[f[..., 3] > 127] = f[f[..., 3] > 127]
+    for k in range(0, hat+(1 if hat >= 0 else -1), 1 if hat >= 0 else -1): q = np.roll(c, (dy, dx+k), (0, 1)); m = q[..., 3] > 127; m[:19+dy-4] &= k == hat; o[m] = q[m]      # 帽子挪开以后，帽檐底下别漏出洞
+    return o
 def collar(o, dx=0, dy=0):
     c = S.SHEET[:, :80]; m = (c[..., 3] > 127) & (c[..., 1] > c[..., 0]); m[:26] = m[33:] = False; q = blank(); q[m] = c[m]; q = np.roll(q, (dy, dx), (0, 1)); z = q[..., 3] > 127; o[z] = q[z]; return o
 
@@ -84,16 +86,16 @@ def hook(st, ph=0.):
     return {"腿": B, "身": put(clean(o))}
 
 # ---------------------------------------------------------------- 二、骑粮袋
-SIT = -13                                                         # 她的正中在绳子左边几格
+SIT = -15                                                         # 她的正中在绳子左边几格
 def sack(full, ph=0., hold=False, hole=(-9, 37), bw=22.):
     """袋口在 (92,100)，绳子往上、x 也是 92。full = 还剩几成：越瘪她滑得越低。返回 袋后、袋前、绳前 三层；hole = 洞在袋口的哪里，bw = 袋子半宽"""
-    slip = rnd((1-full)*13); y0 = 14+slip; A, B, C = pad(), pad(), pad(); cx, cy = 92+SIT, 100; body = blank(); o = body
+    slip = rnd((1-full)*10); y0 = 14+slip; A, B, C = pad(), pad(), pad(); cx, cy = 92+SIT, 100; body = blank(); o = body
     skirt(o, .10+.35*full, .6, top=43, L=11); t = torso(); m = t[..., 3] > 127; o[m] = t[m]; head(o, 1, 1); collar(o)
     put_ = lambda c: (lambda q: np.roll(q, (y0, SIT), (0, 1)))(put(c)); top = y0-14+100                    # 大衣下摆大约落在哪
     rx = 53-SIT-13-0; rope = 40-SIT                                # 绳子在格子里的 x
     # 远处那只手从绳子后头绕过去抓住，近处那只从前面抱过来
-    back = blank(); tube(back, bez((47, 36), (52, 37), (56, 33), (rope+2, 26)), 2.7, 2.2, M.FAR_)
-    front = blank(); tube(front, bez((34, 37), (33, 46), (45, 47), (rope-1, 37)), 2.9, 2.3, M.NEAR); glove(front, M.FIST, rope-3, 33); fist = blank(); glove(fist, M.FIST, rope-3, 21, 1)
+    back = blank(); tube(back, bez((47, 36), (52, 37), (56, 36), (rope+2, 30)), 2.7, 2.2, M.FAR_)
+    front = blank(); tube(front, bez((34, 37), (33, 46), (45, 49), (rope-1, 39)), 2.9, 2.3, M.NEAR); glove(front, M.FIST, rope-3, 35); fist = blank(); glove(fist, M.FIST, rope-3, 25, 1)
     hipx, hipy = cx, OY+50+y0
     w = bw; Y = 100
     # 后面的两条：从袋子背后绕，只在两边露一点
@@ -109,21 +111,22 @@ def sack(full, ph=0., hold=False, hole=(-9, 37), bw=22.):
     A2 = put_(back); over(A, A2); over(B, put_(clean(body))); over(C, put_(front), put_(fist)); return {"袋后": A, "袋前": B, "绳前": C}
 
 # ---------------------------------------------------------------- 三、坐吊篮
-def basket(lag=0, hat=0, ph=0., rim=25, half=31):
+EDGE = ([-26, -21, -10, 0, 10, 15, 26], [-18, -17, -19, -20, -20, -21, -23])      # 前沿离筐底多高，sand-lift 量的
+def basket(lag=0, hat=0, ph=0., rx=2, tilt=0.):
     """筐底在 (92,100)。lag = 上半身晚几格（筐往右荡，人还在左边是负的），hat = 帽子再晚几格。返回 筐里（前帮后头）、筐外（前帮前头）两层"""
-    A, B = pad(), pad(); o = blank(); t = torso(); sh = lambda y: rnd(lag*np.clip((44-y)/20, 0, 1)); low = 1
+    A, B = pad(), pad(); o = blank(); t = torso(); sh = lambda y: rnd(lag*np.clip((44-y)/20, 0, 1)); low = 0; edge = lambda x: 100+float(np.interp(x+rx-92, *EDGE))+tilt*(x+rx-92)/28; hx, hx2 = 92-18-rx, 92+16-rx
     skirt(o, .5, .3, top=43, L=10)
     for y in range(72): z = np.roll(t[y], sh(y), 0); m = z[:, 3] > 127; o[y, m] = z[m]
     head(o, lag, 1, hat=hat); collar(o, lag)
     # 近处的手扶着筐沿，远处的手拽着那边的吊绳根
-    e = (24.5, 44.); tube(o, bez((33+lag, 37), (28, 41), (24, 41), e), 2.8, 2.3, M.NEAR)
-    e2 = (57., 38.); tube(o, bez((47+lag, 36), (51, 41), (55, 42), e2), 2.6, 2.2, M.FAR_)
-    over(A, np.roll(put(clean(o)), low, 0)); R = 100-rim
+    e = (hx-OX, edge(hx)-OY-low-2.); tube(o, bez((33+lag, 37), (25, 45), (e[0]+1, 56), e), 2.8, 2.3, M.NEAR)
+    e2 = (hx2-OX, edge(hx2)-OY-low-2.); tube(o, bez((47+lag, 36), (54, 45), (e2[0]+1, 55), e2), 2.6, 2.2, M.FAR_)
+    over(A, np.roll(put(clean(o)), low, 0))
     # 触手：三条翻过前沿搭在外面，长短不一，尖儿卷着；一条从左边沿探出去
     def hung(x0, x1, L, way, far=False, wv=0.):
-        g = 1.3*math.sin(ph+x1)-lag*.6; leg(B, [(x0, R+4), (lerp(x0, x1, .5), R-1.6), (x1, R+1), (x1+g*.3+wv, R+L*.5), (x1+g, R+L)]+spiral(x1+g+way*3.4, R+L+1.5, 3.1, math.pi if way > 0 else 0, -.8 if way > 0 else .8, 6), far, 3.6, 1.2)
-    hung(86, 83, 12, -1); hung(92, 93, 19, 1); hung(98, 106, 9, 1)
-    glove(B, PRESS, OX+20, OY+39+low); return {"筐里": A, "筐外": B}
+        R = edge((x0+x1)/2); g = 1.3*math.sin(ph+x1)-lag*.6; leg(B, [(x0, R+4), (lerp(x0, x1, .5), R-1.6), (x1, R+1), (x1+g*.3+wv, R+L*.5), (x1+g, R+L)]+spiral(x1+g+way*3.4, R+L+1.5, 3.1, math.pi if way > 0 else 0, -.8 if way > 0 else .8, 6), far, 3.6, 1.2)
+    hung(86, 83, 12, -1); hung(92, 93, 15, 1); hung(98, 103, 9, 1)
+    glove(B, PRESS, rnd(hx)-3, rnd(edge(hx))-3); glove(B, PRESS, rnd(hx2)-3, rnd(edge(hx2))-3, 1); return {"筐里": A, "筐外": B}
 
 if __name__ == "__main__":
     from PIL import Image

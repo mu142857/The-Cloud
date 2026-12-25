@@ -14,10 +14,10 @@ def 条(P,名,when):
             out.append(dict(layer='街影_'+名,pic=f'云/art/sand_town/街影/{f}.png',at=[int(x+c[0]),int(y0+r[0])],size=[t.shape[1],t.shape[0]],over=['main',1],look='new',when=when))
     return out
 if __name__=='__main__':
-    T,P1,S1,平,_=算((7420,130),'noon'); T,P2,S2,_,_=算((7420,130),'evening'); X0,Y0=T.X0,T.Y0
+    T,P1,S1,平,已=算((7420,130),'noon'); T,P2,S2,_,_=算((7420,130),'evening'); X0,Y0=T.X0,T.Y0
     for f in O.glob('影_*_*.png'): f.unlink()                          # 只删自己上一回出的
     A=条(P1,'白天',['morning','noon','afternoon'])+条(P2,'傍晚',['evening']); (O/'影.json').write_text(json.dumps(A,ensure_ascii=False,indent=1))
-    print(len(A),'条，显存',round(sum(q['size'][0]*q['size'][1]*4 for q in A)/1e6,2),'MB'); f1,f2=填满(S1,平),填满(S2,平); 街=np.zeros_like(平); 街[:460-Y0]=1
+    print(len(A),'条，显存',round(sum(q['size'][0]*q['size'][1]*4 for q in A)/1e6,2),'MB'); f1,f2=填满(S1,平)|已,填满(S2,平)|已; 街=np.zeros_like(平); 街[:460-Y0]=1
     for 名,z in (('街',街),('下层',~街)): print(名,'地面',int((平&z).sum()),'白天影',int((f1&z).sum()),'傍晚影',int((f2&z).sum()),'两个时段都有',int((f1&f2&z).sum()),'亮着',round(float(((S1==0)&平&z).sum()/(平&z).sum()),2),round(float(((S2==0)&平&z).sum()/(平&z).sum()),2))
     for b in T.B:
         if not b['id'].startswith('sand_ji'): continue

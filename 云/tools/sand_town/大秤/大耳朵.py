@@ -104,6 +104,9 @@ def 上下(上图, 下图):      # 两屏叠成一张高的：上屏从沟 1660 
     o = Image.new('RGB', (480, 440)); o.paste(上图, (0, 0)); o.paste(下图.crop((0, 100, 480, 270)), (0, 270)); return o
 def 静图们():
     空 = 底片().copy(); 章(空, 219, 203); return [摆(只(0)), 摆(只(0, 张=1, 直=1, 探=9, 偏=-9)), 摆(只(2, 张=1, 直=1, 探=4)), 水帘台(爬(), 位=(206 - 150 - 60, 90 - 130 - 30), 吊=True), 水帘台(套()), 上下(空.convert('RGB'), 水帘台(套(), 她=None))]
+def 补色(P):      # 动图只有 255 色：花瓣、漆、亮边占的地方小，会被挤掉，先垫几块进去
+    色 = [tuple(int(v) for v in c) for q in (膜, 漆, 锈铁, 藤料) for c in 底.R[id(q)]] + [tuple(int(v) for v in c) for c in 底.亮边] + [(255, 214, 120)]
+    for i, c in enumerate(色): P.paste(c, (i % 20 * 24, i // 20 * 90, i % 20 * 24 + 24, i // 20 * 90 + 90))
 def 键_(t, K):
     for (a, x), (b, y) in zip(K, K[1:]):
         if t <= b: return x + (y - x) * float(阶(a, b, t))
@@ -116,7 +119,7 @@ def 演(t):
     偏 = 5 * math.sin(2 * math.pi * t / 3.5) * (1 - 听) * (k < .2) + 6 * math.sin(2 * math.pi * (t - 4.55) / 1.85) * (4.55 < t < 6.4) - 9 * 听; 颤 = .030 * math.exp(-max(t - 1.8, 0) * 1.6) * (t >= 1.8) + .030 * math.exp(-max(t - 4.1, 0) * 3) * (t >= 4.1)
     return dict(k=k, 相=t * 10 / 7 * 2, 抖=.016 + 颤, 偏=偏, 探=9 * 听 + 4 * 上听, 气=math.sin(2 * math.pi * t / 3.5), 波=t / 7, 张=max(听, 上听), 直=max(听, 上听))
 if __name__ == '__main__' and sys.argv[1] == '交':
-    存.mkdir(parents=True, exist_ok=True); A = [只(**演(i / 10)) for i in range(70)]; L = [摆(a, 帧=int(i / 2) % 6) for i, a in enumerate(A)]; P = Image.new('RGB', (480, 270 * 4)); [P.paste(L[i], (0, 270 * j)) for j, i in enumerate((0, 20, 41, 55))]; P.paste((255, 214, 120), (0, 0, 40, 20)); P = P.quantize(255, dither=0); G = [q.resize((960, 540), 0).quantize(palette=P, dither=0) for q in L]
+    存.mkdir(parents=True, exist_ok=True); A = [只(**演(i / 10)) for i in range(70)]; L = [摆(a, 帧=int(i / 2) % 6) for i, a in enumerate(A)]; P = Image.new('RGB', (480, 270 * 4)); [P.paste(L[i], (0, 270 * j)) for j, i in enumerate((0, 20, 41, 55))]; 补色(P); P = P.quantize(255, dither=0); G = [q.resize((960, 540), 0).quantize(palette=P, dither=0) for q in L]
     G[0].save(存 / '大耳朵_一圈_7秒.gif', save_all=True, append_images=G[1:], duration=100, loop=0, disposal=1); L2 = 静图们(); 名 = ('1_朝下_没听见', '2_朝下_听见了', '3_朝上_听见了', '4_顺藤爬下来', '5_扣在缸上', '6_清掉以后_上下两层')
     for f in 存.glob('*.png'): f.unlink()
     for n, q in zip(名, L2): q.save(存 / f'{n}.png')

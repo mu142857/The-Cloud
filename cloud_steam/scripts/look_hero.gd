@@ -231,7 +231,7 @@ func _under_roof() -> Vector2:
 	var feet: Vector2 = player.feet()
 	for id: String in town._here:
 		var h: Dictionary = town.houses[id]
-		if not h.inside or not town.in_rooms(h, feet): continue
+		if not h.inside and not (town.door and town.door.leaving(id)) or not town.in_rooms(h, feet): continue
 		var name_: String = town.real(id)
 		if name_ == KILN: return Vector2(0, 1)
 		if name_ == "sand_huaishu/yan" and feet.y < float(h.spec.rooms[0][3]) - 40.0: return Vector2(6, 0)      # 瓦匠家楼上顶着街面
