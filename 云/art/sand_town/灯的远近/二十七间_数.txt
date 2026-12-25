@@ -1,0 +1,27 @@
+缸婆家    sand_huaishu/gang      橙红占  43% →  28%   亮暗差  48 →  41 毛病
+面铺     sand_huaishu/mian      橙红占  51% →  33%   亮暗差  32 →  36 毛病
+拉坯铺    sand_huaishu/pi        橙红占  43% →  25%   亮暗差  46 →  46 毛病
+瓦匠家    sand_huaishu/yan       橙红占  53% →  29%   亮暗差  58 →  51 毛病
+漂姐家    sand_huaishu/piao      橙红占  37% →  22%   亮暗差  75 →  74 毛病
+银行     sand_huaishu/bank      橙红占  37% →  24%   亮暗差  53 →  51 毛病
+粮水铺    sand_huaishu/liang     橙红占  47% →  25%   亮暗差  75 →  73 毛病
+驼叔家    sand_huaishu/tuo       橙红占  60% →  29%   亮暗差  67 →  66 毛病
+赶鸟人家   sand_huaishu/shu       橙红占  41% →  27%   亮暗差  57 →  55 毛病
+车马店    sand_zhenxi/che        橙红占  45% →  22%   亮暗差  42 →  39 毛病
+通铺     sand_yaopo/pu          橙红占  59% →  30%   亮暗差  54 →  57 毛病
+坯棚     sand_yaopo/peng        橙红占  38% →  15%   亮暗差  59 →  67 毛病
+凉了的窑   sand_yaopo/yao         橙红占  13% →  11%   亮暗差  17 →  14 
+大缸茶铺   sand_qu_s2/gang        橙红占  30% →  19%   亮暗差  53 →  48 
+歇脚屋    sand_qu_s3/xie         橙红占  32% →  14%   亮暗差  57 →  48 毛病
+淘渠人家   sand_qu_x2/tao         橙红占  30% →  19%   亮暗差  44 →  38 毛病
+糖铺     sand_ji_s2/tang        橙红占  16% →   9%   亮暗差  34 →  33 
+布庄     sand_ji_s2/bu          橙红占  33% →  18%   亮暗差  50 →  42 毛病
+罐子铺    sand_ji_s3/guan        橙红占  46% →  27%   亮暗差  61 →  63 毛病
+敲鼓的家   sand_ji_s3/gu          橙红占  43% →  24%   亮暗差  44 →  44 毛病
+客栈     sand_ji_s3/zhan        橙红占  40% →  23%   亮暗差  59 →  53 毛病
+菜铺     sand_ji_s4/cai         橙红占  42% →  22%   亮暗差  42 →  45 毛病
+粮行     sand_ji_s4/liang2      橙红占  40% →  18%   亮暗差  54 →  48 毛病
+送信的家   sand_ji_x2/xin         橙红占  31% →  18%   亮暗差  70 →  78 毛病
+药铺     sand_ji_x3/yao         橙红占  33% →  19%   亮暗差  43 →  38 毛病
+老瘪的棚   sand_ji_x3/bie         橙红占  23% →  11%   亮暗差  56 →  42 
+茶馆     sand_ji_x4/cha         橙红占  42% →  24%   亮暗差  53 →  51 毛病

@@ -142,6 +142,11 @@ func dips() -> Array:
 		out.append([tex, Vector2(c[0], c[1]), Vector4(c[2], c[3], t.d.dip.foot, c[3]), where + Vector2(t.d.x, t.d.y1), t.tilt()])
 	return out
 
+## 门推开、磕上带的那一下风（door.gd 叫的）：门边上吊着的都动一下。hole 门洞，世界坐标；power 1 = 摔上，正的往外推，负的往门里吸
+func gust(hole: Rect2, power: float) -> void:
+	var q := Rect2(hole.position - where, hole.size)
+	for t in things: if t is Dangle and t.here: t.gust(q, power)
+
 func grain(x: float, y: float, n: int) -> void:
 	for i in n:
 		var g := Grain.new()
@@ -1108,8 +1113,11 @@ class Dangle extends Thing:
 	const SWAY := preload("res://scripts/sway.gd")
 	const BEAT := 0.1                          # 作者定的：动画一拍 100 毫秒
 	const HALF := 9.0
+	const GUST := 44.0                         # 门那一下风够得着多远
+	const SMALL := 3.4                         # 小件平时只荡一两格，和风里晃的分不出来：门摔上那一下最少按这么多格推
 	var a: Array[Vector2] = []                 # 每件荡到哪、多快
 	var tail: Array[Vector2] = []              # 布的下摆，跟在后头
+	var cap := PackedFloat32Array()            # 这会儿最多荡几格：平时就是 most
 	var on: Array[bool] = []
 	var off: Array[PackedInt32Array] = []      # 每件每行挪几格
 	var t := 0.0
@@ -1124,6 +1132,7 @@ class Dangle extends Thing:
 			a.append(Vector2.ZERO)
 			tail.append(Vector2.ZERO)
 			lean.append(0.0)
+			cap.append(float(g.most))
 			on.append(false)
 			var rows := PackedInt32Array()
 			rows.resize(int(g.cell[2] if g.kind == "叶" else g.cell[3]))
@@ -1135,8 +1144,20 @@ class Dangle extends Thing:
 			a[i] = Vector2.ZERO
 			tail[i] = Vector2.ZERO
 			lean[i] = 0.0
+			cap[i] = float(d.bits[i].most)
 			on[i] = false
 			off[i].fill(0)
+	func gust(hole: Rect2, power: float) -> void:
+		if d.has("house"): return                # 屋里的，外头看不见
+		for i in a.size():
+			var g: Dictionary = d.bits[i]
+			var l := float(g.at[0])
+			var r1 := l + float(g.cell[2])
+			var gap := maxf(maxf(l - hole.end.x, hole.position.x - r1), 0.0)
+			if float(g.most) <= 0.0 or gap >= GUST or float(g.at[1]) + float(g.cell[3]) < hole.position.y - GUST or float(g.at[1]) > hole.end.y: continue
+			var far := maxf(float(g.most), SMALL) * absf(power) * (1.0 - 0.5 * gap / GUST)
+			cap[i] = maxf(cap[i], far)
+			a[i].y += (1.0 if (l + r1) / 2.0 > hole.get_center().x else -1.0) * signf(power) * far * TAU / float(g.period)
 	func step(dt: float) -> bool:
 		var out := not d.has("house")
 		var inside: bool = out or host.area.town.inside(str(d.house))
@@ -1166,12 +1187,13 @@ class Dangle extends Thing:
 			if a[i] == Vector2.ZERO and tail[i] == Vector2.ZERO: continue
 			var soft: bool = g.kind != "摆"
 			a[i] = Thing.spring(a[i], 0.0, w / TAU, float(r.soft_damp) if soft else float(r.damp), dt)
-			a[i].x = clampf(a[i].x, -float(g.most), float(g.most))
+			a[i].x = clampf(a[i].x, -cap[i], cap[i])
 			tail[i] = Thing.spring(tail[i], a[i].x, w / TAU * 1.3, 0.5, dt) if soft else a[i]
-			tail[i].x = clampf(tail[i].x, -float(g.most) * 1.3, float(g.most) * 1.3)
+			tail[i].x = clampf(tail[i].x, -cap[i] * 1.3, cap[i] * 1.3)
 			if (tie == null or tie.rest) and maxf(absf(a[i].x), absf(tail[i].x)) < 0.2 and maxf(absf(a[i].y), absf(tail[i].y)) < 0.2 * w:
 				a[i] = Vector2.ZERO
 				tail[i] = Vector2.ZERO
+				cap[i] = float(g.most)
 			else: rest = false
 		t += dt
 		if t < BEAT and (out or not rest or d.bits[0].has("draft")): return moved

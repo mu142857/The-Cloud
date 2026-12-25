@@ -313,12 +313,14 @@ func _shift_change(a: Node2D) -> bool:
 	return left
 
 ## 几只飞碟各有多重，取最重的推给 air（灯、长影子、布、人、声音都读它）
+var gone_way := 1                    # 压得最重的那只往哪边走：它走了，头一个探头的先看那边（crowd.gd、resident.gd）
 func weigh() -> void:
 	if not is_instance_valid(main.air): return
 	var k := 0.0
 	var hush := 0.0
 	for d in drones:
 		if not is_instance_valid(d): continue
+		if d.press > k: gone_way = d.heading()
 		k = maxf(k, d.press)
 		hush = maxf(hush, d.quiet)
 	main.air.press_to(k)
@@ -691,12 +693,13 @@ func hints() -> PackedStringArray:
 func unseen(p: Vector2) -> bool:
 	return not Rect2(main.cam_pos, main.VIEW).grow(80.0).has_point(p)
 
-func sfx(n: String) -> void:
+func sfx(n: String, pitch := 1.0, db := 0.0) -> void:
 	var path := "res://audio/sfx/%s.wav" % n
 	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path): return
 	var a := AudioStreamPlayer.new()
 	a.stream = load(path)
-	a.volume_db = -6.0
+	a.volume_db = -6.0 + db
+	a.pitch_scale = pitch
 	add_child(a)
 	a.play()
 	a.finished.connect(a.queue_free)

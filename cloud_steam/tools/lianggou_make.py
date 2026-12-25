@@ -29,8 +29,11 @@ REDO = SRC.parent / "前景/重画/凉沟"                               # 前�
 MOVES = SRC / "踩上去会动"                                       # 吊桥、梯子、码头板拆出来的零件，和抠掉它们以后的层（云/tools/sand_town/凉沟/拆桥.py 出的）。由 scripts/hang.gd 画
 
 
+LAST = ("吊绳", "剩下的", "黑道亮", "重复的")      # 同一张好几个夹里都有，前头的是接着后头的画的
+
+
 def pic(p, semi=False):
-    if (new := SRC / "重复的" / p).exists():                       # 重复的石头、叶子打散了的（sand-key）：照抠好的那张改的，最先读它
+    if new := next((q for d in LAST if (q := SRC / d / p).exists()), None):      # 照抠好的那张接着改的（sand-key），最先读它
         im = Image.open(new).convert("RGBA"); assert semi or set(im.getchannel("A").tobytes()) <= {0, 255}, f"{p} 有半透明的像素"; return im
     cut = MOVES / "抠好的" / str(p).replace("/", "_")
     src = REDO / p if (REDO / p).exists() else SRC / p
@@ -97,7 +100,7 @@ for q in D["props"]:
         x, y = round(q["left"]) - 3 - shui8b_at[0], round(q["top"]) - 3 - shui8b_at[1]
         im = shui8b.crop((x, y, x + round(q["w"]) + 6, y + round(q["h"]) + 6)); b = im.getbbox(); assert b, n
         im = im.crop(b); at = [x + b[0] + shui8b_at[0], y + b[1] + shui8b_at[1]]
-    if rock := moved.stone(blk, n): assert (new := Image.open(rock).convert("RGBA")).size == im.size, n; im = new      # 重画过的石头
+    if not (SRC / "黑道亮/黑道/件" / f"{n}.png").exists() and (rock := moved.stone(blk, n)): assert (new := Image.open(rock).convert("RGBA")).size == im.size, n; im = new      # 重画过的石头
     save(im, NEW / blk / f"props/{n}.png")
     e = dict(id=n, at=at, zone="indoor" if home else "street", carry=q["carry"], b_id=blk)
     if home: e["house"] = home
@@ -186,6 +189,13 @@ for n, q in W["layers"].items():
     for k in W["smoke"]:
         if k["layer"] == n: way["layers"].append(dict(n=k["pic"][:-4], pic=grab(k["pic"])["pic"], size=k["size"], cells=k["cells"], at=k["at"], speed=q["speed"], ms=k["ms"], with_=n))
     way["layers"].append(dict(n=n, pic=grab(f"{n}.png")["pic"], size=q["size"], cells=1, at=q["at"], speed=q["speed"], with_=n))
+# 从鼓楼顶下来、往两边走开：近处一道沙梁从屏幕底下升上来盖住小镇，不化掉（sand-far，数照 云/tools/sand_town/背景/小镇沙梁.py）。gone、sink_at = [镜头 y 从, 到, 横着离正中从, 到]；
+# top = 沙梁顶从屏幕哪行升到哪行，按几次方；cut = 小镇在梁顶底下几行切平；flat = 盖到几成开始压扁、压掉多少；stop = 望近横着挪过多少就慢慢收住；posts = 四根木杆从中间分两半往外让
+way["dune"] = dict(gone=[3176, 3340, 380, 620], sink_at=[3154, 3340, 380, 620], sink={"望远": 58, "望中": 66, "望近": 40}, top=[272, 154, 1.35], cut=20, flat=[.6, .75], speed=.62, smoke=[.1, .55], stop=[83, 27],
+                   posts=dict(during=[3015, 3105], half=480, edge=[261, 699], to=[-8, 486]))
+for k, n in (("day", "沙梁"), ("eve", "沙梁_傍晚")):
+    im = Image.open(moved.held(SRC.parent / f"上下走一遍/小镇沙梁/{n}.png")).convert("RGBA"); assert set(im.getchannel("A").tobytes()) <= {0, 255} and im.size == (960, 60), n
+    way["dune"][k] = dict(n="沙梁", pic=save(im, OUT / f"半路/{n}.png"), size=[480, 60], cells=1, at=[0, 210])
 # 沟里的天：往下坐的时候太阳慢慢挪到镇上那个太阳的地方，布过的那一刻两个对上。右边、上头照着边翻过去接长一条，挪了也不露边
 MORE = dict(right=48, top=28)
 def wider(im):

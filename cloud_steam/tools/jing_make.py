@@ -318,7 +318,7 @@ def edges(name, im, y, fy):
     if -9000 < fy[0] and fy[1] - fy[0] < 30: fy[1] = INNER.get(name, fy[1]); fy[0] = fy[1] - 40
     if fy[3] < 9000 and fy[3] - fy[2] < 30: fy[3] = fy[2] + 40
     for i, v in REST.get(name, {}).items(): fy[i] = v
-    if name == "风蚀石": return {"fade_y": fy, "flat": [False, True]}      # 立在那儿淡，下边贴住屏幕边：镜头 (4356,-1661) 底下露过一条亮缝（sand-land 的 切边补）
+    if name == "风蚀石": return {"fade_y": fy, "flat": [False, True], "leave": 1}      # 往下沉出画面（sand-far），下边贴住屏幕边：镜头 (4356,-1661) 底下露过一条亮缝（sand-land 的 切边补）
     if name in LOOSE: return {"fade_y": fy, "flat": [False, False], "leave": 1}
     return {"fade_y": fy, "flat": flat, **({"leave": -1 if flat[0] else 1} if flat[0] != flat[1] else {})}
 
@@ -448,6 +448,8 @@ for q in read(SRC / "不出摊/位置.json"):
     pic, cut, size = put(SRC / "不出摊" / q["pic"], "新/集/" + q["layer"])
     i = next((i for i, w in enumerate(wide) if w["layer"] == q.get("under")), len(wide)); wide.insert(i, {k: v for k, v in q.items() if k != "under"} | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
 q = next(w for w in wide if w["layer"] == "收摊_条纹棚"); wide.insert(wide.index(q) + 1, {k: v for k, v in q.items() if k != "when"} | {"layer": "不出摊_条纹棚", "unless": "here_jar_seller"})
+for q in read(SRC / "手边/位置.json"):              # 居民脚边各人搁的一样小东西（sand-things 的 手边.py），人在的时段才有
+    pic, cut, size = put(SRC / "手边" / q["pic"], "新/件/" + q["layer"]); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
 # 暗渠（只有新样子）。次序照 sand-land 的 渠铺.py：主层 → 影 → 小物件 → 灯火 → 光柱、波光（加法）→ 水 → 人和木盆 → 近岸。木盆、鱼、7 号水闸归 scripts/under.gd、sluice.gd（tools/anqu_new.py 出数）
 CANAL, CX, CY = LIT / "暗渠", 640, -1960
 def clear(im):

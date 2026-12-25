@@ -24,11 +24,14 @@ def pick(n): n %= WHO - 1; return n + (n >= 7)              # 跳过 sand_crowd_
 def apart(p, q):
     """_apart()"""
     return max((min(p["x0"], p["x1"]) - max(q["x0"], q["x1"])) / SCREEN[0], (min(q["x0"], q["x1"]) - max(p["x0"], p["x1"])) / SCREEN[0], abs(level_y(p["line"], p["x0"]) - level_y(q["line"], q["x0"])) / SCREEN[1])
+NAMED = set()              # crowd.gd 的 _named：命令行写 --骑过粮袋 才有小果壳
 def unlike(p, done):
     """_unlike()：一屏里不出现两个一样的，模样差不多的也算"""
     best, most = 0, -9.
     for i in range(WHO - 1):
-        who = pick(p["who"] % (WHO - 1) + i * 7); far = min([9.] + [d - (q["who"] == who and d < 1) for q in done if KIN[q["who"]] == KIN[who] for d in [apart(p, q)]])
+        who = pick(p["who"] % (WHO - 1) + i * 7)
+        if who in NAMED: continue
+        far = min([9.] + [d - (q["who"] == who and d < 1) for q in done if KIN[q["who"]] == KIN[who] for d in [apart(p, q)]])
         if far > most: best, most = who, far
         if far >= 1: break
     return best
@@ -66,7 +69,8 @@ def people(part, gone=False):
     spec = J("data/maps/sand_ji.json"); at = next(b["at"] for b in fresh.blocks(True) if b["id"] == spec["block"]); off = busy(part, at) + [((q[0] + q[1]) / 2, level_y(f["line"], (q[0] + q[1]) / 2), (q[1] - q[0]) / 2) for f in spec["flow"] for q in f.get("clear", [])]; mine, out, keep = [], [], []; over = OVER["AFTER" if gone else "BEFORE"]
     taken = lambda x, y: any(abs(q[0] - x) < q[2] and abs(q[1] - y) < 30 for q in off) or any(abs(q[0] - x) < APART and abs(q[1] - y) < 30 for q in mine)
     home = lambda x, y: next((h["id"] for h in spec["houses"] if h["x0"] - 12 < x < h["x1"] + 12 and abs(y - h["y"]) < 14), "")
-    every = []
+    O = {b["id"]: b["at"] for b in fresh.blocks(True)}
+    every = [dict(who=int(s["who"][-2:]) - 1, x0=x, x1=x, line=[[x, y]]) for s in J("data/world.json")["planets"]["sand"]["residents"] if "only" in s for x, y in [(O[s["area"]][0] + s["at"] - at[0], O[s["area"]][1] + s["y"] - at[1])]]
     for k in spec["keepers"]:
         no = num(k["shop"]); q = dict(who=no, x0=k["x"], x1=k["x"], line=[[k["x"], k["y"]]]); q["who"] = k["look"] - 1 if "look" in k else unlike(q, every); every.append(q)
         if part not in k["when"]: continue
@@ -100,7 +104,9 @@ def people(part, gone=False):
             x = knot[-1]["x0"] + gap
         if "ahead" in f and f["b"] < f["ahead"]: out.append(dict(id=f["id"], who=num(f["id"]), x0=f["ahead"], x1=f["ahead"], line=f["line"], facing=1, t0=0., act="haggle", home=""))
     done = list(keep)
+    if "--骑过粮袋" in sys.argv: NAMED.update(int(s["who"][-2:]) - 1 for s in J("data/world.json")["planets"]["sand"]["residents"] if "only" in s and part in s["when"])
     for p in out: p["who"] = unlike(p, done); done.append(p)
+    NAMED.clear()
     return out + keep
 
 def book(who):

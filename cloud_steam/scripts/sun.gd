@@ -41,6 +41,11 @@ class Body:                          # 一个投影子的人
 	var crowd: bool
 	var room := 0.0                  # 在屋里几成。屋里只有脚下一小条影子
 	var stay := false                # 一直在屋里，影子画在前墙后面
+	var mid := 0.0                   # 脚下那条短影子的正中离脚心往前几格（坐着的、四条腿的不在正中）
+	var lay := -1.0                  # 脚前这片地还铺得下几成长影子：棚子底下已经是画死的影子，铺不上，脚下得换成短的
+	var lay_to := 1.0
+	var laid := INF                  # 上回在哪儿量的，挪出 3 像素再量
+	var twin: Sprite2D               # 和谁是同一个人（变到一半两张叠着）：那张还在，脚下的短影就归那张
 
 var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sun.json"))
 var map := ""
@@ -70,6 +75,8 @@ var _walls := {}                     # 前墙精灵 -> 它前面那片窗光
 var _my_room := 0.0                  # 主角在屋里几成：屋里没有沙尘
 var _on := {}                        # 开着的块（钥匙）-> {tex, im, box, beams}
 const DEEP := 48.0                   # 倒影最多往水里画多深
+var _shared: Array[ShaderMaterial] = []      # 别人的材质，也吃油灯、井口光、火盆
+var _flick := PackedFloat32Array()   # 每盏油灯这一拍多亮
 var _switches := {}                  # 开关 -> 开了几成
 var _dust: Array[ColorRect] = []
 var _backs: Array = []               # [背景的图, 乘哪个颜色]
@@ -146,6 +153,7 @@ static func _rgb(a: Variant) -> Vector3:         # "#aabbcc" 或 [0～255 × 3] 
 ##   ground  (世界 x) -> 那里地面的世界 y。会跳的才要给
 ##   slope   (脚底的世界坐标) -> 坡，往右 1 往下多少。走坡的、不会跳的给这个
 ##   shadow  false = 不投影子
+##   feet    [左, 右]：脚从哪到哪，离脚心几格，朝右时算。短影子照它铺多宽。不写就用这一种的「宽」
 ##   painted 每人两张图的：精灵自己的图是「_素」，这里给画好逆光的那张，走进没填光的块里换成它
 ##   haze    走进没填光的块里往哪个颜色混几成（路人）
 ##   born    「物」用：原来摆的地方有几成暗，0～1。不写就看它现在在哪
@@ -174,6 +182,40 @@ func wear_pool(parent: Node2D, kind := "路人", o := {}) -> void:
 	for n in parent.get_children(): one.call(n)
 	parent.child_entered_tree.connect(one)
 
+## 只投影子、不换材质：她变成的东西。每帧叫也行，格子没变就什么都不做。twin = 她自己那张
+func cast(s: Sprite2D, kind: String, o: Dictionary, twin: Sprite2D = null) -> void:
+	var cell := _cell(kind, o)
+	for i in bodies.size():
+		if bodies[i].spr != s: continue
+		if bodies[i].cell == cell: return
+		bodies.remove_at(i)
+		break
+	_cast(s, kind, cell, o)
+	bodies[-1].twin = twin
+
+## 脚下那条短影子换宽窄
+func widen(s: Sprite2D, half: float) -> void:
+	for b in bodies: if b.spr == s: b.wide = half
+
+## 别人的材质也要吃地底下的油灯、井口光和火盆
+func share(m: ShaderMaterial) -> void:
+	if not _shared.has(m): _shared.append(m)
+	_push()
+
+## 每盏油灯这一拍多亮（1 = 平常），跟着火苗走，air.gd 一拍推一次
+func flicker(k: PackedFloat32Array) -> void:
+	if k == _flick: return
+	_flick = k
+	var oil: PackedVector4Array = _oils()
+	for m: ShaderMaterial in _mats.values() + _shared: m.set_shader_parameter("oil", oil)
+
+func _oils() -> PackedVector4Array:
+	var oil := PackedVector4Array()
+	for q: Array in book.get("油灯", []):
+		var i := oil.size()
+		oil.append(Vector4(q[0], q[1], q[2], float(q[3]) * (_flick[i] if i < _flick.size() else 1.0)))
+	return oil
+
 func drop(s: CanvasItem) -> void:
 	s.material = null
 	for i in range(bodies.size() - 1, -1, -1): if bodies[i].spr == s: bodies.remove_at(i)
@@ -198,6 +240,9 @@ func _cast(s: Sprite2D, kind: String, cell: Vector4, o: Dictionary) -> void:
 	b.wide = float(spec["种类"][kind]["宽"])
 	b.pile = _piles[cell].get_canvas_item()
 	b.crowd = kind == "路人"
+	if o.has("feet"):
+		b.wide = clampf((float(o.feet[1]) - float(o.feet[0])) * 0.5, 8.0, 32.0)
+		b.mid = (float(o.feet[1]) + float(o.feet[0])) * 0.5
 	bodies.append(b)
 
 func _body_mat(kind: String, cell: Vector4, room_name := "", o := {}) -> ShaderMaterial:
@@ -476,7 +521,7 @@ func enter(s: CanvasItem, id: String, k: float, move := Vector2.ZERO) -> void:
 
 ## 近处有火：f = 火心（世界）、照多远、多亮；全 0 是没有。飞船边的火盆，fire_cast.gd 一拍叫一次
 func by_fire(f: Vector4) -> void:
-	for key in _mats: _mats[key].set_shader_parameter("fire", Vector4(f.x - home.x, f.y - home.y, f.z, f.w))
+	for m: ShaderMaterial in _mats.values() + _shared: m.set_shader_parameter("fire", Vector4(f.x - home.x, f.y - home.y, f.z, f.w))
 
 ## fn 每帧叫一次，返回 [[脚底的世界坐标, 半宽, 离地多高, 坡（可以不写）], …]。给会滚会飞的小东西
 func more_shadows(fn: Callable) -> void:
@@ -558,14 +603,13 @@ func turning() -> bool:
 
 ## 地底下照人的：墙上的油灯、没填光的窖里那几道井口光。数在各地图自己那本里
 func _below() -> Dictionary:
-	var oil := PackedVector4Array()
+	var oil := _oils()
 	var well := PackedVector4Array()
 	var look := PackedVector3Array()
-	for q: Array in book.get("油灯", []): oil.append(_v(q))
 	for q: Array in book.get("井光", []):
 		well.append(Vector4(q[0], q[1], q[2], q[3]))
 		look.append(Vector3(q[4], q[5], q[6]))
-	return {"oil": oil, "oils": oil.size(), "well": well, "well_look": look, "wells": well.size()}
+	return {"oil": oil, "oils": oil.size(), "well": well, "well_look": look, "well_n": well.size()}
 
 ## 颜色和形状推给所有材质。只在换段、添新材质的时候做
 func _push() -> void:
@@ -577,6 +621,7 @@ func _push() -> void:
 	body.merge(_below())
 	body["daylight"] = _v(now["柱光"])
 	for m in _mats.values(): _push_to(m, body)
+	for m in _shared: _push_to(m, _below().merged({"daylight": body["daylight"]}))
 	var thin := _rgb(spec["影色"][0])
 	var ink := _rgb(spec["影色"][1])
 	var grey: Array = book.get("石影色", spec["影色"])
@@ -715,13 +760,22 @@ func _shadows(cam: Vector2) -> void:
 			_quad(b.pile, spr.texture, PackedVector2Array([p + Vector2(s0, near + s0 * tilt), p + Vector2(s1, near + s1 * tilt), p + Vector2(s1, far + s1 * tilt), p + Vector2(s0, far + s0 * tilt)]),
 				PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(s0, near), Vector2(s1, near), Vector2(s1, far), Vector2(s0, far)]))
 		# 主角在大太阳底下脚边也留一小块：长影子往外甩，跳起来就甩没了，窄梁上没地方落，看不出她要落在哪
-		var thin := 1.0 - long
-		if b.ground.is_valid() and not b.stay: thin = maxf(thin, lerpf(0.35, 0.8, maxf(minf(up / 20.0, 1.0), dark)))
+		if absf(p.x - b.laid) > 3.0:
+			b.laid = p.x
+			b.lay_to = _room_to_lay(l) if long > 0.0 else 1.0
+			if b.lay < 0.0: b.lay = b.lay_to
+		b.lay = move_toward(b.lay, b.lay_to, get_process_delta_time() * 4.0)
+		var thin := 1.0 - long * b.lay
+		if not b.stay: thin = maxf(thin, lerpf(0.35, 0.8, maxf(minf(up / 20.0, 1.0), dark)))          # 别的人也留，不然站在亮地上像飘着
+		if b.twin != null and is_instance_valid(b.twin) and b.twin.is_visible_in_tree(): thin = 0.0
 		if thin > 0.0:
+			if b.mid != 0.0:                 # 正中不在脚心：四条腿的、坐着的
+				var off := roundf(-b.mid if back else b.mid)
+				p += Vector2(off, roundf(off * tilt))
 			var small := clampf(1.0 - up / 110.0, 0.5, 1.0)              # 跳得越高影子越小
 			var rx := (b.wide + 3.0) * small
 			var ry := (3.6 if b.wide > 20.0 else 2.8) * small
-			var w := Color(rx, ry, thin * (1.0 - 0.35 * dark) * (1.0 - clampf(up / 130.0, 0.0, 0.5)) * fade * here, 0.35 * long if b.ground.is_valid() else 0.0)
+			var w := Color(rx, ry, thin * (1.0 - 0.35 * dark) * (1.0 - clampf(up / 130.0, 0.0, 0.5)) * fade * here, long * lerpf(0.6, 0.35, b.lay))      # 亮地上不掺暖褐就发灰
 			var q := p + Vector2(0, 1)
 			if b.ground.is_valid():
 				for r in _under(b.ground, p, rx):
@@ -738,7 +792,7 @@ func _shadows(cam: Vector2) -> void:
 			var here := 1.0 if _bare_near.is_empty() else cover_at(p - home)
 			if here <= 0.0 or not view.has_point(p - home): continue
 			var rx := (float(q[1]) + 1.0) * clampf(1.0 - float(q[2]) / 60.0, 0.4, 1.0)
-			var w := Color(rx, clampf(rx * 0.2, 1.2, 3.0), (0.9 - clampf(float(q[2]) / 80.0, 0.0, 0.6)) * here, 0.0)
+			var w := Color(rx, clampf(rx * 0.2, 1.2, 3.0), (0.9 - clampf(float(q[2]) / 80.0, 0.0, 0.6)) * here, 0.5 * _long_at(p - home) * _haze)
 			var s := 40.0 * (float(q[3]) if q.size() > 3 else 0.0)
 			_quad(flat, null, PackedVector2Array([p + Vector2(-40, -2 - s), p + Vector2(40, -2 + s), p + Vector2(40, 5 + s), p + Vector2(-40, 5 - s)]), PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(-40, -2), Vector2(40, -2), Vector2(40, 5), Vector2(-40, 5)]))
 			n += 1
@@ -750,6 +804,21 @@ func _shadows(cam: Vector2) -> void:
 		for q in _more_wet[i].call():
 			var p: Vector2 = q[3]
 			_dip_at(q[0], q[2], p, p - home, q[2].x, Color(q[1].x, q[1].y, 1.0, 0.0), q[4], true)
+
+## 脚底 l 前面这片地铺得下几成长影子：左右五列、往下三行里，是平地又没有画死的影子的占几成
+func _room_to_lay(l: Vector2) -> float:
+	for b in _on.values():
+		if not b.box.has_point(l): continue
+		var h := int(b.box.size.y)
+		if b.im.get_height() < h * 1.5: return 0.0
+		var sum := 0.0
+		for i in 15:
+			var q := Vector2i(l - b.box.position) + Vector2i((i % 5 - 2) * 5, 3 + i / 5 * 4)
+			if q.x < 0 or q.y < 0 or q.x >= int(b.box.size.x) or q.y >= h: continue
+			var c: Color = b.im.get_pixel(q.x, q.y + h)
+			sum += c.r * (1.0 - c.g)
+		return clampf(sum / 15.0 * 1.6, 0.0, 1.0)
+	return 1.0
 
 ## 脚下那条短影子照着地铺：从脚心往两边一列一列走，一样高的几列是一段 (从第几列, 到第几列, 地)。台阶上一级一段，板子到头就断
 func _under(ground: Callable, p: Vector2, rx: float) -> Array[Vector3]:

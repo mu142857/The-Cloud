@@ -4,6 +4,7 @@ render_mode unshaded;
 #include "res://scripts/drone.gdshaderinc"
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform float much = 0.0;     // 有多近，0～1
+uniform float blink = 0.0;    // 铃响那一下整屏暗几成，像灯泡闪了一下。灯底下和她身上也一起暗
 uniform float spread = 1.75;
 uniform float reach = 560.0;
 uniform float hard = 1.35;    // 灰的那一份明暗拉开多少
@@ -60,5 +61,5 @@ void fragment() {
 	vec3 b = beam(p);
 	float keep = max(clamp(max(b.x * 1.5, b.y), 0.0, 1.0) * kept * power, step(length((p - lens - vec2(0.0, 2.0)) * vec2(1.0, 1.2)), 11.0) * smoothstep(0.35, 0.55, max(c.r, max(c.g, c.b))));      // 眼睛自己是亮的；前景的布挡在前头时，布照样抽掉颜色
 	keep = max(keep, her_kept * (1.0 - smoothstep(0.85, 1.25, length((p - her + vec2(0.0, 10.0)) / vec2(10.0, 12.0)))));
-	COLOR = vec4(mix(o, c, keep), 1.0);
+	COLOR = vec4(mix(o, c, keep) * (1.0 - blink), 1.0);
 }

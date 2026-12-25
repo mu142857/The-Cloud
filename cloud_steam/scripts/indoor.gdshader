@@ -80,12 +80,23 @@ float grain(vec2 p, bool first) {
 	return clamp(0.07 + (here - sum / n) * 1.3, 0.0, 0.17);
 }
 
+// 陡边：往旁边挪两格，就到了屋子里头高出好几行的地方（大缸那种斜肚子）。平的、缓的屋顶不算
+bool steep(vec2 p, bool first) {
+	vec2 l = p + vec2(-2.0, -2.0);
+	vec2 r = p + vec2(2.0, -2.0);
+	return (first ? max(in_a(l), in_a(r)) : max(in_b(l), in_b(r))) > 0.5;
+}
+
 // 门前那段路，亮到房子两头不能一刀切齐：往外再淡六档，一档四像素上下，隔两行错开一点，边就不直。
 // 只认屋里地面底下的：那一列往上十二像素里有屋子、自己这一行又不在屋里。所以墙两边的天不会亮
 float spill(vec2 p, bool first) {
 	float row = floor(p.y * 0.5);
 	float shift = floor(fract(sin(row * 12.9898) * 43758.5453) * 5.0) - 2.0;
 	float best = 0.0;
+	for (int r = 5; r < 9; r++) {      // 头顶上左右都还是屋子：在斜着的窑底下，不是房子两头，坡底下不再亮一条
+		vec2 up = p - vec2(0.0, RING * float(r));
+		if ((first ? in_a(up) * in_a(up + vec2(16.0, 0.0)) * in_a(up - vec2(16.0, 0.0)) : in_b(up) * in_b(up + vec2(16.0, 0.0)) * in_b(up - vec2(16.0, 0.0))) > 0.5) return 0.0;
+	}
 	for (int k = 1; k < 7; k++) {
 		for (int side = 0; side < 2; side++) {
 			vec2 c = p + vec2((float(k) * 4.0 + shift) * (side == 0 ? 1.0 : -1.0), 0.0);
@@ -95,15 +106,14 @@ float spill(vec2 p, bool first) {
 			for (int r = 1; r < 5; r++) {
 				vec2 up = c - vec2(0.0, RING * float(r));
 				if ((first ? in_a(up) : in_b(up)) < 0.5) continue;
-				if ((first ? in_a(up - vec2(0.0, 20.0)) : in_b(up - vec2(0.0, 20.0))) < 0.5) continue;      // 上头得真有一屋子高：墙边凹一格、屋檐探出来的那几行不算，不然半空亮一排短齿
+				if ((first ? max(in_a(up - vec2(0.0, 20.0)), in_a(up - vec2(0.0, 14.0))) : max(in_b(up - vec2(0.0, 20.0)), in_b(up - vec2(0.0, 14.0)))) < 0.5) continue;      // 上头得真有一屋子高：墙边凹一格、屋檐探出来的那几行不算，不然半空亮一排短齿
 				if ((first ? wall_a(up) : wall_b(up)) > 0.5) break;      // 自己带着门槛那条边的（凉沟），底下不照
 				best = max(best, (0.78 - 0.19 * float(r)) * (1.0 - float(k) / 7.0));
 				break;
 			}
 		}
-		if (best > 0.0) return best;
 	}
-	return 0.0;
+	return best;      // 六档都看完，挑最亮的。头一个有数就收，斜边的屋子两头会亮一格暗一格，像砖缝
 }
 
 // 底下还有屋子：是墙根凹进去的一格，或者从屋子前头斜穿过去的木头，不是门前的路。窑里的地是斜的，那底下没有屋子
@@ -120,12 +130,13 @@ bool under(vec2 p, bool first) {
 float hole(vec2 p, bool first) {
 	if ((first ? in_a(p) : in_b(p)) > 0.5) {
 		// 最顶上那一行跟屋顶一起暗：搁在屋顶上的罐子，底边正压在这一行
-		return (first ? in_a(p - vec2(0.0, 1.0)) : in_b(p - vec2(0.0, 1.0))) > 0.5 ? 1.0 : 0.0;
+		// 陡边不算：每级台阶都有个「最顶上」，一格一格压黑就是一串点
+		return (first ? in_a(p - vec2(0.0, 1.0)) : in_b(p - vec2(0.0, 1.0))) > 0.5 || steep(p, first) ? 1.0 : 0.0;
 	}
 	bool wall = (first ? wall_a(p) : wall_b(p)) > 0.5;
 	// 屋顶最上头那两行太阳照的亮边，跟着天一起暗：屋里顶到屋顶的，不然黑里浮着一条亮线
-	if (wall && (first ? wall_a(p - vec2(0.0, 2.0)) : wall_b(p - vec2(0.0, 2.0))) < 0.5) return 0.0;
-	if (wall && (first ? in_a(p + vec2(0.0, 2.0)) : in_b(p + vec2(0.0, 2.0))) > 0.5) return 0.0;      // 紧贴屋顶那两行：罐子底下不留一条亮线
+	if (wall && (first ? wall_a(p - vec2(0.0, 2.0)) : wall_b(p - vec2(0.0, 2.0))) < 0.5 && !steep(p, first)) return 0.0;
+	if (wall && (first ? in_a(p + vec2(0.0, 2.0)) : in_b(p + vec2(0.0, 2.0))) > 0.5 && !steep(p, first)) return 0.0;      // 紧贴屋顶那两行：罐子底下不留一条亮线
 	for (int r = 1; r < 5; r++) {
 		float d = RING * float(r);
 		float s = floor(d * 0.7 + 0.5);

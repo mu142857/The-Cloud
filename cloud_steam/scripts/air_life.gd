@@ -57,6 +57,7 @@ func _draw() -> void:
 	for s in air.spec["烟"]: if bool(s.get("远", false)) != near: _smoke(s, t, cam)
 	if near:
 		_dust(t, cam)
+		_crack(t, cam)
 		_seeds(t, cam)
 	elif not _flock.is_empty(): _birds(t, cam)
 
@@ -128,6 +129,30 @@ func _dust(t: float, cam: Vector2) -> void:
 			var p: Vector2 = l.move + Vector2(floorf(q[0] + 2.0 * sin(age * 3.0 + n)), floorf(q[1] - 9.0 * age))
 			if age <= 0.08 or age >= 0.92 or not Rect2(cam, Vector2(480, 270)).has_point(p): continue
 			draw_rect(Rect2(p, Vector2.ONE), Color(c, (0.8 if q[2] > 1 else 0.55) * minf(now["束"], 1.0)))
+			drawn += 1
+
+## 石缝漏下来的一线光里的灰（air_new.json「缝尘」）：慢慢往下沉，左右晃一点，两头淡。画在黑道压暗那层上头，不跟着变暗，
+## 所以人在崖外头、洞还盖着的时候要自己收掉
+func _crack(t: float, cam: Vector2) -> void:
+	for q: Dictionary in air.spec.get("缝尘", []):
+		if not q["开"]: continue
+		var a := Vector2(q["从"][0], q["从"][1])
+		var b := Vector2(q["到"][0], q["到"][1])
+		if not Rect2(cam, Vector2(480, 270)).intersects(Rect2(a, Vector2.ZERO).expand(b).grow(8.0)): continue
+		var gou: Node = air.main.area.gou
+		var seen: float = 1.0 - smoothstep(0.55, 1.0, float(gou.face)) if gou else 1.0
+		if seen <= 0.0: continue
+		var c := Color8(int(q["色"][0]), int(q["色"][1]), int(q["色"][2])).lerp(Color8(int(q["晚色"][0]), int(q["晚色"][1]), int(q["晚色"][2])), float(air.dusk()))
+		for i in int(q["颗"]):
+			var u := t / float(q["命"]) + float(i) / float(q["颗"])
+			var age := _fr(u)
+			var n := floorf(u) * 13.0 + i
+			var s := 0.04 + 0.84 * _h(n) + 0.10 * age          # 在光里从上往下几成
+			var w := lerpf(float(q["宽"][0]), float(q["宽"][1]), s) * 0.5
+			var p := a.lerp(b, s) + Vector2(clampf((_h(n + 7.0) - 0.5) * w * 2.0 + sin(age * 3.0 + n), -w, w), 0.0)
+			var k := floorf(sin(age * PI) * 4.0 + 0.5) / 4.0 * float(q["透"][1] if _h(n + 3.0) > 0.6 else q["透"][0]) * seen
+			if k <= 0.0: continue
+			draw_rect(Rect2(p.floor(), Vector2.ONE), Color(c, k))
 			drawn += 1
 
 func _seeds(t: float, cam: Vector2) -> void:

@@ -7,6 +7,8 @@ extends Node2D
 
 const DATA := "res://data/underfoot.json"
 const GROUND := preload("res://scripts/ground.gd")
+const HANG := preload("res://scripts/hang.gd")
+const STEPS := preload("res://scripts/footstep.gd")
 const SHADE := Color(0.25, 0.10, 0.09)     # 坑里的暗。只往原来的地上叠，不另外上色：走进阴影里不会亮出一排点
 const HAZE := Color(0.96, 0.86, 0.72)      # 扬起来的往这个颜色靠
 const LIT := Color(1.0, 0.95, 0.80)        # 坑沿上朝着太阳的那一两格
@@ -30,8 +32,11 @@ var area: Node2D
 var main: Node
 var player: Node2D
 var kinds: Dictionary = {}
+var floors: Dictionary = {}          # 上头没管的路（屋顶、长凳、二楼）踩上去是哪种声音
+var decks: Dictionary = {}           # 会沉的台子里不是木头的：草棚布棚是沙沙的，树根托着的是湿土
+var steps: Node                      # 脚步声
 var prints: Array[Dictionary] = []   # {x, ys: 每一列地面在哪, t: 多久了, more: 这一个多留几成, sun: 太阳在它哪边 1 右 -1 左 0 正上头, lit: 晒得着几成}
-var grains: Array = []               # [x, y, vx, vy, 还剩几秒, 一共几秒, 多大, 颜色, 落到哪一行就没]
+var grains: Array = []               # [x, y, vx, vy, 还剩几秒, 一共几秒, 多大, 颜色, 落到哪一行就没, 落得多快]
 var damp: Array[Dictionary] = []     # 湿土压深的：{x, half, ys, t}
 var moss: Array[Dictionary] = []     # 踩倒的苔：{x, y, side, tall, t, more, c}
 var stats := {"us": 0}
@@ -51,7 +56,12 @@ func build(a: Node2D) -> void:
 	area = a
 	main = a.main
 	player = main.player
-	kinds = JSON.parse_string(FileAccess.get_file_as_string(DATA)).paths
+	var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	kinds = book.paths
+	floors = book.floors
+	decks = book.decks
+	steps = STEPS.new()
+	add_child(steps)
 	name = "脚下的地"
 	process_physics_priority = 11        # 排在 touch.gd 后面，那时 look.position 已经写好
 	z_index = area.chen_z - int(area.town.Z.player) + int(area.town.Z.out_prop)
@@ -65,6 +75,25 @@ func build(a: Node2D) -> void:
 func kind() -> String:
 	if player.on_path < 0 or player.on_path >= area.floor_paths.size(): return ""
 	return str(kinds.get(str(area.floor_paths[player.on_path].get("uid", "")), ""))
+
+## 踩在哪块会沉的东西上：[它, 它归哪个 hang.gd 管]，没有是空的
+func _deck() -> Array:
+	var all: Array = area.hangs.duplicate()
+	if area.gou and is_instance_valid(area.gou.hang): all.append(area.gou.hang)
+	var f: Vector2 = player.feet()
+	for h: Node2D in all:
+		if not h.busy: continue
+		for t in h.things:
+			if t.here and (t is HANG.Deck or t is HANG.Bridge or t is HANG.Shed or t is HANG.Bough) and t.carries(f - h.where): return [t, h]
+	return []
+
+## 踩上去是哪种声音：沙 土 石 湿 木。瓦、菜筐、草料这些自己会响的是 ""
+func stuff() -> String:
+	var on := _deck()
+	if not on.is_empty(): return str(decks.get(str(on[0].d.get("name", "")), "木"))
+	var k := kind()
+	if k != "" or player.on_path < 0 or player.on_path >= area.floor_paths.size(): return k
+	return str(floors.get(str(area.floor_paths[player.on_path].get("uid", "")), ""))
 
 func _physics_process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
@@ -118,6 +147,11 @@ func _soil(x: int) -> Color:
 func _tip(at: Vector2, what: String, power: float) -> void:
 	if not is_inside_tree() or player.state != "ground" or player.carried: return
 	var k := kind()
+	if what == "land": steps.land(stuff(), player.position.x, power)
+	elif what == "step": steps.step(stuff(), player.position.x, absf(player.velocity.x))
+	if k == "":                          # 会沉的台子上长着的苔：踩倒，跟着台子一起沉
+		var on := _deck()
+		if not on.is_empty() and str(decks.get(str(on[0].d.get("name", "")), "")) == "湿": _bend(roundi(at.x), 4 if what == "land" else 1, on)
 	if k == "湿": _bend(roundi(at.x), 1)
 	if k != "沙": return
 	_print(roundi(at.x))
@@ -163,8 +197,12 @@ func _press(x: int, v: float) -> void:
 	damp.append({"x": x, "half": half, "ys": ys, "t": 0.0})
 	if damp.size() > 6: damp.pop_front()
 
-## x 两边 n 撮苔往外趴倒。那一列的地不是绿的就没有苔
-func _bend(x: int, n: int) -> void:
+## 它长在会沉的台子上：台子这会儿沉了几格
+func _down(p: Dictionary) -> float:
+	return 0.0 if p.on.is_empty() or not is_instance_valid(p.on[1]) else roundf(p.on[0].sag(p.x - p.on[1].where.x))
+
+## x 两边 n 撮苔往外趴倒。on = 长在会沉的台子上（_deck）。那一列的地不是绿的就没有苔
+func _bend(x: int, n: int, on := []) -> void:
 	for i in range(-n, n + 1):
 		if i == 0: continue
 		var at := x + roundi(i * 2.2 + sin((x + i) * 3.7) * 1.2)              # 疏密不匀
@@ -176,7 +214,7 @@ func _bend(x: int, n: int) -> void:
 			continue
 		var y := _top(at)
 		if y == INF or moss.size() >= PRINTS: continue
-		moss.append({"x": at, "y": y, "side": signi(i), "tall": 1 + int(absf(sin(at * 2.31)) * 2.6), "t": 0.0, "more": 0.8 + 0.5 * absf(sin(at * 7.13)), "c": c.lerp(MOSS, 0.35 + 0.35 * absf(sin(at * 4.9)))})
+		moss.append({"x": at, "y": y, "side": signi(i), "tall": 1 + int(absf(sin(at * 2.31)) * 2.6), "t": 0.0, "more": 0.8 + 0.5 * absf(sin(at * 7.13)), "c": c.lerp(MOSS, 0.35 + 0.35 * absf(sin(at * 4.9))), "on": on})
 
 # ---------------------------------------------------------------- 扬起来的
 func _land(f: Vector2, k: String, v: float) -> void:
@@ -196,8 +234,27 @@ func _puff(x: float, k: String, n: int, dir: float, speed: float) -> void:
 		var px := x + side * randf_range(0.0, 7.0 if dir == 0.0 else 3.0)
 		var y := _top(roundi(px))
 		if y == INF: continue
-		var life := randf_range(0.28, 0.55)
-		grains.append([px, y - 1.0, side * speed * randf_range(0.3, 1.0), -randf_range(26.0, 62.0) * (1.25 if k == "石" else 1.0), life, life, 1.0 if k == "石" or i % 3 > 0 else 2.0, c.lerp(HAZE, randf_range(0.15, 0.45)), y])
+		_toss(px, y, side * speed * randf_range(0.3, 1.0), -randf_range(26.0, 62.0) * (1.25 if k == "石" else 1.0), 1.0 if k == "石" or i % 3 > 0 else 2.0, c)
+
+## up：从地面往上几格起。float_：1 = 沙粒，直落；小的飘得久，是浮土
+func _toss(x: float, y: float, vx: float, vy: float, size: float, c: Color, up := 1.0, float_ := 1.0) -> void:
+	var life := randf_range(0.28, 0.55) / sqrt(float_)
+	grains.append([x, y - up, vx, vy, life, life, size, c.lerp(HAZE, randf_range(0.15, 0.45)), y, float_])
+
+## 门磕上、推开，门槛那儿带起来 n 粒（door.gd 叫的）。看门口那块地，不看她踩着哪儿：石板、湿土、木地板上不扬
+func sill(hole: Rect2, n: int, speed: float) -> void:
+	var mid := hole.get_center().x
+	if not Rect2(main.cam_pos, main.VIEW).grow(16.0).has_point(Vector2(mid, hole.end.y)): return
+	for i in n:
+		if grains.size() >= GRAINS: return
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var x := mid + side * hole.size.x * randf_range(0.15, 0.55)
+		var q := GROUND._step(area, roundi(x), hole.end.y, -1, 9.0)
+		if q.y < 0.0 or not str(kinds.get(str(area.floor_paths[int(q.y)].get("uid", "")), "")) in ["土", "沙"]: continue
+		var c := GROUND.tint(area, int(q.y), roundi(x))
+		if c.a == 0.0: c = Color(0.80, 0.62, 0.46)
+		var y := roundf(q.x) + GROUND.bump(area, int(q.y), roundi(x))
+		_toss(x, y, side * speed * randf_range(0.3, 1.0), -speed * randf_range(0.6, 1.4), 1.0 if i % 3 > 0 else 2.0, c.lerp(HAZE, 0.35), maxf(y - hole.end.y, 0.0) + 1.0, 0.3)      # 从门槛那一行起；亮一点，后头是暗的门板
 
 ## 那一段 touch.gd 自己在扬土（窑坡的松瓦坡、凉沟底）：不扬两份
 func _busy_dust(x: float) -> bool:
@@ -210,7 +267,7 @@ func _busy_dust(x: float) -> bool:
 func _step_grains(dt: float) -> void:
 	for g in grains:
 		g[4] -= dt
-		g[3] += G * dt
+		g[3] += G * g[9] * dt
 		g[2] -= g[2] * 2.5 * dt
 		g[0] += g[2] * dt
 		g[1] += g[3] * dt
@@ -235,11 +292,12 @@ func _draw() -> void:
 	for p in moss:
 		var age: float = p.t / p.more
 		var n: int = p.tall
-		if age < UP[0]: draw_rect(Rect2(p.x if p.side > 0 else p.x - n + 1, p.y - 1.0, n, 1), p.c.darkened(0.15))
+		var y: float = p.y + _down(p)
+		if age < UP[0]: draw_rect(Rect2(p.x if p.side > 0 else p.x - n + 1, y - 1.0, n, 1), p.c.darkened(0.15))
 		elif age < UP[2]:
-			draw_rect(Rect2(p.x, p.y - maxi(n - 1, 1), 1, maxi(n - 1, 1)), p.c.darkened(0.12))
-			if n > 1: draw_rect(Rect2(p.x - (p.side if age < UP[1] else 0), p.y - n, 1, 1), p.c)
-		else: draw_rect(Rect2(p.x, p.y - 1.0, 1, 1), p.c.darkened(0.12))
+			draw_rect(Rect2(p.x, y - maxi(n - 1, 1), 1, maxi(n - 1, 1)), p.c.darkened(0.12))
+			if n > 1: draw_rect(Rect2(p.x - (p.side if age < UP[1] else 0), y - n, 1, 1), p.c)
+		else: draw_rect(Rect2(p.x, y - 1.0, 1, 1), p.c.darkened(0.12))
 	for g in grains:
 		var s: float = g[6]
 		draw_rect(Rect2(roundf(g[0]), roundf(g[1]) - s, s, s), g[7])

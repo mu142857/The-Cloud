@@ -110,7 +110,7 @@ void fragment() {
 	if (covered < 1.0) c.rgb = mix(mix(raw, plain_haze.rgb, plain_haze.a) * plain_at(p), c.rgb, covered);
 	float down = well_at(p);
 	if (down > 0.0) {
-		c.rgb = mix(c.rgb, to_rgb(tone(lab, beam * vec4(shaft_tone, 1.0, 1.0, 1.0), beam_tint)) * daylight * shaft_mul, down);
+		c.rgb = mix(c.rgb, to_rgb(tone(lab, beam * vec4(shaft_tone, 1.0, 1.0, 1.0), beam_tint)) * well_mul(daylight * shaft_mul), down);
 		if (top) c.rgb = mix(c.rgb, up > head ? edge_top : edge, 0.8 * down);
 	}
 	vec2 oil_way = near_oil.xy - p;

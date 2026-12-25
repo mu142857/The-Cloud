@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 from PIL import Image
 云 = Path(__file__).resolve().parents[2]; 出 = 云 / "art/sand_town/手边"; 戏 = 云.parent / "cloud_steam"
-色 = {"草": "e2bf82 c49a5c 94683c 5e3c26", "布": "b8644a 8a4034", "瓜": "8f9a4a 66743a 46502c f0c08a d8925e 3a2018", "纸": "f4e6c6 dcc49c b0906c 8a6a50 b0503c", "石": "a8846c 7c5a4c 543a34", "墨": "6a5048 46322e 2c1e1e c89a60", "陶": "d08a5c a86040 7a402e 4c2820", "水": "a8b4a0 6e7c70", "签": "8a5a34 5c3622 3c2018", "砾": "d8b498 a07c68 6e5044"}
+色 = {"草": "e2bf82 c49a5c 94683c 5e3c26", "布": "b8644a 8a4034", "瓜": "8f9a4a 66743a 46502c f0c08a d8925e 3a2018", "纸": "f4e6c6 dcc49c b0906c 8a6a50 b0503c", "石": "a8846c 7c5a4c 543a34", "墨": "6a5048 46322e 2c1e1e c89a60", "陶": "d08a5c a86040 7a402e 4c2820", "水": "a8b4a0 6e7c70", "砾": "d8b498 a07c68 6e5044"}
 P = {}
-for 组, 串 in (("ABCD", "草"), ("EF", "布"), ("GHIJKL", "瓜"), ("MNOPQ", "纸"), ("RST", "石"), ("UVWX", "墨"), ("abcd", "陶"), ("ef", "水"), ("ghi", "签"), ("jkl", "砾")): P |= dict(zip(组, 色[串].split()))
+for 组, 串 in (("ABCD", "草"), ("EF", "布"), ("GHIJKL", "瓜"), ("MNOPQ", "纸"), ("RST", "石"), ("UVWX", "墨"), ("abcd", "陶"), ("ef", "水"), ("jkl", "砾")): P |= dict(zip(组, 色[串].split()))
 画 = {
 "檐哥": """
 ...........EE....
@@ -82,15 +82,30 @@ MNNNNNNNNNNNNMMNNNNNNNNO
 jjkkkl....jjkkk....jjk.
 .kkll.....kkkll....kkl.
 """,                                        # 等着扔的石子，一排
+"糖嫂": """
+.A.......P..
+.B..QP...N..
+..B.QP..O...
+..B..N..O...
+...B.O.B....
+..aaaaaaab..
+..ddddddddc.
+...bbbbccc..
+..abbbbbccd.
+.abbbbbbbccd
+.bbbbbbbcccd
+..bbbbbcccd.
+...cccccdd..
+""",                                        # 卖空了的糖罐，插着舔过的签子，有一根还剩一点红
 "数哥": """
-.g......g...........
-.h..g..gh......g.g..
-.h..h..hi..g..gghgg.
-.i..h..i..gh..ghghg.
-.i..i..i..h...hEEEh.
-.i..i..i.hh...iFFFi.
-.i..i.ii.i....iihii.
-.i..i.i..i....iiiii.
+.A......A...........
+.B..A..AB......A.A..
+.B..B..BC..A..AABAA.
+.C..B..C..AB..ABABA.
+.C..C..C..B...BEEEB.
+.C..C..C.BB...CFFFC.
+.C..C.CC.C....CCBCC.
+.C..C.C..C....CCCCC.
 """,                                        # 数人用的竹签：四根插着，一把捆着
 }
 def 图(s):
@@ -107,19 +122,21 @@ def 影(im):
         for dx in (0, 1): o.putpixel((x + 2 + dx, im.height + 1), (46, 22, 20, 60))
     o.alpha_composite(im, (2, 0)); return o
 def 借():
-    """焦叔的饭：一只现成的碗，上头扣一只小碟"""
+    """一只现成的碗，上头扣一只小碟：有人给焦叔送来的饭；郎中熬好的药"""
     碗 = Image.open(next((戏 / "art/newlook").rglob("碗.png"))).convert("RGBA"); 碗 = 碗.crop((碗.width // 2, 0, 碗.width, 碗.height)); 碗 = 碗.crop(碗.getbbox()); 碟 = 图("""
 ......aa......
 ...aaabbbbc...
 .abbbbbbbcccd.
 bbbccccccccddd
-"""); o = Image.new("RGBA", (碗.width, 碗.height + 3)); o.alpha_composite(碗, (0, 3)); o.alpha_composite(碟, ((碗.width - 碟.width) // 2, 0)); yield "焦叔", o
+"""); o = Image.new("RGBA", (碗.width, 碗.height + 3)); o.alpha_composite(碗, (0, 3)); o.alpha_composite(碟, ((碗.width - 碟.width) // 2, 0)); yield "焦叔", o; yield "郎中", o
 全天 = ["morning", "noon", "afternoon", "evening"]
+待审 = ("郎中", "糖嫂")      # 审过了从这儿拿掉，再跑一遍，它们就进 位置.json
 摆 = {"檐哥": (1190, 280, -36, ["morning"]), "瞌叔": (3800, 407, -27, ["morning"]), "小职员": (-568, 403, 33, ["evening"]), "写信的": (9102, 528, -29, ["evening"]), "小渠": (2900, -1140, 22, ["evening"]),
-     "漂姐": (104, 180, 34, 全天), "豆子": (896, 400, 21, ["noon"]), "没人要的鹅": (7412, 968, 26, ["morning", "evening"]), "数哥": (1050, 10, 27, ["morning"]), "焦叔": (1680, 394, 31, 全天[:3])}      # 脚的位置，东西的当中往右几像素
+     "漂姐": (104, 180, 34, 全天), "糖嫂": (7360, 292, -19, ["evening"]), "没人要的鹅": (7412, 968, 26, ["morning", "evening"]), "豆子": (896, 400, 21, ["noon"]), "焦叔": (1680, 394, 31, 全天[:3]), "数哥": (1236, 400, -32, ["afternoon"]), "郎中": (7248, 638, 27, ["evening"])}      # 脚的位置，东西的当中往右几像素
 if __name__ == "__main__":
-    出.mkdir(exist_ok=True); L = []
+    出.mkdir(exist_ok=True); L = []; 等 = []
     for 谁, im in [*((n, 图(s)) for n, s in 画.items()), *借()]:
         im = 影(im); im.save(出 / f"{谁}.png"); x, y, d, t = 摆[谁]
-        L.append({"layer": "手边_" + 谁, "pic": f"{谁}.png", "at": [x + d - im.width // 2, y - im.height + 2], "size": list(im.size), "over": ["main", 5], "look": "new", "when": t})
-    (出 / "位置.json").write_text("[\n " + ",\n ".join(json.dumps(q, ensure_ascii=False) for q in L) + "\n]\n"); print({q["layer"][3:]: q["size"] for q in L})
+        (等 if 谁 in 待审 else L).append({"layer": "手边_" + 谁, "pic": f"{谁}.png", "at": [x + d - im.width // 2, y - im.height + 2], "size": list(im.size), "over": ["main", 5], "look": "new", "when": t})
+    for 名, 表 in (("位置", L), ("位置_待审", 等)): (出 / f"{名}.json").write_text("[\n " + ",\n ".join(json.dumps(q, ensure_ascii=False) for q in 表) + "\n]\n")
+    print({q["layer"][3:]: q["size"] for q in L})

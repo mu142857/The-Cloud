@@ -41,6 +41,7 @@ enum { WAIT, SEE, FOLLOW, TURN, LURE, SULK, SHOUT, LOST, RUN_HOME, HELLO, DONE }
 var area: Node2D
 var main: Node
 var him: Node2D
+var _told := false                         # 街上的人正给它让着
 var step := WAIT
 var _t := 0.0
 var _after := WAIT                       # 转完身接着做哪一步
@@ -72,6 +73,8 @@ func _exit_tree() -> void:
 
 ## 告诉街上的路人它跑到哪儿了，站着的好让半步（crowd.gd）
 func _tell(on: bool) -> void:
+	if not on and not _told: return                          # pairs.gd 也写这个，没轮到我就别清
+	_told = on
 	for c: Node2D in area.crowds:
 		c.goose = him.position if on else Vector2.INF
 		if on: c.goose_way = float(him.facing)

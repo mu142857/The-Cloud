@@ -15,6 +15,7 @@ signal left_basket
 
 const DATA := "res://data/lift.json"
 const HANG := preload("res://scripts/hang.gd")
+const GUEST := preload("res://scripts/lift_guest.gd")
 const EDGE := 60.0                               # 镜头外多远还画
 const FRONT := 28.0                              # 筐口半宽，歪的时候按它算
 const ROPE_DARK := Color8(107, 66, 40)
@@ -77,6 +78,7 @@ var near := false                                # 她在拉手跟前
 # 人
 var daze := 0.0                                  # 跳歪了、砸狠了：还要多久才站得稳
 var on := false                                  # 站在筐底上了
+var guest := 0.0                                 # 别人坐在筐里，1 = 坐着。见 lift_guest.gd
 var falling := false                             # 刚进筐口，还没落到底
 var rx := 0.0                                    # 站在筐里哪儿
 var rv := 0.0
@@ -129,6 +131,12 @@ func build(ar: Node2D, place_name: String, folder: String, at: Vector2, hanging:
 	add_child(voice)
 	voice.host = main
 	voice.build(book.sounds)
+	if spot.has("guest"):
+		var g: Node = GUEST.new()
+		g.lift = self
+		g.q = spot.guest
+		g.name = "坐吊篮的人"
+		add_child(g)
 	if spot.has("mat") and hang:
 		mat = Mat.new()
 		mat.host = hang
@@ -148,7 +156,7 @@ static func place_of(places: Dictionary, n: String) -> Dictionary:
 
 # ---------------------------------------------------------------- 问它的
 func soft() -> float: return 1.0 + s / float(r.len)
-func rest() -> float: return float(r.sink) * (1.0 if on else 0.0) * soft()
+func rest() -> float: return float(r.sink) * (1.0 if on or guest > 0.0 else 0.0) * soft()
 func floor_y() -> float: return float(spot.floor) + s + b
 func mid() -> float: return float(spot.x) + x
 func inside() -> bool: return on or falling
@@ -257,7 +265,7 @@ func step(dt: float) -> void:
 	_engine(dt)
 	var acc := (v - v0) / dt
 	# 上下弹：绳头怎么加速，筐晚半拍跟上，所以起步先坠一点、到头冲过一点再回来
-	var load_n := 1.0 if on else 0.0
+	var load_n := 1.0 if on or guest > 0.0 else 0.0
 	var w := float(r.freq) / sqrt((1.0 + float(r.heavy) * load_n) * soft()) * TAU
 	bv += (-w * w * (b - rest()) - 2.0 * float(r.damp) * w * bv - acc) * dt
 	b += bv * dt
@@ -416,7 +424,7 @@ func _crumbs(at: Vector2, n: int) -> void:
 
 ## 到头换货：上去的是粮，下来的是菜，烂了的也清掉。只在看不见的那头换；看得见的那头要有人搬，还没有
 func _swap() -> void:
-	if inside() or Rect2(main.cam_pos - position, main.VIEW).grow(40.0).has_point(Vector2(mid(), floor_y() - 20.0)): return
+	if inside() or guest > 0.0 or Rect2(main.cam_pos - position, main.VIEW).grow(40.0).has_point(Vector2(mid(), floor_y() - 20.0)): return
 	cargo = 1 - side
 	crushed = 0
 

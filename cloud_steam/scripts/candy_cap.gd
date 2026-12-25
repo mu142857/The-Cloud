@@ -86,6 +86,8 @@ var _ask := 0.0                          # 她看着的时候按下去几秒了
 var _open := 0.0                         # 盖子揭开几成
 var _wait_up := false                    # 被拦过，要先松手
 var _full := 0.0
+var _wind := 0.0                        # 再过几秒说早上那句，0 = 不说
+const WIND := 3.2                       # 上一句在头上停 3 秒
 var _fly := 9.0
 var _fly_from := Vector2.ZERO
 var _part := ""
@@ -210,6 +212,7 @@ func _physics_process(dt: float) -> void:
 	_find()
 	_full = maxf(_full - dt, 0.0)
 	_fly += dt
+	_tick_wind(dt)
 	if _kid != null: _tick_cap(dt)
 	_noise(dt)
 	_tick_box(dt)
@@ -310,7 +313,7 @@ func _tick_kid(dt: float) -> void:
 	match kid:
 		HOME:
 			if _sulk: _play(_kid, "guard", "idle", 1)
-			elif not _kid.led.is_empty():
+			elif not _kid.at_ease():
 				_kid.led = {}
 				_kid.facing = int(_kid.spec.get("facing", -1))
 			if near_kid() and main.player.tapped("interact"): _touch()
@@ -512,9 +515,18 @@ func _buy() -> void:
 		return
 	_take_one()
 	_say("candy_sold")
+	if not main.flag("candy_wind"): _wind = WIND
 
 func _say(k: String) -> void:
 	if is_instance_valid(main.people.law.pickings): main.people.law.pickings.say(_lady, main.word(k))
+
+## 头一回买糖：上一句收了，她再说一句早上去路上捡东西。一辈子一回；没说出口（走远了、飞碟来了）就等下回买
+func _tick_wind(dt: float) -> void:
+	if _wind <= 0.0: return
+	_wind -= dt
+	if _wind > 0.0 or not _here() or _hushed() or main.busy or absf(main.player.position.x - _lady.position.x) > 200.0: return
+	main.open_up("candy_wind")
+	_say("candy_wind")
 
 func _stop_you() -> void:
 	_let_go()

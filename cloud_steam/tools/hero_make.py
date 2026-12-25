@@ -18,7 +18,7 @@ hero.png 一格 80×76，脚底在 (38, 70)：
   第 16 行 0～6 一脸灰：闭眼、睁眼、甩头两格、摘帽子倒灰两格、戴回去 7～9 贴着罐口听 10、11 甩头，灰掉了一半（soot_sim.py）
   第 7 行  进矮门：弯腰低头、一只手扶帽子，越来越低六格，高矮写在 look_hero.gd 的 STOOP；第 6～9 格 大耳朵吸气，大衣和帽檐往前飘（tumble_sim.py 的 sucked）
   第 6 行  挤门洞（旧的，不用了）：侧着身、手压着帽子，越来越窄三格；3～7 走斜绳，胳膊弯着张开，从往后歪到往前歪；8～10 绳子在晃，蹲低
-ball.png 96×72，缩到底的那一团，脚底在 (48, 67)，变身从它开始（scripts/hero_morph.gd）。"""
+ball.png 192×72：左半 96 是缩到底的那一团，脚底在 (48, 67)；右半同一个位置，只有整顶帽子（透明度 254）和牌子（253）。变身从它开始（scripts/hero_morph.gd）。"""
 import sys
 from pathlib import Path
 import numpy as np
@@ -127,5 +127,7 @@ for i in range(14):
 for n, q in enumerate(N_.make(sheet[3 * H:4 * H, 13 * W:14 * W])): q[..., 3] = np.where(q[..., 3] > 127, 255, 0); sheet[11 * H:12 * H, (9 + n) * W:(10 + n) * W] = q
 whole_hat(sheet); sheet[sheet[..., 3] == 0] = 0; out = C / "art/hero"; out.mkdir(exist_ok=True); Image.fromarray(sheet).save(out / "hero.png")
 im = Flat().paint(1.); x, y = S.CO[0] - D.FX, S.CO[1] - D.FY; ball = im[y:y + D.MH, x:x + D.MW].copy(); hat = D.cap(ball)
-ball = hat_mark(ball, hat); ball[ball[..., 3] == 0] = 0; Image.fromarray(ball).save(out / "ball.png")      # 原色，不压暗：光由 hero_sun 现照
+ball = hat_mark(ball, hat); ball[ball[..., 3] == 0] = 0; full = np.zeros_like(ball)
+y, x = np.nonzero(np.isin(sheet[:H, :W, 3], (253, 254))); full[y + 30, x + 10] = sheet[y, x]      # 右半：站着那格的整顶帽子和牌子，挪到缩着的帽子那儿
+Image.fromarray(np.concatenate([ball, full], 1)).save(out / "ball.png")      # 原色，不压暗：光由 hero_sun 现照
 print(sheet.shape, "眼睛", [[tuple(int(v) for v in S.SHEET[r, c, :3]) for c in range(34, 47)] for r in (21, 22)])

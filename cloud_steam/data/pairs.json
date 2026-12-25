@@ -1,0 +1,24 @@
+{
+ "_": "挨着的两个人有来有往，怎么写见 scripts/pairs.gd 开头。at 是那一块自己的坐标，和 world.json 一样",
+ "pairs": [
+  {"id": "驼叔颠筐，掉一片给缸婆接着", "a": {"name": "驼叔", "area": "sand_huaishu", "at": 464}, "b": {"name": "缸婆", "area": "sand_huaishu", "at": 516},
+   "near": 110, "len": 4.8, "rest": [7, 12],
+   "do": {"b": [[0, "reach"], [2.5, "count"]], "a": [[0.25, "hitch"]]},
+   "toss": [{"t": 0.55, "sec": 0.5, "from": ["a", -6, -52], "to": ["b", 28, -15], "up": 12, "keep": 1.55}]},
+  {"id": "店嫂喂牛，牛退半步等草落地", "a": {"name": "店嫂", "area": "sand_zhenxi", "at": 1024}, "b": {"name": "店里的牛", "area": "sand_zhenxi", "at": 950},
+   "near": 110, "len": 5.4, "rest": [5, 9],
+   "do": {"a": [[1.2, "feed"]], "b": [[0.8, "walk", {"to": -10, "back": true}], [3.0, "walk", {"to": 0}], [4.1, "swish"]]}},
+  {"id": "鹅伸脖子够菜，挨一口水", "a": {"name": "没人要的鹅", "area": "sand_ji_s4", "at": 62, "home": 22, "end": 1}, "b": {"name": "卖菜的", "area": "sand_ji_s4", "at": 144, "watch": 1},
+   "near": 90, "len": 5.4, "rest": [9, 15],
+   "do": {"a": [[0, "walk", {"to": 22}], [1.4, "turn", {"face": -1}], [1.9, "walk", {"to": 0}], [3.1, "turn", {"face": 1}], [3.8, "honk", {"sfx": [0.1, "goose_honk"]}]]},
+   "wait": {"t": 1.3, "who": "b", "anim": "spray", "i": 9, "most": 8}},
+  {"id": "哞叔说牛坏话，牛掉头甩他一尾巴", "a": {"name": "哞叔", "area": "sand_ji_x2", "at": 380}, "b": {"name": "牛", "area": "sand_ji_x2", "at": 430},
+   "near": 110, "len": 7.4, "rest": [8, 13],
+   "do": {"a": [[0, "badmouth"], [3.3, "flip", {"face": 1}], [5.0, "flip", {"face": -1}]],
+          "b": [[0.9, "turn", {"face": 1}], [2.25, "walk", {"to": -8, "back": true}], [2.95, "swish"], [5.2, "walk", {"to": 0}], [5.9, "turn", {"face": -1}]]}},
+  {"id": "盖盖绕着地摊跑两圈", "a": {"name": "盖盖", "area": "sand_ji_s2", "at": 408},
+   "near": 80, "len": 9.6, "rest": [10, 18], "shy": 1,
+   "do": {"a": [[0, "flip", {"face": 1, "sec": 0.3}], [0.3, "run", {"to": 128, "speed": 70, "z": -1}], [2.3, "flip", {"face": -1, "sec": 0.3, "z": 0}], [2.6, "run", {"to": 0, "speed": 70}],
+                [4.6, "flip", {"face": 1, "sec": 0.3}], [4.9, "run", {"to": 128, "speed": 70, "z": -1}], [6.9, "flip", {"face": -1, "sec": 0.3, "z": 0}], [7.2, "run", {"to": 0, "speed": 70}]]}}
+ ]
+}

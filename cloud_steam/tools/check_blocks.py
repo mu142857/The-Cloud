@@ -129,8 +129,8 @@ def gou_items():
     for q in g["front"]: add(q, [0, 0, 2760, 3190], ref=q["ref"])
     dusk = json.loads((ROOT / "data/maps/sand_lg_dusk.json").read_text())      # 变傍晚那几秒，换的两张和灯都在
     for q in dusk["lamps"]: add(q)
-    for n, q in dusk["swap"].items(): add(q, far if n in [f["n"] for f in g["far"]] else hole)
-    for q in g["way"]["layers"]: add(q, [*g["out_mask"]["at"], 1640, 1590], ref=g["way"]["ref"])      # 坐吊篮一路身后的集市
+    for n, q in dusk["swap"].items(): n == "沙梁" or add(q, far if n in [f["n"] for f in g["far"]] else hole)
+    for q in (*g["way"]["layers"], *(g["way"]["dune"][k] | {"size": [960, 60]} for k in ("day", "eve"))): add(q, [*g["out_mask"]["at"], 1640, 1590], ref=g["way"]["ref"])      # 坐吊篮一路身后的集市
     q = Image.open(res(g["lift"]["art"] + "/图.png")).size; out.append(([-9999, -9999, 29999, 29999], [0, 0], [1, 1], 1000, [9999, 9999], q[0] * q[1] * 4))      # 吊篮的零件一直在
     return out
 ITEMS = gou_items() if GOU else []

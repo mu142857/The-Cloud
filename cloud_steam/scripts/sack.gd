@@ -102,6 +102,11 @@ var _pop := []                                   # 挤掉的布塞：[位置, �
 var pile := 0.08
 var _rich := false                               # 留下的那些摆出来了
 var _birds: Array[Dictionary] = []
+# 粮行门口的人：房顶上的鸽子啄粮，掉几粒在他头上，他仰头看。world.json 里写了 gawk 的那位
+const GAWK_Y := 27.0                             # 他头顶离脚底多高
+var _crumbs: Array = []                          # [位置, 速度, 几时掉, 弹过没有]
+var _gawk_in := 4.0                              # 还有几秒掉下一回
+var _gawk_t := -1.0                              # 仰着头几秒了，-1 = 没仰
 var rng := RandomNumberGenerator.new()
 
 var _ground := Node2D.new()
@@ -208,6 +213,7 @@ func _physics_process(dt: float) -> void:
 	_rustle(dt)
 	if _seen or her != OFF or not _air.is_empty(): _grain(dt)
 	_pigeons(dt)
+	if _rich: _gawk(dt)
 	visible = _seen
 	if not _seen: return
 	for n: Node2D in [_ground, _mach, _wall, _back, _bag, _front]: n.queue_redraw()
@@ -539,6 +545,52 @@ func _pigeons(dt: float) -> void:
 			q.back = -1.0
 	if state == WAIT: pile = maxf(pile - eat * 0.007 * dt, RICH if _rich else 0.04)
 
+func _gawk(dt: float) -> void:
+	var who: Node2D = null
+	for n in main.residents: if is_instance_valid(n) and n.spec.has("gawk"): who = n
+	if who == null:
+		_crumbs = []
+		_gawk_t = -1.0
+		return
+	var head: Vector2 = who.position - position - Vector2(0, GAWK_Y)
+	var up: Array = _birds.filter(func(q: Dictionary) -> bool: return q.has("y"))
+	if _gawk_t >= 0.0:
+		_gawk_t += dt
+		var on := str(who.led.get("anim", ""))
+		if on == "bow" and _gawk_t > 2.6: who.lead("unbow", who.facing)
+		elif on == "unbow" and _gawk_t > 2.8:
+			who.led = {}
+			who._next(who.IDLE)
+			_gawk_t = -1.0
+			_gawk_in = rng.randf_range(8.0, 13.0)
+		elif on != "bow" and on != "unbow": _gawk_t = -1.0          # 别处又叫他做别的了
+	elif up.any(func(q: Dictionary) -> bool: return float(q.out) >= 0.0 and clock > float(q.out) and clock < float(q.out) + 0.3): _look_up(who)
+	elif _crumbs.is_empty() and who.led.is_empty():
+		_gawk_in -= dt
+		if _gawk_in <= 0.0 and up.all(func(q: Dictionary) -> bool: return float(q.out) < 0.0):
+			_gawk_in = 9.0
+			for i in 5: _crumbs.append([Vector2(head.x + rng.randf_range(-5, 5), LOFT.y + 3.0), Vector2(rng.randf_range(-3, 3), 0.0), clock + 0.09 * i, false])
+	var keep := []
+	for q: Array in _crumbs:
+		if clock < float(q[2]):
+			keep.append(q)
+			continue
+		var sp: Vector2 = q[1]
+		sp.y = minf(sp.y + 980.0 * dt, 460.0)
+		var p: Vector2 = q[0] + sp * dt
+		if not q[3] and p.y >= head.y:
+			q[3] = true
+			sp = Vector2(rng.randf_range(-34, 34), rng.randf_range(-80, -45))
+			if _gawk_t < 0.0 and who.led.is_empty(): _look_up(who)
+		q[0] = p
+		q[1] = sp
+		if p.y < head.y + GAWK_Y: keep.append(q)
+	_crumbs = keep
+
+func _look_up(who: Node2D) -> void:
+	_gawk_t = 0.0
+	who.lead("bow", who.facing)
+
 # ================================================================ 画
 func _cell(d: Node2D, k: String, i: int, px := 0.0, py := 0.0, alpha := 1.0) -> void:
 	var c: Dictionary = cells[k][i]
@@ -677,6 +729,8 @@ func _draw_bag() -> void:
 	for q: Array in _splash:
 		var at_: Vector2 = q[0]
 		_bag.draw_rect(Rect2(at_.round(), Vector2.ONE), _c(look.rice[5]))
+	for q: Array in _crumbs:
+		if clock >= float(q[2]): _bag.draw_rect(Rect2((q[0] as Vector2).round(), Vector2(1, 1 if q[3] else 2)), _c(look.rice[5]))
 	if not _pop.is_empty() and (_pop[1] as Vector2) != Vector2.ZERO:
 		var pp: Vector2 = _pop[0]
 		_cell(_bag, "布塞", 0, roundf(pp.x), roundf(pp.y))

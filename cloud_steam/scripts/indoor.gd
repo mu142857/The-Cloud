@@ -10,6 +10,8 @@ const ALL := Vector2(9, 100000)                # 墙全没了，多远都算
 const VIEW := Vector2(480, 270)
 const DARK := Vector3(0.27, 0.2, 0.155)        # 屋外乘什么：两成多，偏暖褐
 const DUSK := Vector3(0.34, 0.255, 0.2)        # 傍晚屋外本来就暗，少压一点，轮廓还认得出
+const LEAFY := Vector3(0.19, 0.24, 0.16)     # 凉沟：外头是浅绿的光，照上面那个褐色压，像换了地方。压成暗绿
+const LEAFY_DUSK := Vector3(0.32, 0.28, 0.16)      # 傍晚外头是金黄的，压成暗橄榄黄，别一进屋变成绿
 const SOFT := {"sand_qu_x2/tao": 0.55, "sand_lg_an/quan": 0.6, "sand_yaopo/yao": 0.8}      # 外头本来就黑的地底下，只压几成
 const SEEN := 2.2                              # 屋外的警察提亮几倍再压：她躲在屋里，要看得出他走到哪了
 const MARKS := 1.8                             # 他的视线和头上的记号提亮几倍
@@ -51,9 +53,13 @@ func _process(_dt: float) -> void:
 	show()
 	position = area.origin
 	var soft := 0.0
-	for h in open: soft += dark_of(h) / sum * float(SOFT.get(area.town.real(str(h.spec.id)), 1.0))
+	var leafy := 0.0                           # 开着的屋子有几成在凉沟
+	for h in open:
+		var id := str(area.town.real(str(h.spec.id)))
+		soft += dark_of(h) / sum * float(SOFT.get(id, 1.0))
+		if id.begins_with("sand_lg_"): leafy += dark_of(h) / sum
 	var much := minf(sum, 1.0) * soft
-	var dark := DARK.lerp(DUSK, air.dusk())
+	var dark := DARK.lerp(DUSK, air.dusk()).lerp(LEAFY.lerp(LEAFY_DUSK, air.dusk()), leafy)
 	_push("much", much)
 	_push("dark", dark)
 	var tails: Array[String] = ["_a", "_b"]

@@ -16,6 +16,8 @@ const DIM := Color8(176, 152, 150)
 const WARM := Color8(240, 184, 96)
 const TYPE := [0.07, 0.03, 0.03]                 # 一个字念多久：中、英、法
 const LINES := "res://data/stall_talk.json"      # 摊主说的话在这里改
+const SPARE := {"jar_seller": "jar", "cloth_seller": "cloth", "greens_seller": "greens"}      # 买不起时白给的：裂罐子、布头、黄叶，用现成的图。话是 stall_talk.json 的 spare
+const SPARE_WAIT := 0.8                          # 「不够」说完停多久才拿出来
 const TXT := {                                   # 菜单，中、英、法
 	"buy": ["买", "Buy", "Acheter"],
 	"give": ["给", "Give", "Donner"],
@@ -33,6 +35,7 @@ var _line := ""
 var _sel := 0
 var _menu: Array = ["buy", "steal", "leave"]
 var _ui := 0.0
+var _spare := false                              # 这句「不够」说完，他要白给一样
 var _gain := ""                                  # 「+ 陶罐」
 var _gain_t := 9.0
 
@@ -46,16 +49,23 @@ func _w(k: String) -> String:
 
 func open(_first: bool) -> void:
 	_list()
+	_spare = false
 	if is_instance_valid(law.scale) and stall.owner == law.scale.all.tap.seller.id: return _say(law.scale.greeting())          # 卖水的看大秤还在不在
 	var wise: bool = is_instance_valid(law.pickings) and law.pickings.wise(stall.owner) and book().get(stall.owner, {}).has("hello_wise")      # 偷过他：换一句招呼
+	if not law.eco.has(stall.owner).stock.is_empty() and _ear():
+		law.main.open_up("told_ear")
+		return _say("hello_ear")
 	_say(_empty() if law.eco.has(stall.owner).stock.is_empty() else "hello_wise" if wise else "hello")
+
+## 卖菜的头一回开口：大耳朵还在，先说沟里那只耳朵。一辈子一回
+func _ear() -> bool:
+	return law.main.newlook and book().get(stall.owner, {}).has("hello_ear") and not law.main.flag("ear_gone") and not law.main.flag("told_ear")
 
 ## 卖完了说哪句：卖菜的，大耳朵还在，菜从沟里下不来；卖罐子的，大喝水的还在，井里老在吼
 func _empty() -> String:
 	var his: Dictionary = book().get(stall.owner, {})
 	if his.has("empty_ear") and not law.main.flag("ear_gone"): return "empty_ear"
-	var stolen: bool = not law.main.newlook or int(law.eco.has(stall.owner).get("dry", 0)) > 0      # 花钱买空的不提那口井
-	return "empty_well" if stolen and his.has("empty_well") and not law.choked() else "empty"      # choked = 已经堵上了，不吼了
+	return "empty_well" if his.has("empty_well") and not law.choked() else "empty"      # choked = 已经堵上了，不吼了
 
 ## 有他想换的东西，多一项「给」。货卖完了就没得偷
 func _list() -> void:
@@ -85,7 +95,11 @@ func tick(dt: float) -> void:
 	_gain_t += dt
 	_ui = move_toward(_ui, 0.0 if _st in ["go", "bye"] else 1.0, dt * 5.0)
 	match _st:
-		"say": if _t > _line.length() * float(TYPE[law.main.lang]) + 0.15: _to("pick")
+		"say":
+			var left: float = _t - _line.length() * float(TYPE[law.main.lang]) - 0.15
+			if _spare:
+				if left > SPARE_WAIT: _give_spare()
+			elif left > 0.0: _to("pick")
 		"go", "bye":
 			if _t > 0.28:                         # 话框淡完了再走：拉链拉开的是干净的画面
 				var how := _st
@@ -162,7 +176,16 @@ func _buy() -> void:
 			_list()
 			return _say("sold" if id != "clean_water" else "drink")
 		if r.why == "bag_full": return _say("full")
+	_spare = law.main.newlook and SPARE.has(stall.owner) and eco.can_spare(stall.owner) and not (is_instance_valid(law.pickings) and law.pickings.wise(stall.owner))
 	_say("poor")
+
+## 没偷过他、在这颗星球花过钱的，买不起，他把卖不掉的给她。一家一回；包满了就先不给，下回再说
+func _give_spare() -> void:
+	_spare = false
+	if not law.eco.spare(stall.owner, SPARE[stall.owner]).ok: return _to("pick")
+	_got(SPARE[stall.owner])
+	_list()
+	_say("spare")
 
 ## 她掏钱、递出去、接过东西抱回怀里（look_hero.gd 的 paying）。喝的水没有东西可接
 func _hand_over(coin: String, got: String) -> void:

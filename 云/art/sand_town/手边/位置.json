@@ -7,6 +7,6 @@
  {"layer": "手边_没人要的鹅", "pic": "没人要的鹅.png", "at": [7428, 961], "size": [21, 9], "over": ["main", 5], "look": "new", "when": ["morning", "evening"]},
  {"layer": "手边_漂姐", "pic": "漂姐.png", "at": [124, 171], "size": [28, 11], "over": ["main", 5], "look": "new", "when": ["morning", "noon", "afternoon", "evening"]},
  {"layer": "手边_豆子", "pic": "豆子.png", "at": [904, 395], "size": [27, 7], "over": ["main", 5], "look": "new", "when": ["noon"]},
- {"layer": "手边_数哥", "pic": "数哥.png", "at": [1065, 2], "size": [24, 10], "over": ["main", 5], "look": "new", "when": ["morning"]},
+ {"layer": "手边_数哥", "pic": "数哥.png", "at": [1192, 392], "size": [24, 10], "over": ["main", 5], "look": "new", "when": ["afternoon"]},
  {"layer": "手边_焦叔", "pic": "焦叔.png", "at": [1701, 382], "size": [20, 14], "over": ["main", 5], "look": "new", "when": ["morning", "noon", "afternoon"]}
 ]

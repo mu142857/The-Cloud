@@ -375,8 +375,16 @@ class Bough:
 # ================================================================ 吊着的（露天的那种）、种在地里的
 TOWN_X = 5440                                                          # 沟坐标 → 镇坐标，风是一阵阵从左往右过去的
 class Dangle:
-    def __init__(s, d, host): s.d, s.host, s.r = d, host, RULE["吊着"]; n = len(d["bits"]); s.a = [[0., 0.] for _ in range(n)]; s.tail = [[0., 0.] for _ in range(n)]; s.was = [0.] * n; s.on = [False] * n; s.off = [[0] * g["cell"][2 if g["kind"] == "叶" else 3] for g in d["bits"]]; s.t = s.clock = 0.; s.tie = None; s.rest = True
+    def __init__(s, d, host): s.d, s.host, s.r = d, host, RULE["吊着"]; n = len(d["bits"]); s.a = [[0., 0.] for _ in range(n)]; s.tail = [[0., 0.] for _ in range(n)]; s.was = [0.] * n; s.cap = [float(g["most"]) for g in d["bits"]]; s.on = [False] * n; s.off = [[0] * g["cell"][2 if g["kind"] == "叶" else 3] for g in d["bits"]]; s.t = s.clock = 0.; s.tie = None; s.rest = True
     def lean(s, x): return 0. if s.tie.rest else (s.tie.sag(x + 24) - s.tie.sag(x - 24)) / 48 * s.r["pole"]
+    def gust(s, hole, power, GUST=44., SMALL=3.4):
+        """门磕上带的风，hang.gd 的 gust。hole = 门洞 [左, 上, 右, 下]，件.json 的坐标。返回推着了哪几件"""
+        hit = []
+        for i, g in enumerate(s.d["bits"]):
+            l, r1 = g["at"][0], g["at"][0] + g["cell"][2]; gap = max(l - hole[2], hole[0] - r1, 0)
+            if g["most"] <= 0 or gap >= GUST or g["at"][1] + g["cell"][3] < hole[1] - GUST or g["at"][1] > hole[3]: continue
+            far = max(g["most"], SMALL) * abs(power) * (1 - .5 * gap / GUST); s.cap[i] = max(s.cap[i], far); s.a[i][1] += (1 if (l + r1) / 2 > (hole[0] + hole[2]) / 2 else -1) * math.copysign(far, power) * math.tau / g["period"]; hit.append((s.d["name"], i, round(gap)))
+        return hit
     def step(s, dt):
         me, r = s.host.me, s.r; s.rest = True; s.clock += dt
         for i, g in enumerate(s.d["bits"]):
@@ -385,9 +393,9 @@ class Dangle:
             s.on[i] = near
             if s.tie: to = s.lean((l + r1) / 2); s.a[i][0] -= to - s.was[i]; s.was[i] = to
             if s.a[i] == [0, 0] and s.tail[i] == [0, 0]: continue
-            soft = g["kind"] != "摆"; s.a[i] = list(spring(*s.a[i], 0, w / math.tau, r["soft_damp"] if soft else r["damp"], dt)); s.a[i][0] = clamp(s.a[i][0], -g["most"], g["most"])
-            s.tail[i] = list(spring(*s.tail[i], s.a[i][0], w / math.tau * 1.3, .5, dt)) if soft else list(s.a[i]); s.tail[i][0] = clamp(s.tail[i][0], -g["most"] * 1.3, g["most"] * 1.3)
-            if (s.tie is None or s.tie.rest) and max(abs(s.a[i][0]), abs(s.tail[i][0])) < .2 and max(abs(s.a[i][1]), abs(s.tail[i][1])) < .2 * w: s.a[i], s.tail[i] = [0., 0.], [0., 0.]
+            soft = g["kind"] != "摆"; s.a[i] = list(spring(*s.a[i], 0, w / math.tau, r["soft_damp"] if soft else r["damp"], dt)); s.a[i][0] = clamp(s.a[i][0], -s.cap[i], s.cap[i])
+            s.tail[i] = list(spring(*s.tail[i], s.a[i][0], w / math.tau * 1.3, .5, dt)) if soft else list(s.a[i]); s.tail[i][0] = clamp(s.tail[i][0], -s.cap[i] * 1.3, s.cap[i] * 1.3)
+            if (s.tie is None or s.tie.rest) and max(abs(s.a[i][0]), abs(s.tail[i][0])) < .2 and max(abs(s.a[i][1]), abs(s.tail[i][1])) < .2 * w: s.a[i], s.tail[i], s.cap[i] = [0., 0.], [0., 0.], float(g["most"])
             else: s.rest = False
         s.t += dt
         if s.t < .1: return
@@ -649,8 +657,8 @@ FILMS = {
         todo=[("等", .4), ("走", 2380), ("等", .2), ("爬", 1100), ("等", .3), ("走", 2270), ("等", .3), ("爬", 1056), ("等", .9), ("爬", 1016), ("走", 2310), ("等", 9)]),
     "绳梯": dict(names=["姐妹家门前到晾叶台", "姐妹家顶到门前"], blocks=("沟口", "半腰"), road=[[[2160, 1180], [2440, 1180]], [[2200, 1370], [2450, 1370]]], x=2385, y=1180, sec=10.4, ladders=["姐妹家门前到晾叶台"],
         todo=[("等", .4), ("走", 2424), ("等", .3), ("爬", 1280), ("等", 2.0), ("爬", 1370), ("等", .2), ("走", 2360), ("等", 9)]),
-    "藤台": dict(names=["藤台一", "藤台二", "姥姥家顶"], blocks=("半腰",), road=[[[1170, 1400], [1360, 1400]], [[1180, 1560], [1430, 1560]]], x=1330, y=1400, sec=9.5,
-        todo=[("等", .4), ("走", 1240), ("等", .6), ("跳",), ("等", 1.4), ("跳着", 1385), ("等", 1.6), ("走", 1290), ("等", 9)]),
+    "藤台": dict(names=["藤台一", "藤台二", "姥姥家顶"], blocks=("半腰",), road=[[[1170, 1400], [1360, 1400]], [[1180, 1560], [1430, 1560]]], x=1330, y=1400, sec=10,
+        todo=[("等", .4), ("走", 1240), ("等", .6), ("跳",), ("等", 1.2), ("走", 1335), ("跳着", 1395), ("等", 1.6), ("走", 1290), ("等", 9)]),
     "洗衣台": dict(names=["洗衣台"], blocks=("半腰",), road=[[[1960, 1790], [2180, 1790]]], x=1990, sec=7,
         todo=[("等", .4), ("走", 2080), ("等", .6), ("跳",), ("等", 1.6), ("走", 2150), ("等", 9)]),
     "根台": dict(names=["根台"], blocks=("半腰", "沟底"), road=[[[1980, 2010], [2190, 2010]]], x=2160, sec=7,

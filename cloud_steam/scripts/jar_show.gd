@@ -185,4 +185,4 @@ func _draw() -> void:
 func _play(dt: float) -> void:
 	position = Vector2(home.x + x, _y()).round()
 	_look.play({SIT: "jar", OX: "jar", WAIT: "jar", OUT: "out", WALK: "walk", IN: "in", DONE: "jar"}[state], -1, dt)
-	if main.air != null and main.air.mats.has("world"): _look._spr.material = main.air.mats.world
+	if main.air != null: main.air.dress(_look)

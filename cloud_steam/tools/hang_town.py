@@ -115,7 +115,7 @@ def base(x, y, things, sec=None, 屋里=False):
 
 WIDE = json.loads((ROOT / "data/maps/sand_jing.json").read_text())["wide"]
 def film(name, out):
-    q = FILMS[name]; x, y = q["cam"]; names = [t["name"] for t in A]; H.THINGS[:] = A; pick = [t["name"] for t in A if (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
+    q = FILMS[name]; x, y = q["cam"]; names = [t["name"] for t in A]; H.THINGS[:] = A; pick = [t["name"] for t in A if t["type"] not in ("dangle", "rooted") and (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
     w = H.World(pick, q["road"], q["x"], q["todo"], q["ladders"], q.get("y")); T = list(w.t.values()); 底 = [base(x, y, T, k / 10 if q.get("水") else None, "屋里" in q) for k in range(8 if q.get("水") else 1)]; a, 层, (man, z) = 底[0]; tmp = Path(tempfile.mkdtemp())
     import jishi_art as ji
     pics = {f.stem: f for f in (ROOT / "art/newlook/areas").glob("sand_ji_*/props/*.png")}

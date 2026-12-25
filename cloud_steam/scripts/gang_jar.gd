@@ -64,7 +64,7 @@ func _price() -> int:
 	return n if n > 0 and int(law.eco.has(WHO).purse.get("shard", 0)) - n >= keep else 0
 
 func near() -> bool:
-	if not _alive() or _give >= 0.0 or _count >= 0.0 or _joy >= 0.0 or not her.led.is_empty() or her.ducking(): return false
+	if not _alive() or _give >= 0.0 or _count >= 0.0 or _joy >= 0.0 or not her.at_ease() or her.ducking(): return false
 	if law.eco.count(WHAT) < 1 or _price() < 1: return false
 	var p: CharacterBody2D = main.player
 	if main.busy or p.state != "ground" or p.locked or p.frozen or p.carried or p.hands or p.brim or p.stun > 0.0 or p.look.disguised(): return false

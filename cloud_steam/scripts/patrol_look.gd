@@ -76,6 +76,14 @@ func pose(f: int, facing: int) -> void:
 	_anim = ""
 	_show(f, facing)
 
+## 停在这个动作的第 i 格（pairs.gd 自己数到第几格）。和 play 接得上
+func show_at(anim: String, i: int, facing: int) -> void:
+	if not book.anims.has(anim): return play("idle", facing, 0.0)
+	_anim = anim
+	_i = i
+	_t = 0.0
+	_show(int(book.anims[anim].frames[i]), facing)
+
 func _show(f: int, facing: int) -> void:
 	frame = f
 	var cols := int(book.cols)

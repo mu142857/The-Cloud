@@ -28,6 +28,7 @@ func specs(kind: String) -> Array:
 			var q: Dictionary = s.duplicate()
 			for g in area.book.get("folk", []): if g.area == s.area and g.name == s.get("name", "") and g.when == s.get("when", []): q.merge({"at": g.at, "y": g.y, "lift": g.get("lift", q.get("lift", 0))}, true)      # 新画面里换了地方站的
 			for k in ["at", "from", "to"]: if q.has(k): q[k] = q[k] + b.rect.position.x
+			if q.has("halts"): q.halts = q.halts.map(func(p: Dictionary) -> Dictionary: return p.merged({"at": p.at + b.rect.position.x}, true))
 			if q.has("keep"): q.keep = [q.keep[0] + b.rect.position.x, q.keep[1] + b.rect.position.x]
 			if q.has("y"): q.y = q.y + b.rect.position.y
 			for k in ["house", "fades"]: if q.has(k): q[k] = "%s/%s" % [b.id, q[k]]
@@ -199,7 +200,7 @@ func _enter(c: Dictionary) -> void:
 	if spec.has("fades"): area.town.fade_with(str(spec.fades), n)
 
 # ---------------------------------------------------------------- 头一回走近，他先开口
-## 居民里写了 hail 的：她头一回走到跟前，他转过来说一句（world.json 的 words），接着做自己的事。一辈子只说一回，记在 opened 的 hail_名字
+## 居民里写了 hail 的（hail_unless = 有了这个旗子就不说了，话过时了）：她头一回走到跟前，他转过来说一句（world.json 的 words），接着做自己的事。一辈子只说一回，记在 opened 的 hail_名字
 const HAIL_NEAR := 64.0
 const HAIL_SEC := 3.0
 var _hailing := {}                    # {n 谁, till 到几点, face 原来朝哪}
@@ -216,7 +217,7 @@ func _hail() -> void:
 	var p: CharacterBody2D = main.player
 	if main.busy or p == null or p.state != "ground" or p.look.has_method("disguised") and p.look.disguised() or is_instance_valid(main.air) and float(main.air.hush) >= 0.6: return
 	for n: Variant in main.residents:
-		if not is_instance_valid(n) or n.is_queued_for_deletion() or not n.spec.has("hail") or not n.led.is_empty(): continue
+		if not is_instance_valid(n) or n.is_queued_for_deletion() or not n.spec.has("hail") or not n.led.is_empty() or main.flag(str(n.spec.get("hail_unless", ""))): continue
 		var d: Vector2 = p.feet() - n.position
 		if absf(d.x) > HAIL_NEAR or absf(d.y) > 16.0 or main.flag("hail_" + str(n.spec.hail)) or not is_instance_valid(law.pickings): continue
 		_hailing = {"n": n, "till": main.clock + HAIL_SEC, "face": n.facing}

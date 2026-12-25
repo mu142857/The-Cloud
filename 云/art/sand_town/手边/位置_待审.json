@@ -1,0 +1,4 @@
+[
+ {"layer": "手边_糖嫂", "pic": "糖嫂.png", "at": [7333, 279], "size": [16, 15], "over": ["main", 5], "look": "new", "when": ["evening"]},
+ {"layer": "手边_郎中", "pic": "郎中.png", "at": [7265, 626], "size": [20, 14], "over": ["main", 5], "look": "new", "when": ["evening"]}
+]

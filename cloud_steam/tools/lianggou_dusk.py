@@ -37,6 +37,7 @@ def take(name, size, im=None):
 
 day = {q["n"]: q for q in G["far"] + G["out"]}
 swap = {n: day[n] | dict(pic=take(n + ".png", day[n]["size"], wider(Image.open(SRC / (n + ".png")).convert("RGBA")) if n == "外_天" else None)) for n in ("1_亮缝", "外_天")}
+swap["沙梁"] = G["way"]["dune"]["eve"]                               # 盖住小镇的那道沙梁，颜色已经是最后的（lianggou_make.py 拷的）
 # 不跟着「近」的那些，各跟哪一种。亮 = 一点不暗（画好的傍晚、自己发光的火）
 tones = dict.fromkeys([*swap, "火苗", "炉火_茶棚", "吊灯1", "吊灯2"], "亮") | {"2_远崖": "远", "3_中崖": "远", "4_近崖": "近崖", "倒影1": "缝影", "倒影2": "远", "倒影3": "远", "倒影4": "近崖"}
 tones |= {q["n"]: "外" for q in G["out"] if q["n"] not in tones}
@@ -44,6 +45,7 @@ tones |= {q["n"]: "外" for q in G["out"] if q["n"] not in tones}
 EVE = read(ROOT / "data/sun.json")["时段"]["evening"]; mid = [round((a + b) / 2, 3) for a, b in zip(EVE["远"], EVE["景"])]
 own = {"望远": EVE["远"], "望中": mid, "望近": EVE["景"], "望檐": [round(v * k, 3) for v, k in zip(EVE["景"], (.97, .94, .93))]}
 tones |= {q["n"]: q["with_"] for q in G["way"]["layers"]}
+tones["沙梁_傍晚"] = "亮"      # 看图工具照图名查颜色
 # 远崖底下豁口里的谷、瀑布、河（sand-key）：天跟旁边的亮缝一样暖，不跟着绿崖那档「远」，不然是一块灰粉
 own |= {"远谷": [0.91, 0.745, 0.53]}; tones |= {n: "远谷" for n in ("远谷", "远瀑", "远河") if n in day}
 # 十盏灯会晃的那份（sand-air 画的，云/art/sand_town/会动/灯/）：一格一格竖着排，第一格就是原来那张。茶灶那盏照拆出去会晃的茶棚重画过，放在茶罐前面

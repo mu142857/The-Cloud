@@ -102,6 +102,13 @@ def shot():
     V = G["way"]; ref = V["ref"]; side = CX - ref[0]
     def left(q): l = V["leave"][q["with_"]]; return (1 - smooth(*l["x"], 0 if side < 0 and CY < l.get("low", -1) else abs(side))) * (1 - smooth(*l["y"], CY))
     slide = lambda q: (math.floor((CX - ref[0]) * q["speed"][0] + .5), math.floor((CY - ref[1]) * q["speed"][1] + .5))
+    # 盖住小镇的沙梁，和 lianggou.gd 的 _covered、_way_left、_show_way 一样
+    DUNE = V["dune"]; low_ = side < 0 and CY < V["leave"]["望远"]["low"]; far_ = 0 if low_ else abs(side); ramp_ = lambda a, b, x: min(1, max(0, (x - a) / (b - a)))
+    covered_ = lambda r: max(ramp_(r[0], r[1], CY), ramp_(r[2], r[3], far_)); gone_ = covered_(DUNE["gone"]); flat_ = 1 - DUNE["flat"][1] * smooth(DUNE["flat"][0], 1, gone_); top_ = round(DUNE["top"][0] + (DUNE["top"][1] - DUNE["top"][0]) * (1 - (1 - gone_) ** DUNE["top"][2]))
+    def shown_(q):
+        if q is cloth and CY >= DUNE["posts"]["during"][1]: return 0
+        if q is cloth or low_: l = V["leave"][q["with_"]]; return 1 - smooth(*l["x"], 0 if low_ and "low" in l else abs(side))
+        return 0 if gone_ >= 1 else 1 - smooth(*DUNE["smoke"], gone_) if q["n"].startswith("烟") else 1
     cloth = V["layers"][-1]; ox, oy = slide(cloth); seam = np.interp(np.arange(480) + ox, *zip(*V["swap"])) - oy if left(cloth) > 0 and CY > 2520 else np.full(480, 999 if CY < 2900 else -1)
     if (seam > 0).any() and "--没外头" not in A:
         def outside(im):
@@ -115,13 +122,26 @@ def shot():
             m = new(); put(m, load(G["out_mask"]["pic"]), G["out_mask"]["at"][0] - CX, G["out_mask"]["at"][1] - CY)
             t.putalpha(Image.fromarray(np.where(np.arange(270)[:, None] < seam[None], np.array(m)[..., 3], 0).astype(np.uint8))); im.alpha_composite(t)
         add(1, outside)
-    if "--没外头" not in A and any(left(q) > 0 for q in V["layers"]):
+    if "--没外头" not in A and any(shown_(q) > 0 for q in V["layers"]):
+        def posts_(a, x):
+            """木杆往两边让：左边那半往左、右边那半往右"""
+            P = DUNE["posts"]; k = smooth(*P["during"], CY); m = P["half"]; l, r = round(min(0, P["to"][0] - x - P["edge"][0]) * k), round(max(0, P["to"][1] - x - P["edge"][1]) * k); o = np.zeros_like(a)
+            if l > -m: o[:, :m + l] = a[:, -l:m]
+            if r < a.shape[1] - m: o[:, m + r:] = a[:, m:a.shape[1] - r]
+            return Image.fromarray(o)
         def halfway(im):
             """坐吊篮一路身后的集市和大布，和 lianggou.gd 的 _show_way 一样"""
             t = new(); m = new(); put(m, load(G["out_mask"]["pic"]), G["out_mask"]["at"][0] - CX, G["out_mask"]["at"][1] - CY); d = ImageDraw.Draw(m); d.rectangle([1560 - CX, 3190 - CY, 3199 - CX, 3589 - CY], fill=(255,) * 4); d.rectangle([2831 - CX, 2900 - CY, 3199 - CX, 3189 - CY], fill=(255,) * 4)
             for q in V["layers"]:
-                if left(q) <= 0: continue
-                dx, dy = slide(q); s = load(q["pic"], int(T * 1000 / q.get("ms", 1000)) % q["cells"], q["cells"]); s = Image.fromarray(gust(np.array(s), V["cloth"], q["at"][0], T)) if q is cloth else s; put(t, s, q["at"][0] - dx, q["at"][1] - dy, left(q))
+                if q is cloth and 0 < gone_ < 1:
+                    x0 = math.floor(side * DUNE["speed"] + .5) % 960; s = np.concatenate([np.array(load(DUNE["day"]["pic"]))] * 2, 1)[:, x0:x0 + 480]; h = round(60 * flat_); put(t, Image.fromarray(s[np.minimum(((np.arange(h) + .5) / flat_).astype(int), 59)]), 0, top_)
+                if shown_(q) <= 0: continue
+                dx, dy = slide(q); dy -= round(DUNE["sink"].get(q["with_"], 0) * covered_(DUNE["sink_at"]))
+                if q["with_"] == "望近" and dx > DUNE["stop"][0]: dx = round(DUNE["stop"][0] + DUNE["stop"][1] * (1 - math.exp(-(dx - DUNE["stop"][0]) / DUNE["stop"][1])))
+                s = load(q["pic"], int(T * 1000 / q.get("ms", 1000)) % q["cells"], q["cells"]); s = Image.fromarray(gust(np.array(s), V["cloth"], q["at"][0], T)) if q is cloth else s
+                if q is cloth: s = posts_(np.array(s), q["at"][0] - dx)
+                else: s = s.crop((0, 0, s.width, max(0, min(s.height, top_ + round(DUNE["cut"] * flat_) - (q["at"][1] - dy)))))
+                if s.height: put(t, s, q["at"][0] - dx, q["at"][1] - dy, shown_(q))
             t.putalpha(Image.fromarray(np.minimum(np.array(t)[..., 3], np.array(m)[..., 3]))); im.alpha_composite(t)
         add(1, halfway)
     W = G["water"]

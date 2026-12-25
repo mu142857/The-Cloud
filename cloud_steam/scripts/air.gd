@@ -33,6 +33,12 @@ var _waiting: Array = []              # 等着挂太阳光的小物件：[精灵
 var _born := {}                       # 小物件名字 -> 原来摆的地方有几成暗
 var home := Vector2.ZERO
 var lap := 0.0
+const MIMIC := preload("res://scripts/octo_mimic.gd")
+const HER_FEET := 31.0               # 和 sun.json「主角」的「宽」一样
+var _foot_w := HER_FEET              # 她、她变成的东西脚下那条短影子这会儿半宽几格
+var _foot_was := HER_FEET
+var _flame := {}                     # 哪盏油灯 -> 墙上那朵火苗、每一格多亮
+var _flame_beat := -1
 var mats := {}                       # 种类 → 材质
 var life: Array[Node2D] = []         # 两个画烟、鸟、草籽的：远的、近的
 var stats := {"hung": 0, "beat_us": [], "push": 0}
@@ -97,7 +103,10 @@ func _process(dt: float) -> void:
 	if main.area != _area: _bind(main.area)
 	if not on: return
 	if main.player.look != _look: _wear()
-	if sun: _indoors()
+	if sun:
+		_indoors()
+		_mimic(dt)
+		_flames()
 	_step(dt)
 	if _area.gou: _tint()
 	_scroll()
@@ -105,6 +114,7 @@ func _process(dt: float) -> void:
 func _bind(a: Node2D) -> void:
 	_area = a
 	_look = null
+	_flame.clear()
 	_lights.clear()
 	_far.clear()
 	_skies.clear()
@@ -221,15 +231,10 @@ func _came(n: Node) -> void:
 	if look is Node2D:                    # 巡逻的人、居民、警察：只给身子。头上的记号、视线画在 n 自己身上，一直是亮的
 		if sun and look.get("_spr"):
 			var b: Dictionary = look.book
-			var o := {"cell": [b.frame[0], b.frame[1], b.anchor[0], b.anchor[1] + 1], "slope": _slope}
+			var o := _man_book(look)
 			var house := _house_at(n.global_position) if town and z == int(town.Z.in_folk) else ""
 			if house != "": o.room = house
-			if house != "" or not (town and z == int(town.Z.in_folk)):      # 屋里的人，那栋还没填灯的照旧
-				var bare: Texture2D = look.bare_sheet() if look.has_method("bare_sheet") else null
-				if bare:                      # 每人两张图的：太阳光照在「_素」上，画好逆光的那张留给没填光的块
-					o.painted = look._spr.texture
-					look._spr.texture = bare
-				sun.wear(look._spr, "人", o)
+			if house != "" or not (town and z == int(town.Z.in_folk)): _dress(look, o)      # 屋里的人，那栋还没填灯的照旧
 			if n.get("_seat") is Node2D:       # 坐着的人自己带的小凳，也跟着屋里、街上的光
 				if house != "": sun.room(n._seat, house, Vector2.ZERO, "凳")
 				elif not (town and z == int(town.Z.in_folk)): n._seat.material = sun.prop(0.0)
@@ -258,6 +263,28 @@ func _came(n: Node) -> void:
 		return
 	if n is CanvasItem: _hang(n, mats.indoor if town and z >= int(town.Z.inside) and z <= int(town.Z.in_folk) else mats.prop)
 
+func _man_book(look: Node2D) -> Dictionary:
+	var b: Dictionary = look.book
+	var o := {"cell": [b.frame[0], b.frame[1], b.anchor[0], b.anchor[1] + 1], "slope": _slope}
+	var feet: Dictionary = sun.spec["脚宽"]
+	if feet.has(look.who): o.feet = feet[look.who]
+	return o
+
+func _dress(look: Node2D, o: Dictionary) -> void:
+	var bare: Texture2D = look.bare_sheet() if look.has_method("bare_sheet") else null
+	if bare:                              # 每人两张图的：太阳光照在「_素」上，画好逆光的那张留给没填光的块
+		o.painted = look._spr.texture
+		look._spr.texture = bare
+	sun.wear(look._spr, "人", o)
+
+## 脚本自己造的人（推缸的滚叔和他赶的鹅、装成缸的那位），不走 _came 里「有 look 的」那条路：每帧叫，头一回才真挂
+func dress(look: Node2D) -> void:
+	if not on or not mats.has("world"): return
+	if sun == null: look._spr.material = mats.world
+	elif not look.has_meta("dressed") or look.get_meta("dressed") != sun:
+		look.set_meta("dressed", sun)
+		_dress(look, _man_book(look))
+
 func _speed(layer: String) -> Vector2:
 	for b in _area.stream.blocks: for s in b.layers: if str(s.name) == layer: return _area.v(s.speed)
 	return Vector2.ONE
@@ -279,9 +306,45 @@ func _wear() -> void:
 	_look = main.player.look
 	var fake: Variant = _look.get("_fake")
 	if fake is CanvasItem: fake.material = mats.fake
+	if sun:
+		mats.fake.set_shader_parameter("by_us", true)
+		mats.fake.set_shader_parameter("middle", Vector2(MIMIC.FX, 40.0))
+		sun.share(mats.fake)
 	if sun and _look.get("_spr") and _look.get_script().resource_path.ends_with("look_octo.gd"): sun.wear(_look._spr, "章鱼", {"ground": _floor_below})
 	if sun and _look.get_script().resource_path.ends_with("look_hero.gd"): sun.wear(_look._spr, "主角", {"ground": _her_floor})
 	_hang(_look, mats.me, _look.get("_eyes"))
+
+## 她变成的东西脚下也有影子，跟着太阳。变到一半两张叠着，长影子各投各的，拼起来正好是这会儿的样子；短影子只有一条，慢慢变宽变窄
+func _mimic(dt: float) -> void:
+	var fake: Variant = _look.get("_fake")
+	if not fake is Sprite2D or not _look.get("_spr") or not _look.has_method("land_y"): return
+	var both: Vector2i = _look._wide
+	var alone: bool = fake.visible and not _look._spr.visible
+	_foot_w = move_toward(_foot_w, clampf((both.y - both.x) * 0.5 - 1.0, 6.0, 40.0) if alone else HER_FEET, dt * 120.0)
+	if fake.visible: sun.cast(fake, "主角", {"cell": [MIMIC.CW, MIMIC.CH + _look._pad, MIMIC.FX, MIMIC.FY + _look._pad], "ground": _her_floor}, _look._spr)
+	if _foot_w == _foot_was: return
+	_foot_was = _foot_w
+	sun.widen(fake, _foot_w)
+	sun.widen(_look._spr, _foot_w)
+
+## 油灯照人的强弱跟着墙上那朵火苗：火苗这一格画得多亮就多亮一点，只取三成，亮不过一成多。灯没读进来就照平常的
+func _flames() -> void:
+	if beat == _flame_beat or not _area.stream: return
+	_flame_beat = beat
+	var out := PackedFloat32Array()
+	for q: Array in sun.book.get("油灯", []):
+		var key := "%d,%d" % [int(q[0]), int(q[1])]
+		if not _flame.has(key): _flame[key] = {"w": _flame_of(Vector2(q[0], q[1])), "bright": sun.spec["火苗"].get(key, [])}
+		var f: Dictionary = _flame[key]
+		var lit: bool = f.w != null and f.w.node != null and is_instance_valid(f.w.node) and not f.bright.is_empty()
+		out.append(float(f.bright[f.w.node.frame % f.bright.size()]) if lit else 1.0)
+	sun.flicker(out)
+
+func _flame_of(at: Vector2) -> Variant:
+	for w: Dictionary in _area.stream.wides:
+		if not w.spec.has("cells") or w.spec.get("add", false) or w.size.x > 12.0 or not "火" in str(w.spec.layer): continue
+		if (_area.v(w.spec.at) + w.size * 0.5).distance_to(at) < 9.0: return w
+	return null
 
 func _sky_mat(layer: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -335,6 +398,7 @@ func _sun_up(a: Node2D) -> void:
 	var z: int = a.chen_z - (int(a.town.Z.player) if a.town else 9)
 	if sun.book.is_empty():
 		sun.open("taowa", func() -> Vector2: return main.area.origin, {"影": z + 7, "倒影": z + 8, "屋影": z + int(a.town.Z.in_folk) if a.town else z, "窗": z + int(a.town.Z.out_prop) if a.town else z, "后尘": _world_z() - 1, "光柱": a.chen_z + 1, "前尘": a.chen_z + 2})
+		sun.more_shadows(_ox_feet)
 		for id in sun.book["块"].keys():                    # 新图还没接进来的、数据里写了「先别开」的，当没填
 			var b: Dictionary = sun.book["块"][id]
 			if b.get("先别开", false) or b.get("等图", false) and not ResourceLoader.exists("res://art/newlook/areas/%s/main.png" % id) or not ResourceLoader.exists("res://art/sun/taowa_%s.png" % id):          # 最后一条：遮罩还没烘出来
@@ -349,6 +413,13 @@ func _sun_up(a: Node2D) -> void:
 			elif sun.has_block(id):
 				for r in sun.book["块"][id].get("照旧", []): sun.bare.append(Rect2(r[0], r[1], r[2], r[3]))      # 填好的块里晒不到太阳的窖，照平常画
 	sun.set_part(main.light_part() if _own else _from, true)
+
+## 赶集路上拴着的那头牛是 tether.gd 自己画的，不走 _came：身子底下的影子在这儿补
+func _ox_feet() -> Array:
+	var t: Variant = main.people.law.get("tether") if is_instance_valid(main.people) and is_instance_valid(main.people.law) else null
+	if not is_instance_valid(t) or not t.visible or not t._pics.has("牛"): return []
+	var foot: Vector2 = t.home + _area.v(t.spec.ox)
+	return [[foot + Vector2(-2, 0), 27.0, 0.0, _slope(foot)]]
 
 ## 世界坐标 p 那里的光柱归不归太阳光画：填好的块归它，没填的、--nosun 的还当图画（stream.gd 问）
 func sun_at(p: Vector2) -> bool:

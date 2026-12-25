@@ -25,7 +25,7 @@ const RULES := "res://data/drone.json"
 const LIST := "res://data/drones.json"
 const LOOKS := "res://data/drone_look.json"
 const PICS := "res://art/newlook/drone/"       # 机身、眼、眼皮、断线四张，一个大小的格子，灯心对着同一点。数在 drone_look.json 的「机身」
-const HUM := "res://audio/sfx/drone_hum.wav"   # 低沉的嗡声，循环的。还没有，有了自己会响
+const HUM := "res://audio/sfx/drone_hum.wav"   # 低沉的嗡声，循环的。tools/drone_sfx.py 做的
 const VIEW := Vector2(480, 270)
 const FAR := 760.0                             # 离这么远就什么都不画
 const BEAT := 0.05                             # 影子、沙、鸟多久重画一次
@@ -46,6 +46,13 @@ const NEAR_DESK := 700.0                       # 桌子在这么近就飞到桌�
 const TRIP_HOOK := 30.0                        # 空着回来，钩子还垂着几像素
 const COWER: Array[float] = [330.0, 130.0]     # 摊主几时缩、几时松开，见 looms()。数是 tools/cower_check.py 核的
 const CLOSE := 175.0
+const VOICE := {"ring": [0.0], "pitch": 1.0, "hum": 1.0}      # 光听认得出是哪一只：铃隔几秒响一下、多高，嗡声多高。各只的在 drones.json 的 voice
+const DIP := [0.24, 0.32]                       # 铃响一下，天跟着暗一下：多长（越低的铃越长，除以音高的平方）、多暗
+const EYE_SHUT := 0.25                         # 闭着眼飞的那只，眼睛合上的时候天只暗几成
+const DOUBT := [46.0, 0.9, 16.0]               # 她变好了、灯刚过去：过了几像素回头、看几秒、机身往回探几像素
+const TIRED := 3                               # 她一直待在这一段里，同一只的铃第几回起减半（声音和天暗都减）。走远了再回来从头数
+const FALL := 0.1                              # 松了钩，最后 8 像素是掉下去的，几秒
+const GLIMPSE := 150.0                         # 它拎着布包走的时候，镜头往那边让几像素。再多她就到画面边上了
 const HURRY := 3.0                             # 赶回桌子的时候，是平常的几倍快
 const HURRY_TO := 150.0                        # 离桌子这么近就不赶了
 const WARM := 0.6                              # 送完回来，灯几秒才亮
@@ -87,6 +94,13 @@ var _was := 0.0
 var _clock := 0.0
 var _left := 0.0
 var _flee := -1.0                              # 鸟飞了几秒，-1 = 还歇着
+var _knell: Array = []                         # 还没响的铃：[再过几秒, 多高]
+var _dips: Array = []                          # 铃一响天光暗一下：每一下过了几秒
+var _rings := 0                                # 她待在这一段里，听它响过几回
+var _land_x := 0.0                             # 松钩那一刻她偏了几像素
+var _eyed := 0.0                               # 她变好了，盯了她几秒
+var _doubt := -1.0                             # 走开了又回头看她几秒了，-1 = 没在看
+var _doubts := 0                               # 盯过几趟。头一趟一定回头，往后隔一趟一次
 var _back := -1.0                              # 鸟往回飞几秒了
 var _rest := 9.0                               # 鸟落下来歇了几秒
 var _aside := 0.0                              # 机身比灯照的地方偏多少
@@ -137,6 +151,7 @@ var _claw: Node2D                              # 最底下 8 行在她前面，�
 var _rider := Vector2.INF                      # 她骑着粮袋的时候，上一帧在哪
 var _rode := 9.0                               # 停住几秒了
 var _hum: AudioStreamPlayer
+var _strain := 0.0
 var _in := false                               # 她在屋里
 var _peep := -1.0                              # 她刚躲进门：灯停在门口往里张望了几秒，-1 = 没在张望
 var _porch := 0.0                              # 哪扇门，世界 x
@@ -560,11 +575,12 @@ func _heave(dt: float) -> void:
 	var d: float = at.x - (_porch if _peep >= 0.0 else main.player.position.x)
 	var near: float = 0.0 if _lost_her() else _level()
 	var much := near if state == FLY and not rule.has("lid") else 0.0
-	_aside = lerpf(_aside, way * drag(d * way) * much, minf(dt * (float(spec["盯"]["跟"]) if state == FLY else 10.0), 1.0))
+	var lean_in: float = float(DOUBT[2]) * smoothstep(0.0, 0.25, _doubt) * (1.0 - smoothstep(float(DOUBT[1]) - 0.25, float(DOUBT[1]), _doubt))
+	_aside = lerpf(_aside, way * (drag(d * way) - lean_in) * much, minf(dt * (float(spec["盯"]["跟"]) if state == FLY else 10.0), 1.0))
 	var g: Dictionary = spec["沉"]
 	var low: float = lerpf(g["低"], g["高"], smoothstep(g["几远"][0], g["几远"][1], absf(d)))
 	_sunk = lerpf(_sunk, lerpf(g["高"], low, near), minf(dt * 6.0, 1.0))
-	ebb = move_toward(ebb, smoothstep(0.0, 130.0, d * way), dt * 0.8)
+	ebb = move_toward(ebb, smoothstep(0.0, 130.0, d * heading()), dt * 0.8)      # 拎着布包走也算走：颜色跟着往回流
 
 ## 机身比灯照的地方超前多少。s：灯过了她多远，没到是负的。先赶上来，在她头上停住，赖着，再追上去
 func drag(s: float) -> float:
@@ -580,7 +596,10 @@ func drag(s: float) -> float:
 
 ## 离她多远 → 有多重。来和走同一条
 func weight(d: float) -> float:
-	return 1.0 - smoothstep(float(spec["最重"]), float(rule.warn), absf(d))
+	return 1.0 - smoothstep(float(spec["最重"]), _far(), absf(d))
+
+## 多远开始天暗。来回很短的两只（东街、陶瓦镇）自己写 sky，不然它飞到头也还在这个距离里，天一直黑着
+func _far() -> float: return float(rule.get("sky", rule.warn))
 
 static func _soft(k: float) -> float:
 	return smoothstep(0.0, 1.0, k)
@@ -860,6 +879,7 @@ func _carry(dt: float) -> void:
 			if _st >= float(_sec.grab):
 				_black = main.fade.color
 				main.fade.color = INK
+				law.sfx("rope_throw", 0.8, -4.0)                         # 钩子从肚子里放下来
 				_up0 = minf(_from.y - 14.0 - HOOK - NECK - _lens(), 0.0)      # 她站在房顶上，离灯口太近：机身自己往上让
 				_go(LIFT)
 		LIFT:
@@ -898,6 +918,7 @@ func _carry(dt: float) -> void:
 			_jog = 0.0
 			_reach = HOOK
 			_go(LOWER)
+			law.sfx("lift_creak", 0.85, -4.0)                        # 天亮回来以前先听见绳子吱一声，人在往下放
 			_down(line, back)
 			_place()
 			_swing = -4.0 * _toward
@@ -910,14 +931,17 @@ func _carry(dt: float) -> void:
 			if _st < float(_sec.lower): return
 			main.fade.modulate.a = 0.0
 			main.fade.color = _black
-			law.sfx("pat")
+			_land_x = p.position.x - _from.x
 			_go(LAND)
 		LAND:
+			if _st >= FALL and _st - dt < FALL: law.sfx("pat")
 			_let_up(line, dt)
 			if _st < float(_sec.land): return
 			if not _under_bridge(_stop):
 				p.position = _from
 				p.look.hide_now()
+				if "_t" in p.look and p.look.hide_state() == 1: p.look._t = 0.12      # 她正蹲着：从半蹲接着往下蜷，不先站直
+			elif p.look.get("b") != null and p.look.b.has_method("rise"): p.look.b.rise()      # 桥底下不用变：从蹲着慢慢站直
 			_jolt = 9.0
 			_go(HOVER)
 		HOVER:
@@ -932,7 +956,7 @@ func _carry(dt: float) -> void:
 				_free_her()
 				if _under_bridge(_stop) or p.look.hide_state() == p.look.FREE:
 					p.place(_from + Vector2(0, -0.5))
-					if p.look.has_method("let_go"): p.look.let_go()
+					if p.look.has_method("let_go") and not _under_bridge(_stop): p.look.let_go()
 				else:                                      # 她已经是变好的样子，place() 会把它拆掉，所以只放好位置
 					p.position = _from + Vector2(0, -0.5)
 					p.safe_pos = p.position
@@ -952,6 +976,9 @@ func _carry(dt: float) -> void:
 					_reach = 0.0
 					_hung = true
 					_go(SEND)
+					law.sfx("rope_throw", 0.8, -4.0)                 # 和放钩子那声一样
+					var gap: float = absf(_bag_put.get_center().x - _from.x)      # 镜头跟着布包让一让：看得见拎去哪边，近的看得见落在桌上。她一按键就还回来
+					law.let_see(Vector2(_toward * minf(gap, GLIMPSE), 0.0), maxf(gap / 260.0, 0.8) + 1.5 if gap <= (330.0 if _toward < 0.0 else 380.0) else 1.0, 0.4)
 
 # ---------------------------------------------------------------- 抖两下，掉出来
 ## 刚咬住：看看这一回会掉什么。不扣东西的那只、这一片没桌子的，不抖
@@ -1116,8 +1143,9 @@ func _pin(dt: float) -> void:
 			_pose("bite" if state == BITE else "fly" if state == AWAY else "down")
 			p.position += _tip_at() - _nape()
 		LAND:
-			_pose("land")
-			p.position = _from + Vector2(0, -0.5)
+			var k: float = minf(_st / FALL, 1.0)
+			_pose("land" if k >= 1.0 else "down")
+			p.position = _from + Vector2(_land_x * (1.0 - k), -8.0 * (1.0 - k * k) - 0.5 * k * k)
 		HOVER:
 			if _under_bridge(_stop) and p.look.has_method("held"): p.look.held("idle", 0)          # 板桥底下照不到，不用变，站着等
 			p.position = _from + Vector2(0, (-5.0 * sin(PI * minf(_jolt / 0.24, 1.0)) if _tip == 0.0 else 0.0) - 0.5)
@@ -1170,8 +1198,10 @@ func _physics_process(dt: float) -> void:
 	if held: _carry(dt)
 	if state == FLY and rule.has("shut"): _power = _wink()
 	if state == FLY and rule.has("lid"): _power = led.lamp() if is_instance_valid(led) else 0.0
+	_doubt_her(dt)
 	_heave(dt)
 	_place()
+	_toll(dt)
 	var v := (eye.x - _was) / maxf(dt, 0.001)
 	if absf(v) > 1500.0: v = 0.0                           # 换到路口上空那一下，线不甩
 	_was = eye.x
@@ -1202,7 +1232,61 @@ func _sway(v: float, dt: float) -> void:
 		_rang = true
 		_shake(b["铃抖"])
 		_lag_v += 60.0 * way                                       # 铃自己荡一下
-		law.sfx("clay_bell")
+		_ring()
+
+## 它的那几下铃
+func _ring() -> void:
+	_rings += 1
+	for s: Variant in _voice("ring"): _knell.append([float(s), float(_voice("pitch"))])
+
+func _voice(k: String) -> Variant:
+	return (rule.get("voice", {}) as Dictionary).get(k, VOICE[k])
+
+## 到点的铃响出来
+func _toll(dt: float) -> void:
+	var x: float = main.player.position.x - home.x
+	if _level() < 0.5 or x < float(rule.from) - 460.0 or x > float(rule.to) + 460.0: _rings = 0      # 走到听不见的地方了
+	for k: Array in _knell:
+		k[0] -= dt
+		if k[0] <= 0.0:
+			law.sfx("clay_bell", k[1], -6.0 if _rings >= TIRED else 0.0)
+			_dips.append(0.0)
+	_knell = _knell.filter(func(k: Array) -> bool: return k[0] > 0.0)
+
+## 天光跟着铃暗了几成：一只一个点子，机身还没进画面，看天就认得出是哪只
+func _dip(dt: float) -> float:
+	var long: float = float(DIP[0]) / pow(float(_voice("pitch")), 2.0)
+	var most := 0.0
+	for i in _dips.size():
+		_dips[i] += dt
+		var k: float = _dips[i] / long
+		most = maxf(most, smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.35, 1.0, k)))
+	_dips = _dips.filter(func(t: float) -> bool: return t < long)
+	return most * (0.5 if _rings >= TIRED else 1.0)
+
+## 它往哪边走。拎着东西的时候看桌子在哪边
+func heading() -> int:
+	return int(signf(_toward)) if state == SEND and _toward != 0.0 else way
+
+## 她变好了，它盯过了，灯也走开了：身子往回一探，眼睛转回来瞪着她，铃轻响一下，她变的东西跟着抖，然后才真走。
+## 只动机身和眼：灯在地上照旧往前走，什么时候照到谁都不变
+func _doubt_her(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	var past: float = (at.x - p.position.x) * way
+	var sure: bool = state == FLY and p.look.disguised() and _level() > 0.5 and not _in and _power > 0.9 and not rule.has("shut") and not rule.has("lid")
+	if _doubt >= 0.0:
+		_doubt += dt
+		if _doubt >= float(DOUBT[1]) or not sure: _doubt = -1.0
+		return
+	if not sure or absf(past) > 120.0: _eyed = 0.0
+	elif lit(p.feet()): _eyed += dt
+	if _eyed < 0.3 or past < float(DOUBT[0]): return
+	_eyed = -9.0                                               # 这一趟只来一回
+	_doubts += 1
+	if _doubts % 2 == 0 or _about or _again != 0 or _count >= 0.0: return
+	_doubt = 0.0
+	look_back(p.feet() - Vector2(0, 16), float(DOUBT[1]))
+	law.sfx("clay_bell", float(_voice("pitch")) * 0.85)
 
 func _shake(how: Array) -> void:
 	_jar = 0.0
@@ -1211,9 +1295,17 @@ func _shake(how: Array) -> void:
 func _process(dt: float) -> void:
 	var p: Vector2 = main.player.feet()
 	var want: float = 0.0 if _lost_her() or state == SLEEP else weight(at.x - p.x) * _level() * (led.heavy() if rule.has("lid") and is_instance_valid(led) else 1.0)
+	if rule.has("shut") and state == FLY: want *= lerpf(EYE_SHUT, 1.0, _power)      # 一睁眼天就黑，合上又亮回来
 	press = move_toward(press, want, dt * (3.0 if absf(want - press) < 0.1 else 1.4))                  # 她被放回路口、换了地方的时候也是慢慢变
 	var q: Dictionary = spec["先后"]
-	quiet = lerpf(smoothstep(0.0, float(q["布"]), press), smoothstep(float(q["布回"][0]), float(q["布回"][1]), press), ebb)
+	var still: float = lerpf(smoothstep(0.0, float(q["布"]), press), smoothstep(float(q["布回"][0]), float(q["布回"][1]), press), ebb)
+	if rule.has("shut") and state == FLY:                      # 木头人：眼睛一合上街上的人就动，眼皮一抖又都停住
+		still = 0.0 if _parked(_t) < 0.0 else smoothstep(0.0, float(q["布"]), press)
+		still = move_toward(quiet, still, dt * 5.0)
+	elif rule.has("hush") and state == FLY:                    # 来回很短的：灯到跟前才缩，一过去就松。不然人一直缩着
+		var gap: float = (at.x - p.x) * way
+		still = move_toward(quiet, 1.0 if press > 0.05 and gap > -float(rule.hush[0]) and gap < float(rule.hush[1]) else 0.0, dt * 5.0)
+	quiet = still
 	law.weigh()
 	_sing(dt)
 	_scare(dt)
@@ -1233,7 +1325,8 @@ func _process(dt: float) -> void:
 	_eye.position = _hull.position
 	_wire.position = _hull.position
 	if rule.has("lid") and is_instance_valid(led): for n: Node2D in [_hull, _eye, _wire]: n.rotation = led.turns() * PI / 2.0
-	_drain.visible = press > 0.001
+	var dip: float = _dip(dt)
+	_drain.visible = press > 0.001 or dip > 0.0              # 来回短的那两只，铃响的时候天还没开始暗
 	_copy.visible = _drain.visible
 	_drain.position = area.origin
 	_sand.visible = press > 0.0
@@ -1255,7 +1348,7 @@ func _process(dt: float) -> void:
 		_push(_sand, line)
 		_push(_drain, line)
 		_push(_drain, {"way": float(way), "dark": _power})
-	if _drain.visible: _push(_drain, {"much": press, "corner": area.origin, "lens": eye.round(), "ebb": ebb, "her": p.round(), "power": _power if near else 0.0})
+	if _drain.visible: _push(_drain, {"much": press, "blink": float(DIP[1]) * dip, "corner": area.origin, "lens": eye.round(), "ebb": ebb, "her": p.round(), "power": _power if near else 0.0})
 	_push(_rim, {"k": smoothstep(0.35, 0.8, press)})
 	_rim.queue_redraw()
 	_left += dt
@@ -1316,11 +1409,15 @@ func _sing(_dt: float) -> void:
 		if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(HUM): return
 		_hum = AudioStreamPlayer.new()
 		_hum.stream = load(HUM)
+		if _hum.stream is AudioStreamWAV:                         # 首尾接得上，一直转
+			_hum.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			_hum.stream.loop_end = roundi(_hum.stream.get_length() * _hum.stream.mix_rate)
 		_hum.volume_db = -80.0
 		add_child(_hum)
 		_hum.play()
 	_hum.volume_db = linear_to_db(maxf(press * press, 0.0001)) - 4.0
-	_hum.pitch_scale = 0.92 + 0.08 * press
+	_strain = move_toward(_strain, 1.0 if state in [GRAB, LIFT, BITE] else 0.0, _dt * 1.6)      # 往上提她的时候使着劲，嗡声拔高，飞开再落回来
+	_hum.pitch_scale = (0.92 + 0.08 * press + 0.2 * _strain) * float(_voice("hum"))
 
 # ================================================================ 画
 ## 东西的长影子：倒着铺在土坡上，背着飞碟的灯歪过去。灯远就又长又斜，灯到了头顶缩成脚边一小摊；直着往下铺会像倒影
@@ -1389,13 +1486,13 @@ func _sow() -> void:
 	m.shader = load("res://scripts/drone_dust.gdshader")
 	_sand.material = m
 	add_child(_sand)
-	_push(_sand, {"lay_a": a, "lay_b": b, "near_far": Vector2(float(spec["最重"]), float(rule.warn)), "home_x": home.x, "bright": hue["沙亮"], "dim": hue["沙暗"]})
+	_push(_sand, {"lay_a": a, "lay_b": b, "near_far": Vector2(float(spec["最重"]), _far()), "home_x": home.x, "bright": hue["沙亮"], "dim": hue["沙暗"]})
 
 ## 灯扫过她变成的东西：微微发抖
 func _shiver() -> void:
 	var look: Node2D = main.player.look
 	var fake: Sprite2D = look.get("_fake") as Sprite2D
-	var on: bool = fake != null and state in [FLY, HOVER, BACK] and look.disguised() and (state == HOVER or lit(main.player.feet()))
+	var on: bool = fake != null and state in [FLY, HOVER, BACK] and look.disguised() and (state == HOVER or _doubt >= 0.0 or lit(main.player.feet()))
 	var beat := floorf(_clock / 0.1)
 	_totter(fake if on and state == HOVER else null)
 	if on:

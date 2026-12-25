@@ -8,14 +8,14 @@ B=json.loads((R/'cloud_steam/data/doors.json').read_text())['houses']; P=Image.o
 def 图(k,n): b,h=k.split('/'); f=N/b/'houses'/h/(n+'.png'); return Image.open(f).convert('RGBA') if f.exists() else None
 def 一扇(k,i,新=False):
     d=B[k]['doors'][i]; x0,y0,x1,y1=[int(v) for v in d['hole']]; w=名.get(k.split('/')[1],k); w='大缸茶铺' if k=='sand_qu_s2/gang' else '凉了的窑'+('西头','东头')[i] if k=='sand_yaopo/yao' else '通铺'+('西门','东门')[i] if k=='sand_yaopo/pu' else w
-    夹=新夹/w; 用新=新 and (夹/'门_0.png').exists(); 凉=k.startswith('sand_lg'); 墙=图(k,'前墙'); 屋,身=图(k,'室内'),图(k,'屋身'); r=[]
+    夹=新夹/w; 用新=新 and (夹/'洞影.png').exists(); 门夹_=夹 if (夹/'门_0.png').exists() else 新夹.parents[2]/'门'/w; 凉=k.startswith('sand_lg'); 墙=图(k,'前墙'); 屋,身=图(k,'室内'),图(k,'屋身'); r=[]
     K=[0,2,4] if d.get('kind')=='木' else [0,1,3] if d.get('kind') else [0]
     for f in K:
         W=Image.new('RGBA',墙.size,(0,0,0,0))
         if 凉: 墙_=屋; W.alpha_composite(屋)
         for q in ([身] if 身 else [])+([屋] if not 凉 else []): W.alpha_composite(q.crop((0,0,*W.size)))
         if not 凉: W.alpha_composite(墙)
-        if 用新: W.alpha_composite(Image.open(夹/'洞影.png').convert('RGBA')); W.alpha_composite(Image.open(夹/f'门_{f}.png').convert('RGBA'))
+        if 用新: W.alpha_composite(Image.open(夹/'洞影.png').convert('RGBA')); W.alpha_composite(Image.open(门夹_/f'门_{f}.png').convert('RGBA'))
         else:
             if 'shade' in d: c=d['shade']; W.alpha_composite(P.crop((c[0],c[1],c[0]+c[2],c[1]+c[3])),tuple(d['shade_at']))
             if d.get('kind'): c=d['cell']; W.alpha_composite(P.crop((c[0]+c[2]*f,c[1],c[0]+c[2]*(f+1),c[1]+c[3])),tuple(d['at']))

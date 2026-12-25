@@ -35,7 +35,7 @@ def main():
         for i, t in enumerate(h["tiles"]):
             add("sand_huaishu", "踩_瓦", f"{n}{i}", {"cells": t["cells"]}, t["x"] + t["w"] / 2, t["y"], t["w"], left=t["x"], foot=t["foot"], **({"loose": True} if i in h["loose"] else {}))
     for n, q in J["土顶"].items():
-        ax, ay = AT[q["block"]]; add(q["block"], "踩_土顶", n, None, (q["x0"] + q["x1"]) / 2, q["y"], q["x1"] - q["x0"], x0=q["x0"], x1=q["x1"], hops=[{**h, "at": [h["at"][0] - ax, h["at"][1] - ay]} for h in q["hops"]])
+        ax, ay = AT[q["block"]]; add(q["block"], q.get("kind", "踩_土顶"), n, None, (q["x0"] + q["x1"]) / 2, q["y"], q["x1"] - q["x0"], x0=q["x0"], x1=q["x1"], hops=[{**h, "at": [h["at"][0] - ax, h["at"][1] - ay]} for h in q["hops"]])
     for f in (R / "data/maps").glob("touch_踩_*.json"): f.unlink()
     for b, q in B.items():
         xs = [v for t in q["things"] for v in (t["x"] - t["w"] / 2, t["x"] + t["w"] / 2)]; ys = [t["y"] for t in q["things"]]

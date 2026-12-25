@@ -1,6 +1,6 @@
 """凉沟前景的看图：拍(镇x,镇y,晚,模) 模= '全' | '只'（只有前景，透明底）| '无'（拿掉前景）。待画的新前景在 前景新/位置.json，有就摆进去（新=False 不摆）。
-  python3 -W ignore -B 看前景.py 普查      48 屏前景单独排一张，量每屏"""
-import sys; 命 = sys.argv[1:]; sys.argv = ['x']; import 看黑道 as K, builtins, json, numpy as np; from PIL import Image, ImageDraw, ImageFont
+  python3 -W ignore -B 看前景.py 普查 [新] [起 止]      48 屏前景单独排一张，量每屏。一次跑十几屏（0 16、16 32、32 48），接着上一段画"""
+import sys; from pathlib import Path; 命 = sys.argv[1:]; sys.argv = ['x']; import 看黑道 as K, builtins, json, numpy as np; from PIL import Image, ImageDraw, ImageFont
 S = K.K; D = K.D; R = S.R; 夹 = D.SRC / '前景新'; 站 = [tuple(p) for p in json.loads((D.SRC / '重复的/站.json').read_text())]; 字 = lambda n: ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc', n)
 改 = [('_c = {}\n', '_c = {}\nclass _图:\n    def open(p):\n        for k, v in _换.items():\n            if str(p).endswith(k[6:]): return v.copy()\n        if str(p).endswith("近岸_沟底.png") and _换: return _岸.copy()\n        return _真.open(p)\n_真, Image_ = Image, Image\n'),
      ('FRONT = {', '_改前(G)\nFRONT = {'), ('add(501, lambda im: eyes(im, True))', 'add(502, lambda im: eyes(im, True))'),
@@ -27,12 +27,12 @@ def 量(p, 晚=False, 新=True):
     return a, m, 人, dict(占=n / m.size, 挡人=float((m & 人).sum() / max(人.sum(), 1)))
 if __name__ == '__main__' and '普查' in 命:
     from scipy import ndimage as ND
-    新 = '新' in 命; o = Image.new('RGB', (6 * 324, 8 * 202), (30, 26, 22)); d = ImageDraw.Draw(o); 表 = []
-    for i, p in enumerate(站):
+    新 = '新' in 命; 段 = [int(k) for k in 命 if k.isdigit()] or [0, 48]; 出 = 夹 / '看'; 出.mkdir(parents=True, exist_ok=True); 名 = 出 / f"普查_{'改后' if 新 else '改前'}"; 接 = 段[0] > 0; o = Image.open(f'{名}.png') if 接 else Image.new('RGB', (6 * 324, 8 * 202), (30, 26, 22)); d = ImageDraw.Draw(o); 表 = json.loads(Path(f'{名}.json').read_text())[:段[0]] if 接 else []
+    for i, p in list(enumerate(站))[slice(*段)]:
         a, m, 人, q = 量(p, 新=新); b = np.full((270, 480, 3), (196, 180, 158), np.uint8); b[人] = (214, 96, 70); b[m] = a[m][:, :3]; 边 = 人 & ~ND.binary_erosion(人); b[边 & m] = (255, 60, 60)
         L = a[..., :3].astype(float) @ (.299, .587, .114); 平 = 0.
         if m.sum() > 400: s = ND.uniform_filter(L, 9); v = ND.uniform_filter(L * L, 9) - s * s; 内 = ND.binary_erosion(m, iterations=5); 平 = float((v[内] < 6).mean()) if 内.sum() > 300 else 0.
         lab, k = ND.label(m); 高 = max([s[0].stop - s[0].start for s in ND.find_objects(lab)] or [0]); q |= dict(平=平, 高=高); 表.append(q)
         im = Image.fromarray(b).resize((320, 180), Image.BOX); x, y = i % 6 * 324, i // 6 * 202; o.paste(im, (x, y + 18)); d.text((x + 3, y + 2), f"{i}  占{q['占']:.0%} 平{平:.0%} 高{高} 挡{q['挡人']:.0%}", font=字(12), fill='white')
-    出 = 夹 / '看'; 出.mkdir(parents=True, exist_ok=True); o.save(出 / f"普查_{'改后' if 新 else '改前'}.png"); json.dump(表, open(出 / f"普查_{'改后' if 新 else '改前'}.json", 'w'), ensure_ascii=False); print(o.size)
+    o.save(f'{名}.png'); Path(f'{名}.json').write_text(json.dumps(表, ensure_ascii=False)); print(o.size)
     for i, q in enumerate(表): print(i, 站[i], {k: round(v, 2) for k, v in q.items()})

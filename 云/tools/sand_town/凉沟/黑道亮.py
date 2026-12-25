@@ -2,7 +2,7 @@
 西口照进来的、洞顶石缝漏下来的一线（落在滴水的那摊水上）、墙上两块湿了反光的、东头出口的绿。没光的地方到深暖褐为止。
 游戏里人走进洞以后 cave_eyes.gdshader 还要把 x 150～460 压掉四成，这里照那个数先补回来，那份代码不用改。坐标是沟坐标。
   python3 -B 黑道亮.py     全画，存到 凉沟/黑道亮/（原稿不动）"""
-from 件 import *; import 打散 as D; from scipy import ndimage as N
+from pathlib import Path; from 件 import *; import 打散 as D; from scipy import ndimage as N
 SRC = D.SRC; OUT = SRC / '黑道亮'; X0, Y0 = -20, 1670
 def 开(p): f = D.OUT / p; return np.array(Image.open(f if f.exists() else D.源(p)).convert('RGBA'))
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
@@ -47,10 +47,6 @@ def 一线(X, Y, L, C, h, 根):
     for c, w, a, b, 亮 in 股:
         z = 在 & (np.abs(u - c - 抖) < w) & (t >= a) & (t <= b); z1 = z & ~影; L = L + z1 * 亮 * np.where(np.abs(u - c - 抖) < w * .5, 1.25, .85) * (.75 + .35 * t); w_ = z1 * .55; C, h = 混(C, h, w_, .050, 78)
     照着 = 根 & ~np.roll(根, 1, 0) & 在 & (np.abs(u) < 5 + 7 * t); 二 = 根 & np.roll(照着, 1, 0); L = np.where(照着, .60, np.where(二, .44, L)); C = np.where(照着 | 二, .066, C); h = np.where(照着 | 二, 76, h)
-    r = np.random.RandomState(8)
-    for _ in range(13):                                                          # 光里的浮尘
-        s = r.uniform(.12, .95); y, x = int(缝顶[1] + s * (落[1] - 缝顶[1])) - Y0, int(缝顶[0] + s * (落[0] - 缝顶[0]) + r.uniform(-3, 5) * (.4 + s)) - X0
-        if not 根[y, x]: L[y, x] = max(L[y, x], .46); C[y, x] = .055; h[y, x] = 80
     return L, C, h
 def 改顶(L, C, h, X, Y, 顶):
     """洞顶九道裂缝原来是一个模子隔着一样远摆的：抹掉，换成四道长短、走向都不一样的，其中一道透光"""
@@ -147,7 +143,7 @@ def 筐():
     a = 开('黑道/件/洞里的烂筐.png'); 实 = a[..., 3] > 0; Y, X = np.mgrid[:a.shape[0], :a.shape[1]].astype(float); L, C, h = 拆(a); a[实, :3] = 出色(底(L) + .05 * (L > .24) * (X < 13), C, h, X + 510)[实]; return a
 def 湿石头():
     """东头那块：样子照游戏里那张（sand-land 画的），身子原来全黑、像个洞，只把身子提到看得出是石头"""
-    a = np.array(Image.open(D.CL / 'cloud_steam/art/newlook/areas/sand_lg_an/props/洞里的湿石头.png').convert('RGBA')); 实 = a[..., 3] > 0; Y, X = np.mgrid[:a.shape[0], :a.shape[1]].astype(float); L, C, h = 拆(a); 身 = 实 & (L < .36); n = 种噪(X * 1, Y, 3); O = np.where(身, .235 + .10 * np.clip((X - 8) / 25, 0, 1) * np.clip(1 - Y / 26, 0, 1) + (L - np.median(L[身])) * .8, L); a[实, :3] = 出色(O, np.maximum(C, .036), np.where(身, 108, h), X + 784, False)[实]; return a
+    a = np.array(Image.open(Path(__file__).resolve().parent / '底_洞里的湿石头.png').convert('RGBA')); 实 = a[..., 3] > 0; Y, X = np.mgrid[:a.shape[0], :a.shape[1]].astype(float); L, C, h = 拆(a); 身 = 实 & (L < .36); n = 种噪(X * 1, Y, 3); O = np.where(身, .235 + .10 * np.clip((X - 8) / 25, 0, 1) * np.clip(1 - Y / 26, 0, 1) + (L - np.median(L[身])) * .8, L); a[实, :3] = 出色(O, np.maximum(C, .036), np.where(身, 108, h), X + 784, False)[实]; return a
 def 全():
     w, 脚 = 墙(), 脚下(); return {'黑道/5_洞壁.png': w, '黑道/8_脚下.png': 脚, '洞口/2_洞口石壁.png': 洞口墙(w), '洞口/4_东口厚边.png': 厚边('4_东口厚边', 935, 1490, w), '洞口/5_崖柱厚边_里.png': 厚边('5_崖柱厚边_里', 0, 1490, 路_=脚), '洞口/1_崖柱厚边_外.png': 厚边('1_崖柱厚边_外', -140, 1490), '黑道/10_前景远.png': 前根(), '黑道/件/洞里的土块.png': 土块(), '黑道/件/洞里的烂筐.png': 筐(), '黑道/件/洞里的湿石头.png': 湿石头()}
 if __name__ == '__main__':

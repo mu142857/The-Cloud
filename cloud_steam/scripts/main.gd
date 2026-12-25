@@ -333,6 +333,7 @@ func load_area(id: String, entry: String) -> void:
 	if newlook: area.add_child((load("res://scripts/extra_pack.gd") as GDScript).new())      # 把干粮放在数哥脚边，他多数出一包，抱回去还了
 	if newlook: area.add_child((load("res://scripts/tale_stop.gd") as GDScript).new())      # 说书的卖关子时，在台前变一下身
 	if newlook: area.add_child((load("res://scripts/goose_home.gd") as GDScript).new())      # 换地方的日子：拿着菜把鹅领回菜摊
+	if newlook: area.add_child((load("res://scripts/pairs.gd") as GDScript).new())      # 挨着的两个人有来有往
 	if newlook: area.add_child((load("res://scripts/nap_pick.gd") as GDScript).new())      # 换地方的日子傍晚：茶馆二楼，快手睡着了，怀里一串陶片
 	player.look.set_env(ENVS.get(str(world.planets.get(planet_of.get(id, ""), {}).get("env", "")), {}))
 	if area.stream:

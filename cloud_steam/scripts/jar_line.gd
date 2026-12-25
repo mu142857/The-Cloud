@@ -21,6 +21,8 @@ const LOW := 2.0                         # 席子在他前头，低两像素
 const MAT := 2.0                         # 席子多厚
 const STRAW: Array[Color] = [Color8(232, 196, 138), Color8(196, 148, 96), Color8(140, 92, 54), Color8(86, 43, 30)]
 const WATER := Color8(236, 214, 172)
+const HAT := "res://art/newlook/next_day/破草帽.png"      # 她混进来偷过以后，隔一天：排头后面有一只罐子也扣着帽子。tools/next_day_bits.py
+const HAT_DAY := "jar_day"               # day.json 的「隔天」
 const SKIN: Array[Color] = [Color8(118, 53, 58), Color8(145, 72, 62), Color8(172, 94, 71), Color8(199, 118, 86)]
 
 var area: Node2D
@@ -68,6 +70,13 @@ var _bubble: Node2D
 var _rug: Node2D                         # 席子和等着的罐子，挂在他身上，画在他前头、她后头
 var _back: Node2D                        # 舀好的几只，从他身后过去，不挡他的腰包
 var _top: Node2D                         # 她前头的：触手、水点、飞进来的把手
+
+var _hat: Texture2D
+var _hat_on: Dictionary = {}             # 戴帽子的那只，空的 = 今天没有
+var _hat_at: Vector2 = Vector2.ZERO      # 帽檐底下正中
+var _hat_v: Vector2 = Vector2.ZERO
+var _hat_today: bool = false
+var _hat_off: bool = false               # 轮到它舀水，帽子掉在旁边了
 
 func _ready() -> void:
 	area = get_parent() as Node2D
@@ -140,6 +149,35 @@ func _set_out() -> void:
 	for i in _row.length():
 		if _row[i] == "_": continue
 		jars.append({"slot": i, "x": slot_x(i), "pot": int(pots[i]), "water": 1.0 if _row[i] == "F" else 0.5 if _row[i] == "H" else 0.0, "sink": 0.0, "sv": 0.0, "wob": 9.0})
+	_hat_on = {}
+	_hat_off = false
+	_hat_today = main.flag(HAT_DAY)
+	if not _hat_today or not ResourceLoader.exists(HAT): return
+	if _hat == null: _hat = load(HAT)
+	for j: Dictionary in jars: if int(j.slot) > front and str(j.pot) == "4": _hat_on = j
+	_hat_at = Vector2.INF
+
+func _hat_home() -> Vector2:
+	return _mouth(_hat_on) + Vector2(_wobble(_hat_on), 4.0)
+
+## 帽子慢半拍跟着罐子；席子一拽，轮到它了，帽子滑下来搁在席子上
+func _hats(dt: float) -> void:
+	if _hat_on.is_empty(): return
+	if _hat_at == Vector2.INF: _hat_at = _hat_home()
+	if not _hat_off:
+		_hat_v += ((_hat_home() - _hat_at) * 420.0 - _hat_v * 26.0) * dt
+		_hat_at += _hat_v * dt
+		if int(_hat_on.slot) <= front:
+			_hat_off = true
+			_hat_v = Vector2(-26.0, -70.0)
+		return
+	var low: float = _ground(_hat_at.x) + LOW
+	if _hat_at.y >= low and _hat_v.y >= 0.0:
+		_hat_at.y = low
+		_hat_v = Vector2.ZERO
+		return
+	_hat_v.y += 620.0 * dt
+	_hat_at += _hat_v * dt
 
 ## 摆出来的时候已经舀好几只了
 func _start() -> int:
@@ -520,7 +558,7 @@ func _physics_process(dt: float) -> void:
 		_gone()
 	var home: Vector2 = position + Vector2(float(q.stand), float(q.y))
 	var close: bool = absf(main.cam_pos.x + main.VIEW.x / 2.0 - home.x) < 480.0 and absf(main.cam_pos.y + main.VIEW.y / 2.0 - home.y) < 300.0
-	if not close and her.is_empty() and law.unseen(home) and law.unseen(home + Vector2(-150, 0)) and law.unseen(home + Vector2(100, 0)) and (front > _start() or _wise != main.flag(FLAG)):
+	if not close and her.is_empty() and law.unseen(home) and law.unseen(home + Vector2(-150, 0)) and law.unseen(home + Vector2(100, 0)) and (front > _start() or _wise != main.flag(FLAG) or _hat_today != main.flag(HAT_DAY)):
 		_set_out()
 		_step_to("rest")
 	var still: bool = main.air != null and float(main.air.hush) >= 0.6      # 飞碟在头顶：谁都不动
@@ -532,6 +570,7 @@ func _physics_process(dt: float) -> void:
 	for j: Dictionary in jars:
 		_spring(j, dt)
 		_leak(j, dt)
+	_hats(dt)
 	if not her.is_empty():
 		_spring(her, dt)
 		_leak(her, dt)
@@ -665,6 +704,7 @@ func _draw_jars(on: Node2D, done: bool) -> void:
 		var tex: Texture2D = _pics[str(j.pot) + ("_满" if float(j.water) >= 1.0 else "")]
 		var y: float = roundf(_ground(float(j.x)) + float(j.sink)) + LOW - MAT + 1.0
 		on.draw_texture(tex, Vector2(roundf(float(j.x)) + _wobble(j) - floorf(tex.get_width() / 2.0), y - tex.get_height()))
+	if not _hat_on.is_empty() and _hat_at != Vector2.INF and (int(_hat_on.slot) < from) == done: on.draw_texture(_hat, _hat_at.round() - Vector2(12, 11))
 
 func _draw_mat() -> void:
 	var x0: int = int(_west())

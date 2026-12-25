@@ -316,6 +316,7 @@ func buy(pid: String, id: String, give: Dictionary, confirmed := false) -> Dicti
 		var n := mini(floori(float(over) / who(pid).takes[small]), has(pid).purse.get(small, 0))
 		if n > 0: back = {small: n}
 	return _do(func():
+		s["paid"] = true
 		_hand_over(pid, give)
 		_add(stock, id, -1)
 		_put(id, 1)
@@ -513,6 +514,17 @@ func pick_free(id: String, n := 1) -> Dictionary:
 ## 捡起地上摆着的一件（桥底下那只罐子）
 func find(id: String) -> Dictionary:
 	return _do(func(): _put(id, 1), {})
+
+## 买不起，他把卖不掉的给她：没偷过他、在这儿花过钱的才有，一家一回（spared）。不动他摊上的货
+func can_spare(pid: String) -> bool:
+	return bool(s.get("paid", false)) and is_local(pid) and not has(pid).has("spared")
+
+func spare(pid: String, id: String) -> Dictionary:
+	if not can_spare(pid): return _no("not_there")
+	return _do(func():
+		has(pid)["spared"] = true
+		_put(id, 1)
+		, {})
 
 ## 拿一件换一件：他写了 swaps 的才肯。能换返回 [给他什么, 换到什么]，不能是空的
 func can_swap(pid: String) -> Array:

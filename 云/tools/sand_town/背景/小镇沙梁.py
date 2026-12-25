@@ -1,7 +1,8 @@
 """鼓楼顶往下爬、往两边走开时，身后那片小镇（凉沟 way 里的 望远、望中、望近）原来是一层层变半透明化掉。
 改成近处的地升上来把它盖住：一道沙梁从屏幕底下往上走，梁线以下不画小镇，露出来的就是平时街上看见的那片沙地。
   小镇沙梁.py 图          出 art/sand_town/上下走一遍/小镇沙梁/沙梁.png
-  小镇沙梁.py 拼 出.png [时段] [横]   爬梯子（或者走绳桥）十二步。不改凉沟的脚本，只在内存里换掉那几行。"""
+  小镇沙梁.py 拼 出.png [时段] [横]   爬梯子（或者走绳桥）十二步。不改凉沟的脚本，只在内存里换掉那几行。
+沙梁已经装进 cloud_steam：现在作数的是 cloud_steam/tools/lianggou_make.py 的 way["dune"]，拼 直接照那份画，这里的 几成、落、收住 只留着对照。要改数告诉 sand-build。"""
 import sys, types, json, math; from pathlib import Path; import numpy as np; from PIL import Image
 H = Path(__file__).resolve().parent; CLOUD = H.parents[2]; 出 = CLOUD / 'art/sand_town/上下走一遍/小镇沙梁'
 宽, 高, 速 = 960, 60, (.62, 0)                                          # 图一圈 960 宽，左右接得上；横着比望近(.32)快、比大布(.7)慢
@@ -67,7 +68,7 @@ def 盖(t, q, cx, cy, V, night, 亮):
     return Image.fromarray(a)
 if __name__ == '__main__':
     if sys.argv[1] == '图': 图(); 图(晚色, '沙梁_傍晚'); sys.exit()
-    出图, *余 = sys.argv[2:]; 出图 = str(Path(出图).resolve()); 段 = next((x for x in 余 if x in ('noon', 'evening', 'morning')), 'noon'); 横 = '横' in 余; 筐 = '筐' in 余; 原 = '原' in 余
+    出图, *余 = sys.argv[2:]; 出图 = str(Path(出图).resolve()); 段 = next((x for x in 余 if x in ('noon', 'evening', 'morning')), 'noon'); 横 = '横' in 余; 筐 = '筐' in 余; 原 = '原' in 余 or 'V["dune"]' in (H.parents[2].parent / 'cloud_steam/tools/lianggou_look.py').read_text()      # 沙梁已经装进游戏那份，直接用它的
     sys.path.insert(0, str(H.parent / '把关')); sys.argv = ['x']; import 上下走 as U; L, M = U.L, U.M; V, P, G = M.book(); 自 = sys.modules['__main__']; 文 = M.R / 'tools/lianggou_look.py'; 码 = compile(文.read_text() if 原 else 装(文.read_text()), str(文), 'exec')
     路 = [(8099, -262 + 16 * i) for i in range(12)] if 筐 else [(5440 + 2170 + 26 * i, 2262 - 3445) for i in range(12)] if '沟底' in 余 else [(8080, -88), (8130, -88)] + [(8154 + 34 * i, round(-88 + 34 * i * 238 / 374)) for i in range(10)] if 横 else [(7958, -88 + 17 * i) for i in range(12)]
     if '半' in 余: 路 = 路[::2]

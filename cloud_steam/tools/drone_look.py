@@ -134,7 +134,7 @@ def body(a, cx, cy, dx, dy, look, t):
     def tip(x, y): q = math.radians(b["歪"][row]); u, v = x - b["绕"][0], y - b["绕"][1]; return round(u * math.cos(q) - v * math.sin(q) - u), round(u * math.sin(q) + v * math.cos(q) - v)
     def cel(n, col, r, off=(0, 0), x=0, w=W_):
         s = np.array(KIT[n].crop((col * W_ + x, r * H_, col * W_ + x + w, r * H_ + H_))).astype(float); X, Y = ox + off[0] + x, oy + off[1]
-        s = s[max(-Y, 0):270 - Y, max(-X, 0):480 - X]
+        s = s[max(-Y, 0):270 - Y, max(-X, 0):max(480 - X, 0)]
         if not s.size: return
         z = a[max(Y, 0):max(Y, 0) + s.shape[0], max(X, 0):max(X, 0) + s.shape[1]]; al = s[..., 3:] / 255; z[:] = z * (1 - al) + s[..., :3] * (1 if n == "眼" else INK) * al
     col = min(max(round((look["lag"] + 1.5 * math.sin(t * 2.1) + 10) / 2), 0), 10); cel("断线", col, 0, tip(31, 45), 0, 62); cel("断线", col, 0, tip(95, 45), 62, 62)

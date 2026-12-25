@@ -4,7 +4,7 @@
   尘河给每一片一个次序，能一片一片少下去；傍晚按一张颜色对照表染，出成现成的图。
 坐标跟 新天.py 一样：屏幕 x = 层x - round(横速*(镜头x - 起))，屏幕 y = 层y + 沙高 - round(竖速*(镜头y - 181))。"""
 import json; from 新天 import *; import 新天 as N
-D = ROOT / 'art/sand_town/背景/天'; 顶加 = 60; SW, SH = 800, 560            # 天往上再多画 60 行，傍晚整张往下挪 54 不露空；沙墙 800×560
+D = ROOT / 'art/sand_town/背景/天'; 台速 = (.07, .06); 顶加 = 60; SW, SH = 800, 560            # 天往上再多画 60 行，傍晚整张往下挪 54 不露空；沙墙 800×560
 沙暗 = ramp([(.700, .080, 36), (.755, .078, 40), (.80, .078, 48), (.845, .076, 58), (.885, .072, 68), (.925, .066, 78)], 17)
 def 换布(w, h):
     N.W, N.HT = w, h; N.YY, N.XX = np.mgrid[0:h, 0:w].astype(float); N.YY -= UP
@@ -230,5 +230,6 @@ if __name__ == '__main__':
     做 = sys.argv[1:] or ['图', '数', '查']
     if '图' in 做: 出图()
     if '数' in 做: 出数据()
+    if '图' in 做 or '数' in 做: import subprocess; subprocess.run([sys.executable, '-B', str(HERE / '高台加宽.py'), '出'], check=True)      # 高台、它的傍晚图、沙影由 高台加宽.py 出（960 宽、横速 .07），上面写的 720 宽那张只是样张
     if '查' in 做: 查()
     if '墙' in 做: im = 沙墙(); Image.fromarray(im).save(D / '沙墙.png', optimize=True)

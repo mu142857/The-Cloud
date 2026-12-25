@@ -327,7 +327,7 @@ func _play(dt: float) -> void:
 	_fowl.play("walk" if _bird in [SHOOED, LEAVING] else "honk" if _tilt >= 0.0 else "idle", 1 if _bird == SITS or _bird == MOVED else -1, dt)
 	if main.air != null and main.air.mats.has("world"):
 		for n: Node2D in [_back, _front]: n.material = main.air.mats.world
-		for n: Node2D in [_man, _fowl]: n._spr.material = main.air.mats.world
+		for n: Node2D in [_man, _fowl]: main.air.dress(n)
 	_back.queue_redraw()
 	_front.queue_redraw()
 

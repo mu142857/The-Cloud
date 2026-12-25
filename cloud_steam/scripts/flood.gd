@@ -37,6 +37,16 @@ var _wag: float = 9.0                   # 细腰的那块石墩给踩了一下�
 var _trod: bool = false
 var _proud: float = 0.0                  # 头一回走通，站在东头还等几秒：下一道浪过来的时候镜头回头看一眼
 
+# 大喝水的没了，隔一天：没人催了，有人在第三块石墩上垒了一小摞石子。她落上来，摞子晃一晃，最上头那颗滚下去；走开再来又在上头
+const PILE := "res://art/newlook/next_day/石摞.png"      # tools/next_day_bits.py
+const PILE_DAY := "canal_day"
+const PILE_ON := 2
+const PILE_UP: Array[Vector2] = [Vector2(0, 0), Vector2(1, -5), Vector2(-1, -9), Vector2(-1, -12)]      # 四颗，脚底正中离底下那颗多远
+var _pile: Texture2D
+var _pile_t: float = 9.0                 # 晃了几秒
+var _pile_fell: float = -1.0             # 顶上那颗滚下去几秒了，-1 = 还在
+var _pile_trod: bool = false
+
 var _near: bool = false
 var _live: bool = false                  # 这会儿路上那道浪是真来了的
 var _w: float = -9.0                     # 浪头过梯脚几秒，没有浪是 -9
@@ -102,6 +112,7 @@ func build(l: Node) -> void:
 		for i: int in area.town.props.size():
 			if str(area.town.props[i].spec.id).ends_with(n): _floats.append({"i": i, "at": all.floats[n]})
 	_live = _coming()
+	if ResourceLoader.exists(PILE): _pile = load(PILE)
 	if all.has("lure") and ["盒", "板"].all(func(n: String) -> bool: return ResourceLoader.exists("res://art/newlook/box/%s.png" % n)):
 		var her: GDScript = load("res://scripts/music_box.gd")
 		if her != null and her.can_instantiate():
@@ -214,6 +225,7 @@ func _physics_process(dt: float) -> void:
 	if not _live or _w > 6.8: _w = -9.0
 	_drift(dt)
 	_touch(p, f, dt)
+	if _piled(): _nudge(p, f, dt)
 	if not _her.is_empty(): _carry(dt)
 	else:
 		_track(p, f)
@@ -222,6 +234,37 @@ func _physics_process(dt: float) -> void:
 	_look_back(f, dt)
 	_float_all(u)
 	_sounds(f, u, dt)
+
+func _piled() -> bool:
+	return _pile != null and main.flag(PILE_DAY) and main.flag(str(all.gone)) and _stands(PILE_ON)
+
+func _pile_foot() -> Vector2:
+	return Vector2(roundf(_mid(PILE_ON)) - 7.0, _top(PILE_ON) + 1.0)
+
+func _nudge(p: CharacterBody2D, f: Vector2, dt: float) -> void:
+	_pile_t += dt
+	if _pile_fell >= 0.0:
+		_pile_fell += dt
+		if absf(f.x - _mid(PILE_ON)) > 320.0: _pile_fell = -1.0
+	var on: bool = p.state == "ground" and _on(f.x) == PILE_ON and absf(f.y - _top(PILE_ON)) < 5.0
+	if on and not _pile_trod:
+		_pile_t = 0.0
+		if _pile_fell < 0.0:
+			_pile_fell = 0.0
+			_voice("crumbs")
+	_pile_trod = on
+
+func _draw_pile() -> void:
+	var foot: Vector2 = _pile_foot()
+	for i: int in 4:
+		var at: Vector2 = foot + PILE_UP[i]
+		at.x += roundf(0.55 * i * exp(-3.2 * _pile_t) * sin(15.0 * _pile_t - 0.5 * i))
+		if i == 3 and _pile_fell >= 0.0:                      # 先晃 0.3 秒再滚：往西蹦下石墩，落在路上
+			var u: float = maxf(_pile_fell - 0.3, 0.0)
+			var x: float = at.x - minf(u, 0.75) * 44.0
+			var low: float = _top(PILE_ON) + 1.0 if x > float(all.stones[PILE_ON][0]) - 2.0 else road(x) + 1.0
+			at = Vector2(x, minf(at.y - 40.0 * u + 330.0 * u * u, low))
+		draw_texture_rect_region(_pile, Rect2(at.round() - Vector2(7, 9), Vector2(14, 9)), Rect2(14 * i, 0, 14, 9))
 
 ## 水没来的时候碰一碰：螃蟹往旁边横一步，等一会儿再挪回来；细腰的那块石墩踩上去晃一下，腰上掉渣
 func _touch(p: CharacterBody2D, f: Vector2, dt: float) -> void:
@@ -553,6 +596,7 @@ func _draw() -> void:
 			continue
 		var wag: float = roundf(1.7 * exp(-3.0 * _wag) * sin(13.0 * _wag)) if k == int(all.again.down) and _wag < 1.2 else 0.0
 		draw_texture_rect_region(_stones, Rect2(roundf(_mid(k)) - 38.0 + wag, roundf(road(_mid(k))) - 31.0, 76, 38), Rect2(76 * k, 0, 76, 38))
+	if _piled(): _draw_pile()
 	for n: int in all.crabs.size():
 		var c: Vector2 = _sidle(n, _crab_at(n, u)).round()
 		var busy: bool = _shy.has(n) and (float(_shy[n].t) < SHY[0] or float(_shy[n].t) > SHY[1] and float(_shy[n].t) < SHY[2])

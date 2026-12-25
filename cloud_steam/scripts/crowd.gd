@@ -42,7 +42,10 @@ var over := {}                                    # 哪一段换成多密、从�
 var _pool: Array[Sprite2D] = []
 var _part := ""                                   # 现在站着的是哪一段的人
 var _clock := 0.0
+var _tense := false                                # 飞碟还压着
+var _bold := {}                                   # 它刚走，头一个探头的是谁
 var _seed := 1
+var _named: Array[int] = []                        # 这会儿正当着有名字的人站在街上的那几张脸（world.json 写了 only 的，现在只有小果壳），路人里不抽
 var goose := Vector2.INF                          # 正小跑的那只鹅脚在哪（世界坐标），goose_home.gd 每个物理帧写；没在跑是 INF
 var goose_way := 1.0
 static var _sheets := []
@@ -74,6 +77,10 @@ func reset() -> void:
 	var mine := []                                  # 已经站了人的地方，[x, y]
 	var keepers: Array[Dictionary] = []
 	var all := []                                   # 全部守摊的，这会儿不在的也算：早上晚上才是同一个
+	for s: Dictionary in area.main.world.planets.get(area.main.planet_of.get(area.id, ""), {}).get("residents", []):          # 守摊的一整天一张脸，所以不管这会儿他在不在，离他一屏以内的都不用他的脸
+		if s.has("only"): for b in area.book.blocks: if b.id == s.area:
+			var spot: Vector2 = b.rect.position + Vector2(s.at, s.y) - at
+			all.append({"who": int(str(s.who).trim_prefix("sand_crowd_")) - 1, "x0": spot.x, "x1": spot.x, "line": [[spot.x, spot.y]]})
 	for k in spec.keepers:
 		var no := _num(k.shop)
 		var who := int(k.look) - 1 if k.has("look") else _unlike({"who": no, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]]}, all)
@@ -121,9 +128,11 @@ func reset() -> void:
 			x = knot[-1].x0 + gap
 		if f.has("ahead") and f.b < float(f.ahead): people.append({"id": f.id, "who": _num(f.id), "x0": float(f.ahead), "x1": float(f.ahead), "line": f.line, "facing": 1, "t0": 0.0, "halt": 0.3, "act": "haggle", "home": "", "ahead": true})
 	var done := keepers.duplicate()
+	_named = _faces(part)
 	for p in people:
 		p.who = _unlike(p, done)
 		done.append(p)
+	_named.clear()
 	people.append_array(keepers)
 
 ## 天自己往下走的时候（day.gd）：看得见的旧人（old）接着待着，出了镜头再走；新来的（wait）等他那块地方出了镜头再上。返回还有没有没换的
@@ -168,6 +177,7 @@ func _unlike(p: Dictionary, done: Array) -> int:
 	var most := -9.0
 	for i in WHO - 1:
 		var who := _pick(int(p.who) % (WHO - 1) + i * 7)
+		if who in _named: continue
 		var far := 9.0
 		for q in done:
 			if KIN[q.who] != KIN[who]: continue
@@ -178,6 +188,15 @@ func _unlike(p: Dictionary, done: Array) -> int:
 			best = who
 		if far >= 1.0: break
 	return best
+
+## 用路人的脸、又有名字的（world.json 写了 only），这一段在街上的是哪几张脸
+func _faces(part: String) -> Array[int]:
+	var out: Array[int] = []
+	var planet: Dictionary = area.main.world.planets.get(area.main.planet_of.get(area.id, ""), {})
+	for s: Dictionary in planet.get("residents", []):
+		if s.has("only") and part in s.get("when", [part]) and (not s.has("if") or area.main.flag(s["if"])) and not (s.has("unless") and area.main.flag(s["unless"])):
+			out.append(int(str(s.who).trim_prefix("sand_crowd_")) - 1)
+	return out
 
 ## 两个人最近的时候隔几个屏，1 以上就不会同时看见
 func _apart(p: Dictionary, q: Dictionary) -> float:
@@ -245,6 +264,9 @@ func _process(dt: float) -> void:
 	var view := Rect2(area.origin - at, Vector2(480, 270)).grow(EDGE)
 	var n := 0
 	var hush: float = area.main.air.hush if area.main.air else 0.0
+	if _tense and hush < 0.6: _bold = _nearest()
+	if hush >= 0.6: _bold = {}
+	_tense = hush >= 0.6
 	for p in people:
 		if p.has("wait"): continue
 		if hush > 0.0 or p.has("quiet"): _ease(p, hush, dt)
@@ -252,6 +274,7 @@ func _process(dt: float) -> void:
 		var off: bool = p.has("go") and _clock >= p.go.t
 		if not off and (maxf(p.x0, p.x1) < view.position.x or minf(p.x0, p.x1) > view.end.x): continue
 		var a := _leaving(p) if off else _now(p)
+		if p.get("peek", 9.0) < RESIDENT.PEEK: a.facing = RESIDENT.glance_way(p.peek, area.main.people.law.gone_way)
 		if a.x < view.position.x or a.x > view.end.x: continue
 		var y := roundf(_y(p.go.line if off else p.line, a.x))
 		if not off and p.x0 == p.x1 and p.has("id") and (p.has("aside") or goose != Vector2.INF): y -= _aside(p, a, y, dt)
@@ -299,17 +322,39 @@ func _aside(p: Dictionary, a: Dictionary, y: float, dt: float) -> float:
 ## 他自己觉得多紧（quiet）：飞碟来的时候跟着 hush 走；它走了，离她近的先松，远的后松，差零点几秒，松的时候也经过缩到一半那格
 func _ease(p: Dictionary, hush: float, dt: float) -> void:
 	var q: float = p.get("quiet", 0.0)
-	if hush >= 0.6 or hush > p.halt:
+	var bold: bool = is_same(p, _bold)
+	if hush >= 0.6 or hush > p.halt and not bold:
+		p.erase("peek")
 		p["quiet"] = maxf(q, minf(hush, maxf(q, p.halt + 0.001) + _deep(p) * 0.5 * dt / 0.1))      # 灯来得再快，缩到一半那格也停够 0.1 秒
 		p.erase("lag")
 	elif q <= p.halt: p.erase("quiet")
 	elif not p.has("lag"):
 		var x: float = _now(p).x
-		p["lag"] = RESIDENT.late((at + Vector2(x, _y(p.line, x))).distance_to(area.main.player.position), int(p.halt * 1000.0))
+		p["lag"] = RESIDENT.late((at + Vector2(x, _y(p.line, x))).distance_to(area.main.player.position), int(p.halt * 1000.0)) + (0.0 if _bold.is_empty() else RESIDENT.PEEK)
+		if bold:
+			p.lag = 0.0
+			p["peek"] = 0.0
 	elif p.lag > 0.0: p.lag -= dt
+	elif p.get("peek", 9.0) < RESIDENT.PEEK:                    # 抬到一半，两边各看一眼
+		p.peek += dt
+		p.quiet = minf(q, p.halt + _deep(p) * 0.3)              # 不到一半，正好是半蹲那格
 	else:
+		p.erase("peek")
 		var mid := _deep(p) * 0.5
 		p.quiet = minf(q, p.halt + mid) - mid * dt / 0.15
+
+## 缩着的里头离主角最近的一个。太远的看不见，不算
+func _nearest() -> Dictionary:
+	var best := {}
+	var far := 260.0
+	for p in people:
+		if p.has("wait") or p.has("go") or p.get("quiet", 0.0) <= p.halt or not _sheets[p.who].book.anims.has("bow"): continue
+		var x: float = _now(p).x
+		var d: float = (at + Vector2(x, _y(p.line, x))).distance_to(area.main.player.position)
+		if d < far:
+			far = d
+			best = p
+	return best
 
 ## 从开始缩到缩好，hush 走多少
 static func _deep(p: Dictionary) -> float: return minf(0.12, (1.0 - p.halt) * 0.8)

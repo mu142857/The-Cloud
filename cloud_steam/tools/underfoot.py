@@ -21,6 +21,28 @@ T = {
      "湿": ["菜台一左", "菜台二左", "水帘台左", "石坎一左", "小台一左", "小台二左", "小台三左", "缝台一左", "缝台二左", "缝台三左"]}
 
 
+# ---- 只管声音（scripts/footstep.gd）。会沉的台子平常都是木头；这些不是
+板 = {"沙": ["停车棚", "水铺檐", "桥头棚", "皮货棚", "陶碗棚", "条纹棚", "干果棚", "草席棚", "花布棚", "伞棚", "灯笼棚", "烤饼棚", "帽子棚", "小板车棚", "仓棚", "草垛", "瓜棚", "窑棚顶"], "湿": ["藤台一", "藤台二", "洗衣台", "根台"]}      # 草棚、布棚、草垛：沙沙的
+自响 = ("面铺檐", "拉坯铺顶", "屋顶梯脚", "瓦匠檐", "瓦匠脊", "瓦匠梯顶", "一摞菜筐", "矮筐堆", "草料包", "破车架", "车轮上", "坡顶")      # 瓦、筐、草料、松瓦坡：踩上去自己会响
+木头 = ("长凳", "树枝", "绳梯顶", "翻了的车")
+布草 = ("吊床一", "吊床二", "吊床三", "草席左头")                                         # 吊床是布，草席是草
+土顶 = ("葱家顶", "姐妹顶", "姥姥顶", "姥姥家顶")
+会沉 = [t["name"] for f in ("踩上去会动/集市", "踩上去会动/暗渠", "踩上去会动/陶瓦镇") for t in json.loads((R / f"art/newlook/{f}/件.json").read_text())["things"] if t["type"] in ("deck", "shed", "bridge")]
+
+
+def 声(b, p):
+    """没写料子的路踩上去是哪种声音。会沉的台子不看这个（footstep 先认台子）"""
+    a = str(p.get("a"))
+    if p.get("house"): return "木"                                                    # 带 house 的都是二楼的地板
+    if a.startswith(自响): return None
+    for n in 会沉 + 板["湿"]:                                                           # 板子的两头，台子没认出来的那几格，也照板子算
+        if a.startswith(n) and p["kind"] == "platform": return next((k for k, v in 板.items() if n in v), "木")
+    if a.startswith(布草): return "沙"
+    if a.startswith(土顶): return "土"
+    if any(k in a for k in 木头): return "木"
+    return "石" if b.startswith(("sand_ji", "sand_qu", "sand_lg")) or a.startswith(("歇脚石", "烟囱脚", "洞口台", "矮墙")) else "土"
+
+
 def 高(q, x):
     for a, b in zip(q, q[1:]):
         if a[0] <= x <= b[0]: return a[1] + (b[1] - a[1]) * (x - a[0]) / max(b[0] - a[0], 1e-6)
@@ -32,8 +54,10 @@ def 会动的():
     J = json.loads((R.parent / "云/art/sand_town/凉沟/踩上去会动/件.json").read_text())["things"]
     return [(t["x0"] + 5440, t["x1"] + 5440, [[x + 5440, y - 3445] for x, y in t.get("line") or [[t["x0"], t["y"]], [t["x1"], t["y"]]]]) for t in J if t["type"] in ("deck", "bridge", "shed")]
 if __name__ == "__main__":
-    G = json.loads((R / "data/ground_new.json").read_text())["paths"]; out, L, skip = {}, collections.Counter(), collections.Counter(); 动 = 会动的()
+    G = json.loads((R / "data/ground_new.json").read_text())["paths"]; out, 响, L, skip = {}, {}, collections.Counter(), collections.Counter(); 动 = 会动的()
     for b in fresh.blocks(True):
+        for i, p in enumerate(fresh.walk(b["id"], True)["paths"]):
+            if p["kind"] != "ladder" and 声(b["id"], p): 响[f"{b['id']}#{int(p.get('no', i))}"] = 声(b["id"], p)
         base, named = T.get(b["id"], (None, {})); who = {i: k for k, q in named.items() for i in q}; at = b["at"]; 上 = None
         for i, p in enumerate(fresh.walk(b["id"], True)["paths"]):
             q = p["points"]; n = abs(q[-1][0] - q[0][0]); uid = f"{b['id']}#{int(p.get('no', i))}"
@@ -46,5 +70,5 @@ if __name__ == "__main__":
             if p["kind"] == "stairs" and k in ("沙", "湿"): k = "石"                  # 沙地上的台阶是石头砌的
             if k is None: skip[b["id"] + " 没点名"] += n; continue
             assert uid in G, uid; out[uid] = k; L[k] += n
-    (R / "data/underfoot.json").write_text(json.dumps({"_comment": "tools/underfoot.py 写的，别手改。每条路脚底下是什么料子，scripts/underfoot.gd 读", "paths": out}, ensure_ascii=False, indent=0) + "\n")
+    (R / "data/underfoot.json").write_text(json.dumps({"_comment": "tools/underfoot.py 写的，别手改。每条路脚底下是什么料子，scripts/underfoot.gd 读。floors = 没写料子的路是哪种脚步声，decks = 会沉的台子里不是木头的", "paths": out, "floors": {k: v for k, v in 响.items() if k not in out}, "decks": {n: k for k, v in 板.items() for n in v}}, ensure_ascii=False, indent=0) + "\n")
     print("管了", {k: round(v) for k, v in L.items()}, len(out), "条"); print("没管", {k: round(v) for k, v in skip.items() if v})

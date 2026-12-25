@@ -66,6 +66,7 @@ var narrow := 1.0                    # 触手收多拢：挤门洞的时候小�
 var aft := 0.0                       # 触手往身后多踩几格：推东西
 var low := 0.0                       # 屋顶矮，多坐低几格
 var flat := 0.0                      # 摊平几成
+var press := false                   # grab 是推门：伸得快，弯着腰也抬得起来
 var sneak := false                   # grab 是贴着地摸过去的，不是推门
 var tuck := 0.0                      # 下摆往上缩了几格，触手的根跟着：被抓着往上，挤门洞往下（负的）
 var hung := 0.0                      # 被抓了多久
@@ -355,7 +356,7 @@ func _after(dt: float) -> void:
 	_cloth(dt, landed.size())
 	if grab != Vector2.INF:
 		legs[5].st = GROPE
-		legs[5].tip = legs[5].tip.lerp(grab, 1.0 - exp(-dt * 20.0))
+		legs[5].tip = legs[5].tip.lerp(grab, 1.0 - exp(-dt * (36.0 if press else 20.0)))
 	elif _held: _swing(legs[5], _stand(legs[5]), 0.24)       # 收回来，踩回地上
 	_held = grab != Vector2.INF
 	for l in legs:
@@ -993,6 +994,7 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 			if mode == "air" and l.i in [2, 3, 5]: turn = 0.75 - 0.5 * puff
 			elif mode == "hang": turn = lerpf(0.55, 0.24 + 0.1 * sin(clock * 1.7 + l.phase), smoothstep(0.75, 1.15, hung))
 			elif l.free: turn = 0.4 + 0.25 * sin(clock * 1.9 + l.phase)
+			elif press and l.i == 5: turn = 0.7                       # 往上、往里弯，钩住门框
 			elif l.st == GRIP: turn = 0.3 + 0.3 * sin(clock * 1.9 + l.phase * 2.0)
 			elif l.st == REACH and mode == "ground": turn = 0.35 + 0.55 * (1.0 - clampf(l.t, 0.0, 1.0))
 			var a := 0.0
@@ -1012,7 +1014,7 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 			at += 1
 		var t := clampf((want - run) / maxf(fine[at].distance_to(fine[at + 1]), 0.000001), 0.0, 1.0)
 		var p := fine[at].lerp(fine[at + 1], t) + o
-		if tuck < 0.0 and tuck > -7.0 and mode == "ground": p.y = maxf(p.y, minf(hem() - 1.0 + (rad(j / (P - 1.0)) + absf(p.x - FOOT.x) * 0.3 - 3.0) * smoothstep(7.0, 12.0, absf(p.x - FOOT.x)), 98.0) if absf(p.x - FOOT.x) > 7.0 else p.y)      # 侧身挤门洞：露在大衣外面的膝盖压到下摆底下，不然露在大衣外面的上沿是一刀切平的
+		if tuck < 0.0 and tuck > -7.0 and mode == "ground" and not (press and l.i == 5): p.y = maxf(p.y, minf(hem() - 1.0 + (rad(j / (P - 1.0)) + absf(p.x - FOOT.x) * 0.3 - 3.0) * smoothstep(7.0, 12.0, absf(p.x - FOOT.x)), 98.0) if absf(p.x - FOOT.x) > 7.0 else p.y)      # 侧身挤门洞：露在大衣外面的膝盖压到下摆底下，不然露在大衣外面的上沿是一刀切平的
 		var behind := z.size() > 0 and z[at if t < 0.5 else at + 1] == 1
 		out[l.i * P + j] = Vector4(p.x, p.y, maxf(rad(j / (P - 1.0)) * (0.62 if tuck <= -7.0 and mode == "ground" else 1.0), fat if j < P - 2 else thin), -(want + 1.0) if behind else want + 1.0)
 	return long

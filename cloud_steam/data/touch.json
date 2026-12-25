@@ -36,5 +36,7 @@
  "踩_破车": {"type": "cart", "push": 9.0, "hit": 0.03, "kick": 0.04, "freq": 1.0, "damp": 0.16, "sound": ["wood_knock", -19]},
  "踩_草料": {"type": "bale", "press": 2, "hit": 0.012, "down": 0.18, "back": 1.1, "straw": ["#c9a673", "#a98658", "#8a6a44"], "sound": ["branch_shift", -22]},
  "踩_瓦": {"type": "tile", "up": 0.16, "crack": 330, "chip": ["#a4492c", "#7d2f1e", "#c9714a"], "sound": ["cup_set", -20], "land": ["crumbs", -20]},
- "踩_土顶": {"type": "eave", "crumbs": 14, "soil": ["#b07a58", "#8a5b43", "#6f4433"], "sound": ["crumbs", -22], "rattle": ["jar_thump", -22]}
+ "踩_土顶": {"type": "eave", "crumbs": 14, "soil": ["#b07a58", "#8a5b43", "#6f4433"], "sound": ["crumbs", -22], "rattle": ["jar_thump", -22]},
+ "踩_缸沿": {"type": "eave", "crumbs": 7, "soil": ["#c79a78", "#79543f", "#45231d"], "sound": ["jar_thump", -20], "rattle": ["lid_clink", -26]},
+ "踩_残骸": {"type": "eave", "crumbs": 12, "soil": ["#8a3f22", "#5c2a1c", "#a8794c"], "sound": ["tools_clink", -24], "rattle": ["tools_clink", -28]}
 }

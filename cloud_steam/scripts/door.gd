@@ -27,6 +27,10 @@ const HIGH := 999.0                 # 头顶上没东西
 const NONE := 0.002                 # 小于这个就是整面墙
 const PUSH := {"木": [[0.08, 0], [0.12, 1], [0.17, 2], [0.21, 3], [0.27, 4]], "帘": [[0.06, 0], [0.1, 1], [0.17, 2], [0.23, 3]]}      # [几秒, 第几格]
 const BACK := {"木": [[0.0, 4], [0.3, 3], [0.46, 2], [0.58, 1], [0.66, 0], [0.74, 1], [0.86, 0]], "帘": [[0.0, 3], [0.12, 4], [0.22, 5], [0.36, 6], [0.54, 7], [0.72, 6], [0.86, 0]]}      # 自己合上：越来越快，磕一下；帘子多晃两下
+# 门带的那一下风：[到第几格的时候, 多重, 门槛扬几粒土]。推开往门里吸一点，合上往外推；木门磕上最重，帘子是落下来
+const SUCK := {"木": [2, -0.35, 2], "帘": [1, -0.25, 0]}
+const SLAM := {"木": [0, 1.0, 9], "帘": [5, 0.7, 4]}
+const SETTLED := 0.74               # 磕过这一下以后再弹回来的那格不算
 
 var town: Node2D
 var book: Dictionary = {}
@@ -186,9 +190,11 @@ func _swing(h: Dictionary, w: Dictionary, dt: float) -> void:
 	var mine: bool = not act.is_empty() and town.real(act.id) == town.real(str(h.spec.id)) and w.i == act.way.i
 	var push: bool = mine or w.get("guest", false) or _brush(h, w) or h.open > NONE and h.way.from == w.hole
 	var table: Array = (PUSH if push else BACK)[w.d.kind]
+	var was: int = w.f
 	if push != w.push:
 		w.push = push
 		w.t = 0.0
+		if not push: w.hard = clampf(float(w.f) / float(table[0][1]), 0.0, 1.0)      # 只推开一半又合上的，磕得轻
 		if push and w.f > 0: w.t = table[1][0]
 		for q in table:
 			if q[1] == w.f and w.f > 0:
@@ -198,6 +204,13 @@ func _swing(h: Dictionary, w: Dictionary, dt: float) -> void:
 	w.t += dt
 	for q in table:
 		if w.t >= q[0]: w.f = q[1]
+	var k: Array = (SUCK if push else SLAM)[w.d.kind]
+	if w.f != was and w.f == k[0] and (was < w.f if push else w.t < SETTLED): _stir(w.hole, k[1] * (1.0 if push else float(w.get("hard", 1.0))), k[2])
+
+## 门边上吊着的推一下，门槛扬几粒土。她、别人推的都一样
+func _stir(hole_: Rect2, power: float, dust: int) -> void:
+	for h in town.area.hangs: h.gust(hole_, power)
+	if is_instance_valid(town.area.underfoot): town.area.underfoot.sill(hole_, ceili(dust * absf(power)) if power > 0.0 else dust, 12.0 + 16.0 * absf(power))
 
 ## 一张图切成格子，每个角记着什么时候轮到它。门洞的四条边正好落在格子线上。图、门洞没变就只切一次
 func _net(h: Dictionary, s: Sprite2D) -> Dictionary:

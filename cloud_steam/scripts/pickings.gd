@@ -143,6 +143,7 @@ func robbed(o: String, took: Array = [], hands := 0) -> void:
 	var blamed: Node2D = _by(str(all[o].blame), men[o].node) if goose else null
 	var k := "robbed_alone" if goose and blamed == null else said      # 想赖鹅，边上没有鹅
 	_say = {"who": o, "text": law.TALK.book()[o][k][main.lang], "t": -0.9 - float({"startle": 0.8, "shake": 1.3}.get(b[0], 0.2))}      # 先数一遍、抖开量一遍，才开口
+	if main.newlook and first and k == "robbed" and law.TALK.book()[o].has("robbed_well") and not law.choked(): _say["next"] = law.TALK.book()[o].robbed_well[main.lang]
 	if blamed != null: _goose = {"node": blamed, "t": _say.t - 1.1}
 
 ## 挑一句：从前往后，跟上一回一样的跳过；都不行就说那句什么时候都通的。说过哪句记在他名下，跟着存档走
@@ -209,7 +210,7 @@ func _physics_process(dt: float) -> void:
 	_wronged(dt)
 	if not _say.is_empty():
 		_say.t += dt
-		if _say.t > 3.0: _say = {}
+		if _say.t > 3.0: _say = {"who": _say.who, "text": _say.next, "t": -0.4} if _say.has("next") else {}      # 后头还排着一句
 	_bubble.queue_redraw()
 
 ## 喷到一半停了（飞碟来了、他吓一跳）：不再喷新的，已经喷出去的照样往下落、散掉。

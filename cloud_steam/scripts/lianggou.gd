@@ -160,8 +160,10 @@ func _show_far() -> void:
 # ---------------------------------------------------------------- 半路：坐吊篮下去，身后的集市
 ## 四层房子加炊烟，画在 云/tools/sand_town/凉沟/半路/画.py。最近一层横着绷一幅大遮阳布，它从下面升上来的时候，布的中线以上还是沟里的天，以下是镇上的天（backdrop.gd 画的），换的那一下给布挡着。
 ## 两边的太阳本来不在一个地方：沟里的往左下慢慢挪，镇上的整片往右挪，布过的时候对上；镇上那片等横着走远了才松回去。
-## 收：离正中左右 205～320、低过鼓楼顶 22～172，近的先淡、远的后淡
+## 收：从鼓楼顶下来、往两边走开，近处一道沙梁从屏幕底下升上来把小镇盖住，正好接上街上看见的那片沙地；小镇一直是实的，只有炊烟先散。站在沟底、码头往外看的时候还是照离正中左右 205～320 淡
+## 数在 sand_lg.json 的 way.dune（lianggou_make.py 写的），不开 Godot 的那份在 lianggou_look.py，两边要一起改
 var _way: Array[Dictionary] = []
+var _dune: Array[Dictionary] = []    # 沙梁：[白天, 傍晚]
 var _way_mask: Node2D
 var _gusts := []                     # 布被风掀着，一拍一张表：[从哪列, 几列, 往下几像素]
 var _gust := 0
@@ -176,8 +178,16 @@ func _build_way() -> void:
 	for q: Dictionary in w.layers:
 		var more := {"speed": area.v(q.speed), "ref": area.v(w.ref), "zone": zone, "q": q}
 		if q.n != "望檐":
-			_way.append(_pic(q, 0, _way_mask, more))
+			var s := _pic(q, 0, _way_mask, more)
+			s.node.vframes = 1                 # 切掉沙梁底下那截要用 region，烟的格子也自己切
+			s.node.region_enabled = true
+			_way.append(s)
 			continue
+		_dune.append(_pic(w.dune.day, 0, _way_mask, {"speed": Vector2.ZERO, "zone": zone}))      # 压在小镇上面、大布和木杆下面
+		_swap(_dune, w.dune.day, 0, _way_mask)
+		for u in _dune:
+			u.node.region_enabled = true
+			u.node.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		var d := Node2D.new()
 		var i := _own(d, q, 0, _way_mask, more)
 		d.name = str(q.n)
@@ -203,9 +213,17 @@ func _draw_cloth(i: Dictionary) -> void:
 	var c: Dictionary = spec.way.cloth
 	var y0 := float(c.row[0])
 	var h := float(c.row[1]) - y0
-	i.node.draw_texture_rect_region(i.tex, Rect2(0, 0, i.size.x, y0), Rect2(0, 0, i.size.x, y0))
-	i.node.draw_texture_rect_region(i.tex, Rect2(0, y0 + h, i.size.x, i.size.y - y0 - h), Rect2(0, y0 + h, i.size.x, i.size.y - y0 - h))
-	for r: Array in _gusts[_gust]: i.node.draw_texture_rect_region(i.tex, Rect2(r[0], y0, r[1], h + r[2]), Rect2(r[0], y0, r[1], h))      # 上沿不动，越往下错得越多
+	var mid := float(spec.way.dune.posts.half)
+	for half: Array in [[0.0, mid, _apart.x], [mid, i.size.x, _apart.y]]:      # 左右两半各往外让几格
+		var x: float = half[0]
+		var wide: float = half[1] - x
+		var dx: float = half[2]
+		i.node.draw_texture_rect_region(i.tex, Rect2(x + dx, 0, wide, y0), Rect2(x, 0, wide, y0))
+		i.node.draw_texture_rect_region(i.tex, Rect2(x + dx, y0 + h, wide, i.size.y - y0 - h), Rect2(x, y0 + h, wide, i.size.y - y0 - h))
+		for r: Array in _gusts[_gust]:
+			var from := maxf(float(r[0]), x)
+			var to := minf(float(r[0] + r[1]), float(half[1]))
+			if to > from: i.node.draw_texture_rect_region(i.tex, Rect2(from + dx, y0, to - from, h + r[2]), Rect2(from, y0, to - from, h))      # 上沿不动，越往下错得越多
 
 ## 岩石中间那个口子，往下一直开到街上，往右开过沟的边：镇上那一片全看得见
 func _draw_way_mouth() -> void:
@@ -214,16 +232,50 @@ func _draw_way_mouth() -> void:
 	_way_mask.draw_rect(Rect2(0, size.y, 1640, 400), Color.WHITE)
 	_way_mask.draw_rect(Rect2(size.x - 9.0, 900, 1640 - size.x + 9.0, size.y - 900.0), Color.WHITE)
 
+## 人在沟底、在码头：小镇照老样子
+func _in_gully() -> bool:
+	return _cam.x < float(spec.way.ref[0]) and _cam.y < float(spec.way.leave["望远"].low)
+
+## 沙梁盖住了几成：往下走、横着走开，取大的那个。r = [镜头 y 从, 到, 横着离正中从, 到]
+func _covered(r: Array) -> float:
+	var side := 0.0 if _in_gully() else absf(_cam.x - float(spec.way.ref[0]))
+	return maxf(_ramp([r[0], r[1]], _cam.y), _ramp([r[2], r[3]], side))
+
 ## 这一层露几成
 func _way_left(q: Dictionary) -> float:
-	var l: Dictionary = spec.way.leave[q.with_]
-	var side := _cam.x - float(spec.way.ref[0])
-	if side < 0.0 and l.has("low") and _cam.y < float(l.low): side = 0.0      # 站在沟底往外看，最远那片房顶一直在
-	return (1.0 - smoothstep(float(l.x[0]), float(l.x[1]), absf(side))) * (1.0 - smoothstep(float(l.y[0]), float(l.y[1]), _cam.y))
+	var cloth: bool = q.n == "望檐"
+	var u: Dictionary = spec.way.dune
+	if cloth and _cam.y >= float(u.posts.during[1]): return 0.0      # 布早过去了，木杆也让到画面外头了
+	if cloth or _in_gully():
+		var l: Dictionary = spec.way.leave[q.with_]
+		var side := 0.0 if _in_gully() and l.has("low") else absf(_cam.x - float(spec.way.ref[0]))      # 站在沟底往外看，最远那片房顶一直在
+		return 1.0 - smoothstep(float(l.x[0]), float(l.x[1]), side)
+	var k := _covered(u.gone)
+	if k >= 1.0: return 0.0
+	return 1.0 - smoothstep(float(u.smoke[0]), float(u.smoke[1]), k) if str(q.n).begins_with("烟") else 1.0
+
+var _apart := Vector2.ZERO               # 挂大布的木杆：左边那半、右边那半各挪了几格
+## x = 望檐左边在屏幕哪一列
+func _posts(x: float) -> Vector2:
+	var p: Dictionary = spec.way.dune.posts
+	var k := smoothstep(float(p.during[0]), float(p.during[1]), _cam.y)
+	return (Vector2(minf(0.0, float(p.to[0]) - x - float(p.edge[0])), maxf(0.0, float(p.to[1]) - x - float(p.edge[1]))) * k).round()
 
 func _show_way() -> void:
 	var turned := int(_t * 1000.0 / float(spec.way.cloth.ms)) % _gusts.size()
 	var any := false
+	var u: Dictionary = spec.way.dune
+	var gone := _covered(u.gone)
+	var sunk := _covered(u.sink_at)
+	var flat := 1.0 - float(u.flat[1]) * smoothstep(float(u.flat[0]), 1.0, gone)
+	var top := roundf(lerpf(float(u.top[0]), float(u.top[1]), 1.0 - pow(1.0 - gone, float(u.top[2]))))      # 沙梁顶在屏幕哪一行
+	for i in _dune:
+		_put(i, gone > 0.0 and gone < 1.0 and _view().intersects(i.zone) and _shown(i))
+		if not i.on: continue
+		any = true
+		i.node.position = _cam + Vector2(0.0, top) - _way_mask.position
+		i.node.scale.y = flat
+		i.node.region_rect = Rect2(fposmod(floorf((_cam.x - float(spec.way.ref[0])) * float(u.speed) + 0.5), 960.0), 0.0, i.size.x, i.size.y)
 	for i in _way:
 		var k := _way_left(i.q)
 		_put(i, k > 0.0 and _view().intersects(i.zone) and _seen(i))
@@ -231,8 +283,19 @@ func _show_way() -> void:
 		any = true
 		i.node.position -= _way_mask.position
 		i.node.self_modulate.a = k
-		if i.node is Sprite2D: i.node.frame = int(_t * 1000.0 / float(i.q.get("ms", 1000.0))) % int(i.q.cells)
-		elif turned != _gust: i.node.queue_redraw()
+		if i.node is Sprite2D:
+			var dx := floorf((_cam.x - i.ref.x) * i.speed.x + 0.5)
+			var stop: Array = u.stop
+			if i.q.with_ == "望近" and dx > float(stop[0]): i.node.position.x += dx - roundf(float(stop[0]) + float(stop[1]) * (1.0 - exp(-(dx - float(stop[0])) / float(stop[1]))))      # 走远了慢慢收住，不然右边露边
+			i.node.position.y += roundf(float(u.sink[i.q.with_]) * sunk)
+			var cut := clampf(top + roundf(float(u.cut) * flat) - (i.node.position.y + _way_mask.position.y - _cam.y), 0.0, i.size.y)
+			i.node.region_rect = Rect2(0.0, int(_t * 1000.0 / float(i.q.get("ms", 1000.0))) % int(i.q.cells) * i.size.y, i.size.x, cut)
+			i.node.visible = cut > 0.0
+		else:
+			var apart := _posts(place(i, _cam).x - _cam.x)
+			if turned != _gust or apart != _apart:
+				_apart = apart
+				i.node.queue_redraw()
 	_gust = turned
 	_way_mask.visible = any
 	var full: bool = _out_mask.tex != null

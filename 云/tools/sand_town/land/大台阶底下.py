@@ -1,5 +1,6 @@
 """河床东头上桥那道大台阶底下（sand_ji_x4 main）：河水涨一次桥头往上重修一次。新台阶底下埋着更老的一座石头桥头，左边一级级是老台阶，
 顶上接着原来就有的那截旧砖墙，右边塌得参差、化进土里；外头一层层是发水留下的沙，顶着墩身堆起来。照她上下台阶的镜头，露得出来的只有台阶右下 280 格宽的一条，再往下不画。"""
+from pathlib import Path
 from 埋石 import *
 from 脚边石头 import 石, 滚, 胖, 块块
 原 = CL / '云/art/sand_town/地面_新/打磨前/大台阶底下/sand_ji_x4/main.png'; 出 = CL / '云/art/sand_town/大台阶底下/sand_ji_x4/main.png'; 位 = (8780, 420); 色 = (.048, .038); 底 = .353
@@ -56,7 +57,12 @@ def 画面(B, m0):
     for x, y, w, h, 斜 in ((9612, 990, 19, 11, .15), (9822, 818, 15, 9, .2), (9566, 992, 9, 6, .2)): 石(B, m & ~露, x, y, w, h, 7000 + x, 底 + .040, (.050, .038), 反=.085, 埋=.34, 斜=斜, 沿=.055, 影=.065)      # 水冲来的几块，坐在沙层上
     深 = 11 + 6 * bn(X, 0 * Y, 38, 9, 71) + 2 * bn(X, 0 * Y, 11, 9, 72); d = 离新 - 5
     崖石.调(B, m & (d < 深 * .42), -.085); 崖石.调(B, m & (d >= 深 * .42) & (d < 深), -.048); 崖石.调(B, m & (d >= 深) & (d < 深 * 1.5) & (bn(X, Y, 9, 3, 73) > .1), -.016)
+def 换底(东口, 段=(9770, 10040)):
+    """sand-houses 重出了坡背土，只把坡那一段换进我的两张原样里。整张换会丢东西：原样里烤着梯子和木板，坡背土里没有"""
+    for 夹, 块, x in (('大台阶底下', 'sand_ji_x4', 8780), ('整面土', 'sand_ji_x5', 9940)):
+        p = CL / '云/art/sand_town/地面_新/打磨前' / 夹 / 块 / 'main.png'; a = np.array(Image.open(p).convert('RGBA')); n = np.array(Image.open(Path(东口) / (块 + '_main.png')).convert('RGBA')); q = slice(max(段[0] - x, 0), max(段[1] - x, 0)); 换 = (a[:, q] != n[:, q]).any(-1); assert (a[:, q, 3] == n[:, q, 3]).all(); a[:, q] = n[:, q]; Image.fromarray(a).save(p); print('换底', 块, int(换.sum()))
 def 画():
-    a = np.array(Image.open(原).convert('RGBA')); X0, Y0, W, H = 9300, 560, 640, 470; W = min(W, a.shape[1] + 位[0] - X0); B = Board(X0, Y0, W, H); q = a[Y0 - 位[1]:Y0 - 位[1] + H, X0 - 位[0]:X0 - 位[0] + W]; B.a[...] = q; m = q[..., 3] > 0; 画面(B, m); B.a[..., 3] = q[..., 3]; B.a[~m] = q[~m]
-    n = a.copy(); n[Y0 - 位[1]:Y0 - 位[1] + H, X0 - 位[0]:X0 - 位[0] + W] = B.a; 出.parent.mkdir(parents=True, exist_ok=True); Image.fromarray(n).save(出); print('改', int((n != a).any(-1).sum()), '透明差', int((n[..., 3] != a[..., 3]).sum()))
+    """画过块边：sand_ji_x4 从原样画，sand_ji_x5 接着 整面五屏.py 出的那张画（先跑它）。沙层过了 x 9940 自己收尖"""
+    import 跨块, tempfile, shutil; T = CL / '云/art/sand_town'; t = Path(tempfile.mkdtemp()); (t / 'sand_ji_x4').mkdir(); (t / 'sand_ji_x5').mkdir(); shutil.copy(原, t / 'sand_ji_x4/main.png'); shutil.copy(T / '整面土/sand_ji_x5/main.png', t / 'sand_ji_x5/main.png')
+    跨块.开(t, 出.parents[1], ['sand_ji_x4', 'sand_ji_x5'], 9300, 560, 740, 470, 画面); shutil.rmtree(t)
 if __name__ == '__main__': 画()

@@ -3,6 +3,7 @@ render_mode unshaded;
 // 跟着世界走的东西（地、房子、小物件、人）身上的光：云影、树荫和光斑、光束、早晚照不到太阳的地方、灯。用法看 docs/光和空气.md。
 // 只在原来的颜色上乘和加，不读也不改贴图；自己那张图透明的地方照样透明。所以人走进树荫、云影里，光斑会从身上滑过去。
 #include "res://scripts/air.gdshaderinc"
+#include "res://scripts/sun_oil.gdshaderinc"
 
 uniform sampler2D light_tex : filter_nearest;     // 这一块不动的明暗，四段叠成一张，tools/air_bake.py 烘的
 uniform sampler2D spots_tex : filter_nearest;
@@ -24,6 +25,9 @@ uniform vec3 beam_add;
 uniform float lamps;
 uniform vec3 lamp;
 uniform vec3 window;
+uniform bool by_us = false;       // 她变成的东西：地底下的油灯、井口光、火盆照得到，和她自己身上一样（sun.gd 的 share）
+uniform vec3 daylight = vec3(1.0); // 井口下来的光这会儿什么颜色
+uniform vec2 middle;              // 东西的中间在图里哪一点
 uniform vec2 ground[12];      // 地底下从哪一行开始，一串折点
 uniform int grounds;
 uniform float soft = 1.0;     // 影子打几折：人身上淡一点，看得清
@@ -45,11 +49,16 @@ uniform vec4 opens[3];             // 露天的沟底和坑底，落在地底那
 uniform int open_count = 0;
 uniform vec2 crust = vec2(-99999.0);      // 这一列往西、这一行往上是地面，亮的地方乘 lit。再往东是凉沟，它自己有一套
 varying vec2 at;
+varying flat vec4 near_oil;       // 离它最近的那盏油灯
+varying flat float mid_x;
 varying flat float shown;          // 露几成
 varying flat float plain;          // 1 = 没另外乘过颜色。集市后排乘过，不给窄亮
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	vec2 mid = floor((MODEL_MATRIX * vec4(middle, 0.0, 1.0)).xy + 0.5) - home;
+	mid_x = mid.x;
+	near_oil = by_us ? oil_near(mid) : vec4(0.0);
 	shown = COLOR.a;
 	plain = step(0.995, min(COLOR.r, min(COLOR.g, COLOR.b)));
 }
@@ -143,9 +152,18 @@ void fragment() {
 		}
 		o += beam_add * beam * (1.0 - cloud) * (1.0 - 0.25 * step(0.6, fract(beam * 0.37 + beat * 0.0168)));
 		if (own && self_lit) {
-			bool fire = c.r - c.b > 0.549;
-			o = fire ? c : mix(c * m, window * clamp(0.88 + 0.25 * dot(c, vec3(0.3333)), 0.0, 1.04), lamps * 0.94);
+			bool flame = c.r - c.b > 0.549;
+			o = flame ? c : mix(c * m, window * clamp(0.88 + 0.25 * dot(c, vec3(0.3333)), 0.0, 1.04), lamps * 0.94);
 		}
-		COLOR.rgb = mix(o, c * room, inside);
+		o = mix(o, c * room, inside);
+		if (by_us) {
+			float down = well_at(p);
+			if (down > 0.0) o = mix(o, c * 1.1 * well_mul(daylight), down);
+			float oil_side = near_oil.x > mid_x ? 1.0 : -1.0;
+			o = by_lamp(o, p, clamp((p.x - mid_x) * oil_side / 14.0, -1.0, 1.0), texture(TEXTURE, UV + vec2(TEXTURE_PIXEL_SIZE.x * oil_side, 0.0)).a < 0.5, near_oil);
+			float fire_side = fire.x > mid_x ? 1.0 : -1.0;
+			o = by_fire(o, p, clamp((p.x - mid_x) * fire_side / 14.0, -1.0, 1.0), texture(TEXTURE, UV + vec2(TEXTURE_PIXEL_SIZE.x * fire_side, 0.0)).a < 0.5);
+		}
+		COLOR.rgb = o;
 	}
 }

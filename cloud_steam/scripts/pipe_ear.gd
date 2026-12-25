@@ -110,6 +110,7 @@ func _mix(a: AudioStreamPlayer, k: float, loud: float) -> void:
 func _listen() -> void:
 	if _now < 0:
 		_now = posmod(int(main.memory.get("jar_talk", 0)), LINES.size())
+		if _now == 1 and main.flag("pump_gone") and main.flag("ear_gone"): _now = 2      # 泥袋、大耳朵都用不上了，跳过这句
 		main.memory["jar_talk"] = (_now + 1) % LINES.size()
 		main.save_game()
 	var k: String = LINES[_now]

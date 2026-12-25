@@ -38,6 +38,8 @@ const LOW := {"sand_huaishu/gang": 2.0, "sand_huaishu/tuo": 2.0, "sand_huaishu/p
 const KILN := "sand_yaopo/yao"      # 凉了的窑：矮 9～22 格，摊平了钻
 const STOOP := [66, 57, 51, 46, 41, 36, 31]      # 进矮门弯腰弯到第几格，帽顶离脚底多高。图是 hero.png 第 7 行，../云/art/sand_town/主角/_design/stoop_sim.py 画的
 const SQUAT := 5                     # 蹲着拽弯到第几格
+const PEGS := [-1172, -1160, -1149, -1138, -1127, -1119, -1109]      # 凉沟码头柱子上的脚蹬，照图量的（世界坐标）
+const PRESS := [27, 23, 16, 13, 11]              # 弯到这一格，搭着门框的触手尖离脚底多高
 const SQUASH := [0, 2, 4, 6, 7, 8, 9]             # 弯到这一格，下摆往下坐几格
 const FOLD := [45, 34, 50, 38, 31, 42, 48]      # 坐低的时候先叠掉大衣哪几行
 const GRIP := {"held_up": [[-14, -32], [-10, -35], [-7, -38]], "held": [[-5, -38], [-5, -38], [-5, -38], [-5, -38], [-5, -37], [-5, -37], [-5, -37], [-5, -37]],
@@ -88,6 +90,7 @@ var _take_t := 0.0
 var _take_sec := 0.0
 var _take_back := -1.0
 var _door := ""
+var _door_was := 9.0                 # 按下进门多久了：触手搭着门框的那一下从这儿数
 var _door_i := 0                    # 进矮门弯到第几格，0 = 站直
 var _door_to := 0                   # 该弯到第几格，一格一格过去
 var _door_t := 0.0
@@ -175,6 +178,7 @@ var _stage := ""                    # 被钩着：bite 咬住 / fly 飞 / down �
 var _sack := Vector2.ZERO           # 剩几成、捂没捂
 var _press := 0.0                   # 触手伸过去捂了几成
 var _seat := Vector3.ZERO           # 离筐中线多远、筐荡的速度、往回缩了几成
+var _rim := 0.0                      # 筐歪着：右沿比中线低几像素
 var _late := Vector4.ZERO           # 身子晚几格、它的速度、帽子晚几格、它的速度
 var _beat := 0                      # 坐着的时候放到第几个 0.1 秒
 var _sit := Vector2i.ZERO           # 这 0.1 秒里身子、帽子各晚几格
@@ -609,6 +613,7 @@ func _free(dt: float, at: Vector2) -> void:
 	b.facing = player.facing
 	b.grab = Vector2.INF
 	b.sneak = false
+	b.press = false
 	b.narrow = minf(_door_wide, clampf(minf(at.x - _ends.x, _ends.y - at.x) / 30.0, 0.5, 1.0))
 	b.low = _roof.x
 	_ducking()
@@ -691,7 +696,7 @@ func _free(dt: float, at: Vector2) -> void:
 	if m == "crouch":
 		b.crouch(dt, at, player.velocity.x, player.duck and player.frozen)
 	else:
-		if _door == "touch" and not b.sneak: b.grab = at + Vector2(player.facing * 15.0, -27.0)
+		_pressing(dt, at)
 		var step: int = player.axis() if player.axis() != 0 else player.auto
 		b.walk(dt, at, player.velocity.x + _yield_v, step if step != 0 else int(signf(_yield_v)), player.held("run"))
 		if not _path.is_empty(): b.legs[5].shown = _path.duplicate()
@@ -737,6 +742,19 @@ func _carried(dt: float, at: Vector2) -> void:
 	elif how == "jump_crouch": b.crouch(dt, at, 0.0, true)
 	else: b.walk(dt, at, 0.0, 0, false)
 
+## 推门：触手尖搭在真门框上（洞两边各有三格宽的框）。人还在往门口正中挪、腰在往下弯，尖一直搭着，跟着脸往下滑一点，不挡脸；
+## 弯到卷成圆卷才松开。门洞在哪问 door.gd，问不到就照老样子搭在身前
+func _pressing(dt: float, at: Vector2) -> void:
+	_door_was += dt
+	b.press = _door in ["touch", "fold"] and _door_was < 0.4 and _door_i < 5 and not b.sneak
+	if not b.press: return
+	var g := at + Vector2(player.facing * 13.0, -float(PRESS[_door_i]))
+	var d: Node2D = player.area.town.door if player.area.town else null
+	if d and not d.act.is_empty():
+		var q: Rect2 = d.act.way.hole
+		g.x = q.end.x + 1.0 if player.facing > 0 else q.position.x - 2.0
+	b.grab = g.lerp(at + Vector2(player.facing * 17.0, -5.0), smoothstep(0.24, 0.4, _door_was))      # 门开了，顺着放下来
+
 # ---------------------------------------------------------------- 梯子每一档在哪
 func _rungs() -> void:
 	var l: Dictionary = player.ladder
@@ -748,18 +766,28 @@ func _rungs() -> void:
 	_ladder_x = l.top.x
 	b.rungs = PackedFloat32Array()
 	b.half = 5.2
+	if str(l.get("a", "")).ends_with("脚蹬口"):               # 一根独柱子，两边钉着脚蹬：触手缠柱子，手抓脚蹬
+		b.half = 0.0
+		for y: int in PEGS: b.rungs.append(float(y))
+		return
 	var all: Array = player.area.hangs.duplicate()
 	if player.area.gou and player.area.gou.get("hang"): all.append(player.area.gou.hang)
-	for h in all:                                            # 会晃的梯子写着每一档在哪
+	var wide := 0.0
+	for h in all:                                            # 会晃的梯子写着每一档在哪。一条梯子由两件接起来的（短井），两件的档都要
 		if not is_instance_valid(h): continue
 		for t in h.things:
-			if not t.d.has("rungs") or not t.has_ladder(player.feet() - h.where): continue
-			var wide := 0.0
+			if not t.d.has("rungs"): continue
+			var y0 := maxf(float(t.d.y0) + h.where.y, l.top.y)
+			var y1 := minf(float(t.d.y1) + h.where.y, l.bottom.y)
+			var y := (y0 + y1) / 2.0
+			if y1 <= y0 or absf(player.area.ladder_x(l, y) - h.where.x - t.mid(y - h.where.y)) >= 7.0: continue
 			for g: Dictionary in t.d.rungs:
 				b.rungs.append(float(g.y) + h.where.y)
-				wide += float(g.cell[2]) / t.d.rungs.size()
-			b.half = clampf(wide / 2.0 - 2.0, 4.0, 9.0)
-			return
+				wide += float(g.cell[2])
+	if b.rungs.size() > 0:
+		b.rungs.sort()
+		b.half = clampf(wide / b.rungs.size() / 2.0 - 2.0, 4.0, 9.0)
+		return
 	var n := maxi(roundi((l.bottom.y - l.top.y) / 8.5), 2)      # 画死在墙上的：匀着分
 	for i in n: b.rungs.append(roundf(l.top.y + (i + 0.5) * (l.bottom.y - l.top.y) / n))
 
@@ -839,7 +867,7 @@ func bowl_at() -> Vector2:
 	if _cup_i >= 0 and _ride == "sack" and _spr.visible and _ride_book.first.has("sack_bowl"): return _spr.to_global(Vector2(54.0, 98.0 - roundf(_sack.x * 10.0)))
 	if _cup_i >= 0 and _ride == "sit" and _spr.visible and _ride_book.first.has("sit_bowl"):
 		var q: Array = _ride_book.sit_bowl_at[_rx]
-		return _spr.to_global(Vector2(q[0], q[1]))
+		return _spr.to_global(Vector2(q[0], q[1] + _rim_at(int(q[0]), clampi(roundi(_rim * 4.0), -31, 31))))      # 碗搁在沿上，沿歪它也跟着
 	if _cup_i < 0 or _ride != "" or not _spr.visible or b.mode in ["curl", "hang"]: return Vector2.INF
 	var c: Vector2 = BOWL[_cup_i] if _flinch < 0 else FLINCH[_flinch]
 	if b.mode == "climb": c = Vector2(18, 43 + roundf(b.bob + b.breath))
@@ -1160,18 +1188,18 @@ const WORK_LEAD := 0.3
 ## 每一处：[脸朝哪边，身子站到离那个点几格，[[从第几秒，到第几秒，干什么，在哪（从那个点量）], …]]。东西几时动、动到哪，照 data/locks/ 的图量的
 const WORK := {
 	"goods_stairs": [-1, 0, [[0.0, 0.55, "haul", -17, -8], [0.75, 1.1, "wide"], [1.1, 2.8, "down"]]],
-	"rope_ladder": [-1, 4, [[0.0, 0.5, "haul", -13, -3], [0.8, 2.2, "down"]]],
+	"rope_ladder": [-1, 10, [[0.0, 0.5, "haul", -4, 0], [0.8, 2.2, "down"]]],
 	"old_tunnel": [-1, 0, [[0.0, 0.42, "haul", -17, -16], [0.6, 1.1, "wide"], [1.1, 2.4, "down"]]],
 	"short_well": [-1, 4, [[0.0, 0.5, "haul", -13, -4], [0.7, 1.7, "down"]]],
 	"well_lid": [-1, 20, [[0.0, 1.05, "push"], [1.45, 1.85, "wide"]]],
 	"hatch": [-1, 25, [[0.0, 0.78, "low"], [0.95, 1.4, "wide"]]],
 	"goods_lift": [-1, 4, [[0.0, 0.42, "haul", -12, -11], [0.5, 0.85, "gaze", -8, -90], [0.95, 1.5, "turn"], [1.5, 2.2, "gaze", 34, -50]]],
-	"gully_ladder": [-1, 0, [[0.0, 0.6, "haul", -31, -23], [0.8, 2.4, "down"]]],
+	"gully_ladder": [-1, 0, [[0.0, 0.6, "haul", -34, -23], [0.8, 2.4, "down"]]],
 	"lg_sluice": [1, -18, [[0.0, 1.3, "crank", 22, -34], [1.4, 2.4, "gaze", 40, -130]]],      # 在轮子左边，攥住左下那根把手往上掀；轮子每拍顺着转 5.6 度，也晚 0.3 秒
 	# 旁边另外能按的、水窖后门。"grip" 后头是手跟着走的点：[第几秒, 往右, 往下]；"lift" 后头是那一块的底离地几格
 	"lift": [-1, 18, [[0.0, 1.55, "lift", [[0.3, 0], [0.4, 3], [0.56, 16], [0.76, 22], [1.4, 22], [1.46, 19]]], [1.55, 2.0, "drop"], [2.0, 3.0, "down"]]],
-	"log_b": [-1, 2, [[0.0, 0.62, "haul", -18, -6], [0.75, 1.6, "down"]]],
-	"log_c": [-1, 0, [[0.0, 0.62, "haul", -22, -6], [0.75, 1.6, "down"]]],
+	"log_b": [-1, 2, [[0.0, 0.62, "haul", -15, -6], [0.75, 1.6, "down"]]],
+	"log_c": [-1, 0, [[0.0, 0.62, "haul", -19, -6], [0.75, 1.6, "down"]]],
 	"cellar_bar": [-1, 36, [[0.0, 1.7, "grip", [[0.3, 19, -19], [0.44, 19, -23], [0.58, 22, -12], [0.72, 24, -10], [0.85, 20, -18], [1.0, 11, -22], [1.25, 3, -22], [1.45, -2, -22], [1.65, -5, -22]]]]],
 	"cellar_try": [-1, 6, [[0.0, 0.75, "grip", [[0.3, -13, -24], [0.34, -15, -24], [0.42, -13, -24], [0.54, -13, -24], [0.57, -15, -24], [0.62, -13, -24]]], [0.85, 1.3, "wide"]]],
 	"top_bridge": [1, 0, [[0.0, 0.1, "wave"], [1.1, 3.0, "gaze", 67, -60]]],
@@ -1482,8 +1510,9 @@ func in_basket(low: float, lift_y: float) -> void:
 	_seat.z = low / 0.5
 
 ## 筐怎么动，每个物理帧先叫它再叫 in_basket。rx 离筐中线多远，sway、sway_v 荡开几像素和速度，tilt 右沿比中线低几像素，lift_v 上下的速度
-func basket_feel(rx: float, _sway: float, sway_v: float, _tilt: float, _lift_v: float) -> void:
+func basket_feel(rx: float, _sway: float, sway_v: float, tilt: float, _lift_v: float) -> void:
 	_seat.x = rx
+	_rim = tilt
 	_seat.y = sway_v
 
 ## 骑粮袋，每个物理帧叫一次。full 剩几成，hold 捂没捂着洞。player.position = 绳结
@@ -1582,14 +1611,14 @@ func _riding(dt: float) -> bool:
 		_rx = k
 		if _cup_i >= 0 and first.has("sit_bowl"):            # 端着碗：碗搁在筐沿上，压着它不让洒，不往回缩
 			_lay(0, int(first.sit_bowl) + k * 21 + (_sit.x + 3) * 3 + clampi(_sit.y, -1, 1) + 1, false)
-			_lay(2, int(first.out_bowl) + k * 4 + n / 3 % 4, false)
+			_lay(2, int(first.out_bowl) + k * 4 + n / 3 % 4, false, _rim)
 		elif _seat.z > 0.02:
 			var p := 0 if _seat.z < 0.5 else 1
 			_lay(0, int(first.sit_in) + k * 2 + p, false)
-			_lay(2, int(first.out_in) + k * 2 + p, false)
+			_lay(2, int(first.out_in) + k * 2 + p, false, _rim)
 		else:
 			_lay(0, int(first.sit) + k * 35 + (_sit.x + 3) * 5 + _sit.y + 2, false)
-			_lay(2, int(first.out) + k * 4 + n / 3 % 4, false)
+			_lay(2, int(first.out) + k * 4 + n / 3 % 4, false, _rim)
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_shade.hide()
 	_fake.hide()
@@ -1603,18 +1632,30 @@ func _riding(dt: float) -> bool:
 		s.material = _spr.material
 	return true
 
-## 把第 i 格贴到 184×150 的画布上：which 0 身子 1 后头 2 前头。朝左就翻过来，脚心那一列差一格，_riding 里补
-func _lay(which: int, i: int, flip: bool) -> void:
+## 把第 i 格贴到 184×150 的画布上：which 0 身子 1 后头 2 前头。朝左就翻过来，脚心那一列差一格，_riding 里补。
+## rim：筐右沿比中线低几像素。手和触手搭在沿上，沿歪多少它们一列一列跟着高低（和 lift.gd 画筐是同一个算法）
+func _lay(which: int, i: int, flip: bool, rim := 0.0) -> void:
 	if which == 0 and flip != _ride_flip:
 		_ride_flip = flip
 		_ride_now[0] = -1
-	if _ride_now[which] == i: return
-	_ride_now[which] = i
+	var tip := clampi(roundi(rim * 4.0), -31, 31)
+	if _ride_now[which] == i * 64 + tip + 32: return
+	_ride_now[which] = i * 64 + tip + 32
 	var c: Array = _ride_book.cells[i]
 	var im := Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
-	im.blit_rect(_ride_img, Rect2i(int(c[0]), int(c[1]), int(c[2]), int(c[3])), Vector2i(int(c[4]), int(c[5])))
+	var from := 0
+	while from < int(c[2]):
+		var dy := _rim_at(int(c[4]) + from, tip)
+		var to := from + 1
+		while to < int(c[2]) and _rim_at(int(c[4]) + to, tip) == dy: to += 1
+		im.blit_rect(_ride_img, Rect2i(int(c[0]) + from, int(c[1]), to - from, int(c[3])), Vector2i(int(c[4]) + from, int(c[5]) + dy))
+		from = to
 	if flip: im.flip_x()
 	_ride_tex[which].update(im)
+
+## 画布第 x 列的筐沿，比她坐的那儿低几格
+func _rim_at(x: int, tip: int) -> int:
+	return roundi(tip / 4.0 * (roundf(_seat.x) + x - FOOT.x) / 28.0) - roundi(tip / 4.0 * _seat.x / 28.0) if tip != 0 else 0
 
 func held(anim: String, i: int) -> Vector2:
 	_pose = [anim, i]
@@ -1631,6 +1672,7 @@ func let_go() -> void:
 ## 进出门：touch 近处那条搭着门沿 / fold 弯着腰从洞里过 / out 出来了直起腰 / "" 完了。
 ## high = 门洞顶离脚底几像素，每帧给（touch 的时候就给，一按就开始弯）：放得下多高就弯到多高，弯到底 0.2 秒，直起来 0.3 秒。不给就按 i：0 站直、1～3 越来越低
 func door_pose(pose: String, _k: float, i := 0, wide := 64.0, high := -1.0) -> bool:
+	if pose == "touch" and _door != "touch": _door_was = 0.0
 	_door = pose
 	_door_to = [0, 1, 3, 5][clampi(i, 0, 3)] if pose in ["fold", "out"] else 0
 	if pose != "" and high >= 0.0:
@@ -1691,6 +1733,7 @@ func _show() -> void:
 		var long: float = b.tube(l, _data, thin)
 		var where := 0.0
 		if roll: where = 3.0
+		elif l.i == 5 and b.press: where = 4.0
 		elif l.i == 5 and (_up_k > 0.0 or _toss_k > 0.0 or _tend_on) and not _path.is_empty(): where = 3.0
 		elif _push_k > 0.0 and l.i not in [2, 5] or _toss_k > 0.0 and l.i != 5: where = 1.0      # 往后蹬着地的几条，根不许从大衣后头冒出来
 		elif climb or b.mode == "hang" or (_door_i > 0 or _suck > 0.0) and not curl: where = 1.0
@@ -1965,6 +2008,7 @@ func _watched() -> bool:
 func hide_now() -> void:
 	if state != FREE: return
 	_feel(player.feet() - Vector2(0, 1), true)
+	if player.state == "ground": _planks(player.feet() - Vector2(0, 1))      # 桥、吊床踩着是弯的，变的东西照弯的摆
 	_wire(player.feet() - Vector2(0, 1), 0.0)
 	_begin_curl()
 	if _watched():                  # 有人盯着：蜷一下就弹回来
@@ -1980,13 +2024,15 @@ func hide_now() -> void:
 	var feet: Vector2 = player.feet()
 	var job := player.area.mimic_source(feet) as Dictionary
 	job["x"] = feet.x
-	var ball := _rgba(BALL)
-	if player.facing < 0:                                    # 翻过来，脚心还在 FX 那一列
-		ball.flip_x()
-		var o := Image.create_empty(MIMIC.CW, MIMIC.CH, false, Image.FORMAT_RGBA8)
-		o.blit_rect(ball, Rect2i(0, 0, MIMIC.CW - 1, MIMIC.CH), Vector2i(1, 0))
-		ball = o
-	job["ball"] = ball
+	var both := _rgba(BALL)                                  # 左半是缩着的她，右半是同一个位置上整顶帽子和牌子（手没挡着的样子）
+	for i in both.get_width() / MIMIC.CW:
+		var im := both.get_region(Rect2i(i * MIMIC.CW, 0, MIMIC.CW, MIMIC.CH))
+		if player.facing < 0:                                # 翻过来，脚心还在 FX 那一列
+			im.flip_x()
+			var o := Image.create_empty(MIMIC.CW, MIMIC.CH, false, Image.FORMAT_RGBA8)
+			o.blit_rect(im, Rect2i(0, 0, MIMIC.CW - 1, MIMIC.CH), Vector2i(1, 0))
+			im = o
+		job["ball" if i == 0 else "full"] = im
 	job["tip"] = _rgba(TIP)
 	job["tip_side"] = 1 if int(feet.x) % 2 == 0 else -1
 	job["drops"] = _drops.duplicate()
@@ -2025,21 +2071,21 @@ static func _compute(job: Dictionary, out: Dictionary) -> void:
 	if job.has("prop"): got = {"img": MIMIC._on_canvas(job.prop if job.has("own") else MIMIC.resize(job.prop)), "kind": "prop", "id": job.prop_id, "x": job.prop_x, "size": job.prop.get_size()}
 	elif job.has("mound"): got = {"img": MIMIC._mound(job.src, job.src_off, job.x, job.ground_fn, flat, false), "kind": "ground", "x": job.x, "size": Vector2i.ZERO}
 	else: got = MIMIC.grab(job.src, job.src_off, job.x, job.ground_fn, flat, job.src_repeat)
-	var goal: Image = got.img
+	var goal := MORPH.tidy(got.img)                           # 缩小以后散出去的碎块不要
 	var soft: bool = got.get("kind", "") == "ground"          # 土包跟着坡走；东西站直了，底下埋进坡里
 	var aim := MORPH.aim_of(goal, job.land, soft)
 	var more := 0
 	for x in MIMIC.CW: more = maxi(more, maxi(job.drops[x], maxi(job.land[x], aim[x])))
 	var imgs := []
 	var her := []
-	var steps: Array = MORPH.morph(job.ball, goal)
+	var steps: Array = MORPH.morph(job.ball, goal, job.get("full"))
 	var lean := MORPH.tilt(goal, aim)
 	for k in steps.size():
 		var up := clampf(k / 9.0, 0.0, 1.0)
 		imgs.append(MORPH.settle(steps[k][1], job.drops, aim, job.land, up, job.pad, more))
 		if steps[k][0] == null: continue
 		var part := MORPH.settle(steps[k][0], job.drops, lean, job.land, up, job.pad, more)
-		if steps[k][2]: MORPH.sunk(part, imgs[-1])
+		if steps[k][2] >= 0: MORPH.sunk(part, imgs[-1], steps[k][2])
 		var all := Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)      # 放到和小画布一样大的一张上：光、影子接着用同一份
 		all.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(int(FOOT.x) - MIMIC.FX, int(FOOT.y) - MIMIC.FY - job.pad))
 		her.append(all)
