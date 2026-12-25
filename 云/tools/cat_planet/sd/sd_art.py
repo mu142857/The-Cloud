@@ -140,7 +140,7 @@ def far():
 
 
 # ---------------------------------------------------------------- 中：大沙丘
-DUNES = ((120, 34, 200, 64), (392, 22, 170, 52), (640, 46, 230, 84))       # 丘脊 x、高、迎风面宽、背风面宽
+DUNES = ((226, 30, 230, 60), (392, 22, 170, 52), (640, 46, 230, 84))       # 丘脊 x、高、迎风面宽、背风面宽
 
 
 def dune_profile(X, base, dunes):
@@ -181,7 +181,7 @@ def mid():
 # ---------------------------------------------------------------- 主层
 def profile(X):
     gy = G + 4 * wave(X, 170, 21) + 1.2 * wave(X, 41, 22)
-    gy = gy - 9 * .5 * (1 + np.cos(np.pi * np.clip(np.abs(X - 150) / 150., 0, 1)))       # 铲子脚下积起来的砂
+    gy = gy - 9 * .5 * (1 + np.cos(np.pi * np.clip(np.abs(X - 124) / 130., 0, 1)))       # 铲子脚下积起来的砂
     for px, pw, pd in ((630, 70, 7),):                                                   # 流砂眼：一个很浅的碟子
         t = np.clip((pw - np.abs(X - px)) / 16., 0, 1); t = t * t * (3 - 2 * t)
         gy = gy + pd * t
@@ -199,39 +199,74 @@ def pit_back(c, px, pw, top, k0=-2., glow=False):
 
 
 def scoop():
-    """两层楼高的猫砂铲，单独一层，画完再歪过去半埋进砂里。"""
+    """两层楼高的猫砂铲，歪着半埋在砂里。不转图：每个像素先换算到铲子自己的坐标 (U, V)，
+    U 往右、V 往下，V=0 是入土的地方，形状全按 (U, V) 写，所以歪着也是一格一格干净的。"""
     c = Lay(W, H); X, Y = c.XX, c.YY
-    x0, x1, y0, y1 = 52, 172, 28, 128
-    tray = c.poly([(x0, y0 + 3), (x0 + 3, y0), (x1 - 3, y0), (x1, y0 + 3), (x1 - 3, y0 + 40), (x1 - 12, y1 - 22), (x1 - 22, y1 - 8), (x1 - 34, y1),
-                   (x0 + 34, y1), (x0 + 22, y1 - 8), (x0 + 12, y1 - 22), (x0 + 3, y0 + 40)])
-    inner = shrink(tray, 6) | (shrink(tray, 6) & False)
-    inner |= np.roll(inner, -4, 0) & tray & (Y < y0 + 20) & (X > x0 + 6) & (X < x1 - 6) & (Y > y0 + 1)   # 铲口是敞的，只有一道薄沿
-    c.put(tray, YEL, q(.3 + .7 * bnoise(X, Y, 25, 9, 31)) - 1. * spots(X, Y, 11, 8, 32, .52))
-    c.add(tray & ~inner & (Y < y0 + 3), 1.); c.add(tray & ~inner & (X > 112) & (Y > y0 + 3), -1.)
-    c.put(inner, YELD, q(-1.2 + .6 * bnoise(X, Y, 19, 7, 33)) - 1. * spots(X, Y, 9, 12, 34, .5))
-    c.cast(tray & ~inner, 3, 4, 1.5, on=inner)
-    rust = tray & spots(X, Y, 6, 9, 35, .66) & (Y > y0 + 30); c.put(rust, RUST, q(.6 * bnoise(X, Y, 4, 4, 36)))
-    ok = shrink(tray, 11)
-    slots = np.zeros_like(tray)
-    for i, sx in enumerate(range(x0 + 13, x1 - 14, 14)):
-        slots |= c.rrect(sx, y0 + 14 + (i % 2) * 2, sx + 6, y0 + 52, 3) & ok
-        slots |= c.rrect(sx, y0 + 60, sx + 6, y1 - 12, 3) & ok
-    c.add((np.roll(slots, 1, 1) | np.roll(slots, 1, 0)) & inner & ~slots, 1.)          # 槽口朝光的厚边
-    c.add((np.roll(slots, -1, 1)) & inner & ~slots, -1.)
+    th = math.radians(15); cs, sn = math.cos(th), math.sin(th); px, py = 116, 230
+    U = (X - px) * cs + (Y - py) * sn; V = -(X - px) * sn + (Y - py) * cs
+    sm = lambda t: (lambda z: z * z * (3 - 2 * z))(np.clip(t, 0, 1))
+    # ---- 把手：一根圆柱，往上收口张开成铲兜的脖子
+    hw = 8 + 24 * sm((-76 - V) / 22.)
+    handle = (np.abs(U) < hw) & (V <= 6) & (V > -100)
+    cyl = U / hw
+    c.put(handle, YEL, np.select([cyl < -.6, cyl < .1, cyl < .55], [1., 0., -1.], -2.) - 1. * spots(U + 300, V + 300, 7, 16, 44, .62))
+    grip = handle & (V > -70) & (V < -10)
+    c.add(grip & (np.mod(V - 3.2 * (1 - cyl ** 2), 7) < 1.), -1.)                           # 握纹：顺着圆柱往下弯的弧
+    c.add(grip & (np.mod(V - 3.2 * (1 - cyl ** 2) - 1, 7) < 1.) & (cyl < .2), 1.)
+    ring = handle & (V > -79) & (V < -74); c.add(ring, -1.); c.add(handle & (V > -81) & (V <= -79), 1.)   # 收口的一道箍
+    for sg in (-1, 0, 1):                                                                    # 脖子上三道加强筋，扇着张开
+        ru = sg * (hw - 5) * sm((-80 - V) / 16.)
+        rib = handle & (V < -81) & (np.abs(U - ru) < 1.3)
+        c.add(rib, 1.); c.add(handle & (V < -81) & (U - ru >= 1.3) & (U - ru < 2.8), -1.)
+    # ---- 铲兜
+    t = np.clip((V + 198) / 100., 0, 1)
+    w = 60 - 27 * sm((t - .42) / .58) ** 1.3
+    tray = (np.abs(U) < w) & (V > -198) & (V <= -98)
+    inner = (np.abs(U) < w - 5) & (V > -194) & (V < -104)
+    wear = -1. * spots(U + 300, V + 300, 15, 11, 32, .60)
+    krim = np.where(V < -194, 2., np.where(V >= -104, -1., np.where(U < 0, 1., -1.)))
+    c.put(tray, YEL, krim + wear)
+    c.put(inner, YELD, -1. + wear)
+    c.add(inner & ((U < -(w - 5) + 4) | (V < -189)), -1.)                                   # 左沿、上沿压在兜底上的影子
+    c.add(inner & (U > w - 9), 1.5)                                                         # 右边内壁朝光，看得出兜有多深
+    c.add(inner & (V > -109), 1.)                                                           # 底沿内壁
+
+    def slotf(U, V):
+        m = np.zeros(U.shape, bool)
+        for uc in range(-42, 43, 14):
+            for v0, v1 in ((-183, -152), (-141, -115)):
+                m |= ((np.abs(U - uc) < 3.3) & (V > v0) & (V < v1)) | ((U - uc) ** 2 + (V - v0) ** 2 < 11) | ((U - uc) ** 2 + (V - v1) ** 2 < 11)
+        m |= (U > 16) & (U < 26) & (V > -184) & (V < -168 + 3 * np.abs(np.mod(U, 4) - 2))    # 断了一根栅条：断口是锯齿的
+        return m & (np.abs(U) < w - 10)
+    slots = slotf(U, V)
+    c.add(slotf(U - 2, V) & ~slots & inner, 1.5)                                            # 槽口的厚度：右壁、下壁朝光
+    c.add(slotf(U, V - 2) & ~slots & inner, 1.)
+    c.add(slotf(U + 2, V) & ~slots & inner, -1.)
+    # 锈：顺着边、接缝长，再顺着往下流
+    seam = (np.abs(np.abs(U) - (w - 5)) < 2.2) | (np.abs(V + 104) < 2.5) | (np.abs(V + 194) < 1.5)
+    rust = tray & seam & spots(U + 300, V + 300, 9, 13, 35, .30)
+    col = np.floor(U / 2.)
+    drip = (cellrand(col + 200, 3, 36) < .30) & (np.abs(np.mod(U, 14) - 7) > 3.5)
+    rust |= inner & drip & (V > -150) & (V < -150 + 3 + 12 * cellrand(col + 200, 5, 37)) & (V < -144 + 0 * U)   # 上排槽底下淌的
+    rust |= inner & drip & (V > -113) & (V < -113 + 2 + 7 * cellrand(col + 200, 6, 38))
+    rust |= handle & (V > -74) & (V < -74 + 4 + 14 * cellrand(col + 200, 7, 39)) & (cellrand(col + 200, 8, 40) < .35)   # 箍底下淌的
+    c.put(rust & ~slots, RUST, np.where(cellrand(X, Y, 41) < .3, -1., 0.))
     c.clear(slots)
-    # 卡在槽上的：一只靴子、一根鱼骨、一只旧项圈
-    bt = c.poly([(140, 46), (147, 46), (147, 57), (153, 59), (153, 63), (139, 63)]); c.put(bt, WOODD, q(relief(bt, 3)))
-    c.put(c.line([(66, 78), (84, 82)], 1) | c.pts([(69, 76), (69, 81), (73, 77), (73, 82), (77, 78), (77, 83)]), WHITE, 0); c.put(c.ell(83, 79, 89, 85), WHITE, 0)
-    col = c.ell(138, 94, 152, 101) & ~c.ell(140, 96, 150, 99); c.put(col, TECH, 0); c.put(c.rect(143, 100, 147, 102), IRON, 0); c.put(c.pts([(145, 101)]), CY, 0)
-    # 铲底积的砂，从下面两排槽里一点点漏
-    drift = inner & (Y > y1 - 27 - (X - 112) * .27 + 1.5 * wave(X, 9, 46))            # 铲子歪了，砂面还是平的
-    c.put(drift, SAND, q(.5 + .5 * bnoise(X, Y, 20, 4, 47)) + 1. * (drift & ~np.roll(drift, 1, 0)))
-    arm = c.poly([(x0 + 34, y1), (x1 - 34, y1), (121, y1 + 16), (121, 250), (103, 250), (103, y1 + 16)])
-    c.put(arm, YEL, np.select([X < 106, X > 117], [1., -2.], -.5) - 1. * spots(X, Y, 5, 9, 44, .55))
-    c.add(arm & (Y > y1 + 18) & (Y.astype(int) % 6 == 0), -1.)
-    c.cast(tray, 0, 4, 1.5, on=arm)
-    im = Image.fromarray(c.render()).rotate(-15, Image.NEAREST, center=(112, 226))
-    return np.array(im)
+    # ---- 兜底积的砂：铲子歪了，砂面还是平的，往低的那边堆
+    ys = 122 - 7 * np.exp(-((X - 148) / 30.) ** 2) + .7 * wave(X, 9, 46)
+    sd = (np.abs(U) < w - 4.5) & (V < -103) & (V > -160) & (Y > ys)
+    dep = Y - ys
+    ks = np.select([dep < 1.2, dep < 5, dep < 11], [2., 1., 0.], -1.) - 1. * ((X > 151 + .9 * dep + 2 * wave(Y, 5, 48)) & (dep > 1.2)) + 1. * (cellrand(X, Y, 49) < .04) * (dep > 2)
+    c.put(sd, SAND, ks)
+    c.add(sd & slots & (dep > 2), -1.)                                                      # 砂从槽里往后陷下去的印子
+    c.add(sd & (U > w - 9), -1.)
+    # 从槽缝里漏下去的几缕砂
+    r = np.random.default_rng(37)
+    for uc, dens in ((-14, .42), (16, .58)):
+        wx = int(round(px + uc * cs + 100 * sn)); wy = int(round(py + uc * sn - 96 * cs))
+        pts = [(wx + (1 if r.uniform() < .12 else 0), y) for y in range(wy, 214) if r.uniform() < dens * (1 - (y - wy) / 120.)]
+        c.put(c.pts(pts) & (c.mid < 0), WHITE, 1)
+    return c.render()
 
 
 def text5(c, x, y, s, mat):
@@ -387,6 +422,10 @@ def build():
     c.add(gm & rip & (wave(X + Y * 3, 90, 87) > -.35), -1.)                             # 风吹出来的砂纹，断断续续
     c.put(gm & (cellrand(X // 2, Y // 2, 84) < .003) & (d > 4), CLUMP, 0)
     gi = lambda x: int(gy[0, x])
+    # 把手入土的地方堆起来的一圈砂
+    hb = 7 * .5 * (1 + np.cos(np.pi * np.clip(np.abs(X - 121) / 24., 0, 1)))
+    heap = (Y >= gy - hb) & ~gm & (hb > .4)
+    c.put(heap, SAND, np.where(Y - (gy - hb) < 1.2, 2., np.where(X > 124, 0., 1.)))
     # 流砂眼：砂打着旋慢慢往下漏
     ex, ey = 630, gi(630) + 17
     rr = np.hypot((X - ex) / 3.4, (Y - ey)); th = np.arctan2((Y - ey) * 3.4, X - ex)
