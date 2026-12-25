@@ -115,6 +115,36 @@
    "weight": 1,
    "value": {"canyon": 1}
   },
+  "pickle": {
+   "name": {"zh": "一根腌菜", "en": "Pickle", "fr": "Cornichon"},
+   "desc": {"zh": "墙里递出来的。", "en": "It was handed out of a wall.", "fr": "Tendu depuis un mur."},
+   "weight": 1,
+   "value": {}
+  },
+  "wooden_spoon": {
+   "name": {"zh": "木勺", "en": "Wooden Spoon", "fr": "Cuillère en bois"},
+   "desc": {"zh": "有人舔得很干净。", "en": "Someone licked it very clean.", "fr": "Quelqu'un l'a bien léchée."},
+   "weight": 1,
+   "value": {}
+  },
+  "button": {
+   "name": {"zh": "一颗扣子", "en": "Button", "fr": "Bouton"},
+   "desc": {"zh": "四个眼，线头还在。", "en": "Four holes. A bit of thread is still in it.", "fr": "Quatre trous, et encore un bout de fil."},
+   "weight": 1,
+   "value": {}
+  },
+  "dried_fish": {
+   "name": {"zh": "鱼干", "en": "Dried Fish", "fr": "Poisson séché"},
+   "desc": {"zh": "这颗星球上没有鱼。", "en": "There are no fish on this planet.", "fr": "Il n'y a pas de poissons sur cette planète."},
+   "weight": 1,
+   "value": {}
+  },
+  "odd_sock": {
+   "name": {"zh": "一只袜子", "en": "One Sock", "fr": "Une chaussette"},
+   "desc": {"zh": "还是热的。", "en": "Still warm.", "fr": "Encore tiède."},
+   "weight": 1,
+   "value": {}
+  },
   "cloth": {
    "name": {"zh": "一块布", "en": "Piece of Cloth", "fr": "Morceau de tissu"},
    "desc": {"zh": "染布的人手也是这个颜色。", "en": "The dyer's hands are the same colour.", "fr": "Les mains du teinturier ont la même couleur."},
@@ -152,6 +182,12 @@
    "weight": 3,
    "value": {"canyon": 2, "river": 2},
    "learn": [{"flag": "know_water_under", "zh": "这里的水走在地底下，每个村都有井。", "en": "Here the water runs underground, and every village has a well.", "fr": "Ici, l'eau passe sous la terre, et chaque village a son puits."}]
+  },
+  "copper_bead": {
+   "name": {"zh": "铜珠子", "en": "Copper Bead", "fr": "Perle de cuivre"},
+   "desc": {"zh": "磨得很圆。不知道磨了多少年。", "en": "Worn perfectly round. No telling how many years that took.", "fr": "Toute ronde à force d'usure. Combien d'années, va savoir."},
+   "weight": 1,
+   "value": {"canyon": 3, "river": 3}
   },
   "blue_stone": {
    "name": {"zh": "蓝色石头", "en": "Blue Stone", "fr": "Pierre bleue"},

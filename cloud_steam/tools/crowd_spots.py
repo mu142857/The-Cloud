@@ -68,7 +68,7 @@ def people(part, gone=False):
     home = lambda x, y: next((h["id"] for h in spec["houses"] if h["x0"] - 12 < x < h["x1"] + 12 and abs(y - h["y"]) < 14), "")
     every = []
     for k in spec["keepers"]:
-        no = num(k["shop"]); q = dict(who=no, x0=k["x"], x1=k["x"], line=[[k["x"], k["y"]]]); q["who"] = unlike(q, every); every.append(q)
+        no = num(k["shop"]); q = dict(who=no, x0=k["x"], x1=k["x"], line=[[k["x"], k["y"]]]); q["who"] = k["look"] - 1 if "look" in k else unlike(q, every); every.append(q)
         if part not in k["when"]: continue
         keep.append(dict(id="", who=q["who"], x0=k["x"], x1=k["x"], line=[[k["x"], k["y"]]], facing=int(k["facing"]), t0=float(no % 50), act="haggle", home=k.get("house", ""))); mine.append((k["x"], k["y"]))
     for n, f in enumerate(spec["flow"]):

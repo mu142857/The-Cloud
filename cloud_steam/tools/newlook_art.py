@@ -62,7 +62,13 @@ CANAL = {n: (f.parent / f"props/{n}.png", [at[0] + J["块"][0], at[1] + J["块"]
 CORNER = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
 SHIFT = {n: int(v.split()[1]) for q in (SRC.parent / "暗渠整段/待审").glob("*/位置.json") for n, v in json.loads(q.read_text()).get("小东西", {}).get("挪", {}).items() if v.startswith("往东 ")}      # 坑挖进来以后让开的小东西，sand-key 写在 位置.json 里
 SPOT = SRC.parent / "沙漠房子/待审/没人叫你去"      # 没人叫你去的角落：盖在墙上的，摆哪儿照它的 件.json（镇坐标）
-SPOTS = json.loads((SPOT / "件.json").read_text())
+SPOTS = json.loads((SPOT / "件.json").read_text()) | {n: q for n, q in json.loads((SPOT / "件_集市.json").read_text()).items() if n == "菜窖_亮着的墙洞"}
+for n in ("菜窖_手", "菜窖_换来的东西"):               # 墙洞里那只手，scripts/cellar_hand.gd 画
+    (ROOT / "art/newlook/cellar").mkdir(exist_ok=True); q = ROOT / f"art/newlook/cellar/{n}.png"
+    if not q.exists() or q.read_bytes() != (SPOT / f"{n}.png").read_bytes(): q.write_bytes((SPOT / f"{n}.png").read_bytes())
+for i, n in enumerate(("pickle", "wooden_spoon", "button", "dried_fish", "odd_sock")):      # 换来的五样，包里也用
+    im, q = Image.open(SPOT / "菜窖_换来的东西.png").convert("RGBA").crop((i * 16, 0, i * 16 + 16, 16)), ROOT / f"art/items/{n}.png"
+    if not q.exists() or Image.open(q).convert("RGBA").tobytes() != im.tobytes(): im.save(q)
 PAD = {q["id"]: q for q in json.loads((SRC.parent / "垫石/垫石.json").read_text())}
 for blk, d in BLOCKS.items():
     w = fresh.walk(blk, True)
@@ -95,7 +101,10 @@ for blk, d in BLOCKS.items():
             if take(src, blk, f"props/{p['id']}", Image.open(src).size): lit.append(p["id"])
     for p in w["props"] if fair else []:               # 集市：屋里的照旧，外头的在 成品/集市/，摆哪儿照 件.json
         n = p.get("file", p["id"]); k = ji.SAME.get(n, n)
-        if n in ji.LITTLE:
+        if n in SPOTS:
+            if [p["at"][i] + CORNER[blk][i] for i in (0, 1)] != SPOTS[n]["at"]: bad.append(f"{n} 该摆在镇坐标 {SPOTS[n]['at']}，sand_new.json 写的是 {blk} 里 {p['at']}")
+            if take(SPOT / f"{n}.png", blk, f"props/{n}", SPOTS[n]["size"]): lit.append(n)
+        elif n in ji.LITTLE:
             q = ji.LITTLE[n]
             if [q["块"], q["本地"], q["时"]] != [blk, p["at"], p.get("when")]: bad.append(f"{n} 该是 {q}，现在是 {blk} 里 {p}")
             if take(ji.SMALL / f"{n}.png", blk, f"props/{n}", q["大小"]): lit.append(n)

@@ -1,0 +1,63 @@
+extends Node2D
+## 早上贴着街面的一层薄雾，夹在崖和房子中间，两层慢慢错着走。天走到晌午的时候跟着一起散掉。
+## 在哪、多浓、多快在 data/day.json 的「雾」。图是 云/tools/sand_town/街影/雾.py 出的，上下两半各一层，没装的时候什么都不画。
+## main.gd 的 load_area() 里建，只有砂岩星球有。拼图里的同一份在 tools/town_map.py 的 mist()。
+
+const PIC := "res://art/newlook/mist/雾.png"
+const COL := 16                        # 一条一条跟着街面高低放，一条多宽
+
+var area: Node2D
+var main: Node
+var how: Dictionary
+var _tex: Texture2D
+var _a := 0.0                          # 现在几成
+var _t := 0.0
+var _drawn := []                       # 上一回画的时候什么样，没变就不重画
+
+func _ready() -> void:
+	area = get_parent() as Node2D
+	main = area.main
+	how = main.day.book()["雾"]
+	if not main.day.on or area.id != "sand" or not ResourceLoader.exists(PIC):
+		queue_free()
+		return
+	name = "早上的薄雾"
+	_tex = load(PIC)
+	position = area.book.home_at
+	z_index = int(area.stream.z_of.cliff) + 8
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_a = _want()
+
+func _want() -> float:
+	return float(main.light_part() == "morning")
+
+func _process(dt: float) -> void:
+	_t += dt
+	_a = _want() if main.fade.modulate.a >= 0.95 else move_toward(_a, _want(), dt / float(main.day.book()["变多久"]))
+	visible = _a > 0.0
+	if not visible: return
+	var from := floori((area.origin.x - position.x) / COL)
+	var now := [from, snappedf(_a, 0.01), floori(_t * float(how["快"][0])), floori(_t * float(how["快"][1]))]
+	if now == _drawn: return
+	_drawn = now
+	queue_redraw()
+
+func _draw() -> void:
+	if _drawn.is_empty(): return
+	var h := _tex.get_height() / 2.0
+	for line: Array in how["线"]:
+		var a := float(line[0][0])
+		var b := float(line[-1][0])
+		for i in ceili(480.0 / COL) + 1:
+			var x := float((_drawn[0] + i) * COL)
+			if x < a or x >= b: continue
+			var k := float(how["浓"]) * smoothstep(0.0, 1.0, _a) * minf(1.0, minf(x - a, b - x) / float(how["淡"]))
+			if k <= 0.0: continue
+			var y := roundf(_street(line, x)) - h
+			for n in 2: draw_texture_rect_region(_tex, Rect2(x, y, COL, h), Rect2(x + _drawn[2 + n], n * h, COL, h), Color(1, 1, 1, k))
+
+## 街面在 x 这儿多高
+static func _street(line: Array, x: float) -> float:
+	for i in line.size() - 1:
+		if x <= float(line[i + 1][0]): return lerpf(line[i][1], line[i + 1][1], (x - line[i][0]) / (line[i + 1][0] - line[i][0]))
+	return line[-1][1]

@@ -3,13 +3,13 @@
 水不是另调的颜色：把渠里原来那张水整个往上抬。浪过哪儿、过了几秒，决定那一列抬多高。"""
 from 动 import *; from 底 import _blur
 sys.path.insert(0, str(CLOUD / 'art/sand_town/主角/_design')); import hide_sim as HS
-夹 = Path(sys.argv[1]); 存 = CLOUD / 'art/sand_town/大秤_小件/渠尾涨水'; 存.mkdir(parents=True, exist_ok=True); 件夹 = STEAM / 'art/newlook/areas/sand_qu_x1/props'
+夹 = Path(sys.argv[1]); 存 = CLOUD / 'art/sand_town/大秤_小件/渠尾涨水'; 存.mkdir(parents=True, exist_ok=True); 件夹 = STEAM / 'art/newlook/areas/sand_qu_x1/props'; 件图夹 = STEAM / 'art/newlook/flood'
 左界, 右界, 顶界 = 640, 1880, -1326; 东, 浪速, 到, 干, 口 = 1524, 420, 7.0, 3.9, 9.5; 满 = -1133
 地 = lambda x: np.interp(x, [664, 1200, 1540, 1840], [-1118, -1122, -1126, -1129]); 列 = np.arange(左界, 右界); 地列 = np.round(地(列)).astype(int) - 顶界
 def 底图(时):
     o = Image.new('RGB', (右界 - 左界, 270)); [o.paste(Image.open(夹 / f'底_{时}_{f}.png').convert('RGB'), (x - 左界, y - 顶界)) for f, x, y in ((840, 640, -1322), (1600, 1400, -1330), (1300, 1100, -1326))]; return np.array(o)
 # ---------------------------------------------------------------- 四块石墩：一处一个来历。顶都高 22，发绿的水线都在同一条平线上
-墩位 = [(662, 700), (960, 990), (1250, 1284), (1524, 1560)]
+墩位 = [(662, 700), (940, 970), (1250, 1284), (1524, 1560)]
 def 墩板(k):
     s = 板(201 + k); a, b = 墩位[k]; 半 = (b - a) / 2; cx, 底_ = 60, 80; 顶 = 底_ - 24; X, Y = s.X - cx, s.Y - 底_
     if k == 0:      # 渠口倒下来的一截柱子鼓，横躺着，一道道竖槽变成了横槽；东头断茬
@@ -31,78 +31,67 @@ def 墩图(k):
     s = 墩板(k); a = 照(s, 光=(-.62, -.72, .30) if k < 2 else (.2, -.9, .3), 边=.55, 沉=0.); m = a[..., 3] > 0; b = a[..., :3].astype(float) * ((.96, .80, .74) if k else (1.0, .80, .68)); cx = (墩位[k][0] + 墩位[k][1]) / 2; 水线 = 80 - (round(地(cx)) - 满)      # 板上哪一行是最高水位
     q = np.random.default_rng(k); 湿 = m & (s.Y > 水线); b[湿] *= .74; r = noise(s.w, s.h, 7, 4, 31 + k); 苔 = 湿 & (r > .40) & (s.Y < 水线 + 14); g = b.mean(-1); b[苔] = np.stack([g * 1.0, g * 1.0, g * .60], -1)[苔]; 线 = m & (np.abs(s.Y - 水线 - .5) < .6) & (r > .30); b[线] = np.stack([g * 1.15 + 8, g * 1.2 + 8, g * .70 + 4], -1)[线]; a[..., :3] = np.clip(b, 0, 255); return Image.fromarray(a), cx
 # ---------------------------------------------------------------- 水
-def 水面(t):
-    """t = 从头数的秒。→ 每一列水面在哪（镇坐标，低于路面 = 没上来）、离浪头多远（正 = 浪已经过去）。"""
-    u = t % 口; n = t // 口; 过 = u - (到 + (东 - 列) / 浪速)      # 这一口气的浪过去几秒
-    前 = u + 口 - (到 + (东 - 列) / 浪速)      # 上一口气的浪过去几秒
-    退 = lambda s, 总: 满 + 23 * np.clip((s - 总 + 3.1) / 3.1, 0, 1) ** 1.25      # 最后 3.1 秒往下退，退到路面底下
-    y = np.full(len(列), -1109.); 新 = 过 > -.2
-    if n > 0: y = np.minimum(y, 退(u + 口, 口 + 干))
-    d = 过 * 浪速; 形 = np.interp(d, [0, 14, 28, 36, 42, 52, 70, 100], [0, .16, .40, .72, 1.12, 1.34, 1.12, 1.]); s = np.clip(过, 0, 9); 晃 = -3.6 * np.exp(-s / .75) * np.sin(2 * np.pi * s / .95) * np.clip((d - 60) / 40, 0, 1); 路 = 地(列) + 1
-    yy = 路 - (路 - 满) * 形 + 晃; y = np.where(d > 0, yy, y); return y, d
-def 水纹(原):      # 渠里挑一段没有草、没有桩子、没有石头的水，来回接着铺
-    x0 = 1000 - 左界; q = np.stack([原[地列[x0 + i] + 13:地列[x0 + i] + 41, x0 + i] for i in range(62)], 1); return np.concatenate([q, q[:, ::-1]], 1).astype(float)
+走快 = 16
+def 起伏(w, t):
+    """w = 浪头过梯脚几秒。→ 每一列水面在哪、离浪头几像素（正 = 浪已经过去）、涨出渠来几成。和 flood.gdshader 的 vertex_y 一样，改一边要改另一边。"""
+    d = w * 浪速 - (东 - 列); 路 = 地(列) + 1; E = np.clip((1690 - 列) / 80, 0, 1); E = E * E * (3 - 2 * E); 平 = 满 + 23 * np.clip((w - 3.3) / 3.1, 0, 1.15) ** 1.25
+    形 = np.interp(d, [0, 14, 28, 36, 42, 52, 70, 100], [0, .16, .40, .72, 1.12, 1.34, 1.12, 1.]); s = np.maximum(d, 0) / 浪速; 晃 = -3.6 * np.exp(-s / .75) * np.sin(2 * np.pi * s / .95) * np.clip((d - 60) / 40, 0, 1); 前 = (d >= 0) & (d < 84)
+    y = 路 - (路 - 平) * 形 + 晃 + .8 * np.sin(列 * .11 + t * 5) * ~前; 渠 = 地(列) + 12; y = 渠 + 1 - (渠 + 1 - y) * E; return np.where(d >= 0, np.floor(y + .5), 9999.), d, E
+def 水面(t):      # 给别处用的：t = 从头数的秒
+    u = t % 口; w = u - 到 if u >= 到 - .3 else u + 口 - 到 if t >= 口 else -9; y, d, _ = 起伏(w, t); return np.minimum(y, -1100), d
+噪 = np.asarray(Image.open(件图夹 / '渠_噪.png').convert('RGB')).astype(float) / 255 if (件图夹 / '渠_噪.png').exists() else None; 纹们 = np.asarray(Image.open(件图夹 / '渠_纹.png').convert('RGB')).astype(float) if 噪 is not None else None
+def 烤():      # 渠里挑一段没有草、桩子、石头的水，来回接着铺，中午一份傍晚一份；再一张杂点。脚本和 flood.gdshader 都读这两张
+    件图夹.mkdir(parents=True, exist_ok=True); L = []
+    for 时 in ('noon', 'evening'): 原 = 底图(时); q = np.stack([原[地列[360 + i] + 13:地列[360 + i] + 41, 360 + i] for i in range(62)], 1); L.append(np.concatenate([q, q[:, ::-1]], 1))
+    Image.fromarray(np.concatenate(L).astype(np.uint8)).save(件图夹 / '渠_纹.png'); o = np.zeros((92, 512, 3)); o[..., 0] = noise(512, 3, 15, 2, 9)[1]; o[..., 1] = noise(512, 3, 4, 2, 12)[1]; o[46:, :, 2] = noise(512, 46, 11, 2, 3)
+    for k in range(46): o[k, :, 2] = np.roll(noise(512, 3, 7 + k % 4, 2, 21)[1], k * 173)
+    Image.fromarray(np.clip(o * 255, 0, 255).astype(np.uint8)).save(件图夹 / '渠_噪.png')
+色 = {'noon': ((206, 190, 148), (222, 208, 172), (58, 80, 62), (92, 118, 92)), 'evening': ((226, 154, 100), (238, 182, 132), (80, 74, 54), (150, 112, 76))}; 暗 = np.array((18, 30, 26.))
+水顶, 水高 = -1176, 108
+def 水层(w, t, 时, 吼=-1):
+    """那一整片水，108 × 1240 的 RGBA（0～1 的 alpha）。每一步都照 flood.gdshader 的次序。"""
+    亮, 沫, 中, 细纹 = (np.array(c, float) for c in 色[时]); Y = np.arange(水顶, 水顶 + 水高)[:, None]; X = 列[None]; y, d, E = 起伏(w, t); y, d, E = (np.broadcast_to(q, (水高, len(列))) for q in (y, d, E)); 渠 = np.floor(地(列) + .5)[None] + 12; 走 = int(t * 走快)
+    R = lambda i: 噪[0, np.mod(i, 512).astype(int), 0]; G = lambda i: 噪[0, np.mod(i, 512).astype(int), 1]; B = lambda k, i: 噪[np.mod(k, 46).astype(int), np.mod(i, 512).astype(int), 2]; 掷 = lambda i, j: np.mod(np.sin(i * 12.9898 + j * 78.233 + math.floor(t * 12) * 3.7) * 43758.5453, 1)
+    XX, YY = np.broadcast_arrays(X, Y); k = YY - y; 里 = (d >= 0) & (k >= 0) & (YY < 渠 + 18) & (y < 渠 + 2); o = np.zeros((水高, len(列), 3)); a = np.zeros((水高, len(列))); 前 = (d >= 0) & (d < 84); 厚 = np.clip((130 - d) / 50, 0, 1)
+    c = 纹们[(np.mod(k, 28) + (28 if 时 == 'evening' else 0)).astype(int) % 56, np.mod(XX + 走 // 2, 124).astype(int)] * (1.10 - .26 * np.clip(k / 26, 0, 1))[..., None]
+    def 涂(m, q, 浓=1.): o[m] = q[m] if isinstance(q, np.ndarray) and q.ndim == 3 else q; a[m] = 浓[m] if isinstance(浓, np.ndarray) else 浓
+    涂(里, c, np.clip(np.minimum(.44 + .022 * k, .82) * (1 - 厚) + .95 * 厚, 0, .95) * np.clip(1 - (YY - 渠) / 18, 0, 1))      # 面上透，越深越暗；渠里原来那道水边在 18 格里化开
+    西亮 = np.clip(1 - (XX - 左界) / 130, 0, 1); 闪 = 里 & (k > 0) & (k < 10 + 30 * 西亮) & ~前 & (B(k, XX + 走) > .86 - .34 * 西亮 ** 1.5); 涂(闪, np.where((西亮 > .2)[..., None], 亮, 中 * 1.15), .8)
+    面 = 里 & (k == 0) & ~前; r1, g1 = R(XX + 走), G(XX + 走); 涂(面, np.where(((r1 > .62) & (g1 > .30))[..., None], 亮, np.where((r1 > .40)[..., None], 中 * 1.15, 中 * .8)), .9)
+    z = np.sin(d * .42 - k * .9 + 走 * .7); 淡 = np.clip((d - 42) / 42, 0, 1); 脸 = 里 & 前 & (YY < 渠); 涂(脸 & (z > .70) & (G(XX + YY * 7) > .30 + .7 * 淡), 中 * 1.25); 涂(脸 & (z < -.82) & (k > 1) & (G(XX * 2 + YY * 5) > 淡), 暗)
+    涂(里 & 前 & (k == 0), np.where((((d > 30) & (d < 62)) | (d <= 30) & (G(XX * 2 + 走) > .46))[..., None], 沫, 中 * 1.3)); 沫厚 = 1 + np.floor(4.6 * G(XX * 2 + 走 * 3) * (1 - np.abs(d - 46) / 14) + .6); 顶沫 = 里 & (d > 33) & (d < 58) & (k > 0) & (k < 沫厚); 涂(顶沫, np.where((掷(XX, YY) < .78)[..., None], 沫, 中 * 1.5))
+    涂((d > 26) & (d < 56) & (k < -1) & (k > -7) & (E > .5) & (掷(XX, YY) > .975), 沫)      # 甩出来的水珠
+    j = np.floor(41 - d); 口_ = (j >= 0) & (j < 7) & (E > .3); q = np.floor(地(列) + 1 - (地(列) + 1 - 满) * 1.18 + .5)[None] + 1 + np.floor(j * j / 9); 涂(口_ & ((YY == q) | (YY == q + 1)), 沫); 涂(口_ & (YY == q + 2), 暗)      # 顶上卷过来的那一口
+    p = -d / 26; 脚 = (d < 0) & (d > -26) & (E > .3); g = 渠 - 12; 涂(脚 & (G(XX + 走) > p * .75) & (YY >= g) & (YY < g + 2), 中); 涂(脚 & (G(XX * 2 + 走) > .6) & (YY == g - 1), 沫)      # 脚：薄薄一片先铺过来
+    j = YY - 渠; 斜 = d - 10 - j * .9 - 1.3 * np.sin(j * .45 + t * 9); 涂((j >= 0) & (j < 30) & (斜 >= 0) & (斜 < 1 + 6 * G(j * 5 + 走)) & (G(j * 9 + 走) > .5), np.where((j < 16)[..., None], 沫, 中 * 1.5))      # 渠里那一头也有浪过来
+    if 0 < 吼 < 3.4: j = YY - 渠; m = (j > 0) & (j < 36) & (XX > 1880 - 吼 * 1500); jj = np.clip(j, 0, 45); 涂(m & (a < .3) & (噪[46 + jj.astype(int), np.mod(XX + int(t * 26), 512).astype(int), 2] > .68) & (np.mod(jj + int(t * 10) % 2, 3) == 0), 细纹)
+    return o, a
+像水 = lambda c: (c[..., 1].astype(int) >= c[..., 0].astype(int) - 6) & (c.mean(-1) < 90)      # 近岸的草、桩子在水前头（游戏里它们本来就在上一层）
 def 画水(a, 原, t, 时):
-    """渠里那片水一格不动，只把漫上路面的那一截盖上去，纹路是渠里自己的。"""
-    y, d = 水面(t); h, w = a.shape[:2]; y = y - 顶界; r = np.random.default_rng(int(t * 10)); 走 = int(t * 16); 午 = 时 == 'noon'; 亮 = np.array((206, 190, 148) if 午 else (226, 154, 100)); 沫 = np.array((222, 208, 172) if 午 else (238, 182, 132)); 中 = np.array((58, 80, 62) if 午 else (80, 74, 54)); 暗 = np.array((18, 30, 26)); 纹 = 水纹(原)
-    断 = noise(w + 400, 3, 15, 2, 9)[1]; 细 = noise(w + 400, 3, 4, 2, 12)[1]; 碎 = np.stack([np.roll(noise(w + 400, 3, 7 + k % 4, 2, 21)[1], k * 173) for k in range(40)])
-    for i in range(w):
-        g = 地列[i] + 12; 前 = 0 <= d[i] < 84; 顶 = int(round(y[i] + .8 * math.sin(i * .11 + t * 5) * (not 前))); 西亮 = max(0, 1 - i / 130)
-        if 顶 >= g: continue
-        行 = np.arange(max(顶, 0), g); k = 行 - 顶; c = 纹[k % 28, (i + 走 // 2) % 124]; 路上 = 行 < g - 1; a[行, i] = np.where(路上[:, None], a[行, i] * .06 + c * .94, c)
-        for q in 行[1:]:      # 日头照进来的渠口那头，水上的碎光多
-            if 碎[(q - 顶) % 40, (i + 走) % (w + 400)] > (.86 - .34 * 西亮 ** 1.5): a[q, i] = 亮 if 西亮 > .2 else 中
-        if not 前:
-            j = (i + 走) % w; a[顶, i] = 亮 if 断[j] > .62 and 细[j] > .30 else 中 * 1.1 if 断[j] > .40 else 中 * .7
-            continue
-        x_ = d[i]      # 浪的正面，脚薄，顶上陡
-        for q in 行:
-            v = q - 顶; z = math.sin(x_ * .42 - v * .9 + 走 * .7)
-            淡 = max(0, x_ - 42) / 42      # 往浪背上去，纹慢慢散掉
-            if z > .70 and 细[(i + q * 7) % w] > .30 + .7 * 淡: a[q, i] = 中 * 1.25
-            elif z < -.82 and v > 1 and 细[(i * 2 + q * 5) % w] > 淡: a[q, i] = 暗
-        a[顶, i] = 沫 if 30 < x_ < 62 or x_ <= 30 and 细[(i * 2 + 走) % w] > .46 else 中 * 1.3 if x_ < 62 or 断[(i + 走) % w] < .6 else 亮
-        if 33 < x_ < 58:
-            for q in range(1, 1 + int(4.6 * 细[(i * 2 + 走 * 3) % w] * (1 - abs(x_ - 46) / 14) + .6)): a[min(顶 + q, h - 1), i] = 沫 if r.random() < .78 else 中 * 1.5
-            if r.random() < .13: a[max(顶 - r.integers(2, 6), 0), max(i - r.integers(2, 9), 0)] = 沫
-    if u_前(t):
-        头 = 东 - (t % 口 - 到) * 浪速 - 左界
-        for j in range(7):      # 顶上卷过来的那一口：比浪脸往前探出几格，底下一道暗
-            i = int(头 + 41 - j)
-            if 0 <= i < w: q = int(y[min(int(头 + 44), w - 1)]) + 1 + (j * j) // 9; a[q:q + 2, i] = 沫; a[q + 2, i] = 暗
-        for i in range(max(int(头) - 26, 0), min(max(int(头), 0), w)):      # 脚：贴着路面一片薄水先铺过去，边上碎碎的
-            p = (头 - i) / 26; g = 地列[i]
-            if 细[(i + 走) % w] > p * .75: a[g:g + 2, i] = 中; (细[(i * 2 + 走) % w] > .6) and a.__setitem__((g - 1, i), 沫)
-        for j in range(30):      # 渠里那一头也有浪过来：一道斜着的白沫，断断续续
-            i = int(头 + 10 + j * .9 + 3 * math.sin(j * .6 + t * 20)); g = 地列[min(max(i, 0), w - 1)] + 12 + j
-            if 0 <= i < w - 6 and 细[(j * 9 + 走) % w] > .42: n = 2 + int(5 * 细[(j * 5 + 走) % w]); m = 像水(原[g, i:i + n]); a[g, i:i + n][m] = 沫 if j < 16 else 中 * 1.5
-    return y, d
-像水 = lambda c: (c[..., 1].astype(int) >= c[..., 0].astype(int) - 6) & (c.mean(-1) < 90)      # 草、桩子、石头是褐的，浪沫不画到它们头上
-u_前 = lambda t: 到 - .1 < t % 口 < 到 + (东 - 左界) / 浪速
-def 起纹(a, t, 时):      # 吼起来：渠面从东往西起细纹，顶上滴水
+    u = t % 口; w = u - 到 if u >= 到 - .3 else u + 口 - 到 if t >= 口 else -9; o, m = 水层(w, t, 时, u - 5.5); y0 = 水顶 - 顶界; h = min(水高, a.shape[0] - y0); 原块 = 原[y0:y0 + h]; Y = np.arange(水顶, 水顶 + h)[:, None]; m = m[:h] * np.where((Y > 地(列)[None] + 14) & ~像水(原块), 0, 1); a[y0:y0 + h] = np.clip(a[y0:y0 + h] * (1 - m[..., None]) + o[:h] * m[..., None], 0, 255)
+def 起纹(a, t, 时):      # 吼起来顶上滴水（渠面的细纹在 水层 里）
     u = t % 口 - 5.5
-    if not 0 < u < 3.4: return
-    中 = np.array((92, 118, 92) if 时 == 'noon' else (150, 112, 76)); w = a.shape[1]; n = noise(w + 200, 46, 11, 2, 3); 走 = int(t * 26)
-    for i in range(w):
-        if 列[i] < 1880 - u * 1500: continue
-        g = 地列[i] + 12; k = np.arange(1, 36); q = k[(n[k, (i + 走 * (1 if True else 0)) % (w + 200)] > .68) & ((k + int(t * 10) % 2) % 3 == 0)]; q = q[像水(a[g + q, i])]; a[g + q, i] = 中
-    for x in (742, 868, 1026, 1106, 1206, 1390, 1462, 1606): v = u - (x * 13 % 70) / 70; y = int(70 + (x * 7) % 40 + 260 * v * v) if 0 < v < .7 else -1; 0 < y < 地列[x - 左界] - 4 and a.__setitem__((slice(y, y + 4), x - 左界), np.array((214, 200, 160)))
+    if 0 < u < 3.4:
+        for x in 滴在: v = u - (x * 13 % 70) / 70; y = int(70 + (x * 7) % 40 + 260 * v * v) if 0 < v < .7 else -1; 0 < y < 地列[x - 左界] - 4 and a.__setitem__((slice(y, y + 4), x - 左界), np.array((214, 200, 160)))
+滴在 = (742, 868, 1026, 1106, 1206, 1390, 1462, 1606)
 def 湿路(a, t):      # 水刚退下去，路面还是湿的，几摊亮
     u = t % 口
     if t > 口 and 干 - 1 < u < 到: k = np.clip((到 - u) / 2, 0, 1); n = noise(len(列), 3, 21, 2, 8)[1]; y, _ = 水面(t); m = y - 顶界 > 地列 + 1; [a.__setitem__((slice(g, g + 5), i), a[g:g + 5, i] * (1 - .30 * k)) or (n[i] > .62 and u < 到 - 1 and a.__setitem__((g, i), a[g, i] * .4 + np.array((120, 116, 88)) * .6)) for i, g in enumerate(地列) if m[i]]
-蟹家 = [(884, 1, -9), (906, 1, 9), (1040, 1, 3), (1128, 2, -8), (1330, 2, 9), (1352, 2, -2), (1450, 3, -9), (1486, 3, 5)]
+蟹家 = [(884, 1, -9), (906, 1, 9), (1034, 1, 3), (1128, 2, -8), (1330, 2, 9), (1352, 2, -2), (1450, 3, -9), (1486, 3, 5)]
+蟹点 = lambda 动_: ((-1, -2, 3), (0, -2, 4), (1, -2, 3), (-2, -1, 2), (-1, -1, 2), (0, -1, 2), (1, -1, 2), (2, -1, 2), (-3, -2 - 动_, 3), (3, -3 + 动_, 3), (-2 - 动_, 0, 1), (2 + 动_, 0, 1), (-1 + 动_, 0, 1), (1 - 动_, 0, 1))
+蟹色 = [(60, 24, 18), (112, 44, 28), (164, 68, 38), (206, 104, 58), (240, 160, 96)]
 def 蟹们(a, t):
     u = t % 口
     for n, (家, k, 挪) in enumerate(蟹家):
-        c = sum(墩位[k]) / 2 + 挪; 起 = 5.55 + (n * 37 % 20) / 50; 下 = 干 - .15 + (n * 53 % 20) / 60; 边 = 墩位[k][0] - 4 if 家 < c else 墩位[k][1] + 4; 高台 = 地(c) - 22.5
+        c = sum(墩位[k]) / 2 + 挪; 起 = 5.0 + (n * 37 % 20) / 60; 下 = 干 - .15 + (n * 53 % 20) / 60; 边 = 墩位[k][0] - 4 if 家 < c else 墩位[k][1] + 4; 高台 = 地(c) - 22.5
         路程 = abs(边 - 家) / 95; f = lambda s: (家 + (边 - 家) * min(s / 路程, 1), 地(家)) if s < 路程 else (边, 地(边) - 22.5 * (s - 路程) / .3) if s < 路程 + .3 else (边 + (c - 边) * min((s - 路程 - .3) / .15, 1), 高台)
         if t < 口 and u < 起: x, y = 家, 地(家)
         elif u < 下: x, y = c, 高台
         elif u < 起: s = u - 下; x, y = f(路程 + .45 - s) if s < 路程 + .45 else (家, 地(家))
         else: x, y = f(u - 起)
         动_ = int(t * 12 + n) % 2; x, y = int(round(x)) - 左界, int(round(y)) - 顶界
-        for dx, dy, q in ((-1, -2, 3), (0, -2, 4), (1, -2, 3), (-2, -1, 2), (-1, -1, 2), (0, -1, 2), (1, -1, 2), (2, -1, 2), (-3, -2 - 动_, 3), (3, -3 + 动_, 3), (-2 - 动_, 0, 1), (2 + 动_, 0, 1), (-1 + 动_, 0, 1), (1 - 动_, 0, 1)):
-            if 0 <= x + dx < a.shape[1]: a[y + dy, x + dx] = [(60, 24, 18), (112, 44, 28), (164, 68, 38), (206, 104, 58), (240, 160, 96)][q]
+        for dx, dy, q in 蟹点(动_):
+            if 0 <= x + dx < a.shape[1]: a[y + dy, x + dx] = 蟹色[q]
 def 贴(a, q, x, y):      # 图、镇坐标左上角
     q = np.asarray(q); X, Y = int(round(x)) - 左界, int(round(y)) - 顶界; h, w = q.shape[:2]; x0, x1, y0, y1 = max(X, 0), min(X + w, a.shape[1]), max(Y, 0), min(Y + h, a.shape[0])
     if x1 > x0 and y1 > y0: p = q[y0 - Y:y1 - Y, x0 - X:x1 - X]; m = p[..., 3] > 0; a[y0:y1, x0:x1][m] = p[..., :3][m]
@@ -146,20 +135,25 @@ def 演(t0, t1, 戏本, 时='noon', 步=.05, x0=681, 台=0):
             画(h.h.paint(步), h.h.px, h.h.py); px = h.h.px
         画水(a, 原, t, 时); c = np.clip(px - 240, 左界, 1400); 镜 = c if 镜 is None else 镜 + (c - 镜) * .16; i = int(镜) - 左界; L.append((t, Image.fromarray(a[:, i:i + 480]), Image.fromarray(a))); t += 步
     return L
-看懂 = [(0, '等'), (13.75, '跳', 712, None), (14.2, '跑', 944), (15.75, '跳', 975, 1), (16.2, '等')]
-赶上 = [(0, '等'), (25.45, '跳', 1004, None), (25.9, '跑', 1400), (27., '冲', 681)]
+看懂 = [(0, '等'), (13.75, '跳', 712, None), (14.2, '跑', 924), (15.62, '跳', 955, 1), (16.2, '等')]
+赶上 = [(0, '等'), (25.45, '跳', 984, None), (25.9, '跑', 1400), (27., '冲', 681)]
 if __name__ == '__main__':
     from 余 import 染; c = sys.argv[2]
+    if c == '烤': 烤()
+    if c == '件':      # 四块石墩、小螃蟹两格，给 scripts/flood.gd
+        o = Image.new('RGBA', (76 * 4, 38)); [o.paste(q.crop((22, 48, 98, 86)), (76 * k, 0)) for k, (q, _) in enumerate(墩们)]; o.save(件图夹 / '石墩.png'); o = Image.new('RGBA', (22, 7))
+        for f in (0, 1): [o.putpixel((11 * f + 5 + dx, 5 + dy), 蟹色[q] + (255,)) for dx, dy, q in 蟹点(f)]
+        o.save(件图夹 / '螃蟹.png'); print(o.size, [round(地(cx)) for _, cx in 墩们])
     if c == '墩':
         o = Image.new('RGB', (1440, 900), (74, 34, 30))
         for i, (q, _) in enumerate(墩们): g = q.crop((22, 48, 98, 86)).resize((76 * 9, 38 * 9), 0); o.paste(g, (720 * (i % 2), 400 * (i // 2)), g)
         o.save(试 / 'q.png')
     if c == '看':
-        T = [float(v) for v in sys.argv[4:]]; 哪 = sys.argv[3]; L = 演(4.6, max(T) + .06, 看懂) if 哪 == '懂' else 演(24.6, max(T) + .06, 赶上, x0=975, 台=1); o = Image.new('RGB', (1440, 270 * 2 * ((len(T) + 1) // 2)))
+        T = [float(v) for v in sys.argv[4:]]; 哪 = sys.argv[3]; L = 演(4.6, max(T) + .06, 看懂) if 哪 == '懂' else 演(24.6, max(T) + .06, 赶上, x0=955, 台=1); o = Image.new('RGB', (1440, 270 * 2 * ((len(T) + 1) // 2)))
         for i, v in enumerate(T): q = min(L, key=lambda z: abs(z[0] - v))[1]; o.paste(q.crop((60 if 哪 != '懂' else 0, 110, 420 if 哪 != '懂' else 360, 270)).resize((720, 320), 0), (720 * (i % 2), 330 * (i // 2)))
         o.crop((0, 0, 1440, 330 * ((len(T) + 1) // 2))).save(试 / 'q.png')
     if c == '出':
-        裁 = lambda q: q.crop((0, 100, 480, 270)); 甲 = 演(4.6, 18.9, 看懂); 脸 = 甲[0][1].crop((16, 122, 66, 180)); 出gif([裁(q) for _, q, _ in 甲], 存 / '浪_看懂了的.gif', 50, 人=脸); 乙 = 演(24.6, 34.2, 赶上, x0=975, 台=1); 出gif([裁(q) for _, q, _ in 乙], 存 / '浪_被赶上的.gif', 50, 人=脸)
+        裁 = lambda q: q.crop((0, 100, 480, 270)); 甲 = 演(4.6, 18.9, 看懂); 脸 = 甲[0][1].crop((16, 122, 66, 180)); 出gif([裁(q) for _, q, _ in 甲], 存 / '浪_看懂了的.gif', 50, 人=脸); 乙 = 演(24.6, 34.2, 赶上, x0=955, 台=1); 出gif([裁(q) for _, q, _ in 乙], 存 / '浪_被赶上的.gif', 50, 人=脸)
         丙 = 演(7.4, 8.9, [(0, '等')], 步=1 / 60); 出gif([w.crop((780 - 左界, 130, 1100 - 左界, 250)) for _, _, w in 丙[20:]], 存 / '浪_近看_慢三倍.gif', 50, 3)
         晚 = 演(4.6, 12.1, 看懂, 'evening'); 取 = lambda L, v: min(L, key=lambda z: abs(z[0] - v))[2]; o = Image.new('RGB', (1000 * 2, 7 * 300), (18, 14, 14))
         for i, (L, v) in enumerate(((甲, 5.0), (甲, 6.6), (甲, 8.0), (甲, 8.4), (甲, 11.0), (甲, 12.7), (晚, 8.2))): o.paste(取(L, v).crop((0, 118, 1000, 266)).resize((2000, 296), 0), (0, 300 * i))

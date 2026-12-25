@@ -4,10 +4,10 @@ python3 -B 疏密.py   → 重画/疏密/疏密_横轴.png"""
 import json, sys, os; from pathlib import Path; import numpy as np; from PIL import Image, ImageDraw, ImageFont
 根 = Path(__file__).resolve().parents[4]; C = 根 / 'cloud_steam'; N = 根 / '云/art/sand_town/前景/重画'; os.chdir(C); sys.path.insert(0, str(C / 'tools')); import fresh
 M = json.load(open('data/maps/sand.json')); J = [q for q in json.load(open('data/maps/sand_jing.json'))['wide'] if 'ref' in q and not q.get('eve')]
-新位 = json.loads((N / '新件/会动/会动.json').read_text())      # 改过、还没重跑装图的，按新位置算
+sys.path.insert(0, str(Path(__file__).resolve().parent)); from 放回看 import 新位      # 改过、还没重跑装图的，按新位置算
 for q in J:
     k = q['pic'].split('/')[-1][:-4]
-    if k in 新位: q.update(at=新位[k]['at'], fade_y=新位[k]['fade_y'])
+    q.update(新位(k))
 有 = {q['pic'].split('/')[-1][:-4] for q in J}; J += [dict(q, pic=f'/{n}新.png', layer='最前') for n, q in json.loads((N / '新件/会动/会动.json').read_text()).items() if n not in 有 and n != '燕子_动']
 def 件(q, cx, cy):
     f = q.get('fade_y'); w, h = q['size']; x = q['at'][0] - cx - (cx - q['ref']) * (q['speed'] - 1); y = q['at'][1] - cy

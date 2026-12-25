@@ -214,7 +214,7 @@ func set_flag(key: String, on: bool) -> void:
 	flags[key] = on
 	if area: area.refresh_gates()
 
-const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、岔渠底的罐口下回说第几句
+const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "pots"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、岔渠底的罐口下回说第几句、菜窖那只手给到第几样
 var _unsaved := false
 
 func load_save() -> void:
@@ -307,6 +307,12 @@ func load_area(id: String, entry: String) -> void:
 	if newlook: area.add_child((load("res://scripts/kid_candy.gd") as GDScript).new())      # 拿糖跟小渠换一句话
 	if newlook: area.add_child((load("res://scripts/pipe_ear.gd") as GDScript).new())      # 岔渠底的罐口
 	if newlook: area.add_child((load("res://scripts/jar_line.gd") as GDScript).new())      # 水铺门口排队的罐子
+	if newlook: area.add_child((load("res://scripts/cellar_hand.gd") as GDScript).new())      # 菜窖墙洞里那只手
+	if newlook and area.stream: area.add_child((load("res://scripts/morning.gd") as GDScript).new())      # 早上才生的灶火、直烟柱
+	if newlook: area.add_child((load("res://scripts/inn_bed.gd") as GDScript).new())      # 客栈二楼的地铺，傍晚能睡一觉
+	if newlook: area.add_child((load("res://scripts/pot_wheel.gd") as GDScript).new())      # 满姨铺子里的转盘，能拉坯
+	if newlook: area.add_child((load("res://scripts/my_pots.gd") as GDScript).new())      # 拉好的那几只，过一段天在顶姐头上、缸婆跟前
+	if newlook: area.add_child((load("res://scripts/nook.gd") as GDScript).new())      # 没人叫你去的地方：鸽子窝、风筝、大树后头
 	var wear := str(world.planets.get(planet_of.get(id, ""), {}).get("look", "chen"))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look=") and LOOKS.has(a.substr(7)): wear = a.substr(7)
@@ -574,8 +580,7 @@ func hint_text() -> String:
 	if not way.is_empty(): out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
 	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
 	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
-	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
-	out.append_array(day.hints())                                   # 客栈二楼：睡一觉
+	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "客栈的铺盖", "拉坯"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
 	out.append_array(people.law.hints())                            # 摊前、查人的桌边
 	return "   ".join(out)
 

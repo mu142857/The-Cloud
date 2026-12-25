@@ -36,6 +36,7 @@ var _heap: Array[Sprite2D] = []       # 还堆在那头的
 var _bubble: Node2D
 var _pic: Texture2D              # 拴着的那只小罐
 var _say := {}                   # {who, text, t}
+var _goose := {}                 # 脆哥赖上的那只鹅：{node, t}
 
 func build(l: Node) -> void:
 	law = l
@@ -92,7 +93,8 @@ func robbed(o: String) -> void:
 	main.open_up("robbed_" + o)
 	var b: Array = all[o].robbed
 	_interrupt(o, b[0], float(b[1]), b[2], 0.9)
-	_say = {"who": o, "text": law.TALK.book()[o].robbed[main.lang], "t": -0.9 - (0.8 if b[0] == "startle" else 0.2)}
+	_say = {"who": o, "text": law.TALK.book()[o].robbed[main.lang], "t": -0.9 - float({"startle": 0.8, "shake": 1.3}.get(b[0], 0.2))}      # 先数一遍、抖开量一遍，才开口
+	if all[o].has("blame"): _goose = {"node": _by(str(all[o].blame), men[o].node), "t": _say.t - 1.1}
 
 # ================================================================ 每帧
 func _book(o: String) -> Dictionary:
@@ -112,11 +114,35 @@ func _find(who: String, near: String) -> Node2D:
 	for n in main.residents: if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == who and (near == "" or str(n.spec.name) == near): return n
 	return null
 
+## 离他最近的那个谁，160 以内
+func _by(who: String, him: Variant) -> Node2D:
+	if not is_instance_valid(him): return null
+	var best: Node2D = null
+	for n in main.residents:
+		if not is_instance_valid(n) or n.is_queued_for_deletion() or str(n.spec.who) != who or absf(n.position.x - him.position.x) > 160.0 or absf(n.position.y - him.position.y) > 40.0: continue
+		if best == null or absf(n.position.x - him.position.x) < absf(best.position.x - him.position.x): best = n
+	return best
+
+## 「又是你！」说的是鹅。它抬头冲他叫一通
+func _wronged(dt: float) -> void:
+	if _goose.is_empty(): return
+	if not is_instance_valid(_goose.node):
+		_goose = {}
+		return
+	var was: float = _goose.t
+	_goose.t += dt
+	var n: Node2D = _goose.node
+	if was < 0.0 and _goose.t >= 0.0 and is_instance_valid(men.greens_seller.node): n.lead("honk", 1 if men.greens_seller.node.position.x > n.position.x else -1)
+	if _goose.t >= float(n.look.length("honk")):
+		n.led = {}
+		_goose = {}
+
 func _physics_process(dt: float) -> void:
 	if main.air and main.air.hush >= 0.6: return              # 飞碟在头顶：谁都不动
 	_thud += dt
 	for o in men: _man(o, men[o], dt)
 	_carry(dt)
+	_wronged(dt)
 	if not _say.is_empty():
 		_say.t += dt
 		if _say.t > 3.0: _say = {}

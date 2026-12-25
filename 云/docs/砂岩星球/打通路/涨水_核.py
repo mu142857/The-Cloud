@@ -44,5 +44,5 @@ if __name__ == '__main__':
         for 人, v in (('闷头跑', 150), ('闷头快跑', 225), ('看懂了的', 150), ('慢半拍的', 150), ('熟了的', 225)) + ((('回来顺着水的', 150),) if 向 < 0 else ()):
             r = random.Random(5); L = [走(向, 人, r, v) for _ in range(400)]; ok = [a for a, _ in L if a is not None]
             print(名, 人, f'走得到 {len(ok) / 4:.0f}%', f'中位 {S.median(ok):.1f} 秒，最长 {max(ok):.1f}' if ok else '', f'一次没被冲 {sum(1 for a, c in L if c == 0 and a) / 4:.0f}%', f'平均冲 {S.mean(c for _, c in L):.1f} 回')
-    for a, b in ((700, 960), (990, 1250), (1284, 1524)): print('往东', a, b, '最晚能等', round(max(q / 100 for q in range(0, 500) if all(干 + q / 100 + (x - a) / 跑 < 到 + (东 - x) / 浪 for x in range(a, b + 1, 4))), 2))
-    for a, b in ((1524, 1284), (1250, 990), (960, 700)): print('往西', a, b, '最晚能等', round(max(q / 100 for q in range(0, 700) if all(干 + q / 100 + (a - x) / 跑 < 到 + (东 - x) / 浪 for x in range(b, a + 1, 4))), 2))
+    for a, b in ((700, 940), (970, 1250), (1284, 1524)): print('往东', a, b, '最晚能等', round(max(q / 100 for q in range(0, 500) if all(干 + q / 100 + (x - a) / 跑 < 到 + (东 - x) / 浪 for x in range(a, b + 1, 4))), 2))
+    for a, b in ((1524, 1284), (1250, 970), (940, 700)): print('往西', a, b, '最晚能等', round(max(q / 100 for q in range(0, 700) if all(干 + q / 100 + (a - x) / 跑 < 到 + (东 - x) / 浪 for x in range(b, a + 1, 4))), 2))

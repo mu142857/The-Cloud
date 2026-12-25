@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image
 sys.dont_write_bytecode = True
 C = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(C.parent / "云/art/sand_town/主角/_design"))
-import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K, rope_sim as R, stoop_sim as T, tumble_sim as U, tug_sim as V, push_sim as W_, toss_sim as Z_
+import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K, rope_sim as R, stoop_sim as T, tumble_sim as U, tug_sim as V, push_sim as W_, toss_sim as Z_, crouch_sim as Y_
 from stage import HERO, tone, lab, rgb
 W, H, UP = 80, 76, 4
 def hat_mark(a, m): a = a.copy(); a[..., 3] = np.where(a[..., 3] > 127, 255, 0); a[..., 3][m & (a[..., 3] > 0)] = 254; return a
@@ -65,6 +65,7 @@ for n, (a, hat) in enumerate(T.cells()): put(7, n, hat_mark(a, hat & (a[..., 2].
 for n in range(4): a, hat = U.sucked(n); put(7, 6 + n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
 for n, (a, hat) in enumerate([V.haul(i) for i in range(4)] + [V.haul_hand(i) for i in range(4)] + [V.up_body(i) for i in range(2)]): put(8, n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
 for n in range(10): a, hat = W_.push(n) if n < 4 else Z_.toss(n - 4) if n < 8 else Z_.toss_hand(n - 6); put(9, n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
+for n, (a, hat) in enumerate(Y_.cells()): put(8 + n // 5, 10 + n % 5, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))      # 蹲着拽：第 8 行 10～14 身子，第 9 行 10～13 攥着的手
 class Flat(D.Curl):
     """站在平地上缩，触手不画"""
     def __init__(s): s.h = S.Hero(lambda x, y: y >= 1, 0, 0); s.h.x = s.h.px = 0; s.h.y = s.h.py = 0; s.h.hem_x = 0; s.hem0 = 0; s.gy = 0; s.dy = [0] * S.CW; s.frm = [list(l.nodes) for l in s.h.legs]

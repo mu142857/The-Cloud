@@ -13,6 +13,10 @@
    "more": [{"after": "路边的石头", "id": "瓦罐堆_大", "at": [1175, 340], "zone": "street", "carry": false}, {"after": "瓦罐堆_大", "id": "瓦罐堆_红", "at": [1197, 344], "zone": "street", "carry": false},
     {"after": "瓦罐堆_红", "id": "瓦罐堆_小", "at": [1163, 347], "zone": "street", "carry": false}]
   },
+  "sand_shaichang": {
+   "props": {"晒着的瓦坯一": {"when": ["morning", "noon", "afternoon"]}, "晒着的瓦坯二": {"when": ["morning", "noon", "afternoon"]}},
+   "more": [{"after": "晒着的瓦坯二", "id": "晒着的瓦坯_收", "at": [1085, 254], "zone": "street", "carry": false, "when": ["evening"]}]
+  },
   "sand_huaishu": {
    "houses": {"gang": {"at": [4, 262]}, "mian": {"at": [206, 238]}, "pi": {"at": [586, 206]}, "yan": {"at": [886, 196]},
     "piao": {"at": [206, -34]}, "bank": {"at": [448, -54]}, "liang": {"at": [632, -60]}, "tuo": {"at": [846, 54]}, "shu": {"at": [1040, -62]}},
@@ -23,11 +27,16 @@
     "瓦匠家靠墙的长梯": {"at": [1015, 251], "fades": "yan"},
     "小职员的桌子": {"lit": "mian"},
     "小职员的凳子": {"lit": "mian"},
-    "粮袋堆中": {"mimic": false}, "屋里的水缸": {"turns_to": "jar_her/水缸_她变的"}
+    "粮袋堆中": {"mimic": false}, "屋里的水缸": {"turns_to": "jar_her/水缸_她变的"},
+    "面铺桌子": {"when": ["morning", "noon", "afternoon"]}, "大坑的凳子": {"when": ["morning", "noon", "afternoon"]}, "二坑的凳子": {"when": ["morning", "noon", "afternoon"]},
+    "大缸": {"when": ["morning", "noon", "afternoon"]}, "小缸": {"when": ["morning", "noon", "afternoon"]}
    },
    "more": [{"after": "屋里的水缸", "id": "水缸_粮袋前", "turns_to": "jar_her/水缸_她变的", "at": [703, 151], "zone": "indoor", "carry": false, "house": "liang"},
     {"after": "水缸_粮袋前", "id": "水缸_矮胖", "turns_to": "jar_her/水缸_她变的", "at": [749, 154], "zone": "indoor", "carry": false, "house": "liang"},
-    {"after": "水缸_矮胖", "id": "水缸_细高", "turns_to": "jar_her/水缸_她变的", "at": [776, 149], "zone": "indoor", "carry": false, "house": "liang"}],
+    {"after": "水缸_矮胖", "id": "水缸_细高", "turns_to": "jar_her/水缸_她变的", "at": [776, 149], "zone": "indoor", "carry": false, "house": "liang"},
+    {"after": "面铺桌子", "id": "面铺桌子_收", "at": [292, 371], "zone": "street", "carry": false, "fades": "mian", "when": ["evening"]},
+    {"after": "大缸", "id": "大缸_收", "at": [105, 360], "zone": "street", "carry": false, "fades": "gang", "when": ["evening"]},
+    {"after": "小缸", "id": "小缸_收", "at": [137, 369], "zone": "street", "carry": false, "fades": "gang", "when": ["evening"]}],
    "nodes": {
     "缸婆檐左": [26, 325], "缸婆檐右": [170, 325],
     "面铺檐左": [222, 311], "面铺檐右": [437, 311],

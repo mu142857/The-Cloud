@@ -47,7 +47,7 @@ def level(cell, sl, y0=44):
     return np.roll(cell, rnd(-max(y0-27, 0)*sl), 1)
 def upright(sl=0., sink=10, dx=0, hat=(.0, 0, 0), eyes=True, near=None, far=None, spread=.5, sq=(), front=False, head=0):
     """坐着、蹲着、站着。near、far = (肘, 手, 手势)，格子里的坐标，身子歪了自己跟着错"""
-    h, f, c = parts(); o = blank(); sh = lambda y: -max(44-y, 0)*sl; f = f if eyes else shut(f); h = tilt(np.roll(h, 8, 0), *hat)      # 帽子往下挪八行再歪，歪上去的那边不会被格子边切掉，最后挪回来
+    h, f, c = parts(); o = blank(); sh = lambda y: -max(44-y, 0)*sl; f = f if eyes else shut(f); h = tilt(np.roll(h, 8, 0), *hat) if hat else blank()      # hat=None 光着头。 帽子往下挪八行再歪，歪上去的那边不会被格子边切掉，最后挪回来
     b = blank(); skirt(b, spread, .6, top=43, L=11); lay(b, torso())
     def arm(p, a, cols, r, dim, fl):
         el, e, g = p; tube(o, bez((a[0]+sh(a[1]), a[1]), ((a[0]+sh(a[1])+el[0])/2, (a[1]+el[1])/2+2), el, e), r, 2.3, cols); glove(o, g, rnd(e[0])-3, rnd(e[1])-3, dim, fl)
@@ -137,6 +137,7 @@ def fallen(hx, hy, th, neck=0, wide=True, hat=(0, 0, 10), near=None, far=None):
     for sg, lo, cols in ((1, 0, 1.2), (-1, 0, 3.4)):
         P = [at(sg*1.2+1, 9.5), at(sg*8.8, 13), at(sg*10.6, 20.5), at(sg*6.2, 21.5), at(sg*3.4+1, 15)]; paint(poly_(P, X, Y), cols+.7*(fold > .2), G)
     if near: arm(near, (-6.6, 14.5), M.NEAR, 3., 0)
+    if hat is None: return clean_(o)
     # 帽子：还扣在头上，往后掀。帽檐是个扁圆，朝我们这边翻起来看得见一点里子
     hx_, hy_ = to(-1+hat[0], 18.6+hat[1]); d2 = d+hat[2]; P_, Q_, tq = axes(hx_, hy_, d2); bw = 9.9-np.clip(Q_-2, 0, 20)*.14; tp = 13.2-1.7*np.exp(-((P_-.5)/2.6)**2)-np.clip(np.abs(P_)-5.5, 0, 9)**2*.22
     brim = (P_/16.8)**2+((Q_+.4-.012*P_*P_)/3.5)**2 < 1; lt = lit(np.clip(P_/11, -1, 1), .3, d2)

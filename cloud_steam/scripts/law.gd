@@ -26,6 +26,7 @@ const DRINKER := preload("res://scripts/drinker.gd")
 const CELLAR := preload("res://scripts/cellar_door.gd")
 const STABLE := preload("res://scripts/stable_door.gd")
 const WET := preload("res://scripts/wet_gate.gd")
+const CART := preload("res://scripts/jar_cart.gd")
 const GAP := 34.0                    # 一组两个人隔多远
 const LEG := 150.0                   # 走多远停一下回头看
 const WALK_OFF := 1.2                # 拎着走几秒，画面才暗下去
@@ -59,9 +60,11 @@ var game: Control                    # 偷窃小游戏，开着的时候才有
 var ears: Node2D                 # 暗渠里的小耳朵（ears.gd）
 var drinker: Node2D              # 塌井里大喝水的（drinker.gd）
 var big_ear: Node2D              # 凉沟楼梯上的大耳朵（big_ear.gd）
+var flood: Node2D                # 渠尾涨水（flood.gd）
 var _breath := {}                # 大喝水的一口气几秒，抄自 data/ears.json
 var tether: Node2D               # 赶集路的飞碟怎么清（tether.gd）；图没到就没有，路是通的
 var _opened: int = -1             # 上一帧打通了几处：多了一处，该来的飞碟来、该走的走
+var cart: Node2D                 # 滚叔的大缸和小职员的章（jar_cart.gd）；图没到就没有
 var pickings: Node2D             # 三处偷（pickings.gd），没有就照平常算
 var cue := "plain"               # 那一下他看不看得见：blind / plain / stare。包拉开的头一秒演出来
 var edge := 0.75                 # 选「偷」那一下他走神几成
@@ -74,6 +77,7 @@ var _claimed: Array = []             # 刚有人凑近看过的地方 [x, 到什
 var _icons: Node2D                   # 正在飞的小东西
 var _desks: Node2D                   # 查人的坐的凳子、面前的桌子，和桌上摆的东西。在人后面
 var _seats: Array = []               # [贴图, 左上角, 翻面]：街上的凳子和桌子
+var _shims: Array = []               # 桌腿底下垫的砖
 var _indoor: Node2D                  # 屋里的凳子：在前墙后面，进了屋才看得见
 var _indoor_seats: Array = []
 var _flags: Array = []               # 旗杆落地的地方
@@ -237,7 +241,22 @@ func _slide(a: Node2D, which: String) -> Node2D:
 
 ## 这一段该有哪几只
 func _saucers() -> Array:
-	return (JSON.parse_string(FileAccess.get_file_as_string(DRONE.LIST)) as Dictionary).list.filter(func(q): return _now(q) and (not q.has("if") or main.flag(str(q["if"]))) and not main.flag(str(q.get("gone", ""))))
+	return (JSON.parse_string(FileAccess.get_file_as_string(DRONE.LIST)) as Dictionary).list.filter(func(q): return (_now(q) or not _errand(q).is_empty()) and (not q.has("if") or main.flag(str(q["if"]))) and not main.flag(str(q.get("gone", ""))))
+
+## 这会儿要不要照 while 那条路飞：托了她去拿章，还没拿到。大缸没建（图没到）就没有这回事
+func _errand(q: Dictionary) -> Dictionary:
+	return q["while"] if q.has("while") and is_instance_valid(cart) and cart.on() else {}
+
+## 该换路的飞碟，出了镜头再换
+func _errands() -> void:
+	for d: Variant in drones:
+		if not is_instance_valid(d) or not d.own_.has("while"): continue
+		var to: Dictionary = _errand(d.own_)
+		if to.is_empty() != d.rule.has("steady") or d.state != d.FLY: continue
+		var free := func(x: float) -> bool: return not Rect2(main.cam_pos, main.VIEW).grow(110.0).has_point(Vector2(x, d.home.y + float(d.rule.lens_y)))
+		if not free.call(d.at.x): continue
+		if to.is_empty() and not _now(d.own_): d.queue_free()              # 这一段本来没有它，办完事就走
+		elif free.call(d.starts(to)): d.reroute(to)
 
 ## 换时段：该走的走，该来的来，一直在的接着飞。天自己往下走的时候，还看得见的、灯还压着她的先不走，来的也不在眼前冒出来。返回还有没有没换的
 func _shift_change(a: Node2D) -> bool:
@@ -247,7 +266,7 @@ func _shift_change(a: Node2D) -> bool:
 	for d in drones:
 		if not is_instance_valid(d): continue
 		var i: int = want.find_custom(func(q): return q.id == d.rule.id)
-		if i < 0 and not _now(d.rule) and (main.day.on and d.press > 0.0 or main.day.sees(Rect2(d.at.x - 120.0, d.home.y + float(d.rule.lens_y) - 60.0, 240.0, 320.0))):
+		if i < 0 and not _now(d.own_) and (main.day.on and d.press > 0.0 or main.day.sees(Rect2(d.at.x - 120.0, d.home.y + float(d.rule.lens_y) - 60.0, 240.0, 320.0))):
 			kept.append(d)
 			left = true
 		elif i < 0: d.queue_free()
@@ -300,9 +319,11 @@ func _fly() -> void:
 	stable = null
 	wet = null
 	pickings = null
+	cart = null
 	ears = null
 	drinker = null
 	big_ear = null
+	flood = null
 	if a == null or a.stream == null or not main.newlook or not main.patrol_on or not main.player.look.can_hide(): return
 	if Array(OS.get_cmdline_user_args()).any(func(q): return q == "--nodrone" or q.begins_with("--lawtest")): return
 	if not a.stream.blocks.any(func(b): return b.id == "sand_ganji"): return
@@ -338,6 +359,11 @@ func _fly() -> void:
 	pickings = PICKINGS.new()
 	a.add_child(pickings)
 	pickings.build(self)
+	cart = CART.new()
+	a.add_child(cart)
+	if not cart.build(self):
+		cart.free()
+		cart = null
 	drinker = DRINKER.new()                                   # 小耳朵要问它堵没堵，先建它
 	a.add_child(drinker)
 	drinker.build(self)
@@ -349,6 +375,11 @@ func _fly() -> void:
 		big_ear = listener.new()
 		a.add_child(big_ear)
 		big_ear.build(self)
+	var tide: GDScript = load("res://scripts/flood.gd") if ["石墩", "螃蟹", "渠_噪", "渠_纹"].all(func(n: String) -> bool: return ResourceLoader.exists("res://art/newlook/flood/%s.png" % n)) else null
+	if tide != null and tide.can_instantiate():
+		flood = tide.new()
+		a.add_child(flood)
+		flood.build(self)
 
 ## 大喝水的堵住了没有：正憋着，或者已经瘫了
 func choked() -> bool:
@@ -395,6 +426,7 @@ func reset() -> void:
 	_icons = null
 	_desks = null
 	_seats.clear()
+	_shims.clear()
 	_indoor = null
 	_indoor_seats.clear()
 	_flags.clear()
@@ -425,7 +457,7 @@ func reset() -> void:
 		var o: Vector2 = main.people.corner(s.area)
 		if o.x == INF: continue
 		tables.append({"key": "%s/%s" % [s.area, s.id], "zone": str(s.get("zone", "")), "rect": Rect2(o + main.area.v(s.at), main.area.v(s.size)),
-			"slots": s.slots.map(func(p): return o + main.area.v(p)), "shown": {}})
+			"slots": s.slots.map(func(p): return o + main.area.v(p)), "shown": {}, "late": 0.0, "bell": false})
 		_list_desk(tables[-1].rect, b, s)
 	for s in b.get("out", []):
 		var o: Vector2 = main.people.corner(s.area)
@@ -496,6 +528,7 @@ func _physics_process(dt: float) -> void:
 	if main.memory.opened.size() != _opened:
 		_opened = main.memory.opened.size()
 		if drones.any(func(d): return is_instance_valid(d) and d.get_parent() == main.area): _shift_change(main.area)
+	_errands()
 	for b in beats.values(): b.tick(dt)
 	if main.player.duck and not _may_duck(): main.player.duck = false
 	if carrying == null: truce = maxf(truce - dt, 0.0)
@@ -504,6 +537,7 @@ func _physics_process(dt: float) -> void:
 	var up: float = scale.look_up() if is_instance_valid(scale) else 0.0          # 走近大秤，镜头抬一点，看得见锅顶
 	var side: Vector2 = drinker.look() if is_instance_valid(drinker) else Vector2.ZERO      # 走近塌井，往它那边挪
 	if is_instance_valid(big_ear): side += big_ear.look()      # 站在水帘台上，抬一点看得见喇叭朝哪边
+	if is_instance_valid(flood): side += flood.look()          # 头一次从水窖后门到渠尾，往西看一回浪
 	_cam_v += ((_cam_to + Vector2(0, -up) + side - cam_off) * 36.0 - _cam_v * 12.0) * dt
 	cam_off += _cam_v * dt
 	for f in _flying: f.t += dt
@@ -516,12 +550,14 @@ func _physics_process(dt: float) -> void:
 		_icons.queue_redraw()
 		_desks.queue_redraw()
 	if game: _watch_thief()
+	_desk(dt)
 	if main.busy or main.player.frozen or main.player.state != "ground" or main.player.locked: return
 	if not main.player.tapped("interact"): return
 	var t := table_here()
 	var s := stall_here()
-	if not t.is_empty(): take(t)
+	if not t.is_empty(): _grab = {"table": t, "t": -0.02}
 	elif not s.is_empty(): open_stall(s)
+	elif is_instance_valid(cart) and not cart.hints().is_empty(): cart.talk()
 	elif is_instance_valid(scale) and scale.near_jar(): scale.take_jar()
 	elif is_instance_valid(ears) and ears.near_gift(): ears.take_gift()
 	elif is_instance_valid(drinker) and drinker.near_mud(): drinker.take_mud()
@@ -532,9 +568,10 @@ func _process(dt: float) -> void:
 func hints() -> PackedStringArray:
 	var out := PackedStringArray()
 	if main.busy or main.player.state != "ground" or main.player.locked: return out
-	if not table_here().is_empty(): out.append(main.word("hint_table"))
+	if not table_here().is_empty(): out.append(main.word("hint_knot" if _tied(table_here()) else "hint_table"))
 	elif not stall_here().is_empty(): out.append(main.word("hint_stall"))
 	else:
+		if is_instance_valid(cart): out.append_array(cart.hints())
 		if is_instance_valid(scale): out.append_array(scale.hints())
 		if is_instance_valid(ears): out.append_array(ears.hints())
 		if is_instance_valid(drinker): out.append_array(drinker.hints())
@@ -699,9 +736,11 @@ func _carry(o: Node2D) -> void:
 	await _over(0.2, func(k): p.position = from.lerp(to, _soft(k)))
 	if run != _run: return
 	var table := table_of(o.zone)
+	var fooled := false
 	if not table.is_empty():
 		var k := 0
-		var lost: Dictionary = eco.seize(table.key).taken
+		var lost: Dictionary = frisk(table.key).taken
+		fooled = lost.has(WRAP) and not eco.stolen().is_empty()
 		for id in lost:
 			_flying.append({"id": id, "from": p.position + Vector2(0, -26), "to": o.position + Vector2(o.facing * 6, -24), "t": -0.12 * k, "sec": 0.5})
 			k += 1
@@ -754,6 +793,7 @@ func _carry(o: Node2D) -> void:
 	carrying = null
 	truce = 5.0                                       # 他转身走远之前不会又抓一次
 	o.z_index = was_z
+	if fooled and is_instance_valid(pickings): pickings.say(o, main.word("cloth_only"))
 	await _over(0.7, func(_k): pass)                  # 拍拍手套，再走回去
 	if run != _run: return
 	if is_instance_valid(o) and o.state == o.HELD: o._go(o.BACK)
@@ -762,8 +802,73 @@ func _carry(o: Node2D) -> void:
 func table_here() -> Dictionary:
 	var f: Vector2 = main.player.feet()
 	for t in tables:
-		if f.x > t.rect.position.x - 14.0 and f.x < t.rect.end.x + 14.0 and absf(f.y - t.rect.end.y) < 12.0 and not eco.on_table(t.key).is_empty(): return t
+		if f.x > t.rect.position.x - 14.0 and f.x < t.rect.end.x + 14.0 and absf(f.y - t.rect.end.y) < 12.0 and (_tied(t) or not eco.on_table(t.key).is_empty()): return t
 	return {}
+
+## 桌上的东西拴着绳扣：托了她去拿章的那阵子，集市那张
+func _tied(t: Dictionary) -> bool:
+	return is_instance_valid(cart) and cart.on() and t.zone == str(cart.spec.zone)
+
+const WRAP := "cloth"
+const HAND := 0.55            # 手从身边够到桌上几秒，和 look.reach 一样长
+const HAND_BACK := 0.3        # 拿到一件，缩回来几秒，再够下一件
+const LATE := 0.35            # 拿走以后多久才响
+var _grab := {}               # 正伸着手：{table, t 伸了几秒，负的 = 正往回缩}
+
+## 被抓了搜身。偷来的里头有一块布，别的都裹在布里：只翻到这块布，扣下，别的还在包里。布没了，下一回就全翻出来
+func frisk(key: String) -> Dictionary:
+	return eco.seize(key, WRAP)
+
+## 在桌边按住 E：一条触手慢慢够上去，够到了才拿下来一件，接着按就接着拿。松手、走动、变成东西，手就缩回来。
+## 看着桌子的是飞碟的灯：扫过来以前把手缩回来，变成东西
+func _desk(dt: float) -> void:
+	for t in tables: _mind(t, dt)
+	if _grab.is_empty(): return
+	var p: CharacterBody2D = main.player
+	var t: Dictionary = _grab.table
+	var free: bool = not main.busy and not p.frozen and not p.carried and p.state == "ground" and not p.locked and p.stun <= 0.0 and not p.look.disguised()
+	if not free or not p._held("interact") or absf(p.velocity.x) > 30.0 or table_here().get("key", "") != t.key: return _let_desk()
+	var was: float = _grab.t
+	_grab.t += dt
+	if was < 0.0 and _grab.t >= 0.0:
+		var at: Vector2 = t.slots[0] + Vector2(0, -4.0)
+		p.facing = 1 if at.x >= p.position.x else -1
+		if p.look.has_method("reach"): p.look.reach(at)
+	if _tied(t):                                   # 一根绳扣，解开了一次全拿走；松手从头来
+		if fmod(was, 0.9) > fmod(_grab.t, 0.9) and was > 0.0: sfx("rope_throw")
+		if _grab.t < float(cart.spec.untie): return
+		cart.untied()
+		for n: int in 12:
+			if eco.on_table(t.key).is_empty() or not take(t).ok: break
+		return _let_desk()
+	if _grab.t < HAND: return
+	take(t)
+	_let_desk()
+	if not eco.on_table(t.key).is_empty(): _grab = {"table": t, "t": -HAND_BACK}
+
+func _let_desk() -> void:
+	_grab = {}
+	if main.player.look.has_method("reach"): main.player.look.reach(Vector2.INF)
+
+## 看着这张桌子的那只飞碟：它的灯扫得到桌子
+func _over_desk(t: Dictionary) -> Node2D:
+	var x: float = t.rect.get_center().x
+	for d: Variant in drones:
+		if is_instance_valid(d) and str(d.rule.get("seize", "")) == t.zone and x > d.home.x + float(d.rule.from) - 70.0 and x < d.home.x + float(d.rule.to) + 70.0: return d
+	return null
+
+## 少了东西：它下一趟灯扫到桌子就停住，数一遍。拿过一回以后，每一趟都在桌子上头多停一会儿。铜铃谁拿都响，它马上回头看
+func _mind(t: Dictionary, dt: float) -> void:
+	var d: Node2D = _over_desk(t)
+	if d != null: d.guard(t.rect.get_center().x, main.flag("robbed_desk") and not eco.on_table(t.key).is_empty())
+	if t.late <= 0.0: return
+	t.late -= dt
+	if t.late > 0.0: return
+	if d != null:
+		d.count_again()
+		if t.bell: d.look_back(t.rect.get_center(), 1.3)
+	if t.bell: noise(Vector2(t.rect.get_center().x, t.rect.end.y), 170.0)
+	t.bell = false
 
 ## 拿回一件（一次一件：拿得越多，在他眼皮底下待得越久）
 func take(t: Dictionary) -> Dictionary:
@@ -771,7 +876,10 @@ func take(t: Dictionary) -> Dictionary:
 	var r: Dictionary = eco.take_back(t.key, id)
 	if r.ok:
 		_flying.append({"id": id, "from": t.slots[0], "to": main.player.position + Vector2(0, -20), "t": 0.0, "sec": 0.3})
-		sfx("pickup")
+		sfx("clay_bell" if id == "copper_bell" else "pickup")
+		t.late = LATE
+		t.bell = t.bell or id == "copper_bell"
+		main.open_up("robbed_desk")
 	return r
 
 ## 世界里的小图标。art/items/<物品>.png 有就用，没有先画一个小色块（正式图还没画）
@@ -786,6 +894,7 @@ static func stand_in(id: String) -> Color:
 	return Color.from_hsv(fposmod(id.hash() * 0.000137, 1.0), 0.42, 0.72)
 
 const CHA := "res://art/patrol/empire_cha/"
+const IRON := "res://art/newlook/desk.png"      # 新画面里的桌子，tools/desk_iron.py 换的色
 const FLAG := "res://art/patrol/empire_flag/empire_flag"
 
 ## 坐着的人（act 是 sit / nap）的凳子。他起来追人的时候还留在原地
@@ -802,12 +911,23 @@ func _list_desk(r: Rect2, b: Dictionary, s: Dictionary) -> void:
 	var left := false
 	for o in b.get("officers", []):
 		for q in o.posts: if q.area == s.area and str(q.get("act", "")) in ["sit", "nap"] and absf(q.at - s.at[0] - s.size[0] / 2.0) < 60.0: left = int(q.facing) < 0
-	_seats.append([load(CHA + "desk.png"), r.position.round(), left])
+	var iron: bool = main.newlook and ResourceLoader.exists(IRON)
+	_seats.append([load(IRON if iron else CHA + "desk.png"), r.position.round(), left])
+	if not iron: return
+	for x: float in [r.position.x + 3.0, r.end.x - 3.0]:                    # 斜坡上悬着的那条腿，底下垫块砖
+		var gap: float = roundf(main.area.floor_y(x, r.end.y, 14.0) - r.end.y)
+		if gap >= 1.0 and gap < 12.0: _shims.append(Rect2(roundf(x) - 4.0, roundf(r.end.y), 8.0, gap + 2.0))
 
 func _draw_seats(on: Node2D, list: Array) -> void:
 	for s in list:
 		var size: Vector2 = s[0].get_size()
 		on.draw_texture_rect(s[0], Rect2(s[1], Vector2(-size.x if s[2] else size.x, size.y)), false)
+
+func _draw_shims() -> void:
+	for b: Rect2 in _shims:
+		_desks.draw_rect(b, Color8(112, 62, 43))
+		_desks.draw_rect(Rect2(b.position, Vector2(b.size.x, 1)), Color8(168, 108, 74))
+		_desks.draw_rect(Rect2(b.end.x - 2.0, b.position.y + 1.0, 2, b.size.y - 1.0), Color8(78, 40, 31))
 
 func _draw_flags() -> void:
 	if _flags.is_empty(): return
@@ -835,14 +955,18 @@ func _put_icon(on: Node2D, id: String, foot: Vector2, a := 1.0) -> void:
 
 func _draw_desks() -> void:
 	_draw_flags()
+	_draw_shims()
 	_draw_seats(_desks, _seats)
 	for t in tables:
 		var have: Dictionary = eco.on_table(t.key)
 		var k := 0
+		var high := [0.0, 0.0]
 		for id in have:
-			for j in have[id]:                         # 一格摆不下就往上摞
-				_put_icon(_desks, id, t.slots[k % t.slots.size()] - Vector2(0, 7 * (k / t.slots.size())), clampf(t.shown.get(id, 0.0), 0.0, 1.0))
+			for j in have[id]:                         # 桌上摆得下两件，再多就摞在下面那件上
+				_put_icon(_desks, id, t.slots[k % 2] + Vector2(0, -high[k % 2]), clampf(t.shown.get(id, 0.0), 0.0, 1.0))
+				high[k % 2] += float(icon(id).get_height()) if icon(id) else 8.0
 				k += 1
+		if _tied(t): cart.draw_knot(_desks, t.rect.position + Vector2(t.rect.size.x - 8.0, 0), clampf(float(_grab.t) / float(cart.spec.untie), 0.0, 1.0) if not _grab.is_empty() and _grab.table == t else 0.0)
 
 func _draw_icons() -> void:
 	for f in _flying:

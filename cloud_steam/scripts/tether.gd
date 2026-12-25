@@ -8,7 +8,8 @@ extends Node2D
 ##   在桥桩上按住 Q 把绳子绕紧；躲到桥底下按住 Q 拽，灯正照着布包的时候布包一动，它就下来钩。
 ##   绳子没绕紧：连布包带绳子一起提上去，看一眼不是她，扔回来。绳头在半空里晃着，看得见是哪儿没拴住。
 ##   绕紧了：绳子绷直，它使劲提三下，灯一闪一闪，栽进沟里。缆绳松了，横木震开，板子落下来，磕一下、弹一下、平了。记 gj_drone_down：它再也不来，板子就是路，残骸留着。
-## 她在桥底下，灯照不到，它下来也碰不着她。
+## 她在桥底下，灯照不到，它下来也碰不着她。桥底下矮，她一路弯着腰，蹲着拽。
+## 跳起来脑门碰到立着的板子：板子晃两下、缆绳绷响，飞碟觉得尾巴给扯了一下，回头看一眼。
 
 const DATA := "res://data/tether.json"
 const KIT := "res://art/newlook/tether/"
@@ -19,6 +20,11 @@ const HEFT := 0.35                     # 刚提起来先往下一沉，几秒
 const HAUL := 1.9                      # 绷直以后撑几秒
 const DROP := 0.55                     # 栽下来几秒
 const PEEK := 1.0                      # 没拴住：提上去看几秒
+const BONK := [[0.08, 0.2], [0.34, 0.42]]      # 脑门碰上去以后哪几段工夫板子换成另一格：歪过来、弹回去
+const TURN := 0.15                     # 缆绳扯到飞碟尾巴，晚几秒
+const GLANCE := 1.3                    # 它回头看几秒
+const PUFF := 0.08                     # 落地前几秒先扬土，盖住机身换成残骸那一格
+const HAND := 0.75                     # 蹲下去、触手摸到绳头，几秒。摸到了才扯得动
 const TAUT := 30.0                     # 绕紧了，布包最多提这么高
 
 var law: Node
@@ -49,6 +55,9 @@ var _thud: float = 9.0                 # 桥被扯了一下，过去几秒
 var _ox: float = 0.0                   # 牛被提着几成
 var _ox_t: float = 9.0                 # 松开以后几秒
 var _clock: float = 0.0
+var _bonk: float = 9.0                 # 脑门碰了板子，过去几秒
+var _aloft: bool = false               # 这一跳已经碰过了
+var _puff: float = 99.0                # 扬土放到第几秒
 var _open: bool = false                # 板子平着，不拦人
 var _back: Node2D
 var _front: Node2D
@@ -151,6 +160,9 @@ func _physics_process(dt: float) -> void:
 	_shook += dt
 	_crash += dt
 	_thud += dt
+	_puff += dt
+	_stoop()
+	_bump_board(dt)
 	if _wall != null and gone and _crash >= float(FALLS[2][0]):      # 板子磕到桥上，才走得过去
 		_wall.queue_free()
 		_wall = null
@@ -178,6 +190,37 @@ func _physics_process(dt: float) -> void:
 			_shook = 0.0
 			_sfx("pat")
 	if is_instance_valid(_drone): _tease(dt)
+
+## 桥底下矮，站不直
+func _stoop() -> void:
+	var p: CharacterBody2D = main.player
+	var f: Vector2 = p.feet() - home
+	var high: float = f.y - float(spec.bag[1])
+	if f.x > float(spec.deck[0]) and f.x < float(spec.deck[1]) and high > 20.0 and high < 62.0 and not p.carried and not p.look.disguised() and p.look.has_method("ducking"): p.look.ducking(high)
+
+## 跳起来碰到立着的板子。一跳只算一回，按住往前顶着不算
+func _bump_board(dt: float) -> void:
+	var was: float = _bonk
+	_bonk += dt
+	if was < TURN and _bonk >= TURN and is_instance_valid(_drone) and _drone.state == _drone.FLY:
+		_drone.look_back(home + area.v(spec.board) - Vector2(0, 40.0), GLANCE)
+	var p: CharacterBody2D = main.player
+	if p.state != "air":
+		_aloft = false
+		return
+	if _aloft or _wall == null or gone or p.carried or p.feet().y - home.y > float(spec.board[1]) + 4.0: return
+	for i: int in p.get_slide_collision_count():
+		if p.get_slide_collision(i).get_collider() != _wall: continue
+		_aloft = true
+		_bonk = 0.0
+		p.velocity.x = -45.0 if p.position.x - home.x < float(spec.board[0]) else 45.0      # 让它弹开一点
+		law.sfx("wood_knock")
+		law.sfx("wire_scrape")
+		return
+
+## 缆绳给扯了一下，还在颤：多坠几像素、少坠几像素
+func _hum() -> float:
+	return 5.0 * exp(-4.0 * _bonk) * sin(TAU * 7.0 * _bonk) if _bonk < 1.2 else 0.0
 
 ## 布包在钩子上。刚咬住先把包袱拉长，底还在桥上；再往上才离地。飞碟半路没了（换时段），就当它松了手
 func _carry_bag() -> void:
@@ -233,9 +276,10 @@ func _pull(dt: float) -> void:
 		return
 	var was: float = _yank_t
 	_yank_t += dt
-	var k: float = fmod(_yank_t, float(spec.yank)) / float(spec.yank)
-	if main.player.look.has_method("hauling"): main.player.look.hauling(home + _end(), 0.4 + 0.6 * sin(PI * k))
-	if was > 0.0 and int(was / float(spec.yank)) == int(_yank_t / float(spec.yank)): return
+	var on: float = _yank_t - HAND
+	var k: float = fmod(maxf(on, 0.0), float(spec.yank)) / float(spec.yank)
+	if main.player.look.has_method("hauling"): main.player.look.hauling(home + _end(), 0.4 + 0.6 * sin(PI * k), clampf(main.player.feet().y - home.y - float(spec.bag[1]), 36.0, 40.0))
+	if on < 0.0 or was >= HAND and int((was - HAND) / float(spec.yank)) == int(on / float(spec.yank)): return
 	_shook = 0.0
 	law.sfx("chair_drag")
 	if is_instance_valid(_drone) and _drone.state == _drone.FLY and absf(_drone.at.x - home.x - _bag.x) < float(spec.near) and _bag_v == 0.0: _bite()
@@ -319,6 +363,7 @@ func _strain(s: float, _dt: float, line: float, over: float, down: float) -> voi
 	if _hung and k > 0.1:                                             # 钩子松了，布包掉回桥上
 		_hung = false
 		_bag_v = 0.01
+	if _puff > 90.0 and pull - HAUL >= DROP - PUFF: _puff = 0.0
 	if k >= 1.0: _down()
 
 func _down() -> void:
@@ -410,23 +455,29 @@ func _draw_board() -> void:
 		tail = _drone.eye.round() - home + area.v(spec.tail)
 		if _drone._face[0] >= 0: tail += _drone._tip_of(float(spec.tail[0]) + 62.0, float(spec.tail[1]) + 56.0)
 		near = 1.0 - smoothstep(20.0, 190.0, absf(tail.x - pole.x))
-		slack = lerpf(1.0, 22.0, near) + sin(_clock * 2.3) * 1.5 * near
+		slack = maxf(lerpf(1.0, 22.0, near) + sin(_clock * 2.3) * 1.5 * near + _hum(), 0.0)
 		if _drone.state == _drone.BAIT and tied and _hung: slack = 0.0
 	elif gone:
 		tail = _nose() + Vector2(24, -26)
-		slack = lerpf(0.0, 20.0, smoothstep(0.0, 0.3, _crash))
+		slack = lerpf(0.0, 20.0, smoothstep(0.0, 0.3, _crash)) + 1.5 * sin(_clock * 1.3)
 	var col: int = 3 if _open else 1 if near > 0.6 and _drone != null else 0
 	if gone and _crash < 1.0:
 		col = 0
 		for f: Array in FALLS: if _crash >= float(f[0]): col = int(f[1])
+	if not gone and not _open: for s: Array in BONK: if _bonk >= float(s[0]) and _bonk < float(s[1]): col = 1 - col
 	_cel(_back, "杆", 0, pole)
 	_cel(_back, "横木", 0 if not _open and not gone else 1 if _crash < 0.3 else 2, foot)
 	_cel(_back, "活板", col, foot)
 	var q: Dictionary = kit["杆"]
 	var wheel: Vector2 = pole - area.v(q["脚"])
 	var top: Vector2 = foot + area.v(kit["活板"]["缆绳系"][col]) - area.v(kit["活板"]["脚"])
-	_rope(wheel + area.v(q["缆绳出"]), top, 10.0 if _open else 5.0 * near, "缆绳")
-	if tail != Vector2.INF: _rope(tail, wheel + area.v(q["缆绳进"]), slack, "缆绳")
+	_rope(wheel + area.v(q["缆绳出"]), top, 10.0 + 1.5 * sin(_clock * 1.7 + 1.0) if _open else maxf(5.0 * near + 0.6 * _hum(), 0.0), "缆绳", _breeze(0.0))
+	if tail != Vector2.INF: _rope(tail, wheel + area.v(q["缆绳进"]), slack, "缆绳", _breeze(1.9))
+
+## 板子落平以后，松着的缆绳往旁边晃几像素：刚砸下来晃得大，慢慢小下去，剩一点风，不停
+func _breeze(late: float) -> float:
+	if not _open: return 0.0
+	return 2.2 * sin(_clock * 1.1 - late) + 1.0 * sin(_clock * 2.7 - late * 2.0) + (7.0 * exp(-1.1 * _crash) * sin(_crash * 5.0) if gone and _crash < 5.0 else 0.0)
 
 ## 垂到桥底下的绳头：拽一下往下走几像素
 func _end() -> Vector2:
@@ -444,7 +495,7 @@ func _bag_at() -> Vector2:
 func _draw_front() -> void:
 	_cel(_front, "布包", _bag_col(), _bag_at())
 	if gone: _set_piece(_front, "残骸_前", "残骸", 0)
-	_draw_dust(_crash, area.v(spec.dust[0]))                          # 飞碟砸下来
+	_draw_dust(_puff, area.v(spec.dust[0]))                          # 飞碟砸下来
 	_draw_dust(_crash - float(FALLS[2][0]), area.v(spec.dust[1]))     # 板子磕到桥上
 	if _thud < 1.0: _draw_grit()
 
@@ -469,15 +520,15 @@ func _draw_ox() -> void:
 	_cel(_back, "牛", col, area.v(spec.ox))
 	_rope(area.v(spec.stake) + Vector2(0, -12), area.v(spec.ox) + area.v(q["缰"][col]) - area.v(q["脚"]), 0.0 if _ox > 0.0 else 7.0)
 
-## 一根绳子，中间往下坠 sag。照走得远的那一头一格一格画
-func _rope(a: Vector2, b: Vector2, sag: float, pic: String = "绳子") -> void:
+## 一根绳子，中间往下坠 sag，往旁边飘 side。照走得远的那一头一格一格画
+func _rope(a: Vector2, b: Vector2, sag: float, pic: String = "绳子", side: float = 0.0) -> void:
 	var flat: bool = absf(b.x - a.x) >= absf(b.y - a.y)
-	var n: int = maxi(int(maxf(absf(b.x - a.x), absf(b.y - a.y)) + 4.0 * sag), 1)      # 坠得深的多走几格，中间不断
+	var n: int = maxi(int(maxf(absf(b.x - a.x), absf(b.y - a.y)) + 4.0 * (absf(sag) + absf(side))), 1)      # 坠得深的多走几格，中间不断
 	var tex: Texture2D = _pics[pic]
 	var thick: int = 3 if pic == "绳子" else 2
 	for i: int in n + 1:
 		var k: float = float(i) / n
-		var p: Vector2 = (a.lerp(b, k) + Vector2(0, 4.0 * sag * k * (1.0 - k))).round()
+		var p: Vector2 = (a.lerp(b, k) + Vector2(side, sag) * 4.0 * k * (1.0 - k)).round()
 		var src: Rect2 = Rect2(posmod(i, tex.get_width()), 1, 1, thick)      # 第 0 行空着
 		if flat: _back.draw_texture_rect_region(tex, Rect2(p.x, p.y - 1.0, 1, thick), src)
 		else: _back.draw_texture_rect_region(tex, Rect2(p.x - 1.0, p.y, thick, 1), src, Color.WHITE, true)

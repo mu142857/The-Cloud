@@ -14,7 +14,10 @@ def put(im, cam, n, i=0, dx=0, dy=0, a=1., x0=0, y0=0):
     c = C[n][i % len(C[n])]; q = T.crop((c[0] + x0, c[1] + y0, c[0] + c[2], c[1] + c[3])); at = B["at"]["ditch" if n in ("dry", "run") else n]
     if a < 1: q.putalpha(q.getchannel("A").point(lambda v: int(v * a)))
     im.paste(q, (round(at[0] + dx + x0 - cam[0]), round(at[1] + dy + y0 - cam[1])), q)
-def her(im, cam, x, y, flip): a = Image.fromarray(她(0, flip)); im.paste(a, (round(x) - 92 - cam[0], round(y) - 101 - cam[1]), a)
+_她 = {}
+def her(im, cam, x, y, flip, 弯=0):
+    if (弯, flip) not in _她: _她[弯, flip] = Image.fromarray(她(弯, flip))
+    a = _她[弯, flip]; im.paste(a, (round(x) - 92 - cam[0], round(y) - 101 - cam[1]), a)
 def arm(im, cam, x, y, goal, k, lean):
     if k <= 0: return
     e = k * k * (3 - 2 * k); f = np.array([x + 12, y - 16]); tip = (1 - e) * np.array([x + 15, y - 5]) + e * np.array(goal); sag = 7 - 6 * min(1, max(0, lean / 1.5)); d = ImageDraw.Draw(im)
@@ -51,15 +54,18 @@ class 渠:                                                                      
         k = J["burst"] + int(s.t / J["beat"]) if s.t >= 0 else -1 if s.up < 4 else 2 if s.up < 15 else 2 + int(s.clock / .16) % 2
         if k >= 0: put(im, c, "surge", min(k, len(C["surge"]) - 1))
         return im
-def 坑(clock, open=False, bits=(), ladder=-1., x=None, y=None, flip=False):
+def 垮(t):
+    u = min(1, max(0, (t - J["ladder_wait"]) / J["ladder_sec"])); q = u ** 1.5 * J["ladder_steps"]; f = min(1, q % 1 / .55); return min(1, (int(q) + f * f * (3 - 2 * f)) / J["ladder_steps"])
+def 坑(clock, open=False, bits=(), ladder=-1., x=None, y=None, flip=False, 弯=0):
     im = BG[0].copy(); c = 坑机; put(im, c, "stain", a=J["dried"] if open else 1.)
     if not open: put(im, c, "fall", int(clock / J["fall_beat"]))
     if ladder >= 0:
-        u = min(1, ladder / J["ladder_sec"]); h = C["ladder"][0][3]; off = round((1 - u * u) * h); z = ladder - J["ladder_sec"]
-        if u >= 1: off = round(2 * max(0, math.sin(z * 26)) * math.exp(-z * 9))
+        u = 垮(ladder); h = C["ladder"][0][3]; off = round((1 - u) * h); z = ladder - J["ladder_wait"] - J["ladder_sec"]
+        if z > 0: off = round(J["ladder_hop"] * abs(math.sin(z * 15)) * math.exp(-z * 8))
         cut = max(J["ladder_clip"] - B["at"]["ladder"][1] + off, 0)
-        if cut < h: put(im, c, "ladder", dy=-off, y0=cut)
-    if x: her(im, c, x, y, flip)
+        if cut < h: put(im, c, "ladder", dx=0 if u in (0, 1) else int(u * J["ladder_steps"]) % 2, dy=-off, y0=cut)
+    if x: her(im, c, x, y, flip, 弯)
+    if 0 < ladder < 1: k = min(1, ladder / .45) if ladder < .5 else max(0, 1 - (ladder - .5) / .3); arm(im, c, x - 4, y, (J['ladder_kick'][0] + 6, J['ladder_kick'][1]), k, 1.5)
     for q in bits: X, Y = round(q[0] - c[0]), round(q[1] - c[1]); [im.putpixel((X, Y + j), q[4]) for j in range(2 if q[3] > 60 else 1) if 0 <= Y + j < 270]
     return im
 珠, 灰 = [(150, 176, 156), (92, 124, 108)], [(196, 140, 104), (150, 92, 68)]
@@ -75,15 +81,22 @@ def 片渠():
         if g.open and g.t > 7.2: break
     return f
 def 片坑():
-    r = np.random.default_rng(3); f = []; b = []
-    for i in range(int(5.2 * 60)):
+    r = np.random.default_rng(3); f = []; b = []; x = 3580.; 听 = -9.
+    for i in range(int(8.6 * 60)):                                                 # 敲三下湿墙，第三下以后贴上去听；再去旁边敲一下
         t = i / 60
-        if i in (48, 120): b += 敲(J["knock"][0]["wall"], True, r)
-        if i == 222: b += 敲(J["knock"][1]["wall"], False, r)
-        b = 落(b); x = 3576 if t < 2.7 else min(3624, 3576 + (t - 2.7) * 55)
-        if i % 3 == 0: f.append(坑(t, bits=b, x=x, y=634 if x < 3585 else 632, flip=t < 2.7 or t > 3.55))
-    for i in range(int(2.2 * 60)):
-        if i % 3 == 0: f.append(坑(i / 60, True, ladder=i / 60 - .5, x=3561, y=561) if i >= 30 else 坑(0, True, x=3561, y=561))
+        if i in (40, 90, 140): b += 敲(J["knock"][0]["wall"], True, r)
+        on = t - 140 / 60 - J["ear_wait"]; 贴 = 0 <= on < J["ear_sec"] - .25
+        if 0 <= on < J["ear_sec"]: x = max(J["ear_at"][0], x - 40 / 60)
+        elif on > J["ear_sec"] + .2: x = min(3624, x + 55 / 60)
+        if i == int(60 * 7.6): b += 敲(J["knock"][1]["wall"], False, r)
+        b = 落(b)
+        if i % 3 == 0: f.append(坑(t, bits=b, x=x, y=634 if x < 3585 else 632, flip=on < J["ear_sec"] + .2 or t > 7.1, 弯=(1 if on < .05 or on > J["ear_sec"] - .3 else 2) if 贴 else 0))
+    was = 0.
+    for i in range(int(3.2 * 60)):
+        z = i / 60 - .4
+        if z > 0 and 垮(was) < 1 <= 垮(z): b += [[J["ladder_foot"][0] + r.uniform(-11, 11), J["ladder_foot"][1] - r.uniform(0, 2), r.uniform(-26, 26), r.uniform(-52, -12), 灰[k % 2], r.uniform(.3, .55)] for k in range(16)]
+        was = z; b = 落(b)
+        if i % 3 == 0: f.append(坑(i / 60, True, bits=b, ladder=z, x=3561, y=561))
     return f
 def 存(f, 名, box):
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{(box[2]-box[0])*3}x{(box[3]-box[1])*3}", "-r", "20", "-i", "-", "-filter_complex", "split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=none", str(OUT / 名)], stdin=subprocess.PIPE)
@@ -100,5 +113,5 @@ while len(刻) < 8:
     if 要[n][1](): 刻.append((f"{n+1} {要[n][0]}", g.draw().crop(渠框)))
 拼(刻, "岔渠八刻.png", 2); r = np.random.default_rng(3); b = 敲(J["knock"][0]["wall"], True, r); d = 敲(J["knock"][1]["wall"], False, r)
 for _ in range(14): b = 落(b); d = 落(d)
-拼([(t, a.crop(坑框)) for t, a in [("1 坑里就这一块湿着，水盖住洞", 坑(0)), ("2 敲湿墙：渗水珠", 坑(.3, bits=b, x=3580, y=634, flip=True)), ("3 敲旁边：只掉灰", 坑(.6, bits=d, x=3624, y=632, flip=True)), ("4 水没了，洞露出来", 坑(0, True)), ("5 头一回钻出来，梯子往下放", 坑(0, True, ladder=.45, x=3561, y=561)), ("6 放到底，以后一直搭着", 坑(0, True, ladder=2, x=3561, y=561))]], "土坑六刻.png", 2)
+拼([(t, a.crop(坑框)) for t, a in [("1 坑里就这一块湿着，水盖住洞", 坑(0)), ("2 敲湿墙：渗水珠", 坑(.3, bits=b, x=3580, y=634, flip=True)), ("3 敲到第三下，贴上去听：里头有水声", 坑(.6, x=J["ear_at"][0], y=634, flip=True, 弯=2)), ("4 水没了，洞露出来", 坑(0, True)), ("5 头一回钻出来，顺脚踢下去，一格格垮", 坑(0, True, ladder=1.12, x=3561, y=561)), ("6 放到底，以后一直搭着", 坑(0, True, ladder=2, x=3561, y=561))]], "土坑六刻.png", 2)
 if FILM: 存(片渠(), "岔渠_抬闸板.gif", 渠框); 存(片坑(), "土坑_敲墙放梯子.gif", 坑框)

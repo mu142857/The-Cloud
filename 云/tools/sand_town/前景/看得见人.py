@@ -9,7 +9,7 @@ def 件们():
     for q in json.loads((C / 'data/maps/sand_jing.json').read_text())['wide']:
         if 'fade_y' not in q or q.get('look') == 'old' or 'with' in q or q.get('eve') or q['speed'] <= 1: continue
         p = C / q['pic'][6:]
-        if p.stem in F.A: q = {**q, **{k: F.A[p.stem][k] for k in ('at', 'fade_y')}}      # 会动.json 改过、还没重跑装图的，按新位置
+        q = {**q, **F.新位(p.stem)}      # 改过、还没重跑装图的，按新位置
         if p.exists(): yield p.stem, q, p
     for q in json.loads((C / 'data/maps/sand_lg.json').read_text())['gou']['front']:      # 凉沟的，坐标是沟坐标，换成镇上的
         if q['speed'][0] > 1: yield '凉沟·' + q['n'], {**q, '沟': True, 'speed': q['speed'][0], 'fade_y': [-1e9, -1e9, 1e9, 1e9]}, C / q['pic'][6:]

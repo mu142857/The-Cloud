@@ -48,29 +48,28 @@ def 水帘():
         for a, b in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
             if 0 <= a < H and 0 <= b < W and 黑[a, b] and not 洞[a, b]: 洞[a, b] = 1; q.append((a, b))
     洞[:, :3536 + 5 - x0] = 0
-    # 一层水从洞顶滑下来：上头薄，看得见后面的黑；越往下越白，到台子上摊开，从台沿一绺一绺挂下去
-    r = np.random.default_rng(6); 亮道 = np.convolve(r.random(W + 8), np.ones(3) / 3, "same")[4:4 + W]; 快 = r.integers(0, 40, W); 出 = []
-    绺 = [(9, 11), (10, 7), (17, 5), (18, 9), (24, 14), (25, 12), (33, 6), (39, 10), (40, 8)]
+    # 洞顶那一圈是黑的，水从顶沿底下一缕一缕挂下来，缕和缕中间漏着洞里的黑；到石沿上碰一下，翻过去接着往下挂。一缕 = [顶上从第几列, 到底第几列, 顶上几格宽, 底下几格宽, 从顶沿往下几格才看得见, 翻过石沿挂多长]
+    缕 = [(8, 7, 1, 1, 6, 5), (12, 12, 3, 4, 3, 11), (20, 19, 2, 2, 4, 0), (25, 26, 4, 6, 3, 15), (33, 35, 1, 2, 5, 7), (38, 40, 2, 2, 4, 10)]
+    暗, 身, 亮, 尖 = (38, 34, 33, 255), (66, 68, 60, 255), (112, 118, 100, 255), (196, 196, 164, 255)
+    台 = np.flatnonzero(洞.any(1)).max() + 1; r = np.random.default_rng(6); 粗 = r.random((24, 4)); 出 = []
     for k in range(8):
-        a = np.zeros((H, W, 4), np.uint8); q = np.random.default_rng(100 + k); 沫 = np.round(np.convolve(q.random(W + 4), np.ones(3) / 3, "same")[2:2 + W] * 7 - 1.2).astype(int)      # 砸起来的水花，每格重新高低
-        for i in range(W):
-            列 = np.flatnonzero(洞[:, i])
-            if not len(列): continue
-            顶, 底 = 列[0], 列[-1]
-            for y in range(顶, 底 + 1):
-                v = (y - 顶) / 27; u = (y - k * 5 - 快[i // 2 * 2]) % 40; n = 亮道[i]
-                c = 3 if u < 3 + v * 7 and n > .56 else 2 if u < 16 and n > .44 or n > .7 else 1 if n > .3 or v > .55 else 0
-                if y - 顶 < 2: c = 0
-                if 底 - y < 沫[i]: c = 3 if 底 - y == 沫[i] - 1 and i % 5 != k % 5 else 2
-                if v < (.62 if 11 <= i <= 14 else .4 if 30 <= i <= 32 else 0) - .12 * (i % 2): continue                                             # 水薄的地方露出后头的黑
-                a[y, i] = 水[c]
-        台 = np.flatnonzero(洞.any(1)).max() + 1
-        for i in range(6, W - 5):                                                                     # 台面上摊着的一层，两头参差
-            if (i * 7 + k * 2) % 9 < 7: a[台, i] = 水[3 if (i + k * 3) % 8 < 2 else 2]
-        for i, 长 in 绺:
-            for d in range(长):
-                y = 台 + 1 + d; u = (d - k * 2 + i * 3) % 16
-                if y < H and (d < 长 * .6 or u < 5): a[y, i] = 水[3 if u < 2 else 2 if u < 9 else 1]
+        a = np.zeros((H, W, 4), np.uint8); q = np.random.default_rng(100 + k)
+        for m, (上, 下, 宽, 底宽, 迟, 长) in enumerate(缕):
+            末 = 台 + 长
+            for y in range(H):
+                v = min(1, y / 台); c = 上 + (下 - 上) * v * v; w = 宽 + (底宽 - 宽) * v + (.8 if 粗[(y - k * 3 + m * 5) % 24, m % 4] > .7 else 0)      # 鼓起来的一小截跟着往下走
+                for i in range(round(c), round(c + w)):
+                    if not 0 <= i < W: continue
+                    列 = np.flatnonzero(洞[:, i])
+                    if y < 台 and (not len(列) or y < 列[0] + 迟 or y > 列[-1]) or y > 末: continue
+                    u = (y - k * 3 + i * 7 + m * 5) % 24; 边 = i == round(c) or 宽 > 1 and i == round(c + w) - 1
+                    if y > 台 and (y - 台 > 长 * .5 and u % 8 > 3 or i % 2 and y - 台 > 长 * .3): continue                          # 翻过石沿以后越挂越断
+                    a[y, i] = 尖 if u < 2 and not (边 and w > 2) else 亮 if u < 9 and not 边 or u < 5 else 身 if not 边 or v > .5 else 暗
+        for i in range(5, W - 6):                                                                     # 石沿上：缕落下来的地方溅起一两格，别处一层薄水，断断续续
+            近 = min(abs(i - x[1] - x[3] / 2 + .5) - x[3] / 2 for x in 缕)
+            if 近 < 1.5 or (i * 5 + k) % 13 < 6: a[台, i] = 尖 if 近 < .6 and q.random() < .55 else 亮 if 近 < 1.5 or (i + k) % 7 < 2 else 身
+            if 近 < 1.6 and q.random() < .5: a[台 - 1, i] = 亮 if q.random() < .7 else 尖
+            if 近 < 2.6 and q.random() < .12 and 洞[台 - 3, i]: a[台 - 2 - int(q.random() * 2), i] = 亮
         出.append(Image.fromarray(a))
     return 出, (x0, y0)
 

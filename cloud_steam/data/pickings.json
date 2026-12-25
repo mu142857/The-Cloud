@@ -1,5 +1,5 @@
 {
- "_comment": "三处偷：摊主一轮一轮在做什么，哪几秒看不见她。scripts/pickings.gd 读。做一轮 = steps 从头放到尾：[动作, 几秒, 脸朝哪：货 / 她]。blind = 这一轮第几秒到第几秒看不见，stare = 正盯着她；别的时候算平常。wise = 被偷过一次以后换成这一套。porter = 顶罐子的：从 world.json 她的 from 那儿取罐子，stops 是一趟趟放到哪（跟 to 一样的坐标），放满三只以后在 spare 歇一下再顶回去；heap 是罐子原来堆在哪。greet = 她来搭话时先看着她做的那一下，做完从 after 秒接着做。",
+ "_comment": "三处偷：摊主一轮一轮在做什么，哪几秒看不见她。scripts/pickings.gd 读。做一轮 = steps 从头放到尾：[动作, 几秒, 脸朝哪：货 / 她]。blind = 这一轮第几秒到第几秒看不见，stare = 正盯着她；别的时候算平常。wise = 被偷过一次以后换成这一套。porter = 顶罐子的：从 world.json 她的 from 那儿取罐子，stops 是一趟趟放到哪（跟 to 一样的坐标），放满三只以后在 spare 歇一下再顶回去；heap 是罐子原来堆在哪。blame = 被偷了他赖谁。greet = 她来搭话时先看着她做的那一下，做完从 after 秒接着做。",
  "chance": {"blind": 0.95, "plain": 0.75, "stare": 0.45},
  "greens_seller": {
   "who": "sand_greens", "goods": -1,
@@ -10,7 +10,8 @@
    "steps": [["idle", 3.6, "货"], ["spray", 1.7, "货"], ["idle", 0.7, "她"], ["idle", 1.5, "货"]],
    "blind": [6.0, 7.4], "stare": [5.3, 6.0], "mist": [4.2, 7.6]
   },
-  "robbed": ["idle", 1.2, "货"]
+  "robbed": ["idle", 1.2, "货"],
+  "blame": "sand_goose"
  },
  "jar_seller": {
   "who": "sand_potseller", "goods": 1,
@@ -28,6 +29,6 @@
   "blind": [2.9, 5.9],
   "shadow": ["morning", "afternoon"],
   "greet": ["idle", 1.6], "after": 0.0,
-  "robbed": ["idle", 1.4, "货"]
+  "robbed": ["shake", 1.6, "货"]
  }
 }

@@ -58,7 +58,7 @@ def 石头(B, m, Lb, 表, sd):
     for cx, cy, R0, k in 表:
         边_ = r.choice([-1, 1])
         for q in range(k):
-            x, y, rr = cx + 边_ * R0 * (1.35 * (q > 0) + .75 * max(q - 1, 0)) * r.uniform(.95, 1.15), cy + r.uniform(-3, 4) * (q > 0) + 1.5 * q, R0 * (1 if q == 0 else r.uniform(.35, .65)); 斜 = r.uniform(-.35, .35); u, t = (X - x + 斜 * (Y - y)) / (rr * r.uniform(1.05, 1.5)), (Y - y - 斜 * (X - x)) / rr; z = m & (np.abs(u) < 2) & (np.abs(t) < 2) & (np.abs(u) ** 2.4 + np.abs(t) ** 2.7 + .4 * bn(X, Y, 8, 6, sd + int(x)) < 1) & (u * r.choice([-1, 1]) + t * r.choice([-1, 1]) < r.uniform(.95, 1.35))
+            x, y, rr = cx + 边_ * R0 * (1.35 * (q > 0) + .75 * max(q - 1, 0)) * r.uniform(.95, 1.15), cy + r.uniform(-3, 4) * (q > 0) + 1.5 * q, R0 * (1 if q == 0 else r.uniform(.35, .65)); 斜 = r.uniform(-.35, .35); u, t = (X - x + 斜 * (Y - y)) / (rr * r.uniform(1.25, 1.9)), (Y - y - 斜 * (X - x)) / rr; z = m & (np.abs(u) < 2) & (np.abs(t) < 2) & (np.abs(u) ** 2.4 + np.abs(t) ** 2.7 + .55 * bn(X, Y, 8, 6, sd + int(x)) < 1) & (u * r.choice([-1, 1]) + t * r.choice([-1, 1]) < r.uniform(.75, 1.15))
             if not z.any(): continue
             c = np.median(Lb[z], 0); 崖石.调(B, m & ~z & (np.roll(np.roll(z, 2, 0), 1, 1) | np.roll(z, 1, 0)), -.034); 涂色(B, z, c[0] + .010 + .056 * (t < -.3 + .25 * u) - .040 * (t > .42) - .026 * (u > .4), c[1], c[2] + .006)
 def 裂缝(B, m, 表, sd):
@@ -95,7 +95,7 @@ def 画():
         列 = np.nonzero(可[:, int(x)])[0]
         if len(列) > 40:
             y = float(r.choice(列[8:-12])) + y0
-            if r.random() < .5: 石.append((x, y, float(r.choice([6, 8, 11, 14], p=[.35, .3, .2, .15])), int(r.choice([1, 2, 3], p=[.4, .35, .25]))))
+            if r.random() < .5: 石.append((x, y, float(r.choice([5, 7, 9, 11], p=[.35, .3, .2, .15])), int(r.choice([1, 2, 3], p=[.4, .35, .25]))))
             else: 裂.append((x, float(列[0]) + y0 + r.uniform(4, 30), float(r.uniform(30, 64))))
         x += float(r.choice([58, 96, 150, 230]))
     print('石', len(石), '裂', len(裂)); 干净 = m & ~grow(细, 1); 石头(B, 干净, Lb, 石, 8260); 裂缝(B, 干净, 裂, 8290)

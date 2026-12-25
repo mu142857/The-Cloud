@@ -3,7 +3,7 @@ extends Node2D
 ## （大地图 json 的 crowd 列着文件名，现在是 data/maps/sand_ji.json，tools/jishi_build.py 生成）。
 ##   block   坐标从哪一块的左上角算
 ##   flow    [{id, line 脚下的地, a, b 从哪到哪, crowd: {哪一段: 0 没人 / 1 零星 / 2 不断 / 3 挤 / 4 要侧身}, way}]
-##   keepers [{shop, x, y, when 哪几段, facing, house 站在哪栋房子前面}]
+##   keepers [{shop, x, y, when 哪几段, facing, house 站在哪栋房子前面, look 指定长相 = 图的号 sand_crowd_XX（不写就按摊名算）}]
 ##   houses  [{id, x0, x1, y}]：站在房子前面的人，她进了屋就跟着前墙一起淡
 ##           clear [[从, 到]]：这一段不站人（前头有东西挡着脸），走过去可以
 ##           gate {a, b, ahead, crowd, way, line, look}：赶集路的活板立着的时候换成这些；look = 板子落了走过去，头几个从这儿起站住回头看一眼
@@ -71,7 +71,7 @@ func reset() -> void:
 	var all := []                                   # 全部守摊的，这会儿不在的也算：早上晚上才是同一个
 	for k in spec.keepers:
 		var no := _num(k.shop)
-		var who := _unlike({"who": no, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]]}, all)
+		var who := int(k.look) - 1 if k.has("look") else _unlike({"who": no, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]]}, all)
 		all.append({"who": who, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]]})
 		if not part in k.when: continue
 		keepers.append({"who": who, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]], "facing": int(k.facing), "t0": float(no % 50), "halt": 0.3 + (no % 10) * 0.065, "act": "haggle", "home": k.get("house", "")})
@@ -278,12 +278,12 @@ func _watch_gate() -> void:
 	_shut = on
 	if on: reset()
 	elif is_instance_valid(t) and t.gone:
-		for f in spec.flow: if f.has("gate"): leave(f.id, "西岸排队", 1.6, 1.1, float(f.gate.look))
+		for f in spec.flow: if f.has("gate"): leave(f.id, "西岸排队", 1.6, 1.1, float(f.gate.look), float(f.gate.first))
 	else: reset()
 
 ## 路通了：id 这一段的人过 wait 秒开始，前头的先走，一个接一个往 to 那一段走过去，走到头混进人堆里
-## each：隔几秒走一个，不写就按离得多远。look：头几个走到这儿站住，回头看一眼
-func leave(id: String, to: String, wait: float, each: float = 0.0, look: float = INF) -> void:
+## each：隔几秒走一个，不写就按离得多远。look：头几个走到这儿站住，回头看一眼。first：排头那个不等，当场快一倍走到这儿就回头
+func leave(id: String, to: String, wait: float, each: float = 0.0, look: float = INF, first: float = INF) -> void:
 	var line := []
 	var end := -INF
 	for f in spec.flow:
@@ -303,7 +303,8 @@ func leave(id: String, to: String, wait: float, each: float = 0.0, look: float =
 		p["go"] = {"x": x, "end": end - r.randf() * 500.0, "t": _clock + wait + maxf(700.0 - x, 0.0) / 90.0 + r.randf() * 0.8, "line": line}
 		if each > 0.0:
 			p.go.t = _clock + wait + i * each + r.randf() * 0.4
-			if i < LOOKERS: p.go["look"] = look + (LOOKERS - 1 - i) * APART      # 头一个走得最远，后面的不站在一处
+			if i < LOOKERS: p.go["look"] = look + (LOOKERS - 1 - i) * APART      # 前头的走得远，后面的不站在一处
+			if i == 0 and first < INF: p.go.merge({"t": _clock + 0.2, "look": first, "fast": 2.0}, true)
 		elif p.has("ahead"): p.go.merge({"t": _clock + 0.1, "hold": wait + 1.0}, true)          # 过秤的那个站在底下：一响就往回跑，等它砸完了再跟着大家走
 
 func _leaving(p: Dictionary) -> Dictionary:
@@ -313,12 +314,17 @@ func _leaving(p: Dictionary) -> Dictionary:
 		var back := minf(t * float(b.walk) * 2.4, 72.0)
 		if t < p.go.hold: return {"x": p.go.x - back, "facing": -1 if back < 72.0 else 1, "frame": b.anims.walk.frames[int(t / .05) % b.anims.walk.frames.size()] if back < 72.0 else _frame(b, t, "idle"), "fade": 1.0}
 		t -= p.go.hold + 72.0 / float(b.walk)
+	var walk: float = float(b.walk) * float(p.go.get("fast", 1.0))
+	var step: float = 0.1 / float(p.go.get("fast", 1.0))
 	if p.go.has("look"):
-		var there: float = maxf(p.go.look - p.go.x, 0.0) / float(b.walk)
-		if t >= there and t < there + LOOK_SEC: return {"x": p.go.x + there * float(b.walk), "facing": -1, "frame": _frame(b, t - there, "idle"), "fade": 1.0}
-		if t >= there: t -= LOOK_SEC
-	var x: float = p.go.x + t * float(b.walk)
-	return {"x": x, "facing": 1, "frame": b.anims.walk.frames[int(t / .1) % b.anims.walk.frames.size()], "fade": clampf((p.go.end - x) / 40.0, 0.0, 1.0)}
+		var there: float = maxf(p.go.look - p.go.x, 0.0) / walk
+		if t >= there and t < there + LOOK_SEC: return {"x": p.go.x + there * walk, "facing": -1, "frame": _frame(b, t - there, "idle"), "fade": 1.0}
+		if t >= there:                                     # 看完了照平常的快慢走
+			t = t - LOOK_SEC - there + there * walk / float(b.walk)
+			walk = float(b.walk)
+			step = 0.1
+	var x: float = p.go.x + t * walk
+	return {"x": x, "facing": 1, "frame": b.anims.walk.frames[int(t / step) % b.anims.walk.frames.size()], "fade": clampf((p.go.end - x) / 40.0, 0.0, 1.0)}
 
 ## 他这会儿在哪、朝哪、放第几帧
 func _now(p: Dictionary) -> Dictionary:

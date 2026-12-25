@@ -445,9 +445,9 @@ func _caught() -> void:
 		p.place(Vector2(444, 299))
 		await f(20)
 		ok(main.word("hint_table") in main.hint_text(), "站在桌边没提示")
-		for i in 3:
-			await tap("interact")
-			await f(5)
+		p.sim["interact"] = true                    # 按住：一件件够下来
+		await until(func(): return e.on_table(key).is_empty(), 5.0)
+		p.sim["interact"] = false
 		ok(e.on_table(key).is_empty() and e.count("jar") == 2 and e.count_stolen("jar") == 1 and law.hints().is_empty(), "没拿回来 %s" % [e.s.bag])
 		# 再被抓，又扣下
 		law.truce = 0.0
@@ -1045,9 +1045,10 @@ func _pinch() -> void:
 		main.snap_cam()
 		await f(20)
 		ok(main.word("hint_table") in main.hint_text(), "桥头桌边没提示")
-		for i in 3:
-			await tap("interact")
-			await f(60)
+		law.truce = 60.0                            # 他会半睁眼，这里只查拿得回
+		p.sim["interact"] = true
+		await until(func(): return law.eco.on_table(t.key).is_empty(), 5.0)
+		p.sim["interact"] = false
 		ok(law.eco.on_table(t.key).is_empty() and law.whistles == 0, "没拿光 %s，吹哨 %d" % [law.eco.on_table(t.key), law.whistles])
 	print("LAW 集市被抓 测完")
 

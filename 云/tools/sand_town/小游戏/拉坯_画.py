@@ -7,6 +7,7 @@ OUT = Path(os.environ.get("PWD", "."), sys.argv[1]).resolve(); OUT.mkdir(parents
 import tou_place as T, crowd_place as CP
 from tou_place import *
 from 拉坯_泥 import 泥, 人, ROW
+_六 = 云 / "tools/sand_town/门"; sys.path[:0] = [str(_六), str(_六 / "主角推算")]; import emu as 真; sys.path[:2] = []
 hero(); sys.path.insert(0, str(云 / "art/sand_town/主角/_design")); import hero_sim as H; sys.path.pop(0)
 CAM, 盘, 盘高, 地 = [540, 215], 686, 20, 400                                       # 镜头、转盘正中、盘面离地、地面
 # ---------------------------------------------------------------- 泥
@@ -76,24 +77,39 @@ def 满姨(m):
     if m.taught and m.k == 0 and m.st < .4 and m.falls == 1: return 11 if m.st < .2 else 0
     return (0, 1, 2, 3)[int(m.all / .45) % 4]
 def 晒(q): Kc = SUN["种类"]["主角"]; z = to_lab(q[..., :3] / 255.); q = q.copy(); q[..., :3] = np.round(to_rgb((tone(z, Kc["晒"]) * .35 + tone(z, Kc["影"]) * .65)) * 255); return q
+臂色 = [(52, 12, 31), (122, 42, 26), (140, 60, 31)]
+def 圆(A, x, y, r, c):
+    """pot_wheel.gd 的 _dot"""
+    if r < .4: return
+    for Y in range(math.floor(y - r), math.ceil(y + r)):
+        d = r * r - (Y + .5 - y) ** 2
+        if d > 0: A[Y - CAM[1], math.floor(x - math.sqrt(d) + .5) - CAM[0]:math.floor(x + math.sqrt(d) + .5) - CAM[0], :3] = c
 class 她:
-    """站在转盘左边。近的那条触手扶左边，远的那条从后头绕过去扶右边"""
-    def __init__(s): s.h = H.Hero(lambda x, y: y >= 地, 盘 - 31, 地 - 1, 1); [s.h.step(1 / 60) for _ in range(60)]; s.近 = s.远 = 0.; s.nl = s.nr = None; s.wet = 0.
+    """站在转盘左边，照 pot_wheel.gd 和 look_hero.gd 的 hauling 走：近的那条从袖子里伸出来扶左边，远的那条从泥后头绕过去扶右边"""
+    X = 盘 - 31
+    def __init__(s):
+        b = s.b = 真.body([1.] * 401, -200); b.facing = 1; b.put(真.V2(0, 0)); [b.walk(1 / 60, 真.V2(0, 0), 0., 0, False) for _ in range(60)]
+        s.k = s.lean = s.late = 0.; s.near = np.array([盘 - 21., 地 - 盘高 - 4]); s.far = np.array([盘 - 17., 地 - 盘高 - 14]); s.out = s.on = False; s._c = {}
     def step(s, m, dt=1 / 60):
-        c, r = 样子(m); j = min(len(c) - 1, int(m.hand * len(c))); going = m.state == "拉"; X = 盘 + c[j]; Y = 地 - 盘高 - j; p = m.push
-        L = complex(X - r[j] - (0 if p > 0 else 3.4 if p < 0 else 1.6), Y); R = complex(X + r[j] + (0 if p < 0 else 3.4 if p > 0 else 1.6), Y - 2)
-        if not going: L = complex(盘 - 21, 地 - 盘高 - 4 - (3 if m.state == "塌" else 0)); R = complex(盘 - 17, 地 - 盘高 - 14)
-        k = 1 - math.exp(-dt * 16); s.nl = L if s.nl is None else s.nl + (L - s.nl) * k; s.nr = R if s.nr is None else s.nr + (R - s.nr) * k; s.out = going
-        s.h.step(dt); s.h.lean += ((p * 1.6 if going else -1.5 if m.state == "塌" else 0) + m.a * 1.2 - s.h.lean) * (1 - math.exp(-dt * 9))
-    def body(s):
-        l = s.h.legs; keep = list(l); s.h.legs = [q for i, q in enumerate(keep) if i not in (2, 5)]; q = s.h.paint(1 / 20); s.h.legs = keep; return q
-    def arm(s, far, tip=False):
-        o = complex(*H.CO) - complex(s.h.px, s.h.py); g = (s.nr if far else s.nl) + o; a = complex(H.CO[0] + (9 if not far else 6), H.CO[1] - 19); im = np.zeros((H.CH, H.CW, 4), np.uint8)
-        if far: b, c = a + complex(12, -16), g + complex(-13, -9)                                                # 从泥后头拱过去
-        else: b, c = a + complex(9, 8), g + complex(-9, 7)
-        P = [H.bez(a, b, c, g, i / 32) for i in range(33)]; e = g
-        for i in range(5): w = (.5 + .42 * i) * (1 if far else -1); e += complex(math.cos(w) * (1 if not far else .4), math.sin(w) * (1 if far else 1)) * .9; P.append(e)      # 尖儿贴着泥卷一点
-        H.draw_tube(im, P, far, -99, None if not tip else [i > 29 for i in range(len(P))], 1.25); return im
+        l, r = np.array([盘 - 21., 地 - 盘高 - 4 - 3 * (m.state == "塌")]), np.array([盘 - 17., 地 - 盘高 - 14]); s.out = m.state == "拉"; s.on = m.state != "收"
+        if s.out: c, R_ = 样子(m); j = min(len(c) - 1, int(m.hand * len(c))); y = 地 - 盘高 - j; l = np.array([盘 + c[j] - R_[j] - (0 if m.push > 0 else 3.4 if m.push < 0 else 1.6), y]); r = np.array([盘 + c[j] + R_[j] + (0 if m.push < 0 else 3.4 if m.push > 0 else 1.6), y - 2])
+        q = 1 - math.exp(-dt * 16); s.near += (l - s.near) * q; s.far += (r - s.far) * q; pull = .55 if m.push < 0 else .3 if m.push == 0 else .12
+        s.k = min(1, s.k + dt / .5) if s.on else max(0, s.k - dt / .22); was = s.lean; s.lean += ((pull * 3 if s.on else 0) - s.lean) * (1 - math.exp(-dt * 14)); s.late += (max(-1, min(1, (s.lean - was) / dt * .12)) - s.late) * (1 - math.exp(-dt * 12))
+        s.b.grab = 真.V2(s.near[0] - s.X, s.near[1] - 地 + 1) if s.k > 0 else 真.V2(1e18, 1e18); s.b.narrow = .75; s.b.walk(1 / 60, 真.V2(0, 0), 0., 0, False)
+    def cell(s, n): 
+        if n not in s._c: s._c[n] = 真.coat(s.b, n, (54, 30), False, True).astype(np.uint8)
+        return s._c[n]
+    def paint(s, A):
+        i = max(0, min(3, round(s.lean))); o = 真.legs(s.b, 0, 5, [0, 1, 2, 3, 4, 5]).astype(np.uint8); 真.over(o, s.cell((i, 8)) if s.k > .5 else s.cell((0, 0))); 贴(A, 晒(o), s.X - 92, 地 - 1 - 100)
+        if s.k <= 0: return
+        at = np.array([s.X, 地 - 1.]); f = at + [12, -16 - .6 * round(s.lean)]; e = s.k * s.k * (3 - 2 * s.k); tip = (at + [15, -5]) * (1 - e) + s.near * e; sag = 7 - 6 * min(1, s.lean / 1.5); im = np.zeros((H.CH, H.CW, 4), np.uint8); d = complex(H.CO[0] - s.X, H.CO[1] - 地 + 1)
+        H.draw_tube(im, [complex(*(f + (tip - f) * u + [0, math.sin(u * math.pi) * sag])) + d for u in np.linspace(0, 1, 30)], False, -99, None, 1.6); 贴(A, 晒(im), s.X - H.CO[0], 地 - 1 - H.CO[1])
+        if s.k > .5: 贴(A, 晒(s.cell((i + 4, 8))), s.X - 92, 地 - 1 - 100)
+    def tube(s, A, a=0):
+        f = complex(s.X + 6, 地 - 1 - 19); g = complex(*s.far); P = [H.bez(f, f + complex(12, -16), g + complex(-13, -9), g, i / 32) for i in range(33)]; e = g
+        for i in range(5): w = .5 + .42 * i; e += complex(math.cos(w) * .4, math.sin(w)) * .9; P.append(e)
+        for n in range(3):
+            for i in range(a, len(P)): 圆(A, P[i].real, P[i].imag + (.5, 0, -.8)[n], 3.6 - 2.1 * i / len(P) - (0, .7, 1.7)[n], 臂色[n])
 def 贴(A, q, x, y):
     h, w = q.shape[:2]; X, Y = x - CAM[0], y - CAM[1]; x0, y0, x1, y1 = max(0, X), max(0, Y), min(480, X + w), min(270, Y + h); s = q[y0 - Y:y1 - Y, x0 - X:x1 - X]; m = s[..., 3] > 127; A[y0:y1, x0:x1][m] = s[m][:, :3]
 class 水:
@@ -104,18 +120,21 @@ class 水:
         if m.state == "塌" and m.st < .05: s.p += [[盘 + s.r.uniform(-12, 12), 地 - 盘高 - 5, s.r.uniform(-60, 60), s.r.uniform(-90, -30), .8] for _ in range(6)]
         for q in s.p: q[3] += 230 * dt; q[0] += q[2] * dt; q[1] += q[3] * dt; q[4] -= dt
         s.p = [q for q in s.p if q[4] > 0 and q[1] < 地]
+轮 = np.array(I.open(云 / "art/sand_town/小游戏/拉坯/转盘.png").convert("RGBA")) if (云 / "art/sand_town/小游戏/拉坯/转盘.png").exists() else None
 def 一格(m, g, w):
-    A = 底.copy(); cx, cy = H.CO; hx, hy = g.h.px - cx, g.h.py - cy; c, r = 样子(m)
-    贴(A, 晒(g.arm(True)), hx, hy); 画盘(A, m.rot); 贴(A, 晒(g.body()), hx, hy); 开 = max(0., min(1., (m.q - .25) * 2.2)) if m.H > 12.5 else 0.
-    画泥(A, 盘 - CAM[0], 地 - 盘高 - CAM[1] - 1, c, r, m.rot, 开, 1., m.hand * m.H if m.state == "拉" else None, 1. if m.state != "收" else max(.6, 1 - m.st * .3))
-    if g.out: 贴(A, 晒(g.arm(True, True)), hx, hy)
-    贴(A, 晒(g.arm(False)), hx, hy); i = 满姨(m); q, x, y = 满[i]; 贴(A, q, x - (2 if i == 8 and m.a > .1 else 0), y)
-    for p in w.p: X, Y = round(p[0]) - CAM[0], round(p[1]) - CAM[1]; A[Y, X] = 色[5]
-    return I.fromarray(A)
-def 小罐(c, r, 高):
+    A = 底.copy(); c, r = 样子(m)
+    if g.on: g.tube(A)
+    i = int(m.rot % (1 / 6) * 48) % 8; q = 轮[:, i * 46:i * 46 + 46].astype(int); X, Y = 盘 - CAM[0] - 23, 地 - CAM[1] - 21; z = A[Y:Y + 23, X:X + 46]; z[:] = (z * (1 - q[..., 3:] / 255) + q[..., :3] * (q[..., 3:] / 255)).astype(np.uint8)
+    画泥(A, 盘 - CAM[0], 地 - 盘高 - CAM[1] - 1, c, r, m.rot, max(0., min(1., (m.q - .25) * 2.2)) if m.H > 12.5 else 0., 1., m.hand * m.H if m.state == "拉" else None, 1. if m.state != "收" else max(.6, 1 - m.st * .3))
+    if g.out: g.tube(A, 30)
+    q, x, y = 满[满姨(m)]; 贴(A, q, x, y)
+    for p in w.p: X, Y = math.floor(p[0]) - CAM[0], math.floor(p[1]) - CAM[1]; A[Y, X] = 色[5]
+    g.paint(A); return I.fromarray(A)
+窑色 = [(1., 1., 1.), (.86, .8, .8), (.95, .93, .86), (.78, .68, .66)]                                                    # 四只烧出来深浅不一
+def 小罐(c, r, 高, 第=0):
     """同一只，缩小了放到镇上：烧过，干的，颜色浅一档。返回 RGBA，脚底正中在 (15, 底行)"""
     n = len(c); h = max(4, round(n * 高 / 41)); u = np.linspace(0, n - 1, h); k = 高 / 41; q = np.zeros((h + 3, 31, 4), np.uint8); c2, r2 = np.interp(u, range(n), c) * k, np.maximum(1.6, np.interp(u, range(n), r) * k)
-    烧 = np.array([(66, 30, 26), (112, 54, 40), (152, 80, 56), (190, 112, 76), (222, 150, 104), (246, 196, 144)], np.uint8)
+    烧 = (np.array([(56, 26, 25), (94, 45, 36), (130, 65, 46), (164, 90, 61), (198, 122, 82), (238, 184, 132)]) * 窑色[第 % 4] + .5).astype(np.uint8)
     for j in range(h):
         Y = h + 2 - j; 斜 = (r2[min(h - 1, j + 1)] - r2[max(0, j - 1)]) / 2
         for X in range(round(15.5 + c2[j] - r2[j]), round(15.5 + c2[j] + r2[j])): t = (X + .5 - 15.5 - c2[j]) / r2[j]; v = .5 - .3 * abs(t + .3) - .1 * 斜 + (.12 if j == round(h * .55) else 0); q[Y, X] = (*烧[int(np.clip(v * 6 + 1, 0, 5))], 255)

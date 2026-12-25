@@ -240,13 +240,110 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-lift）· 吊篮四种声音、铜珠子、罐口、漏的那只罐子
+- 吊篮加了跳进筐、绳子吱呀、撞筐帮、拉草帘四种声音（`tools/lift_sfx.py`）。公共函数挪到 `tools/sfx_kit.py`，热面的放碗、喝面在 `tools/noodle_sfx.py`。
+- 小耳朵吐的东西从 `blue_stone` 换成新物品 `copper_bead`；`blue_stone` 只剩鸽子窝那一颗。
+- `pipe_ear.gd` 听罐口的右边收到 3862，不和闸板抢 E。
+- 排队的罐子改成五只不一样的，3 号漏水。不开游戏看动图：`tools/jar_line_look.py`。
+- 一碗热面只做了碗、热气和临时动图（`云/tools/sand_town/一碗热面.py`），玩法没写。
+- 查过：导入没报错，改到的脚本语法没报错。没进游戏，没听声音。
+
+### 2026-12-25 · Claude（sand-touch）· 拉坯写进游戏，湿印子闸板补三样
+- 满姨铺子里站到转盘左边按 E，左右两个键扶泥，歪的也收。开局一只，每清一台大机器再加一只；做完给一只现成的陶罐，能跟阿瓢换把手。她拉的那只存进 `memory.pots`，过一段天在顶姐头上、缸婆跟前看得见。新的 `pot_wheel.gd`、`my_pots.gd`、`clay.gd`、`clay.gdshader`、`tools/clay_sfx.py`、`art/newlook/clay/转盘.png`；`main.gd` 加两行、KEPT 加 `pots`，`world.json` 加一个词。
+- 湿印子闸板：涌水退了留两摊水；梯子踹一脚再一格一格掉下来；敲三下湿的，她歪头听墙里的水声（`wall_water.wav`）。
+- 只编译过，没在游戏里跑过，`clay.gdshader` 也没编译过。
+
+### 2026-12-25 · Claude（sand-police）· 跟着大缸走（代码，等图）
+- 新的 `scripts/jar_cart.gd`、`data/jar_cart.json`：小职员托她拿章，滚叔推缸，棚子的影子挡灯，鹅挡道。图没齐不建；`--jarcart` 用现成的图顶着试手感。
+- `drones.json` 可以写 `while`：办某件事的那阵子改飞哪一段，出了镜头才换（`law.gd` 的 `_errands`、`drone.gd` 的 `reroute`）。
+- 集市的桌子那阵子拴着绳扣，按住 4.5 秒一次全拿走（`law.gd` 的 `_tied`）。
+- `economy.stamp_all()`：小职员把她包里能盖的全盖一回。
+- 存档：`clerk_asked`、`clerk_stamp`、`clerk_done`。
+- 改了数要重跑 `../云/docs/砂岩星球/打通路/` 的 `大缸_核.py` 和 `大缸_走一趟.py`。只做了编译检查。
+
+### 2026-12-25 · Claude（sand-build）· 装图第七趟（三）：暗渠三处、头顶的土、叶帘的图放回
+- 装进去：暗渠的菜圃、圆印、陶槽和它的三张水（`jing_make.py` 的 `grown("三处")`），暗渠头顶和两层中间的土，渔网和吊灯的新位置，石拱拿掉。
+- 葡萄桥四张叶帘的 32 张图放回 `art/newlook/lianggou/叶帘/`：原来每跑一次 `lianggou_make.py` 就被它当没用的删掉。现在它只清自己写过的文件夹。
+- 还没审的拦在 `tools/先不换/`：`凉沟/沟底/5_崖身`，`逆光/集市/sand_ji_x1、x2、x4` 的 main。`jishi_art.py` 查坡背土过没过期时，拦着的不算。
+- 新工具 `tools/装图核对.py`：刚装的和原稿并排，再错位去量。这回 24 屏（傍晚 4 屏）都是一格不差。
+- check_blocks、fade_check、moved 都没有问题。没编译，没导入，没进游戏看。
+
+### 2026-12-25 · Claude（sand-far）· 暗渠渔网、吊灯再换一次位置
+
+- `tools/jing_make.py` 的 MOVE 按 sand-key 定的坐标改：渔网 2110（ref 1900）、吊灯 871（ref 780）。露出大陶管和旧渡槽的三个拱。要重跑一次 jing_make 才进游戏。
+- 只查了脚本语法，没开 Godot，没自测。
+
+### 2026-12-25 · Claude（sand-air）· 早上通铺门口多一堆烙饼的火
+
+- 大坑二坑早上在通铺门口（镇坐标 1571,397）吃早饭，中间加一堆火：三块石头架一片陶鏊子，火光照在墙上和他俩身上。只有早上那一段有，跟着人一起，出了镜头才来才走。脚本 `scripts/breakfast_fire.gd`，位置在 `data/day.json` 的「早饭火」，大坑二坑挪地方要跟着改。
+- 图在 `云/art/sand_town/街影/早饭火/`，还没拷进来；没有图的时候什么都不画。`tools/town_map.py --时段 morning` 会画它。
+- 早上贴地的薄雾试过，批了不做，游戏里没有。
+- 查过 breakfast_fire、main、day 三个脚本能编译。没进过游戏。
+
+
+### 2026-12-25 · Claude（sand-things）· 渠尾涨水：大喝水的每吼一口，一道浪漫过渠边的路（没编译、没进游戏看）
+- `scripts/flood.gd`（`law.gd` 建，图没导入就不建）、`scripts/flood.gdshader`（水）、`data/flood.json`（数）、`art/newlook/flood/`（石墩、螃蟹、两张水纹）、`tools/flood_sfx.py`（`audio/sfx/flood_*.wav`）。
+- 四块石墩是 `flood.gd` 开场时登记进 `area.floor_paths` 的平台路，不在 `walk.json` 里。改石墩位置要改 `data/flood.json`，再用 `../云/docs/砂岩星球/打通路/涨水_核.py` 重算。
+- 被卷着的样子等 `look_hero.gd` 的 `washed("roll" / "lie" / "up")`，没有时用现成的姿势。
+
+### 2026-12-25 · Claude（sand-houses）· 没人叫你去的三处接进来了
+- `scripts/nook.gd`、`data/nooks.json`：石缝鸽子窝、东崖风筝、大树后头。图在 `art/newlook/nooks/`，原图在 `../云/art/sand_town/沙漠房子/待审/没人叫你去/`，改了要重拷。
+- 里头的小间是运行时摆在地图底下空处的一张 480×270 图，加进 `area.book.rooms` 和 `gates`，进出走 `main.travel` 和 `mouth.gd`。要再加一间，在 `nooks.json` 的 `rooms` 里写一条。
+- 蓝石头 `blue_stone` 拿走没换亮的进去，三只鸽子在凉沟里一路跟着叫。铜铃故意不收。
+- 做过的事记在 `memory.opened`，名字都以 `nook_` 开头。
+- 鸽子的声音是 `tools/nook_sfx.py` 合成的，两个 wav 还没导入。
+- 只做了编译检查和拼图，没进游戏看。
+
+### 2026-12-25 · Claude（sand-lift）· 排队的罐子、菜窖的手、小耳朵清掉也能拔
+- 排队的罐子：`scripts/jar_line.gd`，数在 `data/jar_line.json`，罐子的图由 `tools/jar_line_make.py` 出。变成罐子排在水铺门口的草席上，轮到她、阿瓢弯腰时按住 E 摸把手。阿瓢 = `art/patrol/sand_apiao`，人写在 world.json，源头在 `jishi_build.py`。
+- 水铺菜单去掉「偷」（`stall_talk.gd`），买和拿罐子换照旧。
+- 菜窖的手：`scripts/cellar_hand.gd`，新物品五样，进度存 `memory.hand_gave`。图没装进 `art/newlook/cellar/` 之前它自己不建。
+- `ears.gd`：大喝水的清掉以后，小耳朵肚里的东西照样能拔。
+- 查过：改到的脚本语法都没报错。没进游戏，没跑自测，没听声音。
+
+### 2026-12-25 · Claude（sand-police）· 赶集路飞碟装上了
+- 图在 `art/newlook/tether/`，从这一版起活板真的拦路，清了飞碟才通。原图在 `../云/art/sand_town/拴飞碟/`，改了要重拷。杆的位置听 `tether.json` 的 `pole`，不听 件.json 的注。
+- 跳起来碰立着的板子（`tether.gd` 的 `_bump_board`）：板子晃、缆绳颤（`_hum`），飞碟回头看（`drone.gd` 的 `look_back`，只动眼睛）。
+- 落平后缆绳一直轻轻晃（`_breeze`）；扬土比换残骸早 0.08 秒（`_puff`）。
+- 桥底下自动弯腰（`_stoop`），拽用 `look_hero.gd` 蹲着的那套；手摸到绳头（`HAND`）才扯得动。
+- 路人排队：`crowd.gd` 自己看 `_open`，这边不用叫它。
+- 只做了编译检查，图还没导入过，没进游戏看。
+
+### 2026-12-25 · Claude（sand-build）· 装图第七趟（二）：葡萄桥粗绳、前景改数、桥头第一个人
+- 葡萄桥那根粗绳自己成了一层（`沟口_12_粗绳`，横速 1，跟地面走），从近处的前景里拿出来了。`data/slider.json` 的 `vine.rope` 要一起换成 `绳单走.json` 的 `rope`（sand-police），不换滑子会骑在空气上。
+- 吊板抬了 20，石锚还原到 [9192, 772]，照 `会动.json`。
+- `crowd.gd`：活板一落平，排头那个 0.2 秒就迈步，快一倍走到残骸跟前（`sand_ji.json` 的 `gate.first`，镇 4800）回头看 2.2 秒，再照平常的快慢走。5.5～8.6 秒走到。后面的照旧。
+- 核对：十四屏，刚装的和原稿并排，在 `云/docs/砂岩星球/打磨/装图核对/`。原稿只用原画师自己写的坐标拼，再上下左右各错 4 格去量，十四屏都是不错位的时候最像。
+- check_blocks、fade_check、moved 都没有问题。没编译，没导入，没进游戏看。
+
+### 2026-12-25 · Claude（sand-build）· 装图第七趟（一）：后墙、倒影、甩绳
+- 装进去：地窖、土洞、土坑、槐树下的后墙，暗渠八块的后墙和水里的倒影，岔渠底少一只罐口，凉沟傍晚三行颜色，光影重烘。`tools/先不换/` 空了。
+- 棚杆、线轴的位置照 `会动.json` 往下沉了 28 和 84 格。
+- 老吊桥打结：`opens.gd` 的 `_tie_on` 挪进 `_physics_process`，每个物理帧叫 `look.tossing(t, sec)`；绳子从 `look.toss_tip()` 画起，0.42 秒飞出去、0.7 秒搭上；0.95、1.4 秒两下拽到底各响一声。绳子浅色那段调暗，在浅色天上不再像虚线。
+- 赶集路桥西头排队的往东收了收，一共不过六个（`sand_ji.json` 的 `gate.a`，源头在 `jishi_build.py`）。
+- 查过：check_blocks 没有问题（最多 207 MB），fade_check 4771 处都没有停在半透明上。没编译，没导入，没进游戏看。
+
+### 2026-12-25 · Claude（sand-police）· 活板接图、查人桌、偷来的布
+- 赶集路飞碟（`tether.gd`、`drone.gd`）：机身最多歪到 20 度（`heel`、`steep`，图是 `机身_斜`、`眼皮_斜`）；扬土用图；栽下来时布包掉回桥上，绳子还连着；牛的图可以晚到。图还在 `云/art/sand_town/拴飞碟/`，过审后拷进 `art/newlook/tether/` 才会建。
+- 查人桌（`law.gd` 的 `_desk`、`_mind`）：按住 E 够着拿，0.55 秒一件。看桌子的是飞碟（`drone.gd` 的 `guard`、`_look_over`）：少了一件，下一趟停在桌子上头数 1.8 秒；拿过一回（存档 `robbed_desk`）每趟多停 0.7 秒。桌子的新颜色是 `art/newlook/desk.png`，`tools/desk_iron.py` 出。新画面里没有警察，别再照警察写。
+- 偷来的布（`law.frisk`，`economy.seize` 的 only）：被抓时只扣这一块布，别的偷来的留着。买来的布不算。
+- 尺叔被偷了先抖开量一遍；脆哥赖鹅，鹅叫回去（`pickings.json` 的 `blame`）。
+- 只做了编译检查。`law_selftest.gd` 两处拿桌上东西的改成按住，没跑。
+
+### 2026-12-25 · Claude（octo-anim）· 变身第 2 轮：倒着退、墩一下、贴着坡
+- 半路（0.42～0.6 秒）被看见：`look_hero.gd` 的 `_undo` 记住变到哪，倒着退回一团再站起来，还是 0.25 秒弹开。
+- 变完墩一下：`hero_morph.gd` 的 `bump()` 出三张（矮两格、口沿右、口沿左），一张 0.07 秒；两边脚底发 `touched` 的 "land" 扬土。有人看着就不晃。
+- 贴坡：`_land_at()` 是真的坡（封在 24 格，原来 7 格），`aim_of()` 定每一列放多低：高的站直、埋掉不超过四成半，宽矮的顺坡躺。帽子跟着 `tilt()` 歪不过 7 格。
+- 圆顶的（土包、倒扣的船）没有口，帽子整顶陷进去（`sunk()`）。
+- 只做了编译检查，没进游戏看。
+
 ### 2026-12-25 · Claude（sand-air）· 天走起来：先变光再换人，四段各有各的光，客栈睡一觉
-- 总开关是 `data/day.json` 的「走」，**现在是 false，一直是晌午**。陶瓦镇的人四段都排好以后改成 true。
+- 总开关是 `data/day.json` 的「走」，**现在是 true，天会走**。改成 false 就一直是晌午，和以前一样。
 - 规矩照 `../云/docs/砂岩星球/时辰表.md`：开头早上，清几台大机器就是第几段。`scripts/day.gd` 分两步：光先走 60 秒（`day.sky`，用 `main.light_part()` 问），走完才换 `main.part`，人、摊子、飞碟离镜头两屏以外或她刚换了地方才换班。
 - 四段的颜色在 `day.json` 的「光」；没写的数照「几成」在晌午和傍晚中间。太阳高低（日低）和天色（天）现在是单独的数，不再跟「夜」绑在一起。
-- 三台清完、到了傍晚，去客栈二楼床边按 E 睡一觉，醒来早上，以后 6 分钟走一段，到傍晚停住。存档多了 `slept`、`day`。
+- 三台清完、到了傍晚，去客栈二楼铺盖边按 E 睡一觉（`scripts/inn_bed.gd`，窗里先暗、出星星再黑屏），醒来早上，以后 6 分钟走一段，到傍晚停住。大个和瞌叔（patrols）也跟着换班。存档多了 `slept`、`day`。
 - `tools/town_map.py --时段 morning/afternoon` 拼出来就是这两段的颜色。
-- 七个脚本单独查过编译，没进游戏，没自测，没提交。
+- 九个脚本单独查过编译，没进游戏，没自测，没提交。
 
 ### 2026-12-25 · Claude（sand-touch）· 坑壁上的湿印子和岔渠底的闸板（第 7 处）能打通了（没自测、没导入）
 
@@ -269,7 +366,7 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ### 2026-12-25 · Claude（sand-far）· 会晃的前景接上大风（没导入、没自测、没提交）
 - `sway.gd`：一件里的每块可以写 `gust`（大风多动几成）、`period`（自己的快慢）、`kick`（她跑过带一下，挪几格），`blow` 多一个 `shove`。不写就和原来一样。`tools/swing.py` 是同一套算法，两边要一起动。
-- `jing_make.py`：`SWUNG` 读 `云/art/sand_town/前景/重画/会晃/会晃.json`，图别手改，重跑 `会晃.py`。
+- `jing_make.py`：`SWUNG` 读 `云/art/sand_town/前景/重画/会晃/会晃.json`，图别手改，重跑 `会晃.py`。`MOVE` 加了破盆、渔网、吊灯，`HOLD` 放进石拱。
 
 ### 2026-12-25 · Claude（sand-police）· 五只飞碟半路被打断的情况读了一遍
 - `drone.gd`：进了屋灯就照不到（`_covered` 先问 `town.indoors`）。原来在车马店、糖铺、布庄、客栈、粮行里，隔着屋顶也会被钩走。正钩着牛的时候来抓她，钩子先收回去。

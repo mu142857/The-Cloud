@@ -1,8 +1,15 @@
 """把 会动.json 里还没装进游戏的前景放回画面看，上面没有、下面有。不开 Godot。
 python3 -B 放回看.py 图.png 镜头x,镜头y[,晚] …      也可以 from 放回看 import 屏"""
-import json, subprocess, sys, tempfile; import numpy as np; from pathlib import Path; from PIL import Image
+import ast, json, subprocess, sys, tempfile; import numpy as np; from pathlib import Path; from PIL import Image
 根 = Path(__file__).resolve().parents[4]; C = 根 / 'cloud_steam'; 件夹 = 根 / '云/art/sand_town/前景/重画/新件'; sys.path.insert(0, str(C / 'tools')); import swing
 A = json.loads((件夹 / '会动/会动.json').read_text()); 存 = {}
+_会晃 = json.loads((件夹.parent / '会晃/会晃.json').read_text()); _挪 = next(ast.literal_eval(n.value) for n in ast.parse((C / 'tools/jing_make.py').read_text()).body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'MOVE')
+def 新位(k):
+    """这件前景改过、游戏数据里可能还没重跑的位置：会动.json 的，和 jing_make.py 里 MOVE 的。没改过给 {}"""
+    if k in A: return {i: A[k][i] for i in ('at', 'fade_y')}
+    m = dict(_挪.get(k.removesuffix('_动'), {})); 边 = _会晃[k]['左边多出'] if k in _会晃 else 0
+    if 'at' in m: m['at'] = [m['at'][0] - 边, m['at'][1]]
+    return m
 def 底(cx, cy, 晚=False):
     if (cx, cy, 晚) not in 存:
         with tempfile.NamedTemporaryFile(suffix='.png') as f:

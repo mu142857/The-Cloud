@@ -1,7 +1,7 @@
 extends Node2D
-## 坑壁上的湿印子（7）。土坑那头：洞让一层水盖着，底下唯一一块湿墙，敲它渗水珠，别处敲只掉灰。
+## 坑壁上的湿印子（7）。土坑那头：洞让一层水盖着，底下唯一一块湿墙，敲它渗水珠，别处敲只掉灰。敲到第三下，她歪过头贴上去听：墙里头有水声。
 ## 岔渠底那头：一块闸板。站在板子左边按住往上抬，板子重，一顿一顿地上去；没到头松手就往下滑，越滑越快。
-## 抬到头卡住，憋着的水涌一股出来、退掉，墙脚那条干沟慢慢来水，洞从此能钻（main.travel、mouth.gd）。头一回从土坑那头钻出来，梯子放下去。
+## 抬到头卡住，憋着的水涌一股出来、退掉，墙脚那条干沟慢慢来水，洞从此能钻（main.travel、mouth.gd）。头一回从土坑那头钻出来，她顺脚把梯子踢下去，一格一格垮到底。
 ## 数 → data/wet_gate.json。图 → 云/tools/sand_town/门/湿印子.py。law.gd 建。图没有就当没这回事。
 
 const DATA := "res://data/wet_gate.json"
@@ -31,6 +31,8 @@ var _bits: Array[Array] = []           # 水珠、灰：[在哪, 多快, 颜色,
 var _ladder := -1.0                    # 梯子放了几秒
 var _knocked := 9.0
 var _drip := 0.0
+var _wet_n := 0                        # 湿墙敲了几下
+var _ear := -1.0                       # 贴着墙听了几秒
 var _seen := []
 
 func build(l: Node) -> void:
@@ -78,7 +80,7 @@ func run(what: String) -> bool:
 		_hold_t = 0.0
 		main.player.frozen = true
 		main.player.velocity = Vector2.ZERO
-	elif _knocked > 0.7: _knock(spec.knock[int(what.trim_prefix("knock"))])
+	elif _knocked > 0.7 and _ear < 0.0: _knock(spec.knock[int(what.trim_prefix("knock"))])
 	return false                          # 抬到头自己记旗子；敲墙不算打通
 
 # ---------------------------------------------------------------- 抬板子
@@ -159,6 +161,33 @@ func _knock(q: Dictionary) -> void:
 		_bits.append([w + Vector2(randf_range(-13, 13), randf_range(-16, 10)), Vector2(randf_range(-5, 5), randf_range(0, 12)), c[i % 2], randf_range(0.5, 0.95) + (i * 0.02 if q.wet else 0.0)])
 	if q.wet: law.sfx("water_drop")
 	else: law.sfx("crumbs")
+	if not q.wet: return
+	_wet_n += 1
+	if _wet_n % 3 > 0 or p.state != "ground": return
+	_ear = 0.0                           # 第三下：听听里头
+	p.frozen = true
+
+## 敲完等一拍，歪过头贴到墙上，里头远远的有水在走；听完直起来
+func _listening(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	var was := _ear
+	_ear += dt
+	var on: float = _ear - float(spec.ear_wait)
+	if p.carried or p.stun > 0.0 or p.state != "ground" or main.busy or on >= float(spec.ear_sec):
+		_ear = -1.0
+		_bend(false)
+		if not p.carried and not main.busy: p.frozen = false
+		return
+	if on < 0.0: return
+	var x := _town(spec.ear_at).x
+	p.position.x = move_toward(p.position.x, x, 40.0 * dt)
+	if absf(p.position.x - x) < 0.5: p.facing = -1
+	_bend(on < float(spec.ear_sec) - 0.25)
+	if was - float(spec.ear_wait) < 0.2 and on >= 0.2: law.sfx("wall_water")
+
+func _bend(on: bool) -> void:
+	var look: Node2D = main.player.look
+	if look.has_method("door_pose"): look.door_pose("fold" if on else "", 1.0, 1 if on else 0, 64.0, float(spec.ear_high) if on else 999.0)
 
 func _give() -> void: for h in area.hangs: h.unlock(str(spec.ladder_name))
 
@@ -175,8 +204,13 @@ func _drop_ladder(dt: float) -> void:
 		return
 	var was := _ladder
 	_ladder += dt
-	if p.look.has_method("reach"): if was == 0.0: p.look.reach(p.feet() + Vector2(p.facing * 8.0, 0.0), 0.2)
-	if was < float(spec.ladder_sec) and _ladder >= float(spec.ladder_sec): law.sfx("wood_knock")
+	if was == 0.0 and p.look.has_method("reach"): p.look.reach(_town([spec.ladder_kick[0], spec.ladder_kick[1]]), 0.12)      # 触手贴着地伸过去一拨
+	var a := _dropped(was)
+	var z := _dropped(_ladder)
+	var n := float(spec.ladder_steps)
+	if int(z * n + 0.01) > int(a * n + 0.01): law.sfx("wood_knock" if z >= 1.0 else "slider_knock")
+	if a < 1.0 and z >= 1.0:                                 # 到底：脚下扬起一点灰
+		for k in 16: _bits.append([_town(spec.ladder_foot) + Vector2(randf_range(-11, 11), randf_range(-2, 0)), Vector2(randf_range(-26, 26), randf_range(-52, -12)), DUST[k % 2], randf_range(0.3, 0.55)])
 	if _ladder < float(spec.ladder_free): return
 	_ladder = -1.0
 	p.frozen = false
@@ -185,7 +219,7 @@ func _drop_ladder(dt: float) -> void:
 
 func _exit_tree() -> void:
 	if not is_instance_valid(main): return
-	if holding or t >= 0.0 and t < float(spec.free) or _ladder >= 0.0: main.player.frozen = false
+	if holding or t >= 0.0 and t < float(spec.free) or _ladder >= 0.0 or _ear >= 0.0: main.player.frozen = false
 
 func _process(dt: float) -> void:
 	if _pic == null: return
@@ -194,6 +228,7 @@ func _process(dt: float) -> void:
 	if t >= 0.0: _pour(dt)
 	elif holding: _lifting(dt)
 	elif not gone(): _slip(dt)
+	if _ear >= 0.0: _listening(dt)
 	_drop_ladder(dt)
 	_drip -= dt
 	if not gone() and _drip <= 0.0:                              # 贴着湿墙、贴着板子，听得见里头有水
@@ -224,13 +259,21 @@ func _draw() -> void:
 	if not gone(): _cell(self, "fall", int(clock / float(spec.fall_beat)))
 	if _ladder >= 0.0: _draw_ladder()
 
-## 梯子从洞里往下溜：上头的裁掉，溜到底顿一下
+## 梯子垮下去几成（0～1）。一格一格的：每格先掉、再卡一下，越往后越快
+func _dropped(sec: float) -> float:
+	var u := clampf((sec - float(spec.ladder_wait)) / float(spec.ladder_sec), 0.0, 1.0)
+	var q := pow(u, 1.5) * float(spec.ladder_steps)
+	return minf((floorf(q) + smoothstep(0.0, 0.55, fmod(q, 1.0))) / float(spec.ladder_steps), 1.0)
+
+## 梯子从洞里往下垮：上头的裁掉，到底弹一下；没到底以前每掉一格左右晃一格
 func _draw_ladder() -> void:
 	var c: Array = book.cells.ladder[0]
-	var u := clampf(_ladder / float(spec.ladder_sec), 0.0, 1.0)
-	var off := roundf((1.0 - u * u) * float(c[3]))
-	if u >= 1.0: off = -roundf(2.0 * maxf(0.0, sin((_ladder - float(spec.ladder_sec)) * 26.0)) * exp(-(_ladder - float(spec.ladder_sec)) * 9.0)) * -1.0
-	var at := _town(book.at.ladder) - Vector2(0, off)
+	var u := _dropped(_ladder)
+	var off := roundf((1.0 - u) * float(c[3]))
+	var z: float = _ladder - float(spec.ladder_wait) - float(spec.ladder_sec)
+	if z > 0.0: off = roundf(float(spec.ladder_hop) * absf(sin(z * 15.0)) * exp(-z * 8.0))
+	var sway := 0.0 if u <= 0.0 or u >= 1.0 else float(int(u * float(spec.ladder_steps)) % 2)
+	var at := _town(book.at.ladder) + Vector2(sway, -off)
 	var cut := maxf(_town([0, spec.ladder_clip]).y - at.y, 0.0)
 	if cut < float(c[3]): draw_texture_rect_region(_pic, Rect2(at + Vector2(0, cut), Vector2(c[2], float(c[3]) - cut)), Rect2(c[0], float(c[1]) + cut, c[2], float(c[3]) - cut))
 

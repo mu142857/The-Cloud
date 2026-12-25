@@ -359,9 +359,17 @@ func steal(pid: String, id: String, n := 1) -> Dictionary:
 	return _no("not_there")
 
 ## 被帝国警察抓到：偷来的全扣下，摆到 table 这张桌上。没偷东西也算成功，taken 是空的
-func seize(table: String) -> Dictionary:
+## only：只扣这一样、只扣一件，别的留着（law.gd：偷来的布裹着别的）
+func seize(table: String, only := "") -> Dictionary:
 	var taken := stolen()
-	s.bag = s.bag.filter(func(e): return not e.has("stolen"))
+	if only != "" and taken.has(only):
+		taken = {only: 1}
+		for e in s.bag:
+			if e.id == only and e.has("stolen"):
+				e.n -= 1
+				break
+		s.bag = s.bag.filter(func(e): return e.n > 0)
+	else: s.bag = s.bag.filter(func(e): return not e.has("stolen"))
 	var tables: Dictionary = s.places[s.planet].tables
 	if not taken.is_empty() and not tables.has(table): tables[table] = {}
 	for id in taken: _add(tables[table], id, taken[id])
@@ -416,6 +424,18 @@ func stamp(id: String, confirmed := false) -> Dictionary:
 		s.ink -= 1
 		, {})
 
+
+## 小职员自己拿着章，把她包里能盖的全盖一回。不费墨、不用章在包里
+func stamp_all() -> Dictionary:
+	return _do(func():
+		for id: String in data.stamp.makes:
+			for hot: bool in [false, true]:
+				var n := 0
+				for e in s.bag: if e.id == id and not e.has("from") and e.has("stolen") == hot: n += int(e.n)
+				if n == 0: continue
+				s.bag = s.bag.filter(func(e): return not (e.id == id and not e.has("from") and e.has("stolen") == hot))
+				_put(data.stamp.makes[id], n, hot)
+		, {})
 
 # ================================================================ 包
 ## 别人送的：记下谁送的、当时说的话。卖、换、烧、丢之前都会先警告

@@ -3,11 +3,13 @@ a = 上头歪出去几成（-1～1，右为正），v = 歪得多快。手往哪
 三截：一截慢慢倒，一截两下一停，最后一截又快又没准。转盘自己会慢下来，停了就算做完，歪的也收。"""
 import math, random
 截 = [dict(g=1.3, P=3.6, c=2.2, 长=6.5, 高=20), dict(g=2.3, P=5.4, c=2.5, 长=7.5, 高=30), dict(g=3.7, P=8.6, c=2.4, 长=8.5, 高=41)]
+软 = .6                                                                          # 学会以后每塌一回，泥就乖这么多：手慢的也拉得成，只是歪
+退, 印 = 4.8, 4.                                                                    # 塌一回多给几秒；塌过的那下在身上留多歪
 ROW, SOFT = 44, 17                                                                # 最多多高；最上头这么多格是软的
 class 泥:
     def __init__(s, seed=1, taught=False):
         s.r = random.Random(seed); s.a = s.v = 0.; s.k = 0; s.t = s.all = 0.; s.H = 11.; s.q = 0.; s.set = [0.] * ROW; s.o = [0.] * ROW; s.ov = [0.] * ROW; s.dent = [0.] * ROW; s.rot = 0.; s.w = 0.; s.hand = .4; s.push = 0
-        s.state = "拉"; s.st = 0.; s.taught = taught; s.falls = 0; s.fat = 0.; s.fv = 0.; s.kicks = s.谱(0); s.help = 0.; s.top = 0
+        s.state = "拉"; s.st = 0.; s.taught = taught; s.falls = 0; s.fat = 0.; s.fv = 0.; s.kicks = s.谱(0); s.help = 0.; s.top = 0; s.ease = 1.
     def 谱(s, k):
         """这一截里泥什么时候往哪边倒：[第几秒, 往哪边, 多大劲, 推多久]"""
         r = s.r; o = []
@@ -22,13 +24,13 @@ class 泥:
     def step(s, push, dt=1 / 60):
         s.push = push if s.state == "拉" else 0; s.all += dt; s.st += dt; q = 截[min(s.k, 2)]; going = s.state in ("拉", "塌", "托"); s.w += ((1.7 if going else 0.) - s.w) * (1 - math.exp(-dt * (2.2 if going else 1.6))); s.rot += s.w * dt
         if s.state == "拉":
-            s.t += dt; F = sum(d * f for t, d, f, n in s.kicks if t <= s.t < t + n); s.v += (q["g"] * s.a - q["c"] * s.v + q["P"] * push + F) * dt; s.a += s.v * dt; calm = max(0., 1 - abs(s.a) / .75)
+            s.t += dt; F = sum(d * f for t, d, f, n in s.kicks if t <= s.t < t + n); s.v += (q["g"] * s.ease * s.a - q["c"] * s.v + q["P"] * (.35 + .65 * s.ease) * push + F * s.ease) * dt; s.a += s.v * dt; calm = max(0., 1 - abs(s.a) / .75)
             低 = 11. if s.k == 0 else 截[s.k - 1]["高"]; s.H = min(q["高"], s.H + (q["高"] - 低) / (q["长"] * .5) * calm * dt)
             s.hand += (min(.8, .3 + .5 * ((s.all * .45) % 1)) - s.hand) * dt * 5
             if push: i = int(s.hand * s.H); [s.dent.__setitem__(j, max(-1.6, s.dent[j] - .9 * dt * math.exp(-((j - i) / 2.2) ** 2))) for j in range(max(0, i - 5), min(ROW, i + 6))]
             if abs(s.a) >= 1: s.塌()
             elif s.t >= q["长"]:
-                s.k += 1; s.t = 0.; s.top = s.k
+                s.k += 1; s.t = 0.; s.top = s.k; s.taught = True
                 if s.k == 3 or s.H < q["高"] - 3.5: s.收()                                       # 这一截没长够：就停在这儿，碗也是一只
                 else: s.kicks = s.谱(s.k)
         elif s.state == "塌":
@@ -37,12 +39,12 @@ class 泥:
         elif s.state == "托":                                                            # 满姨的手从右边伸过来，托着往左
             u = s.st; s.help = 1. if .5 < u < 2.6 else 0.
             if u > .62: s.a += (0 - s.a) * (1 - math.exp(-dt * 5)); s.H += (13 - s.H) * (1 - math.exp(-dt * 3))
-            if u > 2.6: s.taught = True; s.t = 0.; s.v = 0.; s.kicks = [(.5, 1, 1.5, .9)] + [(t + .9, d, f, n) for t, d, f, n in s.谱(0)[1:]]; s.go("拉")
+            if u > 2.6: s.taught = True; s.k = 0; s.t = 0.; s.v = 0.; s.kicks = [(.5, 1, 1.5, .9)] + [(t + .9, d, f, n) for t, d, f, n in s.谱(0)[1:]]; s.go("拉")
         s.摆(dt)
     def go(s, n): s.state = n; s.st = 0.
     def 塌(s):
-        d = 1 if s.a > 0 else -1; s.falls += 1; s.go("塌"); s.v = 0.; s.a = .92 * d if not s.taught else .45 * d; s.H = max(9.5, s.H - (9 if s.taught else 20)); s.fv = 26.; s.t = max(0., s.t - 2.2)
-        for i in range(ROW): s.set[i] = s.set[i] * .7 + d * 2.2 * min(1, i / 12)
+        d = 1 if s.a > 0 else -1; s.falls += 1; s.ease *= 软 if s.taught else 1; s.go("塌"); s.v = 0.; s.a = .92 * d if not s.taught else .45 * d; s.H = max(9.5, s.H - (9 if s.taught else 20)); s.fv = 26.; s.t = max(0., s.t - 退)
+        for i in range(ROW): s.set[i] = s.set[i] * .7 + d * 印 * min(1, i / 12)
     def 收(s): s.go("收"); s.push = 0; [s.set.__setitem__(i, s.set[i] + s.o[i] * .55) for i in range(ROW)]; s.a *= .2; s.v = 0.
     def 摆(s, dt):
         """每一层慢半拍跟着上一层，甩过头再晃回来；软的那截会记住自己歪过，往下的已经硬了"""

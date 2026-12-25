@@ -190,6 +190,18 @@ def sky(im, name):
     for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + py)
 
 
+def morning(im, where):
+    """早上才生的灶火和直烟柱，第 0 格，和 scripts/morning.gd 一样"""
+    from PIL import ImageChops
+    d = ROOT / "../云/art/sand_town/街影/早上"
+    for q in json.loads((d / "件.json").read_text()):
+        if q["层"][:1] != where: continue
+        c = Image.open(d / (q["图"] + ".png")).convert("RGBA"); c = c.crop((0, 0, c.width // q["格"], c.height)); at = (q["在"][0] - X0, q["在"][1] - Y0)
+        if not q["加"]: put(im, c, *at); continue
+        l = Image.new("RGB", im.size); l.paste(c.convert("RGB"), at); a = im.getchannel("A") if im.mode == "RGBA" else None
+        r = ImageChops.add(im.convert("RGB"), l); im.paste(r if a is None else Image.merge("RGBA", (*r.split(), a)))
+
+
 def faded(l):
     """这一层现在露几成，和 backdrop.gd 的 sync 一样"""
     if "fade_x" not in l or not SHOT: return 1
@@ -348,6 +360,7 @@ def whole(open_):
     def folk(inside):
         for s in P["residents"] + P["patrols"]:
             if PART in s.get("when", [PART]) and (("if" not in s) if "--通" not in sys.argv else ("unless" not in s)) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): t, x, y = person(s); put(im, world(t, x + X0, y + Y0) if TINT else t, x, y)
+    if NEW and SHOT and PART == "morning": morning(im, "后")
     houses("屋身", "室内", "漏光"); hung(im, "in")
     wides(im, [["main", 2]], open_); props(True); wides(im, [["main", 3]], open_); folk(True)
     if not open_: houses("前墙")
@@ -357,6 +370,7 @@ def whole(open_):
     if DEEP and NEW: gate(im, True)
     for path in M.get("crowd", []): crowd(im, json.loads((ROOT / path.replace("res://", "")).read_text()), open_)
     folk(False)
+    if NEW and SHOT and PART == "morning": morning(im, "人")
     locks(im, "top")
     wides(im, [["main", 8]], open_)
     if not open_: houses("前景")

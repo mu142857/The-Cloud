@@ -3,7 +3,7 @@
 import sys, json, types, tempfile; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H.parent / '把关')); A = sys.argv[1:]; sys.argv = ['看']
 import 连着走 as W, 打磨 as M; from PIL import Image; import numpy as np
 V, P, G = M.book(); 根 = H.parents[2] / 'art/sand_town/暗渠整段/待审'; 夹 = 根 / '坑和管'
-前移 = {'石拱': None, '渔网_动': ([2095, -1386], 1900), '吊灯_动': ([860, -1426], 780)}      # 等 sand-far 真挪好了就清空
+前移 = {}      # 想试前景新位置时填：{'图名': (at, ref)}，None 是拿掉。渔网、吊灯、石拱 12-25 已经在 sand_jing.json 里挪好了
 闸 = ('关', 0); 格_ = lambda k: 闸[1] if k.get('态') == '抬' else k['格'] * 14 // 24
 def 落光(L):                                                   # 井口的光改成落在管子上：用 sand-light 的 街影/格栅光.py 现算，图只放临时文件夹，不写回
     sys.path.insert(0, str(H.parent / '街影')); import 格栅光 as K

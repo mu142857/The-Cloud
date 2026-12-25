@@ -36,7 +36,7 @@ def pic(blk, n):
     cut = "抠好的" if ON else ""
     for q in (LATE / "桥底木" / cut / f"{blk}_{n}.png", LATE / f"坡背土/{blk}_{n}.png", LATE / "桥底木_高柱" / cut / f"{blk}_{n}.png", LATE / f"坡背土_东口/{blk}_{n}.png"):
         if q.exists():
-            assert n != "main" or f.stat().st_mtime < q.stat().st_mtime, f"{f} 比 {q} 新：先跑 云/tools/sand_town/沙漠房子/集市_坡背土.py，不然新改的会被旧底图盖回去"
+            assert n != "main" or moved.held(f) != f or f.stat().st_mtime < q.stat().st_mtime, f"{f} 比 {q} 新：先跑 云/tools/sand_town/沙漠房子/集市_坡背土.py，不然新改的会被旧底图盖回去"
             f = moved.held(q)
     if not f.exists(): return None
     a = np.array(Image.open(f).convert("RGBA")); assert a.shape[:2] == RECT[blk][3:1:-1], f

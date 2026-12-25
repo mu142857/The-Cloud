@@ -36,19 +36,19 @@ print(f"不要缸：罐子摊一口气跑到桌子 {pct(lambda t: run(t, A, B), 
 for need in (1.0, 2.0, 3.0): print(f"桌边站 {need} 秒：空当 {gaps(lambda t: not any(lit(t + k * .05, B) for k in range(int(need / .05) + 1)), LAP)}")
 print("  → 桌边一空就是 21 秒以上，用不着缸\n")
 # 改过的：没清大喝水的之前不变；小职员托了她以后，到她拿到章为止，西街这只只守桌子
-A0, B0, SP2, H2 = 6320, 6540, 75., .5; TAKE, STOP, GOOSE, WEST = 4.5, 6375., 6440., A0 - 62.; LEG2 = (B0 - A0) / SP2; P2 = 2 * (LEG2 + H2)
+A0, B0, SP2, H2 = 6320, 6540, 75., .5; TAKE, STOP, GOOSE, WEST = 4.5, 6375., 6440., A0 - 62.; CART, SHADE = [6534., 6480., 6425., 6395.], 26.; LEG2 = (B0 - A0) / SP2; P2 = 2 * (LEG2 + H2)     # CART 缸停哪几处，最后一处在桌边；STOP 她在棚子边上站的地方
 def fly2(t):
     t %= P2
     if t < LEG2: return B0 - SP2 * t
     if t < LEG2 + H2: return A0
     return min(B0, A0 + SP2 * (t - LEG2 - H2))
 def safe(t, legs):
-    """legs = [(从, 到) 跑过去, 或 (站在, 秒数, "站")]。动着照满 0.35 秒、站着照满 1.5 秒算抓住，出了灯就清零"""
+    """legs = [(从, 到) 跑过去, 或 (站在, 秒数, "站")]。动着照满 0.35 秒、站着照满 1.5 秒算抓住，出了灯按 forget 慢慢消"""
     m = 0.
     for g in legs:
         n = int((g[1] if len(g) == 3 else abs(g[1] - g[0]) / V) / DT)
         for k in range(n + 1):
-            x = g[0] if len(g) == 3 else g[0] + (g[1] - g[0]) * k / max(n, 1); m = m + DT / (S["seen_still"] if len(g) == 3 else SEE) if abs(fly2(t) - x) < L and not roof(x) else 0.; t += DT
+            x = g[0] if len(g) == 3 else g[0] + (g[1] - g[0]) * k / max(n, 1); m = m + DT / (S["seen_still"] if len(g) == 3 else SEE) if abs(fly2(t) - x) < L and not roof(x) else max(0., m - DT / S["forget"]); t += DT
             if m >= 1: return False
     return True
 bad = []
@@ -56,9 +56,16 @@ def say(n, legs, lo=None, hi=None):
     r, w = gaps(lambda t: safe(t, legs), P2); b = max(r, default=0.); print(f"{n}：最宽的空当 {b:.1f} 秒" + (f"，最多等 {w:.1f} 秒" if r else ""))
     if lo and (b < lo or w > 8) or hi is not None and b > hi: bad.append(n)
 at = (B, TAKE, "站"); E = c["x0"]
-print(f"改过的：飞碟 {A0}～{B0}，一趟 {P2:.1f} 秒；解绳扣 {TAKE} 秒；缸停在 {STOP:.0f}，等她回来才走")
+print(f"改过的：飞碟 {A0}～{B0}，一趟 {P2:.1f} 秒；解绳扣 {TAKE} 秒；缸最后停在 {CART[-1]:.0f}，棚子罩 {CART[-1] - SHADE:.0f}～{CART[-1] + SHADE:.0f}，等她回来才走")
+if not (B < CART[-1] - SHADE <= STOP): bad.append("棚子把桌子也罩住了")
+print(f"缸一共停 {len(CART)} 处：{CART}")
 say("没缸，从陶碗棚去、回陶碗棚", [(E, B), at, (B, E)], hi=.2); say("没缸，从西头去、回西头", [(WEST, B), at, (B, WEST)], hi=.2)
 say("没缸，西头进东头出", [(WEST, B), at, (B, E)], hi=.2); say("没缸，东头进西头出", [(E, B), at, (B, WEST)], hi=.2)
 say("只是过街，往东", [(WEST, E)], lo=1.); say("只是过街，往西", [(E, WEST)], lo=1.)
-say("有缸，从棚子底下出去拿、再回来", [(STOP, B), at, (B, STOP)], lo=1.); say(f"鹅在 {GOOSE:.0f}，缸停在 {GOOSE + 40:.0f}", [(GOOSE + 40, GOOSE), (GOOSE, .5, "站"), (GOOSE, GOOSE + 40)], lo=1.)
+say("有缸，从棚子底下出去拿、再回来", [(STOP, B), at, (B, STOP)], lo=1.)
+TILT = 2.2; g = GOOSE + 10; r = [t * DT for t in range(int(P2 / DT)) if abs(fly2(t * DT) - g) < L]; run_, w = gaps(lambda t: abs(fly2(t) - g) < L, P2)
+print(f"赶鹅：灯扫过缸和鹅中间（{g:.0f}）一次 {max(run_):.1f} 秒，棚子往前歪 {TILT} 秒；从停下到灯来最多等 {w:.1f} 秒")
+if max(run_) > TILT - .3: bad.append("赶鹅那一下棚子歪得不够久")
+r, w = gaps(lambda t: abs(fly2(t) - B) >= L, P2); left = max(r) + S["seen_still"]; print(f"不要缸，先在桌边变成东西等灯过去：灯不在 {max(r):.1f} 秒，照上还能撑 {S['seen_still']} 秒，变回来 1.1 秒再解 {TAKE} 秒，差 {1.1 + TAKE - left:.1f} 秒")
+if 1.1 + TAKE <= left: bad.append("变身能混过去")
 print("没过：" + "、".join(bad) if bad else "都过了")

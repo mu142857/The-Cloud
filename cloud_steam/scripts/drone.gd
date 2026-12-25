@@ -30,6 +30,8 @@ const HOOK := 50.0                             # 钩子放到最长，钩尖在�
 const NECK := 38.0                             # 她的后领比脚高几像素（look_hero.gd 的 nape()）
 const INK := Color(0.106, 0.043, 0.035)       # 换地方的时候画面往这个色里暗：和钻洞的 mouth.gdshader 一个深暖褐
 const PEEP := 2.0                              # 她躲进门，灯在门口停几秒
+const COUNT := 1.8                             # 桌上少了东西，停下来数几秒
+const COUNT_WARY := 0.7                        # 丢过东西以后，每一趟多停几秒
 const AWAY_SEC := 1.1                          # 钩着她横着飞几秒
 enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT }
 
@@ -37,6 +39,7 @@ var law: Node
 var main: Node
 var area: Node2D
 var rule: Dictionary
+var own_: Dictionary                           # drones.json 里它自己那一条，没掺别的
 var spec: Dictionary
 var hue := {}                                  # 名字 → 颜色
 var home := Vector2.ZERO                       # 镇坐标的 0,0 在世界哪里
@@ -117,6 +120,13 @@ var _hum: AudioStreamPlayer
 var _in := false                               # 她在屋里
 var _peep := -1.0                              # 她刚躲进门：灯停在门口往里张望了几秒，-1 = 没在张望
 var _porch := 0.0                              # 哪扇门，世界 x
+var _desk_x: float = INF                       # 底下那张桌子，世界 x
+var _wary: bool = false                        # 从桌上丢过东西
+var _short: bool = false                       # 刚少了一件，还没数过
+var _count: float = -1.0                       # 停在桌子上头数了几秒，-1 = 没在数
+var _counted: bool = false                     # 这一趟已经数过了
+var _glance: float = 0.0                       # 回头看，还剩几秒
+var _glance_at: Vector2 = Vector2.INF
 var led: Node = null                           # tether.gd：BAIT 的时候整个听它的；平时它只借机身去钩一下牛
 var heel := 0.0                                # tether.gd：被绳子扯着歪几度，东头低。0 = 没扯着，照自己飞的歪
 var steep := {}                                # tether.gd 给的：歪得更狠的三行，{机身, 眼皮, 歪几度}
@@ -129,6 +139,7 @@ func build(l: Node, own := {}) -> void:
 	name = "Drone_" + str(own.get("id", ""))
 	home = area.book.home_at
 	rule = (JSON.parse_string(FileAccess.get_file_as_string(RULES)) as Dictionary).drone
+	own_ = own
 	rule.merge(own, true)
 	if own.has("first"): rule.retry.first = own.first
 	spec = JSON.parse_string(FileAccess.get_file_as_string(LOOKS))
@@ -264,7 +275,7 @@ func _dwell(dt: float) -> float:
 	var g: Array = spec["盯"]["停灯"]
 	var her: Vector2 = main.player.feet() - home
 	var on: bool = state == FLY and main.player.look.disguised() and _level() > 0.5 and not _covered(her)
-	var want: float = 0.0 if _peep >= 0.0 and _at_porch() else lerpf(float(g[0]), 1.0, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else 1.0
+	var want: float = 0.0 if _count >= 0.0 or _peep >= 0.0 and _at_porch() else lerpf(float(g[0]), 1.0, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else 1.0
 	_pace = lerpf(_pace, want, minf(dt * 12.0, 1.0))
 	return _pace
 
@@ -322,6 +333,7 @@ func overnight() -> void:
 func _covered(p: Vector2) -> bool:
 	if _riding(): return p.y > float(rule.get("level", 400.0)) + 57.0      # 骑着粮袋的在棚子前头，棚子不挡她；整个人在街面底下才算躲好。57 = 绳结到帽顶
 	if area.town and area.town.indoors(p + home): return true      # 进了屋，隔着屋顶照不到
+	if is_instance_valid(law.cart) and law.cart.visible and law.cart.shades(p): return true      # 大缸上的布棚
 	for c: Dictionary in rule.cover: if p.x >= float(c.x0) and p.x <= float(c.x1) and p.y > float(c.feet_below): return true
 	return false
 
@@ -423,6 +435,57 @@ func bait() -> void:
 	_off0 = _off
 	_go(BAIT)
 
+## 换一条路飞（drones.json 的 while）：换之前之后都得在镜头外头，law.gd 问过了才叫。空的 = 飞回原来的
+func reroute(to: Dictionary) -> void:
+	var stops: Array = rule.stops
+	rule = (JSON.parse_string(FileAccess.get_file_as_string(RULES)) as Dictionary).drone
+	rule.merge(own_, true)
+	rule.merge(to, true)
+	if own_.has("first"): rule.retry.first = own_.first
+	if rule.stops.size() != stops.size(): _stop = -1
+	seen = 0.0
+	_t = 0.0
+	_pace = 1.0
+	_place()
+	_was = eye.x
+
+## 换路以后它一开头在哪，世界 x
+func starts(to: Dictionary) -> float:
+	return home.x + float(to.get("to", own_.get("to", rule.to)))
+
+## 底下有张扣东西的桌子（law.gd 每帧说一次）。wary = 从这儿丢过东西：每一趟都在桌子上头多停一会儿
+func guard(x: float, wary: bool) -> void:
+	_desk_x = x
+	_wary = wary
+
+## 桌上刚少了一件：下一趟扫到桌子，停久一点，数一遍
+func count_again() -> void:
+	_short = true
+
+## 灯正到桌子上头，停下来看几秒。跟滑子一个钟的、守着桌子那一阵子的（rule.steady）不停，它们的空当是核过的
+func _look_over(dt: float) -> void:
+	var gap: float = (_desk_x - at.x) * way
+	if state != FLY or is_inf(_desk_x) or rule.has("sync") or rule.has("steady") or absf(gap) > 40.0:
+		_counted = false
+		_count = -1.0
+		return
+	if _count < 0.0 and not _counted and gap < 8.0 and (_short or _wary):
+		_count = 0.0
+		_counted = true
+		_shake(spec["机身"]["铃抖"])
+		if _short and _level() > 0.5: law.sfx("clay_bell")
+	if _count < 0.0: return
+	_count += dt
+	if _count < (COUNT if _short else COUNT_WARY): return
+	_count = -1.0
+	_short = false
+
+## 尾巴给扯了一下（tether.gd）：身子一抖，眼睛回头看 to 那儿 sec 秒。只是看，灯和路线都不变
+func look_back(to: Vector2, sec: float) -> void:
+	_glance_at = to
+	_glance = sec
+	_shake(spec["机身"]["刹抖"])
+
 ## 不是她：飞回去接着巡
 func bait_over() -> void:
 	_off0 = _off
@@ -494,7 +557,7 @@ func _carry(dt: float) -> void:
 			_perch = INF
 			if absf(land(_from.x) - _from.y) > 40.0: _perch = _from.y
 			var table: Dictionary = law.table_of(str(rule.get("seize", "")))      # 画面正暗着：偷来的摆到查人的桌上，能再偷回来
-			if not table.is_empty(): law.eco.seize(table.key)
+			if not table.is_empty(): law.frisk(table.key)
 			_go(LOWER)
 			_down(line, back)
 			_place()
@@ -611,6 +674,7 @@ func _home(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	_clock += dt
 	_peep_in(dt)
+	_look_over(dt)
 	if state in [FLY, BACK]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
 	if state == FLY: _watch(dt)
 	elif state == BACK:
@@ -643,6 +707,7 @@ func _sway(v: float, dt: float) -> void:
 	_lean_v += ((want - _lean) * float(b["弹"]) - _lean_v * float(b["收"])) * dt
 	_lean = clampf(_lean + _lean_v * dt, -7.0, 7.0)
 	_jar += dt
+	_glance = maxf(_glance - dt, 0.0)
 	if absf(v) > 55.0: _fast = true
 	elif _fast and absf(v) < 18.0:
 		_fast = false
@@ -924,13 +989,20 @@ func _look_out() -> void:
 	if state == HOVER and _jolt < 0.18 or state == FLY and hot < float(b["疑"][0]) and fposmod(_clock, float(b["眨"][0])) < float(b["眨"][1]): lid = 4
 	# 瞳仁看着灯正照的地方；起了疑就转到她身上。灯灭的时候看前头
 	var to := Vector2(lerpf(at.x, her.position.x, minf(hot * 3.0, 1.0)) - eye.x, land(at.x) - eye.y)
+	var back: bool = _glance > 0.0 and state == FLY and hot < float(b["疑"][0])
+	if back: to = _glance_at - eye
 	var see: float = clampf(to.x / 50.0, -0.9, 0.9)
 	var low: int = 2 if absf(see) < 0.5 else 1
+	if back and lid == 1: lid = 2                             # 眯起来看
 	if _power < 0.5:
 		see = 0.9 * way
 		low = 0
 	if _peep >= 0.0 and _at_porch():                       # 往门里张望：右、左，再回到正中
 		see = 0.9 * sin(TAU * _peep / PEEP)
+		low = 2
+		lid = 2
+	if _count >= 0.0 and hot < float(b["疑"][0]):            # 低头数桌上的东西：眯着，左一件右一件
+		see = clampf((_desk_x - eye.x) / 50.0, -0.5, 0.5) + 0.4 * sin(TAU * _count / 0.9)
 		low = 2
 		lid = 2
 	var red: int = 2 if hot >= float(b["红"][1]) else 1 if hot >= float(b["红"][0]) else 0

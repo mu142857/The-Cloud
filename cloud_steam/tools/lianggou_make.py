@@ -283,8 +283,9 @@ book = dict(_comment="tools/lianggou_make.py 生成，别手改。只有新画�
 BIRD = ROOT / "art/newlook/touch/lianggou/图.png"; doves = read(SRC.parent / "会动/touch_lianggou_new.json"); assert doves["block"] == "sand_lg_di" and list(RECT["sand_lg_di"][:2]) == [1000, 2080] and doves["pic"].endswith(str(BIRD.relative_to(ROOT)))
 save(Image.open(SRC.parent / "会动/鸽子.png").convert("RGBA"), BIRD); (ROOT / "data/maps/touch_lianggou.json").write_text(json.dumps(doves, ensure_ascii=False) + "\n"); book["touch"] = ["res://data/maps/touch_lianggou.json"]
 (ROOT / "data/maps/sand_lg.json").write_text(json.dumps(book, ensure_ascii=False, indent=1) + "\n")
+mine = {p.parent for p in used}                                    # 只清自己写过的文件夹；别人放进来的（叶帘/）不许碰
 for root in (OUT, *(NEW / b for b in RECT)):
     for p in root.rglob("*.png"):
-        if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
+        if p not in used and p.parent in mine: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
 mb = sum(Image.open(p).size[0] * Image.open(p).size[1] * 4 for p in used) / 1048576
 print(f"一共 {len(used)} 张图 {mb:.0f} MB，这次新写 {wrote} 张；远处 {len(far) + len(out)} 层、前景 {len(front)} 张、会动的 {len(anim)} 样、小物件 {len(J.props)} 件")

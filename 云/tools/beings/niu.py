@@ -3,7 +3,10 @@ python3 -B niu.py 看 站|卧|走 图.png"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tou; from tou import *
 NIU = ramp(44, .052, [.28, .36, .44, .52, .60, .68, .77], 26); BEL = ramp(76, .032, [.50, .61, .71, .80, .88], 12); DUS = ramp(36, .034, [.22, .29, .36, .44, .52], 20); HRN = ramp(84, .028, [.40, .54, .68, .82, .92], 6); MUZ = ramp(26, .034, [.34, .44, .55, .66, .75], 24); MUD = ramp(38, .056, [.27, .34, .42, .50], 14); INK_ = {'k': '#1d110f', 'w': '#ffe8c0', 'b': DUS[1]}
-ly = lambda: S(100, 68)
+WHT = ramp(80, .018, [.62, .72, .81, .88], 8); ly = lambda: S(100, 68); V = 0
+def coat(k):
+    """换一头：0 店里的老瘤牛；1 赶集路拴着的，深一档，额头一块白，近的那只角断了半截"""
+    global NIU, BEL, V; V = k; NIU = ramp(*((30, .046, [.21, .27, .34, .41, .48, .56, .65], 24) if k else (44, .052, [.28, .36, .44, .52, .60, .68, .77], 26))); BEL = ramp(*((58, .030, [.38, .47, .56, .66, .76], 14) if k else (76, .032, [.50, .61, .71, .80, .88], 12)))
 B0 = dict(dy=0, tilt=0, sx=1, br=0, head=(82.4, 27), ht=38, shut=0, ear=0, jaw=0, front=0, tail=((20.4, 31), (16.4, 38), (17, 47), (17.6, 53)), feet=((25, 0), (33, 0), (62, 0), (70, 0)), lie=0, kneel=0, mud=0, neck=0)
 def niu(p=None):
     """feet = 近后、远后、近前、远前 (x, 离地)；head = 头顶（角根）；ht = 脸往下几度；lie 卧着 0/1；kneel 前腿跪着；sx 横着压（转身用）"""
@@ -80,14 +83,17 @@ def head_side(s, X, Y, ht, p):
     s.cut(M, r(f'{X+13},{Y-1} {X+19.6},{Y} {X+20},{Y+8} {X+14.4},{Y+9} {X+12.6},{Y+4.6}'), MUZ[3]); s.cut(M, r(f'{X+14.6},{Y+.4} {X+18},{Y+1.4} {X+18.6},{Y+3.4} {X+15.4},{Y+3}'), MUZ[4]); n = [int(round(float(k))) for k in r(f'{X+17.2},{Y+3.8}').split(',')]; s.px(n[0]-1, n[1], 'kk', {'k': MUZ[0]}); s.line(M, r(f'{X+18.4},{Y+6.4} {X+14.6},{Y+6.8} {X+12},{Y+6}'), MUZ[0])
     s.cut(M, r(f'{X},{Y-1.8} {X+5},{Y-1.4} {X+12},{Y+.4} {X+11.6},{Y+1.8} {X+4},{Y+.6}'), NIU[5]); s.cut(M, r(f'{X-1},{Y+5.6} {X+3},{Y+4} {X+5.6},{Y+6.4} {X+2.6},{Y+9.4} {X-2},{Y+8}'), NIU[4]); s.line(M, r(f'{X+5},{Y+3} {X+6.4},{Y+5.6} {X+4.4},{Y+8.6}'), NIU[1])
     e = [int(round(float(k))) for k in r(f'{X+5.6},{Y+1.8}').split(',')]; s.px(e[0]-1, e[1]-1, {0: 'bbb/kwk/.k.', 1: '.../kkk', 2: 'bbb/bkk'}[p['shut']], INK_)
+    if V: m = s.cut(M, r(f'{X-.6},{Y-2.6} {X+4},{Y-2.6} {X+9.4},{Y-1} {X+13},{Y+.4} {X+11.6},{Y+2} {X+8},{Y+1.4} {X+4.4},{Y+.4} {X+4},{Y+3.2} {X+1},{Y+3}'), WHT[2]); s.line(m, r(f'{X},{Y-2} {X+4.4},{Y-1.8} {X+9},{Y-.2}'), WHT[3]); s.line(m, r(f'{X+1.6},{Y+1.8} {X+3.4},{Y+2.4}'), WHT[0])
     a = p['ear']; q = lambda z: rot(z, 28+a, X-1, Y+2.6); m = v(s, q(f'{X-1},{Y+1.4} {X-6},{Y+1} {X-11},{Y+3.4} {X-12.4},{Y+6} {X-8},{Y+6.6} {X-3},{Y+5}'), NIU[1:6], 2, sh=NIU[1]); s.cut(m, q(f'{X-3},{Y+3} {X-7},{Y+3} {X-10.6},{Y+5} {X-7},{Y+5.4}'), MUZ[2])
-    H_(-.6, HRN); v(s, ln([(-3.4, 1.6), (-2.6, -1.6), (.6, -2.6), (3.6, -1.2), (3, 1.4), (.6, 3)]), NIU[2:], 2); s.line(s.a, ln([(-1.4, -.6), (-.4, 2)]), NIU[2])                                                         # 角根一撮卷毛
+    if V: m = v(s, f'{X-3.4},{Y+.4} {X-6},{Y-2.4} {X-6.8},{Y-5.4} {X-5.4},{Y-4.6} {X-4.6},{Y-6.2} {X-2.8},{Y-5.2} {X-2},{Y-2} {X-.4},{Y}', HRN[:4], 2); s.line(m, f'{X-6.4},{Y-4.8} {X-5.2},{Y-4} {X-4.4},{Y-5.4} {X-3.2},{Y-4.6}', HRN[4])          # 断口不齐
+    else: H_(-.6, HRN)
+    v(s, ln([(-3.4, 1.6), (-2.6, -1.6), (.6, -2.6), (3.6, -1.2), (3, 1.4), (.6, 3)]), NIU[2:], 2); s.line(s.a, ln([(-1.4, -.6), (-.4, 2)]), NIU[2])                                                         # 角根一撮卷毛
 def head_front(s, X, Y, ht, p):
     """正脸：一把琴似的角，两只耳朵平着耷拉，长脸，嘴头宽"""
-    for k, R in ((1, HRN[:4]), (-1, HRN)): lm(s, f'{X+3*k},{Y},2 {X+7*k},{Y-3},1.8 {X+7.4*k},{Y-8},1.4 {X+5*k},{Y-11.6},.7', R, 2)
+    for k, R in ((1, HRN[:4]), (-1, HRN)): lm(s, f'{X+3*k},{Y},2 {X+7*k},{Y-3},1.8 {X+7.4*k},{Y-8},1.4 {X+5*k},{Y-11.6},.7' if not (V and k < 0) else f'{X+3*k},{Y},2 {X+5.4*k},{Y-2},1.9 {X+6.8*k},{Y-4.4},1.7', R, 2)
     for k in (1, -1): m = v(s, f'{X+4*k},{Y+2} {X+9*k},{Y+1.6} {X+14*k},{Y+5} {X+13*k},{Y+7.4} {X+8*k},{Y+6} {X+4*k},{Y+5}', NIU[1:6], 2); s.cut(m, f'{X+7*k},{Y+3.6} {X+12*k},{Y+5} {X+11*k},{Y+6.2} {X+7*k},{Y+5}', MUZ[2])
     M = v(s, f'{X-6},{Y+1} {X-3},{Y-2} {X+3},{Y-2} {X+6},{Y+1} {X+6},{Y+7} {X+4.4},{Y+13} {X+5.6},{Y+17} {X+3},{Y+20.4} {X-3},{Y+20.4} {X-5.6},{Y+17} {X-4.4},{Y+13} {X-6},{Y+7}', NIU, 4, sh=NIU[1], bias=.16); s.cut(M, f'{X-6.6},{Y} {X-3.4},{Y-2} {X-2.6},{Y+8} {X-3},{Y+14} {X-6},{Y+14}', NIU[3]); s.line(M, f'{X-5.6},{Y+7} {X-4},{Y+13}', NIU[2])
-    s.cut(M, f'{X-2},{Y-.6} {X+2},{Y-.6} {X+1.6},{Y+12} {X-1.6},{Y+12}', NIU[5]); s.cut(M, f'{X-6},{Y+14.6} {X},{Y+13} {X+6},{Y+14.6} {X+6},{Y+21} {X-6},{Y+21}', MUZ[3]); s.cut(M, f'{X-4},{Y+14.8} {X},{Y+13.8} {X+4},{Y+14.8} {X+2},{Y+15.8} {X-2},{Y+15.8}', MUZ[4]); s.line(M, f'{X-3.4},{Y+19} {X},{Y+18.4} {X+3.4},{Y+19}', MUZ[0])
+    s.cut(M, f'{X-2},{Y-.6} {X+2},{Y-.6} {X+1.6},{Y+12} {X-1.6},{Y+12}', WHT[2] if V else NIU[5]); s.cut(M, f'{X-6},{Y+14.6} {X},{Y+13} {X+6},{Y+14.6} {X+6},{Y+21} {X-6},{Y+21}', MUZ[3]); s.cut(M, f'{X-4},{Y+14.8} {X},{Y+13.8} {X+4},{Y+14.8} {X+2},{Y+15.8} {X-2},{Y+15.8}', MUZ[4]); s.line(M, f'{X-3.4},{Y+19} {X},{Y+18.4} {X+3.4},{Y+19}', MUZ[0])
     x, y = int(round(X)), int(round(Y)); s.px(x-4, y+16, 'k......k', {'k': MUZ[0]}); s.px(x-5, y+5, 'bb.....bb/kw.....kw/kk.....kk' if not p['shut'] else '........./kk.....kk', INK_); v(s, f'{X-3},{Y+1} {X-2},{Y-2.8} {X+2},{Y-2.8} {X+3},{Y+1} {X},{Y+4}', NIU[2:], 2)
 def bake(L):
     o = np.zeros((68, 100, 4), np.uint8); A = [arr(s.tidy()) for s in L]
@@ -127,6 +133,11 @@ def check(C):
         if c > 1: w.append(f'断开 {sorted(int(z) for z in ndi.sum(m, lab, range(1, c+1)))[:-1]}')
         if w: print(i, w); bad += 1
     print(len(C), '格，毛病', bad); return bad
+def out2():
+    """赶集路拴着的那头：只有站着的 32 格，动作和 sand_niu 一样，另起一个名字"""
+    import json; coat(1); J = json.load(open(HERE+'/../../../cloud_steam/art/patrol/sand_niu/sand_niu.json')); d = tou.DST3+'/sand_niu_duanjiao'; os.makedirs(d, exist_ok=True); C = cells('站'); assert not check(C) and len(C) == J['count']; c = J['cols']
+    for k, q in ((1, ''), (0, '_素')): o = Image.new('RGBA', (c*100, -(-len(C)//c)*68)); [o.paste(Image.fromarray(z[k]), (i % c*100, i//c*68)) for i, z in enumerate(C)]; o.save(f'{d}/sand_niu_duanjiao{q}.png')
+    J.pop('tops', None); J.update(_comment='tools/beings/niu.py 出断角', sheet='sand_niu_duanjiao.png', note='断角：赶集路拴着的牛，不抓人'); json.dump(J, open(f'{d}/sand_niu_duanjiao.json', 'w'), ensure_ascii=False, indent=1); print('断角', len(C))
 def out():
     """站着的 32 格照旧的次序和动作名；门后的 16 格 + 走 12 格，次序和 stable_door.json 一样"""
     import json, shutil; G = HERE+'/../../../cloud_steam/art/patrol/sand_niu/sand_niu.json'; J = json.load(open(G)); d = tou.DST3+'/sand_niu'; os.makedirs(d, exist_ok=True); C = cells('站'); assert not check(C) and len(C) == J['count']; E = cells('卧')+cells('走'); assert not check(E)
@@ -142,7 +153,9 @@ def out():
     Image.fromarray(z).save(f'{d}/stable_door.png')
     J.pop('tops', None); J.update(_comment='tools/beings/niu.py 画的', note='牛：老瘤牛，不抓人'); json.dump(J, open(f'{d}/sand_niu.json', 'w'), ensure_ascii=False, indent=1); print('出图', len(C), len(E))
 if __name__ == '__main__' and sys.argv[1:2] == ['出']: out()
+if __name__ == '__main__' and sys.argv[1:2] == ['出断角']: out2()
 if __name__ == '__main__' and sys.argv[1:2] == ['看']:
+    coat(int(sys.argv[4]) if len(sys.argv) > 4 else 0)
     C = cells(sys.argv[2]); check(C); k = 5 if len(C) > 16 else 4; o = Image.new('RGB', (k*400, -(-len(C)//k)*272), (206, 156, 128))
     for i, q in enumerate(C): z = Image.fromarray(q[1]).resize((400, 272), 0); o.paste(z, (i % k*400, i//k*272), z)
     o.save(sys.argv[3])

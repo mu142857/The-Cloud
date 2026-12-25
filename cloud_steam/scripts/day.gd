@@ -80,7 +80,6 @@ func sees(r: Rect2, more := 0.0) -> bool:
 
 func _process(dt: float) -> void:
 	if not on or main.area == null or not main.area.stream: return
-	if can_sleep() and Input.is_action_just_pressed("interact"): _sleep()
 	_moved -= dt
 	if _slept() and not main.air.turning(): _since += dt
 	var place := [main.area.room_at(main.player.position).home, main.area.town != null and main.area.town.indoors(main.player.feet())]
@@ -133,66 +132,18 @@ func _swap() -> bool:
 	for c in main.area.crowds: left = c.turn_over() or left
 	return left
 
-# ---------------------------------------------------------------- 睡一觉
-## 三台都清完、天走到傍晚停住了，站在客栈二楼的铺盖边上
-func can_sleep() -> bool:
-	if not on or _cleared() < 3 or _step < 3 or sky != main.part or main.busy or main.player.state != "ground" or main.player.locked or main.player.frozen or not _quiet(): return false
-	var off: Vector2 = main.player.feet() - _bed()
-	return absf(off.x) < 20.0 and absf(off.y) < 8.0
+# ---------------------------------------------------------------- 睡一觉（inn_bed.gd）
+## 三台都清完、天走到傍晚停住了
+func bedtime() -> bool:
+	return on and _cleared() >= 3 and _step >= 3 and sky == main.part
 
-func _bed() -> Vector2:
-	return main.area.book.home_at + Vector2(book()["睡在"][0], book()["睡在"][1])
-
-## 左下角的提示（main.gd 的 hint_text）
-func hints() -> Array:
-	return [str(book()["词"][main.lang])] if can_sleep() else []
-
-## 蹦到铺盖上团起来，慢慢暗下去，天和人都在黑里换好，再慢慢亮。按着 E 走得快
-func _sleep() -> void:
-	var p: Node2D = main.player
-	main.busy = true
-	p.velocity = Vector2.ZERO
-	p.carried = true
-	var floor_: Vector2 = p.position
-	var bed := Vector2(_bed().x, floor_.y - float(book()["铺多高"]))
-	await _hop(floor_, bed)
-	p.carry_fn = func(): _look("curl")
-	var was: Color = main.fade.color
-	main.fade.color = Color.BLACK
-	await _dim(0.0, 0.0, float(book()["睡"][0]))                 # 先团好
-	await _dim(0.0, 1.0, float(book()["睡"][1]))
+## 睡醒了：黑着屏的时候叫，天和人一下换成早上
+func wake() -> void:
 	main.memory["slept"] = int(main.memory.get("slept", 0)) + 1
 	main.memory["day"] = 0
 	_step = 0
 	_since = 0.0
+	_behind = false
 	sky = _name(0)
 	main.set_part(sky)
 	main.air.set_part(sky, true)
-	_behind = false
-	await _dim(1.0, 1.0, float(book()["睡"][2]))
-	await _dim(1.0, 0.0, float(book()["睡"][3]))
-	main.fade.color = was
-	await _hop(bed, floor_)
-	p.carried = false
-	p.carry_fn = Callable()
-	main.busy = false
-	main.save_soon()
-
-## 蹦上铺盖、蹦下来
-func _hop(from: Vector2, to: Vector2) -> void:
-	var t := 0.0
-	while t < 1.0:
-		await main.get_tree().physics_frame
-		t = minf(t + get_physics_process_delta_time() / 0.36, 1.0)
-		main.player.position = from.lerp(to, t) - Vector2(0, 40.0 * t * (1.0 - t))
-		main.player.carry_fn = func(): _look("jump_rise" if t < 0.5 else "jump_fall")
-
-func _look(anim: String) -> void:
-	if main.player.look.has_method("_play"): main.player.look._play(anim, 0)
-
-func _dim(a: float, b: float, sec: float) -> void:
-	var t := 0.0
-	while t < 1.0:
-		await main.get_tree().process_frame
-		t = minf(t + main.get_process_delta_time() / sec * (3.0 if Input.is_action_pressed("interact") and main.fade.modulate.a > 0.0 else 1.0), 1.0)
-		main.fade.modulate.a = lerpf(a, b, smoothstep(0.0, 1.0, t))
