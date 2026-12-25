@@ -7,7 +7,7 @@
 这张是把整间（10×5 屏）压进 720×270 的一张气氛图，不是最后的布局：口子的真位置看 docs/猫娘星球/房间表.md。
 方向（Lyu 12-25）：不要人挖掘，不要梗；一片沙漠一样的荒芜，一种荒谬的美。
 所以画面里没有人，也没有挖宝的坑和牌子：发白的猫砂沙丘、风从丘脊上吹起来的砂、
-一把半埋的两层楼高的猫砂铲、一只房子那么大的半埋的猫铃铛、一截露出砂面还冒暖气的旧排气管、
+一把半埋的两层楼高的猫砂铲、一座只露出眼睛以上的风化石头猫头像、一截露出砂面还冒暖气的旧排气管、
 一个砂打着旋往下漏的流砂眼。远处是炮口和很大的月亮。
 """
 import sys, math
@@ -34,7 +34,7 @@ TECH = Mat(.62, .024, 212); TECHD = Mat(.50, .028, 222); IRON = Mat(.40, .022, 2
 DARK = Mat(.29, .034, 332, lo=-3); GLASS = Mat(.50, .040, 222)
 CY = Mat(.88, .085, 196, emis=True)
 WARM = Mat(.93, .075, 88, emis=True); WARMD = Mat(.82, .110, 70, emis=True)
-FUR = Mat(.70, .046, 68); FURD = Mat(.58, .050, 52); SKIN = Mat(.77, .050, 52); HAIR = Mat(.40, .040, 300)
+STONE = Mat(.66, .022, 78, cool=(.045, 295)); FUR = Mat(.70, .046, 68); FURD = Mat(.58, .050, 52); SKIN = Mat(.77, .050, 52); HAIR = Mat(.40, .040, 300)
 INK = Mat(.36, .030, 300); REDINK = Mat(.55, .11, 26)
 WARMRGB = oklch(.92, .09, 80); FOG = (247, 216, 186)
 
@@ -394,20 +394,34 @@ def build():
     c.add(eye & (((rr * 1.0 + th * 1.9).astype(int)) % 4 == 0), -1.)
     c.add(eye & (rr < 9), -1.); c.add(eye & (rr < 4.5), -1.5); c.add(eye & (rr < 2), -1.5)
     c.add(gm & (rr >= 17) & (rr < 18.2) & (Y < ey), 1.)
-    # 半埋的猫铃铛，有房子那么大
-    bx, by, br = 430, gi(430) - 12, 38
-    bell = ((X - bx) ** 2 + (Y - by) ** 2 <= br * br) & ~gm
-    nx, ny = (X - bx) / br, (Y - by) / br
-    lam = -(nx * LX + ny * LY) + .25 * np.sqrt(np.clip(1 - nx * nx - ny * ny, 0, 1))
-    kk = np.select([lam > .78, lam > .45, lam > .12, lam > -.22, lam > -.55], [3., 2., 1., 0., -1.], -2.)
-    c.put(bell, YELD, kk - 1. * spots(X, Y, 9, 7, 51, .58))
-    c.put(bell & spots(X, Y, 5, 8, 52, .7) & (Y > by), RUST, 0)
-    band = bell & (np.abs(Y - by - 6 - 5 * nx * nx) < 1.6); c.add(band, -2.); c.add(np.roll(band, 2, 0) & bell & ~band, 1.)   # 腰上一道箍
-    slit = bell & (np.abs(X - bx - 2) < 2.2) & (Y > by + 12); c.put(slit, DARK, 0)                                  # 底下的缝，大半埋着
-    hole = (X - bx - 2) ** 2 + (Y - by - 13) ** 2 <= 20; c.put(hole & bell, DARK, 0)
-    loop = c.ell(bx - 9, by - br - 11, bx + 9, by - br + 4) & ~c.ell(bx - 5, by - br - 7, bx + 5, by - br + 1) & ~bell & ~gm
-    c.put(loop, YELD, np.where(X < bx, 1., -1.))
-    c.put(gm & (np.abs(X - bx) < br + 8) & (d < 3 + 2 * wave(X, 9, 53)) & (X < bx - 6), SAND, 1)                     # 迎风那边积的砂
+    # 半埋的风化石像：一颗巨大的石头猫头，只露出眼睛以上
+    bx, by = 432, gi(432)
+    P = lambda pts: [(bx + x, by + y) for x, y in pts]
+    earL = c.poly(P([(-47, -30), (-41, -76), (-34, -70), (-14, -48)]))
+    earR = c.poly(P([(14, -48), (31, -66), (36, -58), (41, -61), (44, -50), (47, -30)]))            # 右耳断了一截
+    head = c.poly(spline(P([(-54, 12), (-55, -16), (-47, -38), (-27, -51), (0, -55), (27, -51), (47, -38), (55, -16), (54, 12)]), False, 12))
+    st = (head | earL | earR) & ~gm
+    rl = relief(head | earL | earR, 20, 1.4)
+    kk = q(3.4 * rl + 1.0 - 1.2 * np.clip((X - bx) / 55., -1, 1)) - 1. * spots(X, Y, 11, 7, 51, .56) - 1. * (spots(X, Y, 26, 2, 52, .62) & (Y.astype(int) % 5 == 0))
+    kk = kk + 1. * (cellrand(X, Y, 55) < .03) - 1. * (cellrand(X, Y, 56) < .05)                   # 石头的麻点
+    c.put(st, STONE, kk)
+    for sx in (-1, 1):                                                                       # 耳朵里的凹
+        inn = c.poly(P([(sx * 40, -36), (sx * 38, -62 if sx < 0 else -54), (sx * 22, -45)])) & st
+        c.add(inn, -2.); c.add(inn & ~np.roll(inn, 1, 0) & ~np.roll(inn, 1, 1), -1.)
+        c.put(inn & (Y > by - 42 + wave(X, 4, 57)), SAND, 0)                                 # 耳朵里积的砂
+        # 闭着的眼：一道往下弯的深槽，槽下沿一道亮边
+        ex = bx + sx * 25
+        eye_ = c.curve([(ex - 11, by - 22), (ex - 5, by - 17), (ex + 5, by - 17), (ex + 11, by - 22)], 2) & st
+        c.add(eye_, -3.); c.add(np.roll(eye_, 2, 0) & st & ~eye_, 1.)
+        brow = c.curve([(ex - 13, by - 31), (ex, by - 35), (ex + 13, by - 30)], 1) & st; c.add(brow, 1.); c.add(np.roll(brow, 1, 0) & st & ~brow, -1.)
+    c.add(c.rect(bx - 1, by - 52, bx, by - 40) & st, -1.); c.add(c.rect(bx - 6, by - 50, bx - 5, by - 42) & st, -1.); c.add(c.rect(bx + 4, by - 50, bx + 5, by - 42) & st, -1.)   # 额头三道纹，快磨平了
+    nose = c.poly(P([(-6, -8), (6, -8), (0, 0)])) & st; c.add(nose, -1.); c.add(c.rect(bx - 6, by - 9, bx + 6, by - 9) & st, 1.)
+    crack = c.line(P([(30, -52), (27, -44), (31, -37), (26, -28), (29, -20), (24, -10), (27, 2)]), 1) & st; c.add(crack, -3.)   # 一道从断耳裂下来的缝
+    c.add(c.line(P([(26, -28), (18, -25), (15, -19)]), 1) & st, -2.)
+    chip = c.poly(P([(-55, -14), (-48, -20), (-45, -8), (-54, -2)])) & st; c.add(chip, -2.)                                   # 左脸崩掉的一块
+    cap = st & (Y < by - 49 + 3 * np.abs(X - bx) / 20.) & (np.abs(X - bx) < 20); c.put(cap, SAND, 1)                          # 头顶上落的砂
+    drift = (Y >= by - 20 + (X - bx + 62) * .55 + 2 * wave(X, 9, 53)) & (X < bx - 20) & (X > bx - 70) & ~gm                   # 迎风那边堆上来的砂
+    c.put(drift, SAND, q(.6 + .4 * bnoise(X, Y, 30, 4, 58)) + 1. * (drift & ~np.roll(drift, 1, 0)))
     # 一截露出砂面的旧排气管：管口有暖光
     px = 318; py = gi(px)
     pipe_ = c.poly([(px - 8, py + 4), (px - 3, py - 17), (px + 13, py - 14), (px + 9, py + 4)]) & ~gm
@@ -438,6 +452,6 @@ if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     a = build()
     save(a, OUT / '猫砂荒地_荒漠.png'); save(a, OUT / '猫砂荒地_荒漠_3倍.png', 3)
-    for name, (x0, x1) in (('镜头_半埋的猫砂铲', (0, 360)), ('镜头_铃铛和流砂眼', (360, 720))):
+    for name, (x0, x1) in (('镜头_半埋的猫砂铲', (0, 360)), ('镜头_石像和流砂眼', (360, 720))):
         save(np.ascontiguousarray(a[:, x0:x1]), OUT / f'{name}_4倍.png', 4)
     print('ok', a.shape)
