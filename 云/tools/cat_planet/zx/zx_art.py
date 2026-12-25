@@ -177,11 +177,19 @@ def door(c, wall, x0, y1, w=30, h=62, lit=False, curtain=None, seed=0):
     else:
         c.put(d, DARK, q(.8 * bnoise(X, Y, 12, 9, 420 + seed)))
     cut_edge(c, d, wall)
-    if curtain is not None:                                                             # 掀到一边的布帘
-        edge_x = x0 + w * .55 - 4 * np.sin((Y - (y1 - h)) / 8.)
-        cu = d & (X < edge_x)
-        c.put(cu, curtain, q(-1 + 1.2 * np.sin(X * 1.3 + Y * .08)) - 1. * (np.abs(X - edge_x) < 1.2) - 1. * spots(X, Y, 7, 9, seed + 3, .5))
-        c.put(d & c.rect(x0, y1 - h + 3, x0 + w, y1 - h + 3), ROPE, 0)
+    if curtain is not None:
+        # 普通的布帘：挂在杆子上，在三分之二高的地方用绳子束到左边门框；褶子顺着束口收拢，都是直的
+        top = y1 - h + 4; tie = y1 - h * .36; v = Y
+        ex_top, ex_tie, ex_bot = x0 + w * .78, x0 + w * .30, x0 + w * .40
+        edge_x = np.where(v <= tie, ex_top + (ex_tie - ex_top) * np.clip((v - top) / (tie - top), 0, 1) ** 1.6, ex_tie + (ex_bot - ex_tie) * (v - tie) / (y1 - tie))
+        cu = d & (X < edge_x) & (Y >= top)
+        u = (X - x0) / np.maximum(1., edge_x - x0)                                       # 0..1：帘子自己的横坐标，褶子按它分
+        fold = np.floor(u * 5.)
+        k = np.where(fold % 2 == 0, 0., -1.) - 1. * (u > .86) + 1. * ((u * 5.) % 1. < .22) * (fold % 2 == 0)
+        c.put(cu, curtain, k - 1. * (Y >= y1 - 2) - 1. * (X < x0 + 2))
+        tb = d & (np.abs(Y - tie) < 1.2) & (X < ex_tie + 1); c.put(tb, ROPE, 1.)          # 束带
+        c.put(d & c.rect(x0, top - 1, x0 + w, top - 1), WOOD, 1.)                        # 杆子
+        for rx in range(int(x0) + 3, int(ex_top), 4): c.put(d & c.pts([(rx, top)]), ROPE, 1.)   # 挂环
     return d
 
 
@@ -254,9 +262,6 @@ def ceiling(c):
     c.put(sandlip & (grow(hole, 7)), SAND, q(-1 + bnoise(X, Y, 3, 3, 65)) - 1. * (Y > CEIL - 2))
     for (x, ln) in ((140, 30), (146, 18), (352, 44), (560, 26), (566, 40), (700, 16)):      # 垂下来的旧线
         P = [(x + 1.5 * math.sin(t * .4), CEIL + t) for t in range(ln)]; c.put(c.line(P, 1), DARK2, -1)
-    pipe = c.rect(LADX - 5, 0, LADX + 17, CEIL + 5); c.put(pipe, DARK, -1)                         # 一截通到砂面的旧排气管，梯子架进去
-    c.put(c.rect(LADX - 8, CEIL + 3, LADX - 5, CEIL + 6) | c.rect(LADX + 17, CEIL + 3, LADX + 20, CEIL + 6), TECHD, 1)
-    c.put(c.rect(LADX + 2, 0, LADX + 10, 4), DAY2, 0)
 
 
 # ---------------------------------------------------------------- A 巷口：大个子形状的补丁
@@ -386,17 +391,10 @@ def tower(c):
     w3 = c.ell(314, G - 164, 328, G - 150); window(c, t, w3, lit=False)
     c.put(c.pts([(318, G - 157), (323, G - 157)]), LIT, 0)                                   # 黑窗里一双眼睛
     w4 = c.rect(376, G - 44, 396, G - 26); window(c, b, w4, lit=False, flap=(-2, 6))
-    # 梯子：两架接起来（接头缠胶带），从地面一直架到管顶通荒地的盖子
-    lx = 428
-    for x in (lx + 2, lx + 12): c.put(c.rect(x, G - 64, x + 1, G), WOOD, np.where(X == x, 1., -1.))
-    for y in range(G - 58, G - 2, 8): c.put(c.rect(lx + 2, y, lx + 13, y), WOOD, 0); c.put(c.rect(lx + 2, y + 1, lx + 13, y + 1), WOODD, -1)
-    for x in (LADX, LADX + 10): c.put(c.rect(x, 5, x + 1, G - 108), WOOD, np.where(X == x, 1., -1.))
-    for y in range(8, G - 110, 8): c.put(c.rect(LADX, y, LADX + 11, y), WOOD, 0); c.put(c.rect(LADX, y + 1, LADX + 11, y + 1), WOODD, -1)
-    for x in (LADX - 1, LADX + 9): c.put(c.rect(x, G - 176, x + 3, G - 170), TAPE, np.where(Y % 2 == 0, 1., 0.))
     # 屋顶：一篮收好的毛，一只空罐头烟囱
     bk = c.poly([(366 + 0, G - 118), (386, G - 118), (384, G - 108), (368, G - 108)]); c.put(bk, ROPE, -1. * ((X + Y).astype(int) % 3 == 0) - 1. * (X > 380))
     tuft(c, 376, G - 121, 20, 9, TW, 61); tuft(c, 381, G - 123, 9, 6, TG, 62)
-    can_lamp(c, 436, G - 80, hang=0); c.put(c.rect(440, G - 70, 440, G - 64), IRON, 0)
+    can_lamp(c, 442, G - 84, hang=4); c.put(c.rect(444, G - 89, 454, G - 89), BAMB, 0)
     return allm
 
 
@@ -719,7 +717,7 @@ def build_wall():
     # 壁根下的箱子楼
     r = np.random.default_rng(12); base = 232; x = 110
     while x < WW:
-        if 185 < x < 300: x += 40; continue
+        if 185 < x < 300 or 395 < x < 470: x += 40; continue
         n = int(r.integers(1, 4)); w = int(r.integers(34, 62)); y = base
         for i in range(n):
             h = int(r.integers(22, 40)); ww = w - i * int(r.integers(4, 12)); xx = x + int(r.integers(0, 8)) * i
