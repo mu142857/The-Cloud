@@ -1,6 +1,7 @@
 extends RefCounted
 ## 新画面换了新图的房子自测：--towntest=fang --newlook --planet=sand
 ## 图和位置都换了；贴着旧墙的几层不在了；屋顶走线底下真的有画；从街西头的矮墙一路跳到拉坯铺屋顶，再走过瓦匠家的圆拱；
+## 晒场七匹染布都在晃；上街墙根地上那几件，进哪栋哪栋的淡；
 ## 补瓦：洞漏下来的光、桌子凳子上的光一起没；照着光的小物件离了原位就不亮，变成它的时候也不带光。
 ## 走每条路、上下梯子、进出每扇门、高处下得来，由 walk / steps / room / roof 加 --newlook 查，这里不重复。
 
@@ -24,6 +25,7 @@ func run(test: Node) -> void:
 	await _roofs(fresh)
 	await _hop()
 	await _light()
+	await _cloth()
 
 func _at(n: String) -> void:
 	main.enter_at(n)
@@ -43,7 +45,8 @@ func _house(block: String, id: String, f: Dictionary) -> void:
 		t.ok(s != null and str(s.get_meta("path")).begins_with("res://art/newlook/") and s.position == o + a.v(f.at), "%s 的 %s 不是新图，或者没摆在 %s" % [h.spec.name, part, f.at])
 	for w in a.stream.wides:
 		var n: String = w.path.get_file().get_basename()
-		t.ok(not (n.ends_with("_墙_" + id) or n.begins_with("屋里_%s_" % id) or n.ends_with("_沉_" + id) or n.ends_with("_影_" + id) or id == "pu" and n == "通铺_墙"), "%s 换了新图，贴着旧墙画的 %s 还在" % [h.spec.name, n])
+		if str(w.path).contains("/新/"): continue          # 照新房子重画的，留着
+		t.ok(not (n.ends_with("_墙_" + id) or n.begins_with("屋里_%s_" % id) or n.ends_with("_沉_" + id) or n.ends_with("_影_" + id) or id == "pu" and n == "通铺_墙" or id == "che" and n == "车马店_墙"), "%s 换了新图，贴着旧墙画的 %s 还在" % [h.spec.name, n])
 
 ## 新加的、挪过的屋顶走线，每隔 6 像素看一眼，脚下 3 像素里要有画
 func _roofs(fresh: Dictionary) -> void:
@@ -124,3 +127,29 @@ func _light() -> void:
 	desk = town.props[town._index["sand_huaishu/小职员的桌子"]]
 	t.ok(desk.lit != null and not desk.lit.visible and mian.leak != null and not mian.leak.visible, "补好的瓦，走远再回来又破了")
 	town.patch("sand_huaishu/mian", false)
+
+## 晒场的染布：七匹都在，各晃各的，绳和杆不动。上街墙根那几件进屋跟着淡
+func _cloth() -> void:
+	p.place(home + Vector2(1170, 2))
+	main.snap_cam()
+	await t.f(30)
+	await t.until(func(): return not a.stream.busy(), 6.0)
+	var all: Array = a.stream.wides.filter(func(w): return str(w.path).get_file().begins_with("染布"))
+	t.ok(all.size() == 7, "染布该有 7 匹，有 %d 匹" % all.size())
+	t.ok(a.stream.wides.any(func(w): return str(w.path).ends_with("白布的绳和杆.png") and w.node and w.node.visible), "白布的绳和杆没画")
+	var seen := {}
+	for i in 120:
+		for w in all: if w.node: seen.get_or_add(w.path, {})[w.node.frame] = true
+		await t.f(1)
+	for w in all: t.ok(seen.get(w.path, {}).keys().size() == 5 and w.node.visible, "%s 两秒里放了 %s，该来回放 5 格" % [w.path.get_file(), seen.get(w.path, {}).keys()])
+	for q in [["粮水铺门口", "sand_huaishu/liang", "粮仓_墙_liang"], ["驼叔家门口", "sand_huaishu/tuo", "粮仓_墙_tuo"], ["赶鸟人家门口", "sand_huaishu/shu", "鸽子房_墙_shu"]]:
+		await _at(q[0])
+		var bit: Dictionary = a.stream.wides.filter(func(w): return str(w.path).get_file() == q[2] + ".png")[0]
+		t.ok(bit.node and bit.node.visible and bit.node.modulate.a == 1.0, "%s 没画出来" % q[2])
+		p.sim = {"up": true}
+		await t.f(3)
+		p.sim = {}
+		t.ok(await t.until(func(): return town.houses[q[1]].open >= 1.0, 3.0), "%s 进不去" % q[0])
+		t.ok(not bit.node.visible, "进了%s，墙根那几件还挡在前面" % town.houses[q[1]].spec.name)
+		town.leave(q[1])
+		await t.f(60)

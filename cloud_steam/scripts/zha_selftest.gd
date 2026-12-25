@@ -21,6 +21,11 @@ func run(test: Node) -> void:
 	t.ok(main.save_to == "", "自测不该写真的存档")
 	t.ok(u.painted and u.sluice != null, "暗渠没读 sand_qu_new.json")
 	s = u.sluice
+	for part in ["morning", "noon", "afternoon", "evening"]:          # 淘家窗里那盏灯一天到晚亮着
+		main.set_part(part)
+		await t.f(2)
+		await t.get_tree().process_frame
+		t.ok(u.light_at(u.at + Vector2(2151, 790)) > 0.8, "%s 淘家的灯没亮" % part)
 	main.set_part("noon")
 	await _look()
 	await _folk()

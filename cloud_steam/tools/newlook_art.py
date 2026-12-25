@@ -65,7 +65,7 @@ for blk, d in BLOCKS.items():
         if a.exists() and take(a, blk, f"props/{n}_光", Image.open(b).size) and Image.open(a).convert("RGBA").getchannel("A").tobytes() != Image.open(b).convert("RGBA").getchannel("A").tobytes(): bad.append(f"{n}_光 和 {n} 的轮廓不一样")
 CORNER = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
 for blk, h in fresh.houses():
-    src = HOUSE / (f"茶铺_{h}" if blk.startswith("sand_qu_") else h)              # 暗渠的大缸茶铺也叫 gang，和缸婆家重名
+    src = HOUSE / (f"茶铺_{h}" if (blk, h) == ("sand_qu_s2", "gang") else h)              # 暗渠的大缸茶铺也叫 gang，和缸婆家重名
     say = json.loads((src / "说明.json").read_text())
     at = fresh.FRESH[blk]["houses"][h]["at"]
     if [at[0] + CORNER[blk][0], at[1] + CORNER[blk][1]] != [say["at"][k] + (CORNER["sand_qu_s1"][k] if blk.startswith("sand_qu_") else 0) for k in (0, 1)]: bad.append(f"{h} 该摆在镇子坐标 {say['at']}，sand_new.json 写的是块里 {at}")

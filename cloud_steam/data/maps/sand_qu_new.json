@@ -317,10 +317,14 @@
   },
   {
    "x": 2150,
-   "y": 766,
+   "y": 781,
    "when": [
+    "morning",
+    "noon",
+    "afternoon",
     "evening"
-   ]
+   ],
+   "painted": true
   },
   {
    "x": 2262,

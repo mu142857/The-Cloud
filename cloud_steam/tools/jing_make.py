@@ -32,6 +32,12 @@ def put(src, name, cut=True):
     return "res://" + str(p.relative_to(ROOT)), box[:2], list(new.size)
 
 
+def save(im, name):
+    p = OUT / (name + ".png"); p.parent.mkdir(parents=True, exist_ok=True); used.add(p)
+    if not p.exists() or Image.open(p).size != im.size or Image.open(p).convert("RGBA").tobytes() != im.tobytes(): im.save(p)
+    return "res://" + str(p.relative_to(ROOT))
+
+
 # ---------------------------------------------------------------- 背景
 far = {"zero": [-2060, 199], "reach": [-2060, 3660, -290, 480], "layers": [], "roads": {}, "things": []}
 for l in read(BG / "层.json")["层"]:
@@ -91,12 +97,12 @@ SHADE = lambda n: n in ("崖影", "树影", "剖影", "墙根") or n.startswith(
 PLACES = {"坡顶": "peng", "车马店": "che", "通铺": "pu", "粮仓": "liang tuo", "鸽子房": "shu", "竹架": "", "缸婆": "gang mian", "拉坯铺": "pi yan", "龙窑": "yao", "晒场": ""}
 DONE = {h for _, h in fresh.houses()}                # 新画面里换了新图的房子（data/maps/sand_new.json）
 HOUSE = SRC / "沙漠房子/成品"
-OFF = {"通铺_墙": "pu"}                              # 名字里没写是哪栋的墙：那栋换了新图就不要。龙窑_墙不算，窑的外轮廓没变
+OFF = {"通铺_墙": "pu", "车马店_墙": "che"}                              # 名字里没写是哪栋的墙：那栋换了新图就不要。龙窑_墙不算，窑的外轮廓没变
 def layer(n, over, **more):
-    """贴着旧墙画的（_墙、屋里_*_物）：那栋换了新图，新画面里就不要了。房子背后的一层（_后、街后）：旁边的房子换了，就一起换成新的那张。远处的后一、后二已经换了"""
+    """贴着旧墙画的（_墙、屋里_*_物）：那栋换了新图，新画面里就不要了。房子背后和脚下的一层（_后、_前、街后）：旁边的房子换了，就一起换成新的那张。远处的后一、后二已经换了"""
     part, tail = n.split("_")[0], n.split("_")[1:]
     if SHADE(n) or tail and ("墙" in tail or part == "屋里") and tail[-2 if part == "屋里" else -1] in DONE or OFF.get(n) in DONE: more["look"] = "old"
-    near = "gang mian" if n == "街后" else "" if n in ("后一", "后二") else PLACES.get(part, "-") if tail == ["后"] else "-"
+    near = "gang mian" if n == "街后" else "" if n in ("后一", "后二") else PLACES.get(part, "-") if tail in (["后"], ["前"]) else "-"
     if near == "" or DONE & set(near.split()):
         lit = next((q for q in (HOUSE / f"后层/{n}.png", HOUSE / f"崖上罐架/{n}.png", LIT / f"标杆_镇里/_层/{n}.png") if q.exists()), None)
         if lit:
@@ -104,8 +110,33 @@ def layer(n, over, **more):
     add(part, L / f"{n}.png", "镇/" + n, where(n), over, **more)
 bits = {}
 for n, b in read(ZH / "件.json").items(): bits.setdefault(b["层"], []).append((n, b))
+SIT = {"鸽子_屋脊一": ([267, 6], 5), "鸽子_屋脊二": ([593, 36], 6)}      # 新房子上：脚踩在哪，两只脚的中间在图里第几列
 def bit(kind, over):
-    for n, b in bits.pop(kind): add(n, ZH / f"件/{n}.png", "镇/件/" + n, [b["x"], b["y"]], over)
+    for n, b in bits.pop(kind):
+        src, name, at = ZH / f"件/{n}.png", "镇/件/" + n, [b["x"], b["y"]]
+        if n in SIT:
+            add(n, src, name, at, over, look="old")
+            add(n, LIT / src.relative_to(SRC), "新/" + name, [SIT[n][0][0] - SIT[n][1], SIT[n][0][1] - b["h"]], over, look="new")
+        else: add(n, src, name, at, over, **({"look": "old"} if n.startswith("染布") else {}))
+    if kind == "屋后":
+        for n, b in read(HOUSE / "晒场染布/件.json").items(): cloth(n, b, over)
+
+SWAY = [3, 3, 4, 4, 5, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 2, 2]      # 一拍 100 毫秒，和前景同一阵风
+hung = 0
+def cloth(n, b, over):
+    """晒场新的染布：一匹画了一张，上沿不动，越往下摆得越多，七格横排（0 歪到最左，3 是原样）。绳和杆不动"""
+    global hung
+    src = HOUSE / f"晒场染布/{n}.png"
+    im = Image.open(src).convert("RGBA")
+    assert b["层"] == "屋后" and im.size == (b["w"], b["h"]), n
+    if not n.startswith("染布"): add(n, src, "新/镇/件/" + n, [b["x"], b["y"]], over, look="new"); return
+    far = 2 if n == "染布3" else 4                        # 歪到头，最底下挪几像素。染布3 是湿的，少晃一点
+    w, h = im.width + 2 * far, im.height
+    row = Image.new("RGBA", (w * 7, h))
+    for c in range(7):
+        for y in range(h): row.paste(im.crop((0, y, im.width, y + 1)), (c * w + far + round((c - 3) / 3 * far * (y / (h - 1)) ** 1.5), y))
+    wide.append({"layer": n, "pic": save(row, "新/镇/件/" + n), "at": [b["x"] - far, b["y"]], "size": [w, h], "over": over, "look": "new", "cells": 7, "sway": SWAY, "start": hung * 5 % len(SWAY)})
+    hung += 1
 
 po = {l["文件"][:-4]: l for l in read(PO / "层.json")["层"]}
 OUT_Y = lambda d: [d.get("淡入从", -9999), d.get("淡入到", -9998), d["淡出从"], d["淡出到"]]
@@ -138,6 +169,13 @@ for part in ("影", "沉", "墙"):
         cut = [h for h in hs.split() if (L / f"{p}_{part}_{h}.png").exists()]
         for h in cut: layer(f"{p}_{part}_{h}", ["main", 7], **home(h), **({"later": True} if part == "沉" else {}))
         if not cut and (L / f"{p}_{part}.png").exists(): layer(f"{p}_{part}", ["main", 7], **home(hs), **({"later": True} if part == "沉" else {}))
+# 上街新的墙根那几件：挂在旧墙上的剪掉了，只留地上摆的。按哪栋切开，进哪栋哪栋的淡
+for p, cut in (("粮仓", {"liang": (0, 889), "tuo": (889, 9999)}), ("鸽子房", {"shu": (0, 9999)})):
+    im, at = Image.open(HOUSE / f"上街的墙/{p}_墙.png").convert("RGBA"), where(p + "_墙")
+    assert im.size == Image.open(L / f"{p}_墙.png").size
+    for h, (a, b) in cut.items():
+        part = Image.new("RGBA", im.size); a, b = max(a - at[0], 0), min(b - at[0], im.width); part.paste(im.crop((a, 0, b, im.height)), (a, 0)); box = part.getbbox()
+        wide.append({"layer": p, "pic": save(part.crop(box), f"新/镇/{p}_墙_{h}"), "at": [at[0] + box[0], at[1] + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": ["main", 7], "look": "new", **home(h)})
 for n, h in (("屋影_面铺", "mian"), ("屋影_拉坯铺", "pi")): layer(n, ["main", 7], **home(h))
 bit("人后", ["main", 8])
 for p in PLACES:
@@ -191,10 +229,6 @@ for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/san
 add("地", LIT / "陶瓦镇/sand_ganji/东头_接长.png", "新/赶集路东头", [5240, 340], ["main", 0], look="new")
 # 暗渠（只有新样子）。次序照 sand-land 的 渠铺.py：主层 → 影 → 小物件 → 灯火 → 光柱、波光（加法）→ 水 → 人和木盆 → 近岸。木盆、鱼、7 号水闸归 scripts/under.gd、sluice.gd（tools/anqu_new.py 出数）
 CANAL, CX, CY = LIT / "暗渠", 640, -1960
-def save(im, name):
-    p = OUT / (name + ".png"); p.parent.mkdir(parents=True, exist_ok=True); used.add(p)
-    if not p.exists() or Image.open(p).size != im.size or Image.open(p).convert("RGBA").tobytes() != im.tobytes(): im.save(p)
-    return "res://" + str(p.relative_to(ROOT))
 def clear(im):
     """加法的图：黑的地方加了也没用，改成透明，好裁掉"""
     a = np.array(im); a[a[..., :3].sum(-1) == 0] = 0

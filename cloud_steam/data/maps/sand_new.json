@@ -2,7 +2,8 @@
  "_comment": "新画面（main.newlook）才有的改动，叠在各块的 walk.json 上，旧画面一个数都不变。scripts/worldmap.gd 的 _fresh 和 tools/fresh.py 照同一套规则叠，改一边就改另一边。坐标和 walk.json 一样，从块的左上角算。houses / props = 挪到哪（写在 houses 里的那几栋才接新图，tools/newlook_art.py 照这里拷）；nodes = 点挪到哪、新加的点；drop = 去掉的点，连着它的路和 moves 一起去掉；paths = a、b 一样的换掉那条的 points，没有的加一条；moves = 加的；open_ends = 加的；props 的 lit = 光从哪栋屋顶的洞漏下来，补上就不亮了；layers = 换掉整串层（多了一张图的时候）。views = 哪间房的镜头框、露几成背景、街面比陶瓦镇低几像素（写法看 scripts/area.gd「一间房」）；people = world.json 里谁在这一段时间换个地方站",
  "blocks": {
   "sand_huaishu": {
-   "houses": {"gang": {"at": [4, 262]}, "mian": {"at": [206, 238]}, "pi": {"at": [586, 206]}, "yan": {"at": [886, 196]}},
+   "houses": {"gang": {"at": [4, 262]}, "mian": {"at": [206, 238]}, "pi": {"at": [586, 206]}, "yan": {"at": [886, 196]},
+    "piao": {"at": [206, -34]}, "bank": {"at": [448, -54]}, "liang": {"at": [632, -60]}, "tuo": {"at": [846, 54]}, "shu": {"at": [1040, -62]}},
    "props": {
     "屋顶晾坯架": {"at": [752, 229]},
     "屋顶湿罐": {"at": [702, 237]},
@@ -39,6 +40,9 @@
    ],
    "open_ends": ["瓦坯垛左", "瓦坯垛右"]
   },
+  "sand_zhenxi": {
+   "houses": {"che": {"at": [1014, 172]}}
+  },
   "sand_yaopo": {
    "houses": {"pu": {"at": [-44, 524]}, "peng": {"at": [176, 158]}, "yao": {"at": [370, 350]}}
   },
@@ -59,6 +63,7 @@
    }
   },
   "sand_qu_s3": {
+   "houses": {"xie": {"at": [8, 300]}},
    "props": {
     "歇脚的石头": {"at": [273, 401]},
     "泥筐二": {"at": [691, 394]}
@@ -80,6 +85,7 @@
    }
   },
   "sand_qu_x2": {
+   "houses": {"tao": {"at": [744, 104]}},
    "layers": [{"name": "cliff", "speed": [1, 1]}, {"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
    "props": {
     "等着拉的泥": {"at": [87, 240]},

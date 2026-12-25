@@ -313,9 +313,9 @@ func _newground() -> void:
 	for w in s.wides:
 		var n: String = w.path.get_file().get_basename()
 		ok(w.spec.get("look", "new") == "new", "%s 是旧样子的" % w.path)
-		ok(not (n in ["崖影", "树影", "剖影", "墙根"] or n.begins_with("屋影_") or n.contains("_影") and not n.begins_with("影_") or n.contains("_沉")), "旧影子 %s 还叠着" % n)
-		if n.begins_with("光柱"): beams += 1
-	ok(beams == 4, "光柱该有 4 张，有 %d" % beams)
+		ok(not (n in ["崖影", "树影", "剖影", "墙根"] or n.begins_with("屋影_") or n.contains("_影") and not n.begins_with("影_") and not str(w.path).contains("/渠/") or n.contains("_沉")), "旧影子 %s 还叠着" % n)
+		if n.begins_with("光柱") and not str(w.path).contains("/渠/"): beams += 1
+	ok(beams == 4, "镇上的光柱该有 4 张，有 %d" % beams)
 	# 走到每个地方：该换的图换了，没影子，画面不缺图
 	var swapped := {}
 	for n in ["sand_zhenxi/飞船", "sand_zhenxi/装车台左", "面铺门口", "漂姐家门口", "sand_yaopo/坡顶", "sand_yaopo/旧土洞东", "sand_tukeng/坑底", "sand_tukeng/瓜地口", "sand_ganji/沟底", "sand_ganji/路东头"]:
@@ -329,7 +329,7 @@ func _newground() -> void:
 				if path.begins_with("res://art/areas/") and ResourceLoader.exists(fresh): ok(false, "%s 有新图，画的还是旧的" % path)
 				if path.begins_with("res://art/newlook/areas/"): swapped[path] = true
 		for w in s.wides:
-			if w.node and w.spec.get("add", false): ok(w.node.visible == (main.air.sun == null), "%s 和太阳光叠了两层，或者两边都没画" % w.path)
+			if w.node and w.spec.get("add", false): ok(w.node.visible == (main.air.sun == null or w.spec.has("keep")), "%s 和太阳光叠了两层，或者两边都没画" % w.path)
 			if w.node and w.spec.get("add", false): ok(w.node.material is CanvasItemMaterial and w.node.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD, "%s 不是加法" % w.path)
 	for q in ["sand_huaishu/main", "sand_huaishu/cliff", "sand_zhenxi/main", "sand_zhenxi/cliff", "sand_zhenxi/lower", "sand_yaopo/main", "sand_yaopo/cliff", "sand_tukeng/main", "sand_tukeng/cliff", "sand_ganji/main", "sand_ganji/cliff", "sand_ganji/lower", "sand_ganji/props/沟里的筐"]:
 		ok(swapped.has("res://art/newlook/areas/%s.png" % q), "新的 %s 一次也没画出来" % q)

@@ -38,12 +38,20 @@ sluice = dict(flag="lg_sluice", sec=2.4, beat=0.1, up=K["闸板往上提"], fall
               pics={k: column(k) for k in ("闸板", "漏水", "开闸光", "开闸水光", "沟落", "涨水", "退水", "浪头", "喷")})
 
 line = D["water"]["main"]
+DAY = ["morning", "noon", "afternoon", "evening"]
+lamps = [{k: l[k] for k in ("x", "y", "when")} for l in D["lamps"]]
+tao = json.loads((ROOT / "../云/art/sand_town/沙漠房子/成品/tao/说明.json").read_text())      # 淘家窗里那盏：暗渠.json 只写了傍晚，新房子里白天也点着，位置照新图
+home = [l for l in lamps if abs(l["x"] - tao["at"][0] - tao["灯"][0]["灯"][0]) < 12]
+assert len(home) == 1 and home[0]["when"] in (["evening"], DAY), home
+home[0] |= {"y": tao["at"][1] + tao["灯"][0]["灯"][1], "when": DAY}
+for l in lamps:
+    if l["when"] == DAY: l["painted"] = True
 ride = D["rides"][0]
 path = [[4872, 759.5], [4824, 760]] + ride["path"]                             # 前两点是凉沟那边的，闸开了木盆从那儿漂过来
 old_roof = {l["x"]: l["roof"] for l in OLD["lights"]}
 out = dict(_comment="tools/anqu_new.py 生成，别手改。写法看 scripts/under.gd、sluice.gd 开头", block="sand_qu_s1", painted=True, dark=OLD["dark"],
            lights=[dict({k: v for k, v in l.items() if k not in ("note", "through_old")}, roof=l.get("roof", old_roof[l["x"]])) for l in D["lights"]],
-           lamps=[dict({k: l[k] for k in ("x", "y", "when")}, **({"painted": True} if len(l["when"]) == 4 else {})) for l in D["lamps"]],
+           lamps=lamps,
            water=[dict(line=line, deep=18, flow=0)], fish=dict(line=D["water"]["pond"], count=OLD["fish"]["count"]),
            tub=dict(OLD["tub"], path=path, speed=ride["speed"], bumps=ride["bumps"]), sluice=sluice)
 (ROOT / "data/maps/sand_qu_new.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n")

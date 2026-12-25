@@ -1,0 +1,270 @@
+"""借壳居民的正式图（12-24）：缸婆、蒸姨、焦叔、豆子。一帧 80×68，脚底 (36,63)，朝右，100 毫秒一帧。
+四个人先分身形：缸婆矮宽、蒸姨大圆、焦叔细高、豆子小而腿长；再分肉色、脸在哪儿、手从哪儿出来。
+每个人一个函数，吃一份姿势，吐一帧「素」的（没打逆光）；逆光在 lit() 里统一压。"""
+from kit import *
+from folk import V, LM, INK
+LT = (.50, -.72)                                          # 太阳在画面右上、偏后
+def v(s, pts, R, r=7, bias=0, sh=None, light=LT, clean=5):
+    m = s.blob(pts) if isinstance(pts, str) else pts
+    if sh: s.cast(m, sh, 0, 1)
+    return s.vol(m, R, light=light, round_=r, bias=bias, clean=clean)
+def lm(s, pts, R, r=4, sh=None, bias=0): return v(s, s.limb(pts), R, r, bias, sh, clean=3)
+def rot(pts, deg, px, py, dx=0, dy=0):
+    a = np.radians(deg); o = []
+    for q, c in parse(pts):
+        x, y = q[0]-px, q[1]-py; o.append(','.join('%.2f' % k for k in [px+x*np.cos(a)-y*np.sin(a)+dx, py+x*np.sin(a)+y*np.cos(a)+dy]+q[2:])+'!'*c)
+    return ' '.join(o)
+def rp(x, y, deg, px, py):
+    a = np.radians(deg); return px+(x-px)*np.cos(a)-(y-py)*np.sin(a), py+(x-px)*np.sin(a)+(y-py)*np.cos(a)
+def eye(s, x, y, k='o', c=INK, w='#f3e4cf'):
+    x, y = int(round(x)), int(round(y)); s.px(x, y, {'o': 'wd/dd/dd', '-': '../dd/..', 'u': 'dw/dd/..', 'O': 'ddd/dwd/ddd', '^': '.d./d.d', 's': 'dd/dd'}[k], {'d': c, 'w': w})
+# 肉色：一家人像一家人（焦叔灰紫、豆子浅一点的灰粉），蒸姨是发面的奶粉色，缸婆是老陶土的赭褐
+SOOT = ramp(2, .030, [.36, .45, .54, .63, .71], 20); KID = ramp(5, .040, [.46, .56, .66, .75, .82], 30)
+DOUGH = ramp(48, .038, [.50, .60, .70, .79, .86], 24); OLD = ramp(30, .048, [.35, .43, .52, .61, .69], 18)
+BUFF = ramp(58, .055, [.36, .45, .55, .65, .74], 16); SOOTY = ramp(35, .022, [.24, .30, .36, .43])
+BROWN = ramp(38, .055, [.25, .32, .40, .48, .58], 16); GREEN = ramp(165, .038, [.40, .50, .60, .70])
+STONE = ramp(66, .030, [.40, .49, .58, .67, .75], 14); LIN = ramp(76, .030, [.60, .70, .80, .87])
+CUP = ramp(74, .028, [.54, .64, .74, .83, .89]); RED = ramp(34, .080, [.40, .49, .58, .66]); IRON = ramp(50, .015, [.30, .42, .56])
+def shard(s, x, y, k=0, c=RED):
+    """一片碎陶，三种朝向"""
+    x, y = int(round(x)), int(round(y)); s.px(x, y, ['aabb/bbbb/.bcc', '.abb/abbb/bbc.', 'abbbb/.bbbc'][k], {'a': c[3], 'b': c[2], 'c': c[0]})
+
+# ═════ 蒸姨：一缸发起来的面。身子从缸口鼓出来，压出两道褶
+def zhengyi(p=None):
+    p = {**dict(h=(55, 36), tilt=0, nood=0, bowl=0, full=0, bx=0, eyes='o', puff=0, sway=0), **(p or {})}; s = S(80, 68, dx=-5); hx, hy = p['h']; f = p['puff']; w = p['sway']
+    # 远手端碗：平时搁在缸沿下头，要盛的时候托上来
+    # 身子：上头小、下头大，两层褶压在缸沿上
+    m = v(s, f'13,40 11,34 {15-f*.3},{30-f*.4} 24,28 44,28 {52+f*.3},{32-f*.4} 56,36 55,40', DOUGH, 8)
+    hd = v(s, f'{17+w*.5},32 {16+w},{23-f} {21+w},{15-f} {32+w},{11-f} {43+w},{14-f} {49+w},{22-f} {48+w*.5},32 33,35', DOUGH, 11, sh=DOUGH[1])
+    s.line(s.a, f'14,35 20,37 30,36', DOUGH[1])
+    # 头巾：盖住上半个头，后头打一个结
+    X, Y = w, -f
+    v(s, f'{17+X},{21+Y} {10+X},{17+Y} {7+X},{21+Y} {9+X},{26+Y} {14+X},{25+Y} {12+X},{30+Y} {17+X},{28+Y}', LIN, 3)
+    k = v(s, f'{15+X},{24+Y} {18+X},{14+Y} {27+X},{8+Y} {38+X},{8+Y} {47+X},{14+Y} {50+X},{21+Y} {44+X},{18.5+Y} {33+X},{17+Y} {24+X},{19.5+Y}', LIN, 7, sh=DOUGH[1])
+    s.line(k, f'{19+X},{20+Y} {27+X},{15+Y} {36+X},{14+Y}', LIN[1])
+    for a, b in ((22, 14), (31, 9), (40, 12)): s.px(a+X, b+Y, 'r.r/rrr/.g.', {'r': RED[2], 'g': GREEN[1]})            # 三瓣的小花苞
+    e = p['eyes']; eye(s, 37+X, 22+Y, e); eye(s, 45+X, 22+Y, e); s.px(32+X, 26+Y, '.cc/ccc', {'c': '#c98f7d'}); s.px(47+X, 26+Y, 'cc', {'c': '#c98f7d'}); s.px(40+X, 27+Y, 'd..d/.dd.', {'d': '#7a4844'})
+    # 缸
+    j = v(s, '10,40! 58,40! 60,46 58,54 52,60 46,63.4! 22,63.4! 16,60 10,54 8,46', BROWN, 14, sh=DOUGH[0])
+    v(s, '8,37! 60,37! 60,40.4! 34,42 8,40.4!', BROWN[1:], 3); s.line(s.a, '9,42 34,43 59,42', BROWN[0])
+    s.cut(j, '14,43 27,43 26,48 24,54 22,49 19,47 17,50', GREEN[1]); s.cut(j, '44,43 56,43 55,49 53,52 51,47 48,48 46,46', GREEN[1]); s.cut(j, '50,43 56,43 55,47 53,46', GREEN[2])
+    s.px(30, 52, 'aa./.aa', {'a': BROWN[2]})
+    # 近手：先画笊篱和面，再画胳膊。胳膊肘总是在手下头，不伸直
+    if p['bowl'] or p['full']:
+        by = 46-p['bowl']; B = p['bx']; o_ = lambda q: ' '.join(f'{x+B},{y}{"!" if c else ""}' for (x, y), c in parse(q))
+        lm(s, f'17,40,3.4 {24+B*.4},{by+8},3.3 {34+B},{by+5},2.9', DOUGH, 4, sh=BROWN[0])
+        if p['full']: s.fill(s.blob(o_(f'33,{by+1} 36,{by-2} 41,{by-3} 45,{by-1} 46,{by+1}')), LIN[3]); s.line(s.a, o_(f'36,{by-1} 40,{by} 43,{by-2}'), LIN[1])
+        b = v(s, o_(f'32,{by}! 47,{by}! 45,{by+4} 42,{by+6}! 37,{by+6}! 34,{by+4}'), CUP, 4, bias=.22); s.line(b, o_(f'33,{by+2} 39,{by+3} 46,{by+2}'), RED[1])
+    else: lm(s, '16,40,3.4 13,47,3.2 18,51,3', DOUGH, 4, sh=BROWN[0])
+    t = p['tilt']; s.line(None, f'{hx},{hy} {hx+3},{hy+1+t*.4} {hx+5},{hy+2+t}', IRON[1])
+    if p['nood']:
+        n = p['nood']; q = p.get('sw', 0)
+        for i in range(7):
+            c = [LIN[1], LIN[3], LIN[2], LIN[3], LIN[1], LIN[3], LIN[2]][i]; L = n+[-2, 0, 1, -1, 2, 0, -2][i]
+            s.line(None, f'{hx+5+i},{hy+t+3} {hx+5+i+q*.5},{hy+t+3+L*.5} {hx+5+i+q},{hy+t+3+max(1, L)}', c)
+        s.fill(s.blob(f'{hx+4},{hy+t+3} {hx+6},{hy+t-1} {hx+10},{hy+t-1} {hx+12},{hy+t+3}'), LIN[3]); s.line(s.a, f'{hx+6},{hy+t+1} {hx+9},{hy+t} {hx+11},{hy+t+1}', LIN[1])
+    s.px(hx+4, hy+t+2, 'aaaaaaaaa/.bbbbbbb./..bbbbb..', {'a': IRON[2], 'b': IRON[1]})
+    ex, ey = 51+(hx-54)*.35, max(43, hy+9); lm(s, f'46,37,4 {ex-1},{ey},3.7 {hx-1},{hy+2.5},2.7', DOUGH, 4, sh=DOUGH[0]); v(s, f'{hx-3.4},{hy+2} {hx-2},{hy-1.6} {hx+1.4},{hy-1.4} {hx+2.4},{hy+1.4} {hx},{hy+3.6}', DOUGH, 3, sh=DOUGH[1])
+    return s.tidy()
+
+# ═════ 焦叔：住在一截熏黑的烟囱瓦筒里，坐在小床沿上。脸从侧面的破口往外看
+def jiaoshu(p=None):
+    p = {**dict(nod=0, eyes='o', out=0, hand='knee', ash=0, sag=0), **(p or {})}; s = S(80, 68); g = p['sag']; A = p['nod']; P = (33, 33+g)
+    up = lambda t: rot(t, A, *P, 0, g*1.6)
+    # 腿：两条细腿搭在床沿，脚朝前
+    legs = lambda: (lm(s, '38,50,2.3 48,43,2.3 53,48,2 54,52,1.9', SOOT[:4], 3), v(s, '52,54.4! 52,52 55,51 59.4,53 59.4,54.4!', SOOT[:4], 3), lm(s, '38,52,2.5 45,45,2.5 49,49,2.2 49.6,52,2', SOOT, 3, sh=SOOT[0]), v(s, '47,54.4! 47,52 50,51 55.4,53 55.4,54.4!', SOOT, 3, sh=SOOT[0]))
+    lo = v(s, f'24,{32+g} 41,{32+g} 41.4,{40+g} 42.6,48 43,54.4! 22,54.4! 22.4,47 23.6,{40+g}', BUFF, 9, light=(.75, -.3)); s.cut(lo, f'20,{30+g}! 46,{30+g}! 46,{36+g} 33,{37.5+g} 20,{36+g}', BUFF[0])
+    s.line(lo, '27,54 28,49 26,45 27,42', BUFF[0]); s.line(lo, '28,49 31,47', BUFF[0]); s.cut(lo, '22,50 28,51 34,50 43,52 43,56 22,56', BUFF[1]); s.cut(lo, '39,48 43,46 43,53 40,52', BUFF[3])
+    # 上半截套在下半截外头，底下有一圈宽箍；口沿豁了两块
+    u = v(s, up('25.5,9! 40,9! 40.6,18 41.6,31! 23.6,31! 24.8,19'), BUFF, 9, light=(.75, -.3))
+    c = v(s, up('22,30 33,29 43.4,30 43.6,33.4 33,35 21.8,33.4'), BUFF, 4, sh=BUFF[0], light=(.7, -.5))
+    s.cut(u, up('22,8! 44,8! 44,13 41,18 39,14 36,21 33.5,15 31,26 28,17 26,20 24,15'), SOOTY[1]); s.cut(u, up('22,8! 44,8! 44,12 34,13.5 22,12'), SOOTY[0])
+    v(s, up('22.4,10.6 22,6.6! 25,5.4! 27,7! 30,5! 36,5.4! 37.5,7.4! 40,5.6! 43,6.4! 43,10.4 33,12'), SOOTY, 4)
+    # 破口
+    h = s.fill(s.blob(up('32,28! 30,24! 32.5,21! 31.5,17! 35,16! 38,13.5! 44,14! 44,28!')) & u, '#3c2624')
+    s.line(u, up('31,28! 29,24! 31.5,21! 30.5,17! 34.5,15!'), BUFF[4])
+    o = p['out']; X, Y = rp(39.5, 22.5, A, *P); Y += g*1.6; X += o*.62; Y -= o*.45
+    if o > 1: lm(s, f'{34},{26+g},3.6 {38+o*.3},{27-o*.05},3.6 {X-1},{Y+3},4', SOOT, 5)
+    v(s, f'{X-6.5},{Y+1} {X-4.5},{Y-5} {X+.5},{Y-7} {X+6},{Y-4} {X+7.5},{Y+1} {X+4.5},{Y+5.5} {X-2},{Y+6}', SOOT, 7)
+    e = p['eyes']; eye(s, X-.5, Y-2, e); eye(s, X+4.5, Y-2, e); s.px(X+.5, Y+3, 'mmmmm/.mmm.', {'m': SOOTY[1]}); s.px(X-3.5, Y-4, 'aa/a.', {'a': SOOT[1]})       # 一把短胡子，额头一道灰
+    # 手
+    legs(); H = p['hand']; s.fill(s.blob(f'33,{39+g} 38,{38+g} 40,{42+g} 35,{44+g}'), '#3c2624')
+    lm(s, f'36,{41+g},2.5 41,{47+g*.5},2.3 46,45,2.3', SOOT, 3, sh=BUFF[0])                                       # 近手一直搭在膝盖上
+    # 另一只手从破口里伸出来，胳膊肘朝下弯着
+    if H == 'brow': lm(s, f'{X-6},{Y+8},2 {X+3},{Y+12},2.2 {X+10},{Y+7},2 {X+9.5},{Y+1},1.8 {X+8.5},{Y-4},1.6', SOOT, 3, sh=SOOT[0]); v(s, f'{X-1},{Y-4} {X+3},{Y-6.6} {X+10},{Y-6} {X+13},{Y-4.4} {X+9},{Y-3} {X+4},{Y-3.4}', SOOT[1:], 3, sh=SOOT[0])
+    if H in ('scr0', 'scr1'):
+        d = 0 if H == 'scr0' else 3; tx, ty = rp(40.5, 8, A, *P); ty += g*1.6; lm(s, f'{X+1},{Y+7},2.5 {X+9},{Y+5},2.5 {X+11},{Y-3},2.3 {tx+7-d*.4},{ty+2},2.2', SOOT, 3, sh=SOOT[0]); v(s, f'{tx-3-d},{ty+2} {tx-1-d},{ty-1.6} {tx+4-d},{ty-2.4} {tx+9-d*.4},{ty+1} {tx+7-d*.4},{ty+4} {tx+3-d},{ty+1}', SOOT[1:], 3)
+    if H == 'chin': lm(s, f'{X-5},{Y+8},2 {X+5},{Y+11},2.1 {X+8},{Y+6.4},1.9 {X+4},{Y+5},1.8', SOOT[1:], 3, sh=SOOT[0])
+    s.tidy()
+    for q in range(p['ash']): s.px([49, 53, 47, 56][q], [19, 25, 30, 14][q]+p.get('fall', 0), ['aa', 'ab/ba', 'aa', 'ab'][q], {'a': '#b09c8c', 'b': '#7d6c64'})
+    return s
+
+# ═════ 豆子：杯子太大，两条细腿撑着跑。脑袋是尖尖的一滴，头顶一根卷
+def kid(p=None):
+    p = {**dict(dy=0, h=(48, 46), sh=(49, 42), sk=0, eyes='o', curl=0, l=(33, 42), lean=0, st=0), **(p or {})}; s = S(80, 68); d = p['dy']; a, b = p['l']; q = p['lean']; t = p['st']
+    for x0, x1, R in ((40, b, KID[:4]), (34, a, KID)): lm(s, f'{x0},{54+d},1.8 {(x0+x1)/2+1},{58+d*.5},1.6 {x1},61.6,1.6', R, 3); v(s, f'{x1-2},63.4! {x1-2},61.4 {x1+1},60.6 {x1+4.4},62 {x1+4.4},63.4!', R, 2)
+    lm(s, f'26,{46+d},1.4 21,{47+d},1.5 21,{52+d},1.5 27,{54+d},1.4', CUP, 2)                                                    # 杯子把，在后头，像一截尾巴
+    s.fill(s.blob(f'25,{44+d} 37,{42+d} 48,{44+d} 37,{47+d}'), CUP[0])
+    C = p['curl']; lm(s, f'{36+q},{31+d-t},1.6 {33+q},{26+d-t+C*.5},1.3 {29+q},{26+d-t+C},1.1 {29+q},{29+d-t+C},1', KID, 2)
+    v(s, f'28,{47+d} {28+q*.6},{39+d-t*.5} {33+q},{32+d-t} {38+q},{30+d-t} {44+q},{34+d-t} {46+q*.6},{40+d-t*.4} 46,{47+d}', KID, 8)
+    e = p['eyes']; eye(s, 38+q, 37+d-t, e); eye(s, 43+q, 37+d-t, e); s.px(34+q, 41+d-t*.6, '.cc/cc.', {'c': '#c27f76'}); s.px(41+q, 41+d-t*.6, 'dd', {'d': '#7a4844'})
+    m = v(s, f'25,{44+d}! 29,{46+d}! 32,{45+d}! 34,{48+d}! 38,{46+d}! 49,{44.5+d}! 48,{52+d} 44,{56+d} 40,{57.4+d}! 33,{57.4+d}! 29,{56+d} 26,{52+d}', CUP, 7, sh=KID[1])
+    s.cut(m, f'25,{50+d} 37,{52+d} 49,{50+d} 49,{52+d} 37,{54+d} 25,{52+d}', GREEN[1]); s.cut(m, f'40,{50+d} 49,{49+d} 49,{52+d} 40,{54+d}', GREEN[2])
+    hx, hy = p['h']; lm(s, f'44,{47+d},1.8 {max(47, hx-1)},{max(50+d, hy+4)},1.7 {hx},{hy},1.8', KID, 2, sh=CUP[1])
+    if p['sh']: shard(s, *p['sh'], p['sk'])
+    return s.tidy()
+
+# ═════ 缸婆：补了一辈子缸，自己住的这口补丁最多。腿走不动，缸就搁在地上；干活的手从裂缝里伸出来
+def hand(s, x, y, k):
+    """缸婆的手，比身子大一号：三个粗指头加一个拇指，指尖沾着白泥，腕子上一圈绿釉碎片。k：0 捏着 1 握拳 2 摊开 3 勾一勾 4 只露指尖"""
+    W = LIN[2]; R = OLD; tip = lambda q, w: s.px(int(round(q)), int(round(w)), 'wv/vv', {'w': LIN[3], 'v': LIN[1]})
+    if k == 0:
+        v(s, f'{x-4},{y+1} {x-2},{y-3} {x+3},{y-3} {x+4.6},{y+1} {x+1},{y+4} {x-3},{y+4}', R, 4); s.line(s.a, f'{x},{y+2} {x+4},{y+1}', R[1]); tip(x+1, y-4); tip(x+4, y)
+    if k == 1:
+        v(s, f'{x-4},{y} {x},{y-4} {x+5},{y-3.4} {x+7},{y+.6} {x+4},{y+4} {x-3},{y+4}', R, 4); s.line(s.a, f'{x+2},{y} {x+6},{y}', R[1]); s.line(s.a, f'{x+2},{y+2} {x+5},{y+2}', R[1]); tip(x+6, y-1); tip(x+5, y+1)
+    if k in (2, 3):
+        T = [(x+16, y-2), (x+16.6, y+1.4), (x+13, y+4)] if k == 2 else [(x+13, y-6), (x+14.4, y-3), (x+12.6, y+1)]
+        M = [(x+11, y-.4), (x+11.6, y+1.8), (x+9, y+3.8)] if k == 2 else [(x+12, y-1), (x+13.4, y+1.4), (x+10.6, y+3.6)]
+        lm(s, f'{x+1},{y-1},1.9 {x+1.6},{y-4},1.6 {x+4},{y-6.4},1.4', R[1:], 3); tip(x+4, y-7)                       # 拇指
+        for (p, q), (g, h), c in list(zip(T, M, (0, 1.2, 2.4))): lm(s, f'{x+5},{y+c},1.8 {g},{h},1.6 {p},{q},1.45', R[1:], 3, sh=R[0]); tip(p, q-.6)
+        v(s, f'{x-4},{y+1} {x-1},{y-2.4} {x+5},{y-1.8} {x+9.4},{y+.6} {x+7},{y+4} {x},{y+5} {x-4},{y+4}', R, 4)
+        s.fill(s.blob(f'{x},{y-.8} {x+4},{y-1.2} {x+7.6},{y+.8} {x+3},{y+1.8}'), R[4]); s.line(s.a, f'{x+1},{y+1} {x+4},{y+.4}', R[2])      # 掌心朝上，亮
+    if k == 4:
+        for i, q in enumerate((4.6, 5.6, 4.4)): lm(s, f'{x},{y+i*3-3},1.4 {x+q},{y+i*3-3.4},1.4', R[1:], 2, sh=R[0]); tip(x+q, y+i*3-4)
+def counter(p=None):
+    p = {**dict(h=(54, 40), k=0, sh=1, sk=0, head=0, tilt=0, eyes='u', pile=1, arm=1), **(p or {})}; s = S(80, 68); D = p['head']; T = p['tilt']
+    # 缸里头：后沿高，前沿豁了一大块
+    s.fill(s.blob('11,38 14,31! 22,28 30,30! 34,34! 47,45! 30,50 14,48'), '#3b2624')
+    # 头：扁长，缩着脖子，从豁口探出来；白发盘一个髻，别着一片碎瓷
+    v(s, f'17,48 18,{38+D} 26,{33+D} 38,{34+D} 44,{42+D} 44,49', OLD, 8)
+    hx = 36+T; hy = 34+D
+    v(s, f'{hx-11},{hy-2} {hx-8},{hy-8} {hx},{hy-10} {hx+8},{hy-7} {hx+12},{hy-1} {hx+11},{hy+4} {hx+4},{hy+7} {hx-7},{hy+6}', OLD, 8, sh=OLD[0])
+    v(s, f'{hx-13},{hy} {hx-11},{hy-8} {hx-3},{hy-12} {hx+5},{hy-9} {hx-1},{hy-6} {hx-6},{hy-1} {hx-9},{hy+4}', LIN[:3], 5); v(s, f'{hx-14},{hy-9} {hx-12},{hy-13} {hx-7},{hy-13} {hx-6},{hy-9} {hx-10},{hy-7}', LIN[:3], 3); s.line(None, f'{hx-16},{hy-13} {hx-5},{hy-10}', GREEN[2])
+    e = p['eyes']; eye(s, hx+2, hy-1, e); eye(s, hx+8, hy-1, e); s.px(hx, hy-3, 'www/w..', {'w': LIN[2]}); s.px(hx+8, hy-3, 'www/..w', {'w': LIN[2]}); s.line(s.a, f'{hx+4},{hy+4} {hx+8},{hy+4}', OLD[0]); s.px(hx-3, hy+2, 'a../.aa', {'a': OLD[1]})
+    # 缸身
+    j = v(s, '10,36! 12,32! 15,34! 17,39! 22,41! 26,45! 33,44! 39,47! 46,46! 50,50 49,57 44,62 40,63.4! 19,63.4! 13,61 8,54 8,44', STONE, 13, sh=OLD[0])
+    for q, R in (('9,42! 17,42! 20,47! 16,52! 8,51!', RED), ('24,55! 31,52! 35,57! 32,63! 24,63!', GREEN), ('11,55! 18,54! 19,61! 13,61!', BUFF)):
+        k = s.blob(q) & j; s.rgb[k] = hexc(R[1]); up_ = k & ~np.roll(np.roll(k, 2, 0), -2, 1); s.rgb[k & np.roll(k, 1, 0) & np.roll(k, -3, 1)] = hexc(R[2]); s.rgb[k & ~np.roll(k, 1, 0)] = hexc(STONE[0])
+    for x, y in ((17, 45), (17, 50), (32, 53), (33, 59), (17, 58)): s.px(x, y, 'bbb/aaa', {'a': IRON[0], 'b': STONE[4]})                   # 锔钉
+    s.line(j, '10,37 13,33 16,37 18,40 22,42 26,46 33,45 39,48 46,47', STONE[4])
+    ck = s.fill(s.blob('41,46! 45,46! 44,49! 47,52! 45,56! 46,59! 43,57! 41,53! 42,50!') & j, '#2f1c1c'); s.line(j, '45,58! 43,60! 44,63!', STONE[0]); s.line(j, '40,47! 41,50! 40,53! 42,57!', STONE[4])
+    # 碎片堆
+    if p['pile']:
+        v(s, '49,63.4! 50,61.6 52,61 53,58.4 56,57.4 58,59 60,58.6 61.6,61 62.6,63.4!', RED[:3], 3); shard(s, 54, 57, 0); shard(s, 58, 60, 1, BUFF); shard(s, 50, 61, 2, GREEN); shard(s, 55, 61, 2, BROWN[1:])
+    # 干活的手
+    x, y = p['h']; K = p['k']
+    if K < 4 and p['arm']:
+        if p['sh'] and K == 0: shard(s, x+3, y-4, p['sk'], [RED, GREEN, BUFF][p.get('c', 0)])
+        ex, ey = (50, max(52, y+7)) if y < 50 else (50, 51); 
+        if K in (1, 2, 3): lm(s, f'44,53,2.9 47,{(53+y)/2+1},2.8 {x-3},{y+1.6},2.6', OLD, 3, sh=STONE[0])
+        else: lm(s, f'44,53,2.9 {ex},{ey},2.8 {x-2},{y+2},2.5', OLD, 3, sh=STONE[0])
+        hand(s, x, y, K)
+        w = np.array([x-4.5, y+(4 if K == 0 and y < 48 else 2)]).round().astype(int); s.px(w[0]-1, w[1]-2, 'hg/ge/hg/ge/ee', {'h': GREEN[3], 'g': GREEN[2], 'e': GREEN[0]})
+    elif K == 4: hand(s, 42, 53, 4)
+    return s.tidy()
+
+# ═════ 逆光：整个人压暗、压暖，只留右上方朝太阳那一侧一道断开的亮边
+import sys; sys.path.insert(0, HERE+'/../sand_town/定调一屏')
+def lit(a, side=1, k=1.):
+    from 光 import rgb2lab, lab2rgb
+    o = a.copy(); m = a[..., 3] > 127; z = rgb2lab(a[..., :3].astype(float)); L = z[..., 0]; H, W = m.shape
+    y = np.arange(H)[:, None]; N = np.where(L < .27, L*.90+.01, .275+(L-.27)*.66)+np.clip((y-46)/18, 0, 1)*.015
+    c = np.clip((N-.14)/.20, .35, 1); z[..., 0] = N; z[..., 1] = (z[..., 1]*.88+.014)*c; z[..., 2] = (z[..., 2]*.78+.012)*c
+    bg = np.pad(~m, 4, constant_values=True); g = lambda dx, dy: bg[4+dy:4+dy+H, 4+dx:4+dx+W]
+    top = m & g(0, -1); sd = m & g(side, 0); X = np.arange(W)[None]
+    e = (sd & (y < 50)) | (top & g(side*2, -1))
+    thick = m & ~g(-side, 0) & ~g(-side*2, 0) & ~g(-side*3, 0); e &= thick
+    for t, R in ((.42 if k else 0, e), ):
+        q = np.array([[.80, .030, .075]]); z[R] = z[R]*(1-t*1.5)+q*(t*1.5)
+    i2 = np.roll(e, -side, 1) & m & ~e; z[i2, 0] += .045
+    o[..., :3] = np.clip(np.round(lab2rgb(z)), 0, 255); o[~m] = 0; o[m, 3] = 255; return o
+
+# ═════ 动作：帧号和旧图一一对应，idle 和招牌动作的 frames 照抄旧 json；只有缸婆多一段 reach
+def F(b, *q): return [dict(b, **k) for k in q]
+ZY = F({}, dict(h=(55, 36)), dict(h=(57, 37), sway=.5), dict(h=(56, 38), sway=.5, puff=.6), dict(h=(54, 37)),
+       dict(h=(55, 38)), dict(h=(56, 41), sway=1, tilt=1), dict(h=(56, 35), nood=6, sway=.5, bowl=1), dict(h=(55, 29), nood=11, bowl=2), dict(h=(55, 25), nood=8, sw=-1, puff=1, eyes='^', bowl=2),
+       dict(h=(55, 30), nood=13, sw=1, eyes='^', bowl=2), dict(h=(55, 25), nood=9, sw=1, puff=1, eyes='^', bowl=2), dict(h=(49, 28), nood=9, sw=-1, sway=-.5, bowl=4, bx=7), dict(h=(47, 34), tilt=1, full=1, bowl=4, bx=12, sway=-.5, eyes='s'), dict(h=(52, 35), full=1, bowl=-1, bx=3))
+JS = F({}, dict(eyes='s'), dict(nod=5, eyes='-', sag=.5), dict(nod=11, eyes='-', sag=1), dict(nod=-4, eyes='O'),
+       dict(eyes='o'), dict(out=6, eyes='o', nod=2), dict(out=13, eyes='o', nod=4, hand='brow'), dict(nod=3, eyes='-', sag=1), dict(nod=-1, eyes='s', hand='scr0', ash=2), dict(nod=1, eyes='-', hand='scr1', ash=4, fall=4), dict(eyes='s', hand='chin', ash=3, fall=14))
+KD = F({}, dict(h=(48, 47), sh=(49, 43)), dict(h=(48, 48), sh=(49, 42), sk=1, curl=1, st=-.5),
+       dict(dy=1, h=(49, 50), sh=(50, 46), eyes='u'), dict(dy=2, h=(48, 53), sh=(49, 49), st=-1, curl=1, eyes='u'), dict(dy=-1, h=(50, 42), sh=(51, 35), sk=1, st=1.5, curl=2, eyes='u'),
+       dict(dy=-1, h=(50, 43), sh=(51, 27), sk=2, st=1.5, eyes='u'), dict(h=(49, 45), sh=(51, 21), sk=0, st=1, curl=-1, eyes='u'), dict(h=(49, 46), sh=(51, 17), sk=1, st=1, eyes='u'), dict(h=(49, 46), sh=(51, 16), sk=2, st=1, eyes='u'),
+       dict(h=(49, 46), sh=(51, 18), sk=0, st=1, eyes='u'), dict(h=(49, 46), sh=(50, 23), sk=1, st=.5, eyes='u'), dict(h=(49, 46), sh=(50, 32), sk=2, eyes='o'), dict(dy=1, h=(49, 49), sh=(50, 45), eyes='^', curl=1, st=-.5))
+GP = F({}, dict(h=(54, 40)), dict(h=(53, 39), tilt=1, head=.5, sk=1, eyes='s'),
+       dict(h=(54, 41), eyes='s', tilt=1), dict(h=(56, 46), head=.5), dict(h=(57, 52), head=1, tilt=1), dict(h=(57, 54), sh=0, head=1, tilt=1), dict(h=(54, 52), sh=0, head=1, tilt=0), dict(h=(55, 54), sh=1, c=1, head=1, tilt=1), dict(h=(55, 47), c=1, head=.5), dict(h=(54, 41), c=1, eyes='s', tilt=1),
+       # reach：手缩回缝里，指尖先探出来，伸出来，摊开，勾一勾
+       dict(k=4, sh=0, h=(50, 52), eyes='o'), dict(k=1, sh=0, h=(52, 51), eyes='o', tilt=1), dict(k=2, sh=0, h=(55, 50), eyes='o', tilt=2), dict(k=3, sh=0, h=(55, 50), eyes='o', tilt=2, head=.5), dict(k=5, sh=0, h=(50, 52), eyes='o'))
+CAST = {  # 名字: (函数, 每帧姿势, 太阳在图里哪一侧, 说明)。缸婆在镇上朝左站，翻过来以后亮边正好也在右边
+    'sand_counter': (counter, GP, -1, '缸婆：补缸的，住在一口补满锔钉的破缸里，手从裂缝伸出来，不抓人'),
+    'sand_zhengyi': (zhengyi, ZY, 1, '蒸姨：面铺窗口里捞面，一缸发起来的面，不抓人'),
+    'sand_jiaoshu': (jiaoshu, JS, 1, '焦叔：守窑的，住在一截熏黑的瓦筒里，坐在小床上等饭，不抓人'),
+    'sand_kid': (kid, KD, 1, '豆子：住在一只大茶杯里，抛陶片，不抓人')}
+def frames(n): f, P, sd, _ = CAST[n]; a = [np.array(f(p).im()) for p in P]; return a, [lit(q, sd) for q in a]
+OLDJ = HERE+'/../../../cloud_steam/art/patrol/'; DST = OUT+'/正式'
+def bg_gif(q, bed=None, sc=5):
+    o = Image.new('RGBA', (80, 74), (116, 74, 60, 255)); d = ImageDraw.Draw(o); d.rectangle([0, 64, 80, 74], fill=(70, 42, 36, 255)); d.line([0, 64, 80, 64], fill=(92, 56, 46, 255))
+    if bed is not None: o.alpha_composite(bed, (13, 55))
+    o.alpha_composite(Image.fromarray(q)); return o.resize((80*sc, 74*sc), 0).convert('RGB')
+def out():
+    import json
+    bed = Image.open(HERE+'/../../art/sand_town/逆光/小物件/焦叔的小床.png').convert('RGBA')
+    for n, (_, P, sd, note) in CAST.items():
+        raw, L = frames(n); d = f'{DST}/{n}'; os.makedirs(d, exist_ok=True); c = len(P); J = json.load(open(f'{OLDJ}{n}/{n}.json')); assert c == J['count']+(5 if n == 'sand_counter' else 0)
+        for suf, A in (('', L), ('_素', raw)):
+            sh = Image.new('RGBA', (240, 68*-(-c//3)))
+            for i, q in enumerate(A): sh.paste(Image.fromarray(q), (i % 3*80, i//3*68))
+            sh.save(f'{d}/{n}{suf}.png')
+        J.update(_comment=J['_comment'].replace(J['_comment'].split(' ')[0], 'tools/beings/formal.py'), count=c, cols=3, note=note, eyes=[None]*c, look=[0]*c, tops=[int(np.where(q[..., 3].any(1))[0][0]) for q in L])
+        if n == 'sand_counter': J['anims']['reach'] = dict(frames=[0, 14, 14, 10, 10, 11, 12, 12, 12, 13, 12, 13, 12, 12, 12, 12, 11, 10, 14, 14], loop=False, note='从裂缝里伸手：指尖先探出来，摊开，勾两下，再缩回去。给传送的大缸留的，作者还没定')
+        json.dump(J, open(f'{d}/{n}.json', 'w'), ensure_ascii=False, indent=1)
+        seq = []; [seq.extend(J['anims'][k]['frames']) for k in J['anims']]
+        I = [bg_gif(q, bed if n == 'sand_jiaoshu' else None) for q in L]; w = Image.new('RGB', (400, 370*c)); [w.paste(q, (0, 370*i)) for i, q in enumerate(I)]; pal = w.quantize(255, dither=0); I = [q.quantize(palette=pal, dither=0) for q in I]
+        I[seq[0]].save(f'{DST}/动图_{note.split("：")[0]}.gif', save_all=True, append_images=[I[k] for k in seq[1:]], duration=100, loop=0, disposal=1)
+def scene():
+    from 光 import rgb2lab, lab2rgb
+    A = np.array(Image.open(HERE+'/../../art/sand_town/定调一屏/主次/面铺.png').convert('RGB')); B = A.copy(); yy, xx = np.mgrid[0:270, 0:480]
+    oc = octomask(A)
+    def put(n, i, fx, flip=False, fy=204, mask=None):
+        f, P, sd, _ = CAST[n]; q = np.array(f(P[i]).im()); q = lit(q, sd); x = 36
+        if flip: q = q[:, ::-1]; x = 79-36
+        X, Y = fx-x, fy-63; m = np.zeros((270, 480), bool); m[Y:Y+68, X:X+80] = q[..., 3] > 127; c = np.zeros((270, 480, 3), np.uint8); c[Y:Y+68, X:X+80] = q[..., :3]
+        if mask is not None: m &= mask
+        m &= ~oc; B[m] = c[m]; return m
+    def shade(x0, x1, y=205):
+        z = rgb2lab(B.astype(float)); e = ((xx-(x0+x1)/2)/((x1-x0)/2))**2+((yy-y)/3.2)**2 < 1; e &= (yy >= y) & ~oc; z[e, 0] *= .72; B[e] = np.clip(np.round(lab2rgb(z[e][None]))[0], 0, 255)
+    win = (yy < 180) & (xx > 114) & (xx < 212) & ~((yy >= 175) & (xx > 154) & (xx < 177))
+    put('sand_zhengyi', 7, 163, True, mask=win)
+    bed = Image.open(HERE+'/../../art/sand_town/逆光/小物件/焦叔的小床.png').convert('RGBA'); b = np.array(bed); shade(62, 110); r = B[196:205, 66:110]; k = b[..., 3] > 127; r[k] = b[k][:, :3]; put('sand_jiaoshu', 0, 89)
+    shade(234, 258); put('sand_kid', 5, 246); shade(284, 328); put('sand_counter', 0, 301, True)
+    im = Image.fromarray(B); im.save(DST+'/面铺门口_一屏.png'); im.resize((1920, 1080), 0).save(DST+'/面铺门口_一屏_4倍.png'); return im
+def octomask(A):
+    """底图里的章鱼是画死的：拿换光用的那张章鱼去对，对上的位置就是她，让她挡在后头的人前面"""
+    from 定稿 import octo_lit
+    best = None
+    for sd in (1, -1):
+        for fl in (0, 1):
+            o = octo_lit(sd); o = o[:, ::-1] if fl else o; m = o[..., 3] > 127; ys, xs = np.where(m); C = o[ys, xs, :3].astype(int)
+            for dy in range(120, 160):
+                for dx in range(130, 190):
+                    e = np.abs(A[ys+dy, xs+dx].astype(int)-C).sum(1).mean() if ys.max()+dy < 270 and xs.max()+dx < 480 else 999
+                    if best is None or e < best[0]: best = (e, dx, dy, m)
+    e, dx, dy, m = best; print('章鱼对位', round(float(e), 1), dx, dy); q = np.zeros(A.shape[:2], bool); q[dy:dy+80, dx:dx+96] = m; return q
+def check():
+    """查：半透明、脚底行、碰边、飘着的碎块、挨着的两帧脚动没动"""
+    for n in CAST:
+        for k, q in enumerate(frames(n)[1]):
+            al = q[..., 3]; m = al > 0; lab, c = ndi.label(m, np.ones((3, 3))); sz = sorted(ndi.sum(m, lab, range(1, c+1)))[:-1]; ys, xs = np.where(m); w = []
+            if set(np.unique(al)) - {0, 255}: w.append('半透明')
+            if ys.min() < 1 or xs.min() < 1 or xs.max() > 78: w.append('碰边')
+            if ys.max() != (54 if n == 'sand_jiaoshu' else 63): w.append(f'脚底 {ys.max()}')
+            if sz: w.append(f'单独的块 {[int(z) for z in sz]}')
+            if w: print(n, k, w)
+if __name__ == '__main__':
+    check(); out(); scene()
+    if len(sys.argv) > 1:
+        o = Image.new('RGB', (80*6*5, 68*4*5), (112, 74, 60)); k = 0; pick = {'sand_counter': (0, 5, 10, 11, 12, 13), 'sand_zhengyi': (0, 5, 8, 11, 12, 13), 'sand_jiaoshu': (0, 2, 3, 6, 8, 9), 'sand_kid': (0, 3, 4, 7, 11, 12)}
+        for n in pick:
+            L = frames(n)[1]
+            for i in pick[n]: q = Image.fromarray(L[i]).resize((400, 340), 0); o.paste(q, (k % 6*400, k//6*340), q); k += 1
+        o.save(sys.argv[1])
+        A = np.array(Image.open(HERE+'/../../art/sand_town/定调一屏/主次/面铺.png').convert('RGB')); A[octomask(A)] = (0, 255, 0); Image.fromarray(A).crop((160, 145, 240, 210)).resize((640, 520), 0).save(sys.argv[1]+'.m.png')
