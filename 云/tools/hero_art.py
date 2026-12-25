@@ -551,23 +551,39 @@ def knife(c, x, y, deg, coil=None):
         coil(T, True)
 
 
-def flower(c, x, y):
-    """蔫了一片花瓣的小花"""
-    c.line([(x, y), (x + 1, y - 10), (x - 1, y - 20), (x + 1, y - 27)], 'leaf', 1)
-    c.line([(x + 1, y), (x + 2, y - 10), (x, y - 20), (x + 2, y - 27)], 'leaf', 2)
-    c.put(c.poly([(x + 1, y - 13), (x + 8, y - 19), (x + 12, y - 17), (x + 7, y - 12)]), 'leaf', 2)
-    c.line([(x + 2, y - 13), (x + 10, y - 17)], 'leaf', 3)
-    fx, fy = x + 2, y - 31
-    for i in range(6):
-        t = np.radians(i * 60 - 80)
-        r = 7
-        if i == 2:
-            continue
-        c.put(c.ell(fx + np.cos(t) * r, fy + np.sin(t) * r, 5, 3.7, i * 60 - 80), 'petal', 3 if i in (0, 5, 4) else 2, (1, 1))
-        c.line([(fx, fy), (fx + np.cos(t) * 8, fy + np.sin(t) * 8)], 'petal', 1, None, False)
-    c.put(c.ell(fx, fy, 3.6, 3.4), 'brass', 3)
-    c.put(c.ell(fx + 1, fy + 1, 2, 1.8), 'brass', 2)
-    c.put(c.ell(x + 15, y - 21, 3.8, 2.4, 40), 'petal', 2)              # 掉下来的那片
+def flower(c, x, y, base=0.0, droop=-118.0):
+    """一朵蔫了的花（作者 12-25：不要掉下来的那一瓣，「直接改成一朵蔫了的花，也就是说垂下来一点」）。
+    (x, y) 是攥在手里的那一点；base = 手歪了几度，花梗从手里出来时跟着歪；droop = 梗尖最后朝哪（0 朝上，-90 朝左，±180 朝下）。
+    梗越往上越软，所以弯都在上半截；花头挂在梗尖上，花瓣合拢着往下耷拉。说话立绘里 droop 来回变，就是花头在晃。"""
+    w, c.warp = c.warp, None
+    D = lambda t: np.array([np.sin(np.radians(t)), -np.cos(np.radians(t))])
+    P, th = [np.array([x, y], float)], []
+    for i in range(9):
+        t = base + (droop - base) * (i / 8) ** 2.3
+        th.append(t)
+        P.append(P[-1] + D(t) * (5.4 if i < 6 else 3.4))
+    S = [tuple(q) for q in P]
+    c.line([(q[0] + 1, q[1]) for q in S], 'leaf', 1)
+    c.line(S, 'leaf', 2)
+    # 一片叶子，也耷拉着
+    l0, ld = P[4], D(th[4] + (62 if droop < base else -62))
+    l1, l2 = l0 + ld * 6 + (0, 2), l0 + ld * 10 + (0, 6)
+    c.put(c.poly([tuple(l0), tuple(l1 + (0, -2.2)), tuple(l2), tuple(l1 + (0, 1.6))]), 'leaf', 2)
+    c.line([tuple(l0), tuple(l1), tuple(l2)], 'leaf', 3)
+    # 花头：花托，五片合拢的花瓣，靠外的两片在后面暗一档
+    tip, t = P[-1], th[-1]
+    g = np.array([0, 1.0])                                        # 花瓣没劲了，越靠外越往下坠
+    for k, lv in ((-2, 1), (2, 2), (-1, 2), (1, 3), (0, 3)):
+        d = D(t + k * 34)
+        q = tip + d * (7.6 - abs(k) * .7) + g * abs(k) * 1.4
+        c.put(c.ell(q[0], q[1], 6.4 - abs(k) * .5, 3.4 - abs(k) * .25, np.degrees(np.arctan2(d[1] + abs(k) * .25, d[0]))), 'petal', lv, (1, 1) if k == 0 else (0, 0))
+        c.line([tuple(tip + d * 3), tuple(q + d * 3)], 'petal', max(lv - 1, 0), None, False)
+    e = tip + D(t) * 3.2
+    c.put(c.ell(e[0], e[1], 2.9, 2.6), 'brass', 3)
+    c.put(c.ell(e[0] + .8, e[1] + .8, 1.7, 1.5), 'brass', 2)
+    c.put(c.ell(tip[0], tip[1], 2.3, 2.0), 'leaf', 1)
+    c.put(c.ell(tip[0] - .5, tip[1] - .5, 1.3, 1.1), 'leaf', 2)
+    c.warp = w
 
 
 def coat(c):
@@ -754,9 +770,13 @@ def right_sleeve(c, hi=4):
     sleeve(c, R_ARM, hi=hi)
 
 
-def right_hand(c):
-    """递花的手：三根指头一圈圈握住花梗，拇指搭在上头"""
-    flower(c, 214, 126)
+FLOWER = (214, 126)                                  # 花攥在手里的哪一点
+
+
+def right_hand(c, bloom=True):
+    """递花的手：三根指头一圈圈握住花梗，拇指搭在上头。bloom=False 不画花（说话立绘里花是单独一层，会晃）"""
+    if bloom:
+        flower(c, *FLOWER)
     glove(c, [(216, 118), (229, 118), (234, 128), (232, 140), (226, 146), (216, 145), (211, 134)],
           [[(226, 123, 4.4), (218, 122, 4.4), (212, 123, 4)], [(226, 131, 4.5), (217, 130.5, 4.5), (210, 131, 4.1)], [(226, 139, 4.3), (218, 138.5, 4.3), (212, 139, 3.9)],
            [(230, 125, 4.4), (227, 116, 4.2), (221, 110, 3.7)]],
