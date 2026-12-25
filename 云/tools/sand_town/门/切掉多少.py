@@ -2,11 +2,11 @@
 from 六刻 import *
 def cut(h, q):
     """被墙挡住的：全部几格、帽子（最上面 14 行）几格、最高被切掉几行"""
-    a = draw_her(q)[..., 3] > 127; b = q["body"]; X, Y = int(b.px) - 92 + int(q["dx"]), int(b.py) - 100; f = np.array(wall(h, q, False)[0])[..., 3] > 127; ys, xs = np.nonzero(a); top = ys.min(); y, x = ys + Y - h["at"][1], xs + X - h["at"][0]
+    a = draw_her(q)[..., 3] > 127; b = q["body"]; X, Y = int(b.px) - 92, int(b.py) - 100; f = np.array(wall(h, q, False)[0])[..., 3] > 127; ys, xs = np.nonzero(a); top = ys.min(); y, x = ys + Y - h["at"][1], xs + X - h["at"][0]
     ok = (y >= 0) & (y < f.shape[0]) & (x >= 0) & (x < f.shape[1]); hid = np.zeros(len(ys), bool); hid[ok] = f[y[ok], x[ok]]; d = h["d"]
     return int(hid.sum()), int((hid & (ys < top + 14)).sum()), 101 - int(top), int(xs.max() - xs.min() + 1)
 def run(key):
-    k, n = (key.split("#") + ["0"])[:2]; h = house(k, int(n)); go = Go(h, wait=.8, out=.56, still=.3); R_ = []; TALL = [66, 57, 46, 37]
+    k, n = (key.split("#") + ["0"])[:2]; h = house(k, int(n)); go = Go(h, wait=.8, out=.56, still=.3); R_ = []; TALL = STOOP
     for j, t in enumerate(sorted(go.fr, key=lambda t: (t < 0 and t > -9, abs(t)) if t > -9 else (False, -1))):
         q = go.fr[t]
         if q["behind"]: 

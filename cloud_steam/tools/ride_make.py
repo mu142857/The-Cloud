@@ -7,7 +7,8 @@
   sit    175 格  站在哪 5 档 × 身子晚几格 -3～3 × 帽子再晚几格 -2～2
   sit_in  10 格  站在哪 × 往回缩两步的身子
   out     20 格  站在哪 × 搭在筐外的触手晃四步
-  out_in  10 格  站在哪 × 往回缩两步的触手"""
+  out_in  10 格  站在哪 × 往回缩两步的触手
+  tumble  14 格  被吹落地：0～3 往背后仰过去再弹回来  4～7 坐住、帽子歪着  8～11 扶正  12、13 起身。画法在 tumble_sim.py"""
 import sys, json, math
 from pathlib import Path
 import numpy as np
@@ -15,6 +16,7 @@ from PIL import Image
 sys.dont_write_bytecode = True
 C = Path(__file__).resolve().parents[1]; A = C.parent / "云/art/sand_town"; sys.path.insert(0, str(A / "主角/_design"))
 from ride_sim import hook, sack, basket, pad, over, H, W
+from tumble_sim import tumble, N
 RX = [-10, -5, 0, 5, 10]; cells, at = [], {}
 def ghost(im, *near):
     """别的层盖着或者挨着的地方标成 110"""
@@ -40,6 +42,7 @@ for rx in RX:
     for i in range(4): q = basket(0, 0, i*P/2, rx); add("out", ghost(q["筐外"], q["筐里"]))
 for rx in RX:
     for p in (.35, .75): q = basket(0, 0, 0., rx, 0., p); add("out_in", ghost(q["筐外"], q["筐里"]))
+for i in range(N): add("tumble", tumble(i))
 box = []
 for im in cells: ys, xs = np.nonzero(im[..., 3]); box.append((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1) if len(xs) else (0, 0, 1, 1))
 WIDE = 1024; x = y = row = 0; place = [None] * len(cells)

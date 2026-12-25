@@ -146,6 +146,12 @@ func off_rope() -> void:
 	brace = 0.0
 	for l in legs: l.free = false
 
+## 从坐着站起来：先蹲着，自己弹直
+func rise() -> void:
+	sit = 3.0
+	_sit_v = 0.0
+	bob = 1.0
+
 func roped(x: float) -> bool:
 	return x > cord.x and x < cord.y
 

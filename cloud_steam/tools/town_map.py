@@ -102,8 +102,8 @@ def backdrop(im):
         t = Image.open(ROOT / l["pic"][6:]).convert("RGBA")
         if faded(l) < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * faded(l))))
         cx, cy = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else CAM      # 暗渠那间：从它自己的左上角算，街面低几像素（scripts/area.gd 的 _sync_backdrop）
-        if SHOT: cx = min(max(cx, f["reach"][0]), f["reach"][1])                          # 左右也夹住，和 scripts/backdrop.gd 的 sync 一样：不夹的话世界东头远坡会断一截
         a, b = f["reach"][2:]; cy = min(max(cy, a), b) if DEEP else min(max(cy + rise(cx), a), b) if SHOT and NEW else cy
+        if SHOT: cx = min(max(cx, f["reach"][0]), f["reach"][1])                          # 左右也夹住，和 scripts/backdrop.gd 的 sync 一样：不夹的话世界东头远坡会断一截
         if TINT and NEW: t = dim(t, [.96, .74, .66] if l["speed"][0] < .3 else [.94, .7, .62])
         x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]) + lean(l["name"]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])
         if SHOT:
@@ -205,6 +205,12 @@ def things(im, f, l, y0, x0, behind):
 
 
 CLOCK = None                                                                  # 第几秒，看风吹到哪了。None = 没有风
+def warm(t, k):
+    """长影子淡到 k 成：光变透明，深紫压在亮沙上会发灰，所以越淡，深色越往暖褐走。和 scripts/air.gdshader 的 pale 一样"""
+    import numpy as np
+    a = np.array(t).astype(float); g = lambda x, y, v: (lambda u: u * u * (3 - 2 * u))(np.clip((v - x) / (y - x), 0, 1))
+    m = (1 - g(.35, 1., k)) * (1 - g(.22, .42, a[..., :3].mean(-1) / 255)); a[..., :3] += (np.array(PALE) - a[..., :3]) * m[..., None]; a[..., 3] *= k; return Image.fromarray(a.round().astype(np.uint8))
+PALE = (158, 70, 34)
 def wides(im, slots, open_):
     import swing
     for w in J["wide"] if J else []:
@@ -225,7 +231,7 @@ def wides(im, slots, open_):
         if "sunny" in w and SHOT:
             import numpy as np
             L = json.loads((ROOT / "data/sky.json").read_text())["走法"]["地上"]["影浓"]; k = float(np.interp(CAM[0], *zip(*L)))
-            if k < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * k)))
+            if k < 1: t = warm(t, k)
         if "fade_y" in w and SHOT:
             u = lambda a, b: min(1, max(0, (CAM[1] - a) / (b - a))); g = lambda v: v * v * (3 - 2 * v); k = g(u(*w["fade_y"][:2])) * (1 - g(u(*w["fade_y"][2:])))
             flat, h = w.get("flat", [0, 0]), w["size"][1]; y = min(y, CAM[1]) if flat[0] else y; y = max(y, CAM[1] + 270 - h) if flat[1] else y        # 和 stream.gd 一样：平边贴着屏幕，换层整件挪出去

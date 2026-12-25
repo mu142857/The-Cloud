@@ -33,7 +33,8 @@ const AIR_MIN := 0.08
 const LOW := {"sand_huaishu/gang": 2.0, "sand_huaishu/tuo": 2.0, "sand_huaishu/pi": 2.0, "sand_huaishu/yan": 2.0, "sand_huaishu/piao": 2.0, "sand_huaishu/bank": 2.0, "sand_zhenxi/che": 2.0,
 	"sand_yaopo/pu": 2.0, "sand_yaopo/peng": 2.0, "sand_ji_s2/bu": 2.0, "sand_ji_s3/gu": 2.0, "sand_ji_s3/zhan": 2.0, "sand_ji_s4/liang2": 2.0, "sand_ji_x4/cha": 2.0, "sand_qu_x2/tao": 2.0}      # 屋顶比她矮几格，进去自己坐低
 const KILN := "sand_yaopo/yao"      # 凉了的窑：矮 9～22 格，摊平了钻
-const SQUASH := [0, 3, 6, 8]         # 挤门洞缩到第几格，下摆往下坐几格，和 hero.png 第 6 行对着
+const STOOP := [66, 57, 51, 46, 41, 36, 31]      # 进矮门弯腰弯到第几格，帽顶离脚底多高。图是 hero.png 第 7 行，../云/art/sand_town/主角/_design/stoop_sim.py 画的
+const SQUASH := [0, 2, 4, 6, 7, 8, 9]             # 弯到这一格，下摆往下坐几格
 const FOLD := [45, 34, 50, 38, 31, 42, 48]      # 坐低的时候先叠掉大衣哪几行
 const GRIP := {"held_up": [[-14, -32], [-10, -35], [-7, -38]], "held": [[-5, -38], [-5, -38], [-5, -38], [-5, -38], [-5, -37], [-5, -37], [-5, -37], [-5, -37]],
 	"held_walk": [[-5, -37], [-5, -38], [-5, -38], [-5, -37], [-5, -37], [-5, -38], [-5, -38], [-5, -37]], "held_down": [[-8, -32]]}      # 后领被攥住的那一点，和老章鱼同一个地方
@@ -82,7 +83,9 @@ var _take_t := 0.0
 var _take_sec := 0.0
 var _take_back := -1.0
 var _door := ""
-var _door_i := 0                    # 挤门洞缩到第几格，0 = 没缩
+var _door_i := 0                    # 进矮门弯到第几格，0 = 站直
+var _door_to := 0                   # 该弯到第几格，一格一格过去
+var _door_t := 0.0
 var _door_wide := 1.0
 var _anim := 0.0
 var _air_t := 0.0
@@ -338,6 +341,11 @@ func _free(dt: float, at: Vector2) -> void:
 	b.sneak = false
 	b.narrow = minf(_door_wide, clampf(minf(at.x - _ends.x, _ends.y - at.x) / 30.0, 0.5, 1.0))
 	b.low = _roof.x
+	_door_t += dt
+	if _door_i != _door_to and _door_t >= (0.03 if _door_to > _door_i else 0.045):      # 弯下去两帧一格，直起来三帧一格
+		_door_i += signi(_door_to - _door_i)
+		_door_t = 0.0
+	if player.carried or player.state != "ground": _door_i = 0
 	if not player.carried: b.tuck = -float(SQUASH[_door_i])
 	b.flat = move_toward(b.flat, 0.0 if player.carried or player.state == "climb" else _roof.y, dt / 0.45)
 	if player.carried or player.state == "climb": b.off_rope()
@@ -391,6 +399,13 @@ func _carried(dt: float, at: Vector2) -> void:
 	if how != "curl" and b.mode == "curl":
 		b.curl_end()
 		_ck = 0.0
+	if _ask == "tumble":                                      # 被吹落地：图放着的时候，底下先站好等着接
+		_feel(at)
+		if b.mode != "ground":
+			b.pos = at
+			b.land(0.0)
+		b.walk(dt, at, 0.0, 0, false)
+		return
 	if how == "" or GRIP.has(how):                           # 吸在光里、被吹着走 / 被警察提着后领
 		_feel(at)
 		_scruff = how != ""
@@ -521,6 +536,11 @@ func hooked(stage: String) -> void:
 	_stage = stage
 	_ride_t = 0.0
 
+## 被吹落地，每个物理帧叫一次，第一次叫算落地那一刻，不叫就收：往背后仰过去、弹回来坐住、扶正帽子、站起来，一共 1.6 秒。
+## 身子往背后滚（player.facing 不变），脚底在 player.feet()。前 0.4 秒往背后滑十几像素更像真的，不滑也行
+func tumbled() -> void:
+	_ask = "tumble"
+
 ## 钩子该咬在哪（世界坐标）：后领
 func nape() -> Vector2:
 	return player.feet() + Vector2(-14 * player.facing, -38)
@@ -549,12 +569,18 @@ func _riding(dt: float) -> bool:
 	if kind == "": return false
 	_ride_t += dt
 	var n := int(_ride_t / MS + 0.001)
+	if kind == "tumble" and n >= 14:                          # 图放完了：剩下的是她自己站直
+		if _spr.texture == _ride_tex[0]:
+			_spr.texture = _vp.get_texture()
+			b.rise()
+		return false
 	var first: Dictionary = _ride_book.first
 	var at := (player.feet() as Vector2).round()
 	if kind == "hook":
 		at = Vector2(b.px, b.py)
 		var i := mini(n, 3) if _stage == "bite" else 4 + n % 6 if _stage == "fly" else 16 + mini(n, 3) if _stage == "land" else 10 + n if n < 2 else 12 + (n - 2) % 4
 		_lay(0, int(first.hook) + i, player.facing < 0)
+	elif kind == "tumble": _lay(0, int(first.tumble) + n, player.facing < 0)
 	elif kind == "sack":
 		_press = move_toward(_press, _sack.y, dt / 0.2)
 		var v := n / 3 % 2 if _press < 0.25 else 2 if _press < 0.75 else 3 + n / 3 % 2
@@ -618,10 +644,15 @@ func let_go() -> void:
 	if state != FREE: return
 	b.land(200.0)
 
-## 进出门：touch 近处那条搭着门沿 / fold 收拢了从洞里过 / out 挤出来 / "" 完了
-func door_pose(pose: String, _k: float, i := 0, wide := 64.0) -> bool:
+## 进出门：touch 近处那条搭着门沿 / fold 弯着腰从洞里过 / out 出来了直起腰 / "" 完了。
+## high = 门洞顶离脚底几像素，每帧给（touch 的时候就给，一按就开始弯）：放得下多高就弯到多高，弯到底 0.2 秒，直起来 0.3 秒。不给就按 i：0 站直、1～3 越来越低
+func door_pose(pose: String, _k: float, i := 0, wide := 64.0, high := -1.0) -> bool:
 	_door = pose
-	_door_i = clampi(i, 0, 3) if pose in ["fold", "out"] else 0
+	_door_to = [0, 1, 3, 5][clampi(i, 0, 3)] if pose in ["fold", "out"] else 0
+	if pose != "" and high >= 0.0:
+		_door_to = 0
+		while _door_to < STOOP.size() - 1 and float(STOOP[_door_to]) > high:
+			_door_to += 1
 	_door_wide = clampf(wide / 60.0, 0.35, 1.0) if pose == "fold" else 1.0
 	return true
 
@@ -651,7 +682,7 @@ func _show() -> void:
 	var left := int(f < 0)
 	var x := 51.0 if f < 0 else 54.0
 	# 触手
-	var roll: bool = _door_i == 3 and b.mode == "ground"                  # 最矮的门洞：卷成三个圆卷
+	var roll: bool = _door_i >= 5 and b.mode == "ground"                  # 最矮的门洞：卷成三个圆卷
 	if roll: b.rolls()
 	for l in b.legs:
 		var thin := (2.1 if l.i == 4 else 1.6) if climb else 1.0
@@ -714,7 +745,7 @@ func _show() -> void:
 		var n := roundi(minf(b.flat * 1.5, 1.0) * 8.0)
 		if b.flat >= 1.0: n += roundi(sin(b.walked * 0.11))              # 一伸一缩
 		_show_low(Vector2(x, 30.0 + roundf(b.bob * 0.5)), left, n, minf(b.flat, _behind_her()), roundf(b.flat * (3.0 if absf(b.vel) > 8.0 else 1.0)) * f)
-	elif _door_i > 0 and b.mode == "ground": _show_still(Vector2(_door_i - 1, 6), Vector3(x, 30.0, left), 0.0)
+	elif _door_i > 0 and b.mode == "ground": _show_still(Vector2(_door_i - 1, 7), Vector3(x, 30.0, left), 0.0)
 	else: _show_coat(x, left)
 	_shadow_spots()
 

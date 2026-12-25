@@ -52,6 +52,7 @@ var talk: Node2D
 var game: Control                    # 偷窃小游戏，开着的时候才有
 var ears: Node2D                 # 暗渠里的小耳朵（ears.gd）
 var drinker: Node2D              # 塌井里大喝水的（drinker.gd）
+var big_ear: Node2D              # 凉沟楼梯上的大耳朵（big_ear.gd）
 var _breath := {}                # 大喝水的一口气几秒，抄自 data/ears.json
 var pickings: Node2D             # 三处偷（pickings.gd），没有就照平常算
 var cue := "plain"               # 那一下他看不看得见：blind / plain / stare。包拉开的头一秒演出来
@@ -277,6 +278,7 @@ func _fly() -> void:
 	pickings = null
 	ears = null
 	drinker = null
+	big_ear = null
 	if a == null or a.stream == null or not main.newlook or not main.patrol_on or not main.player.look.can_hide(): return
 	if Array(OS.get_cmdline_user_args()).any(func(q): return q == "--nodrone" or q.begins_with("--lawtest")): return
 	if not a.stream.blocks.any(func(b): return b.id == "sand_ganji"): return
@@ -306,6 +308,11 @@ func _fly() -> void:
 	ears = EARS.new()
 	a.add_child(ears)
 	ears.build(self)
+	var listener: GDScript = load("res://scripts/big_ear.gd") if ResourceLoader.exists("res://art/newlook/big_ear/听_朝下.png") else null      # 不 preload：它编不过也不连累这里
+	if listener != null and listener.can_instantiate():
+		big_ear = listener.new()
+		a.add_child(big_ear)
+		big_ear.build(self)
 
 ## 大喝水的堵住了没有：正憋着，或者已经瘫了
 func choked() -> bool:
@@ -435,6 +442,7 @@ func _physics_process(dt: float) -> void:
 	# 镜头：带弹簧的平滑，起步和停下都是慢的
 	var up: float = scale.look_up() if is_instance_valid(scale) else 0.0          # 走近大秤，镜头抬一点，看得见锅顶
 	var side: Vector2 = drinker.look() if is_instance_valid(drinker) else Vector2.ZERO      # 走近塌井，往它那边挪
+	if is_instance_valid(big_ear): side += big_ear.look()      # 站在水帘台上，抬一点看得见喇叭朝哪边
 	_cam_v += ((_cam_to + Vector2(0, -up) + side - cam_off) * 36.0 - _cam_v * 12.0) * dt
 	cam_off += _cam_v * dt
 	for f in _flying: f.t += dt
@@ -498,6 +506,7 @@ func whistle(from: Node2D, x: float) -> void:
 ## 有东西响了（touch.gd 叫）：at 在哪响（世界坐标），far 传多远。只有同一层的听得见
 func noise(at: Vector2, far: float) -> void:
 	if is_instance_valid(drinker): drinker.hear(at, far)
+	if is_instance_valid(big_ear): big_ear.hear(at, far)
 	for o in police():
 		if absf(o.position.x - at.x) > far or absf(float(o.ground_fn.call(at.x)) - at.y) > float(o.rule.tall): continue
 		o.hear_noise(at.x)
@@ -513,7 +522,7 @@ func things_near(o: Node2D) -> Array:
 		for k in main.area.town._live:
 			for i in main.area.town.props_in(k):
 				var q: Dictionary = main.area.town.props[i]
-				if q.node == null or not main.area.town.shown(q): continue
+				if q.node == null or not main.area.town.shown(q) or str(q.spec.id).contains("垫石_"): continue      # 垫在东西底下的石头不算一件
 				var w: float = q.node.texture.get_width()
 				var x: float = q.spec.at[0] + w / 2.0
 				if absf(x - o.last_x) > 110.0 or w > 80.0 or absf(x - p.position.x) < 16.0 and not out.is_empty(): continue

@@ -214,6 +214,7 @@ func _follow(w: Dictionary, night: float) -> void:
 	w.node.position = on.node.position + w.at - on.at
 	w.node.modulate.a = on.node.modulate.a * night
 	if w.spec.has("cells"): w.node.frame = on.node.frame
+	elif w.spec.has("hang"): w.node.blow(area.main.clock, _still())      # 和底下那件同一套数、同一个位置，晃到一处
 
 ## 风还剩几成：飞碟还没露头，布先慢慢停住
 func _still() -> float:

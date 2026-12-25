@@ -18,6 +18,7 @@ SMALL = ROOT / "../云/art/sand_town/逆光/集市小件"       # 桥底下的�
 LITTLE = json.loads((SMALL / "件.json").read_text())
 SAME = {"鼓楼顶的木箱": "鼓楼_箱"}                      # 小物件在那边叫别的名字
 MOVED = ROOT / "../云/art/sand_town/踩上去会动/集市/抠好的"      # 梯子、挂铺归 scripts/hang.gd 画，这几张里没有它们（云/tools/sand_town/踩上去会动/拆集市.py）
+LATE = ROOT / "../云/art/sand_town/沙漠房子/待审/集市"     # 过了审、原图还没换的，先用这儿的：桥底木/抠好的/<块>_lower（斜撑、木柱，集市_桥底木.py），坡背土/<块>_main（两道坡背后的土，集市_坡背土.py）。集桥.py 重跑过要再跑这两个
 ON = (ROOT / "art/newlook/踩上去会动/集市/件.json").exists()      # 零件拷进游戏了才用拆过的，不然梯子会凭空不见
 thing = lambda n: MOVED / f"{n}.png" if ON and (MOVED / f"{n}.png").exists() else THINGS / f"{n}.png"
 town = lambda at: [at[0] - CORNER[0], at[1] - CORNER[1]]
@@ -28,6 +29,10 @@ SPAN = (min(q[0] for q in RECT.values()), min(q[1] for q in RECT.values()), max(
 def pic(blk, n):
     f = LAND / blk / f"{n}.png"
     if ON and (MOVED / f"{blk}_{n}.png").exists(): f = MOVED / f"{blk}_{n}.png"
+    for q in (LATE / "桥底木" / ("抠好的" if ON else "") / f"{blk}_{n}.png", LATE / f"坡背土/{blk}_{n}.png"):
+        if q.exists():
+            assert n != "main" or f.stat().st_mtime < q.stat().st_mtime, f"{f} 比 {q} 新：先跑 云/tools/sand_town/沙漠房子/集市_坡背土.py，不然新改的会被旧底图盖回去"
+            f = q
     if not f.exists(): return None
     a = np.array(Image.open(f).convert("RGBA")); assert a.shape[:2] == RECT[blk][3:1:-1], f
     return a

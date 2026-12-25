@@ -1,10 +1,9 @@
-"""面铺和拉坯铺的四位放进真画面里看（不开 Godot）：python3 -B mian_place.py 旧 | 新。打光照 air.gd 的算法"""
+"""面铺和拉坯铺的四位放进真画面里看（不开 Godot）：python3 -B mian_place.py 旧 | 新 | 动。打光照 air.gd 的算法"""
 import sys; WH = sys.argv[1]; sys.argv = ['x', '无']; sys.dont_write_bytecode = True
 import tou_place as T, crowd_place
 from tou_place import *
-if WH == '新':                                                                                        # 蒸姨往右挪，脸从两个人中间露出来；world.json 没动，只在内存里试
-    real = Path.read_text; Path.read_text = lambda s, *a, **k: real(s, *a, **k).replace('"who": "sand_zhengyi", "at": 287', '"who": "sand_zhengyi", "at": 304') if s.name == 'world.json' else real(s, *a, **k)
 WHO = {'keng': ('sand_dakeng', None, '大坑'), 'er': ('sand_erkeng', None, '二坑'), 'yuan': ('sand_zhiyuan', 'mian', '小职员'), 'man': ('sand_manyi', 'pi', '满姨')}
+SPOT = {'mo': (('sand_ji_x2', 'morning', [6700, 370], (7010, 508)), ('sand_ji_x4', 'evening', [8900, 390], (9240, 528))), 'bie': (('sand_ji_x3', 'afternoon', [7850, 790], (8150, 948)), ('sand_ji_x3', 'evening', [8250, 800], (8380, 958)))}; WHO2 = {'mo': 'sand_scribe', 'bie': 'sand_junkman'}
 RES = {r['who']: r for r in J(游 / 'data/world.json')['planets']['sand']['residents'] if r['who'].startswith('sand_')and 'noon' in r['when']}
 def scene(n, cam, hero):
     who, house, name = WHO[n]; crowd_place.INSIDE = bool(house); T.WHERE = 'sand_huaishu'; draw, X, Y = stage(cam, who, hero, 'noon'); f = RES[who]['facing']
@@ -25,6 +24,28 @@ if WH == '新':
     import mian
     C = {n: tou.cells(n) for n in mian.MINE}; q = lambda n, i: (n, C[n][i][0]); P = []
     a = scene('keng', [70, 200], (216, 400)); b = scene('yuan', [170, 200], (490, 400)); c = scene('man', [470, 200], (850, 400))
-    P = [('大坑 二坑：现在的', a([('keng', None), ('er', None)])), ('换上新的', a([q('keng', 0), q('er', 0)])), ('一碗倒进嘴里；面挑得老高', a([q('keng', 1), q('er', 1)])), ('小职员：现在的', b([('yuan', None)])), ('换上新的', b([q('yuan', 0)])), ('只挑一根', b([q('yuan', 1)])), ('满姨：现在的', c([('man', None)])), ('换上新的', c([q('man', 0)])), ('闭着眼赶苍蝇', c([q('man', 1)]))]
+    P = [('大坑 二坑：现在的', a([('keng', None), ('er', None)])), ('换上新的', a([q('keng', 0), q('er', 0)])), ('一碗倒进嘴里；面挑得老高', a([q('keng', 7), q('er', 6)])), ('小职员：现在的', b([('yuan', None)])), ('换上新的', b([q('yuan', 0)])), ('只挑一根', b([q('yuan', 6)])), ('满姨：现在的', c([('man', None)])), ('换上新的', c([q('man', 0)])), ('闭着眼赶苍蝇', c([q('man', 8)]))]
     bx = [(130, 110, 330, 215)]*3+[(140, 110, 340, 215)]*3+[(150, 110, 350, 215)]*3; board([(t, z.crop(k)) for (t, z), k in zip(P, bx)], D / '面铺四位_静图_4倍.png')
     w = I.new('RGB', (1440, 540)); [(w.paste(P[k][1], (480*i, 0)), w.paste(P[k][1].convert('L').convert('RGB'), (480*i, 270))) for i, k in enumerate((1, 4, 7))]; w.save(D / '面铺四位_静图_原大和去色.png')
+
+if WH in SPOT:                                                                                        # 墨哥、老瘪：两个地方都放一遍
+    import mian; real = Path.read_text; Path.read_text = lambda s, *a, **k: real(s, *a, **k).replace('"seat": 1, ', '') if s.name == 'world.json' else real(s, *a, **k)      # 凳子下面自己画在人后头
+    st = np.zeros((11, 13, 4), np.uint8); st[0] = (176, 141, 112, 255); st[1:3] = (143, 111, 88, 255); st[3:, [0, 1, 9, 10]] = (111, 84, 69, 255); C = tou.cells(WH); who = WHO2[WH]; P = []; Q = []
+    T0 = {'mo': (('写着', 0), ('咬着笔杆想', 1), ('从背上拔一根', 2)), 'bie': (('理货', 0), ('停下来竖着听', 1), ('把铃抱进怀里', 2), ('挨个摇一遍', 3))}[WH]
+    for k, (area, part, cam, hero) in enumerate(SPOT[WH]):
+        r_ = next(x for x in J(游 / 'data/world.json')['planets']['sand']['residents'] if x['who'] == who and part in x['when']); crowd_place.INSIDE = bool(r_.get('house')); T.WHERE = area; draw, X, Y = stage(cam, who, hero, part); f = r_['facing']; print(part, X, Y, f, r_)
+        lit = lambda q: shine(q, X, Y-1, f < 0, cam, area, 0., f"{area}/{r_['house']}" if r_.get('house') else None); d = lambda q: draw([(np.zeros((68, 80, 4), np.uint8), f, 0)], ([(st if f > 0 else st[:, ::-1], X+(-10 if f > 0 else -3), Y-11)] if WH == 'mo' else [])+[(lambda z: (z[0], int(z[1]), int(z[2])))(lit(q))]); old = cellof(游 / 'art/patrol', who, 0)
+        bx = X-cam[0]; by = Y-cam[1]; box = (bx-90, by-82, bx+90, by+18); z = [('现在的', d(old))]+[(t, d(C[i][0])) for t, i in T0]; P += [((('早上 ', '傍晚 ')[k] if WH == 'mo' else ('下午 ', '傍晚 ')[k])+t, q.crop(box)) for t, q in z]; Q += [z[0][1], z[1][1]]
+    nm = {'mo': '墨哥', 'bie': '老瘪'}[WH]; board(P, D / f'{nm}_静图_4倍.png', cols=len(T0)+1); w = I.new('RGB', (1920, 540)); [(w.paste(q, (480*i, 0)), w.paste(q.convert('L').convert('RGB'), (480*i, 270))) for i, q in enumerate(Q)]; w.save(D / f'{nm}_静图_原大和去色.png')
+
+if WH == '动':                                                                                        # 四位的动作：平时放一遍，接招牌动作，每格 100 毫秒
+    import mian
+    C = {n: tou.cells(n) for n in mian.DO}; q = lambda n, i: (n, C[n][i][0]); a = scene('keng', [70, 200], (216, 400)); b = scene('yuan', [170, 200], (490, 400)); c = scene('man', [470, 200], (850, 400))
+    BX = dict(a=(130, 110, 330, 215), b=(140, 110, 340, 215), c=(150, 110, 350, 215)); A = {n: mian.DO[n][2] for n in mian.DO}; fr = lambda n, *k: sum(([i for i in A[n][x]['frames'] for _ in range(1+(x == 'idle' and A[n][x]['frames'][0] != A[n][x]['frames'][1]))] for x in k), [])
+    P = [('河马瞟一下', a([q('keng', 3), q('er', 2)]), 'a'), ('端起来；筷子伸进碗', a([q('keng', 5), q('er', 4)]), 'a'), ('整个倒进嘴里；挑到顶', a([q('keng', 7), q('er', 6)]), 'a'), ('鼓着腮帮子嚼；张嘴', a([q('keng', 9), q('er', 8)]), 'a'), ('手背抹嘴；嘴袋一沉', a([q('keng', 12), q('er', 11)]), 'a'),
+         ('伸长脖子张望', b([q('yuan', 2)]), 'b'), ('挑起一根', b([q('yuan', 6)]), 'b'), ('一点一点吸', b([q('yuan', 8)]), 'b'), ('按按嘴角', b([q('yuan', 10)]), 'b'), ('看有没有人看他', b([q('yuan', 12)]), 'b'),
+         ('睡着，背一起一伏', c([q('man', 2)]), 'c'), ('苍蝇落在鼻子上', c([q('man', 4)]), 'c'), ('闭着眼挥', c([q('man', 8)]), 'c'), ('垂下去', c([q('man', 11)]), 'c'), ('睁一只眼', c([q('man', 12)]), 'c')]
+    board([(t, z.crop(BX[k])) for t, z, k in P], D / '面铺四位_动作_4倍.png', cols=5)
+    c3 = lambda z, k: z.crop(BX[k])
+    k = fr('keng', 'idle', 'eat'); e = fr('er', 'idle', 'idle', 'eat'); n = max(len(k), len(e)); k += [0]*(n-len(k)); e += [0]*(n-len(e)); m = {}; film([m.setdefault((i, j), c3(a([q('keng', i), q('er', j)]), 'a')) for i, j in zip(k, e)], D / '动图_大坑二坑.gif')
+    for z, sc, kk, nm in (('yuan', b, 'b', '小职员'), ('man', c, 'c', '满姨')): x = fr(z, 'idle', 'eat' if z == 'yuan' else 'shoo'); m = {i: c3(sc([q(z, i)]), kk) for i in sorted(set(x))}; film([m[i] for i in x], D / f'动图_{nm}.gif')

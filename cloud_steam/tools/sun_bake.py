@@ -43,10 +43,12 @@ def beam(q):
     if "只" in q: u, v, k, l = q["只"]; b = np.zeros_like(a); z = np.s_[max(v - Y, 0):v - Y + l, max(u - X, 0):u - X + k]; b[z] = a[z]; a = b
     return a
 def shed(s, b):
-    """「棚」：头上有遮的那几列，整列填满，两边抹开 44 格：她跑过去正好 0.3 秒"""
-    k = np.zeros(b[2])
-    for q in s.get("棚", []): k = np.maximum(k, shape(q, b).any(0))
-    k = np.convolve(np.pad(k, 22, "edge"), np.ones(45) / 45, "valid"); return np.broadcast_to((k * 255).round().astype(np.uint8), (b[3], b[2]))
+    """「棚」：图从棚顶填到地面。最上面一行记棚顶比这一框的底高几格（两边空的地方照最近的），别的行记几成，两边抹开 44 格：她跑过去正好 0.3 秒"""
+    k = np.zeros(b[2]); up = np.zeros(b[2]); tall = [b[0], b[1] + b[3] - 255, b[2], 255]
+    for q in s.get("棚", []): m = shape(q, tall); a = m.any(0); up = np.where(a & (k == 0), 255 - m.argmax(0), up); k = np.maximum(k, a)
+    if not k.any(): return np.zeros((b[3], b[2]), np.uint8)
+    x = np.arange(b[2]); on = np.nonzero(k)[0]; n = np.searchsorted(on, x).clip(1, len(on) - 1) if len(on) > 1 else np.zeros(b[2], int); l = on[n - 1] if len(on) > 1 else on[n]; up = up[np.where(x - l < on[n] - x, l, on[n])]
+    k = np.convolve(np.pad(k, 22, "edge"), np.ones(45) / 45, "valid"); o = np.tile((k * 255).round(), (b[3], 1)); o[0] = up; return o.astype(np.uint8)
 def block(s):
     """返回 遮罩图、光的图（没有就是 None）、光的框"""
     b = s["框"]; x, y, w, h = b; r = np.full((h, w), (0, 110, 255)[s.get("底", 0)], np.uint8); g = np.zeros((h, w), np.uint8); f = np.zeros((h, w), np.uint8); L = np.zeros((h, w, 4), np.uint8)

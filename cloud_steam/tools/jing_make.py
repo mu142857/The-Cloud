@@ -262,14 +262,17 @@ bit("人前", ["main", 10])
 # 后面写的是这一段顶掉的旧东西：旧的剪影，和这几块自己那张 front.png。为什么留、为什么去看 云/docs/砂岩星球/打磨/前景单子.md
 FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"], "屋顶": [], "上街": ["最前_上街"], "晒场": [], "窑坡": ["坡/最前"], "土坑": ["sand_tukeng"], "地下": [], "老窑": [], "暗渠": [], "暗上": [], "赶集": []}
 HOLD = set()                                      # 先别接的写在这儿（图的名字）：退回重画的时候用
-STAY = {"倒罐"}                                   # 过了审、已经在游戏里，画的人又在改：新的没过之前用游戏里现在这张。过了就删掉
+STAY = {"风蚀石"}                                 # 已经在游戏里，画的人还在改：改好之前用游戏里现在这张。好了就删掉
 MOVE = {"仙人掌": {"at": [2650, -1755]},      # 仙人掌：往西挪 136，原来正好盖住从深井盖上冲下来的茶桌
     "花栏": {"at": [280, 151]}}      # 花栏：往西挪 80，原来那盆大叶子正好挡住银行的门（570, 180）
 # 接的时候挪过位置的写在这儿：{图的名字: {"at": …, "fade_y": …}}。画的人改了位置就从这儿删掉（第三轮的四件都已经并进它的 json）
 FQ = SRC / "前景/样张"
 REDO, REDONE = SRC / "前景/重画", {"货堆", "篷布_动", "前景_一筐瓜", "前景_石榴", "前景_鱼干", "前景_旧鼓", "前景_花盆", "食槽", "地窖缸", "地窖缸_翻", "瓜藤", "瓜藤_翻", "竹匾_翻", "仙人掌", "撑脚", "瓦垛", "龙舌兰", "破盆",
-    "倒罐", "封口缸", "染布_动", "根帘_动", "根帘_翻_动", "兽骨", "稻草人_动", "大风筝_动", "船壳圈"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
+    "倒罐", "封口缸", "染布_动", "根帘_动", "根帘_翻_动", "兽骨", "稻草人_动", "大风筝_动", "船壳圈",
+    "翻倒的车_动", "水草_动", "近蕨_动", "风蚀石", "大叶_动", "陶管_动", "独轮车", "车轮", "龙舌兰", "前景_挂着的席子", "前景_辣椒蒜", "前景_伞"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
 TALL = {k: v for k, v in read(REDO / "补头尾/补头尾.json")["件"].items() if k in ("木柱_动", "窑口", "石拱", "滑轮架_动", "大风筝_动", "粗根")}      # 补了头尾的：照它的左上角和大小，露出来的高矮还是 edges() 算
+TALL |= {k: v for k, v in read(REDO / "第7轮.json")["件"].items() if k not in TALL}      # 第 7 轮连左右一起补了的，大小、左上角都变了
+LOOSE = {"翻倒的车", "水草", "近蕨"}      # 底边是散开的碎土，不是一刀平的：不用贴着屏幕边，换层时照样往下沉
 gone = {o for v in FRONT.values() for o in v}
 off = lambda n: {"look": "old"} if n in gone else {}
 slope("最前", ["最前", 0], **off("坡/最前"))
@@ -299,15 +302,19 @@ def glow(src):
 
 
 INNER = {"晾绳": 163, "席檐": 163, "木柱": 163, "滑轮架": 18}      # 有人站得住的地方（缸婆家屋檐、上街东口）正好在放长的那一段里，会半露：这几件往里放，到这个数全出来
+REST = {"稻草人": {0: -235, 1: -195}, "风蚀石": {2: -1650, 3: -1610}, "篷布": {0: 113, 2: 227, 3: 267}}      # 镜头会停在淡到一半的高低上（晒场 -193，塌井东台阶最低 -1657，棚顶 112），站着就是个鬼影：把数挪到停不住的地方。tools/fade_check.py 查
 def edges(name, im, y, fy):
     """换层时怎么走。淡得太急的（不到 30 格）往外放到 40 格：图边会露出来的那一头，stream.gd 的 _stick 让它贴着屏幕边。
     flat = 上边、下边是不是贴着屏幕边的；leave = 不淡，整件挪出画面：-1 从屏幕上头挂下来的往上提，1 从底下立上来的往下沉。两头都贴着的（柱子、窑口）挪哪边都会露出切口，照旧淡"""
     flat = [abs(fy[0] - y) < 1, 0 <= y + im.height - 270 - fy[3] < 20]; fy = list(fy)          # 规矩：挂着的第一个数 = 图的上边，立着的最后一个数 = 图的下边减 270
     if -9000 < fy[0] and fy[1] - fy[0] < 30: fy[1] = INNER.get(name, fy[1]); fy[0] = fy[1] - 40
     if fy[3] < 9000 and fy[3] - fy[2] < 30: fy[3] = fy[2] + 40
+    for i, v in REST.get(name, {}).items(): fy[i] = v
+    if name in LOOSE: return {"fade_y": fy, "flat": [False, False], "leave": 1}
     return {"fade_y": fy, "flat": flat, **({"leave": -1 if flat[0] else 1} if flat[0] != flat[1] else {})}
 
 
+assert set(REST) <= {Path(q["pic"]).stem for v in read(FQ / "接入_wide.json").values() if isinstance(v, list) for q in v if isinstance(q, dict)}, "REST 里的名字对不上"
 front, n_front = read(FQ / "接入_wide.json"), 0
 assert set(FRONT) == set(front) - {"_说明"}, "接入_wide.json 里的段和 FRONT 对不上"
 for name in FRONT:
@@ -315,7 +322,7 @@ for name in FRONT:
         if Path(q["pic"]).stem in HOLD: continue
         q = q | MOVE.get(Path(q["pic"]).stem, {})
         src = FQ / "件" / (q.get("strip") or q["pic"]).split("/")[-1]
-        if src.stem in TALL: q = q | {k: TALL[src.stem][k] for k in ("at", "size")}
+        if src.stem in TALL and src.stem not in STAY: q = q | {k: TALL[src.stem][k] for k in ("at", "size")}
         if src.stem in REDONE: src = REDO / src.name
         elif src.stem in TALL: src = REDO / "补头尾" / src.name
         if src.stem in STAY: src = OUT / "前" / src.name
@@ -459,9 +466,10 @@ def evening():
         if any(c.getbbox() for c in cells): moving("水_晚", cells, f"新/晚/{Path(q['pic']).stem}", q["at"], ["main", 7], eve=True, **({"needs": q["needs"]} if "needs" in q else {}))
 # 吊着的东西会晃（作者：「吊着的东西要有物理」）：挂着的那几件抠出来拼成一张零件图，杆子、货堆留在原图里，怎么动是 scripts/sway.gd 现画的。哪几件、晃多少在 tools/swing.py
 def hang():
-    todo = {*swing.HANG, *swing.NEAR}; out = []
+    todo = {*swing.HANG, *swing.NEAR}; out = []; late = {w["with"]: w for w in wide if "with" in w}; split = set()
     for w in wide:
         n = Path(w["pic"]).stem
+        if w.get("with") in split: used.discard(ROOT / w["pic"][6:]); continue      # 傍晚的暖橙跟着那件一起拆了，见下面
         if w.get("look") == "old" or n not in todo: out.append(w); continue
         im = Image.open(ROOT / w["pic"][6:]).convert("RGBA"); name = str(Path(w["pic"][6:]).relative_to("art/jing").with_suffix("")); still_, rows_ = swing.strips(n, im, n in swing.NEAR); todo.discard(n)
         if still_:                                        # 不动的先画，会晃的盖在上面
@@ -472,6 +480,9 @@ def hang():
             if still_: q.pop("stand", None)
             if "solid" in w: q["solid"] = solid(np.concatenate([np.asarray(swing.pose(sheet, size, bits, flat=f)) for f in (-1, 0, 1)], 1), size[0])
             out.append(q)
+            if w["pic"] in late:                          # 暖橙照同一刀切、照同一套数晃：stream.gd 的 _follow
+                assert n in swing.NEAR and len(rows_) == 1, n; e = swing._near(n, np.array(Image.open(REDO / f"{n}_傍晚.png").convert("RGBA")), np.array(im)[..., 3] > 0)[0]; assert e.size == sheet.size, n
+                split.add(w["pic"]); out.append({**late[w["pic"]], "pic": save(e, f"前/晚/{n}_动"), "with": q["pic"], **{k: q[k] for k in ("at", "size", "sheet", "hang")}})
     assert not todo, ("swing.py 里写了、图里没有", todo); wide[:] = out
 hang()
 assert {w["with"] for w in wide if "with" in w} <= {w["pic"] for w in wide}, "傍晚的暖橙找不到底下那一件"

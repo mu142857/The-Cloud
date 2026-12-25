@@ -304,7 +304,7 @@
      "name": {"zh": "老瘪", "en": "Old Dent", "fr": "Vieux Cabossé"},
      "takes": {"shard": 1, "coin": 4},
      "purse": {"shard": 14},
-     "stock": {"spring": 1, "copper_bell": 1},
+     "stock": {"spring": 1, "copper_bell": 2},
      "likes": {"spring": 1, "commute_card": 1}
     }
    }

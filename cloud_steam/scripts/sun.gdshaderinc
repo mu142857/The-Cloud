@@ -60,13 +60,14 @@ vec3 plain_at(vec2 p) {
 	float deep = plain_grounds > 0.0 ? clamp(floor((p.y - line) / 7.0) / 3.0, 0.0, 1.0) : 0.0;
 	return mix(mix(plain_lit, plain_below, deep), plain_room, plain_in);
 }
-// 头上有棚、身后有房子几成（taowa.json 的「棚」）。只看在哪一列，跳起来、在坡上都一样；边上烘的时候抹开了，走进走出慢慢变
+// 头上有棚、身后有房子几成（taowa.json 的「棚」）。看在哪一列，脚在棚顶上头的不算；边上烘的时候抹开了，走进走出慢慢变。遮罩下半张的 B：第一行是棚顶比框底高几格，别的行是几成
+float shed_in(sampler2D t, vec2 p, vec4 b) {
+	if (p.x < b.x || p.x >= b.x + b.z || p.y < b.y - 72.0 || p.y >= b.y + b.w + 4.0) return 0.0;
+	float roof = b.y + b.w - fetch(t, vec2(p.x, b.y), b, 1.0).b * 255.0;
+	return fetch(t, vec2(p.x, b.y + b.w - 1.0), b, 1.0).b * smoothstep(roof, roof + 12.0, p.y);
+}
 float shed_at(vec2 p) {
-	float s = 0.0;
-	if (p.x >= box.x && p.x < box.x + box.z && p.y >= box.y - 72.0 && p.y < box.y + box.w + 4.0) s = fetch(mask, p, box, 1.0).b;
-	if (p.x >= box2.x && p.x < box2.x + box2.z && p.y >= box2.y - 72.0 && p.y < box2.y + box2.w + 4.0) s = max(s, fetch(mask2, p, box2, 1.0).b);
-	if (p.x >= box3.x && p.x < box3.x + box3.z && p.y >= box3.y - 72.0 && p.y < box3.y + box3.w + 4.0) s = max(s, fetch(mask3, p, box3, 1.0).b);
-	return s;
+	return max(shed_in(mask, p, box), max(shed_in(mask2, p, box2), shed_in(mask3, p, box3)));
 }
 // 这里的地能不能铺长影：是平地，而且还没有画死的影子
 float flat_at(vec2 p) {

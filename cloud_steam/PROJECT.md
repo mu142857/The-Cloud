@@ -240,6 +240,42 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-lift）· 老瘪的铜铃能偷；大个摸缸有声、会发现少了一包
+
+- 新脚本 `junk_bell.gd`：傍晚跟着鼓点按 E 松绳子，三下拿走。鼓点看棚顶掉灰、锅和铃晃。没按中他停手听，两秒里再响就把铃摘走，她出门再进来又挂回去。拿成记 `robbed_laobie`，下回的铃塞了布。图 `tools/junk_make.py`。老瘪账上的铜铃改成两只。
+- `grain_shop.gd`：大个摸缸的闷响、直腰的杖头点地，门外也听得见（`tools/jar_sfx.py` 合成）。少了一包，等她再进屋时他会愣住、找、重数（`patrol.gd` 的 `short`）。
+- `--check-only` 有语法错时退出码也是 0，要看日志里有没有 error。
+- 语法查过，没试玩。新图新声音要导入一次。鼓声欠着。
+
+### 2026-12-25 · Claude（sand-air）· 影子变淡不发灰，棚底下亮边减暗，集市十块打开
+
+- 地上画死的长影子漫天沙时变淡，深色跟着往暖褐走：`air.gdshader` 的 `pale`，`air.gd` 多一份材质，`town_map.py` 的 `warm()` 照它。
+- `data/sun/taowa.json` 十块多一项「棚」，`sun_bake.py` 烘在遮罩的蓝色里，`shed_at()` 读它，`sun_body`、`hero_sun` 的亮边最暗剩三成。
+- 集市十块去掉「先别开」。`air.gd`：遮罩还没烘出来的块当没填。
+- 没编译，没进游戏。等重烘。
+
+### 2026-12-25 · Claude（sand-police）· 绳姨那袋稀泥可以偷了
+
+- 新脚本 `scripts/mud_bag.gd`，`drinker.gd` 建它、画袋子；数在 `data/drinker.json` 的 `mud`，六句词在 `data/world.json`（`hint_drag`、`rope_*`）。
+- 头一回：她两手拉绳的时候，在袋子边按住 E 拽过来，算偷来的。她手一空回头追 44 像素，追上了抢回去，变成东西她认不出。
+- 被偷过以后（`robbed_sand_roper`，进存档）：她踩着袋子、不再走开，要趁她直起身的 1.1 秒里拽出来。
+- 拿瓜干换改成点一下 E，她手忙的时候也能换。原来她手忙时按一下就白拿，没有了。
+- 袋子只在看不见的时候添上或收走。语法查过，没编译整个游戏，没在画面里看过。
+
+### 2026-12-25 早 · Claude（sand-build）· 装图第 4 趟：三处堵路、前景第 7、8 轮、桥底木、垫石、洞口不再重影（没导入、没编译、没开 Godot、没提交）
+- **洞口**（`lianggou.gd` 的 `_show_veil`、`_shade`）：外崖先淡进黑里，黑再散开露出洞里的石头，不会各露一半叠成重影；路不经过黑（`lg_mouth.json` 的 `floor`）。`tools/lianggou_look.py --崖` 的数跟着改了意思，站位换成穿大衣的主角。
+- **活板、短井、沟底梯**换正式图。沟底梯的绳拴在梯子脚上，跟着晃（`opens.gd` 的 `Tie`，`locks_make.py` 的 `Reel.tie`）。糖嫂往右挪 14。
+- **垫石十块**在 `sand_new.json` 的 `more` 里，名字是「垫石_…」，`mimic: false`。数照 `云/art/sand_town/垫石/垫石.json`，`float_check.py` 不再把上面那十件往土里按。
+- **桥底木、坡背土**由 `jishi_art.py` 的 `LATE` 直接读 `云/…/沙漠房子/待审/集市/`。`逆光/集市` 的 main 比坡背土新就会停下，先重跑 `集市_坡背土.py`。
+- **会晃的前景有了傍晚层**：`jing_make.py` 的 `hang()` 照同一刀切，`stream.gd` 的 `_follow` 让它跟着晃。`LOOSE` 是底边散开的三件；`STAY` 里只剩风蚀石，等新图。
+- 街影 54 张、平色三处、旧土洞光柱第 2 轮都在里面，太阳光全装完以后烘了一次。最挤处 201 MB。
+
+### 2026-12-25 · Claude（octo-anim）· 主角被吹落地：滚半圈坐住、扶正帽子、站起来
+
+- `look_hero.gd` 加 `tumbled()`：`player.carried` 时每个物理帧叫一次，不叫就收，全长 1.6 秒。给大耳朵吹她用。
+- `ride.png` 末尾加 14 格，旧格子没变；画法在 `云/art/sand_town/主角/_design/tumble_sim.py`，用 `tools/ride_make.py` 出图，要重新导入。
+- 坐着的几格按平地画。没在 Godot 里看过，也还没编译。
+
 ### 2026-12-25 · Claude（sand-lift）· 粮水铺的大个会巡缸，粮袋上的干粮能偷
 
 - `patrol.gd` 多一种 `tally`：站着回头看 → 走到缸前 → 摸缸数绳结（那几格看不见人）→ 耳朵动 → 直起腰 → 下一口，一轮约 27 秒。站位在 `world.json` 大个那行的 `stops`。

@@ -6,7 +6,7 @@ STEAM = Path(__file__).resolve().parents[4] / "cloud_steam"; RUN, CLIMB = 150., 
 sys.path.insert(0, str(STEAM / "tools"))
 import fresh
 M = json.loads((STEAM / "data/maps/sand.json").read_text()); L = json.loads((STEAM / "data/maps/sand_lg.json").read_text())
-N, E = {}, {}
+N, E, LINES = {}, {}, []                # LINES 每条路真正的折线，看墙挡不挡
 def one(a, b, c, tag=""): E.setdefault(a, []).append((b, c, tag))
 def edge(a, b, c, tag=""): one(a, b, c, tag); one(b, a, c, tag)
 long = lambda p, k: sum(((q[0] - r[0]) ** 2 + (q[1] - r[1]) ** 2) ** .5 for q, r in zip(p, p[1:])) / (CLIMB if k == "ladder" else RUN)
@@ -15,13 +15,13 @@ for b in M["blocks"] + L["blocks"]:
     w = fresh.walk(b["id"], True); o = b["at"]; n = b["id"] + "/"
     for k, v in w["nodes"].items(): N[n + k] = (v[0] + o[0], v[1] + o[1])
     for p in w["paths"]:
-        if p.get("look") != "old": edge(n + p["a"], n + p["b"], long(p["points"], p["kind"]), p.get("requires", ""))
+        if p.get("look") != "old": edge(n + p["a"], n + p["b"], long(p["points"], p["kind"]), p.get("requires", "")); LINES.append((n + p["a"], n + p["b"], [(q[0] + o[0], q[1] + o[1]) for q in p["points"]], 0))
     moves += [(n, m) for m in w.get("moves", []) if m.get("look") != "old"]
 for n, m in moves:
     a, b = (x if "/" in x else n + x for x in (m["a"], m["b"]))
-    if a in N and b in N: one(a, b, .7, m.get("requires", ""))
+    if a in N and b in N: one(a, b, .7, m.get("requires", "")); LINES.append((a, b, [N[a], N[b]], 5))
 for g in M["bridges"] + L["bridges"]:
-    if g.get("look") != "old": edge(g["a"], g["b"], long([N[g["a"]], N[g["b"]]], g["kind"]), g.get("requires", ""))
+    if g.get("look") != "old": edge(g["a"], g["b"], long([N[g["a"]], N[g["b"]]], g["kind"]), g.get("requires", "")); LINES.append((g["a"], g["b"], g.get("points", [N[g["a"]], N[g["b"]]]), 0))
 for g in M["roads"]: edge(g["a"], g["b"], 1.5)
 K = list(N)
 for i, a in enumerate(K):
@@ -32,6 +32,23 @@ edge("sand_lg_di/码头东头", "sand_ji_s3/鼓楼筐口", 13)
 # 游戏里堵着的九处和多出来的路口（坑壁上的湿印子）：cloud_steam/tools/locks_make.py 出的
 G = json.loads((STEAM / "data/maps/sand_locks.json").read_text()); D = json.loads((STEAM / "data/drone.json").read_text())
 for g in G["roads"]: edge(g["a"], g["b"], 1.5, g.get("requires", ""))
+# 游戏里真有的墙。凡是 data/*.json 顶上又写了 flag 又写了 walls 的都算（大喝水的 drinker.json；以后大耳朵也这么写，这里不用改），加上大秤那一堵
+WALLS = [(D["scale"]["flag"], *D["scale"]["wall"])]
+for f in sorted((STEAM / "data").glob("*.json")):
+    if '"walls"' in (t := f.read_text()) and "flag" in (q := json.loads(t)): WALLS += [(q["flag"], *w) for w in q.get("walls", [])]
+def hits(p, q, w, half):
+    """从 p 走到 q，身子（高 40）会不会给这堵墙挡住。half：跳过去的要站得下半个身子"""
+    x0, y0, x1, y1 = w; a, b = 0., 1.
+    for s, d, lo, hi in ((p[0], q[0] - p[0], x0 - half, x1 + half), (p[1], q[1] - p[1], y0, y1 + 40)):
+        if abs(d) < 1e-9:
+            if not lo < s < hi: return False
+        else: u, v = sorted(((lo - s) / d, (hi - s) / d)); a, b = max(a, u), min(b, v)
+    return a < b
+# 游戏里现在堵着的每一条：(a, b) → 要打通哪一处。sand_locks.json 的、水窖后门、墙挡住的
+SHUT = {(g["a"], g["b"]): g["requires"] for g in G["locks"]} | {(D["door"]["open_from"], D["door"]["shut_from"]): D["door"]["flag"]}
+for a, b, pts, half in LINES:
+    for flag, *w in WALLS:
+        if any(hits(p, q, w, half) for p, q in zip(pts, pts[1:])): SHUT[a, b] = flag
 def go(start, have, cut={}):
     d, q = {start: 0.}, [(0., start)]
     while q:

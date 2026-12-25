@@ -127,7 +127,7 @@ dark = tuple(int(v) for v in np.array(pic("黑道/5_洞壁.png"))[0, 0])
 b = np.array(wall); b[:1670 - an[1]] = dark; b[CUT - an[1]:] = 0
 five = flat([0, an[1], 1020, an[3]], [("水道/水道_5_崖身.png", [0, 1984])]); f = np.array(five); f[:CUT - an[1]] = 0
 lay("sand_lg_an", "cliff", flat([0, an[1], 1020, an[3]], [(Image.fromarray(b), [0, an[1]]), (Image.fromarray(f), [0, an[1]])]), [0, an[1]])
-low = np.array(flat([0, 1984, 1000, 596], [("水道/水道_7b_叶.png", [229, 2113]), ("水道/水道_8_脚下.png", [0, 1984])])); low[:CUT - 1984] = 0      # 左边那根砖柱画得比墙顶高，会从黑道的路底下冒出来一块红的
+low = np.array(flat([0, 1984, 1000, 596], [("水道/水道_7b_叶.png", [229, 2113]), ("水道/水道_8_脚下.png", [0, 1984])])); brick = low[:CUT - 1984].copy(); low[:CUT - 1984] = 0      # 左边那根砖柱画得比墙顶高，会从黑道的路底下冒出来一块红的
 lay("sand_lg_an", "main", Image.fromarray(low), [0, 1984])
 # 小台三左 ↔ 石坎三口：石坎三那道台阶从小台三头上斜过去，_jumps 当成了站着直往上跳，台阶那儿够不着。
 # 上去是从小台左沿往左跳过那条缝；回来往右跳会落在台阶上，走上台阶按着 ↓ 跳，穿下来
@@ -251,7 +251,7 @@ END = ROOT / "../云/art/sand_town/逆光/暗渠/东头_接长"
 face = np.zeros((CUT - an[1], 1000, 4), np.uint8)
 for n in ("cliff", "main"):
     t = np.array(Image.open(END / f"{n}.png").convert("RGBA"))[an[1] - 1485:1984 - 1485]; m = t[..., 3] > 0; face[:t.shape[0], :t.shape[1]][m] = t[m]
-t = np.array(five)[1984 - an[1]:CUT - an[1], :1000]; face[1984 - an[1]:] = t
+t = np.array(five)[1984 - an[1]:CUT - an[1], :1000]; face[1984 - an[1]:] = t; m = brick[..., 3] > 0; face[1984 - an[1]:][m] = brick[m]      # 洞外头的崖要连着这截砖，不然路底下缺一块
 face = Image.fromarray(face); x, y = HOLE["3_洞外的崖_宽"]["左上"]; face.paste(pic("洞口/3_洞外的崖_宽.png"), (x, y - an[1])); box = face.getbbox()      # 上头原来只画到 x 260，换成画到 500 的：人往里走，镜头不用等崖淡完
 rim = {k: crop(f"洞口/{n}.png", n, HOLE[n]["左上"], z=["main", 8]) for k, n in (("inner", "5_崖柱厚边_里"), ("outer", "1_崖柱厚边_外"), ("east", "4_东口厚边"))}
 facade = dict(n="洞外的崖", pic=save(face.crop(box), OUT / "洞外的崖.png"), size=[box[2] - box[0], box[3] - box[1]], cells=1, at=[box[0], an[1] + box[1]], z=["main", 8])

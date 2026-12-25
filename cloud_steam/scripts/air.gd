@@ -137,7 +137,7 @@ func _make() -> void:
 	var man: float = spec["云影"]["人"]
 	# 种类: [影子打几折, 自己会不会发光, 是不是在屋里]
 	var kinds := {"world": [1.0, true, 0.0], "prop": [1.0, false, 0.0], "body": [man, false, 0.0], "indoor": [1.0, false, 1.0],
-		"me": [man, false, 0.0], "fake": [1.0, false, 0.0], "crowd": [man, false, 0.0], "front": [1.0, false, 0.0]}
+		"me": [man, false, 0.0], "fake": [1.0, false, 0.0], "crowd": [man, false, 0.0], "front": [1.0, false, 0.0], "pale": [1.0, true, 0.0]}
 	for k in kinds:
 		var set_: Array = kinds[k]
 		var m := _material(SHADER)
@@ -146,6 +146,7 @@ func _make() -> void:
 		m.set_shader_parameter("own", set_[1])
 		m.set_shader_parameter("inside", set_[2])
 		m.set_shader_parameter("front", k == "front")
+		m.set_shader_parameter("pale", k == "pale")
 		mats[k] = m
 	mats.crowd.set_shader_parameter("haze", HAZE)
 
@@ -214,7 +215,7 @@ func _came(n: Node) -> void:
 		return
 	if n.has_meta("speed"):               # 跨块的大图（stream.gd 的 wides）：坡后面的、最前面的、贴在房子外面的
 		var v: Vector2 = n.get_meta("speed")
-		n.material = mats.front if v.x > 1.0 else _far_mat(n.get_meta("layer"), v) if v.x < 1.0 else mats.indoor if n.get_meta("inside") else mats.world
+		n.material = mats.front if v.x > 1.0 else _far_mat(n.get_meta("layer"), v) if v.x < 1.0 else mats.indoor if n.get_meta("inside") else mats.pale if n.get_meta("layer", "") == "影" else mats.world
 		stats.hung += 1
 		return
 	if n.get_parent() == _area.stream:

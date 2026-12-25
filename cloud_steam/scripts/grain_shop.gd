@@ -2,6 +2,8 @@ extends Node2D
 ## 粮水铺粮袋堆上的干粮。大个弯腰摸缸的时候看不见人，走到粮袋边按 E 拿一包；出了门才算到手。
 ## 当场被他撞上：这一趟拿的都放回粮袋上，人撞出门。钱和别的东西不动。
 ## 摆几包看 economy.json 里他还有几包，买走的、偷走的都少一包。偷成过一回：存档记 robbed_dage，下回他每次直起腰都先回头看一眼（patrol.gd 的 wise）。
+## 带出门以后他会发现少了一包（patrol.gd 的 short），等她再进来看着的时候才演，不追人。
+## 门外听得见他：手拍在缸上闷闷的几声 = 正弯着腰；杖头点地一声 = 直起来了。离门越近越清楚。声音是 tools/jar_sfx.py 出的。
 ## 他怎么走怎么数在 patrol.gd 的 tally，站哪几处写在 data/world.json。main.gd 的 load_area() 里建，没有粮水铺的地图自己走掉。
 ## 图：tools/ration_make.py 出的，三包并排。
 
@@ -14,6 +16,9 @@ const REACH := Vector2(716.0, 737.0)             # 站在哪一段够得着：�
 const FLOOR := 180.0
 const SPOTS := [Vector2(724, 118), Vector2(735, 118), Vector2(730, 112)]      # 底下两包、上头一包，先拿上头的
 const FLY := 0.3
+const DOOR := 750.0
+const HEAR := 170.0                              # 门外多远就听不见了
+const SOUNDS := [[0.3, "jar_thump", 0.0], [1.3, "jar_thump", -5.0], [2.4, "jar_thump", -5.0], [3.5, "staff_tap", 0.0]]      # 弯腰第几秒，哪一声，轻几分贝。3.5 = 图里直起腰那一格
 
 var area: Node2D
 var main: Node
@@ -25,6 +30,8 @@ var _from := Vector2.ZERO
 var _which := 0
 var _full := 0.0                                 # 包满了，提示换一句，还剩几秒
 var _was := -1
+var _short := false                              # 少了一包，他还没发现
+var _at := -1.0                                  # 上一帧他数到第几秒
 
 func _ready() -> void:
 	area = get_parent() as Node2D
@@ -58,9 +65,12 @@ func _physics_process(dt: float) -> void:
 	_full = maxf(_full - dt, 0.0)
 	_t += dt
 	_watch()
+	_hear()
 	if near() and main.player.tapped("interact"): _grab()
 	if _mine > 0 and not area.town.inside(HOUSE):              # 带出门了
 		_mine = 0
+		_short = true
+		if _guard != null: _guard.short = true
 		if not main.flag(FLAG): main.open_up(FLAG)
 		else: main.save_game()
 	var n := _left()
@@ -88,7 +98,28 @@ func _watch() -> void:
 			if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.kind) == "tally": _guard = n
 		if _guard == null: return
 		_guard.caught.connect(_caught)
+		_guard.short = _short
 	_guard.wise = main.flag(FLAG)
+	if not _guard.short: _short = false
+
+func _hear() -> void:
+	if _guard == null: return
+	var now: float = _guard._st if _guard.state == _guard.CALM and _guard.step == _guard.TALLY else -1.0
+	for s: Array in SOUNDS: if _at >= 0.0 and now >= float(s[0]) and _at < float(s[0]): _sound(str(s[1]), float(s[2]))
+	_at = now
+
+func _sound(n: String, less: float) -> void:
+	var path := "res://audio/sfx/%s.wav" % n
+	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path): return
+	var f: Vector2 = main.player.feet() - position
+	var far := 0.0 if area.town.inside(HOUSE) else maxf(absf(f.x - DOOR), absf(f.y - FLOOR) * 2.0) / HEAR
+	if far >= 1.0: return
+	var a := AudioStreamPlayer.new()
+	a.stream = load(path)
+	a.volume_db = -5.0 + less + (0.0 if area.town.inside(HOUSE) else -4.0) + linear_to_db(1.0 - far)
+	add_child(a)
+	a.play()
+	a.finished.connect(a.queue_free)
 
 func _caught() -> void:
 	if _mine > 0:

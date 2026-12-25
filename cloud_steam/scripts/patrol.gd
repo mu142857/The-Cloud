@@ -5,6 +5,7 @@ extends Node2D
 ##   guard 站岗：不走，左右转头看；转头前停顿一下（视线一闪一闪）
 ##   tally 数缸（大个）：站着回头看一会儿 → 走到第一口缸 → 摸缸、数绳结（图里那几格没有眼睛，看不见人）→ 耳朵先动 → 直起腰 → 下一口，数完回头重来。
 ##         stops 站哪几处，手在脚底往前 hand 格。她变成缸混在里头，他也停下来摸一把；数出来多一口，愣一下，走回去重数。
+##         short = 粮袋上少了一包，她在屋里看着的时候才演：数完第一口走到粮袋跟前，愣一下、挠头、从第一口重数
 ##         wise = 被偷过（grain_shop.gd 写）：每次直起腰先回头看一眼。摸到的要是她本人，一样会发觉
 ## 三种人看见没伪装的她以后都一样：
 ##   愣一下（NOTICE，react 秒，离开视线就慢慢忘掉）→「!」认出来（ALERT）→ 追（CHASING）→ 追上发 caught，自己愣住（STUNNED）
@@ -21,7 +22,7 @@ const RED := Color8(206, 50, 48)            # 认出来了
 
 enum { CALM, NOTICE, ALERT, CHASING, SEARCH, BACK, STUNNED }
 ## 平静时在做哪一步
-enum { SLEEP, STIR, WATCH, WALK, PAUSE, AFTER, HOLD, PRE, TURN, TO_JAR, ABOUT, TALLY, UP, PEEK, PUZZLE }
+enum { SLEEP, STIR, WATCH, WALK, PAUSE, AFTER, HOLD, PRE, TURN, TO_JAR, ABOUT, TALLY, UP, PEEK, PUZZLE, SHORT_ONE }
 const FIRST := {"rest": SLEEP, "pace": WALK, "guard": HOLD, "tally": HOLD}
 const LOOK_ROUND := 0.2                     # 回头、转回来各用多久
 
@@ -48,6 +49,7 @@ var _clock := 0.0
 var _easing := ""                           # 刚走回来正坐下去（settle）/ 看完了正睡过去（doze），头半秒放这个
 var _after := CALM                          # 起疑消了回到哪个 state
 var wise := false                           # 数缸的：被偷过一回了
+var short := false                          # 数缸的：粮袋上少了一包，还没发现（grain_shop.gd 写）
 var _goal := 0.0                            # 数缸的：这一口站在哪
 var _count := 0                             # 这一遍数了几口
 
@@ -236,7 +238,7 @@ func _tally(dt: float) -> float:
 			var d := _goal - _x
 			if absf(d) <= maxf(float(rule.walk) * dt, 0.5):
 				_x = _goal
-				_next(TALLY if facing > 0 else ABOUT)
+				_next(ABOUT if facing < 0 else SHORT_ONE if short and _count == 1 and _at_sacks() else TALLY)
 			elif d * facing < 0.0: _next(ABOUT)
 			else: return float(rule.walk)
 		ABOUT:
@@ -256,6 +258,10 @@ func _tally(dt: float) -> float:
 			if _st >= float(rule.peek): _on()
 		PUZZLE:
 			if _st >= float(rule.puzzle): _again()
+		SHORT_ONE:
+			if _st >= float(rule.gasp) + float(rule.scratch):
+				short = false
+				_again()
 	turned = step in [HOLD, PEEK]
 	return 0.0
 
@@ -267,6 +273,10 @@ func _stops() -> Array[float]:
 
 ## 下一口：右边最近的那一处。没有了就是数完一遍
 func _on() -> void:
+	if short and _count == 1 and _same_room():
+		_goal = _sacks()
+		_next(TO_JAR)
+		return
 	var spots := _stops()
 	var extra := _fifth()
 	if not is_nan(extra): spots.append(extra)
@@ -276,6 +286,13 @@ func _on() -> void:
 		_goal = next
 		_next(TO_JAR)
 	else: _next(PUZZLE if _count > _stops().size() else HOLD)
+
+## 站哪儿看粮袋
+func _sacks() -> float:
+	return home.x + float(rule.sacks) - float(rule.stops[0])
+
+func _at_sacks() -> bool:
+	return absf(_goal - _sacks()) < 0.5
 
 func _again() -> void:
 	_count = 0
@@ -312,6 +329,7 @@ func _pose(speed: float) -> String:
 		ABOUT: return "about"
 		TALLY: return "count"
 		PUZZLE: return "notice"
+		SHORT_ONE: return "notice" if _st < float(rule.gasp) else "scratch" if look.book.anims.has("scratch") else "search"
 	return "walk" if speed > 0.0 else "idle"
 
 # ---------------------------------------------------------------- 画
@@ -331,7 +349,7 @@ func list_dots() -> void:
 		SEARCH, STUNNED: _mark("?", INK)
 		CALM:
 			if step == SLEEP and fmod(_clock, 2.0) < 1.3: _mark("z", INK)
-			elif step == PUZZLE: _mark("?", INK)
+			elif step == PUZZLE or step == SHORT_ONE: _mark("?", INK)
 			elif step == STIR: _mark(".".repeat(1 + mini(2, int(_st / float(rule.stir) * 3.0))), INK)
 
 ## 视线能伸多远（0～1），多明显（0～1）

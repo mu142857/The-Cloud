@@ -19,6 +19,8 @@ import swing, fresh
 ROOT = Path(__file__).resolve().parents[1]
 FAR = 12                 # 离路多远以内算摆在这条路上
 REST = {"摊_瓜": "堆在板车上", "摊_花布": "挂在棚架上"}      # 看过图、确实不着地的
+PAD = {q["id"]: q for q in json.loads((ROOT / "../云/art/sand_town/垫石/垫石.json").read_text())}      # 底下垫了石头的十件（sand-land）：该沉多少、从哪裁照它的数，不往土里按
+REST |= {n: "底下垫着石头" for n in PAD}
 NONE = -999999          # 这一列什么都没画
 MOST = 2                 # 差几像素算悬空
 
@@ -88,6 +90,7 @@ def things(G, raw=False):
     for b, w in G.walks.items():
         ox, oy = G.at[b]
         for p in w["props"]:
+            if p["id"].startswith("垫石_"): continue
             f = pic(f"areas/{b}/props/{p.get('file', p['id'])}.png", G.new)
             if f.exists(): out.append(("摊子" if "when" in p else "小物件", b, p["id"], (ox + p["at"][0], oy + p["at"][1]), fresh.buried(Image.open(f), p) if not raw else Image.open(f), p))
     planet = json.loads((ROOT / "data/world.json").read_text())["planets"]["sand"]
@@ -187,7 +190,7 @@ def write():
     """斜路上的东西：低的那头刚好着地，高的那头埋进去；一列一列记下从图的第几行往下裁掉"""
     fresh.SINK.clear(); G = Ground(True); out = {}
     for t in things(G, True):
-        if t[0] not in ("小物件", "摊子"): continue
+        if t[0] not in ("小物件", "摊子") or G.new and t[2] in PAD: continue
         r = look(G, t)
         if r is None or r["far"] > FAR or abs(r["slope"]) < 3 or max(r["l"], r["r"]) < 1 and min(r["l"], r["r"]) > -3 or max(r["l"], r["r"]) > 8: continue
         down = max(0, round(max(r["l"], r["r"]))); h = t[4].height
@@ -196,6 +199,7 @@ def write():
         cut = np.minimum(h, np.maximum(0, np.round(line))); a = np.array(t[4].convert("RGBA"))[..., 3] > 0
         if not down and not a[np.arange(h)[:, None] >= cut[None, :]].any(): continue      # 什么也不用裁
         out.setdefault(t[1], {})[t[2]] = dict(down=down, cut=[int(min(h, max(0, round(v)))) for v in line])
+    for n, q in PAD.items(): out.setdefault(q["block"], {})[n] = q["sink"]
     rows = ",\n".join(f' {json.dumps(b)}: {{\n' + ",\n".join(f"  {json.dumps(k, ensure_ascii=False)}: {json.dumps(v)}" for k, v in q.items()) + "\n }" for b, q in out.items())
     (ROOT / "data/maps/sand_sink.json").write_text('{\n "_comment": "tools/float_check.py --写 生成，不要手改。斜路上的东西往下沉几像素（down），一列一列从图的第几行往下埋在土里（cut）。scripts/worldmap.gd、tools/fresh.py 读，scripts/town.gd 裁",\n' + rows + "\n}\n")
     fresh.SINK.update(json.loads((ROOT / "data/maps/sand_sink.json").read_text()))

@@ -61,9 +61,17 @@
    "houses": {"che": {"at": [1014, 172]}}
   },
   "sand_yaopo": {
+   "more": [
+    {"after": "窑里没搬完的瓦一", "id": "垫石_窑里没搬完的瓦一", "at": [513, 593], "zone": "indoor", "carry": false, "mimic": false, "house": "yao"},
+    {"after": "窑里没搬完的瓦二", "id": "垫石_窑里没搬完的瓦二", "at": [703, 526], "zone": "indoor", "carry": false, "mimic": false, "house": "yao"}
+   ],
    "houses": {"pu": {"at": [-44, 524]}, "peng": {"at": [176, 158]}, "yao": {"at": [370, 350]}}
   },
   "sand_qu_s1": {
+   "more": [
+    {"after": "干了的泥一", "id": "垫石_干了的泥一", "at": [310, 432], "zone": "street", "carry": false, "mimic": false},
+    {"after": "干了的泥二", "id": "垫石_干了的泥二", "at": [347, 420], "zone": "street", "carry": false, "mimic": false}
+   ],
    "props": {
     "干了的泥二": {"at": [350, 398]},
     "井边的泥筐": {"at": [659, 423]},
@@ -72,6 +80,10 @@
    }
   },
   "sand_qu_s2": {
+   "more": [
+    {"after": "茶铺的水缸", "id": "垫石_茶铺的水缸", "at": [495, 419], "zone": "street", "carry": false, "mimic": false},
+    {"after": "泥筐一", "id": "垫石_泥筐一", "at": [1138, 388], "zone": "street", "carry": false, "mimic": false}
+   ],
    "houses": {"gang": {"at": [36, 70]}},
    "props": {
     "旧木盆": {"at": [771, 393]},
@@ -133,6 +145,11 @@
    }
   },
   "sand_ji_s1": {
+   "more": [
+    {"after": "陶碗摊的碗架", "id": "垫石_陶碗摊的碗架", "at": [1315, 620], "zone": "street", "carry": false, "mimic": false},
+    {"after": "早饭的矮桌", "id": "垫石_早饭的矮桌", "at": [977, 674], "zone": "street", "carry": false, "mimic": false},
+    {"after": "皮货的木箱", "id": "垫石_皮货的木箱", "at": [1186, 642], "zone": "street", "carry": false, "mimic": false}
+   ],
    "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
    "nodes": {"残骸顶左": [685, 644], "残骸顶右": [805, 644]}, "paths": [{"a": "残骸顶左", "b": "残骸顶右", "kind": "platform", "points": [[685, 644], [805, 644]], "requires": "ji_scale_gone", "bare": true}], "hide": ["摊_卖水的", "摊_桥头早饭", "摊_桥头早饭_收", "摊_皮货", "摊_皮货_收", "摊_陶碗", "摊_陶碗_收"]
   },
@@ -163,6 +180,9 @@
    "hide": ["摊_花布", "摊_花布_收", "摊_菜筐堆", "摊_卖伞的", "摊_卖伞的_收", "摊_灯笼", "摊_灯笼_收"]
   },
   "sand_ji_s4": {
+   "more": [
+    {"after": "桥尾的瓦垛", "id": "垫石_桥尾的瓦垛", "at": [895, 650], "zone": "street", "carry": false, "mimic": false}
+   ],
    "houses": {"cai": {"at": [37, 487]}, "liang2": {"at": [207, 446]}},
    "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
    "props": {

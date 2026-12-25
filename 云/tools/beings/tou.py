@@ -1123,11 +1123,13 @@ NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳�
     'pick': dict(frames=[30, 27, 26, 25, 25, 25, 29, 29, 25, 29, 29, 24, 23, 22, 21, 20, 19], loop=False, note='顶起罐子，1.7 秒。抱住，挣两下，1.1 秒离地'),
     'idle_bare': dict(frames=[30, 30, 31, 31, 42, 42, 43, 43, 43, 43, 42, 33, 33, 33, 33, 31], loop=True, note='空着头站着：眼皮耷下来，身子塌一截，歇过来抹一把汗'),
     'walk_bare': dict(frames=list(range(34, 42)), loop=True, note='空着头走，一格 1.6 像素')})}
+ONLY = set()                                            # 这几位的动作整套换掉，旧的一段不留
 def out(n):
     import json
     who, note, more = NAME[n]; assert not check(n); C = cells(n); d = f'{DST3}/{who}'; os.makedirs(d, exist_ok=True)
     J = json.load(open(f'{PAT}{who}/{who}.json')) if n not in ('sao', 'cong') else dict(_comment='tools/beings/tou.py 画的', frame=[80, 68], sheet=f'{who}.png', count=0, cols=8, anchor=[36, 63], faces='right', ms=100, note='', anims={}) if n == 'cong' else dict(_comment='tools/beings/tou.py 画的，脆哥那套的写法', frame=[80, 68], sheet='sand_caisao.png', count=0, cols=5, anchor=[36, 63], faces='right', ms=100, note='', anims={
         'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 2, 0, 1, 1, 3, 3, 3, 3, 0, 0, 1, 1, 4, 4, 5, 5], loop=True, note='蹲着喘气，慢吞吞眨眼，往边上瞟一眼，把筐往上推一推'), 'walk': dict(frames=list(range(6, 14)), loop=True, note='一摇一摆，一格 1.6 像素')}); c = J['cols']; old = J['count']
+    if n in ONLY: J['anims'] = {}; J['cols'] = c = 8
     for k, suf in ((1, ''), (0, '_素')):
         w = Image.new('RGBA', (c*80, -(-len(C)//c)*68)); [w.paste(Image.fromarray(q[k]), (i % c*80, i//c*68)) for i, q in enumerate(C)]; w.save(f'{d}/{who}{suf}.png')
     J.pop('tops', None); J.update(_comment=J['_comment'].replace(J['_comment'].split(' ')[0], 'tools/beings/tou.py'), frame=[80, 68], anchor=[36, 63], count=len(C), note=note, eyes=[None]*len(C), look=[0]*len(C)); J['anims'].update(more)

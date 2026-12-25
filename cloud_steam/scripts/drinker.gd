@@ -17,6 +17,7 @@ extends Node2D
 const DATA := "res://data/drinker.json"
 const EARS := preload("res://scripts/ears.gd")
 const RESIDENT := preload("res://scripts/resident.gd")
+const MUD_BAG := preload("res://scripts/mud_bag.gd")
 const DARK := Color8(31, 21, 25)
 const LIT := Color8(246, 206, 150)
 const MUD := Color8(104, 66, 46)
@@ -47,6 +48,7 @@ var _push: Dictionary = {}             # 西沿、管口那两个按键
 var _pry: Dictionary = {}
 var _was: int = -1                     # 上一帧在吸、停、吼哪一段
 var _rope: Node2D                      # 绳姨
+var _hers: RefCounted                  # 她那袋稀泥怎么偷（mud_bag.gd）
 var _wells: Array[Dictionary] = []     # 她那两口井的绳子：{x, y, floor, a 整根晃多少, av, b 底下拽上来的那一抖, bv, wind, held 她正攥着, told 这一趟拽过了}
 var _beam: Texture2D
 var _full: float = 0.0
@@ -77,6 +79,7 @@ func build(l: Node) -> void:
 	all = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	_kit = JSON.parse_string(FileAccess.get_file_as_string(KIT + "件.json"))
 	air = EARS.book().breath
+	_hers = MUD_BAG.new(self)
 	if ResourceLoader.exists(KIT + "小件.png"): _bits = load(KIT + "小件.png")
 	_fore = Node2D.new()
 	_fore.z_index = int(area.town.Z.player) - int(area.town.Z.out_prop) + 1
@@ -107,6 +110,7 @@ func build(l: Node) -> void:
 
 func _exit_tree() -> void:
 	for a: Dictionary in [_push, _pry]: area.actions.erase(a)
+	if is_instance_valid(main) and _hers != null: _hers._lose()
 	if is_instance_valid(main) and not (_her.is_empty() and _twist < 0.0): _let_go()
 
 static func _v(a: Array) -> Vector2:
@@ -335,13 +339,8 @@ func _wind(dt: float) -> void:
 	_open_t += dt
 	if _open_t >= float(all.grab if ph == 0 else all.blown): _take_her(ph == 0)
 
-# ================================================================ 稀泥：绳姨架子边那袋
-## 她两只手都拉着绳子的时候拿得走；手空着就得拿瓜干换
-## 袋子按她在井口站的地方算，她走开了袋子不动
-func _bag_at() -> Vector2:
-	var x: float = float(_rope.spec.at) + float(_rope._off) - float(_rope.spec.get("mud", 24)) * int(_rope.spec.get("facing", 1))
-	return Vector2(x, roundf(float(_rope.ground_fn.call(x))) + 1.0 - float(_rope.spec.get("lift", 0))) - home
-
+# ================================================================ 稀泥：绳姨架子边那袋。怎么拿、怎么换 → mud_bag.gd
+## 这会儿她那儿该不该有一袋
 func _rack() -> bool:
 	if choked() or _net_off() or main.memory.get("mud_rim", false) or law.eco.count(str(all.mud.item)) > 0: return false
 	return _roper()
@@ -355,20 +354,13 @@ func _roper() -> bool:
 	return _rope != null
 
 func near_mud() -> bool:
-	if not _rack() or _rope.spec.has("on_mud"): return false      # 晌午她坐在袋子上吃饭，拿不走
-	var d: Vector2 = main.player.feet() - home - _bag_at()
-	return absf(d.x) < 16.0 and absf(d.y) < 20.0 and (_busy_hands() or law.eco.count("melon_strip") > 0)
-
-func _busy_hands() -> bool:
-	return int(_rope.step) == RESIDENT.ACT and not _rope.away()
+	return _hers.near()
 
 func take_mud() -> void:
-	if not _busy_hands() and not law.eco.drop("melon_strip", 1, true).ok: return
-	if law.eco.find(str(all.mud.item)).ok: law.sfx("pickup")
-	else: _full = 2.0
+	_hers.take()
 
 func hints() -> PackedStringArray:
-	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_pick" if _busy_hands() else "swap_melon")]) if near_mud() else PackedStringArray()
+	return _hers.hints()
 
 # ================================================================ 绳姨的井绳
 func _well_near(w: Dictionary, mid: Vector2) -> bool:
@@ -381,7 +373,7 @@ func _swing(dt: float) -> void:
 		if not _well_near(w, mid): continue
 		var here: bool = _roper() and str(_rope.spec.get("act", "")) == "tug" and absf(float(_rope.spec.at) + float(_rope._off) - home.x - 18.0 - float(w.x)) < 4.0
 		var out: bool = here and _rope.away()
-		var held: bool = here and not out
+		var held: bool = here and not out and _rope.led.is_empty()
 		if w.held and not held: w.av = 17.0                          # 松手
 		w.held = held
 		if out and int(_rope.step) == RESIDENT.ACT:
@@ -432,6 +424,7 @@ static func _bend(w: Dictionary, u: float) -> float:
 func _physics_process(dt: float) -> void:
 	_full = maxf(_full - dt, 0.0)
 	_swing(dt)
+	_hers.tick(dt)
 	if gone:
 		_end += dt
 		_step_on()
@@ -558,7 +551,7 @@ func _process(_dt: float) -> void:
 	_rise()
 	var mid: Vector2 = area.origin + main.VIEW / 2.0 - home
 	_fetch(mid)
-	visible = mid.x > 3700.0 and mid.x < 5400.0 and mid.y > -1950.0 and mid.y < -900.0 or not gone and _rack() and absf(mid.x - _bag_at().x) < 400.0 or _wells.any(_well_near.bind(mid))
+	visible = mid.x > 3700.0 and mid.x < 5400.0 and mid.y > -1950.0 and mid.y < -900.0 or _hers.out and is_instance_valid(_hers.who) and absf(mid.x - float(_hers.at().x)) < 400.0 or _wells.any(_well_near.bind(mid))
 	if gone and not _cloth and _end > float(all.end.flat) and (absf(mid.x - 4640.0) > 460.0 or absf(mid.y + 1490.0) > 260.0): _cloth = true      # 这一屏看不见了才晾上
 	if visible:
 		queue_redraw()
@@ -701,14 +694,18 @@ func _draw_blast() -> void:
 func _sack(at: Vector2, col: int = 0) -> void:
 	_bit(0, col, at - Vector2(20, 32))
 
+## 她那一袋：踩着的、拽着的、抛回去的
+func _draw_hers() -> void:
+	if not _hers.out or not is_instance_valid(_hers.who): return
+	if _rope.spec.has("on_mud"): _sack(_rope.position - home + Vector2(-4.0 * _rope.facing, 0), 1)
+	else: _sack(_hers.at(), _hers.col())
+
 func _draw_mud() -> void:
 	var rim: Vector2 = _v(all.rim)
 	if _bag.is_empty():
 		if main.memory.get("mud_rim", false): _sack(rim + Vector2(-16, 0))
-		elif not gone and _rack():
-			if _rope.spec.has("on_mud"): _sack(_rope.position - home + Vector2(-4.0 * _rope.facing, 0), 1)
-			else: _sack(_bag_at())
-		return
+	_draw_hers()
+	if _bag.is_empty(): return
 	var n: int = int(float(_bag.t) * 10.0)                       # 换方向一格 100 毫秒，走是平滑的
 	match _bag.st:
 		"down":                                                  # 连滚带滑，到底是躺着的

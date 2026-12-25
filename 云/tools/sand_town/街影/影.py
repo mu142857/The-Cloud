@@ -14,7 +14,7 @@ def 开(x,y,段):
     for k in ('town_map','fresh','crowd_spots','swing','hang_rest','hang_sim','hang_town'): sys.modules.pop(k,None)
     sys.argv=['town_map.py','屏',str(x),str(y),'--newlook','--时段',段]; p=str(G/'tools')
     if p not in sys.path: sys.path.insert(0,p)
-    import town_map as T; return T
+    import town_map as T; T.J['wide']=[w for w in T.J['wide'] if not w['layer'].startswith('街影')]; return T      # 上一版已经挂进游戏的影子不算，不然影子上再叠影子
 def 录(T):
     """跑一遍，记下：地面画完那一刻的样子、街上每件东西和每个人画在哪"""
     件,人,底=[],[],[]; 段=['后']; W0,P0=T.wides,T.put
@@ -124,7 +124,11 @@ def 死影(T,a,平,深,脚厚,件,段):
     for g in (6,14,24):
         边+=np.any([取(实,从-g,f-h)&取(实,从+g,f-h) for h in range(26,112,6)],0)|(取(顶,从-g,f-22)&取(顶,从+g,f-22))
     破=噪(wx-e*1.2,e*1.,19.,5.,77)+.7*噪(wx-e*1.2,e*1.,7.,2.6,78); 软=((罩>0)|墙)&(破>np.choose(边.astype(int),(.12,-.16,-.42,-.70))+np.where(薄,.26,0))
-    global 棚图; 棚图=np.zeros((H,W),bool); 棚图[ys,xs]=((罩>0)|墙)&(e<3); S=np.zeros((H,W),np.uint8); S[ys,xs]=np.where(硬,2,np.where(软,1,0)); return S
+    global 棚图; 棚图=np.zeros((H,W),bool); z=(((罩>0)|墙)&(e==0)); X_,F_,墙_=xs[z],f[z],墙[z]; 顶高=np.where(墙_,30,0); 末=np.where(墙_,30,112); 完=np.zeros(len(X_),bool)      # 棚顶在脚上头几格：站到顶上去的人不算在棚底下
+    for h in range(26,251):
+        有=np.where(墙_,取(顶,X_,F_-h),取(实,X_,F_-h)&取(实,X_-9,F_-h)&取(实,X_+9,F_-h)); 顶高=np.where(有&~完,h,顶高); 末=np.where(有&~完,h+10,末); 完|=h>末
+    for x_,f_,h in zip(X_,F_,顶高): 棚图[max(f_-h,0):f_+3,x_]=h>0
+     S=np.zeros((H,W),np.uint8); S[ys,xs]=np.where(硬,2,np.where(软,1,0)); return S
 def 填满(S,平):
     """人影到哪儿停：有影子的地方连同漏在里头的小块太阳。小洞里不落人影，不然像一滴一滴的"""
     m=np.pad(S>0,9); f=lambda q,n,o: np.array(Image.fromarray(q).filter(o(n))); m=f(f(m,9,ImageFilter.MaxFilter),9,ImageFilter.MinFilter)[9:-9,9:-9]; return m&平

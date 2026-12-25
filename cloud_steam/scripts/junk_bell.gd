@@ -1,0 +1,350 @@
+extends Node2D
+## 老瘪棚里挂着的铜铃，傍晚。他背对着门理货，不回头，只听。鼓楼敲鼓的那一下铃响他听不出来，跟着鼓一下一下把绳松开。
+## 鼓：一回三下，敲鼓的在场就跟着他的手，不在场这里接着数。每一下棚顶掉灰，挂着的锅和铃跟着颤。
+## 按 E 离鼓点 SLACK 秒以内：绳结松了 → 铃滑下来一截 → 抱走。一下只算一次，做到哪步停在哪步，走开了回来接着做。
+## 没按中：铃响，他停下手听 LISTEN 秒。这中间再响一声，他把铃摘下来搁在腿上；她出门再进来，铃就挂回去了，绳也重新系好。
+## 连着错两回，后面的灰掉得大些，锅也晃得大些，直到按中。
+## 拿到了：存档记 robbed_laobie。他把挂着的挨个摇一遍。下回挂出来的那只铃里塞了布，不响，随时能拿。
+## 老瘪的新图（listen 听、grab 摘下抱住、check 挨个摇）有了自己会用上，没有就拿旧动作凑。grab 里抱着的铃画在他身上，json 的 pluck = 第几格手碰到铃，那以前铃还挂着。
+## 图是 tools/junk_make.py 出的。main.gd 的 load_area() 里建，没有老瘪那块的地图自己走掉。坐标是 sand_ji_x3 里的。
+
+const KIT := "res://art/newlook/junk/"
+const BLOCK := "sand_ji_x3"
+const HOUSE := "sand_ji_x3/bie"
+const WHO := "laobie"
+const WHAT := "copper_bell"
+const FLAG := "robbed_laobie"
+const HITS := [0.3, 0.8, 1.4]            # 敲鼓的 drum 那套动作，槌子落在第几秒
+const DRUM := 2.5                        # 那套动作一共多久
+const ROUND := 8.5                       # 加上歇的六秒
+const SLACK := 0.22
+const LISTEN := 2.0
+const PERK := 0.2                        # 触角弹开要这么久，这是给她的信号。还没弹开就又按的不算
+const REACH := Vector2(806.0, 826.0)     # 站哪一段够得着。再往右就是门口
+const FLOOR := 538.0
+const BEAM := 459.0                      # 梁底
+const BELL_X := 819.0
+const PAN_X := 797.0
+const CORD := 18                         # 铃的绳多长
+const CRACKS := [763.0, 784.0, 809.0, 833.0, 858.0]      # 梁上漏灰的缝
+const SLIP := 4                          # 松了两道，滑下来几像素
+const ROPE := Color8(132, 98, 72)
+const KNOT := Color8(178, 140, 102)
+
+enum { HANG, GRAB, LAP, GONE }
+
+var area: Node2D
+var main: Node
+var state := HANG
+var done := 0                            # 松了几道
+var _t := 0.0                            # 这个 state 多久了
+var _ear := 0.0                          # 他还要听几秒
+var _wrong := 0                          # 连着错了几回
+var _beat := 2.5
+var _used := -1.0                        # 这一下鼓已经算过了
+var _left := true                        # 她出过门了
+var _stuffed := false
+var _full := 0.0
+var _man: Node2D
+var _on_man: Node2D                      # 他手里、腿上的铃，跟着他走
+var _bell := Vector2.ZERO                # 摆到哪，摆多快
+var _pan := Vector2.ZERO
+var _slid := 0.0
+var _fly := 9.0
+var _grope := 0.0                        # 触手还搭几秒
+var _dust: Node2D
+var _grains: Array[Dictionary] = []
+var _pics := {}
+
+func _ready() -> void:
+	area = get_parent() as Node2D
+	main = area.main
+	if area.town == null or not area.town.houses.has(HOUSE) or not ["铜铃", "铜铃_塞布", "锅"].all(func(n: String) -> bool: return ResourceLoader.exists(KIT + n + ".png")):
+		queue_free()
+		return
+	name = "老瘪的铃"
+	for n: String in ["铜铃", "铜铃_塞布", "锅"]: _pics[n] = load(KIT + n + ".png")
+	position = main.people.corner(BLOCK)
+	z_index = int(area.chen_z) - int(area.town.Z.player) + int(area.town.Z.in_prop)
+	draw.connect(_draw_all)
+	_dust = Node2D.new()
+	_dust.z_index = 1                       # 和人同一层，还在前墙后头
+	_dust.draw.connect(_draw_dust)
+	add_child(_dust)
+	_stuffed = main.flag(FLAG)
+
+# ---------------------------------------------------------------- 按键
+func _stock() -> int:
+	return int(main.people.law.eco.has(WHO).stock.get(WHAT, 0))
+
+func _hangs() -> bool:
+	return state == HANG and _here() and _stock() > 0
+
+func _here() -> bool:
+	return is_instance_valid(_man) and not _man.is_queued_for_deletion()
+
+func near() -> bool:
+	if _pics.is_empty() or not area.town.inside(HOUSE) or main.busy or not _hangs(): return false
+	var p: CharacterBody2D = main.player
+	if p.state != "ground" or p.locked or p.frozen or p.stun > 0.0: return false
+	var f: Vector2 = p.feet() - position
+	return f.x >= REACH.x and f.x <= REACH.y and absf(f.y - FLOOR) < 8.0
+
+func hints() -> PackedStringArray:
+	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_bell_take" if _stuffed or done >= 2 else "hint_bell")]) if near() else PackedStringArray()
+
+## 离 t 最近的那一下鼓
+static func nearest(t: float) -> float:
+	var best := -1.0
+	for h: float in HITS: if best < 0.0 or apart(t, h) < apart(t, best): best = h
+	return best
+
+static func apart(a: float, b: float) -> float:
+	var d := fposmod(a - b, ROUND)
+	return minf(d, ROUND - d)
+
+func _press() -> void:
+	if _ear > LISTEN - PERK: return
+	var look: Node = main.player.look
+	if _grope <= 0.0 and look.has_method("reach"):      # 连着按的时候触手一直搭在上头，不重新伸
+		look.reach(position + _bell_at() + Vector2(0, 6), 1.2)
+		_grope = 1.7
+	if _stuffed:
+		_take()
+		return
+	var h := nearest(_beat)
+	if apart(_beat, h) > SLACK:
+		_ring()
+		return
+	if h == _used: return                   # 同一下鼓里多按的不算，也不算错
+	_used = h
+	_wrong = 0
+	if done >= 2: _take()
+	else:
+		done += 1
+		_bell.y += 0.8
+
+func _ring() -> void:
+	var law: Node = main.people.law
+	law.sfx("clay_bell")
+	_bell.y += 3.0 if _bell.x <= 0.0 else -3.0
+	_wrong += 1
+	if _ear <= 0.0:
+		_ear = LISTEN
+		_let()
+		if _can("listen"): _man.lead("listen", int(_man.spec.facing))
+		else: _man.startle([[2, int(LISTEN * 10.0)]], 0.0)       # 停下手，不动
+		return
+	_ear = 0.0
+	_go(GRAB)
+	_let()
+	if _can("grab"):
+		_man.lead("grab", 1)                              # 铃在他右边
+		return
+	_man.facing = 1
+	_man.startle([[1, 3], [13, 4], [12, 4], [0, 6]], 0.0)
+
+func _take() -> void:
+	var law: Node = main.people.law
+	if not law.eco.steal(WHO, WHAT).ok:
+		_full = 2.0
+		return
+	law.sfx("pickup")
+	_fly = 0.0
+	_ear = 0.0
+	_go(GONE)
+	if not main.flag(FLAG): main.open_up(FLAG)
+	else: main.save_game()
+
+func _go(s: int) -> void:
+	state = s
+	_t = 0.0
+
+func _can(anim: String) -> bool:
+	return _here() and _man.look.book.anims.has(anim)
+
+## 摘铃的新图里，手还没碰到铃
+func _reaching() -> bool:
+	return state == GRAB and _can("grab") and _t < float(_man.look.book.get("pluck", 5)) * 0.1
+
+## 他接着理自己的货
+func _let() -> void:
+	if not _here(): return
+	_man.led = {}
+	_man._jolt = []
+	_man.facing = int(_man.spec.get("facing", 1))
+	_man._next(_man.IDLE)
+
+# ---------------------------------------------------------------- 每帧
+func _physics_process(dt: float) -> void:
+	if _pics.is_empty(): return
+	_find()
+	_count(dt)
+	var h: Dictionary = area.town.houses[HOUSE]
+	if not area.town.inside(HOUSE) and float(h.open) <= 0.01:      # 门关严了：里头的事归位，没人看见
+		if not _left: _tidy()
+		return
+	_left = false
+	_t += dt
+	if _ear > 0.0 and _ear <= dt and _can("listen"): _let()      # 听完了，接着理货
+	_ear = maxf(_ear - dt, 0.0)
+	_full = maxf(_full - dt, 0.0)
+	_fly += dt
+	_grope = maxf(_grope - dt, 0.0)
+	_slid = move_toward(_slid, float(SLIP) if done >= 2 else 0.0, dt * 20.0)
+	_bell = _swing(_bell, 8.2, 1.5, dt)
+	_pan = _swing(_pan, 10.0, 2.0, dt)
+	_fall(dt)
+	if near() and main.player.tapped("interact"): _press()
+	match state:
+		GRAB:
+			if _t >= 1.7 and not _can("grab"):      # 新图抱住以后就停在最后一格，等她走
+				_let()
+				_go(LAP)
+		GONE: _search(dt)
+	queue_redraw()
+	_dust.queue_redraw()
+	if is_instance_valid(_on_man): _on_man.queue_redraw()
+
+func _tidy() -> void:
+	_left = true
+	_let()
+	if state != HANG:                       # 摘下来的挂回去；拿走了的，还有就换一只塞了布的
+		done = 0
+		_slid = 0.0
+		_go(HANG)
+	_stuffed = main.flag(FLAG)
+	_ear = 0.0
+	_bell = Vector2.ZERO
+	_pan = Vector2.ZERO
+	_grains.clear()
+	if is_instance_valid(_on_man): _on_man.queue_redraw()
+
+func _find() -> void:
+	if _here(): return
+	_man = null
+	for n in main.residents:                # 不写类型：里头可能有刚收走的
+		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == "sand_junkman" and str(n.spec.get("house", "")) == HOUSE: _man = n
+	if _man == null: return
+	_on_man = Node2D.new()
+	_on_man.draw.connect(_draw_held)
+	_man.add_child(_on_man)
+
+func _drummer() -> Node2D:
+	for n in main.residents:
+		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == "sand_drummer" and str(n.spec.get("act", "")) == "drum": return n
+	return null
+
+## 数鼓点
+func _count(dt: float) -> void:
+	var was := _beat
+	var d := _drummer()
+	if d != null: _beat = fposmod(float(d._st) + (0.0 if d.step == d.ACT else DRUM), ROUND)
+	else: _beat = fposmod(_beat + dt, ROUND)
+	var gone := fposmod(_beat - was, ROUND)
+	if gone > 0.2: return                   # 敲鼓的刚上场、刚下场，对一下拍子，这一帧不算
+	for h: float in HITS:
+		var to := fposmod(h - was, ROUND)
+		if to > 0.0 and to <= gone: _boom()
+	if _used >= 0.0 and apart(_beat, _used) > SLACK + 0.02: _used = -1.0
+
+func _boom() -> void:
+	if _left or not _here(): return
+	var big := _wrong >= 2
+	var k := 1.8 if big else 1.0
+	_pan.y += (1.1 if _pan.y >= 0.0 else -1.1) * k
+	_bell.y += (0.7 if _bell.y >= 0.0 else -0.7) * k
+	for x: float in CRACKS:                    # 每条梁缝漏一小股，先密后稀
+		for i in (14 if big else 7):
+			var late := randf()
+			_grains.append({"x": x + randf_range(-2.0, 2.0) * k, "y": BEAM, "vx": randf_range(-4.0, 4.0), "vy": randf_range(4.0, 26.0), "tall": 2 if i % 2 == 0 else 1, "wide": 2 if big and i % 4 == 0 else 1, "wait": late * late * 0.3, "end": FLOOR - randf_range(0.0, 3.0), "lie": 0.0})
+
+func _swing(a: Vector2, w: float, slow: float, dt: float) -> Vector2:
+	a.y += (-w * w * a.x - slow * a.y) * dt
+	a.x += a.y * dt
+	return a
+
+func _fall(dt: float) -> void:
+	for g: Dictionary in _grains:
+		g.wait -= dt
+		if g.wait > 0.0: continue
+		if g.y >= g.end:
+			g.lie += dt
+			continue
+		g.vy = minf(g.vy + 170.0 * dt, 78.0)
+		g.y = minf(g.y + g.vy * dt, g.end)
+		g.x += g.vx * dt
+	_grains = _grains.filter(func(g: Dictionary) -> bool: return g.lie < 0.5)
+
+## 少了一只：停一下，把手边的、挂着的挨个摇一遍
+func _search(dt: float) -> void:
+	if not _here(): return
+	if _can("check"):
+		if _t >= 1.0 and _t - dt < 1.0: _man.lead("check", int(_man.spec.facing))
+		if _t >= 1.3 and _t - dt < 1.3:                   # 每样 0.8 秒，头一样是锅
+			_pan.y += 1.8
+			main.people.law.sfx("tools_clink")
+		var ends: float = 1.0 + _man.look.length("check")
+		if _t >= ends and _t - dt < ends: _let()
+		return
+	for at: float in [1.0, 3.2]:
+		if _t >= at and _t - dt < at:
+			_let()
+			_man.lead("stash", int(_man.spec.get("facing", 1)))
+	for at: float in [1.9, 4.1]:
+		if _t >= at and _t - dt < at:
+			_pan.y += 1.8
+			if at < 2.0: main.people.law.sfx("tools_clink")      # 这声有五秒，放一遍就够
+	if _t >= 5.2 and _t - dt < 5.2: _let()
+
+# ---------------------------------------------------------------- 画
+func _bell_at() -> Vector2:
+	var far := CORD + _slid
+	return Vector2(BELL_X + sin(_bell.x) * far, BEAM + far)
+
+func _pic() -> Texture2D:
+	return _pics["铜铃_塞布" if _stuffed else "铜铃"]
+
+## 挂着的：绳和东西一行一行跟着歪
+func _hung(x: float, cord: int, pic: Texture2D, a: float) -> void:
+	for y in cord: draw_rect(Rect2(roundf(x + sin(a) * y), BEAM + y, 1, 1), ROPE)
+	if pic == null: return
+	var w := pic.get_width()
+	for y in pic.get_height():
+		draw_texture_rect_region(pic, Rect2(roundf(x + sin(a) * (cord + y)) - floorf(w / 2.0), BEAM + cord + y, w, 1), Rect2(0, y, w, 1))
+
+func _draw_all() -> void:
+	_hung(PAN_X, 6, _pics["锅"], _pan.x)
+	if not _here(): return
+	if _hangs() or _reaching():
+		_hung(BELL_X, CORD + int(roundf(_slid)), _pic(), _bell.x)
+		var k := Vector2(roundf(BELL_X + sin(_bell.x) * 8.0), BEAM + 8.0)
+		if done == 0 and not _stuffed:                                   # 绳结：两圈
+			draw_rect(Rect2(k + Vector2(-1, 0), Vector2(3, 3)), KNOT)
+			draw_rect(Rect2(k + Vector2(1, 1), Vector2(1, 2)), ROPE)
+		elif done == 1:                                                  # 松了一道，绳头垂下来
+			draw_rect(Rect2(k + Vector2(-1, 0), Vector2(3, 2)), KNOT)
+			draw_rect(Rect2(k + Vector2(2, 1), Vector2(1, 5)), KNOT)
+		elif done == 2: draw_rect(Rect2(k + Vector2(1, -2), Vector2(1, 10)), KNOT)      # 只剩搭着
+	else: _hung(BELL_X, CORD - 5, null, _bell.x)                        # 空绳头还晃
+	if _fly < 0.3:
+		var u := _fly / 0.3
+		var to: Vector2 = main.player.position - position + Vector2(-5, -26)
+		var at := (_bell_at() + Vector2(-5, 0)).lerp(to, u) + Vector2(0, -6.0 * sin(u * PI))
+		draw_texture(_pic(), at.round(), Color(1, 1, 1, 1.0 - smoothstep(0.75, 1.0, u)))
+
+## 摘下来的那只：从钩上到他手里，再搁到腿上。坐标从他脚底算
+func _draw_held() -> void:
+	if _pics.is_empty() or not _here() or state != GRAB and state != LAP or _can("grab"): return
+	var from: Vector2 = position + _bell_at() - _man.position
+	var hand := Vector2(13, -44)
+	var lap := Vector2(15 * _man.facing, -20)
+	var at := lap
+	if state == GRAB: at = from.lerp(hand, smoothstep(0.4, 0.8, _t)).lerp(lap, smoothstep(0.95, 1.4, _t))
+	_on_man.draw_texture(_pic(), (at + Vector2(-5, 0)).round())
+
+func _draw_dust() -> void:
+	for g: Dictionary in _grains:
+		if g.wait > 0.0: continue
+		var lit: bool = absf(g.x - 807.0) < 5.0                            # 落过板缝那道光，亮一下
+		_dust.draw_rect(Rect2(roundf(g.x), roundf(g.y), g.wide, g.tall if g.lie <= 0.0 else 1), Color(Color8(255, 236, 190) if lit else Color8(222, 172, 126), 0.95 * (1.0 - float(g.lie) * 2.0)))

@@ -1,10 +1,12 @@
 extends Node2D
-## 门。她先伸触手搭上门，门才开；她挤进门洞，前墙从这个门洞开始往四边让开。出来：墙合到只剩门洞，她在门边露半张脸，挤出来，走开以后门自己合上。
+## 门。她先伸触手搭上门，门才开；她挤进门洞，整面前墙从门边往外淡掉，门边先走、远处后走。出来：她先在门洞里缩好，墙从她背后盖回来，她站直，走开以后门自己合上。
+## 她自己任何一刻都是实的：过了门框就画在前墙前面。屋外跟着墙一起暗，墙没了几成就暗几成（indoor.gd 读 shown）。
 ## 只有新画面有，town.gd 建一个。图和数都在 data/doors.json、art/newlook/doors.png（../云/tools/sand_town/门/装门.py 出的），缺一样就不建，进屋照旧整面墙淡掉。
 ##
 ## 每栋房子三个数，都是 0～1，一格一格往目标走，所以走到一半反着按也不会跳：
-##   hush 墙前面的人和东西没了几成。先没干净了洞才开始长，洞缩回门洞那么大了才回来：洞敞着的时候前面一定没有人
-##   open 洞长到几成       dim 屋外压暗、镜头往屋里收了几成（indoor.gd、town.lean）
+##   hush 墙前面的人和东西没了几成。先没干净了墙才开始淡，墙快盖回来了才回来：墙敞着的时候前面一定没有人
+##   open 墙淡到几成       dim 镜头往屋里收了几成（town.lean）
+## 算出来的：shown 前墙一共没了几成
 ## 她被定住 FREE 秒，过了就能走，后面的画面自己放完。定住的时候反着按了，记着，一能动就照办。
 ## 她的样子：外形里有 door_pose(pose, k) 就交给它（见 _pose），没有就拿蜷起来的那几格压窄，再借爬梯子那格举着的触手。
 
@@ -15,9 +17,12 @@ const GROW := 0.56
 const SHRINK := 0.54
 const DIM := 0.78
 const FREE := 0.5
+const PASS := 0.08                  # 挤进门洞这么久，整个人过了门框，换到前墙前面画
+const BAND := 0.62                  # 一格墙从全在到全没，占整段的几成。和 door_part.gdshaderinc 的一样
+const LEAF := 0.2                   # 门扇、帘子等她挤过去了才淡
+const GRID := 12.0                  # 前墙切成多大的格子，每个角各有各的透明度
 const LEAVE := 0.16                 # 挤出来以后，从缩着到站直
 const TALL := [64.0, 57.0, 46.0]     # 穿大衣的主角站直、缩一档、缩两档各多高，洞要这么高才放得下（../云/tools/sand_town/门/切掉多少.py 量的）
-const WIDE := 28.0                  # 她缩到最小多宽
 const NONE := 0.002                 # 小于这个就是整面墙
 const PUSH := {"木": [[0.08, 0], [0.12, 1], [0.17, 2], [0.21, 3], [0.27, 4]], "帘": [[0.06, 0], [0.1, 1], [0.17, 2], [0.23, 3]]}      # [几秒, 第几格]
 const BACK := {"木": [[0.0, 4], [0.3, 3], [0.46, 2], [0.58, 1], [0.66, 0], [0.74, 1], [0.86, 0]], "帘": [[0.0, 3], [0.12, 4], [0.22, 5], [0.36, 6], [0.54, 7], [0.72, 6], [0.86, 0]]}      # 自己合上：越来越快，磕一下；帘子多晃两下
@@ -51,7 +56,7 @@ func build(t: Node2D) -> void:
 		var ways := []
 		for d in q.doors:
 			ways.append({"i": ways.size(), "d": d, "hole": _rect(d.hole, at), "x": at.x + (float(d.hole[0]) + float(d.hole[2])) * 0.5, "f": 0, "t": 9.0, "push": false, "shade": null})
-		h.way = {"at": at, "box": _rect(q.box, at), "doors": ways, "from": ways[0].hole if ways else _rect(q.box, at), "was": false, "cut": null, "edge": null, "last": Rect2()}
+		h.way = {"at": at, "box": _rect(q.box, at), "doors": ways, "from": ways[0].hole if ways else _rect(q.box, at), "was": false, "cut": null, "nets": {}}
 
 static func _rect(a: Array, at: Vector2) -> Rect2:
 	return Rect2(at + Vector2(a[0], a[1]), Vector2(a[2] - a[0], a[3] - a[1]))
@@ -103,16 +108,34 @@ func _straight() -> void:
 static func ease_(k: float) -> float:
 	return lerpf(k, smoothstep(0.0, 1.0, k), 0.5)
 
-## 洞长到几成 → 四条边走了几成。越大越慢，露出来的面积才匀
+## 刚开始那一下的快慢：门洞里的暗、她身上的暗跟它走
 static func grown(open: float) -> float:
 	return sqrt(1.0 + 3.0 * ease_(open)) - 1.0
 
-func hole(h: Dictionary) -> Rect2:
-	var r := grown(h.open)
-	var a: Rect2 = h.way.from
+## 淡到哪了：0 = 整面墙，1 + BAND = 全没了
+static func front(h: Dictionary) -> float:
+	return 0.0 if h.open <= NONE else ease_(h.open) * (1.0 + BAND)
+
+## p 离门洞多远。上下算远一点
+static func _off(p: Vector2, a: Rect2) -> float:
+	return Vector2(maxf(maxf(a.position.x - p.x, p.x - a.end.x), 0.0), maxf(maxf(a.position.y - p.y, p.y - a.end.y), 0.0) * 1.15).length()
+
+## 前墙上离门洞最远的那个角多远
+static func reach(h: Dictionary) -> float:
 	var b: Rect2 = h.way.box
-	var p := a.position.lerp(b.position, r).round()
-	return Rect2(p, a.end.lerp(b.end, r).round() - p)
+	var out := 1.0
+	for c in [b.position, b.end, Vector2(b.position.x, b.end.y), Vector2(b.end.x, b.position.y)]: out = maxf(out, _off(c, h.way.from))
+	return out
+
+## 离门洞 far（0～1）的墙没了几成
+static func gone(far: float, f: float) -> float:
+	return smoothstep(0.0, 1.0, (f - far) / BAND)
+
+## 她这会儿有多大地方：门洞，加上四周已经差不多没墙了的
+func hole(h: Dictionary) -> Rect2:
+	var a: Rect2 = h.way.from
+	if h.open >= 1.0: return a.merge(h.way.box)
+	return a.merge(a.grow(roundf(maxf(0.0, (front(h) - BAND * 0.6) * reach(h)))).intersection(h.way.box))
 
 func still(h: Dictionary) -> bool:
 	return h.dim == 0.0 and h.hush == 0.0 and h.open == 0.0 and h.way.doors.all(func(w: Dictionary) -> bool: return w.t > 1.0 and not w.push)
@@ -167,57 +190,85 @@ func _swing(h: Dictionary, w: Dictionary, dt: float) -> void:
 	for q in table:
 		if w.t >= q[0]: w.f = q[1]
 
-## 前墙挖掉洞。墙那张精灵自己画洞上面那条，剩下三条和门扇画在它的孩子上，材质跟着它，光就一样
+## 一张图切成格子，每个角记着什么时候轮到它。门洞的四条边正好落在格子线上。图、门洞没变就只切一次
+func _net(h: Dictionary, s: Sprite2D) -> Dictionary:
+	var a: Rect2 = h.way.from
+	var old: Dictionary = h.way.nets.get(s, {})
+	if not old.is_empty() and old.of == a: return old
+	var size := s.texture.get_size()
+	var door := Rect2(a.position - s.position, a.size)
+	var xs := _lines(size.x, door.position.x, door.end.x)
+	var ys := _lines(size.y, door.position.y, door.end.y)
+	var far := reach(h)
+	var n := {"of": a, "points": PackedVector2Array(), "uv": PackedVector2Array(), "far": PackedFloat32Array(), "part": PackedFloat32Array(), "all": PackedInt32Array(), "wall": PackedInt32Array()}
+	for j in ys.size():
+		for i in xs.size():
+			var p := Vector2(xs[i], ys[j])
+			n.points.append(p)
+			n.uv.append(p / size)
+			n.far.append(_off(p + s.position, a) / far)
+			n.part.append((xs[mini(i + 1, xs.size() - 1)] - xs[maxi(i - 1, 0)]) * (ys[mini(j + 1, ys.size() - 1)] - ys[maxi(j - 1, 0)]) * 0.25 / (size.x * size.y))      # 这个角管整张图的几成
+			if i == 0 or j == 0: continue
+			var k := j * xs.size() + i
+			var q := [k, k - 1, k - 1 - xs.size(), k, k - 1 - xs.size(), k - xs.size()]
+			n.all.append_array(PackedInt32Array(q))
+			if not door.has_point(p - Vector2(0.5, 0.5)): n.wall.append_array(PackedInt32Array(q))
+	h.way.nets[s] = n
+	return n
+
+static func _lines(size: float, a: float, b: float) -> PackedFloat32Array:
+	var stops := [0.0]
+	for v: float in [clampf(a, 0.0, size), clampf(b, 0.0, size), size]:
+		var from: float = stops[-1]
+		var n := ceili((v - from) / GRID)
+		for i in n: stops.append(roundf(lerpf(from, v, float(i + 1) / n)))
+	return PackedFloat32Array(stops)
+
+## 照格子画一张图。show = 露出来的是已经让开的地方（凉沟那四间屋里的图），不然是还在的墙
+func _paint(on: Node2D, h: Dictionary, s: Sprite2D, show_: bool) -> void:
+	var n := _net(h, s)
+	var f := front(h)
+	var tint := PackedColorArray()
+	tint.resize(n.far.size())
+	for i in n.far.size():
+		var g := gone(n.far[i], f)
+		tint[i] = Color(1, 1, 1, g if show_ else 1.0 - g)
+	var which: PackedInt32Array = n.all if show_ else n.wall
+	if not which.is_empty(): RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), which, n.points, tint, n.uv, PackedInt32Array(), PackedFloat32Array(), s.texture.get_rid())
+
+## 整张图一共没了几成
+func _share(h: Dictionary, s: Sprite2D) -> float:
+	if h.open >= 1.0: return 1.0
+	if h.open <= NONE: return 0.0
+	var n := _net(h, s)
+	var f := front(h)
+	var out := 0.0
+	for i in n.far.size(): out += gone(n.far[i], f) * n.part[i]
+	return clampf(out, 0.0, 1.0)
+
+## 前墙正淡着：精灵自己不画，由它的孩子照格子画，材质跟着它，光就一样
 func _cut(h: Dictionary) -> void:
 	var f: Sprite2D = h.front
 	var w: Dictionary = h.way
 	if w.cut == null or not is_instance_valid(w.cut): _dress(h)
 	f.modulate.a = 1.0
 	f.visible = h.open < 1.0
+	h.shown = _share(h, f)
 	if not f.visible: return
-	var size := f.texture.get_size()
-	var part: bool = h.open > NONE
-	var q := Rect2()
-	if part:
-		q = hole(h)
-		q.position -= f.position
-		q = q.intersection(Rect2(Vector2.ZERO, size))
-	f.region_enabled = part
-	f.region_rect = Rect2(0, 0, size.x, q.position.y)
-	f.offset = Vector2.ZERO
-	f.set_meta("hole", Vector4(q.position.x, q.position.y, q.end.x, q.end.y))
-	w.last = q
+	f.self_modulate.a = 0.0 if h.open > NONE else 1.0
+	var a: Rect2 = w.from
+	f.set_meta("hole", Vector4(a.position.x - f.position.x, a.position.y - f.position.y, a.end.x - f.position.x, a.end.y - f.position.y))
+	f.set_meta("part", Vector2(front(h), reach(h)))
 	w.cut.queue_redraw()
-	w.edge.visible = part
-	if part:
-		var m: ShaderMaterial = w.edge.material
-		w.edge.position = q.position - Vector2(3, 4)
-		w.edge.size = q.size + Vector2(6, 4)
-		m.set_shader_parameter("corner", w.edge.position)
-		m.set_shader_parameter("hole", f.get_meta("hole"))
-		var mats: Variant = town.area.main.air.get("mats")
-		var tint: Variant = mats.world.get_shader_parameter("lit") if mats is Dictionary and mats.has("world") else null
-		if tint is Vector3: m.set_shader_parameter("tint", tint)
 	var r := grown(h.open)
 	for d in w.doors:
 		if d.shade: d.shade.modulate.a = clampf(1.0 - r * 6.0, 0.0, 1.0)
 
-## 前墙到了：挂上门扇、边、门洞里的暗。前墙放掉的时候它们跟着没
+## 前墙到了：挂上格子和门扇、门洞里的暗。前墙放掉的时候它们跟着没
 func _dress(h: Dictionary) -> void:
 	var f: Sprite2D = h.front
-	var cut := Node2D.new()
-	cut.use_parent_material = true
-	cut.draw.connect(_draw_cut.bind(cut, h))
-	f.add_child(cut)
-	h.way.cut = cut
-	var edge := ColorRect.new()
-	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	edge.material = ShaderMaterial.new()
-	edge.material.shader = preload("res://scripts/door_edge.gdshader")
-	edge.material.set_shader_parameter("wall", f.texture)
-	edge.hide()
-	f.add_child(edge)
-	h.way.edge = edge
+	h.way.nets = {}
+	h.way.cut = _child(f, _draw_cut.bind(h, f))
 	for d in h.way.doors:
 		if not d.d.has("shade"): continue
 		var s := Sprite2D.new()
@@ -231,42 +282,43 @@ func _dress(h: Dictionary) -> void:
 		f.add_child(s)
 		d.shade = s
 
-func _draw_cut(cut: Node2D, h: Dictionary) -> void:
-	var f: Sprite2D = cut.get_parent()
-	var q: Rect2 = h.way.last
-	var size := f.texture.get_size()
-	if h.open > NONE:
-		for r in [Rect2(0, q.position.y, q.position.x, q.size.y), Rect2(q.end.x, q.position.y, size.x - q.end.x, q.size.y), Rect2(0, q.end.y, size.x, size.y - q.end.y)]:
-			if r.size.x > 0.0 and r.size.y > 0.0: cut.draw_texture_rect_region(f.texture, r, r)
+func _child(f: Sprite2D, draw_: Callable) -> Node2D:
+	var c := Node2D.new()
+	c.name = "让开"
+	c.use_parent_material = true
+	c.draw.connect(draw_)
+	f.add_child(c)
+	return c
+
+func _draw_cut(h: Dictionary, f: Sprite2D) -> void:
+	var cut: Node2D = h.way.cut
+	if h.open > NONE: _paint(cut, h, f, false)
 	for w in h.way.doors:
 		if not w.d.has("kind"): continue
 		var c: Array = w.d.cell
 		var to := Rect2(w.d.at[0], w.d.at[1], c[2], c[3])
-		var from := Vector2(c[0] + c[2] * w.f, c[1])
-		var early: bool = h.way.from == w.hole and grown(h.open) < 0.1      # 刚开始长的时候门扇还盖在洞前面
-		for r in ([to] if early or h.open <= NONE else minus(to, q)): cut.draw_texture_rect_region(pics, r, Rect2(from + r.position - to.position, r.size))
+		var far: float = LEAF if h.way.from == w.hole else _off(w.hole.get_center(), h.way.from) / reach(h)
+		var a := 1.0 - gone(far, front(h))
+		if a > 0.0: cut.draw_texture_rect_region(pics, to, Rect2(c[0] + c[2] * w.f, c[1], c[2], c[3]), Color(1, 1, 1, a))
 
-## a 去掉 b 剩下的几块
-static func minus(a: Rect2, b: Rect2) -> Array:
-	var c := a.intersection(b)
-	if c.size.x <= 0.0 or c.size.y <= 0.0: return [a]
-	return [Rect2(a.position, Vector2(a.size.x, c.position.y - a.position.y)), Rect2(a.position.x, c.position.y, c.position.x - a.position.x, c.size.y),
-		Rect2(c.end.x, c.position.y, a.end.x - c.end.x, c.size.y), Rect2(a.position.x, c.end.y, a.size.x, a.end.y - c.end.y)].filter(func(r: Rect2) -> bool: return r.size.x > 0.0 and r.size.y > 0.0)
-
-## 凉沟那四间，屋外画在崖上：屋里那张照着洞一点点露出来，里头的东西等洞大了再淡进来
+## 凉沟那四间，屋外画在崖上：屋里那两张（室内、一圈框）反过来，从门边往外露；里头的东西轮到它那儿了再淡进来
 func _show_inner(h: Dictionary) -> void:
-	var q := hole(h)
-	var r := grown(h.open)
+	var f := front(h)
+	if h.room: h.shown = _share(h, h.room)
 	for n in h.inner:
 		if n != h.room and n != h.front:
-			town._fade(n, smoothstep(0.35, 0.75, r))
+			var at: Vector2 = h.way.from.get_center()
+			if n is Sprite2D and n.texture and not n.centered: at = n.position + n.offset + (n.region_rect.size if n.region_enabled else n.texture.get_size()) * 0.5
+			elif n is Node2D and n.position != Vector2.ZERO: at = n.position
+			town._fade(n, gone(_off(at, h.way.from) / reach(h), f))
 			continue
 		n.modulate.a = 1.0
 		n.visible = h.open > NONE
-		n.region_enabled = h.open < 1.0
-		var c := Rect2(q.position - n.position, q.size).intersection(Rect2(Vector2.ZERO, n.texture.get_size()))
-		n.region_rect = c
-		n.offset = c.position if n.region_enabled else Vector2.ZERO
+		n.self_modulate.a = 1.0 if h.open >= 1.0 else 0.0
+		var c: Node2D = n.get_node_or_null("让开")
+		if c == null: c = _child(n, func() -> void: _paint(n.get_node("让开"), h, n, true))
+		c.visible = h.open < 1.0
+		c.queue_redraw()
 
 func reset(h: Dictionary) -> void:
 	h.dim = 0.0
@@ -275,7 +327,8 @@ func reset(h: Dictionary) -> void:
 	if not act.is_empty() and is_same(act.h, h): _drop()
 	h.way.was = false
 	h.way.cut = null
-	h.way.edge = null
+	h.way.nets = {}
+	h.shown = 0.0
 	for d in h.way.doors: d.merge({"f": 0, "t": 9.0, "push": false, "shade": null}, true)
 
 # ---------------------------------------------------------------- 她
@@ -337,21 +390,23 @@ func _coat() -> bool:
 
 func _go_in(p: CharacterBody2D, t: float) -> void:
 	if t < HUSH and _coat():             # 触手搭上门沿推一把，收回来，一档一档缩下去，再进门洞
-		var i := 0 if t < 0.1 else 1 if t < 0.16 else 2
+		var i := 0 if t < 0.1 else 1 if t < 0.14 else 2 if t < 0.18 else _last(p)
+		act.i = i
 		_pose(p, "touch" if i == 0 and act.way.d.has("kind") else "fold", i, 64.0 - 10.0 * i, clampf(t / HUSH, 0.0, 1.0))
 		return
 	if t < HUSH:                         # 触手搭上门沿，推
 		_pose(p, "touch" if act.way.d.has("kind") else "fold", 1 if t < 0.1 else 2, 64.0, clampf(t / HUSH, 0.0, 1.0))
 		return
 	var wide := _room()
-	if act.free and wide >= 60.0 and _fold(wide) == 0 and (act.i == 0 or not _coat()):
+	if act.free and (act.i == 0 if _coat() and _kiln() else wide >= 60.0 and _fold(wide) == 0 and (act.i == 0 or not _coat())):
 		_drop()
 		return
-	p.z_index = _behind()
+	p.z_index = _behind() if t < HUSH + PASS else _z
 	var i := _fold(wide)
 	if _coat():                          # 洞长得快，她还是一档一档直起来
 		i = maxi(i, 3 - int((t - HUSH) / 0.07))
 		if i < act.i: i = act.i - 1 if t - act.step >= 0.07 else act.i
+		if _kiln(): i = 0 if act.i == 0 or act.h.open >= 0.6 else 3      # 窑里站不直：缩到底过门，进去了直接摊平（look_hero.gd）
 		if i != act.i: act.step = t
 	act.i = i
 	_pose(p, "fold", act.i, wide, smoothstep(0.0, 1.0, grown(act.h.open) * 1.4))
@@ -364,16 +419,26 @@ func _go_out(p: CharacterBody2D, t: float) -> void:
 		else: _straight()
 		if t > 1.1: _drop()
 		return
-	p.z_index = _behind()
+	p.z_index = _z                       # 先在门洞里缩好，墙从她背后盖回来
 	var wide := _room()
 	var slow := 1 if t < 0.1 else 2 if t < 0.2 else 3
-	act.i = _fold(wide) if _coat() else mini(_fold(wide), slow)
-	_pose(p, "fold", act.i, wide, smoothstep(0.0, 1.0, grown(act.h.open) * 1.4))
-	var side := roundf(9.0 * ease_(clampf((t - 0.34) / 0.1, 0.0, 1.0)) - 5.0 * smoothstep(0.45, 0.5, t))      # 门边露半张脸，再往中间挪
-	if _coat():                          # 帽子大衣是直的，露半边就像被门框切了一刀：只在洞里挪
-		var q := hole(act.h)
-		side = minf(side, maxf(0.0, floorf((q.end.x - p.position.x if p.facing > 0 else p.position.x - q.position.x) - WIDE * 0.5)))
-	p.look.position.x += signf(p.facing) * side
+	act.i = mini(_fold(wide), slow)
+	if _coat(): act.i = 3 if _kiln() else maxi(_fold(wide), mini(_last(p), int(maxf(0.0, t - 0.02) / 0.07)))      # 早早地一档一档缩，不等墙压到帽子上
+	_pose(p, "fold", act.i, wide, 1.0)
+
+## 过这扇门最小要缩到第几档
+func _last(p: CharacterBody2D) -> int:
+	var a: Rect2 = act.way.hole
+	var high: float = p.feet().y - a.position.y
+	return maxi(3 if a.size.x < 36.0 else 2 if a.size.x < 44.0 else 1, 3 if high < TALL[2] else 2 if high < TALL[1] else 1)
+
+## 缩到底还比门洞高几格：再往下低这么多（look_hero.gd 问的）
+func over(p: CharacterBody2D) -> int:
+	if act.is_empty() or act.i < 3: return 0
+	return clampi(38 - int(p.feet().y - act.way.hole.position.y), 0, 8)
+
+func _kiln() -> bool:
+	return town.real(str(act.id)) == "sand_yaopo/yao"
 
 ## 墙后面，屋里的人那一层
 func _behind() -> int:

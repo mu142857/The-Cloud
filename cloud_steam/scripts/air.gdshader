@@ -29,10 +29,13 @@ uniform float inside = 0.0;   // 在屋里几成
 uniform bool front = false;   // 最前面那层：只跟着时段变色，亮边单独算
 uniform vec3 front_mul;
 uniform vec4 haze = vec4(0.0);     // 街上的路人：先往这个颜色里混几成，她和警察才跳得出来（原来写在 crowd.gd 里）
+uniform bool pale = false;         // 地上画死的长影子：漫天沙的时候 stream.gd 把它变透明，深紫压在亮沙上会发灰，所以越淡，深色越往暖褐走。全浓时一格不变
 varying vec2 at;
+varying flat float shown;          // 露几成
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	shown = COLOR.a;
 }
 
 float under(vec2 p) {
@@ -55,6 +58,7 @@ bool within(vec2 p, vec4 b) {
 
 void fragment() {
 	vec3 c = mix(COLOR.rgb, haze.rgb, haze.a);
+	if (pale) c = mix(c, vec3(0.620, 0.275, 0.133), (1.0 - smoothstep(0.35, 1.0, shown)) * (1.0 - smoothstep(0.22, 0.42, dot(c, vec3(0.3333)))));      // tools/town_map.py 的 warm() 照它
 	if (front) {
 		// 朝着太阳的那条亮边（前景的图里只有它的红过 0.66，别的都在 0.62 以下）吃得到落日：乘太阳底下的颜色，不跟着整件一起黑下去。地底下没有太阳，照旧
 		COLOR.rgb = c * mix(front_mul, lit, step(0.66, c.r) * (1.0 - under(floor(at) - home)));
