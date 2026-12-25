@@ -55,6 +55,12 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-25 · Claude（云端会话）· 猫娘宝宝星球：设定稿和两张概念图（没接进游戏）
+- 作者（Lyu）12-25 定的新星球：猫娘星球，按合同用大炮把猫耳宝宝发射给别的星球。女性巨大、全身是毛、呆呆的，男性是传统猫娘造型；路灯是逗猫玩具，房子是猫窝，高科技是项圈和半透明单片目镜。
+- `docs/猫娘宝宝星球_设定.md`：已经定的、初稿、还没定的分开写。配色（奶白、明黄、青光）只是提议。
+- `tools/cat_planet/street.py`、`lab.py` → `art/cat_planet/_concept/`：街道、地下发射场各一张 480×270，另存 3 倍图。`catkit.py` 是小画图库（numpy + PIL + scipy，没用 oscarkit，云端没有），`folk.py` 是居民。
+- 验证：只放大看过图。没做视差分层、没搭场景、没按 `docs/场景设计原则.md` 走三步，这两张只用来定方向。
+
 ### 2026-12-25 · Claude（云端会话）· 屏保里的主角用上场景光
 
 - 作者：「按照这个方式更新屏保」。`scripts/screensaver.gd`：主角走进哪一格，就按那个场景去 `data/hero_light.json` 找一套光（先按场景名，文件名去掉 `_test`；再按 SCENES 最后一项：canyon / snowfield / fungal / cloud / forest / river / underwater / city），找到就 `set_light`，找不到退回原来的整体染色。
