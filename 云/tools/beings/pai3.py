@@ -245,34 +245,49 @@ def geese():
 
 # ═════ 盖盖：姿势照 crowd.py 的 kid，换掉脚、手、脸和身上的纹
 N5 = kr(76, .034, [.45, .54, .64, .73, .82, .89], 24)
+GNU = kr(66, .050, [.44, .54, .64, .73, .82], 22); GPA = kr(78, .036, [.62, .74, .87, .95, .985], 14); GCR = kr(84, .030, [.70, .82, .92, .97], 12); GCL = kr(18, .092, [.34, .43, .52, .61, .70], 18)      # 果仁身子收深一档，脸和手提亮，中间压一条红布裤
 def gai_ns():
-    import inspect; g = dict(K.__dict__); g.update(ROSE=K.NUT, SKIN=K.PAW, BALD=K.CREAM, BARK=K.SHELL, rim=lambda a: a)
-    def foot(s, X, y, C): v(s, f'{X-1.6},{y+.4}! {X-1.8},{y-1.2} {X},{y-2.6} {X+2.6},{y-1.6} {X+4},{y+.4}!', C, 2, light=UP); s.line(s.a, f'{X-1},{y} {X+3},{y}', C[0]); s.px(int(round(X+2)), int(y)-1, 'a', {'a': C[1]})
-    def grain(s, m, y0):                                                                               # 果仁身子：竖纹、底下一圈暗、背上一道亮
-        for z, c in ((f'31.4,{41+y0} 30,{49+y0} 33,{57+y0}', K.NUT[1]), (f'26.6,{45+y0} 26.4,{50+y0} 29,{54.6+y0}', K.NUT[4]), (f'35,{54.6+y0} 36.6,{58+y0}', K.NUT[1])): s.ln(m, z, c)
-        s.ct(m, f'28,{55+y0} 34,{56.4+y0} 42,{55.4+y0} 42,{59+y0} 30,{60+y0}', K.NUT[1])
+    import inspect; g = dict(K.__dict__); g.update(ROSE=GNU, SKIN=GPA, BALD=GCR, BARK=K.SHELL, rim=lambda a: a)
+    def foot(s, X, y, C): m = v(s, f'{X-1.8},{y+.4}! {X-1.8},{y-1.8} {X},{y-3.2} {X+2.4},{y-2} {X+3.8},{y+.4}!', K.SHELL[1:], 2, light=UP); s.line(m, f'{X-1},{y} {X+3},{y}', K.SHELL[0])
+    def grain(s, m, y0):                                                                               # 果仁身子：背上一道亮；底下兜一条红布裤，肚子把布撑圆，褶子往带子那头收
+        for z, c in ((f'31.4,{41+y0} 30,{46+y0}', GNU[1]), (f'26.8,{44+y0} 26.4,{49+y0}', GNU[4])): s.ln(m, z, c)
+        c_ = s.ct(m, f'23,{49.6+y0} 28,{51.4+y0} 36,{53.6+y0} 42,{53.6+y0} 48,{51+y0} 48,{61+y0} 23,{61+y0}', GCL[2])
+        s.ct(m, f'23,{54+y0} 28,{56+y0} 36,{57+y0} 44,{55.6+y0} 47,{54+y0} 46,{61+y0} 24,{61+y0}', GCL[1]); s.ct(m, f'27,{52+y0} 32,{53+y0} 34,{55+y0} 29,{55.4+y0}', GCL[3]); s.ct(m, f'41,{54.4+y0} 45,{52.6+y0} 45.6,{54+y0} 42,{55.6+y0}', GCL[3])
+        s.ln(m, f'24.6,{50.4+y0} 30,{52+y0} 37,{53.6+y0} 43,{53.2+y0} 46.4,{51.6+y0}', GCL[4]); s.ln(m, f'36.6,{54.6+y0} 36,{58+y0}', GCL[0]); s.ln(m, f'29,{54+y0} 31,{57.4+y0}', GCL[0]); s.ln(m, f'28.6,{51+y0} 30.4,{46+y0} 33.4,{41+y0}', GCL[2]); s.ln(m, f'29.6,{51+y0} 31.4,{46+y0} 34.4,{41+y0}', GCL[3])
     def blush(s, f, y0):                                                                               # 脸：帽檐底下一道影、腮上亮、下巴暗
-        s.ct(f, f'33,{45.6+y0} 40,{42.6+y0} 47,{44.6+y0} 47.4,{46+y0} 40,{44.6+y0} 34.6,{47.4+y0}', K.PAW[2]); s.ct(f, f'36,{52+y0} 41,{52.8+y0} 47,{51.6+y0} 46,{55+y0} 38,{55+y0}', K.PAW[2]); s.ct(f, f'39.6,{47+y0} 43.4,{46.6+y0} 44,{50+y0} 40.4,{50.4+y0}', K.PAW[4])
-    def paw_(s, p, C): s.b(f'{p[0]-1.8},{p[1]-.2} {p[0]-.4},{p[1]-1.8} {p[0]+1.8},{p[1]-1} {p[0]+1.8},{p[1]+1} {p[0]},{p[1]+1.8}', C, 2); x, y = s.at(p[0], p[1]); s.px(int(round(x)), int(round(y)), 'a', {'a': C[1]})
-    g.update(foot=foot, grain=grain, blush=blush, paw_=paw_)
+        s.ct(f, f'33,{45.6+y0} 40,{42.6+y0} 47,{44.6+y0} 47.4,{46+y0} 40,{44.6+y0} 34.6,{47.4+y0}', GPA[2]); s.ct(f, f'36,{52+y0} 41,{52.8+y0} 47,{51.6+y0} 46,{53.6+y0} 38,{53.6+y0}', GPA[2]); s.ct(f, f'39.6,{47+y0} 43.4,{46.6+y0} 45,{50+y0} 40.4,{51+y0} 37.6,{49.6+y0}', GPA[4])
+    def paw_(s, p, C): s.b(f'{p[0]-2.1},{p[1]} {p[0]-.6},{p[1]-2} {p[0]+2},{p[1]-1.4} {p[0]+2.2},{p[1]+1} {p[0]},{p[1]+2.1}', C, 2); x, y = s.at(p[0], p[1]); s.px(int(round(x)), int(round(y)), 'a', {'a': C[1]})
+    def sleeve_(s, x, y, ex, ey, C, sh=None):                                                          # 短袖口：盖住肩和上臂一半，口上翻一道
+        d = np.hypot(ex-x, ey-y) or 1; t = min(.5, 2.4/d); X, Y = x+(ex-x)*t, y+(ey-y)*t; lm(s, f'{x},{y},2.3 {X},{Y},2.1', C, 2, sh=sh); nx, ny = -(ey-y)/d*2, (ex-x)/d*2; s.line(None, f'{X+nx:.1f},{Y+ny:.1f} {X-nx:.1f},{Y-ny:.1f}', C[-1])
+    def arm_(s, x, y, ex, ey, hx, hy, C, sh=None):
+        arm(s, f'{x},{y},2 {(x+ex)/2},{(y+ey)/2},1.8 {ex},{ey},1.9 {(ex+hx)/2},{(ey+hy)/2},1.5 {hx},{hy},1.1', C, 3, sh=sh); sleeve_(s, x, y, ex, ey, GCL[1:] if C is g['SKIN'] else GCL[:4], sh)
+    g['HAT_'] = lambda s: K.late(s, .9)      # 果壳帽是扣上去的，不长在头上：身子起来它晚一格才起来，落下时压一下
+    g.update(foot=foot, grain=grain, blush=blush, paw_=paw_, arm_=arm_)
     class B2(B):
+        def hand(s, x, y, R, w=1.7, rest='hang', sh=None):
+            k = s.p['arm']; x, y = s.at(x, y); d = 0 if s.p['ph'] is None else np.sin(s.p['ph']/8*2*np.pi)*1.6
+            E, H = {0: ((2.4, 5), (8, 4.6)), 1: ((4.5, 6.5), (10.5, 3.6)), 2: ((4.4, 6), (12, 4.2)), 3: ((6, 6), (6.5, -2)), 4: ((4, 6), (8, 3))}[k]; ex, ey, hx, hy = x+E[0]+d*.4, y+E[1], x+H[0]+d*.5, y+H[1]
+            arm_(s, x-5, y+1.6, ex-2.4, ey+.6, hx, hy, g['SKIN'], GCL[0]); v(s, f'{hx-1.8},{hy} {hx-.4},{hy-1.9} {hx+2},{hy-1.4} {hx+2.4},{hy+.8} {hx},{hy+1.9}', g['SKIN'][1:], 2)
+            if k: X, Y = int(round(hx)), int(round(hy)); s.px(X+2, Y-3, {1: '.a/aa', 2: 'aa/a.', 3: 'a/a', 4: 'a/a'}[k], {'a': g['SKIN'][3]})
+            return hx, hy
         def legs(s, L, R, foot=2.6, lift=2.6, knee=1.2):
             for hx, hy, fx, w, off in L: X, Y = gait(s, fx, off, lift); a, b = s.at(hx, hy); lm(s, f'{a},{b},{w+.4} {(a+X)/2+knee},{(b+61.5-Y)/2},{w} {X},{61-Y},{w*.7}', R, 3); g['foot'](s, X, 63-Y, R)
         def eyes(s, x, y, gap=4, back=None, c=DOT):
             b = s.p['bk']; x += ((back or x)-x)*b
             if b > .9: return
             x, y = s.at(x, y); x, y = int(round(x)), int(round(y)); e = s.p['e']; w = '#fff2d8'
-            for i in (0, gap): s.px(x+i, y-(e == 'O'), {'o': 'dw/dd', '-': '../dd', 'O': 'dw/dd/dd'}[e], {'d': c, 'w': w}); s.px(x+i, y-2-(e == 'O'), 'aa', {'a': K.PAW[1]})
-            s.px(x-2, y+2, 'ab/.a', {'a': K.FLUSH[0], 'b': K.FLUSH[1]}); s.px(x+gap+2, y+2, 'b', {'b': K.FLUSH[1]}); s.px(x+gap-1, y+2, 'a', {'a': K.PAW[1]}); e != 'O' and s.px(x+gap-2, y+4, 'aa', {'a': K.PAW[0]})
+            for i in (0, gap): s.px(x+i, y-(e == 'O'), {'o': 'dw/dd', '-': '../dd', 'O': 'dw/dd/dd'}[e], {'d': c, 'w': w}); s.px(x+i, y-2-(e == 'O'), 'aa', {'a': GPA[1]})
+            s.px(x-2, y+2, 'ab/.a', {'a': K.FLUSH[0], 'b': K.FLUSH[1]}); s.px(x+gap+2, y+2, 'b', {'b': K.FLUSH[1]}); s.px(x+gap-1, y+2, 'a', {'a': GPA[1]}); e != 'O' and s.px(x+gap-2, y+4, 'aa', {'a': GPA[0]})
     g['B'] = B2
     def sub(src, L):
         for a, b, n in L: assert src.count(a) == n, (src.count(a), a); src = src.replace(a, b)
         exec(src, g)
-    sub(inspect.getsource(K.nut), [("R, 9)\n", "R, 9); grain(s, m, y0)\n", 1), ("s.ln(m, f'29,{42+y0}", "f is not None and blush(s, f, y0); s.ln(m, f'29,{42+y0}", 1)])
-    sub(inspect.getsource(K.kid), [("v(s, f'{X-1.5},{63.4-up}! {X-1.5},{61.6-up} {X+1},{60.8-up} {X+3.2},{62-up} {X+3.2},{63.4-up}!', C, 2, light=UP)", "foot(s, X, 63-up, C)", 1), ("s.b(f'{p[0]-1.6},{p[1]-.4} {p[0]},{p[1]-1.8} {p[0]+1.8},{p[1]-.4} {p[0]},{p[1]+1.7}', C, 2)", "paw_(s, p, C)", 1), ("SKIN, DARK)", "SKIN, ROSE[0])", 2), ("R, 9)\n", "R, 9); grain(s, m, y0)\n", 1), ("SKIN[3]); s.ln(m, f'29,", "SKIN[3]); f is not None and blush(s, f, y0); s.ln(m, f'29,", 1)]); return g
+    cap0 = "    if o.get('cap'):\n        q = s.b("; cap1 = "BARK[1])\n    else: s.lb("
+    sub(inspect.getsource(K.nut), [(cap0, "    y1 = y0; H_ = HAT_(s)\n    if o.get('cap'):\n        H_.__enter__(); y0 = 0 if s.p['ph'] is None else -1.7*abs(np.sin(s.p['ph']/8*2*np.pi)); q = s.b(", 1), (cap1, "BARK[1]); H_.__exit__(); y0 = y1\n    else: s.lb(", 1), ("R, 9)\n", "R, 9); grain(s, m, y0)\n", 1), ("s.ln(m, f'29,{42+y0}", "f is not None and blush(s, f, y0); s.ln(m, f'29,{42+y0}", 1)])
+    sub(inspect.getsource(K.kid), [("arm(s, f'{x},{y},1.4 {ex},{ey},1.4 {hx},{hy},1.3', C, 3, sh=sh)", "arm_(s, x, y, ex, ey, hx, hy, C, sh)", 1), ("46.4,{43.4+y0} 40,{43.6+y0} 33,{43.8+y0}', R[0])", "46.4,{43.4+y0} 40,{43.6+y0} 33,{43.8+y0}', R[2])", 1), ("v(s, f'{X-1.5},{63.4-up}! {X-1.5},{61.6-up} {X+1},{60.8-up} {X+3.2},{62-up} {X+3.2},{63.4-up}!', C, 2, light=UP)", "foot(s, X, 63-up, C)", 1), ("s.b(f'{p[0]-1.6},{p[1]-.4} {p[0]},{p[1]-1.8} {p[0]+1.8},{p[1]-.4} {p[0]},{p[1]+1.7}', C, 2)", "paw_(s, p, C)", 1), ("SKIN, DARK)", "SKIN, ROSE[0])", 2), ("R, 9)\n", "R, 9); grain(s, m, y0)\n", 1), ("SKIN[3]); s.ln(m, f'29,", "SKIN[3]); f is not None and blush(s, f, y0); s.ln(m, f'29,", 1)]); return g
 def gais():
     import tou; g = gai_ns(); k, v_ = SAMPLE[13]; o = []
-    for q in POSE: s = g['B'](q, {**v_, 'R': K.NUT, 'mv': K.MV_GAI}); g['nut'](s); o.append(np.array(s.tidy().im()))
+    for q in POSE: s = g['B'](q, {**v_, 'R': GNU, 'mv': K.MV_GAI}); g['nut'](s); o.append(np.array(s.tidy().im()))
     o += [g['kid'](q) for q in K.KID]; return o, [tou.lit(q, 1, q[..., 3] > 0) for q in o]
 
 ST3 = {'guo': ('sand_crowd_07', guo, guo_h, 6), 'lei': ('sand_crowd_15', lei, lei_h, 14), 'shi': ('sand_crowd_01', shi, shi_h, 0), 'hu': ('sand_crowd_17', hu, None, 16)}

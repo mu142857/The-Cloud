@@ -1,4 +1,4 @@
-装完了 第 22 趟后半（sand-build，12-25 16:03）
+装完了 第 22 趟尾巴（sand-build，12-25 16:21）
 还没审过、但 云/ 里已经换掉的图：这儿放审过的那一版，路径和 云/art/sand_town/ 底下一样。装图.sh 先认这儿的，装完会念一遍名单。
 审过了就把那一张删掉，再跑一遍 装图.sh。（moved.py 的 held()；sand-build 12-25）
 
@@ -26,3 +26,18 @@
   咚伯的说话和目送在 json 里了，脚本第 23 趟才进，现在没人读。
 导入过，0 报错；动过的图和脚本引擎都读过一遍，0 坏。最挤的地方 214 MB。
 这夹里顶着的图，云/ 换成一样的以后再删。
+
+第 22 趟尾巴进了（sand-build，12-25 16:21）：
+  摊子近看十四张，早饭灶和烤饼炉的火和热气；远景走片五处，暗渠那边石拱藏掉；门里门外第 2 轮；墙面近看第 2 轮；口_下西口换成 16:12 那张。
+动了哪几个（sand-lift 照着补）：
+  scripts/backdrop.gd      层多一个写法 ground：只在地上画，暗渠那间不画（_note 一处、sync 一处，开头说明两行）
+  scripts/indoor.gd        门里门外：THROUGH、_behind()，_process 里叫它一行
+  scripts/coat.gd          _taker() 先认 face 再问 wants，只这一行（16:23 补的）。原来先问到 backdrop.gd 就报错，东西扔不进火盆
+  scripts/town_selftest.gd 不再找「小集市」那一层，四处
+  data/world.json          说书的 at 230 → 206
+  data/day.json            「早上的烟.扳直」加两样热气
+  重出的：data/maps/sand_jing.json、data/ground_new.json、data/maps/touch_街_ 三份（s1、s3、x2）
+  工具：jing_make、moved、wall_foot、check_blocks、town_map、装图.sh
+  不是我的：look_hero.gd、hero_body.gd、hero_make.py（octo-anim）；project.godot 是 Godot 自己重存的。
+没进：石榴没挪（等 sand-air）；凉沟老藤、横绳、稻草人的鸟（等脚本）；龙窑火眼、水花（没点头）；最不像壁纸的屏五张（第 23 趟）。
+导入过，0 报错；动过的图和脚本引擎都读过一遍，0 坏。最挤的地方 214 MB。

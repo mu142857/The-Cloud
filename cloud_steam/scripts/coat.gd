@@ -213,7 +213,7 @@ func _hold(dt: float) -> void:
 		else: _lay()
 
 func _taker() -> Node:
-	for n in area.get_children(): if n.has_method("wants") and n.wants(main.player.feet()): return n
+	for n in area.get_children(): if n.has_method("face") and n.has_method("wants") and n.wants(main.player.feet()): return n
 	return null
 
 func _give() -> void:

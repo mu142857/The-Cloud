@@ -117,33 +117,13 @@ def 帘(y, 斜=0., 推=0.):
     return im
 # ------------------------------------------------ 牛棚草檐的破洞，-822～-762。檐子背后是墙，太阳从破口照在墙上；大梁还在，草帘就挂在梁跟前
 HOLE = (-828, 331)
-def 破洞(墙):
-    """墙 = 那一块现在的样子（74×80，左上角 HOLE），只拿来对颜色和留边"""
-    im = Image.new('RGBA', (74, 80)); r = random.Random(4); 深, 椽, 椽亮 = (58, 24, 20), (92, 52, 36), (150, 94, 56)
-    上 = lambda x: 3 + round(1.3 * math.sin(x * .5) + 1.1 * math.sin(x * 1.7 + 1)); 左, 右 = 7, 65
-    for x in range(左 - 2, 右 + 2):
-        边 = min(x - 左, 右 - x); u = 上(x) + max(0, 4 - 边) + (2 if 边 < 0 else 0)
-        for y in range(u, 15):
-            斜 = (x * .55 + y) % 27                     # 照进来的光斜着，一道亮一道暗
-            c = (226, 158, 94) if 6 < 斜 < 17 and y > u + 1 else (190, 118, 70) if y > u else (112, 62, 42)
-            if y > 12: c = (146, 86, 54)
-            im.putpixel((x, y), (*c, 255))
-    for x0 in (14, 27, 41, 54):                         # 光秃秃的椽子
-        for y in range(上(x0) + 1, 16):
-            for d in range(3): im.putpixel((x0 + d, y), (*(椽亮 if d == 0 else 椽 if d == 1 else 深), 255))
-    for x in range(左 - 2, 右 + 2):                      # 断口上耷拉着的草
-        if r.random() < .42 or min(x - 左, 右 - x) < 4:
-            n = r.choice((2, 3, 3, 4, 6)) + max(0, 4 - min(x - 左, 右 - x)); u = 上(x) - 1
-            for k in range(n): im.putpixel((max(0, min(73, x + (k // 3 if r.random() < .3 else 0))), u + k), (*草色[min(1 + k // 2, 3)], 255))
-    for x in range(12, 60):                             # 漏下来的光：棚里斜斜一道，地上一小摊
-        for y in range(27, 74):
-            q = x + (y - 27) * .22 - 12
-            if 0 <= q < 40 and int(q) % 13 > 3: im.putpixel((x, y), (255, 204, 130, 34 if int(q) % 13 < 11 else 18))
-    return im
-新草 = ((170, 124, 72), (148, 102, 60), (122, 80, 48), (94, 58, 36), (66, 38, 26))
+def 破洞():
+    """破洞是 sand-far 画的，这里只读。它重画了就再跑一遍本脚本"""
+    return Image.open('../云/art/sand_town/集市街上/遮挡三样/牛棚破洞.png').convert('RGBA')
+新草 = ((206, 156, 92), (162, 112, 62), (120, 83, 52), (90, 57, 37), (60, 34, 26))      # 第 0 个只给最外面一层的草尖，暗的几个跟着旧檐子
 def 补草():
     """五格：破着、塞上头一把、两把、三把、拍实了。只补东边半个（-796 往东），新草只比旧草亮一点点，别抢眼（12-25 打回压过一档）"""
-    底 = 破洞(None); 出来 = []; 段 = ((0, 0), (47, 58), (39, 63), (34, 67), (32, 68))
+    底 = 破洞(); 出来 = []; 段 = ((0, 0), (47, 58), (39, 63), (34, 67), (32, 68))
     for k, (a, b) in enumerate(段):
         im = 底.copy(); r = random.Random(20)
         if k:
@@ -151,17 +131,17 @@ def 补草():
                 for x in range(74):
                     x上 = x + (y - 27) * .22
                     if a - 2 <= x上 <= b + 2 and im.getpixel((x, y))[3] in (34, 18): im.putpixel((x, y), (0, 0, 0, 0))
-        根 = [(r.randint(32, 68), r.randint(1, 9), r.randint(9, 16), r.uniform(-.34, .34), r.random()) for _ in range(150)]; 根.sort(key=lambda q: q[1])
-        for x0, y0, n, 斜, t in 根:
+        根 = [(r.randint(32, 68), r.randint(4, 10), r.randint(8, 14), r.uniform(-.34, .34), r.random()) for _ in range(150)]; 根.sort(key=lambda q: q[1])
+        for 序, (x0, y0, n, 斜, t) in enumerate(根):
             if not a <= x0 <= b or k < 3 and t > .75: continue
             n = n + (3 if k < 4 and t < .2 else 0); 色 = 1 if t < .35 else 2 if t < .75 else 3
             for j in range(n):
                 x, y = round(x0 + 斜 * j), y0 + j + (0 if k == 4 else round(2 * t))
                 if not (0 <= x < 74 and y < 25): continue
-                c = 色 + (1 if y > 15 else 0) - (1 if j < 2 and t < .5 else 0); im.putpixel((x, y), (*新草[max(0, min(4, c))], 255))
+                c = 色 + (1 if y > 15 else 0) ; 尖 = 序 > 105 and t < .5 and j > n - 3; im.putpixel((x, y), (*新草[0 if 尖 else max(1, min(4, c))], 255))
         if k == 4:                                         # 拍实了：横着勒一道绳
             for x in range(33, 68):
-                y = 11 + round(math.sin(x * .5) * .6); im.putpixel((x, y), (94, 58, 40, 255)); im.putpixel((x, y - 1), (*新草[0 if x % 3 else 1], 255))
+                y = 12 + round(math.sin(x * .5) * .6); im.putpixel((x, y), (94, 58, 40, 255)); im.putpixel((x, y - 1), (*新草[0 if x % 3 else 1], 255))
         出来.append(im)
     return 出来
 def 全部():

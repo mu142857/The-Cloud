@@ -41,11 +41,12 @@ def 罐(谁, 歪, 斜, 缝, 缺, 号):
     q = {**身, **{k: v for k, v in 口.items()}}
     # 缺口：口沿上掰掉一块，断面亮
     cx = X0 + c + 缺 * R
-    for (x, y) in list(q):
-        d = abs(x + .5 - cx); 深 = 4.2 - 1.3 * d + .5 * math.sin(x * 2.1)
-        底 = 高 + 斜 * -缺 - 1
-        if y > 底 - 深 + 2 and d < 3.2 and y >= 高 - 4: del q[(x, y)]
-        elif y > 底 - 深 + 1 and d < 3.2 and y >= 高 - 5: q[(x, y)] = 4
+    for x in range(W):
+        d = max(0, (cx - x - .5) * (1 if 缺 > 0 else -1)); 列 = [y for (a, y) in q if a == x and y > 高 - 7]
+        if d > 3.4 or not 列: continue
+        深 = max(1, round(5.4 - 1.3 * d)); 顶 = max(列)
+        for y in range(顶 - 深 + 1, 顶 + 1): q.pop((x, y), None)
+        if (x, 顶 - 深) in q: q[(x, 顶 - 深)] = 5 if 缺 > 0 else 3
     # 裂缝：拐着弯往下，越往下越细，右边一条亮边，半路分个叉
     def 裂(x, y, n, 步):
         for i in range(n):
@@ -60,7 +61,7 @@ def 罐(谁, 歪, 斜, 缝, 缺, 号):
     if 谁 == '阿瓢':                                  # 脖子上系着的绳，挂在水缸边用的
         j = 35; c1, R1 = 层[j]
         for x in range(math.floor(X0 + c1 - R1), math.ceil(X0 + c1 + R1)):
-            y = Y0 - 1 - j + round(1.2 * math.sqrt(max(0, 1 - ((x + .5 - X0 - c1) / R1) ** 2))); 放(x, y, (176, 138, 92) if (x + y) % 3 else (110, 76, 50)); 放(x, y + 1, (120, 84, 56))
+            y = Y0 - 1 - j + round(1.2 * math.sqrt(max(0, 1 - ((x + .5 - X0 - c1) / R1) ** 2))); 放(x, y, (196, 150, 92) if (x + y) % 3 else (128, 84, 48)); 放(x, y + 1, (120, 84, 56))
         for k in range(7): 放(X0 + c1 + R1 - 1 + (k > 3), Y0 + 1 - j + k, (150, 112, 74) if k % 2 else (104, 72, 48))
     if 谁 == '店嫂':                                  # 沾着两根草
         for x, y, n, d in ((17, 40, 5, 1), (33, 45, 4, -1)):

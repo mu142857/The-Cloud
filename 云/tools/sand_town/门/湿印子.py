@@ -84,7 +84,7 @@ def 湿印():
     for _ in range(26):                                                            # 往下爬的水：一小段亮的，不是整齐的点
         i, y = int(36 + r.normal() * 11), int(r.random() * 62)
         if 0 <= i < W and m[y, i] > .4:
-            n = int(r.integers(1, 5)); a[y:y + n, i] = (*水[2][:3], 190); a[min(H - 1, y + n), i] = (*水[3][:3], 190)
+            n = int(r.integers(1, 5)); a[y:y + n, i] = (130, 98, 85, 190); a[min(H - 1, y + n), i] = (196, 166, 136, 190)      # 和洞口挂下来的水一个颜色
     return Image.fromarray(a), (x0, y0)
 
 

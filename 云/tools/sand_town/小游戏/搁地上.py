@@ -1,8 +1,8 @@
-"""拉坯铺包满了：松手 → 拉开大衣看两边、摇头 → 合上，罐子搁到脚后头 → 转身走过去捡起来塞进怀里。python3 -B 搁地上.py 出图的文件夹
-照 pot_wheel.gd 的 _set_by、coat.gd 的 _glance 和 _draw_floor、look_hero.gd 的 _picking 算；那几处改了这里也要改。"""
+"""拉坯铺包满了：松手 → 拉开大衣看两边、摇头 → 合上，转身蹲下、触手托着罐子搁到地上（捡东西那段倒着演）→ 走过去捡起来塞进怀里。python3 -B 搁地上.py 出图的文件夹
+照 pot_wheel.gd 的 _set_by、coat.gd 的 _glance、look_hero.gd 的 putting 和 _picking 算；那几处改了这里也要改。"""
 import sys; sys.argv = sys.argv[:2]
 from 看包_画 import *
-F_ = 1 / 60; 站, 搁, 落, 看 = 655., [628, 618, 638], .42, 1.5; 放手 = 看 + .2
+F_ = 1 / 60; 站, 搁, 看 = 655., [628, 618, 638], 1.5; 放手 = 看 + .2; 完 = 放手 + 1.35
 捡 = [(.1, (2, 17), 4, .15), (.2, (6, 17), 6, .45), (.3, (12, 24), 7, .8), (.7, (13, 24), 8, 1.), (.8, (14, 24), 8, 1.), (.9, (6, 17), 6, .45), (1., (1, 17), 1, 0.), (1.15, (3, 14), 0, 0.), (1.35, (4, 14), 0, 0.)]
 手心 = {(13, 24): (60, 57), (14, 24): (55, 56), (1, 17): (51, 47)}
 滑 = lambda a, b, t: (lambda u: u * u * (3 - 2 * u))(max(0., min(1., (t - a) / (b - a))))
@@ -14,7 +14,9 @@ def 演(物, 第几=0, 包=("shard", "salt", "candy", "pickle", "clay_bowl", "od
         t += F_; m.step(0); 向 = 0
         if t < 0: 名 = "松手"
         elif t < 看: 名 = "拉开" if t < .35 else "看左边" if t < .62 else "看右边" if t < .9 else "摇头"; 开 = min(1, 开 + F_ / .25); 速 += (-170 * 摆 - 7 * 速) * F_; 摆 += 速 * F_
-        elif t < 2.9: 名 = "合上，搁下"; 开 = max(0, 开 - F_ / .18)
+        elif t < 放手: 名 = "合上"; 开 = max(0, 开 - F_ / .18)
+        elif t < 完: 段 = "搁"; 捡t = 完 - t; b.facing = -1 if 地x < X else 1; 开 = 0; 名 = "从怀里拿出来" if 捡t > 1. else "蹲下" if 捡t > .64 else "触手托着推过去" if 捡t > .42 else "收回触手"
+        elif t < 完 + .5: 段 = "站"; 捡t = 0.; 名 = "站直"
         elif 段 != "捡":
             名 = "走过去"; 向 = -1 if X > 地x + 11 else 0; rate = 150 / (.3 if 向 else .2) * F_; vx += max(-rate, min(rate, 向 * 90. - vx)); X += vx * F_
             if not 向 and abs(vx) < 1: 段 = "捡"; 朝 = -1 if 地x < X else 1
@@ -23,7 +25,7 @@ def 演(物, 第几=0, 包=("shard", "salt", "candy", "pickle", "clay_bowl", "od
             if 捡t >= 1.35: 名 = "完"
             if 捡t > 1.8: break
         if 向: b.facing = 向
-        正捡 = 段 == "捡" and 捡t < 1.35; 格 = next(q for q in 捡 if 捡t < q[0]) if 正捡 else None
+        正捡 = 段 in ("捡", "搁") and 捡t < 1.35; 格 = next(q for q in 捡 if 捡t < q[0]) if 正捡 else None
         b.squat = 格[3] if 格 else 0.; b.walk(F_, 真.V2(X - 站, 0), vx, 向, False); anim += F_
         b.tuck = -float(格[2]) if 格 else 0. 
         说.append(名)
@@ -32,10 +34,8 @@ def 演(物, 第几=0, 包=("shard", "salt", "candy", "pickle", "clay_bowl", "od
         A = 底.copy(); c, r = 样子(m); i = int(m.rot % (1 / 6) * 48) % 8; q = 轮[:, i * 46:i * 46 + 46].astype(int); x, y = 盘 - CAM[0] - 23, 地 - CAM[1] - 21; z = A[y:y + 23, x:x + 46]; z[:] = (z * (1 - q[..., 3:] / 255) + q[..., :3] * (q[..., 3:] / 255)).astype(np.uint8)
         画泥(A, 盘 - CAM[0], 地 - 盘高 - CAM[1] - 1, c, r, m.rot, 1., 1., None, .7); q, x, y = 满[满姨(m)]; 贴(A, q, x, y)
         px, py = rt_(X) - CAM[0], 地 - CAM[1]; 放图 = lambda x, y, 下=h: [A.__setitem__((slice(y, y + 下), slice(x, x + w)), np.where(图[:下, :, 3:] > 127, 图[:下, :, :3], A[y:y + 下, x:x + w]))] if 下 > 0 else None
-        if t >= 放手 and not 正捡 and 段 != "捡":                                                                # coat.gd 的 _draw_floor：画在她后头
-            u = min(1., (t - 放手) / 落); fx, fy = 地x, 地
-            if u < 1: ax, ay = 站 - 4 - w / 2 + w / 2, 地 - 24 - h / 2 + h; fx, fy = rt_(ax + (地x - ax) * u), rt_(ay + (地 - ay) * u * u - 10 * u * (1 - u))
-            else: s = A[地 - CAM[1], 地x - rt_(w / 2) - 1 - CAM[0]:地x - rt_(w / 2) + w + 1 - CAM[0]]; s[:] = s * .6 + np.array((41, 13, 20)) * .4
+        if t >= 完 and not 正捡 and 段 != "捡":                                                                # coat.gd 的 _draw_floor：画在她后头
+            fx, fy = 地x, 地; s = A[地 - CAM[1], 地x - rt_(w / 2) - 1 - CAM[0]:地x - rt_(w / 2) + w + 1 - CAM[0]]; s[:] = s * .6 + np.array((41, 13, 20)) * .4
             放图(fx - rt_(w / 2) - CAM[0], fy - h - CAM[1])
         左 = b.facing < 0; 位x = 51 if 左 else 54; o = 真.legs(b, 0, 6, [0, 1, 2, 3, 4, 5]).astype(np.uint8); 盖 = lambda q: 贴(A, 晒(q.astype(np.uint8)), rt_(X) - 92, 地 - 101)
         if 开 > 0:
@@ -60,5 +60,5 @@ if __name__ == "__main__":
     B = 演("jar"); 裁 = (60, 88, 180, 192); 全 = [f for *_, f in B]
     存([f.crop((40, 72, 200, 192)) for f in 全], "搁地上_罐子.gif", 640, 480)
     def 近(名, n=0, 捡到=None): L = [q for q in B if q[1] == 名 and (捡到 is None or abs(q[2] - 捡到) < .03)]; return L[min(n, len(L) - 1)][3].crop(裁)
-    时 = lambda s: min(B, key=lambda q: abs(q[0] - s) if q[2] == 0 else 9)[3].crop(裁)
-    board([("松手", 时(-.1)), ("拉开", 时(.14)), ("看左边", 时(.5)), ("摇头", 时(1.2)), ("合上，出手", 时(放手 + .2)), ("快落地", 时(放手 + .33)), ("落稳", 时(2.6)), ("走过去", 近("走过去", 3)), ("蹲下，触手托", 近("蹲下，托起来", 0, .38)), ("托到手里", 近("蹲下，托起来", 0, .7)), ("站直", 近("站直", 3)), ("塞进怀里", 近("塞进怀里", 2))], OUT / "搁地上_十二刻.png", cols=4, sc=4)
+    时 = lambda s: min(B, key=lambda q: abs(q[0] - s))[3].crop(裁); 倒 = lambda c: 时(完 - c)
+    board([("摇头", 时(1.2)), ("合上，转身", 倒(1.28)), ("从怀里拿出来", 倒(1.1)), ("往下蹲", 倒(.88)), ("放低", 倒(.7)), ("触手接住", 倒(.55)), ("托着推过去", 倒(.47)), ("着地", 倒(.4)), ("收回触手", 倒(.25)), ("站直", 倒(-.2)), ("走过去捡", 近("蹲下，托起来", 0, .38)), ("塞进怀里", 近("塞进怀里", 2))], OUT / "搁地上_十二刻.png", cols=4, sc=4)

@@ -118,7 +118,7 @@ def backdrop(im):
     f = J["far_new" if NEW else "far"]
     for l in f["layers"]:
         if l.get("sky"): sky(im, l["name"]); continue
-        if "until" in l and SHOT and not DEEP and CAM[0] >= l["until"] or "from" in l and (not SHOT or DEEP or CAM[0] < l["from"]): continue
+        if "until" in l and SHOT and not DEEP and CAM[0] >= l["until"] or "from" in l and (not SHOT or DEEP or CAM[0] < l["from"]) or l.get("ground") and DEEP: continue
         if not SHOT and l["at"][0] > 0: continue          # 往东接长的几张，整图里本来就是一张接一张铺满的
         t = Image.open(ROOT / l["pic"][6:]).convert("RGBA")
         if faded(l) < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * faded(l))))

@@ -68,7 +68,7 @@ def spans():
     out, F = {}, J["far_new"]; sky = json.loads((ROOT / "data/sky.json").read_text())["图"]; inf = float("inf")
     for l in F["layers"]:
         s = sky[l["name"]] if l.get("sky") else None
-        q = (0, l["size"][0], s["起"], s["速"][0], s.get("从", -inf), s.get("地上到", inf), True, "只在" in s) if s else (l["at"][0], l["size"][0], F["zero"][0], l["speed"][0], l.get("from", -inf), min(l.get("until", inf), l.get("fade_x", [0, inf])[1]), False, False)
+        q = (0, l["size"][0], s["起"], s["速"][0], s.get("从", -inf), s.get("地上到", inf), True, "只在" in s) if s else (l["at"][0], l["size"][0], F["zero"][0], l["speed"][0], l.get("from", -inf), min(l.get("until", inf), l.get("fade_x", [0, inf])[1]), False, l.get("ground", False))
         for p in (l["pic"], *l.get("more", {}).values()): out.setdefault(p, []).append(q)
         for c in F["things"]:
             if c["layer"] != l["name"]: continue

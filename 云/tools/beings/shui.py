@@ -21,10 +21,10 @@ def drape(P, sway=0, ln=30, wide=1., lift=0):                                 # 
     for L, k in ((((.1, 1), (.45, 9), (.62, 18), (.6, ln)), 2), (((.2, 2), (.8, 8), (.95, 16)), 1), (((-.1, 1), (-.6, 8), (-.78, 17), (-.7, ln-3)), 2), (((0, 3), (-.12, 11), (.02, 19)), 3), (((-.2, ln-9), (-.14, ln-4), (-.16, ln)), 2)): s.line(m, q(*L), C[k])
     [s.line(m, q((-1, ln-2.2+z), (-.4, ln-.6+z), (.1, ln-2.2+z), (.55, ln-.6+z), (1, ln-2.6+z)), C[1]) for z in ((0, 1.2) if ln < 25 else (0,))]                                    # 卷了边的下摆，比布厚
     e = m & ~np.roll(m, -1, 1); y = np.arange(68)[:, None]; s.rgb[e & (y > P[1]+4) & (y < P[1]+17)] = T.hexc(C[6]); return s, at
-def ruler(x, y, tilt=0):                                                      # 木尺：两格宽，磨亮的一边，头上包一小截铜
+def ruler(x, y, tilt=0):                                                      # 木尺：两格宽，磨亮的一边，头上包一小截铜；往下伸的那一头亮，伸出布边才看得见
     s = S(80, 68)
     for k in range(RLEN):
-        u = int(round(x+tilt*k/RLEN)); w = int(round(y+k)); s.px(u, w, 'abc', dict(zip('abc', ('#8a5c2a', '#c08a3e', '#dcaa58') if k in (0, RLEN-1) else (RULER[0], RULER[1], RULER[2 if k < 12 else 1]))))
+        u = int(round(x+tilt*k/RLEN)); w = int(round(y+k)); s.px(u, w, 'abc', dict(zip('abc', ('#c8903c', '#f0c060', '#ffe496') if k >= RLEN-2 else ('#8a5c2a', '#c08a3e', '#dcaa58') if k == 0 else (RULER[0], RULER[1], RULER[2 if k < 12 else 1]))))
     return s
 def back(p):
     p = {**dict(head=(39, 27), nod=0, breath=0, up=0, P=(58, 21), ln=30, sway=0, lift=0, wide=1., rule=None, tilt=0, tail=0, feel=0, near=None, side=1), **p}
@@ -33,6 +33,8 @@ def back(p):
     s = S(80, 68); k = min(ny+5, P[1]+17); arm(s, f'{nx+6},{ny+3},3 {nx+12},{k+1.8},2.9 {P[0]-7.4},{k-1.6},2.7 {P[0]-6.2},{(k+P[1])/2+1.6},2.4 {P[0]-3.2},{P[1]+3.4},2.2 {P[0]-.6},{P[1]+.6},2', WORM[:5], 4); L.append(s)
     # 身子一整条，从凳沿淌下去；背着，看不见肚皮和小脚
     s = S(80, 68); tube(s, f'{nx},{ny+2},7 32.4,{44.6+b*.6},8.8 35.6,47.4,8.4 42.4,51,6.6 45.6,57.4,5.8 51,59.4,4.2 56.4,{58.6-q_*.3},3 {59.6-q_*.2},{54.6-q_},1.7', WORM, (.40, .53, .64, .74, .83, .91), 8); s.erase(np.arange(68)[:, None]+np.zeros((68, 80), int) > 63)
+    if p['rule'] and p['rule'][1] > 36:                                       # 尺头伸出布边，落在尾巴跟前：尾巴挨着它的那几格压暗
+        yy, xx = np.mgrid[:68, :80]; g = np.array([T.hexc(c) for c in WORM], float); z = s.a & (np.hypot(xx-p['rule'][0], (yy-p['rule'][1]-RLEN+1)*.9) < 6.5) & (yy > 52); i = np.abs(s.rgb[z][:, None].astype(float)-g).sum(-1).argmin(1); s.rgb[z] = g[np.maximum(0, np.minimum(i-1, 2))]      # 只降一档，亮块最多到中间那档，纹理留着
     # 披肩整片铺在背上：中间一道脊，两边往下坠
     m = v(s, f'{nx-1},{ny-7} {nx+6.4},{ny-4} {nx+10},{ny+2} {nx+10.6},{ny+9} {nx+8.6},{ny+13.6}! {nx+4.6},{ny+12.6} {nx+1},{ny+15.4}! {nx-4},{ny+14.4} {nx-8},{ny+18}! {nx-11.6},{ny+17} {nx-12.6},{ny+9} {nx-10},{ny+1} {nx-6.4},{ny-4.4}', SHAWL, 7, sh=WORM[0])
     s.cut(m, f'{nx-7},{ny+1} {nx-2.4},{ny-2} {nx-1},{ny+6} {nx-3.6},{ny+13} {nx-8},{ny+13}', SHAWL[3]); s.cut(m, f'{nx+4},{ny-1} {nx+7.6},{ny+3} {nx+8.4},{ny+10} {nx+5},{ny+10}', SHAWL[3])

@@ -317,8 +317,8 @@ def gang(p=None):
     M = v(h, r(f'{X-9.4},{Y+2.8} {X-8.8},{Y-3} {X-4},{Y-6.6} {X+3},{Y-6.6} {X+9},{Y-5} {X+13},{Y-2.6} {X+14.2},{Y} {X+13},{Y+2} {X+6},{Y+2.6} {X},{Y+3.8} {X-5},{Y+5.4}'), CAT, 6, bias=.07)
     h.cut(M, r(f'{X+3.6},{Y-5.8} {X+9},{Y-4.6} {X+13},{Y-1.6} {X+9},{Y-2.8} {X+4},{Y-4.4}'), CAT[5]); [h.line(M, r(f'{X+a},{Y+c} {X+a+1.4},{Y+c+.6}'), CAT[1]) for a, c in ((-6.4, -1.6), (-4.4, .8), (-6, 2.6), (-2.6, -4))]
     h.line(M, r(f'{X+13.4},{Y+.6} {X+9},{Y+1.4} {X+3},{Y+1.8} {X-1},{Y+2.6} {X-3},{Y+1.2} {X-3},{Y-.4}'), CAT[4]); h.line(h.a, r(f'{X+13},{Y+1.8} {X+6},{Y+2.8} {X+.6},{Y+3.8} {X-2.6},{Y+2.6} {X-3.4},{Y+.8}'), '#2a1a12')          # 上嘴唇一条厚边，嘴角翘到眼睛后头
-    x, y = [int(round(float(i))) for i in r(f'{X+4.2},{Y-2.4}').split(',')]; E = {'k': '#17110e', 'y': '#eab24e', 'w': '#fff3da', 'c': CTB[2], 'd': CTB[0], 'b': CAT[0], 'l': CAT[5]}
-    h.px(x-3, y-3, '..bbbb./.bllllb/ckkkkkb/cykwyc./.cykyc./..dcd..' if not p['shut'] else '......./.bbbb../bllllb./clllllb/ckkkkkd/..cccd.', E)          # 眼皮沉沉地压着，眼圈一道浅的
+    x, y = [int(round(float(i))) for i in r(f'{X+4.2},{Y-2.4}').split(',')]; E = {'k': '#17110e', 'y': '#eab24e', 'w': '#fff3da', 'c': CTB[2], 'd': CTB[0], 'b': CAT[1], 'l': CAT[5]}
+    h.px(x-3, y-3, '.bbbbb./bllllbb/cbkkkkc/cyywkyc/cyykkyc/.cddcc.' if not p['shut'] else '......./.bbbb../bllllb./clllllb/ckkkkkd/..cccd.', E)          # 眼皮平平地搭着，不往鼻子那边压，招呼客人的脸；眼圈一道浅的
     lm(h, rot_(f'{X+9.4},{Y+1.4},1.5 {X+13},{Y+6.6+w*.6},1.3 {X+12.4+w},{Y+12},1.1 {X+8.6+w*2},{Y+15.6},.8', r), CAT[1:], 1)
     m = v(h, r(f'{X-7.4},{Y-4.6} {X-5.6},{Y-7.6} {X-1},{Y-9} {X+3.6},{Y-8} {X+5.6},{Y-5.4} {X-1},{Y-5.4}'), POT, 3); v(h, r(f'{X-2.4},{Y-8.4} {X-2.6},{Y-11} {X},{Y-11.4} {X+.6},{Y-8.6}'), POT[1:], 1); L.append(h)
     if p['kettle'][1] <= 40: ket(p['kettle'], 1)

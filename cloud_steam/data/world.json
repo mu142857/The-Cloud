@@ -187,7 +187,7 @@
     {"area": "sand_ji_s2", "name": "糖嫂", "who": "sand_candy", "at": 34, "y": 610.0, "facing": 1, "fades": "tang", "when": ["noon", "afternoon"], "if": "tangsao_box"},
     {"area": "sand_ji_s2", "name": "盖盖", "who": "sand_gaigai", "at": 408, "y": 594.5, "facing": -1, "fades": "bu", "when": ["noon", "afternoon"]},
     {"area": "sand_ji_s2", "name": "糖嫂", "who": "sand_candy", "at": 690, "y": 584.0, "facing": -1, "when": ["evening"]},
-    {"area": "sand_ji_x4", "name": "说书的", "who": "sand_teller", "at": 230, "y": 186, "facing": 1, "act": "suspense", "times": 1, "idle": 2, "house": "cha", "when": ["noon", "afternoon"]},
+    {"area": "sand_ji_x4", "name": "说书的", "who": "sand_teller", "at": 206, "y": 186, "facing": 1, "act": "suspense", "times": 1, "idle": 2, "house": "cha", "when": ["noon", "afternoon"]},
     {"area": "sand_ji_x4", "name": "茶客", "who": "sand_crowd_12", "at": 296, "y": 186, "facing": -1, "house": "cha", "when": ["noon", "afternoon"], "if": "slept_once"},
     {"area": "sand_ji_x4", "name": "茶客", "who": "sand_crowd_16", "at": 376, "y": 186, "facing": -1, "house": "cha", "when": ["noon", "afternoon"], "if": "slept_once"},
     {"area": "sand_ji_x4", "name": "说书的", "who": "sand_teller", "at": 160, "y": 108, "facing": 1, "when": ["evening"], "unless": "other_day"},

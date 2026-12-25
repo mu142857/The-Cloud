@@ -700,7 +700,7 @@ func climb(dt: float, at: Vector2) -> void:
 		for i in 2:
 			var h := Hand.new()
 			h.near = i == 0
-			h.at = pos + Vector2(f * (6.0 if h.near else 14.0), -34.0)
+			h.at = pos + Vector2(f * (-6.0 if h.near else 15.0), -18.0)      # 从垂着的地方抬上去，不是一下子就在横档上
 			h.from = h.at
 			h.goal = h.at
 			hands.append(h)
@@ -877,8 +877,8 @@ func let_go(up: bool) -> void:
 	_was_y = INF
 	if up: _sit_v = 40.0
 	var g0 := drop(pos.x, pos.y - 40.0, 90.0)
-	_base = g0 if g0 != INF else pos.y
-	_off = clampf(pos.y - _base, -20.0, 20.0)
+	_base = g0 if g0 != INF and absf(g0 - pos.y) < 14.0 else pos.y      # 半空里跳开的，地还在底下老远：别拿那块地当脚下，不然人一下子往上蹿十几格
+	_off = pos.y - _base
 	for l in legs:
 		l.nodes = thin_out(shape(l), N)
 		l.shown = PackedVector2Array()

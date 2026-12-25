@@ -1,8 +1,8 @@
 """凉沟葡萄桥底下两根老藤吊着大叶子、鸟窝：怎么荡。图是 sand-air 连好的（沟/前藤.png，一整条），这里只改表里几个数：fan（越往下荡得越开）、梢上最多荡几格、风里几格。
-python3 -B 老藤.py 出.json     读 沟/前藤.json，改好两条写到 出.json；再念她走过、跑过各荡多少，多久停。配 vines.gd 的新 _show()"""
+python3 -B 老藤.py 出.json     读 沟/前藤.json，改好两条写到 出.json（VINES=某个夹 就看那边的 前藤.png、前藤.json）；再念她走过、跑过各荡多少，多久停。配 vines.gd 的新 _show()"""
 import sys, json, math; from pathlib import Path; sys.dont_write_bytecode = True
-import numpy as np; from PIL import Image
-夹 = Path(__file__).resolve().parents[3] / 'art/sand_town/主次再看/沟'; d = json.loads((夹 / '前藤.json').read_text()); S = np.array(Image.open(夹 / '前藤.png').convert('RGBA'))
+import os, numpy as np; from PIL import Image
+夹 = Path(os.environ.get('VINES') or Path(__file__).resolve().parents[3] / 'art/sand_town/主次再看/沟'); d = json.loads((夹 / '前藤.json').read_text()); S = np.array(Image.open(夹 / '前藤.png').convert('RGBA'))
 两 = {'大叶子一丛': (14, 1.1), '鸟窝': (11, 1.)}                  # 梢上最多荡几格、风里几格。鸟窝沉，少一点
 for v in d['vines']:
     if v['name'] in 两: assert v['cell'][3] > 900, '还没连成一条'; v.update(most=两[v['name']][0], blow=两[v['name']][1], fan=1)
@@ -16,7 +16,7 @@ class 条:
         if abs(vx) > 15:
             for i in range(1, n):
                 y = s.d['hold'] + i * 24
-                if at[1] - 36 < y < at[1] - 2 and abs(at[0] - s.d['mid'][i] - s.x[i]) < s.d['half'][i] + 8: s.v[i] += (vx - s.v[i]) * min(12.8 * dt, 1)
+                if at[1] - s.d.get('tall', 36) < y < at[1] - 2 and abs(at[0] - s.d['mid'][i] - s.x[i]) < s.d['half'][i] + 8: s.v[i] += (vx - s.v[i]) * min(12.8 * dt, 1)
         h = dt / math.ceil(dt * 120 - 1e-9)
         for _ in range(math.ceil(dt * 120 - 1e-9)):
             for i in range(1, n):

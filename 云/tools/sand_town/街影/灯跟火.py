@@ -1,6 +1,6 @@
 """灯火和它照出来的光对齐：屋里的墙、窗玻璃、窗外的光，都等那盏灯的火苗着了才亮。在 cloud_steam 下 python3 -B ../云/tools/sand_town/街影/灯跟火.py [写到哪个夹]
 不写夹 = 直接改 data/sun/taowa.json 和 art/newlook/lamps/件.json；写了就在那个夹里照同样的路径放一份。什么时候跑：屋里的灯.py、sun_bake.py 之后，换过窗也要。跑几遍都一样。
-写三样：taowa.json「屋」每间的 点 = 每盏晚灯天黑到几成点上（照最近那朵火苗）；亮窗 = [窗心 x, y, 几成开始亮, 有没有另画的亮窗]；件.json 里分四步亮的窗，下午停在 0.36 时要是正好卡在半路，整组提前（连屋里那盏一起）。"""
+写四样：taowa.json「屋」每间的 补 = 每盏灯没着的时候日光补几成；点 = 每盏晚灯天黑到几成点上（照最近那朵火苗）；亮窗 = [窗心 x, y, 几成开始亮, 有没有另画的亮窗]；件.json 里分四步亮的窗，下午停在 0.36 时要是正好卡在半路，整组提前（连屋里那盏一起）。"""
 import json, re, sys; from pathlib import Path; import numpy as np; from PIL import Image; from scipy import ndimage as nd
 午后 = json.loads(Path('data/day.json').read_text())['光']['afternoon']['几成']; 出 = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('.'); 甲, 乙 = 'data/sun/taowa.json', 'art/newlook/lamps/件.json'
 本 = json.loads(Path(甲).read_text()); 件 = json.loads(Path(乙).read_text()); 火 = [q for q in 件 if q.get('时') == '晚' and q['图'] in ('火苗', '灶火', '圆灯')]
@@ -37,9 +37,29 @@ for 名, h in 本['屋'].items():
     if 列: h['亮窗'] = 列
     print(名, h.get('点'), 列)
 print('另画了亮窗的', 多, '扇，要等于', sum(1 for g in 窗组.values() if g[0].get('房')))
+# 补：灯没着的时候那层橙光没了，早上、下午会暗。窗外的日光补几成，补到和原来一样亮（sun.gd 的 _owed、屋里三段.py 的 欠() 照着算）
+sys.path[:0] = ['tools', str(Path(__file__).parent)]; import 屋里三段 as 三段
+三段.T, 三段.灯件 = 本['屋'], 件; 亮 = lambda v: float((v.astype(float) @ [.299, .587, .114])[v.any(-1)].mean())
+for 名, h in 本['屋'].items():
+    h.pop('补', 0); 点 = h.pop('点', None)
+    if not 点: continue
+    原 = {t: 亮(三段.屋(名, t)) for t in ('morning', 'afternoon')}; 份 = []                 # 没有「点」= 改以前的样子
+    for i in range(len(点)): h['点'] = [2. if j == i else -1. for j in range(len(点))]; 份.append(max(原['afternoon'] - 亮(三段.屋(名, 'afternoon')), 0) + .01)
+    h['点'] = 点; h['补'] = [0.] * len(点)
+    for t, 归 in (('afternoon', [i for i, p in enumerate(点) if p >= 午后]), ('morning', [i for i, p in enumerate(点) if p < 午后])):
+        if not 归: continue
+        总 = sum(份[i] for i in 归); 数 = 0.
+        def 差(b):
+            for i in 归: h['补'][i] = b * 份[i] / 总
+            return 亮(三段.屋(名, t)) - 原[t]
+        底 = 差(0.); 数, 步 = (0., .2) if 底 < -.05 else (0., 0.)
+        for _ in range(4 if 步 else 0): 新 = 差(数 + 步); 旧 = 差(数); 数 = max(数 - 旧 * 步 / (新 - 旧), 0.) if abs(新 - 旧) > 1e-6 else 数; 步 = .03
+        差(数)
+    h['补'] = [round(v, 3) for v in h['补']]; h['点'] = h.pop('点'); print(名, 三段.名[名], '补', h['补'], '比原来差', {t: round(亮(三段.屋(名, t)) - 原[t], 1) for t in 原})
 字 = Path(甲).read_text()                                   # 只动该动的行，别的一个字不碰
 for 名, h in 本['屋'].items():
     行 = f'  "{名}": ' + json.dumps(h, ensure_ascii=False); 字, c = re.subn(r'(?m)^  "' + re.escape(名) + r'": \{"图".*?\}(?=,?$)', lambda m: 行, 字); assert c == 1, 名
+本['午后'] = 午后; 行 = f' "午后": {午后},\n'; 字 = re.sub(r'(?m)^ "午后": .*\n', '', 字); 字 = '{\n' + 行 + 字[字.index('\n') + 1:]
 assert json.loads(字) == 本
 文 = '[\n' + ',\n'.join(json.dumps(q, ensure_ascii=False) for q in 件) + '\n]'
 for p, t in ((甲, 字), (乙, 文)): q = 出 / p; q.parent.mkdir(parents=True, exist_ok=True); q.write_text(t + ('\n' if Path(p).read_text().endswith('\n') else ''))

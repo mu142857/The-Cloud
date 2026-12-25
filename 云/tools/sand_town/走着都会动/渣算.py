@@ -14,8 +14,8 @@ class 渣:
             if l[0][0] <= x <= l[-1][0]:
                 v = float(np.interp(x, *zip(*l)))
                 if -4 < v - y < 18: return v
-    def 加(s, q, how, x, y, vx, vy, t, late=0., big=False):
-        if len(s.b) < 60: s.b.append([x, y, vx, vy, t, how, q, 色(q['ink'][s.r.randint(len(q['ink']))]), late, False, big]); s.数[q['name']] = s.数.get(q['name'], 0) + 1
+    def 加(s, q, how, x, y, vx, vy, t, late=0., big=0):
+        if len(s.b) < 60: s.b.append([x, y, vx, vy, t, how, q, 色(q['ink'][s.r.randint(len(q['ink']))]), late, False, big, s.r.randint(6) if how == '滑' else 0]); s.数[q['name']] = s.数.get(q['name'], 0) + 1
     def 步(s, x, y, vx, f, 落):
         """落 = 这一帧触手尖落在哪几处"""
         if abs(vx) > 60:
@@ -24,11 +24,11 @@ class 渣:
                 s.左 -= abs(vx) * f
                 if s.左 <= 0:
                     s.左 = s.u(90, 180); d = sgn(vx)
-                    for i in range(2 + int(s.r.rand() < .5)): s.加(dict(name='渠沿', ink=s.沿, foot=v + s.u(4, 10)), '水', x - d * s.u(4, 16), y + 1, d * s.u(4, 20), -s.u(6, 26), 2., i * .07, i == 0)
+                    for i in range(2 + int(s.r.rand() < .5)): s.加(dict(name='渠沿', ink=s.沿, foot=v + s.u(4, 10)), '水', x - d * s.u(4, 16), y + 1, d * s.u(4, 20), -s.u(6, 26), 2., i * .07, 2 if i == 0 else 0)
         for tx, ty in 落:
             for q in s.q:
                 if q['kind'] not in ('台阶', '漏') or not q['x0'] <= tx < q['x0'] + len(q['tops']) or abs(s.顶(q, tx) - ty) > 7: continue
-                if s.r.rand() < .22 + .14 * min(abs(vx) / 225, 1): s.撒(q, tx, 1 + int(s.r.rand() < .5))
+                if s.r.rand() < .26 + .16 * min(abs(vx) / 225, 1): s.撒(q, tx, 2 + int(s.r.rand() < .5))
                 break
         for i, q in enumerate(s.q):
             if q['kind'] == '沙堆': 到 = q['x0'] - 14 < x < q['x0'] + len(q['tops']) + 6 and abs(y - q['foot']) < 8
@@ -37,7 +37,7 @@ class 渣:
             if 到 == (q['kind'] == '蹭土') and 到 != s.在.get(i, False) and abs(vx) > 15:
                 if q['kind'] == '沙堆':
                     a = q['x0'] + len(q['tops']) * s.u(.5, .62)
-                    for k in range(20): s.加(q, '滑', a + s.u(-3, 3), 0, -s.u(9, 17), 0, 2.2, k * .035, k % 4 == 1)
+                    for k in range(20): s.加(q, '滑', a + s.u(-3, 3), 0, -s.u(9, 17), 0, 2.2, k * .035, 2 if k % 4 == 1 else 0)
                 else:
                     for k in range(6): s.加(q, '落', (q['x0'] + q['x1']) / 2 + s.u(-4, 4), q['y'] - s.u(0, 12), sgn(vx) * s.u(2, 14), s.u(0, 8), 1.4, k * .06)
             s.在[i] = 到
@@ -48,7 +48,7 @@ class 渣:
             if q['kind'] == '漏':
                 l = next((x + d * (i + 1) for i in range(30) if s.顶(q, x + d * (i + 1)) > s.顶(q, x) + 3), x)
                 for k in range(5): s.加(q, '漏', l + d * s.u(0, 1.5), s.顶(q, x) + 3, d * s.u(0, 5), s.u(0, 10), .7, k * .045)
-            else: s.加(q, '滚', x + s.u(-3, 3), s.顶(q, x) - 1, d * s.u(16, 38), -s.u(22, 48), 2.4, 0., i_ == 0)
+            else: s.加(q, '滚', x + s.u(-3, 3), s.顶(q, x) - 1, d * s.u(42, 78), -s.u(26, 54), 2.4, i_ * .05, (3, 2, 0)[i_ % 3])
     def 走(s, f):
         for b in s.b:
             if b[8] > 0: b[8] -= f; continue
@@ -59,10 +59,10 @@ class 渣:
                 if b[1] >= y:
                     if b[1] > y + 5 and b[3] < 60: b[2] *= -.4; b[0] += sgn(b[2]); continue
                     b[1] = y
-                    if b[3] < 34 and abs(b[2]) < 9: b[9] = True; b[4] = min(b[4], .8)
-                    b[2] *= .74; b[3] *= -.36
+                    if b[3] < 34 and abs(b[2]) < 14: b[9] = True; b[4] = min(b[4], .8)
+                    b[2] *= .87; b[3] *= -.42
             elif b[5] == '滑':
-                坡 = s.顶(q, b[0] - 2) - s.顶(q, b[0] + 1); b[2] = min(max(b[2] - (坡 * 26 - 12) * f, -34), -4); b[0] += b[2] * f; b[1] = s.顶(q, b[0])
+                坡 = s.顶(q, b[0] - 2) - s.顶(q, b[0] + 1); b[2] = min(max(b[2] - (坡 * 26 - 12) * f, -34), -4); b[0] += b[2] * f; b[1] = s.顶(q, b[0]) + b[11]
                 if b[0] <= q['x0'] - 2: b[1] = q['foot'] - 1; b[9] = True; b[4] = min(b[4], .6)
             elif b[5] == '水':
                 b[3] += G * f; b[0] += b[2] * f; b[1] += b[3] * f
@@ -76,13 +76,13 @@ class 渣:
     def 画(s, im, X, Y, 后=False):
         h, w = im.shape[:2]
         if 后:
-            for x, y, t, _ in s.圈:
-                k = min(int(t / .09), 11); g = s.环[:, k * 52:k * 52 + 52]
+            for x, y, t, 到 in s.圈:
+                k = min(int(t / .09), 11); g = s.环[k * 16:k * 16 + 16]; 淡 = min((1 - t / ((到 + 1) * .09)) * 2.5, 1)
                 for j, i in zip(*np.nonzero(g[..., 3])):
                     v, u = int(y) - 7 + j - Y, int(x) - 26 + i - X
-                    if 0 <= v < h and 0 <= u < w: a = g[j, i, 3] / 255; im[v, u] = im[v, u] * (1 - a) + g[j, i, :3] * (.58, .66, .6) * a
+                    if 0 <= v < h and 0 <= u < w: a = g[j, i, 3] / 255 * 淡; im[v, u] = im[v, u] * (1 - a) + g[j, i, :3] * (.58, .66, .6) * a
             return
         for b in s.b:
             v, u = math.floor(b[1]) - Y, math.floor(b[0]) - X; a = min(b[4] / .25, 1)
-            for dv, du, c in ((-1, 0, 色(b[6]['ink'][0])), (-1, 1, 色(b[6]['ink'][0])), (0, 0, 色(b[6]['ink'][-1])), (0, 1, 色(b[6]['ink'][-1]))) if b[10] else ((0, 0, b[7]),):
-                if b[8] <= 0 and 0 <= v + dv < h and 0 <= u + du < w: im[v + dv, u + du] = im[v + dv, u + du] * (1 - a) + np.array(c) * a
+            for dv, du, c in [(d_, i, 色(b[6]['ink'][d_])) for i in range(b[10]) for d_ in (0, -1)] if b[10] else ((0, 0, b[7]),):
+                if b[8] <= 0 and 1 <= v < h and 0 <= u + du < w: im[v - 1 - dv if b[10] else v, u + du] = im[v - 1 - dv if b[10] else v, u + du] * (1 - a) + np.array(c) * a

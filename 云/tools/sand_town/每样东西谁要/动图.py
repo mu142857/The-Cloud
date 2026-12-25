@@ -18,7 +18,7 @@ st = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(max(0, min(1, (x - a) / (b 
 def 点(im, x, y, c, a=1.):
     x, y = round(x), round(y)
     if 0 <= x < im.width and 0 <= y < im.height: o = im.getpixel((x, y)); im.putpixel((x, y), tuple(round(o[i] + (c[i] - o[i]) * a) for i in range(3)) + (255,))
-STRAW = ((148, 102, 60), (170, 124, 72), (122, 80, 48))
+STRAW = ((156, 114, 72), (184, 142, 96), (126, 88, 56))
 def 棚顶(im, t, o):                                  # _draw_roof()，t < 0 = 没给
     q = G['木勺']['roof']; i = sum(t >= w for w in q['when']); w, h = q['cell']
     贴(im, Image.open(D / 'art/newlook/gifts/牛棚草顶.png').convert('RGBA').crop((w * i, 0, w * i + w, h)), q['at'][0] - o[0], q['at'][1] - o[1])
@@ -34,20 +34,21 @@ def 碎草(im, t, o):                                  # _draw_straw()
             s = (i * 6 + j) * .618 % 1; v = 26 + 22 * s; y = y0 + v * a + 10 * min(a, .3); fall = (y1 - y0) / v; x = x0 - 14 + 26 * s + 3 * math.sin(min(a, fall) * 5 + j); 斜 = 0 if y >= y1 else math.sin(min(a, fall) * 6 + j * 2)
             for k in range(3): 点(im, x + k - o[0], min(y, y1) + 斜 * (k - 1) - o[1], STRAW[(i + j) % 3], 1 - st(fall + .6, fall + 1.2, a))
 E = json.load(open(D / 'data/ears.json')); 口 = E['mouths']
-GRIT = ((164, 108, 78), (136, 86, 62), (196, 140, 104)); CLOD = ((98, 56, 42), (138, 86, 62), (178, 122, 90)); LUMPS = [["..222..", "1122221", "1112211", "0111110", ".011100", "..000.."], [".21.", "2111", "1110", ".00."], [".2221...", "22111121", "11111110", "01101100", ".000.00."], ["22", "10"], ["..22.", "12211", "11110", "01100"]]; BLADE = ((74, 76, 32), (104, 108, 44), (126, 124, 58))
+GRIT = ((164, 108, 78), (136, 86, 62), (196, 140, 104)); CLOD = ((98, 56, 42), (138, 86, 62), (178, 122, 90)); LUMPS = [["..222..", "1122221", "1112211", "0111110", ".011100", "..000.."], [".2221...", "22111121", "11111110", "01101100", ".000.00."], ["..22.", "12211", "11110", "01100"], [".21.", "2111", "1110", ".00."], ["22", "10"]]; BLADE = ((74, 76, 32), (104, 108, 44), (126, 124, 58))
 def 坷垃(im, x0, x1, y0, n, 地, 吼, 长, o):          # _lumps()
     deep = 地 - y0; fall = (math.sqrt(144 + 600 * deep) - 12) / 300; last = 长 - fall - 1
     for i in range(n):
-        a = (i + .5) / n; t = 吼 - (.06 + .9 * a if i < n * .7 else .9 + (last - .9) * a); on = t - fall
+        a = (i + .5) / n; t = 吼 - ((0, .09, .16, .3)[i] if i < 4 else .9 + (last - .9) * a); on = t - fall
         if t < 0 or on > .9: continue
         x = x0 + 2 + (x1 - x0 - 4) * ((.21 + i * .7549) % 1); y = deep
         if on < 0: y = 12 * t + 150 * t * t
-        else: x += (1 if i % 2 == 0 else -1) * 3 * min(on / .22, 1); y -= 3 * math.sin(on / .22 * math.pi) if on < .22 else 0
+        else: x += (1 if i % 2 == 0 else -1) * 2 * min(on / .22, 1); y -= 3 * math.sin(on / .22 * math.pi) if on < .22 else 0
         p = LUMPS[i % 5]; p = p[::-1] if on < 0 and int(t * 9) % 2 else p
         y += len(p) * max(0, 1 - y / 14)
         for r, row in enumerate(p):
             for c, v in enumerate(row):
-                if v != '.': 点(im, round(x) + c - len(row) // 2 - o[0], round(y0 + y) + r - len(p) - o[1], CLOD[int(v)], (1 - st(.55, .9, on)) * st(0, .08, t))
+                裂 = 0 if on < 0 else (3.5 if c * 2 >= len(row) else -2.5) * min(on / .18, 1)
+                if v != '.': 点(im, round(x + 裂) + c - len(row) // 2 - o[0], round(y0 + y) + r - len(p) - o[1], CLOD[int(v)], (1 - st(.55, .9, on)) * st(0, .08, t))
         if 0 <= on < .35:
             for j in range(4): 点(im, x + (j - 1.5) * 13 * on - o[0], 地 - 1 - 34 * on + 110 * on * on - o[1], GRIT[j % 3], 1 - on / .35)
 def 口子(im, q, t, o):                               # ear_mouth.gd 的 _blade()、_fall()
@@ -60,7 +61,7 @@ def 口子(im, q, t, o):                               # ear_mouth.gd 的 _blade
     for x0, x1, y0, y1, n, m, 地 in q['dust']:
         坷垃(im, x0, x1, y0, m, 地, 吼, b['blow'], o)
         for i in range(n):
-            a = i * .618 % 1; w = 吼 - (a * .45 if i % 5 < 3 else .45 + a * (b['blow'] - .9 - .45))
+            a = i * .618 % 1; w = 吼 - .28 - (a * .45 if i % 5 < 3 else .45 + a * (b['blow'] - .9 - .28 - .45))
             if w < 0: continue
             y = 8 * w + (70 + 50 * (i * .57 % 1)) * w * w; k = 1 - st((y1 - y0) * .75, y1 - y0, y); x = x0 + (x1 - x0) * ((i * .7549 + .13 * math.sin(i * 5.1)) % 1) + 1.6 * math.sin(w * 4 + i)
             if k > 0: [点(im, x + e - o[0], y0 + y + f - o[1], GRIT[i % 3], .85 * k) for e in range(2 if i % 4 == 0 else 1) for f in range(2 if i % 3 == 0 else 1)]
@@ -116,7 +117,7 @@ def 递(im, n, t, a, b):
     if 0 <= t < .35: u = t / .35; u = u * u * (3 - 2 * u); p = 物[n]; 贴(im, p, a[0] + (b[0] - a[0]) * u - p.width / 2, a[1] + (b[1] - a[1]) * u - p.height / 2 - 6 * math.sin(u * math.pi))
 底 = lambda n: Image.open(S / f'{n}.png').convert('RGBA')
 def 帧():
-    罐, 嫂, 壳, 书, 漂 = 表('sand_potseller'), 表('sand_diansao', D / 'art/patrol'), 表('sand_crowd_14'), 表('sand_teller'), 表('sand_piaojie', D / 'art/patrol')
+    罐, 嫂, 壳, 书, 漂 = 表('sand_potseller'), 表('sand_diansao', D / 'art/patrol'), 表('sand_crowd_14'), 表('sand_teller', D / 'art/patrol'), 表('sand_piaojie', D / 'art/patrol')
     B = {n: 底(n) for n in ('西街', '车马店', '粮行街', '茶馆', '漂姐', '河床东', '桥底')}; q = 群(); T0 = 12.9; T = T0
     for k in range(int(14.3 / 每)):
         t = k * 每; g = t - 1.; 格 = []

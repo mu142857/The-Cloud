@@ -25,7 +25,8 @@ def 件表(p, dx, dy, 前=''):
                 物.append((前 + t['name'], '碰晃', g['at'][0] + dx, g['at'][1] + dy, g['at'][0] + w + dx, g['at'][1] + h + dy + (30 if y == 'dangle' else 0)))      # 吊着的离头顶 30 格以内，走过也带得动一两格
 for r in ('陶瓦镇', '集市', '暗渠', '擦过去'): p = S / f'art/newlook/踩上去会动/{r}/件.json'; c = 读(p)['corner']; 件表(p, -c[0], -c[1])
 件表(S / 'art/newlook/lianggou/踩上去会动/件.json', *G)
-for r in ('擦过去二', '擦过去三'): p = C / f'云/art/sand_town/{r}/件.json'; c = 读(p)['corner']; 件表(p, -c[0], -c[1])
+新的 = ['擦过去四']                    # 这一轮补的八屏
+for r in ['擦过去二', '擦过去三'] + 新的: p = C / f'云/art/sand_town/{r}/件.json'; c = 读(p)['corner']; 件表(p, -c[0], -c[1])
 大 = {}                                   # 跨块大图：名字 → (x, y, 宽, 高)
 def 图们(v):
     if isinstance(v, dict):
@@ -60,6 +61,11 @@ for f in ('sand_jing.json', 'sand_ji.json', 'sand_lg.json', 'sand_new.json', 'sa
         if q.get('speed', 1) not in (1, [1, 1]) or not isinstance(q['hang'], dict) or 'bits' not in q['hang']: continue
         for b in q['hang']['bits']:
             if b['kind'] != '兜' and b['kind'] != '杠': 物.append((Path(q['pic']).stem, '碰晃', q['at'][0] + b['at'][0], q['at'][1] + b['at'][1], q['at'][0] + b['at'][0] + b['cell'][2], q['at'][1] + b['at'][1] + b['cell'][3]))
+if 新的:
+    渣 = 读(C / '云/art/sand_town/走着都会动/grit.json')
+    for q in 渣['spots']: x1 = q.get('x1', q['x0'] + len(q.get('tops', []))); ys = q.get('tops', [q.get('y', 0), q.get('foot', 0)]); 物.append((q['name'] + '掉渣', '掉渣', q['x0'], min(ys) - 4, x1, max(ys) + 4))
+    for w in 读(S / 'data/wet.json')['水面']:
+        if w['名'] == '暗渠': [物.append(('渠沿掉渣', '水纹', a[0], min(a[1], b[1]) - 14, b[0], max(a[1], b[1]))) for a, b in zip(w['线'], w['线'][1:])]
 稻 = 读(C / '云/art/sand_town/主次再看/稻草人/件.json')[0]; 物.append(('新稻草人和帽子上的鸟', '惊飞', 1877, 稻['at'][1], 2021, 14))      # 等着装的
 # 走的路：每条路切成 8 格一点
 线 = {}

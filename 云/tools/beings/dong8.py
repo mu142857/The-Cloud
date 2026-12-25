@@ -22,7 +22,7 @@ def pose(n, *Q):
     import crowd as K, tou as T
     if n == 'gai':
         import pai3 as m; g = m.gai_ns(); o = []
-        for q in Q: s = g['B'](q, {**K.SAMPLE[13][1], 'R': K.NUT}); g['nut'](s); a = np.array(s.tidy().im()); o.append((a, T.lit(a, 1, a[..., 3] > 0)))
+        for q in Q: s = g['B'](q, {**K.SAMPLE[13][1], 'R': m.GNU}); g['nut'](s); a = np.array(s.tidy().im()); o.append((a, T.lit(a, 1, a[..., 3] > 0)))
         return o
     if n == 'sao': import ke; return [tuple(T.bake(ke.sao(q))) for q in Q]
 def turn(n, C):

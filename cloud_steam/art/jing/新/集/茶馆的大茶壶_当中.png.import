@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dl8wgjycce4cs"
-path="res://.godot/imported/小集市.png-8f5b92b1f305aa50b769e67091df81c5.ctex"
+uid="uid://clq6h15kyfet0"
+path="res://.godot/imported/茶馆的大茶壶_当中.png-173a49085b598933dc3a5aaed400f15d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/jing/远新/小集市.png"
-dest_files=["res://.godot/imported/小集市.png-8f5b92b1f305aa50b769e67091df81c5.ctex"]
+source_file="res://art/jing/新/集/茶馆的大茶壶_当中.png"
+dest_files=["res://.godot/imported/茶馆的大茶壶_当中.png-173a49085b598933dc3a5aaed400f15d.ctex"]
 
 [params]
 

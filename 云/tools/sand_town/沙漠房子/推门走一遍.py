@@ -1,8 +1,9 @@
 """每扇门从头走到尾：跑到门口、站住、按进门、推开、墙让开、站住、转身、出来、墙合上、走开。每 0.1 秒一格，排成一张条子。不开 Godot。
 python3 -B -W ignore 推门走一遍.py 出夹 [--早上|--傍晚] [--新] [--左] [--存] 块/屋[#第几扇] …      不写屋名 = 全部
+  --改 = 换_推门.py 写进去以后的样子（近处大件跟着暗、墙前的人跟着自己那块墙、出门墙到头顶才弯腰、帘子接得上）
   --新 = 叠上 门里门外 那批贴片   --左 = 从右边跑过来（脸朝左）   --存 = 把每格整屏存成 屋.npz（找毛病.py 用）
 屋里前景（room_front.gd）一起画。脚本里的数都从 door.gd、indoor.gd 抄来，和 进出门.py 同一套。环境变量 GT_R = 用哪一份工程"""
-import sys,json; from pathlib import Path; A=sys.argv[1:]; 出=Path(A[0]).resolve(); 存='--存' in A; 脸=-1 if '--左' in A else 1; 门名=[a for a in A[1:] if '/' in a]
+import sys,json; from pathlib import Path; A=sys.argv[1:]; 出=Path(A[0]).resolve(); 存='--存' in A; 改='--改' in A; 脸=-1 if '--左' in A else 1; 门名=[a for a in A[1:] if '/' in a]
 sys.argv=['x',str(出)]+[a for a in A[1:] if a in('--早上','--傍晚','--新')]+['--前景']; sys.path[:0]=[str(Path(__file__).resolve().parent)]
 import 门里门外 as M; D=M.D; D.前=True; L=D.L; import numpy as np, copy; from PIL import Image,ImageDraw,ImageFont
 F=1/60; 站=.25; 里=1.3; 转=.25; 出后=1.0; 走=.45; 跑来=.55
@@ -40,7 +41,7 @@ class 走一遍(L.Go):
         tb=(L.PUSH if push else L.BACK)[d['kind']]
         if push!=s.push:
             s.push=push; s.t=0.
-            if push and s.f>0: s.t=tb[1][0]
+            if push and s.f>0: s.t={4:.17,5:.1,6:.1,7:.1}.get(s.f,tb[1][0]) if 改 and d['kind']=='帘' else tb[1][0]
             for t,f in tb:
                 if f==s.f and f>0: s.t=t; break
             if not push and s.f in(1,2) and d['kind']=='帘': s.t=.54
@@ -48,6 +49,34 @@ class 走一遍(L.Go):
         for t,f in tb:
             if s.t>=t: s.f=f
 def 刻(go): return go.条[::6]
+if 改:
+    _步=L.Go.step; _她=L.Go.her
+    def 步(s,on):
+        关=not s.push and s.f==0; _步(s,on); s.cover=1-D.sm(.25,.65,s.dim); d=s.h['d']
+        if 关 and s.push and d.get('kind')=='木' and s.h['hole'][3]-s.h['hole'][1]<47: s.t+=.05      # 矮门：门扇和弯腰一起
+    def 她(s,pose,high,wide):
+        if pose=='fold' and s.act and s.act[0]<0 and s.h['key']!=L.KILN:      # 出门：墙快盖到头顶了才弯
+            o=max(s.open-.2/L.SHRINK,0.); top=s.h['box'][1] if o>=1 else max(s.h['box'][1],round(s.h['hole'][1]-max(0.,L.Y2.clear(s.h,L.Y2.front(o,L.ease))))); high=s.at[1]+1-top
+        if pose=='fold' and s.act and s.act[0]>0 and s.act[1]<.07 and 'kind' in s.h['d']: pose,high='touch',999
+        _她(s,pose,high,wide)
+    L.Go.step=步; L.Go.her=她
+    from scipy import ndimage as _nd
+    def 拍(cam):
+        """墙前的人按自己正中那一点跟着墙走（door.gd 的 before、left），比墙先没一点"""
+        h,q=D.此
+        if h is None or q['open']<=L.NONE:
+            L.HUSH[1]=0.; return L.shot_(cam)
+        def 要(w,v):
+            D._哪[0]=w; L.HUSH[1]=v
+            try: return np.array(L.shot_(cam)).astype(float)
+            finally: D._哪[0]=''
+        f=D.墙沿(q); 有,无=要('人',1.),要('无',0.); 差=np.abs(有-无).max(2)>0; 块,n=_nd.label(差,np.ones((3,3))); X,Y=cam[0]-h['at'][0],cam[1]-h['at'][1]; d=h['d']['hole']; 出_=无.copy()
+        for i,sl in enumerate(_nd.find_objects(块)):
+            cy=(sl[0].start+sl[0].stop)/2+Y; cx=(sl[1].start+sl[1].stop)/2+X; g=1. if q['open']>=1 else (lambda 远:D.sm(max(远-.25,0.),远+.25,f))(min(float(L.Y2.off(np.float64(cx),np.float64(cy),d))/L.Y2.reach(h),1.)); m=块[sl]==i+1; 出_[sl][m]=(无[sl]+(有[sl]-无[sl])*g)[m]
+        if f<=0: return Image.fromarray(出_.round().clip(0,255).astype(np.uint8))
+        g=L.Y2.gone(np.minimum(L.Y2.when(h,X,Y,480,270),1.),f)[...,None] if q['open']<1 else 1.; 全=要('全',1.)
+        return Image.fromarray((出_+(全-有)*g).round().clip(0,255).astype(np.uint8))
+    L.shot=拍
 字=ImageFont.truetype('/System/Library/Fonts/Hiragino Sans GB.ttc',9)
 def 走门(k,n=0):
     h=L.house(k,n); M.备(h); go=走一遍(h,脸); qs=刻(go); W,HH=216,150; 列=11; 行=-(-len(qs)//列); P=Image.new('RGB',(列*(W+2),行*(HH+13)),(24,20,20)); d=ImageDraw.Draw(P); 全=[]; 记=[]

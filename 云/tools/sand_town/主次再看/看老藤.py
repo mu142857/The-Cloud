@@ -15,12 +15,24 @@ def 新藤(n):
     return o, 层['speed']
 hang_rest.vines = 新藤
 src = Path('tools/lianggou_look.py').read_text().replace('G = B["gou"]; AT', 'G = B["gou"]; G["front"] = [q for q in G["front"] if q["n"] != "半腰_12_前景近"]; AT', 1); code = compile(src, str(Path('tools/lianggou_look.py').resolve()), 'exec')
-帧 = []; 向 = 1 if x1 > x0 else -1; 走 = abs(x1 - x0) / 150
+草 = []; 掉过 = -99.; 帧 = []; 向 = 1 if x1 > x0 else -1; 走 = abs(x1 - x0) / 150
 for i in range(int((走 + 等) * 10)):
     for k in range(6):
         t = (i * 6 + k) / 60; x = x0 + 向 * min(t, 走) * 150; cam = x - 200
         for c in 条们: c.step(1 / 60, (x + 60 - cam + (cam - 1000) * 1.6, 脚), 向 * 150 if t < 走 else 0)
+        for q in 草:                                                     # 窝沿掉的细草，照 vines.gd 的 _fall
+            q[2] += 1 / 60
+            if q[2] >= 0: q[1][1] = min(q[1][1] + 1.5, 46); q[1][0] += (14 * math.cos(q[2] * 4.2 + q[3]) - q[1][0]) * .05; q[0][0] += q[1][0] / 60; q[0][1] += q[1][1] / 60
+        for c in 条们:
+            if 'straw' in c.d and abs(c.show()).max() > 3 and t - 掉过 > 9: 掉过 = t; 草 += [[[c.d['at'][0] + s[0], c.d['at'][1] + s[1]], [向 * 9., 6.], -.25 * j, j * 2.1] for j, s in enumerate(c.d['straw'])]
     p = str(出) + '.tmp.png'; sys.argv = ['x', p, str(round(cam)), str(round(脚 - 203)), '--脚', str(round(x)), str(round(脚))]
     with contextlib.redirect_stdout(io.StringIO()): exec(code, {'__name__': '__main__', '__file__': str(Path('tools/lianggou_look.py').resolve())})
-    帧.append(Image.open(p).convert('RGB')); os.remove(p)
+    图 = Image.open(p).convert('RGB')
+    for q in 草:
+        if q[2] < 0: continue
+        a = .9 * math.sin(q[2] * 3.4 + q[3])
+        for j in range(7):
+            u, v = math.floor(q[0][0] + math.cos(a) * (j - 3)) - 60 - round((round(cam) - 1000) * 1.6), math.floor(q[0][1] + math.sin(a) * (j - 3)) - round(脚 - 203)
+            if 0 <= u < 480 and 0 <= v < 270: 图.putpixel((u, v), [(59, 39, 21), (105, 80, 50)][j >= 3])
+    帧.append(图); os.remove(p)
 帧 = [f.resize((960, 540), 0).quantize(200, dither=0) for f in 帧]; 帧[0].save(出, save_all=True, append_images=帧[1:], duration=100, loop=0); print(len(帧), '张')

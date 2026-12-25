@@ -121,28 +121,25 @@ for first in read(NEW / "层.json")["层"]:
             pic, _, size = put(VALLEY / "河谷.png", "远新/河谷", False)
             new["layers"].append({"name": "河谷", "pic": pic, "speed": [vx, vy], "at": [round(gorge["屏"][0] + (cx + 2060) * vx), round(gorge["屏"][1] + (cy - 181) * vy)], "size": size, "from": HIDE})
         if l["名"] == "远坡_集":
-            # 赶集路尽头远处那座小集市，立在平地上，整座裁出来自己一层（位置一格没动）。镜头走过 HIDE 它就不画了，那时近处起的沙正好盖住它；
-            # 不裁的话真集市已经到眼前，它还在后头。近沙 = 沙墙那张（高的那头在右，正对着塔），画在远坡和近坡中间
+            # 赶集路尽头远处原来有座小集市，刚露头就被石柱和沙挡掉，从来看不全，不要了（sand-far 的 远景走片）：从两张坡里抠干净
             box = (3196, 0, 3556, 208)
-            town_ = Image.new("RGBA", (box[2] - box[0], box[3] - box[1]))
             for q in new["layers"][-2:]:
                 f = ROOT / q["pic"][6:]; im = Image.open(f).convert("RGBA"); r = (box[0] - q["at"][0], box[1] - q["at"][1], box[2] - q["at"][0], box[3] - q["at"][1])
-                town_.alpha_composite(im.crop(r)); im.paste((0, 0, 0, 0), (max(r[0], 0), max(r[1], 0), min(r[2], im.width), min(r[3], im.height))); q["pic"] = save(im, f"远新/{q['name']}_没有集市"); used.discard(f)
-            c = town_.getbbox()
-            new["layers"].append({"name": "小集市", "pic": save(town_.crop(c), "远新/小集市"), "speed": l["速"], "at": [box[0] + c[0], box[1] + c[1]], "size": [c[2] - c[0], c[3] - c[1]], "until": HIDE})
+                im.paste((0, 0, 0, 0), (max(r[0], 0), max(r[1], 0), min(r[2], im.width), min(r[3], im.height))); q["pic"] = save(im, f"远新/{q['name']}_没有集市"); used.discard(f)
             sky_layer("近沙", "近沙", 起=next(q["起"] for q in read(SKY / "天.json")["层"] if q["名"] == "近沙"), 只在="地上")          # 背景/近沙.py 出的，自己在跑的沙。起、近沙高、图是一套，都读 sand-far 的
             sky["走法"]["地上"]["近沙高"] = read(SKY / "天.json")["近沙高"]          # sand-far 定的，和图是一套，要换一起换。4720 以前就要高过集市的塔：塔 4752 才进画面，晚了就露个塔顶飘在沙上
 (ROOT / "data/sky.json").write_text(json.dumps(sky, ensure_ascii=False, indent=1))
 parts = read(NEW / "件.json")
 parts = parts["件"] + [c | {"淡": True} for c in parts["件_跟着淡"]]      # 后一份属于远处的小集市，跟着「沙尘」一起淡
 LIVE, VALE = read(SRC / "远景层次/活气.json"), read(SRC / "远景层次/谷中.json")      # 远处的活气（sand-far）：去掉哪几件、添哪几件、各在第几秒动
-parts = [c for c in parts if c["名"] not in LIVE["去"]]
+WALK = read(SRC / "远景层次/走片/走片.json")      # 远景走片（sand-far）：去掉哪层哪件、远集市往右挪多少、添的一层、一条路、两辆牛车、单拆出来的石拱
+parts = [c for c in parts if c["名"] not in LIVE["去"] + WALK["去掉的件"]]
 cart_w = {c["名"]: c["帧宽"] for c in parts}
 for c in parts:
     assert "速" not in c, c                       # 说明里留了「自己的速度」，还没有哪件用；用了要在 backdrop.gd 里加
     pic, _, size = put(NEW / f"{c['名']}.png", "远新/" + c["名"], False)
     assert size == [c["帧宽"] * c["帧数"], c["帧高"]], c
-    t = {"layer": "小集市" if c["名"] == "集市_旗" else c["层"], "pic": pic, "w": c["帧宽"], "h": c["帧高"], "cells": c["帧数"], "ms": c["毫秒"], "start": c.get("开始帧", 0), "flip": bool(c.get("翻")), **({"fades": True} if c.get("淡") else {})}
+    t = {"layer": c["层"], "pic": pic, "w": c["帧宽"], "h": c["帧高"], "cells": c["帧数"], "ms": c["毫秒"], "start": c.get("开始帧", 0), "flip": bool(c.get("翻")), **({"fades": True} if c.get("淡") else {})}
     if c.get("走"): t |= {"road": c["走"], "speed": c["像素每秒"], "x": c["例x"], "from": c["从到"][0], "to": c["从到"][1], "mid": cart_w[c.get("跟着", c["名"])] // 2, "foot": 1, "dx": c.get("差x", 0)}
     elif "绕" in c: t["orbit"] = {"at": c["绕"]["心"], "r": c["绕"]["半径"], "sec": c["绕"]["几秒一圈"], "start": c["绕"]["起点"]}
     else: t |= {"at": [c["x"], c["y"]], **({"sway": c["晃"]} if "晃" in c else {})}
@@ -422,6 +419,21 @@ for t in VALE["things"] + LIVE["加"]:
 for n, turns in LIVE["轮值"].items():               # 各在第几秒动（backdrop.gd 的 place()）。同名两件的照先后各一条
     mine = [t for t in new["things"] if Path(t["pic"]).stem == n]; assert len(mine) == len(turns), n
     for t, w in zip(mine, turns): t.update(w)
+def walk_far():
+    """照 走片.json 改远景。滑动比例一个没动。石拱和近坡_东 同一个速度，ground = 只在地上画：暗渠那间用同一套远景，不藏掉就成了两座一样的"""
+    L, at, stem = new["layers"], lambda n: next(i for i, l in enumerate(new["layers"]) if l["name"] == n), lambda t: Path(t["pic"]).stem; far_, seen = WALK["往右挪"], set()
+    assert not set(WALK["去掉的层"]) & {l["name"] for l in L}; L[at("路东")]["at"] = WALK["路东_at"]; new["roads"][far_["路"]] = [[x + far_["格"], y] for x, y in new["roads"][far_["路"]]]
+    for t in new["things"]:
+        if stem(t) not in far_["件"] or t["layer"] != "沙尘": continue
+        seen.add(stem(t))
+        if "road" in t: t |= {k: t[k] + far_["格"] for k in ("x", "from", "to")}
+        else: t["at"] = [t["at"][0] + far_["格"], t["at"][1]]
+    assert seen == set(far_["件"]), seen ^ set(far_["件"])
+    for key, after_, more in (("添层", "河谷", {}), ("石拱", "近坡_东", {"ground": True})):
+        q = {k: v for k, v in WALK[key].items() if k not in ("画在", "只在")} | more; assert put(SRC / f"远景层次/走片/{q['name']}.png", "远新/" + q["name"], False)[2] == q["size"], q["name"]; L.insert(at(after_) + 1, q)
+    new["roads"] |= WALK["添路"]
+    for t in WALK["添件"]: assert put(SRC / f"远景层次/走片/{stem(t)}.png", "远新/" + stem(t), False)[2] == [t["w"] * t["cells"], t["h"]], t["pic"]; new["things"].append(t)
+walk_far()
 q = read(SRC / "远景层次/崖顶.json"); assert put(SRC / "远景层次/崖顶.png", "新/镇/崖顶", False)[2] == q["size"]; wide.append(q)      # 窑坡崖顶上的窗，盖在崖上（sand-far）
 for d in ("地上地下", "地上地下二", "棚顶上", "口子"):          # 梯子口的沿、空棚顶上搁的东西、三对换场的口子（sand-land）。棚顶七件跟着棚子沉：图名写在 拆集市.py 的「挂」里，跑完这个再跑它
     for q in read(SRC / d / "件.json"):
@@ -493,9 +505,15 @@ for n, p in ji.PIECE.items():
         im = Image.open(moved.held(ROW / f"{n}.png")).convert("RGBA"); assert [*im.size] == wide[-1]["size"], n; save(im, f"新/集/{n}")
     elif (TENTS / f"{n}.png").exists():                              # 断开的帐篷排、矮了一截的风塔（sand-houses 照装着的这张改的，已经裁过边）
         im = Image.open(moved.held(TENTS / f"{n}.png")).convert("RGBA"); assert [*im.size] == wide[-1]["size"], n; save(im, f"新/集/{n}")
+for n, when in (("当中", ["morning", "evening"]), ("左边", ["noon", "afternoon"])):      # 茶馆的大茶壶（sand-houses 的 门里门外），贴在前墙前面，进了屋跟着墙没
+    pic, _, size = put(SRC / f"沙漠房子/待审/门里门外/areas/sand_ji_x4/houses/cha/茶壶_{n}.png", f"新/集/茶馆的大茶壶_{n}", False)
+    wide.append({"layer": "茶馆的大茶壶", "pic": pic, "at": [8907, 574], "size": size, "over": ["main", 5], "look": "new", "when": when, "fades": "sand_ji_x4/cha", "stand": True})
 FEET = SRC / "沙漠房子/待审/脚下"                       # 照游戏里那张（裁过边的）改的几处脚下（sand-houses）：街后、两堆菜筐，另添一截石墙尾
 for f in sorted((FEET / "jing").rglob("*.png")):
     n = str(f.relative_to(FEET / "jing").with_suffix("")); q = next(w for w in wide if w["pic"] == f"res://art/jing/{n}.png"); im = Image.open(moved.held(f)).convert("RGBA"); assert [*im.size] == q["size"], n; save(im, n)
+WORN = SRC / "沙漠房子/待审/墙面二/jing"           # 四座楼墙上的痕迹（sand-houses 的 墙面近看第 2 轮），贴片，和图一样大
+for f in sorted(WORN.rglob("*.png")):
+    n = str(f.relative_to(WORN).with_suffix("")); im, a = Image.open(OUT / f"{n}.png").convert("RGBA"), Image.open(moved.held(f)).convert("RGBA"); assert a.size == im.size, n; im.alpha_composite(a); save(im, n)
 for q in read(FEET / "件_加.json"):
     pic, _, size = put(FEET / Path(q["pic"]).name, q["pic"][len("res://art/jing/"):-4], False); assert size == q["size"] and "res://" + pic[6:] == q["pic"], q
     wide.insert(next(i for i, w in enumerate(wide) if w["pic"] == "res://art/jing/新/镇/街后.png") + 1, q | {"pic": pic})
@@ -585,8 +603,8 @@ moving("热气", [hot.crop((i * shop["画布"][0], 0, (i + 1) * shop["画布"][0
 # 火、水窖的水、烟（sand-air）：图里只有会变的像素，盖上去就行。at、格数、挂哪层都在它的 json 里。钟是 stream.gd 的 _sway，飞碟来了也不停
 def alive():
     AIR, smoke = SRC / "会动", []
-    for book, folder in (("火/火", "火"), ("面摊", ""), ("水窖_水", ""), ("冰砖", ""), ("洞口水", ""), ("烟/烟", "烟")):
-        for q in read(AIR / (book + ".json")):
+    for book, folder in (("火/火", "火"), ("面摊", ""), ("水窖_水", ""), ("冰砖", ""), ("洞口水", ""), ("烟/烟", "烟"), (SRC / "集市街上/摊子近看/火/火", SRC / "集市街上/摊子近看/火")):      # 最后一份：早饭灶和烤饼炉的火、热气（sand-far），整图里炉口是灭的
+        for q in read(AIR / f"{book}.json"):
             src = AIR / folder / q["pic"]; n = q["cells"]; im = Image.open(moved.held(src)).convert("RGBA")
             assert im.size == (q["size"][0] * n, q["size"][1]) and im.width <= 4096, (src, im.size)
             on = {"look": "new", "sway": list(range(n)), "start": 0, **q, "pic": save(im, f"新/火/{src.stem}")}

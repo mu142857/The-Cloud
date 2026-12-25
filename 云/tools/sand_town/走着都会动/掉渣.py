@@ -15,7 +15,7 @@ def 顶(b, 线, 上=9, 下=9):
     o = [int(np.median(o[max(i - 2, 0):i + 3])) for i in range(len(o))]
     return AT[b][0] + int(xs[0]), [int(v) + AT[b][1] for v in o]
 def 台(名, b, 线, 色, 种='台阶'): x0, t = 顶(b, 线); return dict(kind=种, name=名, x0=x0, tops=t, ink=色)
-砖 = ['e2a07c', 'b0644a', '6a3226']; 木沙 = ['ffe2b8', 'e6bd8c', 'c0905f']
+砖 = ['f2bd94', 'c07858', '6a3226']; 木沙 = ['ffe2b8', 'e6bd8c', 'c0905f']
 def 堆(名, b, prop, 右):
     p = next(p for p in fresh.walk(b, True)['props'] if p['id'] == prop); a = 读(S / f"art/newlook/areas/{b}/props/{p.get('file', prop)}.png"); m = a[..., 3] > 0; x, y = AT[b][0] + p['at'][0], AT[b][1] + p['at'][1]
     t = [int(np.flatnonzero(m[:, i])[0]) for i in range(右)]; return dict(kind='沙堆', name=名, x0=x, tops=[y + v for v in t] , foot=y + a.shape[0], ink=['ffe6c0', 'e0a578', '9a5636'])

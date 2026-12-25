@@ -32,8 +32,13 @@ def 图(名):
 def 着了(s, 夜, H, W):
     """每一格听离它近的那盏灯点没点，和 sun_house.gdshaderinc 的 lamp_on 一样"""
     Y, X = np.mgrid[:H, :W].astype(float); 全 = 亮 = 0.
-    for (x, y, r, *_), 点 in zip(s['晚灯'], s['点']): w = 1 / ((((X - x) ** 2 + (Y - y) ** 2) / r ** 2) ** 2 + .001); 全 = 全 + w; 亮 = 亮 + w * np.clip((夜 - 点) / .009, 0, 1)
+    for (x, y, r, *_), 点 in zip(s['晚灯'], s['点']): w = 1 / ((((X - x) ** 2 + (Y - y) ** 2) / r ** 2) ** 2 + .001); 全 = 全 + w; 亮 = 亮 + w * 满(夜, 点)
     return (亮 / 全)[..., None]
+满 = lambda 夜, 点: ss(点, min(点 + .04, 午后) if 点 < 午后 else 点 + .04, 夜)      # 灯点上几成，和 sun_house.gdshaderinc 的 lamp_full 一样
+def 欠(s, 夜):
+    """晚灯还没点，窗外的日光补几成，和 sun.gd 的 _owed 一样"""
+    return sum(b * (1 - 满(夜, p)) for p, b in zip(s.get('点', []), s.get('补', []))) * 夜 / 午后
+午后 = 光['afternoon']['几成']
 def 屋(n, 段, 室内=None, 晚灯=None, 带灯=True, 旧=False, 秒=0.):
     新光 = n in T and ('束' in T[n] or '斑' in T[n]) and not 旧; a = 图(n) if 室内 is None else 室内.astype(float); 底 = np.array(Image.open(无光 / (n.replace('/', '_') + '.png'))).astype(float) if 新光 else None; a = np.dstack([挪斑(a, 底, 混(T[n].get('斑'), 段))[..., :3], a[..., 3]]) if 新光 else a; H, W = a.shape[:2]; c = a[..., :3] / 255; h = n.split('/')[1]
     if n in 沟:
@@ -48,11 +53,12 @@ def 屋(n, 段, 室内=None, 晚灯=None, 带灯=True, 旧=False, 秒=0.):
     r, at = _烘[key]; P = B.PAD; hh = r.shape[0] // 2; up, lo = r[P:P + H, P:P + W] / 255., r[hh + P:hh + P + H, P:P + W] / 255.
     q = 数(段); x, y = up[..., 2:3], 近灯(lo[..., 1:2]); g = c.mean(-1, keepdims=True)
     if s.get('点') and 晚灯 is None: y = y * 着了(s, q['夜'], H, W)      # 火苗没着，它照的那片墙不亮
+    补 = 欠(s, q['夜']) if 晚灯 is None else 0.; 日 = q['窗外天'] * 补 * np.floor((.4 + .6 * lo[..., :1]) * 6 + .5) / 6      # 日光漫进来，整间都有，离窗近的多
     def 染(c):
         g = c.mean(-1, keepdims=True); m = q['屋远'] + (q['屋灯'] - q['屋远']) * np.floor(x * 6 + .5) / 6; hot = 热(c, q); m = m + (hot - m) * np.floor(y * 6 + .5) / 6 * q['夜']
-        sky = np.floor(ss(.54, .7, c[..., 1:2]) * 4 + .5) / 4 * (1 - np.clip(x * 2, 0, 1)); m = m + (q['亮'] - m) * sky; return np.clip(np.maximum(c * m, np.minimum(c, [.16, .065, .055])), 0, 1)
+        sky = np.floor(ss(.54, .7, c[..., 1:2]) * 4 + .5) / 4 * (1 - np.clip(x * 2, 0, 1)); m = m + (q['亮'] - m) * sky + 日 * (1 - sky); return np.clip(np.maximum(c * m, np.minimum(c, [.16, .065, .055])), 0, 1)
     m = q['屋远'] + (q['屋灯'] - q['屋远']) * np.floor(x * 6 + .5) / 6; hot = 热(c, q); m = m + (hot - m) * np.floor(y * 6 + .5) / 6 * q['夜']
-    sky = np.floor(ss(.54, .7, c[..., 1:2]) * 4 + .5) / 4 * (1 - np.clip(x * 2, 0, 1)); m = m + (q['亮'] - m) * sky; 远 = (abs(底[..., 3:] - 245) < 2) * (c[..., 1:2] > .5) * 1. if 新光 else np.zeros((H, W, 1))
+    sky = np.floor(ss(.54, .7, c[..., 1:2]) * 4 + .5) / 4 * (1 - np.clip(x * 2, 0, 1)); m = m + (q['亮'] - m) * sky + 日 * (1 - sky); 远 = (abs(底[..., 3:] - 245) < 2) * (c[..., 1:2] > .5) * 1. if 新光 else np.zeros((H, W, 1))
     for x0, y0, x1, y1 in T[n].get('外', []): 远[y0:y1, x0:x1] = (np.floor(ss(.30, .42, c[..., 1:2]) * 4 + .5) / 4)[y0:y1, x0:x1]
     m = m + (q['窗外天'] - m) * 远; o = np.clip(np.maximum(c * m, np.minimum(c, [.16, .065, .055])), 0, 1); o = (束光(o, 底, 束在(n, 段), q['柱光'], 秒) if 新光 else o)
     近 = max(0., 1 - abs(束在(n, 段)[0][2] - T[n]['束']['noon'][0][2]) / T[n]['束']['noon'][0][5]) if 新光 and '束' in T[n] else 1.

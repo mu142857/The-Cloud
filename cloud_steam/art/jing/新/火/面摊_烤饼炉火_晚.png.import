@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bs63o2usma08i"
-path="res://.godot/imported/集市_旗.png-438ad6a51b850d08de5064e08c6365fa.ctex"
+uid="uid://d3e4ks0jw4mxy"
+path="res://.godot/imported/面摊_烤饼炉火_晚.png-e7721cfbdb95a8d5ed0e59ac9f08d53b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/jing/远新/集市_旗.png"
-dest_files=["res://.godot/imported/集市_旗.png-438ad6a51b850d08de5064e08c6365fa.ctex"]
+source_file="res://art/jing/新/火/面摊_烤饼炉火_晚.png"
+dest_files=["res://.godot/imported/面摊_烤饼炉火_晚.png-e7721cfbdb95a8d5ed0e59ac9f08d53b.ctex"]
 
 [params]
 

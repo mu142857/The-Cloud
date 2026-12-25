@@ -5,7 +5,8 @@ python3 -B 新四件.py 临时夹 [件…]  → 夹/件.png，另出一张放大
 import sys, math; from pathlib import Path; sys.dont_write_bytecode = True
 TT = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(TT / '前景')]
 import numpy as np; from PIL import Image; from scipy import ndimage as ND; import 笔; from 笔 import F, ramp, noise, HX, 黑洞
-原抬 = 笔.tone; 新料 = {}
+原抬 = 笔.tone; 原渣 = 笔._near; 新料 = {}
+def 留细(留=True): 笔._near = (lambda m, *a: np.ones(m.shape, bool)) if 留 else 原渣      # 笼子的细条单独画的时候会被当成碎渣删掉
 def 料(名, *a):
     q = ramp(*a); 笔.MATS.append(q); 新料[名] = q; return q
 干泥 = 料('干泥', .074, .096, 34, 62, .33, .86); 湿泥 = 料('湿泥', .062, .092, 26, 44, .25, .62); 粗木 = 料('粗木', .046, .078, 36, 62, .24, .60); 麻 = 料('麻', .05, .08, 50, 72, .36, .70)
@@ -52,8 +53,12 @@ def 大螺():
     X, Y = s.X - cx, (s.Y - cy) * 1.04; r = np.hypot(X, Y) + 1e-6; th = np.mod(np.arctan2(Y, X) - 2.2, 2 * math.pi); b = .150; 圈宽 = 2 * math.pi * b; v = (np.log(r / 76) - b * (th - 2 * math.pi)) / 圈宽; k = np.ceil(v); f = v - k + 1            # f：在这一圈里从里到外 0→1
     全角 = th + 2 * math.pi * k; 盘 = (v < 0) & (r > 1.6); 厚 = r * (1 - math.exp(-圈宽)) / 2
     边 = 8 * s.nz(16, 9, 1) + 5 * s.nz(6, 5, 2); 露 = (Y < 37 + 边 + .10 * X - .006 * X * X) & (X < 57 + 边 * 1.3 + 3 * np.sin(Y * .16)) & (Y > -57 + 边 * .5)      # 左下、右下还埋着
-    坑面 = ((np.abs(X + 2) / (69 + 边 * .7)) ** 2.6 + (np.abs(Y - 0) / (62 + 边 * .6)) ** 2.6 < 1) & (Y < 46 + 边 - .20 * X); 层 = np.floor((s.Y + 12 * s.nz(46, 11, 4) + 5 * s.nz(14, 6, 14)) / (6.5 + 2 * s.nz(60, 40, 15)))
-    s.put(坑面, 4 + 1.2 * np.mod(层 * 3, 4), 坑, -.10 + .05 * np.mod(层, 3)); 凿 = 坑面 & (np.mod(s.X * .8 + s.Y * 1.5 + 6 * s.nz(20, 20, 7), 11) < 1.2) & (s.nz(18, 14, 8) > .05); s.tint(凿, .10)
+    舌 = np.zeros(X.shape)
+    for a, w, h in ((-52, 13, 17), (-20, 9, 9), (8, 12, 14), (44, 15, 22), (66, 9, 30)): 舌 = np.maximum(舌, h * np.clip(1 - ((s.X - cx - a) / w) ** 2, 0, 1) ** .6)      # 下沿压进来的几块土
+    坑面 = ((np.abs(X + 2) / (69 + 边 * .7)) ** 2.6 + (np.abs(Y - 0) / (62 + 边 * .6)) ** 2.6 < 1) & (Y < 50 + 边 - .12 * X - 舌) & (X < 60 + 边 * 1.4 + 6 * np.sin(Y * .21 + 1) - np.clip(Y - 8, 0, 40) * .35); 层 = np.floor((s.Y + 12 * s.nz(46, 11, 4) + 5 * s.nz(14, 6, 14)) / (6.5 + 2 * s.nz(60, 40, 15)))
+    断 = np.zeros(s.w)
+    for a, b, e in ((14, 19, .5), (27, 47, 1.), (52, 55, .4), (69, 78, .8), (90, 92, .3), (104, 117, .6)): 断[a:b] = e      # 上沿只有几段接得到光，长短不齐
+    s.put(坑面, 4 + 1.2 * np.mod(层 * 3, 4), 坑, -.10 + .05 * np.mod(层, 3)); s.E[坑面] = np.interp(s.X, np.arange(s.w), 断)[坑面]; 凿 = 坑面 & (np.mod(s.X * .8 + s.Y * 1.5 + 6 * s.nz(20, 20, 7), 11) < 1.2) & (s.nz(18, 14, 8) > .05); s.tint(凿, .10)
     m = 盘 & 露; 肋数 = 17; 肋 = np.cos(全角 * 肋数 + 5 * (f - .4) ** 2 * 1.6 + .8 * s.nz(20, 20, 5)); Z = 14 + 厚 * 1.05 * np.sqrt(np.clip(1 - (2 * f - 1) ** 2, 0, 1)) + np.minimum(厚 * .16, 2.0) * 肋
     s.put(m, Z, 螺, .04 + .055 * 肋 * (r > 9) - .10 * (f < .10) + .10 * s.nz(26, 18, 12) - .05 * np.clip(r / 60 - .6, 0, 1)); s.tint(m & (f > .90), -.12)
     裂纹 = lambda P, w=1.2: s.tube(P, w, .7, 深, 60, .1, e=0)
@@ -68,6 +73,7 @@ def 大螺():
     for x0, x1 in ((95, 103), (108, 114)): s.tube([(x0, 139), ((x0 + x1) / 2, 114), (x1, 88)], 2.8, 2.2, 坑木, 40, .08, .10)
     for y in (95, 104, 113, 122, 131): u = (139 - y) / 51; s.tube([(95 + 8 * u - 1.5, y), (108 + 6 * u + 1.5, y + .6)], 2.2, None, 坑木, 43, .12, .08)
     s.tube([(107.5, 114), (107, 118), (107.6, 121)], 1.1, None, 笔.绳, 46, .1); s.plank(107.6, 120, 107.2, 127, 2.6, 坑木, 47, .18, 2, .1); [s.tube([(105.6 + i * .9, 126.5), (105 + i * 1.1, 132.5)], 1.3, .9, 笔.席, 48, .1 + .08 * (i % 2)) for i in range(5)]
+    for i, (x, y, a, c) in enumerate(((88, 137, 6, 3.4), (80, 138, 4, 2.4), (119, 137, 7, 4), (128, 138.4, 4, 2.2), (122, 131.6, 4, 2.8), (71, 138.6, 2.6, 1.6), (137, 138.6, 2.4, 1.6))): s.stone(x, y, a, c, 4, (坑, 螺)[i == 4], 50 + i, .16 + .04 * (i % 3), 2.8, .26)      # 掉在梯子脚边的碎土，里头混着一小块壳
     s.cut(s.Y > 139); return 让开(s.out((.52, -.72), 6, .9, 底=.40, 沉=.14, keep=5))
 # ---------------------------------------------------------------- 三、风塔
 def 风塔():
@@ -93,12 +99,13 @@ def 风塔():
     s.tube([(74, 121), (90, 106), (103, 96)], 2.8, 2.2, 塔木, 34, .06, .12); [s.blade(x, 地, h, l, 2, 麻, 40, -.08) for x, h, l in ((18, 9, -4), (21, 12, 1), (24, 8, 4), (109, 8, 4), (105, 10, -2))]
     s.cut(s.Y > 地 + .6 + 1.4 * s.nz(9, 9, 11)); return s.out((-.42, -.80), 6, 1., 底=.47, 沉=.10, keep=4)
 # ---------------------------------------------------------------- 四、鸟笼
-def 笼(s, cx, 顶, 宽, 高, z, 门=False, 鸟=False, 种=0):
+def 笼(s, cx, 顶, 宽, 高, z, 门=False, 鸟=False, 层='全'):
     """一只藤笼：圆顶、直身、编的底盘。后头的藤条细而暗，前头的粗；笼口、横圈都有，缝里透天"""
     肩 = .36; R = lambda v: 宽 / 2 * (np.sin(np.clip(v / 肩, 0, 1) * math.pi / 2) ** .62) * (1 - .10 * np.clip((v - 肩) / (1 - 肩), 0, 1) ** 2)
     竖 = lambda a, w, zz, t, v1=1.: s.tube([(cx + R(v) * math.sin(a), 顶 + 高 * v) for v in np.linspace(.015, v1, 15)], w, None, 笔.木, zz, t, .10, flat=.6)
     前 = 11 if 宽 > 50 else 9 if 宽 > 40 else 7; 隔 = math.pi / (前 - 1)
-    for i in range(前 // 2 - 2, 前 - 前 // 2 + 1): a = -math.pi / 2 + (i + .5) * 隔; (门 and a > .5) or 竖(a, 1.45, z, -.16)
+    for i in range(前 // 2 - 2, 前 - 前 // 2 + 1) if 层 != '前' else (): a = -math.pi / 2 + (i + .5) * 隔; (门 and a > .5) or 竖(a, 1.45, z, -.16)
+    if 层 == '后': return
     门角 = (.45, 1.40)
     for a in np.linspace(-math.pi / 2, math.pi / 2, 前):
         if 门 and 门角[0] < a < 门角[1]: 竖(a, 1.7, z + 6, .04, .47)
@@ -113,28 +120,56 @@ def 笼(s, cx, 顶, 宽, 高, z, 门=False, 鸟=False, 种=0):
         for u in (0, .5, 1): s.tube([(x0 + 12 * u, y0 + 3 * u), (x0 + 12 * u + .6, (y0 + y1) / 2 + 3 * u), (x0 + 12 * u + 1, y1 + 3 * u)], 2.4, None, 笔.木, z + 20, .08, .08)
         for q in (y0, y1): s.tube([(x0 - 1, q), (x0 + 13.6, q + 3.2)], 2.4, None, 笔.木, z + 21, .10, .08)
         for q in (y0 + 2, y1 - 2): s.stone(x0 - .5, q, 1.9, 1.5, 1.6, 笔.绳, z + 24, .1, 2, 0)
-    if 鸟:                                                                                 # 一只缩着打盹的胖鸟，蹲在横杆上
-        by = 顶 + 高 * .66; s.tube([(cx - R(.7) + 1, by + 11), (cx + R(.7) - 1, by + 11)], 1.9, None, 笔.木, z + 2, .0)
-        s.stone(cx - 2, by, 10.5, 10.5, 7, 笔.布米, z + 1, .0, 2.1, .06); s.stone(cx + 5, by - 7.4, 6, 5.4, 5, 笔.布米, z + 3, .05, 2, .04); s.tube([(cx + 10.4, by - 6.6), (cx + 13.6, by - 5.4)], 2.4, .9, 笔.陶, z + 3, .1); s.tube([(cx - 10, by + 4), (cx - 17, by + 11), (cx - 19, by + 13)], 5, 2.4, 笔.布米, z, -.06)
-        s.tube([(cx + 5, by - 8), (cx + 7.6, by - 7.6)], 1.2, None, 黑洞, z + 12, 0, e=0); s.tube([(cx - 9, by - 2), (cx - 4, by + 3), (cx + 2, by + 3.4)], 1.4, None, 笔.草, z + 8, -.12)
-鸟笼单 = [('左笼', 54, 78, 58, 74, 10, False, True), ('右笼', 140, 110, 44, 56, 30, True, False), ('小笼', 190, 82, 32, 42, 20, False, False)]
-def 鸟笼(只=None):
-    笔.tone = 原抬; 光色('#cc986e', '#be835b', '#ae6e4b'); 笔.档次.update(现='远', 自己=47); s = F(214, 200, 4411)
-    for i, (n, cx, 顶, 宽, 高, z, 门, 鸟) in enumerate(鸟笼单):
-        if 只 and n != 只: continue
-        s.tube([(cx + (-3, 2, -1)[i], -2), (cx + (-1, 1, 0)[i], 顶 * .5), (cx, 顶)], 2.6, None, 笔.绳, z + 2, .0, .04, 4.4); 笼(s, cx, 顶, 宽, 高, z, 门, 鸟, i)
-        if i == 0: [s.tube([(cx + k, 顶 + 高 + 5), (cx + k * 1.3, 顶 + 高 + 11), (cx + k * 1.2, 顶 + 高 + l)], 1.8, 1, 笔.酒, z + 13, .1) for k, l in ((-2, 13), (0, 15), (2, 12))]
-    a = s.out((0., -.95), 5, .9, keep=4); 笔.档次['自己'] = None; return a
-def 会晃的笼():
-    """三只各晃各的：大的慢、动得多一点。零件图、尺寸和 hang 数照 cloud_steam/tools/swing.py"""
-    sys.path.insert(0, str(TT.parents[2] / 'cloud_steam/tools')); import swing; bits = []; 整 = np.zeros((200, 214, 4), np.uint8)
-    for (n, *_), 多, 晚, 带 in zip(鸟笼单, (2.6, 2.0, 1.7), (.0, .5, .9), (2.6, 2.2, 2.0)):
-        a = 鸟笼(n); m = a[..., 3] > 0; 整 = np.where(m[..., None], a, 整); bits.append(swing._bit(a, m, '摆', 0, 多, 晚, gust=.8, kick=带))
-    sheet, at, size, hang = swing._pack(bits, (214, 200), 8, 3.); 静 = np.array(swing.pose(sheet, size, hang))[:200, 8:222]; print('不动时差几格', int((静 != 整).any(-1).sum()), size, at); return sheet, at, size, hang, 整
-表 = {'大缸': 大缸, '大螺': 大螺, '风塔': 风塔, '鸟笼': 鸟笼}
+def 扁笼(s, cx, 顶, 宽, 高, z):
+    """最小那只：扁圆的篾笼，像只南瓜，没有直身和盘底，从上到下一根篾弯到底；断了两根，断头往外翘着"""
+    R = lambda v: 宽 / 2 * np.clip(1 - np.abs(2 * np.clip(v, 0, 1) - 1) ** 2.8, 0, 1) ** .5
+    角 = np.linspace(-math.pi / 2, math.pi / 2, 9)
+    for a in (-1.1, -.6, -.2): s.tube([(cx + R(v) * math.sin(a), 顶 + 高 * v) for v in np.linspace(0, 1, 21)], 1.3, None, 笔.木, z, -.14, flat=.6)
+    for i, a in enumerate(角):
+        P = lambda v0, v1: [(cx + R(v) * math.sin(a), 顶 + 高 * v) for v in np.linspace(v0, v1, 17)]
+        if i in (5, 6): s.tube(P(0, .30 if i == 5 else .40), 1.9, None, 笔.木, z + 8, .04); s.tube(P(.78, 1), 1.9, None, 笔.木, z + 8, .04)      # 断的两根
+        else: s.tube(P(0, 1), 2.3 if i in (0, 8) else 1.9, None, 笔.木, z + 6 + 3 * math.cos(a), .04)
+    x, y = cx + R(.3) * math.sin(角[5]), 顶 + 高 * .3; s.tube([(x, y), (x + 3, y + 3.5), (x + 8, y + 4)], 1.9, 1.1, 笔.木, z + 14, .10); x, y = cx + R(.78) * math.sin(角[6]), 顶 + 高 * .78; s.tube([(x, y), (x + 4, y - 3.5), (x + 9, y - 3)], 1.9, 1.1, 笔.木, z + 14, .08)
+    for v, w in ((.50, 3.0), (.80, 1.8)): s.tube([(cx + R(v) * u * 1.02, 顶 + 高 * v + 2.4 * (1 - u * u)) for u in np.linspace(-1, 1, 11)], w, None, 笔.绳, z + 13, .07, .08, 3.2)
+    s.stone(cx, 顶 - .5, 3.6, 2.4, 3, 笔.绳, z + 16, .06, 2, .08); s.stone(cx, 顶 + 高, 5, 2.4, 3, 笔.席, z + 16, -.02, 2, .08)
+def 胖鸟(格):
+    """格 -3～3：笼子歪到哪边。头尽量待在原地，身子往回靠，尾巴压向另一边；歪得多了就抬一只脚，挪到横杆高的那头"""
+    s = F(笼宽, 200, 4477); k = 格 / 3; 杆 = 137; 移 = 6 * k * 杆 / 160; cx = 垫 + 44 + 移; 身 = 垫 + 42 + 移 * .45; 头 = 垫 + 48 + 移 * .10; 低 = 1.6 * abs(k)
+    s.stone(身, 杆 - 11.5 + 低, 10.8 + .6 * abs(k), 10.4 - .8 * abs(k), 7, 笔.布米, 10, .0, 2.1, .04); s.stone(头, 杆 - 22.6 + 低 * .6, 6, 5.5, 5, 笔.布米, 14, .06, 2, .02); s.tube([(头 + 5.2, 杆 - 22.2 + 低 * .6), (头 + 9, 杆 - 20.8 + 低 * .6)], 2.8, 1., 笔.陶, 14, .14)
+    s.tube([(身 - 9, 杆 - 9 + 低), (身 - 16, 杆 - 3 + 低 + 5 * k), (身 - 20, 杆 - 1 + 低 + 8 * k)], 5.4, 2.6, 笔.布米, 8, -.06)      # 尾巴：往右歪就往下压，往左歪就翘起来
+    s.tube([(头 + .8, 杆 - 23.6 + 低 * .6), (头 + 3, 杆 - 23.4 + 低 * .6)], 1.3, None, 黑洞, 30, 0, e=0); s.tube([(身 - 8, 杆 - 14 + 低), (身 - 3, 杆 - 8 + 低), (身 + 4, 杆 - 8 + 低)], 1.6, None, 笔.草, 24, -.12)
+    if abs(格) == 3: s.tube([(身 - 4, 杆 - 13 + 低), (身 - 13 * np.sign(k), 杆 - 17), (身 - 17 * np.sign(k), 杆 - 14)], 4.6, 1.8, 笔.布米, 22, .04)      # 歪到头，翅膀撑开一点
+    for n, x in enumerate((-4, 4)):
+        抬 = 5 if 格 and (n == 0) == (格 > 0) and abs(格) >= 2 else 0; 脚 = cx + x * (1.35 if abs(格) >= 2 and not 抬 else 1) - 2; s.tube([(身 + x * .8, 杆 - 3 + 低), (脚, 杆 - 抬)], 1.8, None, 笔.陶, 26, .08); s.tube([(脚 - 1.6, 杆 - 抬 + .4), (脚 + 2, 杆 - 抬 + .4)], 1.7, None, 笔.陶, 27, .08)
+    return s
+垫, 笼宽 = 10, 108
+def 藤笼_大():
+    """七格：0 歪到最左，3 不歪，6 歪到最右（scripts/sway.gd 的 cell 按风挑）。笼子一行一行挪，根不动；鸟每格重画"""
+    留细(); 笔.tone = 原抬; 光色('#cc986e', '#be835b', '#ae6e4b'); 笔.档次.update(现='远', 自己=47); cx, 顶, 宽, 高, z = 垫 + 44, 78, 58, 74, 10; 层 = {}
+    for n in ('后', '前'):
+        s = F(笼宽, 200, 4411)
+        if n == '前':
+            s.tube([(cx - 3, -2), (cx - 1, 顶 * .5), (cx, 顶)], 2.6, None, 笔.绳, z + 2, .0, .04, 4.4); r = 宽 / 2 * .95; s.tube([(cx - r, 137), (cx + r, 137)], 2.2, None, 笔.木, z + 1, .02)
+            [s.tube([(cx + k, 顶 + 高 + 5), (cx + k * 1.3, 顶 + 高 + 9), (cx + k * 1.2, 顶 + 高 + l)], 1.8, 1, 笔.酒, z + 13, .1) for k, l in ((-2, 13), (0, 15), (2, 12))]
+        笼(s, cx, 顶, 宽, 高, z, False, True, n); 层[n] = s.out((0., -.95), 5, .9, keep=4)
+    o = np.zeros((200, 笼宽 * 7, 4), np.uint8)
+    for g in range(7):
+        c = o[:, g * 笼宽:(g + 1) * 笼宽]; 歪 = lambda a: np.stack([np.roll(a[y], int(round(6 * (g - 3) / 3 * min(y / 160, 1))), 0) for y in range(200)])
+        笔.档次['自己'] = 66; 鸟 = 胖鸟(g - 3).out((0., -.95), 5, .9, keep=4); 笔.档次['自己'] = 47
+        for a in (歪(层['后']), 鸟, 歪(层['前'])): m = a[..., 3] > 0; c[m] = a[m]
+    留细(False); 笔.档次['自己'] = None; return o
+小笼单 = [('开门的', 34, 110, 44, 56, 30, 2.0, .5, 2.2), ('扁的', 88, 84, 42, 28, 20, 1.7, .9, 2.0)]
+def 藤笼_两只():
+    """开着门的和扁的，各晃各的。零件图、尺寸和 hang 数照 cloud_steam/tools/swing.py"""
+    sys.path.insert(0, str(TT.parents[2] / 'cloud_steam/tools')); import swing; bits = []; 整 = np.zeros((200, 116, 4), np.uint8); 留细(); 笔.tone = 原抬; 光色('#cc986e', '#be835b', '#ae6e4b')
+    for n, cx, 顶, 宽, 高, z, 多, 晚, 带 in 小笼单:
+        笔.档次.update(现='远', 自己=47); s = F(116, 200, 4413); s.tube([(cx + 1, -2), (cx + 1, 顶 * .5), (cx, 顶)], 2.6, None, 笔.绳, z + 2, .0, .04, 4.4); 笼(s, cx, 顶, 宽, 高, z, True) if n == '开门的' else 扁笼(s, cx, 顶, 宽, 高, z)
+        a = s.out((0., -.95), 5, .9, keep=4); m = a[..., 3] > 0; 整 = np.where(m[..., None], a, 整); bits.append(swing._bit(a, m, '摆', 0, 多, 晚, gust=.8, kick=带))
+    留细(False); 笔.档次['自己'] = None; sheet, at, size, hang = swing._pack(bits, (116, 200), 8, 3.); 静 = np.array(swing.pose(sheet, size, hang))[:200, 8:124]; print('不动时差几格', int((静 != 整).any(-1).sum()), size, at); return sheet, at, size, hang
+表 = {'大缸': 大缸, '大螺': 大螺, '风塔': 风塔, '藤笼_大': 藤笼_大}
 if __name__ == '__main__':
-    夹 = Path(sys.argv[1]); 夹.mkdir(parents=True, exist_ok=True); 底 = dict(大缸=(99, 51, 42), 大螺=(80, 42, 36), 风塔=(239, 187, 152), 鸟笼=(255, 228, 184))
+    夹 = Path(sys.argv[1]); 夹.mkdir(parents=True, exist_ok=True); 底 = dict(大缸=(99, 51, 42), 大螺=(80, 42, 36), 风塔=(239, 187, 152), 藤笼_大=(255, 228, 184))
     if '晃' in sys.argv:
-        import json; sheet, at, size, hang, _ = 会晃的笼(); sheet.save(夹 / '鸟笼_动.png'); (夹 / '鸟笼_动.json').write_text(json.dumps(dict(at=list(at), size=list(size), sheet=list(sheet.size), hang=hang), ensure_ascii=False)); raise SystemExit
+        import json; sheet, at, size, hang = 藤笼_两只(); sheet.save(夹 / '藤笼_动.png'); (夹 / '藤笼_动.json').write_text(json.dumps(dict(at=list(at), size=list(size), sheet=list(sheet.size), hang=hang), ensure_ascii=False)); raise SystemExit
     for n in sys.argv[2:] or 表:
         a = Image.fromarray(表[n]()); a.save(夹 / f'{n}.png'); b = Image.new('RGBA', a.size, 底[n] + (255,)); b.alpha_composite(a); b.resize((a.width * 6, a.height * 6), 0).convert('RGB').save(夹 / f'{n}_看.png')

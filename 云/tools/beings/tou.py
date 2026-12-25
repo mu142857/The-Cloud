@@ -579,16 +579,16 @@ def _sao(k):
 SAO = [dict(), dict(breath=.8, dy=-.4), dict(eyes='-', puff=1.4, breath=.4), dict(puff=2, eyes='s', gaze=0), dict(push=1, hat=-5, eyes='o', gaze=1, dy=-.3), dict(push=.4, hat=2, eyes='-', chew=1)]+[_sao(k) for k in range(8)]
 # ═════ 漂姐：漂布的，一只长脖子的水鸟，没有手。嘴叼住绳子往下拽，脚踩住，脖子再伸上去叼。腿在染缸里泡久了，下半截是茜草红
 PLUM = ramp(48, .032, [.48, .58, .68, .77, .85, .91], 22); QUIL = ramp(8, .034, [.32, .40, .49, .58, .67], 26); WASH = ramp(338, .044, [.38, .46, .55, .64, .73], 30); DYE = ramp(24, .080, [.34, .42, .50, .58], 10); BILL = ramp(68, .078, [.44, .55, .66, .77], 12)
-ROPE = ((103, 78, 59), (103, 78, 59))                                         # 旧图里的绳子就是这个颜色，场景里接着往上画的也是
+PROPE = ((103, 78, 59), (103, 78, 59))                                         # 旧图里的绳子就是这个颜色，场景里接着往上画的也是
 def rope(pts, x0=48):
     """两格粗：左边亮右边暗，跟场景里接着往上画的那截一个颜色"""
     a = np.zeros((68, 80, 4), np.uint8); p = np.array(pts, float); t = np.linspace(0, 1, 400); k = np.linspace(0, 1, len(p)); q = ndi.gaussian_filter1d(np.stack([np.interp(t, k, p[:, 0]), np.interp(t, k, p[:, 1])], 1), 14, axis=0, mode='nearest') if len(p) > 2 else np.stack([np.interp(t, k, p[:, 0]), np.interp(t, k, p[:, 1])], 1)
     for x, y in q:
         x, y = int(round(x)), int(round(y))
-        if 0 <= y < 64: a[y, x+1] = (*ROPE[1], 255)
+        if 0 <= y < 64: a[y, x+1] = (*PROPE[1], 255)
     for x, y in q:
         x, y = int(round(x)), int(round(y))
-        if 0 <= y < 64: a[y, x] = (*ROPE[0], 255)
+        if 0 <= y < 64: a[y, x] = (*PROPE[0], 255)
     return ('贴', (0, 0), (a, a))
 NECK = [((37, 36), (41.4, 31), (41, 25), (37.6, 19), (40.6, 13.6)), ((37, 36), (38.4, 29), (34.4, 23), (37, 17.4), (42, 22)), ((36, 36), (32.6, 29), (35, 21.4), (42, 22.6), (42.6, 33))]
 def piao(p=None):
@@ -600,8 +600,10 @@ def piao(p=None):
     else: L.append(rope([(w, 0), (w, 62)]))
     L.append(rope([(w, 62.6), (w+3, 61), (w+7, 60.4), (w+10, 61.6), (w+8, 62.8), (w+3, 62.8), (w+1, 62.8)]))
     def leg(s, a, b, c, R, C):                                                                      # 细腿：上半截羽毛裤子，膝盖一个小疙瘩，下半截染红了
-        lm(s, f'{a[0]},{a[1]},3 {(a[0]*2+b[0])/3},{(a[1]*2+b[1])/3},2 {(a[0]+b[0]*2)/3},{(a[1]+b[1]*2)/3},1.2', R, 3); lm(s, f'{(a[0]+b[0]*2)/3},{(a[1]+b[1]*2)/3},1 {b[0]},{b[1]},1.5 {b[0]*.6+c[0]*.4},{b[1]*.6+c[1]*.4},1 {c[0]},{c[1]},1.05', C, 2)
-        for ex, ey in ((5, .4), (3.6, .9), (-2.4, .6)): lm(s, f'{c[0]},{c[1]},1 {c[0]+ex*.6},{c[1]+ey*.4-.2},.9 {c[0]+ex},{min(62.6, c[1]+ey)},.6', C[1:], 2)
+        at = lambda q, z, t: (q[0]*(1-t)+z[0]*t, q[1]*(1-t)+z[1]*t); m1, m2, n1, n2 = at(a, b, .45), at(a, b, .78), at(b, c, .28), at(b, c, .72)
+        lm(s, f'{a[0]},{a[1]},4 {m1[0]},{m1[1]},3.2 {m2[0]},{m2[1]},1.5', R, 3); lm(s, f'{m2[0]},{m2[1]},1.1 {b[0]},{b[1]},2.3 {n1[0]},{n1[1]},1.25 {n2[0]},{n2[1]},.95 {c[0]},{c[1]-.6},1.7', C, 2)      # 裤子蓬、膝盖一个疙瘩、小腿细、脚腕又鼓一下
+        s.line(s.a, f'{b[0]-.8},{b[1]-1.2} {b[0]+.8},{b[1]-1}', C[-1]); s.line(s.a, f'{b[0]-1.2},{b[1]+1.4} {b[0]+.8},{b[1]+1.6}', C[0])
+        for ex, ey, w_ in ((6, .5, .75), (4, .9, .8), (-3, .6, .7)): lm(s, f'{c[0]},{c[1]},1.2 {c[0]+ex*.55},{c[1]+ey*.4-.5},.95 {c[0]+ex},{min(62.6, c[1]+ey)},{w_}', C[1:], 2)
     a = [float(q) for q in B('35.4,48').split(',')]; s = ly(); leg(s, a, (42, 51-up*.8), (46.6, 62-up), PLUM[:3], DYE[:3]); L.append(s)
     a = [float(q) for q in B('30.6,49.4').split(',')]; s = ly(); leg(s, a, (28, 54.6), (31, 62), PLUM[1:4], DYE); L.append(s)
     # 身子：一只斜着的梭子，前胸圆，尾巴短
@@ -898,7 +900,7 @@ def gait(i, N, px, c, up):
 # ═════ 大个：粮水铺看缸的，一头老犀牛。眼神不好，缸得一口一口摸着数；腰上挂一串记数的绳结
 RHI = ramp(50, .034, [.29, .38, .48, .58, .67, .76, .83], 26); RAG = ramp(34, .092, [.34, .43, .52, .61, .69], 20); RPK = ramp(24, .048, [.42, .51, .60, .69], 18); HORN = ramp(76, .034, [.52, .64, .75, .85, .92], 8); MUST = ramp(64, .064, [.36, .45, .54, .63, .72], 20); BELT = ramp(70, .030, [.50, .61, .72, .82, .90], 10)
 def daz(p=None):
-    p = {**dict(lean=0, dy=0, head=(44, 20), tilt=6, shut=0, near=((30, 27.6), (26.6, 38), (37, 41)), far=((43, 27), (47.6, 34.6), (51, 32.6)), legs=((31, 62, 0), (42, 62, 0)), staff=(51, 6, 51, 63), flat=0, sway=0, count=0, sag=0, brow=0, ear=0, front=0, back=0, flip=0, nh='搭', fh='握'), **(p or {})}
+    p = {**dict(lean=0, dy=0, head=(44, 20), tilt=6, shut=0, near=((30, 27.6), (26.6, 38), (37, 41)), far=((43, 27), (47.6, 34.6), (51, 32.6)), legs=((31, 62, 0), (42, 62, 0)), staff=(51, 6, 51, 63), flat=0, sway=0, count=0, sag=0, brow=0, ear=0, tail=None, front=0, back=0, flip=0, nh='搭', fh='握'), **(p or {})}
     L = []; ly = lambda: S(80, 68); b, d = p['lean'], p['dy']; X, Y = p['head']; r3 = lambda q: rot(q, p['tilt'], X, Y); w = p['sway']
     def leg(i, R, hx):
         s = ly(); fx, fy, lift = p['legs'][i]; kx = (hx+fx)/2+2.6+lift*.5; ky = 53+d*.5-lift*.3; flesh(s, ((hx, 44+d, 6.6), ((hx+kx)/2+.6, 48.6+d*.8, 6.2), (kx, ky, 5), (fx-.2+(kx-fx)*.3, (ky+fy)/2+1, 4.5), (fx-.4, fy-2.6, 4.4)), R, 6, sh=RHI[0] if i == 0 else None, inner=180, deep=.8)
@@ -914,7 +916,7 @@ def daz(p=None):
         for i in range(n+1): x, y = int(round(x0+(x1-x0)*i/n)), int(round(y0+(y1-y0)*i/n)); steep = abs(y1-y0) >= abs(x1-x0); s.px(x, y, 'ab' if steep else 'a/b', {'a': WOOD[3 if i % 29 < 23 else 2], 'b': WOOD[1]})
         v(s, f'{x0-1.4},{y0-1} {x0+2},{y0-1.4} {x0+2.8},{y0+2} {x0+1.8},{y0+4} {x0-1.2},{y0+4}', WOOD[1:4], 1); s.line(s.a, f'{x0-.6},{y0+3} {x0+2},{y0+3.2}', BELT[2]); L.append(s)
     # 尾巴、远的腿
-    s = ly(); lm(s, f'{23+b*.2},{42+d},1.6 {19.4-w},{47+d},1.3 {19.8-w*1.6},{52+d},1', RHI[:5], 2); v(s, f'{18.6-w*1.6},{51+d} {21-w*1.6},{51+d} {21.6-w*1.8},{55.4+d} {19.6-w*1.8},{56.4+d} {18-w*1.8},{54.6+d}', RHI[:3], 1); L.append(s)
+    s = ly(); w = p['sway'] if p['tail'] is None else p['tail']; lm(s, f'{23+b*.2},{42+d},1.6 {19.4-w},{47+d},1.3 {19.8-w*1.6},{52+d},1', RHI[:5], 2); v(s, f'{18.6-w*1.6},{51+d} {21-w*1.6},{51+d} {21.6-w*1.8},{55.4+d} {19.6-w*1.8},{56.4+d} {18-w*1.8},{54.6+d}', RHI[:3], 1); L.append(s); w = p['sway']
     L.append(leg(1, RHI[:5], 39+b*.3))
     if not p['flat']: staff()
     s = ly(); a, e, h = p['far']; flesh(s, ((a[0]+b, a[1]+d, 4.6), ((a[0]+e[0])/2+b*.8+.6, (a[1]+e[1])/2+d, 4.5), (*e, 3.9), ((e[0]+h[0])/2, (e[1]+h[1])/2, 3.6), (*h, 2.7)), RHI[:5], 5, inner=-70, limb=1); fist(s, *h, '按' if p['count'] else p['fh'], RHI[1:6]); L.append(s)
@@ -971,9 +973,9 @@ def daz(p=None):
 REST_N = ((30, 27.6), (26.6, 38), (37, 41)); BACKST = (17, 8, 25, 63)
 def dwalk(i):
     """八格一圈，一格 2.6。落脚后一格身子沉到底，肚皮和围布再晚一格"""
-    n, f = gait(i, 8, 2.6, 36, 3.4), gait(i+4, 8, 2.6, 38.6, 3.4); dip = (.6, 1.9, .9, -.2); d = dip[i % 4]; g = dip[(i-1) % 4]-d; w = (1.5, .6, -.6, -1.2)[i % 4]; j = i % 8
+    n, f = gait(i, 8, 2.6, 36, 3.4), gait(i+4, 8, 2.6, 38.6, 3.4); dip = (.6, 1.9, .9, -.2); d = dip[i % 4]; g = dip[(i-1) % 4]*1.25-d; w = (-.4, 1.9, 1.1, -1.5)[i % 4]+(.5 if i < 4 else -.5); j = i % 8; sh = np.sin((i-1)/8*2*np.pi)      # 肚皮和围布都晚一格多，左右脚荡得不一样；近的那只胳膊肘跟着肩膀一前一后
     sx = 54.6-2.6*j if j < 5 else 54.6-10.4+3.9*(j-4)*.9; up = 0 if j < 5 else 2.4*np.sin(np.pi*(j-4)/4); top = 52+(.5 if j < 4 else -.3)
-    hy = 32.6+d; k = (hy-6)/57; return dict(lean=2, dy=d, sag=g*.8, sway=w, head=(46+.4*(i % 4 == 1), 20.4+dip[(i-1) % 4]*.9), tilt=8+1.6*(i % 4 == 1), legs=((n[0], 62-n[1], n[1]), (f[0], 62-f[1], f[1])), near=((30, 27.6), (25+.5*w, 37.4+d*.5), (33+w, 43+d*.6)), staff=(top, 6-up, sx, 63-up), far=((43, 27), (47.8, 35), (top+(sx-top)*k, hy)))
+    hy = 32.6+d; k = (hy-6)/57; return dict(lean=2, dy=d, sag=g*1.05, sway=w, tail=np.sin((i-2.6)/8*2*np.pi)*1.7, ear=(0, -5, 12, 5)[i % 4], head=(46+.4*(i % 4 == 1), 20.4+dip[(i-1) % 4]*.9), tilt=8+1.6*(i % 4 == 1), legs=((n[0], 62-n[1], n[1]), (f[0], 62-f[1], f[1])), near=((30+sh*.6, 27.6), (25+sh*1.5, 37.4+d*.5), (33.4+sh*2.4, 43+d*.6-max(0, sh)*1.2)), staff=(top, 6-up, sx, 63-up), far=((43, 27), (47.8, 35), (top+(sx-top)*k, hy)))
 def drun(i):
     n, f = gait(i, 6, 6.4, 37, 5.4), gait(i+3, 6, 6.4, 39, 5.4); d = (1.6, .4, -1.2)[i % 3]; return dict(lean=5, dy=d, sag=((-1.2, 1.6, .4)[i % 3]-d)*.4, sway=(2, .6, -1)[i % 3], head=(48, 22.4+d*.8), tilt=13, legs=((n[0], 62-n[1], n[1]), (f[0], 62-f[1], f[1])), flat=1, staff=(13, 42+d, 73, 38+d), near=((31, 28), (28, 38.6+d), (42, 40+d)), nh='握', far=((44, 28), (51, 38), (57, 39.4+d)))
 def dizzy(i):
@@ -1299,7 +1301,6 @@ NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳�
 ONLY = set()                                            # 这几位的动作整套换掉，旧的一段不留
 def out(n):
     import json
-    assert n != 'piao', '漂姐别重跑：画不出来（rope() 报错）。游戏里用的是装着的那份'
     who, note, more = NAME[n]; assert not check(n); C = cells(n); d = f'{DST3}/{who}'; os.makedirs(d, exist_ok=True)
     new = n not in ('sao', 'cong') and not os.path.exists(f'{PAT}{who}/{who}.json'); J = dict(_comment='tools/beings/tou.py 画的', frame=[80, 68], sheet=f'{who}.png', count=0, cols=8, anchor=[36, 63], faces='right', ms=100, note='', anims={}) if new else json.load(open(f'{PAT}{who}/{who}.json')) if n not in ('sao', 'cong') else dict(_comment='tools/beings/tou.py 画的', frame=[80, 68], sheet=f'{who}.png', count=0, cols=8, anchor=[36, 63], faces='right', ms=100, note='', anims={}) if n == 'cong' else dict(_comment='tools/beings/tou.py 画的，脆哥那套的写法', frame=[80, 68], sheet='sand_caisao.png', count=0, cols=5, anchor=[36, 63], faces='right', ms=100, note='', anims={
         'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 2, 0, 1, 1, 3, 3, 3, 3, 0, 0, 1, 1, 4, 4, 5, 5], loop=True, note='蹲着喘气，慢吞吞眨眼，往边上瞟一眼，把筐往上推一推'), 'walk': dict(frames=list(range(6, 14)), loop=True, note='一摇一摆，一格 1.6 像素')}); c = J['cols']; old = J['count']

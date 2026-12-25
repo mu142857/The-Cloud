@@ -282,6 +282,7 @@ var _work_at := Vector2.ZERO
 var _front_new := false
 var _tuck_was := 0.0
 var _haul_in := 0.0                     # 蹲着拽上几秒了
+var _cell_was := Vector2.ZERO           # 上一帧身子本来那格（不算垫的）
 var _cell_now := Vector2.ZERO           # 这一格画的是哪格大衣、摆在哪
 var _place_now := Vector3.ZERO
 var _kind := "站"                        # 上一格是哪一类姿势
@@ -712,13 +713,14 @@ func _free(dt: float, at: Vector2) -> void:
 	_ear = Vector2.INF
 	_lighting(dt)
 	if player.state == "ground" and _door_i == 0 and b.flat <= 0.0:      # 触手的根跟着画出来的那一格走：垫着半蹲，就别先落到底
-		if _own_low() and b.tuck <= 0.0: b.tuck = -4.0 if _mids[0].y == 10.0 else -float(HEM_LOW[int(_mids[0].x)])
+		if _own_low() and b.tuck <= 0.0: b.tuck = -_hem_of(_mids[0])
 		if _lift >= 0 or _cup_i >= 6: b.tuck = maxf(b.tuck, _tuck_was - 3.0)
 		if _open_k > 0.0 and _tend == "" and _mids.is_empty() and b.tuck <= 0.0: b.tuck = -4.0 if _opening().y == 10.0 else -float(HEM_LOW[int(_opening().x)]) if _opening().y == 17.0 and _opening() != GRAB else 0.0        # 大衣还没合上，先别蹲
 	_tuck_was = b.tuck
 	if b.mode == "climb":
 		_ladder_x = INF
 		b.let_go(at.y <= _top + 3.0)
+		if _kind == "底" and at.y <= _top + 3.0: _kind = "顶"
 	if b.mode == "hang": b.land(0.0)
 	if m in ["jump", "fall"]:
 		_air_t += dt
@@ -737,6 +739,7 @@ func _free(dt: float, at: Vector2) -> void:
 	else:
 		_pressing(dt, at)
 		var step: int = player.axis() if player.axis() != 0 else player.auto
+		if (_kind == "顶" or not _mids.is_empty() and _mids[0] == Vector2(0, 28)) and absf(b.pos.x - at.x) < 24.0: b._off_x = (b.pos.x - at.x) * exp(dt * 14.0)      # 爬到顶，手还撑在地沿上：身子先别往前挪，不然手掌在地上蹭
 		b.walk(dt, at, player.velocity.x + _yield_v, step if step != 0 else int(signf(_yield_v)), player.held("run"))
 		if not _path.is_empty(): b.legs[5].shown = _path.duplicate()
 		if _push_k > 0.0: b.legs[2].shown = _far_path.duplicate()
@@ -2315,14 +2318,16 @@ func _show_caught(x: float, left: int) -> void:
 ## 换姿势时中间垫一格（0.1 秒），手和帽子不一下子跳过去。只换画，时间、碰撞、触手都不等它
 const CROUCH := Vector2(6, 17)            # 半蹲，站和蹲到底的正中间
 const BETWEEN := {"站灯": [Vector2(0, 17)], "捧灯": [Vector2(0, 17)], "抱灯": [Vector2(0, 17)], "推灯": [Vector2(3, 17)], "听灯": [Vector2(5, 17)], "低灯": [Vector2(2, 17)],
-	"站捧": [Vector2(1, 17)], "捧站": [Vector2(1, 17)], "站抱": [Vector2(1, 17)], "站推": [Vector2(1, 17), Vector2(3, 17)], "推捧": [Vector2(3, 17)],
+	"站捧": [Vector2(1, 17)], "捧站": [Vector2(1, 17)], "站抱": [Vector2(0, 26)], "抱站": [Vector2(0, 26)], "站推": [Vector2(1, 17), Vector2(3, 17)], "推捧": [Vector2(3, 17)],
 	"站低": [Vector2(2, 17)], "低站": [Vector2(2, 17)], "捧低": [Vector2(2, 17)], "低捧": [Vector2(2, 17)], "抱低": [Vector2(2, 17)], "低抱": [Vector2(1, 17)],
 	"站深": [Vector2(2, 17), CROUCH, Vector2(7, 10)], "深站": [Vector2(7, 10), CROUCH, Vector2(2, 17)], "捧深": [CROUCH], "深捧": [Vector2(7, 10), CROUCH], "深灯": [Vector2(7, 10), CROUCH], "灯深": [CROUCH], "深抱": [Vector2(7, 10), CROUCH],
 	"开深": [Vector2(2, 17), CROUCH, Vector2(7, 10)], "开低": [Vector2(2, 17), CROUCH], "开推": [Vector2(1, 17), Vector2(3, 17)],
 	"拽低": [Vector2(1, 17), CROUCH, Vector2(7, 10)], "拧低": [Vector2(2, 17), CROUCH, Vector2(7, 10)], "推够": [Vector2(3, 17), Vector2(1, 17)],
 	"蹲弯": [Vector2(9, 10)], "放弯": [Vector2(9, 10)], "放站": [Vector2(9, 10), CROUCH],
-	"推站": [Vector2(3, 17)], "站拽": [Vector2(1, 17)], "拽站": [Vector2(1, 17)], "推抱": [Vector2(3, 17)], "够抱": [Vector2(4, 17)], "够站": [Vector2(4, 17)], "够捧": [Vector2(4, 17)], "够灯": [Vector2(4, 17)],
-	"站听": [Vector2(5, 17)], "听站": [Vector2(5, 17)], "听捧": [Vector2(5, 17)], "拧站": [Vector2(1, 17)], "拧灯": [Vector2(1, 17)]}
+	"站拽": [Vector2(1, 17)], "拽站": [Vector2(1, 17)], "推抱": [Vector2(3, 17)], "够抱": [Vector2(4, 17)], "够站": [Vector2(2, 27)], "够捧": [Vector2(4, 17)], "够灯": [Vector2(4, 17)],
+	"站听": [Vector2(5, 17)], "听站": [Vector2(5, 17)], "听捧": [Vector2(5, 17)], "拧站": [Vector2(1, 17)], "拧灯": [Vector2(1, 17)],
+	"站甩": [Vector2(2, 27)], "甩站": [Vector2(2, 27)], "松站": [Vector2(4, 17)], "弯站": [Vector2(1, 28)], "吸站": [Vector2(1, 28)], "推站": [Vector2(1, 17)], "重站": [Vector2(3, 17), Vector2(1, 17)],
+	"半站": [Vector2(2, 17)], "矮站": [CROUCH, Vector2(2, 17)], "顶站": [Vector2(0, 28)], "底站": [Vector2(4, 17)], "底跳": [Vector2(4, 17)], "低跳": [CROUCH, Vector2(2, 17)], "半跳": [Vector2(2, 17)]}      # 重：使着劲推的　半、矮：蹲下捡到一半走开　顶、底：刚从梯子头上、梯子脚下来　跳：起跳，人已经在半空
 
 ## 拉开大衣一共 0.25 秒，不另外多垫：头一格看刚才在做什么，接着 GRAB 是两只手刚把衣襟往外带、衣摆还合着
 const GRAB := Vector2(7, 17)
@@ -2344,10 +2349,11 @@ func _kind_of(c: Vector2) -> String:
 	if r == 24: return "站" if c.x < 5.0 else "推" if c.x < 9.0 else "抱"
 	if r == 22: return "站" if c.x < 8.0 else "推"
 	if r == 23: return "抱" if c.x < 3.0 else "捧" if c.x < 8.0 else "拽"      # 12、13 是咬牙拽
-	if r == 7 and (c.x < 6.0 or c.x >= 10.0): return "弯"
+	if r == 7: return "弯" if c.x < 6.0 or c.x >= 10.0 else "吸"
 	if r == 4 and c.x >= 10.0: return "站" if c.x < 12.0 else "捧"
 	if r == 8: return "拽" if c.x < 4.0 else "够" if c.x in [8.0, 9.0] else "放" if c.x == 14.0 else "蹲" if c.x >= 10.0 else ""
-	if r == 9 and c.x < 4.0: return "推"
+	if r == 9: return "推" if c.x < 4.0 else "甩" if c.x < 8.0 else ""
+	if c == CROUCH: return "半"
 	if r == 10 and c.x < 12.0: return "深" if c.x in [8.0, 9.0] else "低" if c.x in [6.0, 7.0] else "捧"
 	if r == 11 or r == 12: return "开"
 	if r == 13: return "拧"
@@ -2357,6 +2363,9 @@ func _kind_of(c: Vector2) -> String:
 	if r == 16 and c.x in [7.0, 8.0, 9.0]: return "听"
 	return ""
 
+## 垫的这格衣摆低几格，触手的根跟着
+func _hem_of(c: Vector2) -> float: return 4.0 if c.y == 10.0 else float(HEM_LOW[int(c.x)]) if c.y == 17.0 else 1.0 + 2.0 * c.x if c.y == 28.0 else 1.0
+
 ## 垫的这格自己画着蹲多低。推东西、递接东西的时候是外头慢慢放低的，跟着外头走
 func _own_low() -> bool:
 	return not _mids.is_empty() and _pay < 0.0 and _push_k <= 0.0
@@ -2364,15 +2373,23 @@ func _own_low() -> bool:
 func _between() -> void:
 	var now := _kind_of(_cell_now) if _coat.visible and b.mode == "ground" and b.flat <= 0.02 else ""
 	if b.mode == "curl" and b.curl_k < 0.2: now = "站"       # 从罐子变回来，快站直了
+	if b.mode == "climb": now = "底"
+	var was := _cell_was
+	_cell_was = _cell_now
 	if now != _kind:
+		var key := _kind + now
+		if key == "低站" and (was.y == 24.0 or was == Vector2(7, 10)): key = "矮站"
+		elif key == "推站" and was.x >= 2.0: key = "重站"
+		elif now == "" and b.mode == "air": key = _kind + "跳"
 		var on: bool = not _mids.is_empty() and _kind + now in ["低深", "深低"]      # 接着往下蹲，没垫完的照垫
-		if not on: _mids = BETWEEN.get(_kind + now, []).duplicate() if not (_lift >= 0 and _kind in ["低", "深", "捧"]) else []      # 搬着东西不垫：手得跟着东西走
+		if not on: _mids = BETWEEN.get(key, []).duplicate() if not (_lift >= 0 and _kind in ["低", "深", "捧"]) else []      # 搬着东西不垫：手得跟着东西走
+		if SHEET.get_height() < 2204: _mids = _mids.filter(func(c: Vector2) -> bool: return c.y < 26.0)      # 新图还没导入，后几行是空的
 		if not on: _mid_t = 0.0
 		if _lift >= 0 and now == "深" and _work_t < 0.1: _mids = BETWEEN["站深"].duplicate()      # 不管刚才在做什么，搬坯都这样蹲下去
 		if _cup == "up" and _cup_i >= 0 and now == "深": _mids = [CROUCH, Vector2(7, 10)]      # 碗在地上等着，手 0.2 秒要到
 		_kind = now
 	if _door_i > 0 and _kind != "弯": _mids = []             # 顶矮，不许站起来
-	if absf(player.velocity.x) > 40.0 and _mids.size() > 1: _mids = _mids.slice(-1)      # 走开了，别弯着腰滑出去
+	if absf(player.velocity.x) > 40.0 and _mids.size() > 2: _mids = _mids.slice(-2)      # 走开了，别弯着腰滑出去；只留一格的话，帽子一下跳十八格
 	if _mids.is_empty(): return
 	_show_still(_mids[0], Vector3(_place_now.x, 30.0 - maxf(b.tuck, 0.0), _place_now.z) if _own_low() else _place_now, 0.0)
 	_front_new = false

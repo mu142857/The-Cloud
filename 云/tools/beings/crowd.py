@@ -23,8 +23,12 @@ def mv(ph, x, y, bob=2., low=1., nod=.8, roll=0., hem=0., hy=55, lag=.7, back=0.
 class late:
     """with late(s, 1.): 这几笔晚一拍跟上来（只管走路那 8 格；dx dy 是另外再错开几像素）"""
     def __init__(q, s, k=0, dx=0, dy=0): q.s, q.k, q.d = s, k, (dx, dy)
-    def __enter__(q): s = q.s; q.o = (s.p['ph'], s.dx, s.dy); s.p['ph'] is None or (s.p.__setitem__('ph', s.p['ph']-q.k), setattr(s, 'dx', s.dx+q.d[0]), setattr(s, 'dy', s.dy+q.d[1]))
-    def __exit__(q, *_): s = q.s; s.p['ph'], s.dx, s.dy = q.o
+    def __enter__(q):
+        s = q.s; q.o = (s.p['ph'], s.dx, s.dy); q.b = (s.p['le'], s.p['dy'])
+        if s.p['ph'] is None and 'was' in s.p:                                # 站着：was = 上一格身子在哪，挂着的东西还留在那儿；swing = 另外荡出去几像素（huang.py 用）
+            m = float(np.clip(q.k, 0, 1)); s.p['le'], s.p['dy'] = (a+(w-a)*m for a, w in zip(q.b, s.p['was'])); s.dx += s.p['swing'][0]*m; s.dy += s.p['swing'][1]*m
+        s.p['ph'] is None or (s.p.__setitem__('ph', s.p['ph']-q.k), setattr(s, 'dx', s.dx+q.d[0]), setattr(s, 'dy', s.dy+q.d[1]))
+    def __exit__(q, *_): s = q.s; s.p['ph'], s.dx, s.dy = q.o; s.p['le'], s.p['dy'] = q.b
 def wav(s, k=0, n=8): return 0 if s.p['ph'] is None else np.sin((s.p['ph']-k)/n*2*np.pi)
 class B(S):
     """一个路人：带着姿势的画布"""
@@ -33,7 +37,7 @@ class B(S):
     def at(s, x, y):
         x = 36+(x-36)*s.v.get('sx', 1); y = 63.4+(y-63.4)*s.v.get('sy', 1); t = np.clip((60-y)/42, 0, 1.3)
         if s.p['ph'] is not None and s.v.get('mv'): dx, dy = mv(s.p['ph'], x, y, **s.v['mv']); return x+dx, y+dy
-        return x+s.p['le']*t, y+s.p['dy']*np.clip((61-y)/14, 0, 1)
+        h = np.clip((s.v.get('neck', 38)-y)/5, 0, 1); return x+s.p['le']*t+s.p.get('hl', 0)*h, y+s.p['dy']*np.clip((61-y)/14, 0, 1)+s.p.get('hd', 0)*h      # hl hd = 头比身子早到或晚到几像素
     def W(s, pts):
         o = []
         for q, c in parse(pts): x, y = s.at(q[0], q[1]); o.append(','.join('%.2f' % k for k in [x, y]+q[2:])+'!'*c)

@@ -250,26 +250,23 @@ func _newlook() -> void:
 						ok(false, "%s 露出平平的%s边，镜头在 %s，屏幕 (%d, %d)" % [l.name, "上" if row == 0 else "下", cam, sx, sy])
 						break
 	ok(b.a == 1.0, "背景没全露")
-	# 换天、换小集市都在沙后头：4500 整屏是沙墙；4939 小集市、4940 河谷露在屏幕里的每一格都被近沙盖着
-	var town_: Sprite2D = b.pics.filter(func(n): return str(n.name) == "小集市")[0]
+	# 换天、换河谷都在沙后头：4500 整屏是沙墙；4940 河谷露在屏幕里的每一格都被近沙盖着
 	var gorge: Sprite2D = b.pics.filter(func(n): return str(n.name) == "河谷")[0]
 	for y in [60, 140, 168, 221, 260, 400]:
-		for x in [4500, 4939, 4940]:
+		for x in [4500, 4940]:
 			var cam := Vector2(x, y)
 			b.sync(home + cam, cam, 1.0)
 			var w: Sprite2D = b.sky.pics["沙墙" if x == 4500 else "近沙"]
 			var bare := 0
 			for sx in range(0, 480, 2): for sy in range(0, 270, 2):
 				var at := cam + home + Vector2(sx, sy)
-				var held: Sprite2D = town_ if x == 4939 else gorge
-				if x != 4500 and not solid.call(held, int(at.x - held.position.x), int(at.y - held.position.y)): continue
+				if x != 4500 and not solid.call(gorge, int(at.x - gorge.position.x), int(at.y - gorge.position.y)): continue
 				var o := at - w.position
 				if not solid.call(w, int(w.region_rect.size.x - 1.0 - o.x) if w.flip_h else int(o.x), int(o.y)): bare += 1
 			ok(w.visible and bare == 0, "镜头 %s，%s有 %d 格没盖住，换的时候看得出来" % [cam, w.name, bare])
 	for q in [[4939, true], [4940, false]]:
 		b.sync(home + Vector2(q[0], 168), Vector2(q[0], 168), 1.0)
-		ok(town_.visible == q[1], "镜头 %d，远处那座小集市在不在不对" % q[0])
-		ok(gorge.visible != q[1], "镜头 %d，河谷该和小集市同一刻换" % q[0])
+		ok(gorge.visible != q[1], "镜头 %d，河谷该在沙后头换上来" % q[0])
 	ok(a.SKY.rise(5700.0, false) == 0.0 and a.SKY.rise(6400.0, false) == 83.0 and a.SKY.rise(9000.0, false) == 83.0 and a.SKY.rise(9000.0, true) == 0.0, "集市的街往上爬，远景的镜头没跟着补")
 	# 两片天同时只有一片；尘河到土坑东头散光；光从哪来走一路不跳
 	var last := Vector2.INF

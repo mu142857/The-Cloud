@@ -22,6 +22,8 @@ const LATE := 0.4                              # dim 走到几成，屋里的光
 const HERS := 0.72                             # 她站在门口、四周暗下去的时候，她自己留几成亮。1 = 一点不暗，像剪下来贴上去的；进了屋跟着屋里那块亮走，不看它
 const LOW := 0.55                              # 墙让开的时候屋里先有几成亮。再低，中间会黑一下
 
+const THROUGH := {"sand_ji_x4/cha": Color(0.62, 0.5, 0.44)}      # 前墙上有挖透的大口子的屋子：门关着，从街上看得见里头的人，背着天光，压暗一档。墙让开几成就亮回来几成
+
 var air: Node
 var _touched: Array = []                       # 改过颜色的人，亮回来以后还原。里头可能有已经下场的，所以不写类型
 var _dimmed: Array = []                        # 压过颜色的飞碟那几张画布
@@ -51,6 +53,7 @@ static func bare(h: Dictionary) -> float:
 
 func _process(_dt: float) -> void:
 	var area: Node2D = air.main.area
+	if air.on and area != null and area.town != null: _behind(area)
 	var open: Array[Dictionary] = []
 	if air.on and area != null and area.town != null: open = area.town.opened(area.origin + VIEW * 0.5)
 	var sum := 0.0
@@ -112,6 +115,15 @@ func _her(look: Node2D) -> void:
 	_push("me_box", Vector4(at.x, at.y, from.size.x, from.size.y))
 	_push("me_from", from.position)
 	_push("me_flip", 1.0 if s.flip_h else 0.0)
+
+## 挖透的口子后头的人（THROUGH）。还是屋里那一个，只调亮暗，所以进门的时候动作接着走，不会跳
+func _behind(area: Node2D) -> void:
+	for n: Variant in air.main.residents:
+		if not is_instance_valid(n) or n.look == null: continue
+		var id := str(n.spec.get("house", ""))
+		if id == "" or not area.town.houses.has(id) or not THROUGH.has(area.town.real(id)): continue
+		var h: Dictionary = area.town.houses[id]
+		n.look.modulate = THROUGH[area.town.real(id)].lerp(Color.WHITE, float(h.shown) if h.has("way") else smoothstep(0.0, 1.0, h.open))
 
 ## 屋外的人。从开着的屋子跟前走过时，他在空出来的那块里，片压不到他，就自己压到和外头一样暗，不会像站在屋里
 func _people(area: Node2D, open: Array[Dictionary], much: float, dark: Color) -> void:
