@@ -172,7 +172,7 @@ def baby_head(i, awake=None):
     return spr[5:25].copy(), b                                # 耳朵 + 头 + 领口
 
 
-def nest(L, cx, fy, i, fadeto=None, t=0., empty=False, awake=None, tag=True, lightk=1.):
+def nest(L, cx, fy, i, fadeto=None, t=0., empty=False, awake=None, tag=False, lightk=1.):
     """一只带轮子的保温小窝：兜帽一样的罩子，里面一盏保温灯；甜甜圈窝；底下是暖箱。
     cx 中线，fy 轮子着地的那一行。"""
     hue = [350, 195, 60, 255, 95, 20, 150, 300][i % 8]
@@ -232,8 +232,6 @@ def nest(L, cx, fy, i, fadeto=None, t=0., empty=False, awake=None, tag=True, lig
     L.flat(led, TEAL if not empty else PINKD); EMIT[led] = True
     if not empty:
         LT[(np.hypot(XC - cx - 9, YC - (fy - 6)) <= 2.3) & (YC >= fy - 9)] += .25
-    L.put(rect(cx + 2, fy - 7, cx + 5, fy - 5), PAPER, 1.6)                  # 一小条标签
-    L.put(rect(cx + 3, fy - 6, cx + 4, fy - 6), Rm, 0)
     # 轮子
     for wx in (cx - 11, cx + 9):
         L.put(rect(wx, fy - 3, wx + 2, fy - 1), Rm, 0.6); L.put(rect(wx + 1, fy - 2, wx + 1, fy - 2), Rm, 3)
@@ -303,13 +301,6 @@ def gauge(L, cx, cy):
         pass
     # 玻璃的反光
     L.lit(face & (np.abs((XC - cx) + (YC - cy) + 13) < 1.6) & (YC < cy - 2), (255, 255, 250), .55)
-    # 下面一块小牌子
-    pl = rect(cx - 12, cy + 25, cx + 12, cy + 33)
-    L.put(pl, PAPER, 2.2); L.put(rect(cx - 12, cy + 33, cx + 12, cy + 33), PAPER, 0)
-    for x0, x1 in [(-9, -6), (-4, 2), (4, 9)]:
-        L.flat(rect(cx + x0, cy + 28, cx + x1, cy + 28), INK)
-    L.flat(rect(cx - 9, cy + 30, cx + 4, cy + 30), kit.fade(np.array([INK], np.uint8), PAPER[2], .4)[0])
-    L.put(rect(cx - 13, cy + 21, cx - 12, cy + 24), BRASS, 1); L.put(rect(cx + 12, cy + 21, cx + 13, cy + 24), BRASS, 1)
 
 
 def shh_sign(L, x, y):
@@ -377,20 +368,11 @@ def bottle_room(L, x, y):
     r = np.random.default_rng(33)
     for k, sy in enumerate(ys):
         L.put(rect(x, sy - 1, x + 71, sy), WOOD, 3.4); L.put(rect(x, sy + 1, x + 71, sy + 1), WOOD, 0)
-        # 这一层的耳朵牌
-        px = x + 4
-        pl = rect(px, sy - 13 - k * 2, px + 10 + k * 2, sy - 3)
-        L.put(pl, PAPER, 2.3)
-        e = 2 + k * 2
-        cxp, base = px + 5 + k, sy - 5
-        for s in (-1, 1):
-            ex = cxp + s * (e // 2 + 1)
-            L.flat(poly([(ex - e / 2 - .2, base + 1), (ex + e / 2 + .8, base + 1), (ex + .3 + s * .6, base - e * 1.2)]), oklch(.52, .06, 20))
         # 瓶子
-        bx = x + 20 + k * 3
-        n = [9, 6, 4][k]
+        bx = x + 6 + k * 2
+        n = [12, 8, 5][k]
         for j in range(n):
-            if (k, j) in ((0, 5), (1, 3)):                                   # 空着的位子
+            if (k, j) in ((0, 5), (0, 9), (1, 3), (2, 3)):                                   # 空着的位子
                 bx += [5, 8, 11][k]; continue
             if (k, j) == (1, 1):                                             # 一只小号的放错了层
                 bottle(L, bx + 1, sy - 1, 0, 350)
@@ -482,7 +464,6 @@ def run():
     # 墙上的东西
     score(back, 30, 58)
     gauge(back, 418, 84)
-    shh_sign(back, 354, 62)
     bottle_room(back, 596, 62)
     # 呼噜管：从椅子那儿沿墙走一根细铜管，每隔一段垂一只小喇叭，把呼噜送到每排小窝上头
     back.put(rect(0, 132, 452, 133), BRASS, 2.4 + noise(30, 140, 3) * .8); back.put(rect(0, 134, 452, 134), BRASS, 0)
@@ -507,15 +488,6 @@ def run():
     slit = rect(dx0, 139, dx0 + 2, FLOOR - 1)
     back.flat(slit, (255, 246, 222)); EMIT[slit] = True
     back.flat(rect(dx0 + 2, 139, dx0 + 2, FLOOR - 1), (238, 214, 170))
-    # 门上方的牌子：箭头 + 一枚爪印章（那边是盖章桌）
-    sg = rect(dx0 + 6, 118, dx0 + 40, 130)
-    back.put(sg, PAPER, 2.3); back.put(rect(dx0 + 6, 130, dx0 + 40, 130), PAPER, 0)
-    back.flat(rect(dx0 + 10, 124, dx0 + 20, 124), INK)
-    for k in range(3):
-        back.flat(rect(dx0 + 20 - k, 124 - k, dx0 + 20 - k, 124 + k), INK)
-    px, py = dx0 + 30, 125
-    back.flat(rect(px - 2, py, px + 2, py + 2) | rect(px - 3, py - 2, px - 3, py - 1) | rect(px - 1, py - 3, px - 1, py - 2)
-              | rect(px + 1, py - 3, px + 1, py - 2) | rect(px + 3, py - 2, px + 3, py - 1), PINKD)
     # 吊着的床铃：一根横杆，底下挂鱼、月亮、毛线球、星星
     def mobile(L, x, y0, items, col=None):
         L.put(rect(x, 10, x, y0), PAPER, 1) if col is None else L.flat(rect(x, 0, x, y0), col)
