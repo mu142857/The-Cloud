@@ -55,6 +55,12 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-25 · Claude（云端会话）· 猫娘星球 9 号天线林：第一张场景图（没接进游戏）
+- 作者（Lyu）要每个场景单开一条任务打磨，「每一个房间里面都有梗或者节目效果或者很好看」；这条只管天线林（代号 tx）。主打高处的风景和怕高的保安，不做成机房。
+- `tools/cat_planet/tx/tx_art.py`（用窝街的 kit.py 和 street_art.py）、`guard.py`（占位保安，画法是抄来的 `tx/furkit.py`）→ `art/cat_planet/tx/` 五层 PNG 和 `_preview/`。三个看点、每样东西的坐标、能躲能偷的位置写在 `art/cat_planet/tx/说明.md`。
+- 只在 tx 自己的目录里加了文件。
+- 验证：只看过拼出来的图和 4 到 6 倍放大。人物是占位；字只有中文；没做动画、walk.json 和 Godot 场景，没画整间 10×5 屏；没按 `docs/场景设计原则.md` 走完三步和两轮自查。
+
 ### 2026-12-25 · Claude（云端会话）· 猫娘星球：猫窝街道重画成七层（没接进游戏）
 - 作者（Lyu）说第一版概念图太粗糙，要求对照现有美术分线程打磨；这条只管街道这一个场景。
 - `tools/cat_planet/street/kit.py`（每个像素记材质和明暗档，影子后压，上色办法照砂岩星球渲染器的 color()）、`street_art.py` → `art/cat_planet/street/` 七层 PNG 和 `_preview/`。量过的标准、和第一版的差距、每样东西的坐标、能躲能偷的位置写在 `art/cat_planet/street/说明.md`。
