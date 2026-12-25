@@ -427,19 +427,20 @@ def draw_frame(base, over_rgba, box_rgba, top_rgba, n):
 def light_map(flat_masks):
     """整间压暗，吊灯往下照出一档一档硬边的暖光，上膛口漏一点冷白。返回每格乘多少（H×W×3）。
     flat_masks 里的东西（人物）不吃光圈的边：整块用它自己的平均亮度。自己发光的格子不乘。"""
-    amb = np.array((.60, .54, .66)); warm = np.array((1.10, 1.00, .84)); cool = np.array((.95, 1.02, 1.08))
+    amb = np.array((.47, .41, .57)); warm = np.array((1.12, 1.01, .82)); cool = np.array((.95, 1.02, 1.08))
     q = np.zeros((H, W))
-    for lx in S.LAMPS:
-        dx, dy = XC - lx, YC - 50
-        d = np.hypot(dx, dy) + 1e-6
-        cone = np.clip(dy / d, 0, 1) ** 1.3                       # 灯罩朝下，只照下面
-        q += cone / (1 + (d / 185.) ** 2) * 1.15
-    q = np.clip(q, 0, 1)
+    # 每盏灯：灯罩往下一个锥，里外两档（外锥、内锥各一个亮度）；几盏之间取最亮的，不相加，不叠花
+    spec = {S.LAMPS[0]: ((.62, .55), (.30, 1.0)),                 # 漏斗这盏最亮，一直照到正在装的胶囊
+            S.LAMPS[1]: ((.44, .55),),                            # 带子上这盏和漏斗的外锥接成一片，边不切在宝宝身上
+            S.LAMPS[2]: ((.40, .22), (.20, .42)),
+            S.LAMPS[3]: ((.40, .22), (.20, .42))}
+    for lx, bands in spec.items():
+        dx, dy = np.abs(XC - lx), YC - 52.
+        for tan, lv in bands:
+            q = np.maximum(q, np.where((dy > 0) & (dx < 5 + dy * tan), lv, 0.))
     for m in flat_masks:
         if m.any():
             q[m] = np.percentile(q[m], 80)
-    q = np.floor(q * 4 + .4) / 4.                                 # 四档硬边
-    q = np.clip(q, 0, 1)
     L = amb[None, None] + (warm - amb)[None, None] * q[..., None]
     d2 = np.hypot(XC - 704, YC - (T3 - 22))
     c = np.where(d2 < 30, .55, np.where(d2 < 52, .32, np.where(d2 < 78, .14, 0.)))
