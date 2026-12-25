@@ -7,7 +7,7 @@
 这张是把整间（10×5 屏）压进 720×270 的一张气氛图，不是最后的布局：口子的真位置看 docs/猫娘星球/房间表.md。
 方向（Lyu 12-25）：不要人挖掘，不要梗；一片沙漠一样的荒芜，一种荒谬的美。
 所以画面里没有人，也没有挖宝的坑和牌子：发白的猫砂沙丘、风从丘脊上吹起来的砂、
-一把半埋的两层楼高的猫砂铲、一座只露出眼睛以上的风化石头猫头像、一截露出砂面还冒暖气的旧排气管、
+一把半埋的两层楼高的猫砂铲、一座只露出眼睛以上的风化石头猫头像、
 一个砂打着旋往下漏的流砂眼。远处是炮口和很大的月亮。
 """
 import sys, math
@@ -470,13 +470,6 @@ def build():
     t2 = np.clip((bx - 34 - X) / 58., 0, 1); t2 = t2 * t2 * (3 - 2 * t2)                                                 # 到石像脸前面又缓缓落回地面
     drift = (Y >= gy + 1 - 46 * tt * t2 + 1.5 * wave(X, 13, 53) * tt * t2) & (tt * t2 > .02) & ~gm
     c.put(drift, SAND, q(.6 + .3 * bnoise(X, Y, 40, 5, 58)) + 1. * (drift & ~np.roll(drift, 1, 0)))
-    # 一截露出砂面的旧排气管：管口有暖光
-    px = 300; py = gi(px)
-    pipe_ = c.poly([(px - 8, py + 4), (px - 3, py - 17), (px + 13, py - 14), (px + 9, py + 4)]) & ~gm
-    c.put(pipe_, TECH, np.where(X < px, 1., np.where(X > px + 6, -1., 0.)) - 1. * spots(X, Y, 4, 5, 54, .6))
-    mouth = c.ell(px - 4, py - 20, px + 14, py - 12); c.put(mouth, TECHD, -1); c.put(c.ell(px - 1, py - 19, px + 11, py - 14), WARMD, 0); c.put(c.ell(px + 2, py - 18, px + 8, py - 15), WARM, 0)
-    c.glow(px + 5, py - 17, (16, 9), WARMRGB, (.10, .18))
-    c.put(c.pts([(px + 7, py - 25), (px + 8, py - 26), (px + 10, py - 31), (px + 11, py - 32), (px + 9, py - 38), (px + 13, py - 43)]), WHITE, 0)
     obj = (c.mid >= 0) & ~gm
     long_shadow(c, obj, gm)
     # 铲子的长影子
