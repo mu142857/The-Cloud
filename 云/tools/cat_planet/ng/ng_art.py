@@ -317,20 +317,35 @@ def nest(c, inn):
         k = q(1.8 * relief(m, 6)) - 1. * spots(X, Y, 8, 5, s, .55)
         c.put(m, mat, k); c.put(m & (((X + 2 * Y).astype(int) % 11) < 2), mat, k + 1)
     S, C, T = P.sprawl, P.curl, P.stand
-    put = lambda p, x, y, **k: P.paste(c, p, x, y, **k)
-    by = TB - 1
-    # 一层一层码上去，每层往上 14 格；最上面一层的背就是路
-    put(C('brown', 'rust', 'dark', seed=21), 444, by)
-    put(S('ink', 'teal', 'white', head='front', seed=22, arm_up=False), 504, by)
-    put(S('ginger', 'cream', 'dark', head='front', seed=24, arm_up=False), 420, by - 14, flip=True)
-    put(C('cream', 'lilac', 'white', head='open', seed=23), 474, by - 14, flip=True)
-    put(C('silver', 'navy', 'white', seed=25), 530, by - 14)
-    put(C('ash', 'moss', 'white', seed=30), 414, by - 28)
-    put(T('ash', 'yellow', 'white', arms='down', head='front', seed=26, ticket=False, shoes=False), 472, by - 28, rot=3)
-    put(S('brown', 'pink', 'dark', head='front', seed=32, arm_up=False), 530, by - 28)
-    put(C('ink', 'pink', 'dark', head='back', seed=27), 414, by - 42, flip=True)
-    put(S('brown', 'moss', 'white', head='open', seed=28, arm_up=True), 470, by - 42)
-    put(C('ginger', 'teal', 'white', seed=29), 532, by - 42, flip=True)
+    heap = inn & (Y > FL - 26) & (X >= TX0 - 4) & (X <= TX1 + 4)
+
+    def put(p, x, y, **k):                                   # 每贴一个，往它底下的人身上压一道影子
+        on = heap & (c.mid != INNER.id) & (c.mid >= 0)
+        return P.paste(c, p, x, y, shadow_on=on, sh=(0, 2, 2., 1), **k)
+    by = TB - 2
+    # 人：一层压一层，错开半个身位，靠窝壁的顺着壁歪着，中间鼓成一个小丘
+    put(C('brown', 'rust', 'dark', seed=21), 440, by)
+    put(S('ink', 'teal', 'white', head='front', seed=22, arm_up=False), 500, by)
+    put(C('ginger', 'cream', 'white', seed=33), 532, by - 8, flip=True, ang=24)
+    put(S('ginger', 'cream', 'dark', head='front', seed=24, arm_up=False), 414, by - 12, flip=True, ang=-22)
+    put(C('cream', 'lilac', 'white', head='open', seed=23), 470, by - 14, flip=True, ang=5)
+    put(P.cat_curl('grey', 1), 505, by - 13)
+    put(C('silver', 'navy', 'white', seed=25), 536, by - 22, ang=14)
+    put(C('ash', 'moss', 'white', seed=30), 426, by - 27, ang=-9)
+    put(T('ash', 'yellow', 'white', arms='down', head='front', seed=26, ticket=False, shoes=False), 490, by - 28, rot=3, ang=-6)
+    put(P.cat_flop('black', 2), 452, by - 29, flip=True)
+    put(S('brown', 'pink', 'dark', head='front', seed=32, arm_up=False), 540, by - 36, ang=12)
+    put(C('ink', 'pink', 'dark', head='back', seed=27), 408, by - 41, flip=True, ang=-12)
+    put(P.cat_loaf('white', 3, tabby=False, patch=('orange', 'black')), 520, by - 45)
+    put(S('brown', 'moss', 'white', head='open', seed=28, arm_up=True), 462, by - 44, ang=4)
+    put(C('ginger', 'teal', 'white', seed=29), 506, by - 52, flip=True, ang=-7)
+    put(C('cream', 'navy', 'dark', seed=34), 546, by - 50, flip=True, ang=18)
+    # 猫：填在缝里，趴在人身上
+    put(P.cat_loaf('orange', 4), 478, by - 62)
+    put(P.cat_curl('black', 5), 430, by - 55)
+    put(P.cat_flop('grey', 6, tabby=True), 404, by - 58, flip=True)
+    put(P.cat_curl('orange', 7, tabby=True), 556, by - 62, flip=True)
+    put(P.cat_loaf('brown', 8), 452, by - 14, flip=True)
     # 盖在最上面的一条小毯子，和一只没人认领的枕头
     
     # 冒上来的热气：几小团硬边的白
@@ -427,13 +442,6 @@ def listen(c, inn):
     mouth = c.poly([(926, 100), (922, 102), (919, 126), (922, 128)]); c.put(mouth, DARK, 0)
     c.put(c.rect(921, 110, 923, 118), CYD, 0); c.put(c.rect(922, 112, 922, 116), CY, 0)
     c.glow(920, 114, (12, 7), CYRGB, (.07, .10), clip=inn)
-    # 记滴数的小黑板
-    bd = c.rrect(800, 102, 838, 134, 1); c.cast(bd, 2, 2, 1., on=wallm); c.put(bd, DARK, 1); c.put(bd & ~shrink(bd, 1), WOOD, 0)
-    text(c, '滴', 804, 105, CHALK, -1)
-    for i in range(14):
-        x = 818 + (i % 5) * 3 + (i // 5 % 1) * 0; y = 106 + (i // 5) * 9
-        c.put(c.rect(x, y, x, y + 6), CHALK, -1 if i % 4 else -2)
-    c.put(c.line([(817, 111), (832, 107)], 1) | c.line([(817, 120), (832, 116)], 1), CHALK, -2)
     # 三个听的：一个踩着箱子把耳朵凑上去，一个坐着记，一个听睡着了
     cr = c.rect(894, FL - 11, 916, FL); c.put(cr, CARD, q(1.0 * relief(cr, 4)) - 1. * (Y > FL - 2) - 1. * spots(X, Y, 6, 4, 2, .6)); c.put(c.rect(903, FL - 11, 906, FL - 6), TAPE, 0)
     P.paste(c, P.stand('ink', 'lilac', 'white', arms='up', head='back', seed=41), 904, FL - 12, shadow_on=wallm)

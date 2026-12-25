@@ -4,6 +4,7 @@
 都穿着衣服，闭眼。贴的时候可以翻面、转 90 度、歪一点。
 """
 import numpy as np
+from scipy import ndimage as ndi
 from kit import *
 
 T = 72                                                    # 小画布边长；脚底在 y=70，中线 x=36
@@ -182,17 +183,89 @@ def sprawl(hair='cream', cloth='yellow', legs='dark', head='open', seed=4, arm_u
     return c
 
 
-def paste(dst, src, x, y, flip=False, rot=0, shear=0., shadow_on=None, sh=(2, 1, 1.)):
+def paste(dst, src, x, y, flip=False, rot=0, shear=0., shadow_on=None, sh=(2, 1, 1.), ang=0.):
     """把小画布贴进场景：变换后外框的底边中点落在 (x, y)。shear：每往上一格往右歪多少。返回贴上去的掩码。"""
     mid, lev = src.mid.copy(), src.lev.copy()
     if flip: mid, lev = mid[:, ::-1], lev[:, ::-1]
     if rot: mid, lev = np.rot90(mid, rot), np.rot90(lev, rot)
+    if ang:                                                  # 歪任意角度：最近邻转，不出半透明
+        pad = 24
+        mid = ndi.rotate(np.pad(mid, pad, constant_values=-1), ang, order=0, reshape=False, cval=-1)
+        lev = ndi.rotate(np.pad(lev, pad, constant_values=0), ang, order=0, reshape=False, cval=0)
     ys, xs = np.nonzero(mid >= 0)
     y1 = ys.max(); xs2 = xs + np.rint((y1 - ys) * shear).astype(int)
     cx = (xs2.min() + xs2.max()) // 2
     X, Y = xs2 - cx + int(x), ys - y1 + int(y)
     ok = (X >= 0) & (X < dst.W) & (Y >= 0) & (Y < dst.H)
     m = np.zeros((dst.H, dst.W), bool); m[Y[ok], X[ok]] = True
-    if shadow_on is not None: dst.cast(m, sh[0], sh[1], sh[2], on=shadow_on)
+    if shadow_on is not None: dst.cast(m, sh[0], sh[1], sh[2], on=shadow_on, grow=sh[3] if len(sh) > 3 else 0)
     dst.mid[Y[ok], X[ok]] = mid[ys[ok], xs[ok]]; dst.lev[Y[ok], X[ok]] = lev[ys[ok], xs[ok]]
     return m
+
+
+# ---------------------------------------------------------------- 普通的猫（混在人堆里睡）
+FUR = dict(
+    orange=Mat(.67, .095, 62, lo=-4, hi=3), black=Mat(.31, .022, 285, lo=-2, hi=4), white=Mat(.86, .016, 90, lo=-5, hi=1),
+    grey=Mat(.57, .022, 250, lo=-4, hi=3), brown=Mat(.48, .050, 50, lo=-4, hi=3),
+)
+CAT_HEAD = [
+    ".f.....f.",
+    "fPf...fPf",
+    "fFFfffFFf",
+    "fFFFFFFFf",
+    "fEEFFFEEf",
+    "fFFFnFFFf",
+    ".fFFFFFf.",
+    "..fffff..",
+]
+
+
+def cat_head(c, x, y, fur, flip=False, rot=0):
+    a = np.array([list(r) for r in CAT_HEAD])
+    if flip: a = a[:, ::-1]
+    a = np.rot90(a, rot)
+    for ch, (mat, k) in dict(f=(fur, -2), F=(fur, 0), P=(EARP, 0), E=(LASH, 0), n=(EARP, -1)).items():
+        ys, xs = np.nonzero(a == ch)
+        if len(ys): c.put(c.pts(list(zip(xs + x, ys + y))), mat, k)
+
+
+def _fur(c, m, fur, seed, tabby=False, patch=None):
+    k = q2(1.7 * relief(m, 4.))
+    if tabby: k = k - 1. * ((((c.XX + .5 * c.YY).astype(int)) % 4 == 0) & (c.YY < 66))
+    c.put(m, fur, k)
+    if patch is not None:                                   # 三花：白底上两块别的颜色
+        for i, pf in enumerate(patch):
+            z = m & spots(c.XX, c.YY, 6, 5, seed + i * 7, .15)
+            c.put(z, pf, q2(1.7 * relief(m, 4.)))
+
+
+def cat_loaf(fur='orange', seed=1, tabby=True, patch=None):
+    """揣着手趴着，头在左。"""
+    c = new(); F = FUR[fur]
+    m = c.blob([(28, 70), (27, 64), (32, 60), (42, 59), (48, 62), (50, 70)])
+    _fur(c, m, F, seed, tabby, [FUR[p] for p in patch] if patch else None)
+    limb(c, [(48, 68), (53, 69), (55, 66)], 2, F, -1)
+    cat_head(c, 23, 59, F)
+    return c
+
+
+def cat_curl(fur='grey', seed=2, tabby=False, patch=None):
+    """团成一个圈，尾巴绕到脸前面。"""
+    c = new(); F = FUR[fur]
+    m = c.ell(27, 58, 46, 70)
+    _fur(c, m, F, seed, tabby, [FUR[p] for p in patch] if patch else None)
+    cat_head(c, 26, 62, F)
+    limb(c, [(45, 66), (42, 70), (34, 70)], 2, F, -2)
+    return c
+
+
+def cat_flop(fur='black', seed=3, tabby=False, patch=None):
+    """侧着摊开，四条腿伸直，头在右。"""
+    c = new(); F = FUR[fur]
+    limb(c, [(24, 66), (18, 64), (15, 67)], 2, F, -1)
+    m = c.blob([(23, 68), (24, 63), (32, 61), (42, 62), (46, 66), (44, 70), (26, 70)])
+    _fur(c, m, F, seed, tabby, [FUR[p] for p in patch] if patch else None)
+    for x0, y0, x1, y1 in ((28, 68, 24, 71), (31, 69, 28, 71), (40, 69, 44, 71), (43, 68, 48, 70)):
+        limb(c, [(x0, y0), (x1, y1)], 2, F, -1)
+    cat_head(c, 44, 59, F, rot=3)
+    return c
