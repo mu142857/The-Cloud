@@ -265,6 +265,7 @@ func _fuss_on(dt: float) -> void:
 
 func press(a: Dictionary) -> bool:
 	if not _now.is_empty() or main.flag(a.flag): return false
+	if a.has("by"): return a.by.why_not(a) == "" and a.by.run(a.run)      # 另外塞进来的（水嘴、门闩、闸板……）没有 spec，要最先问
 	if a.spec.has("tie"): return _tie(a)
 	if a.spec.has("call"): return _call(a)
 	if a.spec.has("of"): return _fiddle(a)
@@ -275,7 +276,6 @@ func press(a: Dictionary) -> bool:
 			main.people.law.sfx("wood_knock")
 			_look(a.spec.get("look_no", null), 0.0, a.reel.long("no"))
 		return false
-	if a.has("by"): return a.by.run(a.run)
 	if a.run != "": return area.gou != null and area.gou.run(a.run)
 	if a.spec.get("wait", "") == "roar" and a.get("reel") and not _covered():
 		if a.reel.play(str(a.spec.early)): _look(a.spec.get("look", null), 0.0, a.reel.long(str(a.spec.early)) - 0.3)
