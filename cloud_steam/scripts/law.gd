@@ -863,14 +863,14 @@ const HAND_BACK := 0.3        # 拿到一件，缩回来几秒，再够下一件
 const LATE := 0.35            # 拿走以后多久才响
 var _grab := {}               # 正伸着手：{table, t 伸了几秒，负的 = 正往回缩}
 
-## 被抓了搜身。偷来的里头有一块布，别的都裹在布里：只翻到这块布，扣下，别的还在包里。布没了，下一回就全翻出来
+## 被抓了搜身。包里有一块布（偷的、买的、换的都算），偷来的都裹在布里：只翻到这块布，扣下，别的还在包里。布没了，下一回就全翻出来
 func frisk(key: String) -> Dictionary:
 	return eco.seize(key, WRAP)
 
 ## 这会儿搜身会翻出什么 {物品: 个数}：和 frisk() 拿走的一样，先演给她看用
 func loot() -> Dictionary:
 	var all: Dictionary = eco.stolen()
-	return {WRAP: 1} if all.has(WRAP) else all
+	return {WRAP: 1} if not all.is_empty() and eco.count(WRAP) > 0 else all
 
 ## 扣下的装在布包里，还在路上（drone.gd）：包、存档里已经算在桌上了，只是还没摆出来，也拿不着
 func send(t: Dictionary, what: Dictionary) -> void:

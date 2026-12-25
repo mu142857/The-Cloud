@@ -505,7 +505,7 @@ func _simple() -> void:
 		ok(e.rates(pid).is_empty(), "%s 还在私下换钱" % pid)
 		ok(e.has(pid).carries.is_empty() and not e.has(pid).stock.has("tax_bill"), "%s 身上还有印章或税单" % pid)
 		ok(not e.has(pid).purse.has("coin"), "%s 有新钱：现在新钱应该全在抽屉里" % pid)
-		if e.is_local(pid): ok(e.who(pid).takes == {"shard": 1, "coin": 4}, "%s 收的钱和别人不一样" % pid)
+		if e.is_local(pid): ok(e.who(pid).takes == {"shard": 1, "coin": 4, "stamped_shard": 2}, "%s 收的钱和别人不一样" % pid)
 	ok(e.planet().people.has(e.planet().bank.clerk), "银行没有人")
 	ok(e.buy("manyi", "jar", {"shard": 3}).ok and e.buy("dage", "ration", {"shard": 9}).why == "refused" and e.buy("dage", "ration", {"coin": 1}).ok, "谁收什么钱不对")
 	ok(not e.exchange("bank", "gravel", 3).get("ask_name", false) and e.count("coin") == 3, "换钱还要登记姓名")

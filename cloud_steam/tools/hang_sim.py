@@ -395,7 +395,7 @@ class Dangle:
         for i, g in enumerate(s.d["bits"]):
             u = math.floor(s.clock / .1 + 1e-5) * .1 - (TOWN_X + g["at"][0] + g["cell"][2] / 2) / 95 + 50 - g["late"]; soft = g["kind"] == "布"; wind = wave(u, g["period"]) * g["most"]; low = wave(u - g["period"] * .16, g["period"]) * g["most"] if soft else wind
             for k in range(g["cell"][3]):
-                q = clamp((k + g["at"][1] - g["hold"]) / g["long"], 0, 1); s.off[i][k] = rnd(lerp(s.a[i][0] + wind, s.tail[i][0] + low, q) * q ** 1.3) if soft else rnd((s.a[i][0] + wind) * q)
+                q = clamp((k + g["at"][1] - g["hold"]) / g["long"], 0, 1); s.off[i][k] = rnd(lerp(s.a[i][0] + wind, s.tail[i][0] + low, q) * q ** 1.3) if soft else rnd((s.a[i][0] + wind) * (math.sin(math.pi * q) if "pin" in g else q))
     def paint(s, back, main): [rows(back if "tie" in s.d else main, g["cell"], *g["at"], s.off[i]) for i, g in enumerate(s.d["bits"])]
 
 
@@ -635,8 +635,10 @@ FILMS = {
         todo=[("等", .3), ("走", 2080), ("等", 1.), ("跳",), ("等", 1.4), ("跑", 1560), ("等", 9)]),
     "葡萄桥": dict(names=["葡萄", "葡萄桥", "茶棚"], blocks=("沟口",), road=[[[1300, 800], [1560, 826], [1830, 836], [2100, 826], [2380, 800]]], x=2020, sec=10,
         todo=[("等", .3), ("走", 2230), ("等", .8), ("跳",), ("等", 1.4), ("跑", 1950), ("等", 9)]),
-    "葡萄": dict(names=["葡萄", "葡萄桥"], blocks=("沟口",), road=[[[1300, 800], [1560, 826], [1830, 836], [2100, 826], [2380, 800]]], x=1690, sec=8,
-        todo=[("等", .3), ("走", 1880), ("等", .8), ("跳",), ("等", 1.6), ("跑", 1720), ("等", 9)]),
+    "葡萄": dict(names=["葡萄", "葡萄桥"], blocks=("沟口",), road=[[[1300, 800], [1560, 826], [1830, 836], [2100, 826], [2380, 800]]], x=1590, sec=10,
+        todo=[("等", .3), ("走", 1880), ("等", .8), ("跳",), ("等", 1.6), ("跑", 1640), ("等", 9)]),
+    "垂根": dict(names=["垂根"], blocks=("半腰", "沟底"), road=[[[1470, 2030], [1820, 2030], [2100, 2030]]], x=1800, y=2030, sec=7,
+        todo=[("等", .5), ("走", 2010), ("等", 9)]),
     "豆架": dict(names=["豆架"], blocks=("沟底",), road=[[[1470, 2240], [1820, 2250], [2000, 2253]]], x=1660, y=2240, sec=9,
         todo=[("等", .3), ("走", 1900), ("等", 1.2), ("跑", 1770), ("等", 9)]),
     "吊床": dict(names=["吊床1", "吊床2", "吊床3", "吊床台"], blocks=("半腰",), road=[[[1990, 1560], [2420, 1560]], [[2060, 1524], [2118, 1524]], [[2146, 1524], [2204, 1524]], [[2262, 1524], [2320, 1524]]], x=2020, sec=9,

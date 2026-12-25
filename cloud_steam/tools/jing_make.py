@@ -363,7 +363,7 @@ def fourth():
     global n_front
     book, d = read(REDO / "新件/会动/会动.json"), REDO / "新件"
     for n, part in (("泥燕窝", "集市"), ("燕子_动", "集市"), ("染线_动", "集市"), ("石柱", "集市"), ("鱼篓", "集市"), ("石锚", "集市"), ("棚杆", "集市"), ("线轴", "暗上"), ("芦苇_动", "集市"), ("吊板_动", "集市"), ("锔钉", "暗上"), ("沉石", "暗渠")):
-        q = book[n]; im = Image.open((d / "会动" if n.endswith("_动") else d) / f"{n}.png").convert("RGBA"); (w, h), c = q["size"], q.get("cells", 1); assert list(im.size) == q.get("sheet", [w * c, h]), n
+        q = book[n]; im = Image.open(moved.held((d / "会动" if n.endswith("_动") else d) / f"{n}.png")).convert("RGBA"); (w, h), c = q["size"], q.get("cells", 1); assert list(im.size) == q.get("sheet", [w * c, h]), n
         body = np.concatenate([np.asarray(swing.pose(im, (w, h), q["hang"], flat=f)) for f in (-1, 0, 1)], 1) if "hang" in q else im
         more = {k: q[k] for k in ("sheet", "hang", "cells", "wind", "sway", "start") if k in q}
         if any("kick" in b for b in q.get("hang", {}).get("bits", [])): more["kick"] = [0] * 30      # 不是格子：stream.gd 借它的长度计时，三秒里跟着她摆一下（_shove）

@@ -222,9 +222,11 @@ def ding(p=None):
         q = p[which]; s0 = (nx+(5 if which == 'far' else -4), ny+3.4)
         if q == 'hang': q = (s0[0]+(2.4 if which == 'far' else -2.4)-w*.6, s0[1]+11.6)
         if q == 'jar': q = (J[0]+(18.6 if which == 'far' else .8), J[1]+13.6) if J[1] < 16 else (J[0]+(15 if which == 'far' else 2.4), J[1]+(15.4 if which == 'far' else 12))      # 顶着时托两边，端在身前时一手抄底一手扶腰
+        if q == '罐底': q = (J[0]+3.4, J[1]+16.4)                                                             # 飞碟来了：一只手从底下托着，一只手够上去扶住罐口
+        if q == '罐口': q = (J[0]+15, J[1]+4.6)
         return s0, (q[0], min(q[1], 60.4))
     def armof(which):
-        s = ly(); a, q = hand(which); d = np.hypot(q[0]-a[0], q[1]-a[1]); up = q[1] < a[1]-10; hang = p[which] == 'hang'; m = bend(a, q, 13.6 if hang else max(17, d*1.3), (-1 if which == 'near' else 1) if up else (1 if which == 'near' else -1) if hang else 1); R = TWIG if which == 'near' else TWIG[:4]
+        s = ly(); a, q = hand(which); d = np.hypot(q[0]-a[0], q[1]-a[1]); up = q[1] < a[1]-10; hang = p[which] == 'hang'; m = bend(a, q, 13.6 if hang else max(17, d*(1.16 if p[which] == '罐口' else 1.3)), (-1 if which == 'near' else 1) if up else (1 if which == 'near' else -1) if hang else 1); R = TWIG if which == 'near' else TWIG[:4]
         if not up and not hang and m[1] < min(a[1], q[1])+1.5: m[1] = min(a[1], q[1])+1.5
         arm(s, f'{a[0]},{a[1]},2.5 {m[0]:.2f},{m[1]:.2f},2 {q[0]},{q[1]},1.5', R, 4); x, y = q; f = 1 if q[0] >= a[0] else -1
         for ex, ey in (((-1.6, 3), (.4, 3.8), (2.2, 2.8)) if hang else ((3.4*f, -1.4), (3.8*f, .6), (2*f, 2.4))): lm(s, f'{x},{y},1.3 {x+ex*.6},{y+ey*.6},.9 {x+ex},{y+ey},.6', R[1:], 2)                  # 三根枝梢当手指
@@ -667,7 +669,13 @@ def gek(p=None):
     if p['point'] is not None:                                                                         # 数糖：胳膊肘坠着，小臂抬平，只伸一根指头，朝缸那边一下一下点
         s = ly(); (x0, y0), (x, y), a = (42+b, 42+d), p['far'], np.radians(p['point']); mx, my = (x0+x)/2-1.4, max(y0, y)+4.4; arm(s, f'{x0},{y0},2.8 {mx},{my},2.2 {x},{y},1.7', GEK, 4, sh=ROSE[0]); v(s, f'{x-2},{y-1.4} {x+.8},{y-1.8} {x+2},{y+.4} {x+.4},{y+2.2} {x-1.8},{y+1.6}', GEK[1:], 2)
         lm(s, f'{x+.6},{y+.8},1.1 {x+3*np.cos(a)},{y+3*np.sin(a)},.9 {x+6*np.cos(a)},{y+6*np.sin(a)},1.35', GEK[1:], 2); lm(s, f'{x+.6},{y+2},1 {x+2.4},{y+3},1', GEK[:4], 1); lm(s, f'{x-.6},{y-1.4},1 {x+.8},{y-3.2},.9', GEK[1:], 1); L.append(s)
-    z = armof((36.6+b, 41.4+d), p['near'], GEK, -1 if p.get('mum') == 2 else 1, ROSE[0]); p.get('mum') and h.cast(z.a, GEK[0], 0, 1); L.append(z); return L
+    z = armof((36.6+b, 41.4+d), p['near'], GEK, -1 if p.get('mum') == 2 else 1, ROSE[0]); p.get('mum') and h.cast(z.a, GEK[0], 0, 1); L.append(z)
+    if p.get('mum') == 2:                                                                                # 按在嘴上的那只手整只糊着糖，指头张开贴在脸上，手腕底下坠一滴。不然手和脸一个颜色，1 倍看不出是手
+        s = ly(); x, y = p['near'][0]+2.6, p['near'][1]-.4; C = ['#6e3f28', '#8f5631', '#b0713c', '#cc9450', '#e6bd78']
+        for ang, l in ((-164, 5), (-118, 5.8), (-70, 6), (-20, 5.6)): c, z = np.cos(np.radians(ang)), np.sin(np.radians(ang)); lm(s, f'{x+c},{y+z},1.1 {x+c*l*.7},{y+z*l*.7},.8 {x+c*l},{y+z*l},1.5', C, 2, sh=GEK[0])
+        v(s, f'{x-2.6},{y-1.4} {x+.4},{y-2.2} {x+2.8},{y-.8} {x+2.4},{y+1.8} {x-.4},{y+2.6} {x-2.6},{y+1.2}', C, 3); lm(s, f'{x+.6},{y+2},1.1 {x+.8},{y+4.4},.8 {x+.8},{y+6},1.2', SYR, 2)
+        L.append(s)
+    return L
 LRP = {0: dict(head=(47, 29.6), lean=1.6, tilt=7, snout=3), 1: dict(yaw=1, side=1, head=(45, 28.8), lean=.9, snout=1.6), 2: dict(yaw=2, head=(39.6, 30.4), lean=-.4, dy=.6), 3: dict(yaw=3, side=-1, head=(34.6, 31), lean=-1.6, snout=1.6, tail=-1, sway=-1.6), 4: dict(turn=1, head=(32, 33.4), lean=-2.6, tilt=9, snout=3, tail=-1, sway=-2.6)}      # 看哪边，脖子就往哪边探
 LR = lambda i, **k: {**dict(near=(45, 47.4), far=(51, 45.6), pull=.7), **LRP[i], **k}; TB = lambda **k: {**dict(pole=2, pull=0, head=(43, 21.6), tilt=-8, mouth=2.4, lean=2.4, near=(49.6, 33), far=(60, 32.4), gaze=1), **k}; TC = lambda **k: {**dict(near=(42, 51), pull=0, head=(46.6, 24.4), tilt=9, lean=3, dy=.4, gaze=1), **k}
 TANG = [ # 0 1 拉糖　2 扭头看另一头　3 4 吸气　5 6 喊　7 喊完　8 9 舔眼睛
@@ -1165,7 +1173,7 @@ CHI += [ # 23 眼睛往上 24 一把把布搂过来，蹿直 25 停：抱着布�
     dict(_hug, eyes='-', head=(42.4, 17.6), neck=(37.6, 28.4), slim=1, ant=.6), dict(_hug, eyes='s', head=(42.4, 17.6), neck=(37.6, 28.4), slim=1, ant=.6),
     dict(_hug, eyes='o', head=(41.4, 23), neck=(35.8, 34), slim=.4, chew=1, feel=1, sway=.8), dict(_hug, near=((36.4, 50), (46.4, 46)), far=((46.4, 46.6), (49, 40.4)), eyes='-', head=(42, 18), neck=(37.4, 28.8), slim=1, ant=-.8, sway=.5)]
 DING += [ # 44 眼往上翻 45 两手扶住 46 停：矮下去半截，罐子一点没歪 47 睁眼往上瞧 48 起来一半　空着头：49 50 停 51 52
-    dict(HEAD, eyes='u', neck=(35.4, 38.6), mouth=1), dict(HEAD, near='jar', far='jar', hip=(34.2, 52.6), neck=(35.4, 41.6), eyes='u', mouth=2, skirt=-.6), dict(HEAD, near='jar', far='jar', hip=(33.6, 55), neck=(35, 45.6), eyes='-', mouth=3), dict(HEAD, near='jar', far='jar', hip=(33.6, 55), neck=(35, 45.6), eyes='u', mouth=3), dict(HEAD, near='jar', far='jar', hip=(34.2, 52), neck=(35.4, 41), eyes='s', mouth=1, skirt=.5),
+    dict(HEAD, eyes='u', neck=(35.4, 38.6), mouth=1), dict(HEAD, near='罐底', far='罐口', hip=(34.2, 52.6), neck=(35.4, 41.6), eyes='u', mouth=2, skirt=-.6), dict(HEAD, near='罐底', far='罐口', hip=(33.6, 55), neck=(35, 45.6), eyes='-', mouth=3), dict(HEAD, near='罐底', far='罐口', hip=(33.6, 55), neck=(35, 45.6), eyes='u', mouth=3), dict(HEAD, near='罐底', far='罐口', hip=(34.2, 52), neck=(35.4, 41), eyes='s', mouth=1, skirt=.5),
     dict(eyes='u', mouth=1, neck=(35.4, 39), leaf=-1.6), dict(near=(42.4, 49), far=(33, 50), hip=(33.4, 54.6), neck=(35, 45), eyes='-', mouth=3, leaf=-3.6), dict(near=(42.4, 49), far=(33, 50), hip=(33.4, 54.6), neck=(35, 45), eyes='u', mouth=3, leaf=-3), dict(hip=(34.2, 52), neck=(35.4, 41), eyes='s', mouth=1, leaf=-1)]
 TANG += [ # 31 喊到一半抬头 32 手往嘴上捂 33 停：两手捂着嘴，眼睛往上 34 眼睛先下来 35 松手，糖粘在嘴上扯出丝
     dict(near=(44, 48.6), far=(52, 46), pull=.6, head=(41.6, 28), tilt=-8, mouth=1.4, gaze=2, tail=1), dict(near=(41, 41.6), far=(48.6, 40), pull=.3, yaw=1, side=2, head=(43, 30), dy=1, lean=-.2, mum=1, tail=-1),
@@ -1241,7 +1249,7 @@ NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳�
     'pick': dict(frames=[30, 27, 26, 25, 25, 25, 29, 29, 25, 29, 29, 24, 23, 22, 21, 20, 19], loop=False, note='顶起罐子，1.7 秒。抱住，挣两下，1.1 秒离地'),
     'idle_bare': dict(frames=[30, 30, 31, 31, 42, 42, 43, 43, 43, 43, 42, 33, 33, 33, 33, 31], loop=True, note='空着头站着：眼皮耷下来，身子塌一截，歇过来抹一把汗'),
     'walk_bare': dict(frames=list(range(34, 42)), loop=True, note='空着头走，一格 1.6 像素'),
-    'bow': dict(frames=[44, 44, 45, 46], loop=False, note='飞碟来了：低不了头，两手扶住罐子，膝盖弯下去半截，闭眼。最后一格停住'), 'unbow': dict(frames=[47, 47, 47, 48, 48], loop=False, note='灯走了：眼睛先往上瞧一眼罐子，再直起来'),
+    'bow': dict(frames=[44, 44, 45, 46], loop=False, note='飞碟来了：低不了头，一只手托着罐底，一只手够上去扶住罐口，膝盖弯下去半截，闭眼。最后一格停住'), 'unbow': dict(frames=[47, 47, 47, 48, 48], loop=False, note='灯走了：眼睛先往上瞧一眼罐子，再直起来'),
     'bow_bare': dict(frames=[49, 49, 50], loop=False, note='空着头：抱着自己蹲下去，头顶两片芽合上'), 'unbow_bare': dict(frames=[51, 51, 51, 52, 52], loop=False, note='空着头：睁眼，芽张开，直起来')})}
 ONLY = set()                                            # 这几位的动作整套换掉，旧的一段不留
 def out(n):

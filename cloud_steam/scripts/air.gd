@@ -60,6 +60,7 @@ var _ground := PackedVector2Array()
 var _old_sheets: Callable
 var _tints := {}                     # 上回推的那几个跟着镜头变的颜色，见 _tint()
 var _floor := {}
+var _fire: Node2D                   # 火盆的光（fire_cast.gd）
 var _in := 0.0                       # 她在屋里几成
 var sun: Node2D                      # 会动的太阳光（sun.gd，docs/太阳光.md）：新画面才有，--nosun 关掉。填好光的块里人和影子归它，这里只管景；没填的块照旧
 var press := 0.0                     # 帝国飞碟有多近：0 平常，1 就在头顶。只有 drone.gd 写，灯、长影子、前景的布、路人、居民、环境声自己来读
@@ -129,6 +130,14 @@ func _bind(a: Node2D) -> void:
 		l.z_index = a.chen_z + 1 if near else _world_z() - 1
 		life.append(l)
 		add_child(l)
+	if is_instance_valid(_fire): _fire.queue_free()
+	if sun: sun.by_fire(Vector4())
+	var pot: Node = a.get_node_or_null("火盆")               # brazier.gd，关掉了、没图的时候没有
+	if pot and not pot.is_queued_for_deletion() and pot.has_method("glow") and a.stream:
+		_fire = load("res://scripts/fire_cast.gd").new()
+		_fire.air = self
+		_fire.pot = pot
+		add_child(_fire)
 	_push()
 	_scroll()
 

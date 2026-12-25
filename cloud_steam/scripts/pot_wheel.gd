@@ -45,7 +45,7 @@ var _with_flies: Texture2D                        # 满姨原来那张图，松�
 static var _clean := {}                           # 去掉苍蝇的，一张只算一次
 var _hum: AudioStreamPlayer
 var _was_push := 0
-var _tone := Color.WHITE
+var _tone := Color.WHITE                          # 只给泥：泥有自己的材质，air.gd 不管它。盘子、触手、泥水 air.gd 会染，别再乘
 var _tick := 0.0
 var _wait := 0.0                                  # 在跟前站住几秒了
 
@@ -330,11 +330,11 @@ func _draw() -> void:
 	if _tex == null: return
 	if on and clay.state != CLAY.DONE: _tube(self, _arm(), 0, 99)
 	var i := int(fposmod(clay.turn if clay else 0.0, 1.0 / 6.0) * 6.0 * CELLS) % CELLS
-	draw_texture_rect_region(_tex, Rect2(WHEEL - Vector2(23, 21), CELL), Rect2(Vector2(CELL.x * i, 0), CELL), _tone)
+	draw_texture_rect_region(_tex, Rect2(WHEEL - Vector2(23, 21), CELL), Rect2(Vector2(CELL.x * i, 0), CELL))
 
 func _draw_fore() -> void:
 	if on and clay.state == CLAY.PULL: _tube(_fore, _arm(), 30, 99)
-	for b in _bits: _fore.draw_rect(Rect2((b[0] as Vector2).floor(), Vector2.ONE), WET * _tone)
+	for b in _bits: _fore.draw_rect(Rect2((b[0] as Vector2).floor(), Vector2.ONE), WET)
 
 ## 远的那条触手：从大衣后头出来，贴着盘子从泥背后绕过去，在右边冒上来，尖儿往里卷，贴着泥。走低，才不会跟近的那条并排
 func _arm() -> PackedVector2Array:
@@ -356,7 +356,7 @@ func _tube(to: CanvasItem, p: PackedVector2Array, a: int, z: int) -> void:
 			var r := lerpf(3.6, 1.5, float(i) / p.size())
 			var c: Color = [ARM[0], ARM[2], ARM[3]][layer]
 			var at := p[i] + Vector2(0, [0.5, 0.0, -0.8][layer])
-			_dot(to, at, r - [0.0, 0.7, 1.7][layer], c * _tone)
+			_dot(to, at, r - [0.0, 0.7, 1.7][layer], c)
 
 func _dot(to: CanvasItem, at: Vector2, r: float, c: Color) -> void:
 	if r < 0.4: return

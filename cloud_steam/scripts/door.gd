@@ -17,7 +17,7 @@ const GROW := 0.56
 const SHRINK := 0.54
 const DIM := 0.78
 const FREE := 0.5
-const BAND := 0.62                  # 一格墙从全在到全没，占整段的几成。和 door_part.gdshaderinc 的一样
+const BAND := 0.3                   # 一格墙从全在到全没，占整段的几成。和 door_part.gdshaderinc 的一样
 const LEAF := 0.2                   # 门扇、帘子等她挤过去了才淡
 const AIRY := {"sand_yaopo/peng": 2.0}      # 坯棚大半是空的，数点数出来的比墙真没了的多两成，手动压：没了几成 = 数出来的平方
 const GRID := 12.0                  # 前墙切成多大的格子，每个角各有各的透明度

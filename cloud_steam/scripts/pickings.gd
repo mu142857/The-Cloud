@@ -22,6 +22,7 @@ const TABLE_PIC := "res://art/newlook/pickings/%s_%s.png"
 const PILE_X := -50.0            # 布叠左边离他脚底多远
 const FONT := preload("res://fonts/PixelFont_ui.ttf")
 const WALK := 16.0
+const FAR := -420.0            # 卖空了，顶罐子的最远往西走到哪
 
 var law: Node
 var main: Node
@@ -241,12 +242,15 @@ func _carry(dt: float) -> void:
 		for s in _jars + _heap: s.visible = true
 		if is_instance_valid(p.spare): p.spare.queue_free()
 		p.x = 0.0
-		p.has = true
-		_go("in")
+		p.has = not sold_out("jar_seller")
+		_go("in" if p.has else "away")
 	var n: Node2D = p.node
 	p.t += dt
-	# 罐子摊卖空了：地上的一起淡掉，顶罐子的不再往这儿送，回那头歇着，等进了货再来
+	# 罐子摊卖空了：地上的一起淡掉，顶罐子的不再往这儿送。头上还有一只就接着往西走，顶出她看得见的地方，空着手回来歇着，等进了货再来
 	var out := sold_out("jar_seller")
+	if out and p.has and p.st in ["back", "away"] and law.unseen(n.position):
+		p.has = false
+		_go("home" if p.x < 0.0 else p.st)
 	_yard.modulate.a = move_toward(_yard.modulate.a, 0.0 if out else 1.0, dt / 0.4)
 	if out:
 		if _yard.modulate.a <= 0.0 and is_instance_valid(p.spare):
@@ -268,15 +272,22 @@ func _carry(dt: float) -> void:
 			if p.t >= float(b.put): _go("back")
 		"back":
 			p.x -= WALK * dt
-			if p.x <= 0.0:
-				p.x = 0.0
-				_go("away" if p.has or out else "take")
+			if p.x < -1.0 and not out: _go("in")                 # 往西走着，又进货了：掉头顶回来
+			elif p.x <= (FAR if out and p.has else 0.0): _go("away" if p.has or out else "take")
 		"take":                                                     # 从那一堆里再顶一只
 			if p.t >= float(b.put) - float(b.down) and not p.has:
 				p.has = true
 				if not _heap.is_empty(): _heap.pop_back().queue_free()
 			if p.t >= float(b.put): _go("in")
-		"away": if p.t >= float(b.away) and not out: _go("in" if p.has else "take")
+		"home":
+			p.x += WALK * dt
+			if p.x >= 0.0:
+				p.x = 0.0
+				_go("away")
+		"away":
+			if p.x < 0.0: if not out: _go("in" if p.has else "home")
+			elif out and p.has: _go("back")
+			elif p.t >= float(b.away) and not out: _go("in" if p.has else "take")
 	n._x = float(n.spec.from) + p.x + n._off
 	_yard.position.x = n._off
 
@@ -287,7 +298,7 @@ func _go(st: String) -> void:
 	var anims: Dictionary = porter.node.look.book.anims
 	var how := "idle"
 	match st:
-		"in", "back": how = "walk"
+		"in", "back", "home": how = "walk"
 		"put": how = "put" if anims.has("put") else "haggle"
 		"pick", "take": how = "pick"
 	if how in ["walk", "idle"] and not porter.has and anims.has(how + "_bare"): how += "_bare"

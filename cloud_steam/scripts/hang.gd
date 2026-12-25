@@ -1205,7 +1205,7 @@ class Dangle extends Thing:
 		var moved := false
 		for k in off[i].size():
 			var q := clampf((k + float(g.at[1]) - float(g.hold)) / float(g.long), 0.0, 1.0)
-			var x := roundi(lerpf(a[i].x + wind, tail[i].x + low, q) * pow(q, 1.3)) if soft else roundi((a[i].x + wind) * q)
+			var x := roundi(lerpf(a[i].x + wind, tail[i].x + low, q) * pow(q, 1.3)) if soft else roundi((a[i].x + wind) * (sin(PI * q) if g.has("pin") else q))      # pin：两头都拴着，只鼓当中（垂根）
 			if x != off[i][k]:
 				off[i][k] = x
 				moved = true

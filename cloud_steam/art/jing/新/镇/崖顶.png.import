@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cuhiktw86hxuc"
-path="res://.godot/imported/垂根.png-c16a33431394ac5464a140b4cbad41a9.ctex"
+uid="uid://b886mc6qie830"
+path="res://.godot/imported/崖顶.png-69b8edbe8fe9cca187953c6f5f9a3281.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/newlook/lianggou/垂根.png"
-dest_files=["res://.godot/imported/垂根.png-c16a33431394ac5464a140b4cbad41a9.ctex"]
+source_file="res://art/jing/新/镇/崖顶.png"
+dest_files=["res://.godot/imported/崖顶.png-69b8edbe8fe9cca187953c6f5f9a3281.ctex"]
 
 [params]
 

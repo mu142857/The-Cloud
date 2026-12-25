@@ -265,7 +265,7 @@
     "zhengyi": {
      "kind": "local", "place": "陶瓦镇 面铺",
      "name": {"zh": "蒸姨", "en": "Auntie Steam", "fr": "Tante Vapeur"},
-     "takes": {"shard": 1, "coin": 4},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 8},
      "stock": {"noodles": 3},
      "asks": {"noodles": 2},
@@ -274,7 +274,7 @@
     "manyi": {
      "kind": "local", "place": "陶瓦镇 拉坯铺",
      "name": {"zh": "满姨", "en": "Auntie Man", "fr": "Tante Man"},
-     "takes": {"shard": 1, "coin": 4},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 10},
      "stock": {"clay_bowl": 2, "jar": 2},
      "likes": {"candy": 1}
@@ -282,7 +282,7 @@
     "gangpo": {
      "kind": "local", "place": "陶瓦镇 缸婆家",
      "name": {"zh": "缸婆", "en": "Granny Vat", "fr": "Mamie Jarre"},
-     "takes": {"shard": 1, "coin": 4},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 6},
      "stock": {"jar": 1},
      "likes": {"copper_bell": 1}
@@ -290,7 +290,7 @@
     "tangsao": {
      "kind": "local", "place": "集市 主街",
      "name": {"zh": "糖嫂", "en": "The Candy Seller", "fr": "La marchande de bonbons"},
-     "takes": {"shard": 1, "coin": 4},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 10},
      "stock": {"candy": 3},
      "asks": {"candy": 2},
@@ -299,7 +299,7 @@
     "water_seller": {
      "kind": "local", "place": "集市 西岸",
      "name": {"zh": "卖水的", "en": "The Water Seller", "fr": "Le marchand d'eau"},
-     "takes": {"shard": 1, "coin": 4},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 3},
      "stock": {"tap_handle": 1},
      "asks": {"tap_handle": 2},
@@ -308,7 +308,7 @@
     "jar_seller": {
      "kind": "local", "place": "集市 主街",
      "name": {"zh": "卖罐子的", "en": "The Jar Seller", "fr": "Le marchand de jarres"},
-     "takes": {"shard": 1, "coin": 4},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 10},
      "stock": {"jar": 2, "clay_bowl": 1, "salt": 1},
      "likes": {"melon_strip": 1}
@@ -316,23 +316,25 @@
     "cloth_seller": {
      "kind": "local", "place": "集市 主街",
      "name": {"zh": "卖布的", "en": "The Cloth Seller", "fr": "Le marchand de tissu"},
-     "takes": {"shard": 1, "coin": 4},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 12},
      "stock": {"cloth": 2},
-     "likes": {"blue_stone": 1}
+     "likes": {"blue_stone": 1},
+     "swaps": {"blue_stone": "cloth"}
     },
     "greens_seller": {
      "kind": "local", "place": "集市 主街",
      "name": {"zh": "卖菜的", "en": "The Greens Seller", "fr": "Le marchand de légumes"},
-     "takes": {"shard": 1, "coin": 4},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 8},
      "stock": {"greens": 3, "melon_strip": 1},
-     "likes": {"jar": 1}
+     "likes": {"jar": 1},
+     "swaps": {"jar": "melon_strip"}
     },
     "healer": {
      "kind": "local", "place": "集市 药铺",
      "name": {"zh": "郎中", "en": "The Healer", "fr": "Le guérisseur"},
-     "takes": {"shard": 1, "coin": 4},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 10},
      "stock": {"medicine": 2},
      "likes": {"river_water": 1}
@@ -340,7 +342,7 @@
     "laobie": {
      "kind": "local", "place": "集市 旧货滩",
      "name": {"zh": "老瘪", "en": "Old Dent", "fr": "Vieux Cabossé"},
-     "takes": {"shard": 1, "coin": 4},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 14},
      "stock": {"spring": 1, "copper_bell": 2},
      "likes": {"spring": 1, "commute_card": 1}

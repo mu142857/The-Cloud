@@ -36,7 +36,7 @@ def 近沙():
     罩 = despeck(罩, 3); 罩 = despeck(罩, 3); 罩[:, 0] = 罩[:, -1] = False; g = N.并(clean(np.clip(np.round(clean(i, 3)), 0, 15).astype(int), 3), 14); o = np.zeros((H_, W_, 4), np.uint8); o[..., :3] = p[g]; o[..., 3] = 255; o[~罩] = 0; 换布(720, 330); return o
 if __name__ == '__main__':
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else D; (out / '傍晚').mkdir(parents=True, exist_ok=True); a = 近沙(); Image.fromarray(a).save(out / '近沙.png', optimize=True)
-    _, 对 = 傍晚表([a]); Image.fromarray(染(a, 对)).save(out / '傍晚/近沙.png', optimize=True)
+    _, 对 = 傍晚表([a]); Image.fromarray(提沙(染(a, 对))).save(out / '傍晚/近沙.png', optimize=True)
     if out == D:
         j = json.loads((D / '天.json').read_text()); w = next(l for l in j['层'] if l['名'] == '沙墙')
         j['层'] = [l for l in j['层'] if l['名'] != '近沙'] + [w | {'名': '近沙', '速': [速, .06], '起': 起, '宽': W_, '高': H_}]; j['近沙高'] = [[4400, 高], [5600, 高]]

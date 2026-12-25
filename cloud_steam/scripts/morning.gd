@@ -13,6 +13,9 @@ var main: Node
 var _all := []                         # {node, rect, cells, sec, lit}
 const GLOWS := ["火苗", "灶火", "圆灯", "灶_", "窗_", "早饭火"]
 var _bodies: Array[Sprite2D] = []     # 屋里不会亮的（灯身）：用屋里那份材质。这个节点自己不在屋里那几层，air.gd 会当成屋外的
+var _round: Array[Sprite2D] = []      # 画里本来就吊着、会晃的圆灯：点亮的那片一行一行跟着 hang.gd 挪，光跟着灯心挪
+var _glows: Array[Sprite2D] = []
+var _swing := []                      # {lamp, face 一行一行画的那层, thing, i 第几件, from 灯顶是那件的第几行, glow, x 光原来在哪}
 var _dusk := []                        # 傍晚才点的：{node, cells, sec, at 天黑到几成点上, from 从第几格起}
 var _old := []                         # 平时就有的烟：{w = stream.gd 的那一条, k = 往回扳多少, rect, lit}
 
@@ -56,6 +59,8 @@ func _hang(dir: String, tier: Dictionary) -> void:
 		elif GLOWS.any(func(g: String) -> bool: return str(q["图"]).begins_with(g)): s.material = CanvasItemMaterial.new()      # 自己亮的不跟天色走，air.gd 见了材质就不染
 		elif q["层"] == "屋里": _bodies.append(s)
 		add_child(s)
+		if q["图"] == "圆灯": _round.append(s)
+		if q["图"] == "光": _glows.append(s)
 		if q.has("房"): area.town.fade_with(str(q["房"]), s)          # 她进了这屋，跟着前墙一起淡
 		if q.get("时", "早") == "常": continue
 		if q.get("时", "早") == "晚":
@@ -64,6 +69,34 @@ func _hang(dir: String, tier: Dictionary) -> void:
 			continue
 		_all.append({"node": s, "rect": Rect2(position + s.position, Vector2(s.texture.get_width() / float(q["格"]), s.texture.get_height())), "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "lit": _now()})
 
+## 每只圆灯是 hang.gd 里哪一件
+func _tie() -> void:
+	for s in _round:
+		var mid := s.position + s.texture.get_size() / 2.0
+		for h in area.hangs: for t in h.things:
+			if str(t.d.get("type", "")) != "dangle": continue
+			for i: int in t.d.bits.size():
+				var g: Dictionary = t.d.bits[i]
+				if not Rect2(g.at[0], g.at[1], g.cell[2], g.cell[3]).has_point(mid): continue
+				var q := {"lamp": s, "face": Node2D.new(), "thing": t, "i": i, "from": int(s.position.y - g.at[1]), "glow": null, "x": 0.0, "was": PackedInt32Array()}
+				for l in _glows:
+					var c := l.position + l.texture.get_size() / Vector2(l.hframes, 1) / 2.0
+					if c.distance_to(mid) < 3.0:
+						q.glow = l
+						q.x = l.position.x
+				q.face.use_parent_material = true
+				q.face.draw.connect(_draw_round.bind(q))
+				s.self_modulate.a = 0.0
+				s.add_child(q.face)
+				_swing.append(q)
+	_round.clear()
+
+func _draw_round(q: Dictionary) -> void:
+	var t: Texture2D = q.lamp.texture
+	var rows: PackedInt32Array = q.thing.off[q.i]
+	for k in t.get_height():
+		q.face.draw_texture_rect_region(t, Rect2(rows[clampi(q.from + k, 0, rows.size() - 1)], k, t.get_width(), 1), Rect2(0, k, t.get_width(), 1))
+
 func _now() -> bool:
 	return main.part == "morning"
 
@@ -71,6 +104,14 @@ func _process(_dt: float) -> void:
 	if not _bodies.is_empty() and main.air and main.air.on and main.air.mats.has("indoor"):
 		for s in _bodies: s.material = main.air.mats.indoor
 		_bodies.clear()
+	if not _round.is_empty(): _tie()
+	for q: Dictionary in _swing:
+		if not q.lamp.visible: continue
+		var rows: PackedInt32Array = q.thing.off[q.i]
+		if rows == q.was: continue
+		q.was = rows.duplicate()
+		q.face.queue_redraw()
+		if q.glow: q.glow.position.x = q.x + rows[mini(q.from + 6, rows.size() - 1)]
 	var night: float = main.air.dusk() if main.air else 0.0
 	for q: Dictionary in _dusk:
 		q.node.visible = night >= q.at

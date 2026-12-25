@@ -138,6 +138,21 @@ var _cup_ask := false
 var _cup_i := -1                    # 端碗放哪一格，-1 = 没端
 var _twist := ""                    # 正拧水嘴：slip 拧不动、turn 拧得动
 var _twist_t := 0.0
+var _tend := ""                      # 火盆边上：warm 烤一下 / throw 扔进去 / loath 舍不得
+var _tend_t := 0.0
+var _tend_at := Vector2.ZERO          # 盆口正中
+var _tend_from := Vector2.INF         # 东西原来在哪
+var _tend_cut := Rect2()
+var _tend_on := false                 # 这一拍真在演
+var _tend_cell := Vector2(-1, 0)      # 身子用哪一格，-1 = 照平时
+var _thing := Sprite2D.new()          # 手里那件，夹在大衣和手中间
+var _thing_at := Vector2.INF          # 它的正中在哪，没拿着是 INF
+var _fire := Vector2.INF              # 火盆在旁边：拉大衣、烤火的时候往后让一让
+var _yield := 0.0                      # 让了几格，往背后是正
+var _yield_v := 0.0                    # 这一拍挪多快
+var _turn := -1.0                     # 转身到第几秒
+var _turn_dir := 1
+var _turn_low := true
 var _twist_i := -1                   # 放第 13 行哪一格，-1 = 没在拧
 var _no := -1.0                     # 摇头摇到第几秒
 var _wave := -1.0                   # 挥手挥到第几秒
@@ -194,6 +209,7 @@ var _pad := 0
 var _drops := PackedInt32Array()
 var _lean := PackedFloat32Array()     # 脚心左右各 30 格，地顺下来低几格（_slope 算的）
 var _lean_at := INF
+var _props := {}                     # 撑在台阶上的是哪几条，各多粗
 var _stair := 0                      # 脚下是台阶：低的那边在 -1 左 1 右，0 = 不是台阶
 var _shades: Array[Vector3] = []    # 暗的一段：左、上、多长
 
@@ -217,6 +233,11 @@ func _ready() -> void:
 	_over = _layer(LEGS)
 	_front = _layer(COAT)
 	for c in [_over, _front, _arms]: c.hide()
+	_thing.centered = false
+	_thing.region_enabled = true
+	_thing.hide()
+	_vp.add_child(_thing)
+	_vp.move_child(_thing, _front.get_index())
 	_shade.name = "脚下"
 	_shade.draw.connect(_draw_shade)
 	add_child(_shade)
@@ -376,24 +397,41 @@ func _propped() -> float:
 	if _stair == 0: return 0.0
 	return smoothstep(0.35, 0.65, b.curl_k) * (1.0 - smoothstep(0.88, 1.0, b.curl_k) if state != FREE else 1.0)
 
-## 缩在台阶上：身子只歪一半，低的那边一远一近两条触手撑下去踩着台阶
+## 缩在台阶上：身子只歪一半，低的那边两条触手一前一后踩在两级上，膝弯往外鼓，尖儿卷一点搭在台阶面上
 func _prop() -> void:
+	_props.clear()
 	if _lean_at != b.px: _slope()
 	var e := _propped()
 	if e <= 0.0 or b.roped(b.px) or _tub_on: return
 	var left: bool = _stair * b.facing < 0
-	for i: int in [0 if left else 2, 4 if left else 5]:
+	var steps := _treads()
+	for n in steps.size():
+		var i: int = ([4, 0] if left else [5, 2])[n]          # 近处那条踩远一级，远处那条踩近一级
 		var l := b.legs[i]
-		var dx := 21 if i < 3 else 15
-		while dx > 9 and not (b.floor_at(b.px + dx * _stair) - b.py < 20.0): dx -= 1      # 太低、没地：收近一点
-		var g := b.floor_at(b.px + dx * _stair)
-		if g == INF: continue
-		var end := Vector2(dx * _stair, g - 1.0 - b.py)
+		var at := steps[n]
+		var bend := [Vector2(5, -3), Vector2(at.x, -9), Vector2(at.x + 7.0, at.y - 11.0)] if n == 0 else [Vector2(3, -2), Vector2(at.x - 1.0, -4), Vector2(at.x + 3.0, at.y - 8.0)]
+		_props[i] = 1.0 + 0.6 * e
 		for j in BODY.N:
-			var p := Vector2(6.0 * _stair, -8.0).bezier_interpolate(Vector2((dx + 1.0) * _stair, -11.0), Vector2((dx + 3.0) * _stair, end.y - 9.0), end, j / (BODY.N - 1.0))
+			var u := j / (BODY.N - 1.0)
+			var p: Vector2 = bend[0].bezier_interpolate(bend[1], bend[2], at + Vector2(-1.0, -1.5), minf(u / 0.73, 1.0))
+			if u > 0.73:
+				var w := (u - 0.73) / 0.27
+				p = at + Vector2(-1.0 + 7.0 * sin(w * 1.5), -1.5 + 0.6 * sin(w * 3.1) - 2.6 * w * w * w)
+			p.x *= _stair
 			p.y -= roundf(_drop_at(roundi(p.x)) * b.curl_e)          # 画的时候每一列会跟着身子歪，先减掉
 			l.nodes[j] = l.nodes[j].lerp(Vector2(b.px, b.py) + p, e)
 		l.tip = l.nodes[BODY.N - 1]
+
+## 低的那边够得着的台阶面，远的在前，最多两级：离脚底中线几格（面的正中往里一格半）、低几格
+func _treads() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var from := 4
+	for dx in range(5, 40):
+		if absf(b.floor_at(b.px + dx * _stair) - b.floor_at(b.px + (dx - 1) * _stair)) < 3.0: continue
+		var y := b.floor_at(b.px + from * _stair) - 1.0 - b.py
+		if from >= 5 and dx - 1 >= from and y <= 26.0: out.push_front(Vector2((from + dx - 1) / 2.0 - 1.5, y))
+		from = dx
+	return out.slice(0, 2)
 
 ## 她脚底下画出来的地在哪（世界坐标），影子照它铺。悬空的地方是 INF
 func land_y(x: float) -> float:
@@ -501,6 +539,7 @@ func _free(dt: float, at: Vector2) -> void:
 		_up_k = 0.0
 		_push_k = 0.0
 		_toss_k = 0.0
+		_tend_off()
 		b.aft = 0.0
 		_path.clear()
 	if not player.carried: b.tuck = -float(SQUASH[_door_i])
@@ -536,6 +575,8 @@ func _free(dt: float, at: Vector2) -> void:
 	at = _pushing(dt, at)
 	at = _twisting(at)
 	at = _tossing(dt, at)
+	at.x = _back_off(dt, at.x)
+	_tending(dt, at)
 	if b.mode == "climb":
 		_ladder_x = INF
 		b.let_go(at.y <= _top + 3.0)
@@ -556,7 +597,8 @@ func _free(dt: float, at: Vector2) -> void:
 		b.crouch(dt, at, player.velocity.x, player.duck and player.frozen)
 	else:
 		if _door == "touch" and not b.sneak: b.grab = at + Vector2(player.facing * 15.0, -27.0)
-		b.walk(dt, at, player.velocity.x, player.axis() if player.axis() != 0 else player.auto, player.held("run"))
+		var step: int = player.axis() if player.axis() != 0 else player.auto
+		b.walk(dt, at, player.velocity.x + _yield_v, step if step != 0 else int(signf(_yield_v)), player.held("run"))
 		if not _path.is_empty(): b.legs[5].shown = _path.duplicate()
 		if _push_k > 0.0: b.legs[2].shown = _far_path.duplicate()
 	for p in b.landed: touched.emit(p + Vector2(0, 1), "step" if m != "stop" else "slide", clampf(absf(player.velocity.x) / 225.0, 0.0, 1.0))
@@ -779,6 +821,8 @@ func _handling(dt: float) -> void:
 	if _wave >= 0.0:
 		_wave += dt
 		if _wave >= 1.0 or going or not still or _cup_i >= 0 or _door_i > 0: _wave = -1.0
+	if _tend != "": _open_ask = _open_k > 0.0 and (_tend == "throw" or _tend == "loath" and _tend_t < 0.8)      # 开着就先别合，舍不得了才合上抱住
+	if _tend != "": _open_side = player.facing
 	_open_k = move_toward(_open_k, float(_open_ask), dt / (0.25 if _open_ask else 0.18))
 	if going or not still or _cup_i >= 0 or _wave >= 0.0 or _door_i > 0: _open_k = 0.0
 	_open_ask = false
@@ -933,6 +977,141 @@ func _tossing(dt: float, at: Vector2) -> Vector2:
 	_toss_at = _path[BODY.N - 1]
 	b.grab = b.root_of(b.legs[5]) + (_toss_at - b.root_of(b.legs[5])).limit_length(BODY.STRETCH - 1.0)
 	return at
+
+## 火盆边上的三段，每个物理帧叫一次，不叫就收。t = 这一段第几秒。at = 盆口正中（世界坐标），离她脚底中线 40 格以内，她脸朝着它。太近了她自己往后让：
+## warm 1.9 秒：伸一条触手到盆边烤，1.1 火缩一下，1.2 触手猛地缩回来，甩两下　throw 0.62 秒：触手接住东西，往后一收，0.36 脱手
+## loath 舍不得：触手把东西送到火边，停住，0.8 往回一缩，大衣合上，1.06 抱在怀里，一直抱着等下一步；抱着的时候改叫 throw 就是真扔
+## tex、cut = 那件东西的图和要用的那一块，拿在手里的时候由这里画。from = 它原来挂着的正中，抱着接着扔的不用给
+func tending(how: String, t: float, at: Vector2, tex: Texture2D = null, cut := Rect2(), from := Vector2.INF) -> void:
+	_tend = how
+	_tend_t = t
+	_tend_at = at
+	_tend_from = from
+	_tend_cut = cut
+	if tex != null:
+		_thing.texture = tex
+		_thing.region_rect = cut
+
+## 在火盆边上拉着大衣的时候，每个物理帧叫一次：大衣拉开一边有 35 格宽，会挡住火盆，她自己往后退到离盆 50 格，不叫了走回来（player.position 不动）。
+## tending 的时候不用叫，它自己会让
+func by_fire(at: Vector2) -> void: _fire = at
+
+## 手里那件的正中在哪（世界坐标），没拿着、脱手了是 INF。throw 过了 0.36 秒，东西从上一次问到的地方飞出去
+func tend_at() -> Vector2: return _thing_at
+
+## 听见动静，一愣，眨一下眼，转过去低头看，叫一次，0.7 秒。dir = 往哪边，low = 转过去以后低不低头（看远处、看高处给 false）。player.facing 由这里在 0.15 秒改。走开就算了
+func turn_to(dir: int, low := true) -> void:
+	_turn = 0.0
+	_turn_low = low
+	_turn_dir = dir
+	b._hat_v -= 26.0
+
+## 触手的几个样子：第几秒，两个弯的地方、尖儿，都从脚底中线量，往前是正
+const REST := [Vector2(17, -6), Vector2(21, -9), Vector2(17, -4)]
+
+func _tend_keys(g: Vector2) -> Array:
+	var over := [Vector2(g.x * 0.8, -2), Vector2(g.x - 8.0, g.y - 8.0), g]      # 从底下伸出去，在盆边弯过来
+	match _tend:
+		"warm": return [[0.0] + REST, [0.45] + over, [1.2] + over, [1.3, Vector2(21, -4), Vector2(27, -19), Vector2(13, -23)], [1.65, Vector2(21, -4), Vector2(26, -16), Vector2(14, -19)], [1.9] + REST]
+		"throw": return [[0.0] + REST, [0.12, Vector2(20, -4), Vector2(27, -10), Vector2(19, -15)], [0.28, Vector2(24, -2), Vector2(31, -9), Vector2(14, -12)],
+			[0.37, Vector2(22, -4), Vector2(29, -30), Vector2(clampf(g.x * 0.7, 15.0, 24.0), -35)], [0.46, Vector2(24, -4), Vector2(34, -27), Vector2(31, -22)], [0.62] + REST]
+	return [[0.0] + REST, [0.12, Vector2(20, -4), Vector2(27, -10), Vector2(19, -15)], [0.5] + over, [0.62, over[0], over[1] + Vector2(1, 3), g + Vector2(2, 3)], [0.8] + over, [1.0, Vector2(23, -3), Vector2(29, -12), Vector2(19, -15)], [1.2] + REST]
+
+## 离火盆太近就退开：烤火要 34 格，拉大衣要 50 格
+func _back_off(dt: float, x: float) -> float:
+	var f := float(player.facing)
+	var to := _tend_at if _tend != "" else _fire
+	var want := 0.0
+	if to != Vector2.INF and player.state == "ground" and absf(player.velocity.x) <= 40.0:
+		want = clampf((34.0 if _tend == "warm" else 50.0) - (to.x - x) * f, 0.0, 40.0)
+		if not (b.floor_at(x - f * (want + 14.0)) < INF): want = minf(want, 14.0)      # 背后没地了
+	_fire = Vector2.INF
+	var was := _yield
+	_yield = move_toward(_yield, want, 95.0 * dt)
+	_yield_v = -f * (_yield - was) / dt
+	return x - f * roundf(_yield)
+
+func _tend_off() -> void:
+	_tend = ""
+	_tend_on = false
+	_tend_cell.x = -1.0
+	_thing_at = Vector2.INF
+	_turn = -1.0
+	if player.carried or player.state == "climb": _yield = 0.0
+
+func _tending(dt: float, at: Vector2) -> void:
+	var still: bool = player.state == "ground" and absf(player.velocity.x) <= 40.0 and b.flat <= 0.02 and _door_i == 0 and _cup_i < 0
+	var how := _tend
+	if not still: return _tend_off()
+	_tend_on = how != ""
+	_tend_cell.x = -1.0
+	_thing_at = Vector2.INF
+	if _turn >= 0.0 and how == "": return _turning(dt)
+	_turn = -1.0
+	if how == "": return
+	_take = Vector2.INF
+	var t := _tend_t
+	var f := float(player.facing)
+	var g := Vector2(maxf((_tend_at.x - at.x) * f - 8.0, 13.0), _tend_at.y - at.y - 7.0)
+	var keys := _tend_keys(g)
+	_tend = ""
+	var i := 0
+	while i < keys.size() - 2 and t >= keys[i + 1][0]: i += 1
+	var k := smoothstep(0.0, 1.0, (t - keys[i][0]) / (keys[i + 1][0] - keys[i][0]))
+	var c1: Vector2 = keys[i][1].lerp(keys[i + 1][1], k)
+	var c2: Vector2 = keys[i][2].lerp(keys[i + 1][2], k)
+	var tip: Vector2 = keys[i][3].lerp(keys[i + 1][3], k)
+	if how == "warm":
+		var near := smoothstep(0.4, 0.55, t) * (1.0 - smoothstep(1.15, 1.2, t))      # 翻过来翻过去地烤
+		tip += Vector2(sin(t * 9.0) * 1.5, cos(t * 9.0) * 2.0) * near
+		c2.y += sin(t * 9.0 + 1.0) * 3.0 * near
+		tip.x += 3.5 * sin((t - 1.3) * 38.0) * smoothstep(1.28, 1.32, t) * (1.0 - smoothstep(1.4, 1.7, t))      # 烫着了，甩两下
+		_tend_cell = Vector2(0 if t >= 1.2 and t < 1.55 else 1, 14)
+	elif how == "throw":
+		_tend_cell = Vector2(1, 14)
+		if _open_k <= 0.0: b.tuck = roundf(-3.0 * smoothstep(0.1, 0.26, t) * (1.0 - smoothstep(0.28, 0.38, t)))
+		if t < 0.36: _thing_at = _held_at(at, f, tip, t)
+	elif t < 1.06:
+		tip.x += 0.8 * sin(t * 45.0) * smoothstep(0.5, 0.55, t) * (1.0 - smoothstep(0.75, 0.8, t))      # 停在火边，手在抖
+		_tend_cell = Vector2(1 if t < 0.92 else 2, 14)
+		_thing_at = _held_at(at, f, tip, t)
+	else:
+		_tend_cell = Vector2(3 if t < 1.7 else 4, 14)
+		_thing_at = _cell_to(Vector2(49, 47 if t < 1.7 else 46)) + Vector2(1 if f < 0.0 else 0, 0) - _tend_cut.size / 2.0 * Vector2(f, 1.0)
+	if how != "warm" and t >= 1.2: return                    # 抱住了，触手踩回地上
+	_path.clear()
+	var a := Vector2(9.0, -15.0)
+	for j in BODY.N:
+		var p := a.bezier_interpolate(c1, c2, tip, j / (BODY.N - 1.0))
+		_path.append(at + Vector2(p.x * f, p.y))
+	b.grab = b.root_of(b.legs[5]) + (_path[BODY.N - 1] - b.root_of(b.legs[5])).limit_length(BODY.STRETCH - 1.0)
+
+## 触手尖上的那件：头 0.12 秒从原来挂着的地方落到尖儿上
+func _held_at(at: Vector2, f: float, tip: Vector2, t: float) -> Vector2:
+	var here := at + Vector2(tip.x * f, tip.y + 2.0 - _tend_cut.size.y / 2.0)
+	var from := _tend_from if _tend_from != Vector2.INF else _cell_to(Vector2(49, 46)) - _tend_cut.size / 2.0 * Vector2(f, 1.0)
+	var u := clampf(t / 0.12, 0.0, 1.0)
+	return Vector2(lerpf(from.x, here.x, u), lerpf(from.y, here.y, u * u))
+
+func _turning(dt: float) -> void:
+	_turn += dt
+	if _turn >= (0.7 if _turn_low else 0.2) or _open_k > 0.0:
+		_turn = -1.0
+		return
+	if _turn >= 0.15 and player.facing != _turn_dir:
+		player.facing = _turn_dir
+		b.facing = _turn_dir
+		b._hem_v += _turn_dir * -34.0
+		b._hatx_v += _turn_dir * -16.0
+	if _turn >= 0.1 and _turn < 0.2: b.tuck = -2.0
+	_tend_cell = Vector2(0, 14) if _turn < 0.1 else Vector2(6, 0) if _turn < 0.2 else Vector2(1, 14)
+
+func _show_tend(x: float, left: int) -> void:
+	var hug := _tend_cell.y == 14.0 and _tend_cell.x >= 2.0
+	var place := Vector3(x, 30.0 if hug else 30.0 + roundf(b.bob) - b.tuck, left)
+	_show_still(_tend_cell, place, b.hem_x * b.facing)
+	_put(_coat, {"hat": Vector2(roundf(b.hat_x * b.facing), roundf(b.hat))})
+	if hug: _put(_front, {"place": place, "cell": _tend_cell + Vector2(3, 0), "bend": 0.0, "sway": 0.0, "push": Vector2.ZERO, "puff": 0.0, "lean": 0.0, "sit": 0.0, "hat": Vector2.ZERO})
 
 ## 顶着大东西往前推，每个物理帧叫一次，不叫就收。dir = 往哪边推（-1 / 1），speed = 东西这一刻走多快，越慢越使劲，0 = 顶着没动。
 ## 东西离她脚底中线 3 格（最近的边）、肚子最鼓的地方离地 15 格。身子自己往后让 11 格，player.position 不用管
@@ -1177,20 +1356,21 @@ func _show() -> void:
 	var tug: bool = not _path.is_empty() and b.mode == "ground" and b.flat <= 0.02 and (_door_i == 0 or _haul_low and _door_i == SQUAT)
 	var roll: bool = _door_i >= 5 and b.mode == "ground" and not (tug and _haul_k > 0.5)                  # 最矮的门洞：卷成三个圆卷
 	if roll: b.rolls()
+	_props.clear()
 	if curl:
 		_lean_at = INF
 		_prop()
 	for l in b.legs:
-		var thin := (2.1 if l.i == 4 else 1.6) if climb else 1.8 if l.i == 5 and not _path.is_empty() and b.mode == "ground" else 1.0      # 拽着、够着的那条使着劲，尖儿也粗一点
+		var thin: float = (2.1 if l.i == 4 else 1.6) if climb else 1.8 if l.i == 5 and not _path.is_empty() and b.mode == "ground" else _props.get(l.i, 1.0)      # 拽着、够着的那条使着劲，尖儿也粗一点
 		var long: float = b.tube(l, _data, thin)
 		var where := 0.0
 		if roll: where = 3.0
-		elif l.i == 5 and (_up_k > 0.0 or _toss_k > 0.0) and not _path.is_empty(): where = 3.0
+		elif l.i == 5 and (_up_k > 0.0 or _toss_k > 0.0 or _tend_on) and not _path.is_empty(): where = 3.0
 		elif _push_k > 0.0 and l.i not in [2, 5] or _toss_k > 0.0 and l.i != 5: where = 1.0      # 往后蹬着地的几条，根不许从大衣后头冒出来
 		elif climb or b.mode == "hang" or (_door_i > 0 or _suck > 0.0) and not curl: where = 1.0
 		elif curl: where = 1.0 if b.curl_e < 0.1 and b.flat < 0.5 else 3.0 if l.far else 2.0
 		elif l.i == 5 and b.grab != Vector2.INF: where = 4.0
-		if curl and (_tub_on and l.i in [3, 5] or l.hold > 0.0): where = 3.0
+		if curl and (_tub_on and l.i in [3, 5] or l.hold > 0.0 or _props.get(l.i, 1.0) > 1.25): where = 3.0
 		_data[SIZE.x * 2 + l.i] = Vector4(float(l.far), long, where, 0.0 if lash and l.i in [1, 4] else 1.0)
 		var a := Vector2(INF, INF)
 		var z := Vector2(-INF, -INF)
@@ -1219,6 +1399,8 @@ func _show() -> void:
 	_data_tex.update(_data_image())
 	var both := {"hem": hem, "cut": cut}
 	_over.visible = curl or b.grab != Vector2.INF
+	_thing.visible = _thing_at != Vector2.INF and b.mode == "ground" and b.flat <= 0.02
+	if _thing.visible: _thing.position = (_thing_at - _tend_cut.size / 2.0).round() - Vector2(b.px, b.py) + FOOT
 	_put(_under, both)
 	_put(_under, {"last": 3 if curl else 5 if _over.visible else 6, "order_a": Vector4(0, 1, 2, 4 if climb else 3), "order_b": Vector2(3 if climb else 4, 5)})
 	if climb:
@@ -1230,7 +1412,7 @@ func _show() -> void:
 	# 大衣
 	_coat.visible = not climb
 	_arms.visible = climb
-	_front.visible = curl or b.flat > 0.02 or _open_k >= 1.0 or tug and (_haul_k > 0.5 and not _haul_let or _toss_k > 0.5 and _toss > 0.76)
+	_front.visible = curl or b.flat > 0.02 or _open_k >= 1.0 or _tend_cell.x >= 2.0 and _tend_cell.y == 14.0 and _open_k <= 0.0 or tug and (_haul_k > 0.5 and not _haul_let or _toss_k > 0.5 and _toss > 0.76)
 	if lash:
 		for c: CanvasItem in [_coat, _arms, _front]: c.hide()
 	elif climb: _show_arms(x, left)
@@ -1249,6 +1431,7 @@ func _show() -> void:
 		_show_low(Vector2(x, 30.0 + roundf(b.bob * 0.5)), left, n, minf(b.flat, _behind_her()), roundf(b.flat * (3.0 if absf(b.vel) > 8.0 else 1.0)) * f)
 	elif _twist_i >= 0: _show_still(Vector2(_twist_i, 13), Vector3(x, 30.0, left), 0.0)
 	elif _cup_i >= 0 or _wave >= 0.0 or _open_k > 0.0 or _no >= 0.0: _show_handling(x, left)
+	elif _tend_cell.x >= 0.0 and b.mode == "ground": _show_tend(x, left)
 	elif _door_i > 0 and b.mode == "ground" and not (tug and _haul_k > 0.5): _show_still(Vector2(_door_i - 1, 7), Vector3(x, 30.0, left), 0.0)
 	elif _suck > 0.0 and b.mode == "ground": _show_still(Vector2(6 + int(_suck / MS) % 4, 7), Vector3(x, 30.0, left), 0.0)
 	elif tug and _haul_k > 0.5: _show_haul(x, left)

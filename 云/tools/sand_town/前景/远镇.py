@@ -36,6 +36,15 @@ def 样(x, y, 行们, 货, 影长=0):      # 小人小物：# 本体、o 轮子�
     for j, 行 in enumerate(行们):
         for i, c in enumerate(行):
             if c != '.': 右 = i + 1 >= len(行) or 行[i + 1] in '._'; 点(x + i, y - len(行们) + 1 + j, 牛影 if c == '_' else 货 if c == '+' and not 右 else 牛亮 if 右 and c != 'o' else 牛)
+def 散路(前):
+    """路走到近处散进沙地：横着飘过来的沙一片片盖上去，越近盖得越多，路边先缺口，后来只剩几块踩实的土和两截车辙，图底以前全没了。以前是到图底一刀平"""
+    from scipy.ndimage import gaussian_filter, label
+    q = np.random.default_rng(34); n = gaussian_filter(q.normal(size=(H, W)), (1.5, 11)) + .55 * gaussian_filter(q.normal(size=(H, W)), (1., 4)) * .5; n = n.ravel().argsort().argsort().reshape(H, W) / (H * W)          # 0～1，横着长的一片片
+    m = (a != 前).any(2) & (Y > 平 + 40); s = np.clip((Y - 平 - 72) / 68, 0, 1); s = s * s * (3 - 2 * s); 左 = np.where(m.any(1), m.argmax(1), 0)[:, None]; 右 = np.where(m.any(1), W - m[:, ::-1].argmax(1), 1)[:, None]; u = np.clip(np.minimum(X - 左, 右 - X) / np.maximum((右 - 左) / 2, 1), 0, 1)
+    留 = 1.10 - 1.16 * s ** 1.6 - .55 * (1 - u) ** 2 * np.clip((Y - 平 - 40) / 40, 0, 1); 沙 = m & (n > 留)
+    def 去碎(z, 小): l, _ = label(z); c = np.bincount(l.ravel()); return z & (c[l] >= 小)
+    沙 = 沙 | (m & ~沙 & ~去碎(m & ~沙, 14)); 沙 = 去碎(沙, 9); 薄 = m & ~沙 & (n > 留 - .13)          # 薄：沙盖得薄的一圈，颜色在路和沙地中间
+    剩 = 去碎(m & ~沙, 12); 沙 |= m & ~剩; 薄 &= 剩; a[薄] = (212, 163, 137, 255); a[沙] = 前[沙]
 卧牛 = ('.#........', '##..####..', '.########.', '__########'); 停车 = ('....+++++..', '...+++++++.', '.#########.', '#...oo.oo..', '____oo_oo..'); 篷 = ('.....#....', '....+++...', '...+++++..', '..++++++#.', '__++++++##')
 def 画():
     # 盐场：一片碎白，两头碎、中间密，每一截都短，截和截错开，不连成线；盐堆是矮矮三个尖，脚下空一行才有碎光，别跟光连成框
@@ -68,12 +77,14 @@ def 画():
     # 赶集路：从镇口弯过来，越近越宽
     P = np.array([(268, 平 + 7), (300, 平 + 13), (322, 平 + 20), (292, 平 + 29), (236, 平 + 38), (214, 平 + 50), (262, 平 + 66), (340, 平 + 80), (404, 平 + 100), (440, 平 + 136), (452, 平 + 170)], float); t = np.linspace(0, len(P) - 1, 900); i = np.clip(t.astype(int), 0, len(P) - 2); f = (t - i)[:, None]; g = lambda k: P[np.clip(i + k, 0, len(P) - 1)]
     C = .5 * (2 * g(0) + (g(1) - g(-1)) * f + (2 * g(-1) - 5 * g(0) + 4 * g(1) - g(2)) * f ** 2 + (3 * g(0) - g(-1) - 3 * g(1) + g(2)) * f ** 3)
+    前 = a.copy()
     for x, y in C: k = (y - 平) / 114; w = 2.5 + 24 * k; h = .6 + 3.4 * k; m = (np.abs(X - x) < w) & (np.abs(Y - y) < h); 填(m & ((np.abs(X - x) < w - 4 * k - r.uniform(0, 4 + 7 * k)) | (r.uniform() < .25)), tuple(int(u + (v - u) * min(1, k * 1.15)) for u, v in zip(路, (225, 180, 150))))
     
     for d, s in ((-.46, 0), (-.40, 9), (.28, 4), (.35, 13)):      # 车辙：来回压的，深一段浅一段
         for j, (x, y) in enumerate(C): k = (y - 平) / 114; y > 平 + 30 and math.sin(j / 23 + s) + .6 * math.sin(j / 7.7 + s * 2) > -.1 and y < H and a[min(H - 1, int(y)), int(np.clip(x, 0, W - 1)), 3] and 点(x + d * (2.5 + 24 * k) + math.sin(j / 15 + s), y, (216, 168, 140))
     for i in range(46):                                         # 路边踩散的土、草根
         x, y = C[r.integers(300, 900)]; k = (y - 平) / 114; d = r.choice((-1, 1)) * (2.5 + 24 * k) * r.uniform(.95, 1.35); [点(x + d + u, y + r.uniform(-1, 1), 路边) for u in range(int(1 + 4 * k))]
+    散路(前)
     # 路边歇脚的一伙：两辆卸了牛的车，两头卧着的牛，一顶小篷子
     样(172, 平 + 47, 停车, (178, 110, 86)); 样(158, 平 + 50, 卧牛, 牛); 样(188, 平 + 54, 篷, (206, 146, 112)); 样(176, 平 + 58, 卧牛, 牛); 样(203, 平 + 59, 停车, (186, 128, 92))
     return a

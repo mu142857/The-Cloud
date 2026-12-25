@@ -28,3 +28,15 @@ if WH in WHO:
     board([(t, q.crop(box)) for t, q in P], D / f'飞碟来了_{name}_4倍.png', cols=4)
     film([d(i).crop(box) for i in play(A)+(play(A, '_bare') if 'bow_bare' in A else [])], D / f'动图_飞碟来了_{name}.gif', sc=4)
     q = [d(A['idle']['frames'][0]), d(A[B_(A)[0]]['frames'][-1]), d(A[B_(A)[1]]['frames'][-1])]; w = I.new('RGB', (1440, 540)); [(w.paste(z, (480*j, 0)), w.paste(z.convert('L').convert('RGB'), (480*j, 270))) for j, z in enumerate(q)]; w.save(D / f'飞碟来了_{name}_原大和去色.png')
+if WH == '路':                                                                                      # 路人：街上三屏，平常 / 正在缩 / 停住 / 停住去色。人站哪、谁，和游戏里一样
+    import crowd_place as CP
+    def cell(i, q, k): return crowd.hush_cell(i-1, k) if k is not None and i in crowd.HU else CP.cellof(CP.旧, f'sand_crowd_{i:02d}', q if k is None else 0)
+    P = []
+    for t, c, o, part in (CP.VIEW[0], CP.VIEW[1], CP.VIEW[3]):
+        cam = CP.SH[c]; q = [CP.shot(cam, part, lambda i, q, k=k: cell(i, q, k), None, o) for k in (None, 0, 1)]; print(t, sorted({i for i, *_ in q[2][2]}))
+        P += [(t+'　平常', q[0][0]), (t+'　停住', q[2][0]), (t+'　停住，去色', q[2][0].convert('L').convert('RGB'))]
+    board(P, D / '飞碟来了_路人_街上.png', cols=3, sc=2)
+    T = [(f'{i}　{crowd.WHO[i-1][0]}', [crowd.draw(*crowd.SAMPLE[i-1], crowd.POSE[0]), crowd.hush_cell(i-1, 0), crowd.hush_cell(i-1, 1)]) for i in crowd.HU]; Q = []
+    for t, F in T:
+        w = I.new('RGB', (234, 68), (176, 122, 96)); [w.paste(I.fromarray(f), (j*78-2, 0), I.fromarray(f)) for j, f in enumerate(F)]; Q.append((t, w))
+    board(Q, D / '飞碟来了_路人_4倍.png', cols=2)

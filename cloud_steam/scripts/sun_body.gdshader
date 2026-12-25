@@ -77,5 +77,7 @@ void fragment() {
 		c.rgb = mix(c.rgb, d, indoor);
 	}
 	if (covered < 1.0) c.rgb = mix(mix(raw, plain_haze.rgb, plain_haze.a) * plain_at(p), c.rgb, covered);
+	float warm_side = fire.x > feet.x ? 1.0 : -1.0;
+	c.rgb = by_fire(c.rgb, p, clamp((p.x - feet.x) * warm_side / 10.0, -1.0, 1.0), texture(TEXTURE, UV + vec2(px.x * flip * warm_side, 0.0)).a < 0.5);
 	COLOR = c * tint;
 }

@@ -105,6 +105,18 @@ def 豆架(T, 切=(54, 105), 叠=3):
     q = json.loads((O / '走一遍/位置.json').read_text())['豆架']; a = 读('走一遍/豆架.png'); (X, Y), (w, h) = q['沟'], q['大小']; 边 = [0, *切, w]; 丛 = []
     for i, (l, r) in enumerate(zip(边, 边[1:])): l, r = max(l - 叠, 0), min(r + 叠, w); 丛.append(dict(cell=T.放(a[:, l:r]), at=[X + l, Y], period=(2.7, 3.1, 2.9)[i]))
     return dict(type='rooted', name='豆架', foot=Y + h, bits=丛)
+前排葡萄 = ((1416, 1.1, 2.2), (1668, 2.0, 2.8), (1838, 1.2, 2.2), (1994, 1.05, 2.0))      # 沟口.py 的 葡萄桥() 画在前排里的四串：梗的 x、一荡几秒、最多几格。1668 是透亮的黄的，大，慢
+def 摘(T, 前排):
+    """从前排里摘下来。四串都是单独挂着的，左右 16 格里没有别的东西"""
+    出_ = []
+    for x, 秒, 多 in 前排葡萄:
+        m = np.zeros(前排.shape[:2], bool); m[730 - 全[1]:800 - 全[1], x - 16 - 全[0]:x + 17 - 全[0]] = True; m &= 前排[..., 3] > 0; assert m.sum() > 60, x
+        g, (l, t) = 剪(前排, m); 前排[m] = 0; 出_.append(dict(kind='摆', cell=T.放(g), at=[int(l), int(t)], hold=int(t), long=g.shape[0], period=秒, most=多, late=0.))
+    return 出_
+def 垂根(T):
+    """木台左头垂下来的断根（沟底轮廓.py 的 垂根()）。上头长在台子里，下头缠着接水的管子，两头都不动，只有当中一段鼓一鼓。pin = 从拴着的那行到缠住的那行多长"""
+    q = json.loads((O / '走一遍/位置.json').read_text())['垂根']; a = 读('走一遍/垂根.png'); x, y = q['沟']
+    return dict(type='dangle', name='垂根', bits=[dict(kind='摆', cell=T.放(a), at=[x, y], hold=y + 6, long=156, pin=156, period=3.3, most=2.4, late=0.)])
 def 葡萄架(T, 切=(66, 122, 178), 叠=3):
     """葡萄桥当中那一架（走一遍.py 的 葡萄()，走一遍/葡萄.png）：三串葡萄各一件，叶子竖着切成四丛，切口两边各多留 叠 格。画不改：照着只画葡萄、不画叶子再出一遍，才知道被叶子盖着的那几颗"""
     import 走一遍 as Z
@@ -152,9 +164,10 @@ def 主():
             c = cx - 全[0]; r = np.nonzero(后[1436:1462, c - 3, 3])[0] + 1436; r0, r1 = r.min(), r.max()
             for y in range(r0 - 1, r1 + 2): 后[y, c - 1:c + 2] = (*绳[3 if y < r0 + 1 else (1, 2)[(y - r0) % 2]][:3], 255); 后[y, c + 1] = (*绳[1][:3], 255)
     件.append(做棚(后, 前, T)); 件.append(拆码头(前, 后, T))
+    串们 = 摘(T, 前排)                                                                       # 要在存「抠好的」以前摘
     for n, a in 底.items():
         for b, (_, y, _, h) in 块们.items():
             if (O / b / f'{n}.png').exists(): Image.fromarray(a[y:y + h]).save(出 / '抠好的' / f'{b}_{n}.png', optimize=True)
-    件.append(豆架(T)); 件.insert(0, 葡萄架(T))                                                # 葡萄先画，桥的扶手和竖绳在它前头
+    件.append(豆架(T)); 件.append(垂根(T)); 架 = 葡萄架(T); 架['bits'] = 串们 + 架['bits']; 件.insert(0, 架)                                                # 葡萄先画，桥的扶手和竖绳在它前头
     图 = T.图(); Image.fromarray(图).save(出 / '图.png', optimize=True); (出 / '件.json').write_text(json.dumps(dict(_说明='tools/sand_town/凉沟/拆桥.py 出的，别手改。坐标都是沟坐标；cell、deck、rope、rail、side 是 图.png 里的 [x,y,宽,高]。rope_c、rail_c：每一列绳子真正的高度，加上位移再四舍五入就是该画的那一行', things=件), ensure_ascii=False, separators=(',', ':'))); print('图', 图.shape[1::-1], len(件), '样，件.json', (出 / '件.json').stat().st_size // 1024, 'KB')
 if __name__ == '__main__': 出底() if sys.argv[1:] == ['底'] else 主()

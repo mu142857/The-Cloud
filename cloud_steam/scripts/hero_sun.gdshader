@@ -95,6 +95,8 @@ void fragment() {
 		c.rgb = mix(c.rgb, d, indoor);
 	}
 	if (covered < 1.0) c.rgb = mix(mix(raw, plain_haze.rgb, plain_haze.a) * plain_at(p), c.rgb, covered);
+	vec2 hot = fire.xy - p;
+	c.rgb = by_fire(c.rgb, p, clamp((p.x - feet.x) * sign(hot.x) / 14.0, -1.0, 1.0), rim_px && dot(n, hot / max(length(hot), 1.0)) > 0.35);
 	if (eye) c.rgb = raw * (1.0 - 0.15 * k);
 	COLOR = c * tint;
 }

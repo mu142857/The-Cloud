@@ -442,6 +442,10 @@ func enter(s: CanvasItem, id: String, k: float, move := Vector2.ZERO) -> void:
 	_my_room = k
 	for b in bodies: if b.spr == s: b.room = k
 
+## 近处有火：f = 火心（世界）、照多远、多亮；全 0 是没有。飞船边的火盆，fire_cast.gd 一拍叫一次
+func by_fire(f: Vector4) -> void:
+	for key in _mats: _mats[key].set_shader_parameter("fire", Vector4(f.x - home.x, f.y - home.y, f.z, f.w))
+
 ## fn 每帧叫一次，返回 [[脚底的世界坐标, 半宽, 离地多高, 坡（可以不写）], …]。给会滚会飞的小东西
 func more_shadows(fn: Callable) -> void:
 	_more.append(fn)

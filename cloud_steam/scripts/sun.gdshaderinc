@@ -79,3 +79,12 @@ float flat_at(vec2 p) {
 	else if (inside(p, box3, 0.0)) f = fetch(mask3, p, box3, 1.0);
 	return f.r * (1.0 - f.g);
 }
+
+uniform vec4 fire = vec4(0.0);                 // 近处烧着的火：火心（槐树下坐标）、照多远、多亮。只有飞船边的火盆用，见 fire_cast.gd
+// c 身上原来的颜色；face 这一点朝着火几成（-1～1）；rim 是不是朝着火的边
+vec3 by_fire(vec3 c, vec2 p, float face, bool rim) {
+	if (fire.w <= 0.0) return c;
+	float k = floor(clamp(1.0 - length((fire.xy - p) * vec2(1.0, 0.8)) / (fire.z * 1.5), 0.0, 1.0) * 5.0 + 0.5) / 5.0 * fire.w;
+	if (rim) return mix(c, vec3(1.0, 0.63, 0.30), min(k * 1.7, 0.85));
+	return c + (c * vec3(0.34, 0.34, 0.06) + vec3(0.05, 0.026, 0.004)) * k * clamp(0.55 + 0.45 * face, 0.1, 1.0);
+}

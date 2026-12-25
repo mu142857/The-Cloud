@@ -1,5 +1,5 @@
 // 前墙让开：离门洞近的先淡、远处后淡。door.gd 的 gone() 是同一个算法，数也一样，改要一起改。
-const float PART_BAND = 0.62;
+const float PART_BAND = 0.3;
 
 // p 这一格的前墙没了几成。gate = 门洞 左 上 右 下（和 p 同一套坐标）；part = (走到哪了, 最远那个角多远)，走到哪 0 = 整面墙
 float parted(vec2 p, vec4 gate, vec2 part) {

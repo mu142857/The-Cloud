@@ -375,15 +375,14 @@ func steal(pid: String, id: String, n := 1) -> Dictionary:
 	return _no("not_there")
 
 ## 被帝国警察抓到：偷来的全扣下，摆到 table 这张桌上。没偷东西也算成功，taken 是空的
-## only：只扣这一样、只扣一件，别的留着（law.gd：偷来的布裹着别的）
+## only：只扣这一样、只扣一件，别的留着（law.gd：布裹着偷来的）
 func seize(table: String, only := "") -> Dictionary:
 	var taken := stolen()
-	if only != "" and taken.has(only):
+	if only != "" and not taken.is_empty() and count(only) > 0:      # 布就是布，偷的、买的、换的都裹得住。有偷来的先收偷来的
 		taken = {only: 1}
-		for e in s.bag:
-			if e.id == only and e.has("stolen"):
-				e.n -= 1
-				break
+		var mine: Array = s.bag.filter(func(e): return e.id == only)
+		var theirs: Array = mine.filter(func(e): return e.has("stolen"))
+		(mine if theirs.is_empty() else theirs)[0].n -= 1
 		s.bag = s.bag.filter(func(e): return e.n > 0)
 	else: s.bag = s.bag.filter(func(e): return not e.has("stolen"))
 	var tables: Dictionary = s.places[s.planet].tables

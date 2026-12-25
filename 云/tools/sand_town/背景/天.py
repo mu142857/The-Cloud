@@ -105,6 +105,10 @@ def 傍晚表(图们):
     用 = set()
     for a in 图们: 用 |= set(map(tuple, np.unique(a[a[..., 3] > 0][:, :3], axis=0).tolist()))
     缺 = 用 - set(表); assert not 缺, list(缺)[:5]; 用 = sorted(用); im = np.array([用, [表[c] for c in 用]], np.uint8); return im, 表
+def 提沙(a):
+    """沙墙、近沙的傍晚图最后过一道：比对照表亮 .06。只照对照表的话，中午和天一个亮度的沙，傍晚成了一堵褐墙，从沙里走出去那一下（镜头 5020→5340）整屏忽然变亮。深浅次序不动，只有傍晚图过，中午的不碰"""
+    b = a.copy(); m = a[..., 3] > 0; u, i = np.unique(a[m][:, :3], axis=0, return_inverse=True); q = rgb2lab(u); h = np.arctan2(q[:, 2], q[:, 1]) - np.radians(1); C = np.hypot(q[:, 1], q[:, 2]) * 1.03
+    b[m, :3] = np.array([lch(l + .06, c, np.degrees(k)) for l, c, k in zip(q[:, 0], C, h)], np.uint8)[i.ravel()]; return b
 空气暮 = {tuple(int(v) for v in lch(.905, .058, 68)): tuple(int(v) for v in lch(.690, .108, 48)), tuple(int(v) for v in lch(.93, .056, 76)): tuple(int(v) for v in lch(.735, .108, 54))}
 def 染(a, 表): b = a.copy(); m = a[..., 3] > 0; u, i = np.unique(a[m][:, :3], axis=0, return_inverse=True); b[m, :3] = np.array([表[tuple(int(v) for v in c)] for c in u], np.uint8)[i.ravel()]; return b
 # ------------------------------------------------------------------ 走一路
@@ -178,7 +182,7 @@ def 出图():
     D.mkdir(parents=True, exist_ok=True); o = {}
     for n in ('尘河', '高台'):
         for k, (a, v) in 存(n)[0].items(): o[f'{n}_{k}'] = 加顶(a) if k == '天' else a
-    o['尘河_云'] = 河(); o['空气'] = 空气宽(); o['沙墙'] = 沙墙(); 表图, 对 = 傍晚表([a for n, a in o.items() if n != '空气']); (D / '傍晚').mkdir(exist_ok=True); [Image.fromarray(染(a, 空气暮 if n == '空气' else 对)).save(D / f'傍晚/{n}.png', optimize=True) for n, a in o.items()]; 次 = 次序(o['尘河_云']); o['尘河_次序'] = np.dstack([次, 次, 次, np.full_like(次, 255)]); o['沙影'] = 沙影(); o.update(沙光())
+    o['尘河_云'] = 河(); o['空气'] = 空气宽(); o['沙墙'] = 沙墙(); 表图, 对 = 傍晚表([a for n, a in o.items() if n != '空气']); (D / '傍晚').mkdir(exist_ok=True); [Image.fromarray((提沙 if n == '沙墙' else np.asarray)(染(a, 空气暮 if n == '空气' else 对))).save(D / f'傍晚/{n}.png', optimize=True) for n, a in o.items()]; 次 = 次序(o['尘河_云']); o['尘河_次序'] = np.dstack([次, 次, 次, np.full_like(次, 255)]); o['沙影'] = 沙影(); o.update(沙光())
     for n, a in o.items(): assert set(np.unique(a[..., 3])) <= {0, 255}; Image.fromarray(a).save(D / f'{n}.png', optimize=True)
     print({n: a.shape[1::-1] for n, a in o.items()}, '对照表', 表图.shape)
 def 出数据():

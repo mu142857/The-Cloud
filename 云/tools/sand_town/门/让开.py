@@ -1,6 +1,6 @@
 """前墙怎么让开（12-25 第 2 轮定的甲）：整面墙从门边往外淡，门边先走、远处后走，没有洞边。和 scripts/door.gd、door_part.gdshaderinc 同一套算法，改一处要改三处"""
 import numpy as np
-BAND = .62                                          # 一个像素从全在到全没，占整段的几成
+BAND = .3                                           # 一个像素从全在到全没，占整段的几成
 LEAF = .2                                           # 门扇、帘子等她挤过去了才淡
 AIRY = {"sand_yaopo/peng": 2}                       # 坯棚大半是空的，数出来的要压
 sm = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip(x, 0, 1))

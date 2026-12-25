@@ -2325,23 +2325,6 @@
     ]
    },
    {
-    "n": "垂根",
-    "pic": "res://art/newlook/lianggou/垂根.png",
-    "size": [
-     30,
-     185
-    ],
-    "cells": 1,
-    "at": [
-     1929,
-     1812
-    ],
-    "z": [
-     "main",
-     1
-    ]
-   },
-   {
     "n": "接水",
     "pic": "res://art/newlook/lianggou/接水.png",
     "size": [

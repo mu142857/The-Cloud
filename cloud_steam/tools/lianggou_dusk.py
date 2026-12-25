@@ -70,7 +70,7 @@ for (h, over), qs in pile.items():
     at = [d["at"][i] + block["at"][i] - G["at"][i] for i in (0, 1)]
     im = Image.new("RGBA", old.size)
     for q in qs:
-        cut = CUT / f"傍晚_屋_{h}.png"; one = Image.open(cut if over == "室内" and h in hung and cut.exists() else moved.held(SRC / q["图"])).convert("RGBA")
+        cut = CUT / f"傍晚_屋_{h}.png"; one = Image.open(moved.held(cut) if over == "室内" and h in hung and cut.exists() else moved.held(SRC / q["图"])).convert("RGBA")
         assert list(one.size) == q["size"], q
         im.alpha_composite(one, (q["at"][0] - at[0], q["at"][1] - at[1]))
     assert im.getchannel("A").tobytes() == old.getchannel("A").tobytes(), f"{h} 的 {over}：傍晚和白天的轮廓对不上"
