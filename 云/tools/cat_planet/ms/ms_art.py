@@ -633,39 +633,11 @@ def build_mid():
     kk = q(2.6 * relief(ball, r * .75)) - 1. * np.where(zone, b2, b1)
     c.put(ball, YARN, kk)
     c.put(ball & zone & ((dxn - .3) ** 2 + (dyn - .2) ** 2 < .25) & b1, YARND, kk)          # 另一股线压在上面
-    # 柜台：球上掏出来的拱窗，里头暖光，架子上一排茶罐，店主只露个头；窗上一块条纹雨棚，窗下一块搁茶杯的板
-    wx0, wx1, wy0, wy1 = cx - 50, cx - 10, cy - 34, cy + 2
-    door = (c.ell(wx0, wy0, wx1, wy0 + 40) | c.rect(wx0, wy0 + 20, wx1, wy1)) & ball
-    rim = grow(door, 2) & ~door & ball; c.put(rim, CREAM, np.where(X < (wx0 + wx1) / 2, 1., -1.))
-    c.put(door, DARK, 1); c.put(door & (Y > wy0 + 6) & (X > wx0 + 4) & (X < wx1 - 4), WARMD, 0)
-    c.put(door & (Y > wy0 + 12) & (Y < wy0 + 22) & (X > wx0 + 8) & (X < wx1 - 8), WARM, 0)
-    c.put(c.rect(wx0 + 3, wy0 + 15, wx1 - 3, wy0 + 15) & door, WOOD, -1)
-    for i, xx in enumerate(range(wx0 + 6, wx1 - 6, 5)): c.put(c.rect(xx, wy0 + 10, xx + 2, wy0 + 14) & door, (TECH, PINKD, GREEN, YELD, BLUE, CREAMD)[i % 6], -1)
-    kx = wx0 + 24                                                               # 店主：小个子，下巴搁在柜台上
-    keeper = c.ell(kx - 6, wy1 - 13, kx + 6, wy1) | c.poly([(kx - 6, wy1 - 8), (kx - 6, wy1 - 17), (kx - 1, wy1 - 12)]) | c.poly([(kx + 1, wy1 - 12), (kx + 6, wy1 - 17), (kx + 6, wy1 - 8)])
-    c.put(keeper & door, DFIG, -1)
-    sill = c.rect(wx0 - 4, wy1 + 1, wx1 + 4, wy1 + 3); c.put(sill, WOOD, np.where(Y == wy1 + 1, 2., -1.))
-    c.put(c.rect(wx1 - 9, wy1 - 3, wx1 - 5, wy1) , WHITE, 0); c.put(c.pts([(wx1 - 4, wy1 - 2)]), WHITE, -1)     # 一只茶杯
-    c.cast(sill, 1, 3, 2., on=ball)
-    c.glow((wx0 + wx1) / 2, wy0 + 20, (34, 24), WARMRGB, (.07, .11), clip=ball & ~door)
-    aw = c.poly([(wx0 - 5, wy0 - 3), (wx1 + 5, wy0 - 3), (wx1 + 9, wy0 + 6), (wx0 - 9, wy0 + 6)])
-    kaw = np.where(Y < wy0, 1., 0.)
-    c.put(aw, CREAM, kaw); c.put(aw & (((X - wx0 + 60).astype(int) // 6) % 2 == 0), RED, kaw)
-    for xx in range(wx0 - 8, wx1 + 9, 6): c.put(c.rect(xx, wy0 + 7, xx + 2, wy0 + 7), CREAM, -1)
-    c.cast(aw, 1, 4, 2., on=ball | door)
-    # 茶杯招牌，挂在毛衣针上
-    sg = c.rrect(cx + 2, cy - 58, cx + 28, cy - 40, 2); c.put(sg, CREAMD, 0); c.add(sg & ~shrink(sg, 1), -2.)
-    c.put(c.rect(cx + 9, cy - 51, cx + 18, cy - 45) | c.rect(cx + 19, cy - 50, cx + 21, cy - 47), INK, 0); c.put(c.rect(cx + 10, cy - 51, cx + 17, cy - 50), WHITE, 0)
-    c.put(c.pts([(cx + 12, cy - 55), (cx + 13, cy - 56), (cx + 15, cy - 54), (cx + 16, cy - 55)]), WHITE, 0)
-    c.cast(sg, 1, 2, 1., on=ball)
-    # 茶的热气，从顶上冒
-    sm = Mat(.90, .016, 80, lo=-2, hi=2)
-    for sx, sy, sr in ((cx + 6, cy - r - 6, 6), (cx + 13, cy - r - 15, 5), (cx + 9, cy - r - 24, 3)):
-        mm = c.ell(sx - sr, sy - sr * .8, sx + sr, sy + sr * .8); c.put(mm, sm, q(1.1 * relief(mm, 3)))
+    # 12-25 Lyu：「这里这个窗户可以去掉，纯背景就可以」。柜台窗、雨棚、茶杯招牌、热气都拿掉了，毛线球只当背景
     # 线头：从球上扯出去，拖在草坡上（店就是这么越来越小的）
     P = spline([(cx + 58, cy + 30), (cx + 80, cy + 52), (cx + 104, cy + 46), (cx + 122, cy + 54)], False, 14)
     c.put(c.line(P, 2), YARN, -1)
-    m2 = (Y > h2) & ~door
+    m2 = (Y > h2)
     k = np.where(Y < h2 + 2, 2., 1.) - 1. * (Y > h2 + 8 + 3 * np.sin(X * .07)) - 1. * (cellrand(X, Y, 305) < .08)
     c.put(m2, D2, k)
     return c.render(fog=(HAZE, .22))
