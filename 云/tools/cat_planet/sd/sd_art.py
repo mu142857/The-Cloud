@@ -4,11 +4,11 @@
 依赖 numpy、PIL、scipy，牌子上的字用文泉驿点阵正黑 12 格。kit.py 是窝街那份
 （tools/cat_planet/street/kit.py，PR 16）原样抄过来的，等那边合并了就该改成引用它。
 
-这张是把整间（10×5 屏）压进 720×270 的一张「主梗图」，不是最后的布局：口子的真位置看 docs/猫娘星球/房间表.md。
-主梗：全镇唯一「官方」的挖宝办法是一把立在车上的大猫砂铲，筛了多少年，筛出来的只有挖宝的人。
-从左到右：横着停死的铲砂车和大猫砂铲（西口，堵着的捷径 11）→ 满地的坑和「这儿没有」→
-先插好牌子、铲子还没动的大个子 → 藏宝图摊 → 挖宝的大坑（坑底有灯光，有人趴着听）。
-远处：炮口、一直排到天边的牌子。人物全是占位。
+这张是把整间（10×5 屏）压进 720×270 的一张气氛图，不是最后的布局：口子的真位置看 docs/猫娘星球/房间表.md。
+方向（Lyu 12-25）：不要人挖掘，不要梗；一片沙漠一样的荒芜，一种荒谬的美。
+所以画面里没有人，也没有挖宝的坑和牌子：发白的猫砂沙丘、风从丘脊上吹起来的砂、
+一把半埋的两层楼高的猫砂铲、一只房子那么大的半埋的猫铃铛、一截露出砂面还冒暖气的旧排气管、
+一个砂打着旋往下漏的流砂眼。远处是炮口和很大的月亮。
 """
 import sys, math
 from pathlib import Path
@@ -102,9 +102,17 @@ def sky():
     for y0, col in rows:
         edge_ = y0 + np.rint(2 * wave(X, 90, y0 + 20) + 1 * wave(X, 23, y0 + 21)).astype(int)
         for x in range(W): a[max(0, edge_[x]):, x] = col
-    # 几条长云
     YY, XX = np.mgrid[0:H, 0:W]
-    for cy, x0, x1, col, s in ((58, 250, 520, (240, 226, 208), 1), (92, 420, 720, (246, 222, 200), 2), (40, 560, 700, (226, 222, 210), 3), (112, 180, 330, (250, 224, 198), 4)):
+    # 很大的月亮，淡得快融进天里
+    mx, my, mr = 566, 78, 46
+    disc = (XX - mx) ** 2 + (YY - my) ** 2 <= mr * mr
+    a[disc] = (a[disc] * .52 + np.array((252, 244, 228)) * .48).astype(np.uint8)
+    dark = disc & ((XX - mx - 15) ** 2 + (YY - my + 10) ** 2 > (mr + 6) ** 2)
+    a[dark] = (a[dark] * .93).astype(np.uint8)
+    for cx_, cy_, r_ in ((548, 66, 7), (582, 92, 10), (560, 100, 4), (590, 60, 5)):
+        cr = disc & ((XX - cx_) ** 2 + (YY - cy_) ** 2 <= r_ * r_); a[cr] = (a[cr] * .955).astype(np.uint8)
+    # 几条长云
+    for cy, x0, x1, col, s in ((58, 180, 430, (240, 226, 208), 1), (104, 470, 720, (246, 222, 200), 2), (40, 560, 700, (226, 222, 210), 3), (112, 180, 330, (250, 224, 198), 4)):
         th = 3.5 * np.clip(1 - np.abs((XX - (x0 + x1) / 2) / ((x1 - x0) / 2)) ** 2, 0, 1) * (1 + .6 * wave(XX, 17, s))
         m = (np.abs(YY - cy - 1.5 * wave(XX, 40, s + 5)) < th) & (YY <= cy + 1)
         a[m] = col
@@ -128,49 +136,53 @@ def far():
         m = c.ell(x - r_, y - r_ * .8, x + r_, y + r_ * .8); c.put(m, WHITE, q(.5 + 1.2 * relief(m, 4)))
     m = Y >= ridge
     c.put(m, SAND, q(-.5 + .8 * bnoise(X, Y, 40, 5, 3) - (Y - ridge) / 30.))
-    r = np.random.default_rng(5)
-    for _ in range(90):
-        x = int(r.integers(4, W - 4)); y = int(ridge[0, x] + r.integers(1, 16))
-        minisign(c, x, y, r, 0)
-        if r.uniform() < .5: c.add(c.rect(x + 2, y, x + 7, y + 1), -1.)            # 旁边的小坑
     return c.render(fog=(FOG, .58))
 
 
-# ---------------------------------------------------------------- 中：坑、砂堆、牌子、挖的人
+# ---------------------------------------------------------------- 中：大沙丘
+DUNES = ((120, 34, 200, 64), (392, 22, 170, 52), (640, 46, 230, 84))       # 丘脊 x、高、迎风面宽、背风面宽
+
+
+def dune_profile(X, base, dunes):
+    best = np.broadcast_to(np.asarray(base, float), X.shape).copy(); own = np.full(X.shape, -1)
+    for i, (cx, h, lw, rw) in enumerate(dunes):
+        t = np.where(X < cx, (cx - X) / lw, (X - cx) / rw)
+        y = base - h * .5 * (1 + np.cos(np.pi * np.clip(t, 0, 1)))
+        y = np.where(X < cx, base - h * (1 - np.clip(t, 0, 1) ** 1.6), y)       # 迎风面是一道长长的缓弧
+        m = y < best; best = np.where(m, y, best); own = np.where(m, i, own)
+    return best, own
+
+
 def mid():
     c = Lay(W, H); X, Y = c.XX, c.YY
-    gy = 186 + 3 * wave(X, 90, 11) + 1.5 * wave(X, 23, 12)
-    r = np.random.default_rng(15)
-    heaps = [(int(r.integers(10, W - 10)), int(r.integers(5, 12))) for _ in range(16)]
-    for hx, hh in heaps:
-        gy = gy - hh * .5 * (1 + np.cos(np.pi * np.clip(np.abs(X - hx) / (hh * 2.6), 0, 1)))
+    base = 190 + 2 * wave(X, 120, 11)
+    gy, own = dune_profile(X, base, DUNES)
     m = Y >= gy
-    slope = np.gradient(gy, axis=1)
-    c.put(m, SAND, q(-.2 - 1.8 * slope + .5 * bnoise(X, Y, 30, 4, 13)) - 1. * spots(X, Y, 12, 2, 14, .6) - ((Y - gy) > 10))
-    for hx, hh in heaps:                                                          # 每个砂堆旁边一个坑、一块牌子
-        px = hx + int(hh * 2.8)
-        if px + 12 >= W: continue
-        y = int(gy[0, min(W - 1, px + 5)])
-        pit = c.ell(px, y - 1, px + 14, y + 4); c.put(pit, SANDW, -3)
-        c.add(c.rect(px + 1, y + 4, px + 13, y + 4), 1.)
-        minisign(c, px + 18, int(gy[0, min(W - 1, px + 18)]) + 1, r, 1)
-    for x in (66, 300, 318, 583, 652):                                            # 插着的铲子
-        y = int(gy[0, x]); c.put(c.rect(x, y - 13, x, y), WOODD, 0); c.put(c.rect(x - 1, y - 15, x + 1, y - 13), WOODD, 0)
-    for x in (238, 470):                                                          # 远处两个还在挖的小个子
-        y = int(gy[0, x])
-        c.put(c.rect(x, y - 9, x + 3, y), BLUE, 0); c.put(c.rect(x, y - 13, x + 3, y - 10), SKIN, 0)
-        c.put(c.pts([(x, y - 14), (x + 3, y - 14)]), HAIR, 0); c.put(c.rect(x, y - 13, x + 3, y - 13), HAIR, 0)
-        c.put(c.line([(x + 4, y - 7), (x + 9, y - 1)], 1), WOODD, 0)
-    return c.render(fog=(FOG, .30)), gy
+    k = np.full((H, W), 1.)
+    for i, (cx, h, lw, rw) in enumerate(DUNES):
+        cy = 190 - h
+        snake = cx + 9 * np.sin((Y - cy) / 13.) + (Y - cy) * .35               # 明暗交界从丘脊蛇一样拐下来
+        shade = (own == i) & (X > snake) & (X < cx + rw + (Y - cy) * .5)
+        k = np.where(shade, -2., k)
+        k = np.where((own == i) & (np.abs(X - snake) < 1.2) & (X <= snake), 2., k)   # 脊上一道亮边
+    d = Y - gy
+    k = k - 1. * ((d + 3 * wave(X, 70, 12)).astype(int) % 9 == 6) * (k > 0) * (d < 30)   # 迎风面上的砂纹
+    k = k - (d > 34)
+    c.put(m, SAND, q(k))
+    r = np.random.default_rng(15)
+    for cx, h, lw, rw in DUNES:                                               # 风从脊上吹起来的砂
+        cy = 190 - h
+        pts = [(cx + t * (30 + h) + r.normal(0, 1), cy - 1 + t * t * 9 + r.normal(0, 1.2 + 2 * t)) for t in r.uniform(0, 1, 70 + 2 * h)]
+        c.put(c.pts(pts) & ~m, WHITE, 1)
+    return c.render(fog=(FOG, .26)), gy
 
 
 # ---------------------------------------------------------------- 主层
 def profile(X):
-    gy = G + 2.5 * wave(X, 70, 21) + 1. * wave(X, 17, 22)
-    for hx, hh, hw in ((258, 11, 34), (346, 8, 26), (470, 13, 36), (20, 8, 30)):     # 砂堆
-        gy = gy - hh * .5 * (1 + np.cos(np.pi * np.clip(np.abs(X - hx) / hw, 0, 1)))
-    for px, pw, pd in ((302, 20, 8), (392, 36, 12), (680, 48, 30)):                    # 坑：近沿矮下去
-        t = np.clip((pw - np.abs(X - px)) / 14., 0, 1); t = t * t * (3 - 2 * t)
+    gy = G + 4 * wave(X, 170, 21) + 1.2 * wave(X, 41, 22)
+    gy = gy - 9 * .5 * (1 + np.cos(np.pi * np.clip(np.abs(X - 150) / 150., 0, 1)))       # 铲子脚下积起来的砂
+    for px, pw, pd in ((598, 70, 7),):                                                   # 流砂眼：一个很浅的碟子
+        t = np.clip((pw - np.abs(X - px)) / 16., 0, 1); t = t * t * (3 - 2 * t)
         gy = gy + pd * t
     return gy
 
@@ -185,9 +197,9 @@ def pit_back(c, px, pw, top, k0=-2., glow=False):
     return m
 
 
-def scoop_truck(c):
-    X, Y = c.XX, c.YY
-    # ---- 大猫砂铲：立着，铲面冲着我们
+def scoop():
+    """两层楼高的猫砂铲，单独一层，画完再歪过去半埋进砂里。"""
+    c = Lay(W, H); X, Y = c.XX, c.YY
     x0, x1, y0, y1 = 52, 172, 28, 128
     tray = c.poly([(x0, y0 + 3), (x0 + 3, y0), (x1 - 3, y0), (x1, y0 + 3), (x1 - 3, y0 + 40), (x1 - 12, y1 - 22), (x1 - 22, y1 - 8), (x1 - 34, y1),
                    (x0 + 34, y1), (x0 + 22, y1 - 8), (x0 + 12, y1 - 22), (x0 + 3, y0 + 40)])
@@ -210,48 +222,15 @@ def scoop_truck(c):
     bt = c.poly([(140, 46), (147, 46), (147, 57), (153, 59), (153, 63), (139, 63)]); c.put(bt, WOODD, q(relief(bt, 3)))
     c.put(c.line([(66, 78), (84, 82)], 1) | c.pts([(69, 76), (69, 81), (73, 77), (73, 82), (77, 78), (77, 83)]), WHITE, 0); c.put(c.ell(83, 79, 89, 85), WHITE, 0)
     col = c.ell(138, 94, 152, 101) & ~c.ell(140, 96, 150, 99); c.put(col, TECH, 0); c.put(c.rect(143, 100, 147, 102), IRON, 0); c.put(c.pts([(145, 101)]), CY, 0)
-    # 铲底睡着一个挖宝的（占位小个子）：筛了这么多年，筛出来的只有人
-    lip = y1 - 6
-    boy(c, 106, lip, pose='sit')
-    shovel(c, 133, lip - 38, lip, lean=-6)                                              # 他的铲子靠在旁边
-    text5(c, 96, lip - 40, 'z', CREAM); text5(c, 89, lip - 49, 'Z', CREAM)
-    # 槽里往下漏的砂帘
-    r = np.random.default_rng(37)
-    for i, sx in enumerate(range(x0 + 13, x1 - 14, 14)):
-        if i in (0, 3, 4, 7): continue
-        pts = [(sx + int(r.integers(1, 6)), y) for y in range(y1 - 12, 172) for _ in range(2) if r.uniform() < .42 - (y - y1) / 300.]
-        c.put(c.pts(pts) & ~tray, WHITE, 1)
-    # ---- 铲柄：就是吊臂
-    arm = c.poly([(x0 + 34, y1), (x1 - 34, y1), (121, y1 + 16), (121, 172), (103, 172), (103, y1 + 16)])
+    # 铲底积的砂，从下面两排槽里一点点漏
+    drift = inner & (Y > y1 - 27 - (X - 112) * .27 + 1.5 * wave(X, 9, 46))            # 铲子歪了，砂面还是平的
+    c.put(drift, SAND, q(.5 + .5 * bnoise(X, Y, 20, 4, 47)) + 1. * (drift & ~np.roll(drift, 1, 0)))
+    arm = c.poly([(x0 + 34, y1), (x1 - 34, y1), (121, y1 + 16), (121, 250), (103, 250), (103, y1 + 16)])
     c.put(arm, YEL, np.select([X < 106, X > 117], [1., -2.], -.5) - 1. * spots(X, Y, 5, 9, 44, .55))
-    c.add(arm & (Y > y1 + 18) & (Y.astype(int) % 6 == 0), -1.)                          # 柄上防滑的棱
+    c.add(arm & (Y > y1 + 18) & (Y.astype(int) % 6 == 0), -1.)
     c.cast(tray, 0, 4, 1.5, on=arm)
-    # ---- 车：横着停死了，斗里全是砂
-    by0, by1 = 166, 199
-    bed = c.poly([(40, by0 + 2), (196, by0 + 2), (190, by1), (48, by1)])
-    load = c.poly(spline([(44, by0 + 2), (60, by0 - 10), (88, by0 - 19), (120, by0 - 13), (150, by0 - 18), (180, by0 - 8), (194, by0 + 2)], False, 10)) & (Y <= by0 + 2)
-    c.put(load & ~c.rect(103, 0, 121, 172), SAND, q(.3 + 1.4 * relief(load, 8)) - 1. * spots(X, Y, 9, 3, 38, .6))
-    c.put(bed, YEL, q(-.3 + .6 * bnoise(X, Y, 22, 6, 39)) - 1. * spots(X, Y, 10, 6, 40, .5) - 1. * (Y > by1 - 6))
-    c.add(c.rect(40, by0 + 2, 196, by0 + 3) & bed, 1.5)
-    for x in range(58, 190, 22): c.add(c.rect(x, by0 + 5, x, by1) & bed, -1.); c.add(c.rect(x + 1, by0 + 5, x + 1, by1) & bed, 1.)   # 斗的筋
-    c.put(bed & spots(X, Y, 5, 7, 41, .64) & (Y > by0 + 12), RUST, 0)
-    stripe = c.rect(52, by1 - 9, 186, by1 - 6) & bed; c.put(stripe & ((X + Y).astype(int) % 10 < 5), IRON, 0)
-    # 驾驶室：按大个子造的，没人，座上落了砂
-    cab = c.rrect(196, 132, 240, by1, 4); c.put(cab, YEL, q(.2 + .5 * bnoise(X, Y, 15, 9, 42)) - 1. * spots(X, Y, 8, 6, 43, .5))
-    c.add(c.rect(196, 132, 240, 133) & cab, 1.); c.add(c.rect(238, 132, 240, by1) & cab, -1.)
-    win = c.rrect(202, 138, 234, 164, 3); c.put(win, GLASS, np.where(Y - 138 < (X - 202) * .6, 1., -1.)); c.add(grow(win, 1) & cab & ~win, -1.)
-    c.put(c.rect(216, 170, 217, 190) | c.rect(196, 168, 240, 168), YELD, -1)             # 门缝
-    c.put(c.rect(232, 176, 235, 178), IRON, 0)
-    c.put(c.ell(243, 172, 249, 180), WARMD, 0); c.add(c.ell(243, 172, 249, 180) & (Y > 176), -1)   # 车灯，还亮着一只
-    c.put(c.rect(200, 128, 212, 131), IRON, 0)
-    c.put(c.rect(58, by1, 232, by1 + 10), IRON, -2)                                   # 底盘
-    # 轮子：陷在砂里
-    for wx in (70, 128, 214):
-        wh = c.ell(wx - 17, 188, wx + 17, 222); c.put(wh, DARK, q(1.4 * relief(wh, 5)))
-        tr = wh & ~c.ell(wx - 13, 192, wx + 13, 218) & (((np.arctan2(Y - 205, X - wx) * 7).astype(int)) % 2 == 0); c.add(tr, 1.)
-        hub = c.ell(wx - 7, 198, wx + 7, 212); c.put(hub, YELD, q(relief(hub, 3))); c.put(c.ell(wx - 2, 203, wx + 2, 207), IRON, 0)
-        c.cast(bed, 0, 4, 1.5, on=wh)
-    return tray | bed | cab
+    im = Image.fromarray(c.render()).rotate(-15, Image.NEAREST, center=(112, 226))
+    return np.array(im)
 
 
 def text5(c, x, y, s, mat):
@@ -377,59 +356,79 @@ def ground(c, midgy):
     return m
 
 
+def long_shadow(c, m, gm, dx=3.2, n=1.5, ymin=0):
+    """傍晚的长影子：把 m 贴着地往右拖出去。"""
+    ys, xs = np.nonzero(m & (c.YY > ymin))
+    sh = np.zeros_like(m)
+    for y, x in zip(ys, xs):
+        g = c.gy[0, x]; hgt = g - y
+        if hgt <= 0: continue
+        xx = int(x + hgt * dx); yy = int(g + 3 + hgt * .10)
+        if 0 <= xx < W and 0 <= yy < H: sh[yy, xx] = True
+    sh = ndi.binary_closing(sh, iterations=2) & gm & ~m
+    c.add(sh, -n); return sh
+
+
 def build():
     out = sky()
-    X1 = np.arange(W, dtype=float)
     fa = far(); a = fa[..., 3] > 0; out[a] = fa[a][:, :3]
-    # 刚发射的一个亮点
-    out[14:16, 452:454] = (255, 248, 226); out[17:30:2, 451] = (236, 232, 214)
+    out[14:16, 452:454] = (255, 248, 226); out[17:30:2, 451] = (236, 232, 214)        # 刚发射的一个亮点
     md, midgy = mid(); a = md[..., 3] > 0; out[a] = md[a][:, :3]
+
+    sc = scoop(); sca = sc[..., 3] > 0; out[sca] = sc[sca][:, :3]
 
     c = Lay(W, H); X, Y = c.XX, c.YY
     gy = profile(X)
-    # 坑的里壁（在地面之前）
-    pit_back(c, 302, 20, 208)
-    pit_back(c, 392, 36, 206)
-    big_pit(c, 680, 48, gy)
-    pb = c.render(); a = pb[..., 3] > 0; out[a] = pb[a][:, :3]
-    # 先插好牌子再开挖的大个子：人物线程定稿的「大猩猩架子」（PR 15 的 giantess.variant_a 出的一帧），站在坑里
-    sp = np.array(Image.open(ROOT / 'art' / 'cat_planet' / 'sd' / '占位_大个子.png').convert('RGBA'))
-    ox, oy = 392 - 66, 250 - 134
-    reg = out[oy:oy + sp.shape[0], ox:ox + sp.shape[1]]; a = sp[..., 3] > 0; reg[a] = sp[a][:, :3]
-    c = Lay(W, H); X, Y = c.XX, c.YY
-    scoop_truck(c)
-    gm = ground(c, midgy)
-    gm2 = np.zeros_like(gm)
-    # 铲子底下筛出来的一堆
-    heap = (Y >= 214 - 16 * np.clip(1 - np.abs(X - 30) / 34., 0, 1)) & (X < 64) & (Y < 230)
-    c.put(heap, SAND, q(.6 - .8 * np.sign(X - 30)) - 1. * spots(X, Y, 8, 3, 91, .6))
-    # 牌子
-    gi = lambda x: int(c.gy[0, x])
-    sign(c, 274, gi(274), '这儿没有', lean=1)
-    sign(c, 340, gi(340), '也没有', lean=-1, post=9)
-    sign(c, 478, gi(478) + 2, '这儿没有', lean=0, post=17, mat=CREAM, k=1.)             # 她的：崭新的，先插上了
-    # 图摊和卖图的
-    boy(c, 572, gi(572) - 14, coat=GREEN)
-    map_stall(c, 524, gi(546) + 1)
-    sign(c, 612, gi(612), '快到了', lean=1, post=16)                                    # 大坑边上那块
-    # 趴在大坑边上听的人
-    boy(c, 634, gi(626) + 1, pose='lie', coat=LILAC)
-    # 插着的铲子、一只空桶
-    for sx, top, ln, lean in ((438, 44, 54, -5), (246, 36, 46, 3)):                     # 插在砂里的铲子：铲面埋进去一半
-        bl = shovel(c, sx, gi(sx) - top, gi(sx) - top + ln, lean=lean)
-        bur = bl & (Y > c.gy + 3 + wave(X, 5, sx)); c.put(bur, SAND, q(.3 + .4 * bnoise(X, Y, 60, 6, 81)))
-    # 影子：傍晚，往右下拖
-    obj = (c.mid >= 0) & ~gm & ~gm2
-    c.cast(obj & (Y > 150), 6, 3, 1.5, on=gm | gm2, grow=0)
-    c.cast(obj & (Y > 190), 3, 1, 1., on=gm | gm2)
+    gm = Y >= gy; d = Y - gy; c.gy = gy
+    k = q(.6 + .22 * bnoise(X, Y, 120, 9, 81)) + 1. * (d < 1) - 1. * (d > 20) - 1. * (d > 38)
+    c.put(gm, SAND, k)
+    rip = ((d * 1.0 + 5 * wave(X, 60, 85) + 2 * wave(X, 17, 86)).astype(int) % 7 == 3) & (d > 2) & (d < 30)
+    c.add(gm & rip & (wave(X + Y * 3, 90, 87) > -.35), -1.)                             # 风吹出来的砂纹，断断续续
+    c.put(gm & (cellrand(X // 2, Y // 2, 84) < .003) & (d > 4), CLUMP, 0)
+    gi = lambda x: int(gy[0, x])
+    # 流砂眼：砂打着旋慢慢往下漏
+    ex, ey = 598, gi(598) + 17
+    rr = np.hypot((X - ex) / 3.4, (Y - ey)); th = np.arctan2((Y - ey) * 3.4, X - ex)
+    eye = gm & (rr < 17) & (d > 1)
+    c.add(eye & (((rr * 1.0 + th * 1.9).astype(int)) % 4 == 0), -1.)
+    c.add(eye & (rr < 9), -1.); c.add(eye & (rr < 4.5), -1.5); c.add(eye & (rr < 2), -1.5)
+    c.add(gm & (rr >= 17) & (rr < 18.2) & (Y < ey), 1.)
+    # 半埋的猫铃铛，有房子那么大
+    bx, by, br = 430, gi(430) - 12, 38
+    bell = ((X - bx) ** 2 + (Y - by) ** 2 <= br * br) & ~gm
+    nx, ny = (X - bx) / br, (Y - by) / br
+    lam = -(nx * LX + ny * LY) + .25 * np.sqrt(np.clip(1 - nx * nx - ny * ny, 0, 1))
+    kk = np.select([lam > .78, lam > .45, lam > .12, lam > -.22, lam > -.55], [3., 2., 1., 0., -1.], -2.)
+    c.put(bell, YELD, kk - 1. * spots(X, Y, 9, 7, 51, .58))
+    c.put(bell & spots(X, Y, 5, 8, 52, .7) & (Y > by), RUST, 0)
+    band = bell & (np.abs(Y - by - 6 - 5 * nx * nx) < 1.6); c.add(band, -2.); c.add(np.roll(band, 2, 0) & bell & ~band, 1.)   # 腰上一道箍
+    slit = bell & (np.abs(X - bx - 2) < 2.2) & (Y > by + 12); c.put(slit, DARK, 0)                                  # 底下的缝，大半埋着
+    hole = (X - bx - 2) ** 2 + (Y - by - 13) ** 2 <= 20; c.put(hole & bell, DARK, 0)
+    loop = c.ell(bx - 9, by - br - 11, bx + 9, by - br + 4) & ~c.ell(bx - 5, by - br - 7, bx + 5, by - br + 1) & ~bell & ~gm
+    c.put(loop, YELD, np.where(X < bx, 1., -1.))
+    c.put(gm & (np.abs(X - bx) < br + 8) & (d < 3 + 2 * wave(X, 9, 53)) & (X < bx - 6), SAND, 1)                     # 迎风那边积的砂
+    # 一截露出砂面的旧排气管：管口有暖光
+    px = 318; py = gi(px)
+    pipe_ = c.poly([(px - 8, py + 4), (px - 3, py - 17), (px + 13, py - 14), (px + 9, py + 4)]) & ~gm
+    c.put(pipe_, TECH, np.where(X < px, 1., np.where(X > px + 6, -1., 0.)) - 1. * spots(X, Y, 4, 5, 54, .6))
+    mouth = c.ell(px - 4, py - 20, px + 14, py - 12); c.put(mouth, TECHD, -1); c.put(c.ell(px - 1, py - 19, px + 11, py - 14), WARMD, 0); c.put(c.ell(px + 2, py - 18, px + 8, py - 15), WARM, 0)
+    c.glow(px + 5, py - 17, (16, 9), WARMRGB, (.10, .18))
+    c.put(c.pts([(px + 7, py - 25), (px + 8, py - 26), (px + 10, py - 31), (px + 11, py - 32), (px + 9, py - 38), (px + 13, py - 43)]), WHITE, 0)
+    obj = (c.mid >= 0) & ~gm
+    long_shadow(c, obj, gm)
+    # 铲子的长影子
+    sm = np.zeros((H, W), bool); sm[:] = sca
+    long_shadow(c, sm, gm, dx=1.5, n=1.5)
+    # 贴着地跑的砂
+    r = np.random.default_rng(9)
+    for x0 in (40, 230, 420, 600):
+        pts = [(x0 + t * 90 + r.normal(0, 1), gi(min(W - 1, int(x0 + t * 90))) - 2 - 5 * math.sin(t * 3.1) + r.normal(0, 1.2)) for t in r.uniform(0, 1, 50)]
+        c.put(c.pts(pts) & (c.mid < 0), WHITE, 1)
     main = c.render()
     a = main[..., 3] > 0; out[a] = main[a][:, :3]
 
-    # 前景：压暗的剪影（一块歪牌子、一把铲子）
-    f = Lay(W, H)
-    b = f.poly([(-6, 236), (58, 228), (60, 252), (-4, 262)]) | f.line([(24, 250), (20, 270)], 5)
-    f.put(b, DARK, 1); f.put(hanzi(f, 4, 236, '没有') & b, DARK, -1)
-    dune = f.YY > 262 + 3 * wave(f.XX, 40, 99); f.put(dune, DARK, 1)
+    f = Lay(W, H)                                                                      # 前景：压暗的砂脊
+    dune = f.YY > 263 + 4 * wave(f.XX, 110, 99); f.put(dune, DARK, 1)
     fr = f.render(); a = fr[..., 3] > 0; out[a] = fr[a][:, :3]
     return np.dstack([out, np.full((H, W), 255, np.uint8)])
 
@@ -437,7 +436,7 @@ def build():
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     a = build()
-    save(a, OUT / '猫砂荒地_主梗.png'); save(a, OUT / '猫砂荒地_主梗_3倍.png', 3)
-    for name, (x0, x1) in (('镜头_大猫砂铲', (0, 360)), ('镜头_图摊和大坑', (360, 720))):
+    save(a, OUT / '猫砂荒地_荒漠.png'); save(a, OUT / '猫砂荒地_荒漠_3倍.png', 3)
+    for name, (x0, x1) in (('镜头_半埋的猫砂铲', (0, 360)), ('镜头_铃铛和流砂眼', (360, 720))):
         save(np.ascontiguousarray(a[:, x0:x1]), OUT / f'{name}_4倍.png', 4)
     print('ok', a.shape)
