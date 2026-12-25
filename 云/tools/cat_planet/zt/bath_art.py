@@ -244,12 +244,9 @@ def pool(c):
     c.put(wat, WATER, k)
     stepv = c.rect(PX0 + 6, WS + 6, PX0 + 13, PB) | c.rect(PX0 + 14, WS + 18, PX0 + 27, PB) | c.rect(PX0 + 28, WS + 30, PX0 + 41, PB)
     c.put(stepv, WATER.new(L=.66, C=.035, h=170), q(-(Y - WS) / 9.) + 1. * (np.isin((Y - WS).astype(int), (6, 18, 30))) - 1. * (X.astype(int) % 12 == 0))
-    # 池底：地漏和链子、沉底的奶嘴和肥皂
+    # 池底：地漏和链子
     dr = c.rect(598, PB - 1, 610, PB); c.put(dr, IRON, np.where(X.astype(int) % 2 == 0, -1., 1.))
     c.put(c.pts([(604 + int(3 * math.sin(i * .7)), PB - 2 - i) for i in range(0, 30, 2)]), TECH, 0)
-    for x, mat in ((470, PINK), (533, BLUE), (688, YELF), (716, PINK), (421, LILAC)):
-        c.put(c.rect(x, PB - 2, x + 2, PB - 1), mat, -2); c.put(c.pts([(x + 1, PB - 3)]), CREAM, -2)
-    c.put(c.rect(652, PB - 2, 657, PB - 1), PINK, -1)
     for (x, y) in ((604, WS + 22), (606, WS + 14), (603, WS + 8), (480, WS + 12), (722, WS + 17), (724, WS + 9)):   # 气泡
         c.put(c.pts([(x, y)]), WATER, 4)
     under_things(c)
