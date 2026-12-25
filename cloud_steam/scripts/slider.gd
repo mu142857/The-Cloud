@@ -1,26 +1,30 @@
 extends Node2D
-## 滑子：骑在粗绳上来回滑的帝国机器，底下吊一只大眼睛，后脑勺是整块铁皮。葡萄桥上头那根绳子。law.gd 建，挂在区域底下。
-## 规矩、绳子在哪 → data/slider.json；零件怎么拼 → art/newlook/slider/滑子.json（云/tools/sand_town/大秤/滑子.py 出的，别手改）。坐标全是沟坐标，和 lianggou.gd 一样。
+## 滑子：骑在粗绳上来回滑的帝国机器，底下吊一只大眼睛，后脑勺是整块铁皮。law.gd 建，挂在区域底下。有两只：葡萄桥上头那根绳子（vine），鼓楼到客栈的斜绳（wire）。
+## 规矩、绳子在哪 → data/slider.json；零件怎么拼 → art/newlook/slider/滑子.json（云/tools/sand_town/大秤/滑子.py 出的，别手改）。葡萄桥那只用沟坐标，和 lianggou.gd 一样；斜绳那只用镇坐标。
 ##
-## 只看前头：灯照在桥面上的那一段（它前面 16 到 150 像素），亮的地方就是会被看见的地方，一格不多一格不少。背后全瞎，转脸的时候没有灯。
-## 看见：在灯里动 0.35 秒，站着 0.8 秒；变好了照多久都没事。桥两头外面的台子照不到。
+## 只看前头：灯照着的那一段（它前面 16 到 150 像素），亮的地方就是会被看见的地方，一格不多一格不少。背后全瞎，转脸的时候没有灯。
+## 看见：在灯里动 0.35 秒，站着 0.8 秒；变好了照多久都没事。路两头外面照不到。
 ## 抓到：它停住，脖子伸长，灯缩成一小块罩住她 → 蒙一层土色 → 放回她刚走过的那一处（stops），已经是变好的样子，一按键就还原。同一处连着三次，第三次灯灭 2 秒，放她过去。
 ## 位置只看 _t（这一趟走了几秒），她走远了它照样走，不用存。
 ##
 ## 从后往前：桥 → 照亮的板和绳（_glow）→（人）→ 空中那一束（_beam）→ 前景那根绳 → 压弯的绳（_bend）→ 眼、头、架子（_rig）。
-## 绳子画死在前景里，那层镜头横着走时挪得比地面快，所以滑子的高低每一帧照那层现在在哪算。
+## 斜绳那只没有底板，她走的就是它骑的那根绳：压弯、照亮、晾的布都归 slider_wire.gdshader 一片画完（_bend），垫在她身后；她跟在后头，脚跟着绳子一起沉。
+## 葡萄桥的绳子画死在前景里，那层镜头横着走时挪得比地面快，所以滑子的高低每一帧照那层现在在哪算。
 
 const BOOK := "res://data/slider.json"
 const KIT := "res://art/newlook/slider/"
 const VIEW := Vector2(480, 270)
 const WIDE := 336.0                    # 空中那一片多宽
 const ROPE := Vector2(320, 48)         # 压弯的绳那一片多大
+const SLANT := Vector2(340, 300)       # 斜绳那一片：两边各照得到 150
 enum { RIDE, LOCK, DARK, BACK }
 
 var law: Node
 var main: Node
 var area: Node2D
-var gou: Node                          # lianggou.gd：前景、桥、天黑几成
+var gou: Node                          # lianggou.gd：前景、桥
+var slant: bool = false                # 斜绳那只
+var base: Vector2 = Vector2.ZERO       # 坐标的 0,0 在世界哪里
 var rule: Dictionary
 var how: Dictionary
 var retry: Dictionary                  # 和飞碟同一份：灯灭几秒、第几次放过
@@ -48,6 +52,7 @@ var _black: Color = Color.BLACK
 var _lit: bool = false                 # 她身上正亮着
 var _bridge: RefCounted
 var _rope: Dictionary                  # 前景里画着绳子的那一张
+var _cloths: Array[Rect2] = []         # 斜绳上晾的布
 var _tops: PackedFloat32Array = PackedFloat32Array()
 var _pics: Dictionary = {}
 var _glow: Node2D
@@ -57,40 +62,22 @@ var _copy: BackBufferCopy
 var _bend: ColorRect
 var _rig: Node2D
 
-## 没有凉沟、桥、那根绳子的图，就不建
-func build(l: Node) -> bool:
+## which：vine 或 wire。没有那座桥、那根绳子的图，就不建
+func build(l: Node, which: String) -> bool:
 	law = l
 	main = l.main
 	area = main.area
 	gou = area.gou
-	name = "Slider"
+	slant = which == "wire"
+	name = "Slider_" + which
 	var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BOOK))
-	rule = book.vine
+	rule = book[which]
 	how = book.look
 	kit = JSON.parse_string(FileAccess.get_file_as_string(KIT + "滑子.json"))
 	retry = (JSON.parse_string(FileAccess.get_file_as_string("res://data/drone.json")) as Dictionary).drone.retry
-	if gou == null: return false
-	for t: RefCounted in gou.hang.things: if str(t.d.get("name", "")) == str(rule.bridge): _bridge = t
-	for i: Dictionary in gou._front: if str(i.q.n) == str(rule.rope.pic): _rope = i
-	if _bridge == null or _rope.is_empty(): return false
-	position = gou.at
-	var runs: Array = rule.rope.line
-	_tops.resize(int(_rope.size.x))
-	var k: int = 0
-	for x: int in _tops.size():
-		while k + 1 < runs.size() and x >= int(runs[k + 1][0]): k += 1
-		_tops[x] = float(runs[k][1])
 	for n: String in ["架子", "头", "头_眯", "头_盯上", "眼"]: _pics[n] = load(KIT + n + ".png")
-	var front: int = int(area.stream.z_of["最前"])
-	_glow = _canvas(area.chen_z - 1, _draw_glow, _shader("slider_glow"))
-	_beam = _sheet(area.chen_z + 3, "slider_beam", Vector2(WIDE, 160))
-	_specks = _canvas(area.chen_z + 3, _draw_specks, CanvasItemMaterial.new())
-	_copy = BackBufferCopy.new()
-	_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
-	_copy.z_index = front
-	add_child(_copy)
-	_bend = _sheet(front, "slider_rope", ROPE)
-	_rig = _canvas(front, _draw_rig, CanvasItemMaterial.new())      # 自己带一份材质，air.gd 就不来染它
+	if not (_set_wire() if slant else _set_vine()): return false
+	position = base
 	process_physics_priority = 12                                    # 等她、等桥走完这一帧
 	process_priority = 92                                            # 等镜头和前景都走完这一帧
 	var q: Array = where(_t)
@@ -98,6 +85,50 @@ func build(l: Node) -> bool:
 	face = float(q[1])
 	visible = false
 	return true
+
+func _set_vine() -> bool:
+	if gou == null: return false
+	for t: RefCounted in gou.hang.things: if str(t.d.get("name", "")) == str(rule.bridge): _bridge = t
+	for i: Dictionary in gou._front: if str(i.q.n) == str(rule.rope.pic): _rope = i
+	if _bridge == null or _rope.is_empty(): return false
+	base = gou.at
+	var runs: Array = rule.rope.line
+	_tops.resize(int(_rope.size.x))
+	var k: int = 0
+	for x: int in _tops.size():
+		while k + 1 < runs.size() and x >= int(runs[k + 1][0]): k += 1
+		_tops[x] = float(runs[k][1])
+	var front: int = int(area.stream.z_of["最前"])
+	_glow = _canvas(area.chen_z - 1, _draw_glow, _shader("slider_glow"))
+	_beam = _sheet(area.chen_z + 3, "slider_beam", Vector2(WIDE, 160))
+	_specks = _canvas(area.chen_z + 3, _draw_specks, CanvasItemMaterial.new())
+	_copy_at(front)
+	_bend = _sheet(front, "slider_rope", ROPE)
+	_rig = _canvas(front, _draw_rig, CanvasItemMaterial.new())      # 自己带一份材质，air.gd 就不来染它
+	return true
+
+func _set_wire() -> bool:
+	base = area.book.home_at
+	var there: bool = false
+	for w: Dictionary in area.stream.wides:
+		if str(w.spec.get("layer", "")) != str(rule.layer): continue
+		if w.spec.has("hang"): _cloths.append(Rect2(area.v(w.spec.at), w.size))
+		elif not there:
+			there = true
+			_copy_at(int(w.z))
+			_bend = _sheet(int(w.z), "slider_wire", SLANT)
+	if not there: return false
+	var m: ShaderMaterial = _bend.material
+	m.set_shader_parameter("slope", _slope())
+	m.set_shader_parameter("mid", SLANT.x / 2.0)
+	_rig = _canvas(area.chen_z + 3, _draw_rig, CanvasItemMaterial.new())
+	return true
+
+func _copy_at(z: int) -> void:
+	_copy = BackBufferCopy.new()
+	_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	_copy.z_index = z
+	add_child(_copy)
 
 func _canvas(z: int, fn: Callable, m: Material) -> Node2D:
 	var n: Node2D = Node2D.new()
@@ -128,18 +159,24 @@ func _exit_tree() -> void:
 	if state in [LOCK, DARK]: _free_her()
 
 # ================================================================ 滑到哪
+## 往右（east）那一程几秒。葡萄桥照速度算；斜绳下坡快、上坡慢，直接写几秒
+func _leg(east: bool) -> float:
+	if rule.has("sec"): return float(rule.sec[0 if east else 1])
+	return (float(rule.to) - float(rule.from)) / float(rule.speed) + float(rule.brake)
+
 ## 这一趟第 t 秒：[x, 朝向 1～-1]。先往右。两头 brake 秒刹住、起步；停稳了头还在荡，荡得差不多才转脸
 func where(t: float) -> Array:
 	var from: float = rule.from
 	var to: float = rule.to
 	var e: float = rule.brake
-	var leg: float = (to - from) / float(rule.speed) + e
 	var hold: float = rule.hold
-	t = fposmod(t, 2.0 * (leg + hold))
-	var east: bool = t < leg + hold
-	if not east: t -= leg + hold
+	t = fposmod(t, _leg(true) + _leg(false) + 2.0 * hold)
+	var east: bool = t < _leg(true) + hold
+	if not east: t -= _leg(true) + hold
+	var leg: float = _leg(east)
+	var fast: float = (to - from) / (leg - e)
 	var u: float = minf(t, leg)
-	var gone: float = float(rule.speed) * (u * u / (2.0 * e) if u < e else u - e / 2.0 if u < leg - e else leg - e - (leg - u) * (leg - u) / (2.0 * e))
+	var gone: float = fast * (u * u / (2.0 * e) if u < e else u - e / 2.0 if u < leg - e else leg - e - (leg - u) * (leg - u) / (2.0 * e))
 	var turned: float = smoothstep(float(how.turn[0]), float(how.turn[1]), t - leg) * 2.0
 	return [from + gone if east else to - gone, 1.0 - turned if east else turned - 1.0]
 
@@ -148,7 +185,7 @@ func span() -> Array[float]:
 	var out: Array[float] = []
 	if _power < 0.9: return out
 	if state in [LOCK, DARK]:
-		var x: float = roundf(main.player.position.x - gou.at.x)
+		var x: float = roundf(main.player.position.x - base.x)
 		return [x - float(how.lock), x + float(how.lock)]
 	if absf(face) < 0.9: return out
 	var a: float = float(rule.see[0])
@@ -158,11 +195,19 @@ func span() -> Array[float]:
 	if r - l > 4.0: out.append_array([l, r])
 	return out
 
-## 站在 p（沟坐标）会不会被照到：在桥面上，或者从桥面上跳起来
+## 她走的那条路在 x 处多高：桥面，或者斜绳自己
+func _road(x: float) -> float:
+	if not slant: return float(_bridge.line(x))
+	return float(rule.top[1]) + _slope() * (clampf(x, float(rule.from), float(rule.to)) - float(rule.top[0]))
+
+func _slope() -> float:
+	return (float(rule.bottom[1]) - float(rule.top[1])) / (float(rule.bottom[0]) - float(rule.top[0]))
+
+## 站在 p（和它同一套坐标）会不会被照到：在桥面上，或者从桥面上跳起来
 func lit(p: Vector2) -> bool:
 	var s: Array[float] = span()
 	if s.is_empty() or p.x < s[0] or p.x > s[1]: return false
-	var deck: float = _bridge.line(p.x)
+	var deck: float = _road(p.x)
 	return p.y < deck + 6.0 and p.y > deck - 60.0
 
 # ================================================================ 每帧
@@ -183,15 +228,16 @@ func _physics_process(dt: float) -> void:
 	_swing_v += (43.6 * (float(how.start_sway) * v / 130.0 - _swing) + 0.55 * push - 2.24 * _swing_v) * dt
 	_swing = clampf(_swing + _swing_v * dt, -14.0, 14.0)
 	_track()
+	if slant: _sink()
 	match state:
 		RIDE: _watch(dt)
 		LOCK, DARK, BACK: _carry()
 
 ## 她刚走过哪一处：从两头上桥算那一头，桥上走过哪一丛算哪一丛
 func _track() -> void:
-	var p: Vector2 = main.player.position - gou.at
+	var p: Vector2 = main.player.position - base
 	var stops: Array = rule.stops
-	var deck: float = _bridge.line(p.x)
+	var deck: float = _road(p.x)
 	if state != RIDE: return
 	if p.x < float(stops[0]) - 30.0 or p.x > float(stops[-1]) + 30.0 or p.y > deck + 8.0 or p.y < deck - 70.0:
 		_was = INF
@@ -200,10 +246,22 @@ func _track() -> void:
 	else: for i: int in stops.size(): if (_was - float(stops[i])) * (p.x - float(stops[i])) <= 0.0: _stop = i
 	_was = p.x
 
+## 斜绳：绳子在它跟前往下坠，她踩在上头就跟着沉。player 和 touch 已经摆好了，这里只往下添
+func _sink() -> void:
+	var p: CharacterBody2D = main.player
+	if p.state != "ground" or p.carried: return
+	var f: Vector2 = p.feet() - base
+	if f.x < float(rule.from) or f.x > float(rule.to) or absf(f.y - _road(f.x)) > 4.0: return
+	p.look.position.y += roundf(_sag(f.x - at.x))
+
+## 离轮子横着 d 像素的地方，绳子往下坠多少
+static func _sag(d: float) -> float:
+	return 5.4 * exp(-pow(maxf(absf(d) - 15.0, 0.0) / 62.0, 1.1))
+
 func _watch(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	var fair: bool = not main.busy and not p.frozen and not p.carried and law.carrying == null and law.truce <= 0.0
-	if not fair or p.look.disguised() or not lit(p.feet() - gou.at):
+	if not fair or p.look.disguised() or not lit(p.feet() - base):
 		seen = maxf(seen - dt / float(rule.forget), 0.0)
 		return
 	var moving: bool = p.look.hide_state() != p.look.FREE or p.state != "ground" or absf(p.velocity.x) > 8.0
@@ -245,15 +303,15 @@ func _carry() -> void:
 		DARK:
 			main.fade.modulate.a = smoothstep(0.0, 1.0, _st / 0.4)
 			if _st < 0.45: return
-			var to: Vector2 = gou.at + Vector2(float(rule.stops[maxi(_stop, 0)]), 0.0)
-			to.y = area.floor_y(to.x, gou.at.y + _bridge.line(to.x - gou.at.x), 20.0)
+			var to: Vector2 = base + Vector2(float(rule.stops[maxi(_stop, 0)]), 0.0)
+			to.y = area.floor_y(to.x, base.y + _road(to.x - base.x), 20.0)
 			p.frozen = false
 			p.place(to + Vector2(0, -0.5))
 			p.look.hide_now()
 			p.position = to + Vector2(0, -0.5)
 			p.safe_pos = p.position
 			p.locked = true
-			_was = to.x - gou.at.x
+			_was = to.x - base.x
 			main.busy = false
 			main.snap_cam()
 			_dark = float(retry.dark)
@@ -271,12 +329,20 @@ func _carry() -> void:
 
 # ================================================================ 画
 func _process(_dt: float) -> void:
-	var cam: Vector2 = area.origin - gou.at
-	var near: bool = Rect2(cam, VIEW).grow_individual(230, 130, 230, 160).has_point(Vector2(at.x, 720.0))
-	visible = near and gou.root.visible
+	var cam: Vector2 = area.origin - base
+	if slant: at.y = roundf(_road(at.x) + float(rule.over)) + 5.0
+	visible = Rect2(cam, VIEW).grow(230.0).has_point(Vector2(at.x, at.y if slant else 720.0)) and (slant or gou.root.visible)
 	if not visible:
 		_shine(0.0)
 		return
+	var s: Array[float] = span()
+	var on: bool = not s.is_empty()
+	if slant: _show_wire(s)
+	else: on = _show_vine(s)
+	_shine(_power if on and lit(main.player.feet() - base) else 0.0)
+	_rig.queue_redraw()
+
+func _show_vine(s: Array[float]) -> bool:
 	# 绳子那张前景现在在哪，轮子就压在哪
 	var o: Vector2 = _rope.node.position
 	at.y = o.y + _top(roundf(at.x) - o.x) + 5.0
@@ -285,7 +351,6 @@ func _process(_dt: float) -> void:
 	_bend.visible = there >= 1.0
 	_copy.visible = _bend.visible
 	if _bend.visible: _press(o)
-	var s: Array[float] = span()
 	var on: bool = not s.is_empty() and there > 0.0
 	_beam.visible = on
 	_glow.visible = on
@@ -294,9 +359,21 @@ func _process(_dt: float) -> void:
 		_cast(s)
 		_glow.queue_redraw()
 		_specks.queue_redraw()
-	var p: Vector2 = main.player.feet() - gou.at
-	_shine(_power if on and lit(p) else 0.0)
-	_rig.queue_redraw()
+	return on
+
+func _show_wire(s: Array[float]) -> void:
+	var from: Vector2 = Vector2(roundf(at.x) - SLANT.x / 2.0, roundf(at.y) - SLANT.y / 2.0)
+	_bend.position = from
+	var m: ShaderMaterial = _bend.material
+	m.set_shader_parameter("top", float(rule.top[1]) + _slope() * (from.x - float(rule.top[0])) + float(rule.over) - from.y)
+	m.set_shader_parameter("left", from.x)
+	m.set_shader_parameter("power", 0.0 if s.is_empty() else _power)
+	if not s.is_empty(): m.set_shader_parameter("span", Vector2(s[0], s[1]) - Vector2(from.x, from.x))
+	m.set_shader_parameter("hot", 1.0 if state in [LOCK, DARK] else 0.0)
+	var c: PackedVector4Array = PackedVector4Array()
+	c.resize(9)
+	for i: int in mini(_cloths.size(), 9): c[i] = Vector4(_cloths[i].position.x - from.x, _cloths[i].position.y - from.y, _cloths[i].size.x, _cloths[i].size.y)
+	m.set_shader_parameter("cloths", c)
 
 func _top(x: float) -> float:
 	return _tops[clampi(int(x), 0, _tops.size() - 1)]
@@ -315,12 +392,16 @@ func _shine(k: float) -> void:
 	var c: Array = how.her
 	main.player.look.modulate = Color.WHITE.lerp(Color(c[0], c[1], c[2]), k)
 
+func _dusk() -> float:
+	if not slant: return float(gou.night)
+	return float(main.air.dusk()) if is_instance_valid(main.air) and main.air.on else float(main.part == "evening")
+
 func _night() -> Color:
 	var c: Array = how.night
-	return Color.WHITE.lerp(Color(c[0], c[1], c[2]), gou.night)
+	return Color.WHITE.lerp(Color(c[0], c[1], c[2]), _dusk())
 
 func _head() -> Vector2:
-	return Vector2(roundf(at.x), at.y) + area.v(kit["脖根"]["平"])
+	return Vector2(roundf(at.x), at.y) + area.v(kit["脖根"]["斜" if slant else "平"])
 
 static func _near(list: Array, v: float) -> int:
 	var best: int = 0
@@ -347,13 +428,13 @@ func _draw_rig() -> void:
 	var g: Array = how.glance[int(_clock / 0.5) % how.glance.size()]
 	var look: Vector2 = Vector2(float(g[0]) * signf(face), float(g[1])) if absf(face) > 0.5 else Vector2(0.0, 0.6)
 	if seen > 0.15 or i >= 0:
-		var d: Vector2 = (main.player.position - gou.at + Vector2(0, -20) - _eye()).normalized()
+		var d: Vector2 = (main.player.position - base + Vector2(0, -20) - _eye()).normalized()
 		look = Vector2(clampf(d.x, -0.85, 0.85), clampf(d.y, -0.25, 0.95))
 	var bright: float = 0.35 + 0.65 * _power
 	_part("眼", kit["眼"], _near(kit["眼"]["列_看x"], look.x), _near(kit["眼"]["行_看y"], look.y) + (4 if i >= 0 else 0), _eye(), Color(bright, bright, bright))
 	if i >= 0: _part("头_盯上", kit["头"], i, 0 if face >= 0.0 else 1, _head(), ink)
 	else: _part("头_眯" if absf(face) < 0.95 else "头", kit["头"], _near(kit["头"]["列_摆"], _swing), _near(kit["头"]["行_朝"], face), _head(), ink)
-	_part("架子", kit["架子"], posmod(floori(_roll / float(kit["架子"]["每格走"])), int(kit["架子"]["几格"])), 0, Vector2(roundf(at.x), at.y), ink)
+	_part("架子", kit["架子"], posmod(floori(_roll / float(kit["架子"]["每格走"])), int(kit["架子"]["几格"])), 1 if slant else 0, Vector2(roundf(at.x), at.y), ink)
 
 ## 空中那一束
 func _cast(s: Array[float]) -> void:

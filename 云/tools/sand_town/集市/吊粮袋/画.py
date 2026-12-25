@@ -35,6 +35,14 @@ def rope2(P, pts):
     P.line(pts, tuple(int(v) for v in ROPE[3]), 2); P.line(pts, tuple(int(v) for v in ROPE[8]), 1)
 
 
+def stay(P, a, b, slack=0.):
+    """后拽绳：绷紧是直的，松了中间垂下来。一列一列画，上亮下暗，陡的地方接满，不断。"""
+    (xa, ya), (xb, yb) = (a, b) if a[0] < b[0] else (b, a); f = lambda x: ya + (yb - ya) * (x - xa) / (xb - xa) + 4 * slack * (x - xa) * (xb - x) / (xb - xa)**2
+    for x in range(int(xa), int(xb) + 1):
+        y0, y1 = sorted((round(f(max(x - .5, xa))), round(f(min(x + .5, xb)))))
+        for y in range(y0, y1 + 2): P.a[y - P.y0, x - P.x0] = (*ROPE[8 if y == y0 else 6 if y <= y1 and y1 > y0 else 3], 255)
+
+
 def tangent(a, b):
     """两只轮子同一边（左上边）的切线，两头各贴在轮沿上。"""
     (ax, ay, ra), (bx, by, rb) = a, b; d = math.hypot(bx - ax, by - ay); t = math.atan2(by - ay, bx - ax); q = math.acos((ra - rb) / d); w = t - q
@@ -72,7 +80,7 @@ def machine(y, tug=0, rise=None, net_y=None, nx=0, dip=0, slack=0, hop=None):
     """整架机器，袋子除外。y = 袋口多高；tug = 吃力，土坯跳起几格。会动的时候（动.py）另给：rise 袋子升了多高，net_y、nx 土坯兜在哪，dip 架子尖低几格，slack 后拽绳垂几格，hop 三层土坯各跳几格。"""
     P = Pad(9080, 60, 160, 260); x0, y0, r = WHEEL; foot = (9131, 150); hop = hop or (tug, tug, tug); TIP = (globals()["TIP"][0], globals()["TIP"][1] + dip); PULL = (globals()["PULL"][0], globals()["PULL"][1] + dip, 6)
     # 后头拽着的绳：一头在人字架尖上绕两圈，一头在望台右腿脚上绕三圈，绳尾压在土坯底下
-    a, b = (TIP[0] - 2, TIP[1] + 3), (foot[0] + 2, foot[1]); rope2(P, [(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + 4 * slack * u * (1 - u)) for u in np.linspace(0, 1, 13 if slack else 2)]); A.lash(P, foot[0], foot[1] + 1, 9, 8, True, 3); P.line([(foot[0] - 3, foot[1] + 5), (foot[0] - 5, foot[1] + 9), (foot[0] - 5, foot[1] + 14)], tuple(int(v) for v in ROPE[5]), 1)
+    a, b = (TIP[0] - 2, TIP[1] + 3), (foot[0] + 2, foot[1]); stay(P, a, b, slack); A.lash(P, foot[0], foot[1] + 1, 9, 8, True, 3); P.line([(foot[0] - 3, foot[1] + 5), (foot[0] - 5, foot[1] + 9), (foot[0] - 5, foot[1] + 14)], tuple(int(v) for v in ROPE[5]), 1)
     # 人字架：远的那根先画。两只脚各卡在一块凿了窝的木墩里，中间一根横档
     A.beam(P, (9148, 168), (9196, 71 + dip), 5, base=.26, sd=4, taper=.22, bend=-1.2, knots=((38, .6),)); A.beam(P, (9173, 168), (9189, 69 + dip), 5.6, base=.33, sd=9, taper=.25, bend=.9, knots=((30, -.7), (61, .5)))
     A.beam(P, (9160, 143), (9180, 141), 3.2, base=.34, sd=14); [A.lash(P, x, y_, 6, 6, True, s_) for x, y_, s_ in ((9161, 143, 5), (9177, 141, 6))]
@@ -172,11 +180,14 @@ def town(cx, cy, part):
 def paste(im, P, cx, cy): t = Image.new("RGBA", im.size); t.paste(Image.fromarray(P.a), (P.x0 - cx, P.y0 - cy)); im.alpha_composite(t)
 
 
-def drone(im, cx, cy, dx, way, t):
-    """街上那只飞碟，和游戏里一样算（tools/drone_look.py）。"""
-    sys.argv = ["x", "--集市"]; B = next(b for b in json.loads((STEAM / "data/maps/sand.json").read_text())["blocks"] if b["id"] == "sand_ji_s4")
-    src = (STEAM / "tools/drone_look.py").read_text().replace('p["kind"] == "platform" and D["lens_y"]', 'p["kind"] == "platform" and not p.get("house") and 200').replace('AT = {"sand_ji_s1": (5240, -292), "sand_ji_s2": (6670, -292)}', f'AT = {{"sand_ji_s4": {tuple(B["at"])}}}'); L = {"__name__": "d", "__file__": str(STEAM / "tools/drone_look.py")}; exec(compile(src, "drone_look", "exec"), L)
-    a = np.array(im.convert("RGB")).astype(float); y = 142 + L["sunk"](60) + 24; L["lamp"](a, cx, cy, dx, t, dx - way * 5, y); L["body"](a, cx, cy, dx - way * 5, y, dict(lean=way * 3, lag=-way * 3, aim=dx + way * 60, pin=0, lid=1), t); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
+_drone = None
+def drone(im, cx, cy, dx, way, t, speed=1., her=None):
+    """街上那只飞碟，和游戏里一样算（tools/drone_look.py）。speed 几成快、朝哪边；her 她在哪，离得近机身就沉下来。"""
+    global _drone
+    if _drone is None:
+        sys.argv = ["x", "--集市"]; B = next(b for b in json.loads((STEAM / "data/maps/sand.json").read_text())["blocks"] if b["id"] == "sand_ji_s4")
+        src = (STEAM / "tools/drone_look.py").read_text().replace('p["kind"] == "platform" and D["lens_y"]', 'p["kind"] == "platform" and not p.get("house") and 200').replace('AT = {"sand_ji_s1": (5240, -292), "sand_ji_s2": (6670, -292)}', f'AT = {{"sand_ji_s4": {tuple(B["at"])}}}'); _drone = {"__name__": "d", "__file__": str(STEAM / "tools/drone_look.py")}; exec(compile(src, "drone_look", "exec"), _drone)
+    L = _drone; lean = way * 3 if her is None else speed * 3; off = way * 5 if her is None else speed * 5; a = np.array(im.convert("RGB")).astype(float); y = 166 + L["sunk"](60 if her is None else dx - her); L["lamp"](a, cx, cy, dx, t, dx - off, y); L["body"](a, cx, cy, dx - off, y, dict(lean=lean, lag=-lean, aim=dx + way * 60, pin=0, lid=1), t); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
 
 
 def pigeons(P, x0, y0, cells):

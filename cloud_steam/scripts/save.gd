@@ -1,5 +1,5 @@
 extends RefCounted
-## 存档。现在只存一样：哪些堵着的路打通了（opened，opens.gd）。以后加东西就在这份 json 里加一个键，别的键原样留着，旧档不用换。
+## 存档：opened 打通了哪些路；economy 包、钱、谁的摊子上少了什么（economy.gd 的 to_save）；kept 地上捡过什么（main.gd 的 KEPT）。写档只走 main.save_game()。以后加东西就在这份 json 里加一个键，别的键原样留着，旧档不用换。
 ## 写的时候先写到旁边再换名字，写到一半断电也不会把旧的弄坏。
 
 const FILE := "user://the_cloud_save.json"

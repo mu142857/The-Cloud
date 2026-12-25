@@ -146,6 +146,7 @@ func run(what: String) -> bool:
 	main.memory["mud_rim"] = true                              # 推下去半路退出的：袋子还在西沿
 	_bag = {"st": "down", "t": 0.0}
 	law.sfx("pat")
+	main.save_soon()
 	return true
 
 func _twisting(dt: float) -> void:
@@ -168,6 +169,7 @@ func _roll(dt: float) -> void:
 			if phase() == 0:
 				_bag = {}
 				main.memory.erase("mud_rim")
+				main.save_soon()
 				_choke("mud")
 				return
 			_bag = {"st": "lie", "t": 0.0}
@@ -175,6 +177,7 @@ func _roll(dt: float) -> void:
 			if phase() == 0:                                       # 停的时候滑到，她又等到了下一口（只有读档才会）
 				_bag = {}
 				main.memory.erase("mud_rim")
+				main.save_soon()
 				_choke("mud")
 			elif phase() == 2:
 				_bag = {"st": "back", "t": 0.0}
@@ -194,6 +197,7 @@ func _take_her(suck: bool) -> void:
 	caught_n += 1
 	var n: int = int(main.memory.get("pump_loose", 0)) + (1 if suck else 0)
 	main.memory["pump_loose"] = n
+	main.save_soon()
 	_open_t = 0.0
 	_her = {"suck": suck, "t": 0.0, "a": p.position - home, "net": suck and n >= int(all.loose) and not _net_off(), "shook": 9.0}
 	main.busy = true

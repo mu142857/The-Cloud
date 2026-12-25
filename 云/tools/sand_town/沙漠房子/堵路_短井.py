@@ -53,7 +53,7 @@ def 退后(比=.55):
     import json; from pathlib import Path
     d=Path(__file__).resolve().parents[4]/'cloud_steam/art/newlook/踩上去会动/暗渠'; J=json.loads((d/'件.json').read_text()); T=Image.open(d/'图.png').convert('RGBA'); t=next(t for t in J['things'] if t['name']=='短井上半截'); C=[(t['side'],t['side_at'])]+[(q['cell'],q['at']) for q in t['rungs']]; out=[]
     for (x,y,w,h),(px,py) in C:
-        a=np.array(T.crop((x,y,x+w,y+h))).astype(float); a[...,:3]=a[...,:3]*.62*(1-比)+np.array([64,29,25.])*比; out.append((Image.fromarray(np.round(a).astype(np.uint8)),px,py,(x,y)))
+        a=np.array(T.crop((x,y,x+w,y+h))).astype(float); a[...,:3]=a[...,:3]*.62*(1-比)+np.array([64,29,25.])*比; 留=(py-J["corner"][1]+np.arange(h)<-1326)[:,None,None]; a=np.where(留,np.array(T.crop((x,y,x+w,y+h))),np.round(a)); out.append((Image.fromarray(a.astype(np.uint8)),px,py,(x,y)))
     return out,J['corner']
 def 加(d,i):
     L,(cx,cy)=退后(); d['lower']=[(im,x-cx,y-cy) for im,x,y,_ in L]+d['lower']

@@ -57,7 +57,7 @@ def 地面(T,底):
     """能铺影子的地方：从脚底往下，一直到压着的那道暗缝。返回 每列的脚 (层, x)、平地遮罩、离脚几行"""
     a=np.array(底); H,W=a.shape[:2]; 亮=a[...,:3].mean(-1); 平=np.zeros((H,W),bool); 深=np.zeros((H,W),np.float32); 脚=np.full((H,W),-1,np.int32); 厚=np.zeros((H,W),np.int32); 毯列=[]
     for 名,P in 走线(T):
-        if '楼' in 名: continue                                            # 二楼屋里
+        if '楼' in 名 or P[0][1]>1050 or P[0][1]>500 and P[0][0]>10000: continue      # 二楼屋里、水窖和菜窖：晒不到太阳
         xs=np.arange(math.ceil(P[0][0]),math.floor(P[-1][0])+1); ys=np.interp(xs,*zip(*P)).round().astype(int); u,v=xs-T.X0,ys-T.Y0; D=np.zeros(len(xs),int)
         for i,(x,y) in enumerate(zip(u,v)):
             c=亮[y+1:y+48,x]; q=np.flatnonzero(c[5:]<52); D[i]=5+q[0] if len(q) else 14
@@ -118,8 +118,8 @@ def 压(a,S,深):
     for n,(T_,k) in enumerate(档,1):
         z=S==n; t=T_+沿; l=np.where(L>t,t+(L-t)*k,L*.97)[z]; 暖=np.stack([np.interp(l,坡[:,0],坡[:,i]) for i in (1,2,3)],-1); 原=o[z,:3]*(l/L[z])[:,None]; o[z,:3]=原*.3+暖*.7
     o[S==0]=0; return np.clip(np.round(o),0,255).astype(np.uint8)                         # 只留有影子的地方，不透明；傍晚的颜色由游戏去染
-细=np.array((0x8a,0x34,0x18),float); 墨=np.array((0x29,0x0c,0x13),float)
-def 人影(im,T,cam,平,S,人,段,浓):
+细=np.array((0x8a,0x34,0x18),float); 墨=np.array((0x29,0x0c,0x13),float); 石细=np.array((0x7c,0x4c,0x36),float); 石墨=np.array((0x2c,0x16,0x12),float)      # 石头街上的人影少一点红
+def 人影(im,T,cam,平,遮,人,段,浓=.6):
     """仿 sun_shadow.gdshader：每个人一片。同一处只留最浓的那个，不叠"""
     q=时段[段]; H,W=平.shape; 日=cam[0]+日x(cam[0])-T.X0; A=np.zeros((H,W)); 
     for t,x,y in 人:
@@ -133,17 +133,26 @@ def 人影(im,T,cam,平,S,人,段,浓):
             for j in range(-2,3):
                 u=np.floor(ox+.5+i*(1+1.3*cl)).astype(int); w=np.floor(oy+.5+j*(1+1.3*cl)).astype(int); z=(u>=0)&(u<cw)&(w>=0)&(w<ch); v+=np.where(z,m[np.clip(w,0,ch-1),np.clip(u,0,cw-1)],0)
         f=np.clip(E*q['压']/(cwf-3),0,1); n=噪(XX+T.X0,E*1.,13.,3.4,9)*(.22+f*.30); g=np.clip((v/25-.10*np.exp(-E/1.2)-.42+n)/(.10+f*.45)+.5,0,1)*(1-.62*np.clip((f-.25)/.75,0,1)); Yp=py+E+1; ok=(Yp>=0)&(Yp<H); A[Yp[ok],XX[ok]]=np.maximum(A[Yp[ok],XX[ok]],g[ok])
-    A*=平*~填满(S,平)*q['浓']*浓; A=np.floor(A*6+.5)/6; o=im.astype(float); c=细+(墨-细)*(A*A)[...,None]; k=np.where(A>0,A,1)**.7*.88*(A>0); o[...,:3]=o[...,:3]*(1-k[...,None])+c*k[...,None]; return np.clip(np.round(o),0,255).astype(np.uint8)
+    A*=平*~遮*q['浓']*浓; A=np.floor(A*6+.5)/6; o=im.astype(float); 石=(np.arange(H)+T.Y0<460)[:,None,None]; c=np.where(石,石细+(石墨-石细)*(A*A)[...,None],细+(墨-细)*(A*A)[...,None]); k=np.where(A>0,A,1)**.7*.88*(A>0); o[...,:3]=o[...,:3]*(1-k[...,None])+c*k[...,None]; return np.clip(np.round(o),0,255).astype(np.uint8)
 def 算(cam,段):
     """→ (白天颜色的影子图, S, 平, 深, 人)。地面一律取白天的，东西取那个时段的"""
     T=开(*cam,'noon'); 底,件,人,_=录(T); a,平,深,脚=地面(T,底)
     if 段!='noon': T=开(*cam,段); _,件,人,_=录(T)
     S=收碎(死影(T,a,平,深,脚,件,段),平); return T,压(a,S,深),S,平,人
-def 画(cam,段,浓=.6):
-    """一整屏，(没有影子, 有影子, S, 平)"""
-    T,P,S,平,人=算(cam,段); X,Y=cam[0]-T.X0,cam[1]-T.Y0; 裁=(X,Y,X+480,Y+270); W0=T.wides; 前=T.whole(False).crop(裁)
-    def wides(im,s,o):
-        if s==[['main',2]]:
-            t=Image.fromarray(P); t=T.world(t,T.X0,T.Y0) if T.TINT else t; im.alpha_composite(t.convert('RGBA')); im.paste(Image.fromarray(人影(np.array(im),T,cam,平,S,人,段,浓)))
-        return W0(im,s,o)
-    T.wides=wides; 后=T.whole(False).crop(裁); T.wides=W0; f=lambda M: M[Y:Y+270,X:X+480]; return 前,后,f(S),f(平)
+def 拼(段,屏):
+    """照 影.json 的挂法摆好，人影也铺上，裁几屏出来：[(没有影子, 有影子)]。一次拼整条街，屏 = [(x, y)]；人影照每一屏自己的太阳算"""
+    T=开(*屏[0],段); _,_,人,原=录(T); H,W=原.height,原.width; 平=np.zeros((H,W),bool); 遮=平.copy(); 块={b['id']:b for b in T.B}
+    for f in O.glob('平_*.png'):
+        b=块[f.stem[2:]]; x,y=b['x']-T.X0,b['y']-T.Y0
+        for M,n in ((平,f.name),(遮,'遮'+f.name[1:])): m=np.array(Image.open(O/n))[...,3]>0; M[y:y+m.shape[0],x:x+m.shape[1]]|=m
+    条=[q for q in json.loads((O/'影.json').read_text()) if 段 in q['when']]; out=[]; W0=T.wides; C0=T.CAM
+    for cam in 屏:
+        T.CAM=T.SHOT=list(cam) if isinstance(C0,list) else tuple(cam)
+        def wides(im,s,o):
+            if s==[['main',2]] and not 做[0]:
+                做[0]=1
+                for q in 条: t=Image.open(R/q['pic']).convert('RGBA'); T.put(im,T.world(t,*q['at']) if T.TINT else t,q['at'][0]-T.X0,q['at'][1]-T.Y0)
+                X,Y=cam[0]-T.X0,cam[1]-T.Y0; im.paste(Image.fromarray(人影(np.array(im),T,cam,平,遮,人,段)))
+            return W0(im,s,o)
+        裁=(cam[0]-T.X0,cam[1]-T.Y0,cam[0]-T.X0+480,cam[1]-T.Y0+270); 前=T.whole(False).crop(裁); 做=[0]; T.wides=wides; 后=T.whole(False).crop(裁); T.wides=W0; out.append((前.convert('RGB'),后.convert('RGB')))
+    return out

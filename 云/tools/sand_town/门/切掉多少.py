@@ -2,15 +2,16 @@
 from 六刻 import *
 def cut(h, q):
     """被墙挡住的：全部几格、帽子（最上面 14 行）几格、最高被切掉几行"""
-    a = draw_her(q)[..., 3] > 127; b = q["body"]; X, Y = int(b.px) - 92 + int(q["dx"]), int(b.py) - 100; f = np.array(wall(h, q)[0])[..., 3] > 0; ys, xs = np.nonzero(a); top = ys.min(); y, x = ys + Y - h["at"][1], xs + X - h["at"][0]
+    a = draw_her(q)[..., 3] > 127; b = q["body"]; X, Y = int(b.px) - 92 + int(q["dx"]), int(b.py) - 100; f = np.array(wall(h, q, False)[0])[..., 3] > 0; ys, xs = np.nonzero(a); top = ys.min(); y, x = ys + Y - h["at"][1], xs + X - h["at"][0]
     ok = (y >= 0) & (y < f.shape[0]) & (x >= 0) & (x < f.shape[1]); hid = np.zeros(len(ys), bool); hid[ok] = f[y[ok], x[ok]]; d = h["d"]
     return int(hid.sum()), int((hid & (ys < top + 14)).sum()), 101 - int(top), int(xs.max() - xs.min() + 1)
 def run(key):
-    k, n = (key.split("#") + ["0"])[:2]; h = house(k, int(n)); go = Go(h, wait=1.2, out=.75); R_ = []; last = None
-    for t in sorted(go.fr, key=lambda t: (t < 0 and t > -9, abs(t)) if t > -9 else (False, -1)):
-        q = go.fr[t]; c = cut(h, q) if q["behind"] else (0, 0, 0, 0)
-        if not q["behind"]: a = np.nonzero(draw_her(q)[..., 3].any(1))[0]; c = (0, 0, 101 - int(a[0]), 0)
-        R_.append((t, *c, q["i"])); 
+    k, n = (key.split("#") + ["0"])[:2]; h = house(k, int(n)); go = Go(h, wait=.8, out=.56, still=.3); R_ = []; TALL = [66, 57, 46, 37]
+    for j, t in enumerate(sorted(go.fr, key=lambda t: (t < 0 and t > -9, abs(t)) if t > -9 else (False, -1))):
+        q = go.fr[t]
+        if q["behind"]: 
+            if j % 2 == 0: R_.append((t, *cut(h, q), q["i"]))
+        else: R_.append((t, 0, 0, TALL[q["i"]], 0, q["i"]))
     return h, R_
 if __name__ == "__main__":
     KEYS = [a for a in ARGS if "/" in a] or [k + (f"#{i}" if i else "") for k, v in BOOK["houses"].items() if not k.startswith("sand_lg") for i in range(len(v["doors"]))]

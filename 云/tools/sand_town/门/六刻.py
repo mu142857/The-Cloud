@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 sys.argv = ["x"]; import fresh, sun_shot as G, emu as E
 from gd2py import V2, L as GL
-EVE = "--傍晚" in ARGS
+EVE = "--傍晚" in ARGS; OLD = "--旧" in ARGS      # --旧 = 12-25 第 1 轮改以前的样子
 _open, _pics = Image.open, {}
 def pic(p):
     p = str(p)
@@ -97,18 +97,23 @@ class Go:
             s.t += F
             for t, f in tb:
                 if s.t >= t: s.f = f
-        a = s.act; door = s.h["hole"][2] - s.h["hole"][0]; q = s.hole(); wide = min(door - 1 + (q[2] - q[0] - door) * .8, 64); fold = 3 if wide < 36 else 2 if wide < 44 else 1 if wide < 54 else 0; s.behind = False; s.dx = 0; s.mul = 1.
+        a = s.act; door = s.h["hole"][2] - s.h["hole"][0]; q = s.hole(); wide = min(door - 1 + (q[2] - q[0] - door) * .8, 64); fold = 3 if wide < 36 else 2 if wide < 44 else 1 if wide < 54 else 0; high = s.at[1] + 1 - q[1]
+        if not OLD and s.open < 1: fold = max(fold, 3 if high < 46 else 2 if high < 57 else 1 if high < 64 else 0)
+        s.behind = False; s.dx = 0; s.mul = 1.
         if a is None: return s.her("", 0, 64, 0)
         a[1] += F; t = a[1]; lit = lerp(.74, 1, sm(0, 1, grown(s.open) * 1.4))
         if a[0] > 0:
+            if t < HUSH_ and not OLD: i = 0 if t < .1 else 1 if t < .16 else 2; return s.her("touch" if i == 0 and "kind" in s.h["d"] else "fold", i, 64 - 10 * i, t / HUSH_)
             if t < HUSH_: return s.her("touch" if "kind" in s.h["d"] else "fold", 1 if t < .1 else 2, 64, t / HUSH_)
-            if t >= FREE and wide >= 60: s.act = None; return s.her("", 0, 64, 0)
+            if t >= FREE and wide >= 60 and (OLD or fold == 0): s.act = None; return s.her("", 0, 64, 0)
             s.behind = True; s.mul = lit; return s.her("fold", fold, wide, 1)
         if t >= FREE:
             k = (t - FREE) / LEAVE
             if t > 1.1: s.act = None
             return s.her("out" if k < 1 else "", (2 if k < .5 else 1) if k < 1 else 0, 64, 1)
-        s.behind = True; s.mul = lit; s.dx = math.copysign(1, s.b.facing) * E.rt(9 * ease(min(1, max(0, (t - .34) / .1))) - 5 * sm(.45, .5, t)); s.her("fold", min(fold, 1 if t < .1 else 2 if t < .2 else 3), wide, 1)
+        s.behind = True; s.mul = lit; s.dx = math.copysign(1, s.b.facing) * E.rt(9 * ease(min(1, max(0, (t - .34) / .1))) - 5 * sm(.45, .5, t))
+        if not OLD: s.dx = math.copysign(min(abs(s.dx), max(0, (q[2] - q[0] - 28) // 2)), s.b.facing)
+        s.her("fold", min(fold, 1 if t < .1 else 2 if t < .2 else 3) if OLD else fold, wide, 1)
     def her(s, pose, i, wide, k):
         """look_hero.gd 的 door_pose 和 _free"""
         i, wide = look(pose, i, wide, k); b = s.b; b.narrow = wide; b.tuck = -float(SQUASH[i]); b.low = LOW.get(s.h["key"], 0.) if s.dim > .3 else 0.; b.grab = V2(s.at[0] + b.facing * 15, s.at[1] - 27) if pose == "touch" else V2.INF
@@ -121,10 +126,7 @@ class Go:
         s.fr[round(t, 3)] = dict(t=t, hush=s.hush, open=s.open, dim=s.dim, f=s.f, hole=s.hole(), behind=getattr(s, "behind", False), dx=getattr(s, "dx", 0), mul=getattr(s, "mul", 1.), i=s.i, touch=s.touch, body=freeze(b), anim=s.anim)
 def look(pose, i, wide, k):
     """照 look_hero.gd 的 door_pose：缩到第几格、触手收多拢"""
-    src = LOOK
-    if src == "旧": return (min(3, max(0, i)) if pose in ("fold", "out") else 0), (min(1, max(.35, wide / 60)) if pose == "fold" else 1.)
     return (min(3, max(0, i)) if pose in ("fold", "out") else 0), (min(1, max(.35, wide / 60)) if pose == "fold" else 1.)
-LOOK = "新"
 def freeze(b): import copy; return copy.deepcopy(b)
 def draw_her(q):
     b = q["body"]
@@ -133,13 +135,13 @@ def draw_her(q):
     return E.frame(b, q["anim"], q["touch"])
 # ---------------------------------------------------------------- 拼一刻
 G.context()
-def wall(h, q):
+def wall(h, q, leaf=True):
     """前墙：挖掉洞，画上边和门扇。返回 (前墙, 洞影那几块)"""
     f = pic(h["dir"] / "前墙.png").convert("RGBA"); a = np.array(f); H, W = a.shape[:2]; ox, oy = h["at"]; x0, y0, x1, y1 = [int(q["hole"][i]) - h["at"][i % 2] for i in range(4)]; x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, W), min(y1, H); part = q["open"] > NONE; r = grown(q["open"]); o = a.copy()
     if q["open"] >= 1: return Image.new("RGBA", f.size), []
     if part: o[y0:y1, x0:x1] = 0
     for d in h["all"]:
-        if "kind" not in d: continue
+        if "kind" not in d or not leaf: continue
         c = d["cell"]; k = q["f"] if d is h["d"] else 0; t = np.array(LEAF.crop((c[0] + c[2] * k, c[1], c[0] + c[2] * k + c[2], c[1] + c[3]))); Y, X = np.mgrid[:c[3], :c[2]]; Y, X = Y + d["at"][1], X + d["at"][0]; m = t[..., 3] > 0
         if part and not (d is h["d"] and r < .1): m &= ~((X >= x0) & (X < x1) & (Y >= y0) & (Y < y1))
         o[Y[m], X[m]] = t[m]

@@ -36,6 +36,7 @@ var stalls: Array[Dictionary] = []   # {id, owner, at, y, stand, bag, zone}
 var truce := 0.0                     # 刚被放下：这么多秒没人看她
 var carrying: Node2D                 # 正拎着她的那个
 var slider: Node2D                   # 葡萄桥绳子上的滑子，见 slider.gd。没有凉沟就没有
+var slider_wire: Node2D              # 鼓楼斜绳上那只
 var drone: Node2D                    # 赶集路上空的飞碟，跟着区域一起放掉。见 drone.gd
 var scale: Node2D                    # 趴在牌坊上的大秤，见 big_scale.gd
 var cellar: Node2D                   # 水窖后门，见 cellar_door.gd
@@ -210,6 +211,13 @@ func on_duty() -> Array:
 	for q in out: q["n"] = mini(2, seen[q.group])
 	return out
 
+func _slide(a: Node2D, which: String) -> Node2D:
+	var s: Node2D = SLIDER.new()
+	a.add_child(s)
+	if s.build(self, which): return s
+	s.free()
+	return null
+
 ## 飞碟：新画面、主角会躲的时候才有。换时段它接着飞，换区域才重来
 ## 大秤和水窖后门也在这儿建。自测不放（--nopatrol、--lawtest=…、--nodrone），路都是通的
 func _fly() -> void:
@@ -217,6 +225,7 @@ func _fly() -> void:
 	if is_instance_valid(drone) and a != null and drone.get_parent() == a: return
 	drone = null
 	slider = null
+	slider_wire = null
 	scale = null
 	cellar = null
 	pickings = null
@@ -228,11 +237,8 @@ func _fly() -> void:
 	drone = DRONE.new()
 	a.add_child(drone)
 	drone.build(self)
-	slider = SLIDER.new()
-	a.add_child(slider)
-	if not slider.build(self):
-		slider.queue_free()
-		slider = null
+	slider = _slide(a, "vine")
+	slider_wire = _slide(a, "wire")
 	scale = SCALE.new()
 	a.add_child(scale)
 	scale.build(self)

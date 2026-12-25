@@ -16,6 +16,8 @@ const SHRINK := 0.54
 const DIM := 0.78
 const FREE := 0.5
 const LEAVE := 0.16                 # 挤出来以后，从缩着到站直
+const TALL := [64.0, 57.0, 46.0]     # 穿大衣的主角站直、缩一档、缩两档各多高，洞要这么高才放得下（../云/tools/sand_town/门/切掉多少.py 量的）
+const WIDE := 28.0                  # 她缩到最小多宽
 const NONE := 0.002                 # 小于这个就是整面墙
 const PUSH := {"木": [[0.08, 0], [0.12, 1], [0.17, 2], [0.21, 3], [0.27, 4]], "帘": [[0.06, 0], [0.1, 1], [0.17, 2], [0.23, 3]]}      # [几秒, 第几格]
 const BACK := {"木": [[0.0, 4], [0.3, 3], [0.46, 2], [0.58, 1], [0.66, 0], [0.74, 1], [0.86, 0]], "帘": [[0.0, 3], [0.12, 4], [0.22, 5], [0.36, 6], [0.54, 7], [0.72, 6], [0.86, 0]]}      # 自己合上：越来越快，磕一下；帘子多晃两下
@@ -313,14 +315,26 @@ func _room() -> float:
 	return minf(door - 1.0 + (hole(act.h).size.x - door) * 0.8, 64.0)
 
 func _fold(wide: float) -> int:
-	return 3 if wide < 36.0 else 2 if wide < 44.0 else 1 if wide < 54.0 else 0
+	var i := 3 if wide < 36.0 else 2 if wide < 44.0 else 1 if wide < 54.0 else 0
+	if not _coat() or act.h.open >= 1.0: return i
+	var q := hole(act.h)                 # 洞够宽了还不够高，帽子会被门楣切平：矮多少就缩多少
+	var high: float = town.area.main.player.feet().y - q.position.y
+	return maxi(i, 3 if high < TALL[2] else 2 if high < TALL[1] else 1 if high < TALL[0] else 0)
+
+## 外形自己会画挤门洞的样子（穿大衣的主角）
+func _coat() -> bool:
+	return town.area.main.player.look.has_method("door_pose")
 
 func _go_in(p: CharacterBody2D, t: float) -> void:
+	if t < HUSH and _coat():             # 触手搭上门沿推一把，收回来，一档一档缩下去，再进门洞
+		var i := 0 if t < 0.1 else 1 if t < 0.16 else 2
+		_pose(p, "touch" if i == 0 and act.way.d.has("kind") else "fold", i, 64.0 - 10.0 * i, clampf(t / HUSH, 0.0, 1.0))
+		return
 	if t < HUSH:                         # 触手搭上门沿，推
 		_pose(p, "touch" if act.way.d.has("kind") else "fold", 1 if t < 0.1 else 2, 64.0, clampf(t / HUSH, 0.0, 1.0))
 		return
 	var wide := _room()
-	if act.free and wide >= 60.0:
+	if act.free and wide >= 60.0 and _fold(wide) == 0:
 		_drop()
 		return
 	p.z_index = _behind()
@@ -336,8 +350,11 @@ func _go_out(p: CharacterBody2D, t: float) -> void:
 		return
 	p.z_index = _behind()
 	var wide := _room()
-	_pose(p, "fold", mini(_fold(wide), 1 if t < 0.1 else 2 if t < 0.2 else 3), wide, smoothstep(0.0, 1.0, grown(act.h.open) * 1.4))
-	p.look.position.x += signf(p.facing) * roundf(9.0 * ease_(clampf((t - 0.34) / 0.1, 0.0, 1.0)) - 5.0 * smoothstep(0.45, 0.5, t))      # 门边露半张脸，再往中间挪
+	var slow := 1 if t < 0.1 else 2 if t < 0.2 else 3
+	_pose(p, "fold", _fold(wide) if _coat() else mini(_fold(wide), slow), wide, smoothstep(0.0, 1.0, grown(act.h.open) * 1.4))
+	var side := roundf(9.0 * ease_(clampf((t - 0.34) / 0.1, 0.0, 1.0)) - 5.0 * smoothstep(0.45, 0.5, t))      # 门边露半张脸，再往中间挪
+	if _coat(): side = minf(side, maxf(0.0, floorf((hole(act.h).size.x - WIDE) * 0.5)))      # 帽子大衣是直的，露半边就像被门框切了一刀：只在洞里挪
+	p.look.position.x += signf(p.facing) * side
 
 ## 墙后面，屋里的人那一层
 func _behind() -> int:

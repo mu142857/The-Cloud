@@ -27,6 +27,8 @@ extends RefCounted
 ##
 ## 「点」：藏起来的价值，永远不给玩家看（show_numbers 打开才有数字）。一串陶片 1 点，一枚新钱 4 点。
 
+signal changed                       # 包、钱、谁的摊子上少了什么，成了一笔就叫一声。main.gd 听见就存档
+
 const DATA := "res://data/economy.json"
 
 var data: Dictionary
@@ -95,9 +97,10 @@ func from_save(d: Variant) -> bool:
 	if typeof(d) != TYPE_DICTIONARY: return false
 	for k in ["version", "planet", "bag", "fuel", "ink", "places"]:
 		if not d.has(k): return false
+	if not d.bag is Array or not d.places is Dictionary or not (d.version is float or d.version is int): return false
 	if d.version > data.version or not data.planets.has(d.planet): return false
 	s = _ints(d)
-	s.bag = s.bag.filter(func(e): return data.items.has(e.id))
+	s.bag = s.bag.filter(func(e): return e is Dictionary and data.items.has(e.get("id", "")) and e.get("n", 0) is int and e.n > 0)
 	for pl in s.places.values():
 		for box in pl.get("tables", {}).values():
 			for id in box.keys():
@@ -362,6 +365,7 @@ func seize(table: String) -> Dictionary:
 	var tables: Dictionary = s.places[s.planet].tables
 	if not taken.is_empty() and not tables.has(table): tables[table] = {}
 	for id in taken: _add(tables[table], id, taken[id])
+	if not taken.is_empty(): changed.emit()
 	return {"ok": true, "taken": taken}
 
 ## 这张桌上现在有什么 {物品: 个数}，顺序固定，读档以后也一样。拿到的是一份抄本，改它没用
@@ -484,6 +488,7 @@ func _do(work: Callable, result: Dictionary) -> Dictionary:
 		s = before
 		return _no("bag_full")
 	result.ok = true
+	changed.emit()
 	return result
 
 ## 东西交给他：钱进钱包，东西上他的摊（后悔了能买回来，也能偷回来）

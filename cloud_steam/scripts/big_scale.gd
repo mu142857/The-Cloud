@@ -219,7 +219,7 @@ func _physics_process(dt: float) -> void:
 	var gap := absf(p.x - float(spec.at))
 	var here: bool = gap < NEAR and p.y > 100.0 and p.y < 520.0
 	# 拿走又弄丢了，走远再回来还有一只
-	if main.memory.get("bridge_jar", false) and absf(p.x - float(all.tap.jar.xy[0])) > 700.0 and law.eco.count(all.tap.jar.item) < 1 and law.eco.count(all.tap.item) < 1: main.memory["bridge_jar"] = false
+	if main.memory.get("bridge_jar", false) and absf(p.x - float(all.tap.jar.xy[0])) > 700.0 and law.eco.count(all.tap.jar.item) < 1 and law.eco.count(all.tap.item) < 1: main.memory["bridge_jar"] = false      # 不用存：读档以后走远了再算一遍
 	if state == GONE:
 		if _st > 3.0: _spin += dt * 0.35 * smoothstep(3.0, 6.0, _st)
 		if not _sent and gap > 900.0:

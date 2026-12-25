@@ -52,7 +52,7 @@ var patrol_on := true
 var residents: Array[Node2D] = []    # 现在在场的居民，不抓人
 var clock := 0.0                     # 开始玩了多少秒
 var save_to := SAVE.FILE               # 存档写到哪。空 = 不读也不写（自测）
-var memory := {"props": {}, "patched": {}, "opened": []}      # opened = 打通了哪些路，现在只有它进存档； 要一直记得的事：哪件小物件被拿走、挪到哪了，哪栋的屋顶补好了（town.gd 写）。以后存档存这个
+var memory := {"props": {}, "patched": {}, "opened": []}      # opened = 打通了哪些路，进存档；KEPT 那几样也进。 要一直记得的事：哪件小物件被拿走、挪到哪了，哪栋的屋顶补好了（town.gd 写）。以后存档存这个
 var part := "noon"                   # 一天四段：morning / noon / afternoon / evening。陶瓦镇只做了晌午，集市四段都有；换一段叫 set_part()
 var fade := ColorRect.new()
 var busy := false
@@ -207,19 +207,45 @@ func set_flag(key: String, on: bool) -> void:
 	flags[key] = on
 	if area: area.refresh_gates()
 
+const KEPT := ["bridge_jar", "mud_rim", "pump_loose"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回
+var _unsaved := false
+
 func load_save() -> void:
+	if eco != null and not eco.changed.is_connected(save_soon): eco.changed.connect(save_soon)
 	if save_to == "":                      # 自测：路全是通的，走路、看图那些才跑得完。要测堵着的加 --locks
 		if not "--locks" in OS.get_cmdline_user_args(): for q in WORLDMAP.read(LOCKS).locks: flags[str(q.requires)] = true
 		return
-	var got: Variant = SAVE.read(save_to).get("opened", [])
+	var disk: Dictionary = SAVE.read(save_to)
+	var got: Variant = disk.get("opened", [])
+	for k: String in KEPT: memory.erase(k)
 	memory.opened = got.map(func(k): return str(k)) if got is Array else []
+	if eco != null and eco.from_save(disk.get("economy")):
+		var kept: Variant = disk.get("kept", {})
+		if kept is Dictionary: for k: String in KEPT: if kept.has(k): memory[k] = kept[k]
+	else:                                    # 旧存档没有包：照新开局。捡过的礼物当时没存进包，放回原地让她再捡；路一条不少
+		memory.opened = memory.opened.filter(func(k): return not k.begins_with("gift_"))
 	for k in memory.opened: flags[k] = true
 
 ## 打通了一条路（opens.gd）：记下来，马上存
 func open_up(key: String) -> void:
 	set_flag(key, true)
 	if not memory.opened.has(key): memory.opened.append(key)
-	if save_to != "" and not SAVE.write({"opened": memory.opened}, save_to): push_warning("存档没写成：" + save_to)
+	save_game()
+
+## 写档只有这一处。路、包和钱、地上捡过什么，每次都一起写，不会地上没了包里也没有
+func save_game() -> void:
+	_unsaved = false
+	if save_to == "": return
+	var part := {"opened": memory.opened, "kept": {}}
+	for k: String in KEPT: if memory.has(k): part.kept[k] = memory[k]
+	if eco != null: part["economy"] = eco.to_save()
+	if not SAVE.write(part, save_to): push_warning("存档没写成：" + save_to)
+
+## 这一帧做完再写：捡一件东西，先进包、再记「地上没了」，两样都改好了才存。包一变自己会叫（economy.gd 的 changed），只改 memory 的要自己叫一声
+func save_soon() -> void:
+	if _unsaved or save_to == "": return
+	_unsaved = true
+	(func(): if _unsaved: save_game()).call_deferred()
 
 # ---------------------------------------------------------------- 区域
 ## 这个区域是不是大地图（星球写了 map：很多块拼成的一整片）
@@ -253,6 +279,7 @@ func load_area(id: String, entry: String) -> void:
 		push_error("没有区域 %s，改从 %s 开始" % [id, world.planets[world.start].start])
 		id = str(world.planets[world.start].start)
 	if area:
+		save_soon()
 		remove_child(area)
 		area.queue_free()
 	area = AREA_SCRIPT.new()

@@ -11,6 +11,6 @@
  "_她": "lag 身子跟袋子差半拍：一秒几下；slide 袋子空了她往下滑几像素",
  "lag": 1.5, "lag_damp": 0.30, "lean_most": 5, "slide": 9,
  "_架子": "ratio 袋子走几步土坯走一步；tip 架子尖被拽低几像素；slack 后拽绳松的时候垂几像素；hop 土坯跳",
- "ratio": 8, "tip": 1.6, "slack": 5, "hop_g": 420,
+ "ratio": 8, "tip": 1.6, "slack": 3.5, "hop_g": 420,
  "_换袋": "从她下去算起：hook 钩住 / in 空的进屋 / turn 屋里换 / out 满的出来 / hang 挂好松钩；fall 降回河床多久。加起来不超过 3 秒",
  "wait": 0.10, "hook": 0.22, "in": 0.24, "turn": 0.12, "out": 0.28, "hang": 0.10, "fall": 1.85, "fall_ramp": 0.45}
