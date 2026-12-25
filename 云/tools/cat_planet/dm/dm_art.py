@@ -492,9 +492,7 @@ def hero_ball(c, x):
 
 
 def people(base):
-    c = Lay(W, H)
-    hero_ball(c, 226)
-    out = base.copy(); out.alpha_composite(Image.fromarray(c.render()))
+    out = base.copy()                 # hero_ball（主角装毛球的示意）作者说不好看，12-25 拿掉，函数留着备查
     d = ImageDraw.Draw(out); col = (*oklch(.42, .05, 320), 255)
 
     def person(x, h, big):
