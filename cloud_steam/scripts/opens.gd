@@ -31,7 +31,6 @@ var _mouth: Node2D                   # 画在卷里的人（葱爷）没有节�
 var _looking := {}                   # 镜头正看着哪一件的动静：{at, from 几秒开始, till 几秒放开, t}
 
 const LOOK_IN := 0.55
-const HAND := Vector2(13, -62)       # 甩绳子的那条触手，尖儿在脚边往前、往上多少
 const LOOK_OUT := 0.8
 
 func build(a: Node2D) -> void:
@@ -98,7 +97,7 @@ func _on_rope() -> Node2D:
 
 func _tie(a: Dictionary) -> bool:
 	if _on_rope() == null or not _on_rope().can_tie() or not _tying.is_empty(): return false
-	_tying = {"a": a, "t": 0.0, "tug": 0.0}
+	_tying = {"a": a, "t": 0.0}
 	main.player.frozen = true
 	main.player.velocity = Vector2.ZERO
 	main.player.facing = 1
@@ -115,7 +114,6 @@ func _untie() -> void:
 	_tying = {}
 	_toss.t = -1.0
 	if not main.player.carried: main.player.frozen = false
-	if main.player.look.has_method("reach_up"): main.player.look.reach_up(Vector2.INF)
 
 func _tie_on(dt: float) -> void:
 	var p: CharacterBody2D = main.player
@@ -123,13 +121,11 @@ func _tie_on(dt: float) -> void:
 	if not p._held("use") or p.state != "ground" or p.carried or p.stun > 0.0 or main.busy or p.look.disguised() or _on_rope() == null or _on_rope().state != 0 or ["left", "right", "jump", "hide"].any(p._held):
 		_untie()
 		return
+	var was: float = _tying.t
 	_tying.t += dt
-	_tying.tug -= dt
-	if _tying.tug <= 0.0:                        # 停在上头，再叫一次就是拽一下
-		_tying.tug = 0.42
-		if p.look.has_method("reach_up"): p.look.reach_up(p.feet() + HAND, 0.7)
-		main.people.law.sfx("rope_throw" if _tying.t < 0.5 else "wood_knock")
-	_toss.hand = p.feet() + HAND
+	p.look.tossing(_tying.t, float(q.sec))       # 每个物理帧叫一次，不叫她自己收回来
+	for c: Array in [[Toss.FLY[0], "rope_throw"], [0.95, "wood_knock"], [1.4, "wood_knock"]]: if was < float(c[0]) and _tying.t >= float(c[0]): main.people.law.sfx(c[1])      # 甩出去；两下拽到底
+	_toss.hand = p.look.toss_tip()
 	_toss.knot = _hook()
 	_toss.t = _tying.t
 	if float(_tying.t) < float(q.sec): return
@@ -211,11 +207,13 @@ func finish(mid: Vector2) -> void:
 	_looking = {}
 	for a in list: if a.reel: a.reel.finish(mid, main.flag(a.flag))
 
+func _physics_process(dt: float) -> void:
+	if not _tying.is_empty(): _tie_on(dt)
+
 func _process(dt: float) -> void:
 	var mid: Vector2 = area.origin + main.VIEW / 2
 	_shine()
 	_speak(dt)
-	if not _tying.is_empty(): _tie_on(dt)
 	if not _looking.is_empty():
 		_looking.t += dt
 		if is_instance_valid(_looking.get("after")): _looking.at = _looking.after.spot()
@@ -529,9 +527,9 @@ class Tie extends Part:
 
 ## 桩上那截绳：甩上去、搭过粗绳、拽紧两下。打好以后一直从桩上拴到疙瘩
 class Toss extends Node2D:
-	const FLY := [0.35, 0.7]             # 第几秒甩出去、第几秒搭上
+	const FLY := [0.42, 0.7]             # 第几秒甩出去、第几秒搭上，和 look_hero.gd 的 WHIP 一套
 	const DARK := Color8(43, 27, 17)
-	const PALE := Color8(206, 164, 106)
+	const PALE := Color8(142, 100, 60)      # 再亮，在浅色的天上就看不见，绳子像虚线
 	var post := Vector2.ZERO
 	var knot := Vector2.ZERO
 	var hand := Vector2.ZERO
@@ -542,7 +540,7 @@ class Toss extends Node2D:
 	func _draw() -> void:
 		drawn = t
 		if done: return _rope(post, knot, 3.0)
-		if t < 0.0: return
+		if t < 0.0 or hand == Vector2.INF: return                  # 触手还没伸出来
 		_rope(post, hand, 9.0)
 		if t < FLY[0]: return _rope(hand, hand + Vector2(3, 15), 0.0)      # 还攥着，绳头垂着
 		var k := clampf((t - FLY[0]) / (FLY[1] - FLY[0]), 0.0, 1.0)

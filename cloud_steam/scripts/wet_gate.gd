@@ -254,5 +254,6 @@ func _draw_fore() -> void:
 	var n: int = book.cells.surge.size()
 	if t >= 0.0:
 		var k := int(spec.burst) + int(t / float(spec.beat))
-		if k < n: _cell(_fore, "surge", k)
-	elif not gone() and up >= 4.0: _cell(_fore, "surge", 2 if up < 15.0 else 2 + int(clock / 0.16) % 2)
+		_cell(_fore, "surge", mini(k, n - 1))
+	elif gone(): _cell(_fore, "surge", n - 1)                   # 地上两小滩一直留着
+	elif up >= 4.0: _cell(_fore, "surge", 2 if up < 15.0 else 2 + int(clock / 0.16) % 2)

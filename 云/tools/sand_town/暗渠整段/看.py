@@ -3,7 +3,7 @@
 import sys, json, types, tempfile; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H.parent / '把关')); A = sys.argv[1:]; sys.argv = ['看']
 import 连着走 as W, 打磨 as M; from PIL import Image; import numpy as np
 V, P, G = M.book(); 根 = H.parents[2] / 'art/sand_town/暗渠整段/待审'; 夹 = 根 / '坑和管'
-前移 = {'石拱': None, '渔网_动': ([2065, -1386], 1900), '吊灯_动': ([860, -1426], 780)}      # 等 sand-far 真挪好了就清空
+前移 = {'石拱': None, '渔网_动': ([2095, -1386], 1900), '吊灯_动': ([860, -1426], 780)}      # 等 sand-far 真挪好了就清空
 闸 = ('关', 0); 格_ = lambda k: 闸[1] if k.get('态') == '抬' else k['格'] * 14 // 24
 def 落光(L):                                                   # 井口的光改成落在管子上：用 sand-light 的 街影/格栅光.py 现算，图只放临时文件夹，不写回
     sys.path.insert(0, str(H.parent / '街影')); import 格栅光 as K
@@ -31,6 +31,8 @@ def 拍_(f, x, y, 段, 净, 旧, 镜):
                 b = w['pic'].split('水_')[-1][1]; q_ = H.parents[2] / f'art/sand_town/逆光/暗渠/sand_qu_x{b}'
                 if not (q_ / '水_0.png').exists(): continue
                 o_ = json.loads((H.parents[2] / f'art/sand_town/逆光/暗渠/sand_qu_x{b}/位置.json').read_text())['动画']['水']; u, v = w['at'][0] - 640 - (int(b) - 1) * 1200 - o_['x'], w['at'][1] + 1400 - o_['y']; 条 = Image.new('RGBA', (w['size'][0] * 8, w['size'][1])); [条.paste(Image.open(q_ / f'水_{i}.png').convert('RGBA').crop((u, v, u + w['size'][0], v + w['size'][1])), (i * w['size'][0], 0)) for i in range(8)]
+                老 = Image.open(W.R / w['pic'].replace('res://', '')).convert('RGBA'); p_, r_ = max(2870 - w['at'][0], 0), min(3005 - w['at'][0], w['size'][0])      # 深井的盖子没推开：井底下那片碎光还没有，用游戏里压平的
+                if b == '2' and p_ < r_ and 老.size == 条.size: [条.paste(老.crop((i * w['size'][0] + p_, 0, i * w['size'][0] + r_, w['size'][1])), (i * w['size'][0] + p_, 0)) for i in range(8)]
                 f_ = Path(tempfile.gettempdir()) / ('看_' + Path(w['pic']).name); 条.save(f_); w['pic'] = 'res://' + str(f_)
             for 份 in sorted(p for p in 根.iterdir() if (p / '位置.json').exists()):
                 件 = json.loads((份 / '位置.json').read_text())

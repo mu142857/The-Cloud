@@ -225,7 +225,8 @@ func load_save() -> void:
 	var disk: Dictionary = SAVE.read(save_to)
 	var got: Variant = disk.get("opened", [])
 	for k: String in KEPT: memory.erase(k)
-	memory["slept"] = int(disk.get("slept", 0))       # 在飞船里睡过几觉。天走到哪一段 = 清掉几台 + 睡了几觉，day.gd 算
+	memory["slept"] = int(disk.get("slept", 0))       # 在客栈睡过几觉。睡过以后天自己走，走到第几段另外记着（day.gd）
+	memory["day"] = int(disk.get("day", 0)) if disk.get("day", 0) is float else 0
 	memory.opened = got.map(func(k): return str(k)) if got is Array else []
 	if eco != null and eco.from_save(disk.get("economy")):
 		var kept: Variant = disk.get("kept", {})
@@ -247,7 +248,7 @@ func save_game() -> void:
 	var part := {"opened": memory.opened, "kept": {}}
 	for k: String in KEPT: if memory.has(k): part.kept[k] = memory[k]
 	if eco != null: part["economy"] = eco.to_save()
-	if int(memory.get("slept", 0)) > 0: part["slept"] = memory.slept
+	if int(memory.get("slept", 0)) > 0: part.merge({"slept": memory.slept, "day": memory.day})
 	if not SAVE.write(part, save_to): push_warning("存档没写成：" + save_to)
 
 ## 这一帧做完再写：捡一件东西，先进包、再记「地上没了」，两样都改好了才存。包一变自己会叫（economy.gd 的 changed），只改 memory 的要自己叫一声
@@ -305,6 +306,7 @@ func load_area(id: String, entry: String) -> void:
 	if newlook: area.add_child((load("res://scripts/candy_cap.gd") as GDScript).new())      # 糖嫂的糖、盖盖的帽子
 	if newlook: area.add_child((load("res://scripts/kid_candy.gd") as GDScript).new())      # 拿糖跟小渠换一句话
 	if newlook: area.add_child((load("res://scripts/pipe_ear.gd") as GDScript).new())      # 岔渠底的罐口
+	if newlook: area.add_child((load("res://scripts/jar_line.gd") as GDScript).new())      # 水铺门口排队的罐子
 	var wear := str(world.planets.get(planet_of.get(id, ""), {}).get("look", "chen"))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look=") and LOOKS.has(a.substr(7)): wear = a.substr(7)
@@ -572,8 +574,8 @@ func hint_text() -> String:
 	if not way.is_empty(): out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
 	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
 	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
-	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
-	out.append_array(day.hints())                                   # 飞船跟前：睡一觉
+	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
+	out.append_array(day.hints())                                   # 客栈二楼：睡一觉
 	out.append_array(people.law.hints())                            # 摊前、查人的桌边
 	return "   ".join(out)
 

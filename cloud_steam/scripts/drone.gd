@@ -118,6 +118,8 @@ var _in := false                               # 她在屋里
 var _peep := -1.0                              # 她刚躲进门：灯停在门口往里张望了几秒，-1 = 没在张望
 var _porch := 0.0                              # 哪扇门，世界 x
 var led: Node = null                           # tether.gd：BAIT 的时候整个听它的；平时它只借机身去钩一下牛
+var heel := 0.0                                # tether.gd：被绳子扯着歪几度，东头低。0 = 没扯着，照自己飞的歪
+var steep := {}                                # tether.gd 给的：歪得更狠的三行，{机身, 眼皮, 歪几度}
 var tug := Vector2.ZERO                        # 机身另外偏多少，灯照的地方不跟着动
 
 func build(l: Node, own := {}) -> void:
@@ -911,7 +913,8 @@ func _draw_birds() -> void:
 func _look_out() -> void:
 	var b: Dictionary = spec["机身"]
 	var her: Node2D = main.player
-	var row: int = clampi(roundi((_lean + 6.0) / 2.0), 0, 6)
+	var row: int = clampi(roundi(((heel if heel > 0.0 else _lean) + 6.0) / 2.0), 0, 6)
+	if heel > 8.0 and not steep.is_empty(): row = 7 + clampi(roundi((heel - float(steep["歪"][0])) / 5.0), 0, 2)
 	var leaf: int = int(_clock * 10.0) % 4
 	var hot: float = clampf(seen, 0.0, 1.0) if state in [FLY, BACK] else 1.0 if state in [GRAB, LIFT, BITE, AWAY] else 0.0
 	# 眼皮：越起疑眯得越紧，盯着一只变好的罐子也眯；抓的时候睁大
@@ -955,18 +958,21 @@ func _cel(on: Node2D, pic: String, col: int, row: int, off := Vector2.ZERO, x :=
 	var b: Dictionary = spec["机身"]
 	var size := Vector2(b["格"][0], b["格"][1])
 	if w == 0.0: w = size.x
-	on.draw_texture_rect_region(_pics[pic], Rect2(off + Vector2(x - float(b["灯心"][0]), -float(b["灯心"][1])), Vector2(w, size.y)), Rect2(Vector2(col * size.x + x, row * size.y), Vector2(w, size.y)))
+	var tex: Texture2D = _pics[pic]
+	if row > 6:
+		tex = steep[pic]
+		row -= 7
+	on.draw_texture_rect_region(tex, Rect2(off + Vector2(x - float(b["灯心"][0]), -float(b["灯心"][1])), Vector2(w, size.y)), Rect2(Vector2(col * size.x + x, row * size.y), Vector2(w, size.y)))
 
 func _draw_hull() -> void:
 	if _face[0] < 0: return
-	_cel(_hull, "机身", _face[1], _face[0])
-	_cel(_hull, "眼皮", _face[2], _face[0])
+	for n: String in ["机身", "眼皮"]: _cel(_hull, n, _face[1 if n == "机身" else 2], _face[0])
 
 ## 眼和断线没有歪的格子，跟着机身挪一两像素，才不会从眼窝里、边圈上错开
 func _tip_of(x: float, y: float) -> Vector2:
 	var b: Dictionary = spec["机身"]
 	var arm := Vector2(x - float(b["绕"][0]), y - float(b["绕"][1]))
-	return (arm.rotated(deg_to_rad(float(b["歪"][_face[0]]))) - arm).round()
+	return (arm.rotated(deg_to_rad(float(b["歪"][_face[0]] if _face[0] < 7 else steep["歪"][_face[0] - 7]))) - arm).round()
 
 func _draw_eye() -> void:
 	if _face[0] < 0: return

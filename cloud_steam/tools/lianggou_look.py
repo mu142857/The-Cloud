@@ -41,7 +41,7 @@ def tones():
     for n in ("近", "前"): t[n] = t[n] * (1 - k) + np.array(DUSK["deep"]) * k
     return {n: 1 + (v - 1) * night for n, v in t.items()}
 TONE = tones() if night else {}
-FRONT = {q["pic"] for q in G["front"] if q["speed"][0] > 1}
+FRONT = {q["pic"] for q in G["front"] if q["speed"][0] > 1 or "粗绳" in q["pic"]}
 MASKS = {q["pic"] for q in (G["out_mask"], G["water"]["mask"]["open"], G["water"]["mask"]["shut"])}
 def dye(im, tone):
     a = np.array(im); k = np.where(a[..., :1] / 255 >= .66, TONE["近"], TONE["前"]) if tone == "前" else TONE[tone]      # 最前面那层朝太阳的亮边吃得到光，和 scripts/air.gdshader 一样

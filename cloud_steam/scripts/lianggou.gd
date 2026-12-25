@@ -857,7 +857,7 @@ func _dress() -> void:
 	if _dressed or main.air == null or not main.air.mats.has("world"): return
 	_dressed = true
 	for n in root.find_children("*", "CanvasItem", true, false): if n.clip_children == CanvasItem.CLIP_CHILDREN_DISABLED and not n in _eyes: n.material = main.air.mats.world
-	for i in _front: if i.speed.x > 1.0: i.node.material = main.air.mats.front
+	for i in _front: if i.speed.x > 1.0 or str(i.q.pic).contains("粗绳"): i.node.material = main.air.mats.front
 	for b in under.boats:                # 泉眼的木盆
 		if not b.has("rim"): continue
 		b.node.material = main.air.mats.world

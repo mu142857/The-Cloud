@@ -66,7 +66,7 @@ static func _dye(im: Image, to: Array) -> Image:
 ## 两张叠起来是一整只：她的那部分照旧由太阳光那份着色器照，颜色不用另配。最后一对是 [null, goal]
 static func morph(ball: Image, goal: Image) -> Array:
 	var g := goal.get_used_rect()
-	if g.size.x < 2 or g.size.y < 2: return [[null, goal]]
+	if g.size.x < 2 or g.size.y < 2: return [[null, goal, false]]
 	var hat: Array[Vector2i] = []
 	var body := ball.duplicate() as Image
 	var brim := 0
@@ -114,7 +114,9 @@ static func morph(ball: Image, goal: Image) -> Array:
 	var seat := brim                                        # 口那么宽的一段里，帽底最高的地方贴着口，帽檐两头垂在外面
 	for x in range(l0, r0 + 1):
 		if low[x] > 0 and absf(x + slide - mouth) <= half - 1.0: seat = mini(seat, low[x])
-	seat = roundi(lerpf(brim, maxi(seat, brim - 6), clampf((r0 - l0 - 5.0 - half * 2.0) / 12.0, 0.0, 1.0)))      # 口够宽就整顶搁在沿上
+	# 圆顶的（土包、倒扣的船）没有口可塞：帽子整顶陷进去，露在顶面底下的由 sunk() 挡掉
+	var dome := half * 2.0 < r0 - l0 + 1.0 and g.size.x > (r0 - l0 + 1.0) * 1.3
+	seat = maxi(seat, brim - 7) - 4 if dome else roundi(lerpf(brim, maxi(seat, brim - 6), clampf((r0 - l0 - 5.0 - half * 2.0) / 12.0, 0.0, 1.0)))      # 口够宽就整顶搁在沿上
 	var crown := brim                                       # 帽顶在哪：沉下去的路正好是整顶帽子那么高，不早不晚
 	for q in hat: crown = mini(crown, q.y)
 	var thin := clampf((half * 2.0 + 1.0) / maxf(r0 - l0 + 1.0, 1.0), 0.3, 0.8)      # 沉进去的时候捏到口那么窄
@@ -144,11 +146,11 @@ static func morph(ball: Image, goal: Image) -> Array:
 		for q in hat:                                         # 帽子骑在长高的口上，最后沉进去
 			var x := q.x + int(roundf(slide * smoothstep(0.0, 0.5, t)))
 			var y := q.y + int(dy)
-			if sink > 0.05:
+			if sink > 0.05 and not dome:
 				x = roundi(mouth + (x - mouth) * lerpf(1.0, thin, smoothstep(0.58, 0.88, t)))
 				if y >= g.position.y and absf(x - mouth) >= half - 1.0: continue
 			if x < 0 or x >= W or y < 0 or y >= H: continue
-			if done and y >= g.position.y and (sink > 0.05 or x >= span[y].z and x < span[y].w): continue
+			if done and not dome and y >= g.position.y and (sink > 0.05 or x >= span[y].z and x < span[y].w): continue
 			her.set_pixel(x, y, _solid(ball.get_pixelv(q)))
 			im.set_pixel(x, y, Color.TRANSPARENT)
 		for y in range(g.position.y, g.end.y):
@@ -157,8 +159,30 @@ static func morph(ball: Image, goal: Image) -> Array:
 				var e := float(g.position.y) if done else line + 2.4 * (1.0 - pow((x - mid) / wide, 2.0))
 				if y >= e: im.set_pixel(x, y, (goal if crack[y * W + x] == 1 and y > lerpf(FY + 1, g.position.y, smoothstep(0.5, 0.85, t)) else plain).get_pixel(x, y))
 				elif y >= e - 2.0: im.set_pixel(x, y, clay[4 if y >= e - 1.0 else 1])      # 正在变的那一圈：湿的，上沿一道亮
-		out.append([her, im])
-	out.append([null, goal])
+		out.append([her, im, dome and sink > 0.05])
+	out.append([null, goal, false])
+	return out
+
+## 帽子正陷进圆顶里：放好位置以后，东西顶面往下的那些都挡掉
+static func sunk(her: Image, thing: Image) -> void:
+	for x in W:
+		var y := 0
+		while y < thing.get_height() and thing.get_pixel(x, y).a < 0.5: y += 1
+		if y < thing.get_height(): her.fill_rect(Rect2i(x, y, 1, her.get_height() - y), Color.TRANSPARENT)
+
+## 帽子搁在歪着的东西上：高低跟着，自己歪不过 7 格（和她身子一样），不然被陡坡拉成一条
+static func tilt(goal: Image, aim: PackedInt32Array) -> PackedInt32Array:
+	var g := goal.get_used_rect()
+	var l := W
+	var r := 0
+	for y in range(g.position.y, mini(g.position.y + 3, g.end.y)):
+		for x in range(g.position.x, g.end.x):
+			if goal.get_pixel(x, y).a > 0.5:
+				l = mini(l, x)
+				r = maxi(r, x)
+	var c := aim[clampi((l + r) / 2, 0, W - 1)]             # 帽子搁在顶上哪一列，就跟着那一列高低
+	var out := PackedInt32Array()
+	for d in aim: out.append(c + clampi(d - c, -7, 7))
 	return out
 
 ## 变完那一下：[墩矮两格, 口沿歪过来, 歪过去]。土包软，只墩一下

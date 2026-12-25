@@ -1,11 +1,11 @@
 """yu.py 里的人放进真画面看（不开 Godot）：python3 -B yu_place.py <谁>。打光照 air.gd 的算法"""
 import sys; WH = sys.argv[1]; sys.argv = ['x', '无']; sys.dont_write_bytecode = True
-import tou_place as T, crowd_place, yu
+import tou_place as T, crowd_place, yu, liu
 from tou_place import *
 # 每人几处：(哪一片, 时段, 主角离他多远)；要看的几格；动图放什么
 SPOT = {'yan': ([('sand_huaishu', 'noon', 62)], (('瓦盖着脸', 0), ('脚丫子晃', 2), ('抬手', 4), ('掀下来', 5), ('翻身', 6), ('枕着睡', 8)), ('idle', 'roll', 'idle')),
         'hea': ([('sand_ji_x3', 'morning', -70), ('sand_ji_x3', 'noon', 62), ('sand_ji_x3', 'afternoon', 66), ('sand_ji_x2', 'evening', 70)], (), ('idle', 'pulse', 'idle'))}
-who = yu.DO[WH][0]; C = tou.cells(WH); A = yu.DO[WH][2]; places, SHOW, FILM = SPOT[WH]; W0 = J(游 / 'data/world.json')['planets']['sand']; BL = {b['id']: b['at'] for b in J(游 / 'data/maps/sand.json')['blocks']}; P = []; Q = []; ds = []
+SPOT.update(liu.SPOT); who = yu.DO[WH][0]; C = tou.cells(WH); A = {**J(游 / f'art/patrol/{who}/{who}.json')['anims'], **yu.DO[WH][2]}; places, SHOW, FILM = SPOT[WH]; W0 = J(游 / 'data/world.json')['planets']['sand']; BL = {b['id']: b['at'] for b in J(游 / 'data/maps/sand.json')['blocks']}; P = []; Q = []; ds = []
 for area, part, dx in places:
     r_ = next(x for x in W0['residents']+W0['patrols'] if x['who'] == who and part in x['when'] and x['area'] == area); crowd_place.INSIDE = bool(r_.get('house')); T.WHERE = area; X0, Y0 = BL[area][0]+r_['at'], BL[area][1]+round(r_['y']); cam = [int(X0-230+dx*.4), int(Y0-168)]
     draw, X, Y = stage(cam, who, (X0+dx, Y0), part); f = r_['facing']; room = f"{area}/{r_['house']}" if r_.get('house') else None

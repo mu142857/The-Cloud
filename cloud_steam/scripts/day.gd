@@ -1,5 +1,6 @@
 extends Node
-## 天走起来：早上开头，每清掉一台大机器往下走一段，三台清完是傍晚；以后在飞船跟前睡一觉走一段，一直转。
+## 天走起来：早上开头，每清掉一台大机器往下走一段，三台清完是傍晚，停住。
+## 这时候去客栈二楼能睡一觉，醒来是早上；以后天自己走，几分钟一段，走到傍晚停住，再睡再来。
 ## 时辰表在 ../云/docs/砂岩星球/时辰表.md，数和总开关在 data/day.json。main.gd 建一个。
 ## 分两步：先是光（sky，air.gd、sun.gd、街上的影子、炉火跟着它慢慢走），光走完了 main.part 才换，人、摊子、飞碟照 main.part 换班。
 ## 换班：各看各的，离镜头两屏以外才换；她刚换了地方（进出门、上下暗渠）的那两秒，出了镜头就换（sees）。没换完的隔一会儿再问。
@@ -13,7 +14,8 @@ static var _book := {}
 var main: Node
 var on := false
 var sky := "noon"                     # 光在哪一段
-var _step := 0                        # 走了几步：清掉几台 + 睡了几觉。除以 4 的余数就是第几段
+var _step := 0                        # 光走到第几段
+var _since := 0.0                     # 睡过以后，这一段过了几秒
 var _left := 0.0
 var _calm := 0.0                      # 镜头和手还给她几秒了
 var _behind := false                  # 还有没换班的
@@ -43,23 +45,28 @@ static func mix(a: Variant, b: Variant, k: float) -> Variant:
 	if a is String: return "#" + Color(a).lerp(Color(b), k).to_html(false) if k > 0.0 and k < 1.0 else a if k <= 0.0 else b
 	return lerpf(a, b, k)
 
-## 读完存档、进区域以前叫。返回一开始是哪一段。清掉几台、睡了几觉就是第几段，旧存档也一样算
+## 读完存档、进区域以前叫。返回一开始是哪一段。没睡过，清掉几台就是第几段，旧存档也一样算；睡过的照存档
 func begin(planet: String) -> String:
 	var args := Array(OS.get_cmdline_user_args())
 	on = bool(book()["走"]) and main.newlook and planet == "sand" and (main.save_to != "" or "--day" in args) and not args.any(func(a): return a.begins_with("--part="))
 	if not on: return main.part
-	_step = _due()
+	_step = int(main.memory.get("day", 0)) if _slept() else _cleared()
 	sky = _name(_step)
 	return sky
 
 func _cleared() -> int:
 	return book()["大机器"].filter(func(f): return main.memory.opened.has(f)).size()
 
+func _slept() -> bool:
+	return int(main.memory.get("slept", 0)) > 0
+
+## 该走到第几段了
 func _due() -> int:
-	return _cleared() + int(main.memory.get("slept", 0))
+	if not _slept(): return _cleared()
+	return mini(_step + int(_since >= float(book()["几分钟一段"]) * 60.0), 3)
 
 func _name(n: int) -> String:
-	return str(book()["段"][n % 4])
+	return str(book()["段"][n])
 
 ## 这一块的人照哪一段站
 func part_in(block: String) -> String:
@@ -73,8 +80,9 @@ func sees(r: Rect2, more := 0.0) -> bool:
 
 func _process(dt: float) -> void:
 	if not on or main.area == null or not main.area.stream: return
-	if can_sleep() and Input.is_action_just_pressed("use") and main.area.action_near(main.player.position).is_empty(): _sleep()
+	if can_sleep() and Input.is_action_just_pressed("interact"): _sleep()
 	_moved -= dt
+	if _slept() and not main.air.turning(): _since += dt
 	var place := [main.area.room_at(main.player.position).home, main.area.town != null and main.area.town.indoors(main.player.feet())]
 	if place != _place:
 		if not _place.is_empty(): _moved = 2.0
@@ -93,7 +101,7 @@ func _process(dt: float) -> void:
 
 ## 镜头和手都还给她了，那台大机器也不在镜头里了
 func _free() -> bool:
-	var at: Array = _last("在哪", [INF, INF])
+	var at: Array = [INF, INF] if _slept() else _last("在哪", [INF, INF])
 	return not main.busy and not main.player.frozen and main.people.law._cam_v.length() < 3.0 and main.area.opens.peek().z <= 0.0 \
 		and not Rect2(main.cam_pos, VIEW).has_point(main.area.book.home_at + Vector2(at[0], at[1]))
 
@@ -109,7 +117,11 @@ func _last(key: String, none: Variant) -> Variant:
 ## 光往下走一段
 func _walk() -> void:
 	_calm = 0.0
+	_since = 0.0
 	_step += 1
+	if _slept():
+		main.memory["day"] = _step
+		main.save_soon()
 	sky = _name(_step)
 	main.air.pace(float(book()["变多久"]))          # 从下一拍开始，air.gd 自己看 sky
 
@@ -122,37 +134,65 @@ func _swap() -> bool:
 	return left
 
 # ---------------------------------------------------------------- 睡一觉
-## 三台都清完、天也走到头了，站在飞船跟前
+## 三台都清完、天走到傍晚停住了，站在客栈二楼的铺盖边上
 func can_sleep() -> bool:
-	if not on or _cleared() < 4 - 1 or _step != _due() or sky != main.part or main.busy or main.player.state != "ground" or main.player.locked or main.player.frozen or not _quiet(): return false
-	var key: String = main.area.key(str(book()["睡在"]))
-	return main.area.nodes.has(key) and main.player.feet().distance_to(main.area.v(main.area.nodes[key])) < 24.0
+	if not on or _cleared() < 3 or _step < 3 or sky != main.part or main.busy or main.player.state != "ground" or main.player.locked or main.player.frozen or not _quiet(): return false
+	var off: Vector2 = main.player.feet() - _bed()
+	return absf(off.x) < 20.0 and absf(off.y) < 8.0
+
+func _bed() -> Vector2:
+	return main.area.book.home_at + Vector2(book()["睡在"][0], book()["睡在"][1])
 
 ## 左下角的提示（main.gd 的 hint_text）
 func hints() -> Array:
 	return [str(book()["词"][main.lang])] if can_sleep() else []
 
-## 慢慢暗下去，天和人都在黑里换好，再慢慢亮
+## 蹦到铺盖上团起来，慢慢暗下去，天和人都在黑里换好，再慢慢亮。按着 E 走得快
 func _sleep() -> void:
+	var p: Node2D = main.player
 	main.busy = true
-	main.player.frozen = true
+	p.velocity = Vector2.ZERO
+	p.carried = true
+	var floor_: Vector2 = p.position
+	var bed := Vector2(_bed().x, floor_.y - float(book()["铺多高"]))
+	await _hop(floor_, bed)
+	p.carry_fn = func(): _look("curl")
 	var was: Color = main.fade.color
 	main.fade.color = Color.BLACK
-	await _dim(1.0, float(book()["睡"][0]))
+	await _dim(0.0, 0.0, float(book()["睡"][0]))                 # 先团好
+	await _dim(0.0, 1.0, float(book()["睡"][1]))
 	main.memory["slept"] = int(main.memory.get("slept", 0)) + 1
-	_step = _due()
-	sky = _name(_step)
+	main.memory["day"] = 0
+	_step = 0
+	_since = 0.0
+	sky = _name(0)
 	main.set_part(sky)
 	main.air.set_part(sky, true)
 	_behind = false
-	main.save_soon()
-	await main.get_tree().create_timer(float(book()["睡"][1])).timeout
-	await _dim(0.0, float(book()["睡"][2]))
+	await _dim(1.0, 1.0, float(book()["睡"][2]))
+	await _dim(1.0, 0.0, float(book()["睡"][3]))
 	main.fade.color = was
-	main.player.frozen = false
+	await _hop(bed, floor_)
+	p.carried = false
+	p.carry_fn = Callable()
 	main.busy = false
+	main.save_soon()
 
-func _dim(to: float, sec: float) -> void:
-	var tw := create_tween()
-	tw.tween_property(main.fade, "modulate:a", to, sec).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await tw.finished
+## 蹦上铺盖、蹦下来
+func _hop(from: Vector2, to: Vector2) -> void:
+	var t := 0.0
+	while t < 1.0:
+		await main.get_tree().physics_frame
+		t = minf(t + get_physics_process_delta_time() / 0.36, 1.0)
+		main.player.position = from.lerp(to, t) - Vector2(0, 40.0 * t * (1.0 - t))
+		main.player.carry_fn = func(): _look("jump_rise" if t < 0.5 else "jump_fall")
+
+func _look(anim: String) -> void:
+	if main.player.look.has_method("_play"): main.player.look._play(anim, 0)
+
+func _dim(a: float, b: float, sec: float) -> void:
+	var t := 0.0
+	while t < 1.0:
+		await main.get_tree().process_frame
+		t = minf(t + main.get_process_delta_time() / sec * (3.0 if Input.is_action_pressed("interact") and main.fade.modulate.a > 0.0 else 1.0), 1.0)
+		main.fade.modulate.a = lerpf(a, b, smoothstep(0.0, 1.0, t))

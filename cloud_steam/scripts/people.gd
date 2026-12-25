@@ -68,28 +68,31 @@ func _join(spec: Dictionary, kind: String, row: int) -> void:
 	cast.append(c)
 	if main.area.stream == null or c.blocks.any(main.area.stream.is_on): _coming.append(c)
 
-## 天自己往下走的时候（day.gd）：居民一个一个换，人和他要站的地方都出了镜头才换；同一个人没走，新的那处先空着。返回还有没有没换的
+## 天自己往下走的时候（day.gd）：居民和巡逻的一个一个换，人和他要站的地方都出了镜头才换；同一个人没走，新的那处先空着。返回还有没有没换的
 func turn_over() -> bool:
 	var want := {}
-	for s in specs("residents"): want[s.hash()] = s
+	for kind in ["residents", "patrols"]:
+		if kind == "patrols" and (not main.patrol_on or not main.player.look.can_hide()): continue
+		for s in specs(kind): want[s.hash()] = [s, kind]
 	var left := false
 	var here := {}                                  # 还没走的旧人
 	for c in cast.duplicate():
-		if c.kind != "residents": continue
-		if want.erase(c.row): continue
+		if c.kind == "police" or want.erase(c.row): continue
 		var n: Node2D = c.node if is_instance_valid(c.node) else null
-		if n != null and _seen(n.position, false):
+		if n != null and (_seen(n.position, false) or c.kind == "patrols" and n.state != PATROL.CALM):      # 正防着她、正追她的也先不换
 			left = true
 			here[str(c.spec.get("name", ""))] = true
 			continue
 		_coming.erase(c)
 		main.residents.erase(n)
+		main.patrols.erase(n)
 		_free(c)
 		cast.erase(c)
 	for row in want:
-		var s: Dictionary = want[row]
+		var s: Dictionary = want[row][0]
+		var kind: String = want[row][1]
 		if here.has(str(s.get("name", ""))) or _seen(Vector2(s.at, s.get("y", main.player.position.y)), true): left = true
-		else: _join(s, "residents", row)
+		else: _join(main.who(s) if kind == "patrols" else s, kind, row)
 	return left
 
 ## 能绕圈的地图：人站在离她近的那一边，三处都看一眼

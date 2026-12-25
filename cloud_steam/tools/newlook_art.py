@@ -60,6 +60,7 @@ def take(src, blk, name, like=None, change=None):
 # 暗渠的小物件：东西的大小、摆哪儿都照这一块的 位置.json（和旧图不一样大）；有几件换到隔壁那块去了，按名字找
 CANAL = {n: (f.parent / f"props/{n}.png", [at[0] + J["块"][0], at[1] + J["块"][1]]) for f in sorted((SRC / "暗渠").glob("sand_qu_*/位置.json")) for J in [json.loads(f.read_text())] for n, at in J["props"].items()}
 CORNER = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
+SHIFT = {n: int(v.split()[1]) for q in (SRC.parent / "暗渠整段/待审").glob("*/位置.json") for n, v in json.loads(q.read_text()).get("小东西", {}).get("挪", {}).items() if v.startswith("往东 ")}      # 坑挖进来以后让开的小东西，sand-key 写在 位置.json 里
 SPOT = SRC.parent / "沙漠房子/待审/没人叫你去"      # 没人叫你去的角落：盖在墙上的，摆哪儿照它的 件.json（镇坐标）
 SPOTS = json.loads((SPOT / "件.json").read_text())
 PAD = {q["id"]: q for q in json.loads((SRC.parent / "垫石/垫石.json").read_text())}
@@ -87,6 +88,9 @@ for blk, d in BLOCKS.items():
                 if p.get("house") and take(thing(n), blk, f"props/{n}"): lit.append(n)
                 continue
             src, at = CANAL[p["id"]]
+            if p["id"] in SHIFT:                                               # 往东挪了，脚跟着岸的坡高低一两像素
+                at = [at[0] + SHIFT[p["id"]], at[1]]
+                if abs(p["at"][1] + y0 - at[1]) <= 3: at[1] = p["at"][1] + y0
             if [p["at"][0] + x0, p["at"][1] + y0] != at: bad.append(f"{p['id']} 该摆在暗渠坐标 {at}，sand_new.json 写的是 {blk} 里 {p['at']}")
             if take(src, blk, f"props/{p['id']}", Image.open(src).size): lit.append(p["id"])
     for p in w["props"] if fair else []:               # 集市：屋里的照旧，外头的在 成品/集市/，摆哪儿照 件.json

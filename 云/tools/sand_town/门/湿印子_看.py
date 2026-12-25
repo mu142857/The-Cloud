@@ -49,7 +49,7 @@ class 渠:                                                                      
         if s.t < 0 and s.up < 4: put(im, c, "seep", int(s.clock / J["seep_beat"]))
         her(im, c, s.x, J["stand"][1], False); arm(im, c, s.x, J["stand"][1], (J["notch"][0], J["notch"][1] - round(s.up)), s.k, s.lean)
         k = J["burst"] + int(s.t / J["beat"]) if s.t >= 0 else -1 if s.up < 4 else 2 if s.up < 15 else 2 + int(s.clock / .16) % 2
-        if 0 <= k < len(C["surge"]): put(im, c, "surge", k)
+        if k >= 0: put(im, c, "surge", min(k, len(C["surge"]) - 1))
         return im
 def 坑(clock, open=False, bits=(), ladder=-1., x=None, y=None, flip=False):
     im = BG[0].copy(); c = 坑机; put(im, c, "stain", a=J["dried"] if open else 1.)

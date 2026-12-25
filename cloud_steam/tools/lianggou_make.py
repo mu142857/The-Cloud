@@ -240,7 +240,7 @@ front = []
 for d, y0 in (("沟口", 0), ("半腰", 1040)):
     for q in layer_files[d]["从后往前"]:
         n = Path(q["图"]).stem
-        if n in ("10_前景远", "12_前景近") and pic(q["图"]).getbbox(): front.append(crop(q["图"], f"{d}_{n}", q["左上"], speed=[q["横速"], q["竖速"]], ref=1000, edge=[952, 1000]))
+        if n in ("10_前景远", "12_前景近", "12_粗绳") and pic(q["图"]).getbbox(): front.append(crop(q["图"], f"{d}_{n}", q["左上"], speed=[q["横速"], q["竖速"]], ref=1000, edge=[952, 1000]))
 for n, q in by.items():
     if n.startswith(("10_", "12_")) and pic(names("沟底", q)[0]).getbbox():
         more = {k: q[j] for k, j in (("cam_x", "镜头x"), ("cam_y", "镜头y")) if j in q} | ({"slide": "右" if "石头缝" in n else "下"} if "镜头y" in q else {})

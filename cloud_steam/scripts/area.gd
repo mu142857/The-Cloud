@@ -923,6 +923,9 @@ func main_image() -> Image:
 
 ## 名字和 octo.gd 的 src / src_off / src_repeat、chen.ground_fn 对着
 func mimic_source(from: Vector2) -> Dictionary:
+	var pots: Node2D = get_node_or_null("排队的罐子")                # 会往前挪的罐子不在 town 的小物件里，先问它
+	var pot: Dictionary = pots.mimic_here(from) if pots else {}
+	if not pot.is_empty(): return pot.merged({"ground_fn": ground_fn(from)})
 	if town: return town.mimic_source(from, ground_fn(from))
 	return {"src": main_image(), "src_off": main_sprite().position, "src_repeat": false, "ground_fn": ground_fn(from)}
 

@@ -1198,11 +1198,13 @@ static func _compute(job: Dictionary, out: Dictionary) -> void:
 	var imgs := []
 	var her := []
 	var steps: Array = MORPH.morph(job.ball, goal)
+	var lean := MORPH.tilt(goal, aim)
 	for k in steps.size():
 		var up := clampf(k / 9.0, 0.0, 1.0)
 		imgs.append(MORPH.settle(steps[k][1], job.drops, aim, job.land, up, job.pad, more))
 		if steps[k][0] == null: continue
-		var part := MORPH.settle(steps[k][0], job.drops, aim, job.land, up, job.pad, more)
+		var part := MORPH.settle(steps[k][0], job.drops, lean, job.land, up, job.pad, more)
+		if steps[k][2]: MORPH.sunk(part, imgs[-1])
 		var all := Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)      # 放到和小画布一样大的一张上：光、影子接着用同一份
 		all.blit_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(int(FOOT.x) - MIMIC.FX, int(FOOT.y) - MIMIC.FY - job.pad))
 		her.append(all)

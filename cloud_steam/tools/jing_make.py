@@ -261,10 +261,13 @@ bit("人前", ["main", 10])
 # 新样子的前景（sand-things 画的，云/art/sand_town/前景/样张/接入_wide.json）：横速 1.25 的贴近一点，1.6 的几乎贴着镜头。
 # 后面写的是这一段顶掉的旧东西：旧的剪影，和这几块自己那张 front.png。为什么留、为什么去看 云/docs/砂岩星球/打磨/前景单子.md
 FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"], "屋顶": [], "上街": ["最前_上街"], "晒场": [], "窑坡": ["坡/最前"], "土坑": ["sand_tukeng"], "地下": [], "老窑": [], "暗渠": [], "暗上": [], "赶集": []}
-HOLD = set()                                      # 先别接的写在这儿（图的名字）：退回重画的时候用
+HOLD = {"石拱"}                                      # 先别接的写在这儿（图的名字）：退回重画的时候用。石拱：盖住暗渠取土坑的右半，不要了
 STAY = set()                                     # 已经在游戏里，画的人还在改：改好之前用游戏里现在这张。好了就删掉
 MOVE = {"仙人掌": {"at": [2650, -1755]},      # 仙人掌：往西挪 136，原来正好盖住从深井盖上冲下来的茶桌
     "花栏": {"at": [280, 151]},
+    "破盆": {"at": [1250, -991]},       # 那只大木桶：往西挪 150，原来盖住水窖后门的门脚
+    "渔网": {"at": [2180, -1386]},      # 往东挪 300，让开大陶管的断口，落在两束光中间
+    "吊灯": {"at": [3700, -1426]},      # 往东挪 530，让开旧渡槽的拱、井梯和歇脚井的斜光
     "篷布": {"at": [4376, 75], "fade_y": [75, 91, 167, 187]}}      # 花栏：往西挪 80，原来那盆大叶子正好挡住银行的门（570, 180）
 # 接的时候挪过位置的写在这儿：{图的名字: {"at": …, "fade_y": …}}。画的人改了位置就从这儿删掉（第三轮的四件都已经并进它的 json）
 FQ = SRC / "前景/样张"
@@ -296,7 +299,7 @@ def solid(im, w):
 def glow(src):
     """刚放上去的那件有没有傍晚的暖橙（同名 _傍晚.png，一样大）：裁紧了叠在它上面，位置、格数、露几成都跟着它（stream.gd 的 _follow）"""
     f = moved.held(src.with_name(src.stem + "_傍晚.png")); on = wide[-1]
-    if src.parent not in (REDO, REDO / "新件") or not f.exists(): return
+    if src.parent not in (REDO, REDO / "新件", REDO / "新件/会动") or not f.exists(): return
     im = Image.open(f).convert("RGBA"); n = on.get("cells", 1); w, h = on["size"]; assert im.size == (w * n, h), f
     cut = [im.crop((i * w, 0, (i + 1) * w, h)) for i in range(n)]; box = [b for c in cut if (b := c.getbbox())]; l, t, r, b = min(q[0] for q in box), min(q[1] for q in box), max(q[2] for q in box), max(q[3] for q in box); row = Image.new("RGBA", ((r - l) * n, b - t))
     for i, c in enumerate(cut): row.paste(c.crop((l, t, r, b)), (i * (r - l), 0))
@@ -351,18 +354,22 @@ for name in FRONT:
         if cells > 1: assert max(q["sway"] + q.get("kick", [])) < cells, q
         wide.append({"layer": q["layer"], "pic": pic, "at": q["at"], "size": [w, h], "over": q["over"], "look": "new", "ref": q["ref"], "speed": q["speed"], **edges(Path(q["pic"]).stem, im, q["at"][1], fy), "part": name, **more, "solid": solid(im, w)})
         n_front += 1; glow(src)
-# 第四轮新加的（sand-far，前景/重画/新件/会动/会动.json）：过了审的才写在这儿，写的是归哪一段。还差 芦苇、锔钉、吊板（要让开人，在改）
+# 第四轮新加的（sand-far，前景/重画/新件/会动/会动.json）：过了审的才写在这儿，写的是归哪一段
 def fourth():
     global n_front
     book, d = read(REDO / "新件/会动/会动.json"), REDO / "新件"
-    for n, part in (("泥燕窝", "集市"), ("燕子_动", "集市"), ("染线_动", "集市"), ("石柱", "集市"), ("鱼篓", "集市"), ("石锚", "集市"), ("棚杆", "集市"), ("线轴", "暗上")):
+    for n, part in (("泥燕窝", "集市"), ("燕子_动", "集市"), ("染线_动", "集市"), ("石柱", "集市"), ("鱼篓", "集市"), ("石锚", "集市"), ("棚杆", "集市"), ("线轴", "暗上"), ("芦苇_动", "集市"), ("吊板_动", "集市"), ("锔钉", "暗上")):
         q = book[n]; im = Image.open((d / "会动" if n.endswith("_动") else d) / f"{n}.png").convert("RGBA"); (w, h), c = q["size"], q.get("cells", 1); assert list(im.size) == q.get("sheet", [w * c, h]), n
-        assert "hang" in q or n in ("燕子_动",) or c == 1, n; body = np.concatenate([np.asarray(swing.pose(im, (w, h), q["hang"], flat=f)) for f in (-1, 0, 1)], 1) if "hang" in q else im
-        more = {k: q[k] for k in ("sheet", "hang", "cells", "sway", "start") if k in q}
+        body = np.concatenate([np.asarray(swing.pose(im, (w, h), q["hang"], flat=f)) for f in (-1, 0, 1)], 1) if "hang" in q else im
+        more = {k: q[k] for k in ("sheet", "hang", "cells", "wind", "sway", "start") if k in q}
         if any("kick" in b for b in q.get("hang", {}).get("bits", [])): more["kick"] = [0] * 30      # 不是格子：stream.gd 借它的长度计时，三秒里跟着她摆一下（_shove）
         wide.append({"layer": "近前", "pic": save(im, "前/" + n), "at": q["at"], "size": [w, h], "over": ["最前", 1], "look": "new", "ref": q["ref"], "speed": q["speed"], "fade_y": q["fade_y"], "flat": q["flat"], "leave": q["leave"], "part": part, **more, "solid": solid(body, w)})
         n_front += 1
-        if "hang" not in q and c == 1: glow(d / f"{n}.png")
+        src = (d / "会动" if n.endswith("_动") else d) / f"{n}.png"; eve = src.with_name(n + "_傍晚.png")
+        if "hang" not in q: glow(src)
+        elif eve.exists():                                     # 会晃的：傍晚那张和白天的零件一样排，整张拿来，跟着一起晃
+            e = Image.open(eve).convert("RGBA"); assert e.size == im.size, n; on = wide[-1]
+            wide.append({"layer": "近前_晚", "pic": save(e, f"前/晚/{n}"), "eve": True, "with": on["pic"], **{k: on[k] for k in ("at", "size", "over", "look", "ref", "speed", "sheet", "hang")}})
 fourth()
 far_town = read(REDO / "新件/远镇.json")      # 站在鼓楼顶回头看得见来时的陶瓦镇：和河谷一个速度，紧跟在它后面画
 put(REDO / "新件/远镇.png", "远新/远镇", False); new["layers"].insert(next(i for i, l in enumerate(new["layers"]) if l["name"] == "河谷") + 1, far_town["layer"])

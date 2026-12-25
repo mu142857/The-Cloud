@@ -12,7 +12,7 @@ T = {"__name__": "town", "__file__": str(STEAM / "tools/town_map.py")}; exec(com
 AREA = ("sand_huaishu", "sand_zhenxi", "sand_yaopo", "sand_tukeng", "sand_shaichang"); PART = {"morning": "早上", "noon": "晌午", "afternoon": "下午", "evening": "傍晚"}
 W = json.loads((STEAM / "data/world.json").read_text())["planets"]["sand"]; ALL = [r for r in W["residents"] + W["patrols"] if r["area"] in AREA]
 NAMES = list(dict.fromkeys(r["name"] for r in ALL)); X0, Y0 = T["X0"], T["Y0"]; F = ImageFont.truetype("/System/Library/Fonts/STHeiti Medium.ttc", 15); BIG = ImageFont.truetype("/System/Library/Fonts/STHeiti Medium.ttc", 26)
-BOX = [(-1080, -90, 1860, 590), (3700, 200, 4100, 590)]                      # 镇子，和瓜棚那一角
+BOX = [(-1080, -90, 1860, 590), (3700, 200, 4040, 590)]                      # 镇子，和瓜棚那一角
 wide = sum(b[2] - b[0] for b in BOX) + 12; rows = []
 at = {b["id"]: (b["x"], b["y"]) for b in T["B"]}
 for part, zh in PART.items():
