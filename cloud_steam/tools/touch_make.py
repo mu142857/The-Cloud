@@ -5,6 +5,7 @@
     art/touch/<地方>/props/<名字>.png    能变身的新罐子，单独一张，town.gd 按小物件加载
     data/maps/touch_<地方>.json          每样东西有哪几格、摆在哪，脚下每段土是什么颜色
 画上的一个像素都不新造：斜着晃是一行一行整格错开，滚是正好转 90 度（有 <名字>_滚.png 就用画好的 8 格），碎片是从罐子自己身上切下来的。
+加 --逆光 出新样子（main.newlook）用的那份：图读 ../云/art/sand_town/逆光/ 里同名的，写到 art/newlook/touch/ 和 touch_<地方>_new.json，两份都留着。
 以后别的地方要做，照 suiwapo() 再写一个函数。
 """
 import json, math, sys
@@ -15,6 +16,16 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT.parent / '云/art/sand_town'
 AREAS = ROOT / 'art/areas'
+LIT = '--逆光' in sys.argv
+
+
+def load(f):
+    """读 云/art/sand_town 里的一张图。--逆光：有逆光版的读逆光版，没有的说一声"""
+    if LIT:
+        q = ART / '逆光' / f.relative_to(ART)
+        if q.exists(): f = q
+        else: print('没有逆光版，还用原来的：', f.relative_to(ART))
+    return Image.open(f).convert('RGBA')
 
 
 class Sheet:
@@ -88,7 +99,7 @@ def turns(im):
 class Place:
     def __init__(self, name, block, zero):
         self.name, self.block, self.zero = name, block, zero       # zero：切件坐标减去它 = 这一块自己的坐标
-        self.dir = ROOT / 'art/touch' / name; (self.dir / 'props').mkdir(parents=True, exist_ok=True)
+        self.dir = ROOT / ('art/newlook/touch' if LIT else 'art/touch') / name; (self.dir / 'props').mkdir(parents=True, exist_ok=True)
         self.sheet, self.pics, self.things = Sheet(), {}, []
         self.walk = json.loads((AREAS / block / 'walk.json').read_text())
 
@@ -147,11 +158,11 @@ class Place:
         for p in self.pics.values(): p['cells'] = [self.sheet.cell(c) for c in p['cells']]
         xs = [t['x'] for t in self.things]; ys = [t['y'] for t in self.things]
         rect = [min(xs) - 60, min(ys) - 80, max(xs) - min(xs) + 120, max(ys) - min(ys) + 160]
-        j = {'_comment': 'tools/touch_make.py 生成，不要手改。写法看 scripts/touch.gd', 'id': self.name, 'block': self.block, 'pic': f'res://art/touch/{self.name}/图.png', 'props': f'res://art/touch/{self.name}/', 'rect': rect, 'soil': soil}
+        j = {'_comment': 'tools/touch_make.py 生成，不要手改。写法看 scripts/touch.gd', 'id': self.name, 'block': self.block, 'pic': f'res://{self.dir.relative_to(ROOT)}/图.png', 'props': f'res://art/touch/{self.name}/', 'rect': rect, 'soil': soil}
         s = json.dumps(j, ensure_ascii=False, indent=1)[:-2]
         s += ',\n "pics": {\n' + ',\n'.join('  %s: %s' % (json.dumps(k, ensure_ascii=False), json.dumps(v, ensure_ascii=False)) for k, v in self.pics.items())
         s += '\n },\n "things": [\n' + ',\n'.join('  ' + json.dumps(t, ensure_ascii=False) for t in self.things) + '\n ]\n}\n'
-        (ROOT / f'data/maps/touch_{self.name}.json').write_text(s)
+        (ROOT / f'data/maps/touch_{self.name}{"_new" if LIT else ""}.json').write_text(s)
         print(f'{self.name}：{len(self.things)} 件，{len(self.pics)} 种样子，图 {Image.open(self.dir / "图.png").size}')
 
 
@@ -162,7 +173,7 @@ def suiwapo():
     src = ART / '标杆_碎瓦坡'; new = ART / '陶瓦镇/sand_yaopo/touch'; p = Place('suiwapo', 'sand_yaopo', (1440, -270)); book = json.loads((src / '件.json').read_text())
     rules = json.loads((ROOT / 'data/touch.json').read_text()); rope = None
     for d in book['件']:
-        n, kind = d['名'], d['种类']; im = Image.open(src / '件' / f'{n}.png').convert('RGBA'); fs = frames(im, d['宽']); x, y = d['x'] - p.zero[0], d['y'] - p.zero[1]
+        n, kind = d['名'], d['种类']; im = load(src / '件' / f'{n}.png'); fs = frames(im, d['宽']); x, y = d['x'] - p.zero[0], d['y'] - p.zero[1]
         more = {'front': True} if d['层'] == '前' else {}
         ax, ay = round(d['转轴'][0]), round(d['转轴'][1])
         if kind in ('草', '枯枝'):
@@ -181,32 +192,32 @@ def suiwapo():
             if d['层'] == '后一': more['deep'] = [book['视差']['镜头基准x'] - 1960 - p.zero[0], book['视差']['速度']['后一']]
             p.put(kind, n, x + ax, y + max(ay, 0), **more)
         elif kind in ('罐', '小摆设'):
-            k = JARS.get(n, '轻罐'); roll, base = (Image.open(f).convert('RGBA') if (f := new / f'{n}_{w}.png').exists() else None for w in ('滚', '碎底'))
+            k = JARS.get(n, '轻罐'); roll, base = (load(f) if (f := new / f'{n}_{w}.png').exists() else None for w in ('滚', '碎底'))
             p.jar(n, im, int(rules[k]['most']), 5 if im.width < 14 else 7, frames(roll, roll.width // 8) if roll else None, base)
             im.crop(im.getbbox()).save(p.dir / 'props' / f'{n}.png'); b = im.getbbox(); p.pics[n]['stand'] = [(b[2] - b[0]) // 2, b[3] - b[1]]
             mid = x + b[0] + (b[2] - b[0]) // 2; p.put(k, n, mid, y + b[3], prop=n, add=True, **more)
         else: print('没登记的种类，没接：', n, kind)
     # 碎瓦坡上本来就有的两只，还是 town 里原来那件
     for n, k in (('坡顶裂了的大罐', '重罐'), ('坡顶的歪罐', '重罐')):
-        q = next(q for q in p.walk['props'] if q['id'] == n); im = Image.open(AREAS / p.block / 'props' / f'{n}.png').convert('RGBA'); b = im.getbbox()
+        q = next(q for q in p.walk['props'] if q['id'] == n); im = Image.open((ROOT / 'art/newlook/areas' if LIT else AREAS) / p.block / 'props' / f'{n}.png').convert('RGBA'); b = im.getbbox()
         p.jar(n, im, int(rules[k]['most']), 9); p.pics[n]['stand'] = [b[0] + (b[2] - b[0]) // 2, b[3]]; p.put(k, n, q['at'][0] + b[0] + (b[2] - b[0]) // 2, q['at'][1] + b[3], prop=n)
     # 小虫和鸟：摆放.json 写了站在哪。小虫钻进最近的那片大松瓦底下
     tiles = [t['x'] for t in p.things if t['kind'] == '松瓦']; live = [q for q in json.loads((new / '摆放.json').read_text()) if q['kind'] == '小活物']
     for n, w, parts in (('小虫', 7, (('idle', '停'), ('run', '跑'))), ('鸟', 14, (('idle', '停'), ('peck', '啄'), ('fly', '飞')))):
-        fs = {k: frames(Image.open(new / f'{n}_{f}.png').convert('RGBA'), w) for k, f in parts}
+        fs = {k: frames(load(new / f'{n}_{f}.png'), w) for k, f in parts}
         p.still(n, [f for k in fs for f in fs[k]], w // 2, fs['idle'][0].height, **{k: len(v) for k, v in fs.items()})
         for i, q in enumerate(q for q in live if q['pic'] == n):
             x = round(q['x']); more = {'hole': min(tiles, key=lambda t: abs(t - x))} if n == '小虫' else {}
             p.put(n, n, x, p.ground(x), key=f'{n}#{i}', **more, **({'front': True} if q['layer'] == 'front' else {}), **({'flip': True} if q['flip'] else {}))
     # 散在坡上的小碎瓦：坡面上疏密不匀，坡脚攒着几片
-    r = np.random.default_rng(7); bits = frames(Image.open(src / '件/碎片.png').convert('RGBA'), 9)
+    r = np.random.default_rng(7); bits = frames(load(src / '件/碎片.png'), 9)
     for i, f in enumerate(bits): p.pics[f'碎瓦{i}'] = {'cells': [p.sheet.add(q, q.width // 2, q.height) for q in turns(f)], 'tight': f.getbbox()[2] - f.getbbox()[0]}
     x = 1172.; n = 0
     while x < 1640:
         i = int(r.integers(8)); p.put('碎瓦', f'碎瓦{i}', x, p.ground(round(x)), turn=int(r.integers(4)), key=f'碎瓦#{n}', **({'front': True} if n % 3 == 0 else {}))
         n += 1; x += r.choice([4, 6, 9, 17, 26, 38], p=[.14, .16, .22, .22, .16, .1]) + (0 if x < 1590 else 6)
     x0, y0 = json.loads((src / '_层/坡.json').read_text())
-    p.save(p.soil(960, 1660, [(Image.open(src / '_层/坡.png').convert('RGBA'), (x0 - p.zero[0], y0 - p.zero[1])), (Image.open(AREAS / p.block / 'main.png').convert('RGBA'), (0, 0))]))
+    p.save(p.soil(960, 1660, [(load(src / '_层/坡.png'), (x0 - p.zero[0], y0 - p.zero[1])), (Image.open((ROOT / 'art/newlook/areas' if LIT else AREAS) / p.block / 'main.png').convert('RGBA'), (0, 0))]))
 
 
 if __name__ == '__main__': suiwapo()

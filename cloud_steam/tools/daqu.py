@@ -127,6 +127,10 @@ class Region:
             tops = [e[0] for e in tops if abs(e[1] - p["points"][0][1]) < 6]
             free = [v for v in range(int(xs(p["points"])[0]) + 2, int(xs(p["points"])[1]) - 1) if all(abs(v - e) >= 43 for e in tops)]
             if not free: continue
+            # 离底下哪块平台的头太近也不行：身子有宽度，会搭在那个头上，落到的就不是算出来的那条
+            ends = [e[0] for q in s.outside(s.P + bridges) if q["kind"] == "platform" for e in (q["points"][0], q["points"][-1]) if e[1] > p["points"][0][1] + 14]
+            ends = [e for e in ends if sum(e in xs(q["points"]) for q in s.outside(s.P + bridges) if q["kind"] == "platform") == 1]
+            free = [v for v in free if all(abs(v - e) >= 12 for e in ends)] or free
             x = min(free, key=lambda v: abs(v - x))
             y = at(p["points"], x)
             if any(l["kind"] == "ladder" and abs(l["points"][0][0] - x) < 10 and abs(l["points"][0][1] - y) < 4 for l in s.P + bridges): continue      # 正在梯子口，按 ↓ 是下梯子

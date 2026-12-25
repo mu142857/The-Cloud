@@ -646,7 +646,7 @@ func open_stall(s: Dictionary) -> void:
 	var p: CharacterBody2D = main.player
 	p.frozen = true
 	var mid := (float(s.stand) + float(s.at)) / 2.0
-	_cam_to = Vector2(mid - 240.0 + main.FOOT_ON_SCREEN.x - float(s.stand), 0)
+	_cam_to = Vector2(mid - 240.0 + main.FOOT_X - float(s.stand), 0)
 	for i in 90:                                      # 自己走两步站到位
 		var left: float = s.stand - p.position.x
 		var brake: float = p.velocity.x * p.velocity.x * p.DECEL_TIME / (2.0 * p.RUN_SPEED)

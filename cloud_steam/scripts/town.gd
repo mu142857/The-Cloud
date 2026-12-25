@@ -399,9 +399,9 @@ func mimic_source(feet: Vector2, ground: Callable) -> Dictionary:
 			out.blit_rect(out, Rect2i(from, 0, 1, win.size.y), Vector2i(x, 0))
 			break
 	# 地图边上：外面没有画，照着最靠边的那一列
-	var inner := clampi(int(area.cam_box(feet.x).position.x) - win.position.x, 0, win.size.x - 1)
+	var inner := clampi(int(area.cam_box(feet).position.x) - win.position.x, 0, win.size.x - 1)
 	for x in inner: out.blit_rect(out, Rect2i(inner, 0, 1, win.size.y), Vector2i(x, 0))
-	var edge := clampi(int(area.cam_box(feet.x).end.x) - win.position.x, 1, win.size.x)
+	var edge := clampi(int(area.cam_box(feet).end.x) - win.position.x, 1, win.size.x)
 	for x in range(edge, win.size.x): out.blit_rect(out, Rect2i(edge - 1, 0, 1, win.size.y), Vector2i(x, 0))
 	return {"src": out, "src_off": Vector2(win.position) + Vector2(0, up), "src_repeat": false, "ground_fn": ground, "mound": true}
 

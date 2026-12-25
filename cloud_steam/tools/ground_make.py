@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/ground_make.py：从正式图里量出「画出来的地面」到底在哪，写成 data/ground.json，给章鱼的触手贴地、影子、反光用（scripts/ground.gd 读）。
+"""tools/ground_make.py：从正式图里量出「画出来的地面」到底在哪，写成 data/ground.json（新样子的写成 data/ground_new.json），给章鱼的触手贴地、影子、反光用（scripts/ground.gd 读）。
 
 路（walk.json 的 paths）是一条直线，图上是台阶、瓦、石头，差几个像素。这里每一列都在图上找离路最近的那条边：
 上面是透明、下面是实的。窄的草、小石子不算（宽不到 5 像素的尖抹掉）。找不到边的地方就当和路一样高。
@@ -17,6 +17,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "art/areas"
 OUT = ROOT / "data/ground.json"
+NEW = False              # 现在量的是不是新样子（main.newlook）的图：art/newlook/areas/ 里有的用那边的，写成 data/ground_new.json
 NEAR = 9                 # 画出来的边离路最多差几像素
 STEP = 8                 # 几列记一个颜色
 
@@ -27,6 +28,7 @@ def pics(block, walk):
     for h in walk.get("houses", []):
         for part in ("屋身", "室内", "前墙"):
             out.append((ART / block / "houses" / h["id"] / f"{part}.png", tuple(int(v) for v in h["at"]), h["id"] if part == "室内" else None))
+    if NEW: out = [(q if (q := ROOT / "art/newlook/areas" / f.relative_to(ART)).exists() else f, at, room) for f, at, room in out]
     return [p for p in out if p[0].exists()]
 
 
@@ -179,12 +181,19 @@ def stamp(block):
 
 
 def main():
+    global NEW, OUT
+    code = 0
+    for NEW, OUT in ((False, ROOT / "data/ground.json"), (True, ROOT / "data/ground_new.json")): code |= both()
+    sys.exit(code)
+
+
+def both():
     blocks = [b["id"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]]
     old = json.loads(OUT.read_text()) if OUT.exists() else {"stamps": {}, "paths": {}}
     if "--check" in sys.argv:
         bad = [b for b in blocks if old["stamps"].get(b) != stamp(b)]
-        print("地面高低表过期了，跑 python3 tools/ground_make.py：" + "、".join(bad) if bad else "地面高低表是新的")
-        sys.exit(1 if bad else 0)
+        print(("新样子的" if NEW else "") + "地面高低表过期了，跑 python3 tools/ground_make.py：" + "、".join(bad) if bad else "地面高低表是新的")
+        return int(bool(bad))
     paths, stamps = {}, {}
     for b in blocks:
         stamps[b] = stamp(b)
@@ -199,6 +208,7 @@ def main():
     OUT.write_text('{\n "_comment": "tools/ground_make.py 量出来的，别手改。块名#第几条路：x 从哪一列开始，d 每一列画出来的地面比路低几像素，c 每 8 列地面的颜色，e 左右两头再走几像素就悬空（-1 = 不悬空），h 这几列的地面被前面的东西挡住了，不画影子",\n "stamps": '
                    + json.dumps(stamps) + ',\n "paths": {\n' + ",\n".join(f'  {json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in paths.items()) + "\n }\n}\n")
     print(len(paths), "条路，", OUT.stat().st_size // 1024, "KB")
+    return 0
 
 
 main()

@@ -4,7 +4,7 @@ J = json.loads((OUT_ / '层.json').read_text())['层']; A = {q['名']: rdp(OUT_ 
 for q in J:
     a = A[q['名']]; m = a[..., 3] > 0
     if not set(np.unique(a[..., 3])) <= {0, 255} or a.shape[1] > 8192: bad.append(('半透明或太宽', q['名']))
-    if q.get('叠亮'): print(q['名'], a.shape[1::-1], '叠亮'); continue
+    if q.get('叠亮'): print(q['名'], a.shape[1::-1], '叠亮，四边有光的格数', [int(e.sum()) for e in (m[0], m[-1], m[:, 0], m[:, -1])]); q['名'] == '光晕' and m[:20].any() and m[0].any() and bad.append(('光晕顶上还有光',)); continue
     lab = rgb2lab(a[m][:, :3]); C = np.hypot(lab[:, 1], lab[:, 2]); h = np.degrees(np.arctan2(lab[:, 2], lab[:, 1])) % 360; cold = float(((h > 110) & (h < 330) & (C > .02)).mean() * 100); print(q['名'], a.shape[1::-1], q['速'], '%.1f MB' % (a.size / 1e6), len(np.unique(a[m][:, :3], axis=0)), '色，冷色 %.2f%%' % cold); cold > .1 and bad.append(('冷色', q['名'], cold))
 n = 0
 for cx in list(range(-2060, 4140, 120)) + [3660, 4140]:
@@ -27,6 +27,7 @@ for nm in ('远坡', '近坡'):
                 a = np.stack([L_[int(u[k]) + 3:int(u[k]) + 27, i + k] for k in range(W)]); b = np.stack([L_[int(v[k]) + 3:int(v[k]) + 27, j + k] for k in range(W)])
                 if a.shape == b.shape and np.corrcoef(a.ravel(), b.ravel())[0, 1] > .8: R.append((i, j))
     print(nm, '轮廓和夹层都像的段', len(R), R[:4]); R and bad.append(('重复', nm, R[:3]))
-for j in json.loads((OUT_ / '件.json').read_text())['件']:
+JJ = json.loads((OUT_ / '件.json').read_text())
+for j in JJ['件'] + JJ['件_跟着淡']:
     a = rdp(OUT_ / f"{j['名']}.png"); (a.shape[1], a.shape[0]) != (j['帧宽'] * j['帧数'], j['帧高']) and bad.append(('帧', j['名'])); set(np.unique(a[..., 3])) <= {0, 255} or bad.append(('件半透明', j['名']))
 print(n, '个镜头位置；', 'PASS' if not bad else f'FAIL {len(bad)} {bad[:8]}')

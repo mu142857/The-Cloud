@@ -3,11 +3,12 @@
   python3 tools/town_map.py → docs/陶瓦镇_整张.png；python3 tools/town_map.py 暗渠 → docs/暗渠_整张.png，上半加了游戏里那层暗；
   python3 tools/town_map.py 集市 [morning/noon/afternoon/evening] → docs/集市_整张.png，不写就是下午。
 背景和跨块的图（data/maps/sand_jing.json）也叠上：背景是镜头在下街时的样子，慢的几层摆在它们正对着的地方；最前面的剪影不画。
+加 --newlook 换成大太阳逆光的新背景。
 只看一屏（和游戏里镜头停在那儿一样，背景、后二后一、最前都按速度摆）：python3 tools/town_map.py 屏 x y [文件]，x y = 镜头左上角，「槐树下」的坐标。
 全照 data/maps/sand.json、各块的 walk.json 和 data/world.json 的人画，前后次序和 scripts/town.gd 一样；最前面那层草（front）不画。"""
 import json, os, random, sys
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parent.parent
 M = json.loads((ROOT / os.environ.get("MAP", "data/maps/sand.json")).read_text())
@@ -18,7 +19,7 @@ NAME = sys.argv[1] if len(sys.argv) > 1 and not SHOT else "陶瓦镇"
 PART = sys.argv[2] if len(sys.argv) > 2 and not SHOT else "afternoon" if NAME == "集市" else "noon"      # 一天里的哪一段
 B = []
 for b in M["blocks"]:
-    if not PLACES[NAME](b["id"]): continue
+    if (PLACES["暗渠"](b["id"]) if SHOT else not PLACES[NAME](b["id"])): continue          # 一屏：地上的全算，走到赶集路、集市也看得到
     d = ROOT / "art/areas" / b["id"]
     B.append(dict(id=b["id"], x=b["at"][0], y=b["at"][1], d=d, w=json.loads((d / "walk.json").read_text())))
 X0, Y0 = min(b["x"] for b in B), min(b["y"] for b in B)
@@ -62,34 +63,67 @@ def crowd(im, C, open_):
 
 
 J = json.loads((ROOT / M["scenery"].replace("res://", "")).read_text()) if "scenery" in M and NAME == "陶瓦镇" else None
+NEW = "--newlook" in sys.argv
 CAM = SHOT or [480, 199]                                                       # 整张图里背景的高低照镜头在下街时
 
 
 def backdrop(im):
     """8 层背景。整张图：一屏一屏接不起来（每层速度不一样），就每层都从镜头最左边那一屏开始往右铺，只看大概"""
-    f = J["far"]
+    f = J["far_new" if NEW else "far"]
     for l in f["layers"]:
+        if not SHOT and l["at"][0] > 0: continue          # 往东接长的几张，整图里本来就是一张接一张铺满的
         t = Image.open(ROOT / l["pic"][6:]).convert("RGBA")
+        if faded(l) < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * faded(l))))
         x = l["at"][0] - round((CAM[0] - f["zero"][0]) * l["speed"][0]); y = l["at"][1] - round((CAM[1] - f["zero"][1]) * l["speed"][1])
         if SHOT:
-            for k in (range(x % t.width - t.width, 480, t.width) if l.get("loop") else [x]): put(im, t, CAM[0] - X0 + k, CAM[1] - Y0 + y)
+            if NEW: things(im, f, l, y - l["at"][1], x, True)
+            for k in (range(x % t.width - t.width, 480, t.width) if l.get("loop") else [x]): put(im, t, CAM[0] - X0 + k, CAM[1] - Y0 + y, l.get("add"))
+            if NEW: things(im, f, l, y - l["at"][1], x, False)
         else:
-            if l["name"] == "天色": t = t.resize((W, t.height), Image.NEAREST); im.paste(t.getpixel((0, t.height - 1)), (0, 0, W, H)); im.paste(t.getpixel((0, 0)), (0, 0, W, max(0, CAM[1] - Y0 + y)))
-            for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 or l.get("loop") else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + y)
+            if l["name"] in ("天色", "天"): t = t.resize((W, t.height), Image.NEAREST); im.paste(t.getpixel((0, t.height - 1)), (0, 0, W, H)); im.paste(t.getpixel((0, 0)), (0, 0, W, max(0, CAM[1] - Y0 + y)))
+            for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 or l.get("loop") else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + y, l.get("add"))
+
+
+def faded(l):
+    """这一层现在露几成，和 backdrop.gd 的 sync 一样"""
+    if "fade_x" not in l or not SHOT: return 1
+    k = min(1, max(0, (CAM[0] - l["fade_x"][0]) / (l["fade_x"][1] - l["fade_x"][0])))
+    return 1 - k * k * (3 - 2 * k)
+
+
+def things(im, f, l, y0, x0, behind):
+    """新背景上会动的，第 0 秒的样子，和 scripts/backdrop.gd 的 place 一样"""
+    import math
+    for q in f["things"]:
+        if q["layer"] != l["name"]: continue
+        flip, back = q["flip"], False
+        if "road" in q:
+            R = f["roads"][q["road"]]; m = q["x"] + q["mid"]; a, b = next(p for p in zip(R, R[1:]) if m <= p[1][0])
+            x, y = q["x"] + q["dx"], round(a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0])) + q["foot"] - q["h"]
+        elif "orbit" in q:
+            o = q["orbit"]; k = 2 * math.pi * o["start"]; flip, back = math.sin(k) > 0, math.sin(k) < 0
+            x, y = math.floor(o["at"][0] + o["r"][0] * math.cos(k) + .5) - q["w"] // 2, math.floor(o["at"][1] + o["r"][1] * math.sin(k) + .5) - q["h"] // 2
+        else: x, y = q["at"]
+        if back != behind: continue
+        k = q["start"] % q["cells"]
+        c = Image.open(ROOT / q["pic"][6:]).convert("RGBA").crop((k * q["w"], 0, (k + 1) * q["w"], q["h"]))
+        if q.get("fades"): c.putalpha(c.getchannel("A").point(lambda v: round(v * faded(l))))
+        put(im, c.transpose(Image.FLIP_LEFT_RIGHT) if flip else c, CAM[0] - X0 + x0 + x, CAM[1] - Y0 + y0 + y)
 
 
 def wides(im, slots, open_):
     for w in J["wide"] if J else []:
+        if w.get("look", "new" if NEW else "old") != ("new" if NEW else "old"): continue
         if w["over"] not in slots or "later" in w and "--later" not in sys.argv or open_ and "fades" in w: continue
         s = w.get("speed", 1)
         if s != 1:
             if s > 1 and not SHOT: continue
-            if "cam_y" in w and not w["cam_y"][0] <= CAM[1] <= w["cam_y"][1]: continue
+            if "fade_y" in w and not w["fade_y"][0] < CAM[1] < w["fade_y"][3]: continue
             d = CAM[0] - w["ref"] if SHOT else w["at"][0] + w["size"][0] / 2 - 240 - w["ref"]
             d = d if SHOT else d / s                                            # 整张图：镜头正对着它的时候它在哪
             x = w["at"][0] + d - int(d * s // 1)
         else: x = w["at"][0]
-        put(im, Image.open(ROOT / w["pic"][6:]).convert("RGBA"), round(x) - X0, w["at"][1] - Y0)
+        put(im, Image.open(ROOT / w["pic"][6:]).convert("RGBA"), round(x) - X0, w["at"][1] - Y0, w.get("add"))
 
 
 def whole(open_):
@@ -101,12 +135,15 @@ def whole(open_):
     wides(im, [["后二", 0]], open_); wides(im, [["后一", 0]], open_)
     def pic(b, n, at=(0, 0)):
         f = b["d"] / (n + ".png")
+        if NEW:
+            if n.startswith("props/") and n.endswith("_影"): return
+            q = ROOT / "art/newlook" / f.relative_to(ROOT / "art"); f = q if q.exists() else f
         if f.exists(): put(im, Image.open(f).convert("RGBA"), b["x"] - X0 + round(at[0]), b["y"] - Y0 + round(at[1]))
     for n in ("cliff", "upper", "lower", "main"):
         for b in B:
             for l in b["w"]["layers"]:
                 if l["name"] == n: pic(b, n, l.get("at", (0, 0)))
-        for k in range(1, 7): wides(im, [[n, k]] if n != "main" else [["main", 0]] if k == 1 else [], open_)
+        for k in range(1, 7): wides(im, [[n, k]] if n != "main" else [["main", k - 1]] if k < 4 else [], open_)
     def houses(*parts):
         for part in parts:
             for b in B:
@@ -170,8 +207,13 @@ def veil(im, part="noon"):
     return im
 
 
-def put(im, t, x, y):
+def put(im, t, x, y, add=False):
     x, y = int(x), int(y)
+    if x >= im.width or y >= im.height or x + t.width <= 0 or y + t.height <= 0: return
+    if add:                                                                    # 加法叠：只加亮，不改透明
+        t = t.crop((max(0, -x), max(0, -y), min(t.width, im.width - x), min(t.height, im.height - y))); at = (max(0, x), max(0, y))
+        under = im.crop((*at, at[0] + t.width, at[1] + t.height))
+        return im.paste(Image.composite(ImageChops.add(under.convert("RGB"), t.convert("RGB")), under.convert("RGB"), t.getchannel("A")).convert("RGBA"), at)
     im.alpha_composite(t.crop((max(0, -x), max(0, -y), t.width, t.height)), (max(0, x), max(0, y)))
 
 

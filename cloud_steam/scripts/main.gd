@@ -13,6 +13,8 @@ const AREA_SCRIPT := preload("res://scripts/area.gd")
 const PLAYER_SCRIPT := preload("res://scripts/player.gd")
 const PEOPLE_SCRIPT := preload("res://scripts/people.gd")
 const WORLDMAP := preload("res://scripts/worldmap.gd")
+const SAVE := preload("res://scripts/save.gd")
+const ROOM_SOUND := preload("res://scripts/room_sound.gd")
 ## 玩家的样子（写法看 look.gd）。哪颗星球用哪个写在 world.json 的 look；启动参数 --look=chen 可以临时换
 const LOOKS := {"chen": preload("res://scripts/look_chen.gd"), "octo": preload("res://scripts/look_octo.gd")}
 const FONT := preload("res://fonts/PixelFont_ui.ttf")
@@ -24,11 +26,12 @@ const ENVS := {
 	"canyon": {"tint": Color(0.72, 0.66, 0.82), "tint_amt": 0.16, "rim": Color(1.0, 0.84, 0.62), "rim_amt": 0.34,
 		"dir": Vector2(-0.75, -0.65), "back": 0.0, "halo": Color(1.0, 0.92, 0.86)},
 }
-## 晨在屏幕里的位置（和 Codex 测试场景一样：脚底在 (200, 203)），镜头跟随的平滑时间
-const FOOT_ON_SCREEN := Vector2(200, 203)
+## 人在屏幕里的位置（和 Codex 测试场景一样：脚底在 (200, 203)；高低跟着地方变，看 area.foot_at()），镜头跟随的平滑时间
+const FOOT_X := 200.0
 const CAM_SMOOTH := 0.12
 
 @export var planet := ""             # 从哪颗星球开始。空 = world.json 的 start；scenes/sand.tscn 写的是 sand，编辑器里打开它按 F6 直接进陶瓦镇
+@export var newlook := false         # 陶瓦镇大太阳逆光的新样子。现在只有背景，地面、房子、光以后也挂在这个开关上。--newlook 或者 scenes/sand_new.tscn 打开
 var world: Dictionary
 var planet_of := {}                  # 区域 → 星球
 var flags := {}
@@ -41,12 +44,14 @@ var prompt := Label.new()
 var hint := Label.new()              # 左下角的键位提示，见 hint_text()
 var look_name := ""
 var people: Node                     # 谁在场，people.gd
+var air: Node                        # 光和空气，air.gd
 var eco: RefCounted                  # 包和买卖，economy.gd。整个游戏就这一份，law.gd 建
 var patrols: Array[Node2D] = []      # 现在在场的巡逻的人
 var patrol_on := true
 var residents: Array[Node2D] = []    # 现在在场的居民，不抓人
 var clock := 0.0                     # 开始玩了多少秒
-var memory := {"props": {}, "patched": {}}      # 要一直记得的事：哪件小物件被拿走、挪到哪了，哪栋的屋顶补好了（town.gd 写）。以后存档存这个
+var save_to := SAVE.FILE               # 存档写到哪。空 = 不读也不写（自测）
+var memory := {"props": {}, "patched": {}, "opened": []}      # opened = 打通了哪些路，现在只有它进存档； 要一直记得的事：哪件小物件被拿走、挪到哪了，哪栋的屋顶补好了（town.gd 写）。以后存档存这个
 var part := "noon"                   # 一天四段：morning / noon / afternoon / evening。陶瓦镇只做了晌午，集市四段都有；换一段叫 set_part()
 var fade := ColorRect.new()
 var busy := false
@@ -67,7 +72,8 @@ func _ready() -> void:
 	people.name = "People"
 	people.main = self
 	add_child(people)
-	add_child(AIR_SCRIPT.new())             # 光和空气，--noair 关掉
+	air = AIR_SCRIPT.new()                 # 光和空气，--noair 关掉
+	add_child(air)
 	player = PLAYER_SCRIPT.new()
 	player.name = "Player"
 	add_child(player)
@@ -102,7 +108,13 @@ func _ready() -> void:
 	fade.modulate.a = 0.0
 	ui.add_child(fade)
 	var args := OS.get_cmdline_user_args()
+	if Array(args).any(func(x): return x.get_slice("=", 0).ends_with("test") or x.begins_with("--probe")): save_to = ""
+	load_save()
+	var sound: Node = ROOM_SOUND.new()
+	sound.main = self
+	add_child(sound)
 	if planet == "": planet = str(world.start)
+	if "--newlook" in args: newlook = true
 	for a in args:
 		if a.begins_with("--planet="): planet = a.substr(9)
 	if not world.planets.has(planet):
@@ -194,6 +206,18 @@ func set_flag(key: String, on: bool) -> void:
 	flags[key] = on
 	if area: area.refresh_gates()
 
+func load_save() -> void:
+	if save_to == "": return
+	var got: Variant = SAVE.read(save_to).get("opened", [])
+	memory.opened = got.map(func(k): return str(k)) if got is Array else []
+	for k in memory.opened: flags[k] = true
+
+## 打通了一条路（opens.gd）：记下来，马上存
+func open_up(key: String) -> void:
+	set_flag(key, true)
+	if not memory.opened.has(key): memory.opened.append(key)
+	if save_to != "" and not SAVE.write({"opened": memory.opened}, save_to): push_warning("存档没写成：" + save_to)
+
 # ---------------------------------------------------------------- 区域
 ## 这个区域是不是大地图（星球写了 map：很多块拼成的一整片）
 func map_of(id: String) -> String:
@@ -203,7 +227,7 @@ func area_exists(id: String) -> bool:
 	return map_of(id) != "" or FileAccess.file_exists("res://art/areas/%s/walk.json" % id)
 
 func read_book(id: String) -> Dictionary:
-	if map_of(id) != "": return WORLDMAP.merge(WORLDMAP.read(map_of(id)))
+	if map_of(id) != "": return WORLDMAP.merge(WORLDMAP.read(map_of(id)), newlook)
 	return JSON.parse_string(FileAccess.get_file_as_string("res://art/areas/%s/walk.json" % id))
 
 ## 这个区域有哪些门：[{at, to, entry, requires?, oneway?}]。星球有 links 就只认 links，没有就用 walk.json 自己的 doors。
@@ -315,8 +339,7 @@ func _cam_target() -> Vector2:
 	return _cam_at(player.position + people.law.cam_off)          # 走到摊前时往摊主那边挪一点
 
 func _cam_at(p: Vector2) -> Vector2:
-	var box: Rect2 = area.cam_box(p.x)
-	return (p - FOOT_ON_SCREEN).clamp(box.position, box.position + (box.size - VIEW).max(Vector2.ZERO))
+	return area.cam_at(p, FOOT_X, VIEW)
 
 func _apply_cam(dt: float) -> void:
 	var origin := cam_pos.round()
@@ -429,7 +452,8 @@ func _process(dt: float) -> void:
 		if allowed(door.requires) and area_exists(door.to): go(door)
 	var act: Dictionary = area.action_near(player.position)
 	if Input.is_action_just_pressed("use") and not act.is_empty():
-		set_flag(act.flag, not flag(act.flag))
+		if act.kind == "": set_flag(act.flag, not flag(act.flag))
+		elif player.state == "ground": area.opens.press(act)
 
 func word(k: String) -> String:
 	return str(words[k][lang]) if words.has(k) else k
@@ -474,10 +498,11 @@ func _update_prompt() -> void:
 	var d: Dictionary = area.door_near(player.position)
 	if not d.is_empty(): lines.append(_door_label(d))
 	var a: Dictionary = area.action_near(player.position)
-	if not a.is_empty(): lines.append("Q  " + word(a.flag) + ("  ON" if flag(a.flag) else ""))
+	if not a.is_empty() and a.kind != "": lines.append(word("wrong_side") if area.opens.why_not(a, player.position) != "" else "Q  " + word(a.kind))
+	elif not a.is_empty(): lines.append("Q  " + word(a.flag) + ("  ON" if flag(a.flag) else ""))
 	hint.text = hint_text()
 	hint.visible = not hint.text.is_empty() and not busy
-	if lines.is_empty() or busy or player.locked:
+	if lines.is_empty() or busy or player.locked or player.frozen:
 		prompt.hide()
 		return
 	var say := "     ".join(lines)
@@ -567,9 +592,9 @@ func _area_test(id: String, incoming: Array) -> void:
 ## 镜头走到区域四角，每层图都要盖满 480×270，不然会露出空白
 func _cover_test(id: String) -> void:
 	var was: Vector2 = area.origin
-	for ring in ([{"rect": Rect2(Vector2.ZERO, area.size_px)}] if area.stream == null else area.book.rings):
-		var end: Vector2 = ring.rect.position + (ring.rect.size - VIEW).max(Vector2.ZERO)
-		for corner in [ring.rect.position, end, Vector2(end.x, 0), Vector2(ring.rect.position.x, end.y), ((ring.rect.position + end) / 2).round()]:
+	for box: Rect2 in ([Rect2(Vector2.ZERO, area.size_px)] if area.stream == null else area.book.rooms.map(func(r): return r.frame)):
+		var end: Vector2 = box.position + (box.size - VIEW).max(Vector2.ZERO)
+		for corner in [box.position, end, Vector2(end.x, box.position.y), Vector2(box.position.x, end.y), ((box.position + end) / 2).round()]:
 			area.sync_parallax(corner)
 			for i in area.layers.size():
 				var spr: Sprite2D = area.layers[i]
@@ -578,6 +603,7 @@ func _cover_test(id: String) -> void:
 				if i >= area._plain and str(spr.name) != "天色":          # 8 层背景里只有天是满的，山和地上头本来就空着
 					have.position.y = corner.y
 					have.size.y = VIEW.y
+					if area.backdrop and spr in area.backdrop.pics and area.backdrop.spans(area.backdrop.pics.find(spr), corner.x, corner.x + VIEW.x): continue
 				_ok(have.encloses(Rect2(corner, VIEW)), "%s 图层 %s 盖不满：镜头在 %s，图在 %s" % [id, spr.name, corner, have])
 	area.sync_parallax(was)
 

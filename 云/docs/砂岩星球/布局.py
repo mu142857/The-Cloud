@@ -10,7 +10,7 @@ def at_(P,x):                                  # 折线在 x 处的高度
         if min(a,c)<=x<=max(a,c) and a!=c: return b+(e-b)*(x-a)/(c-a)
 class Area:
     def __init__(s,name,off,size,blocks,ring=''):
-        s.name,s.off,s.size,s.ring=name,off,size,ring; s.blocks=blocks; s.N={}; s.P=[]; s.open=[]; s.rooms=[]; s.props=[]; s.people=[]; s.extra={}; s.lead=set(); s.block_ring={}
+        s.name,s.off,s.size,s.ring=name,off,size,ring; s.blocks=blocks; s.N={}; s.P=[]; s.open=[]; s.rooms=[]; s.props=[]; s.people=[]; s.extra={}; s.small,s.apart=16,4; s.lead=set(); s.block_ring={}
     def way(s,kind,*pts,mid=(),tag='街'):         # pts：名字 或 (名字,x,y)；mid：只有两个点时中间的折点
         L=[]
         for p in pts:
@@ -206,7 +206,7 @@ class Area:
         for i,p in enumerate(P):
             if p['id'] in ids: bad.append('重名 '+p['id'])
             ids.add(p['id'])
-            if not(16<=p['w']<=128 and p['h']<=120): bad.append('大小 '+p['id'])
+            if not(s.small<=p['w']<=128 and p['h']<=120): bad.append('大小 '+p['id'])
             if p['at'] in Rm:
                 r=Rm[p['at']]
                 if p['x']-p['w']/2<r['x']+4 or p['x']+p['w']/2>r['x']+r['w']-4: bad.append('碰墙 '+p['id'])
@@ -216,7 +216,7 @@ class Area:
                 if min(ys+[99])>2.6: bad.append(f"悬空 {p['id']} {min(ys+[99]):.1f}")
                 bad+=[f"挡着梯子 {p['id']} {m}" for a,b,m in LX if abs(a-p['x'])<p['w']/2+7 and abs(b-p['foot'])<6]+[f"挡着{m}的门 {p['id']}" for a,b,m in DX if abs(a-p['x'])<p['w']/2+16 and abs(b-p['foot'])<6]
             for t in P[i+1:]:
-                if t['at']==p['at'] and abs(t['foot']-p['foot'])<30 and abs(t['x']-p['x'])-(p['w']+t['w'])/2<4: bad.append(f"挨着 {p['id']} {t['id']}")
+                if t['at']==p['at'] and abs(t['foot']-p['foot'])<30 and abs(t['x']-p['x'])-(p['w']+t['w'])/2<s.apart: bad.append(f"挨着 {p['id']} {t['id']}")
         for m in s.people:
             for q in m['day']:
                 if 'house' in q: continue

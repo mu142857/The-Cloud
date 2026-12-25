@@ -10,6 +10,7 @@ func tick(feet: Vector2) -> void:
 	for b in area.book.get("blocks", []):
 		var near: bool = (b.rect as Rect2).grow(NEAR).has_point(feet)
 		var path := "%sfeet.png" % b.dir
+		if area.stream: path = area.stream.look(path)
 		if near and not _on.has(b.id):
 			if not ResourceLoader.exists(path): continue
 			_on[b.id] = null

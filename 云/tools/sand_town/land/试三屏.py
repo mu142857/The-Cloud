@@ -18,65 +18,37 @@ def rootline(S, x, y, L_, a, w, seed, z=6, M=ROOT):     # 一条根，边走边�
 # ================================================================ 镇西：飞船 → 车马店
 WX0, WW = -1820, 990
 def west():
-    B = Board(WX0, 340, WW, 150); xs = B.xs; g = ground(xs + .5)
-    lip = lipline(xs, [(-1830, 96), (-1712, 92), (-1680, 60), (-1650, 30), (-1600, 17), (-1560, 15), (-1500, 19), (-1462, 27), (-1420, 22), (-1384, 14), (-1330, 11), (-1290, 12), (-1258, 20), (-1236, 34), (-1218, 18), (-1180, 12), (-1140, 15), (-1118, 27), (-1096, 20), (-1050, 17), (-1026, 34), (-1004, 74), (-960, 92), (-930, 70), (-908, 30), (-890, 15), (-820, 12)])
-    fm, dp = bank(B, g, lip, v0=.60, fall=.0072, gl=((-1666, 430, 520, 3, 17, 7), (-1476, 426, 520, 2, 12, 6), (-1392, 424, 520, 2, 9, 5), (-1226, 432, 520, 3, 14, 7), (-1112, 430, 520, 2, 11, 5)))
-    X, Y = B.X, B.Y; D = Y - g[None]; lit = lambda S: (wave(S.X, 9, 160) > -.35)
-    # 从前的湖：盐结成的一层白，干裂的泥
-    salt = lambda x: 428 + 2.4 * wave(x, 71, 911) + 1.1 * wave(x, 17, 912); z = fm & (X < -1250) & (np.abs(Y - salt(X)) < 1.7 + 1.3 * wave(X, 23, 913)); B.idx(z, .66 + .16 * wave(X, 13, 914) - .004 * (Y - salt(X)), G); z2 = fm & (X < -1250) & (Y > salt(X) + 1.2) & (Y < salt(X) + 3.6); shade(B, z2, .22)
-    return B, fm, dp, lit
+    B = Board(WX0, 340, WW, 150); g = ground(B.xs + .5); lip = np.minimum(hollow(B.xs, -1552, 205, 215, 13), hollow(B.xs, -922, 150, 125, 14, 170))      # 一屏最多一处：两处看得见的部分隔开 450 上下
+    fm, dp = bank(B, g, lip); return B, fm, dp, lambda S: wave(S.X, 9, 160) > .1
+CX, NC = -929, 20                                       # 碎罐坑在哪、有几片
 def west_things(B, fm, dp, lit):
-    X, Y = B.X, B.Y; am = lambda S: .10 - .0022 * np.maximum(S.Y - 430, 0) - .02
+    X, Y = B.X, B.Y
     def fish(S):                                        # 大鱼：最后一洼水里的
-        fx, fy = -1596., 441.; P = [(fx + 10 * i, fy + 2.6 * math.sin(i * .8 + .4)) for i in range(10)]; [S.rod(*a, *b, 3 - .12 * i, BONE, z=8, grain=False) for i, (a, b) in enumerate(zip(P, P[1:]))]
+        fx, fy = -1578., 440.; P = [(fx + 10 * i, fy + 2.6 * math.sin(i * .8 + .4)) for i in range(10)]; [S.rod(*a, *b, 3 - .12 * i, BONE, z=8, grain=False) for i, (a, b) in enumerate(zip(P, P[1:]))]
         for i in range(15): u = .8 + i * .5; x, y = fx + 10 * u, fy + 2.6 * math.sin(u * .8 + .4); h = 14.5 * math.sin(math.pi * min(1, (u + 1.7) / 10.2)); [S.rod(x, y, x + 4.4, y + s * h, 1.25, BONE, z=7, k=-.4 * (s > 0), grain=False) for s in (-1, 1)]
         S.poly([(fx - 25, fy + 4), (fx - 17, fy - 7), (fx - 4, fy - 12), (fx + 4, fy - 7), (fx + 3, fy + 5), (fx - 4, fy + 9), (fx - 11, fy + 7), (fx - 23, fy + 9), (fx - 13, fy + 3)], 9, BONE, .1, over=True); S.dome(fx - 6, fy - 2, 10, 9, 3, BONE, z=8.2); q = np.hypot(S.X - fx + 10, S.Y - fy + 3) < 2.7; S.I[q] = -1; tx, ty = P[-1]; [S.rod(tx, ty, tx + 15, ty + s, 1.4, BONE, z=8, grain=False) for s in (-13, -8, -2, 6, 11)]
-    q = np.hypot((X + 1606), (Y - 438)) < 3; relic(B, fish, base=.56, up=.30, rim=lit, dark=.30); B.put(q, G[2])
-    def boat(S):                                        # 没来得及拖走的小船
-        H_ = [(-1378, 424), (-1368, 443), (-1346, 455), (-1312, 458), (-1284, 451), (-1268, 435), (-1259, 416)]
-        for i, t in enumerate(np.linspace(.10, .90, 8)): x = -1378 + 119 * t; yb = float(np.interp(x, *zip(*H_))); yt = float(np.interp(x, [-1378, -1340, -1300, -1274, -1259], [424, 431, 432, 423, 416])) - (4 if i % 3 else -5); S.rod(x, yb, x + (-4 + 8 * t), yt, 2.8, WOODD.new(L=.52), z=6, seed=i)
-        for k, d in ((0, 0), (1, -5.5), (2, -10.5)): [S.rod(a[0], a[1] + d, b[0], b[1] + d, 4.6 - k * .5, WOODD.new(L=.60 - .03 * k), z=10 - 1.6 * k, seed=int(-a[0]) + k) for a, b in zip(H_, H_[1:]) if not (k and a[0] < -1366) and not (k == 2 and -1350 < a[0] < -1300)]
-        S.rod(-1260, 420, -1253, 404 + 2, 5, WOODD, z=11, seed=4)
-    sand = (X > -1372) & (X < -1264) & (Y > 437 + 3 * wave(X, 29, 170)) & (Y < np.interp(X, [-1378, -1368, -1346, -1312, -1284, -1268, -1259], [424, 443, 455, 458, 451, 435, 416])); shade(B, fm & sand, .30); relic(B, boat, base=.40, up=.36, rim=lit)
-    # 枯树的根：比别处都深，扎到干泥里
-    tr = lambda S: [rootline(S, x, y, L_, a, w, s, z) for x, y, L_, a, w, s, z in ((-1424, 424, 62, 1.45, 8, 1, 8), (-1432, 424, 52, 2.2, 5.5, 2, 7), (-1412, 424, 56, .95, 5.5, 3, 7), (-1445, 424, 34, 2.6, 4, 7, 6), (-1400, 423, 30, .5, 4, 5, 6))]
-    relic(B, tr, base=.34, up=.30, rim=lambda S: (wave(S.X, 5, 161) > .1) & (S.Y < 440), clip=fm)
-    # 装车台：摔坏的新罐子扫进一个坑
-    r = np.random.default_rng(42); u = np.abs(X + 1176 - 1.5 * wave(Y, 13, 942)) / 40; pit_ = fm & (u < 1) & (Y < 420 + 44 * np.clip(1 - u ** 3, 0, 1) + 1.4 * wave(X, 9, 943)); B.idx(pit_, .13 + .05 * fb(X, Y, 15, 6, 944) + .05 * (u > .88), G)
+    q = np.hypot((X + 1588), (Y - 437)) < 3; bury = Y > 447 + 5 * wave(X, 37, 171) + 3 * bn(X, Y, 9, 5, 172)      # 下半边还埋在土里
+    relic(B, fish, base=.30, up=.22, rim=None, dark=.24, clip=fm & (dp > 3) & ~bury & ~((bn(X, Y, 13, 6, 173) > .52) & (X > -1570))); B.put(q & fm, G[1])
+    # 装车时摔坏的新罐子，都扫进车后头这个坑里
+    r = np.random.default_rng(42)
     def crocks(S):
-        yb = lambda x: 416 + 44 * max(0, 1 - (abs(x + 1176) / 40) ** 3)
-        for i in range(84):
-            x = -1176 + r.uniform(-37, 37); y = yb(x) - r.uniform(0, 1) ** 1.2 * (yb(x) - 424) - 1.5; w = r.uniform(2.6, 7); an = r.normal() * .45; c_, s_ = math.cos(an), math.sin(an); h = r.uniform(1.5, 2.6); M = CLAYJ.new(L=.66 + .06 * r.normal(), C=.085 + .03 * r.uniform(), h=r.choice([36, 46, 58, 70])); P = [(-w, -h * .3), (-w * .6, -h), (w * .5, -h * .8), (w, 0), (w * .7, h * .8), (-w * .7, h)]; S.poly([(x + a * c_ - b * s_, y + a * s_ + b * c_) for a, b in P], 4 + .04 * i, M, r.uniform(-1, 1))
-        jar(S, -1196, 424, [(0, 5), (2, 5), (4, 4), (10, 9), (18, 10), (26, 6)], CLAYJ, 72, 8, None, None, 1, .5, 2); jar(S, -1158, 421, [(0, 5), (2, 5), (3.6, 4), (10, 9), (17, 9), (24, 5)], CLAYJ.new(L=.72, C=.075, h=62), -118, 9, lambda u_, v_: v_ > 16 + 2.4 * wave(u_, 4, 3), CLAYJ.new(L=.36), 2, .5, 2)
-    relic(B, crocks, base=.36, up=.40, rim=lit)
-    # 桩子底下垫过三回的石头：台子越压越沉
-    def pads(S):
-        for j, x in enumerate((-1094, -1046)):
-            y = float(surf(np.array(float(x)))) + 14; k = 0
-            for q, (ws, h, M) in enumerate((((17, 13), 7, STN.new(L=.76, h=66)), ((11, 16), 8, STN.new(L=.62, C=.080, h=34)), ((19, 9), 9, STN.new(L=.70, C=.050, h=54)))):      # 三回垫的，石头三个颜色
-                a_ = x - sum(ws) / 2 + (-2, 3, -1)[(q + j) % 3]
-                for w in ws[::1 if j else -1]: S.dome(a_ + w / 2 - .5, y + h / 2 + (w % 3) * .5, w / 2 + .3, h / 2 + .5, 3.6, M, z=7, k=float(np.random.default_rng(k + j).normal() * .5), seed=k + 7 * j, rough=.16, sq=2.8); a_ += w; k += 1
-                y += h + .6
-    for x in (-1094, -1046): e = np.hypot((X - x) / 27, (D_(B) - 27) / 20) + .15 * bn(X, Y, 9, 6, 171); shade(B, fm & (e < 1), .22); shade(B, fm & (e < .82), .18)
-    relic(B, pads, base=.36, up=.42, rim=lit)
-    # 车马店：石头地基压断了老路
-    def base_(S):
-        for j in range(3):
-            x = -899. + 3 * (j % 2)
-            while x < -826: w = float(np.random.default_rng(int(-x) * 7 + j).choice([9, 14, 20, 27]) + 1.3 * j); y = float(surf(np.array(x))) + 10 + 9.5 * j; S.dome(x + w / 2, y + 4.6, w / 2 - .2, 4.9, 3.6, STN.new(L=.70 - .03 * j, h=(48, 60, 36)[int(-x) % 3]), z=8, k=float(np.random.default_rng(int(-x)).normal() * .5), seed=int(-x) + j, rough=.13, sq=3.2); x += w
-    relic(B, base_, base=.36, up=.42, rim=lit)
+        yt = lambda x: 440 + 12 * (abs(x - CX) / 44) ** 2 + 3 * math.sin(x * .21)
+        for i in range(NC):
+            x = CX + r.uniform(-40, 40); y = yt(x) + 3 + r.uniform(0, 1) * 34; w = r.uniform(4, 9); an = r.normal() * .45; c_, s_ = math.cos(an), math.sin(an); h = r.uniform(2.2, 3.6); M = CLAYJ.new(L=.66 + .06 * r.normal(), C=.075 + .03 * r.uniform(), h=r.choice([36, 46, 58, 70])); P = [(-w, -h * .3), (-w * .6, -h), (w * .5, -h * .8), (w, 0), (w * .7, h * .8), (-w * .7, h)]; S.poly([(x + a * c_ - b * s_, y + a * s_ + b * c_) for a, b in P], 4 + .04 * i, M, r.uniform(-1, 1))
+        jar(S, CX - 5, 441, [(0, 5), (2, 6), (4, 5), (10, 11), (20, 12), (30, 7)], CLAYJ, 76, 8, None, None, 1, .5, 2); jar(S, CX + 12, 438, [(0, 6), (2, 6), (3.6, 5), (10, 10), (18, 11), (26, 6)], CLAYJ.new(L=.72, C=.075, h=62), -64, 9, lambda u_, v_: v_ > 16 + 2.4 * wave(u_, 4, 3), CLAYJ.new(L=.36), 2, .5, 2)
+    relic(B, crocks, base=.30, up=.34, rim=lambda S: (wave(S.X, 13, 160) > .2) & (S.Y < 440), clip=fm & (dp > 5))
 def D_(B): return B.Y - ground(B.xs + .5)[None]
 def drape(B, fm, dp, seed=5, n=60):                     # 断口上挂着的草根、掉下去的土块
     r = np.random.default_rng(seed); X, Y = B.X, B.Y
     for _ in range(n):
         i = int(r.integers(0, B.w)); c = np.nonzero(fm[:, i])[0]
         if len(c) and dp[c[0], i] < 2: y = c[0]; h = int(r.uniform(2, 8)); x = i + 0.; [B.a.__setitem__((min(y + j, B.h - 1), int(np.clip(x + .25 * j * r.choice([-1, 0, 1]), 0, B.w - 1))), (*G[3], 255)) for j in range(h)]
-def west_screen(cx, cy=202, sh=()):                            # 天和远处用定稿的分层，上移 21（定稿脚底在 224，游戏里在 203）
+def west_screen(cx, cy=181, sh=()):                            # 天和远处用定稿的分层，上移 21（定稿脚底在 224，游戏里在 203）
     im = np.zeros((270, 480, 3), np.uint8); dx = cx + 1810; info = json.loads((KEY / '层.json').read_text())
     for q in info:
         if q['文件'].startswith(('6', '7')): continue
-        a = rgba(KEY / q['文件']); x = round(q['速度'] * (480 + dx)); over(im, a[:, x:x + 480], 0, -21, q['叠亮']); 
-    over(im, WB.a, WB.x0 - cx, WB.y0 - cy); [over(im, a, WB.x0 - cx, WB.y0 - cy) for a in sh]; t = rgba(KEY / '6_主层_没有章鱼.png'); o = rgba(KEY / '主层_东西.png'); t[o[..., 3] < 128] = 0; over(im, t[:, 480 + dx:480 + dx + 480], 0, -21); return im
+        a = rgba(KEY / q['文件']); x = round(q['速度'] * (480 + dx)); over(im, a[:, x:x + 480], 0, 181 - cy, q['叠亮']); 
+    over(im, WB.a, WB.x0 - cx, WB.y0 - cy); [over(im, a, WB.x0 - cx, WB.y0 - cy) for a in sh]; t = rgba(KEY / '6_主层_没有章鱼.png'); o = rgba(KEY / '主层_东西.png'); t[o[..., 3] < 128] = 0; over(im, t[:, 480 + dx:480 + dx + 480], 0, 181 - cy); return im
 def report(n, im, cave=False):
     L = KG.lum(im); lab = KG.rgb2lab(im); C = np.hypot(lab[..., 1], lab[..., 2]); hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360; print(n, '最暗5/中/亮5', np.percentile(L, [5, 50, 95]).round().astype(int).tolist(), '暗<45 %d%%' % round((L < 45).mean() * 100), '亮>220 %d%%' % round((L > 220).mean() * 100), '彩度 %.3f %.3f' % tuple(np.percentile(C, [50, 95])), '冷 %.1f%%' % (((hue > 110) & (hue < 330) & (C > .02)).mean() * 100))
 def out(n, im): report(n, im); i = Image.fromarray(im); i.save(SC / f't_{n}_1.png'); i.resize((1920, 1080), 0).save(SC / f't_{n}.png')
@@ -129,7 +101,7 @@ def cave():
     lit = np.exp(-((q - 3071) / 44.) ** 2)          # 靠近光柱的墙接到一点光
     # 坑的后壁：露天，背着太阳，地面反光照着。昨天挖的晒白了，今天挖的还是湿的
     wall = (X > 3095) & (Y >= np.where(X < 3119, Gd, 401)); low_ = sm(520, 740, Y); wet = bn(X, Y, 41, 60, 214) + .3 * bn(X, Y, 11, 9, 215) > .12
-    face(B, wall, .72 - .16 * low_ + .06 * bn(X, Y, 90, 50, 216) - .09 * (wet & (Y > 500) & (Y < 612)), CAVEB, dark=.22, warm=1.2, rough=1.3, rib=.10, gain=.20, gl=((3262, 440, 640, 3, 14, 6), (3398, 420, 690, 4, 20, 8)))
+    face(B, wall, .43 - .13 * low_ - .10 * sm(3300, 3130, X) + .06 * bn(X, Y, 90, 50, 216) - .09 * (wet & (Y > 500) & (Y < 612)), FACE, dark=.19, warm=1.15, rough=1.5, rib=.14, gain=.22, gl=((3262, 440, 640, 3, 14, 6), (3398, 420, 690, 4, 20, 8)))
     cut_ = wall & (Y > 505) & (Y < 612); i = np.floor((X + .32 * Y + 2 * wave(Y, 19, 217)) / 10.5); f = np.mod(X + .32 * Y + 2 * wave(Y, 19, 217), 10.5); j = np.floor((Y + 13 * cellrand(i, 2, 218)) / 15); on = cut_ & (bn(X, Y, 43, 31, 219) > -.05); lab = (cellrand(i, j, 220) - .5); len_ = 6 + 9 * cellrand(i, j, 221); pv = np.mod(Y + 13 * cellrand(i, 2, 218), 15); k_ = on & (cellrand(i, j, 222) > .42) & (pv < len_); shade(B, k_ & (f > 1) & (f < 8), .09); shade(B, k_ & (f <= 1.2), .13); shade(B, k_ & (pv > len_ - 1.4) & (f < 7), .08)      # 一铲一铲的，一窝有一窝没有
     # 洞的后墙
     E = .34 * lit + .20 * np.exp(-np.abs(X - 3180) / 60.) * sm(560, 628, Y); inn = hol & (X < 3298)
@@ -194,10 +166,10 @@ if __name__ == '__main__':
     A = sys.argv[1:]
     import 影子 as SH
     if '西' in A:
-        WB, fm, dp, lit = west(); west_things(WB, fm, dp, lit); drape(WB, fm, dp); Image.fromarray(WB.a).save(SC / 't_西_条.png'); S0 = SH.west(WB); SH.save(SC / 't_影_镇西.png', SH.layer(WB, S0))
+        WB, fm, dp, lit = west(); west_things(WB, fm, dp, lit); Image.fromarray(WB.a).save(SC / 't_西_条.png'); S0 = SH.west(WB); SH.save(SC / 't_影_镇西.png', SH.layer(WB, S0))
         for n, cx, px in (('飞船', -1810, -1498), ('装车台', -1330, -1230)):
             f_ = round(float(surf(np.array(float(px))))); o = [SH.layer(WB, np.maximum(S0, SH.octo_west(WB, px, f_, cx)))] if n == '飞船' else [SH.layer(WB, S0)]
-            im = west_screen(cx, sh=o); octo_at(im, px - cx, f_ - 202) if n == '飞船' else None; out(n, im)
+            im = west_screen(cx, sh=o); octo_at(im, px - cx, f_ - 181) if n == '飞船' else None; out(n, im)
     if '崖' in A:
         B = cliff(); Image.fromarray(B.a).resize((B.w * 3, B.h * 3), 0).save(SC / 't_崖_条.png'); S0 = SH.street(B); SH.save(SC / 't_影_上街.png', SH.dim(B, S0)); im = street_screen(B, [SH.dim(B, np.maximum(S0, SH.puddle(B, 439, 180, 35, 4.6, 1., .8)))]); octo_at(im, 238, 203); out('上街', im)
     if '洞' in A:

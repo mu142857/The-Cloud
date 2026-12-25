@@ -13,13 +13,14 @@ def over(im, a, x, y, add=False):
 _R = {}
 def rdp(p): return _R.setdefault(str(p), np.array(Image.open(p).convert('RGBA')))
 def pieces(im, q, cx, cy, f, back=False):
-    for j in json.loads((OUT_ / '件.json').read_text())['件']:
+    J_ = json.loads((OUT_ / '件.json').read_text())
+    for j in J_['件'] + J_['件_跟着淡']:
         if j['层'] != q['名']: continue
         t = 2 * np.pi * (j['绕']['起点'] + f * .15 / j['绕']['几秒一圈']) if '绕' in j else 0
         if ('绕' in j and np.sin(t) < 0) != back: continue
         a = rdp(OUT_ / f"{j['名']}.png"); n = (f + j.get('开始帧', 0)) % j['帧数']; a = a[:, n * j['帧宽']:(n + 1) * j['帧宽']]; v = j.get('速', q['速'])
         if j.get('翻') or '绕' in j and np.sin(t) > 0: a = a[:, ::-1]
-        if '例x' in j: R = json.loads((OUT_ / '路.json').read_text())['路']; x = j['例x'] + j.get('差x', 0); y = round(np.interp(j['例x'] + 26, *zip(*R))) + 1 - j['帧高']
+        if '例x' in j: R = json.loads((OUT_ / '路.json').read_text())[j['走']]; x = j['例x'] + j.get('差x', 0); y = round(np.interp(j['例x'] + (26 if j['走'] == '路' else j['帧宽'] // 2), *zip(*R))) + 1 - j['帧高']
         elif '绕' in j: x, y = round(j['绕']['心'][0] + j['绕']['半径'][0] * np.cos(t)) - 3, round(j['绕']['心'][1] + j['绕']['半径'][1] * np.sin(t)) - 2
         else: x, y = j['x'], j['y']
         over(im, a, x - round((cx - CX0) * v[0]), y - round((cy - CY0) * v[1]))

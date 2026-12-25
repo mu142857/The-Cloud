@@ -26,6 +26,7 @@ const STREAM := preload("res://scripts/stream.gd")
 const UNDER := preload("res://scripts/under.gd")
 const BACKDROP := preload("res://scripts/backdrop.gd")
 const CROWD := preload("res://scripts/crowd.gd")
+const OPENS := preload("res://scripts/opens.gd")
 const TOUCH := preload("res://scripts/touch.gd")
 const L_FLOOR := 1
 const L_WALL := 2
@@ -44,7 +45,8 @@ var chen_z := 0
 var origin := Vector2.ZERO            # 镜头左上角（世界坐标），sync_parallax 每帧更新
 var ladders: Array[Dictionary] = []   # {points, top, bottom, kind, requires}
 var doors: Array[Dictionary] = []     # {at, pos, to, entry, requires, oneway}
-var actions: Array[Dictionary] = []   # {at, pos, flag}
+var actions: Array[Dictionary] = []   # {at, pos, flag, kind 空的 = 按一下开、再按一下关；有字的是打通，见 opens.gd}
+var opens: Node2D
 var floor_paths: Array[Dictionary] = []
 var rotors: Array[Sprite2D] = []
 var town: Node2D                      # 不是大地图就是 null
@@ -89,6 +91,7 @@ func build(area_id: String, owner_main: Node) -> void:
 		add_child(crowds[-1])
 		crowds[-1].build(self, path)
 	for path in book.get("touch", []):
+		if main.newlook and FileAccess.file_exists(path.replace(".json", "_new.json")): path = path.replace(".json", "_new.json")
 		touches.append(TOUCH.new())
 		add_child(touches[-1])
 		touches[-1].build(self, path)
@@ -103,7 +106,7 @@ func key(n: String) -> String:
 	if not n.contains("/"): n = str(book.home) + "/" + n
 	return str(book.welds.get(n, n))
 
-var backdrop: BACKDROP               # 8 层背景，没有就是 null（别的星球、自测用的假地图）
+var backdrop: BACKDROP               # 陶瓦镇的背景（旧的 8 层，或者 --newlook 的 7 层），没有就是 null（别的星球、自测用的假地图）
 var _scenery := {}                   # data/maps/sand_jing.json
 var _plain := 0                      # layers 里前几张是 home 那块自己的远景，后面是 backdrop 的
 
@@ -116,7 +119,8 @@ func _build_layers() -> void:
 				_plain = layers.size()
 				backdrop = BACKDROP.new()
 				add_child(backdrop)
-				z = backdrop.build(self, _scenery.far, z)
+				z = backdrop.build(self, _scenery.far_new if main.newlook and _scenery.has("far_new") else _scenery.far, z)
+				stream.back = backdrop
 				for n in _scenery.slots:      # 后二、后一：在背景和崖之间
 					stream.z_of[n] = z
 					z += 10
@@ -156,13 +160,14 @@ func sync_parallax(cam_origin: Vector2) -> void:
 	for i in layers.size():
 		layers[i].position = origin - (origin * ratios[i]).round()
 
-## 大地图的远景：以这一圈的 home 那块为准（在那一块里和单独一块时一模一样）；左右循环，上下到了图的头就停住。
+## 大地图的远景：以这间房的 home 那块为准（在那一块里和单独一块时一模一样）；左右循环，上下到了图的头就停住。
 ## laps = 往右绕了几圈，绕回来的那一下远景接着走，不跳
 var laps := 0
 func _sync_backdrop() -> void:
-	var ring := ring_at(origin.x + 240.0)
-	var rel: Vector2 = origin - ring.home_at + Vector2(laps * float(ring.w), 0)
-	if backdrop: backdrop.sync(origin, rel, ring == book.rings[0])
+	var mid := origin + Vector2(240, 135)
+	var room := room_at(mid)
+	var rel: Vector2 = origin - room.home + Vector2(laps * float(ring_at(mid.x).w), 0)
+	if backdrop: backdrop.sync(origin, rel, rooms_at(mid).reduce(func(sum, q): return sum + q[0].back * q[1], 0.0))
 	for i in _plain:
 		layers[i].visible = backdrop == null or backdrop.a < 1.0
 		var size := layers[i].texture.get_size()
@@ -175,14 +180,80 @@ func ring_at(x: float) -> Dictionary:
 	for r in book.rings: if x < r.rect.end.x + 2000.0: return r
 	return book.rings[-1]
 
-## 镜头不能出去的框
-func cam_box(x: float) -> Rect2:
-	if stream == null: return Rect2(Vector2.ZERO, size_px)
-	var ring: Dictionary = ring_at(x)
-	var box: Rect2 = ring.rect
-	for q in ring.low:                       # 各片挖得不一样深：x 在 q.x 左边的地方，镜头最低只到 q.y（再往下没有画）
-		if x < q.x: box.end.y = minf(box.end.y, q.y)
-	return box
+# ---------------------------------------------------------------- 一间房
+## 大地图的 views 里写了 frame 的就是一间房：{name, rect 人站在这里面算在这间, frame 镜头不能出去的框,
+## back 露几成镇上的背景（0 = 没有）, home 远景的高低以哪一块为准, sound 环境声, loud 多响（分贝）}，坐标和 blocks 的 at 一样。哪间都不在就是整圈。
+## 只写 foot 的（脚底在屏幕上多高）是另一回事，可以和房间叠着。
+## 都只看人在哪，不看时间：从一间走到另一间，左右 FOOT_X、上下 FOOT_Y 像素里慢慢变过去，站着不动镜头就不动，来回踩着边也不会晃
+const FOOT := 203.0
+const FOOT_X := 240.0
+const FOOT_Y := 90.0
+
+static func _inside(r: Rect2, p: Vector2) -> float:
+	var d: Vector2 = (p - p.clamp(r.position, r.end)).abs()
+	return smoothstep(0.0, 1.0, 1.0 - d.x / FOOT_X) * smoothstep(0.0, 1.0, 1.0 - d.y / FOOT_Y)
+
+## p 在哪几间，各占几成：[[room, 几成], …]，加起来是 1
+func rooms_at(p: Vector2) -> Array:
+	var ring: Dictionary = ring_at(p.x)
+	var out := []
+	var whole: Dictionary = {}
+	var sum := 0.0
+	var most := 0.0
+	for r in book.rooms:
+		if book.rings[r.ring] != ring: continue
+		if r.name == "":
+			whole = r
+			continue
+		var k := _inside(r.rect, p)
+		if k <= 0.0: continue
+		out.append([r, k])
+		sum += k
+		most = maxf(most, k)
+	if most < 1.0:
+		out.append([whole, 1.0 - most])
+		sum += 1.0 - most
+	for q in out: q[1] /= sum
+	return out
+
+## p 主要在哪一间
+func room_at(p: Vector2) -> Dictionary:
+	var best: Array = [{}, 0.0]
+	for q in rooms_at(p): if q[1] > best[1]: best = q
+	return best[0]
+
+## 人站在 p 时，镜头不能出去的框
+func cam_box(p: Vector2) -> Rect2:
+	return room_at(p).frame if stream else Rect2(Vector2.ZERO, size_px)
+
+## 人站在 p 时，镜头左上角该在哪
+func cam_at(p: Vector2, foot_x: float, view: Vector2) -> Vector2:
+	var want := p - Vector2(foot_x, foot_at(p))
+	var out := Vector2.ZERO
+	for q in (rooms_at(p) if stream else [[{}, 1.0]]):
+		var box: Rect2 = q[0].frame if stream else Rect2(Vector2.ZERO, size_px)
+		out += want.clamp(box.position, box.position + (box.size - view).max(Vector2.ZERO)) * q[1]
+	return out
+
+## 人在 p，算不算掉出去了：低过最后站稳的那间（safe）的底，又没有进到别的房间
+func fallen(p: Vector2, safe: Vector2) -> bool:
+	if stream == null: return p.y > size_px.y + 80.0
+	var was := room_at(safe)
+	if p.y <= minf(was.rect.end.y, was.frame.end.y) + 80.0: return false
+	var now := room_at(p)
+	return now.name == "" or now == was
+
+## 人站在 p 时，脚底在屏幕上多高（从上往下数）。平时 FOOT；views 里写了 foot 的那几片用自己的（开阔地 224，天露得多）
+func foot_at(p: Vector2) -> float:
+	var sum := 0.0
+	var most := 0.0
+	var out := 0.0
+	for q in book.get("views", []):
+		var k := _inside(q.rect, p)
+		sum += k
+		most = maxf(most, k)
+		out += q.foot * k
+	return (out + FOOT * (1.0 - most)) / (sum + 1.0 - most)
 
 func _static(layer: int, nm: String) -> StaticBody2D:
 	var b := StaticBody2D.new()
@@ -283,7 +354,11 @@ func _build_geometry() -> void:
 	for g in book.get("gates", []):
 		gates.append({"pos": v(nodes[g.at]), "to": v(nodes[g.to]), "dir": int(g.dir), "at": g.at, "goal": g.to})
 	for a in book.get("actions", []):
-		actions.append({"at": str(a.at), "pos": v(nodes[str(a.at)]), "flag": str(a.flag)})
+		actions.append({"at": str(a.at), "pos": v(nodes[str(a.at)]), "flag": str(a.flag), "kind": str(a.get("kind", "")), "other": v(nodes[str(a.other)]) if a.has("other") else Vector2(INF, INF),
+			"pic": a.get("pic", {}), "pic_at": v(a.pic.at) if a.has("pic") else Vector2.ZERO})
+	opens = OPENS.new()
+	add_child(opens)
+	opens.build(self)
 
 # 大地图有几百个岔口、梯子，每帧只看脚边的：按 x 每 128 像素一格存着
 var _forks_at := {}
@@ -426,9 +501,14 @@ func path_under(pos: Vector2, was: int) -> int:
 func is_platform(idx: int) -> bool:
 	return idx >= 0 and floor_paths[idx].kind == "platform"
 
-## 脚底下还有没有别的地面（从平台落下去接不接得住）
+## 脚底下还有没有别的地面（从平台落下去接不接得住）。上下叠着的房间，隔着空的那一间的地不算：还没落到就当掉出去了
 func floor_below(feet: Vector2) -> bool:
-	return floors_at(feet.x).any(func(y): return y > feet.y + 14.0)
+	var low := INF
+	if stream:
+		var here := room_at(feet)
+		low = minf(here.rect.end.y, here.frame.end.y) + 80.0
+		if not fallen(Vector2(feet.x, low + 1.0), feet): low = INF
+	return floors_at(feet.x).any(func(y): return y > feet.y + 14.0 and y <= low)
 
 func fork_hint(path_idx: int, from_node: String) -> String:
 	for f in forks:
@@ -807,6 +887,6 @@ func door_near(pos: Vector2) -> Dictionary:
 
 func action_near(pos: Vector2) -> Dictionary:
 	for a in actions:
-		var p: Vector2 = a.pos
-		if absf(p.x - pos.x) <= 16.0 and absf(p.y - pos.y) <= 24.0: return a
+		if a.kind != "" and main.flag(a.flag): continue          # 已经打通了
+		for p: Vector2 in [a.pos, a.other]: if absf(p.x - pos.x) <= 16.0 and absf(p.y - pos.y) <= 24.0: return a
 	return {}

@@ -1,5 +1,5 @@
 {
- "_comment": "砂岩星球由哪些块拼成。写法看 docs/大地图_边走边加载.md。sand_tu_* 是垫在脚下的土；sand_ganji 是赶集路，sand_ji_* 是集市；rings 里的 low = [x, y]：x 左边的地方镜头最低到 y；sand_lan_* 是两头拦路的东西，那边做好以后把这一块删掉就通了；sand_qu_* 是暗渠，自己单独一圈（ring aq），从 roads 里的路口按 ↑ 进去",
+ "_comment": "砂岩星球由哪些块拼成。写法看 docs/大地图_边走边加载.md。sand_tu_* 是垫在脚下的土；sand_ganji 是赶集路，sand_ji_* 是集市；sand_lan_* 是两头拦路的东西，那边做好以后把这一块删掉就通了；views = 镜头在哪一片怎么摆：rect 是和 at 同一套坐标的 [左, 上, 宽, 高]；foot 是脚底在屏幕上多高，没写到的地方是 203；写了 frame 的是一间房：镜头不出这个框，走到交界慢慢换过去，back 是露几成镇上的背景（0 = 没有），home 是远景的高低以哪一块为准，掉出去也按这一间算（写法看 scripts/area.gd「一间房」）；sand_qu_* 是暗渠，摆在镇子上空、和地面隔着 548 像素，从 roads 里的路口按 ↑ 进去",
  "home": "sand_huaishu",
  "blocks": [
   {"id": "sand_huaishu", "at": [0, 0]},
@@ -23,14 +23,22 @@
   {"id": "sand_ji_x4", "at": [8780, 420]},
   {"id": "sand_ji_x5", "at": [9940, 420]},
   {"id": "sand_lan_dong", "at": [10840, 218]},
-  {"id": "sand_qu_s1", "at": [0, 0], "ring": "aq"},
-  {"id": "sand_qu_s2", "at": [1200, 0], "ring": "aq"},
-  {"id": "sand_qu_s3", "at": [2400, 0], "ring": "aq"},
-  {"id": "sand_qu_s4", "at": [3600, 0], "ring": "aq"},
-  {"id": "sand_qu_x1", "at": [0, 560], "ring": "aq"},
-  {"id": "sand_qu_x2", "at": [1200, 560], "ring": "aq"},
-  {"id": "sand_qu_x3", "at": [2400, 560], "ring": "aq"},
-  {"id": "sand_qu_x4", "at": [3600, 560], "ring": "aq"}
+  {"id": "sand_qu_s1", "at": [640, -1960]},
+  {"id": "sand_qu_s2", "at": [1840, -1960]},
+  {"id": "sand_qu_s3", "at": [3040, -1960]},
+  {"id": "sand_qu_s4", "at": [4240, -1960]},
+  {"id": "sand_qu_x1", "at": [640, -1400]},
+  {"id": "sand_qu_x2", "at": [1840, -1400]},
+  {"id": "sand_qu_x3", "at": [3040, -1400]},
+  {"id": "sand_qu_x4", "at": [4240, -1400]}
+ ],
+ "views": [
+  {"name": "镇西", "rect": [-2060, -400, 1580, 860], "foot": 224},
+  {"name": "碎瓦坡往东到赶集路", "rect": [2640, -400, 2600, 860], "foot": 224},
+  {"name": "陶瓦镇", "rect": [-2060, -400, 6100, 2000], "frame": [-2060, -292, 13000, 1072]},
+  {"name": "赶集路", "rect": [4040, -400, 1200, 2000], "frame": [-2060, -292, 13000, 1640]},
+  {"name": "集市", "rect": [5240, -400, 5700, 2000], "frame": [-2060, -292, 13000, 1640]},
+  {"name": "暗渠", "rect": [640, -1960, 4800, 1120], "frame": [640, -1960, 4800, 1120], "home": "sand_qu_s1", "back": 0}
  ],
  "bridges": [
   {"a": "sand_huaishu/晒场台阶口", "b": "sand_shaichang/晒场口", "kind": "stairs"},
@@ -48,7 +56,7 @@
   {"a": "sand_qu_s3/歇脚井口", "b": "sand_qu_x3/旧渠东头", "kind": "ladder"},
   {"a": "sand_qu_s4/塌井底", "b": "sand_qu_x4/塌井坡脚", "kind": "stairs"}
  ],
- "rings": {"": {"wrap": false, "low": [[4040, 780]]}, "aq": {"wrap": false, "home": "sand_qu_s1"}},
+ "rings": {"": {"wrap": false}},
  "roads": [
   {"a": "sand_zhenxi/车马店口", "b": "sand_qu_s1/上西口"},
   {"a": "sand_zhenxi/沟里", "b": "sand_qu_x1/下西口"},

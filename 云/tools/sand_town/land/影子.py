@@ -16,8 +16,9 @@ def west(B):                                            # 飞船、枯树、装�
     keep, DG.relief = DG.relief, lend(B, DX - 480, DY); DG.near(who=False); DG.relief = keep; return back(B, DG.near.S, DX - 480, DY)
 def octo_west(B, px, foot, cx):                         # 章鱼的影子只在拼图里看：游戏里它会走，不能画在图上
     l = DG.Lay(0); wl = surf(np.arange(480) + cx + 0.) - (foot - 224); l.paste(DG.OCT(), px - cx - 48, 164); keep, DG.relief = DG.relief, lend(B, cx, foot - 224); S = DG.cast(l, l.a[..., 3] > 0, wl, px - cx); DG.relief = keep; return back(B, S, cx, foot - 224)
-def layer(B, S):                                        # 平地上的影子：影子里泥块和裂缝还看得见，算法和 定稿.ground() 一样
-    m = B.pm & (S > .03); q = B.q; s = .135 + .10 * B.n + (B.hot - .24) * .1 - .13 * B.rel['缝'] + .11 * B.rel['块'] - .04 * B.rel['辙'] + .08 * B.rel['辙边']; v = q * (1 - S) + np.minimum(q, s) * S; o = np.zeros_like(B.a); g = m & B.flat
+def layer(B, S, deep=None):                                        # 平地上的影子：影子里泥块和裂缝还看得见，算法和 定稿.ground() 一样
+    m = B.pm & (S > .03); q = B.q; far = 0 if deep is None else deep;      # deep：离脚多远，0～1。贴着脚最暗，往外慢慢透出地的颜色
+    s = .135 + .10 * B.n + (B.hot - .24) * .1 - .13 * B.rel['缝'] + .11 * B.rel['块'] - .04 * B.rel['辙'] + .08 * B.rel['辙边'] + (0 if deep is None else -.035 + .30 * far + .20 * B.n * (.3 + far)); v = q * (1 - S) + np.minimum(q, s) * S; o = np.zeros_like(B.a); g = m & B.flat
     c = np.asarray(G)[clean(tone(np.clip(v, 0, .965), len(G)), 2, g)]; st = g & (np.abs(B.a[..., :3].astype(int) - B.bare[..., :3]).sum(-1) > 0); o[g, :3] = c[g]; o[g, 3] = 255; q_ = dim(B, S, .62); k = m & (st | ~B.flat); o[k] = q_[k]; return o      # 石子、露出来的船头：原来的颜色压暗
 GL = KG.rgb2lab(np.asarray(G, np.uint8)[None])[0]; _t = np.linspace(0, 1, 64); GF = np.stack([np.interp(_t, np.linspace(0, 1, len(G)), GL[:, c]) for c in range(3)], 1)
 def dim(B, S, k=.88):                                   # 别的地方（街沿、洞地）：顺着地面那条色阶往深处走，不混灰

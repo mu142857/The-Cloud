@@ -98,7 +98,12 @@ for a, x, b in [("矮墙右", 20, "下街西口"), ("缸婆檐左", 90, "缸婆�
                 ("面铺脊右", 300, "面铺檐右"), ("树枝左", 500, "大台阶脚"), ("大台阶中段", 625, "拉坯铺顶左"), ("拉坯铺顶左", 700, "拉坯铺门口"), ("竹架右", 1200, "泥场梯口"),
                 ("竹架右", 1428, "通铺脊左"), ("通铺脊左", 1428, "下街东口")]:
     moves.append(dict(a=a, b=b, how="drop", fx=x))
-used = {p[k] for p in paths + moves for k in "ab"}
+# 晒场西头搭下来的长斜板：很陡，钉着横木条，按梯子爬。上头接晒场那一块的「斜板口」（tools/taowa_build.py）
+split(1053, 180, "斜板脚")
+nodes["斜板顶"] = [1013, 10]
+paths.append(dict(a="斜板顶", b="斜板脚", kind="ladder", grounded=True, points=[nodes["斜板顶"], nodes["斜板脚"]]))
+moves.append(dict(a="斜板顶", b="sand_shaichang/斜板口", how="step"))
+used = {p[k] for p in paths + moves for k in "ab" if "/" not in p[k]}
 nodes = {k: v for k, v in nodes.items() if k in used}
 
 # ---------------------------------------------------------------- 背景几层

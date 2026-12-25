@@ -40,6 +40,9 @@ class Thing:
 	func settle() -> void: pass      # 离得太远：直接算到停
 	func recall(_m: Array) -> void: pass
 	func paint(_on: Node2D) -> void: pass
+	func shade_at() -> Array: return []      # 离开原位的：[x, y, 半宽]，脚下要一小条影子
+	var shade_was := []              # 上次算影子时在哪，和算出来的那条
+	var shade_strip := []
 	## 弹簧：v 是速度，返回新的 [位移, 速度]。freq 每秒来回几下，damp 0～1 停得多快
 	static func spring(a: float, v: float, to: float, freq: float, damp: float, dt: float) -> Vector2:
 		var w := freq * TAU
@@ -283,6 +286,9 @@ class Piece extends Thing:
 		if host.awake.has(self): _rest(y)
 	func paint(on: Node2D) -> void:
 		host.put(on, pic, turn, x, y + dip, flip)
+	func shade_at() -> Array:                # 罐子的碎片没有原位，一直有
+		if gone or not (kind == "罐片" or host.awake.has(self) or absf(x - float(d.x)) >= 1.0): return []
+		return [x, y, float(pic.cells[turn][2]) / 2.0]
 
 # ================================================================ 罐子
 ## 能变身的罐子是 town 里的小物件（d.prop = 名字），它的节点还归 town 管，这里只换它显示哪一格、放在哪。
@@ -292,6 +298,7 @@ class Jar extends Piece:
 	var a := 0.0
 	var v := 0.0
 	var lv := 0
+	const SPIN := 720.0              # 画面上最多一秒转多少度
 	var ang := 0.0                   # 转了多少度，0 = 直立
 	var w := 0.0
 	var pushed := false
@@ -458,9 +465,10 @@ class Jar extends Piece:
 		if into > 60.0: host.noise(x, y, float(rule.far))
 	func _turn(dt: float) -> void:
 		var was := floorf(ang / 180.0)
-		ang += rad_to_deg(vx / maxf(pic.high * 0.45, 4.0)) * dt
+		# 图 100 毫秒换一格，罐子小、滚得快时一格能转过半圈，看着像乱翻。所以画面上每格最多转 90 度，宁可打点滑
+		ang += clampf(rad_to_deg(vx / maxf(pic.high * 0.45, 4.0)), -SPIN, SPIN) * dt
 		if floorf(ang / 180.0) != was and vy >= 0.0 and absf(vx) > 90.0 and y >= host.floor_under(x, y) - 1.0: vy -= absf(vx) * 0.34
-		if spin < 0.1: return                # 100 毫秒一格；滚得快就跳着走，不加快换格
+		if spin < 0.1: return                # 100 毫秒一格，滚得快也不加快换格
 		var to := _nearest_turn()
 		if to == turn: return
 		spin = 0.0
@@ -562,6 +570,8 @@ class Jar extends Piece:
 		return _frames[i]
 	func paint(on: Node2D) -> void:           # 不归 town 管的罐子（没有 prop）才在这里画
 		if _idx < 0: host.put(on, pic, _cell(), x, y + dip, flip)
+	func shade_at() -> Array:
+		return [] if gone or mode == STAND else [x, y, float(pic.cells[_cell()][2]) / 2.0]
 
 # ================================================================ 绳子，和挂在上面的布
 class Rope extends Thing:
@@ -889,6 +899,8 @@ class Bird extends Thing:
 	func settle() -> void: _gone()
 	func paint(on: Node2D) -> void:
 		if mode != AWAY: host.put(on, pic, i, p.x, p.y, face < 0)
+	func shade_at() -> Array:                # 站着的影子画在地上了
+		return [p.x, p.y, 4.0] if mode in [UP, HOME] else []
 
 # ================================================================ 水
 ## {kind 水, x, x1, y 水面, ink [亮, 暗], drips: [{x, top 从哪滴, every 几秒一滴}]}。踩、落、滴都出圈：横着看就是水面上两段往外走的亮线

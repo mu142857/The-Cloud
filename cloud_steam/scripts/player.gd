@@ -334,7 +334,7 @@ func _move(dt: float) -> void:
 		if safe_t > 0.25 and absf(velocity.x) < RUN_SPEED * 2.0: safe_pos = position
 	else:
 		safe_t = 0.0
-	if position.y > area.size_px.y + 80.0:
+	if state == "air" and area.fallen(position, safe_pos):
 		place(safe_pos)
 
 ## 边走边按 ↑ / ↓：记住要走哪条。掉头、停下来、走过去太远就不算了

@@ -1,0 +1,50 @@
+// 太阳光各着色器共用。坐标都是「槐树下」那套：世界坐标减 home。
+uniform vec2 home;                            // 槐树下的左上角在世界里哪儿
+uniform vec2 sun;                             // 太阳落在角色这一层的哪儿（跟着镜头走，每帧推一次）
+uniform vec4 box; uniform vec4 box2; uniform vec4 box3;      // 开着的三块遮罩图各管哪儿：左、上、宽、高
+uniform sampler2D mask : filter_nearest; uniform sampler2D mask2 : filter_nearest; uniform sampler2D mask3 : filter_nearest;
+
+const mat3 M1 = mat3(vec3(0.4122214708, 0.2119034982, 0.0883024619), vec3(0.5363325363, 0.6806995451, 0.2817188376), vec3(0.0514459929, 0.1073969566, 0.6299787005));
+const mat3 M2 = mat3(vec3(0.2104542553, 1.9779984951, 0.0259040371), vec3(0.7936177850, -2.4285922050, 0.7827717662), vec3(-0.0040720468, 0.4505937099, -0.8086757660));
+const mat3 N2 = mat3(vec3(1.0), vec3(0.3963377774, -0.1055613458, -0.0894841775), vec3(0.2158037573, -0.0638541728, -1.2914855480));
+const mat3 N1 = mat3(vec3(4.0767416621, -1.2684380046, -0.0041960863), vec3(-3.3077115913, 2.6097574011, -0.7034186147), vec3(0.2309699292, -0.3413193965, 1.7076147010));
+vec3 to_lab(vec3 c) {
+	vec3 l = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(0.04045)));
+	return M2 * pow(max(M1 * l, vec3(0.0)), vec3(1.0 / 3.0));
+}
+vec3 to_rgb(vec3 lab) {
+	vec3 q = N2 * lab;
+	vec3 c = clamp(N1 * (q * q * q), 0.0, 1.0);
+	return mix(1.055 * pow(max(c, vec3(1e-9)), vec3(1.0 / 2.4)) - 0.055, 12.92 * c, lessThanEqual(c, vec3(0.0031308)));
+}
+// 明暗乘、加、眼睛留几成、彩度；偏红、偏黄
+vec3 tone(vec3 lab, vec4 k, vec2 tint) {
+	return vec3(lab.x > 0.8 ? lab.x * k.z : clamp(lab.x * k.x + k.y, 0.0, 0.93), lab.yz * k.w + tint);
+}
+
+bool inside(vec2 p, vec4 b, float grow) {
+	return b.z > 0.0 && p.x >= b.x - grow && p.y >= b.y - grow && p.x < b.x + b.z + grow && p.y < b.y + b.w + grow;
+}
+vec3 fetch(sampler2D t, vec2 p, vec4 b, float down) {
+	if (down > 0.5 && textureSize(t, 0).y < int(b.w * 1.5)) return vec3(0.0);          // 没有平地的块，图没有下半张
+	vec2 q = clamp(floor(p - b.xy), vec2(0.0), b.zw - 1.0);
+	return texelFetch(t, ivec2(q + vec2(0.0, down * b.w)), 0).rgb;
+}
+// R 挡住没有（0 晒得到 / .43 背阴，天光照得到 / .67 东西挡出来的影子 / 1 地底），G 光柱（0 / .5 / 1 正中），B 附近有几成是暗的，灯和口子上漏进来的天光都算进去了。哪块都不管的地方算晒得到。块的边上往外 9 像素照边上的算
+vec3 light_at(vec2 p) {
+	for (int i = 0; i < 2; i++) {
+		float g = i == 0 ? 0.0 : 9.0;
+		if (inside(p, box, g)) return fetch(mask, p, box, 0.0);
+		if (inside(p, box2, g)) return fetch(mask2, p, box2, 0.0);
+		if (inside(p, box3, g)) return fetch(mask3, p, box3, 0.0);
+	}
+	return vec3(0.0);
+}
+// 这里的地能不能铺长影：是平地，而且还没有画死的影子
+float flat_at(vec2 p) {
+	vec3 f = vec3(0.0);
+	if (inside(p, box, 0.0)) f = fetch(mask, p, box, 1.0);
+	else if (inside(p, box2, 0.0)) f = fetch(mask2, p, box2, 1.0);
+	else if (inside(p, box3, 0.0)) f = fetch(mask3, p, box3, 1.0);
+	return f.r * (1.0 - f.g);
+}

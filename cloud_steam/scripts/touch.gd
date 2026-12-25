@@ -341,6 +341,11 @@ func _step_grains(dt: float) -> void:
 			g[2] += wind(g[0]) * 30.0 * dt
 		g[0] += g[2] * dt
 		g[1] += g[3] * dt
+		if g[8] < 0.5 and g[3] > 0.0:        # 坡到了头、上了平地，不再顺着原来的坡度往地里钻
+			var f := floor_under(g[0], g[1])
+			if g[1] > f:
+				g[1] = f
+				g[3] = 0.0
 		if g[1] > g[9]:                      # 土渣、水点落地就没了
 			g[4] = 0.0
 	grains = grains.filter(func(g): return g[4] > 0.0)
@@ -358,6 +363,23 @@ func sag_at(feet: Vector2) -> int:
 	return 0
 
 # ---------------------------------------------------------------- 画
+## 正在滚、在飞、离开原位的东西脚下的影子：[[地面上那一点的世界坐标, 半宽, 离地多高, 坡], …]。air.gd 每帧来拿（加 --sun 才开）。
+## 没动过的不给，它们的影子画在地上了
+func shades() -> Array:
+	var out := []
+	var all := awake.duplicate()         # 滚着的，格子里记的还是它原来的地方，所以两边都要看
+	for t in near(): all[t] = true
+	for t in all:
+		var q: Array = t.shade_at()          # [x, y, 半宽]
+		if q.is_empty(): continue
+		if t.shade_was != q:                 # 停着的只量一次地面和坡度
+			t.shade_was = q
+			var g := floor_under(q[0], q[1])
+			t.shade_strip = [] if g == INF or g - q[1] > 60.0 else [Vector2(roundf(q[0]), g + dip_at(q[0], g)), q[2], maxf(g - q[1], 0.0), slope_at(q[0], g)]
+		var s: Array = t.shade_strip
+		if not s.is_empty(): out.append([s[0] + position, s[1], s[2], s[3]])
+	return out
+
 func _draw_side(front: bool) -> void:
 	paint(_front if front else _back, front)
 

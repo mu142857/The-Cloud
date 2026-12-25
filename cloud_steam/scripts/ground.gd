@@ -2,16 +2,17 @@ extends RefCounted
 ## 脚下画出来的地面到底在哪。area.gd 的路是直线，图上是台阶、瓦脊、石头，差几个像素；data/ground.json 里记着每一列差多少
 ## （tools/ground_make.py 从图里量的）。章鱼的触手、影子、肚子底下映的土色都从这里问。坐标全是世界坐标。
 
-const FILE := "res://data/ground.json"
-static var _table: Dictionary
+const FILES := ["res://data/ground.json", "res://data/ground_new.json"]      # 后一份是新样子（main.newlook）的地面
+static var _tables := [{}, {}]
 static var _tints := {}                  # "#a1b2c3" → Color
 
-static func table() -> Dictionary:
-	if _table.is_empty() and FileAccess.file_exists(FILE): _table = JSON.parse_string(FileAccess.get_file_as_string(FILE)).paths
-	return _table
+static func table(area: Node2D) -> Dictionary:
+	var i := int(area.main.newlook)
+	if _tables[i].is_empty() and FileAccess.file_exists(FILES[i]): _tables[i] = JSON.parse_string(FileAccess.get_file_as_string(FILES[i])).paths
+	return _tables[i]
 
 static func _of(area: Node2D, idx: int) -> Dictionary:
-	return table().get(str(area.floor_paths[idx].get("uid", "")), {}) if idx >= 0 else {}
+	return table(area).get(str(area.floor_paths[idx].get("uid", "")), {}) if idx >= 0 else {}
 
 static func _left(area: Node2D, idx: int) -> float:
 	var b := int(area.floor_paths[idx].get("block", -1))

@@ -153,9 +153,16 @@ func _react() -> void:
 		var q := key_of(n)
 		x0 = q.x
 		var turns := {}
+		var seen := [q.turn, 0]                # 滚着换图，一次最多跳两格（90 度），不然看着像乱翻
+		var watch := func():                   # 每个物理帧都看，漏一帧就会把两次算成一次
+			if q.mode == q.ROLL and q.turn != seen[0]: seen[1] = maxi(seen[1], absi(wrapi(q.turn - seen[0], -int(q.pic.turns) / 2, int(q.pic.turns) / 2)) * 360 / int(q.pic.turns))
+			seen[0] = q.turn
+		get_tree().physics_frame.connect(watch)
 		await pass_by(q.x, true, func(): turns[q.turn] = true, 70.0, 20.0)
 		var frames: int = await calm(func(): return not t.awake.has(q), 900)
 		ok(frames < 900, "%s 滚不停" % n)
+		get_tree().physics_frame.disconnect(watch)
+		ok(seen[1] <= 90, "%s 滚着一次换图转了 %d 度" % [n, seen[1]])
 		ok(q.gone or (q.x > x0 + 8.0 and turns.size() > 1), "%s 没滚：挪了 %.0f，换了 %d 格" % [n, q.x - x0, turns.size()])
 		if not q.gone:
 			var pr: Dictionary = town.props[q._idx]
@@ -194,6 +201,20 @@ func _react() -> void:
 		await f(90)
 		ok(t.grains.is_empty(), "土粒没散完 %d" % t.grains.size())
 	ok(dust[1] > dust[0] and dust[0] > 0, "落地的土没有越高越多 %s" % [dust])
+	# 从坡上快跑到坑上的木桥急停：土不许飘到桥板底下
+	var deep := [0.0, 0]
+	var under := func():
+		for g in t.grains:
+			if g[8] >= 0.5: continue
+			var top: float = t.floor_under(g[0], g[1] - 14.0)
+			if top == INF: continue
+			deep[1] += 1
+			deep[0] = maxf(deep[0], g[1] - top)
+	await pass_by(1650, true, under, 90.0, 40.0)
+	for i in 60:
+		await f(1)
+		under.call()
+	ok(deep[1] > 50 and deep[0] <= 1.0, "尘土钻到地底下 %.1f 像素（看了 %d 次）" % [deep[0], deep[1]])
 	# 响声传出去了
 	ok(not t.stats.noises.is_empty(), "踢翻罐子没有响声")
 
@@ -203,16 +224,29 @@ func key_of(prop: String) -> RefCounted:
 
 # ---------------------------------------------------------------- 碎
 func _break() -> void:
+	await at(1450)
+	await calm(func(): return t.awake.is_empty())
+	# 影子（shades，air.gd 每帧来拿）：没动过的一条都没有；离开原位的都有，都在地面上
+	var none: Array = t.shades()
+	ok(none.is_empty(), "什么都没碰就有 %d 条影子" % none.size())
+	var high := [0.0, 0]
+	var see := func():
+		for s in t.shades():
+			high[0] = maxf(high[0], s[2])
+			high[1] = maxi(high[1], t.shades().size())
 	var full := func(n: String) -> Array: return t.things.filter(func(q): return q.key.begins_with(key_of(n).key + "#"))
 	for n in ["坡顶裂了的大罐", "坡顶的歪罐", "会晃的罐", "矮罐"]:
 		var q := key_of(n)
 		await at(q.x, 120.0)
-		await f(90)
+		for i in 90:
+			await f(1)
+			see.call()
 		ok(q.gone, "从高处落到%s上没碎" % n)
 		ok(full.call(n).size() >= 5, "%s 碎片只有 %d 片" % [n, full.call(n).size()])
 		ok(not town.has_prop("sand_yaopo/" + n), "%s 碎了还能变" % n)
 	await calm(func(): return t.awake.is_empty(), 900)
 	ok(t.awake.is_empty(), "碎片停不下来")
+	ok(high[0] > 4.0 and high[1] >= 5, "碎片飞着的时候影子不对：最高 %.1f，最多 %d 条" % high)
 	# 踢滚一只，记下它躺在哪
 	var roll := key_of("口朝下的罐")
 	await pass_by(roll.x, true, func(): pass, 70.0, 20.0)
@@ -231,6 +265,7 @@ func _break() -> void:
 		await f(2)
 		p.sim = {}
 		await f(60)
+	_shades_ok("踢滚以后", roll)
 	var note := _note()
 	# 走很远（图都放掉）再回来
 	main.enter_at("sand_huaishu/下街西口")
@@ -241,6 +276,7 @@ func _break() -> void:
 	await at(roll.x - 40.0)
 	ok(_note() == note, "走远再回来变了\n  %s\n  %s" % [note, _note()])
 	ok(town.props[roll._idx].node.texture is AtlasTexture, "走远再回来，躺着的罐子又站起来了")
+	_shades_ok("走远再回来", roll)
 	# 正滚着就走远：直接算到停
 	var bowl := key_of("坡顶的小罐")
 	await pass_by(bowl.x, true, func(): pass, 60.0, 6.0)
@@ -257,6 +293,18 @@ func _break() -> void:
 	await f(20)
 	ok(_note() == note, "换了区域、存档读回来变了\n  %s\n  %s" % [note, _note()])
 	ok(key_of("坡顶裂了的大罐").gone and not town.has_prop("sand_yaopo/坡顶裂了的大罐"), "读回来大罐又好了")
+
+## 停下来以后：roll 脚下正好一条影子，每条都贴着地、不多不少
+func _shades_ok(when: String, roll: RefCounted) -> void:
+	var all: Array = t.shades()
+	ok(all.filter(func(s): return absf(s[0].x - t.position.x - roll.x) < 0.6 and s[1] == roll.pic.cells[roll._cell()][2] / 2.0).size() == 1, "%s，罐子脚下没有影子" % when)
+	var off := 0
+	for s in all:
+		var g: float = t.floor_under(s[0].x - t.position.x, s[0].y - t.position.y - 3.0)
+		if s[2] > 1.0 or absf(g - (s[0].y - t.position.y)) > 6.0: off += 1
+	ok(off == 0, "%s，%d 条影子没贴地" % [when, off])
+	var moved: int = t.near().filter(func(q): return not q.gone and (q.kind == "罐片" or q.rule.type == "piece" and absf(q.x - float(q.d.x)) >= 1.0 or q.rule.type == "jar" and q.mode != q.STAND)).size()
+	ok(all.size() == moved, "%s，离开原位的 %d 件，影子 %d 条" % [when, moved, all.size()])
 
 ## 每件东西在哪、哪一格、碎没碎
 func _note() -> String:
@@ -292,6 +340,12 @@ func _laps() -> void:
 	for q in of("碎瓦"): ok(q.y < 700.0 and absf(q.y - t.floor_under(q.x, q.y)) <= 1.5, "%s 不在地上了 %s" % [q.key, Vector2(q.x, q.y)])
 	cost.sort()
 	print("TOUCH 40 趟：跟前最多 %d 件，每帧一般 %.2f 毫秒，百分之 99 在 %.2f 毫秒以内，最慢 %.2f 毫秒；碎了 %d 只罐子" % [t.stats.most, cost[cost.size() / 2] / 1000.0, cost[cost.size() * 99 / 100] / 1000.0, cost[-1] / 1000.0, broke])
+	await at(1450)
+	var t1 := Time.get_ticks_usec()
+	var strips := 0
+	for i in 200: strips = t.shades().size()
+	print("TOUCH 影子 %d 条，拿一次 %.3f 毫秒" % [strips, (Time.get_ticks_usec() - t1) / 200000.0])
+	if "--sun" in OS.get_cmdline_user_args(): ok(main.air.sun._more.any(func(c): return c.get_object() == t), "开了太阳光，没来拿影子")
 	# 走远了不花时间
 	main.enter_at("sand_huaishu/下街西口")
 	main.snap_cam()

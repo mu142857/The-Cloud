@@ -159,6 +159,7 @@ func _ink() -> Array:
 
 ## 四种光颜色不一样；变身读的原图不受影响
 func _lights() -> void:
+	look._wait_pic()               # 后台那张画完再借它的数据，不然偶尔撞上
 	var tones := {}
 	for k in ["sun", "shade", "room", "cellar"]:
 		look._light = look.LIGHTS[k].duplicate()

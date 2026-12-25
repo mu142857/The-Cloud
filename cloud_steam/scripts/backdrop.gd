@@ -1,8 +1,12 @@
 extends Node2D
-## 砂岩星球的 8 层背景和路上的牛车。数在 data/maps/sand_jing.json 的 far、carts（tools/jing_make.py 出的），规则照 云/art/sand_town/背景/接入说明.md：
+## 砂岩星球的背景：几层慢慢跟着镜头走的图，和贴在上面会动的东西（牛车、窑烟、风筝、远鸟）。
+## 有两套，都在 data/maps/sand_jing.json 里，tools/jing_make.py 出的：far = 晌午的 8 层（默认），far_new = 大太阳逆光的 7 层（--newlook）。
+## 规则照 云/art/sand_town/背景/接入说明.md 和 背景/逆光/接入说明.md：
 ##   屏幕 x = 层.x - round((cx - x0) * 横速)，y = 层.y - round((cy - y0) * 竖速)，cx cy = 镜头左上角，home 那块的坐标。
-## 云自己飘是 air_sky.gdshader 做的，这里不加。
-## 这套图只够画到 reach 那么宽。再往东（赶集路、集市）和地底下，用 home 那块原来的 sky、plain：走过去时慢慢换，两边都不会露空。
+## far 的云自己飘是 air_sky.gdshader 做的，这里不加；far_new 的光画死在图里（写了 own_light），air.gd 不碰它。
+## 层写 fade_x [从, 到]：镜头往东走过这一段时淡掉（远处的小集市，走近了就换成真的那座）。件写 fades = 跟着它那一层一起淡。
+## 一套只够画到 reach 那么宽。再往东（赶集路、集市）和地底下，用 home 那块原来的 sky、plain：走过去时慢慢换，两边都不会露空。
+## 图由 stream.gd 在后台读：镜头离得到它还有一屏半就开始读，走远了整套放掉。节点一直都在，只换图。
 
 const FADE := 320.0                 # 出了 reach，镜头再走多少像素换完
 const END := 40.0                   # 牛车走到路的两头，多少像素里淡掉
@@ -11,7 +15,9 @@ var area: Node2D
 var spec: Dictionary
 var pics: Array[Sprite2D] = []
 var a := 1.0                        # 现在露几成
-var carts: Array[Dictionary] = []   # {node, road, at, spec}
+var things: Array[Dictionary] = []  # {node, spec, kind, road}
+var uses := {}                      # 图的路径 → [用它的 Sprite2D]
+var box := Rect2()                  # 镜头框碰到这里就看得见这套背景（世界坐标）
 var _t := 0.0
 
 ## 从第 z 层开始往上放，返回下一个空的 z
@@ -19,55 +25,92 @@ func build(at: Node2D, spec_: Dictionary, z: int) -> int:
 	area = at
 	spec = spec_
 	name = "Backdrop"
+	var home: Vector2 = area.book.home_at
+	box = Rect2(home.x + spec.reach[0] - 4000.0, home.y + spec.reach[2], spec.reach[1] - spec.reach[0] + 4000.0 + FADE + 480.0, spec.reach[3] - spec.reach[2] + 270.0)
 	for l in spec.layers:
 		var s := Sprite2D.new()
 		s.name = str(l.name)
-		s.texture = load(l.pic)
 		s.centered = false
 		s.z_index = z
-		if l.get("loop", false):
-			var w := s.texture.get_width()
-			s.region_enabled = true
-			s.region_rect = Rect2(0, 0, w * ceilf((480.0 + w) / w), s.texture.get_height())
-			s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		var w: float = l.size[0]
+		s.region_enabled = true
+		s.region_rect = Rect2(0, 0, w * ceilf((480.0 + w) / w) if l.get("loop", false) else w, l.size[1])
+		if l.get("loop", false): s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		if spec.get("own_light", false):
+			var m := CanvasItemMaterial.new()
+			if l.get("add", false): m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			s.material = m
+			s.set_meta("own_light", true)
+		uses.get_or_add(str(l.pic), []).append(s)
 		add_child(s)
 		pics.append(s)
 		area.layers.append(s)
 		area.ratios.append(area.v(l.speed))
-		for c in spec.carts: if c.layer == l.name: _cart(c, s)
+		for c in spec.things: if c.layer == l.name: _thing(c, s, l)
 		z += 10
 	return z
 
-func _cart(c: Dictionary, on: Sprite2D) -> void:
+func _thing(c: Dictionary, on: Sprite2D, l: Dictionary) -> void:
 	var s := Sprite2D.new()
-	s.texture = load(c.pic)
 	s.hframes = int(c.cells)
 	s.centered = false
-	s.offset = Vector2(-roundf(c.w / 2.0), -c.h)
-	s.flip_h = c.dir > 0
+	s.offset = -Vector2(l.at[0], l.at[1])      # 位置都是图里的坐标、y 按镜头在原点时的行号算，挂在层上要减掉层自己的
+	s.flip_h = c.get("flip", false)
 	s.use_parent_material = true      # 跟着那一层的光和空气走
+	uses.get_or_add(str(c.pic), []).append(s)
 	on.add_child(s)
-	carts.append({"node": s, "spec": c, "road": spec.roads[c.road]})
+	things.append({"node": s, "spec": c, "road": spec.roads[c.road] if c.has("road") else []})
 
+# ---------------------------------------------------------------- 图来了、图走了（stream.gd 叫）
+func put(path: String, tex: Texture2D) -> void:
+	for s in uses[path]: s.texture = tex
+
+# ---------------------------------------------------------------- 会动的
 func _process(dt: float) -> void:
 	if a <= 0.0: return
 	_t += dt
-	for c in carts:
-		var q: Dictionary = c.spec
-		var from: float = c.road[0][0]
-		var long: float = c.road[-1][0] - from
-		var x := fposmod(q.x - from + q.dir * q.speed * _t, long)
-		c.node.position = Vector2(floorf(from + x), roundf(_road_y(c.road, from + x)))
-		c.node.frame = int(_t * 1000.0 / q.ms) % int(q.cells)
-		c.node.modulate.a = clampf(minf(x, long - x) / END, 0.0, 1.0)
+	for c in things: place(c, _t)
+
+## 第 t 秒这件东西在哪、哪一帧
+func place(c: Dictionary, t: float) -> void:
+	var q: Dictionary = c.spec
+	var n: Sprite2D = c.node
+	n.frame = (int(q.get("start", 0)) + int(t * 1000.0 / q.ms)) % int(q.cells)
+	if q.has("road"):                 # 沿路走，走到头绕回来。x = 图的左边；路的高低按车的正中查，沙跟着车
+		var long: float = q.to - q.from
+		var x := fposmod(q.x - q.from + (1.0 if q.flip else -1.0) * q.speed * t, long)
+		var at := floorf(q.from + x)
+		n.position = Vector2(at + q.get("dx", 0.0), roundf(_road_y(c.road, at + q.mid)) + q.get("foot", 0.0) - q.h)
+		n.modulate.a = clampf(minf(x, long - x) / END, 0.0, 1.0)
+	elif q.has("orbit"):              # 绕着飞：后半圈在这一层后面
+		var o: Dictionary = q.orbit
+		var k: float = TAU * (o.start + t / o.sec)
+		n.position = (Vector2(o.at[0] + o.r[0] * cos(k), o.at[1] + o.r[1] * sin(k)) + Vector2(0.5, 0.5)).floor() - Vector2(floorf(q.w / 2.0), floorf(q.h / 2.0))
+		n.z_index = -1 if sin(k) < 0.0 else 0
+		n.flip_h = sin(k) > 0.0
+	else:
+		var w: Array = q.get("sway", [0, 0, 1])
+		n.position = Vector2(q.at[0] + roundf(w[0] * sin(TAU * t / w[2])), q.at[1] + roundf(w[1] * sin(TAU * t / w[2] * 2.0)))
+
+## 第 i 层左右盖不盖得满 [从, 到]（世界坐标）。往东接长的那张（名字后面加 _东）和原来的合起来算。自测用
+func spans(i: int, from: float, to: float) -> bool:
+	var base := str(spec.layers[i].name).get_slice("_", 0)
+	var x := from
+	for lap in pics.size():
+		for j in pics.size():
+			var n := str(spec.layers[j].name)
+			if j != i and n != base and n != base + "_东": continue
+			if pics[j].position.x <= x: x = maxf(x, pics[j].position.x + pics[j].region_rect.size.x)
+	return x >= to
 
 static func _road_y(road: Array, x: float) -> float:
 	for i in range(1, road.size()): if x <= road[i][0]: return lerpf(road[i - 1][1], road[i][1], (x - road[i - 1][0]) / (road[i][0] - road[i - 1][0]))
 	return road[-1][1]
 
-## 镜头挪了。rel = 镜头左上角，这一圈的 home 那块的坐标；here = 是不是地上这一圈
-func sync(cam: Vector2, rel: Vector2, here: bool) -> void:
-	a = clampf((spec.reach[1] + FADE - rel.x) / FADE, 0.0, 1.0) if here else 0.0
+# ---------------------------------------------------------------- 跟着镜头
+## 镜头挪了。rel = 镜头左上角，home 那块的坐标；here = 这间房露几成（0 = 没有这套背景）
+func sync(cam: Vector2, rel: Vector2, here: float) -> void:
+	a = clampf((spec.reach[1] + FADE - rel.x) / FADE, 0.0, 1.0) * here
 	visible = a > 0.0
 	if not visible: return
 	modulate.a = a
@@ -75,5 +118,8 @@ func sync(cam: Vector2, rel: Vector2, here: bool) -> void:
 	for i in pics.size():
 		var l: Dictionary = spec.layers[i]
 		var p: Vector2 = area.v(l.at) - (at * area.v(l.speed)).round()
-		if pics[i].region_enabled: p.x = -fposmod(-p.x, pics[i].texture.get_width())
+		if l.get("loop", false): p.x = -fposmod(-p.x, l.size[0])
 		pics[i].position = cam + p
+		if l.has("fade_x"):          # 只淡这张图和写了 fades 的那几件；别的贴在上面照旧
+			pics[i].self_modulate.a = 1.0 - smoothstep(l.fade_x[0], l.fade_x[1], rel.x)
+			for c in things: if c.spec.get("fades", false) and c.spec.layer == l.name: c.node.self_modulate.a = pics[i].self_modulate.a

@@ -16,11 +16,13 @@ const APART := 4000.0       # 两圈之间空多远，比加载范围大得多
 static func read(path: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
-static func merge(map: Dictionary) -> Dictionary:
+## newlook：路、moves、bridges 可以写 look = new / old，只在新画面 / 旧画面里有
+static func merge(map: Dictionary, newlook := false) -> Dictionary:
+	var other := "old" if newlook else "new"
 	var art := str(map.get("art", "res://art/areas/"))
-	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {}), "under": map.get("under", []), "scenery": str(map.get("scenery", "")), "crowd": map.get("crowd", []), "touch": map.get("touch", [])}
+	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {}), "under": map.get("under", []), "scenery": str(map.get("scenery", "")), "crowd": map.get("crowd", []), "touch": map.get("touch", []), "views": [], "rooms": [], "actions": []}
 	var by_ring := {}
-	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": read(art + str(b.id) + "/walk.json")})
+	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": _only(read(art + str(b.id) + "/walk.json"), other)})
 	var from := 0.0
 	for r in by_ring:
 		var cfg: Dictionary = map.get("rings", {}).get(r, {})
@@ -41,7 +43,7 @@ static func merge(map: Dictionary) -> Dictionary:
 					twins.append([e, "@w", -wide])
 					left = maxf(left, most - e.b.at[0])
 		var zero := Vector2(from + left, 0) - least
-		var ring := {"name": r, "x0": from + left, "w": wide, "wrap": bool(cfg.get("wrap", false)), "home_at": Vector2.ZERO, "rect": Rect2(from + left, 0, 0, 0), "low": cfg.get("low", []).map(func(q): return Vector2(q[0], q[1]) + zero)}
+		var ring := {"name": r, "x0": from + left, "w": wide, "wrap": bool(cfg.get("wrap", false)), "home_at": Vector2.ZERO, "rect": Rect2(from + left, 0, 0, 0)}
 		var lead := str(cfg.get("home", map.home if r == str(_ring_of(map, str(map.home))) else list[0].b.id))        # 远景的高低以哪一块的街面为准
 		out.rings.append(ring)
 		for e in list:
@@ -50,9 +52,26 @@ static func merge(map: Dictionary) -> Dictionary:
 		for t in twins: _add(out, map, art, t[0].b, t[0].w, zero + Vector2(t[2], 0), t[1])
 		for b in out.blocks:
 			if b.ring == out.rings.size() - 1: ring.rect = ring.rect.merge(b.rect)
+		var whole := {"name": "", "ring": out.rings.size() - 1, "rect": ring.rect, "frame": ring.rect, "home": ring.home_at, "back": 1.0 if out.rings.size() == 1 else 0.0, "zero": zero}      # 哪间房都不在的时候用的：整圈
+		out.rooms.append(whole)
+		for q in map.get("views", []):        # 一间房 / 镜头在这一片里怎么摆，写法看 area.gd 的「一间房」
+			if str(q.get("ring", "")) != str(r): continue
+			for dx in ([0.0, wide, -wide] if ring.wrap else [0.0]):
+				var o: Vector2 = zero + Vector2(dx, 0)
+				var view := {"name": str(q.name), "rect": _box(q.rect, o)}
+				if q.has("foot"): out.views.append(view.merged({"foot": float(q.foot)}))
+				if not q.has("frame"): continue
+				var room: Dictionary = whole.duplicate()
+				room.merge(view, true)
+				room["frame"] = _box(q.frame, o)
+				if q.has("back"): room["back"] = float(q.back)
+				for b in out.blocks: if b.id == str(q.get("home", "")): room["home"] = b.rect.position + Vector2(dx, 0)
+				for key in ["sound", "loud"]: if q.has(key): room[key] = q[key]
+				out.rooms.append(room)
 		from = ring.rect.end.x + APART
 	_weld(out)
 	for g in map.get("bridges", []):          # 跨块的梯子 / 路，两头写全名；不写 points 就是直着连
+		if str(g.get("look", "")) == other: continue
 		for tag in ["", "@e", "@w"]:
 			var a := _find(out, str(g.a), tag)
 			var b := _find(out, str(g.b), tag)
@@ -64,12 +83,41 @@ static func merge(map: Dictionary) -> Dictionary:
 			q["block"] = _block_of(out, q.points[0])
 			q["uid"] = "%s~%s" % [g.a, g.b]
 			out.paths.append(q)
-	for g in map.get("roads", []):            # 两圈之间的路口：a 在近的一圈，b 在远的一圈
+	for g in map.get("locks", []):            # 堵着的：a、b 之间那条现成的路，打通了 requires 才能走（opens.gd）
+		var hit := 0
+		for tag in ["", "@e", "@w"]:
+			var a := _find(out, str(g.a), tag)
+			var b := _find(out, str(g.b), tag)
+			for p in out.paths:
+				if a == "" or not (p.a == a and p.b == b or p.a == b and p.b == a): continue
+				p["requires"] = str(g.requires)
+				hit += 1
+		if hit == 0: push_error("locks 里的路不存在：%s ~ %s" % [g.a, g.b])
+	for g in map.get("actions", []):
+		var q: Dictionary = g.duplicate(true)
+		for key in ["at", "other"]: if g.has(key): q[key] = _find(out, str(g[key]), "")
+		if g.has("pic"): q.pic["at"] = _at(g.pic.at, out.rooms[0].zero)
+		if q.at == "" or q.get("other", "-") == "": push_error("actions 里的点不存在：%s" % g)
+		else: out.actions.append(q)
+	for g in map.get("roads", []):            # 往里走的路口：a 在近处，b 在远处（或者另一圈）
 		for ends in [[g.a, g.b, -1], [g.b, g.a, 1]]:
 			for tag in ["", "@e", "@w"]:
 				var n := _find(out, str(ends[0]), tag)
 				if n != "": out.gates.append({"at": n, "to": _find(out, str(ends[1]), ""), "dir": ends[2]})
 	return out
+
+## 去掉只在另一套画面里才有的路，和只有那些路用的点
+static func _only(w: Dictionary, other: String) -> Dictionary:
+	var drop := {}
+	for p in w.paths: if str(p.get("look", "")) == other: for n in [p.a, p.b]: drop[n] = true
+	if drop.is_empty(): return w
+	for i in w.paths.size(): w.paths[i]["no"] = i          # 编号照原来的数，ground.json 按它查
+	w.paths = w.paths.filter(func(p): return str(p.get("look", "")) != other)
+	for p in w.paths: for n in [p.a, p.b]: drop.erase(n)
+	for n in drop: w.nodes.erase(n)
+	w["open_ends"] = w.get("open_ends", []).filter(func(n): return not drop.has(n))
+	w["moves"] = w.get("moves", []).filter(func(m): return not drop.has(m.a) and not drop.has(m.b))
+	return w
 
 static func _ring_of(map: Dictionary, id: String) -> String:
 	for b in map.blocks: if str(b.id) == id: return str(b.get("ring", ""))
@@ -103,7 +151,7 @@ static func _add(out: Dictionary, map: Dictionary, art: String, b: Dictionary, w
 		q.points = q.points.map(func(v): return _at(v, o))
 		for key in ["house", "closed_in"]: if q.has(key): q[key] = pre + str(q[key])
 		q["block"] = k
-		q["uid"] = "%s#%d" % [b.id, i]          # 原件和副本是同一个号
+		q["uid"] = "%s#%d" % [b.id, int(q.get("no", i))]          # 原件和副本是同一个号
 		out.paths.append(q)
 	for key in ["open_ends", "fold_walls"]:
 		for n in w.get(key, []): out[key].append(pre + str(n))
@@ -118,6 +166,11 @@ static func _add(out: Dictionary, map: Dictionary, art: String, b: Dictionary, w
 		q["block"] = k
 		out.houses.append(q)
 	if tag != "": return                        # 小物件的副本由 town.gd 自己摆（挪过地方的也要跟着有）；moves 只给自测找路用
+	for c in w.get("actions", []):
+		var q: Dictionary = c.duplicate(true)
+		for key in ["at", "other"]: if c.has(key): q[key] = pre + str(c[key])
+		if c.has("pic"): q.pic["at"] = _at(c.pic.at, o)
+		out.actions.append(q)
 	for p in w.get("props", []):
 		var q: Dictionary = p.duplicate()
 		q["file"] = str(p.get("file", p.id))
@@ -135,6 +188,9 @@ static func _add(out: Dictionary, map: Dictionary, art: String, b: Dictionary, w
 		if m.has("span"): q.span = [m.span[0] + o.x, m.span[1] + o.x]
 		q["block"] = k
 		out.moves.append(q)
+
+static func _box(q: Array, o: Vector2) -> Rect2:
+	return Rect2(Vector2(q[0], q[1]) + o, Vector2(q[2], q[3]))
 
 static func _at(v: Array, o: Vector2) -> Array:
 	return [v[0] + o.x, v[1] + o.y]

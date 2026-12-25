@@ -34,7 +34,7 @@ func _named(n: String) -> bool:
 ## 走路那份太长，按地方切：这一片的地方从西到东排好，切成几段，一段差不多一样多
 var _stretch := {}
 func _here(n: String) -> bool:
-	if slice.y == 1 or where != "ji": return _named(n)
+	if slice.y == 1 or not where in ["ji", "rest"]: return _named(n)
 	if _stretch.is_empty():
 		var a: Node2D = main.area
 		var all: Array = a.nodes.keys().filter(func(k): return place_of(k.get_slice("/", 0)) == where)
@@ -75,6 +75,10 @@ func run() -> void:
 	if only.is_empty() or "under" in only: await _under()
 	if only.is_empty() or "steps" in only: await _climbs()
 	if "jing" in only: await _scenery()
+	if "newlook" in only: await _newlook()
+	if "newground" in only: await _newground()
+	if "view" in only: await load("res://scripts/view_selftest.gd").new().run(self)
+	if "foot" in only: await _foot()
 	if "long" in only: await _long()
 	if "ways" in only: await _ways()
 	if "market" in only: await _market()
@@ -89,16 +93,16 @@ func _scenery() -> void:
 	# 8 层的位置照接入说明里的式子，镜头走到哪都盖满一屏
 	for x in range(-2060, 3661, 130): for y in range(-290, 481, 70):
 		var cam := Vector2(x, y)
-		b.sync(home + cam, cam, true)
+		b.sync(home + cam, cam, 1.0)
 		for i in b.pics.size():
 			var l: Dictionary = b.spec.layers[i]
 			var want := Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 199) * l.speed[1]))
 			var got: Vector2 = b.pics[i].position - home - cam
-			var w: int = b.pics[i].texture.get_width()
+			var w: int = l.size[0]
 			if l.get("loop", false): want.x = -fposmod(-want.x, w)
-			var size: Vector2 = b.pics[i].region_rect.size if b.pics[i].region_enabled else b.pics[i].texture.get_size()
+			var size: Vector2 = b.pics[i].region_rect.size
 			if got != want or got.x > 0 or got.x + size.x < 480 or l.name == "天色" and (got.y > 0 or got.y + size.y < 270): ok(false, "背景 %s 镜头在 %s 摆在 %s，该在 %s，图 %s" % [l.name, cam, got, want, size])
-	ok(b.a == 1.0 and b.carts.size() == 5, "背景没全露，或者牛车不是 5 辆")
+	ok(b.a == 1.0 and b.things.size() == 5, "背景没全露，或者牛车不是 5 辆")
 	# 往东出镇：慢慢换成原来的远景，不会两套都没有
 	for x in range(3660, 4100, 20):
 		a.sync_parallax(home + Vector2(x, 199))
@@ -136,7 +140,7 @@ func _scenery() -> void:
 
 	# 最前面的剪影按街换；贴在外墙上的东西进屋时淡掉，只淡这一栋的
 	var one := func(n: String) -> Dictionary: return s.wides.filter(func(w): return w.path.ends_with("/%s.png" % n))[0]
-	for w in s.wides: if w.spec.over[0] == "最前": ok(w.spec.cam_y[1] <= w.at.y + w.size.y - home.y - 270.0, "%s 的平底会露出来" % w.path)
+	for w in s.wides: if w.spec.over[0] == "最前": ok(w.spec.fade_y[3] <= w.at.y + w.size.y - home.y - 270.0, "%s 的平底会露出来" % w.path)
 	for q in [["漂姐家门口", 1.0, 0.0], ["面铺门口", 0.0, 1.0], ["泥场梯脚", 0.0, 0.0]]:
 		main.enter_at(q[0])
 		main.snap_cam()
@@ -163,7 +167,125 @@ func _scenery() -> void:
 	for n in range(1, s.over.get_child_count()):
 		ok(int(s.over.get_child(n - 1).get_meta("order")) < int(s.over.get_child(n).get_meta("order")), "跨块的图次序乱了")
 
-	# 来回跨块：节点不能越积越多
+	print("TOWN 背景 8 层、跨块的图 %d 张" % s.wides.size())
+	await _laps()
+
+# ---------------------------------------------------------------- 新背景（--newlook）
+func _newlook() -> void:
+	var a: Node2D = main.area
+	var b: Node2D = a.backdrop
+	var s: Node2D = a.stream
+	var home: Vector2 = a.book.home_at
+	ok(main.newlook and b.spec.layers.size() == 15 and b.pics.all(func(q): return q.texture != null and Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 15 层，或者图没到")
+	ok(b.pics.all(func(q): return q.material is CanvasItemMaterial and (q.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD) == (str(q.name).get_slice("_", 0) in ["云丝", "光晕"])), "叠法不对：只有云丝和光晕是加法，旧的光也不该挂到新背景上")
+	# 镜头走到哪都不露底、不露边。天是满的而且盖满一屏，就不会露底；别的层，左右盖满，图的上下两条边要么在画面外、要么那一行是空的、要么被前面的层挡住
+	var im := {}
+	for q in b.pics:
+		im[q] = q.texture.get_image()
+		if im[q].is_compressed(): im[q].decompress()
+	var solid := func(q: Sprite2D, x: int, y: int) -> bool:
+		return x >= 0 and y >= 0 and x < im[q].get_width() and y < im[q].get_height() and im[q].get_pixel(x, y).a > 0.5
+	var sky: Sprite2D = b.pics[0]
+	ok(range(0, im[sky].get_height()).all(func(y): return range(0, im[sky].get_width(), 3).all(func(x): return solid.call(sky, x, y))), "天上有洞")
+	var shots := 0
+	for x in range(-2060, 5001, 124): for y in range(-290, 481, 35):
+		var cam := Vector2(x, y)
+		b.sync(home + cam, cam, 1.0)
+		shots += 1
+		for i in b.pics.size():
+			var l: Dictionary = b.spec.layers[i]
+			var q: Sprite2D = b.pics[i]
+			var got: Vector2 = q.position - home - cam
+			var size: Vector2 = q.region_rect.size
+			ok(got == Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 181) * l.speed[1])), "%s 镜头在 %s 摆在 %s" % [l.name, cam, got]) if got != Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 181) * l.speed[1])) else null
+			if i == 0 and (got.y > 0 or got.y + size.y < 270) or not b.spans(i, home.x + x, home.x + x + 480.0): ok(false, "%s 盖不满，镜头在 %s，图在 %s" % [l.name, cam, got])
+			for row in ([] if i == 0 else [0, int(size.y) - 1]):
+				var sy := int(got.y) + int(row)
+				var out: bool = sy < 1 or sy > 268
+				if out: continue
+				for sx in range(0, 480, 4):
+					if not solid.call(q, sx - int(got.x), row) or not solid.call(q, sx - int(got.x) + 3, row): continue
+					if row == 0 and l.name != "光晕": continue          # 山尖、烟囱顶本来就在第一行
+					var hid := false
+					for j in range(i + 1, b.pics.size()):
+						if b.spec.layers[j].get("add", false): continue
+						var o: Vector2 = b.pics[j].position - home - cam
+						if solid.call(b.pics[j], sx - int(o.x), sy - int(o.y)): hid = true
+					if not hid:
+						ok(false, "%s 露出平平的%s边，镜头在 %s，屏幕 (%d, %d)" % [l.name, "上" if row == 0 else "下", cam, sx, sy])
+						break
+	ok(b.a == 1.0, "背景没全露")
+
+	# 会动的：21 件，加上远处小集市的 7 件，照说明里的式子走
+	ok(b.things.size() == 28, "会动的该有 28 件，有 %d" % b.things.size())
+	var folk: Array = b.things.filter(func(c): return c.spec.has("road") and c.spec.get("fades", false))
+	ok(folk.size() == 6, "桥上赶路的该有 6 件")
+	var carts: Array = b.things.filter(func(c): return c.spec.has("road") and c.spec.dx == 0 and not c in folk)
+	var sand: Array = b.things.filter(func(c): return c.spec.has("road") and c.spec.dx != 0)
+	for t in range(0, 400, 7):
+		for c in b.things:
+			b.place(c, t)
+			var n: Sprite2D = c.node
+			ok(n.frame == (int(c.spec.start) + int(t * 1000.0 / c.spec.ms)) % int(c.spec.cells), "%s 帧不对" % c.spec.pic) if n.frame != (int(c.spec.start) + int(t * 1000.0 / c.spec.ms)) % int(c.spec.cells) else null
+			if c.spec.has("orbit"):
+				var o: Dictionary = c.spec.orbit
+				var k: float = TAU * (o.start + t / o.sec)
+				var want := Vector2(o.at[0] + o.r[0] * cos(k) - 3.5, o.at[1] + o.r[1] * sin(k) - 2.0)
+				if n.position.distance_to(want) > 1.5 or (n.z_index < 0) != (sin(k) < 0.0) or n.flip_h != (sin(k) > 0.0): ok(false, "第 %d 秒远鸟飞错了：%s，该在 %s" % [t, n.position, want])
+		for i in carts.size():
+			var gap: float = sand[i].node.position.x - carts[i].node.position.x
+			if gap != sand[i].spec.dx or sand[i].node.get_index() > carts[i].node.get_index(): ok(false, "第 %d 秒沙没跟着车，或者画到了车前面" % t)
+			if carts[i].node.position.x < carts[i].spec.from or carts[i].node.position.x > carts[i].spec.to: ok(false, "车走出了路")
+	for c in carts:                              # 往左的往左、往右的往右，每秒 5 像素
+		b.place(c, 1.0)
+		var x0: float = c.node.position.x
+		b.place(c, 11.0)
+		ok(c.node.position.x - x0 == (50.0 if c.spec.flip else -50.0), "车 10 秒走了 %s" % (c.node.position.x - x0))
+	for c in folk:                               # 桥上的：从一头走到另一头，脚一直在桥面上
+		var span: float = c.spec.to - c.spec.from
+		for t in range(0, int(span / c.spec.speed) + 20, 3):
+			b.place(c, t)
+			var foot: float = c.node.position.y + c.spec.h - 1.0
+			var x: float = c.node.position.x
+			var line: float = b._road_y(c.road, x + c.spec.mid)
+			if absf(foot - line) > 1.0 or x < c.spec.from or x > c.spec.to: ok(false, "%s 第 %d 秒离了桥，在 (%d, %d)，桥面 %.1f" % [c.spec.pic.get_file(), t, x, foot, line])
+	# 走近集市：小集市那一层淡到几成，桥上的旗、烟和人就是几成；别的不跟着
+	for x in [4400, 4437, 4460, 4424]:
+		b.sync(home + Vector2(x, 181), Vector2(x, 181), 1.0)
+		for c in b.things:
+			var want: float = b.pics[b.spec.layers.find_custom(func(l): return l.name == "沙尘")].self_modulate.a if c.spec.get("fades", false) else 1.0
+			if not is_equal_approx(c.node.self_modulate.a, want): ok(false, "镜头在 %d，%s 露 %.2f，该是 %.2f" % [x, c.spec.pic.get_file(), c.node.self_modulate.a, want])
+		ok(is_equal_approx(b.pics[b.spec.layers.find_custom(func(l): return l.name == "沙尘")].self_modulate.a, {4400: 1.0, 4437: 0.5, 4460: 0.0, 4424: 1.0}[x]), "镜头在 %d，小集市淡得不对" % x)
+
+	# 从集市跑回镇子：离得远时整套放掉了，看得见之前读好
+	main.enter_at("sand_ji_s3/挂铺二右")
+	main.snap_cam()
+	await f(20)
+	ok(s.back_state == s.OFF and b.pics.all(func(q): return q.texture == null), "人在集市里头，新背景还占着内存")
+	main.enter_at("sand_ji_s2/大台阶口")
+	main.snap_cam()
+	await f(10)
+	ok(s.back_state == s.OFF, "桥中间还不该读")
+	s.stats.late = 0
+	s.stats.tick_us.clear()
+	p.sim = {"left": true, "run": true}
+	var on_at := INF
+	var seen_at := INF
+	for i in 60 * 24:
+		await f(1)
+		if s.back_state == s.ON and on_at == INF: on_at = a.origin.x - home.x
+		if b.visible and seen_at == INF: seen_at = a.origin.x - home.x
+		if p.position.x - home.x < 4300.0: break
+	p.sim = {}
+	ok(seen_at < on_at and on_at < INF and s.stats.late == 0, "背景在镜头 %.0f 才读好，%.0f 就看得见了，缺图 %d 帧" % [on_at, seen_at, s.stats.late])
+	var us: Array = s.stats.tick_us
+	us.sort()
+	print("TOWN 新背景 %d 个镜头位置；镜头在 %.0f 时读好，%.0f 才露出来；这一路主线程管图最慢一帧 %.1f 毫秒" % [shots, on_at, seen_at, us[-1] / 1000.0])
+	await _laps()
+
+## 来回跨块：节点不能越积越多
+func _laps() -> void:
+	var a: Node2D = main.area
 	var base := {}
 	for lap in 7:
 		for n in ["sand_zhenxi/装车台左", "面铺门口", "sand_yaopo/坡顶", "sand_tukeng/坑底", "sand_ji_s3/挂铺二右", "sand_qu_s2/深井口", "漂姐家门口"]:
@@ -176,7 +298,119 @@ func _scenery() -> void:
 			var now := [Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)]
 			if lap == 1: base[n] = now
 			if lap == 6: ok(now[0] <= base[n][0] + 2 and now[1] <= base[n][1], "在 %s，第二趟有 %s 个节点（没挂上的 %s），第七趟 %s" % [n, base[n][0], base[n][1], now])
-	print("TOWN 背景 8 层、跨块的图 %d 张、来回七趟节点数 %s" % [s.wides.size(), base.values()])
+	print("TOWN 来回七趟节点数 %s" % [base.values()])
+
+# ---------------------------------------------------------------- 新样子的地面（--newlook）
+func _newground() -> void:
+	var a: Node2D = main.area
+	var s: Node2D = a.stream
+	ok(main.newlook, "这一份要加 --newlook")
+	# 跨块的图：照左上来光画的影子一张都不许在，光柱四张都是加法
+	var beams := 0
+	for w in s.wides:
+		var n: String = w.path.get_file().get_basename()
+		ok(w.spec.get("look", "new") == "new", "%s 是旧样子的" % w.path)
+		ok(not (n in ["崖影", "树影", "剖影", "墙根"] or n.begins_with("屋影_") or n.contains("_影") and not n.begins_with("影_") or n.contains("_沉")), "旧影子 %s 还叠着" % n)
+		if n.begins_with("光柱"): beams += 1
+	ok(beams == 4, "光柱该有 4 张，有 %d" % beams)
+	# 走到每个地方：该换的图换了，没影子，画面不缺图
+	var swapped := {}
+	for n in ["sand_zhenxi/飞船", "sand_zhenxi/装车台左", "面铺门口", "漂姐家门口", "sand_yaopo/坡顶", "sand_yaopo/旧土洞东", "sand_tukeng/坑底", "sand_tukeng/瓜地口", "sand_ganji/沟底", "sand_ganji/路东头"]:
+		main.enter_at(n)
+		main.snap_cam()
+		await f(30)
+		for b in s.blocks:
+			if b.state != s.ON: continue
+			for path: String in b.sprites.map(func(q): return q.path) + s._refs.keys():
+				var fresh: String = path.replace("res://art/areas/", "res://art/newlook/areas/")
+				if path.begins_with("res://art/areas/") and ResourceLoader.exists(fresh): ok(false, "%s 有新图，画的还是旧的" % path)
+				if path.begins_with("res://art/newlook/areas/"): swapped[path] = true
+		for w in s.wides:
+			if w.node and w.spec.get("add", false): ok(w.node.visible == (main.air.sun == null), "%s 和太阳光叠了两层，或者两边都没画" % w.path)
+			if w.node and w.spec.get("add", false): ok(w.node.material is CanvasItemMaterial and w.node.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD, "%s 不是加法" % w.path)
+	for q in ["sand_huaishu/main", "sand_huaishu/cliff", "sand_zhenxi/main", "sand_zhenxi/cliff", "sand_zhenxi/lower", "sand_yaopo/main", "sand_yaopo/cliff", "sand_tukeng/main", "sand_tukeng/cliff", "sand_ganji/main", "sand_ganji/cliff", "sand_ganji/lower", "sand_ganji/props/沟里的筐"]:
+		ok(swapped.has("res://art/newlook/areas/%s.png" % q), "新的 %s 一次也没画出来" % q)
+	ok(s.look("res://art/areas/sand_yaopo/feet.png").contains("/newlook/") and s.look("res://art/areas/sand_ji_s1/main.png") == "res://art/areas/sand_ji_s1/main.png", "没画新图的地方该用原来的")
+	for q in town.props:
+		if q.shadow and str(q.spec.get("house", "")) == "": ok(q.shadow.texture == null, "%s 的旧影子还在" % q.spec.id)
+	ok(a.touches[0].tex.resource_path.begins_with("res://art/newlook/"), "碎瓦坡的草和罐子还是旧图")
+	# 走近集市：远处的小集市淡掉，底下垫的那张没有它，贴在上面的牛车不跟着淡
+	var i_sand: int = a.backdrop.spec.layers.find_custom(func(l): return l.has("fade_x"))
+	var sand: Sprite2D = a.backdrop.pics[i_sand]
+	for q in [["sand_tukeng/瓜地口", 1.0], ["sand_ganji/沟东沿", 0.0], ["sand_ganji/路西头", 1.0]]:
+		main.enter_at(q[0])
+		main.snap_cam()
+		await f(5)
+		ok(absf(sand.self_modulate.a - q[1]) < 0.01 and sand.modulate.a == 1.0 and a.backdrop.a == 1.0, "%s 远处的小集市露 %.2f，该是 %.0f" % [q[0], sand.self_modulate.a, q[1]])
+	# 从飞船跑到瓜地：图都在露脸之前读好
+	main.enter_at("sand_zhenxi/飞船")
+	main.snap_cam()
+	await f(60)
+	s.stats.late = 0
+	p.sim = {"right": true, "run": true}
+	var x0: float = p.position.x
+	for i in 60 * 30:
+		await f(1)
+		if p.position.x - a.book.home_at.x > 1300.0: break
+	p.sim = {}
+	ok(p.position.x > x0 + 1500.0 and s.stats.late == 0, "一路跑过去缺图 %d 帧，跑到 %.0f" % [s.stats.late, p.position.x - a.book.home_at.x])
+	print("TOWN 新地面：换了 %d 张，跨块的 %d 张" % [swapped.size(), s.wides.size()])
+
+# ---------------------------------------------------------------- 脚底在屏幕上多高
+func _foot() -> void:
+	var a: Node2D = main.area
+	var home: Vector2 = a.book.home_at
+	for q in [["sand_zhenxi/飞船", 224], ["sand_zhenxi/装车台左", 224], ["sand_zhenxi/车马店门口", 224], ["sand_zhenxi/沟里", 203], ["下街西口", 203], ["漂姐家门口", 203], ["面铺门口", 203], ["sand_yaopo/窑口", 203], ["sand_yaopo/老窑井脚", 203], ["sand_yaopo/坑西沿", 224], ["sand_yaopo/旧土洞东", 203], ["sand_tukeng/坑底", 203], ["sand_tukeng/瓜地口", 224],
+			["sand_ganji/路西头", 224], ["sand_ganji/沟东沿", 224], ["sand_ji_s2/糖铺门口", 203], ["sand_ji_x3/驴坡脚", 203], ["sand_qu_s1/上西口", 203]]:
+		main.enter_at(q[0])
+		main.snap_cam()
+		await f(30)
+		var want: float = q[1]
+		ok(absf(a.foot_at(p.position) - want) < 0.6, "%s 脚底该在 %d，是 %.1f" % [q[0], want, a.foot_at(p.position)])
+		var free: Rect2 = a.cam_box(p.position)
+		var y: float = p.position.y - want
+		if y > free.position.y and y < free.end.y - 270.0: ok(absf(p.position.y - main.cam_pos.round().y - want) <= 1.5, "%s 人在屏幕上的高度是 %.1f" % [q[0], p.position.y - main.cam_pos.y])
+	# 变得有多陡：人挪 1 像素，脚底高度最多跟着变 0.4 像素
+	for x in range(-2050, 5600, 5): for y in range(100, 780, 40):
+		var at := home + Vector2(x, y)
+		var now: float = a.foot_at(at)
+		if absf(a.foot_at(at + Vector2(1, 0)) - now) > 0.2 or absf(a.foot_at(at + Vector2(0, 1)) - now) > 0.4: ok(false, "脚底高度在 %s 变得太急" % (at - home))
+	# 走过、快走过每一处交界：镜头不跳，比人多挪的不超过 1 像素；停在中间镜头也停得住
+	var most := 0.0
+	var extra := 0.0
+	for way in [["sand_zhenxi/车马店口", 8.0], ["下街西口", -900.0], ["窑口_东", 2700.0], ["sand_yaopo/坑西沿", 2300.0], ["sand_ganji/沟东沿", 5700.0], ["sand_ji_s1/车棚梯脚", 4900.0]]:
+		for fast in [false, true]:
+			if way[0] == "窑口_东":
+				p.place(Vector2(home.x + 2250.0, a.floor_y(home.x + 2250.0, home.y + 250.0, 160.0) - 1.0))
+			else: main.enter_at(way[0])
+			main.snap_cam()
+			await f(20)
+			var goal: float = home.x + way[1]
+			var dir := signf(goal - p.position.x)
+			var cam: Vector2 = main.cam_pos
+			var feet := p.position
+			var peak := 0.0
+			for i in 60 * 12:
+				p.sim = {("right" if dir > 0 else "left"): true, "run": fast}
+				if not fast: p.sim.erase("run")
+				await get_tree().process_frame
+				var step: Vector2 = main.cam_pos - cam
+				peak = maxf(peak, p.position.distance_to(feet))
+				most = maxf(most, step.length())
+				extra = maxf(extra, step.length() - peak)
+				cam = main.cam_pos
+				feet = p.position
+				if (goal - p.position.x) * dir <= 0.0: break
+			ok((goal - p.position.x) * dir <= 0.0, "从 %s 走不到 %.0f，停在 %s" % [way[0], way[1], p.position - home])
+			p.sim = {}
+	ok(most <= 6.0 and extra <= 1.0, "镜头一帧挪了 %.1f 像素，比人一帧最多挪的还多 %.1f" % [most, extra])
+	p.place(Vector2(home.x - 360.0, a.floor_y(home.x - 360.0, home.y + 400.0, 40.0) - 1.0))
+	main.snap_cam()
+	await f(60)
+	var rest: Vector2 = main.cam_pos
+	await f(60)
+	ok(main.cam_pos.distance_to(rest) < 0.05 and absf(a.foot_at(p.position) - 213.5) < 8.0, "站在交界中间，镜头自己还在动")
+	print("TOWN 交界六处来回：镜头一帧最多挪 %.2f 像素" % most)
 
 # ---------------------------------------------------------------- 走
 func _walk() -> void:

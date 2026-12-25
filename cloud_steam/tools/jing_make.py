@@ -30,37 +30,71 @@ def put(src, name, cut=True):
 
 
 # ---------------------------------------------------------------- 背景
-far = {"zero": [-2060, 199], "reach": [-2060, 3660, -290, 480], "layers": [], "roads": {}, "carts": []}
+far = {"zero": [-2060, 199], "reach": [-2060, 3660, -290, 480], "layers": [], "roads": {}, "things": []}
 for l in read(BG / "层.json")["层"]:
     pic, _, size = put(BG / f"{l['名']}.png", "远/" + l["名"], False)
     assert size == [l["宽"], l["高"]], l
-    far["layers"].append({"name": l["名"], "pic": pic, "speed": l["速"], "at": [l["x"], l["y"]], **({"loop": True} if l.get("左右循环") else {})})
+    far["layers"].append({"name": l["名"], "pic": pic, "speed": l["速"], "at": [l["x"], l["y"]], "size": size, **({"loop": True} if l.get("左右循环") else {})})
 road = read(BG / "路.json")
 for k in ("西", "东"): far["roads"][k] = road[k]
 for c in read(BG / "件.json")["件"]:
     pic, _, _ = put(BG / f"{c['名']}.png", "远/" + c["名"], False)
     side = "东" if c["翻"] else "西"
-    far["carts"].append({"layer": c["层"], "pic": pic, "w": c["帧宽"], "h": c["帧高"], "cells": c["帧数"], "ms": c["毫秒"], "speed": c["像素每秒"], "x": c["例x"] + c["帧宽"] // 2, "dir": 1 if c["翻"] else -1, "road": side})
+    half = c["帧宽"] // 2
+    far["things"].append({"layer": c["层"], "pic": pic, "w": c["帧宽"], "h": c["帧高"], "cells": c["帧数"], "ms": c["毫秒"], "flip": bool(c["翻"]), "road": side, "speed": c["像素每秒"], "x": c["例x"], "mid": half, "from": road[side][0][0] - half, "to": road[side][-1][0] - half})
+
+# 大太阳逆光的新背景（--newlook 才用）：七层，不循环
+NEW = BG / "逆光"
+# 往东接到赶集路尽头的几张：画在「接在」那一层的后头一位。里头「沙尘_没有小集市」垫在「沙尘」底下，走近集市时上面那张淡掉，远处的小集市就没了
+MORE = SRC / "逆光/陶瓦镇/sand_ganji/背景"
+EAST, SWAP = 5000, [4424, 4450]
+new = {"zero": [-2060, 181], "reach": [-2060, EAST, -290, 480], "own_light": True, "layers": [], "roads": {k: v for k, v in read(NEW / "路.json").items() if k != "说明"}, "things": []}
+more = read(MORE / "层.json")["层"]
+for first in read(NEW / "层.json")["层"]:
+    for l in [first] + [m for m in more if m["接在"] == first["名"]]:
+        pic, _, size = put((NEW if l is first else MORE) / f"{l['名']}.png", "远新/" + l["名"], False)
+        assert size == [l["宽"], l["高"]], l
+        new["layers"].append({"name": l["名"], "pic": pic, "speed": l["速"], "at": [l["x"], l["y"]], "size": size, **({"add": True} if l.get("叠亮") else {}), **({"fade_x": SWAP} if l["名"] == "沙尘" else {})})
+parts = read(NEW / "件.json")
+parts = parts["件"] + [c | {"淡": True} for c in parts["件_跟着淡"]]      # 后一份属于远处的小集市，跟着「沙尘」一起淡
+cart_w = {c["名"]: c["帧宽"] for c in parts}
+for c in parts:
+    assert "速" not in c, c                       # 说明里留了「自己的速度」，还没有哪件用；用了要在 backdrop.gd 里加
+    pic, _, size = put(NEW / f"{c['名']}.png", "远新/" + c["名"], False)
+    assert size == [c["帧宽"] * c["帧数"], c["帧高"]], c
+    t = {"layer": c["层"], "pic": pic, "w": c["帧宽"], "h": c["帧高"], "cells": c["帧数"], "ms": c["毫秒"], "start": c.get("开始帧", 0), "flip": bool(c.get("翻")), **({"fades": True} if c.get("淡") else {})}
+    if c.get("走"): t |= {"road": c["走"], "speed": c["像素每秒"], "x": c["例x"], "from": c["从到"][0], "to": c["从到"][1], "mid": cart_w[c.get("跟着", c["名"])] // 2, "foot": 1, "dx": c.get("差x", 0)}
+    elif "绕" in c: t["orbit"] = {"at": c["绕"]["心"], "r": c["绕"]["半径"], "sec": c["绕"]["几秒一圈"], "start": c["绕"]["起点"]}
+    else: t |= {"at": [c["x"], c["y"]], **({"sway": c["晃"]} if "晃" in c else {})}
+    new["things"].append(t)
 
 # ---------------------------------------------------------------- 跨块的大图，从后往前
 wide = []
 
 
+LIT = SRC / "逆光"
 def add(layer, src, name, at, over, **more):
+    """look = old / new：只在旧样子 / 新样子（main.newlook）里有。逆光/ 里有同名的图就两份都拷"""
+    lit = LIT / src.relative_to(SRC)
+    if "look" not in more and lit.exists() and "_层" not in lit.parts:
+        add(layer, src, name, at, over, look="old", **more); add(layer, lit, "新/" + name, at, over, look="new", **more); return
     pic, cut, size = put(src, name)
     wide.append({"layer": layer, "pic": pic, "at": [at[0] + cut[0], at[1] + cut[1]], "size": size, "over": over, **more})
 
 
 L = ZH / "_层"
 where = lambda n: read(L / f"{n}.json")
-layer = lambda n, over, **more: add(n.split("_")[0], L / f"{n}.png", "镇/" + n, where(n), over, **more)
+SHADE = lambda n: n in ("崖影", "树影", "剖影", "墙根") or n.startswith("屋影_") or any(t in ("影", "沉", "光") for t in n.split("_")[1:])      # 照左上来光画的影子，新样子里不叠
+layer = lambda n, over, **more: add(n.split("_")[0], L / f"{n}.png", "镇/" + n, where(n), over, **({"look": "old"} if SHADE(n) else {}), **more)
 bits = {}
 for n, b in read(ZH / "件.json").items(): bits.setdefault(b["层"], []).append((n, b))
 def bit(kind, over):
     for n, b in bits.pop(kind): add(n, ZH / f"件/{n}.png", "镇/件/" + n, [b["x"], b["y"]], over)
 
 po = {l["文件"][:-4]: l for l in read(PO / "层.json")["层"]}
-def slope(n, over): add(n, PO / f"{n}.png", "坡/" + n, [1440 + po[n]["at"][0], -270 + po[n]["at"][1]], over, ref=1440, speed=po[n]["speed"][0])
+OUT_Y = lambda d: [d.get("淡入从", -9999), d.get("淡入到", -9998), d["淡出从"], d["淡出到"]]
+FADE = {l["层"]: OUT_Y(l["淡"]) for l in read(L / "说明.json")["从后到前"] if "淡" in l}
+def slope(n, over): add(n, PO / f"{n}.png", "坡/" + n, [1440 + po[n]["at"][0], -270 + po[n]["at"][1]], over, ref=1440, speed=po[n]["speed"][0], **({"fade_y": OUT_Y(po[n]["淡"])} if "淡" in po[n] else {}))
 
 for n, v in (("后二", .6), ("后一", .82)):
     slope(n, [n, 0])
@@ -93,19 +127,26 @@ for p in PLACES:
     if (L / f"{p}_前.png").exists(): layer(p + "_前", ["main", 10])
 bit("人前", ["main", 10])
 slope("最前", ["最前", 0])
-layer("最前_上街", ["最前", 0], ref=2590, speed=1.35, cam_y=[-9999, 30])
-layer("最前_树下", ["最前", 0], ref=2590, speed=1.35, cam_y=[165, 9999])
+layer("最前_上街", ["最前", 0], ref=2590, speed=1.35, fade_y=FADE["最前_上街"])
+layer("最前_树下", ["最前", 0], ref=2590, speed=1.35, fade_y=FADE["最前_树下"])
 assert not bits, bits.keys()
-for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），先淡掉
-    if w["over"][0] == "最前": w["cam_y"] = [w.get("cam_y", [-9999])[0], min(w.get("cam_y", [0, 9999])[1], w["at"][1] + w["size"][1] - 270)]
+# 新样子才有的：照进地下的光柱（加法，盖在地面上），集市开头那一段地（那边还没重画，不盖上是一刀竖切）
+for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/sand_zhenxi", -1960, 0), "yaopo": ("陶瓦镇/sand_yaopo", 1440, -270), "tukeng": ("陶瓦镇/sand_tukeng", 3100, 220), "ganji": ("陶瓦镇/sand_ganji", 4040, 40)}.items():
+    if (LIT / d / "影.png").exists(): add("影", LIT / d / "影.png", "新/影_" + blk, [x, y], ["main", 1], look="new")       # 地上的东西落的影子，不透明
+    if (LIT / d / "光柱.png").exists(): add("光柱", LIT / d / "光柱.png", "新/光柱_" + blk, [x, y], ["main", 2], look="new", add=True)       # 开了会动的太阳光（air.gd 的 sun）就归它画，stream.gd 这边不露
+add("地", LIT / "陶瓦镇/sand_ganji/东头_接长.png", "新/赶集路东头", [5240, 340], ["main", 0], look="new")
+for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），之前要淡完
+    if w["over"][0] == "最前": assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w
 
 for p in OUT.rglob("*.png"):
     if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
 left = {p.stem for p in L.glob("*.png")} - {Path(w["pic"]).stem for w in wide}
 rows = lambda a: "[\n  " + ",\n  ".join(json.dumps(x, ensure_ascii=False) for x in a) + "\n ]"
-(ROOT / "data/maps/sand_jing.json").write_text('{\n "_comment": "tools/jing_make.py 生成，不要手改。写法看 scripts/backdrop.gd（far）和 scripts/stream.gd 的 wides（wide）",\n "slots": ["后二", "后一"],\n "far": '
-    + json.dumps(far, ensure_ascii=False) + ',\n "wide": ' + rows(wide) + "\n}\n")
+(ROOT / "data/maps/sand_jing.json").write_text('{\n "_comment": "tools/jing_make.py 生成，不要手改。写法看 scripts/backdrop.gd（far、far_new）和 scripts/stream.gd 的 wides（wide）",\n "slots": ["后二", "后一"],\n "far": '
+    + json.dumps(far, ensure_ascii=False) + ',\n "far_new": ' + json.dumps(new, ensure_ascii=False) + ',\n "wide": ' + rows(wide) + "\n}\n")
 mb = sum(w["size"][0] * w["size"][1] * 4 for w in wide) / 1048576
-fm = sum(Image.open(ROOT / l["pic"][6:]).size[0] * Image.open(ROOT / l["pic"][6:]).size[1] * 4 for l in far["layers"]) / 1048576
-print(f"背景 {len(far['layers'])} 层 {fm:.0f} MB（一直在），牛车 {len(far['carts'])} 辆；跨块的大图 {len(wide)} 张 {mb:.0f} MB，走近了才读，其中 {sum('later' in w for w in wide)} 张要加 --later")
+def weigh(f):
+    s = [Image.open(ROOT / p[6:]).size for p in sorted({x["pic"] for x in f["layers"] + f["things"]})]
+    return f"{len(f['layers'])} 层、会动的 {len(f['things'])} 件，{sum(w * h * 4 for w, h in s) / 1048576:.1f} MB"
+print(f"背景：旧的 {weigh(far)}；新的（--newlook）{weigh(new)}，用哪套读哪套；跨块的大图 {len(wide)} 张 {mb:.0f} MB，走近了才读，其中 {sum('later' in w for w in wide)} 张要加 --later")
 print("没用上的（切开过的整张）：" + "、".join(sorted(left)))
