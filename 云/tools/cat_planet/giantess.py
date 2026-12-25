@@ -571,8 +571,6 @@ def variant_c(B=None, coat='奶咖'):
     tshirt(f, B, 46, 62); shorts(f, B, 33, 14)
     f.light(tooth=(4, .13), fur=('fur', 'pale', 'dark'), seed=4)
     cx = B['cx']; c = f.mat == f.R('cloth')
-    for x0, y0, x1, y1 in ((-22, 66, -10, 62), (-20, 60, -11, 58), (21, 66, 11, 62), (20, 60, 12, 58), (-8, 52, 8, 52)):   # 绷出来的横褶
-        f.line((cx + x0, FLOOR - y0), (cx + x1, FLOOR - y1), 'cloth', 1, clip=c)
     c3 = f.mat == f.R('cloth3')
     f.line((cx + 1, FLOOR - 31), (cx + 1, FLOOR - 20), 'cloth3', 1, clip=c3)
     th = c3 & f.mask(*THIGH)
