@@ -183,17 +183,7 @@ def stakes(c):
     # 目镜挂在桩顶：一片青色的半透明小方片
     t = int(gy(104)) - 58
     c.put(c.rect(105, t - 6, 111, t - 1), CYX, 1); c.put(c.rect(106, t - 5, 107, t - 5), CY, 0); c.put(c.rect(102, t, 107, t), TECHD, 0)
-    # 牌子：「进田请摘项圈」——画一个项圈和一个往右的箭头
     X, Y = c.XX, c.YY
-    px, py = 24, G - 50
-    c.put(c.rect(px + 14, py + 20, px + 16, G), WOOD, np.where(X == px + 14, 1., -1.))
-    bd = c.rect(px, py, px + 31, py + 21); c.put(bd, CREAM, q(.7 * bnoise(X, Y, 9, 6, 81)) - 1. * spots(X, Y, 6, 8, 82, .6))
-    c.put(bd & ~shrink(bd, 1), WOOD, np.where((Y == py) | (X == px), 1., -1.))
-    ring = c.ell(px + 4, py + 4, px + 14, py + 13) & ~c.ell(px + 6, py + 6, px + 12, py + 11); c.put(ring, INK, 0)
-    c.put(c.pts([(px + 9, py + 13)]), CYD, 0)
-    c.put(c.rect(px + 17, py + 8, px + 24, py + 9) | c.poly([(px + 24, py + 5), (px + 28, py + 8.5), (px + 24, py + 12)]), RED, 0)
-    scribble(c, px + 4, py + 16, 24, 2, INK, 83, gap=2, on=bd)
-    c.cast(bd, 1, 2, 1.)
     # 桩脚边：公文包、饭盒、一双脱下来的小靴子
     y = int(gy(110))
     bag = c.rrect(110, y - 9, 122, y - 1, 1); c.put(bag, WOODD, np.where(Y == y - 9, 1., 0.) - 1. * (X > 117)); c.put(c.rect(114, y - 11, 118, y - 10), WOODD, -1); c.put(c.pts([(116, y - 6)]), YEL, 1)
@@ -342,7 +332,7 @@ def swing(c, x0=640):
     return big, small
 
 
-# ---------------------------------------------------------------- 稻草人和信
+# ---------------------------------------------------------------- 稻草人
 def scarecrow(c, sx):
     """稻草人：套着保安的旧制服和帽子。本来是吓唬人别进田的，现在胳膊上也挂了项圈。能躲。"""
     X, Y = c.XX, c.YY; sy = int(gy(sx)) + 1
@@ -360,13 +350,6 @@ def scarecrow(c, sx):
     c.put(c.rect(sx + 9, sy - 74, sx + 14, sy - 73), NAVY, -2)
     c.cast(cap_, 0, 2, 1., on=hd)
     collar(c, sx - 17, sy - 52, big=True); collar(c, sx + 18, sy - 52, big=False)
-
-
-def letters(c):
-    """邮差的信：撒在他旁边的草上。"""
-    for x, y, t in ((424, 3, 0), (433, 6, 1), (441, 2, 0), (358, 4, 1)):
-        yy = int(gy(x)) - y
-        m = c.poly([(x, yy), (x + 6, yy - t), (x + 6, yy + 3 - t), (x, yy + 3)]); c.put(m, SH_W, np.where(c.YY <= yy, 1., -1.)); c.put(c.pts([(x + 4, yy + 1 - t)]), RED, 0)
 
 
 # ---------------------------------------------------------------- 小个子（占位）
@@ -494,14 +477,13 @@ def build_main():
     hm, deck = haystack(back, 1030)
     m1, belly1, _ = giant(back, GA, 1, FUR_O, DENIM, 501)                                     # 橘的，背带裤；肚皮上团着一个小个子
     boy(back, belly1[0] - 16, belly1[1] + 3, 1, HAIR_P, SH_W, PT_T, 'loaf')
-    boy(back, 370, int(gy(392)) - 5, 1, HAIR_O, SH_N, SH_N, 'cross')                          # 邮差：信撒了一地
+    boy(back, 370, int(gy(392)) - 5, 1, HAIR_O, SH_N, SH_N, 'cross')                          # 邮差
     m2, _, _ = giant(back, GB, -1, FUR_G, NAVY, 502, cap=True, strap=False, belt=True)         # 保安：帽子扣在脸上
     m3, _, tip3 = giant(back, GC, 1, FUR_C, TEE, 503, arm='up', strap=False)                   # 米色的：举着一枝猫薄荷看
     r = np.random.default_rng(55)
     catnip(back, tip3[0], tip3[1] + 2, 15, 2, r, k0=1)
     boy(back, 900, int(gy(922)) - 5, 1, HAIR_K, SH_Y, PT_K, 'flat')
     boy(back, deck[0], deck[1], 1, HAIR_O, SH_W, PT_T, 'cross', item='horn')                  # 看田的人
-    letters(back)
     front = Lay(MW, 270)
     field_row(front, 60, MW - 60, 202, 5, 12, k0=0, step=2.6, mass=4, flat=[(a, b, .6 if b - a > 60 else .25) for a, b, _ in flats])
     return back, front
