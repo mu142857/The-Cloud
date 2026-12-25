@@ -5,6 +5,7 @@ extends Node2D
 ##   flow    [{id, line 脚下的地, a, b 从哪到哪, crowd: {哪一段: 0 没人 / 1 零星 / 2 不断 / 3 挤 / 4 要侧身}, way}]
 ##   keepers [{shop, x, y, when 哪几段, facing, house 站在哪栋房子前面}]
 ##   houses  [{id, x0, x1, y}]：站在房子前面的人，她进了屋就跟着前墙一起淡
+##           clear [[从, 到]]：这一段不站人（前头有东西挡着脸），走过去可以
 ##           ahead x：这一段被截短的时候（大秤挡着），最前头单独站一个，朝右，轮到他过秤
 ## 站着的人让开的地方：警察、摊主、有名字的人，还有梯口和能按的地方（见 _busy_spots）
 ## 每个人都是「现在第几秒」的函数：站着的一直站着，走动的在两处之间来回，到了站一会儿再回头。所以走远了不用记，回来接得上。
@@ -55,6 +56,7 @@ func reset() -> void:
 	people.clear()
 	var part: String = area.main.part
 	var keep_off := _busy_spots(part)
+	for f in spec.flow: for q in f.get("clear", []): keep_off.append(Vector3((q[0] + q[1]) / 2.0, _y(f.line, (q[0] + q[1]) / 2.0), (q[1] - q[0]) / 2.0))
 	var mine := []                                  # 已经站了人的地方，[x, y]
 	var keepers: Array[Dictionary] = []
 	for k in spec.keepers:

@@ -101,6 +101,7 @@ static func make(type: String) -> Thing:
 		"lean": return Lean.new()
 		"ropeladder": return RopeLadder.new()
 		"deck": return Deck.new()
+		"bough": return Bough.new()
 	push_error("没有这种：" + type)
 	return Thing.new()
 
@@ -289,6 +290,11 @@ func nudge(prop: String, to: Vector2) -> void:
 		if id != prop and not id.ends_with("/" + prop): continue
 		var node: Variant = area.town.props[area.town._index[id]].node
 		if is_instance_valid(node) and node is Sprite2D: node.offset = to
+
+## 跨块的大图里的一件（拴在树枝上的秋千、陶铃），往下挪几像素。没读进来的就算了
+func hung(layer: String, down: int) -> void:
+	for w: Dictionary in area.stream.wides:
+		if w.node != null and is_instance_valid(w.node) and str(w.spec.layer) == layer: w.node.position.y = w.at.y + down
 
 func cell(c: Array, x: float, y: float) -> void: part(c[0], c[1], c[2], c[3], x, y)
 
@@ -982,6 +988,89 @@ class Deck extends Thing:
 		host.strip(d.deck, int(d.deck_top), int(d.x0), _ys)
 		if d.has("cord"): host.cell(d.cord.cell, d.cord.at[0], float(d.cord.at[1]) + roundi(off(d.cord.x)))      # 拴着这块台子的绳，跟着往下坠
 	func paint_lit(on: Node2D) -> void: for h in hangs: h.paint_lit(on, host.tex)
+
+# ================================================================ 能站的树枝
+## 一头长在树干上，越往梢上走沉得越多，跳上去整根上下颤几下。梢上那团叶子跟着沉，每一小簇抖得不一样；拴在枝上的秋千、陶铃跟着上下；掉两三片叶子。
+## x0、x1 = 能站的那段；tip、root = 从梢到根，根那头一点不动。叶子那张盖在原画上面，停着的时候和原画一样
+class Bough extends Thing:
+	const CLUMP := 7                           # 一簇叶子多宽
+	var a := Vector2.ZERO                      # 梢沉多少、速度
+	var q := Vector2.ZERO                      # 叶子抖多大、速度
+	var leaves: Array[Array] = []              # 掉着的叶子：[从哪列掉, 多高, 从第几拍开始飘, 落地以后还躺多久, 什么颜色]
+	var low := 0.0                             # 拴着的那几件上次挪了几像素（加起来，变了才挪）
+	var ys := PackedInt32Array()
+	func rule() -> String: return "树枝"
+	func setup() -> void: box = Rect2(float(d.leaf_at[0]) - 8.0, float(d.y) - 60.0, float(d.root) - float(d.leaf_at[0]) + 40.0, float(d.ground) - float(d.y) + 70.0)
+	func settle() -> void:
+		a = Vector2.ZERO
+		q = Vector2.ZERO
+		leaves.clear()
+		rest = true
+		_carry()
+	func _carry() -> void:
+		var sum := 0.0
+		for h: Array in d.hold: sum += roundi(off(h[1])) * (1.0 + float(h[1]) / 1000.0)
+		if sum == low: return
+		low = sum
+		for h: Array in d.hold: host.hung(h[0], roundi(off(h[1])))
+	func reach(x: float) -> float: return clampf((float(d.root) - x) / (float(d.root) - float(d.tip)), 0.0, 1.0)
+	func off(x: float) -> float: return a.x * pow(reach(x), float(r.bow))
+	func floor_y(x: float) -> float: return float(d.y) if x >= float(d.x0) and x < float(d.x1) else INF
+	func sag(x: float) -> float: return off(x) if floor_y(x) != INF else 0.0
+	func stand(x: float) -> int: return int(d.y) + roundi(sag(x))
+	func step(dt: float) -> bool:
+		var to := 0.0
+		for b: Body in host.who:
+			if not b.ground or not carries(Vector2(b.x, b.y)):
+				if b.on == self:                   # 走开、跳起来：枝子往上弹
+					b.on = null
+					b.foot = -1
+					q.y += 9.0 * b.weight
+				continue
+			rest = false
+			var k := (0.3 + 0.7 * reach(b.x)) * b.weight
+			to = maxf(to, float(r.press) * k)
+			var foot := int(b.x / 14.0)
+			if b.hit > 0.0:
+				a.y += b.hit * k * float(r.land) * float(r.freq)
+				q.y += b.hit * k * float(r.leaf) * float(r.leaf_freq)
+				if b.weight >= 1.0: for i in host.rng.randi_range(2, 3): _drop(b.x)
+			elif foot != b.foot:
+				q.y += 14.0 * k
+				if b.on == self and host.rng.randf() < 0.12: _drop(b.x)
+			b.on = self
+			b.foot = foot
+		if rest: return false
+		a = spring(a, to, r.freq, r.damp, dt)
+		a.x = clampf(a.x, -1.0, float(r.most))
+		q = spring(q, 0.0, r.leaf_freq, r.leaf_damp, dt)
+		q.x = clampf(q.x, -1.6, 1.6)
+		for i in range(leaves.size() - 1, -1, -1):
+			var g: Array = leaves[i]
+			if g[1] < float(d.ground):
+				g[1] = minf(g[1] + float(r.fall) * (1.0 + 0.45 * cos(g[2] * 2.0)) * dt, float(d.ground))
+				g[2] += dt * 2.7
+			else: g[3] -= dt
+			if g[3] <= 0.0: leaves.remove_at(i)
+		_carry()
+		if to == 0.0 and leaves.is_empty() and absf(a.x) < 0.3 and absf(a.y) < 3.0 and absf(q.x) < 0.3 and absf(q.y) < 3.0: settle()
+		return true
+	func _drop(x: float) -> void:
+		if leaves.size() < 7: leaves.append([minf(x, 500.0) + host.rng.randf_range(-26.0, 14.0), float(d.y) - 3.0 + host.rng.randf_range(0.0, 6.0), host.rng.randf_range(0.0, TAU), float(r.lie), host.rng.randi() % d.green.size()])
+	func paint() -> void:
+		ys.resize(int(d.bough[2]))
+		for i in ys.size(): ys[i] = roundi(off(float(d.bough_at[0]) + i))
+		host.strip(d.bough, int(d.bough_at[1]), int(d.bough_at[0]), ys)
+		ys.resize(int(d.leaf[2]))
+		for i in ys.size():
+			var x := float(d.leaf_at[0]) + i
+			var with: float = a.x * clampf((float(d.leaf_to) - x) / (float(d.leaf_to) - float(d.tip)), 0.0, 1.0)      # 离梢越远，跟得越少
+			ys[i] = clampi(roundi(with + q.x * sin(float(floori(x / CLUMP)) * 2.3)), -1, 5)
+		host.strip(d.leaf, int(d.leaf_at[1]), int(d.leaf_at[0]), ys)
+		for g in leaves:
+			var turn: float = cos(g[2])            # 左右飘，飘到头的时候翻个面
+			var flat: bool = absf(turn) > 0.45 or g[1] >= float(d.ground)
+			host.draw_rect(Rect2(roundf(g[0] + 7.0 * sin(g[2])), roundf(g[1]), 3.0 if flat else 2.0, 1.0 if flat else 2.0), Color(str(d.green[g[4]])))
 
 ## 一根绳吊着的：整根一起摆。long：从拴着的地方往下多长以后就不再斜（底下是硬东西）
 class Hang:

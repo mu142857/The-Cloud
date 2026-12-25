@@ -58,7 +58,7 @@ def flats(name):
         if d["type"] == "bridge":
             ys = [p[1] for p in d["line"]]; q = [d["x0"] - 6, d["x1"] + 6, min(ys) - 14, max(ys) + 14]
         elif d["type"] == "deck" and "line" in d: ys = [p[1] for p in d["line"]]; q = [d["x0"], d["x1"], min(ys) - 4, max(ys) + 4]
-        elif d["type"] in ("deck", "shed"): q = [d["x0"], d["x1"], d["y"] - 4, d["y"] + 4]
+        elif d["type"] in ("deck", "shed", "bough"): q = [d["x0"], d["x1"], d["y"] - 4, d["y"] + 4]
         else: continue
         out.append([q[0] - c[0], q[1] - c[0], q[2] - c[1], q[3] - c[1]])
     return out

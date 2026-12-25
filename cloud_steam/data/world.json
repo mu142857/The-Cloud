@@ -152,7 +152,7 @@
     {"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": 330, "y": 535.1, "facing": 1, "act": "swish", "times": 2, "idle": 2, "when": ["morning", "noon"]},
     {"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": 430, "y": 538.6, "facing": -1, "act": "swish", "times": 2, "idle": 2, "when": ["morning", "noon"]},
     {"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": 490, "y": 540.3, "facing": -1, "act": "swish", "times": 2, "idle": 2, "when": ["afternoon", "evening"]},
-    {"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 756, "y": 548.1, "from": 710, "to": 810, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["morning", "evening"]},
+    {"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 742, "y": 547.7, "from": 710, "to": 810, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["morning", "evening"]},
     {"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": 756, "y": 548.1, "facing": -1, "act": "swish", "times": 2, "idle": 3, "when": ["noon", "afternoon"]},
     {"area": "sand_ji_s4", "name": "没人要的鹅", "who": "sand_goose", "at": 62, "y": 589.0, "from": 40, "to": 84, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"]},
     {"area": "sand_ji_s2", "name": "顶罐子的", "who": "sand_crowd_08", "at": 108, "y": 606.0, "from": 108, "to": 156, "facing": 1, "when": ["morning", "noon", "afternoon"]}

@@ -90,7 +90,7 @@ def machine(y, tug=0):
 
 def pole():
     """二楼门洞里伸出来的钩竿：袋子漏空了，里头的人拿它把空袋勾进去、把满的递出来。平时搭在墙上的木橛子上。"""
-    P = Pad(9120, 180, 90, 60); A.beam(P, (9138, 229), (9184, 205), 2.6, base=.40, sd=23, taper=.25); Z = (P.X < 9152) & (P.a[..., 3] > 0); P.a[Z, :3] = P.a[Z, :3] * .62
+    P = Pad(9120, 180, 90, 60); A.beam(P, (9118, 239), (9184, 205), 2.6, base=.40, sd=23, taper=.25); P.cut((P.X < 9127) | (P.Y > 234)); Z = (P.X < 9152) & (P.a[..., 3] > 0); P.a[Z, :3] = P.a[Z, :3] * np.clip(.40 + (P.X[Z] - 9127) / 60, 0, .8)[:, None]
     A.beam(P, (9168, 219), (9172, 212), 3, base=.30, sd=24); A.lash(P, 9169, 213, 5, 5, True, 9); P.line([(9183, 205), (9187, 203), (9190, 205), (9189, 209), (9186, 210)], tuple(int(v) for v in WOOD[3]), 2); P.line([(9183, 205), (9187, 203), (9190, 204)], tuple(int(v) for v in WOOD[9]), 1); return P
 
 
@@ -107,7 +107,7 @@ def bag(y, full, seed=0):
     S = {1.: (46, [4, 11, 17.5, 21.5, 22.5, 20.5, 16, 8]), .5: (47, [4, 7.5, 10, 14, 19, 19.5, 16, 8.5]), .1: (33, [4, 6.5, 7.5, 7, 8, 9.5, 8.5, 4])}; ks = sorted(S); hi = next(k for k in ks if k >= full - 1e-6); lo = max([k for k in ks if k <= full + 1e-6] or [ks[0]])
     q = 0 if hi == lo else (full - lo) / (hi - lo); H = S[lo][0] * (1 - q) + S[hi][0] * q; W = np.array(S[lo][1]) * (1 - q) + np.array(S[hi][1]) * q
     t = YY / H; lean = (1 - full) * 1.8 * np.sin(np.clip(t, 0, 1) * 5.2 + .6); hw = np.interp(t, T, W) + (N(YY, YY * 0, 7, 3, 41) - .5) * 1.8; u = (XX - lean) / np.maximum(hw, 1); m = (t >= 0) & (t <= 1) & (np.abs(u) <= 1)
-    limp = 1 - full; v = .38 + .06 * u - .14 * sm(.55, 1, t) * (1 - .3 * limp) + .11 * (N(XX, YY, 12, 9, 42) - .5) + .05 * ((np.floor(XX) + np.floor(YY)) % 3 == 0) * (N(XX, YY, 9, 9, 43) > .62)
+    limp = 1 - full; v = .38 + .06 * u - .14 * sm(.55, 1, t) * (1 - .3 * limp) + .11 * (N(XX, YY, 12, 9, 42) - .5) + .07 * (N(XX, YY, 5, 1.6, 43) - .5) + .06 * (N(XX, YY, 1.6, 6, 44) - .5)
     for a, c, k in ((-.72, .34, .15), (-.38, .52, .11), (.05, .30, .12), (.34, .58, .14), (.68, .40, .12)):      # 褶子从袋口散开，瘪了就一直拖到底
         end = c + .55 * limp; w = a * np.clip(.25 + t * 1.5, 0, 1) + .05 * np.sin(t * 9 + a * 7); z = np.abs(u - w); v = v - k * np.clip(1 - z / .10, 0, 1) * (t < end) + k * .7 * np.clip(1 - np.abs(u - w - .15) / .09, 0, 1) * (t < end)
     if limp > .25: z = np.abs(t - .50 + .07 * u + .03 * np.sin(u * 5)); v = v - .13 * np.clip(1 - z / .035, 0, 1) + .08 * np.clip(1 - np.abs(z - .06) / .03, 0, 1) * (t < .5)      # 粮面塌下去的那道坎
@@ -119,7 +119,7 @@ def bag(y, full, seed=0):
         for gy, gx in ((ys.min() + 1, xs[ys == ys.min() + 1].min()), (ys.min() + 1, xs[ys == ys.min() + 1].max()), (ys.max() - 1, xs[ys == ys.max() - 1].min()), (ys.max() - 1, xs[ys == ys.max() - 1].max())): P.a[gy, gx] = (*BAG[3], 255)
     hx, hy = round(X - np.interp(.80, T, W) * .62 + float(lean[int(14 + .8 * H), 36])), round(y + H * .80); z = np.hypot((P.X - hx) / 2.4, (P.Y - hy) / 1.7) < 1; P.tone(z & m, .10, BAG); P.tone(m & (np.hypot((P.X - hx) / 3.9, (P.Y - hy) / 3.) < 1) & ~z, .66, BAG)      # 漏粮的洞，边磨毛了
     # 袋口：扎紧的脖子上面张开一圈布边，绳绕三道，结在前面
-    m2 = (YY < 0) & (YY > -9) & (np.abs(XX) < 3 + .75 * -YY + 1.2 * np.sin(XX * 1.7)); P.tone(m2, np.clip(.40 + .03 * XX + .18 * (np.abs(np.sin(XX * .9 + 1)) > .8) - .10 * (YY > -3), .1, .92), BAG); P.tone(m2 & ~np.roll(m2, 1, 0), .88, BAG); A.lash(P, X, y, 10, 6, True, 7); return P, (hx, hy), y + round(H)
+    m2 = (YY < 0) & (YY > -9) & (np.abs(XX) < 2.6 + .42 * -YY + .8 * np.sin(XX * 1.7)); P.tone(m2, np.clip(.40 + .03 * XX + .18 * (np.abs(np.sin(XX * .9 + 1)) > .8) - .10 * (YY > -3), .1, .92), BAG); P.tone(m2 & ~np.roll(m2, 1, 0), .66, BAG); A.lash(P, X, y, 10, 6, True, 7); return P, (hx, hy), y + round(H)
 
 
 def stream(P, x, y0, y1, k):
@@ -138,10 +138,10 @@ def tube(P, a, b, c, d, near, r0=3.2, r1=1.0):
         for k in range(3): P.put(g & (v > (-9, -.2, .55)[k]), S[(1 if near else 0) + k])
 
 
-SIT = -12                                                                     # 她坐的地方在绳子左边几格：绳从肩膀外头过，不穿过脸
+SIT = -15                                                                     # 她坐的地方在绳子左边几格：绳从肩膀外头过，不穿过脸
 def rider(M, y, bagw, hold=None):
     """返回 (袋子后面的, 袋子前面的)。骑在袋口上，两边各垂两条触手夹着袋子，一条绕着绳；hold = 捂着哪儿。"""
-    back, front = Pad(X - 50, y - 90, 100, 140), Pad(X - 50, y - 90, 100, 140); w = bagw
+    back, front = Pad(X - 70, y - 90, 140, 140), Pad(X - 70, y - 90, 140, 140); w = bagw
     for s in (-1, 1): tube(back, (X + s * 6, y - 3), (X + s * (w + 5), y - 4), (X + s * (w + 6), y + 12), (X + s * (w - 3), y + 24), False)
     g = M.Coat().body(0); n = 54; x0, y0 = X + SIT - 38, y + 11 - 66; a = g[:n]; z = a[..., 3] > 127; h_, w_ = z.shape; sub = front.a[y0 - front.y0:y0 - front.y0 + h_, x0 - front.x0:x0 - front.x0 + w_]; sub[z] = a[z]
     tube(front, (X - 7, y - 2), (X - w - 3, y - 2), (X - w, y + 10), (X - w * .72, y + 20), True) if not hold else tube(front, (X - 7, y - 2), (X - w - 8, y), (X - w - 7, hold[1] - 6), (hold[0] + 1, hold[1]), True, 3.2, 1.9)
@@ -150,7 +150,7 @@ def rider(M, y, bagw, hold=None):
 
 def hug(P, y):
     """绕在绳上的那条，画在绳前面。"""
-    tube(P, (X - 12, y - 13), (X - 6, y - 9), (X + 5, y - 11), (X + 3, y - 17), True, 2.6, 2.0); tube(P, (X + 3, y - 17), (X + 1, y - 20), (X - 4, y - 19), (X - 3, y - 23), True, 2.0, 1.0)
+    tube(P, (X - 14, y - 13), (X - 7, y - 9), (X + 5, y - 11), (X + 3, y - 17), True, 2.6, 2.0); tube(P, (X + 3, y - 17), (X + 1, y - 20), (X - 4, y - 19), (X - 3, y - 23), True, 2.0, 1.0)
 
 
 # ---------------------------------------------------------------- 一屏
@@ -168,7 +168,7 @@ def paste(im, P, cx, cy): t = Image.new("RGBA", im.size); t.paste(Image.fromarra
 def drone(im, cx, cy, dx, way, t):
     """街上那只飞碟，和游戏里一样算（tools/drone_look.py）。"""
     sys.argv = ["x", "--集市"]; B = next(b for b in json.loads((STEAM / "data/maps/sand.json").read_text())["blocks"] if b["id"] == "sand_ji_s4")
-    src = (STEAM / "tools/drone_look.py").read_text().replace('p["kind"] == "platform" and D["lens_y"]', 'p["kind"] == "platform" and not p.get("house") and D["lens_y"]').replace('AT = {"sand_ji_s1": (5240, -292), "sand_ji_s2": (6670, -292)}', f'AT = {{"sand_ji_s4": {tuple(B["at"])}}}'); L = {"__name__": "d", "__file__": str(STEAM / "tools/drone_look.py")}; exec(compile(src, "drone_look", "exec"), L)
+    src = (STEAM / "tools/drone_look.py").read_text().replace('p["kind"] == "platform" and D["lens_y"]', 'p["kind"] == "platform" and not p.get("house") and 200').replace('AT = {"sand_ji_s1": (5240, -292), "sand_ji_s2": (6670, -292)}', f'AT = {{"sand_ji_s4": {tuple(B["at"])}}}'); L = {"__name__": "d", "__file__": str(STEAM / "tools/drone_look.py")}; exec(compile(src, "drone_look", "exec"), L)
     a = np.array(im.convert("RGB")).astype(float); y = 142 + L["sunk"](60) + 24; L["lamp"](a, cx, cy, dx, t, dx - way * 5, y); L["body"](a, cx, cy, dx - way * 5, y, dict(lean=way * 3, lag=-way * 3, aim=dx + way * 60, pin=0, lid=1), t); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
 
 
@@ -181,12 +181,14 @@ def pigeons(P, x0, y0, cells):
 SHOTS = {"河床": dict(y=886, full=.92, cam=(8976, 716)), "过街": dict(y=364, full=.5, cam=(8976, 146), hold=True), "到顶": dict(y=TOP, full=.1, cam=(8976, 26), tug=1)}
 def shot(n, part="afternoon"):
     q = SHOTS[n]; y, (cx, cy) = q["y"], q["cam"]; back, front = town(cx, cy, part); im = back
-    if n == "过街": im = drone(im, cx, cy, 9128, 1, 2.3)
     sys.argv = ["x"]; import lift_sim as M
     if cy < 330: paste(im, pole(), cx, cy); paste(im, machine(y, q.get("tug", 0)), cx, cy)
+    if n == "过街": im = drone(im, cx, cy, 9112, 1, 2.3)
     B, hole, low = bag(y, q["full"]); W = float(np.abs(np.nonzero(B.a[14 + 12, :, 3])[0] - 36).max()); b, f = rider(M, y, W, hole if q.get("hold") else None); paste(im, b, cx, cy); paste(im, B, cx, cy)
     R = Pad(X - 40, min(cy, y - 20) - 4, 80, 1100); top = PULL[1]; rope3(R, X, max(top, R.y0), y - 3, y); G = Pad(X - 100, y, 200, 620)
     if n == "河床":
+        a = np.array(im.convert("RGB")).astype(float); YY, XX = np.mgrid[cy:cy + 270, cx:cx + 480]; e = ((XX - X - 5 - (YY - BED - 5) * .8) / 19)**2 + ((YY - BED - 5) / 4.2)**2; a[e < 1] *= (.80, .74, .74); a[e < .45] *= (.92, .90, .90); im = Image.fromarray(a.astype(np.uint8)).convert("RGBA")      # 袋子落在地上的影子
+        [G.put((G.X == hole[0] + i) & (G.Y == BED + j), RICE[k]) for i, j, k in ((-19, 1, 3), (-22, 2, 5), (17, 3, 4), (21, 1, 5), (12, 4, 3))]
         d = (G.X - hole[0] + 3) / 17; m = (np.abs(d) < 1) & (G.Y >= BED + 1 - 8 * np.clip(1 - np.abs(d), 0, 1)**.8) & (G.Y <= BED + 1); v = .50 + .20 * (N(G.X, G.Y, 3, 2, 61) - .5) - .18 * d; G.tone(m, np.clip(v + .3 * (m & ~np.roll(m, 1, 0)), .05, .95), RICE); stream(G, hole[0], hole[1] + 1, BED - 6, 1); pigeons(G, hole[0], BED + 2, [(-27, 2, 0), (24, 3, 1), (-45, 0, 0)])
     elif n == "到顶": stream(G, hole[0], hole[1] + 1, STREET - 1, .75)
     else: P_ = [(1, 7), (-1, 21)]; [G.put((G.X == hole[0] + a) & (G.Y >= hole[1] + b_) & (G.Y <= hole[1] + b_ + 1), RICE[5]) for a, b_ in P_]

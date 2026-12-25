@@ -49,7 +49,7 @@ def busy(part, at):
     return out
 
 def people(part, gone=False):
-    spec = J("data/maps/sand_ji.json"); at = next(b["at"] for b in fresh.blocks(True) if b["id"] == spec["block"]); off = busy(part, at); mine, out, keep = [], [], []; over = OVER["AFTER" if gone else "BEFORE"]
+    spec = J("data/maps/sand_ji.json"); at = next(b["at"] for b in fresh.blocks(True) if b["id"] == spec["block"]); off = busy(part, at) + [((q[0] + q[1]) / 2, level_y(f["line"], (q[0] + q[1]) / 2), (q[1] - q[0]) / 2) for f in spec["flow"] for q in f.get("clear", [])]; mine, out, keep = [], [], []; over = OVER["AFTER" if gone else "BEFORE"]
     taken = lambda x, y: any(abs(q[0] - x) < q[2] and abs(q[1] - y) < 30 for q in off) or any(abs(q[0] - x) < APART and abs(q[1] - y) < 30 for q in mine)
     home = lambda x, y: next((h["id"] for h in spec["houses"] if h["x0"] - 12 < x < h["x1"] + 12 and abs(y - h["y"]) < 14), "")
     for k in spec["keepers"]:

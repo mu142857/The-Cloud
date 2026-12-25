@@ -35,7 +35,7 @@ def 停(t):      # 示意，下一轮正经画
 def 吼(t):
     权 = np.zeros((5, 3)); 起 = (.62, .46, .20, .26, .34); 塌 = (1.95, 1.50, 1.00, .84, .72); 长_ = (1.05, 1.0, .85, .85, .80)
     憋 = 滑(0, .10, t) * (1 - 滑(.12, .30, t))                       # 吼之前再往里憋一口
-    晃 = lambda k: math.exp(-(t - 3.0) * 2.3) * math.sin((t - 3.0 - .03 * k) * 2 * math.pi / .46) if t > 3.0 + .03 * k else 0
+    晃 = lambda k: math.exp(-(t - 2.85) * 2.0) * math.sin((t - 2.85 - .03 * k) * 2 * math.pi / .56) if t > 2.85 + .03 * k else 0
     for k in range(5): b = 滑(起[k], 起[k] + .55, t); c = 滑(塌[k], 塌[k] + 长_[k], t); c = c + .17 * 晃(k); 权[k] = (b * c, 1 - b, b * (1 - c))
     权[:, 1] += .06 * 憋; 权[:, 0] -= .06 * 憋; 劲 = 滑(.10, .28, t) * (1 - 滑(1.9, 2.9, t)); 发 = [.16 + .30 * i for i in range(9)]
     包 = tuple((-.04 + (t - a) / .62 * 1.06, (6.0 - .35 * i) * 滑(0, .10, t - a), 8.) for i, a in enumerate(发) if 0 < t - a < .62)
@@ -92,7 +92,7 @@ def 存段(名):
 def 读段(名): return [tuple(np.array(Image.open(动 / 名 / f'{n}_{i:02d}.png')) for n in ('后', '身', '板')) for i in range(数[名])]
 def 动图(L, f, k=2):
     """几格一张共用的色板，不抖色。"""
-    L = [倍(a, k) for a in L]; 小图 = Image.new('RGB', (480, 270 * min(len(L), 12))); [小图.paste(L[int(i * len(L) / min(len(L), 12))].resize((480, 270), 0), (0, i * 270)) for i in range(min(len(L), 12))]; 板_ = 小图.quantize(255, Image.Quantize.MEDIANCUT, dither=0); Q = [a.quantize(palette=板_, dither=0) for a in L]; Q[0].save(f, save_all=True, append_images=Q[1:], duration=100, loop=0, disposal=1)
+    L = [倍(a, k) for a in L]; 小图 = Image.new('RGB', (480, 270 * min(len(L), 12))); [小图.paste(L[int(i * len(L) / min(len(L), 12))].resize((480, 270), 0), (0, i * 270)) for i in range(min(len(L), 12))]; [小图.paste(L[int(i * len(L) / min(len(L), 12))].crop((300, 200, 460, 300)).resize((240, 270), 0), (240, i * 270)) for i in range(0, min(len(L), 12), 2)]; 板_ = 小图.quantize(255, Image.Quantize.MEDIANCUT, dither=0); Q = [a.quantize(palette=板_, dither=0) for a in L]; Q[0].save(f, save_all=True, append_images=Q[1:], duration=100, loop=0, disposal=1)
 def 拼():
     景_ = {n: [景(n, i, *q) for i, q in enumerate(读段(n))] for n in 数}; 底 = (247, 232, 212)
     动图(景_['喝'], 动 / '1_喝_2倍.gif'); 动图(景_['吼'], 动 / '2_吼_2倍.gif'); 动图(景_['喝'] + 景_['停'] + 景_['吼'], 动 / '3_连着_喝停吼_2倍.gif')

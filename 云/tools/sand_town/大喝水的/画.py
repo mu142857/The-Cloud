@@ -200,7 +200,7 @@ def 板坐(权, f):
 def 板们(板, f, 权):
     """返回两张：身子后面那层（两根木桩、西头那截绳子）和身子前面那层（绳子和板）。"""
     后, 前 = F(W, H, 9), F(W, H, 9); w = np.asarray(权)[0]; ax, ay = sum(w[i] * np.array(q) for i, q in enumerate(((4505, -1539), (4508, -1556), (4502, -1549)))); b = (4547, f(4547) - 3); 末 = (4707, min(f(4701), f(4697)) - 6); 上 = [(x + 2.4 * math.sin(g), y - 2.4 * math.cos(g)) for x, y, g in 板]
-    后.n = 600; 后.tube(L_([西, (ax, ay), b, 上[0]]), 1.9, None, 绳, 14, .10, twist=3.4); 前.n = 610; P = [b] + 上 + [末, 东]; 前.tube(L_(P), 1.8, None, 绳, 74, .06, twist=3.4)
+    后.n = 600; P = [西, (ax, ay), b] + 上 + [末, 东]; q = spline(P, 2.); k = int(np.hypot(*(q - np.array(b)).T).argmin()); 后.tube(L_(q[:k + 2]), 1.9, None, 绳, 14, .10, twist=3.4); 前.n = 610; 前.tube(L_(q[k:]), 1.8, None, 绳, 74, .06, twist=3.4)      # 一根绳，从管子后面过去的那截画在后层
     for i, (x, y, g) in enumerate(板):
         c, d = math.cos(g), math.sin(g); l = 板长[i]; 前.n = 620 + i; 前.plank(x - X0 - c * l, y - Y0 - d * l, x - X0 + c * l, y - Y0 + d * l, 5.4, 木, 76, (.32, .20, .36, .26, .18, .34, .24)[i], grain=.20, frayed=.12); 前.tube([(x - X0 + d * 3, y - Y0 - c * 3), (x - X0 - d * 3 * .2, y - Y0 + c * 2.6)], 1.9, None, 绳, 82, .08)
     for (x, y), k in ((西, 1), (东, -1)): 后.n = 640; 后.plank(x - X0, y - Y0 + 7.5, x - X0 - k * 1.6, y - Y0 - 6, 5, 木, 60, .10, grain=.18, frayed=.1); [后.tube([(x - X0 - 3.2, y - Y0 + e), (x - X0, y - Y0 + e + .8), (x - X0 + 3, y - Y0 + e - .2)], 1.8, None, 绳, 80, .06) for e in (-1.4, .8)]
@@ -256,11 +256,12 @@ def 水(o, 镜, t, 模='吸', 劲=1., 前=False):
     if 前: 里 &= np.abs(dx) < 16
     深 = Y - 面; 色 = np.array([(72, 34, 34), (98, 48, 42), (134, 70, 54), (186, 112, 78), (240, 184, 132)], np.uint8); n = 表(10, 2, 61)[np.clip(Y - 水面 + 200, 0, 439).astype(int), np.clip(X - 4300, 0, 639).astype(int)]
     i = np.where(深 < 1, 3, np.where(深 < 2, 2, np.where(n > .10, 1, 0))); 晒 = np.mod(X * .06 + 表(12, 3, 62)[200, np.clip(X - 4300, 0, 639).astype(int)] * 2.4 + 号_ * np.sign(dx) * t * .9, 1) < .42; i = np.where((深 < 1) & 晒, 4, i)
-    if 号_: 圈_ = np.mod(r / 9 + 号_ * t * 2.6 + .5 * n, 1); 强 = 劲 * np.clip(1.25 - r / 44, 0, 1); 断 = 表(5, 3, 63)[np.clip(np.arctan2(Y - 水面, dx) * 12 + 200, 0, 439).astype(int), np.clip(r + 号_ * t * 23, 0, 639).astype(int)]; 纹 = (圈_ < .08 + .22 * 强) & (强 > .15) & (r > 13) & (深 >= 1) & (断 > -.16) & (not 前); i = np.where(纹, np.where((断 > .14) & (r < 34), 3, 2), i)
+    if 号_: 圈_ = np.mod(r / 9 + 号_ * t * 2.6 + .5 * n, 1); 强 = 劲 * np.clip(1.25 - r / 44, 0, 1); 断 = 表(5, 3, 63)[np.clip(np.arctan2(Y - 水面, dx) * 12 + 200, 0, 439).astype(int), np.clip(r + 号_ * t * 23, 0, 639).astype(int)]; 纹 = (圈_ < .08 + .22 * 强) & (强 > .15) & (r > 13) & (深 >= 1) & (断 > -.16) & (not 前); i = np.where(纹, np.where((断 > .14) & (r < 34) & (号_ > 0), 3, 2), i)
     c = 色[i]
     if 前: c = np.where((i >= 3)[..., None], c, (c * .42 + z[..., :3] * .58).astype(np.uint8))
     z[里, :3] = c[里]; z[里, 3] = 255; r_ = np.random.default_rng(21)
     for j in range(18):      # 浮沫和碎草：越近转得越快，到管口没了
+        if 前 and j % 2: r_.uniform(size=3); continue
         相 = (r_.uniform(0, 1) + 号_ * t * r_.uniform(.45, .7) * 劲) % 1; R0 = 1 - 相 ** 1.6; a = r_.uniform(0, 6.28) + 7 * 相 ** 1.7; x = 4500 + (10 + 28 * R0) * np.cos(a); 前_ = np.sin(a) > 0; k = int(np.clip(x - 镜[0], 0, w - 3)); yy = np.where(里[:, k])[0]
         if 前_ != 前 and abs(x - 4500) < 16 or 前 and abs(x - 4500) >= 16 or not len(yy): continue
         z[yy[0] + (1 if 前_ else 0), k:k + 1 + j % 3, :3] = ((250, 220, 178), (226, 176, 132), (112, 104, 60))[j % 3]

@@ -386,7 +386,7 @@ J.write("西口", "jishi_build.py")
 def path(*names): return [[round(q[0] - X0, 1), round(q[1] - Y0, 1)] for n in names for q in J.lines[n]]
 WALKS = dict(剃头桥洞=[path("剃头摊西~接缝1430_968", "接缝1430_968~剃头摊东")], 木廊西=[path("木廊一西~木廊一中", "木廊一中~折中")], 药铺前=[path("木廊二西~墩梯二上", "墩梯二上~晒药梯顶", "晒药梯顶~下货梯脚", "下货梯脚~木廊二东")],
              挂铺=[path("木廊三西~挂铺三梯脚", "挂铺三梯脚~驴坡顶"), path("挂铺二左~挂铺二上", "挂铺二上~挂铺二右")], 茶馆=[path("木廊四西~墩梯四上", "墩梯四上~茶馆台阶脚"), path("茶馆顶西~茶馆顶中", "茶馆顶中~茶馆顶东")], 缝补桥洞=[path("茶馆台阶脚~缝补摊", "缝补摊~东坡中台")])
-flow = [dict(id=f["id"], line=[[round(q[0] - X0, 1), round(q[1] - Y0, 1)] for q in G.joined("路西头~沟西沿", "沟西沿~沟底", "沟底~沟东沿", "沟东沿~路东头")], a=f["from_"] - X0 + 20, b=f["to"] - X0 - 20, crowd=f["crowd"], way=f["way"]) for f in G.D["flow"]]
+flow = [dict(id=f["id"], line=[[round(q[0] - X0, 1), round(q[1] - Y0, 1)] for q in G.joined("路西头~沟西沿", "沟西沿~沟底", "沟底~沟东沿", "沟东沿~路东头")], a=f["from_"] - X0 + 20, b=f["to"] - X0 - 20, crowd=f["crowd"], way=f["way"], clear=[[-668, -536]]) for f in G.D["flow"]]                 # clear：沟底堆着筐和破缸，站在后头只剩半个身子，这一段不站人
 for f in J.D["flow"]:
     if not any(f["crowd"].values()): continue
     ls = [DECK] if f["layer"] == "桥面" else [BED] if f["layer"] == "河床" else WALKS[f["id"]]
@@ -432,7 +432,7 @@ for reg in (J, Region("暗渠")):
 bx, by = J.rect["sand_ji_x2"][:2]
 for x, f, when in ((8960, 1, ["morning", "noon"]), (9060, -1, ["morning", "noon"]), (9120, -1, ["afternoon", "evening"])):      # 牛：早上晌午两头，下午起只剩舍不得卖的那头
     folk.append({"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": x - bx, "y": round(B(x - X0) + Y0 - by, 1), "facing": f, "act": "swish", "times": 2, "idle": 2, "when": when})
-folk.append({"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 9386 - bx, "y": round(B(2186) + Y0 - by, 1), "from": 9340 - bx, "to": 9440 - bx, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["morning", "evening"]})
+folk.append({"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 9372 - bx, "y": round(B(2186) + Y0 - by, 1), "from": 9340 - bx, "to": 9440 - bx, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["morning", "evening"]})
 # 晌午、下午鹅跑去菜摊边上（卖菜的被偷了冲它喊），它那块地方换一头牛。顶罐子的给罐子摊送罐子，走走停停归 scripts/pickings.gd 管
 folk.append({"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": 9386 - bx, "y": round(B(2186) + Y0 - by, 1), "facing": -1, "act": "swish", "times": 2, "idle": 3, "when": ["noon", "afternoon"]})
 folk.append({"area": "sand_ji_s4", "name": "没人要的鹅", "who": "sand_goose", "at": 62, "y": 589.0, "from": 40, "to": 84, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"]})

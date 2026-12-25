@@ -787,7 +787,7 @@ def check(n):
             a = np.array(a); d = a[-1]-a[0]; L = np.hypot(*d); go = np.hypot(*np.diff(a, axis=0).T).sum(); up = np.degrees(np.arctan2(-d[1], abs(d[0])))
             if L > 10 and L/go > .9 and 15 < up < 80: print(n, k, '胳膊伸直斜举', a.round(1).tolist()); bad += 1
     for k, (r_, q) in enumerate(cells(n)):
-        m = q[..., 3] > 0; lab, c = ndi.label(m, np.ones((3, 3))); sz = sorted(ndi.sum(m, lab, range(1, c+1)))[:-1]; ys, xs = np.where(m); w = []
+        m = q[..., 3] > 0; lab, c = ndi.label(m, np.ones((3, 3))); sz = sorted(ndi.sum(m, lab, range(1, c+1)))[:-1]; sz = [] if P[k].get('fly') and len(sz) <= len(P[k]['fly']) else sz; ys, xs = np.where(m); w = []
         if set(np.unique(q[..., 3]))-{0, 255}: w.append('半透明')
         if (ys.min() < 1 and n != 'piao') or xs.min() < 1 or xs.max() > 78: w.append('碰边')
         if ys.max() != base: w.append(f'脚底 {ys.max()}')

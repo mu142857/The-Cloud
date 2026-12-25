@@ -1919,6 +1919,24 @@
     "slide": true
    },
    {
+    "n": "水道_旧渠水",
+    "pic": "res://art/newlook/lianggou/水道_旧渠水.png",
+    "size": [
+     72,
+     42
+    ],
+    "cells": 8,
+    "at": [
+     734,
+     2202
+    ],
+    "z": [
+     "main",
+     2
+    ],
+    "ms": 100
+   },
+   {
     "n": "黑道_碎光",
     "pic": "res://art/newlook/lianggou/黑道_碎光.png",
     "size": [

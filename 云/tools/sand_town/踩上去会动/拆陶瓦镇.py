@@ -74,6 +74,23 @@ def 台(名, b, n, P, th, soft=1., 板=None, layer=None, 挂着=(), 搁=()):
 台('坑上长板', 'sand_tukeng', 'lower', [(3100, 401), (3116, 398), (3758, 398), (3768, 406.1)], 4, 1.4)
 台('沟上板', 'sand_ganji', 'lower', [(4520, 412.8), (4840, 410.5)], 4, 1.1)
 台('窑棚顶', 'sand_yaopo', 'lower', [(1627, 304), (1803, 304)], 6, 1.5, None, None, [挂('sand_yaopo', 'lower', (1728, 342, 1738, 364), 1733, 341), 挂('sand_yaopo', 'lower', (1762, 342, 1784, 373), 1773, 341)])
+# ---- 大树平着伸出去、能站的那根树枝（land/架和树.py 画的）：枝子整条揭下来；梢上那团叶子的下半截揭下来盖在原画上，沉的时候露出来的是没动过的上半截
+def 树枝(梢=458, 根=524, y=280, 叶=(436, 506)):
+    a, X, Y = 图('sand_huaishu', 'lower'); c = a[..., :3].astype(int); 实 = a[..., 3] > 0; 绿 = 实 & (c[..., 1] * 100 > c[..., 0] * 82); m = np.zeros(实.shape, bool); f = m.copy()
+    for x in range(梢, 根):
+        r = y - 1 - Y
+        while not (实[r, x - X] and not 绿[r, x - X]) and r < y + 8 - Y: r += 1
+        while 实[r, x - X] and not 绿[r, x - X]: m[r, x - X] = True; r += 1
+    for x in range(*叶):
+        列 = np.flatnonzero((实 & ~m)[238 - Y:296 - Y, x - X]) + 238 - Y
+        if len(列): b = 列[-1]; f[max(b - 15, 列[0]):b + 1, x - X] = True
+    f &= 实 & ~m; 枝, at = 剪(a, m, X, Y); 团, lat = 剪(a, f, X, Y); 绿色 = [tuple(int(v) for v in q) for q in np.unique(a[f & 绿][:, :3], axis=0)]; 绿色.sort(key=sum); a[m] = 0
+    for x in range(*叶):                                                               # 叶子最底下那几行从原画里拿掉（盖着的那张里有），弹起来时不会露出老边
+        列 = np.flatnonzero(f[:, x - X])
+        if len(列) > 9: a[列[-8:], x - X] = 0
+    n = len(绿色); 件.append(dict(type='bough', name='大树枝', x0=465, x1=536, y=y, tip=梢, root=根 + 6, bough=T.放(枝), bough_at=at, leaf=T.放(团), leaf_at=lat, leaf_to=叶[1], ground=399, green=['#%02x%02x%02x' % 绿色[int(n * k)] for k in (.72, .82, .9, .97)],
+                       hold=[['秋千', 480], ['陶铃一', 504], ['陶铃二', 511], ['陶铃三', 525]], layer='lower')); print('树枝', int(m.sum()), '叶子', int(f.sum()), 件[-1]['green'])
+树枝()
 # ---- 镇口高台上卷着的绳梯：sand-buildings 画的（堵着的九处·2，已过审），整架放下来的那张拆成两根绳和一档一档。堵着时是卷着的，所以写进 locked；底图里那架归 locks_make.py 的 lift() 剪
 def 拆绳梯(名, x):
     夹 = next(q for q in (ART_ / f'沙漠房子/{k}/堵路/2_绳梯' for k in ('成品', '待审')) if q.exists()); J = json.loads((夹 / '件.json').read_text()); a = 读(夹 / J['零件']['整架梯子']['图']); X, Y = (-v for v in J['零件']['整架梯子']['脚']); 边, 档 = a.copy(), []

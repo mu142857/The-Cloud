@@ -893,7 +893,7 @@ func tube(l: Leg, out: PackedVector4Array, thin: float) -> float:
 			at += 1
 		var t := clampf((want - run) / maxf(fine[at].distance_to(fine[at + 1]), 0.000001), 0.0, 1.0)
 		var p := fine[at].lerp(fine[at + 1], t) + o
-		if tuck < 0.0 and mode == "ground": p.y = maxf(p.y, minf(hem() + rad(j / (P - 1.0)), 99.0))      # 侧身挤门洞：膝盖压到下摆底下，不然露在大衣外面的上沿是一刀切平的
+		if tuck < 0.0 and mode == "ground": p.y = maxf(p.y, minf(hem() - 1.0 + (rad(j / (P - 1.0)) + absf(p.x - FOOT.x) * 0.3 - 3.0) * smoothstep(7.0, 12.0, absf(p.x - FOOT.x)), 98.0) if absf(p.x - FOOT.x) > 7.0 else p.y)      # 侧身挤门洞：露在大衣外面的膝盖压到下摆底下，不然露在大衣外面的上沿是一刀切平的
 		var behind := z.size() > 0 and z[at if t < 0.5 else at + 1] == 1
 		out[l.i * P + j] = Vector4(p.x, p.y, maxf(rad(j / (P - 1.0)), thin), -(want + 1.0) if behind else want + 1.0)
 	return long

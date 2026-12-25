@@ -137,13 +137,13 @@ class Bridge:
             for c, (t, n) in enumerate(zip(g["tops"], g["ns"])):
                 x = g["x"] + c; f = s.line(x); dy = rnd(f + s.at(s.p, x)) - rnd(f)
                 for k in range(n): main.px(x + rnd(sw[0] * (k + 1) / n), t + k + dy, ink)
-    def _strip(s, on, cell, top, ys):
+    def _strip(s, on, cell, top, ys, x0=None):
         """一列一列放，挨着的几列一样高就并成一块（画得少）。"""
-        X, Y, w, h = cell; i = 0
+        X, Y, w, h = cell; i = 0; x0 = s.x0 if x0 is None else x0
         while i < w:
             j = i + 1
             while j < w and ys[j] == ys[i]: j += 1
-            if ys[i] is not None: on.cell([X + i, Y, j - i, h], s.x0 + i, ys[i] + top)
+            if ys[i] is not None: on.cell([X + i, Y, j - i, h], x0 + i, ys[i] + top)
             i = j
 
 
@@ -334,7 +334,44 @@ class Shed:
             g = d[n]; on.cell(g["cell"], g["at"][0] + dx, g["at"][1] + dy)
 
 
-MAKE = dict(shed=Shed, bridge=Bridge, lean=Lean, ropeladder=RopeLadder, deck=Deck)
+class Bough:
+    """能站的树枝，和 hang.gd 的 Bough 一样。"""
+    def __init__(s, d, host): s.d, s.host, s.r = d, host, RULE["树枝"]; s.a, s.q, s.leaves, s.rest = [0., 0.], [0., 0.], [], True
+    def reach(s, x): return clamp((s.d["root"] - x) / (s.d["root"] - s.d["tip"]), 0., 1.)
+    def off(s, x): return s.a[0] * s.reach(x) ** s.r["bow"]
+    def sag(s, x): return s.off(x) if s.d["x0"] <= x < s.d["x1"] else 0.
+    def stand(s, x): return s.d["y"] + rnd(s.sag(x))
+    def drop(s, x):
+        g = s.host.rng
+        if len(s.leaves) < 7: s.leaves.append([min(x, 500.) + g.uniform(-26, 14), s.d["y"] - 3 + g.uniform(0, 6), g.uniform(0, math.tau), s.r["lie"], g.randrange(len(s.d["green"]))])
+    def step(s, dt):
+        r, d = s.r, s.d; to = 0.
+        for me in s.host.who:
+            if not (me["ground"] and d["x0"] <= me["x"] < d["x1"] and abs(me["y"] - d["y"]) < 3):
+                if me["on"] is s: me["on"], me["foot"] = None, -1; s.q[1] += 9 * me["weight"]
+                continue
+            s.rest = False; k = (.3 + .7 * s.reach(me["x"])) * me["weight"]; to = max(to, r["press"] * k); foot = int(me["x"] / 14)
+            if me["hit"]:
+                s.a[1] += me["hit"] * k * r["land"] * r["freq"]; s.q[1] += me["hit"] * k * r["leaf"] * r["leaf_freq"]
+                if me["weight"] >= 1: [s.drop(me["x"]) for _ in range(s.host.rng.randint(2, 3))]
+            elif foot != me["foot"]:
+                s.q[1] += 14 * k
+                if me["on"] is s and s.host.rng.random() < .12: s.drop(me["x"])
+            me["on"], me["foot"] = s, foot
+        if s.rest: return
+        s.a = list(spring(*s.a, to, r["freq"], r["damp"], dt)); s.a[0] = clamp(s.a[0], -1., r["most"]); s.q = list(spring(*s.q, 0., r["leaf_freq"], r["leaf_damp"], dt)); s.q[0] = clamp(s.q[0], -1.6, 1.6)
+        for g in s.leaves:
+            if g[1] < d["ground"]: g[1] = min(g[1] + r["fall"] * (1 + .45 * math.cos(g[2] * 2)) * dt, d["ground"]); g[2] += dt * 2.7
+            else: g[3] -= dt
+        s.leaves = [g for g in s.leaves if g[3] > 0]
+        if not to and not s.leaves and abs(s.a[0]) < .3 and abs(s.a[1]) < 3 and abs(s.q[0]) < .3 and abs(s.q[1]) < 3: s.a, s.q, s.rest = [0., 0.], [0., 0.], True
+    def paint(s, back, main):
+        d = s.d; X = d["bough_at"][0]; Bridge._strip(s, main, d["bough"], d["bough_at"][1], [rnd(s.off(X + i)) for i in range(d["bough"][2])], X)
+        X = d["leaf_at"][0]; f = lambda x: clamp(rnd(s.a[0] * clamp((d["leaf_to"] - x) / (d["leaf_to"] - d["tip"]), 0., 1.) + s.q[0] * math.sin(math.floor(x / 7) * 2.3)), -1, 5); Bridge._strip(s, main, d["leaf"], d["leaf_at"][1], [f(X + i) for i in range(d["leaf"][2])], X)
+        for g in s.leaves: flat = abs(math.cos(g[2])) > .45 or g[1] >= d["ground"]; main.rect(rnd(g[0] + 7 * math.sin(g[2])), rnd(g[1]), 3 if flat else 2, 1 if flat else 2, hexc(d["green"][g[4]]))
+
+
+MAKE = dict(bough=Bough, shed=Shed, bridge=Bridge, lean=Lean, ropeladder=RopeLadder, deck=Deck)
 
 
 # ================================================================ 下面只给动图用：一张画布、人、章鱼、镜头

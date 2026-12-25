@@ -31,9 +31,11 @@ def H_move(t, dx, dy, cell):
         if k in t: t[k] += dy
     if "line" in t: t["line"] = [[a + dx, b + dy] for a, b in t["line"]]
     if "planks" in t: t["planks"] = [[q[0] + dx, q[1] + dx, *q[2:]] for q in t["planks"]]
-    for k in ("deck", "side"):
+    for k in ("deck", "side", "bough", "leaf"):
         if k in t: t[k] = cell(t[k]) if not isinstance(t[k][0], list) else [cell(c) for c in t[k]]
     if "dip" in t: t["dip"] = dict(t["dip"], cell=cell(t["dip"]["cell"]))
+    for k in ("bough_at", "leaf_at"):
+        if k in t: t[k] = [t[k][0] + dx, t[k][1] + dy]
     if "side_at" in t: t["side_at"] = [[a + dx, b + dy] for a, b in t["side_at"]] if isinstance(t["side_at"][0], list) else [t["side_at"][0] + dx, t["side_at"][1] + dy]
     for g in t.get("rungs", []): g["cell"] = cell(g["cell"]); g["at"] = [g["at"][0] + dx, g["at"][1] + dy]
     if "cord" in t: q = t["cord"]; t["cord"] = dict(cell=cell(q["cell"]), at=[q["at"][0] + dx, q["at"][1] + dy], x=q["x"] + dx)
@@ -92,7 +94,7 @@ def put(P, things):
 
 def base(x, y, things, sec=None, 屋里=False):
     """动图用：(第一层零件以前的一屏, 每一层零件 (层, 那以后的图, 后画上去的是哪些像素), 站在挂铺上的人 (图, 哪些像素))。跟着挂铺走的小物件先不画"""
-    G = [q for t in things if t.d["type"] == "shed" for q in t.d["riders"]]; gone = {f"props/{q}.png": Image.new("RGBA", (1, 1)) for q in G}; keep = {}
+    G = [q for t in things if t.d["type"] == "shed" for q in t.d["riders"]]; gone = {f"props/{q}.png": Image.new("RGBA", (1, 1)) for q in G}; gone |= {f"件/{q}_动.png": Image.new("RGBA", (40, 110)) for t in things if t.d["type"] == "bough" for q, _ in t.d["hold"]}; keep = {}
     def open_(p, *a, **k):
         for q, im in (*gone.items(), *OWN.items()):
             if str(p).endswith(q): return im.copy()
@@ -111,6 +113,7 @@ def base(x, y, things, sec=None, 屋里=False):
     return L[0][1], [(l, b, (b != a).any(-1) & ~z) for (l, a), b in zip(L, 后)], (people, z)
 
 
+WIDE = json.loads((ROOT / "data/maps/sand_jing.json").read_text())["wide"]
 def film(name, out):
     q = FILMS[name]; x, y = q["cam"]; names = [t["name"] for t in A]; H.THINGS[:] = A; pick = [t["name"] for t in A if (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
     w = H.World(pick, q["road"], q["x"], q["todo"], q["ladders"], q.get("y")); T = list(w.t.values()); 底 = [base(x, y, T, k / 10 if q.get("水") else None, "屋里" in q) for k in range(8 if q.get("水") else 1)]; a, 层, (man, z) = 底[0]; tmp = Path(tempfile.mkdtemp())
@@ -122,6 +125,8 @@ def film(name, out):
         P = H.Paper(x, y); a, 层, _ = 底[i // 6 % len(底)]; P.a[:] = a
         for l, F, over in 层: dip(P.a, x, y, T, i / 60 if len(底) > 1 else 0.) if l == "水里" else put(P, [t for t in T if t.d["layer"].split("@")[0] == l]); P.a[over] = F[over]
         for t in T:
+            for n, X in t.d["hold"] if t.d["type"] == "bough" else ():                     # 拴在树枝上的，停着的那张跟着上下
+                w_ = next(q for q in WIDE if q["layer"] == n and q.get("look") == "new"); b = w_["hang"]["bits"][0]; c = b["cell"]; P.img(H.rgba(ROOT / w_["pic"][6:])[c[1]:c[1] + c[3], c[0]:c[0] + c[2]], w_["at"][0] + b["at"][0], w_["at"][1] + b["at"][1] + H.rnd(t.off(X)))
             if t.d["type"] != "shed": continue
             dx, dy = H.rnd(t.h[0]), H.rnd(t.v[0])
             for n in t.d["riders"]:
@@ -158,6 +163,8 @@ FILMS = {
         todo=[("等", .2), ("走", -330), ("跳",), ("等", 1.2), ("跑", -120), ("跳",), ("等", 9)]),
     "沟上板": dict(cam=(4440, 230), road=[[[4400, 412.8], [4520, 412.8], [4840, 410.5], [4960, 410.5]]], x=4500, y=412, sec=8, ladders=[],
         todo=[("等", .2), ("走", 4610), ("跳",), ("等", 1.2), ("跑", 4790), ("等", 9)]),
+    "大树枝": dict(cam=(330, 150), road=[[[350, 400], [640, 400]], [[465, 280], [536, 280]]], x=530, y=280, sec=13, ladders=[],
+        todo=[("等", .3), ("走", 484), ("等", 1.), ("跳",), ("等", 2.6), ("走", 515), ("等", .4), ("跳",), ("等", 2.), ("跑", 430), ("等", 9)]),
     # 屋里：镇坐标
     "漂姐家": dict(cam=(120, 0), road=[[[250, 180], [394, 180]], [[250, 116], [394, 116]]], x=300, y=180, sec=8, ladders=["屋里梯_piao"], 屋里=True,
         todo=[("等", .3), ("走", 382), ("爬", 116), ("等", .3), ("走", 340), ("等", .5), ("走", 382), ("爬", 180), ("等", 9)]),
