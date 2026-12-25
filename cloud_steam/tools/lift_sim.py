@@ -130,19 +130,23 @@ class Wing:
         """帘子转到 deg 度，碰不碰筐。"""
         g = R["gate"]; c, n = math.cos(math.radians(deg)), math.sin(math.radians(deg)) * sign; f, m = l.floor(), l.mid()
         for r in range(9, s.n + 1, 5):
-            up = f - (s.y + r * n)                                # 这一点比筐底高多少
-            if not 0 < up < g["tall"]: continue
-            w = lerp(g["bottom"], g["rim"], min(up / 14, 1)) if up <= R["rim"] else g["cord"] if up < g["tall"] - 10 else g["yoke"] * (g["tall"] - up) / 10
+            up = f + g["under"] * (sign > 0) - (s.y + r * n)                                # 这一点比筐底高多少
+            if not 0 < up < g["tall"] + g["under"] * (sign > 0): continue
+            w = lerp(g["bottom"], g["rim"], min(up / 14, 1)) if up <= R["rim"] else g["cord"] if up < g["tall"] - 10 else g["yoke"] * clamp((g["tall"] - up) / 10, .1, 1)
             if (s.hx + s.way * r * c - m) * -s.way < w: return True
         return False
     def step(s, dt, l, load, kick):
         """load 0～1：人站得离尖多近；kick：砸下来多快。返回这一下是不是刚被筐碰到。"""
         g = R["gate"]; f = l.floor()
-        if f < s.y: s.sign = 1                                    # 整只筐在上头：来了是往下压
-        elif f - g["tall"] > s.y: s.sign = -1
-        s.v += kick * g["hit"] * 10; s.deg, s.v = spring(s.deg, s.v, g["man"] * load, g["freq"], g["damp"], dt); need = 0
-        if f - g["tall"] - s.n < s.y < f + s.n:
-            while need < g["most"] and s.hit(need, s.sign, l): need += 2
+        if f + g["under"] < s.y and s.deg > -3: s.sign = 1                                    # 整只筐在上头：来了是往下压
+        elif f - g["tall"] > s.y and s.deg < 3: s.sign = -1       # 还歪着的时候不换边：筐还没让出来
+        s.v += kick * g["hit"] * 10; was = s.deg; s.deg, s.v = spring(s.deg, s.v, g["man"] * load, g["freq"], g["damp"], dt); need = 0.
+        if f - g["tall"] - s.n < s.y < f + g["under"] + s.n:
+            need = clamp(was * s.sign, 0., g["most"])             # 从上一刻的角度起：叠着就往外推，不叠就一格格往回收，收到再收就碰上为止
+            if s.hit(need, s.sign, l):
+                while need < g["most"] and s.hit(need, s.sign, l): need += 1
+            else:
+                while need > 0 and not s.hit(max(need - 1, 0), s.sign, l): need = max(need - 1, 0)
         new = need > 0 and s.shut; s.shut = need == 0
         if need and s.deg * s.sign < need: s.v = clamp((need * s.sign - s.deg) / dt, -420, 420); s.deg = float(need * s.sign)
         s.deg = clamp(s.deg, -g["most"], g["most"]); return new
@@ -430,7 +434,7 @@ def check():
     for name, side, rider in (("空筐往下", "top", 0), ("坐人往下", "top", 1), ("空筐往上", "bottom", 0), ("叫上来", "bottom", 2)):
         l = Lift(L, side); m = Mat(L["mat"], H.Host()); rider == 1 and l.enter(8, 100, 300); rider == 2 and l.call(0); l.wait = min(l.wait, .1); most = last = 0; quiet = through = 0
         for i in range(60 * 14):
-            l.step(DT); m.gates(DT, l); degs = [w.deg for w in m.wings]; most = max(most, *map(abs, degs)); through += any(w.hit(abs(w.deg) + .01, w.sign, l) and abs(w.deg) < g["most"] for w in m.wings); last = max(last, max(abs(a - b) for a, b in zip(degs, was)) if i else 0); was = degs
+            l.step(DT); m.gates(DT, l); degs = [w.deg for w in m.wings]; most = max(most, *map(abs, degs)); through += any(w.hit(abs(w.deg) + .01, 1 if w.deg > 0 else -1, l) and 4 < abs(w.deg) < g["most"] - 3 for w in m.wings); last = max(last, max(abs(a - b) for a, b in zip(degs, was)) if i else 0); was = degs
             if max(map(abs, degs)) > 4: quiet = i
         print(f"帘子 {name}：最多推开 {most:.0f} 度，一帧最多转 {last:.0f} 度，碰着筐的有 {through} 帧，第 {quiet / 60:.1f} 秒弹平"); ok(through <= 2, "帘子 " + name + " 穿过了筐")
     w = World([], 2660., "top", .5); w.y = 2336.; w.where = "mat"; g = random.Random(5); fell = push = 0; gap = 0.

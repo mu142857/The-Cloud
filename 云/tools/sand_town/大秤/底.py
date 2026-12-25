@@ -24,10 +24,11 @@ R = {id(漆): ramp9([(.196, .020, 18), (.226, .023, 20), (.262, .026, 24), (.310
 亮边 = [np.array(c, np.uint8) for c in ((236, 178, 116), (206, 142, 92), (160, 104, 72))]
 def 照(s, 光=(.50, -.80, .20), 底=.10, 亮=.66, 天=.20, 面=.15, 反=.30, 边=1., 沉=0., 档=9, 细=()):
     """逆光：太阳在右后上方。朝上朝右的面吃光，正面靠天光，朝下的面吃地上反上来的暖光，凹处沉下去；最外头朝太阳的边断断续续一条亮。"""
+    噪 = getattr(s, '噪', None); 噪 = 造噪(s) if 噪 is None else 噪
     m = s.M >= 0; H = np.where(m, s.Z, s.Z[m].min() - 5); p = np.pad(H, 1, 'edge'); gx, gy = np.clip((p[1:-1, 2:] - p[1:-1, :-2]) / 2, -3, 3), np.clip((p[2:, 1:-1] - p[:-2, 1:-1]) / 2, -3, 3); n = np.sqrt(1 + gx * gx + gy * gy)
     nx, ny, nz = -gx / n, -gy / n, 1 / n; l = np.array(光) / np.linalg.norm(光); d = np.clip(nx * l[0] + ny * l[1] + nz * l[2], 0, 1); up = np.clip(-ny, 0, 1); lo = np.clip(ny * .92 + nz * .22 - nx * .1, 0, 1)
     f = np.where(m, s.Z, s.Z[m].min()); ao = np.clip((_blur(f, 3) - f) / 5, 0, 1) * .15 + np.clip((_blur(f, 9) - f) / 12, 0, 1) * .12
-    v0 = 底 + 亮 * d ** 1.35 + 天 * up + 面 * nz ** 2 - ao; b = 反 * lo ** 1.2 * np.clip(.35 + s.Y / s.h, .4, 1); v = v0 + b + s.T + .045 * s.nz(22, 13, 77) - 沉 * np.clip(s.Y / s.h - .4, 0, 1)
+    v0 = 底 + 亮 * d ** 1.35 + 天 * up + 面 * nz ** 2 - ao; b = 反 * lo ** 1.2 * np.clip(.35 + s.Y / 252, .4, 1); v = v0 + b + s.T + .045 * 噪[0] - 沉 * np.clip(s.Y / 252 - .4, 0, 1)
     i = np.clip(np.floor(v * 档), 0, 档 - 1).astype(int); 铁 = m & np.isin(s.M, [MATS_(漆)]) ; 平 = _blur(铁 * 1., 1) > .99; i = np.where(平, clean(np.where(m, i, 0), 1, m, 4), i); i = np.where(m, 并(i, m), 0); 热 = (b > .10) & (b > (v0 - 底) * .8); 热 = _blur(热 * 1., 1) > .5
     o = np.zeros((s.h, s.w, 4), np.uint8)
     for j, q in enumerate(MATS):
@@ -38,9 +39,22 @@ def 照(s, 光=(.50, -.80, .20), 底=.10, 亮=.66, 天=.20, 面=.15, 反=.30, �
     o[m, 3] = 255; Hh = np.where(m, s.Z, -60)
     if 边:
         跳 = Hh - shift(Hh, 0, 1, -60); 顶 = m & ((跳 > 7)); 侧 = m & (Hh - shift(Hh, -1 if 光[0] > 0 else 1, 0, -60) > 9); 外顶 = m & ~shift(m, 0, 1, False); 外侧 = m & ~shift(m, -1 if 光[0] > 0 else 1, 0, False)
-        k = noise(s.w, s.h, 15, 9, s.seed + 5) * s.E * 边; a = (外顶 & (k > .34)) | (外侧 & (k > .50)); c = ((顶 & ~外顶) & (k > .50)) | ((侧 & ~外侧) & (k > .66)); a = 长(a); c = 长(c)
-        t = noise(s.w, s.h, 9, 7, s.seed + 8); o[c, :3] = 亮边[2]; o[a, :3] = 亮边[1]; o[a & 外顶 & (t > .42), :3] = 亮边[0]; 细绳 = np.isin(s.M, [MATS_(绳), MATS_(席)]); o[(a | c) & 细绳, :3] = 亮边[2]; o[a & 细绳 & 外顶 & (t > .42), :3] = 亮边[1]
+        k = 噪[1] * s.E * 边; a = (外顶 & (k > .34)) | (外侧 & (k > .50)); c = ((顶 & ~外顶) & (k > .50)) | ((侧 & ~外侧) & (k > .66)); a = 长(a); c = 长(c)
+        t = 噪[2]; o[c, :3] = 亮边[2]; o[a, :3] = 亮边[1]; o[a & 外顶 & (t > .42), :3] = 亮边[0]; 细绳 = np.isin(s.M, [MATS_(绳), MATS_(席)]); o[(a | c) & 细绳, :3] = 亮边[2]; o[a & 细绳 & 外顶 & (t > .42), :3] = 亮边[1]
     return o
+造噪 = lambda s: np.stack([s.nz(22, 13, 77), noise(s.w, s.h, 15, 9, s.seed + 5), noise(s.w, s.h, 9, 7, s.seed + 8)])      # 花纹跟着东西走，转起来不会闪
+# ---- 动起来用的大一圈的画布：左边多 60，上边多 30（局部坐标还是 5930,150 起）
+左, 上, 宽, 高 = 60, 30, 310, 284
+def _取(角, 心, 移):
+    """大画布上每一格对着原来那张板的哪一格。角：度，正的 = 顺时针。"""
+    y, x = np.mgrid[0:高, 0:宽] + .5; x = x - 左 - 心[0] - 移[0]; y = y - 上 - 心[1] - 移[1]; a = math.radians(角); c, k = math.cos(a), math.sin(a); return np.floor(x * c + y * k + 心[0]).astype(int), np.floor(-x * k + y * c + 心[1]).astype(int)
+def 转(s, 角=0., 心=(0, 0), 移=(0, 0)):
+    """把一张板连高低带材料一起转过去，转完再打光：受光的面会跟着变，不是转一张画好的图。"""
+    u, v = _取(角, 心, 移); 在 = (u >= 0) & (u < s.w) & (v >= 0) & (v < s.h); u, v = np.clip(u, 0, s.w - 1), np.clip(v, 0, s.h - 1); o = object.__new__(F); o.k = 1.; o.up = 上; o.w, o.h, o.seed, o.n = 宽, 高, s.seed, 0; o.Y, o.X = np.mgrid[0:高, 0:宽] + .5; o.X -= 左; o.Y -= 上
+    o.Z = np.where(在, s.Z[v, u], -99.); o.M = np.where(在, s.M[v, u], -1); o.T = np.where(在, s.T[v, u], 0); o.E = np.where(在, s.E[v, u], 1); o.噪 = 造噪(s)[:, v, u]; return o
+def 转图(a, 角=0., 心=(0, 0), 移=(0, 0)):
+    a = np.asarray(a); u, v = _取(角, 心, 移); 在 = (u >= 0) & (u < a.shape[1]) & (v >= 0) & (v < a.shape[0]); o = a[np.clip(v, 0, a.shape[0] - 1), np.clip(u, 0, a.shape[1] - 1)].copy(); o[~在] = 0; return o
+def 点(p, 角, 心, 移): a = math.radians(角); x, y = p[0] - 心[0], p[1] - 心[1]; return x * math.cos(a) - y * math.sin(a) + 心[0] + 移[0], x * math.sin(a) + y * math.cos(a) + 心[1] + 移[1]
 MATS_ = lambda q: next(i for i, k in enumerate(MATS) if k is q)
 def 长(t, n=3): c = np.pad(t * 1, 2); h, w = t.shape; return t & (sum(c[2 + j:2 + j + h, 2 + i:2 + i + w] for i in (-1, 0, 1) for j in (-1, 0, 1)) >= n)
 def 并(i, m):

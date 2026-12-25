@@ -134,7 +134,7 @@ def frame():
     for s in (-1, 1): m = (np.abs(B.X - 2600 - s * 8) < 4.6) & (B.Y <= 2262) & (B.Y > 2262 - (5.5 - (s * (B.X - 2600) - 4) * .72)); B.tone(m, .30 + .1 * (N(B.X, B.Y, 5, 2, 3) - .5) + np.where(B.Y < 2262 - (4.4 - (s * (B.X - 2600) - 4) * .72), .38, 0), WOOD)
     lash(F, 2600, 2143, 14, 12, True, 4); lash(F, 2606, 2194, 11, 7, True, 6); lash(F, 2596, 2181, 9, 6, True, 8)
     lash(F, 2570, 2143, 8, 12, False, 11); lash(F, 2629, 2143, 8, 12, False, 12)          # 两根撑顶进梁里，连梁一起绑住
-    tie(F, G["j_tie"]); tie(F, G["stay"], 5)
+    tie(F, G["j_tie"])
     # 新木头补过的一段：柱子裂了，夹一块板，两道绳箍住
     m = (np.abs(F.X - 2601) < 3.6) & (np.abs(F.Y - 2222 - (F.X - 2600) * .2) < 13 - .4 * (np.floor(F.X) % 3)); F.tone(m, .34 + (N(F.X, F.Y, 1.6, 14, 5) - .5) * .22 + np.where(F.X > 2603, .22, 0), NEW)
     for y in (2212, 2234): lash(F, 2600, y, 12, 4.6, True, y)
@@ -160,7 +160,7 @@ def cheeks(P, x, y, r, top, front=True):
 def rim(k, K):
     """鼓后面那圈木箍：刹车的木靴就压它。绳在它前面。"""
     n = 21; P = Pad(-n, -n, 2 * n + 1, 2 * n + 1); X, Y = P.X, P.Y; d = np.hypot(X, Y); a = np.arctan2(Y, X) - k / K * math.tau; lit = (-Y * .75 + X * .45) / 18
-    m = d <= 19; P.tone(m, np.clip(.30 + .24 * lit + (N(np.cos(a) * d + 90, np.sin(a) * d + 90, 6, 6, 8) - .5) * .18 + np.where((d > 17.8) & (lit > .2), .24, 0) - .12 * (d < 17), 0, .95), WOOD)
+    m = d <= 19; P.tone(m, np.clip(.30 + .24 * lit + (N(np.cos(a) * d + 90, np.sin(a) * d + 90, 6, 6, 8) - .5) * .18 + np.where((d > 17.8) & (X * .8 - Y * .5 > 9), .26, 0) - .12 * (d < 17), 0, .95), WOOD)
     for i in range(4): q = (a - i * math.tau / 4 + math.pi) % math.tau - math.pi; P.tone(m & (np.abs(q * 18) < .8), .10, WOOD)      # 四块拼的，缝
     return P
 
@@ -333,9 +333,10 @@ def wing(side, k, K):
     n = 47; P = Pad(-n, -n, 2 * n + 1, 2 * n + 1); th = math.radians((k - K // 2) * 80 / (K // 2)); c, s = math.cos(th), math.sin(th); X, Y = P.X * side, P.Y; u = X * c + Y * s; v = -X * s + Y * c; L = 39
     up = c * .8 + s * side * .5                                       # 草席面朝不朝太阳
     tip = L - 1.5 - 5 * N(v * 1.3, v * 0, 1.2, 3, 61 + side)
-    for j, (o, l) in enumerate(((2.6, 38), (3.4, 31))): m = (np.abs(v - o - .5 * np.sin(u / L * math.pi)) < 1.05 - .4 * u / L) & (u > -2) & (u < l); P.tone(m, np.where(v < o, .62, .30) - .16 * (np.abs(u % 11 - 5) < .7), NEW)      # 托着的竹梢，有节
-    top = -1.8 - 1.5 * N(u, u * 0, 6, 3, 62 + side) * np.clip(u / 6, 0, 1); m = (v >= top) & (v < 1.7) & (u > 1) & (u < tip); reed = N(u + v * .8, v * 0, 1.7, 3, 63 + side)
-    P.tone(m, np.clip(.50 + .16 * up - .18 * (v + 1) / 2 + (reed - .5) * .30 + .22 * (v < top + 1.1) * (up > .2), .06, .97), STRAW)
+    m = (v >= 1) & (v < 3.6 - .6 * u / L) & (u > 1) & (u < tip - 1 - 5 * N(v, v * 0, 1.2, 3, 66)); P.tone(m, .13 + .10 * (N(u, v, 5, 2, 67 + side) > .55), STRAW)      # 草席背面，背着光，竹梢只露一点
+    for q in (13.5, 30.5): m = (np.abs(u - q) < 3.5 + (q > 20)) & (np.abs(v - 3 + .02 * u) < .8); P.tone(m, .46, NEW)
+    top = -2.2 - 1.6 * N(u, u * 0, 6, 3, 62 + side) * np.clip(u / 6, 0, 1); m = (v >= top) & (v < 1.7) & (u > 1) & (u < tip); reed = N(u + v * .8, v * 0, 1.7, 3, 63 + side)
+    P.tone(m, np.clip(.50 + .16 * up - .18 * (v + 1) / 2 + (reed - .5) * .30 + .34 * (v < top + 1.1) * (up > .2), .06, .97), STRAW)
     low = 1.7 + 9 * sm(.48, .95, N(u, u * 0, 1.6, 3, 64 + side)) * sm(.35, .6, N(u, u * 0, 9, 3, 65)); m = (v >= 1.7) & (v < low) & (u > 5) & (u < tip) & (P.a[..., 3] == 0); P.tone(m, .24, STRAW)      # 漏下来的草
     for q in (9, 23): m = (np.abs(u - q) < 1.1) & (v > top - .3) & (v < 4.6); P.tone(m, np.where(v < 0, .74, .40), ROPE)      # 草席绑在竹梢上
     d = np.hypot(X, Y - 1); P.tone(d < 3.2, np.clip(.62 - .13 * (Y - 1) + .10 * (Y % 2), .15, .9), ROPE); P.tone((d < 3.2) & (d > 2.3) & (Y > 1), .22, ROPE); return P
@@ -386,6 +387,11 @@ def left_post():
     P = Pad(2434, 2306, 24, 48); beam(P, (2446, 2308), (2446, 2347), 6, .26, 95); lash(P, 2446, 2314, 9, 5, True, 21); return P
 
 
+def stay_tie():
+    """斜绳拴在梁上的那个结。只有码头这处有斜绳，所以单独一件。"""
+    P = Pad(2722, 2132, 22, 26); tie(P, G["stay"], 5); return P
+
+
 def under_ties():
     """板底下那两处绑绳，要压在码头自己的斜撑前面。"""
     P = Pad(2434, 2284, 126, 72); lash(P, 2446, 2343, 10, 11, True, 22); lash(P, 2548, 2297, 12, 10, True, 4); return P
@@ -431,7 +437,7 @@ def parts():
     B, F = frame(); T, U = trestle(); b, f = basket()
     for x, y, r in (G["s_drum"], G["s_far"]): cheeks(B, x, y, r, 2146, False); cheeks(F, x, y, r, 2146)
     for x, y, r in (G["j_drum"], G["j_far"]): cheeks(B, x, y, r, 2138, False); cheeks(F, x, y, r, 2138)
-    one = {"架后": B, "架前": F, "腿后": T, "腿前": U, "筐后": b, "筐前": f, "横担": yoke(), "罐": jar(), "兜": mat(), "陶管": spout(), "陶管上": spout_up(), "杆": pole(), "铁环": ring(), "左柱": left_post(), "铃架": bracket(), "板下绑绳": under_ties(), "护木": fender(), "绳盘": coil(), "花筐": planter()}; q = {}
+    one = {"架后": B, "架前": F, "腿后": T, "腿前": U, "筐后": b, "筐前": f, "横担": yoke(), "罐": jar(), "兜": mat(), "陶管": spout(), "陶管上": spout_up(), "杆": pole(), "铁环": ring(), "左柱": left_post(), "铃架": bracket(), "斜绳结": stay_tie(), "板下绑绳": under_ties(), "护木": fender(), "绳盘": coil(), "花筐": planter()}; q = {}
     for k, p in one.items(): q[k] = dict(img=p.a, at=[p.x0, p.y0], size=[p.w, p.h], cells=1)
     for k, fs in {"轮6": [sheave(6, i, KS, 3) for i in range(KS)], "轮7": [sheave(7, i, KS, 4) for i in range(KS)], "鼓": [drum(i, KD) for i in range(KD)], "鼓后": [rim(i, KD) for i in range(KD)], "小轴": [spool(i, KD) for i in range(KD)], "靴": [shoe(i, KL) for i in range(KL)], "货": [goods(0), goods(1), greens(0), greens(1)], "席左": [wing(1, i, 21) for i in range(21)], "席右": [wing(-1, i, 21) for i in range(21)], "铃": [bell(i, 18) for i in range(18)], "拉手": [grip(i, 2) for i in range(2)],
                  **{n: [wrap(*w, i) for i in range(7)] for n, w in {"绕上左": (6, 1, 180, 270), "绕上右": (6, 1, 270, 360), "绕下左": (6, 3, 180, 270), "绕下右": (7, 3, 270, 360), "绕罐": (6, 1, 0, 180), "绕鼓": (15, 3, 0, 215)}.items()}, "刹车": [lever(i, KL) for i in range(KL)], "草帘": [cover(i, KL) for i in range(KL)]}.items(): q[k] = dict(img=sheet(fs), at=[fs[0].x0, fs[0].y0], size=[fs[0].w, fs[0].h], cells=len(fs))

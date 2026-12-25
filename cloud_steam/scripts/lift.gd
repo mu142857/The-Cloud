@@ -189,7 +189,7 @@ func _physics_process(dt: float) -> void:
 	var here := view.intersects(_box())
 	if here and not _seen: _greet(view)
 	_seen = here
-	var from := player.feet() - position
+	var from: Vector2 = player.feet() - position
 	near = not inside() and player.state == "ground" and absf(from.x - float(spot.calls[0][0])) < float(r.bell.near) and absf(from.y - float(spot.calls[0][1])) < 14.0 if spot.has("bell") else false
 	_people(dt)
 	step(dt)
@@ -200,11 +200,11 @@ func _physics_process(dt: float) -> void:
 		_back.queue_redraw()
 		_front.queue_redraw()
 	elif not grains.is_empty(): grains.clear()
-	var near := 1.0 if here or inside() else 0.0
-	voice.want("滑轮", absf(v) / 146.0 * near)
-	voice.want("绳子吱呀", clampf(absf(xv) / 34.0 + absf(bv) / 60.0, 0.0, 1.0) * near)
-	voice.want("接水", fill() * near)
-	voice.want("放水", water() * near)
+	var heard := 1.0 if here or inside() else 0.0
+	voice.want("滑轮", absf(v) / 146.0 * heard)
+	voice.want("绳子吱呀", clampf(absf(xv) / 34.0 + absf(bv) / 60.0, 0.0, 1.0) * heard)
+	voice.want("接水", fill() * heard)
+	voice.want("放水", water() * heard)
 	voice.want("风", clampf(s / long * 1.3, 0.0, 1.0) if on else 0.0)
 	stats.us.append(Time.get_ticks_usec() - t0)
 	if stats.us.size() > 20000: stats.us = stats.us.slice(10000)
@@ -718,12 +718,13 @@ class Wing:
 		var e := sin(deg_to_rad(to)) * from
 		var f: float = l.floor_y()
 		var m: float = l.mid()
+		var low := float(g.under) if from > 0.0 else 0.0           # 从上头来，先碰着的是筐底的木条
 		var tall := float(g.tall)
 		var q := 9.0
 		while q <= n:
-			var over := f - (y + q * e)          # 这一点比筐底高多少
-			if over > 0.0 and over < tall:
-				var w := lerpf(g.bottom, g.rim, minf(over / 14.0, 1.0)) if over <= float(l.r.rim) else float(g.cord) if over < tall - 10.0 else float(g.yoke) * (tall - over) / 10.0
+			var over := f + low - (y + q * e)          # 这一点比筐底高多少
+			if over > 0.0 and over < tall + low:
+				var w := lerpf(g.bottom, g.rim, minf(over / 14.0, 1.0)) if over <= float(l.r.rim) else float(g.cord) if over < tall - 10.0 else float(g.yoke) * clampf((tall - over) / 10.0, 0.1, 1.0)
 				if (hx + way * q * c - m) * -way < w: return true
 			q += 5.0
 		return false
@@ -731,15 +732,20 @@ class Wing:
 	func step(dt: float, l: Node2D, load_n: float, kick: float) -> bool:
 		var f: float = l.floor_y()
 		var most := float(g.most)
-		if f < y: from = 1.0
-		elif f - float(g.tall) > y: from = -1.0
+		if f + float(g.under) < y and deg > -3.0: from = 1.0      # 还歪着的时候不换边：筐还没让出来
+		elif f - float(g.tall) > y and deg < 3.0: from = -1.0
 		v += kick * float(g.hit) * 10.0
+		var last := deg
 		var q: Vector2 = HANG.Thing.spring(Vector2(deg, v), float(g.man) * load_n, g.freq, g.damp, dt)
 		deg = q.x
 		v = q.y
 		var need := 0.0
-		if f - float(g.tall) - n < y and y < f + n:
-			while need < most and hit(need, l): need += 2.0
+		if f - float(g.tall) - n < y and y < f + float(g.under) + n:
+			need = clampf(last * from, 0.0, most)    # 从上一刻的角度起：叠着就往外推，不叠就一格格往回收，收到再收就碰上为止
+			if hit(need, l):
+				while need < most and hit(need, l): need += 1.0
+			else:
+				while need > 0.0 and not hit(maxf(need - 1.0, 0.0), l): need = maxf(need - 1.0, 0.0)
 		var fresh := need > 0.0 and shut
 		shut = need == 0.0
 		if need > 0.0 and deg * from < need:

@@ -14,7 +14,7 @@ R=Path(__file__).resolve().parents[4]; ART_=R/'cloud_steam/art/newlook/areas'; O
 帘子={'赶集客栈','茶馆','菜铺','药铺','驼叔家','通铺东门'}
 敞={'sand_huaishu/houses/pi':[(174,148,231,194)],'sand_huaishu/houses/liang':[(97,187,137,240)],'sand_yaopo/houses/peng':[(56,64,115,122)],'sand_ji_s3/houses/guan':[(26,59,53,118)],
    'sand_qu_s2/houses/gang':[(164,284,206,354)],'sand_qu_s3/houses/xie':[(71,67,93,124)]}
-凉沟={'sand_lg_kou/houses/cong':(179,95,88,88),'sand_lg_yao/houses/jie':(175,99,68,92),'sand_lg_yao/houses/lao':(199,99,98,92),'sand_lg_an/houses/quan':(143,95,72,88)}       # 屋外画在崖上，只有洞
+凉沟={'sand_lg_kou/houses/cong':[74,34,102,88],'sand_lg_yao/houses/jie':[55,38,82,92],'sand_lg_yao/houses/lao':[87,38,114,92],'sand_lg_an/houses/quan':[58,31,86,88]}       # 屋外画在崖上，只有洞
 路口={'sand_zhenxi/沟里':dict(arch=[2,0,18,53],land=[0,0],wet=True),'sand_qu_x1/下西口':dict(arch=[0,0,18,53],land=[160,0],wet=True),
      'sand_ji_x2/窖水路口':dict(arch=[2,0,13,50],land=[0,0],wet=True),'sand_qu_x1/窖水路口':dict(arch=[-20,0,14,46],land=[0,0],wet=True),
      'sand_zhenxi/车马店口':dict(arch=[23,0,9,40],land=[0,0]),'sand_qu_s1/上西口':dict(arch=[4,0,12,43],land=[0,0])}
@@ -45,7 +45,7 @@ def 收():
     for p,hs in 敞.items(): 房[p]=[dict(hole=list(h)) for h in hs]
     J={'_comment':'门。云/tools/sand_town/门/装门.py 出的，别手改。scripts/door.gd、mouth.gd 读','body':[[60,46,0.5],[52,40,0.5],[42,33,0.5],[38,29,0.5]],'houses':{},'mouths':路口}
     for p,ds in 房.items(): b=框(读(ART_/p/'前墙.png')); J['houses'][p.replace('/houses/','/')]=dict(box=b,doors=sorted(ds,key=lambda d:d['hole'][0]))
-    for p,(x1,y1,dx,dy) in 凉沟.items(): J['houses'][p.replace('/houses/','/')]=dict(box=框(读(ART_/p/'前墙.png')),doors=[dict(hole=[dx-13,dy-42,dx+13,dy])])
+    for p,口 in 凉沟.items(): J['houses'][p.replace('/houses/','/')]=dict(box=框(读(ART_/p/'前墙.png')),doors=[dict(hole=口)])
     Image.fromarray(W).save(O/'doors.png'); (O/'doors.json').write_text(json.dumps(J,ensure_ascii=False,indent=1)+'\n')
     P=json.loads((OUT/'路口/位置.json').read_text()); 地={}                              # 洞口那几小块：车马店的贴在前墙上，别的贴在那一块的 main.png 上
     for n,q in P.items():

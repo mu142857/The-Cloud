@@ -42,8 +42,8 @@ def walk(block, new=False):
     keep = lambda q: q["a"] not in gone and q["b"] not in gone
     w["paths"] = [p for p in w["paths"] if keep(p)]
     for g in f.get("paths", []):
-        old = next((p for p in w["paths"] if (p["a"], p["b"]) == (g["a"], g["b"])), None)
-        if old: old["points"] = g["points"]
+        old = next((p for p in w["paths"] if [p["a"], p["b"]] == g.get("was", [g["a"], g["b"]])), None)
+        if old: old.update({k: g[k] for k in ("a", "b", "points")})
         else: w["paths"].append(g | {"no": n}); n += 1
     steps = {(g["a"], g["b"], g["how"]) for g in f.get("moves", [])}          # 同一步（a、b、how 都一样）的用新的
     w["moves"] = [m for m in w.get("moves", []) if keep(m) and (m["a"], m["b"], m["how"]) not in steps] + f.get("moves", [])

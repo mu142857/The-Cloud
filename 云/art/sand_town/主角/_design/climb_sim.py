@@ -18,6 +18,7 @@ def torso():
             xs = np.nonzero(o[y, :, 3])[0]
             if len(xs):
                 for x in range(left.get(y, 28), xs[0]): o[y, x] = o[y, xs[0]]
+    o[33:38, 45:49][np.all(o[33:38, 45:49, :3] > 170, -1)] = (36, 58, 62, 255)      # 侧着身，胸口那块白手绢看不见，留着像多出一根手指
     for y in range(26, 29):
         for x in range(34, 46):
             if o[y, x, 3] and tuple(o[y, x, :3]) in {(74, 34, 52), (248, 239, 212)}: o[y, x, :3] = (128, 58, 62)      # 嘴归脑袋那一层
@@ -59,7 +60,7 @@ class Climber(Hero):
             s.mode = "climb"; s.pull = {}; s.look = 0.; s.hands = []
             for i in range(2): h = Hand(); h.near = i == 0; h.at = h.frm = h.goal = V(x + f * (6 if h.near else 14), y - 34); h.t = 1.; h.hold = False; h.dur = .14; s.hands.append(h)
             for l in s.legs: l.coil = 0.; l.st = GROPE; l.anchor = l.goal_a = None; l.t = 1.; l.from_ = [p for p in s.shape(l)]
-        s.clock += dt; s.adv = V(x - s.x, y - s.y); s.x, s.y = x, y; s.vel = 0.; s.place(); s.springs(dt); s.cloth(dt, 0); go = s.adv.imag / dt; s.look += ((look if go < 5 else 0) - s.look) * (1 - math.exp(-dt * 9)); s.lean *= 1 - dt * 8
+        s.clock += dt; s.adv = V(x - s.x, y - s.y); s.x, s.y = x, y; s.vel = 0.; s.place(); s.springs(dt); s.cloth(dt, 0); go = s.adv.imag / dt; s.look += ((look if go < 5 else 0) - s.look) * (1 - math.exp(-dt * 9)); s.lean *= 1 - dt * 8; s.breath = math.sin(s.clock * 2.4) * .8 if abs(go) < 5 else 0.
         # 手：近的在脸前头，远的在帽檐外边。掉到下限（往下爬是顶到上限）就换到两档以外，另一只手一定抓着
         for h in s.hands:
             lo, hi = (-26, -45) if h.near else (-36, -56); d = h.at.imag - y
@@ -69,12 +70,13 @@ class Climber(Hero):
                 continue
             o = s.hands[h.near]; bad = not h.hold or d > lo or d < hi
             if bad and (o.hold and o.t >= 1 or not h.hold):
-                want = y + (hi + 2 if go < -5 else lo - 2 if go > 5 else (lo + hi) / 2); q = min((r for r in s.rungs if r != getattr(o, "rung", None) and hi - 6 <= r - y <= lo + 4), key=lambda r: abs(r - want), default=None)
+                want = y + (hi + 2 if go < -5 else lo - 2 if go > 5 else (lo + hi) / 2); q = min((r for r in s.rungs if (r != getattr(o, "rung", None) or r == s.rungs[0]) and hi - 6 <= r - y <= lo + 4), key=lambda r: abs(r - want), default=None)
                 if q is not None: h.rung = q; h.frm = h.at; h.goal = V(s.lx + f * (-2 if h.near else 3), q); h.t = 0.; h.hold = False
         busy = sum(l.t < 1 for l in s.legs); worst, wk = None, 0.
         for i, l in enumerate(s.legs):
-            kind = "hang" if i in (0, 1) else "rail" if i in (2, 4) else "rung"; l.kind = kind
-            if kind == "hang": continue
+            kind = "hang" if i < 3 else "rail" if i == 4 else "rung"; l.kind = kind
+            if kind == "rail": l.t = 1.; l.anchor = y + REACHES[i]
+            if kind != "rung": continue
             a, b = REACHES[i]
             if l.t < 1:
                 l.t = min(1, l.t + dt / l.dur)
@@ -82,10 +84,10 @@ class Climber(Hero):
                 continue
             d = None if l.anchor is None else l.anchor - y; k = 99 if d is None else max(d - b, a - d)
             if k > wk: worst, wk = i, k
-        if worst is not None and (busy < 1 or wk > 9 and busy < 3):
+        if worst is not None and (busy < 1 or wk > 6 and busy < 2):
             i = worst; l = s.legs[i]; a, b = REACHES[i]; want = y + (a + 3 if go < -5 else b - 3 if go > 5 else (a + b) / 2)
             if l.kind == "rung": used = [q.goal_a for q in s.legs if q is not l and getattr(q, "kind", 0) == "rung"]; want = min(s.rungs, key=lambda r: abs(r - want) + 20 * (r in used))
-            l.from_ = [p for p in l.nodes]; l.goal_a = want; l.t = 0.; l.dur = .22
+            l.from_ = [p for p in l.nodes]; l.goal_a = want; l.t = 0.; l.dur = .15
         for r in list(s.pull): s.pull[r] -= dt * 3.5
         s.pull = {r: v for r, v in s.pull.items() if v > 0}
         for i, l in enumerate(s.legs): s.wind(i, l, dt)
@@ -94,12 +96,13 @@ class Climber(Hero):
         """缠好的样子：一串点，和每一点在梯子前头还是后头。A = 缠在多高"""
         f = s.facing; r = s.root(l) + 1j * s.bob; X = lambda k: s.lx + f * k; n = M
         if l.kind == "hang":                                      # 不出力的两条：松松垂着，尖儿卷起来，跟着身子晃慢半拍
-            q = math.sin(s.clock * 2.1 + l.seed) * 2 + s.hem_x * .8; L = 17 + 5 * i; P = [r, r + V(-f * (3 - i * 2) + q * .3, L * .3), r + V(-f * (4 - i * 3) + q * .7, L * .62), r + V(-f * (2 - i * 2) + q, L * .88), r + V(f * (1 + i) + q, L), r + V(f * (4 + i) + q, L - 3), r + V(f * (3.4 + i) + q, L - 6)]; Z = [0] * 7
+            q = math.sin(s.clock * 2.1 + l.seed) * 3 + s.hem_x * .8; L = (17, 23, 15)[i]; P = [r, r + V(-f * (3 - i * 2) + q * .3, L * .3), r + V(-f * (4 - i * 3) + q * .7, L * .62), r + V(-f * (2 - i * 2) + q, L * .88), r + V(f * (1 + i) + q, L), r + V(f * (4 + i) + q, L - 3), r + V(f * (3.4 + i) + q, L - 6)]; Z = [0] * 7
         elif l.kind == "rail":                                    # 立杆：转着圈往下缠。前、后、前、后
-            c = -5.2 if i == 4 else 5.2; P = [r, lerp(r, V(X(c), A), .5) + V(-f * 1.5 if i == 4 else 0, 3.5)]; Z = [0, 0]
-            for j in range(8): p = -math.pi * .5 + j * math.pi * .5; P.append(V(X(c) + f * math.sin(p) * (4.3 - j * .2), A + j * 2.3)); Z.append(1 if math.cos(p) < -.05 or (j % 4) in (2, 3) else 0)
+            c = -5.2 if i == 4 else 5.2; P = [r, lerp(r, V(X(c), A), .5) + V(0, 5 if i == 4 else 2.5)]; Z = [0, 0]
+            for j in range(10):                                   # 圈是钉在杆子上的：身子往上走，触手顺着自己的圈一路旋上去，不是整条平移
+                yy = A + j * 2.1; p = yy * math.tau / 9.6 + i; P.append(V(X(c) + f * math.sin(p) * (3.9 - j * .1), yy)); Z.append(int(math.cos(p) < 0))
         else:                                                     # 横档：从上头搭过去，绕到后面，尖儿从前面卷上来
-            c = -1.5 if i == 5 else 1.; d = X(c); P = [r, lerp(r, V(d, A), .45) + V(-f * 1, 5 if A > r.imag + 8 else 9), V(d - f * 5, A - 3.5), V(d - f * 1, A - 3.2), V(d + f * 1.6, A - .4), V(d + f * 1.2, A + 3.4), V(d + f * 3.4, A + 4.6), V(d + f * 5.4, A + 1.4), V(d + f * 5.6, A - 2.6), V(d + f * 4., A - 5.4), V(d + f * 2.4, A - 5)]; Z = [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0]
+            c = 2.2 if i == 5 else -1.8; d = X(c); P = [r, lerp(r, V(d, A), .45) + V(-f * 1, 5 if A > r.imag + 8 else 9), V(d - f * 5, A - 3.5), V(d - f * 1, A - 3.2), V(d + f * 1.6, A - .4), V(d + f * 1.2, A + 3.4), V(d + f * 3.4, A + 4.6), V(d + f * 5.4, A + 1.4), V(d + f * 5.6, A - 2.6), V(d + f * 4., A - 5.4), V(d + f * 2.4, A - 5)]; Z = [0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0]
         d = np.r_[0, np.cumsum(np.abs(np.diff(np.array(P))))]; out, zs = [], []
         for j in range(n):
             q = d[-1] * j / (n - 1); k = min(int(np.searchsorted(d, q, "right")) - 1, len(P) - 2); t = (q - d[k]) / max(d[k + 1] - d[k], 1e-6); out.append(cubic(P[k], P[k + 1], P[max(k - 1, 0)], P[min(k + 2, len(P) - 1)], t)); zs.append(Z[k] if t < .5 else Z[k + 1])
@@ -119,14 +122,15 @@ class Climber(Hero):
     def paint(s, dt):
         if s.mode != "climb": return super().paint(dt)
         im = np.zeros((CH, CW, 4), np.uint8); f = s.facing; o = V(*CO) - V(s.px, s.py); lad = s.ladder() if hasattr(s, "ladder") else None
-        hem = CO[1] - 13 + rnd(s.bob)
+        hem = CO[1] - 13 + rnd(s.bob + s.breath)
         for i in (0, 1, 2, 4, 3, 5):
             l = s.legs[i]; pts = [p + o for p in l.nodes]
-            for back in (1, 0):
-                t = np.zeros_like(im); draw_tube(t, pts, i < 3, hem - 3, [z == back for z in l.z], 1.55); m = t[..., 3] > 0
+            for back in (1, 0):                                  # 腿只从大衣底下出来
+                t = np.zeros_like(im); draw_tube(t, pts, i < 3, hem, [z == back for z in l.z], 2.1 if i == 4 else 1.6); t[:hem] = 0; m = t[..., 3] > 0
+                if back: t[..., :3] = (t[..., :3] * .74).astype(np.uint8)      # 绕到后面的那半圈暗一档，再被木头挡住
                 if back and lad is not None: m &= ~lad
                 im[m] = t[m]
-        c = np.zeros((FH, FW, 4), np.uint8); lift = rnd(s.bob); s.arm(c, s.hands[1], lift); t = np.arange(FH) - 41
+        c = np.zeros((FH, FW, 4), np.uint8); lift = rnd(s.bob + s.breath); s.arm(c, s.hands[1], lift); t = np.arange(FH) - 41
         for y in range(FH): k = clamp(t[y] / 13, 0, 1); d = rnd(s.hem_x * f * k * k); q = np.roll(TORSO[y], d, 0); m = q[:, 3] > 127; c[y][m] = q[m]
         h = HEADS[int(clamp(rnd(s.look), 0, 2))]; hy = clamp(rnd(s.hat), -1, 1); h = np.roll(h, (hy if s.look < 1 else 0, 0), (0, 1)); m = h[..., 3] > 127; c[m] = h[m]
         cm = SHEET[26:33, :FW]; m = (cm[..., 3] > 127) & (cm[..., 1] > cm[..., 0]); c[26:33][m] = cm[m]      # 衣领压在下巴前头
@@ -142,5 +146,5 @@ class Climber(Hero):
             for x, ch in enumerate(row):
                 if ch != "." and 0 <= y0 + y < FH and 0 <= x0 + x < FW: c[y0 + y, x0 + x] = (*(IVORY[ch] if h.near else IVORY["LMDK"[min("LMDK".index(ch) + 1, 3)]]), 255)
 M = 26
-REACHES = {2: (-24, -7), 4: (-17, 0), 5: (-11, 4), 3: (-3, 13)}      # 每条触手缠在脚底上下多远的一段：过了下限就松开往上换
+REACHES = {4: 5, 5: (-14, 2), 3: (-12, 5)}      # 4 缠着近处那根立杆一路旋上去（一个数：缠在脚底上下哪儿）；5、3 轮流搭横档（一段：过了下限就松开往上换）
 sm = lambda t: t * t * (3 - 2 * t)

@@ -1,6 +1,6 @@
 """槐树下，拉坯铺屋顶到上街那把木梯：走过来，爬上去，中间停一下，翻上街面走开。python3 -B 爬梯子.py"""
 from stage import *; from climb_sim import *
-OUT = Path(__file__).resolve().parents[1]; low, top = floors("sand_huaishu", [15, 16]), floors("sand_huaishu", [42, 45, 8, 7, 46]); RUNGS = [192, 200, 208, 217, 225, 233, 241, 249, 257, 264, 273]; LX = 886
+OUT = Path(__file__).resolve().parents[1]; low, top = floors("sand_huaishu", [15, 16]), floors("sand_huaishu", [42, 45, 8, 7, 46]); RUNGS = [182, 192, 200, 208, 217, 225, 233, 241, 249, 257, 264, 273]; LX = 886
 up = [False]; g = lambda x: (top if up[0] else low).get(int(x)); solid = lambda x, y: (lambda q: q is not None and y >= q)(g(math.floor(x)))
 h = Climber(solid, 838, low[838] - 1); h.rungs = RUNGS; h.lx = LX; T = Stage(600, 60, ["sand_huaishu", "sand_yaopo", "sand_shaichang"]); big, near = [], []; y = 0.; cy = None
 # ---- 梯子：从主层里认出来（木头比土墙黄），按 cloud_steam/scripts/hang.gd 的木梯动：抓住的那档沉 1 格；抓上去、每爬三档，梯子头离墙一点再磕回去
@@ -42,11 +42,11 @@ for f in range(330):
         if not up[0] and h.x >= LX - OFF - 1 and f > 20: y = h.y; up0 = f; h.climb(1 / 60, h.x, y)
         else: h.dir = 1 if (f > 20 and not up[0]) or (up[0] and h.x < 940) else 0; h.step(1 / 60)
     else:
-        n = f - up0; v = 0 if n < 14 or 88 <= n < 140 else -72 * min(1, ((n - 14) if n < 88 else (n - 140)) / 10); y += v / 60
-        if y <= top[LX] - 1:                                          # 翻上街面：身子从梯子边上挪正，触手一条条搭到地上
-            up[0] = True; h.mode = "ground"; h.y = top[LX] - 1; h.base = h.y; h.off = 0.; h.incl = 0.; h.sit_v = 40; h.place()
+        n = f - up0; v = 0 if n < 14 or 46 <= n < 100 else -72 * min(1, ((n - 14) if n < 46 else (n - 100)) / 10); y += v / 60
+        if y <= top[LX] + 14:                                          # 翻上街面：身子从梯子边上挪正，触手一条条搭到地上
+            up[0] = True; h.mode = "ground"; h.off = y - top[LX] + 1; h.base = top[LX] - 1; h.y = y; h.incl = 0.; h.sit_v = 40; h.over = True; h.place()
             for l in h.legs: q = top.get(int(l.nodes[-1].real), 180) - 1; l.nodes = [l.nodes[round(i * (M - 1) / (N - 1))] for i in range(N)]; l.tip = l.frm = l.nodes[-1]; l.goal = l.probe = V(h.x + l.root.real * 2.4, q); l.st = REACH; l.t = 0.; l.dur = .16 + .03 * (h.legs.index(l) % 3)
-        else: h.climb(1 / 60, lerp(h.x, side(1 if y > top[LX] + 14 else .3), .2), y)
+        else: h.climb(1 / 60, lerp(h.x, side(1 if y > top[LX] + 26 else .5), .2), y)
     cy = h.py if cy is None else lerp(cy, h.py, .12)
     if f % 3 == 2:
         h.last = np.zeros((CH, CW, 4), np.uint8); m = T.shot(h, g if h.mode == "ground" else lambda x: None, cam=(h.px - 240, rnd(cy) - 160)); big.append(m); a, b = h.px - T.at[0], h.py - T.at[1]; near.append(m.crop((a - 75, b - 85, a + 75, b + 55)))

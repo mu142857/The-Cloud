@@ -29,23 +29,28 @@ def 缠(g, x, n, R, r, 宽=2, 尾=False, top=0):
         for i in range(宽): g.点(x + i, top + k, R[3] if k == 0 else R[1] if k % 4 == 3 or i == 0 and k > 1 else R[2])
     for i in range(宽): g.点(x + i, top + n, R[0])
     if 尾: [g.点(x + 宽 - 1 + (k > 1), top + n + 1 + k, R[1]) for k in range(int(r.uniform(2, 5)))]
-def 横木头(W, R, 朝, r):
-    """桥头底下伸出来的一根圆木的木头面，两根承重绳绕在上头。返回 11×11 的图。"""
-    p = 小图(11, 11)
-    for y in range(11):
-        for x in range(11):
-            d = np.hypot(x - 5, y - 5)
-            if d > 5.3: continue
-            q = 4 if d < 4.2 else 3
-            if 2.2 <= d < 3.1: q = 3
-            if d < 1: q = 2
-            if d >= 4.2: q = 5 if y < 3 or (x - 5) * 朝 > 3.4 and y < 6 else 2
-            p.点(x, y, W[q])
-    for x0, 斜 in ((1, 0), (4, 1), (7, 0)):                                                  # 三道绳，斜着绕过去
-        for y in range(11):
-            for i in range(2):
-                x = x0 + i + (1 if 斜 and y > 5 else 0)
-                if np.hypot(x - 5, y - 5) <= 5.6: p.点(x, y, R[3] if y < 2 else R[1] if i == 0 or y > 8 else R[2])
+def 横木头(W, R, 朝, r, 式=0, 边=1):
+    """桥头底下伸出来的一根圆木，正对着人：中间是锯开的木头面，看得见年轮；两根承重绳从桥那边来，在圆木上缠几道。返回 15×17 的图，圆木的中心在 (7, 7)。
+    式：0 绳绕满一圈，外头再压半圈；1 只绕底下和桥那边，上头露着木头皮，垂一截绳尾巴；2 绕满一圈，靠外头打个结。边：桥在它右边 1、左边 -1。"""
+    p = 小图(15, 17); c = 7; 心x, 心y = r.uniform(-.6, .6), r.uniform(-.4, .6)
+    for y in range(17):
+        for x in range(15):
+            u, v = x - c, y - c; d = np.hypot(u, v); 角 = np.degrees(np.arctan2(v, u * 边)) % 360                    # 0 朝桥，90 朝下，180 朝外，270 朝上
+            绕 = {0: True, 1: not 200 < 角 < 330, 2: True}[式]; 外 = {0: 20 < 角 < 190, 1: 40 < 角 < 120, 2: False}[式]
+            if d < 3.6: e = np.hypot(u - 心x, v - 心y); p.点(x, y, W[2 if e < .8 else 3 if 1.7 <= e < 2.5 else 5 if v < -2 else 4])
+            elif d < 4.4: p.点(x, y, W[1] if 绕 else W[4 if v < 0 else 2])
+            elif d < 6.0 and 绕: 纹 = int(角 + d * 14) % 60 < 14; p.点(x, y, R[0] if 纹 else R[3] if v < -3 else R[2] if v < 3 else R[1])
+            elif d < 5.3: p.点(x, y, W[5 if v < 0 else 2])
+            elif 6.0 <= d < 7.3 and 外: 纹 = int(角 + d * 14 + 30) % 60 < 14; p.点(x, y, R[0] if 纹 else R[2] if v < 2 else R[1])
+    if 式 == 1:
+        x = c - 边 * 3
+        for t in range(7): q = x - 边 * (t > 3); p.点(q, c + 5 + t - 2 * (t > 8), R[1 if t % 3 == 2 else 2]); p.点(q + 1, c + 5 + t, R[1])
+    if 式 == 2:
+        x, y = c - 边 * 5, c + 1
+        for i in range(-2, 3):
+            for j in range(-2, 3):
+                if abs(i) + abs(j) < 4: p.点(x + i, y + j, R[3 if j == -2 or (i, j) == (-边, -1) else 0 if i == j * 边 and j else 1 if j == 2 else 2])
+        [p.点(x - 边, y + 3 + t, R[2 if t < 2 else 1]) for t in range(3)]
     return p.a
 def 拴桩(W, R, 朝, r, h=15):
     """绳梯顶上的一根短桩，钉在地里，梯绳在上头绕三圈打个结。返回 (图, 桩脚在图里的位置)。"""
@@ -126,7 +131,8 @@ def 做桥(名, pts, sd, W, R, T, 朝=1, 扶=24, 桩=True, 弯=9, 新=None, 口�
         [p.点(i, 0, W[5]) for i in range(2, 7)]; p.a[0, 2 if r.rand() < .5 else 6] = 0
         for k, y in enumerate([桩高 - 1 + v for v in (0, 1, 2, 3, 5, 6)]): [p.点(i, y, R[1] if k in (1, 3, 5) else R[3] if i in (3, 4) else R[2]) for i in range(1, 8)]
         柱.append((p.a, [e - 4 + s * 2, int(round(f(e))) - h]))
-    for e, s in ((x0, -1), (x1, 1)): 柱.append((横木头(W, R, 朝, r), [e - 5 + (6 if s > 0 else -4), int(round(f(e))) + 4]))
+    式 = sd % 3
+    for k, (e, s) in enumerate(((x0, -1), (x1, 1))): 柱.append((横木头(W, R, 朝, r, (式 + k) % 3, -s), [e - 7 + (6 if s > 0 else -4), int(round(f(e))) + 2]))
     return dict(type='bridge', name=名, hold=round(max(0., 7.6 * (1 - 230 / n)), 2) if n > 230 else 0., x0=x0, x1=x1, line=[[float(a), float(b)] for a, b in pts], planks=板, deck=T.放(g.a), deck_top=-上, deck_c=dc, rope=T.放(绳.a), rope_top=0, rope_c=oc, rail=T.放(扶手.a), rail_top=0, rail_c=rc, hangers=H_, dangle=sorted(G, key=lambda q: q['x']), ink=[hx(R[1]), hx(R[2])]), 柱
 def 做板面(w, sd, W, 亮, 面=8, 沿=5, 斜=5):
     """码头、木台的板面：上头是走的面，木纹顺着板往里走，中间一条被脚磨亮的路横着穿过每一块；下头是一排板头，看得见年轮和裂口。

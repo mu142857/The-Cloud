@@ -29,6 +29,11 @@ def 出底():
         else: 并.append([a, b])
     存 = {}
     for a, b in 并: 有, 无 = 画(a, b, False), 画(a, b, True); 存[f'm{a}'] = (有 != 无).any(-1); 存[f'a{a}'] = 无; print(a, b, int(存[f'm{a}'].sum()), flush=True)
+    for n, v in 挂铺.items():                                                             # 挂铺的板：单画一遍，不带梯子
+        a, b = v[0] - 4, v[1] + 4; K.ladder = lambda *q, **k: None; 图 = []
+        for 要 in (True, False):
+            K.deck = lambda B, P, s, **k: 台(B, P, s, **k) if 要 or P[0][0] != v[0] else None; A = K.Board(a - 60, K.Y0, b - a + 120, K.Y1 - K.Y0); K.woods(A); K.east(A); K.trim(A); 图.append(A.a[:, 60:-60])
+        d = (图[0] != 图[1]).any(-1) & (np.arange(len(图[0]))[:, None] + K.Y0 >= v[2]); 存['s' + n] = np.where(d[..., None], 图[0], 0).astype(np.uint8)
     (出 / '底').mkdir(parents=True, exist_ok=True); np.savez_compressed(出 / '底/lower.npz', **存); (出 / '底/单.json').write_text(json.dumps(记))
 def 主():
     (出 / '抠好的').mkdir(parents=True, exist_ok=True); [f.unlink() for f in (出 / '抠好的').glob('*.png')]
@@ -46,14 +51,14 @@ def 主():
         架梯(f'梯{x}_{round(y0)}', x, round(y0), round(y1), 原[m][:, :3], i, 0 if 井 else 11, 6)
     # ---- 吊着的铺子：两根绳、一块板。绳头上的木楔留在桥墙上
     for i, (名, (x0, x1, y, 绳x, 跟)) in enumerate(挂铺.items()):
-        m = np.zeros(下.shape[:2], bool); yy, xx = np.mgrid[0:H, 0:W]; xx += X0; yy += Y0; z = 原[..., 3] > 0; 板 = z & (xx >= x0 - 1) & (xx <= x1 + 1) & (yy >= y) & (yy < y + 13); 顶 = {}
+        m = np.zeros(下.shape[:2], bool); yy, xx = np.mgrid[0:H, 0:W]; xx += X0; yy += Y0; z = 原[..., 3] > 0; 顶 = {}
         for x in 绳x:
             c = np.nonzero(z[:, x - X0] & (yy[:, 0] > 680) & (yy[:, 0] < y))[0]; t = c.min() + Y0; 顶[x] = t + 7; m |= z & (np.abs(xx - x) <= 2) & (yy >= t + 7) & (yy < y)
         P = np.zeros_like(原); 色 = 原[m][:, :3]; W_, R_ = 木色(色, -.02); g = N.小图(x1 - x0, y - min(顶.values()) + 3); tt = min(顶.values()); r = np.random.RandomState(50 + i)
         for x in 绳x:                                                                   # 绳子重画：两股拧着，下头绕过板边、打个结
             for t in range(顶[x] - 1 - tt, y - tt): k = t % 5; g.点(x - x0, t, R_[3 if k == 0 else 2 if k < 3 else 1]); g.点(x - x0 + 1, t, R_[2 if k in (3, 4) else 1])
             for t in range(4): [g.点(x - x0 + d, y - tt - 5 + t, R_[3 if t == 0 else 2 if (t + d) % 2 else 1]) for d in range(-1, 3)]
-        下[m] = 0; fg, fat = 剪(原, 板 & ~(np.abs(xx - 8680) < 8) if 名 == '挂铺一' else 板, X0, Y0)
+        下[m] = 0; f = 底['s' + 名]; fg, fat = 剪(f, f[..., 3] > 0, x0 - 4, 540)
         件.append(dict(type='shed', name=名, x0=x0, x1=x1, y=y, top=int(tt), join=y, back=dict(cell=T.放(g.a[:y - tt]), at=[x0, int(tt)]), floor=dict(cell=T.放(fg), at=fat), riders=跟))
     # ---- 木廊木台：最上面那层板抄一份
     台名 = {8534: '剃头摊', 8490: '坡中台', 8730: '木廊一', 8784: '写信层', 9200: '墩台一', 9600: '台阶中台', 9760: '木廊二', 9700: '墩台二', 9996: '晒药台', 10100: '下货台', 10360: '木廊三', 10772: '木廊四', 11330: '缝补摊', 10816: '茶馆顶', 10756: '墩台四', 8852: '牲口棚顶'}

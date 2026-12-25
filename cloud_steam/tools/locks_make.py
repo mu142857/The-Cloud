@@ -118,7 +118,7 @@ class Bits:
         return out
 
 
-SAND = [(222, 178, 138), (196, 146, 112)]
+SAND, SHADE = [(206, 160, 122), (176, 126, 96)], [(164, 112, 88), (134, 86, 70)]              # 晒得到的灰、背阴的灰
 SOIL = [(150, 92, 74), (112, 62, 52)]
 WOOD = [(110, 74, 47), (66, 38, 29)]
 span = lambda sec: range(int(round(sec / DT)))
@@ -239,7 +239,7 @@ def goods_stairs():
     wedge = Image.new("RGBA", (13, 8)); px = wedge.load()
     for x in range(13):
         for y in range(8 - int(2 + x * .5), 8): px[x, y] = (*((206, 164, 120) if y == 8 - int(2 + x * .5) else (134, 88, 58) if y < 6 else (88, 54, 40)), 255)
-    wedges = [r.cell(turn(wedge, a)) for a in range(0, 360, 30)]; post = [r.cell(turn(board, a)) for a in (0, 12, 26, 42, 58, 72, 84, 90)]
+    wedges = [r.cell(turn(wedge, a)) for a in range(0, 360, 30)]; post = [r.cell(turn(board, a)) for a in (0, 18, 40, 66, 92, 112, 126, 137, 90)]
     brick = [r.cell(turn(B.crop((1, 13, 11, 20)), a)) for a in range(0, 180, 30)]
     # 顺着台阶铺的两条滑板
     rail = Image.new("RGBA", (232, 214)); a = np.zeros((214, 232, 4), np.uint8)
@@ -252,7 +252,7 @@ def goods_stairs():
     def stack(dx=lambda i: 0, skip=()): return [(z, cells[k], x + dx(i), stair(x) + 3 - h - size[k][1]) for i, (k, x, h) in enumerate(pile) if i not in skip]
     chock = [(z, post[0], 579, 272 - 33), (z, wedges[0], 571, 272 - 7)]
     shut = [r.frame(base + stack() + chock)]
-    bits, dust = Bits(r, "main", [(184, 124, 92), (142, 88, 66)], 1), Dust(r, "main", SAND, 1)
+    bits, dust = Bits(r, "upper", [(184, 124, 92), (142, 88, 66)], 1), Dust(r, "upper", SHADE, 1)
     no = []; bits.drop(.05, 600, 262, 7, 300, 12)
     for k in span(1.0): t = k * DT; no.append(r.frame(base + stack(lambda i: rnd(2.2 * math.exp(-2.4 * t) * math.sin(math.tau * 1.6 * t + i * .25) * (1 if t > .03 else 0))) + chock + bits.at(t)))
     bits.q.clear()
@@ -287,7 +287,7 @@ def goods_stairs():
             a = t - .16; x = 565 - 70 * a; y = min(262 - 95 * a + 330 * a * a, stair(max(x, 444)) - 7); y = min(y, ground - 7)
             if x > 430: it.append((z, wedges[int(a * 14) % 12 if x > 440 else 0], x, y))
             p = min(int(a / .5 * 7), 7); xx = 579 - 6 * p - max(a - .5, 0) * 230; xx = max(xx, 446); im = r.cells[post[p]]
-            it.append((z, post[p] if xx > 446 else post[7], xx - im.width / 2 + 3, min(stair(xx) + 2, ground) - im.height))
+            flat = xx <= 456; im = r.cells[post[8]] if flat else im; it.append((z, post[8] if flat else post[p], xx - im.width / 2 + 3, ground - im.height if flat else min(stair(xx) + 2 - (im.height / 2 - 4 if p == 7 else 0), ground - 2) - im.height * (1 if p < 7 else .5) + (4 if p == 7 else 0)))
         for t0, x, vx, vy, c, w in chips:
             a = t - t0
             if a < 0: continue
@@ -312,15 +312,15 @@ def _last_items(r, k):
 # ---------------------------------------------------------------- 3 旧土洞塌下来的土
 def old_tunnel():
     r = Reel("old_tunnel"); rng = random.Random(33)
-    soil = np.array(pic(SRC / "sand_tukeng/main.png"))[440:500, 170:320, :3].astype(float); FLOOR = lambda x: np.interp(x, [3100, 3276, 3302, 3356, 3414, 3470, 3600], [630.7, 632, 628, 632, 740, 742, 742])
+    soil = np.array(pic(SRC / "sand_tukeng/main.png"))[440:500, 170:320, :3].astype(float); lum = soil.mean(2, keepdims=True); soil = np.array([128, 78, 62.0]) * np.clip(1 + (lum / lum.mean() - 1) * .35, .8, 1.25); FLOOR = lambda x: np.interp(x, [3100, 3276, 3302, 3356, 3414, 3470, 3600], [630.7, 632, 628, 632, 740, 742, 742])
     def clod(rad, seed, tone):
         q = random.Random(seed); n = rad * 2 + 3; Y, X = np.mgrid[0:n, 0:n]; c = (n - 1) / 2; ang = np.arctan2(Y - c, X - c); w = [q.uniform(-.22, .22) for _ in range(3)]
         R = rad * (1 + w[0] * np.cos(2 * ang + seed) + w[1] * np.cos(3 * ang + 2 * seed) + w[2] * np.cos(5 * ang)); d = np.hypot(X - c, (Y - c) * 1.2); m = d <= R
         ox, oy = q.randrange(150 - n), q.randrange(60 - n); a = np.zeros((n, n, 4), np.uint8); k = tone * (1.28 - .55 * (Y + X * .4) / (n * 1.4))
-        a[..., :3] = np.clip(soil[oy:oy + n, ox:ox + n] * k[..., None] + np.array([26, 10, 6]) * tone, 0, 255); a[..., 3] = m * 255
-        rim = m & ~np.roll(m, 1, 0); a[rim, :3] = np.clip(a[rim, :3] * 1.35 + [18, 9, 5], 0, 255); a[m & ~np.roll(m, -1, 0), :3] = a[m & ~np.roll(m, -1, 0), :3] * .62
+        a[..., :3] = np.clip(soil[oy:oy + n, ox:ox + n] * k[..., None], 0, 255); a[..., 3] = m * 255
+        rim = m & ~np.roll(m, 1, 0); a[rim, :3] = np.clip(a[rim, :3] * 1.22 + [12, 9, 6], 0, 255); a[m & ~np.roll(m, -1, 0), :3] = a[m & ~np.roll(m, -1, 0), :3] * .62
         ys, xs = np.nonzero(m); return Image.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
-    lumps = [(rad, r.cell(clod(rad, 7 * rad + i, tone))) for rad in (2, 3, 4, 5, 6, 8) for i, tone in enumerate((1.25, 1.5, 1.75, 2.0))]
+    lumps = [(rad, r.cell(clod(rad, 7 * rad + i, tone))) for rad in (2, 3, 4, 5, 6, 8) for i, tone in enumerate((.72, .86, 1.0, 1.14))]
     # 坡面：从左脚斜着堆到台阶底下
     top = lambda x: np.interp(x, [3206, 3216, 3228, 3240, 3252, 3262, 3280, 3300], [631, 616, 598, 578, 562, 566, 594, 624])
     clods = []
@@ -339,7 +339,7 @@ def old_tunnel():
     prop0 = [(0, 3277, 604, 36), (1, 3291, 610, 6), (2, 3298, 607, -30)]
     z = "lower"; draw = lambda c, x, y: (z, c[3], x - c[2], y - c[2] * .8)
     shut = [r.frame([draw(c, c[0], c[1]) for c in clods] + [stick(*q) for q in prop0])]
-    bits, dust = Bits(r, "top", SOIL + [(178, 116, 90)], 3), Dust(r, "top", SAND[1:] + [(150, 104, 86)], 3)
+    bits, dust = Bits(r, "top", SOIL + [(178, 116, 90)], 3), Dust(r, "top", SHADE, 3)
     for q in ((3216, 612), (3230, 596), (3246, 572)): bits.drop(.05, *q, 6, 630, 5, -12)
     no = [r.frame([draw(c, c[0] - (1 if .05 < t < .12 and c[4] < 8 else 0), c[1]) for c in clods] + [stick(*q) for q in prop0] + bits.at(t)) for k in span(.9) for t in [k * DT]]
     bits.q.clear()
@@ -350,14 +350,21 @@ def old_tunnel():
         d = .95 + (3300 - c[0]) / 210 + max(c[4], 0) * .001 + rng.uniform(0, .1) + (630 - c[1]) / 700
         S.append(dict(c=c, x=c[0], y=c[1], vx=0.0, vy=0.0, t=d, stay=None, on=False, rest=False))
     left = sorted([s for s in S if s["x"] < 3236 and s["c"][2] <= 5 or s["x"] < 3222], key=lambda s: s["x"])[:22]
-    for n, s in enumerate(left): s["stay"] = (3208 + (n * 13) % 34, n)
-    right = [s for s in S if s["x"] > 3262 and s["c"][2] <= 5 and s["stay"] is None][:9]
+    right = sorted([s for s in S if s["c"][2] in (3, 4, 5, 6) and not any(s is q for q in left)], key=lambda s: -s["x"])[:16]
+    for x0, k, pile in ((3206, 1, left), (3266, 1, right)):      # 洞口两边各留一小堆：底下一排宽，往上收
+        q, row = sorted(pile, key=lambda s: -s["c"][2]), 0
+        while q:
+            n = max(7 - row * 2, 2)
+            for i in range(min(n, len(q))): s = q.pop(0); s["stay"] = (x0 + row * 5 + i * 5 + rng.uniform(-1, 1), row * 5)
+            row += 1
     go, t = [], 0.0
     while t < 4.4:
         it = []
         for s in S:
             c = s["c"]
-            if t >= s["t"] and not s["rest"]:
+            if t >= s["t"] and s["stay"]:                 # 留下来的那两堆：塌下去，挪到自己的位置
+                f = min((t - s["t"]) / .5, 1); tx, up = s["stay"]; s["x"] = c[0] + (tx - c[0]) * ease(f); s["y"] = c[1] + (float(FLOOR(tx)) - c[2] * .5 - up - c[1]) * f * f; s["rest"] = f >= 1
+            elif t >= s["t"] and not s["rest"]:
                 f = float(FLOOR(s["x"])) - c[2] * .5
                 if s["vx"] == 0: s["vx"] = rng.uniform(40, 90) if s["stay"] is None else rng.uniform(-14, 10); s["vy"] = 0
                 s["vy"] += 620 * DT; s["x"] += s["vx"] * DT; s["y"] += s["vy"] * DT
@@ -379,7 +386,7 @@ def old_tunnel():
         if t > 3.2 and all(s["rest"] or s["x"] > 3560 for s in S) and not dust.at(t): break
     r.cue += [[0, "tools_clink"], [12, "wood_knock"], [30, "pat"], [36, "pat"], [44, "pat"]]; r.more = dict(look=[3350, 650])
     # 停下来以后：留在洞口两边的小堆、坑底散开的几块
-    keep = [draw(s["c"], s["x"], s["y"]) for s in S if s["rest"] and not 3252 < s["x"] < 3440]
+    keep = [draw(s["c"], s["x"], s["y"]) for s in S if s["stay"] or s["rest"] and s["x"] >= 3440]
     go.append(r.frame(keep + sticks)); return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
 
 
@@ -447,7 +454,7 @@ def hatch():
 
 # ---------------------------------------------------------------- 11 卡在半空的粮包
 def goods_lift():
-    r = Reel("goods_lift"); X, Y0, FL = 8180, 279, 446; bag = prop("sand_ji_x3", "下货的麻袋"); LONG = 44; W, H = bag.size
+    r = Reel("goods_lift"); X, Y0, FL = 8180, 279, 415; bag = prop("sand_ji_x3", "下货的麻袋"); LONG = 44; W, H = bag.size
     lean = {d: r.cell(turn(bag, d)) for d in range(-28, 29, 4)}; flat = bag.resize((W + 4, H - 3), Image.NEAREST); wide = bag.resize((W + 2, H - 1), Image.NEAREST); flats = [r.cell(flat), r.cell(wide), lean[0]]
     rope = [r.cell(np.array([[(204, 166, 110, 255), (112, 76, 48, 255)]] * 2 + [[(142, 100, 62, 255), (84, 54, 38, 255)]] * 2, np.uint8))]; knot = r.cell(np.array([[(0, 0, 0, 0), (204, 166, 110, 255), (204, 166, 110, 255), (0, 0, 0, 0)], [(170, 128, 80, 255)] * 4, [(112, 76, 48, 255)] * 4, [(0, 0, 0, 0), (84, 54, 38, 255), (84, 54, 38, 255), (0, 0, 0, 0)]], np.uint8))
     def line(ang, n, curl=0.0): return [("main", rope[0], X - 1 + math.sin(ang * (1 + curl * k / n)) * k, Y0 + math.cos(ang) * k) for k in range(0, n, 4)]
@@ -455,8 +462,8 @@ def goods_lift():
         ex, ey = X + math.sin(ang) * LONG, Y0 + math.cos(ang) * LONG; d = max(min(int(round(math.degrees(ang) / 4)) * 4, 28), -28); im = r.cells[lean[d]]
         return line(ang, LONG) + [("main", lean[d], ex + math.sin(ang) * H / 2 - im.width / 2, ey + math.cos(ang) * H / 2 - im.height / 2), ("main", knot, ex - 2, ey - 2)]
     P = 66; shut = [r.frame(hung(.075 * math.sin(math.tau * k / P))) for k in range(P)]
-    bits, dust = Bits(r, "main", [(216, 176, 112), (178, 134, 84)], 11), Dust(r, "main", SAND, 11)
-    bits.drop(.1, X, Y0 + LONG + H, 8, FL, 8); no = [r.frame(hung(.22 * math.exp(-1.9 * t) * math.sin(math.tau * 1.0 * t) + .0) + bits.at(t)) for k in span(1.4) for t in [k * DT]]; bits.q.clear()
+    bits, dust = Bits(r, "main", [(216, 176, 112), (178, 134, 84)], 11), Dust(r, "main", SHADE, 11)
+    bits.drop(.1, X, Y0 + LONG + H, 8, 446, 8); no = [r.frame(hung(.22 * math.exp(-1.9 * t) * math.sin(math.tau * 1.0 * t) + .0) + bits.at(t)) for k in span(1.4) for t in [k * DT]]; bits.q.clear()
     go, t = [], 0.0
     # 够着了拉一把：往左让一下，荡到右边最高处绳结松开
     while t < .95: ang = -.18 * math.sin(math.pi * t / .4) if t < .4 else .46 * math.sin(math.pi / 2 * (t - .4) / .55); go.append(r.frame(hung(ang))); t += DT

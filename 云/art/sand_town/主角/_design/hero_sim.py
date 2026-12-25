@@ -249,7 +249,8 @@ class Hero:
         for far in (True, False):
             for l in s.legs:
                 if (s.legs.index(l) in (0, 2) if s.mode == "climb" else l.far) == far: s.tube(im, l)
-        for x in range(CW if s.mode != "climb" else 0):                                          # 砂岩：躺在坡上的那一截有粗细，陷进地里的部分切掉，只留 1 格咬住
+        s.over = getattr(s, "over", False) and any(l.st != GRIP for l in s.legs)      # 刚翻上街沿：还挂在下面的那截先别切
+        for x in range(CW if s.mode != "climb" and not s.over else 0):                                          # 砂岩：躺在坡上的那一截有粗细，陷进地里的部分切掉，只留 1 格咬住
             w = s.px - CO[0] + x; b = np.nonzero(im[:, x, 3])[0]
             if not len(b): continue
             y = s.py - CO[1] + int(b[0]); e = s.py - CO[1] + int(b[-1])

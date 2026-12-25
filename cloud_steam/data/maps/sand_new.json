@@ -1,8 +1,13 @@
 {
- "_comment": "新画面（main.newlook）才有的改动，叠在各块的 walk.json 上，旧画面一个数都不变。scripts/worldmap.gd 的 _fresh 和 tools/fresh.py 照同一套规则叠，改一边就改另一边。坐标和 walk.json 一样，从块的左上角算。houses / props = 挪到哪（写在 houses 里的那几栋才接新图，tools/newlook_art.py 照这里拷）；nodes = 点挪到哪、新加的点；drop = 去掉的点，连着它的路和 moves 一起去掉；paths = a、b 一样的换掉那条的 points，没有的加一条；moves = 加的；open_ends = 加的；props 的 lit = 光从哪栋屋顶的洞漏下来，补上就不亮了；layers = 换掉整串层（多了一张图、少了一张图的时候）；hide = 新画面里不要了的小物件（集市的摊子换成 sand_jing.json 里带 when 的大图了）；more = 只有新画面有的小物件，插在 after 那件后面（集市有五个摊子原来没有收摊的样子，旧画面没有图，所以不写进 walk.json）。views = 哪间房的镜头框、露几成背景、街面比陶瓦镇低几像素（写法看 scripts/area.gd「一间房」）；sink = 摆在斜路上的小物件往下沉几像素，工具算的；people = world.json 里谁在这一段时间换个地方站",
+ "_comment": "新画面（main.newlook）才有的改动，叠在各块的 walk.json 上，旧画面一个数都不变。scripts/worldmap.gd 的 _fresh 和 tools/fresh.py 照同一套规则叠，改一边就改另一边。坐标和 walk.json 一样，从块的左上角算。houses / props = 挪到哪（写在 houses 里的那几栋才接新图，tools/newlook_art.py 照这里拷）；nodes = 点挪到哪、新加的点；drop = 去掉的点，连着它的路和 moves 一起去掉；paths = a、b 一样的换掉那条的 points，没有的加一条；moves = 加的；open_ends = 加的；props 的 lit = 光从哪栋屋顶的洞漏下来，补上就不亮了；layers = 换掉整串层（多了一张图、少了一张图的时候）；hide = 新画面里不要了的小物件（集市的摊子换成 sand_jing.json 里带 when 的大图了）；more = 只有新画面有的小物件，插在 after 那件后面（集市有五个摊子原来没有收摊的样子，旧画面没有图，所以不写进 walk.json）。paths 里写 was = 换掉的是那一条，两头也改（一条路中间插一个点用）；locks = 堵着的九处，tools/locks_make.py 出的；views = 哪间房的镜头框、露几成背景、街面比陶瓦镇低几像素（写法看 scripts/area.gd「一间房」）；sink = 摆在斜路上的小物件往下沉几像素，工具算的；people = world.json 里谁在这一段时间换个地方站",
  "add": "res://data/maps/sand_lg.json",
  "sink": "res://data/maps/sand_sink.json",
+ "locks": "res://data/maps/sand_locks.json",
  "blocks": {
+  "sand_tukeng": {
+   "nodes": {"土堆西": [105, 411.4]},
+   "paths": [{"was": ["旧土洞东", "坑里洞口"], "a": "土堆西", "b": "坑里洞口", "kind": "walk", "points": [[105, 411.4], [176, 412], [202, 408]]}, {"a": "旧土洞东", "b": "土堆西", "kind": "walk", "points": [[0, 410.7], [105, 411.4]]}]
+  },
   "sand_ganji": {
    "more": [{"after": "路边的石头", "id": "瓦罐堆_大", "at": [1175, 340], "zone": "street", "carry": false}, {"after": "瓦罐堆_大", "id": "瓦罐堆_红", "at": [1197, 344], "zone": "street", "carry": false},
     {"after": "瓦罐堆_红", "id": "瓦罐堆_小", "at": [1163, 347], "zone": "street", "carry": false}]

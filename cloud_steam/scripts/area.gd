@@ -394,7 +394,7 @@ func _build_geometry() -> void:
 		gates.append({"pos": v(nodes[g.at]), "to": v(nodes[g.to]), "dir": int(g.dir), "at": g.at, "goal": g.to, "requires": str(g.get("requires", ""))})
 	for a in book.get("actions", []):
 		actions.append({"at": str(a.at), "pos": v(nodes[str(a.at)]), "flag": str(a.flag), "kind": str(a.get("kind", "")), "other": v(nodes[str(a.other)]) if a.has("other") else Vector2(INF, INF),
-			"run": str(a.get("run", "")), "pic": a.get("pic", {}), "pic_at": v(a.pic.at) if a.has("pic") else Vector2.ZERO})
+			"run": str(a.get("run", "")), "spec": a, "pic": a.get("pic", {}), "pic_at": v(a.pic.at) if a.has("pic") else Vector2.ZERO})
 	opens = OPENS.new()
 	add_child(opens)
 	opens.build(self)

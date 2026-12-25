@@ -585,7 +585,7 @@ def check():
     for n in FILMS:
         w = world(n); worst = 0; gap = 0; thick = set(); off = None; quiet = {}; most = 0; jump = 0; last = None
         for i in range(int(FILMS[n]["sec"] * 60)):
-            w.step(); back, main = Ops(), Ops(); [t.paint(back, main) for t in w.t.values()]; most = max(most, len(back.q) + len(main.q)); t = list(w.t.values())[0]
+            w.step(); back, main = Ops(), Ops(); [t.paint(back, main) for t in w.t.values()]; most = max(most, len(back.q) + len(main.q)); t = next((t for t in w.t.values() if "rail_c" in t.d), next(iter(w.t.values())))
             if n == "桥":
                 q = [rnd(c + t.at(t.q, t.x0 + k)) for k, c in enumerate(t.d["rail_c"])]; r = [rnd(c + t.at(t.p, t.x0 + k)) for k, c in enumerate(t.d["rope_c"])]; gap = max(gap, *(abs(a - b) for a, b in zip(q, q[1:])), *(abs(a - b) - 1 for a, b in zip(r, r[1:])))      # 扶手一像素粗，只许错 1；底下的两像素粗，错 2 还连着
                 if w.her.state == "ground" and t.x0 <= rnd(w.her.x) < t.x1: worst = max(worst, abs(w.feet()[1] - t.stand(w.her.x)))
