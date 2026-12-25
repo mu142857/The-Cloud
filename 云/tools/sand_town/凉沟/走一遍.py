@@ -64,8 +64,9 @@ def 接水(底):
     for i in range(20): a = r.normal(0, 1); y.leaf(2001 + a * 7, 2503 - abs(r.normal(0, 5)), r.uniform(2.6, 4.4), a * .5 + r.normal(0, .4), 0, LONG if i % 3 else IVY, 0)
     for x, n in ((1992, 17), (1996, 9), (2001, 13)): y.vine(x, 2503, n, (2.2, 3.4), 1.2, 2, bud=0)
     y.out(q, np.full(K.XX.shape, .60), sun=2300, rim=.12, hi=.72); 收色(q); L.贴(K, q)
-    K, q = 窗画(L, 1970, 2480, 2054, 2560); X, Y = K.XX, K.YY; 斜 = 2502 + (X - 2000) * .36; m = (X > 1999) & (X < 2023) & (Y >= 斜) & (Y < 斜 + 5); q.put(m, 陶[2]); q.put(m & (Y > 斜 + 3), 陶[1]); q.put(m & (Y < 斜 + 1), 陶[4]); q.put(m & (np.abs(X - 2011) < 1) & (Y > 斜 + 1), 陶[1]); q.put(m & (X > 2021), 陶[3])      # 斜着的一片筒瓦，水从右头出去
-    for x, h in ((2005, 9), (2017, 8)): b = (np.abs(X - x) < 1.1) & (Y >= 斜 + 5) & (Y < 斜 + h); q.put(b, W[2]); q.put(b & (X < x), W[4])      # 楔在石缝里的两根木钉
+    K, q = 窗画(L, 1970, 2480, 2054, 2560); X, Y = K.XX, K.YY; 斜 = 2500 + (X - 1998) * .30; m = (X > 1998) & (X < 2018) & (Y >= 斜) & (Y < 斜 + 6); q.put(m, 陶[2]); q.put(m & (Y > 斜 + 4), 陶[1]); q.put(m & (Y < 斜 + 1), 陶[4]); q.put(m & (np.abs(X - 2008) < 1), 陶[1])      # 仰着放的一片筒瓦
+    e = ((X - 2018) / 5.2)**2 + ((Y - 2506) / 5.2)**2; f = ((X - 2018) / 3.4)**2 + ((Y - 2505.6) / 3.6)**2; 口_ = (Y > 2505.2); q.a[(e < 1) & ~口_ & (X > 2017)] = 0; q.put((e < 1) & 口_, 陶[3]); q.put((e < 1) & (f >= 1) & 口_ & (X < 2017), 陶[4]); q.put((f < 1) & 口_, 陶[0]); q.put((f < 1) & 口_ & (Y < 2507), lch(.62, .050, 96)); [q.put((np.abs(X - x) < 1.1) & (np.abs(Y - 2505) < 1.1), 陶[5]) for x in (2013, 2023)]      # 瓦口：一道朝上的半圆弧，里头亮的一线是水      # 斜着的一片筒瓦，水从右头出去
+    for x, h in ((2002, 9), (2011, 9)): b = (np.abs(X - x) < 1.1) & (Y >= 斜 + 6) & (Y < 斜 + h + 1); q.put(b, W[2]); q.put(b & (X < x), W[4])      # 楔在石缝里的两根木钉
     罐(q, K, 2026, 2550, 25, 30); 口 = (np.abs(X - 2026) < 6.4) & (Y > 2519) & (Y < 2521.4); q.put(口, 陶[0]); L.贴(K, q)
     K, q = 窗画(L, 1990, 2526, 2054, 2560); y = K.Ye(78); r = y.r; [y.leaf(x + r.normal(0, 3), 2551 - r.uniform(0, h), r.uniform(2.2, 3.8), np.pi + r.normal(0, .7), 0, LONG, 0) for x, h, k in ((2039, 8, 12), (2012, 4, 6)) for _ in range(k)]; y.out(q, np.full(K.XX.shape, .56), sun=2300, rim=.12, hi=.66); L.贴(K, q); 存(L, '接水', ['main', 1], '干瀑布第二坎，人后面')
 def 滴水(n=8):
@@ -74,12 +75,13 @@ def 滴水(n=8):
     for k in range(n):
         for j in range(4):
             y = 2414 + ((j * 22 + k * 22 / 8) % 88); [点(k, 芯(int(y) + t), y + t, 亮_ if t in (1, 2) else 中) for t in range(4 + 2 * (j % 2)) if y + t < 2502]
-        t = (k / 8 + np.array([0, .5])) % 1; [点(k, 2002 + a * 20, 2502 + a * 7.4, 亮_) for a in t]
-        y = [2511, 2511, 2512, 2514, 2517, None, None, None][k]
-        if y: [点(k, 2023, y + t, 亮_) for t in range(2 if k < 3 else 3)]
-        if k in (5, 6): [点(k, 2023 + d, 2518 + (k == 6), 亮_ if k == 5 else 中) for d in ((-2, 2) if k == 5 else (-3, 3))]
+        t = (k / 8 + np.array([0, .5])) % 1; [点(k, 2001 + a * 14, 2501 + a * 4.2, 亮_) for a in t]
+        y = [2512, 2512, 2513, 2514, 2517, None, None, None][k]
+        if y: [点(k, 2022, y + t, 亮_) for t in range(2 if k < 3 else 3)]
+        if k in (5, 6): [点(k, 2022 + d, 2518 + (k == 6), 亮_ if k == 5 else 中) for d in ((-2, 2) if k == 5 else (-3, 3))]
     存(L, '滴水', ['main', 2], '压在 接水 上面，人后面', n, .1)
 if __name__ == '__main__':
     葡萄(); 卡住的盆(); 盆水光(); 底 = np.array(Image.open(OUT / '底_第二坎.png').convert('RGB')) if (OUT / '底_第二坎.png').exists() else None
     if 底 is not None: 接水(底); 滴水()
+    旧_ = json.loads((OUT / '位置.json').read_text()) if (OUT / '位置.json').exists() else {}; [件表.setdefault(k, v) for k, v in 旧_.items()]
     (OUT / '位置.json').write_text(json.dumps(件表, ensure_ascii=False, indent=1)); print({k: (v['沟'], v['大小']) for k, v in 件表.items()})

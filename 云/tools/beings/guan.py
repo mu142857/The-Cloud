@@ -21,8 +21,8 @@ def guan(p=None):
         if e <= 0: return
         s = S(80, 68); x0 = 27+i*9; d = ((-.9, -.55, .75), (-1.15, .5, 1.1))[near][i]; fx = 36+(x0-36)*1.1+d*6.4*e; up = 0
         if p['ph'] is not None: x_, up = gait(p['ph']+(4 if (i+near) % 2 else 0), 8, 1.4, 0, 2.6); fx += x_
-        hy = by-3.4; ky = min(hy+(1.2-4.6*e), 59); kx = (x0+fx)/2+d*3.4*e; R = CR if near else CR[:3]; ty = 63.4-up
-        lm(s, f'{x0},{hy},2 {kx},{ky},1.8', R, 2); m = lm(s, f'{kx},{ky},1.7 {(kx+fx)/2+d*1.2},{(ky+ty)/2},1.2 {fx},{ty-.5},.55', R, 2); s.line(s.a, f'{kx-1},{ky-.8} {kx+.6},{ky-1}', R[-1]); L.append(feetcut(s))
+        hy = by-3.4; ky = min(hy+(1.2-4.6*e), 59); kx = (x0+fx)/2+d*3.4*e; R = CR if near else CR[:3]; ty = 63.7-up
+        lm(s, f'{x0},{hy},2 {kx},{ky},1.8', R, 2); m = lm(s, f'{kx},{ky},1.7 {(kx+fx)/2+d*1.2},{(ky+ty)/2},1.2 {fx},{ty-.6},.7', R, 2); s.line(s.a, f'{kx-1},{ky-.8} {kx+.6},{ky-1}', R[-1]); L.append(feetcut(s))
     [leg(i, 0) for i in range(3)]
     # 罐口里头是黑的，眼睛从里头出来
     s = S(80, 68); s.fill(s.blob(T('28.6,38 31,36.4 41,36.4 43.4,38 41,40.6 31,40.6')), JR[0]); L.append(s)
@@ -50,8 +50,8 @@ def guan(p=None):
     a_ = arr(o.tidy()); return edge(a_, by-29)
 def edge(a, top):
     """左上沿一线暖光，和真罐子一样只在肩膀往上，断在自然的地方"""
-    m = a[..., 3] > 0; y, x = np.mgrid[:68, :80]; L_ = m & ~np.roll(m, 1, 1); t = m & ~np.roll(m, 1, 0); low = a[..., :3].sum(-1) < 640
-    k = (L_ & (y < top+19) & (y > top+3) | t & (x < 38) & (y < top+22)) & low & (x < 46); a[k, :3] = np.round(a[k, :3]*.35+np.array(hexc(RIM_)[:3])*.65); return a
+    m = a[..., 3] > 0; y, x = np.mgrid[:68, :80]; w2 = m & np.roll(m, 1, 1) & ~np.roll(m, 2, 1) & (y < top+15) & (y > top+5) & (x < 40); a[w2, :3] = np.round(a[w2, :3]*.72+np.array(hexc(RIM_)[:3])*.28); L_ = m & ~np.roll(m, 1, 1); t = m & ~np.roll(m, 1, 0); low = a[..., :3].sum(-1) < 640
+    k = (L_ & (y < top+19) & (y > top+3) | t & (x < 38) & (y < top+22)) & low & (x < 46); a[k, :3] = np.round(a[k, :3]*.28+np.array(hexc(RIM_)[:3])*.72); return a
 E2 = lambda h, l, s=0, h2=None, l2=None, s2=None: ((h, l, s), (h if h2 is None else h2, l if l2 is None else l2, s if s2 is None else s2))
 ST = dict(up=8, legs=1, claw=1, eyes=E2(9, .4))
 CEL = [ # 0 罐子　1 冒一点　2 一只眼睛　3 往左瞄　4 第二只也上来　5 6 往左、往右　7 各看各的　8 眨一下　9 往上一顶　10 腿撑出来，歪着　11 站直了　12 13 钳子　14 15 站着　16～23 走　24～27 坐下
@@ -76,3 +76,8 @@ if __name__ == '__main__' and sys.argv[1:2] == ['场']:
         px -= 1.4 if 16 <= i < 24 else 0; im = Image.fromarray(bg.copy()); d = ImageDraw.Draw(im, 'RGBA'); x = int(round(px)); [d.rectangle([x-13+abs(k-1)*2, Y+k-1, x+14-abs(k-1)*2, Y+k-1], fill=(43, 18, 26, 204)) for k in range(4)]; at(im, i, x, Y); fr.append(im)
     show = [fr[k].crop((210, 100, 380, 210)).resize((680, 440), 0) for k in (0, 10, 15, 20, 25, 45)]; o = Image.new('RGB', (2040+20, 890)); [o.paste(q, (k % 3*690, k//3*450)) for k, q in enumerate(show)]; o.save(D_+'罐蟹_4倍.png')
     o = Image.new('RGB', (970, 270)); o.paste(fr[0], (0, 0)); o.paste(fr[25].convert('L').convert('RGB'), (490, 0)); o.save(D_+'罐蟹_原大和去色.png'); G = [f.crop((200, 90, 400, 215)).resize((800, 500), 0) for f in fr]; pal = G[25].quantize(255, dither=0); G = [g.quantize(palette=pal, dither=0) for g in G]; G[0].save(D_+'动图_罐蟹.gif', save_all=True, append_images=G[1:], duration=100, loop=0)
+if __name__ == '__main__' and sys.argv[1:2] == ['出']:
+    import json
+    C = cells(); n = 'sand_guanxie'; d = OUT+'/正式/三处偷/'+n; os.makedirs(d, exist_ok=True); o = Image.new('RGBA', (800, 68*-(-len(C)//10))); [o.paste(Image.fromarray(q), (i % 10*80, i//10*68)) for i, q in enumerate(C)]; o.save(f'{d}/{n}.png')
+    J = json.load(open(f'{CH}/sand_crowd_11/sand_crowd_11.json')); J.pop('tops', None); J.update(_comment='tools/beings/guan.py 画的', sheet=n+'.png', note='罐蟹（看懂能躲那场戏）：缩着就是一只罐子。光画死在图里了，不用再打光', cols=10, count=len(C), eyes=[None]*len(C), look=[0]*len(C), anims={k: dict(frames=f, loop=bool(l), note=z) for k, (f, l, z) in ANI.items()})
+    json.dump(J, open(f'{d}/{n}.json', 'w'), ensure_ascii=False, indent=1); print(n, len(C), {k: len(a['frames']) for k, a in J['anims'].items()}, list(J))

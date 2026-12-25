@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """第三天换了地方的人站得住吗：python3 -B 打通路/第三天_核.py [出图.png]。不开 Godot，只读 cloud_steam。数在 第三天.json。
-查：脚底下有没有路（差 6 像素以内）；和同一段别的人横着叠不叠；原来那一条找不找得到；图里有没有那个动作。
+查：脚底下有没有路（差 6 像素以内；来回走的两头跟着坡，放宽到 26）；和同一段别的人横着叠不叠；原来那一条找不找得到；图里有没有那个动作。
 出图：背景借 cloud_steam/tools/town_map.py，每人一格，屋里的是进了屋的样子。"""
 import json, sys
 from pathlib import Path
@@ -16,12 +16,11 @@ def span(r):
     f, a = look(r["who"])["frame"][0], look(r["who"])["anchor"][0]; half = 24 if f > 80 else 13; x = [xy(r, k)[0] for k in ("at", "from", "to") if k in r]
     return min(x) - half, max(x) + half
 def ground(x, y): return min((abs(p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]) - y) for _, _, pts, half in LINES if not half for p, q in zip(pts, pts[1:]) if p[0] != q[0] and min(p[0], q[0]) <= x <= max(p[0], q[0])), default=999)
-FIX = {"unless": lambda r: r.get("unless") == "pump_gone", "if": lambda r: False}      # 第三天大喝水的早没了
 bad = 0; crews = {}
 for p in ZH:
-    new = [r for r in D["new"] if p in r["when"]]; crew = [r for r in ALL if r["area"] in AT and p in r.get("when", ZH) and r["name"] not in {n["name"] for n in new} - {"牛"} and r.get("unless") not in ("pump_gone", "ji_cellar_open")]; crews[p] = new + crew
+    new = [r for r in D["new"] if p in r["when"]]; crew = [r for r in ALL if r["area"] in AT and p in r.get("when", ZH) and r["name"] not in {n["name"] for n in new} and not (r.get("if") in D["flags"]) and r.get("unless") not in ("pump_gone", "ji_cellar_open")]; crews[p] = new + crew
     for r in new:
-        old = [q for q in ALL if q["name"] == r["name"] and p in q.get("when", ZH)]; far = max(ground(*xy(r, k)) for k in ("at", "from", "to") if k in r); a = look(r["who"])["anims"]; note = []
+        old = [q for q in ALL if q["name"] == r["name"] and p in q.get("when", ZH)]; far = max([ground(*xy(r))] + [ground(*xy(r, k)) - 20 for k in ("from", "to") if k in r]); a = look(r["who"])["anims"]; note = []
         if far > 6: note.append(f"脚底离路 {far:.0f}")
         if r.get("act", "idle") not in a or r.get("base", "idle") not in a: note.append("没这个动作")
         for q in new + crew:
@@ -31,9 +30,13 @@ print("不行的", bad)
 if OUT:
     from PIL import Image, ImageDraw, ImageFont
     F = ImageFont.truetype("/System/Library/Fonts/STHeiti Medium.ttc", 15); cells = []
-    for place, part in [("集市", "morning"), ("集市", "noon"), ("集市", "afternoon"), ("暗渠", "noon"), ("暗渠", "afternoon"), ("陶瓦镇", "noon"), ("陶瓦镇", "evening")]:
+    for place, part in [("集市", "morning"), ("集市", "noon"), ("集市", "afternoon"), ("集市", "evening"), ("暗渠", "noon"), ("暗渠", "afternoon"), ("陶瓦镇", "noon"), ("陶瓦镇", "evening")]:
         sys.argv = ["town_map.py", place, part, "--newlook", "--通"] + ["--傍晚"] * (part == "evening"); src = STEAM / "tools/town_map.py"; T = {"__name__": "town", "__file__": str(src)}; exec(compile(src.read_text(), "town_map.py", "exec"), T)
-        T["P"] = {"residents": [{k: v for k, v in r.items() if k not in ("if", "unless")} for r in crews[part]], "patrols": []}; pics = {}
+        def stands(r):      # 拼图里那一处没有地的（新开的地方、要打通才有的）不画
+            try: T["person"]({k: v for k, v in r.items() if k not in ("if", "unless")}); return True
+            except (ValueError, StopIteration, KeyError): print("  拼图里画不了", ZH[part], r["name"], r["area"][5:], r["at"]); return False
+        here = [r for r in crews[part] if T["PLACES"][place](r["area"]) and stands(r)]
+        T["PART"] = part; T["P"] = {"residents": [{k: v for k, v in r.items() if k not in ("if", "unless")} for r in here], "patrols": []}; pics = {}
         for r in [r for r in D["new"] if part in r["when"] and T["PLACES"][place](r["area"])]:
             inside = bool(r.get("house") or r.get("fades"))
             if inside not in pics: pics[inside] = T["whole"](inside).convert("RGB")

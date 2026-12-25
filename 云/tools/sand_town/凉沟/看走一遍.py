@@ -11,6 +11,9 @@ def 拍(x, y, 晚=False, 旧=False, 净=False, T=None, 镜=None, 多=()):
         if T is not None: m.T = T
         if not 旧 and (夹 / '位置.json').exists():
             for n, q in json.loads((夹 / '位置.json').read_text()).items(): e = dict(n=n, pic='res://../云/art/sand_town/凉沟/走一遍/' + n + '.png', size=q['大小'], cells=q['格'], at=q['沟'], z=q['over'], ms=100); m.G['anim' if q['格'] > 1 else 'still'].append(e)
+        if not 旧:
+            for q in m.G['far']:
+                if (夹 / (q['n'] + '.png')).exists(): q['pic'] = 'res://../云/art/sand_town/凉沟/走一遍/' + q['n'] + '.png'
         if 净: m.person = lambda: (Image.new('RGBA', (1, 1)), 0, 0)
         else: a, u, v = W.人(m, dict(脚=[x, y]), P); m.person = lambda: (m.dye(Image.fromarray(a), '近') if m.night else Image.fromarray(a), x - u, y - v)
         return m.shot().convert('RGB')

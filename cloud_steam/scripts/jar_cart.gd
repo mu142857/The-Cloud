@@ -268,7 +268,7 @@ func _shoo(dt: float) -> void:
 	_bt += dt
 	match _bird:
 		SHOOED: if _walk(float(g.sit), dt): _bird = MOVED
-		MOVED: if x - 16.0 < _bx + 12.0: _bird = LEAVING
+		MOVED: if x - 30.0 < _bx + 20.0: _bird = LEAVING
 		LEAVING: if _walk(float(g.off), dt): _bird = GONE
 		GONE: if state == REST and not _seen(_bx) and not _seen(float(g.at)):
 			_bx = float(g.at)
@@ -284,12 +284,14 @@ func _seen(at: float) -> bool:
 # ================================================================ 画
 func _play(dt: float) -> void:
 	if not visible: return
-	var way: int = 1 if state == EAST else -1
-	var at: float = x - way * float(spec.push)
+	var at: float = x + float(spec.push)                             # 一直在缸东边、脸朝西：回去是倒着往回拖，不用绕到另一头
 	_man.position = Vector2(at, ground(at)).round()
 	var a: String = "push" if state in [WEST, EAST] else "shoo" if _tilt >= 0.0 else "cough" if _ct < 1.4 else "idle"
 	if not _man.book.anims.has(a): a = "walk" if a == "push" else "idle"
-	_man.play(a, way, dt)
+	if state in [WEST, EAST]:                                        # 脚跟着缸走，一格 step 像素；倒着拖，格子就倒着放
+		var go: Array = _man.book.anims[a].frames
+		_man.pose(int(go[posmod(-floori(x / float(spec.step)), go.size())]), -1)
+	else: _man.play(a, -1, dt)
 	_fowl.position = Vector2(_bx, ground(_bx)).round()
 	_fowl.play("walk" if _bird in [SHOOED, LEAVING] else "honk" if _tilt >= 0.0 else "idle", 1 if _bird == SITS or _bird == MOVED else -1, dt)
 	if main.air != null and main.air.mats.has("world"):
