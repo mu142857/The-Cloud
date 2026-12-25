@@ -2,14 +2,16 @@
 
     python3 anim.py             出静态图、分层、动图到 art/cat_planet/bz/
 
-一拍 36 帧（12 帧/秒，3 秒）：
-    0–7   带子往前走一格（下层一格 46，上层一格 30），同时小窝顺滑道滑到漏斗边
-    8–9   小窝一歪，宝宝滑进漏斗
-    10–24 宝宝脚朝下沉进漏斗；嘴底下拉出一股，胶囊里从底往上涨
-    25–29 头最后涨出筒口，耳朵露在外面
-    10–33 旁边那只：软垫猫爪把耳朵按进去 → 抬起来耳朵又弹出来 → 再按一次
-    12–22 上层：值班员在胶囊进上膛口之前拍两下
-六个宝宝轮着来，六拍（216 帧）正好循环。
+一拍 3 秒，按 12 分之一秒记拍子（f = 0..36），实际出 24 帧/秒（每拍 72 帧）：
+    0–8    带子往前走一格（下层一格 46，上层一格 30），同时小窝顺滑道滑到漏斗边
+    8–11   小窝一颠，宝宝被抛起来（拉长），啪地坐在漏斗口上（压扁），弹两下
+    15–20  陷到腮帮子卡住，脸鼓出来晃；漏斗又挤它两下
+    20–22  往上一拱蓄力，「啵」地整只吞下去；漏斗嘴被撑出一个鼓包往下走
+    23–24  从嘴底下挤出来，又细又长，脸一直看得见
+    24–34  落到筒底压成一摊，带着胶囊一颠；弹起来耳朵蹿出筒口，再缩回去抖几下
+    10–33  旁边那只：软垫猫爪把耳朵按进去 → 抬起来耳朵又弹出来 → 再按一次
+    12–20  上层：值班员在胶囊进上膛口之前拍两下
+六个宝宝轮着来，六拍（432 帧）正好循环。
 """
 import os, sys, json, math, subprocess
 import numpy as np
@@ -20,7 +22,9 @@ sys.path.insert(0, HERE)
 import scene as S
 from scene import *
 
-CYC = 36
+CYC = 36                               # 一拍多少个 1/12 秒
+SUB = 2                                # 每个 1/12 秒出几帧（24 帧/秒）
+HR = 16                                # 没盖子的胶囊小图上面留多少格给蹿出来的头
 ORDER = [2, 3, 0, 8, 5, 9]            # 轮着来的六个宝宝（白、黑、橘、紫、暹罗、金）
 K = len(ORDER)
 BK, FR = B.make_shell(False, False, None)
@@ -50,24 +54,69 @@ def fill(img, x0, y0, x1, y1, rgb):
         img[y0:int(y1) + 1, x0:int(x1) + 1] = rgb
 
 
-def open_capsule(i, off=0, reveal=None):
-    """没盖子的胶囊（22×44，上面多留 8 格给露出来的头）。
-    i = 宝宝（None = 空的）；off = 宝宝往上顶了几格（负数）；reveal = 只露出底下多少行（涨上来的时候用）。"""
-    out = np.zeros((44, 22, 4), np.uint8)
-    out[8:] = BK
+def squish(spr, sx, sy):
+    """最近邻拉伸（挤扁、拉长用），不出半透明的边。"""
+    h, w = spr.shape[:2]
+    nw, nh = max(1, int(round(w * sx))), max(1, int(round(h * sy)))
+    return np.array(Image.fromarray(spr).resize((nw, nh), Image.NEAREST))
+
+
+def body(i):
+    """宝宝有东西的那 26 行（耳朵尖到襁褓底）。"""
+    return BABY[i][6:32]
+
+
+def open_capsule(i, off=0, sy=1., sx=1., drop=None, cliptop=0):
+    """没盖子的胶囊（22×(36+HR)）。
+    i = 宝宝（None = 空的）；off = 往上顶了几格（负数，-6 是耳朵露在筒口外）；
+    sy、sx = 拉长压扁，底不动；
+    drop = 还悬在筒底上面几格（从漏斗嘴里挤出来的时候用，这时不接长襁褓）；cliptop = 这一行以上不画（被漏斗嘴挡着）。"""
+    hh = B.CH + HR
+    out = np.zeros((hh, 22, 4), np.uint8)
+    out[HR:] = BK
     if i is not None:
         b = BABY[i]
-        ext = np.concatenate([b[:32]] + [b[31:32]] * 8)          # 襁褓往下接长，筒底不留空
-        lay = np.zeros((44, 22, 4), np.uint8)
-        y = 8 + off
-        hgt = min(40, 40 - y)                                     # 只到筒底（第 39 行）
-        lay[y:y + hgt] = ext[:hgt]
-        if reveal is not None:
-            lay[:max(0, 40 - reveal)] = 0
+        col = b[6:32] if drop is not None else np.concatenate([b[6:32]] + [b[31:32]] * (-off))
+        if abs(sy - 1) > 1e-3 or abs(sx - 1) > 1e-3:
+            col = squish(col, min(sx, 1.), sy)
+        bot = HR + 32 - int(round(drop or 0))
+        top = bot - col.shape[0]
+        lay = np.zeros((hh, 22, 4), np.uint8)
+        t0 = max(0, top, cliptop)
+        x0 = (22 - col.shape[1]) // 2
+        if bot > t0:
+            lay[t0:bot, x0:x0 + col.shape[1]] = col[t0 - top:bot - top]
         out = B.over(out, lay)
     fr = FR.copy(); fr[:5] = 0
-    front = np.zeros((44, 22, 4), np.uint8); front[8:] = fr
+    front = np.zeros((hh, 22, 4), np.uint8); front[HR:] = fr
     return B.over(out, front)
+
+
+def blob(img, cx, cy, rx, ry, cols):
+    """一坨：硬边的椭圆，左上亮、右下暗。cols = (亮, 中, 暗)。"""
+    if rx <= 0 or ry <= 0:
+        return
+    d = ((XC - cx) / rx) ** 2 + ((YC - cy) / ry) ** 2
+    m = d <= 1
+    img[m] = cols[1]
+    img[m & (((XC - cx + rx * .45) / rx) ** 2 + ((YC - cy + ry * .4) / ry) ** 2 <= .22)] = cols[0]
+    img[m & (((XC - cx - rx * .2) / rx) ** 2 + ((YC - cy - ry * .25) / ry) ** 2 > .95)] = cols[2]
+
+
+def spring(t, amp, freq, damp):
+    """t ≥ 0（单位 1/12 秒）：从 amp 开始来回弹着衰减到 0。"""
+    return amp * math.exp(-damp * t) * math.cos(freq * t) if t >= 0 else 0.
+
+
+T_SIT, T_G1, T_SLAM, T_OUT, T_LAND = 11., 15., 20., 22.6, 24.   # 坐下、咽第一口、整只吞下去、从嘴里挤出来、落到筒底
+
+
+def sunk(ff):
+    """宝宝在漏斗口上已经陷下去几格：先陷到腮帮子卡住，蓄一下（往上拱 3 格），再整只吞下去。"""
+    d = 12 * ease((ff - T_G1) / 1.6)
+    d -= 3 * math.sin(min(1., max(0., (ff - T_SLAM) / 1.)) * math.pi / 2) if ff < T_SLAM + 1 else 3
+    d += 22 * ease((ff - T_SLAM - 1) / .7) ** 2
+    return d
 
 
 def ease(p):
@@ -76,10 +125,11 @@ def ease(p):
 
 
 def draw_frame(base, over_rgba, top_rgba, n):
-    """n = 第几帧（0..K*CYC-1）。"""
+    """n = 第几帧（0..K*CYC*SUB-1）。"""
     img = base.copy()
-    c, f = divmod(n, CYC)
-    mv = ease((f + 1) / 8.) if f < 8 else 1.                      # 这一拍的带子走了多少
+    c, sub = divmod(n, CYC * SUB)
+    ff = sub / float(SUB); f = int(ff)
+    mv = ease(ff / 8.) if ff < 8 else 1.                          # 这一拍的带子走了多少
     fx = S.FX; cx = fx + 11
     top, neck = T1 - 82, T1 - 52
     rim = top - 3
@@ -102,69 +152,93 @@ def draw_frame(base, over_rgba, top_rgba, n):
         blit(img, TAGS[(c - j) % 3], int(round(x)) + 19, T3 - B.CH + 9, clip=(0, 0, 690, H))
 
     # ---- 下层：0 空的，1 漏斗底下，2 按耳朵，3.. 往黑箱走
+    wob = spring(ff - 8, .07, 2.4, .55) if ff >= 8 else 0.          # 带子一停，所有人都晃一下
     for j in range(8):
         x = int(round(fx + S.PITCH1 * (j - 2 + mv)))
         i = ORDER[(c - j) % K]
-        y = T1 - B.CH - 8
+        y = T1 - B.CH - HR
         if j == 0:
             blit(img, open_capsule(None), x, y)
         elif j == 1:
-            if f < 13:
+            hop = 1 if T_LAND <= ff < T_LAND + .5 else -1 if T_LAND + .5 <= ff < T_LAND + 1 else 0
+            if ff < T_OUT:
                 blit(img, open_capsule(None), x, y)
-            else:
-                blit(img, open_capsule(i, -6, reveal=int(round((f - 12) * 40 / 17.))), x, y)
+            elif ff < T_LAND:                                        # 从嘴里挤出来：又细又长，脚先到底
+                p = (ff - T_OUT) / (T_LAND - T_OUT)
+                blit(img, open_capsule(i, sy=1.55, sx=.6, drop=33 * (1 - ease(p * 1.25)), cliptop=HR), x, y)
+            else:                                                    # 落到底压成一摊，再弹起来（耳朵蹿出筒口），抖几下
+                blit(img, open_capsule(i, -6, sy=1 + spring(ff - T_LAND, -.52, 1.9, .30)), x, y + hop)
         elif j == 2:
-            off = -6
+            off = -6; sy = 1.
+            if ff < 8:
+                sy = 1 + spring(ff + CYC - T_LAND, -.52, 1.9, .30)
             if f >= 10:
-                off = {10: -4, 11: -2, 22: -2, 23: -3, 24: -3, 25: -2}.get(f, 0)
-            blit(img, open_capsule(i, off), x, y)
+                off = {10: -4, 11: -2, 22: -2, 23: -4, 24: -4, 25: -2}.get(f, 0)
+                if 12 <= ff < 19 or ff >= 26:
+                    sy = 1 + spring(ff - (12 if ff < 19 else 26), -.10, 2.4, .5)
+            blit(img, open_capsule(i, off, sy=sy), x, y)
         else:
-            blit(img, open_capsule(i, 0), x, y)
+            blit(img, open_capsule(i, 0, sy=1 + wob * (1 if j % 2 else -1)), x, y)
 
-    # ---- 正沉进漏斗的那个（漏斗在它前面，只看得见口沿以上的部分）
-    nb = BABY[ORDER[(c - 1) % K]]
-    if 8 <= f <= 25:
-        if f < 10:
-            p = (f - 7) / 3.
-            bx = int(round(44 + (cx - 11 - 44) * p)); by = int(round(rim - 32 - 10 * math.sin(p * math.pi)))
+    # ---- 漏斗上的那个（漏斗在它前面，只看得见口沿以上的部分）
+    who = ORDER[(c - 1) % K]
+    nb = body(who)
+    if 8 <= ff < T_SLAM + 1.9:
+        if ff < T_SIT:                                               # 被小窝颠起来，在空中拉长
+            p = (ff - 8) / 3.
+            bcx = 44 + 11 + (cx - 55) * p; bot = rim + 2 - 26 * math.sin(p * math.pi) - 6 * (1 - p)
+            sy = 1.16 - .1 * abs(p - .5); sx = .9
         else:
-            bx = cx - 11; by = rim - 32 + int(round(max(0, f - 12) * 28 / 12.))
-        blit(img, nb, bx, by, clip=(0, 0, W, rim))
+            bcx = cx
+            sq = spring(ff - T_SIT, -.36, 2.3, .5)                   # 啪地坐下，压扁弹两下
+            if T_G1 <= ff < T_G1 + 1.6:
+                sq += .14 * math.sin((ff - T_G1) / 1.6 * math.pi)
+            sq += spring(ff - T_G1 - 1.6, -.22, 2.8, .45)            # 卡住：腮帮子鼓出来晃
+            if T_G1 + 1.6 <= ff < T_SLAM:                            # 漏斗又挤了它两下
+                sq -= .10 * max(0., math.sin((ff - T_G1 - 1.6) / (T_SLAM - T_G1 - 1.6) * 2 * math.pi * 1.0)) 
+            if T_SLAM <= ff < T_SLAM + 1:
+                sq += .22 * (ff - T_SLAM)                            # 蓄力：往上拱、拉长
+            if ff >= T_SLAM + 1:
+                sq = .3
+            sy = 1 + sq; sx = 1 - sq * .85
+            bcx += round(1.2 * math.sin((ff - T_G1 - 1.6) * 3.2)) if T_G1 + 1.6 <= ff < T_SLAM else 0
+            bot = rim + 2 + sunk(ff)
+        s2 = squish(nb, sx, sy)
+        blit(img, s2, int(round(bcx - s2.shape[1] / 2.)), int(round(bot - s2.shape[0])), clip=(0, 0, W, rim))
+    if T_SLAM + 1.5 <= ff < T_SLAM + 2.7:                            # 「啵」地进去，口沿上溅两下
+        k = int((ff - T_SLAM - 1.5) * 3)
+        for sgn in (-1, 1):
+            fill(img, cx + sgn * (5 + k * 2), rim - 3 - k, cx + sgn * (5 + k * 2), rim - 2 - k, tuple(CRM[6]))
+            fill(img, cx + sgn * (10 + k * 2), rim - 2, cx + sgn * (10 + k * 2), rim - 2, tuple(CRM[6]))
 
     # ---- 前面那一层：漏斗、机架、黑箱、罩子、帘子
     blit(img, over_rgba, 0, 0)
 
-    # ---- 嘴底下拉出来的一股
-    if 12 <= f <= 28:
-        bb = B.BABIES[ORDER[(c - 1) % K]]
-        wrap = ramp((.62, .07, bb['wrap']), (.74, .065, bb['wrap']), (.83, .05, bb['wrap']))
-        lvl = T1 - 4 - int(round((f - 12) * 40 / 17.)) if f >= 13 else T1 - 6
-        y0, y1 = neck + 15, min(lvl, T1 - 5)
-        hw = 4 if f <= 25 else 3 if f == 26 else 2 if f == 27 else 1
-        if f <= 21:
-            cols = (wrap[2], wrap[1], wrap[0])
-        else:
-            cols = (S.SKIN[4], S.SKIN[3], S.SKIN[2])
-        if y1 >= y0:
-            fill(img, cx - hw, y0, cx + hw - 1, y1, tuple(cols[1]))
-            fill(img, cx - hw, y0, cx - hw + (1 if hw > 2 else 0), y1, tuple(cols[0]))
-            fill(img, cx + hw - 1, y0, cx + hw - 1, y1, tuple(cols[2]))
+    # ---- 漏斗嘴被撑圆：一个鼓包顺着嘴往下走，到嘴底「啵」地吐出去
+    t = ff - T_SLAM - 1.5
+    if 0 <= t < T_OUT - T_SLAM - 1.5 + .4:
+        p = min(1., t / (T_OUT - T_SLAM - 1.5))
+        by = neck + 1 + 10 * p
+        blob(img, cx, by, 10.5 - 1.5 * p, 6.5 - 1.5 * p, (tuple(CRM[6]), tuple(CRM[5]), tuple(CRM[3])))
+        fill(img, cx - 8, neck + 12, cx + 8, neck + 14, tuple(YEL[3]))
+    if T_OUT <= ff < T_OUT + .5:                                     # 嘴口往外翻一下
+        fill(img, cx - 10, neck + 12, cx + 10, neck + 15, tuple(YEL[4]))
 
     # ---- 小窝：顺滑道滑下来，一歪，再退回去
-    if f < 8:
-        u = -.45 + 1.13 * ease((f + 1) / 8.)
-    elif f < 14:
+    if ff < 8:
+        u = -.45 + 1.13 * ease(ff / 8.)
+    elif ff < 14:
         u = .68
-    elif f < 30:
-        u = .68 - 1.13 * ease((f - 13) / 16.)
+    elif ff < 30:
+        u = .68 - 1.13 * ease((ff - 14) / 16.)
     else:
         u = -.45
     ncx = u * (cx - 24); nyb = (top - 30) + (26 * u) - 3
     nx, ny = int(round(ncx - 14)), int(round(nyb - 11))
-    tilt = 2 if 8 <= f < 14 else 0
+    tilt = int(round(spring(ff - 8, -4, 2.2, .6))) if ff >= 8 else 0     # 往上一颠，再落回去晃两下
     NEST = ramp((.56, .07, 40), (.67, .08, 55), (.77, .08, 68), (.86, .065, 80))
-    if f < 8:                                                     # 窝里的宝宝只露个头
-        blit(img, nb[4:24], nx + 3, ny - 15, clip=(0, 0, W, ny + 2))
+    if ff < 8:                                                    # 窝里的宝宝只露个头
+        blit(img, BABY[who][4:24], nx + 3, ny - 15, clip=(0, 0, W, ny + 2))
     nest = np.zeros((14, 28, 4), np.uint8)
     for yy in range(12):
         ins = 3 if yy in (0, 11) else 1 if yy in (1, 10) else 0
@@ -173,9 +247,9 @@ def draw_frame(base, over_rgba, top_rgba, n):
     nest[1, 4:14, :3] = (NEST[3].astype(int) + 10).clip(0, 255)
     for k in range(4, 25, 5):
         nest[7, k, :3] = NEST[0]
-    nx += tilt; ny += tilt // 2
+    ny += tilt
     blit(img, nest, nx, ny)
-    if f < 8:
+    if ff < 8:
         for dx in (5, 19):
             fill(img, nx + dx, ny - 1, nx + dx + 3, ny, tuple(S.SKIN[3])); fill(img, nx + dx, ny + 1, nx + dx + 3, ny + 1, tuple(S.SKIN[1]))
 
@@ -203,9 +277,9 @@ def draw_frame(base, over_rgba, top_rgba, n):
     # ---- 黑箱：小灯、表针、烟囱冒汽
     x0, y0, x1, y1 = S.BOX
     for k in range(5):
-        on = (n // 4 + k * 2) % 5 < 2
+        on = (n // (4 * SUB) + k * 2) % 5 < 2
         fill(img, x0 + 46 + k * 9, y0 + 36, x0 + 49 + k * 9, y0 + 38, CYAN if on else tuple(DARK[2]))
-    a = math.radians(-150 + 60 * (1 + math.sin(n * 2 * math.pi / CYC + 1)) + (8 if f in (8, 9) else 0))
+    a = math.radians(-150 + 60 * (1 + math.sin(ff * 2 * math.pi / CYC + 1)) + (8 if f in (8, 9) else 0))
     gx, gy = x0 + 100, y0 + 124
     for r_ in (1, 2.5, 4, 5.5):
         fill(img, gx + r_ * math.cos(a), gy + r_ * math.sin(a), gx + r_ * math.cos(a), gy + r_ * math.sin(a), RED)
@@ -224,7 +298,7 @@ def draw_frame(base, over_rgba, top_rgba, n):
 
     # ---- 翻牌人的呼噜
     zx, zy = S.ZZ
-    ph = (n // 9) % 4
+    ph = (n // (9 * SUB)) % 4
     for k, (dx, dy_, s_) in enumerate([(19, 6, 0), (24, 0, 1), (30, -7, 1)]):
         if ph == 3 or k > ph:
             continue
@@ -252,23 +326,23 @@ def main_():
     for l in topl:
         t.a[l.al] = l.a[l.al]; t.al |= l.al
     top_rgba = t.rgba()
-    still = draw_frame(base, over_rgba, top_rgba, 18)
+    still = draw_frame(base, over_rgba, top_rgba, int(18.5 * SUB))
     for old in os.listdir(os.path.join(out, '_preview')):
         os.remove(os.path.join(out, '_preview', old))
     Image.fromarray(still).save(os.path.join(out, '_preview', '包装线_静态.png'))
     big(still, 2).save(os.path.join(out, '_preview', '包装线_静态_2倍.png'))
-    json.dump({'画布': [W, H], '地面': S.FLOOR, '带面': {'下层': T1, '上层': T3}, '一拍几帧': CYC, '帧率': 12, '几拍循环': K, '东西': place},
+    json.dump({'画布': [W, H], '地面': S.FLOOR, '带面': {'下层': T1, '上层': T3}, '一拍几帧': CYC * SUB, '帧率': 12 * SUB, '几拍循环': K, '东西': place},
               open(os.path.join(out, '位置.json'), 'w'), ensure_ascii=False, indent=1)
     if '--still' in sys.argv:
         return
-    frames = [draw_frame(base, over_rgba, top_rgba, n) for n in range(K * CYC)]
+    frames = [draw_frame(base, over_rgba, top_rgba, n) for n in range(K * CYC * SUB)]
     tmp = '/tmp/bz_frames'; os.makedirs(tmp, exist_ok=True)
     crop = (0, 166, 240, 346)                                   # 漏斗那一块，放大看
     for n, fr in enumerate(frames):
         Image.fromarray(fr).save('%s/a%04d.png' % (tmp, n))
         Image.fromarray(fr[crop[1]:crop[3], crop[0]:crop[2]]).save('%s/b%04d.png' % (tmp, n))
     for pre, name, k in (('a', '包装线_动画_2倍.gif', 2), ('b', '镜头_装胶囊_4倍.gif', 4)):
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '12', '-i', '%s/%s%%04d.png' % (tmp, pre),
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '25', '-i', '%s/%s%%04d.png' % (tmp, pre),
                         '-vf', 'scale=iw*%d:ih*%d:flags=neighbor,split[a][b];[a]palettegen=max_colors=255:stats_mode=full[p];[b][p]paletteuse=dither=none' % (k, k),
                         os.path.join(out, '_preview', name)], check=True)
 
