@@ -145,7 +145,7 @@ func _show_far() -> void:
 
 # ---------------------------------------------------------------- 傍晚
 ## 每种东西乘的颜色不一样，跟着镜头高低慢慢变。「近」和「前」顶掉 air.gd 推给材质的（它每帧来问 dusk()），别的在自己的 self_modulate 上补：想要的 ÷ 材质已经乘过的。
-## 崖缝那张天、码头外头那张天整张换：两张叠着淡过去，换完放掉一张。灯和窗是画好的小块，天黑几成就显几成
+## 崖缝那张天、码头外头那张天整张换：两张叠着淡过去，换完放掉一张。灯、窗、三家屋里是画好的小块，天黑几成就显几成
 var night := 0.0                     # 天黑几成
 var _dusk := {}                      # data/maps/sand_lg_dusk.json
 var _swaps := {}                     # 图名 → [白天那张, 傍晚那张]
@@ -359,9 +359,10 @@ var _swept := 0.0                    # 开闸以后漂叶给冲走了多远
 
 func _build_small() -> void:
 	for q in _dusk.lamps:                # 在吊灯的火苗下面，所以先加
-		var i := _pic(q, _z_at(q.z), root, {"eve": true})
+		var i := _pic(q, _z_at(q.z), root, {"eve": true, "prop": str(q.get("prop", ""))})
 		_lamps.append(i)
 		if q.has("fades"): area.town.fade_with(q.fades, i.node)
+		if q.has("room"): area.town.show_with(q.room, i.node)      # 三家屋里的傍晚：盖在白天那张上面，进了屋才露
 	for q in spec.anim:
 		var i := _pic(q, _z_at(q.z))
 		i["q"] = q
@@ -394,6 +395,10 @@ static func cell(ms: Variant, cells: int, t: float) -> int:
 		if left < 0.0: return k
 	return cells - 1
 
+## 屋里的小东西给拿走了、挪开了，傍晚那张别留在原地
+func _home(i: Dictionary) -> bool:
+	return i.prop == "" or area.town.has_prop(i.prop) and area.v(area.town.props[area.town._index[i.prop]].spec.at) == at + i.at
+
 func _show_small(dt: float) -> void:
 	var view := _view()
 	for i in _anim:
@@ -408,7 +413,7 @@ func _show_small(dt: float) -> void:
 		i.node.frame = _wave(q.ms) % int(q.cells) if q.has("when") else cell(q.ms, int(q.cells), _t)
 		if q.has("slide"): i.node.position.y += sunk()
 	for i in _still: _put(i, view.intersects(i.zone))
-	for i in _lamps: _put(i, _shown(i) and i.node.modulate.a > 0.0 and view.intersects(i.zone))      # 进了那间屋，跟着前墙淡掉
+	for i in _lamps: _put(i, _shown(i) and i.node.modulate.a > 0.0 and view.intersects(i.zone) and _home(i))      # 墙上的灯跟着前墙淡掉，屋里的反过来
 	var b: int = under.sluice.beat()
 	_put(_wheel, view.intersects(_wheel.zone))
 	_wheel.node.frame = b % 8 if b >= 0 and b < 10 else 2 if under.sluice.is_open() or b >= 10 else 0

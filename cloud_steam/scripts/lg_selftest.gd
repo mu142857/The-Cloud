@@ -324,7 +324,16 @@ func _evening() -> void:
 	a.town.enter("sand_lg_yao/jie")
 	await t.f(60)
 	t.ok(mine.all(func(i): return not i.node.visible), "进了姐妹家，墙上的灯光没跟着淡")
+	t.ok(_eve_room("_jie") == [3, 3], "进了姐妹家，傍晚的屋里没全露出来 %s" % [_eve_room("_jie")])
+	t.ok(_eve_room("_cong")[1] == 0 and _eve_room("_lao")[1] == 0, "进的是姐妹家，别家的屋里也露了")
+	a.town.take("sand_lg_yao/姐妹的线筐")
+	await t.f(4)
+	t.ok(_eve_room("_jie") == [3, 2], "线筐拿走了，傍晚那张还留着")
+	var was: Vector2 = mine_at("_jie_姐妹的线筐")
+	a.town.put("sand_lg_yao/姐妹的线筐", was, "sand_lg_yao/jie")
 	a.town.leave("sand_lg_yao/jie")
+	await t.f(60)
+	t.ok(_eve_room("_jie") == [3, 0], "出了姐妹家，傍晚的屋里还露着 %s" % [_eve_room("_jie")])
 	for n in ["sand_lg_kou/葡萄桥", "sand_lg_di/泉眼", "sand_lg_di/盆码头", "sand_lg_di/空洞里头", "sand_lg_an/泉眼洞门口"]:
 		await _go(n)
 		await t.f(10)
@@ -349,6 +358,14 @@ func _evening() -> void:
 	air.spec["过渡"] = slow
 	await _go("sand_lg_yao/姐妹家门前")
 	t.ok(g.night == 0.0 and _lit() == Vector3.ONE and _plain() and sky[0].node.visible and sky[0].tex != null and sky[1].tex == null, "天亮了凉沟没换回来")
+
+## 这间屋傍晚的图：[一共几张, 现在露着几张]
+func _eve_room(who: String) -> Array:
+	var on: Array = g._lamps.filter(func(i): return str(i.node.name).begins_with("屋" + who))
+	return [on.size(), on.filter(func(i): return i.node.visible and i.tex != null and i.node.modulate.a == 1.0 and i.node.self_modulate.a == 1.0).size()]
+
+func mine_at(who: String) -> Vector2:
+	return g.at + g._lamps.filter(func(i): return str(i.node.name) == "屋" + who)[0].at
 
 func _lit() -> Vector3:
 	return main.air.mats.world.get_shader_parameter("lit")

@@ -473,6 +473,174 @@
     "main",
     1
    ]
+  },
+  {
+   "n": "屋_cong",
+   "pic": "res://art/newlook/lianggou_dusk/屋_cong.png",
+   "size": [
+    192,
+    100
+   ],
+   "cells": 1,
+   "at": [
+    2296,
+    928
+   ],
+   "z": [
+    "main",
+    2
+   ],
+   "room": "sand_lg_kou/cong"
+  },
+  {
+   "n": "屋_cong_葱家的小桌",
+   "pic": "res://art/newlook/lianggou_dusk/屋_cong_葱家的小桌.png",
+   "size": [
+    36,
+    26
+   ],
+   "cells": 1,
+   "at": [
+    2332,
+    990
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_kou/cong",
+   "prop": "sand_lg_kou/葱家的小桌"
+  },
+  {
+   "n": "屋_cong_葱家的种子罐",
+   "pic": "res://art/newlook/lianggou_dusk/屋_cong_葱家的种子罐.png",
+   "size": [
+    17,
+    24
+   ],
+   "cells": 1,
+   "at": [
+    2432,
+    992
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_kou/cong",
+   "prop": "sand_lg_kou/葱家的种子罐"
+  },
+  {
+   "n": "屋_jie",
+   "pic": "res://art/newlook/lianggou_dusk/屋_jie.png",
+   "size": [
+    188,
+    104
+   ],
+   "cells": 1,
+   "at": [
+    2190,
+    1088
+   ],
+   "z": [
+    "main",
+    2
+   ],
+   "room": "sand_lg_yao/jie"
+  },
+  {
+   "n": "屋_jie_姐妹的线筐",
+   "pic": "res://art/newlook/lianggou_dusk/屋_jie_姐妹的线筐.png",
+   "size": [
+    23,
+    20
+   ],
+   "cells": 1,
+   "at": [
+    2229,
+    1160
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/jie",
+   "prop": "sand_lg_yao/姐妹的线筐"
+  },
+  {
+   "n": "屋_jie_姐妹的箱子",
+   "pic": "res://art/newlook/lianggou_dusk/屋_jie_姐妹的箱子.png",
+   "size": [
+    32,
+    26
+   ],
+   "cells": 1,
+   "at": [
+    2304,
+    1154
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/jie",
+   "prop": "sand_lg_yao/姐妹的箱子"
+  },
+  {
+   "n": "屋_lao",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao.png",
+   "size": [
+    212,
+    104
+   ],
+   "cells": 1,
+   "at": [
+    1386,
+    1668
+   ],
+   "z": [
+    "main",
+    2
+   ],
+   "room": "sand_lg_yao/lao"
+  },
+  {
+   "n": "屋_lao_姥姥的床脚箱",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥的床脚箱.png",
+   "size": [
+    34,
+    23
+   ],
+   "cells": 1,
+   "at": [
+    1415,
+    1737
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/lao",
+   "prop": "sand_lg_yao/姥姥的床脚箱"
+  },
+  {
+   "n": "屋_lao_姥姥的药罐",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥的药罐.png",
+   "size": [
+    17,
+    24
+   ],
+   "cells": 1,
+   "at": [
+    1528,
+    1736
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/lao",
+   "prop": "sand_lg_yao/姥姥的药罐"
   }
  ]
 }

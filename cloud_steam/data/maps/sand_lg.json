@@ -2035,7 +2035,7 @@
     "pic": "res://art/newlook/lianggou/沟底_10_前景远.png",
     "size": [
      1859,
-     700
+     676
     ],
     "cells": 1,
     "at": [
@@ -2076,7 +2076,7 @@
     "pic": "res://art/newlook/lianggou/沟底_10_前景远_石头缝.png",
     "size": [
      151,
-     257
+     252
     ],
     "cells": 1,
     "at": [
@@ -2231,12 +2231,12 @@
     "pic": "res://art/newlook/lianggou/沟口_12_前景近.png",
     "size": [
      2648,
-     351
+     369
     ],
     "cells": 1,
     "at": [
      -60,
-     689
+     671
     ],
     "speed": [
      1.6,
@@ -2252,12 +2252,12 @@
     "n": "半腰_12_前景近",
     "pic": "res://art/newlook/lianggou/半腰_12_前景近.png",
     "size": [
-     1207,
-     331
+     1267,
+     681
     ],
     "cells": 1,
     "at": [
-     470,
+     410,
      1040
     ],
     "speed": [

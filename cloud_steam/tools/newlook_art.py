@@ -70,10 +70,12 @@ for blk, d in BLOCKS.items():
         if a.exists() and take(a, blk, f"props/{n}_光", Image.open(b).size) and Image.open(a).convert("RGBA").getchannel("A").tobytes() != Image.open(b).convert("RGBA").getchannel("A").tobytes(): bad.append(f"{n}_光 和 {n} 的轮廓不一样")
 CORNER = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
 for blk, h in fresh.houses():
-    src = HOUSE / (f"茶铺_{h}" if (blk, h) == ("sand_qu_s2", "gang") else h)              # 暗渠的大缸茶铺也叫 gang，和缸婆家重名
+    src = HOUSE / {("sand_qu_s2", "gang"): "茶铺_gang", ("sand_ji_x3", "yao"): "药铺_yao"}.get((blk, h), h)      # 重名的：暗渠的大缸茶铺和缸婆家，集市的药铺和龙窑
     say = json.loads((src / "说明.json").read_text())
     at = fresh.FRESH[blk]["houses"][h]["at"]
-    if [at[0] + CORNER[blk][0], at[1] + CORNER[blk][1]] != [say["at"][k] + (CORNER["sand_qu_s1"][k] if blk.startswith("sand_qu_") else 0) for k in (0, 1)]: bad.append(f"{h} 该摆在镇子坐标 {say['at']}，sand_new.json 写的是块里 {at}")
+    if [at[0] + CORNER[blk][0], at[1] + CORNER[blk][1]] != [say["at"][k] + (CORNER["sand_qu_s1"][k] if blk.startswith("sand_qu_") else 0) for k in (0, 1)]: 
+        bad.append(f"{h}（{say['名']}）该摆在镇子坐标 {say['at']}，sand_new.json 写的是块里 {at}。这栋一张没拷，还是原来的：先看是不是重名把源图盖掉了")
+        keep |= set((OUT / blk / "houses" / h).glob("*.png")); continue
     had = [p for p in PARTS if (OLD / blk / "houses" / h / f"{p}.png").exists()]
     got = [p for p in PARTS if take(src / f"{p}.png", blk, f"houses/{h}/{p}", say["画布"])]
     if got != had: bad.append(f"{h} 的图对不上：旧的有 {had}，新的有 {got}")

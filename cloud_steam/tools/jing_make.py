@@ -194,7 +194,7 @@ def cloth(n, b, over):
 po = {l["文件"][:-4]: l for l in read(PO / "层.json")["层"]}
 OUT_Y = lambda d: [d.get("淡入从", -9999), d.get("淡入到", -9998), d["淡出从"], d["淡出到"]]
 FADE = {l["层"]: OUT_Y(l["淡"]) for l in read(L / "说明.json")["从后到前"] if "淡" in l}
-def slope(n, over): add(n, PO / f"{n}.png", "坡/" + n, [1440 + po[n]["at"][0], -270 + po[n]["at"][1]], over, ref=1440, speed=po[n]["speed"][0], **({"fade_y": OUT_Y(po[n]["淡"])} if "淡" in po[n] else {}))
+def slope(n, over, **more): add(n, PO / f"{n}.png", "坡/" + n, [1440 + po[n]["at"][0], -270 + po[n]["at"][1]], over, ref=1440, speed=po[n]["speed"][0], **({"fade_y": OUT_Y(po[n]["淡"])} if "淡" in po[n] else {}), **more)
 
 for n, v in (("后二", .6), ("后一", .82)):
     slope(n, [n, 0])
@@ -234,10 +234,12 @@ bit("人后", ["main", 8])
 for p in PLACES:
     if (L / f"{p}_前.png").exists(): layer(p + "_前", ["main", 10])
 bit("人前", ["main", 10])
-# 新样子的前景（sand-things 画的，云/art/sand_town/前景/样张）：横速 1.25 的贴近一点，1.6 的几乎贴着镜头。点过头的段才接，接哪段就在 FRONT 里加哪段，
-# 后面写的是它顶掉的旧东西：旧的剪影，和这几块自己那张 front.png。没接的段还用旧的
-FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"], "赶集": []}
-WHERE = {"镇西", "下街", "窑坡", "土坑", "晒场", "上街", "地下", "老窑", "赶集"}      # 坐标已经是镇子的；暗渠那段等新地面一起接
+# 新样子的前景（sand-things 画的，云/art/sand_town/前景/样张/接入_wide.json）：横速 1.25 的贴近一点，1.6 的几乎贴着镜头。
+# 后面写的是这一段顶掉的旧东西：旧的剪影，和这几块自己那张 front.png。为什么留、为什么去看 云/docs/砂岩星球/打磨/前景单子.md
+FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"], "屋顶": [], "上街": ["最前_上街"], "晒场": [], "窑坡": ["坡/最前"], "土坑": ["sand_tukeng"], "地下": [], "老窑": [], "暗渠": [], "暗上": [], "赶集": []}
+HOLD = set()                                      # 先别接的写在这儿（图的名字）：退回重画的时候用
+MOVE = {"窑口": {"at": [2428, 414], "fade_y": [414, 418, 484, 494]},      # 拱顶是齐着图边切平的，照原来的高度会露出 6 像素的平边：抬高 10
+        "滑轮架": {"at": [1298, 21]}, "龙舌兰": {"at": [-396, -9]}, "水车": {"at": [3520, -1215]}}      # 通铺脊右、绳梯顶、岔渠底左：她站在那儿被挡三成多，各挪 10。画的人改了位置就从这儿删掉
 FQ = SRC / "前景/样张"
 gone = {o for v in FRONT.values() for o in v}
 off = lambda n: {"look": "old"} if n in gone else {}
@@ -258,9 +260,11 @@ def solid(im, w):
 
 
 front, n_front = read(FQ / "接入_wide.json"), 0
+assert set(FRONT) == set(front) - {"_说明"}, "接入_wide.json 里的段和 FRONT 对不上"
 for name in FRONT:
-    assert name in WHERE, name
     for q in front[name]:
+        if Path(q["pic"]).stem in HOLD: continue
+        q = q | MOVE.get(Path(q["pic"]).stem, {})
         src = FQ / "件" / (q.get("strip") or q["pic"]).split("/")[-1]
         pic, _, size = put(src, "前/" + src.stem, False)
         im, (w, h) = Image.open(src).convert("RGBA"), q["size"]
@@ -333,5 +337,5 @@ def weigh(f):
     s = [Image.open(ROOT / p[6:]).size for p in sorted({p for x in f["layers"] + f["things"] for p in (x["pic"], *x.get("more", {}).values())})]
     return f"{len(f['layers'])} 层、会动的 {len(f['things'])} 件，{sum(w * h * 4 for w, h in s) / 1048576:.1f} MB"
 print(f"背景：旧的 {weigh(far)}；新的（--newlook）{weigh(new)}，用哪套读哪套；跨块的大图 {len(wide)} 张 {mb:.0f} MB，走近了才读，其中 {sum('later' in w for w in wide)} 张要加 --later")
-print(f"新前景 {n_front} 件（{'、'.join(FRONT)}），还没接的：{'、'.join(k for k in front if k[0] != '_' and k not in FRONT)}")
+print(f"新前景 {n_front} 件（{'、'.join(FRONT)}），先别接的：{'、'.join(HOLD) or '没有'}")
 print("没用上的（切开过的整张）：" + "、".join(sorted(left)))

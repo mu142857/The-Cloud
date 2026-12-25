@@ -46,7 +46,7 @@ def _():
 @记('一堆菜筐',63,'前排',.16,.3,伞日)
 def _():
     """她能跳上去的一堆：下头三只，上头两只，歪着。"""
-    h=张(10268,690,10362,752,423,.36); F=int(街(10314)); 筐垛(h,((10290,F,25,20,0),(10316,F,24,19,1),(10341,F,22,18,-1),(10301,F-19,26,20,-1),(10330,F-18,25,20,1)),.35); q=h.box(10278,700,10352,701); h.put(q,'席',.50,True,True); return h
+    h=张(10268,690,10362,752,423,.36); F=int(街(10314)); 筐垛(h,((10290,F,25,20,0),(10316,F,24,19,1),(10341,F,22,18,-1),(10301,F-19,26,20,-1),(10330,F-18,25,20,1)),.35); q=h.box(10276,700,10354,701); h.put(q,'席',.50,True,True); return h
 def 伞侧(h,x,yt,w,H,k,v,杆底=None,n=5,seed=0):
     """撑开的伞，从旁边看：一个鼓鼓的顶，几条骨，下摆一瓣一瓣往里兜。"""
     X,Y=h.X,h.Y; u=(X-x)/(w/2); 顶=yt+H*np.abs(u)**2.1; f=(u+1)/2*n; 底=yt+H+1-2.6*np.sin(np.pi*(f-np.floor(f))); m=(np.abs(u)<=1)&(Y>=顶)&(Y<=底)
@@ -369,7 +369,7 @@ def 看屋(ids,出图,k=4):
     """屋里加上小物件，放大 k 倍并排看"""
     L=[]
     for i in ids:
-        P=出处.parent/i; J=json.loads((P/'说明.json').read_text()); at=J['at']; im=_I.new('RGBA',tuple(J['画布']),(40,20,20,255)); [im.alpha_composite(_I.open(P/f'{n}.png').convert('RGBA')) for n in('屋身','室内')]; R=J['房间']
+        P=出处.parent/旧街.夹.get(i,i); J=json.loads((P/'说明.json').read_text()); at=J['at']; im=_I.new('RGBA',tuple(J['画布']),(40,20,20,255)); [im.alpha_composite(_I.open(P/f'{n}.png').convert('RGBA')) for n in('屋身','室内')]; R=J['房间']
         for n,(x,y,w,H,_,光,_) in 屋件.items():
             if R[0]<=x<R[2] and R[1]<=y<R[3]: im.alpha_composite(_I.open(出处.parent/'屋里的东西'/f"{n}{'_光' if 光 else ''}.png").convert('RGBA'),(x-at[0],y-at[1]))
         L.append(im.resize((im.width*k,im.height*k),0))

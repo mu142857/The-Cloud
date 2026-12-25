@@ -418,14 +418,15 @@ def 鼓家里():
  'tang':('糖铺',糖铺全,糖铺里,(8650,692,8810,776),'sand_ji_s2','敞着的熬糖口','灶膛的火',[([8738,742],34,1.,'熬糖的火，一直亮')]),
  'guan':('罐子铺',罐铺全,罐铺里,(9660,636,9798,739),'sand_ji_s3','敞着的门，一屋子罐子','屋顶一个洞，落在架子上',[]),
  'gu':('敲鼓的家',鼓家全,鼓家里,(9806,600,9888,734),'sand_ji_s3','（配角）旧鼓圈改的圆窗','鼓圈窗印在楼上墙上的圆光斑',[])}
+夹={'yao':'药铺_yao'}     # 和陶瓦镇的屋子撞了 id 的，换个文件夹放（yao 是陶瓦镇凉了的窑）
 def 出房(ids=()):
     D=json.loads((出处/'件.json').read_text())
     for i in ids or 房表:
         名,外,内,R,块,主,光,灯=房表[i]; o=外(); h=o[0]; n='房_'+{'敲鼓的家':'敲鼓家'}.get(名,名); p=件[n]; a=o[1] if i=='bu' else 图(h,p['air'],p['rim']); r=h.box(*R); win=np.zeros_like(a); g=h.W&r&(h.K==ID['洞']); g=g&~o[2] if i=='bu' else g; win[g]=255; 全=a[...,3]>0; 身=a.copy(); 身[r]=0; 前=a.copy(); 前[~r]=0; 挡=np.zeros_like(a); 挡[全]=255; 里图=内(); 里图[r&~全&(h.Y<R[3]-4)]=0
-        ys,xs=np.nonzero(全); y0,y1,x0,x1=ys.min(),ys.max()+1,xs.min(),xs.max()+1; P=出处.parent/i; P.mkdir(exist_ok=True); at=[int(h.x0+x0),int(h.y0+y0)]
+        ys,xs=np.nonzero(全); y0,y1,x0,x1=ys.min(),ys.max()+1,xs.min(),xs.max()+1; P=出处.parent/夹.get(i,i); 旧=P/'说明.json'; assert not 旧.exists() or json.loads(旧.read_text())['名']==名,f'{P.name} 里是别的屋子，换个文件夹名'; P.mkdir(exist_ok=True); at=[int(h.x0+x0),int(h.y0+y0)]
         for k,b in dict(屋身=身,前墙=前,室内=里图,窗=win,挡光=挡).items(): _I.fromarray(b[y0:y1,x0:x1]).save(P/f'{k}.png')
         漏=r&~全&(h.Y<R[3]-1); 空=r&~(里图[...,3]>0)&(h.Y<R[3]-1)
-        (P/'说明.json').write_text(json.dumps(dict(id=i,名=名,块=块,坐标='集市.json',房间=R,at=at,画布=[int(x1-x0),int(y1-y0)],主角=主,光=光,口=[],窗=[[b[0]-at[0],b[1]-at[1],b[2],b[3]] for b in h.框],灯=[dict(灯=[c[0]-at[0],c[1]-at[1],w,s],谁=t) for c,w,s,t in 灯],晚灯=[]),ensure_ascii=False,indent=1)); print(i,at,[int(x1-x0),int(y1-y0)],'前墙漏',int(漏.sum()),'室内空',int(空.sum()))
+        (P/'说明.json').write_text(json.dumps(dict(id=夹.get(i,i),**({'游戏里的id':i} if i in 夹 else {}),名=名,块=块,坐标='集市.json',房间=R,at=at,画布=[int(x1-x0),int(y1-y0)],主角=主,光=光,口=[],窗=[[b[0]-at[0],b[1]-at[1],b[2],b[3]] for b in h.框],灯=[dict(灯=[c[0]-at[0],c[1]-at[1],w,s],谁=t) for c,w,s,t in 灯],晚灯=[]),ensure_ascii=False,indent=1)); print(i,at,[int(x1-x0),int(y1-y0)],'前墙漏',int(漏.sum()),'室内空',int(空.sum()))
 if __name__=='__main__':
     if sys.argv[1]=='出': 出件(sys.argv[2:]); 出房() if len(sys.argv)<3 else None
     if sys.argv[1]=='房': 出房(sys.argv[2:])

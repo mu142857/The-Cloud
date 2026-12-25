@@ -113,6 +113,7 @@ def shot():
     s = U["sluice"]; q = s["pics"]["闸板"]; up = s["up"][min(max(beat, 0), 24)] if beat >= 0 else s["up"][-1] if OPEN else 0
     add(299, lambda im, q=q, up=up: put(im, load(q["pic"], 0, 1).crop((0, 0, *q["size"])), q["at"][0] - 4800 - CX, q["at"][1] + 1485 - up - CY))
     for q in DUSK["lamps"] if night else []:
+        if "room" in q and q["room"].split("/")[1] != room: continue
         if q.get("fades", "/").split("/")[1] != room or not room: item(q, zz(q["z"]), a=night)
     for q in G["anim"]:
         if "room" in q and q["room"].split("/")[1] != room or "when" in q and (q["when"] == "open") != low: continue
