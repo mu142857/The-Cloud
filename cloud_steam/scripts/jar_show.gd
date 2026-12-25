@@ -1,12 +1,12 @@
 extends Node2D
-## 看懂能躲：牛西边并排立着两只罐子，东边那只是罐蟹。飞碟的灯扫过来，在它身上停一秒多，它一动不动，飞碟不理；灯走了，回头去钩牛。罐子这才冒出眼睛，长出脚走掉，走一截又坐下，还是一只罐子。
+## 看懂能躲：牛西边并排立着两只罐子，西边那只是罐蟹。飞碟的灯扫过来，在它身上停一秒多，它一动不动，飞碟不理；掉头就去钩旁边甩尾巴的牛，提不动，松开，飞走了。罐子这才冒出眼睛，长出脚走掉，走一截又坐下，还是一只罐子。
 ## 只演一回（存档 saw_jar），不出字、不管她。她没看见、飞碟半路去抓人了，就等下一趟。law.gd 建，挂在区域底下，坐标是镇坐标。数 → data/jar_show.json。
 ## 罐蟹的 jar（缩着的一格）、out（长脚）、in（坐下）三个动作没到，就不建。
 
 const DATA := "res://data/jar_show.json"
 const LOOK := preload("res://scripts/patrol_look.gd")
 const FEET := "res://audio/sfx/crab_walk.wav"
-enum { SIT, WAIT, OUT, WALK, IN, DONE }
+enum { SIT, OX, WAIT, OUT, WALK, IN, DONE }
 
 var law: Node
 var main: Node
@@ -19,6 +19,7 @@ var x: float = 0.0
 var _st: float = 0.0
 var _drone: Node2D
 var _seen: float = 0.0                 # 灯照着它、她看得见，攒了几秒
+var _hooked: bool = false             # 她看见牛给钩起来了
 var _cued: bool = false                # 这一回已经拨过飞碟了
 var _look: Node2D
 var _feet: AudioStreamPlayer           # 碎脚步，走的时候才有
@@ -64,6 +65,8 @@ func _physics_process(dt: float) -> void:
 				return
 			_cue()
 			_watch(dt)
+		OX:
+			_mind_ox()
 		WAIT:
 			if main.busy or not _on_screen(0.0):                     # 她给飞碟抓走了、走开了：没看着，等下一趟重来
 				_seen = 0.0
@@ -103,8 +106,26 @@ func _watch(dt: float) -> void:
 	if lit:
 		if _on_screen(24.0): _seen += dt
 		return
-	if _drone.state == _drone.FLY and _seen >= float(spec.seen) and _on_screen(24.0): return _go(WAIT)
+	if _drone.state == _drone.FLY and _seen >= float(spec.seen) and _on_screen(24.0):
+		_hooked = false
+		return _go(OX if _has_ox() else WAIT)
 	_seen = 0.0
+
+## 牛还拴在那儿、图也到了
+func _has_ox() -> bool:
+	return is_instance_valid(law.tether) and not law.tether.gone and law.tether._pics.has("牛")
+
+## 灯刚从罐子上走开，往东去钩牛。等它松了口、飞过去，罐子才动。她没看见牛被钩，这一趟不算，等下一趟
+func _mind_ox() -> void:
+	if not is_instance_valid(_drone) or _drone.state != _drone.FLY or main.busy or not _on_screen(0.0) or not _has_ox():
+		_seen = 0.0
+		return _go(SIT)
+	var t: Node2D = law.tether
+	var head: float = float(t.spec.ox[0]) + t._ox_hook().x
+	if t._ox > 0.5 and home.x + head + 12.0 < main.cam_pos.x + main.VIEW.x: _hooked = true
+	if _drone.at.x - home.x < head + float(spec.past): return
+	_seen = 0.0
+	_go(WAIT if _hooked else SIT)
 
 ## 它从她身后走到另一边了：她站着没事，脸就跟着转过去看一眼，再转回来，只转一次。她在走、在忙就不管
 func _glance() -> void:
@@ -149,7 +170,7 @@ func _steps(dt: float) -> void:
 func _on_screen(inset: float) -> bool:
 	return Rect2(main.cam_pos, main.VIEW).grow(-inset).has_point(home + Vector2(x, _y() - home.y - 20.0))
 
-## 演的时候前景别挡着它：占的那一块（世界坐标），没在演就是空的。law.gd 的 keep_clear() 收走
+## 演的时候前景别挡着它：占的那一块（世界坐标），没在演就是空的。law.gd 的 keep_clear() 收走，stream.gd 问它要
 func stage() -> Rect2:
 	if state == DONE or state == SIT and not _cued or not _on_screen(-20.0): return Rect2()
 	return Rect2(home.x + x - 16.0, _y() - 46.0, 32.0, 46.0)
@@ -163,5 +184,5 @@ func _draw() -> void:
 
 func _play(dt: float) -> void:
 	position = Vector2(home.x + x, _y()).round()
-	_look.play({SIT: "jar", WAIT: "jar", OUT: "out", WALK: "walk", IN: "in", DONE: "jar"}[state], -1, dt)
+	_look.play({SIT: "jar", OX: "jar", WAIT: "jar", OUT: "out", WALK: "walk", IN: "in", DONE: "jar"}[state], -1, dt)
 	if main.air != null and main.air.mats.has("world"): _look._spr.material = main.air.mats.world

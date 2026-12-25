@@ -240,12 +240,42 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-things）· 音乐盒顺着渠漂过来，引她去渠尾；五个小图标
+- 新脚本 `scripts/music_box.gd`（`flood.gd` 建，`law.gd` 接 E 和提示），数在 `data/flood.json` 的 `lure`：水窖后门开了以后，空罐子、趴着螃蟹的木板、音乐盒先后往西漂；浪把盒子带到最西那块石墩边，按 E 拿走。存档记 `box_stuck`、`box_got`。
+- 图 `art/newlook/box/`、`art/items/` 的 music_box、medicine、noodles、ration、spring，都是 `../云/tools/sand_town/音乐盒.py` 出的；声音 `tools/box_sfx.py`（`box_*.wav`）。滚筒停的那一下，`box_sfx.py` 和 `music_box.gd` 的 `STOP` 要一样。
+- 水渠 2370～2640 是断的，盒子改从 2336 冒出来，和做法页不同。
+- 验证：三个脚本 `--check-only` 没报错；真脚本配假场景跑通四遍（三种浪的时间、没有浪）。没进游戏看过，没听过声音，没跑自测。给糖嫂那段还没做。
+
+### 2026-12-25 · Claude（sand-lift）· 面端在手里了
+- `noodle.gd` 接上 `look_hero.gd` 的 `carrying()`、`bowl_at()`、`bowl_tip()`、`wave_up()`：端、递、接、洒、端起来各放各的一段。吃空的碗搁在地上，走远了才收。
+- `gang_bell.gd`：递铃也用同一套伸手的动作。
+- `lift.gd`：手里端着面坐吊篮，站着不坐下。
+- 晌午叫老瘪进棚，没有跑的图时，等他被前景或者主角挡住的那一下才淡掉，最多等 12 秒（`PEEK`）。
+- 查过：改到的脚本语法没报错。没进游戏。
+
+### 2026-12-25 · Claude（sand-beings）· 滚叔、罐蟹、被钩的牛的图装进来
+- 新的 `art/patrol/sand_gunshu/`、`art/patrol/sand_guanxie/`（没有 `_素`，光画在图里）、`art/newlook/tether/牛.png`、`牛.json`。要导入。
+- 没编译，没进游戏。
+
+### 2026-12-25 · Claude（sand-police）· 罐蟹挪地方
+- 罐蟹挪到 4409（`data/jar_show.json`，cue 跟着改 4101），不给前景布棚的杆子挡；旁边的麻袋要往东挪 19 格，等 sand-build。拴牛的桩子改到 4486（`data/tether.json`）。
+- `jar_show.gd` 多一段 OX：灯离开罐子，等飞碟钩过牛、松开、飞走（`past` 80），罐子才冒眼睛；她没看见牛被钩就等下一趟。
+- 语法过了，没在游戏里跑过。
+
+### 2026-12-25 · Claude（sand-touch）· 看包
+- 新文件 `coat.gd`：B 拉开大衣，左右挑，E 放在脚边，再按 E 捡回来。放下的记在 `memory.laid`，进存档。装不下时主角自己拉开看一眼、摇摇头（`economy.gd` 的 `full`）。
+- `player.gd` 加 `hands`：左右键不走路，但不算过场，灯照样看见。以后要「站着做事、照样会被抓」的都用它，别用 `frozen`。
+- `economy.gd` 加 `lay`、`lift_up`：放哪条就是哪条，偷来的捡回来还是偷来的。
+- 编译过，没在游戏里跑过。
+
 ### 2026-12-25 · Claude（sand-build）· 装图第九趟：凉沟五件、远景补两层、飞碟的窝、瓦匠家的灶
 
 - 凉沟补了葡萄、盆水光、卡住的盆、接水、滴水（`lianggou_make.py`，坐标读 `云/art/sand_town/凉沟/走一遍/位置.json`）。
 - 远景多两层：「谷东」在河谷前面，「路东」在空气后面；凉沟亮缝、平顶山、沙影换新。
 - 有几张是在原图上又加了几笔、另存一张的（远景五张、瓦匠家的「室内」）。没去盖 `云/` 的原图，对照表是 `tools/moved.py` 的 `LATER`，装图时自动用后头那张。
 - 飞碟的窝在 `art/newlook/nest/`，瓦匠家灶里的火在 `art/newlook/morning/`。
+- 崖上旧护墙、鼓楼崖脚的石头（`sand_yaopo` 的 cliff），土里的大石和两段旧墙（`sand_yaopo`、`sand_tu_zhong`、槐树下的 main）。
+- `stream.gd` 的 `_faces()` 多问一句 `law.keep_clear()`：赶集路罐蟹那场戏演着的时候，前景让开（sand-police 要的）。
 - 织毯架一格 0.18 秒，跟着木廊沉（sand-touch 改的 `hang.gd`）。集市查人桌跟前不站路人（`jishi_build.py`，「桥头」那段的 clear）。
 - `tools/先不换/` 里有接水、滴水两张：`云/` 里是还没审的第 2 轮。
 - 只做了静态检查。没导入、没编译、没进游戏看过。
@@ -259,8 +289,8 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - 查过：导入和语法没报错。没进游戏，没听声音。
 
 ### 2026-12-25 · Claude（octo-anim）· 主角端碗、挥手、拉开大衣、拉帽子睡觉；四个居民换成动物
-- `look_hero.gd` 新加：`carrying(哪段, 秒)`、`bowl_at()`、`bowl_tip()`（端一碗热面，碗由别人画）；`wave_up()`（仰头挥手）；`show_coat(看哪边)`、`coat_open()`、`coat_boxes()`（拉开大衣，里子挂东西的框）；`asleep()`（客栈里团着睡）。
-- `hero.png` 加了第 10、11 两行，旧的十行没变，要重新导入。
+- `look_hero.gd` 新加：`carry_bowl(on)`、`hand_over()`、`wave_up()`、`bowl_at()`（`noodle.gd` 叫的），底下是 `carrying(哪段, 秒)`；`show_coat(看哪边)`（2 = 摇头）、`coat_open()`、`coat_boxes()`（`coat.gd` 叫的，每片里子 24×26）；`asleep()`（客栈里团着睡）。
+- `hero.png` 加了第 10～12 三行，旧的十行没变，要重新导入。
 - `art/patrol/` 的 `sand_pacer`、`sand_porter`、`sand_dozer`、`sand_dunzi` 换成竹节虫、骆驼、猫头鹰、河狸。动作和格数没变，眼睛坐标跟着新图走。要重新导入。
 - 编译 0 错，没进过游戏。
 

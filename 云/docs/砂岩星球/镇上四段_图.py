@@ -10,7 +10,7 @@ OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else H / "镇上四段_站位图.pn
 sys.path.insert(0, str(STEAM / "tools")); sys.argv = ["town_map.py", "陶瓦镇", "noon", "--newlook", "--傍晚"]
 T = {"__name__": "town", "__file__": str(STEAM / "tools/town_map.py")}; exec(compile((STEAM / "tools/town_map.py").read_text(), "town_map.py", "exec"), T)
 AREA = ("sand_huaishu", "sand_zhenxi", "sand_yaopo", "sand_tukeng", "sand_shaichang"); PART = {"morning": "早上", "noon": "晌午", "afternoon": "下午", "evening": "傍晚"}
-W = json.loads((STEAM / "data/world.json").read_text())["planets"]["sand"]; ALL = [r for r in W["residents"] + W["patrols"] if r["area"] in AREA]
+W = json.loads((STEAM / "data/world.json").read_text())["planets"]["sand"]; ALL = [r for r in W["residents"] + W["patrols"] if r["area"] in AREA and "if" not in r]      # 带 if 的是后来才换过去的（第三天、路通了以后），这张只画头一天
 NAMES = list(dict.fromkeys(r["name"] for r in ALL)); X0, Y0 = T["X0"], T["Y0"]; F = ImageFont.truetype("/System/Library/Fonts/STHeiti Medium.ttc", 15); BIG = ImageFont.truetype("/System/Library/Fonts/STHeiti Medium.ttc", 26)
 BOX = [(-1080, -90, 1860, 590), (3700, 200, 4040, 590)]                      # 镇子，和瓜棚那一角
 wide = sum(b[2] - b[0] for b in BOX) + 12; rows = []

@@ -6,7 +6,7 @@ extends Node2D
 ##   换人：把晌午站那儿的收掉，按下午的写法重排一个，不改 world.json。她走远了 people.turn_over() 自己换回来。
 ## 热气照 ../云/tools/sand_town/一碗热面.py 的算法：每一口气看它离开碗那一刻她走没走，站着是一缕一缕，走着是一截一截留在后头。画在她后面，不挡脸。
 ## 记在 memory.noodle：sec 端着的那碗几秒了（没有 = 没端），met 见过他，owe 他欠着，hot 喝过热的，card 卡给了，bowls 留在他那儿几只碗。
-## 她端碗、挥手，咚伯的 noodle_hot / noodle_warm / ration / get_up / lie_down / refuse，老瘪的 run，这些图有了自己会用上；没有就先拿现成动作凑。main.gd 的 load_area() 里建，没有面铺和鼓楼的地图自己走掉。
+## 她端碗、递碗、挥手是 look_hero.gd 的 carrying()、wave_up()，碗底在哪问 bowl_at()。咚伯的 noodle_hot / noodle_warm / ration / get_up / lie_down / refuse，老瘪的 run，这些图有了自己会用上；没有就先拿现成动作凑。main.gd 的 load_area() 里建，没有面铺和鼓楼的地图自己走掉。
 
 const DATA := "res://data/noodle.json"
 const PIC := "res://art/newlook/noodle/碗.png"
@@ -21,6 +21,7 @@ const BIE := "sand_ji_x3/bie"
 const DRUMMER := "sand_drummer"
 const COOK := "sand_zhengyi"
 const JUNKMAN := "sand_junkman"
+const PEEK := 12.0                       # 老瘪等着被挡住，最多等几秒
 const TICK := 0.05                       # 热气多久算一回
 const STEAM := Color8(255, 240, 214)
 const RISE := 26.0
@@ -39,6 +40,9 @@ var _tex: Texture2D
 var _home: Vector2 = Vector2.ZERO        # 鼓楼那块的左上角
 var _where: Vector2 = Vector2.ZERO       # 碗底正中在哪
 var _down: bool = false                  # 搁在脚边
+var _hands: Array[Dictionary] = []       # 手里接着做哪几段：{how, sec, t}，名字照 look_hero.carrying()。空的 = 端着就一直 hold
+var _held: bool = false                  # 正往外递，碗还没离手
+var _empty: Vector2 = Vector2.INF         # 自己吃完搁在地上的空碗，她走远了才收
 var _coming: float = 0.0                 # 面还没递到手上，还差几秒
 var _slept_was: int = 0
 var _busy: float = 0.0                   # 递来递去的这几秒，别的键不管
@@ -49,7 +53,7 @@ var _later: Array[Dictionary] = []       # {t, f}
 var _fly: Dictionary = {}                # 正递着的碗：{a, b, t, sec, full}
 var _his: Dictionary = {}                # 他手里、脚边那只：{at, full}
 var _dish: Dictionary = {}               # 他手上那碗还热着：{him, sec, t, beats, at}，热气跟着它
-var _mine: Dictionary = {}               # 自己吃空了的那只：{t}
+var _mine: Dictionary = {}               # 自己吃空了的那只，还在手里：{t}
 var _bits: Array[Dictionary] = []
 var _talk: Array[Dictionary] = []        # {s, at, t}
 var _call: Dictionary = {}               # 晌午叫他：{n, st, t, in, part}
@@ -89,6 +93,7 @@ func _ready() -> void:
 	for i in W * H: _blank[i * 2] = 255
 	_mist = ImageTexture.create_from_image(Image.create_from_data(W, H, false, Image.FORMAT_LA8, _blank))
 	process_physics_priority = 13          # 等她走完这一帧
+	process_priority = 13                  # 等她这一帧的图定下来，再问碗在哪
 	_where = _hand()
 	_slept_was = int(main.memory.get("slept", 0))
 
@@ -219,21 +224,37 @@ func _buy() -> void:
 
 func _heat() -> void:
 	var cook: Node2D = _beside(COOK, 44.0)
-	_toss(_where, _lap(cook), true, 0.3)
-	_serve(cook, 1.6)
+	_pass(_lap(cook), 0.4)
+	_serve(cook, 1.7)
 
 ## 她舀一碗，递过来
 func _serve(cook: Node2D, wait: float) -> void:
 	_busy = wait + 0.4
-	_coming = wait + 0.35                      # 先记到账上：这一秒里换了地方，面也不丢
+	_coming = wait + 0.33                      # 先记到账上：这一秒里换了地方，面也不丢
 	mem["sec"] = 0.0
 	_trail.clear()
 	_keep()
 	_lead(cook, "scoop")
+	_after(wait - 0.15, func() -> void:                 # 手先伸出去等着，接住了收回怀里
+		_face(cook)
+		_hands.assign([{"how": "give", "sec": 0.5, "t": 0.0}, {"how": "take", "sec": 0.2, "t": 0.0}]))
 	_after(wait, func() -> void:
 		law.sfx("bowl_set")
-		_toss(_lap(cook), _hand(), true, 0.35))
+		_toss(_lap(cook), _hand(), true, 0.35)
+		_fly["mine"] = true)
 	_after(wait + 0.8, func() -> void: _let(cook))
+
+func _face(n: Node2D) -> void:
+	if is_instance_valid(n) and main.player.state == "ground" and absf(n.position.x - main.player.position.x) > 4.0: main.player.facing = 1 if n.position.x > main.player.position.x else -1
+
+## 递出去：胳膊先伸到头，碗才离手，手再收回来。一共 sec 秒到那边
+func _pass(to: Vector2, sec: float) -> void:
+	_held = true
+	_hands.assign([{"how": "give", "sec": 0.3, "t": 0.0}, {"how": "take", "sec": 0.2, "t": 0.0}])
+	_after(0.15, func() -> void:
+		if not _held: return
+		_held = false
+		_toss(_hand(), to, true, sec - 0.15))
 
 func _lap(n: Node2D) -> Vector2:
 	return n.position + Vector2(16 * n.facing, -16) if is_instance_valid(n) else _where
@@ -255,7 +276,8 @@ func _give(him: Node2D) -> void:
 	mem["bowls"] = int(mem.get("bowls", 0)) + 1
 	if hot: mem["hot"] = true
 	_keep()
-	if main.player.look.has_method("hand_over"): main.player.look.hand_over()
+	_face(him)
+	_dish = {"him": null, "sec": sec, "t": 0.0, "beats": [], "at": _where}      # 热气跟着碗过去
 	var end: float = _dine(him, "noodle_hot" if hot else "noodle_warm", sec)
 	_busy = end + 0.3
 	_after(end, func() -> void:
@@ -267,35 +289,39 @@ func _give(him: Node2D) -> void:
 		if not knew: _say("call", him))
 
 ## 他接过去吃完，一共几秒。图里 take = 第几拍起碗在他手上，empty = 第几拍空了，bowl = 每一拍碗底离脚底多远（碗已经画在图里，这里只管热气）
-## 晌午他躺着：碗搁在床边，他闻着味坐起来（get_up），吃完躺回去（lie_down）
+## 晌午他躺着：碗搁在床边，他闻着味起来（get_up），端起来喝（noodle_hot_bed / noodle_warm_bed），再躺回去（lie_down）
 func _dine(him: Node2D, anim: String, sec: float) -> float:
 	var bed: bool = him.spec.has("house")
+	if bed: anim += "_bed"                                 # 弯腰从地上端起来，喝完弯腰放回去
+	var drawn: bool = _can(him, anim) and (not bed or _can(him, "get_up"))
 	var wait: float = 0.0
 	if bed:
 		var at: Vector2 = _side(him)
-		_toss(_where, at, true, 0.4)
+		_pass(at, 0.4)
 		_after(0.4, func() -> void:
 			law.sfx("bowl_set")
 			_his = {"at": at, "full": true}
 			_dish = {"him": him, "sec": sec, "t": 0.0, "beats": [], "at": at})
 		wait = 1.4
-		if _can(him, "get_up"):
+		if drawn:
 			_after(wait, func() -> void: _lead(him, "get_up"))
 			wait += him.look.length("get_up")
-	else: _toss(_where, _lap(him), true, 0.4)
-	if not _can(him, anim) or bed and not _can(him, "get_up"):      # 图还没装：碗摆着，听他喝
+	else: _pass(_lap(him), 0.4)
+	if not drawn:                                           # 图还没装：碗摆着，听他喝
 		if not bed:
 			_lead(him, "idle")
 			_after(0.4, func() -> void: _his = {"at": _lap(him), "full": true})
 		_after(wait + 1.0, func() -> void: law.sfx("slurp"))
-		_after(wait + 2.0, func() -> void: _his["full"] = false)
+		_after(wait + 2.0, func() -> void:
+			_his["full"] = false
+			_dish = {})
 		_after(wait + 2.6, func() -> void: _let(him))
 		return wait + 2.6
 	var how: Dictionary = him.look.book.anims[anim]
 	_after(wait, func() -> void: _lead(him, anim))
 	_after(wait + int(how.take) * 0.1, func() -> void:
 		_his = {}
-		_dish = {"him": him, "sec": sec, "t": int(how.take) * 0.1, "beats": how.get("bowl", []), "at": _lap(him)})
+		_dish = {"him": him, "sec": sec, "t": int(how.take) * 0.1, "beats": how.get("bowl", []), "at": _side(him) if bed else _lap(him)})
 	_after(wait + maxi(int(how.empty) - 5, 0) * 0.1, func() -> void: law.sfx("slurp"))
 	_after(wait + int(how.empty) * 0.1, func() -> void: _dish = {})
 	wait += him.look.length(anim)
@@ -317,7 +343,7 @@ func _card(him: Node2D) -> void:
 	_talk.append({"s": "+ " + _item("commute_card"), "at": main.player, "t": 0.0})
 
 func _side(him: Node2D) -> Vector2:
-	return him.position + Vector2(-22 * him.facing, 0) if is_instance_valid(him) else Vector2(_his.get("at", _where))
+	return him.position + Vector2((30 if him.spec.has("house") else -22) * him.facing, 0) if is_instance_valid(him) else Vector2(_his.get("at", _where))      # 晌午放床前头：后头是他的枕头
 
 func _ration(him: Node2D) -> void:
 	if not law.eco._do(func() -> void: law.eco._take({"ration": 1}), {}).ok: return
@@ -344,12 +370,15 @@ func _nabbed() -> bool:
 
 func _smash() -> void:
 	mem.erase("sec")
+	_hands.clear()
+	_fly = {}
 	_keep()
 	law.sfx("cup_clink")
 	for i in 14: _bits.append({"p": _where + Vector2(randf_range(-7, 7), randf_range(-9, 0)), "v": Vector2(randf_range(-55, 55), randf_range(-90, -20)), "t": 0.0, "c": BITS[i % BITS.size()], "w": 2 if i % 3 else 3, "y": area.floor_y(_where.x, _where.y, 60.0)})
 
 func _spill() -> void:
 	mem.sec = float(mem.sec) + float(q.spill)
+	_hands.assign([{"how": "spill", "sec": 0.45, "t": 0.0}])
 	law.sfx("lift_drip")
 	for i in 5: _bits.append({"p": _where + Vector2(randf_range(-6, 6), -RIM), "v": Vector2(main.player.velocity.x * 0.4 + randf_range(-20, 20), randf_range(-60, -25)), "t": 0.0, "c": BITS[i % 2], "w": 1, "y": area.floor_y(_where.x, _where.y, 60.0)})
 
@@ -425,6 +454,7 @@ func _calling(dt: float) -> void:
 			if t >= 1.4: _call_to("run")
 		"run": _hurry(dt)
 		"wait":
+			_show_up(dt)
 			_call["in"] = float(_call["in"]) + dt if area.town.inside(BIE) else 0.0
 			if float(_call["in"]) >= float(q.settle) or int(_call.n) > 1 and t > float(q.patience):
 				drum.call_out(int(_call.n))
@@ -447,6 +477,29 @@ func _calling(dt: float) -> void:
 				drum.stand = Vector2.INF
 				_call = {}
 
+## 她已经在棚里等着，他半秒里露出来，不一下冒出来
+func _show_up(dt: float) -> void:
+	var n: Node2D = _on_stage(JUNKMAN)
+	if not _call.has("show") or n == null: return
+	_call.show = float(_call.show) + dt / 0.5 if area.town.inside(BIE) else 1.0
+	n.modulate.a = minf(float(_call.show), 1.0)
+	if float(_call.show) >= 1.0: _call.erase("show")
+
+## 这会儿他被挡住了没有：前景里实的那几格盖着他，或者她正从他身前走过
+func _covered(n: Node2D) -> bool:
+	var gap: Vector2 = main.player.position - n.position
+	if absf(gap.x) < 6.0 and absf(gap.y) < 20.0 and not area.town.indoors(main.player.feet()): return true
+	var hit: int = 0
+	for i in 16:
+		var at: Vector2 = n.position + Vector2(-15.0 + 10.0 * (i % 4), -4.0 - 10.0 * floorf(i / 4.0))
+		for w: Dictionary in area.stream.wides:
+			if not w.spec.has("solid") or not is_instance_valid(w.node) or not w.node.visible or w.node.modulate.a < 0.95: continue
+			var c: Vector2i = Vector2i(((at - w.node.position) / area.stream.CELL).floor())
+			if c.y < 0 or c.y >= w.spec.solid.size() or c.x < 0 or c.x >= str(w.spec.solid[c.y]).length() or str(w.spec.solid[c.y])[c.x] != "#": continue
+			hit += 1
+			break
+	return hit >= 14
+
 ## 老瘪抱着货跑进棚
 func _hurry(dt: float) -> void:
 	var inside: Dictionary = _spec(JUNKMAN, "house")
@@ -460,11 +513,16 @@ func _hurry(dt: float) -> void:
 		if str(n.led.get("anim", "")) != "run": n.lead("run", int(way))
 		n._x = move_toward(n._x, door, float(q.run) * dt)
 		there = absf(n._x - door) < 1.0
-	else:                                                   # 跑的图还没有：淡掉，换到棚里
-		n.modulate.a = maxf(1.0 - float(_call.t) * 3.0, 0.0)
-		there = n.modulate.a <= 0.0
+	else:                                                   # 跑的图还没有：等东西把他挡住的那一下淡掉，再到棚里。她一直盯着，PEEK 秒以后只好当面淡
+		if not _call.has("fade"):
+			if _covered(n): _call["fade"] = 0.12
+			elif float(_call.t) > PEEK: _call["fade"] = 0.5
+		else:
+			n.modulate.a = maxf(n.modulate.a - dt / float(_call.fade), 0.0)
+			there = n.modulate.a <= 0.0
 	if not there: return
 	_swap(JUNKMAN, inside)
+	_call["show"] = 0.0
 	_call_to("wait")
 
 # ================================================================ 每帧
@@ -472,8 +530,38 @@ func _hand() -> Vector2:
 	var l: Node2D = main.player.look
 	if l.has_method("bowl_at"):
 		var at: Vector2 = l.bowl_at()
-		if at != Vector2.INF: return at
+		if at != Vector2.INF: return to_local(at)
 	return main.player.feet() + Vector2(15 * main.player.facing, -15)
+
+## 碗这会儿在她手里
+func _in_hand() -> bool:
+	return holding() and not _down and not _fly.get("mine", false) or _held or not _mine.is_empty()
+
+## 正从地上端起来，手还没够着碗
+func _on_floor() -> bool:
+	return not _hands.is_empty() and str(_hands[0].how) == "up" and float(_hands[0].t) < 0.15
+
+## 手里该是哪一段，每个物理帧问一次
+func _handle(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	if not _hands.is_empty():
+		var h: Dictionary = _hands[0]
+		h.t += dt
+		if float(h.t) >= float(h.sec): _hands.pop_front()
+		elif str(h.how) in ["up", "down"] and (p.axis() != 0 or p.state != "ground"): _hands.pop_front()      # 她要走，不蹲着
+	if not p.look.has_method("carrying") or p.look.disguised(): return
+	if not _hands.is_empty(): p.look.carrying(str(_hands[0].how), float(_hands[0].t))
+	elif _in_hand(): p.look.carrying("hold")
+
+func _process(_dt: float) -> void:
+	if _in_hand() and not _on_floor(): _where = _hand()
+	if not _fly.is_empty() and not _dish.is_empty() and not is_instance_valid(_dish.him): _dish.at = _fly_at()
+	elif _held and not _dish.is_empty(): _dish.at = _where
+	_front.queue_redraw()
+
+func _fly_at() -> Vector2:
+	var u: float = smoothstep(0.0, 1.0, float(_fly.t) / float(_fly.sec))
+	return Vector2(_fly.a).lerp(_hand() if _fly.get("mine", false) else Vector2(_fly.b), u) - Vector2(0, 6.0 * sin(u * PI))
 
 func _physics_process(dt: float) -> void:
 	_clock += dt
@@ -490,8 +578,9 @@ func _physics_process(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	_still = _still + dt if p.state == "ground" and absf(p.velocity.x) < 4.0 else 0.0
 	p.brim = holding()
-	if p.look.has_method("carry_bowl"): p.look.carry_bowl(holding() and not _down)
 	if holding(): _carry(dt)
+	else: _down = false
+	_handle(dt)
 	if not _dish.is_empty():
 		_dish.t += dt
 		_dish.sec += dt
@@ -500,7 +589,8 @@ func _physics_process(dt: float) -> void:
 		if float(_fly.t) >= float(_fly.sec): _fly = {}
 	if not _mine.is_empty():
 		_mine.t += dt
-		if float(_mine.t) > 1.2: _mine = {}
+		if float(_mine.t) >= 1.05 or float(_mine.t) > 0.1 and (p.axis() != 0 or p.state != "ground"): _set_down()
+	if _empty != Vector2.INF and law.unseen(_empty): _empty = Vector2.INF
 	for b: Dictionary in _bits:
 		b.t += dt
 		b.v += Vector2(0, 420.0 * dt)
@@ -533,14 +623,26 @@ func _carry(dt: float) -> void:
 	if not main.busy: mem.sec = float(mem.sec) + dt
 	var hid: bool = p.look.can_hide() and p.look.hide_state() != p.look.FREE
 	if hid and not _down:                               # 搁到脚边，和她变成的东西挨着
-		_where = p.feet() + Vector2(20 * p.facing, 0)
+		var from: Vector2 = _where
+		_where = p.feet() + Vector2(27 * p.facing, 0)
 		_where.y = area.floor_y(_where.x, _where.y, 14.0)
+		_hands.clear()
+		_toss(from, _where, true, 0.15)
 		law.sfx("bowl_set")
+	elif _down and not hid:                             # 变回来：蹲下端起来；挪开过的就捞回手里
+		var gap: Vector2 = _where - p.feet()
+		if absf(gap.x) > 14.0 and absf(gap.x) < 36.0 and absf(gap.y) < 10.0 and p.state == "ground":
+			p.facing = 1 if gap.x > 0.0 else -1
+			_hands.assign([{"how": "up", "sec": 0.5, "t": 0.0}])
+		else:
+			_toss(_where, _hand(), true, 0.25)
+			_fly["mine"] = true
+	elif _down and p.carried: _where = p.feet() + Vector2(12 * p.facing, 0)      # 蹲在吊篮里：碗跟着筐走
 	_down = hid
 	if _nabbed():
 		_down = false
 		return _smash()
-	if not _down: _where = _hand()
+	if not _down and not _on_floor(): _where = _hand()
 	if p._held("run") and p.axis() != 0 and p.state == "ground" and not _down and _cd <= 0.0 and not main.busy:
 		_cd = float(q.spill_every)
 		_spill()
@@ -551,7 +653,15 @@ func _eat_it() -> void:
 	_eat = 0.0
 	_busy = 1.2
 	_mine = {"t": 0.0}
+	_hands.assign([{"how": "hold", "sec": 0.7, "t": 0.0}, {"how": "down", "sec": 0.5, "t": 0.0}])
 	law.sfx("slurp")
+
+## 吃空的碗搁在地上
+func _set_down() -> void:
+	var at: Vector2 = _hand()
+	_mine = {}
+	_empty = Vector2(at.x, area.floor_y(at.x, main.player.feet().y, 60.0))
+	law.sfx("bowl_set")
 
 ## 头一回走到他跟前，他自己说
 func _meet() -> void:
@@ -661,12 +771,17 @@ func _puff() -> void:
 	_misty = true
 
 # ================================================================ 画
-func _bowl(on: Node2D, at: Vector2, full: bool, a: float = 1.0) -> void:
-	on.draw_texture_rect_region(_tex, Rect2((at - FOOT).round(), CELL), Rect2(0.0 if full else CELL.x, 0, CELL.x, CELL.y), Color(1, 1, 1, a))
+func _bowl(on: Node2D, at: Vector2, full: bool, tip: float = 0.0) -> void:
+	var o: Vector2 = (at - FOOT).round()
+	var x: float = 0.0 if full else CELL.x
+	if tip == 0.0: return on.draw_texture_rect_region(_tex, Rect2(o, CELL), Rect2(x, 0, CELL.x, CELL.y))
+	for y in int(CELL.y): on.draw_texture_rect_region(_tex, Rect2(o + Vector2(roundf(tip * minf((FOOT.y - y) / RIM, 1.4)), y), Vector2(CELL.x, 1)), Rect2(x, y, CELL.x, 1))      # 洒的时候碗口往前歪，一行一行错开
+
 
 func _draw() -> void:
 	if _misty: draw_texture(_mist, _mist_at, STEAM)
-	if holding() and _down: _bowl(self, _where, true)
+	if holding() and (_down and _fly.is_empty() or _on_floor()): _bowl(self, _where, true)
+	if _empty != Vector2.INF: _bowl(self, _empty, false)
 	if not _his.is_empty(): _bowl(self, _his.at, bool(_his.full))
 	elif int(mem.get("bowls", 0)) > 0:                      # 上回那只空碗还在鼓边上
 		var him: Node2D = _on_stage(DRUMMER)
@@ -674,11 +789,8 @@ func _draw() -> void:
 	for b: Dictionary in _bits: draw_rect(Rect2(Vector2(b.p).round() - Vector2(0, float(b.w)), Vector2(b.w, mini(int(b.w), 2))), Color(b.c, 1.0 - smoothstep(1.3, 2.0, float(b.t))))
 
 func _draw_front() -> void:
-	if holding() and not _down: _bowl(_front, _hand(), true)
-	if not _mine.is_empty(): _bowl(_front, _hand(), false, 1.0 - smoothstep(0.8, 1.2, float(_mine.t)))
-	if _fly.is_empty(): return
-	var u: float = smoothstep(0.0, 1.0, float(_fly.t) / float(_fly.sec))
-	_bowl(_front, Vector2(_fly.a).lerp(_fly.b, u) - Vector2(0, 6.0 * sin(u * PI)), bool(_fly.full))
+	if _in_hand() and not _on_floor(): _bowl(_front, _hand(), _mine.is_empty(), main.player.look.bowl_tip() if main.player.look.has_method("bowl_tip") else 0.0)
+	if not _fly.is_empty(): _bowl(_front, _fly_at(), bool(_fly.full))
 
 func _draw_say() -> void:
 	if _talk.is_empty() or not is_instance_valid(_talk[0].at): return

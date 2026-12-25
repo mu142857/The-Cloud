@@ -6,7 +6,7 @@ python3 -B coat_sim.py 图.png    python3 -B coat_sim.py ../大衣里子.json"""
 import sys
 from carry_sim import *
 LIN = [(44, 21, 29), (62, 29, 35), (80, 38, 41), (98, 49, 48), (118, 62, 56)]      # 里子：暗的红褐
-VEST = [(40, 28, 42), (60, 40, 56), (82, 54, 70), (106, 72, 84), (132, 94, 98)]; BRASS = [(112, 74, 44), (196, 146, 60), (236, 200, 120)]
+VEST = [(56, 43, 42), (82, 66, 57), (108, 89, 72), (134, 112, 88), (158, 135, 105)]; BRASS = [(84, 48, 38), (128, 74, 44), (214, 160, 78)]      # 背心是旧麻色，跟红褐的里子、绿的面子都分得开
 MID = 39.5; REACH = 34.5                                         # 身子正中；全开时衣襟外沿离正中多远
 RECT = [(9, 36, 24, 26), (47, 36, 24, 26)]
 def top_at(u, k): return 30.5+4.*u+3.3*k*np.sin(np.clip(u, 0, 1)*math.pi)-.6*u*u            # 上沿：从领口斜下来，肩膀和手中间坠着
@@ -49,9 +49,10 @@ def vest(o):
                 if abs(y-46-(x-MID)*.1) < .8 and abs(u) > .15: s -= .9                                                     # 腰上一道褶
                 if hem-y < 1.2: s -= 1
                 col = VEST[int(np.clip(np.floor(s+.5), 0, 4))]
-                if y < 37 and abs(x+.5-MID) < (37-y)*.62: col = SK[2] if x < 40 else SK[1]                              # 领口露出来的
+                if y < 38 and abs(abs(x+.5-MID)-(38-y)*.6) < .7: col = VEST[0 if x > 39 else 1]                              # 两片前襟叠在一起的领边，扣到脖子
+                if 38 <= y < hem-1 and x == 41: col = VEST[max(0, VEST.index(col)-1)]                                         # 门襟压着的一道
             o[y, x] = (*col, 255)
-    for y in (39, 43, 47, 51): o[y, 39, :3] = BRASS[2]; o[y, 40, :3] = BRASS[1]; o[y+1, 39:41, :3] = VEST[0]
+    for y in (35, 39, 43, 47, 51): o[y, 39, :3] = BRASS[2]; o[y, 40, :3] = BRASS[1]; o[y+1, 39:41, :3] = VEST[0]
     for x, y in ((41, 44), (42, 45), (43, 45), (44, 45), (45, 44)): o[y, x, :3] = BRASS[1] if x < 44 else BRASS[0]          # 表链，一头扣在扣子上
 HOLD = ["LLL.", "LLLL", "MLLM", "LLMD", "MMD."]                   # 揪着布边的手
 def sleeve(o, ps, r0, r1, cols, fill):

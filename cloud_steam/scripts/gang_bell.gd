@@ -89,7 +89,7 @@ func _hand_it() -> void:
 	_paid = int(got.paid.get("shard", 0))
 	her._jolt = []
 	her.lead("reach", her.facing)
-	if main.player.look.has_method("hand_over"): main.player.look.hand_over()
+	if absf(her.position.x - main.player.position.x) > 4.0: main.player.facing = 1 if her.position.x > main.player.position.x else -1
 
 func _physics_process(dt: float) -> void:
 	_look_in -= dt
@@ -100,7 +100,10 @@ func _physics_process(dt: float) -> void:
 	if main.air != null and float(main.air.hush) >= 0.6: return      # 飞碟在头顶：谁都不动
 	_listen(dt)
 	if not is_instance_valid(her): return queue_redraw()
-	if _give >= 0.0: _giving(dt)
+	if _give >= 0.0:
+		_giving(dt)
+		var u: float = _give - TAKE[0] + 0.2                       # 她伸手递：铃离手前 0.2 秒伸出去，再收回来。手里端着面就不管
+		if u >= 0.0 and u < 0.7 and not main.player.brim and main.player.look.has_method("carrying"): main.player.look.carrying("give" if u < 0.5 else "take", u if u < 0.5 else u - 0.5)
 	if _speak >= 0.0:
 		_speak -= dt
 		if _speak < 0.0 and is_instance_valid(law.pickings): law.pickings.say(her, main.word("gang_bell"))
@@ -173,7 +176,7 @@ func _draw() -> void:
 	if not is_instance_valid(her): return
 	if _ring >= 0.0 and HAND.has(int(her.look.frame)): _bell(_on_her(HAND[int(her.look.frame)]), _swing.x)
 	if _give < 0.0: return
-	var chest: Vector2 = main.player.feet() - position + Vector2(6.0 * main.player.facing, -18)
+	var chest: Vector2 = main.player.feet() - position + Vector2(29.0 * main.player.facing, -18)      # 她伸出去的手
 	if _give >= TAKE[0] and _give < TAKE[1]: law._put_icon(self, WHAT, _arc(chest, _on_her(PALM), (_give - TAKE[0]) / FLY))
 	elif _give >= TAKE[1] and _give < TAKE[2]: law._put_icon(self, WHAT, _on_her(PALM))
 	for i in _paid:

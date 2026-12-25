@@ -25,7 +25,7 @@
  "lure": {
   "if": "ji_cellar_open", "got": "box_got", "stuck_flag": "box_stuck", "item": "music_box",
   "speed": 70, "ahead": 300, "spring": 2336, "from": 2200,
-  "things": [{"id": "罐", "after": 0.3, "rest": 770}, {"id": "板", "after": 1.6, "rest": 742}],
+  "things": [{"id": "罐", "after": 0.3, "rest": 786}, {"id": "板", "after": 1.6, "rest": 756}],
   "eddy": 1700, "near": 260, "wait": 1556, "stuck": 724, "reach": 28,
   "line": [[1840, -1117], [2000, -1118], [2370, -1124]],
   "voice": {"near": 120, "far": 1500, "db": -7, "faint": -33}

@@ -171,6 +171,7 @@ func _step(f: Vector2, dt: float) -> void:
 		LURE:
 			want = -float(q.speed) * _uneven(x)
 			if calm: _go(DRIFT)
+			elif x < 1675.0 and _front(): _swept()          # 还没漂到，浪先来了，一样带走
 			elif x <= float(q.wait) + 10.0: _go(WAIT)
 		WAIT:                                       # 贴着渠边一碰一碰
 			want = clampf((float(q.wait) + 5.0 * sin(t * 2.1) - x) * 3.0, -40.0, 40.0)
@@ -179,7 +180,7 @@ func _step(f: Vector2, dt: float) -> void:
 				_tap = 2.0
 				_knock(0.9, 26.0)
 			if calm: _go(DRIFT)
-			elif tide._w > -1.0 and tide._past(x) > 6.0: _swept()
+			elif _front(): _swept()
 		WAVE:
 			ease_ = 1500.0
 			want = -float(tide.all.speed) * (1.0 if x > float(q.stuck) + 90.0 else 0.45)
@@ -207,13 +208,17 @@ func _step(f: Vector2, dt: float) -> void:
 	turn = fposmod(turn + spin * dt, 8.0)
 	if st != EDDY: _settle(dt)
 
-## 转着转着慢下来，停在正脸或者背面差一点的地方，不会停在侧棱上
+## 转着转着慢下来，再慢慢回到正脸，不会停在侧棱上
 func _settle(dt: float) -> void:
 	spin *= exp(-dt * (0.9 if st != WAVE and st != STUCK else 1.6))
-	if absf(spin) < 0.8 and st in [WAIT, STUCK]:
-		var to: float = 8.0 if turn > 4.0 else 0.0
+	if absf(spin) < 0.8 and st != WAVE:
+		var to: float = 0.0 if st == STUCK else 0.75 * sin(_clock * 0.55)      # 漂着的时候多半露正脸，左右慢慢偏一点
 		spin = 0.0
-		turn = fposmod(move_toward(turn, to, 1.6 * dt), 8.0)
+		turn = fposmod(turn + clampf(wrapf(to - turn, -4.0, 4.0), -1.6 * dt, 1.6 * dt), 8.0)
+
+## 浪头刚到它这儿。过去了一大截、水都在退了，就带不动了，等下一道
+func _front() -> bool:
+	return tide._w > -1.0 and tide._past(x) > 6.0 and tide._past(x) < 160.0
 
 func _knock(half: float, up: float) -> void:
 	spin = half * 1.6                           # 照 _settle 的收法，一共正好转这么多面

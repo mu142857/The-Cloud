@@ -94,8 +94,9 @@ var _door_t := 0.0
 var _suck := 0.0                    # 大耳朵在吸气：吸了多久，0 = 没吸
 var _sucked := false
 const BOWL := [Vector2(58, 48), Vector2(58, 48), Vector2(58, 49), Vector2(64, 49), Vector2(55, 46), Vector2(57, 48), Vector2(62, 54), Vector2(64, 60), Vector2(65, 65), Vector2(65, 65), Vector2(62, 48), Vector2(67, 47)]      # 端着碗的每一格，碗底正中在哪，照 carry_sim.py
+const SPILL_EVERY := 2.0             # 按住快跑，隔这么久洒一下。跟 data/noodle.json 的 spill_every 一样
 const BOWL_TIP := {3: 3.0, 4: -2.0}
-const LINING := [Rect2(8, 33, 24, 24), Rect2(48, 33, 24, 24)]      # 大衣全开，两片里子挂东西的地方，照 coat_sim.py
+const LINING := [Rect2(9, 36, 24, 26), Rect2(47, 36, 24, 26)]      # 大衣全开，两片里子挂东西的地方，照 coat_sim.py
 const TUMBLE := [0, 1, 2, 3, 4, 6, 8, 9, 11, 13]      # 被吹落地放哪几格（ride.png 的 tumble 有 14 格）
 var _door_wide := 1.0
 var _haul := Vector3.ZERO           # 拽东西：抓着哪（世界坐标），使几成劲
@@ -135,6 +136,8 @@ var _cup := "hold"                  # 端着碗放到哪一段
 var _cup_t := 0.0
 var _cup_ask := false
 var _cup_i := -1                    # 端碗放哪一格，-1 = 没端
+var _spill := 9.0                   # 端着碗：离上一回洒几秒了
+var _give := -1.0                   # 递碗递到第几秒
 var _wave := -1.0                   # 挥手挥到第几秒
 var _open_ask := false
 var _open_side := 0
@@ -620,23 +623,32 @@ func bowl_tip() -> float: return BOWL_TIP.get(_cup_i, 0.0) * b.facing
 func wave_up() -> void:
 	_wave = 0.0
 
-## 站着把大衣往两边拉开，每个物理帧叫一次，不叫就合上。look_at：-1 看左边那片，1 看右边那片，0 平视（照屏幕上的左右）
+## 站着把大衣往两边拉开，每个物理帧叫一次，不叫就合上。look_at：-1 低头看左边那片，1 看右边那片，0 正中（照屏幕上的左右），2 闭着眼摇头（装不下了）
 func show_coat(look_at := 0) -> void:
 	_open_ask = true
 	_open_side = look_at
 
 func coat_open() -> float: return _open_k
 
-## 全开的时候，左右两片里子能挂东西的框（世界坐标，屏幕上左边的在前），各 24×24。跟着喘气上下挪一格，在 _process 里拿
+## 全开的时候，左右两片里子能挂东西的框（世界坐标，屏幕上左边的在前），各 24×26。全开以后框不动，动的是头和衣摆
 func coat_boxes() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for i in 2:
 		var q: Rect2 = LINING[i if b.facing > 0 else 1 - i]
-		var a := _cell_to(q.position + Vector2(0.0 if b.facing > 0 else q.size.x - 1.0, _open_breath()))
+		var a := _cell_to(q.position + Vector2(0.0 if b.facing > 0 else q.size.x - 1.0, 0.0))
 		out.append(Rect2(a, q.size))
 	return out
 
-func _open_breath() -> int: return int(_t / 0.7) % 2 if _open_k >= 1.0 else 0
+## noodle.gd 叫的：手里端着碗，每个物理帧叫一次。端着还按住快跑，就洒一下
+func carry_bowl(on: bool) -> void:
+	_spill += get_physics_process_delta_time()
+	if not on: return
+	if _spill >= SPILL_EVERY and player._held("run") and player.axis() != 0 and player.state == "ground": _spill = 0.0
+	carrying("spill" if _spill < 0.45 else "hold", _spill)
+
+## noodle.gd 叫的：递出去，叫一次，0.9 秒：送到头、手停半拍、收回来
+func hand_over() -> void:
+	_give = 0.0
 
 ## 团着睡：缩到底，两只手把帽子拉下来盖住眼睛，半秒，然后只剩身子慢慢起伏。每个物理帧叫一次，和 _play("curl", 0) 一样用
 func asleep() -> void:
@@ -650,6 +662,10 @@ func _cell_to(c: Vector2) -> Vector2:
 func _handling(dt: float) -> void:
 	var still: bool = b.flat <= 0.02 and not player.carried and player.state == "ground"
 	var going: bool = absf(player.velocity.x) > 40.0
+	if _give >= 0.0:
+		if _give >= 0.9 or going or not still: _give = -1.0
+		else: carrying("give" if _give < 0.7 else "take", _give if _give < 0.7 else _give - 0.7)
+		if _give >= 0.0: _give += dt
 	_cup_i = -1
 	if _cup_ask and b.flat <= 0.02:
 		var t := _cup_t
@@ -666,14 +682,20 @@ func _handling(dt: float) -> void:
 		_wave += dt
 		if _wave >= 1.0 or going or not still or _cup_i >= 0 or _door_i > 0: _wave = -1.0
 	_open_k = move_toward(_open_k, float(_open_ask), dt / (0.25 if _open_ask else 0.18))
-	if going or not still or _cup_i >= 0 or _door_i > 0: _open_k = 0.0
+	if going or not still or _cup_i >= 0 or _wave >= 0.0 or _door_i > 0: _open_k = 0.0
 	_open_ask = false
 	_nap_t = _nap_t + dt if _nap and b.mode == "curl" and b.curl_k >= 0.97 else 0.0
 
 func _show_handling(x: float, left: int) -> void:
 	var cell := Vector2(_cup_i, 10)
 	if _cup_i < 0 and _wave >= 0.0: cell.x = 12 if _wave < 0.1 or _wave >= 0.9 else 13 + int((_wave - 0.1) / 0.2) % 2
-	elif _cup_i < 0: cell = Vector2(int(_open_k * 3.0) if _open_k < 1.0 else 4 + _open_breath() * 3 + _open_side * b.facing, 11)
+	elif _cup_i < 0 and _open_k < 1.0: cell = Vector2(int(_open_k * 3.0), 11)
+	elif _cup_i < 0:                                         # 全开：身子一格，头另一格盖在上头
+		var beat := int(_t / 0.35) % 4
+		cell = Vector2(3 + beat, 11)
+		var way := _open_side * b.facing
+		var head := 0 if way == 0 else 1 if way == -1 else 2 if way == 1 else 3 + int(_t / 0.14) % 2
+		_put(_front, {"place": Vector3(x, 30.0 + float(beat > 1), left), "cell": Vector2(head, 12), "bend": 0.0, "sway": 0.0, "push": Vector2.ZERO, "puff": 0.0, "lean": 0.0, "sit": 0.0, "hat": Vector2.ZERO})
 	_show_still(cell, Vector3(x, 30.0, left), b.hem_x * b.facing if cell.y == 10 and cell.x < 6 else 0.0)
 
 ## 头顶上只有 high 这么高，弯着腰，走着也行。每个物理帧叫一次，不叫就直起来
@@ -1101,7 +1123,7 @@ func _show() -> void:
 	# 大衣
 	_coat.visible = not climb
 	_arms.visible = climb
-	_front.visible = curl or b.flat > 0.02 or tug and (_haul_k > 0.5 and not _haul_let or _toss_k > 0.5 and _toss > 0.76)
+	_front.visible = curl or b.flat > 0.02 or _open_k >= 1.0 or tug and (_haul_k > 0.5 and not _haul_let or _toss_k > 0.5 and _toss > 0.76)
 	if lash:
 		for c: CanvasItem in [_coat, _arms, _front]: c.hide()
 	elif climb: _show_arms(x, left)

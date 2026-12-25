@@ -197,6 +197,9 @@ func _bind_keys() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = k
 			InputMap.action_add_event(action, ev)
+	var pad := InputEventJoypadButton.new()                # 手柄：现在只有看包有键，别的动作都还没配
+	pad.button_index = JOY_BUTTON_Y
+	InputMap.action_add_event("bag", pad)
 
 # ---------------------------------------------------------------- flag
 func flag(key: String) -> bool:
@@ -589,6 +592,9 @@ func hint_text() -> String:
 	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
 	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "一碗热面", "缸婆的铃", "客栈的铺盖", "看包"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
 	out.append_array(people.law.hints())                            # 摊前、查人的桌边
+	if area.has_node("看包") and area.get_node("看包").hushing():      # 装不下：主角自己拉开大衣看，不出字
+		var full := out.find(word("bag_full"))
+		if full >= 0: out.remove_at(full)
 	return "   ".join(out)
 
 func _update_prompt() -> void:

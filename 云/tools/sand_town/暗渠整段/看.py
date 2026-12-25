@@ -41,6 +41,8 @@ def 拍_(f, x, y, 段, 净, 旧, 镜):
                     if '开着' in k and 闸[0] != '关': k['镇'] = k['开着'] if 闸[0] == '开' else [k['镇'][0], k['镇'][1] - 件['涌水']['板抬多高'][闸[1]]]
                     f_ = 份 / f'{n}.png'
                     if '格' in k: f_ = Path(tempfile.gettempdir()) / f'看_{n}.png'; Image.open(份 / f'{n}.png').crop((格_(k) * k['大小'][0], 0, (格_(k) + 1) * k['大小'][0], k['大小'][1])).save(f_)
+                    已 = [w for w in L if n == '护墙' and w['layer'] == '渠_护墙']      # 护墙重垒过，轮廓跟装进游戏的那张不一样：原地换掉，不能叠
+                    if 已: 已[0].update(at=k['镇'], size=k['大小'], pic='res://' + str(f_)); continue
                     L.append(dict(at=k['镇'], size=k['大小'], pic='res://' + str(f_), layer='main', look='new', over=k.get('over', ['cliff', 1])))
                 s = 件['小东西']
                 挪过 = json.loads((W.R / 'data/maps/sand_new.json').read_text())['blocks']['sand_qu_x1'].get('props', {}).get('漂来的木箱', {}).get('at', [0])[0] > 790      # sand-build 已经在游戏里挪好了，别再挪一遍

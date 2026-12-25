@@ -18,7 +18,7 @@ def 顺序(位, 包):
 class 看:
     开秒, 合秒, 落 = .25, .18, .42
     def __init__(s, 包): s.包 = list(包); s.开 = 0.; s.要 = False; s.t = 0.; s.选 = 0; s.选了 = 9.; s.飞 = None; s.地 = []; s.摆 = 0.; s.速 = 0.; s.重挂()
-    def 重挂(s): s.位 = 挂(s.包); s.序 = 顺序(s.位, s.包)
+    def 重挂(s): s.位 = 摆格(s.包) or 挂(s.包); s.序 = 顺序(s.位, s.包)
     def 按(s, k):
         if k == "B": s.要 = not s.要; s.选了 = 0.; s.速 += 26 if s.要 else 0; s.重挂() if s.要 else None
         elif k in "←→" and s.要 and s.序: s.选 = (s.选 + (1 if k == "→" else -1)) % len(s.序); s.选了 = 0.
@@ -33,14 +33,14 @@ class 看:
                 else: s.包 = [i for i in s.包 if i] + [s.飞[0]]
                 s.飞 = None
     def paint(s, A, x, y):
-        喘 = int(s.t / .7) % 2 if s.开 >= 1 else 0
+       
         for n, i in enumerate(s.地): q = 图标(i); h, w = q.shape[:2]; s.放图(A, q, x + 35 - w // 2 + n * 11, y - h); A[y, x + 34 - w // 2 + n * 11:x + 36 + w - w // 2 + n * 11] = A[y, x + 34 - w // 2 + n * 11:x + 36 + w - w // 2 + n * 11] * .6
-        挑 = s.序[s.选] if s.序 else -1; 她站着(A, x, y, s.开, 喘, s.位[挑][0] if 挑 >= 0 and s.开 >= 1 else 0)
+        挑 = s.序[s.选] if s.序 else -1; 她站着(A, x, y, s.开, s.t, s.位[挑][0] if 挑 >= 0 and s.开 >= 1 else 0)
         for k, i in sorted(enumerate(s.包), key=lambda q: (q[0] == 挑, -图标(q[1]).size if q[1] else 0)):                                       # 大的先画，小的压在上头；挑到的最后画
             if not i or s.开 < .34: continue
             晃 = s.摆 * (1 + .3 * math.sin(k * 2.1)); 是 = k == 挑 and s.开 >= 1
             if 是: 晃 += 2.6 * math.exp(-s.选了 * 3.2) * math.sin(s.选了 * 15) + .7 * math.sin(s.t * 3.4)
-            画件(A, x, y, i, 在哪(s.位[k], s.开, 喘), 晃, 是, s.开 >= 1 and not 是)
+            画件(A, x, y, i, 在哪(s.位[k], s.开), 晃, 是, s.开 >= 1 and not 是)
         if s.飞:
             i, 位, u, 做 = s.飞; q = 图标(i); h, w = q.shape[:2]; a = np.array(在哪(位) if 位 else (4, -30)); b = np.array((35 - w // 2, -h)); u = u if 做 == "放" else 1 - u
             p = a + (b - a) * (u if 做 == "放" else u); p[1] = a[1] + (b[1] - a[1]) * u * u - (10 * u * (1 - u)); 

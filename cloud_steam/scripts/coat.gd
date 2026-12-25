@@ -10,7 +10,8 @@ extends Node2D
 const WIDE := 24                         # 一片里子能挂东西的地方，look.coat_boxes() 给左上角；下摆多用两格
 const TALL := 26
 const STAGE := [0.0, 0.5, 0.8]           # 还没全开的三格里，东西离身子有全开的几成远
-const DIM := Color(0.68, 0.64, 0.7)
+const DIM := Color(0.5, 0.45, 0.52)
+const RIM := Color8(255, 224, 164)      # 挑到的那圈亮边
 const LIT := Color8(150, 82, 58)         # 挑到的那件背后的布
 const PIN := Color8(222, 190, 130)
 const CORD := Color8(120, 86, 66)
@@ -20,6 +21,8 @@ const DROP := 0.42                       # 落到脚边几秒
 const SPOTS := [35, 46, 24, 58, 14]      # 放在离脚多远。前头有门、有坎就换下一个
 const REACH := 14.0
 const GLANCE := 1.15                     # 装不下那一眼
+const HUSH := 2.6                        # 看这一眼的时候，别处那句「装不下了」不出（main.gd 的 hint_text）
+const TELL := 8.0                        # 头一回偷到东西，「B 看包」出这么久
 const ART := ["zh", "en", "fr"]
 
 var area: Node2D
@@ -32,12 +35,14 @@ var _since := 9.0                        # 挑到这件几秒了
 var _held := 0.0
 var _swing := Vector2.ZERO               # 刚拉开整片晃：偏多少、多快
 var _look_t := -1.0                      # 装不下那一眼到第几秒
+var _hush := 0.0
+var _tell := 0.0
 var _fly := {}                           # 正往下落的
 var _t := 0.0
 var _floor := Node2D.new()               # 地上的，画在主角后头
 var _says: Array[Label] = []             # 两张轮着用，换一件的时候旧的淡出去
 var _say := 0
-static var _cuts := {}                   # 图标去掉四周空的
+static var _cuts := {}                   # [图标, 去掉四周空的那块, 一圈亮边（四周各大一格）]
 
 func _ready() -> void:
 	area = get_parent() as Node2D
@@ -112,9 +117,14 @@ static func _at(q: Dictionary) -> Vector2: return Vector2(q.at[0], q.at[1])
 func hints() -> PackedStringArray:
 	if on: return PackedStringArray([main.word("hint_coat" if not _items.is_empty() else "hint_coat_empty")])
 	var out := PackedStringArray()
-	if not main.memory.has("coat_seen") and not eco.s.bag.is_empty() and can_open(): out.append(main.word("hint_coat_open"))      # 打开过一回就不再提
+	if _telling() and can_open(): out.append(main.word("hint_coat_open"))      # 只在头一回偷到东西以后出一次
 	if _by() >= 0: out.append(main.word("hint_pick"))
 	return out
+
+func _telling() -> bool: return not main.memory.has("coat_seen") and eco.s.bag.any(func(e): return e.has("stolen"))
+
+## 正拉开看装不下，字就不用出了
+func hushing() -> bool: return _hush > 0.0
 
 # ---------------------------------------------------------------- 每一拍
 func _physics_process(dt: float) -> void:
@@ -122,6 +132,10 @@ func _physics_process(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	_t += dt
 	_since += dt
+	_hush = maxf(_hush - dt, 0.0)
+	if _telling() and can_open():
+		_tell += dt
+		if _tell >= TELL: main.memory["coat_seen"] = 1
 	_swing.y += (-170.0 * _swing.x - 7.0 * _swing.y) * dt
 	_swing.x += _swing.y * dt
 	if not _fly.is_empty():
@@ -174,14 +188,19 @@ func _no_room() -> void:
 	if on or _look_t >= 0.0 or not _free() or main.player.brim: return
 	_hang()
 	_look_t = 0.0
+	_hush = HUSH
 	_swing.y = 26.0
 
 func _glance(dt: float) -> void:
 	_look_t += dt
-	if _look_t >= GLANCE or not _free() or main.player.axis() != 0:
+	var look: Node2D = main.player.look
+	var nod: bool = look.has_method("shake_head")                           # 有摇头的动作：看一眼，合上，再摇。没有就拉着的时候左看右看
+	if _look_t >= (0.8 if nod else GLANCE) or not _free() or main.player.axis() != 0:
+		if nod and _free() and main.player.axis() == 0: look.shake_head()
 		_look_t = -1.0
 		return
-	main.player.look.show_coat(0 if _look_t < 0.35 else -1 if _look_t < 0.6 else 1 if _look_t < 0.85 else -1)
+	if nod and _look_t > 0.62: return                                      # 不叫就合上
+	look.show_coat(0 if _look_t < 0.35 else -1 if _look_t < 0.6 or nod else 1 if _look_t < 0.85 else -1)
 
 # ---------------------------------------------------------------- 放下、捡起来
 func _lay() -> void:
@@ -238,6 +257,7 @@ func _hang() -> void:
 			var c := _cut(str(e.id))
 			_items.append({"id": str(e.id), "k": k, "n": mini(left, most), "tex": c[0], "cut": c[1], "size": (c[1] as Rect2).size})
 			left -= most
+	if _grid(): return _sort()
 	var used := {-1: [], 1: []}                                            # 两片上已经占了的框，右边留一格、底下留两格（下一件的别针）
 	var load_on := {-1: 0, 1: 0}
 	var order := range(_items.size())
@@ -266,6 +286,42 @@ func _hang() -> void:
 		used[s].append(Rect2i(at, Vector2i(w + 1, h + 2)))
 		it["side"] = s
 		it["at"] = at
+	_sort()
+
+## 一片三排，上头两排三个、底下一排两个（下摆外头那个角是斜的）。大件占四格，长的占上下两格。摆不下返回 false，改用挤着挂
+func _grid() -> bool:
+	var free := {}
+	for s in [-1, 1]: for r in 3: for c in 3: if r < 2 or c < 2: free[Vector3i(s, r, c)] = true
+	var room := {-1: 8, 1: 8}
+	var order := range(_items.size())
+	order.sort_custom(func(a, b):
+		var x: float = _items[a].size.x * _items[a].size.y
+		var y: float = _items[b].size.x * _items[b].size.y
+		return x > y if x != y else a < b)
+	for i: int in order:
+		var it := _items[i]
+		var w := int(it.size.x)
+		var h := int(it.size.y)
+		var cw := 2 if w > 9 else 1
+		var ch := 2 if h > 9 else 1
+		var best := 1 << 30
+		var at := Vector3i.ZERO
+		for s: int in [-1, 1]: for r in 4 - ch: for c in 4 - cw:
+			var fits := true
+			for y in ch: for x in cw: fits = fits and free.has(Vector3i(s, r + y, c + x))
+			var cost: int = -room[s] * 100 + (r * 3 + c if ch == 1 else (3 - ch - r) * 3 + c)
+			if fits and cost < best:
+				best = cost
+				at = Vector3i(s, r, c)
+		if best == 1 << 30: return false
+		for y in ch: for x in cw: free.erase(at + Vector3i(0, y, x))
+		room[at.x] -= cw * ch
+		var px := clampi(at.z * 8 + floori((cw * 8 - w) / 2.0), 0, WIDE - w)
+		it["side"] = at.x
+		it["at"] = Vector2i(px if at.x > 0 else WIDE - w - px, clampi(at.y * 9 + floori((ch * 9 - h + 1) / 2.0), 1, TALL - h))
+	return true
+
+func _sort() -> void:
 	_items.sort_custom(func(a, b):
 		if a.side != b.side: return a.side < b.side
 		var x := roundi((a.at.y + a.size.y / 2.0) / 9.0)
@@ -278,7 +334,12 @@ func _cut(id: String) -> Array:
 		var t: Texture2D = main.people.law.icon(id)
 		var im: Image = t.get_image() if t else null
 		if im and im.is_compressed(): im.decompress()
-		_cuts[id] = [t, Rect2(im.get_used_rect()) if im else Rect2(0, 0, 8, 8)]
+		var box: Rect2i = im.get_used_rect() if im else Rect2i(0, 0, 8, 8)
+		var rim := Image.create_empty(box.size.x + 2, box.size.y + 2, false, Image.FORMAT_RGBA8)
+		for y in box.size.y: for x in box.size.x:
+			if im and im.get_pixelv(box.position + Vector2i(x, y)).a < 0.5: continue
+			for d: Vector2i in [Vector2i(0, 1), Vector2i(2, 1), Vector2i(1, 0), Vector2i(1, 2)]: rim.set_pixelv(Vector2i(x, y) + d, Color.WHITE)
+		_cuts[id] = [t, Rect2(box), ImageTexture.create_from_image(rim)]
 	return _cuts[id]
 
 ## 这一件的左上角在哪（世界坐标）
@@ -373,12 +434,14 @@ func _one(it: Dictionary, i: int, k: float, mine: bool) -> void:
 			for c in range(-3, w + 4):
 				var d := v + pow((c - (w - 1) / 2.0) / (w / 2.0 + 3.0), 2.0)
 				if d < 1.0: draw_rect(Rect2(at + Vector2(c, r), Vector2.ONE), Color(LIT, 0.75 * sqrt(1.0 - d)))
-		at.y -= 1.0
+		at += Vector2(it.side, -2)
+		var rim: Texture2D = _cut(it.id)[2]
+		for r in h + 2: draw_texture_rect_region(rim, Rect2(at + Vector2(-1.0 + roundf(sway * (clampi(r - 1, 0, h - 1) + 2) / 9.0), r - 1), Vector2(w + 2, 1)), Rect2(0, r, w + 2, 1), RIM)
 	draw_rect(Rect2(at + Vector2(w / 2, -2), Vector2.ONE), PIN)             # 别针、线
 	draw_rect(Rect2(at + Vector2(w / 2, -1), Vector2.ONE), CORD)
 	for more in range(mini(int(it.n), 3) - 1, -1, -1):                      # 一格里叠着几个，后头露出一点边
 		var off := Vector2(more, more)
-		if more == 0: _rows(it, at + Vector2(1, 0), sway, SHADE, true)
+		if more == 0 and not mine: _rows(it, at + Vector2(1, 0), sway, SHADE, true)
 		_rows(it, at + off, sway, tone if more == 0 else tone.darkened(0.25 * more), false)
 
 ## 一行一行画，越往下偏得越多。flat = 只要影子
