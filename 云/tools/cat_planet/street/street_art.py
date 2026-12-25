@@ -9,7 +9,7 @@
   far    0.18  960×270  大炮：从镇子后面斜着伸出来，炮口有一团烟
   midfar 0.38  960×270  远处的窝、猫爬架、纸箱堆的剪影，零星亮着的窗
   mid    0.62  960×270  后街：晾着的大件衣服、甜甜圈窝、电线
-  main   1.0   1120×270 猫爬架公寓、逗猫棒路灯、拱顶窝、铃铛球灯、纸箱屋、晾衣绳、公告牌
+  main   1.0   1120×270 猫爬架公寓、逗猫棒路灯、拱顶窝、铃铛球灯、纸箱屋、晾衣绳
   front  1.4   1376×270 前景暗影：毛线团、猫草盆
 
 身份色：奶白 + 旧了的明黄，设备发青光（用户还没表态，沿用设定稿的提议）。
@@ -520,8 +520,6 @@ def cat_tree(c):
     ey = c.rrect(RP[0] + 2, 146, RP[1] - 2, 154, 2); c.put(ey, TECH, np.where(Y <= 147, 2., np.where(Y >= 153, -2., 0.))); c.put(c.rect(RP[0] + 5, 149, RP[0] + 8, 151), CYD, 0); c.put(c.pts([(RP[0] + 6, 150)]), CY, 0)
     for y in (144, 156): c.put(c.rect(RP[0], y, RP[1], y), IRON, 0)       # 两道扎带
     c.glow(RP[0] + 6, 150, (6,), CYRGB, (.14,))
-    # 贴在左柱上的寻物启事
-    pp = c.rect(LP[0] + 2, 190, LP[1] - 2, 203); c.put(pp, WHITE, np.where(X == LP[1] - 2, -2., -1.)); scribble(c, LP[0] + 3, 192, 8, 3, INK, 5); c.put(c.rect(LP[0] + 4, 198, LP[0] + 8, 201), PINKD, -1); c.put(c.pts([(LP[0] + 6, 190)]), RED, 0)
 
 
 # ---------------------------------------------------------------- 逗猫棒路灯
@@ -549,10 +547,6 @@ def wand_lamp(c, x=283):
     for i in (int(n * .22), int(n * .40), int(n * .58), int(n * .72)):       # 一节节的箍
         px, py = P[i]; c.put(c.rect(px - 2, py - 1, px + 2, py), TECH, 1)
     tx, ty = P[-1]
-    # 杆上绑着的一面小旗：街名牌
-    fl = c.poly([(x + 2, G - 112), (x + 22, G - 110), (x + 18, G - 105), (x + 22, G - 100), (x + 2, G - 100)])
-    c.put(fl, CREAM, q(.9 * bnoise(X, Y, 5, 7, 204)) - 1. * (X > x + 15)); scribble(c, x + 5, G - 109, 10, 3, INK, 7, gap=3, on=fl)
-    c.put(c.rect(x - 1, G - 113, x + 2, G - 112), IRON, 1); c.put(c.rect(x - 1, G - 100, x + 2, G - 99), IRON, 1)
     # 绳和灯：灯是只灯笼，上头扎着三根羽毛，底下坠一只铃铛
     lx, ly = int(tx), int(ty) + 16
     c.put(c.line([(tx, ty), (lx, ly - 8)], 1), ROPE, -2)
@@ -771,27 +765,6 @@ def right_end(c, line_from, lc=None, ph=0.):
     c.put(c.rect(lx - 5, LT - 2, lx + 5, LT), WOODD, np.where(Y == LT - 2, 1., -1.))
     bk = c.poly([(lx - 7, LT - 12), (lx + 7, LT - 12), (lx + 5, LT - 3), (lx - 5, LT - 3)]); c.put(bk, ROPE, q(1.3 * relief(bk, 4)) - 1. * ((X.astype(int) + Y.astype(int) * 2) % 3 == 0))
     cl = c.blob([(lx - 6, LT - 12), (lx - 2, LT - 17), (lx + 3, LT - 15), (lx + 6, LT - 12)], 6); c.put(cl, WHITE, q(1.5 * relief(cl, 3)))
-    # 公告牌：木头的，带一条窄檐。贴着本月发货的指标表、一张小孩画的画、几张告示
-    bx0, bx1, by0, by1 = 1022, 1072, 128, 170             # 板心在大个子的眼睛高度，小个子要仰头看
-    for x in (bx0 + 5, bx1 - 6): c.put(c.rect(x, by0 + 4, x + 2, G - 1), WOODD, np.where(X == x, 1., -1.) - 1. * (cellrand(X, Y, 510) < .1))
-    bd = c.rect(bx0, by0, bx1, by1)
-    plank = np.floor((Y - by0) / 7)
-    c.put(bd, WOOD, q((cellrand(plank, 1, 511) - .5) * 1.5) - 1. * ((Y - by0).astype(int) % 7 == 0) - 1. * spots(X, Y, 9, 3, 512, .55) + 1. * (X < bx0 + 2))
-    roof = c.poly([(bx0 - 4, by0 - 1), (bx0 + 2, by0 - 6), (bx1 - 2, by0 - 6), (bx1 + 4, by0 - 1)]); c.put(roof, YELD, np.where(Y <= by0 - 5, 1., -1.) - 1. * spots(X, Y, 5, 2, 513, .4))
-    c.cast(roof, 1, 3, 2., on=bd)
-    # 指标表：一排柱子越来越高，一条红线在更高的地方
-    ch = c.rect(bx0 + 4, by0 + 5, bx0 + 24, by0 + 27); c.put(ch, WHITE, np.where(X > bx0 + 22, -2., -1.))
-    for i, h in enumerate((4, 6, 7, 9, 12)): c.put(c.rect(bx0 + 6 + i * 3, by0 + 23 - h, bx0 + 7 + i * 3, by0 + 23), CYX, 0)
-    c.put(c.rect(bx0 + 5, by0 + 9, bx0 + 23, by0 + 9), RED, 0); scribble(c, bx0 + 6, by0 + 25, 14, 1, INK, 514, on=ch)
-    c.put(c.pts([(bx0 + 14, by0 + 5)]), RED, -1)
-    # 小孩的画：一个长耳朵的小人和一颗星星，胶带贴的，歪着
-    dr = c.poly([(bx0 + 29, by0 + 8), (bx0 + 43, by0 + 6), (bx0 + 44, by0 + 22), (bx0 + 30, by0 + 24)]); c.put(dr, WHITE, 0 - 1. * spots(X, Y, 5, 5, 515, .5))
-    c.put(c.pts([(bx0 + 33, by0 + 13), (bx0 + 35, by0 + 11), (bx0 + 34, by0 + 14), (bx0 + 35, by0 + 14), (bx0 + 36, by0 + 14), (bx0 + 37, by0 + 13), (bx0 + 37, by0 + 11), (bx0 + 34, by0 + 16), (bx0 + 36, by0 + 16), (bx0 + 35, by0 + 18), (bx0 + 34, by0 + 19), (bx0 + 36, by0 + 19)]), PINKD, -1)
-    c.put(c.pts([(bx0 + 40, by0 + 10), (bx0 + 41, by0 + 9), (bx0 + 41, by0 + 10), (bx0 + 41, by0 + 11), (bx0 + 42, by0 + 10)]), YELD, 0)
-    c.put(c.rect(bx0 + 34, by0 + 6, bx0 + 38, by0 + 7), TAPE, 1)
-    for i, (x, y, w, h, sd_) in enumerate(((bx0 + 27, by0 + 27, 11, 12, 516), (bx0 + 40, by0 + 26, 8, 13, 517), (bx0 + 5, by0 + 30, 17, 9, 518))):
-        pp = c.rect(x, y, x + w, y + h); c.put(pp, CREAM if i else YELF, -1 + 1. * (Y == y)); scribble(c, x + 1, y + 2, w - 2, (h - 2) // 3, INK, sd_, gap=3, on=pp); c.put(c.pts([(x + w // 2, y)]), RED if i % 2 else CYX, 0)
-        c.cast(pp, 1, 1, 1., on=bd)
     # 鱼罐头垃圾桶：拉环掀着，露出一根鱼骨
     tx = 828
     tb = c.rrect(tx, G - 22, tx + 17, G - 1, 2)
@@ -811,7 +784,7 @@ def street_props(c):
         bw = c.poly([(x, G - h), (x + w, G - h), (x + w - 3, G - 1), (x + 3, G - 1)])
         c.put(bw, m_, cylk(X, x, w + 1) + 1. * (Y == G - h) - 1. * (Y >= G - 2) - 1. * spots(X, Y, 5, 4, sd_, .55))
         if w > 20:
-            c.put(bw & c.rect(x + 2, G - h + 3, x + w - 2, G - h + 4), CYX, 0); scribble(c, x + 9, G - 4, 9, 1, INK, 603, on=bw)
+            c.put(bw & c.rect(x + 2, G - h + 3, x + w - 2, G - h + 4), CYX, 0)
             fd = c.blob([(x + 4, G - h), (x + 9, G - h - 3), (x + 16, G - h - 2), (x + 23, G - h)], 6) & (Y < G - h); c.put(fd, ROPE.new(L=.52, C=.06, h=50), q(1.5 * relief(fd, 2)) - 1. * (cellrand(X, Y, 604) < .3))
     # 奶瓶：两只满的一只空的，放在门边
     for i, (x, full) in enumerate(((532, 1), (537, 1), (543, 0))):
@@ -826,8 +799,6 @@ def street_props(c):
         pl = np.floor((Y - y) / 6)
         c.put(cr, WOOD, q((cellrand(pl, i, 620) - .5) * 1.6) - 1. * ((Y - y).astype(int) % 6 == 0) - 1. * spots(X, Y, 8, 3, 621 + i, .5) + 1. * (Y == y))
         fr = cr & ((X < x + 3) | (X > x + w - 3)); c.put(fr, WOODD, np.where(X < x + 3, 1., -1.) + 0.); c.put(fr & ((Y - y).astype(int) % 6 == 3) & ((X == x + 1) | (X == x + w - 1)), IRON, 1)
-        lb = c.rect(x + 8, y + 6, x + 17, y + 13); c.put(lb, WHITE, -1); scribble(c, x + 9, y + 8, 8, 2, INK, 623 + i, on=lb)
-        pw = c.ell(x + 19, y + 7, x + 24, y + 12) & ((X.astype(int) + Y.astype(int)) % 2 == 0); c.put(pw, RED, 0)
         c.cast(cr, 3, 0, 0.)
     bl = c.poly([(4, G - 49), (32, G - 49), (33, G - 40), (30, G - 36), (27, G - 41), (9, G - 44), (5, G - 46)])
     c.put(bl, LILAC, q(1.0 * wave(X + Y * .3, 5, 630)) + 1. * (Y <= G - 48) - 1. * (X.astype(int) % 6 == 0)); c.cast(bl, 1, 2, 1.5, on=c.mid == WOOD.id)
@@ -1060,7 +1031,6 @@ def build_mid():
     for sx in (-1, 1): c.put(c.poly([(bx0 + 36 + sx * 4, by0 + 30), (bx0 + 36 + sx * 9, by0 + 21), (bx0 + 36 + sx * 10, by0 + 31)]), M_CL, 0)
     face = c.ell(bx0 + 28, by0 + 28, bx0 + 44, by0 + 44); c.put(face, M_CL, 1); c.put(c.pts([(bx0 + 32, by0 + 36), (bx0 + 33, by0 + 37), (bx0 + 34, by0 + 36), (bx0 + 38, by0 + 36), (bx0 + 39, by0 + 37), (bx0 + 40, by0 + 36)]), M_DK, 0)   # 闭着的眼睛
     ar = c.poly([(bx0 + 62, by0 + 28), (bx0 + 72, by0 + 12), (bx0 + 82, by0 + 28)]) | c.rect(bx0 + 68, by0 + 28, bx0 + 76, by0 + 44); c.put(ar, CYX.new(L=.62), 0)
-    scribble(c, bx0 + 56, by0 + 48, 34, 2, M_DK, 932, gap=3, on=bd)
     peel = bd & spots(X, Y, 9, 8, 933, .35) & (X > bx0 + 60) & (Y < by0 + 22); c.put(peel, M_WOOD, -1)
     c.add(bd & (wave(X, 3, 934) > .7) & (Y > by0 + bh - 16 + 8 * wave(X, 5, 935)), -1.)                    # 雨水淌的道
     lampb = c.rect(bx0 + 20, by0 - 5, bx0 + 23, by0 - 1) | c.rect(bx0 + bw - 24, by0 - 5, bx0 + bw - 21, by0 - 1); c.put(lampb, M_WOOD, -1)
