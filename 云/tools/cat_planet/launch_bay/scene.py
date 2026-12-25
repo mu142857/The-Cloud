@@ -313,7 +313,8 @@ BH = 21                                         # 半宽
 
 
 def L_cannon():
-    L = Layer('cannon')
+    """返回 (架子和气罐, 炮管, 驻退筒)。炮管单独一层：发射时顺着轴线往后坐。"""
+    L = Layer('cannon'); Bl = Layer('barrel'); Cy = Layer('recoil')
     # 立柱桁架：托着炮管，脚踩在地上
     for x in (424, 446):
         cyl_v(L, x, 168, x + 3, FLOOR, MET, 1)
@@ -331,45 +332,45 @@ def L_cannon():
     # 炮管
     bm, t, s = band(BX0, BY0, BX1, BY1, BH)
     lv = np.select([t > .86, t > .42, t > -.02, t > -.5, t > -.84, t > -.94], [4, 6, 5, 4, 3, 2], 3)
-    L.put(bm, CRM, lv)
+    Bl.put(bm, CRM, lv)
     sd = s * 342 * 1.0                           # 沿着炮管的像素距离
     # 一节一节的接缝（断开的，不是一条贯穿的亮线）
     for d0 in (58, 126, 196, 262, 330):
         seam = bm & (np.abs(sd - d0) < .8)
-        L.shade(seam & (noise(4, d0) > -.5), .86)
-    wear(L, bm, 21, .93, .42, 11)
-    wear(L, bm & (t < 0), 22, .9, .5, 6)
+        Bl.shade(seam & (noise(4, d0) > -.5), .86)
+    wear(Bl, bm, 21, .93, .42, 11)
+    wear(Bl, bm & (t < 0), 22, .9, .5, 6)
     # 掉漆露出底下的铁
     chips = bm & (noise(6, 91) + .6 * noise(2.5, 92) > 1.2)
-    L.put(chips, MET, 3)
-    L.put(chips & shift(~chips, 1, 1), MET, 2)
+    Bl.put(chips, MET, 3)
+    Bl.put(chips & shift(~chips, 1, 1), MET, 2)
     # 箍：明黄，厚一圈，带螺栓
     for d0 in (30, 96, 164, 232, 300):
         hm, ht, hs = band(BX0 - d0 * D, BY0 - d0 * D, BX0 - (d0 + 8) * D, BY0 - (d0 + 8) * D, BH + 3)
         hl = np.select([ht > .86, ht > .42, ht > -.02, ht > -.5, ht > -.84], [3, 6, 5, 4, 3], 2)
-        L.put(hm, YEL, hl)
-        L.put(hm & (hs > .8), YEL, hl - 1)
+        Bl.put(hm, YEL, hl)
+        Bl.put(hm & (hs > .8), YEL, hl - 1)
         for tt in (-.7, -.25, .2, .65):
             px, py = BX0 - (d0 + 4) * D + tt * (BH + 3) * D, BY0 - (d0 + 4) * D - tt * (BH + 3) * D
-            bolt(L, int(px), int(py), YEL, 1)
-        L.shade(shift(hm, -2, 2) & bm & ~hm, .88)
+            bolt(Bl, int(px), int(py), YEL, 1)
+        Bl.shade(shift(hm, -2, 2) & bm & ~hm, .88)
     # 炮身上的漆字：一个爪印、一串编号、一个朝上的箭头
     cx, cy = int(BX0 - 128 * D), int(BY0 - 128 * D)
     for (dx, dy) in [(0, 1), (1, 0), (3, 0), (4, 1), (1, 2), (2, 2), (3, 2), (1, 3), (2, 3), (3, 3), (2, 4)]:
-        L.flat(rect(cx - 5 + dx * 2, cy - 5 + dy * 2, cx - 4 + dx * 2, cy - 4 + dy * 2), SEALP)
-    L.shade(rect(cx - 6, cy - 6, cx + 6, cy + 6) & (noise(2.2, 5) > .45), .93)
-    digits(L, '07', int(BX0 - 62 * D) + 2, int(BY0 - 62 * D) - 6, MET[2], 1)
-    # 驻退筒：贴着炮管下沿的两根细缸，活塞杆伸出来接在箍上
+        Bl.flat(rect(cx - 5 + dx * 2, cy - 5 + dy * 2, cx - 4 + dx * 2, cy - 4 + dy * 2), SEALP)
+    Bl.shade(rect(cx - 6, cy - 6, cx + 6, cy + 6) & (noise(2.2, 5) > .45), .93)
+    digits(Bl, '07', int(BX0 - 62 * D) + 2, int(BY0 - 62 * D) - 6, MET[2], 1)
+    # 驻退筒：贴着炮管两边的两根细缸固定在架子上；活塞杆和接头跟着炮管走
     for off, d0, d1 in [(-BH - 7, 6, 104), (BH + 7, 6, 104)]:
         ox, oy = off * D, -off * D
         cm, ct, cs = band(BX0 - d0 * D + ox, BY0 - d0 * D + oy, BX0 - d1 * D + ox, BY0 - d1 * D + oy, 5)
-        L.put(cm, MET, 3 + ct * 1.6)
-        rm, rt, rs = band(BX0 - d1 * D + ox, BY0 - d1 * D + oy, BX0 - (d1 + 22) * D + ox, BY0 - (d1 + 22) * D + oy, 2)
-        L.put(rm, MET, 4 + rt)
+        Cy.put(cm, MET, 3 + ct * 1.6)
         em, _, _ = band(BX0 - (d1 - 4) * D + ox, BY0 - (d1 - 4) * D + oy, BX0 - d1 * D + ox, BY0 - d1 * D + oy, 6)
-        L.put(em, YEL, 3)
+        Cy.put(em, YEL, 3)
+        rm, rt, rs = band(BX0 - (d1 - 12) * D + ox, BY0 - (d1 - 12) * D + oy, BX0 - (d1 + 22) * D + ox, BY0 - (d1 + 22) * D + oy, 2)
+        Bl.put(rm, MET, 4 + rt)
         lug, _, _ = band(BX0 - (d1 + 20) * D + ox, BY0 - (d1 + 20) * D + oy, BX0 - (d1 + 26) * D + ox, BY0 - (d1 + 26) * D + oy, 4)
-        L.put(lug, YEL, 2)
+        Bl.put(lug, YEL, 2)
     # 气罐：立着的大罐子，圆顶，三道箍，一只压力表
     tx0, tx1, ty0 = 662, 708, 168
     cyl_v(L, tx0, ty0, tx1, FLOOR - 10, CRM)
@@ -390,7 +391,6 @@ def L_cannon():
     L.put(g, MET, 2); L.put(disc(tx0 + 23, ty0 + 34, 7.5), PAP, 4)
     L.put(disc(tx0 + 23, ty0 + 34, 7.5) & (YC > ty0 + 34) , PAP, 3)
     L.flat(ring(tx0 + 23, ty0 + 34, 5.5, 7.5) & (XC > tx0 + 25) & (YC < ty0 + 34), SEALP)
-    L.flat(line([(tx0 + 23, ty0 + 34), (tx0 + 27, ty0 + 29)]), INK)
     L.put(edge(g, -1, -1), MET, 4)
     # 罐顶的管子接到风管上
     cyl_v(L, tx0 + 19, 86, tx0 + 26, ty0 - 13, MET, 1)
@@ -401,7 +401,23 @@ def L_cannon():
     # 送气管的右半截：罐子 → 阀门（左半截接到轮轴，画在轮子前面那层）
     cyl_h(L, 600, 244, tx0, 256, MET)
     cyl_h(L, 656, 242, 660, 258, YEL)
-    return L
+
+
+    return L, Bl, Cy
+
+
+GAUGE = (662 + 23, 168 + 34)
+
+
+def recoil(Bl, k):
+    """炮管往后坐 k 格（沿轴线往右下）。顶上露出来的那几行顺着斜线补上。"""
+    if k <= 0:
+        return Bl
+    out = Layer(Bl.name)
+    out.a[k:, k:] = Bl.a[:-k, :-k]; out.al[k:, k:] = Bl.al[:-k, :-k]
+    for y in range(k - 1, -1, -1):
+        out.a[y, :-1] = out.a[y + 1, 1:]; out.al[y, :-1] = out.al[y + 1, 1:]
+    return out
 
 
 # ================================================================ 转轮
@@ -414,70 +430,95 @@ def slot(a, r0=SLOT_R0, r1=SLOT_R1, half=SLOT_H):
     return band(WCX + sa * r0, WCY + ca * r0, WCX + sa * r1, WCY + ca * r1, half)
 
 
-def L_wheel():
+def _wsample(img, rot):
+    """img 是轮子没转时的一张图；返回轮子顺时针转了 rot 度以后每一格该取的值（脏污跟着轮子走）。"""
+    a = math.radians(rot); dx, dy = XC - WCX, YC - WCY
+    lx = dx * math.cos(a) + dy * math.sin(a); ly = -dx * math.sin(a) + dy * math.cos(a)
+    return img[np.clip((WCY + ly).astype(int), 0, H - 1), np.clip((WCX + lx).astype(int), 0, W - 1)]
+
+
+def gear_mask(cx, cy, n, rpitch, phase, inner=False, depth=1.5):
+    """一只齿轮的轮廓。phase = 某个齿的中心朝哪（顺时针从正上，度）。inner=True 只要齿那一圈。齿是梯形的：根宽尖窄。"""
+    dx, dy = XC - cx, YC - cy
+    rr = np.hypot(dx, dy); th = np.degrees(np.arctan2(dx, -dy))
+    pitch = 360. / n
+    q = np.abs(((th - phase + pitch / 2) % pitch) - pitch / 2) / pitch          # 离最近的齿中心多远（0..0.5）
+    f = np.clip((rr - (rpitch - depth)) / (2 * depth), 0, 1)                    # 0 = 齿根，1 = 齿尖
+    tooth = (q < .30 - .13 * f) & (rr <= rpitch + depth)
+    if inner:
+        return tooth & (rr > rpitch - depth - 1)
+    return (rr <= rpitch - depth) | tooth
+
+
+RING_N, PIN_N, MOT_N = 60, 12, 8
+RING_R = WR + 1.5
+PIN_R = RING_R * PIN_N / RING_N
+MOT_R = RING_R * MOT_N / RING_N
+MESH = 228.                                           # 小齿轮在轮子的哪个方向（顺时针从正上）
+PCX, PCY = WCX + math.sin(math.radians(MESH)) * (RING_R + PIN_R), WCY - math.cos(math.radians(MESH)) * (RING_R + PIN_R)
+MCX, MCY = PCX - (PIN_R + MOT_R), PCY                 # 电机齿轮在小齿轮正左边
+
+
+def gear_phases(rot):
+    """轮子顺时针转了 rot 度时，三只齿轮各自的相位。齿数 60 : 12 : 8，相邻两只反着转，咬合处永远是一个齿对一个槽。"""
+    ring = MESH + 3. + rot                              # 咬合点上是齿圈的一个槽
+    pin = (MESH - 180.) - 5. * rot                      # 小齿轮的一个齿正对着它
+    mot = 85.5 + 7.5 * rot                              # 小齿轮朝左那一点上是槽偏 3°，电机齿轮的齿跟着偏 4.5°
+    return ring, pin, mot
+
+
+def L_wheel(rot=0.):
     L = Layer('wheel')
     dx, dy = XC - WCX, YC - WCY
-    rr = np.hypot(dx, dy); th = np.degrees(np.arctan2(dx, -dy)) % 360
-    # 齿圈
-    teeth = (rr <= WR + 3) & (rr > WR - 1) & ((th % 6) < 3.2)
-    L.put(teeth, MET, 2)
+    rr = np.hypot(dx, dy)
+    ring, _, _ = gear_phases(rot)
+    # 齿圈：60 个齿
+    L.put(gear_mask(WCX, WCY, RING_N, RING_R, ring, inner=True), MET, 2)
     rim = (rr <= WR) & (rr > WR - 9)
     lit = (dx * -.62 + dy * -.78) / np.maximum(rr, 1)
     L.put(rim, MET, 2.6 + lit * 1.7)
     L.put((rr <= WR) & (rr > WR - 1.2) & (lit > .25), MET, 5)
     L.put((rr <= WR - 7.6) & (rr > WR - 9), MET, 1)
     for a in range(0, 360, 15):
-        x, y = WCX + math.sin(math.radians(a + 7)) * (WR - 4.5), WCY - math.cos(math.radians(a + 7)) * (WR - 4.5)
+        x, y = WCX + math.sin(math.radians(a + 7 + rot)) * (WR - 4.5), WCY - math.cos(math.radians(a + 7 + rot)) * (WR - 4.5)
         bolt(L, int(x), int(y), MET, 0)
-    # 盘面：奶白的漆，左上亮、右下暗，分三档，硬边
+    # 盘面：奶白的漆，左上亮、右下暗（光不跟着转），脏污和掉漆跟着转
     face = rr <= WR - 9
     shade = (dx * -.62 + dy * -.78) / WR
-    L.put(face, CRM, 4.3 + shade * 1.6 + noise(26, 71) * .35)
-    wear(L, face, 72, .93, .5, 10)
-    # 八块扇形板的缝，缝两头有螺栓
+    L.put(face, CRM, 4.3 + shade * 1.6 + _wsample(_WN[0], rot) * .35)
+    L.shade(face & (_wsample(_WN[1], rot) > .78), .96, (1., .97, .98))
     for a in range(0, 360, 45):
-        a2 = a + 22.5
+        a2 = a + 22.5 + rot
         sx, sy = math.sin(math.radians(a2)), -math.cos(math.radians(a2))
         sm = line([(WCX + sx * 30, WCY + sy * 30), (WCX + sx * (WR - 10), WCY + sy * (WR - 10))])
-        L.shade(sm & (noise(5, int(a)) > -.55), .82)
+        L.shade(sm, .84)
         for r_ in (36, 56, 74):
             bolt(L, int(WCX + sx * r_ + 2), int(WCY + sy * r_ + 1), CRM, 2)
+    chips = face & (_wsample(_WN[2], rot) > 1.05)
+    L.put(chips, MET, 3)
     # 八个格子：金属框 + 里面的暗槽
     for i, a in enumerate(ANG):
-        m, t, s = slot(a)
+        m, t, s = slot(a + rot)
         fr = grow(m, 2) & face
         L.put(fr, MET, 2.6 + (dx * -.62 + dy * -.78) / WR * 1.2)
         L.put(edge(fr, -1, -1), MET, 5)
         L.put(m, DARK, 2)
         L.put(m & shift(~m, 1, 1), DARK, 1)
-        # 格子的号码
-        sx, sy = math.sin(math.radians(a + 15)), -math.cos(math.radians(a + 15))
+        sx, sy = math.sin(math.radians(a + rot + 15)), -math.cos(math.radians(a + rot + 15))
         digits(L, str(i + 1), int(WCX + sx * 70) - 1, int(WCY + sy * 70) - 2, MET[2])
-    # 掉漆
-    chips = face & (noise(5, 201) + .6 * noise(2.2, 202) > 1.05)
-    for a in ANG:
-        chips &= ~grow(slot(a)[0], 3)
-    L.put(chips, MET, 3)
     return L
 
 
-def L_wheel_caps(place):
-    """转轮里的七只胶囊（左上那一格对着炮管，被炮闩挡住）。"""
-    L = Layer('wheel_caps')
-    for i, a in enumerate(ANG):
-        if a == 315:
-            continue
-        n = 6 + i
-        spr = rot_sprite(B.capsule(n, seal=True), a)
-        r_ = (SLOT_R0 + SLOT_R1) / 2
-        cx, cy = WCX + math.sin(math.radians(a)) * r_, WCY - math.cos(math.radians(a)) * r_
-        x, y = int(round(cx - spr.shape[1] / 2)), int(round(cy - spr.shape[0] / 2))
-        L.paste(spr, x, y)
-        place.append(dict(件='胶囊', 宝宝=n, 在哪='转轮%d号格' % (i + 1), x=x, y=y, 转=a))
-    return L
+_WN = (noise(26, 71), noise(10, 72) + .5 * noise(4, 75), noise(5, 201) + .6 * noise(2.2, 202))
+
+
+def slot_xy(a):
+    r_ = (SLOT_R0 + SLOT_R1) / 2
+    return WCX + math.sin(math.radians(a)) * r_, WCY - math.cos(math.radians(a)) * r_
 
 
 def L_wheel_front():
+    """轮轴盖、阀门、炮闩、底座：都不动。"""
     L = Layer('wheel_front')
     dx, dy = XC - WCX, YC - WCY
     rr = np.hypot(dx, dy)
@@ -498,9 +539,8 @@ def L_wheel_front():
     vx, vy = 648, 250
     cyl_h(L, vx - 8, 240, vx + 8, 260, MET)
     cyl_v(L, vx - 2, 226, vx + 2, 240, MET, 1)
-    hw = ring(vx, 222, 7.2, 10.2)
-    L.put(hw, ramp((.45, .12, 20), (.55, .15, 25), (.66, .15, 32), (.76, .12, 40)), 1.6 + (XC - vx) * -.08 + (YC - 222) * -.1)
     VR = ramp((.45, .12, 20), (.55, .15, 25), (.66, .15, 32), (.76, .12, 40))
+    L.put(ring(vx, 222, 7.2, 10.2), VR, 1.6 + (XC - vx) * -.08 + (YC - 222) * -.1)
     L.put(rect(vx - 9, 222, vx + 9, 222) | rect(vx, 213, vx, 231), VR, 1)
     L.put(disc(vx + .5, 222.5, 2.6), VR, 2)
     # 炮闩：扣在转轮左上那一格上，把格子和炮管锁在一起
@@ -508,27 +548,13 @@ def L_wheel_front():
     L.put(bm, MET, np.select([t > .86, t > .4, t > -.1, t > -.6], [3, 5, 4, 3], 2))
     L.put(bm & (s < .08), MET, 1)
     L.put(bm & (s > .93), MET, 2)
-    # 两道黄黑警示条（短的，不贯穿）
     hz = bm & (s > .12) & (s < .26)
     k = ((XC + YC) // 5).astype(int) % 2 == 0
     L.put(hz & k, YEL, 4); L.put(hz & ~k, DARK, 1)
     L.put(hz & (t > .86), YEL, 2)
-    # 锁销和一盏青色的「就绪」灯
-    for tt in (-.62, .62):
-        px, py = WCX - 78 * D + tt * 26 * D, WCY - 78 * D - tt * 26 * D
-        L.put(disc(px, py, 4.6), YEL, 3); L.put(disc(px - .8, py - .8, 2.2), YEL, 5); L.put(disc(px + .5, py + .5, 1.2), MET, 1)
     lx, ly = WCX - 90 * D, WCY - 90 * D
-    L.put(disc(lx, ly, 4.5), MET, 1); L.flat(disc(lx, ly, 3.2), CYAND); L.flat(disc(lx - .8, ly - .8, 1.6), CYAN)
+    L.put(disc(lx, ly, 4.5), MET, 1)
     wear(L, bm, 55, .9, .5, 6)
-    # 每个格子前面一块玻璃：左上角两道短的斜反光
-    for a in ANG:
-        if a == 315:
-            continue
-        r_ = (SLOT_R0 + SLOT_R1) / 2
-        cx, cy = WCX + math.sin(math.radians(a)) * r_, WCY - math.cos(math.radians(a)) * r_
-        m = slot(a)[0]
-        g1 = line([(cx - 9, cy - 3), (cx - 2, cy - 10)]) | line([(cx - 9, cy + 1), (cx - 6, cy - 2)])
-        L.a[g1 & m] = (L.a[g1 & m] * 0 + np.array((236, 246, 244))).astype(np.uint8); L.al |= g1 & m
     # 底座：轮子坐在两只托辊上
     for x in (500, 596):
         rm = disc(x, 334, 9.5)
@@ -542,18 +568,67 @@ def L_wheel_front():
     wear(L, hz2, 66, .8, .35, 4)
     for x in (481, 546, 614):
         bolt(L, x, FLOOR - 3, MET, 0)
-    # 驱动的小齿轮和电机：咬着齿圈
-    gx, gy = 470, 318
-    g = (np.hypot(XC - gx, YC - gy) <= 10 + 2 * (((np.degrees(np.arctan2(XC - gx, YC - gy)) % 30) < 15)))
-    L.put(g, MET, 2 + (XC - gx) * -.08 + (YC - gy) * -.1)
-    L.put(disc(gx, gy, 4), YEL, 3); L.put(disc(gx, gy, 1.5), MET, 0)
-    box(L, 452, 328, 476, FLOOR, CRM, 3, 3)
-    L.put(rect(456, 333, 462, 334), DARK, 1); L.put(rect(456, 337, 462, 338), DARK, 1); L.flat(rect(469, 333, 470, 334), CYAN)
+    # 电机：一只扁箱子坐在地上，两只齿轮装在它脸上（齿轮单画，会转）
+    box(L, 422, 306, 456, FLOOR, CRM, 3, 3)
+    L.put(rect(422, 306, 456, 308), CRM, 5); L.put(rect(425, 338, 453, 339), CRM, 2)
+    for y in (312, 316):
+        L.put(rect(426, y, 431, y), DARK, 1)
+    cyl_v(L, 416, 290, 420, 330, MET, 1)                                   # 排气的小烟囱
+    L.put(rect(414, 288, 422, 290), MET, 3); L.put(rect(420, 326, 424, 330), MET, 2)
     return L
 
 
+EXHAUST = (418, 286)
+
+
+def draw_gears(L, rot, jit=0):
+    """电机齿轮（8 齿）→ 小齿轮（12 齿）→ 齿圈（60 齿）。"""
+    _, pin, mot = gear_phases(rot)
+    for (cx, cy, n, R, ph, hubr) in [(MCX, MCY + jit, MOT_N, MOT_R, mot, 3.2), (PCX, PCY, PIN_N, PIN_R, pin, 4.5)]:
+        g = gear_mask(cx, cy, n, R, ph)
+        dx, dy = XC - cx, YC - cy
+        L.put(g, MET, 2.5 + (dx * -.62 + dy * -.78) / R * 1.3)
+        rr = np.hypot(dx, dy)
+        L.put(g & (rr > R - 3.2) & (rr <= R - 1.5), MET, 1)              # 齿根那一圈压暗，齿才立得起来
+        L.put(rr <= hubr, YEL, 3 + (dx * -.62 + dy * -.78) / hubr)
+        L.put(rr <= 1.3, MET, 0)
+        # 轮辐上的减重孔，跟着转，看得出它在转
+        for k in range(4 if n > 8 else 3):
+            a = math.radians(ph + k * (90 if n > 8 else 120) + 20)
+            hx, hy = cx + math.sin(a) * (R * .55), cy - math.cos(a) * (R * .55)
+            L.put(disc(hx, hy, 1.9 if n > 8 else 1.5), MET, 0)
+
+
+def draw_lock(L, locked):
+    """炮闩上的两只锁销和一盏灯：锁上是青的，松开是粉的，锁销缩回去一截。"""
+    for tt in (-.62, .62):
+        off = 26 if locked else 30
+        px, py = WCX - 78 * D + tt * off * D, WCY - 78 * D - tt * off * D
+        L.put(disc(px, py, 4.6), YEL, 3); L.put(disc(px - .8, py - .8, 2.2), YEL, 5); L.put(disc(px + .5, py + .5, 1.2), MET, 1)
+    lx, ly = WCX - 90 * D, WCY - 90 * D
+    L.flat(disc(lx, ly, 3.2), CYAND if locked else oklch(.55, .14, 8)); L.flat(disc(lx - .8, ly - .8, 1.6), CYAN if locked else SEALP)
+
+
+def draw_glints(L, rot):
+    """每个格子前面一块玻璃：左上角两道短的斜反光（反光不跟着转，只跟着格子走）。"""
+    for a in ANG:
+        if abs(((a + rot - 315 + 180) % 360) - 180) < 40:
+            continue
+        cx, cy = slot_xy(a + rot)
+        m = slot(a + rot)[0]
+        g1 = (line([(cx - 9, cy - 3), (cx - 2, cy - 10)]) | line([(cx - 9, cy + 1), (cx - 6, cy - 2)])) & m
+        L.flat(g1, (236, 246, 244))
+
+
 # ================================================================ 传送带、工位、合同
-BX_0, BX_1, BTOP = 214, 402, 265
+BX_0, BX_1, BTOP = 214, 402, 261
+
+
+SX, CX2 = 233, 283                    # 秤盘、扣筒工位的中线
+STAMP_X, WAIT_X, U_X = 322, 372, 422  # 盖章位、等候位、翻倒位（胶囊左边）
+HID_X = 172                           # 进口罩子里藏着的那一只
+QX, QY = 426.5, BTOP - 4.5            # 翻倒架的耳轴（在胶囊下半截的正中，胶囊几乎原地躺倒）
+CNT = (146, 88)
 
 
 def L_main(place):
@@ -591,8 +666,6 @@ def L_main(place):
     # ---- 传送带
     belt = rect(BX_0, BTOP, BX_1, BTOP + 3)
     L.put(belt, BELT, 2); L.put(rect(BX_0, BTOP, BX_1, BTOP) & (noise(5, 44) > -.7), BELT, 3)
-    for x in range(BX_0 + 3, BX_1, 9):                            # 带子上的防滑条
-        L.put(rect(x, BTOP + 1, x, BTOP + 3), BELT, 1)
     fr = rect(BX_0 - 2, BTOP + 4, BX_1 + 2, BTOP + 10)
     L.put(fr, CRM, 4); L.put(rect(BX_0 - 2, BTOP + 4, BX_1 + 2, BTOP + 4), CRM, 2)
     L.put(rect(BX_0 - 2, BTOP + 5, BX_1 + 2, BTOP + 5) & (noise(7, 45) > -.5), CRM, 6)
@@ -616,7 +689,7 @@ def L_main(place):
     wear(L, rect(252, 296, 284, 322), 9, .9, .4, 5)
 
     # ---- 工位一：过秤。带子上一只秤盘，上面吊着表盘，青色的光往下扫
-    sx = 232
+    sx = SX
     box(L, sx - 14, BTOP - 4, sx + 14, BTOP - 1, YEL, 4, 2)
     L.put(rect(sx - 10, BTOP - 1, sx + 10, BTOP), MET, 1)
     cyl_v(L, sx - 2, 198, sx + 1, 206, MET, 1)
@@ -624,12 +697,12 @@ def L_main(place):
     L.put(dial, MET, 2); L.put(disc(sx, 215, 8.5), PAP, 4); L.put(disc(sx, 215, 8.5) & (YC > 217), PAP, 3)
     for a in range(-120, 121, 40):
         L.flat(rect(int(sx + math.sin(math.radians(a)) * 6.5), int(215 - math.cos(math.radians(a)) * 6.5), int(sx + math.sin(math.radians(a)) * 6.5), int(215 - math.cos(math.radians(a)) * 6.5)), INK)
-    L.flat(line([(sx, 215), (sx - 4, 210)]), SEALP); L.put(edge(dial, -1, -1), MET, 4)
+    L.put(edge(dial, -1, -1), MET, 4)
     L.put(rect(sx - 4, 225, sx + 4, 227), MET, 2); L.flat(rect(sx - 2, 228, sx + 2, 228), CYAN)
     place.append(dict(件='扫描的光', x=sx - 13, y=229, 说明='从 (%d,229) 往下张开到秤盘，画在 光 那层' % sx))
 
     # ---- 工位二：扣筒。上面一根装空筒的玻璃管，一只夹子夹着筒往下扣
-    cx2 = 274
+    cx2 = CX2
     tube = rect(cx2 - 14, 52, cx2 + 13, 188)
     L.put(rect(cx2 - 16, 186, cx2 + 15, 198), CRM, 4); L.put(rect(cx2 - 16, 186, cx2 + 15, 186), CRM, 6); L.put(rect(cx2 - 16, 197, cx2 + 15, 198), CRM, 2)
     L.put(rect(cx2 - 16, 190, cx2 + 15, 191), YEL, 4)
@@ -637,47 +710,24 @@ def L_main(place):
         L.put(rect(cx2 - 16, y, cx2 + 15, y + 2), MET, 3); L.put(rect(cx2 - 16, y, cx2 + 15, y), MET, 5)
         L.put(rect(cx2 + 16, y, cx2 + 24, y + 1), MET, 2)
     L.put(rect(cx2 + 24, 60, cx2 + 26, 186), MET, 2)               # 管子背后的支杆
-    # 夹子：两根导杆 + 两只爪
-    for x in (cx2 - 13, cx2 + 12):
-        L.put(rect(x, 199, x + 1, 222), MET, 4)
-    L.put(rect(cx2 - 15, 221, cx2 + 14, 224), YEL, 4); L.put(rect(cx2 - 15, 221, cx2 + 14, 221), YEL, 6); L.put(rect(cx2 - 15, 224, cx2 + 14, 224), YEL, 2)
-    L.put(rect(cx2 - 15, 225, cx2 - 13, 232), MET, 2); L.put(rect(cx2 + 12, 225, cx2 + 14, 232), MET, 2)
-
     # ---- 工位三：盖章。一只机械臂，头上是印章，刚从玻璃上抬起来
     ax = 344
     cyl_v(L, ax + 9, 198, ax + 13, 214, MET, 1)
     L.put(disc(ax + 11.5, 216.5, 4.5), YEL, 4); L.put(disc(ax + 11, 216, 1.6), MET, 1)
-    arm, t, s = band(ax + 11.5, 216.5, ax + 22, 238, 2.6)
-    L.put(arm, CRM, 4 + t)
-    L.put(disc(ax + 22.5, 238.5, 3.6), YEL, 4); L.put(disc(ax + 22, 238, 1.3), MET, 1)
-    arm2, t, s = band(ax + 22, 238.5, ax + 11, 250, 2.3)
-    L.put(arm2, CRM, 4 + t)
-    L.put(rect(ax + 6, 247, ax + 12, 255), MET, 2)
-    L.flat(rect(ax + 4, 246, ax + 5, 256), SEALP); L.put(rect(ax + 6, 247, ax + 6, 255), MET, 4)
     # 印泥盒吊在旁边
     box(L, ax + 26, 200, ax + 38, 207, MET, 2); L.flat(rect(ax + 28, 208, ax + 36, 209), SEALP)
 
-    # ---- 带子尽头：翻倒架 + 滚槽 + 顶杆
-    L.put(rect(404, 262, 462, 264), MET, 3); L.put(rect(404, 262, 462, 262), MET, 5)
-    for x in range(407, 460, 7):
-        L.put(disc(x + .5, 259.5, 2.6), MET, 2); L.put(rect(x - 1, 258, x - 1, 258), MET, 5)
-    L.put(rect(404, 265, 462, 270), CRM, 3); L.put(rect(404, 270, 462, 270), CRM, 1)
-    for x in (410, 452):
-        L.put(rect(x, 271, x + 3, FLOOR), MET, 2); L.put(rect(x, 271, x, FLOOR), MET, 3)
-    box(L, 406, FLOOR - 3, 458, FLOOR, MET, 1, bevel=False)
-    # 翻倒架：一只 L 形的托盘，轴在右下，正翻到一半
-    px, py = 429, 259
-    back_ = band(428.5, 259, 398, 228.5, 1.8)[0]
-    L.put(back_, YEL, 4); L.put(back_ & shift(back_, 1, -1) & shift(back_, -1, 1) & shift(back_, 0, 1), YEL, 2)
-    foot = band(427, 257.5, 445, 239.5, 1.8)[0]
-    L.put(foot, YEL, 3)
-    rod = band(416, 262, 412, 246, 1.3)[0]                       # 底下顶着托盘的小气缸
-    L.put(rod, MET, 4)
-    L.put(disc(px + .5, py + .5, 4.6), YEL, 4); L.put(disc(px, py, 1.6), MET, 1)
-    place.append(dict(件='翻倒架', 轴=[px, py], 说明='托盘绕轴转：立着 0°，倒下 90°（头朝左），图里是 45°'))
-    # 顶杆：一只横着的气缸，在滚槽上面，把躺倒的胶囊推进轮子的格子
-    cyl_h(L, 404, 240, 420, 247, CRM); L.put(rect(404, 240, 405, 247), YEL, 3); L.put(rect(419, 240, 420, 247), YEL, 3)
-    L.put(rect(421, 243, 428, 244), MET, 5); L.put(rect(428, 240, 430, 247), MET, 2)
+    # ---- 带子尽头：一张滚台（和带面一样高），翻倒臂的轴装在台边上，推板的滑轨在上面
+    L.put(rect(404, BTOP, 462, BTOP + 5), CRM, 3); L.put(rect(404, BTOP, 462, BTOP) & (noise(6, 81) > -.6), CRM, 6)
+    L.put(rect(404, BTOP + 5, 462, BTOP + 5), CRM, 1)
+    for x in range(407, 461, 6):
+        L.put(rect(x, BTOP + 2, x + 1, BTOP + 3), MET, 1); L.put(rect(x, BTOP + 2, x, BTOP + 2), MET, 4)
+    L.put(rect(408, BTOP + 6, 411, FLOOR), MET, 2); L.put(rect(408, BTOP + 6, 408, FLOOR), MET, 3)
+    box(L, 404, FLOOR - 3, 415, FLOOR, MET, 1, bevel=False)
+    L.put(line([(412, BTOP + 20), (424, BTOP + 6)], 2), MET, 2)
+    L.put(rect(374, 201, 474, 203), MET, 3); L.put(rect(374, 201, 474, 201), MET, 5); L.put(rect(374, 204, 474, 204), MET, 1)   # 推板的滑轨
+    for x in (374, 472):
+        L.put(rect(x, 198, x + 2, 206), MET, 2)
 
     # ---- 计数牌：吊在梁上的翻页牌
     bx0, by0, bx1, by1 = 146, 88, 228, 148
@@ -687,11 +737,6 @@ def L_main(place):
     L.put(rect(bx0 + 2, by0 + 2, bx1 - 2, by1 - 2), DARK, 2)
     L.put(rect(bx0, by0, bx1, by0), MET, 3)
     # 上排：这个月已经发了多少（青色）；下排：合同还差多少（粉红，前面一个减号）
-    def flap(x, y, ch, rgb):
-        L.put(rect(x, y, x + 10, y + 17), DARK, 0); L.put(rect(x, y, x + 10, y), DARK, 3)
-        L.put(rect(x, y + 8, x + 10, y + 8), DARK, 1)
-        digits(L, ch, x + 2, y + 4, rgb, 2)
-        L.put(rect(x, y + 8, x + 1, y + 8), DARK, 3); L.put(rect(x + 9, y + 8, x + 10, y + 8), DARK, 3)
     # 左边两个小图标：一只胶囊、一张合同
     L.put(rrect(bx0 + 6, by0 + 8, bx0 + 14, by0 + 22, 2), ramp((.66, .10, 205), (.86, .10, 195)), 1)
     L.put(rect(bx0 + 6, by0 + 8, bx0 + 14, by0 + 10), YEL, 4); L.put(rect(bx0 + 6, by0 + 20, bx0 + 14, by0 + 22), YEL, 4)
@@ -700,11 +745,7 @@ def L_main(place):
     for y in (38, 41, 44):
         L.flat(rect(bx0 + 8, by0 + y, bx0 + 12, by0 + y), INK)
     L.flat(rect(bx0 + 10, by0 + 47, bx0 + 12, by0 + 48), SEALP)
-    for i, ch in enumerate('0428'):
-        flap(bx0 + 22 + i * 13, by0 + 7, ch, CYAN)
     L.flat(rect(bx0 + 17, by0 + 42, bx0 + 20, by0 + 43), SEALP)
-    for i, ch in enumerate('9572'):
-        flap(bx0 + 22 + i * 13, by0 + 34, ch, SEALP)
     L.put(rect(bx0 + 4, by0 + 29, bx1 - 4, by0 + 29) & (noise(5, 3) > -.6), DARK, 3)
     place.append(dict(件='计数牌', x=bx0, y=by0, 说明='上排「本月已发」青色 0428，下排「合同还差」粉色 -9572；每格 11×18，可以一格一格翻'))
 
@@ -776,45 +817,6 @@ def L_main(place):
     return L
 
 
-def L_caps(place):
-    """传送带上的胶囊，一只一只都能单独挪。"""
-    L = Layer('caps')
-    # 空筒：玻璃管里摞着的
-    cx2 = 274
-    bk, fr = B.make_shell()
-    empty = B.over(bk, fr)
-    tb = np.zeros((137, 28, 4), np.uint8)
-    tb[:, :, :3] = (204, 232, 232); tb[:, :, 3] = 46
-    tb[:, 0] = (*B.GLASS_L, 255); tb[:, 27] = (*B.GLASS_R, 255); tb[:, 1, 3] = 120; tb[:, 24:27, 3] = 90; tb[:, 24:27, :3] = (150, 186, 204)
-    L.paste(tb, cx2 - 14, 52)
-    for k, y in enumerate(range(150, 30, -37)):
-        L.paste(empty, cx2 - 11, y)
-    for y in list(range(60, 92)) + list(range(104, 118)) + list(range(150, 176)):    # 管子上一道断开的反光
-        L.lit(rect(cx2 - 11, y, cx2 - 10, y), (250, 252, 248), .7)
-    # 工位一：秤盘上，还没装筒的宝宝（耳朵还竖着）
-    b0 = dict(B.BABIES[9], ears=('up', 'up'))
-    spr = B.make_baby(b0)
-    L.paste(spr, 232 - 11, BTOP - 4 - 32)
-    place.append(dict(件='宝宝', 宝宝=9, 在哪='秤盘', x=221, y=BTOP - 36))
-    # 工位二：筒扣到一半，耳朵开始被压弯
-    b1 = dict(B.BABIES[2], ears=('fold', 'up'))
-    L.paste(B.make_baby(b1), cx2 - 11, BTOP - 36)
-    L.paste(B.over(bk, fr)[:32], cx2 - 11, BTOP - 36 - 10)
-    L.paste(fr[32:], cx2 - 11, BTOP - 4)
-    place.append(dict(件='胶囊', 宝宝=2, 在哪='扣筒（筒还差 10 格落到底）', x=cx2 - 11, y=BTOP - 36))
-    # 工位三之后：盖了章的
-    for (x, n, tag) in [(322, 4, False), (374, 0, True)]:
-        L.paste(B.capsule(n, seal=True, tag=tag), x, BTOP - 36)
-        if tag:
-            L.paste(B.make_tag(n), x + 20, BTOP - 36 + 7)
-        place.append(dict(件='胶囊', 宝宝=n, 在哪='传送带', x=x, y=BTOP - 36, 吊牌=tag))
-    # 翻倒架上的一只：倒到一半
-    spr = rot_sprite(B.capsule(5, seal=True), 315)
-    L.paste(spr, 400, 213)
-    place.append(dict(件='胶囊', 宝宝=5, 在哪='翻倒架', x=400, y=213, 转=315))
-    return L
-
-
 # ================================================================ 成年人（占位，等人物线程定稿再换）
 def L_folk():
     L = Layer('folk_placeholder')
@@ -827,22 +829,246 @@ def L_folk():
     L.put(body | head | ears | armm, P, 1)
     L.put((body | head | ears | armm) & shift(body | head | ears | armm, 3, 2) & shift(body | head | ears | armm, 0, 3) & (XC < 186), P, 2)
     L.put(rect(160, 338, 206, 345) & body, P, 0)
+    L.a = np.roll(L.a, -10, 1); L.al = np.roll(L.al, -10, 1)
     return L
 
 
-# ================================================================ 光（发光的东西和光晕，单独一层，可以开关）
-def light_pass(img):
-    """直接画在拼好的图上：硬边的光晕。返回新图。"""
-    L = Layer(); L.a = img.copy(); L.al[:] = True
-    # 扫描的青光：一个往下张开的扇面
-    cone = poly([(230, 229), (234, 229), (245, 261), (219, 261)])
-    L.lit(cone, CYAN, .22); L.lit(poly([(231, 229), (233, 229), (239, 261), (225, 261)]), CYAN, .2)
-    # 铃铛灯的暖光
+# ================================================================ 前景
+def L_front():
+    L = Layer('front')
+    # 左下：一筐等着用的空胶囊，只是剪影
+    for (x, y) in [(3, 322), (22, 317), (41, 324)]:
+        L.put(rrect(x, y + 3, x + 15, y + 34, 2), FG, 3)
+        L.put(ell(x, y - 2, x + 15, y + 8) & rect(x, y - 2, x + 15, y + 3), FG, 1); L.put(rect(x, y + 3, x + 15, y + 4), FG, 1)
+        L.put(rect(x + 2, y + 7, x + 2, y + 16), FG, 3); L.put(rect(x + 2, y + 19, x + 2, y + 21), FG, 3)
+        L.put(rect(x + 13, y + 5, x + 15, y + 34), FG, 1)
+    crate = poly([(0, H), (0, 344), (60, 344), (64, H)])
+    L.put(crate, FG, 1); L.put(rect(0, 344, 60, 345), FG, 3)
+    for x in (8, 28, 48):
+        L.put(rect(x, 348, x + 1, H - 1), FG, 0)
+    L.put(rect(0, 362, 62, 363), FG, 0); L.put(rect(0, 364, 62, 364), FG, 2)
+    # 右下：栏杆和一截粗管子
+    L.put(rect(600, 372, W - 1, 375), FG, 1); L.put(rect(600, 372, W - 1, 372), FG, 3)
+    for x in range(604, W, 26):
+        L.put(rect(x, 372, x + 2, H - 1), FG, 1); L.put(rect(x, 372, x, H - 1), FG, 2)
+    L.put(rect(600, 388, W - 1, 389), FG, 1)
+    pipe = rect(310, 392, 600, H - 1)
+    L.put(pipe, FG, 1); L.put(rect(310, 392, 600, 393), FG, 3); L.put(rect(310, 394, 600, 396), FG, 2)
+    for x in (360, 470, 560):
+        L.put(rect(x, 389, x + 5, H - 1), FG, 2); L.put(rect(x, 389, x + 5, 389), FG, 3)
+    L.put(rect(62, 396, 310, H - 1), FG, 0)
+    # 右上角垂下来的两根缆线
+    L.put(curve([(W - 1, 20), (690, 60), (672, 40), (664, 0)], 3), FG, 1)
+    L.put(curve([(W - 1, 60), (704, 96), (700, 130)], 2), FG, 1)
+    L.put(rect(697, 130, 703, 138), FG, 2)
+    return L
+
+
+# ================================================================ 会动的零件
+def L_hood():
+    """带子的进口：宝宝从保温窝那边滑过来，罩子挡着，出来就落在秤盘上。"""
+    L = Layer('hood')
+    box(L, 198, 214, 219, BTOP - 1, CRM, 4, 6)
+    L.put(rect(217, 215, 219, BTOP - 1), CRM, 2)
+    kk = ((XC - YC) // 5).astype(int) % 2 == 0
+    hz = rect(200, 217, 216, 220)
+    L.put(hz & kk, YEL, 4); L.put(hz & ~kk, DARK, 1)
+    wear(L, rect(198, 214, 219, BTOP - 1), 12, .9, .3, 6)
+    for (x, y) in [(201, 225), (215, 225), (201, 256), (215, 256)]:
+        bolt(L, x, y, CRM, 1)
+    L.put(rrect(203, 232, 213, 242, 2), MET, 2); L.put(rrect(205, 234, 211, 240, 1), DARK, 1)
+    L.flat(rect(206, 235, 206, 237), (236, 246, 244))
+    paw(L, 206, 247, SEALP)
+    for k, y0 in enumerate((224, 236, 248)):                      # 出口的胶条，侧着看是几道短边
+        L.put(rect(220, y0, 220, y0 + 8), BELT, 1 + k % 2)
+    return L
+
+
+def L_tubeglass():
+    L = Layer('tube_glass')
+    L.flat(rect(CX2 - 14, 52, CX2 - 14, 188), B.GLASS_L); L.flat(rect(CX2 + 13, 52, CX2 + 13, 188), B.GLASS_R)
+    for y in list(range(60, 92)) + list(range(104, 118)) + list(range(150, 176)):
+        L.flat(rect(CX2 - 12, y, CX2 - 12, y), (240, 248, 246))
+    return L
+
+
+_SPR = {}
+
+
+def spr_full(i, seal):
+    k = ('f', i % len(B.BABIES), seal)
+    if k not in _SPR:
+        _SPR[k] = B.capsule(i % len(B.BABIES), seal=seal)
+    return _SPR[k]
+
+
+def spr_bare(i, squash):
+    """还没扣筒的宝宝，坐在胶囊的底座上。没被压着的时候耳朵是竖的。"""
+    k = ('b', i % len(B.BABIES), squash)
+    if k not in _SPR:
+        b = dict(B.BABIES[i % len(B.BABIES)])
+        if not squash:
+            b['ears'] = ('up', 'up')
+        out = B.make_baby(b)
+        out[32:] = B.make_shell()[1][32:]
+        _SPR[k] = out
+    return _SPR[k]
+
+
+def spr_shell():
+    if 'shell' not in _SPR:
+        bk, fr = B.make_shell()
+        _SPR['shell'] = B.over(bk, fr)[:32]
+    return _SPR['shell']
+
+
+def rot_any(spr, deg):
+    deg %= 360
+    if abs(deg - round(deg / 90) * 90) < .01:
+        return rot_sprite(spr, int(round(deg / 90) * 90) % 360)
+    return rot_sprite(spr, deg)
+
+
+def paste_img(img, spr, x, y, y_min=0, x_min=0):
+    """把一张 RGBA 小图混到拼好的图上（玻璃的半透明在这里才真的混色）。"""
+    h, w = spr.shape[:2]
+    x0, y0 = max(x_min, x), max(y_min, y); x1, y1 = min(W, x + w), min(H, y + h)
+    if x1 <= x0 or y1 <= y0:
+        return
+    sp = spr[y0 - y:y1 - y, x0 - x:x1 - x].astype(float)
+    a = sp[..., 3:4] / 255.
+    img[y0:y1, x0:x1] = (img[y0:y1, x0:x1] * (1 - a) + sp[..., :3] * a).round().astype(np.uint8)
+
+
+def paste_c(img, spr, cx, cy, deg=0):
+    sp = rot_any(spr, deg) if deg % 360 else spr
+    paste_img(img, sp, int(round(cx - sp.shape[1] / 2)), int(round(cy - sp.shape[0] / 2)))
+
+
+def put_layer(img, L):
+    img[L.al] = L.a[L.al]
+
+
+def counter(L, top, bot, blank=()):
+    """计数牌上的两排翻页数字。blank 里的格子（'t0'..'t3'、'b0'..'b3'）正翻到一半：只看得见一片侧着的页。"""
+    bx0, by0 = CNT
+    for row, (txt, rgb, yy) in enumerate([(top, CYAN, 7), (bot, SEALP, 34)]):
+        for i, ch in enumerate(txt):
+            x, y = bx0 + 22 + i * 13, by0 + yy
+            L.put(rect(x, y, x + 10, y + 17), DARK, 0); L.put(rect(x, y, x + 10, y), DARK, 3)
+            L.put(rect(x, y + 8, x + 10, y + 8), DARK, 1)
+            if ('tb'[row] + str(i)) in blank:
+                L.put(rect(x + 1, y + 7, x + 9, y + 9), DARK, 3); L.put(rect(x + 1, y + 7, x + 9, y + 7), MET, 4)
+            else:
+                digits(L, ch, x + 2, y + 4, rgb, 2)
+                L.put(rect(x, y + 8, x + 1, y + 8), DARK, 3); L.put(rect(x + 9, y + 8, x + 10, y + 8), DARK, 3)
+
+
+def tilt_center(phi):
+    """翻倒臂转到 phi 度时胶囊的中心。0 = 立着，90 = 躺倒（头朝左）。"""
+    a = math.radians(phi)
+    return QX + 6.5 * math.cos(a) - 13.5 * math.sin(a), QY - 6.5 * math.sin(a) - 13.5 * math.cos(a)
+
+
+def draw_dyn_back(L, st):
+    """画在胶囊后面的活动零件。"""
+    # 传送带的防滑条跟着带子走
+    off = int(round(st['belt'])) % 10
+    for x in range(BX_0 + 1 + off, BX_1, 10):
+        L.put(rect(x, BTOP + 1, x, BTOP + 3), BELT, 1)
+    # 秤的指针
+    a = math.radians(st['needle'])
+    L.flat(line([(SX, 215), (SX + math.sin(a) * 6.2, 215 - math.cos(a) * 6.2)]), SEALP)
+    L.put(disc(SX + .5, 215.5, 1.2), MET, 1)
+    # 气罐压力表的指针：-130°（空）到 +60°（红区）
+    a = math.radians(-130 + 190 * st['gauge'])
+    gx, gy = GAUGE
+    L.flat(line([(gx, gy), (gx + math.sin(a) * 6, gy - math.cos(a) * 6)]), INK)
+    # 盖章臂：肩膀固定在梁上，两节，手上是印章
+    sx_, sy_ = 355.5, 216.5
+    hx, hy = 364 - 10 * st['stamp'], BTOP - 9
+    l1, l2 = 24., 17.
+    d = math.hypot(hx - sx_, hy - sy_); d = min(d, l1 + l2 - .5)
+    a0 = math.atan2(hy - sy_, hx - sx_); a1 = math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))
+    ex, ey = sx_ + l1 * math.cos(a0 - a1), sy_ + l1 * math.sin(a0 - a1)
+    arm, t, s = band(sx_, sy_, ex, ey, 2.6); L.put(arm, CRM, 4 + t)
+    arm2, t, s = band(ex, ey, hx, hy, 2.3); L.put(arm2, CRM, 4 - t)
+    L.put(disc(sx_, sy_, 4.5), YEL, 4); L.put(disc(sx_ - .5, sy_ - .5, 1.6), MET, 1)
+    L.put(disc(ex, ey, 3.6), YEL, 4); L.put(disc(ex - .5, ey - .5, 1.3), MET, 1)
+    hx = int(round(hx))
+    L.put(rect(hx - 6, hy - 5, hx, hy + 4), MET, 2); L.put(rect(hx - 6, hy - 5, hx - 6, hy + 4), MET, 4)
+    L.flat(rect(hx - 8, hy - 6, hx - 7, hy + 5), SEALP)
+    # 翻倒臂的连杆（画在胶囊后面）
+    cx, cy = tilt_center(st['tilt'])
+    L.put(rect(446, 240, 448, BTOP - 1), MET, 2); L.put(rect(446, 240, 446, BTOP - 1), MET, 4)       # 耳轴的支座，立在滚台靠里的一边
+    L.put(line([(447, 250), (int(QX), int(QY))], 2), MET, 2)
+    # 推板：小车在滑轨上，底下吊着一块板
+    px = int(round(st['push']))
+    L.put(rect(px - 5, 205, px + 4, 210), CRM, 4); L.put(rect(px - 5, 205, px + 4, 205), CRM, 6); L.put(rect(px - 5, 210, px + 4, 210), CRM, 2)
+    L.put(rect(px - 3, 199, px - 2, 204), MET, 2); L.put(rect(px + 1, 199, px + 2, 204), MET, 2)
+    L.put(rect(px - 1, 211, px, 240), MET, 3); L.put(rect(px - 1, 211, px - 1, 240), MET, 4)
+    L.put(rect(px - 3, 240, px, 258), YEL, 3); L.put(rect(px - 3, 240, px - 3, 258), YEL, 5); L.put(rect(px + 1, 241, px + 2, 257), BELT, 1)
+
+
+def draw_dyn_front(L, st):
+    """画在胶囊前面的活动零件：扣筒的夹子、翻倒臂的卡箍。"""
+    cl = int(round(st['clamp']))
+    for x in (CX2 - 13, CX2 + 12):
+        L.put(rect(x, 199, x + 1, cl), MET, 4)
+    L.put(rect(CX2 - 15, cl, CX2 + 14, cl + 3), YEL, 4); L.put(rect(CX2 - 15, cl, CX2 + 14, cl), YEL, 6); L.put(rect(CX2 - 15, cl + 3, CX2 + 14, cl + 3), YEL, 2)
+    o = 0 if st['clamp_closed'] else 2
+    L.put(rect(CX2 - 15 - o, cl + 4, CX2 - 13 - o, cl + 11), MET, 2); L.put(rect(CX2 + 12 + o, cl + 4, CX2 + 14 + o, cl + 11), MET, 2)
+    if o:
+        L.put(rect(CX2 - 17, cl + 3, CX2 - 15, cl + 4), MET, 2); L.put(rect(CX2 + 14, cl + 3, CX2 + 16, cl + 4), MET, 2)
+    # 卡箍：抱着胶囊的腰。松开的时候只剩两头的小爪
+    phi = st['tilt']; a = math.radians(phi)
+    cx, cy = tilt_center(phi)
+    ux, uy = -math.sin(a), -math.cos(a)                     # 胶囊的「上」
+    wx, wy = math.cos(a), -math.sin(a)                      # 胶囊的「右」
+    mx, my = cx - ux * 7, cy - uy * 7
+    if st['grip']:
+        m = band(mx - wx * 12.5, my - wy * 12.5, mx + wx * 12.5, my + wy * 12.5, 1.6)[0]
+        L.put(m, YEL, 4); L.put(m & shift(~m, 1, 1), YEL, 2)
+    for sgn in (-1, 1):
+        ex, ey = mx + wx * 13 * sgn, my + wy * 13 * sgn
+        L.put(disc(ex + .5, ey + .5, 2.2), MET, 2)
+    L.put(disc(QX, QY, 3.6), YEL, 4); L.put(disc(QX - .5, QY - .5, 1.4), MET, 1)
+
+
+def belt_items(st):
+    """现在带子上有什么：[(宝宝序号, 样子, 左上角 x)]。样子：bare 光着、full 扣了筒、sealed 盖了章。"""
+    n, a = st['n'], st['adv']
+    P = [HID_X, SX - 11, CX2 - 11, STAMP_X, WAIT_X, U_X]
+    if a < 1:
+        kinds = ['bare', 'bare', 'full', 'sealed', 'sealed']
+        return [(n + 4 - k, kinds[k], P[k] + (P[k + 1] - P[k]) * a) for k in range(5)]
+    out = [(n + 4, 'bare', P[1]), (n + 3, 'cap', P[2]), (n + 2, 'sealed' if st['sealed'] else 'full', P[3]), (n + 1, 'sealed', P[4])]
+    return out
+
+
+def wheel_items(st):
+    """转轮里有什么：[(宝宝序号, 格子朝哪)]。刚推进去的在正左（270°），每转一格减 45°，转到 315° 的那只被打出去。"""
+    n, e = st['n'], st['wheel']
+    out = [(n - j, (270 - 45 * j - 45 * e) % 360) for j in range(1, 7)]
+    if st['fired']:
+        out = out[:-1]
+    if st['loaded']:
+        out.append((n, (270 - 45 * e) % 360))
+    return out
+
+
+# ================================================================ 光
+def light_pass(img, st):
+    L = Layer(); L.a = img; L.al[:] = True
+    if st['scan']:
+        cone = poly([(SX - 2, 229), (SX + 2, 229), (SX + 13, BTOP - 4), (SX - 13, BTOP - 4)])
+        L.lit(cone, CYAN, .22); L.lit(poly([(SX - 1, 229), (SX + 1, 229), (SX + 7, BTOP - 4), (SX - 7, BTOP - 4)]), CYAN, .2)
     L.glow(90, 257, (30, 20, 11), WARM, (.10, .12, .16))
-    # 炮闩的就绪灯
-    L.glow(WCX - 90 * D, WCY - 90 * D, (12, 7), CYAN, (.14, .18))
-    # 计数牌的数字发一点光
+    L.glow(WCX - 90 * D, WCY - 90 * D, (12, 7), CYAN if st['locked'] else (255, 150, 170), (.14, .18))
     L.lit(rect(144, 86, 230, 150), (150, 220, 220), .05)
+    if st['flash'] > 0:
+        L.lit(shaft_mask(), (255, 252, 236), st['flash'])
+        L.lit(poly([(290, 52), (408, 52), (640, FLOOR), (430, FLOOR)]), (255, 250, 232), st['flash'] * .22)
     return L.a
 
 
@@ -878,49 +1104,115 @@ def L_front():
 
 
 # ================================================================ 拼
-def build():
-    place = []
-    sky, far, back = L_sky(), L_far(), L_back()
-    cannon, wheel = L_cannon(), L_wheel()
-    wcaps, wfront = L_wheel_caps(place), L_wheel_front()
-    folk = L_folk()
-    main, caps = L_main(place), L_caps(place)
-    front = L_front()
-    # 大炮和轮子投在后墙上的影子（硬边，往右下偏）
-    sh = shift(cannon.al | wheel.al | wfront.al, 8, 10) & ~(cannon.al | wheel.al | wfront.al)
-    back.shade(sh, .80)
-    back.shade(shift(main.al & (YC < FLOOR), 5, 6) & ~main.al, .86)
-    # 炮闩压在轮子上的影子；轮子压在炮架上的影子
-    wheel.shade(shift(wfront.al, 3, 4) & ~wfront.al, .82)
-    cannon.shade(shift(wheel.al, 4, 5), .8)
-    order = [sky, far, back, cannon, wheel, wcaps, wfront, folk, main, caps, front]
-    return order, place
+def still_state():
+    """静态图用的姿势：循环里的一个瞬间（筒扣到一半、章正盖上、胶囊翻到一半）。"""
+    return dict(n=0, adv=1., belt=0., needle=-38., scan=True, gauge=.42, stamp=1., sealed=True,
+                held=10., capped=False, tube=0., clamp=BTOP - 31 - 10, clamp_closed=True,
+                tilt=45., grip=True, at_u=True, push=392., loaded=False, lying=None,
+                wheel=0., locked=True, fired=False, rec=0, flash=0., shake=(0, 0),
+                top='0428', bot='9572', blank=())
+
+
+class Stage:
+    """不动的层只画一遍，之后每一帧只重画会动的东西。"""
+
+    def __init__(s):
+        s.place = []
+        s.sky, s.far, s.back = L_sky(), L_far(), L_back()
+        s.cannon, s.barrel, s.cyl = L_cannon()
+        s.wfront, s.folk, s.main = L_wheel_front(), L_folk(), L_main(s.place)
+        s.hood, s.tubeglass, s.front = L_hood(), L_tubeglass(), L_front()
+        w0 = L_wheel(0.)
+        allm = s.cannon.al | s.barrel.al | s.cyl.al | w0.al | s.wfront.al
+        s.back.shade(shift(allm, 8, 10) & ~allm, .80)                      # 大炮和轮子投在后墙上的影子
+        s.back.shade(shift(s.main.al & (YC < FLOOR), 5, 6) & ~s.main.al, .86)
+        wsh = shift(w0.al, 4, 5)                                           # 轮子压在炮架和炮管上的影子
+        s.cannon.shade(wsh, .8); s.barrel.shade(wsh, .8); s.cyl.shade(wsh, .8)
+        s.hsh = shift(s.wfront.al, 3, 4) & ~s.wfront.al                    # 炮闩压在轮子上的影子
+        s.bg = stack([s.sky, s.far, s.back, s.cannon])
+        s._w = {}
+
+    def wheel(s, rot):
+        k = round(rot % 360, 2)
+        if k not in s._w:
+            w = L_wheel(k); w.shade(s.hsh, .82); s._w[k] = w
+        return s._w[k]
+
+    def frame(s, st, people=True):
+        rot = -45. * (st['n'] + st['wheel'])
+        img = s.bg.copy()
+        put_layer(img, recoil(s.barrel, st['rec'])); put_layer(img, s.cyl)
+        put_layer(img, s.wheel(rot))
+        for (i, ang) in wheel_items(st):
+            cx, cy = slot_xy(ang)
+            paste_c(img, spr_full(i, True), cx, cy, ang)
+        if st['lying'] is not None:                         # 躺在滚台上、正被推进格子的那一只
+            paste_c(img, spr_full(st['n'], True), st['lying'], BTOP - 11, 270)
+        L = Layer(); draw_glints(L, rot); put_layer(img, L)
+        put_layer(img, s.wfront)
+        L = Layer(); draw_lock(L, st['locked']); draw_gears(L, rot, st.get('jit', 0)); put_layer(img, L)
+        if people:
+            put_layer(img, s.folk)
+        for k in range(5):                                  # 玻璃管里摞着的空筒，一只一只往下掉
+            y = 150 - 37 * k + int(round(st['tube']))
+            if k == 0 and st['tube'] == 0:
+                continue
+            paste_img(img, spr_shell(), CX2 - 11, y, 52)
+        put_layer(img, s.main)
+        L = Layer(); draw_dyn_back(L, st); put_layer(img, L)
+        for (i, kind, x) in belt_items(st):
+            x = int(round(x)); y = BTOP - 36
+            if kind == 'bare':
+                paste_img(img, spr_bare(i, False), x, y, x_min=200)
+            elif kind == 'cap':
+                if st['capped']:
+                    paste_img(img, spr_full(i, False), x, y)
+                else:
+                    paste_img(img, spr_bare(i, st['held'] is not None and st['held'] < 6), x, y)
+            else:
+                paste_img(img, spr_full(i, kind == 'sealed'), x, y)
+        if st['held'] is not None:                           # 夹子夹着、正往下扣的那只空筒
+            paste_img(img, spr_shell(), CX2 - 11, BTOP - 36 - int(round(st['held'])))
+        if st['at_u']:
+            cx, cy = tilt_center(st['tilt'])
+            paste_c(img, spr_full(st['n'], True), cx, cy, -st['tilt'])
+        L = Layer(); draw_dyn_front(L, st); counter(L, st['top'], st['bot'], st['blank']); put_layer(img, L)
+        put_layer(img, s.hood); put_layer(img, s.tubeglass); put_layer(img, s.front)
+        return light_pass(img, st)
 
 
 def main_():
-    os.makedirs(os.path.join(OUT, '层'), exist_ok=True)
-    os.makedirs(os.path.join(OUT, '件'), exist_ok=True)
-    os.makedirs(os.path.join(OUT, '_preview'), exist_ok=True)
-    order, place = build()
-    for i, l in enumerate(order):
-        l.save(os.path.join(OUT, '层', '%02d_%s.png' % (i, l.name)))
-    img = light_pass(stack(order))
+    for d in ('层', '件', '_preview'):
+        os.makedirs(os.path.join(OUT, d), exist_ok=True)
+    S = Stage(); st = still_state()
+    img = S.frame(st)
     Image.fromarray(img).save(os.path.join(OUT, '_preview', '发射场_全图.png'))
     big(img, 2).save(os.path.join(OUT, '_preview', '发射场_全图_2倍.png'))
-    noppl = light_pass(stack([l for l in order if l.name != 'folk_placeholder']))
-    Image.fromarray(noppl).save(os.path.join(OUT, '_preview', '发射场_全图_不带人.png'))
+    Image.fromarray(S.frame(st, people=False)).save(os.path.join(OUT, '_preview', '发射场_全图_不带人.png'))
     for name, (x, y) in {'镜头_流水线': (150, 135), '镜头_转轮': (240, 135), '镜头_炮管': (200, 0)}.items():
         big(img[y:y + 270, x:x + 480], 3).save(os.path.join(OUT, '_preview', name + '_3倍.png'))
-    # 零件
+    # 分层：不动的层原样存；会动的东西合成一层「活动件」（静态图那个姿势），零件在 件/ 里
+    for old in os.listdir(os.path.join(OUT, '层')):
+        os.remove(os.path.join(OUT, '层', old))
+    dyn = Layer('moving')
+    draw_lock(dyn, True); draw_gears(dyn, 0.); draw_dyn_back(dyn, st); draw_dyn_front(dyn, st); counter(dyn, st['top'], st['bot'])
+    order = [S.sky, S.far, S.back, S.cannon, S.barrel, S.cyl, S.wheel(0.), S.wfront, S.folk, S.main, dyn, S.hood, S.tubeglass, S.front]
+    names = ['sky', 'far', 'back', 'cannon_frame', 'barrel', 'recoil_cylinders', 'wheel', 'wheel_front', 'folk_placeholder', 'main', 'moving_parts', 'hood', 'tube_glass', 'front']
+    for i, (l, nm) in enumerate(zip(order, names)):
+        l.save(os.path.join(OUT, '层', '%02d_%s.png' % (i, nm)))
     for i in range(len(B.BABIES)):
         Image.fromarray(B.make_baby(B.BABIES[i])).save(os.path.join(OUT, '件', '宝宝_%02d.png' % i))
     bk, fr = B.make_shell(); Image.fromarray(bk).save(os.path.join(OUT, '件', '胶囊_后壁.png')); Image.fromarray(fr).save(os.path.join(OUT, '件', '胶囊_前壁.png'))
     bk, fr = B.make_shell(seal=True); Image.fromarray(fr).save(os.path.join(OUT, '件', '胶囊_前壁_盖了章.png'))
     Image.fromarray(B.make_tag(0)).save(os.path.join(OUT, '件', '吊牌.png'))
-    json.dump(dict(画布=[W, H], 地面=FLOOR, 转轮=dict(圆心=[WCX, WCY], 半径=WR, 格子朝向_顺时针从上=ANG, 对着炮管的是=315),
-                   炮管=dict(从=[round(BX0), round(BY0)], 方向='左上 45°', 半宽=BH), 东西=place),
+    json.dump(dict(画布=[W, H], 地面=FLOOR, 带面=BTOP,
+                   转轮=dict(圆心=[WCX, WCY], 半径=WR, 格子朝向_顺时针从上=ANG, 对着炮管的是=315, 每个循环转=-45),
+                   齿轮=dict(齿圈=dict(齿数=RING_N, 节圆半径=RING_R), 小齿轮=dict(齿数=PIN_N, 节圆半径=round(PIN_R, 2), 圆心=[round(PCX, 1), round(PCY, 1)]),
+                           电机齿轮=dict(齿数=MOT_N, 节圆半径=round(MOT_R, 2), 圆心=[round(MCX, 1), round(MCY, 1)]), 说明='轮子转 1°，小齿轮反着转 5°，电机齿轮同向转 7.5°'),
+                   炮管=dict(从=[round(BX0), round(BY0)], 方向='左上 45°', 半宽=BH, 后坐='沿轴线往右下，最多 6 格'),
+                   工位=dict(进口=HID_X, 秤盘=SX - 11, 扣筒=CX2 - 11, 盖章=STAMP_X, 等候=WAIT_X, 翻倒=U_X, 翻倒臂的轴=[QX, QY]),
+                   计数牌=list(CNT), 东西=S.place),
               open(os.path.join(OUT, '件', '位置.json'), 'w'), ensure_ascii=False, indent=1)
-    # 十个宝宝的放大图
     n = 10
     sheet = np.zeros((B.CH + 8, (B.CW + 6) * n + 6, 3), np.uint8); sheet[:] = (150, 156, 176)
     for i in range(n):
