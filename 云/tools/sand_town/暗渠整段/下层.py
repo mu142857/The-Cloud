@@ -84,12 +84,38 @@ def 窖拱(B, 壁, 地):
     for x, r in ((8303, 2.2), (8308, 1.5), (8319, 1.8), (8360, 1.8)): W, c = 窗(B, 壁 & (Y < 地), x, g(x) - 1, 5); 着(W, c & (np.hypot(W.X - x, (W.Y - g(x) + 1.5) * 1.2) < r), .38 - .04 * (W.X > x), .060, 39)
     # 歪树干顶着剩下的半边拱
     杆(B, 壁, 8300, g(8300), 8309, 1112, 7, .365, 9890); 杆(B, 壁, 8306, 1140, 8319, 1111, 4, .345, 9891); 杆(B, 壁, 8292, 1110, 8327, 1107, 5, .385, 9892); 着(B, 壁 & (np.abs(X - 8307) < 4.6) & (np.abs(Y - 1138 + .25 * (X - 8307)) < 2.4), .345 + .055 * ((Y + (X * .4).astype(int)) % 2 < 1), .044, 54)
+缝x = lambda y: np.interp(y, [948, 962, 978, 996, 1014, 1034, 1052, 1072, 1090, 1104], [8224, 8221, 8223, 8214, 8211, 8203, 8204, 8196, 8193, 8192])
+def 窖光(B, 壁, 地):
+    """河床上裂了一道缝，一直裂到拱顶，掉了一块拱石，漏下来一束光。比两口梯子井弱一档"""
+    X, Y = B.X, B.Y; 中 = 缝x(Y) + 1.3 * wave(Y, 11, 9901) + .7 * wave(Y, 4.5, 9902); 宽 = np.interp(Y, [948, 960, 990, 1030, 1060, 1090, 1106], [1.2, 1.7, 2.6, 3.4, 4.4, 5.2, 6.4]) + .9 * wave(Y, 7, 9903) + .5 * wave(Y, 3.2, 9904)
+    顶 = np.interp(X, [8180, 8207, 8230], [952, 951, 949]); 缝 = 壁 & (np.abs(X - 中) < 宽) & (Y > 顶) & (Y < 1106 + 1.2 * wave(X, 5, 9905)); u = (X - 中) / 宽; 亮 = np.interp(Y, [950, 975, 1000, 1050, 1106], [.30, .40, .37, .34, .37])
+    着(B, 缝, .150 + (亮 - .150) * (np.abs(u + .1) < .62) + .055 * (np.abs(u + .1) < .26) + .020 * (bn(X, Y, 4, 7, 9906) > .2), .058, 48)
+    左, 右 = 壁 & ~缝 & np.roll(缝, -1, 1), 壁 & ~缝 & (np.roll(缝, 1, 1) | np.roll(缝, 2, 1)); 崖石.调(B, 左 & (Y > 986), -.045 + 0 * X); 崖石.调(B, 右 & (Y > 986), .050 + 0 * X); 崖石.调(B, (左 | 右) & (Y <= 986), -.050 + 0 * X)
+    for x, y, r in ((8207, 1003, 2.6), (8210, 1041, 2.2), (8198, 1064, 3.), (8188, 1083, 2.4)): W, c = 窗(B, 壁, x, y, 6); 着(W, c & (np.hypot((W.X - x) / r, (W.Y - y) / (r * .8)) < 1), .335 + .05 * (W.Y < y) - .03 * (W.X < x - 1), .054, 40)      # 缝里卡着的石头
+    for x, y0_, L, k in ((8198, 1060, 22, -.10), (8189, 1078, 30, .06), (8196, 1092, 19, .14)): t = Y - y0_; 着(B, 壁 & (t > 0) & (t < L) & (np.abs(X - x - k * t - 1.1 * np.sin(t * .4 + x)) < .6), .235, .048, 38)      # 顺着缝长下来的细根
+    # 光：从断口斜着往左落到石沿上，一档一档
+    t = np.clip((Y - 1100) / 90, 0, 1); 心 = 8191 - 13 * t; 半 = 4.5 + 9.5 * t; e = np.abs(X - 心 + .5 * wave(Y, 19, 9907)) / 半; 束 = 壁 & (Y > 1101) & (e < 1); k = np.floor((1 - e) * 4 + .6) / 4 * (.72 - .16 * t); 加 = 束[..., None] * k[..., None] * np.array([78, 58, 31]); q = B.a[..., :3].astype(float) + 加; B.a[..., :3] = np.clip(q, 0, 255).round().astype(np.uint8)
+    for r_, k in ((42, .10), (28, .10)): n = np.hypot((X - 8183) / r_, (Y - 1176) / (r_ * .8)) + .08 * bn(X, Y, 9, 6, 9908); 晕 = 壁 & (n < 1) & (Y > 1112); B.a[..., :3] = np.clip(B.a[..., :3] + 晕[..., None] * k * np.array([78, 52, 27]), 0, 255).round().astype(np.uint8)
+def 窖碎光(n=8):
+    """那束光落在水面上的几片碎光，横着晃。左上角 (8156, 1194)，每格 46×24"""
+    w, h = 46, 24; 全 = np.zeros((h, w * n, 4), np.uint8); r = np.random.default_rng(9911)
+    片 = [(r.uniform(-7, 7) * (1 + i * .05), 2 + i * 2, r.uniform(4, 9) * (1 - .035 * i), r.uniform(0, 6.28)) for i in range(10)]
+    for k in range(n):
+        for i, (dx, y, L, 相_) in enumerate(片):
+            p = 2 * math.pi * k / n + 相_; 长 = int(round(L * (.62 + .38 * math.sin(p)))); x = int(round(20 + dx + 1.6 * math.sin(p + 1)))
+            if 长 < 2: continue
+            x0_, x1_ = max(x - 长 // 2, 0), min(x + 长 - 长 // 2, w); 全[y, k * w + x0_:k * w + x1_] = (*KG.lab2rgb(np.array([[.74 - .030 * i, .018, .070]]))[0], 255)
+    return 全
 def 出():
     OUT.mkdir(parents=True, exist_ok=True); 件 = {}
     for 名, 块, x_, w_, 从, 画 in (('歇脚', 2, 1490, 130, 930, 歇脚), ('漏', 4, 3694, 136, 850, 漏)):
         a, s = 底块(块, x_, w_); 补 = np.zeros((560, w_, 4), np.uint8); B = Board(x_, 560, w_, 560); B.a[...] = a; 地 = np.broadcast_to(沿线(s, 从 - 560) + 560, a.shape[:2]); 画(B, ~s & (a[..., 3] > 0), 地); 裁(B, (B.a != a).any(-1), 名, 件, ('cliff 上面、小东西下面', ['cliff', 1]), OUT)
     a = np.array(Image.open(CL / 'cloud_steam/art/newlook/areas/sand_ji_x3/main.png').convert('RGBA'))[1060 - 420:1200 - 420, 8150 - 7695:8370 - 7695]; B = Board(8150, 1060, 220, 140); B.a[...] = a; 地 = np.broadcast_to(np.interp(np.arange(8150, 8370), [7940, 8370], [1185, 1192]).round() + 0, a.shape[:2]); 窖拱(B, B.Y < 地, 地); m = (B.a != a).any(-1); ys, xs = np.where(m); y0_, y1_, x0_, x1_ = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; o = np.where(m[..., None], B.a, 0)[y0_:y1_, x0_:x1_]
     Image.fromarray(o.astype(np.uint8)).save(OUT / '窖拱.png'); 件['窖拱'] = dict(镇=[8150 + int(x0_), 1060 + int(y0_)], 大小=[int(x1_ - x0_), int(y1_ - y0_)], 层='主层上面、人后面', over=['main', 1])
+    a = np.array(Image.open(CL / 'cloud_steam/art/newlook/areas/sand_ji_x3/main.png').convert('RGBA'))[940 - 420:1200 - 420, 8130 - 7695:8260 - 7695]; B = Board(8130, 940, 130, 260); B.a[...] = a; q = 件['窖拱']; 叠 = Image.fromarray(B.a.astype(np.uint8)); 叠.alpha_composite(Image.open(OUT / '窖拱.png').crop((0, 0, 8260 - q['镇'][0], q['大小'][1])), (q['镇'][0] - 8130, q['镇'][1] - 940)); a = np.array(叠); B.a[...] = a
+    地 = np.broadcast_to(np.interp(np.arange(8130, 8260), [7940, 8370], [1185, 1192]).round() + 3, a.shape[:2]); 窖光(B, (B.Y < 地) & (a[..., 3] > 0), 地); m = (B.a != a).any(-1); ys, xs = np.where(m); y0_, y1_, x0_, x1_ = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    Image.fromarray(np.where(m[..., None], B.a, 0)[y0_:y1_, x0_:x1_].astype(np.uint8)).save(OUT / '窖光.png'); 件['窖光'] = dict(镇=[8130 + int(x0_), 940 + int(y0_)], 大小=[int(x1_ - x0_), int(y1_ - y0_)], 层='主层上面、人后面，排在窖拱后头', over=['main', 1])
+    Image.fromarray(窖碎光()).save(OUT / '窖碎光.png'); 件['窖碎光'] = dict(镇=[8156, 1194], 大小=[46, 24], 格=8, 每格秒=.1, 层='人后面，排在 水窖_水 后头', over=['main', 1])
     Image.fromarray(漏水()).save(OUT / '漏水.png'); 件['漏水'] = dict(镇=[3766 + 640, 808 - 1960], 大小=[50, 87], 格=8, 每格秒=.1, 层='人后面', over=['main', 1]); Image.fromarray(入渠()).save(OUT / '落水.png'); 件['落水'] = dict(镇=[4445 - 21, -1066], 大小=[38, 6], 格=8, 每格秒=.1, 层='水上面', over=['main', 8]); 件['小东西'] = dict(拿掉=[], 挪={})
     (OUT / '位置.json').write_text(json.dumps(件, ensure_ascii=False, indent=1)); print({k: (v.get('镇'), v.get('大小')) for k, v in 件.items()})
 if __name__ == '__main__': 出()

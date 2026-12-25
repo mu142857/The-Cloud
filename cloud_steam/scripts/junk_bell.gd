@@ -1,7 +1,7 @@
 extends Node2D
 ## 老瘪棚里挂着的铜铃，下午和傍晚。他背对着门理货，不回头，只听。鼓楼敲鼓的那一下铃响他听不出来，跟着鼓一下一下把绳松开。
 ## 鼓：一回三下，第三下最重，拍子和声音都归 drum.gd。每一下棚顶掉灰，挂着的锅和铃跟着颤。
-## 按 E 离鼓点 SLACK 秒以内：绳结松了 → 铃滑下来一截 → 抱走。一下只算一次，做到哪步停在哪步，走开了回来接着做。
+## 按 E 离鼓点 SLACK 秒以内：绳结松了 → 铃滑下来一截 → 抱走。一下只算一次，做到哪步停在哪步，走开了、换了图、读了档，回来都接着做。
 ## 没按中：铃响，他停下手听 LISTEN 秒。这中间再响一声，他把铃摘下来搁在腿上；她出门再进来，铃就挂回去了，绳也重新系好。
 ## 连着错两回，后面的灰掉得大些，锅也晃得大些，直到按中。
 ## 拿到了：存档记 robbed_laobie。他把挂着的挨个摇一遍。下回挂出来的那只铃里塞了布，不响，随时能拿。
@@ -14,6 +14,7 @@ const HOUSE := "sand_ji_x3/bie"
 const WHO := "laobie"
 const WHAT := "copper_bell"
 const FLAG := "robbed_laobie"
+const KNOTS := "bell_knots"              # memory 里记松了几道，跟包一起存
 const BEAT := preload("res://scripts/drum.gd")
 const HITS := BEAT.HITS                  # 鼓的拍子、声音都在 drum.gd
 const ROUND := BEAT.ROUND
@@ -73,6 +74,8 @@ func _ready() -> void:
 	_dust.draw.connect(_draw_dust)
 	add_child(_dust)
 	_stuffed = main.flag(FLAG)
+	done = clampi(int(main.memory.get(KNOTS, 0)), 0, 2)      # 上回松到哪一道，换过图、读过档也接着
+	_slid = float(SLIP) if done >= 2 else 0.0
 
 # ---------------------------------------------------------------- 按键
 func _stock() -> int:
@@ -123,8 +126,14 @@ func _press() -> void:
 	_wrong = 0
 	if done >= 2: _take()
 	else:
-		done += 1
+		_untie(done + 1)
 		_bell.y += 0.8
+
+func _untie(n: int) -> void:
+	done = n
+	if n > 0: main.memory[KNOTS] = n
+	else: main.memory.erase(KNOTS)
+	main.save_soon()
 
 func _ring() -> void:
 	var law: Node = main.people.law
@@ -152,6 +161,7 @@ func _take() -> void:
 		_full = 2.0
 		return
 	law.sfx("pickup")
+	main.memory.erase(KNOTS)                    # 拿走了；done 留着，等她出门再归位
 	_fly = 0.0
 	_ear = 0.0
 	_go(GONE)
@@ -215,7 +225,7 @@ func _tidy() -> void:
 	_left = true
 	_let()
 	if state != HANG:                       # 摘下来的挂回去；拿走了的，还有就换一只塞了布的
-		done = 0
+		_untie(0)
 		_slid = 0.0
 		_go(HANG)
 	_stuffed = main.flag(FLAG)

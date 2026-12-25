@@ -214,7 +214,7 @@ func set_flag(key: String, on: bool) -> void:
 	flags[key] = on
 	if area: area.refresh_gates()
 
-const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "pots"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、岔渠底的罐口下回说第几句、菜窖那只手给到第几样
+const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "bell_knots", "pots"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、岔渠底的罐口下回说第几句、菜窖那只手给到第几样、老瘪的铃松了几道
 var _unsaved := false
 
 func load_save() -> void:
@@ -225,8 +225,8 @@ func load_save() -> void:
 	var disk: Dictionary = SAVE.read(save_to)
 	var got: Variant = disk.get("opened", [])
 	for k: String in KEPT: memory.erase(k)
-	memory["slept"] = int(disk.get("slept", 0))       # 在客栈睡过几觉。睡过以后天自己走，走到第几段另外记着（day.gd）
-	memory["day"] = int(disk.get("day", 0)) if disk.get("day", 0) is float else 0
+	memory["slept"] = int(disk.get("slept", 0))       # 在客栈睡过几觉。睡过以后天自己走，走到第几段一直记着，-1 = 没记过（day.gd）
+	memory["day"] = int(disk.day) if disk.get("day") is float else -1
 	memory.opened = got.map(func(k): return str(k)) if got is Array else []
 	if eco != null and eco.from_save(disk.get("economy")):
 		var kept: Variant = disk.get("kept", {})
@@ -248,7 +248,8 @@ func save_game() -> void:
 	var part := {"opened": memory.opened, "kept": {}}
 	for k: String in KEPT: if memory.has(k): part.kept[k] = memory[k]
 	if eco != null: part["economy"] = eco.to_save()
-	if int(memory.get("slept", 0)) > 0: part.merge({"slept": memory.slept, "day": memory.day})
+	if int(memory.get("slept", 0)) > 0: part["slept"] = memory.slept
+	if int(memory.get("day", -1)) >= 0: part["day"] = memory.day
 	if not SAVE.write(part, save_to): push_warning("存档没写成：" + save_to)
 
 ## 这一帧做完再写：捡一件东西，先进包、再记「地上没了」，两样都改好了才存。包一变自己会叫（economy.gd 的 changed），只改 memory 的要自己叫一声
@@ -566,6 +567,7 @@ func _door_label(d: Dictionary) -> String:
 
 ## 左下角：会躲的角色一直显示键位；站在能往下 / 能选路的地方，再加上 ↓、↑ 现在能干什么
 func hint_text() -> String:
+	if area.has_node("拉坯") and area.get_node("拉坯").quiet(): return ""          # 站在转盘跟前、扶着泥，一个字都不出
 	var out := PackedStringArray()
 	if player.look.can_hide():
 		if player.look.hide_state() == player.look.HIDDEN: return word("hint_hidden")
@@ -580,7 +582,7 @@ func hint_text() -> String:
 	if not way.is_empty(): out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
 	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
 	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
-	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "客栈的铺盖", "拉坯"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
+	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "客栈的铺盖"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
 	out.append_array(people.law.hints())                            # 摊前、查人的桌边
 	return "   ".join(out)
 

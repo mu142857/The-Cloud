@@ -49,6 +49,7 @@ var _front: Node2D
 var _pic: Texture2D
 var _kit: Dictionary = {}
 var _knot: Texture2D
+var _wheel: Texture2D                  # 轮子，没有就用大缸.png 里画死的
 var _clerk: Node2D
 var _say_t: float = 0.0                # 刚说过话，等一会儿再能问
 
@@ -65,6 +66,7 @@ func build(l: Node) -> bool:
 	if ResourceLoader.exists(KIT + "大缸.png") and FileAccess.file_exists(KIT + "大缸.json"):
 		_pic = load(KIT + "大缸.png")
 		_kit = JSON.parse_string(FileAccess.get_file_as_string(KIT + "大缸.json"))
+	if _kit.has("轮") and ResourceLoader.exists(KIT + "轮.png"): _wheel = load(KIT + "轮.png")
 	if ResourceLoader.exists(KIT + "绳扣.png"): _knot = load(KIT + "绳扣.png")
 	_survey()
 	x = float(spec.home)
@@ -281,6 +283,7 @@ func _draw_back() -> void:
 	var f: Vector2 = _foot()
 	if not _kit.is_empty():
 		_cel(_back, 0)
+		_wheels()
 		return
 	var jar: Texture2D = load(STAND_IN)
 	_back.draw_texture(jar, f - Vector2(roundf(jar.get_width() / 2.0), jar.get_height()))
@@ -298,12 +301,32 @@ func _draw_front() -> void:
 func _cel(on_: Node2D, row: int) -> void:
 	var size: Vector2 = area.v(_kit["格"])
 	var col: int = roundi(lean * (int(_kit["歪几列"]) - 1))
+	if col == 0 and _flat() > 0: col = _flat()
 	on_.draw_texture_rect_region(_pic, Rect2(_foot() - area.v(_kit["脚"]), size), Rect2(Vector2(col * size.x, row * size.y), size))
 
-## 桌上的章和绳扣，law.gd 画桌子的时候叫。k = 解到几成
-func draw_knot(on_: Node2D, at: Vector2, k: float) -> void:
+## 车是照坡画的（每 6 格高 1 格），到了平地换平的。大缸.json 的「平」= [半平那列, 全平那列]；0 = 在坡上，或者没有平的图
+func _flat() -> int:
+	if not _kit.has("平"): return 0
+	var steep: float = (ground(x - 20.0) - ground(x + 20.0)) / 40.0
+	return 0 if steep >= 0.12 else int(_kit["平"][0 if steep > 0.05 else 1])
+
+## 轮.png 横排几格，盖在画死的轮子上，走多远转多少。大缸.json 的「轮」：格、在（每只左上角离脚多远）、几格、一格走（几像素换一格）
+func _wheels() -> void:
+	if _wheel == null or _flat() > 0: return                      # 平的那两列轮子是画死的
+	var q: Dictionary = _kit["轮"]
+	var size: Vector2 = area.v(q["格"])
+	var c: int = posmod(floori(x / float(q["一格走"])), int(q["几格"]))
+	for p: Array in q["在"]: _back.draw_texture_rect_region(_wheel, Rect2(_foot() + area.v(p), size), Rect2(Vector2(c * size.x, 0), size))
+
+## 章放在桌子右头，别的东西占着左边两格
+func stamp_at(desk: Rect2) -> Vector2:
+	return desk.position + Vector2(desk.size.x - 6.0, 0)
+
+## 桌上的章和绳扣，law.gd 画桌子的时候叫。绳子横过整张桌子。k = 解到几成
+func draw_knot(on_: Node2D, desk: Rect2, k: float) -> void:
 	if not self.on(): return
-	law._put_icon(on_, "stamp", at)
+	law._put_icon(on_, "stamp", stamp_at(desk))
+	var at: Vector2 = desk.position + Vector2(roundf(desk.size.x / 2.0), 0)
 	if _knot != null:
 		var w: float = _knot.get_width() / 3.0
 		var c: int = 0 if k <= 0.0 else 1 if k < 0.7 else 2                # 拴着、解到一半、快开了

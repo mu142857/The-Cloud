@@ -1039,7 +1039,13 @@
     "afternoon": 2,
     "evening": 1
    },
-   "way": "两边都有"
+   "way": "两边都有",
+   "clear": [
+    [
+     2130,
+     2288
+    ]
+   ]
   },
   {
    "id": "药铺前",
@@ -1411,6 +1417,19 @@
   }
  ],
  "keepers": [
+  {
+   "shop": "织毯架",
+   "x": 2188,
+   "y": 919,
+   "when": [
+    "morning",
+    "noon",
+    "afternoon",
+    "evening"
+   ],
+   "facing": 1,
+   "look": 7
+  },
   {
    "shop": "桥头早饭",
    "x": 986,

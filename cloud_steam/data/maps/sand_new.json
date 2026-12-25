@@ -214,6 +214,7 @@
    }
   },
   "sand_ji_x2": {
+   "hide": ["木廊的麻袋"],
    "houses": {"xin": {"at": [154, -32]}},
    "props": {
     "摊_代写信的窗口": {"at": [211, 50]},
@@ -253,7 +254,10 @@
    }
   },
   "sand_ji_x5": {
-   "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}]
+   "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
+   "more": [
+    {"after": "窖里的菜筐一", "id": "菜窖_亮着的墙洞", "at": [540, 83], "zone": "under", "carry": false, "mimic": false}
+   ]
   }
  },
  "views": {

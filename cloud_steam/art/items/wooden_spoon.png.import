@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dytq381o1e0gn"
-path="res://.godot/imported/木廊的麻袋.png-ffe98ba01855b4f00f0fe6cef8796f73.ctex"
+uid="uid://dwa3vhex222pt"
+path="res://.godot/imported/wooden_spoon.png-81228260757accb32c86c897ae55861d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/newlook/areas/sand_ji_x2/props/木廊的麻袋.png"
-dest_files=["res://.godot/imported/木廊的麻袋.png-ffe98ba01855b4f00f0fe6cef8796f73.ctex"]
+source_file="res://art/items/wooden_spoon.png"
+dest_files=["res://.godot/imported/wooden_spoon.png-81228260757accb32c86c897ae55861d.ctex"]
 
 [params]
 

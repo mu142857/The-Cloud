@@ -89,11 +89,12 @@ class 她:
     X = 盘 - 31
     def __init__(s):
         b = s.b = 真.body([1.] * 401, -200); b.facing = 1; b.put(真.V2(0, 0)); [b.walk(1 / 60, 真.V2(0, 0), 0., 0, False) for _ in range(60)]
-        s.k = s.lean = s.late = 0.; s.near = np.array([盘 - 21., 地 - 盘高 - 4]); s.far = np.array([盘 - 17., 地 - 盘高 - 14]); s.out = s.on = False; s._c = {}
-    def step(s, m, dt=1 / 60):
-        l, r = np.array([盘 - 21., 地 - 盘高 - 4 - 3 * (m.state == "塌")]), np.array([盘 - 17., 地 - 盘高 - 14]); s.out = m.state == "拉"; s.on = m.state != "收"
-        if s.out: c, R_ = 样子(m); j = min(len(c) - 1, int(m.hand * len(c))); y = 地 - 盘高 - j; l = np.array([盘 + c[j] - R_[j] - (0 if m.push > 0 else 3.4 if m.push < 0 else 1.6), y]); r = np.array([盘 + c[j] + R_[j] + (0 if m.push < 0 else 3.4 if m.push > 0 else 1.6), y - 2])
-        q = 1 - math.exp(-dt * 16); s.near += (l - s.near) * q; s.far += (r - s.far) * q; pull = .55 if m.push < 0 else .3 if m.push == 0 else .12
+        s.k = s.lean = s.late = 0.; s.near = np.array([盘 - 21., 地 - 盘高 - 4]); s.far = np.array([盘 + 1., 地 - 盘高 - 3]); s.out = s.on = False; s._c = {}
+    def step(s, m, dt=1 / 60, 手="扶"):
+        """手：扶 = 正拉着；搭 = 站在跟前还没按，近的那条自己搭上去；放 = 撒手"""
+        l, r = np.array([盘 - 21., 地 - 盘高 - 4 - 3 * (m.state == "塌")]), np.array([盘 + 1., 地 - 盘高 - 3]); s.手 = 手; s.out = m.state == "拉" and 手 == "扶"; s.on = m.state != "收" and 手 != "放"
+        if s.out or 手 == "搭": c, R_ = 样子(m); j = min(len(c) - 1, int(m.hand * len(c))); y = 地 - 盘高 - j; l = np.array([盘 + c[j] - R_[j] - (0 if m.push > 0 else 3.4 if m.push < 0 else 1.6), y]); r = np.array([盘 + c[j] + R_[j] + (0 if m.push < 0 else 3.4 if m.push > 0 else 1.6), y - 2])
+        q = 1 - math.exp(-dt * 16); s.near += (l - s.near) * q; s.far += (r - s.far) * q; pull = .12 if 手 == "搭" else .55 if m.push < 0 else .3 if m.push == 0 else .12
         s.k = min(1, s.k + dt / .5) if s.on else max(0, s.k - dt / .22); was = s.lean; s.lean += ((pull * 3 if s.on else 0) - s.lean) * (1 - math.exp(-dt * 14)); s.late += (max(-1, min(1, (s.lean - was) / dt * .12)) - s.late) * (1 - math.exp(-dt * 12))
         s.b.grab = 真.V2(s.near[0] - s.X, s.near[1] - 地 + 1) if s.k > 0 else 真.V2(1e18, 1e18); s.b.narrow = .75; s.b.walk(1 / 60, 真.V2(0, 0), 0., 0, False)
     def cell(s, n): 
@@ -106,8 +107,8 @@ class 她:
         H.draw_tube(im, [complex(*(f + (tip - f) * u + [0, math.sin(u * math.pi) * sag])) + d for u in np.linspace(0, 1, 30)], False, -99, None, 1.6); 贴(A, 晒(im), s.X - H.CO[0], 地 - 1 - H.CO[1])
         if s.k > .5: 贴(A, 晒(s.cell((i + 4, 8))), s.X - 92, 地 - 1 - 100)
     def tube(s, A, a=0):
-        f = complex(s.X + 6, 地 - 1 - 19); g = complex(*s.far); P = [H.bez(f, f + complex(12, -16), g + complex(-13, -9), g, i / 32) for i in range(33)]; e = g
-        for i in range(5): w = .5 + .42 * i; e += complex(math.cos(w) * .4, math.sin(w)) * .9; P.append(e)
+        f = complex(s.X + 6, 地 - 1 - 21); g = complex(*s.far); P = [H.bez(f, f + complex(26, -3), g + complex(9, 10), g, i / 32) for i in range(33)]; e = g
+        for i in range(5): w = .4 + .42 * i; e -= complex(math.sin(w), math.cos(w) * .7) * .9; P.append(e)
         for n in range(3):
             for i in range(a, len(P)): 圆(A, P[i].real, P[i].imag + (.5, 0, -.8)[n], 3.6 - 2.1 * i / len(P) - (0, .7, 1.7)[n], 臂色[n])
 def 贴(A, q, x, y):
@@ -123,7 +124,7 @@ class 水:
 轮 = np.array(I.open(云 / "art/sand_town/小游戏/拉坯/转盘.png").convert("RGBA")) if (云 / "art/sand_town/小游戏/拉坯/转盘.png").exists() else None
 def 一格(m, g, w):
     A = 底.copy(); c, r = 样子(m)
-    if g.on: g.tube(A)
+    if g.on and g.手 == "扶": g.tube(A)
     i = int(m.rot % (1 / 6) * 48) % 8; q = 轮[:, i * 46:i * 46 + 46].astype(int); X, Y = 盘 - CAM[0] - 23, 地 - CAM[1] - 21; z = A[Y:Y + 23, X:X + 46]; z[:] = (z * (1 - q[..., 3:] / 255) + q[..., :3] * (q[..., 3:] / 255)).astype(np.uint8)
     画泥(A, 盘 - CAM[0], 地 - 盘高 - CAM[1] - 1, c, r, m.rot, max(0., min(1., (m.q - .25) * 2.2)) if m.H > 12.5 else 0., 1., m.hand * m.H if m.state == "拉" else None, 1. if m.state != "收" else max(.6, 1 - m.st * .3))
     if g.out: g.tube(A, 30)
@@ -148,6 +149,10 @@ def 玩(seed, delay, wrong=True, 看=None, 尾=2.6):
         if 看: 看(m, g, w, n)
     return m
 框 = (78, 92, 238, 192)
+def 存(F, 名, w=640, h=400):
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", "20", "-i", "-", "-filter_complex", "split[a][b];[a]palettegen=max_colors=200:stats_mode=diff[p];[b][p]paletteuse=dither=none", str(OUT / 名)], stdin=subprocess.PIPE)
+    for a in F: p.stdin.write(a.resize((w, h), 0).tobytes())
+    p.stdin.close(); p.wait(); print(名, len(F))
 if __name__ == "__main__":
     F = []; 要 = [("泥往右歪", lambda m: m.state == "拉" and m.a > .3), ("跟着往右按，越扶越歪", lambda m: m.state == "拉" and m.a > .85), ("塌了，满姨睁一只眼", lambda m: m.state == "塌" and m.st > .4), ("伸手在右边一托", lambda m: m.state == "托" and m.st > .75), ("泥正了，她接着睡", lambda m: m.taught and m.st > 1.4), ("第一截：慢慢倒", lambda m: m.k == 0 and m.H > 17 and m.push), ("第二截：两下一停", lambda m: m.k == 1 and m.H > 26 and m.push), ("第三截：手忙脚乱", lambda m: m.k == 2 and m.H > 35 and abs(m.a) > .3 and m.push), ("转盘停了，她看一眼", lambda m: m.state == "收" and m.st > 1.6)]; 刻 = []
     def 看(m, g, w, n):
@@ -155,6 +160,4 @@ if __name__ == "__main__":
         if len(刻) < len(要) and 要[len(刻)][1](m): 刻.append((要[len(刻)][0], 一格(m, g, w).crop(框)))
     m = 玩(4, .25, True, 看); print(m.名(), round(m.all, 1), "秒", len(刻)); board(刻, OUT / "拉坯九刻.png", cols=3, sc=4)
     if FILM:
-        p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "640x400", "-r", "20", "-i", "-", "-filter_complex", "split[a][b];[a]palettegen=max_colors=200:stats_mode=diff[p];[b][p]paletteuse=dither=none", str(OUT / "拉坯.gif")], stdin=subprocess.PIPE)
-        for a in F: p.stdin.write(a.resize((640, 400), 0).tobytes())
-        p.stdin.close(); p.wait(); print("拉坯.gif", len(F))
+        存(F, "拉坯.gif")

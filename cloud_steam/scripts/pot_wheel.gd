@@ -1,9 +1,10 @@
 extends Node2D
-## 满姨铺子里的转盘：满姨趴在边上睡着，泥搁在盘上。站到转盘左边按 E 替满姨扶一会儿，只用左右两个键，没有字，也没有进度条。
+## 满姨铺子里的转盘：满姨趴在边上睡着，泥搁在盘上。在转盘左边站住，她的触手自己搭到泥上，盘子跟着慢慢转；这时按 E 就替满姨扶，只用左右两个键。
+## 从头到尾一个字都不出（main.gd 的 hint_text() 问 quiet()），也没有进度条。
 ## 泥往哪边歪就往另一边推（clay.gd）。头一回跟着歪的那边按，塌了，满姨睁一只眼，伸手在另一边托一下，接着睡。
 ## 转盘自己停下来就算做完，歪的也收。形状一层一层存进 memory.pots（main.gd 的 KEPT），以后镇上看得见（my_pots.gd）。
 ## 做完当场换一只现成烧好的带走（够高的给陶罐，矮的给碗；包满了就没有），陶罐能跟阿瓢换把手（economy.json 的 swaps）。她拉的那只留下进窑。
-## 开局能做一只，以后每清一台大机器能再做一只；没得做的时候盘上没有泥。扶着的时候再按 E、跳、躲都是撒手不做了，泥还是那坨。
+## 开局能做一只，以后每清一台大机器能再做一只；没得做的时候盘上没有泥。扶着的时候再按 E、跳、躲都是撒手走开，泥歪着留在盘上，慢慢停（clay.rest），回来接着扶。
 ## 图：../云/tools/sand_town/小游戏/转盘.py 出的转盘八格；泥是 clay.gdshader 画的。近处那条触手是主角自己的（look.hauling），远的那条从泥后头绕过去，这里画。
 ## 没有图、没有拉坯铺的地图自己走掉。main.gd 的 load_area() 里建。
 
@@ -24,6 +25,8 @@ const WET := Color8(190, 127, 92)
 const SLEEP := [0, 1, 2, 3]
 const WAKE := 0.7                                 # 转盘停稳要这么久，满姨睁眼看看
 const OVER := 2.4
+const STILL := 0.35                               # 站住这么久，触手搭上去
+const NUDGE := 0.3                                # 搭着的时候盘子一秒转几圈
 const JAR := 30                                   # 长过这么多层算罐子，不到的算碗
 
 var area: Node2D
@@ -42,6 +45,7 @@ var _hum: AudioStreamPlayer
 var _was_push := 0
 var _tone := Color.WHITE
 var _tick := 0.0
+var _wait := 0.0                                  # 在跟前站住几秒了
 
 func _ready() -> void:
 	area = get_parent() as Node2D
@@ -109,14 +113,14 @@ func near() -> bool:
 	var f: Vector2 = p.feet() - position
 	return absf(f.x - STAND) < REACH and absf(f.y - WHEEL.y) < 8.0
 
-func hints() -> PackedStringArray:
-	return PackedStringArray([main.word("hint_clay")]) if near() else PackedStringArray()
+func quiet() -> bool: return on or near()
 
 func _physics_process(dt: float) -> void:
 	if _tex == null: return
 	if on: _hold(dt)
 	elif near() and main.player.tapped("interact"): _begin()
-	elif not area.town.inside(HOUSE) and (_done or clay == null and can_make()): _lump()      # 她出了门，满姨把做好的收走，再搁一坨
+	elif not _touching(dt) and clay and not _done and clay.spin > 0.0: clay.rest(dt)
+	if not on and not area.town.inside(HOUSE) and (_done or clay == null and can_make()): _lump()      # 她出了门，满姨把做好的收走，再搁一坨
 	if not area.town.inside(HOUSE):
 		if _hum and _hum.playing: _hum.stop()
 		return
@@ -126,6 +130,24 @@ func _physics_process(dt: float) -> void:
 	_look()
 
 # ---------------------------------------------------------------- 扶
+## 还没按：站住了就转过来，触手搭到泥上，盘子跟着慢慢转。这就是提示
+func _touching(dt: float) -> bool:
+	var p: CharacterBody2D = main.player
+	_wait = _wait + dt if near() and p.axis() == 0 and absf(p.velocity.x) < 8.0 else 0.0
+	if _wait < STILL: return false
+	p.facing = 1
+	_near = _edge()
+	if p.look.has_method("hauling"): p.look.hauling(position + _near, 0.12)
+	clay.rest(dt)
+	clay.spin = lerpf(clay.spin, NUDGE, 1.0 - exp(-dt * 3.0))
+	return true
+
+## 泥左边，手搭的那一点
+func _edge() -> Vector2:
+	var s := clay.shape()
+	var j := mini(s.size() - 1, int(clay.hand * s.size()))
+	return Vector2(WHEEL.x + s[j].x - s[j].y - 1.6, WHEEL.y - DISC - j)
+
 func _begin() -> void:
 	on = true
 	var p: CharacterBody2D = main.player
@@ -134,8 +156,9 @@ func _begin() -> void:
 	p.facing = 1
 	_was_push = 0
 	_tick = 0.0
-	_near = _home(false)
+	_near = _edge() if _wait >= STILL else _home(false)
 	_far = _home(true)
+	_wait = 0.0
 	_helper = null
 	for r in main.residents: if is_instance_valid(r) and str(r.spec.who) == WHO and str(r.spec.get("house", "")).ends_with("pi"): _helper = r
 
@@ -149,13 +172,11 @@ func _hold(dt: float) -> void:
 	_tick += dt
 	if p.carried or p.stun > 0.0 or p.state != "ground" or main.busy:
 		_let_go()
-		_lump()
 		return
 	p.position.x = move_toward(p.position.x, position.x + STAND, 60.0 * dt)
 	p.facing = 1
 	if clay.state != CLAY.DONE and _tick > 0.3 and ["interact", "jump", "hide"].any(func(k): return p._tapped(k)):
-		_let_go()                                                 # 不想做了
-		_lump()
+		_let_go()                                                 # 不想做了，泥就那么搁着
 		return
 	var want := int(p._held("right")) - int(p._held("left")) if _tick > 0.5 else 0      # 触手摸上去要半秒
 	var was: int = clay.state
@@ -190,7 +211,7 @@ func _keep() -> void:
 	main.save_game()
 
 # ---------------------------------------------------------------- 手、满姨
-func _home(far: bool) -> Vector2: return WHEEL + (Vector2(-17, -DISC - 14.0) if far else Vector2(-21, -DISC - 4.0))
+func _home(far: bool) -> Vector2: return WHEEL + (Vector2(1, -DISC - 3.0) if far else Vector2(-21, -DISC - 4.0))
 
 func _hands(dt: float) -> void:
 	var l := _home(false)
@@ -280,16 +301,16 @@ func _draw_fore() -> void:
 	if on and clay.state == CLAY.PULL: _tube(_fore, _arm(), 30, 99)
 	for b in _bits: _fore.draw_rect(Rect2((b[0] as Vector2).floor(), Vector2.ONE), WET * _tone)
 
-## 远的那条触手：从大衣后头出来，拱过泥的背后，尖儿卷到右边贴着泥
+## 远的那条触手：从大衣后头出来，贴着盘子从泥背后绕过去，在右边冒上来，尖儿往里卷，贴着泥。走低，才不会跟近的那条并排
 func _arm() -> PackedVector2Array:
 	var foot: Vector2 = main.player.feet() - position
-	var from := foot + Vector2(6, -19)
+	var from := foot + Vector2(6, -21)
 	var o := PackedVector2Array()
-	for i in 33: o.append(from.bezier_interpolate(from + Vector2(12, -16), _far + Vector2(-13, -9), _far, i / 32.0))
+	for i in 33: o.append(from.bezier_interpolate(from + Vector2(26, -3), _far + Vector2(9, 10), _far, i / 32.0))
 	var e := _far
 	for i in 5:
-		var w := 0.5 + 0.42 * i
-		e += Vector2(cos(w) * 0.4, sin(w)) * 0.9
+		var w := 0.4 + 0.42 * i
+		e -= Vector2(sin(w), cos(w) * 0.7) * 0.9
 		o.append(e)
 	return o
 

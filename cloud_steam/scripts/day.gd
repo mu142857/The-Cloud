@@ -50,7 +50,9 @@ func begin(planet: String) -> String:
 	var args := Array(OS.get_cmdline_user_args())
 	on = bool(book()["走"]) and main.newlook and planet == "sand" and (main.save_to != "" or "--day" in args) and not args.any(func(a): return a.begins_with("--part="))
 	if not on: return main.part
-	_step = int(main.memory.get("day", 0)) if _slept() else _cleared()
+	var kept := int(main.memory.get("day", -1))          # -1 = 老存档没记过：照清了几台算
+	_step = maxi(kept, 0) if _slept() else _cleared() if kept < 0 else mini(kept, _cleared())
+	main.memory["day"] = _step
 	sky = _name(_step)
 	return sky
 
@@ -62,8 +64,12 @@ func _slept() -> bool:
 
 ## 该走到第几段了
 func _due() -> int:
-	if not _slept(): return _cleared()
-	return mini(_step + int(_since >= float(book()["几分钟一段"]) * 60.0), 3)
+	if _slept(): return mini(_step + int(_since >= float(book()["几分钟一段"]) * 60.0), 3)
+	return mini(_step + int(_since >= float(book()["最少几分钟"]) * 60.0), _cleared())
+
+## 三台都清了，她走进客栈了，天还落在后头：不让她干等，一口气补到傍晚
+func _rush() -> bool:
+	return not _slept() and _cleared() >= 3 and main.area.town != null and main.area.town.inside(str(book()["补到傍晚"]["在哪屋"])) and (_step < 3 or main.air.turning())
 
 func _name(n: int) -> String:
 	return str(book()["段"][n])
@@ -81,7 +87,7 @@ func sees(r: Rect2, more := 0.0) -> bool:
 func _process(dt: float) -> void:
 	if not on or main.area == null or not main.area.stream: return
 	_moved -= dt
-	if _slept() and not main.air.turning(): _since += dt
+	if not main.air.turning(): _since += dt
 	var place := [main.area.room_at(main.player.position).home, main.area.town != null and main.area.town.indoors(main.player.feet())]
 	if place != _place:
 		if not _place.is_empty(): _moved = 2.0
@@ -89,6 +95,9 @@ func _process(dt: float) -> void:
 	_left -= dt
 	if _left > 0.0 or main.busy and main.fade.modulate.a < 0.95: return
 	_left = EVERY
+	if _rush() and _quiet():                          # 正变到一半也行，从这会儿接着变
+		if _step < 3: _walk(3)
+		main.air.pace(float(book()["补到傍晚"]["几秒"]))
 	if main.air.turning(): return
 	if sky != main.part:                              # 光走完了，轮到人
 		main.part = sky
@@ -113,14 +122,13 @@ func _last(key: String, none: Variant) -> Variant:
 	for i in range(main.memory.opened.size() - 1, -1, -1): if book()[key].has(main.memory.opened[i]): return book()[key][main.memory.opened[i]]
 	return none
 
-## 光往下走一段
-func _walk() -> void:
+## 光往下走一段；写了 to 就直接走到那一段
+func _walk(to := -1) -> void:
 	_calm = 0.0
 	_since = 0.0
-	_step += 1
-	if _slept():
-		main.memory["day"] = _step
-		main.save_soon()
+	_step = _step + 1 if to < 0 else to
+	main.memory["day"] = _step
+	main.save_soon()
 	sky = _name(_step)
 	main.air.pace(float(book()["变多久"]))          # 从下一拍开始，air.gd 自己看 sky
 

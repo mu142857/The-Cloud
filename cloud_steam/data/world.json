@@ -176,7 +176,7 @@
     {"area": "sand_ji_x4", "name": "说书的", "who": "sand_teller", "at": 160, "y": 108, "facing": 1, "when": ["evening"]},
     {"area": "sand_ji_s3", "name": "敲鼓的", "who": "sand_drummer", "at": 345, "y": 204, "facing": -1, "act": "drum", "times": 1, "idle": 5, "when": ["morning", "afternoon", "evening"]},
     {"area": "sand_ji_s3", "name": "敲鼓的", "who": "sand_drummer", "at": 193, "y": 501, "facing": 1, "base": "lie", "house": "gu", "when": ["noon"]},
-    {"area": "sand_ji_x2", "name": "哞叔", "who": "sand_cowman", "at": 370, "y": 536.6, "facing": -1, "act": "badmouth", "times": 1, "idle": 2, "when": ["morning", "noon"]},
+    {"area": "sand_ji_x2", "name": "哞叔", "who": "sand_cowman", "at": 380, "y": 536.6, "facing": -1, "act": "badmouth", "times": 1, "idle": 2, "when": ["morning", "noon"]},
     {"area": "sand_ji_x2", "name": "哞叔", "who": "sand_cowman", "at": 440, "y": 538.9, "facing": 1, "when": ["afternoon"]},
     {"area": "sand_ji_x2", "name": "哞叔", "who": "sand_cowman", "at": 300, "y": 534.1, "facing": 1, "when": ["evening"]},
     {"area": "sand_ji_x3", "name": "老瘪", "who": "sand_junkman", "at": 345, "y": 528.2, "facing": -1, "act": "stash", "times": 1, "idle": 3, "when": ["noon"]},

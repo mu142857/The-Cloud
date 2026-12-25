@@ -122,6 +122,7 @@ var _peep := -1.0                              # 她刚躲进门：灯停在门�
 var _porch := 0.0                              # 哪扇门，世界 x
 var _desk_x: float = INF                       # 底下那张桌子，世界 x
 var _wary: bool = false                        # 从桌上丢过东西
+var _about: bool = false                       # 听见响了，正停下来要掉头
 var _short: bool = false                       # 刚少了一件，还没数过
 var _count: float = -1.0                       # 停在桌子上头数了几秒，-1 = 没在数
 var _counted: bool = false                     # 这一趟已经数过了
@@ -275,8 +276,11 @@ func _dwell(dt: float) -> float:
 	var g: Array = spec["盯"]["停灯"]
 	var her: Vector2 = main.player.feet() - home
 	var on: bool = state == FLY and main.player.look.disguised() and _level() > 0.5 and not _covered(her)
-	var want: float = 0.0 if _count >= 0.0 or _peep >= 0.0 and _at_porch() else lerpf(float(g[0]), 1.0, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else 1.0
+	var want: float = 0.0 if _about or _count >= 0.0 or _peep >= 0.0 and _at_porch() else lerpf(float(g[0]), 1.0, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else 1.0
 	_pace = lerpf(_pace, want, minf(dt * 12.0, 1.0))
+	if _about and _pace < 0.06:                              # 停住了：同一个地方，换成往回走的那半趟
+		_about = false
+		_t = fposmod(2.0 * _leg() + float(rule.hold) - _t, 2.0 * (_leg() + float(rule.hold)))
 	return _pace
 
 ## 她在灯跟前躲进了门：灯到门口停两秒，瞳仁左右扫一遍，没看见就走。她半路又出来，就不张望了
@@ -392,7 +396,7 @@ func _watch(dt: float) -> void:
 	if not fair or p.look.disguised() or not lit(p.position if ride else p.feet()):
 		seen = maxf(seen - dt / float(rule.forget), 0.0)
 		return
-	var moving: bool = _rode < 0.1 if ride else p.look.hide_state() != p.look.FREE or p.state != "ground" or absf(p.velocity.x) > 8.0
+	var moving: bool = _rode < 0.1 if ride else p.look.hide_state() != p.look.FREE or p.state != "ground" or absf(p.velocity.x) > 8.0 or law.hand_out()      # 手在桌上和走动一样，一照就看见
 	seen += dt / float(rule.seen_move if moving else rule.seen_still)
 	if seen >= 1.0: _take()
 
@@ -409,6 +413,7 @@ func _take() -> void:
 	var p: CharacterBody2D = main.player
 	if _riding(): law.ride.let_go()
 	seen = 0.0
+	_about = false
 	caught_n += 1
 	main.busy = true
 	p.look.cancel_hide()
@@ -446,6 +451,7 @@ func reroute(to: Dictionary) -> void:
 	seen = 0.0
 	_t = 0.0
 	_pace = 1.0
+	_about = false
 	_place()
 	_was = eye.x
 
@@ -485,6 +491,10 @@ func look_back(to: Vector2, sec: float) -> void:
 	_glance_at = to
 	_glance = sec
 	_shake(spec["机身"]["刹抖"])
+
+## x 那儿响了：背着它飞的，停一下，掉头飞过去看。跟滑子一个钟的、守着桌子那阵子的只回头看，不改路
+func turn_back(x: float) -> void:
+	if state == FLY and not rule.has("sync") and not rule.has("steady") and (x - at.x) * way < 0.0: _about = true
 
 ## 不是她：飞回去接着巡
 func bait_over() -> void:

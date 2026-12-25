@@ -74,8 +74,8 @@ func _process(dt: float) -> void:
 	if near() and Input.is_action_just_pressed("interact"): _start()
 	elif _t >= 0.0: _sleep(dt)
 	if area.town.inside(HOUSE):
-		var c: Array = main.air.now.get("屋里", [1, 1, 1])
-		modulate = Color(c[0], c[1], c[2])
+		var c: Vector3 = main.air.now.get("屋里", Vector3.ONE) if main.air else Vector3.ONE
+		modulate = Color(c.x, c.y, c.z)
 		queue_redraw()
 		_front.queue_redraw()
 

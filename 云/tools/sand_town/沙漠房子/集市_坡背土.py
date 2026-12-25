@@ -2,7 +2,7 @@
 照游戏里的镜头算过：平地街面底下最多露七十来格，那儿的晒土够用，不画；只有这两块露到两三百格。
 每边压两层看得出是什么的土（一层河卵石，一层裂成块的砂岩），各埋一样东西：西边塌了半边的旧铺面拱，东边一截老护墙。比台阶暗，其余留安静。
 在 land/集桥.py 出的 main.png 上画，只动坡底下的土；画埋着的东西借 land/埋物.py，不改它。集桥.py 重跑后要再跑一遍这个。
-另修三处硬伤：两道坡脚下土竖着一刀切断（坡脚）；水窖东头斜道的顶边和洞口（斜道）。land/窖土.py 重跑后也要再跑一遍这个。
+另修一处硬伤：水窖东头斜道的顶边和洞口（斜道）。land/窖土.py 重跑后也要再跑一遍这个。
   集市_坡背土.py     出 待审/集市/坡背土/<块>_main.png"""
 import sys,os; from pathlib import Path; H=Path(__file__).resolve().parent; sys.dont_write_bytecode=True; sys.path[:0]=[str(H.parent/'land'),str(H.parent)]
 from 集桥 import *; import 埋物 as M; from 埋物 import EARTH
@@ -82,13 +82,6 @@ def 坡(A,x0,x1,西):
     if 西: 砂岩(B,clip,lambda X:1010+.10*(X-8130),19,4101); 卵石(B,clip,lambda X:1236+.05*(X-8130),21,4111); 旧铺面(B,clip,8338,1214,158,84,4121); 草(B,clip,8185,1026,((-4,4),(-2,7),(1,9),(3,5)))
     else: 砂岩(B,clip,lambda X:1292-.06*(X-11260),20,4201); 卵石(B,clip,lambda X:1040-.09*(X-11500),19,4211); M.wall(B,clip,11602,11768,1128,1216,4221,None,.325,3,3); 草(B,clip,11700,1172,((-5,-3),(-3,-6),(0,-8),(3,-5),(6,-2)))
     A[s]=B.a; return clip
-def 坡脚(A,边,往):
-    """坡背后的土和河床底下的土在一条竖线上换了种。把河床那边的层一条一条插进坡里来：每层伸进来的长短不一样，头是尖的。往 = 坡在线的哪一边。"""
-    x0,x1=(边-150,边+20) if 往<0 else (边-20,边+150); y0,y1=1395,1790; B=Board(x0,y0,x1-x0,y1-y0); s=np.s_[y0-Y0:y1-Y0,x0-X0:x1-X0]; B.a=A[s].copy(); 原=B.a.copy(); X,Y=B.X,B.Y; g=ground(B.xs)[None]; e=(X-边)*往; clip=(e>=0)&(Y-g>30)&(B.a[...,3]>0)
-    顶=1450.; 收=np.clip(e/25,0,1); 源y=Y+收*(-.10*e+2.2*wave(X,41,4302)); 源y=np.clip(np.round(np.where(源y<顶,2*顶-源y,源y)),1395,Y1-1).astype(int); 源x=np.round(边-往*(1+e)).astype(int); q=A[源y-Y0,np.clip(源x-X0,0,A.shape[1]-1)]
-    层=np.floor((Y+.12*e+3*wave(X,37,4303))/11); 片=(Y+.12*e+3*wave(X,37,4303))/11-层; 长=(26+96*cellrand(层,0*Y+往,4304)**1.3)*(1-np.abs(2*片-1)**2.2*.55); 插=clip&(e<长+7*bn(X,Y,11,3,4305))&(q[...,3]>0)&(KG.rgb2lab(q[...,:3].astype(np.uint8))[...,0]<.385); B.a[插]=q[插]
-    头=clip&~插&(np.roll(插,2,0)|np.roll(插,1,0)); lab=KG.rgb2lab(B.a[...,:3]); lab[...,0]=np.where(头,np.maximum(lab[...,0]-.022,.205),lab[...,0])      # 每条底下压一线影
-    混=np.clip(1-e/120,0,1)*插*0+np.clip(1-e/130,0,1)*(clip&~插); 目=KG.rgb2lab(q[...,:3].astype(np.uint8)); lab[...,1]+=(np.median(目[插][:,1])-lab[...,1])*np.round(混*5)/5*.7; lab[...,2]+=(np.median(目[插][:,2])-lab[...,2])*np.round(混*5)/5*.7; B.a[...,:3]=np.where(clip[...,None],KG.lab2rgb(lab),B.a[...,:3]); B.a[~clip]=原[~clip]; A[s]=B.a
 def 斜道(A):
     """水窖上来的斜道：顶边原来是一条直线切进沙里。改成砌的：从拱圈接着往上，一块一块的石头顺着坡砌到地面，出口那块最大；石头底下压影子，道里的墙有石头层，越靠口越亮。"""
     x0,x1,y0,y1=10326,10570,1424,1600; B=Board(x0,y0,x1-x0,y1-y0); s=np.s_[y0-Y0:y1-Y0,x0-X0:x1-X0]; B.a=A[s].copy(); X,Y=B.X,B.Y; room,_,cf=cave(X,Y); xs=B.xs; rf=at(PIT,xs)-66+2.5*wave(xs,40,1822)+1.2*wave(xs,9,1823); bed=np.round(at(BED,xs)); 有=B.a[...,3]>0
@@ -117,7 +110,7 @@ def 护坡(A):
     for x,d,a,b,c in((12001,12,9,5.5,.35),(12030,9,7,4.6,-.3),(12049,17,10,6,.18),(12078,7,6,4,-.5),(12093,14,8,5,.12),(12121,10,5,3.4,.4)):                                                  # 滚下来的几块，下半截埋在土里
         y=float(np.interp(x,xs,底))+d*.6; u=(X-x)*math.cos(c)+(Y-y)*math.sin(c); v=-(X-x)*math.sin(c)+(Y-y)*math.cos(c); q=(np.abs(u)<=a-(np.abs(v)>b-1.5)*1.5)&(v>=-b)&(v<=b*.35+.9*wave(X,5,int(x)))&暗; L(B,q,.325+.045*(v<-b+1.6)-.035*(u>a*.45)-.03*(v>0)+.014*(bn(X,Y,7,4,int(x))>.2),STONE,0); g=暗&~q&np.roll(q,2,0); lb=KG.rgb2lab(B.a[...,:3]); lb[...,0]=np.maximum(lb[...,0]-.03,.205); B.a[g,:3]=KG.lab2rgb(lb)[g]
     A[s]=B.a
-def 硬伤(A): 坡脚(A,A1,-1); 坡脚(A,A2,1); 斜道(A)
+def 硬伤(A): 斜道(A)          # 两头坡脚竖着切断的地方，sand-land 在 集桥.py 里重画了岸脚，这儿不再补
 def 主():
     A=拼(); 旧=A.copy(); 坡(A,8060,8790,True); 坡(A,11232,11990,False); 硬伤(A)
     if '东口' in sys.argv: 护坡(A); global 出夹; 出夹=出夹.parent/'坡背土_东口'

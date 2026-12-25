@@ -1,12 +1,17 @@
 extends Node
 ## 她在满姨铺子里拉的那几只（pot_wheel.gd 存的 memory.pots），过了一段天，镇上就看得见：最近一只在顶姐头上那摞的最顶上，每一只都立在缸婆跟前。
+## 顶姐过一会儿伸手扶一下它；歪的那只要端下来，捧到眼前看两秒，再顶回去。
 ## 缸婆数坯，数完一遍停下来看看它，歪的多看一会儿，还是接着数。罐子的样子就是她当时扶出来的那个，照存的数一层一层画。
 ## 挂在人身上，人上场下场跟着走。main.gd 的 load_area() 里建。
 
 const CARRIER := "sand_crowd_08"                  # 顶姐
 const COUNTER := "sand_counter"                   # 缸婆
 const TAG := "她拉的罐子"
-const HEAD := [0, 0, 2, 3, -1, 1, 2, 0, -1, -1, 3, 1, 1, 1, 1, 1, 1, 1, 1]      # 顶姐的图里，每一格头上那只罐子的口偏多少；再往后的格是端下来、空着头，不画
+const HEAD := [0, 0, 2, 3, -1, 1, 2, 0, -1, -1, 3, 1, 1, 1, 1, 1, 1, 1, 1]      # 顶姐的图里，每一格头上那只罐子的口偏多少；再往后的格是空着头，不画
+const DOWN := {19: Vector2(0, -55), 20: Vector2(4, -50), 21: Vector2(14, -38), 22: Vector2(15, -27)}      # 端下来那几格，摞的口在哪
+const STEADY := [[4, 7]]                          # 伸手扶一下
+const LOOK := [[19, 2], [20, 1], [21, 2], [22, 20], [21, 2], [20, 1], [19, 2]]
+const EVERY := 9.0                                # 隔几秒
 const ON_HEAD := 13.0                             # 一整只罐子缩到多高
 const ON_GROUND := [19.0, 21.0, 18.0, 22.0]       # 第几只做的，立在地上多高、烧成多深
 const BAKED := [Color(1, 1, 1), Color(0.86, 0.8, 0.8), Color(0.95, 0.93, 0.86), Color(0.78, 0.68, 0.66)]
@@ -20,6 +25,7 @@ var area: Node2D
 var main: Node
 var _left := 0.0
 var _tex := {}                                    # 第几只_多高 → 图
+var _due := 4.0                                   # 顶姐再过几秒看它
 var _stared := {}                                 # 缸婆这一轮看过没有
 
 func _ready() -> void:
@@ -52,7 +58,7 @@ func _process(dt: float) -> void:
 		var c: Vector3 = main.air.now.get("屋里" if r.spec.has("house") else "亮", Vector3.ONE) if main.air else Vector3.ONE
 		var it: Node2D = r.get_node(TAG)
 		it.modulate = Color(c.x, c.y, c.z)
-		if str(r.spec.who) == CARRIER: _ride(r, it)
+		if str(r.spec.who) == CARRIER: _ride(r, it, dt)
 		else: _count(r)
 
 func _give(r: Node2D, who: String, n: int) -> void:
@@ -72,10 +78,19 @@ func _give(r: Node2D, who: String, n: int) -> void:
 	r.add_child(it)
 
 ## 在顶姐头上：跟着那摞一起晃
-func _ride(r: Node2D, it: Node2D) -> void:
+func _ride(r: Node2D, it: Node2D, dt: float) -> void:
+	_due -= dt
+	if _due <= 0.0 and r.step == r.IDLE and r._jolt.is_empty():
+		_due = EVERY
+		r.startle(LOOK if _crooked() else STEADY, 0.0)
 	var f: int = r.look.frame
-	it.visible = f < HEAD.size()
-	if it.visible: it.position = Vector2(HEAD[f] * r.facing, float(r.look.book.tops[f]) - 63.0)
+	it.visible = f < HEAD.size() or DOWN.has(f)
+	if it.visible:
+		var at: Vector2 = DOWN[f] if DOWN.has(f) else Vector2(HEAD[f], float(r.look.book.tops[f]) - 63.0)
+		it.position = Vector2(at.x * r.facing, at.y)
+
+## 最近做的那只歪不歪
+func _crooked() -> bool: return float(shown()[-1].bend) > CROOKED
 
 ## 缸婆数完一遍，停下来看看新来的那只
 func _count(r: Node2D) -> void:
@@ -85,7 +100,7 @@ func _count(r: Node2D) -> void:
 		return
 	if str(r.spec.get("act", "")) != "count" or _stared.has(id) or r._st < r.look.length("count") - 0.3: return
 	_stared[id] = true
-	var beats: int = STARE[int(float(shown()[-1].bend) > CROOKED)]
+	var beats: int = STARE[int(_crooked())]
 	r.startle([[1, beats], [0, 4]], 0.0)
 
 ## 缩小了的一只：烧过，干的，比湿泥浅一档。脚底正中在 (15, 最底下一行)

@@ -479,6 +479,7 @@
   {"layer": "渠_流水", "pic": "res://art/jing/新/渠/流水_0.png", "at": [4274, -1280], "size": [89, 71], "over": ["main", 1], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},
   {"layer": "渠_溢水", "pic": "res://art/jing/新/渠/溢水_0.png", "at": [4270, -1210], "size": [19, 40], "over": ["main", 1], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},
   {"layer": "渠_入渠", "pic": "res://art/jing/新/渠/入渠_0.png", "at": [4264, -1171], "size": [23, 6], "over": ["main", 8], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},
+  {"layer": "织毯架", "pic": "res://art/jing/新/集/织毯架_0.png", "at": [7391, 549], "size": [121, 93], "over": ["main", 5], "look": "new", "cells": 8, "sway": [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7], "start": 0},
   {"layer": "灯火", "pic": "res://art/jing/新/渠/灯火_x1_0.png", "at": [1344, -1177], "size": [5, 7], "over": ["main", 7], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},
   {"layer": "灯火", "pic": "res://art/jing/新/渠/灯火_x2_0.png", "at": [2064, -997], "size": [5, 4], "over": ["main", 7], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},
   {"layer": "灯火", "pic": "res://art/jing/新/渠/灯火_x3_0.png", "at": [3804, -1225], "size": [5, 6], "over": ["main", 7], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},

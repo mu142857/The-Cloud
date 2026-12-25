@@ -73,7 +73,7 @@ func build(l: Node) -> void:
 	_fore.add_child(_water)
 	add_child(_fore)
 	for k: int in all.stones.size(): _stand(k)
-	_seen = bool(main.memory.get(str(all.seen), false)) or main.flag(str(all.gone))
+	_seen = main.flag(str(all.seen)) or main.flag(str(all.gone))
 	for n: String in all.floats:
 		for i: int in area.town.props.size():
 			if str(area.town.props[i].spec.id).ends_with(n): _floats.append({"i": i, "at": all.floats[n]})
@@ -273,8 +273,7 @@ func _first(f: Vector2, dt: float) -> void:
 			if u > float(air.suck) + float(air.stop) and u < float(all.come) - 0.3: p.look.gaze(home + Vector2(f.x - 70.0, f.y - 110.0))      # 吼起来，先抬头看顶上滴水
 			if _w > float(q[_hold]) and _w < float(q[_hold]) + 1.0:
 				_seen = true
-				main.memory[str(all.seen)] = true
-				main.save_soon()
+				main.open_up(str(all.seen))                                    # 记进 memory.opened，读档还认得
 				_go_on()
 	elif not _seen and here and p.state == "ground":
 		if f.x > float(q.x) + 2.0: _east = true

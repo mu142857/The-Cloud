@@ -837,6 +837,8 @@ func _desk(dt: float) -> void:
 	if _tied(t):                                   # 一根绳扣，解开了一次全拿走；松手从头来
 		if fmod(was, 0.9) > fmod(_grab.t, 0.9) and was > 0.0: sfx("rope_throw")
 		if _grab.t < float(cart.spec.untie): return
+		_flying.append({"id": "stamp", "from": cart.stamp_at(t.rect), "to": p.position + Vector2(0, -20), "t": 0.0, "sec": 0.3})
+		sfx("pickup")
 		cart.untied()
 		for n: int in 12:
 			if eco.on_table(t.key).is_empty() or not take(t).ok: break
@@ -845,6 +847,10 @@ func _desk(dt: float) -> void:
 	take(t)
 	_let_desk()
 	if not eco.on_table(t.key).is_empty(): _grab = {"table": t, "t": -HAND_BACK}
+
+## 手正伸在桌上（drone.gd 问）。解绳扣的那阵子不算：那 4.5 秒照站着的核过
+func hand_out() -> bool:
+	return not _grab.is_empty() and float(_grab.t) > 0.0 and not _tied(_grab.table)
 
 func _let_desk() -> void:
 	_grab = {}
@@ -857,7 +863,7 @@ func _over_desk(t: Dictionary) -> Node2D:
 		if is_instance_valid(d) and str(d.rule.get("seize", "")) == t.zone and x > d.home.x + float(d.rule.from) - 70.0 and x < d.home.x + float(d.rule.to) + 70.0: return d
 	return null
 
-## 少了东西：它下一趟灯扫到桌子就停住，数一遍。拿过一回以后，每一趟都在桌子上头多停一会儿。铜铃谁拿都响，它马上回头看
+## 少了东西：它下一趟灯扫到桌子就停住，数一遍。拿过一回以后，每一趟都在桌子上头多停一会儿。铜铃谁拿都响，它马上回头看，背着飞的掉头过来
 func _mind(t: Dictionary, dt: float) -> void:
 	var d: Node2D = _over_desk(t)
 	if d != null: d.guard(t.rect.get_center().x, main.flag("robbed_desk") and not eco.on_table(t.key).is_empty())
@@ -866,7 +872,9 @@ func _mind(t: Dictionary, dt: float) -> void:
 	if t.late > 0.0: return
 	if d != null:
 		d.count_again()
-		if t.bell: d.look_back(t.rect.get_center(), 1.3)
+		if t.bell:
+			d.look_back(t.rect.get_center(), 1.3)
+			d.turn_back(t.rect.get_center().x)
 	if t.bell: noise(Vector2(t.rect.get_center().x, t.rect.end.y), 170.0)
 	t.bell = false
 
@@ -966,7 +974,7 @@ func _draw_desks() -> void:
 				_put_icon(_desks, id, t.slots[k % 2] + Vector2(0, -high[k % 2]), clampf(t.shown.get(id, 0.0), 0.0, 1.0))
 				high[k % 2] += float(icon(id).get_height()) if icon(id) else 8.0
 				k += 1
-		if _tied(t): cart.draw_knot(_desks, t.rect.position + Vector2(t.rect.size.x - 8.0, 0), clampf(float(_grab.t) / float(cart.spec.untie), 0.0, 1.0) if not _grab.is_empty() and _grab.table == t else 0.0)
+		if _tied(t): cart.draw_knot(_desks, t.rect, clampf(float(_grab.t) / float(cart.spec.untie), 0.0, 1.0) if not _grab.is_empty() and _grab.table == t else 0.0)
 
 func _draw_icons() -> void:
 	for f in _flying:

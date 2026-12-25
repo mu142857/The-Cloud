@@ -97,6 +97,16 @@ func step(want: int, dt: float) -> void:
 			_go(PULL)
 	_swing(dt)
 
+## 她走开了：没人扶，转盘自己慢慢停，泥软下来一点，歪着留在盘上。回来接着 step() 就行
+func rest(dt: float) -> void:
+	push = 0
+	spin *= exp(-dt * 0.9)
+	if spin < 0.02: spin = 0.0
+	turn += spin * dt
+	v = 0.0
+	a += (clampf(a, -0.3, 0.3) - a) * (1.0 - exp(-dt * 2.0))
+	_swing(dt)
+
 func _pull(q: Dictionary, dt: float) -> void:
 	t += dt
 	var f := 0.0

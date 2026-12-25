@@ -387,8 +387,9 @@ def path(*names): return [[round(q[0] - X0, 1), round(q[1] - Y0, 1)] for n in na
 WALKS = dict(剃头桥洞=[path("剃头摊西~接缝1430_968", "接缝1430_968~剃头摊东")], 木廊西=[path("木廊一西~木廊一中", "木廊一中~折中")], 药铺前=[path("木廊二西~墩梯二上", "墩梯二上~晒药梯顶", "晒药梯顶~下货梯脚", "下货梯脚~木廊二东")],
              挂铺=[path("木廊三西~挂铺三梯脚", "挂铺三梯脚~驴坡顶"), path("挂铺二左~挂铺二上", "挂铺二上~挂铺二右")], 茶馆=[path("木廊四西~墩梯四上", "墩梯四上~茶馆台阶脚"), path("茶馆顶西~茶馆顶中", "茶馆顶中~茶馆顶东")], 缝补桥洞=[path("茶馆台阶脚~缝补摊", "缝补摊~东坡中台")])
 flow = [dict(id=f["id"], line=[[round(q[0] - X0, 1), round(q[1] - Y0, 1)] for q in G.joined("路西头~沟西沿", "沟西沿~沟底", "沟底~沟东沿", "沟东沿~路东头")], a=f["from_"] - X0 + 20, b=f["to"] - X0 - 20, crowd=f["crowd"], way=f["way"], clear=[[-668, -536]]) for f in G.D["flow"]]                 # clear：沟底堆着筐和破缸，站在后头只剩半个身子，这一段不站人
+T0 = 5240                                                                          # sand_ji_s1 的左上角在镇坐标哪儿：下面和织毯架写的是镇坐标，别减 X0（那是集市坐标）
 gate = flow[0]                                                                     # 赶集路的活板立着（tether.gd）的时候：人在牛的西边排队，头一个站在桥头，一共不过六个；落了板从桥面过去，头几个回头看残骸
-gate["gate"] = dict(first=4800 - X0, a=4130 - X0, b=4430 - X0, ahead=4560 - X0, crowd=dict(morning=3, noon=2, afternoon=3, evening=2), way="往右", line=[q for q in gate["line"] if not 4520 - X0 < q[0] < 4840 - X0], look=4884 - X0)
+gate["gate"] = dict(first=4800 - T0, a=4130 - T0, b=4430 - T0, ahead=4560 - T0, crowd=dict(morning=3, noon=2, afternoon=3, evening=2), way="往右", line=[q for q in gate["line"] if not 4520 - T0 < q[0] < 4840 - T0], look=4884 - T0)
 for f in J.D["flow"]:
     if not any(f["crowd"].values()): continue
     ls = [DECK] if f["layer"] == "桥面" else [BED] if f["layer"] == "河床" else WALKS[f["id"]]
@@ -401,8 +402,8 @@ next(f for f in flow if f["id"] == "西岸排队")["ahead"] = 694      # 大秤�
 next(f for f in flow if f["id"] == "西岸排队")["clear"] = [[460, 712]]      # 水铺门口那一排罐子，见 scripts/jar_line.gd
 next(f for f in flow if f["id"] == "西半条街")["clear"] = [[1488, 1666]]      # 糖缸到顶姐放罐子那一截不站人：挡着糖缸，也会和顶姐叠上
 loom = json.loads((ROOT / "../云/art/sand_town/桥洞/织毯架/织毯架.json").read_text())      # 木廊上的织毯架（jing_make.py 贴图）：它前头不站人，坐着织的那个排在最前头，别的守摊的才会避开他的长相
-next(f for f in flow if f["id"] == "木廊西")["clear"] = [[q - 5240 for q in loom["不站人"]]]
-keepers.insert(0, dict(shop="织毯架", x=loom["织的人"]["脚"][0] - 5240, y=loom["织的人"]["脚"][1] + 292, when=["morning", "noon", "afternoon", "evening"], facing=loom["织的人"]["朝"], look=int(loom["织的人"]["谁"][-2:])))
+next(f for f in flow if f["id"] == "木廊西")["clear"] = [[loom["不站人"][0] - T0, 7528 - T0]]      # 右头放宽到 7528：再近就和架子的腿叠上
+keepers.insert(0, dict(shop="织毯架", x=loom["织的人"]["脚"][0] - T0, y=loom["织的人"]["脚"][1] + 292, when=["morning", "noon", "afternoon", "evening"], facing=loom["织的人"]["朝"], look=int(loom["织的人"]["谁"][-2:])))
 (ROOT / "data/maps/sand_ji.json").write_text(json.dumps(dict(_comment="tools/jishi_build.py 生成，别手改。写法看 scripts/crowd.gd 开头", block="sand_ji_s1", flow=flow, keepers=keepers, houses=houses), ensure_ascii=False, indent=1))
 print(f"摊子 {len(stalls)} 张图，守摊的路人 {len(keepers)} 个，人流 {len(flow)} 段")
 
@@ -459,7 +460,7 @@ depth = 1
 while depth: depth += {"[": 1, "]": -1}.get(s[j], 0); j += 1
 rows = json.loads("[" + s[i:j])
 # 这几个人的站位在 world.json 里手改过（清掉大喝水的以后换样子、坐泥袋、给别人让位、挪开几步），重跑不冲掉：照 world.json 现在的来
-OWN = {"sand_dredger", "sand_roper", "sand_candy", "sand_scribe", "sand_junkman", "sand_canalkid", "sand_jarkeeper", "sand_goose", "sand_crowd_08", "sand_drummer", "sand_gaigai"} & {q.get("who") for q in rows}
+OWN = {"sand_dredger", "sand_roper", "sand_candy", "sand_scribe", "sand_junkman", "sand_canalkid", "sand_jarkeeper", "sand_goose", "sand_crowd_08", "sand_drummer", "sand_gaigai", "sand_cowman"} & {q.get("who") for q in rows}
 folk = [q for q in folk if q["who"] not in OWN] + [q for q in rows if q.get("who") in OWN]
 rows = [q for q in rows if q.get("who") not in OWN and not q["area"].startswith(("sand_ji_", "sand_qu_", "sand_ganji"))] + folk
 s = s[:i] + "\n" + ",\n".join("    " + json.dumps(q, ensure_ascii=False) for q in rows) + "\n   ]" + s[j:]

@@ -301,8 +301,6 @@ func _air(c: Color) -> Color: return c.lerp(HAZE, rng.randf_range(0.42, 0.66))
 
 func _kick_dust() -> void:
 	if not me.here: return
-	var hiding: bool = me.hidden and not _was.hidden
-	if hiding: puff(me.x, me.y, 6, 0.0, 26.0, 10.0, 1.6)
 	if not me.ground: return
 	if hit > 0.0: _land_dust(me.x, hit, 0.35 if _tips else 1.0)
 	var was := absf(_was.vx)
