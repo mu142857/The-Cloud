@@ -423,7 +423,7 @@ def purr_house(c):
     cut_edge(c, hole, m)
     cx, cy = (hx0 + hx1) / 2., G - 37.
     # 身子：口子里头后面一大片暗的灰毛，把洞堵满
-    bodyb = hole & (np.hypot((X - cx) / 40., (Y - (cy - 4)) / 30.) < 1); c.put(bodyb, FUR, -3.)
+    bodyb = hole; c.put(bodyb, FUR, -2. - 1. * (Y < ht + 4) - 1. * (np.abs(X - cx) > 31))             # 口子里没有黑的地方，全是她
     # 头：宽脸，两只耳朵顶着口子的上沿
     head = c.ell(cx - 27, cy - 17, cx + 27, cy + 20)
     earL = c.poly([(cx - 25, cy - 6), (cx - 23, cy - 25), (cx - 8, cy - 15)]); earR = c.poly([(cx + 25, cy - 6), (cx + 23, cy - 25), (cx + 8, cy - 15)])
@@ -454,11 +454,21 @@ def purr_house(c):
         c.put(paw & (Y < hb - 1), FUR, q(1.2 * relief(paw, 5)))                                         # 口沿以上是灰的胳膊
         c.add(c.rect(px_ - 3, hb + 5, px_ - 3, hb + 8) | c.rect(px_ + 2, hb + 5, px_ + 2, hb + 8), -2.)
         c.cast(paw & (Y > hb), 1, 2, 1.5, on=m & ~paw & ~hole)
-    # 右下角的小洞：尾巴拖在外面
-    th = c.ell(x1 - 20, G - 14, x1 - 6, G + 8) & (Y < G) & m; c.put(th, DARK, 0); cut_edge(c, th, m)
-    tail = c.curve([(x1 - 13, G - 5), (x1 + 2, G - 4), (x1 + 16, G - 5), (x1 + 27, G - 9), (x1 + 30, G - 17), (x1 + 26, G - 21)], 6, 10) & (Y < G)
-    c.put(tail, FUR, q(1.4 * relief(tail, 3)) - 1. * ((X.astype(int) // 6) % 2 == 0) * (X > x1 + 4))
-    c.put(grow(tail, 1) & ~tail & (Y < G - 3) & (cellrand(X, Y, 547) < .25) & ~m, FUR, 1)
+    # 右下角的拱形小洞：尾巴从洞里出来。根粗、尖细，贴着地拖一段，尖上翘起来
+    tcx = x1 - 22
+    th = (c.ell(tcx - 9, G - 17, tcx + 9, G + 1) | c.rect(tcx - 9, G - 8, tcx + 9, G)) & (Y < G) & m
+    c.put(th, DARK, -1.); cut_edge(c, th, m)
+    P = spline([(tcx - 4, G - 6), (tcx + 8, G - 5), (tcx + 22, G - 4), (tcx + 36, G - 5), (tcx + 46, G - 10), (tcx + 49, G - 18), (tcx + 45, G - 24)], False, 14)
+    tail = np.zeros_like(th); n = len(P)
+    for i, (px_, py_) in enumerate(P):
+        r_ = 4.6 - 2.6 * (i / (n - 1.))
+        tail |= (X - px_) ** 2 + (Y - py_) ** 2 <= r_ * r_
+    tail &= (Y < G) & (th | (X > tcx + 9))                                                          # 洞口左半边以里看不见；出了洞就搭在箱子前面的地上
+    tail |= ((X - (tcx + 6)) ** 2 + (Y - (G - 5)) ** 2 <= 4.4 ** 2) & th
+    c.put(tail, FUR, q(1.5 * relief(tail, 4, .8)))
+    c.add(tail & th & (X < tcx + 2), -2.); c.add(tail & th & (X >= tcx + 2), -1.)                    # 洞里头那一截在暗处
+    c.put(grow(tail, 1) & ~tail & ~m & ~th & (Y < G - 2) & (X > tcx + 40) & (cellrand(X, Y, 547) < .3), FUR, 1)
+    c.cast(tail & ~th, 1, 2, 1., on=m & ~th)
     return m
 
 
