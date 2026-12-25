@@ -59,7 +59,7 @@
 
 - 作者：「按照这个方式更新屏保」。`scripts/screensaver.gd`：主角走进哪一格，就按那个场景去 `data/hero_light.json` 找一套光（先按场景名，文件名去掉 `_test`；再按 SCENES 最后一项：canyon / snowfield / fungal / cloud / forest / river / underwater / city），找到就 `set_light`，找不到退回原来的整体染色。
 - 合进了光照分支（PR 9）。新加检查用参数 `--only=river,underwater`。
-- 验证：云端录了河边和水底，光照生效。水底小样很暗，现在那套 underwater 的光在里面显得人偏亮，已告诉配光的线程。
+- 验证：云端录了河边和水底，光照生效。之后配光的线程给 13 个小样都配了光（水底压暗了），合进来重新打包；导出的 pck 单独跑，森林、城市、水底、云上里主角身上都有光。
 
 ### 2026-12-25 · Claude（云端会话）· 屏保改成十多格，主角只有一个，从一格走到下一格
 
