@@ -318,6 +318,7 @@ def edges(name, im, y, fy):
     if -9000 < fy[0] and fy[1] - fy[0] < 30: fy[1] = INNER.get(name, fy[1]); fy[0] = fy[1] - 40
     if fy[3] < 9000 and fy[3] - fy[2] < 30: fy[3] = fy[2] + 40
     for i, v in REST.get(name, {}).items(): fy[i] = v
+    if name == "风蚀石": return {"fade_y": fy, "flat": [False, True]}      # 立在那儿淡，下边贴住屏幕边：镜头 (4356,-1661) 底下露过一条亮缝（sand-land 的 切边补）
     if name in LOOSE: return {"fade_y": fy, "flat": [False, False], "leave": 1}
     return {"fade_y": fy, "flat": flat, **({"leave": -1 if flat[0] else 1} if flat[0] != flat[1] else {})}
 
@@ -379,6 +380,7 @@ put(REDO / "新件/远镇.png", "远新/远镇", False); new["layers"].insert(ne
 for t in far_town["things"]: n = Path(t["pic"]).stem; assert put(REDO / f"新件/{n}.png", "远新/" + n, False)[2] == [t["w"] * t["cells"], t["h"]], n; new["things"].append(t)
 for n, i in (("谷东", next(i for i, l in enumerate(new["layers"]) if l["name"] == "河谷") + 1), ("路东", next(i for i, l in enumerate(new["layers"]) if l["name"] == "空气"))):      # 远景里空的两段（sand-far 的 远景层次/）：河谷东头、赶集路东头
     q = read(SRC / f"远景层次/{n}.json")["layer"]; assert put(SRC / f"远景层次/{n}.png", "远新/" + n, False)[2] == q["size"], n; new["layers"].insert(i, q)
+q = read(SRC / "远景层次/崖顶.json"); assert put(SRC / "远景层次/崖顶.png", "新/镇/崖顶", False)[2] == q["size"]; wide.append(q)      # 窑坡崖顶上的窗，盖在崖上（sand-far）
 for q in read(REDO / "渠底土.json"):              # 暗渠脚下的土断面，盖在地面前头（sand-far，前景第 6 轮）
     pic, cut, size = put(REDO / Path(q["pic"]).name, "新/渠/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
 for q in read(SRC / "街影/影.json"):               # 集市街上的影子：棚、摊、柱、房子落在地上的，白天傍晚各一套（sand-light 的 街影/出.py）。摊子挪了先重跑它

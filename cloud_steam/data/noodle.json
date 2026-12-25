@@ -6,7 +6,7 @@
  "spill_every": 2,
  "_价": "先拿钱付（economy.json 里 zhengyi 的 asks），没钱按次序拿一样东西换",
  "shop": "zhengyi",
- "swap": ["greens", "salt"],
+ "swap": ["greens", "salt", "jar"],
  "_挥手": "站在鼓楼底下街上：离鼓楼正中多远以内，脚在他底下多少像素",
  "wave": {"near": 120, "under": [300, 420]},
  "_晌午": "磕两下槌子 → 老瘪抱货进棚 → 等她进了棚 settle 秒才敲。什么时候都等她进棚，最多 patience 秒，等不来就放下槌子，下回再挥；晌午拿干粮换的那一下一直等",

@@ -12,6 +12,7 @@ static func make(type: String) -> Thing:
 		"rope": return Rope.new()
 		"cloth": return Cloth.new()
 		"plank": return Plank.new()
+		"bench": return Bench.new()
 		"bug": return Bug.new()
 		"bird": return Bird.new()
 		"water": return Water.new()
@@ -767,6 +768,39 @@ class Plank extends Thing:
 		return lv if absf(f.x - x) <= half + 0.5 and absf(f.y - y) < 5.0 else 0
 	func paint(on: Node2D) -> void:
 		if pic.has("cells"): host.put(on, pic, 0, x, y + lv, flip)
+
+# ================================================================ 长凳：站上去凳面往下弯一两格，腿不动
+## 凳子还是 town 里那件小物件（d.prop），这里只换它显示哪一格（tools/touch_bench.py 出的 0、1、2：弯几像素）。站的那条平台在 sand_new.json 里
+class Bench extends Plank:
+	var _idx := -1
+	var _node: Sprite2D
+	var _shown := 0
+	func setup() -> void:
+		super.setup()
+		_idx = host.area.town._index.get(str(host.spec.block) + "/" + str(d.prop), -1)
+		gone = _idx < 0
+	func step(dt: float) -> bool:
+		if gone: return false
+		super.step(dt)
+		var node: Sprite2D = host.area.town.props[_idx].node      # 走远了 town 会放掉，再来是新的一个
+		if node == null or node == _node and _shown == maxi(lv, 0): return false
+		_node = node
+		_shown = maxi(lv, 0)
+		if not node.has_meta("stand"): node.set_meta("stand", node.texture)
+		if _shown == 0:
+			node.texture = node.get_meta("stand")
+			return false
+		var one := AtlasTexture.new()
+		var c: Array = pic.cells[_shown]
+		one.atlas = host.tex
+		one.region = Rect2(c[0], c[1], c[2], c[3])
+		node.texture = one
+		return false                              # 画的是 town，不用重画这边的画布
+	func sag(f: Vector2) -> int:              # 两头少沉一格，和图一样
+		var k := maxi(super.sag(f), 0)
+		return k if k == 0 or absf(f.x - x) / half < (0.8 if k == 1 else 0.55) else k - 1
+	func _crumbs(_k: int) -> void: pass
+	func paint(_on: Node2D) -> void: pass
 
 # ================================================================ 小虫、鸟
 class Bug extends Thing:

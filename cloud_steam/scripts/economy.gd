@@ -78,7 +78,7 @@ func _land() -> void:
 
 
 ## 天亮进货（睡醒的时候 day.gd 叫）：每个人的货和钱包，少了的补回数据里写的数，多的不动。
-## 数据里 once 列着的不补：全星球就那么几件，拿走就没了。只能偷的（carries）、收过什么（bought）也不动
+## 数据里 once 列着的不补：全星球就那么几件，拿走就没了。只能偷的（carries）也不动。收过几件（bought）清掉，第二天他接着收
 func restock() -> void:
 	var once: Array = planet().get("once", [])
 	for pid in planet().get("people", {}):
@@ -87,6 +87,7 @@ func restock() -> void:
 			var now: Dictionary = has(pid)[box]
 			for id in full:
 				if not id in once: now[id] = maxi(int(now.get(id, 0)), int(full[id]))
+		has(pid).bought.clear()
 	changed.emit()
 
 
@@ -489,6 +490,19 @@ func burn(id: String, n := 1, confirmed := false) -> Dictionary:
 		_take({id: n})
 		s.fuel += data.items[id].weight * n
 		, {})
+
+## 看包时挑到第 k 条里的一个，烧掉（brazier.gd）。烧哪条就是哪条，偷来的、别人送的都不会拿错。gone = 这一条烧完了
+func burn_at(k: int, confirmed := false) -> Dictionary:
+	if k < 0 or k >= s.bag.size(): return _no("not_enough")
+	var e: Dictionary = s.bag[k]
+	if e.has("from") and not confirmed: return _no("gift", {"gifts": [e]})
+	var last: bool = int(e.n) <= 1
+	var w: int = data.items[e.id].weight
+	return _do(func():
+		if last: s.bag.remove_at(k)
+		else: s.bag[k].n -= 1
+		s.fuel += w
+		, {"gone": last})
 
 ## 当场被逮住：东西还回他那儿
 func put_back(pid: String, id: String, n := 1) -> Dictionary:

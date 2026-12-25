@@ -16,6 +16,7 @@ const MARKS := 1.8                             # 他的视线和头上的记号�
 
 var air: Node
 var _touched: Array = []                       # 改过颜色的人，亮回来以后还原。里头可能有已经下场的，所以不写类型
+var _dimmed: Array = []                        # 压过颜色的飞碟那几张画布
 var _warm := false                             # 头一帧先按「一点不压」画一遍，着色器编好了，第一次进屋才不会卡一下
 
 func _init() -> void:
@@ -71,6 +72,7 @@ func _process(_dt: float) -> void:
 		_push("part" + tails[i], Vector2(DOOR.front(h), DOOR.reach(h)) if h.has("way") and h.open < 1.0 else ALL)
 	_her(air.main.player.look)
 	_people(area, open, much, Color(dark.x, dark.y, dark.z))
+	_drones(area, open, Color.WHITE.lerp(Color(dark.x, dark.y, dark.z), much))
 
 ## 她不跟着暗：片在她自己的轮廓上空出来。在屋里本来就空着，这是给出门、上屋顶那不到半秒的。变成东西的时候画的是 _fake
 func _her(look: Node2D) -> void:
@@ -110,7 +112,25 @@ func _people(area: Node2D, open: Array[Dictionary], much: float, dark: Color) ->
 			if police: n.self_modulate = Color.WHITE.lerp(Color(MARKS, MARKS, MARKS), much * (1.0 - over))
 			_touched.append(n)
 
+## 飞碟从开着的屋子跟前飞过：它在街上，机身和灯柱也压到和外头一样暗。眼睛不压，看得出它在哪
+func _drones(area: Node2D, open: Array[Dictionary], dark: Color) -> void:
+	for d: Variant in air.main.people.law.drones:
+		if not is_instance_valid(d) or not d.visible: continue
+		var over := Vector2.ZERO                  # 机身、灯柱
+		for h in open:
+			var r: Rect2 = area.town.span(h)
+			if d.eye.y > r.end.y: continue
+			var k: float = smoothstep(-8.0, 8.0, minf(d.eye.x - r.position.x, r.end.x - d.eye.x)) * dark_of(h)
+			over.y = maxf(over.y, k)
+			if d.eye.y > r.position.y: over.x = maxf(over.x, k)
+		if over == Vector2.ZERO: continue
+		for n: CanvasItem in [d._hull, d._wire, d._loose, d._chain, d._claw]: n.self_modulate = Color.WHITE.lerp(dark, over.x)
+		d._beam.self_modulate = Color.WHITE.lerp(dark, over.y)
+		_dimmed.append_array([d._hull, d._wire, d._loose, d._chain, d._claw, d._beam])
+
 func _restore() -> void:
+	for n: Variant in _dimmed: if is_instance_valid(n): n.self_modulate = Color.WHITE
+	_dimmed.clear()
 	for n: Variant in _touched:
 		if not is_instance_valid(n): continue
 		n.look.modulate = Color.WHITE

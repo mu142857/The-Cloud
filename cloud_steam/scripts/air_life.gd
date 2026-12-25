@@ -5,6 +5,7 @@ extends Node2D
 const CELL := 40
 const MID := [206.0, 236.0]          # 烟、汽那两行大概多亮：图只能乘颜色，用它换算「混进空气的颜色」
 
+const INDOOR := preload("res://scripts/indoor.gd")
 var air: Node
 var near := false
 var drawn := 0                       # 这一格画了几样，自测看
@@ -66,6 +67,7 @@ func _smoke(s: Dictionary, t: float, cam: Vector2) -> void:
 	var now: Dictionary = air.now
 	var tone: Vector3 = now["远"] if s.get("远", false) else (now["亮"] as Vector3).lerp(now["暗"], now["底"] * 0.8)
 	var num := int(s["颗"])
+	var clear := _clear(cam)
 	var ages := []
 	for i in num: ages.append([_fr(t / s["命"] + float(i) / num), i])
 	ages.sort_custom(func(p, q): return p[0] > q[0])           # 老的在后面
@@ -78,7 +80,7 @@ func _smoke(s: Dictionary, t: float, cam: Vector2) -> void:
 		var fog := 0.15 + 0.5 * a
 		var c: Vector3 = tone * (1.0 - fog) + now["气色"] / MID[row] * fog
 		draw_texture_rect_region(_puff, Rect2(p.floor() - Vector2(20, 20), Vector2(CELL, CELL)), Rect2(k * CELL, row * CELL, CELL, CELL),
-			Color(c.x, c.y, c.z, (0.80 if row == 0 else 0.62) * (1.0 - floorf(a * 5.0) / 5.0 * 0.7)))
+			Color(c.x, c.y, c.z, (0.80 if row == 0 else 0.62) * (1.0 - floorf(a * 5.0) / 5.0 * 0.7) * _over(clear, p)))
 		drawn += 1
 
 const WING := [[-1, 0, 0, 0, -1], [0, 0, 0, 0, 0], [1, 0, 0, 0, 1], [0, 0, 0, 0, 0]]
@@ -93,6 +95,20 @@ func _birds(t: float, cam: Vector2) -> void:
 		var up: Array = WING[int(floorf(t * 5.0 + _h(i + 4) * 4.0)) % 4]
 		for dx in 5: draw_rect(Rect2(p.x + dx - 2, p.y + up[dx], 1, 1), c)
 		drawn += 1
+
+## 前墙开着的屋子：[里面从哪到哪, 墙没了几成]。前面这一层的草籽、烟到了那儿就淡掉，不然看着是飘在屋里的
+func _clear(cam: Vector2) -> Array:
+	var out := []
+	var area: Node2D = air.main.area
+	if near and area.town: for h in area.town.opened(cam + air.home + Vector2(240, 135)):
+		var r: Rect2 = area.town.span(h)
+		out.append([Rect2(r.position - air.home, r.size), INDOOR.dark_of(h)])      # 这里画的都是镇坐标
+	return out
+
+static func _over(clear: Array, p: Vector2) -> float:
+	var k := 1.0
+	for q in clear: if q[0].has_point(p): k = minf(k, 1.0 - float(q[1]))
+	return k
 
 ## 光束里的尘：每颗从光束里随便一处冒出来，慢慢往上飘一小段
 func _dust(t: float, cam: Vector2) -> void:
@@ -117,11 +133,13 @@ func _dust(t: float, cam: Vector2) -> void:
 func _seeds(t: float, cam: Vector2) -> void:
 	var k: Dictionary = air.spec["草籽"]
 	var c := Color8(255, 248, 228) * lerpf(1.0, 0.8, air.now["底"])
+	var clear := _clear(cam)
 	for i in int(k["颗"]):
 		var x := floorf(fposmod(_h(i + 20) * 560.0 + t * lerpf(k["快"][0], k["快"][1], _h(i)) - (cam.x + air.lap) * 0.9, 560.0) - 40.0) + cam.x
 		var y := floorf(60.0 + _h(i + 31) * 150.0 + 9.0 * sin(t * 0.7 + i * 2) - 4.0 * sin(t * 1.9 + i)) + cam.y
 		if air.under(Vector2(x, y + 6.0)) > 0.0 or y > air.ground_y(x) - 6.0: continue
-		draw_rect(Rect2(x, y, 1, 1), Color(c, 0.9))
-		draw_rect(Rect2(x, y - 1, 1, 1), Color(c, 0.5))
+		var k_ := _over(clear, Vector2(x, y))
+		draw_rect(Rect2(x, y, 1, 1), Color(c, 0.9 * k_))
+		draw_rect(Rect2(x, y - 1, 1, 1), Color(c, 0.5 * k_))
 		draw_rect(Rect2(x + 1, y - 1, 1, 1), Color(c, 0.35))
 		drawn += 1

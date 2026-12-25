@@ -2291,23 +2291,6 @@
     ]
    },
    {
-    "n": "葡萄",
-    "pic": "res://art/newlook/lianggou/葡萄.png",
-    "size": [
-     236,
-     101
-    ],
-    "cells": 1,
-    "at": [
-     1716,
-     725
-    ],
-    "z": [
-     "main",
-     1
-    ]
-   },
-   {
     "n": "卡住的盆",
     "pic": "res://art/newlook/lianggou/卡住的盆.png",
     "size": [
@@ -2883,12 +2866,12 @@
     "pic": "res://art/newlook/lianggou/沟底_10_前景远_石头缝.png",
     "size": [
      151,
-     252
+     251
     ],
     "cells": 1,
     "at": [
      427,
-     2341
+     2342
     ],
     "speed": [
      1.25,

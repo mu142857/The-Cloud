@@ -48,6 +48,8 @@ var _home: Vector2 = Vector2.ZERO        # 鼓楼那块的左上角
 var _where: Vector2 = Vector2.ZERO       # 碗底正中在哪
 var _rock: float = 9.0                   # 碗落地几秒了，晃一晃
 var _down: bool = false                  # 搁在脚边
+var _by: String = ""                     # 腾出手做别的（拧水嘴）：down 正往下搁，lie 搁着，bend 弯腰去端
+var _by_t: float = 0.0
 var _hands: Array[Dictionary] = []       # 手里接着做哪几段：{how, sec, t}，名字照 look_hero.carrying()。空的 = 端着就一直 hold
 var _held: bool = false                  # 正往外递，碗还没离手
 var _empty: Vector2 = Vector2.INF         # 自己吃完搁在地上的空碗，她走远了才收
@@ -179,7 +181,7 @@ func _alone() -> bool:
 	for n: Node in area.get_children(): if n != self and n.has_method("hints") and not n.hints().is_empty(): return false      # 别处也用 E 的，那边先
 	return true
 
-## 拿什么付：先钱，再菜，再盐。付不起是空的
+## 拿什么付：先钱，再菜，再盐，再罐子（自己拉的也行）。付不起是空的
 func _price() -> Dictionary:
 	for m: String in law.eco.who(str(q.shop)).takes:
 		var n: int = ceili(float(law.eco.ask(str(q.shop), "noodles")) / float(law.eco.who(str(q.shop)).takes[m]))
@@ -493,13 +495,13 @@ func _hint_at(dt: float) -> void:
 	var done: bool = _was_act and not acts
 	_was_act = acts
 	if acts: return
-	var look_up: bool = not mem.get("smelt", false) and _still > 0.35 and area.opens._looking.is_empty()
+	var look_up: bool = not mem.get("seen_up", false) and _still > 0.35 and area.opens._looking.is_empty()
 	if under and (look_up or not _sniffed) and float(him._st) < 3.0 and _can(him, "sniff"):
 		_sniffed = true
 		_glance = 0.0
 		him.lead("sniff", him.facing)
 		if look_up:
-			mem["smelt"] = true
+			mem["seen_up"] = true                             # 和招手那一次合起来，镜头只抬一回
 			_keep()
 			area.opens._looking = {"at": him.position + Vector2(0, -20), "from": 0.0, "till": 2.0, "t": 0.0}
 	elif done and _can(him, "look_bowl") and not law.unseen(him.position):
@@ -768,7 +770,9 @@ func _physics_process(dt: float) -> void:
 	_still = _still + dt if p.state == "ground" and absf(p.velocity.x) < 4.0 else 0.0
 	p.brim = holding()
 	if holding(): _carry(dt)
-	else: _down = false
+	else:
+		_down = false
+		_by = ""
 	_handle(dt)
 	if not _dish.is_empty():
 		_dish.t += dt
@@ -817,10 +821,40 @@ func _physics_process(dt: float) -> void:
 	_front.queue_redraw()
 	_bubble.queue_redraw()
 
+## 要用两只手（big_scale.gd 拧水嘴）：蹲下，把碗搁在她脸朝的那边。返回过几秒她站直了、能动手
+func lay_by() -> float:
+	if not holding() or _down or not _fly.is_empty(): return 0.0
+	_by = "down"
+	_by_t = 0.0
+	_hands.assign([{"how": "down", "sec": 0.6, "t": 0.0}])
+	return 0.75
+
+## 做完了，弯腰端起来。先让她脸朝着碗。返回几秒端好
+func take_up() -> float:
+	if _by != "lie": return 0.0
+	_by = "bend"
+	_by_t = 0.0
+	_hands.assign([{"how": "down", "sec": 0.5, "t": 0.0}])
+	return 0.85
+
+func _lay(dt: float) -> void:
+	if _by == "": return
+	_by_t += dt
+	if _by == "down" and _by_t >= 0.48:
+		var at: Vector2 = _hand()
+		_by = "lie"
+		_hands.clear()
+		_where = Vector2(at.x, area.floor_y(at.x, main.player.feet().y, 14.0))
+		_down = true
+		_rock = 0.0
+		law.sfx("bowl_set")
+	elif _by == "bend" and _by_t >= 0.35: _by = ""            # 手够着碗了，往下和变回来那次一样端起来
+
 func _carry(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	if not main.busy: mem.sec = float(mem.sec) + dt
-	var hid: bool = p.look.can_hide() and p.look.hide_state() != p.look.FREE
+	_lay(dt)
+	var hid: bool = _by in ["lie", "bend"] or p.look.can_hide() and p.look.hide_state() != p.look.FREE
 	if hid and not _down:                               # 搁到脚边，和她变成的东西挨着
 		var from: Vector2 = _where
 		_where = p.feet() + Vector2((12 if p.carried else 27) * p.facing, 0)
@@ -840,11 +874,13 @@ func _carry(dt: float) -> void:
 		else:
 			_toss(from, _hand(), true, 0.25)
 			_fly["mine"] = true
-	elif _down and p.carried: _where = p.feet() + Vector2(12 * p.facing, 0)      # 蹲在吊篮里：碗跟着筐走
+	elif _down and p.carried and _by == "": _where = p.feet() + Vector2(12 * p.facing, 0)      # 蹲在吊篮里：碗跟着筐走
 	_down = hid
 	if _nabbed():
 		_down = false
+		_by = ""
 		return _smash(hid)
+	if p.carried: _by = ""
 	if not _down and not _on_floor(): _where = _hand()
 	if p._held("run") and p.axis() != 0 and p.state == "ground" and not _down and _cd <= 0.0 and not main.busy:
 		_cd = float(q.spill_every)

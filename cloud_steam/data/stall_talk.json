@@ -1,5 +1,5 @@
 {
- "_说明": "摊前说的话。每句 [中, 英, 法]。hello 招呼，sold 买到了，poor 钱不够，empty 卖完了，full 她拿不下。swapped 拿东西换到了。hello_wise 偷过他以后的招呼。robbed_alone 被偷了想赖鹅、边上没有鹅。卖水的 free = 大秤没了以后的招呼，empty = 把手已经给出去了。_all 是谁都能说的；摊主自己写了的用自己的，没写的用 _all。建议稿，等作者改；改这里就行，不用动代码",
+ "_说明": "摊前说的话。每句 [中, 英, 法]。hello 招呼，sold 买到了，poor 钱不够，empty 卖完了，empty_ear 大耳朵还在时卖菜的那句，empty_well 大喝水的还在时卖罐子的那句，full 她拿不下。swapped 拿东西换到了。hello_wise 偷过他以后的招呼。robbed_alone 被偷了想赖鹅、边上没有鹅。卖水的 free = 大秤没了以后的招呼，empty = 把手已经给出去了。_all 是谁都能说的；摊主自己写了的用自己的，没写的用 _all。建议稿，等作者改；改这里就行，不用动代码",
  "_all": {
   "hello": ["看看？", "Have a look.", "Regarde."],
   "sold": ["拿好。", "Here you go.", "Tiens."],
@@ -16,7 +16,7 @@
   "drink": ["凉的。", "It's cold.", "Elle est fraîche."],
   "free": ["水不收过桥税了。喝吗？", "No more bridge tax on water. Thirsty?", "Plus de taxe sur l'eau. Tu as soif ?"]
  },
- "jar_seller": {"robbed": ["一、二、四、五。对。", "One, two, four, five. All here.", "Un, deux, quatre, cinq. Le compte y est."], 
+ "jar_seller": {"empty_well": ["卖完了。那口井老在吼，我哪睡得着。", "Sold out. That well keeps roaring. Who could sleep?", "Tout est vendu. Ce puits rugit sans arrêt. Qui dormirait ?"], "robbed": ["一、二、四、五。对。", "One, two, four, five. All here.", "Un, deux, quatre, cinq. Le compte y est."], 
   "hello_wise": ["罐子。这回我真没睡。", "Jars. I really wasn't asleep this time.", "Des jarres. Cette fois, je ne dormais vraiment pas."],
   "hello": ["罐子。我刚才没睡。", "Jars. I wasn't asleep.", "Des jarres. Je ne dormais pas."],
   "sold": ["拿稳。摔了再来买。", "Hold it tight. Drop it, buy another.", "Tiens-la bien. Cassée, on en rachète une."],
@@ -28,7 +28,7 @@
   "sold": ["做袖子肯定不够。", "It won't be enough for sleeves.", "Pour les manches, ça ne suffira pas."],
   "poor": ["摸摸不要钱。", "Touching is free.", "Toucher, c'est gratuit."]
  },
- "greens_seller": {"robbed_alone": ["……鹅呢？", "...Where's the goose?", "... Où est l'oie ?"], "robbed": ["又是你！", "You again!", "Encore toi !"], 
+ "greens_seller": {"empty_ear": ["卖完了。沟里的菜下不来。", "Sold out. The greens can't get down from the gully.", "Tout est vendu. Les légumes du ravin ne descendent plus."], "robbed_alone": ["……鹅呢？", "...Where's the goose?", "... Où est l'oie ?"], "robbed": ["又是你！", "You again!", "Encore toi !"], 
   "hello": ["新鲜的。", "Fresh.", "C'est frais."],
   "sold": ["快吃，它在晒太阳。", "Eat it soon. The sun is.", "Mange vite, avant le soleil."],
   "poor": ["不够。差一点也不行。", "Not enough. Close doesn't count.", "Pas assez. Presque, ça ne compte pas."]

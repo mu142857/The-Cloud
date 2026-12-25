@@ -3,6 +3,7 @@ extends Node2D
 ## E 放在脚边，还能捡回来；再按 B 合上。跳、躲、上下、按住左右走开，都当场合上。没有满屏的格子。
 ## 拉着的时候世界不停，灯照到照样看见：所以不能用 player.frozen（飞碟和查人的都把它当过场，看不见），用 player.hands，只是左右键不走路。
 ## 包装不下的时候（economy.gd 的 full），自己拉开看一眼，左右摇摇头，合上。
+## 挑好了也能交给别的东西：area 底下哪个节点有 wants(脚底)、hint()、take(第几条, 图标, 图标那块, 从哪飞)，站在它跟前 E 就归它（火盆，brazier.gd）。
 ## 放在地上的记在 memory.laid（main.gd 的 KEPT）：[{id, stolen?, from?, quote?, at: [x, y]}]，at 从 area.book.home_at 算。偷来的捡回来仍算偷来的。飞碟不管地上的。
 ## 挂在哪、怎么晃和 ../云/tools/sand_town/小游戏/看包_画.py、看包.py 一样，改一处要改两处。
 ## main.gd 的 load_area() 里建。主角没有这个姿势（晨）的地图自己走掉。
@@ -38,6 +39,8 @@ var _look_t := -1.0                      # 装不下那一眼到第几秒
 var _hush := 0.0
 var _tell := 0.0
 var _fly := {}                           # 正往下落的
+var _to: Node = null                     # 挑好了交给谁，空的 = 放在脚边
+var _sure := -1                          # 别人送的这一条，已经说过一回了，再按才给
 var _t := 0.0
 var _floor := Node2D.new()               # 地上的，画在主角后头
 var _says: Array[Label] = []             # 两张轮着用，换一件的时候旧的淡出去
@@ -115,7 +118,7 @@ func _indoors() -> bool: return area.town != null and area.town.indoors(main.pla
 static func _at(q: Dictionary) -> Vector2: return Vector2(q.at[0], q.at[1])
 
 func hints() -> PackedStringArray:
-	if on: return PackedStringArray([main.word("hint_coat" if not _items.is_empty() else "hint_coat_empty")])
+	if on: return PackedStringArray([main.word("hint_coat_empty" if _items.is_empty() else _to.hint() if _to else "hint_coat")])
 	var out := PackedStringArray()
 	if _telling() and can_open(): out.append(main.word("hint_coat_open"))      # 只在头一回偷到东西以后出一次
 	if _by() >= 0: out.append(main.word("hint_pick"))
@@ -169,6 +172,7 @@ func _close() -> void:
 func _hold(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	if not _free(): return _close()
+	_to = _taker()
 	if p._tapped("bag") or p._tapped("jump") or p._tapped("hide") or p._tapped("up") or p._tapped("down"): return _close()      # 先松开，主角这一拍自己就接着跳、躲（主角在后头算）
 	var way := int(p._held("right")) - int(p._held("left"))
 	if way == 0: _held = 0.0
@@ -181,7 +185,23 @@ func _hold(dt: float) -> void:
 	if by != 0:
 		_pick = posmod(_pick + by, _items.size())
 		_chosen()
-	if p._tapped("interact") and _fly.is_empty(): _lay()
+	if p._tapped("interact") and _fly.is_empty():
+		if _to: _give()
+		else: _lay()
+
+func _taker() -> Node:
+	for n in area.get_children(): if n.has_method("wants") and n.wants(main.player.feet()): return n
+	return null
+
+func _give() -> void:
+	var it := _items[_pick]
+	var r: Dictionary = _to.take(int(it.k), it.tex, it.cut, _place(it) + it.size / 2.0, _sure == int(it.k))
+	if r.ok:
+		main.people.law.sfx("pat")
+		_drop_one(it, r.gone)
+	elif r.why == "gift":                                                  # 别人送的：旁边那行字换成这一句，再按一次才算
+		_sure = int(it.k)
+		_chosen(eco.line("bag", "gift", ART[main.lang]))
 
 ## 装不下：拉开，看左边，看右边，闭着眼摇摇头，合上。走开就算了
 func _no_room() -> void:
@@ -212,10 +232,14 @@ func _lay() -> void:
 	main.memory["laid"] = laid() + [q]
 	_fly = {"q": q, "t": 0.0, "from": _place(it) - home}
 	main.people.law.sfx("pat")
+	_drop_one(it, r.gone)
+
+## 手里这件少了一个
+func _drop_one(it: Dictionary, gone: bool) -> void:
 	if int(it.n) > 1: _hang()                                              # 一摞里少一个，别的不动
 	else:                                                                  # 别的留在原处，不重新排
 		_items.remove_at(_pick)
-		for o in _items: if int(o.k) > int(it.k) and r.gone: o.k = int(o.k) - 1
+		for o in _items: if int(o.k) > int(it.k) and gone: o.k = int(o.k) - 1
 	_pick = clampi(_pick, 0, maxi(_items.size() - 1, 0))
 	_chosen()
 
@@ -367,13 +391,14 @@ func _place(it: Dictionary) -> Vector2:
 	return Vector2(x, box.position.y + it.at.y).round()
 
 # ---------------------------------------------------------------- 字
-func _chosen() -> void:
+func _chosen(say := "") -> void:
+	if say == "": _sure = -1
 	_since = 0.0
 	_say = 1 - _say
 	if _items.is_empty(): return
 	var it := _items[_pick]
 	var l := _says[_say]
-	var line: String = eco.text(eco.data.items[it.id].desc, ART[main.lang])
+	var line: String = say if say != "" else eco.text(eco.data.items[it.id].desc, ART[main.lang])
 	var x: float = main.player.feet().x - main.cam_pos.round().x
 	var room := {-1: x - 42.0, 1: main.VIEW.x - x - 46.0}                  # 两边各空着多宽
 	var side: int = it.side

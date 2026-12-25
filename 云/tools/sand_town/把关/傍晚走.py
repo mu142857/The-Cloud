@@ -9,8 +9,17 @@ A = sys.argv[1:]; sys.argv = sys.argv[:1]; import 连着走 as L; M = L.M; np = 
       ('洞', [(180, 514), (1260, 509), (1620, 568), (1980, 606), (2700, 629), (3060, 631), (3460, 742)]), ('河', [(6900, 952), (7380, 966), (7900, 951), (9060, 958)]), ('桥', [(6900, 638), (7360, 638), (7980, 608), (8600, 650), (9160, 670)]),
       ('渠上', [(880, -1540), (4120, -1540), (4540, -1454), (5200, -1540)]), ('渠下', [(880, -1150), (4480, -1150), (4840, -1192), (5200, -1201)])]
 沟 = [(6620, -3011), (7270, -2963), (7900, -3006), (8000, -2765), (7270, -2609), (6700, -2515), (7760, -2429), (7030, -2183), (7760, -2265), (6700, -2045), (7760, -2075), (6950, -1685), (7500, -1655), (6660, -1415), (7530, -1435), (6740, -1210), (7100, -1200), (7460, -1192), (7820, -1184)]
+晚色 = {}          # 试傍晚的颜色：{远景层名、wide 图名的开头: [r, g, b]}，不写的照旧。环境变量 WANSE = json 也行
+_码 = L.码; _存 = {}
+def 码(t):
+    if t.name != 'town_map.py' or not 晚色: return _码(t)
+    if t not in _存:
+        s = t.read_text(); a = 'SUN["远"] if l["speed"][0] < .3 else SUN["景"]'; assert s.count(a) == 2; s = s.replace(a, f'{晚色!r}.get(l["name"]) or l.get("dusk") or ({a})')
+        b = 'for w in J["wide"] if J else []:'; assert s.count(b) == 1, b; s = s.replace(b, b + f'\n        w = {{**w, "dusk": next(v for k, v in {晚色!r}.items() if Path(w["pic"]).stem.startswith(k))}} if "eve" not in w and any(Path(w["pic"]).stem.startswith(k) for k in {晚色!r}) else w'); _存[t] = compile(s, str(t), 'exec')
+    return _存[t]
+L.码 = 码
 def 快(m):
-    """镇图只染镜头里那一块，画面外的跳过。画出来和原来一格不差（对过），一屏从十秒变成几秒"""
+    """镇图只染镜头里那一块，画面外的跳过。画出来和原来一格不差（对过），只有傍晚的路人多补了一步变色，一屏从十秒变成几秒"""
     w0, p0 = m['world'], m['put']; x0, y0 = m['CAM'][0], m['CAM'][1]; u0, v0 = int(x0 - m['X0']), int(y0 - m['Y0'])
     def world(t, x, y):
         w = sys._getframe(1).f_locals.get('w')
@@ -20,6 +29,7 @@ def 快(m):
         a, b, c, d = int(a), int(b), int(-(-c // 1)), int(-(-d // 1)); o = t.convert('RGBA'); o.paste(w0(o.crop((a, b, c, d)), x + a, y + b), (a, b)); return o
     def put(im, t, x, y, add=False):
         x, y = int(x), int(y)
+        if m['TINT'] and sys._getframe(1).f_code.co_name == 'crowd': t = m['dim'](t, m['WORLD'])          # 看图工具没给路人变色，游戏里是变的（sun.wear_pool）
         if im.size != (m['W'], m['H']): return p0(im, t, x, y, add)
         a, b, c, d = max(u0 - x, 0), max(v0 - y, 0), min(u0 + 480 - x, t.width), min(v0 + 270 - y, t.height)
         if a < c and b < d: p0(im, t.crop((a, b, c, d)), x + a, y + b, add)
@@ -41,7 +51,7 @@ _exec = exec
 def 执行(c, d): _exec(c, d); 'whole' in d and 'CAM' in d and 快(d)
 L.exec = 执行
 if __name__ == '__main__':
-    做, 夹 = A[0], Path(A[1]).resolve(); 夹.mkdir(parents=True, exist_ok=True); 午 = '中午' in A; 尾 = '_午' if 午 else ''
+    import os; 晚色.update(json.loads(os.environ.get('WANSE', '{}'))); 做, 夹 = A[0], Path(A[1]).resolve(); 夹.mkdir(parents=True, exist_ok=True); 午 = '中午' in A; 尾 = '_午' if 午 else ''
     if 做 == '单': (夹 / '单.json').write_text(json.dumps(单(), ensure_ascii=False))
     else: 批 = json.loads((夹 / '单.json').read_text())[int(A[2]):int(A[3])]
     if 做 == '拍':

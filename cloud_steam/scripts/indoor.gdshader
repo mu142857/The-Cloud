@@ -54,6 +54,32 @@ float wall_b(vec2 p) {
 	return step(0.5, texelFetch(body_b, ivec2(q), 0).a);
 }
 
+// 墙本来就浅的，外沿少亮一点：不然瓦匠家、通铺那种白墙会留一圈白框
+float pale(vec2 p, bool first) {
+	vec3 c = first ? texelFetch(body_a, ivec2(floor(p - box_a.xy)), 0).rgb : texelFetch(body_b, ivec2(floor(p - box_b.xy)), 0).rgb;
+	return min(1.0, 0.26 / max(dot(c, vec3(0.3, 0.59, 0.11)), 0.01));
+}
+
+float grey(vec2 p, bool first) {
+	vec4 c = first ? texelFetch(body_a, ivec2(floor(p - box_a.xy)), 0) : texelFetch(body_b, ivec2(floor(p - box_b.xy)), 0);
+	return dot(c.rgb, vec3(0.3, 0.59, 0.11)) * step(0.5, c.a);
+}
+
+// 压暗了的墙：一乘就糊成一整块平的。比四周亮的多留一点，暗的少留一点，砖、裂口、檩子头还认得出
+float grain(vec2 p, bool first) {
+	float here = grey(p, first);
+	float sum = 0.0;
+	float n = 0.0;
+	for (int i = 0; i < 8; i++) {
+		vec2 o = i == 0 ? vec2(3.0, 0.0) : i == 1 ? vec2(-3.0, 0.0) : i == 2 ? vec2(0.0, 3.0) : i == 3 ? vec2(0.0, -3.0) : i == 4 ? vec2(8.0, 4.0) : i == 5 ? vec2(-8.0, 4.0) : i == 6 ? vec2(8.0, -4.0) : vec2(-8.0, -4.0);
+		if ((first ? wall_a(p + o) : wall_b(p + o)) < 0.5) continue;
+		sum += grey(p + o, first);
+		n += 1.0;
+	}
+	if (n < 6.0) return 0.0;
+	return clamp(0.07 + (here - sum / n) * 1.3, 0.0, 0.17);
+}
+
 // 门前那段路，亮到房子两头不能一刀切齐：往外再淡六档，一档四像素上下，隔两行错开一点，边就不直。
 // 只认屋里地面底下的：那一列往上十二像素里有屋子、自己这一行又不在屋里。所以墙两边的天不会亮
 float spill(vec2 p, bool first) {
@@ -64,9 +90,13 @@ float spill(vec2 p, bool first) {
 		for (int side = 0; side < 2; side++) {
 			vec2 c = p + vec2((float(k) * 4.0 + shift) * (side == 0 ? 1.0 : -1.0), 0.0);
 			if ((first ? in_a(c) : in_b(c)) > 0.5) continue;
+			vec2 inward = c + vec2(side == 0 ? 24.0 : -24.0, 0.0);      // 同一行再往屋里还是屋子：没到地面底下，只是墙边凹了一格
+			if ((first ? in_a(inward) : in_b(inward)) > 0.5) continue;
 			for (int r = 1; r < 5; r++) {
 				vec2 up = c - vec2(0.0, RING * float(r));
 				if ((first ? in_a(up) : in_b(up)) < 0.5) continue;
+				if ((first ? in_a(up - vec2(0.0, 20.0)) : in_b(up - vec2(0.0, 20.0))) < 0.5) continue;      // 上头得真有一屋子高：墙边凹一格、屋檐探出来的那几行不算，不然半空亮一排短齿
+				if ((first ? wall_a(up) : wall_b(up)) > 0.5) break;      // 自己带着门槛那条边的（凉沟），底下不照
 				best = max(best, (0.78 - 0.19 * float(r)) * (1.0 - float(k) / 7.0));
 				break;
 			}
@@ -78,24 +108,30 @@ float spill(vec2 p, bool first) {
 
 // 屋里 1，外沿一档档下去，再外面 0
 float hole(vec2 p, bool first) {
-	if ((first ? in_a(p) : in_b(p)) > 0.5) return 1.0;
+	if ((first ? in_a(p) : in_b(p)) > 0.5) {
+		// 最顶上那一行跟屋顶一起暗：搁在屋顶上的罐子，底边正压在这一行
+		return (first ? in_a(p - vec2(0.0, 1.0)) : in_b(p - vec2(0.0, 1.0))) > 0.5 ? 1.0 : 0.0;
+	}
 	bool wall = (first ? wall_a(p) : wall_b(p)) > 0.5;
 	// 屋顶最上头那两行太阳照的亮边，跟着天一起暗：屋里顶到屋顶的，不然黑里浮着一条亮线
 	if (wall && (first ? wall_a(p - vec2(0.0, 2.0)) : wall_b(p - vec2(0.0, 2.0))) < 0.5) return 0.0;
+	if (wall && (first ? in_a(p + vec2(0.0, 2.0)) : in_b(p + vec2(0.0, 2.0))) > 0.5) return 0.0;      // 紧贴屋顶那两行：罐子底下不留一条亮线
+	if (!wall && (first ? max(in_a(p + vec2(24.0, 0.0)), in_a(p - vec2(24.0, 0.0))) : max(in_b(p + vec2(24.0, 0.0)), in_b(p - vec2(24.0, 0.0)))) > 0.5) return 0.0;      // 墙边凹进去的一格，不是门前的路
 	for (int r = 1; r < 5; r++) {
 		float d = RING * float(r);
 		float s = floor(d * 0.7 + 0.5);
 		vec2 up = p - vec2(0.0, d);
 		float hit = first ? in_a(up) : in_b(up);
+		if (!wall && hit > 0.5 && (first ? wall_a(up) : wall_b(up)) > 0.5) return 0.0;      // 自己带着门槛那条边的（凉沟），底下不照
 		if (wall) {
-			for (int i = 0; i < 7; i++) {
-				vec2 o = i == 0 ? vec2(d, 0.0) : i == 1 ? vec2(-d, 0.0) : i == 2 ? vec2(0.0, d) : i == 3 ? vec2(s, s) : i == 4 ? vec2(-s, s) : i == 5 ? vec2(s, -s) : vec2(-s, -s);
+			for (int i = 0; i < 4; i++) {      // 只往两边和底下亮；屋顶上的矮墙、罐子不亮，不然底下一截白，像浮着
+				vec2 o = i == 0 ? vec2(d, 0.0) : i == 1 ? vec2(-d, 0.0) : i == 2 ? vec2(s, -s) : vec2(-s, -s);
 				hit = max(hit, first ? in_a(p + o) : in_b(p + o));
 			}
 		}
-		if (hit > 0.5) return 0.78 - 0.19 * float(r);
+		if (hit > 0.5) return wall ? max((0.78 - 0.19 * float(r)) * pale(p, first), grain(p, first)) : 0.78 - 0.19 * float(r);
 	}
-	return wall ? 0.0 : spill(p, first);
+	return wall ? grain(p, first) : spill(p, first);
 }
 
 // 是不是画着她

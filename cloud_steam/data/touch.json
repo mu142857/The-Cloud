@@ -17,6 +17,7 @@
  "晃罐": {"type": "jar", "freq": 2.4, "damp": 0.07, "most": 3, "push": 20, "tip": 200, "roll": 0.16, "fastest": 250, "bounce": 0.3, "crack": 245, "smash": 200, "sound": ["cup_clink", -11], "far": 60, "crash": ["screw_dish", -5], "crash_far": 200},
  "小碗": {"type": "jar", "freq": 3.4, "damp": 0.12, "most": 1, "push": 10, "tip": 120, "roll": 0.35, "fastest": 170, "bounce": 0.3, "crack": 215, "smash": 230, "sound": ["cup_clink", -16], "far": 70, "crash": ["screw_dish", -6], "crash_far": 120},
  "摆设": {"type": "jar", "freq": 5.0, "damp": 0.12, "most": 1, "push": 30, "sound": ["cup_set", -18], "far": 20},
+ "长凳": {"type": "bench", "freq": 5.5, "damp": 0.2, "press": 1.2, "most": 2, "hit": 0.05, "sound": ["wood_knock", -20], "crumbs": 0},
  "街_罐": {"type": "jar", "freq": 2.4, "damp": 0.09, "most": 2, "push": 40, "sound": ["cup_clink", -21], "far": 0, "again": 3},
  "街_缸": {"type": "jar", "freq": 1.9, "damp": 0.1, "most": 1, "push": 24, "sound": ["cup_set", -20], "far": 0, "again": 3},
  "街_筐": {"type": "jar", "freq": 2.2, "damp": 0.13, "most": 2, "push": 36, "sound": ["basket_rub", -23], "far": 0, "again": 3},

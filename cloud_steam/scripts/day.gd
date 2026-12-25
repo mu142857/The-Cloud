@@ -76,13 +76,13 @@ func _due() -> int:
 	if _slept(): return mini(_step + int(_since >= float(book()["几分钟一段"]) * 60.0), 3)
 	return mini(_step + int(_since >= float(book()["最少几分钟"]) * 60.0), _cleared())
 
-## 三台都清了（睡过以后：醒来又出过门了），她走进客栈，天还落在后头：不让她干等，一口气补到傍晚
+## 三台都清了（睡过以后：醒来又出过门、过了晌午了），她走进客栈，天还落在后头：不让她干等，一口气补到傍晚
 func _rush() -> bool:
 	var inn := str(book()["补到傍晚"]["在哪屋"])
 	var town: Node = main.area.town
 	var here: bool = town != null and town.houses.has(inn) and town.inside(inn)
 	if not here: _out = true
-	return here and (_out if _slept() else _cleared() >= 3) and (_step < 3 or main.air.turning())
+	return here and (_out and _step >= 2 if _slept() else _cleared() >= 3) and (_step < 3 or main.air.turning())
 
 func _name(n: int) -> String:
 	return str(book()["段"][n])

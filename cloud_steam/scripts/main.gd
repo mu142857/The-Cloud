@@ -217,7 +217,7 @@ func set_flag(key: String, on: bool) -> void:
 	flags[key] = on
 	if area: area.refresh_gates()
 
-const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "bell_knots", "noodle", "pots", "laid", "coat_seen", "candy_day"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、糖嫂的糖拿到第几觉、岔渠底的罐口下回说第几句、菜窖那只手给到第几样、老瘪的铃松了几道、咚伯吃过面没有
+const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "bell_knots", "noodle", "pots", "laid", "coat_seen", "candy_day", "fire_met"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、糖嫂的糖拿到第几觉、岔渠底的罐口下回说第几句、菜窖那只手给到第几样、老瘪的铃松了几道、咚伯吃过面没有
 var _unsaved := false
 
 func load_save() -> void:
@@ -324,6 +324,7 @@ func load_area(id: String, entry: String) -> void:
 		if a.begins_with("--look=") and LOOKS.has(a.substr(7)): wear = a.substr(7)
 	_wear(wear)
 	area.add_child((load("res://scripts/coat.gd") as GDScript).new())      # 看包：拉开大衣。要问主角有没有这个姿势，所以排在换样子后头
+	if newlook: area.add_child((load("res://scripts/brazier.gd") as GDScript).new())      # 飞船边的火盆，看包挑一样扔进去。data/brazier.json 的 on 能整个关掉
 	player.look.set_env(ENVS.get(str(world.planets.get(planet_of.get(id, ""), {}).get("env", "")), {}))
 	if area.stream:
 		area.stream.sheets_for = people.sheets

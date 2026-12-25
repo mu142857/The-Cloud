@@ -11,6 +11,8 @@ const LAMPS := "res://art/newlook/lamps/"      # 屋里的灯：灯身一直在�
 var area: Node2D
 var main: Node
 var _all := []                         # {node, rect, cells, sec, lit}
+const GLOWS := ["火苗", "灶火", "圆灯", "灶_", "窗_", "早饭火"]
+var _bodies: Array[Sprite2D] = []     # 屋里不会亮的（灯身）：用屋里那份材质。这个节点自己不在屋里那几层，air.gd 会当成屋外的
 var _dusk := []                        # 傍晚才点的：{node, cells, sec, at 天黑到几成点上, from 从第几格起}
 var _old := []                         # 平时就有的烟：{w = stream.gd 的那一条, k = 往回扳多少, rect, lit}
 
@@ -51,6 +53,8 @@ func _hang(dir: String, tier: Dictionary) -> void:
 			var m := CanvasItemMaterial.new()
 			m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 			s.material = m
+		elif GLOWS.any(func(g: String) -> bool: return str(q["图"]).begins_with(g)): s.material = CanvasItemMaterial.new()      # 自己亮的不跟天色走，air.gd 见了材质就不染
+		elif q["层"] == "屋里": _bodies.append(s)
 		add_child(s)
 		if q.has("房"): area.town.fade_with(str(q["房"]), s)          # 她进了这屋，跟着前墙一起淡
 		if q.get("时", "早") == "常": continue
@@ -64,6 +68,9 @@ func _now() -> bool:
 	return main.part == "morning"
 
 func _process(_dt: float) -> void:
+	if not _bodies.is_empty() and main.air and main.air.on and main.air.mats.has("indoor"):
+		for s in _bodies: s.material = main.air.mats.indoor
+		_bodies.clear()
 	var night: float = main.air.dusk() if main.air else 0.0
 	for q: Dictionary in _dusk:
 		q.node.visible = night >= q.at

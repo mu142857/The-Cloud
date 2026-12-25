@@ -1,6 +1,7 @@
 extends Node2D
 ## 水窖后门：暗渠最底下往西走到头是一扇木门，从里头闩着。从集市水井那边下去，拔掉门闩推开，两边就一直通着。
 ## 从暗渠那头推：门板顶一下又弹回来，门缝的光宽一格，就门闩横着的那一段不亮；这时候才告诉她是从里头闩着。
+## 门后头有东西：大喝水的每吼起来一声，里头这扇跟着咚咚跳两下，门闩跳起来又落下。
 ## 门这头在水窖，那头在暗渠，两处各画一扇。数 → data/drone.json 的 door。law.gd 建，main.gate_now() 来问 shut()。图是 云/art/sand_town/门/水窖后门/ 的（tools/sand_town/门/水窖后门.py），拷到 PIC、CELLS 那两处。
 
 const DATA := "res://data/drone.json"
@@ -17,6 +18,8 @@ var open := 0.0                        # 门开了几成
 var _at: Array[Vector2] = []           # 门槛正中：里头那扇、外头那扇，世界坐标
 var _act := {}
 var _try := {}                         # 外头那扇：推推看
+var _hop := 9.0                        # 跟着吼声跳，跳了几秒了
+var _roared := true                    # 上一帧在不在吼。先当在吼：走到跟前正吼到一半的，等下一声
 var _pushed := 9.0                     # 外头推了几秒了
 var _bar := 0.0                        # 门闩抽出来几成
 var _going := false
@@ -66,12 +69,29 @@ func run(what: String) -> bool:
 func _exit_tree() -> void:
 	if _going and is_instance_valid(main): main.player.frozen = false
 
+## 一声吼只跳一回。门开了、正在抽闩、外头正推着、不在画面里，都不跳
+func _shudder(dt: float) -> void:
+	var was: float = _hop
+	_hop += dt
+	if was < 0.6: queue_redraw()
+	var now: bool = law.roaring()
+	var starts: bool = now and not _roared
+	_roared = now
+	if _pic == null or open > 0.0 or _going:
+		_hop = 9.0
+		return
+	if was < JOLT[1][0] and _hop >= JOLT[1][0]: law.sfx("wood_knock")
+	if not starts or _pushed < 0.6 or not Rect2(main.cam_pos, main.VIEW).has_point(_at[0] + Vector2(0, -20)): return
+	_hop = 0.0
+	law.sfx("wood_knock")
+
 ## 门闩抽出来 0.4 秒，停一下，推开 0.8 秒
 func _process(dt: float) -> void:
 	var was: float = _pushed
 	_pushed += dt
 	if was < JOLT[1][0] and _pushed >= JOLT[1][0]: law.sfx("small_click")          # 门闩磕一下
 	if was < 0.6: queue_redraw()
+	_shudder(dt)
 	if _going:
 		if _bar < 1.0: _bar = minf(_bar + dt / 0.55, 1.0)
 		else: open = minf(open + dt / 0.8, 1.0)
@@ -95,6 +115,7 @@ func _draw() -> void:
 		var f := int(side.shut)
 		if open > 0.0: f = _pick(side.push, open)
 		elif _bar > 0.0 and side.has("bar"): f = _pick(side.bar, _bar)
+		elif i == 0 and JOLT.any(func(q: Array) -> bool: return _hop >= q[0] and _hop < q[1]): f = int(side.bar[0])      # 门闩跳起来那一格
 		var o: Vector2 = (_at[i] + area.v(side.shift) - area.v(_cells.anchor)).round()
 		draw_texture_rect_region(_pic, Rect2(o, cell), Rect2(Vector2(f * cell.x, float(side.y)), cell))
 		if i == 0 or open > 0.0 or not JOLT.any(func(q: Array) -> bool: return _pushed >= q[0] and _pushed < q[1]): continue

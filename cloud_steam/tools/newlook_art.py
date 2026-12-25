@@ -69,8 +69,9 @@ for n in ("菜窖_手", "菜窖_换来的东西"):               # 墙洞里那�
 for i, n in enumerate(("pickle", "wooden_spoon", "button", "dried_fish", "odd_sock")):      # 换来的五样，包里也用
     im, q = Image.open(SPOT / "菜窖_换来的东西.png").convert("RGBA").crop((i * 16, 0, i * 16 + 16, 16)), ROOT / f"art/items/{n}.png"
     if not q.exists() or Image.open(q).convert("RGBA").tobytes() != im.tobytes(): im.save(q)
-q, w = ROOT / "art/newlook/inn/床头小灯.png", SRC.parent / "沙漠房子/待审/屋里/zhan/床头小灯.png"      # 客栈床头那盏连着背后的墙一起画的，墙换了它就得跟着换（scripts/inn_bed.gd）
-if q.read_bytes() != w.read_bytes(): q.write_bytes(w.read_bytes())
+for n in ("床头小灯", "窗里的天"):      # 客栈睡觉的两样（scripts/inn_bed.gd；位置和一格多大在 data/day.json 的「睡」）
+    q, w = ROOT / f"art/newlook/inn/{n}.png", SRC.parent / f"街影/客栈睡觉/{n}.png"
+    if q.read_bytes() != w.read_bytes(): q.write_bytes(w.read_bytes())
 PAD = {q["id"]: q for q in json.loads((SRC.parent / "垫石/垫石.json").read_text())}
 for blk, d in BLOCKS.items():
     w = fresh.walk(blk, True)

@@ -240,6 +240,48 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-build）· 第十趟下半：最后七间屋里、豆架会晃、沟30 叶子、晒场脚下的土、灯挪好
+- 屋里换完 16 间。凉沟三家屋里吊着的也会晃了，傍晚用抠过的那份。
+- `tools/moved.py` 的 `LATER` 加了沟30 两张前景叶子。`jing_make.py`、`lianggou_make.py`、`装图.sh` 读什么都先认 `tools/先不换/`（图和 json 都认）。
+- 灯图和 `data/sun/taowa.json` 的「晚灯」是一套，要一起换，再跑 `sun_bake.py`。
+- 凉沟重出的次序：`装图.sh` 拷屋里的件 → `lianggou_make.py` → `lift_dry.py` → `lianggou_dusk.py` → `sun_bake.py`。
+- 没导入，没编译，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-things）· 音乐盒给糖嫂、街上的草会倒、又十处吊着的会晃、四张长凳能站
+- 音乐盒给了糖嫂，摆在糖摊上转着响，她跟着晃头，响到傍晚收摊；走近听得见，走远没有，飞碟来了照样响。`candy_cap.gd`、`main.gd` 多记一个 `candy_day`、`world.json` 糖嫂那条拆成给了和没给两份；`art/patrol/sand_candy` 多三格。
+- 街上的草 `tools/touch_grass.py`：11 块地 224 丛，用碎瓦坡那 18 种。镇上原来画死的方块草，新样子里不画了（`jing_make.py` 里叫它的 `old_out`），小石子留着。写 `touch_草_*.json`。
+- `tools/swing.py` 加十处会晃的，另加 `FILL`：抠走以后会露洞的小地方照旁边的墙色补。
+- 长凳 `tools/touch_bench.py`：水铺、客栈、茶馆外、茶铺四张能跳上去，凳面往下弯一两格（`touch_things.gd` 的 `Bench`）。站的平台写在 `sand_new.json`。
+- 街上小罐小缸的响声：全街一秒最多两声，同一件三秒内不再响（`touch.gd` 的 `small`，`touch.json` 的 `again`）。
+- 验过：`touch.gd`、`touch_things.gd`、`candy_cap.gd`、`main.gd` 语法没错；糖嫂、响声、长凳用假场景跑过。没导入、没进游戏、没听声音、没跑自测。凳子高 15 上下，飞碟和巡逻的人碰到它会怎样没试。
+
+### 2026-12-25 · Claude（sand-police）· 摊主缩着的时候不叫他换动作
+- `pickings.gd` 的 `_cowed()`：摊主正缩、缩着、正松开，就不再叫他换动作，松开以后接着刚才的；松开那一下算平常，不算没看见。有 `cower` 图的人才算，现在图还没装，游戏里没有变化。查过语法，没进游戏。
+
+### 2026-12-25 · Claude（sand-police）· 井里在吼，后门跟着跳
+- 集市河床那口井，人离井底 700 像素以内听得见大喝水的在吼，越近越响（最远 −34 分贝，井底 −18）。数在 `data/ears.json` 的 `well`，`ears.gd` 的 `_sing()`。
+- 井边那头牛（晌午、下午在）吼起来转头看井，吼完转回来。`ears.gd` 的 `_ox_turn()`。
+- 井底的后门还闩着的时候，每吼一声跳两下，门闩跳起来又落下。`cellar_door.gd` 的 `_shudder()`。外头正推着、正在抽闩、门开了都不跳。
+- 清了大喝水的，三样都停。单独查过语法，没进游戏，没跑自测，响度没听过。
+
+### 2026-12-25 · Claude（sand-touch）· 飞船边的火盆（代码，等图）
+- 新 `scripts/brazier.gd`、`data/brazier.json`（`on` 改 false 就整个没有）。站在火盆 40 像素以内拉开大衣，E 是扔进火里。火高、四扇舷窗跟着存档里的 `fuel` 走。没有 `art/newlook/brazier/件.json` 就不出来。
+- `coat.gd` 留了口子：area 底下的节点有 `wants()`、`hint()`、`take()`，站在它跟前挑好的就交给它。
+- `economy.gd` 加 `burn_at(k)`：烧包里第 k 条。`economy.json`：砂岩星球 `fuel_to_leave` 6 → 24，稀泥重量 4 → 1。`economy_selftest.gd` 四处照着改了，没跑。
+- `main.gd`：建火盆一行，`KEPT` 加 `fire_met`。`world.json` 加 `hint_coat_fire`。
+- 只编译过，没在游戏里看过。飞船晃没做。
+
+### 2026-12-25 · Claude（sand-air）· 进屋以后不该露出来的
+- `air_life.gd`：草籽和近处的烟到了开着的屋子就淡掉。`indoor.gd`：飞碟从开着的屋子跟前过，机身和灯柱压暗，眼睛不压。
+- `inn_bed.gd`：屋里的颜色只由 air.gd 挂的材质乘。**自己画在屋里的东西别再乘一遍 `air.now["屋里"]`**，除非自己带了材质。
+- 只查过语法，没进游戏。
+
+### 2026-12-25 · Claude（sand-police）· 第二天飞碟更难躲、摊前菜单不能躲灯
+- 西街飞碟睡过一觉以后，飞过偷过的摊子 170 像素，抖一下、响一声，掉头回来看一眼再接着走。`drone.gd` 的 `_second_look()`，哪几摊问 `law.marked()`，数是 `drones.json` 的 `again`，用新工具 `tools/again_watch.py` 核。
+- 陶瓦镇飞碟早上也来，还是大秤清了才有。
+- 站在摊前，灯心飞到离她 175 像素（照到她以前 1.5 秒），菜单自己合上，她抬头看；灯走了才打得开。`drone.gd` 的 `nears()`、`law.gd` 的 `_look_up()`、`stall_talk.gd` 的 `shut()`。已经在偷的不管，照旧是灯照到才抽手。
+- 单独查过语法，没进游戏，没跑自测。
+
 ### 2026-12-25 · Claude（sand-touch）· 葡萄桥、豆架、屋里吊着的傍晚、碰响
 - `hang.gd`：「吊着」多了 `tie`（吊在哪座桥上，桥歪它就荡）和 `eve`（傍晚那份，跟着凉沟的灯淡入）；「扎根的」多了叶子抖；`nudge` 连照着光的那张一起挪。
 - 碰响：`hang.json` 的 `loud`（多快才响）、`twice`（多快才有第二声）、`quiet`（隔多久才许再响）。别用 `tools_clink`，它有五秒。
@@ -351,6 +393,9 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - `lift.gd`：手里端着面坐吊篮，站着不坐下。
 - 晌午叫老瘪进棚，没有跑的图时，等他被前景或者主角挡住的那一下才淡掉，最多等 12 秒（`PEEK`）。
 - 热面这条线：被抓时碗从手里弹出去、翻个儿、落地才碎才响（`noodle.gd` 的 `_smash()`、`_tumble()`、`_shatter()`；面还是当场就没）；咚伯脚边一直搁着空碗，她在近处时每敲三回他看一次，她端着面从楼下走过他探头闻（`_hint_at()`）；老瘪起跑先转身 0.1 秒，推门轻轻磕一声。
+- 端着热面拧水嘴：先把碗搁在背后那侧，拧完自己端起来（`noodle.gd` 的 `lay_by()`、`take_up()`，`big_scale.gd` 的 `_wresting()` 叫）。卖罐子的卖空、大喝水的还在，换一句「卖完了」（`stall_talk.json` 的 `empty_well`）。缸婆摇的铃颜色只归材质乘一遍，她在屋里就用屋里的材质（`gang_bell.gd`）。
+- 摊子卖空：菜单里没有「偷」和「蹲下」（`stall_talk.gd` 的 `_list()`）；罐子摊地上的罐子淡掉、顶罐子的不再送来，布叠没了，菜桌和菜筐空了，进货以后都回来（`pickings.gd` 的 `sold_out()`）。大耳朵还在时，卖菜的换一句「卖完了」（`stall_talk.json` 的 `empty_ear`）。
+- 陶罐能换热面（`noodle.json` 的 `swap`）；抬镜头看咚伯，招手和闻面合起来只有一回（存档 `seen_up`）。
 - 水嘴没把手也能拧：手打滑，方头杆转半圈弹回来，滴一滴水；「差一个把手」删了，换成「拧拧看」（`big_scale.gd` 的 `_wresting()`、`_rod()`，手的动作在 `look_hero.gd` 的 `twisting()`）。有把手时先走到杆子左边站好，套上去再转。
 - 三只滑子盯住她，热面的碗都不摔（`noodle.gd` 的 `_nabbed()`）。
 - Q 整个去掉，机关只按 E。跟前有机关，E 先归机关；地上的东西站到机关够不着的地方再捡，放下时 `coat.gd` 的 `_handy()` 会挪到捡得着的地方。加新的「按 E」的东西，和机关隔开 30 格以上，隔不开就先问 `area.action_near()`。罐口偷听要闸板抬起来以后才行（`pipe_ear.gd`）；「叫他放绳」往西挪了 8 格。

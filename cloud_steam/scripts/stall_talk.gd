@@ -48,13 +48,21 @@ func open(_first: bool) -> void:
 	_list()
 	if is_instance_valid(law.scale) and stall.owner == law.scale.all.tap.seller.id: return _say(law.scale.greeting())          # 卖水的看大秤还在不在
 	var wise: bool = is_instance_valid(law.pickings) and law.pickings.wise(stall.owner) and book().get(stall.owner, {}).has("hello_wise")      # 偷过他：换一句招呼
-	_say("empty" if law.eco.has(stall.owner).stock.is_empty() else "hello_wise" if wise else "hello")
+	_say(_empty() if law.eco.has(stall.owner).stock.is_empty() else "hello_wise" if wise else "hello")
 
-## 有他想换的东西，多一项「给」
+## 卖完了说哪句：卖菜的，大耳朵还在，菜从沟里下不来；卖罐子的，大喝水的还在，井里老在吼
+func _empty() -> String:
+	var his: Dictionary = book().get(stall.owner, {})
+	if his.has("empty_ear") and not law.main.flag("ear_gone"): return "empty_ear"
+	return "empty_well" if his.has("empty_well") and not law.choked() else "empty"      # choked = 已经堵上了，不吼了
+
+## 有他想换的东西，多一项「给」。货卖完了就没得偷
 func _list() -> void:
 	_menu = ["buy", "steal", "leave"] if law.eco.can_swap(stall.owner).is_empty() else ["buy", "give", "steal", "leave"]
 	if stall.owner == "water_seller" and law.main.area.has_node("排队的罐子"): _menu.erase("steal")      # 他的包只能变成罐子排队去摸（jar_line.gd）
-	if is_instance_valid(law.pickings) and law.pickings.can_duck(stall.owner): _menu.insert(_menu.size() - 1, "duck")
+	if law.eco.has(stall.owner).stock.is_empty(): _menu.erase("steal")
+	if not _menu.has("steal"): law.main.player.duck = false      # 蹲下只为了偷
+	elif is_instance_valid(law.pickings) and law.pickings.can_duck(stall.owner): _menu.insert(_menu.size() - 1, "duck")
 	_sel = mini(_sel, _menu.size() - 1)
 
 static var _book := {}
@@ -138,7 +146,7 @@ func _got(id: String) -> void:
 func _buy() -> void:
 	var eco: RefCounted = law.eco
 	var stock: Dictionary = eco.has(stall.owner).stock
-	if stock.is_empty(): return _say("empty")
+	if stock.is_empty(): return _say(_empty())
 	for id in stock:
 		var give: Dictionary = eco.cash_for(stall.owner, id)          # 只拿钱付，不动包里的东西
 		if give.is_empty(): continue

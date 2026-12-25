@@ -8,6 +8,7 @@ extends Node2D
 ## 怎么学会：每层一只老鼠。她走近了，老鼠在静的时候跑，被喷回来；吼的时候跑，过去了。
 ## 清掉：顺着管子往东有一个松了的接头，拔下来，这一层两只都瘪了，老鼠也不躲了。拔也响，也得挑吼的时候。记在存档里（flag），以后一直通。
 ##   以后大喝水的清掉了（breath.gone），全都跟着睡。接头还拔得下来，这时候静着拔也没人听，管子里剩的一口气照样把卡着的东西吐出来。
+## 吼声也从集市河床那口井里传上来（data 的 well），井边的牛转头看井，吼完转回来。大喝水的清了就都没有了。
 ## 图在 art/newlook/ears/。墙灰、淘叔耳朵里的布、管子里的鼓包还是这里画的。
 
 const DATA := "res://data/ears.json"
@@ -37,6 +38,8 @@ var _full: float = 0.0                 # 包满了捡不动：还说几秒
 var _tick: float = 0.0                       # 形状十分之一秒换一次，走路和飞是平滑的
 var _roar: AudioStreamPlayer
 var _was_loud: bool = false
+var _ox: Node2D                        # 井边那头牛，正转着头的时候才有
+var _ox_back: float = -1.0             # 它往回转几秒了，-1 = 还看着井
 
 func build(l: Node) -> void:
 	law = l
@@ -77,6 +80,7 @@ func _exit_tree() -> void:
 	if is_instance_valid(main) and not _drag.is_empty(): _drop_drag()
 	if is_instance_valid(main) and not (_hit.is_empty() and _pull.is_empty()): _let_go()
 	if is_instance_valid(_digger): _digger.led = {}
+	_ox_done()
 
 static func book() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(DATA))
@@ -436,6 +440,7 @@ func _draw_plug() -> void:
 
 func _process(dt: float) -> void:
 	_sing()
+	_ox_turn(dt)
 	var mid: Vector2 = area.origin + main.VIEW / 2.0 - home
 	visible = mid.x > 2500.0 and mid.x < 3900.0 and mid.y < -900.0 and mid.y > -1700.0
 	if not visible: return
@@ -452,11 +457,46 @@ func _sing() -> void:
 	var at: Vector2 = main.player.position - home
 	var far: float = Vector2(at.x - float(all.breath.at[0]), at.y - float(all.breath.at[1])).length()
 	var much: float = (1.0 - smoothstep(-1040.0, -900.0, at.y)) * smoothstep(-1900.0, -1700.0, at.y)
+	var db: float = lerpf(-3.0, -15.0, clampf(far / 3600.0, 0.0, 1.0))
+	if at.y > 0.0:                                             # 在地面上：从井里传上来的
+		var off: float = at.distance_to(area.v(all.well.at)) / float(all.well.far)
+		much = 1.0 - smoothstep(0.88, 1.0, off)                  # 最远那一圈慢慢没有，不硬切
+		db = lerpf(float(all.well.loud), float(all.well.soft), minf(off, 1.0))
 	var loud: bool = t >= 0.0 and much > 0.0
-	if loud: _roar.volume_db = lerpf(-3.0, -15.0, clampf(far / 3600.0, 0.0, 1.0)) + linear_to_db(maxf(much, 0.0001))
+	if loud: _roar.volume_db = db + linear_to_db(maxf(much, 0.0001))
 	if loud and not _was_loud: _roar.play(t)                   # 文件自己带淡入淡出
 	elif not loud and _roar.playing and much <= 0.0: _roar.stop()
 	_was_loud = loud
+
+## 井边的牛：吼起来慢慢转过头去看着井（turn 放完停在最后一格），吼完再转回来嚼。只在画面里演
+func _ox_turn(dt: float) -> void:
+	var q: Dictionary = all.well.ox
+	var t: float = roar_t()
+	if _ox == null:
+		if t < 0.0 or t > float(all.breath.blow) - 1.5 or not Rect2(main.cam_pos, main.VIEW).grow(20.0).has_point(home + area.v(all.well.at) + Vector2(float(q.x) - float(all.well.at[0]), -20.0)): return
+		for n: Node2D in main.residents:
+			if not is_instance_valid(n) or n.is_queued_for_deletion() or str(n.spec.who) != str(q.who) or absf(n.position.x - home.x - float(q.x)) > 20.0: continue
+			if n.step == n.ACT or not n.led.is_empty() or not n.look.book.anims.has("turn"): return      # 尾巴甩完再说
+			_ox = n
+			_ox_back = -1.0
+			n.lead("turn", int(q.face))
+		return
+	if not is_instance_valid(_ox) or _ox.is_queued_for_deletion():
+		_ox = null
+		return
+	if _ox_back < 0.0:
+		if t >= 0.0: return
+		_ox_back = 0.0
+		_ox.lead("turn", -int(q.face))
+	_ox_back += dt
+	if _ox_back >= _ox.look.length("turn"): _ox_done()
+
+func _ox_done() -> void:
+	if is_instance_valid(_ox):
+		_ox.led = {}
+		_ox.facing = int(all.well.ox.face)
+		_ox.look._anim = ""
+	_ox = null
 
 # ================================================================ 画
 func _draw() -> void:

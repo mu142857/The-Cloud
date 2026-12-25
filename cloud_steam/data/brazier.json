@@ -1,0 +1,16 @@
+{
+ "_comment": "飞船边的火盆（scripts/brazier.gd）。on 改成 false 就整个没有。at、窗、船尾都从 block 那一块的左上角算。烧够要多少在 economy.json 的 fuel_to_leave。设计 → ../云/docs/砂岩星球/做法_火盆.md",
+ "on": true,
+ "block": "sand_zhenxi",
+ "at": [390, 405],
+ "near": 40,
+ "warm": 36,
+ "low": 6,
+ "most": 30,
+ "each": 6,
+ "jump": {"1": 6, "2": 10, "3": 15, "4": 20},
+ "fall": 0.5,
+ "wet": ["clean_water", "river_water", "wet_mud"],
+ "keep": {"music_box": {}, "copper_bell": {"given": "gang_bell_given", "from": "laobie"}},
+ "windows": [[357, 383], [344, 383], [316, 383], [302, 383]]
+}

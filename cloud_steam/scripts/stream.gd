@@ -171,7 +171,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 	if fresh:
 		_sway += dt
 		faces = _faces(view)
-		for h in town.houses.values(): if h.inside: indoors = true
+		for h in town.houses.values(): if h.inside or h.open > 0.1: indoors = true      # 出门时等墙长回来，前景的大件才回来，和进门一样
 		if absf(feet.x - _feet_x) > 0.05 and absf(feet.x - _feet_x) < 40.0: going = 1 if feet.x > _feet_x else -1      # 一帧挪 40 以上是换了地方，不是走
 		_feet_x = feet.x
 	for w: Dictionary in wides:

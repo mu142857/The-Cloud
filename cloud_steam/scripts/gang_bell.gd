@@ -79,6 +79,7 @@ func _find() -> void:
 	_tap = -1.0
 	for n in main.residents:                                   # 不写类型：里头可能有刚收走的
 		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == HER: her = n
+	if her != null and main.air != null and main.air.mats.has("prop"): material = main.air.mats.indoor if her.spec.has("house") else main.air.mats.prop      # 颜色全归材质乘，_bell() 自己不再乘
 
 ## 和她在同一间屋里，或者都在外头
 func _same_room() -> bool:
@@ -274,7 +275,6 @@ func _draw() -> void:
 func _bell(top: Vector2, a: float) -> void:
 	var t: Texture2D = law.icon(WHAT)
 	if t == null: return
-	var c: Vector3 = main.air.now.get("屋里" if her.spec.has("house") else "亮", Vector3.ONE) if main.air else Vector3.ONE
 	var w: int = t.get_width()
 	for y in t.get_height():
-		draw_texture_rect_region(t, Rect2(roundf(top.x + sin(a) * y) - floorf(w / 2.0), roundf(top.y) + y, w, 1), Rect2(0, y, w, 1), Color(c.x, c.y, c.z))
+		draw_texture_rect_region(t, Rect2(roundf(top.x + sin(a) * y) - floorf(w / 2.0), roundf(top.y) + y, w, 1), Rect2(0, y, w, 1))

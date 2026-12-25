@@ -70,7 +70,7 @@ var _held := [0, Vector2.ZERO, 0]      # 松闸那一下手上正拿着的袋子
 var _held_arm: Array = ["", 0, false]  # 那时候胳膊伸到哪一格，见 _arm()；袋子是不是攥在手里（不是就在盘上）
 var _lift0 := 0.0
 var _full := 0.0                       # 包满了捡不动：还说几秒
-var _wrest: Dictionary = {}            # 她在拧水嘴：{how "slip" 拧不动 / "turn" 拧得动, t 第几秒，负的 = 还在走过去, walk 走了几秒}
+var _wrest: Dictionary = {}            # 她在拧水嘴，端着面就多 lay、up（搁碗、端碗还剩几秒）：{how "slip" 拧不动 / "turn" 拧得动, t 第几秒，负的 = 还在走过去, walk 走了几秒}
 var _dribble := 9.0                    # 打滑以后多滴的那一滴，几秒了
 const REST := 5916.0                   # 拧水嘴站哪：方头杆左边 17 格（look_hero.gd 的 twisting）
 const LONG := {"slip": 1.15, "turn": 0.8}
@@ -198,12 +198,18 @@ func _wresting(dt: float) -> void:
 		if p.lead != 0 or absf(p.velocity.x) > 1.0: return
 		p.position.x = move_toward(p.position.x, home.x + REST, 40.0 * dt)
 		if absf(home.x + REST - p.position.x) > 0.5 and float(_wrest.walk) < 2.0: return
+		if not _wrest.has("lay"):                         # 端着面：碗先搁在背后那边，前头是水嘴和槽
+			var soup: Node = _soup()
+			if soup != null and soup.holding(): p.facing = -1
+			_wrest.lay = float(soup.lay_by()) if soup != null else 0.0
+		_wrest.lay -= dt
+		if float(_wrest.lay) > 0.0: return
 		p.facing = 1
 		_wrest.t = 0.0
 	var was: float = float(_wrest.t)
 	_wrest.t += dt
 	var t: float = float(_wrest.t)
-	if p.look.has_method("twisting"): p.look.twisting(str(_wrest.how), t)
+	if p.look.has_method("twisting") and not _wrest.has("up"): p.look.twisting(str(_wrest.how), t)
 	if str(_wrest.how) == "slip" and was < 0.4 and t >= 0.4:
 		law.sfx("lid_clink")
 		_dribble = 0.0
@@ -212,7 +218,17 @@ func _wresting(dt: float) -> void:
 			law.sfx("screw_dish")
 			_go(FILL)
 			_done("tap")
-	if t >= float(LONG[_wrest.how]): _let_her()
+	if t < float(LONG[_wrest.how]): return
+	if not _wrest.has("up"):
+		var soup: Node = _soup()
+		_wrest.up = float(soup.take_up()) if soup != null else 0.0
+		if float(_wrest.up) > 0.0: p.facing = -1
+	_wrest.up -= dt
+	if float(_wrest.up) <= 0.0: _let_her()
+
+## 她端着的那碗面（noodle.gd）
+func _soup() -> Node:
+	return area.get_node_or_null("一碗热面")
 
 func _let_her() -> void:
 	if _wrest.is_empty(): return

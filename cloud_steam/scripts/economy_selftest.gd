@@ -363,8 +363,8 @@ func _two_planets() -> void:
 			best = have
 			best_trip = trip
 		e.pick_free("shard_scrap", 3)
-		if e.s.planet == "test": e.s.fuel += 6        # 试验星上没有免费的碎陶片，直接给够火
 		e.burn("shard_scrap", 3)
+		e.s.fuel = int(e.planet().get("fuel_to_leave", 0))        # 这里只看差价，火直接给够
 		ok(e.travel("test" if e.s.planet == "canyon" else "canyon").ok, "第 %d 趟飞不走" % trip)
 	ok(best > 16, "两地差价一点都赚不到，这一招就没意思了")
 	ok(best_trip < 15, "来回跑到第 %d 趟还在赚" % best_trip)
@@ -466,7 +466,7 @@ func _police() -> void:
 	ok(b.on_table("甲").keys() == e.on_table("甲").keys() and e.on_table("甲").keys() == ["shard", "clay_bowl"], "读档以后桌上的顺序变了")
 	ok(b.stolen() == {"shard": 1}, "包里偷来的列得不对")
 	ok(b.count_stolen("shard") == 1 and b.count("shard") == 6 and b.on_table("甲") == {"shard": 2, "clay_bowl": 1} and b.on_table("乙") == {"clay_bowl": 1}, "存档丢了标记或桌上的东西")
-	b.s.fuel = 12
+	b.s.fuel = 30
 	b.travel("river")
 	ok(b.on_table("甲").is_empty() and b.seize("甲").taken == {"shard": 1}, "别的星球看得见这颗的桌子，或者标记没跟着飞走")
 	b.travel("canyon")
@@ -569,7 +569,7 @@ func _rules() -> void:
 	ok(e.tear_notice().ok and not e.tear_notice().ok and e.count("notice") == 1, "撕通知")
 	ok(e.rates("elder").is_empty(), "都能去银行换了，私下还有人换")
 	ok(e.exchange("bank", "old_board").ok and e.bank().drawer.coin == 6 and e.has("potter").purse == {"shard": 8, "coin": 1}, "排队的人没换到")
-	e.s.fuel = 12
+	e.s.fuel = 30
 	e.travel("river")
 	e.travel("canyon")
 	ok(e.rates("bank").all(func(x): return x.id != "old_board") and not e.tear_notice().ok, "走了一趟，通知没补上")
@@ -629,5 +629,5 @@ func _story() -> void:
 	show.call("银行：换一枚新钱")
 	ok(e.buy("dage", "ration", {"coin": 1}).ok, "例子 7")
 	show.call("粮水铺：一枚新钱买一包干粮")
-	ok(e.pick_free("shard_scrap", 3).ok and e.burn("shard_scrap", 3).ok and e.travel("river").ok, "例子 8")
+	ok(e.pick_free("shard_scrap", 12).ok and e.burn("shard_scrap", 12).ok and e.travel("river").ok, "例子 8")
 	show.call("捡碎陶片烧了，飞走")

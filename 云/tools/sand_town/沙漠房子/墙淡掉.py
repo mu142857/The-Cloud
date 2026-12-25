@@ -2,7 +2,7 @@
 python3 -B 墙淡掉.py 出图的文件夹 [--傍晚] [--出来] [--改] [--带 .3] [--倍 2] 块/屋[#第几扇门] …      不写门 = 全部 33 扇
 画法全借 ../门/六刻.py 和 凉沟六刻.py（只 import）：前墙、门扇、压暗、她，都照 scripts/door.gd、indoor.gdshader 算"""
 import sys,os,json,time,os.path; from pathlib import Path
-A=sys.argv[1:]; 出=Path(A[0]).resolve(); 出.mkdir(parents=True,exist_ok=True); 门_=Path(__file__).resolve().parents[1]/'门'; sys.path.insert(0,str(门_)); K=[a for a in A[1:] if '/' in a]; 倍=int(A[A.index('--倍')+1]) if '--倍' in A else 2
+A=sys.argv[1:]; 出=Path(A[0]).resolve(); 出.mkdir(parents=True,exist_ok=True); 门_=Path(__file__).resolve().parents[1]/'门'; sys.path.insert(0,str(门_)); K=[a for a in A[1:] if a.startswith('sand_')]; 倍=int(A[A.index('--倍')+1]) if '--倍' in A else 2
 sys.argv=['x']+[a for a in A if a=='--傍晚']; import 六刻 as S; from PIL import Image,ImageDraw,ImageFont; import numpy as np
 import hang_sim as _H
 class 吊着:                                                     # hang.gd 新加的 Dangle（屋里吊着的、路牌），tools/hang_sim.py 还没跟上；这儿只要停着的样子
@@ -14,6 +14,10 @@ def 停着(name,x0,y0,w,h,off=(),layer='main',also=()):          # 写着 front@
     k=S.HUSH[0] if S.HUSH[0] and S.HUSH[1]>.5 else ''; b=json.loads((_R.FOLDERS[name]/'件.json').read_text())['things']
     return _still(name,x0,y0,w,h,(*off,*(d['name'] for d in b if layer=='front' and d.get('layer','')=='front@'+k)),layer,also)
 _R.still=停着
+_步=S.Go.step
+def 步(s,on):                                                   # 前景的大件等墙长回来才回来（stream.gd：屋里有人，或者墙还没了一成以上）
+    c=s.cover; o=s.open; _步(s,on); 藏=on or o>.1; s.cover=S.to(c,float(not 藏),S.F/(.2 if 藏 else .3))
+if '--前景旧' not in A: S.Go.step=步
 现={}
 def 暗人(m):                                                    # 没写 fades 的人不让开，indoor.gd 的 _people 把他压到和外头一样暗
     真=m.person
@@ -25,6 +29,12 @@ def 暗人(m):                                                    # 没写 fades
                 k=S.sm(-8,8,min(X-a,b-X))*现['much']; D=(.34,.255,.2) if S.EVE else (.27,.2,.155); v=np.array(t).astype(float); v[...,:3]*=[1+(q-1)*k for q in D]; t=Image.fromarray(v.astype(np.uint8))
         return t,x,y
     m.person=person
+if '--框' in A:                                                 # 凉沟的框换成 --框 那个文件夹里的
+    _pic=S.pic; _框=Path(A[A.index('--框')+1]).resolve()
+    def pic(p):
+        q=Path(str(p)); t=_框/q.parent.name/'前墙.png'
+        return _pic(t if q.name=='前墙.png' and 'sand_lg_' in str(p) and t.exists() else p)
+    S.pic=pic
 _town=S.town
 def town(deep):
     新=deep not in S._town; m=_town(deep)
@@ -45,6 +55,8 @@ def 沟(h,q):
     global L
     if 'L' not in globals():                                    # 凉沟六刻.py 一 import 就会出图，只取前半截的函数
         import types; f=门_/'凉沟六刻.py'; 源=f.read_text().split('\nrows = []')[0]; L=types.ModuleType('沟'); L.__file__=str(f); sys.argv=['x','-']; exec(compile(源,str(f),'exec'),L.__dict__)
+        if '--框' in A:
+            真=L.L.load; L.L.load=lambda p,*a:真(str(_框/Path(p).parent.name/'前墙.png') if str(p).endswith('前墙.png') else p,*a)
     return L.moment(h,q)
 def 三刻(key,出来=False):
     k,n=(key.split('#')+['0'])[:2]; h=S.house(k,int(n)); go=S.Go(h); T=sorted((t for t in go.fr if (t<0)==出来 and t!=-9),key=abs); 半=min(T,key=lambda t:abs(go.fr[t]['open']-.5))

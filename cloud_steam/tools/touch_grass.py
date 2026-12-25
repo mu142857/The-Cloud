@@ -81,6 +81,11 @@ def main():
             if x + cw + 1 > 256: x, y, tall = 1, y + tall + 1, 0
             row.append((sheet0.crop((u, v, u + cw, v + ch)), x, y)); cells.append([x, y, cw, ch, ax, ay]); x += cw + 1; tall = max(tall, ch)
         pics[n] = {**p, "cells": cells}
+        back = []                                                # 翻过来的另存一套，次序也倒过来：用 flip 画的话会朝着人倒
+        for u, v, cw, ch, ax, ay in reversed(p["cells"]):
+            if x + cw + 1 > 256: x, y, tall = 1, y + tall + 1, 0
+            row.append((sheet0.crop((u, v, u + cw, v + ch)).transpose(Image.FLIP_LEFT_RIGHT), x, y)); back.append([x, y, cw, ch, cw - ax, ay]); x += cw + 1; tall = max(tall, ch)
+        pics[n + "反"] = {**p, "cells": back, "mid": len(back) - 1 - p["mid"]}
     im = Image.new("RGBA", (256, y + tall + 1)); [im.paste(c, (u, v)) for c, u, v in row]; (R / "art/newlook/touch/草").mkdir(parents=True, exist_ok=True); im.save(R / "art/newlook/touch/草/图.png")
     high = lambda n: pics[n]["cells"][pics[n]["mid"]][3]; low = [n for n in names if high(n) <= 10]; mid = [n for n in names if high(n) > 10]
     jing = json.loads((R / "data/maps/sand_jing.json").read_text()); f = R / "data/maps/草_原来在哪.json"
@@ -91,7 +96,7 @@ def main():
         if b not in WHERE: continue
         w = fresh.walk(b, True); spans, gap, short = WHERE[b]; rng = np.random.default_rng(sum(map(ord, b))); bad = shut(b, w); things = []
         ways = list(seat(b, w, g)); free = lambda x, y: not any(q[0] <= x <= q[1] and q[2] <= y <= q[3] for q in bad)
-        def put(x, y, n, front): things.append({"kind": "高草" if high(n) >= 14 else "草", "pic": n, "x": int(x), "y": int(round(y)) + (2 if front else 1), "key": f"草{len(things)}", **({"front": True} if front else {}), **({"flip": True} if rng.random() < .5 else {})})
+        def put(x, y, n, front): things.append({"kind": "高草" if high(n) >= 14 else "草", "pic": n + ("反" if rng.random() < .5 else ""), "x": int(x), "y": int(round(y)) + (2 if front else 1), "key": f"草{len(things)}", **({"front": True} if front else {})})
         for ox, oy in old:                                       # 原来就有草的地方：一丛，大一点的旁边再带一棵矮的
             lx, ly = ox - at[0], oy - at[1]
             near = [(abs(ys[i] - ly), xs[i], ys[i]) for _, xs, ys in ways if len(xs) and xs[0] <= lx <= xs[-1] for i in [int(lx) - xs[0]] if not np.isnan(ys[i])]

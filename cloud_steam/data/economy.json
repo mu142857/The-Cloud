@@ -210,7 +210,7 @@
   "wet_mud": {
    "name": {"zh": "一袋稀泥", "en": "Sack of Wet Mud", "fr": "Sac de boue"},
    "desc": {"zh": "又稠又重。", "en": "Thick and heavy.", "fr": "Épaisse et lourde."},
-   "weight": 4,
+   "weight": 1,
    "value": {}
   },
   "tap_handle": {
@@ -238,7 +238,7 @@
    "ruler": "上层定哪种钱算钱；帝国警察住在船场，看着装船（建议）",
    "local_money": "shard",
    "change": "shard",
-   "fuel_to_leave": 6,
+   "fuel_to_leave": 24,
    "once": ["tap_handle", "copper_bell", "spring"],
    "free": ["shard_scrap"],
    "bank": {

@@ -17,7 +17,8 @@ const SET_DOWN := "res://art/newlook/pickings/顶罐子的罐.png"
 const CLOTH := preload("res://scripts/pickings_cloth.gdshader")
 const PILE := "res://art/newlook/pickings/布叠_%s.png"       # 别放 areas/ 里：tools/newlook_art.py 会把它不认识的清掉
 const TABLE := "菜摊矮桌"         # sand_ji_s4 的小物件：满的是它自己的图，少一把、空了换成下面两张
-const TABLE_PIC := "res://art/newlook/pickings/菜摊矮桌_%s.png"
+const BASKET := "菜铺的菜筐"       # 桌边那只筐：菜卖完了，筐里也没有了（tools/basket_make.py）
+const TABLE_PIC := "res://art/newlook/pickings/%s_%s.png"
 const PILE_X := -50.0            # 布叠左边离他脚底多远
 const FONT := preload("res://fonts/PixelFont_ui.ttf")
 const WALK := 16.0
@@ -65,6 +66,7 @@ func wise(o: String) -> bool:
 func sight(o: String) -> String:
 	if not men.has(o) or not is_instance_valid(men[o].node): return "plain"
 	if men[o].node.look.book.anims.has("cower") and law.looming(men[o].node.position.x): return "blind"      # 飞碟来了，缩着不看摊子。有了那段动作才算
+	if _cowed(men[o].node): return "plain"                   # 灯走了，正睁眼松开
 	if main.air and main.air.hush >= 0.6: return "plain"      # 停在那儿不动：不算盯着，也不算没看见
 	if not men[o].over.is_empty(): return "stare"
 	var b := _book(o)
@@ -80,6 +82,10 @@ func chance(o: String) -> float:
 ## 摊前多一项「蹲下」：只有影子会露馅的时候
 func can_duck(o: String) -> bool:
 	return men.has(o) and not wise(o) and main.part in all[o].get("shadow", [])
+
+## 他的货全没了，等明早进货
+func sold_out(o: String) -> bool:
+	return law.eco.has(o).stock.is_empty()
 
 ## 包里这件拴着线吗
 func tied(o: String, id: String) -> bool:
@@ -152,6 +158,11 @@ func _physics_process(dt: float) -> void:
 		if _say.t > 3.0: _say = {}
 	_bubble.queue_redraw()
 
+## 飞碟来了，这个摊主正缩、缩着、或者正松开（动作由 resident.gd 放）。没有那段图的不算
+func _cowed(n: Node2D) -> bool:
+	if not n.look.book.anims.has("cower"): return false
+	return law.looming(n.position.x) or str(n.look.at()[0]) in ["cower", "cower_hold", "uncower"]
+
 func _man(o: String, m: Dictionary, dt: float) -> void:
 	if not is_instance_valid(m.node) or m.node.is_queued_for_deletion():
 		m.node = _find(all[o].who, "")
@@ -165,6 +176,7 @@ func _man(o: String, m: Dictionary, dt: float) -> void:
 		if all[o].has("shadow"):
 			_hang_cloth(m, all[o].who)
 			_lay_pile(m)
+	if _cowed(m.node): return                              # 缩着：这时候叫他换动作，缩的那段会从头放。松开了接着刚才的
 	var b := _book(o)
 	var goods := int(b.goods)
 	var her := 1 if main.player.position.x >= m.node.position.x else -1
@@ -233,6 +245,15 @@ func _carry(dt: float) -> void:
 		_go("in")
 	var n: Node2D = p.node
 	p.t += dt
+	# 罐子摊卖空了：地上的一起淡掉，顶罐子的不再往这儿送，回那头歇着，等进了货再来
+	var out := sold_out("jar_seller")
+	_yard.modulate.a = move_toward(_yard.modulate.a, 0.0 if out else 1.0, dt / 0.4)
+	if out:
+		if _yard.modulate.a <= 0.0 and is_instance_valid(p.spare):
+			p.spare.queue_free()
+			p.spare = null
+		if p.st == "in" or p.st in ["put", "pick", "rest"] and (p.t >= float(b.put) or p.st == "rest" or p.st == "put" and p.has and p.t < float(b.down) * 0.5): _go("back")
+		elif p.st == "take" and not p.has: _go("away")
 	match p.st:
 		"in":
 			p.x += WALK * dt
@@ -249,13 +270,13 @@ func _carry(dt: float) -> void:
 			p.x -= WALK * dt
 			if p.x <= 0.0:
 				p.x = 0.0
-				_go("away" if p.has else "take")
+				_go("away" if p.has or out else "take")
 		"take":                                                     # 从那一堆里再顶一只
 			if p.t >= float(b.put) - float(b.down) and not p.has:
 				p.has = true
 				if not _heap.is_empty(): _heap.pop_back().queue_free()
 			if p.t >= float(b.put): _go("in")
-		"away": if p.t >= float(b.away): _go("in")
+		"away": if p.t >= float(b.away) and not out: _go("in" if p.has else "take")
 	n._x = float(n.spec.from) + p.x + n._off
 	_yard.position.x = n._off
 
@@ -319,7 +340,7 @@ func _draw_fx(o: String) -> void:
 	var fx: Node2D = m.fx
 	var f: int = m.node.facing
 	if b.has("mist") and m.over.is_empty() and m.t >= b.mist[0] and m.t < b.mist[1]: _mist(fx, m.t - float(b.mist[0]), float(b.mist[1]) - float(b.mist[0]), int(b.goods))
-	if b.has("string") and wise(o) and _pic:
+	if b.has("string") and wise(o) and _pic and not sold_out(o):
 		var q: Dictionary = b.string
 		var t := _pic
 		var x := roundf(float(q.at) * f)
@@ -406,13 +427,15 @@ func _process(dt: float) -> void:
 func _her() -> Sprite2D:
 	return main.player.look.get("_spr") as Sprite2D
 
-## 脚边那叠布：手边总留一块，摊上还剩几块就再叠几块。大的那张盖得住小的，换图不跳
+## 脚边那叠布：两块都在是一叠，剩一块就一块，卖完了地上就空了
 func _pile(m: Dictionary) -> void:
 	var left: int = clampi(int(law.eco.has("cloth_seller").stock.get("cloth", 0)), 0, 2)
 	if not is_instance_valid(m.get("pile")) or int(m.get("left", -1)) == left: return
 	m["left"] = left
-	var t: Texture2D = load(PILE % ["一块", "两块", "三块"][left])
 	var s: Sprite2D = m.pile
+	s.visible = left > 0
+	if left == 0: return
+	var t: Texture2D = load(PILE % ["一块", "三块"][left - 1])
 	s.texture = t
 	s.position = Vector2(PILE_X, float(m.node.ground_fn.call(m.node.position.x + PILE_X + 12.0)) - m.node.position.y + 1.0 - t.get_height()).round()
 
@@ -420,20 +443,22 @@ func _pile(m: Dictionary) -> void:
 func _table() -> void:
 	if area == null or area.town == null: return
 	if _desks.is_empty():
-		for i: int in area.town.props.size(): if str(area.town.props[i].spec.file) == TABLE: _desks.append(i)
+		for i: int in area.town.props.size(): if str(area.town.props[i].spec.file) in [TABLE, BASKET]: _desks.append(i)
 	var left: int = int(law.eco.has("greens_seller").stock.get("greens", 0))
 	var all_of: int = int(law.eco.data.planets.canyon.people.greens_seller.stock.greens)
 	var want: String = "满" if left >= all_of else "少一把" if left > 0 else "空"
 	for i: int in _desks:
 		var s: Sprite2D = area.town.props[i].node as Sprite2D
+		var file := str(area.town.props[i].spec.file)
 		if s == null or not is_instance_valid(s) or str(s.get_meta("shown", "满")) == want: continue
+		if file == BASKET and (want == "少一把" or not ResourceLoader.exists(TABLE_PIC % [file, "空"])): continue
 		if not s.has_meta("full"): s.set_meta("full", s.texture)
 		s.set_meta("shown", want)
-		s.texture = s.get_meta("full") if want == "满" else load(TABLE_PIC % want)
+		s.texture = s.get_meta("full") if want == "满" else load(TABLE_PIC % [file, want])
 
 func _lay_pile(m: Dictionary) -> void:
 	m["left"] = -1
-	if not ["一块", "两块", "三块"].all(func(k: String) -> bool: return ResourceLoader.exists(PILE % k)): return
+	if not ["一块", "三块"].all(func(k: String) -> bool: return ResourceLoader.exists(PILE % k)): return
 	var s: Sprite2D = Sprite2D.new()
 	s.centered = false
 	s.show_behind_parent = true
