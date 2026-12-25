@@ -35,10 +35,11 @@ folk.female(c, 150, fy, folk.ORG, seed=1)
 row = Image.fromarray(c.a).convert('RGBA')
 for k, im in enumerate(ims):
     row.alpha_composite(im, (205 + 44 * k, fy + 1 - im.height))
-if len(sys.argv) > 2:
-    h = Image.open(sys.argv[2]).convert('RGBA')
-    row.alpha_composite(h, (350, fy + 1 - h.height))
-row = row.crop((90, 105, 440, 212))
+x = 345
+for ref in sys.argv[2:]:                      # 对照：蛇女、主角截图
+    h = Image.open(ref).convert('RGBA')
+    row.alpha_composite(h, (x, fy + 1 - h.height)); x += h.width + 10
+row = row.crop((90, 105, 470, 212))
 up(row, 3).save(os.path.join(OUT, '比大小_3倍.png'))
 for n, im in []:
     im.save(os.path.join(OUT, f'{n}.png'))
