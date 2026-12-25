@@ -8,7 +8,8 @@ extends Node2D
 ## 位置只看 _t（这一趟走了几秒），她走远了它照样走，不用存。
 ##
 ## 从后往前：桥 → 照亮的板和绳（_glow）→（人）→ 空中那一束（_beam）→ 前景那根绳 → 压弯的绳（_bend）→ 眼、头、架子（_rig）。
-## 斜绳那只没有底板，她走的就是它骑的那根绳：压弯、照亮、晾的布都归 slider_wire.gdshader 一片画完（_bend），垫在她身后；她跟在后头，脚跟着绳子一起沉。
+## 斜绳那只没有底板，她走的就是它骑的那根绳。绳子自己往下坠（_sag，像素），它和她压上去再坠一截，走了晃两三下停住；人、轮子、晾的布全问 _sag()。
+## 绳子那张图是 stream.wides 里的一件：图拿过来，一列一列挪着画（_cord），挂在原来那个节点底下，光和颜色照旧。照亮归 slider_wire.gdshader（_bend），垫在她身后。
 ## 葡萄桥的绳子画死在前景里，那层镜头横着走时挪得比地面快，所以滑子的高低每一帧照那层现在在哪算。
 
 const BOOK := "res://data/slider.json"
@@ -17,6 +18,9 @@ const VIEW := Vector2(480, 270)
 const WIDE := 336.0                    # 空中那一片多宽
 const ROPE := Vector2(320, 48)         # 压弯的绳那一片多大
 const SLANT := Vector2(340, 300)       # 斜绳那一片：两边各照得到 150
+const AXLE := 13.0                     # 斜着的架子：两个轮子压绳的地方离正中各几像素
+const TILT := 0.64                     # 架子的图是照这个坡画的
+const REACH := 40.0                    # 和 hang.gd 一样：离绳子这么近，她还跟着往下挪，起跳落地才不闪
 enum { RIDE, LOCK, DARK, BACK }
 
 var law: Node
@@ -45,6 +49,9 @@ var _roll: float = 0.0                 # 轮子滚了几像素
 var _clock: float = 0.0
 var _power: float = 1.0
 var _dark: float = 0.0                 # 灯还灭几秒
+var _peek: float = 0.0                 # 叶子动了，停下来多看几秒
+var _bored: float = 0.0                # 看过了，这么久不再为叶子停
+var leaves: Node2D                     # 葡萄桥上能躲的叶帘，见 leaf_hide.gd
 var _stop: int = -1                    # 她刚走过哪一处
 var _was: float = INF                  # 上一帧她在哪，不在桥上是 INF
 var _same: Array[int] = [-9, 0]
@@ -52,7 +59,19 @@ var _black: Color = Color.BLACK
 var _lit: bool = false                 # 她身上正亮着
 var _bridge: RefCounted
 var _rope: Dictionary                  # 前景里画着绳子的那一张
-var _cloths: Array[Rect2] = []         # 斜绳上晾的布
+var _line: Dictionary = {}             # 斜绳那张大图（stream.wides 里那一件）
+var _line_pic: Texture2D
+var _shawl: Node2D                     # 被照亮的布
+var _cord: Node2D                      # 弯着画的绳子
+var _drop: PackedInt32Array = PackedInt32Array()          # 每一列往下挪几像素
+var _cloths: Array[Dictionary] = []    # 晾的布：{w 那一件, e 下摆被带开几像素, v, tick}
+var _dip: float = 0.0                  # 她压着几成，带弹簧
+var _dip_v: float = 0.0
+var _dip_x: float = 0.0
+var _bob: float = 0.0                  # 它刹住、起步，整根绳子颤一下
+var _bob_v: float = 0.0
+var _tilt: float = 0.0                 # 架子比图上陡多少
+var _up: float = 0.0                   # 她在正底下，头抬高几像素让开
 var _tops: PackedFloat32Array = PackedFloat32Array()
 var _pics: Dictionary = {}
 var _glow: Node2D
@@ -112,15 +131,14 @@ func _set_wire() -> bool:
 	var there: bool = false
 	for w: Dictionary in area.stream.wides:
 		if str(w.spec.get("layer", "")) != str(rule.layer): continue
-		if w.spec.has("hang"): _cloths.append(Rect2(area.v(w.spec.at), w.size))
+		if w.spec.has("hang"): _cloths.append({"w": w, "e": 0.0, "v": 0.0, "tick": -1})
 		elif not there:
 			there = true
+			_line = w
+			_shawl = _canvas(int(w.z), _draw_shawl, _shader("slider_glow"))
 			_copy_at(int(w.z))
 			_bend = _sheet(int(w.z), "slider_wire", SLANT)
 	if not there: return false
-	var m: ShaderMaterial = _bend.material
-	m.set_shader_parameter("slope", _slope())
-	m.set_shader_parameter("mid", SLANT.x / 2.0)
 	_rig = _canvas(area.chen_z + 3, _draw_rig, CanvasItemMaterial.new())
 	return true
 
@@ -210,13 +228,25 @@ func lit(p: Vector2) -> bool:
 	var deck: float = _road(p.x)
 	return p.y < deck + 6.0 and p.y > deck - 60.0
 
+## 在桥面上，或者从桥面上跳起来
+func lit_deck(p: Vector2) -> bool:
+	if p.x < float(rule.from) or p.x > float(rule.to): return false
+	var deck: float = _road(p.x)
+	return p.y < deck + 6.0 and p.y > deck - 60.0
+
 # ================================================================ 每帧
 func _physics_process(dt: float) -> void:
 	_clock += dt
 	_st += dt
 	_dark = maxf(_dark - dt, 0.0)
 	_power = move_toward(_power, 0.0 if _dark > 0.0 else 1.0, dt / 0.12)
-	_pace = move_toward(_pace, 1.0 if state in [RIDE, BACK] else 0.0, dt / float(rule.brake))
+	_peek = maxf(_peek - dt, 0.0)
+	_bored = maxf(_bored - dt, 0.0)
+	if state == RIDE and is_instance_valid(leaves) and leaves.stirred > 0.0 and _bored <= 0.0 and lit(main.player.feet() - base):
+		_peek = 1.3
+		_bored = 3.5
+		law.sfx("tools_clink")
+	_pace = move_toward(_pace, 1.0 if state == BACK or state == RIDE and _peek <= 0.0 else 0.0, dt / float(rule.brake))
 	_t += dt * _pace
 	var q: Array = where(_t)
 	var v: float = (float(q[0]) - at.x) / maxf(dt, 0.001)
@@ -228,7 +258,10 @@ func _physics_process(dt: float) -> void:
 	_swing_v += (43.6 * (float(how.start_sway) * v / 130.0 - _swing) + 0.55 * push - 2.24 * _swing_v) * dt
 	_swing = clampf(_swing + _swing_v * dt, -14.0, 14.0)
 	_track()
-	if slant: _sink()
+	if slant: _sink(dt, push)
+	else:
+		var under: bool = state == RIDE and not main.player.look.disguised() and lit_deck(main.player.feet() - base)
+		_up = move_toward(_up, 12.0 * (1.0 - smoothstep(26.0, 44.0, absf(main.player.position.x - base.x - at.x))) if under else 0.0, 70.0 * dt)
 	match state:
 		RIDE: _watch(dt)
 		LOCK, DARK, BACK: _carry()
@@ -246,26 +279,54 @@ func _track() -> void:
 	else: for i: int in stops.size(): if (_was - float(stops[i])) * (p.x - float(stops[i])) <= 0.0: _stop = i
 	_was = p.x
 
-## 斜绳：绳子在它跟前往下坠，她踩在上头就跟着沉。player 和 touch 已经摆好了，这里只往下添
-func _sink() -> void:
+## 斜绳：她压上去、下来，绳子跟着沉、弹。她踩在上头跟着沉；player 和 touch 已经摆好了，这里只往下添
+func _sink(dt: float, push: float) -> void:
 	var p: CharacterBody2D = main.player
-	if p.state != "ground" or p.carried: return
 	var f: Vector2 = p.feet() - base
-	if f.x < float(rule.from) or f.x > float(rule.to) or absf(f.y - _road(f.x)) > 4.0: return
-	p.look.position.y += roundf(_sag(f.x - at.x))
+	var up: float = _road(f.x) - f.y
+	var over: bool = not p.carried and f.x > float(rule.from) and f.x < float(rule.to)
+	var on: bool = over and p.state == "ground" and absf(up) <= 4.0
+	if on: _dip_x = f.x
+	_dip_v += (((1.0 if on else 0.0) - _dip) * 90.0 - _dip_v * 3.4) * dt
+	_dip += _dip_v * dt
+	_bob_v += (minf(absf(push), 500.0) * 0.16 - _bob * 48.0 - _bob_v * 2.6) * dt
+	_bob += _bob_v * dt
+	for c: Dictionary in _cloths:                                    # 它擦过去，布往后飘，晚半拍才落回来
+		var w: Dictionary = c.w
+		var far: float = at.x - (float(w.at.x) - base.x + float(w.size.x) / 2.0)
+		var to: float = -8.0 * clampf(_v / 130.0, -1.0, 1.0) * exp(-pow(far / 26.0, 2.0))
+		c.v += ((to - float(c.e)) * 62.0 - float(c.v) * 5.0) * dt
+		c.e += float(c.v) * dt
+	if not over: return
+	var k: float = 1.0 if on else 1.0 - absf(up) / REACH
+	if k > 0.0: p.look.position.y += roundf(_sag(f.x) * k)
 
-## 离轮子横着 d 像素的地方，绳子往下坠多少
-static func _sag(d: float) -> float:
-	return 5.4 * exp(-pow(maxf(absf(d) - 15.0, 0.0) / 62.0, 1.1))
+## 一份重量挂在 m 处（0～1），u 处往下坠几成
+static func _load(u: float, m: float) -> float:
+	return 4.0 * (u * (1.0 - m) if u < m else m * (1.0 - u))
+
+## x 处绳子比拉直的时候低几像素。两头绑住的地方是 0
+func _sag(x: float) -> float:
+	var a: float = rule.tie[0]
+	var wide: float = float(rule.tie[1]) - a
+	var u: float = (x - a) / wide
+	if u <= 0.0 or u >= 1.0: return 0.0
+	var it: float = float(rule.sag[1]) * _load(u, clampf((at.x - a) / wide, 0.0, 1.0))
+	var her: float = float(rule.sag[2]) * _dip * _load(u, clampf((_dip_x - a) / wide, 0.0, 1.0))
+	return maxf(float(rule.sag[0]) * 4.0 * u * (1.0 - u) + it + her + _bob * sin(PI * u), 0.0)
+
+## 画出来的绳子在 x 处哪一行
+func _cord_y(x: float) -> float:
+	return floorf(_road(x) + float(rule.over) + 0.5) + roundf(_sag(x))
 
 func _watch(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	var fair: bool = not main.busy and not p.frozen and not p.carried and law.carrying == null and law.truce <= 0.0
-	if not fair or p.look.disguised() or not lit(p.feet() - base):
+	if not fair or p.look.disguised() or is_instance_valid(leaves) and leaves.covers() or not lit(p.feet() - base):
 		seen = maxf(seen - dt / float(rule.forget), 0.0)
 		return
 	var moving: bool = p.look.hide_state() != p.look.FREE or p.state != "ground" or absf(p.velocity.x) > 8.0
-	seen += dt / float(rule.seen_move if moving else rule.seen)
+	seen += dt / float(rule.seen_move if moving else rule.seen) * (0.5 if is_instance_valid(leaves) and leaves.inside() else 1.0)      # 叶子挡着一半
 	if seen >= 1.0: _take()
 
 func _go(s: int) -> void:
@@ -330,7 +391,12 @@ func _carry() -> void:
 # ================================================================ 画
 func _process(_dt: float) -> void:
 	var cam: Vector2 = area.origin - base
-	if slant: at.y = roundf(_road(at.x) + float(rule.over)) + 5.0
+	if slant:
+		_string(cam)
+		var l: float = _road(at.x - AXLE) + _sag(at.x - AXLE)          # 两个轮子各压各的
+		var r: float = _road(at.x + AXLE) + _sag(at.x + AXLE)
+		at.y = roundf((l + r) / 2.0 + float(rule.over))
+		_tilt = (r - l) / (2.0 * AXLE) - TILT if at.x > float(rule.from) + AXLE and at.x < float(rule.to) - AXLE else _slope() - TILT
 	visible = Rect2(cam, VIEW).grow(230.0).has_point(Vector2(at.x, at.y if slant else 720.0)) and (slant or gou.root.visible)
 	if not visible:
 		_shine(0.0)
@@ -339,7 +405,7 @@ func _process(_dt: float) -> void:
 	var on: bool = not s.is_empty()
 	if slant: _show_wire(s)
 	else: on = _show_vine(s)
-	_shine(_power if on and lit(main.player.feet() - base) else 0.0)
+	_shine(_power if on and lit(main.player.feet() - base) and not (is_instance_valid(leaves) and leaves.covers()) else 0.0)
 	_rig.queue_redraw()
 
 func _show_vine(s: Array[float]) -> bool:
@@ -364,16 +430,85 @@ func _show_vine(s: Array[float]) -> bool:
 func _show_wire(s: Array[float]) -> void:
 	var from: Vector2 = Vector2(roundf(at.x) - SLANT.x / 2.0, roundf(at.y) - SLANT.y / 2.0)
 	_bend.position = from
+	_bend.visible = not s.is_empty()
+	_copy.visible = _bend.visible
+	_shawl.visible = _bend.visible
+	if s.is_empty(): return
 	var m: ShaderMaterial = _bend.material
-	m.set_shader_parameter("top", float(rule.top[1]) + _slope() * (from.x - float(rule.top[0])) + float(rule.over) - from.y)
+	var line: PackedFloat32Array = PackedFloat32Array()
+	line.resize(int(SLANT.x))
+	for i: int in line.size(): line[i] = _cord_y(from.x + i) - from.y
+	m.set_shader_parameter("line", line)
 	m.set_shader_parameter("left", from.x)
-	m.set_shader_parameter("power", 0.0 if s.is_empty() else _power)
-	if not s.is_empty(): m.set_shader_parameter("span", Vector2(s[0], s[1]) - Vector2(from.x, from.x))
-	m.set_shader_parameter("hot", 1.0 if state in [LOCK, DARK] else 0.0)
-	var c: PackedVector4Array = PackedVector4Array()
-	c.resize(9)
-	for i: int in mini(_cloths.size(), 9): c[i] = Vector4(_cloths[i].position.x - from.x, _cloths[i].position.y - from.y, _cloths[i].size.x, _cloths[i].size.y)
-	m.set_shader_parameter("cloths", c)
+	m.set_shader_parameter("power", _power)
+	m.set_shader_parameter("span", Vector2(s[0], s[1]) - Vector2(from.x, from.x))
+	_shawl.queue_redraw()
+
+## 这块布夹在绳子的哪一段，跟着往下几像素
+func _cloth_down(w: Dictionary) -> float:
+	var b: Dictionary = w.spec.hang.bits[0]
+	return roundf(_sag(float(w.at.x) - base.x + float(b.at[0]) + float(b.cell[2]) / 2.0))
+
+## 弯着的绳子，和夹在上头的布。图没读进来就算了；换了时段、走远又回来，节点是新的，重新接一次
+func _string(cam: Vector2) -> void:
+	var n: Node2D = _line.node if is_instance_valid(_line.node) else null
+	if n == null: return
+	var o: Vector2 = Vector2(_line.at) - base
+	if not is_instance_valid(_cord) or _cord.get_parent() != n:
+		_line_pic = n.texture
+		n.texture = null
+		_cord = Node2D.new()
+		_cord.use_parent_material = true
+		_cord.draw.connect(_draw_cord)
+		n.add_child(_cord)
+		_drop = PackedInt32Array()
+	if not Rect2(cam, VIEW).grow(60.0).intersects(Rect2(o, _line.size)): return
+	var now: PackedInt32Array = PackedInt32Array()
+	now.resize(int(_line.size.x))
+	for i: int in now.size(): now[i] = roundi(_sag(o.x + i))
+	if now != _drop:
+		_drop = now
+		_cord.queue_redraw()
+	for c: Dictionary in _cloths:
+		var w: Dictionary = c.w
+		if not is_instance_valid(w.node): continue
+		var cloth: Node2D = w.node
+		cloth.position.y = float(w.at.y) + _cloth_down(w)
+		if cloth._tick == int(c.tick) or cloth._tick < 0: continue          # 一拍一格，和风一起走
+		c.tick = cloth._tick
+		if absf(float(c.e)) < 0.5: continue
+		var b: Dictionary = cloth.spec.bits[0]
+		var rows: PackedInt32Array = cloth._shift(b, cloth._tick * cloth.BEAT, area.stream._still())
+		for j: int in rows.size(): rows[j] += roundi(float(c.e) * pow(clampf((j - float(b.hold)) / maxf(float(b.long), 1.0), 0.0, 1.0), 1.3))
+		cloth._off[0] = rows
+		cloth.queue_redraw()
+
+## 照到的布，按它这会儿的样子再画一遍，亮一点
+func _draw_shawl() -> void:
+	var s: Array[float] = span()
+	if s.is_empty(): return
+	var tone: Vector3 = main.air._tints.get("lit", Vector3.ONE) if is_instance_valid(main.air) and main.air.on else Vector3.ONE
+	(_shawl.material as ShaderMaterial).set_shader_parameter("tint", tone)
+	for q: Dictionary in _cloths:
+		var w: Dictionary = q.w
+		if not is_instance_valid(w.node) or w.node.texture == null or w.node._off.is_empty(): continue
+		var b: Dictionary = w.spec.hang.bits[0]
+		var c: Array = b.cell
+		var o: Vector2 = Vector2(w.at) - base + Vector2(float(b.at[0]), float(b.at[1]) + _cloth_down(w))
+		var mid: float = o.x + float(c[2]) / 2.0
+		var k: float = 0.55 * smoothstep(-4.0, 10.0, minf(mid - s[0], s[1] - mid))
+		if k <= 0.0: continue
+		var rows: PackedInt32Array = w.node._off[0]
+		for j: int in rows.size(): _shawl.draw_texture_rect_region(w.node.texture, Rect2(o + Vector2(rows[j], j), Vector2(float(c[2]), 1)), Rect2(float(c[0]), float(c[1]) + j, float(c[2]), 1), Color(0.5 + 0.5 * k, 0.0, 1.0 if state in [LOCK, DARK] else 0.0, _power))
+
+func _draw_cord() -> void:
+	var i: int = 0
+	var tall: float = _line.size.y
+	while i < _drop.size():
+		var j: int = i + 1
+		while j < _drop.size() and _drop[j] == _drop[i]: j += 1
+		_cord.draw_texture_rect_region(_line_pic, Rect2(i, _drop[i], j - i, tall), Rect2(i, 0, j - i, tall))
+		i = j
 
 func _top(x: float) -> float:
 	return _tops[clampi(int(x), 0, _tops.size() - 1)]
@@ -401,7 +536,7 @@ func _night() -> Color:
 	return Color.WHITE.lerp(Color(c[0], c[1], c[2]), _dusk())
 
 func _head() -> Vector2:
-	return Vector2(roundf(at.x), at.y) + area.v(kit["脖根"]["斜" if slant else "平"])
+	return Vector2(roundf(at.x), at.y - roundf(_up)) + area.v(kit["脖根"]["斜" if slant else "平"])
 
 static func _near(list: Array, v: float) -> int:
 	var best: int = 0
@@ -427,14 +562,26 @@ func _draw_rig() -> void:
 	# 平时每半秒换个地方看；起了疑、盯上了就看她
 	var g: Array = how.glance[int(_clock / 0.5) % how.glance.size()]
 	var look: Vector2 = Vector2(float(g[0]) * signf(face), float(g[1])) if absf(face) > 0.5 else Vector2(0.0, 0.6)
-	if seen > 0.15 or i >= 0:
+	if seen > 0.15 or i >= 0 or _peek > 0.0:
 		var d: Vector2 = (main.player.position - base + Vector2(0, -20) - _eye()).normalized()
 		look = Vector2(clampf(d.x, -0.85, 0.85), clampf(d.y, -0.25, 0.95))
 	var bright: float = 0.35 + 0.65 * _power
 	_part("眼", kit["眼"], _near(kit["眼"]["列_看x"], look.x), _near(kit["眼"]["行_看y"], look.y) + (4 if i >= 0 else 0), _eye(), Color(bright, bright, bright))
 	if i >= 0: _part("头_盯上", kit["头"], i, 0 if face >= 0.0 else 1, _head(), ink)
 	else: _part("头_眯" if absf(face) < 0.95 else "头", kit["头"], _near(kit["头"]["列_摆"], _swing), _near(kit["头"]["行_朝"], face), _head(), ink)
-	_part("架子", kit["架子"], posmod(floori(_roll / float(kit["架子"]["每格走"])), int(kit["架子"]["几格"])), 1 if slant else 0, Vector2(roundf(at.x), at.y), ink)
+	var q: Dictionary = kit["架子"]
+	var turn: int = posmod(floori(_roll / float(q["每格走"])), int(q["几格"]))
+	if not slant: return _part("架子", q, turn, 0, Vector2(roundf(at.x), at.y), ink)
+	# 绳子比图上陡、比图上平：一列一列上下错开，两个轮子才都压得住
+	var size: Vector2 = area.v(q["格"])
+	var heart: Vector2 = area.v(q["心"])
+	var c0: int = 0
+	while c0 < int(size.x):
+		var down: float = roundf(_tilt * (c0 - heart.x))
+		var c1: int = c0 + 1
+		while c1 < int(size.x) and roundf(_tilt * (c1 - heart.x)) == down: c1 += 1
+		_rig.draw_texture_rect_region(_pics["架子"], Rect2(roundf(at.x) - heart.x + c0, at.y - heart.y + down, c1 - c0, size.y), Rect2(turn * size.x + c0, size.y, c1 - c0, size.y), ink)
+		c0 = c1
 
 ## 空中那一束
 func _cast(s: Array[float]) -> void:
@@ -479,6 +626,7 @@ func _draw_glow() -> void:
 	if s.is_empty(): return
 	var tone: Vector3 = main.air._tints.get("lit", Vector3.ONE) if is_instance_valid(main.air) and main.air.on else Vector3.ONE
 	(_glow.material as ShaderMaterial).set_shader_parameter("tint", tone)
+	(_glow.material as ShaderMaterial).set_shader_parameter("dusk", _dusk())
 	var b: Dictionary = _bridge.d
 	var hot: float = 1.0 if state == LOCK else 0.0
 	for j: int in b.planks.size():

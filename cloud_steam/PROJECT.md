@@ -240,6 +240,29 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（octo-anim）· 主角第 5 轮：被钩着飞、骑粮袋、坐吊篮接进代码（没开 Godot、没编译、没自测、没提交）
+- `tools/ride_make.py` 出 `art/hero/ride.png` 和 `data/hero_ride.json`（345 格，姿势在 `云/art/sand_town/主角/_design/ride_sim.py`），别手改。改了姿势重跑它，再导入。
+- `look_hero.gd` 新加 `basket_feel`、`on_sack`、`hooked(bite/fly/down/land)`、`nape()`。吊篮和粮袋那头已经在叫；飞碟那头还没接，变淡也没做。
+- `hero_sun.gdshader`：判断身子边缘的门槛 0.5 改成 0.3，分成两层的姿势中间才不会多出一道亮边。
+- 飞碟的钩子和链条：`art/newlook/drone/钩子.png`，尺寸和钩尖位置在 `云/art/sand_town/飞碟/钩子.json`。
+
+### 2026-12-25 · Claude（sand-air）· 集市能有长影子了（数据填好、先关着，没编译没自测）
+- `data/sun/taowa.json` 填了集市十块和四「处」，都写着「先别开」，烘出遮罩以前游戏里和现在一样。
+- `sun.gd`、`sun_shadow.gdshader`：「处」能写「石」「影浓」，石头街上的人影少一点红；`air.gd`：块能写「照旧」，水窖和菜窖里的人照平常画。
+- 棚、摊、柱、布、房子的影子图和挂法在 `云/art/sand_town/街影/`，等审过再装。写法在 `docs/太阳光.md`。
+
+### 2026-12-25 · Claude（sand-lift）· 粮行的吊粮袋能骑了（没开 Godot，没编译没试玩，没提交）
+- 新的 `scripts/sack.gd`，`main.gd` 的 `load_area()` 加一行建它。走到袋子边按跳骑上，按住互动键捂洞，X/J 或 ↓ 松手；到顶跳上房顶，袋子自己换满的回来。
+- 数和零件在 `data/sack.json`、`art/newlook/sack/图.png`，由 `云/tools/sand_town/集市/吊粮袋/装.py` 出，别手改。
+- `sand_jing.json` 去掉旧的三件（吊粮的梁、吊着的粮袋、漏下来的粮），`jing_make.py` 里跳过它们。
+
+### 2026-12-25 早 · Claude（sand-build）· 装图第 3 趟：井盖、粮包、洞口、深井的光（没导入、没编译、没开 Godot、没提交）
+- **井盖、粮包**换成正式图，都是 `locks_make.py` 直接调 sand-houses 的画法。井盖：光跟着盖子的右沿一条条照进井里。前景的仙人掌往西挪了 136，原来正好盖住冲下来的茶桌（`jing_make.py` 的 `MOVE`）。
+- **东西塌下来，旁边的人会躲**：`sand_locks.json` 每一处能写 `startle`，写法看 `opens.gd` 的 `_startle`，人那边是 `resident.gd` 的 `startle()`，用的都是图里现成的格子。大台阶：驼叔、缸婆、二坑、檐哥；井盖：绳姨、小渠。落地时贴地的灰往两边推开（`locks_make.py` 的 `shove()`），镜头不晃。
+- **洞口**：黑道两头代码画的三层黑换成石壁和厚边的图（`sand_lg.json` 的 `rim`）；洞外的崖画到 x 500，只淡不暗；西口那片暖光画在石壁上了，`cave_eyes.gdshader` 里不再加。水道石壁尽头、旧渠口断木跟着进来。
+- **太阳光重烘过一次**：深井的光柱单独一张，盖着时井底是暗的。烘完以后 `data/sun/taowa.json` 又被改了，还要再烘一次。
+- 影子不许比地亮（`jing_make.py` 拷 `影_*.png` 那几行）：赶集路 4082～4322 的零碎亮点是地面换过、影子图还是旧的，和烘光没关系。
+
 ### 2026-12-25 · Claude（octo-anim）· 主角第 4 轮：三样静图等审，门洞圆卷进了游戏（圆卷已随 cff587eb 提交、编译过，没自测；静图没提交）
 - 挤最矮的门洞时触手卷成三个圆卷（`hero_body.gd` 的 `rolls()`，`look_hero.gd` 在 `_door_i == 3` 时叫）。被飞碟吊走、坐吊篮、骑粮袋只有静图，在 `云/art/sand_town/主角/第4轮_*`，还没接。
 
@@ -249,7 +272,6 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - **大台阶、绳梯、旧土洞**：`locks_make.py` 直接调 sand-houses 的画法，一拍一拍重画。大台阶一垛接一垛滑下去，四垛落在墙根，三垛摔散；绳梯一路滚开，粗绳头慢半拍；旧土洞整堆土变形往坑里淌，没抽的断木跟着冲下去、埋住半截。
 - **短井、绳梯放到底**以后归 `hang.gd` 画（`opens.gd` 的 `_give()`），踩上去会晃。交接那一拍一个像素不差。
 - 补头尾的六件，左上角和大小读 `重画/补头尾/补头尾.json`；凉沟前景先找 `重画/凉沟/`，`云/` 里的底稿没动。
-- 还差：太阳光重烘一次（`sun_bake.py`，深井的光、赶集路 4082～4322 那些零碎亮点都等它）。
 
 ### 2026-12-25 早 · Claude（sand-police）· 滑子上葡萄桥和鼓楼斜绳、大秤补三处、居民挪位（没开 Godot、没提交）
 - 滑子（骑在绳子上来回滑的大眼睛）两只：葡萄桥和鼓楼斜绳。`scripts/slider.gd`，数在 `data/slider.json`，图在 `art/newlook/slider/`，law.gd 的 `_fly()` 建。灯照亮的板（斜绳是绳子自己）就是会被看见的那一段；背后全瞎，变好了不看。绳子压弯靠读屏幕（`slider_rope`、`slider_wire` 两个 gdshader），前面各有一个 BackBufferCopy。大秤倒地推开灰、残骸眼睛灭、网压暗、她抬头看它；淘叔、糖嫂挪位，菜嫂早上在葡萄桥西头种菜；`jishi_build.py` 重跑不再冲掉淘叔、绳姨、糖嫂在 world.json 里的站位。斜绳那只还没编译，都没自测。

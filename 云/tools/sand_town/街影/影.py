@@ -32,6 +32,8 @@ def 录(T):
         W0(im,s,o)
         if k==3: 段[0]='屋人'
     T.wides,T.put=W5,put; im=T.whole(False); T.wides,T.put=W0,P0
+    for w in T.J['wide']:                                               # 鼓楼画在崖那一层，也是立在街上的墙
+        if w['layer']=='鼓楼' and w.get('look')!='old': 件.append(('墙',Image.open(T.ROOT/w['pic'][6:]).convert('RGBA'),w['at'][0]-T.X0,w['at'][1]-T.Y0)); break
     return 底[0],件,人,im
 def 已有影(T,a,平):
     """石墩、柱子早就画在地上的影子：土里头又暗又不红的那几片"""
@@ -63,11 +65,12 @@ def 地面(T,底):
     """能铺影子的地方：从脚底往下，一直到压着的那道暗缝。返回 每列的脚 (层, x)、平地遮罩、离脚几行"""
     a=np.array(底); H,W=a.shape[:2]; 亮=a[...,:3].mean(-1); 平=np.zeros((H,W),bool); 深=np.zeros((H,W),np.float32); 脚=np.full((H,W),-1,np.int32); 厚=np.zeros((H,W),np.int32); 毯列=[]
     for 名,P in 走线(T):
-        if '楼' in 名 or P[0][1]>1050 or P[0][1]>500 and P[0][0]>10000: continue      # 二楼屋里、水窖和菜窖：晒不到太阳
+        if '二楼' in 名 or P[0][1]>1050 or P[0][1]>500 and P[0][0]>10000: continue      # 二楼屋里、水窖和菜窖：晒不到太阳
         xs=np.arange(math.ceil(P[0][0]),math.floor(P[-1][0])+1); ys=np.interp(xs,*zip(*P)).round().astype(int); u,v=xs-T.X0,ys-T.Y0; D=np.zeros(len(xs),int)
         for i,(x,y) in enumerate(zip(u,v)):
             c=亮[y+1:y+54,x]<(52 if 是石(xs[i],ys[i]) else 60); c=c[:-4]&c[1:-3]&c[2:-2]&(是石(xs[i],ys[i])|c[3:-1]&c[4:]); q=np.flatnonzero(c[5:]); D[i]=5+q[0] if len(q) else 14 if 是石(xs[i],ys[i]) else 46
         if P[0][1]<430: D=np.where((xs>桥[0])&(xs<桥[1]),np.minimum(D,16),D)                                  # 街沿：搭着毯子的地方没有那道暗缝，封个顶
+        if 460<P[0][1]<760: D=np.minimum(D,5)                              # 木廊：一层板子，底下是空的
         k=15; D=np.array([np.median(D[max(i-k,0):i+k+1]) for i in range(len(D))]); D=np.array([D[max(i-6,0):i+7].mean() for i in range(len(D))]).round().astype(int)
         绿=np.array([P[0][1]<430 and any(abs(x+T.X0-q)<=w+1 for q,w in 毯子) for x in u])      # 搭在街沿上的旧毯子：自己盖着石头，整列让开
         for x,y,d,g in zip(u,v,D,绿):
@@ -116,12 +119,12 @@ def 收碎(S,平):
     for _ in range(2):
         n=sum((np.roll(S,d,ax)==S).astype(int) for d,ax in ((1,0),(-1,0),(1,1),(-1,1))); 邻=np.maximum(np.roll(S,1,1),np.roll(S,-1,1)); 低=np.minimum(np.roll(S,1,1),np.roll(S,-1,1)); S=np.where((n<=1)&平,np.where(S>0,低,邻),S).astype(np.uint8)
     return S*平
-档=((118.,.36),(86.,.30)); 石档=((98.,.34),(72.,.30))
-坡=np.array([(30,38,18,16),(52,72,38,28),(76,102,62,45),(98,128,84,60),(122,156,110,80),(150,188,142,104)],float)      # 影子里的石头和土：深褐到暖褐，不发灰不发青，也不锈
+档=((118.,.36),(86.,.30)); 石档=((86.,.30),(60.,.26))
+坡=np.array([(30,40,17,15),(52,76,37,28),(76,110,61,43),(98,138,82,57),(122,164,108,76),(150,194,141,102)],float)      # 影子里的石头和土：深褐到暖褐，不发灰不发青，也不锈
 土坡=np.array([(30,38,18,14),(52,80,36,24),(76,116,58,36),(98,146,78,48),(122,176,104,64),(150,204,136,92)],float)      # 土地上的更暖
 def 压(a,S,深,石):
     """暗一档、两档：亮的往下收到那一档，本来就暗的几乎不动，所以叠几层都不会更黑。颜色往暖里收。街沿最上头那一线朝天，留得亮一点"""
-    o=a.astype(float).copy(); L=np.maximum(o[...,:3].mean(-1),1); 沿=26*(深<2); 动=np.zeros(S.shape,bool)
+    o=a.astype(float).copy(); L=np.maximum(o[...,:3].mean(-1),1); 沿=30*(深<1)+14*(深==1); 动=np.zeros(S.shape,bool)
     for n in (1,2):
         T_=np.where(石,石档[n-1][0],档[n-1][0]); k=档[n-1][1]; t=T_+沿; z=(S==n)&(L>t*.97); 动|=z; l=np.where(L>t,t+(L-t)*k,L*.97)[z]; 暖=np.where(石[z][:,None],*[np.stack([np.interp(l,q[:,0],q[:,i]) for i in (1,2,3)],-1) for q in (坡,土坡)]); 原=o[z,:3]*(l/L[z])[:,None]; o[z,:3]=原*.3+暖*.7
     o[~动]=0; return np.clip(np.round(o),0,255).astype(np.uint8)                         # 只留有影子的地方，不透明；傍晚的颜色由游戏去染

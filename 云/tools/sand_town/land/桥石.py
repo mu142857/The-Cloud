@@ -39,7 +39,7 @@ def 看(cx, cy, D):
 塌处 = [(8440, 902, 38, 25, 5701), (9226, 886, 40, 22, 5703), (10262, 896, 34, 28, 5705), (11330, 872, 40, 20, 5707), (11690, 922, 30, 20, 5709)]
 砖处 = [(8386, 925, 48, 30, 5711, 1), (9750, 906, 30, 22, 5713, 1), (10752, 925, 66, 40, 5715, 1), (11636, 938, 40, 24, 5717, -1), (9262, 1262, 26, 22, 5719, 1)]
 补法 = {5713: '泥', 5715: '石', 5717: '泥'}                  # 没写的是泥砖；石：拆别处的旧石头补的，大小深浅都和墙不一样
-裂处 = [(9246, 214, 262, -.12, 2.4, 5751, 0, '短'), (9690, 40, 118, .9, 2.0, 5753, 0, '阶'), (10352, 66, 130, -.8, 2.0, 5755, 0, '阶'), (8694, 74, 128, .25, 2.6, 5761, 1, '草')]
+裂处 = [(9246, 214, 262, -.12, 2.4, 5751, 0, '短'), (9690, 40, 118, .9, 2.0, 5753, 0, '阶'), (10352, 66, 130, -.8, 2.0, 5755, 0, '阶'), (8694, 74, 128, .25, 2.6, 5761, 1, '草'), (10318, 340, 412, -.5, 2.0, 5765, 0, '阶'), (10712, 330, 392, -.8, 2.0, 5767, 0, '阶')]
 水嘴 = [(9868, 120), (10772, 200), (11622, 90)]
 def 椭(M, x, y, a, b, sd): return np.hypot((M.cx - x) / a, (M.cy - y) / b) + (M.R(sd % 40 + 31) - .5) * .30 < 1
 def 缩影(z, m, n, dx=1):                                   # 凹进去的地方，上沿和左沿压下来的影子有几格宽
@@ -61,12 +61,14 @@ def 泥砖(X, V, sd, tilt=.03):
 主 = 层砌(5501, 742, [13, 15, 17, 19, 21, 25], (1.25, 2.9)); 小 = 层砌(5521, 780, [9, 10, 11, 13], (1.1, 2.0), split=0.); 大 = 层砌(5525, 1340, [17, 21, 24], (1.4, 2.6), split=0.)
 def 墙(B):
     X, Y = B.X, B.Y; xs = B.xs; st_ = at(ST, xs); st = np.round(st_); bed = ground(xs); D = Y - st[None]; h = hole(X, Y); f = foot(X, Y, bed); m = (D >= 0) & ((h > 0) | (f < 0)) & (Y < bed[None] + 6) & ((xs >= A0) & (xs <= A3))[None]
-    V = Y - (st_ - 760)[None] * np.clip(1 - (D - 20) / 250, 0, 1) + 2.0 * bn(X, Y * .3, 120, 40, 5503); M = 主(X, V); cy = M.cy + (Y - V); cD = cy - st_[None]; A = 看(M.cx, cy, cD); low = np.clip((cy - 830) / 400, 0, 1)
+    V = Y - (st_ - 760)[None] * np.clip(1 - (D - 20) / 250, 0, 1) + 2.0 * bn(X, Y * .3, 120, 40, 5503); M = 主(X, V); cy = M.cy + (Y - V); cD = cy - st_[None]; A = 看(M.cx, cy, cD); A = np.where(cy > 1040, np.maximum(A, .20 + .16 * (M.R(35) > .45)), A); low = np.clip((cy - 830) / 400, 0, 1)
     # 大块：深浅按石头的中心取。上面让街压着沉一点，往下让河床映亮；再分三四大片
     q = bn(M.cx + .5 * cy, cy - .2 * M.cx, 190, 100, 5505) + .30 * bn(M.cx, cy, 55, 34, 5506); l = .334 + .098 * low + np.where(q > .28, .030, np.where(q < -.20, -.026, 0)); hc = hole(M.cx, cy); l = l + P_(.100 * np.exp(-np.maximum(hc, 0) / 40))
     # 桥墩往上顺出来的扶壁：角石一长一短咬着墙；左边接光，右边一条影子
     for k, (x, w) in enumerate(PIERS):
-        hw = w / 2 - 4 + np.where(np.mod(M.i, 2) == 0, 4, -4) + 1.5 * (cellrand(M.i, k, 5511) - .5); u = X - x; z = (np.abs(u) < hw) & (D > 24); e = 1.5 * bn(X, Y, 9, 13, 5513 + k); l = np.where(z, l + .012 + .036 * (u < -hw + 7 + e) - .034 * (u > hw - 15 + e), l); sh = (u >= hw) & (u < hw + 8 + np.clip((D - 24) * .3, 0, 9) + e) & (D > 24); l = np.where(sh, l - .036 * np.clip((D - 24) / 50, .3, 1), l); A = np.where(np.abs(np.abs(u) - hw) < 14, np.maximum(A, .45), A)
+        hw = w / 2 - 4 + np.where(np.mod(M.i, 2) == 0, 4, -4) + 1.5 * (cellrand(M.i, k, 5511) - .5); u = X - x; z = (np.abs(u) < hw) & (D > 24); e = 1.5 * bn(X, Y, 9, 13, 5513 + k)
+        r1, r2 = cellrand(M.i, k, 5621), cellrand(M.i, k, 5622); 亮宽 = np.where(cy > 1040, np.where(r1 < .3, 0, 3 + 8 * r1), 7); 暗宽 = np.where(cy > 1040, np.where(r2 < .25, 3, 6 + 17 * r2), 15)      # 往下的角石：受光那条、背光那条每层宽窄不一样，有的层没有，不然是一条竖带把石头都切开
+        l = np.where(z, l + .012 + .036 * (u < -hw + 亮宽 + e) - .034 * (u > hw - 暗宽 + e), l); sh = (u >= hw) & (u < hw + 8 + np.clip((D - 24) * .3, 0, 9) + e) & (D > 24); l = np.where(sh, l - .036 * np.clip((D - 24) / 50, .3, 1), l); A = np.where(np.abs(np.abs(u) - hw) < 14, np.maximum(A, .45), A)
     l = l + 石光(M, X, V, A); gapk = M.d <= 0; soft_ = bn(X, V, 31, 15, 5515) > .45 - 1.5 * A; l = np.where(gapk, np.where(soft_, l - .022 - .070 * A, l - .012), l); l = l - (.012 + .020 * A) * ((M.d > 0) & (M.d < 1.) & soft_)
     hue = bn(M.cx, cy, 90, 60, 5516) + 1.3 * (M.R(33) - .5); pal = np.where(hue > .42, 1, np.where(hue < -.44, 2, 0))
     # 塌了的、补过的
@@ -84,7 +86,12 @@ def 墙(B):
     cap = 层砌_帽(X, D); l = np.where(cap[0], cap[1], l); pal = np.where(cap[0], 0, pal); low_ = cap[2]; s1 = (D >= low_) & (D < low_ + 7 + 2 * wave(X, 26, 5531)); s2 = (D >= low_) & (D < low_ + 17 + 5 * wave(X, 60, 5532) + 2 * wave(X, 17, 5533)); l = l - .040 * s1 - .034 * s2
     # 第五个拱从前大得多，塌了以后拿小石头填小的：老拱圈还留在墙里，填的那块颜色浅、石头小
     if xs[0] < 10800 and xs[-1] > 10200:
-        o5 = Q.old5(X, Y); F5 = (o5 < 0) & (h > 0) & m; M2 = 小(X, Y + 2.5 * bn(X, Y, 70, 30, 5601)); A2 = np.maximum(.10 + .55 * np.exp(np.minimum(o5, 0) / 22), .55 * (bn(M2.cx, M2.cy, 110, 70, 5607) > .42)); v = P_(.372 + .045 * low + .060 * np.exp(-np.maximum(hole(M2.cx, M2.cy), 0) / 34)) + np.where(bn(M2.cx, M2.cy, 90, 60, 5603) > .25, .020, np.where(bn(M2.cx, M2.cy, 90, 60, 5603) < -.3, -.020, 0)) + 石光(M2, X, Y, A2); v = np.where(M2.d <= 0, v - .024 - .055 * A2, v); s = (o5 > -5 - 2 * bn(X, Y, 17, 17, 1718)) & F5; v = v - .055 * s; l = np.where(F5, v, l); pal = np.where(F5, np.where(M2.R(33) > .7, 1, np.where(M2.R(33) < .4, 2, 0)), pal)
+        o5 = Q.old5(X, Y); F5 = (o5 < 0) & (h > 0) & m; 直 = Y > Q.OLD5['t'] + Q.OLD5['r'] - 14      # 拱脚往下，老墩和填的墙咬着：一层层大石头有长有短伸进碎石里
+        伸 = lambda i, k: np.where(cellrand(i, k, 5611) > .80, 54, np.where(cellrand(i, k, 5611) < .26, -13, 2 + 26 * cellrand(i, k, 5612)))
+        边 = np.where(X < Q.OLD5['c'], 0, 7); 咬 = np.abs(M.cx - Q.OLD5['c']) - Q.OLD5['r'] < -伸(M.i, 边) - 9 * wave(cy + 40 * 边, 150, 5613); F5 = np.where(直, 咬 & (h > 0) & m, F5); o5 = np.where(直 & F5, np.minimum(o5, -1), np.where(直, np.maximum(o5, 1), o5))
+        M2 = 小(X, Y + 2.5 * bn(X, Y, 70, 30, 5601)); A2 = np.maximum(.10 + np.where(直, .22, .55) * np.exp(np.minimum(o5, 0) / 22), .55 * (bn(M2.cx, M2.cy, 110, 70, 5607) > .42)); v = P_(.372 + .045 * low + .060 * np.exp(-np.maximum(hole(M2.cx, M2.cy), 0) / 34)) + np.where(bn(M2.cx, M2.cy, 90, 60, 5603) > .25, .020, np.where(bn(M2.cx, M2.cy, 90, 60, 5603) < -.3, -.020, 0)) + 石光(M2, X, Y, A2); v = np.where(M2.d <= 0, v - .024 - .055 * A2, v); s = (o5 > -5 - 2 * bn(X, Y, 17, 17, 1718)) & F5 & ~直; v = v - .055 * s
+        夹 = F5 & 直; 老 = m & ~F5; 旁 = lambda n: 夹 & np.any([np.roll(老, a, b) for a in range(1, n + 1) for b in (0, 1)], 0); v = np.where(旁(2) & (bn(X, Y, 15, 11, 5615) > -.45), v - .050, v)
+        灰 = 夹 & np.any([np.roll(老, (a, b), (0, 1)) for a in (-3, 0, 4) for b in (-4, 0, 5)], 0) & (bn(X, Y, 19, 15, 5617) + .3 * bn(X, Y, 5, 4, 5619) > .40); v = np.where(灰, .440 - .035 * (bn(X, Y, 7, 5, 5618) > .25) - .03 * ~np.roll(灰, -1, 0), v); l = np.where(F5, v, l); pal = np.where(F5, np.where(灰, 2, np.where(M2.R(33) > .7, 1, np.where(M2.R(33) < .4, 2, 0))), pal)
         t5 = Y - Q.fill5(X); z = F5 & (t5 < 5) & (t5 >= -1); l = np.where(z, np.where(t5 < 1.2, .66, np.where(t5 < 2.6, .54, .45)), l)
         l, pal = 拱(X, Y, np.where(F5, 0, np.where(o5 > 0, o5, 99)), l, pal, low, (OLD5_,), .10)
     # 拱圈
@@ -190,7 +197,7 @@ def 毯(B, m, x, hw, n, sd, k):
     for q in range(1, 6): s |= np.roll(np.roll(z & (D > 12), q, 1), q // 2 + 1, 0)
     dim(W, s & ~z & c & (D > 13), .055); L(W, z & ~hole_, l, 毯色[k], 1); dim(W, z & hole_, .05); tu = np.floor((X - x + 60) / 3); fr = c & (np.abs(u) < .96) & (v >= bot) & (d < n * bot + 2.5 + 3.5 * cellrand(tu, 1, sd + 8)) & (np.mod(X - x + 60, 3) < 2) & (cellrand(tu, 2, sd + 9) > .15); L(W, fr, .52 - .07 * (np.mod(X - x + 60, 3) >= 1), 毯色[1], 0)
 def low_v(v): return np.clip(v, 0, 1)
-草处 = [(8446, 915, 10, 5731, 14), (8706, 912, 8, 5733, 11), (8262, 858, 8, 5732, 12)]
+草处 = [(8446, 915, 10, 5731, 14), (8706, 912, 8, 5733, 11), (8262, 858, 8, 5732, 12), (10316, 1106, 8, 5735, 12), (10702, 1236, 7, 5736, 9)]
 水处 = [(8262, 852, 12, 78, 5741)]
 def 长物(B, m, h, D):
     import 集细; X, Y = B.X, B.Y; ok = m & (h > 9) & (D > 20); on = lambda x: B.xs[0] - 60 < x < B.xs[-1] + 60

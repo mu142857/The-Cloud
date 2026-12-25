@@ -9,22 +9,20 @@ extends Node2D
 ## 收场：肚子越鼓越大 → 停住 → 嗝 → 管子崩开 → 瘫成一张皮。记 pump_gone：不吼了，小耳朵跟着睡，墙没了。
 ## 以后：渠尾的水慢慢涨回来一截（_rise），淘叔掏出耳朵里的布，说一句「这几天水自己会走」，她走远了他就收工，再也不来（_farewell，记 tao_told）。
 ##
-## 图全是替身，要画的写在 缺的图_大喝水的.md。
+## 图 → art/newlook/drinker/，tools/drinker_pack.py 从 云/art/sand_town/大喝水的/动/ 拼的，100 毫秒一格：喝、停、吼 接着 beat() 走，塞、崩 接着 _end 走，崩完最后一格一直留着。泥袋还是替身。走近了才读，走远了放掉。
 
 const DATA := "res://data/drinker.json"
 const EARS := preload("res://scripts/ears.gd")
 const RESIDENT := preload("res://scripts/resident.gd")
 const DARK := Color8(31, 21, 25)
-const MID := Color8(84, 54, 50)
-const SKIN := Color8(112, 66, 58)
 const LIT := Color8(246, 206, 150)
-const WOOD := Color8(96, 52, 40)
 const BRASS := Color8(150, 116, 76)
 const MUD := Color8(104, 66, 46)
 const GRASS := Color8(98, 96, 58)
 const WATER := Color8(240, 206, 168)
 const PIT := [[4340.0, -1536.0], [4400.0, -1494.0], [4540.0, -1454.0], [4680.0, -1494.0], [4740.0, -1536.0]]       # 坑的两边台阶
 
+const KIT := "res://art/newlook/drinker/"
 const NO_PLUG := "res://art/patrol/sand_dredger/sand_dredger_没塞布.png"          # 格子和原来那张一模一样
 var law: Node
 var main: Node
@@ -52,6 +50,11 @@ var _pools: Array = []                 # 渠尾的水：[stream.wides 里那一�
 var _tao: Node2D                       # 淘叔，和他说完几秒了
 var _told: float = -1.0
 var _checked: bool = false
+var _lag: float = 0.0                  # 刚卡住：先把喝放到 1.5 秒那一格，塞的图从那儿接
+var _kit: Dictionary = {}              # 件.json
+var _pic: Texture2D
+var _rock: Texture2D
+var _asked: bool = false               # 图正在读
 
 func build(l: Node) -> void:
 	law = l
@@ -61,6 +64,7 @@ func build(l: Node) -> void:
 	home = area.book.home_at
 	position = home
 	all = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	_kit = JSON.parse_string(FileAccess.get_file_as_string(KIT + "件.json"))
 	air = EARS.book().breath
 	z_index = area.chen_z - int(area.town.Z.player) + int(area.town.Z.out_prop)
 	process_physics_priority = 12
@@ -187,7 +191,8 @@ func _roll(dt: float) -> void:
 
 func _choke(what: String) -> void:
 	_what = what
-	_end = 0.0
+	_lag = maxf(1.5 - beat(), 0.0)
+	_end = 0.0 if _lag > 0.0 else 0.3          # 过了 1.5 秒才卡住的：直接从管子猛抽那一下接
 	if not main.flag(str(all.fed)): main.open_up(str(all.fed))
 	law.sfx("wood_knock")
 
@@ -304,6 +309,7 @@ func _physics_process(dt: float) -> void:
 	_full = maxf(_full - dt, 0.0)
 	if gone:
 		_end += dt
+		_step_on()
 		_farewell(dt)
 		return
 	if not _checked:                                          # 老存档停在它趴着的地方：挪到西沿
@@ -315,7 +321,8 @@ func _physics_process(dt: float) -> void:
 	elif _end < 0.0: _wind(dt)
 	if not _bag.is_empty() and _end < 0.0: _roll(dt)
 	var ph: int = phase()
-	if _end >= 0.0:
+	if _lag > 0.0: _lag -= dt
+	elif _end >= 0.0:
 		var was: float = _end
 		_end += dt
 		var q: Dictionary = all.end
@@ -405,154 +412,112 @@ func _down() -> void:
 	_show_key(_pry, false)
 	main.open_up(str(all.flag))
 
-# ================================================================ 画：全是替身
+## 摊平以后她走在那张皮上：图里的上沿比底下的台阶高几像素，画她的时候往上抬，碰撞不变。离地就按高度慢慢收，和 hang.gd 一样
+func _step_on() -> void:
+	var p: CharacterBody2D = main.player
+	var f: Vector2 = p.feet() - home
+	var line: Array = _kit["上沿"]
+	var a: float = line[0][0]
+	var b: float = line[-1][0]
+	if p.carried or f.x < a - 14.0 or f.x > b + 14.0: return
+	var i: int = clampi(floori((f.x - a) / 6.0), 0, line.size() - 2)
+	var top: float = lerpf(line[i][1], line[i + 1][1], clampf((f.x - float(line[i][0])) / 6.0, 0.0, 1.0))
+	var up: float = _pit(f.x) - f.y                                  # 离台阶多高
+	var side: float = smoothstep(a - 14.0, a, f.x) * (1.0 - smoothstep(b, b + 14.0, f.x)) * smoothstep(float(all.end.pop), float(all.end.flat) + 0.3, _end)
+	if p.state == "ground" and absf(up) < 16.0: p.look.position.y += roundf((top - f.y) * side)
+	elif p.state != "ground" and up > -4.0 and up < 40.0: p.look.position.y += roundf((top - _pit(f.x)) * side * (1.0 - maxf(up, 0.0) / 40.0))
+
+# ================================================================ 画
 func _process(_dt: float) -> void:
 	_rise()
 	var mid: Vector2 = area.origin + main.VIEW / 2.0 - home
+	_fetch(mid)
 	visible = mid.x > 3700.0 and mid.x < 5400.0 and mid.y > -1950.0 and mid.y < -900.0 or not gone and _rack() and absf(mid.x - _bag_at().x) < 400.0
 	if visible: queue_redraw()
+
+## 图不小，走近才读，后台读，走远放掉
+func _fetch(mid: Vector2) -> void:
+	var far: float = maxf(absf(mid.x - 4640.0), absf(mid.y + 1400.0))
+	if far > 2200.0:
+		_pic = null
+		_rock = null
+		_asked = false
+	elif far < 1700.0 and _pic == null:
+		if not _asked:
+			_asked = true
+			ResourceLoader.load_threaded_request(KIT + "图.png")
+		elif far < 700.0 or ResourceLoader.load_threaded_get_status(KIT + "图.png") == ResourceLoader.THREAD_LOAD_LOADED:
+			_pic = ResourceLoader.load_threaded_get(KIT + "图.png")
+			_rock = load(KIT + "石头.png")
 
 static func _r(i: int) -> float:
 	return fposmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0)
 
-## 肚子几成鼓：吸着慢慢鼓起来，停住，吐的时候瘪下去；卡住了一直鼓到两倍，崩了就摊平
-func _belly() -> float:
-	if _end >= 0.0: return lerpf(0.6, 1.5, smoothstep(0.0, float(all.end.swell), _end))
-	var u: float = floorf(beat() * 10.0) / 10.0                 # 样子十分之一秒一换
-	if u < float(air.suck): return 0.85 * smoothstep(0.0, float(air.suck), u)
-	u -= float(air.suck)
-	if u < float(air.stop): return lerpf(0.85, 1.0, smoothstep(0.0, float(air.stop), u))
-	return 1.0 - smoothstep(0.0, float(air.blow), u - float(air.stop))
+## 现在放哪一段、第几格
+func _cell() -> Array:
+	var q: Dictionary = all.end
+	if gone or _end >= float(q.pop): return ["崩", clampi(int((_end - float(q.pop)) * 10.0), 0, _kit.clips["崩"]["身"].size() - 1)]
+	if _lag > 0.0: return ["喝", clampi(int((1.5 - _lag) * 10.0), 0, 14)]
+	if _end >= 0.0: return ["塞", mini(int(_end * 10.0), 29)]
+	var u: float = beat()
+	var from: Array = [0.0, float(air.suck), float(air.suck) + float(air.stop)]
+	var n: String = ["喝", "停", "吼"][phase()]
+	return [n, clampi(int((u - float(from[phase()])) * 10.0), 0, _kit.clips[n]["身"].size() - 1)]
 
-func _flat() -> float:
-	return 1.0 if gone else smoothstep(float(all.end.pop), float(all.end.flat), _end) if _end >= 0.0 else 0.0
+func _put(i: int) -> void:
+	if i < 0: return
+	var q: Array = _kit.parts[i]
+	draw_texture_rect_region(_pic, Rect2(q[4], q[5], q[2], q[3]), Rect2(q[0], q[1], q[2], q[3]))
 
 func _draw() -> void:
-	_draw_stone()
-	_draw_drain()
-	_draw_body()
-	_draw_pipe()
+	if _pic != null:
+		var c: Array = _cell()
+		var q: Dictionary = _kit.clips[c[0]]
+		var i: int = c[1]
+		var wet: Dictionary = _kit.water["吸" if _lag > 0.0 else "停" if choked() else ["吸", "停", "吐"][phase()]]
+		var w: int = int(main.clock * 10.0) % 8
+		if not (_stone >= 0.0 or _what == "stone"): _draw_stone()
+		_put(q["后"][i])
+		_put(wet["后"][w])
+		_put(q["身"][i])
+		if _stone >= 0.0 or _what == "stone": _draw_stone()
+		_draw_net(q["网"][i])
+		_put(wet["前"][w])
+		_put(q["泄"][i])
+		_put(q["板"][i])
 	_draw_blast()
 	_draw_mud()
 
+## 石头。被吸过去、咬在管口、崩开的时候顶出来，滚回它原来的地方附近
 func _draw_stone() -> void:
-	if _what == "stone" or gone and _net_off(): return          # 喂泥清掉的，石头还在
 	var at: Vector2 = _v(all.stone)
-	if _stone >= 0.0:
-		var x: float = lerpf(at.x, float(all.mouth[0]), pow(clampf(_stone / 0.5, 0.0, 1.0), 2.0))
-		at = Vector2(x, _pit(x))
-	var c: Vector2 = (at + Vector2(0, -15)).round()
-	draw_circle(c, 17.0, Color8(92, 44, 40))
-	draw_arc(c, 16.0, PI * 1.05, PI * 1.85, 12, Color8(240, 170, 120), 1.0)
-
-func _draw_body() -> void:
-	var v: float = _belly()
-	var flat: float = _flat()
-	var b: Dictionary = all.belly
-	var w: float = lerpf(lerpf(float(b.w[0]), float(b.w[1]), v), 118.0, flat)
-	var h: float = lerpf(lerpf(float(b.h[0]), float(b.h[1]), v), 7.0, flat)
-	var c: Vector2 = Vector2(float(b.x) + 22.0 * flat, float(b.y))
-	var u: float = beat()
-	if _end < 0.0 and u > 2.4 and u < float(air.suck) or _her.get("suck", false) and _her.t < float(all.pull) + float(all.stuck) or _end > float(all.end.swell) and _end < float(all.end.pop):
-		c.x += signf(sin(main.clock * 60.0))                       # 憋得抖
-	var top: PackedVector2Array = PackedVector2Array()
-	for i: int in 25:
-		var a: float = PI + PI * i / 24.0
-		var x: float = c.x + cos(a) * w
-		var ground: float = _pit(x)
-		var y: float = c.y + sin(a) * h
-		if flat > 0.0: y = lerpf(y, ground + sin(a) * (9.0 + 3.0 * sin(i * 1.7)), flat)      # 一张皮，搭在台阶上
-		top.append(Vector2(x, minf(y, ground - 1.0)))
-	var all_: PackedVector2Array = top.duplicate()
-	for i: int in 13:
-		var x: float = lerpf(top[24].x, top[0].x, i / 12.0)
-		all_.append(Vector2(x, _pit(x) + 2.0))
-	draw_colored_polygon(all_, DARK)
-	draw_polyline(top, LIT, 1.0)
-	for q: float in [0.68, 0.36]:                              # 肚皮上的箍，松了就皱
-		var line: PackedVector2Array = PackedVector2Array()
-		for i: int in range(2, 23): line.append(Vector2(top[i].x, lerpf(_pit(top[i].x), top[i].y, q) + (1.5 * sin(i * 2.6) if v < 0.4 or flat > 0.0 else 0.0)))
-		draw_polyline(line, MID, 1.0)
-	for i: int in 7:                                           # 被它的背顶开的桥板；没了就落回去，跟画死的桥面叠上
-		var k: int = 6 + i * 2
-		var a: Vector2 = top[k]
-		var turn: float = (top[k + 1] - top[k - 1]).angle()
-		if flat > 0.0:
-			a = a.lerp(Vector2(a.x, -1536.0), 1.0) if flat >= 1.0 else Vector2(a.x, minf(a.y, -1536.0))
-			turn = lerpf(turn, 0.0, flat)
-			if flat >= 1.0: continue
-		draw_set_transform(a.round() + Vector2(0, -2), turn)
-		draw_rect(Rect2(-9, -2, 18, 4), WOOD)
-		draw_rect(Rect2(-9, -2, 18, 1), LIT)
+	var turn: float = 0.0
+	var mouth: Vector2 = Vector2(float(all.mouth[0]), _pit(float(all.mouth[0])))
+	var back: float = clampf((_end - float(all.end.pop)) / 0.9, 0.0, 1.0)
+	if _what == "stone" or gone and _net_off():
+		var k: float = 1.0 - pow(1.0 - back, 2.0)
+		var x: float = lerpf(mouth.x, at.x + 2.0, k)
+		at = Vector2(x, lerpf(mouth.y - 4.0, _pit(x), minf(back * 5.0, 1.0)) - 9.0 * absf(sin(back * TAU)) * (1.0 - back))
+		turn = -k * TAU                                                  # 正好一整圈：停下来受光的还是上头
+	elif _stone >= 0.0:
+		var k: float = pow(clampf(_stone / 0.5, 0.0, 1.0), 2.0)
+		var x: float = lerpf(at.x, mouth.x, k)
+		at = Vector2(x, _pit(x) - 4.0 * k)
+		turn = k * TAU
+	turn = roundf(turn / (PI / 8.0)) * PI / 8.0                          # 一格一格转
+	draw_set_transform(at.round() + Vector2(0, -20), turn)
+	draw_texture(_rock, Vector2(-30, -21))
 	draw_set_transform(Vector2.ZERO)
-	if flat > 0.3: return
-	var eye: Vector2 = Vector2(c.x - w * 0.55, c.y - h * 0.32).round()
-	var see: Vector2 = (main.player.position - home - Vector2(0, 24) - eye).normalized() * 3.0
-	var lid: float = 0.5 if _end < 0.0 and phase() == 0 else 0.0        # 吸的时候眯着
-	draw_circle(eye, 8.0, Color8(255, 206, 84))
-	draw_circle((eye + see).round(), 2.5 if _end >= 0.0 else 4.0, DARK)
-	if lid > 0.0: draw_rect(Rect2(eye.x - 9.0, eye.y - 9.0, 18, 18.0 * lid - 2.0), DARK)
 
-## 伸到坑底的那根，和管口的滤网。每被吸上去一回网就歪一点
-func _draw_pipe() -> void:
-	var m: Vector2 = _v(all.mouth)
-	if _end >= float(all.end.pop) or gone:                    # 崩开了，软在地上
-		var lie: PackedVector2Array = PackedVector2Array()
-		for x: float in [4484.0, 4500.0, 4516.0, 4534.0]: lie.append(Vector2(x, _pit(x) - 4.0))
-		draw_polyline(lie, DARK, 9.0)
-		draw_rect(Rect2(4466, _pit(4470.0) - 5.0, 20, 4), BRASS)
-		return
-	var line: PackedVector2Array = PackedVector2Array()
-	var neck: Vector2 = Vector2(4562, -1514)
-	var ph: int = phase()
-	for i: int in 13:
-		var k: float = i / 12.0
-		line.append(neck.lerp(Vector2(4506, -1566), k).lerp(Vector2(4500, -1552).lerp(m + Vector2(0, -8), k), k))
-	draw_polyline(line, DARK, 20.0)
-	for i: int in range(1, 12):                                # 一鼓一鼓：吸往上走，吐往下走
-		var k: float = fposmod(i / 11.0 * 2.0 + (main.clock * 1.6 if ph == 0 else -main.clock * 2.4), 1.0)
-		if ph != 1 and k < 0.3: draw_circle(line[i], 13.0, DARK)
-	draw_polyline(PackedVector2Array(Array(line).map(func(p: Vector2) -> Vector2: return p + Vector2(-9, -2))), Color(LIT, 0.7), 1.0)
-	if _net_off() or _her.get("net", false) and _her.t > float(all.pull) + float(all.stuck):
-		draw_circle(m + Vector2(0, -4), 9.0, Color8(12, 8, 10))
-		return
-	var tilt: float = 0.14 * int(main.memory.get("pump_loose", 0))
-	if ph == 1 and _end < 0.0: tilt += 0.16 * absf(sin(floorf(main.clock * 10.0) * 1.9)) * (1.0 - smoothstep(3.0, 4.2, beat())) + 0.1
+## 管口的滤网。每被吸上去一回就歪一点；掉了、正抱着它飞，就不画
+func _draw_net(i: int) -> void:
+	if _net_off() or _her.get("net", false) and _her.t > float(all.pull) + float(all.stuck): return
+	var tilt: float = 0.14 * int(main.memory.get("pump_loose", 0)) if _end < 0.0 else 0.0
 	if _twist >= 0.0: tilt += 0.9 * _twist / float(all.twist)
-	draw_set_transform(m + Vector2(0, -2), tilt)
-	draw_rect(Rect2(-14, -3, 28, 7), BRASS)
-	draw_rect(Rect2(-14, -3, 28, 1), LIT)
-	for i: int in 7: draw_rect(Rect2(-12 + i * 4, -2, 1, 6), DARK)
-	if ph == 0:                                                # 草和泥糊上来，越糊越厚
-		for i: int in 16:
-			if _r(i) * 2.4 > beat(): continue
-			draw_rect(Rect2(roundf(-13.0 + 25.0 * _r(i + 30)), roundf(-1.0 + 6.0 * _r(i + 60)), 3, 2), GRASS if i % 3 == 0 else MUD)
+	var m: Vector2 = _v(all.mouth) + Vector2(0, -4)
+	draw_set_transform(m - m.rotated(tilt), tilt)
+	_put(i)
 	draw_set_transform(Vector2.ZERO)
-
-## 出水的那根：从肚子底下顺着台阶下去，末了张成一把褶裙，把底下的渠道堵到顶
-func _draw_drain() -> void:
-	var flat: float = _flat()
-	var line: PackedVector2Array = PackedVector2Array()
-	for x: float in [4560.0, 4640.0, 4720.0, 4800.0, 4880.0, 4930.0]: line.append(Vector2(x, -1454.0 + (x - 4540.0) * 0.6 - lerpf(15.0, 5.0, flat)))
-	line.append_array(PackedVector2Array([Vector2(4944, -1212), Vector2(4920, -1204 + 3.0 * flat), Vector2(4862, lerpf(-1222.0, -1199.0, flat))]))
-	draw_polyline(line, DARK, lerpf(28.0, 9.0, flat))
-	draw_polyline(PackedVector2Array(Array(line).slice(0, 6).map(func(p: Vector2) -> Vector2: return p + Vector2(4, -lerpf(13.0, 4.0, flat)))), Color(LIT, 0.6), 1.0)
-	var blow: bool = phase() == 2 and not choked()
-	var fan: PackedVector2Array = PackedVector2Array([Vector2(4866, lerpf(-1236.0, -1203.0, flat))])
-	var rim: PackedVector2Array = PackedVector2Array()
-	for i: int in 15:
-		var k: float = i / 14.0
-		var y: float = lerpf(lerpf(-1288.0, -1204.0, flat), -1192.0, k)
-		rim.append(Vector2(4796.0 + 5.0 * (i % 2) + 9.0 * absf(k - 0.5) + (signf(sin(main.clock * 40.0 + i)) if blow else 0.0), y))
-	fan.append_array(rim)
-	fan.append(Vector2(4866, lerpf(-1208.0, -1194.0, flat)))
-	draw_colored_polygon(fan, SKIN.lerp(DARK, 0.35))
-	for i: int in range(0, 15, 2): draw_line(Vector2(4864, lerpf(-1222.0, -1199.0, flat)), rim[i], DARK, 1.0)
-	draw_polyline(rim, LIT if blow else MID, 1.0)
-	if blow:                                                   # 水往渠里冲
-		for i: int in 40:
-			var k: float = fposmod(_r(i) + main.clock * (1.2 + _r(i + 9)), 1.0)
-			draw_rect(Rect2(roundf(4794.0 - 90.0 * k), roundf(lerpf(-1270.0 + 66.0 * _r(i + 50), -1190.0, k * k)), 4, 1), Color(WATER, 0.8 * (1.0 - k)))
 
 ## 风、草、泥：吸的时候往管口去，吐的时候从网上喷开，顺着台阶一路吹上西沿
 func _draw_blast() -> void:

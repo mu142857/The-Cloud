@@ -19,6 +19,7 @@ const PICKINGS := preload("res://scripts/pickings.gd")
 const EARS := preload("res://scripts/ears.gd")
 const DRONE := preload("res://scripts/drone.gd")
 const SLIDER := preload("res://scripts/slider.gd")
+const LEAF := preload("res://scripts/leaf_hide.gd")
 const SCALE := preload("res://scripts/big_scale.gd")
 const DRINKER := preload("res://scripts/drinker.gd")
 const CELLAR := preload("res://scripts/cellar_door.gd")
@@ -280,6 +281,10 @@ func _fly() -> void:
 	if Array(OS.get_cmdline_user_args()).any(func(q): return q == "--nodrone" or q.begins_with("--lawtest")): return
 	if not a.stream.blocks.any(func(b): return b.id == "sand_ganji"): return
 	slider = _slide(a, "vine")
+	if slider != null:
+		slider.leaves = LEAF.new()
+		a.add_child(slider.leaves)
+		slider.leaves.build(self, slider)
 	slider_wire = _slide(a, "wire")
 	for q: Dictionary in _saucers():
 		var d: Node2D = DRONE.new()

@@ -655,10 +655,8 @@ var face := 1.0                      # 洞外头的崖盖着几成
 var peek := 0.0                      # 站在出口台的尖上不动，镜头往下挪几成
 var _idle := 0.0
 var _eyes := []                     # 明暗：人前面一片，人和门帘后面一片，共用一份材质
-var _edges: Array[Node2D] = []       # 西口、东口的厚边
+var _rim := {}                       # 两头的厚边：inner 西口 x 0 往里、outer 西口往外（跟着外崖反着淡）、east 东口。盖住地和小东西，在人和门帘后面
 var _facade: Dictionary
-const BLACK := Color8(10, 5, 2)      # 和黑道洞壁的黑一样
-const LAYERS := [0.4, 0.55, 1.0]     # 厚边从外到里三层各多实
 
 func _foot() -> Vector2:
 	return main.player.position - at
@@ -673,9 +671,9 @@ func _want_out(was: float) -> float:
 	if p.x > float(mouth.until) or _band(p.y) < 0.5: return 1.0
 	return 0.0 if p.x < float(mouth.again) else signf(was)
 
-## 崖要等镜头退出去才盖回来：它只画到 x 260，盖早了右边露出一条直边
+## 崖画到 x 500：镜头右边过了那儿就先别盖，不然露出一条直边
 func _want_face() -> float:
-	return 1.0 if _foot().x < float(mouth.x) and _cam.x < float(mouth.hold) + 4.0 else 0.0
+	return 1.0 if _foot().x < float(mouth.x) and _cam.x < float(mouth.cover) else 0.0
 
 ## 换了地方（进星球、传送、爬起来）：不滑，直接到位。main.snap_cam 先叫它，再算镜头
 func settle() -> void:
@@ -719,14 +717,14 @@ func _tick_veil(dt: float) -> void:
 func _show_veil() -> void:
 	var shown := smoothstep(0.0, 1.0, face)
 	_put(_facade, face > 0.0 and _view().intersects(_facade.zone))
-	var lit := lerpf(0.3, 1.0, shown)          # 一边淡一边暗下去，不会两张画叠着看
-	_facade.node.modulate = Color(lit, lit, lit, shown)
+	_facade.node.modulate.a = shown            # 只淡不暗：暗了就和旁边的路对不上，x 0 上露一条竖边
 	var f := _foot()
 	var w := _band(f.y)
 	var see := _view().intersects(Rect2(mouth.view[0], mouth.view[1], mouth.view[2], mouth.view[3]))
-	_edges[0].visible = see and face < 1.0 and _cam.x < 60.0
-	_edges[0].modulate.a = 1.0 - shown
-	_edges[1].visible = see and _cam.x < float(mouth.open) and _cam.x > float(mouth.stop) - 80.0
+	_put(_rim.inner, see and face < 1.0 and _cam.x < 60.0)
+	_put(_rim.outer, _rim.inner.on)
+	_rim.outer.node.modulate.a = 1.0 - shown
+	_put(_rim.east, see and _cam.x < float(mouth.open) and _cam.x > float(mouth.stop) - 80.0)
 	var on := see and w > 0.0 and _cam.x < float(mouth.open)
 	for d in _eyes: d.visible = on
 	if not on: return
@@ -763,23 +761,10 @@ func _draw_side(d: Node2D, line: PackedVector2Array, x: float, c: Color) -> void
 	pts.append(Vector2(x, line[0].y))
 	d.draw_colored_polygon(pts, c)
 
-## 一条厚边。rows 的写法见 lg_mouth.json
-func _draw_edge(d: Node2D, rows: Array) -> void:
-	for i in 3:
-		var pts := PackedVector2Array()
-		for r in rows: pts.append(Vector2(r[1 + i], r[0]))
-		for k in range(rows.size() - 1, -1, -1): pts.append(Vector2(rows[k][6 - i], rows[k][0]))
-		d.draw_colored_polygon(pts, Color(BLACK, LAYERS[i]))
-
 func _build_mouth() -> void:
+	_rim["inner"] = _pic(spec.rim.inner, _z_at(spec.rim.inner.z))      # 先摆的在后面：里那半一直实着，外崖淡掉就露出来
 	_facade = _pic(spec.facade, _z_at(spec.facade.z))
-	for side in ["west", "east"]:
-		var d := Node2D.new()
-		d.name = "厚边_" + side
-		d.z_index = int(_z["main"]) + 8          # 盖住地和小东西，在人和门帘后面
-		d.draw.connect(_draw_edge.bind(d, mouth[side]))
-		root.add_child(d)
-		_edges.append(d)
+	for side in ["outer", "east"]: _rim[side] = _pic(spec.rim[side], _z_at(spec.rim[side].z))
 	var m := ShaderMaterial.new()
 	m.shader = EYES
 	for front in [true, false]:

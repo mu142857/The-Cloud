@@ -18,6 +18,8 @@ const GROUND := preload("res://scripts/ground.gd")
 const SHEET := preload("res://art/hero/hero.png")
 const BALL := preload("res://art/hero/ball.png")
 const TIP := preload("res://art/octo/octo_tip.png")
+const RIDE := "res://art/hero/ride.png"      # 被钩着飞、骑粮袋、坐吊篮，tools/ride_make.py 出的，怎么排的写在它开头
+const RIDE_BOOK := "res://data/hero_ride.json"
 const LEGS := preload("res://scripts/hero_legs.gdshader")
 const COAT := preload("res://scripts/hero_coat.gdshader")
 const CLIMB := preload("res://scripts/hero_climb.gdshader")
@@ -71,6 +73,7 @@ var _tub := Vector3.ZERO            # 坐在盆里：沿多宽、沿多高、水
 var _tub_on := false
 var _line := PackedFloat32Array()   # 没算吊桥往下沉的地面
 var _roof := Vector2.ZERO           # 屋顶矮几格、要不要摊平
+var _ends := Vector2(-INF, INF)     # 摊平着钻的这间，两头的墙在哪：披风尾巴和触手别伸到墙外
 var _up := 0.0                      # 抬头抬到几成，0～2
 var _gaze := Vector2.INF
 var _gaze_t := 0.0
@@ -89,6 +92,23 @@ var _ck := 0.0                      # 坐在筐里、盆里缩了几成
 var _top := 0.0                     # 正爬的梯子头在哪
 var _ladder_x := INF
 
+var _ask := ""                      # 这一帧别人叫的是哪套：hook 被钩着 / sack 骑粮袋 / sit 坐吊篮
+var _ride := ""                     # 正演着哪套，"" = 没有
+var _ride_t := 0.0
+var _stage := ""                    # 被钩着：bite 咬住 / fly 飞 / down 往下放 / land 踩到地
+var _sack := Vector2.ZERO           # 剩几成、捂没捂
+var _press := 0.0                   # 触手伸过去捂了几成
+var _seat := Vector3.ZERO           # 离筐中线多远、筐荡的速度、往回缩了几成
+var _late := Vector4.ZERO           # 身子晚几格、它的速度、帽子晚几格、它的速度
+var _beat := 0                      # 坐着的时候放到第几个 0.1 秒
+var _sit := Vector2i.ZERO           # 这 0.1 秒里身子、帽子各晚几格
+var _ride_book := {}
+var _ride_img: Image
+var _ride_tex: Array[ImageTexture] = []      # 身子、垫在后头的、盖在前头的
+var _ride_now := [-1, -1, -1]
+var _ride_flip := false
+var _behind := Sprite2D.new()       # 袋子后头的触手，低两层
+var _ahead := Sprite2D.new()        # 搭在筐外头的触手和手，高两层
 var _t := 0.0                       # 躲：这一段放了多久
 var _back := 0.0                    # 没躲成：缩到几成弹回来的
 var _curl_at := Vector2.ZERO
@@ -132,9 +152,13 @@ func _ready() -> void:
 	_shade.name = "脚下"
 	_shade.draw.connect(_draw_shade)
 	add_child(_shade)
-	for s: Sprite2D in [_tip, _spr, _fake]:
+	for s: Sprite2D in [_tip, _behind, _spr, _ahead, _fake]:
 		s.centered = false
 		add_child(s)
+	_behind.z_index = -2
+	_ahead.z_index = 2
+	_behind.hide()
+	_ahead.hide()
 	_spr.texture = _vp.get_texture()
 	_spr.position = -FOOT
 	_tip.region_enabled = true
@@ -185,7 +209,7 @@ func tick(dt: float) -> void:
 	_pose = ["", 0]
 	_tub_on = _tub != Vector3.ZERO
 	_tub = Vector3.ZERO
-	_show()
+	if not _riding(dt): _show()
 
 ## 被拎着、坐在筐里和船上的时候 player 不叫 tick，自己跑
 func _physics_process(dt: float) -> void:
@@ -226,6 +250,7 @@ func _feel(at: Vector2, now := false) -> void:
 
 ## 屋顶矮几格、要不要摊平了钻
 func _under_roof() -> Vector2:
+	_ends = Vector2(-INF, INF)
 	var town: Node2D = player.area.town
 	if town == null: return Vector2.ZERO
 	var feet: Vector2 = player.feet()
@@ -233,7 +258,9 @@ func _under_roof() -> Vector2:
 		var h: Dictionary = town.houses[id]
 		if not h.inside and not (town.door and town.door.leaving(id)) or not town.in_rooms(h, feet): continue
 		var name_: String = town.real(id)
-		if name_ == KILN: return Vector2(0, 1)
+		if name_ == KILN:
+			_ends = Vector2(h.spec.rooms[0][0], h.spec.rooms[-1][2])
+			return Vector2(0, 1)
 		if name_ == "sand_huaishu/yan" and feet.y < float(h.spec.rooms[0][3]) - 40.0: return Vector2(6, 0)      # 瓦匠家楼上顶着街面
 		return Vector2(float(LOW.get(name_, 0.0)), 0)
 	return Vector2.ZERO
@@ -280,7 +307,7 @@ func _free(dt: float, at: Vector2) -> void:
 	b.facing = player.facing
 	b.grab = Vector2.INF
 	b.sneak = false
-	b.narrow = _door_wide
+	b.narrow = minf(_door_wide, clampf(minf(at.x - _ends.x, _ends.y - at.x) / 30.0, 0.5, 1.0))
 	b.low = _roof.x
 	if not player.carried: b.tuck = -float(SQUASH[_door_i])
 	b.flat = move_toward(b.flat, 0.0 if player.carried or player.state == "climb" else _roof.y, dt / 0.45)
@@ -443,6 +470,110 @@ func _reaching(dt: float, at: Vector2) -> void:
 func in_basket(low: float, lift_y: float) -> void:
 	_pose = ["jump_fall" if lift_y > 2.0 else "curl" if low > 0.02 else "idle", 0]
 	_low = low * 0.65
+	if lift_y <= 2.0 and low < 0.5: _ask = "sit"      # 过了一半帘子就动了，换成缩成一团的
+	_seat.z = low / 0.5
+
+## 筐怎么动，每个物理帧先叫它再叫 in_basket。rx 离筐中线多远，sway、sway_v 荡开几像素和速度，tilt 右沿比中线低几像素，lift_v 上下的速度
+func basket_feel(rx: float, _sway: float, sway_v: float, _tilt: float, _lift_v: float) -> void:
+	_seat.x = rx
+	_seat.y = sway_v
+
+## 骑粮袋，每个物理帧叫一次。full 剩几成，hold 捂没捂着洞。player.position = 绳结
+func on_sack(full: float, hold: bool, _v := 0.0) -> void:
+	_ask = "sack"
+	_sack = Vector2(clampf(full, 0.0, 1.0), float(hold))
+
+## 被飞碟钩着后领，每个物理帧叫一次，不叫就是吸在光里。stage：bite 钩子咬住（0.4 秒）/ fly 横着飞 / down 往下放 / land 触手踩到地、膝弯下去（down 落到离地 8 像素就换 land，同时把 player.position 直接放到地面上，差的 8 像素画在图里了）
+func hooked(stage: String) -> void:
+	_ask = "hook"
+	if stage == _stage and _ride == "hook": return
+	_stage = stage
+	_ride_t = 0.0
+
+## 钩子该咬在哪（世界坐标）：后领
+func nape() -> Vector2:
+	return player.feet() + Vector2(-14 * player.facing, -38)
+
+# ---------------------------------------------------------------- 三套画好的姿势，一格一格放，永远 0.1 秒一格
+func _riding(dt: float) -> bool:
+	var kind := _ask if player.carried and state == FREE else ""
+	_ask = ""
+	if kind != "" and _ride_img == null:
+		if not ResourceLoader.exists(RIDE): return false
+		_ride_img = _rgba(load(RIDE))
+		_ride_book = JSON.parse_string(FileAccess.get_file_as_string(RIDE_BOOK))
+		for i in 3: _ride_tex.append(ImageTexture.create_from_image(Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)))
+		_behind.texture = _ride_tex[1]
+		_ahead.texture = _ride_tex[2]
+	if kind != _ride:
+		_ride = kind
+		_ride_t = 0.0
+		_beat = -1
+		_press = 0.0
+		_late = Vector4.ZERO
+		if kind == "":
+			_behind.hide()
+			_ahead.hide()
+			if _spr.texture == _ride_tex[0]: _spr.texture = _vp.get_texture()
+	if kind == "": return false
+	_ride_t += dt
+	var n := int(_ride_t / MS + 0.001)
+	var first: Dictionary = _ride_book.first
+	var at := (player.feet() as Vector2).round()
+	if kind == "hook":
+		at = Vector2(b.px, b.py)
+		var i := mini(n, 3) if _stage == "bite" else 4 + n % 6 if _stage == "fly" else 16 + mini(n, 3) if _stage == "land" else 10 + n if n < 2 else 12 + (n - 2) % 4
+		_lay(0, int(first.hook) + i, player.facing < 0)
+	elif kind == "sack":
+		_press = move_toward(_press, _sack.y, dt / 0.2)
+		var v := n / 3 % 2 if _press < 0.25 else 2 if _press < 0.75 else 3 + n / 3 % 2
+		var i := int(first.sack) + (roundi(_sack.x * 10.0) * 5 + v) * 2
+		_lay(1, i, false)
+		_lay(0, i + 1, false)
+	else:                                                    # 筐荡过去，身子晚一点到，帽子再晚一点
+		var want := clampf(-_seat.y * 0.09, -3.0, 3.0)
+		_late.y += ((want - _late.x) * 90.0 - _late.y * 9.0) * dt
+		_late.x = clampf(_late.x + _late.y * dt, -3.0, 3.0)
+		_late.w += ((_late.x - _late.z) * 70.0 - _late.w * 6.0) * dt
+		_late.z = clampf(_late.z + _late.w * dt, -5.0, 5.0)
+		if n != _beat:
+			_beat = n
+			_sit = Vector2i(roundi(_late.x), clampi(roundi(_late.z - _late.x), -2, 2))
+		var rx: Array = _ride_book.rx
+		var k := 0
+		for j in rx.size(): if absf(float(rx[j]) - _seat.x) < absf(float(rx[k]) - _seat.x): k = j
+		if _seat.z > 0.02:
+			var p := 0 if _seat.z < 0.5 else 1
+			_lay(0, int(first.sit_in) + k * 2 + p, false)
+			_lay(2, int(first.out_in) + k * 2 + p, false)
+		else:
+			_lay(0, int(first.sit) + k * 35 + (_sit.x + 3) * 5 + _sit.y + 2, false)
+			_lay(2, int(first.out) + k * 4 + n / 3 % 4, false)
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_shade.hide()
+	_fake.hide()
+	_spr.texture = _ride_tex[0]
+	_spr.position = at - FOOT - _me() + Vector2(float(_ride_flip), 0)
+	_spr.show()
+	_behind.visible = kind == "sack"
+	_ahead.visible = kind == "sit"
+	for s: Sprite2D in [_behind, _ahead]:
+		s.position = _spr.position
+		s.material = _spr.material
+	return true
+
+## 把第 i 格贴到 184×150 的画布上：which 0 身子 1 后头 2 前头。朝左就翻过来，脚心那一列差一格，_riding 里补
+func _lay(which: int, i: int, flip: bool) -> void:
+	if which == 0 and flip != _ride_flip:
+		_ride_flip = flip
+		_ride_now[0] = -1
+	if _ride_now[which] == i: return
+	_ride_now[which] = i
+	var c: Array = _ride_book.cells[i]
+	var im := Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
+	im.blit_rect(_ride_img, Rect2i(int(c[0]), int(c[1]), int(c[2]), int(c[3])), Vector2i(int(c[4]), int(c[5])))
+	if flip: im.flip_x()
+	_ride_tex[which].update(im)
 
 func held(anim: String, i: int) -> Vector2:
 	_pose = [anim, i]
@@ -542,10 +673,15 @@ func _show() -> void:
 		_anim += get_physics_process_delta_time()
 		var n := roundi(minf(b.flat * 1.5, 1.0) * 8.0)
 		if b.flat >= 1.0: n += roundi(sin(b.walked * 0.11))              # 一伸一缩
-		_show_low(Vector2(x, 30.0 + roundf(b.bob * 0.5)), left, n, b.flat, roundf(b.flat * (3.0 if absf(b.vel) > 8.0 else 1.0)) * f)
+		_show_low(Vector2(x, 30.0 + roundf(b.bob * 0.5)), left, n, minf(b.flat, _behind_her()), roundf(b.flat * (3.0 if absf(b.vel) > 8.0 else 1.0)) * f)
 	elif _door_i > 0 and b.mode == "ground": _show_still(Vector2(_door_i - 1, 6), Vector3(x, 30.0, left), 0.0)
 	else: _show_coat(x, left)
 	_shadow_spots()
+
+## 身后离窑头的墙还有多远，披风就摊几成：全摊开往后拖 34 格，少一档 25，再少一档 16
+func _behind_her() -> float:
+	var far := b.pos.x - _ends.x if b.facing > 0 else _ends.y - b.pos.x
+	return 1.0 if far >= 36.0 else 0.8 if far >= 27.0 else 0.6
 
 ## 压低了的样子：n = 缩成一团的第几格；wide = 大衣摊开几成；ahead = 脑袋往前探几格
 func _show_low(at: Vector2, left: int, n: int, wide: float, ahead: float) -> void:

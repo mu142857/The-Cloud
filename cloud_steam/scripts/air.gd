@@ -318,6 +318,8 @@ func _sun_up(a: Node2D) -> void:
 		for b in a.stream.blocks:
 			var id := str(b.id).get_slice("@", 0)
 			if not sun.has_block(id) and not sun.book["不用填"].has(id): sun.bare.append(Rect2(b.rect.position - home, b.rect.size))
+			elif sun.has_block(id):
+				for r in sun.book["块"][id].get("照旧", []): sun.bare.append(Rect2(r[0], r[1], r[2], r[3]))      # 填好的块里晒不到太阳的窖，照平常画
 	sun.set_part(_from, true)
 
 ## 世界坐标 p 那里的光柱归不归太阳光画：填好的块归它，没填的、--nosun 的还当图画（stream.gd 问）

@@ -157,16 +157,17 @@ def base(cy):
 
 
 def curve(a, b, u): return [tuple(lerp(p, q, u) for p, q in zip(m, n)) for m, n in zip(a, b)]
-def her_on(k, reach, bagw, hole):
+def her_on(k, reach, bagw, hole, only=("后", "身", "前")):
     """骑着的她（现画的，等 octo-anim 的）。身子慢半拍：越往上歪得越多；袋子空了往下滑。"""
     X, y = k.sx(), k.y(); X_, w = round(X), bagw; seat = y + R["slide"] * (1 - k.full)**2 + k.dip * .6; Pad, tube = P_.Pad, P_.tube; back, front = Pad(X_ - 70, round(y) - 95, 140, 150), Pad(X_ - 70, round(y) - 95, 140, 150)
     d = k.dip; kick = k.xv * .12
-    for s in (-1, 1): tube(back, (X + s * 6, seat - 3), (X + s * (w + 5), seat - 4), (X + s * (w + 6) - kick, seat + 12), (X + s * (w - 3) - kick, seat + 24 + d * .5), False)
-    g = M.Coat().body(int(k.t / .2) % 6)[:54]; z = g[..., 3] > 127; x0, y0 = X_ + P_.SIT - 38, round(seat) + 11 - 66
+    for s in (-1, 1) if "后" in only else (): tube(back, (X + s * 6, seat - 3), (X + s * (w + 5), seat - 4), (X + s * (w + 6) - kick, seat + 12), (X + s * (w - 3) - kick, seat + 24 + d * .5), False)
+    g = M.Coat().body(int(k.t / .2) % 6)[:54]; z = (g[..., 3] > 127) & ("身" in only); o = 0; x0, y0 = X_ + P_.SIT - 38, round(seat) + 11 - 66
     for j in range(54):                                                       # 一行一行挪：屁股不动，帽子歪得最多
         if not z[j].any(): continue
         o = round(k.lean * ((54 - j) / 54)**1.2); c = np.nonzero(z[j])[0]; row = y0 + j - front.y0
         if 0 <= row < front.h: front.a[row, c + x0 + o - front.x0] = g[j, c]
+    if "前" not in only: return back, front, seat, o
     rest = [(X - 7, seat - 2), (X - w - 3, seat - 2), (X - w - kick, seat + 10), (X - w * .72, seat + 20 + d * .5)]; cover = [(X - 7, seat - 2), (X - w - 8, seat), (X - w - 7, hole[1] - 6), (hole[0] + 1, hole[1])]
     u = sm(0, 1, reach); c = curve(rest, cover, u); c[3] = (c[3][0] - 5 * math.sin(u * math.pi), c[3][1]); tube(front, *c, True, 3.2, lerp(1., 1.9, u))
     tube(front, (X + 4, seat - 2), (X + w * .8, seat - 2), (X + w + 1 - kick * .6, seat + 8), (X + w * .66 - kick * .6, seat + 17 + d * .5), True); return back, front, seat, o
@@ -233,7 +234,7 @@ class Film:
             n = max(round(72 * squash), 8); g = np.array(Image.fromarray(B.a).resize((n, B.h), 0)); C = P_.Pad(round(bagat[0]) - n // 2, B.y0, n, B.h); C.a[:] = g; B = C
             if squash < .62: a_, b_, c_, d_ = P_.WINDOW; B.cut((B.X < a_) | (B.X > b_) | (B.Y < c_ - 2) | (B.Y > d_))
         if not off: b, f, seat, o = her_on(k, s.reach, W, hole); put(b)
-        put(B); Rp = P_.Pad(CX, cy, 480, 270); end = y - 3 if k.state != "swap" else R["top"] - 6; ex = X if k.state != "swap" else 9200; hum = .9 * k.tight() * math.sin(t * 46) * clamp(abs(k.bv) / 30, 0, 1); rope_to(Rp, *pull, ex, end, -k.wheel, hum)
+        put(B); Rp = P_.Pad(CX, cy, 480, 270); end = y - 3 if k.state != "swap" else R["top"] - 6; ex = X if k.state != "swap" else 9200; hum = .9 * k.tight() * math.sin(t * 46) * clamp(abs(k.bv) / 30, 0, 1); rope_to(Rp, *pull, ex, end, k.wheel, hum)
         ky = end - 57; kx = lerp(pull[0], ex, (ky - pull[1]) / max(end - pull[1], 1)); m = (np.abs(Rp.X - round(kx)) <= 4.5) & (np.abs(Rp.Y - round(max(ky, pull[1] + 8))) <= 1.6); Rp.tone(m, np.clip(.44 + .05 * (Rp.X - kx) - .12 * (Rp.Y - ky), .15, .9), P_.WOOD)      # 绳上绑死的短木：到顶时顶住滑轮
         if k.state == "swap": Rp.line([(9200, round(end)), (9202, round(end) + 3), (9200, round(end) + 5), (9198, round(end) + 3)], tuple(int(v) for v in P_.WOOD[2]), 2)
         S = P_.Pad(CX, cy, 480, 270); grains(S, s.air, t); put(S); not off and put(f); put(Rp)

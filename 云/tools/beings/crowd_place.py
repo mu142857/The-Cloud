@@ -12,6 +12,11 @@ def plain(q, x, y, part):
     T = AIR['时段']['evening']; G = np.array(AIR['地下'], float); line = np.interp(x, G[:, 0], G[:, 1]); h, w = q.shape[:2]; yy = np.arange(h)+y
     d = np.clip(np.floor((yy-line)/7)/3, 0, 1)[:, None, None]; k = np.array(T['亮'])*(1-d)+np.array(T['地下色'])*d; o = q.copy(); o[..., :3] = np.round(np.clip(q[..., :3]*k, 0, 255)); return o
 SKIP = []; INSIDE = False                                       # INSIDE：前墙去掉，看屋里
+def hero(K=[]):
+    """现在的主角：穿大衣戴礼帽的章鱼，平地上站着。184×150，脚底在 (92, 100)"""
+    if not K:
+        sys.path.insert(0, str(云 / 'art/sand_town/主角/_design')); import hero_sim as H; sys.path.pop(0); h = H.Hero(lambda x, y: y >= 200, 300, 199, -1); [h.step(1/60) for _ in range(30)]; K.append(h.paint(.05))
+    return K[0].copy()
 def shot(cam, part, sheet=None, goose=None, octo_at=None, quiet=False):
     """sheet(n) -> (json, 图) 换掉路人；None = 用现在的（带混色）。octo_at = 章鱼脚底"""
     old = sys.argv, list(sys.path); sys.argv = ['town_map.py', '屏', *map(str, cam), '/dev/null', '--newlook', '--时段', part]; sys.path.insert(0, str(游 / 'tools')); s = (游 / 'tools/town_map.py').read_text()
@@ -41,9 +46,8 @@ def shot(cam, part, sheet=None, goose=None, octo_at=None, quiet=False):
             m.person = person
         im = m.whole(INSIDE); im = im.crop((cam[0]-m.X0, cam[1]-m.Y0, cam[0]-m.X0+480, cam[1]-m.Y0+270)).convert('RGBA'); clean = np.array(im.convert('RGB'))
         if octo_at:
-            o = J(游 / 'art/octo/octo.json'); w, h = o['frame']; q = np.array(I.open(游 / 'art/octo/octo.png').convert('RGBA').crop((0, 0, w, h)))
-            Kc = SUN['种类']['章鱼']; z = to_lab(q[..., :3]/255.); q[..., :3] = np.round(to_rgb((tone(z, Kc['晒'])+tone(z, Kc['影']))/2)*255); q = plain(q, octo_at[0]-48, octo_at[1]-60, part)
-            im.alpha_composite(I.fromarray(q), (octo_at[0]-48-cam[0], octo_at[1]-60-cam[1]))
+            q = hero(); Kc = SUN['种类']['主角']; z = to_lab(q[..., :3]/255.); q[..., :3] = np.round(to_rgb((tone(z, Kc['晒'])+tone(z, Kc['影']))/2)*255); q = plain(q, octo_at[0]-92, octo_at[1]-100, part)
+            im.alpha_composite(I.fromarray(q).crop((max(0, cam[0]-octo_at[0]+92), max(0, cam[1]-octo_at[1]+100), 184, 150)), (max(0, octo_at[0]-92-cam[0]), max(0, octo_at[1]-100-cam[1])))
         return im.convert('RGB'), clean, seen
     finally: sys.argv, sys.path[:] = old[0], old[1]
 SH = {q['号']: q['镜头'] for q in J(云 / 'docs/砂岩星球/打磨/镜头.json')['镜头']}

@@ -450,8 +450,8 @@ s = f.read_text(); i = s.index('"residents": [', s.index('"map": "res://data/map
 depth = 1
 while depth: depth += {"[": 1, "]": -1}.get(s[j], 0); j += 1
 rows = json.loads("[" + s[i:j])
-# 淘叔、绳姨、糖嫂的站位在 world.json 里手改过（清掉大喝水的以后换样子、坐泥袋、给别人让位），重跑不冲掉：照 world.json 现在的来
-OWN = {"sand_dredger", "sand_roper", "sand_candy"} & {q.get("who") for q in rows}
+# 这几个人的站位在 world.json 里手改过（清掉大喝水的以后换样子、坐泥袋、给别人让位、挪开几步），重跑不冲掉：照 world.json 现在的来
+OWN = {"sand_dredger", "sand_roper", "sand_candy", "sand_scribe", "sand_junkman", "sand_canalkid", "sand_jarkeeper", "sand_goose", "sand_crowd_08"} & {q.get("who") for q in rows}
 folk = [q for q in folk if q["who"] not in OWN] + [q for q in rows if q.get("who") in OWN]
 rows = [q for q in rows if q.get("who") not in OWN and not q["area"].startswith(("sand_ji_", "sand_qu_", "sand_ganji"))] + folk
 s = s[:i] + "\n" + ",\n".join("    " + json.dumps(q, ensure_ascii=False) for q in rows) + "\n   ]" + s[j:]

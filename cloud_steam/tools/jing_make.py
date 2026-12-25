@@ -262,11 +262,13 @@ bit("人前", ["main", 10])
 # 后面写的是这一段顶掉的旧东西：旧的剪影，和这几块自己那张 front.png。为什么留、为什么去看 云/docs/砂岩星球/打磨/前景单子.md
 FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"], "屋顶": [], "上街": ["最前_上街"], "晒场": [], "窑坡": ["坡/最前"], "土坑": ["sand_tukeng"], "地下": [], "老窑": [], "暗渠": [], "暗上": [], "赶集": []}
 HOLD = set()                                      # 先别接的写在这儿（图的名字）：退回重画的时候用
-MOVE = {"仙人掌": {"at": [2650, -1755]}}      # 仙人掌：往西挪 136，原来正好盖住从深井盖上冲下来的茶桌
+STAY = {"倒罐"}                                   # 过了审、已经在游戏里，画的人又在改：新的没过之前用游戏里现在这张。过了就删掉
+MOVE = {"仙人掌": {"at": [2650, -1755]},      # 仙人掌：往西挪 136，原来正好盖住从深井盖上冲下来的茶桌
+    "花栏": {"at": [280, 151]}}      # 花栏：往西挪 80，原来那盆大叶子正好挡住银行的门（570, 180）
 # 接的时候挪过位置的写在这儿：{图的名字: {"at": …, "fade_y": …}}。画的人改了位置就从这儿删掉（第三轮的四件都已经并进它的 json）
 FQ = SRC / "前景/样张"
 REDO, REDONE = SRC / "前景/重画", {"货堆", "篷布_动", "前景_一筐瓜", "前景_石榴", "前景_鱼干", "前景_旧鼓", "前景_花盆", "食槽", "地窖缸", "地窖缸_翻", "瓜藤", "瓜藤_翻", "竹匾_翻", "仙人掌", "撑脚", "瓦垛", "龙舌兰", "破盆",
-    "倒罐", "封口缸", "染布_动", "根帘_动", "根帘_翻_动", "兽骨", "稻草人_动", "大风筝_动"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
+    "倒罐", "封口缸", "染布_动", "根帘_动", "根帘_翻_动", "兽骨", "稻草人_动", "大风筝_动", "船壳圈"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
 TALL = {k: v for k, v in read(REDO / "补头尾/补头尾.json")["件"].items() if k in ("木柱_动", "窑口", "石拱", "滑轮架_动", "大风筝_动", "粗根")}      # 补了头尾的：照它的左上角和大小，露出来的高矮还是 edges() 算
 gone = {o for v in FRONT.values() for o in v}
 off = lambda n: {"look": "old"} if n in gone else {}
@@ -316,6 +318,7 @@ for name in FRONT:
         if src.stem in TALL: q = q | {k: TALL[src.stem][k] for k in ("at", "size")}
         if src.stem in REDONE: src = REDO / src.name
         elif src.stem in TALL: src = REDO / "补头尾" / src.name
+        if src.stem in STAY: src = OUT / "前" / src.name
         pic, _, size = put(src, "前/" + src.stem, False)
         im, (w, h) = Image.open(src).convert("RGBA"), q["size"]
         cells = q.get("cells", 1)
@@ -331,17 +334,23 @@ for name in FRONT:
         if cells > 1: assert max(q["sway"] + q.get("kick", [])) < cells, q
         wide.append({"layer": q["layer"], "pic": pic, "at": q["at"], "size": [w, h], "over": q["over"], "look": "new", "ref": q["ref"], "speed": q["speed"], **edges(Path(q["pic"]).stem, im, q["at"][1], fy), "part": name, **more, "solid": solid(im, w)})
         n_front += 1; glow(src)
+for q in read(REDO / "渠底土.json"):              # 暗渠脚下的土断面，盖在地面前头（sand-far，前景第 6 轮）
+    pic, cut, size = put(REDO / Path(q["pic"]).name, "新/渠/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
 # 新样子才有的：照进地下的光柱（加法，盖在地面上），集市开头那一段地（那边还没重画，不盖上是一刀竖切）
 for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/sand_zhenxi", -1960, 0), "yaopo": ("陶瓦镇/sand_yaopo", 1440, -270), "tukeng": ("陶瓦镇/sand_tukeng", 3100, 220), "ganji": ("陶瓦镇/sand_ganji", 4040, 40)}.items():
-    if (LIT / d / "影.png").exists(): add("影", LIT / d / "影.png", "新/影_" + blk, [x, y], ["main", 1], look="new", sunny=True)       # 地上的东西落的影子，不透明
+    if (LIT / d / "影.png").exists():                                                                                             # 地上的东西落的影子，不透明
+        im = np.array(Image.open(LIT / d / "影.png").convert("RGBA")); g = np.array(Image.open(LIT / d / "main.png").convert("RGBA"))[:im.shape[0], :im.shape[1]]
+        t = im[:g.shape[0], :g.shape[1]]; t[(t[..., :3].astype(int).sum(2) > g[..., :3].astype(int).sum(2) + 30) & (g[..., 3] > 0)] = 0      # 影子不许比地亮：地面换过、影子还是照旧地面画的，会露出一粒粒亮点
+        im = Image.fromarray(im); box = im.getbbox(); wide.append({"layer": "影", "pic": save(im.crop(box), "新/影_" + blk), "at": [x + box[0], y + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": ["main", 1], "look": "new", "sunny": True})
     if (LIT / d / "光柱.png").exists() and sun_beams.open_(LIT / d / "光柱.png").getbbox(): add("光柱", LIT / d / "光柱.png", "新/光柱_" + blk, [x, y], ["main", 2], look="new", add=True)       # 开了会动的太阳光（air.gd 的 sun）就归它画，stream.gd 这边不露
 # 集市（只有新样子）。先后 54 是房子：54 以前的（后排、鼓楼……）放在崖和桥中间；55～59 在房子前、桥后，被桥挡住的抠掉；60 起的在桥前头。小物件是 walk.json 的 props，tools/newlook_art.py 拷
 # when = 哪几段有（摊子，收了就只剩架子）；dusk = 傍晚乘到什么颜色（sand-houses 定的，成品/接入说明.md「集市傍晚」），不写就和地面一样
 DUSK = {"最后": [.77, .57, .54], "后排": [.84, .62, .57], "头顶篷": [.80, .55, .52]}
 NUDGE = {"前景_伞": -165}                         # 接的时候往旁边挪几像素。伞：弯把子和后面摊子的横梁一样高，原来走过去有半屏钩在一起；挪到鼓楼那面空墙前头，它在画面里的时候横梁总在它右边
 SHOP = {"糖铺檐布": "sand_ji_s2/tang", "菜铺檐棚": "sand_ji_s4/cai", "茶馆的壶牌": "sand_ji_x4/cha"}      # 贴在前墙上的，进了屋跟着淡
+OURS = ("吊粮的梁", "吊着的粮袋", "漏下来的粮")      # 换成会动的了，归 scripts/sack.gd 画（云/tools/sand_town/集市/吊粮袋/装.py）
 for n, p in ji.PIECE.items():
-    if p["层"] in ("房", "小物件"): continue
+    if p["层"] in ("房", "小物件") or n in OURS: continue
     src = REDO / f"{n}.png" if n in REDONE else ji.thing(n); im = Image.open(src).convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
     if n in NUDGE: at = [at[0] + NUDGE[n], at[1]]
     if p["层"] == "前景":

@@ -204,13 +204,14 @@ def 铁脸(s, cx, cy, 歪, 睁, 斜, 下=0., 扁=1.):
     前 = s.Z.copy(); 秤.眼皮(s, ex, ey, 15.6, 睁, 80, 斜)
     if 下: q = (d < 15) & (s.Y > ey + 15.6 * (1 - 下 * 1.35) + .10 * (s.X - ex)); s.put(q, 86 + 5 * np.sqrt(np.clip(1 - (d / 15.6) ** 2, 0, 1)), 漆, .0); s.tint(q & ~shift(q, 0, -1, False), .12)
     f = np.hypot((s.X - ex) / 23, (s.Y - ey + 2) / 21); 檐 = (f < 1) & (f > .81) & (s.Y < ey - 6 + .12 * (s.X - ex)); s.put(檐, 88 - 5 * np.abs(f - .9) / .1, 漆, .07, .45); s.tint(shift(檐, 0, 2, False) & ~檐, -.10); 噪随(全板, s, 壳, a, b); o = np.zeros((H, W), bool); o[s.块] = 洞 & (s.Z <= 前 + .01); return o, (ex, ey)
-def 网(s, x, y, 歪=0., 糊=0.):
+def 网(s, x, y, 歪=0., 糊=0., 松=0):
     """管口的滤网：黄铜压的浅筐，竖着七道缝，右边一只合页，左边一只扣。"""
-    x, y = x - X0, y - Y0; r = math.radians(歪); a, b = (s.X - x) * math.cos(r) + (s.Y - y) * math.sin(r), -(s.X - x) * math.sin(r) + (s.Y - y) * math.cos(r); m = (np.abs(a) < 14 - .16 * np.clip(b + 1, 0, 9) ** 1.2) & (b > -4) & (b < 4.4); s.put(m, 70 + 3 * np.sqrt(np.clip(1 - (a / 15) ** 2, 0, 1)), 黄铜, .02); 缝_ = m & (np.abs(np.mod(a + 2, 4) - 2) < .75) & (b > -1.6) & (b < 3.2); s.put(缝_, 75, 黑洞, .05); s.tint(m & (b < -2.2), .16); s.tint(m & (b > 3.2), .06); [s.stone(x + k * 13.6 * math.cos(r), y + k * 13.6 * math.sin(r) - 1.4, 2.4, 2.8, 2, 锈铁, 74, .06, 2, 0) for k in (-1, 1)]
+    x, y = x - X0, y - Y0; r = math.radians(歪); a, b = (s.X - x) * math.cos(r) + (s.Y - y) * math.sin(r), -(s.X - x) * math.sin(r) + (s.Y - y) * math.cos(r); m = (np.abs(a) < 14 - .16 * np.clip(b + 1, 0, 9) ** 1.2) & (b > -4) & (b < 4.4); s.put(m, 70 + 3 * np.sqrt(np.clip(1 - (a / 15) ** 2, 0, 1)), 黄铜, .02); 缝_ = m & (np.abs(np.mod(a + 2, 4) - 2) < .75) & (b > -1.6) & (b < 3.2); s.put(缝_, 75, 黑洞, .05); s.tint(m & (b < -2.2), .16); s.tint(m & (b > 3.2), .06); [s.stone(x + k * 13.6 * math.cos(r), y + k * 13.6 * math.sin(r) - 1.4, 2.4, 2.8, 2, 锈铁, 74, .06, 2, 0) for k in (-1, 1)]; 转 = lambda u, w: (x + u * math.cos(r) - w * math.sin(r), y + u * math.sin(r) + w * math.cos(r)); s.n = 480
+    for k in (-1, 1)[:松]: a_, b_ = 转(k * 14.2, -2.); s.tube([(a_, b_), (a_ + k * 2.2, b_ + 2.6), (a_ + k * 1.2, b_ + 6.2)], 2.2, 1.8, 锈铁, 84, .10); s.stone(a_ + k * 1.2, b_ + 6.6, 1.5, 1.3, 1, 黄铜, 85, .12, 2, 0)      # 扣掀开了，舌头耷拉着
     if 糊:
         rr = np.random.default_rng(4); r2 = np.random.default_rng(14)
-        for i in range(int(17 * 糊)): s.n = 500 + i; u, w = rr.uniform(-13, 13), rr.uniform(-1, 5.5); s.stone(x + u, y + w, rr.uniform(1.4, 3.2), rr.uniform(1., 2.), 1.4, 土, 78, -.22 + rr.uniform(-.06, .05), 2, .2)
-        for i in range(int(10 * 糊)): u = r2.uniform(-13, 13); s.tube([(x + u, y + r2.uniform(-2, 3)), (x + u + r2.uniform(-4, 4), y + 4), (x + u + r2.uniform(-7, 7), y + r2.uniform(5, 8))], 1.2, .7, 草, 82, r2.uniform(.05, .25))
+        for i in range(int(17 * 糊)): s.n = 500 + i; u, w = rr.uniform(-13, 13), rr.uniform(-1, 5.5); s.stone(*转(u, w), rr.uniform(1.4, 3.2), rr.uniform(1., 2.), 1.4, 土, 78, -.22 + rr.uniform(-.06, .05), 2, .2)
+        for i in range(int(10 * 糊)): u = r2.uniform(-13, 13); s.tube([转(u, r2.uniform(-2, 3)), 转(u + r2.uniform(-4, 4), 4), 转(u + r2.uniform(-7, 7), r2.uniform(5, 8))], 1.2, .7, 草, 82, r2.uniform(.05, .25))
 # ---------------- 塌了的桥：七块板还串在原来那根桥绳上，搭在它背上。绳子两头拴在桥面上剩的木桩上。另占一层
 西, 东 = (4455, -1543), (4722, -1543)
 桥面 = -1536
@@ -321,7 +322,7 @@ def 晾布():
     """清掉以后过几天才有的一层：住在井边的人把两块洗好的布搭在那张皮上晒。只往下垂，不挡走路。底版同身子。"""
     s = F(W, H, 31); x, y = s.X + X0, s.Y + Y0
     for i, (a, b, L, 宽, 歪, 料) in enumerate(((4606, 4627, 27, 7.5, .06, 布一), (4629, 4641, 17, 6., -.08, 布二))):
-        d = y - np.interp(x, XS, _坡) + 9; u = (x - 歪 * d - a) / (b - a); 底 = L + 2.2 * np.sin(u * 5 + i) + 1.4 * s.nz(9, 60, 11 + i); m = (u > 0) & (u < 1) & (d > 0) & (d < 底); 峰 = np.sin(2 * np.pi * (u * (b - a) / 宽 + .5 * s.nz(26, 26, 13 + i))); 深_ = np.clip(d / 12 - .2, .08, 1)
+        d = y - np.interp(x, XS, _坡) + 7; u = (x - 歪 * d - a) / (b - a); 底 = L + 2.2 * np.sin(u * 5 + i) + 1.4 * s.nz(9, 60, 11 + i); m = (u > 0) & (u < 1) & (d > 0) & (d < 底); 峰 = np.sin(2 * np.pi * (u * (b - a) / 宽 + .5 * s.nz(26, 26, 13 + i))); 深_ = np.clip(d / 12 - .2, .08, 1)
         s.put(m, 40 + 2.6 * 深_ * 峰 - .05 * d + 2 * np.clip(1 - d / 4, 0, 1), 料, .04 * s.nz(8, 6, 15 + i) - .10 * 深_ * (峰 < -.5)); s.tint(m & (底 - d < 3.4) & (底 - d > 1.6), -.10); s.tint(m & (d > 3) & (d < 4.4), -.08)
     return 照(s, 光, 底=.16, 亮=.62, 天=.20, 面=.16, 反=.24, 边=1.)
 def 她(o, x, 镜): q = Image.open(STEAM / 'art/hero/hero.png').convert('RGBA').crop((0, 0, 80, 76)); 放(o, q, x - 38, int(踏(x)) - 57, 镜)

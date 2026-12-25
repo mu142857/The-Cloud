@@ -69,7 +69,15 @@ func play(want: String, facing: int, dt: float, tail := "") -> void:
 	if _t >= ms - 0.001:
 		_t = maxf(_t - ms, 0.0)
 		_i = (_i + 1) % n if spec.get("loop", true) else mini(_i + 1, n - 1)
-	frame = int(spec.frames[_i])
+	_show(int(spec.frames[_i]), facing)
+
+## 不照动作表，直接停在图里的第几格（旁边有东西塌下来，愣一下）。下回 play 从头放
+func pose(f: int, facing: int) -> void:
+	_anim = ""
+	_show(f, facing)
+
+func _show(f: int, facing: int) -> void:
+	frame = f
 	var cols := int(book.cols)
 	_spr.region_rect = Rect2i(Vector2i(frame % cols, frame / cols) * _size, _size)
 	_spr.flip_h = facing < 0

@@ -7,6 +7,7 @@ extends Node2D
 ##   frames 每一拍每一层摆哪些零件 [第几个, x, y, …], shut / go / open / no 这四段各放哪几拍（shut 循环放；no = 从堵着的那头按，晃一下又回去）, cue 动作放到第几拍出什么声音}。
 ##   坐标是镇坐标。actions 里另外能写：look 按下去镜头看哪里（look_from 第几秒开始看）、look_no 从堵着的那头按看哪里、hang 打通以后交给 hang.gd 接着晃的那一件叫什么（堵着的时候先从它那儿拿走）。
 ## 怎么打开：
+##   startle 放 go 的时候旁边谁吓一跳，写法看 _startle。
 ##   dx 站在那个点往右几格的地方按。of 同一处旁边另外能按的地方，不会打通：try 放主卷里的哪一段（搬一块坯，又滑回去）；take 拿走旁边的哪一件（抽错的木头，抽出来就一直躺着）。
 ##   wait "roar" 要等大喝水的吼（law.roaring()）才放得下来，没等到就放 early 那一段。near 站到对的那根跟前，旁边哪一件自己动起来（土簌簌掉）。light 打通以后太阳光里哪一个开关亮（sun.gd）。unlock 打通以后交给 hang.gd 的是哪一架（踩上去会动/<区>/件.json 的 locked）。
 ##   data/locks/ 里另外两样：side 旁边自己动的小件 {名字: {layer, frames, in 还在 / out 正在倒 / gone 倒完, start 主卷打通时第几秒跟着倒（有 flow / flowed 的放这两段：让土冲下去）, near 站在跟前才放, behind 压在主卷底下}}；cues 除了 go，别的几段的声音（shut 的只有人在堵着的那头听得见）。
@@ -105,7 +106,14 @@ func press(a: Dictionary) -> bool:
 	_t = 0.0
 	main.player.frozen = true
 	if a.get("reel"): _look(a.spec.get("look", null), float(a.spec.get("look_from", 0.0)), a.reel.long("go") - 0.4)
+	for q: Array in a.spec.get("startle", []): _startle(q, a.pos)
 	return true
+
+## 旁边坐着、站着的人不能一动不动。q = [谁, 正在做哪个动作, 几秒后, [[图里第几格, 停几拍], …]]
+func _startle(q: Array, at: Vector2) -> void:
+	for n in main.residents:
+		if not is_instance_valid(n) or str(n.spec.who) != str(q[0]) or n.position.distance_to(at) > 700.0: continue
+		if str(q[1]) in [str(n.spec.get("act", "")), str(n.spec.get("base", ""))]: n.startle(q[3], float(q[2]))
 
 ## 镜头一下子换了地方（传送、读档），跟前的当场读好，不许走到跟前才冒出来。main.gd 叫
 func finish(mid: Vector2) -> void:

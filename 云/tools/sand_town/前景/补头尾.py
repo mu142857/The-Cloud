@@ -62,4 +62,9 @@ if __name__ == '__main__':
         W.save(sys.argv[2])
     else:
         出处.mkdir(exist_ok=True)
-        for n in 名: Image.fromarray(全(n)).save(出处 / (n + ('_动' if 表[n][4] else '') + '.png'))
+        def 锯(a):      # 第 7 轮：木柱上那根横枝原来顶到画布右边，切成一条竖边；锯短，留个斜的断头
+            for i in range(0, a.shape[1], 110):
+                c = a[:, i:i + 110]; r = np.flatnonzero(c[:, 109, 3]); r = r[np.r_[True, np.diff(r) < 3].cumprod() > 0]; y0, y1 = r[0] - 2, r[-1] + 14
+                for y in range(y0, y1): k = 99 - (y - y0) // 4 + (y % 3 == 0); on = c[y, k - 3:k, 3].min() > 0; c[y, k:, 3] = 0; c[y, k:, :3] = 0; c[y, k - 2:k, :3] = np.where(on, (104, 66, 46), c[y, k - 2:k, :3])
+            return a
+        for n in 名: Image.fromarray(锯(全(n)) if n == '木柱' else 全(n)).save(出处 / (n + ('_动' if 表[n][4] else '') + '.png'))

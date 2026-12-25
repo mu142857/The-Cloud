@@ -3064,6 +3064,59 @@
     8
    ]
   },
+  "rim": {
+   "inner": {
+    "n": "5_崖柱厚边_里",
+    "pic": "res://art/newlook/lianggou/5_崖柱厚边_里.png",
+    "size": [
+     40,
+     446
+    ],
+    "cells": 1,
+    "at": [
+     0,
+     1490
+    ],
+    "z": [
+     "main",
+     8
+    ]
+   },
+   "outer": {
+    "n": "1_崖柱厚边_外",
+    "pic": "res://art/newlook/lianggou/1_崖柱厚边_外.png",
+    "size": [
+     113,
+     534
+    ],
+    "cells": 1,
+    "at": [
+     -113,
+     1490
+    ],
+    "z": [
+     "main",
+     8
+    ]
+   },
+   "east": {
+    "n": "4_东口厚边",
+    "pic": "res://art/newlook/lianggou/4_东口厚边.png",
+    "size": [
+     77,
+     540
+    ],
+    "cells": 1,
+    "at": [
+     938,
+     1490
+    ],
+    "z": [
+     "main",
+     8
+    ]
+   }
+  },
   "peek": {
    "at": [
     1236,

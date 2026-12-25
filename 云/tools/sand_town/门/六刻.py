@@ -32,7 +32,11 @@ def town(deep):
     m.HOOK = HOOK; m.gone = gone; m.Image = PICS; exec(compile(src, "whole", "exec"), m.__dict__)
     real = m.wides
     def wides(im, slots, open_):
-        keep = m.J["wide"]; m.J["wide"] = [w for w in keep if not gone(w.get("fades"), "")]; real(im, slots, open_); m.J["wide"] = keep
+        keep = m.J["wide"]; near = lambda w: "solid" in w or "with" in w; k = HUSH[2] if len(HUSH) > 2 else 1; m.J["wide"] = [w for w in keep if not gone(w.get("fades"), "") and not (k <= 0 and near(w))]      # 近处的大件：她进了屋就淡掉（stream.gd 的 cover）
+        if 0 < k < 1:
+            for w in m.J["wide"]:
+                if near(w): p = str(R / w["pic"][6:]); t = pic(p).convert("RGBA"); t.putalpha(t.getchannel("A").point(lambda v: round(v * k))); PICS.swap[p] = t
+        real(im, slots, open_); m.J["wide"] = keep
     if m.J: m.wides = wides
     def crowd(im, C, open_):                       # 和 crowd.gd 的 _past 一样：路人走到她进去的那家前面就淡掉
         b = next((b for b in m.B if b["id"] == C["block"]), None)
@@ -81,7 +85,7 @@ class Go:
     """按 ↑ 进去，站到屋里，再按 ↓ 出来。每一帧记下所有的数和她的样子"""
     def __init__(s, h, face=1, wait=1.6, out=1.4, still=.5):
         s.h = h; s.b = b = E.g["Body"](); x = h["x"]; b.ground_x = int(x) - 200; b.ground = GL(ground(h, b.ground_x, 401)); b.facing = face; s.face = face; g = b.floor_at(x); y = (g if g < 1e9 else h["y"]) - 1; b.put(V2(x, y)); s.at = (x, y)
-        s.hush = s.open = s.dim = 0.; s.f = 0; s.t = 9.; s.push = False; s.act = None; s.anim = 0.; s.on = False; s.fr = {}
+        s.hush = s.open = s.dim = 0.; s.f = 0; s.t = 9.; s.push = False; s.act = None; s.anim = 0.; s.on = False; s.cover = 1.; s.fr = {}
         for i in range(int(still / F)): s.her("", 0, 64, 0)
         s.keep(-9.)
         s.act = [1, 0.]; s.on = True
@@ -89,7 +93,7 @@ class Go:
         s.act = [-1, 0.]; s.on = False
         for i in range(int(out / F)): s.step(False); s.keep(-(i + 1) * F)
     def step(s, on):
-        s.dim = to(s.dim, float(on), F / DIM)
+        s.dim = to(s.dim, float(on), F / DIM); s.cover = to(s.cover, float(not on), F / (.2 if on else .3))
         if on:
             s.hush = to(s.hush, 1., F / HUSH_)
             if s.hush >= 1: s.open = to(s.open, 1., F / GROW)
@@ -132,12 +136,13 @@ class Go:
         """look_hero.gd 的 door_pose 和 _free"""
         i, wide = look(pose, i, wide, k); b = s.b; b.narrow = wide; b.tuck = -float(SQUASH[i]); b.low = LOW.get(s.h["key"], 0.) if s.dim > .3 else 0.; b.grab = V2(s.at[0] + b.facing * 15, s.at[1] - 27) if pose == "touch" else V2.INF
         if s.h["key"] == "sand_yaopo/yao": b.flat = to(b.flat, float(s.on or s.act is not None and s.act[0] < 0 and s.act[1] < FREE), F / .45)
+        if s.h["key"] == "sand_yaopo/yao" and not OLD: r = s.h["rooms"]; l, e = s.at[0] - r[0][0], r[-1][2] - s.at[0]; far = l if b.facing > 0 else e; b.spread = 1. if far >= 36 else .8 if far >= 27 else .6; b.narrow = min(b.narrow, min(1, max(.5, min(l, e) / 30))) if b.flat > 0 else b.narrow
         b.walk(F, V2(*s.at), 0., 0, False); s.anim += F; s.i = i; s.touch = pose == "touch"
     def hole(s):
         r = grown(s.open); a, b = s.h["hole"], s.h["box"]; p = [E.rt(lerp(a[0], b[0], r)), E.rt(lerp(a[1], b[1], r))]; e = [E.rt(lerp(a[2], b[2], r)), E.rt(lerp(a[3], b[3], r))]; return [*p, *e]
     def keep(s, t):
         b = s.b; o = None
-        s.fr[round(t, 3)] = dict(t=t, hush=s.hush, open=s.open, dim=s.dim, f=s.f, hole=s.hole(), behind=getattr(s, "behind", False), dx=getattr(s, "dx", 0), mul=getattr(s, "mul", 1.), i=s.i, touch=s.touch, body=freeze(b), anim=s.anim)
+        s.fr[round(t, 3)] = dict(t=t, hush=s.hush, cover=s.cover, open=s.open, dim=s.dim, f=s.f, hole=s.hole(), behind=getattr(s, "behind", False), dx=getattr(s, "dx", 0), mul=getattr(s, "mul", 1.), i=s.i, touch=s.touch, body=freeze(b), anim=s.anim)
 def look(pose, i, wide, k):
     """照 look_hero.gd 的 door_pose：缩到第几格、触手收多拢"""
     return (min(3, max(0, i)) if pose in ("fold", "out") else 0), (min(1, max(.35, wide / 60)) if pose == "fold" else 1.)
@@ -180,7 +185,7 @@ def camera(h, q):
     if b - a < 480: left += ((a + b) / 2 - 240 - left) * .55 * sm(0, 1, q["dim"])
     return int(round(max(left, 640) if y < -700 and x < 5700 else max(left, -1960))), int(round(y - 190))
 def moment(h, q, her=True, raw=False):
-    cam = camera(h, q); f, sh = wall(h, q); full = str(R / h["dir"] / "前墙.png"); PICS.swap = {full: f}; HUSH[:] = [h["key"], q["hush"]]; m = town(cam[1] < -700 and cam[0] < 5700); me = [None]
+    cam = camera(h, q); f, sh = wall(h, q); full = str(R / h["dir"] / "前墙.png"); PICS.swap = {full: f}; HUSH[:] = [h["key"], q["hush"], q["cover"]]; m = town(cam[1] < -700 and cam[0] < 5700); me = [None]
     a = draw_her(q) if her else None
     def put_her(im):
         if a is None: return

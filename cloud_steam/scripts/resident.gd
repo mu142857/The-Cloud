@@ -19,6 +19,8 @@ var _x := 0.0
 var _st := 0.0
 var _off := 0.0                             # 绕圈时整个人挪了多远（from / to 还是原来的数）
 var led := {}                               # 别人（pickings.gd）让他做哪个动作：{anim, facing}。空的 = 照自己那一套
+var _jolt := []                              # 旁边有东西塌下来，愣一下：[[图里第几格, 停几拍], …]。空的 = 没事
+var _jolt_t := 0.0
 var _seat: Node2D
 var _acted := false                         # 走路的人：这一趟到头以后招牌动作做过了没有
 
@@ -50,6 +52,7 @@ func _next(s: int) -> void:
 
 func _physics_process(dt: float) -> void:
 	if _hushed(): return
+	if not _jolt.is_empty() and led.is_empty() and _flinch(dt): return
 	if not led.is_empty():
 		_stand()
 		look.play(led.anim, facing, dt)
@@ -67,6 +70,25 @@ func _hushed() -> bool:
 	if look.book.anims.has("bow"): look.play("bow", facing, get_physics_process_delta_time())
 	elif step == WALK: look.play(str(spec.get("base", "idle")), facing, 0.0)
 	return true
+
+## 旁边有东西塌下来：过 wait 秒抬头、往后缩，完了坐回去接着做自己的事。opens.gd 叫，数在 tools/locks_make.py 的 STARTLE
+func startle(poses: Array, wait: float) -> void:
+	_jolt = poses
+	_jolt_t = -wait
+
+func _flinch(dt: float) -> bool:
+	_jolt_t += dt
+	if _jolt_t < 0.0: return false                    # 还没轮到，手里的接着做
+	var k := int(_jolt_t * 10.0)
+	for q: Array in _jolt:
+		if k < int(q[1]):
+			_stand()
+			look.pose(int(q[0]), facing)
+			return true
+		k -= int(q[1])
+	_jolt = []
+	_next(IDLE)
+	return false
 
 ## 从第一格开始做这个动作；同一个动作再叫一次就重来
 func lead(anim: String, face: int) -> void:

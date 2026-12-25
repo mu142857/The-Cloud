@@ -11,6 +11,8 @@ def run(key):
         q = go.fr[t]
         if q["behind"]: 
             if j % 2 == 0: R_.append((t, *cut(h, q), q["i"]))
+        elif q["body"].flat > .02:                                            # 摊平着的（凉了的窑）：照画出来的量
+            if j % 2 == 0: R_.append((t, 0, 0, 101 - int(np.nonzero(draw_her(q)[..., 3] > 127)[0].min()), 0, q["i"]))
         else: R_.append((t, 0, 0, TALL[q["i"]], 0, q["i"]))
     return h, R_
 if __name__ == "__main__":

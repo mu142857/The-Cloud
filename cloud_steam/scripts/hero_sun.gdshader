@@ -36,7 +36,7 @@ bool same(vec3 a, vec3 b) { vec3 d = abs(a - b); return max(d.r, max(d.g, d.b)) 
 
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
-	if (c.a < 0.5) discard;
+	if (c.a < 0.5) discard;                                          // 0.43 的像素不画，只说明那儿还有东西（ride_make.py），所以下面找边用 0.3
 	vec3 raw = c.rgb;
 	vec2 px = TEXTURE_PIXEL_SIZE;
 	vec2 p = floor(at);
@@ -50,12 +50,12 @@ void fragment() {
 	for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
 		if (i == 0 && j == 0) continue;
 		vec2 d = vec2(float(i), float(j));
-		if (texture(TEXTURE, UV + d * px).a < 0.5) {
+		if (texture(TEXTURE, UV + d * px).a < 0.3) {
 			n += d / length(d);
 			if (abs(i) + abs(j) == 1) rim_px = true;
 		}
 	}
-	bool top = texture(TEXTURE, UV - vec2(0.0, px.y)).a < 0.5;
+	bool top = texture(TEXTURE, UV - vec2(0.0, px.y)).a < 0.3;
 	n /= max(length(n), 0.000001);
 	vec2 way = vec2(sun.x - feet.x, sun.y - feet.y + 28.0);
 	way /= max(length(way), 1.0);
@@ -87,7 +87,7 @@ void fragment() {
 		float warm = max(r.x, r.y * dusk);
 		vec3 d = to_rgb(mix(tone(lab, dull * vec4(face ? 1.0 : 0.86, 1.0, 1.0, 1.0), dull_tint), tone(lab, sunny, sunny_tint) + vec3(0.0, 0.016, 0.026) * warm, floor(b * 6.0 + 0.5) / 6.0)) * mix(vec3(1.0), lamp_mul, warm);      // 灯底下和居民一样偏暖，不然帽子发蓝像贴上去的
 		float side = bright(p + vec2(9.0, 0.0)) - bright(p - vec2(9.0, 0.0));
-		bool e = side > 0.01 && texture(TEXTURE, UV + vec2(px.x, 0.0)).a < 0.5 || side < -0.01 && texture(TEXTURE, UV - vec2(px.x, 0.0)).a < 0.5 || top && up > head;
+		bool e = side > 0.01 && texture(TEXTURE, UV + vec2(px.x, 0.0)).a < 0.3 || side < -0.01 && texture(TEXTURE, UV - vec2(px.x, 0.0)).a < 0.3 || top && up > head;
 		if (e && b > 0.25 && up > 8.0) d = mix(d, lamp_edge, 0.75 * min(b * 1.3, 1.0));
 		c.rgb = mix(c.rgb, d, indoor);
 	}

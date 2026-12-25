@@ -732,9 +732,9 @@ def bian(p=None):
             x, y = p['lash'][-1]; s = ly(); [lm(s, f'{x+a*.35},{y+c*.35},{w_} {x+a},{y+c},.7', ['#5c3422', '#7a4628', '#7a4628'], 1) for a, c, w_ in ((3.6, -4, .9), (3.4, 3.4, .8), (-3.4, -4.4, .8), (-1.6, 4.6, .7))]; v(s, f'{x-1.6},{y-.4} {x},{y-1.8} {x+1.8},{y+.2} {x+.2},{y+1.7}', ['#f0b040', '#ffd860', '#fff2b0'], 1); L.append(s)
     if p['ball']:                                                                                      # 缩成一团：尾巴绕过来盖住脸
         s = ly(); k = p['ball']; M = v(s, f'20,54 22.6,45 30,{40.6-k} 39,{41-k} 46.6,46 49,54 46,60.4 38,62 28,62 22,59.6', SCL, 9, bias=.02)
-        shingle(s, f'25,60,1 22.4,52,1 26,{45-k*.5},1 33,{41.4-k},1 41,{42-k*.8},1 46.4,48,1 47,54,1', [(1, 30, (.1, .25, .4, .55, .7, .85)), (6, 14, (.17, .33, .48, .63, .78)), (11, 4, (.3, .5, .7))], (35, 54), 6.8, 3.9, lambda x, y: 4 if y < 46 else 3 if y < 52 else 2)
+        shingle(s, f'25,60,1 22.4,52,1 26,{45-k*.5},1 33,{41.4-k},1 41,{42-k*.8},1 46.4,48,1 47,54,1', [(1, 30, (.1, .25, .4, .55, .7, .85)), (6, 14, (.17, .33, .48, .63, .78)), (11, 4, (.3, .5, .7))], (35, 54), 6.8, 3.9, lambda x, y: 4 if y < 46 or (x > 39 and y < 52) else 3 if y < 52 or x > 36 else 2)
         e = ly(); T = lm(e, '22.4,58.6,2.8 30,60,3 39,59.2,2.8 45.6,54.6,2.2 47.4,49,1.5', SCL[:4], 4, sh=SCL[0])
-        for x, y, a, l_, w_, k_ in ((46.4, 52.6, -72, 4, 2, 4), (42.6, 57, -40, 5, 2.7, 4), (36, 59.2, -10, 5.4, 2.9, 3), (29, 59.6, 2, 5.4, 2.9, 3), (23.4, 58.6, 12, 5, 2.8, 2)): scale(e, x, y, a, l_, w_, k_)
+        for x, y, a, l_, w_, k_ in ((46.4, 52.6, -72, 4, 2, 4), (42.6, 57, -40, 5, 2.7, 4), (36, 59.2, -10, 5.4, 2.9, 4), (29, 59.6, 2, 5.4, 2.9, 3), (23.4, 58.6, 12, 5, 2.8, 2)): scale(e, x, y, a, l_, w_, k_)
         f = ly(); lm(f, '47.4,49.6,1 50,45.4,.9 48.4,41.6,.9 45,41,.8', LASH, 1); L += [f, s, e]
     else:
         tail()
@@ -794,6 +794,7 @@ def flesh(s, P, R, r=5, sh=None, inner=None, limb=0, deep=1., bias=0):
         s.line(m, f'{at(1.1, -.1)} {at(.55, .02)} {at(.02*deep, -.12)}', R[1]); s.line(m, f'{at(1.05, .55)} {at(.6, .5)} {at(.25, .62)}', R[2])
         s.line(m, f'{at(-.42, -.75)} {at(-.62, -.2)} {at(-.5, .5)}', R[-2])
     return m
+def v0(c): c = hexc(c) if isinstance(c, str) else c; return tuple(int(x) for x in np.array(c)[:3])
 EYE = []                                                       # 每画一格，眼睛在哪；None = 看不见人
 def mirror(L):
     src = np.clip(72-np.arange(80), 0, 79); ok = (72-np.arange(80) >= 0)
@@ -804,9 +805,9 @@ def gait(i, N, px, c, up):
     if k < h: return c+a-px*k, 0.
     u = (k-h+1)/(N-h+1); return c-a+(2*a+px*.6)*u-px*.6*u*u, up*np.sin(np.pi*u)
 # ═════ 大个：粮水铺看缸的，一头老犀牛。眼神不好，缸得一口一口摸着数；腰上挂一串记数的绳结
-RHI = ramp(48, .046, [.27, .34, .42, .50, .58, .66, .74], 34); RPK = ramp(24, .048, [.42, .51, .60, .69], 18); HORN = ramp(76, .034, [.52, .64, .75, .85, .92], 8); MUST = ramp(66, .046, [.38, .46, .54, .62, .70], 20); BELT = ramp(70, .030, [.50, .61, .72, .82, .90], 10)
+RHI = ramp(52, .026, [.29, .38, .48, .57, .65, .72, .78], 26); RPK = ramp(24, .048, [.42, .51, .60, .69], 18); HORN = ramp(76, .034, [.52, .64, .75, .85, .92], 8); MUST = ramp(66, .046, [.38, .46, .54, .62, .70], 20); BELT = ramp(70, .030, [.50, .61, .72, .82, .90], 10)
 def daz(p=None):
-    p = {**dict(lean=0, dy=0, head=(44, 20), tilt=6, shut=0, near=((30, 27.6), (26.6, 38), (37, 41)), far=((43, 27), (47.6, 34.6), (51, 32.6)), legs=((31, 62, 0), (42, 62, 0)), staff=(51, 6, 51, 63), flat=0, sway=0, count=0, sag=0, brow=0, front=0, back=0, flip=0, nh='搭', fh='握'), **(p or {})}
+    p = {**dict(lean=0, dy=0, head=(44, 20), tilt=6, shut=0, near=((30, 27.6), (26.6, 38), (37, 41)), far=((43, 27), (47.6, 34.6), (51, 32.6)), legs=((31, 62, 0), (42, 62, 0)), staff=(51, 6, 51, 63), flat=0, sway=0, count=0, sag=0, brow=0, ear=0, front=0, back=0, flip=0, nh='搭', fh='握'), **(p or {})}
     L = []; ly = lambda: S(80, 68); b, d = p['lean'], p['dy']; X, Y = p['head']; r3 = lambda q: rot(q, p['tilt'], X, Y); w = p['sway']
     def leg(i, R, hx):
         s = ly(); fx, fy, lift = p['legs'][i]; kx = (hx+fx)/2+2.6+lift*.5; ky = 53+d*.5-lift*.3; flesh(s, ((hx, 44+d, 6.6), ((hx+kx)/2+.6, 48.6+d*.8, 6.2), (kx, ky, 5), (fx-.2+(kx-fx)*.3, (ky+fy)/2+1, 4.5), (fx-.4, fy-2.6, 4.4)), R, 6, sh=RHI[0] if i == 0 else None, inner=180, deep=.8)
@@ -851,7 +852,7 @@ def daz(p=None):
     v(h, r3(f'{X+11.6},{Y-1.8} {X+12.6},{Y-6} {X+15.6},{Y-10.6} {X+16.4},{Y-6} {X+16.4},{Y-.6}'), HORN, 2, sh=RHI[1]); v(h, r3(f'{X+6.4},{Y-4.2} {X+7.6},{Y-7.4} {X+9.4},{Y-5.4} {X+10},{Y-2.6}'), HORN[:4], 1, sh=RHI[1])
     h.cut(h.a, r3(f'{X+1.6},{Y-2.6} {X+5},{Y-3} {X+7.2},{Y-1} {X+5.6},{Y+1.4} {X+2.2},{Y+1}'), RHI[2]); ex, ey = (int(round(float(q))) for q in r3(f'{X+4.4},{Y-.8}').split(',')); EYE[-1] = None if p['shut'] == 1 else [ex, ey]; h.px(ex-1, ey-1, {0: 'kkk/kwk/.kk', 1: '.../kkk/l.l', 2: 'lll/kwk/.kk', 3: 'kkkk/kwwk/kkkk'}[p['shut']], {'k': '#22130f', 'w': '#ffe8c0', 'l': RHI[1]})
     h.line(H, r3(f'{X+.6},{Y-3.4} {X+3.4},{Y-4} {X+6.2},{Y-2.8}'), RHI[1]); h.line(H, r3(f'{X+2},{Y+1.8} {X+4.6},{Y+2} {X+6.4},{Y+.8}'), RPK[1]); h.line(H, r3(f'{X-.4},{Y-1.6} {X-1.6},{Y+.2}'), RHI[2])       # 眼皮、眼袋、眼角
-    v(h, r3(f'{X-6.4},{Y-4} {X-8},{Y-9.6} {X-5},{Y-12} {X-2.4},{Y-9.4} {X-2.4},{Y-4.6}'), RHI, 3, sh=RHI[1]); h.cut(h.a, r3(f'{X-5.8},{Y-5.4} {X-6.6},{Y-9} {X-5},{Y-10.4} {X-3.8},{Y-8.6} {X-4},{Y-5.4}'), RPK[1]); h.cut(h.a, r3(f'{X-5},{Y-5.4} {X-4.8},{Y-9.6} {X-3.8},{Y-8.4} {X-4},{Y-5.4}'), RPK[2])
+    e3 = lambda q: rot(r3(q), p['ear'], *(float(z) for z in r3(f'{X-4.4},{Y-4.6}').split(','))); v(h, e3(f'{X-6.4},{Y-4} {X-8},{Y-9.6} {X-5},{Y-12} {X-2.4},{Y-9.4} {X-2.4},{Y-4.6}'), RHI, 3, sh=RHI[1]); h.cut(h.a, e3(f'{X-5.8},{Y-5.4} {X-6.6},{Y-9} {X-5},{Y-10.4} {X-3.8},{Y-8.6} {X-4},{Y-5.4}'), RPK[1]); h.cut(h.a, e3(f'{X-5},{Y-5.4} {X-4.8},{Y-9.6} {X-3.8},{Y-8.4} {X-4},{Y-5.4}'), RPK[2])
     if p['brow']: h.line(H, r3(f'{X+1},{Y-1.8} {X+4},{Y-2.6} {X+7},{Y-1.2}'), RHI[0]); h.line(H, r3(f'{X+2},{Y-4.4} {X+4.4},{Y-4.8}'), RHI[1]); h.line(H, r3(f'{X+6.4},{Y-3} {X+7.6},{Y-1.6}'), RHI[0])
     L.append(h)
     if p['back']:                                                                                       # 扭头看背后：脖子一转，整个头朝那边
@@ -860,11 +861,16 @@ def daz(p=None):
         EYE[-1] = [c2-ex, ey]
     if p['front']:                                                                                      # 转到一半，脸正对着这边
         del L[n0:]; EYE[-1] = None; x, y = X-3.4, Y+1; h = ly()
-        for e in (-1, 1): v(h, f'{x+e*3.4},{y-5.4} {x+e*7.4},{y-7.6} {x+e*8.6},{y-12} {x+e*5.4},{y-13} {x+e*2.6},{y-8.4}', RHI if e > 0 else RHI[:5], 3); h.cut(h.a, f'{x+e*4.4},{y-7} {x+e*6.8},{y-8.4} {x+e*7.4},{y-11} {x+e*5.4},{y-11.2}', RPK[1])
+        for e in (-1, 1): v(h, f'{x+e*3.6},{y-6} {x+e*5.2},{y-10.6} {x+e*8.6},{y-13} {x+e*10.6},{y-11.6} {x+e*10.2},{y-7} {x+e*7.4},{y-3.4} {x+e*4.4},{y-3}', RHI if e < 0 else RHI[:5], 3); h.cut(h.a, f'{x+e*5.6},{y-6} {x+e*6.4},{y-9.6} {x+e*8.8},{y-11.4} {x+e*9.2},{y-8} {x+e*7.2},{y-5}', RPK[1]); h.cut(h.a, f'{x+e*6},{y-6} {x+e*7},{y-9} {x+e*8.2},{y-9.6} {x+e*7.6},{y-6.4}', RPK[2])
         F = v(h, f'{x-6.4},{y-5.6} {x},{y-8} {x+6.4},{y-5.6} {x+7.6},{y+.4} {x+6.6},{y+5} {x+7.4},{y+9} {x+4.4},{y+12.4} {x-4.4},{y+12.4} {x-7.4},{y+9} {x-6.6},{y+5} {x-7.6},{y+.4}', RHI, 7, bias=.02, sh=RHI[0])
         h.cut(F, f'{x-6},{y+6.6} {x},{y+5.4} {x+6},{y+6.6} {x+6.4},{y+9.4} {x+3.6},{y+11.6} {x-3.6},{y+11.6} {x-6.4},{y+9.4}', RPK[2]); h.cut(F, f'{x-4},{y+6.6} {x},{y+6} {x+4.6},{y+6.8} {x+3.4},{y+8.2} {x-3},{y+8}', RPK[3]); h.line(F, f'{x-4.4},{y+10} {x},{y+10.8} {x+4.4},{y+10}', RHI[0]); [h.line(F, f'{x+e*3.4},{y+7.6} {x+e*2.4},{y+8.4}', RHI[0]) for e in (-1, 1)]
         for e in (-1, 1): h.cut(F, f'{x+e*3},{y-2.6} {x+e*6.4},{y-2} {x+e*6.8},{y+1.4} {x+e*3.4},{y+1.6}', RHI[2]); h.px(int(round(x+e*4.8))-1, int(round(y-1)), 'kkk/kwk' if not p['shut'] else '.../kkk', {'k': '#22130f', 'w': '#ffe8c0'}); h.line(F, f'{x+e*2.6},{y-2.4} {x+e*5},{y-3.4} {x+e*7},{y-2.4}', RHI[1])
-        h.cut(F, f'{x-2.6},{y+4} {x-2},{y-1} {x},{y-4} {x+2.4},{y-1} {x+3},{y+4} {x},{y+6}', RHI[2]); v(h, f'{x-2},{y+4.6} {x-1},{y+1} {x+.6},{y-4.4} {x+1.7},{y+1} {x+2.2},{y+4.6}', HORN[:4], 2, sh=RHI[0]); v(h, f'{x-1},{y-4} {x+.2},{y-7} {x+1.4},{y-4}', HORN[:3], 1); L.append(h)
+        C_ = ((5, 0, 3.1), (4, 0, 3.3), (3, 0, 3.1), (2, 0, 2.9), (1, 0, 2.7), (0, 0, 2.5), (-1, 0, 2.3), (-2, 0, 2.1), (-3, 0, 1.9), (-4, .1, 1.7), (-5, .2, 1.6), (-6, .3, 1.4), (-7, .4, 1.2), (-8, .5, 1.), (-9, .7, .9), (-10, .9, .7), (-11, 1.2, .6))       # 角：根上粗，一格一格收尖，尖往一边偏一点
+        for dy_, dx_, r_ in C_:
+            xs = [z for z in range(int(x-6), int(x+8)) if abs(z-(x+dx_)) <= r_]; hy_ = int(round(y+dy_))
+            for z in xs: u = (z-(x+dx_))/max(r_, 1); t = 4 if u < -.35 else 2 if u < .3 else 1; t -= dy_ >= 4 or (dy_ in (2, -1) and u > -.7); t = min(t+(dy_ < -7), len(HORN)-1); h.a[hy_, z] = True; h.rgb[hy_, z] = v0(HORN[max(t, 0)])
+            if dy_ < 5 and xs[-1]+1 < 80 and dy_ > -8: h.rgb[hy_, xs[-1]+1] = v0(RHI[1])                                                    # 背光那边压一道影子
+        h.line(F, f'{x-3.4},{y+6} {x},{y+6.8} {x+3.4},{y+6}', RHI[1]); L.append(h)
     if p['flat']: staff()
     s = ly(); a, e, g = p['near']; s.cast(s.limb(f'{a[0]+b},{a[1]+d},6 {e[0]},{e[1]},5.4 {g[0]},{g[1]},3.6'), RHI[1], 1, 1); flesh(s, ((a[0]+b, a[1]+d, 6), ((a[0]+b+e[0])/2-.4, (a[1]+d+e[1])/2, 5.4), (*e, 4.9), ((e[0]+g[0])/2, (e[1]+g[1])/2+.8, 4.4), (*g, 2.9)), RHI, 6, bias=.07, sh=RHI[0], inner=np.degrees(np.arctan2((a[1]+d+g[1])/2-e[1], (a[0]+b+g[0])/2-e[0])), limb=1); fist(s, *g, '按' if p['count'] else p['nh'], [RHI[1], RHI[3], RHI[4], RHI[5], RHI[6]]); L.append(s)
     if p['flip']: mirror(L); EYE[-1] = EYE[-1] and [72-EYE[-1][0], EYE[-1][1]]
@@ -882,7 +888,7 @@ def dizzy(i):
 FLP = dict(lean=2, dy=2.2, sag=1, head=(45, 23.4), tilt=12, shut=2, legs=((32, 62, 0), (40.4, 62, 0)), near=((30, 27.6), (26.6, 39), (37, 43.4)), staff=(50, 7, 50, 63), far=((43, 27), (47.6, 36), (50, 34.4)))
 TOUCH = dict(lean=5, dy=1.6, head=(47, 28), tilt=16, shut=2, count=1, near=((29.6, 27.6), (38.4, 42.6), (54, 43.6)), far=((43, 27), (53, 39), (58, 36.4)), staff=BACKST, sway=-.8)
 BEAD = dict(lean=1.4, dy=.8, head=(43.6, 23.6), tilt=24, shut=2, near=((30, 27.6), (27, 40), (42.6, 46)), staff=(52, 6, 52, 63), far=((43, 27), (48, 35), (52, 33.4)))
-DAZ = [ # 0 1 站着喘气　2 正脸　3 4 扭头看背后　5～8 惊觉、提杆、杵地、往前探　9～14 跑　15～22 走　23～27 捞　28 29 踉跄　30～35 发晕　36 37 站直　38～41 摸缸　42 43 数绳结　44 45 掉头（已经朝左）
+DAZ = [ # 0 1 站着喘气　2 正脸　3 4 扭头看背后　5～8 惊觉、提杆、杵地、往前探　9～14 跑　15～22 走　23～27 捞　28 29 踉跄　30～35 发晕　36 37 站直　38～41 摸缸　42 43 数绳结　44 45 掉头（已经朝左）　46 47 耳朵一动　48 直起腰
     dict(), dict(dy=.8, sag=.4, head=(44, 20.8), near=((30, 27.6), (26.4, 38.8), (37, 41.8))), dict(front=1, dy=.4), dict(back=1), dict(back=1, dy=.8, sag=.4, head=(44, 20.8), near=((30, 27.6), (26.4, 38.8), (37, 41.8))),
     dict(lean=-2, dy=-.4, head=(42, 19.4), tilt=1, shut=3, near=((29, 27.6), (22.6, 36.6), (28, 44.6)), sway=1), dict(lean=-1, dy=-1, sag=-.4, head=(43, 18.6), tilt=2, shut=3, staff=(51, 3, 51, 57), far=((43, 27), (48, 33), (51, 27.6)), near=((29.4, 27.6), (23.6, 37), (30, 44.6))), dict(lean=1.4, dy=2.2, sag=1, head=(45, 22.4), tilt=9, staff=(52, 7, 52, 63), far=((43, 27), (48.6, 37), (52, 36)), near=((30, 27.6), (25.6, 39), (34, 44.6)), sway=-1), dict(lean=3.4, dy=1, head=(47, 21.4), tilt=9, staff=(55, 7, 53, 63), far=((43, 27), (50, 36), (54, 33.4)), near=((30, 27.6), (26, 38.6), (35, 44)))] \
     + [drun(i) for i in range(6)] + [dwalk(i) for i in range(8)] + [
@@ -891,15 +897,18 @@ DAZ = [ # 0 1 站着喘气　2 正脸　3 4 扭头看背后　5～8 惊觉、提
     + [dizzy(i) for i in range(6)] + [
     dict(lean=2.4, dy=2, head=(45.6, 24), tilt=13, shut=2, staff=(53, 7, 53, 63), near=((30.6, 28), (31, 41), (43.6, 42)), far=((43.6, 27.6), (49, 37), (53, 34)), legs=((30, 62, 0), (42, 62, 0))), dict(lean=.6, dy=.6, head=(44.4, 20.8), tilt=7),
     TOUCH, dict(TOUCH, dy=1.2, head=(46.6, 27), tilt=14, near=((29.6, 27.6), (38, 41), (53.6, 39)), far=((43, 27), (52.6, 36.6), (58, 32.4)), sway=0), dict(TOUCH, dy=2.6, sag=.6, head=(48.4, 31), tilt=19, brow=1, near=((29.6, 27.6), (38.6, 44.6), (54.4, 48)), far=((43, 27), (53, 42), (58, 41)), sway=0), dict(TOUCH, dy=2.6, sag=.6, head=(47.6, 29.4), tilt=11, brow=1, near=((29.6, 27.6), (38.6, 44), (54, 46)), far=((43, 27), (53, 42), (58, 41)), sway=.6),
-    BEAD, dict(BEAD, dy=1, head=(43.6, 24.2), tilt=25, shut=1, near=((30, 27.6), (27, 41), (43, 49.6)), sway=.8), dict(FLP, flip=1), dict(flip=1)]
+    BEAD, dict(BEAD, dy=1, head=(43.6, 24.2), tilt=25, shut=1, near=((30, 27.6), (27, 41), (43, 49.6)), sway=.8), dict(FLP, flip=1), dict(flip=1), dict(BEAD, ear=-38), dict(BEAD, ear=24, dy=.6),
+    dict(lean=1, dy=.6, head=(44.4, 21), tilt=14, near=((30, 27.6), (26.8, 39), (40, 43.4)), staff=(51.4, 6, 51.4, 63), far=((43, 27), (47.8, 34.8), (51.4, 33)))]
 # ═════ 绳姨：井口放绳子的，一只獾。前臂比腿还粗；一大盘绳子斜挎在身上，脖子上一块绿布
-BDG = ramp(58, .032, [.27, .35, .43, .52, .61, .70], 30); BWH = ramp(74, .026, [.54, .65, .76, .86, .93], 10); BDK = ramp(30, .020, [.17, .22, .29, .37, .45], 20); ROPE = ramp(76, .060, [.38, .48, .58, .68, .78], 12); GRN = ramp(130, .036, [.33, .41, .50, .59, .67], -24)
+BDG = ramp(70, .010, [.29, .39, .50, .60, .70, .79], 20); BWH = ramp(80, .012, [.60, .72, .83, .91, .96], 10); BDK = ramp(20, .012, [.17, .22, .30, .39, .48], 20); ROPE = ramp(80, .050, [.38, .50, .62, .73, .83], 12); GRN = ramp(130, .036, [.33, .41, .50, .59, .67], -24)
 def shen(p=None):
-    p = {**dict(lean=0, dy=0, head=(43, 26), tilt=8, shut=0, hands=((52, 36), (53, 30)), elbows=((40, 44.4), (50, 40)), legs=((30, 62, 0), (42, 62, 0)), rope=(53, 26), sway=0, mouth=0, slack=0), **(p or {})}
+    p = {**dict(lean=0, dy=0, head=(43, 26), tilt=8, shut=0, hands=((52, 36), (53, 30)), elbows=((40, 44.4), (50, 40)), legs=((30, 62, 0), (42, 62, 0)), rope=(53, 26), sway=0, coil=1, sit=0, bowl=None, food=None, strand=None, jolt=0, flip=0, chew=0), **(p or {})}
     L = []; ly = lambda: S(80, 68); b, d = p['lean'], p['dy']; X, Y = p['head']; r3 = lambda q: rot(q, p['tilt'], X, Y); w = p['sway']; (h1, h0), (e1, e0) = p['hands'], p['elbows']
     def leg(i, R, hx):
-        s = ly(); fx, fy, lift = p['legs'][i]; kx = (hx+fx)/2+2.4+lift*.5+d*.3; ky = 54.4+d*.3-lift*.3; flesh(s, ((hx, 48.6+d, 5.4), ((hx+kx)/2+.7, 51.6+d*.7, 5.2), (kx, ky, 4), (fx+(kx-fx)*.3, (ky+fy)/2+.8, 3.5), (fx-.4, fy-1.6, 3)), R, 5, sh=BDG[0] if i == 0 else None, inner=180, deep=.8)
-        v(s, f'{fx-3.4},{fy+1.4} {fx-3.2},{fy-1.8} {fx+1},{fy-2.6} {fx+4.6},{fy-1} {fx+5.6},{fy+1.4}', BDK[1:] if i == 0 else BDK[:4], 2); [lm(s, f'{fx+a},{fy+.4},.8 {fx+a+1.8},{fy+1},.6', BWH[1:4], 1) for a in (2.6, 4.6)]; return s
+        s = ly(); fx, fy, lift = p['legs'][i]; kx = (hx+fx)/2+2.4+lift*.5+d*.3; ky = 54.4+d*.3-lift*.3
+        if p['sit']: kx, ky = fx+.4, 51.4+(.6 if i else 0)
+        flesh(s, ((hx, 48.6+d, 5.4), ((hx+kx)/2+.7, 51.6+d*.7, 5.2), (kx, ky, 4), (fx+(kx-fx)*.3, (ky+fy)/2+.8, 3.5), (fx-.4, fy-1.6, 3)), R, 5, sh=BDG[0] if i == 0 else None, inner=180, deep=.8)
+        v(s, f'{fx-3.4},{fy+1.4} {fx-3.2},{fy-1.8} {fx+1},{fy-2.6} {fx+4.6},{fy-1} {fx+5.6},{fy+1.4}', BDK[1:] if i == 0 else BDK[:4], 2); [lm(s, f'{fx+a},{fy+.4},.8 {fx+a+1.8},{fy+1},.6', BWH[1:4], 1) for a in (2.6, 4.6)]; s.a[64:] = False; return s
     def paw(s, x, y, a): s.px(int(round(x))-2, int(round(y))-3, '.cddd./cdddde/bccccn/cdddde/bccccn/.cddd./.bbbb.' if p['rope'] else '.cddd./cddddd/bcddcd/bcacac/.nanan', {'a': BDK[0], 'b': BDK[1], 'c': BDK[2], 'd': BDK[3], 'e': BDK[4], 'n': BWH[2]})
     def armof(a, e, h, R, near):
         s = ly(); a = (a[0]+b, a[1]+d); flesh(s, ((*a, 4.4), ((a[0]+e[0])/2-.4, (a[1]+e[1])/2+.4, 4.2), (*e, 3.7), ((e[0]*.55+h[0]*.45), (e[1]*.55+h[1]*.45), 3.7), (*h, 2.3)), R, 5, bias=.05 if near else 0, sh=BDG[0], inner=np.degrees(np.arctan2((a[1]+h[1])/2-e[1], (a[0]+h[0])/2-e[0])), limb=1); paw(s, *h, -10); return s
@@ -914,26 +923,56 @@ def shen(p=None):
     for q in (f'{27+b*.5},{38+d} {29+b*.5},{42+d} {28.4+b*.3},{46+d}', f'{25.6+b*.4},{44+d} {27.4+b*.3},{48+d} {26.6},{51.6+d*.7}', f'{33+b*.4},{50+d*.8} {34.6+b*.3},{53+d*.6} 33.8,{55.4+d*.5}'): s.line(M, q, BDG[1])                                       # 毛一绺一绺压着
     for q in (f'{29+b*.7},{36+d} {31+b*.6},{40+d} {30.6+b*.4},{43+d}', f'{28.6+b*.4},{47+d} {30.4+b*.3},{50+d*.9}'): s.line(M, q, BDG[5])
     L.append(s); L.append(leg(0, BDG, 31+b*.3))
-    # 斜挎的一盘绳：四股，前头搭在肩上，后头坠到胯；股和股之间有缝，光只落在朝上的那几股
-    s = ly(); base = [(41.4+b, 31+d), (34.6+b*.8, 33.4+d), (29+b*.6, 38.4+d), (27.6+b*.4, 44+d), (31+b*.3, 48.4+d), (37+b*.3, 48.6+d), (42.4+b*.5, 44.6+d), (45+b*.7, 38.6+d)]
-    cx, cy = 36+b*.5, 40+d; ring = lambda o, sag=0: [(x+(x-cx)/np.hypot(x-cx, y-cy)*o, y+(y-cy)/np.hypot(x-cx, y-cy)*o+(w*.3+sag if y > 43 else 0)) for x, y in base]; path = lambda P, w_: ' '.join(f'{x:.2f},{y:.2f},{w_}' for x, y in P)
-    g = s.limb(path(ring(-.4), 4.5)); s.fill(g, ROPE[0]); lm(s, path(ring(3, 1.8)[2:6], 1.2), [ROPE[0], ROPE[1], ROPE[2]], 1)                      # 最外头一股松了，往下坠着一截
-    for o, c, cut in ((2.3, (1, 2, 3), slice(0, 7)), (-.5, (1, 3, 4), slice(0, 8)), (-3.3, (1, 2, 4), slice(0, 8))): lm(s, path(ring(o)[cut], 1.05), [ROPE[i] for i in c], 1)
-    for o, t in ((2.3, (1.4, 3.3, 5.2)), (-.5, (2.2, 4.4, 6.1)), (-3.3, (1.7, 3.8, 5.6))):                                                           # 绳子拧着的纹，隔一大段才露一道
-        c, nn = spine(path(ring(o), 1)); [s.line(s.a, '%.2f,%.2f %.2f,%.2f' % (*(c[int(k/7*60), :2]-nn[int(k/7*60)]*1.1), *(c[min(60, int(k/7*60)+3), :2]+nn[int(k/7*60)]*1.1)), ROPE[1]) for k in t]
-    v(s, f'{30.4+b*.4},{35+d} {33+b*.4},{33.8+d} {34.6+b*.4},{38+d} {32+b*.4},{39.4+d}', ROPE[1:], 2, sh=ROPE[0]); s.line(s.a, f'{31.6+b*.4},{35.6+d} {33+b*.4},{38+d}', ROPE[1]); L.append(s)                                                                  # 扎住这一盘的那一圈
+    if p['coil']:
+        # 斜挎的一盘绳：四股，前头搭在肩上，后头坠到胯；股和股之间有缝，光只落在朝上的那几股
+        s = ly(); base = [(41.4+b, 31+d), (34.6+b*.8, 33.4+d), (29+b*.6, 38.4+d), (27.6+b*.4, 44+d), (31+b*.3, 48.4+d), (37+b*.3, 48.6+d), (42.4+b*.5, 44.6+d), (45+b*.7, 38.6+d)]
+        cx, cy = 36+b*.5, 40+d; ring = lambda o, sag=0: [(x+(x-cx)/np.hypot(x-cx, y-cy)*o, y+(y-cy)/np.hypot(x-cx, y-cy)*o+(w*.3+sag if y > 43 else 0)) for x, y in base]; path = lambda P, w_: ' '.join(f'{x:.2f},{y:.2f},{w_}' for x, y in P)
+        s.fill(s.limb(path(ring(-.6), 4.7)), ROPE[0]); lm(s, path(ring(3.4, 2.2)[2:6], 1.5), [ROPE[0], ROPE[1], ROPE[2]], 1)                      # 最外头一股松了，往下坠着一截
+        for o, c in ((2.9, (1, 2, 3)), (-1.1, (2, 3, 4)), (-5, (2, 3, 4))): lm(s, path(ring(o), 1.35), [ROPE[i] for i in c], 1)
+        v(s, f'{30.4+b*.4},{35+d} {33+b*.4},{33.8+d} {34.6+b*.4},{38+d} {32+b*.4},{39.4+d}', ROPE[1:], 2, sh=ROPE[0]); s.line(s.a, f'{31.6+b*.4},{35.6+d} {33+b*.4},{38+d}', ROPE[1]); L.append(s)                                                                  # 扎住这一盘的那一圈
     # 头：扁长，黑白三道。白的不是一片白，朝光的亮，腮底下暗下去
     s = ly(); lm(s, f'{37+b},{34+d},5.8 {(39+b+X)/2},{(33+d+Y)/2},5.4 {X-2},{Y+1},5.4', BDG, 5); L.append(s); h = ly()
     v(h, r3(f'{X-.6},{Y-5} {X-.8},{Y-8.4} {X+1.4},{Y-9.4} {X+3.2},{Y-7.6} {X+2.6},{Y-4.6}'), BDK[:4], 2)
     H = v(h, r3(f'{X-7.4},{Y+.6} {X-6},{Y-4.6} {X-1},{Y-7} {X+4},{Y-5.6} {X+8.4},{Y-2} {X+12.4},{Y+.4} {X+13},{Y+3} {X+10.6},{Y+5} {X+5},{Y+6} {X-1},{Y+7.6} {X-6},{Y+5.6}'), BWH, 7, sh=BDG[0], bias=.0)
     D = h.blob(r3(f'{X-7.2},{Y-2.6} {X-3},{Y-4.4} {X+2},{Y-3.4} {X+7},{Y-.6} {X+11},{Y+1} {X+10.4},{Y+2.4} {X+5.4},{Y+2.4} {X},{Y+2} {X-4.4},{Y+3} {X-7.4},{Y+2.4}')) & H; h.vol(D, BDK, light=(.42, -.72), round_=3, clean=3); h.cut(D, r3(f'{X-3},{Y-3.6} {X+1.6},{Y-2.8} {X+4},{Y-1.6} {X+.4},{Y-1.8}'), BDK[4])                       # 过眼睛的黑道，上沿有一道受光
     h.cut(H & ~D, r3(f'{X-3},{Y+3.6} {X+3},{Y+3} {X+4},{Y+4.6} {X-1},{Y+5.8}'), BWH[3]); h.cut(H & ~D, r3(f'{X+4},{Y+3.2} {X+8.4},{Y+3} {X+8},{Y+4.4} {X+4.6},{Y+4.8}'), RPK[3]); h.cut(H, r3(f'{X-5.6},{Y+5} {X+1},{Y+6.4} {X+6},{Y+5} {X+4},{Y+7.6} {X-4},{Y+7.6}'), BWH[0])
+    if p['chew']: v(h, r3(f'{X-1.6},{Y+3.4} {X+2},{Y+2.8} {X+5.4},{Y+3.6} {X+4.6},{Y+6.4+p["chew"]} {X+.4},{Y+7+p["chew"]} {X-2.4},{Y+5.8}'), BWH[1:], 3, sh=BWH[0])
     v(h, r3(f'{X+11.2},{Y+.2} {X+13.4},{Y+.2} {X+14},{Y+2} {X+12},{Y+3}'), ['#2a1a18', '#4a302c', '#8a6258'], 1); h.line(H, r3(f'{X+11.6},{Y+3.6} {X+8},{Y+4.6} {X+5},{Y+3.8}'), BDK[1])
     ex, ey = (int(round(float(q))) for q in r3(f'{X+3.6},{Y-.4}').split(',')); h.px(ex-1, ey-1, {0: 'ooo/okw/.oo', 1: '.../ooo/...', 2: '.../okw/.oo'}[p['shut']], {'k': '#140c0a', 'w': '#ffe8c0', 'o': '#a8804e'})
     v(h, r3(f'{X-5.6},{Y-3.6} {X-7.4},{Y-7.4} {X-5},{Y-9.4} {X-2},{Y-8} {X-1.8},{Y-4.4}'), BDK, 3, sh=BWH[0]); h.line(h.a, r3(f'{X-6.4},{Y-7.8} {X-4.8},{Y-8.8} {X-2.8},{Y-7.6}'), BWH[3]); h.cut(h.a, r3(f'{X-5},{Y-4.8} {X-5.4},{Y-7} {X-3.6},{Y-7.2} {X-3.2},{Y-4.8}'), RPK[0]); L.append(h)
     s = ly(); q = v(s, f'{X-9},{Y+4} {X-3},{Y+6.4} {X+3.4},{Y+6} {X+4},{Y+9} {X-1},{Y+11.6} {X-6},{Y+10} {X-10},{Y+7.4}', GRN, 3, sh=BDG[0]); s.line(q, f'{X-8.4},{Y+5.8} {X-3},{Y+8.4} {X+2.6},{Y+7.6}', GRN[1]); s.line(q, f'{X-5},{Y+9.4} {X-1},{Y+10} {X+2},{Y+9}', GRN[0]); s.line(q, f'{X-6.4},{Y+5.4} {X-2},{Y+7}', GRN[4]); v(s, f'{X-8.6},{Y+6.4} {X-12},{Y+8-w*.4} {X-14},{Y+11.6-w*.6} {X-11},{Y+12-w*.4} {X-8},{Y+9.4}', GRN[:4], 2, sh=BDG[0]); L.append(s)
-    L.append(armof((32.4, 36), e1, h1, BDG, 1)); return L
-SHEN = [dict(), dict(lean=2, head=(45, 26.6), tilt=6, legs=((45, 62, 0), (25.4, 60.4, 3)), rope=None, elbows=((28, 45), (50, 42.6)), hands=((36, 49.6), (54, 40)), sway=1.4, dy=.3), dict(lean=3.4, dy=4, head=(45, 34), tilt=14, shut=2, legs=((26.4, 62, 0), (43.4, 62, 0)), hands=((52, 50), (53, 43.6)), elbows=((39.4, 53), (51.4, 51)), rope=(53, 41), sway=-1)]
+    if p['bowl']:
+        x, y = p['bowl']; s = ly(); v(s, f'{x-4.6},{y-1.4}! {x+4.6},{y-1.4}! {x+3.6},{y+1.6} {x+1.8},{y+3.4}! {x-1.8},{y+3.4}! {x-3.6},{y+1.6}', BOWL, 3); s.line(s.a, f'{x-4},{y-1} {x+4.2},{y-1}', '#e9cfa4'); v(s, f'{x-3},{y-1.4} {x-1.4},{y-3.4} {x+1.6},{y-3.6} {x+3},{y-1.4}', HAY[1:], 2); L.append(s)
+    if p['food']: x, y = p['food']; s = ly(); v(s, f'{x-1.8},{y-1.2} {x+.6},{y-2} {x+2.2},{y-.4} {x+1.6},{y+1.6} {x-1.4},{y+1.4}', HAY[1:], 1, sh=BDK[1]); L.append(s)
+    if p['strand']: s = ly(); lm(s, ' '.join(f'{x},{y},1.1' for x, y in p['strand']), ROPE[1:4], 1); L.append(s)
+    L.append(armof((32.4, 36), e1, h1, BDG, 1))
+    if p['flip']: mirror(L)
+    return L
+def paws(h1, h0, e1=None, e0=None): return dict(hands=(h1, h0), elbows=(e1 or ((h1[0]+32)/2-2, max(h1[1], 40)+4.4), e0 or ((h0[0]+42)/2+2, max(h0[1], 36)+6)))
+def swalk(i):
+    """十格一圈，一格 1.6；绳盘在胯上一颠一颠"""
+    n, f = gait(i, 10, 1.6, 35, 3), gait(i+5, 10, 1.6, 37.6, 3); a = 2*np.pi*i/10; d = (.9, 1, .3, -.3, 0)[i % 5]; u = np.sin(a+.6)
+    return dict(lean=1.8, dy=d, head=(45, 26+d*.7), tilt=6+u, rope=None, sway=-u*1.6, legs=((n[0], 62-n[1], n[1]), (f[0], 62-f[1], f[1])), **paws((36-u*2.4, 49), (52+u*2.6, 42), (28-u, 44.4), (50+u*1.4, 44)))
+def srun(i):
+    n, f = gait(i, 6, 4.6, 36, 5), gait(i+3, 6, 4.6, 38, 5); d = (1.4, .2, -1.4)[i % 3]; u = np.sin(2*np.pi*i/6+.5)
+    return dict(lean=5, dy=d, head=(48, 27+d*.7), tilt=9, rope=None, sway=(2, .4, -1.6)[i % 3], legs=((n[0], 62-n[1], n[1]), (f[0], 62-f[1], f[1])), **paws((43-u*4, 47), (57+u*3, 42), (33-u*2, 47), (53+u, 46)))
+SIT = dict(sit=1, dy=-3.6, coil=0, rope=None, head=(42.6, 23), tilt=7, legs=((43, 62, 0), (47, 62, 0)), bowl=(51, 42.4))
+DOWN = dict(lean=3.4, dy=4, head=(45, 34), tilt=14, shut=2, legs=((26.4, 62, 0), (43.4, 62, 0)), hands=((52, 50), (53, 43.6)), elbows=((39.4, 53), (51.4, 51)), rope=(53, 41), sway=-1)
+STOP = dict(rope=None, legs=((30, 62, 0), (41, 62, 0)))
+SHEN = [ # 0～2 站在井口攥着绳子　3 4 拽　5～7 弯腰等，绳子动了一下　8 9 点头　10～15 坐着吃饭　16～25 走　26～30 停下抖绳子　31～36 跑回去　37～39 掉头（最后两格已经朝左）
+    dict(), dict(dy=.6, head=(43, 26.6), sway=.4), dict(dy=.6, head=(43, 26.6), shut=1, sway=.4),
+    dict(lean=1, dy=-.6, head=(44, 24.6), tilt=3, rope=(53, 21), hands=((52, 33), (53, 26)), elbows=((41, 43), (50.6, 38)), sway=1), dict(lean=-2.4, dy=2.4, head=(41, 28), tilt=9, shut=2, rope=(53, 32), hands=((52, 45.6), (53, 38.6)), elbows=((37, 49), (49, 47)), sway=-1.8, legs=((28, 62, 0), (43, 62, 0))),
+    DOWN, dict(DOWN, dy=4.6, head=(45.4, 36), tilt=20, shut=1, sway=0), dict(DOWN, dy=3, lean=4.4, head=(46.4, 33.4), tilt=13, shut=0, hands=((52, 52.6), (53, 46.4)), elbows=((40, 53), (51.6, 53)), rope=(53, 44), sway=2),
+    dict(dy=1, head=(43.6, 29), tilt=17, shut=1, sway=-.6), dict(dy=.2, head=(43, 25.6), tilt=4, sway=.4),
+    dict(SIT, **paws((46, 44.6), (54, 44), (36, 45), (49, 43))), dict(SIT, head=(42.6, 23.6), chew=.6, shut=1, **paws((46, 44.6), (54, 44), (36, 45), (49, 43))), dict(SIT, head=(43.4, 24.6), tilt=15, shut=2, **paws((50, 39.6), (54, 44), (39, 45), (49, 43))),
+    dict(SIT, head=(43, 24), tilt=9, food=(56, 30.4), **paws((53, 33), (54, 44), (42.6, 42.4), (49, 43))), dict(SIT, chew=1.4, shut=2, **paws((47, 43), (54, 44), (36.6, 45), (49, 43))), dict(SIT, lean=5, dy=-2.8, head=(48.6, 25), tilt=9, food=(61.4, 37.6), bowl=(52, 43.4), **paws((58, 39.6), (55, 45), (48.4, 48.4), (50, 45)))] \
+    + [swalk(i) for i in range(10)] + [
+    dict(STOP, dy=.4, head=(43.4, 28), tilt=16, shut=2, strand=((43, 41), (50, 42), (53, 48), (52, 55)), **paws((44, 41.6), (51, 40.6), (34, 45.6), (50.6, 45))),
+    dict(STOP, dy=-.6, head=(43, 26), tilt=10, sway=1.4, strand=((45, 36), (52, 34), (57, 40), (58, 47), (62, 52)), **paws((46, 37), (52.6, 34), (36, 44), (52, 41.4))),
+    dict(STOP, dy=1.6, head=(43.6, 28.6), tilt=15, shut=1, sway=-1.6, strand=((45, 46), (52, 47), (58, 42), (63, 46), (66, 54)), **paws((46, 47), (53, 46.6), (36, 49), (50.6, 48))),
+    dict(STOP, dy=-.4, head=(43, 26.4), tilt=11, sway=1, strand=((45, 37.6), (52, 36), (56, 43), (61, 45), (63, 53)), **paws((46, 38.6), (52.6, 36), (36, 45), (52, 42.6))),
+    dict(STOP, dy=.6, head=(43.2, 27), tilt=10, sway=-.4, strand=((42, 43), (49, 44), (52, 50), (52, 57)), **paws((43, 43.6), (50, 42.6), (33.6, 46.6), (49.6, 46)))] \
+    + [srun(i) for i in range(6)] + [dict(STOP, dy=2.4, lean=1, head=(43, 31), tilt=22, shut=2, sway=1.6, **paws((36, 50), (50, 45), (28, 48), (49, 47))), dict(STOP, flip=1, dy=2.4, lean=1, head=(43.6, 29), tilt=14, shut=2, sway=-1.6, **paws((37, 50), (51, 44), (28, 47.6), (49.6, 46.6))), dict(STOP, flip=1, dy=.3, head=(44, 26.4), tilt=7, **paws((36, 48.6), (51, 42), (28, 44.6), (49.6, 44)))]
 WHO3 = {'chi': (chi, CHI), 'ding': (ding, DING), 'cui': (cui, CUI), 'han': (han, HAN), 'tao': (tao, TAO), 'sao': (sao, SAO), 'piao': (piao, PIAO), 'tang': (gek, TANG), 'dian': (dian, DIAN), 'bian': (bian, BIAN), 'daz': (daz, DAZ), 'shen': (shen, SHEN)}
 def cells(n): f, P = WHO3[n]; return [bake(f(p)) for p in P]
 def look(n, out, k=1, cols=6, sc=5):
@@ -958,9 +997,13 @@ def check(n):
     print(n, len(P), '格，毛病', bad); return bad
 if __name__ == '__main__' and sys.argv[1] == '看': check(sys.argv[3]); look(sys.argv[3], sys.argv[2])
 DST3 = OUT+'/正式/三处偷'; PAT = HERE+'/../../../cloud_steam/art/patrol/'
-NAME = {'daz': ('sand_sentry', '大个：粮水铺看缸的，一头老犀牛，拄着量水的木杆。眼神不好，缸得凑近了用手摸着数', {
-    'turn': dict(frames=[2, 3, 3, 44, 45], loop=False, note='头先转到背后，身子再跟过去。最后一帧已经朝左：放完再翻面'),
-    'count': dict(frames=[38, 38, 38, 39, 39, 39, 38, 38, 38, 40, 40, 40, 40, 40, 41, 41, 40, 40, 41, 41, 39, 39, 39, 42, 42, 43, 43, 42, 42, 43, 43, 42, 42], loop=False, note='摸缸：慢慢摸上去，摸到浅的那口停住、皱眉、再摸一遍，直起来捏着腰上的绳结记数。手在脚底往前 21 格，缸对准它')}),
+NAME = {'shen': ('sand_roper', '绳姨：井口放绳子的，一只獾，斜挎一盘绳。不抓人', {
+    'walk': dict(frames=list(range(16, 26)), loop=True, note='每帧往前 1.6 像素'), 'shake': dict(frames=[26, 26, 27, 28, 29, 28, 29, 30, 30, 26, 26], loop=False, note='走几步停下来，扯出一截绳子抖两下'),
+    'run': dict(frames=list(range(31, 37)), loop=True, note='底下拽绳，跑回井口。每帧往前 4.6 像素'), 'turn': dict(frames=[37, 37, 38, 39], loop=False, note='先低头再转身。最后一帧已经朝左：放完再翻面')}),
+ 'daz': ('sand_sentry', '大个：粮水铺看缸的，一头老犀牛，拄着量水的木杆。眼神不好，缸得凑近了用手摸着数', {
+    'turn': dict(frames=[2], loop=True, note='站岗掉头：只转头，身子不翻，接着放 idle_back 或 idle'),
+    'about': dict(frames=[2, 3, 3, 44, 45], loop=False, note='整个人转过去：头先转到背后，身子再跟过去。最后一帧已经朝左，放完再翻面。站岗用不着，留给以后来回走'),
+    'count': dict(frames=[38, 38, 38, 39, 39, 39, 38, 38, 38, 40, 40, 40, 40, 40, 41, 41, 40, 40, 41, 41, 39, 39, 39, 42, 42, 43, 43, 42, 42, 43, 43, 42, 46, 47, 46, 48, 48], loop=False, note='摸缸：慢慢摸上去，摸到浅的那口停住、皱眉、再摸一遍，再捏着腰上的绳结记数。摸和数的时候看不见人；耳朵一动（46 47），下一格直起腰，又看得见了。手在脚底往前 21 格，缸对准它')}),
  'chi': ('sand_clothseller', '尺叔：卖布的，一条尺蠖，量布靠自己的身子。一边叠布一边说话，不抓人', {
     'raise': dict(frames=[11, 12, 12, 13, 13, 14, 14, 15, 15, 15, 14, 14, 16, 16, 14, 14], loop=True, note='把布举在脸前头：往上一提，布角晚到，甩一下，停在风里轻轻鼓。1.6 秒，从头放又是一抖'),
     'peek': dict(frames=[17, 18, 18, 22, 19, 19, 19, 20, 19, 19, 21, 21, 21, 21, 19, 19], loop=True, note='同一块布，脑袋弯到布底下，露着两只眼睛：看她，眨一下，往两边瞟')}),
@@ -990,9 +1033,11 @@ def out(n):
         'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 2, 0, 1, 1, 3, 3, 3, 3, 0, 0, 1, 1, 4, 4, 5, 5], loop=True, note='蹲着喘气，慢吞吞眨眼，往边上瞟一眼，把筐往上推一推'), 'walk': dict(frames=list(range(6, 14)), loop=True, note='一摇一摆，一格 1.6 像素')}); c = J['cols']; old = J['count']
     for k, suf in ((1, ''), (0, '_素')):
         w = Image.new('RGBA', (c*80, -(-len(C)//c)*68)); [w.paste(Image.fromarray(q[k]), (i % c*80, i//c*68)) for i, q in enumerate(C)]; w.save(f'{d}/{who}{suf}.png')
-    J.pop('tops', None); J.update(_comment=J['_comment'].replace(J['_comment'].split(' ')[0], 'tools/beings/tou.py'), count=len(C), note=note, eyes=[None]*len(C), look=[0]*len(C)); J['anims'].update(more)
+    J.pop('tops', None); J.update(_comment=J['_comment'].replace(J['_comment'].split(' ')[0], 'tools/beings/tou.py'), frame=[80, 68], anchor=[36, 63], count=len(C), note=note, eyes=[None]*len(C), look=[0]*len(C)); J['anims'].update(more)
+    if who == 'sand_roper': J.update(walk=16, run=46)
     if who == 'sand_sentry':
-        EYE.clear(); [daz(p) for p in DAZ]; J['eyes'] = list(EYE); J['look'] = [180 if p.get('back') else 40 if p.get('count') and 38 <= k <= 41 else 60 if k in (42, 43) else 0 for k, p in enumerate(DAZ)]; J['eyes'][44] = J['eyes'][45] = None
+        EYE.clear(); [daz(p) for p in DAZ]; J['eyes'] = list(EYE); J['look'] = [180 if p.get('back') or p.get('flip') else 0 for p in DAZ]
+        for k in (38, 39, 40, 41, 42, 43, 46, 47): J['eyes'][k] = None
     assert all(max(a['frames']) < len(C) for a in J['anims'].values()); json.dump(J, open(f'{d}/{who}.json', 'w'), ensure_ascii=False, indent=1); print(who, old, '→', len(C), '格', {k: len(a['frames']) for k, a in J['anims'].items()}); return C, J
 def table():
     """菜摊矮桌：满的、少一把、空的，大小和落脚的位置照现在那张（44×20）。一块旧厚板，四条腿外撇，两把扎好的菜，一只装水的碗"""

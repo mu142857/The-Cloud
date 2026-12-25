@@ -498,6 +498,7 @@ func _hold() -> void:
 	var low := maxf(crouch, 0.3 * minf(daze * 4.0, 1.0))         # 站不住的时候身子一矮
 	player.position = position + Vector2(roundf(mid()) + roundf(rx), floor_y_drawn() + _skew(rx) - roundf(lift_y))
 	if player.look == null: return
+	if player.look.has_method("basket_feel"): player.look.basket_feel(rx, x, xv, a, v + bv)      # 筐怎么荡、怎么歪：手扶着沿，身子慢半拍
 	if player.look.has_method("in_basket"): player.look.in_basket(low, lift_y)
 	elif player.look.has_method("_play"): player.look._play("jump_fall" if falling else "jump_crouch" if wind > 0.0 else "curl" if crouch > 0.3 else "idle", 0)
 

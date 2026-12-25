@@ -124,6 +124,10 @@ static func _push_to(m: ShaderMaterial, all: Dictionary) -> void:
 static func _v(a: Variant) -> Variant:           # 数据里的一串数 -> 向量
 	return Vector2(a[0], a[1]) if a.size() == 2 else Vector3(a[0], a[1], a[2]) if a.size() == 3 else Vector4(a[0], a[1], a[2], a[3])
 
+static func _solid(a: Variant) -> Vector4:
+	var c := _rgb(a)
+	return Vector4(c.x, c.y, c.z, 1.0)
+
 static func _rgb(a: Variant) -> Vector3:         # "#aabbcc" 或 [0～255 × 3] -> 0～1
 	if a is String:
 		var c := Color(a)
@@ -492,7 +496,8 @@ func _push() -> void:
 	for m in _mats.values(): _push_to(m, body)
 	var thin := _rgb(spec["影色"][0])
 	var ink := _rgb(spec["影色"][1])
-	for p in _piles.values(): _push_to(p.material, {"home": home, "lean": _v(now["影斜"]), "squash": float(now["影压"]), "ink_thin": Vector4(thin.x, thin.y, thin.z, 1), "ink": Vector4(ink.x, ink.y, ink.z, minf(float(spec["影透"]) * (1.0 + 0.35 * _press), 1.0))})
+	var grey: Array = book.get("石影色", spec["影色"])
+	for p in _piles.values(): _push_to(p.material, {"stone_thin": _solid(grey[0]), "stone": _solid(grey[1]), "home": home, "lean": _v(now["影斜"]), "squash": float(now["影压"]), "ink_thin": Vector4(thin.x, thin.y, thin.z, 1), "ink": Vector4(ink.x, ink.y, ink.z, minf(float(spec["影透"]) * (1.0 + 0.35 * _press), 1.0))})
 	for f in [_flat, _flat_in]: if f: f.material.set_shader_parameter("ink", Vector4(ink.x, ink.y, ink.z, float(spec["扁影透"])))
 	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"])}
 	for m in _rooms.values(): _push_to(m, dim)
@@ -605,8 +610,8 @@ func _shadows(cam: Vector2) -> void:
 			var s0 := x0 + minf(lean * (rel + x0) / (absf(rel + x0) + half) * far, 0.0)
 			var s1 := x1 + maxf(lean * (rel + x1) / (absf(rel + x1) + half) * far, 0.0)
 			var r := spr.region_rect.position if spr.region_enabled else Vector2.ZERO
-			var k := strong * long * (1.0 - dark) * fade
-			var w := Color(r.x, r.y, -k if back else k, up)
+			var k := strong * _spot_at(l, "影浓", 1.0) * long * (1.0 - dark) * fade
+			var w := Color(r.x, r.y, -k if back else k, minf(up, 255.0) + 256.0 * roundf(_spot_at(l, "石", 0.0) * 4.0))      # 高度里捎着石头几成，着色器拆开
 			_quad(b.pile, spr.texture, PackedVector2Array([p + Vector2(s0, near + s0 * tilt), p + Vector2(s1, near + s1 * tilt), p + Vector2(s1, far + s1 * tilt), p + Vector2(s0, far + s0 * tilt)]),
 				PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(s0, near), Vector2(s1, near), Vector2(s1, far), Vector2(s0, far)]))
 		if long < 1.0:
@@ -688,6 +693,13 @@ func _long_at(p: Vector2) -> float:
 		if s.long: a = maxf(a, k)
 		else: b = maxf(b, k)
 	return a * (1.0 - b)
+
+## 长影子的「处」里写的一个数（石：地是石头，影子少一点红；影浓：再乘几成），没写就是 normal。进出一处 32 像素里慢慢换
+func _spot_at(p: Vector2, key: String, normal: float) -> float:
+	var out := normal
+	for s in _spots:
+		if s.long and s.q.has(key): out = lerpf(out, float(s.q[key]), maxf(1.0 - _gap(s.r, p) / 32.0, 0.0))
+	return out
 
 ## 一条长折线里挑镜头附近的十个点给着色器，不够就重复最后一个
 func _some(all: PackedVector2Array, x: float) -> PackedVector2Array:

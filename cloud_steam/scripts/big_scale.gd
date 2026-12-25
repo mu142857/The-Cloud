@@ -9,7 +9,7 @@ extends Node2D
 ##
 ## 存档只看 ji_scale_gone：有它就直接摆残骸。水嘴开了、闸绳松了，没演完就退出的，回来接着演（她走到跟前才演）。
 ## 残骸顶上能踩：一条平台，写在 data/maps/sand_new.json 的 sand_ji_s1 里，requires 就是 ji_scale_gone。水嘴、闸绳那两下按键塞进 area.actions，从 opens.gd 转过来叫 run()。
-## 图在 art/newlook/scale/，从 云/art/sand_town/大秤/零件/ 整个拷来的，零件.json 的 at 就是镇坐标，和这里一样。袋子是从 粮袋二 上裁下来的一只。
+## 图在 art/newlook/scale/，从 云/art/sand_town/大秤/零件/ 整个拷来的，零件.json 的 at 就是镇坐标，和这里一样。小钩、小爪、袋子是 云/tools/sand_town/大秤/钩.py 出的，时间表和 _bag()、_arm() 一样，改一边要改另一边。倒_前、倒_后 拷过来以后要再跑一次 tools/scale_dust.py（灰的左边）。
 ## 倒下来的最后一格和残骸图差一只碎坛子：她还看得见的时候一直留着最后一格，走远了（_sent）才换成残骸。白天、傍晚两张也只在看不见、或者黑着场的时候换。
 
 const DATA := "res://data/drone.json"
@@ -20,7 +20,6 @@ const FONT := preload("res://fonts/PixelFont_ui.ttf")
 const NEAR := 460.0                    # 她离这么近才演「倒下来」
 const QUEUE := ["两袋它都晃。", "Two sacks and it wobbles.", "Deux sacs, et elle vacille."]
 const EDGE := Vector2(5992, 399)       # 袋子从哪儿抓起来、放回哪儿
-const HOOK := Vector2(6036, 240)       # 小钩从肚子底下伸出来的地方
 ## 西岸排队、桥头、主街在它没了以前、以后各有多挤：[早上, 晌午, 下午, 傍晚]；a、b 是最西、最东站到哪
 const BEFORE := {"西岸排队": {"crowd": [3, 2, 3, 3], "b": 630.0}, "桥头": {"crowd": [1, 1, 1, 1], "a": 970.0}, "西半条街": {"crowd": [2, 1, 2, 1]}}
 const AFTER := {"西岸排队": {"crowd": [1, 1, 1, 1]}, "桥头": {"crowd": [3, 2, 3, 2]}, "西半条街": {"crowd": [3, 2, 4, 2]}}
@@ -67,7 +66,8 @@ var _seen := 9.0                       # 她走到跟前几秒了
 var _bubble: Node2D
 var _sent := false                     # 通了以后的样子换上没有：路人、搬过来的水缸。她走开以后才换
 var _loose := -1.0                     # 木闸掉下来几秒了，-1 = 还顶着
-var _held := [0, Vector2.ZERO]         # 松闸那一下手上正拿着的袋子
+var _held := [0, Vector2.ZERO, 0]      # 松闸那一下手上正拿着的袋子，见 _bag()
+var _held_arm: Array = ["", 0, false]  # 那时候胳膊伸到哪一格，见 _arm()；袋子是不是攥在手里（不是就在盘上）
 var _lift0 := 0.0
 var _full := 0.0                       # 包满了捡不动：还说几秒
 
@@ -85,7 +85,6 @@ func build(l: Node) -> void:
 	z_index = area.chen_z - int(area.town.Z.player) + int(area.town.Z.out_prop)
 	_kit = JSON.parse_string(FileAccess.get_file_as_string(KIT + "零件.json"))["件"]
 	for k: String in _kit: _pics[k] = load(KIT + str(_kit[k]["图"]))
-	_pics["袋"] = load(KIT + "袋.png")
 	_front = Node2D.new()                                     # 眼睛一直是亮的，自己带材质，air.gd 不来染
 	_front.material = CanvasItemMaterial.new()
 	_front.draw.connect(_draw_glow)
@@ -163,6 +162,8 @@ func run(what: String) -> bool:
 	else:
 		law.sfx("rope_throw")
 		_held = _bag()
+		_held_arm = _arm()
+		_held_arm.append(_held[0] > 0 and (_held_arm[1] < 21 or _held_arm[1] >= (45 if _held[0] == 1 else 55)))
 		_lift0 = lift
 		_let_loose()
 		_go(REACT)
@@ -277,7 +278,8 @@ func _work(dt: float, here: bool) -> void:
 		lift = 0.0
 		_t = 7.0
 		if here:
-			_held = [0, Vector2.ZERO]
+			_held = [0, Vector2.ZERO, 0]
+			_held_arm = ["", 0, false]
 			_go(REACT)
 			_st = 0.8
 		return
@@ -389,62 +391,97 @@ func _draw_slid() -> void:
 		_sack(Vector2(1, 9), 1)
 	draw_set_transform(Vector2.ZERO)
 
+## 松闸的时候扔开的那一袋：攥在手里的往西抡出去；搁在盘上的，盘子一跳，从前沿滚下来（画在盘子前面）。落地歪一下，一直在那儿，等它倒下来压住
+func _draw_flung(front: bool) -> void:
+	if state < REACT or _held[0] < 1 or front == bool(_held_arm[2]): return
+	var k: float = clampf((floorf(_st * 10.0) / 10.0 - 0.4) / 0.5, 0.0, 1.0) if state == REACT else 1.0
+	var to: Vector2 = Vector2(6052, 399) if front else EDGE + Vector2(-26, 0)
+	var from: Vector2 = Vector2(float(spec.pan.x) + 14.0, float(spec.pan.y) + lift + _sag()) if front else _held[1]
+	var lean: int = _held[2] if k <= 0.0 else 1 if k < 1.0 or state == REACT and _st < 1.1 else 0
+	_sack(Vector2(lerpf(from.x, to.x, k), lerpf(from.y, to.y, k * k) - 18.0 * sin(k * PI)), _held[0], lean)
+
+## 两回中间，地上等着过秤的：刚放回去的慢慢收走，下一份慢慢搁上来，不是一下没了、一下有了
+func _draw_waiting() -> void:
+	if state == WORK or state == FILL: if _arm()[0] != "": return
+	if state != REACT or _st < 0.8:
+		var last: bool = _t >= 16.0
+		var u: float = (_t - 16.0) / 6.0 if last else (_t - 6.0) / 3.0
+		if u >= 0.0 and u <= 1.0 and _held[0] < 1:
+			var gone: float = 1.0 - smoothstep(0.15, 0.4, u)
+			var next: float = smoothstep(0.6, 0.85, u)
+			var fade: float = 1.0 - smoothstep(0.0, 0.3, _st) if state == REACT else 1.0
+			if gone > 0.0: _sack(EDGE, 2 if last else 1, 0, gone * fade)
+			if next > 0.0: _sack(EDGE, 1 if last else 2, 0, next * (fade if last else 1.0))
+			if state == REACT and not last and next > 0.0: return
+	if state == REACT and _st < 0.8: _sack(EDGE, 2, 0, smoothstep(0.1, 0.7, _st))          # 它慌了要抓的那两袋
+
 func _draw_sacks() -> void:
 	_draw_slid()
-	if state == REACT and _held[0] > 0:                        # 扔开的那一袋
-		if _st < 0.8: _sack(_held[1], _held[0])
-		else:
-			var k := minf((_st - 0.8) / 0.45, 1.0)
-			_sack((_held[1] as Vector2).lerp(EDGE + Vector2(-26, 0), k) - Vector2(0, 14.0 * sin(k * PI)), _held[0])
+	_draw_waiting()
+	_draw_flung(false)
 	var b := _bag()
-	if b[0] > 0: _sack(b[1], b[0])
+	if b[0] > 0: _sack(b[1], b[0], b[2])
 
-func _sack(at: Vector2, n: int) -> void:
-	for i in n: draw_texture(_pics["袋"], (at + Vector2(-11 + i * 9, -15 - i * 3)).round())
+## 袋底正中放在 at。lean：-1 往右甩，1 往左拖
+func _sack(at: Vector2, n: int, lean := 0, a := 1.0) -> void:
+	var what: String = "袋_一" if n < 2 else "袋_两"
+	var q: Dictionary = _kit[what]
+	_cell(what, lean + 1, at - Vector2(q["心"][0], q["心"][1]), a)
 
-## 袋子在哪：[几袋, 袋底]。0 = 没有
+## 零件里的第 i 格，左上角放在 at（_put 是放在 零件.json 写的地方）
+func _cell(what: String, i: int, at: Vector2, a := 1.0) -> void:
+	var q: Dictionary = _kit[what]
+	var size: Vector2 = Vector2(q["格"][0], q["格"][1])
+	var row: int = floori(i / float(q["列"]))
+	draw_texture_rect_region(_pics[what], Rect2(at.round(), size), Rect2(Vector2(i - row * int(q["列"]), row) * size, size), Color(1, 1, 1, a))
+
+## 胳膊现在放哪张的第几格。空的 = 收在肚子底下
+func _arm() -> Array:
+	if state == SLAM and not main.flag(all.tap.flag): return ["小钩_两袋", 20 + int(_st * 10.0)]          # 刚放上盘，松手
+	if state >= SNAP and state != REACT: return ["", 0]
+	if state == REACT:
+		if _st >= 0.8: return ["小钩_两袋", mini(int((_st - 0.8) / 1.8 * 20.0), 19)]
+		var from: int = _held_arm[1]
+		if _held_arm[0] == "" or _st < 0.4: return _held_arm
+		var k: float = (_st - 0.4) / 0.4
+		var last: int = int(_kit[_held_arm[0]]["几格"]) - 1
+		if from <= 8: return [_held_arm[0], int(from * (1.0 - k))]              # 还在地上：从来的路缩回去
+		if from >= last - 6: return [_held_arm[0], from + int((last - from) * k)]
+		return [_held_arm[0], [24, 25, last, 0][clampi(int(k * 4.0), 0, 3)]]          # 举在半空：直接收上去
+	if _t < 6.0: return ["小钩_一袋", mini(int(_t * 10.0), 59)]
+	if _t >= 9.0 and _t < 16.0: return ["小钩_两袋", mini(int((_t - 9.0) * 10.0), 69)]
+	return ["", 0]
+
+## 袋子：[几袋, 袋底在哪, 怎么歪]。0 = 没有。拿在手里的时候一格一格跟着爪子，放在盘上跟着盘子
 func _bag() -> Array:
-	var on := Vector2(float(spec.pan.x) + 14.0, float(spec.pan.y) + lift)
-	if state >= FALL: return [0, on]                            # 滑下去了，见 _draw_slid()
-	if state == SLAM: return [0 if water > 0.0 or main.flag(all.tap.flag) else 2, on]
-	if state == SNAP: return [0, on]
-	if state == REACT: return [0, on] if _st < 0.8 else [2, _carry((_st - 0.8) / 1.8, on)]
-	for q in [[0.0, 2.0, 4.5, 6.0, 1], [9.0, 11.0, 14.5, 16.0, 2]]:
-		if _t < q[0] or _t >= q[3]: continue
-		if _t < q[1]: return [q[4], _carry((_t - q[0]) / (q[1] - q[0]), on)]
-		if _t < q[2]: return [q[4], on]
-		return [q[4], _carry(1.0 - (_t - q[2]) / (q[3] - q[2]), on)]
-	return [0, on]
+	var on := Vector2(float(spec.pan.x) + 14.0, float(spec.pan.y) + lift + _sag())
+	if state >= FALL: return [0, on, 0]                         # 滑下去了，见 _draw_slid()
+	if state == SLAM: return [0 if water > 0.0 or main.flag(all.tap.flag) else 2, on, 0]
+	if state == SNAP or state == REACT and _st < 0.8: return [0, on, 0]
+	var a: Array = _arm()
+	if a[0] == "": return [0, on, 0]
+	var n: int = 1 if a[0] == "小钩_一袋" else 2
+	if state != REACT and a[1] >= 20 and a[1] < (45 if n == 1 else 55): return [n, on, 0]
+	var f: Dictionary = _kit[a[0]]["逐格"][a[1]]
+	return [n, Vector2(f["袋"][0], f["袋"][1]), int(f["歪"])]
 
-## 从地上提起来、挪过去、放到盘上
-func _carry(k: float, on: Vector2) -> Vector2:
-	var top := 322.0
-	if k < 0.3: return EDGE
-	if k < 0.6: return EDGE.lerp(Vector2(EDGE.x, top), smoothstep(0.3, 0.6, k))
-	if k < 0.85: return Vector2(lerpf(EDGE.x, on.x, smoothstep(0.6, 0.85, k)), top)
-	return Vector2(on.x, lerpf(top, on.y, smoothstep(0.85, 1.0, k)))
+func _draw_arm(sag: Vector2) -> void:
+	var a: Array = _arm()
+	if a[0] == "": _put(self, "小钩_收着", 0, sag)
+	else: _put(self, a[0], a[1], sag)
 
-func _draw_hook() -> void:
-	var b := _bag()
-	if state == REACT and _st < 0.8: b = _held
-	var to := HOOK + Vector2(0, 26)
-	if b[0] > 0:
-		var grab: Vector2 = b[1] + Vector2(0, -20)
-		var k := 1.0
-		if state == REACT: k = smoothstep(0.8, 1.25, _st) if _st >= 0.8 else 1.0
-		elif _t < 2.0: k = smoothstep(0.0, 0.55, _t)
-		elif _t >= 2.0 and _t < 4.5: k = 1.0 - 0.65 * smoothstep(2.0, 2.4, _t) * (1.0 - smoothstep(4.1, 4.5, _t))
-		elif _t >= 5.5 and _t < 6.0: k = 1.0 - smoothstep(5.6, 6.0, _t)
-		elif _t >= 9.0 and _t < 11.0: k = smoothstep(9.0, 9.55, _t)
-		elif _t >= 11.0 and _t < 14.5: k = 1.0 - 0.65 * smoothstep(11.0, 11.4, _t) * (1.0 - smoothstep(14.1, 14.5, _t))
-		elif _t >= 15.5: k = 1.0 - smoothstep(15.6, 16.0, _t)
-		to = to.lerp(grab, k)
-	var knee := Vector2((HOOK.x + to.x) / 2.0 + 10.0, (HOOK.y + to.y) / 2.0)
-	draw_polyline(PackedVector2Array([HOOK, knee, to]), hue["面"], 4.0)
-	draw_polyline(PackedVector2Array([HOOK + Vector2(-1, 0), knee + Vector2(-1, -1), to + Vector2(-1, 0)]), hue["边"], 1.0)
-	_r(to.x - 6, to.y - 2, 12, 3, "深")
-	_r(to.x - 6, to.y, 2, 6, "深")
-	_r(to.x + 4, to.y, 2, 6, "深")
+## 爪子夹在袋子外面、秤盘后面
+func _draw_claw(sag: Vector2) -> void:
+	var a: Array = _arm()
+	var rest: Dictionary = _kit["小钩_收着"]
+	var at: Array = rest["收着的爪"]
+	var i: int = int(rest["爪格"])
+	if a[0] != "":
+		var f: Dictionary = _kit[a[0]]["逐格"][a[1]]
+		at = f["爪"]
+		i = 0 if state == REACT and _st >= 0.4 and _st < 0.8 and _held_arm[2] else int(f["爪格"])      # 扔的时候张到最开
+	var q: Dictionary = _kit["小爪"]
+	_cell("小爪", i, Vector2(at[0], at[1]) - Vector2(q["心"][0], q["心"][1]) + sag)
 
 # ---- 排队的说一句
 func _draw_say() -> void:
@@ -550,9 +587,9 @@ func _draw_whole() -> void:
 	var r := _rattle()
 	_put(self, "牌坊_压弯", _near(_kit["牌坊_压弯"]["弯"], 5.0 + sag.y))
 	_put(self, "槽绳")
-	if _bag()[0] < 1 and not (state == REACT and _st < 0.8): _put(self, "小钩", 0, sag)
 	_put(self, "腿_西", 0, Vector2(-float(_kit["铁链_抖"]["腿往西拽"][r]) if r >= 0 else 0.0, 0))
 	_put(self, "腿_东")
+	_draw_arm(sag)
 	_put(self, "桩")
 	_put(self, "水槽")
 	_put(self, "车轮", _wheel_i(lift / float(spec.wheel_r) + (PI * smoothstep(0.0, 0.5, _st) if state == REACT else 0.0)), sag)
@@ -564,9 +601,10 @@ func _draw_whole() -> void:
 	var pan := sag + Vector2(0, up)
 	_draw_stream(float(_kit["过桥的水缸"].at[1]) + pan.y + 2.0)
 	_put(self, "过桥的水缸", _jug_i(), pan)
-	_put(self, "秤盘", 0, pan)
 	_draw_sacks()
-	if state < SLAM and (_bag()[0] > 0 or state == REACT and _st < 0.8): _draw_hook()          # 伸出去抓袋子的胳膊还没有图
+	_draw_claw(sag)
+	_put(self, "秤盘", 0, pan)
+	_draw_flung(true)
 	_put(self, "爪", _near(_kit["爪"]["松"], 2.0 if _clang < 0.18 else 0.0), sag)
 	_put(self, "烟", _turn("烟"))
 
@@ -583,7 +621,11 @@ func _draw_gate() -> int:
 	return i
 
 func _draw_fall() -> void:
-	_put(self, "倒_后", _draw_gate())
+	var i: int = _draw_gate()
+	_draw_waiting()
+	_draw_flung(false)
+	_draw_flung(true)
+	_put(self, "倒_后", i)
 	_draw_slid()
 	if _st > 1.5 and _st < 11.0: _draw_haze()
 

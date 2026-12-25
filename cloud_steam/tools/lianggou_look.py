@@ -202,12 +202,7 @@ def shot():
         k = smooth(*q["edge"], CX) if "edge" in q else 1
         if k: item(q, zz(q["z"]) if "z" in q else 500, ref=q["ref"], a=k)
     if face:
-        q = np.array(load(G["facade"]["pic"])); q[..., :3] = q[..., :3] * (.3 + .7 * face); q = Image.fromarray(q); add(308, lambda im: put(im, q, G["facade"]["at"][0] - CX, G["facade"]["at"][1] - CY, face))
-    def edge(rows, k):
-        def f(im):
-            for i, much in enumerate((.4, .55, 1)):
-                t = new(); ImageDraw.Draw(t).polygon([(r[1 + i] - CX, r[0] - CY) for r in rows] + [(r[6 - i] - CX - 1, r[0] - CY) for r in rows[::-1]], fill=(10, 5, 2, round(255 * much * k))); im.alpha_composite(t)
-        return f
+        q = load(G["facade"]["pic"]); add(308, lambda im: put(im, q, G["facade"]["at"][0] - CX, G["facade"]["at"][1] - CY, face))
     def eyes(im, front):
         """scripts/cave_eyes.gdshader"""
         w = band(foot[1]) if foot else 1; inside, deep, k = (1 - face) * w, (smooth(MOUTH["x"], MOUTH["deep"], foot[0]) if foot else 1) * w, smooth(0, 1, out); dazed, shut, day = (1 - k) * w, k * w, 1 - night
@@ -215,13 +210,13 @@ def shot():
         py, px = np.mgrid[0:270, 0:480] + .5; px, py = px + CX, py + CY; q = np.sin(np.floor(py / 3) * 12.9898) * 43758.5453; x = px + (q - np.floor(q)) * 4 - 2
         edge_at = lambda rows, i: np.interp(py, [r[0] for r in rows], [r[i] for r in rows]); o = wo = px < edge_at(MOUTH["west"], 3)
         d1 = np.where(o, st(np.full_like(px, .72 * deep)), st(.4 * inside * ss(20, 150, x) * (1 - ss(460, 640, x))))
-        l1 = (st((1 - ss(10, 150, x)) * ss(-4, 16, x) * (.12 + .88 * ss(1730, 1880, py)) * (1 - ss(1914, 1928, py)) * inside) * ~o * (.45 + .55 * day))[..., None] * (.25, .145, .05)
         o = px >= edge_at(MOUTH["sill"], 1); g = st(np.full_like(px, .86 * dazed)) * (.4 + .6 * day); spill = ss(850, 985, x) * ss(1800, 1890, py) * (1 - ss(1904, 1914, py))
-        d2 = np.where(o, g, st(.7 * shut * (1 - .6 * spill))); l2 = np.where(o[..., None], g[..., None] * (1, .965, .82), (st(spill * dazed) * (.4 + .6 * day))[..., None] * (.3, .31, .16))
-        m = px < 700; dark, light = np.where(m, d1, d2), np.where(m[..., None], l1, l2); keep = (py >= MOUTH["view"][1]) & (py < MOUTH["view"][1] + MOUTH["view"][3]) & (np.where(m, wo, px >= MOUTH["split"]) if front else np.where(m, ~wo, px < MOUTH["split"]))
+        d2 = np.where(o, g, st(.7 * shut * (1 - .6 * spill) * ss(700, 860, x))); l2 = np.where(o[..., None], g[..., None] * (1, .965, .82), (st(spill * dazed) * (.4 + .6 * day))[..., None] * (.3, .31, .16))
+        m = px < 700; dark, light = np.where(m, d1, d2), np.where(m[..., None], 0, l2); keep = (py >= MOUTH["view"][1]) & (py < MOUTH["view"][1] + MOUTH["view"][3]) & (np.where(m, wo, px >= MOUTH["split"]) if front else np.where(m, ~wo, px < MOUTH["split"]))
         c = np.array(im).astype(float); c[..., :3] = np.where(keep[..., None], np.clip(light * 255 + c[..., :3] * (1 - dark[..., None]), 0, 255), c[..., :3]); im.paste(Image.fromarray(np.round(c).astype(np.uint8)))
-    if face < 1 and CX < 60: add(308, edge(MOUTH["west"], 1 - face))
-    if MOUTH["stop"] - 80 < CX < MOUTH["open"]: add(308, edge(MOUTH["east"], 1))
+    rim = lambda k, a=1: (lambda im: put(im, dye(load(G["rim"][k]["pic"]), "近") if night else load(G["rim"][k]["pic"]), G["rim"][k]["at"][0] - CX, G["rim"][k]["at"][1] - CY, a))
+    if face < 1 and CX < 60: add(308, rim("outer", 1 - face)); add(307.9, rim("inner"))
+    if MOUTH["stop"] - 80 < CX < MOUTH["open"]: add(308, rim("east"))
     if CX < MOUTH["open"] and (not foot or band(foot[1])): add(308, lambda im: eyes(im, False)); add(501, lambda im: eyes(im, True))
     im = Image.new("RGBA", (480, 270), (255, 0, 255, 255))
     if "--镇" in A:

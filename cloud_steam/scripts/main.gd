@@ -289,6 +289,7 @@ func load_area(id: String, entry: String) -> void:
 	move_child(area, 0)
 	player.area = area
 	player.z_index = area.chen_z
+	if newlook: area.add_child((load("res://scripts/sack.gd") as GDScript).new())      # 粮行的吊粮袋，没有粮行那块的地图它自己走掉
 	var wear := str(world.planets.get(planet_of.get(id, ""), {}).get("look", "chen"))
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--look=") and LOOKS.has(a.substr(7)): wear = a.substr(7)

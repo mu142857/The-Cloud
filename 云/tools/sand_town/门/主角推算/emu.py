@@ -85,7 +85,7 @@ def frame(b,anim=0,grab=False,up=0):
         if b.mode=='curl':
             n=max(n,int(rt(b.curl_k*13))); return low(b,legs(b,0,3,[0,1,2,3,4,5]),n,b.flat*(1-min(1,b.curl_k*3)),0,30+rt(b.curl_gy*b.curl_e),anim,legs(b,3,6,[0,1,2,3,4,5]))
         if b.flat>=1: n+=int(rt(math.sin(b.walked*.11)))
-        return low(b,legs(b,0,6,[0,1,2,3,4,5]),n,b.flat,rt(b.flat*(3 if abs(b.vel)>8 else 1))*b.facing,30+rt(b.bob*.5),anim)
+        return low(b,legs(b,0,6,[0,1,2,3,4,5]),n,min(b.flat,getattr(b,"spread",1.)),rt(b.flat*(3 if abs(b.vel)>8 else 1))*b.facing,30+rt(b.bob*.5),anim)
     if b.mode=="curl":
         n=int(rt(b.curl_k*13)); y=30+rt(b.curl_gy*b.curl_e); p=(51 if b.facing<0 else 54,y); c=b.floor_at(b.px); fl=[b.floor_at(b.px+max(-30,min(30,i-92))) for i in range(184)]; w=np.array([rt(max(-7,min(7,rt(q-c)))*b.curl_e) if q<1e9 else 0 for q in fl])
         o=legs(b,0,3,[0,1,2,3,4,5]); over(o,coat(b,(n,2),p,b.facing<0,True,w)); over(o,legs(b,3,6,[0,1,2,3,4,5])); return over(o,coat(b,(n,3),p,b.facing<0,True,w))

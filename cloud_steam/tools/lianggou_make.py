@@ -121,7 +121,8 @@ tube = PART["陶管上"]; tx, ty, tw, th = tube["cell"]; pipe = Image.open(LIFTS
 lay("sand_lg_di", "main", flat(dib, [(Image.fromarray(a), dib), (pipe, tube["at"]), ("沟底/7b_叶.png", dib), ("沟底/8_脚下.png", dib), (Image.open(SRC.parent / "会动/沟底_剩下_没有鸽子.png").convert("RGBA"), dib)]), dib)
 # 黑道和水道上下叠着：2014 行往上是黑道的洞壁，往下是水道。洞壁往右多画了 20，藏在半腰的崖后面
 CUT = 2014
-wall = flat([0, an[1], 1020, an[3]], [("黑道/5_洞壁.png", [-20, 1670]), ("黑道/8_脚下.png", [-20, 1670])])
+HOLE = {k: v for k, v in read(SRC / "洞口/位置.json").items() if k[0] != "_"}                      # 黑道两头的石壁和厚边（land/洞口.py）
+wall = flat([0, an[1], 1020, an[3]], [("黑道/5_洞壁.png", [-20, 1670]), ("洞口/2_洞口石壁.png", HOLE["2_洞口石壁"]["左上"]), ("黑道/8_脚下.png", [-20, 1670])])
 dark = tuple(int(v) for v in np.array(pic("黑道/5_洞壁.png"))[0, 0])
 b = np.array(wall); b[:1670 - an[1]] = dark; b[CUT - an[1]:] = 0
 five = flat([0, an[1], 1020, an[3]], [("水道/水道_5_崖身.png", [0, 1984])]); f = np.array(five); f[:CUT - an[1]] = 0
@@ -250,7 +251,8 @@ face = np.zeros((CUT - an[1], 1000, 4), np.uint8)
 for n in ("cliff", "main"):
     t = np.array(Image.open(END / f"{n}.png").convert("RGBA"))[an[1] - 1485:1984 - 1485]; m = t[..., 3] > 0; face[:t.shape[0], :t.shape[1]][m] = t[m]
 t = np.array(five)[1984 - an[1]:CUT - an[1], :1000]; face[1984 - an[1]:] = t
-face = Image.fromarray(face); box = face.getbbox()
+face = Image.fromarray(face); x, y = HOLE["3_洞外的崖_宽"]["左上"]; face.paste(pic("洞口/3_洞外的崖_宽.png"), (x, y - an[1])); box = face.getbbox()      # 上头原来只画到 x 260，换成画到 500 的：人往里走，镜头不用等崖淡完
+rim = {k: crop(f"洞口/{n}.png", n, HOLE[n]["左上"], z=["main", 8]) for k, n in (("inner", "5_崖柱厚边_里"), ("outer", "1_崖柱厚边_外"), ("east", "4_东口厚边"))}
 facade = dict(n="洞外的崖", pic=save(face.crop(box), OUT / "洞外的崖.png"), size=[box[2] - box[0], box[3] - box[1]], cells=1, at=[box[0], an[1] + box[1]], z=["main", 8])
 
 tub = dict(back=sheet([f"沟底/浮盆_{k}.png" for k in range(8)], "浮盆"), rim=sheet([f"会动的/木盆_前沿_{k}.png" for k in range(8)], "木盆前沿"), row=dong["木盆"]["前沿行"])      # tools/anqu_new.py 拿去
@@ -266,7 +268,7 @@ for v in D["views"]:
     else: v["back"] = 0
     views.append(v)
 gou = dict(at=AT, far=far, far_clip=[980, 0, 1780, 3153], far_until=2606, out=out, out_mask=dict(sheet(["沟底/外罩.png"], "外罩"), at=[1560, 2000]), way=way, lift=dict(place="凉沟码头", art="res://art/newlook/lianggou/吊篮"), water=water, anim=anim, still=still, wheel=wheel, lamp=lamp, leaves=leaves, fluff=fluff, tub=tub, curtain=dict(x=990, near=26, ms=[60, 110], pics=curtain),
-           front=front, facade=facade, peek=dict(at=J.N["出口台尖"], down=D["looks"][0]["down"], after=D["looks"][0]["after"]))
+           front=front, facade=facade, rim=rim, peek=dict(at=J.N["出口台尖"], down=D["looks"][0]["down"], after=D["looks"][0]["after"]))
 r = lambda q: [round(v) for v in q]
 bridges = [b for b in D["bridges"]] + [b for b in D["joins"]["bridges"] if b["kind"] != "lift"]
 acts = [dict(at="sand_lg_an/绞盘", flag="lg_sluice", kind="摇绞盘", run="sluice")]

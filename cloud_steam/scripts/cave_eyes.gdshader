@@ -2,7 +2,7 @@ shader_type canvas_item;
 render_mode unshaded, blend_premul_alpha;
 // 黑道两头的明暗（lianggou.gd 的 _draw_eyes）。坐标就是沟坐标。a = 压暗几成，rgb = 添上去的光。
 // 画的时候顶点颜色的红：1 = 洞外，0 = 洞里，两边顺着石头的轮廓分开，不是一条竖线。
-// 西口：人往里走，身后的崖跟着暗下去；洞口的光贴着地往里照一百多像素，一档一档暗。
+// 西口：人往里走，身后的崖跟着暗下去。洞口照进来的那片光画在石壁上了（洞口/2_洞口石壁），这里不再加。
 // 东口：眼睛习惯了黑，洞外先亮得发白，再收回正常；这时候洞里反过来变得很黑。
 uniform float inside = 0.0;      // 西口那块崖淡掉几成
 uniform float deep = 0.0;        // 从西口走进去几成
@@ -27,9 +27,6 @@ void fragment() {
 		if (outdoors) dark = steps(0.72 * deep);
 		else {
 			dark = steps(0.4 * inside * smoothstep(20.0, 150.0, x) * (1.0 - smoothstep(460.0, 640.0, x)));
-			float fall = (1.0 - smoothstep(10.0, 150.0, x)) * smoothstep(-4.0, 16.0, x);
-			float low = mix(0.12, 1.0, smoothstep(1730.0, 1880.0, p.y)) * (1.0 - smoothstep(1914.0, 1928.0, p.y));
-			light = vec3(0.25, 0.145, 0.05) * steps(fall * low * inside) * mix(0.45, 1.0, day);
 		}
 	} else if (outdoors) {
 		dark = steps(0.86 * dazed) * mix(0.4, 1.0, day);

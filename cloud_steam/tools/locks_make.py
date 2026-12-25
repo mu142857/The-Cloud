@@ -285,6 +285,12 @@ class Smoke:
         return out
 
 
+def shove(smoke, t, x, floor, seed, reach=60, lit=True, sides=(-1, 1)):
+    """东西落地，贴着地的浮尘往两边推开：一团接一团往外跑，越跑越慢、越小"""
+    for side in sides:
+        for k in range(4): smoke.puff(t + .055 * k, x + side * (10 + reach * (1 - math.exp(-.62 * k))), floor, seed + 3 * k + (side > 0), 24 - 4 * k, lit, .1 + .015 * k)
+
+
 def differ(a, b):
     """a 比 b 多画的、改了的那些像素"""
     a, b = (np.array(p.图()) for p in (a, b)); a[(a == b).all(2)] = 0; return a
@@ -343,6 +349,7 @@ def goods_stairs():
         for _ in range(7): x = q.uniform(376, 440); p.线([(x, ground - 1), (x + q.uniform(-5, 5), ground - q.uniform(2, 5))], "绳", 4.4)
     hay = ink.at("top", hay); lean = ink.at("top", lambda p: p.贴(J.木杆(37, 7, 11, v=3.3), 440, ground + .5, 52))
     END = -236; B = dict(s=-3.2, v=0.0, t=None); go, t, broke = [], 0.0, {}; split = .46; last = None
+    hits = []                                            # 一垛垛是第几秒摔到地上的
     fly = dict(t0=.12, dur=.34)                          # 楔子：顺着绳子飞上来，在桩子底下晃几下停住
     hang = lambda x, y, deg, mid: ink.at("top", lambda p: (J.桩子(p), J.吊(p, x, y, deg, [mid])))
     def wedge(t):
@@ -379,7 +386,7 @@ def goods_stairs():
                 y1 = ground - h1 - 12.5 * math.sin(math.radians(min(abs(a1), 90)))
                 if f < 1: (land if f > .5 else slide).append(ink.set("top" if f > .5 else z, ink.piece((k, sd), lambda: J.类[k](sd), deg + (a1 - deg) * f, light - .35), x0 + (x1 - x0) * f, y0 + (y1 - y0) * f * (.4 + .6 * f) - 7 * math.sin(math.pi * f)))
                 else:
-                    u["on"] = 2; u["t"] = t; r.cue.append([len(go), "wood_knock" if i in (1, 2, 3) else "pat"]); n = order.index(i); last = last or t + .1
+                    u["on"] = 2; u["t"] = t; hits.append(t); len(hits) in (1, 4, 7) and shove(floor, t, 404, ground, 20 + len(hits), 44 + 5 * len(hits)); r.cue.append([len(go), "wood_knock" if i in (1, 2, 3) else "pat"]); n = order.index(i); last = last or t + .1
                     floor.puff(t, x1, ground + n % 2, 6 + n % 3, 34, True) if n % 2 == 0 else floor.puff(t, x1 + 12, ground, 4, 26); bits.drop(t, x1, ground - 16, 5, ground, 14)
                     if i not in home: broke[i] = (t, x1, y1 - 8)
             if u["on"] == 2 and i in home: land.append((heap[i][0], heap[i][1], heap[i][2], heap[i][3] + (1 if t - u["t"] < .07 else 0)))
@@ -404,7 +411,11 @@ def goods_stairs():
         go.append(r.frame(it)); t += DT
         if len([1 for u in S.values() if u["on"] == 2]) == 7 and t > last + 1.5 and not floor.at(t) and not smoke.at(t) and wedge(t) == wedge(t + DT) == wedge(t + 4 * DT): break
     go.append(r.frame(base + [q for _, q in dirt] + [q for _, q in stuck] + [heap[i] for i in home] + [lean] + flat + crumbs + [hay] + [wedge(t)]))
-    r.cue[:0] = [[0, "small_click"], [5, "wood_knock"]]; r.more = dict(look=[560, 330], dx=18)
+    a, b = hits[0], hits[-1]; n = lambda t0, t1: max(rnd((t1 - t0) * 10), 1); near = lambda who, doing, t, *q: [who, doing, round(t, 2), [list(v) for v in q]]
+    r.cue[:0] = [[0, "small_click"], [5, "wood_knock"]]; r.more = dict(look=[560, 330], dx=18, startle=[
+        near("sand_porter", "hitch", a - .4, (18, 4), (10, 1), (11, n(a, b + .25)), (10, 1), (18, 8), (0, 3)),                          # 驼叔：扭头，蹲下去，再扭头看一眼
+        near("sand_counter", "count", a - .1, (10, 1), (14, n(a, b + .5)), (10, 6), (0, 3)),                                            # 缸婆：手缩回缸里，瞪着眼；没事了再伸出来
+        near("sand_erkeng", "eat", .3, (2, n(.3, b + .9)), (0, 2)), near("sand_yange", "roll", a, (5, 2), (4, 1), (5, 3), (4, 2), (0, 3))])      # 二坑：不吃了，抬着头；檐哥：腿一抽，接着睡
     r.spots = [dict(kind="搬一块坯", dx=-14, **{"try": "lift"}, look=[590, 270])]
     return r, dict(shut=shut, go=go, open=[go[-1]], no=no, lift=lift_)
 
@@ -582,6 +593,7 @@ def well_lid():
     tied = [[(X0 + z, TOP_), (X0 + z, RIM + 2), (X0 + z, RIM + 8)] for z in (-18, -16, 16, 18)]; pose = [[five(v) for v in g] for g in (tied, loose1, [loose2[0]] * 2 + [loose2[1]] * 2, [W_.留绳[0]] * 2 + [W_.留绳[1]] * 2)]
     def cords(t): u = float(np.interp(t, [.08, .24, .5, 1.3, 1.7], [0, 1, 2, 2, 3])); k = min(int(u), 2); return [[tuple(v) for v in a + (b - a) * (u - k)] for a, b in zip(pose[k], pose[k + 1])][::1 if u < 2 else 2]
     for t0, x, y, sd, wide, lit in ((.1, X0 + 18, RIM, 4, 16, False), (.62, X0 - 10, RIM, 4, 16, False), (.92, X0 - 14, RIM, 4, 18, False), (1.2, 2868, slope(2868), 5, 24, True), (1.24, 2856, slope(2856), 6, 18, True), (hit, 2840, slope(2840), 5, 28, True)): smoke.puff(t0, x, y, sd, wide, lit)
+    for k, x in enumerate((2822, 2808, 2797)): smoke.puff(hit + .06 + .06 * k, x, slope(x), 11 + k, 20 - 4 * k, True, .11 + .015 * k)      # 坡上的浮尘往下坡那边推开
     bits.drop(.95, 2935, RIM + 12, 9, -1396, 8); bits.drop(hit, 2838, slope(2838) - 4, 9, slope(2838), 26)
     go = []
     for k in span(2.7):
@@ -604,7 +616,10 @@ def well_lid():
         go.append(r.frame(mouth(lx + 24.5 if t > .35 else 9999, 1 if .1 < t < .5 else 0) + [at(f_)] + smoke.at(t) + bits.at(t)))
     done = at(lambda p: p.盖(W_.通了()[0])); go.append(r.frame([done]))
     r.cue += [[2, "small_click"], [12, "cup_clink"], [14, "chair_drag"], [30, "pat"], [36, "wood_knock"], [45, "tools_clink"]]
-    r.more = dict(look_no=[2940, -1500], light="深井"); return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
+    r.more = dict(look_no=[2940, -1500], light="深井", startle=[
+        ["sand_roper", "tug", .5, [[3, 4], [0, 14], [1, 2], [0, 6]]], ["sand_roper", "sit", .5, [[11, 4], [15, 14], [11, 6]]],                    # 绳姨站在井口东边：松了手抬头看桌子冲下去
+        ["sand_canalkid", "brave", 1.1, [[11, 3], [12, 2], [11, 3], [14, 8], [2, 7], [0, 3]]], ["sand_canalkid", "wait", 1.1, [[24, 14], [22, 3]]]])      # 小渠在井底：渣子掉下来先抱头，再仰着看那片光
+    return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
 
 
 # ---------------------------------------------------------------- 10 桥面上的活板
@@ -667,7 +682,7 @@ def goods_lift():
     slack = [(LAND + .06, [(rt, wy), (8184, 338), (8203, 372), (hx - 1, hy - 23)]), (LAND + .2, [(rt, wy), (rt + 1, 352), (8190, 378), (8206, 376), (hx - 1, hy - 28)]), (LAND + .55, [(rt, wy), (rt - .6, 358), (8181, 379), (8192, 388), (8204, 385), (hx - 1, hy - 25)]), (LAND + .95, last)]
     def rope_at(rows, t):
         T_ = [q[0] for q in rows]; k = max(min(int(np.searchsorted(T_, t, "right")) - 1, len(rows) - 2), 0); f = ease(min(max((t - T_[k]) / (T_[k + 1] - T_[k]), 0), 1)); a, b = (eight(rows[k + i][1]) for i in (0, 1)); return [tuple(v) for v in a + (b - a) * f]
-    for k in (-1, 1): smoke.puff(LAND, hx + k * 17, hy, 6 + k, 18, True, .11)
+    for k in (-1, 1): smoke.puff(LAND, hx + k * 7, hy, 6 + k, 14, True, .09); shove(smoke, LAND + .1, hx + k * 14, 446, 12 + 5 * k, 20, True, (k,))      # 箱面窄，只扬一小团；震下来的在台板上往两边推开
     bits.drop(.1, 8180, 356, 6, 446, 8); bits.drop(.42, 8192, 380, 7, 446, 12); bits.drop(LAND, hx, hy - 22, 12, hy, 24); go = []
     stop_ = at(B.疙瘩); wisps = at(lambda p: B.绳道(p, [(8211, 416), (8208, 421), (8211, 427), (8209, 432)], 2, 3.4))
     for k in span(2.3):
@@ -764,7 +779,7 @@ ROAD = dict(
 
 def main(only):
     more, p = {}, ROOT / "data/maps/sand_locks.json"
-    if p.exists(): more = {a["flag"]: {k: v for k, v in a.items() if k.startswith("look") or k in ("hang", "box", "dx", "wait", "early", "near", "light", "unlock")} for a in json.loads(p.read_text())["actions"] if "of" not in a}
+    if p.exists(): more = {a["flag"]: {k: v for k, v in a.items() if k.startswith("look") or k in ("hang", "box", "dx", "wait", "early", "near", "light", "unlock", "startle")} for a in json.loads(p.read_text())["actions"] if "of" not in a}
     spots = {}
     if p.exists():
         for a in json.loads(p.read_text())["actions"]: "of" in a and spots.setdefault(a["of"], []).append({k: a[k] for k in ("kind", "dx", "try", "take", "look") if k in a})
