@@ -164,8 +164,13 @@ func _hide_test() -> void:
 	for room: String in rooms:
 		for x: float in SPOTS.get(room, [200.0, 420.0, 760.0]):
 			_enter(room, x)
-			await get_tree().process_frame
 			var h := hero as HeroHide
+			var still := 0                       # 刚放下来身子还在找高低，等它站稳；这里的帧比真时间快，不能只数帧
+			for i in 1500:
+				await get_tree().process_frame
+				still = still + 1 if absf(h._vy) < 1.0 and absf(h._goal_y - h._y) < 1.0 else 0
+				if still > 40:
+					break
 			var at := h.position
 			_toggle()
 			for i in 3000:                      # 变形在后台线程里算，这里的帧可能跑得比真时间快
@@ -178,11 +183,22 @@ func _hide_test() -> void:
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png("%s/%s_%04d.png" % [shots, room, x])
 				continue
+			if h is HeroOcto and shots == "" and not h.pose in HeroOcto.STICK:      # 先慢慢走一段再出来
+				for i in 90:
+					h.sneak = 1
+					h._hold(1.0 / 60.0)
+				h.sneak = 0
+				at = h.position
 			_toggle()
+			var far := 0.0                       # 变回来以后，触手尖离身子最远多少：不能被扯回原来的地方去
 			for i in 100:
 				await get_tree().process_frame
+				if h is HeroPose and h.state == HeroHide.FREE:
+					for l in h.legs:
+						far = maxf(far, absf(l.tip.x - h.position.x))
+			ok = ok and far < 48.0
 			ok = ok and h.state == HeroHide.FREE and h._view.visible and h._spr.visible and absf(h.position.x - at.x) < 2.0 and absf(h.position.y - at.y) < 24.0      # 站在楼梯上，身子的高低会跟着脚慢慢找，刚跑上去时差得更多
-			print("HERO_HIDE %s %d %s %s 状态%d %s" % [room, x, h.last.get("kind"), h.around() if h is HeroPose else "", h.state, "ok" if ok else "BAD"])
+			print("HERO_HIDE %s %d %s %s 触手%d 状态%d %s" % [room, x, h.last.get("kind"), h.around() if h is HeroPose else "", far, h.state, "ok" if ok else "BAD"])
 			bad += 0 if ok else 1
 	print("HERO_HIDE_QA ", "PASS" if bad == 0 else "FAIL %d" % bad)
 	get_tree().quit(bad)

@@ -569,7 +569,7 @@ func _body(blobs: Array, o: Vector2, k: float) -> void:
 
 ## 帽子和脸。flat：帽顶压掉几行；bald：帽子摘了，光头鼓多高
 func _head_soft(at: Vector2i, hat: Vector2i, flat: int, bald: float, no_hat: bool, neck: bool) -> void:
-	if hat.y < -2 or no_hat:
+	if hat.y < 0 or no_hat:
 		var up := maxf(bald, 13.5)
 		for y in range(19 - int(up), 20):
 			for x in range(24, 50):

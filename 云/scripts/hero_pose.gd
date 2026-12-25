@@ -127,7 +127,33 @@ func hide_now() -> void:
 func come_out() -> void:
 	if state in [CURLING, HIDDEN]:
 		_back = 1.0 if _p > T_DUCK + T_HOLD + T_SNAP else clampf(_p / (T_DUCK + T_HOLD + T_SNAP), 0.2, 1.0)
+		if _back >= 1.0:
+			_plant()
 		state = OPENING
+
+
+## 变回来之前，六条触手在脚下重新扒好。不然它们还记着摆姿势之前扒的地方，一站起来就被扯回后面去，再一条条收回来
+func _plant() -> void:
+	vel = 0.0
+	_idle_t = 0.0
+	_bob = 0.0
+	_bob_v = 0.0
+	_from.clear()
+	for l in legs:
+		var gx := position.x + l.root.x * 2.6 * facing
+		var g := _drop(gx, position.y - 30.0, 80.0)
+		l.tip = Vector2(gx, position.y if is_nan(g) else g)
+		l.from = l.tip
+		l.goal = l.tip
+		l.t = 0.0
+		l.st = GRIP
+		l.nodes.fill(l.tip)
+		for k in 10:
+			_bend(l, 0.05)
+		var a: Array = []
+		for n: Vector2 in l.nodes:
+			a.append(Vector2((n.x - position.x) * facing, n.y - position.y))
+		_from.append(a)
 
 
 func _process(delta: float) -> void:
@@ -469,7 +495,7 @@ static func _is_hat(x: int, y: int) -> bool:
 func _head_at(h: int, head: Vector2, hat: Vector2) -> void:
 	var at := Vector2i(LO.x - FOOT.x + roundi(head.x), LO.y - h - NECK + 1 + roundi(head.y))
 	var ho := Vector2i(hat.round())
-	if ho.y < -2:                                   # 帽子拿开了：光头，和脸同一套肤色
+	if ho.y < 0:                                    # 帽子拿开了：光头，和脸同一套肤色
 		for y in range(4, 20):
 			for x in range(24, 50):
 				var w := Vector2((x - 36.5) / 11.5, (y - 19.0) / 13.5)
