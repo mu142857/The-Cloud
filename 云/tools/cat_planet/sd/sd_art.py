@@ -182,7 +182,7 @@ def mid():
 def profile(X):
     gy = G + 4 * wave(X, 170, 21) + 1.2 * wave(X, 41, 22)
     gy = gy - 9 * .5 * (1 + np.cos(np.pi * np.clip(np.abs(X - 150) / 150., 0, 1)))       # 铲子脚下积起来的砂
-    for px, pw, pd in ((598, 70, 7),):                                                   # 流砂眼：一个很浅的碟子
+    for px, pw, pd in ((630, 70, 7),):                                                   # 流砂眼：一个很浅的碟子
         t = np.clip((pw - np.abs(X - px)) / 16., 0, 1); t = t * t * (3 - 2 * t)
         gy = gy + pd * t
     return gy
@@ -388,42 +388,49 @@ def build():
     c.put(gm & (cellrand(X // 2, Y // 2, 84) < .003) & (d > 4), CLUMP, 0)
     gi = lambda x: int(gy[0, x])
     # 流砂眼：砂打着旋慢慢往下漏
-    ex, ey = 598, gi(598) + 17
+    ex, ey = 630, gi(630) + 17
     rr = np.hypot((X - ex) / 3.4, (Y - ey)); th = np.arctan2((Y - ey) * 3.4, X - ex)
     eye = gm & (rr < 17) & (d > 1)
     c.add(eye & (((rr * 1.0 + th * 1.9).astype(int)) % 4 == 0), -1.)
     c.add(eye & (rr < 9), -1.); c.add(eye & (rr < 4.5), -1.5); c.add(eye & (rr < 2), -1.5)
     c.add(gm & (rr >= 17) & (rr < 18.2) & (Y < ey), 1.)
-    # 半埋的风化石像：一颗巨大的石头猫头，只露出眼睛以上
-    bx, by = 432, gi(432)
-    P = lambda pts: [(bx + x, by + y) for x, y in pts]
-    earL = c.poly(P([(-47, -30), (-41, -76), (-34, -70), (-14, -48)]))
-    earR = c.poly(P([(14, -48), (31, -66), (36, -58), (41, -61), (44, -50), (47, -30)]))            # 右耳断了一截
+    # 半埋的风化石像：一颗巨大的石头猫头，只露出眼睛以上。和猫砂铲一样大，棱角都被风磨圆了
+    bx, by, S = 452, gi(452) + 4, 1.6
+    P = lambda pts: [(bx + x * S, by + y * S) for x, y in pts]
+    earL = c.blob(P([(-48, -28), (-46, -52), (-41, -70), (-36, -68), (-24, -54), (-12, -46)]), 10)
+    earR = c.blob(P([(12, -46), (24, -56), (31, -63), (37, -58), (43, -57), (47, -44), (48, -28)]), 10)      # 右耳断了一截，断口也磨圆了
     head = c.poly(spline(P([(-54, 12), (-55, -16), (-47, -38), (-27, -51), (0, -55), (27, -51), (47, -38), (55, -16), (54, 12)]), False, 12))
-    st = (head | earL | earR) & ~gm
-    rl = relief(head | earL | earR, 20, 1.4)
-    kk = q(3.4 * rl + 1.0 - 1.2 * np.clip((X - bx) / 55., -1, 1)) - 1. * spots(X, Y, 11, 7, 51, .56) - 1. * (spots(X, Y, 26, 2, 52, .62) & (Y.astype(int) % 5 == 0))
-    kk = kk + 1. * (cellrand(X, Y, 55) < .03) - 1. * (cellrand(X, Y, 56) < .05)                   # 石头的麻点
+    full = head | earL | earR
+    st = full & ~gm
+    rl = relief(full, 30, 2.4)
+    side = np.clip((X - bx) / (55. * S), -1, 1)
+    kk = q(3.6 * rl + .9 - 1.3 * side - .8 * np.clip((Y - by + 30 * S) / (40. * S), 0, 1))
+    kk = kk - 1. * spots(X, Y, 28, 16, 51, .60)                                                   # 大块的旧水渍
+    lay_ = ((Y + 3 * wave(X, 50, 52)).astype(int) % 13 == 0) & (wave(X + Y * 2, 60, 59) > .05)
+    kk = kk - 1. * lay_                                                                         # 风顺着吹出来的几道横槽，断断续续
     c.put(st, STONE, kk)
-    for sx in (-1, 1):                                                                       # 耳朵里的凹
-        inn = c.poly(P([(sx * 40, -36), (sx * 38, -62 if sx < 0 else -54), (sx * 22, -45)])) & st
+    und = st & (Y > by - 7 + 2 * wave(X, 23, 60)) & (Y > gy - 9)                                 # 贴着砂面被掏进去的一圈
+    c.add(st & (Y > gy - 8 + 2 * wave(X, 23, 60)), -1.5)
+    for sx in (-1, 1):
+        inn = shrink(earL if sx < 0 else earR, 6) & ~grow(head, 3) & st                          # 耳朵里的凹
         c.add(inn, -2.); c.add(inn & ~np.roll(inn, 1, 0) & ~np.roll(inn, 1, 1), -1.)
-        c.put(inn & (Y > by - 42 + wave(X, 4, 57)), SAND, 0)                                 # 耳朵里积的砂
-        # 闭着的眼：一道往下弯的深槽，槽下沿一道亮边
-        ex = bx + sx * 25
-        eye_ = c.curve([(ex - 11, by - 22), (ex - 5, by - 17), (ex + 5, by - 17), (ex + 11, by - 22)], 2) & st
-        c.add(eye_, -3.); c.add(np.roll(eye_, 2, 0) & st & ~eye_, 1.)
-        brow = c.curve([(ex - 13, by - 31), (ex, by - 35), (ex + 13, by - 30)], 1) & st; c.add(brow, 1.); c.add(np.roll(brow, 1, 0) & st & ~brow, -1.)
-    c.add(c.rect(bx - 1, by - 52, bx, by - 40) & st, -1.); c.add(c.rect(bx - 6, by - 50, bx - 5, by - 42) & st, -1.); c.add(c.rect(bx + 4, by - 50, bx + 5, by - 42) & st, -1.)   # 额头三道纹，快磨平了
-    nose = c.poly(P([(-6, -8), (6, -8), (0, 0)])) & st; c.add(nose, -1.); c.add(c.rect(bx - 6, by - 9, bx + 6, by - 9) & st, 1.)
-    crack = c.line(P([(30, -52), (27, -44), (31, -37), (26, -28), (29, -20), (24, -10), (27, 2)]), 1) & st; c.add(crack, -3.)   # 一道从断耳裂下来的缝
+        if inn.any(): c.put(inn & (Y > np.nonzero(inn)[0].max() - 4 + wave(X, 4, 57)), SAND, 0)   # 耳朵里积的砂
+        ex = bx + sx * 25 * S                                                                   # 闭着的眼：一道往下弯的浅槽，磨得只剩一半深
+        eye_ = c.curve([(ex - 17, by - 22 * S), (ex - 8, by - 16 * S), (ex + 8, by - 16 * S), (ex + 17, by - 22 * S)], 3) & st
+        c.add(eye_, -2.); c.add(shrink(eye_, 1), -1.); c.add(np.roll(eye_, 3, 0) & st & ~eye_, 1.)
+        brow = c.curve([(ex - 20, by - 31 * S), (ex, by - 36 * S), (ex + 20, by - 30 * S)], 2) & st; c.add(brow, 1.); c.add(np.roll(brow, 2, 0) & st & ~brow, -1.)
+    for dx, l in ((-9, 13), (0, 18), (9, 13)):                                                  # 额头三道纹，快磨平了
+        c.add(c.rect(bx + dx, by - 52 * S, bx + dx + 1, by - 52 * S + l) & st, -1.)
+    nose = c.blob(P([(-7, -9), (7, -9), (2, -1), (-2, -1)]), 8) & st; c.add(nose, -1.); c.add(edge(nose, 0, -1), 1.)
+    crack = c.line(P([(31, -60), (27, -46), (31, -37), (26, -28), (29, -20), (24, -10), (27, 2)]), 1) & st; c.add(crack, -3.)   # 一道从断耳裂下来的缝
+    c.add(np.roll(crack, -1, 1) & st & ~crack, 1.)
     c.add(c.line(P([(26, -28), (18, -25), (15, -19)]), 1) & st, -2.)
-    chip = c.poly(P([(-55, -14), (-48, -20), (-45, -8), (-54, -2)])) & st; c.add(chip, -2.)                                   # 左脸崩掉的一块
-    cap = st & (Y < by - 49 + 3 * np.abs(X - bx) / 20.) & (np.abs(X - bx) < 20); c.put(cap, SAND, 1)                          # 头顶上落的砂
-    drift = (Y >= by - 20 + (X - bx + 62) * .55 + 2 * wave(X, 9, 53)) & (X < bx - 20) & (X > bx - 70) & ~gm                   # 迎风那边堆上来的砂
-    c.put(drift, SAND, q(.6 + .4 * bnoise(X, Y, 30, 4, 58)) + 1. * (drift & ~np.roll(drift, 1, 0)))
+    chip = c.blob(P([(-55, -15), (-47, -21), (-43, -10), (-53, -2)]), 8) & st; c.add(chip, -2.); c.add(edge(chip, 1, 1), 1.)     # 左脸崩掉的一块
+    cap = st & (Y < by - 51 * S + 4 * np.abs(X - bx) / 30.) & (np.abs(X - bx) < 34); c.put(cap, SAND, 1)                        # 头顶上落的砂
+    drift = (Y >= by - 34 + (X - bx + 62 * S) * .5 + 2 * wave(X, 9, 53)) & (X < bx - 30) & (X > bx - 75 * S) & ~gm              # 迎风那边堆上来的砂
+    c.put(drift, SAND, q(.6 + .3 * bnoise(X, Y, 40, 5, 58)) + 1. * (drift & ~np.roll(drift, 1, 0)))
     # 一截露出砂面的旧排气管：管口有暖光
-    px = 318; py = gi(px)
+    px = 300; py = gi(px)
     pipe_ = c.poly([(px - 8, py + 4), (px - 3, py - 17), (px + 13, py - 14), (px + 9, py + 4)]) & ~gm
     c.put(pipe_, TECH, np.where(X < px, 1., np.where(X > px + 6, -1., 0.)) - 1. * spots(X, Y, 4, 5, 54, .6))
     mouth = c.ell(px - 4, py - 20, px + 14, py - 12); c.put(mouth, TECHD, -1); c.put(c.ell(px - 1, py - 19, px + 11, py - 14), WARMD, 0); c.put(c.ell(px + 2, py - 18, px + 8, py - 15), WARM, 0)
