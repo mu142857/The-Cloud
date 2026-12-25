@@ -373,7 +373,7 @@ def tool_room(c, inn):
     for x in (562, 740):                                                         # 两头拐进墙里
         c.put(c.rect(x, 147, x + 3, 150), DARK, 1)
     valve_wheel(c, 601, 118, 14)
-    for x, k in ((632, 0), (668, 0), (704, 0)):
+    for x, k in ((668, 0), (704, 0)):
         small_valve(c, x, 134)
     c.put(c.rect(698, 129, 710, 130), BRASS, 2)                                   # 第三个把手是黄铜的，拧得发亮
     # 「别拧」：越贴越多
@@ -382,7 +382,6 @@ def tool_room(c, inn):
     note(c, 571, 118, 12, 9, PAPERP, 3, tilt=1)
     note(c, 574, 130, 11, 8, PAPER, 4, tilt=-1, tape=False)
     note(c, 618, 116, 9, 8, PAPERY, 5)
-    note(c, 622, 148, 21, 11, PAPER, 6, tilt=1, cross=True)
     note(c, 655, 148, 28, 16, PAPERY, 7, tilt=-1, words='别拧')
     note(c, 643, 108, 30, 16, PAPERP, 8, tilt=1, words='也别')
     note(c, 691, 149, 28, 16, PAPER, 9, tilt=1, words='拧吧')
