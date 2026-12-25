@@ -39,6 +39,7 @@ const KILN := "sand_yaopo/yao"      # 凉了的窑：矮 9～22 格，摊平了�
 const STOOP := [66, 57, 51, 46, 41, 36, 31]      # 进矮门弯腰弯到第几格，帽顶离脚底多高。图是 hero.png 第 7 行，../云/art/sand_town/主角/_design/stoop_sim.py 画的
 const SQUAT := 5                     # 蹲着拽弯到第几格
 const PEGS := [-1172, -1160, -1149, -1138, -1127, -1119, -1109]      # 凉沟码头柱子上的脚蹬，照图量的（世界坐标）
+const VINE := [-1208, -1198, -1190, -1179, -1171, -1160, -1148, -1140, -1129, -1117, -1109, -1098, -1089, -1080]      # 凉沟缝口那根粗藤上的抓手（世界坐标，云/art/sand_town/凉沟/缝藤/位置.json）
 const PRESS := [27, 23, 16, 13, 11]              # 弯到这一格，搭着门框的触手尖离脚底多高
 const SQUASH := [0, 2, 4, 6, 7, 8, 9]             # 弯到这一格，下摆往下坐几格
 const FOLD := [45, 34, 50, 38, 31, 42, 48]      # 坐低的时候先叠掉大衣哪几行
@@ -769,6 +770,10 @@ func _rungs() -> void:
 	if str(l.get("a", "")).ends_with("脚蹬口"):               # 一根独柱子，两边钉着脚蹬：触手缠柱子，手抓脚蹬
 		b.half = 0.0
 		for y: int in PEGS: b.rungs.append(float(y))
+		return
+	if str(l.get("a", "")).ends_with("缝口"):                 # 一根粗藤：也是缠着正中，手抓藤上的疙瘩
+		b.half = 0.0
+		for y: int in VINE: b.rungs.append(float(y))
 		return
 	var all: Array = player.area.hangs.duplicate()
 	if player.area.gou and player.area.gou.get("hang"): all.append(player.area.gou.hang)
@@ -2071,7 +2076,7 @@ static func _compute(job: Dictionary, out: Dictionary) -> void:
 	if job.has("prop"): got = {"img": MIMIC._on_canvas(job.prop if job.has("own") else MIMIC.resize(job.prop)), "kind": "prop", "id": job.prop_id, "x": job.prop_x, "size": job.prop.get_size()}
 	elif job.has("mound"): got = {"img": MIMIC._mound(job.src, job.src_off, job.x, job.ground_fn, flat, false), "kind": "ground", "x": job.x, "size": Vector2i.ZERO}
 	else: got = MIMIC.grab(job.src, job.src_off, job.x, job.ground_fn, flat, job.src_repeat)
-	var goal := MORPH.tidy(got.img)                           # 缩小以后散出去的碎块不要
+	var goal: Image = got.img
 	var soft: bool = got.get("kind", "") == "ground"          # 土包跟着坡走；东西站直了，底下埋进坡里
 	var aim := MORPH.aim_of(goal, job.land, soft)
 	var more := 0

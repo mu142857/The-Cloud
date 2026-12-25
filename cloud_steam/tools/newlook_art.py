@@ -25,7 +25,10 @@ LONGER = {"瓦匠家靠墙的长梯": (13, 20)}        # 新屋顶高了，梯�
 HOLD = {}      # 写法 {("sand_huaishu", "cliff"): "为什么"}。 云/ 里的新图还没过，游戏里先用原来那张。过了就把那一行删掉
 bad, keep, wrote = [], set(), 0
 fresh.SINK.clear()                                       # 这里核对的是摆的位置，不算斜坡上往下沉的那几像素
-thing = lambda n: next((q for q in (HOUSE / f"屋里的东西/{n}.png", SRC / f"小物件/{n}.png") if q.exists()), SRC / f"小物件/{n}.png")
+thing = lambda n: next((q for q in (SRC.parent / f"屋里摆设/{n}.png", HOUSE / f"屋里的东西/{n}.png", SRC / f"小物件/{n}.png") if q.exists()), SRC / f"小物件/{n}.png")
+
+
+ROOMY = {q["id"]: q["size"] for q in json.loads((SRC.parent / "屋里摆设/件.json").read_text())}      # 屋里自家的东西（sand-things），摆哪儿写在 sand_new.json 的 more
 
 
 def take(src, blk, name, like=None, change=None):
@@ -39,6 +42,7 @@ def take(src, blk, name, like=None, change=None):
         if "/" in name and p.exists(): keep.add(p)       # 云/ 里没有原稿、直接画进游戏的小物件（赶集路的瓦罐堆）：留着，别当废图删了
         return False
     if (blk, name) in HOLD and p.exists(): keep.add(p); print(f"{blk}/{name} 先不换：{HOLD[blk, name]}"); return True
+    if src.parent.name == "屋里摆设": like = ROOMY[src.stem]
     if not like and not old.exists(): return False
     im = Image.open(src).convert("RGBA")
     like = like or Image.open(old).size

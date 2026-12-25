@@ -1,0 +1,17 @@
+"""墙脚的水印、药渣、谷壳、沙子（sand-houses 的 待审/墙根/<块>/<屋>/贴片.png）贴到游戏里的前墙上。大小和前墙一样，只有改过的格子不透明。
+要在 door_walls.py 后头跑：茶馆、药铺、写信的把墙补到台面，多的那两行会让它照旧轮廓切掉。重跑多少遍都一样。"""
+from pathlib import Path
+from PIL import Image
+import moved
+
+HERE = Path(__file__).resolve().parent.parent
+SRC = moved.ART / "沙漠房子/待审/墙根"
+# 审过的才写进来：第 1 轮十家
+OK = ("sand_ji_x4/cha", "sand_ji_x3/yao", "sand_ji_x2/xin", "sand_ji_s2/bu", "sand_ji_s3/zhan", "sand_ji_s4/liang2", "sand_ji_s3/gu", "sand_ji_s4/cai", "sand_ji_x3/bie", "sand_qu_s3/xie")
+for p in (q for k in OK for q in (SRC / k / "贴片.png", SRC / k / "探到地面.png") if q.exists()):      # 探到地面 = 土往地面上摊的一两行，跟墙一起淡，要叠在贴片后头
+    b, h = p.parts[-3:-1]; to = HERE / f"art/newlook/areas/{b}/houses/{h}/前墙.png"
+    a, w = Image.open(moved.held(p)).convert("RGBA"), Image.open(to).convert("RGBA")
+    assert a.size == w.size, (b, h, a.size, w.size); assert set(a.getchannel("A").tobytes()) <= {0, 255}, f"{p} 有半透明的像素"
+    new = w.copy(); new.alpha_composite(a); n = sum(x != y for x, y in zip(new.get_flattened_data(), w.get_flattened_data()))
+    if n: new.save(to)
+    print(f"{b}/{h} {p.stem}：{n} 格")

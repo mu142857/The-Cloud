@@ -2,6 +2,7 @@ shader_type canvas_item;
 render_mode unshaded;
 // 飞碟来了，颜色从它那一头开始抽走，暖黄褪成灰褐；只有它的灯底下还有颜色。盖一屏，读的是已经画好的画面。算法和 tools/drone_look.py 的 drain 一样。
 #include "res://scripts/drone.gdshaderinc"
+uniform float eyed = 1.0;                      // 0 = 栽下来了（drone.gd 的 DOWN）：眼睛没了，那一小圈不再留着亮
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform float much = 0.0;     // 有多近，0～1
 uniform float blink = 0.0;    // 铃响那一下整屏暗几成，像灯泡闪了一下。灯底下和她身上也一起暗
@@ -59,7 +60,7 @@ void fragment() {
 	o *= 1.0 - near_dark * much * (1.0 - smoothstep(40.0, 320.0, d));
 	o *= 1.0 - corners * much * smoothstep(0.55, 1.3, length((p - corner - vec2(240.0, 135.0)) / vec2(240.0, 135.0)));
 	vec3 b = beam(p);
-	float keep = max(clamp(max(b.x * 1.5, b.y), 0.0, 1.0) * kept * power, step(length((p - lens - vec2(0.0, 2.0)) * vec2(1.0, 1.2)), 11.0) * smoothstep(0.35, 0.55, max(c.r, max(c.g, c.b))));      // 眼睛自己是亮的；前景的布挡在前头时，布照样抽掉颜色
+	float keep = max(clamp(max(b.x * 1.5, b.y), 0.0, 1.0) * kept * power, eyed * step(length((p - lens - vec2(0.0, 2.0)) * vec2(1.0, 1.2)), 11.0) * smoothstep(0.35, 0.55, max(c.r, max(c.g, c.b))));      // 眼睛自己是亮的；前景的布挡在前头时，布照样抽掉颜色
 	keep = max(keep, her_kept * (1.0 - smoothstep(0.85, 1.25, length((p - her + vec2(0.0, 10.0)) / vec2(10.0, 12.0)))));
 	COLOR = vec4(mix(o, c, keep) * (1.0 - blink), 1.0);
 }

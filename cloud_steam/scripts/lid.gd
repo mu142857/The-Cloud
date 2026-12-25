@@ -387,6 +387,7 @@ func _pop() -> void:
 	var thud: float = float(spec.pop.thud)
 	if st >= float(spec.pop.fall) and not _sunk:         # 这会儿在画面外：挪到坡后头那一层，再掉下来
 		_sunk = true
+		if _near(_v(spec.door)): law.sfx("tools_clink", 0.8, -6.0)      # 打着滚往下掉
 		if is_instance_valid(_drone): for n: Node2D in [_drone._wire, _drone._eye, _drone._hull]: n.z_index = _far.z_index - 1
 	if st >= thud and _tick < 50.0:                      # 掉到坡后头去了
 		if is_instance_valid(_drone): for n: Node2D in [_drone._wire, _drone._eye, _drone._hull]: n.visible = false

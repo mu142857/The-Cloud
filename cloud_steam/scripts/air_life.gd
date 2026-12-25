@@ -1,6 +1,6 @@
 extends Node2D
 ## 活气：烟囱的烟、面铺锅上的白气、偶尔飞过的一群鸟、飘过去的草籽、光束里的尘。air.gd 建两个：远的画在世界后面，近的画在人前面。
-## 每 0.1 秒重画一次。位置全是「现在第几秒」的函数（只有鸟记着什么时候飞的），所以走远了不用管。和 tools/air_look.py 的同名函数算法一样。
+## 每 0.1 秒重画一次。位置全是「现在第几秒」的函数（只有鸟记着什么时候飞的，草籽跟着风，走了多远是 air.gd 攒的），所以走远了不用管。和 tools/air_look.py 的同名函数算法一样。
 
 const CELL := 40
 const MID := [206.0, 236.0]          # 烟、汽那两行大概多亮：图只能乘颜色，用它换算「混进空气的颜色」
@@ -160,7 +160,7 @@ func _seeds(t: float, cam: Vector2) -> void:
 	var c := Color8(255, 248, 228) * lerpf(1.0, 0.8, air.now["底"])
 	var clear := _clear(cam)
 	for i in int(k["颗"]):
-		var x := floorf(fposmod(_h(i + 20) * 560.0 + t * lerpf(k["快"][0], k["快"][1], _h(i)) - (cam.x + air.lap) * 0.9, 560.0) - 40.0) + cam.x
+		var x := floorf(fposmod(_h(i + 20) * 560.0 + air.blown * lerpf(k["快"][0], k["快"][1], _h(i)) - (cam.x + air.lap) * 0.9, 560.0) - 40.0) + cam.x
 		var y := floorf(60.0 + _h(i + 31) * 150.0 + 9.0 * sin(t * 0.7 + i * 2) - 4.0 * sin(t * 1.9 + i)) + cam.y
 		if air.under(Vector2(x, y + 6.0)) > 0.0 or y > air.ground_y(x) - 6.0: continue
 		var k_ := _over(clear, Vector2(x, y))

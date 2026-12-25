@@ -13,6 +13,7 @@ extends Node2D
 ##   data/locks/ 里另外两样：side 旁边自己动的小件 {名字: {layer, frames, in 还在 / out 正在倒 / gone 倒完, start 主卷打通时第几秒跟着倒（有 flow / flowed 的放这两段：让土冲下去）, near 站在跟前才放, behind 压在主卷底下}}；tie 拴在绳梯上的那根绳，打通以后跟着梯子晃（写法看最下面的 Tie）；cues 除了 go，别的几段的声音（shut 的只有人在堵着的那头听得见）。
 ##   tie 按住打结（老吊桥西头），{post 绳子从桩上哪儿拿（镇坐标）, sec 按住几秒, open 哪条路早就通了就不用打}。粗绳太高够不着，把桩上那截绳甩上去套住、拽紧（Toss）。松手、挨了照、滑子在外头都打不上；打好了记自己的 flag，绳子以后一直拴着。
 ##   need 先得有哪个 flag 才肯：没有就放 refuse 那一段，refuse = {seq, who 说话的人头在哪（镇坐标，脚底）, say 哪个词, at 第几秒喊, look 第几秒镜头去看绳上那只滑子, till 看到第几秒}。say 肯了以后说哪个词 [第几秒, 词]。
+##   call（带 of）从对面叫他放：站在另一头也能打通，放的是主卷的 go，自己没有图。after 先得有哪个 flag 才轮到它；say [第几秒, 哪个词, 声音从哪儿来]（镇坐标，人在画面外头，话贴着那边）。
 ## 写了 run 的不放这里的图，交给凉沟（lianggou.gd 的 run）：摇绞盘开水闸、松开菜筐的刹车。放完它自己记 flag。
 ## 哪条路堵着：那条路写 requires = flag。路在别的块里、不想动它的 walk.json，就在大地图里写 locks: [{a, b, requires}]。
 
@@ -86,11 +87,11 @@ func _shine() -> void:
 		var k := lit(a.flag)
 		if sun._switches.get(a.spec.light, -1.0) != k: sun.switch(str(a.spec.light), k)
 
-## 大喝水的正在吼，盖得住梯子响。它清掉了、或者两层小耳朵都瘪了，就没人叫了，什么时候放都行
+## 大喝水的正在吼，盖得住梯子响。它清掉了、或者拔过一层小耳朵的接头，就什么时候放都行
 func _covered() -> bool:
 	if main.people.law.roaring(): return true
 	var b: Dictionary = EARS.book()
-	return main.flag(str(b.breath.gone)) or b.floors.all(func(q): return main.flag(str(q.flag)))
+	return main.flag(str(b.breath.gone)) or b.floors.any(func(q): return main.flag(str(q.flag)))
 
 # ---------------------------------------------------------------- 老吊桥西头打结
 ## 绳上那只滑子（slider.gd 的 top）。没有它（自测、图没导入）就没有这回事：不用打结，葱爷也肯放
@@ -161,6 +162,21 @@ func _speak(dt: float) -> void:
 	if _saying.t > 0.0: return
 	if is_instance_valid(main.people.law.pickings): main.people.law.pickings.say(_mouth, main.word(_saying.key))
 	_saying = {}
+
+## 站在对面叫他放（老吊桥西头打完结，不用再绕回葱家）。卷是主卷的，这一条自己没有：两条都挂着同一卷，会一帧走两步
+func _call(a: Dictionary) -> bool:
+	var c: Dictionary = a.spec.call
+	var q := {"flag": a.flag, "reel": a.boss.reel, "pos": a.pos, "spec": a.spec}
+	var lead := _lead(q)
+	if not q.reel.go(lead): return false
+	_now = q
+	_t = 0.0
+	main.player.frozen = true
+	main.player.velocity = Vector2.ZERO
+	main.player.facing = 1
+	_look(a.spec.get("look", null), lead + float(a.spec.look_from), lead + float(a.spec.look_till))
+	_say(area.v(c.say[2]) + area.v(a.boss.spec.zero), str(c.say[1]), lead + float(c.say[0]))
+	return true
 
 ## 旁边另外能按的：不会打通，看得出不是它
 func _fiddle(a: Dictionary) -> bool:
@@ -236,6 +252,7 @@ func _fuss_on(dt: float) -> void:
 func press(a: Dictionary) -> bool:
 	if not _now.is_empty() or main.flag(a.flag): return false
 	if a.spec.has("tie"): return _tie(a)
+	if a.spec.has("call"): return _call(a)
 	if a.spec.has("of"): return _fiddle(a)
 	var why := why_not(a, main.player.position)
 	if why != "":
@@ -292,6 +309,7 @@ func _process(dt: float) -> void:
 		if is_instance_valid(_looking.get("after")): _looking.at = _looking.after.spot()
 		if _looking.t > float(_looking.till) + LOOK_OUT: _looking = {}
 	for a in list:
+		if a.spec.has("call"): a["used"] = _on_rope() != null and not main.flag(str(a.spec.call.after))
 		if a.spec.has("tie"):
 			a["used"] = main.flag(str(a.spec.tie.open)) or _on_rope() == null
 			var tied: bool = _on_rope() != null and _on_rope().tied

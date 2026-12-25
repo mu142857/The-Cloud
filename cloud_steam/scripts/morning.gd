@@ -2,7 +2,7 @@ extends Node2D
 ## 跟着时辰亮的火：早上的灶火和直烟，傍晚屋里的灯。
 ## 早上才有的灶火、窗里的亮、刚起的直烟柱，还有大坑二坑烙饼那堆火。人那一段（main.part）是早上才有，出了镜头才来、才走，和换班一个规矩。
 ## 图和坐标是 云/tools/sand_town/街影/早上.py 出的（art/newlook/morning/，件.json 一行一件），没装的时候什么都不画。
-## 平时往右歪的那几股烟（stream.gd 摆的），早上往回扳直一点、放慢一点，根脚不动。数在 data/day.json「早上的烟」。
+## 往右歪的那几股烟（stream.gd 摆的），一阵风过来再歪一点（wind.gd），早上往回扳直一点、放慢一点，根脚不动。数在 data/day.json「早上的烟」。
 ## main.gd 的 load_area() 里建。拼图里的同一份在 tools/town_map.py 的 morning()。
 
 const DIR := "res://art/newlook/morning/"
@@ -16,10 +16,11 @@ var _bodies: Array[Sprite2D] = []     # 屋里不会亮的（灯身）：用屋�
 var _round: Array[Sprite2D] = []      # 画里本来就吊着、会晃的圆灯：点亮的那片一行一行跟着 hang.gd 挪，光跟着灯心挪
 var _glows: Array[Sprite2D] = []
 var _swing := []                      # {lamp, face 一行一行画的那层, thing, i 第几件, from 灯顶是那件的第几行, glow, x 光原来在哪}
+const WIND := preload("res://scripts/wind.gd")
 const DAWN := "res://art/newlook/lianggou_dawn/"      # 凉沟三家屋里早上那张（光斜的角度不一样），盖在 室内.png 上。云/tools/sand_town/街影/凉沟早上.py 出的
 var _rooms := {"sand_lg_kou/cong": "屋_cong", "sand_lg_yao/jie": "屋_jie", "sand_lg_yao/lao": "屋_lao"}
 var _dusk := []                        # 傍晚才点的：{node, cells, sec, at 天黑到几成点上, from 从第几格起}
-var _old := []                         # 平时就有的烟：{w = stream.gd 的那一条, k = 往回扳多少, rect, lit}
+var _old := []                         # 平时就有的烟：{w = stream.gd 的那一条, x = 照哪儿的风, k = 往回扳多少, rect, lit}
 
 func _ready() -> void:
 	area = get_parent() as Node2D
@@ -27,12 +28,14 @@ func _ready() -> void:
 	if area.id != "sand":
 		queue_free()
 		return
-	if main.day.on: for w: Dictionary in area.stream.wides:
+	for w: Dictionary in area.stream.wides:
 		if str(w.spec.get("layer", "")) != "烟": continue
 		var file := str(w.spec.pic).get_file()
 		for pair: Array in main.day.book()["早上的烟"]["扳直"]:
 			if file.begins_with(str(pair[0])):
-				_old.append({"w": w, "k": float(pair[1]), "rect": Rect2(w.at, w.size), "lit": _now()})
+				var x: float = w.at.x              # 劈成左右几张的烟，都照最左那张在哪算风，不然歪得不一样，缝会裂开
+				if not _old.is_empty() and w.at == _old[-1].w.at + Vector2(_old[-1].w.size.x, 0.0): x = _old[-1].x
+				_old.append({"w": w, "x": x, "k": float(pair[1]), "rect": Rect2(w.at, w.size), "lit": main.day.on and _now()})
 				break
 	name = "早上的火和烟"
 	position = area.book.home_at
@@ -141,8 +144,8 @@ func _process(_dt: float) -> void:
 		q.node.visible = q.lit and q.node.modulate.a > 0.0
 		if q.lit: q.node.frame = int(main.clock / q.sec) % int(q.cells)
 	for q: Dictionary in _old:
-		if q.lit != _now() and not main.day.sees(q.rect): q.lit = _now()
+		if main.day.on and q.lit != _now() and not main.day.sees(q.rect): q.lit = _now()
 		if q.w.node == null: continue
-		var k: float = q.k if q.lit else 0.0
+		var k: float = (q.k if q.lit else 0.0) - WIND.lean(floorf(main.clock * 10.0 + 0.0001) * 0.1, q.x)      # 一阵风过来，整股往右歪
 		q.w.node.transform = Transform2D(Vector2.RIGHT, Vector2(k, 1.0), q.w.at - Vector2(k * q.w.size.y, 0.0))
 		if q.lit: q.w.node.frame = int(main.clock * 1000.0 / float(main.day.book()["早上的烟"]["毫秒"])) % int(q.w.spec.cells)

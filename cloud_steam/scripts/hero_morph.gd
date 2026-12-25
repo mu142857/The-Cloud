@@ -46,37 +46,6 @@ static func _cracks(goal: Image, g: Rect2i) -> Array:
 					break
 	return [bad, out]
 
-## 抠下来、改过大小以后，有时会剩一小块飘着的（船上一截断了的绳头）：离地、又不挨着别的，去掉
-static func tidy(goal: Image) -> Image:
-	var seen := PackedByteArray()
-	seen.resize(W * H)
-	var parts: Array = []
-	for i in W * H:
-		if seen[i] == 1 or goal.get_pixel(i % W, i / W).a < 0.5: continue
-		var cells := PackedInt32Array([i])
-		seen[i] = 1
-		var n := 0
-		var low := 0
-		while n < cells.size():
-			var x := cells[n] % W
-			var y := cells[n] / W
-			n += 1
-			low = maxi(low, y)
-			for dy in range(-2, 3):
-				for dx in range(-2, 3):
-					if x + dx < 0 or x + dx >= W or y + dy < 0 or y + dy >= H: continue
-					var k := (y + dy) * W + x + dx
-					if seen[k] == 0 and goal.get_pixel(x + dx, y + dy).a > 0.5:
-						seen[k] = 1
-						cells.append(k)
-		parts.append([cells, low])
-	if parts.size() < 2: return goal
-	var out := goal.duplicate() as Image
-	for q: Array in parts:
-		if q[0].size() >= 40 or q[1] >= FY - 1: continue
-		for i: int in q[0]: out.set_pixel(i % W, i / W, Color.TRANSPARENT)
-	return out if out.get_used_rect().size.y > 1 else goal
-
 ## 把一张图按亮度换成 to 那 5 档
 static func _dye(im: Image, to: Array) -> Image:
 	var own: Array = MIMIC.ramp(im)

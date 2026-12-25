@@ -1,0 +1,69 @@
+{
+ "_": "at_in_house 是那张 屋身／前墙 图里的左上角。画在那一层上头，跟着那家一起淡（fades）",
+ "件": [
+  {
+   "layer": "午帘_车马店拱窗",
+   "house": "sand_zhenxi/che",
+   "at_in_house": [
+    137,
+    127
+   ],
+   "size": [
+    15,
+    19
+   ],
+   "when": [
+    "noon"
+   ],
+   "over": "前墙"
+  },
+  {
+   "layer": "午帘_客栈左窗",
+   "house": "sand_ji_s3/zhan",
+   "at_in_house": [
+    18,
+    98
+   ],
+   "size": [
+    9,
+    17
+   ],
+   "when": [
+    "noon"
+   ],
+   "over": "前墙"
+  },
+  {
+   "layer": "午帘_漂姐塔窗",
+   "house": "sand_huaishu/piao",
+   "at_in_house": [
+    51,
+    108
+   ],
+   "size": [
+    7,
+    13
+   ],
+   "when": [
+    "noon"
+   ],
+   "over": "前墙"
+  },
+  {
+   "layer": "晚灯_车马店塔窗",
+   "house": "sand_zhenxi/che",
+   "at_in_house": [
+    78,
+    89
+   ],
+   "size": [
+    14,
+    18
+   ],
+   "when": [
+    "evening"
+   ],
+   "over": "屋身"
+  }
+ ]
+}

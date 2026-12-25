@@ -29,7 +29,7 @@ for k,d in 新.items():
         if im: 
             for r in (Path('.'),S.R): S._pics[str(r/f'art/newlook/areas/{b}/houses/{h}/{n}.png')]=im
 if '--墙根' in A:
-    for q in (HH.parents[2]/'art/sand_town/沙漠房子/待审/墙根').glob('*/*/前墙.png'):
+    for q in (HH.parents[2]/'art/sand_town/沙漠房子/待审').glob('墙根*/*/*/前墙.png'):
         im=Image.open(q).convert('RGBA'); g=q.parent/'探到地面.png'
         if g.exists(): j=Image.open(g).convert('RGBA'); im.paste(j,(0,0),j)
         for r in (Path('.'),S.R): S._pics[str(r/f'art/newlook/areas/{q.parts[-3]}/houses/{q.parts[-2]}/前墙.png')]=im

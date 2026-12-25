@@ -15,6 +15,7 @@ extends Node2D
 ## 打瞌睡：连着三口没碰上人，她又在看得见它、离眼睛 200 以外的地方，下一口就不喝了，睡过去，也不吼。走近 200 以内、附近有东西响、推泥袋，都会惊醒：
 ##   睁眼瞪着，到下一口才接着喝。睡着和瞪着都算「停」（phase 是 1）：不吸不吹，网拧得下来，推下去的泥袋等着下一口喂进去。
 
+const WIND := preload("res://scripts/wind.gd")
 const DATA := "res://data/drinker.json"
 const EARS := preload("res://scripts/ears.gd")
 const RESIDENT := preload("res://scripts/resident.gd")
@@ -504,7 +505,7 @@ func _swing(dt: float) -> void:
 			w.b = 0.0
 			w.bv = 0.0
 			continue
-		var push: float = 26.0 * sin(main.clock * 1.1 + float(w.x)) * float(w.wind)
+		var push: float = (9.0 * sin(main.clock * 1.1 + float(w.x)) + 26.0 * WIND.gust(WIND.now, home.x + float(w.x)) * WIND.still) * float(w.wind)      # 和布、草、沙同一阵风，往右推
 		w.av += (push - 20.0 * float(w.a) - 2.6 * float(w.av)) * dt
 		w.a += float(w.av) * dt
 		w.bv += (-900.0 * float(w.b) - 11.0 * float(w.bv)) * dt

@@ -1,7 +1,7 @@
 extends Node
-## 她走路的声音：软触手拍地，轻、闷。六条触手轮着落，个个都响就成了一串，所以照脚印那样隔开：走出一截才响一下，正好响在某条触手落地的那一刻。
+## 她走路、爬梯子的声音：软触手拍地，轻、闷。六条触手轮着落，个个都响就成了一串，所以照脚印那样隔开：走出一截才响一下，正好响在某条触手落地的那一刻。
 ## 数 → data/footstep.json（多响就改「大小」那一个数）。声音 → tools/step_sfx.py 合的 step_<沙|土|石|湿|木><几>.wav。脚下是哪种 → underfoot.gd 的 stuff()。
-## underfoot.gd 建。变成东西、被带着走、爬梯子、泡在水里的时候触手不报落地，自然就不响。
+## underfoot.gd 建。变成东西、被带着走、泡在水里的时候触手不报落地，自然就不响。爬梯子：触手搭上横档，轻轻一下（climb）。
 
 const DATA := "res://data/footstep.json"
 const VOICES := 4
@@ -12,6 +12,7 @@ var _pics := {}                      # 哪种 → 几个声音
 var _voices: Array[AudioStreamPlayer] = []
 var _last := {}                      # 哪种 → 上回用的第几个：不连着用同一个
 var _x := INF                        # 上回响的时候在哪
+var _y := INF                        # 爬梯子上回响的时候多高
 var _t := 9.0                        # 过了几秒
 var _land := 9.0
 
@@ -37,6 +38,13 @@ func step(kind: String, x: float, fast: float) -> void:
 	_x = x
 	_t = 0.0
 	_say(kind, lerpf(float(r["慢走"]), 0.0, k) if k < 1.0 else lerpf(0.0, float(r["快跑"]), (k - 1.0) * 2.0), 1.0)
+
+## 爬梯子：一条触手搭上横档了。y 她在哪么高
+func climb(kind: String, y: float) -> void:
+	if _t < float(r["爬最快"]) or absf(y - _y) < float(r["爬隔"]): return
+	_y = y
+	_t = 0.0
+	_say(kind, float(r["爬"]), 1.08)
 
 ## 落地。hard 0～1
 func land(kind: String, x: float, hard: float) -> void:

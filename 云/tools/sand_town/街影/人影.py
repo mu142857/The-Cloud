@@ -104,6 +104,6 @@ def 画(底, 角, 段, 们, 新=True):
         if 长 > 0 and 暗 < .98: 长影(o, 角, 段, im, (im.shape[1], im.shape[0], fx, fy), (x, Yf), 数(段, '影浓') * 处数(x, Yf, '影浓', 1) * 长 * (1 - 暗), 坡, 日, 糊)
         thin = max(1 - 长 * 铺, .35 + .45 * 暗) if 她 or 新 else 1 - 长 * 铺
         if thin > 0 and (新 or not 没): 短影(o, 角, (x + 偏, Yf + round(偏 * 坡)), 宽 + 3, 3.6 if 宽 > 20 else 2.8, thin * (1 - .35 * 暗), 长 * (.6 - .25 * 铺) if 新 else .35 * 长 if 她 else 0, 一段段(x, Yf, 宽 + 3, f) if 她 else float(坡))
-        贴.append((im[..., :3] * np.array(数(段, '亮')) if 变 or 没 and not 新 else 上色(im, x, Yf, fx, fy, '主角' if 她 else '人', 段, 日), im[..., 3] > 127, x - fx - 角[0], Yf + 1 - fy - 角[1]))
+        贴.append((im[..., :3] * np.array(数(段, '亮')) if 变 or 没 and not 新 else 上色(im, x, Yf, fx, fy, '主角' if 她 else SUN['谁用哪档'].get(谁, '人'), 段, 日), im[..., 3] > 127, x - fx - 角[0], Yf + 1 - fy - 角[1]))
     for t, a, u, v in 贴: yy, xx = np.nonzero(a); Y, X = yy + v, xx + u; m = (Y >= 0) & (X >= 0) & (Y < o.shape[0]) & (X < o.shape[1]); o[Y[m], X[m]] = t[yy[m], xx[m]]
     return np.clip(o, 0, 255)

@@ -1,7 +1,7 @@
 extends Node2D
 ## 飞船边的火盆。作者定的：什么都能烧，越重火越旺，烧够了飞船才飞得起来。设计 → ../云/docs/砂岩星球/做法_火盆.md
 ##   站在跟前拉开大衣（coat.gd），E 就是扔进火里：coat.gd 问 wants()，挑好了交给 take()。账在 economy.gd 的 burn_at()，够不够也是它的 fuel_to_leave。
-##   火平时多高 = low + 烧进去的重量，存档里本来就有这个数；每满 each 亮一扇舷窗；够了四扇全亮，E 变回放下。不飞，不出字。
+##   火平时多高 = low + 烧进去的重量，存档里本来就有这个数；每满 each 亮一扇舷窗；够了四扇全亮，以后再扔照旧收，只是不再加。不飞，不出字。
 ##   落地一秒，盆里蹦一颗火星，主角转过来；头一回站到跟前伸触手烤一下。她的动作都是 look_hero.gd 的 turn_to、tending、by_fire、gaze。都只演一回，按一下就走得了（memory.fire_met：1 看见过，2 烤过）。
 ## 开关和数 → data/brazier.json。图和它们的位置 → art/newlook/brazier/件.json，没有图就整个不出来。main.gd 的 load_area() 里建。
 ## 火光照到主角、飞船、沙地上归 sun.gd / air.gd：来问 glow()。
@@ -81,9 +81,9 @@ func need() -> int: return int(eco.planet().get("fuel_to_leave", 0))
 func enough() -> bool: return int(eco.s.fuel) >= need()
 func _window(i: int) -> bool: return _seen >= float(rule.each) * (i + 1)
 
-## coat.gd 问：她拉着大衣站在这儿，挑好的是不是给火。够了就不要了，不让白扔
+## coat.gd 问：她拉着大衣站在这儿，挑好的是不是给火。烧满以后照旧收：火苗跳一下、蹦火星，账上不再加
 func wants(feet: Vector2) -> bool:
-	return absf(feet.x - foot.x) <= float(rule.near) and absf(feet.y - foot.y) < 12.0 and not enough()
+	return absf(feet.x - foot.x) <= float(rule.near) and absf(feet.y - foot.y) < 12.0
 
 func hint() -> String: return "hint_coat_fire"
 
@@ -106,7 +106,7 @@ func take(k: int, icon: Texture2D, cut: Rect2, from: Vector2, sure := false) -> 
 		q.how = "loath"
 		_act = q
 		return {"ok": false, "why": "shy"}
-	var r: Dictionary = eco.burn_at(k, sure)
+	var r: Dictionary = eco.burn_at(k, sure, not enough())
 	if not r.ok: return r
 	if able: _act = q
 	else: _let_go(q)                      # 别的角色没有这个动作，直接飞过去
@@ -115,7 +115,7 @@ func take(k: int, icon: Texture2D, cut: Rect2, from: Vector2, sure := false) -> 
 ## 抱着的时候又按了一次：真扔。还没抱稳不算
 func again() -> Dictionary:
 	if _act.get("how", "") != "loath" or _act.t < HUG: return {"ok": false, "why": "wait"}
-	var r: Dictionary = eco.burn_at(int(_act.k), true)
+	var r: Dictionary = eco.burn_at(int(_act.k), true, not enough())
 	if r.ok: _act.merge({"how": "throw", "t": 0.0, "from": Vector2.INF}, true)
 	return r
 
@@ -162,7 +162,7 @@ func glow() -> Array:
 
 func _land(q: Dictionary) -> void:
 	var was := _seen >= need()
-	_seen += float(q.w)
+	if not was: _seen += float(q.w)
 	if not was and enough() and _seen >= need(): _shake = 0.0
 	_jump = float(rule.jump.get(str(q.w), 6))
 	if q.wet: _steam = 0.0
@@ -190,7 +190,7 @@ func _physics_process(dt: float) -> void:
 		if not kit.has("白汽") or _steam >= BEAT * float(kit["白汽"]["格"]): _steam = -1.0
 	for i in 4: _lit[i] = move_toward(_lit[i], float(_window(i)), dt / 0.8)
 	_shaking(dt)
-	_tail = move_toward(_tail, float(enough() and _air.is_empty() and not busy()), dt / 1.5)
+	_tail = move_toward(_tail, float(enough() and _seen >= need()), dt / 1.5)      # 满了以后再扔，船尾一直亮着
 	for i in range(_bits.size() - 1, -1, -1):
 		var b := _bits[i]
 		b.v.y += 190.0 * dt

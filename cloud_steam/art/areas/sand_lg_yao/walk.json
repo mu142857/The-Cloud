@@ -1962,6 +1962,28 @@
    "zone": "indoor",
    "carry": false,
    "house": "lao"
+  },
+  {
+   "id": "姥姥_听水的竹筒",
+   "at": [
+    480,
+    700
+   ],
+   "zone": "indoor",
+   "carry": false,
+   "mimic": false,
+   "house": "lao"
+  },
+  {
+   "id": "姥姥_洗脚盆",
+   "at": [
+    510,
+    711
+   ],
+   "zone": "indoor",
+   "carry": false,
+   "mimic": false,
+   "house": "lao"
   }
  ],
  "exits": [],

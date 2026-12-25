@@ -13,6 +13,8 @@ extends Node2D
 const THINGS := preload("res://scripts/touch_things.gd")
 const HAZE := Color(0.94, 0.83, 0.70)     # 扬在空中的土往这个颜色靠
 const GROUND := preload("res://scripts/ground.gd")
+const WIND := preload("res://scripts/wind.gd")
+const MIX := preload("res://scripts/mix.gd")
 const RULES := "res://data/touch.json"
 const CELL := 64.0
 const EDGE := 48.0                   # 镜头外多远还算在跟前
@@ -231,15 +233,9 @@ func slope_at(x: float, y: float) -> float:
 	return clampf((b - a) / 6.0, -2.0, 2.0) if a != INF and b != INF else 0.0
 
 # ---------------------------------------------------------------- 风
-## 往右为正，1 = 一阵大的。只看时间和 x，走远了不用记；阵风从左往右走，每秒 95 像素，所以草是一片接一片倒过去的
+## 往右为正，1 = 一阵大的，scripts/wind.gd 算。x 是这一块自己的坐标，换成世界坐标再问，不然草和同一屏的布不是一阵风
 func wind(x: float) -> float:
-	var u: float = main.clock - x / 95.0 + 50.0
-	var k := floorf(u / 6.5)
-	var h := absf(sin(k * 78.233 + 1.3)) * 43758.5
-	h -= floorf(h)
-	var at := (u - k * 6.5 - h * 3.0) / 3.2
-	var gust := sin(at * PI) * sin(at * PI) * (0.55 + 0.45 * h) if at > 0.0 and at < 1.0 else 0.0
-	return 0.13 * sin(u * 1.6 + x * 0.043) + 0.07 * sin(u * 2.9 + x * 0.11) + gust * (0.85 + 0.2 * sin(u * 8.0 + x * 0.2))
+	return WIND.at(main.clock, x + position.x)
 
 # ---------------------------------------------------------------- 响声
 ## loud = 传多远。鸟和虫会惊；ask = 警察也听得见
@@ -259,7 +255,7 @@ func sfx(s: Array, x: float, more := 0.0, pitch := 1.0, wait := 0.0) -> void:
 	stats.sounds += 1
 	if _voices.is_empty(): return
 	var path := "res://audio/sfx/%s.wav" % s[0]
-	if not ResourceLoader.exists(path): return
+	if not ResourceLoader.exists(path) or not MIX.fits(s[0]): return
 	for v in _voices:
 		if v.playing or v.has_meta("held"): continue
 		v.stream = load(path)

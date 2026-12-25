@@ -1,13 +1,14 @@
-"""墙根第 1 轮：十栋房子挨着地的那一圈。只在游戏里现在这张 前墙.png 上加，墙的颜色、轮廓、门洞不动；
+"""墙根第 1、2 轮：十五栋房子挨着地的那一圈。只在游戏里现在这张 前墙.png 上加，墙的颜色、轮廓、门洞不动；
 茶馆、药铺、写信的三家，墙原来短两行（屋里从墙底下漏出来），补到木台上。
-python3 -B 墙根画.py [块/屋 …]    出 待审/墙根/<块>/<屋>/前墙.png（整张）和 贴片.png（只有改过的格子，同样大小）、探到地面.png。
+python3 -B 墙根画.py [块/屋 …]    出 待审/墙根（第 2 轮 墙根二）/<块>/<屋>/前墙.png（整张）和 贴片.png（只有改过的格子，同样大小）、探到地面.png。
 原.png 是没画墙根以前的前墙，重跑都从它起，装过了再跑也不会叠两遍；谁重画了前墙，先删掉那家的 原.png，在贴之前重跑"""
 import sys,json; from pathlib import Path; import numpy as np; from PIL import Image
-HH=Path(__file__).resolve().parent; G=HH.parents[3]/'cloud_steam'; OUT=HH.parents[2]/'art/sand_town/沙漠房子/待审/墙根'; DOOR=json.loads((G/'data/doors.json').read_text())['houses']
+HH=Path(__file__).resolve().parent; G=HH.parents[3]/'cloud_steam'; OUT=HH.parents[2]/'art/sand_town/沙漠房子/待审/墙根'; 二={'sand_huaishu/mian','sand_huaishu/gang','sand_zhenxi/che','sand_ji_s2/tang','sand_ji_s3/guan'}      # 没审过的放 待审/墙根二，待审/墙根 装图的时候会整夹扫进去
+DOOR=json.loads((G/'data/doors.json').read_text())['houses']
 c3=lambda s:np.array([int(s[i:i+2],16) for i in (0,2,4)],float)
 class 墙:
     def __init__(s,k,补=0,seed=1):
-        s.k=k; b,h=k.split('/'); 底=OUT/b/h/'原.png'; 底.parent.mkdir(parents=True,exist_ok=True); 底.exists() or 底.write_bytes((G/f'art/newlook/areas/{b}/houses/{h}/前墙.png').read_bytes()); s.a=np.array(Image.open(底).convert('RGBA')).astype(float); s.原=s.a.copy(); s.H,s.W=s.a.shape[:2]; s.r=np.random.default_rng(seed)
+        s.k=k; b,h=k.split('/'); 夹=OUT if s.k not in 二 else OUT.with_name('墙根二'); 底=夹/b/h/'原.png'; 底.parent.mkdir(parents=True,exist_ok=True); 底.exists() or 底.write_bytes((G/f'art/newlook/areas/{b}/houses/{h}/前墙.png').read_bytes()); s.a=np.array(Image.open(底).convert('RGBA')).astype(float); s.原=s.a.copy(); s.H,s.W=s.a.shape[:2]; s.r=np.random.default_rng(seed)
         A=s.a[...,3]>0; low=A.copy(); low[:s.H-60]=False; s.b=np.where(low.any(0),s.H-1-low[::-1].argmax(0),-1); s.锁=np.zeros((s.H,s.W),bool); s.地=np.zeros((s.H,s.W,4)); s.有土=np.zeros(s.W,bool)
         for d in DOOR[k]['doors']: x0,y0,x1,y1=d['hole']; s.锁[y0:y1,x0-1:x1+1]=True
         s.补底=补
@@ -110,7 +111,7 @@ class 墙:
             if d and s.r.random()<.12: x+=int(s.r.choice([-1,1])); 
             for i in range(宽): s.混(y0+d,x+i,c,k*(1-.5*d/长))
     def 存(s):
-        b,h=s.k.split('/'); o=np.clip(np.round(s.a),0,255).astype(np.uint8); d=OUT/b/h; d.mkdir(parents=True,exist_ok=True); Image.fromarray(o).save(d/'前墙.png'); m=(o!=np.round(s.原).astype(np.uint8)).any(-1); p=o.copy(); p[~m]=0; Image.fromarray(p).save(d/'贴片.png'); g=np.round(s.地).astype(np.uint8); (d/'探到地面.png').unlink(missing_ok=True); g.any() and not s.补底 and Image.fromarray(g).save(d/'探到地面.png'); print(s.k,'改了',int(m.sum()),'格，探到地面',0 if s.补底 else int((g[...,3]>0).sum()))
+        b,h=s.k.split('/'); o=np.clip(np.round(s.a),0,255).astype(np.uint8); d=(OUT if s.k not in 二 else OUT.with_name('墙根二'))/b/h; d.mkdir(parents=True,exist_ok=True); Image.fromarray(o).save(d/'前墙.png'); m=(o!=np.round(s.原).astype(np.uint8)).any(-1); p=o.copy(); p[~m]=0; Image.fromarray(p).save(d/'贴片.png'); g=np.round(s.地).astype(np.uint8); (d/'探到地面.png').unlink(missing_ok=True); g.any() and not s.补底 and Image.fromarray(g).save(d/'探到地面.png'); print(s.k,'改了',int(m.sum()),'格，探到地面',0 if s.补底 else int((g[...,3]>0).sum()))
 土=('9a6646','845238','5f3728'); 深=c3('4a2a20'); 泥=c3('6b4130'); 石灰=('a58468','866450','5c3f35'); 砖=('a4553a','83402d','572a22')
 def cha():                                                          # 茶馆：窗下泼茶脚、倒茶渣；右边喝茶的人靠着墙蹭
     s=墙('sand_ji_x4/cha',2,11); s.湿(56,108,13,c3('5a3324'),.3,.55); s.流(63,128,c3('5a3324'),.42,16,2); s.流(88,128,c3('5a3324'),.36,17,1); s.流(97,128,c3('5a3324'),.4,14,2)
@@ -160,7 +161,39 @@ def bie():                                                          # 老瘪的�
 def xie():                                                          # 歇脚屋：没人天天扫，风把沙子堆上墙；过路人坐着靠出来一片深的
     s=墙('sand_qu_s3/xie',0,101); 沙=('cd9e6c','b98a5e','8c5f40')
     s.湿(107,131,17,c3('74472f'),.26,.45,.2); s.湿(37,69,7,c3('74472f'),.28,.3); s.堆(32,66,6,沙,.1); s.堆(55,70,3,沙,.4); s.石(60,6,3,石灰); s.堆(94,139,10,沙,.84); s.石(108,9,5,石灰,.5); s.溅(38,66,9,c3('74472f'),6,.4); s.贴地(32,70); s.贴地(93,139); return s
-ALL=dict(cha=cha,yao=yao,xin=xin,bu=bu,zhan=zhan,liang2=liang2,gu=gu,cai=cai,bie=bie,xie=xie)
+# ---- 第 2 轮
+亮土=('b58862','9c7050','6f4835'); 草={'a':'a9824d','b':'7f5c36','c':'5a3d27'}
+def mian():                                                         # 面铺：下面的水往门外一泼，台子左头总是湿的；揉面的粉落在台脚；右边柴堆下掉的树皮
+    s=墙('sand_huaishu/mian',0,111); s.湿(20,60,9,c3('4e2c20'),.34,.3); s.湿(20,42,5,c3('3f231b'),.3,.4); s.堆(20,44,4,亮土,.15); s.湿(112,150,6,c3('b79a80'),.26,.55); s.湿(124,146,3,c3('c2a88e'),.3,.5); s.堆(128,150,3,亮土,.7)
+    s.湿(180,227,8,c3('4a2a1e'),.28,.6); s.堆(180,227,6,('8a5f42','6c4631','472b20'),.6); s.印(188,3,"..abb..\n.abbcc.\nabbccc.",{'a':'9a6b48','b':'71472f','c':'49291d'}); s.印(210,2,"aab...\n.abbbc\n..cccc",{'a':'9a6b48','b':'71472f','c':'49291d'}); s.印(200,1,".aaaabb.\ncccccccc",{'a':'8a5d3e','b':'71472f','c':'40241a'})
+    s.贴地(20,150); s.贴地(178,227); return s
+def gang():                                                         # 缸婆家：缸外头渗水，墙脚一圈水印，干了留下发白的碱；门边抹手的泥浆；碎缸片
+    s=墙('sand_huaishu/gang',0,123); s.湿(96,159,15,c3('5a2a1f'),.3,.55); s.湿(104,152,8,c3('4a2119'),.32,.5)
+    for a,b in ((99,112),(121,137),(146,156)): s.湿(a,b,4,c3('a5806a'),.34,.5,.5)
+    for x,d in ((32,17),(37,14),(41,19)): [s.混(s.b[x+i]-d+j,x+i+j//3,c3('a06a4c'),(.55,.48,.4,.3,.2)[j//2]) for j in range(9) for i in range(2+(j<4))]
+    s.堆(30,47,4,亮土,.2); s.堆(74,98,5,亮土,.3); s.堆(134,159,6,亮土,.8); s.印(80,1,"..aaa.\n.abbbb\nabbbcc",{'a':'b4623f','b':'8f4830','c':'5c2c20'}); s.印(143,3,".aab...\nabbbbb.\n.ccbbbc",{'a':'b4623f','b':'8f4830','c':'5c2c20'}); s.印(152,1,"aab\nbbc",{'a':'a5704f','b':'80503a','c':'5c2c20'})
+    s.贴地(30,48); s.贴地(74,159); return s
+def che():                                                          # 车马店：牲口蹄子带的烂泥溅得老高；车轴天天蹭柱子，蹭出一道油黑；草料拖了一地
+    s=墙('sand_zhenxi/che',0,137); s.湿(105,134,11,泥,.36,.6); s.溅(106,133,24,c3('5e3829'),18,.55); s.湿(230,241,9,泥,.36,.4); s.溅(230,241,20,c3('5e3829'),7,.5); s.湿(257,263,8,泥,.34)
+    for d in range(11,18): [s.混(s.b[x]-d,x,c3('4a2c21'),(.16,.3,.44,.5,.42,.28,.14)[d-11]*(1-.5*abs(x-58)/9)) for x in range(50+(d%3),67-(d%2)*2) if s.b[x]>=0]
+    s.堆(48,69,5,亮土,.2); s.堆(108,134,6,('8c6040','6b4530','452a1f'),.7); s.堆(230,242,4,('8c6040','6b4530','452a1f'),.3); s.石(50,8,5,石灰,.4)
+    s.印(109,1,"......aa..\n..aaaab...\naabbb.aaab\n.cbbbbbccc",草); s.印(122,3,"aa......\n.abaa...\n..bbbaab\n...ccbbb",草); s.印(231,1,"...aab\naaabb.\n.ccbbb",草)
+    s.贴地(48,70); s.贴地(105,134); s.贴地(230,263); return s
+def tang():                                                         # 糖铺：熬糖溢出来，顺着窗台往下淌，干成一道道焦糖色；灶灰倒在右边墙角
+    s=墙('sand_ji_s2/tang',0,149); 焦=c3('6b3417')
+    for x,l,w,k in ((74,13,2,.5),(78,6,1,.4),(92,9,1,.42),(110,5,1,.4),(114,16,2,.5),(119,8,1,.42)):
+        s.流(x,106,焦,k,l,w)
+    s.湿(60,96,7,c3('74401f'),.32,.45); s.湿(104,130,8,c3('74401f'),.38,.5); s.湿(136,169,10,c3('3a2421'),.3,.6); 灰=('8d7766','6f5a4d','483632')
+    s.堆(132,169,6,灰,.75); s.印(140,2,".aab..\nabbbcc\nbbccc.",{'a':'5d4034','b':'3b2520','c':'241413'}); s.印(158,3,"..aa.\n.abbc\nabbcc",{'a':'5d4034','b':'3b2520','c':'241413'})
+    s.湿(8,28,7,泥,.3,.4); s.堆(8,24,4,土,.2); s.堆(56,78,3,土,.3); s.石(58,6,3,石灰); s.贴地(8,25); s.贴地(56,169); return s
+def guan():                                                         # 罐子铺：磕破的罐子扫到墙脚，裹罐子的干草散着；大罐子挪来挪去，墙上蹭出印
+    s=墙('sand_ji_s3/guan',0,163); 片={'a':'b2623f','b':'8c472f','c':'58291e'}; 灰片={'a':'a58468','b':'7d5e4b','c':'4f362d'}
+    s.湿(12,25,8,泥,.32,.4); s.堆(12,25,4,土,.2); s.湿(56,150,6,泥,.26,.6); s.堆(56,84,5,土,.35); s.堆(96,151,7,土,.75)
+    s.印(62,2,"..aab..\n.abbbb.\nabbbccc",片); s.印(71,1,".aaa.\nabbbc\n.ccc.",灰片); s.印(104,1,"aab...\n.bbbb.\n..cccc",灰片); s.印(122,3,"...aaa.\n..abbbb\n.abbbcc\nabbccc.",片); s.印(134,4,"ab...\nbbba.\n.ccbb\n...cc",片); s.印(143,1,".aabb\nabbcc",灰片)
+    s.印(110,2,"....aa..\naaaabbaa\n..cbbbb.",草); s.印(82,0,"...aa.\naabbba\n.cbb.c",草)
+    for x0,d,w in ((58,13,9),(97,16,8)): [s.混(s.b[x]-d-i-(x-x0)//4,x,c3('5a3224'),(.18,.3,.24,.12)[i]) for x in range(x0,x0+w) for i in range(4)]
+    s.贴地(12,25); s.贴地(56,151); return s
+ALL=dict(mian=mian,gang=gang,che=che,tang=tang,guan=guan,cha=cha,yao=yao,xin=xin,bu=bu,zhan=zhan,liang2=liang2,gu=gu,cai=cai,bie=bie,xie=xie)
 if __name__=='__main__':
     for n,f in ALL.items():
         if not sys.argv[1:] or n in sys.argv[1:]: f().存()

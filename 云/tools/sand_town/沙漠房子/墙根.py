@@ -6,8 +6,8 @@ sys.path.insert(0,str(HH.parent/'门')); sys.argv=['x']+(['--傍晚'] if EVE els
 import 六刻 as S, json
 from PIL import Image
 def 换新():
-    W=HH.parents[2]/'art/sand_town/沙漠房子/待审/墙根'
-    for q in W.glob('*/*/前墙.png'):
+    W=HH.parents[2]/'art/sand_town/沙漠房子/待审'
+    for q in W.glob('墙根*/*/*/前墙.png'):
         p=f'art/newlook/areas/{q.parts[-3]}/houses/{q.parts[-2]}/{q.name}'; im=Image.open(q).convert('RGBA'); im.load()
         g=q.parent/'探到地面.png'
         if g.exists() and '--不探' not in A: im=im.copy(); j=Image.open(g).convert('RGBA'); im.paste(j,(0,0),j)

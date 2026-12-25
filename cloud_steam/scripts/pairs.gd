@@ -4,7 +4,12 @@ extends Node2D
 ##   do.a / do.b  [[第几秒, 动作, {…}], …]，中间空着的时候照常喘气：
 ##     to 走到离原处多远（朝右为正，速度照图里那个动作的 walk，跑用 run_speed）  back 倒着走  face 朝哪（turn 放完才翻面，别的一开始就朝着）  z 从这步起站到街上的人背后（-1）或者自己原来那层（0）
 ##     flip = 没有转身图的人掉头：停住 sec 秒，走到六成翻面   sfx [第几秒, 哪个声音]
-##   toss  从谁手里到谁手里的一小片：t 起飞，sec 飞多久，from / to [谁, 朝前几格, 离脚底几格]，up 拱多高，keep 到第几秒收进手里
+##     base = 从这一步起，空着的时候放哪个动作（顶姐放下罐子以后空着头，罐蟹长出脚以后站着）
+##   toss  从谁手里到谁手里的一小片：t 起飞，sec 飞多久，from / to [谁, 朝前几格, 离脚底几格]，up 拱多高，keep 到第几秒收进手里，ink 亮、暗两个颜色（不写 = 瓦），big 大一圈，sfx 落到时的声音
+##   jar   顶姐那只罐子放在地上的时候：t 着地，in [从, 到] 滑进水里，out [从, 到] 提上来，up 抱起来；dx 在她跟前几格，deep 往下几格，cut 水面在脚底下几格（底下的看不见）
+##         spill [[第几秒, 从罐口前头（1）还是后头（-1）], …]：灌满了，顶着走一步晃出一滴水来，落在地上
+##   once  这一趟只做一遍；see 主角离得比这近才开头（不写 = SEEN）
+##   声音都写成 [名字, 音高, 分贝]，后两样可以不写；步子里的前头多一个第几秒
 ##   wait  到了 t 秒先站着，等 who 放到 anim 的第 i 格再往下，最多等 most 秒
 ##   b 写了 watch 的只看着他、不管他（卖菜的归 pickings.gd）
 ##   near  主角离得比这近，手上这一下做完就停；走开了从停的那儿接着。len 一共几秒，rest 做完歇几秒（从、到）
@@ -15,13 +20,18 @@ extends Node2D
 const BOOK := "res://data/pairs.json"
 const RESIDENT := preload("res://scripts/resident.gd")
 const SEEN := 420.0                       # 主角离得比这远，看不见，不数歇的那几秒
-const CHIP := [Color("f2b27a"), Color("6e3228")]
+const CHIP := ["f2b27a", "6e3228"]
+const JAR := preload("res://art/newlook/pickings/顶罐子的罐.png")
+const WET := [Color("fff6d6"), Color("ecd6ac"), Color("5e382e")]      # 晃出来的水：亮的、暗的（和 lift.gd 的 WATER 一样），落到地上的一点湿
+const LIP := preload("res://scripts/my_pots.gd").HEAD      # 顶姐每一格头上罐口偏多少
+const RING := [Color("8fa68a"), Color("4d6b5c")]      # 罐子边上一圈水：亮的、暗的
 
 var area: Node2D
 var main: Node
 var pairs: Array[Dictionary] = []         # {spec, on 正做着, t 第几秒, rest, held 主角在跟前停下了, waited, away 走开几秒, who {a, b: 见 _hold()}}
 var _look := 0.0
 var _told := false
+var _drops: Array[Dictionary] = []        # 罐口晃出来的水：{at 世界里的哪儿, v, t 飞了几秒, wet 落地几秒，还没落是 -1}
 
 func _ready() -> void:
 	area = get_parent()
@@ -30,7 +40,7 @@ func _ready() -> void:
 	process_physics_priority = -1
 	z_index = int(area.chen_z) - int(area.town.Z.player) + int(area.town.Z.out_folk)
 	var all: Array = JSON.parse_string(FileAccess.get_file_as_string(BOOK)).pairs
-	for s: Dictionary in all: pairs.append({"spec": s, "on": false, "t": 0.0, "rest": 1.5, "held": false, "waited": 0.0, "away": 0.0, "who": {}})
+	for s: Dictionary in all: pairs.append({"spec": s, "on": false, "t": 0.0, "rest": 1.5, "held": false, "done": 0, "waited": 0.0, "away": 0.0, "who": {}})
 
 # ---------------------------------------------------------------- 找人
 static func _ok(n: Variant) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion()
@@ -65,6 +75,9 @@ func _busy_else(w: Dictionary) -> bool:
 func _free(w: Dictionary) -> bool:
 	return w.n.led.is_empty() and w.n._jolt.is_empty() and not w.n.ducking() and w.n.step == RESIDENT.IDLE
 
+## 活越做越少的人自己接着做：等他做完手上这一遍
+func _paused(n: Node2D) -> bool: return not n.spec.has("stages") or int(n.look.at()[1]) == n.last()
+
 ## 飞碟压着，或者正松开
 func _stuck(w: Dictionary) -> bool:
 	return w.n.ducking() or w.n._still or main.air != null and float(main.air.hush) >= 0.6
@@ -84,6 +97,9 @@ func _physics_process(dt: float) -> void:
 			c.goose = runner.position if runner != null else Vector2.INF
 			if runner != null: c.goose_way = float(runner.facing)
 		_told = runner != null
+	_fall(dt)
+	var c: Vector3 = main.air.now.get("亮", Vector3.ONE) if main.air != null else Vector3.ONE      # 跟着早晚的光，和人身上的一样
+	modulate = Color(c.x, c.y, c.z)
 	queue_redraw()
 
 func _tick(p: Dictionary, dt: float) -> void:
@@ -102,7 +118,7 @@ func _tick(p: Dictionary, dt: float) -> void:
 	var busy: bool = _busy(p, float(p.t))
 	if p.held:
 		p.away = p.away + dt if far > float(p.spec.near) + 24.0 else 0.0
-		if p.away < 0.8 or not p.who.keys().all(func(k: String) -> bool: return p.who[k].watch or not p.who[k].mine.is_empty() or _free(p.who[k])): return _rest_hands(p)
+		if p.away < 0.8 or not p.who.keys().all(func(k: String) -> bool: return p.who[k].watch or not p.who[k].mine.is_empty() or _free(p.who[k]) and _paused(p.who[k].n)): return _rest_hands(p)
 		p.held = false
 	elif far < float(p.spec.near) and not busy:
 		p.held = true
@@ -118,14 +134,14 @@ func _tick(p: Dictionary, dt: float) -> void:
 func _rest_hands(p: Dictionary) -> void:
 	for k: String in p.who:
 		var w: Dictionary = p.who[k]
-		if not w.watch and not w.mine.is_empty() and w.at == 0.0 and not w.n.spec.has("from") and w.n.facing == int(w.n.spec.get("facing", 1)): _let(w)
+		if not w.watch and not w.mine.is_empty() and (w.n.spec.has("stages") or str(w.mine.anim) == str(w.n.spec.get("base", "idle"))) and w.at == 0.0 and not w.n.spec.has("from") and w.n.facing == int(w.n.spec.get("facing", 1)): _let(w)
 
 ## 两遍中间
 func _idle(p: Dictionary, dt: float) -> void:
 	var home := true
 	for k: String in p.who: home = _go_back(p.who[k], dt) and home
 	var far: float = _far(p)
-	if far > SEEN: return
+	if far > float(p.spec.get("see", SEEN)) or p.done == p.who.a.n.get_instance_id(): return
 	p.rest -= dt
 	if p.rest > 0.0 or not home or far < float(p.spec.near) + 24.0 or main.busy: return
 	for k: String in p.who:
@@ -167,8 +183,10 @@ func _waits(p: Dictionary, dt: float) -> bool:
 func _finish(p: Dictionary) -> void:
 	p.on = false
 	p.rest = randf_range(float(p.spec.rest[0]), float(p.spec.rest[1]))
+	if p.spec.has("once"): p.done = p.who.a.n.get_instance_id()
 	for k: String in p.who:
 		_let(p.who[k])
+		if p.who[k].n.spec.has("stages"): p.who[k].n._passes += p.who[k].steps.size()      # 搭手的时候做的几遍也算
 		if p.spec[k].has("end"): p.who[k].n._acted = true             # 他那一下算做过了，掉头往回走
 
 func _let(w: Dictionary) -> void:
@@ -249,6 +267,7 @@ func _pose(w: Dictionary, t: float) -> bool:
 	var anim := ""
 	var i := 0
 	var more := false
+	var base := str(n.spec.get("base", "idle"))
 	w["moving"] = false
 	for s: Array in w.steps:
 		if t < float(s[0]):
@@ -258,8 +277,9 @@ func _pose(w: Dictionary, t: float) -> bool:
 		var long: float = _long(w, s, x)
 		var into: float = t - float(s[0])
 		var now: bool = into < long - 0.001
-		var what := str(s[1])
+		var what := _now(n, str(s[1]))
 		if o.has("z"): layer = int(o.z)
+		if o.has("base"): base = str(o.base)
 		if what == "flip":
 			if now: anim = "still"
 			if into >= long * 0.6 - 0.001: face = int(o.face)
@@ -277,7 +297,9 @@ func _pose(w: Dictionary, t: float) -> bool:
 				w["moving"] = true
 			else: x = float(o.to)
 		if now: more = true
-	var base := str(n.spec.get("base", "idle"))
+	if n.spec.has("stages") and anim in ["", "still"]:                  # 手里的活做到一半：歇在这一段的末一格
+		anim = n.stage()
+		i = n.last()
 	if w.mine.is_empty() or not is_same(n.led, w.mine):
 		w.mine = {"pair": true, "anim": base}
 		n.led = w.mine
@@ -293,6 +315,10 @@ func _pose(w: Dictionary, t: float) -> bool:
 	w.mine["anim"] = base if anim in ["", "still"] else anim
 	return more
 
+## 活越做越少的人（resident.gd 的 stages）：写第一段的名字，放他现在做到的那一段
+func _now(n: Node2D, anim: String) -> String:
+	return n.stage() if n.spec.has("stages") and anim == str(n.spec.stages[0]) else anim
+
 func _show(p: Dictionary) -> void:
 	for k: String in p.who:
 		p.who[k].from = 0.0
@@ -301,6 +327,7 @@ func _show(p: Dictionary) -> void:
 ## 第 t 秒有人手上正做到一半，或者东西还没递到
 func _busy(p: Dictionary, t: float) -> bool:
 	for q: Dictionary in p.spec.get("toss", []): if t >= float(q.t) and t < float(q.keep): return true
+	if p.spec.has("jar") and t >= float(p.spec.jar.t) and t < float(p.spec.jar.up): return true
 	for k: String in p.who:
 		var x := 0.0
 		for s: Array in p.who[k].steps:
@@ -315,18 +342,54 @@ func _in_air(p: Dictionary) -> bool:
 	return p.who.keys().any(func(k: String) -> bool: return RESIDENT.MIDAIR.get(p.who[k].n.look.who, {}).has(p.who[k].n.look.frame))
 
 func _sounds(p: Dictionary, dt: float) -> void:
+	for q: Dictionary in p.spec.get("toss", []): if q.has("sfx"): _sound(p, q.to[0], float(q.t) + float(q.sec), q.sfx, dt)
+	for q: Array in p.spec.get("jar", {}).get("sfx", []): _sound(p, "a", float(q[0]), q.slice(1), dt)
+	for q: Array in p.spec.get("jar", {}).get("spill", []): if p.t >= float(q[0]) and p.t - dt < float(q[0]): _slop(p.who.a.n, float(q[1]))
 	for k: String in p.who:
 		for s: Array in p.who[k].steps:
 			if s.size() < 3 or not s[2].has("sfx"): continue
-			var at: float = float(s[0]) + float(s[2].sfx[0])
-			if p.t < at or p.t - dt >= at: continue
-			var far: float = p.who[k].n.position.distance_to(main.player.position)
-			if far < 300.0: main.people.law.sfx(str(s[2].sfx[1]), 1.0, -10.0 - 14.0 * far / 300.0)
+			_sound(p, k, float(s[0]) + float(s[2].sfx[0]), s[2].sfx.slice(1), dt)
+
+## 罐口往 side 那边晃出来：一大滴，跟着一小滴
+func _slop(n: Node2D, side: float) -> void:
+	var f: int = n.look.frame
+	if f >= LIP.size(): return
+	var at: Vector2 = n.position + Vector2((float(LIP[f]) + side * 6.0) * n.facing, float(n.look.book.tops[f]) - 62.0)
+	for big: int in [2, 1]: _drops.append({"at": at, "v": Vector2(side * n.facing * randf_range(9.0, 24.0), randf_range(-52.0, -26.0)), "wet": -1.0, "floor": float(n.position.y), "big": big})
+
+func _fall(dt: float) -> void:
+	for d in _drops:
+		if d.wet >= 0.0: d.wet += dt
+		else:
+			d.v.y += 520.0 * dt
+			d.at += d.v * dt
+			if d.at.y >= d.floor:
+				d.at.y = d.floor
+				d.wet = 0.0
+	_drops = _drops.filter(func(d: Dictionary) -> bool: return d.wet < 2.2)
+
+## 正好走到第 at 秒就出声，离得越远越小。what = [名字, 音高, 分贝]
+func _sound(p: Dictionary, k: String, at: float, what: Array, dt: float) -> void:
+	if p.t < at or p.t - dt >= at: return
+	var far: float = p.who[k].n.position.distance_to(main.player.position)
+	var pitch: float = float(what[1]) if what.size() > 1 else 1.0
+	var db: float = float(what[2]) if what.size() > 2 else -10.0
+	if far < 300.0: main.people.law.sfx(str(what[0]), pitch, db - 14.0 * far / 300.0)
 
 # ---------------------------------------------------------------- 递过去的那一小片
 func _draw() -> void:
+	for d in _drops:
+		var at: Vector2 = (d.at - global_position).round()
+		if d.wet < 0.0:
+			draw_rect(Rect2(at, Vector2(d.big, 3 if d.v.y > 90.0 else 2)), WET[1])
+			draw_rect(Rect2(at, Vector2.ONE), WET[0])
+			continue
+		if d.wet < 0.15: draw_rect(Rect2(at + Vector2(-2, -2), Vector2(1, 1)), WET[0])      # 溅一下
+		if d.wet < 0.15: draw_rect(Rect2(at + Vector2(2, -1), Vector2(1, 1)), WET[1])
+		draw_rect(Rect2(at + Vector2(-1, 0), Vector2(2 + d.big, 1)), Color(WET[2], 0.6 * (1.0 - smoothstep(0.8, 2.2, d.wet))))
 	for p in pairs:
 		if not p.on: continue
+		if p.spec.has("jar"): _draw_jar(p, p.spec.jar)
 		for q: Dictionary in p.spec.get("toss", []):
 			if p.t < float(q.t) or p.t >= float(q.keep): continue
 			var k: float = clampf((p.t - float(q.t)) / float(q.sec), 0.0, 1.0)
@@ -334,8 +397,28 @@ func _draw() -> void:
 			at = (at - global_position).round()
 			var flat: bool = int(k * 5.0) % 2 == 0 or k >= 1.0               # 翻着飞，落到手里是平的
 			var size := Vector2(4, 2) if flat else Vector2(2, 3)
-			draw_rect(Rect2(at - Vector2(size.x / 2.0, size.y), size), CHIP[1])
-			draw_rect(Rect2(at - Vector2(size.x / 2.0, size.y), Vector2(size.x, 1)), CHIP[0])
+			if q.has("big"): size += Vector2.ONE
+			var ink: Array = q.get("ink", CHIP)
+			draw_rect(Rect2(at - Vector2(size.x / 2.0, size.y), size), Color(str(ink[1])))
+			draw_rect(Rect2(at - Vector2(size.x / 2.0, size.y), Vector2(size.x, 1)), Color(str(ink[0])))
+
+## 罐子搁在渠边，滑进水里，灌着往下沉两格，再提上来。水面以下的不画，边上一圈水跟着它
+func _draw_jar(p: Dictionary, q: Dictionary) -> void:
+	var t: float = p.t
+	if t < float(q.t) or t >= float(q.up): return
+	var k: float = smoothstep(float(q["in"][0]), float(q["in"][1]), t) - smoothstep(float(q.out[0]), float(q.out[1]), t)
+	var sink: float = 2.0 * smoothstep(float(q["in"][1]), float(q.out[0]) - 0.6, t) * k
+	var foot: Vector2 = _hold(p, ["a", q.dx, 1]) - global_position
+	var at: Vector2 = (foot + Vector2(0.0, float(q.deep) * k + sink)).round()
+	var size := Vector2(JAR.get_size())
+	var top := Vector2(at.x - floorf(size.x / 2.0), at.y - size.y)
+	var line: float = roundf(foot.y + float(q.cut))                             # 水面
+	var tall: float = clampf(line - top.y, 0.0, size.y) if k > 0.0 else size.y
+	draw_texture_rect_region(JAR, Rect2(top, Vector2(size.x, tall)), Rect2(0, 0, size.x, tall))
+	if at.y <= line: return
+	var wide: float = 9.0 + float(int(t * 5.0) % 3)                            # 一圈一圈往外推
+	draw_rect(Rect2(at.x - wide, line, wide * 2.0, 1), RING[1])
+	draw_rect(Rect2(at.x - 8, line - 1, 16, 1), RING[0])
 
 ## [谁, 朝前几格, 离脚底几格] 在世界的哪儿
 func _hold(p: Dictionary, q: Array) -> Vector2:

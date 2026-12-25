@@ -550,8 +550,8 @@ func burn(id: String, n := 1, confirmed := false) -> Dictionary:
 		s.fuel += data.items[id].weight * n
 		, {})
 
-## 看包时挑到第 k 条里的一个，烧掉（brazier.gd）。烧哪条就是哪条，偷来的、别人送的都不会拿错。gone = 这一条烧完了
-func burn_at(k: int, confirmed := false) -> Dictionary:
+## 看包时挑到第 k 条里的一个，烧掉（brazier.gd）。烧哪条就是哪条，偷来的、别人送的都不会拿错。gone = 这一条烧完了。weigh = false：火盆已经满了，东西照烧，斤两不加
+func burn_at(k: int, confirmed := false, weigh := true) -> Dictionary:
 	if k < 0 or k >= s.bag.size(): return _no("not_enough")
 	var e: Dictionary = s.bag[k]
 	if e.has("from") and not confirmed: return _no("gift", {"gifts": [e]})
@@ -560,7 +560,7 @@ func burn_at(k: int, confirmed := false) -> Dictionary:
 	return _do(func():
 		if last: s.bag.remove_at(k)
 		else: s.bag[k].n -= 1
-		s.fuel += w
+		if weigh: s.fuel += w
 		, {"gone": last})
 
 ## 当场被逮住：东西还回他那儿

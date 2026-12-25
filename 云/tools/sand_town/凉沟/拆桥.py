@@ -188,5 +188,6 @@ def 主():
         for b, (_, y, _, h) in 块们.items():
             if (O / b / f'{n}.png').exists(): Image.fromarray(a[y:y + h]).save(出 / '抠好的' / f'{b}_{n}.png', optimize=True)
     件.append(豆架(T)); 件.append(垂根(T)); 架 = 葡萄架(T); 架['bits'] = 串们 + 架['bits']; 件.insert(0, 架)                                                # 葡萄先画，桥的扶手和竖绳在它前头
+    台名 = {t['名'] for t in 台们}; 低 = [t for t in 件 if t['name'] in 台名]; 件 = [t for t in 件 if t['name'] not in 台名]; i = next(i for i, t in enumerate(件) if t['type'] in ('lean', 'ropeladder')); 件[i:i] = 低      # hang.gd 照先后画：台子排在梯子前头，不然梯子头搭在台面上那一截给盖掉
     图 = T.图(); Image.fromarray(图).save(出 / '图.png', optimize=True); (出 / '件.json').write_text(json.dumps(dict(_说明='tools/sand_town/凉沟/拆桥.py 出的，别手改。坐标都是沟坐标；cell、deck、rope、rail、side 是 图.png 里的 [x,y,宽,高]。rope_c、rail_c：每一列绳子真正的高度，加上位移再四舍五入就是该画的那一行', things=件), ensure_ascii=False, separators=(',', ':'))); print('图', 图.shape[1::-1], len(件), '样，件.json', (出 / '件.json').stat().st_size // 1024, 'KB')
 if __name__ == '__main__': 出底() if sys.argv[1:] == ['底'] else 主()

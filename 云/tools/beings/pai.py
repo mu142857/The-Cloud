@@ -407,5 +407,5 @@ def out6(n):
     I[seq[0]].save(f'{DST}/全体再排一遍/动图_{NM[n]}.gif', save_all=True, append_images=[I[k] for k in seq[1:]], duration=100, loop=0, disposal=1)
 NM = dict(jiao='焦叔', gang='缸婆', dou='豆子', mu='路人05', niao='茶客10', chong='茶客12')
 if __name__ == '__main__' and sys.argv[1:2] == ['查']: [check6(n) for n in sys.argv[2:] or NM]
-if __name__ == '__main__' and sys.argv[1:2] == ['出']: assert not sum(check6(n) for n in NM); [out6(n) for n in NM]
+if __name__ == '__main__' and sys.argv[1:2] == ['出']: W_ = sys.argv[2:] or list(NM); assert not sum(check6(n) for n in W_); [out6(n) for n in W_]
 if __name__ == '__main__' and sys.argv[1] == '看': look6(sys.argv[3], sys.argv[2], *(int(q) for q in sys.argv[4:]))

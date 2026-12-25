@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 HERE = Path(__file__).resolve().parent; R = json.loads((HERE / "手感.json").read_text()); ARGS = sys.argv[1:]; DT = 1 / 60
+sys.path.insert(0, str(HERE.parents[1] / "街影")); import 风      # 和 cloud_steam/scripts/wind.gd 是同一套算法
 SPAN = R["low"] - R["top"]
 clamp = lambda v, a, b: max(a, min(b, v)); lerp = lambda a, b, u: a + (b - a) * u
 def sm(a, b, v): t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -59,7 +60,7 @@ class Sack:
         heavy = s.weight(); s.load = toward(s.load, heavy, dt * 2.2); f = R["freq"] * (1.5 - .5 * s.load); s.b, s.bv = spring(s.b, s.bv, R["sink"] * (s.load - .62) * (.35 + .65 * (s.y() - 104) / 800), f, R["damp"], dt)
         floor = R["ground"] - 47 - (R["low"] - s.rise)                          # 坐在河床上就不再往下
         if s.b > floor: s.b = floor; s.bv = min(s.bv * -.15, 0)
-        L = max(s.y() - R["pulley"][1], 50); w = math.sqrt(R["g"] / L); wind = R["wind"] * math.sin(s.t * .9) * math.sin(s.t * .37 + 1); s.xv += (-(s.x - wind) * w * w - 2 * R["sway_damp"] * w * s.xv) * dt; s.x = clamp(s.x + s.xv * dt, -R["most"], R["most"])
+        L = max(s.y() - R["pulley"][1], 50); w = math.sqrt(R["g"] / L); wind = R["wind"] * (.3 * math.sin(s.t * .9) + 1.2 * 风.阵(s.t, R["rope"])); s.xv += (-(s.x - wind) * w * w - 2 * R["sway_damp"] * w * s.xv) * dt; s.x = clamp(s.x + s.xv * dt, -R["most"], R["most"])
         # 架子、大轮、土坯兜、压绳的土坯
         s.tip, s.tipv = spring(s.tip, s.tipv, R["tip"] * s.load, 4.5, .18, dt); s.wheel += (s.rise - was) + 0.; s.net, s.netv = spring(s.net, s.netv, -2.2 * (s.load - .62) + (s.rise - was) / dt * -.004, 1.7, .14, dt); s.nx, s.nxv = spring(s.nx, s.nxv, -.010 * s.v, .8, .10, dt)
         for h in s.hop:

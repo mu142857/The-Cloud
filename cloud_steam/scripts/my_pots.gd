@@ -81,7 +81,7 @@ func _give(r: Node2D, who: String, n: int) -> void:
 ## 在顶姐头上：跟着那摞一起晃
 func _ride(r: Node2D, it: Node2D, dt: float) -> void:
 	_due -= dt
-	if _due <= 0.0 and r.step == r.IDLE and r._jolt.is_empty():
+	if _due <= 0.0 and r.step == r.IDLE and r._jolt.is_empty() and r.led.is_empty():
 		_due = EVERY
 		r.startle(LOOK if _crooked() else STEADY, 0.0)
 	var f: int = r.look.frame

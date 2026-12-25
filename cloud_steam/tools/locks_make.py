@@ -731,7 +731,7 @@ def well_lid():
         go.append(r.frame(mouth(lx + 24.5 if t > .35 else 9999, 1 if .1 < t < .5 else 0) + [at(f_)] + smoke.at(t) + bits.at(t)))
     done = at(lambda p: p.盖(W_.通了()[0])); go.append(r.frame([done]))
     r.cue += [[2, "small_click"], [12, "cup_clink"], [14, "chair_drag"], [30, "pat"], [36, "wood_knock"], [45, "tools_clink"]]
-    r.more = dict(look_no=[2940, -1500], light="深井", startle=[
+    r.more = dict(look=[2940, -1430], look_no=[2940, -1500], light="深井", startle=[
         ["sand_roper", "tug", .5, [[3, 4], [0, 14], [1, 2], [0, 6]]], ["sand_roper", "sit", .5, [[11, 4], [15, 14], [11, 6]]],                    # 绳姨站在井口东边：松了手抬头看桌子冲下去
         ["sand_canalkid", "brave", 1.1, [[11, 3], [12, 2], [11, 3], [14, 8], [2, 7], [0, 3]]], ["sand_canalkid", "wait", 1.1, [[24, 14], [22, 3]]]])      # 小渠在井底：渣子掉下来先抱头，再仰着看那片光
     return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
@@ -791,7 +791,7 @@ def hatch():
         go.append(r.frame(glow(up) + [scene(up, tilt, slide, -.3 * min(-slide / 17, 1), tuple(ways(bar, t)) if t >= OUT_ else None, tuple(ways(pin, t)), tuple(ways(tie, t)))] + smoke.at(t) + bits.at(t) + chips.at(t)))
     go.append(r.frame(glow(.93) + [ink.at("main", lambda p: p.盖(W_.通了()))]))
     r.cue += [[2, "small_click"], [8, "wire_scrape"], [20, "wood_knock"], [32, "wood_knock"], [41, "small_click"]]
-    r.more = dict(look_no=[6656, 420], startle=[["sand_candy", a, .9, [[4, 3], [2, 14], [4, 2], [0, 4]]] for a in ("shout", "idle")])      # 糖嫂就站在旁边：脖子一缩，转头看那块板
+    r.more = dict(look=[6656, 420], look_no=[6656, 420], startle=[["sand_candy", a, .9, [[4, 3], [2, 14], [4, 2], [0, 4]]] for a in ("shout", "idle")])      # 糖嫂就站在旁边：脖子一缩，转头看那块板
     return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
 
 
@@ -916,7 +916,8 @@ def top_bridge():
     if "refuse" in more: extra = dict(refuse=[k for f in more["refuse"] for k in [r.frame(look(head) + cong(f))] * HOLD3])
     else: extra = {}
     r.more.update(need="top_knot", refuse=dict(seq="refuse", who=[7861, -2429], say="cong_no", at=.35, look=1.3, till=2.6), say=[.5, "cong_go"], look_no=[7830, -2940])
-    r.spots = [dict(kind="打结", flag="top_knot", at="sand_lg_kou/吊桥西头", tie=dict(post=[6499, -3053], sec=1.6, open="top_bridge"))]
+    r.spots = [dict(kind="打结", flag="top_knot", at="sand_lg_kou/吊桥西头", tie=dict(post=[6499, -3053], sec=1.6, open="top_bridge")),
+               dict(kind="叫他放绳", at="sand_lg_kou/吊桥西头", call=dict(after="top_knot", say=[.5, "cong_go", [7861, -2990]]), look=[6690, -3000], look_from=A - .7, look_till=A + B + .4)]      # 打完结站着就能喊，板一块块落到她跟前。镜头只往东挪一点，她还在画面里；葱爷在画外，话贴在右边
     r.more.update(look=[7830, -2940], look_from=LET + .5, look_till=4.5, dx=-30)      # 看他松手、坐倒，再抬头看桥，桥震完就低下来
     return r, dict(shut=shut, go=go, open=[k for f in stool for k in [r.frame(cong(f))] * HOLD3], no=no, **extra)
 
@@ -941,7 +942,7 @@ def main(only):
     if p.exists(): more = {a["flag"]: {k: v for k, v in a.items() if k.startswith("look") or k in ("need", "refuse", "say", "hang", "box", "dx", "wait", "early", "near", "light", "unlock", "startle")} for a in json.loads(p.read_text())["actions"] if "of" not in a}
     spots = {}
     if p.exists():
-        for a in json.loads(p.read_text())["actions"]: "of" in a and spots.setdefault(a["of"], []).append({k: a[k] for k in ("kind", "dx", "try", "take", "look", "tie", "at", "flag") if k in a and (k not in ("at", "flag") or "tie" in a)})
+        for a in json.loads(p.read_text())["actions"]: "of" in a and spots.setdefault(a["of"], []).append({k: a[k] for k in ("kind", "dx", "try", "take", "look", "look_from", "look_till", "tie", "call", "at", "flag") if k in a and (k != "at" or "tie" in a or "call" in a) and (k != "flag" or "tie" in a)})
     for flag, do in DO.items():
         if only and flag not in only: continue
         reel, seqs = do(); reel.save(seqs); more[flag] = reel.more; spots[flag] = reel.spots
@@ -949,8 +950,8 @@ def main(only):
                 locks=[dict(no=no, a=cut[0], b=cut[1], requires=f) for f, (no, _, _, _, cut) in ROAD.items()]
                 + [dict(no=7, a="sand_tukeng/坑壁梯顶", b="sand_tukeng/坑壁梯脚", requires="wet_ladder")]
                 + [dict(no=7, a="sand_tukeng/坑壁梯顶", b=f"sand_tukeng/洞口台{k}", requires="wet_wall", bare=True) for k in "西东"],      # 湿印子：洞口那架梯子先收着（件.json 的 locked）。wet_wall 是闸板抬了没有，wet_ladder 是她头一回从洞里出来、把梯子放下去了没有，两样都归 wet_gate.gd 记
-                actions=[dict(q, of=f) for f, qs in spots.items() for q in qs if "tie" in q]      # 打结写在最前头：和「推推看」站在同一处，先轮到它
-                + [dict(at=at, flag=f, kind=word, other=other, reel=f"res://data/locks/{f}.json", **more.get(f, {})) for f, (_, word, at, other, _) in ROAD.items()] + [dict(at=ROAD[f][2], flag=f, of=f, **q) for f, qs in spots.items() for q in qs if "tie" not in q],
+                actions=[dict(q, of=f) for f, qs in spots.items() for q in sorted((q for q in qs if "tie" in q or "call" in q), key=lambda q: "tie" not in q) for q in [dict(q) if "tie" in q else dict(q, flag=f)]]      # 打结、从对面叫他写在最前头：和「推推看」站在同一处，先轮到它们
+                + [dict(at=at, flag=f, kind=word, other=other, reel=f"res://data/locks/{f}.json", **more.get(f, {})) for f, (_, word, at, other, _) in ROAD.items()] + [dict(at=ROAD[f][2], flag=f, of=f, **q) for f, qs in spots.items() for q in qs if "tie" not in q and "call" not in q],
                 roads=[dict(no=7, a="sand_tukeng/坑壁梯顶", b="sand_qu_x3/岔渠口", requires="wet_wall"),
                        dict(no=18, a="sand_yaopo/老窑井脚", b="sand_qu_x2/旧渠西头", requires="yao_lid_gone")])      # 大烟囱上那只飞碟给顶飞的时候冲开的砖墙（lid.gd）。它的总开关没开，这个标记就不会有，路口也就不通
     s = json.dumps({k: v for k, v in book.items() if not isinstance(v, list)}, ensure_ascii=False, indent=1)[:-2]

@@ -2,13 +2,14 @@ extends Node2D
 ## 没人叫你去的地方：凉沟里三处在这儿，镇上和集市的三处在 nook_town.gd，这儿带着它。数全在 data/nooks.json，设定在 ../云/docs/砂岩星球/玩法_一片一片.md 第七节。
 ##   石缝鸽子窝：外头鸽子叼着东西往缝里飞。里头当中一颗蓝石头，拿走了没放一样亮的进去，出来以后三只鸽子跟着她叫，出了凉沟才回头，再进来又跟上。
 ##   东崖风筝：台子尖上拴着一根线，拽三下，风筝从葡萄叶子里冲出来，从此一直飞着；葡萄桥、葱家、沟口抬头看得见小的那张。
-##   大树后头：晌午两姐妹挤一张吊床分葡萄，看见她马上背过身吵。
+##   大树后头：晌午和下午两姐妹挤一张吊床分葡萄，看见她马上背过身吵。
 ## 做过的事记在 main.memory.opened（跟打通的路一起存）：nook_stone 石头拿走了，nook_swap:<物品> 换进去的是哪样，nook_kite，nook_sisters。
 ##
 ## 里头那间怎么来的：整张地图底下很远的空地方摆一张 480×270 的图、一条地、两道墙，再给 area 添一间房（镜头就锁在那张图上）和一来一回两个路口。
 ## 进出因此全走 main.travel 和 mouth.gd，梯子也是现成那套，躲、跳、存盘都和别处一样。area.book 是这次现拼的，添进去的不会写回文件；自测用的路线图也看不见它们。
 ## main.gd 的 load_area() 里建。没有凉沟的地图、图没导入的时候自己走掉。
 
+const WIND := preload("res://scripts/wind.gd")
 const DATA := "res://data/nooks.json"
 const TOWN := preload("res://scripts/nook_town.gd")      # 桥墩里头、烟囱里头、车棚顶的鹅
 const KIT := "res://art/newlook/nooks/"
@@ -49,7 +50,7 @@ var _peek := false                       # 镜头是我挪开的
 var _far_k := 0.0
 var _seen := -1.0                        # 两姐妹看见她几秒了，-1 = 还没
 var _in_tree := 0.0
-var _noon := false                       # 里外现在按不按晌午摆。看得见的时候不换
+var _noon := false                       # 两姐妹在不在树后头（晌午、下午）。看得见的时候不换
 var _peel := {}
 var _peel_in := 2.0
 
@@ -85,7 +86,7 @@ func _ready() -> void:
 	_layer(_under, int(z.main) - 2, _draw_under)
 	_layer(_sky, int(z.cliff) - 1, _draw_sky)
 	_layer(_far, int(z.cliff) - 1, _draw_far)
-	_noon = main.part == "noon"
+	_noon = main.part in ["noon", "afternoon"]
 	var i := 0
 	_town = TOWN.new()
 	_town.setup(self)
@@ -499,7 +500,7 @@ func _kite(dt: float) -> void:
 				_rise = 0.0
 				main.open_up("nook_kite")
 				_sound("rope_throw", -6.0)
-				law._cam_to = Vector2(-70, -30)
+				law._cam_to = Vector2(10, -50)
 		if _tug >= (TUG if _pulled < 3 else TUG + 1.0): _free_her()
 	elif _peek and (absf(p.position.x - home.x - float(q.stand)) > 34.0 or _rise > 3.4 or p.state != "ground"): _let_cam()
 
@@ -529,7 +530,7 @@ func _tie_at() -> Vector2:
 	if _rise < 0.0: return _hover(_t)
 	var k := clampf((_rise - 0.16) / float(q.rise), 0.0, 1.0)         # 先顿一下，再越冲越快，快到了慢下来
 	k = k * k * (3.0 - 2.0 * k)
-	var by := Vector2(7716, -2850)
+	var by := v(q.by)                                                 # 先往左冲到空地方，风一兜，再往右上去
 	return last.lerp(by, k).lerp(by.lerp(_hover(_t), k), k)
 
 ## 飞到叶子和吊桥当中那片空的地方，才从叶子前头换到桥后头去
@@ -537,7 +538,7 @@ func _behind() -> bool:
 	return main.flag("nook_kite") and (_rise < 0.0 or _tie_at().y < -2872.0)
 
 func _gust() -> float:
-	return pow(maxf(sin(_t * TAU / float(spec.kite.gust)), 0.0), 2.0)
+	return WIND.gust(main.clock, home.x + float(spec.kite.tie[0])) * WIND.still      # 和布、草、沙同一阵风
 
 ## 一根线，一格挨着一格。松的时候往下坠，两头不动
 static func _thread(on: Node2D, a: Vector2, b: Vector2, sag: float, keep := Callable()) -> void:
@@ -566,7 +567,7 @@ func _slack() -> float:
 func _draw_over() -> void:
 	_over.position = home
 	var q: Dictionary = spec.kite
-	if _sees(Rect2(7600, -3130, 320, 460)):
+	if _sees(Rect2(7560, -3140, 500, 470)):
 		_over.draw_texture(_pics["风筝_桩"], v(q.stake))
 		var cut := float(q.leaf_line)
 		if not main.flag("nook_kite"): _thread(_over, v(q.tie), _hang_tie(), _slack(), func(p: Vector2) -> bool: return p.y < cut)
@@ -585,7 +586,7 @@ func _draw_over() -> void:
 func _kite_pic(on: Node2D) -> void:
 	var q: Dictionary = spec.kite
 	if _rise >= 0.0 and _rise < 0.16:
-		on.draw_texture_rect_region(_pics["风筝_起来"], Rect2(v(q.down), Vector2(140, 128)), Rect2(420, 0, 140, 128))
+		on.draw_texture_rect_region(_pics["风筝_起来"], Rect2(v(q.down), Vector2(200, 128)), Rect2(600, 0, 200, 128))
 		return
 	on.draw_texture_rect_region(_pics["风筝_飞"], Rect2((_tie_at() - v(q.fly_tie)).round(), Vector2(150, 112)), Rect2(150 * (int(_t / (0.13 if _rise < 0.0 or _rise > 3.0 else 0.08)) % 8), 0, 150, 112))
 
@@ -598,15 +599,15 @@ func _draw_leaf() -> void:
 
 func _draw_under() -> void:
 	_under.position = home
-	if main.flag("nook_kite") or not _sees(Rect2(7740, -2776, 140, 128)): return
+	if main.flag("nook_kite") or not _sees(Rect2(v(spec.kite.down), Vector2(200, 128))): return
 	var q: Dictionary = spec.kite
 	var cut := float(q.leaf_line)
-	_under.draw_texture_rect_region(_pics["风筝_起来"], Rect2(v(q.down), Vector2(140, 128)), Rect2(140 * mini(_pulled, 2), 0, 140, 128))
+	_under.draw_texture_rect_region(_pics["风筝_起来"], Rect2(v(q.down), Vector2(200, 128)), Rect2(200 * mini(_pulled, 2), 0, 200, 128))
 	_thread(_under, v(q.tie), _hang_tie(), _slack(), func(p: Vector2) -> bool: return p.y >= cut)
 
 func _draw_sky() -> void:
 	_sky.position = home
-	if not _behind() or not _sees(Rect2(7560, -3140, 340, 320)): return
+	if not _behind() or not _sees(Rect2(7600, -3140, 460, 330)): return
 	_thread(_sky, v(spec.kite.tie), _tie_at(), 5.0 + 3.0 * sin(_t * 0.9))
 	_kite_pic(_sky)
 
@@ -615,7 +616,7 @@ func _draw_far() -> void:
 	var q: Dictionary = spec.kite
 	var r: Array = q.far.in
 	var cam: Vector2 = area.origin - home
-	var on: bool = _behind() and (_rise < 0.0 or _rise > 4.0) and not _away() and Rect2(r[0], r[1], r[2], r[3]).has_point(cam) and not _sees(Rect2(7560, -3140, 340, 330))
+	var on: bool = _behind() and (_rise < 0.0 or _rise > 4.0) and not _away() and Rect2(r[0], r[1], r[2], r[3]).has_point(cam) and not _sees(Rect2(7600, -3140, 460, 330))
 	_far_k = move_toward(_far_k, float(on), get_process_delta_time() / 0.5)
 	if _far_k <= 0.0: return
 	_far.position = home + cam
@@ -624,14 +625,14 @@ func _draw_far() -> void:
 	var tie := Vector2(float(q.far.x[0]) - float(q.far.x[1]) * (cam.x - float(q.far.x[2])), float(q.far.y[0]) - float(q.far.y[1]) * (cam.y - float(q.far.y[2]))) + Vector2(float(s[0]) * sin(w), float(s[1]) * sin(2.0 * w)) * 0.5
 	if tie.y < -50.0: return
 	_far.modulate.a = _far_k
-	_thread(_far, tie, tie + Vector2(500, 150), 18.0)                  # 线往东崖那边去，那一头在崖后头、屏幕外头
+	_thread(_far, tie, tie + Vector2(-70, 300), 9.0)                  # 线往下风头的反面去，一直垂到屏幕底下
 	_far.draw_texture_rect_region(_pics["风筝_飞_远"], Rect2((tie - v(q.far_tie)).round(), Vector2(78, 58)), Rect2(78 * (int(_t / 0.13) % 8), 0, 78, 58))
 
 # ================================================================ 大树后头
 func _sisters(dt: float) -> void:
 	var q: Dictionary = spec.tree
 	var here := _in("树后")
-	if not here and not _sees(Rect2(7800, -2000, 200, 130)): _noon = main.part == "noon"      # 看得见绳子、看得见人的时候不换
+	if not here and not _sees(Rect2(7800, -2000, 200, 130)): _noon = main.part in ["noon", "afternoon"]      # 看得见绳子、看得见人的时候不换
 	if not _peel.is_empty():
 		_peel.t += dt
 		if float(_peel.t) >= 2.6: _peel = {}

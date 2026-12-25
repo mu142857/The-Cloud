@@ -22,6 +22,7 @@ const STREET := 199.0                # 镜头在街上时的 y。远层的行数
 const LIFE := preload("res://scripts/air_life.gd")
 const INDOOR := preload("res://scripts/indoor.gd")
 const SWAY := preload("res://scripts/sway.gd")
+const WIND := preload("res://scripts/wind.gd")
 const HAZE := Vector4(0.80, 0.69, 0.57, 0.0)       # 路人往街上的土色里混多少。外星身形的新图自己已经压暗，不混
 
 var main: Node
@@ -70,6 +71,7 @@ var _fire: Node2D                   # 火盆的光（fire_cast.gd）
 var _in := 0.0                       # 她在屋里几成
 var sun: Node2D                      # 会动的太阳光（sun.gd，docs/太阳光.md）：新画面才有，--nosun 关掉。填好光的块里人和影子归它，这里只管景；没填的块照旧
 var press := 0.0                     # 帝国飞碟有多近：0 平常，1 就在头顶。只有 drone.gd 写，灯、长影子、前景的布、路人、居民、环境声自己来读
+var blown := 0.0                     # 草籽、远处的尘被风吹了多少秒的路，见 wind.gd 的 rush()
 var hush := 0.0                      # 布和人停住几成。也只有 drone.gd 写：来的时候早早就停，走的时候比颜色晚一点再动
 var shade_out: ColorRect              # 进屋以后把屋外压暗的那张片（indoor.gd）：新画面才有
 
@@ -100,6 +102,9 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- 进、出一个区域
 func _process(dt: float) -> void:
+	WIND.now = main.clock
+	WIND.still = 1.0 - hush
+	WIND.dawn = dawn() if on else 0.0
 	if main.area != _area: _bind(main.area)
 	if not on: return
 	if main.player.look != _look: _wear()
@@ -275,7 +280,7 @@ func _dress(look: Node2D, o: Dictionary) -> void:
 	if bare:                              # 每人两张图的：太阳光照在「_素」上，画好逆光的那张留给没填光的块
 		o.painted = look._spr.texture
 		look._spr.texture = bare
-	sun.wear(look._spr, "人", o)
+	sun.wear(look._spr, sun.spec["谁用哪档"].get(look.who, "人"), o)
 
 ## 脚本自己造的人（推缸的滚叔和他赶的鹅、装成缸的那位），不走 _came 里「有 look 的」那条路：每帧叫，头一回才真挂
 func dress(look: Node2D) -> void:
@@ -577,6 +582,7 @@ func _step(dt: float) -> void:
 	var n := int(_left / every)
 	_left -= n * every
 	beat += n
+	blown += n * every * WIND.rush(_area.origin.x + 240.0)
 	if _turn < 1.0:
 		_turn = minf(_turn + n * every / (_sec if _sec > 0.0 else float(spec["过渡"])) * (3.0 if _next != "" else 1.0), 1.0)      # 后面还排着一段就换快点
 		if _turn >= 1.0 and _next != "":
@@ -657,7 +663,7 @@ func _push() -> void:
 		m.set_shader_parameter("air_color", now["气色"] / 255.0)
 		m.set_shader_parameter("air", Vector2(f["气"][0], f["气"][1]) * now["气"])
 		m.set_shader_parameter("dust", float(f["尘"]) * now["尘"])
-		m.set_shader_parameter("dust_run", seconds() * float(f["流"]))
+		m.set_shader_parameter("dust_run", blown * float(f["流"]))
 		m.set_shader_parameter("shimmer", float(f.get("抖", 0)) * now["抖"])
 
 ## 离镜头最近的两张光照图。一块至少有一屏宽，所以一屏里最多同时看见两张

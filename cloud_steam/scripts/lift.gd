@@ -13,6 +13,7 @@ signal sound(what: String, loud: float)          # 一下子的声音，loud 0�
 signal boarded
 signal left_basket
 
+const WIND := preload("res://scripts/wind.gd")
 const DATA := "res://data/lift.json"
 const HANG := preload("res://scripts/hang.gd")
 const GUEST := preload("res://scripts/lift_guest.gd")
@@ -275,7 +276,8 @@ func step(dt: float) -> void:
 		bv *= 0.3
 	# 荡：绳越长荡得越慢
 	w = sqrt(float(r.g) / (floor_y() + 20.0 - float(spot.rope[1])))
-	var gust := float(r.wind) * (sin(t * 0.7) + 0.6 * sin(t * 1.13 + 2.0)) * w * w
+	# 风：平时自己轻轻晃，一阵风过来往右推，和布、草、沙是同一阵
+	var gust := float(r.wind) * (0.35 * sin(t * 0.7) + 1.8 * WIND.gust(WIND.now, position.x + mid()) * WIND.still) * w * w
 	xv += (-w * w * x - 2.0 * float(r.sway_damp) * w * xv + gust) * dt
 	x = clampf(x + xv * dt, -float(r.sway_most), float(r.sway_most))
 	if spot.has("wall") and floor_y() > float(spot.wall[0]) and floor_y() < float(spot.wall[1]) and x < float(spot.wall[2]):      # 齐平时往里荡，磕在码头板上

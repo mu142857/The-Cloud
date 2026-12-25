@@ -95,6 +95,7 @@ var _flags: Array = []               # 旗杆落地的地方
 var _flying: Array = []              # 正在飞的小东西 {tex, from, to, t, sec}
 var _cam_to := Vector2.ZERO
 var _cam_v := Vector2.ZERO
+var cam_away := Vector2.INF            # 黑场里切去桌子看一眼（drone.gd 的 _tour）：镜头就钉在那儿，不走弹簧
 var _new_road := {}                  # 刚打通一处，镜头正让一眼：{off 挪几像素, sec 停几秒, wait 还肯等她几秒, t, k 让了几成}
 
 # ================================================================ 时间表
@@ -296,6 +297,7 @@ func _shift_change(a: Node2D) -> bool:
 		if i < 0 and not _now(d.own_) and (main.day.on and d.press > 0.0 or main.day.sees(Rect2(d.at.x - 120.0, d.home.y + float(d.rule.lens_y) - 60.0, 240.0, 320.0))):
 			kept.append(d)
 			left = true
+		elif i < 0 and d.state == d.DOWN: kept.append(d)                      # 刚栽下来，天正亮回来：它自己走
 		elif i < 0: d.queue_free()
 		else:
 			want.remove_at(i)
@@ -313,6 +315,7 @@ func _shift_change(a: Node2D) -> bool:
 	return left
 
 ## 几只飞碟各有多重，取最重的推给 air（灯、长影子、布、人、声音都读它）
+var gone_x := 0.0                   # 压得最重的那只这会儿在哪，世界坐标
 var gone_way := 1                    # 压得最重的那只往哪边走：它走了，头一个探头的先看那边（crowd.gd、resident.gd）
 func weigh() -> void:
 	if not is_instance_valid(main.air): return
@@ -320,7 +323,9 @@ func weigh() -> void:
 	var hush := 0.0
 	for d in drones:
 		if not is_instance_valid(d): continue
-		if d.press > k: gone_way = d.heading()
+		if d.press > k:
+			gone_way = d.heading()
+			gone_x = d.at.x
 		k = maxf(k, d.press)
 		hush = maxf(hush, d.quiet)
 	main.air.press_to(k)
@@ -643,6 +648,9 @@ func _physics_process(dt: float) -> void:
 	side += _seeing(dt)
 	_cam_v += ((_cam_to + Vector2(0, -up) + side - cam_off) * 36.0 - _cam_v * 12.0) * dt
 	cam_off += _cam_v * dt
+	if cam_away.is_finite():
+		cam_off = cam_away
+		_cam_v = Vector2.ZERO
 	for f in _flying: f.t += dt
 	_flying = _flying.filter(func(f): return f.t < f.sec)
 	if _icons:

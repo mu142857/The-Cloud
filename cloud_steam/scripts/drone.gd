@@ -53,10 +53,14 @@ const DOUBT := [46.0, 0.9, 16.0]               # 她变好了、灯刚过去：�
 const TIRED := 3                               # 她一直待在这一段里，同一只的铃第几回起减半（声音和天暗都减）。走远了再回来从头数
 const FALL := 0.1                              # 松了钩，最后 8 像素是掉下去的，几秒
 const GLIMPSE := 150.0                         # 它拎着布包走的时候，镜头往那边让几像素。再多她就到画面边上了
+const TOUR := {"fade": 0.35, "stay": 0.6, "most": 4.0, "flag": "desk_shown"}      # 桌子在远处，头一回被扣：切去桌子看一眼。暗、亮各几秒，东西摆出来再停几秒，最多几秒，整个存档只演一回
+const FADE_OUT := 0.8                          # 清掉以后天亮回来，每秒几成
 const HURRY := 3.0                             # 赶回桌子的时候，是平常的几倍快
 const HURRY_TO := 150.0                        # 离桌子这么近就不赶了
-const WARM := 0.6                              # 送完回来，灯几秒才亮
-enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT, SLEEP, SEND }
+const WARM := 2.0                              # 送完回来先响铃，几秒以后灯全亮。最后 0.6 秒才亮起来
+const SOON := 2.0                              # 她在它身后、一掉头就照得到：掉头前几秒先响铃，眼睛先转过来。变东西要 1.1 秒
+const LEAST := 1.8                             # 响了铃，至少隔几秒才许掉头
+enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT, SLEEP, SEND, DOWN }
 const DOZE_UP := 1.7                           # 醒了几秒以后掉草屑、竖着升
 const DOZE_GO := 2.4                           # 几秒以后横着滑出去
 const DOZE_LIFT := 14.0                        # 先竖着升几像素
@@ -96,6 +100,9 @@ var _left := 0.0
 var _flee := -1.0                              # 鸟飞了几秒，-1 = 还歇着
 var _knell: Array = []                         # 还没响的铃：[再过几秒, 多高]
 var _dips: Array = []                          # 铃一响天光暗一下：每一下过了几秒
+var _tour := -1                                # 切去桌子看一眼演到哪一截：0 暗下去 1 看着 2 再暗下去 3 亮回来，-1 = 没在演
+var _tour_t := 0.0
+var _tour_dark := 0.0                          # 这一截开头暗到几成
 var _rings := 0                                # 她待在这一段里，听它响过几回
 var _land_x := 0.0                             # 松钩那一刻她偏了几像素
 var _eyed := 0.0                               # 她变好了，盯了她几秒
@@ -119,6 +126,8 @@ var _slow := 0.0                               # 抹平了的快慢，拿来看�
 var _fast := false                             # 刚才飞得快，这会儿刹住就抖一下
 var _jar := 9.0                                # 抖了几秒，和照着哪一串抖
 var _jars: Array = []
+var _told := 0                                 # 掉头前的铃响过了，那会儿往哪边飞。0 = 没响
+var _told_at := -99.0                          # 什么时候响的
 var _rang := false                             # 这一趟来，铃响过了没有
 var _stop := -1                                # 她到过的最后一个躲的地方，stops 里第几个
 var _shook: Sprite2D                           # 正在抖的那张伪装
@@ -296,6 +305,7 @@ func _exit_tree() -> void:
 	press = 0.0
 	quiet = 0.0
 	if is_instance_valid(law): law.weigh()
+	if _tour >= 0: _tour_end()
 	_arrive()
 	if _holding(): _free_her()
 
@@ -306,6 +316,40 @@ func _ease() -> float:
 ## 单程几秒：起停多花的时间另算，中间那段正好是设计的速度
 func _leg() -> float:
 	return (float(rule.to) - float(rule.from)) / float(rule.speed) + _ease()
+
+## 再过几秒掉头。闭着眼飞的停稳了才睁眼，用不着
+func _to_turn() -> float:
+	if rule.has("shut") or rule.has("lid"): return INF
+	var half: float = _leg() + float(rule.hold)
+	var cut: float = maxf(float(rule.hold) - float(own_.watch.hold), 0.0) if _laden and own_.has("watch") else 0.0      # 桌上有赃物，到了西头会少停一会儿
+	return half - fposmod(_t, half) - cut
+
+## 它在 stop（世界 x）掉头的话，是不是会把刚照过的她又照上。一直在灯底下的不算
+func _over_again(stop: float) -> bool:
+	var feet: Vector2 = main.player.feet()
+	var gap: float = (at.x - feet.x) * way
+	var wide: float = float(rule.light_w) / 2.0
+	var fall: float = clampf((feet.y - at.y) / maxf(land(at.x) - at.y, 1.0), 0.0, 1.0)      # 房顶上的光圈窄，还跟着机身偏一点
+	var half: float = lerpf(float(rule.light_top) / 2.0, wide, fall)
+	return _level() > 0.5 and gap > -wide and gap <= float(spec["机身"]["铃"]) and (stop - feet.x) * way >= half - 4.0 - 50.0 * (1.0 - fall)
+
+## 掉头前先响一声，眼睛先转过来：站在路的一头也来得及变
+func _tell() -> void:
+	if _told != 0 or state != FLY or rule.has("shut") or rule.has("lid"): return
+	var quick: float = maxf(_keep_time(), 1.0) * (HURRY if _rush else 1.0)
+	if not _about and _to_turn() > SOON * quick: return
+	if not _over_again(at.x if _about else home.x + float(rule.to if way > 0 else rule.from)): return
+	_told = way
+	_told_at = _clock
+	_glance_at = main.player.feet() - Vector2(0, 16)
+	_glance = 1.2
+	_bell()
+
+func _bell() -> void:
+	_rang = true
+	_shake(spec["机身"]["铃抖"])
+	_lag_v += 60.0 * way                                           # 铃自己荡一下
+	_ring()
 
 ## 跟滑子一个钟的：被耽误了（盯她、捞她）就慢慢赶回拍子上，不跳
 func _keep_time() -> float:
@@ -381,6 +425,7 @@ func _dwell(dt: float) -> float:
 	var fast: float = HURRY if _rush else 1.0
 	var want: float = 0.0 if _about or _count >= 0.0 or _peep >= 0.0 and _at_porch() else lerpf(float(g[0]), fast, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else fast
 	_pace = lerpf(_pace, want, minf(dt * 12.0, 1.0))
+	if _told != 0 and not rule.has("sync") and _clock - _told_at < LEAST and (_about and _pace < 0.06 or _to_turn() < 0.05): return 0.0      # 她半路跑过来，铃才刚响：再等一会儿才掉头。跟滑子一个钟的不等，不然空当就错了
 	if _about and _pace < 0.06:                              # 停住了：同一个地方，换成往回走的那半趟
 		_about = false
 		_t = fposmod(2.0 * _leg() + float(rule.hold) - _t, 2.0 * (_leg() + float(rule.hold)))
@@ -494,6 +539,8 @@ func _sleep(dt: float) -> void:
 		var lap: float = 2.0 * (_leg() + float(rule.hold))
 		if fposmod(_beat_now() + DOZE_GO - DOZE_UP + _glide() - _t, lap) > 0.05: return
 	_doze = next
+	var due: float = DOZE_GO + _glide() - SOON
+	if was < due and next >= due and _level() > 0.5 and absf(at.x - main.player.position.x) < float(spec["机身"]["铃"]): _bell()      # 睡醒了，灯要亮了
 	if was < 1.5 and _doze >= 1.5: _shake(spec["机身"]["刹抖"])
 	if was < DOZE_UP and _doze >= DOZE_UP:
 		nest.straw = 0.0
@@ -574,7 +621,7 @@ func _level() -> float:
 func _heave(dt: float) -> void:
 	var d: float = at.x - (_porch if _peep >= 0.0 else main.player.position.x)
 	var near: float = 0.0 if _lost_her() else _level()
-	var much := near if state == FLY and not rule.has("lid") else 0.0
+	var much := near if state == FLY and not rule.has("lid") and not (_about and _told != 0) else 0.0      # 响了铃停着等掉头：机身回到灯正上头，不往她那边蹭
 	var lean_in: float = float(DOUBT[2]) * smoothstep(0.0, 0.25, _doubt) * (1.0 - smoothstep(float(DOUBT[1]) - 0.25, float(DOUBT[1]), _doubt))
 	_aside = lerpf(_aside, way * (drag(d * way) - lean_in) * much, minf(dt * (float(spec["盯"]["跟"]) if state == FLY else 10.0), 1.0))
 	var g: Dictionary = spec["沉"]
@@ -766,7 +813,7 @@ func _plain() -> void:
 	_end = 0
 
 ## 睡过一觉以后（rule.again，西街那只）：飞过偷过的摊子一截，抖一下，掉头回来再看一眼，看完接着走原来的路。
-## again = [飞过去几像素才抖, 回来到离她几像素就掉头]。核过，见 tools/again_watch.py：抖了以后 1.8 秒照回来，躲要 1.1
+## again = [飞过去几像素才抖, 回来到离她几像素就掉头]。核过，见 tools/again_watch.py：抖了以后 1.8 秒照回来（她在它身后的，现在先响铃再等 2 秒，更宽），躲要 1.1
 func _second_look() -> void:
 	var was: float = _last_x
 	_last_x = at.x
@@ -785,7 +832,7 @@ func _second_look() -> void:
 			_again = 2
 			_about = true
 			look_back(Vector2(_spot, main.player.feet().y - 20.0), 1.3)
-			if _level() > 0.5 and absf(at.x - main.player.position.x) < 420.0: law.sfx("clay_bell")
+			if _level() > 0.5 and absf(at.x - main.player.position.x) < 420.0 and not _over_again(at.x): law.sfx("clay_bell")
 		2:
 			if _about or (_spot - at.x) * way >= float(rule.again[1]): return
 			_again = 3
@@ -837,6 +884,13 @@ func missed(where_: Vector2) -> void:
 	_rush = absf(where_.x - at.x) > HURRY_TO or _about
 
 ## 不是她：飞回去接着巡
+## 给清掉了（tether.gd）：残骸接上，机身这一帧就没了；灰天、长影子、嗡声、缩着的人慢慢还回来，还完自己走
+func die() -> void:
+	led = null
+	_power = 0.0
+	_arrive()
+	_go(DOWN)
+
 func bait_over() -> void:
 	_off0 = _off
 	_up0 = _up
@@ -978,7 +1032,7 @@ func _carry(dt: float) -> void:
 					_go(SEND)
 					law.sfx("rope_throw", 0.8, -4.0)                 # 和放钩子那声一样
 					var gap: float = absf(_bag_put.get_center().x - _from.x)      # 镜头跟着布包让一让：看得见拎去哪边，近的看得见落在桌上。她一按键就还回来
-					law.let_see(Vector2(_toward * minf(gap, GLIMPSE), 0.0), maxf(gap / 260.0, 0.8) + 1.5 if gap <= (330.0 if _toward < 0.0 else 380.0) else 1.0, 0.4)
+					law.let_see(Vector2(_toward * minf(gap, GLIMPSE), 0.0), maxf(gap / 260.0, 0.8) + 1.5 if not _far_desk(_from.x) else 1.0, 0.4)
 
 # ---------------------------------------------------------------- 抖两下，掉出来
 ## 刚咬住：看看这一回会掉什么。不扣东西的那只、这一片没桌子的，不抖
@@ -1063,15 +1117,101 @@ func _deliver(dt: float) -> void:
 			_go_v = minf(_go_v + 420.0 * dt, 340.0)
 			_sx += _toward * _go_v * dt
 			_up = _up0 * (1.0 - _soft(go / 1.2))
-			if absf(_sx - main.cam_pos.x - VIEW.x / 2.0) > VIEW.x / 2.0 + 120.0 or go > 4.0:
+			if _tour < 0 and (absf(_sx - main.cam_pos.x - VIEW.x / 2.0) > VIEW.x / 2.0 + 120.0 or go > 4.0):
 				_arrive()
 				_gone = 0.0
+	if _tour < 0 and _hung and go > 0.0 and absf(_sx - main.cam_pos.x - VIEW.x / 2.0) > VIEW.x / 2.0 + 60.0 and _far_desk(_from.x) and _tour_ok(): _tour_go(0)
 	_off = _sx - home.x - float(where(_t)[0])
 	if _gone < (0.7 if near else 0.6): return
 	_off0 = _off
 	_up0 = _up
 	_trip = true
 	_go(BACK)
+
+# ---------------------------------------------------------------- 桌子在远处：头一回切去看一眼
+## 她在 x，镜头让一让也看不见桌子
+func _far_desk(x: float) -> bool:
+	return absf(_bag_put.get_center().x - x) > (330.0 if _toward < 0.0 else 380.0)
+
+## 能不能演：她站着、没进屋、没在忙别的、没被别的飞碟提着
+func _tour_ok() -> bool:
+	var p: CharacterBody2D = main.player
+	if main.flag(str(TOUR.flag)) or main.busy or p.frozen or p.carried or p.state != "ground" or p.stun > 0.0 or law.carrying != null or main.fade.modulate.a > 0.0: return false
+	if area.town != null and area.town.indoors(p.feet()): return false
+	return not law.drones.any(func(d: Variant) -> bool: return is_instance_valid(d) and d._holding())
+
+func _tour_go(leg: int) -> void:
+	_tour = leg
+	_tour_t = 0.0
+	_tour_dark = main.fade.modulate.a
+	if leg != 0: return
+	main.busy = true
+	main.player.frozen = true
+	main.player.velocity = Vector2.ZERO
+	main.fade.color = INK
+	law._new_road = {}
+
+func _touring(dt: float) -> void:
+	_tour_t += dt
+	var k: float = _soft(_tour_t / float(TOUR.fade))
+	main.fade.modulate.a = lerpf(_tour_dark, 1.0, k) if _tour in [0, 2] else 1.0 - k
+	match _tour:
+		0: if k >= 1.0: _tour_there()
+		1:
+			var skip: bool = _tour_t > 0.3 and ["left", "right", "up", "down", "jump", "hide", "interact"].any(func(a: String) -> bool: return main.player._tapped(a))
+			if not _bag.is_empty() or not _drop.is_empty() and _drop.t < 0.3: _tour_dark = _tour_t      # 摆出来是第几秒
+			if skip or _tour_t > _tour_dark + float(TOUR.stay) or _tour_t > float(TOUR.most): _tour_go(2)
+		2: if k >= 1.0: _tour_back()
+		3: if k >= 1.0: _tour_end()
+
+## 全黑：镜头到桌子跟前，它从她那边飞进来，已经飞了一半
+func _tour_there() -> void:
+	var to: float = _bag_put.get_center().x
+	for d: Variant in law.drones:                                     # 那边街上要是正有一只，趁黑让它飞到另一头，别两只叠着
+		if not is_instance_valid(d) or d == self or d.state != d.FLY or absf(d.at.x - to) > 340.0: continue
+		for i: int in 40:
+			if absf(d.home.x + float(d.where(d._t + i)[0]) - to) < 500.0: continue
+			d._t += i
+			break
+	_from.x = to - _toward * 208.0
+	_up0 = 0.0
+	_st = 0.71
+	_deliver(0.0)
+	_place()
+	law.cam_away = Vector2(to - 240.0 + main.FOOT_X, _bag_put.end.y) - main.player.position
+	law.cam_off = law.cam_away
+	main.snap_cam()
+	_tour_go(1)
+	_tour_dark = 0.0
+
+## 全黑：镜头还给她，它从画面外头往回飞
+func _tour_back() -> void:
+	_arrive()
+	law.cam_away = Vector2.INF
+	law.cam_off = Vector2.ZERO
+	main.snap_cam()
+	_sx = main.player.position.x + _toward * 380.0
+	_off = _sx - home.x - float(where(_t)[0])
+	_off0 = _off
+	_up0 = 0.0
+	_up = 0.0
+	_trip = true
+	_go(BACK)
+	_tour_go(3)
+	main.busy = false
+	main.player.frozen = false
+	law.truce = maxf(law.truce, 1.0)
+	main.open_up(str(TOUR.flag))
+
+func _tour_end() -> void:
+	if _tour < 3:                                                     # 演到一半这一片没了
+		law.cam_away = Vector2.INF
+		law.cam_off = Vector2.ZERO
+		main.busy = false
+		main.player.frozen = false
+	_tour = -1
+	main.fade.modulate.a = 0.0
+	main.fade.color = _black
 
 ## 布包底下正中在哪（挂在钩尖上）
 func _bag_at() -> Vector2:
@@ -1168,6 +1308,7 @@ func _home(dt: float) -> void:
 		_up = 0.0
 		_power = 0.0 if _trip else 1.0
 		_warm = 0.0 if _trip else 9.0
+		if _trip and _level() > 0.5 and absf(at.x - main.player.position.x) < float(spec["机身"]["铃"]): _bell()      # 灯要亮了
 		_trip = false
 		if rule.has("shut") and _parked(_t) >= 0.0: _t -= _parked(_t)      # 回来正赶上停着：从头抖一遍眼皮再睁
 		_go(FLY)
@@ -1182,7 +1323,7 @@ func _physics_process(dt: float) -> void:
 	if state in [FLY, BACK, SEND]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
 	if state == FLY and _warm < WARM:                      # 灯慢慢亮：0.9 成以前看不见人
 		_warm += dt
-		_power = _soft(_warm / WARM)
+		_power = _soft((_warm - WARM + 0.6) / 0.6)
 	_settle_bag(dt)
 	if state == FLY: _watch(dt)
 	elif state == SEND: _deliver(dt)
@@ -1194,6 +1335,7 @@ func _physics_process(dt: float) -> void:
 		_st += dt
 		if is_instance_valid(led): led.fly(_st, dt)
 		else: bait_over()
+	if _tour >= 0: _touring(dt)
 	var held: bool = _holding()
 	if held: _carry(dt)
 	if state == FLY and rule.has("shut"): _power = _wink()
@@ -1227,17 +1369,19 @@ func _sway(v: float, dt: float) -> void:
 		_fast = false
 		_shake(b["刹抖"])
 	var d: float = (eye.x - main.player.position.x) * way         # 负的 = 还没到她头上
-	if d > 0.0 or d < -float(rule.warn): _rang = false
-	elif not _rang and state == FLY and not rule.has("lid") and d > -float(b["铃"]) and _level() > 0.5:
-		_rang = true
-		_shake(b["铃抖"])
-		_lag_v += 60.0 * way                                       # 铃自己荡一下
-		_ring()
+	if _told != 0 and (way != _told or state != FLY): _told = 0      # 掉过头了
+	_tell()
+	if _told != 0: pass
+	elif d > 0.0 or d < -float(rule.warn): _rang = false
+	elif not _rang and state == FLY and not rule.has("lid") and d > -float(b["铃"]) - (140.0 if _rush else 0.0) and _level() > 0.5: _bell()      # 赶路的快，远一点就响
 
 ## 它的那几下铃
 func _ring() -> void:
 	_rings += 1
-	for s: Variant in _voice("ring"): _knell.append([float(s), float(_voice("pitch"))])
+	var i := 0
+	for s: Variant in _voice("ring"):
+		_knell.append([float(s), float(_voice("pitch")), i == 0 or _rings < 2 or not rule.has("calm")])      # calm：来回快的那只，头一回响几下暗几下，往后只暗头一下
+		i += 1
 
 func _voice(k: String) -> Variant:
 	return (rule.get("voice", {}) as Dictionary).get(k, VOICE[k])
@@ -1250,7 +1394,7 @@ func _toll(dt: float) -> void:
 		k[0] -= dt
 		if k[0] <= 0.0:
 			law.sfx("clay_bell", k[1], -6.0 if _rings >= TIRED else 0.0)
-			_dips.append(0.0)
+			if k[2]: _dips.append(0.0)
 	_knell = _knell.filter(func(k: Array) -> bool: return k[0] > 0.0)
 
 ## 天光跟着铃暗了几成：一只一个点子，机身还没进画面，看天就认得出是哪只
@@ -1262,10 +1406,11 @@ func _dip(dt: float) -> float:
 		var k: float = _dips[i] / long
 		most = maxf(most, smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.35, 1.0, k)))
 	_dips = _dips.filter(func(t: float) -> bool: return t < long)
-	return most * (0.5 if _rings >= TIRED else 1.0)
+	return most * (0.5 if _rings >= (2 if rule.has("calm") else TIRED) else 1.0)
 
 ## 它往哪边走。拎着东西的时候看桌子在哪边
 func heading() -> int:
+	if state == DOWN: return 1 if at.x > main.player.position.x else -1
 	return int(signf(_toward)) if state == SEND and _toward != 0.0 else way
 
 ## 她变好了，它盯过了，灯也走开了：身子往回一探，眼睛转回来瞪着她，铃轻响一下，她变的东西跟着抖，然后才真走。
@@ -1294,9 +1439,9 @@ func _shake(how: Array) -> void:
 
 func _process(dt: float) -> void:
 	var p: Vector2 = main.player.feet()
-	var want: float = 0.0 if _lost_her() or state == SLEEP else weight(at.x - p.x) * _level() * (led.heavy() if rule.has("lid") and is_instance_valid(led) else 1.0)
+	var want: float = 0.0 if _lost_her() or state in [SLEEP, DOWN] else weight(at.x - p.x) * _level() * (led.heavy() if rule.has("lid") and is_instance_valid(led) else 1.0)
 	if rule.has("shut") and state == FLY: want *= lerpf(EYE_SHUT, 1.0, _power)      # 一睁眼天就黑，合上又亮回来
-	press = move_toward(press, want, dt * (3.0 if absf(want - press) < 0.1 else 1.4))                  # 她被放回路口、换了地方的时候也是慢慢变
+	press = move_toward(press, want, dt * (FADE_OUT if state == DOWN else 3.0 if absf(want - press) < 0.1 else 1.4))                  # 她被放回路口、换了地方的时候也是慢慢变
 	var q: Dictionary = spec["先后"]
 	var still: float = lerpf(smoothstep(0.0, float(q["布"]), press), smoothstep(float(q["布回"][0]), float(q["布回"][1]), press), ebb)
 	if rule.has("shut") and state == FLY:                      # 木头人：眼睛一合上街上的人就动，眼皮一抖又都停住
@@ -1306,6 +1451,9 @@ func _process(dt: float) -> void:
 		var gap: float = (at.x - p.x) * way
 		still = move_toward(quiet, 1.0 if press > 0.05 and gap > -float(rule.hush[0]) and gap < float(rule.hush[1]) else 0.0, dt * 5.0)
 	quiet = still
+	if state == DOWN:
+		ebb = move_toward(ebb, 1.0, dt * 2.0)
+		if press <= 0.0: queue_free()
 	law.weigh()
 	_sing(dt)
 	_scare(dt)
@@ -1338,6 +1486,7 @@ func _process(dt: float) -> void:
 		if _drain.visible: _push(_drain, where_)
 		if _sand.visible: _push(_sand, where_)
 		_look_out()
+	if state == DOWN: for n: Node2D in [_hull, _eye, _wire, _chain, _claw]: n.hide()
 	if press > 0.0:
 		var line := _across()
 		line["clock"] = _clock
@@ -1348,7 +1497,7 @@ func _process(dt: float) -> void:
 		_push(_sand, line)
 		_push(_drain, line)
 		_push(_drain, {"way": float(way), "dark": _power})
-	if _drain.visible: _push(_drain, {"much": press, "blink": float(DIP[1]) * dip, "corner": area.origin, "lens": eye.round(), "ebb": ebb, "her": p.round(), "power": _power if near else 0.0})
+	if _drain.visible: _push(_drain, {"much": press, "blink": float(DIP[1]) * dip, "corner": area.origin, "lens": eye.round(), "ebb": ebb, "her": p.round(), "power": _power if near else 0.0, "eyed": 0.0 if state == DOWN else 1.0})
 	_push(_rim, {"k": smoothstep(0.35, 0.8, press)})
 	_rim.queue_redraw()
 	_left += dt
@@ -1417,7 +1566,7 @@ func _sing(_dt: float) -> void:
 		_hum.play()
 	_hum.volume_db = linear_to_db(maxf(press * press, 0.0001)) - 4.0
 	_strain = move_toward(_strain, 1.0 if state in [GRAB, LIFT, BITE] else 0.0, _dt * 1.6)      # 往上提她的时候使着劲，嗡声拔高，飞开再落回来
-	_hum.pitch_scale = (0.92 + 0.08 * press + 0.2 * _strain) * float(_voice("hum"))
+	_hum.pitch_scale = (0.92 + 0.08 * press + 0.2 * _strain) * (0.45 + 0.55 * press if state == DOWN else 1.0) * float(_voice("hum"))
 
 # ================================================================ 画
 ## 东西的长影子：倒着铺在土坡上，背着飞碟的灯歪过去。灯远就又长又斜，灯到了头顶缩成脚边一小摊；直着往下铺会像倒影

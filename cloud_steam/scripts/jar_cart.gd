@@ -150,7 +150,9 @@ func talk() -> void:
 		law.eco.stamp_all()
 		law.sfx("wood_knock")
 		main.open_up(str(spec.done))
-	elif not main.flag(str(spec.asked)): main.open_up(str(spec.asked))
+	elif not main.flag(str(spec.asked)):
+		main.open_up(str(spec.asked))
+		main.day._behind = true                  # 下午托的她：他要挪到集市口去等，不等下回换班。照样出了镜头才走
 	_say_t = 3.2
 	if is_instance_valid(law.pickings): law.pickings.say(_clerk, main.word(line))
 

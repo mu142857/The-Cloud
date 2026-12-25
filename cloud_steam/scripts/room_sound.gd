@@ -2,9 +2,17 @@ extends Node
 ## 每间房自己的环境声：views 里写 sound（循环的声音文件）和 loud（分贝，不写 0）。换房时旧的淡出、新的淡入，两边叠着走，不硬停也不留空。
 ## 走在两间交界的地方，两边的声音按各占几成一起响。main.gd 建，换区域、换星球它还在，所以那时也是淡过去的。
 
+const AMBIENCE := preload("res://scripts/ambience.gd")      # 砂岩星球的底声，按位置算，不按房间
+const MIX := preload("res://scripts/mix.gd")                # 谁让谁
 const SEC := 2.0                     # 从没有到全响要几秒
 var main: Node
 var voices := {}                     # 声音文件 → {node, level 0～1, loud}
+
+func _ready() -> void:
+	for k: GDScript in [AMBIENCE, MIX]:
+		var a: Node = k.new()
+		a.main = main
+		main.add_child.call_deferred(a)
 
 func _process(dt: float) -> void:
 	var want := {}

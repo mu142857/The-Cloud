@@ -404,6 +404,10 @@ next(f for f in flow if f["id"] == "西半条街")["clear"] = [[1488, 1666], [18
 next(f for f in flow if f["id"] == "桥头")["clear"] = [[6322 - T0, 6412 - T0]]      # 查人桌跟前不站人，打伞的那个本来贴着桌腿
 loom = json.loads((ROOT / "../云/art/sand_town/桥洞/织毯架/织毯架.json").read_text())      # 木廊上的织毯架（jing_make.py 贴图）：它前头不站人，坐着织的那个排在最前头，别的守摊的才会避开他的长相
 next(f for f in flow if f["id"] == "木廊西")["clear"] = [[loom["不站人"][0] - T0, 7528 - T0]]      # 右头放宽到 7528：再近就和架子的腿叠上
+LOOK = {"板车上的瓜": 18, "花布": 17, "缝补": 16}      # 这三个定死长相，不然和路过的同脸进一屏。摊子、人流动了以后跑 tools/crowd_spots.py 看还有没有同脸的
+assert LOOK.keys() <= {k["shop"] for k in keepers}
+for k in keepers:
+    if k["shop"] in LOOK: k["look"] = LOOK[k["shop"]]
 keepers.insert(0, dict(shop="织毯架", x=loom["织的人"]["脚"][0] - T0, y=loom["织的人"]["脚"][1] + 292, when=["morning", "noon", "afternoon", "evening"], facing=loom["织的人"]["朝"], look=int(loom["织的人"]["谁"][-2:])))
 (ROOT / "data/maps/sand_ji.json").write_text(json.dumps(dict(_comment="tools/jishi_build.py 生成，别手改。写法看 scripts/crowd.gd 开头", block="sand_ji_s1", flow=flow, keepers=keepers, houses=houses), ensure_ascii=False, indent=1))
 print(f"摊子 {len(stalls)} 张图，守摊的路人 {len(keepers)} 个，人流 {len(flow)} 段")

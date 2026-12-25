@@ -1,0 +1,23 @@
+{
+ "_": "第三天以后每天多一点（第 2 轮）。稿子 ../第三天以后_每天多一点.md，核 每天多一点_核.py。攒着、new、goods、finds、doors 都照着抄进游戏",
+ "攒着": {
+  "_": "抄进 cloud_steam/data/day.json。[从第几天起, 先做过什么]。到了那天早上立起来，以后一直在",
+  "door_gang": [3, "gang_bell_given"],
+  "tunnel_folk": [4, "old_tunnel"],
+  "bridge_folk": [5, "top_bridge"], "door_tao": [5, "tao_told"],
+  "ladder_kids": [6, "gully_ladder"], "door_che": [6, "stable_door"], "ship_gift": [6, "pots"]
+ },
+ "new": [
+  {"area": "sand_yaopo", "name": "慢伯", "who": "sand_crowd_04", "only": 1, "at": 680, "y": 881, "facing": 1, "from": 680, "to": 980, "idle": 4, "when": ["morning", "evening"], "if": "tunnel_folk"},
+  {"area": "sand_lg_kou", "name": "席子", "who": "sand_crowd_06", "only": 1, "at": 1650, "y": 420, "facing": -1, "when": ["afternoon"], "if": "bridge_folk"},
+  {"area": "sand_lg_di", "name": "芽芽", "who": "sand_crowd_07", "only": 1, "at": 960, "y": 172.3, "facing": -1, "when": ["morning"], "if": "ladder_kids"},
+  {"area": "sand_lg_di", "name": "沟底的盖盖", "who": "sand_gaigai", "at": 860, "y": 170.7, "facing": 1, "from": 860, "to": 915, "idle": 3, "when": ["morning"], "if": "ladder_kids"},
+  {"area": "sand_huaishu", "name": "驼叔", "who": "sand_porter", "at": 640, "y": 180, "facing": 1, "from": 624, "to": 862, "act": "hitch", "hail": "cart_free", "when": ["morning"], "if": "gj_drone_down", "unless": "road_day"}
+ ],
+ "goods": {
+  "3": {"need": "ji_scale_gone", "jar_seller": {"stock": {"jar": 3, "clay_bowl": 2, "salt": 1}}},
+  "4": {"need": "ear_gone", "greens_seller": {"stock": {"greens": 4, "melon_strip": 2}}}
+ },
+ "finds": {"飞船边的罐子": {"item": "jar", "if": ["ship_gift"], "how": "lie", "at": [-1480, 404]}},
+ "doors": {"sand_huaishu/gang": "door_gang", "sand_qu_x2/tao": "door_tao", "sand_zhenxi/che": "door_che"}
+}

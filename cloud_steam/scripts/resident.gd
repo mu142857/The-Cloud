@@ -8,6 +8,8 @@ extends Node2D
 ##     现在只有绳姨：井口拽绳 → 走到泥袋 → 抖绳子 → 跑回井口。她站着的那套手里攥着井绳，所以离了井口不放。不写 act_to 的人照旧。
 ##   写了 from / to 的会慢慢走：走到头 → 歇 → 招牌动作 → 歇 → 原地转身（图里有 turn 就放完再翻面）→ 往回走。
 ##     写了 halts 的路上会停一下：[{at 走到哪, way 往哪边走的时候才停（不写 = 两边都停）, act 放哪个动作, sec 图里没有这个动作就站几秒, face 脸朝哪}]，放完接着走。
+##   stages = 手里的活越做越少：[动作, 动作, …]，每段放 each 遍换下一段，末一段一直放。两遍之间停在这一段的末一格，不放 idle（idle 画的是还没做的样子）。
+##     现在只有姥姥：怀里的菜越来越少，筐越来越满，这一趟里不会变回去。
 ## 长相和巡逻的人共用 patrol_look.gd。
 
 const LOOK := preload("res://scripts/patrol_look.gd")
@@ -49,11 +51,15 @@ var _kept := []                             # 缩之前放到哪儿了：[动作
 var _still := false                         # 他自己觉得飞碟还在：来的时候跟着 hush，走的时候离她近的先松
 var _late := -1.0                           # 还要等几秒才松，-1 = 还没开始数
 var _peek := -1.0                           # 他头一个探头：左右各看一眼，看了几秒。-1 = 没在看
+var _nosy := ""                             # 飞碟走了，正探头看它：peek 往脸朝的那边，peek_back 往身后。空的 = 没在看。图里有这两样的人才会
+var _nosy_at := -99.0                       # 上回是什么时候看的
 var _air_t := 0.0                           # 半空那一格过了多久
 var _by := {}                               # 路上正停着的那一处（halts 里的一项）
+var _passes := 0                            # 写了 stages 的：一共做完几遍了
 var _acted := false                         # 走路的人：这一趟到头以后招牌动作做过了没有
 
 const STOP_TURN := 0.3                       # 没有转身图的人：站定停三格，翻过来，再停两格才迈步
+const NOSY_REST := 20.0                      # 有的飞碟几秒就来回一趟：看过一回，隔这么多秒才再看
 const PEEK := 0.7                            # 飞碟走了，离主角最近的那个先抬到一半，两边各看一眼，一共几秒。别人等他看完。crowd.gd 也用
 
 func setup(s: Dictionary) -> void:
@@ -100,6 +106,7 @@ func _physics_process(dt: float) -> void:
 	var round_was := _round()
 	_step(dt)
 	_stand()
+	if spec.has("stages"): return look.show_at(stage(), mini(int(_st / 0.1 + 0.001), last()), facing)
 	if step == LOOK_BY:
 		look.play(str(_by.act) if look.book.anims.has(str(_by.act)) else "idle", int(_by.get("face", facing)), dt)
 		return
@@ -126,6 +133,13 @@ func _hurry() -> bool:
 ## 这会儿在哪头，就是哪头的招牌动作、放几遍
 func _act() -> String:
 	return str(spec.act_to if spec.has("act_to") and facing > 0 else spec.get("act", "idle"))
+
+## 手里的活做到哪一段了
+func stage() -> String:
+	return str(spec.stages[mini(floori(float(_passes) / float(spec.each)), spec.stages.size() - 1)])
+
+## 这一段的末一格：手收回来，空着
+func last() -> int: return look.book.anims[stage()].frames.size() - 1
 
 func _times() -> int:
 	return int(spec.get("times_to", 1) if spec.has("act_to") and facing > 0 else spec.get("times", 1))
@@ -161,14 +175,37 @@ func _hushed(dt: float) -> bool:
 	var main: Variant = a.get("main") if a else null
 	var air: Variant = main.get("air") if main else null
 	if air == null: return false
+	var was: bool = _still
 	var hush: bool = air.hush >= 0.6 if look.book.anims.has("cower") else _slow(main, air.hush >= 0.6, dt)
 	if _ducks(main, hush, dt): return true
-	if not hush: return false
+	if was and not hush: _nose_out(main)
+	if not hush: return _nosing(dt)
 	if away(): look.play("turn", facing, 0.0)              # 低着头那一格
 	elif step == WALK and led.is_empty() or led.has("moving"): look.play(str(spec.get("base", "idle")), facing, 0.0)
 	else: _land(dt)
 	if spec.has("lift"): _stand()                          # 脚底下的袋子刚被抽走的（mud_bag.gd）：照样掉下来
 	return true
+
+## 飞碟走了，探头看它一眼。它在他哪一边就往哪边探，人不翻面。上回探到一半它又来了的，接着探完
+func _nose_out(main: Variant) -> void:
+	if _nosy != "" or not look.book.anims.has("peek") or not led.is_empty() or not _jolt.is_empty() or spec.has("from"): return
+	var law: Node = main.people.law if main.people != null else null
+	if law == null or main.clock - _nosy_at < NOSY_REST: return
+	_nosy_at = main.clock
+	var side: float = law.gone_x - position.x
+	if absf(side) < 20.0: side = law.gone_way
+	_nosy = "peek" if side * facing > 0.0 or not look.book.anims.has("peek_back") else "peek_back"
+
+## 正探着头。放完从 idle 第一格接
+func _nosing(dt: float) -> bool:
+	if _nosy == "": return false
+	if led.is_empty() and _jolt.is_empty():
+		look.play(_nosy, facing, dt)
+		if not look.done(): return true
+		_next(IDLE)
+		look._anim = ""
+	_nosy = ""
+	return led.is_empty() and _jolt.is_empty()
 
 ## 飞碟走了，离她近的先松开，远的后松开，差零点几秒。有人正叫他做动作的不等。
 ## 卖东西的（有 cower）不走这里：灯从谁跟前过去，谁先松
@@ -260,7 +297,7 @@ func _rise() -> bool:
 	return false
 
 ## 正缩着，或者正松开。别处要挪他、换他的动作，先问这个（pickings.gd、candy_cap.gd）
-func ducking() -> bool: return _duck != ""
+func ducking() -> bool: return _duck != "" or _nosy != ""
 
 ## 旁边有东西塌下来：过 wait 秒抬头、往后缩，完了坐回去接着做自己的事。opens.gd 叫，数在 tools/locks_make.py 的 STARTLE
 func startle(poses: Array, wait: float) -> void:
@@ -298,11 +335,12 @@ func shift(dx: float) -> void:
 
 ## 走远了人会下场，回来时接着：snapshot 记下，restore 放回去再往前推 away 秒（people.gd 用）
 func snapshot() -> Dictionary:
-	return {"by": _by, "x": _x, "st": _st, "step": step, "facing": facing, "acted": _acted}
+	return {"passes": _passes, "by": _by, "x": _x, "st": _st, "step": step, "facing": facing, "acted": _acted}
 
 func restore(d: Dictionary, away: float) -> void:
 	_x = d.x
 	_by = d.get("by", {})
+	_passes = int(d.get("passes", 0))
 	_st = d.st
 	step = d.step
 	facing = d.facing
@@ -312,6 +350,13 @@ func restore(d: Dictionary, away: float) -> void:
 	_stand()
 
 func _step(dt: float) -> void:
+	if spec.has("stages"):
+		_st += dt
+		var one: float = look.length(stage()) + 0.4 + 0.1 * (absi(hash(_passes)) % 6)      # 做完一遍歇半秒上下
+		if _st < one: return
+		_st -= one
+		_passes += 1
+		return
 	_st += dt
 	var walks := spec.has("from")
 	match step:

@@ -35,6 +35,7 @@ var kinds: Dictionary = {}
 var floors: Dictionary = {}          # 上头没管的路（屋顶、长凳、二楼）踩上去是哪种声音
 var decks: Dictionary = {}           # 会沉的台子里不是木头的：草棚布棚是沙沙的，树根托着的是湿土
 var steps: Node                      # 脚步声
+var _rungs := []                     # 爬梯子的两条触手各搭在多高
 var prints: Array[Dictionary] = []   # {x, ys: 每一列地面在哪, t: 多久了, more: 这一个多留几成, sun: 太阳在它哪边 1 右 -1 左 0 正上头, lit: 晒得着几成}
 var grains: Array = []               # [x, y, vx, vy, 还剩几秒, 一共几秒, 多大, 颜色, 落到哪一行就没, 落得多快]
 var damp: Array[Dictionary] = []     # 湿土压深的：{x, half, ys, t}
@@ -95,6 +96,16 @@ func stuff() -> String:
 	if k != "" or player.on_path < 0 or player.on_path >= area.floor_paths.size(): return k
 	return str(floors.get(str(area.floor_paths[player.on_path].get("uid", "")), ""))
 
+## 触手搭上横档：木梯是木头，绳梯、藤是沙沙的。坐吊篮的不算
+func _rung() -> void:
+	var l: Dictionary = player.ladder
+	if l.is_empty() or l.get("kind", "") == "lift": return
+	var soft: bool = str(l.get("a", "")).begins_with("绳") or str(l.get("a", "")).begins_with("缝口")
+	var all: Array = area.hangs.duplicate()
+	if area.gou and is_instance_valid(area.gou.hang): all.append(area.gou.hang)
+	for h: Node2D in all: if h.busy and h.me.climb is HANG.RopeLadder: soft = true
+	steps.climb("沙" if soft else "木", player.position.y)
+
 func _physics_process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	if _look != player.look:
@@ -109,6 +120,11 @@ func _physics_process(dt: float) -> void:
 	for p in moss: p.t += dt
 	moss = moss.filter(func(p: Dictionary) -> bool: return p.t < UP[3] * p.more)
 	_step_grains(dt)
+	if player.state == "climb" and not player.carried and _look.get("b") != null and _look.b.mode == "climb":
+		var now := [_look.b.legs[3].anchor, _look.b.legs[5].anchor]      # 爬的时候就这两条轮流搭横档，见 hero_body.gd 的 _hook()
+		if now != _rungs and _rungs != [] and now != [INF, INF]: _rung()
+		_rungs = now
+	else: _rungs = []
 	var free: bool = not player.carried and player.state != "climb" and absf(player.position.x - _was_x) < 24.0
 	var ground: bool = free and player.state == "ground"
 	var k := kind() if ground else ""

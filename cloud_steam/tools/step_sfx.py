@@ -38,7 +38,7 @@ def 听着(x, 小=False):
     """人耳听着多响（A 计权，最响的 100 毫秒）。小 = 笔记本的小喇叭，250 赫兹以下放不出来"""
     f = np.maximum(np.fft.rfftfreq(len(x), 1 / SR), 1); a = 12194 ** 2 * f ** 4 / ((f * f + 20.6 ** 2) * np.sqrt((f * f + 107.7 ** 2) * (f * f + 737.9 ** 2)) * (f * f + 12194 ** 2)) * 1.2589
     if 小: a = a * (f / 250) ** 4 / (1 + (f / 250) ** 4)
-    y = np.fft.irfft(np.fft.rfft(x) * a, len(x)) ** 2; n = SR // 10; return 10 * np.log10(np.convolve(y, np.ones(n) / n, 'valid').max() + 1e-12)
+    y = np.fft.irfft(np.fft.rfft(x) * a, len(x)) ** 2; n = SR // 10; c = np.cumsum(np.r_[0., y]); return 10 * np.log10((c[n:] - c[:-n]).max() / n + 1e-12)
 def 试听():
     r = json.loads((OUT.parents[1] / "data/footstep.json").read_text()); g = random.Random(5); 全 = []
     for k in "沙土石湿木":

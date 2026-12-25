@@ -12,6 +12,7 @@ extends Node2D
 
 const DATA := "res://data/doors.json"
 const PICS := "res://art/newlook/doors.png"
+const SOUND := "res://data/door_sound.json"
 const HUSH := 0.22
 const GROW := 0.56
 const SHRINK := 0.54
@@ -35,6 +36,7 @@ const SETTLED := 0.74               # 磕过这一下以后再弹回来的那格
 var town: Node2D
 var book: Dictionary = {}
 var pics: Texture2D
+var says: Dictionary = {}              # 门声，见 data/door_sound.json
 var act := {}                       # 正在进出：{id, h, way, dir 1 进 / -1 出, t, next 反着按了, free 放开了}
 var _arm := Node2D.new()
 var _arm_down := 0                  # 举着的触手往下挪几像素
@@ -48,6 +50,7 @@ func build(t: Node2D) -> void:
 	set_meta("order", 1 << 30)       # town 按这个号排先后
 	process_physics_priority = 50    # 等主角这一帧走完再摆姿势
 	book = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	says = JSON.parse_string(FileAccess.get_file_as_string(SOUND))
 	pics = load(PICS)
 	_arm.draw.connect(_draw_arm)
 	_arm.hide()
@@ -195,6 +198,8 @@ func _swing(h: Dictionary, w: Dictionary, dt: float) -> void:
 		w.push = push
 		w.t = 0.0
 		if not push: w.hard = clampf(float(w.f) / float(table[0][1]), 0.0, 1.0)      # 只推开一半又合上的，磕得轻
+		if push: _voice(h, w, "推", 1.0)
+		else: _quiet(w)
 		if push and w.f > 0: w.t = table[1][0]
 		for q in table:
 			if q[1] == w.f and w.f > 0:
@@ -205,12 +210,38 @@ func _swing(h: Dictionary, w: Dictionary, dt: float) -> void:
 	for q in table:
 		if w.t >= q[0]: w.f = q[1]
 	var k: Array = (SUCK if push else SLAM)[w.d.kind]
-	if w.f != was and w.f == k[0] and (was < w.f if push else w.t < SETTLED): _stir(w.hole, k[1] * (1.0 if push else float(w.get("hard", 1.0))), k[2])
+	if w.f != was and w.f == k[0] and (was < w.f if push else w.t < SETTLED):
+		_stir(w.hole, k[1] * (1.0 if push else float(w.get("hard", 1.0))), k[2])
+		if not push: _voice(h, w, "合", float(w.get("hard", 1.0)))
 
 ## 门边上吊着的推一下，门槛扬几粒土。她、别人推的都一样
 func _stir(hole_: Rect2, power: float, dust: int) -> void:
 	for h in town.area.hangs: h.gust(hole_, power)
 	if is_instance_valid(town.area.underfoot): town.area.underfoot.sill(hole_, ceili(dust * absf(power)) if power > 0.0 else dust, 12.0 + 16.0 * absf(power))
+
+## 门的声音：推 / 合。hard 磕得多重 0～1，推一半又合上就轻。离得远的轻，再远听不见
+func _voice(h: Dictionary, w: Dictionary, what: String, hard: float) -> void:
+	var sort := str(says["别的"].get(town.real(str(h.spec.id)), w.d.kind))
+	if DisplayServer.get_name() == "headless" or not says.has(sort) or hard < 0.05: return
+	var q: Array = says[sort][what]
+	var path := "res://audio/sfx/%s.wav" % q[0]
+	var far: float = town.area.main.player.feet().distance_to(Vector2(w.hole.get_center().x, w.hole.end.y)) / float(says["远"])
+	if far >= 1.0 or not ResourceLoader.exists(path): return
+	var a := AudioStreamPlayer.new()
+	a.stream = load(path)
+	a.volume_db = float(says["大小"]) + float(q[1]) + linear_to_db(hard * (1.0 - far * far))
+	a.pitch_scale = float(q[2]) * randf_range(0.95, 1.05)
+	add_child(a)
+	a.play()
+	a.finished.connect(a.queue_free)
+	if what == "推": w.creak = a
+
+## 还没推到底就松手：吱呀声跟着收掉，不硬切
+func _quiet(w: Dictionary) -> void:
+	var a = w.get("creak")
+	w.creak = null
+	if not is_instance_valid(a) or not a.playing: return
+	create_tween().tween_property(a, "volume_db", -60.0, 0.25)
 
 ## 一张图切成格子，每个角记着什么时候轮到它。门洞的四条边正好落在格子线上。图、门洞没变就只切一次
 func _net(h: Dictionary, s: Sprite2D) -> Dictionary:

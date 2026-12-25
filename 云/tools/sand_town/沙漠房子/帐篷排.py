@@ -13,9 +13,12 @@ def _名单():
         hw={'尖':g.uniform(24,44),'脊':g.uniform(36,56),'斜':g.uniform(30,46),'塌':g.uniform(34,44)}[样]; x+=hw*.72; L.append((len(L),样,x,np.interp(x,*zip(*线))+g.uniform(-4,20)+(4 if 样=='斜' else 0),hw,g.uniform(3,9)*g.choice([-1,1]))); x+=hw*.72; 上=样
     return L
 名单=_名单()
+空=[]                    # 断开露天的几段（集市.json 的 x），帐篷断口.py 填
 def 排(h,街):
     X,Y=h.X,h.Y; B=街(X)+1; 段=[t for t in 名单 if t[2]+t[4]+8>h.x0 and t[2]-t[4]-8<h.x0+h.w and h.x0<11520]
-    低=B-19-5*_波(X,31,1.)-3*_波(X,9,2.); m=(Y>=低)&(Y<=B)&(X<11520); h.put(m,'粉',.345,False,True)                       # 帐篷缝里：一溜堆着的货
+    低=B-19-5*_波(X,31,1.)-3*_波(X,9,2.); 
+    for a,b in 空: 低=低+30*np.clip((np.minimum(X-a,b-X)+20+3*_波(Y,7,a))/16,0,1)                      # 断口里没有货，两头慢慢矮下去
+    m=(Y>=低)&(Y<=B)&(X<11520); h.put(m,'粉',.345,False,True)                       # 帐篷缝里：一溜堆着的货
     for 前 in(0,1):
         for n,样,c,yp,hw,歪 in 段:
             if n%2!=前: continue

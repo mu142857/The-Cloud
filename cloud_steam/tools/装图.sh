@@ -20,6 +20,7 @@ r python3 -B ../云/tools/sand_town/街影/屋里的光柱.py 装      # 没有�
 r python3 -B ../云/tools/sand_town/踩得动/出.py 装      # 从刚装的 lower 上抠下大车、破车架、草料包，后面 jing_make.py 当单独的图收
 r python3 -B ../云/tools/sand_town/门/装门.py 装      # 门洞、井口、窖口，贴在地面和前墙上
 r python3 -B tools/door_walls.py             # 上一步用的是它自己存的旧前墙：重画过的墙，把门洞贴到新的上
+last=10 r python3 -B tools/wall_foot.py     # 墙脚的水印、药渣、沙子，贴在上一步的前墙上
 r python3 -B tools/jing_make.py              # 跨块的图、棚架。要在装门后头：傍晚地上的光照贴好井口的地面算，板车照拆集市.py 收了车辕的那张
 r python3 -B tools/locks_make.py             # 堵着的九处，从最新的底图上剪
 r python3 -B tools/ground_make.py            # 脚踩在哪一行

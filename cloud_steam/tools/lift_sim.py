@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image
 import lift_paint as Q
 from lift_paint import H, rnd
+sys.path.insert(0, str(Q.ROOT.parent / "云/tools/sand_town/街影")); import 风      # 和 scripts/wind.gd 是同一套算法
 clamp, lerp, spring = H.clamp, H.lerp, H.spring
 BOOK = json.loads((Q.ROOT / "data/lift.json").read_text()); R = BOOK["rules"]
 DT = 1 / 60
@@ -68,7 +69,7 @@ class Lift:
         f = R["freq"] / math.sqrt((1 + R["heavy"] * s.load) * s.soft()); w = f * math.tau; s.bv += (-w * w * (s.b - s.rest()) - 2 * R["damp"] * w * s.bv - acc) * dt; s.b += s.bv * dt
         if abs(s.b - s.rest()) > R["most"]: s.b = s.rest() + math.copysign(R["most"], s.b - s.rest()); s.bv *= .3
         # 荡：绳越长荡得越慢
-        w = math.sqrt(R["g"] / (s.L["ring"] + 20 + s.floor() - s.L["ring"] - s.L["rope"][1])); wind = R["wind"] * (math.sin(s.t * .7) + .6 * math.sin(s.t * 1.13 + 2)) * w * w; s.xv += (-w * w * s.x - 2 * R["sway_damp"] * w * s.xv + wind) * dt; s.x = clamp(s.x + s.xv * dt, -R["sway_most"], R["sway_most"])
+        w = math.sqrt(R["g"] / (s.L["ring"] + 20 + s.floor() - s.L["ring"] - s.L["rope"][1])); wind = R["wind"] * (.35 * math.sin(s.t * .7) + 1.8 * 风.阵(s.t, 8099)) * w * w; s.xv += (-w * w * s.x - 2 * R["sway_damp"] * w * s.xv + wind) * dt; s.x = clamp(s.x + s.xv * dt, -R["sway_most"], R["sway_most"])
         y0, y1, least = s.L.get("wall", [1, 0, 0])
         if y0 < s.floor() < y1 and s.x < least:                       # 齐平的时候往里荡会磕在码头板上
             if s.xv < -9: s.say("碰到码头", clamp(-s.xv / 60, .1, 1)); s.jolt(s.xv * .3)

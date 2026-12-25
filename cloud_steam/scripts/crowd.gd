@@ -368,11 +368,11 @@ func _watch_gate() -> void:
 	_shut = on
 	if on: reset()
 	elif is_instance_valid(t) and t.gone:
-		for f in spec.flow: if f.has("gate"): leave(f.id, "西岸排队", 1.6, 1.1, float(f.gate.look), float(f.gate.first))
+		for f in spec.flow: if f.has("gate"): leave(f.id, "西岸排队", 2.0, 1.1, float(f.gate.look), float(f.gate.first))
 	else: reset()
 
 ## 路通了：id 这一段的人过 wait 秒开始，前头的先走，一个接一个往 to 那一段走过去，走到头混进人堆里
-## each：隔几秒走一个，不写就按离得多远。look：头几个走到这儿站住，回头看一眼。first：排头那个不等，当场快一倍走到这儿就回头
+## each：隔几秒走一个，不写就按离得多远。look：头几个走到这儿站住，回头看一眼。first：排头那个等天亮回来、探完头（1.5 秒），快一倍走到这儿就回头
 func leave(id: String, to: String, wait: float, each: float = 0.0, look: float = INF, first: float = INF) -> void:
 	var line := []
 	var end := -INF
@@ -394,7 +394,7 @@ func leave(id: String, to: String, wait: float, each: float = 0.0, look: float =
 		if each > 0.0:
 			p.go.t = _clock + wait + i * each + r.randf() * 0.4
 			if i < LOOKERS: p.go["look"] = look + (LOOKERS - 1 - i) * APART      # 前头的走得远，后面的不站在一处
-			if i == 0 and first < INF: p.go.merge({"t": _clock + 0.2, "look": first, "fast": 2.0}, true)
+			if i == 0 and first < INF: p.go.merge({"t": _clock + 1.5, "look": first, "fast": 2.0}, true)
 		elif p.has("ahead"): p.go.merge({"t": _clock + 0.1, "hold": wait + 1.0}, true)          # 过秤的那个站在底下：一响就往回跑，等它砸完了再跟着大家走
 
 func _leaving(p: Dictionary) -> Dictionary:

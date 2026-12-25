@@ -565,8 +565,7 @@ func _down() -> void:
 	_sfx("pan_bong")
 	_sfx("jar_thump")
 	for a: Dictionary in [_tie_key, _pull_key]: _show_key(a, false)
-	_drone.led = null
-	_drone.queue_free()                                              # 残骸这一帧接上
+	_drone.die()                                                     # 残骸这一帧接上，天慢慢亮回来
 	main.open_up(str(spec.flag))
 	_ox_t = -0.25                                                    # 牛吓一跳，甩一下头
 	law.let_see(Vector2(110.0, 0.0), 1.6)                            # 板子落平，过了沟就是去集市的路

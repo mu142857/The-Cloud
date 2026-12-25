@@ -29,12 +29,16 @@ REDO = SRC.parent / "前景/重画/凉沟"                               # 前�
 MOVES = SRC / "踩上去会动"                                       # 吊桥、梯子、码头板拆出来的零件，和抠掉它们以后的层（云/tools/sand_town/凉沟/拆桥.py 出的）。由 scripts/hang.gd 画
 
 
+NEW_DOORS = SRC.parent / "沙漠房子/待审/新门"; HOLES = {"沟口/6_后排.png": "葱家", "半腰/6_后排.png": "姥姥家"}      # 凉沟这两家的门画在崖上（sand-houses）
 LAST = ("吊绳", "剩下的", "黑道亮", "重复的")      # 同一张好几个夹里都有，前头的是接着后头的画的
 
 
 def pic(p, semi=False):
     if new := next((q for d in LAST if (q := SRC / d / p).exists()), None):      # 照抠好的那张接着改的（sand-key），最先读它
-        im = Image.open(new).convert("RGBA"); assert semi or set(im.getchannel("A").tobytes()) <= {0, 255}, f"{p} 有半透明的像素"; return im
+        im = Image.open(new).convert("RGBA")
+        if str(p) in HOLES:                                       # 重画过的门洞，只有改过的格子不透明
+            n = HOLES[str(p)]; im.alpha_composite(Image.open(moved.held(NEW_DOORS / n / "门洞.png")).convert("RGBA"), tuple(read(moved.held(NEW_DOORS / n / "位置.json"))["左上"]))
+        assert semi or set(im.getchannel("A").tobytes()) <= {0, 255}, f"{p} 有半透明的像素"; return im
     cut = MOVES / "抠好的" / str(p).replace("/", "_")
     src = REDO / p if (REDO / p).exists() else SRC / p
     kept = moved.held(src)                                        # 还没审过的，用 tools/先不换/ 里那版
@@ -106,6 +110,10 @@ for q in D["props"]:
     if home: e["house"] = home
     if q.get("fade_with"): e["fades"] = q["fade_with"]
     J.props.append(e)
+for q in read(SRC.parent / "屋里摆设/件.json"):                       # 屋里自家的东西（sand-things）。镇上、集市、暗渠的写在 sand_new.json 的 more 里
+    if not q["block"].startswith("sand_lg_"): continue
+    im = Image.open(moved.held(SRC.parent / f"屋里摆设/{q['id']}.png")).convert("RGBA"); assert [*im.size] == q["size"], q["id"]
+    save(im, NEW / q["block"] / f"props/{q['id']}.png"); J.props.append(dict(id=q["id"], at=[q["镇"][0] - AT[0], q["镇"][1] - AT[1]], zone="indoor", carry=False, mimic=False, b_id=q["block"], house=q["house"]))
 for h in J.houses:
     s = SAY[h["id"]]; h["at"] = s["at"]; h["inner"] = True           # 屋外那面画在崖上了，这两张只有进了屋才露出来（town.gd）
     for part in ("室内", "前墙"): save(pic(f"屋里/{h['id']}/{part}.png"), NEW / h["b_id"] / f"houses/{h['id']}/{part}.png")
@@ -149,6 +157,8 @@ save(Image.open(moved.held(MOVES / "图.png")).convert("RGBA"), OUT / "踩上去
 moving = read(MOVES / "件.json")
 for t in moving["things"]:
     if t["name"] == "盆码头": t["things"] = {k: v for k, v in t["things"].items() if k not in ("绞盘", "菜筐", "绳堆")}      # 换成吊篮那套的花筐、绳盘，lift.gd 画，也跟着板沉
+where = {t["name"]: i for i, t in enumerate(moving["things"])}; first = min(i for i, t in enumerate(moving["things"]) if t["type"] in ("lean", "ropeladder"))
+for n in ("葱家顶", "藤台一", "藤台二", "洗衣台", "根台"): assert where[n] < first, f"{n} 排在梯子后头：hang.gd 照这个先后画，梯子头搭在台面上那一截会被盖掉。改 云/ 的 拆桥.py"
 (OUT / "踩上去会动/件.json").write_text(json.dumps(moving, ensure_ascii=False))
 if not (moved.WAIT / "凉沟/踩上去会动/抠好的/半腰_7b_叶.png").exists():      # 藤还没审：那几层用的是没拆的原画
     save(Image.open(moved.held(MOVES / "前藤.png")).convert("RGBA"), OUT / "踩上去会动/前藤.png")      # 最靠前的大藤（云/tools/sand_town/凉沟/拆藤.py 出的），由 scripts/vines.gd 画，上面那几层图里已经没有它们
@@ -274,6 +284,11 @@ for n, q in by.items():
         front.append(crop(names("沟底", q)[0], "沟底_" + n, q["左上"], speed=[q["横速"], q["竖速"]], ref=1000, **more))
 for n in ("10_前景远", "12_前景近"): front.append(crop(names("水道", sq[n])[0], "水道_" + n, sq[n]["左上"], speed=[sq[n]["横速"], sq[n]["竖速"]], ref=1000))
 q = next(q for q in hei["静"] if q["图"] == "10_前景远.png"); front.append(crop("黑道/10_前景远.png", "黑道_10_前景远", q["左上"], speed=[1.25, 1], ref=0))
+AHEAD = SRC / "前景新"; ahead = read(AHEAD / "位置.json")      # 重画、新添的八处（sand-key）。已经裁过了，照原样拷，再裁 at 就不对
+front = [q for q in front if q["n"] not in ahead["撤"]]
+for q in ahead["件"]:
+    im = Image.open(moved.held(AHEAD / q["图"])).convert("RGBA"); assert [*im.size] == q["size"] and set(im.getchannel("A").tobytes()) <= {0, 255}, q["n"]
+    front.append({"n": q["n"], "pic": save(im, OUT / f"{q['n']}.png")} | {k: v for k, v in q.items() if k not in ("n", "图")})
 front.sort(key=lambda q: q["speed"][0])
 
 # 黑道口外头的崖：人没进洞的时候盖着，人钻进崖上那道缝就淡掉（东头_接长 是 sand-land 画的，那道缝正好在 x 0）。底下 30 行是水道的洞顶

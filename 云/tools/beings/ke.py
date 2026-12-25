@@ -99,7 +99,9 @@ for i_, n_, t_ in ((7, 'pick_half', '同 pick，怀里的菜少了一半，筐�
 import mian as M
 def _mo():
     t = inspect.getsource(M.mo); a = "    L.append(h); s = ly()\n    if p['pen']"; assert t.count(a) == 1
-    t = t.replace(a, "    if p.get('back'): i_ = np.clip(int(round(X*2))-1-np.arange(80), 0, 79); h.a = h.a[:, i_]; h.rgb = h.rgb[:, i_]\n"+a); g = dict(M.__dict__); exec(t, g); return g['mo']
+    t = t.replace(a, "    if p.get('back'): i_ = np.clip(int(round(X*2))-1-np.arange(80), 0, 79); h.a = h.a[:, i_]; h.rgb = h.rgb[:, i_]\n"+a)
+    a = "quill(h, *q, a+p['tilt']*.6+u*7, l+u*.6, 1.2,"; assert t.count(a) == 1                                       # 回头的时候后脑勺那撮刺贴着脖子倒下去，只有一半长
+    t = t.replace(a, "quill(h, *q, a+p['tilt']*.6+u*7-(34 if p.get('back') else 0), (l+u*.6)*(.5 if p.get('back') else 1), 1.2,"); g = dict(M.__dict__); exec(t, g); return g['mo']
 mo = _mo(); _h = lambda x, y, tl, **k: dict(head=(x, y), tilt=tl, near=((32, 38), (36, 47), (46, 43.4)), pen=(47, 43, -40, 10), **k)
 MO2 = [ # 18 整个缩进刺里，刺全炸开 19 刺底下露出一只眼 20 伸长脖子往前看 21 眨眼 22 松口气，刺塌下来　23 24 25 往身后看的那三格
     _h(37, 33, 26, puff=2.6, shut=1), _h(39.4, 31, 16, puff=1.8, shut=0), _h(46, 27, -4, puff=1, shut=2), _h(46, 27.4, -2, puff=.8, shut=1), _h(40, 29.4, 14, puff=0, shut=1),
@@ -125,6 +127,7 @@ def out2():
         for k, x in ((1, ''), (0, '_素')): o = Image.new('RGBA', (c*80, 68*-(-len(C)//c))); [o.paste(Image.fromarray(q[k]), (i % c*80, i//c*68)) for i, q in enumerate(C)]; o.save(f'{d}/{w}{x}.png')
         J.update(count=len(C)); [J.__setitem__(k, (J.get(k) or [])[:base]+[z]*(len(C)-len((J.get(k) or [])[:base]))) for k, z in (('eyes', None), ('look', 0)) if k in J or not base]; J['anims'].update(A)
         if n == 'sao': J['pluck'] = 6; J['walk'] = 16; r, l = bag(); ys = np.where(l[..., 3].any(1))[0]; Image.fromarray(l[ys[0]:64]).save(f'{d}/粮袋.png')
+        J['tops'] = [int(np.where(q[1][..., 3].any(1))[0][0]) for q in C]                      # 每一格头顶在第几行，格数得对上
         assert max(k for a in J['anims'].values() for k in a['frames']) < len(C); json.dump(J, open(f'{d}/{w}.json', 'w'), ensure_ascii=False, indent=1); print(w, len(C), {k: len(a['frames']) for k, a in J['anims'].items()})
         I = [bg_gif(q[1]) for q in C]; seq = [k for a in A for k in (A[a]['frames'] if a != 'idle' else A[a]['frames'])*2+[0]*4]; I[seq[0]].save(f'{OUT}/正式/客/动图_{w}.gif', save_all=True, append_images=[I[k] for k in seq[1:]], duration=100, loop=0, disposal=1)
 def see(n, out, sc=5, cols=6, k=1):

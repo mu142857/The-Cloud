@@ -1519,7 +1519,8 @@
     "morning",
     "afternoon"
    ],
-   "facing": -1
+   "facing": -1,
+   "look": 17
   },
   {
    "shop": "菜筐堆",
@@ -1579,7 +1580,8 @@
     "afternoon",
     "evening"
    ],
-   "facing": 1
+   "facing": 1,
+   "look": 18
   },
   {
    "shop": "剃头",
@@ -1642,7 +1644,8 @@
     "afternoon",
     "evening"
    ],
-   "facing": 1
+   "facing": 1,
+   "look": 16
   },
   {
    "shop": "旧货布二",

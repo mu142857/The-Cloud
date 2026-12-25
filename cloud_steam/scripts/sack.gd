@@ -18,6 +18,7 @@ extends Node2D
 
 signal sound(what: String, loud: float)
 
+const WIND := preload("res://scripts/wind.gd")
 const HISS := "res://audio/sfx/grain_run.wav"
 const DATA := "res://data/sack.json"
 const PIC := "res://art/newlook/sack/图.png"
@@ -285,7 +286,7 @@ func step(dt: float) -> void:
 		b = low
 		bv = minf(bv * -0.15, 0.0)
 	var w := sqrt(float(r.g) / maxf(knot().y - float(r.pulley[1]), 50.0))
-	var wind := float(r.wind) * sin(clock * 0.9) * sin(clock * 0.37 + 1.0)
+	var wind := float(r.wind) * (0.3 * sin(clock * 0.9) + 1.2 * WIND.gust(WIND.now, position.x + knot().x) * WIND.still)      # 和布、草、沙同一阵风，往右推
 	xv += (-(x - wind) * w * w - 2.0 * float(r.sway_damp) * w * xv) * dt
 	x = clampf(x + xv * dt, -float(r.most), float(r.most))
 	# 架子、土坯兜、压绳的土坯

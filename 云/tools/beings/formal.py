@@ -31,6 +31,7 @@ def shard(s, x, y, k=0, c=RED):
     """一片碎陶，三种朝向"""
     x, y = int(round(x)), int(round(y)); s.px(x, y, ['aabb/bbbb/.bcc', '.abb/abbb/bbc.', 'abbbb/.bbbc'][k], {'a': c[3], 'b': c[2], 'c': c[0]})
 
+BAM = ramp(80, .050, [.52, .61, .70, .78, .85, .91], 10); BAD = ramp(66, .056, [.38, .47, .56, .66, .75], 14); GAU = ramp(84, .020, [.62, .72, .81, .88])
 # ═════ 蒸姨：一缸发起来的面。身子从缸口鼓出来，压出两道褶
 def zhengyi(p=None):
     p = {**dict(h=(55, 36), tilt=0, nood=0, bowl=0, full=0, bx=0, eyes='o', puff=0, sway=0), **(p or {})}; s = S(80, 68, dx=-5); hx, hy = p['h']; f = p['puff']; w = p['sway']
@@ -51,18 +52,21 @@ def zhengyi(p=None):
     e = p['eyes']; ex, ey = int(round(35+X)), int(round(24+Y)); Q = {'d': '#5a3a2c', 'm': DOUGH[0], 'h': DOUGH[4], 'l': DOUGH[1]}; Z = {'^': '......./.mddm../md..dm.', '-': '......./mddddm./.hhhh..', 's': '......./.dddd../mddddm./.hhhh..'}.get(e, '.mddm../mddddm./mddddm./.hhhhh.')
     for dx, dy in ((0, 0), (10, 0)): s.px(ex+dx-2, ey+dy-1, Z if dx == 0 else '/'.join(q[:5] for q in Z.split('/')), Q)
     s.line(hd, f'{16+X*.7},{27.6+Y} {22+X*.7},{30.4+Y*.6} {31+X*.6},{31.4+Y*.5} {41+X*.6},{30.8+Y*.6} {48+X*.7},{28+Y}', DOUGH[0]); s.line(hd, f'{18+X*.7},{30+Y*.8} {24+X*.7},{32+Y*.6} {34+X*.6},{32.6+Y*.5}', DOUGH[2])
-    # 缸
-    j = v(s, '10,40! 58,40! 60,46 58,54 52,60 46,63.4! 22,63.4! 16,60 10,54 8,46', BROWN, 14, sh=DOUGH[0])
-    v(s, '8,37! 60,37! 60,40.4! 34,42 8,40.4!', BROWN[1:], 3); s.line(s.a, '9,42 34,43 59,42', BROWN[0])
-    s.cut(j, '14,43 27,43 26,48 24,54 22,49 19,47 17,50', GREEN[1]); s.cut(j, '44,43 56,43 55,49 53,52 51,47 48,48 46,46', GREEN[1]); s.cut(j, '50,43 56,43 55,47 53,46', GREEN[2])
-    s.px(30, 52, 'aa./.aa', {'a': BROWN[2]})
+    # 蒸笼：两层竹圈，上层错开一点；圈口包着竹篾，中间垫的纱布从缝里漏出来一角
+    lo = v(s, '12,51.4 56.6,51.4 57.6,54 57.4,59 56,62 53.6,63.4! 15,63.4! 12.6,62 11.2,59 11,54', BAM, 16, sh=BAD[0], light=(.5, -.5)); up_ = v(s, '9.6,40 59,40 60,43 59.6,49 58,51.8 10.4,51.8 8.8,49 8.4,43', BAM, 16, sh=BAD[0], light=(.5, -.5))
+    for m_, y0, y1, x0, x1 in ((up_, 40, 52, 8.4, 60), (lo, 52, 64, 11, 57.6)):                       # 圆的：两边转过去，一条暗过一条
+        W_ = x1-x0; [s.cut(m_, f'{x0-1},{y0} {x0+W_*k},{y0} {x0+W_*k*.8},{y1} {x0-1},{y1}', BAM[c]) for k, c in ((.17, 1), (.07, 0))]; s.cut(m_, f'{x1-W_*.06},{y0} {x1+1},{y0} {x1+1},{y1} {x1-W_*.05},{y1}', BAM[2])
+        for k in (.12, .25, .33, .49, .58, .74, .83, .94): x = x0+W_*k; s.line(m_, f'{x},{y0+1.4} {x+(k-.5)*1.4},{y1-2}', BAM[1 if k < .3 or k > .9 else 2])      # 竹片的缝，只比竹面暗一档
+    g_ = v(s, '27,50.4 38.6,50.4 38,54.4 36.4,57.6! 34.4,55 32.4,58.6! 30.4,54.6 28,55.6!', GAU, 3, sh=BAD[0]); s.line(g_, '33,51 32.6,57', GAU[0])
+    for y, x0, x1, R in ((49.4, 8, 60.4, BAD), (61.4, 11, 57.8, BAD[:4])): m_ = v(s, f'{x0},{y-.6} {(x0+x1)/2},{y} {x1},{y-.6} {x1+.2},{y+1.8} {(x0+x1)/2},{y+2.3} {x0-.2},{y+1.8}', R, 1); [s.line(m_, f'{x},{y-.4} {x+1.6},{y+2.2}', R[1]) for x in (x0+9, x0+17.4, x0+24.6, x0+33, x0+43.4)]      # 竹篾箍，斜着绕过去
+    rim_ = v(s, '7.4,37.6 20,37 34,37.8 48,37 60.8,37.6 61,40.6 47,41.2 34,41.8 20,41.2 7.2,40.6', BAM[1:], 3, sh=BAD[0]); s.line(s.a, '8.4,41.4 34,42.6 60,41.4', BAD[0]); [s.line(rim_, f'{x},38 {x+2},41', BAD[2]) for x in (12, 23, 45, 53.4)]
     # 近手：先画笊篱和面，再画胳膊。胳膊肘总是在手下头，不伸直
     if p['bowl'] or p['full']:
         by = 46-p['bowl']; B = p['bx']; o_ = lambda q: ' '.join(f'{x+B},{y}{"!" if c else ""}' for (x, y), c in parse(q))
-        arm(s, f'17,40,3.4 {24+B*.4},{by+8},3.3 {34+B},{by+5},2.9', DOUGH, 4, sh=BROWN[0])
+        arm(s, f'17,40,3.4 {24+B*.4},{by+8},3.3 {34+B},{by+5},2.9', DOUGH, 4, sh=BAD[0])
         if p['full']: s.fill(s.blob(o_(f'33,{by+1} 36,{by-2} 41,{by-3} 45,{by-1} 46,{by+1}')), LIN[3]); s.line(s.a, o_(f'36,{by-1} 40,{by} 43,{by-2}'), LIN[1])
         b = v(s, o_(f'32,{by}! 47,{by}! 45,{by+4} 42,{by+6}! 37,{by+6}! 34,{by+4}'), CUP, 4, bias=.22); s.line(b, o_(f'33,{by+2} 39,{by+3} 46,{by+2}'), RED[1])
-    else: arm(s, '16,40,3.4 13,47,3.2 18,51,3', DOUGH, 4, sh=BROWN[0])
+    else: arm(s, '16,40,3.4 13,47,3.2 18,51,3', DOUGH, 4, sh=BAD[0])
     t = p['tilt']; s.line(None, f'{hx},{hy} {hx+3},{hy+1+t*.4} {hx+5},{hy+2+t}', IRON[1])
     if p['nood']:
         n = p['nood']; q = p.get('sw', 0)
@@ -219,7 +223,7 @@ GP = F({}, dict(h=(54, 40)), dict(h=(53, 39), tilt=1, head=.5, sk=1, eyes='s'),
        dict(k=4, sh=0, h=(50, 52), eyes='o'), dict(k=1, sh=0, h=(52, 51), eyes='o', tilt=1), dict(k=2, sh=0, h=(55, 50), eyes='o', tilt=2), dict(k=3, sh=0, h=(55, 50), eyes='o', tilt=2, head=.5), dict(k=5, sh=0, h=(50, 52), eyes='o'))
 CAST = {  # 名字: (函数, 每帧姿势, 太阳在图里哪一侧, 说明)。缸婆在镇上朝左站，翻过来以后亮边正好也在右边
     'sand_counter': (counter, GP, -1, '缸婆：补缸的，住在一口补满锔钉的破缸里，手从裂缝伸出来，不抓人'),
-    'sand_zhengyi': (zhengyi, ZY, 1, '蒸姨：面铺窗口里捞面，一缸发起来的面，不抓人'),
+    'sand_zhengyi': (zhengyi, ZY, 1, '蒸姨：面铺窗口里捞面，一团发起来的面，坐在竹蒸笼里，不抓人'),
     'sand_jiaoshu': (jiaoshu, JS, 1, '焦叔：守窑的，住在一截熏黑的瓦筒里，坐在小床上等饭，不抓人'),
     'sand_kid': (kid, KD, 1, '豆子：住在一只大茶杯里，抛陶片，不抓人')}
 def frames(n): f, P, sd, _ = CAST[n]; a = [np.array(f(p).im()) for p in P]; return a, [lit(q, sd) for q in a]

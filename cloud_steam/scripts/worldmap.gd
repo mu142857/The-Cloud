@@ -108,7 +108,7 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 		var q: Dictionary = g.duplicate(true)
 		for key in ["at", "other"]: if g.has(key): q[key] = _find(out, str(g[key]), "")
 		if g.has("pic"): q.pic["at"] = _at(g.pic.at, out.rooms[0].zero)
-		if g.has("reel"):                     # 零件表里写的是镇坐标
+		if g.has("reel") or g.has("of"):      # 零件表里写的是镇坐标。旁边另外能按的（of）自己没有 reel，也写镇坐标
 			q["zero"] = _at([0, 0], out.rooms[0].zero)
 			for key in ["look", "look_no"]: if g.has(key): q[key] = _at(g[key], out.rooms[0].zero)
 		if q.at == "" or q.get("other", "-") == "": push_error("actions 里的点不存在：%s" % g)

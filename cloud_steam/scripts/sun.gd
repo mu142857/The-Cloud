@@ -13,6 +13,7 @@ extends Node2D
 ## 人身上的光全在着色器里，加多少人这里都不多花时间；影子每人每帧往画布里放一个四边形。
 
 const DAY := preload("res://scripts/day.gd")
+const WIND := preload("res://scripts/wind.gd")
 const PICS := "res://art/sun/"
 const BARE := "res://art/newlook/shafts/"      # 没有光柱的「室内」，块_栋.png，云/tools/sand_town/街影/屋里的光柱.py 出的
 const BODY := preload("res://scripts/sun_body.gdshader")
@@ -79,6 +80,7 @@ var _shared: Array[ShaderMaterial] = []      # 别人的材质，也吃油灯、
 var _flick := PackedFloat32Array()   # 每盏油灯这一拍多亮
 var _switches := {}                  # 开关 -> 开了几成
 var _dust: Array[ColorRect] = []
+var _blown := 0.0                    # 贴地的沙被风吹了多少秒的路：一阵风来就走得快
 var _backs: Array = []               # [背景的图, 乘哪个颜色]
 var _from := "noon"
 var _to := "noon"
@@ -113,7 +115,7 @@ func open(map_name: String, eye_: Callable, z := {}) -> void:
 		r.z_as_relative = false
 		r.material = _new(DUST)
 		r.hide()
-		_push_to(r.material, {"dust": load(PICS + "dust.png"), "wind": _v(q["风"]), "thick": float(q["浓"]), "wide": float(q["宽"]), "grains": float(q.get("粒从", 999))})
+		_push_to(r.material, {"dust": load(PICS + "dust.png"), "thick": float(q["浓"]), "wide": float(q["宽"]), "grains": float(q.get("粒从", 999))})
 		add_child(r)
 		_dust.append(r)
 	_push()
@@ -911,6 +913,8 @@ func _dusty(cam: Vector2, s: Vector2, dt: float) -> void:
 		want = maxf(want, float(q.q["沙尘"]) * float(now["尘浓"]))
 		if float(q.q["沙尘"]) > 0.0: _line = _some(q.line, cam.x)
 	_much = move_toward(_much, want * (1.0 - _my_room), dt / 1.2)
+	_blown += dt * WIND.rush(home.x + mid.x)
+	var thick := 1.0 + WIND.drift.z * WIND.gust(WIND.now, home.x + mid.x) * WIND.still
 	for i in 2:
 		var r := _dust[i]
 		r.visible = _much > 0.01
@@ -919,7 +923,7 @@ func _dusty(cam: Vector2, s: Vector2, dt: float) -> void:
 		var line := _line.duplicate()
 		for j in line.size(): line[j] -= cam
 		r.position = home + cam
-		_push_to(r.material, {"scroll": floorf(cam.x * (0.85 if i == 0 else 1.12)), "at_sun": s, "line": line, "band": _v(q["行"]), "much": _much, "clock": _clock})
+		_push_to(r.material, {"scroll": floorf(cam.x * (0.85 if i == 0 else 1.12)), "at_sun": s, "line": line, "band": _v(q["行"]), "much": _much * thick, "clock": _clock, "run": Vector2(q["风"][0], q["风"][1]) * _blown})
 
 # ---------------------------------------------------------------- 给别人查
 ## 槐树下坐标 p 附近有几成是暗的，0～1

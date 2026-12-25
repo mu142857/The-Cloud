@@ -1,9 +1,10 @@
 extends Node2D
 ## 一件（或者一排）挂着的东西：布、席子、灯笼、鱼干。图只有一张零件图，怎么晃是现画的：一行一行往旁边挪整像素，挪得一样的几行并成一块画。
 ## 数是 tools/swing.py 出的（跨块的大图里的 hang），stream.gd 建它、每帧叫 blow()。
-## 改 wave()、_shift()、_draw() 就要一起改 tools/swing.py 的 wave()、pose()，两边算的必须一样。
+## 改 _shift()、_draw() 就要一起改 tools/swing.py 的 pose()，两边算的必须一样。风本身在 scripts/wind.gd。
 ## 人带起来的那一份只在这里（_feel()）：她从布跟前走过、碰到吊着的东西，或者从高处落在它头顶的梁上、棚顶上，它跟着荡几下自己停。和风加在一起。不用写数据，凡是和地面一起走的都有。
 
+const WIND := preload("res://scripts/wind.gd")
 const BEAT := 0.1                    # 一拍。作者定的：动画永远 100 毫秒一格
 const NODES := 6                     # 一件从上到下分几段算风，中间的行按比例取
 
@@ -24,35 +25,10 @@ var _on: Array[bool] = []            # 她正碰着这一件
 var _tick := -1
 var _off: Array[PackedInt32Array] = []      # 每件每行往右挪几格；兜着的布：每一段往下鼓几格
 
-## 风推到几成，-1～1 上下。u = 秒 - x/95 + 50 - 这一件晚多少。
-## 和 touch.gd 的 wind() 是同一阵风，草和布一起倒；这里隔一阵才跟一阵，所以十到十六秒来一回，从左往右每秒走 95 像素，过去了自己慢慢停
-## big = 另加一阵大的（最前面那层的布，数据里的 gust）：十三秒那一阵多推 big 倍，中间草倒了布没动的那一阵照平常的来。0 就和原来一模一样
+## 风推到几成，-1～1 上下，scripts/wind.gd 算，和草、沙、她的大衣是同一阵。u = 秒 - x/95 + 50 - 这一件晚多少
+## big = 另加一阵大的（最前面那层的布，数据里的 gust），0 就是平常的
 static func wave(u: float, period: float, big := 0.0) -> float:
-	if big > 0.0:
-		var last := floorf(u / 6.5)
-		var sum := 0.2 * sin(TAU * u / (period * 1.7))
-		for k: float in [last, last - 1.0]: sum += _puff(u, k, period) * (1.0 + big if fposmod(k, 2.0) == 0.0 else 1.0)      # 前一阵的尾巴还没停就接着算，不会跳
-		return clampf(sum, -1.1 * (1.0 + big), 1.1 * (1.0 + big))
-	var k := floorf(u / 13.0) * 2.0
-	var h := absf(sin(k * 78.233 + 1.3)) * 43758.5
-	h -= floorf(h)
-	var s := u - k * 6.5 - h * 3.0
-	var v := 0.0
-	if s > 0.0:
-		var push := sin(s * PI / 3.2)
-		push = push * push if s < 3.2 else 0.0
-		v = (0.55 + 0.45 * h) * (0.5 * push + 0.95 * smoothstep(0.0, 0.8, s) * exp(-maxf(s - 2.0, 0.0) / 1.6) * sin(TAU * s / period))
-	return clampf(v + 0.2 * sin(TAU * u / (period * 1.7)), -1.1, 1.1)
-
-## 第 k 阵风（六秒半一阵，和 touch.gd 的 wind() 同一个数）推过来、过去以后自己荡着停
-static func _puff(u: float, k: float, period: float) -> float:
-	var h := absf(sin(k * 78.233 + 1.3)) * 43758.5
-	h -= floorf(h)
-	var s := u - k * 6.5 - h * 3.0
-	if s <= 0.0: return 0.0
-	var push := sin(s * PI / 3.2)
-	push = push * push if s < 3.2 else 0.0
-	return (0.55 + 0.45 * h) * (0.5 * push + 0.95 * smoothstep(0.0, 0.8, s) * exp(-maxf(s - 2.0, 0.0) / 1.6) * sin(TAU * s / period))
+	return WIND.cloth(u, period, big)
 
 ## 画好了七格的（0 歪到最左，3 不歪，6 歪到最右）：现在该放第几格
 static func cell(clock: float, x: float, late: float, still: float) -> int:
