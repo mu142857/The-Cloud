@@ -571,6 +571,24 @@ def variant_c(B=None, coat='奶咖'):
     tshirt(f, B, 46, 62); shorts(f, B, 33, 14)
     f.light(tooth=(4, .13), fur=('fur', 'pale', 'dark'), seed=4)
     cx = B['cx']; c = f.mat == f.R('cloth')
+    # 短袖小一号，绷在身上：从两边胳肢窝往胸口拉的楔形褶（根上粗、尖上细，暗的一道底下跟一道亮的），
+    # 肚子把下摆顶起来的几道短褶。都是在原来的明暗上降一级、升一级，不是另画的线。
+    def fold(x0, y0, x1, y1, hl=1):
+        n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+        dk = np.zeros_like(c); lt = np.zeros_like(c)
+        for j in range(n + 1):
+            t = j / n
+            x, y = int(round(cx + x0 + (x1 - x0) * t)), int(round(FLOOR - (y0 + (y1 - y0) * t)))
+            dk[y, x] = True
+            if t < .45:
+                dk[y - 1, x] = True
+            if .1 < t < .8:
+                lt[y + hl, x] = True
+        f.add(dk & c, -1); f.add(lt & c & ~dk, 1)
+    for x0, y0, x1, y1 in ((-25, 65, -11, 60), (-24, 60, -13, 55), (25, 65, 12, 60), (24, 60, 14, 56)):
+        fold(x0, y0, x1, y1)
+    for x0 in (-15, -4, 9, 18):
+        fold(x0, 52 + (abs(x0) > 10) * 1, x0 + (1 if x0 < 0 else -1), 47 + (abs(x0) > 10) * 2, hl=0)
     c3 = f.mat == f.R('cloth3')
     f.line((cx + 1, FLOOR - 31), (cx + 1, FLOOR - 20), 'cloth3', 1, clip=c3)
     th = c3 & f.mask(*THIGH)
