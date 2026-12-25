@@ -39,13 +39,18 @@ def 欠(s, 夜):
     """晚灯还没点，窗外的日光补几成，和 sun.gd 的 _owed 一样"""
     return sum(b * (1 - 满(夜, p)) for p, b in zip(s.get('点', []), s.get('补', []))) * 夜 / 午后
 午后 = 光['afternoon']['几成']
+def 沟灯(o, 晚, h, k, H, W):
+    """凉沟三家：没点灯的那张跟着天色变，灯着了换成照亮的那张，和 lianggou.gd 的 _lit 一样。没有「没点灯」就照旧一张透出来"""
+    q = next(q for q in json.loads(Path('data/maps/sand_lg_dusk.json').read_text())['lamps'] if q['n'] == '屋_' + h); p = Path(f'art/newlook/lianggou_dusk/屋_{h}_没点灯.png')
+    if '点' not in q or not p.exists(): return o * (1 - k) + 晚[..., :3] * k
+    on = 满(k, q['点']); 没 = np.array(Image.open(p).convert('RGBA')).astype(float)[:H, :W, :3] / 255; a = 0. if k * on >= .999 else 1 - (1 - k) / (1 - k * on); o = o * (1 - a) + 没 * a; return o * (1 - k * on) + 晚[..., :3] * k * on
 def 屋(n, 段, 室内=None, 晚灯=None, 带灯=True, 旧=False, 秒=0.):
     新光 = n in T and ('束' in T[n] or '斑' in T[n]) and not 旧; a = 图(n) if 室内 is None else 室内.astype(float); 底 = np.array(Image.open(无光 / (n.replace('/', '_') + '.png'))).astype(float) if 新光 else None; a = np.dstack([挪斑(a, 底, 混(T[n].get('斑'), 段))[..., :3], a[..., 3]]) if 新光 else a; H, W = a.shape[:2]; c = a[..., :3] / 255; h = n.split('/')[1]
     if n in 沟:
         f = np.array(光[段].get('凉沟', [1, 1, 1]), float); k = 光[段]['几成']; f = f * (1 + (np.array([.93, .85, .77]) - 1) * k) if h == 'quan' else f; p = Path(f'art/newlook/lianggou_dusk/屋_{h}.png'); d = np.array(Image.open(p).convert('RGBA')).astype(float) / 255 if p.exists() else None
         if d is not None and d.shape[:2] != (H, W): d = d[:H, :W]
         早 = Path(f'art/newlook/lianggou_dawn/屋_{h}.png'); c = np.array(Image.open(早)).astype(float)[..., :3] / 255 if 段 == 'morning' and 早.exists() and 室内 is None else c      # 早上那张（凉沟早上.py）
-        o = c * f; o = o * (1 - k) + d[..., :3] * k if d is not None and k > 0 else o; return np.round(np.clip(o, 0, 1) * 255 * (a[..., 3:] > 127)).astype(np.uint8)
+        o = c * f; o = o if d is None or k == 0 else 沟灯(o, d, h, k, H, W); return np.round(np.clip(o, 0, 1) * 255 * (a[..., 3:] > 127)).astype(np.uint8)
     s = {'晚灯': []} | T[n]
     if 晚灯 is not None: s['晚灯'] = 晚灯
     key = json.dumps([n, s['晚灯']]);

@@ -97,6 +97,7 @@ void fragment() {
 	m = mix(m, hot, floor(r.y * 6.0 + 0.5) / 6.0 * dusk);
 	float sky = floor(smoothstep(0.54, 0.7, c.g) * 4.0 + 0.5) / 4.0 * (1.0 - clamp(r.x * 2.0, 0.0, 1.0));      // 一直亮着的灯照着的不算
 	if (!stool) m = mix(m, mul_sky, sky);
+	m += mul_out * filled(r.z) * (1.0 - sky);      // 晚灯还没点：多一层窗外的日光色
 	float far_ = kind == 2 && c.g > 0.5 ? 1.0 : 0.0;          // 不画光柱的墙也记成 2，亮的才是天
 	vec2 spot = floor(at) - room_box.xy - vec2(30.0);
 	for (int i = 0; i < outs; i++) if (spot.x >= out_box[i].x && spot.y >= out_box[i].y && spot.x < out_box[i].z && spot.y < out_box[i].w) far_ = floor(smoothstep(0.30, 0.42, c.g) * 4.0 + 0.5) / 4.0;

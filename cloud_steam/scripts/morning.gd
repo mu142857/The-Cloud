@@ -19,6 +19,7 @@ var _panes := []                      # 墙上亮着的窗：{node, h 哪栋, at
 var _swing := []                      # {lamp, face 一行一行画的那层, thing, i 第几件, from 灯顶是那件的第几行, glow, x 光原来在哪}
 const DOOR := preload("res://scripts/door.gd")
 const WIND := preload("res://scripts/wind.gd")
+const EMBER := 0.4                     # 早上过了、火还没收的那一阵，照出来的光留几成
 const SWELL := 1.2                     # 灯点着以后，光几秒涨满
 const DAWN := "res://art/newlook/lianggou_dawn/"      # 凉沟三家屋里早上那张（光斜的角度不一样），盖在 室内.png 上。云/tools/sand_town/街影/凉沟早上.py 出的
 var _rooms := {"sand_lg_kou/cong": "屋_cong", "sand_lg_yao/jie": "屋_jie", "sand_lg_yao/lao": "屋_lao"}
@@ -80,7 +81,7 @@ func _hang(dir: String, tier: Dictionary) -> void:
 			s.hide()
 			_dusk.append({"add": bool(q["加"]), "glow": -1.0, "node": s, "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "at": float(q["晚"]), "from": int(q["起"])})
 			continue
-		_all.append({"node": s, "rect": Rect2(position + s.position, Vector2(s.texture.get_width() / float(q["格"]), s.texture.get_height())), "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "shine": bool(q["加"]) or str(q["图"]).begins_with("窗_"), "lit": _now()})
+		_all.append({"node": s, "rect": Rect2(position + s.position, Vector2(s.texture.get_width() / float(q["格"]), s.texture.get_height())), "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "shine": bool(q["加"]) or str(q["图"]).begins_with("窗_"), "low": EMBER if q["加"] else 0.0, "lit": _now()})
 
 ## 早上那张挂在那间的 室内 底下：露不露、乘什么颜色都跟着它，它卸了也跟着卸。变天的时候慢慢淡
 func _dawn(k: float) -> void:
@@ -159,7 +160,7 @@ func _process(_dt: float) -> void:
 		if q.lit != _now() and not main.day.sees(q.rect): q.lit = _now()
 		q.node.visible = q.lit and q.node.modulate.a > 0.0
 		if q.lit: q.node.frame = int(main.clock / q.sec) % int(q.cells)
-		if q.shine and main.day.on: q.node.self_modulate.a = dawn      # 灶火照出来的光、窗里的亮跟着早上退；火和烟等出了镜头再收
+		if q.shine and main.day.on: q.node.self_modulate.a = maxf(dawn, q.low)      # 灶火照出来的光、窗里的亮跟着早上退；火和烟等出了镜头再收。火还烧着，光就留一点，不会剩一朵不照人的火
 	for q: Dictionary in _old:
 		if main.day.on and q.lit != _now() and not main.day.sees(q.rect): q.lit = _now()
 		if q.w.node == null: continue

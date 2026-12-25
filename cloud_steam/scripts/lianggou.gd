@@ -476,8 +476,18 @@ func dusk(q: Dictionary, k: float) -> void:
 		var c: Vector3 = tones[i[1]] / base
 		i[0].self_modulate = Color(c.x, c.y, c.z, i[0].self_modulate.a)
 	for s in _swaps.values(): s[1].node.self_modulate.a = k if s[0].tex else 1.0
-	for i in _lamps: i.node.self_modulate.a = k
+	for i in _lamps: i.node.self_modulate.a = _lit(i.q, k)
 	hang.dim(k)
+
+## 傍晚的灯、窗、三家屋里，天黑 k 成时显几成。到自己的「点」才亮，一口气涨满，不跟着天色半亮不亮地透出来（点是 云/tools/sand_town/街影/凉沟灯.py 写的，没写的照旧跟着天）。
+## 屋里两张叠着：没点灯的那张跟着天色变，灯着了换成照亮的那张，两张一样亮，屋里不会忽明忽暗
+const STOP := 0.36                       # 下午停在天黑几成：这以前点的，停下来时要正好亮足
+func _lit(q: Dictionary, k: float) -> float:
+	if not q.has("点"): return k
+	var on_at := float(q["点"])
+	var on := smoothstep(on_at, minf(on_at + 0.04, STOP) if on_at < STOP else on_at + 0.04, k)
+	if q.has("没点灯"): return 0.0 if k * on >= 0.999 else 1.0 - (1.0 - k) / (1.0 - k * on)
+	return k * on if q.has("room") and int(q.cells) == 1 else on
 
 # ---------------------------------------------------------------- 水
 var _masks := {}                     # open / shut → 罩

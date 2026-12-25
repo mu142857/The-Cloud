@@ -344,7 +344,7 @@ for name in FRONT:
             if e.exists(): e = Image.open(e).convert("RGBA"); assert e.size == sheet.size, src; wide.append({"layer": on["layer"] + "_晚", "pic": save(e, "前/晚/" + src.stem), "at": at, "over": ["最前", 1], "look": "new", "ref": q["ref"], "speed": q["speed"], "with": on["pic"], "eve": True, **more})
             continue
         pic, _, size = put(src, "前/" + src.stem, False)
-        im, (w, h) = Image.open(src).convert("RGBA"), q["size"]
+        im, (w, h) = Image.open(moved.held(src)).convert("RGBA"), q["size"]
         cells = q.get("cells", 1)
         assert size == [w * cells, h] and q["speed"] > 1 and q["over"][0] == "最前", q
         top, low = (np.asarray(im)[r, :, 3].any() for r in (0, -1))
@@ -519,7 +519,7 @@ for q in read(FEET / "件_加.json"):
     wide.insert(next(i for i, w in enumerate(wide) if w["pic"] == "res://art/jing/新/镇/街后.png") + 1, q | {"pic": pic})
 fresh_front()
 for n, (dx, dy, many) in {"大秤": (-40, 110, 2), "土根": (-40, 0, 1), "地窖缸": (0, 16, 1), "水车": (-80, 0, 1),
-        "沙筛": (0, 75, 2), "吊筐": (0, -75, 1), "前景_一筐瓜": (80, 30, 2), "前景_鱼干": (0, -50, 1)}.items():      # 让开梯子口、井口（sand-far 的 前景/挪开_第1轮.json）。大秤白天、傍晚两条一起挪，地底下的三件只有一条。第二行是 sand-air 的 主次再看：别盖住她、别压着太阳，中午和傍晚挪一样多；大秤还要再往下 110，等它核完
+        "沙筛": (0, 75, 2), "吊筐": (0, -75, 1), "前景_一筐瓜": (80, 30, 2), "前景_鱼干": (0, -50, 1), "补船": (-22, 0, 2)}.items():      # 让开梯子口、井口（sand-far 的 前景/挪开_第1轮.json）。大秤白天、傍晚两条一起挪，地底下的三件只有一条。第二行是 sand-air 的 主次再看：别盖住她、别压着太阳，中午和傍晚挪一样多；大秤还要再往下 110，等它核完
     hit = [w for w in wide if "speed" in w and Path(w["pic"]).stem.removesuffix("_动") == n]; assert len(hit) == many, (n, len(hit))
     for w in hit: w["at"] = [w["at"][0] + dx, w["at"][1] + dy]
 CROW = SRC / "主次再看/稻草人"
@@ -602,10 +602,10 @@ assert hot.size == (shop["画布"][0] * 8, shop["画布"][1]), hot.size
 moving("热气", [hot.crop((i * shop["画布"][0], 0, (i + 1) * shop["画布"][0], hot.height)) for i in range(8)], "新/镇/面铺_热气", shop["at"], ["main", 10], **home("mian"))
 # 火、水窖的水、烟（sand-air）：图里只有会变的像素，盖上去就行。at、格数、挂哪层都在它的 json 里。钟是 stream.gd 的 _sway，飞碟来了也不停
 def alive():
-    AIR, smoke = SRC / "会动", []
+    AIR, smoke = SRC / "会动", []; cut_ = {q["pic"]: q for q in read(AIR / "火/糖铺面铺重出/件_改.json") if q["pic"].startswith("面铺")}
     for book, folder in (("火/火", "火"), ("面摊", ""), ("水窖_水", ""), ("冰砖", ""), ("洞口水", ""), ("烟/烟", "烟"), (SRC / "集市街上/摊子近看/火/火", SRC / "集市街上/摊子近看/火")):      # 最后一份：早饭灶和烤饼炉的火、热气（sand-far），整图里炉口是灭的
         for q in read(AIR / f"{book}.json"):
-            src = AIR / folder / q["pic"]; n = q["cells"]; im = Image.open(moved.held(src)).convert("RGBA")
+            q |= cut_.get(q["pic"], {}); src = AIR / folder / q["pic"]; n = q["cells"]; im = Image.open(moved.held(src)).convert("RGBA")
             assert im.size == (q["size"][0] * n, q["size"][1]) and im.width <= 4096, (src, im.size)
             on = {"look": "new", "sway": list(range(n)), "start": 0, **q, "pic": save(im, f"新/火/{src.stem}")}
             if q["layer"] == "洞口水": on["unless"] = "wet_wall"      # 岔渠底的闸板抬开以后，水就不往这儿流了
@@ -614,6 +614,19 @@ def alive():
     last = max(i for i, w in enumerate(wide) if w["layer"].startswith("后摊_"))
     wide[last + 1:last + 1] = smoke                 # 炊烟在后排的摊子前头、鼓楼和绳桥后头
 alive()
+def hole():
+    """坑壁梯顶的洞（sand-land）：洞沿扩大一圈，水从洞顶翻下来。洞口水 换掉 会动/ 那张，傍晚那张跟着它的格"""
+    d = SRC / "坑壁洞_水帘"; water = next(w for w in wide if w["layer"] == "洞口水")
+    for q in read(d / "件.json"):
+        if q.get("只放一遍"): continue               # 停水那十格，stream.gd 还不会放一遍就收
+        n = q.get("格", 1); im = Image.open(moved.held(d / f"{q['名']}.png")).convert("RGBA"); assert im.size == (q["size"][0] * n, q["size"][1]), q["名"]
+        to = q["装进"][len("art/jing/"):-len(".png")] if q.get("晚") else "新/火/洞口水" if q["名"] == "洞口水" else "新/口子/" + q["名"]
+        on = {"layer": q["名"], "pic": save(im, to), "at": q["at"], "size": q["size"], "over": q["over"], "look": "new", **({"cells": n, "sway": water["sway"], "start": water["start"], "unless": q["除非"]} if n > 1 else {}), **({"eve": True} if q.get("晚") else {})}
+        if n > 1: on["over"] = ["cliff", 7 if q.get("晚") else 6]      # 石棱（能踩的）在洞沿前头，水在石棱前头：照 sand-lift 的 洞口水_进wide的四条.json
+        if q["名"] == "洞口水": water.update(on)
+        else: wide.append(on)
+    next(w for w in wide if w["layer"] == "石棱_坑壁梯")["over"] = ["cliff", 5]
+hole()
 # 傍晚：光柱变橙了（sun.gd），它落在地上、水上的那块亮是画死在图里的，还是晌午的白。把那几块照光柱的颜色改好，单独一张盖上去，eve = 天黑几成就露几成（stream.gd）
 def evening():
     from scipy.ndimage import uniform_filter
@@ -645,7 +658,7 @@ def hang():
         n = Path(w["pic"]).stem
         if w.get("with") in split: used.discard(ROOT / w["pic"][6:]); continue      # 傍晚的暖橙跟着那件一起拆了，见下面
         if w.get("look") == "old" or n not in todo: out.append(w); continue
-        im = Image.open(ROOT / w["pic"][6:]).convert("RGBA"); name = str(Path(w["pic"][6:]).relative_to("art/jing").with_suffix("")); still_, rows_ = swing.strips(n, im, n in swing.NEAR); todo.discard(n)
+        im = Image.open(ROOT / w["pic"][6:]).convert("RGBA"); im.paste((0, 0, 0, 0), swing.DROP[n]) if n in swing.DROP else None; name = str(Path(w["pic"][6:]).relative_to("art/jing").with_suffix("")); still_, rows_ = swing.strips(n, im, n in swing.NEAR); todo.discard(n)
         if still_:                                        # 不动的先画，会晃的盖在上面
             b = still_.getbbox(); out.append(w | {"pic": save(still_.crop(b), name), "at": [w["at"][0] + b[0], w["at"][1] + b[1]], "size": [b[2] - b[0], b[3] - b[1]]})
         else: used.discard(OUT / (name + ".png"))
@@ -668,8 +681,6 @@ import touch_grass                                  # 画死在街边的草，�
 (ROOT / "data/maps/草_原来在哪.json").write_text(json.dumps({"_comment": "tools/jing_make.py 写，tools/touch_grass.py 读。镇坐标", "at": touch_grass.old_out(wide, save)}, ensure_ascii=False) + "\n")
 for q in read(SRC / "前景/屋里新/位置.json")["件"]: put(SRC / "前景/屋里新" / q["图"], "屋里/" + Path(q["图"]).stem, False)      # 屋里的大前景，scripts/room_front.gd 画
 (OUT / "屋里/位置.json").write_text(json.dumps(read(SRC / "前景/屋里新/位置.json"), ensure_ascii=False) + "\n")
-for p in OUT.rglob("*.png"):
-    if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
 left = {p.stem for p in L.glob("*.png")} - {Path(w["pic"]).stem for w in wide}
 rows = lambda a: "[\n  " + ",\n  ".join(json.dumps(x, ensure_ascii=False) for x in a) + "\n ]"
 # 赶集路和河床三个大形（sand-key 的 赶集路整段）：风蚀石柱、半截拱、搁浅的旧船。斜帆先画，压在桅杆后头
@@ -683,13 +694,24 @@ def after(key, q):
     wide.insert(i + 1, q)
 SRC_OF = {"坡_后二": "后二_晚", "坡_后一": "后一_晚", "坡_坑底": "坑底_晚"}
 for book in ("土坑", "斜光"):
-    for key, q in reversed(read(SRC / f"傍晚走一遍/{book}.json")):
+    for key, q in reversed(read(moved.held(SRC / f"傍晚走一遍/{book}.json"))):
         n = Path(q["pic"]).stem; pic, _, size = put(SRC / f"傍晚走一遍/{SRC_OF.get(n, n)}.png", "新/晚/" + n, False); assert size == q["size"], n; after(key, q | {"pic": pic})
 i_ = [next(i for i, w in enumerate(wide) if k in w["pic"]) for k in ("坡_坑底", "洞口水")]; assert i_[0] < i_[1], "坑底要排在洞口水前面，不然盖住水"
 # 照在涵洞、石料上的两道傍晚光（sand-air 的 光的三件小事）。照着 整面土 里那两块画的，那两块换了要重跑 云/tools/sand_town/街影/渠借光.py
 for q, tail in zip(read(SRC / "光的三件小事/借光.json"), ("/渠底土_x3.png", "/坑.png")):
     n = Path(q["pic"]).stem; pic, _, size = put(SRC / f"光的三件小事/{n}.png", "新/晚/" + n, False); assert size == q["size"], n
     wide.insert(next(i for i, w in enumerate(wide) if w["pic"].endswith(tail) and w["layer"] in ("渠底土", "渠_坑")) + 1, q | {"pic": pic})
+# 最不像壁纸的屏 两轮、前景空档三件（sand-key；铜盘和老窖的光柱在 taowa.json，sand-air 的 暗渠窄光）：照 位置.json 抄，插在「跟在」那张图后面。大螺的缺口是照现在的崖壁挖的，那面崖壁换了要重跑 云/tools/sand_town/最不像壁纸/新四件.py
+for d, q_ in ((SRC / "最不像壁纸/第1轮", None), (SRC / "最不像壁纸/第2轮", None), (SRC / "前景/空档三件", "破盆")):
+    follow = {}
+    for q in read(d / "位置.json")["件"]:
+        key, q = (q["跟在"], q["条"]) if q_ is None else (q_, q); n = Path(q["pic"]).stem
+        pic, _, size = put(d / f"{n}.png", q["pic"][len("res://art/jing/"):-len(".png")], False)
+        assert pic == q["pic"] and size == (q.get("sheet") or [q["size"][0] * q.get("cells", 1), q["size"][1]]), n
+        i = max(i for i, w in enumerate(wide) if Path(w["pic"]).stem == follow.get(key, key) and w.get("look") == "new" and not w.get("eve")); wide.insert(i + 1, q | {"pic": pic}); follow[key] = n; n_front += "speed" in q
+# 铜盘映在水里的碎光（sand-air 的 暗渠窄光）：原图八格竖着摞，这儿横排。keep：不写会被当成光柱，太阳光那边一接手就不画了
+q = read(SRC / "暗渠窄光/件.json")["波光"][0]; im = Image.open(moved.held(SRC / "暗渠窄光/铜盘碎光_动.png")).convert("RGBA"); (w_, h_), k_ = q["size"], q["cells"]; assert im.size == (w_, h_ * k_)
+moving(q["layer"], [im.crop((0, i * h_, w_, (i + 1) * h_)) for i in range(k_)], "新/渠/铜盘碎光_动", q["at"], q["over"], add=True, keep=True); wide.insert(next(i for i, w in enumerate(wide) if w["pic"].endswith("/水_x2_0.png")) + 1, wide.pop())
 # 远处几层傍晚各有自己的颜色，不写的照 data/sun.json 的「远、景」（sand-far 的 傍晚走一遍）。背景的归 sun.gd 的 back()，坡后头两张归 stream.gd 的 _wide_tone()
 FAR_DUSK = {"远山": [.80, .56, .50], "远山_东": [.80, .56, .50], "远山_集": [.80, .56, .50], "路东": [.80, .56, .50], "远坡_集": [.88, .64, .60], "近坡_集": [.78, .54, .52]}
 HILL_DUSK = {"新/坡/后二": [.80, .56, .52], "新/坡/后一": [.72, .48, .46]}
@@ -697,6 +719,9 @@ assert set(FAR_DUSK) <= {l["name"] for l in new["layers"]} and all(any(q["pic"].
 for l in new["layers"]: l |= {"dusk": FAR_DUSK[l["name"]]} if l["name"] in FAR_DUSK else {}
 for q in wide:
     for n in HILL_DUSK: q |= {"dusk": HILL_DUSK[n]} if q["pic"] == f"res://art/jing/{n}.png" else {}
+# 没人用的图清掉。要排在所有 put、save 后头：早了会把后面才出的几张连 .import 一起删掉
+for p in OUT.rglob("*.png"):
+    if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
 (ROOT / "data/maps/sand_jing.json").write_text('{\n "_comment": "tools/jing_make.py 生成，不要手改。写法看 scripts/backdrop.gd（far、far_new）和 scripts/stream.gd 的 wides（wide）",\n "slots": ["后二", "后一"],\n "no_front": ' + json.dumps(sorted(o for o in gone if o.startswith("sand_"))) + ',\n "far": '
     + json.dumps(far, ensure_ascii=False) + ',\n "far_new": ' + json.dumps(new, ensure_ascii=False) + ',\n "wide": ' + rows(wide) + "\n}\n")
 area_ = lambda w: w["sheet"][0] * w["sheet"][1] if "sheet" in w else w["size"][0] * w["size"][1] * w.get("cells", 1)

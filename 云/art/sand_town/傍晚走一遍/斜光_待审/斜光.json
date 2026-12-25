@@ -1,0 +1,69 @@
+[
+ [
+  "影_傍晚_25",
+  {
+   "layer": "斜光_晚",
+   "pic": "res://art/jing/新/晚/斜光_大篷_地.png",
+   "at": [
+    7008,
+    291
+   ],
+   "size": [
+    375,
+    27
+   ],
+   "over": [
+    "main",
+    1
+   ],
+   "look": "new",
+   "eve": true
+  }
+ ],
+ [
+  "影_傍晚_25",
+  {
+   "layer": "斜光_晚",
+   "pic": "res://art/jing/新/晚/斜光_大篷_柱.png",
+   "at": [
+    7191,
+    165
+   ],
+   "size": [
+    208,
+    134
+   ],
+   "over": [
+    "main",
+    7
+   ],
+   "look": "new",
+   "eve": true,
+   "add": true,
+   "keep": true
+  }
+ ],
+ [
+  "影_傍晚_25",
+  {
+   "layer": "斜光_晚",
+   "pic": "res://art/jing/新/晚/斜光_挂钩_柱.png",
+   "at": [
+    8457,
+    159
+   ],
+   "size": [
+    81,
+    56
+   ],
+   "over": [
+    "main",
+    7
+   ],
+   "look": "new",
+   "eve": true,
+   "add": true,
+   "keep": true
+  }
+ ]
+]

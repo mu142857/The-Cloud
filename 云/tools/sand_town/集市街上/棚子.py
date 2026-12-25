@@ -31,20 +31,20 @@ def 草席():
             for dx in (0, 1): a[y, x + dx] = (*绳[min((0 if y < 5 else 1 if y < 9 else 2) + dx, 2)], 255)
         for j in range(长): a[13 + j, x + (j > 1)] = (*绳[1 + j % 2], 255)
     存(a, '伞棚的草席')
-def 露空(p, 名, 扣, 深, x0, x1, 杆底=3):
+def 露空(p, 名, 扣, 深, x0, x1, 杆底=3, 低=2):
     """扣 = 绳扣在哪几列；深 = 中间最多垂几格。布脚不动，只把上沿削成一兜一兜"""
     a = 读(p); o = a.copy(); 扣 = sorted(扣)
     for x in range(x0, x1):
         if not a[杆底 + 1, x, 3] and not a[杆底 + 8, x, 3]: continue
-        i = min(max(np.searchsorted(扣, x, 'right') - 1, 0), len(扣) - 2); l, r = 扣[i], 扣[i + 1]; s = min(max((x - l) / (r - l), 0), 1); g = 2 + round((深 + (i % 3 - 1) * .8) * (4 * s * (1 - s)) ** .8); t = 杆底 + g; o[杆底:t, x] = 0
+        i = min(max(np.searchsorted(扣, x, 'right') - 1, 0), len(扣) - 2); l, r = 扣[i], 扣[i + 1]; s = min(max((x - l) / (r - l), 0), 1); g = 低 + round((深 + (i % 3 - 1) * .8) * (4 * s * (1 - s)) ** .8); t = 杆底 + g; o[杆底:t, x] = 0
         if not a[t, x, 3]: continue
         c = a[t:t + 9, x, :3].astype(float); o[t, x, :3] = np.minimum(c[0] * 1.13 + 6, 255); o[t + 1, x, :3] = c[1] * .84                      # 折回来的上边：一线亮，底下压一道影
         d = min(x - l, r - x); 褶 = [t + 2 + j for j in range(7) if abs(d - 1 - j * .9) < .6]                                                # 从扣上斜着散开的褶
         for y in 褶: o[y, x, :3] = a[y, x, :3] * .88
     for n, x in enumerate(扣):
-        for y in range(杆底 - 3, 杆底 + 4): 
+        for y in range(杆底 - 3, 杆底 + 低 + 2): 
             for dx in (0, 1): o[y, x + dx] = (*绳[(0 if y < 杆底 else 1) + dx * (y >= 杆底 - 1)], 255)
-        o[杆底 + 3, x - 1 + 2 * (n % 2) + (n % 2)] = (*绳[1], 255); o[杆底 + 4, x + n % 2] = (*绳[2], 255)
+        o[杆底 + 低 + 1, x - 1 + 2 * (n % 2) + (n % 2)] = (*绳[1], 255); o[杆底 + 低 + 2, x + n % 2] = (*绳[2], 255)
     存(o, 名)
 if __name__ == '__main__':
     草席(); 露空('摊子近看/摊_卖布的.png', '摊_卖布的', [5, 18, 33, 45, 61, 73, 82], 4.2, 3, 86); 露空('布庄/收摊_晾布架.png', '收摊_晾布架', [2, 15, 29, 41], 3.4, 0, 45)

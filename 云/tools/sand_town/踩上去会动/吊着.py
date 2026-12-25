@@ -8,6 +8,7 @@ import numpy as np
 from scipy import ndimage as nd
 from pathlib import Path
 from 件具 import ART_, 读, 剪
+import 真墙
 H_ = Path(__file__).resolve().parent
 核 = H_ / '吊着_核过.json'      # 框是照哪一版图量的。图换了框就可能套错，那间先不拆，看过 看吊着.py 的对照再记（看吊着.py 出哪儿 记）
 指 = lambda p: hashlib.md5(读(p).tobytes()).hexdigest()[:10]
@@ -90,14 +91,20 @@ def 搬墙(a, m, 忌, 顺):
     if 剩.any():
         能 = (~忌 & 实 & 是墙) | (m & ~剩); iy, ix = nd.distance_transform_edt(~能, return_distances=False, return_indices=True) if 能.any() else np.indices(m.shape); a[剩] = a[iy[剩], ix[剩]]
 
-def 数(图, at, 画法, 拴, dx, dy, T):
-    """拴 = 那张图里第几行；长的荡得多一点，都不大"""
-    长 = max(at[1] + 图.shape[0] - 1 - 拴, 1); 软 = 画法 == '布'
+def 数(图, at, 画法, 拴, dx, dy, T, 底行=None):
+    """拴 = 那张图里第几行；长的荡得多一点，都不大。底行 = 它自己到第几行为止，影子不算长"""
+    长 = max((at[1] + 图.shape[0] if 底行 is None else 底行) - 1 - 拴, 1); 软 = 画法 == '布'
     return dict(kind=画法, cell=T.放(图), at=[at[0] + dx, at[1] + dy], hold=拴 + dy, long=长, most=round(float(np.clip(长 * (.09 if 软 else .10), 1.4, 3.2 if 软 else 2.6)), 1), period=round(float(np.clip(.32 * 长 ** .5, .9, 2.0)), 2))
 
 def 窗后(原, q):
     """布后头是一扇窗（漂姐家）：每一行一个颜色，照布左边那一列抄；窗框那两列是最上头那行的颜色。('窗', 框, 抄哪一列, 窗框从哪一列起)"""
     l, t, r, b = q[1]; g = 原[t:b, l:r].copy(); g[:, :q[3] - l] = 原[t:b, q[2]][:, None]; g[:, q[3] - l:] = 原[t, q[2]]; return g
+
+def 归影(哪, 原, 换的, 表, 这, 认, 身):
+    """这一件落在墙上的影子：换掉的格子里不属于任何一件、离它又最近的那些（四格以内）"""
+    框们 = [u[1] for u in 表 if u[0] not in ('件', '避', '窗')]; 避 = [u[1] for u in 表 if u[0] == '避']; 们 = [身 if u is 这 else 认(原, u[1], [v for v in 框们 if v is not u[1]], *(u[3:4] or (.55,)), 避) for u in 表 if u[0] in ('摆', '布')]
+    远 = [nd.distance_transform_edt(~m) if m.any() else np.full(m.shape, 999.) for m in 们]; 我 = next(i for i, u in enumerate([u for u in 表 if u[0] in ('摆', '布')]) if u is 这)
+    return 换的 & ~np.any(们, 0) & (远[我] <= 4.3) & (np.argmin(远, 0) == 我)
 
 看过 = {}
 def 拆(T, 件, 抠, 角, 试=False):
@@ -110,6 +117,9 @@ def 拆(T, 件, 抠, 角, 试=False):
         if 试: 看过[f'{b}/{h}'] = 指(源)
         elif 指(源) not in 核过.get(f'{b}/{h}', []): 等.append(h); continue
         a = 抠[p] if p in 抠 else 读(源); 原 = a.copy(); 键, n = np.unique(a[a[..., 3] > 0][:, :3].astype(int) @ [65536, 256, 1], return_counts=True); 墙色 = set(键[n > n.sum() * .012]); (hx, hy) = next(q['at'] for q in fresh.walk(b, True)['houses'] if q['id'] == h); dx, dy = 角[b][0] + hx, 角[b][1] + hy; 们 = []; 晚 = 读(ART_ / f'凉沟/傍晚/屋_{h}.png') if lg else None; 晚原 = 晚.copy() if lg else None      # 凉沟三家傍晚另有整间一张，盖在白天上头
+        净, 影 = None, 0                                                                              # 净 = 背后真正的墙；影 = 交给会晃的件一共几格（连影子）
+        if 哪 in 真墙.表: 净, 换的 = 真墙.换(哪, 原)
+        elif 哪 in ('sand_lg_yao/jie', 'sand_lg_yao/lao'): 真 = ART_ / '补墙/真墙'; 净 = 读(真 / f'屋里_{h}_室内.png'); 晚净 = 读(真 / f'傍晚_屋_{h}.png'); 换的 = (净 != 原).any(2) & (原[..., 3] > 0)
         for q in 表:
             if q[0] == '件':
                 # 件.json 的 at：集市的是集市坐标，陶瓦镇的是那一块的
@@ -125,15 +135,20 @@ def 拆(T, 件, 抠, 角, 试=False):
                 for _u in 避: 里[_u[1]:_u[3], _u[0]:_u[2]] = False
                 for _ in range(2): m = m | nd.binary_dilation(m, 八) & 里
             if m.sum() < 8: print('✗ 没认出来', 哪, 框); continue
+            自 = None; 真的 = 净 is not None and (m & 换的).sum() > .3 * m.sum()
+            if 真的: m = m & 换的; 自 = int(np.nonzero(m)[0].max()) + 1; m = m | 归影(哪, 原, 换的, 表, q, 认, m)      # 换的 才真是它，认进来的墙皮剔掉
             窗们 = [u for u in 表 if u[0] == '窗' and u[1][0] < 框[2] and 框[0] < u[1][2] and u[1][1] < 框[3] and 框[1] < u[1][3]]
             for u in 窗们: l_, t_, r_, d_ = u[1]; 异 = (原[t_:d_, l_:r_] != 窗后(原, u)).any(2); m[t_:d_, l_:r_] &= 异; m[t_:d_, l_:u[3]] |= 异[:, :u[3] - l_]      # 布落在窗上的影子跟着布走
-            图, at = 剪(原, m, 0, 0); g = 数(图, at, k, s, dx, dy, T); 们.append(g)
+            图, at = 剪(原, m, 0, 0); g = 数(图, at, k, s, dx, dy, T, 自); 们.append(g)
             if 晚 is not None: g['eve'] = T.放(np.where(m[at[1]:at[1] + 图.shape[0], at[0]:at[0] + 图.shape[1], None], 晚原[at[1]:at[1] + 图.shape[0], at[0]:at[0] + 图.shape[1]], 0).astype(np.uint8))      # 傍晚那张里同一块，天黑了换成它
+            if 真的: 影 += int(m.sum()) ; continue                                              # 墙最后一起换
             m[:s + 1] = False; 补墙(a, m, 框们, len(q) > 4, 避, 26 if h in ('jie', 'shu', 'xie') else 999)
             for u in 窗们: l_, t_, r_, d_ = u[1]; k_ = (a[t_:d_, l_:r_] != 原[t_:d_, l_:r_]).any(2) | m[t_:d_, l_:r_]; a[t_:d_, l_:r_][k_] = 窗后(原, u)[k_]
             if 晚 is not None: 补墙(晚, m, 框们, len(q) > 4, 避, 26 if h in ('jie', 'cong') else 999)      # 拴着的那行不挪，墙上那份留着
+        if 净 is not None:
+            a[换的] = 净[换的]; print('   换掉', int(换的.sum()), '格，跟着件走的', 影)
+            if 晚 is not None: 晚[...] = 晚净
         件.append(dict(type='dangle', name=f'屋里吊着_{h}', house=h, bits=们, layer=f'in@{b}/{h}'))
-        if h == 'jie' and lg: import 姐妹墙; a = 姐妹墙.补(a)                                      # 窗光左边、红布黄布中间那条，补墙补不对，单补
         if lg: 沟[f'屋里_{h}_室内.png'] = a; 沟[f'傍晚_屋_{h}.png'] = 晚
         else: 抠[p] = a
         print(哪, len(们), '件', [q['cell'][2:] for q in 们])

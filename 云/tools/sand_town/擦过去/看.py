@@ -12,11 +12,12 @@ AX, AY = 5440, -3445; f = 1 / 60; rd = lambda v: math.floor(v + .5); 几成 = fl
 场二 = {'大叶子': (AX + 1530, AX + 1690, AY + 2246), '老根': (AX + 2080, AX + 2150, AY + 2240), '码头': (AX + 2390, AX + 2460, AY + 2240), '香蒲': (AX + 1260, AX + 1330, AY + 2236), '姐妹灯': (AX + 2150, AX + 2230, AY + 1180), '姥姥灯': (AX + 1350, AX + 1430, AY + 1770),
        '闸门': (5350, 5440, -1210), '缸顶': (1960, 2030, -1830), '地道': (520, 610, 508), '粮窖': (10470, 10690, 570)}
 场三 = {'花布': (8176, 8214, 178), '枯井一': (6516, 6604, -1075), '枯井二': (6590, 6655, -945), '枯井三': (6640, 6730, -785), '窑拱': (1932, 2090, 606), '暗井': (5170, 5260, -1195)}
-场四 = {'洞根': (5640, 5775, -1522), '窖水路': (1950, 2125, -990), '塌井': (4440, 4640, -1456), '东坡': (9340, 9480, 880), '沙堆': (3425, 3540, 740), '渠尾': (1130, 1300, -1123), '下西口': (690, 860, -1119), '岔渠': (3600, 3760, -1168)}      # 走着都会动：补的八屏，掉渣照 走着都会动/渣算.py
+场四 = {'洞根': (5640, 5775, -1522), '窖水路': (1950, 2125, -990), '塌井': (4440, 4640, -1456), '东坡': (9340, 9480, 880), '沙堆': (3425, 3540, 740), '渠尾': (1130, 1300, -1123), '下西口': (690, 860, -1119), '岔渠': (3600, 3760, -1168),
+       '窖水路坡': (2420, 2570, -1040), '岔渠口': (3760, 3860, -1009), '牲口': (7120, 7230, 961), '水草': (6610, 6740, -1415), '姥姥西': (6640, 6750, -1600), '台东': (3640, 3760, 405), '窖水路口': (1760, 1930, -980), '驴': (8300, 8400, 958), '塌东': (4900, 5030, -1550), '水管': (300, 440, 509), '上洞': (6440, 6560, -1545)}      # 走着都会动：补的八屏，掉渣照 走着都会动/渣算.py
 二 = A[0] in 场二; 三 = A[0] in 场三; 四 = A[0] in 场四; 场 = (场四 if 四 else 场三 if 三 else 场二 if 二 else 场)[A[0]]
 if 二 or 三 or 四: O = O.parent / ('擦过去四' if 四 else '擦过去三' if 三 else '擦过去二')
 粒 = None
-if 四: sys.path.insert(0, str(H.parents[1] / '走着都会动')); import 渣算; 粒 = 渣算.渣()
+if 四: sys.path.insert(0, str(H.parents[1] / '走着都会动')); import 渣算, 小动物; 粒 = 渣算.渣()
 x0, x1, 近 = 场; mid = (x0 + x1) // 2; 沟 = x0 > AX - 60 and 近 < 0 and x0 < 9000; 路 = []
 GN = json.loads((R / 'data/ground_new.json').read_text())['paths']
 for b_ in fresh.blocks(True) + json.loads((R / 'data/maps/sand_lg.json').read_text())['blocks']:
@@ -32,6 +33,7 @@ def 地(x, near):
             if abs(v - near) < abs(best - near): best = v
     return best
 Y0 = 地(mid, 近); print('脚', Y0 - (AY if 沟 else 0)); X, Y = mid - 240, int(Y0) - 185
+if 四 and not 沟 and Y < -840: X = max(X, 640)                      # 暗渠西头：镜头到这儿为止，再往西没有画
 壳 = '''
 import sys, runpy; from pathlib import Path; import PIL.Image as I
 o = I.open; D = Path(%r)
@@ -63,6 +65,7 @@ if A[0] == '花布':                                                   # 棚顶�
     for a_, f_ in ((底们[0], '花布拆开/棚顶_花布_身.png'), (整们[0], '棚顶_花布.png')):
         g_ = np.array(Image.open(_t / f_).convert('RGBA')); m_ = g_[..., 3] > 0; a_[169 - Y:169 - Y + g_.shape[0], 8172 - X:8172 - X + g_.shape[1]][m_] = np.clip(g_[m_][:, :3] * _r, 0, 255).astype(np.uint8)
 底, 整 = 底们[0], 整们[0]; S.ATLAS = np.array(Image.open(O / '图.png').convert('RGBA')); 件 = [d for d in json.loads((O / '件.json').read_text())['things'] if any(X - 40 < g['at'][0] < X + 520 and Y - 60 < g['at'][1] < Y + 270 for g in d['bits'])]
+虫鸟 = 小动物.群(X - 60, X + 540, Y - 20, Y + 270) if 四 else []; 静 = 0.
 host = S.Host(); 会动 = [S.MAKE[d['type']](d, host) for d in 件]; S.TOWN_X = 0
 def 零件(P, 拍=0):
     a, b = S.Ops(), S.Ops(); [t.paint(a, b) for t in 会动]; a.play(P); b.play(P)
@@ -111,8 +114,10 @@ for 拍, (底, 整) in enumerate(zip(底们, 整们)):
 表 = {c: np.median(np.array(k), 0).astype(np.uint8) for c, k in 表.items()}
 def 加(拍):
     im = 底们[拍].copy(); P = S.Paper(X, Y); 零件(P, 拍); P.ok &= ~挡们[拍]; c = P.a[P.ok]; im[P.ok] = np.array([表.get(tuple(q), q) for q in c.tolist()], np.uint8).reshape(-1, 3); return im
-b = E.g['Body'](); b.ground_x = int(x0) - 400; near = Y0; col = []
-for i in range(1100): v = 地(b.ground_x + i, near); near = v if v < 1e8 and abs(v - near) < 14 else near; col.append(near)
+b = E.g['Body'](); b.ground_x = int(x0) - 400; col = [Y0] * 1100                    # 从当中往两头找，上下两层的地方才不会认错路
+for 列 in (range(mid - b.ground_x, 1100), range(mid - b.ground_x, -1, -1)):
+    near = Y0
+    for i in 列: v = 地(b.ground_x + i, near); near = v if v < 1e8 and abs(v - near) < 14 else near; col[i] = near
 b.ground = GL(col); 高 = lambda x: col[int(min(max(rd(x) - b.ground_x, 0), 1099))]
 罐图 = np.array(Image.open(R / 'art/newlook/areas/sand_huaishu/props/水缸_细高.png').convert('RGBA'))
 x, vx, y = float(x0 - 50), 0., 高(x0 - 50) - 1.; b.facing = 1; b.put(V2(x, y)); F, n, anim, 变 = [], 0, 0., False; 记 = {}; 段 = '走'; 停在 = {}
@@ -128,6 +133,8 @@ for 做, 到, 快 in 戏:
         if 变: vx = 0.
         x += vx * f; b.facing = 向 or b.facing; y = 高(x) - 1.; b.walk(f, V2(x, y), vx, 向, False); anim += f
         host.me.update(x=x, y=y + 1, vx=vx, vy=0., ground=True, hidden=变, hit=300. if '--落地' in A and 段 == '走' and 做 != '等' and x - vx * f < mid <= x else 0.); [q.step(f) for q in 会动]
+        静 = 0. if abs(vx) > 5 and not 变 else 静 + f
+        for q in 虫鸟: q.步(f, x, y + 1, vx, 99 if 变 else 静, (X, Y))
         if 粒 and not 变: 粒.步(x, y + 1, vx, f, [(p.x, p.y + 1) for p in b.landed])
         elif 粒: 粒.走(f)
         for q in 会动:
@@ -139,14 +146,16 @@ for 做, 到, 快 in 戏:
         if n % 6 == 0:
             im = 点灯(加(int(n * f / .2) % 拍数), n * f)
             if 粒: 粒.画(im, X, Y, True)
+            for q in 虫鸟: q.画(im, X, Y)
             if 变: o, l, u = 罐图, rd(x) - 罐图.shape[1] // 2, int(y) + 1 - 罐图.shape[0]
             else: o, l, u = E.frame(b, anim), b.px - 92, b.py - 100
             j, i = np.nonzero(o[..., 3] > 127); jj, ii = j + u - Y, i + l - X; k = (ii >= 0) & (ii < 480) & (jj >= 0) & (jj < 270); im[jj[k].astype(int), ii[k].astype(int)] = o[j[k], i[k], :3]; 粒 and (粒.画(im, X, Y), 粒.数.setdefault('每张', []).append(len(粒.b))); F.append(im)
         n += 1
-名 = A[0] + (f'_晚{几成:g}' if 几成 < 1 else '_傍晚' if 晚 else ''); 出.mkdir(parents=True, exist_ok=True); l, r = max(mid - X - 160, 0), mid - X + 160
+名 = A[0] + (f'_晚{几成:g}' if 几成 < 1 else '_傍晚' if 晚 else ''); 出.mkdir(parents=True, exist_ok=True); l = max(mid - X - 160, 0); r = l + 320
 big = [Image.fromarray(a[70:250, l:r]).resize((960, 540), 0) for a in F]; pal = big[len(big) // 2].quantize(255); q = [i.quantize(palette=pal, dither=0) for i in big]; q[0].save(出 / f'{名}.gif', save_all=True, append_images=q[1:], duration=100, loop=0)
 W = Image.new('RGB', (2 * 965, 2 * 545)); [W.paste(i, (k % 2 * 965, k // 2 * 545)) for k, i in enumerate([Image.fromarray(整[70:250, l:r]).resize((960, 540), 0), *(big[int(len(big) * u)] for u in (.13, .5, .95))])]; W.save(出 / f'{名}_格.png')
 for d in 件:
     for i in range(len(d['bits'])):
         k = [(d['name'], i, s) for s in '走跑变']; print(d['name'], i, '走 %.1f 跑 %.1f 格' % (记[k[0]], 记[k[1]]), '走完 %.1f 秒停' % max(停在[k[0]] - 停在.get((k[0], '过'), 0), 0), '变完 %.1f 秒停' % max(停在[k[2]] - 停在.get((k[2], '变'), 1e9), 0))
 if 粒: print('掉了几粒', 粒.数)
+for q in 虫鸟: print(q.d['key'], '她离多远的时候动的', q.惊)

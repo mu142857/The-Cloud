@@ -39,23 +39,24 @@ def 货():
 # ------------------------------------------------ 卷：搁在横杆上头，西半截厚（布长），东半截薄；绳子连杆子一起勒住
 CW, CH, OX, OY = 124, 28, 6874, 189; 头 = 6882 - OX; 杆 = 206 - OY
 绳 = [(5, 0), (24, 1), (46, 0), (60, 1), (82, 0), (103, 1)]
+粗细, 压暗, 勒进 = [10.5, 13, 13, 10.4, 10, 8.5], 0, 2.6      # 棚子二.py 会改细、压暗再出一张
 def 卷(松=0):
     """松 = 从西头起松开了多少格"""
     o = np.zeros((CH, CW, 4), np.uint8); 剩 = [x for x, _ in 绳 if x >= 松] or [999]
     for u in range(min(松, 108), 108):
         西 = u < 50; c = next(c for a, b, c in (帘.条 if 西 else 帘.东条) if a <= u - (0 if 西 else 50) < b); L = 黄 if c is 帘.Y else 灰
-        近 = min(剩, key=lambda x: abs(x - u)); d = abs(u - 近); 粗 = np.interp(u, [0, 1.5, 47, 53, 106, 107], [10.5, 13, 13, 10.4, 10, 8.5]) + .5 * math.sin(u * .23 + 1) - 2.6 * math.exp(-(d / 2.4) ** 2)
+        近 = min(剩, key=lambda x: abs(x - u)); d = abs(u - 近); 粗 = np.interp(u, [0, 1.5, 47, 53, 106, 107], 粗细) + .5 * math.sin(u * .23 + 1) - 勒进 * math.exp(-(d / 2.4) ** 2)
         散 = max(0, 1 - (u - 松) / 16) if 松 else 0; 底 = 杆 + round(散 * 散 * 5); 顶 = round(杆 + 1 - 粗 + 散 * 3); 高 = 底 - 顶
         for y in range(顶, 底 + 1):
             v = (y - 顶) / 高
-            k = 0 if v < .10 else 1 if v < .34 else 2 if v < .60 else 3 if v < .84 else 4
+            k = 0 if v < .10 or y == 顶 else 1 if v < .34 else 2 if v < .60 else 3 if v < .84 else 4
             褶 = d in (2, 3, 4, 5) and u - 近 != 1 and ((.16 + .10 * (d - 2) < v < .34 + .08 * (d - 2)) or (d < 4 and .62 < v < .80)); k += bool(褶)      # 绳子勒出来的两道褶，从绳边斜着散开
             口 = .47 + .045 * math.sin(u * .17) + .03 * math.sin(u * .49)                                    # 布头压在外头那道边：上头一线亮，底下一线影
             if 0 <= v - 口 < 1.3 / 高: k = min(k + 2, 4) if not 褶 else 4
-            elif -1.2 / 高 < v - 口 < 0: k = max(k - 1, 0)
+            elif not 压暗 and -1.2 / 高 < v - 口 < 0: k = max(k - 1, 0)
             里 = .72 + .03 * math.sin(u * .27 + 2)
             if u % 50 < 9 and 0 <= v - 里 < 1.1 / 高: k = min(k + 1, 5)                                     # 两头看得见里头又一层
-            o[y, 头 + u] = (*L[k], 255)
+            o[y, 头 + u] = (*L[min(k + 压暗 * (y > 顶), 5)], 255)
     for i, (u, s) in enumerate(绳):
         if u < 松: continue
         t = np.flatnonzero(o[:, 头 + u, 3])[0]; b = 杆 + 4; f = 1 if s else -1                                # 从卷上头绕到杆子底下

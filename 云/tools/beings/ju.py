@@ -13,8 +13,8 @@ TWG = ramp(100, .052, [.27, .36, .46, .56, .66, .75, .83], -30); BRK = ramp(62, 
 RUST = ramp(36, .072, [.25, .33, .41, .50, .59, .67], 22); STRW = ramp(82, .066, [.40, .52, .64, .75, .85], 6); SCF = ramp(118, .050, [.36, .46, .57, .67], -10)
 TWF = ramp(96, .046, [.36, .48, .60, .71, .81, .89, .95, .985], -16)                       # 脸比身子亮两档
 def shuge(p=None):
-    p = {**dict(lean=0, dy=0, head=(46, 19), tilt=6, shut=0, hip=(34.6, 40), legs=((32, 62, 0), (40, 62, 0)), sway=0, ant=0, hat=(0, 0, 0), up1=None, up0=None, lo1=((28, 40), (25.6, 45)), lo0=None, n1='数', n0='捏', nl='背', flip=0, front=0, back=0, sit=0, mouth=0, brow=0, knee=None), **(p or {})}
-    L = []; ly = lambda: S(80, 68); b, d = p['lean'], p['dy']; X, Y = p['head']; r3 = lambda q: rot(q, p['tilt'], X, Y); w = p['sway']; hx, hy = p['hip']; hy += d
+    p = {**dict(lean=0, dy=0, head=(46, 19), tilt=6, shut=0, hip=(34.6, 40), legs=((32, 62, 0), (40, 62, 0)), sway=0, ant=0, hat=(0, 0, 0), up1=None, up0=None, lo1=((28, 40), (25.6, 45)), lo0=None, n1='数', n0='捏', nl='背', flip=0, front=0, back=0, sit=0, mouth=0, brow=0, knee=None, tl=None, sc=None, hem=0, ant2=None), **(p or {})}
+    L = []; ly = lambda: S(80, 68); b, d = p['lean'], p['dy']; X, Y = p['head']; r3 = lambda q: rot(q, p['tilt'], X, Y); w = p['sway']; tl = w if p['tl'] is None else p['tl']; sc = w if p['sc'] is None else p['sc']; hm = p['hem']; hx, hy = p['hip']; hy += d
     sx, sy = 38+b, 27+d*.9+(hy-d-40)*.75                                              # 肩
     def leg(i, R, ox):
         s = ly(); fx, fy, lift = p['legs'][i]; h = (hx+ox, hy+2); k = p['knee'][i] if p['knee'] else ((h[0]+fx)/2+4.6+lift*.6, 50.4+d*.45-lift*.55)
@@ -32,25 +32,25 @@ def shuge(p=None):
     if p['lo0']: L.append(armof((hx+4, hy-9), *p['lo0'], TWG[:5], p['nl'], 0))
     if p['up0']: L.append(armof((sx+3.4, sy+2.4), *p['up0'], TWG[:5], p['n0'], 0))
     # 身子：一根弯着的细杆，肚子那节拖在后头当尾巴
-    s = ly(); lm(s, P_((hx-1, hy+1, 3.4), (hx-5-w*.3, hy+6, 2.7), (hx-8-w*.7, min(hy+11-d*.4, 61.6), 2), (hx-8.6-w-(5 if hy > 50 else 0), min(hy+15-d*.6, 62.4), 1.2)), TWG[:6], 3)
-    for t in ((-5.4, 6.4), (-7.6, 10.6)): s.line(s.a, f'{hx+t[0]-2-w*.5},{hy+t[1]-1} {hx+t[0]+2.6-w*.5},{hy+t[1]+1}', TWG[1])
+    s = ly(); lm(s, P_((hx-1, hy+1, 3.4), (hx-5-tl*.3, hy+6, 2.7), (hx-8-tl*.7, min(hy+11-d*.4, 61.6), 2), (hx-8.6-tl-(5 if hy > 50 else 0), min(hy+15-d*.6, 62.4), 1.2)), TWG[:6], 3)
+    for t in ((-5.4, 6.4), (-7.6, 10.6)): s.line(s.a, f'{hx+t[0]-2-tl*.5},{hy+t[1]-1} {hx+t[0]+2.6-tl*.5},{hy+t[1]+1}', TWG[1])
     lm(s, P_((hx, hy+2, 4), ((hx+sx)/2-1, (hy+sy)/2+1, 3.2), (sx, sy+1.6, 4), (sx+2.6, sy-4, 2.7), ((sx+X)/2+1.4, (sy+Y)/2, 2.3), (X-3.4, Y+1.4, 2.5)), TWG, 4); s.line(s.a, P_((sx+1.4, sy-3.2), (sx+4, sy-3)), TWG[1]); s.line(s.a, P_((sx+3, sy-5.6), (sx+5.4, sy-5)), TWG[2]); L.append(s)
     L.append(leg(0, TWG, -.6))
     if p['lo1']: s0 = armof((hx-1.6, hy-9.4), *p['lo1'], TWG, p['nl'], 1)
     # 长褂子：没有袖子，肩上一挂，两片前襟敞着，下摆宽，慢半拍
-    s = ly(); K = v(s, P_((sx-4.6, sy-2.4), (sx+1.6, sy-3.4), (sx+4.6, sy-.6), (sx+4.4, sy+6), (hx+7+b*.1, hy-6), (hx+8.4+w*.4, hy+1), (hx+8+w, hy+6.4), (hx+3+w, hy+8), (hx-2+w, hy+7), (hx-6.4+w, hy+8.6), (hx-8.4+w*.7, hy+3), (hx-6.6, hy-6), (sx-7, sy+6)), RUST, 6, sh=TWG[0], bias=.02)
+    s = ly(); K = v(s, P_((sx-4.6, sy-2.4), (sx+1.6, sy-3.4), (sx+4.6, sy-.6), (sx+4.4, sy+6), (hx+7+b*.1, hy-6), (hx+8.4+w*.4, hy+1), (hx+8+w, hy+6.4+hm), (hx+3+w, hy+8+hm), (hx-2+w, hy+7+hm), (hx-6.4+w, hy+8.6+hm), (hx-8.4+w*.7, hy+3+hm*.5), (hx-6.6, hy-6), (sx-7, sy+6)), RUST, 6, sh=TWG[0], bias=.02)
     f = lambda *q: P_(*[(hx+x+(w*.85 if y > 3 else w*.35 if y > -4 else 0)+(sx-hx-3.4)*max(0, min(1, (-y-2)/13)), hy+y) for x, y in q])
     s.cut(K, f((3.4, -12), (4.4, -6), (4.2, 1), (5.6, 8.6), (3.4, 8.6), (2.4, 1), (2.8, -6)), RUST[0])                                         # 敞着的那道缝
     s.cut(K, f((-3.6, -9), (-1.4, -9.4), (-1.2, -2), (-2.6, 8.4), (-4.4, 8.6), (-3.4, 0)), RUST[1]); s.line(K, f((-3.8, -8), (-4, 0), (-5, 8)), RUST[0]); s.line(K, f((.6, -5), (1, 1), (.2, 7.6)), RUST[1]); s.line(K, f((-6, 0), (-6.6, 6)), RUST[1])
     s.cut(K, f((-.8, -10), (1.6, -10.4), (1.4, -5), (.2, -3)), RUST[4]); s.cut(K, f((-6, -4), (-4.6, -4.4), (-4.8, 2), (-6.4, 3)), RUST[4]); s.cut(K, f((5.4, -4), (7, -3), (7, 3), (6, 4)), RUST[4])
     s.cut(K, f((-2, 1.6), (1.6, 1), (2, 5), (-1.4, 5.6)), RUST[3]); s.line(K, f((-2, 1.6), (1.6, 1)), RUST[1]); s.line(K, f((-1.6, 5.4), (2, 5)), RUST[1]); L.append(s)                       # 一只贴兜
     if p['lo1']: L.append(s0)
-    if not p['sit']: s = ly(); v(s, P_((hx-8.6-w*.6, hy+9), (hx-12.4-w*.6, hy+7), (hx-13-w*.6, hy+9.6), (hx-10.6-w*.6, hy+11.6)), SCA[1:5], 1); L.insert(1, s)      # 尾巴上冒的一片小叶子
+    if not p['sit']: s = ly(); v(s, P_((hx-8.6-tl*.6, hy+9), (hx-12.4-tl*.6, hy+7), (hx-13-tl*.6, hy+9.6), (hx-10.6-tl*.6, hy+11.6)), SCA[1:5], 1); L.insert(1, s)      # 尾巴上冒的一片小叶子
     # 围脖：一截旧布，打个结，尾巴甩在后头
-    s = ly(); q = v(s, P_((sx-3.4, sy-4), (sx+2, sy-6), (sx+5.6, sy-3.6), (sx+4.4, sy-.4), (sx-1, sy+.6), (sx-4.6, sy-1)), SCF, 3, sh=RUST[0]); s.line(q, P_((sx-3.4, sy-1.8), (sx+1, sy-1.8), (sx+5, sy-3)), SCF[0]); v(s, P_((sx-3.4, sy-3), (sx-7-w*.4, sy-1.6), (sx-9.6-w*.9, sy+3), (sx-7-w*.8, sy+3.6), (sx-3.6, sy)), SCF[:3], 2, sh=RUST[0]); L.append(s)
+    s = ly(); q = v(s, P_((sx-3.4, sy-4), (sx+2, sy-6), (sx+5.6, sy-3.6), (sx+4.4, sy-.4), (sx-1, sy+.6), (sx-4.6, sy-1)), SCF, 3, sh=RUST[0]); s.line(q, P_((sx-3.4, sy-1.8), (sx+1, sy-1.8), (sx+5, sy-3)), SCF[0]); v(s, P_((sx-3.4, sy-3), (sx-7-sc*.4, sy-1.6), (sx-9.6-sc*.9, sy+3), (sx-7-sc*.8, sy+3.6), (sx-3.6, sy)), SCF[:3], 2, sh=RUST[0]); L.append(s)
     # 头：横着一根粗节，嘴在前头。眼睛鼓在两边
-    n0 = len(L); EYE.append(None); A = p['ant']; h = ly()
-    lm(h, r3(P_((X+3, Y-3, 1), (X+8, Y-8-A, .9), (X+15, Y-9.4-A*1.4, .85), (X+20, Y-6-A*2, .9))), TWG[1:4], 1)
+    n0 = len(L); EYE.append(None); A = p['ant']; A2 = A if p['ant2'] is None else p['ant2']; h = ly()
+    lm(h, r3(P_((X+3, Y-3, 1), (X+8, Y-8-A, .9), (X+15, Y-9.4-(A+A2)*.7, .85), (X+20, Y-6-A2*2, .9))), TWG[1:4], 1)
     H = v(h, r3(P_((X-6.6, Y-.6), (X-4.4, Y-5), (X+1, Y-6), (X+6, Y-4.4), (X+10.4, Y-2), (X+12, Y+1.4), (X+10.6, Y+4.4), (X+5, Y+5.6), (X-1, Y+5.8), (X-5.6, Y+4))), TWF, 5, sh=TWG[0], bias=.05)
     h.cut(H, r3(P_((X-3, Y-4), (X+1.4, Y-5), (X+4, Y-3.8), (X, Y-2.4))), TWF[5]); h.cut(H, r3(P_((X+5.6, Y-3), (X+10, Y-1.4), (X+11, Y+1), (X+8, Y+1.6), (X+6, Y))), TWF[6]); h.cut(H, r3(P_((X+7.6, Y-1.6), (X+9.6, Y-.6), (X+9, Y+.8), (X+7.4, Y))), TWF[7])         # 额头；鼻梁一直到嘴上头是全身最亮的一块
     h.cut(H, r3(P_((X-2, Y+1.8), (X+2, Y+1.6), (X+4.4, Y+2.4), (X+2.6, Y+4.4), (X-1, Y+4.4))), PNK[2]); h.cut(H, r3(P_((X-.4, Y+2), (X+2.4, Y+2), (X+1.4, Y+3.2))), PNK[3])
@@ -85,8 +85,11 @@ def shuge(p=None):
 CNT = dict(up1=((41, 38.6), (49, 33.6)), up0=((47, 37), (52.4, 35)))
 def cnt(k, dx=0, e_=0, **q): return dict(up1=((41+dx, 38+e_), (48.6+dx, 32.6+e_+(.8 if k else 0))), up0=((47+dx, 36.4+e_), (52.4+dx, 34.4+e_)), n1='数2' if k else '数', **q)
 def shuwalk(i):
-    n, f = gait(i, 8, 2.6, 34.6, 3.6), gait(i+4, 8, 2.6, 36.4, 3.6); d = (.6, 1.6, .7, -.4)[i % 4]; g = (.6, 1.6, .7, -.4)[(i-1) % 4]; a = 2*np.pi*i/8; w = -1.4*np.sin(a*2+.6)
-    return cnt(i//2 % 2, 1, d*.6, lean=1.6, dy=d, head=(47+.5*(i % 4 == 1), 18.6+g*.9), tilt=7+2*(i % 4 == 1), ant=g*.5, sway=w-.8, legs=((n[0], 62-n[1], n[1]), (f[0], 62-f[1], f[1])), lo1=((28+w*.3, 38.6+d), (25.4+w*.3, 44+d)))
+    """八格一圈，两步。落脚后一格身子沉到底；头晚半格，褂子下摆晚一格往下坠，围脖和尾巴再晚，两根长须最后才甩过来。数数的手跟着肩膀走，也晚半格"""
+    n, f = gait(i, 8, 2.6, 34.6, 3.6), gait(i+4, 8, 2.6, 36.4, 3.6); d = (.6, 1.6, .7, -.4)[i % 4]; c = lambda k: (1+np.cos((i-1-k)/4*2*np.pi))/2; u = lambda k: np.sin((i-1-k)/8*2*np.pi)
+    q = cnt(i//2 % 2, 1, d*.6, lean=1.6+u(.4)*.7, dy=d, head=(47+u(.8)*.7+.6*(c(.6)-.5), 18.4+2.2*c(.7)), tilt=6+4*c(.9), ant=1.2-2.2*c(1.3), ant2=1.7-3.4*c(2.1), sway=-.7-2.4*u(1.3), hem=1.7*c(1.1)-.7, sc=-.6-3.*u(1.9), tl=-.6+2.6*u(1.8), legs=((n[0], 62-n[1], n[1]), (f[0], 62-f[1], f[1])), lo1=((28-u(1.2)*.8, 38.6+d), (25.4-u(1.6)*1.4, 43.4+1.6*c(.8))))
+    for k, g in (('up1', 1.3), ('up0', .9)): e, h = q[k]; q[k] = ((e[0]+u(.4)*.5, e[1]), (h[0]+u(.9)*.6, h[1]-d*.6+g*c(.9)))
+    return q
 def shurun(i):
     n, f = gait(i, 6, 6.4, 34, 6), gait(i+3, 6, 6.4, 36, 6); d = (1.8, .2, -1.6)[i % 3]; u = np.sin(2*np.pi*i/6); return dict(lean=7, dy=d, head=(52, 21+d*.8), tilt=11, ant=-1.6+d*.5, sway=(-3.4, -4.6, -5.4)[i % 3], shut=0, mouth=i % 3 == 0, legs=((n[0], 62-n[1], n[1]), (f[0], 62-f[1], f[1])), up1=((36, 22+d*.8), (45.4, 13.6+d*.8)), n1='按', up0=((54, 34+d), (61, 31+d+u)), n0='张', lo1=((31-u*4, 40+d), (38-u*7, 43+d)), lo0=((47+u*3, 41+d), (53+u*5, 38+d)), nl='捏')
 SITT = dict(sit=1, hip=(29, 55), legs=((46, 62, 0), (51, 62, 0)), knee=((38.4, 50), (43, 51)), lo1=((22, 53), (20.4, 61)), nl='撑', shut=1)
@@ -189,7 +192,7 @@ def tuo(p=None):
 def tuowalk(i):
     """八格一圈，一格 1.8。落脚那格膝盖一软，筐晚两格才沉下来；脖子一伸一缩"""
     n, f = gait(i, 8, 1.8, 35, 3), gait(i+4, 8, 1.8, 38.6, 3); D = (.8, 1.7, .8, -.2); d = D[i % 4]; g = D[(i-2) % 4]; ax = np.sin(2*np.pi*(i-1)/8); u = np.sin(2*np.pi*(i-1.6)/8); c = np.cos(4*np.pi*i/8)
-    return dict(lean=1.2, dy=d, k=.4, head=(57.4+c*1.1, 27.4+D[(i-1) % 4]*.7), tilt=6+c*2, legs=((n[0], 62-n[1], n[1]), (f[0], 62-f[1], f[1])), sway=-u*1.7, tail=-np.sin(2*np.pi*(i-3)/8)*2.2, ear=(6, 14, -4, -8)[i % 4], lip=.3+(i % 4 == 2)*.8, bask=(-.6-u*.5, (g-d)*.95, u*3), hop=1.1*(i % 4 == 3), near=((40+ax*.5, 46+d*.6+(i % 4 == 2)*.7), (47.8+ax*.9, 42.4+d*.7-(i % 4 == 2)*.6)), far=((49.4, 45.6+d*.5), (53.4+ax*.5, 41.4+d*.6)))      # 筐沉下来那格，两只手把带子往上一提
+    return dict(lean=1.2, dy=d, k=.4, head=(57.4+c*1.1, 27.4+D[(i-1) % 4]*.7), tilt=6+c*2, legs=((n[0], 62-n[1], n[1]), (f[0], 62-f[1], f[1])), sway=-u*1.7, tail=-np.sin(2*np.pi*(i-3)/8)*2.2, ear=(6, 14, -4, -8)[i % 4], lip=.3+(i % 4 == 2)*.8, bask=(-.6-u*.5, (g-d)*1.35, u*3.6), hop=1.3*(i % 4 == 3), near=((40+ax*.5, 46+d*.6+(i % 4 == 2)*.7), (47.8+ax*.9, 42.4+d*.7-(i % 4 == 2)*.6)), far=((49.4, 45.6+d*.5), (53.4+ax*.5, 41.4+d*.6)))      # 筐沉下来那格，两只手把带子往上一提
 BK = dict(lean=-.8, dy=.3)
 TUO = [ # 0 1 弯着腰喘气　2～9 走　10～17 往上颠筐，掉一片　18 19 头先转　20 21 身子正对着　22～26 朝左了，筐晚半拍荡过来
     dict(), dict(dy=1.1, head=(56.6, 29.4), tilt=11, shut=1, lip=.9, puff=1, bask=(0, -.2, .8))] \

@@ -41,14 +41,15 @@ def wicker(s, x, y, w=5.4, h=6.4):
     m = v(s, f'{x-w},{y+.4} {x+w},{y} {x+w*.94},{y+h*.6} {x+w*.6},{y+h} {x-w*.56},{y+h} {x-w*.92},{y+h*.6}', WIC, 4, light=UP); s.line(m, f'{x-w},{y+2.4} {x},{y+3} {x+w},{y+2.2}', WIC[1]); s.line(m, f'{x-w*.8},{y+4.6} {x},{y+5} {x+w*.8},{y+4.4}', WIC[1]); [s.line(m, f'{x+i},{y+2} {x+i*.8},{y+h}', WIC[0]) for i in (-2.6, 1, 3.4)]; s.line(s.a, f'{x-w},{y+.6} {x},{y+1} {x+w},{y+.4}', WIC[4])
 def bei(s):
     b = s.p['bk']; d = s.p.get('do') or 0; X, h = gait(s, 30, .5, 2.6); shin(s, 30.6, 56, X, h, SOF[:4], SHC[0], 2); X, h = gait(s, 39.6, 0, 2.6); shin(s, 39.6, 56, X, h, SOF[:5], SHC[0], 2.1); g = {0: 0, 1: 11, 2: -5}[d]
+    hg = s.p.get('hg', {}); g = hg.get('g', g)                                                        # hg = 讨价还价那几格：壳合多少、篮子递到哪（huang.py）
     if s.p['ph'] is not None: g = 3*np.sin((s.p['ph']-1.6)/4*2*np.pi)                                              # 走一步壳扇一下，比落脚晚
     # 远的那片壳在脸后头，壳里是暗的
     T = lambda t: K._turn(t, -g*.5+(3 if s.p['arm'] in (1, 3) else 0), 36, 59); s.b(T('35,60! 39,50 42,42 46,38.4 50,39.6 54,39.4 56.6,42 58.4,44.6 58,48.6 58.4,52 55,55.4 51,58 45,60!'), SHC[:5], 8)
     s.b('37,57 40,47 43,41.6 49,40.6 54.6,43.4 55.6,49 50,56', [SHC[0]]*2, 6); feelers(s, [(54, 51, 2.6, .8)], sw(s, .8)); s.b('34,57 37,47 43,42 50,46 51,53 46,58.4 38,59.4', SOF[:5], 6)
-    if d != 1: x, y = s.at(48.8-b*2.4, 43.6); softface(s, x, y, b, s.p['e'], 2 if d == 2 else 1 if s.p['arm'] == 3 else 0)
+    if d != 1: x, y = s.at(48.8-b*2.4, 43.6); softface(s, x, y, b, s.p['e'], hg.get('m', 2 if d == 2 else 1 if s.p['arm'] == 3 else 0))
     else: x, y = s.at(49.6, 45); softface(s, x, y, 0, '-')
     valve(s, g); feelers(s, [(41.6, 45.6, 2.4, .8), (40, 50, 2.6, 1.2)] if d != 1 else [(48, 40, 2.6, .8), (45, 50, 2.8, 1)], sw(s, .8))
-    x, y = s.at(52.4+sw(s, .8), 53.6); a, c = s.at(44, 52); s.line(None, f'{x-4},{y} {x-2.6},{y-4.6} {x+1.6},{y-5} {x+4},{y}', WIC[1]); wicker(s, x, y)
+    x, y = s.at(52.4+sw(s, .8), 53.6); x += hg.get('b', (0, 0))[0]; y += hg.get('b', (0, 0))[1]; a, c = s.at(44, 52); s.line(None, f'{x-4},{y} {x-2.6},{y-4.6} {x+1.6},{y-5} {x+4},{y}', WIC[1]); wicker(s, x, y)
     if s.p['arm'] == 0: sleeve(s, 42, 52.6, SOF, to=(x-1.6, y-3.8), sh=SHC[0])
     else: lm(s, f'{a},{c+1},1.6 {(a+x)/2-1},{c+2},1.4 {x-2},{y-4},1.1', SOF[:4], 2, sh=SHC[0]); sleeve(s, 42, 50.4, SOF, sh=SHC[0])
 def bei_h(s, k):

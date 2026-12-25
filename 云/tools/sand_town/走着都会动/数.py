@@ -37,7 +37,7 @@ def 图们(v):
 for f in ('sand_jing', 'sand_ji', 'sand_new', 'sand_qu_new'):
     for v in 图们(读(S / f'data/maps/{f}.json')): 大.setdefault(Path(v['pic']).stem, (*v['at'], *v.get('size', (30, 30))))
 漏表 = collections.Counter()
-for p in sorted((S / 'data/maps').glob('touch_*.json')):
+for p in sorted((S / 'data/maps').glob('touch_*.json')) + sorted(q for q in (C / '云/art/sand_town/走着都会动/小动物').glob('touch_*.json') if not (S / 'data/maps' / q.name).exists()):
     if p.name == 'touch_suiwapo.json': continue                          # 有 _new 的那份
     q = 读(p); ox, oy = AT[q['block']]; 物件 = {k['id']: k['at'] for k in 路.fresh.walk(q['block'], True).get('props', []) if 'at' in k}
     for t in q['things']:
@@ -63,7 +63,7 @@ for f in ('sand_jing.json', 'sand_ji.json', 'sand_lg.json', 'sand_new.json', 'sa
             if b['kind'] != '兜' and b['kind'] != '杠': 物.append((Path(q['pic']).stem, '碰晃', q['at'][0] + b['at'][0], q['at'][1] + b['at'][1], q['at'][0] + b['at'][0] + b['cell'][2], q['at'][1] + b['at'][1] + b['cell'][3]))
 if 新的:
     渣 = 读(C / '云/art/sand_town/走着都会动/grit.json')
-    for q in 渣['spots']: x1 = q.get('x1', q['x0'] + len(q.get('tops', []))); ys = q.get('tops', [q.get('y', 0), q.get('foot', 0)]); 物.append((q['name'] + '掉渣', '掉渣', q['x0'], min(ys) - 4, x1, max(ys) + 4))
+    for q in [q for q in 渣['spots'] if q['kind'] != '漏水']: x1 = q.get('x1', q['x0'] + len(q.get('tops', []))); ys = q.get('tops', [q.get('y', 0), q.get('foot', 0)]); 物.append((q['name'] + '掉渣', '掉渣', q['x0'], min(ys) - 4, x1, max(ys) + 4))
     for w in 读(S / 'data/wet.json')['水面']:
         if w['名'] == '暗渠': [物.append(('渠沿掉渣', '水纹', a[0], min(a[1], b[1]) - 14, b[0], max(a[1], b[1]))) for a, b in zip(w['线'], w['线'][1:])]
 稻 = 读(C / '云/art/sand_town/主次再看/稻草人/件.json')[0]; 物.append(('新稻草人和帽子上的鸟', '惊飞', 1877, 稻['at'][1], 2021, 14))      # 等着装的

@@ -361,7 +361,7 @@ def whole(open_):
                 if l["name"] == n: pic(b, n, l.get("at", (0, 0)))
         if n != "cliff": hung(im, n)
         locks(im, n)
-        for k in range(7): wides(im, [[n, k]] if n != "main" else [["main", k - 1]] if 0 < k < 4 else [], open_); n == "cliff" and k == 1 and hung(im, "cliff")
+        for k in range(8): wides(im, [[n, k]] if n != "main" else [["main", k - 1]] if 0 < k < 4 else [], open_); n == "cliff" and k == 1 and hung(im, "cliff")
     def houses(*parts):
         for part in parts:
             for b in B:

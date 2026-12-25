@@ -1,6 +1,7 @@
 """全星球定住的火和灯，一支笔画：炉口的火舌、灯焰、火照出来的光一圈圈涨落。12 或 16 格一圈，每格 100 毫秒。
 底图从 cloud_steam 现在装着的新画面里取（只读）。出 会动/火/：名字.png（横排格子）、火.json（写法和 sand_jing.json 的 wide 一样）。python3 -B 火.py"""
 from 底 import *
+import 糖锅
 FO=O/'火'; 白,黄,橙,红,炭=(253,247,226),(250,214,136),(226,132,44),(168,72,22),(96,32,14)
 def 屋(b,h,名='室内'):
     w=fresh.walk(b,True); q=next(q for q in w['houses'] if q['id']==h); return np.array(Image.open(G/f'art/newlook/areas/{b}/houses/{h}/{名}.png').convert('RGBA')),(块[b][0]+q['at'][0],块[b][1]+q['at'][1])
@@ -108,10 +109,12 @@ def 时(晚): return dict(when=['evening'],dusk=[1,1,1]) if 晚 else dict(when=[
 def 金光(f,X,Y,v,晚):
     """熬糖口里那团金光，圆心和门外同一处（95,103，屋里图的坐标）。画法和面铺那面墙一样：一笔一笔横着碎开，一级一级落回墙色，没有边。锅和灶在它前头"""
     H,W=X.shape; 乱=碎(H,W,37,11,3); 细=碎(H,W,83,5,2); 灶=(X<107)&(Y>=103)|(X>=71)&(X<107)&(Y>=101)|(X<113)&(Y>=103)&(Y<105); 后=(f[...,3]>0)&~灶; s_=(1.12 if 晚 else 1.)*(1+.07*v)
-    r=np.hypot((X-95)/(46*s_),(Y-103)/(np.where(Y<103,37,30)*s_)); 级=8.2*(1-r)+1.0*乱+.4*细+.28*v; q=np.clip(np.round(级),0,7).astype(int)
+    if not 晚: 后&=Y<104                                                                              # 白天只留灶口上头一片
+    r=np.hypot((X-95)/(46*s_),(Y-103)/(np.where(Y<103,37,30)*s_)) if 晚 else np.hypot((X-91)/(33*s_),(Y-103)/(25*s_)); 级=8.2*(1-r)+1.0*乱+.4*细+.28*v; q=np.clip(np.round(级),0,7).astype(int)
     色_=np.array([np.array(c)*(晚色+(1-晚色)*min(.55,i/9)) if 晚 else np.array(c) for i,c in enumerate(金级)])[q].astype(float); 亮=f[...,:3].astype(float)
     画=后&(级>.5)&(色_@[.3,.55,.15]>亮@[.3,.55,.15]); 混=np.clip((级-.5)/2.2,0,1)[...,None]; 混=np.floor(混*4+.99)/4      # 最外两级让墙自己的砖纹透出来
     f[画,:3]=np.clip(亮+(色_-亮)*混,0,255)[画]
+    缝=(f[...,3]>0)&(Y>=105)&(X>=107)&(X<109+((Y//3)%2)+(Y>118)); f[缝,:3]=(f[缝,:3]*0+np.where((X<108)[...,None],(62,30,26),(84,42,32))[缝]*(晚色 if 晚 else 1)).astype(np.uint8)      # 灶立在墙前头：右边一道影子
 def 糖铺(出,晚=False):
     N=16; A,at=屋('sand_ji_s2','tang'); X0,Y0,X1,Y1=8,40,172,131; a=A[Y0:Y1,X0:X1]; H,W=a.shape[:2]; Y,X=np.mgrid[Y0:Y1,X0:X1]; m=a[...,:3].astype(int); 口=(m[...,0]>235)&(m[...,1]>185)&(Y>103)&(np.abs(X-88)<16); v=拍(N,9); F=[]; a=压晚(a) if 晚 else a; 乱=碎(H,W,51,11,3); R=66*(1.38 if 晚 else 1)
     for n in range(N):
@@ -119,11 +122,11 @@ def 糖铺(出,晚=False):
     收('糖铺炉火'+('_晚' if 晚 else ''),F,a,(at[0]+X0,at[1]+Y0),over=['main',2],inside=True,**时(晚))
 def 糖灶(出,晚=False):
     """糖锅底下那座灶：炉口原来是一块平黄的长方形。火照亮口沿、锅底、灶脚；糖面鼓泡，冒一缕细汽"""
-    N=16; b='sand_ji_s2'; p=next(p for p in fresh.walk(b,True)['props'] if p['id']=='糖锅'); im=np.array(Image.open(G/f'art/newlook/areas/{b}/props/糖锅.png').convert('RGBA')); 顶=22; a=np.zeros((顶+30,44,4),np.uint8); a[顶:,5:39]=im; H,W=a.shape[:2]; Y,X=np.mgrid[0:H,0:W]; m=a[...,:3].astype(int); 实=a[...,3]>0
+    N=16; b='sand_ji_s2'; p=next(p for p in fresh.walk(b,True)['props'] if p['id']=='糖锅'); im=糖锅.画(); 顶=22; a=np.zeros((顶+30,44,4),np.uint8); a[顶:,5:39]=im; H,W=a.shape[:2]; Y,X=np.mgrid[0:H,0:W]; m=a[...,:3].astype(int); 实=a[...,3]>0
     口=实&(Y>=顶+18)&((m.sum(-1)<60)|(m[...,0]>220)); a0=a.copy(); a=压晚(a) if 晚 else a; v=拍(N,9); 乱=碎(H,W,5,7,2); F=[]
     for n in range(N):
-        f=a.copy(); 距=np.hypot(X-21.5,(Y-(顶+25))*1.1)/((27 if 晚 else 19)*(1+.10*v[n]))-.08*乱; k=np.floor(np.clip(1.12-距,0,1)*5+.5)/5*(.95 if 晚 else .62)*(1+.28*v[n]); z=实&~口; g=np.clip(a[...,:3]*(1+.42*k[...,None])+np.array((96,40,8))*k[...,None]*np.where(Y>顶+2,1,.4)[...,None],0,255); f[z,:3]=g[z]
-        底=实&(Y==顶+11)&(np.abs(X-21.5)<11+2*v[n]); f[底,:3]=(206,122,62)                    # 锅底让火舔着的一道
+        f=a.copy(); 距=np.hypot(X-21.5,(Y-(顶+25))*1.1)/((27 if 晚 else 19)*(1+.10*v[n]))-.08*乱; k=np.floor(np.clip(1.12-距,0,1)*5+.5)/5*(.95 if 晚 else .62)*(1+.28*v[n]); z=实&~口; g=np.clip(a[...,:3]*(1+.42*k[...,None])+np.array((96,40,8))*k[...,None]*np.where(Y>顶+10,1,np.where(Y>顶+2,.35,.25))[...,None],0,255); f[z,:3]=g[z]
+        底=实&(Y==顶+10)&(np.abs(X-21.5)<8+2*v[n]+2*乱); f[底,:3]=np.where((np.abs(X-21.5)<4)[...,None],(188,96,46),(128,62,38))[底]      # 锅底缝里透出来的火
         柴火(f,口,n,N,8,v[n],-1,晚)
         面=实&(Y<顶+2)&(m[...,0]>200); f[面,:3]=np.clip(a[面,:3].astype(int)*(1.10 if 晚 else 1),0,255)
         for i,(x,t0) in enumerate(((12,0),(17,6),(23,11),(28,3),(15,9),(26,14))):               # 糖泡：鼓起来，破了

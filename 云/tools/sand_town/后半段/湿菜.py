@@ -3,6 +3,10 @@
 湿菜.png     7 行 × 6 列，一格 56×56。行 = 蔫到几成：0 支棱、3 耷拉、6 蔫，当中的是过渡。列 = 叶子颤，走路时轮着放，站着停在第 0 列，或者慢慢放。
 湿菜_手.png  56×56，压在菜外头的手指。先画菜，再画这张。
 两张都是 (24, 36) 对着 look_hero.gd 的 bowl_at()，朝左整张翻。
+湿菜_盆沿.png  7 行 × 6 列，一格 48×40，搭在木盆沿外头泡着。行、列跟湿菜.png 一样。(14, 14) 对着盆沿上那一点，水线在它往下 11 格。
+湿菜_放低.png、湿菜_放低_手.png  行、列、格子大小跟湿菜.png 一样，(20, 20) 对着 bowl_at()。转身的时候照朝向画；爬梯子、坐吊篮、骑粮袋反过来翻。
+湿菜_地上.png  一行 7 格 72×56，从支棱到蔫，躺在地上。(14, 40) 是梗头贴地的那一点。
+面上的绿.png  22×18，盖在 noodle/碗.png 第 0 格上头。
 湿菜.json    每一格几片叶尖在哪，水从那儿滴。
 一盆菜.png   一格 58×50，盆和 anqu/木盆.png 对齐（往上多 16 格）。12 列；头四行 48 格转一圈，接得上，后四行是少了一把的，格号对着格号换。一格 0.15 秒，一圈 7 秒。"""
 import json, math, random, sys
@@ -56,11 +60,65 @@ def 手里(蔫, 格):
     for (x, y), c in z.items():
         if 0 <= x < W and 0 <= y < H: im.putpixel((x, y), (*c, 255))
     低 = sorted({t for t in 尖 if 0 <= t[0] < W and 0 <= t[1] < H}, key=lambda t: -t[1])[:3]
-    if 蔫 < .75:
+    if 蔫 < .45:      # 耷拉以后不滴了
         for i, (x, y) in enumerate(低):
             if (x, y) in z and im.getpixel((x, y))[3]:
                 im.putpixel((x, y), (228, 238, 214, 255)); (格 + i * 2) % 6 > 2 and y + 1 < H and im.putpixel((x, y + 1), (186, 208, 190, 255))      # 叶尖上挂着的水，鼓起来
     return im, 低
+LX, LY = 20, 20
+def 放低(蔫, 格):
+    """转身、背在身后（爬梯子、坐吊篮、骑粮袋）用：梗朝上斜着攥住，叶子朝外往下垂，不挡脸"""
+    im = Image.new('RGBA', (W, H)); z = {}; 白 = [混(p, q, 蔫 ** 1.5) for p, q in zip(梗, 梗干)]
+    捆(z, LX + 3, LY - 1, 蔫 * .8, 格, .92, -26); a = math.radians(142); 长 = (5, 6, 6, 7, 6, 5)
+    for k in range(24):
+        u = k / 2; 半 = 3 + .05 * u
+        for j in range(-7, 8):
+            v = j / 7; i = min(5, int((v + 1) * 3))
+            if u <= 长[i]: z[round(LX + 3 + math.cos(a) * u - math.sin(a) * v * 半), round(LY - 1 - math.sin(a) * u - math.cos(a) * v * 半)] = 白[3 if u > 长[i] - 1.2 else 0 if abs((v + 1) * 3 % 1 - .5) > .36 and u > 3 else 1 if v < -.1 else 2]
+    for j in range(-4, 4):
+        for q in range(3): z[LX + 3 + q + j // 2, LY - 1 - j] = 绳[2 if j > 0 and q else 1 if (j + q) % 2 else 0]
+    for (x, y), c in z.items():
+        if 0 <= x < W and 0 <= y < H: im.putpixel((x, y), (*c, 255))
+    return im
+地宽 = 72
+def 地上(蔫):
+    """躺在地上：放下、变身的时候搁在脚边。(14, 40) 是梗头贴着地的那一点"""
+    im = Image.new('RGBA', (地宽, H)); z = {}; 白 = [混(p, q, 蔫 ** 1.5) for p, q in zip(梗, 梗干)]
+    捆(z, 23, 36, 蔫 * .45, 0, .95, 14)
+    for x in range(12, 24):
+        for j in range(-3, 4):
+            if 12 + (j * j) // 4 + (j % 2) <= x: z[x, 37 + j] = 白[3 if x < 14 + (j * j) // 4 else 0 if j in (-1, 2) else 1 if j > 0 else 2]
+    for j in range(-4, 4):
+        for q in range(3): z[22 + q, 37 + j] = 绳[2 if j < -1 and q else 1 if (j + q) % 2 else 0]
+    for (x, y), c in z.items():
+        if 0 <= x < 地宽 and 0 <= y <= 40: im.putpixel((x, y), (*(混(c, 鲜[0], .35) if y > 38 else c), 255))
+    return im
+SW, SH, SX, SY, 水线 = 48, 40, 14, 14, 11
+def 盆沿(蔫, 格):
+    """坐木盆的时候搭在盆沿外头泡着：梗在盆里，叶子拖在水里。水线以下只留一点影子，水面上一圈亮纹跟着晃"""
+    im = Image.new('RGBA', (SW, SH)); z = {}; 白 = [混(p, q, 蔫 ** 1.5) for p, q in zip(梗, 梗干)]
+    捆(z, SX + 1, SY - 3, 蔫 * .85, 格, .8, -24, 40, 8)
+    for k in range(9):                                          # 梗头翘在盆里
+        for j in range(-3, 3): z[SX - k, SY - 4 + j + k // 5] = 白[3 if k > 7 else 0 if j == 2 else 1 if (j + k // 4) % 3 == 0 else 2]
+    for j in range(-4, 2):
+        for q in range(2): z[SX + 1 + q, SY - 3 + j] = 绳[2 if j < -2 else 1 if (j + q) % 2 else 0]
+    面 = SY + 水线
+    for (x, y), c in z.items():
+        if not (0 <= x < SW and 0 <= y < SH): continue
+        if y < 面: im.putpixel((x, y), (*c, 255))
+        elif y < 面 + 5 and (x + y * 2 + 格) % 3: im.putpixel((x, y), (round(c[0] * .34), round(c[1] * .5), round(c[2] * .52), 255))
+    碰 = [x for x in range(SW) if im.getpixel((x, 面 - 1))[3]]
+    if 碰:
+        for x in range(min(碰) - 2, max(碰) + 5):
+            if 0 <= x < SW and (x + 格) % 6 < 4: im.putpixel((x, 面 + (1 if (x + 格 * 2) % 7 < 2 else 0)), (118, 136, 104, 255))
+    return im
+def 面上():
+    """热面上多出来的一撮绿：和 noodle/碗.png 第 0 格一样大，盖在上头"""
+    im = Image.new('RGBA', (22, 18)); 图 = {'d': 鲜[1], 'm': 鲜[2], 'l': 鲜[3], 'h': 鲜[4], 'w': 梗[2]}
+    for y, l in enumerate(('....hl......', '..hllmh.hl..', '.hlmdmllmlh.', '.mmdwwmmdlm.', '..dmw.dwmd..', '......mwd...', '......dm....')):
+        for x, c in enumerate(l):
+            if c != '.': im.putpixel((x + 5, y + 1), (*图[c], 255))
+    return im
 def 手指():
     """近的那只手的大拇指、远的那只手的四个指头，压在菜外头。颜色取 hero.png 端碗那格的手套"""
     im = Image.new('RGBA', (W, H)); L, M, D = (236, 230, 214), (204, 194, 180), (150, 136, 132)
@@ -68,6 +126,12 @@ def 手指():
         for y, l in enumerate(图):
             for x, c in enumerate(l):
                 if c != '.': im.putpixel((ox + x, oy + y), (*{'L': L, 'M': M, 'D': D}[c], 255))
+    return im
+def 单手():
+    im = Image.new('RGBA', (W, H)); 色 = {'L': (236, 230, 214), 'M': (204, 194, 180), 'D': (150, 136, 132)}
+    for y, l in enumerate(('.LL.L.', 'LLMLML', 'LLMLML', 'MLMLMM', '.MDMD.')):
+        for x, c in enumerate(l):
+            if c != '.': im.putpixel((LX - 4 + x, LY - 4 + y), (*色[c], 255))
     return im
 盆 = Image.open('art/newlook/anqu/木盆.png').convert('RGBA')
 圈 = 48
@@ -91,7 +155,7 @@ def 一盆(格, 少):
         a = math.tau * (i / 5 + 格 / 圈); 件.append((math.sin(a), math.cos(a), i))
     for s, c, i in sorted(件): 捆(z, 29 + 17 * c, 29.5 + 2.2 * s, .18, 格 // 3, .52 + .05 * (i % 3), 90 - 56 * c + (7 if i % 2 else -7), i * 13, 6)
     for (x, y), c in z.items():
-        if 0 <= x < BW and 0 <= y < 36: im.putpixel((x, y), (*c, 255))
+        if 0 <= x < BW and 0 <= y < 36: im.putpixel((x, y), (round(c[0] * .84), round(c[1] * .8), round(c[2] * .78), 255))      # 渠里暗
     for y in range(3, 盆.height):                               # 前沿
         for x in range(BW):
             c = 身.getpixel((x, y))
@@ -106,4 +170,4 @@ if __name__ == '__main__':
     s = Image.new('RGBA', (58 * 12, 400))
     for r in range(2):
         for c in range(圈): s.paste(一盆(c, r), (c % 12 * 58, r * 200 + c // 12 * 50))
-    s.save(o / '一盆菜.png'); print('好了')
+    s.save(o / '一盆菜.png'); s = Image.new('RGBA', (SW * 6, SH * 7)); [s.paste(盆沿(r / 6, c), (c * SW, r * SH)) for r in range(7) for c in range(6)]; s.save(o / '湿菜_盆沿.png'); 面上().save(o / '面上的绿.png'); s = Image.new('RGBA', (W * 6, H * 7)); [s.paste(放低(r / 6, c), (c * W, r * H)) for r in range(7) for c in range(6)]; s.save(o / '湿菜_放低.png'); 单手().save(o / '湿菜_放低_手.png'); s = Image.new('RGBA', (地宽 * 7, H)); [s.paste(地上(r / 6), (r * 地宽, 0)) for r in range(7)]; s.save(o / '湿菜_地上.png'); print('好了')

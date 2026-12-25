@@ -67,8 +67,12 @@ def sleeve7(s, x, y, R, to=None, sh=None, k=None):
 def guo(s):
     d = s.p.get('do'); ph = s.p['ph']; hop = 0 if ph is None else -1.2*abs(np.sin(ph/8*2*np.pi)); b = s.p['bk']
     X, h = gait(s, 32, .5); shin7(s, 33, 55+hop, X, h, BERRY[:4], PAPER[0]); X, h = gait(s, 39, 0); shin7(s, 39, 55+hop, X, h, BERRY, PAPER[0])
-    guo_back(s, hop); guo_stem(s, hop); x, y = s.at(39.4-b*3.4, 45.4+hop)
-    berry(s, x, y, '-' if d == 2 else s.p['e'], face_f(b), mouth={1: 3, 2: 1}.get(d, 0)); guo_front(s, hop, b)
+    J_ = K.warp(s, K.jelly(K.sk(s, .2, 1.8)-.9 if ph is not None else K.sk(s, i=.8), 36, 57)); fl = K.sk(s, 1.9, 3.8)-1.9 if ph is not None else K.sk(s, i=1.6)      # 灯笼壳是纸的，落脚压扁一下；果子在里头晚一格才坐下去；两片叶子晚两格扇一下
+    with J_: guo_back(s, hop)
+    with K.late(s, .5, K.sg(s, 2, .8)), K.warp(s, None if not fl else lambda x, y: (x, y+fl*np.clip(abs(x-35)/12, 0, 1)**1.3)): guo_stem(s, hop)
+    x, y = s.at(39.4-b*3.4, 45.4+hop); y += K.sk(s, .9, 1.8, .6)-(ph is not None)*.7; x += K.sg(s, 2.2, .8, .3)
+    berry(s, x, y, '-' if d == 2 else s.p['e'], face_f(b), mouth={1: 3, 2: 1}.get(d, 0))
+    with J_, K.late(s, .6): guo_front(s, hop, b)
     if d: x, y = s.at(48.4, 50.6-(d == 1)*.6); bun(s, x, y, 1); sleeve7(s, 41, 54, BERRY, to=(x-1.6, y+2.4), sh=BERRY[0], k=0); return
     H = sleeve7(s, 43, 53+hop, BERRY, sh=PAPER[0])
     if s.p['arm'] in (0, 4): bun(s, H[0]+3, H[1]-1.6); s.px(int(round(H[0])), int(round(H[1])), 'aa', {'a': BERRY[3]})
@@ -123,7 +127,7 @@ def head7(s, T, e, f=1., tuft=0):
     for i, (x0, x1, y1) in enumerate(((-3.6, -7.6, -12), (-2.4, -3.6, -14.4), (-1, .6, -14.6), (.2, 4, -12.4))): lm(s, T(f'{x0},-7.4')+',1 '+T(f'{(x0+x1)/2+.3},{-7-(-7-y1)*.55:.2f}')+',.8 '+T(f'{x1+tuft},{y1}')+',.5', DRY[:3] if i % 2 else DRY, 1)
 def rock7(s, x, y, to=None):
     """胳膊：三块石头，肩窝里一块圆的，肘上一颗小石子卡着，小臂一头大一头小，手是三块碎的"""
-    a, b = s.at(x, y); d = 0 if s.p['ph'] is None else np.sin(s.p['ph']/8*2*np.pi)*1.6; k = s.p['arm']; H = to or {0: (a+3+d, b+13), 1: (a+10, b+5), 2: (a+11.4, b+5.6), 3: (a+8, b-2), 4: (a+8, b+3.4)}[k]; e = (a+3.4+d*.5, b+7) if k == 0 and not to else ((a+H[0])/2+(2 if H[1] < b else -.6), max(b+5.6, H[1]+3)); ARMS.append([(a, b), e, H]); A, E, Q = (np.array(q, float) for q in ((a, b), e, H)); u = (Q-E)/max(np.hypot(*(Q-E)), .1); g = lambda q, r: f'{q[0]:.2f},{q[1]:.2f},{r}'
+    a, b = s.at(x, y); d = 0 if s.p['ph'] is None else np.sin(s.p['ph']/8*2*np.pi)*2; k = s.p['arm']; h_ = K.sg(s, 1.3, 3., 1.); H = to or {0: (a+3+h_, b+13-max(0, h_)*.7), 1: (a+10, b+5), 2: (a+11.4, b+5.6), 3: (a+8, b-2), 4: (a+8, b+3.4)}[k]; e = (a+3.4+d, b+7) if k == 0 and not to else ((a+H[0])/2+(2 if H[1] < b else -.6), max(b+5.6, H[1]+3)); ARMS.append([(a, b), e, H]); A, E, Q = (np.array(q, float) for q in ((a, b), e, H)); u = (Q-E)/max(np.hypot(*(Q-E)), .1); g = lambda q, r: f'{q[0]:.2f},{q[1]:.2f},{r}'
     lm(s, g(A, 3.2)+' '+g(A+(E-A)*.62, 2.6), AR7, 4, sh=GAP); lm(s, g(E-u*.2, 1.9)+' '+g(E+u*.6, 1.8), HD7[:5], 2, sh=GAP); lm(s, g(E+(Q-E)*.34, 2.3)+' '+g(Q-u*.8, 1.7), AR7[1:], 3, sh=GAP); s.line(None, f'{A[0]-1.6:.2f},{A[1]-1.8:.2f} {A[0]+1:.2f},{A[1]-2.2:.2f}', AR7[5])
     q = Q+u*1.4; n = np.array([-u[1], u[0]]); lm(s, g(q, 1.8)+' '+g(q+u*.8, 1.5), HD7[1:5], 2, sh=RD7[0]); [s.line(None, f'{p[0]:.2f},{p[1]:.2f} {r[0]:.2f},{r[1]:.2f}', HD7[c]) for p, r, c in ((q+u*1.4+n*1.4, q+u*2.8+n*1.6, 3), (q+u*1.6-n*.2, q+u*3.4-n*.2, 4))]; return H
 def foot7(s, hx, hy, X, Y, R):
@@ -137,11 +141,13 @@ def shi(s):
     q = K.wav(s, 1.2)*.9
     with K.late(s, .3, q): belly7(s, I, ST7); moss(s, '24,52 27,50 29.4,52.6 28,56 24.6,55')
     if d: gecko7(s, 1 if d == 1 else 0)
-    with K.late(s, .5, K.wav(s, 2.2)*1.6): rug7(s, s.W, -K.wav(s, 3.2)*1.2); slab7(s, I, RD7)
-    with K.late(s, 1.1, K.wav(s, 3)*2.):
+    with K.late(s, .9, K.sg(s, 2.2, 1.5), K.sk(s, 1.3, 1.)):                                             # 三块石头摞着走：肚子先沉，肩膀那块晚一格砸下来，脑袋再晚一格；石头不压扁，是缝一开一合
+        rug7(s, s.W, -K.sg(s, 3.2, 2.6, .9))
+        with K.warp(s, K.rock(K.sg(s, 2.2, 3.6, .9), 36, 40)): slab7(s, I, RD7)
+    with K.late(s, 1.7, K.sg(s, 3., 2.), K.sk(s, 2.5, 1.7)):
         b = s.p['bk']; f = face_f(b); lm(s, s.W('32,29.4,3 39,29.2,3'), ST7[:3], 2, sh=GAP); x, y = s.at(34-b*2.4, 20.2)
         head7(s, lambda t: ' '.join(','.join(['%.2f' % (x+float(z.rstrip('!').split(',')[0])*f), '%.2f' % (y+float(z.rstrip('!').split(',')[1]))])+'!'*z.endswith('!') for z in t.split()), s.p['e'], f)
-    with K.late(s, .5, K.wav(s, 2.2)*1.6): rock7(s, 44, 34.4)
+    with K.late(s, .9, K.sg(s, 2.2, 1.5), K.sk(s, 1.3, 1.)): rock7(s, 44, 34.4)
 def rubble(s, L):
     for pts, R, ln, hi in L: chip(s, pts, R, 5, lines=ln, hi=hi)
 def shi_h(s, k):
@@ -161,18 +167,21 @@ def QT(X, Y, g):
 def lei(s):
     """15：驼背的大圆石。背上一层青苔长着小草，头从胸口伸出来；小动作是一颗小石子从背上滚下来，它瞄一眼"""
     d = s.p.get('do') or 0; I = lambda t: t; X, h = gait(s, 30, .5, 3); block(s, 31, 55, X, h, BUFFS[:4], 3.2); X, h = gait(s, 41, 0, 3); block(s, 40, 55, X, h, BUFFS, 3.8)
+    sq = K.sk(s, .9, 2.)-1 if s.p['ph'] is not None else K.sk(s, i=.9); J_ = K.warp(s, K.jelly(sq, 34, 58)); J_.__enter__()      # 一大坨石头肚皮：落脚后一格多才摊到底，往两边鼓
     m = s.b('19.6,46 20,37 24.4,29 32,24.6 40,25.4 46,30 49.4,38 48.4,47 45,54 36,57.6 26,56 21,51.6', BUFFS, 15)
     for z, c in (('23,33 28,36.6 27,43 31,48', 1), ('28,36.6 34,35', 1), ('24.4,47 30,51 38,52.6', 0), ('22.4,36 26,29.6 32,26', 5), ('32,48.6 36,46 41,47.4', 1), ('24.4,34 28.8,37.6', 4)): s.ln(m, z, BUFFS[c])
     s.ct(m, '21,40 24,39 25.4,43 23,46 20,45', BUFFS[1]); s.ct(m, '33,28 37,27.4 38.4,30 35,31.6', BUFFS[4]); s.ct(m, '24,52 34,55 45,51 44,56 34,59 25,57', BUFFS[1])
-    moss(s, '21.6,34.6 24,28.4 30,24.4 37,23.6 42,25.8 39.6,28 36,26.8 33.6,30 30,28.4 27.6,32.6 25,31.6 23.6,36', ()); [s.ln(None, z, LEAF[c]) for z, c in (('29,25 27.4,20.6', 3), ('30,24.6 30.4,18.6', 4), ('31,24.6 33.4,20.6', 2))]
-    b = s.p['bk']; u = d*.4; toadface(s, 42-b*5, 36.6+u, BUFFS, 'o' if d else s.p['e'], b)
+    with K.late(s, .8, K.sg(s, 2.6, .8), K.sk(s, 2.2, .8)): moss(s, '21.6,34.6 24,28.4 30,24.4 37,23.6 42,25.8 39.6,28 36,26.8 33.6,30 30,28.4 27.6,32.6 25,31.6 23.6,36', ()); g_ = K.sg(s, 3.2, 2.2, 1.); f_ = K.sk(s, 2.4, 1.6); [s.ln(None, z, LEAF[c]) for z, c in ((f'29,25 {27.4+g_:.2f},{20.6+f_:.2f}', 3), (f'30,24.6 {30.4+g_*1.2:.2f},{18.6+f_:.2f}', 4), (f'31,24.6 {33.4+g_:.2f},{20.6+f_:.2f}', 2))]
+    J_.__exit__()
+    b = s.p['bk']; u = d*.4+K.sk(s, 1.6, 1.8, .8); toadface(s, 42-b*5, 36.6+u, BUFFS, 'o' if d else s.p['e'], b)
     if d: x, y = (17.6, 35) if d == 1 else (14.6, 61.6); x, y = s.at(x, y); y = y if d == 1 else 62; s.px(int(x), int(y)-1, '.ab./abbc/.bc.' if d == 1 else '.ab/abb/bbc', {'a': BUFFS[5], 'b': BUFFS[3], 'c': BUFFS[1]})
-    if s.p['arm'] in (0, 4) or s.p['ph'] is not None: x, y = s.at(50, 53); x += 0 if s.p['ph'] is None else 1.5*np.sin((s.p['ph']-2)/8*2*np.pi); crate(s, x, y); a, c = s.at(45, 43); stonearm(s, 45, 43, BUFFS, GAP, to=(x-3+(s.p['arm'] == 4)*5, y-3.4-(s.p['arm'] == 4)*4))
+    if s.p['arm'] in (0, 4) or s.p['ph'] is not None: x, y = s.at(50, 53); x += K.sg(s, 1.2, 2., .3); y -= abs(K.sg(s, 1.2, 1.)); crate(s, x, y, K.sg(s, 2.7, 4., 1.3)); a, c = s.at(45, 43); stonearm(s, 45, 43, BUFFS, GAP, to=(x-3+(s.p['arm'] == 4)*5, y-3.4-(s.p['arm'] == 4)*4))
     else: x, y = s.at(50, 57.6); crate(s, x, 56.4); stonearm(s, 45, 43, BUFFS, GAP)
-def crate(s, x, y):
-    """柳条篮子：一层压一层的编纹，提手，里头几根菜"""
-    s.fill(s.blob(f'{x-5},{y} {x-2},{y-3.4} {x+2},{y-3} {x+5},{y}'), LEAF[2]); s.line(None, f'{x-3},{y-1} {x-3.6},{y-4}', LEAF[4]); s.line(None, f'{x+1},{y-1} {x+2.4},{y-4.4}', LEAF[3]); s.line(None, f'{x-4.6},{y} {x-3},{y-6} {x+2},{y-6.4} {x+4.8},{y}', HEMP[2])
-    m = v(s, f'{x-5.6},{y}! {x+5.6},{y}! {x+4.6},{y+4} {x+3.4},{y+6.6} {x-3.4},{y+6.6} {x-4.8},{y+4}', HEMP, 4, light=UP, sh=GAP); s.line(m, f'{x-5},{y+.6} {x+5},{y+.6}', HEMP[4]); s.line(m, f'{x-5},{y+2.4} {x},{y+3} {x+5},{y+2.2}', HEMP[1]); s.line(m, f'{x-4},{y+4.6} {x},{y+5.2} {x+4},{y+4.4}', HEMP[1]); [s.line(m, f'{x+i},{y+1.4} {x+i*.9},{y+6}', HEMP[1]) for i in (-2.4, 1.6)]
+def crate(s, x, y, tw=0):
+    """tw = 篮子底往一边荡几像素，提手那头不动。柳条篮子：一层压一层的编纹，提手，里头几根菜"""
+    Q = lambda t: t if not tw else ' '.join(','.join(['%.2f' % (float(p[0])+tw*(float(p[1])-y+6.4)/13), '%.2f' % (float(p[1])-abs(tw)*.12)])+'!'*z.endswith('!') for z in t.split() for p in [z.rstrip('!').split(',')])
+    s.fill(s.blob(Q(f'{x-5},{y} {x-2},{y-3.4} {x+2},{y-3} {x+5},{y}')), LEAF[2]); s.line(None, Q(f'{x-3},{y-1} {x-3.6},{y-4}'), LEAF[4]); s.line(None, Q(f'{x+1},{y-1} {x+2.4},{y-4.4}'), LEAF[3]); s.line(None, Q(f'{x-4.6},{y} {x-3},{y-6} {x+2},{y-6.4} {x+4.8},{y}'), HEMP[2])
+    m = v(s, Q(f'{x-5.6},{y}! {x+5.6},{y}! {x+4.6},{y+4} {x+3.4},{y+6.6} {x-3.4},{y+6.6} {x-4.8},{y+4}'), HEMP, 4, light=UP, sh=GAP); s.line(m, Q(f'{x-5},{y+.6} {x+5},{y+.6}'), HEMP[4]); s.line(m, Q(f'{x-5},{y+2.4} {x},{y+3} {x+5},{y+2.2}'), HEMP[1]); s.line(m, Q(f'{x-4},{y+4.6} {x},{y+5.2} {x+4},{y+4.4}'), HEMP[1]); [s.line(m, Q(f'{x+i},{y+1.4} {x+i*.9},{y+6}'), HEMP[1]) for i in (-2.4, 1.6)]
 def lei_h(s, k):
     I = lambda t: t
     if k == 0:
@@ -200,19 +209,20 @@ def geck(s, X, Y, e, f=1., tongue=0):
     if tongue: P_ = kr(16, .085, [.38, .48, .56]); lm(s, (q('8,2.2')+',1 '+q('10.6,.6')+',1 '+q('9.4,-1.6')+',1.2') if tongue == 1 else (q('6.6,2')+',1 '+q('7,-2.6')+',1.1 '+q('2.4,-3.6')+',1.4'), P_, 2)
 def hu(s):
     b = s.p['bk']; d = s.p.get('do') or 0; ph = s.p['ph']; w = 0 if ph is None else np.sin(ph/8*2*np.pi)
-    s.lb(f'30,56,2.6 23,59.4,1.9 17.6,{59.6+w*.6},1.3 14.6,{56.6+w},.9', GEC[:5], 3)                                              # 尾巴从壳底下拖出来
+    t1, t2 = K.sg(s, 1.4, 1., .4), K.sg(s, 2.8, 2.6, 1.2); s.lb(f'30,56,2.6 23,59.4,1.9 {17.6-abs(t1)*.3},{59.6+t1},1.3 {14.6-t2*.4},{min(56.6+t2, 60.6)},.9', GEC[:5], 3)                                              # 尾巴从壳底下拖出来
     X, h = gait(s, 36, 0, 2.4); gleg(s, 35, 54, X, h, GEC[:4], 1); X, h = gait(s, 53, .5, 2.4); gleg(s, 48, 53, X, h, GEC[:4])
     m = s.b('28,55 34,50 44,48.4 51,47 55,49.6 53,54.4 46,57.8 34,58.8', GEC, 6); s.ct(m, '30,57 38,56.4 47,55.6 53,51.6 54,55 46,59 34,60', GEC[4]); s.ln(m, '33,56 42,55.6 50,53', GEC[1])
     # 螺塔：每一圈都不一样高，越往下越鼓，圈和圈之间压着影子；口沿翻出来一道厚边
+    R_ = K.warp(s, K.rock(K.sg(s, 2.6, 3.4, 1.5), 36, 54, 0, K.sk(s, 1.2, 1.6)-(s.p['ph'] is not None)*.6)); R_.__enter__()      # 壳是硬的一整座，不弯：身子往前走，它晚两格才跟着往前点，尖上走得最远
     T = [(17, 10.4, 2, 2.6), (19.2, 15, 3.4, 3.4), (21.6, 21, 5.4, 4.6), (25, 28.4, 7.8, 5.6), (29, 37.4, 10.2, 6.8), (33.4, 47.4, 12.4, 7.8)]; c, z = np.cos(.42), np.sin(.42)
     for i, (x, y, w_, h_) in enumerate(T):
         p = lambda u, r: f'{x+w_*u*c+h_*r*z:.2f},{y-w_*u*z+h_*r*c:.2f}'; m = s.b(' '.join(p(u, r) for u, r in ((-1, .1), (-.86, -.7), (-.1, -1), (.8, -.8), (1.04, .1), (.8, .8), (0, 1), (-.8, .85))), SHEL, 6, sh=SHEL[0])
         if w_ > 5: s.ln(m, ' '.join(p(u, r) for u, r in ((-.9, .42), (-.2, .5), (.6, .4), (.96, .1))), SHEL[1]); s.ln(m, ' '.join(p(u, r) for u, r in ((-.7, -.36), (0, -.5), (.7, -.4))), SHEL[4]); [s.ct(m, f'{p(u, -.9)} {p(u+.2, -.3)} {p(u+.12, .5)} {p(u-.06, .5)} {p(u, -.3)}', SHEL[2]) for u in ((-.3+i*.07,) if i < 5 else (-.5, .22))]
-    s.ct(s.a, '18,18.4! 21,17 21.6,20 19,21', SHEL[1]); m = s.b('42.4,42 45.6,43.6 47.6,48 46.6,53 43.6,55.6 44.4,49', kr(40, .050, [.40, .48, .56, .62], 10), 3, sh=SHEL[0]); s.ln(m, '43.6,43.4 45.8,48.6 44.6,54', SHEL[1])
+    s.ct(s.a, '18,18.4! 21,17 21.6,20 19,21', SHEL[1]); m = s.b('42.4,42 45.6,43.6 47.6,48 46.6,53 43.6,55.6 44.4,49', kr(40, .050, [.40, .48, .56, .62], 10), 3, sh=SHEL[0]); s.ln(m, '43.6,43.4 45.8,48.6 44.6,54', SHEL[1]); R_.__exit__()
     X, h = gait(s, 31, .5, 2.4); gleg(s, 30, 55.4, X, h, GEC, 1, SHEL[0]); s.lb(f'47,50.4,3.4 52,{48.6+d*.2},3.2 {55-b*3},46.6,3', GEC, 3, SHEL[0]); s.ln(None, '48,52.6 52.4,51', GEC[1])
     if s.p['arm'] and ph is None: s.hand(50, 51, GEC[1:], 1.6, 'hold', GEC[0])
     else: X, h = gait(s, 48, 0, 2.4); gleg(s, 48.6, 52.6, X, h, GEC, 0, GEC[0])
-    x, y = s.at(57-b*3.4, 44.4); geck(s, x, y, '-' if d == 2 else s.p['e'], face_f(b), d)
+    x, y = s.at(57-b*3.4, 44.4); y += K.sk(s, .4, -1.2, .5); x += K.sk(s, 2.4, 1.6); geck(s, x, y, '-' if d == 2 else s.p['e'], face_f(b), d)
 
 # ═════ 没人要的鹅：颈圈的位置、喇叭嘴、每一格的姿势都照旧
 NK = kr(52, .046, [.36, .46, .56, .65, .73, .80], 14); TIP = kr(76, .046, [.52, .64, .74]); GG = kr(40, .050, [.31, .39, .47, .54, .61, .67], 14); WG = kr(58, .046, [.35, .42, .49, .56, .62], -4); LEG = kr(34, .070, [.33, .42, .51, .59], 12); HORN = kr(66, .078, [.38, .47, .56, .65, .73], 6)
@@ -261,12 +271,16 @@ def gai_ns():
         d = np.hypot(ex-x, ey-y) or 1; t = min(.5, 2.4/d); X, Y = x+(ex-x)*t, y+(ey-y)*t; lm(s, f'{x},{y},2.3 {X},{Y},2.1', C, 2, sh=sh); nx, ny = -(ey-y)/d*2, (ex-x)/d*2; s.line(None, f'{X+nx:.1f},{Y+ny:.1f} {X-nx:.1f},{Y-ny:.1f}', C[-1])
     def arm_(s, x, y, ex, ey, hx, hy, C, sh=None):
         arm(s, f'{x},{y},2 {(x+ex)/2},{(y+ey)/2},1.8 {ex},{ey},1.9 {(ex+hx)/2},{(ey+hy)/2},1.5 {hx},{hy},1.1', C, 3, sh=sh); sleeve_(s, x, y, ex, ey, GCL[1:] if C is g['SKIN'] else GCL[:4], sh)
-    g['HAT_'] = lambda s: K.late(s, .9)      # 果壳帽是扣上去的，不长在头上：身子起来它晚一格才起来，落下时压一下
+    class HAT:
+        def __init__(q, s): q.a = K.late(s, .9 if s.p['ph'] is None else 1.2), K.warp(s, K.rock(K.sg(s, 2.6, 4.5), 34, 44, 0, K.sk(s, 1.6, 1.4)-(s.p['ph'] is not None)*.5))
+        def __enter__(q): [z.__enter__() for z in q.a]
+        def __exit__(q, *a): [z.__exit__() for z in q.a[::-1]]
+    g['HAT_'] = HAT      # 果壳帽是扣上去的，不长在头上：身子起来它晚一格才起来，落下时压一下
     g.update(foot=foot, grain=grain, blush=blush, paw_=paw_, arm_=arm_)
     class B2(B):
         def hand(s, x, y, R, w=1.7, rest='hang', sh=None):
             k = s.p['arm']; x, y = s.at(x, y); d = 0 if s.p['ph'] is None else np.sin(s.p['ph']/8*2*np.pi)*1.6
-            E, H = {0: ((2.4, 5), (8, 4.6)), 1: ((4.5, 6.5), (10.5, 3.6)), 2: ((4.4, 6), (12, 4.2)), 3: ((6, 6), (6.5, -2)), 4: ((4, 6), (8, 3))}[k]; ex, ey, hx, hy = x+E[0]+d*.4, y+E[1], x+H[0]+d*.5, y+H[1]
+            E, H = {0: ((2.4, 5), (8, 4.6)), 1: ((4.5, 6.5), (10.5, 3.6)), 2: ((4.4, 6), (12, 4.2)), 3: ((6, 6), (6.5, -2)), 4: ((4, 6), (8, 3))}[k]; ex, ey, hx, hy = x+E[0]+d*.5, y+E[1], x+H[0]+K.sg(s, 1.1, 1.4), y+H[1]+K.sk(s, 1.2, 1.5)-(s.p['ph'] is not None)*.6
             arm_(s, x-5, y+1.6, ex-2.4, ey+.6, hx, hy, g['SKIN'], GCL[0]); v(s, f'{hx-1.8},{hy} {hx-.4},{hy-1.9} {hx+2},{hy-1.4} {hx+2.4},{hy+.8} {hx},{hy+1.9}', g['SKIN'][1:], 2)
             if k: X, Y = int(round(hx)), int(round(hy)); s.px(X+2, Y-3, {1: '.a/aa', 2: 'aa/a.', 3: 'a/a', 4: 'a/a'}[k], {'a': g['SKIN'][3]})
             return hx, hy
@@ -284,6 +298,10 @@ def gai_ns():
         exec(src, g)
     cap0 = "    if o.get('cap'):\n        q = s.b("; cap1 = "BARK[1])\n    else: s.lb("
     sub(inspect.getsource(K.nut), [(cap0, "    y1 = y0; H_ = HAT_(s)\n    if o.get('cap'):\n        H_.__enter__(); y0 = 0 if s.p['ph'] is None else -1.7*abs(np.sin(s.p['ph']/8*2*np.pi)); q = s.b(", 1), (cap1, "BARK[1]); H_.__exit__(); y0 = y1\n    else: s.lb(", 1), ("R, 9)\n", "R, 9); grain(s, m, y0)\n", 1), ("s.ln(m, f'29,{42+y0}", "f is not None and blush(s, f, y0); s.ln(m, f'29,{42+y0}", 1)])
+    nut_ = g['nut']
+    def nut(s):                                                                                      # 一颗软果仁：落地压扁一下，跳起来拉长
+        with K.warp(s, K.jelly(K.sk(s, .2, 2.)-1 if s.p['ph'] is not None else 0, 36, 58)): nut_(s)
+    g['nut'] = nut
     sub(inspect.getsource(K.kid), [("arm(s, f'{x},{y},1.4 {ex},{ey},1.4 {hx},{hy},1.3', C, 3, sh=sh)", "arm_(s, x, y, ex, ey, hx, hy, C, sh)", 1), ("46.4,{43.4+y0} 40,{43.6+y0} 33,{43.8+y0}', R[0])", "46.4,{43.4+y0} 40,{43.6+y0} 33,{43.8+y0}', R[2])", 1), ("v(s, f'{X-1.5},{63.4-up}! {X-1.5},{61.6-up} {X+1},{60.8-up} {X+3.2},{62-up} {X+3.2},{63.4-up}!', C, 2, light=UP)", "foot(s, X, 63-up, C)", 1), ("s.b(f'{p[0]-1.6},{p[1]-.4} {p[0]},{p[1]-1.8} {p[0]+1.8},{p[1]-.4} {p[0]},{p[1]+1.7}', C, 2)", "paw_(s, p, C)", 1), ("SKIN, DARK)", "SKIN, ROSE[0])", 2), ("R, 9)\n", "R, 9); grain(s, m, y0)\n", 1), ("SKIN[3]); s.ln(m, f'29,", "SKIN[3]); f is not None and blush(s, f, y0); s.ln(m, f'29,", 1)]); return g
 def gais():
     import tou; g = gai_ns(); k, v_ = SAMPLE[13]; o = []

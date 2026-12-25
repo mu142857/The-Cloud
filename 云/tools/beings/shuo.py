@@ -8,7 +8,7 @@ import liu as LI, dong as D, tou as T, mian as M, ju as J, piaoshui as PS, yu as
 from kit import *; from formal import v, lm, rot
 OUT = Path(__file__).resolve().parents[2]/'art/characters/_新设计/正式/说话'
 W = dict(han='sand_potseller', chi='sand_clothseller', cui='sand_greens', tang='sand_candy', shen='sand_roper', yuan='sand_zhiyuan', gang='sand_counter', tuo='sand_porter')
-BASE = dict(han=25, chi=34, cui=25, tang=36, shen=61, yuan=15, gang=18, tuo=27)
+BASE = dict(han=25, chi=34, cui=25, tang=36, shen=61, yuan=15, gang=18, tuo=34)      # 驼叔接在「平时动作」那版后头（第 24 趟一起装），所以从 34 起
 U = lambda a, **k: {**a, **k}
 SH0 = T.SHEN[0]; YU = M.YUAN[2]; TU = J.TUO[0]; TG = T.TANG[0]
 sit3 = lambda **k: dict(near=H.NB, bit=12, **k)
@@ -128,9 +128,16 @@ def talkers(n):
     if n == 'dun': return [tuple(q) for q in J.bakes(J.dunhe, P_[n])]
     f = dict(tang=T.gek, shen=T.shen, yuan=M.yuan, tuo=J.tuo, bian=T.bian, dian=T.dian, man=M.man, cong=T.cong, mo=M.mo, dong=LI.dong, qu=LI.qu)[n]; return [tuple(T.bake(f(q))) for q in P_[n]]
 REDO = dict(dong=(9, 10))          # 装着的旧格里要一起换掉的：咚伯扶耳朵那两格，补上别在后腰的槌子
+def load_(w):
+    """驼叔的底子是「平时动作」那版；别人还是装着的"""
+    d = OUT.parent/'平时动作'
+    if w != 'sand_porter' or not (d/w/f'{w}.json').exists(): return D.load(w)
+    o = D.P[:]; D.P[:] = [d]+o
+    try: return D.load(w)
+    finally: D.P[:] = o
 def new(n):
     """回来 (装着的 json 接好的, 全部格子 [(素, 带光)], 有没有素的那张, 从第几格起是新的)"""
-    w = W[n]; j, C = D.load(w); C = [np.array(q) for q in C][:BASE[n]]; f = D.P[0]/w/f'{w}_素.png'; raw = C
+    w = W[n]; j, C = load_(w); C = [np.array(q) for q in C][:BASE[n]]; f = D.P[0]/w/f'{w}_素.png'; raw = C
     if f.exists(): im = Image.open(f).convert('RGBA'); c = j['cols']; raw = [np.array(im.crop((k % c*80, k//c*68, k % c*80+80, k//c*68+68))) for k in range(BASE[n])]
     for k in REDO.get(n, ()): raw[k], C[k] = T.bake(LI.dong2(LI.DONG[k]))
     b = len(C); L = list(zip(raw, C))+cells(n); A = j['anims']; g = lambda q: [b+int(k[1:]) if str(k)[0] == 'b' else int(k) for k in q]
@@ -144,7 +151,7 @@ def new(n):
     if 'tops' in j: j['tops'] = [int(np.where(q[1][..., 3].any(1))[0][0]) for q in L]
     return w, j, L, f.exists(), b
 def check(n):
-    w, j, L, _, b = new(n); bad = 0; assert all((np.array(a) == q[1]).all() for i, (a, q) in enumerate(zip(D.load(w)[1], L)) if i not in REDO.get(n, ()))
+    w, j, L, _, b = new(n); bad = 0; assert all((np.array(a) == q[1]).all() for i, (a, q) in enumerate(zip(load_(w)[1], L)) if i not in REDO.get(n, ()))
     for i in range(b, len(L)):
         a, q = L[i]; m = q[..., 3] > 0; ys, xs = np.where(m); r = []; lab, c = ndi.label(m, np.ones((3, 3))); z = sorted(int(k) for k in ndi.sum(m, lab, range(1, c+1)))[:-1]
         if set(np.unique(q[..., 3]))-{0, 255}: r.append('半透明')

@@ -30,12 +30,40 @@ class late:
         s.p['ph'] is None or (s.p.__setitem__('ph', s.p['ph']-q.k), setattr(s, 'dx', s.dx+q.d[0]), setattr(s, 'dy', s.dy+q.d[1]))
     def __exit__(q, *_): s = q.s; s.p['ph'], s.dx, s.dy = q.o; s.p['le'], s.p['dy'] = q.b
 def wav(s, k=0, n=8): return 0 if s.p['ph'] is None else np.sin((s.p['ph']-k)/n*2*np.pi)
+def sg(s, k=0, a=1., i=0.):
+    """左右荡：走路时一圈一个来回，晚 k 格，幅度 a；站着只认过渡格里的 swing（乘 i）。平常站着是 0"""
+    return s.p.get('swing', (0, 0))[0]*i if s.p['ph'] is None else np.sin((s.p['ph']-k)/8*2*np.pi)*a
+def sk(s, k=0, a=1., i=0.):
+    """往下沉：一步一回，落脚后第 1+k 格沉到底；0 ～ a 像素。平常站着是 0"""
+    return s.p.get('swing', (0, 0))[1]*i if s.p['ph'] is None else (1+np.cos((s.p['ph']-1-k)/4*2*np.pi))/2*a
+class warp:
+    """with warp(s, f): 这几笔的点先过一遍 f(x, y) -> (x, y) 再落到画布上（压扁、歪一点、叶尖往下耷拉）。f 是 None 就不动"""
+    def __init__(q, s, f): q.s, q.f = s, f
+    def __enter__(q):
+        if q.f is None: return
+        q.o = q.s.__dict__.get('W'); base = q.o or (lambda t: type(q.s).W(q.s, t))
+        def W(t):
+            o = []
+            for z in t.split():
+                n = [float(k) for k in z.rstrip('!').split(',')]; x, y = q.f(n[0], n[1]); o.append(','.join(['%.2f' % x, '%.2f' % y]+[str(k) for k in n[2:]])+'!'*z.endswith('!'))
+            return base(' '.join(o))
+        q.s.W = W
+    def __exit__(q, *a):
+        if q.f is None: return
+        if q.o: q.s.W = q.o
+        else: del q.s.W
+def jelly(sq, cx, cy, kx=.045, ky=.06):
+    """软的一大坨：sq = 1 压扁、往两边鼓，-1 拉长。绕着底下那条边"""
+    return None if abs(sq) < 1e-6 else lambda x, y: (cx+(x-cx)*(1+kx*sq), cy+(y-cy)*(1-ky*sq))
+def rock(g, px, py, dx=0, dy=0):
+    """硬的一整块：不弯，绕 (px, py) 歪 g 度"""
+    c, z = np.cos(np.radians(g)), np.sin(np.radians(g)); return None if g == dx == dy == 0 else lambda x, y: (px+(x-px)*c-(y-py)*z+dx, py+(x-px)*z+(y-py)*c+dy)
 class B(S):
     """一个路人：带着姿势的画布"""
     def __init__(s, p, v):
         super().__init__(80, 68); s.p = {**dict(le=0, dy=0, bk=0, e='o', arm=0, ph=None), **p}; s.v = v
     def at(s, x, y):
-        x = 36+(x-36)*s.v.get('sx', 1); y = 63.4+(y-63.4)*s.v.get('sy', 1); t = np.clip((60-y)/42, 0, 1.3)
+        x = 36+(x-36)*s.v.get('sx', 1)*s.p.get('nx', 1); y = 63.4+(y-63.4)*s.v.get('sy', 1); t = np.clip((60-y)/42, 0, 1.3)      # nx = 转身转到一半，身子看着窄了几成
         if s.p['ph'] is not None and s.v.get('mv'): dx, dy = mv(s.p['ph'], x, y, **s.v['mv']); return x+dx, y+dy
         h = np.clip((s.v.get('neck', 38)-y)/5, 0, 1); return x+s.p['le']*t+s.p.get('hl', 0)*h, y+s.p['dy']*np.clip((61-y)/14, 0, 1)+s.p.get('hd', 0)*h      # hl hd = 头比身子早到或晚到几像素
     def W(s, pts):
@@ -297,6 +325,7 @@ SAMPLE = [(k, dict(v_, walk=w)) for (k, v_, _), w in zip(WHO, WALK)]
 # 动起来第 1 轮（12-25）：这几位走路时身子跟着沉、跟着晃（mv）。没写的照旧
 MV = {0: dict(bob=2.2, nod=.3, roll=.8, lag=.1, peck=.6), 2: dict(bob=2.2, nod=.9, roll=1., lag=.7), 12: dict(bob=2, nod=.7, roll=1.5, hem=3., hy=57, lag=.6, tip=(36, 20, 1.6)), 1: dict(bob=2, nod=.4, roll=2.2, lag=.9), 4: dict(bob=1.6, nod=1.1, hem=2.6, hy=53, lag=1.1), 6: dict(bob=1.6, low=.2, nod=.9, roll=.6, hem=1.8, lag=.9, tip=(35, 32, 1.8)), 14: dict(bob=2, nod=.4, roll=1.6, lag=.5, tip=(30, 24, 1)), 15: dict(bob=1.8, nod=.7, roll=1.1, hem=2.6, hy=52, lag=1.2, tip=(36, 30, 1.4))}
 MV_GAI = dict(bob=1.4, low=.2, nod=.6, roll=1.9, lag=1.3)
+MV.update({8: dict(bob=1.8, nod=.5, roll=1., lag=.6), 9: dict(bob=2.4, nod=1., roll=1.2, lag=.4), 16: dict(bob=1.6, nod=.5, roll=.6, lag=.4)})      # 平时动作第 2 轮：09、10、17 原来走路身子不沉
 for i_, q_ in MV.items(): SAMPLE[i_][1]['mv'] = q_
 def rim(a):
     """头顶断断续续一点暖光，别的边都不勾"""

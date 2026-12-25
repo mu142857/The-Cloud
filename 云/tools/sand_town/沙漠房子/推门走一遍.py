@@ -52,7 +52,7 @@ def 刻(go): return go.条[::6]
 if 改:
     _步=L.Go.step; _她=L.Go.her
     def 步(s,on):
-        关=not s.push and s.f==0; _步(s,on); s.cover=1-D.sm(.25,.65,s.dim); d=s.h['d']
+        关=not s.push and s.f==0; _步(s,on); s.cover=1-D.sm(.25,.8,s.dim); d=s.h['d']
         if 关 and s.push and d.get('kind')=='木' and s.h['hole'][3]-s.h['hole'][1]<47: s.t+=.05      # 矮门：门扇和弯腰一起
     def 她(s,pose,high,wide):
         if pose=='fold' and s.act and s.act[0]<0 and s.h['key']!=L.KILN:      # 出门：墙快盖到头顶了才弯
@@ -78,6 +78,23 @@ if 改:
         return Image.fromarray((出_+(全-有)*g).round().clip(0,255).astype(np.uint8))
     L.shot=拍
 字=ImageFont.truetype('/System/Library/Fonts/Hiragino Sans GB.ttc',9)
+_拍镇=L.shot; _沟={}
+def 沟(cam,屋=''):
+    """凉沟的崖 town_map 不画，借 tools/lianggou_look.py（它是照沟坐标的）。屋 = 露出哪间"""
+    k=(int(cam[0]),int(cam[1]),屋)
+    if k not in _沟:
+        import subprocess,tempfile
+        f=tempfile.mktemp('.png'); r=subprocess.run([sys.executable,'-B','-W','ignore','tools/lianggou_look.py',f,str(k[0]-5440),str(k[1]+3445),'--时段',M.段]+(['--屋',屋] if 屋 else []),cwd=L.R,capture_output=True,text=True); assert Path(f).exists(),r.stderr[-600:]
+        _沟[k]=Image.open(f).convert('RGB'); Path(f).unlink()
+    return _沟[k].copy()
+def 拍沟(cam):
+    h,q=D.此
+    if h is None or not h['key'].startswith('sand_lg'): return _拍镇(cam)
+    外=np.array(沟(cam)).astype(float); f=D.墙沿(q)
+    if f>0:
+        g=L.Y2.gone(np.minimum(L.Y2.when(h,cam[0]-h['at'][0],cam[1]-h['at'][1],480,270),1.),f)[...,None] if q['open']<1 else 1.; 外=外+(np.array(沟(cam,h['h'])).astype(float)-外)*g
+    im=Image.fromarray(外.round().clip(0,255).astype(np.uint8)).convert('RGBA'); L.HOOK.get('外面',id)(im); return im.convert('RGB')
+L.shot=拍沟
 def 走门(k,n=0):
     h=L.house(k,n); M.备(h); go=走一遍(h,脸); qs=刻(go); W,HH=216,150; 列=11; 行=-(-len(qs)//列); P=Image.new('RGB',(列*(W+2),行*(HH+13)),(24,20,20)); d=ImageDraw.Draw(P); 全=[]; 记=[]
     for i,q in enumerate(qs):

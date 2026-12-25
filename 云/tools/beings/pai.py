@@ -211,7 +211,7 @@ WHITE = '#c8ab88'; PUP = K.DOT
 def face_f(b): return -.8 if b > .5 else 1.                                             # 回头是整张脸翻过去，不经过压扁那一步
 def gait(s, fx, off, lift=2.6):
     """脚这一帧在哪：跟 crowd.py 的 legs 同一条式子，踩地的时候正好往后退，不打滑"""
-    if s.p['ph'] is None: return fx, 0
+    if s.p['ph'] is None: return 36+(fx-36)*s.p.get('nx', 1), 0
     st = s.v['walk']*.4; t = (s.p['ph']/8+off) % 1
     if t < .5: return fx+st/2-st*t*2, 0
     u = t*2-1; return fx-st/2+st*(u*u*(3-2*u)), lift*np.sin(np.pi*u)
@@ -279,7 +279,7 @@ def mu(s):
     for z, c in (('31,20 30,25 31.6,31 29.6,37', 0), ('32,20.6 31,26 32.4,31', 4), ('36.6,15.6 37,19 36,22', 1), ('42.4,18 42,22', 1), ('30,46 31.4,52 30.6,56', 0), ('41,47 40,53', 1), ('37.6,15 38,18.6', 5)): s.ln(m, z, WOOD[c])
     s.b('29,19.6 31.4,17.6 34,19.4 33,22.4 30.4,24 28.4,22.6', MOSS, 3); s.ln(None, '29.6,20 31.6,18.6', MOSS[3])                                                              # 头顶朝阴那边长的苔
     bark_face(s, s.W, 37.6, 26.4, s.p['e'], s.p['bk'])
-    g = s.p.get('swing', (0, 0))[0]*1.3 if W is None else -K.wav(s, 2.2)*2.; hang = lambda t: ' '.join(','.join(['%.2f' % (float(z[0])+g*np.clip((float(z[1])-41)/12, 0, 1)**1.4), '%.2f' % (float(z[1])-abs(g)*.3*np.clip((float(z[1])-46)/8, 0, 1))]+z[2:])+e for q in t.split() for e in ['!'*q.endswith('!')] for z in [q.rstrip('!').split(',')])      # 布越往下荡得越开，比腿晚一格多
+    g = s.p.get('swing', (0, 0))[0]*1.3 if W is None else -K.wav(s, 2.2)*3.2; hang = lambda t: ' '.join(','.join(['%.2f' % (float(z[0])+g*np.clip((float(z[1])-41)/12, 0, 1)**1.4), '%.2f' % (float(z[1])-abs(g)*.3*np.clip((float(z[1])-46)/8, 0, 1))]+z[2:])+e for q in t.split() for e in ['!'*q.endswith('!')] for z in [q.rstrip('!').split(',')])      # 布越往下荡得越开，比腿晚一格多
     with K.late(s, .8): shawl(s, hang)
     a, h = gait(s, 40, 0); root(s, 39, 51, a, h, WOOD[1:], WOOD[0]); d = s.p.get('do')
     if not d: twig(s, 42, 39, WOOD[1:], RAG[0]); return
@@ -336,8 +336,8 @@ def towel(s, T, w=0):
     m = v(s, T('37.4,30.4 39,27 43,29 48.6,26.6 50.6,29 48,32.6 42.6,34 38.6,33'), TW7, 3, light=UP, sh=GR7[0]); s.line(m, T('39.4,30.6 43.6,31.6 49,28.8'), TW7[1]); s.line(m, T('39.6,28.4 43,30 47.6,28.2'), TW7[4])
     m = v(s, T(f'42,31.6 47.4,31 {48+w*.5:.2f},36 {49.6+w:.2f},41.6! {47+w:.2f},40.8 {44.6+w:.2f},42.6! {42+w:.2f},41 {42.4+w*.5:.2f},36'), TW7, 3, light=UP, sh=GR7[0]); s.line(m, T(f'44,33 {44.4+w*.5:.2f},37 {43.8+w:.2f},41'), TW7[1]); s.line(m, T(f'46.4,33 {47+w*.6:.2f},38'), TW7[4]); s.line(m, T(f'{42.4+w*.8:.2f},39 {49+w*.8:.2f},38.8'), BL7[1])
 def niao(s):
-    b = s.p['bk']; I = lambda t: t; d = s.p.get('do'); X, h = gait(s, 32, .5, 5); shank(s, 30, 41, 34 if d else X, h, SH7[:4], back=1)                # 小动作：金鸡独立，另一条腿慢慢收上来
-    s.lb(f'42,33,4.4 47.6,30,3.4 {48.6-b},24.6,2.5 {46.6-b*2},19.4,2.1 {48-b*3},14.6,2.4', FC7[:5], 4); gourd(s, I); X = 49-b*6; x, y = s.at(X, 12.6); bird(s, x, y, s.p['e'], face_f(b)); towel(s, s.W, -K.wav(s, 2.4)*1.4)
+    b = s.p['bk']; I = lambda t: K._turn(t, K.sg(s, 2.1, 2.6, .5), 32, 41, 0, K.sk(s, .8, .7)) if s.p['ph'] is not None or 'swing' in s.p else t; hy = -2.*(1+np.cos((s.p['ph']-1.4)/4*2*np.pi))/2+.6 if s.p['ph'] is not None else K.sk(s, i=-.5); hx = K.sk(s, 2.6, 2.6)-1. if s.p['ph'] is not None else 0; d = s.p.get('do'); X, h = gait(s, 32, .5, 5); shank(s, 30, 41, 34 if d else X, h, SH7[:4], back=1)                # 小动作：金鸡独立，另一条腿慢慢收上来      # 长脖子的鸟走路：身子往下沉，头留在原来那么高，等脚踩实了再往前一送
+    s.lb(f'42,33,4.4 47.6,{30+hy*.15:.2f},3.4 {48.6-b+hx*.1:.2f},{24.6+hy*.5:.2f},2.5 {46.6-b*2+hx*.45:.2f},{19.4+hy*.8:.2f},2.1 {48-b*3+hx:.2f},{14.6+hy:.2f},2.4', FC7[:5], 4); gourd(s, I); X = 49-b*6; x, y = s.at(X, 12.6); bird(s, x+hx, y+hy, s.p['e'], face_f(b)); towel(s, lambda t: s.W(I(t)), -K.sg(s, 2.8, 3., 1.))
     X, h = gait(s, 39, 0, 5); X, h = {1: (38, 5), 2: (36.6, 10)}.get(d, (X, h)); shank(s, 36, 42, X, h, SH7, GR7[0]); hand7(s, 40.4, 35.4, FC7[:5], GR7[0], 1.5, 'hang')
 def niao_h(s, k):
     if k == 0:

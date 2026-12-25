@@ -19,7 +19,7 @@ for n in [f"sand_qu_{r}{i}" for r in "sx" for i in(1,2,3,4)]:
     q=json.load(open(T/f"逆光/暗渠/{n}/位置.json"))["块"]; BLK[f"逆光/暗渠/{n}"]=(640+q[0],-1960+q[1])      # 暗渠原点从 凉沟/水道/水道_层.json 的说明反推
 FRONT=json.load(open(T/"前景/重画/新件/会动/会动.json"))
 FRONT["石锚"]|={"at":[9192,910],"size":[330,118]}      # 换矮的了（傍晚走一遍），会动.json 里还是旧数
-ONE={"渠护墙":(T/"暗渠整段/待审/坡和墙/护墙.png",lambda:(lambda q:{"at":q["镇"],"size":q["大小"]})(json.load(open(T/"暗渠整段/待审/坡和墙/位置.json"))["护墙"])),"洞口水":(T/"会动/洞口水.png",lambda:json.load(open(T/"会动/洞口水.json"))[0]),"岸脚":(T/"沙漠房子/待审/集市/坡背土/sand_ji_x2_main.png",lambda:{"at":[6670,420],"size":Image.open(T/"沙漠房子/待审/集市/坡背土/sand_ji_x2_main.png").size}),"织毯架":(T/"桥洞/织毯架/织毯架.png",lambda:json.load(open(T/"桥洞/织毯架/织毯架.json"))),"菜窖_亮着的墙洞":(T/"沙漠房子/待审/没人叫你去/菜窖_亮着的墙洞.png",lambda:json.load(open(T/"沙漠房子/待审/没人叫你去/件_集市.json"))["菜窖_亮着的墙洞"])}      # 单独一件：图、写着镇坐标 at 和一格多大的 json
+ONE={"渠护墙":(T/"暗渠整段/待审/坡和墙/护墙.png",lambda:(lambda q:{"at":q["镇"],"size":q["大小"]})(json.load(open(T/"暗渠整段/待审/坡和墙/位置.json"))["护墙"])),"洞口水":(T/"坑壁洞_水帘/洞口水.png",lambda:next(q for q in json.load(open(T/"坑壁洞_水帘/件.json")) if q["名"]=="洞口水")),"岸脚":(T/"沙漠房子/待审/集市/坡背土/sand_ji_x2_main.png",lambda:{"at":[6670,420],"size":Image.open(T/"沙漠房子/待审/集市/坡背土/sand_ji_x2_main.png").size}),"织毯架":(T/"桥洞/织毯架/织毯架.png",lambda:json.load(open(T/"桥洞/织毯架/织毯架.json"))),"菜窖_亮着的墙洞":(T/"沙漠房子/待审/没人叫你去/菜窖_亮着的墙洞.png",lambda:json.load(open(T/"沙漠房子/待审/没人叫你去/件_集市.json"))["菜窖_亮着的墙洞"])}      # 单独一件：图、写着镇坐标 at 和一格多大的 json
 ROOM={"cha":("茶馆",8867,526,"茶馆的一串碗"),"gu":("敲鼓的家",7836,117,"敲鼓的小鼓"),"bu":("布庄",6993,145,"布庄挂着的长布"),"zhan":("客栈",8522,86,"客栈的钥匙牌"),"mian":("面铺",206,238,"面铺挂着的面"),"药铺_yao":("药铺",7851,510,"药铺的一串牙")}      # 名、屋的左上角（镇坐标）、吊着的那件
 def layers(kind,cam):
     """返回 [(名, 图, 屏幕x, 屏幕y)]，从后往前"""

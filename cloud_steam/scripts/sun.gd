@@ -261,6 +261,7 @@ func _body_mat(kind: String, cell: Vector4, room_name := "", o := {}) -> ShaderM
 		_push_to(m, {"follow": float(in_["跟墙"]), "lamp_new": _v(in_["晚灯"]), "half_lit": float(in_["半边"]), "shaft_tone": float(in_["柱亮"]), "shaft_mul": _v(in_["柱色"])})
 		if room_name != "":
 			_push_to(m, _room_book(room_name).merged({"indoor": 1.0}))
+			m.set_meta("house", room_name)
 			_shaft_on(m, room_name)
 		if k.has("混"): m.set_shader_parameter("haze", Vector4(k["混"][0] / 255.0, k["混"][1] / 255.0, k["混"][2] / 255.0, k["混"][3]))
 		_push()
@@ -450,7 +451,22 @@ func house_sheet(id: String) -> String:
 
 func _room_book(id: String, move := Vector2.ZERO) -> Dictionary:
 	var r: Array = _sheets[_house_key(id)]
-	return {"room": load(house_sheet(id)), "room_box": Vector4(r[0] + move.x, r[1] + move.y, r[2], r[3])}
+	var lamps := PackedVector4Array()              # 每盏晚灯在哪、照多远、天黑到几成点上。「点」是 云/tools/sand_town/街影/灯跟火.py 写的，没写就跟以前一样一直跟着天黑走
+	var h: Dictionary = book["屋"][id]
+	if h.has("点"): for i in h["点"].size(): lamps.append(Vector4(h["晚灯"][i][0], h["晚灯"][i][1], h["晚灯"][i][2], h["点"][i]))
+	return {"room": load(house_sheet(id)), "room_box": Vector4(r[0] + move.x, r[1] + move.y, r[2], r[3]), "lamp_at": lamps, "lamps": lamps.size(), "lamp_stop": float(book.get("午后", 1.0)), "owed": _owed(id)}
+
+## 晚灯还没点的时候，窗外的日光补几成。天越黑补得越多，和原来那层灯光一样。每盏灯各欠各的，点上以后跟着灯光涨起来一块收，中间不会亮一下；下午以前就点的那几盏，到下午正好收完
+func _owed(id: String) -> float:
+	var h: Dictionary = book["屋"][id]
+	if not h.has("补"): return 0.0
+	var k := float(now.get("夜", 0.0))
+	var stop := float(book["午后"])                # 下午停在天黑几成
+	var o := 0.0
+	for i in h["点"].size():
+		var at := float(h["点"][i])
+		o += float(h["补"][i]) * (1.0 - smoothstep(at, minf(at + 0.04, stop) if at < stop else at + 0.04, k))
+	return o * k / stop
 
 ## 这间的光柱是不是着色器画的。底图没装就全照旧，不会出两道光
 func _walks(id: String) -> bool:
@@ -472,6 +488,7 @@ func room(s: CanvasItem, id: String, move := Vector2.ZERO, what := "") -> void:
 	if not _rooms.has(key):
 		_rooms[key] = _new(ROOM)
 		_push_to(_rooms[key], _room_book(id, move))
+		_rooms[key].set_meta("house", id)
 		_rooms[key].set_shader_parameter("home", home)
 		_rooms[key].set_shader_parameter("stool", what == "凳")
 		if what == "室内" and book["屋"][id].has("外"):
@@ -499,6 +516,9 @@ func wall(s: Sprite2D, id: String) -> void:
 	n.z_as_relative = false
 	n.material = _new(WINDOW)
 	_push_to(n.material, {"house": load(house_sheet(id)), "wall": s.texture, "pad": pad, "glass": _rgb(spec["屋"]["玻璃"]), "glow": _rgb(spec["屋"]["窗外"])})
+	var panes := PackedVector4Array()              # 每扇窗几时亮，也是 灯跟火.py 写的
+	for q: Array in book["屋"][id].get("亮窗", []): panes.append(_v(q))
+	_push_to(n.material, {"pane": panes, "panes": panes.size()})
 	add_child(n)
 	_walls[s] = n
 	s.tree_exiting.connect(func():
@@ -513,6 +533,7 @@ func enter(s: CanvasItem, id: String, k: float, move := Vector2.ZERO) -> void:
 	if k > 0.0 and s.get_meta("room", "") != id + str(move):
 		s.set_meta("room", id + str(move))
 		_push_to(s.material, _room_book(id, move))
+		s.material.set_meta("house", id)
 		_shaft_on(s.material, id)
 		if s.material.has_meta("beam"): _beams(s.material)
 	if k == s.get_meta("indoor", 0.0): return
@@ -634,9 +655,11 @@ func _push() -> void:
 	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_sky": _v(now["亮"]), "mul_out": _v(now["窗外天"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"]), "less_red": float(spec["屋"]["朱收"]), "lamp_fall": float(spec["屋"]["灯收"])}
 	for m in _rooms.values():
 		_push_to(m, dim)
+		m.set_shader_parameter("owed", _owed(m.get_meta("house")))
 		if m.has_meta("beam"): _beams(m)
 	for m in _mats.values():
 		_push_to(m, {"dusk": dim.dusk, "window_light": dim.window_light, "mul_far": dim.mul_far, "lamp_fall": dim.lamp_fall, "lamp_mul": _v(spec["屋"]["人灯"]), "lamp_edge": _rgb(spec["屋"]["人边"])})
+		if m.has_meta("house"): m.set_shader_parameter("owed", _owed(m.get_meta("house")))
 		if m.has_meta("beam"): _beams(m)
 	for n in _walls.values(): n.material.set_shader_parameter("evening", float(now["夜"]))
 	for b in _on.values(): for n in b.beams: n.material.set_shader_parameter("daylight", _v(now["柱光"]))

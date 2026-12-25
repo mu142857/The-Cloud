@@ -43,6 +43,15 @@ def stuck(n):
     q = blank(); tube(q, fa, 2.6, 2.2, M.FAR_); q[:, :rnd(fs[0])+4] = 0; q[:rnd(fs[1])] = 0; lay(o, q); glove(o, P.PALM, px, fy-3, 1)
     tube(o, ne, 2.9, 2.2, M.NEAR); glove(o, P.PALM, px, ny-3); o = plug(lone(clean(o))); return o, (hat_[..., 3] > 127) & (o[..., 3] > 127)
 def cells(): return [stuck(n) for n in range(15)]
+HALF_LOW = [1, 6, 1, 3]                                                       # half() 每一格衣摆低几格
+def half():
+    """手伸到一半，放第 28 行 4～7：4 齐胸 5 齐膝 6 齐眉，抬上去、收回来都用；7 两只手快放回身边了"""
+    W1 = lambda f: narrow_(gaze(f, 1))
+    down = lambda q: tuple(np.roll(z, 3, 0) for z in q)                      # 蹲着的那格整个往下放三行
+    return [pose(W1, low_=1, sl=.09, far=(P.PALM, 58, 30, (53, 48), (57, 42)), near=(FIST, 54, 41, (24, 49), (42, 54)), hx=1, hat=(.03, 0, 0), nod=1),
+            down(pose(W1, low_=3, sl=.20, far=(P.PALM, 60, 42, (55, 45), (58, 50)), near=(FIST, 55, 50, (23, 50), (38, 59)), hx=2, hat=(.06, 0, 0), nod=1)),
+            pose(lambda f: gaze(f, 1, 0), low_=1, sl=.05, far=(P.PALM, 59, 24, (54, 46), (60, 38)), near=(FIST, 53, 33, (27, 53), (46, 53)), hx=1, hat=(.0, 0, 0)),
+            pose(lambda f: gaze(f, 1, 0), low_=3, sl=.05, far=(FIST, 53, 46, (52, 43), (55, 48)), near=(FIST, 36, 50, (22, 47), (26, 55)), hx=1, hat=(.02, 0, 0), nod=1)]
 if __name__ == "__main__":
     from PIL import Image
     Z = 5; o = Image.new("RGB", (5*72, 3*76), (222, 178, 138))

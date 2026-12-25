@@ -4,6 +4,7 @@ import sys, json, math; from pathlib import Path; sys.dont_write_bytecode = True
 _在这 = Path(__file__).resolve().parent; sys.path[:0] = [str(_在这), str(_在这.parents[2] / 'art/sand_town/主角/_design')]
 import numpy as np; from PIL import Image
 import 屋里三段 as R, sun_bake as B, hero_sim, stage
+表 = json.loads(Path('data/sun/taowa.json').read_text()); 表 = 表['屋'] | 表.get('只照人', {})      # 凉沟三家只照人，屋里的画不归它
 种 = R.SUN['种类']; 屋 = R.SUN['屋']; 边 = lambda 段: {k: np.array(R.光[段].get(k, R.SUN['时段']['noon'][k] if 段 != 'evening' else R.SUN['时段']['evening'][k]), float) for k in ('亮边', '侧边')}
 lab, rgb, tone = stage.lab, stage.rgb, stage.tone
 def 主角(朝=1):
@@ -16,18 +17,28 @@ def 人(谁, 朝, 动, 格=0):
 def 束里(n, 段, X, Y):
     """人站的这一点在不在光柱里、多亮。和 sun_house.gdshaderinc 的 shaft_at() 一样"""
     o = np.zeros(X.shape)
-    for ax, ay, bx, by, w0, w1, 亮, _ in (R.束在(n, 段) if '束' in R.T[n] else []):
+    for ax, ay, bx, by, w0, w1, 亮, _ in (R.混(表[n].get('束'), 段) or []):
         vx, vy = bx - ax, by - ay; far = math.hypot(vx, vy)
         if far <= 1: continue
         ux, uy = vx / far, vy / far; 横 = w0 < 0; t = ((X - ax) * ux + (Y - ay) * uy) / far if 横 else (Y - ay) / max(vy, 1); d = (Y - ay) * ux - (X - ax) * uy if 横 else X - (ax + vx * t); w = abs(w0) + (w1 - abs(w0)) * np.clip(t, 0, 1); o = np.maximum(o, (t >= 0) * (t <= 1.02 + 0.25 * (not 横)) * (abs(d) < w / 2) * abs(亮))
     return o
 居民 = dict(跟墙=.48, 晚灯=(1.30, .93, .66), 半边=.42, 柱亮=.86, 柱色=(1.0, .88, .70))
 她 = dict(跟墙=0., 晚灯=(1.10, .94, .76), 半边=.30, 柱亮=1.0, 柱色=(1.0, .89, .70))                     # 她平常的颜色不动：不跟着墙暗，只在灯旁边、光柱里变
+_表 = {}
+def 光表(n):
+    if n not in _表: _表[n] = B.house({'晚灯': []} | 表[n])
+    return _表[n]
+def 灯着(s, 夜, X, Y):
+    """每一点听离它近的那盏灯点没点，和 sun_house.gdshaderinc 的 lamp_on 一样"""
+    if not s.get('点'): return np.ones(X.shape)
+    全 = 着 = 0.
+    for (x, y, r, *_), 点 in zip(s['晚灯'], s['点']): w = 1 / ((((X - x) ** 2 + (Y - y) ** 2) / r ** 2) ** 2 + .001); 全 = 全 + w; 着 = 着 + w * R.满(夜, 点)
+    return 着 / 全
 def 上色(n, 段, im, feet, 种类, 新=True):
     k = 种[种类]; a = im[..., 3] > 127; c = im[..., :3].astype(float); l = lab(c); H, W = a.shape; yy, xx = np.mgrid[:H, :W]; X, Y = feet[0] + xx, feet[1] + yy; up = feet[3] - yy
-    r, at = B.house({'晚灯': []} | R.T[n]); hh = r.shape[0] // 2; P = B.PAD; q = R.数(段)
+    r, at = 光表(n); hh = r.shape[0] // 2; P = B.PAD; r = r.copy(); r[hh:, :, 0] = np.maximum(r[hh:, :, 0], r[hh:, :, 2]); q = R.数(段); 欠 = R.欠(表[n], q['夜'])
     def 亮(dx=0):
-        x, y = np.clip(X + dx + P, 0, r.shape[1] - 1), np.clip(Y + P, 0, hh - 1); 常, 晚, 天 = r[y, x, 2] / 255., R.近灯(r[y + hh, x, 1] / 255.) * q['夜'], r[y + hh, x, 0] / 255. * q['窗光']; return np.clip(np.maximum(np.maximum(常, 晚), 天), 0, 1), np.maximum(常, 晚), np.maximum(晚 - 常, 0)
+        x, y = np.clip(X + dx + P, 0, r.shape[1] - 1), np.clip(Y + P, 0, hh - 1); 常, 晚, 天 = r[y, x, 2] / 255., R.近灯(r[y + hh, x, 1] / 255.) * q['夜'] * 灯着(表[n], q['夜'], X + dx, Y), r[y + hh, x, 0] / 255. * q['窗光'] + .35 * 欠 * (1 - r[y + hh, x, 0] / 255.); return np.clip(np.maximum(np.maximum(常, 晚), 天), 0, 1), np.maximum(常, 晚), np.maximum(晚 - 常, 0)
     b, 暖, 新灯 = 亮(); 调 = 她 if 种类 == '主角' else 居民; 右, 左 = 亮(9)[0], 亮(-9)[0]; s = 右 - 左; z = lambda dx, dy: np.pad(a, 2)[2 + dy:2 + dy + H, 2 + dx:2 + dx + W]; top = ~z(0, -1)
     脸 = (种类 == '主角') & (up > 34) & (up < 51) & (c[..., 0] > c[..., 2] + 40) & (c[..., 1] < 95) & (c[..., 0] < 180)
     影, 晒 = np.array(k['影'], float), np.array(k['晒'], float); 暗 = tone(l, 影 * np.array([.86, 1, 1, 1, 1, 1])); 暗 = np.where(脸[..., None], tone(l, 影), 暗); 明 = tone(l, 晒)
@@ -39,9 +50,12 @@ def 上色(n, 段, im, feet, 种类, 新=True):
     v = (np.floor(b2 * 6 + .5) / 6)[..., None]; o = rgb(暗 * (1 - v) + 明 * v)
     if 新: o = o * (1 + (q['屋远'] - 1) * 调['跟墙'] * (1 - 暖[..., None])) * (1 + (np.array(屋['人灯']) - 1) * (暖 - 新灯)[..., None]) * (1 + (np.array(调['晚灯']) - 1) * 新灯[..., None])
     else: o = o * (1 + (np.array(屋['人灯']) - 1) * 暖[..., None])
-    e = ((s > .01) & ~z(1, 0)) | ((s < -.01) & ~z(-1, 0)) | (top & (up > k['头'])); e = e & (b > .25) & (up > 8); g = (.75 * np.minimum(b * 1.3, 1))[..., None]; o = np.where(e[..., None], o * (1 - g) + np.array(屋['人边']) * g, o)
+    自 = 表[n].get('人色')                                                    # 凉沟三家：人用自己的颜色乘，和 sun_house.gdshaderinc 的 own_at() 一样
+    if 自: 灯份 = np.clip(新灯[..., None] / np.maximum(v, .01), 0, 1); o = c * (np.array(自['暗']) * (1 + (自['夜'] - 1) * q['夜']) * (1 - v) + (np.array(自['亮']) * (1 - 灯份) + np.array(自['灯']) * 灯份) * v)
+    天淡 = 1 + (np.array(q['柱光']) - 1) * .35; 边暖 = np.clip(新灯 / np.maximum(b, .01), 0, 1)[..., None]
+    e = ((s > .01) & ~z(1, 0)) | ((s < -.01) & ~z(-1, 0)) | (top & (up > k['头'])); e = e & (b > .25) & (up > 8); g = (.75 * np.minimum(b * 1.3, 1))[..., None]; o = np.where(e[..., None], o * (1 - g) + (np.array(屋['人边']) if not 自 else np.array(自['边']) * 天淡 * (1 - 边暖) + np.array(屋['人边']) * 边暖) * g, o)
     if 新:
-        f = 束里(n, 段, X, Y); g = (np.floor(f * 6 + .5) / 6)[..., None]; 照 = rgb(tone(l, np.array(k['柱'], float) * np.array([调['柱亮'], 1, 1, 1, 1, 1]))) * q['柱光'] * np.array(调['柱色']); o = o * (1 - g) + 照 * g; e2 = top & (f > .2); g = g * .8; o = np.where(e2[..., None], o * (1 - g) + np.where((up > k['头'])[..., None], 边(段)['亮边'], 边(段)['侧边']) * g, o)
+        f = 束里(n, 段, X, Y); g = (np.floor(f * 6 + .5) / 6)[..., None]; 照 = rgb(tone(l, np.array(k['柱'], float) * np.array([调['柱亮'], 1, 1, 1, 1, 1]))) * q['柱光'] * np.array(调['柱色']); 照 = c * np.array(自['柱']) * 天淡 if 自 else 照; o = o * (1 - g) + 照 * g; e2 = top & (f > .2); g = g * .8; o = np.where(e2[..., None], o * (1 - g) + (np.where((up > k['头'])[..., None], 边(段)['亮边'], 边(段)['侧边']) if not 自 else np.array(自['边']) * 天淡) * g, o)
     if 种类 == '主角':
         眼 = np.zeros(a.shape, bool)
         for p in ((220, 150, 50), (245, 201, 92)): 眼 |= abs(c - p).max(-1) < 3
@@ -49,7 +63,7 @@ def 上色(n, 段, im, feet, 种类, 新=True):
     return np.clip(o, 0, 255), a
 def 染(n, 段, 块, x, y):
     """一小块平色的东西（小凳）在屋里这一点是什么颜色，照 sun_room.gdshader，不当成窗外的天"""
-    r, _ = B.house({'晚灯': []} | R.T[n]); hh = r.shape[0] // 2; P = B.PAD; h, w = 块.shape[:2]; q = R.数(段); 常 = r[y + P:y + P + h, x + P:x + P + w, 2:3] / 255.; 晚 = R.近灯(r[y + P + hh:y + P + hh + h, x + P:x + P + w, 1:2] / 255.)
+    r, _ = 光表(n); hh = r.shape[0] // 2; P = B.PAD; h, w = 块.shape[:2]; q = R.数(段); 常 = r[y + P:y + P + h, x + P:x + P + w, 2:3] / 255.; 晚 = R.近灯(r[y + P + hh:y + P + hh + h, x + P:x + P + w, 1:2] / 255.)
     m = q['屋远'] + (q['屋灯'] - q['屋远']) * np.floor(常 * 6 + .5) / 6; m = m + (np.array(屋['新灯']) - m) * np.floor(晚 * 6 + .5) / 6 * q['夜']; return np.clip(块 * m, 0, 255)
 def 拼(n, 段, 们, 新=True, 凳=True):
     o = R.屋(n, 段).copy(); H, W = o.shape[:2]

@@ -380,7 +380,8 @@
     1230,
     170
    ],
-   "fades": "sand_lg_kou/cong"
+   "fades": "sand_lg_kou/cong",
+   "点": 0.425
   },
   {
    "n": "灯_姐妹家的窗",
@@ -410,7 +411,8 @@
     750,
     140
    ],
-   "fades": "sand_lg_yao/jie"
+   "fades": "sand_lg_yao/jie",
+   "点": 0.505
   },
   {
    "n": "灯_姥姥家的圆窗",
@@ -440,7 +442,8 @@
     610,
     160
    ],
-   "fades": "sand_lg_yao/lao"
+   "fades": "sand_lg_yao/lao",
+   "点": 0.322
   },
   {
    "n": "灯_茶灶",
@@ -475,7 +478,8 @@
     140,
     560,
     160
-   ]
+   ],
+   "点": 0.3
   },
   {
    "n": "灯_别人家的窗_一",
@@ -504,7 +508,8 @@
     230,
     1170,
     170
-   ]
+   ],
+   "点": 0.46
   },
   {
    "n": "灯_别人家的窗_二",
@@ -533,7 +538,8 @@
     290,
     1200,
     130
-   ]
+   ],
+   "点": 0.56
   },
   {
    "n": "灯_别人家的窗_三",
@@ -562,7 +568,8 @@
     250,
     830,
     270
-   ]
+   ],
+   "点": 0.39
   },
   {
    "n": "屋_cong_火苗",
@@ -581,7 +588,8 @@
     3
    ],
    "ms": 100,
-   "room": "sand_lg_kou/cong"
+   "room": "sand_lg_kou/cong",
+   "点": 0.42
   },
   {
    "n": "屋_jie_火苗",
@@ -600,7 +608,8 @@
     3
    ],
    "ms": 100,
-   "room": "sand_lg_yao/jie"
+   "room": "sand_lg_yao/jie",
+   "点": 0.5
   },
   {
    "n": "屋_lao_火苗",
@@ -619,7 +628,28 @@
     3
    ],
    "ms": 100,
-   "room": "sand_lg_yao/lao"
+   "room": "sand_lg_yao/lao",
+   "点": 0.32
+  },
+  {
+   "n": "屋_cong_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_cong_没点灯.png",
+   "size": [
+    192,
+    100
+   ],
+   "cells": 1,
+   "at": [
+    2296,
+    928
+   ],
+   "z": [
+    "main",
+    2
+   ],
+   "room": "sand_lg_kou/cong",
+   "点": 0.42,
+   "没点灯": true
   },
   {
    "n": "屋_cong",
@@ -637,7 +667,29 @@
     "main",
     2
    ],
-   "room": "sand_lg_kou/cong"
+   "room": "sand_lg_kou/cong",
+   "点": 0.42
+  },
+  {
+   "n": "屋_cong_葱家的小桌_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_cong_葱家的小桌_没点灯.png",
+   "size": [
+    36,
+    26
+   ],
+   "cells": 1,
+   "at": [
+    2332,
+    990
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_kou/cong",
+   "prop": "sand_lg_kou/葱家的小桌",
+   "点": 0.42,
+   "没点灯": true
   },
   {
    "n": "屋_cong_葱家的小桌",
@@ -656,7 +708,29 @@
     3
    ],
    "room": "sand_lg_kou/cong",
-   "prop": "sand_lg_kou/葱家的小桌"
+   "prop": "sand_lg_kou/葱家的小桌",
+   "点": 0.42
+  },
+  {
+   "n": "屋_cong_葱家的种子罐_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_cong_葱家的种子罐_没点灯.png",
+   "size": [
+    17,
+    24
+   ],
+   "cells": 1,
+   "at": [
+    2432,
+    992
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_kou/cong",
+   "prop": "sand_lg_kou/葱家的种子罐",
+   "点": 0.42,
+   "没点灯": true
   },
   {
    "n": "屋_cong_葱家的种子罐",
@@ -675,7 +749,28 @@
     3
    ],
    "room": "sand_lg_kou/cong",
-   "prop": "sand_lg_kou/葱家的种子罐"
+   "prop": "sand_lg_kou/葱家的种子罐",
+   "点": 0.42
+  },
+  {
+   "n": "屋_jie_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_jie_没点灯.png",
+   "size": [
+    188,
+    104
+   ],
+   "cells": 1,
+   "at": [
+    2190,
+    1088
+   ],
+   "z": [
+    "main",
+    2
+   ],
+   "room": "sand_lg_yao/jie",
+   "点": 0.5,
+   "没点灯": true
   },
   {
    "n": "屋_jie",
@@ -693,7 +788,29 @@
     "main",
     2
    ],
-   "room": "sand_lg_yao/jie"
+   "room": "sand_lg_yao/jie",
+   "点": 0.5
+  },
+  {
+   "n": "屋_jie_姐妹的线筐_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_jie_姐妹的线筐_没点灯.png",
+   "size": [
+    23,
+    20
+   ],
+   "cells": 1,
+   "at": [
+    2229,
+    1160
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/jie",
+   "prop": "sand_lg_yao/姐妹的线筐",
+   "点": 0.5,
+   "没点灯": true
   },
   {
    "n": "屋_jie_姐妹的线筐",
@@ -712,7 +829,29 @@
     3
    ],
    "room": "sand_lg_yao/jie",
-   "prop": "sand_lg_yao/姐妹的线筐"
+   "prop": "sand_lg_yao/姐妹的线筐",
+   "点": 0.5
+  },
+  {
+   "n": "屋_jie_姐妹的箱子_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_jie_姐妹的箱子_没点灯.png",
+   "size": [
+    32,
+    26
+   ],
+   "cells": 1,
+   "at": [
+    2304,
+    1154
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/jie",
+   "prop": "sand_lg_yao/姐妹的箱子",
+   "点": 0.5,
+   "没点灯": true
   },
   {
    "n": "屋_jie_姐妹的箱子",
@@ -731,7 +870,28 @@
     3
    ],
    "room": "sand_lg_yao/jie",
-   "prop": "sand_lg_yao/姐妹的箱子"
+   "prop": "sand_lg_yao/姐妹的箱子",
+   "点": 0.5
+  },
+  {
+   "n": "屋_lao_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao_没点灯.png",
+   "size": [
+    212,
+    104
+   ],
+   "cells": 1,
+   "at": [
+    1386,
+    1668
+   ],
+   "z": [
+    "main",
+    2
+   ],
+   "room": "sand_lg_yao/lao",
+   "点": 0.32,
+   "没点灯": true
   },
   {
    "n": "屋_lao",
@@ -749,7 +909,29 @@
     "main",
     2
    ],
-   "room": "sand_lg_yao/lao"
+   "room": "sand_lg_yao/lao",
+   "点": 0.32
+  },
+  {
+   "n": "屋_lao_姥姥的床脚箱_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥的床脚箱_没点灯.png",
+   "size": [
+    34,
+    23
+   ],
+   "cells": 1,
+   "at": [
+    1415,
+    1737
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/lao",
+   "prop": "sand_lg_yao/姥姥的床脚箱",
+   "点": 0.32,
+   "没点灯": true
   },
   {
    "n": "屋_lao_姥姥的床脚箱",
@@ -768,7 +950,29 @@
     3
    ],
    "room": "sand_lg_yao/lao",
-   "prop": "sand_lg_yao/姥姥的床脚箱"
+   "prop": "sand_lg_yao/姥姥的床脚箱",
+   "点": 0.32
+  },
+  {
+   "n": "屋_lao_姥姥的药罐_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥的药罐_没点灯.png",
+   "size": [
+    17,
+    24
+   ],
+   "cells": 1,
+   "at": [
+    1528,
+    1736
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/lao",
+   "prop": "sand_lg_yao/姥姥的药罐",
+   "点": 0.32,
+   "没点灯": true
   },
   {
    "n": "屋_lao_姥姥的药罐",
@@ -787,7 +991,29 @@
     3
    ],
    "room": "sand_lg_yao/lao",
-   "prop": "sand_lg_yao/姥姥的药罐"
+   "prop": "sand_lg_yao/姥姥的药罐",
+   "点": 0.32
+  },
+  {
+   "n": "屋_lao_姥姥_听水的竹筒_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥_听水的竹筒_没点灯.png",
+   "size": [
+    20,
+    19
+   ],
+   "cells": 1,
+   "at": [
+    1480,
+    1740
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/lao",
+   "prop": "sand_lg_yao/姥姥_听水的竹筒",
+   "点": 0.32,
+   "没点灯": true
   },
   {
    "n": "屋_lao_姥姥_听水的竹筒",
@@ -806,7 +1032,29 @@
     3
    ],
    "room": "sand_lg_yao/lao",
-   "prop": "sand_lg_yao/姥姥_听水的竹筒"
+   "prop": "sand_lg_yao/姥姥_听水的竹筒",
+   "点": 0.32
+  },
+  {
+   "n": "屋_lao_姥姥_洗脚盆_没点灯",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥_洗脚盆_没点灯.png",
+   "size": [
+    17,
+    9
+   ],
+   "cells": 1,
+   "at": [
+    1510,
+    1751
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "room": "sand_lg_yao/lao",
+   "prop": "sand_lg_yao/姥姥_洗脚盆",
+   "点": 0.32,
+   "没点灯": true
   },
   {
    "n": "屋_lao_姥姥_洗脚盆",
@@ -825,7 +1073,8 @@
     3
    ],
    "room": "sand_lg_yao/lao",
-   "prop": "sand_lg_yao/姥姥_洗脚盆"
+   "prop": "sand_lg_yao/姥姥_洗脚盆",
+   "点": 0.32
   }
  ]
 }
