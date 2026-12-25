@@ -21,21 +21,27 @@ def 她站着(A, x, y, 开, 秒=0., 看=0, 体=[None]):                         
     if 开 >= 1: 盖(晒(真.coat(b, ({0: 0, -1: 1, 1: 2}.get(看, 3 + int(秒 / .14) % 2), 12), (54, 30 + (拍 > 1)), False, True).astype(np.uint8)))
 # ---------------------------------------------------------------- 挂在哪
 def 挂(包):
-    """包 = [物品, …]，最多十六件。先放大的，哪边空就往哪边挂；一件一件找压得最少的地方。返回跟 包 一样长的 [(边, x, y), …]，x、y 从那片框的左上角量"""
-    用 = {-1: np.zeros((高 + 16, 宽 + 18), int), 1: np.zeros((高 + 16, 宽 + 18), int)}; 满 = {-1: 0, 1: 0}; o = [None] * len(包)
+    """包 = [物品, …]，最多十六件。先放大的，小的盖在上头；一件一件找地方，让被压的那件露得最多。返回跟 包 一样长的 [(边, x, y), …]，x、y 从那片框的左上角量"""
+    放 = []; o = [None] * len(包)                                                              # 放 = [边, x, y, 宽, 高, 已经被压了多少]
     for k in sorted(range(len(包)), key=lambda k: (-图标(包[k]).shape[0] * 图标(包[k]).shape[1], k)):
-        h, w = 图标(包[k]).shape[:2]; 边 = -1 if 满[-1] <= 满[1] else 1; 满[边] += (h + 2) * (w + 1); 好 = None
-        for y in range(1, 高 - h + 1):
-            for x in range(宽 - w + 1):
-                外 = x if 边 > 0 else 宽 - w - x                                                # 离身子多远
-                if y + h > 20 and 外 + w > 宽 - 3: continue                                      # 下摆外头那个角是斜的
-                p = int(用[边][y:y + h + 2, x:x + w + 1].sum()) * 100 + (y * 3 + 外 if h < 12 else (高 - h - y) * 3 + 外)          # 小的从上头挂起，大的坠在底下
-                if 好 is None or p < 好[0]: 好 = (p, x, y)
-        _, x, y = 好; 用[边][y:y + h + 2, x:x + w + 1] += 1; o[k] = (边, x, y)
+        h, w = 图标(包[k]).shape[:2]; 好 = None
+        for 边 in (-1, 1):
+            for y in range(1, 高 - h + 1, 2):
+                for 外 in range(0, 宽 - w + 1, 2):                                                # 离身子多远
+                    x = 外 if 边 > 0 else 宽 - w - 外; p = y * .002 + 外 * .001 if h < 12 else (高 - h - y) * .002 + 外 * .001      # 小的从上头挂起，大的坠在底下
+                    for q in 放:
+                        if q[0] != 边: continue
+                        c = max(0, min(x + w, q[1] + q[3]) - max(x, q[1])) * max(0, min(y + h, q[2] + q[4]) - max(y, q[2]))
+                        if c: p += ((q[5] + c) / (q[3] * q[4])) ** 3 - (q[5] / (q[3] * q[4])) ** 3     # 越压得只剩一点，越不许再压
+                    if 好 is None or p < 好[0]: 好 = (p, 边, x, y)
+        _, 边, x, y = 好
+        for q in 放:
+            if q[0] == 边: q[5] += max(0, min(x + w, q[1] + q[3]) - max(x, q[1])) * max(0, min(y + h, q[2] + q[4]) - max(y, q[2]))
+        放.append([边, x, y, w, h, 0]); o[k] = (边, x, y)
     return o
 def 摆格(包):
-    """一片三排，上头两排三个、底下一排两个（下摆外角是斜的）。大件占四格，长的占上下两格。摆不下返回 None，改用 挂()"""
-    空 = {b: {(r, c) for r in range(3) for c in range(3)} - {(2, 2)} for b in (-1, 1)}; o = [None] * len(包)
+    """一片三排，一排三个。大件占四格，长的占上下两格。摆不下返回 None，改用 挂()"""
+    空 = {b: {(r, c) for r in range(3) for c in range(3)} for b in (-1, 1)}; o = [None] * len(包)
     for k in sorted(range(len(包)), key=lambda k: (-图标(包[k]).shape[0] * 图标(包[k]).shape[1], k)):
         h, w = 图标(包[k]).shape[:2]; cw, ch = 1 + (w > 9), 1 + (h > 9); 好 = None
         for b in (-1, 1):

@@ -75,6 +75,8 @@ var cue := "plain"               # 那一下他看不看得见：blind / plain /
 var edge := 0.75                 # 选「偷」那一下他走神几成
 var at_stall := {}                   # 正在哪个摊前
 var caught_n := 0                    # 被抓了几次（自测看）
+var nabbed: int = 0                  # 今天给飞碟抓了几次，五只合着记：第二次起抓得快。睡一觉从头数
+var wary: bool = false               # 今天从扣东西的桌上拿过：飞碟每趟在桌子上头多停一会儿。睡一觉就忘
 var whistles := 0
 var _black := Color.BLACK             # 暗下去之前那块布是什么颜色
 var _run := 0                        # 正在演的过场是第几次。换时段、换区域时加一，演到一半的就停下
@@ -329,6 +331,8 @@ func _fly() -> void:
 		_shift_change(a)
 		if main.busy and main.fade.modulate.a >= 0.95:           # 她睡着了（day.gd），全黑着
 			risen.clear()
+			nabbed = 0
+			wary = false
 			for d in drones: if is_instance_valid(d): d.overnight()
 		return
 	drones.clear()
@@ -486,7 +490,7 @@ func reset() -> void:
 		var o: Vector2 = main.people.corner(s.area)
 		if o.x == INF: continue
 		tables.append({"key": "%s/%s" % [s.area, s.id], "zone": str(s.get("zone", "")), "rect": Rect2(o + main.area.v(s.at), main.area.v(s.size)),
-			"slots": s.slots.map(func(p): return o + main.area.v(p)), "shown": {}, "late": 0.0, "bell": false})
+			"slots": s.slots.map(func(p): return o + main.area.v(p)), "shown": {}, "due": {}, "late": 0.0, "bell": false})
 		_list_desk(tables[-1].rect, b, s)
 	for s in b.get("out", []):
 		var o: Vector2 = main.people.corner(s.area)
@@ -573,7 +577,7 @@ func _physics_process(dt: float) -> void:
 	_flying = _flying.filter(func(f): return f.t < f.sec)
 	if _icons:
 		for t in tables:
-			var have: Dictionary = eco.on_table(t.key)
+			var have: Dictionary = lying(t)
 			for id in t.shown.keys(): if not have.has(id): t.shown.erase(id)
 			for id in have: t.shown[id] = minf(float(t.shown.get(id, 0.0)) + dt / 0.4, 1.0)      # 不是一下冒出来
 		_icons.queue_redraw()
@@ -839,7 +843,7 @@ func _carry(o: Node2D) -> void:
 func table_here() -> Dictionary:
 	var f: Vector2 = main.player.feet()
 	for t in tables:
-		if f.x > t.rect.position.x - 14.0 and f.x < t.rect.end.x + 14.0 and absf(f.y - t.rect.end.y) < 12.0 and (_tied(t) or not eco.on_table(t.key).is_empty()): return t
+		if f.x > t.rect.position.x - 14.0 and f.x < t.rect.end.x + 14.0 and absf(f.y - t.rect.end.y) < 12.0 and (_tied(t) or not lying(t).is_empty()): return t
 	return {}
 
 ## 桌上的东西拴着绳扣：托了她去拿章的那阵子，集市那张
@@ -855,6 +859,32 @@ var _grab := {}               # 正伸着手：{table, t 伸了几秒，负的 =
 ## 被抓了搜身。偷来的里头有一块布，别的都裹在布里：只翻到这块布，扣下，别的还在包里。布没了，下一回就全翻出来
 func frisk(key: String) -> Dictionary:
 	return eco.seize(key, WRAP)
+
+## 这会儿搜身会翻出什么 {物品: 个数}：和 frisk() 拿走的一样，先演给她看用
+func loot() -> Dictionary:
+	var all: Dictionary = eco.stolen()
+	return {WRAP: 1} if all.has(WRAP) else all
+
+## 扣下的装在布包里，还在路上（drone.gd）：包、存档里已经算在桌上了，只是还没摆出来，也拿不着
+func send(t: Dictionary, what: Dictionary) -> void:
+	for id: String in what: t.due[id] = int(t.due.get(id, 0)) + int(what[id])
+
+## 送到了，摆出来
+func landed(key: String, what: Dictionary) -> void:
+	for t in tables:
+		if t.key != key: continue
+		for id: String in what:
+			t.due[id] = int(t.due.get(id, 0)) - int(what[id])
+			if t.due[id] <= 0: t.due.erase(id)
+
+## 桌上看得见、拿得着的
+func lying(t: Dictionary) -> Dictionary:
+	var out: Dictionary = eco.on_table(t.key)
+	for id: String in t.due:
+		if not out.has(id): continue
+		out[id] = int(out[id]) - int(t.due[id])
+		if out[id] <= 0: out.erase(id)
+	return out
 
 ## 在桌边按住 E：一条触手慢慢够上去，够到了才拿下来一件，接着按就接着拿。松手、走动、变成东西，手就缩回来。
 ## 看着桌子的是飞碟的灯：扫过来以前把手缩回来，变成东西
@@ -880,12 +910,12 @@ func _desk(dt: float) -> void:
 		sfx("pickup")
 		cart.untied()
 		for n: int in 12:
-			if eco.on_table(t.key).is_empty() or not take(t).ok: break
+			if lying(t).is_empty() or not take(t).ok: break
 		return _let_desk()
 	if _grab.t < HAND: return
-	take(t)
+	var got: Dictionary = take(t)
 	_let_desk()
-	if not eco.on_table(t.key).is_empty(): _grab = {"table": t, "t": -HAND_BACK}
+	if got.ok and not lying(t).is_empty(): _grab = {"table": t, "t": -HAND_BACK}      # 包满了就停手：摇一次头，松开再按才再来
 
 ## 手正伸在桌上（drone.gd 问）。解绳扣的那阵子不算：那 4.5 秒照站着的核过
 func hand_out() -> bool:
@@ -902,10 +932,10 @@ func _over_desk(t: Dictionary) -> Node2D:
 		if is_instance_valid(d) and str(d.rule.get("seize", "")) == t.zone and x > d.home.x + float(d.rule.from) - 70.0 and x < d.home.x + float(d.rule.to) + 70.0: return d
 	return null
 
-## 少了东西：它下一趟灯扫到桌子就停住，数一遍。拿过一回以后，每一趟都在桌子上头多停一会儿。铜铃谁拿都响，它马上回头看，背着飞的掉头过来
+## 少了东西：它下一趟灯扫到桌子就停住，数一遍。拿过一回以后，到睡觉以前每一趟都在桌子上头多停一会儿。铜铃谁拿都响，它马上回头看，背着飞的掉头过来
 func _mind(t: Dictionary, dt: float) -> void:
 	var d: Node2D = _over_desk(t)
-	if d != null: d.guard(t.rect.get_center().x, main.flag("robbed_desk") and not eco.on_table(t.key).is_empty())
+	if d != null: d.guard(t.rect.get_center().x, wary and not eco.on_table(t.key).is_empty(), not eco.on_table(t.key).is_empty())
 	if t.late <= 0.0: return
 	if main.player.carried:                         # 刚拿走就给抓了：不响、不数
 		t.late = 0.0
@@ -923,14 +953,14 @@ func _mind(t: Dictionary, dt: float) -> void:
 
 ## 拿回一件（一次一件：拿得越多，在他眼皮底下待得越久）
 func take(t: Dictionary) -> Dictionary:
-	var id: String = eco.on_table(t.key).keys()[0]
+	var id: String = lying(t).keys()[0]
 	var r: Dictionary = eco.take_back(t.key, id)
 	if r.ok:
 		_flying.append({"id": id, "from": t.slots[0], "to": main.player.position + Vector2(0, -20), "t": 0.0, "sec": 0.3})
 		sfx("clay_bell" if id == "copper_bell" else "pickup")
 		t.late = LATE
 		t.bell = t.bell or id == "copper_bell"
-		main.open_up("robbed_desk")
+		wary = true
 	return r
 
 ## 世界里的小图标。art/items/<物品>.png 有就用，没有先画一个小色块（正式图还没画）
@@ -1009,7 +1039,7 @@ func _draw_desks() -> void:
 	_draw_shims()
 	_draw_seats(_desks, _seats)
 	for t in tables:
-		var have: Dictionary = eco.on_table(t.key)
+		var have: Dictionary = lying(t)
 		var k := 0
 		var high := [0.0, 0.0]
 		for id in have:

@@ -5,8 +5,9 @@ extends Node2D
 ##
 ## 看见：站在光里不动，1.5 秒；在动（走、跳、蜷到一半、往外伸），0.35 秒；变好了，照多久都没事。离开光，1 秒慢慢忘掉。
 ## 照不到：写在 cover 里的两处（板桥底下、车棚底下）。灯画出来也是碰到那两处的顶就停。
-## 抓到：光收窄罩住她 → 吸起来，钩子伸下来 → 咬住后领 → 横着飞 1.1 秒（又被同一只抓到就减半），飞着飞着画面暗进深褐里 → 放回上一个躲的地方（stops；一个都没到过就是 retry.first），自己变成罐子 → 在她头顶再停 0.8 秒看这只罐子，按键只晃一下 → 灯灭 0.3 秒，亮着飞回去，路上照到动的照样抓。
-## 同一处连着被抓三次，第三次灯灭 2 秒，放她过去。偷来的不扣。数在 drone.json 的 retry，为什么这么定看设计稿。
+## 抓到：光收窄罩住她 → 吸起来，钩子伸下来 → 咬住后领，抖两下，偷来的一件件从大衣里掉出来，飞到钩子上；没有就什么都不掉，它歪一下头 → 横着飞，飞着飞着画面暗进深褐里 → 放回上一个躲的地方（stops；一个都没到过就是 retry.first），自己变成罐子 → 在她头顶再停一会儿看这只罐子，按键只晃一下 → 灯灭 0.3 秒，亮着飞回去，路上照到动的照样抓。头一回一共 4.7 秒，今天第二回起 2.65 秒（五只合着记，law.nabbed），见 FIRST、AGAIN。
+## 扣了东西：放开她以后不直接回去，合着灯，钩子上挂一只布包往桌子那边飞。桌子近就飞到桌上放下，远就飞出镜头算送到；再空着钩子、黑着灯回来，到了地方灯才慢慢亮。
+## 同一处连着被抓三次，第三次灯灭 2 秒，放她过去。赶集路那只不扣东西，也不抖。数在 drone.json 的 retry，为什么这么定看设计稿。
 ##   落了地才变，一按键就还原；只有板桥底下照不到，不用变。
 ## 位置只看 _t（这一趟走了几秒），她走远了它照样走，不用存。
 ##
@@ -16,6 +17,7 @@ extends Node2D
 ## 从后往前：东西的长影子 →（人）→ 灯 → 沙 → 鸟 → 断线 → 眼 → 机身和眼皮 →（最前面的剪影）→ 抽颜色的那张片（先压过来的大影子也在里头，它要爬上货包和罐子）。
 ## 沙一颗也不用脚本算，全在 drone_dust.gdshader 的顶点里。
 ## 闭着眼飞的那只（rule.shut，粮行街）：两头停下来才睁眼亮灯，路上合着眼、没有灯，撞上也不抓。睁眼前 warn 秒先抖两下眼皮、灯漏一点光。
+## 桌上有赃物的时候，有 watch 的那只（西街）巡一趟街、守两趟桌子：只在两头停着的时候换下一头飞到哪，不跳。
 ## law.gd 建，挂在区域底下，跟着区域一起放掉。
 
 const RULES := "res://data/drone.json"
@@ -33,8 +35,16 @@ const INK := Color(0.106, 0.043, 0.035)       # 换地方的时候画面往这�
 const PEEP := 2.0                              # 她躲进门，灯在门口停几秒
 const COUNT := 1.8                             # 桌上少了东西，停下来数几秒
 const COUNT_WARY := 0.7                        # 丢过东西以后，每一趟多停几秒
-const AWAY_SEC := 1.1                          # 钩着她横着飞几秒
-enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT, SLEEP }
+const FIRST := {"grab": 0.35, "lift": 0.75, "bite": 0.6, "away": 0.9, "lower": 0.9, "land": 0.4, "hover": 0.8, "dim": 0.35, "shake": 0.19, "flight": 0.55, "cock": 0.55}      # 今天头一回，4.7 秒。dim = 暗下去、亮起来几秒，shake = 抖一下几秒，flight = 一件东西掉出来到收进去，cock = 歪头几秒
+const AGAIN := {"grab": 0.25, "lift": 0.4, "bite": 0.45, "away": 0.4, "lower": 0.45, "land": 0.25, "hover": 0.45, "dim": 0.22, "shake": 0.13, "flight": 0.4, "cock": 0.34}      # 第二回起，2.65 秒
+const BAG := "res://art/newlook/tether/布包.png"      # 和赶集路桥上那只是同一张
+const BAG_CELL := Vector2(64, 64)
+const BAG_FOOT := Vector2(32, 60)
+const BAG_EAR := Vector2(32, 28)               # 吊着的那一格，钩子咬在哪
+const NEAR_DESK := 700.0                       # 桌子在这么近就飞到桌上放下，再远只飞出镜头
+const TRIP_HOOK := 30.0                        # 空着回来，钩子还垂着几像素
+const WARM := 0.6                              # 送完回来，灯几秒才亮
+enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT, SLEEP, SEND }
 const DOZE_UP := 1.7                           # 醒了几秒以后掉草屑、竖着升
 const DOZE_GO := 2.4                           # 几秒以后横着滑出去
 const DOZE_LIFT := 14.0                        # 先竖着升几像素
@@ -139,6 +149,26 @@ var heel := 0.0                                # tether.gd：被绳子扯着歪�
 var steep := {}                                # tether.gd 给的：歪得更狠的三行，{机身, 眼皮, 歪几度}
 var tug := Vector2.ZERO                        # 机身另外偏多少，灯照的地方不跟着动
 
+var _sec: Dictionary = FIRST                   # 这一回照哪份时间表
+var _jog: float = 0.0                          # 正抖着：钩子往上提几像素
+var _loot: Array[String] = []                  # 这一回掉出来的，一件一项
+var _rung: int = 0                             # 掉了几件、响过几声
+var _ticked: float = 0.0                       # 上一声是什么时候
+var _shaken: float = -1.0                      # 从咬住算起几秒，-1 = 没在抖
+var _bag: Dictionary = {}                      # 扣下的 {物品: 个数}，还没送到
+var _bag_to: String = ""                       # 送到哪张桌
+var _bag_put: Rect2 = Rect2()                  # 那张桌子在哪
+var _hung: bool = false                        # 布包正在钩子上
+var _drop: Dictionary = {}                     # 正往桌上落的布包：{at 底下正中, v, y 桌面, t 落稳几秒}
+var _sx: float = 0.0                           # 送东西的时候机身在世界哪里
+var _gone: float = -1.0                        # 放下布包几秒了
+var _trip: bool = false                        # 正空着钩子回来
+var _warm: float = 9.0                         # 回来以后灯亮了几秒
+var _loose: Node2D                             # 布包，在她前面、钩子后面
+var _bright: Node2D                            # 掉出来的东西。在抽颜色那张片上头：四下都灰了，只有它们还是本来的颜色，不然八格大看不见
+var _laden: bool = false                       # 桌上有赃物
+var _end: int = 0                              # 正停在哪一头：-1 西，1 东，0 路上
+var _lap: int = 0                              # 0 = 这一趟巡街，1、2 = 守桌子的第几趟
 var nest: Node2D = null                        # 早上睡的窝（nest.gd）；没有就不睡
 var _doze := -1.0                              # 醒了几秒，-1 = 还睡着
 
@@ -187,8 +217,11 @@ func build(l: Node, own := {}) -> void:
 	_pics["钩子"] = load(PICS + "钩子.png")
 	_hooks = JSON.parse_string(FileAccess.get_file_as_string(PICS + "钩子.json"))
 	_chain = _canvas(area.chen_z - 1, _draw_chain)
+	_loose = _canvas(area.chen_z + 1, _draw_loose)
+	_bright = _canvas(3991, _draw_loot)
 	_claw = _canvas(area.chen_z + 1, _draw_claw)
-	for n: Node2D in [_wire, _eye, _hull, _chain, _claw]: n.material = CanvasItemMaterial.new()
+	if own.has("seize") and ResourceLoader.exists(BAG): _pics["布包"] = load(BAG)
+	for n: Node2D in [_wire, _eye, _hull, _chain, _claw, _loose, _bright]: n.material = CanvasItemMaterial.new()
 	var q: Dictionary = spec["抽"]
 	_copy = BackBufferCopy.new()                              # 两只离得近的时候各抽各的，后一只要读到前一只抽完的
 	_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
@@ -238,6 +271,7 @@ func _exit_tree() -> void:
 	press = 0.0
 	quiet = 0.0
 	if is_instance_valid(law): law.weigh()
+	_arrive()
 	if _holding(): _free_her()
 
 # ================================================================ 飞到哪
@@ -301,7 +335,7 @@ func _lens() -> float:
 
 ## 正管着她
 func _holding() -> bool:
-	return not state in [FLY, BACK, BAIT, SLEEP]
+	return not state in [FLY, BACK, BAIT, SLEEP, SEND]
 
 func _place() -> void:
 	var p := where(_t)
@@ -357,9 +391,10 @@ func _lost_her() -> bool:
 # ================================================================ 早上趴在窝里睡
 ## 会不会睡：早上、有窝、没在守桌子、今天早上还没醒过（law.risen）
 func _sleepy() -> bool:
-	return is_instance_valid(nest) and str(main.part) == "morning" and not rule.has("steady") and not str(rule.id) in law.risen and state in [FLY, BACK, SLEEP]
+	return is_instance_valid(nest) and str(main.part) == "morning" and not rule.has("steady") and not str(rule.id) in law.risen and state in [FLY, BACK, SLEEP, SEND]
 
 func nap() -> void:
+	_plain()
 	seen = 0.0
 	press = 0.0
 	quiet = 0.0
@@ -467,7 +502,8 @@ func overnight() -> void:
 	if _sleepy():
 		nap()
 		return
-	if not state in [FLY, BACK]: return
+	if not state in [FLY, BACK, SEND]: return
+	_plain()
 	seen = 0.0
 	press = 0.0
 	quiet = 0.0
@@ -577,6 +613,13 @@ func _take() -> void:
 	_round = false
 	_short = false                                            # 人抓到了，偷来的也摆回去，不用再数
 	caught_n += 1
+	law.nabbed += 1
+	_sec = FIRST if law.nabbed < 2 else AGAIN
+	_arrive()
+	_trip = false
+	_warm = 9.0
+	_shaken = -1.0
+	_jog = 0.0
 	main.busy = true
 	p.look.cancel_hide()
 	p.locked = false
@@ -622,9 +665,43 @@ func starts(to: Dictionary) -> float:
 	return home.x + float(to.get("to", own_.get("to", rule.to)))
 
 ## 底下有张扣东西的桌子（law.gd 每帧说一次）。wary = 从这儿丢过东西：每一趟都在桌子上头多停一会儿
-func guard(x: float, wary: bool) -> void:
+func guard(x: float, wary: bool, laden := false) -> void:
 	_desk_x = x
 	_wary = wary
+	_laden = laden
+
+## 巡一趟街、守两趟桌子（rule.watch）。只在停着的时候换另一头，停在哪儿不变，所以不跳
+func _rounds() -> void:
+	if not own_.has("watch") or rule.has("steady") or state != FLY: return
+	var w: Dictionary = own_.watch
+	var leg: float = _leg()
+	var hold: float = float(rule.hold)
+	var t: float = fposmod(_t, 2.0 * (leg + hold))
+	if t >= leg and t < leg + hold:                          # 西头停着
+		if _end == -1: return
+		_end = -1
+		_lap = (_lap + 1) % (int(w.laps) + 1) if _laden else 0
+		rule.to = w.to if _lap > 0 else own_.to
+		rule.hold = w.hold if _lap > 0 else own_.hold
+		_t = _leg() + t - leg
+	elif t >= 2.0 * leg + hold:                              # 东头停着
+		if _end == 1: return
+		_end = 1
+		rule.from = w.from if _laden else own_.from
+		_t = 2.0 * _leg() + float(rule.hold) + t - 2.0 * leg - hold
+	else: _end = 0
+
+## 送到一半的当场算送到，路也换回平时那条：睡觉、重摆的时候
+func _plain() -> void:
+	_arrive()
+	_trip = false
+	_warm = 9.0
+	_shaken = -1.0
+	_jog = 0.0
+	if not own_.has("watch") or rule.has("steady"): return
+	for k: String in ["from", "to", "hold"]: rule[k] = own_[k]
+	_lap = 0
+	_end = 0
 
 ## 桌上刚少了一件：下一趟扫到桌子，停久一点，数一遍
 func count_again() -> void:
@@ -690,51 +767,59 @@ func _free_her() -> void:
 		main.fade.modulate.a = 0.0
 		main.fade.color = _black
 
-## 罩住 0.35、吸起来 0.75、咬住 0.4、横着飞 1.1、放下 0.9、落地 0.4，再在头顶停着看 0.8。她的位置在 _pin() 里写：等机身走完这一帧
+## 罩住、吸起来、咬住抖两下、横着飞、放下、落地，再在头顶停着看，几秒见 FIRST、AGAIN。她的位置在 _pin() 里写：等机身走完这一帧
 func _carry(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	_st += dt
+	if state in [BITE, AWAY]: _rattle(dt)
 	var line: float = home.x + float(where(_t)[0])
 	var back: float = 14.0 * p.facing                             # 后领在她身后这么远，机身要偏过去才是直着吊
 	match state:
 		GRAB:
-			var k := _soft(_st / 0.35)
+			var k := _soft(_st / float(_sec.grab))
 			_low = lerpf(float(rule.light_w) / 2.0, 20.0, k)
 			_off = lerpf(_off0, _from.x - line, k)
 			_reach = move_toward(_reach, 0.0, dt * 200.0)            # 正钩着牛的话，先收回来
-			if _st >= 0.35:
+			if _st >= float(_sec.grab):
 				_black = main.fade.color
 				main.fade.color = INK
 				_up0 = minf(_from.y - 14.0 - HOOK - NECK - _lens(), 0.0)      # 她站在房顶上，离灯口太近：机身自己往上让
 				_go(LIFT)
 		LIFT:
-			var k := _soft(_st / 0.75)
+			var k := _soft(_st / float(_sec.lift))
 			_off = _from.x - back * k - line
 			_up = _up0 * k
-			_reach = HOOK * _soft((_st - 0.3) / 0.45)
-			if _st >= 0.75:
+			_reach = HOOK * _soft((_st / float(_sec.lift) - 0.4) / 0.6)
+			if _st >= float(_sec.lift):
 				law.sfx("wire_scrape")
 				_shake(spec["机身"]["铃抖"])
+				_search()
 				_go(BITE)
 		BITE:
-			_reach = HOOK
-			if _st < 0.4: return
-			var to: float = _stand(_stop).x - _from.x
-			_toward = signf(to) if absf(to) > 40.0 else float(way)
+			_reach = HOOK - _jog
+			if _st < float(_sec.bite): return
 			_go_v = 0.0
 			_go(AWAY)
 		AWAY:
-			_go_v = minf(_go_v + 260.0 * dt, 130.0)
+			var far: float = float(_sec.away)
+			_go_v = minf(_go_v + 260.0 / far * dt, 150.0)
 			_off += _toward * _go_v * dt
-			var far: float = AWAY_SEC if caught_n < 2 else AWAY_SEC / 2.0      # 又被这一只抓到：横飞减半
-			main.fade.modulate.a = _soft((_st - far + 0.38) / 0.35)
+			_reach = HOOK - _jog
+			main.fade.modulate.a = _soft((_st - far + float(_sec.dim) + 0.03) / float(_sec.dim))
 			if _st < far: return
 			_from = _stand(_stop)
 			_from.y = area.floor_y(_from.x, _from.y, 20.0)
 			_perch = INF
 			if absf(land(_from.x) - _from.y) > 40.0: _perch = _from.y
 			var table: Dictionary = law.table_of(str(rule.get("seize", "")))      # 画面正暗着：偷来的摆到查人的桌上，能再偷回来
-			if not table.is_empty(): law.frisk(table.key)
+			if not table.is_empty():
+				_bag = law.frisk(table.key).taken
+				_bag_to = table.key
+				_bag_put = table.rect
+				law.send(table, _bag)
+			_shaken = -1.0
+			_jog = 0.0
+			_reach = HOOK
 			_go(LOWER)
 			_down(line, back)
 			_place()
@@ -744,15 +829,15 @@ func _carry(dt: float) -> void:
 			main.snap_cam()
 		LOWER:
 			_down(line, back)
-			main.fade.modulate.a = 1.0 - _soft(_st / 0.35)
-			if _st < 0.9: return
+			main.fade.modulate.a = 1.0 - _soft(_st / float(_sec.dim))
+			if _st < float(_sec.lower): return
 			main.fade.modulate.a = 0.0
 			main.fade.color = _black
 			law.sfx("pat")
 			_go(LAND)
 		LAND:
 			_let_up(line, dt)
-			if _st < 0.4: return
+			if _st < float(_sec.land): return
 			if not _under_bridge(_stop):
 				p.position = _from
 				p.look.hide_now()
@@ -766,7 +851,7 @@ func _carry(dt: float) -> void:
 				_jolt = 0.0
 				_tip = -1.0 if a == "left" else 1.0 if a == "right" else 0.0
 				law.sfx("cup_clink")
-			if _st >= float(rule.retry.hover):
+			if _st >= float(_sec.hover):
 				_free_her()
 				if _under_bridge(_stop) or p.look.hide_state() == p.look.FREE:
 					p.place(_from + Vector2(0, -0.5))
@@ -781,11 +866,141 @@ func _carry(dt: float) -> void:
 				law.truce = maxf(law.truce, _dark)
 				_off0 = _off
 				_up0 = _up
-				_go(BACK)
+				if _bag.is_empty(): _go(BACK)
+				else:
+					_sx = line + _off
+					_toward = signf(_bag_put.get_center().x - _sx)
+					_go_v = 0.0
+					_gone = -1.0
+					_reach = 0.0
+					_hung = true
+					_go(SEND)
+
+# ---------------------------------------------------------------- 抖两下，掉出来
+## 刚咬住：看看这一回会掉什么。不扣东西的那只、这一片没桌子的，不抖
+func _search() -> void:
+	var to: float = _stand(_stop).x - _from.x
+	_toward = signf(to) if absf(to) > 40.0 else float(way)
+	_loot.clear()
+	_rung = 0
+	_ticked = -1.0
+	if law.table_of(str(rule.get("seize", ""))).is_empty(): return
+	_shaken = 0.0
+	var all: Dictionary = law.loot()
+	for id: String in all: for i: int in int(all[id]): _loot.append(id)
+
+## 第 i 件从大衣里掉出来是第几秒。画面暗下去之前全收进去，件数多就挨得紧些
+func _falls_at(i: int) -> float:
+	var room: float = float(_sec.bite) + float(_sec.away) - float(_sec.dim) - float(_sec.flight) - 0.08
+	return 0.08 + minf(0.14, maxf(room, 0.0) / maxf(_loot.size() - 1, 1)) * i
+
+## 抖：钩子猛地往上提两下再坠回来，她跟着蹦
+func _rattle(dt: float) -> void:
+	if _shaken < 0.0: return
+	var was: float = _shaken
+	_shaken += dt
+	var one: float = float(_sec.shake)
+	_jog = 7.0 * sin(PI * fmod(_shaken, one) / one) if _shaken < 2.0 * one else 0.0
+	for i: int in 2:
+		if was <= i * one and _shaken > i * one:
+			_shake(spec["机身"]["铃抖"])
+			_swing_v += 70.0 * (1.0 if i == 0 else -1.0)
+			if i == 1 or _loot.is_empty(): law.sfx("pat")
+	while _rung < _loot.size() and _shaken >= _falls_at(_rung):          # 掉一件响一声，挨得太紧的并成一声
+		if _shaken - _ticked > 0.06:
+			law.sfx("clay_bell" if _loot[_rung] == "copper_bell" else "small_click")
+			_ticked = _shaken
+		_rung += 1
+
+## 什么都没掉：歪头歪了几成
+func _cock() -> float:
+	if _shaken < 0.0 or not _loot.is_empty(): return 0.0
+	var s: float = _shaken - 2.0 * float(_sec.shake)
+	var all: float = float(_sec.cock)
+	return smoothstep(0.0, all * 0.25, s) * (1.0 - smoothstep(all * 0.8, all, s))
+
+## 第 i 件这会儿在哪（离钩尖多远）。先从大衣里往下掉，再给兜上来，到了钩子上顺着链条收进机身。INF = 还没掉、收进去了
+func _falling(i: int) -> Vector2:
+	var u: float = (_shaken - _falls_at(i)) / float(_sec.flight)
+	if u <= 0.0 or u >= 1.0: return Vector2.INF
+	var f: float = main.player.facing
+	var a: Vector2 = Vector2(f * 13.0, 20.0)
+	if u >= 0.75: return Vector2(0, -(HOOK - 22.0) * (u - 0.75) / 0.25)
+	u /= 0.75
+	var b: Vector2 = a + Vector2(f * (47.0 if i % 2 == 0 else -65.0), 64.0)
+	return a * (1.0 - u) * (1.0 - u) + b * 2.0 * u * (1.0 - u)
+
+# ---------------------------------------------------------------- 送到桌上去
+## 合着灯，钩子放下来，布包挂在上头，往桌子那边飞。近的飞到桌子上头松手，远的飞出镜头就算送到
+func _deliver(dt: float) -> void:
+	_st += dt
+	_power = 1.0 - _soft(_st / 0.08)
+	_low = float(rule.light_w) / 2.0
+	var go: float = _st - 0.35
+	if go > 0.1: _perch = INF
+	var to: float = _bag_put.get_center().x
+	var near: bool = absf(to - _from.x) <= NEAR_DESK
+	if _gone >= 0.0:
+		_gone += dt
+		_reach = move_toward(_reach, TRIP_HOOK, dt * 90.0)
+	else:
+		_reach = HOOK * _soft(_st / 0.35)
+		if go > 0.0 and near:
+			var sec: float = maxf(absf(to - _from.x) / 260.0, 0.8)
+			var k: float = _soft(go / sec)
+			_sx = lerpf(_from.x, to, k)
+			_up = lerpf(_up0, clampf(_bag_put.position.y - _lens() - HOOK - (BAG_FOOT - BAG_EAR).y - 12.0, 0.0, 70.0), k)
+			if go >= sec + 0.1:
+				_hung = false
+				_drop = {"at": _bag_at(), "v": 0.0, "y": _bag_put.position.y, "t": -1.0}
+				_gone = 0.0
+				law.sfx("wire_scrape")
+		elif go > 0.0:
+			_go_v = minf(_go_v + 420.0 * dt, 340.0)
+			_sx += _toward * _go_v * dt
+			_up = _up0 * (1.0 - _soft(go / 1.2))
+			if absf(_sx - main.cam_pos.x - VIEW.x / 2.0) > VIEW.x / 2.0 + 120.0 or go > 4.0:
+				_arrive()
+				_gone = 0.0
+	_off = _sx - home.x - float(where(_t)[0])
+	if _gone < (0.7 if near else 0.6): return
+	_off0 = _off
+	_up0 = _up
+	_trip = true
+	_go(BACK)
+
+## 布包底下正中在哪（挂在钩尖上）
+func _bag_at() -> Vector2:
+	return eye.round() + Vector2(roundf(_swing * clampf(_reach / HOOK, 0.0, 1.0)), roundf(_reach)) + BAG_FOOT - BAG_EAR
+
+## 布包往桌上落，搁稳了一会儿，里头的摆出来
+func _settle_bag(dt: float) -> void:
+	if _drop.is_empty(): return
+	if _drop.t < 0.0:
+		_drop.v += 520.0 * dt
+		_drop.at.y += _drop.v * dt
+		if _drop.at.y < _drop.y: return
+		_drop.at.y = _drop.y
+		_drop.t = 0.0
+		if not law.unseen(_drop.at): law.sfx("pat")
+		return
+	_drop.t += dt
+	if _drop.t >= 0.3 and not _bag.is_empty(): _hand_over()
+	if _drop.t >= 0.6: _drop = {}
+
+func _hand_over() -> void:
+	if not _bag.is_empty() and is_instance_valid(law): law.landed(_bag_to, _bag)
+	_bag = {}
+
+## 不管演到哪儿，当场算送到
+func _arrive() -> void:
+	_hand_over()
+	_hung = false
+	_drop = {}
 
 ## 放下来：从 70 像素高到离地 8 像素，机身跟着降，一边降一边刹住
 func _down(line: float, back: float) -> void:
-	var k: float = 1.0 - pow(1.0 - clampf(_st / 0.9, 0.0, 1.0), 2.0)
+	var k: float = 1.0 - pow(1.0 - clampf(_st / float(_sec.lower), 0.0, 1.0), 2.0)
 	_off = _from.x - back - 24.0 * _toward * (1.0 - k) - line
 	_up = _from.y - lerpf(70.0, 8.0, k) - HOOK - NECK - _lens()
 
@@ -801,7 +1016,7 @@ func _level_up() -> float:
 
 ## 钩尖在世界哪里
 func _tip_at() -> Vector2:
-	return eye.round() + Vector2(roundf(_swing), HOOK)
+	return eye.round() + Vector2(roundf(_swing), roundf(HOOK - _jog))
 
 ## 后领在哪。换回旧主角（--old-octo）的时候没有这几个姿势，就只是吊着
 func _nape() -> Vector2:
@@ -815,9 +1030,9 @@ func _pose(stage: String) -> void:
 func _pin(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	match state:
-		GRAB: p.position = _from + Vector2(0, -3.0 * _soft(_st / 0.35))
+		GRAB: p.position = _from + Vector2(0, -3.0 * _soft(_st / float(_sec.grab)))
 		LIFT:
-			var k: float = minf(_st / 0.75, 1.0)
+			var k: float = minf(_st / float(_sec.lift), 1.0)
 			var hung: Vector2 = p.position + _tip_at() - _nape()
 			p.position = (_from + Vector2(0, -3.0)).lerp(hung, k * k * (3.0 - 2.0 * k)) + Vector2(sin(_st * 7.0) * 1.5 * k * (1.0 - k), 0)
 		BITE, AWAY, LOWER:
@@ -838,14 +1053,17 @@ func _home(dt: float) -> void:
 	_off = _off0 * (1.0 - _soft(_st / sec))
 	_low = float(rule.light_w) / 2.0
 	_up = _up0 * (1.0 - _soft(_st / sec))
-	_reach = 0.0
+	_reach = 0.0 if not _trip else TRIP_HOOK * (1.0 - _soft((_st / sec - 0.7) / 0.3))      # 空着回来的，快到了才把钩子收上去
 	if _st > 0.1: _perch = INF                                 # 灯正灭着
 	_power = maxf(1.0 - _soft(_st / 0.08), _soft((_st - _dark + 0.12) / 0.12) * (1.0 - smoothstep(20.0, 60.0, absf(_up))))      # 还在高处的，飞低了灯才亮
 	if rule.has("shut"): _power = maxf(1.0 - _soft(_st / 0.08), 0.0)      # 合着眼飞回去
+	if _trip: _power = 0.0                                     # 送完东西黑着回来
 	if _st >= maxf(sec, _dark):
 		_off = 0.0
 		_up = 0.0
-		_power = 1.0
+		_power = 0.0 if _trip else 1.0
+		_warm = 0.0 if _trip else 9.0
+		_trip = false
 		if rule.has("shut") and _parked(_t) >= 0.0: _t -= _parked(_t)      # 回来正赶上停着：从头抖一遍眼皮再睁
 		_go(FLY)
 
@@ -854,8 +1072,14 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	_peep_in(dt)
 	_look_over(dt)
-	if state in [FLY, BACK]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
+	_rounds()
+	if state in [FLY, BACK, SEND]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
+	if state == FLY and _warm < WARM:                      # 灯慢慢亮：0.9 成以前看不见人
+		_warm += dt
+		_power = _soft(_warm / WARM)
+	_settle_bag(dt)
 	if state == FLY: _watch(dt)
+	elif state == SEND: _deliver(dt)
 	elif state == SLEEP: _sleep(dt)
 	elif state == BACK:
 		_home(dt)
@@ -921,6 +1145,10 @@ func _process(dt: float) -> void:
 	if not visible: return
 	_beam.position = Vector2(at.x - 120.0, at.y).round()
 	_beam.visible = near and _power > 0.0
+	_loose.visible = _hung or not _drop.is_empty()
+	if _loose.visible: _loose.queue_redraw()
+	_bright.visible = _shaken >= 0.0
+	if _bright.visible: _bright.queue_redraw()
 	_hull.position = eye.round()
 	if int(_jar / 0.05) < _jars.size(): _hull.position += Vector2(_jars[int(_jar / 0.05)][0], _jars[int(_jar / 0.05)][1])
 	_eye.position = _hull.position
@@ -1161,6 +1389,8 @@ func _look_out() -> void:
 	var her: Node2D = main.player
 	var row: int = clampi(roundi(((heel if heel > 0.0 else _lean) + 6.0) / 2.0), 0, 6)
 	if heel > 8.0 and not steep.is_empty(): row = 7 + clampi(roundi((heel - float(steep["歪"][0])) / 5.0), 0, 2)
+	var cock: float = _cock()                                 # 什么都没掉：歪一下头，往飞的反面歪
+	if cock > 0.0: row = clampi(3 - roundi(3.0 * cock * _toward), 0, 6)
 	var leaf: int = int(_clock * 10.0) % 4
 	var hot: float = clampf(seen, 0.0, 1.0) if state in [FLY, BACK] else 1.0 if state in [GRAB, LIFT, BITE, AWAY] else 0.0
 	# 眼皮：越起疑眯得越紧，盯着一只变好的罐子也眯；抓的时候睁大
@@ -1176,7 +1406,7 @@ func _look_out() -> void:
 	var low: int = 2 if absf(see) < 0.5 else 1
 	if back and lid == 1: lid = 2                             # 眯起来看
 	if _power < 0.5:
-		see = 0.9 * way
+		see = 0.9 * (_toward if state == SEND and _gone < 0.0 else -_toward if _trip or state == SEND else float(way))
 		low = 0
 	if _peep >= 0.0 and _at_porch():                       # 往门里张望：右、左，再回到正中
 		see = 0.9 * sin(TAU * _peep / PEEP)
@@ -1184,6 +1414,9 @@ func _look_out() -> void:
 		lid = 2
 	if _count >= 0.0 and hot < float(b["疑"][0]):            # 低头数桌上的东西：眯着，左一件右一件
 		see = clampf((_desk_x - eye.x) / 50.0, -0.5, 0.5) + 0.4 * sin(TAU * _count / 0.9)
+		low = 2
+		lid = 2
+	if cock > 0.0:                                           # 眯着看她
 		low = 2
 		lid = 2
 	var red: int = 2 if hot >= float(b["红"][1]) else 1 if hot >= float(b["红"][0]) else 0
@@ -1200,6 +1433,7 @@ func _look_out() -> void:
 	var tint: Vector3 = main.air._tints.get("lit", Vector3.ONE) if is_instance_valid(main.air) and main.air.on else Vector3.ONE
 	_hull.modulate = Color(tint.x, tint.y, tint.z)
 	_wire.modulate = _hull.modulate
+	_loose.modulate = _hull.modulate
 	for n: Node2D in [_chain, _claw]:
 		n.visible = _reach > 17.0
 		n.position = eye.round()
@@ -1258,6 +1492,30 @@ func _hook_part(on: Node2D, from: float, to: float) -> void:
 
 func _draw_chain() -> void:
 	_hook_part(_chain, 8.0, 99.0)
+
+## 掉出来的东西。世界坐标
+func _draw_loot() -> void:
+	if _shaken < 0.0: return
+	var tip: Vector2 = _tip_at()
+	var coat: Node = area.get_node_or_null("看包")              # 借它那圈亮边（coat.gd 的 _cut：图标、有东西的那块、四周各大一格的白边）
+	for i: int in _loot.size():
+		var by: Vector2 = _falling(i)
+		if by == Vector2.INF: continue
+		var a: float = 1.0 - smoothstep(0.85, 1.0, (_shaken - _falls_at(i)) / float(_sec.flight))
+		var foot: Vector2 = (tip + by + Vector2(0, 5)).round()
+		var t: Texture2D = law.icon(_loot[i])
+		if t != null and coat != null and coat.has_method("_cut"):
+			var c: Array = coat._cut(_loot[i])
+			_bright.draw_texture(c[2], foot - Vector2(roundf(t.get_width() / 2.0), t.get_height()) + (c[1] as Rect2).position - Vector2.ONE, Color(1.0, 0.88, 0.64, a))
+		law._put_icon(_bright, _loot[i], foot, a)
+
+## 挂着的和正往下落的布包。世界坐标
+func _draw_loose() -> void:
+	if not _pics.has("布包"): return
+	if _hung: _loose.draw_texture_rect_region(_pics["布包"], Rect2(_bag_at() - BAG_FOOT, BAG_CELL), Rect2(Vector2(3.0 * BAG_CELL.x, 0), BAG_CELL))
+	if _drop.is_empty(): return
+	var col: float = 3.0 if _drop.t < 0.0 else 1.0 if _drop.t < 0.1 else 2.0 if _drop.t < 0.2 else 0.0
+	_loose.draw_texture_rect_region(_pics["布包"], Rect2(Vector2(_drop.at).round() - BAG_FOOT, BAG_CELL), Rect2(Vector2(col * BAG_CELL.x, 0), BAG_CELL), Color(1, 1, 1, 1.0 - smoothstep(0.3, 0.6, float(_drop.t))))
 
 func _draw_claw() -> void:
 	_hook_part(_claw, 0.0, 7.0)

@@ -33,7 +33,7 @@ def pic(p, semi=False):
     cut = MOVES / "抠好的" / str(p).replace("/", "_")
     src = REDO / p if (REDO / p).exists() else SRC / p
     kept = moved.held(src)                                        # 还没审过的，用 tools/先不换/ 里那版
-    im = Image.open(cut if cut.exists() else kept).convert("RGBA")
+    im = Image.open(moved.held(cut) if cut.exists() else kept).convert("RGBA")
     assert semi or set(im.getchannel("A").tobytes()) <= {0, 255}, f"{p} 有半透明的像素"
     return im
 
@@ -167,6 +167,9 @@ def crop(file, name, at, **more):
 names = lambda d, l: [f"{d}/{n}" for n in (l["图"] if isinstance(l["图"], list) else [l["图"]])]
 
 far = [dict(n=n, **sheet([f"远景/{n}.png"], n), at=q["左上"], speed=[q["横速"], q["竖速"]]) for q in layer_files["沟口"]["从后往前"] if q["图"].startswith("远景/") for n in [Path(q["图"]).stem]]
+for n in ("远谷", "远瀑", "远河"):          # 远崖豁口里的谷、瀑布、河（sand-key，走一遍/位置.json 的「远处」），后写的盖在前头
+    q = read(SRC / "走一遍/位置.json")["远处"][n]; im = pic(f"走一遍/{n}.png", True); assert im.size == (q["大小"][0], q["大小"][1] * q["格"]), n
+    far.insert(next(i for i, f in enumerate(far) if f["n"] == "2_远崖"), dict(n=n, pic=save(im, OUT / f"{n}.png"), size=q["大小"], cells=q["格"], at=q["左上"], speed=q["速度"], **({"ms": round(q["每格秒"] * 1000)} if q["格"] > 1 else {})))
 by = {q["名"]: q for q in di["从后往前"]}
 out = [dict(n=n, **sheet(names("沟底", q), n), at=q["左上"], speed=[q["横速"], q["竖速"]], heat=q.get("热浪", 0)) for n, q in by.items() if q.get("罩") == "外罩.png" and "集市" not in n]
 # 坐吊篮下去的一路：身后的集市、半路的大遮阳布（云/tools/sand_town/凉沟/半路/画.py 出的），顶掉原来那两排一样的棚顶
@@ -226,7 +229,7 @@ still = [crop("沟底/8c_近岸.png", "近岸_沟底", by["8c_近岸"]["左上"]
          crop("水道/水道_9_绞盘架.png", "绞盘架", sq["9_绞盘架"]["左上"], z=["main", 6])]
 grass = np.array(pic("沟底/8_脚下.png")); grass[:, :2430 - dib[0]] = 0; grass = Image.fromarray(grass); gb = grass.getbbox()      # 码头柱脚上的青苔：吊架插在主层前面，这几撮再盖回架子上（lianggou.gd 把架子塞在它后面）
 WALK, book = SRC / "走一遍", read(SRC / "走一遍/位置.json")      # 整段走一遍补的五件（sand-key）。水光在盆后头，接水排在最后，滴水压在它上面
-for n in ("葡萄", "盆水光", "卡住的盆", "接水", "滴水"):          # 过了审的才写在这儿
+for n in ("葡萄", "盆水光", "卡住的盆", "低崖", "豆架", "垂根", "接水", "滴水"):          # 过了审的才写在这儿
     q = book[n]; c, im = q["格"], pic(f"走一遍/{n}.png", True); w, h = im.width, im.height // c; assert h == q["大小"][1] and im.height == h * c, n
     d = dict(n=n, pic=save(im, OUT / f"{n}.png"), size=[w, h], cells=c, at=q["沟"], z=q["over"])
     if c > 1: anim.append(d | {"ms": round(q["每格秒"] * 1000)})

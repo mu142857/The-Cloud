@@ -1,6 +1,7 @@
 extends Node
 ## 天走起来：早上开头，每清掉一台大机器往下走一段，一段最少待几分钟，没到先欠着；三台清完走到傍晚，停住。
-## 这时候去客栈二楼能睡一觉，醒来是早上；以后天自己走，几分钟一段，走到傍晚停住，再睡再来。
+## 这时候去客栈二楼能睡一觉，醒来是早上；以后天自己走，几分钟一段，走到傍晚停住，再睡再来；出过门又走进客栈，就一口气到傍晚。
+## 睡醒还做两件：摊子进货（economy.gd 的 restock），算这天是不是「换地方」的日子（_other）。
 ## 时辰表在 ../云/docs/砂岩星球/时辰表.md，数和总开关在 data/day.json。main.gd 建一个。
 ## 分两步：先是光（sky，air.gd、sun.gd、街上的影子、炉火跟着它慢慢走），光走完了 main.part 才换，人、摊子、飞碟照 main.part 换班。
 ## 换班：各看各的，离镜头两屏以外才换；她刚换了地方（进出门、上下暗渠）的那两秒，出了镜头就换（sees）。没换完的隔一会儿再问。
@@ -20,6 +21,7 @@ var _left := 0.0
 var _calm := 0.0                      # 镜头和手还给她几秒了
 var _behind := false                  # 还有没换班的
 var _moved := 0.0                     # 刚换了地方，还算几秒
+var _out := false                     # 睡醒以后出过客栈的门了
 var _place := []                      # 她在哪一间、在不在屋里
 
 static func book() -> Dictionary:
@@ -54,6 +56,7 @@ func begin(planet: String) -> String:
 	_step = maxi(kept, 0) if _slept() else _cleared() if kept < 0 else mini(kept, _cleared())
 	main.memory["day"] = _step
 	sky = _name(_step)
+	_other()
 	return sky
 
 func _cleared() -> int:
@@ -62,16 +65,24 @@ func _cleared() -> int:
 func _slept() -> bool:
 	return int(main.memory.get("slept", 0)) > 0
 
+## 第三、五、七天有几个人换地方：立几个标记，world.json 里的人、crowd.gd 自己看
+func _other() -> void:
+	var odd := _slept() and int(main.memory.slept) % 2 == 0
+	var need: Dictionary = book()["隔天"]
+	for k: String in need: main.set_flag(k, odd and (need[k] == "" or main.flag(str(need[k]))))
+
 ## 该走到第几段了
 func _due() -> int:
 	if _slept(): return mini(_step + int(_since >= float(book()["几分钟一段"]) * 60.0), 3)
 	return mini(_step + int(_since >= float(book()["最少几分钟"]) * 60.0), _cleared())
 
-## 三台都清了，她走进客栈了，天还落在后头：不让她干等，一口气补到傍晚
+## 三台都清了（睡过以后：醒来又出过门了），她走进客栈，天还落在后头：不让她干等，一口气补到傍晚
 func _rush() -> bool:
 	var inn := str(book()["补到傍晚"]["在哪屋"])
 	var town: Node = main.area.town
-	return not _slept() and _cleared() >= 3 and (_step < 3 or main.air.turning()) and town != null and town.houses.has(inn) and town.inside(inn)
+	var here: bool = town != null and town.houses.has(inn) and town.inside(inn)
+	if not here: _out = true
+	return here and (_out if _slept() else _cleared() >= 3) and (_step < 3 or main.air.turning())
 
 func _name(n: int) -> String:
 	return str(book()["段"][n])
@@ -154,7 +165,10 @@ func wake() -> void:
 	main.memory["day"] = 0
 	_step = 0
 	_since = 0.0
+	_out = false
 	_behind = false
+	if main.eco != null: main.eco.restock()
+	_other()
 	sky = _name(0)
 	main.set_part(sky)
 	main.air.set_part(sky, true)

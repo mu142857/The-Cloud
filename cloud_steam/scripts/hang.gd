@@ -102,6 +102,7 @@ static func make(type: String) -> Thing:
 		"ropeladder": return RopeLadder.new()
 		"deck": return Deck.new()
 		"bough": return Bough.new()
+		"dangle": return Dangle.new()
 	push_error("没有这种：" + type)
 	return Thing.new()
 
@@ -1076,6 +1077,105 @@ class Bough extends Thing:
 			var turn: float = cos(g[2])            # 左右飘，飘到头的时候翻个面
 			var flat: bool = absf(turn) > 0.45 or g[1] >= float(d.ground)
 			host.draw_rect(Rect2(roundf(g[0] + 7.0 * sin(g[2])), roundf(g[1]), 3.0 if flat else 2.0, 1.0 if flat else 2.0), Color(str(d.green[g[4]])))
+
+## 屋里挂着、吊着的（云/tools/sand_town/踩上去会动/吊着.py 抠的）：屋里没有风，平时一动不动。她从跟前走过带一下，在楼上落地震一下，自己荡着停。
+##   没写 house 的是露天的（赶集路口那块路牌）：另外有风，和 sway.gd 是同一阵。写了 draft 的挂在风口上，一直轻轻飘。
+##   写了 sound 的碰着会响（瓦片、茶碗、牙、钥匙牌），只有她听见，不惊动警察。
+##   摆 = 整件斜着荡，布 = 越往下越软、下摆慢半拍。隔着墙在街上走不算。看样子的 看吊着.py 照这里抄，改一边要改另一边
+class Dangle extends Thing:
+	const SWAY := preload("res://scripts/sway.gd")
+	const BEAT := 0.1                          # 作者定的：动画一拍 100 毫秒
+	const HALF := 9.0
+	var a: Array[Vector2] = []                 # 每件荡到哪、多快
+	var tail: Array[Vector2] = []              # 布的下摆，跟在后头
+	var on: Array[bool] = []
+	var off: Array[PackedInt32Array] = []      # 每件每行挪几格
+	var t := 0.0
+	func rule() -> String: return "吊着"
+	func setup() -> void:
+		for g: Dictionary in d.bits:
+			var q := Rect2(g.at[0], g.at[1], g.cell[2], g.cell[3])
+			box = q if box.size == Vector2.ZERO else box.merge(q)
+			a.append(Vector2.ZERO)
+			tail.append(Vector2.ZERO)
+			on.append(false)
+			var rows := PackedInt32Array()
+			rows.resize(int(g.cell[3]))
+			off.append(rows)
+		box = box.grow(8.0)
+	func settle() -> void:
+		rest = true
+		for i in a.size():
+			a[i] = Vector2.ZERO
+			tail[i] = Vector2.ZERO
+			on[i] = false
+			off[i].fill(0)
+	func step(dt: float) -> bool:
+		var out := not d.has("house")
+		var inside: bool = out or host.area.town.inside(str(d.house))
+		if rest and not inside: return false
+		var me: Body = host.me
+		rest = true
+		for i in a.size():
+			var g: Dictionary = d.bits[i]
+			var l := float(g.at[0])
+			var r1 := l + float(g.cell[2])
+			var top := float(g.at[1])
+			var low := top + float(g.cell[3])
+			var w := TAU / float(g.period)
+			var near: bool = inside and me.x > l - HALF and me.x < r1 + HALF and me.y > top - 6.0 and me.y < low + float(r.reach)
+			if near and not on[i] and absf(me.vx) > 15.0:      # 碰得到的（头够着它）荡得开，只是从底下走过的带一点风
+				a[i].y += signf(me.vx) * float(g.most) * w * clampf(absf(me.vx) / 150.0, 0.4, 1.0) * (1.0 if low > me.y - 40.0 else float(r.air))
+				if g.has("sound"): _clink(g.sound)
+			on[i] = near
+			if inside and me.hit > 0.0 and me.y <= top + 6.0 and me.y > top - 40.0 and absf(me.x - (l + r1) / 2.0) < float(r.wide):      # 她在它头顶的楼板上落地
+				a[i].y += (1.0 if me.x < (l + r1) / 2.0 else -1.0) * float(g.most) * w * clampf(me.hit / 340.0, 0.3, 1.0) * float(r.shake)
+			if a[i] == Vector2.ZERO and tail[i] == Vector2.ZERO: continue
+			var soft: bool = g.kind == "布"
+			a[i] = Thing.spring(a[i], 0.0, w / TAU, float(r.soft_damp) if soft else float(r.damp), dt)
+			a[i].x = clampf(a[i].x, -float(g.most), float(g.most))
+			tail[i] = Thing.spring(tail[i], a[i].x, w / TAU * 1.3, 0.5, dt) if soft else a[i]
+			tail[i].x = clampf(tail[i].x, -float(g.most) * 1.3, float(g.most) * 1.3)
+			if maxf(absf(a[i].x), absf(tail[i].x)) < 0.2 and maxf(absf(a[i].y), absf(tail[i].y)) < 0.2 * w:
+				a[i] = Vector2.ZERO
+				tail[i] = Vector2.ZERO
+			else: rest = false
+		t += dt
+		if t < BEAT and (out or not rest or d.bits[0].has("draft")): return false
+		t = 0.0
+		var moved := false
+		for i in a.size(): moved = _rows(i) or moved
+		return moved
+	## 碰一下，荡回来再轻轻碰一下
+	func _clink(s: Array) -> void:
+		if host.area.touches.is_empty(): return
+		var ear: Node = host.area.touches[0]
+		ear.sfx(s, ear.view.get_center().x)
+		ear.sfx(s, ear.view.get_center().x, -7.0, 1.06, float(r.again))
+	func _rows(i: int) -> bool:
+		var g: Dictionary = d.bits[i]
+		var soft: bool = g.kind == "布"
+		var wind := 0.0
+		var low := 0.0
+		if not d.has("house"):
+			var u: float = floorf(host.main.clock / BEAT + 0.00001) * BEAT - (host.where.x + float(g.at[0]) + float(g.cell[2]) / 2.0) / 95.0 + 50.0 - float(g.late)
+			var still: float = host.area.stream._still()
+			wind = SWAY.wave(u, float(g.period)) * float(g.most) * still
+			low = SWAY.wave(u - float(g.period) * 0.16, float(g.period)) * float(g.most) * still if soft else wind
+		elif g.has("draft"):
+			var u: float = floorf(host.main.clock / BEAT + 0.00001) * BEAT - float(g.late)
+			wind = float(g.most) * (0.35 + 0.4 * sin(TAU * u / 1.7) + 0.2 * sin(TAU * u / 0.8))
+			low = float(g.most) * (0.35 + 0.4 * sin(TAU * (u - 0.25) / 1.7) + 0.2 * sin(TAU * (u - 0.25) / 0.8))
+		var moved := false
+		for k in off[i].size():
+			var q := clampf((k + float(g.at[1]) - float(g.hold)) / float(g.long), 0.0, 1.0)
+			var x := roundi(lerpf(a[i].x + wind, tail[i].x + low, q) * pow(q, 1.3)) if soft else roundi((a[i].x + wind) * q)
+			if x != off[i][k]:
+				off[i][k] = x
+				moved = true
+		return moved
+	func paint() -> void:
+		for i in a.size(): host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1], off[i])
 
 ## 一根绳吊着的：整根一起摆。long：从拴着的地方往下多长以后就不再斜（底下是硬东西）
 class Hang:

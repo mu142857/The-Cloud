@@ -6,14 +6,16 @@ ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT.parent / "云/art/sand_town"
 REGIONS = ("暗渠", "陶瓦镇", "屋里")
 HOME = {"茶铺_gang": ("sand_qu_s2", "gang"), "mian": ("sand_huaishu", "mian"),
-        **{h: (b, h) for b, h in (("sand_huaishu", "pi"), ("sand_huaishu", "yan"), ("sand_huaishu", "piao"), ("sand_huaishu", "bank"), ("sand_zhenxi", "che"), ("sand_ji_s2", "bu"), ("sand_ji_s3", "gu"), ("sand_ji_s3", "zhan"), ("sand_ji_s4", "liang2"), ("sand_ji_x4", "cha"), ("sand_qu_x2", "tao"))}}      # 房子的文件夹 → 在哪一块、叫什么
+        **{h: (b, h) for b, h in (("sand_huaishu", "pi"), ("sand_huaishu", "yan"), ("sand_huaishu", "piao"), ("sand_huaishu", "bank"), ("sand_zhenxi", "che"), ("sand_ji_s2", "bu"), ("sand_ji_s3", "gu"), ("sand_ji_s3", "zhan"), ("sand_ji_s4", "liang2"), ("sand_ji_x4", "cha"), ("sand_qu_x2", "tao"),
+           ("sand_huaishu", "gang"), ("sand_huaishu", "liang"), ("sand_huaishu", "tuo"), ("sand_huaishu", "shu"), ("sand_yaopo", "pu"), ("sand_yaopo", "peng"), ("sand_ji_s2", "tang"), ("sand_ji_s3", "guan"), ("sand_ji_s4", "cai"), ("sand_ji_x2", "xin"), ("sand_ji_x3", "bie"), ("sand_qu_s3", "xie"))},
+        "药铺_yao": ("sand_ji_x3", "yao")}      # 房子的文件夹 → 在哪一块、叫什么
 
 
 WAIT = ROOT / "tools/先不换"      # 云/ 里换掉了、还没审过的：这儿存着审过的那版，路径一样。审过了把那张删掉
 
 
 # 后来在原图上又加了几笔、另存一张的：装的时候用后头这张，原图不盖（那几个加笔的脚本都从原图起，盖了再跑会叠两遍）
-LATER = {"凉沟/远景/1_亮缝.png": "远景层次/1_亮缝.png", "凉沟/傍晚/1_亮缝.png": "远景层次/1_亮缝_傍晚.png", "背景/天/高台_高台.png": "远景层次/高台_高台.png", "背景/天/沙影.png": "远景层次/沙影.png",
+LATER = {**{f"凉沟/远景/{n}.png": f"凉沟/走一遍/{n}.png" for n in ("2_远崖", "3_中崖", "4_近崖")}, "逆光/标杆_碎瓦坡/后二.png": "远景层次/后二.png", "凉沟/远景/1_亮缝.png": "远景层次/1_亮缝.png", "凉沟/傍晚/1_亮缝.png": "远景层次/1_亮缝_傍晚.png", "背景/天/高台_高台.png": "远景层次/高台_高台.png", "背景/天/沙影.png": "远景层次/沙影.png",
          "背景/天/傍晚/高台_高台.png": "远景层次/高台_高台_傍晚.png", "踩上去会动/屋里/抠好的/沙漠房子/成品/yan/室内.png": "街影/早上/瓦匠家_室内.png"}
 
 

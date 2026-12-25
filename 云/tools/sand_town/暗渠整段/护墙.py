@@ -1,6 +1,6 @@
-"""暗渠东头台阶底下那段旧护墙（镇 4497～4752）重垒。原来（坡和墙.py 的 护墙()）是一格格方砖，墙脚是一级级直台阶，碎石是带侧面的小方块。
+"""暗渠东头台阶底下那段旧护墙（镇 4497～4752）重垒。原来是一格格方砖，墙脚是一级级直台阶，碎石是带侧面的小方块。
 现在：下头大石、上头小石，夹薄石找平，缝里是潮土；当中塌穿一道口，口边的石头歪了；墙脚埋在土里；掉下来的石头半埋在淌出来的土上。
-  python3 -B 护墙.py        写 art/sand_town/暗渠整段/待审/坡和墙/护墙.png，改 位置.json 里 护墙 那条（坡和墙.py 重跑以后要再跑一遍这个）"""
+  python3 -B 护墙.py        写 art/sand_town/暗渠整段/待审/坡和墙/护墙.png，改 位置.json 里 护墙 那条。坡和墙.py 跑的时候会自动叫 出墙()，不用另外补跑"""
 from 坡和墙 import *; import 埋石; from 崖砌 import 旧石; from 地底 import 涂色, lab_; from 渠土 import 糊; from scipy.ndimage import binary_fill_holes, label
 def 重垒(B, 土):
     X, Y = B.X, B.Y; lab = lab_(B); q = [糊(lab[..., i], 土, 26) for i in range(3)]; 看 = lambda p, x, y: float(p[int(np.clip(y - B.y0, 0, B.h - 1)), int(np.clip(x - B.x0, 0, B.w - 1))]); 点 = lambda xs, ys: (lambda t: np.interp(t, xs, ys))
@@ -36,5 +36,7 @@ def 重垒(B, 土):
     线 = 838 + 2 * wave(X, 41, 9957) + 1.2 * wave(X, 9, 9958); 石 = 全 & (X > 3992); 崖石.调(B, 石 & (Y > 线) & (Y < 线 + 15 + 5 * wave(X, 13, 9959)), -.018); 崖石.调(B, 石 & (np.abs(Y - 线) < .7) & (bn(X, 0 * X, 15, 9, 9960) > 0), .024)
     lab = lab_(B)[..., 0]; 顶沿 = 全 & (np.roll(lab, 2, 0) < lab - .028); 顶沿 &= 墙石; 离 = np.full(X.shape, 9.); [离.__setitem__(全 & np.roll(顶沿, n, 0) & (离 == 9), n) for n in range(7)]
     长 = np.clip(.6 + 8 * (bn(X, Y, 13, 26, 9861) - .24) + 2.4 * bn(X, 0 * Y, 3, 3, 9862), 0, 6); 苔 = 墙石 & (离 < 长) & (Y > 线 - 6) & (Y < 线 + 46) & (X > 3976); 色(B, 苔, np.where(离 < 1, .318, np.where(bn(X, Y, 4, 3, 9863) > .15, .290, .268)), .038, 104)
+def 出墙(件, 层):
+    a, 土 = 土底(4, 3800, 360); B = Board(3800, 560, 360, 560); B.a[...] = a; 重垒(B, 土); 变 = (B.a != a).any(-1); k, n = label(变, np.ones((3, 3))); 大 = np.bincount(k.ravel()); 变 &= 大[k] >= 40; 裁(B, 变, '护墙', 件, 层)
 if __name__ == '__main__':
-    件 = json.loads((OUT / '位置.json').read_text()); 旧 = dict(件['护墙']); a, 土 = 土底(4, 3800, 360); B = Board(3800, 560, 360, 560); B.a[...] = a; 重垒(B, 土); 变 = (B.a != a).any(-1); k, n = label(变, np.ones((3, 3))); 大 = np.bincount(k.ravel()); 变 &= 大[k] >= 40; 裁(B, 变, '护墙', 件, (旧['层'], 旧['over'])); (OUT / '位置.json').write_text(json.dumps(件, ensure_ascii=False, indent=1)); print(旧['镇'], 旧['大小'], '→', 件['护墙'])
+    件 = json.loads((OUT / '位置.json').read_text()); 旧 = dict(件['护墙']); 出墙(件, (旧['层'], 旧['over'])); (OUT / '位置.json').write_text(json.dumps(件, ensure_ascii=False, indent=1)); print(旧['镇'], 旧['大小'], '→', 件['护墙'])

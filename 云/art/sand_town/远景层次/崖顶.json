@@ -1,0 +1,17 @@
+{
+ "layer": "崖顶",
+ "pic": "res://art/jing/新/镇/崖顶.png",
+ "at": [
+  1712,
+  18
+ ],
+ "size": [
+  124,
+  122
+ ],
+ "over": [
+  "cliff",
+  1
+ ],
+ "look": "new"
+}

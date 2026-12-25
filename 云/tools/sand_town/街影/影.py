@@ -103,6 +103,25 @@ def 噪(X,Y,gx,gy,sd):
     return (f(i,j)*(1-a)+f(i+1,j)*a)*(1-b)+(f(i,j+1)*(1-a)+f(i+1,j+1)*a)*b-.5
 def 斜(x,段):
     q=时段[段]; rel=240-np.array([日x(v-240) for v in np.atleast_1d(x)],float); return q['斜']*rel/(np.abs(rel)+q['半'])
+def 矮影(形,斜_,步=1.25,最短=18,种=61):
+    """矮东西（高不到 30 格）的影子。照 压 算只剩十来格，太阳又差不多在正后方，就成了扣在脚下的倒影。所以单独拉长、斜够，越远越窄越碎。
+    形：轮廓，最下一行贴地。返回 (影, 离脚几成, 左边补了几列)，影的第一行是脚下第一行"""
+    h,w=形.shape; E=max(int(h*步),最短); 斜_=math.copysign(max(abs(斜_),1.05),斜_); 边=int(abs(斜_)*E)+6; e,x=np.mgrid[:E,:w+边*2]; f=e/(E-1); 心=w/2; 收=1-.42*f**1.3
+    n=噪(x+种*7,e*1.,9.,2.6,种); 从=(x-边-斜_*e+n*(1+5*f)-心)/收+心; 行=np.clip(np.round(h-1-f*(h-2)).astype(int),0,h-1); 列=np.round(从).astype(int)
+    v=(列>=0)&(列<w)&形[行,np.clip(列,0,w-1)]; return v&(噪(x-e*斜_+种,e*1.,7.,1.8,种+1)>-.62+.62*np.clip((f-.45)/.55,0,1)),f,边
+def 矮的(实,平,深,脚):
+    """从街上的东西里把单独立着、不到 30 格高的挑出来：[(轮廓, 左, 脚)]，并从 实 里去掉"""
+    from scipy.ndimage import label,find_objects
+    带=np.zeros_like(实); ys,xs=np.nonzero(平&(深==0)); f=脚[ys,xs]
+    for k in range(0,64): 带[np.clip(f-k,0,实.shape[0]-1),xs]=True
+    底=np.full(实.shape[1],-1); out=[]; 号,_=label(实&带)
+    for i,(sy,sx) in enumerate(find_objects(号),1):
+        m=号[sy,sx]==i; w=m.shape[1]; 列=xs[(xs>=sx.start)&(xs<sx.stop)&(np.abs(f-sy.stop)<12)]
+        if w<14 or w>70 or len(列)<w*.8: continue
+        脚_=int(np.median(脚[ys,xs][(xs>=sx.start)&(xs<sx.stop)&(np.abs(f-sy.stop)<12)])); 高=脚_-sy.start
+        if not 9<=高<30 or m[-min(5,len(m)):].any(0).mean()<.6: continue
+        实[sy,sx]&=~m; out.append((m[:高+1] if 高+1<=len(m) else np.pad(m,((0,高+1-len(m)),(0,0)),'edge'),sx.start,脚_))
+    return out
 def 死影(T,a,平,深,脚厚,件,段):
     """返回每个像素暗几档：0 / 1（房子、棚底下）/ 2（柱子、货、摊腿）"""
     脚,厚=脚厚; H,W=平.shape; q=时段[段]; 实=块里的(T,(H,W)); 顶=np.zeros((H,W),bool); 布=顶.copy()
@@ -111,6 +130,7 @@ def 死影(T,a,平,深,脚厚,件,段):
         if y1<=y0 or x1<=x0: continue
         (顶 if 类=='墙' else 实)[y0:y1,x0:x1]|=m[y0-y:y1-y,x0-x:x1-x]
         if 类=='布': 布[y0:y1,x0:x1]|=m[y0-y:y1-y,x0-x:x1-x]
+    矮=矮的(实,平&~是石(np.arange(W)[None]+T.X0,np.arange(H)[:,None]+T.Y0),深,脚)
     ys,xs=np.nonzero(平); e=深[ys,xs]; f=脚[ys,xs]; 列=np.arange(W); 斜_=斜(列[::1]+T.X0,段)[xs]; wx=xs+T.X0
     晃=噪(wx,e*1.,13.,3.4,41); 从=xs-斜_*e+晃*(1.2+.35*e)
     def 取(M,x,y): x=np.clip(np.round(x).astype(int),0,W-1); y=np.clip(np.round(y).astype(int),0,H-1); return M[y,x]
@@ -131,7 +151,14 @@ def 死影(T,a,平,深,脚厚,件,段):
     for h in range(26,251):
         有=np.where(墙_,取(顶,X_,F_-h),取(实,X_,F_-h)&取(实,X_-9,F_-h)&取(实,X_+9,F_-h)); 顶高=np.where(有&~完,h,顶高); 末=np.where(有&~完,h+10,末); 完|=h>末
     for x_,f_,h in zip(X_,F_,顶高): 棚图[max(f_-h,0):f_+3,x_]=h>0
-    S=np.zeros((H,W),np.uint8); S[ys,xs]=np.where(硬,2,np.where(软,1,0)); return S
+    S=np.zeros((H,W),np.uint8); S[ys,xs]=np.where(硬,2,np.where(软,1,0))
+    for m,x0,f0 in 矮:
+        s,_,边=矮影(m,float(斜(x0+m.shape[1]/2+T.X0,段)[0]),种=61+x0%30)
+        print('矮',段,(x0+T.X0,f0+T.Y0),'宽高',m.shape[::-1])
+        for e in range(len(s)):
+            y=f0+1+e; c=np.nonzero(s[e])[0]+x0-边; c=c[(c>=0)&(c<W)]
+            if y<H: c=c[平[y,c]&(脚[y,c]>f0-12)]; S[y,c]=2
+    return S
 def 填满(S,平):
     """人影到哪儿停：有影子的地方连同漏在里头的小块太阳。小洞里不落人影，不然像一滴一滴的"""
     m=np.pad(S>0,9); f=lambda q,n,o: np.array(Image.fromarray(q).filter(o(n))); m=f(f(m,9,ImageFilter.MaxFilter),9,ImageFilter.MinFilter)[9:-9,9:-9]; return m&平

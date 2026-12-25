@@ -480,7 +480,7 @@
   {"layer": "渠_后门", "pic": "res://art/jing/新/渠/后门.png", "at": [1641, -1051], "size": [155, 81], "over": ["cliff", 1], "look": "new"},
   {"layer": "渠_火苗", "pic": "res://art/jing/新/渠/火苗_0.png", "at": [1676, -1017], "size": [5, 7], "over": ["main", 7], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},
   {"layer": "渠_陶坡", "pic": "res://art/jing/新/渠/陶坡.png", "at": [2311, -1130], "size": [295, 170], "over": ["main", 8], "look": "new"},
-  {"layer": "渠_护墙", "pic": "res://art/jing/新/渠/护墙.png", "at": [4500, -1176], "size": [256, 143], "over": ["main", 8], "look": "new"},
+  {"layer": "渠_护墙", "pic": "res://art/jing/新/渠/护墙.png", "at": [4502, -1176], "size": [240, 146], "over": ["main", 8], "look": "new"},
   {"layer": "渠_菜圃", "pic": "res://art/jing/新/渠/菜圃.png", "at": [2400, -1237], "size": [152, 100], "over": ["cliff", 1], "look": "new"},
   {"layer": "渠_圆印", "pic": "res://art/jing/新/渠/圆印.png", "at": [3484, -1256], "size": [96, 89], "over": ["cliff", 1], "look": "new"},
   {"layer": "渠_陶槽", "pic": "res://art/jing/新/渠/陶槽.png", "at": [4245, -1281], "size": [123, 101], "over": ["cliff", 1], "look": "new"},

@@ -1,7 +1,7 @@
 extends Node2D
 ## 《云》Steam 版入口：管区域、镜头、门、flag 和提示。有哪些星球、区域，门怎么连，都在 data/world.json。
 ##
-## 键位：←/→ 或 A/D 走，Shift 快走，空格 / Z / K 跳，↑/↓ 或 W/S 爬梯，平台上 ↓ 落下去，X / J 躲（章鱼怪），E 进门（没梯子时 ↑ 也行），Q 操作开关，B 看包，
+## 键位：←/→ 或 A/D 走，Shift 快走，空格 / Z / K 跳，↑/↓ 或 W/S 爬梯，平台上 ↓ 落下去，X / J 躲（章鱼怪），E 进门（没梯子时 ↑ 也行），E 操作机关（挨着别的事时是 Q），B 看包，
 ## Tab 换路牌语言（中 / 英 / 法）。
 ## 启动参数（放在 -- 后面）：--planet=sand 陶瓦镇的「槐树下」，--planet=canyon 旧的谷底（不写 = 雪原）；--area=<id> 从哪个区域开始，--entry=<节点>；
 ## --look=chen / octo 换主角的样子；--part=noon 一天里的哪一段（现在只有晌午）；--nopatrol 不放巡逻的人；
@@ -537,6 +537,7 @@ func _process(dt: float) -> void:
 	var k := 1.0 - exp(-dt / CAM_SMOOTH)
 	cam_pos = cam_pos.lerp(_cam_target(), k)
 	_apply_cam(dt)
+	var act_with := _act_key               # 上一帧按哪个键：跟前那件东西这一帧刚被 E 拿走，不能又去拉机关
 	_update_prompt()
 	if busy or player.sim_on or player.locked or player.stun > 0.0: return
 	if Input.is_action_just_pressed("lang"):
@@ -548,7 +549,7 @@ func _process(dt: float) -> void:
 	if wants_door and not door.is_empty() and player.state != "air":
 		if allowed(door.requires) and area_exists(door.to): go(door)
 	var act: Dictionary = area.action_near(player.position)
-	if Input.is_action_just_pressed("use") and not act.is_empty():
+	if (Input.is_action_just_pressed("use") or act_with == "interact" and Input.is_action_just_pressed("interact")) and not act.is_empty():
 		if act.kind == "": set_flag(act.flag, not flag(act.flag))
 		elif player.state == "ground": area.opens.press(act)
 
@@ -578,7 +579,7 @@ func hint_text() -> String:
 	if area.has_node("拉坯") and area.get_node("拉坯").quiet(): return ""          # 站在转盘跟前、扶着泥，一个字都不出
 	var out := PackedStringArray()
 	if player.look.can_hide():
-		if player.look.hide_state() == player.look.HIDDEN: return word("hint_hidden")
+		if player.look.hide_state() == player.look.HIDDEN: return "   ".join(PackedStringArray([word("hint_hidden")]) + (area.get_node("排队的罐子").hints() if area.has_node("排队的罐子") else PackedStringArray()))          # 变成罐子排着队，也能伸手
 		out.append(word("hint_free"))
 	var down: String = player.down_does()
 	if down != "": out.append(word("hint_" + ("fork" if down == "cross" else down)))
@@ -597,16 +598,33 @@ func hint_text() -> String:
 		if full >= 0: out.remove_at(full)
 	return "   ".join(out)
 
+## 机关平常按 E。跟前还有别的事也按 E（进门、摊子、捡东西），就让给那件，机关改按 Q。Q 在哪儿都一直能用，只是不写出来
+var _act_key := ""
+
+const E_THINGS := ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "菜窖的手", "一碗热面", "缸婆的铃", "客栈的铺盖"]
+
+func _e_taken() -> bool:
+	if not gate_now().is_empty() or not area.door_near(player.position).is_empty() or not people.law.hints().is_empty(): return true
+	if area.town and area.town.door_at(player.feet()) != "": return true
+	if area.has_node("看包") and area.get_node("看包")._by() >= 0: return true
+	return E_THINGS.any(func(n: String) -> bool: return area.has_node(n) and not area.get_node(n).hints().is_empty())
+
+## 按住的那几件（推缸、抬板子、打结、拽绳子）：两个键哪个按着都算
+func act_held() -> bool:
+	return player._held("interact") or player._held("use")
+
 func _update_prompt() -> void:
 	var lines := PackedStringArray()
 	var d: Dictionary = area.door_near(player.position)
 	if not d.is_empty(): lines.append(_door_label(d))
 	var a: Dictionary = area.action_near(player.position)
+	_act_key = "" if a.is_empty() else "use" if _e_taken() else "interact"
+	var key := "Q  " if _act_key == "use" else "E  "
 	if not a.is_empty() and a.kind != "":
 		var why: String = area.opens.why_not(a, player.position)
 		if why == "side" and a.get("reel") and not a.get("tried", false): why = "try"         # 堵着的那头也能按：东西晃一下，这才知道得从另一头来
-		lines.append("Q  " + word(a.kind) if why == "" else "Q  " + word("wrong_try") if why == "try" else word("wrong_side" if why == "side" else why))
-	elif not a.is_empty(): lines.append("Q  " + word(a.flag) + ("  ON" if flag(a.flag) else ""))
+		lines.append(key + word(a.kind) if why == "" else key + word("wrong_try") if why == "try" else word("wrong_side" if why == "side" else why))
+	elif not a.is_empty(): lines.append(key + word(a.flag) + ("  ON" if flag(a.flag) else ""))
 	hint.text = hint_text()
 	hint.visible = not hint.text.is_empty() and not busy
 	if lines.is_empty() or busy or player.locked or player.frozen:

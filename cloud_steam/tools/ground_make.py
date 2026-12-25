@@ -57,6 +57,7 @@ def edge(alpha, at, y):
         for d in sorted(range(-NEAR, NEAR + 1), key=abs):
             r = base + d
             if 2 <= r < h - 2 and alpha[r, cx] and alpha[r + 1, cx] and not alpha[r - 1, cx] and not alpha[r - 2, cx]:
+                if NEW and d > 0 and alpha[max(base, 0):r, cx].any(): break          # 中间隔着一层实的：那是板子底下的东西，不是脚下的地
                 out[x] = r + at[1] - y[x]
                 break
     return out
@@ -107,6 +108,33 @@ def flat(top):
     return np.min([pad[k:n + k] for k in range(5)], 0)
 
 
+def shelf(imgs, bodies, y, on, off):
+    """板子上摆着东西的那几列找不到板子的边，会找到板子底下的屋顶去。两边都贴着路、房子自己那张图在路这一行是实的，就还是板子"""
+    k = 0
+    while k < len(on):
+        e = k
+        while e < len(on) and off[e] >= 5: e += 1
+        if e == k: k += 1; continue
+        side = [off[max(k - 4, 0):k], off[e:e + 4]]
+        solid = lambda x: any(0 <= x - at[0] < a.shape[1] and 0 <= int(round(y[x])) + 1 - at[1] < a.shape[0] and a[int(round(y[x])) + 1 - at[1], x - at[0], 3] > 127 for a, at in bodies)
+        if all((abs(s) <= 2).any() for s in side) and np.mean([solid(x) for x in on[k:e]]) > .8: off[k:e] = 0
+        k = e
+    return off
+
+
+def things(off):
+    """平台上摆的罐子、铺盖不是地：高出三格以上、不到 25 列宽、两边都贴着路（或者到头了）的，抹平"""
+    k = 0
+    while k < len(off):
+        e = k
+        while e < len(off) and off[e] <= -2.5: e += 1
+        if e == k: k += 1; continue
+        side = [off[max(k - 4, 0):k], off[e:e + 4]]
+        if e - k < 25 and all(len(s) == 0 or (np.isnan(s) | (abs(s) <= 2)).any() for s in side): off[k:e] = 0
+        k = e
+    return off
+
+
 def brink(imgs, pic, y, on, off):
     """路的两头外面：图上还能踩几像素才到边（木板、屋脊的头）；一直是实的、或者出了这张图，写 -1"""
     a, at = pic
@@ -127,11 +155,13 @@ def brink(imgs, pic, y, on, off):
 
 
 def measure(block, walk):
+    bodies = []
     imgs, moves = [], hang_rest.block(block, walk["size"]) if NEW else None
     for f, at, room in pics(block, walk):
         im = Image.open(f).convert("RGBA")
         if moves is not None and f.stem == "main": im.alpha_composite(moves.crop((*at, at[0] + im.width, at[1] + im.height)))      # 吊桥、梯子、码头板不在图里，由 scripts/hang.gd 画，拼回去量
         imgs.append((np.array(im), at, room))
+        if f.stem == "屋身": bodies.append((imgs[-1][0], at))
     flats = hang_rest.flats(block) if NEW else []
     wide, tall = int(walk["size"][0]), int(walk["size"][1])
     out = {}
@@ -151,6 +181,8 @@ def measure(block, walk):
         off, hide = np.full(len(on), np.nan), None
         for _, _, e in sorted(found, key=lambda q: q[0]):       # 最贴的那张图先说了算，它没有的列再问下一张
             off = np.where(np.isnan(off), e, off)
+        if NEW: off = shelf(imgs, bodies, y, on, off)
+        if NEW and p["kind"] == "platform": off = things(off)
         ends = [-1, -1] if not found else brink(imgs, min(found, key=lambda q: q[0])[1], y, on, off)
         if p["kind"] == "stairs" and np.nan_to_num(off).any() == 0:
             t = treads(imgs, y)

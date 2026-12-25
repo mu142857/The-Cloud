@@ -12,7 +12,7 @@ import moved
 ROOT = Path(__file__).resolve().parent.parent
 SRC, OUT = ROOT / "../云/art/sand_town/凉沟/傍晚", ROOT / "art/newlook/lianggou_dusk"
 read = lambda p: json.loads(p.read_text())
-D, G = read(SRC / "傍晚.json"), read(ROOT / "data/maps/sand_lg.json")["gou"]
+D, G = read(moved.held(SRC / "傍晚.json")), read(ROOT / "data/maps/sand_lg.json")["gou"]
 ROOMS = {h["id"]: f"{f.parent.name}/{h['id']}" for f in sorted((ROOT / "art/areas").glob("sand_lg_*/walk.json")) for h in read(f)["houses"]}
 used = set()
 
@@ -41,6 +41,8 @@ tones |= {q["n"]: "外" for q in G["out"] if q["n"] not in tones}
 EVE = read(ROOT / "data/sun.json")["时段"]["evening"]; mid = [round((a + b) / 2, 3) for a, b in zip(EVE["远"], EVE["景"])]
 own = {"望远": EVE["远"], "望中": mid, "望近": EVE["景"], "望檐": [round(v * k, 3) for v, k in zip(EVE["景"], (.97, .94, .93))]}
 tones |= {q["n"]: q["with_"] for q in G["way"]["layers"]}
+# 远崖底下豁口里的谷、瀑布、河（sand-key）：天跟旁边的亮缝一样暖，不跟着绿崖那档「远」，不然是一块灰粉
+own |= {"远谷": [0.91, 0.745, 0.53]}; tones |= {n: "远谷" for n in ("远谷", "远瀑", "远河") if n in day}
 # 十盏灯会晃的那份（sand-air 画的，云/art/sand_town/会动/灯/）：一格一格竖着排，第一格就是原来那张。茶灶那盏照拆出去会晃的茶棚重画过，放在茶罐前面
 FLAME = {q["n"]: q for q in read(SRC.parent.parent / "会动/灯/灯.json")}
 
@@ -54,7 +56,9 @@ lamps = [lamp(q) | ({"fades": ROOMS[q["屋"]]} if q["屋"] else {}) for q in D["
 # 三家屋里：和白天那张一样大、一个轮廓，盖在它上面，进了那间屋才露（scripts/lianggou.gd 当灯一样管，露不露反过来）。次序：屋 → 水光 → 小东西 → 人 → 前墙
 WALK = {f.parent.name: read(f) for f in (ROOT / "art/areas").glob("sand_lg_*/walk.json")}
 pile = {}                                            # 白天是哪张图 → 傍晚画成几张。桌上的葱白天画在桌子那张里，傍晚分开给的，拼回去
-for q in D["屋里"]: pile.setdefault((q["屋"], {"件_桌上的葱": "件_葱家的小桌"}.get(q["顶掉"], q["顶掉"])), []).append(q)
+for q in D["屋里"]:
+    if q["顶掉"] == "火苗": lamps.append(dict(n=q["图"][:-4], pic=take(q["图"], [q["size"][0], q["size"][1] * q["cells"]]), size=q["size"], cells=q["cells"], at=q["at"], z=["main", 3], ms=q["ms"], room=ROOMS[q["屋"]])); continue      # 屋里那盏小油灯的火，盖在屋子那张上面
+    pile.setdefault((q["屋"], {"件_桌上的葱": "件_葱家的小桌"}.get(q["顶掉"], q["顶掉"])), []).append(q)
 for (h, over), qs in pile.items():
     b = ROOMS[h].split("/")[0]
     d = next(p for p in WALK[b]["houses" if over == "室内" else "props"] if p["id"] == (h if over == "室内" else over[2:]))
@@ -63,7 +67,7 @@ for (h, over), qs in pile.items():
     at = [d["at"][i] + block["at"][i] - G["at"][i] for i in (0, 1)]
     im = Image.new("RGBA", old.size)
     for q in qs:
-        one = Image.open(SRC / q["图"]).convert("RGBA")
+        one = Image.open(moved.held(SRC / q["图"])).convert("RGBA")
         assert list(one.size) == q["size"], q
         im.alpha_composite(one, (q["at"][0] - at[0], q["at"][1] - at[1]))
     assert im.getchannel("A").tobytes() == old.getchannel("A").tobytes(), f"{h} 的 {over}：傍晚和白天的轮廓对不上"

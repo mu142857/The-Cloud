@@ -118,7 +118,7 @@ func _untie() -> void:
 func _tie_on(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	var q: Dictionary = _tying.a.spec.tie
-	if not p._held("use") or p.state != "ground" or p.carried or p.stun > 0.0 or main.busy or p.look.disguised() or _on_rope() == null or _on_rope().state != 0 or ["left", "right", "jump", "hide"].any(p._held):
+	if not main.act_held() or p.state != "ground" or p.carried or p.stun > 0.0 or main.busy or p.look.disguised() or _on_rope() == null or _on_rope().state != 0 or ["left", "right", "jump", "hide"].any(p._held):
 		_untie()
 		return
 	var was: float = _tying.t

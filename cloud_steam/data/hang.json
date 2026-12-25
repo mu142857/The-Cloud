@@ -7,5 +7,6 @@
  "码头": {"press": 2.0, "wide": 40.0, "freq": 5.0, "damp": 0.24, "land": 0.08, "spread": 46.0, "speed": 420.0, "most": 3.0, "crumbs": 6},
  "吊棚": {"sink": 2.0, "freq": 1.6, "damp": 0.22, "land": 0.045, "most": 4.0, "sway": 5.0, "side": 0.8, "side_damp": 0.10, "wide": 3.0},
  "树枝": {"most": 4.0, "press": 2.6, "freq": 1.9, "damp": 0.12, "land": 0.05, "bow": 1.4, "leaf_freq": 4.2, "leaf_damp": 0.10, "leaf": 0.055, "fall": 17.0, "lie": 1.6},
+ "吊着": {"reach": 72.0, "air": 0.6, "damp": 0.11, "soft_damp": 0.2, "wide": 60.0, "shake": 0.5, "again": 0.35},
  "吊灯": {"freq": 1.1, "damp": 0.07, "pass": 0.10, "shake": 0.016, "most": 4.0}
 }

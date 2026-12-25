@@ -1,5 +1,5 @@
-"""屋里走一遍。第 1 轮：茶馆、敲鼓的家、布庄；第 2 轮：药铺、赶集客栈、面铺。只重出这几间的「室内」和碰了会动的东西，外墙一张不碰。
-python 屋里走一遍.py      全部；加 一 / 二 / 三 只出那一轮。出到 art/sand_town/沙漠房子/待审/屋里/：<屋>/室内.png、东西/<名>.png、件.json
+"""屋里走一遍。第 1 轮：茶馆、敲鼓的家、布庄；第 2 轮：药铺、赶集客栈、面铺；第 3 轮：瓦匠家、拉坯铺、车马店；第 4 轮：漂姐家、赶鸟人家、驼叔家、粮水铺、通铺、粮行、老瘪的棚。只重出这几间的「室内」和碰了会动的东西，外墙一张不碰。
+python 屋里走一遍.py      全部；加 一 / 二 / 三 / 四 只出那一轮。出到 art/sand_town/沙漠房子/待审/屋里/：<屋>/室内.png、东西/<名>.png、件.json
 墙画在 集市_尾.茶馆里、集市_街.鼓家里 / 布庄里。屋顶、桥挡住的缺口照 成品/<屋>/室内.png 留。
 过了审：室内 拷进 成品/<屋>/，重跑 踩上去会动/拆屋里.py（梯子要从新图里再抠一遍），再装图。"""
 import sys,json; sys.dont_write_bytecode=True
@@ -14,6 +14,7 @@ def 东西(名,屋_,块,x,y,w,H,seed,动,说):
 def 画屋(要):
     for i,(f,角) in 要.items():
         J=json.loads((家/f'成品/{i}/说明.json').read_text()); 旧=np.array(_I.open(家/f'成品/{i}/室内.png').convert('RGBA')); a=f(); x,y=J['at'][0]-角[0],J['at'][1]-角[1]; h,w=旧.shape[:2]; a=a[y:y+h,x:x+w].copy(); a[旧[...,3]==0]=0; 缺=(旧[...,3]>0)&(a[...,3]==0); a[缺]=旧[缺]
+        if i=='药铺_yao': a[78:85,22:29]=旧[78:85,22:29]                    # 桌上的捣药罐：亮边朝窗，照成品那只
         if i=='cha': m=(a[...,:3]==(252,242,208)).all(-1)&(a[...,3]>127); a=窗光.paint(a,m,窗光.FAR['街'])       # 东墙那扇窗 sand-touch 画过木框，重出以后得照它的再画一遍，不然退回一块白
         (出_/i).mkdir(parents=True,exist_ok=True); _I.fromarray(a).save(出_/i/'室内.png'); print(i,a.shape,'补',int(缺.sum()),'改了',int(np.any(a!=旧,axis=2).sum()))
 def 画面铺():
@@ -22,7 +23,7 @@ def 画面铺():
     _I.fromarray(o['室内']).save(出_/'mian/磨前_室内.png')
     for n,b in(('室内',a),('漏光',o['漏光'])): 旧=np.array(_I.open(家/f'成品/mian/{n}.png').convert('RGBA')); print('mian',n,'改了',int(np.any(b!=旧,axis=2).sum()),'轮廓',int(((b[...,3]>0)!=(旧[...,3]>0)).sum())); _I.fromarray(b).save(出_/f'mian/{n}.png')
 def 存屋(i,a):
-    旧=np.array(_I.open(家/f'成品/{i}/室内.png').convert('RGBA')); (出_/i).mkdir(parents=True,exist_ok=True); print(i,'改了',int(np.any(a!=旧,axis=2).sum()),'轮廓',int(((a[...,3]>0)!=(旧[...,3]>0)).sum())); _I.fromarray(a).save(出_/i/'室内.png')
+    旧=np.array(_I.open(家/f'成品/{i}/室内.png').convert('RGBA')); a=a.copy(); a[旧[...,3]==0]=0; 缺=(旧[...,3]>0)&(a[...,3]==0); a[缺]=旧[缺]; (出_/i).mkdir(parents=True,exist_ok=True); print(i,'改了',int(np.any(a!=旧,axis=2).sum()),'轮廓',int(((a[...,3]>0)!=(旧[...,3]>0)).sum())); _I.fromarray(a).save(出_/i/'室内.png')
 def 画瓦匠家():
     import 细_下街二 as 下; 存屋('yan',下.瓦()[0]['室内'])
 def 画拉坯铺():
@@ -30,6 +31,9 @@ def 画拉坯铺():
     import 细_下街一 as 下, 磨_街 as 磨; o,_=下.坯(); 存屋('pi',磨.斜光(磨.压里('pi',o['室内']))); _I.fromarray(o['室内']).save(出_/'pi/磨前_室内.png')
 def 画车马店():
     import 细_车马 as 车; 存屋('che',车.ALL['che']()[0]['室内'])
+def 画镇上五间():
+    import 细_上街 as 上, 细_下街二 as 下; [存屋(h,(下 if h=='pu' else 上).ALL[h]()[0]['室内']) for h in('piao','shu','tuo','liang','pu')]
+屋四={'liang2':(东_.粮行里,(10934,594)),'bie':(尾.老瘪里,(10374,1296))}
 def 画小灯():
     """客栈床头小灯那张图连着背后的墙一起画，墙换了就得照新墙重出。只出这一张；铺盖和窗里的天不用动。"""
     import tempfile,shutil,客栈铺盖 as 盖; T=Path(tempfile.mkdtemp()); shutil.copy(家/'成品/zhan/屋身.png',T/'屋身.png'); shutil.copy(出_/'zhan/室内.png',T/'室内.png'); 留=盖.前.出,盖.前.件; 盖.屋=T; 盖.前.出=出_/'zhan'; 盖.前.件={}; 盖.灯(); 盖.前.出,盖.前.件=留; shutil.rmtree(T)
@@ -84,8 +88,8 @@ def 画东西():
     @东西('风口上的布条','che','sand_zhenxi',-711+1960,299,14,26,709,'街_吊布','拴在井道风口木棂上的布条，看今天有没有风。她走过去，条子往外飘')
     def _(h):
         X,Y=h.X,h.Y
-        for x,w,L,k,v in((2,3,19,'布粉',.40),(7,2,24,'布麻',.46),(11,3,16,'布红',.34)):
+        for x,w,L,k,v in((2,3,19,'布粉',.40),(7,2,24,'布麻',.46),(11,3,16,'布红',.25)):
             c=x+.7*np.sin(Y*.30+x); q=(Y>=0)&(Y<=L-(X-c)*1.2)&(np.abs(X-c)<=w/2); h.put(q,k,v+.04*np.sin(Y*.5+x)-.03*(X-c),True,True); h.dv(q&(Y<2),-.10)
 if __name__=='__main__':
-    做=dict(一=(),二=(画小灯,画面铺),三=(画瓦匠家,画拉坯铺,画车马店)); 轮=[q for q in 做 if q in sys.argv] or list(做); 做=[f for q in 轮 for f in 做[q]]; 屋={**(屋一 if '一' in 轮 else {}),**(屋 if '二' in 轮 else {})}
+    做=dict(一=(),二=(画小灯,画面铺),三=(画瓦匠家,画拉坯铺,画车马店),四=(画镇上五间,)); 轮=[q for q in 做 if q in sys.argv] or list(做); 做=[f for q in 轮 for f in 做[q]]; 屋={**(屋一 if '一' in 轮 else {}),**(屋 if '二' in 轮 else {}),**(屋四 if '四' in 轮 else {})}
     出_.mkdir(parents=True,exist_ok=True); 画屋(屋); [f() for f in 做]; 画东西(); (出_/'件.json').write_text(json.dumps(dict(_说明='at 是左上角。集市的是 集市.json 那一套坐标，面铺那件是 sand_huaishu 块里的坐标。动 = data/touch.json 里的哪一种',件=件_),ensure_ascii=False,indent=1)); print(list(件_))

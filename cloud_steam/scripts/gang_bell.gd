@@ -1,6 +1,8 @@
 extends Node2D
 ## 铜铃给缸婆。大耳朵清了以后，包里的铜铃没别的用处，她要：站到她跟前按 E，她从裂缝里伸手接过去，给四串陶片（economy.json 里写好的价，这里只叫 eco.sell）。设计 → ../云/docs/砂岩星球/做法_铜铃给缸婆.md
 ## 给过以后（存档 gang_bell_given）她每数完一遍，停一下，举着铃摇一下。下午她不数，光伸手，就不响。
+## 没有铃的时候，她数两遍，拿陶片敲一下缸，闷的，愣一下，又从头数：看得出她想要个响。
+## 包里有铃、从她身前走过：铃在包里叮一声，她停下手，从裂缝里把手伸出来摊着，手指勾两下；走开就缩回去。摊着的时候按 E 就给她。
 ## 老瘪要是坐在她旁边（换地方的日子，晌午），铃一响，触角弹开竖着听两秒。
 ## 图全是现成的：接铃用 reach，摇铃是举着陶片的两格来回放，铃是包里那张小图。main.gd 的 load_area() 里建。
 
@@ -19,6 +21,13 @@ const CRACK := Vector2(8, -14)            # 裂缝口，陶片从这儿出来
 const TAKE := [0.55, 0.9, 1.65]           # 铃飞出去、落到手心、收进缸里
 const PAY := 1.75                         # 头一串陶片什么时候出来
 const FLY := 0.35
+const TAP := [[7, 2], [5, 1], [7, 2], [5, 1], [7, 2], [1, 8]]      # 敲缸两下，再举着陶片愣住
+const TAPS := [0.2, 0.5]                  # 第几秒敲上
+const NOTICE := [-30.0, 86.0]             # 她身前多远就伸手，比递得到的宽一圈
+const OUT := [14, 14, 10, 10, 11]         # 手伸出来的几格，一格 0.1 秒
+const CURL := [12, 12, 12, 12, 13, 12, 13, 12, 12, 12, 12, 12, 12, 12]      # 摊着，勾两下
+const BACK := [11, 10, 14, 14]
+const STOP := 0.3                         # 铃叮一声，过多久她才停手
 
 var area: Node2D
 var main: Node
@@ -34,6 +43,11 @@ var _swing: Vector2 = Vector2.ZERO        # 铃歪多少、多快
 var _ears: Node2D                         # 正竖着触角听的老瘪
 var _ears_t: float = 0.0
 var _voice: AudioStreamPlayer
+var _palm: float = -1.0                   # 手伸出来几秒了，-1 = 没伸
+var _back: float = -1.0                   # 缩回去几秒了
+var _tap: float = -1.0                    # 敲缸敲了几秒
+var _held_out: bool = false               # 递的时候她手已经摊着
+var _rounds: int = 0                      # 没有铃的时候数了几遍
 
 func _ready() -> void:
 	area = get_parent() as Node2D
@@ -60,6 +74,9 @@ func _find() -> void:
 	_ring = -1.0
 	_give = -1.0
 	_speak = -1.0
+	_palm = -1.0
+	_back = -1.0
+	_tap = -1.0
 	for n in main.residents:                                   # 不写类型：里头可能有刚收走的
 		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == HER: her = n
 
@@ -69,8 +86,18 @@ func _same_room() -> bool:
 	if not her.spec.has("house"): return not area.town.indoors(f)
 	return area.town.indoors(f) and absf(f.x - her.position.x) < HEAR and absf(f.y - her.position.y) < 60.0
 
+## 包里有铃，也还没给过
+func _offers() -> bool:
+	return is_instance_valid(her) and _give < 0.0 and not main.flag(FLAG) and main.flag("ear_gone") and law.eco.count(WHAT) > 0
+
+## 从她身前走过
+func _passing() -> bool:
+	if not _offers() or main.busy or main.player.carried or main.player.look.disguised(): return false
+	var d: Vector2 = main.player.feet() - her.position
+	return absf(d.y) < 24.0 and d.x * her.facing > NOTICE[0] and d.x * her.facing < NOTICE[1] and _same_room()
+
 func near() -> bool:
-	if not is_instance_valid(her) or _give >= 0.0 or main.flag(FLAG) or not main.flag("ear_gone") or law.eco.count(WHAT) < 1: return false
+	if not _offers(): return false
 	var p: CharacterBody2D = main.player
 	if main.busy or p.state != "ground" or p.locked or p.frozen or p.carried or p.stun > 0.0 or p.look.disguised(): return false
 	var d: Vector2 = p.feet() - her.position
@@ -84,11 +111,18 @@ func _hand_it() -> void:
 	var got: Dictionary = law.eco.sell("gangpo", WHAT, false, true)
 	if not got.ok: return
 	main.open_up(FLAG)
-	_give = 0.0
+	var ready: bool = _palm >= OUT.size() * 0.1                     # 手已经摊着了：不缩回去重来，铃直接飞过去
+	_give = 0.3 if ready else 0.0
 	_ring = -1.0
+	_palm = -1.0
+	_back = -1.0
+	_tap = -1.0
 	_paid = int(got.paid.get("shard", 0))
-	her._jolt = []
-	her.lead("reach", her.facing)
+	_held_out = ready
+	if ready: her.startle([[12, 99]], 0.0)
+	else:
+		her._jolt = []
+		her.lead("reach", her.facing)
 	if absf(her.position.x - main.player.position.x) > 4.0: main.player.facing = 1 if her.position.x > main.player.position.x else -1
 
 func _physics_process(dt: float) -> void:
@@ -109,7 +143,18 @@ func _physics_process(dt: float) -> void:
 		if _speak < 0.0 and is_instance_valid(law.pickings): law.pickings.say(her, main.word("gang_bell"))
 	var now: int = her.step
 	if main.flag(FLAG) and _give < 0.0 and _step == her.ACT and now == her.IDLE and str(her.spec.get("act", "")) == "count" and her.led.is_empty(): _shake()      # 数完一遍
+	elif not main.flag(FLAG) and _give < 0.0 and _palm < 0.0 and _step == her.ACT and now == her.IDLE and str(her.spec.get("act", "")) == "count" and her.led.is_empty():
+		_rounds += 1
+		if _rounds % 2 == 0:
+			_tap = 0.0
+			her.startle(TAP, 0.0)
 	_step = now
+	if _tap >= 0.0:
+		var before: float = _tap
+		_tap += dt
+		for beat: float in TAPS: if before < beat and _tap >= beat: _thump()
+		if _tap > 1.8 or her._jolt.is_empty(): _tap = -1.0
+	_hand_out(dt)
 	if _ring >= 0.0:
 		var was: float = _ring
 		_ring += dt
@@ -120,6 +165,42 @@ func _physics_process(dt: float) -> void:
 	_swing.y += (-324.0 * _swing.x - 5.0 * _swing.y) * dt         # 小铃，一秒来回三下
 	_swing.x = clampf(_swing.x + _swing.y * dt, -0.8, 0.8)
 	queue_redraw()
+
+## 铃叮一声，她停下手，把手伸出来摊着；走开了再缩回去
+func _hand_out(dt: float) -> void:
+	if _give >= 0.0: return
+	if _passing() and _back < 0.0:
+		if _palm < 0.0:
+			_palm = -STOP
+			_tap = -1.0
+			_chime()
+			return
+	elif _palm > -1.0 and _back < 0.0:
+		if _palm < 0.0: _palm = -1.0                                 # 手还没伸，人已经走了
+		else: _back = 0.0
+	if _back >= 0.0:
+		_back += dt
+		var k: int = int(_back * 10.0)
+		if k < BACK.size(): return her.startle([[BACK[k], 99]], 0.0)
+		_back = -1.0
+		_palm = -1.0
+		her._jolt = []
+		her._next(her.IDLE)
+		return
+	if _palm <= -1.0: return
+	_palm += dt
+	if _palm < 0.0: return
+	var i: int = int(_palm * 10.0)
+	her.startle([[OUT[i] if i < OUT.size() else CURL[(i - OUT.size()) % CURL.size()], 99]], 0.0)
+
+## 铃在包里晃了一下，很轻
+func _chime() -> void:
+	if _voice == null: return
+	_voice.volume_db = LOUD - 6.0
+	_voice.play()
+
+func _thump() -> void:
+	if main.player.feet().distance_to(her.position) < HEAR * 0.7 and _same_room(): law.sfx("jar_thump")
 
 func _shake() -> void:
 	_ring = 0.0
@@ -155,6 +236,12 @@ func _let_go() -> void:
 func _giving(dt: float) -> void:
 	var was: float = _give
 	_give += dt
+	if _held_out and _give >= 0.6:                              # 摊着的那一格接得上，从那儿往下放
+		_held_out = false
+		her._jolt = []
+		her.lead("reach", her.facing)
+		her.look.play("reach", her.facing, 0.0)
+		her.look._i = 6
 	if was < TAKE[1] and _give >= TAKE[1]: law.sfx("clay_bell")
 	for i in _paid: if was < PAY + 0.12 * i and _give >= PAY + 0.12 * i: law.sfx("pickup" if i == _paid - 1 else "pat")
 	if was < 2.0 and _give >= 2.0:

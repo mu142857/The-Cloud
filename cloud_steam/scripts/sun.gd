@@ -590,7 +590,7 @@ func _shadows(cam: Vector2) -> void:
 				p.y += up
 				var g0: float = b.ground.call(p.x - 10.0)
 				var g1: float = b.ground.call(p.x + 10.0)
-				if absf(g1 - g0) < 16.0: tilt = clampf((g1 - g0) / 20.0, -0.6, 0.6)          # 差太多的是台沿，不是坡
+				if absf(g1 - g0) < 24.0: tilt = clampf((g1 - g0) / 20.0, -1.0, 1.0)          # 差太多的是台沿，不是坡
 		elif b.slope.is_valid():
 			if absf(p.x - b.asked) > 6.0:
 				b.asked = p.x
@@ -623,7 +623,11 @@ func _shadows(cam: Vector2) -> void:
 			var ry := (3.6 if b.wide > 20.0 else 2.8) * small
 			var w := Color(rx, ry, (1.0 - long) * (1.0 - 0.35 * dark) * (1.0 - clampf(up / 130.0, 0.0, 0.5)) * fade * here, 0.0)
 			var q := p + Vector2(0, 1)
-			_quad(_flat_in.get_canvas_item() if b.stay else flat, null, PackedVector2Array([q + Vector2(-40, -2 - 40 * tilt), q + Vector2(40, -2 + 40 * tilt), q + Vector2(40, 5 + 40 * tilt), q + Vector2(-40, 5 - 40 * tilt)]),
+			if b.ground.is_valid():
+				for r in _under(b.ground, p, rx):
+					_quad(_flat_in.get_canvas_item() if b.stay else flat, null, PackedVector2Array([Vector2(p.x + r.x, r.z - 1), Vector2(p.x + r.y, r.z - 1), Vector2(p.x + r.y, r.z + 6), Vector2(p.x + r.x, r.z + 6)]),
+						PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(r.x, -2), Vector2(r.y, -2), Vector2(r.y, 5), Vector2(r.x, 5)]))
+			else: _quad(_flat_in.get_canvas_item() if b.stay else flat, null, PackedVector2Array([q + Vector2(-40, -2 - 40 * tilt), q + Vector2(40, -2 + 40 * tilt), q + Vector2(40, 5 + 40 * tilt), q + Vector2(-40, 5 - 40 * tilt)]),
 				PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(-40, -2), Vector2(40, -2), Vector2(40, 5), Vector2(-40, 5)]))
 	for i in range(_more.size() - 1, -1, -1):
 		if not _more[i].is_valid():
@@ -646,6 +650,24 @@ func _shadows(cam: Vector2) -> void:
 		for q in _more_wet[i].call():
 			var p: Vector2 = q[3]
 			_dip_at(q[0], q[2], p, p - home, q[2].x, Color(q[1].x, q[1].y, 1.0, 0.0), q[4], true)
+
+## 脚下那条短影子照着地铺：从脚心往两边一列一列走，一样高的几列是一段 (从第几列, 到第几列, 地)。台阶上一级一段，板子到头就断
+func _under(ground: Callable, p: Vector2, rx: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for way: int in [1, -1]:
+		var i := 0 if way > 0 else -1
+		var from := i
+		var at := p.y
+		while absf(i) <= rx + 1.0:
+			var g: float = ground.call(p.x + i)
+			if g == INF or absf(g - at) > 12.0: break
+			if roundf(g) != at:
+				if from != i: out.append(Vector3(from, i, at) if way > 0 else Vector3(i + 1, from + 1, at))
+				from = i
+				at = roundf(g)
+			i += way
+		if from != i: out.append(Vector3(from, i, at) if way > 0 else Vector3(i + 1, from + 1, at))
+	return out
 
 func _wet() -> Array:
 	return _on.values().filter(func(b): return b.has("water")).map(func(b): return b.water)

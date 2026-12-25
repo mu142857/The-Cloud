@@ -26,12 +26,28 @@ def 禁(v, y0, y1, 层_=None):
 褐 = {1.25: [lch(*c) for c in ((.19, .026, 62), (.235, .032, 64), (.285, .039, 66), (.34, .046, 69), (.40, .054, 73), (.68, .080, 92))], 1.6: [lch(*c) for c in ((.15, .020, 58), (.18, .025, 60), (.215, .030, 62), (.255, .036, 65), (.30, .042, 68), (.56, .068, 88))]}      # 明暗照 7.5 节；色相从酒红挪到湿树皮，酒红在绿沟里像血管
 绿 = {1.25: ((.19, .030, 116), (.23, .036, 116), (.27, .042, 115), (.31, .048, 114), (.355, .054, 112), (.40, .060, 110), (.46, .066, 108), (.56, .076, 106), (.70, .084, 104)), 1.6: ((.155, .024, 114), (.185, .029, 114), (.22, .035, 113), (.255, .041, 112), (.295, .046, 111), (.335, .051, 110), (.38, .056, 108), (.46, .064, 104), (.60, .074, 102))}
 def _叶画(L, x0, y0, x1, y1, sd): K, q = 窗画(L, x0, y0, x1, y1); K.GR = np.array([ramp(绿[L.v], 10)] * 4); Y_ = K.Ye(sd); Y_.famat = lambda x, y: 0; return K, q, Y_
-def 大叶(L, ls, sd=1, sun=1, dl=0.):
+def 齿边(形, z, r):
+    """叶边加锯齿：放大到几十像素的叶子，一条边就是一根直线，碰巧竖着就像刀切的。从叶谷往裂片的尖上走，走一段退一小步，最后一齿就是叶尖。形 是单位坐标，z 是半张叶子多长（像素）"""
+    远 = [np.hypot(u, v) for u, v in 形]; N = len(形); 尖 = [远[k] >= 远[k - 1] and 远[k] >= 远[(k + 1) % N] and 远[k] > .5 for k in range(N)]
+    形 = [(u * (1 + r.uniform(.8, 2.0) / z / 远[k]), v * (1 + r.uniform(.8, 2.0) / z / 远[k])) if 尖[k] else (u, v) for k, (u, v) in enumerate(形)]; 出 = []
+    for k, ((a, b), (c, d)) in enumerate(zip(形, 形[1:] + 形[:1])):
+        长 = np.hypot(c - a, d - b) * z; 出.append((a, b)); n = int(round((长 - 3.5) / 10.))
+        if n < 1: continue
+        nx, ny = (d - b) * z / 长, -(c - a) * z / 长
+        if nx * (a + c) + ny * (b + d - .3) < 0: nx, ny = -nx, -ny                          # 朝外
+        顺 = 远[(k + 1) % N] >= 远[k]; 齿 = []; 位 = (np.arange(n) + .5 + r.uniform(-.22, .22, n)) / n * .8 + .02
+        for t in 位: 高_, 低 = r.uniform(.5, 1.5), r.uniform(1.2, 2.8); 齿 += [(t, 高_), (t + 2.4 / 长, -低)]
+        if not 顺: 齿 = [(1 - t, h) for t, h in 齿[::-1]]
+        出 += [(a + (c - a) * t + nx * h / z, b + (d - b) * t + ny * h / z) for t, h in 齿]
+    return 出
+def 大叶(L, ls, sd=1, sun=1, dl=0., 齿=False):
     """ls=[(x,y,半张多长,歪)…]，后头的压着前头的。每片从叶柄散开五条脉，叶子当中一折，一半亮一半暗。"""
     m = max(z for _, _, z, _ in ls) * 1.4 + 8; K, q, Y_ = _叶画(L, min(l[0] for l in ls) - m, min(l[1] for l in ls) - m, max(l[0] for l in ls) + m, max(l[1] for l in ls) + m, sd); r = Y_.r
     for i, (x, y, z, a) in enumerate(ls):
         c, s_ = np.cos(a), np.sin(a); Y_.stem |= K.line([(x, y - .1 * z), (x - s_ * z * .5 + 3, y - c * z * .55), (x - s_ * z * .9 + 8, y - c * z * 1.1)], 2)
-        jag = [(u * (1 + .10 * (-1)**k * (k % 3 > 0)), v * (1 + .06 * (-1)**k)) for k, (u, v) in enumerate(GRAPE)]; Y_.leaf(x, y, z, a, 0, jag, r.uniform(-.05, .06))
+        jag = [(u * (1 + .10 * (-1)**k * (k % 3 > 0)), v * (1 + .06 * (-1)**k)) for k, (u, v) in enumerate(GRAPE)]; jag = 齿边(jag, z, np.random.RandomState(sd * 100 + i)) if 齿 else jag; Y_.leaf(x, y, z, a, 0, jag, r.uniform(-.05, .06))
+    for _ in range(4 * bool(齿)):                                                            # 齿尖上一格宽的细刺剪掉
+        m = Y_.n > 0; 刺 = m & (sum(shift(m, i, j, False).astype(int) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))) < 2); Y_.n[刺] = 0; Y_.id[刺] = 0
     d = Y_.id; T = np.interp(Y_.n, [0, 1, 2, 3, 5], [1, .86, .68, .54, .42]); V = (.52 + dl) * T + Y_.j * 1.5 + (K.NZ(14, 9, sd) - .5) * .14; m = Y_.n > 0; V -= np.where(m & (shift(d, 0, 2, 0) > d), .10, 0); e = m & (~shift(m, -sun, 0, False) | ~shift(m, 0, 1, False) | ((shift(d, 0, 1, 0) < d) & (d > 0))) & (K.NZ(12, 12, sd + 1) > .46)
     st = Y_.stem & ~m; q.put(st, K.GR[0][1]); i = np.clip((np.clip(V, .02, .74) * 10).astype(int), 0, 7); q.put(m, K.GR[0][i]); q.put(e, K.GR[0][8 if L.v < 1.5 else 8]); L.贴(K, q)
 def 前藤(L, vs, sd=1, z=(12, 17), sun=1, 粗=2.6, 疏=.0, 空=()):

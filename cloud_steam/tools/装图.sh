@@ -13,6 +13,7 @@ for q in 集市 暗渠 陶瓦镇 屋里; do
   [[ -e $to/$q/件.json || " $* " == *" $q "* ]] || continue
   mkdir -p $to/$q && cp $from/$q/图.png $from/$q/件.json $to/$q/ && echo "零件：$q" || exit 1
 done
+lamps=../云/art/sand_town/街影/屋里的灯; mkdir -p art/newlook/lamps && cp $lamps/{件.json,灯身.png,火苗.png,灶火.png,光.png,光_贴地.png,圆灯.png} art/newlook/lamps/ || exit 1      # 屋里的灯（scripts/morning.gd）
 r python3 -B tools/newlook_art.py            # 地面、房子、小物件（会先找拆掉梯子的那张：jishi_art.py、moved.py）
 r python3 -B ../云/tools/sand_town/门/装门.py 装      # 门洞、井口、窖口，贴在地面和前墙上
 r python3 -B tools/jing_make.py              # 跨块的图、棚架。要在装门后头：傍晚地上的光照贴好井口的地面算，板车照拆集市.py 收了车辕的那张

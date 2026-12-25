@@ -254,8 +254,8 @@ func _hang() -> void:
 			_items.append({"id": str(e.id), "k": k, "n": mini(left, most), "tex": c[0], "cut": c[1], "size": (c[1] as Rect2).size})
 			left -= most
 	if _grid(): return _sort()
-	var used := {-1: [], 1: []}                                            # 两片上已经占了的框，右边留一格、底下留两格（下一件的别针）
-	var load_on := {-1: 0, 1: 0}
+	# 格子摆不下就挤着挂：先挂大的，小的盖在上头。一件一件找地方，让被压住的那件露得最多（最挤的时候也剩三成多）
+	var put: Array[Dictionary] = []                                        # {side, box, hid 已经被压了多少}
 	var order := range(_items.size())
 	order.sort_custom(func(a, b):
 		var x: float = _items[a].size.x * _items[a].size.y
@@ -265,30 +265,33 @@ func _hang() -> void:
 		var it := _items[i]
 		var w := int(it.size.x)
 		var h := int(it.size.y)
-		var s := -1 if load_on[-1] <= load_on[1] else 1
-		load_on[s] += (h + 2) * (w + 1)
-		var best := 1 << 30
+		var best := INF
 		var at := Vector2i.ZERO
-		for y in range(1, maxi(TALL - h, 1) + 1): for x in maxi(WIDE - w, 0) + 1:
-			var out := x if s > 0 else WIDE - w - x                         # 离身子多远
-			if y + h > 20 and out + w > WIDE - 3: continue                 # 下摆外头那个角是斜的
-			var me := Rect2i(x, y, w + 1, h + 2)
-			var hit := 0
-			for q: Rect2i in used[s]: hit += me.intersection(q).get_area()
-			var cost := hit * 100 + (y if h < 12 else TALL - h - y) * 3 + out       # 小的从上头挂起，大的坠在底下
+		var side := -1
+		for s: int in [-1, 1]: for y in range(1, maxi(TALL - h, 1) + 1, 2): for out in range(0, maxi(WIDE - w, 0) + 1, 2):      # out = 离身子多远
+			var me := Rect2i(out if s > 0 else WIDE - w - out, y, w, h)
+			var cost := (y if h < 12 else TALL - h - y) * 0.002 + out * 0.001       # 小的从上头挂起，大的坠在底下
+			for q in put:
+				if q.side != s: continue
+				var hit: int = me.intersection(q.box).get_area()
+				if hit > 0: cost += pow(float(q.hid + hit) / q.box.get_area(), 3.0) - pow(float(q.hid) / q.box.get_area(), 3.0)      # 越是只剩一点，越不许再压
 			if cost < best:
 				best = cost
-				at = Vector2i(x, y)
-		used[s].append(Rect2i(at, Vector2i(w + 1, h + 2)))
-		it["side"] = s
+				at = me.position
+				side = s
+		var mine := Rect2i(at, Vector2i(w, h))
+		for q in put: if q.side == side: q.hid += mine.intersection(q.box).get_area()
+		it["z"] = put.size()
+		put.append({"side": side, "box": mine, "hid": 0})
+		it["side"] = side
 		it["at"] = at
 	_sort()
 
-## 一片三排，上头两排三个、底下一排两个（下摆外头那个角是斜的）。大件占四格，长的占上下两格。摆不下返回 false，改用挤着挂
+## 一片三排，一排三个。大件占四格，长的占上下两格。摆不下返回 false，改用挤着挂
 func _grid() -> bool:
 	var free := {}
-	for s in [-1, 1]: for r in 3: for c in 3: if r < 2 or c < 2: free[Vector3i(s, r, c)] = true
-	var room := {-1: 8, 1: 8}
+	for s in [-1, 1]: for r in 3: for c in 3: free[Vector3i(s, r, c)] = true
+	var room := {-1: 9, 1: 9}
 	var order := range(_items.size())
 	order.sort_custom(func(a, b):
 		var x: float = _items[a].size.x * _items[a].size.y
@@ -411,8 +414,8 @@ func _draw() -> void:
 	if main == null or _says.is_empty() or not on and _look_t < 0.0 and main.player.look.coat_open() <= 0.0: return
 	var k: float = main.player.look.coat_open()
 	if k < 0.34: return
-	var order := range(_items.size())                                      # 大的先画，小的压在上头，挤满了也看得见
-	order.sort_custom(func(a, b): return _items[a].size.x * _items[a].size.y > _items[b].size.x * _items[b].size.y)
+	var order := range(_items.size())                                      # 照挂的先后画：大的先，小的压在上头，挤满了也看得见
+	order.sort_custom(func(a, b): return _items[a].get("z", a) < _items[b].get("z", b))
 	for i: int in order: if i != _pick or not on: _one(_items[i], i, k, false)
 	if on and not _items.is_empty(): _one(_items[_pick], _pick, k, k >= 1.0)      # 挑到的最后画，别的压不着它
 

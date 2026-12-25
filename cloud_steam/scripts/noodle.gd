@@ -2,7 +2,7 @@ extends Node2D
 ## 一碗热面。睡过一觉以后，蒸姨肯把面端给她带走；端到鼓楼给咚伯（敲鼓的），他就欠她一回鼓。规矩在 ../云/docs/砂岩星球/做法_一碗热面.md，数和字在 data/noodle.json。
 ## 端着：跑不快（player.brim），硬按 Shift 洒一点、凉得快。变身的时候碗搁在脚边。被飞碟抓了碗就摔了。碗上的热气就是钟，不写数字。
 ## 给咚伯：热的一口喝干，头一回送一张通勤卡；温的也吃；凉的不接，端回去蒸姨给热。干粮也收，嚼半天，只敲一下。
-## 吃过以后在鼓楼底下朝他挥一挥：早上、下午、傍晚他当场敲三下。晌午他睡着，爬起来先磕两下槌子，老瘪当是要下雨，抱着货跑进棚；等她也进了棚，鼓才一下一下敲（drum.gd 的 call_out），铃归 junk_bell.gd。
+## 吃过以后在鼓楼底下朝他挥一挥：她走到楼底下，他先举起槌子朝她晃；她挥回去，他就举着等，她进了老瘪的棚才敲。晌午他睡着，爬起来先磕两下槌子，老瘪当是要下雨，抱着货跑进棚；等她也进了棚，鼓才一下一下敲（drum.gd 的 call_out），铃归 junk_bell.gd。
 ##   换人：把晌午站那儿的收掉，按下午的写法重排一个，不改 world.json。她走远了 people.turn_over() 自己换回来。
 ## 热气照 ../云/tools/sand_town/一碗热面.py 的算法：每一口气看它离开碗那一刻她走没走，站着是一缕一缕，走着是一截一截留在后头。画在她后面，不挡脸。
 ## 记在 memory.noodle：sec 端着的那碗几秒了（没有 = 没端），met 见过他，owe 他欠着，hot 喝过热的，card 卡给了，bowls 留在他那儿几只碗。
@@ -21,7 +21,7 @@ const BIE := "sand_ji_x3/bie"
 const DRUMMER := "sand_drummer"
 const COOK := "sand_zhengyi"
 const JUNKMAN := "sand_junkman"
-const RUN_FOR := 5.5                     # 老瘪从旧货堆跑到棚门口要几秒
+const RUN_FOR := 5.9                     # 老瘪从旧货堆跑到棚门口要几秒
 const DROP := 0.2                        # 变身的时候碗从手里落到地上几秒
 const TICK := 0.05                       # 热气多久算一回
 const STEAM := Color8(255, 240, 214)
@@ -50,6 +50,7 @@ var _slept_was: int = 0
 var _busy: float = 0.0                   # 递来递去的这几秒，别的键不管
 var _eat: float = 0.0
 var _still: float = 0.0
+var _hail: float = 0.0                   # 他举着槌子招呼她几秒了
 var _cd: float = 0.0
 var _later: Array[Dictionary] = []       # {t, f}
 var _fly: Dictionary = {}                # 正递着的碗：{a, b, t, sec, full}
@@ -158,7 +159,7 @@ func _free() -> bool:
 
 ## 脚边没有别的要按 E 的
 func _alone() -> bool:
-	if not main.gate_now().is_empty() or not area.door_near(main.player.position).is_empty() or area.town.door_at(main.player.feet()) != "": return false
+	if not main.gate_now().is_empty() or not area.action_near(main.player.position).is_empty() or not area.door_near(main.player.position).is_empty() or area.town.door_at(main.player.feet()) != "": return false
 	if not law.table_here().is_empty() or not law.stall_here().is_empty(): return false
 	if not law.hints().is_empty(): return false
 	for u: Node in area.unders: if not u.hints().is_empty(): return false
@@ -183,7 +184,7 @@ func _act() -> String:
 		if holding(): return "give"
 		if mem.get("met", false) and law.eco.count("ration", false) > 0: return "ration"
 	if not holding() and mem.get("owe", false) and _under() and _cd <= 0.0 and (_call.is_empty() or str(_call.st) == "after") and _alone(): return "wave"
-	if holding() and _still > 0.8 and _alone(): return "eat"
+	if holding() and mem.get("met", false) and _still > 0.8 and _alone(): return "eat"      # 没见过咚伯就不提，免得当成是给自己买的
 	return ""
 
 func _under() -> bool:
@@ -272,7 +273,6 @@ func _give(him: Node2D) -> void:
 		return
 	var hot: bool = sec < float(q.hot)
 	var had: bool = mem.get("hot", false)
-	var knew: bool = mem.get("owe", false)
 	mem.erase("sec")
 	mem["owe"] = true
 	mem["bowls"] = int(mem.get("bowls", 0)) + 1
@@ -287,8 +287,7 @@ func _give(him: Node2D) -> void:
 		_his = {"at": _side(him), "full": false}
 		_dish = {}
 		if hot: _card(him)
-		else: _say("warm_again" if had else "warm", him)
-		if not knew: _say("call", him))
+		else: _say("warm_again" if had else "warm", him))
 
 ## 他接过去吃完，一共几秒。图里 take = 第几拍起碗在他手上，empty = 第几拍空了，bowl = 每一拍碗底离脚底多远（碗已经画在图里，这里只管热气）
 ## 晌午他躺着：碗搁在床边，他闻着味起来（get_up），端起来喝（noodle_hot_bed / noodle_warm_bed），再躺回去（lie_down）
@@ -390,19 +389,48 @@ func _toss(a: Vector2, b: Vector2, full: bool, sec: float) -> void:
 # ================================================================ 他敲
 ## 他要是正当班，当场敲；晌午得先爬起来
 func _drum(n: int) -> void:
+	var spec: Dictionary = _spec(DRUMMER, "act")
+	if spec.is_empty() or not area.has_node("鼓声"): return
 	var him: Node2D = _on_stage(DRUMMER)
-	if him != null and str(him.spec.get("act", "")) == "drum":
-		if n > 1:
-			_let(him)
-			him._next(him.ACT)
-			return
-		_lead(him, "drum")                      # 只敲头一下，槌子落在第 0.3 秒
-		_after(0.3, func() -> void: law.sfx("drum_轻"))
-		_after(0.6, func() -> void: _let(him))
+	if him != null and str(him.spec.get("act", "")) == "drum":      # 正当班：举着槌子等，她进了棚才敲
+		_let(him)
+		him._next(him.IDLE)
+		area.get_node("鼓声").stand = Vector2(float(spec.at), float(spec.y) - 33.0)
+		_call = {"n": n, "st": "wait", "t": 0.0, "in": 0.0, "part": str(main.part), "day": true}
 		return
-	if _spec(DRUMMER, "act").is_empty() or not area.has_node("鼓声"): return
 	var up: bool = not _call.is_empty() and str(_call.st) == "after"      # 他还站在鼓边上没回去
 	_call = {"n": n, "st": "wait" if up else "up", "t": 0.0, "in": 0.0, "part": str(main.part)}
+
+## 举着两根槌子，隔一会儿晃一晃。t = 举了几秒
+func _raise(him: Node2D, t: float) -> void:
+	if not is_instance_valid(him) or not him.led.is_empty() or him.spec.has("house"): return
+	var u: float = fmod(t, 2.4)
+	him.startle([[6 if u < 1.0 and int(u / 0.2) % 2 == 1 else 3, 99]], 0.0)
+
+func _lower(him: Node2D) -> void:
+	if not is_instance_valid(him) or him._jolt.is_empty(): return
+	him._jolt = []
+	him._next(him.IDLE)
+
+## 他欠着一回鼓，她走到楼底下：他先举起槌子朝她晃，磕两下边，等她挥回去。他在头顶上三百多像素，屏幕里看不见，所以头一回站住了镜头抬上去看他一眼，往后她自己仰头看
+func _beckon(dt: float) -> void:
+	var him: Node2D = _on_stage(DRUMMER)
+	var on: bool = _call.is_empty() and mem.get("owe", false) and not holding() and _busy <= 0.0 and _cd <= 0.0 and _under() and him != null and str(him.spec.get("act", "")) == "drum"
+	if not on:
+		if _hail > 0.0:
+			_hail = 0.0
+			if _call.is_empty() and _busy <= 0.0: _lower(him)      # 她走开了，放下来接着敲；挥过手的一直举着
+		return
+	if _hail <= 0.0: him._next(him.IDLE)
+	var was: float = _hail
+	_hail += dt
+	_raise(him, _hail)
+	for at: float in [0.5, 0.8]: if was < at and _hail >= at: law.sfx("wood_knock")
+	if main.player.look.has_method("gaze"): main.player.look.gaze(him.position + Vector2(0, -40))
+	if not mem.get("seen_up", false) and _still > 0.35 and area.opens._looking.is_empty():
+		mem["seen_up"] = true
+		_keep()
+		area.opens._looking = {"at": him.position + Vector2(0, -20), "from": 0.0, "till": 2.0, "t": 0.0}
 
 ## world.json 里他不在晌午那一条，换成星球坐标。key = 要有哪一项（敲鼓的要 act，棚里的要 house）
 func _spec(who: String, key: String) -> Dictionary:
@@ -462,9 +490,14 @@ func _calling(dt: float) -> void:
 		"in": _settle(dt)
 		"wait":
 			_call["in"] = float(_call["in"]) + dt if area.town.inside(BIE) else 0.0
-			if float(_call["in"]) >= float(q.settle) or int(_call.n) > 1 and t > float(q.patience):
+			_raise(_on_stage(DRUMMER), t)
+			if float(_call["in"]) >= float(q.settle):
+				_lower(_on_stage(DRUMMER))
 				drum.call_out(int(_call.n))
 				_call_to("hit")
+			elif t > float(q.patience) and (int(_call.n) > 1 or _call.has("day")):      # 她一直没去：放下槌子。鼓还欠着，再挥就是
+				_lower(_on_stage(DRUMMER))
+				_over(drum)
 		"hit":
 			var him: Node2D = _on_stage(DRUMMER)
 			if him != null and str(him.spec.get("house", "")) == "":
@@ -472,7 +505,7 @@ func _calling(dt: float) -> void:
 				elif drum.due() <= 1.6 and drum.due() + dt > 1.6: _lead(him, "idle")
 			if not drum.calling():
 				_let(him)
-				_call_to("after")
+				_over(drum)
 		"after":
 			if t < 15.0 or area.town.inside(BIE) or area.town.inside(GU): return
 			_call.t = 13.0                                   # 换不动就隔两秒再试
@@ -483,20 +516,29 @@ func _calling(dt: float) -> void:
 				drum.stand = Vector2.INF
 				_call = {}
 
+## 敲完了，或者等不来她了。当班的接着敲他自己的；晌午爬起来的，没人看见的时候再回去躺下
+func _over(drum: Node) -> void:
+	if not _call.has("day"): return _call_to("after")
+	drum.stand = Vector2.INF
+	_call = {}
+
 ## 老瘪抱着货跑进棚：从旧货堆一路跑到棚门口，推门进去，跑到他坐的地方坐下。她看不看着都一样跑，不半路换位置
 func _hurry(dt: float) -> void:
-	if _hushed(): return
 	var inside: Dictionary = _spec(JUNKMAN, "house")
 	var n: Node2D = _on_stage(JUNKMAN)
 	if inside.is_empty() or n != null and n.spec.has("house"): return _call_to("wait")
 	var door: float = float(area.town.houses[BIE].doors[0].x)
+	var way: Dictionary = area.town.houses[BIE].get("way", {})
+	var hole: Rect2 = way.doors[0].hole if not way.is_empty() else Rect2(door, 0, 0, 0)
+	var gone: float = hole.end.x + 20.0 if not way.is_empty() else door      # 跑到这儿，整个人都进了门框
 	var runs: bool = n != null and str(n.spec.area) == JUNK and _can(n, "run")
 	if runs:
-		if str(n.led.get("anim", "")) != "run": n.lead("run", 1 if door > n._x else -1)
-		n._x = move_toward(n._x, door, float(q.run) * dt)
+		if str(n.led.get("anim", "")) != "run": n.lead("run", 1)
+		if not _hushed(): n._x = move_toward(n._x, gone, float(q.run) * dt)      # 停在门框里也得接着裁
 		_veil(n, door)
-		_ajar(absf(n._x - door) < 0.27 * float(q.run))          # 门要这么久才推开
-		if absf(n._x - door) >= 1.0: return
+		_ajar(n._x > hole.position.x - 35.0 - 0.3 * float(q.run))      # 他身前伸出 35，门要 0.3 秒才推开
+		if not way.is_empty(): _trim(n, hole.end.x)
+		if absf(n._x - gone) >= 1.0: return
 	elif float(_call.t) < RUN_FOR or n != null and not law.unseen(n.position): return      # 那一块没开着、他坐在缸婆那儿：过这么久当他到了
 	_swap(JUNKMAN, inside)
 	main.people.flush()
@@ -536,6 +578,13 @@ func _veil(n: Node2D, door: float) -> void:
 	elif h.has("way"): off = smoothstep(h.way.box.position.x - 44.0, h.way.box.position.x - 14.0, n._x)
 	n.modulate.a = 1.0 - off * smoothstep(0.0, 1.0, float(h.hush))
 
+## 过了门框右边的那一截不画：他是一点点进去的，不是一下没了。人的那格图每个物理帧都重新摆，这里等它摆完再裁
+func _trim(n: Node2D, edge: float) -> void:
+	var s: Sprite2D = n.look._spr
+	var r: Rect2 = s.region_rect
+	r.size.x = clampf(roundf(edge - n.position.x - s.position.x), 1.0, r.size.x)
+	s.region_rect = r
+
 func _ajar(on: bool) -> void:
 	var h: Dictionary = area.town.houses[BIE]
 	if h.has("way"): h.way.doors[0].guest = on
@@ -547,6 +596,7 @@ func _hushed() -> bool:
 ## 天往下走了、叫到一半：别留下一个原地跑步的
 func _call_off() -> void:
 	_ajar(false)
+	_lower(_on_stage(DRUMMER))
 	var n: Node2D = _on_stage(JUNKMAN)
 	if n == null or not str(n.led.get("anim", "")) in ["run", "listen"] or not str(_call.st) in ["clack", "run", "in"]: return
 	if n.spec.has("house"): _sit(n)
@@ -591,7 +641,7 @@ func _process(_dt: float) -> void:
 func _fly_at() -> Vector2:
 	if _fly.has("drop"):                                    # 手一松：往前送一点，越落越快
 		var k: float = minf(float(_fly.t) / float(_fly.sec), 1.0)
-		return Vector2(lerpf(_fly.a.x, _fly.b.x, 1.0 - (1.0 - k) * (1.0 - k)), lerpf(_fly.a.y, _fly.b.y, k * k))
+		return Vector2(lerpf(_fly.a.x, _where.x, 1.0 - (1.0 - k) * (1.0 - k)), lerpf(_fly.a.y, _where.y, k * k))
 	var u: float = smoothstep(0.0, 1.0, float(_fly.t) / float(_fly.sec))
 	return Vector2(_fly.a).lerp(_hand() if _fly.get("mine", false) else Vector2(_fly.b), u) - Vector2(0, 6.0 * sin(u * PI))
 
@@ -644,6 +694,7 @@ func _physics_process(dt: float) -> void:
 		if _eat >= 0.6: _eat_it()
 	elif a != "" and p.tapped("interact"): _press(a)
 	_calling(dt)
+	_beckon(dt)
 	if not _talk.is_empty():
 		_talk[0].t += dt
 		if float(_talk[0].t) > 2.8 or not is_instance_valid(_talk[0].at): _talk.pop_front()
@@ -661,20 +712,22 @@ func _carry(dt: float) -> void:
 	var hid: bool = p.look.can_hide() and p.look.hide_state() != p.look.FREE
 	if hid and not _down:                               # 搁到脚边，和她变成的东西挨着
 		var from: Vector2 = _where
-		_where = p.feet() + Vector2(27 * p.facing, 0)
-		_where.y = area.floor_y(_where.x, _where.y, 14.0)
+		_where = p.feet() + Vector2((12 if p.carried else 27) * p.facing, 0)
+		if not p.carried: _where.y = area.floor_y(_where.x, _where.y, 14.0)
 		_hands.clear()
 		_toss(from, _where, true, DROP)                  # 变身不等它：她照样当场缩，碗自己落
 		_fly["drop"] = true
 	elif _down and not hid:                             # 变回来：蹲下端起来；挪开过的就捞回手里
 		var gap: Vector2 = _where - p.feet()
+		var air: bool = _fly.has("drop")                 # 还没落地就弹回来了：半空里捞住
+		var from: Vector2 = _fly_at() if air else _where
 		_fly = {}
 		_rock = 9.0
-		if absf(gap.x) > 14.0 and absf(gap.x) < 36.0 and absf(gap.y) < 10.0 and p.state == "ground":
+		if not air and absf(gap.x) > 14.0 and absf(gap.x) < 36.0 and absf(gap.y) < 10.0 and p.state == "ground":
 			p.facing = 1 if gap.x > 0.0 else -1
 			_hands.assign([{"how": "up", "sec": 0.5, "t": 0.0}])
 		else:
-			_toss(_where, _hand(), true, 0.25)
+			_toss(from, _hand(), true, 0.25)
 			_fly["mine"] = true
 	elif _down and p.carried: _where = p.feet() + Vector2(12 * p.facing, 0)      # 蹲在吊篮里：碗跟着筐走
 	_down = hid
@@ -770,7 +823,7 @@ func _puff() -> void:
 	if body.is_empty():
 		_misty = false
 		return
-	var rim: Vector2 = (_where if holding() else _dish_at()) - Vector2(0, RIM)
+	var rim: Vector2 = (_fly_at() if _fly.has("drop") else _where if holding() else _dish_at()) - Vector2(0, RIM)
 	if not _trail.is_empty() and _trail[_trail.size() - 1].distance_to(rim) > 60.0: _trail.clear()      # 换地方了
 	_trail.append(rim)
 	if _trail.size() > 48: _trail = _trail.slice(-48)

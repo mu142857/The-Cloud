@@ -47,6 +47,7 @@ var _asked: float = 9.0                  # 她上回照着罐子变是几秒前
 var _asked_pot: int = 0
 var _arm: float = 0.0                    # 触手伸出几成
 var _reaching: bool = false
+var _peek: float = 0.0                   # 他弯下来，触手尖自己探出罐口几成。看见手想伸，就知道该按了
 var _early: bool = false
 var _tug: float = 0.0
 var _stare: float = 0.0                  # 抬头看着呢，还剩几秒
@@ -190,6 +191,7 @@ func _join() -> void:
 
 func _gone() -> void:
 	her = {}
+	_peek = 0.0
 	_reaching = false
 	main.player.look.position.x = 0.0
 
@@ -454,6 +456,7 @@ func open_now() -> bool:
 func _reach(dt: float) -> void:
 	var can: bool = not her.is_empty() and her.place == "line" and not her.took and not main.busy
 	var ok: bool = can and _my_turn() and open_now()
+	_peek = move_toward(_peek, 1.0 if ok and not _loot().is_empty() else 0.0, dt / 0.18)
 	if not can: _reaching = false
 	elif not _reaching and _arm <= 0.0 and main.player._tapped("interact"):
 		_reaching = true
@@ -689,7 +692,7 @@ func _draw_top() -> void:
 		var tex: Texture2D = _pics[str(her.pot)]
 		var k: float = smoothstep(0.1, 0.4, _t) * (1.0 - smoothstep(1.5, 1.8, _t))
 		_top.draw_texture(tex, (_mouth(her) - Vector2(floorf(tex.get_width() / 2.0), 0)).round(), Color(0.12, 0.04, 0.05, 0.34 * k))
-	if _arm > 0.0: _draw_arm()
+	if _arm > 0.0 or _peek > 0.0: _draw_arm()
 	if not _fly.is_empty():
 		var u: float = float(_fly.t) / 0.35
 		law._put_icon(_top, str(_fly.id), Vector2(_fly.from).lerp(_mouth(her) + Vector2(0, 6), u) - Vector2(0, 30.0 * u * (1.0 - u)), 1.0 - smoothstep(0.85, 1.0, u))
@@ -711,8 +714,11 @@ func _draw_line() -> void:
 func _draw_arm() -> void:
 	var from: Vector2 = _mouth(her) + Vector2(2, 1)
 	var goal: Vector2 = _bag() if _my_turn() and open_now() else from + Vector2(13, -3)
-	var tip: Vector2 = from.lerp(goal, smoothstep(0.0, 1.0, _arm))
-	var mid: Vector2 = (from + tip) / 2.0 + Vector2(0, -6.0 * _arm)
+	var way: float = 1.0 if _bag().x > from.x else -1.0
+	var hook: float = 0.5 - 0.5 * cos(_t * TAU * 1.4)              # 朝包口勾一勾
+	var out: Vector2 = from + Vector2(way * (3.0 + 4.0 * hook), -9.0 + 3.0 * hook) * smoothstep(0.0, 1.0, _peek)
+	var tip: Vector2 = out.lerp(goal, smoothstep(0.0, 1.0, _arm))
+	var mid: Vector2 = (from + tip) / 2.0 + Vector2(-way * 2.0 * _peek * (1.0 - _arm), -6.0 * maxf(_arm, 0.5 * _peek))
 	var n: int = maxi(int((tip - from).length() * 1.6), 2)
 	for i in n + 1:
 		var u: float = float(i) / n

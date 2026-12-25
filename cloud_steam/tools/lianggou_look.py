@@ -93,7 +93,7 @@ def shot():
     item_on = lambda im, q: put(im, load(q["pic"]), *spot(q["at"]))
     def item(q, z, k=0, at=None, speed=None, ref=1000, dy=0, dx=0, a=1.0): add(z, lambda im: put(im, load(q["pic"], k, q["cells"]), *(lambda s: (s[0] + dx, s[1] + dy))(spot(at or q["at"], speed or q.get("speed", (1, 1)), ref)), a))
     if "--没远处" not in A and CY <= G["far_until"] and CX + 480 > G["far_clip"][0]:
-        for q in G["far"]: item(q, 0)
+        for q in G["far"]: item(q, 0, cell(q["ms"], q["cells"], T) if q["cells"] > 1 else 0)
     V = G["way"]; ref = V["ref"]; side = CX - ref[0]
     def left(q): l = V["leave"][q["with_"]]; return (1 - smooth(*l["x"], 0 if side < 0 and CY < l.get("low", -1) else abs(side))) * (1 - smooth(*l["y"], CY))
     slide = lambda q: (math.floor((CX - ref[0]) * q["speed"][0] + .5), math.floor((CY - ref[1]) * q["speed"][1] + .5))

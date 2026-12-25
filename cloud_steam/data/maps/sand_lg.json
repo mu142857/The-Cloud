@@ -185,6 +185,59 @@
     ]
    },
    {
+    "n": "远谷",
+    "pic": "res://art/newlook/lianggou/远谷.png",
+    "size": [
+     468,
+     642
+    ],
+    "cells": 1,
+    "at": [
+     442,
+     659
+    ],
+    "speed": [
+     0.3,
+     0.35
+    ]
+   },
+   {
+    "n": "远瀑",
+    "pic": "res://art/newlook/lianggou/远瀑.png",
+    "size": [
+     25,
+     101
+    ],
+    "cells": 6,
+    "at": [
+     653,
+     792
+    ],
+    "speed": [
+     0.3,
+     0.35
+    ],
+    "ms": 130
+   },
+   {
+    "n": "远河",
+    "pic": "res://art/newlook/lianggou/远河.png",
+    "size": [
+     221,
+     16
+    ],
+    "cells": 12,
+    "at": [
+     521,
+     909
+    ],
+    "speed": [
+     0.3,
+     0.35
+    ],
+    "ms": 240
+   },
+   {
     "n": "2_远崖",
     "pic": "res://art/newlook/lianggou/2_远崖.png",
     "size": [
@@ -2170,7 +2223,7 @@
     "n": "滴水",
     "pic": "res://art/newlook/lianggou/滴水.png",
     "size": [
-     34,
+     33,
      106
     ],
     "cells": 8,
@@ -2265,6 +2318,57 @@
     "at": [
      582,
      2119
+    ],
+    "z": [
+     "main",
+     1
+    ]
+   },
+   {
+    "n": "低崖",
+    "pic": "res://art/newlook/lianggou/低崖.png",
+    "size": [
+     146,
+     245
+    ],
+    "cells": 1,
+    "at": [
+     1519,
+     1933
+    ],
+    "z": [
+     "main",
+     1
+    ]
+   },
+   {
+    "n": "豆架",
+    "pic": "res://art/newlook/lianggou/豆架.png",
+    "size": [
+     157,
+     308
+    ],
+    "cells": 1,
+    "at": [
+     1704,
+     1942
+    ],
+    "z": [
+     "main",
+     1
+    ]
+   },
+   {
+    "n": "垂根",
+    "pic": "res://art/newlook/lianggou/垂根.png",
+    "size": [
+     30,
+     185
+    ],
+    "cells": 1,
+    "at": [
+     1929,
+     1812
     ],
     "z": [
      "main",

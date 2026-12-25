@@ -107,7 +107,7 @@ func _build_far() -> void:
 	var c: Array = spec.far_clip
 	var zone := Rect2(c[0], c[1], c[2], float(spec.far_until) + 270.0)
 	for q in spec.far:
-		_far.append(_pic(q, _z["后二"], root, {"speed": area.v(q.speed), "zone": zone}))
+		_far.append(_pic(q, _z["后二"], root, {"speed": area.v(q.speed), "zone": zone, "q": q}))
 		_swap(_far, q, _z["后二"], root)
 	_out_mask = _own(_drawn("外罩", int(_z["后二"]) + 1, root, _draw_mouth), spec.out_mask, int(_z["后二"]) + 1, root, {})
 	_out_mask.node.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
@@ -144,7 +144,9 @@ func _draw_heat(i: Dictionary) -> void:
 
 func _show_far() -> void:
 	var on: bool = _cam.y <= float(spec.far_until) and _cam.x + 480.0 > float(spec.far_clip[0])
-	for i in _far: _put(i, on and _shown(i) and _seen(i))
+	for i in _far:
+		_put(i, on and _shown(i) and _seen(i))
+		if i.on and i.has("q") and int(i.q.cells) > 1: i.node.frame = cell(i.q.ms, int(i.q.cells), _t)      # 远处的瀑布、河
 	_show_way()
 	var see: bool = _view().intersects(_out_mask.zone) and _sky_left()
 	_put(_out_mask, see)

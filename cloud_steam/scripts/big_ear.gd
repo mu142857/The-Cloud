@@ -379,7 +379,7 @@ func _stop_push() -> void:
 func _push(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	var v: Dictionary = all.vat
-	if not p._held("use") or p.state != "ground" or p.stun > 0.0 or main.busy: return _stop_push()
+	if not main.act_held() or p.state != "ground" or p.stun > 0.0 or main.busy: return _stop_push()
 	var speed: float = float(v.full if _vat.full else v.empty)
 	var stand: float = home.x + float(_vat.x) - _hand * float(v.beside)
 	p.lead = _hand

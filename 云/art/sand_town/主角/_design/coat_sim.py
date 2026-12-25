@@ -68,7 +68,8 @@ def closed(f):
         for i, dy in enumerate((0, 1, 2, 2, 1, 0)): f[21+dy, x0+i, :3] = SK[0]
         f[19, x0:x0+6, :3] = SK[0]
     return f
-def body(n):
+def body(n, no_=None):
+    """no_ = 3、4：n 是 0 的那格，换成闭着眼摇头的脸"""
     o = blank(); _, _, c = parts(); no = np.zeros((72, 80), bool)
     if n == 0:
         b = blank(); skirt(b, .1, .5, top=43, L=11); lay(b, torso()); lay(o, b); tube(o, bez((47, 36.), (55, 42), (54, 47), (50, 43)), 2.6, 2.2, M.FAR_); tube(o, bez((31., 36.5), (22, 42), (23, 48), (30, 43)), 2.9, 2.3, M.NEAR); glove(o, HOLD, 31, 40); glove(o, HOLD, 46, 40, 1, True)
@@ -83,7 +84,7 @@ def body(n):
         sleeve(o, bez((45, 32), (48, 31.4), (51, 32), (lerp(52, 54, k), 34.5)), 2.3, 1.7, M.FAR_, G[2]); sleeve(o, bez((33.5, 32), (31, 31.2), (27, 31.8), (lerp(26, 24, k), 34.5)), 2.5, 1.8, M.NEAR, G[3])
         glove(o, HOLD, rnd(MID-out)-2, hy); glove(o, HOLD, rnd(MID+out)-2, hy, 1, True)
     lay(o, c)
-    if n < 3: h, m = head([0, 0, 0][n], n == 0); lay(o, h); lay(o, c) if n == 0 else None; lay(o, h) if n else None; no = m
+    if n < 3: h, m = head(no_ or 0, n == 0); lay(o, h); lay(o, c) if n == 0 else None; lay(o, h) if n else None; no = m
     o = plug(lone(clean(o))); return o, no & (o[..., 3] > 127)
 def head(n, up_=False):
     """0 正中 1 左 2 右 3、4 摇头"""
@@ -97,7 +98,7 @@ def corners(n):
     else: q = [(7.5, y0(0)), (out, y0(.95)), (out-k, 61), (7.5, 61)]
     return [[[rnd(m+sg*x-(sg < 0)), y-66] for x, y in q] for sg in (-1, 1)]
 def cells(): return [body(n) for n in range(7)]
-def heads(): return [head(n) for n in range(5)]
+def heads(): return [head(n) for n in range(5)]+[body(0, 3), body(0, 4)]      # 后两格：大衣合上了，摇头
 if __name__ == "__main__" and sys.argv[1].endswith(".json"):
     import json
     J = {"_说明": "coat_sim.py 出的，别手改。拉开大衣，里子上能挂东西的地方。单位是像素，从脚底正中量，左、上是负；写的是她朝右站，朝左就左右翻过来。四角的次序：里上、外上、外下、里下。全开的四格一模一样，挂着的东西不会抖",

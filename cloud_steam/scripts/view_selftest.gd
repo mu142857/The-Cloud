@@ -170,7 +170,7 @@ func _opens() -> void:
 	p.place(Vector2(x0 - 8.0, a.v(a.nodes["sand_ganji/沟东沿"]).y - 3.0))
 	await t.f(20)
 	main._update_prompt()
-	t.ok(main.prompt.text == "Q  " + main.word("推开"), "提示不对：%s" % main.prompt.text)
+	t.ok(main.prompt.text == "E  " + main.word("推开"), "提示不对：%s" % main.prompt.text)
 	t.ok(a.opens.press(door) and p.frozen and not a.opens.press(door), "按了没反应，或者能连按")
 	await t.f(25)
 	t.ok(door.node.frame in [3, 4] and not main.flag("test_door"), "动作放到第 %d 格，或者还没放完就通了" % door.node.frame)

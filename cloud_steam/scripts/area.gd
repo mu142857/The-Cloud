@@ -2,7 +2,7 @@ extends Node2D
 ## 一个区域（大区域或小房间），从 art/areas/<id>/ 的图层和 walk.json 现搭出来。
 ##
 ## walk.json 是 Codex 按《场景设计原则》交的：nodes（具名点）、paths（a→b 的折线，kind = walk / stairs / platform /
-## ladder / lift，可带 requires）、doors（at 节点 → to 区域的 entry 节点）、actions（at 节点按 Q 设 flag）、layers（视差）。
+## ladder / lift，可带 requires）、doors（at 节点 → to 区域的 entry 节点）、actions（at 节点按 E 设 flag）、layers（视差）。
 ## 门由 main.doors_of() 给：砂岩星球的在 data/world.json 的 links 里，雪原的还在 walk.json 里。
 ## 另外认这几项：layers 里 repeat = true 左右循环铺；open_ends = 这些死胡同端点不立墙（平台边，走出去就跳下去）；
 ## fold_walls = 折返点（两条路都在同一边），空的那一边立墙。

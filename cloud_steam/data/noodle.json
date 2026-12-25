@@ -8,10 +8,10 @@
  "shop": "zhengyi",
  "swap": ["greens", "salt"],
  "_挥手": "站在鼓楼底下街上：离鼓楼正中多远以内，脚在他底下多少像素",
- "wave": {"near": 80, "under": [300, 420]},
- "_晌午": "磕两下槌子 → 老瘪抱货进棚 → 等她进了棚 settle 秒才敲。挥手叫的最多等 patience 秒；拿干粮换的那一下一直等",
+ "wave": {"near": 120, "under": [300, 420]},
+ "_晌午": "磕两下槌子 → 老瘪抱货进棚 → 等她进了棚 settle 秒才敲。什么时候都等她进棚，最多 patience 秒，等不来就放下槌子，下回再挥；晌午拿干粮换的那一下一直等",
  "settle": 1.5,
- "patience": 25,
+ "patience": 90,
  "run": 90,
  "words": {
   "buy": ["E 要一碗面，给", "E a bowl of noodles for", "E un bol de nouilles contre"],
@@ -25,7 +25,6 @@
   "cold": ["凉了。底下能热。", "Cold. They can warm it, down there.", "Froid. En bas, on peut réchauffer."],
   "warm": ["嗯。要是还烫嘴，就更好了。", "Mm. Better still if it burned my tongue.", "Mm. Encore meilleur si ça brûlait la langue."],
   "warm_again": ["上回那碗，还烫嘴。", "That other bowl burned my tongue.", "L'autre bol, lui, brûlait la langue."],
-  "call": ["要听鼓，在底下招招手。", "Want the drum? Wave from down there.", "Pour le tambour, fais signe d'en bas."],
   "full": ["包满了", "Bag is full", "Le sac est plein"]
  }
 }

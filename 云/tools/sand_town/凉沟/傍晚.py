@@ -1,5 +1,6 @@
 """凉沟的傍晚。绝大部分靠乘色：一层一个颜色，按镜头高低慢慢变；整张换的只有崖缝那张天，另加几小块点亮的灯和窗。
 python3 -B 傍晚.py                      出图和数到 art/sand_town/凉沟/傍晚/
+python3 -B 傍晚.py 屋里                 只重出三家屋里（平时用这句；上头那句会冲掉后来盖在亮缝和天上的东西）
 python3 -B 傍晚.py 看 出图.png x y [lianggou_look.py 的参数…] [--工程 cloud_steam在哪]      看傍晚的一屏，x y 是镜头左上角，沟坐标"""
 import sys, types; from pathlib import Path; from 件 import *
 O = ROOT / 'art/sand_town/凉沟/傍晚'
@@ -82,12 +83,22 @@ def 屏(cx, cy, 多=(), 工程=None, 晚=True, 灯=True):
             if 灯: g['G']['still'] += [dict(n=q['n'], pic='晚/' + q['图'], size=q['size'], cells=1, at=q['at'], z=['main', 1]) for q in __import__('json').loads((O / '傍晚.json').read_text())['灯']]
         return np.array(g['shot']())
     finally: sys.argv = 旧
+def 苗(种, W=9, H=10, N=12):
+    """一盏小油灯的火苗，十二格竖着排，底下那行坐在碗沿上"""
+    o = []; Y, X = np.mgrid[0:H, 0:W]
+    for f in range(N):
+        w = 2 * np.pi * f / N; h = 8.4 * (.86 + .10 * np.sin(w + 种) + .04 * np.sin(3 * w + 种 * 2)); v = np.clip((H - 1 - Y) / h, 0, 1.2); c = W / 2 + (.9 * np.sin(w + 种 * 1.7) + .4 * np.sin(2 * w)) * v * v
+        g = 2.5 * np.where(v < .22, .62 + v * 1.7, np.clip(1 - (v - .22) / .8, 0, 1) ** .8); a = np.zeros((H, W, 4), np.uint8)
+        for k, q in ((1, (222, 92, 32)), (.66, (252, 170, 64)), (.34, (255, 238, 178))): a[(np.abs(X + .5 - c) < g * k) & (v < .62 + .38 * k)] = (*q, 255)
+        o.append(a)
+    return np.vstack(o)
 def 屋晚():
     """三家屋里的傍晚：整间一张 + 几样小东西，都画好了颜色。只在人进了那间屋才看得见。返回要写进 傍晚.json 的表，和自查用的拼图。"""
     import 屋里; 屋里.晚 = True; 表_ = []; 看_ = []
     for f in (屋里.葱, 屋里.姐, 屋里.姥):
         s, _ = f(); 室, 墙, 件 = s.收(None); n = f'屋_{s.id}.png'; Image.fromarray(室).save(O / n, optimize=True); 表_.append(dict(屋=s.id, 顶掉='室内', 图=n, at=[int(s.x0), int(s.y0)], size=[int(s.W), int(s.H)])); p = 室.copy()
         if hasattr(s, '加件'): z = s.加件 & s.内; ys, xs = np.nonzero(z); w = (slice(ys.min(), ys.max() + 1), slice(xs.min(), xs.max() + 1)); q = s.色()[w].copy(); q[~z[w]] = 0; 件['桌上的葱'] = (q, (int(xs.min() + s.x0), int(ys.min() + s.y0)))
+        x, y = s.火; Image.fromarray(苗(x)).save(O / f'屋_{s.id}_火苗.png'); 表_.append(dict(屋=s.id, 顶掉='火苗', 图=f'屋_{s.id}_火苗.png', at=[x - 4, y - 10], size=[9, 10], cells=12, ms=100))      # 新加的，不顶掉白天的什么
         for k, (a, at) in 件.items():
             白 = Image.open(ROOT / f'art/sand_town/凉沟/屋里/{s.id}/件_{k}.png'); assert 白.size == (a.shape[1], a.shape[0]) and (np.array(白.convert('RGBA'))[..., 3] == a[..., 3]).all(), k      # 跟白天那件一个轮廓，直接换
             n = f'屋_{s.id}_{k}.png'; Image.fromarray(a).save(O / n, optimize=True); 表_.append(dict(屋=s.id, 顶掉='件_' + k, 图=n, at=list(at), size=[a.shape[1], a.shape[0]])); x, y = at[0] - s.x0, at[1] - s.y0; m = a[..., 3] > 0; p[y:y + a.shape[0], x:x + a.shape[1]][m] = a[m]
@@ -98,6 +109,8 @@ if __name__ == '__main__':
     if '--工程' in A: i = A.index('--工程'); 工程 = Path(A[i + 1]); del A[i:i + 2]
     if A and A[0] == '看': save(屏(int(A[2]), int(A[3]), A[4:], 工程), Path(A[1]), 1); sys.exit()
     O.mkdir(exist_ok=True); 工程 = 工程 or ROOT.parent / 'cloud_steam'; import json
+    if '屋里' in A:                                      # 只重出三家屋里，别的图后来有人盖过东西，不碰
+        q = json.loads((O / '傍晚.json').read_text()); q['屋里'] = 屋晚()[0]; (O / '傍晚.json').write_text(json.dumps(q, ensure_ascii=False, indent=1)); print('三家屋里出好了'); sys.exit()
     if '灯' not in A: Image.fromarray(缝晚()).save(O / '1_亮缝.png', optimize=True); Image.fromarray(外天晚()).save(O / '外_天.png', optimize=True)
     灯表 = []
     for q in 灯们: a, at = 点灯(q, 工程); n = f'灯_{q[0]}.png'; Image.fromarray(a).save(O / n, optimize=True); 灯表.append(dict(n=q[0], 图=n, at=list(at), size=[a.shape[1], a.shape[0]], 屋=q[1]))

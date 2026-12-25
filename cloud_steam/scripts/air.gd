@@ -267,7 +267,7 @@ func _wear() -> void:
 	var fake: Variant = _look.get("_fake")
 	if fake is CanvasItem: fake.material = mats.fake
 	if sun and _look.get("_spr") and _look.get_script().resource_path.ends_with("look_octo.gd"): sun.wear(_look._spr, "章鱼", {"ground": _floor_below})
-	if sun and _look.get_script().resource_path.ends_with("look_hero.gd"): sun.wear(_look._spr, "主角", {"ground": _floor_below})
+	if sun and _look.get_script().resource_path.ends_with("look_hero.gd"): sun.wear(_look._spr, "主角", {"ground": _her_floor})
 	_hang(_look, mats.me, _look.get("_eyes"))
 
 func _sky_mat(layer: String) -> ShaderMaterial:
@@ -407,6 +407,10 @@ func _floor_below(x: float) -> float:
 	var best := INF
 	for f in _area.floors_at(x): if f >= y and f < best: best = f
 	return best
+
+## 主角脚下画出来的地（台阶、瓦、石头一级一级的）；爬着、被拎着、底下太深的时候照原来的
+func _her_floor(x: float) -> float:
+	return _look.land_y(x) if _look.on_land() and _look.land_y(_look.b.px) != INF else _floor_below(x)
 
 ## 现在按哪一段的颜色。没单独调的段照别的
 func _part() -> String:

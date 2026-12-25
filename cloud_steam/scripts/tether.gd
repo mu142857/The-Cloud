@@ -5,7 +5,7 @@ extends Node2D
 ##   线索：沟西头拴着一头牛。飞碟每趟路过都去钩它，提不动，机身一歪，松开。
 ##   板桥东头的活板给它尾巴上的缆绳吊着，立在那儿，桥上、沟里两条路都堵住。缆绳绕过杆顶的轮子，它飞远了绷直，飞近了耷拉下来，板子跟着歪一点，横木抵着，倒不下来。
 ##   桥上放着一只布包，绳子一头搭在桥桩上，一头从板缝垂到桥底下。
-##   在桥桩上按住 Q 把绳子绕紧；躲到桥底下按住 Q 拽，灯正照着布包的时候布包一动，它就下来钩。
+##   在桥桩上按住 E 把绳子绕紧；躲到桥底下按住 E 拽，灯正照着布包的时候布包一动，它就下来钩。
 ##   绳子没绕紧：连布包带绳子一起提上去，看一眼不是她，扔回来。绳头在半空里晃着，看得见是哪儿没拴住。
 ##   绕紧了：绳子绷直，它使劲提三下，灯一闪一闪，栽进沟里。缆绳松了，横木震开，板子落下来，磕一下、弹一下、平了。记 gj_drone_down：它再也不来，板子就是路，残骸留着。
 ## 她在桥底下，灯照不到，它下来也碰不着她。桥底下矮，她一路弯着腰，蹲着拽。
@@ -133,7 +133,7 @@ func run(what: String) -> bool:
 ## 还按着、站着没动
 func _holding(at: Vector2) -> bool:
 	var p: CharacterBody2D = main.player
-	return p._held("use") and p.state == "ground" and not p.carried and p.stun <= 0.0 and not p.frozen and not main.busy and not p.look.disguised() and absf(p.velocity.x) < 30.0 and p.feet().distance_to(home + at) < 26.0
+	return main.act_held() and p.state == "ground" and not p.carried and p.stun <= 0.0 and not p.frozen and not main.busy and not p.look.disguised() and absf(p.velocity.x) < 30.0 and p.feet().distance_to(home + at) < 26.0
 
 ## 飞碟要把她放回第 i 个地方。板子还立着，那地方在另一边，就换成她这边最近的一个
 func same_side(i: int) -> int:

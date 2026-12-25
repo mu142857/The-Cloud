@@ -239,6 +239,7 @@
    "local_money": "shard",
    "change": "shard",
    "fuel_to_leave": 6,
+   "once": ["tap_handle", "copper_bell", "spring"],
    "free": ["shard_scrap"],
    "bank": {
     "name": {"zh": "银行", "en": "Bank", "fr": "Banque"},

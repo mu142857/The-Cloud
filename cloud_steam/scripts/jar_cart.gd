@@ -286,7 +286,8 @@ func _play(dt: float) -> void:
 	if not visible: return
 	var at: float = x + float(spec.push)                             # 一直在缸东边、脸朝西：回去是倒着往回拖，不用绕到另一头
 	_man.position = Vector2(at, ground(at)).round()
-	var a: String = "push" if state in [WEST, EAST] else "shoo" if _tilt >= 0.0 else "cough" if _ct < 1.4 else "idle"
+	var a: String = "push" if state == WEST else "pull" if state == EAST else "shoo" if _tilt >= 0.0 else "cough" if _ct < 1.4 else "idle"
+	if a == "pull" and not _man.book.anims.has(a): a = "push"
 	if not _man.book.anims.has(a): a = "walk" if a == "push" else "idle"
 	if state in [WEST, EAST]:                                        # 脚跟着缸走，一格 step 像素；倒着拖，格子就倒着放
 		var go: Array = _man.book.anims[a].frames

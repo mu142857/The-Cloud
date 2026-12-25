@@ -91,7 +91,7 @@ func _let_go() -> void:
 
 func _lifting(dt: float) -> void:
 	var p: CharacterBody2D = main.player
-	if not p._held("use") or p.state != "ground" or p.carried or p.stun > 0.0 or main.busy or p.look.disguised() or ["left", "right", "jump", "hide"].any(p._held):
+	if not main.act_held() or p.state != "ground" or p.carried or p.stun > 0.0 or main.busy or p.look.disguised() or ["left", "right", "jump", "hide"].any(p._held):
 		_let_go()
 		return
 	_hold_t += dt

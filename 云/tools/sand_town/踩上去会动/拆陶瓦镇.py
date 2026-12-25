@@ -91,6 +91,12 @@ def 树枝(梢=458, 根=524, y=280, 叶=(436, 506)):
     n = len(绿色); 件.append(dict(type='bough', name='大树枝', x0=465, x1=536, y=y, tip=梢, root=根 + 6, bough=T.放(枝), bough_at=at, leaf=T.放(团), leaf_at=lat, leaf_to=叶[1], ground=399, green=['#%02x%02x%02x' % 绿色[int(n * k)] for k in (.72, .82, .9, .97)],
                        hold=[['秋千', 480], ['陶铃一', 504], ['陶铃二', 511], ['陶铃三', 525]], layer='lower')); print('树枝', int(m.sum()), '叶子', int(f.sum()), 件[-1]['green'])
 树枝()
+# ---- 赶集路口那块路牌上吊着的：红布、罐子、靴子。横杆留在原图里。露天的，风和人带的都在 hang.gd 的 Dangle 里
+def 吊(b, n, 名, 们):
+    X, Y = RECT[b][:2]; 出 = []
+    for i, (k, (l, t, r, u), most, period) in enumerate(们): g = 挂(b, n, (l + X, t + Y, r + X, u + Y), 0, t + Y); 出.append(dict(kind=k, cell=g['cell'], at=g['at'], hold=t + Y, long=g['long'] - 1, most=most, period=period, late=round(i * .23 * period, 2)))
+    件.append(dict(type='dangle', name=名, bits=出, layer=n))
+吊('sand_ganji', 'lower', '赶集路口的路牌', [('布', (844, 288, 853, 308), 2., 2.2), ('摆', (869, 285, 877, 305), 1.4, 2.4), ('摆', (878, 285, 888, 307), 1.4, 2.5)])
 # ---- 镇口高台上卷着的绳梯：sand-buildings 画的（堵着的九处·2，已过审），整架放下来的那张拆成两根绳和一档一档。堵着时是卷着的，所以写进 locked；底图里那架归 locks_make.py 的 lift() 剪
 def 拆绳梯(名, x):
     夹 = next(q for q in (ART_ / f'沙漠房子/{k}/堵路/2_绳梯' for k in ('成品', '待审')) if q.exists()); J = json.loads((夹 / '件.json').read_text()); a = 读(夹 / J['零件']['整架梯子']['图']); X, Y = (-v for v in J['零件']['整架梯子']['脚']); 边, 档 = a.copy(), []

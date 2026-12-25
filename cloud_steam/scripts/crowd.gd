@@ -76,6 +76,7 @@ func reset() -> void:
 		if not part in k.when: continue
 		keepers.append({"who": who, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]], "facing": int(k.facing), "t0": float(no % 50), "halt": 0.3 + (no % 10) * 0.065, "act": "haggle", "home": k.get("house", "")})
 		mine.append([float(k.x), float(k.y)])
+	var less: Dictionary = area.main.day.book()["隔天少人"] if area.main.flag("other_day") else {}      # 说书的不在茶馆那天（day.gd）
 	for n in spec.flow.size():
 		var f: Dictionary = spec.flow[n]
 		if _shut and f.has("gate"): f = f.merged(f.gate, true)
@@ -83,6 +84,7 @@ func reset() -> void:
 		if over.has(f.id):
 			level = int(over[f.id].crowd[["morning", "noon", "afternoon", "evening"].find(part)])
 			f = f.merged(over[f.id], true)
+		if less.has(f.id): level = int(less[f.id].get(part, level))
 		if level == 0: continue
 		_seed = _num("%s%s%d" % [f.id, part, n])
 		for i in 3: _die()

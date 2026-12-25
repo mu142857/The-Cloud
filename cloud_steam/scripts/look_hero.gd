@@ -94,7 +94,6 @@ var _door_t := 0.0
 var _suck := 0.0                    # 大耳朵在吸气：吸了多久，0 = 没吸
 var _sucked := false
 const BOWL := [Vector2(58, 48), Vector2(58, 48), Vector2(58, 49), Vector2(64, 49), Vector2(55, 46), Vector2(57, 48), Vector2(62, 54), Vector2(64, 60), Vector2(65, 65), Vector2(65, 65), Vector2(62, 48), Vector2(67, 47)]      # 端着碗的每一格，碗底正中在哪，照 carry_sim.py
-const SPILL_EVERY := 2.0             # 按住快跑，隔这么久洒一下。跟 data/noodle.json 的 spill_every 一样
 const BOWL_TIP := {3: 3.0, 4: -2.0}
 const LINING := [Rect2(9, 36, 24, 26), Rect2(47, 36, 24, 26)]      # 大衣全开，两片里子挂东西的地方，照 coat_sim.py
 const TUMBLE := [0, 1, 2, 3, 4, 6, 8, 9, 11, 13]      # 被吹落地放哪几格（ride.png 的 tumble 有 14 格）
@@ -136,8 +135,7 @@ var _cup := "hold"                  # 端着碗放到哪一段
 var _cup_t := 0.0
 var _cup_ask := false
 var _cup_i := -1                    # 端碗放哪一格，-1 = 没端
-var _spill := 9.0                   # 端着碗：离上一回洒几秒了
-var _give := -1.0                   # 递碗递到第几秒
+var _no := -1.0                     # 摇头摇到第几秒
 var _wave := -1.0                   # 挥手挥到第几秒
 var _open_ask := false
 var _open_side := 0
@@ -306,16 +304,54 @@ func _feel(at: Vector2, now := false) -> void:
 	b.ground_x = roundi(at.x) - HALF
 	if player.state == "ground":
 		b.ground = GROUND.line(player.area, at + Vector2(0, 1), player.stood if player.stood >= 0 else player.on_path, HALF)
+		_even(b.ground)
 		_line = b.ground.duplicate()
 		return
 	b.ground.resize(HALF * 2 + 1)
 	b.ground.fill(INF)
 	for i in range(HALF - 52, HALF + 52, 2):
 		var best := INF
-		for y in player.area.floors_at(b.ground_x + i): if y >= at.y - 6.0 and y < best: best = y
+		var x := b.ground_x + i
+		if x >= 0 and x < player.area._columns.size():
+			for c: Vector2 in player.area.column(x):
+				if c.x < at.y - 6.0 or c.x - 9.0 > best or not player.area.is_open(player.area.floor_paths[int(c.y)]): continue
+				best = minf(best, c.x + GROUND.bump(player.area, int(c.y), x))
 		best = roundf(best) if best < at.y + 90.0 else INF
 		b.ground[i] = best
 		b.ground[i + 1] = best
+
+## 量出来的地里有些假坑、假包：一下子差三格以上、两边一样高、坑不到十四格宽、包不到七格宽的，填平（那是板缝和立着的小东西，不是地）
+static func _even(ys: PackedFloat32Array) -> void:
+	var i := 1
+	while i < ys.size() - 1:
+		var on := ys[i - 1]
+		if on != INF and ys[i] != INF and absf(ys[i] - on) >= 3.0:
+			var way := signf(ys[i] - on)
+			for w in range(1, mini(14 if way > 0.0 else 7, ys.size() - i)):
+				var g := ys[i + w]
+				if g == INF: break
+				if (g - on) * way > 2.0: continue
+				if absf(g - on) <= 2.0: for k in w: ys[i + k] = on
+				break
+		i += 1
+
+## 这一带的地顺下来是个什么坡：左右各 8 格的平均。缩着的身子照它歪，一级一级的台阶不会把帽子扯开
+func _lie(x: float) -> float:
+	var mid := b.floor_at(x)
+	if mid == INF: return INF
+	var sum := 0.0
+	for k in range(-8, 9):
+		var g := b.floor_at(x + k)
+		sum += g if g != INF and absf(g - mid) < 20.0 else mid
+	return sum / 17.0
+
+## 她脚底下画出来的地在哪（世界坐标），影子照它铺。悬空的地方是 INF
+func land_y(x: float) -> float:
+	var g := b.floor_at(x)
+	return g + _spr.global_position.y + FOOT.y - b.py if g != INF else INF      # 踩着的板往下沉了几格也算上
+
+## land_y 这会儿准不准：爬着、被拎着的时候地是旧的
+func on_land() -> bool: return b.mode in ["ground", "curl", "air"] and not player.carried and _spr.visible
 
 ## 屋顶矮几格、要不要摊平了钻
 func _under_roof() -> Vector2:
@@ -639,16 +675,9 @@ func coat_boxes() -> Array[Rect2]:
 		out.append(Rect2(a, q.size))
 	return out
 
-## noodle.gd 叫的：手里端着碗，每个物理帧叫一次。端着还按住快跑，就洒一下
-func carry_bowl(on: bool) -> void:
-	_spill += get_physics_process_delta_time()
-	if not on: return
-	if _spill >= SPILL_EVERY and player._held("run") and player.axis() != 0 and player.state == "ground": _spill = 0.0
-	carrying("spill" if _spill < 0.45 else "hold", _spill)
-
-## noodle.gd 叫的：递出去，叫一次，0.9 秒：送到头、手停半拍、收回来
-func hand_over() -> void:
-	_give = 0.0
+## 站着闭上眼摇摇头，叫一次，半秒多。走开就算了
+func shake_head() -> void:
+	_no = 0.0
 
 ## 团着睡：缩到底，两只手把帽子拉下来盖住眼睛，半秒，然后只剩身子慢慢起伏。每个物理帧叫一次，和 _play("curl", 0) 一样用
 func asleep() -> void:
@@ -662,10 +691,6 @@ func _cell_to(c: Vector2) -> Vector2:
 func _handling(dt: float) -> void:
 	var still: bool = b.flat <= 0.02 and not player.carried and player.state == "ground"
 	var going: bool = absf(player.velocity.x) > 40.0
-	if _give >= 0.0:
-		if _give >= 0.9 or going or not still: _give = -1.0
-		else: carrying("give" if _give < 0.7 else "take", _give if _give < 0.7 else _give - 0.7)
-		if _give >= 0.0: _give += dt
 	_cup_i = -1
 	if _cup_ask and b.flat <= 0.02:
 		var t := _cup_t
@@ -684,11 +709,16 @@ func _handling(dt: float) -> void:
 	_open_k = move_toward(_open_k, float(_open_ask), dt / (0.25 if _open_ask else 0.18))
 	if going or not still or _cup_i >= 0 or _wave >= 0.0 or _door_i > 0: _open_k = 0.0
 	_open_ask = false
+	if _no >= 0.0 and _open_k <= 0.0:                        # 大衣还在合，等合上了再摇
+		_no += dt
+		if _no >= 0.56: _no = -1.0
+	if going or not still or _cup_i >= 0 or _wave >= 0.0 or _door_i > 0: _no = -1.0
 	_nap_t = _nap_t + dt if _nap and b.mode == "curl" and b.curl_k >= 0.97 else 0.0
 
 func _show_handling(x: float, left: int) -> void:
 	var cell := Vector2(_cup_i, 10)
 	if _cup_i < 0 and _wave >= 0.0: cell.x = 12 if _wave < 0.1 or _wave >= 0.9 else 13 + int((_wave - 0.1) / 0.2) % 2
+	elif _cup_i < 0 and _open_k <= 0.0: cell = Vector2(5 + int(_no / 0.14) % 2, 12)
 	elif _cup_i < 0 and _open_k < 1.0: cell = Vector2(int(_open_k * 3.0), 11)
 	elif _cup_i < 0:                                         # 全开：身子一格，头另一格盖在上头
 		var beat := int(_t / 0.35) % 4
@@ -1140,7 +1170,7 @@ func _show() -> void:
 		var n := roundi(minf(b.flat * 1.5, 1.0) * 8.0)
 		if b.flat >= 1.0: n += roundi(sin(b.walked * 0.11))              # 一伸一缩
 		_show_low(Vector2(x, 30.0 + roundf(b.bob * 0.5)), left, n, minf(b.flat, _behind_her()), roundf(b.flat * (3.0 if absf(b.vel) > 8.0 else 1.0)) * f)
-	elif _cup_i >= 0 or _wave >= 0.0 or _open_k > 0.0: _show_handling(x, left)
+	elif _cup_i >= 0 or _wave >= 0.0 or _open_k > 0.0 or _no >= 0.0: _show_handling(x, left)
 	elif _door_i > 0 and b.mode == "ground" and not (tug and _haul_k > 0.5): _show_still(Vector2(_door_i - 1, 7), Vector3(x, 30.0, left), 0.0)
 	elif _suck > 0.0 and b.mode == "ground": _show_still(Vector2(6 + int(_suck / MS) % 4, 7), Vector3(x, 30.0, left), 0.0)
 	elif tug and _haul_k > 0.5: _show_haul(x, left)
@@ -1239,8 +1269,8 @@ func _land_at(dx: int) -> int:
 
 func _drop_at(dx: int) -> int:
 	if b.roped(b.px): return 0                               # 绳子上：身子是正的，不顺着坡歪
-	var c := b.floor_at(b.px)
-	var g := b.floor_at(b.px + clampi(dx, -30, 30))
+	var c := _lie(b.px)
+	var g := _lie(b.px + clampi(dx, -30, 30))
 	return clampi(roundi(g - c), -7, 7) if g != INF and c != INF else 0
 
 # ---------------------------------------------------------------- 触手底下压着的一点暗：只画在有地的那几列，最多两行

@@ -77,6 +77,19 @@ func _land() -> void:
 		here.bank = {"drawer": p.bank.drawer.duplicate(), "notice": "up" if p.bank.get("notice", false) else "", "hat": "bank", "got": 0, "turn": 0}
 
 
+## 天亮进货（睡醒的时候 day.gd 叫）：每个人的货和钱包，少了的补回数据里写的数，多的不动。
+## 数据里 once 列着的不补：全星球就那么几件，拿走就没了。只能偷的（carries）、收过什么（bought）也不动
+func restock() -> void:
+	var once: Array = planet().get("once", [])
+	for pid in planet().get("people", {}):
+		for box in ["stock", "purse"]:
+			var full: Dictionary = who(pid).get(box, {})
+			var now: Dictionary = has(pid)[box]
+			for id in full:
+				if not id in once: now[id] = maxi(int(now.get(id, 0)), int(full[id]))
+	changed.emit()
+
+
 ## 走：烧够了才飞得起来。通知被撕过的，走了以后会补贴一张新的（撕不下来）。
 func travel(to: String) -> Dictionary:
 	var need: int = planet().get("fuel_to_leave", 0)
