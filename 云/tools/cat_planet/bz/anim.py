@@ -3,8 +3,11 @@
     python3 anim.py             出静态图、分层、动图到 art/cat_planet/bz/
 
 一拍 3 秒，按 12 分之一秒记拍子（f = 0..36），实际出 24 帧/秒（每拍 72 帧）：
-    0–8    带子往前走一格（下层一格 46，上层一格 30），同时小窝顺滑道滑到漏斗边
-    8–11   小窝一颠，宝宝被抛起来（拉长），啪地坐在漏斗口上（压扁），弹两下
+    0–8    带子往前走一格（下层一格 46，上层一格 30）
+    0–7    托盘载着小窝从静止顺滚轮滑道加速滚下来（s = ½at²），压到哪只滚轮哪只转
+    7–8    前沿撞上挡块，后沿靠惯性翻起来，宝宝滑出去，在空中拉长，啪地坐在漏斗口上（压扁），弹两下
+    9–11   托盘落回滚轮上弹两下；13 起钢索匀速把它拉回去
+    8–13   黑箱吞进一只：抖得厉害，烟囱连喷几大口，进口缝里嗤一股
     15–20  陷到腮帮子卡住，脸鼓出来晃；漏斗又挤它两下
     20–22  往上一拱蓄力，「啵」地整只吞下去；漏斗嘴被撑出一个鼓包往下走
     23–24  从嘴底下挤出来，又细又长，脸一直看得见
@@ -126,6 +129,65 @@ def blob(img, cx, cy, rx, ry, cols):
     img[m & (((XC - cx - rx * .2) / rx) ** 2 + ((YC - cy - ry * .25) / ry) ** 2 > .95)] = cols[2]
 
 
+TRAY_L = 30                            # 托盘长
+TP = 40                                # 托盘小图里前沿底角（转轴）的位置
+SLOPE_DEG = math.degrees(math.atan(S.SLOPE))
+T_HIT = 7.                             # 托盘撞上挡块的时刻
+STOP_X = S.FX + 11 - 28                # 挡块左边
+T_FLY = 7.8                            # 宝宝离开托盘的时刻
+
+
+def make_tray(i):
+    """托盘（朝右）：底板、前后两道沿、上面一只小窝，窝里的宝宝只露头。转轴在 (TP, TP)。"""
+    im = np.zeros((TP * 2, TP * 2, 4), np.uint8)
+    def box_(x0, y0, x1, y1, rgb):
+        im[TP + y0:TP + y1 + 1, TP + x0:TP + x1 + 1, :3] = rgb; im[TP + y0:TP + y1 + 1, TP + x0:TP + x1 + 1, 3] = 255
+    NEST = ramp((.56, .07, 40), (.67, .08, 55), (.77, .08, 68), (.86, .065, 80))
+    if i is not None:
+        b = BABY[i][6:24]
+        h, w = b.shape[:2]
+        reg = im[TP - 12 - h + 6:TP - 12 + 6, TP - 27:TP - 27 + w]
+        reg[b[..., 3] > 0] = b[b[..., 3] > 0]
+    box_(-27, -12, -3, -4, NEST[2]); box_(-26, -13, -4, -13, NEST[3]); box_(-27, -12, -3, -10, NEST[3]); box_(-26, -4, -4, -4, NEST[0])
+    for k in range(-24, -4, 5):
+        box_(k, -7, k, -7, NEST[0])
+    if i is not None:
+        for dx in (-22, -9):
+            box_(dx, -14, dx + 3, -12, S.SKIN[3]); box_(dx, -12, dx + 3, -12, S.SKIN[1])
+    box_(-TRAY_L, -3, 0, 0, MET[3]); box_(-TRAY_L, -3, 0, -3, MET[5]); box_(-TRAY_L, 0, 0, 0, MET[1])
+    box_(-2, -8, 0, -4, MET[3]); box_(-2, -8, -2, -4, MET[5])
+    box_(-TRAY_L, -10, -TRAY_L + 2, -4, MET[3]); box_(-TRAY_L, -10, -TRAY_L, -4, MET[5])
+    box_(-TRAY_L - 1, -9, -TRAY_L - 1, -8, YEL[3])
+    return Image.fromarray(im)
+
+
+TRAYS = {i: make_tray(i) for i in ORDER + [None]}
+
+
+def tray_state(ff):
+    """返回 (前沿底角的 x, 顺时针转了多少度, 宝宝还在不在上面)。
+    0–7 从静止加速滚下来（s = ½at²）；7 撞挡块，前沿被挡住、后沿靠惯性翻起来；
+    落回去弹两下；13 起钢索匀速把它拉回去。"""
+    x0 = -40.
+    if ff < T_HIT:
+        x = x0 + (STOP_X - x0) * (ff / T_HIT) ** 2
+        return x, SLOPE_DEG, True
+    if ff < 13:
+        t = ff - T_HIT
+        if t < 1.3:                                                  # 翻起来：先快后慢
+            up = 1 - (1 - t / 1.3) ** 2
+        elif t < 2.0:
+            up = 1.
+        else:                                                        # 落回去：越落越快，砸在滚轮上弹两下
+            up = max(0., 1 - ((t - 2.0) / 1.2) ** 2)
+            if t >= 3.2:
+                up = abs(spring(t - 3.2, .16, 3.0, .9))
+        return STOP_X, SLOPE_DEG + 56 * up, ff < T_FLY
+    t = ff - 13
+    x = STOP_X - 5.2 * max(0., t - .5) - 2.6 * min(t, .5) ** 2 * 2      # 钢索一绷，匀速往回拉
+    return max(x, x0), SLOPE_DEG, False
+
+
 def spring(t, amp, freq, damp):
     """t ≥ 0（单位 1/12 秒）：从 amp 开始来回弹着衰减到 0。"""
     return amp * math.exp(-damp * t) * math.cos(freq * t) if t >= 0 else 0.
@@ -147,7 +209,7 @@ def ease(p):
     return p * p * (3 - 2 * p)
 
 
-def draw_frame(base, over_rgba, top_rgba, n):
+def draw_frame(base, over_rgba, box_rgba, top_rgba, n):
     """n = 第几帧（0..K*CYC*SUB-1）。"""
     img = base.copy()
     c, sub = divmod(n, CYC * SUB)
@@ -210,11 +272,13 @@ def draw_frame(base, over_rgba, top_rgba, n):
     # ---- 漏斗上的那个（漏斗在它前面，只看得见口沿以上的部分）
     who = ORDER[(c - 1) % K]
     nb = body(who)
-    if 8 <= ff < T_SLAM + 1.9:
-        if ff < T_SIT:                                               # 被小窝颠起来，在空中拉长
-            p = (ff - 8) / 3.
-            bcx = 44 + 11 + (cx - 55) * p; bot = rim + 2 - 26 * math.sin(p * math.pi) - 6 * (1 - p)
-            sy = 1.16 - .1 * abs(p - .5); sx = .9
+    if T_FLY <= ff < T_SLAM + 1.9:
+        if ff < T_SIT:                                               # 从翻起来的托盘上滑出去，在空中拉长
+            p = (ff - T_FLY) / (T_SIT - T_FLY)
+            ys0 = top - 34 + STOP_X * S.SLOPE
+            bcx = STOP_X + 6 + (cx - STOP_X - 6) * p
+            bot = (ys0 - 10) * (1 - p) + (rim + 2) * p - 15 * math.sin(p * math.pi)
+            sy = 1.14 - .08 * abs(p - .5); sx = .9
         else:
             bcx = cx
             sq = spring(ff - T_SIT, -.36, 2.3, .5)                   # 啪地坐下，压扁弹两下
@@ -241,7 +305,15 @@ def draw_frame(base, over_rgba, top_rgba, n):
             fill(img, cx + sgn * (5 + k * 2), rim - 3 - k, cx + sgn * (5 + k * 2), rim - 2 - k, tuple(CRM[6]))
             fill(img, cx + sgn * (10 + k * 2), rim - 2, cx + sgn * (10 + k * 2), rim - 2, tuple(CRM[6]))
 
-    # ---- 前面那一层：漏斗、机架、黑箱、罩子、帘子
+    # ---- 黑箱：平时轻轻地抖，吞进一只的时候抖得厉害
+    hard = 7.5 <= ff < 13
+    k2 = n % 4
+    if hard:
+        qx, qy = ((1, 0), (0, 1), (-1, 0), (0, 0))[k2]
+    else:
+        qx, qy = (0, 1 if (n // 3) % 4 == 0 else 0)
+    blit(img, box_rgba, qx, qy)
+    # ---- 前面那一层：漏斗、机架、管道、罩子、帘子
     blit(img, over_rgba, 0, 0)
 
     # ---- 漏斗嘴被撑圆：一个鼓包顺着嘴往下走，到嘴底「啵」地吐出去
@@ -254,34 +326,24 @@ def draw_frame(base, over_rgba, top_rgba, n):
     if T_OUT <= ff < T_OUT + .5:                                     # 嘴口往外翻一下
         fill(img, cx - 10, neck + 12, cx + 10, neck + 15, tuple(YEL[4]))
 
-    # ---- 小窝：顺滑道滑下来，一歪，再退回去
-    if ff < 8:
-        u = -.45 + 1.13 * ease(ff / 8.)
-    elif ff < 14:
-        u = .68
-    elif ff < 30:
-        u = .68 - 1.13 * ease((ff - 14) / 16.)
-    else:
-        u = -.45
-    ncx = u * (cx - 24); nyb = (top - 30) + (26 * u) - 3
-    nx, ny = int(round(ncx - 14)), int(round(nyb - 11))
-    tilt = int(round(spring(ff - 8, -4, 2.2, .6))) if ff >= 8 else 0     # 往上一颠，再落回去晃两下
-    NEST = ramp((.56, .07, 40), (.67, .08, 55), (.77, .08, 68), (.86, .065, 80))
-    if ff < 8:                                                    # 窝里的宝宝只露个头
-        blit(img, BABY[who][4:24], nx + 3, ny - 15, clip=(0, 0, W, ny + 2))
-    nest = np.zeros((14, 28, 4), np.uint8)
-    for yy in range(12):
-        ins = 3 if yy in (0, 11) else 1 if yy in (1, 10) else 0
-        lv = 3 if yy < 4 else 2 if yy < 10 else 0
-        nest[yy, ins:28 - ins, :3] = NEST[lv]; nest[yy, ins:28 - ins, 3] = 255
-    nest[1, 4:14, :3] = (NEST[3].astype(int) + 10).clip(0, 255)
-    for k in range(4, 25, 5):
-        nest[7, k, :3] = NEST[0]
-    ny += tilt
-    blit(img, nest, nx, ny)
-    if ff < 8:
-        for dx in (5, 19):
-            fill(img, nx + dx, ny - 1, nx + dx + 3, ny, tuple(S.SKIN[3])); fill(img, nx + dx, ny + 1, nx + dx + 3, ny + 1, tuple(S.SKIN[1]))
+    # ---- 托盘：压着滚轮滚下来，撞挡块，翻起来把宝宝倒出去，落回去，被钢索拉回去
+    px_, ang, loaded = tray_state(ff)
+    ys = top - 34 + px_ * S.SLOPE                                    # 托盘前沿底角落在滚轮顶上
+    for (rx, ry) in S.ROLLERS:                                       # 被托盘压着的滚轮跟着转（不打滑）
+        over_len = min(max(px_ - (rx - 3), 0), TRAY_L + 6)
+        phi = over_len / 3.0
+        sx_, sy_ = int(round(rx + 1.6 * math.cos(phi))), int(round(ry + 1.6 * math.sin(phi)))
+        fill(img, sx_, sy_, sx_, sy_, tuple(MET[1]))
+        fill(img, rx, ry, rx, ry, tuple(MET[3]))
+    rear = (px_ - TRAY_L * math.cos(math.radians(ang)), ys - TRAY_L * math.sin(math.radians(ang)) - 3)
+    if rear[0] > 0:                                                  # 钢索：从托盘后沿拉到左边画面外
+        n_ = int(rear[0]) + 1
+        for q in range(n_):
+            t_ = q / float(max(1, n_ - 1))
+            yy = (top - 34 - 12 * S.SLOPE - 3) * (1 - t_) + rear[1] * t_ + (2.5 * math.sin(t_ * math.pi) if ang > SLOPE_DEG + 2 else 0)
+            fill(img, q, yy, q, yy, tuple(MET[1]))
+    spr_ = TRAYS[who if loaded else None].rotate(-ang, Image.NEAREST, center=(TP, TP))
+    blit(img, np.array(spr_), int(round(px_)) - TP, int(round(ys)) - TP)
 
     # ---- 按耳朵的软垫猫爪
     px0 = fx + S.PITCH1
@@ -304,22 +366,42 @@ def draw_frame(base, over_rgba, top_rgba, n):
         for x in (hx + 3, hx + 7, hx + 11):
             fill(img, x, hy + 2, x, hy + 6, tuple(G[1]))
 
-    # ---- 黑箱：小灯、表针、烟囱冒汽
+    # ---- 黑箱：小灯、表针、蒸汽
     x0, y0, x1, y1 = S.BOX
+    x0 += qx; y0 += qy
     for k in range(5):
-        on = (n // (4 * SUB) + k * 2) % 5 < 2
+        on = (n // (4 * SUB) + k * 2) % 5 < 2 or (hard and (n // 2 + k) % 2 == 0)
         fill(img, x0 + 46 + k * 9, y0 + 36, x0 + 49 + k * 9, y0 + 38, CYAN if on else tuple(DARK[2]))
-    a = math.radians(-150 + 60 * (1 + math.sin(ff * 2 * math.pi / CYC + 1)) + (8 if f in (8, 9) else 0))
+    a_ = math.radians(-150 + 60 * (1 + math.sin(ff * 2 * math.pi / CYC + 1)) + ((n % 3 - 1) * 14 if hard else 0))
     gx, gy = x0 + 100, y0 + 124
     for r_ in (1, 2.5, 4, 5.5):
-        fill(img, gx + r_ * math.cos(a), gy + r_ * math.sin(a), gx + r_ * math.cos(a), gy + r_ * math.sin(a), RED)
-    for k, f0 in enumerate((8, 13, 18)):                          # 每吞一只，吐三口汽
-        t = f - f0
-        if 0 <= t < 14:
-            sx = x0 + 25 + (k % 2) * 3 + (t // 5) * (1 if k % 2 else -1); sy = y0 - 27 - t * 2
-            sz = 5 if t < 4 else 4 if t < 8 else 3 if t < 11 else 2
-            blk = img[sy:sy + sz, sx:sx + sz + 1].astype(float)
-            img[sy:sy + sz, sx:sx + sz + 1] = (blk * .35 + np.array((250, 250, 244)) * .65).round().astype(np.uint8)
+        fill(img, gx + r_ * math.cos(a_), gy + r_ * math.sin(a_), gx + r_ * math.cos(a_), gy + r_ * math.sin(a_), RED)
+
+    def puff(pxc, pyc, r, al):
+        if r < 1:
+            return
+        m = ((XC - pxc) ** 2 + (YC - pyc) ** 2 <= r * r) | ((XC - pxc - r * .8) ** 2 + (YC - pyc - r * .3) ** 2 <= (r * .7) ** 2) | ((XC - pxc + r * .7) ** 2 + (YC - pyc - r * .4) ** 2 <= (r * .6) ** 2)
+        img[m] = (img[m].astype(float) * (1 - al) + np.array((250, 250, 244)) * al).round().astype(np.uint8)
+
+    # 烟囱：平时一小口一小口，吞进一只以后连着喷几大口
+    for k, (f0, big_) in enumerate([(0, 0), (4, 0), (8.2, 1), (9.4, 1), (10.6, 1), (12, 1), (14.5, 0), (19, 0), (23.5, 0), (28, 0), (32, 0)]):
+        t = ff - f0
+        if 0 <= t < (11 if big_ else 7):
+            life = t / (11. if big_ else 7.)
+            pxc = S.BOX[0] + 28 + (1 if k % 2 else -1) * (2 + t * (.9 if big_ else .5)) + 2 * math.sin(t * .9 + k)
+            pyc = S.BOX[1] - 26 - t * (3.4 if big_ else 2.2) * (1 - life * .35)
+            r = ((4.5 + t * 1.0) if big_ else (2 + t * .5)) * (1 if life < .7 else (1 - life) / .3)
+            puff(pxc, pyc, r, .72 if life < .4 else .5 if life < .75 else .3)
+    # 进口的缝里往外嗤一股
+    for k in range(4):
+        t = ff - 8 - k * .6
+        if 0 <= t < 5:
+            puff(S.BOX[0] - 2 - t * 4.5, T1 - 30 - k * 3 - t * 1.6, 1.8 + t * .9 if t < 3 else (5 - t) * 2.2, .6 if t < 2 else .38)
+    # 管道接缝漏一点
+    for k, f0 in enumerate((9, 10.2, 21, 30)):
+        t = ff - f0
+        if 0 <= t < 6:
+            puff(S.BOX[2] + 16 + t * .8, T3 - 44 - t * 2.4, 1.6 + t * .55 if t < 4 else (6 - t) * 1.6, .6 if t < 2.5 else .35)
 
     # ---- 上膛口：胶囊进去的那一下亮一下
     if f < 8:
@@ -342,21 +424,21 @@ def draw_frame(base, over_rgba, top_rgba, n):
 
 
 def main_():
-    under, over, topl, place = S.build()
+    under, over, boxl, topl, place = S.build()
     S.ZZ = next(p for p in place if p['件'] == '翻牌人睡的那一格'); S.ZZ = (S.ZZ['x'], S.ZZ['y'])
     out = S.OUT
     os.makedirs(os.path.join(out, '层'), exist_ok=True); os.makedirs(os.path.join(out, '_preview'), exist_ok=True)
     for old in os.listdir(os.path.join(out, '层')):
         os.remove(os.path.join(out, '层', old))
-    for k, l in enumerate(under + [over] + topl):
+    for k, l in enumerate(under + [boxl, over] + topl):
         l.save(os.path.join(out, '层', '%02d_%s.png' % (k, l.name)))
     base = stack(under)
-    over_rgba = over.rgba()
+    over_rgba = over.rgba(); box_rgba = boxl.rgba()
     t = Layer('t')
     for l in topl:
         t.a[l.al] = l.a[l.al]; t.al |= l.al
     top_rgba = t.rgba()
-    still = draw_frame(base, over_rgba, top_rgba, int(18.5 * SUB))
+    still = draw_frame(base, over_rgba, box_rgba, top_rgba, int(18.5 * SUB))
     for old in os.listdir(os.path.join(out, '_preview')):
         os.remove(os.path.join(out, '_preview', old))
     Image.fromarray(still).save(os.path.join(out, '_preview', '包装线_静态.png'))
@@ -365,7 +447,7 @@ def main_():
               open(os.path.join(out, '位置.json'), 'w'), ensure_ascii=False, indent=1)
     if '--still' in sys.argv:
         return
-    frames = [draw_frame(base, over_rgba, top_rgba, n) for n in range(K * CYC * SUB)]
+    frames = [draw_frame(base, over_rgba, box_rgba, top_rgba, n) for n in range(K * CYC * SUB)]
     tmp = '/tmp/bz_frames'; os.makedirs(tmp, exist_ok=True)
     crop = (0, 166, 240, 346)                                   # 漏斗那一块，放大看
     for n, fr in enumerate(frames):
