@@ -22,19 +22,23 @@
 #   另外先用 tools/check_blocks.py 查图的大小和内存
 # 整套换成新样子再跑：EXTRA=--newlook tools/selftest.sh touch（EXTRA 里的参数每份都加）。
 # 只跑一片：tools/selftest.sh ji 只跑名字以 ji 开头的；qu、law 这些一样。不写就全跑。
-# 最多 JOBS 份同时跑，跑完一份补下一份，慢的排前面。
+# 作者在用电脑时不跑，跑到一半他回来了就停掉，退出码 3（tools/author_gate.zsh 写了为什么）。作者亲口说了「去测试」才在最前面加 --作者说去测试。
+# 平时改完只跑碰到的那一两份（写名字的开头）；整套只在作者不在，或者他说了「去测试」时跑。
+# 最多 2 份同时跑，跑完一份补下一份，慢的排前面。
 # 每份限 60 秒。Claude 在后台、作者在前台玩游戏、又开着低电量模式时，macOS 会把这些进程压成后台优先级（ps 里 PRI 4，平时 31），
-# 慢好几倍，不是测试卡住：这段时间不算进 60 秒，结果里会写压了几秒。不管怎样满 240 秒都杀掉。
+# 慢好几倍，不是测试卡住：这段时间不算进 60 秒（10 秒看一次），结果里会写压了几秒。不管怎样满 240 秒都杀掉。
 # 和 gt_headless.sh 用同一把锁，整组只占一次。有一条没通过、有脚本报错、或者哪一份到时间没跑完，都返回非 0。
-cd "$(dirname "$0")/.."
+me=${0:A}
+source ${me:h}/author_gate.zsh
+cd ${me:h}/..
+[[ $1 == --all ]] || { gate_enter "$@" && shift; }
 export JOBS LIMIT HARD
 export LOGS=${TMPDIR:-/tmp}
 # 自测用的工程：里面大多是指回这里的链接，project.godot 多一行——工作线程只开 2 条。默认十条，物理引擎每一帧都要把它们全叫醒再等回来，
 # 没活也白等，占掉三成时间。游戏本身的设置不动
 PROJ=$LOGS/cloud_selftest_proj
-APP=/Applications/Godot.app/Contents/MacOS/Godot
-GODOT=($APP --headless --audio-driver Dummy --path $PROJ)
-JOBS=${JOBS:-4}
+GODOT=($GODOT_APP --headless --audio-driver Dummy --path $PROJ)
+JOBS=${JOBS:-2}; (( JOBS > 2 )) && JOBS=2      # 别再往上加，见 author_gate.zsh
 LIMIT=${LIMIT:-60}      # 秒，只算正常优先级的时间
 HARD=${HARD:-240}      # 秒，全算
 ALL=(touch_react touch_break touch_laps touch_extra ji_steps0 ji_steps1 qu_steps steps2 steps ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 snow hide canyon octo walk2 walk3 qu_walk qu_walk2 qu_prop qu_misc lap far scar run walk prop2 seam turn road edge prop patrol room roof2 room2 roof ground air jing newlook newground view foot ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market law_jiway0 law_jiway1 law_jiway2 law_pinch law_ways law_steal law_caught law_chase law_rob law_sight law_town law_market)      # 从慢到快
@@ -125,63 +129,57 @@ ARGS=(
   law_steal "--lawtest=steal --planet=sand --map=res://data/maps/police_yard.json"
 )
 
-# 下面两个是脚本自己叫自己用的，别单独跑：不拿锁
-if [[ $1 == --one ]]; then
-  log="$LOGS/cloud_selftest_$2.log"
-  zmodload zsh/datetime
-  t=$EPOCHREALTIME
-  $GODOT --fixed-fps 60 -- ${=ARGS[$2]} ${=EXTRA} > "$log" 2>&1 & g=$!
-  # 每秒看一眼：正常优先级的时间满 60 秒，或者总共满 240 秒，就杀掉
-  used=0; slow=0
-  while kill -0 $g 2>/dev/null; do
-    sleep 1
-    pri=$(ps -o pri= -p $g) || break
-    if (( pri < 20 )); then (( slow++ )); else (( used++ )); fi
-    (( used >= LIMIT || used + slow >= HARD )) && { kill -9 $g; break; }
-  done
-  wait $g 2>/dev/null
-  printf "SECONDS %.0f 秒%s\n" $(( EPOCHREALTIME - t )) "$( (( slow > 2 )) && echo "，其中 $slow 秒被系统压在后台" )" >> "$log"
-  exit 0
-fi
+# 自己叫自己，锁已经拿到了，别单独跑
 if [[ $1 == --all ]]; then
-  for p in compile $ALL; do rm -f "$LOGS/cloud_selftest_$p.log"; done
+  gate_check || exit 3
+  pool_start() {
+    local log="$LOGS/cloud_selftest_$1.log"
+    case $1 in
+      import) $GODOT_APP --headless --audio-driver Dummy --path . --import > "$log" 2>&1 & ;;
+      compile) $GODOT --quit-after 3 -- --planet=canyon > "$log" 2>&1 & ;;
+      *) $GODOT --fixed-fps 60 -- ${=ARGS[$1]} ${=EXTRA} > "$log" 2>&1 & ;;
+    esac
+  }
+  pool_end() {
+    local more= slow=${3%.*}; (( slow > 2 )) && more="，其中 $slow 秒被系统压在后台"
+    printf "SECONDS %.0f 秒%s\n" $2 "$more" >> "$LOGS/cloud_selftest_$1.log"
+  }
+  for p in import compile $ALL; do rm -f "$LOGS/cloud_selftest_$p.log"; done
   # 假的地图：没有，或者造它的脚本、「槐树下」的数据比它新，就重造（约半分钟，只在这时候）
   made=0
   for m in bigmap ringmap; do
     [[ -f test/$m/map.json && ! tools/${m}_make.py -nt test/$m/map.json && ! art/areas/sand_huaishu/walk.json -nt test/$m/map.json ]] && continue
-    python3 tools/${m}_make.py && made=1
+    python3 -B tools/${m}_make.py && made=1
   done
-  (( made )) && $APP --headless --audio-driver Dummy --path . --import > "$LOGS/cloud_selftest_import.log" 2>&1
+  (( made )) && { gate_pool 1 240 240 import || exit 3; }
   mkdir -p $PROJ
-  find $PROJ -maxdepth 1 -type l -delete
-  for n in *(D); do [[ $n == (project.godot|scripts|data|scenes) ]] || ln -s "$PWD/$n" "$PROJ/$n"; done
+  # 链接还对就不重做
+  for l in $PROJ/*(ND@); do [[ ${l:t} != (project.godot|scripts|data|scenes) && $l -ef $PWD/${l:t} ]] || rm -f $l; done
+  for n in *(D); do [[ $n == (project.godot|scripts|data|scenes) || $PROJ/$n -ef $PWD/$n ]] || ln -s "$PWD/$n" "$PROJ/$n"; done
   # 这三个是抄一份：跑到一半有别的对话在改代码，各份测的也还是同一个版本
   for n in scripts data scenes; do rsync -a --delete $n/ $PROJ/$n/; done
-  { cat project.godot; print '\n[threading]\n\nworker_pool/max_threads=2' } > $PROJ/project.godot
+  print -r -- "$(<project.godot)"$'\n\n[threading]\n\nworker_pool/max_threads=2' > $PROJ/project.godot
   # 先看脚本编不编得过，编不过就不往下跑了
-  $GODOT --quit-after 3 -- --planet=canyon > "$LOGS/cloud_selftest_compile.log" 2>&1
+  gate_pool 1 120 240 compile || exit 3
   cp "$LOGS/cloud_selftest_compile.log" "$OUT/"
-  grep -q ERROR "$LOGS/cloud_selftest_compile.log" && exit 1
-  print -l $ALL | xargs -P $JOBS -n 1 tools/selftest.sh --one
+  [[ "$(<$LOGS/cloud_selftest_compile.log)" == *ERROR* ]] && exit 1
+  gate_pool $JOBS $LIMIT $HARD $ALL; back=$?
   cp "$LOGS"/cloud_selftest_*.log "$OUT/"
-  exit 0
+  exit $back
 fi
 
+gate_check || exit 3
+(( $#ALL )) || { echo "没有名字以 $ONLY 开头的"; exit 1; }
 # 结果趁锁还在手里时抄一份再看：锁一放，别的对话就可能开跑下一套，把日志清掉
-export OUT=$(mktemp -d "$LOGS/cloud_selftest_out.XXXXXX")
+export OUT="$LOGS/cloud_selftest_out.$$.$EPOCHSECONDS"
+mkdir -p "$OUT"
 trap 'rm -rf "$OUT"' EXIT
-/usr/bin/lockf -k /tmp/the_cloud_godot.lock tools/selftest.sh --all
-ok=0
-python3 tools/check_blocks.py || ok=1
-python3 tools/ground_make.py --check || ok=1
-grep ERROR "$OUT/cloud_selftest_compile.log" && { echo "脚本有错，没往下跑"; exit 1; }
-for p in touch_react touch_break touch_laps touch_extra air jing newlook newground view foot steps steps2 qu_steps ji_steps0 ji_steps1 snow canyon octo hide patrol ground walk roof room prop walk2 walk3 roof2 room2 prop2 seam qu_walk qu_walk2 qu_prop qu_misc ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market lap far scar road run turn edge law_sight law_chase law_caught law_ways law_steal law_town law_market law_rob law_pinch law_jiway0 law_jiway1 law_jiway2; do
-  (( ${ALL[(Ie)$p]} )) || continue
-  log="$OUT/cloud_selftest_$p.log"
-  grep -E "^FAIL|ERROR|^NOTE|^AREA|^TOUR|^HIDE|^TOWN|^RING|^STREAM|^LAW" "$log" | sed "s/^/[$p] /"
-  sec=$(sed -n "s/^SECONDS //p" "$log")
-  grep "^SELFTEST" "$log" | sed "s/^/[$p] /; s/$/  ${sec}/" | grep . || echo "[$p] 没跑完（${sec}）"
-  grep -q "^SELFTEST PASS" "$log" && ! grep -q "ERROR" "$log" || ok=1
-done
-[[ $ok == 0 ]] && echo "全部通过" || echo "有问题，看上面"
+/usr/bin/lockf -k $GATE_LOCK $me --all; back=$?
+ORDER=(touch_react touch_break touch_laps touch_extra air jing newlook newground view foot steps steps2 qu_steps ji_steps0 ji_steps1 snow canyon octo hide patrol ground walk roof room prop walk2 walk3 roof2 room2 prop2 seam qu_walk qu_walk2 qu_prop qu_misc ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market lap far scar road run turn edge law_sight law_chase law_caught law_ways law_steal law_town law_market law_rob law_pinch law_jiway0 law_jiway1 law_jiway2)
+# 整理结果只起一个进程（原来每份十来个 grep、sed）
+python3 -B tools/selftest_sum.py $back "$OUT" ${ORDER:*ALL}; ok=$?
+(( ok == 3 )) && exit 3
+python3 -B tools/check_blocks.py || ok=1
+python3 -B tools/ground_make.py --check || ok=1
+(( ok )) && echo "有问题，看上面" || echo "全部通过"
 exit $ok

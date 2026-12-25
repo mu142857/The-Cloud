@@ -2,15 +2,14 @@
 # 一条命令跑全部自动检查（docs/QA_自动检查.md）：字量框、四章剧本检查、自动玩三条路（主线+全部支线连到终章 / 孩子线 / 只走主线）边玩边看。
 # 全部 --headless，不开窗口、不抢焦点。用法：tools/qa_all.sh [日志目录]（默认 /tmp/the_cloud_qa）。跑完最后打印每类几条。
 cd "$(dirname "$0")/.."
+# 作者在用电脑时不跑（tools/author_gate.zsh）；作者亲口说了「去测试」才在最前面加 --作者说去测试
+OPEN=(); [[ $1 == --作者说去测试 ]] && { OPEN=($1); shift; }
 OUT=${1:-/tmp/the_cloud_qa}
 mkdir -p "$OUT"
-GODOT=/Applications/Godot.app/Contents/MacOS/Godot
-run() {   # run 秒 日志名 参数…（和别的测试共用一把锁，超时杀掉）
+run() {   # run 秒 日志名 参数…（和别的测试共用一把锁，超时杀掉；作者在用电脑就整个停下，退出码 3）
   local sec=$1 log="$OUT/$2.log"; shift 2
-  /usr/bin/lockf -k /tmp/the_cloud_godot.lock /bin/zsh -c '
-  "$3" --headless --audio-driver Dummy --fixed-fps 60 --path . "${@:4}" > "$2" 2>&1 & p=$!
-  ( sleep $1; kill -9 $p 2>/dev/null && echo "GT_TIMEOUT $1s" >> "$2" ) & w=$!
-  wait $p; kill $w 2>/dev/null; true' _ $sec "$log" "$GODOT" "$@"
+  tools/gt_headless.sh $OPEN $sec "$log" "$@"
+  [[ $? == 3 ]] && exit 3
 }
 run 90 text -- --qa_text
 for c in forest flight1 river final; do run 90 check_$c -- --chapter=$c --story_check; done
