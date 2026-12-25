@@ -16,7 +16,7 @@ M = json.loads((ROOT / os.environ.get("MAP", "data/maps/sand.json")).read_text()
 P = json.loads((ROOT / "data/world.json").read_text())["planets"]["sand"]
 PLACES = {"陶瓦镇": lambda i: not i.startswith(("sand_qu_", "sand_ji_", "sand_ganji", "sand_lan_dong")), "暗渠": lambda i: i.startswith("sand_qu_"), "集市": lambda i: i.startswith(("sand_ji_", "sand_ganji", "sand_lan_dong"))}
 SHOT = [int(v) for v in sys.argv[2:4]] if sys.argv[1:2] == ["屏"] else None
-DEEP = bool(SHOT) and SHOT[1] < -700
+DEEP = bool(SHOT) and SHOT[1] < -700 and SHOT[0] < 5700                      # 再往东、那么高的是凉沟（tools/lianggou_look.py），底下露的是镇上的天
 NAME = sys.argv[1] if len(sys.argv) > 1 and not SHOT else "陶瓦镇"
 PART = sys.argv[2] if len(sys.argv) > 2 and not SHOT else "afternoon" if NAME == "集市" else "noon"      # 一天里的哪一段
 B = []
@@ -24,7 +24,7 @@ for b in M["blocks"]:
     if (PLACES["暗渠"](b["id"]) != DEEP if SHOT else not PLACES[NAME](b["id"])): continue          # 一屏：地上的全算，走到赶集路、集市也看得到；y 在 -700 以上的是暗渠那间
     d = ROOT / "art/areas" / b["id"]
     B.append(dict(id=b["id"], x=b["at"][0], y=b["at"][1], d=d, w=fresh.walk(b["id"], "--newlook" in sys.argv)))
-X0, Y0 = min(b["x"] for b in B), min(b["y"] for b in B)
+X0, Y0 = min(b["x"] for b in B), min([b["y"] for b in B] + ([SHOT[1]] if SHOT and not DEEP else []))
 W, H = max(b["x"] + b["w"]["size"][0] for b in B) - X0 + 260 * DEEP, max(b["y"] + b["w"]["size"][1] for b in B) - Y0
 HOME = ROOT / "art/areas" / M["home"]                                          # 天和远景整颗星球共用
 ground = next((b for b in B if b["id"] == M["home"]), B[0])                    # 地平线照这一块的高低摆
@@ -136,7 +136,15 @@ def wides(im, slots, open_):
 
 def whole(open_):
     im = Image.open(HOME / "sky.png").convert("RGBA").resize((W, H), Image.NEAREST)
-    if J: backdrop(im)
+    if J:
+        backdrop(im)
+        k = min(1, max(0, ((J["far_new" if NEW else "far"]["reach"][1]) + 320 - CAM[0]) / 320)) if SHOT and not DEEP else 1      # 再往东镇上的背景淡掉，换回远景那两张（scripts/backdrop.gd 的 sync、area.gd 的 _sync_backdrop）
+        if k < 1:
+            old = Image.new("RGBA", (480, 270))
+            for n, sx, sy in (("sky", 0, 0), ("plain", .12, 1)):
+                t = Image.open(HOME / (n + ".png")).convert("RGBA"); y = min(max(round(CAM[1] * sy), 0), t.height - 270); x = round(CAM[0] * sx) % t.width
+                for q in range(-x, 480, t.width): put(old, t, q, -y)
+            at = (CAM[0] - X0, CAM[1] - Y0); now = im.crop((*at, at[0] + 480, at[1] + 270)); im.paste(Image.blend(old, now, k), at)
     else:
         far = Image.open(HOME / "plain.png").convert("RGBA")
         for x in range((ground["x"] - X0) % far.width - far.width, W, far.width): put(im, far, x, ground["y"] - Y0)

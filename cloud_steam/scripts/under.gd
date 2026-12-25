@@ -6,6 +6,8 @@ extends Node2D
 ##   lights 每束 {x, top, roof, bottom, w_top, w_bottom, when: {哪一段: {lean 往右斜几像素, k 多亮}}}：roof 以上是井筒，直的；出了井筒才斜、才变宽
 ##          beam_x 光柱从这个 x 起（井心还是 x）；patch {rect, k: {哪一段: 多亮}} 没有光柱、地上一片碎光；thin 平台底下漏的细光，太弱，不算人亮不亮
 ##   lamps  灯 {x, y, when 哪几段点着, painted 灯和光晕已经画在图里，只管把走近的人照亮}              water  {line, flow 每秒流几像素, falls: [[从哪, 到哪], …]}     fish {line, count}
+##   tub    far 只有新画面有：泉眼那只，凉沟（lianggou.gd）和暗渠共用一条水路，path 从泉眼一直到陶瓦镇。{home 停在哪, zone 再往东管多大一片, stop 闸关着漂到哪停,
+##          slow 闸关着漂多快, wob 没人坐时在闸前来回几像素, line 水线, row 盆的前沿在图里第几行（八帧）, back 后半和水里那半, rim 前沿，盖在她前面}
 ##   tub    木盆 {path 从上游到下游, berths 停在哪几处, speed, bumps, pic}：站在盆边按 ↑ 坐进去，自己漂，跳或者 ↓ 随时下来，漂到头自己下来
 ## 暗盖在东西上面、人的下面，所以人、章鱼一直看得清。变身的时候身子要跟着暗下去，不然一眼就认出来。
 
@@ -71,6 +73,8 @@ var main: Node
 var spec: Dictionary
 var at := Vector2.ZERO               # 数据里的 (0, 0) 在世界哪里
 var rect := Rect2()                  # 管多大一片（世界坐标）
+var zone := Rect2()                  # 木盆管多大一片：暗渠，新画面再加上凉沟的水道和泉眼
+var _far := {}                       # 泉眼那只盆的数，没有就是空
 var line_on := false                 # 坐在盆里
 var boats: Array[Dictionary] = []    # {node, home 停在哪, x, v, free 没人坐、自己漂走的}
 var _mask: Image
@@ -96,6 +100,7 @@ func build(a: Node2D, path: String) -> void:
 	var r: Array = spec.dark.rect
 	rect = Rect2(at + Vector2(r[0], r[1]), Vector2(r[2], r[3]))
 	position = at
+	zone = rect
 	painted = spec.get("painted", false)
 	var tex: Texture2D = load(spec.dark.pic)
 	_mask = tex.get_image()
@@ -120,6 +125,15 @@ func build(a: Node2D, path: String) -> void:
 		s.z_index = area.chen_z + 1
 		add_child(s)
 		boats.append({"node": s, "home": float(x), "x": float(x), "v": 0.0, "free": false})
+	if spec.tub.has("far"):
+		_far = spec.tub.far
+		var z: Array = _far.zone
+		zone = rect.merge(Rect2(at + Vector2(z[0], z[1]), Vector2(z[2], z[3])))
+		var s := _cells(_far.back, area.chen_z - 1)
+		var rim := _cells(_far.rim, 2)
+		add_child(s)
+		s.add_child(rim)
+		boats.append({"node": s, "rim": rim, "home": float(_far.home), "x": float(_far.home), "v": 0.0, "free": false, "w": 0.0, "wt": 0.0})
 	for i in int(spec.fish.count):
 		var l: Array = spec.fish.line
 		_fish.append({"x": lerpf(l[0][0] + 40, l[-1][0] - 40, (i + .5) / spec.fish.count), "v": 0.0, "deep": 6 + i * 7 % 17, "go": 1, "off": (i - 2.5) * 9.0})
@@ -128,6 +142,13 @@ func build(a: Node2D, path: String) -> void:
 		add_child(sluice)
 		sluice.build(self, spec.sluice)
 	_light_up()
+
+func _cells(q: Dictionary, z: int) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = load(q.pic)
+	s.vframes = int(q.cells)
+	s.z_index = z
+	return s
 
 static func _y(line: Array, x: float) -> float:
 	for i in line.size() - 1:
@@ -183,7 +204,7 @@ func light_at(p: Vector2) -> float:
 ## 跟前能坐的那只盆，没有返回空
 func boat_here() -> Dictionary:
 	var p: CharacterBody2D = main.player
-	if not _ride.is_empty() or main.busy or p.state != "ground" or p.locked or p.carried or not rect.has_point(p.position): return {}
+	if not _ride.is_empty() or main.busy or p.state != "ground" or p.locked or p.carried or not zone.has_point(p.position): return {}
 	for b in boats:
 		var q: Vector2 = at + Vector2(b.x, _top(b.x))
 		if not b.free and absf(q.x - p.position.x) <= REACH and q.y - p.position.y > -4.0 and q.y - p.position.y < 24.0: return b
@@ -197,11 +218,28 @@ func hints() -> PackedStringArray:
 	return PackedStringArray() if boat_here().is_empty() else PackedStringArray([main.word("hint_tub")])
 
 func _sit() -> Vector2:
+	if _ride.has("rim"): return at + Vector2(_ride.x + _ride.w, _wl(_ride.x) - 22.0 + float(_far.row[_ride.rim.frame]) + 11.0)
 	return at + Vector2(_ride.x, _top(_ride.x) + _bob(_ride) - 1.0)
 
 ## 盆浮在多高：开闸那一下水会涨
 func _top(x: float) -> float:
 	return _y(spec.tub.path, x) - (sluice.rise(x) if sluice else 0.0)
+
+## 泉眼那只：水线在哪。闸外头照凉沟的水线，进了暗渠照水路往下 2
+func _wl(x: float) -> float:
+	return (_y(_far.line, x) if x >= float(_far.line[0][0]) else _y(spec.tub.path, x) + 2.0) - sluice.rise(x)
+
+## x 这儿的水让闸挡着：关着，或者正在开、浪还没过去（第 10 拍以前）
+func _held(x: float) -> bool:
+	return sluice != null and x > float(sluice.spec.gate[0]) and not sluice.is_open() and sluice.beat() < 10
+
+## 这只盆漂到哪停
+func _end(b: Dictionary) -> float:
+	return float(_far.stop) if not _far.is_empty() and _held(b.x) else float(spec.tub.path[-1][0])
+
+## 开闸了：泉眼那只正停在闸前就跟着浪过去；没接凉沟的时候变一只出来
+func let_in(x: float) -> void:
+	if _far.is_empty(): drift_in(x)
 
 ## 跟着水上下晃；过小水坎的时候往下一沉再浮上来
 func _bob(b: Dictionary) -> float:
@@ -258,21 +296,26 @@ func _physics_process(dt: float) -> void:
 	if riding() and not p.carried: _ride = {}                    # 半路被别的事接走了（换星球）
 	if riding():
 		if _hop < 1.0: _hop = minf(_hop + dt / 0.42, 1.0)
-		elif p.tapped("jump") or p.tapped("down") or _ride.x <= spec.tub.path[-1][0] + 1.0: get_off()
+		elif p.tapped("jump") or p.tapped("down") or _ride.x <= _end(_ride) + 1.0: get_off()
 	else:
 		var b := boat_here()
 		if not b.is_empty() and p.axis() == 0 and p.tapped("up") and area.ladder_at(p.position, -1).is_empty() and main.gate_now().is_empty() and area.town.door_at(p.feet()) == "": _get_on(b)
-	var end: float = spec.tub.path[-1][0]
 	for b in boats:
-		var go: bool = (b.free or (b == _ride and _hop >= 1.0)) and not (b.has("once") and sluice.opening() and sluice.beat() < 10)
+		var end := _end(b)
+		var held := _held(b.x)
+		var go: bool = (b.free or (is_same(b, _ride) and _hop >= 1.0)) and not (held and sluice.opening())
 		if go:                                                    # 慢慢漂快，到头之前慢慢停
-			b.v = minf(move_toward(b.v, spec.tub.speed, 110.0 * dt), sqrt(2.0 * 90.0 * maxf(b.x - end, 0.0)) + 6.0)
+			b.v = minf(move_toward(b.v, float(_far.slow) if held and not _far.is_empty() else float(spec.tub.speed), 110.0 * dt), sqrt(2.0 * 90.0 * maxf(b.x - end, 0.0)) + 6.0)
 			b.x = maxf(b.x - b.v * dt, end)
 		if b.has("once"): continue
+		if b.has("rim"):                                          # 没人坐、让闸挡住了：就在闸前来回晃
+			b.wt = b.wt + dt if b.free and held and b.x <= end + 0.5 else 0.0
+			b.w = move_toward(b.w, float(_far.wob) * (0.5 - 0.5 * cos(b.wt * 0.9)), 12.0 * dt)
 		if b.free and not _seen(b.x) and not _seen(b.home):         # 漂出画面了：原来的地方又停着一只
 			b.free = false
 			b.x = b.home
 			b.v = 0.0
+			if b.has("rim"): b.w = 0.0
 	for b in boats.filter(func(q): return q.has("once") and not sluice.opening() and not _seen(q.x)):
 		b.node.queue_free()
 		boats.erase(b)
@@ -283,7 +326,7 @@ func _seen(x: float) -> bool:
 # ---------------------------------------------------------------- 每帧
 func _process(dt: float) -> void:
 	var view := Rect2(main.cam_pos, main.VIEW)
-	var here := view.intersects(rect)
+	var here := view.intersects(zone)
 	visible = here
 	var p: CharacterBody2D = main.player
 	if not here:
@@ -292,7 +335,12 @@ func _process(dt: float) -> void:
 			p.look.modulate = Color.WHITE
 		return
 	if _part != main.part: _light_up()
-	for b in boats: b.node.position = Vector2(b.x, _top(b.x) + _bob(b) - 4.0).round()
+	for b in boats:
+		if b.has("rim"):
+			b.node.frame = int(_t * (5.0 if _held(b.x) else 10.0)) % int(b.node.vframes)      # 闸关着，水几乎不动
+			b.rim.frame = b.node.frame
+			b.node.position = Vector2(b.x + b.w, _wl(b.x) - 2.0).round()      # 水线在图里第 22 行
+		else: b.node.position = Vector2(b.x, _top(b.x) + _bob(b) - 4.0).round()
 	_mat.set_shader_parameter("her", p.position - at - Vector2(0, 16))
 	var mid := p.position - Vector2(0, 14)
 	var lit := light_at(mid)

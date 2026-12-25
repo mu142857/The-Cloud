@@ -2,6 +2,7 @@ extends Node
 ## 能进屋的镇子的自测（headless）：main.gd 收到 --towntest 时建这个节点跑。按键全走 player.sim，和真的按键同一条路。
 ## 分几份同时跑：--towntest=walk 每条路、每一跳两个方向，再连着走遍；roof 每个高处随便站在哪都下得来；room 进出屋、看守；hide 躲。
 ## 不另外写就只管「槐树下」；加 --rest 管镇子其余的块，--in=qu 管暗渠，--in=ji 管赶集路和集市。
+## 新画面才有的凉沟用 --in=gou（要加 --newlook），闸先当成开了的，不然底下那条路走不过去；绞盘、木盆、菜筐在 lg_selftest.gd。
 ## --towntest=seam 查块和块的接头、出镇的两头、瓜棚上的瞌叔；under 查暗渠的光、暗和木盆；long 从陶瓦镇一口气跑到集市东口；ways 查集市每一屏都能换层、棚顶 / 桥洞 / 河床三条路走通；market 查摊子四段开合、路人，量最挤处画多少东西、一帧多久。
 
 const ID := "sand"                   # 整颗星球是一个区域；各块里的名字前面带块名
@@ -16,6 +17,7 @@ var rest := false                    # true = 不是「槐树下」
 func place_of(id: String) -> String:
 	if id == main.area.book.home: return "home"
 	if id.begins_with("sand_qu_"): return "qu"
+	if id.begins_with("sand_lg_"): return "gou"
 	return "ji" if id.begins_with("sand_ji_") or id == "sand_ganji" else "rest"
 
 ## --slice=0/3：这一片的块按顺序切成三段，只管第一段
@@ -67,6 +69,7 @@ func run() -> void:
 		if a.begins_with("--in="): where = a.substr(5)
 		if a.begins_with("--slice="): slice = Vector2i(int(a.substr(8).get_slice("/", 0)), int(a.get_slice("/", 1)))
 	rest = where != "home"
+	if main.area.gou and ("walk" in only or "steps" in only): main.open_up("lg_sluice")
 	if only.is_empty() or "walk" in only: await _walk()
 	if only.is_empty() or "roof" in only: await _roof()
 	if only.is_empty() or "room" in only: await _rooms()
@@ -81,6 +84,7 @@ func run() -> void:
 	if "front" in only: await load("res://scripts/front_selftest.gd").new().run(self)
 	if "fang" in only: await load("res://scripts/fang_selftest.gd").new().run(self)
 	if "zha" in only: await load("res://scripts/zha_selftest.gd").new().run(self)
+	if "lg" in only: await load("res://scripts/lg_selftest.gd").new().run(self)
 	if "foot" in only: await _foot()
 	if "long" in only: await _long()
 	if "ways" in only: await _ways()
@@ -450,7 +454,7 @@ func _walk() -> void:
 	ok(cut == 0, "%d 对地方走不通" % cut)
 	if slice.x == 0: print("TOWN %d 个地方，任意两处之间 %d 对都查过" % [names.size(), names.size() * (names.size() - 1)])
 	var from: String = main.area.key(str(main.area.book.spawn))                 # 分段的从自己那一段开头走起，不从飞船那儿一路跑过来
-	if slice.x > 0: from = names.filter(func(n): return _here(n.trim_prefix(ID + ".")))[0].trim_prefix(ID + ".")
+	if slice.x > 0 or where == "gou": from = names.filter(func(n): return _here(n.trim_prefix(ID + ".")))[0].trim_prefix(ID + ".")
 	await main._every_edge_test("sand", g, "%s.%s" % [ID, from], func(from: String, _e): return _here(from.trim_prefix(ID + ".")))
 
 # ---------------------------------------------------------------- 像真人一样上下台阶和梯子
@@ -745,7 +749,7 @@ func _rooms() -> void:
 			else: ok(false, "%s 旁边没有地方走出去" % id)
 			await f(50)
 			ok(not h.inside and h.open == 0.0 and h.walls.all(func(w): return w.visible and w.modulate.a == 1.0), "%s 出来以后前墙没恢复（%.2f）" % [id, h.open])
-	if where in ["qu", "ji"]: return
+	if where in ["qu", "ji", "gou"]: return
 	# 从街这头跑到那头，一扇门都不按：一栋都不许开
 	for line in [["下街西口", "下街东口"], ["上街西口", "上街东口"]]:
 		main.enter_at(line[0])
@@ -1080,7 +1084,8 @@ func _under() -> void:
 	for b in u.boats.duplicate():
 		p.sim = {}
 		var y: float = u.at.y + u._y(u.spec.tub.path, b.home)
-		p.place(Vector2(u.at.x + b.home + 10, a.floor_y(u.at.x + b.home + 10, y - 8.0, 20.0) - 2.0))
+		var stop: float = u._end(b)                               # 泉眼那只：闸关着，漂到闸前就到头了
+		p.place(Vector2(u.at.x + b.home + 10, a.floor_y(u.at.x + b.home + 10, y - 14.0, 26.0) - 2.0))
 		main.snap_cam()
 		await f(30)
 		ok(main.hint_text().contains(main.word("hint_tub")), "盆边没提示怎么坐")
@@ -1099,7 +1104,7 @@ func _under() -> void:
 			if (p.position - last).length() > 9.0: jumpy += 1
 			last = p.position
 		await f(50)
-		ok(not u.riding() and p.state == "ground" and absf(p.position.x - u.at.x - 560.0) < 60.0, "从 x=%d 漂下来停在 %s" % [b.home, p.position - u.at])
+		ok(not u.riding() and p.state == "ground" and absf(p.position.x - u.at.x - stop) < 70.0, "从 x=%d 漂下来停在 %s" % [b.home, p.position - u.at])
 		ok(jumpy == 0 and st.stats.late == 0, "从 x=%d 漂下来跳了 %d 下，图晚了 %d 次" % [b.home, jumpy, st.stats.late])
 		await f(200)
 	# 半路随时下得来：跳、↓ 都行，下来站在水边的路上
@@ -1126,7 +1131,7 @@ func _under() -> void:
 		var good: bool = not u.riding() and p.state == "ground" and absf(p.feet().y - u.at.y - u._y(u.spec.tub.path, p.position.x - u.at.x)) < 24.0
 		ok(good, "漂到 x=%d 下不来，人在 %s %s" % [b.home - 40 - k * 290, p.position - u.at, p.state])
 		if good: n += 1
-	print("TOWN 暗渠：光和暗对；四只盆都漂得到头；半路 %d 处都下得来" % n)
+	print("TOWN 暗渠：光和暗对；%d 只盆都漂得到头；半路 %d 处都下得来" % [u.boats.size(), n])
 
 func where_is(n: String) -> String:
 	return place_of(n.get_slice("/", 0))

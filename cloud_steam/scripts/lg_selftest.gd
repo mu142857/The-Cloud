@@ -1,0 +1,308 @@
+extends RefCounted
+## 凉沟自测：--towntest=lg --newlook --planet=sand
+## 图都在、大小对；每个地方镜头不出框、不缺图；四间屋进得去出得来；从黑道钻出来镜头滑过去不跳；没开闸走不过去；
+## 摇绞盘两边的水照同一张表落；木盆关着停在闸前、开着一路漂到陶瓦镇；菜筐松刹车、坐下去、叫过来、半路掉头；来回跑节点不涨。
+## 走每条路、每一跳、上下梯子、进屋走一遍另外有一份：--towntest=walk,steps,room --in=gou（lg_walk）。
+
+var t: Node
+var main: Node
+var p: CharacterBody2D
+var a: Node2D
+var u: Node2D
+var g: Node
+
+func run(test: Node) -> void:
+	t = test
+	main = t.main
+	p = t.p
+	a = main.area
+	u = a.unders[0]
+	g = a.gou
+	t.ok(main.newlook, "这一份要加 --newlook")
+	t.ok(main.save_to == "", "自测不该写真的存档")
+	t.ok(g != null and u.sluice != null and u.boats[-1].has("rim"), "凉沟没接上")
+	if g == null: return
+	_pics()
+	await _places()
+	await _rooms()
+	await _slide()
+	await _shut()
+	await _tub_shut()
+	await _winch()
+	await _tub_open()
+	await _basket()
+	await _laps()
+
+func _go(n: String) -> void:
+	p.sim = {}
+	main.enter_at(n)
+	main.snap_cam()
+	await t.f(20)
+	await t.until(func(): return not a.stream.busy(), 6.0)
+	await t.get_tree().process_frame
+
+## 沟坐标
+func _me() -> Vector2:
+	return p.position - g.at
+
+func _eye() -> Vector2:
+	return a.origin - g.at
+
+func _tap(k: String) -> void:
+	p.sim = {k: true}
+	await t.f(2)
+	p.sim = {}
+
+# ---------------------------------------------------------------- 图、地方、屋里
+func _pics() -> void:
+	for i in g.items:
+		t.ok(ResourceLoader.exists(i.path), "没有这张图 %s" % i.path)
+		if not i.node is Sprite2D or not ResourceLoader.exists(i.path): continue
+		var s: Vector2 = load(i.path).get_size()
+		t.ok(s == Vector2(i.size.x, i.size.y * i.node.vframes) or i in g._bk.values(), "%s 是 %s，数里写的 %s × %d 格" % [i.path.get_file(), s, i.size, i.node.vframes])
+	for m in [g._masks.open, g._masks.shut, g._out_mask]: t.ok(m.node.material == null and m.node.clip_children == CanvasItem.CLIP_CHILDREN_ONLY, "罩子挂了材质，罩不住")
+
+func _places() -> void:
+	var n := 0
+	for k in a.nodes:
+		if not str(k).begins_with("sand_lg_") or str(k).ends_with("里") and a.town.houses.values().any(func(h): return h.spec.get("inner", false) and str(k).contains(str(h.spec.get("name", "?")))): continue
+		main.enter_at(k)
+		main.snap_cam()
+		await t.f(3)
+		g.late = 0
+		a.stream.stats.late = 0
+		await t.f(4)
+		n += 1
+		var room: Dictionary = a.room_at(p.position)
+		t.ok(str(room.name).begins_with("凉沟"), "%s 算在了 %s" % [k, room.name])
+		t.ok(room.frame.encloses(Rect2(a.origin, main.VIEW)), "%s 镜头 %s 出了框" % [k, _eye()])
+		t.ok(g.late == 0 and a.stream.stats.late == 0, "%s 缺图：凉沟 %d 块 %d" % [k, g.late, a.stream.stats.late])
+		t.ok(p.position.distance_to(a.v(a.nodes[k])) < 60.0, "%s 站不住，人到了 %s" % [k, _me()])
+	print("TOWN 凉沟 %d 个地方都站过" % n)
+
+func _rooms() -> void:
+	for id in a.town.houses:
+		if not str(id).begins_with("sand_lg_"): continue
+		var h: Dictionary = a.town.houses[id]
+		p.place(h.doors[0] - Vector2(0, 2))
+		main.snap_cam()
+		await t.f(30)
+		for w in h.inner: t.ok(not w.visible, "人在外面，%s 屋里的东西露在外头" % id)
+		await _tap("up")
+		t.ok(await t.until(func(): return h.open >= 1.0, 3.0), "%s 进不去" % id)
+		await t.f(20)
+		for w in h.inner: t.ok(w.visible, "进了 %s，屋里的东西没出来" % id)
+		t.ok(g._cover == 0.0 and g._front.all(func(i): return not i.node.visible), "进了 %s，前景还挡着" % id)
+		await t.f(20)
+		await _tap("down")
+		t.ok(await t.until(func(): return h.open <= 0.0, 3.0), "%s 出不来" % id)
+
+# ---------------------------------------------------------------- 黑道口
+func _slide() -> void:
+	p.sim = {}
+	p.place(g.at + Vector2(900, 1896))
+	main.snap_cam()
+	await t.f(20)
+	t.ok(g.out == 0.0 and g._veil.visible and _eye().x <= 760.5, "黑道里外头没遮住，镜头在 %s" % _eye())
+	for key in ["right", "left"]:
+		g.late = 0
+		var fast := 0.0
+		var back := 0.0
+		var secs := 0.0
+		var last := _eye()
+		var was: float = g._t
+		p.sim = {key: true}
+		for i in 60 * 6:
+			await t.get_tree().process_frame
+			var dt: float = g._t - was
+			was = g._t
+			var move: float = _eye().x - last.x
+			last = _eye()
+			if dt <= 0.0: continue
+			fast = maxf(fast, (absf(move) - 1.0) / maxf(dt, 1.0 / 60.0))
+			back = maxf(back, -move if key == "right" else move)
+			if g.out > 0.0 and g.out < 1.0: secs += dt
+			if _me().x > 1200.0 and key == "right" or _me().x < 820.0 and key == "left": break
+		p.sim = {}
+		t.ok(fast < 1000.0 and back <= 1.0, "往%s钻，镜头一秒最快挪 %.0f，往回退过 %.0f" % [key, fast, back])
+		t.ok(absf(secs - 0.45) < 0.12, "往%s钻，遮黑掀了 %.2f 秒" % [key, secs])
+		t.ok(g.late == 0, "往%s钻，缺图 %d 次" % [key, g.late])
+		await t.f(40)
+		if key == "right": t.ok(g.out == 1.0 and _eye().x >= 999.0 and not g._veil.visible, "出来了镜头还在 %s" % _eye())
+		else: t.ok(g.out == 0.0 and _eye().x <= 760.5, "退回去了镜头在 %s" % _eye())
+	# 站在尖上不动：往下看一眼；一走就回来
+	await _go("sand_lg_yao/出口台尖")
+	await t.f(110)
+	var y0: float = a.cam_at(p.position, main.FOOT_X, main.VIEW).y - g.at.y
+	t.ok(absf(_eye().y - y0 - float(g.spec.peek.down)) <= 2.0, "站在出口台尖上，镜头往下挪了 %.0f" % (_eye().y - y0))
+	p.sim = {"left": true}
+	await t.f(70)
+	p.sim = {}
+	t.ok(g.peek == 0.0, "走开了镜头还低着")
+
+# ---------------------------------------------------------------- 闸关着
+func _shut() -> void:
+	for q in [["sand_qu_x4/下东口", "right", 1.0], ["sand_lg_an/闸口", "left", -1.0]]:
+		await _go(q[0])
+		var x0: float = a.v(a.nodes[a.key(q[0])]).x
+		p.sim = {q[1]: true, "run": true}
+		await t.f(90)
+		p.sim = {}
+		t.ok((p.position.x - x0) * q[2] < 14.0, "闸没开，从%s走过去了 %.0f" % [q[0], p.position.x - x0])
+	t.ok(not g.low() and g.sunk() == 0, "闸没开，沟里的水已经低了")
+
+func _sit(what: String) -> bool:
+	var b: Dictionary = u.boats[-1]
+	b.free = false
+	b.x = b.home
+	b.v = 0.0
+	b.w = 0.0
+	p.sim = {}
+	var x: float = u.at.x + b.home
+	p.place(Vector2(x, a.floor_y(x, u.at.y + 730.0, 60.0) - 2.0))
+	main.snap_cam()
+	await t.f(30)
+	t.ok(main.hint_text().contains(main.word("hint_tub")), "%s，泉眼的盆边没提示" % what)
+	await _tap("up")
+	await t.f(40)
+	t.ok(u.riding(), "%s，泉眼的盆坐不上去" % what)
+	return u.riding()
+
+## 一路漂。返回 [停在哪, 一帧跳过几次, 缺图几次]
+func _drift(secs: float) -> Array:
+	g.late = 0
+	a.stream.stats.late = 0
+	var jumpy := 0
+	var last := p.position
+	for i in int(secs * 60):
+		await t.f(1)
+		if a.stream.busy(): OS.delay_msec(4)
+		if not u.riding(): break
+		if (p.position - last).length() > 9.0: jumpy += 1
+		last = p.position
+	await t.f(50)
+	return [p.position.x - u.at.x, jumpy, g.late + a.stream.stats.late]
+
+func _tub_shut() -> void:
+	if not await _sit("闸关着"): return
+	var got: Array = await _drift(25.0)
+	t.ok(not u.riding() and p.state == "ground" and absf(got[0] - float(u._far.stop)) < 70.0, "闸关着，盆漂到 %.0f 才放人下来，该在 %s" % [got[0], u._far.stop])
+	t.ok(got[1] == 0 and got[2] == 0, "闸关着漂，跳了 %d 下，缺图 %d 次" % [got[1], got[2]])
+
+func _tub_open() -> void:
+	if not await _sit("闸开了"): return
+	var got: Array = await _drift(60.0)
+	t.ok(not u.riding() and p.state == "ground" and absf(got[0] - float(u.spec.tub.path[-1][0])) < 60.0, "闸开了，盆停在 %.0f，没漂到陶瓦镇底下" % got[0])
+	t.ok(got[1] == 0 and got[2] == 0, "从泉眼漂到头，跳了 %d 下，缺图 %d 次" % [got[1], got[2]])
+
+# ---------------------------------------------------------------- 绞盘
+func _winch() -> void:
+	await _go("sand_lg_an/绞盘")
+	var act: Dictionary = a.action_near(p.position)
+	t.ok(act.get("run", "") == "sluice", "绞盘跟前没有可按的")
+	main._update_prompt()
+	t.ok(main.prompt.text.contains(main.word("摇绞盘")), "绞盘的提示写的是 %s" % main.prompt.text)
+	var tub: Dictionary = u.boats[-1]            # 盆正漂到闸前：浪过去了要跟进来
+	tub.free = true
+	tub.x = float(u._far.stop)
+	t.ok(a.opens.press(act) and p.frozen and not a.opens.press(act), "绞盘摇不动，或者能连着摇")
+	var s: Node2D = u.sluice
+	var seen := {}
+	var table: Array = g.spec.water.fall
+	while s.opening() and seen.size() < 60:
+		await t.get_tree().process_frame
+		var b: int = s.beat()
+		if b < 0: break
+		seen[b] = true
+		t.ok(g.sunk() == (int(table[b]) if b < table.size() else 0) and g.low() == (b >= table.size()), "第 %d 拍沟里的水落了 %d" % [b, g.sunk()])
+		t.ok(absf(g.sunk() - (7.0 - s.head())) <= 1.6 or g.low(), "第 %d 拍两边的水差得多：沟里 %d，闸那边 %.1f" % [b, g.sunk(), 7.0 - s.head()])
+		if g._masks.shut.on or g._masks.open.on: t.ok(g._masks.open.node.visible == g.low() and g._masks.shut.node.visible != g.low(), "第 %d 拍两组水一起画，或者都没画" % b)
+		if b < 10: t.ok(tub.x == float(u._far.stop), "第 %d 拍盆就动了" % b)
+	t.ok(seen.size() == 25, "一共放了 %d 拍，该是 25 拍" % seen.size())
+	await t.f(5)
+	t.ok(main.flag("lg_sluice") and not p.frozen and g.low() and tub.x < float(u._far.stop), "开完了：记没记、人能不能动、水低没低、盆进没进来，有一样不对")
+	t.ok(a.action_near(p.position).get("run", "") != "sluice", "开过了还能再摇")
+	p.sim = {"left": true, "run": true}          # 从底下走回陶瓦镇那边
+	var past: bool = await t.until(func(): return _me().x < -60.0, 5.0)
+	p.sim = {}
+	t.ok(past, "闸开了还走不过去，停在 %s" % _me())
+	await t.f(130)
+	t.ok(not g._leaves.visible or g._swept > 100.0, "开闸以后漂叶没给冲走")
+
+# ---------------------------------------------------------------- 菜筐
+func _basket() -> void:
+	var b: Dictionary = g.spec.basket
+	await _go("sand_lg_di/码头东头" if a.nodes.has(a.key("sand_lg_di/码头东头")) else "sand_lg_di/筐绞盘")
+	t.ok(g.basket_here() == "", "刹车没松就能坐筐")
+	await _go("sand_lg_di/筐绞盘")
+	var act: Dictionary = a.action_near(p.position)
+	t.ok(act.get("run", "") == "basket" and a.opens.press(act) and p.frozen, "刹车松不开")
+	t.ok(await t.until(func(): return g.loose(), 2.0) and not p.frozen, "菜倒完了没记上，或者人还定着")
+	await _board(0)
+	await _ride("往下坐", float(b.long), 1)
+	t.ok(str(a.room_at(p.position).name) == "集市", "坐到底下了，算在 %s" % a.room_at(p.position).name)
+	await _board(1)
+	await _ride("往上坐", 0.0, 0)
+	# 筐在上头，人在鼓楼顶：先叫下来
+	p.place(g._ends()[1] - Vector2(0, 2))
+	main.snap_cam()
+	await t.f(20)
+	t.ok(g.basket_here() == "call" and main.hint_text().contains(main.word("hint_basket_call")), "筐在上头，鼓楼顶没提示叫它")
+	await _tap("up")
+	t.ok(await t.until(func(): return g.down == float(b.long), 12.0) and not g.riding, "筐叫不下来")
+	# 半路掉头：回到原来那头下来
+	await _board(1)
+	await t.f(150)
+	t.ok(g.riding and g.down < float(b.long) - 60.0, "坐上去不走")
+	await _tap("down")
+	await _ride("半路掉头", float(b.long), 1)
+	# 刚坐进去又按回原来那头：跳出来，不会困在筐里
+	await _board(1)
+	await _tap("down")
+	t.ok(await t.until(func(): return not g.riding, 3.0) and p.state == "ground" and not p.carried, "刚坐进去就反悔，出不来")
+
+## 站到第 k 头筐边，按 ↑ 坐进去
+func _board(k: int) -> void:
+	p.sim = {}
+	p.place(g._ends()[k] - Vector2(0, 2))
+	main.snap_cam()
+	await t.f(20)
+	t.ok(g.basket_here() == "in" and main.hint_text().contains(main.word("hint_basket")), "第 %d 头筐边没提示坐，人在 %s" % [k, _me()])
+	await _tap("up")
+	await t.f(28)
+	t.ok(g.riding and p.carried, "第 %d 头坐不进去" % k)
+
+func _ride(what: String, to: float, k: int) -> void:
+	g.late = 0
+	a.stream.stats.late = 0
+	var last := p.position
+	var eye: Vector2 = a.origin
+	var jumpy := 0
+	var jerk := 0.0
+	for i in 60 * 20:
+		await t.f(1)
+		if a.stream.busy(): OS.delay_msec(4)
+		if not g.riding: break
+		if (p.position - last).length() > 9.0: jumpy += 1
+		jerk = maxf(jerk, (a.origin - eye).length())
+		last = p.position
+		eye = a.origin
+	await t.f(20)
+	t.ok(not g.riding and g.down == to and p.state == "ground" and not p.carried and p.position.distance_to(g._ends()[k]) < 50.0, "%s：筐在 %.0f，人在 %s %s" % [what, g.down, _me(), p.state])
+	t.ok(jumpy == 0 and jerk < 14.0, "%s：人跳了 %d 下，镜头一帧最多挪 %.0f" % [what, jumpy, jerk])
+	t.ok(g.late == 0 and a.stream.stats.late == 0, "%s：缺图，凉沟 %d 块 %d" % [what, g.late, a.stream.stats.late])
+
+# ---------------------------------------------------------------- 来回跑
+func _laps() -> void:
+	var base := 0
+	for lap in 6:
+		for n in ["sand_lg_kou/葡萄桥", "sand_lg_di/泉眼", "sand_lg_di/盆码头", "sand_qu_s1/上西口", "面铺门口"]:
+			main.enter_at(n)
+			main.snap_cam()
+			await t.f(10)
+		var now := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		if lap == 1: base = now
+		if lap == 5: t.ok(now <= base + 2, "来回跑节点从 %d 涨到 %d" % [base, now])
+	await t.f(10)
+	t.ok(g.items.all(func(i): return i.tex == null), "人在陶瓦镇，凉沟的图还占着内存：%s" % [g.items.filter(func(i): return i.tex != null).map(func(i): return i.path.get_file())])
+	print("TOWN 凉沟：绞盘、木盆、菜筐都走通，来回六趟节点 %d" % base)

@@ -4,7 +4,15 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FRESH = json.loads((ROOT / "data/maps/sand_new.json").read_text())["blocks"]
+NEW = json.loads((ROOT / "data/maps/sand_new.json").read_text())
+FRESH = NEW["blocks"]
+EXTRA = json.loads((ROOT / NEW["add"][6:]).read_text()) if "add" in NEW else {"blocks": []}      # 只有新画面有的一片：凉沟，tools/lianggou_make.py 出的
+MORE = {b["id"] for b in EXTRA["blocks"]}
+
+
+def blocks(new=False):
+    """大地图的块 [{id, at}]；new = 连只有新画面有的"""
+    return json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"] + (EXTRA["blocks"] if new else [])
 
 
 def houses():

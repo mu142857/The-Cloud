@@ -5,6 +5,7 @@ extends Node2D
 ## 一栋房子在 art/areas/<区域>/houses/<id>/，一张图一层，同一块画布，左上角都放在 houses[].at：
 ##   屋身.png   一直看得见的：侧边、屋顶、烟囱           室内.png   前墙后面的样子
 ##   前墙.png   进屋就淡掉的（开着的门洞要画成透明）     前景.png   最前面的，也跟着前墙淡（可以没有）
+##   houses 写 inner = true 的（凉沟那四间）：屋外那面画在崖上了，室内、前墙、屋里的东西平时都不露，进了屋才淡进来；前墙是屋里的一圈框，不淡掉。
 ## 小物件在 art/areas/<区域>/props/<图名>.png，一件一张，脚底是图的最下面一行；<图名>_影.png 是它的影子（可以没有）。
 ##   <图名>_光.png 是照着光的样子（只有新样子有，轮廓一样）：东西在原位才盖上去；变成它的时候用平常那张，不会把一截光带到街上。
 ##   章鱼怪变身只从这一层认东西，不会连墙一起抠；没有东西就拿脚下的地面 / 屋顶做一个鼓包。
@@ -42,7 +43,7 @@ func build(a: Node2D, z0: int) -> void:
 		var doors := []                    # 门口的点。只写了 enter 的就一扇门，在屋里地面的高度
 		for d in spec.get("doors", [[spec.enter, spec.rooms[0][3]]] if spec.has("enter") else []): doors.append(area.v(d))
 		_same.get_or_add(real(str(spec.id)), []).append(str(spec.id))
-		houses[str(spec.id)] = {"spec": spec, "doors": doors, "open": 0.0, "inside": false, "walls": [], "body": null, "mended": null, "room": null, "leak": null, "front": null, "awning": null, "nodes": [], "i": houses.size()}
+		houses[str(spec.id)] = {"spec": spec, "doors": doors, "open": 0.0, "inside": false, "walls": [], "inner": [], "body": null, "mended": null, "room": null, "leak": null, "front": null, "awning": null, "nodes": [], "i": houses.size()}
 		_houses_in.get_or_add(int(spec.block), []).append(str(spec.id))
 	for spec in area.book.props:
 		var ring: Dictionary = area.book.rings[area.book.blocks[int(spec.block)].ring]
@@ -121,7 +122,10 @@ func put_house(id: String, part: String, tex: Texture2D, path: String) -> void:
 	h[PARTS[part][1]] = s
 	h.nodes.append(s)
 	_show_patch(h)
-	if part in ["前墙", "前景"]: fade_with(id, s)
+	if h.spec.get("inner", false):
+		if part == "前墙": s.z_index = _z0 + int(Z.front)      # 那圈框挡在她前面
+		show_with(id, s)
+	elif part in ["前墙", "前景"]: fade_with(id, s)
 
 ## 屋顶的洞补上 / 又破了。记在 main.memory 里。现在还没有人调用（玩法没做），图先接好
 func patch(id: String, on: bool) -> void:
@@ -148,6 +152,8 @@ func put_prop(i: int, part: String, tex: Texture2D, path: String) -> void:
 		if p.node and p.lit.get_index() < p.node.get_index(): move_child(p.lit, p.node.get_index())
 		_show_lit(p)
 	if str(p.spec.get("fades", "")) != "": fade_with(str(p.spec.fades), s)
+	var home := str(p.spec.get("house", ""))
+	if home != "" and houses[home].spec.get("inner", false): show_with(home, s)
 
 func open_block(k: int) -> void:
 	_live[k] = true
@@ -310,6 +316,7 @@ func tick(dt: float, player: Node2D) -> void:
 			if h.open == was: continue
 			var a := 1.0 - smoothstep(0.0, 1.0, h.open)
 			for w in h.walls: _fade(w, a)
+			for w in h.inner: _fade(w, 1.0 - a)
 
 static func _fade(w: CanvasItem, a: float) -> void:
 	w.modulate.a = a
@@ -321,6 +328,13 @@ func fade_with(id: String, who: CanvasItem) -> void:
 	h.walls.append(who)
 	who.tree_exiting.connect(func(): h.walls.erase(who))
 	_fade(who, 1.0 - smoothstep(0.0, 1.0, h.open))
+
+## 反过来：进了屋才露出来的（houses 的 inner）
+func show_with(id: String, who: CanvasItem) -> void:
+	var h: Dictionary = houses[id]
+	h.inner.append(who)
+	who.tree_exiting.connect(func(): h.inner.erase(who))
+	_fade(who, smoothstep(0.0, 1.0, h.open))
 
 # ---------------------------------------------------------------- 变身
 ## 这件东西现在看得见吗：屋里的要前墙淡掉一半以上，跟着前墙淡的反过来

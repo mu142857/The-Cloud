@@ -3,6 +3,7 @@ extends Node2D
 ## 数据是 actions 里的一条，写在块的 walk.json 里（at 只写点的名字、坐标从块的左上角算），或者大地图的 json 里（at 写「块/点」，坐标和 blocks 的 at 一样）：
 ##   {at 站在哪个点按, flag 打通了记这个名字, kind "推开" / "打开" / "放下来", other 堵着的那一头是哪个点：站在那儿只说「这一边打不开」（两边都能打通就写两条、同一个 flag）,
 ##    pic {pic 横着排的一条图：第一格是堵着的样子，最后一格是打通以后的样子，中间是动作, cells 几格, ms 一格多久（不写 100）, at [左, 上], front 画在人前面}}
+## 写了 run 的不放这里的图，交给凉沟（lianggou.gd 的 run）：摇绞盘开水闸、松开菜筐的刹车。放完它自己记 flag。
 ## 哪条路堵着：那条路写 requires = flag。路在别的块里、不想动它的 walk.json，就在大地图里写 locks: [{a, b, requires}]。
 
 const NEAR := 900.0                  # 离画面中间多近开始读图
@@ -27,6 +28,7 @@ func why_not(a: Dictionary, at: Vector2) -> String:
 
 func press(a: Dictionary) -> bool:
 	if not _now.is_empty() or main.flag(a.flag) or why_not(a, main.player.position) != "": return false
+	if a.run != "": return area.gou != null and area.gou.run(a.run)
 	_now = a
 	_t = 0.0
 	main.player.frozen = true

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# tools/selftest.sh：自测分八十四份跑（headless，不开窗口），打出问题、各自最后一行和用时。日志在 $TMPDIR/cloud_selftest_<名字>.log。
+# tools/selftest.sh：自测分八十六份跑（headless，不开窗口），打出问题、各自最后一行和用时。日志在 $TMPDIR/cloud_selftest_<名字>.log。
 #   snow 雪原（晨）；canyon 砂岩星球用晨走；octo 砂岩星球用章鱼怪走；hide 躲藏、变身、按键、爬梯；patrol 三种巡逻的人和三个居民
 #   ground 章鱼贴地的新画法（默认不开，这一份加了 --newocto）：触手贴地、影子、停下和落地的晃、环境光、脚边的草
 #   陶瓦镇「槐树下」四份：walk 每条路、每一跳、任意两处走得通；roof 高处都下得来；room 进出屋、前墙、屋里的看守；prop 每件小东西旁边躲一次
@@ -16,6 +16,7 @@
 #   新前景两份（加了 --newlook，front_selftest.gd）：front 会晃、走过带一下、进屋淡掉、不挡门口和落脚点、一帧多久；law_front 警察的眼睛被挡不超过 0.3 秒
 #   新房子一份 fang（加了 --newlook，fang_selftest.gd）：图和位置换了、旧墙上的东西不在了、屋顶一路跳得过去、补瓦和屋里小物件上的光
 #   新暗渠两份（加了 --newlook）：zha 地面和水换了、换了地方站的人、7 号水闸每一拍（zha_selftest.gd）；zha_under 井口的光、灯、木盆
+#   凉沟两份（加了 --newlook）：lg 图、黑道口的镜头、绞盘、木盆、菜筐（lg_selftest.gd）；lg_walk 每条路、每一跳、上下梯子、四间屋
 #   房间一份 view：每片地方算在哪一间、镜头不出框、换房镜头慢慢移过去、掉出去回得来；堵着的路打通（站错边、动作、存档、再进来）；每间房的声音叠着淡
 #   镜头一份 foot：每片地方脚底在屏幕上多高（开阔地 224，街上和地下 203），走过交界镜头不跳
 #   绕圈四份（假的小地图，没有就先用 tools/ringmap_make.py 造）：lap、far 近的一圈和远的一圈各绕几圈；scar 接缝上看不看得出、人和东西跟不跟得过来；road 路口按 ↑ 往里走，和梯子、门挨着谁先
@@ -44,7 +45,7 @@ GODOT=($GODOT_APP --headless --audio-driver Dummy --path $PROJ)
 JOBS=${JOBS:-2}; (( JOBS > 2 )) && JOBS=2      # 别再往上加，见 author_gate.zsh
 LIMIT=${LIMIT:-60}      # 秒，只算正常优先级的时间
 HARD=${HARD:-240}      # 秒，全算
-ALL=(touch_react touch_break touch_laps touch_extra ji_steps0 ji_steps1 qu_steps steps2 steps ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 snow hide canyon octo walk2 walk3 qu_walk qu_walk2 qu_prop qu_misc lap far scar run walk prop2 seam turn road edge prop patrol room roof2 room2 roof ground air jing newlook newground front fang zha zha_under view foot ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market law_jiway0 law_jiway1 law_jiway2 law_pinch law_ways law_steal law_caught law_chase law_rob law_sight law_town law_market law_front)      # 从慢到快
+ALL=(touch_react touch_break touch_laps touch_extra ji_steps0 ji_steps1 qu_steps steps2 steps ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 snow hide canyon octo walk2 walk3 qu_walk qu_walk2 qu_prop qu_misc lap far scar run walk prop2 seam turn road edge prop patrol room roof2 room2 roof ground air jing newlook newground front fang zha zha_under lg lg_walk view foot ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market law_jiway0 law_jiway1 law_jiway2 law_pinch law_ways law_steal law_caught law_chase law_rob law_sight law_town law_market law_front)      # 从慢到快
 ONLY=${ONLY:-}
 [[ $1 == [a-z]* ]] && ONLY=$1
 export ONLY
@@ -114,6 +115,8 @@ ARGS=(
   zha    "--towntest=zha --newlook --planet=sand"
   zha_under "--towntest=under --in=qu --newlook --planet=sand"
   law_front "--lawtest=front --newlook --planet=sand"
+  lg     "--towntest=lg --newlook --planet=sand"
+  lg_walk "--towntest=walk,steps,room --in=gou --newlook --planet=sand"
   view   "--towntest=view --planet=sand"
   foot   "--towntest=foot --planet=sand"
   lap    "--ringtest=lap --planet=sand --map=res://test/ringmap/map.json"
@@ -183,7 +186,7 @@ export OUT="$LOGS/cloud_selftest_out.$$.$EPOCHSECONDS"
 mkdir -p "$OUT"
 trap 'rm -rf "$OUT"' EXIT
 /usr/bin/lockf -k $GATE_LOCK $me --all; back=$?
-ORDER=(touch_react touch_break touch_laps touch_extra air jing newlook newground front fang zha zha_under view foot steps steps2 qu_steps ji_steps0 ji_steps1 snow canyon octo hide patrol ground walk roof room prop walk2 walk3 roof2 room2 prop2 seam qu_walk qu_walk2 qu_prop qu_misc ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market lap far scar road run turn edge law_sight law_chase law_caught law_ways law_steal law_town law_market law_rob law_pinch law_jiway0 law_jiway1 law_jiway2 law_front)
+ORDER=(touch_react touch_break touch_laps touch_extra air jing newlook newground front fang zha zha_under lg lg_walk view foot steps steps2 qu_steps ji_steps0 ji_steps1 snow canyon octo hide patrol ground walk roof room prop walk2 walk3 roof2 room2 prop2 seam qu_walk qu_walk2 qu_prop qu_misc ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market lap far scar road run turn edge law_sight law_chase law_caught law_ways law_steal law_town law_market law_rob law_pinch law_jiway0 law_jiway1 law_jiway2 law_front)
 # 整理结果只起一个进程（原来每份十来个 grep、sed）
 python3 -B tools/selftest_sum.py $back "$OUT" ${ORDER:*ALL}; ok=$?
 (( ok == 3 )) && exit 3

@@ -1,0 +1,690 @@
+extends Node
+## 凉沟（只有新画面有）里不归 stream.gd、town.gd 管的东西：慢的远处、码头外头的集市、泉眼的水、绞盘和灯、漂叶、门帘、快的前景、
+## 黑道口的遮黑和镜头、菜筐。数全在 data/maps/sand_lg.json 的 gou 里，tools/lianggou_make.py 照 云/art/sand_town/凉沟/ 出的，坐标都是沟坐标（at = 沟的 0,0 在镇上哪儿）。
+## 不动的四块（崖、台子、屋里、小物件）和别处的块一样走 stream.gd。7 号水闸归 sluice.gd，木盆归 under.gd。
+## 摇绞盘、松刹车从 opens.gd 进来，叫 run()。
+##
+## 自己是 Node 不是 Node2D：air.gd 见了 Node2D 会给底下每一样都挂材质，两张罩子一挂就罩不住了。材质在 _dress() 里自己挂。
+## 太阳光没开：这几块在 data/sun/ 里没有数，自动当没填的块。
+
+const AHEAD := Vector2(720, 400)     # 镜头四周多远开始读，KEEP 以外才放掉
+const KEEP := Vector2(1000, 600)
+const FLYING := 4                    # 后台同时读几张
+const GO := 110.0                    # 菜筐起步、停下有多快
+const CALL := 220.0                  # 空筐叫过来走多快
+const REACH := 22.0                  # 离筐多近能按 ↑
+
+var area: Node2D
+var main: Node
+var spec: Dictionary
+var at := Vector2.ZERO               # 沟坐标的 (0, 0) 在世界哪里
+var root := Node2D.new()
+var items: Array[Dictionary] = []    # 一张图一项：{path, tex, node, at, speed, ref 镜头左上角在这儿时，图的左上角在屏幕的 at, size, zone 镜头看得到这一片才要它, state}
+var under: Node2D
+var late := 0                        # 该看见的图还没到，数了几回（自测看）
+var _z := {}                         # 层名 → z
+var _cam := Vector2.ZERO             # 镜头左上角，沟坐标
+var _t := 0.0
+var _beat := -1
+
+func build(a: Node2D, s: Dictionary) -> void:
+	area = a
+	main = a.main
+	spec = s
+	name = "Lianggou"
+	at = area.book.home_at + area.v(s.at)
+	under = area.unders[0]
+	_z = area.stream.z_of
+	root.position = at
+	add_child(root)
+	_build_far()
+	_build_water()
+	_build_small()
+	_build_front()
+	_build_basket()
+	settle()
+
+func _z_at(q: Array) -> int:
+	return int(_z[q[0]]) + int(q[1])
+
+## 一张图。cells 格竖着排
+func _pic(q: Dictionary, z: int, parent: Node = root, more := {}) -> Dictionary:
+	var s := Sprite2D.new()
+	s.name = str(q.get("n", str(q.pic).get_file().get_basename()))
+	s.centered = false
+	s.vframes = int(q.cells)
+	return _own(s, q, z, parent, more)
+
+## 自己画的（热浪、倒影、漂叶）：图读好了放在 tex 里
+func _drawn(n: String, z: int, parent: Node, draw: Callable) -> Node2D:
+	var d := Node2D.new()
+	d.name = n
+	d.z_index = z
+	d.draw.connect(draw)
+	parent.add_child(d)
+	return d
+
+func _own(node: Node2D, q: Dictionary, z: int, parent: Node, more: Dictionary) -> Dictionary:
+	var p: Vector2 = area.v(q.at) if q.has("at") else Vector2.ZERO
+	var size: Vector2 = area.v(q.size)
+	node.z_index = z
+	node.position = p
+	node.visible = false
+	if node.get_parent() == null: parent.add_child(node)
+	var i := {"path": str(q.pic), "tex": null, "node": node, "at": p, "speed": Vector2.ONE, "ref": Vector2(1000, 0), "size": size, "zone": Rect2(p, size), "state": 0, "on": false}
+	i.merge(more, true)
+	items.append(i)
+	return i
+
+## 远近层：屏幕 x = 左上x - 横速 ×（镜头x - ref），加上镜头就是沟坐标。floor 不用 round：理由见 stream.gd 的 tick
+static func place(i: Dictionary, eye: Vector2) -> Vector2:
+	if i.speed == Vector2.ONE: return i.at
+	return i.at + eye - ((eye - i.ref) * i.speed + Vector2(0.5, 0.5)).floor()
+
+# ---------------------------------------------------------------- 远处
+var _far: Array[Dictionary] = []
+var _out: Array[Dictionary] = []     # 码头外头：天、远山、沙尘、远坡、两排集市
+var _out_mask: Dictionary
+const HEAT_BEATS := 8
+
+func _build_far() -> void:
+	var c: Array = spec.far_clip
+	var zone := Rect2(c[0], c[1], c[2], float(spec.far_until) + 270.0)
+	for q in spec.far: _far.append(_pic(q, _z["后二"], root, {"speed": area.v(q.speed), "zone": zone}))
+	_out_mask = _pic(spec.out_mask, int(_z["后二"]) + 1)
+	_out_mask.node.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	for q in spec.out:
+		var more := {"speed": area.v(q.speed), "zone": _out_mask.zone, "heat": _heat(float(q.heat), int(q.size[1]), int(q.at[1]))}
+		if float(q.heat) == 0.0: _out.append(_pic(q, 0, _out_mask.node, more))
+		else:
+			var d := Node2D.new()
+			var i := _own(d, q, 0, _out_mask.node, more)
+			d.name = str(q.n)
+			d.draw.connect(_draw_heat.bind(i))
+			_out.append(i)
+
+## 热浪：一行一行左右挪一两像素，八格一圈。挪得一样多的几行并成一条，少画几下
+func _heat(k: float, rows: int, y0: int) -> Array:
+	var out := []
+	if k == 0.0: return out
+	for f in HEAT_BEATS:
+		var runs := []
+		for r in rows:
+			var y := r + y0
+			var dx := roundi(k * (0.62 * sin(TAU * (f / 8.0 + y / 13.0)) + 0.55 * sin(TAU * (f / 8.0 + y / 31.0 + 0.3))))
+			if runs.is_empty() or runs[-1][2] != dx: runs.append([r, 1, dx])
+			else: runs[-1][1] += 1
+		out.append(runs)
+	return out
+
+func _draw_heat(i: Dictionary) -> void:
+	if i.tex == null: return
+	for r in i.heat[_beat % HEAT_BEATS]: i.node.draw_texture_rect_region(i.tex, Rect2(r[2], r[0], i.size.x, r[1]), Rect2(0, r[0], i.size.x, r[1]))
+
+func _show_far() -> void:
+	var on: bool = _cam.y <= float(spec.far_until) and _cam.x + 480.0 > float(spec.far_clip[0])
+	for i in _far: _put(i, on)
+	var f: Array = spec.out_fade            # 坐筐往下：沟里自己那套外头，慢慢换成镇上的天
+	var a := 1.0 - smoothstep(float(f[0]), float(f[1]), _cam.y)
+	var see: bool = a > 0.0 and _view().intersects(_out_mask.zone)
+	_out_mask.node.self_modulate.a = a
+	_put(_out_mask, see)
+	for i in _out:
+		_put(i, see)
+		i.node.position -= _out_mask.node.position
+
+# ---------------------------------------------------------------- 水
+var _masks := {}                     # open / shut → 罩
+var _refs: Array[Dictionary] = []    # 罩底下跟着镜头走的几张
+var _ring: Dictionary
+var _drops_fall: Node2D
+var _mirror: Array[Node2D] = []      # 人的倒影，两张罩底下各一个
+var _rings: Array[Node2D] = []
+
+func _build_water() -> void:
+	var w: Dictionary = spec.water
+	var zone := Rect2(w.mask.at[0], w.mask.at[1], w.mask.open.size[0], w.mask.open.size[1])
+	_ring = {"path": str(w.ring.pic), "tex": null, "node": null, "at": zone.position, "speed": Vector2.ONE, "size": zone.size, "zone": zone, "state": 0, "on": false}
+	items.append(_ring)
+	for k in ["open", "shut"]:
+		var m: Dictionary = w.mask[k].duplicate()
+		m["at"] = w.mask.at
+		_masks[k] = _pic(m, int(_z["后一"]) + 1)
+		_masks[k].node.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+		for q in w.both + w[k]:
+			var up: float = float(w.rise) if k == "shut" and q in w.both else 0.0      # 闸关着：共用的几张整张往上 7
+			var i := _pic(q, 0, _masks[k].node, {"speed": area.v(q.speed), "zone": zone})
+			i.at -= Vector2(0, up)
+			i["set"] = k
+			_refs.append(i)
+		_mirror.append(_drawn("人的倒影", 0, _masks[k].node, _draw_mirror.bind(k)))
+		_rings.append(_drawn("水圈", 0, _masks[k].node, _draw_rings.bind(k)))
+	_drops_fall = _drawn("水珠", int(_z["main"]) + 3, root, _draw_drops)
+
+## 开着的那组水（开闸第 10 拍起也是）
+func low() -> bool:
+	return under.sluice.is_open() or under.sluice.beat() >= spec.water.fall.size()
+
+## 关着的那组整组往下滑了几像素
+func sunk() -> int:
+	var b: int = under.sluice.beat()
+	return int(spec.water.fall[b]) if b >= 0 and b < spec.water.fall.size() else 0
+
+## 和暗渠的水同一拍，两边接得上
+func _wave(ms: float) -> int:
+	return int(area.stream._sway * 1000.0 / ms)
+
+func _show_water() -> void:
+	var w: Dictionary = spec.water
+	var see: bool = _cam.x >= float(w.cam_x[0]) and _cam.x <= float(w.cam_x[1]) and _view().intersects(_masks.open.zone.grow(8.0))
+	var now := "open" if low() else "shut"
+	for k in _masks:
+		_put(_masks[k], see and k == now)
+		if k == "shut": _masks[k].node.position.y += sunk()
+	for i in _refs:
+		_put(i, see and i.set == now)
+		i.node.position -= _masks[i.set].zone.position
+		i.node.frame = _wave(float(w.ms[0 if now == "open" else 1])) % int(i.node.vframes)
+	_drops_fall.visible = see
+	if not see: return
+	var j := 0 if now == "open" else 1
+	_mirror[j].queue_redraw()
+	_rings[j].queue_redraw()
+	_drops_fall.queue_redraw()
+
+static func _line(l: Array, x: float) -> float:
+	for i in l.size() - 1: if x <= l[i + 1][0]: return lerpf(l[i][1], l[i + 1][1], clampf((x - l[i][0]) / (l[i + 1][0] - l[i][0]), 0.0, 1.0))
+	return l[-1][1]
+
+## 人的倒影：上下翻，竖着压到 0.8，一行一行错开几像素，比岸上暗一档。画在罩里头，坐标从罩的左上角算
+func _draw_mirror(k: String) -> void:
+	var w: Dictionary = spec.water
+	var node := _mirror[0 if k == "open" else 1]
+	var p: CharacterBody2D = main.player
+	var q: Vector2 = p.position - at
+	if p.carried or q.x < 990.0 or q.x > 1490.0 or q.y < 2130.0 or q.y > 2262.0: return
+	var s: Sprite2D = p.look.get("_spr")
+	if s == null or not s.visible: s = p.look.get("_fake")
+	if s == null or not s.visible or s.texture == null or s.centered: return
+	var from := s.region_rect if s.region_enabled else Rect2(Vector2.ZERO, s.texture.get_size())
+	var up: float = float(w.rise) if k == "shut" else 0.0
+	var line := roundf(_line(w.line, q.x) - up)
+	var gap := maxf(area.floor_y(p.position.x, p.position.y - 8.0, 120.0) - p.position.y, 0.0) * 0.8      # 跳起来，倒影往下离开水边
+	if gap > 60.0: gap = 0.0
+	var shift: Array = w.shift[_wave(float(w.ms[0 if k == "open" else 1])) % w.shift.size()]
+	var feet := int(-s.position.y)
+	var left := roundf(q.x + s.position.x) - float(w.mask.at[0])
+	for r in 72:
+		var row := feet - 1 - int(r / 0.8)
+		if row < 0: break
+		var y := line + gap + r
+		var n := int(y - float(w.top) + up)
+		if n < 0: continue
+		if n >= shift.size(): break
+		var v := 0.76 - 0.20 * n / 72.0
+		var dx := left + float(shift[n])
+		if s.flip_h: node.draw_set_transform(Vector2(dx + from.size.x, 0), 0.0, Vector2(-1, 1))
+		else: node.draw_set_transform(Vector2(dx, 0))
+		node.draw_texture_rect_region(s.texture, Rect2(0, y - float(w.mask.at[1]), from.size.x, 1), Rect2(from.position + Vector2(0, row), Vector2(from.size.x, 1)), Color(v * 0.88, v, v * 0.84))
+
+const FALL := 0.48                   # 一滴水落多久
+const DROP := Color8(247, 239, 201)
+
+## [落下来几秒了, 落到底以后第几格水圈]，-1 = 没有
+func _drop_at(d: Array) -> Array:
+	var t := _t - float(d[4])
+	if t < 0.0: return [-1.0, -1]
+	t = fmod(t, float(d[3]))
+	if t < FALL: return [t, -1]
+	var c := int((t - FALL) * 1000.0 / float(spec.water.ring.ms))
+	return [-1.0, c if c < int(spec.water.ring.cells) else -1]
+
+func _draw_drops() -> void:
+	var up: float = 0.0 if low() else float(spec.water.rise) - sunk()
+	for d in spec.water.drops:
+		var t: float = _drop_at(d)[0]
+		if t < 0.0: continue
+		var k := t / FALL
+		var y := lerpf(d[1], d[2] - up, k * k)
+		var long := roundf(lerpf(2.0, 7.0, k))
+		_drops_fall.draw_rect(Rect2(d[0], roundf(y) - long, 1, long), DROP)
+
+func _draw_rings(k: String) -> void:
+	var w: Dictionary = spec.water
+	if _ring.tex == null: return
+	var node := _rings[0 if k == "open" else 1]
+	var up: float = float(w.rise) if k == "shut" else 0.0
+	var size: Vector2 = area.v(w.ring.size)
+	for d in w.drops:
+		var c: int = _drop_at(d)[1]
+		if c >= 0: node.draw_texture_rect_region(_ring.tex, Rect2(Vector2(d[0], d[2] - up) - area.v(w.ring.mid) - area.v(w.mask.at), size), Rect2(Vector2(0, c * size.y), size))
+
+# ---------------------------------------------------------------- 会动的小东西
+var _anim: Array[Dictionary] = []
+var _still: Array[Dictionary] = []
+var _wheel: Dictionary
+var _fire: Dictionary
+var _glow := {}
+var _curtain: Array[Dictionary] = []
+var _lift := 0.0                     # 门帘掀到第几格
+var _leaf: Array[Dictionary] = []
+var _leaves: Node2D
+var _swept := 0.0                    # 开闸以后漂叶给冲走了多远
+
+func _build_small() -> void:
+	for q in spec.anim:
+		var i := _pic(q, _z_at(q.z))
+		i["q"] = q
+		_anim.append(i)
+		if q.has("room"): area.town.show_with(q.room, i.node)      # 屋里的水光：露不露归 town.gd
+	for q in spec.still: _still.append(_pic(q, _z_at(q.z)))
+	_wheel = _pic(spec.wheel, _z_at(spec.wheel.z))
+	_fire = _pic(spec.lamp.fire, _z_at(spec.lamp.fire.z))
+	move_under(_still.filter(func(i): return i.node.name == "绞盘架")[0].node, _fire.node)
+	for k in spec.lamp.wall: _glow[k] = _pic(spec.lamp.wall[k], _z_at(spec.lamp.wall[k].z))
+	for q in spec.curtain.pics: _curtain.append(_pic(q, area.chen_z + 1))
+	var r: Array = spec.leaves.range
+	var zone := Rect2(r[0], 2240, r[1] - r[0], 60)
+	for q in spec.leaves.pics:
+		var i := {"path": str(q.pic), "tex": null, "node": null, "at": zone.position, "speed": Vector2.ONE, "size": zone.size, "zone": zone, "state": 0, "on": false}
+		items.append(i)
+		_leaf.append(i)
+	_leaves = _drawn("漂叶", int(_z["main"]) + 7, root, _draw_leaves)
+
+## 同一层里先画 a 再画 b
+func move_under(a: Node, b: Node) -> void:
+	if a.get_index() > b.get_index(): root.move_child(a, b.get_index())
+
+## ms 是一个数，或者一格一个数
+static func cell(ms: Variant, cells: int, t: float) -> int:
+	if not ms is Array: return int(t * 1000.0 / float(ms)) % cells
+	var left := fmod(t * 1000.0, float(ms.reduce(func(sum, v): return sum + v, 0.0)))
+	for k in cells:
+		left -= float(ms[k])
+		if left < 0.0: return k
+	return cells - 1
+
+func _show_small(dt: float) -> void:
+	var view := _view()
+	for i in _anim:
+		var q: Dictionary = i.q
+		if q.has("room"):
+			i.on = i.node.visible
+			if i.on: i.node.frame = cell(q.ms, int(q.cells), _t)
+			continue
+		var on: bool = view.intersects(i.zone.grow(8.0)) and (not q.has("when") or (q.when == "open") == low())
+		_put(i, on)
+		if not on: continue
+		i.node.frame = _wave(q.ms) % int(q.cells) if q.has("when") else cell(q.ms, int(q.cells), _t)
+		if q.has("slide"): i.node.position.y += sunk()
+	for i in _still: _put(i, view.intersects(i.zone))
+	var b: int = under.sluice.beat()
+	_put(_wheel, view.intersects(_wheel.zone))
+	_wheel.node.frame = b % 8 if b >= 0 and b < 10 else 2 if under.sluice.is_open() or b >= 10 else 0
+	var l: Array = spec.lamp.beats[int(_t * 1000.0 / float(spec.lamp.ms)) % spec.lamp.beats.size()]
+	_put(_fire, view.intersects(_fire.zone))
+	_fire.node.frame = int(l[0])
+	for k in _glow: _put(_glow[k], k == l[1] and view.intersects(_glow[k].zone))
+	# 门帘：人走到跟前掀开，过去了落下来
+	var near: bool = absf(_foot().x - float(spec.curtain.x)) < float(spec.curtain.near) and _in_dark(_foot().y)
+	_lift = clampf(_lift + dt * 1000.0 / (float(spec.curtain.ms[0]) if near else -float(spec.curtain.ms[1])), 0.0, 3.99)
+	for i in _curtain:
+		_put(i, view.intersects(i.zone))
+		i.node.frame = int(_lift)
+	if b >= 2 or _swept > 0.0: _swept += dt * 220.0
+	elif under.sluice.is_open(): _swept = INF
+	_leaves.visible = _swept < 1000.0 and view.intersects(Rect2(0, 2230, 1000, 80))
+	if _leaves.visible: _leaves.queue_redraw()
+
+## 漂在水上的叶子，一组三片，慢慢往左。绞盘跟前换暗的一套。开闸就让水冲走了，不再来
+func _draw_leaves() -> void:
+	var l: Dictionary = spec.leaves
+	var up: float = 0.0 if low() else float(spec.water.rise) - sunk()
+	for g in 4:
+		var x0 := fposmod(g * float(l.gap) + 180.0 - _t * float(l.speed), float(l.gap) * 4.0) - 60.0
+		for k in l.group.size():
+			var q: Array = l.group[k]
+			var x := x0 + float(q[1]) + 3.0 * sin(0.7 * _t + 2.0 * k + g) - _swept
+			if x < float(l.range[0]) or x > float(l.range[1]): continue
+			var n := int(q[0]) + (3 if x <= float(l.dark) else 0)
+			if _leaf[n].tex == null: continue
+			var pic: Dictionary = l.pics[n]
+			var size: Vector2 = area.v(pic.size)
+			var y := _line(spec.water.line, x) - up + float(q[2])
+			_leaves.draw_texture_rect_region(_leaf[n].tex, Rect2((Vector2(x, y) - area.v(pic.mid)).round(), size), Rect2(Vector2(0, (cell(pic.ms, int(pic.cells), _t) + k) % int(pic.cells) * size.y), size))
+
+# ---------------------------------------------------------------- 前景
+var _front: Array[Dictionary] = []
+var _cover := 1.0                    # 进了屋，前景全淡掉
+const SLIDE := 0.25                  # 脚边那几组滑进来、滑出去多久
+
+func _build_front() -> void:
+	var all := Rect2(0, 0, 2760, 3190)
+	for q in spec.front:
+		var i := _pic(q, _z_at(q.z) if q.has("z") else int(_z["最前"]), root, {"speed": area.v(q.speed), "ref": Vector2(q.ref, 0), "zone": all, "q": q, "k": 1.0})
+		_front.append(i)
+
+## 这一组现在该不该在
+func _due(q: Dictionary) -> bool:
+	for k in [["cam_x", _cam.x], ["cam_y", _cam.y]]: if q.has(k[0]) and (k[1] < float(q[k[0]][0]) or k[1] > float(q[k[0]][1])): return false
+	return true
+
+func _show_front(dt: float) -> void:
+	var inside: bool = area.town.houses.values().any(func(h): return h.inside)
+	_cover = move_toward(_cover, 0.0 if inside else 1.0, dt / 0.25)
+	for i in _front:
+		i.k = move_toward(i.k, 1.0 if _due(i.q) else 0.0, dt / SLIDE)
+		var p := place(i, _cam)
+		if i.k < 1.0:
+			var away := 1.0 - smoothstep(0.0, 1.0, i.k)
+			if i.q.slide == "右": p.x += roundf(away * maxf(_cam.x + 480.0 - p.x, 0.0))
+			else: p.y += roundf(away * maxf(_cam.y + 270.0 - p.y, 0.0))
+		_put(i, i.k > 0.0 and _cover > 0.0 and _view().intersects(Rect2(p, i.size)))
+		i.node.position = p
+		i.node.modulate.a = _cover * (smoothstep(float(i.q.edge[0]), float(i.q.edge[1]), _cam.x) if i.q.has("edge") else 1.0)      # 图的左边是齐的，镜头从黑道滑过来时别露出那条直边
+
+# ---------------------------------------------------------------- 黑道口：遮黑、镜头
+## 人在黑道里，沟里那一片全黑。钻出去（x 过 988）从左往右掀开 0.45 秒，镜头趁这会儿从黑道最右头（760）滑到沟的最左头（1000）；退回到 940 才重新盖上、滑回去
+var out := 1.0                       # 掀开几成
+var face := 1.0                      # 洞外头的崖盖着几成：人钻进崖上那道缝就淡掉，看得见里头
+var peek := 0.0                      # 站在出口台的尖上不动，镜头往下挪几成
+var _idle := 0.0
+var _veil: Node2D
+var _facade: Dictionary
+const BLACK := Color8(10, 5, 2)      # 和黑道洞壁的黑一样
+
+func _foot() -> Vector2:
+	return main.player.position - at
+
+func _in_dark(y: float) -> bool:
+	return y > float(spec.veil.band[0]) and y < float(spec.veil.band[1])
+
+func _want_out(was: float) -> float:
+	var p := _foot()
+	if p.x > float(spec.veil.until) or not _in_dark(p.y): return 1.0
+	return 0.0 if p.x < float(spec.veil.again) else signf(was)
+
+## 换了地方（进星球、传送、爬起来）：不滑，直接到位。main.snap_cam 先叫它，再算镜头
+func settle() -> void:
+	if main.player == null: return
+	out = 1.0 if main.player.position.x - at.x > float(spec.veil.again) else _want_out(1.0)
+	face = 1.0 if _foot().x < -14.0 else 0.0
+	peek = 0.0
+	_idle = 0.0
+
+## 镜头到位以后：该看见的图一次读齐，脚边那几组不滑
+func finish() -> void:
+	_cam = area.origin - at
+	_want(true)
+	for i in _front: i.k = 1.0 if _due(i.q) else 0.0
+	_show(0.0)
+
+## main.gd 每帧问：平时的镜头 to，人在 p，这里改成哪
+func cam(to: Vector2, p: Vector2) -> Vector2:
+	var v: Dictionary = spec.veil
+	var q := p - at
+	if q.x < 0.0 or q.x > 1760.0 or q.y < float(v.rect[1]) or q.y > float(v.free[1]): return to
+	var x := to.x - at.x
+	var shut := minf(x, float(v.left))
+	var open := maxf(x, minf(float(v.right), q.x - 40.0))
+	x = lerpf(x, lerpf(shut, open, smoothstep(0.0, 1.0, out)), 1.0 - smoothstep(float(v.free[0]), float(v.free[1]), q.y))
+	return Vector2(x + at.x, to.y + float(spec.peek.down) * smoothstep(0.0, 1.0, peek))
+
+func _tick_veil(dt: float) -> void:
+	out = move_toward(out, _want_out(out), dt / float(spec.veil.sec))
+	face = move_toward(face, 1.0 if _foot().x < -14.0 else 0.0, dt / 0.35)
+	var p: CharacterBody2D = main.player
+	var still: bool = p.state == "ground" and absf(p.velocity.x) < 4.0 and p.axis() == 0 and _foot().distance_to(area.v(spec.peek.at)) < 14.0
+	_idle = _idle + dt if still else 0.0
+	peek = move_toward(peek, 1.0 if _idle > float(spec.peek.after) else 0.0, dt / 0.6)
+
+func _show_veil() -> void:
+	_veil.visible = out < 1.0
+	if _veil.visible: _veil.queue_redraw()
+	_put(_facade, face > 0.0 and _view().intersects(_facade.zone))
+	_facade.node.modulate.a = smoothstep(0.0, 1.0, face)
+
+func _draw_veil() -> void:
+	var r: Array = spec.veil.rect
+	var k := smoothstep(0.0, 1.0, out)
+	if k == 0.0:
+		_veil.draw_rect(Rect2(r[0], r[1], r[2], r[3]), BLACK)
+		return
+	for y in range(0, int(r[3]), 2):         # 边不是一条直线，像掀开的叶子
+		var x := float(r[0]) + roundf(float(r[2]) * k + sin(PI * k) * (22.0 * sin(y * 0.045 + 1.4 * sin(y * 0.021)) + 7.0 * absf(sin(y * 0.16))))
+		x = maxf(x, float(r[0]))
+		if x < float(r[0]) + float(r[2]): _veil.draw_rect(Rect2(x, float(r[1]) + y, float(r[0]) + float(r[2]) - x, 2), BLACK)
+
+# ---------------------------------------------------------------- 菜筐
+## 码头外侧吊着一筐菜，松了绞盘的刹车就倒空，以后能坐：在码头头上、鼓楼顶上按 ↑ 跳进去，自己走；筐在另一头就先叫过来。路上按 ↑ / ↓ 掉头
+var down := 0.0                      # 筐现在往下走了几像素，0 = 码头，long = 鼓楼顶
+var riding := false
+var _goal := 0.0
+var _v := 0.0
+var _hop := 0.0
+var _off := -1.0                     # 到头了，正往外跳，跳到第几成
+var _from := Vector2.ZERO
+var _tip := -1.0                     # 倒菜倒到第几秒
+var _bk := {}                        # full / tilt / back / rim / spill
+var _rope: Node2D
+
+func _build_basket() -> void:
+	var b: Dictionary = spec.basket
+	var wide := Rect2(area.v(b.at), Vector2(80, 104 + float(b.long)))
+	for k in ["full", "tilt", "back", "rim", "spill"]:
+		var q: Dictionary = b[k].duplicate()
+		if not q.has("at"): q["at"] = b.at
+		_bk[k] = _pic(q, area.chen_z + (-1 if k == "back" else -3 if k == "spill" else 1), root, {"zone": wide, "size": wide.size})
+	_rope = _drawn("筐绳", area.chen_z - 2, root, _draw_rope)
+	_veil = _drawn("洞外的黑", int(_z["最前"]) + 1, root, _draw_veil)
+	_facade = _pic(spec.facade, _z_at(spec.facade.z))
+
+func loose() -> bool:
+	return main.flag(str(spec.basket.flag))
+
+## 筐停稳了的时候人站哪
+func _ends() -> Array[Vector2]:
+	return [at + area.v(spec.basket.edge), at + Vector2(spec.basket.x, float(spec.basket.foot) + float(spec.basket.long))]
+
+## 站在筐边："in" 跳进去，"call" 叫过来，"" 不在边上
+func basket_here() -> String:
+	var p: CharacterBody2D = main.player
+	if riding or _tip >= 0.0 or not loose() or main.busy or p.state != "ground" or p.locked or p.frozen or p.carried: return ""
+	var e := _ends()
+	for k in 2:
+		if absf(p.position.x - e[k].x) > REACH or absf(p.position.y - e[k].y) > 14.0: continue
+		var there := float(spec.basket.long) * k
+		return "in" if down == there else "call" if _goal != there else ""
+	return ""
+
+func hints() -> PackedStringArray:
+	var h := basket_here()
+	return PackedStringArray() if h == "" else PackedStringArray([main.word("hint_basket" if h == "in" else "hint_basket_call")])
+
+func run(what: String) -> bool:
+	if what == "sluice": return under.sluice.pull()
+	if what != "basket" or loose() or _tip >= 0.0: return false
+	_tip = 0.0
+	main.player.frozen = true
+	return true
+
+func _physics_process(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	var b: Dictionary = spec.basket
+	if _tip >= 0.0:
+		_tip += dt
+		if _tip >= float(b.sec):
+			_tip = -1.0
+			p.frozen = false
+			main.open_up(str(b.flag))
+	if riding and not p.carried: riding = false                  # 半路被别的事接走了
+	var here := basket_here()
+	if here != "" and p.axis() == 0 and p.tapped("up") and main.gate_now().is_empty():
+		var there: float = 0.0 if p.position.y < at.y + float(b.foot) + 200.0 else float(b.long)
+		if here == "call": _goal = there
+		else:
+			_goal = float(b.long) - there
+			riding = true
+			_hop = 0.0
+			_off = -1.0
+			_from = p.position
+			p.facing = 1 if there == 0.0 else -1
+			p.carried = true
+			p.carry_fn = _hold
+	elif riding and _hop < 1.0:
+		_hop = minf(_hop + dt / 0.42, 1.0)
+		return
+	elif riding and _off >= 0.0:
+		_off = minf(_off + dt / 0.4, 1.0)
+		if _off >= 1.0: _step_out()
+		return
+	elif riding and p.tapped("up"): _goal = 0.0
+	elif riding and p.tapped("down"): _goal = float(b.long)
+	if riding and _hop < 1.0: return
+	if down == _goal:                                            # 停着；刚坐进来又按回原来那头，也是跳出去
+		if riding: _off = 0.0
+		return
+	var way := signf(_goal - down)
+	_v = move_toward(_v, way * (float(b.speed) if riding else CALL), 2.0 * GO * dt)
+	if _v * way > 0.0: _v = way * minf(absf(_v), sqrt(2.0 * GO * absf(_goal - down)) + 5.0)      # 快到头慢慢停
+	down += _v * dt
+	if _v * way > 0.0 and (_goal - down) * way <= 0.0: down = _goal
+	down = clampf(down, 0.0, float(b.long))
+	if down != _goal: return
+	_v = 0.0
+	if riding: _off = 0.0
+
+## player 每帧叫：站在哪、放哪一格
+func _hold() -> void:
+	var p: CharacterBody2D = main.player
+	var to := at + Vector2(spec.basket.x, float(spec.basket.foot) + down)
+	if _hop < 1.0:
+		p.position = _from.lerp(to, _hop) - Vector2(0, 26.0 * 4.0 * _hop * (1.0 - _hop))
+		if p.look.has_method("_play"): p.look._play("jump_rise" if _hop < 0.5 else "jump_fall", 0)
+		return
+	if _off >= 0.0:
+		p.position = to.lerp(_bank(), _off) - Vector2(0, 26.0 * 4.0 * _off * (1.0 - _off))
+		if p.look.has_method("_play"): p.look._play("jump_rise" if _off < 0.5 else "jump_fall", 0)
+		return
+	p.position = to
+	if p.look.has_method("_play"): p.look._play("curl", 0)       # 和坐木盆一样：缩着往外看
+
+## 到头了跳到哪：上头是码头板的头上，下头是鼓楼顶、筐左边 30
+func _bank() -> Vector2:
+	if down == 0.0: return _ends()[0]
+	var q: Vector2 = _ends()[1] - Vector2(30, 0)
+	return Vector2(q.x, area.floor_y(q.x, q.y, 20.0))
+
+func _step_out() -> void:
+	var p: CharacterBody2D = main.player
+	riding = false
+	_off = -1.0
+	p.carried = false
+	p.carry_fn = Callable()
+	p.place(_bank() - Vector2(0, 1))
+	p.buffer_t = 0.0
+	p.wait_key = "up"
+
+func _show_basket() -> void:
+	var b: Dictionary = spec.basket
+	var see := _view().intersects(_bk.full.zone)
+	var free := loose()
+	_put(_bk.full, see and not free and _tip < 0.25)
+	_put(_bk.tilt, see and _tip >= 0.25 and _tip < 0.65)
+	for k in ["back", "rim"]: _put(_bk[k], see and (free or _tip >= 0.65))
+	_put(_bk.spill, see and (free or _tip >= 0.35))
+	if _tip >= 0.0:
+		_bk.full.node.position.y += int(_tip * 30.0) % 2          # 咯噔一下
+		var w := maxf(_tip - 0.65, 0.0)
+		for k in ["back", "rim"]: _bk[k].node.position.x += roundf(-5.0 * cos(w * 13.0) * exp(-w * 5.0))      # 晃回去
+		var r := clampf((_tip - 0.35) / 0.35, 0.0, 1.0)           # 菜从矮口滚到板上
+		_bk.spill.node.position += Vector2(34.0 * (1.0 - r), -16.0 * (1.0 - r * r)).round()
+	elif free:
+		for k in ["back", "rim"]: _bk[k].node.position.y += roundf(down)
+	_rope.visible = _view().intersects(Rect2(2640, 2150, 60, 1210))
+	if _rope.visible: _rope.queue_redraw()
+
+func _draw_rope() -> void:
+	var b: Dictionary = spec.basket
+	var c := Color(str(b.rope))
+	var p: Array = b.pulley
+	_rope.draw_rect(Rect2(p[0][0], p[0][1], 1, float(b.at[1]) + roundf(down) - float(p[0][1])), c)
+	_rope.draw_rect(Rect2(p[1][0], p[1][1], 1, roundf(lerpf(b.stone[0], b.stone[1], down / float(b.long))) - float(p[1][1])), c)      # 秤砣那头：筐下去它上来
+
+# ---------------------------------------------------------------- 每帧
+func _view() -> Rect2:
+	return Rect2(_cam, main.VIEW)
+
+func _process(dt: float) -> void:
+	_t += dt
+	_cam = area.origin - at
+	_tick_veil(dt)
+	_want(false)
+	_show(dt)
+
+func _show(dt: float) -> void:
+	root.visible = _view().grow(60.0).intersects(Rect2(-40, 0, 2840, 3360))
+	if not root.visible: return
+	var beat := int(_t * 10.0)
+	var turned := beat != _beat
+	_beat = beat
+	_dress()
+	_show_far()
+	_show_water()
+	_show_small(dt)
+	_show_front(dt)
+	_show_veil()
+	_show_basket()
+	if turned and _out_mask.on: for i in _out: if not i.heat.is_empty(): i.node.queue_redraw()
+
+## 放到现在该在的地方；on = 看得见
+func _put(i: Dictionary, on: bool) -> void:
+	i.on = on
+	i.node.visible = on
+	if not on: return
+	if i.tex == null: late += 1
+	i.node.position = place(i, _cam)
+
+## 傍晚变色和旁边一样：借 air.gd 的材质。两张罩子不能有材质，有了就不罩了
+var _dressed := false
+func _dress() -> void:
+	if _dressed or main.air == null or not main.air.mats.has("world"): return
+	_dressed = true
+	for n in root.find_children("*", "CanvasItem", true, false): if n.clip_children == CanvasItem.CLIP_CHILDREN_DISABLED: n.material = main.air.mats.world
+	for i in _front: if i.speed.x > 1.0: i.node.material = main.air.mats.front
+
+# ---------------------------------------------------------------- 走近了读图，走远了放掉
+func _near(i: Dictionary, more: Vector2) -> bool:
+	var view := _view().grow_individual(more.x, more.y, more.x, more.y)
+	return view.intersects(i.zone) and view.intersects(Rect2(place(i, _cam), i.size))
+
+## all = 这一下就读齐镜头里要的
+func _want(all: bool) -> void:
+	var flying := 0
+	for i in items: if i.state == 1: flying += 1
+	for i in items:
+		if i.state == 0:
+			if not _near(i, Vector2.ZERO if all else AHEAD): continue
+			if all or DisplayServer.get_name() == "headless": _got(i, load(i.path))      # 假显卡不能一边后台读图一边建图，见 stream.gd 的 _solo
+			elif flying < FLYING:
+				ResourceLoader.load_threaded_request(i.path)
+				i.state = 1
+				flying += 1
+		elif i.state == 1:
+			if not all and ResourceLoader.load_threaded_get_status(i.path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
+			_got(i, ResourceLoader.load_threaded_get(i.path))
+		elif not _near(i, KEEP):
+			i.state = 0
+			_hand(i, null)
+
+func _got(i: Dictionary, tex: Texture2D) -> void:
+	i.state = 2
+	_hand(i, tex)
+
+func _hand(i: Dictionary, tex: Texture2D) -> void:
+	i.tex = tex
+	if i.node is Sprite2D: i.node.texture = tex
+	elif i.node: i.node.queue_redraw()
+
+func _exit_tree() -> void:
+	if _tip >= 0.0: main.player.frozen = false

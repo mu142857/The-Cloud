@@ -226,14 +226,9 @@
   {"layer": "水", "pic": "res://art/jing/新/渠/水_x4_0.png", "at": [4240, -1178], "size": [400, 160], "over": ["main", 7], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},
   {"layer": "水", "pic": "res://art/jing/新/渠/水_x4_1.png", "at": [4640, -1188], "size": [400, 55], "over": ["main", 7], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},
   {"layer": "水", "pic": "res://art/jing/新/渠/水_x4_2.png", "at": [5040, -1198], "size": [400, 57], "over": ["main", 7], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},
-  {"layer": "cliff", "pic": "res://art/jing/新/渠/东头_cliff.png", "at": [5440, -1960], "size": [260, 772], "over": ["cliff", 0], "look": "new"},
-  {"layer": "main", "pic": "res://art/jing/新/渠/东头_main.png", "at": [5440, -1531], "size": [260, 691], "over": ["main", 0], "look": "new"},
-  {"layer": "影", "pic": "res://art/jing/新/渠/东头_影.png", "at": [5444, -1505], "size": [18, 8], "over": ["main", 1], "look": "new"},
-  {"layer": "水", "pic": "res://art/jing/新/渠/水_东头_0.png", "at": [5440, -1199], "size": [260, 45], "over": ["main", 7], "look": "new", "cells": 8, "sway": [0, 1, 2, 3, 4, 5, 6, 7], "start": 0},
   {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_x1.png", "at": [640, -1115], "size": [1076, 55], "over": ["main", 11], "look": "new"},
   {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_x2.png", "at": [1948, -1109], "size": [1092, 37], "over": ["main", 11], "look": "new"},
   {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_x3.png", "at": [3040, -1150], "size": [837, 71], "over": ["main", 11], "look": "new"},
-  {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_x4.png", "at": [4678, -1175], "size": [663, 45], "over": ["main", 11], "look": "new"},
-  {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_东头.png", "at": [5514, -1187], "size": [52, 35], "over": ["main", 11], "look": "new"}
+  {"layer": "近岸", "pic": "res://art/jing/新/渠/近岸_x4.png", "at": [4678, -1175], "size": [663, 45], "over": ["main", 11], "look": "new"}
  ]
 }

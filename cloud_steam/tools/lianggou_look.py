@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""不开 Godot 看一屏凉沟，和 scripts/lianggou.gd、stream.gd、town.gd 一样算：
+  python3 -B tools/lianggou_look.py 文件.png x y [--脚 x y] [--开] [--拍 N] [--筐 N] [--掀 0~1] [--崖 0~1] [--屋 名字] [--秒 N] [--镇]
+x y = 镜头左上角，沟坐标（镇上的坐标减 5440、加 3445）。--脚 = 章鱼站在哪；--开 = 闸开了；--拍 = 开闸第几拍；--筐 = 菜筐降了几像素（写了就是松开过刹车的）；
+--掀 = 黑道口的遮黑掀开几成（不写 = 全掀开）；--崖 = 洞外头的崖盖几成（不写 = 不盖）；--镇 = 后面垫上暗渠、集市和天（慢，要拼整张）。没画到的地方是洋红。"""
+import json, math, subprocess, sys, tempfile
+from pathlib import Path
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+B = json.loads((ROOT / "data/maps/sand_lg.json").read_text()); G = B["gou"]; AT = G["at"]
+U = json.loads((ROOT / "data/maps/sand_qu_new.json").read_text())
+A = sys.argv[1:]
+arg = lambda k, n=1, d=None: ([float(v) for v in A[A.index(k) + 1:A.index(k) + 1 + n]] if k in A else d)
+CX, CY = int(A[1]), int(A[2])
+foot, beat, sink_, out, face, T = arg("--脚", 2), int((arg("--拍") or [-1])[0]), arg("--筐"), (arg("--掀") or [1])[0], (arg("--崖") or [0])[0], (arg("--秒") or [1.0])[0]
+room = A[A.index("--屋") + 1] if "--屋" in A else ""
+OPEN = "--开" in A
+low = OPEN or beat >= 10
+sunk = G["water"]["fall"][beat] if 0 <= beat < 10 else 0
+high = 0 if low else G["water"]["rise"] - sunk
+smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
+_c = {}
+def load(p, k=0, cells=1):
+    if p not in _c: _c[p] = Image.open(ROOT / p.replace("res://", "")).convert("RGBA")
+    im = _c[p]; h = im.height // cells
+    return im.crop((0, k * h, im.width, k * h + h)) if cells > 1 else im
+def put(im, t, x, y, a=1.0):
+    x, y = round(x), round(y); l, u = max(0, -x), max(0, -y); r, b = min(t.width, 480 - x), min(t.height, 270 - y)
+    if l >= r or u >= b: return
+    t = t.crop((l, u, r, b))
+    if a < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * a)))
+    im.alpha_composite(t, (x + l, y + u))
+def spot(at, speed=(1, 1), ref=1000): return at[0] - (CX if tuple(speed) == (1, 1) else math.floor((CX - ref) * speed[0] + .5)), at[1] - math.floor(CY * speed[1] + .5)
+new = lambda: Image.new("RGBA", (480, 270))
+line = lambda l, x: float(np.interp(x, [p[0] for p in l], [p[1] for p in l]))
+def cell(ms, n, t):
+    if not isinstance(ms, list): return int(t * 1000 / ms) % n
+    t = t * 1000 % sum(ms)
+    for k in range(n):
+        t -= ms[k]
+        if t < 0: return k
+def person():
+    J = json.loads((ROOT / "art/octo/octo.json").read_text()); (w, h), (ax, ay) = J["frame"], J["anchor"]
+    return Image.open(ROOT / "art/octo/octo.png").convert("RGBA").crop((0, 0, w, h)), ax, ay
+WALK = {b["id"]: (json.loads((ROOT / "art/areas" / b["id"] / "walk.json").read_text()), [b["at"][0] - AT[0], b["at"][1] - AT[1]]) for b in B["blocks"]}
+
+def shot():
+    L = {}                                       # 第几层 → [画什么]，同一层按加进来的先后；层名 ×100
+    Z = {"后二": 0, "后一": 100, "cliff": 200, "main": 300, "最前": 500}
+    def add(z, f): L.setdefault(z, []).append(f)
+    zz = lambda q: Z[q[0]] + q[1]
+    def item(q, z, k=0, at=None, speed=None, ref=1000, dy=0, dx=0, a=1.0): add(z, lambda im: put(im, load(q["pic"], k, q["cells"]), *(lambda s: (s[0] + dx, s[1] + dy))(spot(at or q["at"], speed or q.get("speed", (1, 1)), ref)), a))
+    if CY <= G["far_until"] and CX + 480 > G["far_clip"][0]:
+        for q in G["far"]: item(q, 0)
+    f = G["out_fade"]; a = 1 - smooth(f[0], f[1], CY)
+    if a:
+        def outside(im):
+            t = new(); b = int(T * 10) % 8
+            for q in G["out"]:
+                x, y = spot(q["at"], q["speed"]); s = np.array(load(q["pic"]))
+                if q["heat"]:
+                    for r in range(s.shape[0]): s[r] = np.roll(s[r], round(q["heat"] * (.62 * math.sin(2 * math.pi * (b / 8 + (r + q["at"][1]) / 13)) + .55 * math.sin(2 * math.pi * (b / 8 + (r + q["at"][1]) / 31 + .3)))), 0)
+                put(t, Image.fromarray(s), x, y)
+            m = new(); put(m, load(G["out_mask"]["pic"]), G["out_mask"]["at"][0] - CX, G["out_mask"]["at"][1] - CY)
+            t.putalpha(m.getchannel("A").point(lambda v: round(v * a))); im.alpha_composite(t)
+        add(1, outside)
+    W = G["water"]
+    if W["cam_x"][0] <= CX <= W["cam_x"][1]:
+        def pool(im):
+            t = new(); s = "open" if low else "shut"; k = int(T * 1000 / W["ms"][0 if low else 1]) % 8; dy = sunk
+            for q in W["both"] + W[s]: x, y = spot(q["at"], q["speed"]); put(t, load(q["pic"], k, 8), x, y + dy - (W["rise"] if not low and q in W["both"] else 0))
+            if foot and 990 <= foot[0] <= 1490 and 2130 <= foot[1] <= 2262:
+                c, ax, ay = person(); c = np.array(c).astype(float); y0 = round(line(W["line"], foot[0]) - high)
+                for r in range(72):
+                    row, n = ay - 1 - int(r / .8), y0 + r - W["top"] + high
+                    if row < 0 or n >= 72: break
+                    if n < 0: continue
+                    v = .76 - .2 * n / 72; put(t, Image.fromarray((c[row:row + 1] * (v * .88, v, v * .84, 1)).astype(np.uint8)), foot[0] - ax + W["shift"][k][n] - CX, y0 + r - CY)
+            for x, _, to, gap, first in W["drops"]:
+                u = (T - first) % gap - .48; n = int(u * 1000 / W["ring"]["ms"])
+                if T >= first and u >= 0 and n < 12: put(t, load(W["ring"]["pic"], n, 12), x - 26 - CX, to - 7 - high - CY)
+            m = new(); put(m, load(W["mask"][s]["pic"]), W["mask"]["at"][0] - CX, W["mask"]["at"][1] + dy - CY)
+            im.alpha_composite(Image.composite(t, new(), m.getchannel("A")))
+        add(101, pool)
+    for i, (w, at) in WALK.items():
+        for l in w["layers"]: add(Z[l["name"]], lambda im, i=i, l=l, at=at: put(im, load(f"art/newlook/areas/{i}/{l['name']}.png"), at[0] + l["at"][0] - CX, at[1] + l["at"][1] - CY))
+        for h in w["houses"]:
+            if h["id"] != room: continue
+            for part, z in (("室内", 302), ("前墙", 310)): add(z, lambda im, i=i, h=h, at=at, part=part: put(im, load(f"art/newlook/areas/{i}/houses/{h['id']}/{part}.png"), at[0] + h["at"][0] - CX, at[1] + h["at"][1] - CY))
+        for p in w["props"]:
+            if p.get("house") and p["house"] != room: continue
+            add(303 if p.get("house") else 306, lambda im, i=i, p=p, at=at: put(im, load(f"art/newlook/areas/{i}/props/{p['id']}.png"), at[0] + p["at"][0] - CX, at[1] + p["at"][1] - CY))
+    s = U["sluice"]; q = s["pics"]["闸板"]; up = s["up"][min(max(beat, 0), 24)] if beat >= 0 else s["up"][-1] if OPEN else 0
+    add(299, lambda im: put(im, load(q["pic"], 0, 1).crop((0, 0, *q["size"])), q["at"][0] - 4800 - CX, q["at"][1] + 1485 - up - CY))
+    for q in G["anim"]:
+        if "room" in q and q["room"].split("/")[1] != room or "when" in q and (q["when"] == "open") != low: continue
+        item(q, zz(q["z"]), cell(q["ms"], q["cells"], T), dy=sunk if "slide" in q else 0)
+    for q in G["still"]: item(q, zz(q["z"]))
+    item(G["wheel"], 306, beat % 8 if 0 <= beat < 10 else 2 if low else 0)
+    l = G["lamp"]["beats"][int(T * 1000 / 110) % 16]; item(G["lamp"]["fire"], 306, l[0])
+    if l[1]: item(G["lamp"]["wall"][l[1]], 202)
+    def leaves(im):
+        q = G["leaves"]
+        for g in range(4):
+            x0 = (g * q["gap"] + 180 - T * q["speed"]) % (q["gap"] * 4) - 60
+            for k, (n, dx, dy) in enumerate(q["group"]):
+                x = x0 + dx + 3 * math.sin(.7 * T + 2 * k + g)
+                if not q["range"][0] <= x <= q["range"][1]: continue
+                p = q["pics"][n + (3 if x <= q["dark"] else 0)]; put(im, load(p["pic"], (cell(p["ms"], 4, T) + k) % 4, 4), x - p["mid"][0] - CX, line(W["line"], x) - high + dy - p["mid"][1] - CY)
+    if not low and beat < 0: add(307, leaves)
+    for q in G["curtain"]["pics"]: item(q, 310, 3 if foot and abs(foot[0] - 990) < 26 and foot[1] < 1960 else 0)
+    tub = U["tub"]["far"]                                          # 木盆停在泉眼
+    for part, z in (("back", 308), ("rim", 310)): add(z, lambda im, part=part: put(im, load(tub[part]["pic"], int(T * 5) % 8, 8), tub["home"] - 4800 - 28 - CX, line(W["line"], tub["home"] - 4800) - high - 22 - CY))
+    if foot: add(309, lambda im: (lambda c: put(im, c[0], foot[0] - c[1] - CX, foot[1] - c[2] - CY))(person()))
+    b = G["basket"]; d = sink_[0] if sink_ else 0
+    for k, z in ((("back", 308), ("rim", 310), ("spill", 306)) if sink_ else (("full", 310),)): item(b[k] | {"at": b[k].get("at", b["at"])}, z, dy=d if k in ("back", "rim") else 0)
+    def rope(im):
+        c = tuple(int(b["rope"][i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+        for (x, y), e in ((b["pulley"][0], b["at"][1] + d), (b["pulley"][1], b["stone"][0] + (b["stone"][1] - b["stone"][0]) * d / b["long"])): put(im, Image.new("RGBA", (1, round(e - y)), c), x - CX, y - CY)
+    add(307, rope)
+    for q in G["front"]:
+        if room or any(k in q and not q[k][0] <= v <= q[k][1] for k, v in (("cam_x", CX), ("cam_y", CY))): continue
+        k = smooth(*q["edge"], CX) if "edge" in q else 1
+        if k: item(q, zz(q["z"]) if "z" in q else 500, ref=q["ref"], a=k)
+    if face: item(G["facade"], 313, a=face)
+    def veil(im):
+        x, y, w, h = G["veil"]["rect"]; k = smooth(0, 1, out)
+        for r in range(0, h, 2):
+            e = max(x, x + round(w * k + math.sin(math.pi * k) * (22 * math.sin(r * .045 + 1.4 * math.sin(r * .021)) + 7 * abs(math.sin(r * .16)))))
+            if e < x + w: put(im, Image.new("RGBA", (x + w - e, 2), (10, 5, 2, 255)), e - CX, y + r - CY)
+    if out < 1: add(501, veil)
+    im = Image.new("RGBA", (480, 270), (255, 0, 255, 255))
+    if "--镇" in A:
+        p = Path(tempfile.mkdtemp()) / "a.png"; subprocess.run([sys.executable, "-B", str(ROOT / "tools/town_map.py"), "屏", str(CX + AT[0]), str(CY + AT[1]), str(p), "--newlook"] + (["--拍", str(beat if beat >= 0 else 25)] if OPEN or beat >= 0 else []), check=True, stdout=subprocess.DEVNULL)
+        im.paste(Image.open(p))
+    for z in sorted(L):
+        for f in L[z]: f(im)
+    return im.convert("RGB")
+
+if __name__ == "__main__":
+    im = shot(); im.save(A[0]); n = int((np.array(im) == (255, 0, 255)).all(-1).sum())
+    print(A[0], f"露了 {n} 个像素" if n else "不露")

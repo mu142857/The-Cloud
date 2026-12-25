@@ -259,14 +259,9 @@ for t in ("灯火", "光柱", "波光", "水"):
         if a:
             assert (a["帧"], a["毫秒"], a["循环"]) == (8, 100, True) and Image.open(d / f"{t}_0.png").size == (a["宽"], a["高"]), (n, t, a)
             moving(t, [d / f"{t}_{i}.png" for i in range(8)], f"新/渠/{t}_{n}", [x + a["x"], y + a["y"]], ["main", 7], **({"add": True, "keep": True} if a["叠亮"] else {}))
-# 东头接长的一段：凉沟还没接，镜头走到水闸跟前要看得到闸外头。凉沟接上以后把这几张删掉
-END = CANAL / "东头_接长"
-for l, over in (("cliff", ["cliff", 0]), ("main", ["main", 0]), ("影", ["main", 1])): still(l, END / f"{l}.png", f"新/渠/东头_{l}", [CX + 4800, CY], over)
-e = read(END / "位置.json")["水"]
-moving("水", [END / f"水_{i}.png" for i in range(8)], "新/渠/水_东头", [CX + 4800 + e[0], CY + e[1]], ["main", 7])
+# 闸外头接着凉沟（tools/lianggou_make.py）；sand-land 的 东头_接长 只有崖那半截还用着，在 lianggou_make.py 的「洞外的崖」里
 for n, d, q in parts:
     if (d / "近岸.png").exists(): still("近岸", d / "近岸.png", f"新/渠/近岸_{n}", [CX + q["块"][0], CY + q["块"][1]], ["main", 11])
-still("近岸", END / "近岸.png", "新/渠/近岸_东头", [CX + 4800, CY], ["main", 11])
 for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），之前要淡完。新前景上面查过了
     if w["over"][0] == "最前" and "solid" not in w: assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w
 

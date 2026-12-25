@@ -274,11 +274,13 @@ func load_area(id: String, entry: String) -> void:
 
 ## 镜头直接到位；大地图上把这里的图等齐（会停一下，只在进星球、传送时用）
 func snap_cam() -> void:
+	if area.gou: area.gou.settle()
 	cam_pos = _cam_target()
 	if area.stream:
 		area.stream.finish(Rect2(cam_pos.round(), VIEW))
 		people.flush()
 	_apply_cam(0.0)
+	if area.gou: area.gou.finish()
 
 func _wear(n: String) -> void:
 	if n == look_name: return
@@ -339,7 +341,8 @@ func _cam_target() -> Vector2:
 	return _cam_at(player.position + people.law.cam_off)          # 走到摊前时往摊主那边挪一点
 
 func _cam_at(p: Vector2) -> Vector2:
-	return area.cam_at(p, FOOT_X, VIEW)
+	var to: Vector2 = area.cam_at(p, FOOT_X, VIEW)
+	return area.gou.cam(to, p) if area.gou else to                # 凉沟：从黑道钻出来那一下滑过去，出口台上往下看一眼
 
 func _apply_cam(dt: float) -> void:
 	var origin := cam_pos.round()
@@ -490,6 +493,7 @@ func hint_text() -> String:
 	var way := gate_now()
 	if not way.is_empty(): out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
 	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
+	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
 	out.append_array(people.law.hints())                            # 摊前、查人的桌边
 	return "   ".join(out)
 

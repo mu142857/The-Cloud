@@ -47,13 +47,22 @@ home[0] |= {"y": tao["at"][1] + tao["灯"][0]["灯"][1], "when": DAY}
 for l in lamps:
     if l["when"] == DAY: l["painted"] = True
 ride = D["rides"][0]
-path = [[4872, 759.5], [4824, 760]] + ride["path"]                             # 前两点是凉沟那边的，闸开了木盆从那儿漂过来
+# 凉沟：闸外那段水路接在前头，泉眼停着一只。图是 tools/lianggou_make.py 出的，先跑它
+G = json.loads((ROOT / "../云/docs/砂岩星球/凉沟.json").read_text())
+LG = json.loads((ROOT / "data/maps/sand_lg.json").read_text())["gou"]
+gx, gy = G["joins"]["at"]["凉沟放进暗渠那一圈"]
+lock = next(q for q in G["locks"] if q["id"] == "水闸")
+shut, go = lock["closed"]["ride"], lock["open"]["ride"]
+to = lambda pts: [[round(x + gx, 2), round(y + gy, 2)] for x, y in pts]
+path = to(go["path"]) + ride["path"]
+assert go["speed"] == ride["speed"] and [gx + 30 + 8, gx + shut["stop"]] == sluice["gate"], "凉沟的闸和暗渠的对不上"
+far = dict(home=gx + go["path"][0][0], zone=[gx, 480, 1700, 420], stop=gx + shut["stop"], slow=shut["speed"], wob=12, line=to(LG["water"]["line"]), row=LG["tub"]["row"], back=LG["tub"]["back"], rim=LG["tub"]["rim"])
 old_roof = {l["x"]: l["roof"] for l in OLD["lights"]}
 out = dict(_comment="tools/anqu_new.py 生成，别手改。写法看 scripts/under.gd、sluice.gd 开头", block="sand_qu_s1", painted=True, dark=OLD["dark"],
            lights=[dict({k: v for k, v in l.items() if k not in ("note", "through_old")}, roof=l.get("roof", old_roof[l["x"]])) for l in D["lights"]],
            lamps=lamps,
            water=[dict(line=line, deep=18, flow=0)], fish=dict(line=D["water"]["pond"], count=OLD["fish"]["count"]),
-           tub=dict(OLD["tub"], path=path, speed=ride["speed"], bumps=ride["bumps"]), sluice=sluice)
+           tub=dict(OLD["tub"], path=path, speed=ride["speed"], bumps=ride["bumps"], far=far), sluice=sluice)
 (ROOT / "data/maps/sand_qu_new.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n")
 for p in OUT.glob("*.png"):
     if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)

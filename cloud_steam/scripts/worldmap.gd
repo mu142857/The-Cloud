@@ -23,6 +23,7 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {}), "under": map.get("under", []), "scenery": str(map.get("scenery", "")), "crowd": map.get("crowd", []), "touch": map.get("touch", []), "views": [], "rooms": [], "actions": [], "folk": []}
 	var by_ring := {}
 	var more: Dictionary = read(str(map.fresh)) if newlook and map.has("fresh") else {}
+	if more.has("add"): map = _wider(map, more, out)
 	var fresh: Dictionary = more.get("blocks", {})
 	out.folk = more.get("people", [])
 	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": _only(_fresh(read(art + str(b.id) + "/walk.json"), fresh.get(str(b.id), {})), other)})
@@ -109,6 +110,18 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 				var n := _find(out, str(ends[0]), tag)
 				if n != "": out.gates.append({"at": n, "to": _find(out, str(ends[1]), ""), "dir": ends[2]})
 	return out
+
+## 新画面里多出来的一片（凉沟，data/maps/sand_lg.json，tools/lianggou_make.py 出的）：块、镜头、跨块的路、动作接在后面，
+## 已有的几间镜头照 view_patch 改；gou 原样留给 lianggou.gd。旧画面没有它们，一个数都不变
+static func _wider(map: Dictionary, more: Dictionary, out: Dictionary) -> Dictionary:
+	var add: Dictionary = read(str(more.add))
+	map = map.duplicate()
+	for key in ["blocks", "views", "bridges", "actions"]: map[key] = map.get(key, []) + add.get(key, [])
+	var patch: Dictionary = more.get("views", {}).duplicate(true)
+	for n in add.get("view_patch", {}): patch[n] = patch.get(n, {}).merged(add.view_patch[n], true)
+	more["views"] = patch
+	out["gou"] = add.gou
+	return map
 
 ## 新画面里房子换了样子，屋顶高低、几件东西的位置跟着变：把大地图 fresh 那份 json 里写的叠上去，写法看那份开头。tools/fresh.py 是同一套，改了一起改
 static func _fresh(w: Dictionary, f: Dictionary) -> Dictionary:

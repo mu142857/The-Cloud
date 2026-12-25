@@ -1,7 +1,7 @@
 extends RefCounted
 ## 新画面的暗渠自测：--towntest=zha --newlook --planet=sand
-## 地面、水、东头接长的一段都换了；远处的天露得出来；换了地方站的人站对了；
-## 7 号水闸：关着漏水，开一次 2.4 秒，每一拍板、浪头、水在哪都照位置.json，闸外的水 0.9 秒匀着落 7 像素，盆第 10 拍才动；
+## 地面、水、东头都换了（再往东是凉沟，见 lg_selftest.gd）；远处的天露得出来；换了地方站的人站对了；
+## 7 号水闸：关着漏水，开一次 2.4 秒，每一拍板、浪头、水在哪都照位置.json，闸外的水 0.9 秒匀着落 7 像素，盆第 10 拍才动，漂出画面以后回到泉眼；
 ## 开了就一直开着，走远放掉图、回来还是开的。光、暗、坐盆由 under 加 --newlook 查，这里不重复。
 
 var t: Node
@@ -85,7 +85,9 @@ func _open() -> void:
 	var up0: float = s.nodes["闸板"].position.y
 	t.ok(s.pull() and not s.pull(), "摇不动，或者开着的时候还能再摇")
 	t.ok(p.frozen, "开闸那一下人该站着看")
-	var tub: Dictionary = u.boats[-1]
+	var tub: Dictionary = u.boats[-1]            # 泉眼那只，没人坐，正漂到闸前让闸挡着
+	tub.free = true
+	tub.x = float(u._far.stop)
 	var from: float = tub.x
 	var last: float = s.head()
 	var seen := {}
@@ -114,8 +116,8 @@ func _after() -> void:
 	t.ok(s.is_open() and not s.opening() and not s.pull() and s.head() == 0.0 and not p.frozen, "开完了状态不对")
 	_only(["闸板", "开闸光", "开闸水光"] if not s.by_sun() else ["闸板", "开闸水光"], "开了以后")
 	t.ok(s.by_sun() == (main.air != null and main.air.sun != null), "开闸的光归谁画，不对")
-	await t.until(func(): return u.boats.size() == u.spec.tub.berths.size(), 30.0)
-	t.ok(u.boats.size() == u.spec.tub.berths.size(), "漂走的那只盆没收掉")
+	await t.until(func(): return not tub.free, 30.0)
+	t.ok(not tub.free and tub.x == tub.home and u.boats.size() == u.spec.tub.berths.size() + 1, "漂走的那只盆没回泉眼")
 	main.enter_at("面铺门口")
 	main.snap_cam()
 	await t.f(60)

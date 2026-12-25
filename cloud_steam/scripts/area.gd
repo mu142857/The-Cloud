@@ -28,6 +28,7 @@ const BACKDROP := preload("res://scripts/backdrop.gd")
 const CROWD := preload("res://scripts/crowd.gd")
 const OPENS := preload("res://scripts/opens.gd")
 const TOUCH := preload("res://scripts/touch.gd")
+const GOU := preload("res://scripts/lianggou.gd")
 const L_FLOOR := 1
 const L_WALL := 2
 const L_PLATFORM := 4
@@ -54,6 +55,7 @@ var stream: Node2D                    # 同上
 var unders: Array[Node2D] = []        # 底下黑的地方：光、水、木盆，见 under.gd
 var crowds: Array[Node2D] = []       # 街上的路人，只是背景，见 crowd.gd
 var touches: Array[Node2D] = []      # 草、松瓦、罐子对她的反应，见 touch.gd
+var gou: Node = null               # 凉沟里会动的、远处的崖、前景、菜筐，见 lianggou.gd。只有新画面有
 var main: Node   # 用来问 flag（allowed）
 
 static func v(p) -> Vector2:
@@ -88,6 +90,10 @@ func build(area_id: String, owner_main: Node) -> void:
 		unders.append(UNDER.new())
 		add_child(unders[-1])
 		unders[-1].build(self, path)
+	if book.has("gou"):
+		gou = GOU.new()
+		add_child(gou)
+		gou.build(self, book.gou)
 	for path in book.get("crowd", []):
 		crowds.append(CROWD.new())
 		add_child(crowds[-1])
@@ -358,7 +364,7 @@ func _build_geometry() -> void:
 		gates.append({"pos": v(nodes[g.at]), "to": v(nodes[g.to]), "dir": int(g.dir), "at": g.at, "goal": g.to})
 	for a in book.get("actions", []):
 		actions.append({"at": str(a.at), "pos": v(nodes[str(a.at)]), "flag": str(a.flag), "kind": str(a.get("kind", "")), "other": v(nodes[str(a.other)]) if a.has("other") else Vector2(INF, INF),
-			"pic": a.get("pic", {}), "pic_at": v(a.pic.at) if a.has("pic") else Vector2.ZERO})
+			"run": str(a.get("run", "")), "pic": a.get("pic", {}), "pic_at": v(a.pic.at) if a.has("pic") else Vector2.ZERO})
 	opens = OPENS.new()
 	add_child(opens)
 	opens.build(self)

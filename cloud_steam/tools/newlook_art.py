@@ -3,7 +3,7 @@
 文件夹和文件名跟 art/areas/ 一模一样。游戏开着 newlook 时，scripts/stream.gd 的 look() 先找这里，没有才用旧的，所以画好多少换多少。
 画的人改了图就重跑：python3 -B tools/newlook_art.py，再 python3 -B tools/jing_make.py（背景、跨块的图、光柱）、python3 -B tools/touch_make.py --逆光、
 tools/gt_headless.sh 100 日志 --import、python3 -B tools/ground_make.py。
-房子接哪几栋看 data/maps/sand_new.json 的 houses：新图比旧图大，位置和屋顶的走线也在那里。要接下一栋，把它的 at 和走线写进去再跑。
+房子接哪几栋看 data/maps/sand_new.json 的 houses：新图比旧图大，位置和屋顶的走线也在那里。凉沟那几块不归这里，归 tools/lianggou_make.py。要接下一栋，把它的 at 和走线写进去再跑。
 屋里的小物件有「_光」的（照着光的样子）一起拷，scripts/town.gd 决定什么时候用。
 """
 import json, sys
@@ -75,7 +75,7 @@ for blk, h in fresh.houses():
     print(f"{blk} 的 {say['名']}：{'、'.join(got)}")
 for blk in fresh.FRESH: bad += fresh.faults(blk)
 for p in OUT.rglob("*.png"):
-    if p not in keep: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
+    if p not in keep and p.relative_to(OUT).parts[0] not in fresh.MORE: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
 print(f"一共 {len(keep)} 张，这次新换 {wrote} 张")
 if bad: print("对不上的：\n" + "\n".join(bad))
 sys.exit(bool(bad))

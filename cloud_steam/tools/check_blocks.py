@@ -5,6 +5,7 @@
 import json, sys
 from pathlib import Path
 from PIL import Image
+import fresh
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_SIDE, MAX_BLOCK, LIMIT_MB = 4096, (2048, 1080), 256
@@ -14,9 +15,11 @@ arg = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data/maps/sand.json"
 M = json.loads(arg.read_text())
 bad = []
 B = []
-for b in M["blocks"]:
+MAIN = arg.name == "sand.json"
+for b in M["blocks"] + (fresh.EXTRA["blocks"] if MAIN else []):       # 凉沟只有新画面有，图只在 art/newlook/ 里
     d = res(M.get("art", "res://art/areas/")) / b["id"]
     w = json.loads((d / "walk.json").read_text())
+    if MAIN and b["id"] in fresh.MORE: d = ROOT / "art/newlook/areas" / b["id"]
     (W, H), (x, y) = w["size"], b["at"]
     if W > MAX_BLOCK[0] or H > MAX_BLOCK[1]: bad.append(f"{b['id']} 有 {W}×{H}，一块最大 {MAX_BLOCK[0]}×{MAX_BLOCK[1]}")
     use = {}
@@ -74,10 +77,40 @@ def wides(cx, cy, look):
         x += (cx - w["ref"]) * (1 - s) if s != 1 else 0
         if x < cx + VIEW[0] + KEEP[0] and x + a > cx - KEEP[0] and y < cy + VIEW[1] + KEEP[1] and y + b > cy - KEEP[1]: t += a * b * 4 * w.get("cells", 1)
     return t + FAR
+GOU = fresh.EXTRA.get("gou") if MAIN else None
+def gou_items():
+    """scripts/lianggou.gd 自己读的图：[(哪儿看得见它 x y w h, 左上角, 横竖速, ref, 宽高, 字节)]，沟坐标。范围和它的 build 一样"""
+    g, out = GOU, []
+    far = [*g["far_clip"][:3], g["far_until"] + 270]; hole = [*g["out_mask"]["at"], *g["out_mask"]["size"]]; m = g["water"]["mask"]; pool = [*m["at"], *m["open"]["size"]]
+    def add(q, zone=None, at=None, ref=1000, size=None):
+        p = res(q["pic"]); w, h = q["size"]; at = at or q.get("at", [0, 0]); whole = (w, h * q["cells"])
+        if not p.exists() or Image.open(p).size != whole: bad.append(f"{q['pic']} 和 sand_lg.json 写的对不上，重跑 tools/lianggou_make.py"); return
+        if max(whole) > MAX_SIDE: bad.append(f"{p.name} 边长超过 {MAX_SIDE}")
+        out.append((zone or [*at, w, h], at, q.get("speed", [1, 1]), ref, size or [w, h], w * h * 4 * q["cells"]))
+    for q in g["far"]: add(q, far)
+    add(g["out_mask"])
+    for q in g["out"]: add(q, hole)
+    for q in g["water"]["both"] + g["water"]["open"] + g["water"]["shut"]: add(q, pool)
+    for q in (m["open"], m["shut"], g["water"]["ring"]): add(q, pool, pool[:2])
+    for q in g["anim"] + g["still"] + g["curtain"]["pics"] + [g["wheel"], g["facade"], g["lamp"]["fire"], *g["lamp"]["wall"].values()]: add(q)
+    for q in g["leaves"]["pics"]: add(q, [30, 2240, 955, 60], [30, 2240])
+    for q in g["front"]: add(q, [0, 0, 2760, 3190], ref=q["ref"])
+    b = g["basket"]; tall = [*b["at"], 80, 104 + b["long"]]
+    for k in ("full", "tilt", "back", "rim", "spill"): add(b[k], tall, b["at"], size=tall[2:])
+    return out
+ITEMS = gou_items() if GOU else []
+def gou(cx, cy):
+    if not GOU: return 0
+    cx -= GOU["at"][0]; cy -= GOU["at"][1]; t = 0
+    hit = lambda x, y, w, h: x < cx + VIEW[0] + 1000 and x + w > cx - 1000 and y < cy + VIEW[1] + 600 and y + h > cy - 600      # lianggou.gd 的 KEEP
+    for zone, (x, y), (sx, sy), ref, size, n in ITEMS:
+        if hit(*zone) and hit(x + cx - (cx - ref) * sx if (sx, sy) != (1, 1) else x, y + cy * (1 - sy), *size): t += n
+    return t
 for cx in range(X0, max(X0 + 1, X - VIEW[0] + 1), 80):
     for cy in range(Y0, max(Y0 + 1, Y - VIEW[1] + 1), 80):
         on = [b for b in B if b[1] < cx + VIEW[0] + KEEP[0] and b[3] > cx - KEEP[0] and b[2] < cy + VIEW[1] + KEEP[1] and b[4] > cy - KEEP[1]]
-        worst = max(worst, (sum(b[5] for b in on) + max(wides(cx, cy, "old"), wides(cx, cy, "new")), len(on), (cx, cy)), key=lambda t: t[0])
+        if not on: continue
+        worst = max(worst, (sum(b[5] for b in on) + max(wides(cx, cy, "old"), wides(cx, cy, "new") + gou(cx, cy)), len(on), (cx, cy)), key=lambda t: t[0])
 mb = worst[0] / 1048576
 if mb > LIMIT_MB: bad.append(f"最挤的地方要 {mb:.0f} MB，超过 {LIMIT_MB} MB")
 print(f"{arg.name}：{len(B)} 块，{X - X0}×{Y - Y0}；最大的一块 {max(b[5] for b in B) / 1048576:.0f} MB；最挤的地方（镜头在 {worst[2]}）同时 {worst[1]} 块、{mb:.0f} MB（不含人）")

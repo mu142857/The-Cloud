@@ -3,7 +3,7 @@ extends Node2D
 ## 数和图在 data/maps/sand_qu_new.json 的 sluice 里，tools/anqu_new.py 照 云/art/sand_town/逆光/暗渠/水闸/位置.json 出的。under.gd 建它，坐标跟它一样，从暗渠的左上角算。
 ##   up 每拍闸板提多高（一拍 100 毫秒）  front 浪头前沿每拍在哪  crest 浪头那张图每拍的左上角（两样都从第 2 拍起）
 ##   fall [几像素, 几秒]：闸外头（凉沟）的水，开闸后匀着落这么多   gate [闸板右边, 木盆挡在闸外时停在哪]
-## 绞盘在凉沟那边。凉沟还没接，所以现在没人摇得到它：接的时候摇绞盘就叫 pull()，凉沟的水面每帧读 head()。
+## 绞盘在凉沟那边（lianggou.gd）：摇它就叫 pull()，凉沟的水面每帧读 head()，两边一起落。闸外的水凉沟自己画，沟落那几张就不放了。
 ## 先看效果：启动参数加 --开闸，人走到渠头 2 秒后它自己开一次，这一趟不写存档。
 
 const NEAR := Vector2(900, 500)      # 离画面多近开始读图
@@ -53,13 +53,13 @@ func is_open() -> bool:
 func opening() -> bool:
 	return _t >= 0.0
 
-## 摇绞盘。放完才记 flag、存档。tub = 有一只木盆让闸挡在外头，第 10 拍起跟着水漂进来
+## 摇绞盘。放完才记 flag、存档。tub = 让闸挡在外头的那只木盆，第 10 拍起跟着水漂进来（under.gd 的 let_in）
 func pull(tub := true) -> bool:
 	if is_open() or opening(): return false
 	_t = 0.0
 	_told = false
 	main.player.frozen = true
-	if tub: under.drift_in(float(spec.gate[1]))
+	if tub: under.let_in(float(spec.gate[1]))
 	_show()
 	return true
 
@@ -120,7 +120,7 @@ func _show() -> void:
 		_shone = lifted()
 		sun.switch("水闸", _shone)
 	_put("开闸水光", i if open and (b < 0 or b >= 15) else -1)
-	_put("沟落", b if b >= 0 and b < 9 else -1)
+	_put("沟落", b if b >= 0 and b < 9 and area.gou == null else -1)
 	_put("涨水", i if b >= 3 and b < 15 else -1, _front(b) + 22.0)
 	_put("退水", b - 15 if b >= 15 and b < 25 else -1, _front(b) + 22.0)
 	_put("浪头", b - 2 if b >= 2 and b < 20 else -1)

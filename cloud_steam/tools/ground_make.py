@@ -26,7 +26,7 @@ STEP = 8                 # 几列记一个颜色
 
 def pics(block, walk):
     """这一块里能踩的图：[(文件, 左上角, 是哪栋房子的屋里)]，从后往前"""
-    out = [(ART / block / f"{l['name']}.png", (0, 0), None) for l in walk["layers"] if l["name"] in ("cliff", "upper", "lower", "main")]
+    out = [(ART / block / f"{l['name']}.png", tuple(int(v) for v in l.get("at", (0, 0))), None) for l in walk["layers"] if l["name"] in ("cliff", "upper", "lower", "main")]      # 裁过边的层写了 at
     for h in walk.get("houses", []):
         for part in ("屋身", "室内", "前墙"):
             out.append((ART / block / "houses" / h["id"] / f"{part}.png", tuple(int(v) for v in h["at"]), h["id"] if part == "室内" else None))
@@ -65,12 +65,12 @@ def treads(imgs, y):
     """画在崖面上的台阶：背后也是实的，没有透明边可量。踏面上沿那一行会突然变亮，逐列找；一级踏面至少 4 列一样高，不到的算没找到"""
     w = len(y)
     out = np.full(w, np.nan)
-    h = max(int(a.shape[0]) for a, at, _ in imgs)
+    h = max(int(a.shape[0]) + max(at[1], 0) for a, at, _ in imgs)
     flatten = np.zeros((h, w, 4), float)
     for a, at, room in imgs:
-        if room is None and at == (0, 0):
+        if room is None and at[0] == 0 and a.shape[1] >= w:
             m = a[..., 3] > 127
-            flatten[:a.shape[0], :a.shape[1]][m[:, :w]] = a[:, :w][m[:, :w]]
+            flatten[at[1]:at[1] + a.shape[0], :a.shape[1]][m[:, :w]] = a[:, :w][m[:, :w]]
     lum = flatten[..., :3] @ [.3, .59, .11]
     rows = np.full(w, -1)
     steep = np.abs(np.gradient(np.nan_to_num(y))) > .3          # 台阶那条路的两头常常带一截平地，那里照平地量
@@ -116,7 +116,7 @@ def brink(imgs, pic, y, on, off):
         for d in range(1, 25):
             c = x0 + way * d - at[0]
             if not 0 <= c < a.shape[1] - 0:
-                n = -1 if at == (0, 0) else d - 1          # 整块的层到了块边：隔壁接着；房子的图到边 = 房子到头
+                n = -1 if at[0] == 0 and a.shape[1] >= len(y) else d - 1          # 整块的层到了块边：隔壁接着；房子的图到边 = 房子到头
                 break
             if not (a[max(0, top - 3):top + 9, c, 3] > 127).any():
                 n = d - 1
@@ -190,7 +190,7 @@ def main():
 
 
 def both():
-    blocks = [b["id"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]]
+    blocks = [b["id"] for b in fresh.blocks(NEW)]
     old = json.loads(OUT.read_text()) if OUT.exists() else {"stamps": {}, "paths": {}}
     if "--check" in sys.argv:
         bad = [b for b in blocks if old["stamps"].get(b) != stamp(b)]
