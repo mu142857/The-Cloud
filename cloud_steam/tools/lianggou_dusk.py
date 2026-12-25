@@ -15,6 +15,9 @@ read = lambda p: json.loads(p.read_text())
 D, G = read(moved.held(SRC / "傍晚.json")), read(ROOT / "data/maps/sand_lg.json")["gou"]
 ROOMS = {h["id"]: f"{f.parent.name}/{h['id']}" for f in sorted((ROOT / "art/areas").glob("sand_lg_*/walk.json")) for h in read(f)["houses"]}
 used = set()
+# 屋里吊着的（葱头、布、葱把）抠出来会晃了，傍晚这张也要用抠过的那份，不然看见两份。游戏里那份 件.json 装上了才换，没装就照旧用整张
+CUT, HUNG = SRC.parent / "踩上去会动/抠好的", ROOT / "art/newlook/踩上去会动/屋里/件.json"
+hung = {t["layer"].split("@")[1].split("/")[1] for t in (read(HUNG)["things"] if HUNG.exists() else []) if t["layer"].startswith("in@sand_lg") and any("eve" in g for g in t.get("bits", []))}
 
 
 def wider(im):
@@ -67,7 +70,7 @@ for (h, over), qs in pile.items():
     at = [d["at"][i] + block["at"][i] - G["at"][i] for i in (0, 1)]
     im = Image.new("RGBA", old.size)
     for q in qs:
-        one = Image.open(moved.held(SRC / q["图"])).convert("RGBA")
+        cut = CUT / f"傍晚_屋_{h}.png"; one = Image.open(cut if over == "室内" and h in hung and cut.exists() else moved.held(SRC / q["图"])).convert("RGBA")
         assert list(one.size) == q["size"], q
         im.alpha_composite(one, (q["at"][0] - at[0], q["at"][1] - at[1]))
     assert im.getchannel("A").tobytes() == old.getchannel("A").tobytes(), f"{h} 的 {over}：傍晚和白天的轮廓对不上"

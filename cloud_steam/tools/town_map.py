@@ -193,8 +193,8 @@ def sky(im, name):
 def morning(im, where):
     """早上才生的灶火和直烟柱，第 0 格，和 scripts/morning.gd 一样"""
     from PIL import ImageChops
-    S = ROOT / "../云/art/sand_town/街影"
-    for d, q in [(S / n, q) for n in ("早上", "屋里的灯") for q in json.loads((S / n / "件.json").read_text())]:
+    S = ROOT / "art/newlook"                                                   # 看装好的那份，不看 云/ 里的
+    for d, q in [(S / n, q) for n in ("morning", "lamps") for q in json.loads((S / n / "件.json").read_text())]:
         when = q.get("时", "早")                                                # 屋里的灯：灯身一直在，火苗和光天黑了才有
         if q["层"][:1] != where or when == "早" and PART != "morning" or when == "晚" and (not TINT or LIGHT["几成"] < q["晚"]): continue
         c = Image.open(d / (q["图"] + ".png")).convert("RGBA"); k = c.width // q["格"]; f = q.get("起", 0); c = c.crop((q["框"][0], q["框"][1], q["框"][0] + q["框"][2], q["框"][1] + q["框"][3])) if "框" in q else c.crop((f * k, 0, f * k + k, c.height)); at = (q["在"][0] - X0, q["在"][1] - Y0)

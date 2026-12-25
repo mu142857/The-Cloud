@@ -5,6 +5,7 @@
 零件：云/tools/sand_town/凉沟/拆桥.py 出的。手感的数：data/hang.json。四个会动的类和 scripts/hang.gd 一一对应，改一边要改另一边。
 人的走、跳、爬照 player.gd 的数，章鱼换帧照 look_octo.gd。"""
 import json, math, random, subprocess, sys, tempfile
+from swing import wave
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -371,7 +372,52 @@ class Bough:
         for g in s.leaves: flat = abs(math.cos(g[2])) > .45 or g[1] >= d["ground"]; main.rect(rnd(g[0] + 7 * math.sin(g[2])), rnd(g[1]), 3 if flat else 2, 1 if flat else 2, hexc(d["green"][g[4]]))
 
 
-MAKE = dict(bough=Bough, shed=Shed, bridge=Bridge, lean=Lean, ropeladder=RopeLadder, deck=Deck)
+# ================================================================ 吊着的（露天的那种）、种在地里的
+TOWN_X = 5440                                                          # 沟坐标 → 镇坐标，风是一阵阵从左往右过去的
+class Dangle:
+    def __init__(s, d, host): s.d, s.host, s.r = d, host, RULE["吊着"]; n = len(d["bits"]); s.a = [[0., 0.] for _ in range(n)]; s.tail = [[0., 0.] for _ in range(n)]; s.was = [0.] * n; s.on = [False] * n; s.off = [[0] * g["cell"][3] for g in d["bits"]]; s.t = s.clock = 0.; s.tie = None; s.rest = True
+    def lean(s, x): return 0. if s.tie.rest else (s.tie.sag(x + 24) - s.tie.sag(x - 24)) / 48 * s.r["pole"]
+    def step(s, dt):
+        me, r = s.host.me, s.r; s.rest = True; s.clock += dt
+        for i, g in enumerate(s.d["bits"]):
+            l, top = g["at"]; r1, low = l + g["cell"][2], top + g["cell"][3]; w = math.tau / g["period"]; near = l - 9 < me["x"] < r1 + 9 and top - 6 < me["y"] < low + r["reach"]
+            if near and not s.on[i] and abs(me["vx"]) > 15: s.a[i][1] += math.copysign(1, me["vx"]) * g["most"] * w * clamp(abs(me["vx"]) / 150, .4, 1) * (1 if low > me["y"] - 40 else r["air"])
+            s.on[i] = near
+            if s.tie: to = s.lean((l + r1) / 2); s.a[i][0] -= to - s.was[i]; s.was[i] = to
+            if s.a[i] == [0, 0] and s.tail[i] == [0, 0]: continue
+            soft = g["kind"] == "布"; s.a[i] = list(spring(*s.a[i], 0, w / math.tau, r["soft_damp"] if soft else r["damp"], dt)); s.a[i][0] = clamp(s.a[i][0], -g["most"], g["most"])
+            s.tail[i] = list(spring(*s.tail[i], s.a[i][0], w / math.tau * 1.3, .5, dt)) if soft else list(s.a[i]); s.tail[i][0] = clamp(s.tail[i][0], -g["most"] * 1.3, g["most"] * 1.3)
+            if (s.tie is None or s.tie.rest) and max(abs(s.a[i][0]), abs(s.tail[i][0])) < .2 and max(abs(s.a[i][1]), abs(s.tail[i][1])) < .2 * w: s.a[i], s.tail[i] = [0., 0.], [0., 0.]
+            else: s.rest = False
+        s.t += dt
+        if s.t < .1: return
+        s.t = 0.
+        for i, g in enumerate(s.d["bits"]):
+            u = math.floor(s.clock / .1 + 1e-5) * .1 - (TOWN_X + g["at"][0] + g["cell"][2] / 2) / 95 + 50 - g["late"]; soft = g["kind"] == "布"; wind = wave(u, g["period"]) * g["most"]; low = wave(u - g["period"] * .16, g["period"]) * g["most"] if soft else wind
+            for k in range(g["cell"][3]):
+                q = clamp((k + g["at"][1] - g["hold"]) / g["long"], 0, 1); s.off[i][k] = rnd(lerp(s.a[i][0] + wind, s.tail[i][0] + low, q) * q ** 1.3) if soft else rnd((s.a[i][0] + wind) * q)
+    def paint(s, back, main): [rows(back if "tie" in s.d else main, g["cell"], *g["at"], s.off[i]) for i, g in enumerate(s.d["bits"])]
+
+
+class Rooted:
+    def __init__(s, d, host): s.d, s.host, s.r = d, host, RULE["扎根的"]; n = len(d["bits"]); s.a = [[0., 0.] for _ in range(n)]; s.hit = [d["foot"] - 22.] * n; s.shiver = [0.] * n; s.on = [False] * n; s.off = [[0] * g["cell"][3] for g in d["bits"]]; s.t = s.clock = 0.; s.rest = False
+    def step(s, dt):
+        me, r = s.host.me, s.r; s.clock += dt
+        for i, g in enumerate(s.d["bits"]):
+            near = 0 < me["x"] - g["at"][0] < g["cell"][2] and g["at"][1] < me["y"] < s.d["foot"] + 12; go = near and abs(me["vx"]) > 15
+            if near: s.hit[i] = me["y"] - 22
+            if go: s.a[i][1] += math.copysign(1, me["vx"]) * r["push"] * math.tau * r["freq"] * clamp(abs(me["vx"]) / 150, .4, 1) * (2.2 * dt if s.on[i] else .7)
+            s.shiver[i] = 1. if go else max(s.shiver[i] - dt / r["shiver"], 0.); s.on[i] = near; s.a[i] = list(spring(*s.a[i], 0, r["freq"], r["damp"], dt)); s.a[i][0] = clamp(s.a[i][0], -r["push"], r["push"])
+        s.t += dt
+        if s.t < .1: return
+        s.t = 0.; beat = math.floor(s.clock / .1) % 1000
+        for i, g in enumerate(s.d["bits"]):
+            tall = s.d["foot"] - g["at"][1]; u = math.floor(s.clock / .1 + 1e-5) * .1 - (TOWN_X + g["at"][0] + g["cell"][2] / 2) / 95 + 50
+            for k in range(g["cell"][3]): up = clamp(1 - k / tall, 0, 1); y = (g["at"][1] + k - s.hit[i]) / r["wide"]; s.off[i][k] = rnd(wave(u - up * r["late"], g["period"]) * r["most"] * up ** 1.4 + (s.a[i][0] + s.shiver[i] * .9 * math.sin(k // 5 * 2.1 + beat * 2.6 + i)) * math.exp(-y * y) * min(up * 12, 1))
+    def paint(s, back, main): [rows(back, g["cell"], *g["at"], s.off[i]) for i, g in enumerate(s.d["bits"])]
+
+
+MAKE = dict(bough=Bough, shed=Shed, bridge=Bridge, lean=Lean, ropeladder=RopeLadder, deck=Deck, dangle=Dangle, rooted=Rooted)
 
 
 # ================================================================ 下面只给动图用：一张画布、人、章鱼、镜头
@@ -504,7 +550,7 @@ key = lambda n: next(d for d in THINGS if d["name"] == n)
 
 class World:
     def __init__(s, names, road, x, todo, ladders=(), y=None):
-        s.host = Host(); s.t = {n: MAKE[key(n)["type"]](key(n), s.host) for n in names}; ls = [dict(x=key(n)["x"], slope=key(n).get("slope", 0), y0=key(n)["y0"], y1=key(n)["y1"], thing=key(n)) for n in ladders]; s.her = Her(s.host, road, x, ls, todo, y)
+        s.host = Host(); s.t = {n: MAKE[key(n)["type"]](key(n), s.host) for n in names}; [setattr(t, 'tie', s.t[t.d['tie']]) for t in s.t.values() if 'tie' in t.d]; ls = [dict(x=key(n)["x"], slope=key(n).get("slope", 0), y0=key(n)["y0"], y1=key(n)["y1"], thing=key(n)) for n in ladders]; s.her = Her(s.host, road, x, ls, todo, y)
     def step(s, dt=DT): s.her.step(dt); [t.step(dt) for t in s.t.values()]; s.host.tick(dt)
     def low(s):
         """她该画低几像素、偏几像素。离地 40 像素以内按高度慢慢收，所以起跳、落地都不会闪一下。"""
@@ -529,7 +575,9 @@ def layers(names):
         for q in J:
             f = q.get("图")
             if not f: continue
-            f = f[0] if isinstance(f, list) else f; p = next(p for p in (ART / f, ART / 夹 / f) if p.exists()); n = p.stem; cut = BOX / "抠好的" / f"{夹}_{n}.png"
+            f = f[0] if isinstance(f, list) else f; p = next((p for p in (ART / f, ART / 夹 / f) if p.exists()), None)
+            if p is None: print('少一张，跳过', f); continue
+            n = p.stem; cut = BOX / "抠好的" / f"{夹}_{n}.png"
             out[夹].append(dict(n=n, a=rgba(cut if cut.exists() else p), v=q["横速"], vy=q["竖速"], at=q["左上"], cx=q.get("镜头x"), cy=q.get("镜头y"), mask=q.get("罩")))
     return out
 
@@ -585,8 +633,12 @@ FILMS = {
         todo=[("等", .3), ("走", 1800), ("等", 1.6), ("跳",), ("等", 1.8), ("走", 1925), ("跳",), ("等", 9)]),
     "老吊桥": dict(names=["沟口的老吊桥"], blocks=("沟口",), road=[[[1036, 420], [1060, 420], [1500, 470], [1830, 482], [2160, 470], [2600, 420]]], x=1960, sec=12,
         todo=[("等", .3), ("走", 2080), ("等", 1.), ("跳",), ("等", 1.4), ("跑", 1560), ("等", 9)]),
-    "葡萄桥": dict(names=["葡萄桥", "茶棚"], blocks=("沟口",), road=[[[1300, 800], [1560, 826], [1830, 836], [2100, 826], [2380, 800]]], x=2020, sec=10,
+    "葡萄桥": dict(names=["葡萄", "葡萄桥", "茶棚"], blocks=("沟口",), road=[[[1300, 800], [1560, 826], [1830, 836], [2100, 826], [2380, 800]]], x=2020, sec=10,
         todo=[("等", .3), ("走", 2230), ("等", .8), ("跳",), ("等", 1.4), ("跑", 1950), ("等", 9)]),
+    "葡萄": dict(names=["葡萄", "葡萄桥"], blocks=("沟口",), road=[[[1300, 800], [1560, 826], [1830, 836], [2100, 826], [2380, 800]]], x=1690, sec=8,
+        todo=[("等", .3), ("走", 1880), ("等", .8), ("跳",), ("等", 1.6), ("跑", 1720), ("等", 9)]),
+    "豆架": dict(names=["豆架"], blocks=("沟底",), road=[[[1470, 2240], [1820, 2250], [2000, 2253]]], x=1660, y=2240, sec=9,
+        todo=[("等", .3), ("走", 1900), ("等", 1.2), ("跑", 1770), ("等", 9)]),
     "吊床": dict(names=["吊床1", "吊床2", "吊床3", "吊床台"], blocks=("半腰",), road=[[[1990, 1560], [2420, 1560]], [[2060, 1524], [2118, 1524]], [[2146, 1524], [2204, 1524]], [[2262, 1524], [2320, 1524]]], x=2020, sec=9,
         todo=[("等", .3), ("走", 2088), ("等", .2), ("跳",), ("等", 1.6), ("走", 2110), ("跳着", 2172), ("等", 2.), ("走", 2230), ("等", 9)]),
     "木梯": dict(names=["葱家门前到姐妹家顶", "姐妹家顶到门前"], blocks=("沟口", "半腰"), road=[[[2160, 1180], [2440, 1180]], [[2190, 1100], [2390, 1100]], [[2250, 1016], [2490, 1016]]], x=2345, y=1180, sec=8.2, ladders=["葱家门前到姐妹家顶", "姐妹家顶到门前"],
@@ -613,7 +665,8 @@ def film(name, out):
 
 
 def check():
-    bad = 0
+    global wave
+    bad = 0; wave = lambda u, period: 0.                                # 风停着查，不然吊着的永远不停
     def say(ok, *a): nonlocal bad; bad += not ok; print("过  " if ok else "!! 没过", *a)
     # 1 走过一遍再停下，和一开始一样
     for n in FILMS:

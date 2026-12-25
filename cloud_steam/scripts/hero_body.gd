@@ -265,7 +265,20 @@ func _spread(l: Leg, wide: float) -> float:
 ## 站着的时候这条该搭在哪。斜的地方往高的那边收，低的那边就不会伸出一条长腿
 func _stand(l: Leg) -> float:
 	if roped(pos.x): return pos.x + float(ROPE_AT[l.i]) * facing * (1.0 - 0.15 * brace) - clampf(_incl, -0.8, 0.8) * 5.0
-	return pos.x - aft * facing + _spread(l, 2.3) - clampf(_incl, -0.8, 0.8) * 13.0
+	return _one_up(pos.x - aft * facing + _spread(l, 2.3) - clampf(_incl, -0.8, 0.8) * 13.0)
+
+## 站在台阶上往高处搭，最多搭高一级；再高就收回来，本来伸得远的还在外头
+func _one_up(x: float) -> float:
+	var way := signf(x - pos.x)
+	var last := floor_at(pos.x)
+	var ups := 0
+	for k in range(1, int(absf(x - pos.x)) + 1):
+		var g := floor_at(pos.x + k * way)
+		if g == INF or last == INF: break
+		if last - g >= 4.0: ups += 1
+		if ups > 1: return pos.x + maxf(k - 1.0 - clampf(29.0 - absf(x - pos.x), 0.0, 19.0) * 0.3, 0.0) * way
+		last = g
+	return x
 
 ## 走绳子：中间两条松开垂下去。下了绳子再踩回地上
 func _balance(dt: float) -> void:
@@ -300,6 +313,7 @@ func _pick(dir: int, fast: bool) -> void:
 			continue
 		if on and legs[(l.i + 3) % 6].st != GRIP: continue
 		var k := (pos.x + _reach_at(l, wide, on) - l.tip.x) * f - (9.0 if on else 13.0) if go else absf(_stand(l) - l.tip.x) - 9.0 * narrow
+		if not go and not on and k <= 0.0 and _one_up(l.tip.x) != l.tip.x: k = 4.0      # 停下来的时候搭在高两级上了：收回来
 		if k > worst_k:
 			worst_k = k
 			worst = l
@@ -309,7 +323,7 @@ func _pick(dir: int, fast: bool) -> void:
 	elif not go and busy == 0 and idle > _next_feel:      # 站着也不老实，隔一会儿挪一条
 		_next_feel = idle + _rng.randf_range(0.7, 1.7)
 		var l: Leg = legs[_rng.randi_range(0, 5)]
-		if not l.free: _swing(l, _stand(l) + _rng.randf_range(-5.0, 5.0) * (0.5 if on else 1.0), 0.42)
+		if not l.free: _swing(l, _one_up(_stand(l) + _rng.randf_range(-5.0, 5.0) * (0.5 if on else 1.0)), 0.42)
 
 func _swing(l: Leg, x: float, dur: float) -> void:
 	var g := INF

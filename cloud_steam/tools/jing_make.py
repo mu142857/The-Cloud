@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "../云/art/sand_town"
 OUT = ROOT / "art/jing"
 BG, PO, ZH = SRC / "背景", SRC / "标杆_碎瓦坡", SRC / "标杆_镇里"
-read = lambda p: json.loads(p.read_text())
+read = lambda p: json.loads(moved.held(p).read_text())
 used = set()
 
 
@@ -432,7 +432,7 @@ def moving(layer, files, name, at, over, **more):
         for i, f in enumerate(cut): row.paste(f.crop((l, t, r, b)), (i * (r - l), 0))
         wide.append({"layer": layer, "pic": save(row, f"{name}_{k}"), "at": [at[0] + x + l, at[1] + t], "size": [r - l, b - t], "over": over, "look": "new", "cells": len(cut), "sway": list(range(len(cut))), "start": 0, **more})
 def still(layer, src, name, at, over, **more):
-    im = (src if isinstance(src, Image.Image) else Image.open(src)).convert("RGBA"); im = clear(im) if more.get("add") else im; box = im.getbbox()
+    im = (src if isinstance(src, Image.Image) else Image.open(moved.held(src))).convert("RGBA"); im = clear(im) if more.get("add") else im; box = im.getbbox()
     if box: wide.append({"layer": layer, "pic": save(im.crop(box), name), "at": [at[0] + box[0], at[1] + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": over, "look": "new", **more})
 parts = [(d.name[8:], d, read(d / "位置.json")) for d in sorted(CANAL.glob("sand_qu_*"))]
 for n, d, q in parts:
@@ -541,6 +541,8 @@ evening()
 for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），之前要淡完。新前景上面查过了
     if w["over"][0] == "最前" and "solid" not in w and "with" not in w: assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w
 
+import touch_grass                                  # 画死在街边的草，新样子里换成会倒的：原来在哪记下来，touch_grass.py 照着种
+(ROOT / "data/maps/草_原来在哪.json").write_text(json.dumps({"_comment": "tools/jing_make.py 写，tools/touch_grass.py 读。镇坐标", "at": touch_grass.old_out(wide, save)}, ensure_ascii=False) + "\n")
 for p in OUT.rglob("*.png"):
     if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
 left = {p.stem for p in L.glob("*.png")} - {Path(w["pic"]).stem for w in wide}

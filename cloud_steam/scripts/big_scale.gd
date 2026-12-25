@@ -70,6 +70,11 @@ var _held := [0, Vector2.ZERO, 0]      # 松闸那一下手上正拿着的袋子
 var _held_arm: Array = ["", 0, false]  # 那时候胳膊伸到哪一格，见 _arm()；袋子是不是攥在手里（不是就在盘上）
 var _lift0 := 0.0
 var _full := 0.0                       # 包满了捡不动：还说几秒
+var _wrest: Dictionary = {}            # 她在拧水嘴：{how "slip" 拧不动 / "turn" 拧得动, t 第几秒，负的 = 还在走过去, walk 走了几秒}
+var _dribble := 9.0                    # 打滑以后多滴的那一滴，几秒了
+const REST := 5916.0                   # 拧水嘴站哪：方头杆左边 17 格（look_hero.gd 的 twisting）
+const LONG := {"slip": 1.15, "turn": 0.8}
+const ROD := [Color8(119, 91, 76), Color8(206, 142, 92), Color8(236, 178, 116)]
 
 func build(l: Node) -> void:
 	law = l
@@ -126,6 +131,7 @@ func build(l: Node) -> void:
 
 func _exit_tree() -> void:
 	if is_instance_valid(_bubble): _bubble.queue_free()
+	if is_instance_valid(main) and is_instance_valid(main.player): _let_her()
 
 func _act(flag: String, kind: String, at: Vector2, run_: String) -> void:
 	acts.append({"at": "", "pos": home + at, "flag": flag, "kind": kind, "other": Vector2(INF, INF), "run": run_, "pic": {}, "pic_at": Vector2.ZERO, "by": self})
@@ -150,15 +156,17 @@ func _people(how: Dictionary) -> void:
 
 # ================================================================ 她能做的
 ## opens.gd 问：现在差什么。空的就是能按，不空就把这个词显示出来
-func why_not(a: Dictionary) -> String:
-	return "need_handle" if a.run == "tap" and law.eco.count(all.tap.item) < 1 else ""
+func why_not(_a: Dictionary) -> String:
+	return ""
 
 func run(what: String) -> bool:
 	if state != WORK: return false
-	if what == "tap":
-		if not law.eco.drop(all.tap.item, 1, true).ok: return false
-		law.sfx("screw_dish")
-		_go(FILL)
+	if what == "tap":                                     # 没把手也能拧：打滑，方头杆转半圈又弹回来，看得出差一个套得上去的东西
+		var p: CharacterBody2D = main.player
+		if not _wrest.is_empty() or p.frozen or p.carried or p.look.disguised(): return false
+		_wrest = {"how": "turn" if law.eco.count(all.tap.item) > 0 else "slip", "t": -1.0, "walk": 0.0}
+		p.frozen = true
+		return true
 	else:
 		law.sfx("rope_throw")
 		_held = _bag()
@@ -167,10 +175,56 @@ func run(what: String) -> bool:
 		_lift0 = lift
 		_let_loose()
 		_go(REACT)
+	_done(what)
+	return true
+
+func _done(what: String) -> void:
 	main.open_up(all[what].flag)
 	_drop_acts()                                          # 一头动了手，另一头就不再问，免得按了没反应
 	stock()
-	return true
+
+## 走到杆子左边站好，脸朝右，拧。时间照 look_hero.gd 的两段：0.1 秒握住；拧不动的 0.4 秒打滑，拧得动的 0.1 秒把手套上去、水嘴自己接着转三格
+func _wresting(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	if p.carried:                                         # 半路让飞碟提走了，松不松开归它管
+		p.lead = 0
+		_wrest = {}
+		return
+	var left: float = home.x + REST - p.position.x
+	if float(_wrest.t) < 0.0:
+		_wrest.walk += dt
+		var brake: float = p.velocity.x * p.velocity.x * p.DECEL_TIME / (2.0 * p.RUN_SPEED)
+		p.lead = int(signf(left)) if absf(left) > brake + 2.0 and float(_wrest.walk) < 1.5 else 0
+		if p.lead != 0 or absf(p.velocity.x) > 1.0: return
+		p.position.x = move_toward(p.position.x, home.x + REST, 40.0 * dt)
+		if absf(home.x + REST - p.position.x) > 0.5 and float(_wrest.walk) < 2.0: return
+		p.facing = 1
+		_wrest.t = 0.0
+	var was: float = float(_wrest.t)
+	_wrest.t += dt
+	var t: float = float(_wrest.t)
+	if p.look.has_method("twisting"): p.look.twisting(str(_wrest.how), t)
+	if str(_wrest.how) == "slip" and was < 0.4 and t >= 0.4:
+		law.sfx("lid_clink")
+		_dribble = 0.0
+	if str(_wrest.how) == "turn" and was < 0.1 and t >= 0.1:
+		if state == WORK and law.eco.drop(all.tap.item, 1, true).ok:
+			law.sfx("screw_dish")
+			_go(FILL)
+			_done("tap")
+	if t >= float(LONG[_wrest.how]): _let_her()
+
+func _let_her() -> void:
+	if _wrest.is_empty(): return
+	_wrest = {}
+	main.player.lead = 0
+	main.player.frozen = false
+
+## 方头杆转到半圈里的几成：使劲那两下跟着手转，一打滑弹回来，抖两下
+func _rod() -> float:
+	if str(_wrest.get("how", "")) != "slip": return 0.0
+	var t: float = float(_wrest.t)
+	return smoothstep(0.2, 0.4, t) if t < 0.4 else maxf(exp(-(t - 0.4) * 12.0) * cos((t - 0.4) * 38.0), 0.0)
 
 ## 卖水的摊上有什么。大秤还在、她没有把手、水嘴也没装上：他那儿总有一只，不会卡死
 func stock() -> void:
@@ -200,7 +254,7 @@ func _jar_here() -> bool:
 
 func near_jar() -> bool:
 	var f: Vector2 = main.player.feet()
-	return _jar_here() and absf(f.x - _jar_at().x) < 16.0 and absf(f.y - _jar_at().y) < 12.0
+	return _jar_here() and absf(f.x - _jar_at().x) < 16.0 and absf(f.y - _jar_at().y) < 12.0 and area.action_near(main.player.position).is_empty()      # 旁边就是拽绳子的地方，那儿 E 归绳子；罐子站到它西边拿
 
 func take_jar() -> void:
 	if law.eco.find(all.tap.jar.item).ok:
@@ -215,6 +269,9 @@ func _physics_process(dt: float) -> void:
 	_clang += dt
 	_say_t += dt
 	_full = maxf(_full - dt, 0.0)
+	_dribble += dt
+	for a: Dictionary in acts: if a.run == "tap": a.kind = "装上拧开" if law.eco.count(all.tap.item) > 0 else "拧拧看"
+	if not _wrest.is_empty(): _wresting(dt)
 	if _loose >= 0.0: _loose += dt
 	var p: Vector2 = main.player.feet() - home
 	var gap := absf(p.x - float(spec.at))
@@ -546,7 +603,16 @@ func _draw_tap() -> void:
 	_put(self, "水嘴", i)
 	if not open_:
 		var d: int = int(fposmod(_clock, 3.0) * 1000.0 / float(_kit["滴水"]["毫秒"]))
+		if _dribble < 1.0: d = int(_dribble * 1000.0 / float(_kit["滴水"]["毫秒"]))
 		if d < int(_kit["滴水"]["几格"]): _put(self, "滴水", d)
+		var turn: float = _rod()
+		if turn > 0.05:                                       # 方头转过去：亮的那一面从右边让到左边，转到斜角时宽出一格
+			var o: Vector2 = Vector2(_kit["水嘴"].at[0], _kit["水嘴"].at[1]) + Vector2(26, 11)
+			var edge: int = 3 - roundi(turn * 3.0)
+			for k in 4: draw_rect(Rect2(o + Vector2(k, 1), Vector2.ONE), ROD[0] if k < edge else ROD[1])
+			if turn > 0.25 and turn < 0.8:
+				draw_rect(Rect2(o + Vector2(4, 0), Vector2.ONE), ROD[2])
+				draw_rect(Rect2(o + Vector2(4, 1), Vector2.ONE), ROD[1])
 
 ## 槽里的水和落进缸里那一股。rim：缸口在哪一行，水落到那儿为止
 func _draw_stream(rim: float) -> void:

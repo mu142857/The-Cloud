@@ -5,8 +5,8 @@
   68
  ],
  "sheet": "sand_candy.png",
- "count": 28,
- "cols": 3,
+ "count": 36,
+ "cols": 5,
  "anchor": [
   36,
   63
@@ -119,6 +119,36 @@
    ],
    "loop": false,
    "note": "探头看缸，一颗一颗点，点完愣住"
+  },
+  "sway": {
+   "frames": [
+    28,
+    29,
+    30
+   ],
+   "loop": false,
+   "note": "眯着眼跟着音乐盒晃头：右、正中、左。candy_cap.gd 按小调走到哪挑一格"
+  },
+  "bow": {
+   "frames": [
+    31,
+    31,
+    32,
+    33
+   ],
+   "loop": false,
+   "note": "飞碟来了：嗓门最大的那个，两手捂住自己的嘴，眼睛往上翻。最后一格停住"
+  },
+  "unbow": {
+   "frames": [
+    34,
+    34,
+    34,
+    35,
+    35
+   ],
+   "loop": false,
+   "note": "灯走了：眼睛先下来，手再松开，糖粘在嘴上扯出丝"
   }
  },
  "eyes": [
@@ -149,9 +179,25 @@
   null,
   null,
   null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
   null
  ],
  "look": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
   0,
   0,
   0,

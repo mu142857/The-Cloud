@@ -29,8 +29,8 @@ def net(kind, r, limit=300):
         if g >= D["grab"]:
             caught += 1; sucks += 1; x = float(RIM); g = 0.; twist = 0.
             if sucks >= D["loose"]: return t + D["pull"] + D["stuck"] + D["fly"], caught, True
-            hold = D["pull"] + D["stuck"] + D["fly"] + D["daze"] + r.uniform(.1, .5)
-        elif b >= D["blown"]: caught += 1; x = float(RIM); b = 0.; twist = 0.; hold = D["fly"] + D["daze"] + r.uniform(.1, .5)
+            hold = D["pull"] + D["stuck"] + D["fly"] + D["early"] + r.uniform(.1, .5)
+        elif b >= D["blown"]: caught += 1; x = float(RIM); b = 0.; twist = 0.; hold = D["fly"] + D["early"] + r.uniform(.1, .5)
     return None, caught, False
 def mud(kind, r, limit=300):
     """喂泥。站在西沿，手里有泥袋"""

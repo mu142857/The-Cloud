@@ -13,12 +13,15 @@ def still(name, x0, y0, w, h, off=(), layer="main", also=()):
     """这一片里停着的样子，RGBA。layer 见 scripts/area.gd 的 _build_hang。坐标是那个文件夹自己的（凉沟就是沟坐标）。also = 打通了才有的那几架（件.json 的 locked）"""
     import hang_sim as H
     f = FOLDERS[name]; was = H.ATLAS; H.ATLAS = np.array(Image.open(f / "图.png").convert("RGBA")); host = H.Host(); back, main = H.Ops(), H.Ops()
-    book = json.loads((f / "件.json").read_text())
+    book = json.loads((f / "件.json").read_text()); bits = []
     for d in book["things"] + [q for q in book.get("locked", []) if q["name"] in also]:
         if d["name"] in off or d.get("layer", "main").split("@")[0] != layer: continue          # 堵着的两件（吊桥、沟底梯）由 locks_make 画
-        H.MAKE[d["type"]](d, host).paint(back, main)
-    P = H.Paper(x0, y0, w, h); back.play(P); main.play(P); H.ATLAS = was
-    return Image.fromarray(np.dstack([P.a, P.ok.astype(np.uint8) * 255]))
+        if d["type"] in H.MAKE: H.MAKE[d["type"]](d, host).paint(back, main)
+        else: bits += d["bits"]                                   # 吊着的（dangle）：停着就是照原位贴
+    P = H.Paper(x0, y0, w, h); back.play(P); main.play(P); im = Image.fromarray(np.dstack([P.a, P.ok.astype(np.uint8) * 255])); sheet = Image.fromarray(H.ATLAS); H.ATLAS = was
+    for g in bits:
+        (u, v, cw, ch), x, y = g["cell"], g["at"][0] - x0, g["at"][1] - y0; one = sheet.crop((u, v, u + cw, v + ch)); im.paste(one, (x, y), one)
+    return im
 
 
 def lamps(name):

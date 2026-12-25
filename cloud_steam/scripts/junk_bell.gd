@@ -27,6 +27,8 @@ const FLOOR := 538.0
 const BEAM := 459.0                      # 梁底
 const BELL_X := 819.0
 const PAN_X := 797.0
+const SEAT := Vector2(776, 528)           # 他的坐垫，左上角。四格，他坐着压扁，走了慢慢鼓回来
+const SEAT_X := 792.0
 const CORD := 18                         # 铃的绳多长
 const CRACKS := [763.0, 784.0, 809.0, 833.0, 858.0]      # 梁上漏灰的缝
 const SLIP := 4                          # 松了两道，滑下来几像素
@@ -55,6 +57,7 @@ var _pan := Vector2.ZERO
 var _slid := 0.0
 var _fly := 9.0
 var _dust: Node2D
+var _plump := 3.0                        # 坐垫鼓到第几格
 var _grains: Array[Dictionary] = []
 var _pics := {}
 
@@ -66,6 +69,7 @@ func _ready() -> void:
 		return
 	name = "老瘪的铃"
 	for n: String in ["铜铃", "铜铃_塞布", "锅"]: _pics[n] = load(KIT + n + ".png")
+	for n: String in ["空绳头", "坐垫"]: _pics[n] = load(KIT + n + ".png") if ResourceLoader.exists(KIT + n + ".png") else null
 	position = main.people.corner(BLOCK)
 	z_index = int(area.chen_z) - int(area.town.Z.player) + int(area.town.Z.in_prop)
 	draw.connect(_draw_all)
@@ -189,15 +193,30 @@ func _let() -> void:
 	_man._next(_man.IDLE)
 
 # ---------------------------------------------------------------- 每帧
+## 他一起身，坐垫鼓回来，草席那样窸窣一下，很轻
+func _puff() -> void:
+	if DisplayServer.get_name() == "headless": return
+	var a: AudioStreamPlayer = AudioStreamPlayer.new()
+	a.stream = load("res://audio/sfx/lift_mat.wav")
+	a.volume_db = -24.0
+	a.pitch_scale = 0.8
+	add_child(a)
+	a.play()
+	a.finished.connect(a.queue_free)
+
 func _physics_process(dt: float) -> void:
 	if _pics.is_empty(): return
 	_find()
 	_count(dt)
 	var h: Dictionary = area.town.houses[HOUSE]
+	var seated: bool = _here() and absf(_man.position.x - position.x - SEAT_X) < 6.0
 	if not area.town.inside(HOUSE) and float(h.open) <= 0.01:      # 门关严了：里头的事归位，没人看见
+		_plump = 0.0 if seated else 3.0
 		if not _left: _tidy()
 		return
 	_left = false
+	if not seated and _plump == 0.0: _puff()
+	_plump = move_toward(_plump, 0.0 if seated else 3.0, dt * (20.0 if seated else 1.5 + 2.0 * (3.0 - _plump)))
 	_t += dt
 	if _ear > 0.0 and _ear <= dt and _can("listen"): _let()      # 听完了，接着理货
 	_ear = maxf(_ear - dt, 0.0)
@@ -323,7 +342,10 @@ func _hung(x: float, cord: int, pic: Texture2D, a: float) -> void:
 
 func _draw_all() -> void:
 	_hung(PAN_X, 6, _pics["锅"], _pan.x)
-	if not _here(): return
+	if _pics.get("坐垫") != null: draw_texture_rect_region(_pics["坐垫"], Rect2(SEAT, Vector2(32, 11)), Rect2(roundi(_plump) * 32, 0, 32, 11))
+	if not _here():                                                     # 晌午他在外头守摊：梁上只剩空绳头
+		_hung(BELL_X, 8, _pics.get("空绳头"), _bell.x)
+		return
 	if _hangs() or _reaching():
 		_hung(BELL_X, CORD + int(roundf(_slid)), _pic(), _bell.x)
 		var k := Vector2(roundf(BELL_X + sin(_bell.x) * 8.0), BEAM + 8.0)
@@ -334,7 +356,7 @@ func _draw_all() -> void:
 			draw_rect(Rect2(k + Vector2(-1, 0), Vector2(3, 2)), KNOT)
 			draw_rect(Rect2(k + Vector2(2, 1), Vector2(1, 5)), KNOT)
 		elif done == 2: draw_rect(Rect2(k + Vector2(1, -2), Vector2(1, 10)), KNOT)      # 只剩搭着
-	else: _hung(BELL_X, CORD - 5, null, _bell.x)                        # 空绳头还晃
+	else: _hung(BELL_X, 8, _pics.get("空绳头"), _bell.x)                        # 空绳头还晃
 	if _fly < 0.3:
 		var u := _fly / 0.3
 		var to: Vector2 = main.player.position - position + Vector2(-5, -26)

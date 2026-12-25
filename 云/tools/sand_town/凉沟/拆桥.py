@@ -100,6 +100,25 @@ def 做棚(后, 前, T):
         if 前排_[1263, c, 3]: 前排_[1254:1263, c] = 前排_[1263, c]
     return dict(type='shed', name='茶棚', x0=1740, x1=1950, y=1250, top=850, join=1150, back=dict(cell=T.放(g), at=at), floor=dict(cell=T.放(fg), at=fat), under=dict(cell=T.放(ug), at=uat), loose=散, riders=['茶棚的长凳', '茶棚的大茶罐', '茶棚的碗柜'], glows=['灯_茶灶', '炉火_茶棚', '热气_茶壶'])
 热气会动 = True      # 茶壶的热气换成会动的了（lianggou_make.py 的 READY），棚子上画死的那缕不要
+def 豆架(T, 切=(54, 105), 叠=3):
+    """沟底那面豆架（沟底轮廓.py 画的整张小图，走一遍/豆架.png）：切成三丛，切口在只剩横绳的地方，两边各多留 叠 格。原图不改，lianggou_make.py 看见这里有就不再当死图放。"""
+    q = json.loads((O / '走一遍/位置.json').read_text())['豆架']; a = 读('走一遍/豆架.png'); (X, Y), (w, h) = q['沟'], q['大小']; 边 = [0, *切, w]; 丛 = []
+    for i, (l, r) in enumerate(zip(边, 边[1:])): l, r = max(l - 叠, 0), min(r + 叠, w); 丛.append(dict(cell=T.放(a[:, l:r]), at=[X + l, Y], period=(2.7, 3.1, 2.9)[i]))
+    return dict(type='rooted', name='豆架', foot=Y + h, bits=丛)
+def 葡萄架(T, 切=(66, 122, 178), 叠=3):
+    """葡萄桥当中那一架（走一遍.py 的 葡萄()，走一遍/葡萄.png）：三串葡萄各一件，叶子竖着切成四丛，切口两边各多留 叠 格。画不改：照着只画葡萄、不画叶子再出一遍，才知道被叶子盖着的那几颗"""
+    import 走一遍 as Z
+    q = json.loads((O / '走一遍/位置.json').read_text())['葡萄']; a = 读('走一遍/葡萄.png'); (x0, y0), (w, h) = q['沟'], q['大小']; 收, 旧 = [], (Z.存, Z.团); Z.存 = lambda L, *_, **__: 收.append(L); Z.团 = lambda *_, **__: None
+    try: Z.葡萄()
+    finally: Z.存, Z.团 = 旧
+    L = 收[0]; l = L.a[y0 - L.y0:y0 - L.y0 + h, x0 - L.x0:x0 - L.x0 + w]; 有 = l[..., 3] > 0; 叶 = a.copy(); 叶[有 & (a == l).all(-1)] = 0; 丛 = []
+    for n, l0, r0, 秒, 多 in (('小串一', 1764, 1806, 1.25, 2.6), ('大串', 1810, 1866, 2.3, 3.0), ('小串二', 1892, 1926, 1.05, 2.4)):      # 大的慢，小的快
+        k = l.copy(); k[:, :l0 - x0] = 0; k[:, r0 - x0:] = 0; ys, xs = np.nonzero(k[..., 3]); t, b, i, j = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; 有[t:b, i:j] = False
+        丛.append(dict(kind='摆', cell=T.放(k[t:b, i:j]), at=[int(x0 + i), int(y0 + t)], hold=int(y0 + t), long=int(b - t), period=秒, most=多, late=0.))
+    assert not 有.any(), '有葡萄没分到哪一串'
+    边 = [0, *切, w]
+    for i, (s, e) in enumerate(zip(边, 边[1:])): s, e = max(s - 叠, 0), min(e + 叠, w); 丛.append(dict(kind='布', cell=T.放(叶[:, s:e]), at=[x0 + s, y0], hold=y0 + 8, long=h - 30, period=(1.7, 1.9, 1.8, 1.6)[i], most=2.2, late=0.))
+    return dict(type='dangle', name='葡萄', tie='葡萄桥', bits=丛)
 def 主():
     global 前排_
     (出 / '抠好的').mkdir(parents=True, exist_ok=True)
@@ -136,5 +155,6 @@ def 主():
     for n, a in 底.items():
         for b, (_, y, _, h) in 块们.items():
             if (O / b / f'{n}.png').exists(): Image.fromarray(a[y:y + h]).save(出 / '抠好的' / f'{b}_{n}.png', optimize=True)
+    件.append(豆架(T)); 件.insert(0, 葡萄架(T))                                                # 葡萄先画，桥的扶手和竖绳在它前头
     图 = T.图(); Image.fromarray(图).save(出 / '图.png', optimize=True); (出 / '件.json').write_text(json.dumps(dict(_说明='tools/sand_town/凉沟/拆桥.py 出的，别手改。坐标都是沟坐标；cell、deck、rope、rail、side 是 图.png 里的 [x,y,宽,高]。rope_c、rail_c：每一列绳子真正的高度，加上位移再四舍五入就是该画的那一行', things=件), ensure_ascii=False, separators=(',', ':'))); print('图', 图.shape[1::-1], len(件), '样，件.json', (出 / '件.json').stat().st_size // 1024, 'KB')
 if __name__ == '__main__': 出底() if sys.argv[1:] == ['底'] else 主()

@@ -8,8 +8,8 @@ extends Node2D
 const BLOCK := "sand_qu_x3"
 const MOUTH := Vector2(3856, -1047)      # 罐口正中，镇坐标
 const FEET := -1010.0
-const REACH := 14.0                      # 往左够这么远
-const RIGHT := 6.0                       # 往右只到 3862：3868 是抬闸板站的地方，那儿也按 E
+const REACH := 14.0                      # 往两边够这么远
+const GATE := "wet_wall"                 # 闸板抬起来了（wet_gate.json）才能贴上去听：没抬起来的时候，那儿的 E 归闸板
 const AWAY := 300.0
 const HEAR := 120.0                      # 多远隐约听得见嘟囔
 const LINES := ["jar_say_1", "jar_say_2", "jar_say_3", "jar_say_4"]
@@ -69,7 +69,7 @@ func _exit_tree() -> void:
 func _by() -> bool:
 	var p: CharacterBody2D = main.player
 	var f: Vector2 = p.feet() - position
-	return p.state == "ground" and not p.look.disguised() and f.x >= MOUTH.x - REACH and f.x <= MOUTH.x + RIGHT and absf(f.y - FEET) < 10.0
+	return p.state == "ground" and main.flag(GATE) and not p.look.disguised() and f.x >= MOUTH.x - REACH and f.x <= MOUTH.x + REACH and absf(f.y - FEET) < 10.0
 
 func near() -> bool:
 	var p: CharacterBody2D = main.player

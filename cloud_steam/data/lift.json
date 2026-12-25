@@ -29,6 +29,7 @@
  "sounds": {
   "_comment": "file 空着 = 还没有声音，不响也不报错。loop 的一直循环，只改大小（等功率淡入淡出，fade 秒）；一下子的也有 fade，只管收尾",
   "滑轮": {"file": "res://audio/sfx/lift_wheel.wav", "loop": true, "fade": 0.45, "loud": -14}, "绳子吱呀": {"file": "res://audio/sfx/lift_rope.wav", "loop": true, "fade": 0.6, "loud": -14}, "接水": {"file": "res://audio/sfx/lift_fill.wav", "loop": true, "fade": 0.5, "loud": -16}, "放水": {"file": "res://audio/sfx/lift_pour.wav", "loop": true, "fade": 0.5, "loud": -14}, "风": {"file": "", "loop": true, "fade": 1.6, "loud": -20},
+  "空罐子翻": {"file": "res://audio/sfx/clay_rub.wav", "fade": 0.1, "loud": -19}, "空罐子磕": {"file": "res://audio/sfx/lid_clink.wav", "fade": 0.1, "loud": -24},
   "咬住": {"file": "res://audio/sfx/lift_bite.wav", "fade": 0.2, "loud": -7}, "滴水": {"file": "res://audio/sfx/lift_drip.wav", "fade": 0.1, "loud": -13},
   "刹车松开": {"file": "res://audio/sfx/lift_brake.wav", "fade": 0.12, "loud": -10}, "绷紧": {"file": "res://audio/sfx/lift_creak.wav", "fade": 0.15, "loud": -10}, "到头一顿": {"file": "res://audio/sfx/lift_stop.wav", "fade": 0.2, "loud": -8}, "砸进筐": {"file": "res://audio/sfx/lift_in.wav", "fade": 0.2, "loud": -8}, "蹬出去": {"file": "", "fade": 0.15, "loud": -12}, "撞上筐帮": {"file": "res://audio/sfx/lift_side.wav", "fade": 0.15, "loud": -10}, "碰到码头": {"file": "", "fade": 0.12, "loud": -14}, "扫过草席": {"file": "", "fade": 0.2, "loud": -14}, "陶铃": {"file": "res://audio/sfx/clay_bell.wav", "fade": 0.3, "loud": -12}, "落进草席": {"file": "", "fade": 0.25, "loud": -10}, "拉草帘": {"file": "res://audio/sfx/lift_mat.wav", "fade": 0.15, "loud": -14}
  },
@@ -38,7 +39,7 @@
    "_needs": "【开关】没有这个旗，吊篮就不动：渠里没水，罐子是空的，筐停在上头，人踩进去轻轻坠一下又咬住。删掉 needs 这一行，吊篮就一直能坐",
    "needs": "pump_gone",
    "_dry": "没水时多画的（干.png，tools/lift_dry.py 出的）：从图里哪一块切、摆在哪。jar 跟着罐子走。drip 管口隔几秒漏一滴",
-   "dry": {"pipe": [41, 0, 14, 20], "at": [2720, 2165], "jar": [0, 0, 41, 66], "drip": 3.4},
+   "dry": {"pipe": [41, 0, 14, 20], "at": [2720, 2165], "jar": [0, 0, 41, 66], "drip": 3.4, "_tip": "她踩进去一坠，空罐子在提梁里翻过来，罐口朝她：cell 第一格在图里哪儿，cells 几格，hold 停在第几格，up 翘起来多高，freq 一秒晃几下，damp 停得多快", "tip": {"cell": [0, 66, 56, 66], "off": [-28, -24], "cells": 7, "hold": 5.0, "up": 4, "freq": 1.5, "damp": 0.2}, "_wet": "陶管上的湿印，和顺着它往下滑的那颗水：最后 run 秒从洞口滑到管口，正好接上滴下去的那一滴", "wet": {"cell": [392, 66, 60, 84], "at": [2700, 2092], "path": [[2753, 2110], [2753, 2122], [2753.6, 2136], [2753.4, 2142], [2742, 2152.6], [2730.4, 2163], [2723.5, 2166]], "run": 1.9}},
    "x": 2659, "floor": 2262, "long": 1095, "rope": [2659, 2158], "ring": 88, "start": "bottom",
    "_greet": "人刚走近、筐又不在这一屏时，把筐挪到离齐平这么远、正往上走",
    "greet": 520,

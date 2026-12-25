@@ -17,6 +17,7 @@ def 改(名, *换):
 def 备(全=False, 加=()):
     J = json.loads((C / 'data/maps/sand_jing.json').read_text()); J['wide'] = [q for q in J['wide'] if 全 or not str(q.get('layer', '')).startswith(('最前', '近前')) and not (isinstance(q.get('speed'), (int, float)) and q['speed'] > 1)] + list(加)
     M = json.loads((C / 'data/maps/sand.json').read_text()); M['scenery'] = str(夹 / 'jing.json'); (夹 / 'jing.json').write_text(json.dumps(J)); (夹 / 'sand.json').write_text(json.dumps(M)); 改('town_map.py')
+    s = (C / 'tools/hang_rest.py').read_text(); s = s.replace('ROOT = Path(__file__).resolve().parents[1]', f'ROOT = Path({str(C)!r})').replace('        H.MAKE[d["type"]]', '        if d["type"] not in H.MAKE: continue\n        H.MAKE[d["type"]]'); (夹 / 'hang_rest.py').write_text(s)      # 挂件有了新类型、工具还不会画的，先跳过
     改('lianggou_look.py', *(() if 全 else (('    for q in G["front"]:', '    for q in [q for q in G["front"] if q["speed"][0] <= 1 and "粗绳" not in q["pic"]]:'),)))
 def 屏(哪, x, y, 晚=False, 换={}):
     p = 夹 / 'p.png'; 令 = ['town_map.py', '屏', str(x), str(y), str(p), '--newlook', *(('--傍晚', '--时段', 'evening') if 晚 else ('--时段', 'afternoon'))] if 哪 == '镇' else ['lianggou_look.py', str(p), str(x), str(y), '--镇', *(('--晚', '1') if 晚 else ())]

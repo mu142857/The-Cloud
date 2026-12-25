@@ -30,6 +30,8 @@ var _others := {}                    # 居民节点 -> Body
 var locked := {}                     # 名字 -> 还收着的梯子（件.json 的 locked），打通以前不画也不能踩
 var _seen := {}                      # 路人的图 -> 上一帧在哪
 var busy := false                    # 镜头跟前有没有会动的
+var evening := false                 # 凉沟三家屋里吊着的：傍晚另有一份颜色（件.json 的 eve），盖在傍晚那张整间图上面
+static var rang := -9.0              # 上回碰响是什么时候，全场一起算，不许连成一串
 var _dirty := true
 var _drawn := 0.0                    # 上回画的时候镜头在哪
 
@@ -75,6 +77,22 @@ func build(a: Node2D, folder: String, at: Vector2, layer := "") -> void:
 		if layer == "" or str(d.layer) == layer: things.append(_thing(d))
 	for d: Dictionary in book.get("locked", []):
 		if layer == "" or str(d.layer) == layer: locked[str(d.name)] = _thing(d)
+	for t in things: if t is Dangle: for g: Dictionary in t.d.bits: evening = evening or g.has("eve")
+	if evening:
+		lit.z_index = 1                    # 傍晚那张整间图和这个节点同一层，后加的，会盖住它
+		area.town.show_with(layer.get_slice("@", 1), lit)
+
+## 傍晚那份跟着凉沟的灯走：一样的材质、一样的颜色、一样淡
+func _eve() -> void:
+	if area.gou == null: return
+	var from: CanvasItem = area.gou.hang.lit
+	dim(area.gou.night)
+	var see := night > 0.0 and lit.modulate.a > 0.0
+	if see and not lit.visible: lit.queue_redraw()
+	lit.visible = see
+	lit.self_modulate = Color(from.self_modulate, night)
+	while from.use_parent_material and from.get_parent() is CanvasItem: from = from.get_parent()
+	lit.material = from.material
 
 func _thing(d: Dictionary) -> Thing:
 	var t := make(str(d.type))
@@ -103,6 +121,7 @@ static func make(type: String) -> Thing:
 		"deck": return Deck.new()
 		"bough": return Bough.new()
 		"dangle": return Dangle.new()
+		"rooted": return Rooted.new()
 	push_error("没有这种：" + type)
 	return Thing.new()
 
@@ -145,6 +164,7 @@ func _physics_process(dt: float) -> void:
 			if not here: t.settle()
 		any = any or here
 	busy = any
+	if evening and any: _eve()
 	if any:
 		_watch()
 		_folk(dt)
@@ -291,6 +311,8 @@ func nudge(prop: String, to: Vector2) -> void:
 		if id != prop and not id.ends_with("/" + prop): continue
 		var node: Variant = area.town.props[area.town._index[id]].node
 		if is_instance_valid(node) and node is Sprite2D: node.offset = to
+		var shine: Variant = area.town.props[area.town._index[id]].lit          # 照着光的那张盖在上面，一起挪
+		if is_instance_valid(shine) and shine is Sprite2D: shine.offset = to
 
 ## 跨块的大图里的一件（拴在树枝上的秋千、陶铃，搁在板上的织毯架，挂在棚梁上的布），往下挪几像素。layer = 层名，或者那张图的名字。没读进来的就算了
 func hung(layer: String, down: int) -> void:
@@ -303,12 +325,12 @@ func part(cx: float, cy: float, w: float, h: float, x: float, y: float, c := Col
 	draw_texture_rect_region(tex, Rect2(x, y, w, h), Rect2(cx, cy, w, h), c)
 
 ## 一张竖图一行行往旁边偏 dx 放，挨着的几行偏得一样就并成一块（画得少）
-func rows(c: Array, x: float, y: float, dx: PackedInt32Array, tone := Color.WHITE) -> void:
+func rows(c: Array, x: float, y: float, dx: PackedInt32Array, tone := Color.WHITE, on: Node2D = self) -> void:
 	var i := 0
 	while i < dx.size():
 		var j := i + 1
 		while j < dx.size() and dx[j] == dx[i]: j += 1
-		part(c[0], float(c[1]) + i, c[2], j - i, x + dx[i], y + i, tone)
+		on.draw_texture_rect_region(tex, Rect2(x + dx[i], y + i, c[2], j - i), Rect2(c[0], float(c[1]) + i, c[2], j - i), tone)
 		i = j
 
 ## 一张横图一列列放，第 i 列画在 ys[i] + top 那一行；GAP 是缝，不画
@@ -1091,6 +1113,8 @@ class Dangle extends Thing:
 	var on: Array[bool] = []
 	var off: Array[PackedInt32Array] = []      # 每件每行挪几格
 	var t := 0.0
+	var tie: Bridge = null                     # 吊在哪座桥的架子上：桥歪它就荡（葡萄桥的叶子和葡萄）
+	var lean := PackedFloat32Array()           # 架子这会儿倒了几像素
 	func rule() -> String: return "吊着"
 	func setup() -> void:
 		for g: Dictionary in d.bits:
@@ -1098,6 +1122,7 @@ class Dangle extends Thing:
 			box = q if box.size == Vector2.ZERO else box.merge(q)
 			a.append(Vector2.ZERO)
 			tail.append(Vector2.ZERO)
+			lean.append(0.0)
 			on.append(false)
 			var rows := PackedInt32Array()
 			rows.resize(int(g.cell[3]))
@@ -1108,6 +1133,7 @@ class Dangle extends Thing:
 		for i in a.size():
 			a[i] = Vector2.ZERO
 			tail[i] = Vector2.ZERO
+			lean[i] = 0.0
 			on[i] = false
 			off[i].fill(0)
 	func step(dt: float) -> bool:
@@ -1115,6 +1141,7 @@ class Dangle extends Thing:
 		var inside: bool = out or host.area.town.inside(str(d.house))
 		if rest and not inside: return false
 		var me: Body = host.me
+		if d.has("tie") and tie == null: for o: Thing in host.things: if o.d.name == d.tie: tie = o
 		rest = true
 		for i in a.size():
 			var g: Dictionary = d.bits[i]
@@ -1126,17 +1153,21 @@ class Dangle extends Thing:
 			var near: bool = inside and me.x > l - HALF and me.x < r1 + HALF and me.y > top - 6.0 and me.y < low + float(r.reach)
 			if near and not on[i] and absf(me.vx) > 15.0:      # 碰得到的（头够着它）荡得开，只是从底下走过的带一点风
 				a[i].y += signf(me.vx) * float(g.most) * w * clampf(absf(me.vx) / 150.0, 0.4, 1.0) * (1.0 if low > me.y - 40.0 else float(r.air))
-				if g.has("sound"): _clink(g.sound)
+				if g.has("sound"): _clink(g.sound, absf(me.vx))
 			on[i] = near
 			if inside and me.hit > 0.0 and me.y <= top + 6.0 and me.y > top - 40.0 and absf(me.x - (l + r1) / 2.0) < float(r.wide):      # 她在它头顶的楼板上落地
 				a[i].y += (1.0 if me.x < (l + r1) / 2.0 else -1.0) * float(g.most) * w * clampf(me.hit / 340.0, 0.3, 1.0) * float(r.shake)
+			if tie:                                 # 架子往这边倒一点，吊着的先落在后头，再荡回来，停下还是直的
+				var to := _lean((l + r1) / 2.0)
+				a[i].x -= to - lean[i]
+				lean[i] = to
 			if a[i] == Vector2.ZERO and tail[i] == Vector2.ZERO: continue
 			var soft: bool = g.kind == "布"
 			a[i] = Thing.spring(a[i], 0.0, w / TAU, float(r.soft_damp) if soft else float(r.damp), dt)
 			a[i].x = clampf(a[i].x, -float(g.most), float(g.most))
 			tail[i] = Thing.spring(tail[i], a[i].x, w / TAU * 1.3, 0.5, dt) if soft else a[i]
 			tail[i].x = clampf(tail[i].x, -float(g.most) * 1.3, float(g.most) * 1.3)
-			if maxf(absf(a[i].x), absf(tail[i].x)) < 0.2 and maxf(absf(a[i].y), absf(tail[i].y)) < 0.2 * w:
+			if (tie == null or tie.rest) and maxf(absf(a[i].x), absf(tail[i].x)) < 0.2 and maxf(absf(a[i].y), absf(tail[i].y)) < 0.2 * w:
 				a[i] = Vector2.ZERO
 				tail[i] = Vector2.ZERO
 			else: rest = false
@@ -1146,12 +1177,17 @@ class Dangle extends Thing:
 		var moved := false
 		for i in a.size(): moved = _rows(i) or moved
 		return moved
-	## 碰一下，荡回来再轻轻碰一下
-	func _clink(s: Array) -> void:
-		if host.area.touches.is_empty(): return
+	## 桥板在这儿歪了多少，立在板上的架子就跟着往那边倒多少
+	func _lean(x: float) -> float: return 0.0 if tie.rest else (tie.sag(x + 24.0) - tie.sag(x - 24.0)) / 48.0 * float(r.pole)
+	## 走快了才碰得响：一声，跑着的荡回来再轻轻一声。s = [声音, 多响, 多尖]。一串里只响一件，刚响过也不响
+	func _clink(s: Array, fast: float) -> void:
+		var now: float = host.main.clock
+		if fast < float(r.loud) or absf(now - host.rang) < float(r.quiet) or host.area.touches.is_empty(): return
+		host.rang = now
 		var ear: Node = host.area.touches[0]
-		ear.sfx(s, ear.view.get_center().x)
-		ear.sfx(s, ear.view.get_center().x, -7.0, 1.06, float(r.again))
+		var high := float(s[2]) if s.size() > 2 else 1.0
+		ear.sfx(s, ear.view.get_center().x, 0.0, high)
+		if fast > float(r.twice): ear.sfx(s, ear.view.get_center().x, -7.0, high * 1.06, float(r.again))
 	func _rows(i: int) -> bool:
 		var g: Dictionary = d.bits[i]
 		var soft: bool = g.kind == "布"
@@ -1170,6 +1206,79 @@ class Dangle extends Thing:
 		for k in off[i].size():
 			var q := clampf((k + float(g.at[1]) - float(g.hold)) / float(g.long), 0.0, 1.0)
 			var x := roundi(lerpf(a[i].x + wind, tail[i].x + low, q) * pow(q, 1.3)) if soft else roundi((a[i].x + wind) * q)
+			if x != off[i][k]:
+				off[i][k] = x
+				moved = true
+		return moved
+	func paint_back() -> void: if d.has("tie"): _all()      # 葡萄在桥的扶手后头
+	func paint() -> void: if not d.has("tie"): _all()
+	func _all() -> void:
+		for i in a.size(): host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1], off[i])
+	func paint_lit(on_: Node2D) -> void:
+		for i in a.size(): if d.bits[i].has("eve"): host.rows(d.bits[i].eve, d.bits[i].at[0], d.bits[i].at[1], off[i], Color.WHITE, on_)
+
+## 种在地里、爬满竿子的一面（凉沟沟底的豆架）：贴着地的不动，越高越软，风从底下一格一格传上去。
+##   她钻过去，身子碰着的那一截往她走的那边带一下，荡两下停。一面分几丛，各晃各的，切在只剩横绳的地方，两边多留几格叠着，晃开了也不露缝
+class Rooted extends Thing:
+	const SWAY := preload("res://scripts/sway.gd")
+	const BEAT := 0.1
+	const BODY := 22.0                         # 她身子中间离脚多高
+	var a: Array[Vector2] = []                 # 给她带歪了多少、多快
+	var hit_y := PackedFloat32Array()          # 带在哪一行
+	var on: Array[bool] = []
+	var shiver := PackedFloat32Array()         # 叶子还抖多厉害，1 → 0
+	var off: Array[PackedInt32Array] = []
+	var t := 0.0
+	func rule() -> String: return "扎根的"
+	func setup() -> void:
+		for g: Dictionary in d.bits:
+			var q := Rect2(g.at[0], g.at[1], g.cell[2], g.cell[3])
+			box = q if box.size == Vector2.ZERO else box.merge(q)
+			a.append(Vector2.ZERO)
+			hit_y.append(float(d.foot) - BODY)
+			shiver.append(0.0)
+			on.append(false)
+			var rows := PackedInt32Array()
+			rows.resize(int(g.cell[3]))
+			off.append(rows)
+		box = box.grow(6.0)
+	func settle() -> void:
+		rest = true
+		for i in a.size():
+			a[i] = Vector2.ZERO
+			shiver[i] = 0.0
+			on[i] = false
+			off[i].fill(0)
+	func step(dt: float) -> bool:
+		var me: Body = host.me
+		rest = false                           # 有风，在镜头里就一直算
+		for i in a.size():
+			var g: Dictionary = d.bits[i]
+			var x := me.x - float(g.at[0])
+			var near: bool = x > 0.0 and x < float(g.cell[2]) and me.y > float(g.at[1]) and me.y < float(d.foot) + 12.0
+			if near: hit_y[i] = me.y - BODY
+			if near and absf(me.vx) > 15.0: a[i].y += signf(me.vx) * float(r.push) * TAU * float(r.freq) * clampf(absf(me.vx) / 150.0, 0.4, 1.0) * (0.7 if not on[i] else 2.2 * dt)      # 钻进去碰一下，走在里头一路带着
+			shiver[i] = 1.0 if near and absf(me.vx) > 15.0 else maxf(shiver[i] - dt / float(r.shiver), 0.0)
+			on[i] = near
+			a[i] = Thing.spring(a[i], 0.0, float(r.freq), float(r.damp), dt)
+			a[i].x = clampf(a[i].x, -float(r.push), float(r.push))
+		t += dt
+		if t < BEAT: return false
+		t = 0.0
+		var moved := false
+		for i in a.size(): moved = _rows(i) or moved
+		return moved
+	func _rows(i: int) -> bool:
+		var g: Dictionary = d.bits[i]
+		var tall := float(d.foot) - float(g.at[1])
+		var u: float = floorf(host.main.clock / BEAT + 0.00001) * BEAT - (host.where.x + float(g.at[0]) + float(g.cell[2]) / 2.0) / 95.0 + 50.0
+		var still: float = host.area.stream._still() * float(r.most)
+		var beat := floori(host.main.clock / BEAT) % 1000
+		var moved := false
+		for k in off[i].size():
+			var up := clampf(1.0 - k / tall, 0.0, 1.0)      # 离地几成
+			var y := (float(g.at[1]) + k - hit_y[i]) / float(r.wide)
+			var x := roundi(SWAY.wave(u - up * float(r.late), float(g.period)) * still * pow(up, 1.4) + (a[i].x + shiver[i] * 0.9 * sin(floorf(k / 5.0) * 2.1 + float(beat) * 2.6 + i)) * exp(-y * y) * minf(up * 12.0, 1.0))      # 一片叶子大约五行高，挨着的各抖各的
 			if x != off[i][k]:
 				off[i][k] = x
 				moved = true

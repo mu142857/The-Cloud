@@ -64,6 +64,8 @@ func wise(o: String) -> bool:
 ## 他这会儿看得见她吗：blind / plain / stare
 func sight(o: String) -> String:
 	if not men.has(o) or not is_instance_valid(men[o].node): return "plain"
+	if men[o].node.look.book.anims.has("cower") and law.looming(men[o].node.position.x): return "blind"      # 飞碟来了，缩着不看摊子。有了那段动作才算
+	if main.air and main.air.hush >= 0.6: return "plain"      # 停在那儿不动：不算盯着，也不算没看见
 	if not men[o].over.is_empty(): return "stare"
 	var b := _book(o)
 	if b.has("thud") and _thud < float(b.thud): return "blind"

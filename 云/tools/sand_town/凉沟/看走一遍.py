@@ -30,6 +30,9 @@ def 拍(x, y, 晚=False, 旧=False, 净=False, T=None, 镜=None, 多=(), 底=Fal
                 e = dict(n=n, pic='res://../云/art/sand_town/凉沟/走一遍/' + n + '.png', size=q['大小'], cells=q['格'], at=q['沟'], z=q['over'], ms=100); m.G['anim' if q['格'] > 1 else 'still'].append(e)
         if not 旧:
             m.G['far'][:] = 远处(m, T or 0.)
+            for q in m.G['front']:                                    # 沟底前景叶边改过的，待审
+                f = 夹 / '沟30叶子' / (q['n'].removeprefix('沟底_') + '.png')
+                if f.exists() and q['n'].startswith('沟底_'): im = Image.open(f).convert('RGBA'); b = im.getbbox(); t_ = Path(tempfile.gettempdir()) / 'newlook/lianggou' / (q['n'] + '.png'); t_.parent.mkdir(parents=True, exist_ok=True); im.crop(b).save(t_); q.update(pic='res://' + str(t_), size=[b[2] - b[0], b[3] - b[1]], at=[{'10': -60, '12': 629}[f.name[:2]] + b[0], {'10': 2259, '12': 2277}[f.name[:2]] + b[1]]); m.FRONT.add(q['pic'])
         if 净: m.person = lambda: (Image.new('RGBA', (1, 1)), 0, 0)
         else: a, u, v = W.人(m, dict(脚=[x, y]), P); m.person = lambda: (m.dye(Image.fromarray(a), '近') if m.night else Image.fromarray(a), x - u, y - v)
         return m.shot().convert('RGB')

@@ -4,7 +4,7 @@ extends Node2D
 ## 图 → art/newlook/flood/，../云/tools/sand_town/大秤/渠尾涨水.py 出的（烤、件）。声音 → tools/flood_sfx.py。law.gd 建，挂在区域底下，坐标是镇坐标。
 ##
 ## 先后：小螃蟹往石墩上爬 → 半秒后吼起来，顶上滴水、渠面起纹 → 一秒半后浪头过梯脚 → 满三秒多，退干。它打瞌睡那口不吼，浪也不来；它没了，再也不来。
-## 往东被赶上：越过身后那块，冲回再往西一块，趴到水退干。连着冲了三回，第四回只冲到身后那块。水满着从石墩边上迈下去，只是给顶回来。
+## 往东被赶上：越过身后那块，冲回再往西一块，趴到水退干；第二回起，趴 early 秒以后按键就起来，站在石墩上等。连着冲了三回，第四回只冲到身后那块。水满着从石墩边上迈下去，只是给顶回来。
 ## 往西被赶上：漂到下一块石墩，脚一沾就接着走。
 ## 被卷着的样子问 look.washed("roll" / "hop" / "lie" / "up")。
 ## 头一次从东头（水窖后门）来：走到路口自己站住，往西看一回，镜头跟着带过去，看完了再还给她。不拦路，没有墙。
@@ -16,6 +16,7 @@ const WET := Color8(38, 22, 20)
 const SHINE := Color8(120, 116, 88)
 const DROP := Color8(214, 200, 160)
 const FULL := -1133.0
+const NOD := 0.4                         # 趴着的时候按键，撑起来甩水几秒（「up」的头四格）
 const PUDDLES: Array[Vector2i] = [Vector2i(724, 15), Vector2i(812, 24), Vector2i(893, 9), Vector2i(1003, 19), Vector2i(1088, 28), Vector2i(1171, 12), Vector2i(1222, 17), Vector2i(1309, 22), Vector2i(1398, 11), Vector2i(1463, 26), Vector2i(1576, 14)]
 
 var law: Node
@@ -195,7 +196,7 @@ func _take(p: CharacterBody2D, f: Vector2) -> void:
 	var behind: int = 0
 	for k: int in all.stones.size(): if float(all.stones[k][0]) <= f.x: behind = k
 	var edge: float = f.x - float(all.stones[behind][1])
-	_her = {"st": "roll", "t": 0.0, "to": behind, "x": f.x, "y": f.y, "lie": false, "from": f, "wait": 0.0}
+	_her = {"st": "roll", "t": 0.0, "to": behind, "x": f.x, "y": f.y, "lie": false, "from": f, "wait": 0.0, "nod": 9.0}
 	if behind < 3 and _side <= behind:                                         # 往东
 		if edge < float(all.back) and _past(f.x) > 160.0: _her.st = "hop"         # 水早就满了，自己迈下来的
 		else:
@@ -241,7 +242,13 @@ func _carry(dt: float) -> void:
 					_let_go()
 					return
 		"lie":
-			if h.t >= float(h.wait):
+			var up: bool = washed_n > 1 and h.t >= float(all.early) and (p._held("left") or p._held("right") or p._held("jump") or p._held("hide"))      # 石墩淹不着，水满着走下去也只是给顶回来
+			for a: String in ["left", "right", "up", "down", "jump", "hide"]:                          # 还起不来：撑起来甩甩水，又趴下
+				if h.nod < NOD + 0.25 or up or float(h.wait) - h.t < NOD or not p._tapped(a): continue
+				h.nod = 0.0
+				law.sfx("pat")
+			h.nod += dt
+			if h.t >= float(h.wait) or up:
 				_go("up")
 				_voice("flood_shake")
 		"up":
@@ -253,7 +260,7 @@ func _carry(dt: float) -> void:
 	p.look.tick(dt)
 
 func _pose(look: Node2D) -> void:
-	if look.has_method("washed"): look.washed(str(_her.st))
+	if look.has_method("washed"): look.washed("up" if _her.st == "lie" and _her.nod < NOD else str(_her.st))
 
 func _let_go() -> void:
 	var p: CharacterBody2D = main.player

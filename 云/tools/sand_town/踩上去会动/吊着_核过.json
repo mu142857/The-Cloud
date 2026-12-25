@@ -9,24 +9,29 @@
   "d84f98e15e"
  ],
  "sand_huaishu/piao": [
-  "3265ebdc25"
+  "3265ebdc25",
+  "a93c9b5428"
  ],
  "sand_huaishu/bank": [
   "f2dfe3b346"
  ],
  "sand_huaishu/liang": [
+  "1ff5ea05b1",
   "84e6b94cd7"
  ],
  "sand_huaishu/tuo": [
+  "7ce3368044",
   "80da91bfc5"
  ],
  "sand_huaishu/shu": [
-  "0e87604024"
+  "0e87604024",
+  "10fb8b5667"
  ],
  "sand_zhenxi/che": [
   "8cd39555ee"
  ],
  "sand_yaopo/pu": [
+  "ae5c953dd6",
   "b01b3fc098"
  ],
  "sand_yaopo/peng": [
@@ -51,7 +56,8 @@
   "181e2b7aba"
  ],
  "sand_ji_s4/liang2": [
-  "509346e8e9"
+  "509346e8e9",
+  "c79117daf0"
  ],
  "sand_ji_x2/xin": [
   "1edbc78dc2"
@@ -60,6 +66,7 @@
   "f37392a67a"
  ],
  "sand_ji_x3/bie": [
+  "3d393902c9",
   "5d95938ea4"
  ],
  "sand_ji_x4/cha": [

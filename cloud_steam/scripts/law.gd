@@ -71,6 +71,8 @@ var nests: Dictionary = {}       # 哪只飞碟 → 它的窝（nest.gd）；窝
 var risen: Array[String] = []    # 今天早上已经醒过的飞碟。每个早上只醒一次
 var jar_show: Node2D             # 赶集路的罐蟹（jar_show.gd），演过就没有了
 var pickings: Node2D             # 三处偷（pickings.gd），没有就照平常算
+var _startled: Node2D            # 她正抬头看哪只飞碟
+var _startle: float = 0.0        # 还看几秒
 var cue := "plain"               # 那一下他看不看得见：blind / plain / stare。包拉开的头一秒演出来
 var edge := 0.75                 # 选「偷」那一下他走神几成
 var at_stall := {}                   # 正在哪个摊前
@@ -424,6 +426,10 @@ func choked() -> bool:
 func napping() -> bool:
 	return is_instance_valid(drinker) and drinker.napping()
 
+## 哪只飞碟的灯正到 x（世界坐标）那儿：摊主缩着、眼睛不看摊子（drone.gd 的 looms）
+func looming(x: float) -> bool:
+	return drones.any(func(d: Variant) -> bool: return is_instance_valid(d) and d.looms(x))
+
 ## 大喝水的这会儿是不是在吼：一口气九秒半，最后四秒。要挑它吼的时候做的事都问这个（小耳朵、短井的梯子）
 func roaring() -> bool:
 	if _breath.is_empty(): _breath = EARS.book().breath
@@ -583,6 +589,7 @@ func _physics_process(dt: float) -> void:
 		_icons.queue_redraw()
 		_desks.queue_redraw()
 	if game: _watch_thief()
+	_look_up(dt)
 	_desk(dt)
 	if main.busy or main.player.frozen or main.player.state != "ground" or main.player.locked: return
 	if not main.player.tapped("interact"): return
@@ -932,7 +939,7 @@ func _over_desk(t: Dictionary) -> Node2D:
 		if is_instance_valid(d) and str(d.rule.get("seize", "")) == t.zone and x > d.home.x + float(d.rule.from) - 70.0 and x < d.home.x + float(d.rule.to) + 70.0: return d
 	return null
 
-## 少了东西：它下一趟灯扫到桌子就停住，数一遍。拿过一回以后，到睡觉以前每一趟都在桌子上头多停一会儿。铜铃谁拿都响，它马上回头看，背着飞的掉头过来
+## 少了东西：它下一趟灯扫到桌子就停住，数一遍。拿过一回以后，到睡觉以前每一趟都在桌子上头多停一会儿。铜铃谁拿都响，它马上回头看，背着飞的掉头过来；西街那只巡街的时候，少哪一件都掉头赶回来（missed）
 func _mind(t: Dictionary, dt: float) -> void:
 	var d: Node2D = _over_desk(t)
 	if d != null: d.guard(t.rect.get_center().x, wary and not eco.on_table(t.key).is_empty(), not eco.on_table(t.key).is_empty())
@@ -948,6 +955,7 @@ func _mind(t: Dictionary, dt: float) -> void:
 		if t.bell:
 			d.look_back(t.rect.get_center(), 1.3)
 			d.turn_back(t.rect.get_center().x)
+		d.missed(t.rect.get_center())
 	if t.bell: noise(Vector2(t.rect.get_center().x, t.rect.end.y), 170.0)
 	t.bell = false
 
@@ -1058,8 +1066,32 @@ func _draw_icons() -> void:
 # ================================================================ 摊子：走近 → 说话 → 买 / 偷
 func stall_here() -> Dictionary:
 	var f: Vector2 = main.player.feet()
+	if _lamp(f) != null: return {}                    # 灯快到了，先躲
 	for s in stalls: if absf(f.x - s.stand) < 18.0 and absf(f.y - s.y) < 12.0: return s
 	return {}
+
+## 哪只飞碟的灯快到 feet、或者正照着
+func _lamp(feet: Vector2) -> Node2D:
+	for d: Variant in drones: if is_instance_valid(d) and d.nears(feet): return d
+	return null
+
+## 睡过一觉以后，偷过的摊子在哪（世界 x，她站的地方）。飞碟飞过去还要回头看一眼
+func marked() -> Array[float]:
+	var out: Array[float] = []
+	if int(main.memory.get("slept", 0)) <= 0 or not is_instance_valid(pickings): return out
+	for s: Dictionary in stalls: if pickings.wise(str(s.owner)): out.append(float(s.stand))
+	return out
+
+## 站在摊前，灯来了：菜单自己合上，她抬头看它
+func _look_up(dt: float) -> void:
+	if talk != null and not at_stall.is_empty():
+		var d: Node2D = _lamp(main.player.feet())
+		if d != null:
+			talk.shut()
+			_startled = d
+			_startle = 0.9
+	_startle = maxf(_startle - dt, 0.0)
+	if _startle > 0.0 and is_instance_valid(_startled) and main.player.look.has_method("gaze"): main.player.look.gaze(_startled.eye)
 
 ## 走到摊前站好，镜头滑到两个人中间，摊主开口。整个过程街上的人照样走
 func open_stall(s: Dictionary) -> void:

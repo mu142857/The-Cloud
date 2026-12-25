@@ -37,12 +37,12 @@ def tube(s, pts, R, creases, r=7, bow=1.6, sh=None):
     return m
 def worm(p, back):
     """尺叔的身子。back：先画的那层（身子、头），返回画布；胳膊和布另外叠"""
-    s = S(80, 68); hx, hy = p['head']; b = p['breath']; sw = p['sway']; nx, ny = 34+(hx-40)*.45, 38+b+(hy-27)*.35
+    s = S(80, 68); hx, hy = p['head']; b = p['breath']; sw = p['sway']; nx, ny = p.get('neck') or (34+(hx-40)*.45, 38+b+(hy-27)*.35); sl = p.get('slim', 0)
     # 披肩后摆，垂在凳子后头，比身子慢半拍
     v(s, f'{nx-4},{ny-6} {27-sw*.3},{39+b} {22-sw*.8},{47+b*.5} {19.5-sw},{56} {21.5-sw},58.6! {24.6-sw*.8},57! {27-sw*.6},58.8! {31},56 34,46', SHAWL, 6)
     for a in ((f'{nx-6},{ny} {25-sw*.5},46 {23.6-sw*.9},56', 0), (f'{nx-2},{ny+2} {29-sw*.3},48 {27.4-sw*.6},57', 0), (f'{nx-5},{ny+1} {26.4-sw*.5},47 {25-sw*.8},55', 3)): s.line(s.a, a[0], SHAWL[a[1]])
     # 身子一整条：脖子 → 肚子坐在凳上 → 从凳沿淌下去 → 尾巴在地上往前卷起一个尖
-    q = p['tail']; tube(s, f'{nx},{ny},6.6 {32.4},{44.6+b*.6},8.6 35.6,47,8.2 42.4,51,6.6 45.6,57.4,5.8 51,59.4,4.2 56.4,{58.6-q*.3},3 {59.6-q*.2},{54.6-q},1.7', WORM, (.12, .26, .40, .53, .64, .74, .83, .91), 8)
+    q = p['tail']; tube(s, f'{nx},{ny},{6.6-sl*1.2} {32.4+sl*2},{44.6+b*.6},{8.6-sl*1.6} 35.6,47,8.2 42.4,51,6.6 45.6,57.4,5.8 51,59.4,4.2 56.4,{58.6-q*.3},3 {59.6-q*.2},{54.6-q},1.7', WORM, (.12, .26, .40, .53, .64, .74, .83, .91), 8)
     s.erase(np.arange(68)[:, None]+np.zeros((68, 80), int) > 63)
     # 肚皮浅一档，一节一小块；底下一排圆短的小脚，两只踩地，两只悬着
     for x, y, w in ((40.4, 45.4, 2.2), (45, 49.6, 2.2), (48.6, 54.4, 1.8)): s.fill(s.blob(f'{x-w},{y+b*.4} {x},{y-w+b*.4} {x+w},{y-.4+b*.4} {x+w*.4},{y+w+b*.4}') & s.a, BELLY[2])
@@ -54,8 +54,9 @@ def worm(p, back):
 def wormhead(s, p):
     hx, hy = p['head']; e = p['eyes']; g = p['gaze']; f = p['feel']; t = p['chew']
     # 两根触角，后头的先画
-    lm(s, f'{hx+1},{hy-7},1.2 {hx+2-f*.4},{hy-11},1 {hx+5-f},{hy-13.4},1 {hx+7-f*1.2},{hy-12},1.3', WORM[1:4], 2)
-    lm(s, f'{hx-4},{hy-6.4},1.3 {hx-5-f*.4},{hy-11},1.1 {hx-3-f},{hy-14.6},1.1 {hx-.4-f*1.3},{hy-14},1.5', WORM[1:5], 2)
+    if p.get('ant'): k = p['ant']; lm(s, f'{hx+1},{hy-7},1.3 {hx+2.4},{hy-10},1.1 {hx+4.6+k},{hy-13},.9', WORM[1:4], 2); lm(s, f'{hx-3},{hy-7},1.5 {hx-3.4},{hy-11},1.3 {hx-4.6-k},{hy-15.4},1', WORM[1:5], 2)
+    else: lm(s, f'{hx+1},{hy-7},1.2 {hx+2-f*.4},{hy-11},1 {hx+5-f},{hy-13.4},1 {hx+7-f*1.2},{hy-12},1.3', WORM[1:4], 2)
+    0 if p.get('ant') else lm(s, f'{hx-4},{hy-6.4},1.3 {hx-5-f*.4},{hy-11},1.1 {hx-3-f},{hy-14.6},1.1 {hx-.4-f*1.3},{hy-14},1.5', WORM[1:5], 2)
     H = v(s, f'{hx-9.4},{hy+1} {hx-8},{hy-5.4} {hx-1.6},{hy-8.6} {hx+5.6},{hy-6.6} {hx+9.4},{hy-1} {hx+9},{hy+4.4} {hx+4.6},{hy+7.8} {hx-3.4},{hy+7.6} {hx-8},{hy+5}', WORM, 9, sh=WORM[0], bias=.03)
     # 脸：腮帮子一块暖的，嘴边一块浅的，眼窝压一档，额头和鼻梁各一小块亮
     s.cut(H, f'{hx-4.4},{hy+1.6} {hx-1.4},{hy+.6} {hx+1},{hy+2.6} {hx-.4},{hy+5} {hx-3.8},{hy+4.6}', '#c98a66'); s.cut(H, f'{hx-3.4},{hy+2} {hx-1.4},{hy+1.6} {hx-.8},{hy+3} {hx-2.8},{hy+3.6}', '#d89c72')
@@ -146,7 +147,9 @@ BITS = {
  7: lambda s: rag(s, '45,40 50,39 56,41 61,46 64,52 63,58! 58,57 56,59.6! 53,54 49,48 45,45', [('47,42 53,44 57,50 59.6,57', 2), ('49,45 53,50 56,58', 1), ('53,41 58,45 61.4,51', 5)], '55,44 58,48 60,53 57,50'),
  8: lambda s: rag(s, '45.6,41! 51,42.4 58,41! 59.4,46 58.4,52! 52,53 46,52!', [('52,43 52.4,48 51.6,53', 1), ('47,46 51,47.4', 2), ('46.4,50.6 52,51.6 58,50.6', 2)], '53.6,44 57,43.6 57,49 54,49.4'),
  9: lambda s: rag(s, '47,41.4! 52,42 57,41! 57.6,46 56.8,49.6! 52,50.4 47.4,49.8!', [('47.4,45.4 52,46.4 57,45', 1), ('52,43 52,46', 2)]),
- 10: lambda s: rag(s, '47,44! 52,43.4 57.6,44! 58,46.4 57,48.8! 52,49.4 47,48.8!', [('47,46.6 52,47 57.6,46.4', 1)])}
+ 10: lambda s: rag(s, '47,44! 52,43.4 57.6,44! 58,46.4 57,48.8! 52,49.4 47,48.8!', [('47,46.6 52,47 57.6,46.4', 1)]),
+        # 11 团起来搂在胸口，底下漏出一角
+        11: lambda s: rag(s, '38,40 41,36.4 46,35.4 50,37.6 51.4,42 50,46.6 51.6,51 50.4,55.4! 47,52.6 44.6,54! 42,50 38.6,46.6', [('40,41 44,43 50,40', 2), ('42,37.6 45.4,40.4 49,38.4', 1), ('46,45 47,49 49.6,54', 2), ('42.6,46 44.4,49 45,53', 1), ('44,37 47,37 49,39.4', 5)], '43,40 47,41 48.6,44 44.6,44.6')}
 def SH(y, sag, lag, hem, curl, puff, tall, x0=31, x1=61): return Sheet_((x0, y), (x1, y), sag, lag, hem, curl, puff, tall)
 UP_ = dict(head=(41, 31), eyes='-', near=None); LOW = dict(head=(45, 46.4), eyes='O', chew=0, breath=1)
 CHI = [dict(near=((38, 50), (45.4, 43)), far=((47, 47.6), (57.4, 42)), pin=1, bit=0), dict(near=((38.6, 49.4), (47.2, 40.4)), far=((47, 46), (57, 40)), pin=1, bit=1, chew=1, feel=.6, sway=.4, brow=1), dict(near=((38, 50), (45.4, 46.8)), far=((48, 47.8), (58.4, 46.4)), pin=1, bit=2, head=(41, 28.4), breath=.6, eyes='s', feel=-.4),
@@ -339,15 +342,21 @@ def cui(p=None):
     L.append(h)
     # 菜叶帽子：一整片，中间一根粗筋，叶边打着卷，盖在两只眼睛后头
     if tr: X -= 2.6; Y -= 1.4
-    c = ly(); lf = v(c, f'{X-13-f*1.2},{Y-3+f*1.8} {X-11.4-f*.4},{Y-8+f*.6} {X-6},{Y-12.6} {X},{Y-14.4-abs(f)*.3} {X+6},{Y-13.4} {X+10+f*.5},{Y-11.4+f*.7} {X+13+f},{Y-8.4+f*1.8} {X+11},{Y-7.8+f*1.4} {X+8.4},{Y-9.4+f*.4} {X+5},{Y-10} {X},{Y-9.4} {X-5},{Y-7.4} {X-8.4},{Y-4.6+f*.6} {X-10.4-f*.6},{Y-1.8+f*1.6}', LEAF, 6, bias=.02)
-    c.line(lf, f'{X-11.6-f*.6},{Y-4.4+f} {X-6},{Y-9.8} {X},{Y-12} {X+6},{Y-11.8} {X+11.4+f*.6},{Y-9.4+f}', LEAF[4])
-    for a_ in ((-6, -10, -8.4, -11), (0, -12, -1.6, -14), (0, -12, 2, -10), (5, -11.8, 5.4, -13.4), (-6, -9.8, -5, -7.6)): c.line(lf, f'{X+a_[0]},{Y+a_[1]} {X+a_[2]},{Y+a_[3]}', LEAF[1])
+    c = ly(); g_ = p.get('hood', 0); k_ = p.get('peep', 0)
+    if g_:                                                                                            # 两手拽着叶边往下拉：叶子兜住整个头，边上垂下来几个尖
+        U = Y+g_*4-4; lf = v(c, f'{X-13.6},{U+3} {X-13},{U-4} {X-8},{U-10} {X-1},{U-13} {X+6},{U-12.4} {X+12},{U-8-k_*1.5} {X+15.4},{U-1-k_*2.2} {X+14.6+k_*.6},{U+4-k_*2.8} {X+11},{U+7.4-k_*4} {X+7.4},{U+4.6-k_*3} {X+3},{U+8.6-k_*3} {X-2},{U+5.4-k_} {X-6},{U+9} {X-9.6},{U+5} {X-13},{U+8.4}', LEAF, 7, bias=.02)
+        c.line(lf, f'{X-9},{U+4} {X-6},{U-5} {X},{U-10} {X+7},{U-8.4-k_*.6} {X+12},{U-1-k_}', LEAF[4])
+        for a_ in ((-7.6, -2, -12, -1.4), (-6, -5, -9, -9), (-2.6, -8.6, -3.4, 1.4), (4, -9.2, 6.4, -1), (9.4, -5, 8.6, 3), (3, -10, 5.4, -11.8)): c.line(lf, f'{X+a_[0]},{U+a_[1]-k_*(a_[0] > 0)} {X+(a_[0]+a_[2])/2+.8},{U+(a_[1]+a_[3])/2-k_*(a_[0] > 0)} {X+a_[2]},{U+a_[3]-k_*3*(a_[0] > 0)}', LEAF[1])
+    else: lf = v(c, f'{X-13-f*1.2},{Y-3+f*1.8} {X-11.4-f*.4},{Y-8+f*.6} {X-6},{Y-12.6} {X},{Y-14.4-abs(f)*.3} {X+6},{Y-13.4} {X+10+f*.5},{Y-11.4+f*.7} {X+13+f},{Y-8.4+f*1.8} {X+11},{Y-7.8+f*1.4} {X+8.4},{Y-9.4+f*.4} {X+5},{Y-10} {X},{Y-9.4} {X-5},{Y-7.4} {X-8.4},{Y-4.6+f*.6} {X-10.4-f*.6},{Y-1.8+f*1.6}', LEAF, 6, bias=.02)
+    g_ or c.line(lf, f'{X-11.6-f*.6},{Y-4.4+f} {X-6},{Y-9.8} {X},{Y-12} {X+6},{Y-11.8} {X+11.4+f*.6},{Y-9.4+f}', LEAF[4])
+    for a_ in () if g_ else ((-6, -10, -8.4, -11), (0, -12, -1.6, -14), (0, -12, 2, -10), (5, -11.8, 5.4, -13.4), (-6, -9.8, -5, -7.6)): c.line(lf, f'{X+a_[0]},{Y+a_[1]} {X+a_[2]},{Y+a_[3]}', LEAF[1])
     if tr: X += 2.6; Y += 1.4
     h.cast(c.a, TOAD[1], 0, 1); L.append(c)
     if flip:
         for z in (h, c): t = int(round(X*2)); src = np.clip(t-np.arange(80), 0, 79); z.a = z.a[:, src]; z.rgb = z.rgb[:, src]
     if p['item']: I_ = item()
     if p['item'] and p['item'] != 'bowl2': L.append(I_)
+    if g_: s = ly(); arm(s, f'42,{Y+10.6},2.8 {p["far"][0][0]},{p["far"][0][1]},2.4 {p["far"][1][0]},{p["far"][1][1]},1.9', TOAD[:5], 4, sh=TOAD[0]); hand(s, *p['far'][1], TOAD[:5]); L.append(s)
     s = ly(); arm(s, f'34,{Y+11.4},3 {p["near"][0][0]},{p["near"][0][1]},2.6 {p["near"][1][0]},{p["near"][1][1]},2', TOAD, 5, sh=VEST[0]); hand(s, *p['near'][1], TOAD); L.append(s)
     if p['spray']:                                                                                    # 一口水：近嘴是一股，出去散成一团，边上毛的
         z = ly(); r_ = np.random.default_rng(int(p['spray']*10)); x0, y0 = X+11.4, Y+.4; n = p['spray']; k_ = 7+n*6; v(z, f'{x0},{y0-1} {x0+k_*.5},{y0-2.4-n} {x0+k_},{y0-3-n*1.4} {x0+k_+2.4},{y0+1} {x0+k_*.9},{y0+5+n*2} {x0+k_*.45},{y0+3+n} {x0},{y0+1.4}', ['#d9c8b0', '#e8dcc8', '#f3e8d4', '#fdf4e2'], 4); g_ = np.mgrid[0:68, 0:80][1]; z.a &= (r_.random((68, 80)) > (g_-x0)/(k_+6)*.85); L.append(('布', z))
@@ -397,9 +406,10 @@ def han(p=None):
     # 帽子：一只旧罐子的盖，磕掉一个角，正好扣在头上。睡着了往前滑，盖住眼睛
     k = p['hat']; c = ly(); V_ = lambda q: rot(q, th*.9+k*7, X-1, Y-3, 0, -p['hop']); m = v(c, V_(f'{X-8.4},{Y-4.4} {X-7},{Y-7} {X-3},{Y-9.2} {X+2},{Y-9} {X+5.6},{Y-6.8} {X+7.2},{Y-4}! {X+4.6},{Y-3.6} {X+3.4},{Y-4.6}! {X+2},{Y-3.4} {X-3},{Y-3.2}'), JARC, 4, light=(.42, -.8)); u_ = v(c, V_(f'{X-2.4},{Y-8.2} {X-2.4},{Y-10.4} {X-.6},{Y-11} {X+1.2},{Y-10.2} {X+1.2},{Y-8.2}'), JARC[1:], 2, light=(.42, -.8))
     c.line(m, V_(f'{X-7.4},{Y-5.4} {X-1},{Y-5} {X+6},{Y-5}'), JARC[1]); c.cut(m, V_(f'{X-5.4},{Y-6} {X-3},{Y-8} {X-1.6},{Y-7.4} {X-3.4},{Y-5.8}'), STRAW[1]); h.cast(c.a, SKIN[1], 0, 1)
+    if p.get('tuck'): L.insert(1 if p['tuck'] == 1 else 0, h); L.append(c); h = c = None
     if p['turn']:
         for z_ in (h, c): t = int(round(X*2)); src = np.clip(t-np.arange(80), 0, 79); z_.a = z_.a[:, src]; z_.rgb = z_.rgb[:, src]
-    L += [h, c]
+    if h: L += [h, c]
     s = ly(); arm(s, f'38.6,{43+b*.5},3.4 42.4,51,3 {HOLD[0]-1.6},{HOLD[1]+1.4},2.3', SKIN, 5, sh=PLAS[0]); paw(s, HOLD[0]-.6, HOLD[1]+1, SKIN); L.append(s); return L
 HAN = [ # 0～3 打盹，头一点一点　4 5 一沉　6 惊醒　7 回头　8 看前面　9～11 数罐子　12 又睡着
     dict(head=(44, 37), hat=1, tilt=8), dict(head=(44.4, 38.6), hat=1.4, tilt=12, breath=.4), dict(head=(44.4, 40.2), hat=1.8, tilt=18, breath=.8, mouth=1), dict(head=(44, 38), hat=1.2, tilt=10, breath=.2),
@@ -619,7 +629,7 @@ def gek(p=None):
     # 远的那条腿、那只手
     s = ly(); lm(s, f'37,{52+d},4 43.4,54.6,3 41.6,60.6,2', GEK[:4], 4); foot(s, 42, GEK[:4]); L.append(s)
     def armof(a, q, R, sd, sh=None): s = ly(); dist = np.hypot(q[0]-a[0], q[1]-a[1]); m = bend(a, q, max(14, dist*1.2), sd); arm(s, f'{a[0]},{a[1]},2.8 {m[0]:.2f},{m[1]:.2f},2.1 {q[0]},{q[1]},1.6', R, 4, sh=sh); hand(s, *q, R, -14 if q[1] < a[1]+6 else 12); return s
-    if p['point'] is None: L.append(armof((42+b, 41+d), p['far'], GEK[:4], 1))
+    if p['point'] is None and not p.get('mum'): L.append(armof((42+b, 41+d), p['far'], GEK[:4], 1))
     # 身子：细长的梨形，背上一道道深斑
     s = ly(); M = v(s, f'{26+b*.1},{52+d} {27.4+b*.4},{45+d} {31+b*.8},{38+d} {36+b},{35.4+d} {42+b},{36.6+d} {44.4+b*.9},{42+d} {44.6+b*.4},{49+d} 42,{55+d*.4} 35,57 28.6,56', GEK, 8, bias=.02)
     for q in (f'{29+b*.7},{40+d} {33+b*.8},{41+d} {34+b*.8},{43.4+d} {28+b*.5},{43+d}', f'{26.6+b*.3},{47+d} {31+b*.5},{47.6+d} {31.6+b*.4},{50.6+d} {26+b*.2},{50.2+d}', f'27,{53.6+d*.6} 31,53.4 32,55.4 28.6,56'): s.cut(M, q, BAND[1])
@@ -635,7 +645,7 @@ def gek(p=None):
     h.cut(H, r3(f'{X-8},{Y-2.6} {X-5.6},{Y-5.6} {X-4.4},{Y-4.6} {X-6},{Y-.6} {X-8.4},{Y+.4}'), BAND[1]); h.cut(H, r3(f'{X-6.6},{Y+1.6} {X-4},{Y+.4} {X-3},{Y+1.6} {X-5.4},{Y+3.2}'), BAND[2]); h.cut(H, r3(f'{X-.6},{Y-7} {X+2.4},{Y-7} {X+1.6},{Y-5.6} {X-.2},{Y-5.8}'), BAND[1]); h.cut(H, r3(f'{X+6.4},{Y-3} {X+7.8},{Y-2.2} {X+7},{Y-.4} {X+6},{Y-.8}'), BAND[2]); h.line(H, r3(f'{X+8.6},{Y-.4} {X+9},{Y-.2}'), BAND[0])
     if not m: h.line(h.a, r3(f'{X+9.6},{Y+1.8} {X+4},{Y+2.6} {X-2},{Y+3.2} {X-5},{Y+1.2}'), '#5a2c26')
     ex, ey = (int(round(float(q))) for q in r3(f'{X+1},{Y-3}').split(',')); z = z0 = {'k': BAND[0], 'g': '#d88a34', 'y': '#f6c458', 'w': '#fff0c8', 'd': '#241614'}
-    E_ = {1: '.kkkkk./kyyywdk/kgggddk/kgggddk/kkgggkk/.kkkkk.', 0: '.kkkkk./kyywdyk/kggddgk/kggddgk/kkgggkk/.kkkkk.', -1: '.kkkkk./kdwyyyk/kddgggk/kddgggk/kkgggkk/.kkkkk.'}[p['gaze']] if not p['shut'] else '......./.kkkkk./kkkkkkk/kgddggk/kkgggkk/.kkkkk.'
+    E_ = {2: '.kkkkk./kywddyk/kyyddyk/kggyggk/kkgggkk/.kkkkk.', 1: '.kkkkk./kyyywdk/kgggddk/kgggddk/kkgggkk/.kkkkk.', 0: '.kkkkk./kyywdyk/kggddgk/kggddgk/kkgggkk/.kkkkk.', -1: '.kkkkk./kdwyyyk/kddgggk/kddgggk/kkgggkk/.kkkkk.'}[p['gaze']] if not p['shut'] else '......./.kkkkk./kkkkkkk/kgddggk/kkgggkk/.kkkkk.'
     h.px(ex-3, ey-3-p['wide'], WIDE if p['wide'] else E_, z)
     if p['lick']: q = p['lick']; lm(h, r3(f'{X+8.4},{Y+1.8},1.3 {X+11.4},{Y-1.6},1.4 {X+8.6},{Y-6-q*.6},1.5 {X+3+(1-q)*3},{Y-3.8},1.8'), ['#a04a48', '#c4685e', '#dc8a7a'], 2)
     if p['yaw']:                                                                                       # 1 偏过来一点 2 脸正对着我们 3 偏到那边（1 翻过去）；side：眼珠子往哪边，1 右 -1 左 0 正中
@@ -645,17 +655,19 @@ def gek(p=None):
         for z in (('-2,-6.8 2,-6.8 1.2,-4.6 -1.2,-4.6', '-9,1 -7.6,.4 -6.6,2 -8,3', '9,1 7.6,.4 6.6,2 8,3') if f == 2 else ('-8.6,-2.6 -6.2,-5.6 -5.6,-3.6 -7,-.6 -8.8,.4', '2.6,-6.8 5,-6 4.4,-4.6 2.6,-5', '-7,1.4 -4.8,.6 -4,1.8 -6,3')): h.cut(H, o(z), BAND[1])
         for z in (('-1.6,-.4 -1.4,0', '1.6,-.4 1.4,0') if f == 2 else ('5.6,-.2 5.8,.1', '8.4,-.4 8.4,0')): h.line(H, o(z), BAND[0])
         h.cut(H, o('-1.4,-3.6 1.4,-3.6 1.8,-1.4 0,-.8 -1.8,-1.4' if f == 2 else '4,-3.6 6.4,-3.4 7.4,-1.4 5.4,-1.4'), GEK[5])
-        big = {1: '.kkkkk./kyyywdk/kgggddk/kgggddk/kkgggkk/.kkkkk.', 0: '.kkkkk./kyywdyk/kggddgk/kggddgk/kkgggkk/.kkkkk.', -1: '.kkkkk./kdwyyyk/kddgggk/kddgggk/kkgggkk/.kkkkk.'}[e]; small = {1: '.kkk/kywd/kgdd/kgdd/.kkk', 0: '.kkk/kwdy/kddg/kddg/.kkk', -1: '.kkk/wdyy/ddgg/ddgg/.kkk'}[e]
+        big = {2: '.kkkkk./kyddwyk/kyddyyk/kggyggk/kkgggkk/.kkkkk.', 1: '.kkkkk./kyyywdk/kgggddk/kgggddk/kkgggkk/.kkkkk.', 0: '.kkkkk./kyywdyk/kggddgk/kggddgk/kkgggkk/.kkkkk.', -1: '.kkkkk./kdwyyyk/kddgggk/kddgggk/kkgggkk/.kkkkk.'}[e]; small = {2: '.kkk/kddw/kddy/kggg/.kkk', 1: '.kkk/kywd/kgdd/kgdd/.kkk', 0: '.kkk/kwdy/kddg/kddg/.kkk', -1: '.kkk/wdyy/ddgg/ddgg/.kkk'}[e]
         for (x, y), M_ in ((((-6, -3.6), big), ((6, -3.6), big)) if f == 2 else (((8, -3.8), small), ((-.6, -3.4), big))): x, y = (int(round(float(c))) for c in o(f'{x},{y}').split(',')); M_ = {small: M_, big: WIDE if e < 0 else WIDER}[M_] if p['wide'] else M_; h.px(x-len(M_.split('/')[0])//2, y-3-p['wide'], M_, z0)
         if p['yaw'] == 3: t = int(round(X*2))-1; src = np.clip(t-np.arange(80), 0, 79); h.a = h.a[:, src]; h.rgb = h.rgb[:, src]
     if p['turn']: t = int(round(X*2))-1; src = np.clip(t-np.arange(80), 0, 79); h.a = h.a[:, src]; h.rgb = h.rgb[:, src]
     L.append(h)
+    if p.get('mum'): z = armof((42+b, 41+d), p['far'], GEK[:4], 1, GEK[0]); h.cast(z.a, GEK[0], 0, 1); L.append(z)
+    if p.get('thread'): s = ly(); (a_, c_), (e_, g_) = p['thread'], p['near']; lm(s, f'{a_},{c_},1.2 {(a_+e_)/2-.6},{(c_+g_)/2+1.6},.95 {e_+1},{g_},1.4', SYR, 2); L.append(s)
     if p['pull']:                                                                                      # 两手之间拉着的糖：中间细，坠下去，两头挂着
         (x0, y0), (x1, y1) = (p['near'][0]+2, p['near'][1]), (p['far'][0]+1, p['far'][1]); s = ly(); q = p['pull']; n = [(x0+(x1-x0)*k, y0+(y1-y0)*k+4*q*k*(1-k)*2.4, 1.7-1.0*np.sin(np.pi*k)*min(1, q)) for k in np.linspace(0, 1, 6)]; lm(s, ' '.join(f'{a:.2f},{c:.2f},{max(.95, e):.2f}' for a, c, e in n), SYR, 2); L.append(s)
     if p['point'] is not None:                                                                         # 数糖：胳膊肘坠着，小臂抬平，只伸一根指头，朝缸那边一下一下点
         s = ly(); (x0, y0), (x, y), a = (42+b, 42+d), p['far'], np.radians(p['point']); mx, my = (x0+x)/2-1.4, max(y0, y)+4.4; arm(s, f'{x0},{y0},2.8 {mx},{my},2.2 {x},{y},1.7', GEK, 4, sh=ROSE[0]); v(s, f'{x-2},{y-1.4} {x+.8},{y-1.8} {x+2},{y+.4} {x+.4},{y+2.2} {x-1.8},{y+1.6}', GEK[1:], 2)
         lm(s, f'{x+.6},{y+.8},1.1 {x+3*np.cos(a)},{y+3*np.sin(a)},.9 {x+6*np.cos(a)},{y+6*np.sin(a)},1.35', GEK[1:], 2); lm(s, f'{x+.6},{y+2},1 {x+2.4},{y+3},1', GEK[:4], 1); lm(s, f'{x-.6},{y-1.4},1 {x+.8},{y-3.2},.9', GEK[1:], 1); L.append(s)
-    L.append(armof((36.6+b, 41.4+d), p['near'], GEK, 1, ROSE[0])); return L
+    z = armof((36.6+b, 41.4+d), p['near'], GEK, -1 if p.get('mum') == 2 else 1, ROSE[0]); p.get('mum') and h.cast(z.a, GEK[0], 0, 1); L.append(z); return L
 LRP = {0: dict(head=(47, 29.6), lean=1.6, tilt=7, snout=3), 1: dict(yaw=1, side=1, head=(45, 28.8), lean=.9, snout=1.6), 2: dict(yaw=2, head=(39.6, 30.4), lean=-.4, dy=.6), 3: dict(yaw=3, side=-1, head=(34.6, 31), lean=-1.6, snout=1.6, tail=-1, sway=-1.6), 4: dict(turn=1, head=(32, 33.4), lean=-2.6, tilt=9, snout=3, tail=-1, sway=-2.6)}      # 看哪边，脖子就往哪边探
 LR = lambda i, **k: {**dict(near=(45, 47.4), far=(51, 45.6), pull=.7), **LRP[i], **k}; TB = lambda **k: {**dict(pole=2, pull=0, head=(43, 21.6), tilt=-8, mouth=2.4, lean=2.4, near=(49.6, 33), far=(60, 32.4), gaze=1), **k}; TC = lambda **k: {**dict(near=(42, 51), pull=0, head=(46.6, 24.4), tilt=9, lean=3, dy=.4, gaze=1), **k}
 TANG = [ # 0 1 拉糖　2 扭头看另一头　3 4 吸气　5 6 喊　7 喊完　8 9 舔眼睛
@@ -668,7 +680,10 @@ TANG = [ # 0 1 拉糖　2 扭头看另一头　3 4 吸气　5 6 喊　7 喊完�
     # 横过来挡着 17 甩 18 接住 19 往下一压 20 稳住　数糖 21 探头 22 23 24 点 25 愣住
     TB(pole=0, head=(43, 25), tilt=-4, mouth=1, near=(41, 37), far=(50, 31), lean=1), TB(), TB(near=(49.6, 34), far=(60, 34.4), head=(43.6, 22.4), tilt=-4, mouth=2.8, lean=3, dy=.6, tail=-1.6), TB(tail=1, mouth=2),
     TC(far=(61, 40), point=4), TC(far=(63.4, 41.4), point=26, tilt=12), TC(far=(60.6, 42), point=34, tilt=14, head=(46.4, 25.4)), TC(far=(61.6, 37), point=-20, tilt=6), dict(near=(43, 48), far=(55, 41), pull=0, head=(42.4, 25), tilt=-6, lean=-.6, mouth=.9, gaze=0, tail=2),
-    LR(0), LR(4)]      # 26 往右探着 27 往左探着
+    LR(0), LR(4),      # 26 往右探着 27 往左探着
+    # 听音乐盒，眯着眼跟着晃：28 晃到右 29 正中 30 晃到左
+    dict(near=(45.4, 47), far=(51.6, 45), pull=.6, head=(42.8, 29.2), tilt=15, lean=1.2, shut=1, tail=-1, sway=-.5), dict(near=(45, 47.6), far=(51, 45.8), pull=.8, head=(41, 27.6), tilt=3, shut=1),
+    dict(near=(44.4, 47.4), far=(50.4, 45.4), pull=.6, head=(39, 28.4), tilt=-10, lean=-1.2, shut=1, tail=1.4, sway=.5)]
 # ═════ 店嫂：车马店的，一只沙地仓鼠。腮帮子里永远存着粮，嚼着跟你说话；叉腰站着，抓草喂牛
 HAM = ramp(66, .056, [.36, .45, .55, .65, .74, .82], 20); HAMB = ramp(74, .034, [.58, .68, .77, .85, .91], 10); OLIVE = ramp(104, .032, [.40, .47, .55, .63, .71], -26); HAY = ramp(80, .076, [.50, .60, .70, .79, .87], 8); PAW = ramp(34, .058, [.50, .60, .70, .78], 14)
 def hay(s, x, y, w, h, k=1):
@@ -1130,6 +1145,32 @@ CONG = [ # 0 拽着　1 桥要拖他　2 被拖过去　3 往回坐　4 坐到�
     {**RF, 'brow': -.8}, {**RF, 'look': -5.4, 'sway': 13, 'shut': 1}, {**RF, 'look': 3.2, 'sway': -13, 'shut': 1}, {**RF, 'look': -4.4, 'sway': 8, 'shut': 0, 'mouth': 1},
     {**RF, 'look': -2, 'sway': -3, 'shut': 3, 'mouth': 1, 'grip': ('张', '攥'), 'hands': ((27, 46), RF['hands'][1]), 'elbows': ((31.6, 56), None)}, {**PT}, {**PT, 'hands': ((14, 41.4), RF['hands'][1]), 'elbows': ((23, 54.4), None), 'sway': 4, 'mouth': 0}, {**RF, 'look': -1, 'sway': 3, 'shut': 0, 'hands': ((44, 50.4), RF['hands'][1])},
     {**PK, 'look': 0, 'lean': 16, 'perk': .3, 'up': 1}, PK, {**PK, 'shut': 1, 'perk': .7}, {**PK, 'look': -1, 'lean': 18, 'up': -1.4, 'shut': 1, 'perk': .2, 'brow': 0, 'sway': 4}]
+# ═════ 飞碟来了：每人一小段，最后一格停住；灯走了先动眼睛再动身子。动作名：街上的人 bow / unbow（跟 air.hush 走），空着手的加 _bare；鼾叔尺叔 cower / uncower（跟 law.looming 走，缩着就看不见摊子，pickings.gd 认这个名字）
+CUI += [ # 14 抬眼一看，剩下半片叶子塞进嘴 15 抓住帽子两边 16 拉下来 17 停：一棵菜 18 前沿掀起一条缝 19 松手
+    dict(head=(39, 35.6), eyes='O', gaze=0, mouth=0, puff=.35, item=None, near=((35, 50), (44, 42)), far=((46, 49), (50, 42)), leaf=1),
+    dict(head=(38.6, 37), eyes='O', gaze=1, puff=.35, item=None, near=((27, 47), (26.6, 36)), far=((50, 47), (51, 35)), leaf=-1.6, lean=-1),
+    dict(head=(38, 40), hood=.6, item=None, near=((25, 50), (24.6, 41.6)), far=((51, 50), (52, 42)), lean=-1.6),
+    dict(head=(37.6, 41.6), hood=1.1, item=None, near=((24.4, 51.6), (23.6, 45)), far=((51.4, 51.6), (51.6, 45)), lean=-2),
+    dict(head=(37.6, 41), hood=.4, peep=4.2, eyes='o', gaze=1, item=None, near=((25.4, 51), (24.6, 45)), far=((50.4, 48), (51.6, 36.6)), lean=-2),
+    dict(head=(38.6, 37.6), eyes='o', gaze=1, mouth=3, item=None, near=((27, 48), (26.6, 38)), far=((50, 48), (51, 37)), leaf=1.8, lean=-1)]
+_in = dict(far=((43.4, 50.6), (47, 48.6)))
+HAN += [ # 13 醒了，只睁眼 14 脖子往回抽 15 进去了，帽子还在半空 16 停：罐盖堵着壳口 17 盖子底下一只眼 18 头探出来
+    dict(head=(44.2, 36), hat=.4, tilt=4, eyes='O', gaze=0), dict(_in, head=(41.4, 38), hat=.2, hop=2.4, tilt=-4, eyes='s', breath=-.4),
+    dict(_in, head=(40.4, 43), hat=.6, hop=4, tilt=-4, breath=.4, tuck=2), dict(_in, head=(41, 46.4), hat=1, hop=.4, tilt=9, breath=.8, tuck=2),
+    dict(_in, head=(41, 41), hat=.6, hop=1, tilt=4, eyes='o', gaze=1, breath=.6), dict(head=(43, 37.4), hat=.6, tilt=6, eyes='s', breath=.2),
+    dict(_in, head=(41, 46.4), hat=.8, hop=1.6, tilt=6, breath=.1, tuck=2)]      # 19 壳里喘气，罐盖顶起来一点
+_hug = dict(near=((36.4, 50.4), (47, 47)), far=((46.6, 47), (49.6, 41)), bit=11)
+CHI += [ # 23 眼睛往上 24 一把把布搂过来，蹿直 25 停：抱着布装树枝 26 睁一条缝 27 软下来 28 停久了触角一颤，布跟着紧一紧
+    dict(near=((38, 50), (45.4, 43)), far=((47, 47.6), (57.4, 42)), pin=1, bit=0, eyes='O', brow=1, feel=-1.4, head=(40.4, 25)), dict(_hug, eyes='O', brow=1, head=(41.6, 21), neck=(36.4, 32), slim=.6, ant=-1.4),
+    dict(_hug, eyes='-', head=(42.4, 17.6), neck=(37.6, 28.4), slim=1, ant=.6), dict(_hug, eyes='s', head=(42.4, 17.6), neck=(37.6, 28.4), slim=1, ant=.6),
+    dict(_hug, eyes='o', head=(41.4, 23), neck=(35.8, 34), slim=.4, chew=1, feel=1, sway=.8), dict(_hug, near=((36.4, 50), (46.4, 46)), far=((46.4, 46.6), (49, 40.4)), eyes='-', head=(42, 18), neck=(37.4, 28.8), slim=1, ant=-.8, sway=.5)]
+DING += [ # 44 眼往上翻 45 两手扶住 46 停：矮下去半截，罐子一点没歪 47 睁眼往上瞧 48 起来一半　空着头：49 50 停 51 52
+    dict(HEAD, eyes='u', neck=(35.4, 38.6), mouth=1), dict(HEAD, near='jar', far='jar', hip=(34.2, 52.6), neck=(35.4, 41.6), eyes='u', mouth=2, skirt=-.6), dict(HEAD, near='jar', far='jar', hip=(33.6, 55), neck=(35, 45.6), eyes='-', mouth=3), dict(HEAD, near='jar', far='jar', hip=(33.6, 55), neck=(35, 45.6), eyes='u', mouth=3), dict(HEAD, near='jar', far='jar', hip=(34.2, 52), neck=(35.4, 41), eyes='s', mouth=1, skirt=.5),
+    dict(eyes='u', mouth=1, neck=(35.4, 39), leaf=-1.6), dict(near=(42.4, 49), far=(33, 50), hip=(33.4, 54.6), neck=(35, 45), eyes='-', mouth=3, leaf=-3.6), dict(near=(42.4, 49), far=(33, 50), hip=(33.4, 54.6), neck=(35, 45), eyes='u', mouth=3, leaf=-3), dict(hip=(34.2, 52), neck=(35.4, 41), eyes='s', mouth=1, leaf=-1)]
+TANG += [ # 31 喊到一半抬头 32 手往嘴上捂 33 停：两手捂着嘴，眼睛往上 34 眼睛先下来 35 松手，糖粘在嘴上扯出丝
+    dict(near=(44, 48.6), far=(52, 46), pull=.6, head=(41.6, 28), tilt=-8, mouth=1.4, gaze=2, tail=1), dict(near=(41, 41.6), far=(48.6, 40), pull=.3, yaw=1, side=2, head=(43, 30), dy=1, lean=-.2, mum=1, tail=-1),
+    dict(near=(37.4, 37), far=(42.4, 37.6), pull=0, yaw=2, side=2, tilt=-24, head=(39.6, 32.6), dy=2.4, lean=-1.2, mum=2, tail=-2.4), dict(near=(37.4, 37), far=(42.4, 37.6), pull=0, yaw=2, side=1, tilt=-24, head=(39.6, 32.6), dy=2.4, lean=-1.2, mum=2, tail=-2.4),
+    dict(near=(45, 45.6), far=(52, 44), pull=0, yaw=1, side=1, head=(42.4, 30), dy=1.2, lean=-.4, tail=0, thread=(47.6, 34))]
 WHO3 = {'chi': (chi, CHI), 'ding': (ding, DING), 'cui': (cui, CUI), 'han': (han, HAN), 'tao': (tao, TAO), 'sao': (sao, SAO), 'piao': (piao, PIAO), 'tang': (gek, TANG), 'dian': (dian, DIAN), 'bian': (bian, BIAN), 'daz': (daz, DAZ), 'shen': (shen, SHEN), 'cong': (cong, CONG)}
 def cells(n): f, P = WHO3[n]; return [bake(f(p)) for p in P]
 def look(n, out, k=1, cols=6, sc=5):
@@ -1153,8 +1194,8 @@ def check(n):
         if w: print(n, k, w); bad += 1
     print(n, len(P), '格，毛病', bad); return bad
 if __name__ == '__main__' and sys.argv[1] == '看': check(sys.argv[3]); look(sys.argv[3], sys.argv[2])
-HOLD = [0]*6+[1, 2, 2, 3, 4, 4, 4, 5]+[6]*7+[0]*5+[1, 2, 3, 4, 4, 5]+[6]*8+[0]*4
-CONGA = {'idle': dict(frames=HOLD, loop=True, note='拽着绳往后坠。桥一沉把他拖过去，他再一屁股坐回来'), 'see': dict(frames=[7, 7, 8, 9, 9, 9, 10, 9, 9, 9], loop=False, note='看见滑子掉头：愣一下，葱叶竖起来'),
+CHOLD = [0]*6+[1, 2, 2, 3, 4, 4, 4, 5]+[6]*7+[0]*5+[1, 2, 3, 4, 4, 5]+[6]*8+[0]*4
+CONGA = {'idle': dict(frames=CHOLD, loop=True, note='拽着绳往后坠。桥一沉把他拖过去，他再一屁股坐回来'), 'see': dict(frames=[7, 7, 8, 9, 9, 9, 10, 9, 9, 9], loop=False, note='看见滑子掉头：愣一下，葱叶竖起来'),
          'let_go': dict(frames=[11, 12, 13, 13, 14, 15, 16, 16, 16, 16, 17, 17, 18, 18, 18, 19, 19, 19, 20, 21, 21, 22, 23, 24, 23, 24, 22, 25, 26, 27, 27, 28, 28, 28], loop=False, note='松手、坐倒、抬头看桥卡住、站起来拍土、坐回小凳'),
          'refuse': dict(frames=[32, 33, 34, 33, 34, 35, 36, 37, 37, 38, 37, 38, 37, 37, 39, 32, 0], loop=False, note='不肯放：一只手死攥着绳，脸左右甩，反手往身后的对岸指两下，再抓回去'), 'peek': dict(frames=[40, 41, 41, 41, 42, 41, 41, 41, 43, 43, 40, 0], loop=False, note='探头往身后看绳上的结：直起来，伸长了瞅，眨眼，点头'),
          'stool': dict(frames=[28]*10+[29]+[28]*6+[30]*6+[31, 31]+[30]*5+[29]+[30]*4+[31]*2+[28]*3, loop=True, note='桥放下以后，坐在小凳上看一眼桥，低头歇着')}
@@ -1173,8 +1214,10 @@ NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳�
     'count': dict(frames=[38, 38, 38, 39, 39, 39, 38, 38, 38, 40, 40, 40, 40, 40, 41, 41, 40, 40, 41, 41, 39, 39, 39, 42, 42, 43, 43, 42, 42, 43, 43, 42, 46, 47, 46, 48, 48], loop=False, note='摸缸：慢慢摸上去，摸到浅的那口停住、皱眉、再摸一遍，再捏着腰上的绳结记数。摸和数的时候看不见人；耳朵一动（46 47），下一格直起腰，又看得见了。手在脚底往前 21 格，缸对准它')}),
  'chi': ('sand_clothseller', '尺叔：卖布的，一条尺蠖，量布靠自己的身子。一边叠布一边说话，不抓人', {
     'raise': dict(frames=[11, 12, 12, 13, 13, 14, 14, 15, 15, 15, 14, 14, 16, 16, 14, 14], loop=True, note='把布举在脸前头：往上一提，布角晚到，甩一下，停在风里轻轻鼓。1.6 秒，从头放又是一抖'),
-    'peek': dict(frames=[17, 18, 18, 22, 19, 19, 19, 20, 19, 19, 21, 21, 21, 21, 19, 19], loop=True, note='同一块布，脑袋弯到布底下，露着两只眼睛：看她，眨一下，往两边瞟')}),
- 'han': ('sand_potseller', '鼾叔：卖罐子的，一只陆龟，坐着就睡着。线拴在近处那只手的手指上，每一格都在 (49, 46)。不抓人', {}),
+    'peek': dict(frames=[17, 18, 18, 22, 19, 19, 19, 20, 19, 19, 21, 21, 21, 21, 19, 19], loop=True, note='同一块布，脑袋弯到布底下，露着两只眼睛：看她，眨一下，往两边瞟'),
+    'cower': dict(frames=[23, 23, 24, 25], loop=False, note='飞碟来了：尺蠖装树枝，一下子蹿直，闭着眼，把布搂在胸口。缩好了接 cower_hold'), 'cower_hold': dict(frames=[25]*17+[28]*2+[25]*3+[28]*2+[25]*21, loop=True, note='缩着：一动不动，触角偶尔一颤，布搂紧一点。4.5 秒一圈，一直放到灯过去'), 'uncower': dict(frames=[26, 26, 26, 25, 26, 26, 27, 27], loop=False, note='灯走了：先睁一条缝，再闭一下，再软下来')}),
+ 'han': ('sand_potseller', '鼾叔：卖罐子的，一只陆龟，坐着就睡着。线拴在近处那只手的手指上，每一格都在 (49, 46)。不抓人', {
+    'cower': dict(frames=[13, 13, 14, 15, 16], loop=False, note='飞碟来了：头缩进壳里，头上的罐盖正好堵住壳口。拴线的手不动。缩好了接 cower_hold'), 'cower_hold': dict(frames=[16]*14+[19]*7+[16]*11+[19]*8, loop=True, note='缩着：壳里喘气，罐盖慢慢一顶一落。4 秒一圈，一直放到灯过去'), 'uncower': dict(frames=[17, 17, 17, 17, 18, 18], loop=False, note='灯走了：盖子底下先露一只眼，头再出来，接着睡')}),
  'tao': ('sand_dredger', '淘叔：淘渠的，一只土豚，两只长耳朵都塞着布。不抓人', {
     'idle': dict(frames=[0, 0, 0, 2, 0, 0, 1, 1, 1, 3, 1, 1, 0, 0, 2, 0, 1, 1, 21, 21, 21, 22, 22, 22, 22, 22, 23, 23, 0, 0, 24, 24, 24, 25, 24, 24, 24, 0], loop=True, note='拄着长把勺喘气；停下来掏一边耳朵听听，赶紧塞回去；抬头看一眼上头'),
     'listen': dict(frames=[21, 21, 21, 22, 22, 22, 22, 22, 23, 23, 23], loop=False, note='停下来，掏出一边的布听一听，又塞回去'),
@@ -1188,17 +1231,22 @@ NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳�
  'tang': ('sand_candy', '糖嫂：卖糖的，一只壁虎，嗓门最大。尾巴卷着糖把子，两只手拉糖。不抓人', {
     'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 2, 2, 2, 2, 0, 0, 8, 9, 9, 8, 0], loop=True, note='两手一合一拉扯着糖；扭头看看另一头；舔一下眼睛'),
     'look': dict(frames=[26, 10, 11, 12, 27], loop=False, note='头从右转到左，五个方向，看哪边脖子往哪边探，正对着缩回来。candy_cap.gd 按帽子在哪挑一格'), 'look_back': dict(frames=[26, 13, 14, 15, 16], loop=False, note='头没动，眼珠子先瞟到右边，瞪大一圈'),
-    'bar': dict(frames=[17, 18, 19, 20, 20, 20], loop=False, note='护着糖缸：尾巴一甩，两手接住横过来，嘴张着。杆子不在图里，另画（糖把子_横.png）'), 'count': dict(frames=[21, 24, 22, 22, 24, 23, 23, 24, 22, 23, 25, 25, 25, 25], loop=False, note='探头看缸，一颗一颗点，点完愣住')}),
- 'cui': ('sand_greens', '脆哥：卖菜的，一只蛤蟆，腮帮子一鼓就往菜上喷水。菜嫂的弟弟。不抓人', {'turn': dict(frames=[12, 13], loop=False, note='坐着把头转过来，最后一格已经朝着那边')}),
+    'bar': dict(frames=[17, 18, 19, 20, 20, 20], loop=False, note='护着糖缸：尾巴一甩，两手接住横过来，嘴张着。杆子不在图里，另画（糖把子_横.png）'), 'count': dict(frames=[21, 24, 22, 22, 24, 23, 23, 24, 22, 23, 25, 25, 25, 25], loop=False, note='探头看缸，一颗一颗点，点完愣住'),
+    'sway': dict(frames=[28, 29, 30], loop=False, note='眯着眼跟着音乐盒晃头：右、正中、左。candy_cap.gd 按小调走到哪挑一格'),
+    'bow': dict(frames=[31, 31, 32, 33], loop=False, note='飞碟来了：嗓门最大的那个，两手捂住自己的嘴，眼睛往上翻。最后一格停住'), 'unbow': dict(frames=[34, 34, 34, 35, 35], loop=False, note='灯走了：眼睛先下来，手再松开，糖粘在嘴上扯出丝')}),
+ 'cui': ('sand_greens', '脆哥：卖菜的，一只蛤蟆，腮帮子一鼓就往菜上喷水。菜嫂的弟弟。不抓人', {'turn': dict(frames=[12, 13], loop=False, note='坐着把头转过来，最后一格已经朝着那边'),
+    'bow': dict(frames=[14, 14, 15, 16, 17, 17, 17, 17, 17, 18], loop=False, note='飞碟来了：剩下的叶子塞进嘴，拽着叶帽两边往下一拉，蹲成一棵菜；半秒后前沿掀起一条缝，一只眼盯着自己的菜，停在这一格。灯照不到他，所以他不算没看见'), 'unbow': dict(frames=[18, 18, 19, 19], loop=False, note='灯走了：把帽子推上去')}),
  'ding': ('sand_crowd_08', '顶姐：顶罐子的，一截晒白的浮木，走路从来不用手扶。不挡路，不抓人', {
     'put': dict(frames=[19, 20, 21, 22, 23, 24, 25, 25, 25, 26, 26, 27, 27, 28, 28, 28, 30], loop=False, note='放下罐子，1.7 秒。端下来，蹲，0.6 秒着地；从这一刻起地上那只归代码画，图里没有'),
     'pick': dict(frames=[30, 27, 26, 25, 25, 25, 29, 29, 25, 29, 29, 24, 23, 22, 21, 20, 19], loop=False, note='顶起罐子，1.7 秒。抱住，挣两下，1.1 秒离地'),
     'idle_bare': dict(frames=[30, 30, 31, 31, 42, 42, 43, 43, 43, 43, 42, 33, 33, 33, 33, 31], loop=True, note='空着头站着：眼皮耷下来，身子塌一截，歇过来抹一把汗'),
-    'walk_bare': dict(frames=list(range(34, 42)), loop=True, note='空着头走，一格 1.6 像素')})}
+    'walk_bare': dict(frames=list(range(34, 42)), loop=True, note='空着头走，一格 1.6 像素'),
+    'bow': dict(frames=[44, 44, 45, 46], loop=False, note='飞碟来了：低不了头，两手扶住罐子，膝盖弯下去半截，闭眼。最后一格停住'), 'unbow': dict(frames=[47, 47, 47, 48, 48], loop=False, note='灯走了：眼睛先往上瞧一眼罐子，再直起来'),
+    'bow_bare': dict(frames=[49, 49, 50], loop=False, note='空着头：抱着自己蹲下去，头顶两片芽合上'), 'unbow_bare': dict(frames=[51, 51, 51, 52, 52], loop=False, note='空着头：睁眼，芽张开，直起来')})}
 ONLY = set()                                            # 这几位的动作整套换掉，旧的一段不留
 def out(n):
     import json
-    assert n not in ('piao', 'han'), '漂姐、鼾叔别重跑：漂姐画不出来（rope() 报错），鼾叔重画的和装着的对不上。游戏里用的是装着的那份'
+    assert n != 'piao', '漂姐别重跑：画不出来（rope() 报错）。游戏里用的是装着的那份'
     who, note, more = NAME[n]; assert not check(n); C = cells(n); d = f'{DST3}/{who}'; os.makedirs(d, exist_ok=True)
     new = n not in ('sao', 'cong') and not os.path.exists(f'{PAT}{who}/{who}.json'); J = dict(_comment='tools/beings/tou.py 画的', frame=[80, 68], sheet=f'{who}.png', count=0, cols=8, anchor=[36, 63], faces='right', ms=100, note='', anims={}) if new else json.load(open(f'{PAT}{who}/{who}.json')) if n not in ('sao', 'cong') else dict(_comment='tools/beings/tou.py 画的', frame=[80, 68], sheet=f'{who}.png', count=0, cols=8, anchor=[36, 63], faces='right', ms=100, note='', anims={}) if n == 'cong' else dict(_comment='tools/beings/tou.py 画的，脆哥那套的写法', frame=[80, 68], sheet='sand_caisao.png', count=0, cols=5, anchor=[36, 63], faces='right', ms=100, note='', anims={
         'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 2, 0, 1, 1, 3, 3, 3, 3, 0, 0, 1, 1, 4, 4, 5, 5], loop=True, note='蹲着喘气，慢吞吞眨眼，往边上瞟一眼，把筐往上推一推'), 'walk': dict(frames=list(range(6, 14)), loop=True, note='一摇一摆，一格 1.6 像素')}); c = J['cols']; old = J['count']

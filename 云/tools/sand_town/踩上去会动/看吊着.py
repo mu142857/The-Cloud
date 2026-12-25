@@ -1,4 +1,4 @@
-"""屋里吊着的，看样子。python3 -B 看吊着.py 出哪儿 → 屋里吊着_对照.png（每间：原来、抠掉以后、摆回去歪到头）、屋里吊着_走过去.gif（后头加「动」：人从左走到右再走回来）；加「记」= 看过了，把现在这版图记进 吊着_核过.json。照 hang.gd 的 Dangle 抄的，改一边要改另一边"""
+"""屋里吊着的，看样子。python3 -B 看吊着.py 出哪儿 → 屋里吊着_对照.png（每间：原来、抠掉以后、摆回去歪到头）、屋里吊着_走过去.gif（平时看的是待审里的新图，后头加「成品」就看成品；后头加「动」：人从左走到右再走回来）；加「记」= 看过了，把现在这版图记进 吊着_核过.json。照 hang.gd 的 Dangle 抄的，改一边要改另一边"""
 import sys; sys.dont_write_bytecode = True
 from pathlib import Path
 H_ = Path(__file__).resolve().parent; sys.path[:0] = [str(H_)]
@@ -22,7 +22,7 @@ if __name__ == '__main__':
     出 = Path(sys.argv[1]); T, 件, 抠 = 图集(), [], {}; 沟 = 吊着.拆(T, 件, 抠, None, 试=True); 图 = T.图(); import fresh; 角 = {b['id']: b['at'] for b in fresh.blocks(True)}; 页, Z = [], 2
     for d in 件:
         b, h = d['layer'][3:].split('/'); 屋 = fresh.FOLDER.get((b, h), h); w = next(q for q in fresh.walk(b, True)['houses'] if q['id'] == h); X, Y = 角[b][0] + w['at'][0], 角[b][1] + w['at'][1]
-        后 = 沟[f'屋里_{h}_室内.png'] if b.startswith('sand_lg') else 抠[f'沙漠房子/成品/{屋}/室内.png']; 新 = ART_ / f'沙漠房子/待审/屋里/{屋}/室内.png'; 原 = 读(ART_ / f'凉沟/屋里/{h}/室内.png' if b.startswith('sand_lg') else 新 if 新.exists() else ART_ / f'沙漠房子/成品/{屋}/室内.png'); 歪 = 后.copy(); [画(歪, 图, q, q['most'], q['most'] * 1.3, X, Y) for q in d['bits']]
+        后 = 沟[f'屋里_{h}_室内.png'] if b.startswith('sand_lg') else 抠[f'沙漠房子/成品/{屋}/室内.png']; 新 = ART_ / f'沙漠房子/待审/屋里/{屋}/室内.png'; 原 = 读(ART_ / f'凉沟/屋里/{h}/室内.png' if b.startswith('sand_lg') else 新 if 新.exists() and '成品' not in sys.argv else ART_ / f'沙漠房子/成品/{屋}/室内.png'); 歪 = 后.copy(); [画(歪, 图, q, q['most'], q['most'] * 1.3, X, Y) for q in d['bits']]
         l = max(min(q['at'][0] for q in d['bits']) - X - 14, 0); r = max(q['at'][0] + q['cell'][2] for q in d['bits']) - X + 14; t = max(min(q['at'][1] for q in d['bits']) - Y - 10, 0); u = max(q['at'][1] + q['cell'][3] for q in d['bits']) - Y + 10
         页.append((f'{b[5:]}/{h}', [Image.fromarray(np.dstack([q[t:u, l:r, :3]])) for q in (原, 后, 歪)]))
     P = Image.new('RGB', (2560, 2560), (30, 20, 24)); D_ = ImageDraw.Draw(P); x = y = hh = 0; k = 0

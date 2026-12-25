@@ -94,6 +94,7 @@ var _door_t := 0.0
 var _suck := 0.0                    # 大耳朵在吸气：吸了多久，0 = 没吸
 var _sucked := false
 const BOWL := [Vector2(58, 48), Vector2(58, 48), Vector2(58, 49), Vector2(64, 49), Vector2(55, 46), Vector2(57, 48), Vector2(62, 54), Vector2(64, 60), Vector2(65, 65), Vector2(65, 65), Vector2(62, 48), Vector2(67, 47)]      # 端着碗的每一格，碗底正中在哪，照 carry_sim.py
+const TWIST := [Vector2(50, 48), Vector2(55, 48), Vector2(55, 48), Vector2(54, 48), Vector2(52, 38), Vector2(15, 38), Vector2(50, 39), Vector2(50, 35), Vector2(50, 36), Vector2(47, 45), Vector2(50, 46), Vector2(55, 45), Vector2(47, 47)]      # 拧水嘴每一格近处那只手的正中
 const BOWL_TIP := {3: 3.0, 4: -2.0}
 const LINING := [Rect2(9, 36, 24, 26), Rect2(47, 36, 24, 26)]      # 大衣全开，两片里子挂东西的地方，照 coat_sim.py
 const TUMBLE := [0, 1, 2, 3, 4, 6, 8, 9, 11, 13]      # 被吹落地放哪几格（ride.png 的 tumble 有 14 格）
@@ -135,6 +136,9 @@ var _cup := "hold"                  # 端着碗放到哪一段
 var _cup_t := 0.0
 var _cup_ask := false
 var _cup_i := -1                    # 端碗放哪一格，-1 = 没端
+var _twist := ""                    # 正拧水嘴：slip 拧不动、turn 拧得动
+var _twist_t := 0.0
+var _twist_i := -1                   # 放第 13 行哪一格，-1 = 没在拧
 var _no := -1.0                     # 摇头摇到第几秒
 var _wave := -1.0                   # 挥手挥到第几秒
 var _open_ask := false
@@ -188,12 +192,16 @@ var _tip_side := 1
 var _tip_edge := 0
 var _pad := 0
 var _drops := PackedInt32Array()
+var _lean := PackedFloat32Array()     # 脚心左右各 30 格，地顺下来低几格（_slope 算的）
+var _lean_at := INF
+var _stair := 0                      # 脚下是台阶：低的那边在 -1 左 1 右，0 = 不是台阶
 var _shades: Array[Vector3] = []    # 暗的一段：左、上、多长
 
 func _init() -> void:
 	_data.resize(SIZE.x * 3)
 	_data_tex = ImageTexture.create_from_image(_data_image())
 	_drops.resize(MIMIC.CW)
+	_lean.resize(61)
 
 func _ready() -> void:
 	_vp.size = SIZE
@@ -319,6 +327,7 @@ func _feel(at: Vector2, now := false) -> void:
 		best = roundf(best) if best < at.y + 90.0 else INF
 		b.ground[i] = best
 		b.ground[i + 1] = best
+	_even(b.ground)
 
 ## 量出来的地里有些假坑、假包：一下子差三格以上、两边一样高、坑不到十四格宽、包不到七格宽的，填平（那是板缝和立着的小东西，不是地）
 static func _even(ys: PackedFloat32Array) -> void:
@@ -335,15 +344,56 @@ static func _even(ys: PackedFloat32Array) -> void:
 				break
 		i += 1
 
-## 这一带的地顺下来是个什么坡：左右各 8 格的平均。缩着的身子照它歪，一级一级的台阶不会把帽子扯开
-func _lie(x: float) -> float:
-	var mid := b.floor_at(x)
-	if mid == INF: return INF
+## 这一带的地顺下来是个什么坡：每列取左右各 8 格的平均，比脚心那列低几格。缩着的身子照它歪，一级一级的台阶不会把帽子扯开。
+## 落差超过 10 格的只算 10 格，出了边的照边上那列。台阶上只歪一半
+func _slope() -> void:
+	_lean_at = b.px
+	_lean.fill(0.0)
+	_stair = 0
+	var c := b.floor_at(b.px)
+	if c == INF: return
+	var ys := PackedFloat32Array()
+	ys.resize(77)
+	for way: int in [-1, 1]:
+		var last := 0.0
+		for i in 39:
+			var g := b.floor_at(b.px + i * way)
+			if g != INF: last = clampf(g - c, -10.0, 10.0)
+			ys[38 + i * way] = last
+	var steps := 0
+	for i in range(18, 58): if absf(ys[i + 1] - ys[i]) >= 4.0: steps += 1
+	var part := 1.0 - 0.25 * mini(steps, 2)
 	var sum := 0.0
-	for k in range(-8, 9):
-		var g := b.floor_at(x + k)
-		sum += g if g != INF and absf(g - mid) < 20.0 else mid
-	return sum / 17.0
+	for i in 16: sum += ys[i]
+	for i in 61:
+		sum += ys[i + 16]
+		_lean[i] = sum / 17.0 * part
+		sum -= ys[i]
+	if steps > 1: _stair = int(signf(ys[58] - ys[18]))
+
+## 台阶上撑着的样子有几成：缩到一半撑开；躲的时候马上要变成东西，缩到底之前收回来，接得上变身的第一格
+func _propped() -> float:
+	if _stair == 0: return 0.0
+	return smoothstep(0.35, 0.65, b.curl_k) * (1.0 - smoothstep(0.88, 1.0, b.curl_k) if state != FREE else 1.0)
+
+## 缩在台阶上：身子只歪一半，低的那边一远一近两条触手撑下去踩着台阶
+func _prop() -> void:
+	if _lean_at != b.px: _slope()
+	var e := _propped()
+	if e <= 0.0 or b.roped(b.px) or _tub_on: return
+	var left: bool = _stair * b.facing < 0
+	for i: int in [0 if left else 2, 4 if left else 5]:
+		var l := b.legs[i]
+		var dx := 21 if i < 3 else 15
+		while dx > 9 and not (b.floor_at(b.px + dx * _stair) - b.py < 20.0): dx -= 1      # 太低、没地：收近一点
+		var g := b.floor_at(b.px + dx * _stair)
+		if g == INF: continue
+		var end := Vector2(dx * _stair, g - 1.0 - b.py)
+		for j in BODY.N:
+			var p := Vector2(6.0 * _stair, -8.0).bezier_interpolate(Vector2((dx + 1.0) * _stair, -11.0), Vector2((dx + 3.0) * _stair, end.y - 9.0), end, j / (BODY.N - 1.0))
+			p.y -= roundf(_drop_at(roundi(p.x)) * b.curl_e)          # 画的时候每一列会跟着身子歪，先减掉
+			l.nodes[j] = l.nodes[j].lerp(Vector2(b.px, b.py) + p, e)
+		l.tip = l.nodes[BODY.N - 1]
 
 ## 她脚底下画出来的地在哪（世界坐标），影子照它铺。悬空的地方是 INF
 func land_y(x: float) -> float:
@@ -484,6 +534,7 @@ func _free(dt: float, at: Vector2) -> void:
 	_hauling(dt, at)
 	at = _upping(dt, at)
 	at = _pushing(dt, at)
+	at = _twisting(at)
 	at = _tossing(dt, at)
 	if b.mode == "climb":
 		_ladder_x = INF
@@ -659,6 +710,16 @@ func bowl_tip() -> float: return BOWL_TIP.get(_cup_i, 0.0) * b.facing
 func wave_up() -> void:
 	_wave = 0.0
 
+## 站着拧大秤的水嘴，每个物理帧叫一次，不叫就收手。t = 第几秒。她站在方头杆后头 17 格，脸朝着它，杆顶离脚底 19 格。
+## slip 拧不动，1.15 秒：0.1 握住，0.4 手打滑（杆弹回来），往后一趔趄，0.75 起看自己的手。turn 拧得动，0.8 秒：0.1 把手按上去，0.2～0.5 转过去，0.6 松手
+func twisting(how: String, t: float) -> void:
+	_twist = how
+	_twist_t = t
+
+## 近处那只手这会儿在哪（世界坐标），没在拧是 INF
+func twist_hand() -> Vector2:
+	return _cell_to(TWIST[_twist_i]) if _twist_i >= 0 and _spr.visible else Vector2.INF
+
 ## 站着把大衣往两边拉开，每个物理帧叫一次，不叫就合上。look_at：-1 低头看左边那片，1 看右边那片，0 正中（照屏幕上的左右），2 闭着眼摇头（装不下了）
 func show_coat(look_at := 0) -> void:
 	_open_ask = true
@@ -688,9 +749,21 @@ func asleep() -> void:
 func _cell_to(c: Vector2) -> Vector2:
 	return _spr.to_global(Vector2(FOOT.x + (c.x - 38.0) * b.facing, 34.0 + c.y))
 
+## 拧到哪一格；打滑那下整个人往后让 5 格，触手自己跟上，看着手的时候再挪回来
+func _twisting(at: Vector2) -> Vector2:
+	var t := _twist_t
+	if _twist != "" and b.flat <= 0.02 and not player.carried and player.state == "ground" and absf(player.velocity.x) < 40.0:
+		if _twist == "slip":
+			_twist_i = int(t / 0.1) if t < 0.5 else 5 if t < 0.65 else 6 if t < 0.75 else 7 if t < 0.95 else 8
+			at.x -= roundf(5.0 * smoothstep(0.4, 0.55, t) * (1.0 - smoothstep(0.75, 1.1, t))) * player.facing
+		else: _twist_i = 0 if t < 0.1 else 1 if t < 0.2 else 9 if t < 0.3 else 10 if t < 0.4 else 11 if t < 0.6 else 12
+	_twist = ""
+	return at
+
 func _handling(dt: float) -> void:
 	var still: bool = b.flat <= 0.02 and not player.carried and player.state == "ground"
 	var going: bool = absf(player.velocity.x) > 40.0
+	_twist_i = -1
 	_cup_i = -1
 	if _cup_ask and b.flat <= 0.02:
 		var t := _cup_t
@@ -1104,6 +1177,9 @@ func _show() -> void:
 	var tug: bool = not _path.is_empty() and b.mode == "ground" and b.flat <= 0.02 and (_door_i == 0 or _haul_low and _door_i == SQUAT)
 	var roll: bool = _door_i >= 5 and b.mode == "ground" and not (tug and _haul_k > 0.5)                  # 最矮的门洞：卷成三个圆卷
 	if roll: b.rolls()
+	if curl:
+		_lean_at = INF
+		_prop()
 	for l in b.legs:
 		var thin := (2.1 if l.i == 4 else 1.6) if climb else 1.8 if l.i == 5 and not _path.is_empty() and b.mode == "ground" else 1.0      # 拽着、够着的那条使着劲，尖儿也粗一点
 		var long: float = b.tube(l, _data, thin)
@@ -1127,6 +1203,7 @@ func _show() -> void:
 	var down := maxf(b.curl_e if curl else 0.0, b.flat)         # 压低了几成
 	if curl: hem = FOOT.y + roundf(b.curl_gy * b.curl_e) + roundf(lerpf(-13.0, -1.0, down))
 	var cut: bool = not climb and not curl and not (b.over and b.legs.any(func(l: BODY.Leg) -> bool: return l.st != BODY.GRIP))
+	_lean_at = INF
 	for i in SIZE.x:
 		var g := b.floor_at(b.px - FOOT.x + i)
 		var d := _drop_at(i - int(FOOT.x)) if down > 0.0 else 0
@@ -1170,6 +1247,7 @@ func _show() -> void:
 		var n := roundi(minf(b.flat * 1.5, 1.0) * 8.0)
 		if b.flat >= 1.0: n += roundi(sin(b.walked * 0.11))              # 一伸一缩
 		_show_low(Vector2(x, 30.0 + roundf(b.bob * 0.5)), left, n, minf(b.flat, _behind_her()), roundf(b.flat * (3.0 if absf(b.vel) > 8.0 else 1.0)) * f)
+	elif _twist_i >= 0: _show_still(Vector2(_twist_i, 13), Vector3(x, 30.0, left), 0.0)
 	elif _cup_i >= 0 or _wave >= 0.0 or _open_k > 0.0 or _no >= 0.0: _show_handling(x, left)
 	elif _door_i > 0 and b.mode == "ground" and not (tug and _haul_k > 0.5): _show_still(Vector2(_door_i - 1, 7), Vector3(x, 30.0, left), 0.0)
 	elif _suck > 0.0 and b.mode == "ground": _show_still(Vector2(6 + int(_suck / MS) % 4, 7), Vector3(x, 30.0, left), 0.0)
@@ -1199,7 +1277,7 @@ func _show_low(at: Vector2, left: int, n: int, wide: float, ahead: float) -> voi
 	if _nap_t > 0.0:                                         # 睡着：帽子拉下来，喘气一上一下
 		head = Vector2(9 + mini(int(_nap_t / MS), 4), 11)
 		if _nap_t > 0.6 and sin((_nap_t - 0.6) * 1.8) > 0.0: at.y -= 1.0
-	_put(_front, {"cell": head, "place": Vector3(at.x + ahead, at.y, left), "bend": 1.0 if b.mode == "curl" else 0.5})
+	_put(_front, {"cell": head, "place": Vector3(at.x + ahead, at.y, left), "bend": 1.0 - 0.6 * _propped() if b.mode == "curl" else 0.5})      # 台阶上帽子和脸大致放平
 
 func _show_coat(x: float, left: int) -> void:
 	_anim += get_physics_process_delta_time()
@@ -1269,9 +1347,8 @@ func _land_at(dx: int) -> int:
 
 func _drop_at(dx: int) -> int:
 	if b.roped(b.px): return 0                               # 绳子上：身子是正的，不顺着坡歪
-	var c := _lie(b.px)
-	var g := _lie(b.px + clampi(dx, -30, 30))
-	return clampi(roundi(g - c), -7, 7) if g != INF and c != INF else 0
+	if _lean_at != b.px: _slope()
+	return clampi(roundi(_lean[clampi(dx, -30, 30) + 30] - _lean[30]), -7, 7)
 
 # ---------------------------------------------------------------- 触手底下压着的一点暗：只画在有地的那几列，最多两行
 func _shadow_spots() -> void:
@@ -1324,6 +1401,7 @@ func hide_now() -> void:
 		_bounce(0.0)
 		return
 	_finish_job()
+	_lean_at = INF
 	for i in MIMIC.CW: _drops[i] = _drop_at(i - MIMIC.FX)
 	_pad = 0
 	var land := PackedInt32Array()                           # 真的坡。身子歪不过 7 格，变成的东西要贴着地

@@ -547,7 +547,7 @@ func _tick_cam(dt: float) -> void:
 	if _cam < 0.0 or _cam_back: return
 	_cam += dt
 	if _cam > float(all.cam.start) * MS + float(all.cam.sec): _cam_back = true
-	for k: String in ["left", "right", "up", "down", "jump", "hide", "interact", "use"]: if main.player._tapped(k): _cam_back = true
+	for k: String in ["left", "right", "up", "down", "jump", "hide", "interact"]: if main.player._tapped(k): _cam_back = true
 	if _cam > 0.5 and main.player.axis() != 0: _cam_back = true       # 一直按着方向键的
 
 # ================================================================ 每帧

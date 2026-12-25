@@ -301,7 +301,7 @@ func _list() -> void:
 			_homes.append({"id": real(id), "all": all, "boxes": boxes})
 
 func inside(id: String) -> bool:
-	return houses[id].inside
+	return houses.has(id) and houses[id].inside
 
 func _at_door(h: Dictionary, feet: Vector2) -> bool:
 	for d in h.doors: if absf(feet.x - d.x) <= 12.0 and absf(feet.y - d.y) < 6.0: return true

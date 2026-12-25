@@ -19,7 +19,7 @@ import moved
 
 SRC = ROOT / "../云/art/sand_town/凉沟"
 AREAS, NEW, OUT = ROOT / "art/areas", ROOT / "art/newlook/areas", ROOT / "art/newlook/lianggou"
-read = lambda p: json.loads(p.read_text())
+read = lambda p: json.loads(moved.held(p).read_text())
 D = read(ROOT / "../云/docs/砂岩星球/凉沟.json")
 AT = D["joins"]["at"]["凉沟放进地上那一圈"]
 used, wrote = set(), 0
@@ -139,7 +139,7 @@ for m in [m for m in J.moves if {m["a"], m["b"]} == {"小台三左", "石坎三�
     elif m["a"] == "石坎三口" and m["fx"] == J.N["石坎三口"][0]:
         m.update(how="drop", fx=m["tx"] + 26, on=["石坎二", "石坎三口"]); del m["tx"], m["span"]
     else: J.moves.remove(m)
-save(Image.open(MOVES / "图.png").convert("RGBA"), OUT / "踩上去会动/图.png")
+save(Image.open(moved.held(MOVES / "图.png")).convert("RGBA"), OUT / "踩上去会动/图.png")
 moving = read(MOVES / "件.json")
 for t in moving["things"]:
     if t["name"] == "盆码头": t["things"] = {k: v for k, v in t["things"].items() if k not in ("绞盘", "菜筐", "绳堆")}      # 换成吊篮那套的花筐、绳盘，lift.gd 画，也跟着板沉
@@ -230,6 +230,7 @@ still = [crop("沟底/8c_近岸.png", "近岸_沟底", by["8c_近岸"]["左上"]
 grass = np.array(pic("沟底/8_脚下.png")); grass[:, :2430 - dib[0]] = 0; grass = Image.fromarray(grass); gb = grass.getbbox()      # 码头柱脚上的青苔：吊架插在主层前面，这几撮再盖回架子上（lianggou.gd 把架子塞在它后面）
 WALK, book = SRC / "走一遍", read(SRC / "走一遍/位置.json")      # 整段走一遍补的五件（sand-key）。水光在盆后头，接水排在最后，滴水压在它上面
 for n in ("葡萄", "盆水光", "卡住的盆", "低崖", "豆架", "垂根", "接水", "滴水"):          # 过了审的才写在这儿
+    if any(t["name"] == n for t in moving["things"]): continue      # 会晃的（豆架、以后的葡萄）归 hang.gd 画
     q = book[n]; c, im = q["格"], pic(f"走一遍/{n}.png", True); w, h = im.width, im.height // c; assert h == q["大小"][1] and im.height == h * c, n
     d = dict(n=n, pic=save(im, OUT / f"{n}.png"), size=[w, h], cells=c, at=q["沟"], z=q["over"])
     if c > 1: anim.append(d | {"ms": round(q["每格秒"] * 1000)})

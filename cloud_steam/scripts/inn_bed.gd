@@ -2,7 +2,7 @@ extends Node2D
 ## 赶集客栈二楼的地铺。平时卷着立在窗边；三台大机器都清完、天到了傍晚，铺盖摊开、床头点一盏小灯，站到边上按 E 睡一觉。
 ## 睡：蹦上去团起来，窗里先暗、出两颗星，再黑屏；黑里 day.gd 换成早上；窗里亮回来，起身。按着 E 快三倍。几秒做什么在 data/day.json 的「睡」。
 ## 图是 sand-houses 画的，在 art/newlook/inn/，没装的时候什么都不画、旧的矮床照旧，睡还是能睡。
-## 整个乘屋里的颜色（傍晚屋里暗橙），窗里的天自己画好了，不乘。main.gd 的 load_area() 里建，没有客栈的地图自己走掉。
+## 屋里的颜色（傍晚屋里暗橙）由 air.gd 挂的材质乘，这里别再乘一遍；窗里的天自己画好了，要抵掉。main.gd 的 load_area() 里建，没有客栈的地图自己走掉。
 
 const HOUSE := "sand_ji_s3/zhan"
 const OLD := "sand_ji_s3/楼上的铺盖"              # 原来那张带腿的矮床，有了新图就收掉
@@ -74,8 +74,6 @@ func _process(dt: float) -> void:
 	if near() and Input.is_action_just_pressed("interact"): _start()
 	elif _t >= 0.0: _sleep(dt)
 	if area.town.inside(HOUSE):
-		var c: Vector3 = main.air.now.get("屋里", Vector3.ONE) if main.air else Vector3.ONE
-		modulate = Color(c.x, c.y, c.z)
 		queue_redraw()
 		_front.queue_redraw()
 
@@ -136,6 +134,7 @@ func _draw() -> void:
 func _window() -> void:
 	var at := 10.0 + 7.0 * _ramp("窗亮") if _woke else 9.0 * _ramp("窗暗")
 	var a := minf(_ramp("窗来"), 1.0 - _ramp("窗走"))
-	var un := Color(1.0 / modulate.r, 1.0 / modulate.g, 1.0 / modulate.b, a)      # 自己画好了明暗，不乘屋里的颜色
+	var c: Vector3 = main.air._tints.get("room", Vector3.ONE) if is_instance_valid(main.air) and main.air.on else Vector3.ONE
+	var un := Color(1.0 / c.x, 1.0 / c.y, 1.0 / c.z, a)      # 自己画好了明暗，把屋里的颜色抵掉
 	_pic(self, "窗里的天", int(at), un)
 	if at > floorf(at) and a >= 1.0: _pic(self, "窗里的天", int(at) + 1, Color(un, fmod(at, 1.0)))

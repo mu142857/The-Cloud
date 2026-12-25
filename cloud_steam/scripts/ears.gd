@@ -3,7 +3,7 @@ extends Node2D
 ## 设计在 ../云/docs/砂岩星球/玩法_打通和时机.md 第四节第三段；数在 data/ears.json。law.gd 建，挂在区域底下。坐标全是镇坐标。
 ##
 ## 听见：hear 以内跑、跳、落地都算，攒够 wake 秒就醒。站住不会消，等大喝水的吼一次才归零。变成东西也没用，它不看。爬梯子没声音。
-## 醒了：花口翻开喷一口气，把她吹回那只耳朵前头，坐在地上晕一会儿，前后 2.5 秒（daze）。晕着的时候按键，抖一抖身上的灰。不扣东西。
+## 醒了：花口翻开喷一口气，把她吹回那只耳朵前头，滚半圈坐住、扶正帽子（look_hero.gd 的 tumbled，一共 daze）。坐了 early 秒以后按方向、跳、躲就起来；前后 1.75 到 2.55 秒。不扣东西。
 ## 过去：大喝水的一口气九秒半，最后四秒在吼。吼的时候它听不见，花口缩起来抖，墙灰往下掉；灰稀了就是快停了。
 ## 怎么学会：每层一只老鼠。她走近了，老鼠在静的时候跑，被喷回来；吼的时候跑，过去了。
 ## 清掉：顺着管子往东有一个松了的接头，拔下来，这一层两只都瘪了，老鼠也不躲了。拔也响，也得挑吼的时候。记在存档里（flag），以后一直通。
@@ -175,7 +175,9 @@ func _blow(dt: float) -> void:
 	var e: float = 1.0 - pow(1.0 - k, 2.4)
 	var x: float = lerpf(_hit.a.x, _hit.b.x, e)
 	var y: float = lerpf(_hit.a.y, _ground(x, float(_hit.floor.y)), smoothstep(0.0, 0.4, k)) - 12.0 * sin(PI * minf(k * 1.4, 1.0))
+	p.facing = -int(_hit.floor.came)                           # 朝着风来的那边
 	if k >= 1.0:                                               # 晕着：按一下抖一下灰，抖不快
+		if p.look.has_method("tumbled"): p.look.tumbled()
 		_hit.shook += dt
 		for a: String in ["left", "right", "up", "down", "jump", "hide"]:
 			if _hit.shook < 0.2 or not p._tapped(a): continue
@@ -184,8 +186,10 @@ func _blow(dt: float) -> void:
 		if _hit.shook < 0.2: x += signf(sin(_hit.shook * 50.0))
 	p.position = home + Vector2(x, y - 0.5)
 	p.look.tick(dt)
-	if _hit.t < float(all.puff) + float(all.fly) + float(all.daze): return
 	var f: Dictionary = _hit.floor
+	var sat: float = float(_hit.t) - float(all.puff) - float(all.fly)
+	var up: bool = sat > float(all.early) and int(f.fails) < int(all.help) and (p._held("left") or p._held("right") or p._held("jump") or p._held("hide"))      # 老鼠要来带她的那一回，坐着等它
+	if sat < float(all.daze) and not up: return
 	if int(f.fails) < int(all.help) or _off(f):
 		_let_go()
 		return

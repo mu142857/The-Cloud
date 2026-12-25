@@ -97,7 +97,7 @@ func _by() -> int:
 		var at := _at(laid()[i])
 		if not _same_side(laid()[i]): continue
 		if absf(at.x - f.x) <= REACH and absf(at.y - f.y) <= 8.0 and (best < 0 or absf(at.x - f.x) < absf(_at(laid()[best]).x - f.x)): best = i
-	if best < 0 or _door(main.player.feet()): return -1
+	if best < 0 or _door(main.player.feet()) or not area.action_near(main.player.position).is_empty(): return -1      # 机关先
 	for n in area.get_children():
 		if n == self: continue
 		if n.has_method("hints") and not n.hints().is_empty() or n.has_method("quiet") and n.quiet(): return -1
@@ -228,17 +228,33 @@ func _lift(i: int) -> void:
 	main.player.look.reach(_at(q) + area.book.home_at, 0.25)
 	main.people.law.sfx("pickup")
 
-## 脚边哪儿放得下（世界坐标）：顺着站的这条路量过去，不许有坎，不许挡着门，不许和地上别的叠着
+## 放在 at，回头还捡得着：左右够得着它的地方里，至少有连着六格不归机关、门和摊子
+func _handy(at: Vector2) -> bool:
+	var run := 0
+	for d in range(-int(REACH), int(REACH) + 1):
+		var f := at + Vector2(d, 0)
+		f.y = area.floor_y(f.x, at.y, 8.0)
+		run = 0 if absf(f.y - at.y) > 8.0 or _door(f) or _taken(f) else run + 1
+		if run >= 6: return true
+	return false
+
+func _taken(f: Vector2) -> bool:
+	if not area.action_near(f).is_empty(): return true
+	for s: Dictionary in main.people.law.stalls: if absf(f.x - float(s.stand)) < 18.0 and absf(f.y - float(s.y)) < 12.0: return true
+	return false
+
+## 脚边哪儿放得下（世界坐标）：顺着站的这条路量过去，不许有坎，不许挡着门，不许和地上别的叠着，不许整个落在机关跟前
 func _spot() -> Vector2:
 	var p: CharacterBody2D = main.player
 	var f: Vector2 = p.feet()
-	for loose in [false, true]:                                            # 都不合适，就只要地是平的
+	for loose: int in 3:                                                   # 都不合适，先不管叠不叠；再不行，就只要地是平的
 		for d: int in SPOTS: for way: int in [p.facing, -p.facing]:
 			var x := roundf(f.x + d * way)
 			var y: float = area.follow(p.on_path, f, x - f.x)
 			if absf(y - f.y) > 14.0 or absf(area.floor_y(x, y, 6.0) - y) > 2.0: continue
 			var at := Vector2(x, roundf(y))
-			if loose or not _door(at) and laid().all(func(q): return (_at(q) + area.book.home_at).distance_to(at) > 9.0): return at
+			if loose < 2 and not _handy(at): continue
+			if loose > 0 or not _door(at) and laid().all(func(q): return (_at(q) + area.book.home_at).distance_to(at) > 9.0): return at
 	return Vector2.INF
 
 # ---------------------------------------------------------------- 挂在哪

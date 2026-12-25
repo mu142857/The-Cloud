@@ -274,6 +274,18 @@ func sfx(s: Array, x: float, more := 0.0, pitch := 1.0, wait := 0.0) -> void:
 					v.play())
 		return
 
+## 街上的小罐小缸小筐（表里写了 again）：同一件响过 again 秒内不再响；整条街一秒里最多响 STREET 声，多的只晃不出声
+const STREET := 2
+static var _street: Array[float] = []        # 最近一秒里响过的时候。每块地一个节点，这一份是共用的
+
+func small(t: RefCounted, more: float) -> void:
+	var now: float = main.clock
+	_street = _street.filter(func(s: float) -> bool: return s <= now and now - s < 1.0)
+	if _street.size() >= STREET or now >= t.said and now - t.said < float(t.rule.again): return
+	t.said = now
+	_street.append(now)
+	sfx(t.rule.sound, t.x, more)
+
 # ---------------------------------------------------------------- 尘土
 ## 脚下这段土的颜色：[亮, 中, 暗]
 func soil(x: float) -> Array:

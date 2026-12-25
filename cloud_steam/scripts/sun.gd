@@ -501,7 +501,9 @@ func _push() -> void:
 	var ink := _rgb(spec["影色"][1])
 	var grey: Array = book.get("石影色", spec["影色"])
 	for p in _piles.values(): _push_to(p.material, {"stone_thin": _solid(grey[0]), "stone": _solid(grey[1]), "home": home, "lean": _v(now["影斜"]), "squash": float(now["影压"]), "ink_thin": Vector4(thin.x, thin.y, thin.z, 1), "ink": Vector4(ink.x, ink.y, ink.z, minf(float(spec["影透"]) * (1.0 + 0.35 * _press), 1.0))})
-	for f in [_flat, _flat_in]: if f: f.material.set_shader_parameter("ink", Vector4(ink.x, ink.y, ink.z, float(spec["扁影透"])))
+	for f in [_flat, _flat_in]: if f:
+		f.material.set_shader_parameter("ink", Vector4(ink.x, ink.y, ink.z, float(spec["扁影透"])))
+		f.material.set_shader_parameter("warm", thin)
 	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_sky": _v(now["亮"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"])}
 	for m in _rooms.values(): _push_to(m, dim)
 	for m in _mats.values(): _push_to(m, {"dusk": dim.dusk, "window_light": dim.window_light, "lamp_mul": _v(spec["屋"]["人灯"]), "lamp_edge": _rgb(spec["屋"]["人边"])})
@@ -617,16 +619,19 @@ func _shadows(cam: Vector2) -> void:
 			var w := Color(r.x, r.y, -k if back else k, minf(up, 255.0) + 256.0 * roundf(_spot_at(l, "石", 0.0) * 4.0))      # 高度里捎着石头几成，着色器拆开
 			_quad(b.pile, spr.texture, PackedVector2Array([p + Vector2(s0, near + s0 * tilt), p + Vector2(s1, near + s1 * tilt), p + Vector2(s1, far + s1 * tilt), p + Vector2(s0, far + s0 * tilt)]),
 				PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(s0, near), Vector2(s1, near), Vector2(s1, far), Vector2(s0, far)]))
-		if long < 1.0:
+		# 主角在大太阳底下脚边也留一小块：长影子往外甩，跳起来就甩没了，窄梁上没地方落，看不出她要落在哪
+		var thin := 1.0 - long
+		if b.ground.is_valid() and not b.stay: thin = maxf(thin, lerpf(0.35, 0.8, maxf(minf(up / 20.0, 1.0), dark)))
+		if thin > 0.0:
 			var small := clampf(1.0 - up / 110.0, 0.5, 1.0)              # 跳得越高影子越小
 			var rx := (b.wide + 3.0) * small
 			var ry := (3.6 if b.wide > 20.0 else 2.8) * small
-			var w := Color(rx, ry, (1.0 - long) * (1.0 - 0.35 * dark) * (1.0 - clampf(up / 130.0, 0.0, 0.5)) * fade * here, 0.0)
+			var w := Color(rx, ry, thin * (1.0 - 0.35 * dark) * (1.0 - clampf(up / 130.0, 0.0, 0.5)) * fade * here, 0.35 * long if b.ground.is_valid() else 0.0)
 			var q := p + Vector2(0, 1)
 			if b.ground.is_valid():
 				for r in _under(b.ground, p, rx):
-					_quad(_flat_in.get_canvas_item() if b.stay else flat, null, PackedVector2Array([Vector2(p.x + r.x, r.z - 1), Vector2(p.x + r.y, r.z - 1), Vector2(p.x + r.y, r.z + 6), Vector2(p.x + r.x, r.z + 6)]),
-						PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(r.x, -2), Vector2(r.y, -2), Vector2(r.y, 5), Vector2(r.x, 5)]))
+					_quad(_flat_in.get_canvas_item() if b.stay else flat, null, PackedVector2Array([Vector2(p.x + r.x, r.z), Vector2(p.x + r.y, r.z), Vector2(p.x + r.y, r.z + 6), Vector2(p.x + r.x, r.z + 6)]),
+						PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(r.x, -1), Vector2(r.y, -1), Vector2(r.y, 5), Vector2(r.x, 5)]))
 			else: _quad(_flat_in.get_canvas_item() if b.stay else flat, null, PackedVector2Array([q + Vector2(-40, -2 - 40 * tilt), q + Vector2(40, -2 + 40 * tilt), q + Vector2(40, 5 + 40 * tilt), q + Vector2(-40, 5 - 40 * tilt)]),
 				PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(-40, -2), Vector2(40, -2), Vector2(40, 5), Vector2(-40, 5)]))
 	for i in range(_more.size() - 1, -1, -1):

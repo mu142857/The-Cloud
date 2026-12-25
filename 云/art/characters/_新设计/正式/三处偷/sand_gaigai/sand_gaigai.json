@@ -5,7 +5,7 @@
   68
  ],
  "sheet": "sand_gaigai.png",
- "count": 55,
+ "count": 64,
  "cols": 10,
  "anchor": [
   36,
@@ -156,6 +156,48 @@
    ],
    "loop": true,
    "note": "两手捂紧帽子，扭头不理人"
+  },
+  "bow": {
+   "frames": [
+    55,
+    55,
+    56,
+    57,
+    58
+   ],
+   "loop": false,
+   "note": "飞碟来了：帽沿往下一拽，地上只剩一顶果壳帽。最后一格停住"
+  },
+  "unbow": {
+   "frames": [
+    59,
+    59,
+    59,
+    59,
+    60,
+    60
+   ],
+   "loop": false,
+   "note": "灯走了：帽沿先抬一条缝，看一眼，再顶起来"
+  },
+  "bow_bare": {
+   "frames": [
+    61,
+    61,
+    62
+   ],
+   "loop": false,
+   "note": "光头：抱着头缩成一团"
+  },
+  "unbow_bare": {
+   "frames": [
+    63,
+    63,
+    63,
+    61
+   ],
+   "loop": false,
+   "note": "光头：先睁眼，再直起来"
   }
  },
  "eyes": [
@@ -213,9 +255,27 @@
   null,
   null,
   null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
   null
  ],
  "look": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
   0,
   0,
   0,

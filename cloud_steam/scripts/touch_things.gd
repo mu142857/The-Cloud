@@ -304,6 +304,7 @@ class Jar extends Piece:
 	var pushed := false
 	var shade := 1.0                 # 影子还剩多少
 	var hot := false                 # 她从上面落下来，正要踩到
+	var said := -99.0                # 上次什么时候响的（host.small）
 	var _idx := -1
 	var _node: Sprite2D              # 上次管的那个节点。块放掉再加载会换一个，要重新摆一遍
 	var _home := Vector2.ZERO        # 原图左上角离脚底多远
@@ -438,7 +439,8 @@ class Jar extends Piece:
 			mode = ROLL
 			throw(push * 0.4, -20.0)
 			_hold(true)
-		host.sfx(rule.sound, x, lerpf(-8.0, 0.0, clampf(k, 0.0, 1.0)))
+		if rule.has("again"): host.small(self, lerpf(-8.0, 0.0, clampf(k, 0.0, 1.0)))
+		else: host.sfx(rule.sound, x, lerpf(-8.0, 0.0, clampf(k, 0.0, 1.0)))
 		if k > 0.6 and float(rule.far) > 0.0: host.noise(x, y, float(rule.far) * 0.55)      # far 0 = 街上的小物件：出声，谁都不惊动
 	func _topple(push: float) -> void:
 		if host.awake.size() >= host.MOVING: return

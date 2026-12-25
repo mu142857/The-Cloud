@@ -2342,23 +2342,6 @@
     ]
    },
    {
-    "n": "豆架",
-    "pic": "res://art/newlook/lianggou/豆架.png",
-    "size": [
-     157,
-     308
-    ],
-    "cells": 1,
-    "at": [
-     1704,
-     1942
-    ],
-    "z": [
-     "main",
-     1
-    ]
-   },
-   {
     "n": "垂根",
     "pic": "res://art/newlook/lianggou/垂根.png",
     "size": [
@@ -2876,12 +2859,12 @@
     "n": "沟底_10_前景远_沟底",
     "pic": "res://art/newlook/lianggou/沟底_10_前景远_沟底.png",
     "size": [
-     1810,
+     1805,
      126
     ],
     "cells": 1,
     "at": [
-     -60,
+     -56,
      2259
     ],
     "speed": [

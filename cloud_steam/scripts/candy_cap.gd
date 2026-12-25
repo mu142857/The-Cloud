@@ -6,6 +6,8 @@ extends Node2D
 ## 她的头分五格转。从左边转回来以前眼睛先回来，停半秒，手抽得出来。
 ## 拿到以后（存档 robbed_tangsao）：她数一遍糖，骂盖盖；盖盖捂着帽子不让碰，分他一块糖，或者换一段时辰就好。下回缸上有盖子，揭开会响，要趁帽子还在滚。
 ## 图和声音 tools/cap_make.py。人在 data/world.json：糖嫂、盖盖。新动作（look、look_back、bar、count，盖盖的 lost、run_bare、crouch_bare、pick、run、guard）有了自己会用上，没有就拿旧的顶着。
+## 音乐盒（设计 → ../云/docs/砂岩星球/做法_音乐盒给糖嫂.md）：包里有 music_box，在糖缸跟前点一下 E 就给她。她搁在窗台左头，转着响，隔一圈眯着眼跟着晃两下头，停的那一下她凑过去看；
+##   以后她晌午、下午不扯嗓子了，每睡过一觉白拿一块糖。早上和傍晚收摊，盒子不在。飞碟到了头顶人都不动，它照样响。存档 tangsao_box，memory.candy_day。
 ## main.gd 的 load_area() 里建，没有糖铺那块的地图自己走掉。
 
 const BLOCK := "sand_ji_s2"              # 下面写「糖」的数从这一块左上角算
@@ -32,6 +34,14 @@ const TAKE := 1.0
 const TAP := 0.25                        # 按这么短就松开算买
 const OPEN := 0.35                       # 揭盖子多花的
 const EYES := 0.5                        # 头转回来以前，眼睛先回来多久
+const MUSIC := preload("res://scripts/music_box.gd")      # 小调多长、哪儿停一下，都照它的
+const BOX := "music_box"
+const GIVEN := "tangsao_box"
+const SILL := Vector2(88.0, 583.0)       # 糖：窗台左头，盒底正中
+const TOSS := 0.45                       # 盒子从你手里到窗台上几秒
+const SWAY := 1.04                       # 头晃到一边几秒，正好是小调的一拍
+const NEAR := 60.0                       # 盒子：这么近最响
+const FAR := 320.0                       # 再远就没有了
 enum { ON, DROP, ROLL, BACK_OFF, SPIN, LIE, HELD }                 # 帽子
 enum { HOME, LOST, RUN, COVER, FETCH, PICK, RETURN }              # 盖盖
 
@@ -79,6 +89,15 @@ var _full := 0.0
 var _fly := 9.0
 var _fly_from := Vector2.ZERO
 var _part := ""
+# 音乐盒
+var _box_tex: Texture2D
+var _box_icon: Texture2D
+var _set := 9.0                          # 给了她几秒
+var _song := 0.0                         # 小调走到第几秒
+var _laps := 0                           # 转过几圈
+var _level := 0.0
+var _dull := 0.0
+var _tune: Array[AudioStreamPlayer2D] = []      # [清楚的, 闷着的]
 var _roll: AudioStreamPlayer
 var _loud := 0.0
 
@@ -95,6 +114,8 @@ func _ready() -> void:
 	if ResourceLoader.exists(PICS + "糖缸盖.png"): _lid_tex = load(PICS + "糖缸盖.png")
 	if ResourceLoader.exists(PICS + "糖把子_横.png"): _bar_tex = load(PICS + "糖把子_横.png")
 	if ResourceLoader.exists("res://art/items/candy.png"): _candy_tex = load("res://art/items/candy.png")
+	if ResourceLoader.exists(MUSIC.KIT + "盒.png"): _box_tex = load(MUSIC.KIT + "盒.png")
+	if ResourceLoader.exists("res://art/items/music_box.png"): _box_icon = load("res://art/items/music_box.png")
 	z_index = int(area.chen_z) - int(area.town.Z.player) + int(area.town.Z.out_folk)
 	process_physics_priority = -3            # 先定她看哪，她自己再摆样子
 	draw.connect(_paint)
@@ -113,6 +134,10 @@ func _ready() -> void:
 	main.add_child(_roll)                    # 挂在外头：换地图时慢慢收
 
 func _exit_tree() -> void:
+	for a in _tune: if is_instance_valid(a) and a.is_inside_tree():
+		var out := a.create_tween()
+		out.tween_property(a, "volume_db", -60.0, 0.4)
+		out.tween_callback(a.queue_free)
 	if is_instance_valid(_roll) and _roll.is_inside_tree():
 		var tw := _roll.create_tween()
 		tw.tween_property(_roll, "volume_db", -60.0, 0.2)
@@ -157,8 +182,10 @@ func _free_hands() -> bool:
 	var p: CharacterBody2D = main.player
 	return not main.busy and p.state == "ground" and not p.locked and not p.frozen and p.stun <= 0.0 and not p.look.disguised() and not area.town.indoors(p.feet())
 
-func near_jar() -> bool:
-	if not _here() or not _free_hands() or _stock() <= 0: return false
+func near_jar() -> bool: return _at_jar() and (_stock() > 0 or _offers() or _daily())
+
+func _at_jar() -> bool:
+	if not _here() or not _free_hands(): return false
 	var f: Vector2 = main.player.feet() - o
 	return absf(f.x - JAR.x) < REACH and absf(f.y - JAR_FOOT) < 10.0
 
@@ -169,7 +196,7 @@ func near_kid() -> bool:
 
 func hints() -> PackedStringArray:
 	var out := PackedStringArray()
-	if near_jar(): out.append(main.word("bag_full" if _full > 0.0 else "hint_candy" if looking_away() or _hold > 0.0 or not _selling() else "hint_candy_buy"))
+	if near_jar(): out.append(main.word("bag_full" if _full > 0.0 else "hint_candy" if looking_away() or _hold > 0.0 or not _selling() else "hint_box_give" if _offers() else "hint_candy_daily" if _daily() else "hint_candy_buy"))
 	elif near_kid():
 		if not _sulk: out.append(main.word("hint_cap"))
 		elif main.people.law.eco.count(WHAT) > 0: out.append(main.word("hint_candy_give"))
@@ -183,6 +210,7 @@ func _physics_process(dt: float) -> void:
 	_fly += dt
 	if _kid != null: _tick_cap(dt)
 	_noise(dt)
+	_tick_box(dt)
 	_open = move_toward(_open, float(_hold > 0.0), dt / OPEN)
 	if _here() and not _hushed():            # 飞碟在头顶：谁都不动，帽子照滚
 		_tick_kid(dt)
@@ -389,17 +417,27 @@ func _pose_her(dt: float) -> void:
 			_lady._next(_lady.IDLE)
 		if _count >= 100.0: return
 	var busy := _bar > 0.0 or head > 0 or _eyes > 0.0 or cap in [DROP, ROLL, BACK_OFF, SPIN] or wary
-	if not busy:
+	var hum := _hum() if not busy else -1
+	if not busy and hum < 0:
 		_free_her()
 		return
 	_held_her = true
-	var f := 0
-	if _bar > 0.0: f = _cell("bar", mini(int(_bar_t * 10.0), 5), 6)
+	var f := hum
+	if not busy: pass
+	elif _bar > 0.0: f = _cell("bar", mini(int(_bar_t * 10.0), 5), 6)
 	elif _eyes > 0.0: f = _cell("look_back", head, 2)
 	else: f = _cell("look", head, 2 if head >= 3 else 0)
 	_lady.led = {}
 	_lady._jolt = [[f, 99999]]
 	_lady._jolt_t = 0.0
+
+## 眯着眼跟着小调晃头，隔一圈晃一回：右、左、右、左。它停下来她就凑过去看，接着响了才回头拉糖。-1 = 这会儿不晃
+func _hum() -> int:
+	if not _box_on() or _laps % 2 == 1 or not _lady.look.book.anims.has("sway"): return -1
+	if _song < MUSIC.STOP[0]:
+		var side := cos(PI * (_song - 0.05) / SWAY)
+		return _cell("sway", 0 if side > 0.4 else 2 if side < -0.4 else 1, 0)
+	return _cell("look", 0, 0) if _song < MUSIC.STOP[1] + 0.3 else -1
 
 func _free_her() -> void:
 	if not _held_her: return
@@ -421,6 +459,46 @@ func _let_go() -> void:
 ## 数糖、骂人、盯着你的时候不卖
 func _selling() -> bool: return _bar <= 0.0 and _count < 0.0 and not wary
 
+## 包里有音乐盒，她正空着、没在看别处
+func _offers() -> bool: return _box_tex != null and not main.flag(GIVEN) and _selling() and not looking_away() and main.people.law.eco.count(BOX) > 0
+
+## 给过她了：每睡过一觉，白拿一块
+func _daily() -> bool: return main.flag(GIVEN) and _selling() and not looking_away() and int(main.memory.get("candy_day", -1)) != int(main.memory.get("slept", 0))
+
+func _hand_box() -> void:
+	var eco: RefCounted = main.people.law.eco
+	if not eco._do(func() -> void:                         # 先换好，后头都是演的，走开了也不丢
+		eco._take({BOX: 1})
+		eco._put(WHAT, 1)
+		, {}).ok:
+		_full = 2.0
+		return
+	main.memory["candy_day"] = int(main.memory.get("slept", 0))
+	main.open_up(GIVEN)
+	_lady.spec.erase("act")                                # 这一段里就不喊了，以后照 data/world.json
+	if _lady.step == _lady.ACT: _lady._next(_lady.IDLE)
+	main.player.facing = 1 if o.x + SILL.x >= main.player.position.x else -1
+	main.player.look.reach(o + SILL + Vector2(0, -6), 0.4)
+	_sound("pat", 0.0)
+	_set = 0.0
+	_laps = 0
+
+func _treat() -> void:
+	if not main.people.law.eco.find(WHAT).ok:
+		_full = 2.0
+		return
+	main.memory["candy_day"] = int(main.memory.get("slept", 0))
+	main.save_game()
+	_take_one()
+	_say("candy_daily")
+
+func _take_one() -> void:
+	main.player.facing = 1 if o.x + JAR.x >= main.player.position.x else -1
+	main.player.look.reach(o + JAR + Vector2(0, 1), 0.3)
+	_sound("pickup", 0.0)
+	_fly = 0.0
+	_fly_from = o + JAR
+
 func _buy() -> void:
 	var eco: RefCounted = main.people.law.eco
 	var give: Dictionary = eco.cash_for(WHO, WHAT)          # 只拿钱付，不动包里的东西
@@ -430,11 +508,7 @@ func _buy() -> void:
 	if not eco.buy(WHO, WHAT, give).ok:
 		_full = 2.0
 		return
-	main.player.facing = 1 if o.x + JAR.x >= main.player.position.x else -1
-	main.player.look.reach(o + JAR + Vector2(0, 1), 0.3)
-	_sound("pickup", 0.0)
-	_fly = 0.0
-	_fly_from = o + JAR
+	_take_one()
 	_say("candy_sold")
 
 func _say(k: String) -> void:
@@ -459,7 +533,10 @@ func _tick_you(dt: float) -> void:
 	if wary and head <= 1 and _bar <= 0.3: _bar = 0.3                       # 盯着你呢，糖把子一直横着
 	if not on and _ask > 0.0:                              # 点一下就松开了
 		_ask = 0.0
-		if not looking_away() and _selling(): _buy()
+		if looking_away() or not _selling(): return
+		if _offers(): _hand_box()
+		elif _daily(): _treat()
+		elif _stock() > 0: _buy()
 		return
 	if not on or _wait_up or absf(p.velocity.x) > 8.0:
 		_let_go()
@@ -470,6 +547,7 @@ func _tick_you(dt: float) -> void:
 		else: _stop_you()
 		return
 	_ask = 0.0
+	if _stock() <= 0: return _let_go()
 	if _hold <= 0.0:
 		p.facing = 1 if o.x + JAR.x >= p.position.x else -1
 		p.look.reach(o + JAR + Vector2(0, 1))
@@ -493,6 +571,66 @@ func _tick_you(dt: float) -> void:
 	_count = 0.0
 	if not main.flag(FLAG): main.open_up(FLAG)
 	else: main.save_game()
+
+# ================================================================ 音乐盒
+## 摆在窗台上、开着盖。只有她在摊上的时候才有
+func _box_on() -> bool: return _box_tex != null and _here() and main.flag(GIVEN) and _set >= TOSS
+
+func _tick_box(dt: float) -> void:
+	var was := _set
+	_set += dt
+	if was < 0.75 and _set >= 0.75 and main.flag(GIVEN):            # 盒子搁下，她抓一块糖递过来
+		_sound("pickup", 0.0)
+		_fly = 0.0
+		_fly_from = o + JAR
+	if was < 1.6 and _set >= 1.6 and _here(): _say("candy_box")
+	var on := _box_on()
+	_level = move_toward(_level, float(on), dt / (0.25 if on and _set < 2.0 else 0.8))
+	var d: float = (o + SILL).distance_to(main.player.feet()) if o != Vector2.INF else INF
+	if _level <= 0.0 or d > FAR + 160.0:                       # 听不见了就不放，回来从头放
+		for a in _tune: a.queue_free()
+		_tune.clear()
+	elif _tune.is_empty() and DisplayServer.get_name() != "headless" and ResourceLoader.exists("res://audio/sfx/box_far.wav"): _wind_up()
+	if not _tune.is_empty():
+		var now := _tune[0].get_playback_position()
+		if now < _song - 1.0: _laps += 1
+		_song = now
+	elif on:
+		_song += dt
+		if _song >= MUSIC.LONG: _laps += 1
+		_song = fmod(_song, MUSIC.LONG)
+	else: _song = 0.0
+	if _tune.is_empty(): return
+	var inside: bool = area.town.indoors(main.player.feet())
+	_dull = move_toward(_dull, maxf(float(inside), 0.7 * smoothstep(NEAR, FAR, d)), dt / 0.4)
+	var k := clampf((d - NEAR) / (FAR - NEAR), 0.0, 1.0)
+	var db := lerpf(-13.0, -31.0, pow(k, 0.7)) + linear_to_db(maxf(_level * (1.0 - smoothstep(FAR - 40.0, FAR + 30.0, d)), 0.0001)) - 5.0 * _dull
+	var share := [cos(_dull * PI / 2.0), sin(_dull * PI / 2.0)]
+	for i in 2: _tune[i].volume_db = maxf(db + linear_to_db(maxf(share[i], 0.0001)), -80.0)
+
+func _wind_up() -> void:
+	_song = 0.0
+	for n: String in ["box_tune", "box_far"]:
+		var s: AudioStreamWAV = (load("res://audio/sfx/%s.wav" % n) as AudioStreamWAV).duplicate()
+		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		s.loop_end = int(s.get_length() * s.mix_rate)
+		var a := AudioStreamPlayer2D.new()
+		a.stream = s
+		a.max_distance = 100000.0                              # 只要左右，大小自己算
+		a.attenuation = 0.0001
+		a.panning_strength = 1.3
+		a.position = o + SILL
+		a.volume_db = -80.0
+		main.add_child(a)                                      # 挂在外头：换地图时慢慢收
+		a.play()
+		_tune.append(a)
+
+## 滚筒转到第几格。小调停的时候它也停
+func _drum() -> int:
+	var s := _song
+	if s > MUSIC.STOP[1]: s -= MUSIC.STOP[1] - MUSIC.STOP[0]
+	elif s > MUSIC.STOP[0]: s = MUSIC.STOP[0]
+	return int(s / 0.2) % 4
 
 # ================================================================ 声音
 func _far() -> float:
@@ -537,12 +675,21 @@ func _paint() -> void:
 	if _bar > 0.0 and _bar_tex != null and _here():
 		var i := mini(int(_bar_t * 10.0), 2)
 		draw_texture_rect_region(_bar_tex, Rect2(_lady.position + Vector2(-36, -64), Vector2(120, 68)), Rect2(i * 120, 0, 120, 68))
+	if _set < TOSS and _box_icon != null:                      # 盒子合着盖，从手里到窗台上
+		var k := smoothstep(0.0, TOSS, _set)
+		var to := o + SILL + Vector2(-6, -10)
+		draw_texture(_box_icon, ((main.player.position + Vector2(-6, -30)).lerp(to, k) - Vector2(0, 10.0 * sin(k * PI))).round())
 	if _fly < 0.35 and _candy_tex != null:
 		var u := smoothstep(0.0, 0.35, _fly)
 		var at := _fly_from.lerp(main.player.position + Vector2(0, -24), u) + Vector2(-4, -4 - 9.0 * sin(u * PI))
 		draw_texture(_candy_tex, at.round(), Color(1, 1, 1, 1.0 - smoothstep(0.75, 1.0, u)))
 
 func _draw_lid() -> void:
+	if _box_on():
+		var s := (o + SILL).round()
+		var up := 1.0 if _set < TOSS + 0.08 else 0.0               # 搁下，磕一下
+		_lid.draw_rect(Rect2(s.x - 8.0, s.y, 18.0, 1.0), Color(0.20, 0.08, 0.10, 0.45))
+		_lid.draw_texture_rect_region(_box_tex, Rect2(s - MUSIC.FOOT - Vector2(0, up), MUSIC.CELL), Rect2(Vector2(0, _drum() * MUSIC.CELL.y), MUSIC.CELL))
 	if _lid_tex == null or _cap_tex == null or not _wise() or _lady == null: return
 	var u := _open
 	var at := o + JAR + Vector2(-_lid_tex.get_width() / 2.0 - 7.0 * u, -_lid_tex.get_height() + 1.0 - 3.0 * sin(u * PI / 2.0))

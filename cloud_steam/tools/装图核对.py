@@ -114,7 +114,7 @@ if __name__=="__main__":
     F=ImageFont.truetype("/System/Library/Fonts/STHeiti Medium.ttc",20)
     for j,(rc,err) in zip(pick,R):
         n,kind,cam,want=j
-        if rc: print(n,"没拼出来",err); continue
+        if rc: print(n,"没拼出来",err.strip().split("\n")[-1]); continue
         g=Image.open(f"{S}_g_{n}.png").convert("RGB"); L=layers(kind,cam); im,who=raw(L)
         ids=[i for i,q in enumerate(L) if q[0]==want]; m=np.isin(who,ids)
         if m.sum()<50: print(n,"原稿里看不见",want,m.sum(),[q[0] for q in L]); continue

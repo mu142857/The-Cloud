@@ -659,6 +659,63 @@
    ]
   },
   {
+   "n": "屋_cong_火苗",
+   "pic": "res://art/newlook/lianggou_dusk/屋_cong_火苗.png",
+   "size": [
+    9,
+    10
+   ],
+   "cells": 12,
+   "at": [
+    2370,
+    954
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "ms": 100,
+   "room": "sand_lg_kou/cong"
+  },
+  {
+   "n": "屋_jie_火苗",
+   "pic": "res://art/newlook/lianggou_dusk/屋_jie_火苗.png",
+   "size": [
+    9,
+    10
+   ],
+   "cells": 12,
+   "at": [
+    2276,
+    1158
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "ms": 100,
+   "room": "sand_lg_yao/jie"
+  },
+  {
+   "n": "屋_lao_火苗",
+   "pic": "res://art/newlook/lianggou_dusk/屋_lao_火苗.png",
+   "size": [
+    9,
+    10
+   ],
+   "cells": 12,
+   "at": [
+    1448,
+    1698
+   ],
+   "z": [
+    "main",
+    3
+   ],
+   "ms": 100,
+   "room": "sand_lg_yao/lao"
+  },
+  {
    "n": "屋_cong",
    "pic": "res://art/newlook/lianggou_dusk/屋_cong.png",
    "size": [

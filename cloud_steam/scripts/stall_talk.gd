@@ -106,6 +106,10 @@ func _move(d: int) -> void:
 	_sel = posmod(_sel + d, _menu.size())
 	law.sfx("small_click")
 
+## 灯快到她头上了：话说一半也合上。已经选了「偷」的不管
+func shut() -> void:
+	if _st in ["say", "pick"]: _to("bye")
+
 func choose(i: int) -> void:
 	_sel = i
 	law.sfx("ui_click")

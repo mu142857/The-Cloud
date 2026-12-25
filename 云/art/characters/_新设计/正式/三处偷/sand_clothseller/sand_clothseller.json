@@ -5,8 +5,8 @@
   68
  ],
  "sheet": "sand_clothseller.png",
- "count": 23,
- "cols": 3,
+ "count": 28,
+ "cols": 4,
  "anchor": [
   36,
   63
@@ -102,6 +102,30 @@
    ],
    "loop": true,
    "note": "同一块布，脑袋弯到布底下，露着两只眼睛：看她，眨一下，往两边瞟"
+  },
+  "cower": {
+   "frames": [
+    23,
+    23,
+    24,
+    25
+   ],
+   "loop": false,
+   "note": "飞碟来了：尺蠖装树枝，一下子蹿直，闭着眼，布还捏在半空。最后一格停住"
+  },
+  "uncower": {
+   "frames": [
+    26,
+    26,
+    26,
+    25,
+    26,
+    26,
+    27,
+    27
+   ],
+   "loop": false,
+   "note": "灯走了：先睁一条缝，再闭一下，再软下来"
   }
  },
  "eyes": [
@@ -127,9 +151,19 @@
   null,
   null,
   null,
+  null,
+  null,
+  null,
+  null,
+  null,
   null
  ],
  "look": [
+  0,
+  0,
+  0,
+  0,
+  0,
   0,
   0,
   0,

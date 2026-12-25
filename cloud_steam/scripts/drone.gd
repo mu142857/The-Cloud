@@ -43,6 +43,10 @@ const BAG_FOOT := Vector2(32, 60)
 const BAG_EAR := Vector2(32, 28)               # 吊着的那一格，钩子咬在哪
 const NEAR_DESK := 700.0                       # 桌子在这么近就飞到桌上放下，再远只飞出镜头
 const TRIP_HOOK := 30.0                        # 空着回来，钩子还垂着几像素
+const COWER: Array[float] = [330.0, 130.0]     # 摊主几时缩、几时松开，见 looms()。数是 tools/cower_check.py 核的
+const CLOSE := 175.0
+const HURRY := 3.0                             # 赶回桌子的时候，是平常的几倍快
+const HURRY_TO := 150.0                        # 离桌子这么近就不赶了
 const WARM := 0.6                              # 送完回来，灯几秒才亮
 enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT, SLEEP, SEND }
 const DOZE_UP := 1.7                           # 醒了几秒以后掉草屑、竖着升
@@ -168,6 +172,10 @@ var _loose: Node2D                             # 布包，在她前面、钩子�
 var _bright: Node2D                            # 掉出来的东西。在抽颜色那张片上头：四下都灰了，只有它们还是本来的颜色，不然八格大看不见
 var _laden: bool = false                       # 桌上有赃物
 var _end: int = 0                              # 正停在哪一头：-1 西，1 东，0 路上
+var _again: int = 0                            # 偷过的摊子再看一眼：1 飞过去了，等着抖；2 抖了，正往回飞；3 看过了，正掉头接着走
+var _spot: float = 0.0                         # 哪个摊子，世界 x
+var _last_x: float = INF                       # 上一帧灯在哪
+var _rush: bool = false                        # 巡街的时候桌上少了东西：正往回赶
 var _lap: int = 0                              # 0 = 这一趟巡街，1、2 = 守桌子的第几趟
 var nest: Node2D = null                        # 早上睡的窝（nest.gd）；没有就不睡
 var _doze := -1.0                              # 醒了几秒，-1 = 还睡着
@@ -350,7 +358,9 @@ func _dwell(dt: float) -> float:
 	var her: Vector2 = main.player.feet() - home
 	var on: bool = state == FLY and main.player.look.disguised() and _level() > 0.5 and not _covered(her)
 	if rule.has("shut"): on = false                          # 本来就停着看，不用再慢
-	var want: float = 0.0 if _about or _count >= 0.0 or _peep >= 0.0 and _at_porch() else lerpf(float(g[0]), 1.0, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else 1.0
+	if _rush and (state != FLY or not _about and absf(_desk_x - at.x) < HURRY_TO): _rush = false      # 快到桌子了，照平常的来
+	var fast: float = HURRY if _rush else 1.0
+	var want: float = 0.0 if _about or _count >= 0.0 or _peep >= 0.0 and _at_porch() else lerpf(float(g[0]), fast, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else fast
 	_pace = lerpf(_pace, want, minf(dt * 12.0, 1.0))
 	if _about and _pace < 0.06:                              # 停住了：同一个地方，换成往回走的那半趟
 		_about = false
@@ -572,6 +582,23 @@ static func _soft(k: float) -> float:
 	return smoothstep(0.0, 1.0, k)
 
 # ================================================================ 看见她
+## 灯是不是正往 x（世界坐标）那儿来、或者刚过去：离他 COWER[0] 像素就算来了，过了他 COWER[1] 像素才算走了。它这趟照不到的地方不算
+func looms(x: float) -> bool:
+	if not state in [FLY, BACK] or _level() < 0.5: return false
+	var half: float = float(rule.light_w) / 2.0
+	if x < home.x + float(rule.from) - half or x > home.x + float(rule.to) + half: return false
+	var gap: float = (at.x - x) * way                        # 负的 = 还没到
+	return gap > -COWER[0] and gap < COWER[1] if state == FLY else absf(gap) < COWER[1]
+
+## 灯快到她头上了，或者正照着：摊前的菜单合上，也打不开。CLOSE 像素飞过来 1.5 秒，躲要 1.1
+func nears(feet: Vector2) -> bool:
+	if not state in [FLY, BACK] or _level() < 0.5 or rule.has("shut") or _covered(feet - home): return false
+	if lit(feet): return true
+	var gap: float = (at.x - feet.x) * way
+	var half: float = float(rule.light_w) / 2.0
+	var ends: float = home.x + float(rule.to if way > 0 else rule.from)
+	return state == FLY and gap > -CLOSE and gap < 0.0 and (ends - feet.x) * way > -half      # 到头还照不到她的不算
+
 ## 站在 feet（世界坐标）会不会被照到
 func lit(feet: Vector2) -> bool:
 	if _power < 0.9 or not state in [FLY, BACK]: return false
@@ -698,10 +725,38 @@ func _plain() -> void:
 	_warm = 9.0
 	_shaken = -1.0
 	_jog = 0.0
+	_rush = false
 	if not own_.has("watch") or rule.has("steady"): return
 	for k: String in ["from", "to", "hold"]: rule[k] = own_[k]
 	_lap = 0
 	_end = 0
+
+## 睡过一觉以后（rule.again，西街那只）：飞过偷过的摊子一截，抖一下，掉头回来再看一眼，看完接着走原来的路。
+## again = [飞过去几像素才抖, 回来到离她几像素就掉头]。核过，见 tools/again_watch.py：抖了以后 1.8 秒照回来，躲要 1.1
+func _second_look() -> void:
+	var was: float = _last_x
+	_last_x = at.x
+	if not rule.has("again") or rule.has("steady") or state != FLY or _lap != 0 or _rush or is_inf(was) or absf(at.x - was) > 40.0:
+		_again = 0
+		return
+	match _again:
+		0:
+			if _about: return
+			for x: float in law.marked():
+				if (x - was) * (x - at.x) <= 0.0 and at.x != was:
+					_again = 1
+					_spot = x
+		1:
+			if (at.x - _spot) * way <= float(rule.again[0]): return
+			_again = 2
+			_about = true
+			look_back(Vector2(_spot, main.player.feet().y - 20.0), 1.3)
+			if _level() > 0.5 and absf(at.x - main.player.position.x) < 420.0: law.sfx("clay_bell")
+		2:
+			if _about or (_spot - at.x) * way >= float(rule.again[1]): return
+			_again = 3
+			_about = true
+		3: if not _about: _again = 0
 
 ## 桌上刚少了一件：下一趟扫到桌子，停久一点，数一遍
 func count_again() -> void:
@@ -739,6 +794,13 @@ func look_back(to: Vector2, sec: float) -> void:
 func turn_back(x: float) -> void:
 	if rule.has("shut") and _parked(_t) >= 0.0: return      # 正停着看，看完再说
 	if state == FLY and not rule.has("sync") and not rule.has("steady") and (x - at.x) * way < 0.0: _about = true
+
+## 桌上少了一件：正巡街的那只（rule.watch）回头一看，掉头赶回来。守桌子的那两趟不用赶，本来就在跟前
+func missed(where_: Vector2) -> void:
+	if not own_.has("watch") or rule.has("steady") or state != FLY or _lap != 0: return
+	look_back(where_, 1.3)
+	turn_back(where_.x)
+	_rush = absf(where_.x - at.x) > HURRY_TO or _about
 
 ## 不是她：飞回去接着巡
 func bait_over() -> void:
@@ -1072,6 +1134,7 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	_peep_in(dt)
 	_look_over(dt)
+	_second_look()
 	_rounds()
 	if state in [FLY, BACK, SEND]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
 	if state == FLY and _warm < WARM:                      # 灯慢慢亮：0.9 成以前看不见人

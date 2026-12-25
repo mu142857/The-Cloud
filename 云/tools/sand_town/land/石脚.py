@@ -6,7 +6,7 @@ from PIL import Image
 from pathlib import Path
 CL = Path(__file__).resolve().parents[4]; F = CL / '云/art/sand_town/逆光/集市小件/路边的石头.png'; O = CL / '云/art/sand_town/地面_新/打磨前/石脚/集市小件/路边的石头.png'
 C = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-沙, 沙暗, 沙深, 缝 = map(C, ('935a3a', '86502f', '74432b', '532a20'))
+沙, 沙暗, 沙深, 缝 = map(C, ('845034', '784729', '693c27', '4e281f'))      # 比第 2 轮暗一档：左边那堆亮黄太跳
 # 每一列沙堆多高（34 列）：左边坡长，中间露着石头，右边一小堆
 高 = [1, 2, 3, 4, 5, 5, 5, 4, 4, 3, 3, 3, 2, 2, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 2, 3, 3, 3, 2, 2, 1]
 def main():

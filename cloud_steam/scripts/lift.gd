@@ -94,6 +94,7 @@ var stats := {"us": []}
 var _seen := false
 var dry := false                                 # 渠里没水：罐子是空的，筐停在上头不动。看 places 里的 needs
 var _dry_pic: Texture2D
+var _tilt := Vector2.ZERO                          # 空罐子翻过来第几格、翻得多快
 var _landed := true                              # 这一滴已经落进罐子了
 var _in_t := 0.0                                 # 没水时，她在筐里站稳几秒了
 
@@ -223,7 +224,9 @@ func _physics_process(dt: float) -> void:
 	voice.want("绳子吱呀", clampf(absf(xv) / 34.0 + absf(bv) / 60.0, 0.0, 1.0) * heard)
 	voice.want("接水", fill() * heard * far, 1.3 - 0.4 * clampf(wait / float(r.stay[1]), 0.0, 1.0))      # 罐子越满，音越高
 	voice.want("放水", sqrt(water()) * heard * far)
-	if dry and spot.has("dry"): _drip(far)
+	if spot.has("dry"):
+		if dry: _drip(far)
+		_tilting(dt)
 	voice.want("风", clampf(s / long * 1.3, 0.0, 1.0) if on else 0.0)
 	stats.us.append(Time.get_ticks_usec() - t0)
 	if stats.us.size() > 20000: stats.us = stats.us.slice(10000)
@@ -366,6 +369,26 @@ func _drip(far: float) -> void:
 	var lands := 490.0 * u * u >= y - float(spot.jar.spout[1])
 	if lands and not _landed and far > 0.0: _say("滴水", far)
 	_landed = lands
+
+## 她一坠，罐绳一扯，空罐子轻，在提梁里翻过来，罐口朝着她，看得见干的罐底；她走了再翻回去。晃两下才停
+func _tilting(dt: float) -> void:
+	if not spot.dry.has("tip"): return
+	var q: Dictionary = spot.dry.tip
+	var to: float = float(q.hold) if dry and s > 0.0 and _in_t > float(r.slip_wait) else 0.0
+	if _tilt.x == to and _tilt.y == 0.0: return
+	if _tilt.x != to and _tilt.y == 0.0: _say("空罐子翻")
+	var w: float = TAU * float(q.freq)
+	var was: float = _tilt.x
+	_tilt.y += (w * w * (to - _tilt.x) - 2.0 * float(q.damp) * w * _tilt.y) * dt
+	_tilt.x += _tilt.y * dt
+	var last: float = float(q.cells) - 1.0
+	if _tilt.x < 0.0 or _tilt.x > last:                 # 正过来磕在提梁上；翻过头被绳络兜住
+		if absf(_tilt.y) > 3.0: _say("空罐子磕")
+		_tilt.x = clampf(_tilt.x, 0.0, last)
+		_tilt.y *= -0.25
+	if to > 0.0 and was < 3.0 and _tilt.x >= 3.0:
+		_crumbs(Vector2(float(spot.jar.x) - 8.0, float(spot.jar.top) + (long - s) / float(spot.jar.per) + 6.0), 5)      # 干水垢掉出来
+	if absf(_tilt.x - to) < 0.04 and absf(_tilt.y) < 0.2: _tilt = Vector2(to, 0.0)
 
 ## 没水：人站稳了，她的分量把刹车拽滑了一下，筐坠几像素，轮子转一点又咬住，干木头上掉渣。她走了慢慢收回去
 func _stuck(dt: float) -> void:
@@ -658,6 +681,7 @@ func _draw_back() -> void:
 	var dip := roundf(bend)
 	for k: String in spot.still.back: _still(_back, k)
 	if dry and _dry_pic: _back.draw_texture_rect_region(_dry_pic, Rect2(spot.dry.at[0], spot.dry.at[1], spot.dry.pipe[2], spot.dry.pipe[3]), Rect2(spot.dry.pipe[0], spot.dry.pipe[1], spot.dry.pipe[2], spot.dry.pipe[3]))
+	if dry and _wide(): _soak(spot.dry.wet)
 	var d: Dictionary = spot.get("drum", {})
 	var hub := Vector2(d.at[0], d.at[1]) if not d.is_empty() else Vector2.ZERO
 	if not d.is_empty():
@@ -753,17 +777,38 @@ func _draw_front() -> void:
 		var cells := int(parts[name_of].cells)
 		_cell(_front, name_of, Vector2(w.hx, w.y) + _at(name_of), clampi(roundi(w.deg / 8.0) + cells / 2, 0, cells - 1))
 
+## 干.png 是带翘罐子和湿印的那张（旧图没导入新的之前，照旧画）
+func _wide() -> bool: return _dry_pic != null and _dry_pic.get_width() > 100 and spot.dry.has("tip")
+
+## 陶管上的湿印，一颗水从崖洞口顺着滑到管口，再滴下去：看得见水是打哪边来的
+func _soak(q: Dictionary) -> void:
+	var c: Array = q.cell
+	_back.draw_texture_rect_region(_dry_pic, Rect2(q.at[0], q.at[1], c[2], c[3]), Rect2(c[0], c[1], c[2], c[3]))
+	var u := (fmod(t, float(spot.dry.drip)) - float(spot.dry.drip)) / float(q.run) + 1.0
+	if u < 0.0: return
+	var path: Array = q.path
+	var k := u * u * (3.0 - 2.0 * u) * (path.size() - 1.0)
+	var i := mini(int(k), path.size() - 2)
+	var at := Vector2(path[i][0], path[i][1]).lerp(Vector2(path[i + 1][0], path[i + 1][1]), k - i).floor()
+	_dot(at.x, at.y - 1.0, WATER)
+	_dot(at.x, at.y, WATER_LIT, 2.0)
+
 func _draw_jar(q: Dictionary) -> void:
 	var y := float(q.top) + (long - s) / float(q.per)
+	if dry and _wide(): y -= roundf(float(spot.dry.tip.up) * _tilt.x / float(spot.dry.tip.hold))
 	var px := float(q.x) + jx
 	for l: Array in q.lines: _rope(PackedVector2Array([Vector2(l[0], l[1]), Vector2(px + float(l[2]), y - 19.0)]), 1)
 	if fill() > 0.0: _fall(Vector2(q.spout[0], q.spout[1]), Vector2(px, y).round() + Vector2.ONE)
 	_wheel(q.block, Vector2(px, y - 19.0), s / float(q.block_per))
 	_turn(q.wrap, Vector2(px, y - 19.0), s * 0.2)
-	_cell(_back, q.part, Vector2(px, y).round() + _at(q.part))
+	var tips := dry and _wide()
+	if tips:
+		var c: Array = spot.dry.tip.cell
+		_back.draw_texture_rect_region(_dry_pic, Rect2(Vector2(px, y).round() + Vector2(spot.dry.tip.off[0], spot.dry.tip.off[1]), Vector2(c[2], c[3])), Rect2(float(c[0]) + clampi(roundi(_tilt.x), 0, int(spot.dry.tip.cells) - 1) * float(c[2]), c[1], c[2], c[3]))
+	else: _cell(_back, q.part, Vector2(px, y).round() + _at(q.part))
 	if dry and spot.has("dry"):
 		var c: Array = spot.dry.jar
-		if _dry_pic: _back.draw_texture_rect_region(_dry_pic, Rect2(Vector2(px, y).round() + _at(q.part), Vector2(c[2], c[3])), Rect2(c[0], c[1], c[2], c[3]))
+		if _dry_pic and not tips: _back.draw_texture_rect_region(_dry_pic, Rect2(Vector2(px, y).round() + _at(q.part), Vector2(c[2], c[3])), Rect2(c[0], c[1], c[2], c[3]))
 		var u := fmod(t, float(spot.dry.drip))      # 管口攒出一滴，落进空罐子
 		var fall := 490.0 * u * u
 		if fall < y - float(q.spout[1]): _dot(roundf(float(q.spout[0]) - 2.0 - 4.0 * u), float(q.spout[1]) + 14.0 + fall * (1.0 - 14.0 / (y - float(q.spout[1]))), WATER_LIT, 2.0)

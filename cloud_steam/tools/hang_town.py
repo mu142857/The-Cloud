@@ -174,7 +174,7 @@ FILMS = {
         todo=[("等", .3), ("走", 9140), ("爬", 242), ("等", .3), ("走", 9090), ("等", .5), ("走", 9140), ("爬", 308), ("等", 9)]),
 }
 if __name__ == "__main__":
-    A = load(FILMS[sys.argv[3]].get("通了", ()) if sys.argv[1] == "动" else ()); swap(); host = H.Host(); see = lambda x, y: [H.MAKE[t["type"]](t, host) for t in A if (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
+    A = load(FILMS[sys.argv[3]].get("通了", ()) if sys.argv[1] == "动" else ()); swap(); host = H.Host(); see = lambda x, y: [H.MAKE[t["type"]](t, host) for t in A if t["type"] not in ("dangle", "rooted") and (t["x0"] if "x0" in t else t["x"] - 12) < x + 480 and (t["x1"] if "x1" in t else t["x"] + 12) > x]
     if sys.argv[1] == "比":
         k = int(sys.argv[3]); T = []
         for q in sys.argv[4:]:

@@ -300,7 +300,9 @@ func _carry_her(dt: float) -> void:
 	var f: float = clampf(t / float(all.fly), 0.0, 1.0)
 	var e: float = 1.0 - pow(1.0 - f, 2.2)
 	at = a.lerp(rim, e) - Vector2(0, 46.0 * sin(PI * minf(e * 1.05, 1.0)))
+	p.facing = 1                                                # 朝着它
 	if f >= 1.0:
+		if p.look.has_method("tumbled"): p.look.tumbled()         # 滚半圈坐住、扶正帽子（look_hero.gd）
 		if _her.net and not _net_off():
 			law.sfx("tools_clink")
 			main.memory["net_rim"] = true                     # 网跟着她落在西沿
@@ -314,7 +316,9 @@ func _carry_her(dt: float) -> void:
 		if _her.shook < 0.2: at.x += signf(sin(_her.shook * 50.0))
 	p.position = home + at - Vector2(0, 0.5)
 	p.look.tick(dt)
-	if t >= float(all.fly) + float(all.daze): _let_go()
+	var sat: float = t - float(all.fly)
+	var up: bool = sat > float(all.early) and (p._held("left") or p._held("right") or p._held("jump") or p._held("hide"))      # 坐起来了，按方向、跳、躲都能提前起来
+	if up or sat >= float(all.daze): _let_go()
 
 func _let_go() -> void:
 	var p: CharacterBody2D = main.player

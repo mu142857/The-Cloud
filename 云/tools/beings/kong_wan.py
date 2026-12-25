@@ -10,6 +10,8 @@ def make():
     put([(x, 10, '6a3428') for x in range(9, 15)]+[(8, 9, 'b'), (7, 10, 'a'), (8, 10, 'b'), (7, 11, 'a'), (7, 12, 'b'), (8, 12, 'c'), (7, 13, 'b'), (8, 14, 'b'), (9, 14, 'a'), (10, 13, 'a'), (10, 14, 'c')])
     # 一双筷子横搁在碗口上，右头搭出去
     put([(x, 8 if x < 13 else 7, 'a85f42') for x in range(3, 24)]+[(x, 8 if x > 17 else 9, '6a3428') for x in range(9, 25)])
+    # 碗沿提亮一档：早上背着光，别跟台子糊在一起
+    for f, g in (('f4dcb0', 'fff3d2'), ('d9a878', 'f0cc9a'), ('c98a66', 'dea07a')): o[np.all(o == H(f), -1)] = H(g)
     def tilt(a, cx):
         big = Image.fromarray(np.kron(o, np.ones((4, 4, 1), np.uint8))); q = np.array(big.rotate(-a, resample=0, center=(cx*4+2, 17*4+2)))[1::4, 1::4]; q[q[..., 3] < 128] = 0; low = np.where(q[..., 3].any(1))[0].max(); return np.roll(q, 17-low, 0)
     return [o, tilt(17, 15), tilt(-9, 9)]

@@ -47,8 +47,16 @@ def kind(n):
     return end.get(n.rstrip("一二三四")[-1]) or next((k for k, w in KINDS if any(s in n for s in w.split())), None)
 
 
+def register():
+    """写进 sand_new.json 的 touch：街上的小物件、街上的草（tools/touch_grass.py），照大地图里块的次序"""
+    order = [b["id"] for b in fresh.blocks(True)]; names = [f"res://data/maps/{f.name}" for k in ("街", "草") for f in sorted((R / "data/maps").glob(f"touch_{k}_*.json"), key=lambda f: order.index(f.stem.split("_", 2)[2]))]
+    f = R / "data/maps/sand_new.json"; s = f.read_text(); j = json.loads(s); line = ' "touch": ' + json.dumps(names, ensure_ascii=False) + ",\n"
+    old = [l for l in s.split("\n") if l.startswith(' "touch":')]
+    s = s.replace(old[0] + "\n", line) if old else s.replace(' "blocks":', line + ' "blocks":', 1); assert json.loads(s) == {**j, "touch": names}; f.write_text(s)
+
+
 def main():
-    have = {(d["block"], t["prop"]) for f in (R / "data/maps").glob("touch_*.json") if "街" not in f.name for d in [json.loads(f.read_text())] for t in d["things"] if "prop" in t}
+    have = {(d["block"], t["prop"]) for f in (R / "data/maps").glob("touch_*.json") if not f.name.startswith(("touch_街", "touch_草")) for d in [json.loads(f.read_text())] for t in d["things"] if "prop" in t}
     (R / "art/newlook/touch/街").mkdir(parents=True, exist_ok=True); names, left, n_all, film = [], [], 0, {}
     for f in (R / "data/maps").glob("touch_街_*.json"): f.unlink()
     for b in fresh.blocks(True):
@@ -79,9 +87,7 @@ def main():
         (R / names[-1][6:]).write_text(json.dumps({"_comment": "tools/touch_street.py 生成，不要手改", "id": "街_" + b["id"], "block": b["id"], "pic": f"res://art/newlook/touch/街/{b['id']}.png", "props": "", "dust": False, "rect": [int(min(xs)) - 120, int(min(ys)) - 120, int(max(xs) - min(xs)) + 240, int(max(ys) - min(ys)) + 180],
             "soil": [[0, "#a97f66", "#8a5f49", "#6b4438"]], "pics": pics, "things": things}, ensure_ascii=False) + "\n")
         print(b["id"], sheet.size, " ".join(f"{t['prop']}〔{t['kind'][2:]}〕" for t in things))
-    f = R / "data/maps/sand_new.json"; s = f.read_text(); j = json.loads(s); line = ' "touch": ' + json.dumps(names, ensure_ascii=False) + ",\n"
-    old = [l for l in s.split("\n") if l.startswith(' "touch":')]
-    s = s.replace(old[0] + "\n", line) if old else s.replace(' "blocks":', line + ' "blocks":', 1); assert json.loads(s) == {**j, "touch": names}; f.write_text(s)
+    register()
     print(f"共 {n_all} 件，{len(names)} 块\n不收：" + "、".join(left)); return film
 
 

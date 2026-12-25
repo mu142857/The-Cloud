@@ -5,7 +5,7 @@
   68
  ],
  "sheet": "sand_candy.png",
- "count": 28,
+ "count": 31,
  "cols": 5,
  "anchor": [
   36,
@@ -119,9 +119,21 @@
    ],
    "loop": false,
    "note": "探头看缸，一颗一颗点，点完愣住"
+  },
+  "sway": {
+   "frames": [
+    28,
+    29,
+    30
+   ],
+   "loop": false,
+   "note": "眯着眼跟着音乐盒晃头：右、正中、左。candy_cap.gd 按小调走到哪挑一格"
   }
  },
  "eyes": [
+  null,
+  null,
+  null,
   null,
   null,
   null,
@@ -179,6 +191,9 @@
   0,
   0,
   0,
+  0,
+  0,
+  0,
   0
  ],
  "tops": [
@@ -203,6 +218,9 @@
   15,
   16,
   15,
+  3,
+  3,
+  3,
   3,
   3,
   3,

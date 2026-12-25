@@ -35,7 +35,7 @@ def play(kind, f, way, r, limit=300):
             if loud: heard[i] = 0
             elif abs(d) < D["hear"] and abs(v) > 8:
                 heard[i] += DT / (D["alert"] if alert else D["wake"])
-                if heard[i] >= 1: x = home; alert = True; heard = [0., 0.]; hold = D["puff"] + D["fly"] + D["daze"] + (r.uniform(.1, .3) if kind == "莽撞" else r.uniform(.2, .6)); caught += 1; v = 0.; break
+                if heard[i] >= 1: x = home; alert = True; heard = [0., 0.]; hold = D["puff"] + D["fly"] + D["early"] + (r.uniform(.1, .3) if kind == "莽撞" else r.uniform(.2, .6)); caught += 1; v = 0.; break
         if (x - goal) * way >= 0: return t, caught
     return None, caught
 if __name__ == "__main__":

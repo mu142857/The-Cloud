@@ -1,7 +1,7 @@
 extends Node2D
 ## 《云》Steam 版入口：管区域、镜头、门、flag 和提示。有哪些星球、区域，门怎么连，都在 data/world.json。
 ##
-## 键位：←/→ 或 A/D 走，Shift 快走，空格 / Z / K 跳，↑/↓ 或 W/S 爬梯，平台上 ↓ 落下去，X / J 躲（章鱼怪），E 进门（没梯子时 ↑ 也行），E 操作机关（挨着别的事时是 Q），B 看包，
+## 键位：←/→ 或 A/D 走，Shift 快走，空格 / Z / K 跳，↑/↓ 或 W/S 爬梯，平台上 ↓ 落下去，X / J 躲（章鱼怪），E 进门（没梯子时 ↑ 也行），E 操作机关，B 看包，
 ## Tab 换路牌语言（中 / 英 / 法）。
 ## 启动参数（放在 -- 后面）：--planet=sand 陶瓦镇的「槐树下」，--planet=canyon 旧的谷底（不写 = 雪原）；--area=<id> 从哪个区域开始，--entry=<节点>；
 ## --look=chen / octo 换主角的样子；--part=noon 一天里的哪一段（现在只有晌午）；--nopatrol 不放巡逻的人；
@@ -189,7 +189,7 @@ func probe(key: String) -> void:
 func _bind_keys() -> void:
 	var keys := {
 		"left": [KEY_LEFT, KEY_A], "right": [KEY_RIGHT, KEY_D], "up": [KEY_UP, KEY_W], "down": [KEY_DOWN, KEY_S],
-		"jump": [KEY_SPACE, KEY_Z, KEY_K], "run": [KEY_SHIFT], "hide": [KEY_X, KEY_J], "interact": [KEY_E], "use": [KEY_Q], "lang": [KEY_TAB], "bag": [KEY_B],
+		"jump": [KEY_SPACE, KEY_Z, KEY_K], "run": [KEY_SHIFT], "hide": [KEY_X, KEY_J], "interact": [KEY_E], "lang": [KEY_TAB], "bag": [KEY_B],
 	}
 	for action in keys:
 		if not InputMap.has_action(action): InputMap.add_action(action)
@@ -217,7 +217,7 @@ func set_flag(key: String, on: bool) -> void:
 	flags[key] = on
 	if area: area.refresh_gates()
 
-const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "bell_knots", "noodle", "pots", "laid", "coat_seen"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、岔渠底的罐口下回说第几句、菜窖那只手给到第几样、老瘪的铃松了几道、咚伯吃过面没有
+const KEPT := ["bridge_jar", "mud_rim", "pump_loose", "net_rim", "jar_talk", "hand_gave", "bell_knots", "noodle", "pots", "laid", "coat_seen", "candy_day"]      # memory 里跟着包一起存的：桥底下的罐子拿走没有、泥袋推到坡上没有、大喝水的滤网松了几回、是不是跟着她落在西沿、糖嫂的糖拿到第几觉、岔渠底的罐口下回说第几句、菜窖那只手给到第几样、老瘪的铃松了几道、咚伯吃过面没有
 var _unsaved := false
 
 func load_save() -> void:
@@ -537,19 +537,18 @@ func _process(dt: float) -> void:
 	var k := 1.0 - exp(-dt / CAM_SMOOTH)
 	cam_pos = cam_pos.lerp(_cam_target(), k)
 	_apply_cam(dt)
-	var act_with := _act_key               # 上一帧按哪个键：跟前那件东西这一帧刚被 E 拿走，不能又去拉机关
 	_update_prompt()
 	if busy or player.sim_on or player.locked or player.stun > 0.0: return
 	if Input.is_action_just_pressed("lang"):
 		lang = (lang + 1) % 3
 	if player.hands: return                                # 拉着大衣看包，E 是放下
 	var door: Dictionary = area.door_near(player.position)
-	var wants_door: bool = Input.is_action_just_pressed("interact") or \
+	var act: Dictionary = _act_here()
+	var wants_door: bool = Input.is_action_just_pressed("interact") and act.is_empty() or \
 		(Input.is_action_just_pressed("up") and area.ladder_at(player.position, -1).is_empty())
 	if wants_door and not door.is_empty() and player.state != "air":
 		if allowed(door.requires) and area_exists(door.to): go(door)
-	var act: Dictionary = area.action_near(player.position)
-	if (Input.is_action_just_pressed("use") or act_with == "interact" and Input.is_action_just_pressed("interact")) and not act.is_empty():
+	if Input.is_action_just_pressed("interact") and not act.is_empty():
 		if act.kind == "": set_flag(act.flag, not flag(act.flag))
 		elif player.state == "ground": area.opens.press(act)
 
@@ -598,33 +597,26 @@ func hint_text() -> String:
 		if full >= 0: out.remove_at(full)
 	return "   ".join(out)
 
-## 机关平常按 E。跟前还有别的事也按 E（进门、摊子、捡东西），就让给那件，机关改按 Q。Q 在哪儿都一直能用，只是不写出来
-var _act_key := ""
-
-const E_THINGS := ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "菜窖的手", "一碗热面", "缸婆的铃", "客栈的铺盖"]
-
-func _e_taken() -> bool:
-	if not gate_now().is_empty() or not area.door_near(player.position).is_empty() or not people.law.hints().is_empty(): return true
-	if area.town and area.town.door_at(player.feet()) != "": return true
-	if area.has_node("看包") and area.get_node("看包")._by() >= 0: return true
-	return E_THINGS.any(func(n: String) -> bool: return area.has_node(n) and not area.get_node(n).hints().is_empty())
-
-## 按住的那几件（推缸、抬板子、打结、拽绳子）：两个键哪个按着都算
+## 按住的那几件（推缸、抬板子、打结、拽绳子）。跟前有机关，E 就归机关：捡东西那几样（coat.gd、big_scale.gd……）自己先问 area.action_near()。
+## 别的也按 E 的事（门、摊子、桌子、人）和机关要隔开，站在一处够不着两样
 func act_held() -> bool:
-	return player._held("interact") or player._held("use")
+	return player._held("interact")
+
+## 跟前的机关。和区域的门在同一处的（雪原矿洞的 strike）：先归机关，开过了 E 才是进门
+func _act_here() -> Dictionary:
+	var a: Dictionary = area.action_near(player.position)
+	return {} if not a.is_empty() and flag(a.flag) and not area.door_near(player.position).is_empty() else a
 
 func _update_prompt() -> void:
 	var lines := PackedStringArray()
 	var d: Dictionary = area.door_near(player.position)
-	if not d.is_empty(): lines.append(_door_label(d))
-	var a: Dictionary = area.action_near(player.position)
-	_act_key = "" if a.is_empty() else "use" if _e_taken() else "interact"
-	var key := "Q  " if _act_key == "use" else "E  "
+	var a: Dictionary = _act_here()
+	if not d.is_empty() and a.is_empty(): lines.append(_door_label(d))
 	if not a.is_empty() and a.kind != "":
 		var why: String = area.opens.why_not(a, player.position)
 		if why == "side" and a.get("reel") and not a.get("tried", false): why = "try"         # 堵着的那头也能按：东西晃一下，这才知道得从另一头来
-		lines.append(key + word(a.kind) if why == "" else key + word("wrong_try") if why == "try" else word("wrong_side" if why == "side" else why))
-	elif not a.is_empty(): lines.append(key + word(a.flag) + ("  ON" if flag(a.flag) else ""))
+		lines.append("E  " + word(a.kind) if why == "" else "E  " + word("wrong_try") if why == "try" else word("wrong_side" if why == "side" else why))
+	elif not a.is_empty(): lines.append("E  " + word(a.flag) + ("  ON" if flag(a.flag) else ""))
 	hint.text = hint_text()
 	hint.visible = not hint.text.is_empty() and not busy
 	if lines.is_empty() or busy or player.locked or player.frozen:

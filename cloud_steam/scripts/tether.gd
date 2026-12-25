@@ -9,7 +9,7 @@ extends Node2D
 ##   绳子没绕紧：连布包带绳子一起提上去，看一眼不是她，扔回来。绳头在半空里晃着，看得见是哪儿没拴住。
 ##   绕紧了：绳子绷直，它使劲提三下，灯一闪一闪，栽进沟里。缆绳松了，横木震开，板子落下来，磕一下、弹一下、平了。记 gj_drone_down：它再也不来，板子就是路，残骸留着。
 ## 她在桥底下，灯照不到，它下来也碰不着她。桥底下矮，她一路弯着腰，蹲着拽。
-## 跳起来脑门碰到立着的板子：板子晃两下、缆绳绷响，飞碟觉得尾巴给扯了一下，回头看一眼。
+## 跳起来脑门碰到立着的板子，或者走过去顶着它半秒（按着不放只算一回）：板子晃两下、缆绳绷响，飞碟觉得尾巴给扯了一下，回头看一眼。
 
 const DATA := "res://data/tether.json"
 const KIT := "res://art/newlook/tether/"
@@ -39,6 +39,9 @@ var tied: bool = false
 var _drone: Node2D
 var _pics: Dictionary = {}
 var _wall: StaticBody2D
+var _press: float = 0.0                # 走着顶住板子几秒了
+var _miss: float = 0.0                 # 这会儿没碰着它几秒了
+var _pressed: bool = false             # 这一回顶过了，松手才能再来
 var _tie_key: Dictionary = {}
 var _pull_key: Dictionary = {}
 var _tie_t: float = -1.0               # 正绕着绳子，几秒了
@@ -207,6 +210,7 @@ func _bump_board(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	if p.state != "air":
 		_aloft = false
+		_push_board(dt)
 		return
 	if _aloft or _wall == null or gone or p.carried or p.feet().y - home.y > float(spec.board[1]) + 4.0: return
 	for i: int in p.get_slide_collision_count():
@@ -217,6 +221,27 @@ func _bump_board(dt: float) -> void:
 		law.sfx("wood_knock")
 		law.sfx("wire_scrape")
 		return
+
+## 走过去顶着它：和跳起来撞一下一样，飞碟的尾巴也给扯了
+func _push_board(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	var way: float = signf(float(p.axis()))
+	if way == 0.0 or _wall == null or gone or p.carried or p.feet().y - home.y > float(spec.board[1]) + 4.0 or (home.x + float(spec.board[0]) - p.position.x) * way <= 0.0:
+		_press = 0.0
+		_miss = 0.0
+		_pressed = false
+		return
+	var on: bool = false
+	for i: int in p.get_slide_collision_count(): if p.get_slide_collision(i).get_collider() == _wall: on = true
+	_miss = 0.0 if on else _miss + dt
+	if _miss > 0.1: _press = 0.0
+	if not on or _pressed: return
+	_press += dt
+	if _press < 0.5: return
+	_pressed = true
+	_bonk = 0.0
+	law.sfx("wood_knock")
+	law.sfx("wire_scrape")
 
 ## 缆绳给扯了一下，还在颤：多坠几像素、少坠几像素
 func _hum() -> float:
