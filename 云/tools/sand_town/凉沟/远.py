@@ -134,7 +134,20 @@ def 出图():
     import concurrent.futures as F; OUT.mkdir(parents=True, exist_ok=True)
     with F.ProcessPoolExecutor(4) as ex: R = list(ex.map(_一层, range(4)))
     return R
-def _一层(i): L = (缝, 二, 三, 四)[i](); np.savez_compressed(OUT / f'{i}.npz', a=L.a, m=np.array([L.n, L.v, L.vy, L.x0, L.y0], object)); return L.n, L.a.shape
+def 去飘(L, 最多=4000):
+    """不挨着崖的叶子团删掉：一团只要跟石头不相连、又不大，就是悬在半空的。"""
+    from collections import deque
+    M = L.a[..., 3] > 0; H, W_ = M.shape; seen = np.zeros(M.shape, bool)
+    for i, j in zip(*np.nonzero(M)):
+        if seen[i, j]: continue
+        Q = deque([(i, j)]); seen[i, j] = True; P_ = []
+        while Q:
+            a, c = Q.popleft(); P_.append((a, c))
+            for u in range(max(a - 1, 0), min(a + 2, H)):
+                for w in range(max(c - 1, 0), min(c + 2, W_)):
+                    if M[u, w] and not seen[u, w]: seen[u, w] = True; Q.append((u, w))
+        if len(P_) < 最多: y, x = zip(*P_); L.a[y, x] = 0; len(P_) > 40 and print('  去掉', L.n, min(x) + L.x0, min(y) + L.y0, len(P_))
+def _一层(i): L = (缝, 二, 三, 四)[i](); i == 3 and 去飘(L); np.savez_compressed(OUT / f'{i}.npz', a=L.a, m=np.array([L.n, L.v, L.vy, L.x0, L.y0], object)); return L.n, L.a.shape
 def 取():
     R = []
     for i in range(4): z = np.load(OUT / f'{i}.npz', allow_pickle=True); n, v, vy, x0, y0 = z['m']; L = 层(n, v, vy, x0, y0, z['a'].shape[1], z['a'].shape[0]); L.a = z['a']; R.append(L)

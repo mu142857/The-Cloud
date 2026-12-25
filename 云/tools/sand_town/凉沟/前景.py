@@ -3,10 +3,12 @@ from 件 import *
 Dj = json.load(open(ROOT / 'docs/砂岩星球/凉沟.json')); FOOT = 203
 镜x = lambda X: np.clip(X - 240, 1000, 2280); 镜y = lambda Y: np.clip(Y - FOOT, 0, 2883)
 def 前x(X, v): c = 镜x(X); return X - c + v * (c - 1000)                                 # 人站在 X 时，前景的哪一列正好压着他
-def 禁(v, y0, y1):
+def 禁(v, y0, y1, 层_=None):
     """返回 (严, 走)：严=门、梯子两头、东西、落脚的边；走=人身子经过的地方，只许窄的东西划过。"""
     w = int(480 + v * 1280); A, B = np.zeros((y1 - y0, w), bool), np.zeros((y1 - y0, w), bool); nd = Dj['nodes']; 
-    def box_(M, X, Y, hw, up, dn=2): f = 前x(X, v); M[max(int(Y - up - y0), 0):max(int(Y + dn - y0), 0), max(int(f - hw), 0):max(int(f + hw), 0)] = True
+    def box_(M, X, Y, hw, up, dn=2):
+        if 层_ is not None and 不放(层_, 镜y(Y), 镜x(X)): return                               # 人在这儿的时候这一组不在画面里
+        f = 前x(X, v); M[max(int(Y - up - y0), 0):max(int(Y + dn - y0), 0), max(int(f - hw), 0):max(int(f + hw), 0)] = True
     for p in Dj['paths']:
         P_ = p.get('pts') or [nd[p['a']], nd[p['b']]]
         for (xa, ya), (xb, yb) in zip(P_, P_[1:]):
@@ -64,7 +66,7 @@ def 查(Ls, y0=1040, y1=2080):
     """人身上能被压住多宽、有没有压住不许压的。"""
     bad = 0
     for L in Ls:
-        A, B = 禁(L.v, y0, y1); w = A.shape[1]; o = L.a[y0 - L.y0:y1 - L.y0, -L.x0:-L.x0 + w, 3] > 0; h = o & A; n = h.sum(); lim = 90 if L.v < 1.5 else 120; z = (o & B); mx = 0; at = None
+        A, B = 禁(L.v, y0, y1, L); w = A.shape[1]; o = L.a[y0 - L.y0:y1 - L.y0, -L.x0:-L.x0 + w, 3] > 0; h = o & A; n = h.sum(); lim = 90 if L.v < 1.5 else 120; z = (o & B); mx = 0; at = None
         for y in range(z.shape[0]):
             d = np.diff(np.r_[0, z[y].astype(int), 0]); s, e = np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]
             if len(s) and (e - s).max() > mx: mx = (e - s).max(); at = (int(s[(e - s).argmax()]), y + y0)
@@ -103,7 +105,7 @@ def 查飘(Ls, y0=1040, y1=2080):
                         if 0 <= u < s2.shape[0] and 0 <= w < s2.shape[1] and s2[u, w] and not lab[u, w]: lab[u, w] = k; Qd.append((u, w))
             bx[k] = [b[0] * 4 + L.x0, b[1] * 4 + L.y0, b[2] * 4 + 4 + L.x0, b[3] * 4 + 4 + L.y0]
         for cx, cy in 镜头们(y0, y1):
-            if 不放(L, cy): continue
+            if 不放(L, cy, cx): continue
             ox = L.v * (cx - 1000)
             for q in bx.values():
                 if q[0] - ox > 3 and q[2] - ox < 477 and q[1] - cy > 3 and q[3] - cy < 267: bad.setdefault((L.n, tuple(q)), []).append((cx, cy))

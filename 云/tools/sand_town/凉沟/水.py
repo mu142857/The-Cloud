@@ -144,6 +144,10 @@ def 全(L, F):
 def 排好(F, L, G, 光, 前=(), 高=0):
     """从后往前。人站在 8b 和 8c 之间：画在 '人' 那个位置。"""
     N_ = {l.n: l for l in L}; return F + [N_['4b_湿沿']] + G[高] + [N_['5_崖身'], 光] + [N_[k] for k in ('6_后排', '7_前排', '7b_叶', '6b_气和水', '8_脚下')] + [包('泉水' + ('_满' if 高 else ''), 泉水(高), 1, 1040, 2186), 包('浮盆', 浮盆(), 1, 盆位[0] - 28, 盆位[1] - 22 - 高), N_['8b_小东西'], '人', N_['8c_近岸']] + list(前)
+热层 = {'外_远山': 1.0, '外_沙尘': 1.6, '外_远坡': 2.0, '外_集市远': 1.6, '外_集市近': 1.0}                              # 最多挪几像素
+def 热浪(l, c, cy, f):
+    """外头的热气：一行一行左右挪一像素，波往上走。行按图自己的 y 算，8 帧接得上。"""
+    a = 热层[l.n]; y = np.arange(270) + int(l.vy * cy); d = np.round(a * (.62 * np.sin(2 * np.pi * (f / NF + y / 13.)) + .55 * np.sin(2 * np.pi * (f / NF + y / 31. + .3)))).astype(int); return np.stack([c[i][np.clip(np.arange(480) - d[i], 0, 479)] for i in range(270)])
 def 帧(S, cx, cy, f=0, at=None, s=0., 圈=None):
     """拼一帧。at：章鱼脚底；s：过了几秒（管水珠）。"""
     import 定稿 as DG
@@ -153,10 +157,12 @@ def 帧(S, cx, cy, f=0, at=None, s=0., 圈=None):
             if at: im = 章鱼(im, cx, cy, at)
             continue
         if getattr(l, 'fs', None): l.a = l.fs[f % NF]
-        if 不放(l, cy): continue
+        if 不放(l, cy, cx): continue
         if getattr(l, '只', None) and not l.只[0] <= cx <= l.只[1]: continue
-        c = l.屏(cx, cy); m = c[..., 3] > 0
-        if getattr(l, '罩', None): m = m & M
+        c = l.屏(cx, cy)
+        if l.n in 热层: c = 热浪(l, c, cy, f)
+        m = c[..., 3] > 0
+        if getattr(l, '罩', None): m = m & l.罩(X, Y)
         im = np.where(m[..., None], c[..., :3], im)
         if not l.n.startswith('水面'): continue
         if at:                                                                            # 章鱼的倒影：上下翻，每行照 错位 挪，压暗

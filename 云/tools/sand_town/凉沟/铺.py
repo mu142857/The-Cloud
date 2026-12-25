@@ -21,12 +21,12 @@ class 层:
         x = int(round(s.v * (cx - 1000) + (1000 if s.v == 1 else 0))) - s.x0; y = int(round(s.vy * cy)) - s.y0; o = np.zeros((270, 480, 4), np.uint8); X0, Y0_, X1, Y1 = max(x, 0), max(y, 0), min(x + 480, s.w), min(y + 270, s.h)
         if X1 > X0 and Y1 > Y0_: o[Y0_ - y:Y1 - y, X0 - x:X1 - x] = s.a[Y0_:Y1, X0:X1]
         return o
-段 = dict(沟底=(1990, 2078), 坎一=(2200, 2236), 坎二=(2330, 2366), 坎三=(2472, 2502), 瀑布底=(2606, 2660))      # 脚边的前景按楼层分组：镜头 y 在这一段才放，离开就往下滑出画面
-def 不放(l, cy): r = 段.get(l.n.split('_')[-1]); return bool(r) and not r[0] <= cy <= r[1]
+段 = dict(沟底=(1990, 2078), 坎一=(2200, 2236), 坎二=(2330, 2366), 坎三=(2472, 2502), 瀑布底=(2606, 2660), 石头缝=(2100, 2560, 1000, 1070))      # 脚边的前景按楼层分组：镜头 y 在这一段才放，离开就往下滑出画面
+def 不放(l, cy, cx=None): r = 段.get(l.n.split('_')[-1]); return bool(r) and not (r[0] <= cy <= r[1] and (len(r) < 4 or cx is None or r[2] <= cx <= r[3]))
 def 拼(L, cx, cy, miss=False):
     im = np.zeros((270, 480, 3), np.uint8); ok = np.zeros((270, 480), bool)
     for l in L:
-        if 不放(l, cy): continue
+        if 不放(l, cy, cx): continue
         if getattr(l, '只', None) and not l.只[0] <= cx <= l.只[1]: continue            # 倒影几层只在泉眼那一段放
         c = l.屏(cx, cy); m = c[..., 3] > 0
         if getattr(l, '罩', None): m = m & l.罩(*np.meshgrid(np.arange(480) + cx, np.arange(270) + cy))      # 水里的东西只在水面的形状里露
