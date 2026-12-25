@@ -177,7 +177,7 @@ def draw_fx(img, F):
             for j in (1, 2):
                 ox, oy = (rnd(x, y, j) - .5) * rr * 1.5, (rnd(y, vx, j) - .6) * rr * 1.1
                 m |= (xs - px - ox) ** 2 + (ys - py - oy) ** 2 <= (rr * .68) ** 2
-        m2 = (xs - px + rr * .28) ** 2 + (ys - py + rr * .3) ** 2 <= (rr * .55) ** 2
+        m2 = (xs - px + S.LX * rr * .28) ** 2 + (ys - py + rr * .3) ** 2 <= (rr * .55) ** 2
         reg = img[y0:y1, x0:x1].astype(float)
         reg[m] = reg[m] * (1 - al) + ST1 * al
         reg[m & m2] = reg[m & m2] * (1 - al) + ST2 * al
@@ -251,7 +251,7 @@ def render(stage, F):
         for r, k in ((150, 1.5), (90, 2.), (46, 2.4)):
             lv[d2 <= r * r] = min(.95, t * k)
         img = (img * (1 - lv[..., None]) + np.array((255, 248, 226)) * lv[..., None]).astype(np.uint8)
-    return shake(img, st['shake'])
+    return S.out_img(shake(img, st['shake']))
 
 
 def repeat(F):
