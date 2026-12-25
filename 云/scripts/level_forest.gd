@@ -104,7 +104,7 @@ const FREE_STAIR := "free_stair_"   # 自由探索给多层小屋楼梯口加的
 const FREE_SHIFT := 1.0            # 自由探索按住 Shift：晨每帧走的距离再多这么多倍（chen.gd 的 Shift 已经 ×1.5，合起来 ×3；动画帧速不变）
 const DEV_OPEN_META := "level_forest_dev_open"   # 开场的外星人同伴：森林里不出现（那套图以后是河边的泥芙）
 ## 晨的精灵配置里有没有「趴着 / 爬起来」两段（tools/level1_chen_getup.py）。没有就退回把站立帧转 90° 的老办法。
-var _has_getup: bool = CHEN_GD.ANIMS.has("lie") and CHEN_GD.ANIMS.has("getup")
+var _has_getup: bool = CHEN_GD.has_anim("lie") and CHEN_GD.has_anim("getup")      # 章鱼皮没有这两段：走下面「没有 lie / getup」的老办法
 ## getup 一段多长（秒），和各帧什么时候换（跪坐、站直那两下扬一点土）
 const GETUP_KNEEL_AT := 0.3       # chen.gd 里 getup 每帧 100ms：第 3 帧（跪坐）
 const GETUP_STAND_AT := 0.6       # 第 6 帧（站直）
@@ -3103,7 +3103,7 @@ func _wood_story(h: String) -> void:
 
 
 func _pk_crouch() -> void:
-	if CHEN_GD.ANIMS.has("pickup"):
+	if CHEN_GD.has_anim("pickup"):
 		chen.spr.play(&"pickup")      # 奥斯卡画的弯腰捡，播完自己回 idle
 		return
 	var tw := _tw()

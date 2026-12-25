@@ -58,6 +58,19 @@ var facing := 1
 var vel := 0.0
 var legs: Array[Leg] = []
 var bounds := Vector2(-INF, INF)    # 左右能走到哪
+## 正篇里的用法（2026-12-25，作者：「从这里开始主角，就是换成我们的章鱼，从游戏的最开始就是」）：
+## 剧情、镜头、过场认的还是 chen.gd 那个节点，章鱼只是它画出来的样子。puppet = true 时不自己走，每帧听 follow() 给的位置和朝向；
+## 触手照样自己去找地方扒，所以走多快、上下台阶都还是现算的。
+## 被抛在空中、趴在地上（carried）：脚够不着地，六条触手松松地拖在身子后面，高度也听外面的。
+signal stepped(at: Vector2)         # 走着的时候有一条触手刚扒住地：脚下的灰、水花照这个放
+var puppet := false
+var lead: Callable                  # puppet 时每帧问一次：func() -> [脚底世界坐标, 朝向, 是不是被拎着, 转了几弧度, 地面多高]
+var carried := false
+var _to := Vector2.ZERO
+var _to_face := 1
+var _floor := NAN                   # 被拎着时外面说的地面在世界里多高（NAN = 不知道）
+var _tilt := 0.0                    # 整个人被转了多少（外面转的是父节点），拖着的触手照这个找「下」
+var _pos := Vector2.ZERO            # 脚底在世界里的哪一格（不 puppet 时就是 position）
 
 var _y := 0.0
 var _x := 0.0
@@ -122,6 +135,8 @@ func _ready() -> void:
 func place(at: Vector2) -> void:
 	_x = at.x
 	_y = _drop(at.x, at.y - 60.0, 200.0)
+	if is_nan(_y):                                                # 脚下没有地（还没放进场景、正在半空）：先待在原地
+		_y = at.y
 	_vy = 0.0
 	_goal_y = _y
 	vel = 0.0
@@ -136,6 +151,8 @@ func place(at: Vector2) -> void:
 		l.seed = i * 1.7
 		var gx: float = _x + xs[i] * 2.6
 		l.tip = Vector2(gx, _drop(gx, _y - 30.0, 80.0))
+		if is_nan(l.tip.y):
+			l.tip.y = _y
 		l.nodes.resize(N)
 		l.nodes.fill(l.tip)
 		legs.append(l)
@@ -146,8 +163,39 @@ func place(at: Vector2) -> void:
 
 
 func _process(delta: float) -> void:
+	if lead.is_valid():
+		var to: Array = lead.call()
+		follow(to[0], to[1], to[2], to[3], to[4])
 	step(minf(delta, 0.05))
 	_paint()
+
+
+## puppet：这一帧脚底该在世界里的哪、朝哪边、是不是被拎着 / 抛着 / 趴着（tilt = 整个人转了几弧度）
+func follow(at: Vector2, face: int, carry := false, tilt := 0.0, floor_y := NAN) -> void:
+	_floor = floor_y
+	var jump := at.distance_to(Vector2(_x, _y)) > 40.0 or not puppet
+	puppet = true
+	_to = at
+	_to_face = face
+	_tilt = tilt
+	if carry != carried:
+		carried = carry
+		if not carry:                                             # 落地：六条一条条去找地方扒
+			_x = at.x
+			_y = at.y
+			_goal_y = _y
+			_vy = 0.0
+			for l in legs:
+				l.st = GROPE
+				l.t = 1.0 - l.seed * 0.06
+				l.dur = 0.3
+				l.goal = l.tip
+	if carry:
+		_x = at.x
+		_y = at.y
+	elif jump:                                                    # 被过场直接挪到别处：就地扒好，不拖着触手飞过去
+		facing = face
+		place(at)
 
 
 # ===================================================================== 场景光
@@ -210,7 +258,7 @@ func set_light(cfg: Dictionary, origin := Vector2.ZERO) -> void:
 func _update_light(delta: float) -> void:
 	if _lamps.is_empty():
 		return
-	var chest := position + CHEST
+	var chest := (_pos if puppet else position) + CHEST
 	var best := 0.0
 	for l: Dictionary in _lamps:
 		var d: Vector2 = l["at"] - chest
@@ -230,7 +278,7 @@ func _update_light(delta: float) -> void:
 
 # ===================================================================== 地面
 func _solid(p: Vector2) -> bool:
-	return bool(solid_fn.call(p))
+	return not carried and bool(solid_fn.call(p))
 
 
 ## 从 y0 往下找第一个实的地方，返回紧贴着它上面的 y；找不到返回 NAN
@@ -261,11 +309,22 @@ func _feel(a: Vector2, d: Vector2, reach: float) -> Vector2:
 # ===================================================================== 走
 func step(delta: float) -> void:
 	_clock += delta
+	if puppet:
+		var v := (_to.x - _x) / maxf(delta, 0.001)
+		vel = v if absf(v) > 4.0 else 0.0
+		dir = signi(int(signf(vel)))
+		fast = absf(vel) > SPEED * 1.25
+		if carried:
+			_limp(delta)
+			_place_node()
+			return
 	if dir != 0:
 		facing = dir
 		_idle_t = 0.0
 	else:
 		_idle_t += delta
+	if puppet:
+		facing = _to_face
 	var f := float(facing)
 	# 前面有几条扒住了，就有多大力气
 	var ahead := 0
@@ -277,9 +336,13 @@ func step(delta: float) -> void:
 			ahead += 1
 	var top := SPEED * (FAST if fast else 1.0)
 	var goal_v := dir * top if busy < 6 else 0.0                   # 六条全扑空了才停
-	vel = move_toward(vel, goal_v, top / (START_TIME if dir != 0 else STOP_TIME) * delta)
+	if not puppet:
+		vel = move_toward(vel, goal_v, top / (START_TIME if dir != 0 else STOP_TIME) * delta)
 	var nx := clampf(_x + vel * delta, bounds.x, bounds.y)
-	if _blocked(nx):
+	if puppet:
+		_walked += absf(_to.x - _x)
+		_x = _to.x
+	elif _blocked(nx):
 		vel = 0.0
 	else:
 		_x = nx
@@ -315,6 +378,8 @@ func step(delta: float) -> void:
 		_move_tip(l, delta)
 		if was == REACH and l.st == GRIP:
 			landed += 1
+			if dir != 0:
+				stepped.emit(l.tip)
 	_cloth(delta, landed)
 	for l in legs:
 		_bend(l, delta)
@@ -368,14 +433,53 @@ func _height(delta: float) -> void:
 	_goal_y = lerpf(_goal_y, goal, 1.0 - exp(-delta * 9.0))         # 先磨平再跟，上台阶是慢慢升上去的
 	_vy += ((_goal_y - _y) * 130.0 - _vy * 22.0) * delta
 	_y += _vy * delta
+	if puppet:                                                    # 外面说的地面和触手摸到的差不了几格；差多了听外面的（电梯、被抱着走）
+		_y = clampf(_y, _to.y - 9.0, _to.y + 4.0)
 
 
 func _place_node() -> void:
-	position = Vector2(roundf(_x), roundf(_y))
+	_pos = Vector2(roundf(_x), roundf(_y))
+	if puppet and is_inside_tree():
+		global_position = _pos                                     # 父节点可能转着、缩着（被甩出去、落地压扁），脚底还是钉在这一格
+	else:
+		position = _pos
+
+
+## 松着的触手：从下摆底下出来，各朝各的方向摊开一点，往「下」坠，慢慢晃。整个人转着时（_tilt）「下」跟着转；
+## 趴在地上时坠到地面为止（_floor = 外面说的地面），所以是软软地摊在身后的地上，不是一捆直棍
+func _limp(delta: float) -> void:
+	var down := Vector2.DOWN.rotated(-_tilt)
+	var k := 0
+	for l in legs:
+		l.st = GROPE
+		l.t = 0.0
+		var r := _root(l)
+		var fan := (k % 3 - 1) * 0.5 + (0.22 if l.far else -0.16)                # 六条摊成一把扇子
+		var along := Vector2.DOWN.rotated(-fan * facing)
+		var out := (along * 0.7 + down * 0.75).normalized() * (15.0 + l.want * 0.32)
+		out += Vector2(sin(_clock * 1.7 + l.seed) * 1.6, cos(_clock * 1.3 + l.seed * 2.0) * 1.0)
+		l.goal = _on_floor(r + out, down)
+		l.tip = l.tip.lerp(l.goal, 1.0 - exp(-delta * 7.0))
+		k += 1
+	_cloth(delta, 0)
+	for l in legs:
+		_bend(l, delta)
+		for i in range(1, N):
+			l.nodes[i] = _on_floor(l.nodes[i] + down * sin(i / float(N - 1) * PI) * 3.0, down, _rad(i / float(N - 1)))
+		l.tip = l.nodes[N - 1]
 
 
 func _root(l: Leg) -> Vector2:
 	return Vector2(_x + l.root.x * facing, _y + l.root.y)
+
+
+## 画里的一点转到世界里会不会掉到地面以下：会就顺着「上」推回来
+func _on_floor(p: Vector2, down: Vector2, thick := 1.0) -> Vector2:
+	if is_nan(_floor):
+		return p
+	var wy := _y + (p - Vector2(_x, _y)).rotated(_tilt).y
+	var over := wy + thick - _floor
+	return p - down * over if over > 0.0 else p
 
 
 # ===================================================================== 找落脚点
@@ -384,12 +488,13 @@ func _seek(l: Leg, d: int) -> void:
 	var a := Vector2(r.x, r.y + 5.0)
 	var best := Vector2.INF
 	var score := -INF
-	var ahead: float = l.want * 0.85 + absf(vel) * 0.36                 # 伸过去要时间，身子不等它，所以要够到身子将来在的地方前面
+	var sv := minf(absf(vel), SPEED * (1.15 if puppet else FAST))                      # 正篇里走得比「快走」还快：不再往更远处够（会抻成一根线），改成换得更勤
+	var ahead: float = l.want * 0.85 + sv * 0.36                  # 伸过去要时间，身子不等它，所以要够到身子将来在的地方前面
 	if dir == 0:
 		ahead = 17.0
 	for i in 13:                                                  # 从斜上方一路摸到脚下
 		var ang := lerpf(-0.7, 1.35, i / 12.0) + _rng.randf_range(-0.05, 0.05)
-		var p := _feel(a, Vector2(cos(ang) * d, sin(ang)), REACH_MAX + absf(vel) * 0.38)
+		var p := _feel(a, Vector2(cos(ang) * d, sin(ang)), REACH_MAX + sv * 0.38)
 		if p == Vector2.INF or (p.x - r.x) * d < 3.0:
 			continue
 		var s := -absf((p.x - r.x) * d - ahead) + _rng.randf_range(0.0, 6.0)
@@ -414,7 +519,7 @@ func _seek(l: Leg, d: int) -> void:
 	var px := best.x - d * _rng.randf_range(6.0, 11.0)            # 先在近一点的地方拍一下
 	var py := _drop(px, minf(best.y, r.y) - 4.0, 70.0)
 	l.probe = Vector2(px, py) if not is_nan(py) else best + Vector2(-d * 4.0, -5.0)
-	l.dur = (0.27 + l.from.distance_to(best) * 0.0022) / (1.5 if fast else 1.0)
+	l.dur = (0.27 + l.from.distance_to(best) * 0.0022) / ((1.5 if fast else 1.0) if not puppet else maxf(1.0, absf(vel) / SPEED))
 	if dir == 0:
 		l.dur *= 1.7
 
@@ -524,7 +629,7 @@ func _paint() -> void:
 
 
 func _tube(l: Leg) -> void:
-	var o := Vector2(CO) - position
+	var o := Vector2(CO) - (_pos if puppet else position)
 	var pts := PackedVector2Array()
 	var rad := PackedFloat32Array()
 	for i in N - 1:
