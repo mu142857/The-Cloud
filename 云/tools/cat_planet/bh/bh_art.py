@@ -492,24 +492,58 @@ def dusk(a, mul, lift=(0, 0, 0), glow=True, keep=1.):
     return out.round().astype(np.uint8)
 
 
+BEAMS = ((128, 26, 48), (214, 14, 36), (408, 34, 54), (490, 12, 34), (738, 30, 50), (784, 10, 34), (908, 22, 44), (1108, 18, 36))   # (顶上的 x, 落地时的宽, 浓度)
+BEAM = oklch(.985, .03, 95); SLOPE = .55      # 月亮的颜色；比黄昏的天亮，从上到下都看得见
+
+
+def beam_masks():
+    """每道月光：从画面最顶上（天上）斜着照下来，越往下越宽一点，照到草地那一行为止，不进土里。"""
+    YY, XX = np.mgrid[0:270, 0:MW].astype(float); GY = gy(XX)
+    out = []
+    for x0, w, al in BEAMS:
+        wy = w * (.55 + .45 * np.clip(YY / 226., 0, 1))
+        u = XX - (x0 + YY * SLOPE) + wy / 2
+        m = (u > 0) & (u < wy) & (YY < GY)
+        core = m & (u > wy * .3) & (u < wy * .64)
+        out.append((m, core, al, x0, w))
+    return out, YY, XX, GY
+
+
+def light_pools(a):
+    """光柱落地的地方：照到的草和花亮一档，脚下的草皮上一片比光柱宽一点的光斑。直接改主层的图。"""
+    out = a.astype(float); op = a[..., 3] > 0
+    beams, YY, XX, GY = beam_masks()
+    for m, core, al, x0, w in beams:
+        near = m & op & (YY > GY - 30)
+        out[near, :3] = out[near, :3] * .90 + np.array(BEAM, float) * .10
+        c2 = core & op & (YY > GY - 30); out[c2, :3] = out[c2, :3] * .93 + np.array(BEAM, float) * .07
+        cx = x0 + 226 * SLOPE
+        pool = (np.abs(XX - cx) < w / 2 + 5) & (YY >= GY) & (YY <= GY + 1) & op
+        out[pool, :3] = out[pool, :3] * .70 + np.array(BEAM, float) * .30
+        rim = (np.abs(XX - cx) < w / 2 + 11) & (YY >= GY) & (YY <= GY) & op & ~pool
+        out[rim, :3] = out[rim, :3] * .82 + np.array(BEAM, float) * .18
+    return np.clip(out, 0, 255).round().astype(np.uint8)
+
+
 def build_light():
-    """叠在主层上面的一层光：月光柱（硬边、很淡）、飘着的花粉、萤火。跟主层一起走。"""
+    """叠在主层上面的一层光：月光柱（硬边、很淡，上浓下淡分三档）、光柱里的尘、飘着的花粉、萤火。跟主层一起走。"""
     a = np.zeros((270, MW, 4), np.uint8)
-    YY, XX = np.mgrid[0:270, 0:MW].astype(float)
-    r = np.random.default_rng(7); beam = oklch(.93, .045, 235)
-    for x0, w, al in ((150, 26, 40), (236, 14, 28), (430, 34, 46), (512, 12, 26), (760, 30, 42), (806, 10, 26), (930, 22, 36), (1130, 18, 28)):
-        u = XX - (x0 + (YY - 40) * .55)
-        m = (u > 0) & (u < w) & (YY > 30 + 20 * np.sin(x0)) & (YY < 232)
-        a[m, :3] = beam; a[m, 3] = np.maximum(a[m, 3], al)
-        core = m & (u > w * .3) & (u < w * .62); a[core, 3] = al + 16
-        for i in range(int(w * 1.4)):
-            y = r.uniform(70, 226); x = x0 + (y - 40) * .55 + r.uniform(1, w - 1)
-            if 0 <= x < MW: a[int(y), int(x)] = (*oklch(.95, .03, 250), 230)
+    r = np.random.default_rng(7)
+    beams, YY, XX, GY = beam_masks()
+    for m, core, al, x0, w in beams:
+        fade = np.select([YY < 80, YY < 150], [1., .92], .84)
+        a[m, :3] = BEAM
+        a[..., 3] = np.where(m, np.maximum(a[..., 3], (al * fade).round()), a[..., 3]).astype(np.uint8)
+        a[..., 3] = np.where(core, np.maximum(a[..., 3], ((al + 16) * fade).round()), a[..., 3]).astype(np.uint8)
+        for i in range(int(w * 2.2)):                                        # 光柱里的尘，从上到下都有
+            y = r.uniform(4, 224); wy = w * (.55 + .45 * y / 226.)
+            x = x0 + y * SLOPE + r.uniform(-wy / 2 + 1, wy / 2 - 1)
+            if 0 <= x < MW and y < gy(x): a[int(y), int(x)] = (*oklch(.95, .03, 250), 230)
     for i in range(120):                                                     # 花粉
-        x, y = int(r.uniform(60, MW - 60)), int(r.uniform(60, 224))
+        x, y = int(r.uniform(60, MW - 60)), int(r.uniform(60, 222))
         a[y, x] = (*oklch(.9, .05, 310), 190)
     for i in range(46):                                                      # 萤火：一格亮芯，四周一圈淡的
-        x, y = int(r.uniform(70, MW - 70)), int(r.uniform(120, 222))
+        x, y = int(r.uniform(70, MW - 70)), int(r.uniform(120, 220))
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): a[y + dy, x + dx] = (*FLY, 70)
         for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (-1, 1), (1, -1), (-1, -1)): a[y + dy, x + dx] = (*FLY, 28)
         a[y, x] = (*FLY, 255)
@@ -538,7 +572,7 @@ if __name__ == '__main__':
     L['midfar'] = dusk(S.build_midfar(), (.50, .46, .70), lift=(12, 8, 22), glow=False)
     L['mid'] = dusk(build_mid(), (.52, .59, .75), lift=(8, 6, 18), keep=.8)
     back, front = build_main()
-    L['main'] = dusk(np.array(flatten_main(back, front)), (.50, .61, .76))
+    L['main'] = light_pools(dusk(np.array(flatten_main(back, front)), (.50, .61, .76)))
     L['light'] = build_light()
     L['front'] = dusk(build_front(), (.42, .44, .66), keep=.7)
     L = {k: Image.fromarray(v) for k, v in L.items()}
