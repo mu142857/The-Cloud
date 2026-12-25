@@ -1,7 +1,8 @@
 """开场 CG「破墙而出」：逐帧算出来，存成一串 480×270 的图（2026-12-25）。
     python3 tools/escape_cg/cg.py 输出目录 [--only=起,止]      # 30 帧 / 秒
 镜头：狱城的雨夜，镜头往右摇到城墙边（墙在左，黑森林在右）→ 墙里闷响、裂缝透光、鸟飞起来 → 飞船撞出来（慢动作）
-→ 切近景：驾驶舱里的章鱼 → 切回来，飞船贴着树尖窜出画面 → 缺口里透出警报的红光。
+→ 切近景：驾驶舱里的章鱼 → 切到墙外的黑森林：飞船砸到地上、弹一下、擦着地滑到停，舱门弹开（后面接新手教程）。
+（第一版撞出来以后是飞船窜出画面、缺口里透出警报的红光；wide() 里 T_BACK 以后的那部分现在不放，留着。）
 图都在 art.py；这里是镜头、时间和特效（碎块、烟、火星、雨、探照灯、树被气浪压弯、抖屏）。
 """
 import math
@@ -19,11 +20,12 @@ FPS = 30
 WX = 1560                            # 城墙左边在世界里的 x
 CAM0, CAM1 = 640.0, WX + 8.0         # 镜头左边缘：从哪摇到哪
 T_PAN = 5.6
-T_RUMBLE = 6.5                       # 墙里开始响
-T0 = 7.6                             # 撞出来
+T_RUMBLE = 6.4                       # 墙里开始响
+T0 = 7.1                             # 撞出来
 T_CLOSE = T0 + 0.85                  # 切近景
 T_BACK = T_CLOSE + 1.35              # 切回来
-T_END = T_BACK + 4.2
+T_SKID = 6.6                         # 擦着地滑行、停下那个镜头多长
+T_END = T_BACK + T_SKID
 SLOW = 0.10                          # 慢动作时世界走多快
 BX, BY = WX + art.BREACH[0], art.BREACH[1]
 
@@ -366,9 +368,10 @@ def wide(t, wt, dt):
 
 def cracks(wimg, t):
     """撞出来之前：外沿那一片墙皮先裂，缝里透出越来越亮的光，掉几粒渣。"""
-    k = min(1.0, (t - T_RUMBLE) / (T0 - T_RUMBLE))
     if t >= T0:
         return
+    k = min(1.0, (t - T_RUMBLE) / 0.3)                      # 裂得快：三分之一秒裂到头（Lyu：「裂痕出现的速度太低了」），剩下的时间缝里越来越亮
+    glow = min(1.0, (t - T_RUMBLE) / (T0 - T_RUMBLE))
     cx, cy = art.BREACH
     r = art.rng(31)
     alpha = wimg[..., 3].copy()
@@ -382,13 +385,13 @@ def cracks(wimg, t):
             a2 = a + float(r.uniform(-0.6, 0.6))
             x += math.cos(a2) * 7; y += math.sin(a2) * 7
             pts.append((x, y))
-        hot = HOT[0] if k < 0.5 else HOT[1] if k < 0.85 else HOT[2]
+        hot = HOT[0] if glow < 0.3 else HOT[1] if glow < 0.65 else HOT[2]
         d.line(pts, fill=CONC[0] + (255,))
-        if k > 0.3 and len(pts) > 2:
-            d.line(pts[:max(2, int(len(pts) * (k - 0.2)))], fill=hot + (255,))
+        if k > 0.4 and len(pts) > 2:
+            d.line(pts[:max(2, int(len(pts) * min(1.0, 0.4 + glow)))], fill=hot + (255,))
     wimg[:] = np.array(im)
     wimg[..., 3] = alpha                                   # 缝只裂在墙上
-    for j in range(int(26 * k)):                            # 缝里往下掉的渣
+    for j in range(int(30 * k)):                            # 缝里往下掉的渣
         fx = cx - int(r.integers(0, 30)); t0 = float(r.uniform(0, 1))
         fy = cy - 20 + int(r.integers(0, 40)) + int(((t - T_RUMBLE) * 1.3 + t0) % 1.0 * 70)
         if 0 <= fy < GROUND and wimg[fy, fx, 3] > 0:
@@ -525,6 +528,274 @@ def chunk3(d, x, y, r, rot, seed, tone):
         d.line(top, fill=HOT[0])                            # 朝着火的那几条边
 
 
+# ---------------------------------------------------------------- 擦着地滑行、停下
+# 城墙外的黑森林里（还在母星上）。飞船从左上方砸下来，弹一下，再落地，擦着地一路滑到停：
+# 速度按匀减速算（摩擦力差不多是定的），所以越到后面慢得越明显，最后一下是「顿」住的；机头扎下去再弹回来。
+SK_V0 = 560.0
+SK_T1 = 1.0                          # 第二次落地、开始一直贴着地滑
+SK_STOP = 4.3                        # 停住
+SK_HIT = (1.75, 2.55)                # 撞断两棵小树
+LONG = 2600
+SK_HILLS = art.hills(LONG, 4, 150, 10, 0.80)
+SK_F2 = art.forest_layer(LONG, 21, 40, 70, 16, 0.62)
+SK_F1 = art.forest_layer(LONG, 22, 60, 105, 22, 0.34, lit=True)
+SK_F0 = art.forest_layer(LONG, 23, 95, 170, 58, 0.0, lit=True)
+SK_SHIPS = {a: art.ship_ground(a) for a in range(-7, 9)}
+SK_OPEN = art.ship_ground(-3, True)
+SKF = [art.ship(1, 7, 0)[0], art.ship(1, 7, 1)[0]]         # 还没落地：喷口有火
+SAP, STUMP = art.sapling()
+SK_CLODS, SK_PUFFS, SK_SPARKS, SK_BITS = [], [], [], []
+SK_R = art.rng(404)
+FRONT = art.rng(8).uniform(0, 1, (400, 3))          # 最前面一层掠过去的草丛：位置、宽、高
+
+
+def sk_x(t):
+    """船身中心在世界里的 x。"""
+    if t <= SK_T1:
+        return SK_V0 * t
+    k = min(t, SK_STOP) - SK_T1
+    a = SK_V0 / (SK_STOP - SK_T1)
+    return SK_V0 * SK_T1 + SK_V0 * k - 0.5 * a * k * k
+
+
+def sk_v(t):
+    return SK_V0 if t <= SK_T1 else max(0.0, SK_V0 * (1 - (t - SK_T1) / (SK_STOP - SK_T1)))
+
+
+def sk_pose(t):
+    """(船身中心离地多高, 机头翘几度)。0.38 秒第一次砸到地，弹起来 16 格，1.0 秒再落地。"""
+    if t < 0.38:
+        return 78 * (1 - t / 0.38) ** 1.4, 7
+    if t < SK_T1:
+        u = (t - 0.38) / (SK_T1 - 0.38)
+        return 16 * 4 * u * (1 - u), 8 - 6 * u
+    k = t - SK_T1
+    if t < SK_STOP:
+        return 0.0, -4 + 5 * math.exp(-k * 3.0) * math.cos(k * 9.0) + (1.2 if int(t * 24) % 2 and sk_v(t) > 120 else 0)
+    k = t - SK_STOP                                         # 停住：机头再往下一栽，弹回来两下
+    return 0.0, -3 - 3.5 * math.exp(-k * 5.0) * math.cos(k * 11.0)
+
+
+class Clod:
+    def __init__(s, x, v, big=False):
+        ang = math.radians(SK_R.uniform(-115, -30))
+        sp = SK_R.uniform(70, 300) * (0.4 + v / SK_V0)
+        s.x, s.y = x, GROUND - 1
+        s.vx, s.vy = v * SK_R.uniform(0.3, 0.9) + math.cos(ang) * sp, math.sin(ang) * sp
+        s.r = SK_R.uniform(2.2, 6.0) if big else SK_R.uniform(0.6, 1.8)
+        s.tone = int(SK_R.integers(1, 4))
+        s.rot, s.w, s.rest = SK_R.uniform(0, 6), SK_R.uniform(-10, 10), False
+        s.shape = [(SK_R.uniform(0.55, 1.0), 6.28 * i / 5 + SK_R.uniform(-0.35, 0.35)) for i in range(5)]      # 土块：不规则的五边
+
+    def step(s, dt):
+        if s.rest:
+            return
+        s.vy += 620 * dt
+        s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.w * dt
+        if s.y >= GROUND - s.r * 0.4 and s.vy > 0:
+            s.y = GROUND - s.r * 0.4
+            if s.vy < 90:
+                s.rest = True
+            s.vy *= -0.2; s.vx *= 0.4
+
+    def draw(s, f, d, cam):
+        x, y = s.x - cam, s.y
+        if s.r < 1.9:
+            if 0 <= int(x) < W and 0 <= int(y) < H:
+                f[int(y), int(x)] = art.SOIL[s.tone]
+            return None
+        pts = [(x + math.cos(s.rot + a) * s.r * m, y + math.sin(s.rot + a) * s.r * m) for m, a in s.shape]
+        return pts, art.SOIL[s.tone]
+
+
+def skid(t, dt):
+    v = sk_v(t)
+    sx = sk_x(t)
+    hgt, ang = sk_pose(t)
+    lead = 150 + 60 * smooth(t / 2.5) - 40 * smooth((t - 2.8) / 1.6)     # 船在画面里的位置：先偏左，滑的时候让到中间偏左，停下时回到中间
+    cam = sx - lead
+    f = np.zeros((H, W, 3), np.uint8)
+    tile(f, SKY, 0, 0)
+    for img, s in ((SK_HILLS, 0.10), (SK_F2, 0.28), (SK_F1, 0.5), (SK_F0, 0.82)):
+        over(f, img, -int(round(cam * s)) - 60, 0)
+    # 地：湿的黑土，上沿一排草尖；土里的石子跟着地走，看得出速度
+    f[GROUND:] = art.WOOD[1]
+    f[GROUND] = art.WOOD[3]
+    c0 = int(cam)
+    xs = np.arange(c0 - 2, c0 + W + 2)
+    hsh = (xs * 2654435761 % 1000) / 1000.0
+    for wx, hv in zip(xs, hsh):
+        px = int(wx - cam)
+        if 0 <= px < W:
+            if hv < 0.45:
+                f[GROUND - 1 - int(hv * 7) % 3:GROUND, px] = art.WOOD[1]      # 草尖
+            if hv > 0.93:
+                y = GROUND + 4 + int(hv * 9973) % 34
+                f[y, px] = art.WOOD[3]                                      # 石子
+            if 0.60 < hv < 0.64:
+                y = GROUND + 6 + int(hv * 7919) % 30
+                f[y, max(0, px - 4):px] = art.WOOD[2]                       # 一小洼水
+    # 犁出来的沟：从第二次落地的地方到船尾，中间暗，两边翻起的土
+    g0, g1 = sk_x(SK_T1) - 40, sx - 30
+    p0 = sk_x(0.38)
+    for a, b in ((p0 - 34, p0 + 30), (g0, g1)):
+        if t < 0.38 or (a == g0 and t < SK_T1):
+            continue
+        for wx in range(int(max(a, cam)), int(min(b, cam + W))):
+            px = int(wx - cam)
+            hv = (wx * 40503 % 997) / 997.0
+            f[GROUND:GROUND + 4, px] = art.SOIL[0]
+            f[GROUND + 4, px] = art.SOIL[1]
+            if hv < 0.6:
+                f[GROUND - 1 - int(hv * 5):GROUND, px] = art.SOIL[2 if hv < 0.3 else 1]     # 沟沿上翻起来的土
+            if hv > 0.8:
+                f[GROUND + 5 + int(hv * 31) % 5, px] = art.SOIL[3]
+    # 小树：没撞到的立着，撞过的只剩桩，上半截飞出去
+    for i, th in enumerate(SK_HIT):
+        tx = sk_x(th) + 58
+        over(f, SAP if t < th else STUMP, int(round(tx - cam - 20)), GROUND - SAP.shape[0] + 1)
+        if th <= t < th + dt + 1e-6 or (t >= th and not any(b[5] == i for b in SK_BITS)):
+            for j in range(9):                             # 断下来的树冠碎成几截
+                SK_BITS.append([tx + SK_R.uniform(-8, 8), GROUND - SK_R.uniform(8, 44), v * SK_R.uniform(0.5, 1.1) + 40, SK_R.uniform(-260, -40), SK_R.uniform(2, 7), i, SK_R.uniform(0, 6), SK_R.uniform(-12, 12)])
+    # 这一帧新冒出来的东西：越快越多
+    contact = hgt < 1.0 and v > 4
+    tail_x, nose_x = sx - 44, sx + 62
+    if 0.36 <= t < 0.38 + dt or SK_T1 <= t < SK_T1 + dt:    # 砸到地的那一下
+        for j in range(110):
+            SK_CLODS.append(Clod(sx + SK_R.uniform(-40, 50), v, j % 3 == 0))
+        for j in range(40):
+            SK_PUFFS.append(Puff(sx + SK_R.uniform(-50, 50), GROUND - SK_R.uniform(0, 8), v * 0.4 + SK_R.uniform(-80, 80), SK_R.uniform(-90, -10), SK_R.uniform(6, 14), SK_R.uniform(0.8, 1.8)))
+        for j in range(90):
+            SK_SPARKS.append([sx + SK_R.uniform(-40, 30), GROUND - 1, v * SK_R.uniform(-0.2, 0.6) + SK_R.uniform(-120, 60), SK_R.uniform(-320, -40), SK_R.uniform(0.2, 0.7), 0.0])
+    if contact:
+        n = v / SK_V0
+        for j in range(int(n * 20 + SK_R.random())):
+            SK_CLODS.append(Clod(nose_x + SK_R.uniform(-18, 4), v, SK_R.random() < 0.18))
+        for j in range(int(n * 20 + SK_R.random())):         # 火星：从船底和下尾翼往后甩，拖成一条长尾巴
+            px = tail_x + SK_R.uniform(-10, 50)
+            SK_SPARKS.append([px, GROUND - 1, v * SK_R.uniform(-0.8, 0.05), SK_R.uniform(-190, -10), SK_R.uniform(0.2, 0.9), 0.0])
+        for j in range(int(n * 3.2 + SK_R.random() * 0.8 + 0.2)):    # 扬起来的土烟：留在身后，越积越长
+            SK_PUFFS.append(Puff(tail_x + SK_R.uniform(-20, 60), GROUND - SK_R.uniform(1, 12), v * SK_R.uniform(0.1, 0.4), SK_R.uniform(-80, -14), SK_R.uniform(6, 15) * (0.55 + n), SK_R.uniform(1.4, 3.2)))
+    elif t >= SK_STOP:                                      # 停下以后：船底烫，雨落上去贴着地冒几缕细白汽；机尾在船后面冒烟
+        if SK_R.random() < 0.35:
+            SK_PUFFS.append(Puff(sx + SK_R.uniform(-55, 45), GROUND - SK_R.uniform(0, 3), SK_R.uniform(-5, 5), SK_R.uniform(-22, -10), SK_R.uniform(1.2, 2.1), SK_R.uniform(0.5, 1.0)))
+        if SK_R.random() < 0.22:
+            SK_PUFFS.append(Puff(tail_x + SK_R.uniform(-4, 14), GROUND - SK_R.uniform(14, 26), SK_R.uniform(-14, -4), SK_R.uniform(-30, -16), SK_R.uniform(9, 12), SK_R.uniform(1.6, 2.6)))
+    for o in SK_PUFFS:
+        o.glow = False
+        o.step(dt)
+    for o in SK_CLODS:
+        o.step(dt)
+    for p in SK_PUFFS:                                      # 船后面的烟
+        if p.r >= 9:
+            p.draw(f, cam)
+    # 船
+    a_i = int(round(max(-7, min(8, ang))))
+    simg = SK_SHIPS[a_i].copy() if t >= 0.38 else SKF[int(t * 14) % 2].copy()
+    if t >= SK_STOP + 1.25:
+        simg = SK_OPEN.copy()
+    solid = simg[..., 3] > 0
+    heat = 0.0 if t < 0.38 else max(0.0, 1.0 - max(0.0, t - SK_STOP) / 1.6) * min(1.0, 0.35 + v / 300.0 + (0.3 if t >= SK_STOP else 0))
+    if heat > 0.05:                                         # 船底磨得发红：最底下一圈
+        under = solid & ~np.roll(solid, -1, 0)
+        under2 = solid & ~np.roll(solid, -2, 0) & ~under
+        simg[under, :3] = HOT[2] if heat > 0.8 else HOT[1] if heat > 0.4 else HOT[0]
+        if heat > 0.5:
+            simg[under2, :3] = HOT[0]
+    oy = GROUND - 14 - hgt
+    tmp = np.zeros((H, W, 3), np.uint8)
+    x0, y0 = int(round(sx - cam - 100)), int(round(oy - 55))
+    tmp[:] = f
+    over(tmp, simg, x0, y0)
+    f[:GROUND + 3] = tmp[:GROUND + 3]                       # 肚皮陷进土里三格，再往下被土盖住
+    # 机头前面拱起来的土堆：滑得越远堆得越高，停下以后留着
+    if t >= SK_T1:
+        pile = min(11.0, (sx - sk_x(SK_T1)) / 60.0)
+        pil = Image.fromarray(f); d = ImageDraw.Draw(pil)
+        nx = nose_x - cam
+        d.polygon([(nx - 22, GROUND + 2), (nx - 6, GROUND - pile), (nx + 4, GROUND - pile * 0.8), (nx + 20, GROUND + 2)], fill=art.SOIL[1])
+        d.polygon([(nx - 6, GROUND - pile), (nx + 4, GROUND - pile * 0.8), (nx + 20, GROUND + 2), (nx + 6, GROUND + 2)], fill=art.SOIL[2])
+        f = np.array(pil)
+    for p in SK_PUFFS:
+        if p.r < 9:
+            p.draw(f, cam)
+    pil = Image.fromarray(f); d = ImageDraw.Draw(pil)
+    polys = []
+    for c in SK_CLODS:
+        r = c.draw(f, d, cam)
+        if r:
+            polys.append(r)
+    pil = Image.fromarray(f); d = ImageDraw.Draw(pil)
+    for pts, col in polys:
+        d.polygon(pts, fill=col)
+    for b in SK_BITS:                                       # 树冠的碎截
+        b[3] += 620 * dt; b[0] += b[2] * dt; b[1] += b[3] * dt; b[6] += b[7] * dt
+        if b[1] > GROUND - 1:
+            b[1] = GROUND - 1; b[2] *= 0.5; b[3] *= -0.2; b[7] *= 0.3
+        x, y, r = b[0] - cam, b[1], b[4]
+        d.polygon([(x + math.cos(b[6]) * r, y + math.sin(b[6]) * r), (x + math.cos(b[6] + 2.4) * r * 0.5, y + math.sin(b[6] + 2.4) * r * 0.5), (x + math.cos(b[6] + 3.9) * r * 0.5, y + math.sin(b[6] + 3.9) * r * 0.5)], fill=art.WOOD[0])
+    if t >= SK_STOP + 1.25:                                 # 舱门弹出去：先往外蹦，翻着落到地上
+        k = t - SK_STOP - 1.25
+        hx, hy = sx - cam - 22 + 46 * min(k, 0.62), GROUND - 22 - 110 * k + 310 * k * k
+        if hy > GROUND - 2:
+            hx, hy = sx - cam - 22 + 46 * 0.62, GROUND - 2
+            d.rectangle((hx - 9, hy - 1, hx + 9, hy + 1), fill=(42, 51, 56)); d.line((hx - 9, hy - 2, hx + 9, hy - 2), fill=(61, 69, 72))
+        else:
+            c, sn = math.cos(k * 13), math.sin(k * 13)
+            d.polygon([(hx + c * 8 - sn * 10, hy + sn * 8 + c * 10), (hx - c * 8 - sn * 10, hy - sn * 8 + c * 10), (hx - c * 8 + sn * 10, hy - sn * 8 - c * 10), (hx + c * 8 + sn * 10, hy + sn * 8 - c * 10)], fill=(42, 51, 56))
+    f = np.array(pil)
+    for sp in SK_SPARKS:                                    # 火星
+        sp[5] += dt
+        if sp[5] > sp[4]:
+            continue
+        sp[3] += 420 * dt; sp[0] += sp[2] * dt; sp[1] += sp[3] * dt
+        if sp[1] > GROUND:
+            sp[1] = GROUND - 1; sp[3] *= -0.35
+        k = sp[5] / sp[4]
+        col = HOT[2] if k < 0.3 else HOT[1] if k < 0.65 else HOT[0]
+        for i in range(3 if k < 0.5 else 2):
+            px, py = int(sp[0] - cam - sp[2] * 0.008 * i), int(sp[1] - sp[3] * 0.008 * i)
+            if 0 <= px < W and 0 <= py < H:
+                f[py, px] = col
+    # 贴着镜头掠过去的草丛：最前面一层，比地走得快
+    for i, (a, b, c) in enumerate(FRONT):
+        wx = i * 53.0 + a * 40
+        px = int(wx - cam * 1.5)
+        if -30 < px < W + 30:
+            for j in range(int(5 + b * 6)):                  # 一丛：几片往两边歪的尖叶子
+                hh = int(8 + c * 14 + (j * 37 % 9))
+                lean = (j - (5 + b * 6) / 2) * 0.35
+                for yv in range(hh):
+                    q = int(px + j * 2 + lean * yv * 0.5)
+                    wv = 2 if yv < hh * 0.5 else 1
+                    if 0 <= q < W - wv:
+                        f[H - 1 - yv, q:q + wv] = art.WOOD[0]
+    f = f.astype(np.int16)
+    # 火星照亮船底下那一片（两档硬边）
+    if contact:
+        n = v / SK_V0
+        yy, xx = np.mgrid[0:H, 0:W]
+        dd = ((xx - (sx - cam - 10)) / 9.0) ** 2 + (yy - GROUND - 2) ** 2          # 湿土上一片扁的反光
+        add(f, ((dd < (9 * n + 3) ** 2) & (yy > GROUND)).astype(float), HOT[1], 0.16 * n + 0.04)
+        add(f, ((dd < (5 * n + 2) ** 2) & (yy > GROUND)).astype(float), HOT[2], 0.14 * n + 0.03)
+        up = ((xx - (sx - cam - 10)) / 3.0) ** 2 + ((yy - GROUND) * 1.0) ** 2      # 火星堆里往上映的一团光
+        add(f, ((up < (20 * n + 5) ** 2) & (yy <= GROUND)).astype(float), HOT[1], 0.07 * n)
+    f = np.clip(f, 0, 255).astype(np.uint8)
+    rain(f, T_BACK + t, 1.0)
+    # 抖：越快越厉害，砸地那两下最大
+    sh = 3.2 * v / SK_V0 if contact else 0.0
+    for th in (0.38, SK_T1) + SK_HIT:
+        if th <= t:
+            sh += (7.0 if th in (0.38, SK_T1) else 3.0) * math.exp(-(t - th) * 5.0)
+    if t >= SK_STOP:
+        sh += 2.5 * math.exp(-(t - SK_STOP) * 6.0)
+    dy = dx = 0
+    if sh > 0.4:
+        dy, dx = int(round(SK_R.uniform(-sh, sh))), int(round(SK_R.uniform(-sh, sh) * 0.5))
+        dy, dx = max(-8, min(8, dy)), max(-8, min(8, dx))
+    return np.pad(f, ((22, 8), (8, 8), (0, 0)), mode="edge")[8 - dy:8 - dy + H, 8 - dx:8 - dx + W]      # 整个画面往下挪 14 格：地面压低一点，天多一点
+
+
 # ---------------------------------------------------------------- 整段
 def frame(i, prev_wt):
     t = i / FPS
@@ -532,18 +803,16 @@ def frame(i, prev_wt):
     dt = wt - prev_wt
     if t >= T0 and not CHUNKS:
         burst()
+    if t >= T_BACK:
+        return skid(t - T_BACK, 1.0 / FPS), wt
     if T_CLOSE <= t < T_BACK:
-        if t >= T0:
-            for lst in (PUFFS, CHUNKS, SPARKS):             # 近景的时候远处的东西接着走
-                for o in lst:
-                    o.step(dt)
         f = close(t)
     else:
         f = wide(t, wt, dt)
     # 抖：墙里闷响时一点点，撞出来那一下最大
     sh = 0.0
     if T_RUMBLE < t < T0:
-        sh = 1.2 * (t - T_RUMBLE) / (T0 - T_RUMBLE)
+        sh = 1.0 + 1.4 * (t - T_RUMBLE) / (T0 - T_RUMBLE)
     elif t >= T0:
         sh = 7.0 * math.exp(-(t - T0) * 2.2) + (2.0 * math.exp(-(t - T_BACK) * 3) if t >= T_BACK else 0)
     if T_CLOSE <= t < T_BACK:
@@ -557,8 +826,6 @@ def frame(i, prev_wt):
         f = f + (np.array((236, 214, 170)) - f) * (0.6 * k ** 2)
     if t < 0.7:
         f = f * smooth(t / 0.7)
-    if t > T_END - 0.8:
-        f = f * smooth((T_END - t) / 0.8)
     return np.clip(f, 0, 255).astype(np.uint8), wt
 
 

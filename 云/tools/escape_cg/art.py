@@ -244,3 +244,32 @@ def pilot():
     """驾驶舱里的章鱼：游戏里那张小人（art/characters/hero/hero_small.png 第一格）的帽子、脸和肩膀，朝右。"""
     a = load("art/characters/hero/hero_small.png")[0:72, 0:80]
     return a[4:44, 22:58]
+
+
+SOIL = [(12, 17, 14), (20, 27, 21), (30, 28, 24), (38, 36, 31), (50, 47, 40)]       # 翻起来的土：暗 → 亮（level1_art.SOIL 那一路）
+
+
+def ship_ground(ang, hatch_open=False):
+    """落地以后的飞船：熄了火，机头朝右，ang = 往上翘几度（负的 = 机头扎下去）。hatch_open = 舱门已经弹掉，里面亮着一点灯。"""
+    a, c = ship(1, ang, -1)
+    if hatch_open:
+        h, w = a.shape[:2]
+        yy, xx = np.mgrid[0:h, 0:w]
+        dx, dy = -(xx + 0.5 - w / 2), (yy + 0.5 - h / 2)
+        ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+        lx, ly = dx * ca + dy * sa, -dx * sa + dy * ca
+        m = (lx >= 15) & (lx <= 29) & (ly >= -14) & (ly <= 5) & (a[..., 3] > 0)
+        a[m, :3] = (9, 12, 14)
+        a[m & (ly > 1), :3] = (58, 50, 38)                          # 舱里地板上一条灯光
+        a[m & (ly < -11), :3] = (96, 84, 56)                        # 门楣底下的小灯
+    return a
+
+
+def sapling(h=46, seed=3):
+    """滑行路上的小杉树，会被撞断。返回 (整棵, 断剩下的桩)。"""
+    im = canvas(40, h + 4)
+    conifer(ImageDraw.Draw(im), 20, h + 3, h, int(h * 0.42), WOOD[0], rng(seed), WOOD[2])
+    a = np.array(im)
+    stump = a.copy(); stump[:h - 5] = 0
+    stump[h - 6, 18:22] = (*mix(WOOD[3], FOG, 0.3), 255)            # 断口
+    return a, stump
