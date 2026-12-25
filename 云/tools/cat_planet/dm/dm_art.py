@@ -399,7 +399,7 @@ def build_main():
     windsock(c, 918)
     # 满坡的毛球：坡上大的慢、小的快；有几只正在半空
     balls = [(34, 0, 15, [F_CR, F_OR], 1), (88, 0, 8, [F_GY, F_WH], 2), (146, -7, 5, [F_OR], 3), (170, 0, 21, [F_CR, F_GY, F_WH], 4),
-             (268, -3, 9, [F_BR, F_CR], 6), (300, 0, 6, [F_WH], 7), (566, 0, 12, [F_OR, F_CR, F_OR], 8), (806, 0, 10, [F_CR, F_WH], 9),
+             (268, -3, 9, [F_BR, F_CR], 6), (300, 0, 6, [F_WH], 7), (566, 0, 12, [F_OR, F_CR, F_OR], 8), (806, 0, 10, [F_CR, F_WH], 9), (846, 0, 13, [F_GY, F_CR], 14),
              (868, -9, 7, [F_GY, F_CR], 10), (944, 0, 16, [F_OR, F_BR, F_CR], 12), (474, -2, 5, [F_CR], 13)]
     bmasks = []
     for (x, lift, r, mats, seed) in balls:
@@ -431,7 +431,7 @@ def build_main():
     c.add(fz & (d < 26 + 2.5 * wave(X, 19, 230)), -1.)                    # 毛和毡交界的一道暗线
     # （第一版这里埋过项圈、断梳子、玩具老鼠，作者 12-25 说不好玩也不细致，去掉了）
     fossil(c, 688, int(gy(706)) + 40, fz | deep)
-    shaft(c, 838, gmask)
+    # shaft(c, 838, gmask)   总图 12-25 改了：掉毛坡挪到公园和窝街中间，只有东西两个地面口，绳梯井不要了
     # ---- 风里的毛：从右上的镇子往左下刮
     rg = np.random.default_rng(250)
     for i in range(70):
