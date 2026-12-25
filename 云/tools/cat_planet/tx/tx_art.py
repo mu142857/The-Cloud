@@ -6,12 +6,12 @@
   一、高：站在全星球最高的地方，脚下是云，云底下是整个镇子和炮口；路是猫爬架的板子和一座吊桥。
   二、保安怕高：巡逻走到吊桥正中间就不敢动了，盘在桅杆上，尾巴炸成瓶刷；柱子上一路抓痕，
       饭是别人用鱼竿吊过去的。桥头的牌子写着「别往下看」。
-  三、订单：屏幕上滚「还差 0412 只」；控制小屋（猫包）里的小个子接一单叹一口气，纸带从窗口一直垂到云里；
+  三、订单：屏幕上滚「还差 9572 只」；控制小屋（猫包）里的小个子接一单叹一口气，纸带从窗口一直垂到云里；
       大碟子背面有人刷了一排排「正」字，最后一个只写了三笔，油漆桶还挂着。
 
 画图库用窝街那一套（tools/cat_planet/street/kit.py 和 street_art.py 里的麻绳柱、绒布板、颜色），
 所以和窝街是同一种材质和明暗。时间比窝街晚：天刚擦黑，镇上的灯开始亮（房间表写的是夜里订单最多）。
-人物是占位：保安 guard.py；小屋里的小个子是从男性小样「发射站职员」上截的（_占位_职员.png）。
+人物是占位：保安 guard.py（体格照女性定稿的高个驼背）；小屋里的小个子是从男性小样「发射站职员」上截的（_占位_职员.png）。
 """
 import sys, math
 from pathlib import Path
@@ -266,7 +266,7 @@ def left_stage(c):
     c.put(text_mask(c, '别往下看', 239, DECK - 51) & b, INK, 0)
     c.cast(b, 1, 2, 1., on=c.mid == WOOD.id)
     # 鱼竿：夹在牌子柱上，把一个罐头吊到保安嘴边
-    P = spline([(263, DECK - 22), (300, DECK - 62), (344, DECK - 82), (366, DECK - 78)], False, 14)
+    P = spline([(263, DECK - 22), (300, DECK - 62), (344, DECK - 90), (366, DECK - 86)], False, 14)
     c.put(c.line(P, 1), WOODD, 0)                                            # 线和罐头在 people() 里画，要盖在保安前面
 
 
@@ -314,9 +314,8 @@ def hut(c):
     for x in (x0 + 12, x1 - 13): c.put(c.rect(x, y0 - 16, x + 1, y0 + 1), IRON, 0)
     fr = c.rrect(x0 - 2, y0 - 40, x1 + 2, y0 - 15, 2); c.put(fr, TECHD, q(1.2 * relief(fr, 3)))
     scr = c.rect(x0 + 1, y0 - 37, x1 - 1, y0 - 18); c.put(scr, DARK, -1)
-    tm = text_mask(c, '还差 0412 只', x0 + 9, y0 - 35) & scr; c.put(tm, CY, 0)
-    c.put(tm & (Y.astype(int) % 2 == 0), CYD, 0)                                               # 扫描线
-    c.put(scr & (X == x0 + 71), DARK, 0)                                                         # 坏了一列
+    tm = text_mask(c, '还差 9572 只', x0 + 9, y0 - 35) & scr; c.put(tm, CY, 0)
+    c.put(scr & (X == x0 + 88) & ~tm, CYX, -1)                                                   # 坏了一列，在字的右边
     c.glow((x0 + x1) / 2, y0 - 27, (38, 26), CYRGB, (.05, .08), sy=.45)
     c.put(c.pts([(x1 - 3, y0 - 38)]), WARMD, 0)
     c.cast(fr, 2, 3, 1., on=body)
@@ -411,9 +410,9 @@ def people(base, fluff, wp):
     for i, (x, y) in enumerate(fluff):                                        # 掉的毛，一小团一小团往右飘
         for dx, dy in ((0, 0), (1, 0), (0, 1)) if i % 2 else ((0, 0), (1, 0), (1, 1), (2, 0)): im.putpixel((x + dx, y + dy), (*fur, 255))
     line, can, lab, rim = oklch(.86, .02, 90), oklch(.62, .03, 220), oklch(.60, .105, 28), oklch(.78, .02, 220)
-    for y in range(DECK - 78, DECK - 57): im.putpixel((366, y), (*line, 255))
-    for y in range(DECK - 57, DECK - 51):
-        for x in range(364, 370): im.putpixel((x, y), (*(rim if y == DECK - 57 or x == 364 else lab if y in (DECK - 55, DECK - 54) else can), 255))
+    for y in range(DECK - 86, DECK - 64): im.putpixel((366, y), (*line, 255))
+    for y in range(DECK - 64, DECK - 58):
+        for x in range(364, 370): im.putpixel((x, y), (*(rim if y == DECK - 64 or x == 364 else lab if y in (DECK - 62, DECK - 61) else can), 255))
     boy = Image.open(HERE / '_占位_职员.png').convert('RGBA')
     wx, wy = wp
     b = boy.crop((0, 0, boy.width, 30)); win = Image.new('RGBA', (26, 26)); win.alpha_composite(b, (0, 3))
