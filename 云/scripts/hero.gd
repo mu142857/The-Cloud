@@ -73,6 +73,13 @@ var _im := Image.create_empty(CW, CH, false, Image.FORMAT_RGBA8)
 var _tex: ImageTexture
 var _leg_spr := Sprite2D.new()
 var _spr := Sprite2D.new()
+var _coat := ShaderMaterial.new()
+var _hem_x := 0.0                   # 下摆被甩出去多少（世界里的像素，右为正）
+var _hem_v := 0.0
+var _bob := 0.0                     # 身子被步子压下去多少
+var _bob_v := 0.0
+var _kick := 1.0
+var _push := Vector2.ZERO           # 左、右两边的下摆被伸出去的触手顶起来多少（0..1）
 
 
 func _ready() -> void:
@@ -86,6 +93,8 @@ func _ready() -> void:
 	_spr.texture = SHEET
 	_spr.centered = false
 	_spr.region_enabled = true
+	_coat.shader = preload("res://scripts/hero_coat.gdshader")
+	_spr.material = _coat
 	add_child(_spr)
 	place(position)
 
@@ -203,9 +212,40 @@ func step(delta: float) -> void:
 		_next_feel = _idle_t + _rng.randf_range(0.9, 2.4)
 		var l: Leg = legs[_rng.randi_range(0, 5)]
 		_seek(l, 1 if l.root.x * f > 0.0 else -1)
+	var landed := 0
 	for l in legs:
+		var was := l.st
 		_move_tip(l, delta)
+		if was == REACH and l.st == GRIP:
+			landed += 1
+	_cloth(delta, landed)
+	for l in legs:
 		_bend(l, delta)
+
+
+## 大衣是穿在这只章鱼身上的，不是架在上面的（作者 12-24：「仿佛大衣是站在移动的章鱼身上的」）：
+## 每扒住一条触手，身子被压下去一点再弹回来，下摆被带着甩一下；走起来下摆往后拖，停下时往前荡过头再回来。
+## 只动画面，不动 position：前进还是匀速的。
+func _cloth(delta: float, landed: int) -> void:
+	for i in landed:
+		_bob_v += 26.0
+		_hem_v += _kick * 13.0
+		_kick = -_kick
+	_bob_v += (-_bob * 210.0 - _bob_v * 15.0) * delta
+	_bob = clampf(_bob + _bob_v * delta, -1.0, 2.0)
+	var rest := -vel * 0.026 + sin(_clock * 1.3) * 0.7             # 站着也有一点风
+	_hem_v += ((rest - _hem_x) * 95.0 - _hem_v * 8.0) * delta
+	_hem_x = clampf(_hem_x + _hem_v * delta, -4.0, 4.0)
+	# 哪边有触手伸得远，哪边的下摆角就被顶出去、掀起来一点（近排的算足，远排隔着一层算一半）
+	var want := Vector2.ZERO
+	for l in legs:
+		var reach := l.tip.x - _root(l).x
+		var k := clampf((absf(reach) - 12.0) / 26.0, 0.0, 1.0) * (0.5 if l.far else 1.0)
+		if reach < 0.0:
+			want.x = maxf(want.x, k)
+		else:
+			want.y = maxf(want.y, k)
+	_push = _push.lerp(want, 1.0 - exp(-delta * 9.0))
 
 
 ## 挡在面前的墙：比大衣下摆还高出一截就过不去
@@ -313,7 +353,7 @@ func _move_tip(l: Leg, delta: float) -> void:
 
 ## 触手的弯：根朝下，尖从上面搭下来，中间跟着走慢半拍；碰到地就趴在地上
 func _bend(l: Leg, delta: float) -> void:
-	var r := _root(l)
+	var r := _root(l) + Vector2(0, _bob)                           # 画出来的根跟着身子一起沉；找落脚点还是按没沉的算，步子不受影响
 	var v := l.tip - r
 	var loose := clampf(1.0 - v.length() / REACH_MAX, 0.0, 1.0)
 	var side := signf(v.x) if absf(v.x) > 3.0 else signf(l.root.x * facing + 0.1)
@@ -338,6 +378,8 @@ func _bend(l: Leg, delta: float) -> void:
 			if not _solid(p):
 				break
 			p.y -= 1.0
+		if p.y < r.y + 7.0:                                       # 还在大衣里的那一截只能从下摆底下出来，不能从布面上穿出去
+			p.x = clampf(p.x, _x - 9.0, _x + 9.0)
 		l.nodes[i] = l.nodes[i].lerp(p, k)
 	l.nodes[0] = r
 	l.nodes[N - 1] = l.tip - Vector2(0, 0.4)
@@ -378,7 +420,9 @@ func _paint() -> void:
 		fr = 6 if i % 19 == 18 else i % 6
 	_spr.region_rect = Rect2(fr * FRAME.x, 0, FRAME.x, FRAME.y)
 	_spr.flip_h = facing < 0
-	_spr.position = Vector2(-(FRAME.x - 1 - FOOT.x) if facing < 0 else -FOOT.x, -FOOT.y)
+	_spr.position = Vector2(-(FRAME.x - 1 - FOOT.x) if facing < 0 else -FOOT.x, -FOOT.y + roundf(_bob))
+	_coat.set_shader_parameter("sway", _hem_x * facing)
+	_coat.set_shader_parameter("push", _push if facing > 0 else Vector2(_push.y, _push.x))
 
 
 func _tube(l: Leg) -> void:
@@ -416,7 +460,7 @@ func _tube(l: Leg) -> void:
 				var key := Vector2i(x, y)
 				if not best.has(key) or q < best[key].x:
 					best[key] = Vector2(q, i)
-	var hi := 3 if l.far else 5
+	var hi := 4 if l.far else 5                                  # 远排只暗一档：再暗就像腿上贴了一块影子
 	var hem := _hem()
 	for key: Vector2i in best:
 		var i := int(best[key].y)
@@ -424,8 +468,8 @@ func _tube(l: Leg) -> void:
 		var z := sqrt(maxf(0.0, 1.0 - w.length_squared()))
 		var b := w.x * LIGHT.x + w.y * LIGHT.y + z * LIGHT.z
 		var lv := clampi(int(roundf((b + 0.55) / 1.5 * hi)), 0, hi)
-		if key.y < hem + 3:                                       # 大衣底下的影子
-			lv = maxi(lv - 2, 0)
+		if key.y < hem + 2 and absi(key.x - CO.x) < 13:            # 只有真被大衣罩着的那一小圈暗一档
+			lv = maxi(lv - 1, 0)
 		if w.y > 0.62 and i > n * 0.4:                            # 压着地的那一边没有光
 			lv = maxi(lv - 1, 0)
 		var col := SKIN[lv]
@@ -435,4 +479,4 @@ func _tube(l: Leg) -> void:
 
 
 func _hem() -> int:
-	return CO.y - 13
+	return CO.y - 13 + int(roundf(_bob))
