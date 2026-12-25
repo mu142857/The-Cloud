@@ -27,6 +27,7 @@ FLOOR = 345
 T1, T2, T3 = 318, 250, 182            # 三层带面
 T1X = (26, 372); T3X = (556, 702)
 PITCH1, PITCH3 = 46, 30
+LAMPS = (95, 490, 652)                 # 吊灯：漏斗、黑箱、值班员头上各一盏
 FX = 84                                # 漏斗底下那只胶囊的左边
 SLOPE = 26 / 71.                       # 滑道的坡度
 ROLLERS = [(3 + k * 9, int(round(T1 - 82 - 31 + (3 + k * 9) * SLOPE))) for k in range(8)]   # 滚轮的圆心
@@ -300,7 +301,7 @@ def rack(L):
 
 
 def lamps(L):
-    for x in (118, 236, 676):
+    for x in LAMPS:
         L.put(rect(x, 26, x, 40), MET, 2)
         L.put(poly([(x - 7, 47), (x + 8, 47), (x + 4, 40), (x - 3, 40)]), YEL, 3); L.put(rect(x - 6, 46, x - 2, 46), YEL, 5)
         L.flat(rect(x - 3, 48, x + 3, 49), WARM)
@@ -547,8 +548,6 @@ def build():
     folk = L_folk()
     clerk = L_clerk()
     shadows(back, line_.al | over.al | boxl.al)
-    for x in (118, 236, 676):
-        back.glow(x, 50, (44, 28, 14), (255, 244, 214), (.07, .08, .10))
     floor = L_floor()
     fl_sh = np.zeros((H, W), bool)
     fl_sh[FLOOR + 2:FLOOR + 5, 20:480] = True

@@ -421,7 +421,43 @@ def draw_frame(base, over_rgba, box_rgba, top_rgba, n):
             fill(img, ax + m_ - q, ay + q, ax + m_ - q, ay + q, CYAND)
 
     blit(img, top_rgba, 0, 0)
-    return img
+    return lit(img)
+
+
+def light_map(flat_masks):
+    """整间压暗，吊灯往下照出一档一档硬边的暖光，上膛口漏一点冷白。返回每格乘多少（H×W×3）。
+    flat_masks 里的东西（人物）不吃光圈的边：整块用它自己的平均亮度。自己发光的格子不乘。"""
+    amb = np.array((.60, .54, .66)); warm = np.array((1.10, 1.00, .84)); cool = np.array((.95, 1.02, 1.08))
+    q = np.zeros((H, W))
+    for lx in S.LAMPS:
+        dx, dy = XC - lx, YC - 50
+        d = np.hypot(dx, dy) + 1e-6
+        cone = np.clip(dy / d, 0, 1) ** 1.3                       # 灯罩朝下，只照下面
+        q += cone / (1 + (d / 185.) ** 2) * 1.15
+    q = np.clip(q, 0, 1)
+    for m in flat_masks:
+        if m.any():
+            q[m] = np.percentile(q[m], 80)
+    q = np.floor(q * 4 + .4) / 4.                                 # 四档硬边
+    q = np.clip(q, 0, 1)
+    L = amb[None, None] + (warm - amb)[None, None] * q[..., None]
+    d2 = np.hypot(XC - 704, YC - (T3 - 22))
+    c = np.where(d2 < 30, .55, np.where(d2 < 52, .32, np.where(d2 < 78, .14, 0.)))
+    L = L * (1 - c[..., None]) + np.maximum(L, cool[None, None]) * c[..., None]
+    glow = disc(704, T3 - 22, 22)                                 # 自己发光的：上膛口、灯泡、几块小屏
+    for lx in S.LAMPS:
+        glow |= rect(lx - 3, 48, lx + 3, 49)
+    glow |= rect(651, 244, 685, 258) | rect(688, T3 - 72, 691, T3 - 68)
+    glow |= rect(S.BOX[0] + 44, S.BOX[1] + 35, S.BOX[0] + 88, S.BOX[1] + 40)
+    L[glow] = 1.
+    return L.astype(np.float32)
+
+
+LIGHT = None
+
+
+def lit(img):
+    return np.clip(img.astype(np.float32) * LIGHT, 0, 255).round().astype(np.uint8)
 
 
 def main_():
@@ -434,6 +470,9 @@ def main_():
     for k, l in enumerate(under + [boxl, over] + topl):
         l.save(os.path.join(out, '层', '%02d_%s.png' % (k, l.name)))
     base = stack(under)
+    global LIGHT
+    LIGHT = light_map([l.al for l in under if l.name == 'folk'] + [l.al for l in topl if l.name == 'clerk'])
+    Image.fromarray((np.clip(LIGHT, 0, 1.1) / 1.1 * 255).astype(np.uint8)).save(os.path.join(out, '层', '光照.png'))
     over_rgba = over.rgba(); box_rgba = boxl.rgba()
     t = Layer('t')
     for l in topl:
