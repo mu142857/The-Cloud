@@ -4,7 +4,7 @@
   "自己单独一圈（ring = aq，不绕圈，自己一套坐标），和近的一圈靠 roads 里的路口连。四个路口里有两个陶瓦镇现在就有：车马店口、沟里。集市水窖等集市搭好再开；另外三个先拦着（gates 里 open=false，不立路口，只立墙）。",
   "每个点、每件东西、每个人都写了它在哪一块（block）。paths 已经按块切好，跨上下块的写在 bridges，不要再切。",
   "安静，是这里的全部：没有警察，没有本地看守，没有计时。人一共四个。前景只放很少的泥筐和绳子。",
-  "光：lights 里八束，全从井口下来，底下除了这些光和一两盏灯都是暗的，走进光里人变亮。早上往右斜，晌午笔直最亮，下午往左斜，傍晚没有。",
+  "光：lights 里八口井加一处塌井。x 430 盖着板、x 4560 让树根堵着，这两口只有一点点光；西头靠渠口贴着水面进来的天光，东头靠闸那边板缝里漏的绿光。口口不一样：900、1810 让平台和旧渠的底接住，1190 盖着格栅，2800 只斜着蹭亮一边，3390 最亮。lamps 里 when 写满四段的是一直亮的小灯，四盏；另外三盏傍晚才点。别处都是暗的，走进光里人变亮。roof、beam_x、thin、patch 有就照着用，没有的照老办法算。",
   "水：water 那条线是水面，在路的前面、比脚低。路本身走在水边的土沿上，不会掉进水里。坐木盆见 rides：站在盆边按 ↑ 上，按跳或 ↓ 随时下来，不用划。",
   "塌井西沿到东沿有两条路：上面是两块跳板（单向平台，按 ↓ 落进坑里），下面是坑。坑底有一道坡一直通到水边，跨上下两块，写在 bridges 里（kind = stairs）。",
   "旧渠是干的，比水边高一层，能从地板的裂缝看见底下的水。灯洞是小渠藏灯的地方，从短井的梯子上能拐进去。",
@@ -951,8 +951,6 @@
     "渠尾的木盆",
     "漂来的木箱",
     "水边的罐一",
-    "短井脚的泥筐",
-    "水边的泥堆",
     "灯洞的小罐",
     "窖水路的罐子"
    ],
@@ -988,6 +986,8 @@
     "淘渠人家"
    ],
    "props": [
+    "短井脚的泥筐",
+    "水边的泥堆",
     "等着拉的泥",
     "修渠的石板",
     "水边的罐二",
@@ -1046,6 +1046,7 @@
     "分水的石头",
     "岔渠边的木板",
     "洞里的破罐",
+    "长青苔的石头",
     "旧渠塌的土",
     "旧渠的烂筐",
     "水塘边的石头",
@@ -1077,7 +1078,6 @@
    ],
    "rooms": [],
    "props": [
-    "长青苔的石头",
     "坡脚的碎土",
     "坡脚的旧筐",
     "渠头的木盆",
@@ -2180,6 +2180,16 @@
    "gap": 20
   }
  ],
+ "drops": [
+  {
+   "from": "歇脚屋檐左~歇脚屋檐右",
+   "to": "晾泥架左~晾泥架右",
+   "from_at": [2550, 350.0],
+   "to_at": [2570, 386.0],
+   "rise": -36.0,
+   "gap": 20
+  }
+ ],
  "steps": [],
  "props": [
   {
@@ -2218,13 +2228,13 @@
    "id": "干了的泥二",
    "kind": "clay",
    "block": "sand_qu_s1",
-   "left": 526.0,
-   "top": 409.7,
+   "left": 350.0,
+   "top": 397.8,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 540,
-   "foot": 433.7,
+   "x": 364,
+   "foot": 421.8,
    "w": 28,
    "h": 24,
    "at": "street",
@@ -2250,15 +2260,15 @@
    "id": "井边的泥筐",
    "kind": "basket",
    "block": "sand_qu_s1",
-   "left": 778.0,
-   "top": 413.6,
+   "left": 659.0,
+   "top": 422.6,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 790,
-   "foot": 437.6,
-   "w": 24,
-   "h": 24,
+   "x": 668,
+   "foot": 439.6,
+   "w": 18,
+   "h": 17,
    "at": "street",
    "carry": false
   },
@@ -2266,15 +2276,15 @@
    "id": "短井的水罐",
    "kind": "jar",
    "block": "sand_qu_s1",
-   "left": 990.0,
-   "top": 396.6,
+   "left": 1018.0,
+   "top": 411.3,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 1000,
-   "foot": 422.6,
-   "w": 20,
-   "h": 26,
+   "x": 1026,
+   "foot": 431.3,
+   "w": 16,
+   "h": 20,
    "at": "street",
    "carry": false
   },
@@ -2282,13 +2292,13 @@
    "id": "装泥的麻袋",
    "kind": "sack",
    "block": "sand_qu_s1",
-   "left": 1086.0,
-   "top": 392.6,
+   "left": 1036.0,
+   "top": 398.7,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 1100,
-   "foot": 424.6,
+   "x": 1050,
+   "foot": 430.7,
    "w": 28,
    "h": 32,
    "at": "street",
@@ -2362,13 +2372,13 @@
    "id": "旧木盆",
    "kind": "tub",
    "block": "sand_qu_s2",
-   "left": 2095.0,
-   "top": 392.6,
+   "left": 1971.0,
+   "top": 392.8,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 2112,
-   "foot": 410.6,
+   "x": 1988,
+   "foot": 410.8,
    "w": 34,
    "h": 18,
    "at": "street",
@@ -2378,13 +2388,13 @@
    "id": "摇绳的架子",
    "kind": "wood",
    "block": "sand_qu_s2",
-   "left": 2219.0,
-   "top": 373.3,
+   "left": 2319.0,
+   "top": 358.5,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 2230,
-   "foot": 399.3,
+   "x": 2330,
+   "foot": 384.5,
    "w": 22,
    "h": 26,
    "at": "street",
@@ -2394,13 +2404,13 @@
    "id": "泥筐一",
    "kind": "basket",
    "block": "sand_qu_s2",
-   "left": 2359.0,
-   "top": 374.5,
+   "left": 2341.0,
+   "top": 366.1,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 2370,
-   "foot": 398.5,
+   "x": 2352,
+   "foot": 390.1,
    "w": 22,
    "h": 24,
    "at": "street",
@@ -2426,13 +2436,13 @@
    "id": "歇脚的石头",
    "kind": "mud",
    "block": "sand_qu_s3",
-   "left": 2683.0,
-   "top": 399.2,
+   "left": 2673.0,
+   "top": 401.1,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 2700,
-   "foot": 419.2,
+   "x": 2690,
+   "foot": 421.1,
    "w": 34,
    "h": 20,
    "at": "street",
@@ -2474,15 +2484,15 @@
    "id": "泥筐二",
    "kind": "basket",
    "block": "sand_qu_s3",
-   "left": 3248.0,
-   "top": 391.4,
+   "left": 3091.0,
+   "top": 394.0,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 3260,
-   "foot": 415.4,
-   "w": 24,
-   "h": 24,
+   "x": 3100,
+   "foot": 412.0,
+   "w": 18,
+   "h": 18,
    "at": "street",
    "carry": false
   },
@@ -2522,15 +2532,15 @@
    "id": "坑沿的瓦罐",
    "kind": "jar",
    "block": "sand_qu_s4",
-   "left": 4169.0,
-   "top": 393.9,
+   "left": 4284.0,
+   "top": 379.8,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 4180,
-   "foot": 421.9,
-   "w": 22,
-   "h": 28,
+   "x": 4298,
+   "foot": 415.8,
+   "w": 28,
+   "h": 36,
    "at": "street",
    "carry": false
   },
@@ -2586,13 +2596,13 @@
    "id": "渠尾的木盆",
    "kind": "tub",
    "block": "sand_qu_x1",
-   "left": 400.0,
-   "top": 821.0,
+   "left": 138.0,
+   "top": 823.0,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 420,
-   "foot": 839.0,
+   "x": 158,
+   "foot": 841.0,
    "w": 40,
    "h": 18,
    "at": "street",
@@ -2602,15 +2612,15 @@
    "id": "漂来的木箱",
    "kind": "box",
    "block": "sand_qu_x1",
-   "left": 625.0,
-   "top": 813.1,
+   "left": 618.0,
+   "top": 803.1,
    "inside": false,
    "mimic": true,
    "fade_with": null,
    "x": 640,
    "foot": 837.1,
-   "w": 30,
-   "h": 24,
+   "w": 44,
+   "h": 34,
    "at": "street",
    "carry": false
   },
@@ -2618,47 +2628,47 @@
    "id": "水边的罐一",
    "kind": "jar",
    "block": "sand_qu_x1",
-   "left": 781.0,
-   "top": 811.3,
+   "left": 663.0,
+   "top": 818.7,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 790,
-   "foot": 835.3,
-   "w": 18,
-   "h": 24,
+   "x": 670,
+   "foot": 836.7,
+   "w": 14,
+   "h": 18,
    "at": "street",
    "carry": false
   },
   {
    "id": "短井脚的泥筐",
    "kind": "basket",
-   "block": "sand_qu_x1",
-   "left": 948.0,
-   "top": 809.5,
+   "block": "sand_qu_x2",
+   "left": 1323.0,
+   "top": 813.2,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 960,
-   "foot": 833.5,
-   "w": 24,
-   "h": 24,
+   "x": 1332,
+   "foot": 830.2,
+   "w": 18,
+   "h": 17,
    "at": "street",
    "carry": false
   },
   {
    "id": "水边的泥堆",
    "kind": "mud",
-   "block": "sand_qu_x1",
-   "left": 1141.0,
-   "top": 809.7,
+   "block": "sand_qu_x2",
+   "left": 1245.0,
+   "top": 804.8,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 1160,
-   "foot": 831.7,
-   "w": 38,
-   "h": 22,
+   "x": 1268,
+   "foot": 830.8,
+   "w": 46,
+   "h": 26,
    "at": "street",
    "carry": false
   },
@@ -2666,13 +2676,13 @@
    "id": "等着拉的泥",
    "kind": "clay",
    "block": "sand_qu_x2",
-   "left": 1273.0,
-   "top": 800.6,
+   "left": 1287.0,
+   "top": 800.5,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 1290,
-   "foot": 830.6,
+   "x": 1304,
+   "foot": 830.5,
    "w": 34,
    "h": 30,
    "at": "street",
@@ -2682,13 +2692,13 @@
    "id": "修渠的石板",
    "kind": "box",
    "block": "sand_qu_x2",
-   "left": 1538.0,
-   "top": 806.7,
+   "left": 1558.0,
+   "top": 806.3,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 1560,
-   "foot": 826.7,
+   "x": 1580,
+   "foot": 826.3,
    "w": 44,
    "h": 20,
    "at": "street",
@@ -2698,15 +2708,15 @@
    "id": "水边的罐二",
    "kind": "jar",
    "block": "sand_qu_x2",
-   "left": 1690.0,
-   "top": 798.3,
+   "left": 1604.0,
+   "top": 805.8,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 1700,
-   "foot": 824.3,
-   "w": 20,
-   "h": 26,
+   "x": 1612,
+   "foot": 825.8,
+   "w": 16,
+   "h": 20,
    "at": "street",
    "carry": false
   },
@@ -2714,13 +2724,13 @@
    "id": "淘家的木盆",
    "kind": "tub",
    "block": "sand_qu_x2",
-   "left": 1860.0,
-   "top": 803.3,
+   "left": 1906.0,
+   "top": 802.6,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 1880,
-   "foot": 821.3,
+   "x": 1926,
+   "foot": 820.6,
    "w": 40,
    "h": 18,
    "at": "street",
@@ -2730,15 +2740,15 @@
    "id": "淘家的鱼篓",
    "kind": "basket",
    "block": "sand_qu_x2",
-   "left": 2018.0,
-   "top": 794.0,
+   "left": 1946.0,
+   "top": 798.1,
    "inside": false,
    "mimic": true,
-   "fade_with": "tao",
-   "x": 2030,
-   "foot": 820.0,
-   "w": 24,
-   "h": 26,
+   "fade_with": null,
+   "x": 1956,
+   "foot": 820.1,
+   "w": 20,
+   "h": 22,
    "at": "street",
    "carry": false
   },
@@ -2762,13 +2772,13 @@
    "id": "深井脚的桶",
    "kind": "basket",
    "block": "sand_qu_x2",
-   "left": 2340.0,
-   "top": 797.6,
+   "left": 2378.0,
+   "top": 797.3,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 2350,
-   "foot": 819.6,
+   "x": 2388,
+   "foot": 819.3,
    "w": 20,
    "h": 22,
    "at": "street",
@@ -2778,15 +2788,15 @@
    "id": "小渠的石头堆",
    "kind": "mud",
    "block": "sand_qu_x3",
-   "left": 2454.0,
-   "top": 796.7,
+   "left": 2397.0,
+   "top": 793.1,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 2470,
-   "foot": 818.7,
-   "w": 32,
-   "h": 22,
+   "x": 2416,
+   "foot": 819.1,
+   "w": 38,
+   "h": 26,
    "at": "street",
    "carry": false
   },
@@ -2794,15 +2804,15 @@
    "id": "水坎边的罐",
    "kind": "jar",
    "block": "sand_qu_x3",
-   "left": 2669.0,
-   "top": 767.3,
+   "left": 2675.0,
+   "top": 755.2,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 2680,
-   "foot": 795.3,
-   "w": 22,
-   "h": 28,
+   "x": 2690,
+   "foot": 795.2,
+   "w": 30,
+   "h": 40,
    "at": "street",
    "carry": false
   },
@@ -2810,15 +2820,15 @@
    "id": "歇脚井脚的泥筐",
    "kind": "basket",
    "block": "sand_qu_x3",
-   "left": 2838.0,
-   "top": 769.0,
+   "left": 2706.0,
+   "top": 775.9,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 2850,
-   "foot": 793.0,
-   "w": 24,
-   "h": 24,
+   "x": 2716,
+   "foot": 794.9,
+   "w": 20,
+   "h": 19,
    "at": "street",
    "carry": false
   },
@@ -2826,13 +2836,13 @@
    "id": "分水的石头",
    "kind": "mud",
    "block": "sand_qu_x3",
-   "left": 3023.0,
-   "top": 765.2,
+   "left": 3013.0,
+   "top": 765.4,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 3040,
-   "foot": 789.2,
+   "x": 3030,
+   "foot": 789.4,
    "w": 34,
    "h": 24,
    "at": "street",
@@ -2842,13 +2852,13 @@
    "id": "岔渠边的木板",
    "kind": "wood",
    "block": "sand_qu_x3",
-   "left": 3163.0,
-   "top": 769.2,
+   "left": 3043.0,
+   "top": 770.8,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 3180,
-   "foot": 787.2,
+   "x": 3060,
+   "foot": 788.8,
    "w": 34,
    "h": 18,
    "at": "street",
@@ -2858,31 +2868,31 @@
    "id": "洞里的破罐",
    "kind": "jar",
    "block": "sand_qu_x3",
-   "left": 3510.0,
-   "top": 757.6,
+   "left": 3538.0,
+   "top": 762.1,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 3520,
-   "foot": 781.6,
-   "w": 20,
-   "h": 24,
+   "x": 3546,
+   "foot": 781.1,
+   "w": 16,
+   "h": 19,
    "at": "street",
    "carry": false
   },
   {
    "id": "长青苔的石头",
    "kind": "mud",
-   "block": "sand_qu_x4",
-   "left": 3702.0,
-   "top": 755.6,
+   "block": "sand_qu_x3",
+   "left": 3499.0,
+   "top": 754.6,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 3720,
-   "foot": 777.6,
-   "w": 36,
-   "h": 22,
+   "x": 3520,
+   "foot": 781.6,
+   "w": 42,
+   "h": 27,
    "at": "street",
    "carry": false
   },
@@ -2890,13 +2900,13 @@
    "id": "坡脚的碎土",
    "kind": "mud",
    "block": "sand_qu_x4",
-   "left": 4220.0,
-   "top": 746.2,
+   "left": 4330.0,
+   "top": 743.5,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 4240,
-   "foot": 766.2,
+   "x": 4350,
+   "foot": 763.5,
    "w": 40,
    "h": 20,
    "at": "street",
@@ -2906,13 +2916,13 @@
    "id": "坡脚的旧筐",
    "kind": "basket",
    "block": "sand_qu_x4",
-   "left": 4392.0,
-   "top": 738.3,
+   "left": 4364.0,
+   "top": 738.9,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 4404,
-   "foot": 762.3,
+   "x": 4376,
+   "foot": 762.9,
    "w": 24,
    "h": 24,
    "at": "street",
@@ -2938,15 +2948,15 @@
    "id": "渠头的水罐",
    "kind": "jar",
    "block": "sand_qu_x4",
-   "left": 4669.0,
-   "top": 724.8,
+   "left": 4601.0,
+   "top": 720.7,
    "inside": false,
    "mimic": true,
    "fade_with": null,
-   "x": 4680,
-   "foot": 754.8,
-   "w": 22,
-   "h": 30,
+   "x": 4614,
+   "foot": 756.7,
+   "w": 26,
+   "h": 36,
    "at": "street",
    "carry": false
   },
@@ -3356,8 +3366,8 @@
      "act": "bend",
      "doing": "淘深井那一段",
      "block": "sand_qu_x3",
-     "at": 2430,
-     "y": 819.0
+     "at": 2450,
+     "y": 818.8
     },
     {
      "when": [
@@ -3409,8 +3419,8 @@
      "act": "bend",
      "doing": "把泥一筐一筐摇上来",
      "block": "sand_qu_s2",
-     "at": 2330,
-     "y": 384.5
+     "at": 2374,
+     "y": 400.4
     },
     {
      "when": [
@@ -3438,8 +3448,8 @@
      "act": "stand",
      "doing": "站在光里，不往黑的地方去",
      "block": "sand_qu_x2",
-     "at": 2230,
-     "y": 820.0
+     "at": 2326,
+     "y": 819.8
     },
     {
      "when": [
@@ -3461,8 +3471,8 @@
      "act": "stand",
      "doing": "在光柱底下玩石子",
      "block": "sand_qu_x3",
-     "at": 2790,
-     "y": 794.1
+     "at": 2874,
+     "y": 792.5
     },
     {
      "when": [
@@ -3692,37 +3702,38 @@
    "x": 430,
    "top": 404.9,
    "bottom": 839.0,
-   "w_top": 26,
-   "w_bottom": 74,
+   "w_top": 8,
+   "w_bottom": 24,
    "when": {
     "morning": {
-     "lean": 46,
-     "k": 0.6
+     "lean": 0,
+     "k": 0.15
     },
     "noon": {
      "lean": 0,
-     "k": 1
+     "k": 0.25
     },
     "afternoon": {
-     "lean": -46,
-     "k": 0.7
+     "lean": 0,
+     "k": 0.17
     },
     "evening": {
      "lean": 0,
-     "k": 0
+     "k": 0.0
     }
    },
-   "through_old": false
+   "through_old": false,
+   "note": "井口盖着板，只从板缝漏下细细一点。西头的亮光从渠口贴着水面进来"
   },
   {
    "x": 900,
    "top": 394.7,
-   "bottom": 834.0,
+   "bottom": 632,
    "w_top": 26,
-   "w_bottom": 74,
+   "w_bottom": 44,
    "when": {
     "morning": {
-     "lean": 46,
+     "lean": 0,
      "k": 0.6
     },
     "noon": {
@@ -3730,7 +3741,7 @@
      "k": 1
     },
     "afternoon": {
-     "lean": -46,
+     "lean": 0,
      "k": 0.7
     },
     "evening": {
@@ -3738,7 +3749,43 @@
      "k": 0
     }
    },
-   "through_old": false
+   "through_old": false,
+   "roof": 574,
+   "thin": [
+    {
+     "x": 890,
+     "top": 634,
+     "bottom": 834,
+     "lean": -5,
+     "w": 2,
+     "k": 0.2
+    },
+    {
+     "x": 897,
+     "top": 634,
+     "bottom": 834,
+     "lean": 1,
+     "w": 2,
+     "k": 0.2
+    },
+    {
+     "x": 903,
+     "top": 634,
+     "bottom": 834,
+     "lean": 3,
+     "w": 3,
+     "k": 0.2
+    },
+    {
+     "x": 910,
+     "top": 634,
+     "bottom": 834,
+     "lean": 10,
+     "w": 2,
+     "k": 0.2
+    }
+   ],
+   "note": "灯洞的平台接住了，平台底下只从板缝漏四条细光"
   },
   {
    "x": 1190,
@@ -3748,33 +3795,48 @@
    "w_bottom": 74,
    "when": {
     "morning": {
-     "lean": 46,
-     "k": 0.6
+     "lean": 0,
+     "k": 0.0
     },
     "noon": {
      "lean": 0,
-     "k": 1
+     "k": 0
     },
     "afternoon": {
-     "lean": -46,
-     "k": 0.7
+     "lean": 0,
+     "k": 0.0
     },
     "evening": {
      "lean": 0,
      "k": 0
     }
    },
-   "through_old": false
+   "through_old": false,
+   "patch": {
+    "rect": [
+     1145,
+     790,
+     90,
+     50
+    ],
+    "k": {
+     "morning": 0.3,
+     "noon": 0.5,
+     "afternoon": 0.35,
+     "evening": 0
+    }
+   },
+   "note": "井口盖着木格栅，没有光柱，地上一片一格一格的碎光"
   },
   {
    "x": 1810,
    "top": 383.0,
-   "bottom": 822.5,
+   "bottom": 650,
    "w_top": 26,
-   "w_bottom": 74,
+   "w_bottom": 60,
    "when": {
     "morning": {
-     "lean": 46,
+     "lean": 0,
      "k": 0.6
     },
     "noon": {
@@ -3782,7 +3844,7 @@
      "k": 1
     },
     "afternoon": {
-     "lean": -46,
+     "lean": 0,
      "k": 0.7
     },
     "evening": {
@@ -3790,7 +3852,20 @@
      "k": 0
     }
    },
-   "through_old": true
+   "through_old": true,
+   "roof": 576,
+   "thin": [
+    {
+     "x": 1816,
+     "top": 652,
+     "bottom": 822,
+     "lean": 5,
+     "w": 2,
+     "w_bottom": 10,
+     "k": 0.2
+    }
+   ],
+   "note": "旧渠的底接住了，底下只漏一条细光"
   },
   {
    "x": 2300,
@@ -3822,53 +3897,57 @@
    "x": 2800,
    "top": 384.7,
    "bottom": 794.0,
-   "w_top": 26,
-   "w_bottom": 74,
+   "w_top": 10,
+   "w_bottom": 46,
    "when": {
     "morning": {
-     "lean": 46,
-     "k": 0.6
+     "lean": 74,
+     "k": 0.36
     },
     "noon": {
-     "lean": 0,
-     "k": 1
+     "lean": 74,
+     "k": 0.6
     },
     "afternoon": {
-     "lean": -46,
-     "k": 0.7
+     "lean": 74,
+     "k": 0.42
     },
     "evening": {
      "lean": 0,
-     "k": 0
+     "k": 0.0
     }
    },
-   "through_old": true
+   "through_old": true,
+   "roof": 695,
+   "beam_x": 2808,
+   "note": "照不直，只亮右边井壁，光贴着它斜着蹭下来，晌午也是斜的。从 (2808,695) 斜到 (2882,793)"
   },
   {
    "x": 3390,
    "top": 388.2,
    "bottom": 784.2,
    "w_top": 26,
-   "w_bottom": 74,
+   "w_bottom": 124,
    "when": {
     "morning": {
      "lean": 46,
-     "k": 0.6
+     "k": 0.65
     },
     "noon": {
      "lean": 0,
-     "k": 1
+     "k": 1.08
     },
     "afternoon": {
      "lean": -46,
-     "k": 0.7
+     "k": 0.76
     },
     "evening": {
      "lean": 0,
-     "k": 0
+     "k": 0.0
     }
    },
-   "through_old": false
+   "through_old": false,
+   "note": "全渠最亮的一口"
   },
   {
    "x": 4560,
@@ -3879,22 +3958,23 @@
    "when": {
     "morning": {
      "lean": 46,
-     "k": 0.6
+     "k": 0.18
     },
     "noon": {
      "lean": 0,
-     "k": 1
+     "k": 0.3
     },
     "afternoon": {
      "lean": -46,
-     "k": 0.7
+     "k": 0.21
     },
     "evening": {
      "lean": 0,
-     "k": 0
+     "k": 0.0
     }
    },
-   "through_old": false
+   "through_old": false,
+   "note": "井口让树根堵着，只有淡淡一层。东头的亮光从闸那边的板缝里来"
   },
   {
    "x": 3990,
@@ -3921,7 +4001,7 @@
     }
    },
    "through_old": false,
-   "note": "塌井，最大的一片光"
+   "note": "塌井，最大的一片光，淡米色，不是橙的"
   }
  ],
  "lamps": [
@@ -3948,6 +4028,50 @@
     "evening"
    ],
    "what": "小渠膝盖上那盏"
+  },
+  {
+   "x": 700,
+   "y": 789,
+   "when": [
+    "morning",
+    "noon",
+    "afternoon",
+    "evening"
+   ],
+   "what": "主渠墙上的灯龛"
+  },
+  {
+   "x": 1420,
+   "y": 966,
+   "when": [
+    "morning",
+    "noon",
+    "afternoon",
+    "evening"
+   ],
+   "what": "窖水路中间，快灭的"
+  },
+  {
+   "x": 3160,
+   "y": 740,
+   "when": [
+    "morning",
+    "noon",
+    "afternoon",
+    "evening"
+   ],
+   "what": "岔渠东边墙上的灯龛"
+  },
+  {
+   "x": 3655,
+   "y": 864,
+   "when": [
+    "morning",
+    "noon",
+    "afternoon",
+    "evening"
+   ],
+   "what": "黑水塘边，坐在石头上"
   }
  ],
  "sounds": [

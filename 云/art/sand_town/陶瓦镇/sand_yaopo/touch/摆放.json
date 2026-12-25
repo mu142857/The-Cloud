@@ -1,0 +1,564 @@
+[
+{
+"pic": "草01",
+"x": 1067.5,
+"y": 419,
+"layer": "front",
+"flip": false,
+"kind": "草",
+"pivot": [
+4,
+8.9
+]
+},
+{
+"pic": "草02",
+"x": 1121.5,
+"y": 415,
+"layer": "back",
+"flip": false,
+"kind": "草",
+"pivot": [
+5,
+11.4
+]
+},
+{
+"pic": "草03",
+"x": 1127.0,
+"y": 414,
+"layer": "front",
+"flip": false,
+"kind": "草",
+"pivot": [
+4,
+6.8
+]
+},
+{
+"pic": "草04",
+"x": 1193.0,
+"y": 428,
+"layer": "front",
+"flip": false,
+"kind": "草",
+"pivot": [
+4,
+8.0
+]
+},
+{
+"pic": "草05",
+"x": 1239.5,
+"y": 451,
+"layer": "back",
+"flip": false,
+"kind": "草",
+"pivot": [
+6,
+13.9
+]
+},
+{
+"pic": "草06",
+"x": 1306.0,
+"y": 484,
+"layer": "front",
+"flip": false,
+"kind": "草",
+"pivot": [
+4,
+8.4
+]
+},
+{
+"pic": "草07",
+"x": 1314.5,
+"y": 490,
+"layer": "back",
+"flip": false,
+"kind": "草",
+"pivot": [
+5,
+11.9
+]
+},
+{
+"pic": "草08",
+"x": 1351.5,
+"y": 513,
+"layer": "front",
+"flip": false,
+"kind": "草",
+"pivot": [
+3,
+9.3
+]
+},
+{
+"pic": "草09",
+"x": 1404.0,
+"y": 546,
+"layer": "back",
+"flip": false,
+"kind": "草",
+"pivot": [
+5,
+12.2
+]
+},
+{
+"pic": "草10",
+"x": 1409.0,
+"y": 549,
+"layer": "front",
+"flip": false,
+"kind": "草",
+"pivot": [
+3,
+7.0
+]
+},
+{
+"pic": "草11",
+"x": 1448.5,
+"y": 575,
+"layer": "front",
+"flip": false,
+"kind": "草",
+"pivot": [
+5,
+7.0
+]
+},
+{
+"pic": "草12",
+"x": 1496.5,
+"y": 605,
+"layer": "back",
+"flip": false,
+"kind": "草",
+"pivot": [
+3,
+11.5
+]
+},
+{
+"pic": "草13",
+"x": 1503.5,
+"y": 609,
+"layer": "front",
+"flip": false,
+"kind": "草",
+"pivot": [
+4,
+9.2
+]
+},
+{
+"pic": "草14",
+"x": 1563.5,
+"y": 647,
+"layer": "back",
+"flip": false,
+"kind": "草",
+"pivot": [
+4,
+9.2
+]
+},
+{
+"pic": "草15",
+"x": 1582.5,
+"y": 659,
+"layer": "front",
+"flip": false,
+"kind": "草",
+"pivot": [
+4,
+8.6
+]
+},
+{
+"pic": "草16",
+"x": 1620.5,
+"y": 670,
+"layer": "back",
+"flip": false,
+"kind": "草",
+"pivot": [
+4,
+13.0
+]
+},
+{
+"pic": "草17",
+"x": 1628.0,
+"y": 670,
+"layer": "front",
+"flip": false,
+"kind": "草",
+"pivot": [
+2,
+8.4
+]
+},
+{
+"pic": "草18",
+"x": 1657.0,
+"y": 672,
+"layer": "back",
+"flip": false,
+"kind": "草",
+"pivot": [
+3,
+10.8
+]
+},
+{
+"pic": "松瓦01",
+"x": 1181.0,
+"y": 424,
+"layer": "back",
+"flip": false,
+"kind": "松瓦",
+"pivot": [
+12.7,
+7.0
+]
+},
+{
+"pic": "松瓦02",
+"x": 1232.0,
+"y": 449,
+"layer": "front",
+"flip": false,
+"kind": "松瓦",
+"pivot": [
+10.9,
+6.4
+]
+},
+{
+"pic": "松瓦03",
+"x": 1267.5,
+"y": 466,
+"layer": "back",
+"flip": false,
+"kind": "松瓦",
+"pivot": [
+14.4,
+8.6
+]
+},
+{
+"pic": "松瓦04",
+"x": 1322.0,
+"y": 495,
+"layer": "front",
+"flip": false,
+"kind": "松瓦",
+"pivot": [
+7.2,
+5.0
+]
+},
+{
+"pic": "松瓦05",
+"x": 1393.5,
+"y": 541,
+"layer": "back",
+"flip": false,
+"kind": "松瓦",
+"pivot": [
+11.0,
+7.699999999999999
+]
+},
+{
+"pic": "松瓦06",
+"x": 1431.5,
+"y": 566,
+"layer": "front",
+"flip": false,
+"kind": "松瓦",
+"pivot": [
+8.9,
+6.1
+]
+},
+{
+"pic": "松瓦07",
+"x": 1481.5,
+"y": 596,
+"layer": "front",
+"flip": false,
+"kind": "松瓦",
+"pivot": [
+6.8,
+5.1
+]
+},
+{
+"pic": "松瓦08",
+"x": 1527.5,
+"y": 627,
+"layer": "back",
+"flip": false,
+"kind": "松瓦",
+"pivot": [
+14.4,
+10.4
+]
+},
+{
+"pic": "松瓦09",
+"x": 1576.0,
+"y": 658,
+"layer": "front",
+"flip": false,
+"kind": "松瓦",
+"pivot": [
+9.6,
+7.699999999999999
+]
+},
+{
+"pic": "松瓦10",
+"x": 1606.5,
+"y": 669,
+"layer": "back",
+"flip": false,
+"kind": "松瓦",
+"pivot": [
+14.7,
+2.7
+]
+},
+{
+"pic": "布一",
+"x": 1512.5,
+"y": 592,
+"layer": "back",
+"flip": false,
+"kind": "布",
+"pivot": [
+8,
+0.4
+]
+},
+{
+"pic": "布二",
+"x": 1527.0,
+"y": 609,
+"layer": "back",
+"flip": false,
+"kind": "布",
+"pivot": [
+8,
+0.1
+]
+},
+{
+"pic": "布三",
+"x": 1541.5,
+"y": 608,
+"layer": "back",
+"flip": false,
+"kind": "布",
+"pivot": [
+6,
+0.6
+]
+},
+{
+"pic": "试火的陶圈",
+"x": 1154.0,
+"y": 408,
+"layer": "back",
+"flip": false,
+"kind": "串",
+"pivot": [
+5,
+0
+]
+},
+{
+"pic": "碎瓦风铃",
+"x": 1559.5,
+"y": 624,
+"layer": "back",
+"flip": false,
+"kind": "串",
+"pivot": [
+6,
+-0.2
+]
+},
+{
+"pic": "吊着的泥筐",
+"x": 1712.0,
+"y": 636,
+"layer": "后一",
+"flip": false,
+"kind": "吊筐",
+"pivot": [
+10,
+-1
+]
+},
+{
+"pic": "枯枝一",
+"x": 1329.5,
+"y": 506,
+"layer": "back",
+"flip": false,
+"kind": "枯枝",
+"pivot": [
+18,
+28
+]
+},
+{
+"pic": "枯枝二",
+"x": 1657.0,
+"y": 674,
+"layer": "back",
+"flip": false,
+"kind": "枯枝",
+"pivot": [
+1,
+30
+]
+},
+{
+"pic": "会晃的罐",
+"x": 1209.0,
+"y": 437,
+"layer": "back",
+"flip": false,
+"kind": "罐",
+"pivot": [
+9,
+16
+],
+"roll": "会晃的罐_滚",
+"base": "会晃的罐_碎底"
+},
+{
+"pic": "矮罐",
+"x": 1473.0,
+"y": 590,
+"layer": "back",
+"flip": false,
+"kind": "罐",
+"pivot": [
+7,
+10
+],
+"roll": "矮罐_滚",
+"base": "矮罐_碎底"
+},
+{
+"pic": "浇水的小碗",
+"x": 1396.0,
+"y": 541,
+"layer": "front",
+"flip": false,
+"kind": "罐",
+"pivot": [
+6,
+4
+]
+},
+{
+"pic": "口朝下的罐",
+"x": 1634.0,
+"y": 671,
+"layer": "back",
+"flip": false,
+"kind": "罐",
+"pivot": [
+8,
+12
+]
+},
+{
+"pic": "坡顶的小罐",
+"x": 1084.0,
+"y": 418,
+"layer": "back",
+"flip": false,
+"kind": "罐",
+"pivot": [
+6,
+12
+],
+"roll": "坡顶的小罐_滚",
+"base": "坡顶的小罐_碎底"
+},
+{
+"pic": "小孩搭的房子",
+"x": 1649.0,
+"y": 671,
+"layer": "back",
+"flip": false,
+"kind": "小摆设",
+"pivot": [
+16,
+22
+]
+},
+{
+"pic": "瓜苗",
+"x": 1385.0,
+"y": 537,
+"layer": "back",
+"flip": false,
+"kind": "草",
+"pivot": [
+9,
+21.1
+]
+},
+{
+"pic": "小虫",
+"x": 1342,
+"y": 505,
+"layer": "front",
+"flip": false,
+"kind": "小活物"
+},
+{
+"pic": "小虫",
+"x": 1475,
+"y": 589,
+"layer": "front",
+"flip": false,
+"kind": "小活物"
+},
+{
+"pic": "小虫",
+"x": 1100,
+"y": 415,
+"layer": "front",
+"flip": false,
+"kind": "小活物"
+},
+{
+"pic": "鸟",
+"x": 1322,
+"y": 492,
+"layer": "back",
+"flip": false,
+"kind": "小活物"
+},
+{
+"pic": "鸟",
+"x": 1444,
+"y": 569,
+"layer": "back",
+"flip": true,
+"kind": "小活物"
+}
+]

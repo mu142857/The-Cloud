@@ -2,7 +2,7 @@ extends Node
 ## 能进屋的镇子的自测（headless）：main.gd 收到 --towntest 时建这个节点跑。按键全走 player.sim，和真的按键同一条路。
 ## 分几份同时跑：--towntest=walk 每条路、每一跳两个方向，再连着走遍；roof 每个高处随便站在哪都下得来；room 进出屋、看守；hide 躲。
 ## 不另外写就只管「槐树下」；加 --rest 管镇子其余的块，--in=qu 管暗渠，--in=ji 管赶集路和集市。
-## --towntest=seam 查块和块的接头、出镇的两头、瓜棚上的瞌叔；under 查暗渠的光、暗和木盆。
+## --towntest=seam 查块和块的接头、出镇的两头、瓜棚上的瞌叔；under 查暗渠的光、暗和木盆；long 从陶瓦镇一口气跑到集市东口；ways 查集市每一屏都能换层、棚顶 / 桥洞 / 河床三条路走通；market 查摊子四段开合、路人，量最挤处画多少东西、一帧多久。
 
 const ID := "sand"                   # 整颗星球是一个区域；各块里的名字前面带块名
 
@@ -30,6 +30,17 @@ func _named(n: String) -> bool:
 		var all: Array = main.area.book.blocks.map(func(b): return b.id).filter(func(b): return place_of(b) == where)
 		for i in all.size(): if i * slice.y / all.size() == slice.x: _mine[all[i]] = true
 	return _mine.has(n.get_slice("/", 0))
+
+## 走路那份太长，按地方切：这一片的地方从西到东排好，切成几段，一段差不多一样多
+var _stretch := {}
+func _here(n: String) -> bool:
+	if slice.y == 1 or not where in ["ji", "rest"]: return _named(n)
+	if _stretch.is_empty():
+		var a: Node2D = main.area
+		var all: Array = a.nodes.keys().filter(func(k): return place_of(k.get_slice("/", 0)) == where)
+		all.sort_custom(func(k, q): return a.nodes[k][0] < a.nodes[q][0])
+		for i in all.size(): if i * slice.y / all.size() == slice.x: _stretch[all[i]] = true
+	return _stretch.has(n)
 
 func f(n: int) -> void:
 	for i in n: await get_tree().physics_frame
@@ -62,22 +73,358 @@ func run() -> void:
 	if only.is_empty() or "hide" in only: await _hide()
 	if only.is_empty() or "seam" in only: await _seams()
 	if only.is_empty() or "under" in only: await _under()
+	if only.is_empty() or "steps" in only: await _climbs()
+	if "jing" in only: await _scenery()
+	if "newlook" in only: await _newlook()
+	if "newground" in only: await _newground()
+	if "view" in only: await load("res://scripts/view_selftest.gd").new().run(self)
+	if "foot" in only: await _foot()
+	if "long" in only: await _long()
+	if "ways" in only: await _ways()
+	if "market" in only: await _market()
 	print("SELFTEST %s checks=%d fails=%d" % ["PASS" if main.fails == 0 else "FAIL", main.checks, main.fails])
 	get_tree().quit(0 if main.fails == 0 else 1)
+
+# ---------------------------------------------------------------- 背景和跨块的大图
+func _scenery() -> void:
+	var a: Node2D = main.area
+	var b: Node2D = a.backdrop
+	var home: Vector2 = a.book.home_at
+	# 8 层的位置照接入说明里的式子，镜头走到哪都盖满一屏
+	for x in range(-2060, 3661, 130): for y in range(-290, 481, 70):
+		var cam := Vector2(x, y)
+		b.sync(home + cam, cam, 1.0)
+		for i in b.pics.size():
+			var l: Dictionary = b.spec.layers[i]
+			var want := Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 199) * l.speed[1]))
+			var got: Vector2 = b.pics[i].position - home - cam
+			var w: int = l.size[0]
+			if l.get("loop", false): want.x = -fposmod(-want.x, w)
+			var size: Vector2 = b.pics[i].region_rect.size
+			if got != want or got.x > 0 or got.x + size.x < 480 or l.name == "天色" and (got.y > 0 or got.y + size.y < 270): ok(false, "背景 %s 镜头在 %s 摆在 %s，该在 %s，图 %s" % [l.name, cam, got, want, size])
+	ok(b.a == 1.0 and b.things.size() == 5, "背景没全露，或者牛车不是 5 辆")
+	# 往东出镇：慢慢换成原来的远景，不会两套都没有
+	for x in range(3660, 4100, 20):
+		a.sync_parallax(home + Vector2(x, 199))
+		ok(b.a == clampf((3980.0 - x) / 320.0, 0.0, 1.0) and b.visible == (b.a > 0.0) and a.layers[0].visible == (b.a < 1.0), "镜头在 %d，新背景露 %.2f" % [x, b.a])
+	a.sync_parallax(a.v(a.nodes["sand_qu_s1/上西口"]) - Vector2(240, 200))
+	ok(not b.visible and a.layers[0].visible, "暗渠里不该有镇上的背景")
+
+	# 从坡顶一路跑进土坑再跑回来：坡后面的两层和最前面的剪影一直在，过块的边不断、不跳
+	var s: Node2D = a.stream
+	var slope: Array = s.wides.filter(func(w): return w.spec.pic.contains("/坡/"))
+	ok(slope.size() == 3, "碎瓦坡该有三层，有 %d" % slope.size())
+	main.enter_at("sand_yaopo/坡顶")
+	main.snap_cam()
+	await f(30)
+	var late: int = s.stats.late
+	for key in ["right", "left"]:
+		p.sim = {key: true, "run": true}
+		var were := {}
+		var cam := a.origin as Vector2
+		for i in 60 * 9:
+			await f(1)
+			var move: Vector2 = a.origin - cam
+			cam = a.origin
+			for w in slope:
+				var on: bool = w.node != null
+				var at: Vector2 = s._wide_at(w, cam)
+				if Rect2(cam, main.VIEW).intersects(Rect2(at, w.size)) and not on: ok(false, "%s 该看得见却没有，镜头在 %s" % [w.spec.pic, cam - home])
+				if not on: continue
+				var scr: Vector2 = w.node.position - cam
+				if were.has(w.path): ok(absf(scr.x - were[w.path] + move.x * w.ratio.x) <= 1.0, "%s 跳了一下：镜头挪 %.0f，它在屏幕上从 %.0f 到 %.0f" % [w.spec.pic, move.x, were[w.path], scr.x])
+				were[w.path] = scr.x
+		if key == "right": ok(p.position.x - home.x > 3100.0, "没跑到土坑，人在 %s" % (p.position - home))
+	p.sim = {}
+	ok(s.stats.late == late, "跑着的时候有 %d 帧图没到" % (s.stats.late - late))
+
+	# 最前面的剪影按街换；贴在外墙上的东西进屋时淡掉，只淡这一栋的
+	var one := func(n: String) -> Dictionary: return s.wides.filter(func(w): return w.path.ends_with("/%s.png" % n))[0]
+	for w in s.wides: if w.spec.over[0] == "最前": ok(w.spec.fade_y[3] <= w.at.y + w.size.y - home.y - 270.0, "%s 的平底会露出来" % w.path)
+	for q in [["漂姐家门口", 1.0, 0.0], ["面铺门口", 0.0, 1.0], ["泥场梯脚", 0.0, 0.0]]:
+		main.enter_at(q[0])
+		main.snap_cam()
+		await f(40)
+		ok(one.call("最前_上街").a == q[1] and one.call("最前_树下").a == q[2], "%s 最前面的剪影不对：上街 %s 树下 %s，镜头 %s" % [q[0], one.call("最前_上街").a, one.call("最前_树下").a, a.origin - home])
+	for q in [["缸婆家门口", "gang", "缸婆_墙_gang", "缸婆_墙_mian"], ["面铺门口", "mian", "缸婆_墙_mian", "缸婆_墙_gang"], ["拉坯铺门口", "pi", "屋影_拉坯铺", "拉坯铺_墙_yan"]]:
+		main.enter_at(q[0])
+		main.snap_cam()
+		await f(10)
+		var id: String = "sand_huaishu/" + q[1]
+		var off: Sprite2D = one.call(q[2]).node
+		var stay: Sprite2D = one.call(q[3]).node
+		ok(off.visible and off.modulate.a == 1.0, "%s 在外面就看不见" % q[2])
+		p.sim = {"up": true}
+		await f(3)
+		p.sim = {}
+		ok(await until(func(): return town.houses[id].open >= 1.0, 3.0), "%s 进不去" % q[0])
+		ok(not off.visible and stay.visible and stay.modulate.a == 1.0, "进了 %s，%s 没淡掉，或者 %s 也跟着没了" % [q[0], q[2], q[3]])
+		town.leave(id)
+		await f(60)
+		ok(off.visible and off.modulate.a == 1.0, "出来以后 %s 没回来" % q[2])
+
+	# 次序：先到后到不一定，叠出来要一样
+	for n in range(1, s.over.get_child_count()):
+		ok(int(s.over.get_child(n - 1).get_meta("order")) < int(s.over.get_child(n).get_meta("order")), "跨块的图次序乱了")
+
+	print("TOWN 背景 8 层、跨块的图 %d 张" % s.wides.size())
+	await _laps()
+
+# ---------------------------------------------------------------- 新背景（--newlook）
+func _newlook() -> void:
+	var a: Node2D = main.area
+	var b: Node2D = a.backdrop
+	var s: Node2D = a.stream
+	var home: Vector2 = a.book.home_at
+	ok(main.newlook and b.spec.layers.size() == 15 and b.pics.all(func(q): return q.texture != null and Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 15 层，或者图没到")
+	ok(b.pics.all(func(q): return q.material is CanvasItemMaterial and (q.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD) == (str(q.name).get_slice("_", 0) in ["云丝", "光晕"])), "叠法不对：只有云丝和光晕是加法，旧的光也不该挂到新背景上")
+	# 镜头走到哪都不露底、不露边。天是满的而且盖满一屏，就不会露底；别的层，左右盖满，图的上下两条边要么在画面外、要么那一行是空的、要么被前面的层挡住
+	var im := {}
+	for q in b.pics:
+		im[q] = q.texture.get_image()
+		if im[q].is_compressed(): im[q].decompress()
+	var solid := func(q: Sprite2D, x: int, y: int) -> bool:
+		return x >= 0 and y >= 0 and x < im[q].get_width() and y < im[q].get_height() and im[q].get_pixel(x, y).a > 0.5
+	var sky: Sprite2D = b.pics[0]
+	ok(range(0, im[sky].get_height()).all(func(y): return range(0, im[sky].get_width(), 3).all(func(x): return solid.call(sky, x, y))), "天上有洞")
+	var shots := 0
+	for x in range(-2060, 5001, 124): for y in range(-290, 481, 35):
+		var cam := Vector2(x, y)
+		b.sync(home + cam, cam, 1.0)
+		shots += 1
+		for i in b.pics.size():
+			var l: Dictionary = b.spec.layers[i]
+			var q: Sprite2D = b.pics[i]
+			var got: Vector2 = q.position - home - cam
+			var size: Vector2 = q.region_rect.size
+			ok(got == Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 181) * l.speed[1])), "%s 镜头在 %s 摆在 %s" % [l.name, cam, got]) if got != Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 181) * l.speed[1])) else null
+			if i == 0 and (got.y > 0 or got.y + size.y < 270) or not b.spans(i, home.x + x, home.x + x + 480.0): ok(false, "%s 盖不满，镜头在 %s，图在 %s" % [l.name, cam, got])
+			for row in ([] if i == 0 else [0, int(size.y) - 1]):
+				var sy := int(got.y) + int(row)
+				var out: bool = sy < 1 or sy > 268
+				if out: continue
+				for sx in range(0, 480, 4):
+					if not solid.call(q, sx - int(got.x), row) or not solid.call(q, sx - int(got.x) + 3, row): continue
+					if row == 0 and l.name != "光晕": continue          # 山尖、烟囱顶本来就在第一行
+					var hid := false
+					for j in range(i + 1, b.pics.size()):
+						if b.spec.layers[j].get("add", false): continue
+						var o: Vector2 = b.pics[j].position - home - cam
+						if solid.call(b.pics[j], sx - int(o.x), sy - int(o.y)): hid = true
+					if not hid:
+						ok(false, "%s 露出平平的%s边，镜头在 %s，屏幕 (%d, %d)" % [l.name, "上" if row == 0 else "下", cam, sx, sy])
+						break
+	ok(b.a == 1.0, "背景没全露")
+
+	# 会动的：21 件，加上远处小集市的 7 件，照说明里的式子走
+	ok(b.things.size() == 28, "会动的该有 28 件，有 %d" % b.things.size())
+	var folk: Array = b.things.filter(func(c): return c.spec.has("road") and c.spec.get("fades", false))
+	ok(folk.size() == 6, "桥上赶路的该有 6 件")
+	var carts: Array = b.things.filter(func(c): return c.spec.has("road") and c.spec.dx == 0 and not c in folk)
+	var sand: Array = b.things.filter(func(c): return c.spec.has("road") and c.spec.dx != 0)
+	for t in range(0, 400, 7):
+		for c in b.things:
+			b.place(c, t)
+			var n: Sprite2D = c.node
+			ok(n.frame == (int(c.spec.start) + int(t * 1000.0 / c.spec.ms)) % int(c.spec.cells), "%s 帧不对" % c.spec.pic) if n.frame != (int(c.spec.start) + int(t * 1000.0 / c.spec.ms)) % int(c.spec.cells) else null
+			if c.spec.has("orbit"):
+				var o: Dictionary = c.spec.orbit
+				var k: float = TAU * (o.start + t / o.sec)
+				var want := Vector2(o.at[0] + o.r[0] * cos(k) - 3.5, o.at[1] + o.r[1] * sin(k) - 2.0)
+				if n.position.distance_to(want) > 1.5 or (n.z_index < 0) != (sin(k) < 0.0) or n.flip_h != (sin(k) > 0.0): ok(false, "第 %d 秒远鸟飞错了：%s，该在 %s" % [t, n.position, want])
+		for i in carts.size():
+			var gap: float = sand[i].node.position.x - carts[i].node.position.x
+			if gap != sand[i].spec.dx or sand[i].node.get_index() > carts[i].node.get_index(): ok(false, "第 %d 秒沙没跟着车，或者画到了车前面" % t)
+			if carts[i].node.position.x < carts[i].spec.from or carts[i].node.position.x > carts[i].spec.to: ok(false, "车走出了路")
+	for c in carts:                              # 往左的往左、往右的往右，每秒 5 像素
+		b.place(c, 1.0)
+		var x0: float = c.node.position.x
+		b.place(c, 11.0)
+		ok(c.node.position.x - x0 == (50.0 if c.spec.flip else -50.0), "车 10 秒走了 %s" % (c.node.position.x - x0))
+	for c in folk:                               # 桥上的：从一头走到另一头，脚一直在桥面上
+		var span: float = c.spec.to - c.spec.from
+		for t in range(0, int(span / c.spec.speed) + 20, 3):
+			b.place(c, t)
+			var foot: float = c.node.position.y + c.spec.h - 1.0
+			var x: float = c.node.position.x
+			var line: float = b._road_y(c.road, x + c.spec.mid)
+			if absf(foot - line) > 1.0 or x < c.spec.from or x > c.spec.to: ok(false, "%s 第 %d 秒离了桥，在 (%d, %d)，桥面 %.1f" % [c.spec.pic.get_file(), t, x, foot, line])
+	# 走近集市：小集市那一层淡到几成，桥上的旗、烟和人就是几成；别的不跟着
+	for x in [4400, 4437, 4460, 4424]:
+		b.sync(home + Vector2(x, 181), Vector2(x, 181), 1.0)
+		for c in b.things:
+			var want: float = b.pics[b.spec.layers.find_custom(func(l): return l.name == "沙尘")].self_modulate.a if c.spec.get("fades", false) else 1.0
+			if not is_equal_approx(c.node.self_modulate.a, want): ok(false, "镜头在 %d，%s 露 %.2f，该是 %.2f" % [x, c.spec.pic.get_file(), c.node.self_modulate.a, want])
+		ok(is_equal_approx(b.pics[b.spec.layers.find_custom(func(l): return l.name == "沙尘")].self_modulate.a, {4400: 1.0, 4437: 0.5, 4460: 0.0, 4424: 1.0}[x]), "镜头在 %d，小集市淡得不对" % x)
+
+	# 从集市跑回镇子：离得远时整套放掉了，看得见之前读好
+	main.enter_at("sand_ji_s3/挂铺二右")
+	main.snap_cam()
+	await f(20)
+	ok(s.back_state == s.OFF and b.pics.all(func(q): return q.texture == null), "人在集市里头，新背景还占着内存")
+	main.enter_at("sand_ji_s2/大台阶口")
+	main.snap_cam()
+	await f(10)
+	ok(s.back_state == s.OFF, "桥中间还不该读")
+	s.stats.late = 0
+	s.stats.tick_us.clear()
+	p.sim = {"left": true, "run": true}
+	var on_at := INF
+	var seen_at := INF
+	for i in 60 * 24:
+		await f(1)
+		if s.back_state == s.ON and on_at == INF: on_at = a.origin.x - home.x
+		if b.visible and seen_at == INF: seen_at = a.origin.x - home.x
+		if p.position.x - home.x < 4300.0: break
+	p.sim = {}
+	ok(seen_at < on_at and on_at < INF and s.stats.late == 0, "背景在镜头 %.0f 才读好，%.0f 就看得见了，缺图 %d 帧" % [on_at, seen_at, s.stats.late])
+	var us: Array = s.stats.tick_us
+	us.sort()
+	print("TOWN 新背景 %d 个镜头位置；镜头在 %.0f 时读好，%.0f 才露出来；这一路主线程管图最慢一帧 %.1f 毫秒" % [shots, on_at, seen_at, us[-1] / 1000.0])
+	await _laps()
+
+## 来回跨块：节点不能越积越多
+func _laps() -> void:
+	var a: Node2D = main.area
+	var base := {}
+	for lap in 7:
+		for n in ["sand_zhenxi/装车台左", "面铺门口", "sand_yaopo/坡顶", "sand_tukeng/坑底", "sand_ji_s3/挂铺二右", "sand_qu_s2/深井口", "漂姐家门口"]:
+			if not a.nodes.has(a.key(n)):
+				ok(false, "没有地方叫 " + n)
+				continue
+			main.enter_at(n)
+			main.snap_cam()
+			await f(12)
+			var now := [Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)]
+			if lap == 1: base[n] = now
+			if lap == 6: ok(now[0] <= base[n][0] + 2 and now[1] <= base[n][1], "在 %s，第二趟有 %s 个节点（没挂上的 %s），第七趟 %s" % [n, base[n][0], base[n][1], now])
+	print("TOWN 来回七趟节点数 %s" % [base.values()])
+
+# ---------------------------------------------------------------- 新样子的地面（--newlook）
+func _newground() -> void:
+	var a: Node2D = main.area
+	var s: Node2D = a.stream
+	ok(main.newlook, "这一份要加 --newlook")
+	# 跨块的图：照左上来光画的影子一张都不许在，光柱四张都是加法
+	var beams := 0
+	for w in s.wides:
+		var n: String = w.path.get_file().get_basename()
+		ok(w.spec.get("look", "new") == "new", "%s 是旧样子的" % w.path)
+		ok(not (n in ["崖影", "树影", "剖影", "墙根"] or n.begins_with("屋影_") or n.contains("_影") and not n.begins_with("影_") or n.contains("_沉")), "旧影子 %s 还叠着" % n)
+		if n.begins_with("光柱"): beams += 1
+	ok(beams == 4, "光柱该有 4 张，有 %d" % beams)
+	# 走到每个地方：该换的图换了，没影子，画面不缺图
+	var swapped := {}
+	for n in ["sand_zhenxi/飞船", "sand_zhenxi/装车台左", "面铺门口", "漂姐家门口", "sand_yaopo/坡顶", "sand_yaopo/旧土洞东", "sand_tukeng/坑底", "sand_tukeng/瓜地口", "sand_ganji/沟底", "sand_ganji/路东头"]:
+		main.enter_at(n)
+		main.snap_cam()
+		await f(30)
+		for b in s.blocks:
+			if b.state != s.ON: continue
+			for path: String in b.sprites.map(func(q): return q.path) + s._refs.keys():
+				var fresh: String = path.replace("res://art/areas/", "res://art/newlook/areas/")
+				if path.begins_with("res://art/areas/") and ResourceLoader.exists(fresh): ok(false, "%s 有新图，画的还是旧的" % path)
+				if path.begins_with("res://art/newlook/areas/"): swapped[path] = true
+		for w in s.wides:
+			if w.node and w.spec.get("add", false): ok(w.node.visible == (main.air.sun == null), "%s 和太阳光叠了两层，或者两边都没画" % w.path)
+			if w.node and w.spec.get("add", false): ok(w.node.material is CanvasItemMaterial and w.node.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD, "%s 不是加法" % w.path)
+	for q in ["sand_huaishu/main", "sand_huaishu/cliff", "sand_zhenxi/main", "sand_zhenxi/cliff", "sand_zhenxi/lower", "sand_yaopo/main", "sand_yaopo/cliff", "sand_tukeng/main", "sand_tukeng/cliff", "sand_ganji/main", "sand_ganji/cliff", "sand_ganji/lower", "sand_ganji/props/沟里的筐"]:
+		ok(swapped.has("res://art/newlook/areas/%s.png" % q), "新的 %s 一次也没画出来" % q)
+	ok(s.look("res://art/areas/sand_yaopo/feet.png").contains("/newlook/") and s.look("res://art/areas/sand_ji_s1/main.png") == "res://art/areas/sand_ji_s1/main.png", "没画新图的地方该用原来的")
+	for q in town.props:
+		if q.shadow and str(q.spec.get("house", "")) == "": ok(q.shadow.texture == null, "%s 的旧影子还在" % q.spec.id)
+	ok(a.touches[0].tex.resource_path.begins_with("res://art/newlook/"), "碎瓦坡的草和罐子还是旧图")
+	# 走近集市：远处的小集市淡掉，底下垫的那张没有它，贴在上面的牛车不跟着淡
+	var i_sand: int = a.backdrop.spec.layers.find_custom(func(l): return l.has("fade_x"))
+	var sand: Sprite2D = a.backdrop.pics[i_sand]
+	for q in [["sand_tukeng/瓜地口", 1.0], ["sand_ganji/沟东沿", 0.0], ["sand_ganji/路西头", 1.0]]:
+		main.enter_at(q[0])
+		main.snap_cam()
+		await f(5)
+		ok(absf(sand.self_modulate.a - q[1]) < 0.01 and sand.modulate.a == 1.0 and a.backdrop.a == 1.0, "%s 远处的小集市露 %.2f，该是 %.0f" % [q[0], sand.self_modulate.a, q[1]])
+	# 从飞船跑到瓜地：图都在露脸之前读好
+	main.enter_at("sand_zhenxi/飞船")
+	main.snap_cam()
+	await f(60)
+	s.stats.late = 0
+	p.sim = {"right": true, "run": true}
+	var x0: float = p.position.x
+	for i in 60 * 30:
+		await f(1)
+		if p.position.x - a.book.home_at.x > 1300.0: break
+	p.sim = {}
+	ok(p.position.x > x0 + 1500.0 and s.stats.late == 0, "一路跑过去缺图 %d 帧，跑到 %.0f" % [s.stats.late, p.position.x - a.book.home_at.x])
+	print("TOWN 新地面：换了 %d 张，跨块的 %d 张" % [swapped.size(), s.wides.size()])
+
+# ---------------------------------------------------------------- 脚底在屏幕上多高
+func _foot() -> void:
+	var a: Node2D = main.area
+	var home: Vector2 = a.book.home_at
+	for q in [["sand_zhenxi/飞船", 224], ["sand_zhenxi/装车台左", 224], ["sand_zhenxi/车马店门口", 224], ["sand_zhenxi/沟里", 203], ["下街西口", 203], ["漂姐家门口", 203], ["面铺门口", 203], ["sand_yaopo/窑口", 203], ["sand_yaopo/老窑井脚", 203], ["sand_yaopo/坑西沿", 224], ["sand_yaopo/旧土洞东", 203], ["sand_tukeng/坑底", 203], ["sand_tukeng/瓜地口", 224],
+			["sand_ganji/路西头", 224], ["sand_ganji/沟东沿", 224], ["sand_ji_s2/糖铺门口", 203], ["sand_ji_x3/驴坡脚", 203], ["sand_qu_s1/上西口", 203]]:
+		main.enter_at(q[0])
+		main.snap_cam()
+		await f(30)
+		var want: float = q[1]
+		ok(absf(a.foot_at(p.position) - want) < 0.6, "%s 脚底该在 %d，是 %.1f" % [q[0], want, a.foot_at(p.position)])
+		var free: Rect2 = a.cam_box(p.position)
+		var y: float = p.position.y - want
+		if y > free.position.y and y < free.end.y - 270.0: ok(absf(p.position.y - main.cam_pos.round().y - want) <= 1.5, "%s 人在屏幕上的高度是 %.1f" % [q[0], p.position.y - main.cam_pos.y])
+	# 变得有多陡：人挪 1 像素，脚底高度最多跟着变 0.4 像素
+	for x in range(-2050, 5600, 5): for y in range(100, 780, 40):
+		var at := home + Vector2(x, y)
+		var now: float = a.foot_at(at)
+		if absf(a.foot_at(at + Vector2(1, 0)) - now) > 0.2 or absf(a.foot_at(at + Vector2(0, 1)) - now) > 0.4: ok(false, "脚底高度在 %s 变得太急" % (at - home))
+	# 走过、快走过每一处交界：镜头不跳，比人多挪的不超过 1 像素；停在中间镜头也停得住
+	var most := 0.0
+	var extra := 0.0
+	for way in [["sand_zhenxi/车马店口", 8.0], ["下街西口", -900.0], ["窑口_东", 2700.0], ["sand_yaopo/坑西沿", 2300.0], ["sand_ganji/沟东沿", 5700.0], ["sand_ji_s1/车棚梯脚", 4900.0]]:
+		for fast in [false, true]:
+			if way[0] == "窑口_东":
+				p.place(Vector2(home.x + 2250.0, a.floor_y(home.x + 2250.0, home.y + 250.0, 160.0) - 1.0))
+			else: main.enter_at(way[0])
+			main.snap_cam()
+			await f(20)
+			var goal: float = home.x + way[1]
+			var dir := signf(goal - p.position.x)
+			var cam: Vector2 = main.cam_pos
+			var feet := p.position
+			var peak := 0.0
+			for i in 60 * 12:
+				p.sim = {("right" if dir > 0 else "left"): true, "run": fast}
+				if not fast: p.sim.erase("run")
+				await get_tree().process_frame
+				var step: Vector2 = main.cam_pos - cam
+				peak = maxf(peak, p.position.distance_to(feet))
+				most = maxf(most, step.length())
+				extra = maxf(extra, step.length() - peak)
+				cam = main.cam_pos
+				feet = p.position
+				if (goal - p.position.x) * dir <= 0.0: break
+			ok((goal - p.position.x) * dir <= 0.0, "从 %s 走不到 %.0f，停在 %s" % [way[0], way[1], p.position - home])
+			p.sim = {}
+	ok(most <= 6.0 and extra <= 1.0, "镜头一帧挪了 %.1f 像素，比人一帧最多挪的还多 %.1f" % [most, extra])
+	p.place(Vector2(home.x - 360.0, a.floor_y(home.x - 360.0, home.y + 400.0, 40.0) - 1.0))
+	main.snap_cam()
+	await f(60)
+	var rest: Vector2 = main.cam_pos
+	await f(60)
+	ok(main.cam_pos.distance_to(rest) < 0.05 and absf(a.foot_at(p.position) - 213.5) < 8.0, "站在交界中间，镜头自己还在动")
+	print("TOWN 交界六处来回：镜头一帧最多挪 %.2f 像素" % most)
 
 # ---------------------------------------------------------------- 走
 func _walk() -> void:
 	main._cover_test(ID)
 	# 屋里的楼板、梯子要真的进了屋才有，留给最后连着走的那一遍
 	for i in main.area.floor_paths.size():
-		if main.area.floor_paths[i].house != "" or not _in(main.area.floor_paths[i].block): continue
+		if main.area.floor_paths[i].house != "" or not _here(main.area.floor_paths[i].a): continue
 		await main._walk_test(ID, i, false)
 		await main._walk_test(ID, i, true)
-	for x in main.area.forks: if _named(str(x.node)): await main._fork_test(ID, x)
-	for l in main.area.ladders: if l.house == "" and _named(l.a): await main._ladder_test(ID, l)
+	for x in main.area.forks: if _here(str(x.node)): await main._fork_test(ID, x)
+	for l in main.area.ladders: if l.house == "" and _here(l.a): await main._ladder_test(ID, l)
 	# 每一跳：从好几个地方起跳都要跳得到，只有一个准点才跳得上的不算
 	for m in main.area.book.moves:
-		if m.how != "jump" or not _in(m.block): continue
+		if m.how != "jump" or not _here(m.a): continue
 		var good := 0
 		for n in 4:
 			main.enter_at(m.a)
@@ -100,8 +447,198 @@ func _walk() -> void:
 	ok(cut == 0, "%d 对地方走不通" % cut)
 	if slice.x == 0: print("TOWN %d 个地方，任意两处之间 %d 对都查过" % [names.size(), names.size() * (names.size() - 1)])
 	var from: String = main.area.key(str(main.area.book.spawn))                 # 分段的从自己那一段开头走起，不从飞船那儿一路跑过来
-	if slice.x > 0: from = names.filter(func(n): return _named(n.trim_prefix(ID + ".")))[0].trim_prefix(ID + ".")
-	await main._every_edge_test("sand", g, "%s.%s" % [ID, from], func(from: String, _e): return _named(from.trim_prefix(ID + ".")))
+	if slice.x > 0: from = names.filter(func(n): return _here(n.trim_prefix(ID + ".")))[0].trim_prefix(ID + ".")
+	await main._every_edge_test("sand", g, "%s.%s" % [ID, from], func(from: String, _e): return _here(from.trim_prefix(ID + ".")))
+
+# ---------------------------------------------------------------- 像真人一样上下台阶和梯子
+## 每道台阶、每架梯子的两头，按得早、按得晚、只按 ↑ / ↓、快走、跳着来，都要到得了那一头。
+## 只按左右照旧从台阶前面走过去；松手就停；台阶上跳起来落回台阶，按着 ↓ 跳能穿下去。脚不许一下子挪很远
+var _skips := {}
+var _tries := 0
+func _climbs() -> void:
+	var a: Node2D = main.area
+	var seen := {}
+	for c in a._steps_at.values(): for s in c:
+		var tag := "%d%s" % [s.path, s.key]
+		if seen.has(tag) or not s.stairs or not _in(a.floor_paths[s.path].block): continue
+		seen[tag] = true
+		await _climb_step(s)
+	for l in a.ladders:
+		if l.house != "" or not _named(l.a) or l.kind != "ladder": continue
+		for key in ["up", "down"]: await _climb_ladder(l, key)
+	print("TOWN 台阶 %d 头、梯子，一共试了 %d 趟；没试的 %s" % [seen.size(), _tries, _skips])
+
+## 从 at 往 dir 那边，最多退 want 像素还走得到的地方有多远
+func _room_for(idx: int, at: Vector2, dir: int, want: int) -> int:
+	var y := at.y
+	for i in range(1, want + 1):
+		var was := y
+		y = main.area.floor_y(at.x + dir * i, y, 3.0)
+		if not main.area.floors_at(at.x + dir * i).any(func(q): return absf(q - was) <= 3.0): return i - 1
+	return want
+
+## 从 at 往 dir 那边沿着地走 n 像素，那儿地有多高
+func _ground(at: Vector2, dir: int, n: int) -> float:
+	var y := at.y
+	for i in range(1, n + 1): y = main.area.floor_y(at.x + dir * i, y, 3.0)
+	return y
+
+func _stand(x: float, y: float) -> void:
+	p.sim = {}
+	main.area.release_forks()
+	p.place(Vector2(x, y - 200.0))               # 先离开：上一趟关着的路要等一帧才真的开
+	await f(2)
+	p.place(Vector2(x, main.area.floor_y(x, y, 40.0) - 1.0))
+	p.lift = 0.0
+	await f(10)
+
+## 走一趟。go = 每帧按什么键（参数是第几帧）；到 to 附近算到。返回 "" 或者哪里不对
+func _trip(go: Callable, to: Vector2, frames: int, jumps := false) -> String:
+	_tries += 1
+	var was: float = p.position.y + p.sink + p.lift
+	var why := ""
+	for i in frames:
+		p.sim = go.call(i)
+		await f(1)
+		var now: float = p.position.y + p.sink + p.lift
+		var limit: float = 9.0 + absf(p.velocity.x) / 60.0 * 1.8 + (8.0 if p.state != "ground" else 0.0)
+		if absf(now - was) > limit and why == "": why = "脚一下子挪了 %.1f 像素，在 %s" % [now - was, p.position.round()]
+		if not jumps and p.state == "air" and p.drop_t > 0.0 and why == "": why = "当成从平台落下去了，在 %s" % p.position.round()
+		was = now
+		if p.state != "climb" and absf(p.feet().y - to.y) <= 4.0 and absf(p.position.x - to.x) <= 14.0: break
+		if i > 20 and p.state == "ground" and p.sim.is_empty() == false and absf(p.feet().y - to.y) <= 6.0 and absf(p.position.x - to.x) <= 34.0 and absf(p.velocity.x) < 1.0: break      # 快走刹车刹过了一点
+		if i > 20 and main.area.is_stairs(p.on_path) and absf(p.velocity.x) < 1.0 and p.position.distance_to(to) <= 24.0: break      # 到的地方还接着一道台阶，刹过了一点就在那道上
+		if i == frames - 1: why = "没到，人在 %s %s" % [p.position.round(), p.state]
+	p.sim = {}
+	await f(14)
+	if why == "" and p.state != "ground": why = "到了又掉下去，人在 %s" % p.position.round()
+	return why
+
+func _skip(why: String) -> void: _skips[why] = int(_skips.get(why, 0)) + 1
+
+func _climb_step(s: Dictionary) -> void:
+	var a: Node2D = main.area
+	var fp: Dictionary = a.floor_paths[s.path]
+	var to: Vector2 = a.step_end(s.path, s.key)
+	var way := "right" if s.dir > 0 else "left"
+	var name := "台阶 %s→%s 从 %s 那头按 %s" % [fp.a, fp.b, s.pos.round(), s.key]
+	var frames := int(absf(to.x - s.pos.x) / 150.0 * 60.0 * 1.7) + 150
+	for side in [-1, 1]:                          # 只按 ↑ / ↓，站在这一头的两边
+		for far in [35, 12, 0]:
+			if far == 0 and side > 0: continue
+			var x: float = s.pos.x + side * far
+			if _room_for(-1, s.pos, side, far) < far and side != s.dir: _skip("那一边没有地"); continue
+			await _stand(x, _ground(s.pos, side, far))
+			var pick: Dictionary = a.step_near(p.feet(), p.on_path, s.key, p.facing)
+			var on: bool = p.on_path == s.path
+			if not on and (pick.is_empty() or pick.path != s.path) or a.is_stairs(p.on_path) and not on or not a.ladder_near(p.feet(), p.on_path, -1 if s.key == "up" else 1, 40.0).is_empty(): _skip("旁边有更近的台阶或梯子"); continue
+			if not on: ok(main.hint_text().contains(main.word("hint_stair" + ("_up" if s.key == "up" else ""))), "%s 站在 %d 没有提示：%s" % [name, side * far, main.hint_text()])
+			var why := await _trip(func(_i): return {s.key: true}, to, frames)
+			ok(why == "", "%s 站在 %d 只按这一个键：%s" % [name, side * far, why])
+	var room := _room_for(-1, s.pos, -s.dir, 170)
+	var fork: Dictionary = {}
+	for x in a._near(a._forks_at, s.pos.x): if s.path in x.paths and x.pos.distance_to(s.pos) < 1.0 and x.dir == s.dir: fork = x
+	if room < 56: _skip("没有助跑的地方")
+	elif not fork.is_empty():
+		for run in [false, true]:
+			for early in [40, 20, -20]:
+				for jump in [false, true]:
+					if jump and early != 20: continue
+					var hop: int = 30 if s.key == "up" else 110 if run else 70      # 往下的要早点跳，正好落在台阶口
+					if jump and room < hop + 45: _skip("跳着来的没有助跑"); continue
+					if jump and absf(_ground(s.pos, -s.dir, 60) - s.pos.y) > 12.0: _skip("助跑是坡，跳多远说不准"); continue
+					if early > 0 and a._near(a._ladders_at, s.pos.x).any(func(l): return (s.pos.x - l.bottom.x) * s.dir > 0.0 and (s.pos.x - l.bottom.x) * s.dir < 48.0 and absf((l.bottom.y if s.key == "up" else l.top.y) - s.pos.y) < 12.0): _skip("台阶前面紧挨着梯子，先碰到梯子"); continue
+					var off := mini(room - 4, 160 if jump else 104)
+					await _stand(s.pos.x - s.dir * off, _ground(s.pos, -s.dir, off))
+					var near: Dictionary = a.fork_ahead(s.pos - Vector2(s.dir * 6.0, 0), -1, s.dir, s.key)
+					if near.get("fork", -1) != fork.i: _skip("前后还有别的岔口"); continue
+					var st := {"hit": false, "n": 0}
+					var why := await _trip(func(_i):
+						var k := {way: true, "run": run}
+						if (s.pos.x - p.position.x) * s.dir <= early: st.hit = true
+						if st.hit: st.n += 1
+						if st.hit and (early < 0 or st.n < 6): k[s.key] = true      # 早按的那几趟，点一下就松手
+						if jump and (s.pos.x - p.position.x) * s.dir <= hop and p.position.x * s.dir < s.pos.x * s.dir + 20.0:
+							k["jump"] = true
+							if (s.pos.x - p.position.x) * s.dir <= 50.0: k[s.key] = true
+						if (to.x - p.position.x) * s.dir < 8.0: k.erase(way)
+						return k, to, frames, jump)
+					ok(why == "", "%s %s走，离 %d 才按%s：%s" % [name, "快" if run else "", early, "、跳着来" if jump else "", why])
+		var flat := -1                             # 只按左右：从台阶前面走过去
+		for i in fork.paths: if i != s.path and (flat < 0 or absf(fork.slopes[fork.paths.find(i)]) < absf(fork.slopes[fork.paths.find(flat)])): flat = i
+		if absf(fork.slopes[fork.paths.find(flat)]) < absf(fork.slopes[fork.paths.find(s.path)]):
+			await _stand(s.pos.x - s.dir * mini(room - 4, 104), _ground(s.pos, -s.dir, mini(room - 4, 104)))
+			for i in 90:
+				p.sim = {way: (p.position.x - s.pos.x) * s.dir < 34.0}
+				await f(1)
+			ok(p.on_path != s.path, "%s 只按左右也走上台阶了，人在 %s" % [name, p.position.round()])
+	# 走到一半松手就停；跳起来落回台阶；按着 ↓ 跳就穿下去
+	var mid := lerpf(s.pos.x, to.x, 0.5)
+	if s.key == "down" or absf(to.x - s.pos.x) < 90.0: return
+	p.sim = {}
+	a.release_forks()
+	p.place(Vector2(mid, a.path_y(s.path, mid, s.pos.y) - 2.0))
+	await f(12)
+	if p.on_path != s.path: _skip("半腰被别的路挡着"); return
+	p.sim = {"up": true}
+	await f(6)
+	p.sim = {}
+	await f(20)
+	var at := p.position
+	ok(at.y < a.path_y(s.path, mid, s.pos.y) and absf(at.x - mid) < 40.0, "%s 半腰点一下 ↑，人在 %s" % [name, at])
+	await f(20)
+	ok(p.position.distance_to(at) < 0.6, "%s 松手没停住" % name)
+	p.sim = {"jump": true}
+	await f(10)
+	p.sim = {}
+	await until(func(): return p.state == "ground", 2.0)
+	ok(p.on_path == s.path, "%s 半腰原地跳，没落回台阶，人在 %s" % [name, p.position.round()])
+	if a.floor_below(p.feet()):
+		at = p.position
+		p.sim = {"jump": true, "down": true}
+		await f(4)
+		p.sim = {}
+		await f(4)
+		await until(func(): return p.state == "ground", 3.0)
+		ok(p.on_path != s.path and p.position.y > at.y + 10.0, "%s 按着 ↓ 跳，没穿下去，人在 %s" % [name, p.position.round()])
+
+func _climb_ladder(l: Dictionary, key: String) -> void:
+	var a: Node2D = main.area
+	var from: Vector2 = l.bottom if key == "up" else l.top
+	var to: Vector2 = l.top if key == "up" else l.bottom
+	if not l.get("bottom_floor" if key == "up" else "top_floor", true): return
+	var name := "梯子 %s↔%s 按 %s" % [l.a, l.b, key]
+	var frames := int(absf(to.y - from.y) / 72.0 * 60.0 * 1.4) + 150
+	var d := -1 if key == "up" else 1
+	for side in [-1, 1]:
+		var room := _room_for(-1, from, side, 100)
+		if room < 24: _skip("梯子那一边没有地"); continue
+		var far := mini(35, room - 4)
+		await _stand(from.x + side * far, _ground(from, side, far))
+		var got: Dictionary = a.ladder_near(p.feet(), p.on_path, d, 40.0)
+		var s: Dictionary = a.step_near(p.feet(), p.on_path, key, p.facing)
+		if key == "up" and town.door_at(p.feet()) != "": _skip("按键的地方正好是门口")
+		elif got.is_empty() or got.ladder != l or a.is_stairs(p.on_path) or key == "down" and a.is_platform(p.on_path) or not s.is_empty() and absf(s.pos.x - p.position.x) < far: _skip("旁边有更近的，或者 ↓ 是落下平台")
+		else:
+			var why := await _trip(func(_i): return {key: true}, to, frames)
+			ok(why == "", "%s 站在 %d 只按这一个键：%s" % [name, side * far, why])
+		if room < 60: _skip("梯子没有助跑的地方"); continue
+		var way := "left" if side > 0 else "right"
+		if not a.fork_ahead(from + Vector2(side * 20.0, 0), -1, -side, key).is_empty(): _skip("梯子和岔口挨着，左右 + 键是选路"); continue
+		for early in [40, 20, -20]:
+			if key == "down" and a.is_platform(p.on_path): _skip("平台上走着按 ↓"); break
+			if early < 0 and _room_for(-1, from, -side, 60) < 60: _skip("梯子过去没有地"); continue
+			var by := Vector2(from.x + side * early, _ground(from, side, early) if early > 0 else _ground(from, -side, -early))
+			if key == "up" and town.door_at(by) != "" or key == "down" and town.way_out(by) != "": _skip("按键的地方正好是门口"); continue
+			await _stand(from.x + side * mini(room - 4, 90), _ground(from, side, mini(room - 4, 90)))
+			var st := {"hit": false, "up": false}
+			var why := await _trip(func(_i):
+				if (p.position.x - from.x) * side <= early: st.hit = true
+				if p.state == "climb": st.up = true
+				var k := {} if st.up else {way: true}
+				if st.hit: k[key] = true
+				return k, to, frames)
+			ok(why == "", "%s 走着，离 %d 才按：%s" % [name, early, why])
 
 # ---------------------------------------------------------------- 每个高处都下得来
 ## 每条比街面高的路，每隔 24 像素站一次：点 ↓ 能落就落，落不了就往两头走下去。最后都要脚踩在比原来低的地面上
@@ -127,15 +664,16 @@ func _roof() -> void:
 					ok(absf(near_end - x) < 64.0, "站在 %s→%s x=%d 按 ↓ 没反应" % [fp.a, fp.b, x])
 					x += 24.0
 					continue
+				var walks: bool = p.down_does() in ["stair", "fork"]      # 台阶口：按住就自己走下去
 				p.sim = {"down": true}
 				await f(3)
-				p.sim = {}
+				if not walks: p.sim = {}
 				if p.state == "climb": p.sim = {"down": true}
 				await until(func(): return p.state == "ground" and p.position.y > from.y + 8.0, 6.0)
 				p.sim = {}
 				await f(6)
 				# 台阶上下两段接头的地方，脚后跟会搭在下半段上：那是能走下去的台阶，也算下得来
-				var stairs: bool = a.floor_paths.any(func(q): return q.kind == "stairs" and p.position.distance_to(q.points[-1]) < 10.0)
+				var stairs: bool = walks and p.position.y > from.y + 3.0 or a.floor_paths.any(func(q): return q.kind == "stairs" and p.position.distance_to(q.points[-1]) < 10.0)
 				# 分岔口和打叉的地方：换到低的那条上了，高低只差一点点
 				if p.on_path != i and p.on_path >= 0 and a.floor_paths[p.on_path].kind != "platform": stairs = true
 				ok(p.state == "ground" and (stairs or p.position.y > from.y + 8.0), "站在 %s→%s x=%d 按 ↓ 下不来，人在 %s" % [fp.a, fp.b, x, p.position.round()])
@@ -417,8 +955,8 @@ func _seams() -> void:
 			if way[0] == Y + "窑口" or way == [H + "晒场台阶口", Y + "晒场口"]: hint = "up"
 			if way[0] == Y + "晒场口" and way[1] == H + "晒场台阶口": hint = "down"
 			await _line(from, to, hint)
-	# 出镇的两头：走到头停住，挡着她的是画出来的东西
-	for e in [[Z + "西边", "left", "sand_lan_xi"], [T + "东边", "right", "sand_lan_dong"]]:
+	# 地图的两头：走到头停住，挡着她的是画出来的东西
+	for e in [[Z + "西边", "left", "sand_lan_xi"], ["sand_ji_s5/东口", "right", "sand_lan_dong"]]:
 		p.place(a.v(a.nodes[e[0]]) + Vector2(0, -1))
 		main.snap_cam()
 		await f(30)
@@ -430,7 +968,7 @@ func _seams() -> void:
 		var im: Image = load(b.dir + "lower.png").get_image()
 		var side: int = b.rect.end.x - 6 if e[1] == "left" else b.rect.position.x + 6
 		var gap := absf(p.position.x - side)
-		ok(p.state == "ground" and gap < 24.0, "出镇的 %s 停在离挡路的东西 %d 像素的地方" % [e[0], gap])
+		ok(p.state == "ground" and gap < 24.0, "地图两头的 %s 停在离挡路的东西 %d 像素的地方" % [e[0], gap])
 		var top := int(p.position.y - 100.0 - b.rect.position.y)
 		# 塌下来的土、草垛都是斜着往上收的：从脚边到头顶上面，每一层往里 45 像素之内都得有东西
 		for y in range(top + 20, top + 96, 8):
@@ -442,6 +980,18 @@ func _seams() -> void:
 			ok(deep < 45, "%s 挡路的东西在高 %d 处是空的" % [e[0], top + 100 - y])
 	await _dozer()
 	print("TOWN 八个接头来回都跑过；两头走到头停得住")
+
+## 出镇往东一口气跑：赶集路、集市的街面、东岸，再从河床跑一趟
+func _long() -> void:
+	var a: Node2D = main.area
+	for n in [T + "东边", "sand_ganji/路东头"]:
+		var k: String = a.key(n)
+		var sides := {}
+		for fp in a.floor_paths: if k in [fp.a, fp.b]: sides[fp.points[0].x + fp.points[-1].x > a.nodes[k][0] * 2.0] = true
+		ok(sides.size() == 2, "接头 %s 只有一边有路" % n)
+	var lines := [[T + "东边", "sand_ji_s5/东口"], ["sand_ji_s5/东口", T + "东边"], [_spot("坡脚"), _spot("东坡脚")], [_spot("东坡脚"), _spot("坡脚")]]
+	for i in lines.size(): if i % slice.y == slice.x: await _line(a.key(lines[i][0]), a.key(lines[i][1]), "")
+	print("TOWN 陶瓦镇东边到集市东口、河床一头到另一头，都一口气跑通")
 
 ## 瞌叔睡在瓜棚上：街上来回走都不理；爬上去、等他醒，会追；怎么追都不走出瓜棚；她跳下去就算了
 func _dozer() -> void:
@@ -576,3 +1126,194 @@ func _under() -> void:
 
 func where_is(n: String) -> String:
 	return place_of(n.get_slice("/", 0))
+
+# ---------------------------------------------------------------- 集市：换层、三条路
+## 三条路从西口到东口：中间不许踩上街面（桥洞那条连河床也不许踩）
+const WAYS := {
+	"棚顶": ["西口", "车棚梯脚", "车棚梯顶", "桥头棚右", "糖铺顶左", "布庄顶左", "罐子铺顶左", "鼓楼梯脚", "鼓楼顶右", "客栈顶右", "粮行顶左", "小板车棚右", "东桥头岔", "东口"],
+	"桥洞": ["西口", "桥头岔", "坡中台", "剃头摊东", "木廊一中", "折中", "台阶中台", "木廊二东", "驴坡顶", "茶馆台阶脚", "东坡中台", "东桥头岔", "东口"],
+	"河床": ["西口", "桥头岔", "坡中台", "坡脚", "牲口市口", "水井", "驴坡脚", "旧货滩东", "东坡脚", "东坡中台", "东桥头岔", "东口"]}
+
+## 集市的地方叫什么名字，换成大地图里的编号（两块接上的地方只留一个名字，按位置找）
+func _spot(n: String) -> String:
+	for b in main.area.book.blocks:
+		if not str(b.id).begins_with("sand_ji_"): continue
+		var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/areas/%s/walk.json" % b.id))
+		if not w.nodes.has(n): continue
+		var at: Vector2 = b.rect.position + main.area.v(w.nodes[n])
+		for k in main.area.nodes: if main.area.v(main.area.nodes[k]).distance_to(at) < 9.0: return k
+	return ""
+
+func _layer(i: int) -> String:
+	var fp: Dictionary = main.area.floor_paths[i]
+	var b := str(main.area.book.blocks[fp.block].id)
+	if fp.house != "" or not b.begins_with("sand_ji_"): return ""
+	var y: float = (fp.points[0].y + fp.points[-1].y) / 2.0 - main.area.book.blocks[fp.block].rect.position.y
+	if fp.kind == "stairs": return "台阶"
+	if "_s" in b: return "街面" if fp.kind == "walk" else "桥洞" if y > 680.0 else "棚顶"
+	if "x5" in b: return "菜窖"
+	return "桥洞" if fp.kind == "platform" else "水窖" if y > 700.0 else "河床"
+
+func _ways() -> void:
+	var a: Node2D = main.area
+	var g: Dictionary = main._graph(ID)
+	var on := {}                              # 地方 → 它在哪几层
+	for i in a.floor_paths.size():
+		var l := _layer(i)
+		if l != "": for n in [a.floor_paths[i].a, a.floor_paths[i].b]: on.get_or_add(n, {})[l] = true
+	# 每一层、每一屏（她左右各 240）都有换层的地方：梯子、台阶、跳上去；平台按 ↓ 到处都行，不算进来
+	var doors := {}
+	for l in a.ladders: for e in [[l.a, l.top.x], [l.b, l.bottom.x]]: for k in on.get(e[0], {}): doors.get_or_add(k, []).append(e[1])
+	for i in a.floor_paths.size():
+		var fp: Dictionary = a.floor_paths[i]
+		if fp.kind == "stairs": for e in [[fp.a, fp.points[0].x], [fp.b, fp.points[-1].x]]: for k in on.get(e[0], {}): doors.get_or_add(k, []).append(e[1])
+	for m in a.book.moves:
+		if m.how != "jump" or not on.has(m.a) or not on.has(m.b) or on[m.a].keys().any(func(k): return on[m.b].has(k)): continue
+		for e in [[m.a, m.fx], [m.b, m.tx]]: for k in on[e[0]]: doors.get_or_add(k, []).append(e[1])
+	for want in ["街面", "桥洞", "河床", "棚顶"]:
+		var worst := [0.0, 0.0]
+		for i in a.floor_paths.size():
+			if _layer(i) != want: continue
+			var x: float = minf(a.floor_paths[i].points[0].x, a.floor_paths[i].points[-1].x)
+			while x <= maxf(a.floor_paths[i].points[0].x, a.floor_paths[i].points[-1].x):
+				var near: float = doors.get(want, []).map(func(d): return absf(d - x)).min()
+				if near > worst[0]: worst = [near, x]
+				x += 10.0
+		ok(worst[0] <= 240.0, "%s 站在 x=%d，最近的换层口要走 %d 像素，一屏里看不到" % [want, worst[1], worst[0]])
+		print("TOWN %s：离换层的口子最远 %d 像素" % [want, worst[0]])
+	for name_ in WAYS:
+		if WAYS.keys().find(name_) % slice.y != slice.x: continue
+		var stops: Array = WAYS[name_].map(_spot)
+		main.enter_at(stops[0])
+		main.snap_cam()
+		await f(30)
+		var at: String = stops[0]
+		var good := true
+		var n := 0
+		for i in range(1, stops.size()):
+			# 中间几段只许走自己这一层的地方
+			var lim := {}
+			for from in g:
+				var ls: Dictionary = on.get(from.get_slice(".", 1), {})
+				var bad: bool = ls.has("街面") or (name_ == "桥洞" and ls.has("河床"))
+				if not bad or from == ID + "." + at or from == ID + "." + stops[i] or i <= 1 or i >= stops.size() - 2: lim[from] = g[from]
+			var back: Dictionary = main._reach(lim, ID + "." + at)
+			var to: String = ID + "." + stops[i]
+			if not back.has(to):
+				ok(false, "%s：从 %s 到 %s 不踩街面走不过去" % [name_, at, stops[i]])
+				good = false
+				break
+			var steps := []
+			while not back[to].is_empty():
+				steps.push_front(back[to][1])
+				to = back[to][0]
+			for e in steps:
+				n += 1
+				good = await main._travel(e)
+				ok(good, "%s：走到 %s 卡住了，人在 %s" % [name_, e.to, p.position.round()])
+				if not good: break
+			if not good: break
+			at = stops[i]
+		if good: print("TOWN %s：从西口走到东口，%d 步，走通了" % [name_, n])
+
+# ---------------------------------------------------------------- 集市：摊子、路人
+func _market() -> void:
+	var a: Node2D = main.area
+	var c: Node2D = a.crowds[0]
+	var at := func(n: String) -> Vector2: return a.v(a.nodes[n])
+	var stalls: Array = town.props.filter(func(q): return q.spec.has("when"))
+	var shut := {}
+	for q in stalls: shut.get_or_add(str(q.spec.id).trim_suffix("_收"), []).append(q)
+	ok(shut.size() == 30, "该有 30 个摊子，现在 %d" % shut.size())
+	# 四段：开着的那张和收了的那张不会一起出现，图都换对了，换的时候人不动
+	for part in ["morning", "noon", "evening", "afternoon"]:
+		for spot in ["sand_ji_s1/水铺梯脚", "sand_ji_s2/活板二", "sand_ji_s3/下货口", "sand_ji_s4/茶馆台阶口", "sand_ji_x3/小井", "sand_ji_x4/旧货滩东"]:
+			p.place(at.call(spot) - Vector2(0, 2))
+			main.snap_cam()
+			await until(func(): return not a.stream.busy(), 6.0)
+			if spot == "sand_ji_s1/水铺梯脚":
+				await f(10)
+				var was := p.position
+				main.set_part(part)
+				await until(func(): return not a.stream.busy(), 6.0)
+				ok(p.position.distance_to(was) < 1.0, "换到 %s 人动了" % part)
+			for q in stalls:
+				if q.k < 0 or a.stream.blocks[q.k].state != a.stream.ON: continue
+				ok((q.node != null) == (part in q.spec.when), "%s 的 %s 图不对" % [part, q.spec.id])
+		var folk: int = main.people.cast.filter(func(e): return e.spec.area.begins_with("sand_ji_")).size()
+		print("TOWN %s：开着 %d 个摊，有名字的 %d 个，路人 %d 个" % [part, stalls.filter(func(q): return part in q.spec.when and not str(q.spec.id).ends_with("_收")).size(), folk, c.people.size()])
+	# 收了摊架子还在：每个棚顶脚下都有画
+	for i in a.floor_paths.size():
+		var fp: Dictionary = a.floor_paths[i]
+		if _layer(i) != "棚顶" or absf(fp.points[0].y - fp.points[-1].y) > 100.0: continue
+		var mid: Vector2 = ((fp.points[0] + fp.points[-1]) / 2.0).round()
+		p.place(mid - Vector2(0, 2))
+		main.snap_cam()
+		await until(func(): return not a.stream.busy(), 6.0)
+		var solid := false
+		for s in a.stream.solid(Rect2(mid - Vector2(2, 0), Vector2(4, 6))): if town._rgba(s.node, s.path).get_pixelv(Vector2i(mid + Vector2(0, 2) - s.at)).a > 0.5: solid = true
+		for h in town.houses.values(): if h.body and Rect2(h.body.position, h.body.texture.get_size()).has_point(mid + Vector2(0, 2)) and town._rgba(h.body).get_pixelv(Vector2i(mid + Vector2(0, 2) - h.body.position)).a > 0.5: solid = true
+		ok(solid, "%s→%s 脚下没有画" % [fp.a, fp.b])
+	# 路人：脚踩在地上；进了屋，门前的跟着前墙淡掉
+	p.place(at.call("sand_ji_s2/糖铺门口") - Vector2(0, 2))
+	main.snap_cam()
+	await f(20)
+	var front := func() -> int: return c._pool.filter(func(s): return s.visible and s.position.x + 36 > c.at.x * 0.0 + 1450.0 and s.position.x + 36 < 1610.0 and s.position.y > 500.0).size()
+	ok(front.call() > 0, "糖铺门前该有人")
+	p.sim = {"up": true}
+	await f(3)
+	p.sim = {}
+	await f(50)
+	ok(front.call() == 0, "进了糖铺，门前还有 %d 个路人挡着" % front.call())
+	for q in c.people:
+		var y: float = c.at.y + c._y(q.line, q.x0)
+		ok(absf(a.floor_y(c.at.x + q.x0, y, 12.0) - y) < 2.0, "路人 x=%d 没踩在地上" % q.x0) if absf(a.floor_y(c.at.x + q.x0, y, 12.0) - y) >= 2.0 else null
+	# 下午，警察也在：从西头扫到东头，找最挤的一屏，量画多少东西、一帧多久
+	main.patrol_on = true
+	main.set_part("afternoon")
+	var best := {"n": 0}
+	for g in c.spec.flow:                     # 沿着每一段有人的路走一遍
+		var x: float = g.a + 40.0
+		while x < g.b:
+			p.place(c.at + Vector2(x, c._y(g.line, x) - 2.0))
+			main.snap_cam()
+			await until(func(): return not a.stream.busy(), 6.0)
+			await f(12)
+			await get_tree().process_frame
+			var got := _count()
+			if got.n > best.n:
+				best = got
+				best["at"] = p.position
+			x += 120.0
+	for w in [["最挤的一屏", best.at], ["没人的一屏（赶集路）", a.v(a.nodes["sand_ganji/沟东沿"])]]:
+		p.place(w[1] - Vector2(0, 2))
+		main.snap_cam()
+		await until(func(): return not a.stream.busy(), 6.0)
+		await f(30)
+		c.tick_us.clear()
+		var us := []
+		for i in 400:
+			var t := Time.get_ticks_usec()
+			await get_tree().process_frame
+			us.append(Time.get_ticks_usec() - t)
+		us.sort()
+		c.tick_us.sort()
+		var got := _count()
+		print("TOWN %s %s：路人 %d、有名字的 %d、警察 %d，一共 %d 张图；一帧 CPU 中位数 %.2f 毫秒、最慢的 1%% %.2f 毫秒，其中路人 %.2f 毫秒" % [w[0], (w[1] - c.at).round(), got.crowd, got.folk, got.police, got.n, us[200] / 1000.0, us[396] / 1000.0, c.tick_us[c.tick_us.size() / 2] / 1000.0])
+		if w[0] == "最挤的一屏":
+			ok(got.crowd >= 8, "最挤的一屏只有 %d 个路人" % got.crowd)
+			ok(us[200] < 8000, "最挤的一屏一帧要 %.1f 毫秒" % (us[200] / 1000.0))
+	main.patrol_on = false
+
+## 镜头里现在画着多少张图
+func _count() -> Dictionary:
+	var view := Rect2(main.area.origin, Vector2(480, 270))
+	var out := {"n": 0, "crowd": 0, "folk": 0, "police": 0}
+	for s in main.area.find_children("*", "Sprite2D", true, false):
+		if not s.is_visible_in_tree() or s.texture == null or not (s.get_global_transform() * s.get_rect()).intersects(view): continue
+		out.n += 1
+		var up: Node = s.get_parent()
+		if up in main.area.crowds: out.crowd += 1
+		elif up.get_parent() in main.residents: out.folk += 1
+		elif up.get_parent() in main.patrols: out.police += 1
+	return out

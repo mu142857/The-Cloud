@@ -137,7 +137,7 @@ func _enter(c: Dictionary) -> void:
 	if c.kind != "residents":
 		n.name = "Patrol_%s_%d" % [spec.kind, int(spec.at)]
 		n.player = main.player
-		var box: Rect2 = area.cam_box(spec.at)
+		var box: Rect2 = area.cam_box(Vector2(spec.at, n.ground_fn.call(spec.at)))
 		n.bounds = Vector2(box.position.x + 24, box.end.x - 24)
 		if spec.has("keep"): n.bounds = Vector2(spec.keep[0], spec.keep[1])      # 高处的人追出来也不会走到半空中
 		if spec.has("house"):        # 守在屋里的：只看得见进了屋的人，也不追出去

@@ -9,6 +9,7 @@ extends "res://scripts/patrol.gd"
 ##   停下、盯着（NOTICE）→ 认出来（ALERT）→ 吹哨（WHISTLE，附近同一层的人会过来）→ 追（CHASING）→ 够到了，交给 law.gd 拎走（HELD）
 ##   跟丢（变成东西了、换了一层、跑远了）→ 走到最后看见她的地方，四处看（SEARCH）→ 挨个凑近旁边的东西看（LEAN，她变的那件也在里面，
 ##   但只要没露馅就认不出）→ 肩膀一松（GIVEUP）→ 走回去（BACK）
+##   近处有东西响（peek）：停下，往那边看一眼，不走过去、不吹哨
 ##   听见哨声：跑过去（GO）→ 一样找一圈。被哨声叫来的不再吹哨，所以不会一个传一个把全图都叫来。
 ## 没有头上的记号，视线的点也不变色：全看动作。他们不爬梯子、不上房：只沿着自己脚下这一层走，她上下差超过 tall 就跟丢。
 
@@ -30,6 +31,9 @@ var spots: Array = []                        # 还要凑近看的东西 [x, 半�
 var hurry := true                            # GO：跑过去；只是没看清的话走过去
 var leaning := false                         # 正弯着腰看
 var _blew := false
+var peek := 0.0                             # 听见响声，正扭头看：还看几秒
+var _peek_to := 1
+var _bored := 0.0                            # 刚看过，这几秒里再响也不理
 var _ring := 0.0                             # 绕圈时一共挪了多少
 var _own_bounds: Vector2
 var _own_ground: Callable                    # 自己那一层。被借去送人的时候会换掉
@@ -96,6 +100,14 @@ func hear(x: float) -> void:
 	hurry = true
 	_go(WAKE if state == CALM and step in [NAP, BUSY] else GO)
 
+## 近处有东西响（law.noise）：在岗、醒着的停下来往那边看一眼，看完接着做自己的事。这一眼是真的看，她在那边又没躲就会被看见
+func hear_noise(x: float) -> void:
+	if state != CALM or step == NAP or _bored > 0.0 or not _same_room(): return
+	peek = float(rule.peek)
+	_bored = float(rule.peek_gap)
+	if absf(x - _x) > 2.0: _peek_to = 1 if x > _x else -1
+	else: _peek_to = facing
+
 ## 收队：被别人抓到了，或者她被送走了
 func stand_down() -> void:
 	if state in [CALM, BACK, HELD, GIVEUP]: return
@@ -156,6 +168,7 @@ func _think(dt: float, seen: bool) -> float:
 	_clock += dt
 	_t += dt
 	_st += dt
+	_bored = maxf(0.0, _bored - dt)
 	var px: float = player.position.x
 	var speed := 0.0
 	if seen: last_x = px
@@ -166,7 +179,11 @@ func _think(dt: float, seen: bool) -> float:
 	match state:
 		CALM:
 			var mate: Node2D = beat.startled(self)
-			if mate:                                  # 同伴停下来了：也停下，往他看的那边看
+			if peek > 0.0:
+				peek = maxf(0.0, peek - dt)
+				step = HOLD
+				facing = _peek_to
+			elif mate:                                  # 同伴停下来了：也停下，往他看的那边看
 				step = HOLD
 				facing = mate.facing
 			else: speed = _follow_beat()
@@ -254,6 +271,7 @@ func _lean(dt: float) -> float:
 func _go(s: int) -> void:
 	super(s)
 	leaning = false
+	peek = 0.0
 	if s == CALM or s == BACK: _blew = false
 	if s == BACK: called = false
 

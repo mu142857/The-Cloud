@@ -116,7 +116,9 @@ for j in D["jumps"]:
     go(nearest(f, fx), nearest(t, tx), "jump", f["b_id"], on=[f["a"], f["b"]], fx=fx, tx=tx, span=[max(xs(f)[0], xs(t)[0]), min(xs(f)[1], xs(t)[1])], **extra)
 # 每段平台中间按 ↓ 落下去，落到哪条路上现算
 for p in [p for p in P if p["kind"] == "platform"]:
-    x = round((p["points"][0][0] + p["points"][-1][0]) / 2)
+    mid, half = (p["points"][0][0] + p["points"][-1][0]) / 2, abs(p["points"][0][0] - p["points"][-1][0]) / 2
+    clash = lambda x: any(q is not p and at(q["points"], x) is not None and -1 < at(q["points"], x) - at(p["points"], x) <= 14 for q in outside(P))      # 紧底下有一条打叉的路：在那儿按 ↓ 是换路，不是落下去
+    x = next((round(mid + d) for d in (0, 8, -8, 14, -14, 20, -20) if abs(d) < half - 3 and not clash(mid + d)), round(mid))
     y = at(p["points"], x)
     below = [(at(q["points"], x), q) for q in outside(P + HUA) if at(q["points"], x) is not None and at(q["points"], x) > y + 14]
     q = min(below, key=lambda t: t[0])[1]
@@ -125,6 +127,20 @@ for p in [p for p in P if p["kind"] == "platform"]:
     go(min((p["a"], p["b"]), key=lambda k: abs(N[k][0] - x)), to if q["b_id"] == p["b_id"] else q["b_id"] + "/" + to, "drop", p["b_id"], fx=x)
 go("通铺脊东", "窑棚顶左", "step", "sand_yaopo"); go("窑棚顶左", "通铺脊东", "step", "sand_yaopo")      # 两个棚顶一样高，中间只隔 4 像素，走着就过去了
 for q in D["falls"]: go(q["a"], q["b"], "fall", next(p["b_id"] for p in P if q["a"] in (p["a"], p["b"])))
+
+# 晒场西头的长斜板，梯子写在槐树下那一块（tools/huaishu_build.py）
+split(HX + 1013, HY + 10, "斜板口")
+go("斜板口", "sand_huaishu/斜板顶", "step", "sand_shaichang")
+# 土坑后壁的梯子：东边台阶的歇脚处往西伸出一截土台，梯子上去是个黑洞口。土台只有新画面（main.newlook）里画了，look = new：旧画面里没有这几条路
+p = next(p for p in P if (p["a"], p["b"]) == ("坑底", "坑东沿"))
+i = p["points"].index([HX + 3590, HY + 632])
+N["坑壁歇脚"] = [HX + 3600, round(at(p["points"][i:], HX + 3600), 2)]          # 岔口往平地里挪 10：台阶很陡，正好在台阶头上分岔，脚会一下子掉 15
+P.append(dict(p, a="坑壁歇脚", points=[N["坑壁歇脚"]] + p["points"][i + 1:]))
+p.update(b="坑壁歇脚", points=p["points"][:i + 1] + [N["坑壁歇脚"]])
+N.update({"坑壁台头": [HX + 3541, HY + 637], "坑壁梯脚": [HX + 3559, HY + 635.16], "坑壁梯顶": [HX + 3559, HY + 561], "洞口台西": [HX + 3533, HY + 561], "洞口台东": [HX + 3587, HY + 561]})
+for a, b, kind in (("坑壁台头", "坑壁梯脚", "walk"), ("坑壁梯脚", "坑壁歇脚", "walk"), ("洞口台西", "坑壁梯顶", "platform"), ("坑壁梯顶", "洞口台东", "platform"), ("坑壁梯顶", "坑壁梯脚", "ladder")):
+    P.append(dict(a=a, b=b, kind=kind, look="new", points=[N[a], N[b]], b_id="sand_tukeng"))
+OPEN |= {"坑壁台头", "洞口台西", "洞口台东"}
 
 # ---------------------------------------------------------------- 大画布
 canvas = lambda: Pic(-100, TOP, W + 200, BOTTOM - TOP)

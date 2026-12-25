@@ -160,6 +160,7 @@ def draw(spec):
         m = s.blob(p) if k in 'BX' else s.limb(p)
         if k in 'BL': s.fill(m, '#1c1a22')
         else: s.erase(m)
+    s.a[66:] = False
     return s.tidy()
 PAGES = [('警察一_甲虫', '警察一「甲虫」：低、宽、往前压，头盔和背甲连成一体', A), ('警察二_立碑', '警察二「立碑」：又高又直，窄头盔，长甲片垂到脚', Bq),
          ('警察三_沉球', '警察三「沉球」：身子是个大球，头陷进领圈，胳膊长手大', Cq), ('居民一_动物', '居民一：住在红土地上的动物', D),

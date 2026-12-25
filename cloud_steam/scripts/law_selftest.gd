@@ -5,6 +5,7 @@ extends Node
 ##   caught 抓到只丢偷来的、画面不跳、东西拿得回来；走远再回来（换块）警察不乱
 ##   ways   棚顶、后巷、正面变身，三种过法各真的按键走一遍
 ##   town   真的陶瓦镇里那一个（--planet=sand，不带 --map）：四段各在哪、晌午睡着凑近没事、坡上往两边抓
+##   market 真的集市里四段警察各在哪、居民反复上下场节点不涨；rob 三个摊子各偷一次；pinch 街上被抓送到桥头再把东西拿回来；jiway0～2 棚顶 / 桥洞 / 河床带着警察从西口走到东口
 ##   race   不算自测，量数：从被看见到被抓几秒、最晚多久反应过来还跑得掉
 ##   trap   不算自测，量数：梯子在警察身后、死胡同、两头都有警察，这三种跑不跑得掉（环境变量 TRAP=梯子 / 死路 / 两头）
 ##   steal  走近、说话、买、偷、收手、包满、被警察看见，全程不黑不跳
@@ -78,14 +79,65 @@ func run() -> void:
 	look = p.look
 	var which := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--lawtest="): which = a.substr(10)
-	if which in ["town", "race", "trap"]: await call("_" + which)
+	if which in ["town", "race", "trap", "market", "rob", "pinch"]: await call("_" + which)
+	if which.begins_with("jiway"): await _jiway(int(which.substr(5)))
 	for part in ["sight", "chase", "caught", "ways", "steal"]:
 		if which == "" or which == part: await call("_" + part)
 	print("SELFTEST %s checks=%d fails=%d" % ["PASS" if main.checks > 0 and main.fails == 0 else "FAIL", main.checks, main.fails])
 	get_tree().quit(0 if main.fails == 0 else 1)
 
 # ---------------------------------------------------------------- 看
+## 近处有东西响：看一眼就接着做自己的事
+func _noise() -> void:
+	# 查人的朝左坐着，右边 50 像素响一声；她在左边远处
+	await fresh("noon", 100)
+	var c := who("查人的")
+	await wind_to("查人的", c.HOLD)
+	var t0: float = c.beat.t
+	law.noise(Vector2(520, 300), 60.0)
+	await f(3)
+	ok(c.facing == 1 and c.state == c.CALM and c.peek > 0.0, "响了没扭头看")
+	law.noise(Vector2(420, 300), 60.0)
+	await f(3)
+	ok(c.facing == 1, "一声接一声，被钉着来回扭头")
+	ok(c.beat.t - t0 < 0.1, "扭头看的时候时间表还在走")
+	ok(await until(func(): return c.peek <= 0.0, 1.5), "看个没完")
+	await f(2)
+	ok(c.facing == -1 and c.state == c.CALM and absf(c._x - 470.0) < 0.5 and law.whistles == 0, "看完没回去做自己的事")
+	law.noise(Vector2(520, 300), 60.0)
+	ok(c.peek <= 0.0, "几秒里又看了一次")
+	await until(func(): return c._bored <= 0.0, 8.0)
+	law.noise(Vector2(640, 300), 60.0)
+	law.noise(Vector2(470, 200), 60.0)
+	law.noise(Vector2(470, 404), 60.0)
+	ok(c.peek <= 0.0, "太远的、隔一层的也听见了")
+	# 走着的一组：听见的停下，同伴跟着停，看完两个人还隔 34
+	await wind_to("一队甲", c.WALK)
+	var m := who("一队甲")
+	var n := who("一队乙")
+	law.noise(m.position + Vector2(40, -1), 60.0)
+	var at: float = m._x
+	await f(40)
+	ok(absf(m._x - at) < 0.5 and absf(m._x - n._x - 34.0) < 0.5, "巡逻的没停，或者散了")
+	await f(60)
+	ok(m.state == m.CALM and absf(m._x - n._x - 34.0) < 0.5 and absf(m._x - at) > 1.0, "看完没接着走")
+	# 她就在响的那边、没躲：照样看见
+	await fresh("noon", 530)
+	c = who("查人的")
+	await wind_to("查人的", c.HOLD)
+	law.noise(Vector2(520, 300), 60.0)
+	ok(await until(func(): return c.state == c.NOTICE, 0.5), "扭头看了却没看见她")
+	# 睡着的不理
+	await fresh("afternoon", 100)
+	c = who("查人的")
+	await until(func(): return c.step == c.NAP, 3.0)
+	law.noise(Vector2(500, 300), 200.0)
+	await f(5)
+	ok(c.step == c.NAP and c.peek <= 0.0, "睡着的被响声弄醒了")
+	print("LAW 响声 测完")
+
 func _sight() -> void:
+	await _noise()
 	await fresh("noon", 100)
 	ok(law.police().map(func(o): return o.id).size() >= 3 and who("查人的") != null and who("一队甲") != null, "晌午该有查人的和一队 %s" % [law.police().map(func(o): return o.id)])
 	var c := who("查人的")
@@ -350,7 +402,10 @@ func _look_pair() -> void:
 	var hand := o.position + Vector2((h[0] - 36) * o.facing, h[1] - 64)
 	var her := p.position + Vector2((g[0] - 48) * p.facing, g[1] - 60)
 	pairs["%s%d" % [at[0], o.facing]] = int(pairs.get("%s%d" % [at[0], o.facing], 0)) + 1
-	if hand.distance_to(her) > 0.6 or look.frame != int(a.frames[i]) or p.facing != o.facing or absf(p.position.y + 1.0 - o.position.y) > 1.1:
+	# 坡上：她的脚照着自己脚下的地挪了几像素（law._settle），按挪过的比；最多 4 像素
+	var dy: float = law._settle(o, p.position.x)
+	hand.y += dy
+	if hand.distance_to(her) > 0.6 or look.frame != int(a.frames[i]) or p.facing != o.facing or absf(p.position.y + 1.0 - o.position.y - dy) > 1.1:
 		ok(false, "拖着的两张图没对上 %s 手 %s 她 %s 帧 %d/%d" % [at, hand, her, look.frame, a.frames[i]])
 
 func _loot() -> void:
@@ -689,7 +744,7 @@ func _town() -> void:
 		if c == null: continue
 		ok(c.act == k[2] and absf(c._x - o0.x - k[1]) < 170.0, "%s 不在该在的地方 %s %.0f" % [k[0], c.act, c._x - o0.x])
 		ok(absf(c.position.y - 1.0 - o0.y - (343.0 if k[0] == "noon" else 404.0)) < 8.0, "%s 站错了层 %.0f" % [k[0], c.position.y - o0.y])
-	ok(law.tables.size() == 1 and law.outs.size() == 1 and law._flags.size() == 1 and law._indoor_seats.size() == 1, "桌子、落点、旗子、屋里的凳子不对 %s" % [[law.tables.size(), law.outs.size(), law._flags, law._indoor_seats]])
+	ok(law.tables.size() == 2 and law.outs.size() == 2 and law._flags.size() == 9 and law._indoor_seats.size() == 1, "桌子、落点、旗子、屋里的凳子不对 %s" % [[law.tables.size(), law.outs.size(), law._flags, law._indoor_seats]])
 	# 晌午：真的按键进屋、爬上楼、走到他跟前站着，再从他面前走过去
 	await fresh("noon", o0.x + 1100.0, o0.y + 408.0)
 	await tap("up")
@@ -796,8 +851,8 @@ func _put(id: String, x: float, facing: int) -> Node2D:
 	c._stand()
 	return c
 
-## 她站在 x，警察站在 cops（[名字, 在哪, 朝哪]）。被看见以后等 r 秒，往右冲，离面前的警察 leap 像素时起跳（0 = 不跳）；ladder：到了梯子就爬
-func _dash(x: float, cops: Array, r: float, leap: float, ladder := false) -> bool:
+## 她站在 x，警察站在 cops（[名字, 在哪, 朝哪]）。被看见以后等 r 秒，往右冲，离面前的警察 leap 像素时起跳（0 = 不跳；away = 往左跑到墙根）；ladder：到了梯子就爬
+func _dash(x: float, cops: Array, r: float, leap: float, ladder := false, away := false) -> bool:
 	await fresh("noon", x)
 	law.truce = 99.0
 	var on: Array = []
@@ -809,7 +864,7 @@ func _dash(x: float, cops: Array, r: float, leap: float, ladder := false) -> boo
 	if not await until(func(): return on.any(func(o): return o.state != o.CALM), 3.0): return true
 	await f(roundi(r * 60.0))
 	var quiet := 0
-	p.sim = {"right": true, "run": true}
+	p.sim = {"left" if away else "right": true, "run": true}
 	for i in 480:
 		if law.carrying != null: break
 		if leap > 0.0 and c._x > p.position.x and c._x - p.position.x < leap: p.sim["jump"] = true
@@ -828,6 +883,25 @@ func _trap() -> void:
 	var a := "查人的"
 	var b := "一队甲"
 	var rows := []
+	if kind == "晚跳":                     # 他已经要追过来了，再跳过他头顶
+		for d in [60, 80, 125]:
+			var line := ""
+			for r in [1.2, 1.5, 1.7, 2.0]:
+				var ways := ""
+				for leap in [80.0, 95.0, 110.0, 130.0, 160.0]: if await _dash(68.0, [[a, 68.0 + d, -1]], r, leap): ways += "跳%d " % leap
+				line += "  %.1f秒:%s" % [r, ways if ways != "" else "×"]
+			print("LAW 困 死路晚跳，离他 %d" % d, line)
+	if kind == "多宽":                     # 身后留多长，光往回跑就甩得掉
+		for d in [40, 80, 125]:
+			var line := ""
+			for r in [0.3, 0.6, 1.0, 1.4]:
+				var need := -1
+				for w in range(20, 420, 20):
+					if await _dash(8.0 + w, [[a, 8.0 + w + d, -1]], r, 0.0, false, true):
+						need = w
+						break
+				line += "  %.1f秒动身:%d" % [r, need]
+			print("LAW 困 身后要多长，离他 %d" % d, line)
 	for d in [40, 80, 125]:
 		if kind == "梯子": for far in [50, 150]: rows.append(["梯子在他身后 %d，她离他 %d" % [far, d], 300.0 - far - d, [[a, 300.0 - far, -1]], true])
 		if kind == "死路": for w in [10, 60]: rows.append(["身后 %d 是墙，她离他 %d" % [w, d], 8.0 + w, [[a, 8.0 + w + d, -1]], false])
@@ -844,3 +918,181 @@ func _trap() -> void:
 				if await _dash(k[1], k[2], r, leap, k[3]): ways += "冲" if leap == 0.0 else "跳%d" % leap
 			line += "  %.1f秒:%s" % [r, ways if ways != "" else "×"]
 		print("LAW 困 ", k[0], line)
+
+# ---------------------------------------------------------------- 真的集市
+const DUTY := {                          # 每一段该有谁、在哪一块、在哪一段路上、在做什么
+	"morning": [["桥头查人的", "sand_ji_s1", 1118, 1118, "sit"], ["鼓楼查人的", "sand_ji_s3", 345, 345, "stand"], ["西街巡逻甲", "sand_ji_s2", 20, 640, "walk"], ["西街巡逻乙", "sand_ji_s2", 20, 640, "walk"]],
+	"noon": [["桥头查人的", "sand_ji_s1", 1118, 1118, "nap"], ["鼓楼查人的", "sand_ji_s3", 345, 345, "busy"]],
+	"afternoon": [["桥头查人的", "sand_ji_s1", 1118, 1118, "sit"], ["鼓楼查人的", "sand_ji_s3", 345, 345, "stand"], ["西街巡逻甲", "sand_ji_s2", 20, 640, "walk"], ["西街巡逻乙", "sand_ji_s2", 20, 640, "walk"],
+		["东街巡逻甲", "sand_ji_s3", 605, 1085, "walk"], ["东街巡逻乙", "sand_ji_s3", 605, 1085, "walk"]],
+	"evening": []}
+
+## 街面在 x 处多高：从卖罐子的脚下顺着地走过去，不会认成棚顶
+var _line := Callable()
+func _street(x: float) -> float:
+	if not _line.is_valid():
+		var o: Vector2 = main.people.corner("sand_ji_s2")
+		_line = main.area.ground_line(o + Vector2(244, 601))
+	return _line.call(x)
+
+func _market() -> void:
+	var on_duty: int = main.people.cast.filter(func(c): return c.kind == "police").size()
+	print("LAW 集市 一开始在册 ", on_duty)
+	# 正等着重画的时候换时段：旧的桌子不能再画一次（会刷一串「Drawing is only allowed」，日志里有 ERROR 就算没过）
+	for part in DUTY:
+		for n in [law._desks, law._icons, law._indoor]: if is_instance_valid(n): n.queue_redraw()
+		main.set_part(part)
+		await f(3)
+	for part in DUTY:
+		await fresh(part, main.people.corner("sand_ji_s2").x + 900.0, _street(main.people.corner("sand_ji_s2").x + 900.0))
+		var names: Array = main.people.cast.filter(func(c): return c.kind == "police" and str(c.spec.area).begins_with("sand_ji")).map(func(c): return c.spec.id)
+		var want: Array = DUTY[part].map(func(d): return d[0])
+		names.sort()
+		want.sort()
+		ok(names == want, "%s 集市该有 %s，现在 %s" % [part, want, names])
+		for d in DUTY[part]:
+			var o: Vector2 = main.people.corner(d[1])
+			var x: float = o.x + (d[2] + d[3]) / 2.0
+			await fresh(part, x, _street(x))
+			law.truce = 99.0
+			ok(await until(func(): return who(d[0]) != null, 3.0), "%s %s 没上场" % [part, d[0]])
+			var c := who(d[0])
+			if c == null: continue
+			ok(c._x >= o.x + d[2] - 40.0 and c._x <= o.x + d[3] + 40.0 and c.act == d[4], "%s %s 在 %.0f，%s" % [part, d[0], c._x - o.x, c.act])
+			ok(absf(c.position.y - 1.0 - _street(c._x)) < 2.0, "%s %s 没站在街面上，差 %.0f" % [part, d[0], c.position.y - 1.0 - _street(c._x)])
+			if part == "afternoon": print("LAW 集市 %s 能走 %.0f～%.0f，街面 %.0f" % [d[0], c.bounds.x - o.x, c.bounds.y - o.x, c.position.y - o.y])
+	await _folk()
+	print("LAW 集市的警察 测完")
+
+## 居民反复上下场：换时段十轮，再走远走回来六趟，节点和孤儿节点（造了没挂上的）都不涨；坐着的人有小凳，跟着他一起放掉
+func _folk() -> void:
+	var here: float = main.people.corner("sand_ji_s2").x + 400.0
+	var far: float = main.people.corner("sand_ji_s5").x + 300.0
+	var count := func() -> Array: return [int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))]
+	await fresh("noon", here, _street(here))
+	var sat: Array = main.residents.filter(func(r): return r.spec.has("seat"))
+	ok(sat.size() >= 2 and sat.size() < main.residents.size() and main.residents.all(func(r): return r.has_node("Seat") == r.spec.has("seat")), "该坐的没有小凳，或者站着的也有")
+	var stools: Array = sat.map(func(r): return r.get_node("Seat"))
+	for turn in ["换时段", "走远再回来"]:
+		var was := []
+		var times := 0
+		for i in (11 if turn == "换时段" else 7):
+			if turn == "换时段": for part in ["afternoon", "evening", "morning", "noon"]:
+				main.set_part(part)
+				times += main.residents.size()
+				await f(2)
+			else:
+				var old: Array = main.residents.duplicate()
+				for x in [far, here]:
+					p.place(Vector2(x, _street(x) - 1.0))
+					main.snap_cam()
+					await f(20)
+				times += old.filter(func(r): return not is_instance_valid(r)).size()
+			await f(20)
+			if i == 0: was = count.call()              # 第一轮不算：有些东西头一次用才造
+		var now: Array = count.call()
+		ok(times > 20, "%s：居民没怎么上下场，只有 %d 人次" % [turn, times])
+		ok(now[0] <= was[0] and now[1] <= was[1], "%s：上下场 %d 人次，节点 %d → %d，孤儿节点 %d → %d" % [turn, times, was[0], now[0], was[1], now[1]])
+		print("LAW 居民%s %d 人次：节点 %d → %d，孤儿节点 %d → %d" % [turn, times, was[0], now[0], was[1], now[1]])
+	ok(stools.all(func(q): return not is_instance_valid(q)), "人走了小凳还在")
+
+## 三个摊子：晌午街上没有巡逻，各走近、开包，偷到两件就收手（一整轮在试手场地里测过了）
+func _rob() -> void:
+	for owner in ["jar_seller", "cloth_seller", "greens_seller"]:
+		await fresh("noon", main.people.corner("sand_ji_s2").x + 300.0, _street(main.people.corner("sand_ji_s2").x + 300.0))
+		var s: Dictionary = law.stalls.filter(func(q): return q.owner == owner)[0]
+		p.place(Vector2(s.stand - 12.0, _street(s.stand - 12.0) - 1.0))
+		main.snap_cam()
+		await f(20)
+		ok(main.word("hint_stall") in main.hint_text(), "%s 摊前没提示" % owner)
+		var man: Array = main.residents.filter(func(r): return absf(r.position.x - s.at) < 4.0)
+		ok(man.size() == 1, "%s 摊后面没有人" % owner)
+		await tap("interact")
+		ok(await until(func(): return law.talk != null and law.talk._st == "pick", 6.0), "%s 走不到摊前，在 %s" % [owner, p.position])
+		if law.talk == null: continue
+		law.talk.choose(1)
+		ok(await until(func(): return law.game != null and law.game.mode == "play", 6.0), "%s 包没打开" % owner)
+		var g: Control = law.game
+		if g == null: continue
+		ok(g._talk == g.talk_of(owner) and g._talk.has("liar") and g._items.size() > 0, "%s 的问答或者货不对" % owner)
+		g._auto = true
+		ok(await until(func(): return g._took.size() >= 2 or g.mode == "result", 60.0) and g._took.size() > 0, "%s 什么都没偷到" % owner)
+		for id in g._took: ok(law.eco.count_stolen(id) > 0, "%s 的 %s 没记成偷来的" % [owner, id])
+		if g.mode != "result": g._finish("end_quit")
+		ok(await until(func(): return g.mode == "result", 5.0), "%s 收手没停" % owner)
+		print("LAW 集市 %s 偷到 %s" % [owner, g._took])
+		await f(40)
+		g._go_back()
+		ok(await until(func(): return law.game == null and not main.busy, 4.0) and not p.frozen, "%s 偷完回不到街上" % owner)
+	print("LAW 集市的摊子 测完")
+
+func _pinch() -> void:
+	# 每个能抓人的地方：偷了东西被抓 → 送到桥头 → 东西在桥头桌上，趁他睡着拿回来
+	for k in [["西街巡逻甲", "afternoon"], ["东街巡逻乙", "afternoon"], ["鼓楼查人的", "afternoon"], ["桥头查人的", "afternoon"], ["桥头查人的", "noon"]]:
+		var d: Array = DUTY[k[1]].filter(func(q): return q[0] == k[0])[0]
+		var o: Vector2 = main.people.corner(d[1])
+		var x: float = o.x + (d[2] + d[3]) / 2.0
+		await fresh(k[1], x, _street(x))
+		law.truce = 99.0
+		await until(func(): return who(k[0]) != null, 3.0)
+		var c := who(k[0])
+		p.place(Vector2(c._x + 30.0 * c.facing, _street(c._x + 30.0 * c.facing) - 1.0))
+		main.snap_cam()
+		_loot()
+		law.catch_her(c)
+		var w := await _smooth_until(func(): return law.carrying == null, 9.0)
+		ok(w[0] < 9.0 and w[1] < 9.0 and w[2] < 0.12, "%s 抓走时画面跳了：镜头 %.1f 人 %.1f 土色 %.2f" % [k[0], w[0], w[1], w[2]])
+		var out: Dictionary = law.out_of("集市主街")
+		ok(absf(p.position.x - out.at.x) < 3.0 and absf(p.position.y - out.at.y) < 6.0 and not p.frozen and not main.busy, "%s 没送到桥头外面，在 %s，该在 %s" % [k[0], p.position, out.at])
+		ok(main.area.stream.is_on(main.area.stream.block_at(p.position + Vector2(0, -10))), "%s 送到的地方图还没到" % k[0])
+		var t: Dictionary = law.table_of("集市主街")
+		ok(law.eco.on_table(t.key) == {"jar": 1, "clay_bowl": 1, "salt": 1}, "%s 桌上不对 %s" % [k[0], law.eco.on_table(t.key)])
+		await f(300)
+		ok(law.carrying == null and p.state == "ground", "%s 放下以后又出事了" % k[0])
+		if k[1] != "noon": continue
+		# 晌午他在桌子后面睡：走过去按键拿，一件件拿光，他不醒
+		await until(func(): return who(k[0]) == null or who(k[0]).state == c.CALM, 60.0)
+		p.place(Vector2(t.rect.position.x - 8.0, _street(t.rect.position.x - 8.0) - 1.0))
+		main.snap_cam()
+		await f(20)
+		ok(main.word("hint_table") in main.hint_text(), "桥头桌边没提示")
+		for i in 3:
+			await tap("interact")
+			await f(60)
+		ok(law.eco.on_table(t.key).is_empty() and law.whistles == 0, "没拿光 %s，吹哨 %d" % [law.eco.on_table(t.key), law.whistles])
+	print("LAW 集市被抓 测完")
+
+var _seen_log := {}
+var _met := {}                           # 走这一趟时，每个警察离她最近的时候横着差多远
+var _watching := false
+func _watch(tag: String) -> void:
+	_watching = true
+	while _watching:
+		for o in law.police():
+			_met[o.id] = minf(_met.get(o.id, INF), absf(o.position.x - p.position.x))
+			if o.state != o.CALM: _seen_log["%s 被%s看见" % [tag, o.id]] = p.position.round()
+		await f(1)
+
+## 三条路带着警察走：借 town_selftest.gd 的走法（中间不许踩街面）。只走下午：下午人最多，早上那几个人下午也在同样的地方
+func _jiway(i: int) -> void:
+	var t: Node = load("res://scripts/town_selftest.gd").new()
+	main.add_child(t)
+	t.set("main", main)
+	t.p = p
+	t.look = look
+	t.town = main.area.town
+	t.slice = Vector2i(i, 3)
+	for part in ["afternoon"]:
+		main.set_part(part)
+		law.truce = 0.0
+		var tag: String = "%s %s" % [part, t.WAYS.keys()[i]]
+		_met.clear()
+		_watch(tag)
+		await t._ways()
+		_watching = false
+		await f(2)
+		# 每个该在岗的都真的从他脚下（头顶）过去了，不然「没被看见」不算数
+		for d in DUTY[part]: ok(_met.get(d[0], INF) < 60.0, "%s 没从%s那儿经过 %s" % [tag, d[0], _met])
+		ok(law.whistles == 0 and law.caught_n == 0, "%s 吹了 %d 次哨，抓了 %d 次" % [tag, law.whistles, law.caught_n])
+	ok(_seen_log.is_empty(), "走着走着被看见了 %s" % _seen_log)
+	print("LAW 集市 ", t.WAYS.keys()[i], " 带着警察走通")

@@ -30,6 +30,7 @@ func build(a: Node2D, path: String) -> void:
 	spec = JSON.parse_string(FileAccess.get_file_as_string(path))
 	name = "Crowd"
 	for b in area.book.blocks: if b.id == spec.block: at = b.rect.position
+	position = at
 	z_index = area.chen_z - int(area.town.Z.player) + int(area.town.Z.out_folk) - 1
 	var m := ShaderMaterial.new()
 	m.shader = Shader.new()
