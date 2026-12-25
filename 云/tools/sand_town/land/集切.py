@@ -29,3 +29,9 @@ def check():
         if off or buried: bad.append(f"{p['a']}~{p['b']} {p['kind']} 没踩着 {off} 列，埋住 {buried} 列")
     U = M | LO; g = np.round(ground(np.arange(7200, 12800.))) - 168; hole_ = ~U & (np.arange(1640)[:, None] > g[None] + 2); print('走线查了', n, '条；地底下漏空', int(hole_.sum())); print('不过', len(bad)); [print(' ', b) for b in bad] if bad else print('全过')
 if __name__ == '__main__': A = sys.argv[1]; A == '切' and cut(); check()
+def 东栏():
+    """最东头那 100 格（sand_lan_dong，左上角 = 集市坐标 (12800, 678)）：本来是老土坑的土，接过来有一条竖缝。用集市自己的土往东多画一截；哪儿是实的照旧。"""
+    f = CLOUD / 'art/sand_town/逆光/陶瓦镇/sand_lan_dong/main.png'; o = CLOUD / 'art/sand_town/地面_新/打磨前/陶瓦镇/sand_lan_dong/main.png'
+    if not o.exists(): o.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(f, o)
+    a = np.array(Image.open(o).convert('RGBA')); B = Board(12740, Y0, 240, Y1 - Y0); land(B); q = B.a[678 - Y0:678 - Y0 + a.shape[0], 60:160]; k = (a[..., 3] > 0) & (q[..., 3] > 0); print('东栏：没补上的格', int(((a[..., 3] > 0) & ~k).sum())); a[k, :3] = q[k][:, :3]; Image.fromarray(a).save(f)
+if __name__ == '__main__' and sys.argv[1] == '东栏': 东栏()

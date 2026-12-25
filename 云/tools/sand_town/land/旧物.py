@@ -59,9 +59,11 @@ def 箱(u, v, r, X, Y, w=62, h=46):
     m = (np.abs(u) < w / 2) & (np.abs(v) < h / 2) & ~((u > 6 + 4 * wave(v, 5, 81)) & (v < -9 + 5 * wave(u, 6, 82) - .3 * (u - 20))); k = np.floor((v + h / 2) / 9.3); f = np.mod(v + h / 2, 9.3); l = .325 + (cellrand(k, 1, 83) - .5) * .04 - .055 * (f < 1.2) + .03 * ((f >= 1.2) & (f < 2.4)) - .02 * (bn(X, Y, 15, 3, 84) > .3)
     for a in (-25, 25): b = np.abs(u - a) < 3.2; l = np.where(b, .375 - .06 * (u - a > 2), l)
     q = np.abs(v + .62 * u) < 3; l = np.where(q & (np.abs(u) < 22), .355 - .05 * (v + .62 * u > 1.8), l); return m, l, WOOD
-def 埋(B, clip, f, x, y, seed, tilt=0., eat=.5, sink=.045, flip=1, scale=1., up=0.):
-    """把一样东西埋进土里。eat 边上让土咬掉多少，sink 下半截暗下去多少。"""
+def 埋(B, clip, f, x, y, seed, tilt=0., eat=.5, sink=.045, flip=1, scale=1., up=0., 实=0.):
+    """把一样东西埋进土里。eat 边上让土咬掉多少，sink 下半截暗下去多少。实 有多立体：左上受光、右下背光，边上压一圈影子。"""
     r = np.random.default_rng(seed); W, c = win(B, clip, x - 125, y - 100, x + 125, y + 100); X, Y = W.X, W.Y; dx, dy = X - x, Y - y; u, v = (dx * math.cos(tilt) + dy * math.sin(tilt)) * flip / scale, (-dx * math.sin(tilt) + dy * math.cos(tilt)) / scale; m, l, pal = f(u, v, r, X, Y); hh = np.abs(dy[m]).max(); s = np.clip(dy / hh, -1, 1)
+    if 实:
+        g = np.asarray(Image.fromarray(m.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(2.2)), float) / 255; e = np.roll(np.roll(g, -2, 0), -2, 1) - np.roll(np.roll(g, 2, 0), 2, 1); l = .305 + (l - .305) * (1 + .7 * 实) + 实 * np.round(np.clip(e, -.8, .8) * 5) / 5 * .115; q = c & ~m; dim(W, q & grow(m, 5) & (np.roll(np.roll(m, 5, 0), 4, 1) | np.roll(m, 3, 0)), .040 * 实)
     n = bn(X, Y, 25, 13, seed) + .4 * bn(X, Y, 7, 5, seed + 1); m = m & c & ~(n > 1.05 - eat * .75 * np.clip(s + .55, 0, 1.4)); out = c & ~m; near = grow(m, 3) & out; dim(W, near & (np.roll(np.roll(m, 3, 0), 2, 1) | (dy > 0)), .026); soil = soilL(W); l = l + up - sink * np.clip(s, 0, 1) + .010 * (bn(X, Y, 17, 9, seed + 2) > .35); k = np.round(np.clip((s - .25) / .75 + .3 * n, 0, .75) * 4) / 4; l = l + (np.minimum(soil + .012, l) - l) * k; L(W, m, np.maximum(l, .205), pal, 0)
 if __name__ == '__main__':
     B = Board(0, 0, 1000, 560); L(B, B.flat | True, .235 + .012 * (bn(B.X, B.Y, 90, 12, 5) > .1), EARTH); c = B.flat | True

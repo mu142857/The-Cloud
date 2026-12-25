@@ -115,7 +115,7 @@ for first in read(NEW / "层.json")["层"]:
             new["layers"].append({"name": "河谷", "pic": pic, "speed": [vx, vy], "at": [round(gorge["屏"][0] + (cx + 2060) * vx), round(gorge["屏"][1] + (cy - 181) * vy)], "size": size, "from": HIDE})
         if l["名"] == "远坡_集":
             # 赶集路尽头远处那座小集市，立在平地上，整座裁出来自己一层（位置一格没动）。镜头走过 HIDE 它就不画了，那时近处起的沙正好盖住它；
-            # 不裁的话真集市已经到眼前，它还在后头。近沙 = 沙墙那张左右翻过来，画在远坡和近坡中间
+            # 不裁的话真集市已经到眼前，它还在后头。近沙 = 沙墙那张（高的那头在右，正对着塔），画在远坡和近坡中间
             box = (3196, 0, 3556, 208)
             town_ = Image.new("RGBA", (box[2] - box[0], box[3] - box[1]))
             for q in new["layers"][-2:]:
@@ -123,9 +123,9 @@ for first in read(NEW / "层.json")["层"]:
                 town_.alpha_composite(im.crop(r)); im.paste((0, 0, 0, 0), (max(r[0], 0), max(r[1], 0), min(r[2], im.width), min(r[3], im.height))); q["pic"] = save(im, f"远新/{q['name']}_没有集市"); used.discard(f)
             c = town_.getbbox()
             new["layers"].append({"name": "小集市", "pic": save(town_.crop(c), "远新/小集市"), "speed": l["速"], "at": [box[0] + c[0], box[1] + c[1]], "size": [c[2] - c[0], c[3] - c[1]], "until": HIDE})
-            sky_layer("近沙", "沙墙", 起=4600, 翻=True, 只在="地上")
+            sky_layer("近沙", "沙墙", 起=4540, 只在="地上")
             sky["图"]["近沙"]["速"] = new["layers"][-1]["speed"] = [.4, .2]
-            sky["走法"]["地上"]["近沙高"] = [[4660, 190], [4880, -90], [5000, -90], [5320, 190]]
+            sky["走法"]["地上"]["近沙高"] = [[4540, 190], [4630, 40], [4720, -60], [4880, -125], [5100, -125], [5340, 190]]          # 4720 以前就要高过集市的塔：塔 4752 才进画面，晚了就露个塔顶飘在沙上；5100 以前不能落，河谷的左边那时还在画面里
 (ROOT / "data/sky.json").write_text(json.dumps(sky, ensure_ascii=False, indent=1))
 parts = read(NEW / "件.json")
 parts = parts["件"] + [c | {"淡": True} for c in parts["件_跟着淡"]]      # 后一份属于远处的小集市，跟着「沙尘」一起淡
@@ -302,7 +302,7 @@ for n, p in ji.PIECE.items():
     im = Image.open(ji.THINGS / f"{n}.png").convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
     if p["层"] == "前景":
         lo, hi = [None if v is None else v - ji.CORNER[1] for v in p["镜y"]]
-        fy = [*((lo, lo + 20) if lo is not None else (-9999, -9998)), *((hi - 20, hi) if hi is not None else (9998, 9999))]
+        fy = [*((at[1], max(lo, at[1] + 14)) if lo is not None else (-9999, -9998)), *((hi - 20, hi) if hi is not None else (9998, 9999))]
         a = np.asarray(im)[..., 3] > 0
         if a[0].any() and lo is not None: assert lo >= at[1], n
         if a[-1].any() and hi is not None: assert hi <= at[1] + im.height - 270, n
@@ -351,6 +351,31 @@ for n, d, q in parts:
 hot, shop = Image.open(HOUSE / "mian/热气_动.png").convert("RGBA"), read(HOUSE / "mian/说明.json")
 assert hot.size == (shop["画布"][0] * 8, shop["画布"][1]), hot.size
 moving("热气", [hot.crop((i * shop["画布"][0], 0, (i + 1) * shop["画布"][0], hot.height)) for i in range(8)], "新/镇/面铺_热气", shop["at"], ["main", 10], **home("mian"))
+# 傍晚：光柱变橙了（sun.gd），它落在地上、水上的那块亮是画死在图里的，还是晌午的白。把那几块照光柱的颜色改好，单独一张盖上去，eve = 天黑几成就露几成（stream.gd）
+def evening():
+    from scipy.ndimage import uniform_filter
+    air, tint = read(ROOT / "data/air_new.json"), read(ROOT / "data/sun.json")["时段"]["evening"]["柱光"]
+    deep, lamps = np.array(air["时段"]["evening"]["地下色"]), [q for s in read(ROOT / "data/sun/taowa.json")["块"].values() for q in s.get("灯", []) if q[2] < 80]
+    land = [(Image.open(p), b["at"], b["id"]) for b in read(ROOT / "data/maps/sand.json")["blocks"] if (p := ROOT / f"art/newlook/areas/{b['id']}/main.png").exists()]
+    for s in [w for w in wide if w["layer"] == "光柱" and min(w["size"]) > 8]:
+        x, y, w, h = s["at"][0] - 60, s["at"][1] - 20, s["size"][0] + 120, s["size"][1] + 60
+        X, Y = np.meshgrid(np.arange(w) + x, np.arange(h) + y); sun = np.zeros((h, w)); sun[20:-40, 60:-60] = np.asarray(Image.open(ROOT / s["pic"][6:]).convert("RGBA"))[..., :3].any(-1)
+        for u, v, r, _ in lamps: sun[np.hypot(X - u, (Y - v) * 1.1) < 60] = 0
+        sun = np.floor(np.clip(uniform_filter(sun, (45, 61)) * 6, 0, 1) * 4) / 4                    # 光柱边上往外几步慢慢没有
+        if s["at"][1] > -700: sun *= Y > np.interp(X, *zip(*air["地下"])) + 21                       # 地面以上的归别的颜色管
+        def fix(a, sun=sun):
+            c = a[..., :3].astype(float); lit = np.clip((c @ [.3, .59, .11] - 105) / 45, 0, 1) * sun * (a[..., 3] > 0); dark = np.minimum(c, [88, 36, 32])
+            out = a.copy(); new_ = dark + (c - dark) * np.array(tint) / deep; out[..., :3] = np.round(c + (np.minimum(new_, c) - c) * lit[..., None]); out[lit <= 0] = 0; return out
+        for im, at, blk in land:
+            r = (x - at[0], y - at[1], x - at[0] + w, y - at[1] + h)
+            if r[2] <= 0 or r[3] <= 0 or r[0] >= im.width or r[1] >= im.height: continue
+            out = Image.fromarray(fix(np.asarray(im.convert("RGBA").crop(r)))); b = out.getbbox()
+            if b: wide.append({"layer": "光落地_晚", "pic": save(out.crop(b), f"新/晚/地_{Path(s['pic']).stem[3:]}_{blk[5:]}"), "at": [x + b[0], y + b[1]], "size": [b[2] - b[0], b[3] - b[1]], "over": ["main", 1], "look": "new", "eve": True})
+    for q in [q for q in wide if q["layer"] == "水"]:                                               # 水上的亮点子全是天光，整片改；灯底下那几点不动
+        n, (w, h) = q["cells"], q["size"]; X = np.arange(w) + q["at"][0]; sun = np.ones((h, w)) * (np.min([np.abs(X - u) for u, v, r, _ in lamps if abs(v - q["at"][1]) < 200] or [X * 0 + 999], 0) > 40)
+        im = Image.open(ROOT / q["pic"][6:]).convert("RGBA"); cells = [Image.fromarray(fix(np.asarray(im.crop((i * w, 0, (i + 1) * w, h))), sun)) for i in range(n)]
+        if any(c.getbbox() for c in cells): moving("水_晚", cells, f"新/晚/{Path(q['pic']).stem}", q["at"], ["main", 7], eve=True)
+evening()
 for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），之前要淡完。新前景上面查过了
     if w["over"][0] == "最前" and "solid" not in w: assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w
 

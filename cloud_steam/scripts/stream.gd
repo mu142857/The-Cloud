@@ -96,6 +96,11 @@ func _wide_tone(spec: Dictionary, night: float) -> Color:
 	var c := func(i: int) -> float: return lerpf(1.0, float(spec.dusk[i]) / float(lit[i]), night)
 	return Color(c.call(0), c.call(1), c.call(2))
 
+## 傍晚太阳光柱乘什么。水面的波光是光柱照出来的，跟它一起变；光柱自己归 sun.gd
+func _beam_tone() -> Color:
+	var c: Array = area.main.air.sun.spec["时段"]["evening"]["柱光"] if area.main.air.sun else [1, 1, 1]
+	return Color(c[0], c[1], c[2])
+
 ## 镜头左上角在 cam 时，这张图在哪
 static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
 	if w.ratio.x == 1.0: return w.at as Vector2
@@ -136,6 +141,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		if w.spec.has("when"):
 			if w.state != LOADING: w.open = move_toward(w.open, float(_wide_now(w.spec)), dt / OPEN)
 			w.a *= w.open
+		if w.spec.has("eve"): w.a *= night
 		var at := _wide_at(w, view.position) if w.state != OFF else Vector2.ZERO
 		if w.state != OFF and w.spec.has("solid"):
 			w.hiding = indoors or w.a > 0.0 and _in_the_way(w, at, faces)
@@ -147,7 +153,8 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		if w.ratio.x != 1.0: w.node.position = at
 		if w.spec.has("cells"): w.node.frame = _cell(w)
 		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec, night) if night > 0.0 else Color.WHITE
-		if w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.get("add", false):
+		elif w.spec.has("keep"): w.node.modulate = Color.WHITE.lerp(_beam_tone(), night)
+		if w.spec.has("eve") or w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.get("add", false):
 			w.node.modulate.a = w.a * w.cover
 			w.node.visible = w.node.modulate.a > 0.0
 

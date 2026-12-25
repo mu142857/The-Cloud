@@ -1,4 +1,4 @@
-"""集市老桥那批新图怎么贴：newlook_art.py、jing_make.py、src_check.py 共用。源图在 云/art/sand_town/逆光/集市/（桥、街面）和 沙漠房子/成品/集市/（摊子、棚、小物件，件.json）。
+"""集市老桥那批新图怎么贴：newlook_art.py、jing_make.py、src_check.py 共用。源图在 云/art/sand_town/逆光/集市/（桥、街面）、沙漠房子/成品/集市/（摊子、棚、小物件，件.json）和 逆光/集市小件/（桥底下的摊子、别的小物件，件.json）。
 画样张时从后往前是：cliff → 后排和房子（先后 60 以下）→ main → lower → 先后 60 起的 → 人。游戏里房子在 main 前面、lower 在 main 后面，改次序会牵动整颗星球，所以在图上动手，画面一个像素不差：
   flat()   main 里被 lower 压住的地方，换成 lower 的颜色（轮廓不动，地面高低表照量）
   under()  该在桥后头的（房子、檐布、绳子），被桥挡住的像素抠掉。写信的左上角让拱石盖住、茶馆的屋顶让露台盖住，都是这么来的"""
@@ -14,6 +14,8 @@ THINGS = ROOT / "../云/art/sand_town/沙漠房子/成品/集市"
 CORNER = (1960, 460)                                     # 集市.json 的坐标减这个 = 「槐树下」的坐标
 RECT = {b: tuple(q) for b, q in json.loads((LAND / "位置.json").read_text())["块"].items()}
 PIECE = json.loads((THINGS / "件.json").read_text())
+SMALL = ROOT / "../云/art/sand_town/逆光/集市小件"       # 桥底下的摊子、屋里和两头的小物件（sand-things），名字就是 id，件.json 写着哪一块、块里哪儿
+LITTLE = json.loads((SMALL / "件.json").read_text())
 SAME = {"鼓楼顶的木箱": "鼓楼_箱"}                      # 小物件在那边叫别的名字
 town = lambda at: [at[0] - CORNER[0], at[1] - CORNER[1]]
 SPAN = (min(q[0] for q in RECT.values()), min(q[1] for q in RECT.values()), max(q[0] + q[2] for q in RECT.values()), max(q[1] + q[3] for q in RECT.values()))

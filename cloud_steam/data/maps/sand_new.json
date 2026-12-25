@@ -1,5 +1,5 @@
 {
- "_comment": "新画面（main.newlook）才有的改动，叠在各块的 walk.json 上，旧画面一个数都不变。scripts/worldmap.gd 的 _fresh 和 tools/fresh.py 照同一套规则叠，改一边就改另一边。坐标和 walk.json 一样，从块的左上角算。houses / props = 挪到哪（写在 houses 里的那几栋才接新图，tools/newlook_art.py 照这里拷）；nodes = 点挪到哪、新加的点；drop = 去掉的点，连着它的路和 moves 一起去掉；paths = a、b 一样的换掉那条的 points，没有的加一条；moves = 加的；open_ends = 加的；props 的 lit = 光从哪栋屋顶的洞漏下来，补上就不亮了；layers = 换掉整串层（多了一张图、少了一张图的时候）；hide = 新画面里不要了的小物件（集市的摊子换成 sand_jing.json 里带 when 的大图了）。views = 哪间房的镜头框、露几成背景、街面比陶瓦镇低几像素（写法看 scripts/area.gd「一间房」）；people = world.json 里谁在这一段时间换个地方站",
+ "_comment": "新画面（main.newlook）才有的改动，叠在各块的 walk.json 上，旧画面一个数都不变。scripts/worldmap.gd 的 _fresh 和 tools/fresh.py 照同一套规则叠，改一边就改另一边。坐标和 walk.json 一样，从块的左上角算。houses / props = 挪到哪（写在 houses 里的那几栋才接新图，tools/newlook_art.py 照这里拷）；nodes = 点挪到哪、新加的点；drop = 去掉的点，连着它的路和 moves 一起去掉；paths = a、b 一样的换掉那条的 points，没有的加一条；moves = 加的；open_ends = 加的；props 的 lit = 光从哪栋屋顶的洞漏下来，补上就不亮了；layers = 换掉整串层（多了一张图、少了一张图的时候）；hide = 新画面里不要了的小物件（集市的摊子换成 sand_jing.json 里带 when 的大图了）；more = 只有新画面有的小物件，插在 after 那件后面（集市有五个摊子原来没有收摊的样子，旧画面没有图，所以不写进 walk.json）。views = 哪间房的镜头框、露几成背景、街面比陶瓦镇低几像素（写法看 scripts/area.gd「一间房」）；people = world.json 里谁在这一段时间换个地方站",
  "add": "res://data/maps/sand_lg.json",
  "blocks": {
   "sand_huaishu": {
@@ -127,8 +127,12 @@
    "props": {
     "糖铺的糖缸": {"at": [95, 578]}, "糖铺的柴": {"at": [146, 587]}, "罐子摊的大罐": {"at": [209, 565]},
     "罐子摊的小罐": {"at": [183, 579]}, "台阶口的花缸": {"at": [715, 540]}, "干果筐一": {"at": [795, 560]},
-    "干果筐二": {"at": [823, 562]}, "草席卷": {"at": [975, 556]}, "糖铺顶的糖罐": {"at": [121, 499]}
+    "干果筐二": {"at": [823, 562]}, "草席卷": {"at": [975, 556]}, "糖铺顶的糖罐": {"at": [121, 499]},
+    "摊_地上一块布": {"at": [489, 569]}
    },
+   "more": [
+    {"after": "摊_地上一块布", "id": "摊_地上一块布_收", "at": [514, 584], "zone": "street", "mimic": false, "when": ["morning", "noon", "evening"]}
+   ],
    "hide": ["摊_卖罐子的", "摊_卖罐子的_收", "摊_卖布的", "摊_干果", "摊_干果_收", "摊_修锁的", "摊_修锁的_收", "摊_草席", "布庄的布卷", "没卖掉的筐", "布摊的木箱", "布庄顶的布卷"]
   },
   "sand_ji_s3": {
@@ -156,14 +160,52 @@
   "sand_ji_s5": {
    "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}]
   },
+  "sand_ji_x1": {
+   "props": {
+    "摊_剃头": {"at": [1348, 190]},
+    "摊_剃头_收": {"at": [1349, 190]},
+    "摊_挂铺糖水": {"at": [1379, 26]},
+    "摊_挂铺糖水_收": {"at": [1380, 26]}
+   }
+  },
   "sand_ji_x2": {
-   "houses": {"xin": {"at": [154, -32]}}
+   "houses": {"xin": {"at": [154, -32]}},
+   "props": {
+    "摊_代写信的窗口": {"at": [211, 50]},
+    "摊_木廊里的面": {"at": [616, 158]},
+    "摊_木廊里的面_收": {"at": [616, 158]},
+    "摊_牛和羊": {"at": [136, 499]}
+   },
+   "more": [
+    {"after": "摊_代写信的窗口", "id": "摊_代写信的窗口_收", "at": [211, 57], "zone": "street", "mimic": false, "when": ["evening"], "fades": "xin"},
+    {"after": "摊_牛和羊", "id": "摊_牛和羊_收", "at": [165, 507], "zone": "street", "mimic": false, "when": ["afternoon", "evening"]}
+   ]
   },
   "sand_ji_x3": {
-   "houses": {"yao": {"at": [156, 90]}, "bie": {"at": [731, 423]}}
+   "houses": {"yao": {"at": [156, 90]}, "bie": {"at": [731, 423]}},
+   "props": {
+    "摊_草药担子": {"at": [466, 139]},
+    "摊_补鞋的": {"at": [726, 161]},
+    "摊_补鞋的_收": {"at": [724, 184]},
+    "摊_挂铺鸟笼": {"at": [947, 16]},
+    "摊_挂铺鸟笼_收": {"at": [947, 16]},
+    "摊_旧货布一": {"at": [257, 500]},
+    "摊_旧货布二": {"at": [371, 470]},
+    "摊_旧货布二_收": {"at": [371, 470]}
+   },
+   "more": [
+    {"after": "摊_草药担子", "id": "摊_草药担子_收", "at": [530, 140], "zone": "street", "mimic": false, "when": ["noon", "evening"]},
+    {"after": "摊_旧货布一", "id": "摊_旧货布一_收", "at": [286, 505], "zone": "street", "mimic": false, "when": ["morning"]}
+   ]
   },
   "sand_ji_x4": {
-   "houses": {"cha": {"at": [87, 106]}}
+   "houses": {"cha": {"at": [87, 106]}},
+   "props": {
+    "摊_缝补": {"at": [671, 198]},
+    "摊_缝补_收": {"at": [671, 198]},
+    "摊_船上拆的": {"at": [116, 473]},
+    "摊_船上拆的_收": {"at": [116, 473]}
+   }
   },
   "sand_ji_x5": {
    "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}]

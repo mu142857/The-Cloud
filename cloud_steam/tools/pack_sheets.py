@@ -6,6 +6,7 @@ json 原样拷，多写一项 cols（一行几格）。第 k 帧在第 k // cols
 顺带把偷东西用的图拷进来：art/items 的小图标、art/steal 里同名的大图、每个摊主一个文件夹的半身像。
 拷哪些：章鱼怪 → art/octo；data/world.json 的 patrols / residents 里 who 写到的人、所有 sand_* → art/patrol/<名字>。
 有 <名>_素.png 的（每人两张图）一起拷，格子排得一样。
+名字带 _old 的是谷底还在用的旧人形（豆子、缸婆），等谷底的人也换了就删。
 巡逻的人 json 里要有 eyes（格式见 scripts/patrol_look.gd）。"""
 import json
 import sys
@@ -90,7 +91,7 @@ folk |= {j.parent.name for j in SRC.glob("sand_*/sand_*.json") if j.stem == j.pa
 folk |= {j.parent.name for j in SRC.glob("empire_*/empire_*.json") if j.stem == j.parent.name and json.loads(j.read_text()).get("anims", {}).keys() & {"notice", "wave"}}
 for who in sorted(folk):
     if not (SRC / who / f"{who}.json").exists() and (ROOT / "art/patrol" / who / f"{who}.json").exists():
-        print(f"{who}: 还没有正式图，先用 tools/taowa_build.py 出的色块")
+        print(f"{who}: " + ("谷底留着用的旧样子（陶瓦镇已经换成外星居民），只存在新工程里" if who.endswith("_old") else "还没有正式图，先用 tools/taowa_build.py 出的色块"))
         continue
     pack(who, ROOT / "art/patrol" / who)
     if (SRC / who / "props.json").exists():                             # 他坐的凳子、桌子，单独的图

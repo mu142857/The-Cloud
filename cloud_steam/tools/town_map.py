@@ -74,10 +74,26 @@ def rise(x):
     L = json.loads((ROOT / "data/sky.json").read_text())["走法"]["地上"].get("抬", [[0, 0]]); L = [L[0], *L, L[-1]]
     if x <= L[0][0]: return L[0][1]
     return next((a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) for a, b in zip(L, L[1:]) if a[0] < x <= b[0]), L[-1][1])
-WORLD = [1.0, .8, .66]                                                          # 傍晚地上的东西乘什么：data/air_new.json 的 亮；远处照 data/sun.json 的 远、景
+AIR = json.loads((ROOT / "data/air_new.json").read_text()); EVE = AIR["时段"]["evening"]; WORLD = EVE["亮"]      # 傍晚地上的东西乘什么；远处照 data/sun.json 的 远、景
+BEAM = json.loads((ROOT / "data/sun.json").read_text())["时段"]["evening"]["柱光"]                                 # 傍晚太阳光柱、水面波光乘什么；灯照的不乘
 TINT = EVENING_ = bool(SHOT) and PART == "evening"
 def dim(t, c):
     return Image.merge("RGBA", [v.point(lambda e, k=k: min(255, round(e * k))) for v, k in zip(t.split()[:3], c)] + [t.getchannel("A")])
+def world(t, x, y):
+    """傍晚街上和地底下乘的不一样（地下色）：地底下从哪一行开始、分三档过去，算法和 scripts/air.gdshader 的 under 一样。x、y = 这张图在镇里的左上角"""
+    import numpy as np
+    a = np.array(t.convert("RGBA")); line = np.interp(np.arange(t.width) + x, *zip(*AIR["地下"])) if not DEEP else np.full(t.width, -9e4)
+    k = np.clip(np.floor((np.arange(t.height)[:, None] + y - line[None]) / 7) / 3, 0, 1)[..., None]
+    a[..., :3] = np.round(a[..., :3] * (np.array(WORLD) * (1 - k) + np.array(EVE["地下色"]) * k)); return Image.fromarray(a)
+def beam(t, w):
+    """傍晚的光柱：太阳的变橙，灯照的那几圈不变（art/sun 那张 A = 160 的是灯）"""
+    import numpy as np
+    a = np.array(t); lamp = np.zeros(a.shape[:2], bool)
+    for n, q in json.loads((ROOT / "art/sun/sheets.json").read_text()).items():
+        if "屋" in n or "水" in n or w["layer"] != "光柱": continue
+        x, y = q[0] - w["at"][0], q[1] - w["at"][1]; x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + q[2], t.width), min(y + q[3], t.height)
+        if x1 > x0 and y1 > y0: lamp[y0:y1, x0:x1] |= np.array(Image.open(ROOT / f"art/sun/{n}_光.png").convert("RGBA"))[y0 - y:y1 - y, x0 - x:x1 - x, 3] == 160
+    a[..., :3] = np.where(lamp[..., None], a[..., :3], np.round(a[..., :3] * np.array(BEAM))); return Image.fromarray(a)
 CAM = SHOT or [480, 199]                                                       # 整张图里背景的高低照镜头在下街时
 
 
@@ -193,6 +209,7 @@ def wides(im, slots, open_):
             x = w["at"][0] + d - int(d * s // 1)
         else: x = w["at"][0]
         t = Image.open(ROOT / w["pic"][6:]).convert("RGBA")
+        if "eve" in w and not TINT: continue
         if "sunny" in w and SHOT:
             import numpy as np
             L = json.loads((ROOT / "data/sky.json").read_text())["走法"]["地上"]["影浓"]; k = float(np.interp(CAM[0], *zip(*L)))
@@ -200,7 +217,8 @@ def wides(im, slots, open_):
         if "fade_y" in w and SHOT:
             u = lambda a, b: min(1, max(0, (CAM[1] - a) / (b - a))); g = lambda v: v * v * (3 - 2 * v); k = g(u(*w["fade_y"][:2])) * (1 - g(u(*w["fade_y"][2:])))
             if k < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * k)))
-        if TINT and not w.get("add"): t = dim(t, w.get("dusk") or ([.8, .58, .52] if s > 1 else [.94, .7, .62] if s < 1 else WORLD))
+        if TINT and w.get("add"): t = beam(t, w)
+        elif TINT: t = dim(t, w.get("dusk") or (EVE["近"] if s > 1 else [.94, .7, .62])) if "dusk" in w or s != 1 else world(t, w["at"][0], w["at"][1])
         if "cells" in w: k = w["sway"][w["start"] % len(w["sway"])] * w["size"][0]; t = t.crop((k, 0, k + w["size"][0], w["size"][1]))      # 会晃的前景：第一拍那格
         put(im, t, round(x) - X0, w["at"][1] - Y0, w.get("add"))
 
@@ -225,7 +243,9 @@ def whole(open_):
         if NEW:
             if n.startswith("props/") and n.endswith("_影"): return
             q = ROOT / "art/newlook" / f.relative_to(ROOT / "art"); f = q if q.exists() else f
-        if f.exists(): put(im, dim(Image.open(f).convert("RGBA"), WORLD) if TINT else Image.open(f).convert("RGBA"), b["x"] - X0 + round(at[0]), b["y"] - Y0 + round(at[1]))
+        if f.exists():
+            t = Image.open(f).convert("RGBA"); x, y = b["x"] + round(at[0]), b["y"] + round(at[1])
+            put(im, world(t, x, y) if TINT else t, x - X0, y - Y0)
     for n in ("cliff", "upper", "lower", "main"):
         if n == "main" and DEEP and NEW: gate(im, False)
         for b in B:
@@ -245,7 +265,7 @@ def whole(open_):
                 if NEW and inside: pic(b, f"props/{p.get('file', p['id'])}_光", p["at"])          # 照着光的样子，东西在原位就是这张
     def folk(inside):
         for s in P["residents"] + P["patrols"]:
-            if PART in s.get("when", [PART]) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): put(im, dim(person(s)[0], WORLD) if TINT else person(s)[0], *person(s)[1:])
+            if PART in s.get("when", [PART]) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): t, x, y = person(s); put(im, world(t, x + X0, y + Y0) if TINT else t, x, y)
     houses("屋身", "室内", "漏光")
     wides(im, [["main", 2]], open_); props(True); wides(im, [["main", 3]], open_); folk(True)
     if not open_: houses("前墙")

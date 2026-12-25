@@ -71,7 +71,11 @@ for blk, d in BLOCKS.items():
             if take(src, blk, f"props/{p['id']}", Image.open(src).size): lit.append(p["id"])
     for p in w["props"] if fair else []:               # 集市：屋里的照旧，外头的在 成品/集市/，摆哪儿照 件.json
         n = p.get("file", p["id"]); k = ji.SAME.get(n, n)
-        if p.get("house"):
+        if n in ji.LITTLE:
+            q = ji.LITTLE[n]
+            if [q["块"], q["本地"], q["时"]] != [blk, p["at"], p.get("when")]: bad.append(f"{n} 该是 {q}，现在是 {blk} 里 {p}")
+            if take(ji.SMALL / f"{n}.png", blk, f"props/{n}", q["大小"]): lit.append(n)
+        elif p.get("house"):
             if take(thing(n), blk, f"props/{n}"): lit.append(n)
         elif k in ji.PIECE:
             at = [ji.PIECE[k]["at"][i] - ji.RECT[blk][i] for i in (0, 1)]

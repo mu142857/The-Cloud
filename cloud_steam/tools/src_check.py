@@ -61,6 +61,7 @@ def direct():
         if blk in fresh.MORE: continue                      # 凉沟是几层压成一张的，归「一」
         fair = blk in ji.RECT                              # 集市：图过了一道手（jishi_art.py），照同样的手法过一遍再比
         if q.parts[1] == "houses": src = [ART / "沙漠房子/成品" / fresh.FOLDER.get((blk, q.parts[2]), q.parts[2]) / q.name]
+        elif q.parts[1] == "props" and fair and q.stem in ji.LITTLE: src = [ji.SMALL / q.name]
         elif q.parts[1] == "props" and fair and (ji.THINGS / f"{ji.SAME.get(q.stem, q.stem)}.png").exists(): src = [ji.THINGS / f"{ji.SAME.get(q.stem, q.stem)}.png"]
         elif q.parts[1] == "props": src = [ART / "沙漠房子/成品/屋里的东西" / q.name, *([where[q.stem]] if q.stem in where else []), ART / "逆光/小物件" / q.name, *sorted((ART / "逆光").glob(f"*/{blk}/props/{q.name}")), ART / "逆光/槐树下/props" / q.name]
         else: src = [*sorted((ART / "逆光").glob(f"*/{blk}/{q.name}")), *([ART / "逆光/槐树下" / q.name] if blk == "sand_huaishu" else []), ART / "逆光/标杆_碎瓦坡" / q.name]

@@ -133,6 +133,7 @@ static func _fresh(w: Dictionary, f: Dictionary) -> Dictionary:
 	for key in ["houses", "props"]:
 		for q in w.get(key, []): q.merge(f.get(key, {}).get(str(q.id), {}), true)
 	if f.has("hide"): w.props = w.props.filter(func(q): return not f.hide.has(str(q.id)))
+	for g in f.get("more", []): w.props.insert(w.props.find_custom(func(q): return str(q.id) == str(g.after)) + 1, g)
 	var gone: Array = f.get("drop", [])
 	w.paths = w.paths.filter(func(p): return not gone.has(p.a) and not gone.has(p.b))
 	for g in f.get("paths", []):

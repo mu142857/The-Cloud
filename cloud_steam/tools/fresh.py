@@ -32,6 +32,7 @@ def walk(block, new=False):
     for key in ("houses", "props"):
         for q in w[key]: q.update(f.get(key, {}).get(q["id"], {}))
     w["props"] = [q for q in w["props"] if q["id"] not in f.get("hide", [])]
+    for g in f.get("more", []): w["props"].insert(next(i for i, q in enumerate(w["props"]) if q["id"] == g["after"]) + 1, dict(g))
     gone = set(f.get("drop", []))
     keep = lambda q: q["a"] not in gone and q["b"] not in gone
     w["paths"] = [p for p in w["paths"] if keep(p)]
@@ -51,6 +52,7 @@ def faults(block):
     old = json.loads((ROOT / "art/areas" / block / "walk.json").read_text())
     bad += [f"{block} 没有 {n} 这个点，drop 写错了" for n in f.get("drop", []) if n not in old["nodes"]]
     bad += [f"{block} 的 props 里没有 {n}，hide 写错了" for n in f.get("hide", []) if n not in [q["id"] for q in old["props"]]]
+    bad += [f"{block} 的 more：{g['id']} 本来就有" for g in f.get("more", []) if g["id"] in [q["id"] for q in old["props"]]]
     for key in ("houses", "props"): bad += [f"{block} 的 {key} 里没有 {i}" for i in f.get(key, {}) if i not in [q["id"] for q in old[key]]]
     for p in w["paths"]:
         for n, at in ((p["a"], p["points"][0]), (p["b"], p["points"][-1])):

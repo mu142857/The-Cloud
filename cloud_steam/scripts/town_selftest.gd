@@ -356,6 +356,27 @@ func _newground() -> void:
 		ok(not (n in ["崖影", "树影", "剖影", "墙根"] or n.begins_with("屋影_") or n.contains("_影") and not n.begins_with("影_") and not str(w.path).contains("/渠/") or n.contains("_沉")), "旧影子 %s 还叠着" % n)
 		if n.begins_with("光柱") and not str(w.path).contains("/渠/"): beams += 1
 	ok(beams == 4, "镇上的光柱该有 4 张，有 %d" % beams)
+	# 傍晚：井口的光变橙，它落在地上、水上的那块亮跟着换成橙的那张；天亮了收掉
+	var eve: Array = s.wides.filter(func(w): return w.spec.has("eve"))
+	ok(eve.size() >= 15, "傍晚换的光斑只有 %d 张" % eve.size())
+	var had: String = main.part
+	for part in ["evening", "noon"]:
+		for n in ["泥场梯脚", "sand_qu_x4/水塘东"]:
+			main.enter_at(n)
+			main.snap_cam()
+			main.set_part(part)
+			await until(func(): return not a.stream.busy(), 6.0)
+			await until(func(): return not main.air.on or main.air.dusk() == float(part == "evening"), 20.0)
+			await f(2)
+			var seen := 0
+			for w in s.wides:
+				if w.node and w.spec.has("eve"):
+					seen += 1
+					ok(w.node.visible == (part == "evening" and main.air.on), "%s 的 %s 在不在不对" % [part, w.path.get_file()])
+				if w.node and w.spec.has("keep") and main.air.on: ok(absf(w.node.modulate.b - (main.air.sun.spec["时段"]["evening"]["柱光"][2] if part == "evening" and main.air.sun else 1.0)) < 0.01, "%s 的波光颜色不对" % part)
+			ok(seen > 0, "%s 边上一张光斑都没读进来" % n)
+	main.set_part(had)
+	await until(func(): return not main.air.turning(), 20.0)
 	# 走到每个地方：该换的图换了，没影子，画面不缺图
 	var swapped := {}
 	for n in ["sand_zhenxi/飞船", "sand_zhenxi/装车台左", "面铺门口", "漂姐家门口", "sand_yaopo/坡顶", "sand_yaopo/旧土洞东", "sand_tukeng/坑底", "sand_tukeng/瓜地口", "sand_ganji/沟底", "sand_ganji/路东头"]:
@@ -1274,6 +1295,20 @@ func _market() -> void:
 	var goods: Array = a.stream.wides.filter(func(w): return w.spec.has("when"))
 	ok(goods.size() == (19 if main.newlook else 0), "新摊子该有 19 张，现在 %d" % goods.size())
 	if main.newlook: for n in ["卖布的", "卖伞的", "灯笼", "板车上的瓜"]: ok(not shut.has(n), "旧的 %s 还叠着" % n)
+	# 桥底下五个摊子原来没有收摊的样子，新画面才有（sand_new.json 的 more）
+	for n in ["地上一块布", "代写信的窗口", "牛和羊", "草药担子", "旧货布一"]:
+		var two: Array = shut.get("摊_" + n, [])
+		ok(two.size() == (2 if main.newlook else 1), "摊_%s 该有 %d 张，有 %d" % [n, 2 if main.newlook else 1, two.size()])
+		if two.size() == 2: for part in ["morning", "noon", "afternoon", "evening"]: ok((part in two[0].spec.when) != (part in two[1].spec.when), "摊_%s %s 两张都在或者都不在" % [n, part])
+	# 站在街上，那把大伞不许停在半透明
+	if main.newlook:
+		p.place(at.call("sand_ji_s3/伞架右") - Vector2(0, 2))
+		main.snap_cam()
+		await until(func(): return not a.stream.busy(), 6.0)
+		p.place(at.call("sand_ji_s3/下货口") - Vector2(0, 2))
+		main.snap_cam()
+		await f(3)
+		for w in a.stream.wides: if str(w.path).get_file() == "前景_伞.png": ok(w.a == 1.0, "街上那把伞露了 %.2f" % w.a)
 	var tinted := 0
 	# 四段：开着的那张和收了的那张不会一起出现，图都换对了，换的时候人不动
 	for part in ["morning", "noon", "evening", "afternoon"]:

@@ -41,7 +41,7 @@ def foot(X, Y, bed):                                    # 桥墩的脚：宽出�
 def bridge(B):
     X, Y = B.X, B.Y; xs = B.xs; st = np.round(at(ST, xs)); bed = ground(xs); on_ = ((xs >= A0) & (xs <= A3))[None]; D = Y - st[None]; h = hole(X, Y); f = foot(X, Y, bed); m = (D >= 0) & ((h > 0) | (f < 0)) & (Y < bed[None] + 6) & on_
     # 大块明暗：上面被街压着最沉，越往下、越挨着桥洞越让天光照亮一点
-    low = np.clip((Y - 820) / 420, 0, 1); q = bn(X, Y, 250, 120, 750) + .30 * bn(X, Y, 60, 34, 751) + .12 * bn(X, Y, 13, 9, 752); big = np.where(q > .22, .022, np.where(q < -.30, -.020, 0)); l = .362 + .030 * low + big
+    low = np.clip((Y - 820) / 420, 0, 1); q = bn(X, Y, 250, 120, 750) + .30 * bn(X, Y, 60, 34, 751) + .12 * bn(X, Y, 13, 9, 752); big = np.where(q > .22, .022, np.where(q < -.30, -.020, 0)); import 集细; l = .356 + .030 * low + 集细.块面(B, D, h)
     glow = np.exp(-np.maximum(h, 0) / 15); l = l + np.floor(.075 * glow * 5 + .5) / 5
     # 石头：一层一层，绝大多数缝已经磨平，只在几处成堆地露出来
     v = Y - (st - 760)[None] * np.clip(1 - D / 260, 0, 1) + 1.6 * bn(X, Y, 90, 30, 753); r = np.random.default_rng(754); e = np.cumsum(np.r_[772, r.uniform(21, 38, 40)]); i = np.clip(np.searchsorted(e, v) - 1, 0, 39); jw = 58 + 62 * cellrand(i, 3, 755); jx = X + 900 * cellrand(i, 5, 756) + 1.3 * bn(X, Y, 9, 14, 757); j = np.floor(jx / jw); fx = jx - j * jw; fy = v - e[i]; bk = cellrand(j, i, 758)
@@ -60,7 +60,7 @@ def bridge(B):
     dk = ~top5 & (h > 0) & (h < 8 + 1.6 * bn(X, Y, 29, 29, 775)); up_ = np.clip((Y - 850) / 200, 0, 1); l = np.where(dk, .475 + .035 * up_ + .02 * (bn(X, Y, 41, 41, 776) > .2), l) - .05 * ((h >= 8) & (h < 10))      # 拱肚子：河床的光从底下映上来，比墙亮
     # 几道大裂缝：从街面往下走，粗一段细一段
     for k, (x, y0, y1, s) in enumerate(((8716, 14, 176, .10), (9246, 40, 330, -.06), (9012, 12, 92, .34), (9512, 10, 88, -.30), (8398, 30, 150, .22), (9762, 60, 420, .03), (10574, 9, 92, .20), (10452, 24, 78, -.42), (10338, 40, 210, -.10), (11318, 26, 250, .06), (10898, 14, 40, .30), (11700, 12, 60, -.3), (11604, 30, 170, .12), (8250, 8, 40, .3))):
-        c = x + s * D + 7 * wave(Y, 47, 780 + k) + 2.6 * wave(Y, 13, 790 + k); w = (1.3 + 1.1 * wave(Y, 31, 800 + k)) * np.clip((D - y0) / 12, 0, 1) * np.clip((y1 - D) / 40, 0, 1); z = (np.abs(X - c) < w) & (D > y0) & (D < y1); l = l - .075 * z + .030 * ((X - c >= w) & (X - c < w + 1.2) & (w > .8) & (D > y0) & (D < y1))
+        c = x + s * D + 7 * wave(Y, 47, 780 + k) + 2.6 * wave(Y, 13, 790 + k); w = np.maximum(1.4 + 1.1 * wave(Y, 31, 800 + k), .75) * np.clip((D - y0) / 12, 0, 1) * np.clip((y1 - D) / 40, 0, 1); z = (np.abs(X - c) < w) & (D > y0) & (D < y1); l = l - .075 * z + .030 * ((X - c >= w) & (X - c < w + 1.2) & (w > .8) & (D > y0) & (D < y1))
     for x, d0, a in ((10583, 34, .18), (10592, 66, .22), (10434, 50, -.36)):      # 裂缝上打的铁扒锔
         q = (np.abs(X - x) < 6.5) & (np.abs(D - d0 - a * (X - x)) < 1.1) | (np.abs(np.abs(X - x) - 6) < 1) & (D - d0 - a * (X - x) > -1) & (D - d0 - a * (X - x) < 4); l = np.where(q, .285, l)
     for k, (x, d0, n) in enumerate(((9868, 24, 120), (10772, 26, 210), (11622, 24, 90), (8330, 22, 70))):      # 街上的水嘴，底下一道旧水渍
@@ -70,7 +70,7 @@ def bridge(B):
     F = f < 0; t = 1364 + 2 * wave(X, 31, 740); l = np.where(F, .385 + big * .7 + np.floor(.05 * np.exp(-np.maximum(-f, 0) / 8) * 5 + .5) / 5 - .05 * np.clip((Y - bed[None] + 10) / 12, 0, 1), l); up = F & ~np.roll(F, 1, 0); l = l - .05 * (F & (np.abs(Y - 1386 - 3 * wave(X, 50, 742)) < .6) & (bn(X, 0 * Y, 21, 9, 743) > -.1))
     # 街沿：挑出来一层厚石板，底下压一道影子
     lip = 13 + np.round(1.2 * wave(xs, 60, 744) + .8 * wave(xs, 17, 745)); l = l - .040 * ((D >= lip) & (D < lip + 6 + 3.5 * bn(X, 0 * Y, 44, 9, 746))) ; L(B, m, np.maximum(l, .272), STONE, 2)
-    e1 = up & (bn(X, 0 * Y, 15, 9, 747) > -.35); B.put(e1, STONE[19]); B.a[..., 3] = np.where(m, 255, B.a[..., 3])
+    e1 = up & (bn(X, 0 * Y, 15, 9, 747) > -.35); B.put(e1, STONE[19]); B.a[..., 3] = np.where(m, 255, B.a[..., 3]); 集细.桥细(B, m, h, D)
     # 街面：晒着的一条。棚子和房子后头的地方暗一档，空当里最亮
     D = np.where(D >= 0, np.maximum(Y - at(ST, xs)[None] + .5, 0), D); sh = np.zeros(X.shape); XD = X - .9 * np.maximum(D, 0); rm = np.array([any(a['left'] - 2 <= x <= a['right'] + 2 for a in J['rooms'] if a['floor'] < 800) for x in xs])[None]
     for a, b in SHADE: sh = np.maximum(sh, np.minimum(XD - a, b - XD) + 3 * bn(X, D * 3, 17, 9, 748) > 0)
@@ -94,9 +94,11 @@ def land(B):
     q = m & slope[None] & (Y < g_[None] + 5); t = np.clip(np.where(X < 9000, X - 8400, 11620 - X) / 330, 0, 1); L(B, q, np.where(Y == g[None], .66 + .20 * t, .40 + .12 * t + .03 * bn(X, Y, 9, 4, 809)), STONE, 0)      # 台阶：踏面一线亮，下面是土色
     if ((xs > 9880) & (xs < 10010)).any(): wet(B, sun_, g)
     if bank_.any(): roads(B, m, bank_)
-    if (room & (X < 10330)).any(): cistern(B, room, ct, cf)
+    import 集细; 集细.石脚(B, m & inn, g_)
+    if (room & (X < 10330)).any(): import 集细; 集细.窖(B, room, ct, cf)
     if (room & (X >= 10318)).any(): tunnel(B, room, cf)
-    if pit.any(): cellar_(B, pit)
+    if pit.any(): 集细.菜窖(B, pit)
+    if bank_.any(): 集细.菜窖外(B, inn, g_)
     for x in (A1, A2):                                   # 坡和河床交界：一行一行错开，不留直缝
         if xs[0] + 40 < x < xs[-1] - 40: i = int(x - xs[0]); c = B.a.copy(); sh = np.round(11 * bn(0 * Y[:, 0], Y[:, 0], 9, 4, 1812) + 5 * bn(0 * Y[:, 0], Y[:, 0], 9, 1.6, 1813)).astype(int); c_ = np.arange(-20, 21); tp = np.clip(1 - np.abs(c_) / 20, 0, 1) ** .5; I = np.clip(i + c_[None] + np.round(sh[:, None] * tp).astype(int), 0, B.a.shape[1] - 1); q = np.take_along_axis(c, I[..., None], 1); k = (q[..., 3] > 0) & m[:, i - 20:i + 21] & (D[:, i - 20:i + 21] > 7); w = B.a[:, i - 20:i + 21]; w[k] = q[k]
     return m | room | pit
@@ -115,6 +117,7 @@ def cave(X, Y):
     x = X[0]; f = np.round(np.where(x < 10330, at(CIS, x), stair(PIT, x, 34, 1821))); c = 1566 + 7 * wave(x, 120, 820) + 3 * wave(x, 31, 821) + 1.2 * wave(x, 9, 822) - 10 * np.exp(-((x - 9620) / 120) ** 2); lft = 9352 + 5 * wave(Y, 40, 823) + 30 * np.clip((1606 - Y) / 40, 0, 1) ** 2
     v = np.abs(np.mod(x - 9966, 118) / 118 * 2 - 1); c = np.where(x > 9966, np.minimum(c, 1572 - 26 * np.sqrt(np.clip(1 - v ** 2, 0, 1)) + 1.2 * wave(x, 9, 822)), c)      # 东头是砌过的：一跨一跨的矮拱顶
     c = np.where(x > 10278, c + (1590 - c) * (1 - np.sqrt(np.clip(1 - ((x - 10278) / 54) ** 2, 0, 1))), c)
+    import 集细; c = np.where((x > 9340) & (x < 10330), 集细.crown(x), c)      # 拱顶：一跨一跨砌的
     R = (Y >= c[None]) & (Y < f[None]) & (X > lft) & (X < 10330); b_ = at(BED, x); T = (X >= 10320) & (X < 10603) & (Y < f[None]) & (Y >= np.maximum(at(PIT, x) - 66 + 2.5 * wave(x, 40, 1822) + 1.2 * wave(x, 9, 1823), b_ + 9)[None]); R |= T
     for w in (9450, 9900): R |= (np.abs(X - w + 1.2 * wave(Y, 33, 824)) < 13.5) & (Y >= at(BED, x)[None]) & (Y < f[None])
     return R, c, f
@@ -155,8 +158,9 @@ def cistern(B, R, ct, cf):
 def valley(B):
     """近一点的后头（跟着桥走）：对面一道低低的沙岸，几块卧着的大石头，边上淡。"""
     X, Y = B.X, B.Y; xs = B.xs; bed = np.interp(xs, [p[0] for p in BED], [p[1] for p in BED]); on_ = ((xs > 8600) & (xs < 11480))[None]; t = bed - 26 - 11 * wave(xs, 210, 840) - 5 * wave(xs, 61, 841) - 1.5 * wave(xs, 13, 842); m = on_ & (Y >= t[None]) & (Y < bed[None] + 3); d = Y - t[None]; L(B, m, .70 - .0032 * d + .02 * (bn(X, Y, 90, 9, 843) > .2) + .05 * (d < 1.5), STONE, 2); lab = KG.rgb2lab(B.a[m][:, :3]); lab[:, 1] += .020; lab[:, 2] -= .016; B.a[m, :3] = KG.lab2rgb(lab)
-    for x, w, h, k in ((8836, 46, 20, 1), (9140, 34, 26, 2), (9372, 62, 24, 3), (9596, 40, 15, 4), (9846, 30, 17, 5), (10148, 58, 34, 6), (10950, 70, 22, 7), (11206, 36, 30, 8)):
+    for x, w, h, k in ((8836, 46, 20, 1), (9140, 34, 26, 2), (9372, 62, 24, 3), (9596, 40, 15, 4), (9846, 30, 17, 5), (10148, 58, 34, 6)):
         y = np.interp(x, xs, bed) - 8; u = (X - x) / w; tp = y - h * np.clip(1 - np.abs(u) ** 2.6, 0, 1) - 2 * wave(X, 21, 850 + k) - wave(X, 6, 860 + k); q = (np.abs(u) < 1) & (Y >= tp) & (Y < y + 9 * (1 - u * u)); L(B, q, .60 - .05 * (u + .3 * bn(X, Y, 20, 12, 870 + k) > .15) + .13 * (Y - tp < 1.6), STONE, 2)
+    import 集细; 集细.拆船(B, bed)
 FAR = dict(v=(.25, .06), cam=(8790, 857), at=(-420, 36), size=(1800, 290))      # 河谷：屏幕位置 = at - round((镜头 - cam) * v)
 def river():
     """最远的河谷：平平地一直铺到远山脚下。干河弯弯地走远，两三道亮，越远越贴着天色。西头往下斜，到了岸上就藏进近坡后头。"""
