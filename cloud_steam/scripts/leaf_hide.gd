@@ -31,7 +31,9 @@ func build(l: Node, s: Node2D) -> void:
 	position = s.position
 	process_physics_priority = 11                                    # 比滑子早一点
 	_beat = JSON.parse_string(FileAccess.get_file_as_string(KIT + "叶帘.json"))
+	var stops: Array = slider.rule.stops
 	for q: Dictionary in _beat["帘"]:
+		for i: int in stops.size(): if absf(float(stops[i]) - float(q.x)) < 40.0: stops[i] = float(q.x)      # 被抓了放回帘子正中
 		var d: Dictionary = {"x": float(q.x), "now": -1.0, "late": 0.37 * leaves.size()}
 		for k: String in ["后", "前"]:
 			var n: Sprite2D = Sprite2D.new()

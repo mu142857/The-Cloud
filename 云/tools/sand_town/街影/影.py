@@ -38,7 +38,8 @@ def 录(T):
 def 已有影(T,a,平):
     """石墩、柱子早就画在地上的影子：土里头又暗又不红的那几片"""
     R_,B_=a[...,0].astype(float),a[...,2].astype(float); m=平&~格石(T,平.shape)&(a[...,:3].mean(-1)<118)&((R_-B_)<R_*.46); q=Image.fromarray(m)
-    q=q.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(7)); return np.array(q)&平
+    q=q.filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(5)); k=np.array(q)&平; 灰=平&~格石(T,平.shape)&((R_-B_)<R_*.50)&(a[...,:3].mean(-1)<150)
+    近=np.array(Image.fromarray(k).filter(ImageFilter.MaxFilter(7))); return k|近&灰
 def 块里的(T,形):
     """画死在块图里的棚子、柱子、木台阶也有影子。大片的石墩、墙不算（它们的影子地上早画了）"""
     M=np.zeros(形,bool)
@@ -122,11 +123,11 @@ def 收碎(S,平):
 档=((118.,.36),(86.,.30)); 石档=((86.,.30),(60.,.26))
 坡=np.array([(30,40,17,15),(52,76,37,28),(76,110,61,43),(98,138,82,57),(122,164,108,76),(150,194,141,102)],float)      # 影子里的石头和土：深褐到暖褐，不发灰不发青，也不锈
 土坡=np.array([(30,38,18,14),(52,80,36,24),(76,116,58,36),(98,146,78,48),(122,176,104,64),(150,204,136,92)],float)      # 土地上的更暖
-def 压(a,S,深,石):
+def 压(a,S,深,石,已):
     """暗一档、两档：亮的往下收到那一档，本来就暗的几乎不动，所以叠几层都不会更黑。颜色往暖里收。街沿最上头那一线朝天，留得亮一点"""
     o=a.astype(float).copy(); L=np.maximum(o[...,:3].mean(-1),1); 沿=30*(深<1)+14*(深==1); 动=np.zeros(S.shape,bool)
     for n in (1,2):
-        T_=np.where(石,石档[n-1][0],档[n-1][0]); k=档[n-1][1]; t=T_+沿; z=(S==n)&(L>t*.97); 动|=z; l=np.where(L>t,t+(L-t)*k,L*.97)[z]; 暖=np.where(石[z][:,None],*[np.stack([np.interp(l,q[:,0],q[:,i]) for i in (1,2,3)],-1) for q in (坡,土坡)]); 原=o[z,:3]*(l/L[z])[:,None]; o[z,:3]=原*.3+暖*.7
+        T_=np.where(石,石档[n-1][0],档[n-1][0]); k=档[n-1][1]; t=T_+沿; z=(S==n)&((L>t*.97)|已); 动|=z; l=np.where(L>t,t+(L-t)*k,L*.97)[z]; 暖=np.where(石[z][:,None],*[np.stack([np.interp(l,q[:,0],q[:,i]) for i in (1,2,3)],-1) for q in (坡,土坡)]); 原=o[z,:3]*(l/L[z])[:,None]; w=np.where(已[z],.0,.3)[:,None]; o[z,:3]=原*w+暖*(1-w)      # 旧的灰影子整个换成新影子的颜色
     o[~动]=0; return np.clip(np.round(o),0,255).astype(np.uint8)                         # 只留有影子的地方，不透明；傍晚的颜色由游戏去染
 细=np.array((0x8a,0x34,0x18),float); 墨=np.array((0x29,0x0c,0x13),float); 石细=np.array((0x7c,0x4c,0x36),float); 石墨=np.array((0x2c,0x16,0x12),float)      # 石头街上的人影少一点红
 def 人影(im,T,cam,平,遮,人,段,浓=.6):
@@ -149,7 +150,7 @@ def 算(cam,段):
     """→ (白天颜色的影子图, 分档, 平地, 原来就画着的影子)。地面一律取白天的，东西取那个时段的"""
     T=开(*cam,'noon'); 底,件,人,_=录(T); a,平,深,脚=地面(T,底)
     if 段!='noon': T=开(*cam,段); _,件,人,_=录(T)
-    S=收碎(死影(T,a,平,深,脚,件,段),平); 已=已有影(T,a,平); S[已]=0; return T,压(a,S,深,格石(T,S.shape)),S,平,已
+    S=收碎(死影(T,a,平,深,脚,件,段),平); 已=已有影(T,a,平); S[已]=2; return T,压(a,S,深,格石(T,S.shape),已),S,平,已
 def 拼(段,屏):
     """照 影.json 的挂法摆好，人影也铺上，裁几屏出来：[(没有影子, 有影子)]。一次拼整条街，屏 = [(x, y)]；人影照每一屏自己的太阳算"""
     T=开(*屏[0],段); _,_,人,原=录(T); H,W=原.height,原.width; 平=np.zeros((H,W),bool); 遮=平.copy(); 块={b['id']:b for b in T.B}

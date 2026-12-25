@@ -88,7 +88,7 @@ class Go:
         s.hush = s.open = s.dim = 0.; s.f = 0; s.t = 9.; s.push = False; s.act = None; s.anim = 0.; s.on = False; s.cover = 1.; s.fr = {}
         for i in range(int(still / F)): s.her("", 0, 64, 0)
         s.keep(-9.)
-        s.act = [1, 0.]; s.on = True
+        s.act = [1, 0.]; s.on = True; s.gi = 0; s.step_t = 0.
         for i in range(int(wait / F)): s.step(True); s.keep((i + 1) * F)
         s.act = [-1, 0.]; s.on = False
         for i in range(int(out / F)): s.step(False); s.keep(-(i + 1) * F)
@@ -122,8 +122,12 @@ class Go:
         if a[0] > 0:
             if t < HUSH_ and not OLD: i = 0 if t < .1 else 1 if t < .16 else 2; return s.her("touch" if i == 0 and "kind" in s.h["d"] else "fold", i, 64 - 10 * i, t / HUSH_)
             if t < HUSH_: return s.her("touch" if "kind" in s.h["d"] else "fold", 1 if t < .1 else 2, 64, t / HUSH_)
-            if t >= FREE and wide >= 60 and (OLD or fold == 0): s.act = None; return s.her("", 0, 64, 0)
-            if not OLD: fold = max(fold, 3 - int((t - HUSH_) / .07))
+            if t >= FREE and wide >= 60 and (OLD or fold == 0 and s.gi == 0): s.act = None; return s.her("", 0, 64, 0)
+            if not OLD:
+                fold = max(fold, 3 - int((t - HUSH_) / .07))
+                if fold < s.gi: fold = s.gi - 1 if t - s.step_t >= .07 - 1e-6 else s.gi
+                if fold != s.gi: s.step_t = t
+                s.gi = fold
             s.behind = True; s.mul = lit; return s.her("fold", fold, wide, 1)
         if t >= FREE:
             k = (t - FREE) / LEAVE

@@ -240,9 +240,16 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
-### 2026-12-25 · Claude（octo-anim）· 主角第 5 轮：被钩着飞、骑粮袋、坐吊篮接进代码（没开 Godot、没编译、没自测、没提交）
+### 2026-12-25 · Claude（sand-police）· 大喝水的换正式图，滑子、大秤补改（62742276 编译过；之后叶帘那几行没编译。没自测）
+- **大喝水的**：`drinker.gd` 改用 `art/newlook/drinker/`，由 `tools/drinker_pack.py` 从 `云/art/sand_town/大喝水的/动/` 拼成一张，那边重出就再跑。泥袋还是替身。摊平以后她踩着皮的上沿走，碰撞没变。
+- **滑子**：斜绳会往下坠、会晃，人、轮子、布都问 `slider.gd` 的 `_sag()`；葡萄桥那只会抬头让开帽子，傍晚亮板偏白。
+- **大秤**：小钩抓袋子、扔袋子用正式图；倒地的灰由 `tools/scale_dust.py` 修边，重拷 `倒_前`、`倒_后` 以后要再跑。
+- **叶帘**：`leaf_hide.gd` 写好了规矩，图没过审，没有 `art/newlook/lianggou/叶帘/叶帘.json` 就不建。
+- `jishi_build.py` 重跑不再冲掉九个人手改过的站位（`OWN`）。
+
+### 2026-12-25 · Claude（octo-anim）· 主角第 5 轮：被钩着飞、骑粮袋、坐吊篮接进代码（已随 62742276 提交、编译过，没自测）
 - `tools/ride_make.py` 出 `art/hero/ride.png` 和 `data/hero_ride.json`（345 格，姿势在 `云/art/sand_town/主角/_design/ride_sim.py`），别手改。改了姿势重跑它，再导入。
-- `look_hero.gd` 新加 `basket_feel`、`on_sack`、`hooked(bite/fly/down/land)`、`nape()`。吊篮和粮袋那头已经在叫；飞碟那头还没接，变淡也没做。
+- `look_hero.gd` 新加 `basket_feel`、`on_sack`、`hooked(bite/fly/down/land)`、`nape()`。吊篮和粮袋那头已经在叫；飞碟那头还没接。
 - `hero_sun.gdshader`：判断身子边缘的门槛 0.5 改成 0.3，分成两层的姿势中间才不会多出一道亮边。
 - 飞碟的钩子和链条：`art/newlook/drone/钩子.png`，尺寸和钩尖位置在 `云/art/sand_town/飞碟/钩子.json`。
 

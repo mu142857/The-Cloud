@@ -281,7 +281,7 @@ func _fly() -> void:
 	if Array(OS.get_cmdline_user_args()).any(func(q): return q == "--nodrone" or q.begins_with("--lawtest")): return
 	if not a.stream.blocks.any(func(b): return b.id == "sand_ganji"): return
 	slider = _slide(a, "vine")
-	if slider != null:
+	if slider != null and FileAccess.file_exists(LEAF.KIT + "叶帘.json"):      # 叶帘的图还没过审，没有就不建
 		slider.leaves = LEAF.new()
 		a.add_child(slider.leaves)
 		slider.leaves.build(self, slider)

@@ -1,6 +1,6 @@
 """桥底下的木头：柱、斜撑、楼梯边梁、驴走的长坡。坐标和次序全从 land/集桥.py 的 woods、east 里听来（只 import，不改它），
 在画好的 lower.png 上，把每根木头露着的格子认出来重画：顺着弯的木纹、受光的一条边、干裂、节疤；两头拿绳或铁箍扎住。
-板子、梯子、走线都不碰。跑几遍都一样，拆集市.py 重跑以后再跑一遍这个就行。
+板子、梯子、走线都不碰。拆集市.py 重跑以后，再跑一遍这个。
   集市_桥底木.py      出 待审/集市/桥底木/：<块>_lower.png（对应 逆光/集市/）和 抠好的/<块>_lower.png（对应 踩上去会动/集市/抠好的/）"""
 import sys,os; from pathlib import Path; H=Path(__file__).resolve().parent; sys.dont_write_bytecode=True; sys.path[:0]=[str(H.parent/'land'),str(H.parent)]
 import 集桥 as Q; from 集桥 import *

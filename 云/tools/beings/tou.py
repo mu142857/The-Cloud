@@ -1036,6 +1036,7 @@ def out(n):
     J.pop('tops', None); J.update(_comment=J['_comment'].replace(J['_comment'].split(' ')[0], 'tools/beings/tou.py'), frame=[80, 68], anchor=[36, 63], count=len(C), note=note, eyes=[None]*len(C), look=[0]*len(C)); J['anims'].update(more)
     if who == 'sand_roper': J.update(walk=16, run=46)
     if who == 'sand_sentry':
+        J['anims']['stunned'] = dict(frames=list(range(30, 36)), loop=True)                                  # 弹开、爬起来由 pack_sheets.py 接上，这里别接，不然接两遍
         EYE.clear(); [daz(p) for p in DAZ]; J['eyes'] = list(EYE); J['look'] = [180 if p.get('back') or p.get('flip') else 0 for p in DAZ]
         for k in (38, 39, 40, 41, 42, 43, 46, 47): J['eyes'][k] = None
     assert all(max(a['frames']) < len(C) for a in J['anims'].values()); json.dump(J, open(f'{d}/{who}.json', 'w'), ensure_ascii=False, indent=1); print(who, old, '→', len(C), '格', {k: len(a['frames']) for k, a in J['anims'].items()}); return C, J

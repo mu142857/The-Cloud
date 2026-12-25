@@ -67,7 +67,7 @@ func begin(id: String, dir: int) -> void:
 	if way.is_empty(): return
 	var had := not act.is_empty()
 	if had: _straight()
-	act = {"id": id, "h": h, "way": way, "dir": dir, "t": 0.0, "next": false, "free": false, "i": 0}      # i = 她缩到第几档
+	act = {"id": id, "h": h, "way": way, "dir": dir, "t": 0.0, "next": false, "free": false, "i": 0, "step": 0.0}      # i = 她缩到第几档，step = 上一次换档的时候
 	if not had: _z = p.z_index
 	p.frozen = true
 	p.velocity.x = 0.0
@@ -344,11 +344,16 @@ func _go_in(p: CharacterBody2D, t: float) -> void:
 		_pose(p, "touch" if act.way.d.has("kind") else "fold", 1 if t < 0.1 else 2, 64.0, clampf(t / HUSH, 0.0, 1.0))
 		return
 	var wide := _room()
-	if act.free and wide >= 60.0 and _fold(wide) == 0:
+	if act.free and wide >= 60.0 and _fold(wide) == 0 and (act.i == 0 or not _coat()):
 		_drop()
 		return
 	p.z_index = _behind()
-	act.i = maxi(_fold(wide), 3 - int((t - HUSH) / 0.07)) if _coat() else _fold(wide)      # 洞长得快，她还是一档一档直起来
+	var i := _fold(wide)
+	if _coat():                          # 洞长得快，她还是一档一档直起来
+		i = maxi(i, 3 - int((t - HUSH) / 0.07))
+		if i < act.i: i = act.i - 1 if t - act.step >= 0.07 else act.i
+		if i != act.i: act.step = t
+	act.i = i
 	_pose(p, "fold", act.i, wide, smoothstep(0.0, 1.0, grown(act.h.open) * 1.4))
 
 func _go_out(p: CharacterBody2D, t: float) -> void:

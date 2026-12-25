@@ -624,14 +624,8 @@ def well_lid():
 
 # ---------------------------------------------------------------- 10 桥面上的活板
 def hatch():
-    r = Reel("hatch"); X, Y = 6656, 319
-    wood = np.array(prop("sand_ji_x4", "茶座的桌一"))[0:4, 0:44]; L = 28; a = np.zeros((7, L, 4), np.uint8); a[1:5] = wood[:, 8:8 + L]; a[0, 1:L - 1] = (218, 172, 122, 255); a[5, 1:L - 1] = (48, 26, 22, 255)
-    for x in (5, 6, 21, 22): a[1:7, x] = (74, 44, 34, 255); a[1, x] = (150, 104, 74, 255)
-    a[1:3, 13:16] = (40, 24, 22, 255); lid0 = Image.fromarray(a); big = Image.new("RGBA", (80, 80)); big.paste(lid0, (40, 34))              # 合页在左边：绕 (40, 40) 转
-    lids = {d: r.cell(big.rotate(d, Image.NEAREST, center=(40, 40))) for d in range(0, 121, 4)}
-    pole = Image.new("RGBA", (40, 40)); px = pole.load()
-    for k in range(20): [px.__setitem__((8 + k // 2 + j, 34 - k), (*c, 255)) for j, c in enumerate([(130, 88, 60), (76, 46, 36)])]
-    pole = r.cell(pole.crop(pole.getbbox())); HX, HY = X - 14, Y - 1
+    """桥面上的活板：销子一拔，木闩往左抽出去、磕在地上翻起来靠住铁鼻子；盖板往后掀，立在梯口后头"""
+    r = Reel("hatch"); W_ = art("堵路_活板"); ink = Ink(r, W_); X, Y, G, BAR = W_.X, W_.Y, W_.地, W_.闩y; HX = 6642
     # 板缝漏光：盖着是三线，开了是一片。半透明的暖黄，一截比一截淡，不挡后头的梯子和墙
     def beam(w0, w1, rows, alpha):
         h = sum(rows); im = np.zeros((h, w1, 4), np.uint8); y = 0
@@ -639,25 +633,51 @@ def hatch():
             for j in range(y, y + n): w = w0 + (w1 - w0) * j / h; x = (w1 - w) / 2; im[j, int(x):int(x + w + .5)] = (255, 212, 148, v)
             y += n
         return r.cell(im)
-    crack = [beam(1, 1, (12, 14, 16, 14, 12), (150, 100, 58, 30, 14)), beam(2, 2, (9, 12, 12, 11, 10), (120, 78, 46, 24, 12)), beam(1, 1, (16, 16, 18, 16, 14), (140, 92, 54, 28, 13))]; wide_ = [beam(8, 16, (14, 16, 16, 14, 12), (96, 62, 38, 20, 10)), beam(20, 36, (18, 20, 20, 18, 16), (96, 64, 40, 22, 10))]; TOP = Y + 6
+    crack = [beam(1, 1, (12, 14, 16, 14, 12), (150, 100, 58, 30, 14)), beam(2, 2, (9, 12, 12, 11, 10), (120, 78, 46, 24, 12)), beam(1, 1, (16, 16, 18, 16, 14), (140, 92, 54, 28, 13))]; TOP = 325
+    wide_ = [beam(w, 2 * w - 4, (14 + w // 5, 16 + w // 5, 16 + w // 5, 14 + w // 5, 12 + w // 5), (96, 63, 39, 21, 10)) for w in (8, 12, 16, 20)]
     slits = lambda dark=(): [("main", c, HX + x, TOP) for i, (c, x) in enumerate(zip(crack, (2, 13, 26))) if i not in dark]
-    look = lambda d, dy=0: (slits() if d < 6 else [("main", wide_[0], HX + 12, TOP)] if d < 40 else [("main", wide_[1], HX - 2, TOP)]) + [("main", lids[max(min(int(round(d / 4.0)) * 4, 120), 0)], HX - 40, HY - 40 - dy)]
-    dust, bits = Dust(r, "main", SAND, 10), Bits(r, "main", [(178, 124, 90), (112, 70, 54)], 10)
+    def glow(up): k = min(int(up / .3), 3); return slits() if up < .06 else [("main", wide_[k], HX + (12, 8, 3, -2)[k], TOP)]
+    def heads(p, up):                                 # 梯子的两个头本来就在盖板底下：前沿抬过它们才看得见
+        h = 30 * math.sin(up * math.pi / 2) - 1
+        for x, top in ((6651.4, 9.5), (6663.2, 8.4)): p.贴(lambda u, q: [((abs(u) < 1.5) & (q >= -3) & (q < min(top, h)), "索", 3.3 + (u < -.3) * 1.5 - (u > .6) * 1.3 + (q > top - 1.2) * .8)], x, Y + 1)
+    def ears(p, right):                               # 闩还穿着的那只，前耳压在闩上
+        for z in W_.鼻:
+            if X + z < right: p.贴(lambda u, h: [((abs(u + 1.9) < .95) & (h > 1) & (h < 12), "铁", 4.4), ((abs(u) < 2.9) & (abs(h - 11.8) < .95), "铁", 4.8)], X + z, G(X + z) + .8)
+    def scene(up=0.0, tilt=0.0, slide=0.0, drop=0.0, bar=None, pin=(X - 27, BAR + 6.4, 0), tie=(X - 27, BAR + 7.5)):
+        def f(p):
+            W_.鼻子(p); 0 < up < .3 and W_.光缝(p, 30 * math.sin(up * math.pi / 2)); W_.盖板(p, up, tilt, y=Y + 1.4 * (1 - min(up / .93, 1)))
+            if up > .3: heads(p, up)
+            if bar: W_.闩(p, *bar)
+            else: W_.横闩(p, slide, drop, -.6 * min(-slide / 17, 1)); ears(p, X + 26.5 + slide)
+            W_.牵(p, *tie); W_.销(p, *pin)
+        return ink.at("main", f)
+    keep = {}
+    def shut_(rattle=0): return keep.setdefault(rattle, scene(drop=rattle))
+    smoke, bits, chips = Smoke(ink, "main"), Bits(r, "main", [(178, 124, 90), (112, 70, 54)], 10), Bits(r, "main", [(150, 104, 72), (96, 60, 44)], 12)
     # 盖着的时候上头有人走来走去：脚踩过去，板缝一条一条暗一下，落点灰。底下抬头看得出那是块板，板上是街
     shut, steps = [], [(1.0, 1), (1.42, 1), (1.84, 1), (4.6, -1), (5.0, -1), (5.4, -1)]
     for n, (q, way) in enumerate(steps): bits.drop(q + .05, HX + (4 + 10 * (n % 3) if way > 0 else 24 - 10 * (n % 3)), Y + 6, 3, Y + 120, 4)
-    for k in span(7.0): t = k * DT; dark = {(n % 3) if way > 0 else 2 - n % 3 for n, (q, way) in enumerate(steps) if q <= t < q + .3}; shut.append(r.frame(slits(dark) + look(0, 0)[-1:] + bits.at(t)))
+    for k in span(7.0): t = k * DT; dark = {(n % 3) if way > 0 else 2 - n % 3 for n, (q, way) in enumerate(steps) if q <= t < q + .3}; shut.append(r.frame(slits(dark) + [shut_()] + bits.at(t)))
     r.cues["shut"] = [[int(q / DT), "pat"] for q, _ in steps]; bits.q.clear(); no = []
-    for q in (.06, .34): bits.drop(q, X, Y + 5, 9, Y + 170, 9); dust.puff(q, X, Y - 1, 3, 13, 0, 10, 3)
-    for k in span(1.0): t = k * DT; no.append(r.frame(look(0, 2 if .06 < t < .12 or .34 < t < .4 else 1 if .12 <= t < .16 or .4 <= t < .44 else 0) + dust.at(t) + bits.at(t)))
-    dust.q.clear(); bits.q.clear(); go, t, d, v = [], 0.0, 0.0, 0.0
-    dust.puff(.12, X, Y - 1, 9, 14, 0, 26); bits.drop(.15, X, Y + 4, 16, Y + 170, 10)
-    while t < 1.7:
-        if t > .1: v += ((112 - d) * 60 - v * 7.0) * DT; d += v * DT
-        if d > 116: d, v = 116, -abs(v) * .3
-        go.append(r.frame(look(d) + ([("main", pole, HX - 17, HY - 19)] if t > .9 else []) + dust.at(t) + bits.at(t))); t += DT
-    go.append(r.frame(look(112) + [("main", pole, HX - 17, HY - 19)])); r.cue += [[2, "wood_knock"], [16, "wood_knock"], [28, "small_click"]]
-    r.more = dict(look_no=[6656, 420]); return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
+    # 从底下顶不开：盖板拱一下，闩在铁鼻子里一跳
+    for q in (.06, .34): bits.drop(q, X, Y + 5, 9, Y + 170, 9); smoke.puff(q, X - 12, Y, 5, 14, True, .09); smoke.puff(q + .03, X + 13, Y, 6, 14, True, .09)
+    for k in span(1.0): t = k * DT; no.append(r.frame(slits() + [shut_(-1 if .06 < t < .13 or .34 < t < .41 else 0)] + smoke.at(t) + bits.at(t)))
+    smoke.q.clear(); bits.q.clear(); go = []
+    OUT_, KNOCK, UP, BACK = .52, .78, .6, 1.06                      # 闩抽出来、闩头磕地、盖板动、盖板靠住
+    pin = [(0, X - 27, BAR + 6.4, 0), (.08, X - 27, BAR + 6.4, 0), (.16, X - 28, BAR + 1, -14), (.34, X - 35, G(X - 35) - .4, -72), (.5, X - 35.5, G(X - 35.5) - .4, -76), (.7, X - 43, G(X - 43) - .2, -83)]
+    tie = [(0, X - 27, BAR + 7.5), (.16, X - 27.5, BAR + 3), (.34, X - 31, G(X - 31) - 2), (.5, X - 31, G(X - 31) - 2), (.7, X - 37, G(X - 37) - 1)]
+    bar = [(OUT_, X - 21, BAR, 89), (.66, X - 22, G(X - 22) + .4, 74), (.78, X - 22, G(X - 22) + .4, 54), (1.0, X - 29, G(X - 29) + .6, 30), (1.2, X - 31, G(X - 31) + .8, 0), (1.34, X - 31, G(X - 31) + .8, -17), (1.42, X - 31, G(X - 31) + .8, -13), (1.5, X - 31, G(X - 31) + .8, -17)]
+    chips.drop(.3, X - 20, BAR, 5, Y, 6, -20); chips.drop(.66, X - 22, G(X - 22) - 3, 6, G(X - 22), 5); bits.drop(UP, X, Y + 4, 16, Y + 170, 12); bits.drop(BACK, X, Y + 4, 10, Y + 170, 12); chips.drop(BACK, X, Y - 24, 12, Y - 1, 16)
+    smoke.puff(.66, X - 24, G(X - 24), 4, 16, True); smoke.puff(UP + .03, X + 4, Y - 1, 3, 26, True); smoke.puff(BACK, X + 3, Y - 1, 5, 32, True); smoke.puff(1.34, X - 22, G(X - 22), 7, 14, True); shove(smoke, BACK + .03, X, Y, 21, 34, True, (1,)); shove(smoke, BACK + .03, X - 6, G(X - 30), 41, 34, True, (-1,))
+    for k in span(2.2):
+        t = k * DT; s = t - BACK; slide = -47.5 * ease(min(max(t - .2, 0) / (OUT_ - .2), 1)) if t < OUT_ else -47.5
+        up = max(t - UP, 0) / (BACK - UP); up = min(up, 1) ** 1.5 if s < 0 else .93 + .07 * math.exp(-7 * s) * math.cos(math.tau * 2.6 * s); tilt = -1.5 * min(up, 1) if s < 0 else 2.2 - 3.7 * math.exp(-7 * s) * math.cos(math.tau * 2.6 * s)
+        if s > .75: up, tilt = .93, 2.2
+        go.append(r.frame(glow(up) + [scene(up, tilt, slide, -.3 * min(-slide / 17, 1), tuple(ways(bar, t)) if t >= OUT_ else None, tuple(ways(pin, t)), tuple(ways(tie, t)))] + smoke.at(t) + bits.at(t) + chips.at(t)))
+    go.append(r.frame(glow(.93) + [ink.at("main", lambda p: p.盖(W_.通了()))]))
+    r.cue += [[2, "small_click"], [8, "wire_scrape"], [20, "wood_knock"], [32, "wood_knock"], [41, "small_click"]]
+    r.more = dict(look_no=[6656, 420], startle=[["sand_candy", a, .9, [[4, 3], [2, 14], [4, 2], [0, 4]]] for a in ("shout", "idle")])      # 糖嫂就站在旁边：脖子一缩，转头看那块板
+    return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
 
 
 # ---------------------------------------------------------------- 11 卡在半空的粮包
