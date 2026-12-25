@@ -3,8 +3,8 @@ extends Control
 ## 方向键 / WASD 或鼠标挑一颗，E / 空格 / 回车 / 点一下 = 出发：飞船离开轨道，绕开太阳飞过去，绕上那颗星球，落下去，画面黑掉。
 ## 挑的是现在这颗 = 直接落下去。不能降落的星球框是灰的，按了只闷响一声、名字后面写一句。
 ## 燃料（12-25 作者要的）：上面正中一条燃料条（画法照 scripts/fuel_bar.gd：小火苗、1 像素暗轨道、3 像素琥珀色填充、右边一个数）。
-##   光标放到一颗星球上：条上要烧掉的那一段变成一闪一闪的玫瑰色，那颗星球底下写「火苗 -45」。
-##   不够：数字和框变成玫瑰色，名字后面写「燃料不够」，按了只闷响一声。出发以后燃料跟着飞的进度一点点降下去。
+##   光标放到一颗星球上：燃料条末尾叠上一段闪红的消耗条 = 去那颗星球要烧掉的量（不写数字）。
+##   不够：消耗条比燃料条长、伸到空轨道上，框和航线变成玫瑰色，名字后面写「燃料不够」，按了只闷响一声。出发以后燃料跟着飞的进度一点点降下去。
 ##   选项 free = true：这一次不算燃料（剧情里送你一程的时候用），条和数字都不画。
 ##
 ##   var ui: Control = preload("res://scripts/star_map_ui.gd").new()
@@ -35,6 +35,7 @@ const C_DIM := Color("3a4a46")          # 下面四个颜色和 fuel_bar.gd 一�
 const C_AMBER := Color("f0b860")
 const C_TICK := Color("ea8aa0")
 const C_LOW := Color("e0607a")
+const C_RED := Color("e2434f")          # 消耗条
 const BAR_W := 84.0
 const BAR_Y := 11.0
 const TXT := {
@@ -73,8 +74,7 @@ var _fuel_show := 0.0                  # 条上现在画的数（飞的时候慢
 var _fuel_from := 0
 var _fuel_to := 0
 var _fuel_lbl: Label
-var _cost_lbl: Label
-var _cost_at := Vector2.ZERO
+
 
 var _sky: TextureRect
 var _far: TextureRect
@@ -123,8 +123,6 @@ func _ready() -> void:
 	_keys = _label(Vector2(0, 252), HORIZONTAL_ALIGNMENT_CENTER, Color(UITheme.TEXT_DIM, 0.7))
 	_keys.text = _tx("keys")
 	_fuel_lbl = _label(Vector2(VIEW.x * 0.5 + BAR_W * 0.5 + 5, BAR_Y - 9), HORIZONTAL_ALIGNMENT_LEFT, UITheme.WARM)
-	_cost_lbl = _label(Vector2.ZERO, HORIZONTAL_ALIGNMENT_LEFT, UITheme.WARM)
-	_cost_lbl.size = Vector2(60, 16)
 	_fuel_show = float(STAR_MAP.fuel())
 	_black = ColorRect.new()
 	_black.color = Color("#08080a")
@@ -461,25 +459,9 @@ func _retext() -> void:
 	_name.add_theme_color_override("font_color", LOCK_C if not can_land(_sel) else (C_LOW if not can_afford(_sel) and _mode == "pick" else UITheme.TEXT))
 	if _mode == "pick":
 		_fuel_show = float(STAR_MAP.fuel())
-	_place_cost()
+
 	_keys.text = _tx("keys")
 	_keys.visible = _mode == "pick"
-
-
-## 光标那颗星球底下的「火苗 -45」：能降落、不是现在这颗才写；太靠下就挪到星球上面
-func _place_cost() -> void:
-	var c := cost_to(_sel)
-	_cost_lbl.visible = _mode == "pick" and not _free and _sel != _at and can_land(_sel)
-	if not _cost_lbl.visible:
-		return
-	_cost_lbl.text = "-%d" % c
-	_cost_lbl.add_theme_color_override("font_color", UITheme.WARM if can_afford(_sel) else C_LOW)
-	var p: Vector2 = _planets[_sel]["pos"]
-	var h := float(_planets[_sel]["r"]) + (9.0 if not _planets[_sel]["ring"] else 13.0)
-	var w := UITheme.font().get_string_size(_cost_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 10.0
-	var y := p.y + h if p.y + h + 16.0 < 232.0 else p.y - h - 15.0
-	_cost_at = Vector2(roundf(p.x - w * 0.5), roundf(y))
-	_cost_lbl.position = _cost_at + Vector2(10, 0)
 
 
 ## 上面正中的燃料条
@@ -494,18 +476,15 @@ func _draw_fuel(d: Control) -> void:
 	var have := clampf(_fuel_show / mx, 0.0, 1.0)
 	var fill := roundf(BAR_W * have)
 	var aiming := _mode == "pick" and _sel != _at and can_land(_sel)
-	var spend := minf(roundf(BAR_W * float(cost_to(_sel)) / mx), fill) if aiming else 0.0
-	var enough := can_afford(_sel)
 	var blink := int(_t * 3.0) % 2 == 0
-	if aiming and not enough:                           # 不够：整条一闪一闪变玫瑰色
-		d.draw_rect(Rect2(x0, BAR_Y - 1, fill, 3), C_LOW if blink else C_AMBER)
-	else:
-		d.draw_rect(Rect2(x0, BAR_Y - 1, fill - spend, 3), C_AMBER)
-		if spend > 0.0:                                 # 这一趟要烧掉的那一段
-			d.draw_rect(Rect2(x0 + fill - spend, BAR_Y - 1, spend, 3), C_TICK if blink else Color(C_TICK, 0.45))
+	d.draw_rect(Rect2(x0, BAR_Y - 1, fill, 3), C_AMBER)
+	# 这一趟要烧掉的那一段：一条闪红的消耗条，叠在燃料条的末尾上（作者 12-25：「不需要一个减号……会有一个闪红的消耗条，放在燃料条的上面」）。
+	# 不够的时候消耗条比燃料条还长，多出来的那一截伸到空轨道上，一眼看出差多少
+	if aiming and blink:
+		var need := roundf(BAR_W * float(cost_to(_sel)) / mx)
+		var from := maxf(fill - need, 0.0)
+		d.draw_rect(Rect2(x0 + from, BAR_Y - 1, minf(need, BAR_W - from), 3), C_RED)
 	_fuel_lbl.text = str(int(round(_fuel_show)))
-	if _cost_lbl.visible:
-		d.draw_texture(FLAME, _cost_at + Vector2(0, 3))
 
 
 # ---------------------------------------------------------------- 操作
