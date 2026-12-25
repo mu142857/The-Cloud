@@ -9,10 +9,10 @@
   "swapped": ["换了。", "Fair trade.", "Marché conclu."]
  },
  "water_seller": {
-  "hello": ["水有。它不给够不开，我也不给。", "There's water. That thing won't open without its share. It gets none from me.", "J'ai de l'eau. Ce machin n'ouvre pas sans sa part. Il n'aura rien de moi."],
-  "sold": ["把手。上头那个嘴子，你拧。", "The handle. The tap's up there. You turn it.", "La poignée. Le robinet est là-haut. À toi."],
-  "swapped": ["桥底下那只？给，把手。上头那个嘴子，你拧。", "The one from under the bridge? Here, the handle. The tap's up there. You turn it.", "Celle de sous le pont ? Tiens, la poignée. Le robinet est là-haut. À toi."],
-  "empty": ["嘴子还在屋顶上。", "The tap is still on the roof.", "Le robinet est toujours sur le toit."],
+  "hello": ["要水？先拿罐子换把手。", "Water? Trade me a jar for the handle first?", "De l'eau ? D'abord une jarre contre la poignée ?"],
+  "sold": ["上头那个嘴子，你去拧？", "The tap up there. You'll turn it?", "Le robinet là-haut, tu vas le tourner ?"],
+  "swapped": ["桥底下那只？行。上头那个嘴子，你去拧？", "The one from under the bridge? Fine. The tap up there, you'll turn it?", "Celle de sous le pont ? Ça va. Le robinet là-haut, tu vas le tourner ?"],
+  "empty": ["上头那个嘴子，拧了没有？", "The tap up there. Turned it yet?", "Le robinet là-haut, tu l'as tourné ?"],
   "drink": ["凉的。", "It's cold.", "Elle est fraîche."],
   "free": ["水不收过桥税了。喝吗？", "No more bridge tax on water. Thirsty?", "Plus de taxe sur l'eau. Tu as soif ?"]
  },
@@ -20,16 +20,16 @@
   "hello_wise": ["罐子。这回我真没睡。", "Jars. I really wasn't asleep this time.", "Des jarres. Cette fois, je ne dormais vraiment pas."],
   "hello": ["罐子。我刚才没睡。", "Jars. I wasn't asleep.", "Des jarres. Je ne dormais pas."],
   "sold": ["拿稳。摔了再来买。", "Hold it tight. Drop it, buy another.", "Tiens-la bien. Cassée, on en rachète une."],
-  "poor": ["不够。你要不买半个？", "Not enough. Half a jar, maybe?", "Pas assez. Une demi-jarre, peut-être ?"]
+  "poor": ["要不买半个？", "Half a jar, maybe?", "Une demi-jarre, peut-être ?"]
  },
  "cloth_seller": {"robbed": ["少了三尺！", "Three feet short!", "Il manque trois pieds !"], 
   "hello_wise": ["手呢？八只都放上来。", "Hands? All eight, up here.", "Les mains ? Toutes les huit, là-dessus."],
   "hello": ["你几只手？哦，八只。", "How many arms? Oh. Eight.", "Combien de bras ? Ah. Huit."],
   "sold": ["做袖子肯定不够。", "It won't be enough for sleeves.", "Pour les manches, ça ne suffira pas."],
-  "poor": ["钱不够。摸摸不要钱。", "Not enough. Touching is free.", "Pas assez. Toucher, c'est gratuit."]
+  "poor": ["摸摸不要钱。", "Touching is free.", "Toucher, c'est gratuit."]
  },
  "greens_seller": {"robbed_alone": ["……鹅呢？", "...Where's the goose?", "... Où est l'oie ?"], "robbed": ["又是你！", "You again!", "Encore toi !"], 
-  "hello": ["新鲜的。早上更新鲜。", "Fresh. Fresher this morning.", "C'est frais. Ce matin, encore plus."],
+  "hello": ["新鲜的。", "Fresh.", "C'est frais."],
   "sold": ["快吃，它在晒太阳。", "Eat it soon. The sun is.", "Mange vite, avant le soleil."],
   "poor": ["不够。差一点也不行。", "Not enough. Close doesn't count.", "Pas assez. Presque, ça ne compte pas."]
  }

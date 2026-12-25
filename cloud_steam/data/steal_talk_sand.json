@@ -6,7 +6,7 @@
     "q": ["I wasn't asleep just now, was I?", "我刚才没睡着吧？", "Je ne dormais pas, là ?"],
     "opts": [
      {"t": ["You snored.", "你打呼了。", "Tu ronflais."],
-      "r": ["That was the jar.", "那是罐子。", "C'était la jarre."],
+      "r": ["That was the jar.", "是罐子打的。", "C'était la jarre."],
       "belief": ["His jars snore", "他的罐子会打呼", "Ses jarres ronflent"],
       "d": 0.35, "act": "point", "set": "snore"},
      {"t": ["Eyes open, yes.", "你睁着眼睡的。", "Les yeux ouverts."],
@@ -73,7 +73,7 @@
       "r": ["It asked what sizes I had.", "它问罐子多大。", "Il demandait les tailles."],
       "d": 0.35, "act": "two"},
      {"t": ["That was me.", "那是我。", "C'était moi."],
-      "r": ["Then you promised to mind the stall.", "那你答应过帮我看摊。", "Alors tu as promis de garder l'étal."],
+      "r": ["You promised to mind the stall.", "你答应过帮我看摊。", "Tu as promis de garder l'étal."],
       "belief": ["You promised, in his dream, to mind his stall", "你在他梦里答应帮他看摊", "Dans son rêve, tu gardes son étal"],
       "d": 0.4, "act": "beckon"},
      {"t": ["You were dreaming?", "你做梦了？", "Tu rêvais ?"],
@@ -104,7 +104,7 @@
       "r": ["Then where are my customers?", "那怎么没人来买？", "Alors, où sont les clients ?"],
       "d": 0.35, "act": "shrug"},
      {"t": ["Like a cow.", "像牛。", "Comme une vache."],
-      "r": ["That's the big one. The small one purrs.", "那是大的。小的像猫。", "Ça, c'est la grande. La petite ronronne."],
+      "r": ["The big one, yes. The small one purrs.", "大的像牛，小的像猫。", "La grande, oui. La petite ronronne."],
       "d": 0.4, "act": "two"},
      {"t": ["It talks, too.", "它还说梦话。", "Elle parle, aussi."],
       "r": ["About me?", "说我什么了？", "De moi ?"],
@@ -131,7 +131,7 @@
     "q": ["In the jar. Living alone?", "罐子里，你一个人住？", "Dans la jarre, tu vis seul ?"],
     "opts": [
      {"t": ["Me and eight arms.", "八只手，有点挤。", "Moi et huit bras."],
-      "r": ["Then you need two jars.", "那得买两个。", "Alors il t'en faut deux."],
+      "r": ["Get two.", "买两个吧。", "Prends-en deux."],
       "d": 0.4, "act": "two"},
      {"t": ["With a fish.", "还有一条鱼。", "Avec un poisson."],
       "r": ["Does the fish snore?", "鱼打呼吗？", "Il ronfle, le poisson ?"],
@@ -153,22 +153,8 @@
       "belief": ["The bowl next door is hiding something", "隔壁的碗有事瞒着他", "Le bol d'à côté lui cache quelque chose"],
       "d": 0.45, "act": "point"},
      {"t": ["Eyes still shut.", "它还没睁眼。", "Il dort encore."],
-      "r": ["Just like me. ...Not like me.", "那是像我。……不像。", "Tout moi. ... Enfin, non."],
+      "r": ["Just like me. ...Not like me.", "像我。……不像。", "Tout moi. ... Enfin, non."],
       "d": 0.4, "act": "stroke"}
-    ]},
-
-   {"id": "never2", "need": "never", "act": "listen",
-    "q": ["If you never sleep, what do you do at night?", "你不睡觉，晚上干什么？", "Si tu ne dors jamais, tu fais quoi la nuit ?"],
-    "opts": [
-     {"t": ["I watch you sleep.", "看你睡。", "Je te regarde dormir."],
-      "r": ["And do I?", "那我睡着了吗？", "Et je dors ?"],
-      "d": 0.4, "act": "stroke"},
-     {"t": ["I count jars.", "数罐子。", "Je compte les jarres."],
-      "r": ["Careful. That one gets you every time.", "小心，那个一数就倒。", "Attention, ça assomme."],
-      "d": 0.4, "act": "two"},
-     {"t": ["Lie down, eyes shut.", "躺着，闭着眼。", "Allongé, yeux fermés."],
-      "r": ["Exactly! Me too.", "对对，我也是这样。", "Exactement ! Moi aussi."],
-      "d": 0.45, "act": "point"}
     ]}
   ],
   "topics": [
@@ -182,7 +168,7 @@
     "r": ["Nothing. Full to the top.", "什么都没有。装得满满的。", "Rien. C'est plein à ras bord."],
     "d": 0.35, "act": "show"},
    {"t": ["Your hat's slipping.", "你的帽子滑下来了。", "Ton chapeau glisse."],
-    "r": ["That's my curtain.", "那是我的窗帘。", "C'est mon rideau."],
+    "r": ["It's a curtain.", "是窗帘。", "C'est un rideau."],
     "belief": ["His hat is a curtain", "他的帽子是窗帘", "Son chapeau est un rideau"],
     "d": 0.4, "act": "stroke"},
    {"t": ["Shh. Someone's asleep.", "嘘，有人在睡觉。", "Chut. Quelqu'un dort."],
@@ -209,13 +195,11 @@
    ["I was awake. I heard \"%s\"", "我醒着听见的是“%s”", "J'étais réveillé. J'ai entendu « %s »"]
   ],
   "reach": [
-   ["Hold on. Let me feel if it's all there.", "等等，我摸摸还在不在。", "Attends. Je tâte si tout est là."],
    ["I can count with my eyes shut.", "我闭着眼也数得清。", "Je compte même les yeux fermés."],
    ["Go on. I'm not asleep, I'm counting.", "你接着说。我没睡，我在数。", "Continue. Je ne dors pas, je compte."]
   ],
   "feel": [
    ["This jar is soft.", "这罐子是软的。", "Cette jarre est molle."],
-   ["Not fired enough.", "没烧透吧。", "Pas assez cuite."],
    ["This jar has an arm?", "罐子什么时候长手了？", "Elle a un bras, la jarre ?"],
    ["Sticky. The clay's still wet.", "粘手。泥还没干。", "Ça colle. L'argile est fraîche."],
    ["Am I dreaming?", "我在做梦吗？", "Je rêve ?"]
@@ -233,7 +217,6 @@
    ["It woke up and left.", "它醒了，走了。", "Elle s'est réveillée. Partie."]
   ],
   "lose": [
-   ["Not a jar. Off you go.", "不是罐子。走吧。", "Pas une jarre. Allez, file."],
    ["Good night. ...I mean, bye.", "晚安。……再见。", "Bonne nuit. ... Au revoir."]
   ]
  },
@@ -261,7 +244,7 @@
     "q": ["A shirt? How many sleeves?", "做件衣服？要几个袖子？", "Une chemise ? Combien de manches ?"],
     "opts": [
      {"t": ["Eight.", "八个。", "Huit."],
-      "r": ["I'll need two breaks.", "那我得歇两回。", "Il me faudra deux pauses."],
+      "r": ["I'll need two breaks.", "中间得歇两回。", "Il me faudra deux pauses."],
       "belief": ["He is sewing you eight sleeves", "他要给你做八个袖子", "Il te coud huit manches"],
       "d": 0.4, "act": "two", "set": "eight"},
      {"t": ["One. A big one.", "一个，大的。", "Une grande."],
@@ -335,25 +318,11 @@
       "d": -0.1, "act": "listen"}
     ]},
 
-   {"id": "rain2", "need": "rain", "act": "two",
-    "q": ["How much do you shrink in the rain?", "你下雨缩多少？", "Tu rétrécis de combien, sous la pluie ?"],
-    "opts": [
-     {"t": ["Down to a bowl.", "缩成一只碗。", "Jusqu'à un bol."],
-      "r": ["Then I'll cut for a bowl.", "那我按碗给你裁。", "Alors je coupe pour un bol."],
-      "d": 0.4, "act": "show"},
-     {"t": ["Only the left side.", "只缩左边。", "Juste à gauche."],
-      "r": ["I'll leave the left one long.", "左边给你多留一截。", "Je laisse de la marge à gauche."],
-      "d": 0.4, "act": "point"},
-     {"t": ["I run, too.", "我还掉色。", "Je déteins, aussi."],
-      "r": ["Then stay off my whites!", "离我的白布远点！", "Alors loin de mes draps blancs !"],
-      "d": 0.35, "act": "shrug"}
-    ]},
-
    {"id": "eight2", "need": "eight", "act": "stroke",
     "q": ["Eight sleeves. Where do the buttons go?", "八个袖子，扣子放哪边？", "Huit manches. Et les boutons ?"],
     "opts": [
      {"t": ["Every side.", "每边都放。", "De tous les côtés."],
-      "r": ["Then how do you get in?", "那你从哪儿钻进去？", "Et tu entres par où ?"],
+      "r": ["And how do you get in?", "你从哪儿钻进去？", "Et tu entres par où ?"],
       "d": 0.4, "act": "listen"},
      {"t": ["The back.", "后面。", "Derrière."],
       "r": ["Which side is that?", "你哪边是后面？", "C'est quel côté, chez toi ?"],
@@ -371,7 +340,7 @@
       "r": ["I thought they'd got fat!", "我还以为他们胖了！", "Je croyais qu'ils grossissaient !"],
       "d": 0.45, "act": "beckon"},
      {"t": ["Evenly wrong.", "错得很整齐。", "Faux partout pareil."],
-      "r": ["Then it isn't wrong.", "那就不算错。", "Alors ce n'est pas faux."],
+      "r": ["If it's neat, it isn't wrong.", "整齐就不算错。", "Si c'est net, ce n'est pas faux."],
       "d": 0.35, "act": "point"},
      {"t": ["Nobody said?", "没人说过？", "Personne n'a rien dit ?"],
       "r": ["They did. I told them to breathe in.", "说过。我叫他们吸气。", "Si. Je leur disais de rentrer le ventre."],
@@ -398,7 +367,7 @@
     "r": ["Sleeves are fine. It's my arms.", "袖子没错，是手。", "Les manches, non. Mes bras, oui."],
     "d": 0.4, "act": "show"},
    {"t": ["There's a hole here.", "这块布有个洞。", "Il y a un trou."],
-    "r": ["That's the neck.", "那是领口。", "C'est le col."],
+    "r": ["It's the neck.", "是领口。", "C'est le col."],
     "d": 0.35, "act": "show"},
    {"t": ["What big hands.", "你手真大。", "Quelles grandes mains."],
     "r": ["One span, one foot. Come, compare.", "张开正好一尺。来，比比。", "Pratique pour mesurer. Viens, compare."],
@@ -423,16 +392,15 @@
   "liar": ["You measure differently every time", "你每量一次都不一样", "Tu changes à chaque mesure"],
   "again_ok": [
    ["Right. Same as I measured.", "对，和我量的一样。", "Oui. C'est ce que j'ai mesuré."],
-   ["It fits. No alterations.", "对上了，不用改。", "Ça tombe bien. Rien à reprendre."]
+   ["Just right. No alterations.", "正好，不用改。", "Pile. Rien à reprendre."]
   ],
   "again_bad": [
    ["Doesn't fit. It was \"%s\"", "尺寸不对。刚才是“%s”", "Ça ne va pas. C'était « %s »"],
    ["When I measured, it was \"%s\"", "我量的时候是“%s”", "À la mesure, c'était « %s »"]
   ],
   "reach": [
-   ["Let me feel if the cloth's still there.", "我摸摸布还在不在。", "Je tâte si le tissu est là."],
    ["Hands know better than eyes.", "手比眼睛准。", "La main est plus sûre que l'oeil."],
-   ["Keep talking. I'm just measuring.", "你说你的，我量一下。", "Continue. Je mesure, c'est tout."]
+   ["Hold still. I'm measuring.", "别动，我量一下。", "Ne bouge pas. Je mesure."]
   ],
   "feel": [
    ["This cloth is wet.", "这布是湿的。", "Ce tissu est mouillé."],
@@ -442,19 +410,15 @@
    ["It's measuring my hand.", "它在量我的手。", "Il mesure ma main."]
   ],
   "take": [
-   ["Lie flat. You'll crease.", "放好，会皱的。", "À plat. Tu vas froisser."],
    ["I'd just folded that.", "刚叠好，别乱动。", "Je venais de le plier."]
   ],
   "done": [
-   ["All here. Just creased.", "没少。就是皱了。", "Tout est là. Juste froissé."],
-   ["Two. Three. It's all cloth.", "两块。三块。反正是布。", "Deux. Trois. C'est du tissu."]
+   ["All here. Just creased.", "没少。就是皱了。", "Tout est là. Juste froissé."]
   ],
   "free": [
-   ["It came undone.", "脱线了。", "Ça s'est défilé."],
-   ["That cloth walked off.", "这布自己走了。", "Il est parti tout seul."]
+   ["It came undone.", "脱线了。", "Ça s'est défilé."]
   ],
   "lose": [
-   ["Wrong size. Off you go.", "尺寸不对，拿走。", "Pas la bonne taille. Allez."],
    ["Nice hand. Whose is it?", "手不错。谁的？", "Jolie main. À qui ?"]
   ]
  },
@@ -469,7 +433,7 @@
       "belief": ["You were caught this morning", "你是早上刚捞的", "On t'a pêché ce matin"],
       "d": 0.4, "act": "show", "set": "caught"},
      {"t": ["Yesterday's.", "昨天的。", "D'hier."],
-      "r": ["Then you go at the end.", "那得摆到边上去。", "Alors, au bout de l'étal."],
+      "r": ["End of the stall for you.", "摆到边上去。", "Au bout de l'étal."],
       "belief": ["You are left over from yesterday", "你是昨天剩下的", "Tu es un reste d'hier"],
       "d": 0.35, "act": "point", "set": "old"},
      {"t": ["Smell me.", "你闻闻。", "Sens-moi."],
@@ -564,7 +528,7 @@
       "belief": ["Three years out of water, still crisp", "你离水三年，还很挺", "Trois ans hors de l'eau, encore ferme"],
       "d": 0.45, "act": "beckon"},
      {"t": ["I soaked at noon.", "中午泡过一次。", "J'ai trempé à midi."],
-      "r": ["A professional!", "内行！", "Un professionnel !"],
+      "r": ["Soaked ones are crisp!", "泡过的脆！", "Trempé, ça croque !"],
       "d": 0.4, "act": "point"},
      {"t": ["I'm wilting.", "有点蔫了。", "Je fane un peu."],
       "r": ["Come closer. I'll sprinkle you.", "坐近点，给你洒点水。", "Approche. Je t'asperge."],
@@ -584,20 +548,6 @@
       "r": ["That's the spirit!", "有志气！", "Quelle ambition !"],
       "belief": ["You plan to be pickled", "你打算把自己腌起来", "Tu comptes finir en saumure"],
       "d": 0.45, "act": "beckon"}
-    ]},
-
-   {"id": "tomorrow2", "need": "tomorrow", "act": "beckon",
-    "q": ["I'll save you tomorrow's. What time?", "明天的给你留着。几点来？", "Je te garde ceux de demain. Quelle heure ?"],
-    "opts": [
-     {"t": ["Yesterday.", "昨天。", "Hier."],
-      "r": ["That's not fresh any more.", "那就不新鲜了。", "Ce n'est plus frais, ça."],
-      "d": 0.4, "act": "shrug"},
-     {"t": ["Before dawn.", "天没亮。", "Avant l'aube."],
-      "r": ["That's what the greens said.", "菜也是这么说的。", "C'est ce que disent les légumes."],
-      "d": 0.35, "act": "point"},
-     {"t": ["I'll wait here.", "我就在这儿等。", "J'attends ici."],
-      "r": ["In the shade, then. You'll wilt.", "站阴凉里，别晒蔫了。", "À l'ombre, alors. Tu vas faner."],
-      "d": 0.4, "act": "point"}
     ]},
 
    {"id": "bug2", "need": "bug", "act": "listen",
@@ -668,8 +618,7 @@
   ],
   "reach": [
    ["Let me turn them. The bottom ones sweat.", "我翻一翻，底下的容易闷坏。", "Je les retourne. Dessous, ça étouffe."],
-   ["Hold on. Let me feel for wilting.", "等等，我摸摸蔫了没有。", "Attends. Je tâte s'ils fanent."],
-   ["Go on. I'm picking out yellow leaves.", "你说你的，我拣拣黄叶。", "Continue. J'enlève les feuilles jaunes."]
+   ["I'm picking out yellow leaves.", "我拣拣黄叶。", "J'enlève les feuilles jaunes."]
   ],
   "feel": [
    ["This one's still alive.", "这菜还活着。", "Il est encore vivant."],
@@ -679,16 +628,14 @@
    ["Soft. ...How old is this?", "软的。……放几天了？", "Mou. ... C'est de quand ?"]
   ],
   "take": [
-   ["Don't squash that. It wilts.", "别压着，会蔫。", "N'écrase pas. Ça fane."],
-   ["Back you go. Get some air.", "回去，透透气。", "Retourne respirer."]
+   ["Don't squash that. It wilts.", "别压着，会蔫。", "N'écrase pas. Ça fane."]
   ],
   "done": [
    ["All still green.", "都还绿着。", "Tout est encore vert."],
    ["No yellow ones. Good.", "没黄的。好。", "Rien de jaune. Bien."]
   ],
   "free": [
-   ["It can run. That's fresh.", "跑得动，新鲜。", "Il court. C'est du frais."],
-   ["It's gone back to the field.", "它回地里去了。", "Il est reparti au champ."]
+   ["It can run. That's fresh.", "跑得动，新鲜。", "Il court. C'est du frais."]
   ],
   "lose": [
    ["Not a vegetable. Out.", "不是菜。走。", "Pas un légume. Ouste."],

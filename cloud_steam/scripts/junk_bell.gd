@@ -239,7 +239,7 @@ func _find() -> void:
 	if _here(): return
 	_man = null
 	for n in main.residents:                # 不写类型：里头可能有刚收走的
-		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == "sand_junkman" and str(n.spec.get("house", "")) == HOUSE: _man = n
+		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == "sand_junkman" and str(n.spec.get("house", "")) == HOUSE and str(n.led.get("anim", "")) != "run": _man = n      # 刚跑进门、还没坐下的先不算
 	if _man == null: return
 	_on_man = Node2D.new()
 	_on_man.draw.connect(_draw_held)

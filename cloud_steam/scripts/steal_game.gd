@@ -100,28 +100,17 @@ const C_SHADOW := Color(0.05, 0.02, 0.06, 0.45)
 const EYE_NEAR := Vector2(146, 68)       # 立绘里两只眼睛的中心（像素），和 tools/steal_portrait_art.py 一致
 const EYE_FAR := Vector2(176, 68)
 const EYE_SHIFT := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2(-3, 0), Vector2(1, -1), Vector2(0, -1)]   # 每种表情头错开多少
-## 摊主说的话（占位，等作者写）：平时吆喝；东西被偷走以后嘀咕一句
-const HAWK := [
-	["Good jars! Good jars!", "好罐子！好罐子！", "Bonnes jarres !"],
-	["Come, have a look...", "来，看一看……", "Venez voir..."],
-	["Fired this morning.", "今早刚出窑的。", "Cuites ce matin."],
-	["Two for one, today!", "今天，买一送一！", "Deux pour un !"],
-]
-const MUTTER := [
-	["Hm? What was that?", "嗯？什么动静？", "Hein ? C'était quoi ?"],
-	["Odd... it feels light.", "怪了……轻了点。", "Bizarre... c'est léger."],
-	["Must be the wind.", "是风吧。", "Sûrement le vent."],
-]
-## 警察快走到跟前了
-const COPS := [
-	["Officer coming. Stand up straight.", "警察来了，站好。", "Voilà l'agent. Tiens-toi droit."],
-	["Capes. Look honest.", "披肩来了，装老实点。", "Les capes. Prends l'air honnête."],
-]
+## 东西被偷走以后嘀咕一句，一人一句，偷一趟只说一回
+const MUTTER := {
+	"jar_seller": ["Wasn't there one here?", "刚才这儿有一个吧？", "Il n'y en avait pas une, là ?"],
+	"cloth_seller": ["Three inches lighter.", "轻了三寸。", "Plus léger de trois pouces."],
+	"greens_seller": ["Who snapped off a leaf?", "谁掰走一片？", "Qui a cassé une feuille ?"],
+}
+## 飞碟的灯快照到跟前了
+const COPS := ["Light's coming. Stand up straight.", "灯来了，站好。", "La lumière arrive. Tiens-toi droit."]
 const JAW_SEQ := [1, 3, 2, 4, 1, 2, 3, 1, 4, 2]   # 说话时嘴的顺序：1 小开 2 半开 3 大开 4 圆嘴（0 = 闭，标点和空格时用）
 const JAW_SEC := 0.1          # 一个口型多久
-## 每句话配的动作，和上面的台词一句对一句
-const HAWK_ACT := ["show", "beckon", "point", "two"]
-const MUTTER_ACT := ["listen", "stroke", "shrug"]
+const MUTTER_ACT := ["listen", "stroke", "shrug"]      # 嘀咕的时候配哪个动作
 const NECK := Vector2(157, 116)              # 歪头绕着这一点转，和 tools/steal_portrait_art.py 的 NECK 一致
 const TILT := [-6.0, -3.0, 0.0, 3.0, 6.0]    # 歪头 5 档，portrait_head / portrait_jaw 一档一行
 ## 摊主的动作（作者 12-23：「头部和他的身体也分开……那个右手会做一些比划和动作，还是固定的几个帧就可以……可以有一点夸张」）
@@ -288,8 +277,7 @@ var _gaze := Vector2(0.4, 0.5)          # 眼珠看哪：x、y 都是 -1～1
 var _gaze_to := Vector2(0.4, 0.5)
 var _say := ""                # 正在说的话（空 = 没说话）
 var _say_t := 0.0
-var _say_next := 2.0          # 还有多久吆喝下一句
-var _say_last := -1           # 上一句是哪句，不连着说同一句
+var _muttered := false        # 这一趟嘀咕过了
 var _act := ""                # 正在做的动作（ACTS 的键；空 = 站着）
 var _act_i := 0
 var _act_t := 0.0
@@ -409,7 +397,7 @@ func _new_round() -> void:
 	_look = 0.0
 	_react_t = 0.0
 	_say = ""
-	_say_next = 2.0
+	_muttered = false
 	_act = ""
 	_act_next = 1.5
 	_pose = ACT_REST
@@ -621,10 +609,10 @@ func _play_tick(dt: float) -> void:
 		_warned = 6.0
 		_sus_t = 1.2
 		if _chat in ["gap", "react"]:
-			_say_line(COPS.pick_random(), "lookout")
+			_say_line(COPS, "lookout")
 			_chat_go("react")
 		else:
-			_float(I18n.row_text(COPS.pick_random()), Vector2(240, 100), C_WARM, 1.6)
+			_float(I18n.row_text(COPS), Vector2(240, 100), C_WARM, 1.6)
 			_play("lookout")
 		_sfx("nav_alert")
 	if _auto:
@@ -1144,7 +1132,7 @@ func _hook_home() -> void:
 		_float("+ " + I18n.row_text(it["name"]), ORIGIN + Vector2(0, -10), C_OK)
 		_react_t = 1.6
 		if _chat == "gap":          # 正聊着就不打断；空着才嘀咕
-			_speak(MUTTER)
+			_mutter()
 	_reset_hook()
 
 
@@ -1494,19 +1482,15 @@ func _expr() -> int:
 
 
 ## ---- 说话（作者 12-23：「这些立绘应该是有3到4帧张嘴说话的帧数的……嘴巴是在胡子里面的」）
-func _speak(lines: Array) -> void:
-	var k := randi() % lines.size()
-	if lines == HAWK and k == _say_last:
-		k = (k + 1) % lines.size()
-	if lines == HAWK:
-		_say_last = k
-	_say = I18n.row_text(lines[k])
-	_say_t = 0.0
-	_say_next = randf_range(6.0, 11.0)
-	_play((HAWK_ACT if lines == HAWK else MUTTER_ACT)[k])
+## 少了东西，嘀咕一句；说过了就只做动作
+func _mutter() -> void:
+	var act: String = MUTTER_ACT.pick_random()
+	if _muttered or not MUTTER.has(owner_id): return _play(act)
+	_muttered = true
+	_say_line(MUTTER[owner_id], act)
 
 
-## 对话里的一句：比吆喝念得快
+## 说一句，配一个动作
 func _say_line(row: Array, act: String) -> void:
 	_say = I18n.row_text(row)
 	_say_t = 0.0

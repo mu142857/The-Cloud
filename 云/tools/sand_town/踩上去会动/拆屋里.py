@@ -1,5 +1,8 @@
 """屋里上二楼的木梯，全星球 11 架：从 沙漠房子/成品/<屋>/室内.png 里抠掉，各画各的样子，由 cloud_steam/scripts/hang.gd 画，踩上去会磕墙、横档会沉
-  "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B 拆屋里.py      出 art/sand_town/踩上去会动/屋里/：图.png、件.json、抠好的/
+  "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B 拆屋里.py      出 art/sand_town/踩上去会动/屋里/：图.png、件.json、抠好的/（凉沟三间的在 凉沟/踩上去会动/抠好的/，lianggou_make.py 从那儿拿）
+还有屋里吊着的东西（吊着.py 里那张单子）：抠下来，她走过去带一下，自己荡着停。六样是 sand-houses 单独画的（沙漠房子/待审/屋里/东西/），杆子由这里画回墙上，不用再当小物件摆。
+  待审/屋里/<屋>/室内.png 还没拷进 成品/ 的，那间吊着的先不拆，念一声。看样子用 看吊着.py。
+  重跑完接着跑 ../街影/瓦匠家的灶.py（瓦匠家屋里那口灶画在拆过的图上）。
 坐标 = 镇上大图（「槐树下」那块的左上角是 0,0）。哪栋房子重画过，这个也要重跑一遍。"""
 import sys; sys.dont_write_bytecode = True
 from pathlib import Path
@@ -28,4 +31,6 @@ for b, h, 样, sd, 亮 in 屋:
     for r in 横们: a[r, X - 4:X + 5] = a[r - 1, X - 4:X + 5]; a[r + 1, X - 4:X + 5] = a[min(r + 2, len(a) - 1), X - 4:X + 5] if a[min(r + 2, len(a) - 1), X, 3] else a[r - 1, X - 4:X + 5]; m[r:r + 2, X - 4:X + 5] = False      # 横档照上下一行填，杆照左右填
     补(a, m); 跟光(T, d, 原, mm, 顶 + dy, .09); 件.append(d); 抠[p] = a
     print(h, f'横档 {len(d["rungs"])}，抠掉 {int(m.sum())} 像素，从 {顶} 到 {round(y1)}')
-交('屋里', T, 件, 抠, [0, 0], [d['layer'] for d in 件], '拆屋里.py', '镇上大图（「槐树下」那块的左上角是 0,0）')
+import 吊着; 沟 = 吊着.拆(T, 件, 抠, 角)
+交('屋里', T, 件, 抠, [0, 0], list(dict.fromkeys(d['layer'] for d in 件)), '拆屋里.py', '镇上大图（「槐树下」那块的左上角是 0,0）')
+for p, a in 沟.items(): Image.fromarray(a).save(ART_ / '凉沟/踩上去会动/抠好的' / p, optimize=True)

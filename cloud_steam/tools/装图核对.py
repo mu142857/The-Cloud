@@ -19,6 +19,7 @@ for n in [f"sand_qu_{r}{i}" for r in "sx" for i in(1,2,3,4)]:
     q=json.load(open(T/f"逆光/暗渠/{n}/位置.json"))["块"]; BLK[f"逆光/暗渠/{n}"]=(640+q[0],-1960+q[1])      # 暗渠原点从 凉沟/水道/水道_层.json 的说明反推
 FRONT=json.load(open(T/"前景/重画/新件/会动/会动.json"))
 ONE={"洞口水":(T/"会动/洞口水.png",lambda:json.load(open(T/"会动/洞口水.json"))[0]),"岸脚":(T/"沙漠房子/待审/集市/坡背土/sand_ji_x2_main.png",lambda:{"at":[6670,420],"size":Image.open(T/"沙漠房子/待审/集市/坡背土/sand_ji_x2_main.png").size}),"织毯架":(T/"桥洞/织毯架/织毯架.png",lambda:json.load(open(T/"桥洞/织毯架/织毯架.json"))),"菜窖_亮着的墙洞":(T/"沙漠房子/待审/没人叫你去/菜窖_亮着的墙洞.png",lambda:json.load(open(T/"沙漠房子/待审/没人叫你去/件_集市.json"))["菜窖_亮着的墙洞"])}      # 单独一件：图、写着镇坐标 at 和一格多大的 json
+ROOM={"cha":("茶馆",8867,526,"茶馆的一串碗"),"gu":("敲鼓的家",7836,117,"敲鼓的小鼓"),"bu":("布庄",6993,145,"布庄挂着的长布"),"zhan":("客栈",8522,86,"客栈的钥匙牌"),"mian":("面铺",206,238,"面铺挂着的面"),"药铺_yao":("药铺",7851,510,"药铺的一串牙")}      # 名、屋的左上角（镇坐标）、吊着的那件
 def layers(kind,cam):
     """返回 [(名, 图, 屏幕x, 屏幕y)]，从后往前"""
     L=[]
@@ -35,12 +36,15 @@ def layers(kind,cam):
         return L
     if kind=="走一遍":
         B=json.load(open(T/"凉沟/走一遍/位置.json"))
-        return [(n,(lambda a,c:a.crop((0,0,a.width,a.height//c)))(rd(T/f"凉沟/走一遍/{n}.png"),B[n]["格"]),B[n]["沟"][0]-cam[0],B[n]["沟"][1]-cam[1]) for n in("葡萄","卡住的盆","接水")]
+        return [(n,(lambda a,c:a.crop((0,0,a.width,a.height//c)))(rd(T/f"凉沟/走一遍/{n}.png"),B[n]["格"]),B[n]["沟"][0]-cam[0],B[n]["沟"][1]-cam[1]) for n in("低崖","豆架","葡萄","卡住的盆","接水")]
     if kind=="沟底":
         for q in json.load(open(T/"凉沟/沟底/层.json"))["从后往前"]:
             n=q.get("名","")or q.get("图","")
             if n in("5_崖身","6_后排","7b_叶","8_脚下"): L.append((n,rd(T/f"凉沟/沟底/{n}.png"),q["左上"][0]-cam[0],q["左上"][1]-cam[1]))
         return L
+    if kind.startswith("屋_"):                      # 前墙掀掉以后：原稿的室内和吊着的那件（沙漠房子/待审/屋里）
+        q=ROOM[kind[2:]]; W=T/"沙漠房子/待审/屋里"; J=json.load(open(W/"件.json"))["件"][q[3]]; dx,dy=(1960,460) if J["at"][0]>5000 else (0,0)
+        return [(want,rd(W/f"{kind[2:]}/室内.png"),q[1]-cam[0],q[2]-cam[1]) for want in ["室内"]]+[(q[3],rd(W/f"东西/{q[3]}.png"),J["at"][0]-dx-cam[0],J["at"][1]-dy-cam[1])]
     if kind in ONE:
         p,q=ONE[kind]; q=q(); return [(kind,rd(p).crop((0,0,*q["size"])),q["at"][0]-cam[0],q["at"][1]-cam[1])]
     order=("cliff","水_0","近岸","main")
@@ -95,11 +99,13 @@ SC=[("地窖后墙","镇",(1600,380),"sand_yaopo/cliff"),("土洞口","镇",(283
  ("沉石","沉石",(962,-1320),"沉石"),("傍晚_沉石","沉石",(962,-1320),"沉石"),("洞口水","洞口水",(3330,430),"洞口水"),("傍晚_洞口水","洞口水",(3330,430),"洞口水"),("镇子地底的石头","镇",(900,520),"sand_tu_zhong/main"),("镇东地底的石头","镇",(2100,560),"sand_tu_dong/main"),("集市岸脚","岸脚",(6700,760),"岸脚"),
  ("崖上护墙","镇",(1460,130),"sand_yaopo/cliff"),("土里的大石","镇",(2420,300),"sand_yaopo/main"),
  ("葡萄","走一遍",(1600,600),"葡萄"),("卡住的盆","走一遍",(400,2030),"卡住的盆"),("接水","走一遍",(1780,2310),"接水"),
+ ("低崖","走一遍",(1360,1910),"低崖"),("豆架","走一遍",(1540,1960),"豆架"),
  ("葡萄桥粗绳","沟",(1600,600),"沟口/12_粗绳.png"),("下水道的顶","水道",(300,2010),"5_崖身"),("沟底崖身","沟底",(1200,2050),"5_崖身")]
+SC+=[(d+"屋里_"+q[0],"屋_"+k,(q[1]-100,q[2]-50),"室内") for k,q in ROOM.items() for d in ("","傍晚_")]
 SC=[(n,k,c if c else (round((FRONT[k]["at"][0]+FRONT[k]["size"][0]/2-FRONT[k]["ref"]-240)/FRONT[k]["speed"])+FRONT[k]["ref"],FRONT[k]["at"][1]+FRONT[k]["size"][1]-250),w) for n,k,c,w in SC if c or k in FRONT]
 def game(j):
     n,kind,cam,_=j; p=f"{S}_g_{n}.png"
-    cmd=["nice","python3","-B","tools/lianggou_look.py",p,str(cam[0]),str(cam[1])] if kind in("沟","水道","沟底","走一遍") else ["nice","python3","-B","tools/town_map.py","屏",str(cam[0]),str(cam[1]),p,"--newlook","--时段","evening" if n.startswith("傍晚") else "noon"]
+    cmd=["nice","python3","-B","tools/lianggou_look.py",p,str(cam[0]),str(cam[1])] if kind in("沟","水道","沟底","走一遍") else ["nice","python3","-B","tools/town_map.py","屏",str(cam[0]),str(cam[1]),p,"--newlook","--时段","evening" if n.startswith("傍晚") else "noon"]+["--进屋"]*kind.startswith("屋_")
     r=subprocess.run(cmd,cwd=C,capture_output=True,text=True); return r.returncode,r.stderr[-300:]
 if __name__=="__main__":
     pick=[j for j in SC if len(sys.argv)<2 or any(a in j[0] for a in sys.argv[1:])]

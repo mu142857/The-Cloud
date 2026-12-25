@@ -11,7 +11,7 @@ def 噪(n, 格, sd):      # 一维，格是平均隔多远一折
     r = np.random.default_rng(sd); k = np.r_[-格, np.cumsum(r.uniform(.4, 1.6, int(n / 格 * 3) + 9) * 格)]; return np.interp(np.arange(n), k, r.uniform(-1, 1, len(k)))
 def 噪2(gx, gy, sd):
     r = np.random.default_rng(sd); g = r.uniform(-1, 1, (int(h / gy) + 3, int(w / gx) + 3)); y, x = Y_ / gy, X_ / gx; j, i = y.astype(int), x.astype(int); v, u = y - j, x - i; return (g[j, i] * (1 - u) + g[j, i + 1] * u) * (1 - v) + (g[j + 1, i] * (1 - u) + g[j + 1, i + 1] * u) * v
-def 崖(顶, 近, 远, 深, sd, 底=660, 面宽=15, 倾=.05):
+def 崖(顶, 近, 远, 深, sd, 底=760, 面宽=15, 倾=.05):
     """一大块崖。顶 = [(x, y)…] 顶沿（台阶直接写进去）；近 = 朝亮缝那一侧的边 [(y, x)…]；远 = 另一侧的边，None = 并进后头的崖里，不画边。
     岩层带一点斜，每隔一段错开一道缝；硬层只在有的地方探出来。竖着分成宽窄不一的几个面，朝亮的亮，背的暗。"""
     r = np.random.default_rng(sd); 向 = 1 if 近[0][1] < 中 else -1; 行 = np.arange(h)
@@ -36,7 +36,8 @@ def 崖(顶, 近, 远, 深, sd, 底=660, 面宽=15, 倾=.05):
     t = np.where(~硬 & 见 & (上距 < 2.2) & (碎 > -.25), t - .034, t); t = np.where(硬 & 见 & (上距 < 1.) & (碎2 > -.05), t + .042, t)      # 硬层底下的影、顶上的光，断断续续
     棱距 = np.abs(X_ + 晃 - 棱[面]); t = np.where((棱距 < .8) & (噪2(30, 17, sd + 11) > .12), t - .034, t)                                                     # 竖缝
     t = np.where((离 < 1.05) & (噪(h, 7, sd + 12)[:, None] > -.35), t + .050, t); 顶距 = Y_ - np.interp(np.arange(w), *zip(*顶))[None]; t = np.where((顶距 < 2.2) & (噪(w, 8, sd + 13)[None] > -.45), t + .050, t)
-    y0 = min(y for _, y in 顶); 淡 = np.clip(1.15 - np.maximum(0, V - y0 - 130) / (底 - y0 - 130), 0, 1); 淡 = np.round(淡 * 7) / 7      # 越往下越接近后头，最后并进去
+    r3 = np.random.default_rng(sd + 900); 柱 = np.cumsum(r3.uniform(.5, 1.9, 90) * 13) - 10; XX = X_ + 5 * 噪(h, 37, sd + 60)[:, None] + 1.5 * 噪(h, 9, sd + 61)[:, None]; 柱号 = np.clip(np.searchsorted(柱, XX) - 1, 0, 88); 柱中 = (XX - 柱[柱号]) / (柱[柱号 + 1] - 柱[柱号]) - r3.uniform(.3, .7, 90)[柱号]
+    尾 = r3.uniform(520, 735, 90)[柱号] - np.abs(柱中) * r3.uniform(40, 130, 90)[柱号]; 淡 = np.clip((尾 - Y_) / r3.uniform(110, 240, 90)[柱号], 0, 1); 淡 = np.floor(淡 * 8) / 8      # 往下一条一条收成尖的，长短不一，收到零：不许在哪一行齐齐断掉
     面序 = np.abs(面 - np.searchsorted(棱, np.interp(行, *zip(*近)))[:, None])                                   # 从边上往里数第几个面：一个面一个面地并进去
     if not 远: 淡 = 淡 * np.select([面序 < 3, 面序 < 4, 面序 < 5, 面序 < 6], [1, .7, .45, .2], 0)
     新 = 身.copy(); 新[..., 0] += t - 深; q = 淡[..., None]; 画[m] = (画 * (1 - q) + 新 * q)[m]; return m

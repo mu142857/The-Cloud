@@ -24,6 +24,8 @@ for own in J('data/drones.json')['list']:
         t%=T; w=t<leg+d['hold']; u=min((t if w else t-leg-d['hold'])/leg,1)
         k=u*u/(2*q)/(1-q) if u<q else (u-q/2)/(1-q) if u<=1-q else 1-(1-u)**2/(2*q)/(1-q)
         return d['to']+(d['from']-d['to'])*k if w else d['from']+(d['to']-d['from'])*k
+    sh=d.get('shut'); awake=lambda t:not sh or t%(leg+d['hold'])>=leg+sh['warn']          # 闭着眼飞的：停稳、抖完眼皮才照
+    shift=lambda t:max(t%(leg+d['hold'])-leg,0)                 # 飞回来正赶上停着：从头抖一遍
     print('\n##',d['id'],f"{d['from']}～{d['to']}，一趟 {T:.1f} 秒")
     for n,s in [(-1,d['first'] if 'first' in d else d['retry']['first'])]+list(enumerate(d['stops'])):
         x,y=s if isinstance(s,list) else (s,None); fs=floors(x)
@@ -35,8 +37,8 @@ for own in J('data/drones.json')['list']:
         for i in range(60):
             t0=T*i/60; off=x-where(t0); sec=max(abs(off)/d['retry']['home_speed'],d['retry']['home_min']); on=[]
             for j in range(int((T+8)/.05)):
-                a=j*.05; lx=where(t0+a)+off*(1-soft(a/sec)) if a<sec else where(t0+a)
-                on.append(a>=d['retry']['dark'] and abs(lx-x)<d['light_w']/2)
+                a=j*.05; lx=where(t0+a)+off*(1-soft(a/sec)) if a<sec else where(t0+a-(shift(t0+sec) if sh else 0))
+                on.append(a>=d['retry']['dark'] and abs(lx-x)<d['light_w']/2 and (not sh or a>=sec and awake(t0+a-shift(t0+sec))))
             first=next((j for j in range(len(on)) if j*.05>=.3 and not on[j]),0)
             nxt=next((j for j in range(first,len(on)) if on[j]),None)
             stay.append(first*.05); again.append((nxt-first)*.05 if nxt else 99)

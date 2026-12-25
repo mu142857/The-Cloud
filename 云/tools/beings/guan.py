@@ -5,7 +5,7 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tou; from tou import *
 from liu import feetcut, rot_
 JR = ['#2a0d0c', '#3f1a15', '#582a20', '#70402e', '#8a5a41', '#a57858', '#c39a72']; RIM_ = '#f0c98c'; RP = ['#4a2f22', '#8d6a48', '#c2a070']
-CR = ramp(28, .098, [.30, .39, .48, .57, .66], 18); STK_ = ramp(34, .070, [.38, .48, .58, .68], 16); LT = (-.5, -.72)
+CR = ramp(28, .098, [.30, .39, .48, .57, .66], 18); CRF = ramp(30, .104, [.38, .48, .58, .68, .77], 18); STK_ = ramp(34, .070, [.38, .48, .58, .68], 16); LT = (-.5, -.72)
 Z = dict(up=0, tilt=0, sq=0, eyes=(), legs=0, ph=None, claw=0, wave=0)
 def guan(p=None):
     """up 罐子离地几格；tilt 歪几度；sq 往下墩；eyes = 每只 (冒出几格, 往哪瞟 -1～1, 闭着没有)；legs 腿伸出几成；ph 走到第几格；claw 两只钳子伸出几成；wave 举着的那只抬多高"""
@@ -20,8 +20,8 @@ def guan(p=None):
         e = p['legs']
         if e <= 0: return
         s = S(80, 68); x0 = 27+i*9; d = ((-.9, -.55, .75), (-1.15, .5, 1.1))[near][i]; fx = 36+(x0-36)*1.1+d*6.4*e; up = 0
-        if p['ph'] is not None: x_, up = gait(p['ph']+(4 if (i+near) % 2 else 0), 8, 1.4, 0, 2.6); fx += x_
-        hy = by-3.4; ky = min(hy+(1.2-4.6*e), 59); kx = (x0+fx)/2+d*3.4*e; R = CR if near else CR[:3]; ty = 63.7-up
+        if p['ph'] is not None: x_, up = gait(p['ph']+(4 if (i+near) % 2 else 0), 8, 1.4, 0, 3.8 if i == 2 and near else 2); fx += x_
+        hy = by-3.4; ky = min(hy+(1.2-4.6*e), 59); kx = (x0+fx)/2+d*3.4*e; R = CRF if i == 2 and near and p['ph'] is not None else CR if near else CR[:3]; ty = 63.7-up
         lm(s, f'{x0},{hy},2 {kx},{ky},1.8', R, 2); m = lm(s, f'{kx},{ky},1.7 {(kx+fx)/2+d*1.2},{(ky+ty)/2},1.2 {fx},{ty-.6},.7', R, 2); s.line(s.a, f'{kx-1},{ky-.8} {kx+.6},{ky-1}', R[-1]); L.append(feetcut(s))
     [leg(i, 0) for i in range(3)]
     # 罐口里头是黑的，眼睛从里头出来

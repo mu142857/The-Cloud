@@ -55,6 +55,22 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-25 · Claude（sand-far）· 砂岩星球：远景层次第 2 轮
+
+- `tools/sand_town/远景层次/亮缝加.py`：六块崖的岩层按竖面错开，长横线断掉，白天傍晚重出。新脚本 `碎瓦山加.py`：土坑后头的「后二」，碎瓦山压暗面、落影子，坡上加土坎和旧小窑。
+- 远景一下子换图的两处（镜头 4500、4940）换前换后相减，一格不差。窑坡崖下靠 sand-land 的新崖已经不空，没动。
+- 碎瓦山还没进游戏，等主会话审。没开 Godot，没自测。
+
+### 2026-12-25 · Claude（sand-air）· 屋里的灯，傍晚的门
+- `tools/sand_town/街影/屋里的灯.py` 和 `art/sand_town/街影/屋里的灯/`：砂岩星球 25 栋屋里傍晚的灯，细节见 cloud_steam/PROJECT.md。
+
+### 2026-12-25 词改进游戏了（sand-design）
+
+- 照 `docs/砂岩星球/词_过一遍.md` 改：改短 42 句，删 42 句，英文、法文一起配了。动了 `cloud_steam/data/` 的 `steal_talk_sand`、`stall_talk`、`world`、`economy`，和 `scripts/steal_game.gd`。
+- 三个摊主被偷以后不再共用三句，一人一句，偷一趟只说一回。没人叫的吆喝连代码一起删了。
+- 存档里换过字的五句没动，列在单子最上面。改之前的原文在单子最后一节。
+- 没编译，没进游戏。
+
 ### 2026-12-25 暗渠东头的护墙重垒（sand-key）
 
 - 台阶底下那段旧护墙原来是一格格方砖，墙脚是直台阶。现在是大小不一的旧石头，墙脚埋在土里。图 `art/sand_town/暗渠整段/待审/坡和墙/护墙.png`，没过审，没进游戏。
@@ -77,10 +93,11 @@
 
 - 新脚本 `tools/sand_town/音乐盒.py`，原稿在 `art/sand_town/音乐盒/`，直接写进 `cloud_steam`。游戏里的部分记在 `cloud_steam/PROJECT.md`。没进游戏看过。
 
-### 2026-12-25 · Claude（sand-beings）· 罐蟹、被钩的牛、滚叔装好；咚伯晌午起来喝面、老瘪抱着货跑（后两件等审，没装）
+### 2026-12-25 · Claude（sand-beings）· 罐蟹、被钩的牛、滚叔装好；咚伯晌午起来喝面、老瘪抱着货跑（都装了）；滚叔往回拖（等审）
 - 新脚本 `tools/beings/guan.py`：罐蟹 `sand_guanxie` 28 格，缩着跟赶集路 4418 那只真罐子一个样。没往 `sand_crowd_11` 里加，两只罐子接不上。
 - 新脚本 `tools/beings/niu_gou.py`：断角牛戴笼头、被飞碟钩住。桩子画在牛的格子里，`tether.json` 的 `stake` 要等于 [牛的 x − 4, 牛的 y]，挪牛要一起挪。
 - `liu.py`：咚伯 31 → 46 格；`mian.py`：老瘪 33 → 41 格。老的格子都没变。放进画面看：`bed_place.py 床`、`bed_place.py 跑`。
+- `gun.py`：滚叔 29 → 37 格，新动作 `pull` 往回拖，次序反着写，照 `jar_cart.gd` 按缸的位置取就对；`guan.py`：罐蟹走路最前那条腿抬高、亮一档。这两样等审，没装。看：`gun_place.py 拖`、`guan.py 场`。
 - 晌午那碗面要放在咚伯脚底往前 30 像素，动作里端和放都在那儿；`noodle.gd` 的 `_side` 还是往后 22，等 sand-lift 改。
 - 没开 Godot，没进游戏看过。
 
@@ -144,7 +161,7 @@
 - `tools/sand_town/暗渠整段/下层.py` 多了 `窖光`、`窖碎光`：河床裂缝漏下来一束光，照着挂瓜那间。傍晚变橙 sand-light 已在 `air_new.json` 的「漏」里加好。
 - 对照图：`docs/砂岩星球/打磨/凉沟一整段/`（40 屏，中午和傍晚）、`打磨/暗渠一整段/水窖_添的一束光.png`。没开 Godot，没自测。
 
-### 2026-12-25 · Claude（sand-beings）· 滚叔（伞蜥，装了）、咚伯喝面和嚼干粮（审过，和晌午那几段一起装）
+### 2026-12-25 · Claude（sand-beings）· 滚叔（伞蜥，装了）、咚伯喝面和嚼干粮（装了）
 - 新脚本 `tools/beings/gun.py`：滚叔 `sand_gunshu`，idle、push、cough、shoo，29 格。放进画面 `gun_place.py`（和布棚大缸叠在一起），`gun_place.py 面` 看咚伯。
 - `liu.py`：咚伯 15 → 31 格，多了 `noodle_hot`、`noodle_warm`、`ration`；json 每段的 `take`、`empty`、`bowl` 说碗什么时候在他手上、什么时候空、在哪。老的 15 格没变。
 - `cloud_steam/data/world.json`：鞭叔晌午 1420 → 1374，原来尾巴压着查人的桌子。

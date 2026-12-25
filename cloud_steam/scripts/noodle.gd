@@ -21,7 +21,8 @@ const BIE := "sand_ji_x3/bie"
 const DRUMMER := "sand_drummer"
 const COOK := "sand_zhengyi"
 const JUNKMAN := "sand_junkman"
-const PEEK := 12.0                       # 老瘪等着被挡住，最多等几秒
+const RUN_FOR := 5.5                     # 老瘪从旧货堆跑到棚门口要几秒
+const DROP := 0.2                        # 变身的时候碗从手里落到地上几秒
 const TICK := 0.05                       # 热气多久算一回
 const STEAM := Color8(255, 240, 214)
 const RISE := 26.0
@@ -39,6 +40,7 @@ var mem: Dictionary
 var _tex: Texture2D
 var _home: Vector2 = Vector2.ZERO        # 鼓楼那块的左上角
 var _where: Vector2 = Vector2.ZERO       # 碗底正中在哪
+var _rock: float = 9.0                   # 碗落地几秒了，晃一晃
 var _down: bool = false                  # 搁在脚边
 var _hands: Array[Dictionary] = []       # 手里接着做哪几段：{how, sec, t}，名字照 look_hero.carrying()。空的 = 端着就一直 hold
 var _held: bool = false                  # 正往外递，碗还没离手
@@ -435,6 +437,7 @@ func _calling(dt: float) -> void:
 	if _call.is_empty(): return
 	var drum: Node = area.get_node("鼓声")
 	if str(main.part) != str(_call.part):         # 天往下走了，人都换过了
+		_call_off()
 		drum.stand = Vector2.INF
 		_call = {}
 		return
@@ -451,10 +454,13 @@ func _calling(dt: float) -> void:
 			_call_to("clack")
 		"clack":                                             # 槌子在鼓边上磕两下：老瘪听见这个就当要下雨
 			for at: float in [0.5, 0.95]: if was < at and t >= at: law.sfx("wood_knock")
+			if was < 0.55 and t >= 0.55:                     # 触角先弹起来
+				var n: Node2D = _on_stage(JUNKMAN)
+				if n != null and not n.spec.has("house"): _lead(n, "listen")
 			if t >= 1.4: _call_to("run")
 		"run": _hurry(dt)
+		"in": _settle(dt)
 		"wait":
-			_show_up(dt)
 			_call["in"] = float(_call["in"]) + dt if area.town.inside(BIE) else 0.0
 			if float(_call["in"]) >= float(q.settle) or int(_call.n) > 1 and t > float(q.patience):
 				drum.call_out(int(_call.n))
@@ -477,53 +483,76 @@ func _calling(dt: float) -> void:
 				drum.stand = Vector2.INF
 				_call = {}
 
-## 她已经在棚里等着，他半秒里露出来，不一下冒出来
-func _show_up(dt: float) -> void:
-	var n: Node2D = _on_stage(JUNKMAN)
-	if not _call.has("show") or n == null: return
-	_call.show = float(_call.show) + dt / 0.5 if area.town.inside(BIE) else 1.0
-	n.modulate.a = minf(float(_call.show), 1.0)
-	if float(_call.show) >= 1.0: _call.erase("show")
-
-## 这会儿他被挡住了没有：前景里实的那几格盖着他，或者她正从他身前走过
-func _covered(n: Node2D) -> bool:
-	var gap: Vector2 = main.player.position - n.position
-	if absf(gap.x) < 6.0 and absf(gap.y) < 20.0 and not area.town.indoors(main.player.feet()): return true
-	var hit: int = 0
-	for i in 16:
-		var at: Vector2 = n.position + Vector2(-15.0 + 10.0 * (i % 4), -4.0 - 10.0 * floorf(i / 4.0))
-		for w: Dictionary in area.stream.wides:
-			if not w.spec.has("solid") or not is_instance_valid(w.node) or not w.node.visible or w.node.modulate.a < 0.95: continue
-			var c: Vector2i = Vector2i(((at - w.node.position) / area.stream.CELL).floor())
-			if c.y < 0 or c.y >= w.spec.solid.size() or c.x < 0 or c.x >= str(w.spec.solid[c.y]).length() or str(w.spec.solid[c.y])[c.x] != "#": continue
-			hit += 1
-			break
-	return hit >= 14
-
-## 老瘪抱着货跑进棚
+## 老瘪抱着货跑进棚：从旧货堆一路跑到棚门口，推门进去，跑到他坐的地方坐下。她看不看着都一样跑，不半路换位置
 func _hurry(dt: float) -> void:
+	if _hushed(): return
 	var inside: Dictionary = _spec(JUNKMAN, "house")
 	var n: Node2D = _on_stage(JUNKMAN)
 	if inside.is_empty() or n != null and n.spec.has("house"): return _call_to("wait")
-	var there: bool = false
-	if n == null or law.unseen(n.position): there = float(_call.t) >= 3.0
-	elif _can(n, "run"):
-		var door: float = float(area.town.houses[BIE].doors[0].x)
-		var way: float = signf(door - n._x)
-		if str(n.led.get("anim", "")) != "run": n.lead("run", int(way))
+	var door: float = float(area.town.houses[BIE].doors[0].x)
+	var runs: bool = n != null and str(n.spec.area) == JUNK and _can(n, "run")
+	if runs:
+		if str(n.led.get("anim", "")) != "run": n.lead("run", 1 if door > n._x else -1)
 		n._x = move_toward(n._x, door, float(q.run) * dt)
-		there = absf(n._x - door) < 1.0
-	else:                                                   # 跑的图还没有：等东西把他挡住的那一下淡掉，再到棚里。她一直盯着，PEEK 秒以后只好当面淡
-		if not _call.has("fade"):
-			if _covered(n): _call["fade"] = 0.12
-			elif float(_call.t) > PEEK: _call["fade"] = 0.5
-		else:
-			n.modulate.a = maxf(n.modulate.a - dt / float(_call.fade), 0.0)
-			there = n.modulate.a <= 0.0
-	if not there: return
+		_veil(n, door)
+		_ajar(absf(n._x - door) < 0.27 * float(q.run))          # 门要这么久才推开
+		if absf(n._x - door) >= 1.0: return
+	elif float(_call.t) < RUN_FOR or n != null and not law.unseen(n.position): return      # 那一块没开着、他坐在缸婆那儿：过这么久当他到了
 	_swap(JUNKMAN, inside)
-	_call["show"] = 0.0
-	_call_to("wait")
+	main.people.flush()
+	n = _on_stage(JUNKMAN)
+	if runs and n != null and _can(n, "run"):
+		n._x = door
+		n.lead("run", 1 if float(inside.at) > door else -1)
+		n._stand()
+		_veil(n, door)
+	_call_to("in")
+
+## 进了门，跑到他坐的地方
+func _settle(dt: float) -> void:
+	if _hushed(): return
+	var n: Node2D = _on_stage(JUNKMAN)
+	if n == null or not n.spec.has("house") or str(n.led.get("anim", "")) != "run":
+		_ajar(false)
+		return _call_to("wait")
+	var door: float = float(area.town.houses[BIE].doors[0].x)
+	n._x = move_toward(n._x, float(n.spec.at), float(q.run) * dt)
+	_veil(n, door)
+	_ajar(absf(n._x - door) < 20.0)
+	if absf(n._x - float(n.spec.at)) < 0.5: _sit(n)
+
+## 坐下，照平常那样理货
+func _sit(n: Node2D) -> void:
+	n._x = float(n.spec.at)
+	n.modulate.a = 1.0
+	_let(n)
+	n.facing = int(n.spec.get("facing", 1))
+
+## 她在棚里的时候前墙是敞着的：他跑过墙跟前就跟着墙一起没了（路人也是这样），到门口再露出来。墙关着就一直看得见
+func _veil(n: Node2D, door: float) -> void:
+	var h: Dictionary = area.town.houses[BIE]
+	var off: float = 0.0
+	if n.spec.has("house"): off = 1.0 - smoothstep(2.0, 16.0, absf(n._x - door))
+	elif h.has("way"): off = smoothstep(h.way.box.position.x - 44.0, h.way.box.position.x - 14.0, n._x)
+	n.modulate.a = 1.0 - off * smoothstep(0.0, 1.0, float(h.hush))
+
+func _ajar(on: bool) -> void:
+	var h: Dictionary = area.town.houses[BIE]
+	if h.has("way"): h.way.doors[0].guest = on
+
+## 飞碟到了跟前，居民都站着不动，他也停下
+func _hushed() -> bool:
+	return main.air != null and main.air.hush >= 0.6
+
+## 天往下走了、叫到一半：别留下一个原地跑步的
+func _call_off() -> void:
+	_ajar(false)
+	var n: Node2D = _on_stage(JUNKMAN)
+	if n == null or not str(n.led.get("anim", "")) in ["run", "listen"] or not str(_call.st) in ["clack", "run", "in"]: return
+	if n.spec.has("house"): _sit(n)
+	else:
+		n.modulate.a = 1.0
+		_let(n)
 
 # ================================================================ 每帧
 func _hand() -> Vector2:
@@ -560,6 +589,9 @@ func _process(_dt: float) -> void:
 	_front.queue_redraw()
 
 func _fly_at() -> Vector2:
+	if _fly.has("drop"):                                    # 手一松：往前送一点，越落越快
+		var k: float = minf(float(_fly.t) / float(_fly.sec), 1.0)
+		return Vector2(lerpf(_fly.a.x, _fly.b.x, 1.0 - (1.0 - k) * (1.0 - k)), lerpf(_fly.a.y, _fly.b.y, k * k))
 	var u: float = smoothstep(0.0, 1.0, float(_fly.t) / float(_fly.sec))
 	return Vector2(_fly.a).lerp(_hand() if _fly.get("mine", false) else Vector2(_fly.b), u) - Vector2(0, 6.0 * sin(u * PI))
 
@@ -586,7 +618,12 @@ func _physics_process(dt: float) -> void:
 		_dish.sec += dt
 	if not _fly.is_empty():
 		_fly.t += dt
-		if float(_fly.t) >= float(_fly.sec): _fly = {}
+		if float(_fly.t) >= float(_fly.sec):
+			if _fly.has("drop"):
+				_rock = 0.0
+				law.sfx("bowl_set")
+			_fly = {}
+	_rock += dt
 	if not _mine.is_empty():
 		_mine.t += dt
 		if float(_mine.t) >= 1.05 or float(_mine.t) > 0.1 and (p.axis() != 0 or p.state != "ground"): _set_down()
@@ -627,10 +664,12 @@ func _carry(dt: float) -> void:
 		_where = p.feet() + Vector2(27 * p.facing, 0)
 		_where.y = area.floor_y(_where.x, _where.y, 14.0)
 		_hands.clear()
-		_toss(from, _where, true, 0.15)
-		law.sfx("bowl_set")
+		_toss(from, _where, true, DROP)                  # 变身不等它：她照样当场缩，碗自己落
+		_fly["drop"] = true
 	elif _down and not hid:                             # 变回来：蹲下端起来；挪开过的就捞回手里
 		var gap: Vector2 = _where - p.feet()
+		_fly = {}
+		_rock = 9.0
 		if absf(gap.x) > 14.0 and absf(gap.x) < 36.0 and absf(gap.y) < 10.0 and p.state == "ground":
 			p.facing = 1 if gap.x > 0.0 else -1
 			_hands.assign([{"how": "up", "sec": 0.5, "t": 0.0}])
@@ -780,7 +819,7 @@ func _bowl(on: Node2D, at: Vector2, full: bool, tip: float = 0.0) -> void:
 
 func _draw() -> void:
 	if _misty: draw_texture(_mist, _mist_at, STEAM)
-	if holding() and (_down and _fly.is_empty() or _on_floor()): _bowl(self, _where, true)
+	if holding() and (_down and _fly.is_empty() or _on_floor()): _bowl(self, _where, true, 1.6 * sin(_rock * 30.0) * exp(-_rock * 9.0) if _rock < 0.5 else 0.0)      # 落地晃两下
 	if _empty != Vector2.INF: _bowl(self, _empty, false)
 	if not _his.is_empty(): _bowl(self, _his.at, bool(_his.full))
 	elif int(mem.get("bowls", 0)) > 0:                      # 上回那只空碗还在鼓边上

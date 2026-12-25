@@ -34,3 +34,11 @@ def 照(a,lx,ly,R=16,k=.16,暖=.6,只=None):
     """小物件「照着光」的那张：光从 (lx,ly) 来，近处亮、朝光的边再亮一点。轮廓一个像素不动"""
     m=a[...,3]>0; H,W=m.shape; Y,X=np.mgrid[:H,:W]+0.; d=np.hypot(X-lx,Y-ly); z=rgb2lab(a[...,:3]); dx=int(np.sign(round((W/2-lx)/max(W,1)*3))); 边=m&(~shift(m,dx,0,False)|~shift(m,0,1 if ly<H/2 else -1,False)); g=k*np.exp(-d/R)*(1.+.7*边); g=np.where(m if 只 is None else m&只,np.floor(g*40)/40,0)
     z[...,0]+=g; z[...,1]+=g*.05*暖; z[...,2]+=g*.16*暖; o=a.copy(); o[...,:3]=np.where(m[...,None],lab2rgb(z),a[...,:3]); return o
+def 里窗(r,cx,yb,w,H,seed=0,暗=-.36,板=0.,格=0,花=None,方=False,rd=.25,框=.33):
+    """后墙上和外头对着的一扇窗，压得暗，不跟屋里的主光抢。板 = 从左边关过来几成；格 = 几根竖棂；花 = 窗台上那盆草的 x（跟外头是同一盆）"""
+    X,Y=r.X,r.Y; o=r.box(cx-w/2,yb-H+1,cx+w/2,yb) if 方 else r.拱(cx,yb,w,H,rd=rd); 圈=(shift(o,-2,0,False)|shift(o,2,0,False)|shift(o,0,-2,False))&~o; r.put(圈,'黄',框+(r.ns(5,4)-.5)*.08,True,True); r.put(o,'粉',.24,True,True); r.put(o&~shift(o,-3,0,False),'黄',框+.09,True,True); 空=shift(o,2,2,False)&shift(o,-3,0,False)&o
+    外头(r,空,(cx+w,yb-H-2),w*1.7); r.K[空&(r.K==ID['布黄'])]=ID['布粉']; r.dv(空,暗)
+    for i in range(格): x=round(cx-w/2+2+(w-5)*(i+1)/(格+1)); r.put(空&(np.abs(X-x)<.6),'木',.25,True,True)
+    if 板: q=空&(X<cx-w/2+2+(w-4)*板+(Y-yb)*.03); r.put(q,'木',.32+(r.ns(2,12)-.5)*.10,True,True); r.dv(q&(np.abs(Y-yb+H*.4)<1),.07)
+    if 花 is not None: q=r.poly([(花-2.5,yb-4),(花+2.5,yb-4),(花+1.5,yb),(花-1.5,yb)]); r.put(q,'陶',.36,True,True); [r.杆([(花,yb-5),(花+dx,yb-5-L)],'叶',.27,1) for dx,L in((-3,5),(0,8),(2,6))]
+    q=r.box(cx-w/2-3,yb+1,cx+w/2+3,yb+2); r.put(q,'木',.40,True,True); r.dv(q&(Y==yb+1),.12); return 空

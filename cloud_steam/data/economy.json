@@ -27,7 +27,7 @@
  "items": {
   "shard": {
    "name": {"zh": "一串陶片", "en": "String of Shards", "fr": "Chapelet de tessons"},
-   "desc": {"zh": "红陶片，中间打了孔，穿成一串。以前是钱。", "en": "Red clay discs, strung through the middle. They used to be money.", "fr": "Des tessons rouges enfilés sur une ficelle. C'était de l'argent, avant."},
+   "desc": {"zh": "穿成一串的红陶片，以前是钱。", "en": "Red clay discs on a string. They used to be money.", "fr": "Des tessons rouges sur une ficelle. C'était de l'argent, avant."},
    "weight": 2,
    "learn": [
     {"flag": "know_shard_void", "zh": "很多年前就作废了。零头还是用它。", "en": "Void for years now. People still use it for small change.", "fr": "Annulé depuis des années. On s'en sert encore pour l'appoint."},
@@ -41,7 +41,7 @@
   },
   "coin": {
    "name": {"zh": "一枚新钱", "en": "New Coin", "fr": "Pièce neuve"},
-   "desc": {"zh": "很轻，很亮，上面没有写是谁发的。", "en": "Light and shiny. It doesn't say who made it.", "fr": "Légère, brillante. Personne n'a signé."},
+   "desc": {"zh": "很轻，没写是谁发的。", "en": "Light. It doesn't say who made it.", "fr": "Légère. Personne n'a signé."},
    "weight": 1,
    "learn": [
     {"flag": "know_coin_tax", "zh": "税只收这个。", "en": "Taxes must be paid in these.", "fr": "Les impôts ne se paient qu'avec ça."},
@@ -65,7 +65,7 @@
   },
   "tax_bill": {
    "name": {"zh": "税单", "en": "Tax Bill", "fr": "Avis d'impôt"},
-   "desc": {"zh": "欠一枚新钱。下面一大片空着，等人盖章。", "en": "One new coin owed. The big empty space is for a stamp.", "fr": "Une pièce neuve à payer. Le grand vide attend un tampon."},
+   "desc": {"zh": "欠一枚新钱，等人盖章。", "en": "One new coin owed, waiting for a stamp.", "fr": "Une pièce neuve à payer, en attente d'un tampon."},
    "weight": 1
   },
   "tax_paid": {
@@ -82,7 +82,7 @@
   },
   "roof_tile": {
    "name": {"zh": "一摞瓦", "en": "Stack of Roof Tiles", "fr": "Pile de tuiles"},
-   "desc": {"zh": "沉，结实。这里谁家房顶都是它。", "en": "Heavy and solid. Every roof here is made of them.", "fr": "Lourdes, solides. Tous les toits d'ici en sont faits."},
+   "desc": {"zh": "谁家房顶都是它。", "en": "Every roof here is made of them.", "fr": "Tous les toits d'ici en sont faits."},
    "weight": 4,
    "value": {"canyon": 1}
   },
@@ -93,7 +93,7 @@
   },
   "jar": {
    "name": {"zh": "陶罐", "en": "Clay Jar", "fr": "Jarre"},
-   "desc": {"zh": "装水、装盐、装菜，什么都装。", "en": "For water, salt, pickles, anything.", "fr": "Pour l'eau, le sel, les légumes, tout."},
+   "desc": {"zh": "什么都装。", "en": "Holds anything.", "fr": "On y met de tout."},
    "weight": 3,
    "value": {"canyon": 2}
   },
@@ -105,13 +105,13 @@
   },
   "greens": {
    "name": {"zh": "一把菜", "en": "Bunch of Greens", "fr": "Botte de légumes"},
-   "desc": {"zh": "种在崖壁上，还带着凉气。", "en": "Grown on a cliff wall, still cool.", "fr": "Ils poussent sur la falaise, encore frais."},
+   "desc": {"zh": "崖壁上种的，还凉着。", "en": "Grown on a cliff wall, still cool.", "fr": "Ils poussent sur la falaise, encore frais."},
    "weight": 1,
    "value": {"canyon": 2}
   },
   "melon_strip": {
    "name": {"zh": "瓜干", "en": "Dried Melon", "fr": "Melon séché"},
-   "desc": {"zh": "风吹干的，很有嚼劲。", "en": "Dried by the wind. Very chewy.", "fr": "Séché par le vent. Il faut bien mâcher."},
+   "desc": {"zh": "风吹干的。", "en": "Dried by the wind.", "fr": "Séché par le vent."},
    "weight": 1,
    "value": {"canyon": 1}
   },
@@ -159,7 +159,7 @@
   },
   "medicine": {
    "name": {"zh": "一包药", "en": "Packet of Medicine", "fr": "Sachet de remèdes"},
-   "desc": {"zh": "很苦。郎中自己也怕吃。", "en": "Very bitter. Even the healer dreads it.", "fr": "Très amer. Même le guérisseur en a peur."},
+   "desc": {"zh": "郎中自己也怕吃。", "en": "Even the healer dreads it.", "fr": "Même le guérisseur en a peur."},
    "weight": 1,
    "value": {"canyon": 3}
   },
@@ -185,7 +185,7 @@
   },
   "copper_bead": {
    "name": {"zh": "铜珠子", "en": "Copper Bead", "fr": "Perle de cuivre"},
-   "desc": {"zh": "磨得很圆。不知道磨了多少年。", "en": "Worn perfectly round. No telling how many years that took.", "fr": "Toute ronde à force d'usure. Combien d'années, va savoir."},
+   "desc": {"zh": "磨得很圆。", "en": "Worn perfectly round.", "fr": "Toute ronde à force d'usure."},
    "weight": 1,
    "value": {"canyon": 3, "river": 3}
   },
@@ -209,13 +209,13 @@
   },
   "wet_mud": {
    "name": {"zh": "一袋稀泥", "en": "Sack of Wet Mud", "fr": "Sac de boue"},
-   "desc": {"zh": "渠底捞上来的，又稠又重。", "en": "Dug from the canal bed. Thick and heavy.", "fr": "Sortie du fond du canal. Épaisse et lourde."},
+   "desc": {"zh": "又稠又重。", "en": "Thick and heavy.", "fr": "Épaisse et lourde."},
    "weight": 4,
    "value": {}
   },
   "tap_handle": {
    "name": {"zh": "水嘴把手", "en": "Tap Handle", "fr": "Poignée de robinet"},
-   "desc": {"zh": "拧水嘴用的。水嘴不在这儿。", "en": "For turning a tap. The tap is somewhere else.", "fr": "Pour tourner un robinet. Le robinet est ailleurs."},
+   "desc": {"zh": "拧水嘴用的。", "en": "For turning a tap.", "fr": "Pour tourner un robinet."},
    "weight": 2,
    "value": {"canyon": 2}
   },

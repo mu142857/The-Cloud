@@ -240,6 +240,17 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-air）· 屋里的灯，傍晚的门
+- 34 盏看得见的灯（吊碗、铁笼、搁板、小碟），火傍晚一盏一盏点上：`云/tools/sand_town/街影/屋里的灯.py` 出图和 件.json，并把光的中心写回 `data/sun/taowa.json`「屋」的「晚灯」；`morning.gd` 从 `art/newlook/lamps/` 读（没装就跳过）。
+- 集市十栋补上傍晚的灯，窗跟着亮。
+- `sun_room.gdshader`：本来就亮的窗、帘子不再被灯乘成一片白；`sun_bake.py` 灯晕的边改毛；`sun.json` 傍晚「屋灯」调暖一点。
+- 还差：灯的图要拷进 `art/newlook/lamps/`；车马店、大缸茶铺、罐子铺、敲鼓的家、茶馆要再烘一次。只在拼图里看过，着色器没编译，没进游戏。
+
+### 2026-12-25 · Claude（sand-police）· 粮行街飞碟闭着眼飞
+- `data/drones.json` 多一个键 `shut`：路上合眼没有灯，停在两头才睁。`hold` 里前 `warn` 秒是抖眼皮。只有粮行街那只用。
+- `drone.gd`：`_wink()` 管灯亮几成，`_shut_lid()` 管眼皮，`_parked()` 是停稳几秒了。以后改飞碟的走法要连着 `tools/drone_drops.py` 一起改。
+- 语法过了，没在游戏里跑过。
+
 ### 2026-12-25 · Claude（sand-things）· 音乐盒顺着渠漂过来，引她去渠尾；五个小图标
 - 新脚本 `scripts/music_box.gd`（`flood.gd` 建，`law.gd` 接 E 和提示），数在 `data/flood.json` 的 `lure`：水窖后门开了以后，空罐子、趴着螃蟹的木板、音乐盒先后往西漂；浪把盒子带到最西那块石墩边，按 E 拿走。存档记 `box_stuck`、`box_got`。
 - 图 `art/newlook/box/`、`art/items/` 的 music_box、medicine、noodles、ration、spring，都是 `../云/tools/sand_town/音乐盒.py` 出的；声音 `tools/box_sfx.py`（`box_*.wav`）。滚筒停的那一下，`box_sfx.py` 和 `music_box.gd` 的 `STOP` 要一样。
@@ -256,10 +267,11 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ### 2026-12-25 · Claude（sand-beings）· 滚叔、罐蟹、被钩的牛的图装进来
 - 新的 `art/patrol/sand_gunshu/`、`art/patrol/sand_guanxie/`（没有 `_素`，光画在图里）、`art/newlook/tether/牛.png`、`牛.json`。要导入。
+- `art/patrol/sand_drummer/` 加长到 46 格（喝面、嚼干粮、晌午起身和躺回去、凉了不接），`art/patrol/sand_junkman/` 加长到 41 格（run）。老格子没变，要导入。
 - 没编译，没进游戏。
 
 ### 2026-12-25 · Claude（sand-police）· 罐蟹挪地方
-- 罐蟹挪到 4409（`data/jar_show.json`，cue 跟着改 4101），不给前景布棚的杆子挡；旁边的麻袋要往东挪 19 格，等 sand-build。拴牛的桩子改到 4486（`data/tether.json`）。
+- 罐蟹挪到 4409（`data/jar_show.json`，cue 跟着改 4101），不给前景布棚的杆子挡；旁边的麻袋和影子往东挪了 19 格（sand-build）。拴牛的桩子改到 4486（`data/tether.json`）。
 - `jar_show.gd` 多一段 OX：灯离开罐子，等飞碟钩过牛、松开、飞走（`past` 80），罐子才冒眼睛；她没看见牛被钩就等下一趟。
 - 语法过了，没在游戏里跑过。
 

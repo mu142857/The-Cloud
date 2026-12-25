@@ -280,7 +280,7 @@ func _wink() -> float:
 	var warn: float = float(rule.shut.warn)
 	if w < 0.0: return 1.0 - smoothstep(0.0, float(rule.shut.close), w + _leg())
 	if w >= warn: return 1.0
-	return 0.25 if _twitch(w / warn) else 0.08
+	return maxf(0.25 if _twitch(w / warn) else 0.08, smoothstep(warn - 0.1, warn, w))
 
 ## 抖两下：0.2 到 0.4、0.6 到 0.8 眼皮掀开一条缝
 static func _twitch(k: float) -> bool:
@@ -293,7 +293,7 @@ func _shut_lid() -> int:
 	if state != FLY: return -1
 	var w: float = _parked(_t)
 	if w >= float(rule.shut.warn): return -1
-	return 3 if w >= 0.0 and _twitch(w / float(rule.shut.warn)) or w < 0.0 and w + _leg() < float(rule.shut.close) / 2.0 else 4
+	return 3 if w >= 0.0 and (_twitch(w / float(rule.shut.warn)) or w > float(rule.shut.warn) - 0.08) or w < 0.0 and w + _leg() < float(rule.shut.close) / 2.0 else 4
 
 ## 灯口平时在多高
 func _lens() -> float:
@@ -855,7 +855,6 @@ func _physics_process(dt: float) -> void:
 	_peep_in(dt)
 	_look_over(dt)
 	if state in [FLY, BACK]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
-	if state == FLY and rule.has("shut"): _power = _wink()
 	if state == FLY: _watch(dt)
 	elif state == SLEEP: _sleep(dt)
 	elif state == BACK:
@@ -867,6 +866,7 @@ func _physics_process(dt: float) -> void:
 		else: bait_over()
 	var held: bool = _holding()
 	if held: _carry(dt)
+	if state == FLY and rule.has("shut"): _power = _wink()
 	_heave(dt)
 	_place()
 	var v := (eye.x - _was) / maxf(dt, 0.001)

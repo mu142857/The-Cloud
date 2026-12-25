@@ -138,7 +138,7 @@ func hole(h: Dictionary) -> Rect2:
 	return a.merge(a.grow(roundf(maxf(0.0, (front(h) - BAND * 0.6) * reach(h)))).intersection(h.way.box))
 
 func still(h: Dictionary) -> bool:
-	return h.dim == 0.0 and h.hush == 0.0 and h.open == 0.0 and h.way.doors.all(func(w: Dictionary) -> bool: return w.t > 1.0 and not w.push)
+	return h.dim == 0.0 and h.hush == 0.0 and h.open == 0.0 and h.way.doors.all(func(w: Dictionary) -> bool: return w.t > 1.0 and not w.push and not w.get("guest", false))
 
 func step(h: Dictionary, dt: float) -> void:
 	var on: bool = h.inside
@@ -172,11 +172,11 @@ func _around(h: Dictionary) -> Rect2:
 	var b: Rect2 = h.way.box
 	return Rect2(p.clamp(b.position, b.end - Vector2(2, 2)).round(), Vector2(2, 2))
 
-## 这扇门这会儿在第几格
+## 这扇门这会儿在第几格。guest = 别人正从这儿过（noodle.gd 的老瘪），门也推开
 func _swing(h: Dictionary, w: Dictionary, dt: float) -> void:
 	if not w.d.has("kind"): return
 	var mine: bool = not act.is_empty() and town.real(act.id) == town.real(str(h.spec.id)) and w.i == act.way.i
-	var push: bool = mine or h.open > NONE and h.way.from == w.hole
+	var push: bool = mine or w.get("guest", false) or h.open > NONE and h.way.from == w.hole
 	var table: Array = (PUSH if push else BACK)[w.d.kind]
 	if push != w.push:
 		w.push = push
