@@ -4,8 +4,8 @@
 别的：布庄照镇上的画法画全，再把细节往墙色里收，走近看得见、远看一整块；晾布架是两大幅素布；后头叠三层房子、一座风塔、三道兜过去的篷布，只靠轮廓热闹。
 淡淡的人影是以后站人的位置，不是画的人（剪影取自 _新设计/正式 的四个居民）。
 python 集市_一屏.py <出图文件夹> [章鱼x]"""
-from 厚 import *; from PIL import Image as _I, ImageFilter; from 细_暗渠 import 压平,糊; from 细_布和罐 import 幅,草顶,棚柱; from 细_上街 import 凸
-CX,CY=8790,558; 日=(8940,658); _dk=[(8630,778.8),(8942,766.3),(9000,764),(9150,758),(9284,753.3),(9330,751.6)]
+import json; from 厚 import *; from PIL import Image as _I, ImageFilter; from 细_暗渠 import 压平,糊; from 细_布和罐 import 幅,草顶,棚柱; from 细_上街 import 凸
+CX,CY=8790,558; 日=(8940,658); _dk=sorted({(p[0],p[1]) for l in json.loads((Path(__file__).resolve().parents[3]/'docs/砂岩星球/集市.json').read_text())['paths'] if l['kind']=='walk' and not l.get('room') and l['block'].startswith('sand_ji_s') and all(700<y<880 for _,y in l['points']) for p in l['points']})
 街=lambda x: np.interp(x,*zip(*_dk))
 def new(seed,base=.40,foot=764,x0=CX-20,y0=CY-10,x1=CX+500,y1=CY+280,bounce=.10,reach=26): return 厚(x0,y0,x1,y1,seed,base,bounce,reach,foot)
 def 收(h,k=.5,r=12,只=None):
@@ -179,9 +179,9 @@ def 影上(im,h,dx,dy,k):
     A=np.array(im); 只=im.info.get('占'); M=np.zeros((270,480),bool); oy,ox=CY-h.y0,CX-h.x0; m=h.M[oy:oy+270,ox:ox+480]
     for i in range(1,6): M|=shift(m,round(dx*i/5),round(dy*i/5),False)
     M&=~m; M&=A[...,3]>0; A[M,:3]=(A[M,:3]*k).astype(np.uint8); return _I.fromarray(A)
-def 天():
+def 天(高=181):
     import importlib.util; f=Path(__file__).resolve().parents[1]/'把关/拼屏.py'; sys.path.insert(0,str(f.parent)); av=sys.argv; sys.argv=av[:1]; sp=importlib.util.spec_from_file_location('拼屏_',f); K=importlib.util.module_from_spec(sp); sp.loader.exec_module(K); sys.argv=av
-    im=_I.new('RGBA',(480,270)); K.S.ids=np.zeros((270,480),int); K.S.mode='露天'; K.backdrop(im,6830,181); a=np.array(im)[:,:420]; a=np.pad(a,((0,0),(0,60),(0,0)),'reflect'); a[180:]=a[179:180]; return _I.fromarray(a),K
+    im=_I.new('RGBA',(480,270)); K.S.ids=np.zeros((270,480),int); K.S.mode='露天'; K.backdrop(im,6830,高); a=np.array(im)[:,:420]; a=np.pad(a,((0,0),(0,60),(0,0)),'reflect'); a[180:]=a[179:180] if 高>100 else a[180:]; return _I.fromarray(a),K
 def 层表():
     大,小=门口罐()
     return [('后排',后排(),.62,.05,None),('头顶篷',头顶篷(),.42,0,None),('后楼',后楼(),.56,.12,None),('风塔',风塔层(),.40,.20,None),('后摊',后摊(),.42,0,None),('大篷',大篷(),.26,.30,None),('错棚',错棚(),.32,.15,None),('糖铺',糖铺(),.18,.2,None),('布庄',布庄(),.24,.25,None),('长布',长布(),.20,.1,(3,4,.90)),('晾架',晾架(),.24,.2,None),('桥',桥(),.02,0,None),('棚架',棚架(),0,.6,None),('货',货(),0,0,None),('条纹棚',条纹棚(),0,.8,None),('小罐',小,.05,.4,None),('大罐',大,0,.6,None)]
