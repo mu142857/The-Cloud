@@ -15,13 +15,18 @@ def 拍(f, x, y, 段='noon', 净=False, 旧=False, 镜=None):
         exec(W.码(t), m.__dict__)
         if not 旧:
             L = m.J['wide']; 落光(L)
+            for w in [w for w in L if w['layer'] == '水' and w['pic'].split('水_')[-1][:2] in ('x1', 'x2', 'x3')]:      # 重算过倒影的水：整条水剪成游戏里那样一段一段
+                b = w['pic'].split('水_')[-1][1]; q_ = 根 / f'倒影/sand_qu_x{b}'
+                if not (q_ / '水_0.png').exists(): continue
+                o_ = json.loads((H.parents[2] / f'art/sand_town/逆光/暗渠/sand_qu_x{b}/位置.json').read_text())['动画']['水']; u, v = w['at'][0] - 640 - (int(b) - 1) * 1200 - o_['x'], w['at'][1] + 1400 - o_['y']; 条 = Image.new('RGBA', (w['size'][0] * 8, w['size'][1])); [条.paste(Image.open(q_ / f'水_{i}.png').convert('RGBA').crop((u, v, u + w['size'][0], v + w['size'][1])), (i * w['size'][0], 0)) for i in range(8)]
+                f_ = Path(tempfile.gettempdir()) / ('看_' + Path(w['pic']).name); 条.save(f_); w['pic'] = 'res://' + str(f_)
             for 份 in sorted(p for p in 根.iterdir() if (p / '位置.json').exists()):
                 件 = json.loads((份 / '位置.json').read_text())
                 for n, k in 件.items():
                     if '镇' not in k: continue
                     f_ = 份 / f'{n}.png'
-                    if '格' in k: f_ = Path(tempfile.gettempdir()) / f'看_{n}.png'; Image.open(份 / f'{n}.png').crop((14 * k['大小'][0], 0, 15 * k['大小'][0], k['大小'][1])).save(f_)
-                    L.append(dict(at=k['镇'], size=k['大小'], pic='res://' + str(f_), layer='main', look='new', over=['cliff', 1]))
+                    if '格' in k: f_ = Path(tempfile.gettempdir()) / f'看_{n}.png'; Image.open(份 / f'{n}.png').crop(((k['格'] * 14 // 24) * k['大小'][0], 0, (k['格'] * 14 // 24 + 1) * k['大小'][0], k['大小'][1])).save(f_)
+                    L.append(dict(at=k['镇'], size=k['大小'], pic='res://' + str(f_), layer='main', look='new', over=k.get('over', ['cliff', 1])))
                 s = 件['小东西']
                 for b in m.B: b['w']['props'] = [p for p in b['w']['props'] if p['id'] not in s['拿掉']]; [p.update(at=[p['at'][0] + int(s['挪'][p['id']][3:]), p['at'][1]]) for p in b['w']['props'] if p['id'] in s['挪']]
         w0 = m.wides; q = dict(脚=[x, y], 时段=段)

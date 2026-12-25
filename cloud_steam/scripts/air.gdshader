@@ -33,10 +33,14 @@ uniform bool pale = false;         // 地上画死的长影子：漫天沙的时
 uniform bool cloth_shade = false;        // 集市街上布的影子跟着风挪（云/tools/sand_town/街影 出的图：透明度 250 = 布的影子，4 = 边外多画的三格，255 = 不动的）
 uniform float gust[16];            // 风，从 gust_x 起每 40 格一个数
 uniform float gust_x = 0.0;
-uniform vec4 wells[7];             // 暗渠那一间整个按地底下算颜色，可是井筒里和地面上晒得到太阳：这几框里亮的地方傍晚跟着变橙，中午不变
+uniform vec4 wells[8];             // 暗渠那一间整个按地底下算颜色，可是井筒里和地面上晒得到太阳：这几框里亮的地方傍晚跟着变橙，中午不变
 uniform int well_count = 0;        // 0 = 不在那一间
 uniform vec3 well_lit = vec3(1.0);
-uniform float crust = -99999.0;    // 这一行往上是地面，亮的地方乘 lit
+uniform vec4 pools[6];             // 镇上那一间的地底下：井口漏进来的一摊光。中间、横竖半径，边上是软的，也乘 well_lit
+uniform int pool_count = 0;
+uniform vec4 opens[3];             // 露天的沟底和坑底，落在地底那条线下面，其实晒得到：乘 lit
+uniform int open_count = 0;
+uniform vec2 crust = vec2(-99999.0);      // 这一列往西、这一行往上是地面，亮的地方乘 lit。再往东是凉沟，它自己有一套
 varying vec2 at;
 varying flat float shown;          // 露几成
 
@@ -104,11 +108,16 @@ void fragment() {
 		float other = max(base, cloud * cloud_deep);
 		float shade = max(k, other) * (1.0 - deep) * soft;
 		vec3 m = mix(mix(lit, k > other ? leaf : dark, shade), below, deep);
-		if (well_count > 0) {                                     // tools/town_map.py 的 world() 照它
-			vec3 open_lit = p.y < crust ? lit : m;
+		if (deep > 0.0 && well_count + pool_count > 0) {                                     // tools/town_map.py 的 world() 照它
+			vec3 open_lit = p.x < crust.x && p.y < crust.y ? lit : m;
 			float from = 0.30;                                    // 多亮才算晒得到。井壁本来就暗一点
 			for (int i = 0; i < well_count; i++) if (within(p, wells[i])) { open_lit = well_lit; from = 0.14; }
-			m = mix(m, open_lit, smoothstep(from, from + 0.22, dot(c, vec3(0.3333))));
+			for (int o = 0; o < open_count; o++) if (within(p, opens[o])) open_lit = lit;
+			for (int q = 0; q < pool_count; q++) {
+				float near = 1.0 - smoothstep(0.55, 1.0, length((p - pools[q].xy) / pools[q].zw));
+				if (near > 0.0) { open_lit = mix(m, well_lit, near); from = 0.18; }
+			}
+			m = mix(m, open_lit, smoothstep(from, from + 0.22, dot(c, vec3(0.3333))) * deep);
 		}
 		float g = (self_lit ? (own ? 0.0 : 0.8) : glow / 200.0) * lamps;
 		m = mix(m, lamp, g);

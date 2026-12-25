@@ -53,7 +53,13 @@ def rest():
     return dict(rope=0., low=0., swing=0., tilt=0., slack=4., hum=0., ph=0., lever=0., bend=0., jswing=0., water=0., fill=0., cover=0., hat=0., peek=0, inside=None, goods=0, bell=0., tug=0., lit=0)
 
 
-def wheel(P, k, x, y, a): P.img(cell(k, rnd(a / math.tau * PARTS[k]["cells"])), rnd(x) + PARTS[k]["at"][0], rnd(y) + PARTS[k]["at"][1])
+DRY = np.array(Image.open(BOX / "干.png").convert("RGBA")) if (BOX / "干.png").exists() else None
+def pale(g, on):
+    """没水的时候轮子晒得发白，数和 lift.gd 的 DRY 一样。"""
+    if not on: return g
+    g = g.copy(); g[..., :3] = np.minimum(g[..., :3] * np.array([1.2, 1.15, 1.08]), 255).astype(np.uint8); return g
+_dry = [False]
+def wheel(P, k, x, y, a): P.img(pale(cell(k, rnd(a / math.tau * PARTS[k]["cells"])), _dry[0]), rnd(x) + PARTS[k]["at"][0], rnd(y) + PARTS[k]["at"][1])
 def put(P, k, i=0, dy=0): P.img(cell(k, i), PARTS[k]["at"][0], PARTS[k]["at"][1] + dy)
 def turn(P, k, x, y, n): P.img(cell(k, int(math.floor(n)) % 7), rnd(x) + PARTS[k]["at"][0], rnd(y) + PARTS[k]["at"][1])      # 绕在轮上那一段绳
 
@@ -65,7 +71,9 @@ def draw(P, L, s):
         p = q["pts"]; b = bend if q.get("bend") else 0; h = s["slack"] * q.get("sag", 0)
         if not h: return Rope.draw(P, p, q["thick"], go, q.get("dark"))
         (xa, ya), (xb, yb) = p; Rope.draw(P, [(H.lerp(xa, xb, u), H.lerp(ya, yb + b, u) + 4 * h * u * (1 - u) + s["hum"] * .6 * math.sin(u * math.pi) * math.sin(s["ph"] * 52)) for u in np.linspace(0, 1, 11)], q["thick"], go)
+    q = s.get("dry"); _dry[0] = bool(q)
     for k in L["still"]["back"]: put(P, k)
+    if q: x, y, w, h = q["pipe"]; P.img(DRY[y:y + h, x:x + w], *q["at"])
     d = L.get("drum")
     if d: wheel(P, d["rim"], *d["at"], go / d["per"]); put(P, L["shoe"], pull(L["shoe"]))
     for q in L["wheels"]: x, y = q["at"][0], q["at"][1] + (bend if q.get("bend") else 0); wheel(P, q["part"], x, y, go / q["per"]); "wrap" in q and turn(P, q["wrap"], x, y, go * q.get("crawl", 1))
@@ -91,6 +99,9 @@ def jar(P, q, s):
     for i, (a, b, d) in enumerate(q["lines"]): Rope.draw(P, [(a, b), (x + d, y - 19)], 1, s["rope"])
     if s["fill"] > 0: fall(P, q["spout"], (rnd(x) + 1, rnd(y) + 1), s["fill"], s["ph"])
     wheel(P, q["block"], x, y - 19, s["rope"] / q["block_per"]); turn(P, q["wrap"], x, y - 19, s["rope"] * .2); P.img(cell(q["part"]), rnd(x) - 20, rnd(y) - 24)
+    if s.get("dry"):
+        a, b, w, h = s["dry"]["jar"]; P.img(DRY[b:b + h, a:a + w], rnd(x) - 20, rnd(y) - 24); u = s["ph"] % s["dry"]["drip"]; f = 490 * u * u; far = y - q["spout"][1]
+        if f < far: P.rect(rnd(q["spout"][0] - 2 - 4 * u), rnd(q["spout"][1] + 14 + f * (1 - 14 / far)), 1, 2, WATER[2])
     if s["water"] > 0: pour(P, rnd(x), rnd(y) + q["drain"], q.get("hit"), s["water"], s["ph"])
 
 

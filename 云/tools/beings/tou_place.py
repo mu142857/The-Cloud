@@ -146,5 +146,8 @@ if which == '葱':                                                              
         im.alpha_composite(I.fromarray(crowd_place.hero()), (hx-92-x0, -2429-100-y0)); return im.convert('RGB')
     A = tou.CONGA; R = lambda i: tou.ROPE_AT.get(i, '5_留下的'); box = (150, 85, 390, 220); c4 = lambda q: q.crop(box)
     P = [(t, d(i, R(i))) for t, i in (('平时，拽着绳', 0), ('桥一沉，被拖过去', 2), ('一屁股坐回来', 4), ('愣住', 7), ('葱叶竖起来，抬头看', 8), ('手一松', 11), ('往后倒', 12), ('坐倒', 13), ('抬头看桥', 16), ('卡住那一下，一缩', 17), ('撑着起来', 21), ('拍土', 24), ('往后退', 25), ('坐回小凳', 28), ('低头歇着', 30))]
+    Q = [(t, c4(d(i, R(i), hx=7930))) for t, i in (('平时', 0), ('脸往后一甩', 33), ('甩回来', 34), ('胳膊肘抬起来', 36), ('反手指对岸', 37), ('又点一下', 38), ('直起来', 40), ('往后瞅绳上的结', 41), ('点头', 43))]
+    board(Q, D / '葱爷_不肯放和看结_4倍.png'); w = I.new('RGB', (240*5, 270)); [(w.paste(Q[k][1], (240*i, 0)), w.paste(Q[k][1].convert('L').convert('RGB'), (240*i, 135))) for i, k in enumerate((0, 1, 2, 4, 7))]; w.save(D / '葱爷_不肯放和看结_原大和去色.png')
+    F = [0]*8+A['refuse']['frames']+[0]*10+A['peek']['frames']+A['see']['frames'][:6]; M = {i: c4(d(i, R(i), hx=7930)) for i in sorted(set(F))}; film([M[i] for i in F], D / '动图_葱爷_不肯放和看结.gif')
     board([(t, c4(q)) for t, q in P], D / '葱爷_动作_4倍.png'); w = I.new('RGB', (1920, 540)); [(w.paste(P[k][1], (480*i, 0)), w.paste(P[k][1].convert('L').convert('RGB'), (480*i, 270))) for i, k in enumerate((0, 4, 8, 13))]; w.save(D / '葱爷_四屏_原大和去色.png')
     F = A['idle']['frames'][:40]+A['see']['frames']+A['let_go']['frames']+A['stool']['frames'][:30]; M = {i: c4(d(i, R(i))) for i in sorted(set(F))}; film([M[i] for i in F], D / '动图_葱爷.gif'); tou.look('cong', str(D / '葱爷_每一格_5倍.png'))

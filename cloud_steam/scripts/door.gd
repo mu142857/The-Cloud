@@ -19,6 +19,7 @@ const DIM := 0.78
 const FREE := 0.5
 const BAND := 0.62                  # 一格墙从全在到全没，占整段的几成。和 door_part.gdshaderinc 的一样
 const LEAF := 0.2                   # 门扇、帘子等她挤过去了才淡
+const AIRY := {"sand_yaopo/peng": 2.0}      # 坯棚大半是空的，数点数出来的比墙真没了的多两成，手动压：没了几成 = 数出来的平方
 const GRID := 12.0                  # 前墙切成多大的格子，每个角各有各的透明度
 const LEAVE := 0.16                 # 挤出来以后，从缩着到站直
 const BEND := 0.034                 # 弯下去一格要多久（两帧），和 look_hero.gd 一样
@@ -245,7 +246,7 @@ func _share(h: Dictionary) -> float:
 	var out := 0.0
 	for j in 8:
 		for i in 12: out += gone(_off(b.position + b.size * Vector2((i + 0.5) / 12.0, (j + 0.5) / 8.0), h.way.from) / far, f)
-	return out / 96.0
+	return pow(out / 96.0, float(AIRY.get(town.real(str(h.spec.id)), 1.0)))
 
 ## 前墙正淡着：精灵自己不画，由它的孩子照格子画，材质跟着它，光就一样
 func _cut(h: Dictionary) -> void:

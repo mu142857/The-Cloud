@@ -1,6 +1,6 @@
 extends Node2D
 ## 葡萄桥上四张能躲人的叶帘（沟坐标，和 slider.gd 一样）。law.gd 跟着滑子一起建，滑子来问 covers()、stirs()。
-## 图和表 → art/newlook/lianggou/叶帘/，每张前后两层：晃 循环放，抖 放一遍，最后一格接 晃 的第 0 格。
+## 图和表 → art/newlook/lianggou/叶帘/，每张前后两层：晃 循环放，抖 放一遍，最后一格接 晃 的第 0 格。傍晚 那几张只有透光和暖边，叠在上面，天越黑越清楚。
 ## 她松开左右、停在帘子跟前：自己走到正中，只露一双眼睛。叶子合上（钻进来半秒）、人站住，灯照着也不算看见。
 ## 刚钻进来、松了手，头 0.3 秒照到不算。躲好以后轻点左右，能在缝后头挪几像素、换个朝向，不动叶子；按住了才走出去。
 ## 钻进来、在里头一动、走出去，叶子都抖一遍；滑子正好照着就停下来多看一眼。
@@ -52,8 +52,16 @@ func build(l: Node, s: Node2D) -> void:
 			n.position = Vector2(float(q.at[0]), float(q.at[1]))
 			n.z_index = main.area.chen_z + (1 if k == "前" else -1)
 			d[k] = n
-			for m: String in ["晃", "抖"]: d[k + m] = load("%s%s_%s_%s.png" % [KIT, q["名"], k, m])
 			add_child(n)
+			var late: Sprite2D = Sprite2D.new()                          # 傍晚的暖边，叠在正上面
+			late.centered = false
+			late.material = CanvasItemMaterial.new()
+			n.add_child(late)
+			d[k + "晚"] = late
+			for m: String in ["晃", "抖"]:
+				d[k + m] = load("%s%s_%s_%s.png" % [KIT, q["名"], k, m])
+				var warm: String = "%s%s_%s_%s_傍晚.png" % [KIT, q["名"], k, m]
+				d[k + "晚" + m] = load(warm) if ResourceLoader.exists(warm) else null
 		leaves.append(d)
 	visible = false
 
@@ -149,6 +157,7 @@ func _process(_dt: float) -> void:
 	visible = gou.root.visible
 	if not visible: return
 	var ink: Color = slider._night()
+	var dusk: float = slider._dusk()
 	for d: Dictionary in leaves:
 		var m: String = "抖" if float(d.now) >= 0.0 else "晃"
 		var q: Dictionary = _beat[m]
@@ -156,7 +165,13 @@ func _process(_dt: float) -> void:
 		var i: int = int(t * 1000.0 / float(q.ms))
 		for k: String in ["后", "前"]:
 			var n: Sprite2D = d[k]
-			n.modulate = ink
+			n.self_modulate = ink
 			n.texture = d[k + m]
 			n.vframes = int(q.cells)
 			n.frame = mini(i, n.vframes - 1) if m == "抖" else i % n.vframes
+			var late: Sprite2D = d[k + "晚"]
+			late.texture = d[k + "晚" + m]
+			late.visible = dusk > 0.0 and late.texture != null
+			late.self_modulate.a = dusk
+			late.vframes = n.vframes
+			late.frame = n.frame

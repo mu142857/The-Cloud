@@ -15,6 +15,7 @@ extends Node
 const ECONOMY := preload("res://scripts/economy.gd")
 const TALK := preload("res://scripts/stall_talk.gd")
 const STEAL := preload("res://scripts/steal_game.gd")
+const TETHER := preload("res://scripts/tether.gd")
 const PICKINGS := preload("res://scripts/pickings.gd")
 const EARS := preload("res://scripts/ears.gd")
 const DRONE := preload("res://scripts/drone.gd")
@@ -23,6 +24,7 @@ const LEAF := preload("res://scripts/leaf_hide.gd")
 const SCALE := preload("res://scripts/big_scale.gd")
 const DRINKER := preload("res://scripts/drinker.gd")
 const CELLAR := preload("res://scripts/cellar_door.gd")
+const STABLE := preload("res://scripts/stable_door.gd")
 const GAP := 34.0                    # 一组两个人隔多远
 const LEG := 150.0                   # 走多远停一下回头看
 const WALK_OFF := 1.2                # 拎着走几秒，画面才暗下去
@@ -48,6 +50,7 @@ var drone: Node2D:                   # 压得最重的那只；都离得远就�
 var ride: Node2D                     # 正带着她走、灯照得到的东西（吊粮袋）：她骑上去写进来，放手叫 let_go()
 var scale: Node2D                    # 趴在牌坊上的大秤，见 big_scale.gd
 var cellar: Node2D                   # 水窖后门，见 cellar_door.gd
+var stable: Node2D                   # 车马店边上那扇小门，牛顶着，见 stable_door.gd
 var cam_off := Vector2.ZERO          # 镜头挪开多少（main._cam_target 加上）
 var talk: Node2D
 var game: Control                    # 偷窃小游戏，开着的时候才有
@@ -55,6 +58,8 @@ var ears: Node2D                 # 暗渠里的小耳朵（ears.gd）
 var drinker: Node2D              # 塌井里大喝水的（drinker.gd）
 var big_ear: Node2D              # 凉沟楼梯上的大耳朵（big_ear.gd）
 var _breath := {}                # 大喝水的一口气几秒，抄自 data/ears.json
+var tether: Node2D               # 赶集路的飞碟怎么清（tether.gd）；图没到就没有，路是通的
+var _opened: int = -1             # 上一帧打通了几处：多了一处，该来的飞碟来、该走的走
 var pickings: Node2D             # 三处偷（pickings.gd），没有就照平常算
 var cue := "plain"               # 那一下他看不看得见：blind / plain / stare。包拉开的头一秒演出来
 var edge := 0.75                 # 选「偷」那一下他走神几成
@@ -230,7 +235,7 @@ func _slide(a: Node2D, which: String) -> Node2D:
 
 ## 这一段该有哪几只
 func _saucers() -> Array:
-	return (JSON.parse_string(FileAccess.get_file_as_string(DRONE.LIST)) as Dictionary).list.filter(func(q): return _now(q))
+	return (JSON.parse_string(FileAccess.get_file_as_string(DRONE.LIST)) as Dictionary).list.filter(func(q): return _now(q) and (not q.has("if") or main.flag(str(q["if"]))) and not main.flag(str(q.get("gone", ""))))
 
 ## 换时段：该走的走，该来的来，一直在的接着飞
 func _shift_change(a: Node2D) -> void:
@@ -276,7 +281,9 @@ func _fly() -> void:
 	slider_wire = null
 	slider_top = null
 	scale = null
+	tether = null
 	cellar = null
+	stable = null
 	pickings = null
 	ears = null
 	drinker = null
@@ -296,12 +303,20 @@ func _fly() -> void:
 		a.add_child(d)
 		d.build(self, q)
 		drones.append(d)
+	tether = TETHER.new()
+	a.add_child(tether)
+	if not tether.build(self):
+		tether.free()
+		tether = null
 	scale = SCALE.new()
 	a.add_child(scale)
 	scale.build(self)
 	cellar = CELLAR.new()
 	a.add_child(cellar)
 	cellar.build(self)
+	stable = STABLE.new()
+	a.add_child(stable)
+	stable.build(self)
 	pickings = PICKINGS.new()
 	a.add_child(pickings)
 	pickings.build(self)
@@ -334,7 +349,7 @@ func roaring() -> bool:
 
 ## 这个路口现在走不走得过去（main.gate_now 问）
 func shut(gate: Dictionary) -> bool:
-	return is_instance_valid(cellar) and cellar.shut(gate)
+	return is_instance_valid(cellar) and cellar.shut(gate) or is_instance_valid(stable) and stable.shut(gate)
 
 func reset() -> void:
 	_run += 1
@@ -438,6 +453,9 @@ func out_of(zone: String) -> Dictionary:
 # ================================================================ 每帧
 func _physics_process(dt: float) -> void:
 	if main.area == null: return
+	if main.memory.opened.size() != _opened:
+		_opened = main.memory.opened.size()
+		if drones.any(func(d): return is_instance_valid(d) and d.get_parent() == main.area): _shift_change(main.area)
 	for b in beats.values(): b.tick(dt)
 	if main.player.duck and not _may_duck(): main.player.duck = false
 	if carrying == null: truce = maxf(truce - dt, 0.0)

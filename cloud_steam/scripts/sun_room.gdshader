@@ -6,6 +6,7 @@ render_mode unshaded;
 uniform vec3 mul_far = vec3(1.0);             // 没灯的地方乘什么
 uniform vec3 mul_lamp = vec3(1.0);            // 一直亮着的灯底下乘什么
 uniform vec3 mul_new = vec3(1.0);             // 刚点上的灯底下乘什么
+uniform vec3 mul_sky = vec3(1.0);             // 窗外的天、地上晒着的那块：跟外面一个颜色
 varying vec2 at;
 varying vec4 tint;
 
@@ -19,5 +20,7 @@ void fragment() {
 	vec3 r = room_at(floor(at));
 	vec3 m = mix(mul_far, mul_lamp, floor(r.x * 6.0 + 0.5) / 6.0);
 	m = mix(m, mul_new, floor(r.y * 6.0 + 0.5) / 6.0 * dusk);
+	float sky = floor(smoothstep(0.54, 0.7, c.g) * 4.0 + 0.5) / 4.0 * (1.0 - clamp(max(r.x, r.y * dusk) * 2.0, 0.0, 1.0));      // 灯照着的亮东西不算
+	m = mix(m, mul_sky, sky);
 	COLOR = vec4(min(c.rgb * m, vec3(1.0)), c.a) * tint;
 }

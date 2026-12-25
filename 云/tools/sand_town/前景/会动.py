@@ -36,11 +36,13 @@ def 燕子():
         for i, (x, y) in enumerate(P): b = P[min(i + 1, len(P) - 1)]; a = P[max(i - 1, 0)]; o = np.zeros((h, w, 4), np.uint8); dx, dy = b[0] - a[0], b[1] - a[1]; 鸟(o, x, y, 1 if dx >= 0 else -1, i + 1 if not (P is 来 and i > 7) else 0, float(np.clip(math.atan2(dy, abs(dx) + 6), -1., 1.))); 格.append(o)
     Image.fromarray(np.hstack(格)).save(D / '燕子_动.png'); 出, 回 = list(range(1, 12)), list(range(12, 22)); return dict(cells=22, size=[w, h], sway=[0] * 64 + 出 + [0] * 47 + 回 + [0] * 90 + 出 + [0] * 71 + 回, start=0)
 #  名: (人站在 x 时它在屏幕正中, 左上角 y, fade_y, 平边 [上, 下], leave)。桥腰的镜头停在 400～480，河床 740～760，中间的平台 580～600 要收干净
-位 = dict(泥燕窝=(7350, 352, [352, 392, 500, 540], [True, False], -1), 吊板_动=(8070, 290, [350, 390, 500, 540], [True, False], -1), 染线_动=(8690, 370, [358, 398, 500, 540], [True, False], -1),
-         芦苇_动=(6930, 1040, [630, 670, 9998, 9999], [False, True], 1), 石柱=(7650, 1072, [630, 670, 9998, 9999], [False, True], 1), 鱼篓=(8245, 1084, [630, 670, 9998, 9999], [False, True], 1), 石锚=(8900, 1042, [630, 670, 9998, 9999], [False, True], 1))
+位 = dict(泥燕窝=(7350, 352, [316, 352, 500, 540], [True, False], -1), 吊板_动=(8070, 290, [320, 356, 500, 540], [True, False], -1), 染线_动=(8665, 370, [326, 362, 500, 540], [True, False], -1),
+         芦苇_动=(6930, 1040, [630, 670, 9998, 9999], [False, True], 1), 石柱=(7650, 1072, [630, 670, 9998, 9999], [False, True], 1), 鱼篓=(8300, 1084, [630, 670, 9998, 9999], [False, True], 1), 石锚=(8900, 1042, [630, 670, 9998, 9999], [False, True], 1),
+         棚杆=(10800, 464, [-9999, -9998, 246, 286], [False, True], 1), 线轴=(3570, -1489, [-9999, -9998, -1640, -1600], [False, True], 1), 锔钉=(1700, -1465, [-9999, -9998, -1640, -1600], [False, True], 1))
+基 = dict(线轴=1040, 锔钉=1040)      # 横着从哪儿算起（ref）；别的都是 6830
 if __name__ == '__main__':
     D.mkdir(exist_ok=True); 账 = {n: f() for n, f in (('染线_动', 染线), ('吊板_动', 吊板), ('芦苇_动', 芦苇), ('燕子_动', 燕子))}
     for n, (x, y, fy, flat, lv) in 位.items():
-        q = 账.setdefault(n, {}); 'size' in q or q.update(size=list(Image.open(OUT / f'新件/{n}.png').size)); w, h = q['size']; q.update(at=[round(x - 240 + (x - 240 - R0) * .25 + 240 - w / 2), y if flat[0] else y - h], fade_y=fy, flat=flat, leave=lv)      # 立着的写的是底边
-    z = 账['泥燕窝']; 账['燕子_动'].update(at=[z['at'][0] + 170, z['at'][1]], fade_y=z['fade_y'], flat=z['flat'], leave=-1)
+        q = 账.setdefault(n, {}); 'size' in q or q.update(size=list(Image.open(OUT / f'新件/{n}.png').size)); w, h = q['size']; r0 = 基.get(n, R0); q.update(ref=r0, speed=1.25, at=[round(x - 240 + (x - 240 - r0) * .25 + 240 - w / 2), y if flat[0] else y - h], fade_y=fy, flat=flat, leave=lv)      # 立着的写的是底边
+    z = 账['泥燕窝']; 账['燕子_动'].update(ref=R0, speed=1.25, at=[z['at'][0] + 170, z['at'][1]], fade_y=z['fade_y'], flat=z['flat'], leave=-1)
     (D / '会动.json').write_text(json.dumps(账, ensure_ascii=False, indent=1)); print({n: (q['at'], q['size']) for n, q in 账.items()})

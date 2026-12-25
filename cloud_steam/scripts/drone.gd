@@ -30,7 +30,7 @@ const HOOK := 50.0                             # 钩子放到最长，钩尖在�
 const NECK := 38.0                             # 她的后领比脚高几像素（look_hero.gd 的 nape()）
 const INK := Color(0.106, 0.043, 0.035)       # 换地方的时候画面往这个色里暗：和钻洞的 mouth.gdshader 一个深暖褐
 const AWAY_SEC := 1.1                          # 钩着她横着飞几秒
-enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK }
+enum { FLY, GRAB, LIFT, BITE, AWAY, LOWER, LAND, HOVER, BACK, BAIT }
 
 var law: Node
 var main: Node
@@ -113,6 +113,8 @@ var _claw: Node2D                              # 最底下 8 行在她前面，�
 var _rider := Vector2.INF                      # 她骑着粮袋的时候，上一帧在哪
 var _rode := 9.0                               # 停住几秒了
 var _hum: AudioStreamPlayer
+var led: Node = null                           # tether.gd：BAIT 的时候整个听它的；平时它只借机身去钩一下牛
+var tug := Vector2.ZERO                        # 机身另外偏多少，灯照的地方不跟着动
 
 func build(l: Node, own := {}) -> void:
 	law = l
@@ -243,13 +245,13 @@ func _lens() -> float:
 
 ## 正管着她
 func _holding() -> bool:
-	return state != FLY and state != BACK
+	return not state in [FLY, BACK, BAIT]
 
 func _place() -> void:
 	var p := where(_t)
 	way = p[1]
 	at = Vector2(home.x + float(p[0]) + _off, _lens() + _up)
-	eye = at + Vector2(_aside, 0.0)
+	eye = at + Vector2(_aside, 0.0) + tug
 
 ## 她变好了，灯到她身上就慢下来，正中的时候几乎停住，看够了再走。没变的时候照旧匀速，规矩的数不变
 func _dwell(dt: float) -> float:
@@ -354,6 +356,19 @@ func _take() -> void:
 	_off0 = _off
 	_go(GRAB)
 	law.sfx("nav_alert")
+
+## 灯底下有东西动，下来钩它（tether.gd）
+func bait() -> void:
+	seen = 0.0
+	_off0 = _off
+	_go(BAIT)
+
+## 不是她：飞回去接着巡
+func bait_over() -> void:
+	_off0 = _off
+	_up0 = _up
+	_dark = 0.0
+	_go(BACK)
 
 ## 第 i 个躲的地方，脚站在哪。板桥底下那个站在沟里，别的站在路上
 func _stand(i: int) -> Vector2:
@@ -539,6 +554,10 @@ func _physics_process(dt: float) -> void:
 	elif state == BACK:
 		_home(dt)
 		_watch(dt)
+	elif state == BAIT:
+		_st += dt
+		if is_instance_valid(led): led.fly(_st, dt)
+		else: bait_over()
 	var held: bool = _holding()
 	if held: _carry(dt)
 	_heave(dt)

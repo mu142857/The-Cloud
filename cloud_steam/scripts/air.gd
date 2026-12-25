@@ -148,9 +148,15 @@ func _make() -> void:
 		m.set_shader_parameter("inside", set_[2])
 		m.set_shader_parameter("front", k == "front")
 		m.set_shader_parameter("pale", k == "pale")
+		for q: Array in [["wells", "框"], ["pools", "漏"], ["opens", "露天"]]: m.set_shader_parameter(q[0], _boxes(spec["井筒"][q[1]]))
 		m.set_shader_parameter("cloth_shade", k == "shade")
 		mats[k] = m
 	mats.crowd.set_shader_parameter("haze", HAZE)
+
+static func _boxes(rows: Array) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	for q: Array in rows: out.append(Vector4(q[0], q[1], q[2], q[3]))
+	return out
 
 func _material(shader: Shader) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -494,13 +500,12 @@ func _push() -> void:
 		here["box" + tail] = Vector4() if i >= near.size() else Vector4(near[i].box.position.x, near[i].box.position.y, near[i].box.size.x, near[i].box.size.y)
 		if i < near.size(): here["light_tex" + tail] = near[i].tex
 	for m in mats: for key in here: mats[m].set_shader_parameter(key, here[key])
-	var tubes := PackedVector4Array()     # 暗渠的井筒和地面，晒得到的地方傍晚也变色
-	for q: Array in spec["井筒"]["框"]: tubes.append(Vector4(q[0], q[1], q[2], q[3]))
-	for m in mats:
-		mats[m].set_shader_parameter("wells", tubes)
-		mats[m].set_shader_parameter("well_count", tubes.size() if deep else 0)
+	for m in mats:                        # 暗渠那一间用井筒和地面，镇上这一间用漏光和露天
+		mats[m].set_shader_parameter("well_count", spec["井筒"]["框"].size() if deep else 0)
+		mats[m].set_shader_parameter("pool_count", 0 if deep else spec["井筒"]["漏"].size())
+		mats[m].set_shader_parameter("open_count", 0 if deep else spec["井筒"]["露天"].size())
 		mats[m].set_shader_parameter("well_lit", now["井里"])
-		mats[m].set_shader_parameter("crust", float(spec["井筒"]["地面"]))
+		mats[m].set_shader_parameter("crust", Vector2(spec["井筒"]["地面"][0], spec["井筒"]["地面"][1]) if deep else Vector2(-99999.0, -99999.0))
 	var gust := PackedFloat32Array()      # 布的影子跟着布晃：和 sway.gd 同一阵风
 	var from: float = _area.origin.x - 60.0
 	for i in 16: gust.append(SWAY.wave(floorf(main.clock / SWAY.BEAT + 0.00001) * SWAY.BEAT - (from + i * 40.0) / 95.0 + 49.6, 2.8) * (1.0 - hush))

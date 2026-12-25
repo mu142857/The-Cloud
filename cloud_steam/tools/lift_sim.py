@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """tools/lift_sim.py：吊篮的手感，不开 Godot 先看动图。
+  python3 -B tools/lift_sim.py 没水 出.gif              大喝水的还在：筐停在上头，人踩进去坠一下又咬住（lift.gd 的 _stuck）
   python3 -B tools/lift_sim.py 运货|坐到头|跳晚了|追着跳 出.gif     出动图，旁边再出一份 60 帧的 mp4
   python3 -B tools/lift_sim.py 静图 出.png [筐离齐平多远]      原大，旁边再出 4 倍
   python3 -B tools/lift_sim.py 别处 出.png 背景.png x y     示例那只放在集市粮行房顶上的样子，背景用 town_map.py 屏 x y 出
@@ -31,7 +32,7 @@ class Lift:
     def __init__(s, L, at=None):
         s.L, s.long = L, float(L["long"]); s.side = {"top": 0, "bottom": 1}[at or L["start"]]; s.s = s.long * s.side; s.v = 0.; s.wait = R["stay"][s.side]; s.warn = 0.; s.goal = s.side; s.called = False
         s.load = 0.; s.b, s.bv = 0., 0.; s.x, s.xv = 0., 0.; s.a, s.av = 0., 0.; s.bend, s.bendv = 0., 0.; s.lever = 0.; s.slack = R["slack"]; s.hum = 0.; s.jx, s.jv = 0., 0.; s.t = 0.; s.rx = 0.; s.on = False
-        s.daze = 0.; s.crushed = 0; s.cargo = 0; s.seen = (True, False); s.held = False; s.bell, s.bellv = 0., 0.; s.tug = 0.; s.near = 0; s.loud = {}; s.heard = []; s.grains = []; s.rng = random.Random(8); s.pull = 1.
+        s.daze = 0.; s.crushed = 0; s.cargo = 0; s.seen = (True, False); s.held = False; s.bell, s.bellv = 0., 0.; s.tug = 0.; s.near = 0; s.dry = False; s.in_t = 0.; s.loud = {}; s.heard = []; s.grains = []; s.rng = random.Random(8); s.pull = 1.
     # 现在在哪
     def soft(s): return 1 + s.s / R["len"]
     def rest(s): return R["sink"] * s.load * s.soft()
@@ -89,6 +90,7 @@ class Lift:
     def fill(s): return 1. if s.side == 1 and s.wait > .35 else 0.
     def _engine(s, dt):
         """水罐这台机器。停着等水 → 刹车抬起、绳子绷直 → 走 → 快到头刹车，最后咬死那一下。"""
+        if s.dry: return s._stuck(dt)
         if s.wait > 0:
             s.wait -= dt
             if s.wait <= 0: s.goal = 1 - s.side; s.warn = R["warn"]; s.say("刹车松开"); s.say("绷紧")
@@ -103,6 +105,18 @@ class Lift:
         s.s += s.v * dt
         if not 0 <= s.s <= s.long and s.v * way < 0: s.s = clamp(s.s, 0., s.long); s.v = 0.; return      # 快到头被叫回去，来不及掉头：到头为止
         if (to - s.s) * way <= 0: s.s = to; k = abs(s.v); s.v = 0.; s.side = s.goal; s.called = False; s.wait = R["stay"][s.side]; s.say("到头一顿"); s.swap(); s.jolt(k * 1.5 * (1 + .5 * s.load)); s.xv += k * .28
+    def _stuck(s, dt):
+        """没水：人站稳了，刹车给拽滑一下，筐坠几像素又咬住；人走了慢慢收回去。"""
+        s.wait = s.warn = 0.; s.in_t = s.in_t + dt if s.on else 0.; to = R["slip"] if s.in_t > R["slip_wait"] else 0.; go = .5 if s.v > 0 else 0.; s.lever += clamp(go - s.lever, -dt / .1, dt / .1)
+        if s.s == to: return
+        way = 1 if to > s.s else -1; s.v += clamp(way * (60. if way > 0 else 14.) - s.v, -240 * dt, 240 * dt); s.s += s.v * dt
+        if (to - s.s) * way > 0: return
+        s.s = to
+        if way > 0:
+            s.say("到头一顿", .6); s.jolt(s.v * 1.2); s.xv += s.v * .2
+            for (x, y), n in [((q["at"][0], q["at"][1] + 6), 3) for q in s.L["wheels"]] + [((s.L["drum"]["at"][0], s.L["drum"]["at"][1] + 14), 6)]:
+                for _ in range(n): s.grains.append([x + s.rng.uniform(-6, 6), y + s.rng.uniform(-3, 3), s.rng.uniform(-6, 6), s.rng.uniform(0, 14), s.rng.uniform(.5, 1.), s.rng.choice(H.DUST)])
+        s.v = 0.
     def swap(s):
         """到头换货：上去的是粮，下来的是菜，烂了的也清掉。只在没人看见的那头换；看得见的那头要有人搬（见 设计.md）。"""
         if not s.on and not s.seen[s.side]: s.cargo = 1 - s.side; s.crushed = 0
@@ -116,7 +130,7 @@ class Lift:
         elif s.v and s.goal != side: s.jolt(60); s.hum = R["hum_most"]
         s.goal = side; s.called = True; s.say("刹车松开"); s.say("陶铃"); s.bellv += R["bell"]["pull"]; s.tug = 1.; return True
     # ---- 给画图的
-    def look(s, **k): q = Q.rest(); q.update(long=s.long, rope=s.s, low=s.s + s.b, swing=s.x, tilt=s.a, slack=s.slack, hum=s.hum, ph=s.t, lever=s.lever, bend=s.bend, jswing=s.jx, water=s.water(), fill=s.fill(), goods=s.cargo * 2 + s.crushed, bell=s.bell, tug=R["bell"]["down"] * math.sin(min(s.tug, 1) * math.pi) if s.tug else 0., lit=int(s.near and s.away())); q.update(k); return q
+    def look(s, **k): q = Q.rest(); q.update(long=s.long, rope=s.s, low=s.s + s.b, swing=s.x, tilt=s.a, slack=s.slack, hum=s.hum, ph=s.t, lever=s.lever, bend=s.bend, jswing=s.jx, water=s.water(), fill=s.fill(), dry=s.L.get("dry") if s.dry else None, goods=s.cargo * 2 + s.crushed, bell=s.bell, tug=R["bell"]["down"] * math.sin(min(s.tug, 1) * math.pi) if s.tug else 0., lit=int(s.near and s.away())); q.update(k); return q
     def catches(s, was, x, y, vy):
         """人的脚从筐口上头穿下来了没有。was = 上一步脚离筐底多高。"""
         return vy > 0 and abs(x - s.mid()) < R["mouth"] and was <= -R["rim"] + 4 and y - s.floor() > -R["rim"]
@@ -342,13 +356,14 @@ FILMS = {
     # 名字: 动作、人从哪开始、开录以前先空转几秒、录几秒、镜头
     "运货": dict(todo=[], x=None, skip=5.6, sec=12.6, cam=(2280, 2092)),
     "坐到头": dict(todo=[("等到", near(420)), ("走", 2560), ("等到", near(16)), ("冲", 2598), ("跳", 1, .34), ("等", 1.5), ("里走", 11), ("等", .9), ("里走", -9), ("等到", lambda w: w.lift.s > 360), ("缩",), ("等到", lambda w: w.lift.s > 660), ("站",), ("里走", 0), ("等到", lambda w: w.lift.s >= 1095), ("等", .75), ("跳", -1), ("等", 99)], x=2440, skip=6.4, sec=18.2, cam=None),
+    "没水": dict(dry=True, todo=[("等", 1.2), ("走", 2560), ("等", .2), ("冲", 2598), ("跳", 1, .34), ("等", 2.2), ("里走", -9), ("等", .8), ("冲", 2598), ("跳", -1, .34), ("等", 99)], x=2480, skip=0, sec=8.4, cam=(2280, 2092)),
     "跳晚了": dict(todo=[("等到", lambda w: w.lift.side == 0 and w.lift.s > 60), ("冲", 2596), ("跳", 1, .42), ("等", 1.2), ("走", 2609), ("爬",), ("走", 2592), ("等", .25), ("叫", 0), ("等到", stop), ("等", .3), ("冲", 2598), ("跳", 1, .34), ("等", 99)], x=2520, skip=11.9, sec=14.0, cam=None),
     "追着跳": dict(todo=[("等到", lambda w: w.lift.side == 0 and w.lift.s > 0), ("冲", 2598), ("跳", 1, .34), ("等", 1.6), ("里走", 0), ("等", 99)], x=2572, skip=11.9, sec=4.2, cam=None),
 }
 
 
 def world(n):
-    f = FILMS[n]; w = World([], None, "bottom", .3); w.who = False
+    f = FILMS[n]; w = World([], None, "top" if f.get("dry") else "bottom", .3); w.who = False; w.lift.dry = bool(f.get("dry")); w.lift.cargo = int(w.lift.dry)
     for _ in range(int(f["skip"] * 60)): w.step()
     if f["x"] is not None: w.who = True; w.x = f["x"]; w.y = 2262.; w.todo = [list(q) for q in f["todo"]]
     w.t = 0.; w.lift.heard.clear(); return w

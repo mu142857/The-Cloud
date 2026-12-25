@@ -501,7 +501,7 @@ func _push() -> void:
 	var grey: Array = book.get("石影色", spec["影色"])
 	for p in _piles.values(): _push_to(p.material, {"stone_thin": _solid(grey[0]), "stone": _solid(grey[1]), "home": home, "lean": _v(now["影斜"]), "squash": float(now["影压"]), "ink_thin": Vector4(thin.x, thin.y, thin.z, 1), "ink": Vector4(ink.x, ink.y, ink.z, minf(float(spec["影透"]) * (1.0 + 0.35 * _press), 1.0))})
 	for f in [_flat, _flat_in]: if f: f.material.set_shader_parameter("ink", Vector4(ink.x, ink.y, ink.z, float(spec["扁影透"])))
-	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"])}
+	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_sky": _v(now["亮"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"])}
 	for m in _rooms.values(): _push_to(m, dim)
 	for m in _mats.values(): _push_to(m, {"dusk": dim.dusk, "window_light": dim.window_light, "lamp_mul": _v(spec["屋"]["人灯"]), "lamp_edge": _rgb(spec["屋"]["人边"])})
 	for n in _walls.values(): n.material.set_shader_parameter("evening", float(now["夜"]))

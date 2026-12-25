@@ -570,7 +570,7 @@ def rope_ladder():
         a = t - hit; t += DT; b = abs(math.sin(math.tau * 1.9 * a)) * 6.0 * math.exp(-4.2 * a); s = 5.0 * math.exp(-1.7 * a)
         go.append(rungs(1e9, lambda y: s * math.sin(math.tau * 1.05 * a + 1.2 - (y - top) / 170) * min(max(y - top, 0) / (FOOT - top), 1), lambda i: -b * i / n) + ([coil] if a > .04 else []) + [cords[2 if a < .5 else 3]] + smoke.at(t) + bits.at(t))
     go = [r.frame(f) for f in go] + [r.frame(rungs(1e9, lambda y: 0.0) + [coil, cords[3]])]
-    r.cue.insert(0, [0, "rope_throw"]); r.more = dict(look=[-148, 420], unlock="镇口绳梯")
+    r.cue.insert(0, [0, "rope_throw"]); r.more = dict(look=[-148, 420], unlock="镇口绳梯", look_no=[-148, 330])
     return r, dict(shut=shut, go=go, open=[r.frame([coil, cords[3]])], no=no)
 
 
@@ -661,8 +661,8 @@ def well_lid():
     cliff = np.array(pic(SRC.parent / "暗渠/sand_qu_s2/cliff.png")); CX, CY = 1840, -1960; x0, x1, y0, y1 = 2928, 2953, -1572, -1396; cliff = np.vstack([cliff[:560], np.array(pic(SRC.parent / "暗渠/sand_qu_x2/cliff.png"))[:40]])      # 井身的底在下面那块里
     shaft = cliff[y0 - CY:y1 - CY, x0 - CX:x1 - CX].copy(); lit = shaft[..., :3].astype(float).sum(2) > 430
     dim = deep(shaft, x0 - CX, 0, k=np.full(shaft.shape[:2], .22)); cold = dim.copy(); Y, Z = np.mgrid[0:shaft.shape[0], 0:shaft.shape[1]]
-    for d, v in ((176, .16), (128, .3), (84, .46), (44, .64), (16, .85)):                      # 板缝漏下来两线光，从盖子底下直着下来，越往下越淡
-        slit = ((Z == 11) | (Z == 16)) & (Y < d + (Z == 16) * 9) & (Y > 3) & (shaft[..., 3] > 0); dim[slit, :3] = (cold[slit, :3] * (1 - v) + np.array([246, 204, 146]) * v).astype(np.uint8)
+    for d, v in ((176, .16), (128, .3), (84, .46), (44, .64), (16, .85)):                      # 板缝漏下来四线光，从盖子底下直着下来，越往下越淡；梯子两边那两线细、断断续续
+        slit = ((Z == 11) | (Z == 16) | (Z == 3) & (Y % 47 < 36) | (Z == 22) & ((Y + 20) % 39 < 27)) & (Y < d + (Z == 16) * 9 - (Z == 3) * 6) & (Y > 3) & (shaft[..., 3] > 0); dim[slit, :3] = (cold[slit, :3] * (1 - v) + np.array([246, 204, 146]) * v).astype(np.uint8)
     strips = [(x0 + k, r.cell(Image.fromarray(dim[:, k:k + 2]))) for k in range(0, dim.shape[1], 2)]
     # 盖着的时候，底下两摊亮和中间那截井也灭掉。光画死在 x2 的 cliff 里：照同一行两边背阴的地方压暗，三步暗到底（真的光柱归 sun.gd 的开关「深井」）
     from scipy.ndimage import uniform_filter
@@ -671,10 +671,12 @@ def well_lid():
     pool = []
     for g in (1, .66, .33):
         q = low.copy(); f = 1 - (1 - f_) * g; q[..., :3] = np.round(low[..., :3] * f[..., None] ** np.array([1, 1.08, 1.1])); q[(f > .97) | ~solid_] = 0; pool.append(r.cell(q))
-    glow_ = [r.cell(np.full((74, 1, 4), (255, 214, 150, v), np.uint8)) for v in (84, 130)]
+    def ray(v, gap, n): c = np.zeros((74, 1, 4), np.uint8); c[:] = (255, 214, 150, v); c[[y for y in range(74) if y % gap >= n]] = 0; return r.cell(c)
+    glow_ = [[(ray(int(v * k), g, n), x) for x, k, g, n in ((2931, .8, 31, 23), (2939, 1, 74, 74), (2944, 1, 74, 74), (2950, .7, 26, 17))] for v in (84, 130)]
+    spot_ = [r.cell(np.full((1, w, 4), (255, 226, 164, v), np.uint8)) for w, v in ((3, 150), (2, 110))]      # 落到地上的一点亮
     def under(k, slip=0):
         """底下那两摊：k = 盖着几成"""
-        n = {0: None, 1: 2, 2: 1, 3: 0}[rnd(k * 3)]; return ([("upper", pool[n], 2860, -1396)] if n is not None else []) + ([("upper", glow_[1 if slip else 0], x, -1396) for x in (2939 + slip, 2944 + slip)] if k > .9 else [])
+        n = {0: None, 1: 2, 2: 1, 3: 0}[rnd(k * 3)]; return ([("upper", pool[n], 2860, -1396)] if n is not None else []) + ([("upper", c, x + slip, -1396) for c, x in glow_[1 if slip else 0]] + [("upper", spot_[q % 3 == 0], x - 1 + slip, -1322) for q, (c, x) in enumerate(glow_[0])] if k > .9 else [])
     W_ = art("堵路_井盖"); ink = Ink(r, W_); X0, RIM, TOP_, slope = W_.X, W_.栏, W_.面, W_.坡; at = lambda f: ink.at("main", f)
     def five(q, n=5): d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(q, float), axis=0).T))]); u = np.linspace(0, d[-1], n); return np.stack([np.interp(u, d, [v[k] for v in q]) for k in (0, 1)], 1)
     def mouth(right, slip=0):
@@ -879,6 +881,9 @@ def top_bridge():
         if F <= x0:                                          # 全落平了：照 hang.gd 停着的样子画，交过去的时候一个像素不跳
             hang_ = [(z, r.cell(np.full((q, 1, 4), (*bytes.fromhex(b["ink"][0][1:]), 255), np.uint8)), g["x"] + c + ox, t + rnd(dy(g["x"])) + oy) for g in b["dangle"] for c, (t, q) in enumerate(zip(g["tops"], g["ns"])) if g["x"] >= west]
             return back + it + runs(deck, b["deck_c"], b["deck_top"], max(int(west) - x0, 0), x1 - x0, dy) + hang_
+        if F >= head - 4 and west <= x0:                      # 堵着的时候，西头的绳上还挂着两块旧板，站在那边看得出从前是桥
+            for x, j, k, n in ((x0 + 74, 2, 4, 3), (x0 + 92, 5, 3, 7), (x0 + 168, 9, 4, 5)):      # 哪儿、哪块板、转到第几档、吊绳多长
+                y = line(x) + dy(x) + 7; front += [(z, knot, x + ox, y + oy)] + [(z, dot, x + 1 + ox, y + 3 + q + oy) for q in range(n)] + [(z, flips[j][k], x - (0 if k == 4 else 3) + ox, y + 2 + n + oy)]
         for j, p in enumerate(b["planks"]):
             lead = F + (p[0] - x0); x = max(min(stack[j], lead), p[0]) if F < head else stack[j]
             if x < west: continue

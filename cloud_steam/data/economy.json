@@ -256,6 +256,7 @@
      "takes": {"shard": 1, "coin": 4},
      "purse": {"shard": 10},
      "stock": {"candy": 3},
+     "asks": {"candy": 2},
      "likes": {"music_box": 1}
     },
     "water_seller": {

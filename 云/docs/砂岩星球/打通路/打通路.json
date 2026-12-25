@@ -2,6 +2,7 @@
  "_说明": "五片里堵着的每一处。cut = 堵住哪几条现成的路（两头的点）；open_from = 站在哪能打通，走得到一个就行；pair = 拿哪两处量省多少；see = 堵着的那头，玩的人先撞见它的地方；kind 同一种别超过三次。全部是建议。改了跑 打通路/打通路_核.py",
  "ship": "sand_zhenxi/飞船",
  "locks": [
+  {"id": "gj_drone_down", "no": 18, "name": "赶集路的飞碟", "kind": "飞碟", "cut": [["sand_ganji/沟东沿", "sand_ganji/路东头"], ["sand_ganji/沟东沿", "sand_ganji/歇脚石左"]], "open_from": ["sand_ganji/沟底"], "see": "sand_ganji/沟东沿", "pair": ["sand_ganji/沟东沿", "sand_ganji/路东头"]},
   {"id": "goods_stairs", "no": 1, "name": "大台阶上堆满的坯", "kind": "堆着的货", "cut": [["sand_huaishu/大台阶中段", "sand_huaishu/大台阶顶"]], "open_from": ["sand_huaishu/大台阶顶"], "see": "sand_huaishu/大台阶脚", "pair": ["sand_huaishu/大台阶脚", "sand_huaishu/大台阶顶"]},
   {"id": "rope_ladder", "no": 2, "name": "卷上去的绳梯", "kind": "收着的梯子", "cut": [["sand_zhenxi/绳梯顶", "sand_zhenxi/绳梯脚"]], "open_from": ["sand_zhenxi/绳梯顶"], "see": "sand_zhenxi/绳梯脚", "pair": ["sand_zhenxi/绳梯脚", "sand_zhenxi/绳梯顶"]},
   {"id": "old_tunnel", "no": 3, "name": "旧土洞塌下来的土", "kind": "塌土", "cut": [["sand_yaopo/旧土洞东", "sand_tukeng/旧土洞东"], ["sand_tukeng/土堆西", "sand_tukeng/坑里洞口"]], "open_from": ["sand_tukeng/坑里洞口"], "see": "sand_yaopo/旧土洞东", "pair": ["sand_yaopo/老窑井脚", "sand_tukeng/坑里洞口"]},

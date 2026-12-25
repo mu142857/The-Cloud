@@ -5,7 +5,7 @@ extends Node2D
 
 const PIC := "res://art/newlook/slider/绳结.png"
 const ROPE := "res://art/newlook/slider/粗绳.png"
-const SOUND := "res://audio/sfx/slider_knot.wav"
+const SOUND := "res://audio/sfx/slider_knock.wav"
 const THICK := 5
 const NEAR := 160.0                    # 这么近是满的，再远慢慢小
 const FAR := 620.0

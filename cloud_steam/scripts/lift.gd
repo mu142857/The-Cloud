@@ -29,6 +29,7 @@ const SUN_X := 2655.0                            # 绳子朝哪边亮
 const JUMP_V := 310.0                            # 和 player.gd 的 JUMP_V、RUN_SPEED、GRAVITY 一样
 const RUN := 150.0
 const FALL_G := 980.0
+const DRY := Color(1.2, 1.15, 1.08)               # 没水沾着，轮子晒得发白
 
 var area: Node2D
 var main: Node
@@ -91,6 +92,9 @@ var grains: Array = []                           # [位置, 速度, 还剩几秒
 var rng := RandomNumberGenerator.new()
 var stats := {"us": []}
 var _seen := false
+var dry := false                                 # 渠里没水：罐子是空的，筐停在上头不动。看 places 里的 needs
+var _dry_pic: Texture2D
+var _in_t := 0.0                                 # 没水时，她在筐里站稳几秒了
 
 func build(ar: Node2D, place_name: String, folder: String, at: Vector2, hanging: Node2D = null, back_z := 0) -> void:
 	area = ar
@@ -105,6 +109,7 @@ func build(ar: Node2D, place_name: String, folder: String, at: Vector2, hanging:
 	parts = JSON.parse_string(FileAccess.get_file_as_string(folder + "/件.json")).parts
 	tex = load(folder + "/图.png")
 	long = float(spot.long)
+	if spot.has("needs") and ResourceLoader.exists(folder + "/干.png"): _dry_pic = load(folder + "/干.png")
 	side = 1 if str(spot.get("start", "bottom")) == "bottom" else 0
 	goal = side
 	s = long * side
@@ -160,11 +165,18 @@ func at_call() -> int:
 ## 她不在筐里，筐没停在这头，也还没被叫过。已经在往这头走的也能叫，催它快点
 func can_call(to: int) -> bool:
 	if inside() or (called and goal == to): return false
+	if dry: return to == 1 and tug <= 0.0          # 底下能拉铃，拉了也不来
 	return not (side == to and s == long * to and (wait > 0.0 or warn > 0.0))
 
 ## 站在那一头叫它过来：走着的掉头，停着的不等水满
 func call_to(to: int) -> void:
 	if not can_call(to): return
+	if dry:
+		bellv += float(r.bell.pull)
+		tug = 1.0
+		hum = float(r.hum_most)
+		_say("陶铃")
+		return
 	if wait > 0.0:
 		wait = 0.0
 		warn = float(r.warn)
@@ -186,6 +198,7 @@ func _say(what: String, loud := 1.0) -> void:
 # ---------------------------------------------------------------- 每个物理帧
 func _physics_process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	if spot.has("needs") and dry == main.flag(str(spot.needs)): _water_gone(not dry)
 	var view := Rect2(main.cam_pos - position, main.VIEW).grow(EDGE)
 	var here := view.intersects(_box())
 	if here and not _seen: _greet(view)
@@ -218,7 +231,7 @@ func _box() -> Rect2:
 
 ## 她刚走近，筐又不在这一屏：挪到再过几秒就上来的地方，免得干等。看得见的时候绝不挪
 func _greet(view: Rect2) -> void:
-	if not spot.has("greet") or inside() or view.has_point(Vector2(mid(), floor_y() - 30.0)): return
+	if dry or not spot.has("greet") or inside() or view.has_point(Vector2(mid(), floor_y() - 30.0)): return
 	var f := player.position.y - position.y
 	if absf(f - float(spot.floor)) > 200.0 or s < float(spot.greet): return
 	s = float(spot.greet)
@@ -281,6 +294,9 @@ func step(dt: float) -> void:
 
 ## 水罐这台机器：停着等水 → 刹车抬起、绳子绷直 → 走 → 快到头刹车，最后咬死那一下
 func _engine(dt: float) -> void:
+	if dry:
+		_stuck(dt)
+		return
 	if wait > 0.0:
 		wait -= dt
 		lever = maxf(lever - dt / 0.10, 0.0)
@@ -323,6 +339,43 @@ func _engine(dt: float) -> void:
 	_swap()
 	_jolt(k * 1.5 * (1.5 if on else 1.0))
 	xv += k * 0.28
+
+## 水没了：筐停在上头，刹车咬着。水回来：罐子里有水了，照常放水、往下走
+func _water_gone(on_: bool) -> void:
+	dry = on_
+	wait = 0.0 if dry else float(r.stay[0])
+	if not dry: return
+	s = 0.0
+	v = 0.0
+	side = 0
+	goal = 0
+	warn = 0.0
+	called = false
+	cargo = 1
+	crushed = 0
+
+## 没水：人站稳了，她的分量把刹车拽滑了一下，筐坠几像素，轮子转一点又咬住，干木头上掉渣。她走了慢慢收回去
+func _stuck(dt: float) -> void:
+	_in_t = _in_t + dt if on else 0.0
+	var to := float(r.slip) if _in_t > float(r.slip_wait) else 0.0
+	lever = move_toward(lever, 0.5 if v > 0.0 else 0.0, dt / 0.1)
+	if s == to: return
+	var way := signf(to - s)
+	v = move_toward(v, way * (60.0 if way > 0.0 else 14.0), 240.0 * dt)
+	s += v * dt
+	if (to - s) * way > 0.0: return
+	s = to
+	if way > 0.0:
+		_say("到头一顿", 0.6)
+		_jolt(v * 1.2)
+		xv += v * 0.2
+		for q: Dictionary in spot.wheels: _crumbs(Vector2(q.at[0], float(q.at[1]) + 6.0), 3)
+		if spot.has("drum"): _crumbs(Vector2(spot.drum.at[0], float(spot.drum.at[1]) + 14.0), 6)
+	v = 0.0
+
+func _crumbs(at: Vector2, n: int) -> void:
+	if not _seen: return
+	for i in n: grains.append([at + Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(-3.0, 3.0)), Vector2(rng.randf_range(-6.0, 6.0), rng.randf_range(0.0, 14.0)), rng.randf_range(0.5, 1.0), HANG.DUST[rng.randi() % HANG.DUST.size()]])
 
 ## 到头换货：上去的是粮，下来的是菜，烂了的也清掉。只在看不见的那头换；看得见的那头要有人搬，还没有
 func _swap() -> void:
@@ -513,14 +566,14 @@ func mid_drawn() -> float: return float(spot.x) + roundf(x)
 func _skew(q: float) -> float: return roundf(a * q / FRONT)
 
 # ---------------------------------------------------------------- 画。顺序和 tools/lift_paint.py 一样
-func _cell(d: Node2D, k: String, at: Vector2, i := 0) -> void:
+func _cell(d: Node2D, k: String, at: Vector2, i := 0, tone := Color.WHITE) -> void:
 	var c: Array = parts[k].cell
-	d.draw_texture_rect_region(tex, Rect2(at, Vector2(c[2], c[3])), Rect2(float(c[0]) + posmod(i, int(parts[k].cells)) * float(c[2]), c[1], c[2], c[3]))
+	d.draw_texture_rect_region(tex, Rect2(at, Vector2(c[2], c[3])), Rect2(float(c[0]) + posmod(i, int(parts[k].cells)) * float(c[2]), c[1], c[2], c[3]), tone)
 
 func _at(k: String) -> Vector2: return Vector2(parts[k].at[0], parts[k].at[1])
 
 func _wheel(k: String, at: Vector2, angle: float) -> void:
-	_cell(_back, k, at.round() + _at(k), roundi(angle / TAU * float(parts[k].cells)))
+	_cell(_back, k, at.round() + _at(k), roundi(angle / TAU * float(parts[k].cells)), DRY if dry else Color.WHITE)
 
 ## 歪着的：一列一列往下错，挨着一样高的并成一块
 func _slant(d: Node2D, k: String, move: Vector2, i := 0) -> void:
@@ -588,6 +641,7 @@ func _turn(k: String, at: Vector2, walked: float) -> void: _cell(_back, k, at.ro
 func _draw_back() -> void:
 	var dip := roundf(bend)
 	for k: String in spot.still.back: _still(_back, k)
+	if dry and _dry_pic: _back.draw_texture_rect_region(_dry_pic, Rect2(spot.dry.at[0], spot.dry.at[1], spot.dry.pipe[2], spot.dry.pipe[3]), Rect2(spot.dry.pipe[0], spot.dry.pipe[1], spot.dry.pipe[2], spot.dry.pipe[3]))
 	var d: Dictionary = spot.get("drum", {})
 	var hub := Vector2(d.at[0], d.at[1]) if not d.is_empty() else Vector2.ZERO
 	if not d.is_empty():
@@ -691,6 +745,12 @@ func _draw_jar(q: Dictionary) -> void:
 	_wheel(q.block, Vector2(px, y - 19.0), s / float(q.block_per))
 	_turn(q.wrap, Vector2(px, y - 19.0), s * 0.2)
 	_cell(_back, q.part, Vector2(px, y).round() + _at(q.part))
+	if dry and spot.has("dry"):
+		var c: Array = spot.dry.jar
+		if _dry_pic: _back.draw_texture_rect_region(_dry_pic, Rect2(Vector2(px, y).round() + _at(q.part), Vector2(c[2], c[3])), Rect2(c[0], c[1], c[2], c[3]))
+		var u := fmod(t, float(spot.dry.drip))      # 管口攒出一滴，落进空罐子
+		var fall := 490.0 * u * u
+		if fall < y - float(q.spout[1]): _dot(roundf(float(q.spout[0]) - 2.0 - 4.0 * u), float(q.spout[1]) + 14.0 + fall * (1.0 - 14.0 / (y - float(q.spout[1]))), WATER_LIT, 2.0)
 	if water() > 0.0: _pour(roundf(px), roundf(y) + float(q.drain), float(q.get("hit", 0.0)), water())
 
 func _dot(px: float, py: float, c: Color, high := 1.0) -> void: _back.draw_rect(Rect2(px, py, 1.0, high), c)

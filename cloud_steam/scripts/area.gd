@@ -337,6 +337,7 @@ func _build_geometry() -> void:
 	# 区域左右边界
 	for box in ([Rect2(Vector2.ZERO, size_px)] if stream == null else book.rings.map(func(r): return r.rect)):
 		for x in [box.position.x, box.end.x]: _segment(walls, Vector2(x, -400), Vector2(x, size_px.y + 400), false)
+	for w in book.get("walls", []): _segment(walls, v(w[0]), v(w[1]), false)      # 单写的墙（sand_new.json 的 walls）
 	var degree := {}
 	var leads := {}                       # 「点|往左还是往右」→ 有几条路从这个点往那边走
 	for p in book.paths:

@@ -99,7 +99,7 @@
   {
    "a": "坑西沿",
    "b": "坑里洞口",
-   "kind": "stairs",
+   "kind": "walk",
    "points": [
     [
      0,

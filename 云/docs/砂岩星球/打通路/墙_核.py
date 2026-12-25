@@ -42,6 +42,7 @@ for g in M["bridges"] + L["bridges"]:
 for g in M["roads"] + G["roads"]:
     req = g.get("requires", ""); door = D["door"]
     if {g["a"], g["b"]} == {door["open_from"], door["shut_from"]}: req = door["flag"]
+    req = SHUT.get((g["a"], g["b"])) or SHUT.get((g["b"], g["a"])) or req                # 车马店的小门
     GATE += [(N[g["a"]], N[g["b"]], req), (N[g["b"]], N[g["a"]], req)]
 VIEW = {v["name"]: dict(v) for v in M["views"] + L["views"]}; new = json.loads((STEAM / "data/maps/sand_new.json").read_text())
 for src in (new["views"], L["view_patch"]):
@@ -225,6 +226,7 @@ def spread(start, have, box=None, only=None):
         fly(u, v, yy, -JUMP, FAST, have, house, None, land(me, house), box)
         if f["kind"] in ("platform", "stairs") and under(x, y, have, house): fly(u, v, yy + 2, 0, FAST, have, house, i, land(me, house), box)
         for who, (px, t, b_) in (("吊篮", LIFT), ("粮袋", SACK)):
+            if who == "吊篮" and "pump_gone" not in have: continue                    # 12-25 定的：大喝水的清掉，吊篮才动
             if abs(px - x) < 60 and t - 60 <= y <= b_ + 60 and (who, 0, "") not in seen and not (box and not box[0] <= px <= box[2]):
                 seen.add((who, 0, "")); frm[who, 0, ""] = me; u = t
                 while u <= b_: fly(px, px, u, -JUMP, FAST, have, "", None, land((who, 0, ""), ""), box); u += 16

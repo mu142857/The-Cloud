@@ -109,6 +109,6 @@ SHIP, WELL, STREET = "sand_zhenxi/飞船", "sand_ji_x2/井底", "sand_ji_s1/桥�
 a = go(SHIP, set()); print("什么都没打通，集市走得到吗：", STREET in a, "；从崖上绕（凉沟松了菜筐，坐到鼓楼顶）走得到码头吗：", any("sand_lg_di/筐绞盘" == n for n in a)); bad += ["没打通就进得去"] * (STREET in a)
 print(f"  一处都没打通走得到 {len(a)}/{len(N)} 个点，{100 * len(a) // len(N)}%"); bad += ["一上来就走得到四成以上"] * (len(a) > .4 * len(N))
 print("  水窖后门外头走得到吗：", "sand_qu_x1/窖水路口" in a, "；水铺的顶：", "sand_ji_s1/水铺檐右" in a)
-b = go(SHIP, {SCALE}); c = go(SHIP, {SCALE, DOOR}); print(f"大秤没了：集市 {b.get(STREET, -1):.0f} 秒、井底 {b.get(WELL, -1):.0f} 秒；再打通后门：井底 {c.get(WELL, -1):.0f} 秒，省 {b[WELL] - c[WELL]:.0f} 秒；到桥头棚 {c[STREET]:.0f} 秒")
+ROAD = "gj_drone_down"; b = go(SHIP, {SCALE, ROAD}); c = go(SHIP, {SCALE, DOOR, ROAD}); print(f"大秤没了：集市 {b.get(STREET, -1):.0f} 秒、井底 {b.get(WELL, -1):.0f} 秒；再打通后门：井底 {c.get(WELL, -1):.0f} 秒，省 {b[WELL] - c[WELL]:.0f} 秒；到桥头棚 {c[STREET]:.0f} 秒")
 back = go("sand_ji_s3/鼓楼筐口", set()); print("从鼓楼顶下来，大秤还在：走得到牌坊背后", "sand_ji_s1/桥头岔" in back, "；走得到水窖后门里头", "sand_ji_x2/窖水路口" in back); bad += ["从背后来会卡住"] * ("sand_ji_x2/窖水路口" not in back)
 print("全部通过" if not bad else "没过：" + "、".join(bad)); sys.exit(bool(bad))

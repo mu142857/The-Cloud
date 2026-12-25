@@ -235,6 +235,7 @@ func _winch() -> void:
 ## 等它上来，落进去，一路坐到鼓楼顶，跳出来，再把它叫下来
 func _basket() -> void:
 	var l: Node2D = g.lift
+	if not main.flag("pump_gone"): main.open_up("pump_gone")      # 没水的时候吊篮不动
 	await _go("sand_lg_di/码头东头")
 	t.ok(await t.until(func(): return l.side == 0 and l.wait > 1.0, 40.0), "吊篮上不来")
 	p.place(l.position + Vector2(l.mid(), l.floor_y() - 40.0))

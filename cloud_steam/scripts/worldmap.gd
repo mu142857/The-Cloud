@@ -112,6 +112,7 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 			for key in ["look", "look_no"]: if g.has(key): q[key] = _at(g[key], out.rooms[0].zero)
 		if q.at == "" or q.get("other", "-") == "": push_error("actions 里的点不存在：%s" % g)
 		else: out.actions.append(q)
+	out["walls"] = more.get("walls", []).map(func(w): return w.map(func(p): return _at(p, out.rooms[0].zero)))      # 看不见的墙：[[上头], [下头]]，镇坐标
 	for g in map.get("roads", []):            # 往里走的路口：a 在近处，b 在远处（或者另一圈）
 		for ends in [[g.a, g.b, -1], [g.b, g.a, 1]]:
 			for tag in ["", "@e", "@w"]:

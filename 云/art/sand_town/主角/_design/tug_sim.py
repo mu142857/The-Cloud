@@ -6,6 +6,17 @@ import sys
 from tumble_sim import *
 LEAN = [.0, .08, .16, .24]
 PIV = 58                                                          # 从衣摆那儿往后仰，不是从腰
+def strain(f):
+    """使足了劲的脸：两只眼眯成弯，眉头往中间压，底下咬着牙"""
+    f = f.copy(); a = f[..., :3].astype(int); eye = (f[..., 3] > 127) & (((a[..., 0] > 200) & (a[..., 1] > 140)) | (a.sum(-1) < 170)); eye[:, 47:] = False; eye[:18] = False; f[eye, :3] = SK[2]
+    def dot(x, y, c):
+        if f[y, x, 3]: f[y, x, :3] = c
+    for xs_, ys_ in (((32, 33, 34, 35, 36, 37), (23, 22, 21, 21, 22, 23)), ((42, 43, 44, 45, 46), (23, 22, 21, 22, 23))):      # 弯弯的一道，两头往下
+        for x, y in zip(xs_, ys_): dot(x, y-1, SK[3]); dot(x, y, SK[0]); dot(x, y+1, SK[0] if y < 23 else SK[2])
+        for x in xs_[2:-2]: dot(x, 23, SK[4])
+    for x, y in ((38, 20), (39, 21), (41, 21), (41, 20)): dot(x, y, SK[1])                                                     # 眉头挤出来的褶
+    for x in range(37, 44): dot(x, 25, SK[0]); dot(x, 26, (236, 217, 178) if x not in (37, 40, 43) else SK[0]); dot(x, 27, SK[0] if 37 < x < 43 else SK[1])
+    return f
 def grip(n): return 50-n, 51
 def haul(n):
     sl = LEAN[n]; sh = lambda y: -max(PIV-y, 0)*sl; o = blank(); h, f, c = parts(); q = blank(); lay(q, f); t = tilt(h, -.05*n, -(n > 1), 0); lay(q, t); b = blank(); skirt(b, .2+.07*n, .6, top=43, L=11); lay(b, torso()); gx, gy = grip(n); U_ = lambda z: up(z, sl, PIV)

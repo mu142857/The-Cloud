@@ -102,6 +102,7 @@ for r in D["rooms"]:
     houses.append(dict(id=i, name=n, at=None, rooms=[[x, y, x + w, y + h]], enter=spots[0][0], doors=spots, b_id=blk))
 # 窑顶上能走的线，人在窑里的时候没有，不然往上一跳就穿出去了
 for p in P:
+    if (p["a"], p["b"]) == ("坑西沿", "坑里洞口"): p["kind"] = "walk"      # 写成台阶就能按 ↓ 跳穿下去，掉进塌土那边，不用打通
     if (p["a"], p["b"]) in (("窑背脚", "窑背顶"), ("烟囱脚左", "烟囱脚右"), ("晒场口", "坡顶"), ("坯棚门口", "坡顶")): p["closed_in"] = "yao"
 
 # 靠跳连起来的。高差几个像素的是两条线打叉的地方：平时沿着脚下那条走，跳一下换到另一条

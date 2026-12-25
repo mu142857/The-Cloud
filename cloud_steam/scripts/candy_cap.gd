@@ -2,6 +2,7 @@ extends Node2D
 ## 糖铺门口偷糖。糖嫂只看街上跑得最快的那个：碰一下盖盖头上的果壳帽，帽子顺着坡滚过糖铺，她的头跟着转过去，这时候按住 E 从糖缸里拿一块。
 ## 跟在帽子后头走，她看帽子；按了 Shift 比帽子快，她就盯着你，直到盖盖把帽子捡回来。
 ## 帽子：掉下来 → 滚 → 撞上皮货的木箱弹回来 → 转两圈倒下。盖盖追到陶碗棚底下蹲着，等飞碟的灯走开才去捡，再小跑回坡上。
+## 她正看着你的时候，轻点一下 E 是买，两串陶片（data/economy.json 的 asks），按住不放是伸手，会被拦。她看别处的时候按住才是拿。
 ## 她的头分五格转。从左边转回来以前眼睛先回来，停半秒，手抽得出来。
 ## 拿到以后（存档 robbed_tangsao）：她数一遍糖，骂盖盖；盖盖捂着帽子不让碰，分他一块糖，或者换一段时辰就好。下回缸上有盖子，揭开会响，要趁帽子还在滚。
 ## 图和声音 tools/cap_make.py。人在 data/world.json：糖嫂、盖盖。新动作（look、look_back、bar、count，盖盖的 lost、run_bare、crouch_bare、pick、run、guard）有了自己会用上，没有就拿旧的顶着。
@@ -28,6 +29,7 @@ const CHASE := 90.0
 const HOME_RUN := 70.0
 const FAST := 190.0                      # 她跑得比这还快，就比帽子显眼。平常走 150，按住 Shift 225
 const TAKE := 1.0
+const TAP := 0.25                        # 按这么短就松开算买
 const OPEN := 0.35                       # 揭盖子多花的
 const EYES := 0.5                        # 头转回来以前，眼睛先回来多久
 enum { ON, DROP, ROLL, BACK_OFF, SPIN, LIE, HELD }                 # 帽子
@@ -70,6 +72,7 @@ var _held_her := false                   # 她的样子现在归这里管
 var _count := -1.0                       # 少了一块以后几秒了
 # 你
 var _hold := 0.0
+var _ask := 0.0                          # 她看着的时候按下去几秒了
 var _open := 0.0                         # 盖子揭开几成
 var _wait_up := false                    # 被拦过，要先松手
 var _full := 0.0
@@ -166,7 +169,7 @@ func near_kid() -> bool:
 
 func hints() -> PackedStringArray:
 	var out := PackedStringArray()
-	if near_jar(): out.append(main.word("bag_full" if _full > 0.0 else "hint_candy"))
+	if near_jar(): out.append(main.word("bag_full" if _full > 0.0 else "hint_candy" if looking_away() or _hold > 0.0 or not _selling() else "hint_candy_buy"))
 	elif near_kid():
 		if not _sulk: out.append(main.word("hint_cap"))
 		elif main.people.law.eco.count(WHAT) > 0: out.append(main.word("hint_candy_give"))
@@ -415,8 +418,31 @@ func _let_go() -> void:
 	if _hold > 0.0: main.player.look.reach(Vector2.INF)
 	_hold = 0.0
 
+## 数糖、骂人、盯着你的时候不卖
+func _selling() -> bool: return _bar <= 0.0 and _count < 0.0 and not wary
+
+func _buy() -> void:
+	var eco: RefCounted = main.people.law.eco
+	var give: Dictionary = eco.cash_for(WHO, WHAT)          # 只拿钱付，不动包里的东西
+	if give.is_empty():
+		_say("candy_poor")
+		return
+	if not eco.buy(WHO, WHAT, give).ok:
+		_full = 2.0
+		return
+	main.player.facing = 1 if o.x + JAR.x >= main.player.position.x else -1
+	main.player.look.reach(o + JAR + Vector2(0, 1), 0.3)
+	_sound("pickup", 0.0)
+	_fly = 0.0
+	_fly_from = o + JAR
+	_say("candy_sold")
+
+func _say(k: String) -> void:
+	if is_instance_valid(main.people.law.pickings): main.people.law.pickings.say(_lady, main.word(k))
+
 func _stop_you() -> void:
 	_let_go()
+	_ask = 0.0
 	_wait_up = true
 	_bar = 1.4
 	_bar_t = 0.0
@@ -428,14 +454,22 @@ func _tick_you(dt: float) -> void:
 	if not on: _wait_up = false
 	if not near_jar():
 		_let_go()
+		_ask = 0.0
 		return
 	if wary and head <= 1 and _bar <= 0.3: _bar = 0.3                       # 盯着你呢，糖把子一直横着
+	if not on and _ask > 0.0:                              # 点一下就松开了
+		_ask = 0.0
+		if not looking_away() and _selling(): _buy()
+		return
 	if not on or _wait_up or absf(p.velocity.x) > 8.0:
 		_let_go()
+		_ask = 0.0
 		return
 	if not looking_away():
-		_stop_you()
+		if _hold <= 0.0 and _selling() and _ask < TAP: _ask += dt
+		else: _stop_you()
 		return
+	_ask = 0.0
 	if _hold <= 0.0:
 		p.facing = 1 if o.x + JAR.x >= p.position.x else -1
 		p.look.reach(o + JAR + Vector2(0, 1))

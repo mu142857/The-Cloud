@@ -80,10 +80,13 @@ def world(t, x, y):
     a = np.array(t.convert("RGBA")); line = np.interp(np.arange(t.width) + x, *zip(*AIR["地下"])) if not DEEP else np.full(t.width, -9e4)
     k = np.clip(np.floor((np.arange(t.height)[:, None] + y - line[None]) / 7) / 3, 0, 1)[..., None]
     m = np.array(WORLD) * (1 - k) + np.array(EVE["地下色"]) * k
-    if DEEP:                                                                    # 井筒里和地面上晒得到太阳，亮的地方跟着变橙，和着色器的 well_count 那段一样
-        m = np.broadcast_to(m, a.shape[:2] + (3,)).copy(); X, Y = np.arange(t.width) + x, np.arange(t.height) + y; o = m.copy(); f = np.full(a.shape[:2], .30); o[Y < AIR["井筒"]["地面"]] = WORLD
-        for q in AIR["井筒"]["框"]: i = np.ix_((Y >= q[1]) & (Y < q[1] + q[3]), (X >= q[0]) & (X < q[0] + q[2])); o[i] = EVE["井里"]; f[i] = .14
-        g = np.clip((a[..., :3].mean(-1) / 255 - f) / .22, 0, 1)[..., None]; m = m + (o - m) * g * g * (3 - 2 * g)
+    if DEEP or k.max() > 0:                                                     # 井筒里、地面上、井口底下、露天的沟底，亮的地方跟着变橙，和着色器的 well_count 那段一样
+        m = np.broadcast_to(m, a.shape[:2] + (3,)).copy(); X, Y = np.arange(t.width) + x, np.arange(t.height) + y; o = m.copy(); f = np.full(a.shape[:2], .30); P = AIR["井筒"]
+        if DEEP: o[np.ix_(Y < P["地面"][1], X < P["地面"][0])] = WORLD
+        for q in P["框"] if DEEP else P["露天"]: i = np.ix_((Y >= q[1]) & (Y < q[1] + q[3]), (X >= q[0]) & (X < q[0] + q[2])); o[i] = EVE["井里"] if DEEP else WORLD; f[i] = .14 if DEEP else .30
+        for cx, cy, rx, ry in [] if DEEP else P["漏"]:
+            n = np.clip((np.hypot((X - cx)[None] / rx, (Y - cy)[:, None] / ry) - .55) / .45, 0, 1); n = 1 - n * n * (3 - 2 * n); i = n > 0; o[i] = (m + (np.array(EVE["井里"]) - m) * n[..., None])[i]; f[i] = .18
+        g = np.clip((a[..., :3].mean(-1) / 255 - f) / .22, 0, 1)[..., None]; m = m + (o - m) * g * g * (3 - 2 * g) * np.broadcast_to(k, m.shape)
     a[..., :3] = np.round(a[..., :3] * m); return Image.fromarray(a)
 def beam(t, w):
     """傍晚的光柱：太阳的变橙，灯照的那几圈不变（art/sun 那张 A = 160 的是灯）"""
@@ -205,6 +208,7 @@ def things(im, f, l, y0, x0, behind):
         if back != behind: continue
         k = q["start"] % q["cells"]
         c = Image.open(ROOT / q["pic"][6:]).convert("RGBA").crop((k * q["w"], 0, (k + 1) * q["w"], q["h"]))
+        if TINT and NEW: c = dim(c, [.96, .74, .66] if l["speed"][0] < .3 else [.94, .7, .62])      # 和它那一层乘一样的，游戏里也是跟着那一层
         if q.get("fades"): c.putalpha(c.getchannel("A").point(lambda v: round(v * faded(l))))
         put(im, c.transpose(Image.FLIP_LEFT_RIGHT) if flip else c, CAM[0] - X0 + x0 + x, CAM[1] - Y0 + y0 + y)
 

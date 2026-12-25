@@ -46,12 +46,12 @@ func build(a: Node2D) -> void:
 			x.reel.under = x.other
 			x.reel.at = x.pos
 		list.append(x)
+	for x in list: if x.spec.has("of"): x["boss"] = list[list.find_custom(func(q): return q.reel != null and q.flag == x.spec.of)]
 	for x in list: if x.spec.has("tie"):
 		_toss = Toss.new()
 		_toss.z_index = int(area.chen_z) - 1
-		_toss.post = area.v(x.spec.tie.post)
+		_toss.post = area.v(x.spec.tie.post) + area.v(x.boss.spec.zero)      # 桩、说话的人写的都是镇坐标
 		add_child(_toss)
-	for x in list: if x.spec.has("of"): x["boss"] = list[list.find_custom(func(q): return q.reel != null and q.flag == x.spec.of)]
 
 ## 这会儿能不能打通："" 能，"side" 站错了边
 ## 带 by 的（大秤、水窖后门塞进来的）问它自己，返回的是要显示哪个词
@@ -143,17 +143,17 @@ func _refuse(a: Dictionary) -> bool:
 	var q: Dictionary = a.spec.refuse
 	var r: Reel = a.reel
 	if not r.ready() or not r.play(str(q.seq) if r.book.has(str(q.seq)) else "no"): return false
-	_say(q.who, str(q.say), float(q.at))
+	_say(area.v(q.who) + area.v(a.spec.zero), str(q.say), float(q.at))
 	_on_rope().come()
 	_look([0, 0], float(q.look), float(q.till))
 	_looking["after"] = _on_rope()
 	return true
 
-func _say(who: Array, key: String, wait: float) -> void:
+func _say(who: Vector2, key: String, wait: float) -> void:
 	if _mouth == null:
 		_mouth = Node2D.new()
 		add_child(_mouth)
-	_mouth.position = area.v(who)
+	_mouth.position = who
 	_saying = {"t": wait, "key": key}
 
 func _speak(dt: float) -> void:
@@ -197,7 +197,7 @@ func press(a: Dictionary) -> bool:
 	main.player.frozen = true
 	if a.get("reel"): _look(a.spec.get("look", null), float(a.spec.get("look_from", 0.0)), float(a.spec.get("look_till", a.reel.long("go") - 0.4)))
 	for q: Array in a.spec.get("startle", []): _startle(q, a.pos)
-	if a.spec.has("say"): _say(a.spec.refuse.who, str(a.spec.say[1]), float(a.spec.say[0]))
+	if a.spec.has("say"): _say(area.v(a.spec.refuse.who) + area.v(a.spec.zero), str(a.spec.say[1]), float(a.spec.say[0]))
 	return true
 
 ## 旁边坐着、站着的人不能一动不动。q = [谁, 正在做哪个动作, 几秒后, [[图里第几格, 停几拍], …]]

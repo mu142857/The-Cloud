@@ -2,6 +2,7 @@
 import numpy as np
 BAND = .62                                          # 一个像素从全在到全没，占整段的几成
 LEAF = .2                                           # 门扇、帘子等她挤过去了才淡
+AIRY = {"sand_yaopo/peng": 2}                       # 坯棚大半是空的，数出来的要压
 sm = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip(x, 0, 1))
 off = lambda X, Y, g: np.hypot(np.maximum(np.maximum(g[0] - X, X - g[2]), 0), np.maximum(np.maximum(g[1] - Y, Y - g[3]), 0) * 1.15)
 def reach(h): l, t, r, u = h["bx"][0]; return max(off(x, y, h["d"]["hole"]) for x in (l, r) for y in (t, u))
@@ -22,4 +23,4 @@ def net(h):
     return xs, ys, off(xs[None], ys[:, None], g) / reach(h)
 def share(h, f):
     """整面墙没了几成：在屋子那个框里均匀点 12×8 个点（图里框外头多半是透明的），door.gd 的 _share"""
-    l, t, r, u = h["bx"][0]; X, Y = np.meshgrid(l + (np.arange(12) + .5) / 12 * (r - l), t + (np.arange(8) + .5) / 8 * (u - t)); return float(gone(off(X, Y, h["d"]["hole"]) / reach(h), f).mean())
+    l, t, r, u = h["bx"][0]; X, Y = np.meshgrid(l + (np.arange(12) + .5) / 12 * (r - l), t + (np.arange(8) + .5) / 8 * (u - t)); return float(gone(off(X, Y, h["d"]["hole"]) / reach(h), f).mean()) ** AIRY.get(h.get("key"), 1)

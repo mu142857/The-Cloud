@@ -294,6 +294,7 @@ func load_area(id: String, entry: String) -> void:
 	if newlook: area.add_child((load("res://scripts/drum.gd") as GDScript).new())      # 鼓楼的鼓，先建：老瘪的铃要跟它的拍子
 	if newlook: area.add_child((load("res://scripts/junk_bell.gd") as GDScript).new())      # 老瘪棚里的铜铃
 	if newlook: area.add_child((load("res://scripts/candy_cap.gd") as GDScript).new())      # 糖嫂的糖、盖盖的帽子
+	if newlook: area.add_child((load("res://scripts/kid_candy.gd") as GDScript).new())      # 拿糖跟小渠换一句话
 	if newlook: area.add_child((load("res://scripts/pipe_ear.gd") as GDScript).new())      # 岔渠底的罐口
 	var wear := str(world.planets.get(planet_of.get(id, ""), {}).get("look", "chen"))
 	for a in OS.get_cmdline_user_args():
@@ -558,7 +559,7 @@ func hint_text() -> String:
 	if not way.is_empty(): out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
 	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
 	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
-	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "罐口"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
+	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
 	out.append_array(people.law.hints())                            # 摊前、查人的桌边
 	return "   ".join(out)
 

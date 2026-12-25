@@ -145,6 +145,7 @@ for t in moving["things"]:
     if t["name"] == "盆码头": t["things"] = {k: v for k, v in t["things"].items() if k not in ("绞盘", "菜筐", "绳堆")}      # 换成吊篮那套的花筐、绳盘，lift.gd 画，也跟着板沉
 (OUT / "踩上去会动/件.json").write_text(json.dumps(moving, ensure_ascii=False))
 save(Image.open(LIFTS / "图.png").convert("RGBA"), OUT / "吊篮/图.png")
+save(Image.open(LIFTS / "干.png").convert("RGBA"), OUT / "吊篮/干.png")      # 没水时的水垢、水印，tools/lift_dry.py 出的
 (OUT / "吊篮/件.json").write_text((LIFTS / "件.json").read_text())
 J.layers = {}
 J.write(D["spawn"], "lianggou_make.py")

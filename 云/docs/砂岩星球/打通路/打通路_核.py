@@ -72,11 +72,25 @@ while todo:                                         # 每一种「已经打通�
 full = go(SHIP, ALL, CUT); none = len(go(SHIP, set(), CUT)); print(f"五片一共 {len(N)} 个点；一处都没打通走得到 {none} 个（{100 * none // len(N)}%，不许超过 {MOST * 100:.0f}%），全打通走得到 {len(full)} 个"); bad += ["没堵严，一上来就走得到太多"] * (none > MOST * len(N))
 print("有时候回不了头、得接着往前走的地方：", "、".join(min(crowd[k]).split("/")[1] for k in oneway) or "没有")
 print(f"能出现的局面 {len(seen)} 种，卡死的 {len(stuck)} 种", *stuck[:3]); bad += ["会卡死"] * bool(stuck)
-# 被警察送到片外、被飞碟放下来的地方：离那儿最近的两个点，什么都没打通也得回得了飞船
+# 被警察送到片外、被飞碟放下来的地方：那时候已经打通了哪些，从那儿都得回得了飞船；回不了的，在那儿得有东西能打通，一路打通到能回去
 AT = {b["id"]: b["at"] for b in M["blocks"] + L["blocks"]}; world = json.loads((STEAM / "data/world.json").read_text())["planets"]["sand"]["police"]["out"]
-down = [(o["zone"] + "片外", AT[o["area"]][0] + o["at"], AT[o["area"]][1] + o["y"]) for o in world] + [("飞碟放下", x, 405.) for x in D["drone"]["stops"]] + [("飞碟头一回", *D["drone"]["retry"]["first"])]
-free = reach(HOME, frozenset()); lost = [n for n, x, y in down if not all(HOME in reach(team[q], frozenset()) and team[q] in free for q in sorted((q for q in N if abs(N[q][1] - y) < 40), key=lambda q: abs(N[q][0] - x))[:2])]
-print(f"被抓以后放下的 {len(down)} 处，回不了飞船的：", "、".join(lost) or "没有"); bad += ["放下来回不去"] * bool(lost)
+down = [(o["zone"] + "片外", AT[o["area"]][0] + o["at"], AT[o["area"]][1] + o["y"], "sand_ji_s1/桥头棚梯脚" if "集市" in o["zone"] else SHIP) for o in world]      # 最后一样 = 在哪一片给抓的
+for k in json.loads((STEAM / "data/drones.json").read_text())["list"]:
+    for q in k.get("stops", D["drone"]["stops"] if "赶集路" in k["id"] else []):
+        x, y = q if isinstance(q, list) else (q, k.get("level", 405)); down.append((k["id"] + "放下", x, y, ""))
+lost, slow = {}, {}
+for n, x, y, where in down:
+    spot = sorted((q for q in N if abs(N[q][1] - y) < 40), key=lambda q: abs(N[q][0] - x))[0]; there = team[where or spot]
+    for s in seen:
+        if there not in reach(HOME, s): continue
+        have, first = set(s), []
+        while HOME not in (r := reach(team[spot], frozenset(have))):
+            more = [f for f in name if f not in have and KEY[f] & r]
+            if not more: lost[n, spot] = s; break
+            have |= set(more); first += more
+        if first and HOME in r: slow[n] = min(slow.get(n, first), first, key=len)
+print(f"被抓以后放下的 {len(down)} 处，回不了飞船的：", "、".join(f"{a}（{b.split('/')[1]}）" for a, b in lost) or "没有"); bad += ["放下来回不去"] * bool(lost)
+for n, f in slow.items(): print(f"  {n}：有时候得先打通 {'、'.join(name[x] for x in f)} 才回得去")
 cnt = {}
 def orders(s):
     if s == ALL: return 1

@@ -443,7 +443,6 @@ def alive():
     AIR, smoke = SRC / "会动", []
     for book, folder in (("火/火", "火"), ("面摊", ""), ("水窖_水", ""), ("冰砖", ""), ("烟/烟", "烟")):
         for q in read(AIR / (book + ".json")):
-            if q["layer"] in ("水窖石头",): continue      # 第 2 轮还没审，审过了把这行拿掉
             src = AIR / folder / q["pic"]; n = q["cells"]; im = Image.open(src).convert("RGBA")
             assert im.size == (q["size"][0] * n, q["size"][1]) and im.width <= 4096, (src, im.size)
             on = {"look": "new", "sway": list(range(n)), "start": 0, **q, "pic": save(im, f"新/火/{src.stem}")}

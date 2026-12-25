@@ -99,6 +99,12 @@ var _haul_late := 0.0               # 帽子晚半拍
 var _reach_at := Vector2.INF              # 往高处够哪（世界坐标）
 var _up_left := 0.0                 # 还停几秒
 var _up_k := 0.0
+var _up_aside := false
+var _toss := -1.0                    # 甩绳甩到第几秒，-1 = 没在甩
+var _toss_ask := false
+var _toss_sec := 1.6
+var _toss_k := 0.0                   # 触手出来几成
+var _toss_at := Vector2.INF          # 触手尖在哪（世界坐标）
 var _push_ask := false
 var _push := Vector2.ZERO            # 往哪边推、东西走多快
 var _push_k := 0.0                   # 压上去几成了
@@ -375,6 +381,7 @@ func _free(dt: float, at: Vector2) -> void:
 		_haul_k = 0.0
 		_up_k = 0.0
 		_push_k = 0.0
+		_toss_k = 0.0
 		b.aft = 0.0
 		_path.clear()
 	if not player.carried: b.tuck = -float(SQUASH[_door_i])
@@ -405,8 +412,9 @@ func _free(dt: float, at: Vector2) -> void:
 	_wire(at, dt)
 	_reaching(dt, at)
 	_hauling(dt, at)
-	_upping(dt, at)
+	at = _upping(dt, at)
 	at = _pushing(dt, at)
+	at = _tossing(dt, at)
 	if b.mode == "climb":
 		_ladder_x = INF
 		b.let_go(at.y <= _top + 3.0)
@@ -593,16 +601,24 @@ func reach_up(at: Vector2, sec := 1.7) -> void:
 	if _up_k > 0.6: _up_tug = 0.0
 	_reach_at = at
 	_up_left = sec
+	_up_aside = false
 
-func _upping(dt: float, at: Vector2) -> void:
+## 往正头顶上挂东西，叫一次，一共 0.7 秒：0.35 秒触手够到 at，停一下，0.42 秒往回收。at 离脚底 60～70 格，正上方就行，
+## 她自己往后让一步（player.position 不动），不然帽子会挡住
+func hang_up(at: Vector2) -> void:
+	reach_up(at, 0.42)
+	_up_aside = true
+
+func _upping(dt: float, at: Vector2) -> Vector2:
 	var on: bool = _up_left > 0.0 and player.state == "ground" and absf(player.velocity.x) <= 40.0
 	_up_left = maxf(_up_left - dt, 0.0) if on else 0.0
 	_up_tug += dt
 	_up_k = move_toward(_up_k, float(on), dt / (0.35 if on else 0.28))
-	if _up_k <= 0.0 or _haul_k > 0.0: return
+	if _up_k <= 0.0 or _haul_k > 0.0: return at
 	_take = Vector2.INF
 	var f := float(player.facing)
 	var e := smoothstep(0.0, 1.0, _up_k)
+	if _up_aside: at.x -= f * roundf(clampf(13.0 - (_reach_at.x - at.x) * f, 0.0, 14.0) * e)
 	b.tuck = roundf(7.0 * e)
 	b.narrow = lerpf(1.0, 0.6, e)
 	var tug := 4.0 * sin(clampf(_up_tug / 0.24, 0.0, 1.0) * PI)
@@ -618,6 +634,58 @@ func _upping(dt: float, at: Vector2) -> void:
 		var p := a.bezier_interpolate(c1, c2, goal, u)
 		_path.append(a.bezier_interpolate(a + Vector2(f * 6.0, 2.0), low + Vector2(f * 1.0, -8.0), low, u).lerp(p, e))
 	b.grab = b.root_of(b.legs[5]) + (_path[BODY.N - 1] - b.root_of(b.legs[5])).limit_length(BODY.STRETCH - 1.0)
+	return at
+
+## 把绳子甩上去套住头顶的粗绳，再拽紧，每个物理帧叫一次，不叫就收。t = 甩到第几秒，sec = 一共几秒（最少 1.3）。
+## 0～0.36 蹲下往后收，0.42 绳子从触手尖上飞出去，0.7 搭上，后头拽两下，第二下拽到底不松。绳子从 toss_tip() 往外画
+func tossing(t: float, sec := 1.6) -> void:
+	_toss_ask = true
+	_toss = t
+	_toss_sec = sec
+
+## 触手尖在哪（世界坐标），绳子攥在这儿。没在甩就是 INF
+func toss_tip() -> Vector2: return _toss_at if _toss_k > 0.0 else Vector2.INF
+
+## 拽到几成：第一下拽了松一半，第二下拽到底
+func _tug() -> float:
+	var u := (_toss - 0.72) / maxf(_toss_sec - 0.72, 0.1)
+	return smoothstep(0.08, 0.26, u) - 0.75 * smoothstep(0.34, 0.5, u) + 0.75 * smoothstep(0.58, 0.76, u)
+
+## 触手甩的几个样子：第几秒，两个弯的地方、尖儿，都从脚底中线量，往前是正
+const WHIP := [[0.0, Vector2(17, -8), Vector2(25, -10), Vector2(21, -17)], [0.3, Vector2(24, -2), Vector2(32, -20), Vector2(17, -21)], [0.42, Vector2(24, -2), Vector2(42, -26), Vector2(31, -45)],
+	[0.52, Vector2(26, -6), Vector2(30, -50), Vector2(17, -73)], [0.7, Vector2(27, -6), Vector2(23, -46), Vector2(16, -63)]]
+
+func _tossing(dt: float, at: Vector2) -> Vector2:
+	var on: bool = _toss_ask and player.state == "ground" and b.flat <= 0.02
+	_toss_ask = false
+	_toss_k = move_toward(_toss_k, float(on), dt / (0.1 if on else 0.25))
+	if _toss_k <= 0.0: return at
+	_take = Vector2.INF
+	var f := float(player.facing)
+	var e := smoothstep(0.0, 1.0, _toss_k)
+	var up := smoothstep(0.32, 0.46, _toss)                  # 弹上去几成
+	var pull := _tug()
+	b.tuck = roundf((lerpf(-5.0 * smoothstep(0.0, 0.25, _toss), 6.0, up) - 6.0 * smoothstep(0.6, 0.8, _toss) - 5.0 * pull) * e)
+	b.narrow = 0.75
+	at.x += f * roundf((lerpf(-3.0 * smoothstep(0.0, 0.25, _toss), 2.0, up) - 6.0 * pull) * e)
+	var i := 0
+	while i < WHIP.size() - 2 and _toss >= WHIP[i + 1][0]: i += 1
+	var k := smoothstep(0.0, 1.0, (_toss - WHIP[i][0]) / (WHIP[i + 1][0] - WHIP[i][0]))
+	var c1: Vector2 = WHIP[i][1].lerp(WHIP[i + 1][1], k)
+	var c2: Vector2 = WHIP[i][2].lerp(WHIP[i + 1][2], k)
+	var tip: Vector2 = WHIP[i][3].lerp(WHIP[i + 1][3], k)
+	c1 = c1.lerp(Vector2(26, -2), pull)
+	c2 = c2.lerp(Vector2(22, -32), pull)
+	tip = tip.lerp(Vector2(17, -50), pull)
+	_path.clear()
+	var a := Vector2(9.0, -15.0 - b.tuck)
+	for j in BODY.N:
+		var u := j / (BODY.N - 1.0)
+		var p := a.lerp(Vector2(17, -4), u).lerp(a.bezier_interpolate(c1, c2, tip, u), e)
+		_path.append(at + Vector2(p.x * f, p.y))
+	_toss_at = _path[BODY.N - 1]
+	b.grab = b.root_of(b.legs[5]) + (_toss_at - b.root_of(b.legs[5])).limit_length(BODY.STRETCH - 1.0)
+	return at
 
 ## 顶着大东西往前推，每个物理帧叫一次，不叫就收。dir = 往哪边推（-1 / 1），speed = 东西这一刻走多快，越慢越使劲，0 = 顶着没动。
 ## 东西离她脚底中线 3 格（最近的边）、肚子最鼓的地方离地 15 格。身子自己往后让 11 格，player.position 不用管
@@ -854,8 +922,8 @@ func _show() -> void:
 		var long: float = b.tube(l, _data, thin)
 		var where := 0.0
 		if roll: where = 3.0
-		elif l.i == 5 and _up_k > 0.0 and not _path.is_empty(): where = 3.0
-		elif _push_k > 0.0 and l.i not in [2, 5]: where = 1.0      # 往后蹬着地的几条，根不许从大衣后头冒出来
+		elif l.i == 5 and (_up_k > 0.0 or _toss_k > 0.0) and not _path.is_empty(): where = 3.0
+		elif _push_k > 0.0 and l.i not in [2, 5] or _toss_k > 0.0 and l.i != 5: where = 1.0      # 往后蹬着地的几条，根不许从大衣后头冒出来
 		elif climb or b.mode == "hang" or (_door_i > 0 or _suck > 0.0) and not curl: where = 1.0
 		elif curl: where = 1.0 if b.curl_e < 0.1 and b.flat < 0.5 else 3.0 if l.far else 2.0
 		elif l.i == 5 and b.grab != Vector2.INF: where = 4.0
@@ -899,7 +967,7 @@ func _show() -> void:
 	_coat.visible = not climb
 	_arms.visible = climb
 	var tug: bool = not _path.is_empty() and b.mode == "ground" and b.flat <= 0.02 and _door_i == 0
-	_front.visible = curl or b.flat > 0.02 or tug and _haul_k > 0.5
+	_front.visible = curl or b.flat > 0.02 or tug and (_haul_k > 0.5 or _toss_k > 0.5 and _toss > 0.76)
 	if lash:
 		for c: CanvasItem in [_coat, _arms, _front]: c.hide()
 	elif climb: _show_arms(x, left)
@@ -916,6 +984,7 @@ func _show() -> void:
 	elif _door_i > 0 and b.mode == "ground": _show_still(Vector2(_door_i - 1, 7), Vector3(x, 30.0, left), 0.0)
 	elif _suck > 0.0 and b.mode == "ground": _show_still(Vector2(6 + int(_suck / MS) % 4, 7), Vector3(x, 30.0, left), 0.0)
 	elif tug and _haul_k > 0.5: _show_haul(x, left)
+	elif tug and _toss_k > 0.5: _show_toss(x, left)
 	elif tug and _push_k > 0.4: _show_still(Vector2(clampi(roundi(_strain() + _shove() * (1.0 + _strain())), 0, 3), 9), Vector3(x, 30.0 - b.tuck, left), 0.0)
 	elif tug and _up_k > 0.3: _show_still(Vector2(8 if _up_k < 0.8 else 9, 8), Vector3(x, 30.0 - b.tuck, left), 0.0)
 	else: _show_coat(x, left)
@@ -977,6 +1046,12 @@ func _show_haul(x: float, left: int) -> void:
 	_show_still(Vector2(i, 8), Vector3(x, 30.0, left), 0.0)
 	_put(_coat, {"hat": Vector2(roundf(_haul_late), 0.0)})
 	_put(_front, {"place": Vector3(x, 30.0, left), "cell": Vector2(i + 4, 8), "bend": 0.0, "sway": 0.0, "push": Vector2.ZERO, "puff": 0.0, "lean": 0.0, "sit": 0.0, "hat": Vector2.ZERO})
+
+func _show_toss(x: float, left: int) -> void:
+	var i := 0 if _toss < 0.38 else 1 if _toss <= 0.76 else 2 if _tug() < 0.5 else 3
+	var place := Vector3(x, 30.0 - b.tuck, left)
+	_show_still(Vector2(4 + i, 9), place, 0.0)
+	if i > 1: _put(_front, {"place": place, "cell": Vector2(6 + i, 9), "bend": 0.0, "sway": 0.0, "push": Vector2.ZERO, "puff": 0.0, "lean": 0.0, "sit": 0.0, "hat": Vector2.ZERO})
 
 func _show_arms(x: float, left: int) -> void:
 	var near: PackedVector2Array = b.arm(b.hands[0])
