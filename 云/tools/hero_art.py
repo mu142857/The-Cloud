@@ -891,12 +891,24 @@ def small(kind, i, n, shades=False):
     c.line([(51 + d, 12 + h), (52 + d, 16 + h)], 'glove', 1, None, False)
     c.put((c.X >= 51 + d) & (c.X <= 53 + d) & (c.Y >= 17 + h) & (c.Y <= 20 + h), 'glove', 3)
     c.put((c.X == 52 + d) & (c.Y == 19 + h), 'heart', 1)
-    # 领子
-    L = c.poly([(31, 26.6 + y), (33, 27 + y), (36, 31 + y), (41, 35 + y), (36, 37 + y), (32, 34 + y), (30.4, 30 + y)], False)
-    c.put(L, 'coat', 4, (1, 1))
-    c.line([(32, 27 + y), (36, 31 + y), (41, 35 + y)], 'coat', 5, None, False)
-    c.put(c.poly([(49, 26.6 + y), (47.4, 27 + y), (45, 31 + y), (41, 35 + y), (45, 36 + y), (48.6, 33 + y), (49.6, 30 + y)], False), 'coat', 2, (1, 1))
-    c.line([(48, 27 + y), (45, 31 + y), (42, 34 + y)], 'coat', 3, None, False)
+    # 领子（作者 12-25：「静止不动的时候……衣领还是缺少细节」）：一圈立起来的旧风衣领。每边三块：
+    # 贴着脖子竖起来的领座（露的是领里，暗）、翻下来的上领、底下的驳头；上领和驳头之间一道缺口，翻折的边磨得发亮。
+    sk = c.r == NAMES.index('skin')
+    for sx in (-1, 1):                                            # -1 左边（迎光），1 右边（背光，整体暗一两档）
+        X = lambda v: 40.5 + sx * v                               # v = 离领口正中多远
+        lit = sx < 0
+        stand = c.poly([(X(10.2), 25.6 + y), (X(7.8), 25.6 + y), (X(6), 28.6 + y), (X(9.4), 30.4 + y)], False)
+        c.put(stand, 'coat', 2)
+        up = c.poly([(X(10.4), 26.8 + y), (X(7.8), 27 + y), (X(4.2), 31.2 + y), (X(7.2), 33.6 + y), (X(10.8), 30.6 + y)], False)
+        c.put(up, 'coat', 4 if lit else 3, (1, 1))
+        lap = c.poly([(X(7.8), 33.4 + y), (X(4), 31.6 + y), (X(-.4), 35.4 + y), (X(3.8), 38.6 + y), (X(7.8), 35.8 + y)], False)
+        c.put(lap, 'coat', 4 if lit else 2, (1, 1))
+        c.line([(X(8.2), 27 + y), (X(4.6), 31 + y)], 'coat', 5 if lit else 4, None, False)             # 翻折的边，磨亮了
+        c.line([(X(3.4), 32.4 + y), (X(.2), 35.2 + y)], 'coat', 5 if lit else 3, None, False)
+        c.line([(X(8), 33.6 + y), (X(4.6), 31.8 + y)], 'coat', 2 if lit else 0, None, False)           # 上领和驳头之间的缺口
+        c.put((c.X == round(X(9.6))) & (c.Y == 26 + y), 'coat', 4 if lit else 3)                       # 领座顶上的一点亮
+        c.put((c.X == round(X(5.6))) & (c.Y == 36 + y), 'coat', 3 if lit else 1)                       # 驳头上一针线脚
+        c.add(sk & (ndi.shift(up | lap | stand, (1, -sx), order=0) > 0) & ~(up | lap | stand), -1)     # 领子压在脖子上的影子
     c.put((c.X >= 46) & (c.X <= 48) & (c.Y >= 34 + y) & (c.Y <= 36 + y), 'paper', 4)
     c.put((c.X == 48) & (c.Y >= 35 + y) & (c.Y <= 36 + y), 'paper', 2)
     c.put((c.X >= 45) & (c.X <= 49) & (c.Y == 37 + y), 'coat', 3)
