@@ -381,6 +381,7 @@ def draw_frame(base, over_rgba, box_rgba, top_rgba, n):
         if r < 1:
             return
         m = ((XC - pxc) ** 2 + (YC - pyc) ** 2 <= r * r) | ((XC - pxc - r * .8) ** 2 + (YC - pyc - r * .3) ** 2 <= (r * .7) ** 2) | ((XC - pxc + r * .7) ** 2 + (YC - pyc - r * .4) ** 2 <= (r * .6) ** 2)
+        m &= ~((XX >= 262) & (XX <= 458) & (YY >= 42) & (YY <= 130))      # 汽从指标牌后面过，不挡数字
         img[m] = (img[m].astype(float) * (1 - al) + np.array((250, 250, 244)) * al).round().astype(np.uint8)
 
     # 烟囱：平时一小口一小口，吞进一只以后连着喷几大口
