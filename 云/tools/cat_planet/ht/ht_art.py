@@ -228,12 +228,23 @@ def build_top(people=True):
     # 窗：拱顶的，外面是白天
     wx0, wx1, wy0, wy1 = 34, 88, 28, 100
     win = (b.ell(wx0, wy0, wx1, wy0 + 54) & (Y <= wy0 + 27)) | b.rect(wx0, wy0 + 27, wx1, wy1)
-    fr = grow(win, 4) & ~win & wall; d = dist(grow(win, 4)); b.put(fr, YELD, np.where(d <= 1, -1., np.where(d <= 2, 1., 0.)) - 1. * (X > 70) - 1. * (Y > 80))
-    b.put(win, SKYW, 0); b.tint(win & (Y > 78 + 4 * wave(X, 17, 2)), oklch(.80, .05, 60), .5); b.tint(win & (Y > 90 + 3 * wave(X, 11, 4)), oklch(.70, .05, 40), .5)
-    b.put(win & ((X == 61) | (Y == 62) | (Y == 63)), YELD, -2)
-    b.put(b.rect(wx0 - 6, wy1 + 1, wx1 + 6, wy1 + 4), CREAM, np.where(Y == wy1 + 1, 1., -2.))
-    pot = b.poly([(40, 93), (50, 93), (48, 100), (42, 100)]); b.put(pot, RED, np.where(X < 44, 0., -2.))                   # 窗台上一盆猫草
-    for i in range(7): b.put(b.line([(41 + i * 1.4, 93), (40 + i * 1.6 + math.sin(i * 2.1) * 2, 84 + (i * 5) % 6)], 1), GREEND, -(i % 2))
+    fr = grow(win, 5) & ~win & wall; d = dist(grow(win, 5))                                 # 窗框：外沿一圈暗线，中间是木头，贴玻璃的一圈是窗洞的侧面
+    b.put(fr, YELD, np.select([d <= 1, d <= 3], [-2., 0.], -1.) - 1. * spots(X, Y, 5, 9, 16, .5))
+    rev = grow(win, 1) & ~win & wall; b.put(rev & (X > 61), YELF, 2); b.put(rev & (X <= 61), YELD, -3)                 # 朝太阳的那一侧亮，背着的暗
+    b.put(b.pts([(wx0 - 3, 58), (wx0 - 3, 59), (wx1 + 3, 58), (wx1 + 3, 59), (wx0 - 3, 90), (wx1 + 3, 90)]), IRON, 1)   # 合页
+    b.put(win, SKYW, 0); b.tint(win & (Y < 44 + 3 * wave(X, 13, 7)), oklch(.86, .035, 215), .45)                        # 上面一点天的蓝
+    b.tint(win & (Y > 76 + 4 * wave(X, 17, 2)), oklch(.80, .05, 60), .5); b.tint(win & (Y > 88 + 3 * wave(X, 11, 4)), oklch(.70, .05, 40), .5)
+    bars = win & ((X == 61) | (X == 62) | (Y == 55) | (Y == 56) | (Y == 78))                                           # 窗棂：十字加一道横档，拱顶里两根斜的
+    bars |= win & (b.line([(61, 55), (44, 36)], 1) | b.line([(62, 55), (79, 36)], 1))
+    b.put(bars, YELD, -2); b.put(bars & ((X == 61) | (Y == 55)), YELD, -1)
+    b.put(b.pts([(63, 66), (64, 66), (64, 67)]), IRON, 2)                                                              # 插销
+    sill = b.rect(wx0 - 8, wy1 + 1, wx1 + 8, wy1 + 5); b.put(sill, CREAM, np.select([Y == wy1 + 1, Y == wy1 + 2, Y == wy1 + 5], [2., 1., -3.], -1.) - 1. * spots(X, Y * 3, 9, 4, 17, .55))
+    for bx in (wx0 - 3, wx1 - 1):
+        b.put(b.poly([(bx, wy1 + 6), (bx + 4, wy1 + 6), (bx + 4, wy1 + 8), (bx + 2, wy1 + 11), (bx, wy1 + 11)]), CREAMD, np.where(X == bx, 0., -2.))
+    pot = b.poly([(40, 92), (51, 92), (49, 100), (42, 100)]); b.put(pot, RED, np.select([X < 43, X < 47], [-1., 1.], 0.) - 1. * (Y >= 99))     # 窗台上一盆猫草
+    b.put(b.rect(39, 91, 52, 92), RED, np.where(Y == 91, 2., 0.)); b.put(b.rect(40, 100, 51, 100), RED, -3)
+    for i in range(9): b.put(b.line([(41 + i * 1.2, 91), (40 + i * 1.4 + math.sin(i * 2.1) * 3, 81 + (i * 5) % 7)], 1), GREEND if i % 3 else GREEN, -(i % 2))
+    cn = b.rect(78, 95, 84, 100); b.put(cn, IRON, cylk(X, 78, 7) + 1.); b.put(b.rect(78, 96, 84, 98), BLUE, cylk(X, 78, 7)); b.put(b.rect(78, 94, 84, 94), IRON, 3)       # 一只开了的鱼罐头
     b.cast(fr, 2, 3, 1., on=wall & ~win & ~fr)
     # ---- 洞里：往下的井壁（远），一圈一圈的箍
     neck = b.rect(HX0, F, HX1, H)
@@ -349,16 +360,16 @@ def build_top(people=True):
         if dy_ < H and s_ < W: sh[dy_:, s_:] = glass[:H - dy_, :W - s_]
         beam |= sh
     beam &= (YY < F) | ((XX > HX0) & (XX < HX1) & (YY < 232))
-    fr_ = (b.mid == YELD.id) & (XX > 28) & (XX < 96) & (YY > 22) & (YY < 102) & (c.mid < 0)      # 窗框自己：朝里的一圈被照亮，不算在光柱里
+    fr_ = np.isin(b.mid, [YELD.id, YELF.id]) & (XX > 26) & (XX < 98) & (YY > 20) & (YY < 102) & (c.mid < 0)      # 窗框自己：朝里的一圈被照亮，不算在光柱里
     beam &= ~(fr_ & (XX < 62))
     pen = ndi.binary_dilation(beam, iterations=3) & ~beam
     lampd = np.hypot(XX - 296, (YY - 60) * .9)
-    t = np.where(YY < F + 8, .50, np.minimum(.62, .50 + (YY - F - 8) / 400.))
-    t = np.where(lampd < 24, t - .12, t)
+    t = np.where(YY < F + 8, .64, np.minimum(.72, .64 + (YY - F - 8) / 400.))
+    t = np.where(paperish(c) & ~beam, t - .10, t)                               # 暗处的纸比墙亮一点，标题还认得出
     t = np.where(pen, t - .22, t); t = np.where(beam, 0., t)
     t = np.where(emis_mask(c) | (b.mid == SKYW.id) & (c.mid < 0), 0., t)
     t = np.clip(t, 0, .8)[..., None]
-    rgb = out[..., :3].astype(np.float32) * (1 - t) + np.array(SHAFT, np.float32) * t
+    rgb = out[..., :3].astype(np.float32) * (1 - t) + np.array(oklch(.235, .045, 285), np.float32) * t
     wb = (beam & ~(emis_mask(c)))[..., None] * np.where(YY < F, .13, .07)[..., None]            # 光里偏暖
     rgb = rgb * (1 - wb) + np.array(oklch(.95, .07, 88), np.float32) * wb
     out[..., :3] = np.rint(rgb).astype(np.uint8)
