@@ -444,12 +444,12 @@ def lullaby(L, x, fy):
 def chair_and_guard(Lc, Lg, cx):
     """cx = 椅子中线。Lc 椅子，Lg 人（占位：巨大、全身毛、呆呆的，穿着围裙，睡着了）。"""
     # ---------- 椅子：一只坐塌了的高背大沙发椅
-    back = blob([(cx - 44, 204), (cx - 47, 150), (cx - 44, 120), (cx - 30, 110), (cx, 107), (cx + 30, 110), (cx + 44, 120),
-                 (cx + 47, 150), (cx + 44, 204)])
+    back = blob([(cx - 44, 204), (cx - 47, 156), (cx - 44, 136), (cx - 30, 127), (cx, 124), (cx + 30, 127), (cx + 44, 136),
+                 (cx + 47, 156), (cx + 44, 204)])
     bump(Lc, back, CHAIR, 2.0, 1.6, 3.0, nz=noise(9, 101) * .5)
     # 靠背两边的耳朵（挡风的翼）
     for s in (-1, 1):
-        wing = blob([(cx + s * 40, 118), (cx + s * 52, 122), (cx + s * 56, 146), (cx + s * 52, 170), (cx + s * 42, 168)])
+        wing = blob([(cx + s * 40, 134), (cx + s * 52, 138), (cx + s * 56, 154), (cx + s * 52, 170), (cx + s * 42, 168)])
         bump(Lc, wing, CHAIR, 2.2 + (s < 0) * .6, 1.4, 2.0)
     # 扶手：卷起来的两卷
     for s in (-1, 1):
@@ -474,112 +474,6 @@ def chair_and_guard(Lc, Lg, cx):
     # 呼噜椅的收音喇叭：扶手边伸出来一根铜管，喇叭口对着她胸口
     Lc.put(curve([(cx - 62, 214), (cx - 68, 196), (cx - 66, 170), (cx - 60, 150)], 2), BRASS, 2.4)
 
-    # ---------- 人
-    # 腿：两条粗腿垂下来，脚上一双大拖鞋
-    for s, k in ((-1, 0), (1, 1)):
-        leg = blob([(cx + s * 30 - 12, 192), (cx + s * 30 + 12, 192), (cx + s * 31 + 11, 214), (cx + s * 31 - 11, 214)])
-        bump(Lg, leg, FUR, 2.3 - k * .3, 1.5, 2.5)
-        slip = blob([(cx + s * 32 - 14, 225), (cx + s * 32 - 14, 215), (cx + s * 32 - 4, 210), (cx + s * 32 + 10, 211), (cx + s * 32 + 15, 218),
-                     (cx + s * 32 + 15, 225)])
-        Sl = hue_ramp(350, .06, .46, .84)
-        bump(Lg, slip, Sl, 2.3, 1.4, 2.0)
-        Lg.put(slip & (YC >= 224), Sl, 0)
-        # 拖鞋上的猫耳朵
-        for e in (-1, 1):
-            Lg.put(poly([(cx + s * 32 + e * 8 - 3, 213), (cx + s * 32 + e * 8 + 3, 213), (cx + s * 32 + e * 9, 207)]), Sl, 2.6 - e * .8)
-        Lg.flat(rect(cx + s * 32 - 4, 218, cx + s * 32 - 3, 218) | rect(cx + s * 32 + 3, 218, cx + s * 32 + 4, 218), INK)
-    # 身子：一大团，肚子把围裙撑圆了
-    body = blob([(cx - 34, 196), (cx - 40, 172), (cx - 37, 146), (cx - 26, 131), (cx, 127), (cx + 26, 131), (cx + 37, 146), (cx + 40, 172),
-                 (cx + 34, 196), (cx, 201)])
-    bump(Lg, body, FUR, 2.5, 1.7, 3.5, nz=noise(7, 110) * .35)
-    apron = blob([(cx - 27, 198), (cx - 30, 172), (cx - 25, 148), (cx - 15, 138), (cx + 15, 138), (cx + 25, 148), (cx + 30, 172), (cx + 27, 198),
-                  (cx, 201)]) & body
-    bump(Lg, apron, APRON, 2.6, 1.6, 4.0, nz=noise(6, 111) * .3)
-    Lg.put(edge(apron, 0, 1) & (YC > 190), APRON, 0)
-    # 围裙的褶：肚子底下两道
-    Lg.put(curve([(cx - 22, 186), (cx - 8, 191), (cx + 10, 190), (cx + 23, 185)], 1) & apron, APRON, 1)
-    Lg.put(curve([(cx - 14, 178), (cx - 2, 181), (cx + 8, 180)], 1) & apron, APRON, 1.6)
-    # 围裙口袋，插着一只奶瓶和一块口水巾
-    pk = rect(cx + 6, 172, cx + 22, 185) & apron
-    Lg.put(pk, APRON, 2.0 - (YC - 172) / 14); Lg.put(rect(cx + 6, 172, cx + 22, 172) & apron, APRON, .6)
-    for x in range(cx + 7, cx + 22, 3):
-        Lg.flat(rect(x, 174, x, 174) & apron, PINK)
-    # 围裙带子
-    for s in (-1, 1):
-        Lg.put(line([(cx + s * 14, 139), (cx + s * 19, 129)], 3), APRON, 2.2 - s * .6)
-    # 项圈
-    col = rect(cx - 13, 127, cx + 13, 131)
-    Lg.put(col, METAL, 2.8 - (XC - cx) / 13 * 1.3)
-    led = rect(cx - 1, 128, cx, 130)
-    Lg.flat(led, TEAL); EMIT[led] = True
-    LT[np.hypot(XC - cx, YC - 129) <= 6] += .3
-    return body
-
-
-def guard_head(Lg, cx, cy):
-    """头往后仰在椅背上，嘴张着。"""
-    head = blob([(cx - 21, cy + 4), (cx - 19, cy - 9), (cx - 9, cy - 16), (cx + 9, cy - 16), (cx + 19, cy - 9), (cx + 21, cy + 4), (cx + 14, cy + 14),
-                 (cx, cy + 18), (cx - 14, cy + 14)])
-    # 耳朵
-    for s in (-1, 1):
-        ear = poly([(cx + s * 19, cy - 6), (cx + s * 22, cy - 28), (cx + s * 6, cy - 15)])
-        bump(Lg, ear, FUR, 2.2 - s * .5, 1.2, 1.5)
-        Lg.put(poly([(cx + s * 17, cy - 9), (cx + s * 20, cy - 23), (cx + s * 10, cy - 14)]), ramp((.50, .07, 10), (.62, .08, 12), (.72, .07, 15)),
-               1.2 - s * .6)
-    Lg.cut(poly([(cx + 22, cy - 22), (cx + 25, cy - 19), (cx + 19, cy - 18)]))            # 右耳缺一个口
-    bump(Lg, head, FUR, 2.7, 1.7, 3.0, nz=noise(6, 120) * .3)
-    # 腮上的毛尖：只长在轮廓外面
-    for s in (-1, 1):
-        for (dx, dy) in [(22, 2), (23, 6), (21, 10), (18, 13)]:
-            Lg.put(rect(cx + s * dx - (s < 0), cy + dy, cx + s * dx + (s > 0) - (s < 0), cy + dy), FUR, 2.2 - s * .8)
-    # 嘴边、下巴一片白
-    muz = blob([(cx - 10, cy + 2), (cx, cy - 2), (cx + 10, cy + 2), (cx + 11, cy + 10), (cx, cy + 16), (cx - 11, cy + 10)])
-    bump(Lg, muz, FURW, 2.0, 1.2, 2.5)
-    # 额头的虎斑：三道
-    for dx in (-5, 0, 5):
-        Lg.put(rect(cx + dx, cy - 14, cx + dx, cy - 10 + (dx == 0)), FUR, 0.6)
-    # 眼睛闭着：两道往下弯的弧
-    for s in (-1, 1):
-        ex = cx + s * 10
-        for (dx, dy) in [(-3, 0), (-2, 1), (-1, 1), (0, 1), (1, 1), (2, 0)]:
-            Lg.flat(rect(ex + dx, cy - 3 + dy, ex + dx, cy - 3 + dy), INK)
-    # 鼻子
-    Lg.flat(rect(cx - 2, cy + 1, cx + 1, cy + 2), PINKD); Lg.flat(rect(cx - 1, cy + 3, cx, cy + 3), PINKD)
-    Lg.flat(rect(cx - 1, cy + 1, cx - 1, cy + 1), PINK)
-    # 嘴张着：打呼
-    mo = ell(cx - 4, cy + 6, cx + 4, cy + 13)
-    Lg.flat(mo, oklch(.34, .07, 10))
-    Lg.flat(rect(cx - 2, cy + 11, cx + 1, cy + 12), PINKD)                                  # 舌头
-    Lg.flat(rect(cx - 3, cy + 7, cx - 3, cy + 8) | rect(cx + 3, cy + 7, cx + 3, cy + 8), (250, 248, 240))   # 两颗尖牙
-    Lg.flat(rect(cx + 5, cy + 12, cx + 5, cy + 16), B.TEAR)                                 # 口水
-    # 胡子
-    for s in (-1, 1):
-        Lg.flat(line([(cx + s * 8, cy + 5), (cx + s * 25, cy + 2)], 1), FURW[3])
-        Lg.flat(line([(cx + s * 8, cy + 7), (cx + s * 24, cy + 9)], 1), FURW[3])
-    # 单眼的检测镜：推到额头上，歪了
-    vis = poly([(cx + 4, cy - 17), (cx + 16, cy - 13), (cx + 15, cy - 7), (cx + 3, cy - 11)])
-    Lg.lit(vis, TEAL, .55); Lg.al |= vis
-    Lg.flat(line([(cx + 4, cy - 17), (cx + 16, cy - 13)], 1), METAL[3])
-    Lg.flat(line([(cx + 16, cy - 13), (cx + 21, cy - 8)], 1), METAL[1])
-    return head
-
-
-def arms(Lg, cx):
-    # 左臂（画面左）：弯过来搂着肚子上的宝宝
-    arm = blob([(cx - 39, 140), (cx - 30, 134), (cx - 24, 142), (cx - 30, 160), (cx - 22, 170), (cx - 4, 172), (cx - 2, 181), (cx - 26, 184),
-                (cx - 42, 172), (cx - 45, 154)])
-    bump(Lg, arm, FUR, 2.9, 1.6, 2.6, nz=noise(6, 130) * .3)
-    Lg.put(edge(arm, 1, 0) & (XC > cx - 28) & (YC > 150), FUR, 1)
-    hand = blob([(cx - 6, 170), (cx + 4, 170), (cx + 8, 176), (cx + 4, 183), (cx - 6, 183)])
-    bump(Lg, hand, FURW, 2.0, 1.2, 1.8)
-    for x in (cx - 1, cx + 3):
-        Lg.put(rect(x, 177, x, 182), FURW, .6)
-    # 右臂（画面右）：搭在扶手外面垂下去，手里还捏着奶瓶
-    arm2 = blob([(cx + 30, 134), (cx + 40, 138), (cx + 52, 156), (cx + 62, 172), (cx + 66, 190), (cx + 56, 194), (cx + 48, 178), (cx + 34, 162),
-                 (cx + 26, 146)])
-    bump(Lg, arm2, FUR, 2.5, 1.6, 2.6, nz=noise(6, 131) * .3)
-    hand2 = blob([(cx + 55, 189), (cx + 67, 187), (cx + 70, 196), (cx + 64, 203), (cx + 56, 200)])
-    bump(Lg, hand2, FURW, 1.9, 1.2, 1.8)
 
 
 def run():
@@ -670,31 +564,35 @@ def run():
     # 呼噜椅
     CX = 512
     chair_and_guard(chairL, guardL, CX)
-    # 肚子上趴着一个宝宝（最黏人的那个，放不下来）
+    # 值班的：定稿的高个驼背（guard.py），坐着睡着了，朝左对着小窝
+    import guard
+    gim, garm, GP = guard.figure()
+    gx0, gy0 = CX + 4 - GP(0, 0)[0], FLOOR - 1 - GP(0, 0)[1]
+    S = lambda x, y: (gx0 + GP(x, y)[0], gy0 + GP(x, y)[1])          # 骨架里的 (x, y上) → 画面
+    # 垂在扶手外面的那只手捏着一只倒过来的大号奶瓶：先画瓶子，手盖在上面
+    bx, byy = S(41, 22)
+    bx -= 4
+    G_ = ramp((.62, .03, 220), (.74, .03, 215), (.86, .025, 210), (.94, .015, 205))
+    guardL.put(rect(bx, byy, bx + 7, byy + 12), G_, 2.6 - (XC - bx) / 8 * 2.0)
+    guardL.put(rect(bx, byy + 6, bx + 7, byy + 12), ramp((.80, .02, 80), (.90, .02, 88), (.95, .012, 92)), 2 - (XC - bx) / 8 * 1.8)
+    guardL.flat(rect(bx + 1, byy + 1, bx + 1, byy + 4), (252, 252, 250))
+    Cp = hue_ramp(350, .07, .50, .80, 3)
+    guardL.put(rect(bx - 1, byy + 13, bx + 8, byy + 14), Cp, 1.8 - (XC - bx) / 8 * 1.5)
+    guardL.put(rect(bx + 2, byy + 15, bx + 5, byy + 16), BRASS, 3.2 - (XC - bx - 2) / 4 * 1.5)
+    guardL.put(rect(bx + 3, byy + 17, bx + 4, byy + 17), BRASS, 2.4)
+    guardL.flat(rect(bx + 3, byy + 20, bx + 3, byy + 21), MILK)
+    main.flat(rect(bx + 1, 228, bx + 6, 228) | rect(bx + 2, 229, bx + 5, 229), MILK)
+    guardL.paste(gim, gx0, gy0)
+    # 肚子上趴着一个宝宝（最黏人的那个，放不下来）：先贴宝宝，再把搂着它的那条胳膊盖回去
     spr, b = baby_head(7)
     wr = hue_ramp(b['wrap'], .06, .50, .90)
-    bund = blob([(CX - 24, 168), (CX - 18, 160), (CX + 2, 158), (CX + 8, 166), (CX + 6, 178), (CX - 16, 180)])
+    ux, uy = S(-7, 57)
+    bund = blob([(ux - 11, uy + 6), (ux - 7, uy - 2), (ux + 7, uy - 2), (ux + 11, uy + 6), (ux + 9, uy + 17), (ux - 9, uy + 17)])
     bump(guardL, bund, wr, 2.6, 1.4, 2.4)
-    guardL.put(curve([(CX - 20, 171), (CX - 8, 166), (CX + 5, 170)], 1) & bund, wr, 1)
-    guardL.paste(spr, CX - 23, 142)
-    arms(guardL, CX)
-    guard_head(guardL, CX + 5, 108)
-    # 垂下去的那只手，还捏着一只倒过来的大号奶瓶，滴了一滴在地毯上
-    bx = CX + 59
-    G = ramp((.62, .03, 220), (.74, .03, 215), (.86, .025, 210), (.94, .015, 205))
-    guardL.put(rect(bx, 199, bx + 7, 211), G, 2.6 - (XC - bx) / 8 * 2.0)
-    guardL.put(rect(bx, 205, bx + 7, 211), ramp((.80, .02, 80), (.90, .02, 88), (.95, .012, 92)), 2 - (XC - bx) / 8 * 1.8)
-    guardL.flat(rect(bx + 1, 200, bx + 1, 203), (252, 252, 250))
-    Cp = hue_ramp(350, .07, .50, .80, 3)
-    guardL.put(rect(bx - 1, 212, bx + 8, 213), Cp, 1.8 - (XC - bx) / 8 * 1.5)
-    guardL.put(rect(bx + 2, 214, bx + 5, 215), BRASS, 3.2 - (XC - bx - 2) / 4 * 1.5)
-    guardL.put(rect(bx + 3, 216, bx + 4, 216), BRASS, 2.4)
-    guardL.flat(rect(bx + 3, 219, bx + 3, 220), MILK)
-    main.flat(rect(bx + 1, 228, bx + 6, 228) | rect(bx + 2, 229, bx + 5, 229), MILK)
-    h2 = blob([(CX + 55, 190), (CX + 62, 187), (CX + 69, 190), (CX + 70, 198), (CX + 64, 203), (CX + 56, 201)])
-    bump(guardL, h2, FUR, 3.0, 1.3, 1.8)
-    for x in (CX + 60, CX + 64):
-        guardL.put(rect(x, 196, x, 201), FUR, 1.2)
+    guardL.put(curve([(ux - 8, uy + 8), (ux, uy + 5), (ux + 9, uy + 9)], 1) & bund, wr, 1)
+    guardL.paste(spr, ux - 11, uy - 19)
+    armspr = gim.copy(); armspr[~garm] = 0
+    guardL.paste(armspr, gx0, gy0)
 
     # 小茶几和台灯：整间屋唯一一盏像样的灯，灯罩是两只猫耳朵
     tx = 592
