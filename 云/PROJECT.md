@@ -55,6 +55,12 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-25 · Claude（云端会话）· 猫娘星球「猫砂荒地」主梗概念图
+
+- 新加 `tools/cat_planet/sd/`（`sd_art.py`，`kit.py` 是窝街那份的拷贝）和 `art/cat_planet/sd/`（`_preview/` 里一张 720×270 的主梗图和两张放大镜头，`说明.md`）。只是概念图，没接进游戏，没动别的文件。
+- 画的是「大猫砂铲」这个主梗，Lyu 还没挑；人物是占位。
+- 验证：云端出图，3 倍、4 倍看过。没在 Godot 里看过。
+
 ### 2026-12-25 · Claude（云端会话）· 屏保里的主角用上场景光
 
 - 作者：「按照这个方式更新屏保」。`scripts/screensaver.gd`：主角走进哪一格，就按那个场景去 `data/hero_light.json` 找一套光（先按场景名，文件名去掉 `_test`；再按 SCENES 最后一项：canyon / snowfield / fungal / cloud / forest / river / underwater / city），找到就 `set_light`，找不到退回原来的整体染色。
