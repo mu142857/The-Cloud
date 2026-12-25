@@ -6,7 +6,8 @@
 
 作者（Lyu）12-25 定的方向：要仙境花园的感觉，不要人；猫薄荷到处都是，缠在树上。
 所以这一版没有人物：树干上一圈圈绕着猫薄荷，树冠底下垂着淡紫的花穗，树和树之间挂着藤，斜着几道光柱，飘着花粉。
-还留着的：田边挂项圈的桩子（第一只项圈从这儿拿）、挂在大树横枝上的一大一小两个秋千座和底下的地缝、大树上的瞭望台和卷着的绳梯。
+光（同一天第三条意见「整体光照不够梦幻」）：黄昏刚过的紫天和大月亮，所有层压成暗紫蓝，花和项圈的灯自己发光带光晕，月光柱、萤火。天和四层远景在这里另出一份压暗的，不再直接用窝街的图。
+还留着的：田边挂项圈的桩子（第一只项圈从这儿拿）、挂在大树横枝上的一大一小两个秋千座、大树上的瞭望台和卷着的绳梯。
 """
 import sys, math
 from pathlib import Path
@@ -77,16 +78,6 @@ def ground(c):
     c.put((X >= MW - 60) & (Y >= G) & (Y < G + 12), SOIL, -1)
     c.put(slab2, STONE, q((cellrand(i2, 1, 5) - .5) * 1.6) + 1. * (Y == G) - 1. * (Y >= G + 4) - 1.2 * (np.isin(X, e2) & (Y > G)))
     fr = (X >= MW - 60) & (X <= MW - 52) & (Y >= G - 1) & (Y <= G + 1); c.put(fr, YEL, np.where(Y == G - 1, 1., -1.) - 1. * (X.astype(int) % 2))   # 绒布路面的毛边
-    # 秋千底下的地缝：小猫洞，通暖管道。缝里透着暖光，底下一截管子
-    cx = CRACK_X; g0 = int(gy(cx))
-    cw = 1.2 + (Y - g0) * .16 + 1.5 * wave(Y, 5, 41)
-    crack = (np.abs(X - cx - 2.5 * wave(Y, 7, 42)) < cw) & (Y >= g0) & (Y < 262)
-    c.put(crack, DARK, -2 + 1. * (X < cx - 1))
-    c.tint(crack & (Y > g0 + 8), WARMRGB, .16); c.tint(crack & (Y > g0 + 20), WARMRGB, .2)
-    pipe = c.rect(cx - 40, 258, cx + 46, 266)
-    c.put(pipe, WARMD.new(L=.62, C=.07, emis=False), np.select([Y == 258, Y <= 260, Y <= 263], [1., 2., 0.], -2.) - 1. * spots(X, Y, 11, 3, 43, .6))
-    for x in (cx - 30, cx + 34): c.put(c.rect(x, 257, x + 4, 267), TECHD, np.where(Y <= 259, 1., -1.))
-    c.glow(cx, 258, (16, 9), WARMRGB, (.10, .14), clip=soil & ~pipe, sy=.7)
     return GY
 
 
@@ -300,8 +291,6 @@ def swing(c, bough):
         c.put(pl & (np.abs(X - cx - tilt) < w * .3) & (Y <= yb + abs(tilt) // 2), CREAM, 2)                        # 坐亮的那一道
     seat(CRACK_X, 30, 24, 2, seed=1)
     seat(CRACK_X + 42, 12, 34, 1, tilt=2, seed=2)
-    for i, (dx, dy) in enumerate(((0, -4), (-1, -7), (1, -10), (2, -14), (1, -18))):                              # 地缝里冒上来的热气
-        c.tint(c.rect(CRACK_X + dx - 1, int(gy(CRACK_X)) + dy - 1, CRACK_X + dx + (i % 2), int(gy(CRACK_X)) + dy), WARMRGB, .5 - i * .08)
 
 
 def lookout(c, x, y, cxs):
@@ -377,25 +366,6 @@ def flatten_main(back, front):
     return im
 
 
-def build_light():
-    """叠在主层上面的一层光：从左上斜下来的几道光柱（硬边、很淡），和飘着的花粉。跟主层一起走。"""
-    a = np.zeros((270, MW, 4), np.uint8)
-    YY, XX = np.mgrid[0:270, 0:MW].astype(float)
-    r = np.random.default_rng(7)
-    for x0, w, al in ((150, 26, 44), (236, 14, 32), (430, 34, 50), (512, 12, 30), (760, 30, 46), (806, 10, 30), (930, 22, 40), (1130, 18, 32)):
-        u = XX - (x0 + (YY - 40) * .55)                                    # 斜着往右下
-        m = (u > 0) & (u < w) & (YY > 30 + 20 * np.sin(x0)) & (YY < 232)
-        a[m, :3] = SHAFT; a[m, 3] = np.maximum(a[m, 3], al)
-        core = m & (u > w * .3) & (u < w * .62); a[core, 3] = al + 14
-        for i in range(int(w * 1.6)):                                      # 光柱里的花粉多
-            y = r.uniform(70, 226); x = x0 + (y - 40) * .55 + r.uniform(1, w - 1)
-            if 0 <= x < MW: a[int(y), int(x)] = (*MOTE, 235)
-    for i in range(150):
-        x, y = int(r.uniform(60, MW - 60)), int(r.uniform(60, 224))
-        a[y, x] = (*(MOTE if r.uniform() < .7 else oklch(.9, .05, 310)), 200)
-    return a
-
-
 # ---------------------------------------------------------------- 中景：花园往远处铺开
 M_F1 = Mat(.66, .058, 136, lo=-4, hi=3); M_F2 = Mat(.60, .055, 146, lo=-4, hi=3)
 
@@ -463,6 +433,89 @@ def build_front():
     return c.render()
 
 
+# ---------------------------------------------------------------- 梦幻的光
+# 作者（Lyu）12-25：「整体光照不够梦幻」。做法：天换成黄昏刚过的紫，所有层乘一层暗紫蓝；
+# 花穗、小花和项圈的灯不乘（自己发光），再在它们周围叠两圈硬边的光晕；加一轮大月亮、月光柱和萤火。
+DUSK = [(.36, .060, 285), (.40, .068, 292), (.45, .075, 300), (.51, .080, 312), (.58, .085, 328), (.65, .088, 345),
+        (.72, .085, 5), (.78, .080, 25), (.83, .075, 45), (.87, .070, 62), (.89, .065, 75)]
+MOON = oklch(.96, .035, 95); MOONX, MOONY, MOONR = 318, 74, 25
+GLOW_L = oklch(.86, .07, 310); GLOW_C = oklch(.88, .085, 196); FLY = oklch(.95, .10, 105)
+
+
+def build_sky():
+    W, H = 480, 270
+    YY, XX = np.mgrid[0:H, 0:W].astype(float)
+    cols = np.array([oklch(*c) for c in DUSK], np.uint8)
+    t = (YY / 205.) ** .85 * (len(DUSK) - 1) + .35 * np.sin(XX / 480 * 2 * np.pi + YY * .02) + .25 * np.sin(XX / 480 * 6 * np.pi + 1.3)
+    a = cols[np.clip(t.astype(int), 0, len(DUSK) - 1)].astype(float)
+    r = np.random.default_rng(3)
+    for i in range(70):                                                     # 星星：越往上越多
+        x, y = int(r.uniform(0, W)), int(r.uniform(0, 120) ** 1.0 * r.uniform(.2, 1))
+        a[y, x] = a[y, x] * .35 + np.array(oklch(.95, .02, 250), float) * .65
+    cl_hi, cl_lo = np.array(oklch(.80, .07, 20), float), np.array(oklch(.56, .075, 320), float)       # 云：下沿被余晖照成粉的
+    for (cx, cy, w, h) in ((90, 78, 120, 6), (400, 58, 130, 7), (210, 126, 170, 5), (430, 150, 110, 4), (60, 160, 130, 4)):
+        d = ((XX - cx) / w) ** 2
+        top = cy - h * (1 - d) * (.6 + .4 * np.sin(XX * .11 + cy)) - 1.2 * np.sin(XX * .31 + cy)
+        bot = cy + h * .45 * (1 - d) + .8 * np.sin(XX * .23)
+        m = (d < 1) & (YY > top) & (YY < bot)
+        a[m] = cl_lo; a[m & (YY > bot - 2 - (h > 5))] = cl_hi
+    d = np.hypot(XX - MOONX, YY - MOONY)                                    # 月亮和三圈硬边的晕
+    for rad, al in ((MOONR + 30, .10), (MOONR + 17, .14), (MOONR + 7, .22)):
+        m = d <= rad; a[m] = a[m] * (1 - al) + np.array(MOON, float) * al
+    a[d <= MOONR] = MOON
+    for (mx, my, mr) in ((-8, -6, 6), (7, 4, 4), (-3, 10, 3), (10, -10, 2)):  # 月面上几块淡的影
+        m = (np.hypot(XX - MOONX - mx, YY - MOONY - my) <= mr) & (d <= MOONR); a[m] = oklch(.91, .035, 90)
+    return np.dstack([a.round().astype(np.uint8), np.full((H, W), 255, np.uint8)])
+
+
+def emissive(a):
+    """这一层里自己发光的格子：淡紫的花、粉白的小花、青色的灯。按颜色认。"""
+    r, g, b = [a[..., i].astype(int) for i in range(3)]
+    lilac = (b - g > 8) & (r - g > 2) & (r + g + b > 430)
+    cyan = (g - r > 28) & (b - r > 28) & (r + g + b > 400)
+    return (lilac | cyan) & (a[..., 3] > 0), cyan & (a[..., 3] > 0)
+
+
+def dusk(a, mul, lift=(0, 0, 0), glow=True, keep=1.):
+    """整层压成暗紫蓝，发光的不压，周围叠两圈光晕。a 是 RGBA 数组。"""
+    out = a.astype(float); op = a[..., 3] > 0
+    em, cy = emissive(a) if glow else (np.zeros(op.shape, bool), np.zeros(op.shape, bool))
+    dark = op & ~em
+    out[dark, :3] = out[dark, :3] * np.array(mul) + np.array(lift)
+    if keep < 1.: out[em, :3] = out[em, :3] * keep + out[em, :3] * np.array(mul) * (1 - keep)
+    if glow:
+        for src, col in ((em & ~cy, GLOW_L), (cy, GLOW_C)):
+            n1 = grow(src, 2) & ~src & op & ~em; n2 = grow(src, 5) & ~grow(src, 2) & op & ~em
+            out[n1, :3] = out[n1, :3] * .74 + np.array(col, float) * .26
+            out[n2, :3] = out[n2, :3] * .89 + np.array(col, float) * .11
+    out[..., :3] = np.clip(out[..., :3], 0, 255)
+    return out.round().astype(np.uint8)
+
+
+def build_light():
+    """叠在主层上面的一层光：月光柱（硬边、很淡）、飘着的花粉、萤火。跟主层一起走。"""
+    a = np.zeros((270, MW, 4), np.uint8)
+    YY, XX = np.mgrid[0:270, 0:MW].astype(float)
+    r = np.random.default_rng(7); beam = oklch(.93, .045, 235)
+    for x0, w, al in ((150, 26, 40), (236, 14, 28), (430, 34, 46), (512, 12, 26), (760, 30, 42), (806, 10, 26), (930, 22, 36), (1130, 18, 28)):
+        u = XX - (x0 + (YY - 40) * .55)
+        m = (u > 0) & (u < w) & (YY > 30 + 20 * np.sin(x0)) & (YY < 232)
+        a[m, :3] = beam; a[m, 3] = np.maximum(a[m, 3], al)
+        core = m & (u > w * .3) & (u < w * .62); a[core, 3] = al + 16
+        for i in range(int(w * 1.4)):
+            y = r.uniform(70, 226); x = x0 + (y - 40) * .55 + r.uniform(1, w - 1)
+            if 0 <= x < MW: a[int(y), int(x)] = (*oklch(.95, .03, 250), 230)
+    for i in range(120):                                                     # 花粉
+        x, y = int(r.uniform(60, MW - 60)), int(r.uniform(60, 224))
+        a[y, x] = (*oklch(.9, .05, 310), 190)
+    for i in range(46):                                                      # 萤火：一格亮芯，四周一圈淡的
+        x, y = int(r.uniform(70, MW - 70)), int(r.uniform(120, 222))
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): a[y + dy, x + dx] = (*FLY, 70)
+        for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2), (1, 1), (-1, 1), (1, -1), (-1, -1)): a[y + dy, x + dx] = (*FLY, 28)
+        a[y, x] = (*FLY, 255)
+    return a
+
+
 LAYERS = [('sky', 0.), ('ridge', .06), ('far', .18), ('midfar', .38), ('mid', .62), ('main', 1.), ('light', 1.), ('front', 1.4)]
 
 
@@ -479,13 +532,17 @@ def compose(L, cam, w=480):
 if __name__ == '__main__':
     (OUT / '_preview').mkdir(parents=True, exist_ok=True)
     L = {}
-    L['sky'] = Image.fromarray(S.build_sky()); L['ridge'] = Image.fromarray(S.build_ridge())
-    L['far'] = Image.fromarray(S.build_far()); L['midfar'] = Image.fromarray(S.build_midfar())
-    L['mid'] = Image.fromarray(build_mid())
+    L['sky'] = build_sky()
+    L['ridge'] = dusk(S.build_ridge(), (.62, .50, .74), lift=(22, 14, 30), glow=False)
+    L['far'] = dusk(S.build_far(), (.52, .48, .72), lift=(16, 10, 26), glow=False)
+    L['midfar'] = dusk(S.build_midfar(), (.50, .46, .70), lift=(12, 8, 22), glow=False)
+    L['mid'] = dusk(build_mid(), (.52, .59, .75), lift=(8, 6, 18), keep=.8)
     back, front = build_main()
-    L['main'] = flatten_main(back, front)
-    L['light'] = Image.fromarray(build_light()); L['front'] = Image.fromarray(build_front())
-    for k in ('mid', 'main', 'light', 'front'): L[k].save(OUT / f'{k}.png')
+    L['main'] = dusk(np.array(flatten_main(back, front)), (.50, .61, .76))
+    L['light'] = build_light()
+    L['front'] = dusk(build_front(), (.42, .44, .66), keep=.7)
+    L = {k: Image.fromarray(v) for k, v in L.items()}
+    for k, im in L.items(): im.save(OUT / f'{k}.png')
     strip = compose(L, 0, MW); strip.save(OUT / '_preview' / '整片田.png')
     strip.resize((MW * 3, 810), Image.NEAREST).save(OUT / '_preview' / '整片田_3倍.png')
     for cam in (0, 360, 720):
