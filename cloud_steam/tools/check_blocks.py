@@ -95,6 +95,9 @@ def gou_items():
     for q in g["anim"] + g["still"] + g["curtain"]["pics"] + [g["wheel"], g["facade"], g["lamp"]["fire"], *g["lamp"]["wall"].values()]: add(q)
     for q in g["leaves"]["pics"]: add(q, [30, 2240, 955, 60], [30, 2240])
     for q in g["front"]: add(q, [0, 0, 2760, 3190], ref=q["ref"])
+    dusk = json.loads((ROOT / "data/maps/sand_lg_dusk.json").read_text())      # 变傍晚那几秒，换的两张和灯都在
+    for q in dusk["lamps"]: add(q)
+    for n, q in dusk["swap"].items(): add(q, far if n in [f["n"] for f in g["far"]] else hole)
     b = g["basket"]; tall = [*b["at"], 80, 104 + b["long"]]
     for k in ("full", "tilt", "back", "rim", "spill", "weight"): add(b[k], tall, b["at"], size=tall[2:])
     return out

@@ -24,6 +24,7 @@ func run(test: Node) -> void:
 	for block in fresh: for h in fresh[block].get("houses", {}): await _house(block, h, fresh[block].houses[h])
 	await _roofs(fresh)
 	await _hop()
+	await _outside_ladders()
 	await _light()
 	await _cloth()
 
@@ -47,6 +48,42 @@ func _house(block: String, id: String, f: Dictionary) -> void:
 		var n: String = w.path.get_file().get_basename()
 		if str(w.path).contains("/新/"): continue          # 照新房子重画的，留着
 		t.ok(not (n.ends_with("_墙_" + id) or n.begins_with("屋里_%s_" % id) or n.ends_with("_沉_" + id) or n.ends_with("_影_" + id) or id == "pu" and n == "通铺_墙" or id == "che" and n == "车马店_墙"), "%s 换了新图，贴着旧墙画的 %s 还在" % [h.spec.name, n])
+
+## 靠在墙外头的梯子，人在屋里抓不到：楼上楼下都试。瓦匠家的长梯进屋跟着前墙淡掉；出了屋照样能爬
+func _outside_ladders() -> void:
+	var n := 0
+	for l in a.ladders:
+		if l.house != "" or not main.allowed(l.requires if l.kind == "ladder" else ("lift" if l.requires.is_empty() else l.requires)): continue
+		for id in town.houses:
+			if town.real(id) != id: continue
+			var h: Dictionary = town.houses[id]
+			var there := false
+			for y in range(int(l.top.y) + 20, int(l.bottom.y) + 1, 20):
+				var q := Vector2(a.ladder_x(l, y), y)
+				if not town.in_rooms(h, q): continue
+				n += 1
+				if not there:                        # 那一块开着才算得出在不在屋里
+					there = true
+					p.place(h.doors[0] - Vector2(0, 2))
+					main.snap_cam()
+					await t.f(10)
+					await t.until(func(): return not a.stream.busy(), 6.0)
+				t.ok(not a.ladder_at(q, -1).is_empty(), "%s → %s 在外面也抓不到" % [l.a, l.b])
+				town.enter(id)
+				for dir in [-1, 1]:
+					var got: Dictionary = a.ladder_at(q, dir)
+					t.ok(got.is_empty() or got.house != "", "在 %s 里抓得到外头的梯子 %s → %s" % [h.spec.name, l.a, l.b])
+				town.leave(id)
+	t.ok(n >= 3, "只试了 %d 处，瓦匠家的长梯没试到" % n)
+	await _at("sand_huaishu/瓦匠家门口")
+	var long: Dictionary = town.props.filter(func(q): return str(q.spec.id) == "瓦匠家靠墙的长梯")[0]
+	t.ok(long.node != null and long.node.visible, "人在街上，看不见瓦匠家的长梯")
+	town.enter("sand_huaishu/yan")
+	await t.f(60)
+	t.ok(long.node != null and not long.node.visible, "进了瓦匠家，墙外的长梯没淡掉")
+	town.leave("sand_huaishu/yan")
+	await t.f(60)
+	t.ok(long.node.visible and long.node.modulate.a == 1.0, "出了瓦匠家，长梯没回来")
 
 ## 新加的、挪过的屋顶走线，每隔 6 像素看一眼，脚下 3 像素里要有画
 func _roofs(fresh: Dictionary) -> void:

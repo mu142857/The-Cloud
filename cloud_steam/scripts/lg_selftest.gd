@@ -1,7 +1,7 @@
 extends RefCounted
 ## 凉沟自测：--towntest=lg --newlook --planet=sand
 ## 图都在、大小对；每个地方镜头不出框、不缺图；四间屋进得去出得来；从黑道钻出来镜头滑过去不跳；没开闸走不过去；
-## 摇绞盘两边的水照同一张表落；木盆关着停在闸前、开着一路漂到陶瓦镇；菜筐松刹车、坐下去、叫过来、半路掉头；来回跑节点不涨。
+## 变傍晚、走出去、再天亮；摇绞盘两边的水照同一张表落；木盆关着停在闸前、开着一路漂到陶瓦镇；菜筐松刹车、坐下去、叫过来、半路掉头；来回跑节点不涨。
 ## 走每条路、每一跳、上下梯子、进屋走一遍另外有一份：--towntest=walk,steps,room --in=gou（lg_walk）。
 
 var t: Node
@@ -31,6 +31,7 @@ func run(test: Node) -> void:
 	await _winch()
 	await _tub_open()
 	await _basket()
+	await _evening()
 	await _laps()
 
 func _go(n: String) -> void:
@@ -293,6 +294,79 @@ func _ride(what: String, to: float, k: int) -> void:
 	t.ok(g.late == 0 and a.stream.stats.late == 0, "%s：缺图，凉沟 %d 块 %d" % [what, g.late, a.stream.stats.late])
 
 # ---------------------------------------------------------------- 来回跑
+# ---------------------------------------------------------------- 傍晚
+## 七秒慢慢变过去，哪一帧都有天；变完白天那两张放掉、灯亮；进屋灯跟着前墙淡；走出凉沟颜色不跳，换回镇上的；天亮了原样回来
+func _evening() -> void:
+	var air: Node = main.air
+	var slow: float = air.spec["过渡"]
+	await _go("sand_lg_yao/姐妹家门前")
+	t.ok(_lit() == Vector3.ONE and _plain(), "白天凉沟的颜色变了：%s" % _lit())
+	t.ok(g._swaps.size() == 2 and g._swaps.values().all(func(s): return s[1].tex == null and not s[1].node.visible) and g._lamps.all(func(i): return i.tex == null and not i.node.visible), "白天就读了傍晚的图")
+	air.spec["过渡"] = 4.0
+	main.set_part("evening")
+	await t.f(2)
+	var last := _lit()
+	var jump := 0.0
+	var hole := 0
+	var sky: Array = g._swaps["1_亮缝"]
+	while air.turning():
+		await t.get_tree().process_frame
+		jump = maxf(jump, _lit().distance_to(last))
+		last = _lit()
+		if not (sky[0].node.visible and sky[0].tex) and not (sky[1].node.visible and sky[1].tex): hole += 1
+	t.ok(jump < 0.05 and hole == 0, "变傍晚：颜色一帧最多跳 %.3f，有 %d 帧没有天" % [jump, hole])
+	await t.f(20)
+	t.ok(g.night == 1.0 and sky[0].tex == null and sky[1].tex != null and sky[1].node.visible, "变完了白天那张天没放掉，或者傍晚那张没出来")
+	_right("姐妹家")
+	var mine: Array = g._lamps.filter(func(i): return str(i.node.name).contains("姐妹家"))
+	t.ok(mine.size() == 2 and mine.all(func(i): return i.node.visible and i.tex != null and i.node.self_modulate.a == 1.0), "姐妹家的灯和窗没亮")
+	p.place(a.town.houses["sand_lg_yao/jie"].doors[0] - Vector2(0, 2))
+	a.town.enter("sand_lg_yao/jie")
+	await t.f(60)
+	t.ok(mine.all(func(i): return not i.node.visible), "进了姐妹家，墙上的灯光没跟着淡")
+	a.town.leave("sand_lg_yao/jie")
+	for n in ["sand_lg_kou/葡萄桥", "sand_lg_di/泉眼", "sand_lg_di/盆码头", "sand_lg_di/空洞里头", "sand_lg_an/泉眼洞门口"]:
+		await _go(n)
+		await t.f(10)
+		g.late = 0
+		await t.f(4)
+		t.ok(g.late == 0, "傍晚 %s 缺图 %d" % [n, g.late])
+		_right(n)
+	# 走出去：往西进暗渠、坐筐往下，每一像素变多少
+	for q in [["往西", Vector2(1300, 2035), Vector2(-1, 0), 1700], ["坐筐往下", Vector2(2200, 2040), Vector2(0, 1), 1000]]:
+		var most := 0.0
+		for i in q[3]:
+			var c: Vector2 = q[1] + q[2] * i
+			most = maxf(most, maxf(absf(g.share(c) - g.share(c + q[2])), (g.tones_at(c)["近"] as Vector3).distance_to(g.tones_at(c + q[2])["近"])))
+		t.ok(most < 0.012 and g.share(q[1]) == 1.0 and g.share(q[1] + q[2] * q[3]) == 0.0, "%s走出凉沟，颜色一像素跳了 %.3f，或者没换回去" % [q[0], most])
+	main.enter_at("面铺门口")
+	main.snap_cam()
+	await t.f(20)
+	t.ok(_lit() == air.now["亮"] and g.items.all(func(i): return i.tex == null), "回到镇上，颜色还是凉沟的，或者图没放掉")
+	main.set_part("noon")
+	await t.f(2)
+	t.ok(await t.until(func(): return g.night == 0.0 and not air.turning(), 9.0), "天没亮回来")
+	air.spec["过渡"] = slow
+	await _go("sand_lg_yao/姐妹家门前")
+	t.ok(g.night == 0.0 and _lit() == Vector3.ONE and _plain() and sky[0].node.visible and sky[0].tex != null and sky[1].tex == null, "天亮了凉沟没换回来")
+
+func _lit() -> Vector3:
+	return main.air.mats.world.get_shader_parameter("lit")
+
+func _plain() -> bool:
+	return g._toned.all(func(q): return Color(q[0].self_modulate, 1.0).is_equal_approx(Color.WHITE))
+
+## 材质乘的 × 自己补的 = 该有的颜色
+func _right(where: String) -> void:
+	var want: Dictionary = g.tones_at(_eye())
+	var m: ShaderMaterial = main.air.mats.world
+	var base: Vector3 = m.get_shader_parameter("below" if main.air.home != a.book.home_at else "lit")
+	t.ok(base.distance_to(want["近"]) < 0.004, "%s 的「近」是 %s，该是 %s" % [where, base, want["近"]])
+	t.ok((main.air.mats.front.get_shader_parameter("front_mul") as Vector3).distance_to(want["前"]) < 0.004, "%s 的前景颜色不对" % where)
+	for q in g._toned:
+		var c: Color = q[0].self_modulate
+		t.ok((base * Vector3(c.r, c.g, c.b)).distance_to(want[q[1]]) < 0.004, "%s 的 %s 颜色不对" % [where, q[0].name])
+
 func _laps() -> void:
 	var base := 0
 	for lap in 6:

@@ -868,9 +868,11 @@ func refresh_gates(house := "") -> void:
 
 ## 晨脚下 pos 附近能爬的梯子。dir = -1 往上爬，+1 往下爬。
 func ladder_at(pos: Vector2, dir: int) -> Dictionary:
+	var shut: bool = town != null and town.indoors(pos)          # 人在屋里：靠在墙外头的梯子抓不到
 	for l in _near(_ladders_at, pos.x):
 		if not main.allowed(l.requires if l.kind == "ladder" else ("lift" if l.requires.is_empty() else l.requires)):
 			continue
+		if l.house == "" and shut: continue
 		if l.house != "" and not town.inside(l.house) and pos.y < float(town.houses[l.house].spec.rooms[0][3]) + 8.0: continue
 		var top: Vector2 = l.top
 		var bottom: Vector2 = l.bottom

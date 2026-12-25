@@ -47,6 +47,8 @@ var _cloud: Image
 var _skyline: Image
 var _ground := PackedVector2Array()
 var _old_sheets: Callable
+var _tints := {}                     # 上回推的那几个跟着镜头变的颜色，见 _tint()
+var _floor := {}
 var _in := 0.0                       # 她在屋里几成
 var sun: Node2D                      # 会动的太阳光（sun.gd，docs/太阳光.md）：新画面才有，--nosun 关掉。填好光的块里人和影子归它，这里只管景；没填的块照旧
 
@@ -77,6 +79,7 @@ func _process(dt: float) -> void:
 	if main.player.look != _look: _wear()
 	if sun: _indoors()
 	_step(dt)
+	if _area.gou: _tint()
 	_scroll()
 
 func _bind(a: Node2D) -> void:
@@ -395,6 +398,20 @@ func set_part(p: String, now_ := false) -> void:
 func turning() -> bool:
 	return _turn < 1.0
 
+## 傍晚变到第几成：0 白天，1 全变过去了
+func dusk() -> float:
+	return lerpf(float(_from == "evening"), float(_to == "evening"), smoothstep(0.0, 1.0, _turn))
+
+## 太阳底下、地底下、屋里、最前面那层各乘什么。凉沟的傍晚跟着镜头高低变，和镇上不是一套：镜头在那儿就换成它的（lianggou.gd 的 dusk），走出来慢慢换回去。
+## 所以有凉沟的时候每帧都算，变了才推
+func _tint() -> void:
+	var q := {"lit": now["亮"], "below": now["地下色"], "room": now["屋里"], "front_mul": now["近"]}
+	if _area.gou: _area.gou.dusk(q, dusk())
+	if q != _tints:
+		_tints = q
+		for m in mats: for key in q: mats[m].set_shader_parameter(key, q[key])
+	if sun: sun.plain({"plain_lit": q.lit, "plain_below": q.below, "plain_room": q.room, "plain_ground": _floor.ground, "plain_grounds": float(_floor.grounds)})
+
 func _step(dt: float) -> void:
 	if _part() != (_next if _next != "" else _to): set_part(_part())
 	_left += dt
@@ -438,9 +455,9 @@ func _push() -> void:
 		"cloud_reach": Vector3(c["哪里"][0][0], c["哪里"][0][1], c["收边"]), "low": now["底"], "low_line": Vector2(now["日线"], now["日线起伏"]),
 		"beat": float(beat), "dark": now["暗"]}
 	var here := all.duplicate()
-	here.merge({"frame": Vector2(PARTS.find(_from), PARTS.find(_to)), "turn": k, "lit": now["亮"], "leaf": now["荫"], "below": now["地下色"], "room": now["屋里"],
+	here.merge({"frame": Vector2(PARTS.find(_from), PARTS.find(_to)), "turn": k, "leaf": now["荫"],
 		"cloud_deep": now["云深"], "spots": now["斑"], "beam_add": now["束色"] / 255.0 * 0.062 * now["束"], "lamps": now["灯"], "lamp": now["灯色"],
-		"window": now["窗"] / 255.0, "front_mul": now["近"], "grounds": 2 if deep else _ground.size(),
+		"window": now["窗"] / 255.0, "grounds": 2 if deep else _ground.size(),
 		"ground": PackedVector2Array([Vector2(-9999, -9999), Vector2(9999, -9999)]) if deep else _ground})
 	var near := _nearest()
 	for i in 2:
@@ -448,7 +465,8 @@ func _push() -> void:
 		here["box" + tail] = Vector4() if i >= near.size() else Vector4(near[i].box.position.x, near[i].box.position.y, near[i].box.size.x, near[i].box.size.y)
 		if i < near.size(): here["light_tex" + tail] = near[i].tex
 	for m in mats: for key in here: mats[m].set_shader_parameter(key, here[key])
-	if sun: sun.plain({"plain_lit": now["亮"], "plain_below": now["地下色"], "plain_room": now["屋里"], "plain_ground": here.ground, "plain_grounds": float(here.grounds)})
+	_floor = {"ground": here.ground, "grounds": here.grounds}
+	_tint()
 	for n in _skies:
 		var pic: String = PICS + str(spec["天"]["层"][n]["图"])
 		_skies[n].set_shader_parameter("from_tex", load("%s_%s.png" % [pic, _from]))

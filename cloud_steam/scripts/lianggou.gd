@@ -1,6 +1,7 @@
 extends Node
 ## 凉沟（只有新画面有）里不归 stream.gd、town.gd 管的东西：慢的远处、码头外头的集市、泉眼的水、绞盘和灯、漂叶、门帘、快的前景、
 ## 黑道口的遮黑和镜头、菜筐。数全在 data/maps/sand_lg.json 的 gou 里，tools/lianggou_make.py 照 云/art/sand_town/凉沟/ 出的，坐标都是沟坐标（at = 沟的 0,0 在镇上哪儿）。
+## 傍晚另有一份数和十二张图，data/maps/sand_lg_dusk.json，tools/lianggou_dusk.py 出的。
 ## 不动的四块（崖、台子、屋里、小物件）和别处的块一样走 stream.gd。7 号水闸归 sluice.gd，木盆归 under.gd。
 ## 摇绞盘、松刹车从 opens.gd 进来，叫 run()。
 ##
@@ -13,6 +14,7 @@ const FLYING := 4                    # 后台同时读几张
 const GO := 110.0                    # 菜筐起步、停下有多快
 const CALL := 220.0                  # 空筐叫过来走多快
 const REACH := 22.0                  # 离筐多近能按 ↑
+const DUSK := "res://data/maps/sand_lg_dusk.json"      # 傍晚，tools/lianggou_dusk.py 出的
 
 var area: Node2D
 var main: Node
@@ -37,12 +39,16 @@ func build(a: Node2D, s: Dictionary) -> void:
 	_z = area.stream.z_of
 	root.position = at
 	add_child(root)
+	_dusk = JSON.parse_string(FileAccess.get_file_as_string(DUSK))
 	_build_far()
 	_build_water()
 	_build_small()
 	_build_front()
 	_build_basket()
 	settle()
+	for i in items: if i.node and _dusk.tones.has(str(i.node.name)): _toned.append([i.node, str(_dusk.tones[str(i.node.name)])])
+	for i in _lamps: _toned.append([i.node, "亮"])
+	for s in _swaps.values(): _toned.append([s[1].node, "亮"])
 
 func _z_at(q: Array) -> int:
 	return int(_z[q[0]]) + int(q[1])
@@ -90,12 +96,16 @@ const HEAT_BEATS := 8
 func _build_far() -> void:
 	var c: Array = spec.far_clip
 	var zone := Rect2(c[0], c[1], c[2], float(spec.far_until) + 270.0)
-	for q in spec.far: _far.append(_pic(q, _z["后二"], root, {"speed": area.v(q.speed), "zone": zone}))
+	for q in spec.far:
+		_far.append(_pic(q, _z["后二"], root, {"speed": area.v(q.speed), "zone": zone}))
+		_swap(_far, q, _z["后二"], root)
 	_out_mask = _pic(spec.out_mask, int(_z["后二"]) + 1)
 	_out_mask.node.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	for q in spec.out:
 		var more := {"speed": area.v(q.speed), "zone": _out_mask.zone, "heat": _heat(float(q.heat), int(q.size[1]), int(q.at[1]))}
-		if float(q.heat) == 0.0: _out.append(_pic(q, 0, _out_mask.node, more))
+		if float(q.heat) == 0.0:
+			_out.append(_pic(q, 0, _out_mask.node, more))
+			_swap(_out, q, 0, _out_mask.node)
 		else:
 			var d := Node2D.new()
 			var i := _own(d, q, 0, _out_mask.node, more)
@@ -123,15 +133,91 @@ func _draw_heat(i: Dictionary) -> void:
 
 func _show_far() -> void:
 	var on: bool = _cam.y <= float(spec.far_until) and _cam.x + 480.0 > float(spec.far_clip[0])
-	for i in _far: _put(i, on)
+	for i in _far: _put(i, on and _shown(i))
 	var f: Array = spec.out_fade            # 坐筐往下：沟里自己那套外头，慢慢换成镇上的天
 	var a := 1.0 - smoothstep(float(f[0]), float(f[1]), _cam.y)
 	var see: bool = a > 0.0 and _view().intersects(_out_mask.zone)
 	_out_mask.node.self_modulate.a = a
 	_put(_out_mask, see)
 	for i in _out:
-		_put(i, see)
+		_put(i, see and _shown(i))
 		i.node.position -= _out_mask.node.position
+
+# ---------------------------------------------------------------- 傍晚
+## 每种东西乘的颜色不一样，跟着镜头高低慢慢变。「近」和「前」顶掉 air.gd 推给材质的（它每帧来问 dusk()），别的在自己的 self_modulate 上补：想要的 ÷ 材质已经乘过的。
+## 崖缝那张天、码头外头那张天整张换：两张叠着淡过去，换完放掉一张。灯和窗是画好的小块，天黑几成就显几成
+var night := 0.0                     # 天黑几成
+var _dusk := {}                      # data/maps/sand_lg_dusk.json
+var _swaps := {}                     # 图名 → [白天那张, 傍晚那张]
+var _lamps: Array[Dictionary] = []
+var _toned: Array = []               # [节点, 跟哪一种]
+
+func _swap(list: Array[Dictionary], q: Dictionary, z: int, parent: Node) -> void:
+	if not _dusk.swap.has(q.n): return
+	var day: Dictionary = list[-1]
+	var eve := _pic(_dusk.swap[q.n], z, parent, {"speed": day.speed, "zone": day.zone, "heat": [], "swap": str(q.n), "eve": true})
+	day["swap"] = str(q.n)
+	eve.node.name = str(q.n) + "_傍晚"
+	list.append(eve)
+	_swaps[str(q.n)] = [day, eve]
+
+## 这会儿用不用得着它（该不该在内存里）。傍晚那张没读好之前，白天那张先别放
+func _needed(i: Dictionary) -> bool:
+	if i.has("eve"): return night > 0.0
+	return not i.has("swap") or night < 1.0 or i.tex != null and _swaps[i.swap][1].tex == null
+
+## 正在换的时候，还没读好的那张先不画，另一张顶着
+func _shown(i: Dictionary) -> bool:
+	return _needed(i) and (i.tex != null or (night >= 1.0 if i.has("eve") else night <= 0.0))
+
+static func _mix_at(table: Array, y: float, k: int) -> Vector3:
+	var a: Array = table[0]
+	var b: Array = table[-1]
+	for i in table.size() - 1:
+		if y >= float(table[i][0]) and y < float(table[i + 1][0]):
+			a = table[i]
+			b = table[i + 1]
+	var t := 1.0 if a[0] == b[0] else clampf((y - float(a[0])) / (float(b[0]) - float(a[0])), 0.0, 1.0)
+	return Vector3(a[k][0], a[k][1], a[k][2]).lerp(Vector3(b[k][0], b[k][1], b[k][2]), t)
+
+static func _ramp(r: Array, v: float) -> float:
+	return clampf(inverse_lerp(float(r[0]), float(r[1]), v), 0.0, 1.0)
+
+## 镜头在 cam，天全黑的时候每一种乘什么
+func tones_at(cam: Vector2) -> Dictionary:
+	var out := {"亮": Vector3.ONE}
+	for k in _dusk.names.size(): out[_dusk.names[k]] = _mix_at(_dusk.table, cam.y, k + 1)
+	var d: Dictionary = _dusk.deep_at
+	var under_ := maxf(_ramp(d.west, cam.x) if cam.y > float(d.below) else 0.0, _ramp(d.spring_x, cam.x) * _ramp(d.spring_y, cam.y))      # 地底下天黑不黑差不多
+	for k in ["近", "前"]: out[k] = (out[k] as Vector3).lerp(_v3(_dusk.deep), under_)
+	return out
+
+static func _v3(q: Array) -> Vector3:
+	return Vector3(q[0], q[1], q[2])
+
+## 镜头算在凉沟里几成。走出去这一段里慢慢换回镇上的颜色
+func share(cam: Vector2) -> float:
+	var r: Dictionary = _dusk.reach
+	return smoothstep(r.west[0], r.west[1], cam.x) * (1.0 - smoothstep(r.down[0], r.down[1], cam.y)) * (1.0 - smoothstep(r.east[0], r.east[1], cam.x))
+
+## air.gd 每帧问：q = 镇上这会儿的 {lit, below, room, front_mul}，在凉沟就改成这里的。k = 天黑几成
+func dusk(q: Dictionary, k: float) -> void:
+	var was := night
+	night = k
+	if k == 0.0 and was == 0.0: return
+	var cam := area.origin - at
+	var w := share(cam)
+	var tones := tones_at(cam)
+	for n in tones: tones[n] = Vector3.ONE.lerp(tones[n], k)
+	if w > 0.0:
+		for n in ["lit", "below", "room"]: q[n] = (q[n] as Vector3).lerp(tones["近"], w)
+		q.front_mul = (q.front_mul as Vector3).lerp(tones["前"], w)
+	var base: Vector3 = q.below if main.air.home != area.book.home_at else q.lit      # 黑道、水道和暗渠算一间，air.gd 当地底下
+	for i in _toned:
+		var c: Vector3 = tones[i[1]] / base
+		i[0].self_modulate = Color(c.x, c.y, c.z, i[0].self_modulate.a)
+	for s in _swaps.values(): s[1].node.self_modulate.a = k if s[0].tex else 1.0
+	for i in _lamps: i.node.self_modulate.a = k
 
 # ---------------------------------------------------------------- 水
 var _masks := {}                     # open / shut → 罩
@@ -272,6 +358,10 @@ var _leaves: Node2D
 var _swept := 0.0                    # 开闸以后漂叶给冲走了多远
 
 func _build_small() -> void:
+	for q in _dusk.lamps:                # 在吊灯的火苗下面，所以先加
+		var i := _pic(q, _z_at(q.z), root, {"eve": true})
+		_lamps.append(i)
+		if q.has("fades"): area.town.fade_with(q.fades, i.node)
 	for q in spec.anim:
 		var i := _pic(q, _z_at(q.z))
 		i["q"] = q
@@ -318,6 +408,7 @@ func _show_small(dt: float) -> void:
 		i.node.frame = _wave(q.ms) % int(q.cells) if q.has("when") else cell(q.ms, int(q.cells), _t)
 		if q.has("slide"): i.node.position.y += sunk()
 	for i in _still: _put(i, view.intersects(i.zone))
+	for i in _lamps: _put(i, _shown(i) and i.node.modulate.a > 0.0 and view.intersects(i.zone))      # 进了那间屋，跟着前墙淡掉
 	var b: int = under.sluice.beat()
 	_put(_wheel, view.intersects(_wheel.zone))
 	_wheel.node.frame = b % 8 if b >= 0 and b < 10 else 2 if under.sluice.is_open() or b >= 10 else 0
@@ -416,6 +507,7 @@ func settle() -> void:
 ## 镜头到位以后：该看见的图一次读齐，脚边那几组不滑
 func finish() -> void:
 	_cam = area.origin - at
+	if main.air and main.air.is_processing(): night = main.air.dusk() if main.air.on else float(main.part == "evening")      # 刚进来那一下 air.gd 还没认出这个区域
 	_want(true)
 	for i in _front: i.k = 1.0 if _due(i.q) else 0.0
 	_show(0.0)
@@ -659,6 +751,10 @@ func _dress() -> void:
 	_dressed = true
 	for n in root.find_children("*", "CanvasItem", true, false): if n.clip_children == CanvasItem.CLIP_CHILDREN_DISABLED: n.material = main.air.mats.world
 	for i in _front: if i.speed.x > 1.0: i.node.material = main.air.mats.front
+	for b in under.boats:                # 泉眼的木盆
+		if not b.has("rim"): continue
+		b.node.material = main.air.mats.world
+		b.rim.material = main.air.mats.world
 
 # ---------------------------------------------------------------- 走近了读图，走远了放掉
 func _near(i: Dictionary, more: Vector2) -> bool:
@@ -671,7 +767,7 @@ func _want(all: bool) -> void:
 	for i in items: if i.state == 1: flying += 1
 	for i in items:
 		if i.state == 0:
-			if not _near(i, Vector2.ZERO if all else AHEAD): continue
+			if not _needed(i) or not _near(i, Vector2.ZERO if all else AHEAD): continue
 			if all or DisplayServer.get_name() == "headless": _got(i, load(i.path))      # 假显卡不能一边后台读图一边建图，见 stream.gd 的 _solo
 			elif flying < FLYING:
 				ResourceLoader.load_threaded_request(i.path)
@@ -680,7 +776,7 @@ func _want(all: bool) -> void:
 		elif i.state == 1:
 			if not all and ResourceLoader.load_threaded_get_status(i.path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
 			_got(i, ResourceLoader.load_threaded_get(i.path))
-		elif not _near(i, KEEP):
+		elif not _needed(i) or not _near(i, KEEP):
 			i.state = 0
 			_hand(i, null)
 

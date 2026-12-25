@@ -2,7 +2,8 @@
 """不开 Godot 看一屏凉沟，和 scripts/lianggou.gd、stream.gd、town.gd 一样算：
   python3 -B tools/lianggou_look.py 文件.png x y [--脚 x y] [--开] [--拍 N] [--筐 N] [--掀 0~1] [--崖 0~1] [--屋 名字] [--秒 N] [--镇]
 x y = 镜头左上角，沟坐标（镇上的坐标减 5440、加 3445）。--脚 = 章鱼站在哪；--开 = 闸开了；--拍 = 开闸第几拍；--筐 = 菜筐降了几像素（写了就是松开过刹车的）；
---掀 = 黑道口的遮黑掀开几成（不写 = 全掀开）；--崖 = 洞外头的崖盖几成（不写 = 不盖）；--镇 = 后面垫上暗渠、集市和天（慢，要拼整张）。没画到的地方是洋红。"""
+--掀 = 黑道口的遮黑掀开几成（不写 = 全掀开）；--崖 = 洞外头的崖盖几成（不写 = 不盖）；--镇 = 后面垫上暗渠、集市和天（慢，要拼整张）。没画到的地方是洋红。
+--晚 几成 = 傍晚（1 = 全变过去）。数读 data/maps/sand_lg_dusk.json，算法和 lianggou.gd 的 dusk() 一样，只算凉沟自己的，--镇 垫的那层还是白天"""
 import json, math, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
@@ -21,9 +22,26 @@ low = OPEN or beat >= 10
 sunk = G["water"]["fall"][beat] if 0 <= beat < 10 else 0
 high = 0 if low else G["water"]["rise"] - sunk
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
+DUSK = json.loads((ROOT / "data/maps/sand_lg_dusk.json").read_text())
+night = (arg("--晚") or [0])[0]
+def tones():
+    d, ramp = DUSK["deep_at"], lambda r, v: min(1, max(0, (v - r[0]) / (r[1] - r[0])))
+    t = {n: np.array([np.interp(CY, [q[0] for q in DUSK["table"]], [q[k + 1][c] for q in DUSK["table"]]) for c in range(3)]) for k, n in enumerate(DUSK["names"])} | {"亮": np.ones(3)}
+    k = max(ramp(d["west"], CX) if CY > d["below"] else 0, ramp(d["spring_x"], CX) * ramp(d["spring_y"], CY))
+    for n in ("近", "前"): t[n] = t[n] * (1 - k) + np.array(DUSK["deep"]) * k
+    return {n: 1 + (v - 1) * night for n, v in t.items()}
+TONE = tones() if night else {}
+FRONT = {q["pic"] for q in G["front"] if q["speed"][0] > 1}
+MASKS = {q["pic"] for q in (G["out_mask"], G["water"]["mask"]["open"], G["water"]["mask"]["shut"])}
+def dye(im, tone):
+    a = np.array(im); a[..., :3] = np.round(a[..., :3] * TONE[tone]); return Image.fromarray(a)
 _c = {}
 def load(p, k=0, cells=1):
-    if p not in _c: _c[p] = Image.open(ROOT / p.replace("res://", "")).convert("RGBA")
+    if p not in _c:
+        n = Path(p).stem; _c[p] = Image.open(ROOT / p.replace("res://", "")).convert("RGBA")
+        if night and p not in MASKS and "lianggou_dusk" not in p:
+            _c[p] = dye(_c[p], "前" if p in FRONT else DUSK["tones"].get(n, "近") if "newlook/lianggou/" in p else "近")
+            if n in DUSK["swap"] and "newlook/lianggou/" in p: _c[p] = Image.blend(_c[p], load(DUSK["swap"][n]["pic"]), night)      # 两张叠着淡过去
     im = _c[p]; h = im.height // cells
     return im.crop((0, k * h, im.width, k * h + h)) if cells > 1 else im
 def put(im, t, x, y, a=1.0):
@@ -43,7 +61,7 @@ def cell(ms, n, t):
         if t < 0: return k
 def person():
     J = json.loads((ROOT / "art/octo/octo.json").read_text()); (w, h), (ax, ay) = J["frame"], J["anchor"]
-    return Image.open(ROOT / "art/octo/octo.png").convert("RGBA").crop((0, 0, w, h)), ax, ay
+    im = Image.open(ROOT / "art/octo/octo.png").convert("RGBA").crop((0, 0, w, h)); return dye(im, "近") if night else im, ax, ay
 WALK = {b["id"]: (json.loads((ROOT / "art/areas" / b["id"] / "walk.json").read_text()), [b["at"][0] - AT[0], b["at"][1] - AT[1]]) for b in B["blocks"]}
 
 def shot():
@@ -94,6 +112,8 @@ def shot():
             add(303 if p.get("house") else 306, lambda im, i=i, p=p, at=at: put(im, load(f"art/newlook/areas/{i}/props/{p['id']}.png"), at[0] + p["at"][0] - CX, at[1] + p["at"][1] - CY))
     s = U["sluice"]; q = s["pics"]["闸板"]; up = s["up"][min(max(beat, 0), 24)] if beat >= 0 else s["up"][-1] if OPEN else 0
     add(299, lambda im, q=q, up=up: put(im, load(q["pic"], 0, 1).crop((0, 0, *q["size"])), q["at"][0] - 4800 - CX, q["at"][1] + 1485 - up - CY))
+    for q in DUSK["lamps"] if night else []:
+        if q.get("fades", "/").split("/")[1] != room or not room: item(q, zz(q["z"]), a=night)
     for q in G["anim"]:
         if "room" in q and q["room"].split("/")[1] != room or "when" in q and (q["when"] == "open") != low: continue
         item(q, zz(q["z"]), cell(q["ms"], q["cells"], T), dy=sunk if "slide" in q else 0)

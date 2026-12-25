@@ -1,7 +1,8 @@
 """打磨用：同一批镜头每一轮重拍一次（作者 12-24：「要打磨啊……再查很多遍吧」）。镜头在 docs/砂岩星球/打磨/镜头.json，定死了别改，只许往后加。
-  python3 -B 打磨.py 输出文件夹             全拍；后面写编号只拍那几屏，或写 镇/赶/渠/沟 拍一片
-  python3 -B 打磨.py --定                   按下面的 站 重算镜头.json（只在加镜头时用，已有的编号不许动）
-读的是 cloud_steam 里真接进去的图（town_map.py 屏 --newlook、lianggou_look.py），镜头照 scripts/area.gd 的 cam_at 算，章鱼站在 x=200。居民是旧的，不用看。"""
+  python3 -B 打磨.py 输出文件夹             全拍（158 屏）；后面写编号只拍那几屏，或写 镇/赶/渠/沟/屋 拍一片
+  python3 -B 打磨.py --定                   按下面的 站 重算镜头.json（只在加镜头时用，已有的编号不许动；屋里和开闸那些不在 站 里，照原样留着）
+读的是 cloud_steam 里真接进去的图（town_map.py 屏 --newlook、lianggou_look.py），镜头照 scripts/area.gd 的 cam_at 算，章鱼站在 x=200。居民是旧的，不用看。
+屋 = 她进的那一栋（拍法在 打磨_屋里.py）；多 = 多给 lianggou_look.py 的参数（--屋 进哪间，--开 闸开了）。"""
 import json, subprocess, sys; from pathlib import Path
 sys.dont_write_bytecode = True
 R = Path(__file__).resolve().parents[4] / 'cloud_steam'; J = R.parent / '云/docs/砂岩星球/打磨/镜头.json'
@@ -43,10 +44,11 @@ def cam(V, G, x, y):
 
 
 def shoot(q, out):
+    if '屋' in q: import 打磨_屋里; return 打磨_屋里.拍(q['号'])[0].save(Path(out) / (q['号'] + '.png'))
     (x, y), (fx, fy) = q['镜头'], q['脚']; f = str(Path(out) / (q['号'] + '.png')); gx, gy = x - 5440, y + 3445
     run = lambda *a: subprocess.run([sys.executable, '-B', *map(str, a)], check=True, stdout=subprocess.DEVNULL, cwd=R)
     if y < -500 and x + 480 > 5440 or y < -2000:
-        dark = fx < 6428 and -1645 < fy < -1485; run('tools/lianggou_look.py', f, gx, gy, '--脚', fx - 5440, fy + 3445, *(['--掀', 0] if dark else []), *(['--崖', 1] if fx < 5426 else []), *(['--镇'] if x < 5460 or fy > -900 else []), *(['--屋', q['屋']] if '屋' in q else []))
+        dark = fx < 6428 and -1645 < fy < -1485; run('tools/lianggou_look.py', f, gx, gy, '--脚', fx - 5440, fy + 3445, *(['--掀', 0] if dark else []), *(['--崖', 1] if fx < 5426 else []), *(['--镇'] if x < 5460 or fy > -900 else []), *q.get('多', []))
         return
     run('tools/town_map.py', '屏', x, y, f, '--newlook'); im = Image.open(f).convert('RGBA'); o = json.loads((R / 'art/octo/octo.json').read_text()); w, h = o['frame']
     im.alpha_composite(Image.open(R / 'art/octo/octo.png').convert('RGBA').crop((0, 0, w, h)), (fx - x - o['anchor'][0], fy - y - o['anchor'][1])); im.convert('RGB').save(f)
@@ -57,7 +59,8 @@ if __name__ == '__main__':
         V, P, G = book(); N = {}; S = []
         for a, lay, xs, y in 站:
             for p in xs: N[a] = N.get(a, 0) + 1; px, py = p if isinstance(p, tuple) else (p, y); py = snap(P, px, py); S.append({'号': f'{a}{N[a]:02d}', '层': lay, '脚': [px, py], '镜头': cam(V, G, px, py)})
+        S += [q for q in json.loads(J.read_text())['镜头'] if q['号'] not in {s['号'] for s in S}]
         J.write_text('{"_说明": "打磨每一轮都拍这一批，定死了，只许往后加。脚 = 章鱼脚底，镜头 = 屏幕左上角，都是槐树下的坐标。拍法见 tools/sand_town/把关/打磨.py",\n"镜头": [\n' + ',\n'.join(json.dumps(s, ensure_ascii=False) for s in S) + '\n]}\n'); sys.exit(print(len(S), N))
-    out, *want = sys.argv[1:]; Path(out).mkdir(parents=True, exist_ok=True)
+    out, *want = sys.argv[1:]; out = Path(out).resolve(); out.mkdir(parents=True, exist_ok=True)
     for q in json.loads(J.read_text())['镜头']:
         if not want or q['号'] in want or q['号'][0] in want: shoot(q, out)
