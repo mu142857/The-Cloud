@@ -47,6 +47,18 @@ def fur_ramp(L, C, h, n=6, cool=285):
     return out
 
 
+def spline_open(P, n=6):
+    """穿过每个点的一条顺的线。"""
+    P = np.array(P, float); m, out = len(P), []
+    g = lambda k: P[min(max(k, 0), m - 1)]
+    for i in range(m - 1):
+        a, b, c, d = g(i - 1), g(i), g(i + 1), g(i + 2)
+        for t in np.arange(n) / n:
+            out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    out.append(P[-1])
+    return [tuple(q) for q in out]
+
+
 class Fig:
     def __init__(s, w, h):
         s.w, s.h = w, h
