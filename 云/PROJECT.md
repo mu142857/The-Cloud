@@ -55,6 +55,11 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-25 · Claude（云端会话）· 猫娘星球：8 号晒台概念图（没接进游戏）
+- 作者（Lyu）要每个场景单开线程打磨；这条只管晒台。主梗：窝顶之间的路是躺着晒太阳的大个子，肚皮和后背就是路。
+- `tools/cat_planet/st/st_art.py`（场景）、`sleepers.py`（躺着的人，仰和趴两种）、`furkit.py`（从人物线程 PR 15 抄的一份）→ `art/cat_planet/st/_preview/`。说明在 `art/cat_planet/st/说明.md`。
+- 验证：出图后 4 倍放大逐块看过。人物全是占位，没有动画，没分层，没接进游戏。
+
 ### 2026-12-25 · Claude（云端会话）· 猫娘星球：猫窝街道重画成七层（没接进游戏）
 - 作者（Lyu）说第一版概念图太粗糙，要求对照现有美术分线程打磨；这条只管街道这一个场景。
 - `tools/cat_planet/street/kit.py`（每个像素记材质和明暗档，影子后压，上色办法照砂岩星球渲染器的 color()）、`street_art.py` → `art/cat_planet/street/` 七层 PNG 和 `_preview/`。量过的标准、和第一版的差距、每样东西的坐标、能躲能偷的位置写在 `art/cat_planet/street/说明.md`。
