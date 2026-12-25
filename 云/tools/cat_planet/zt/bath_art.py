@@ -134,27 +134,31 @@ def locker_area(c, wallm):
 
 
 def lost_found(c, wallm):
-    """失物柜：玻璃门，两层架子，摆的全是奶嘴。少而大，一眼看得出是奶嘴。"""
+    """失物柜：玻璃门，两排钩子，挂的全是洗澡时摘下来忘了拿的项圈和铃铛。"""
     X, Y = c.XX, c.YY
     x0, y0, x1, y1 = 148, 72, 206, 126
     box = c.rect(x0, y0, x1, y1); c.put(box, WOOD, np.where(Y <= y0 + 1, 2., np.where(X >= x1 - 1, -2., 0.)))
     plate = c.rect(x0 + 3, y0 + 2, x1 - 3, y0 + 14); c.put(plate, YELF, np.where(Y == y0 + 2, 1., -1. * (Y == y0 + 14)))
     TEXT.append((x0 + 5, y0 + 2, '失物招领', INKRGB))
     g = c.rect(x0 + 3, y0 + 17, x1 - 3, y1 - 3); c.put(g, DARK2, q(.5 * bnoise(X, Y, 11, 9, 51)) + 1)
-    cols = (PINK, BLUE, YELF, LILAC, WHITE, CY.new(emis=False, L=.74), PINK, YELF)
-    for row in range(2):
-        sy = y0 + 33 + row * 17                                            # 架板
-        c.put(c.rect(x0 + 3, sy, x1 - 3, sy + 1) & g, WOOD, np.where(Y == sy, 2., -1.))
+    cols = (RED, BLUE, PINK, IRON, LILAC, GREEN, RED, BLUE)
+    BELL = DUCK.new(L=.76, C=.105, h=84)
+    for row in range(2):                                                   # 一排钩子，挂着项圈，每只底下一个铃铛
+        hy = y0 + 20 + row * 16
+        c.put(c.rect(x0 + 3, hy - 1, x1 - 3, hy - 1) & g, WOOD, -1)
         for i in range(4):
-            mat = cols[row * 4 + i]; cx = x0 + 10 + i * 13 + (row * 2 - 1); by = sy - 1
-            tilt = (-1, 0, 1, 0)[(i + row) % 4]
-            ringm = c.ell(cx - 3, by - 5, cx + 3, by) & ~c.ell(cx - 1, by - 3, cx + 1, by - 2)       # 拉环，立在架子上
-            c.put(ringm & g, mat, np.where(X < cx, 0., -2.))
-            sh = c.rrect(cx - 5 + tilt, by - 9, cx + 5 + tilt, by - 6, 2)                              # 挡板
-            c.put(sh & g, mat, np.where(Y == by - 9, 2., np.where(Y == by - 6, -1., 1.)) - 1. * (X > cx + 3))
-            c.put(c.pts([(cx - 3 + tilt, by - 8), (cx + 3 + tilt, by - 8)]) & g, DARK2, 0)             # 两个透气孔
-            nip = c.ell(cx - 2 + tilt, by - 14, cx + 2 + tilt, by - 10) | c.rect(cx - 1 + tilt, by - 11, cx + 1 + tilt, by - 10)
-            c.put(nip & g, CREAM, np.where(X < cx + tilt, 2., 0.) - 1. * (Y > by - 11))
+            mat = cols[row * 4 + i]; cx = x0 + 10 + i * 13 + (row * 2 - 1); big = (i + row) % 3 == 0
+            rx, ry = (5, 6) if big else (4, 5)
+            c.put(c.pts([(cx, hy), (cx, hy + 1)]) & g, IRON, 2)             # 钩子
+            band = c.ell(cx - rx, hy + 1, cx + rx, hy + 1 + 2 * ry) & ~c.ell(cx - rx + 2, hy + 3, cx + rx - 2, hy - 1 + 2 * ry)
+            c.put(band & g, mat, np.where(X < cx - 1, 1., np.where(X > cx + 2, -2., 0.)) + 1. * (Y < hy + 3))
+            by = hy + 1 + 2 * ry
+            if (i + row) % 4 == 2:                                          # 带青光小屏的那种
+                c.put(c.rect(cx - 1, by - 1, cx + 1, by) & g, CYD, 0); c.put(c.pts([(cx, by - 1)]) & g, CY, 0)
+            else:
+                bell = c.ell(cx - 2, by - 1, cx + 2, by + 3)
+                c.put(bell & g, BELL, np.where((X < cx) & (Y < by + 1), 2., np.where(Y > by + 1, -2., 0.)))
+                c.put(c.pts([(cx - 1, by + 2), (cx, by + 2), (cx + 1, by + 2), (cx, by + 3)]) & g, INK, -1)   # 铃铛的口
     c.add(g & (X - Y > x0 - y0 + 10) & (X - Y < x0 - y0 + 14), 1.)                                     # 玻璃反光
     c.put(c.rect((x0 + x1) // 2, y0 + 17, (x0 + x1) // 2, y1 - 3), WOOD, -1)
     c.cast(box, 3, 3, 2., on=wallm)
