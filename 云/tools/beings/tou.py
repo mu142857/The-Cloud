@@ -594,27 +594,32 @@ PIAO = [ # 0 1 叼着绳子歇口气　2～9 拽一把：叼住 拽 拽 拽到�
 # ═════ 糖嫂：主街上嗓门最大的，一只壁虎。手指肚本来就粘，拉糖正好；尾巴卷着糖把子；没有眼皮，拿舌头舔眼睛
 GEK = ramp(72, .050, [.46, .56, .66, .75, .83, .90], 10); BAND = ramp(14, .046, [.33, .40, .48], 20); SYR = ['#a8602c', '#d08a3a', '#eab254', '#ffdc8c']; FRUIT = [ramp(24, .120, [.40, .50, .60, .70], 16), ramp(58, .105, [.52, .62, .72, .82], 10)]
 ROSE = ramp(6, .056, [.42, .51, .60, .69, .77], 26)
+WIDE = '.kkkkkk./kdwyyyyk/kddyyyyk/kddyyyyk/kddgyygk/.kkgggk./..kkkk..'; WIDER = '/'.join(q[::-1] for q in WIDE.split('/')).replace('ydwdk', 'ywddk')      # 眼珠子瞟到边上：眼睛瞪大一圈，一大片黄底，黑的全挤在一头
 def gek(p=None):
-    p = {**dict(head=(41, 28), tilt=4, lean=0, mouth=0, puff=0, gaze=1, turn=0, near=(46, 47), far=(52, 45), pull=1, tail=0, sway=0, lick=0, shut=0, dy=0), **(p or {})}
+    p = {**dict(head=(41, 28), tilt=4, lean=0, mouth=0, puff=0, gaze=1, turn=0, near=(46, 47), far=(52, 45), pull=1, tail=0, sway=0, lick=0, shut=0, dy=0, yaw=0, side=0, pole=1, wide=0, point=None), **(p or {})}
     X, Y = p['head']; L = []; ly = lambda: S(80, 68); d = p['dy']; b = p['lean']; th = p['tilt']; r3 = lambda q: rot(q, th, X, Y); w = p['sway']; u = p['tail']
     def hand(s, x, y, R, a=0):                                                                          # 手掌小，四根指头，指头肚是圆的
         for ang in (-58, -20, 18, 56): c, z = np.cos(np.radians(ang+a)), np.sin(np.radians(ang+a)); lm(s, f'{x},{y},1 {x+c*2.4},{y+z*2.4},.8 {x+c*3.8},{y+z*3.8},1.25', R[1:], 2)
         v(s, f'{x-2},{y-1.4} {x+.6},{y-1.8} {x+1.8},{y} {x+.4},{y+1.8} {x-1.8},{y+1.4}', R, 2)
     def foot(s, x, R): [lm(s, f'{x},{61.4},1.2 {x+a},{62.2},1 {x+c},{62.1},1.2', R[1:], 2) for a, c in ((-2, -3.6), (2.6, 4), (4.6, 7.2))]
     # 糖把子：一捆草扎在杆上，插满蘸了糖的果子；尾巴绕它两道
-    s = ly(); lm(s, f'29,{53+d*.5},4.2 22.6,57.6,3.2 15.6,56,2.4 13.4,52,1.9', GEK[:4], 4); lm(s, f'20.6,48,1.6 21.4,45,1.4 19,43.4,1.2', GEK[:4], 2); L.append(s)
+    if p['pole'] != 1:                                                                                 # 糖把子甩出去了，另画一张（糖把子_横.png）：尾巴还勾着杆子屁股，或者甩空了翘在后头
+        s = ly(); T = {0: '29,53,4.2 21,57,3.4 13,53.6,2.6 9.6,46,2.1 11.4,38.6,1.6 15.4,36,1.3 17.4,38.6,1', 2: '29,53,4.2 22,57.6,3.4 15.4,57,2.7 13.6,52.6,2.1 17.6,49.6,1.7 23.6,50.6,1.5 27,48,1.1'}[p['pole']]; lm(s, ' '.join(f'{float(a)+(u*.6 if k > 2 else 0)},{b_},{c}' for k, (a, b_, c) in enumerate(z.split(',') for z in T.split())), GEK, 4)
+        for z in ((('11,48.4 8.4,50 11.4,53 14,51.4', '13.6,56 16,54.6 19.6,56.6 17.6,59') if p['pole'] == 0 else ('14,54 16.6,55 15.4,58.4 13,57', '19,49 21,48.6 21.4,52 19.4,52'))): s.cut(s.a, z, BAND[1])
+        L.append(s)
+    s = ly(); p['pole'] == 1 and (lm(s, f'29,{53+d*.5},4.2 22.6,57.6,3.2 15.6,56,2.4 13.4,52,1.9', GEK[:4], 4), lm(s, f'20.6,48,1.6 21.4,45,1.4 19,43.4,1.2', GEK[:4], 2)); L.append(s)
     s = ly(); [s.px(16, y_, 'ab', {'a': WOOD[2 if y_ % 23 < 17 else 1], 'b': WOOD[1 if y_ % 31 < 24 else 0]}) for y_ in range(22, 64)]; px, py = 17+w*1.3, 15
     for x, y, r, k in ((-6.4, -4.6, 2.7, 0), (6, -6, 2.5, 1), (-7, 3, 2.4, 1), (6.8, 1.6, 2.9, 0), (-1.4, -9.6, 2.8, 0), (5.4, 8, 2.3, 1), (-5.4, 9, 2.6, 0)):
         lm(s, f'{px+x*.3},{py+y*.5},.8 {px+x},{py+y},.8', WOOD[:3], 1)
     v(s, f'{px-3.4},{py-7} {px},{py-8} {px+3.4},{py-7} {px+4},{py-1} {px+3.2},{py+4} {px+4},{py+10.4} {px},{py+11.6} {px-4},{py+10.4} {px-3.2},{py+4} {px-4},{py-1}', WICK, 4, light=(.42, -.72)); s.line(s.a, f'{px-3.4},{py+4} {px},{py+4.8} {px+3.4},{py+4}', WICK[0]); s.line(s.a, f'{px-1},{py-6} {px-1.4},{py+2}', WICK[1]); s.line(s.a, f'{px+1.6},{py+6} {px+1.8},{py+10}', WICK[1])
     for x, y, r, k in ((-6.4, -4.6, 2.7, 0), (6, -6, 2.5, 1), (-7, 3, 2.4, 1), (6.8, 1.6, 2.9, 0), (-1.4, -9.6, 2.8, 0), (5.4, 8, 2.3, 1), (-5.4, 9, 2.6, 0), (1, 1.4, 2.4, 0)):
         x += px; y += py; v(s, f'{x-r},{y} {x-r*.6},{y-r*.8} {x+r*.3},{y-r} {x+r},{y-r*.2} {x+r*.6},{y+r*.8} {x-r*.4},{y+r}', FRUIT[k], 2, light=(.42, -.8)); s.px(int(x+r*.1), int(y-r*.6), 'w', {'w': '#fff0c8'})
-    L.append(s); s = ly()
-    lm(s, f'13.4,52.6,1.9 16,50.2,1.9 20,49.2,1.7 21,47.4,1.6', GEK, 3); lm(s, f'19.4,43.6,1.2 15.4,42.6,1 {12.6+u},{39.6-abs(u)*.3},.7', GEK, 2); s.cut(s.a, '15.4,48.4 17,48 17.8,52 16,52.4', BAND[1]); L.append(s)
+    p['pole'] == 1 and L.append(s); s = ly()
+    lm(s, f'13.4,52.6,1.9 16,50.2,1.9 20,49.2,1.7 21,47.4,1.6', GEK, 3); lm(s, f'19.4,43.6,1.2 15.4,42.6,1 {12.6+u},{39.6-abs(u)*.3},.7', GEK, 2); s.cut(s.a, '15.4,48.4 17,48 17.8,52 16,52.4', BAND[1]); p['pole'] == 1 and L.append(s)
     # 远的那条腿、那只手
     s = ly(); lm(s, f'37,{52+d},4 43.4,54.6,3 41.6,60.6,2', GEK[:4], 4); foot(s, 42, GEK[:4]); L.append(s)
     def armof(a, q, R, sd, sh=None): s = ly(); dist = np.hypot(q[0]-a[0], q[1]-a[1]); m = bend(a, q, max(14, dist*1.2), sd); arm(s, f'{a[0]},{a[1]},2.8 {m[0]:.2f},{m[1]:.2f},2.1 {q[0]},{q[1]},1.6', R, 4, sh=sh); hand(s, *q, R, -14 if q[1] < a[1]+6 else 12); return s
-    L.append(armof((42+b, 41+d), p['far'], GEK[:4], 1))
+    if p['point'] is None: L.append(armof((42+b, 41+d), p['far'], GEK[:4], 1))
     # 身子：细长的梨形，背上一道道深斑
     s = ly(); M = v(s, f'{26+b*.1},{52+d} {27.4+b*.4},{45+d} {31+b*.8},{38+d} {36+b},{35.4+d} {42+b},{36.6+d} {44.4+b*.9},{42+d} {44.6+b*.4},{49+d} 42,{55+d*.4} 35,57 28.6,56', GEK, 8, bias=.02)
     for q in (f'{29+b*.7},{40+d} {33+b*.8},{41+d} {34+b*.8},{43.4+d} {28+b*.5},{43+d}', f'{26.6+b*.3},{47+d} {31+b*.5},{47.6+d} {31.6+b*.4},{50.6+d} {26+b*.2},{50.2+d}', f'27,{53.6+d*.6} 31,53.4 32,55.4 28.6,56'): s.cut(M, q, BAND[1])
@@ -629,20 +634,39 @@ def gek(p=None):
     H = v(h, r3(f'{X-8.4},{Y+1.4} {X-8},{Y-3.4} {X-4},{Y-6.6} {X+2},{Y-7} {X+6},{Y-4.6} {X+9.4},{Y-2} {X+10},{Y+.8} {X+8.4},{Y+2.2} {X+3},{Y+2.2} {X-3},{Y+3.2} {X-7},{Y+3.8}'), GEK, 6, bias=.03); h.cast(h.a, GEK[0], 0, 0)
     h.cut(H, r3(f'{X-8},{Y-2.6} {X-5.6},{Y-5.6} {X-4.4},{Y-4.6} {X-6},{Y-.6} {X-8.4},{Y+.4}'), BAND[1]); h.cut(H, r3(f'{X-6.6},{Y+1.6} {X-4},{Y+.4} {X-3},{Y+1.6} {X-5.4},{Y+3.2}'), BAND[2]); h.cut(H, r3(f'{X-.6},{Y-7} {X+2.4},{Y-7} {X+1.6},{Y-5.6} {X-.2},{Y-5.8}'), BAND[1]); h.cut(H, r3(f'{X+6.4},{Y-3} {X+7.8},{Y-2.2} {X+7},{Y-.4} {X+6},{Y-.8}'), BAND[2]); h.line(H, r3(f'{X+8.6},{Y-.4} {X+9},{Y-.2}'), BAND[0])
     if not m: h.line(h.a, r3(f'{X+9.6},{Y+1.8} {X+4},{Y+2.6} {X-2},{Y+3.2} {X-5},{Y+1.2}'), '#5a2c26')
-    ex, ey = (int(round(float(q))) for q in r3(f'{X+1},{Y-3}').split(',')); z = {'k': BAND[0], 'g': '#d88a34', 'y': '#f6c458', 'w': '#fff0c8', 'd': '#241614'}
-    E_ = {1: '.kkkkk./kyyywdk/kgggddk/kgggddk/kkgggkk/.kkkkk.', 0: '.kkkkk./kyywdyk/kggddgk/kggddgk/kkgggkk/.kkkkk.'}[p['gaze']] if not p['shut'] else '......./.kkkkk./kkkkkkk/kgddggk/kkgggkk/.kkkkk.'
-    h.px(ex-3, ey-3, E_, z)
+    ex, ey = (int(round(float(q))) for q in r3(f'{X+1},{Y-3}').split(',')); z = z0 = {'k': BAND[0], 'g': '#d88a34', 'y': '#f6c458', 'w': '#fff0c8', 'd': '#241614'}
+    E_ = {1: '.kkkkk./kyyywdk/kgggddk/kgggddk/kkgggkk/.kkkkk.', 0: '.kkkkk./kyywdyk/kggddgk/kggddgk/kkgggkk/.kkkkk.', -1: '.kkkkk./kdwyyyk/kddgggk/kddgggk/kkgggkk/.kkkkk.'}[p['gaze']] if not p['shut'] else '......./.kkkkk./kkkkkkk/kgddggk/kkgggkk/.kkkkk.'
+    h.px(ex-3, ey-3-p['wide'], WIDE if p['wide'] else E_, z)
     if p['lick']: q = p['lick']; lm(h, r3(f'{X+8.4},{Y+1.8},1.3 {X+11.4},{Y-1.6},1.4 {X+8.6},{Y-6-q*.6},1.5 {X+3+(1-q)*3},{Y-3.8},1.8'), ['#a04a48', '#c4685e', '#dc8a7a'], 2)
+    if p['yaw']:                                                                                       # 1 偏过来一点 2 脸正对着我们 3 偏到那边（1 翻过去）；side：眼珠子往哪边，1 右 -1 左 0 正中
+        h = ly(); f = p['yaw']; e = p['side']*(-1 if f == 3 else 1); o = lambda z: rot(' '.join(f'{X-.5+float(a.split(",")[0])},{Y+float(a.split(",")[1])}' for a in z.split()), th*.4, X, Y); f = 2 if f == 2 else 1
+        H = v(h, o('-9.6,1 -9,-3.6 -4.6,-6 0,-6.6 4.6,-6 9,-3.6 9.6,1 7,4.8 0,6.6 -7,4.8' if f == 2 else '-8.8,1.4 -8.4,-3.6 -4.4,-6.4 1.6,-7 6.4,-5.4 9.6,-1.8 10,1.4 7.8,4.4 1.6,6 -5.6,4.8'), GEK, 6, bias=.03, sh=GEK[0])
+        h.cut(H, o('-8,2.6 -3.6,4 0,4.4 3.6,4 8,2.6 6.6,5.4 0,7 -6.6,5.4' if f == 2 else '9.4,2.6 5,4 -1,4.2 -5.6,3 -5,5.4 1.6,6.4 7.6,4.8'), PALE[2]); h.line(H, o('-8.2,1.8 -4,3.4 0,3.8 4,3.4 8.2,1.8' if f == 2 else '9.8,1.8 5.4,3.4 0,3.6 -4.6,2.6 -6.4,1'), '#5a2c26')
+        for z in (('-2,-6.8 2,-6.8 1.2,-4.6 -1.2,-4.6', '-9,1 -7.6,.4 -6.6,2 -8,3', '9,1 7.6,.4 6.6,2 8,3') if f == 2 else ('-8.6,-2.6 -6.2,-5.6 -5.6,-3.6 -7,-.6 -8.8,.4', '2.6,-6.8 5,-6 4.4,-4.6 2.6,-5', '-7,1.4 -4.8,.6 -4,1.8 -6,3')): h.cut(H, o(z), BAND[1])
+        for z in (('-1.6,-.4 -1.4,0', '1.6,-.4 1.4,0') if f == 2 else ('5.6,-.2 5.8,.1', '8.4,-.4 8.4,0')): h.line(H, o(z), BAND[0])
+        h.cut(H, o('-1.4,-3.6 1.4,-3.6 1.8,-1.4 0,-.8 -1.8,-1.4' if f == 2 else '4,-3.6 6.4,-3.4 7.4,-1.4 5.4,-1.4'), GEK[5])
+        big = {1: '.kkkkk./kyyywdk/kgggddk/kgggddk/kkgggkk/.kkkkk.', 0: '.kkkkk./kyywdyk/kggddgk/kggddgk/kkgggkk/.kkkkk.', -1: '.kkkkk./kdwyyyk/kddgggk/kddgggk/kkgggkk/.kkkkk.'}[e]; small = {1: '.kkk/kywd/kgdd/kgdd/.kkk', 0: '.kkk/kwdy/kddg/kddg/.kkk', -1: '.kkk/wdyy/ddgg/ddgg/.kkk'}[e]
+        for (x, y), M_ in ((((-6, -3.6), big), ((6, -3.6), big)) if f == 2 else (((8, -3.8), small), ((-.6, -3.4), big))): x, y = (int(round(float(c))) for c in o(f'{x},{y}').split(',')); M_ = {small: M_, big: WIDE if e < 0 else WIDER}[M_] if p['wide'] else M_; h.px(x-len(M_.split('/')[0])//2, y-3-p['wide'], M_, z0)
+        if p['yaw'] == 3: t = int(round(X*2))-1; src = np.clip(t-np.arange(80), 0, 79); h.a = h.a[:, src]; h.rgb = h.rgb[:, src]
     if p['turn']: t = int(round(X*2))-1; src = np.clip(t-np.arange(80), 0, 79); h.a = h.a[:, src]; h.rgb = h.rgb[:, src]
     L.append(h)
     if p['pull']:                                                                                      # 两手之间拉着的糖：中间细，坠下去，两头挂着
         (x0, y0), (x1, y1) = (p['near'][0]+2, p['near'][1]), (p['far'][0]+1, p['far'][1]); s = ly(); q = p['pull']; n = [(x0+(x1-x0)*k, y0+(y1-y0)*k+4*q*k*(1-k)*2.4, 1.7-1.0*np.sin(np.pi*k)*min(1, q)) for k in np.linspace(0, 1, 6)]; lm(s, ' '.join(f'{a:.2f},{c:.2f},{max(.95, e):.2f}' for a, c, e in n), SYR, 2); L.append(s)
+    if p['point'] is not None:                                                                         # 数糖：胳膊肘坠着，小臂抬平，只伸一根指头，朝缸那边一下一下点
+        s = ly(); (x0, y0), (x, y), a = (42+b, 42+d), p['far'], np.radians(p['point']); mx, my = (x0+x)/2-1.4, max(y0, y)+4.4; arm(s, f'{x0},{y0},2.8 {mx},{my},2.2 {x},{y},1.7', GEK, 4, sh=ROSE[0]); v(s, f'{x-2},{y-1.4} {x+.8},{y-1.8} {x+2},{y+.4} {x+.4},{y+2.2} {x-1.8},{y+1.6}', GEK[1:], 2)
+        lm(s, f'{x+.6},{y+.8},1.1 {x+3*np.cos(a)},{y+3*np.sin(a)},.9 {x+6*np.cos(a)},{y+6*np.sin(a)},1.35', GEK[1:], 2); lm(s, f'{x+.6},{y+2},1 {x+2.4},{y+3},1', GEK[:4], 1); lm(s, f'{x-.6},{y-1.4},1 {x+.8},{y-3.2},.9', GEK[1:], 1); L.append(s)
     L.append(armof((36.6+b, 41.4+d), p['near'], GEK, 1, ROSE[0])); return L
+TG = lambda **k: {**dict(near=(45, 47.4), far=(51, 45.6), pull=.7), **k}; TB = lambda **k: {**dict(pole=2, pull=0, head=(43, 21.6), tilt=-8, mouth=2.4, lean=2.4, near=(49.6, 33), far=(60, 32.4), gaze=1), **k}; TC = lambda **k: {**dict(near=(42, 51), pull=0, head=(46.6, 24.4), tilt=9, lean=3, dy=.4, gaze=1), **k}
 TANG = [ # 0 1 拉糖　2 扭头看另一头　3 4 吸气　5 6 喊　7 喊完　8 9 舔眼睛
     dict(near=(45, 47.4), far=(51, 45.6), pull=.7), dict(near=(42.6, 46.4), far=(56, 43.4), pull=1.5, head=(41, 28.4), tail=1.4, dy=.4), dict(near=(44.6, 47.6), far=(51, 46), pull=.8, turn=1, head=(40, 28), tail=-1),
     dict(near=(44, 49), far=(50, 48), pull=.6, head=(39, 27.6), tilt=-8, lean=-1.4, puff=.5, tail=1), dict(near=(41, 50), far=(48.4, 49.4), pull=0, head=(37.6, 26.4), tilt=-16, lean=-2.6, puff=1.5, shut=1, tail=2, sway=-.6, dy=-.6),
     dict(near=(42, 50), far=(55, 45), pull=0, head=(44.4, 29), tilt=-6, lean=2.6, mouth=2.7, tail=-2, sway=.8, gaze=1), dict(near=(41.4, 51), far=(55.6, 44), pull=0, head=(45, 28.2), tilt=-10, lean=3, mouth=3.1, tail=1, sway=0, gaze=1), dict(near=(44, 48.6), far=(50.6, 47), pull=.5, head=(41, 28.4), gaze=0, tail=0),
-    dict(near=(45, 47.4), far=(51, 45.6), pull=.7, lick=.4, gaze=0), dict(near=(45, 47.4), far=(51, 45.6), pull=.8, lick=1, gaze=0, tail=1)]
+    dict(near=(45, 47.4), far=(51, 45.6), pull=.7, lick=.4, gaze=0), dict(near=(45, 47.4), far=(51, 45.6), pull=.8, lick=1, gaze=0, tail=1),
+    # 头慢慢转 10 偏右 11 正对着 12 偏左（两头就是 0 和 2）　眼睛先瞟回来 13 偏右 14 正对着 15 偏左 16 左
+    TG(yaw=1, side=1), TG(yaw=2), TG(yaw=3, side=-1, tail=-1), TG(yaw=1, side=1, tail=.6, wide=1), TG(yaw=2, side=1, wide=1), TG(yaw=3, side=1, tail=-1, wide=1), dict(near=(44.6, 47.6), far=(51, 46), pull=.8, turn=1, gaze=-1, head=(40, 28), tail=-1, wide=1),
+    # 横过来挡着 17 甩 18 接住 19 往下一压 20 稳住　数糖 21 探头 22 23 24 点 25 愣住
+    TB(pole=0, head=(43, 25), tilt=-4, mouth=1, near=(41, 37), far=(50, 31), lean=1), TB(), TB(near=(49.6, 34), far=(60, 34.4), head=(43.6, 22.4), tilt=-4, mouth=2.8, lean=3, dy=.6, tail=-1.6), TB(tail=1, mouth=2),
+    TC(far=(61, 40), point=4), TC(far=(63.4, 41.4), point=26, tilt=12), TC(far=(60.6, 42), point=34, tilt=14, head=(46.4, 25.4)), TC(far=(61.6, 37), point=-20, tilt=6), dict(near=(43, 48), far=(55, 41), pull=0, head=(42.4, 25), tilt=-6, lean=-.6, mouth=.9, gaze=0, tail=2)]
 # ═════ 店嫂：车马店的，一只沙地仓鼠。腮帮子里永远存着粮，嚼着跟你说话；叉腰站着，抓草喂牛
 HAM = ramp(66, .056, [.36, .45, .55, .65, .74, .82], 20); HAMB = ramp(74, .034, [.58, .68, .77, .85, .91], 10); OLIVE = ramp(104, .032, [.40, .47, .55, .63, .71], -26); HAY = ramp(80, .076, [.50, .60, .70, .79, .87], 8); PAW = ramp(34, .058, [.50, .60, .70, .78], 14)
 def hay(s, x, y, w, h, k=1):
@@ -1120,7 +1144,9 @@ NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳�
  'dian': ('sand_diansao', '店嫂：车马店的，一只沙地仓鼠，腮帮子里存着粮。叉腰看着，抓草喂牛。不抓人', {}),
  'bian': ('sand_bianshu', '鞭叔：赶车的，一只老穿山甲。鞭子就是他的尾巴，尖上接一截皮绳。掉头先缩成一团。不抓人', {}),
  'tang': ('sand_candy', '糖嫂：卖糖的，一只壁虎，嗓门最大。尾巴卷着糖把子，两只手拉糖。不抓人', {
-    'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 2, 2, 2, 2, 0, 0, 8, 9, 9, 8, 0], loop=True, note='两手一合一拉扯着糖；扭头看看另一头；舔一下眼睛')}),
+    'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 2, 2, 2, 2, 0, 0, 8, 9, 9, 8, 0], loop=True, note='两手一合一拉扯着糖；扭头看看另一头；舔一下眼睛'),
+    'look': dict(frames=[0, 10, 11, 12, 2], loop=False, note='头从右转到左，五个方向。candy_cap.gd 按帽子在哪挑一格'), 'look_back': dict(frames=[0, 13, 14, 15, 16], loop=False, note='头没动，眼珠子先瞟到右边，瞪大一圈'),
+    'bar': dict(frames=[17, 18, 19, 20, 20, 20], loop=False, note='护着糖缸：尾巴一甩，两手接住横过来，嘴张着。杆子不在图里，另画（糖把子_横.png）'), 'count': dict(frames=[21, 24, 22, 22, 24, 23, 23, 24, 22, 23, 25, 25, 25, 25], loop=False, note='探头看缸，一颗一颗点，点完愣住')}),
  'cui': ('sand_greens', '脆哥：卖菜的，一只蛤蟆，腮帮子一鼓就往菜上喷水。菜嫂的弟弟。不抓人', {'turn': dict(frames=[12, 13], loop=False, note='坐着把头转过来，最后一格已经朝着那边')}),
  'ding': ('sand_crowd_08', '顶姐：顶罐子的，一截晒白的浮木，走路从来不用手扶。不挡路，不抓人', {
     'put': dict(frames=[19, 20, 21, 22, 23, 24, 25, 25, 25, 26, 26, 27, 27, 28, 28, 28, 30], loop=False, note='放下罐子，1.7 秒。端下来，蹲，0.6 秒着地；从这一刻起地上那只归代码画，图里没有'),
@@ -1145,6 +1171,18 @@ def out(n):
         EYE.clear(); [daz(p) for p in DAZ]; J['eyes'] = list(EYE); J['look'] = [180 if p.get('back') or p.get('flip') else 0 for p in DAZ]
         for k in (38, 39, 40, 41, 42, 43, 46, 47): J['eyes'][k] = None
     assert all(max(a['frames']) < len(C) for a in J['anims'].values()); json.dump(J, open(f'{d}/{who}.json', 'w'), ensure_ascii=False, indent=1); print(who, old, '→', len(C), '格', {k: len(a['frames']) for k, a in J['anims'].items()}); return C, J
+def pole():
+    """糖嫂横过来的糖把子：三格 120×68，脚底 (36, 63)。斜着甩过来、横到位、往下弹一下。果子的个头颜色和竖着那根一样"""
+    W = Image.new('RGBA', (360, 68)); B = ((-6.4, -4.6, 2.7, 0), (6, -6, 2.5, 1), (-7, 3, 2.4, 1), (6.8, 1.6, 2.9, 0), (-1.4, -9.6, 2.8, 0), (5.4, 8, 2.3, 1), (-5.4, 9, 2.6, 0), (1, 1.4, 2.4, 0))
+    for k, (a, b, bow) in enumerate((((18, 38), (76, 16), 0), ((46, 32), (108, 31), 0), ((46, 32), (108, 34), -2))):
+        s = S(120, 68); a, b = np.array(a, float), np.array(b, float); u = (b-a)/np.hypot(*(b-a)); n = np.array([u[1], -u[0]]); c = b-u*12; P = lambda t: a+(b-a)*t-n*bow*4*t*(1-t)
+        for t in np.linspace(0, 1-20/np.hypot(*(b-a)), 160): x, y = P(t); s.px(int(round(x)), int(round(y)), 'a/b', {'a': WOOD[2 if t % .37 < .28 else 1], 'b': WOOD[1 if t % .5 < .4 else 0]})
+        at = lambda x, y: c+n*x*.92-u*y; J_ = lambda q: ' '.join('%.2f,%.2f' % tuple(at(*map(float, z.split(',')))) for z in q.split())      # 竖着那根的坐标，转过来
+        for x, y, r, i in B[:7]: p0, p1 = at(x*.3, y*.5), at(x, y); lm(s, f'{p0[0]},{p0[1]},.8 {p1[0]},{p1[1]},.8', WOOD[:3], 1)
+        v(s, J_('-3.4,-7 0,-8 3.4,-7 4,-1 3.2,4 4,10.4 0,11.6 -4,10.4 -3.2,4 -4,-1'), WICK, 4, light=(.42, -.72)); s.line(s.a, J_('-3.4,4 0,4.8 3.4,4'), WICK[0]); s.line(s.a, J_('-1,-6 -1.4,2'), WICK[1]); s.line(s.a, J_('1.6,6 1.8,10'), WICK[1])
+        for x, y, r, i in B: x, y = at(x, y); v(s, f'{x-r},{y} {x-r*.6},{y-r*.8} {x+r*.3},{y-r} {x+r},{y-r*.2} {x+r*.6},{y+r*.8} {x-r*.4},{y+r}', FRUIT[i], 2, light=(.42, -.8)); s.px(int(x+r*.1), int(y-r*.6), 'w', {'w': '#fff0c8'})
+        q = arr(s.tidy()); q = lit(q, 1, q[..., 3] > 0); W.paste(Image.fromarray(q), (k*120, 0))
+    return W
 def table():
     """菜摊矮桌：满的、少一把、空的，大小和落脚的位置照现在那张（44×20）。一块旧厚板，四条腿外撇，两把扎好的菜，一只装水的碗"""
     WD = ramp(30, .046, [.30, .38, .46, .55, .64], 22); GR = ramp(114, .066, [.36, .45, .54, .63, .71], -20); ST = ramp(98, .040, [.62, .72, .81]); O = 20; out_ = []

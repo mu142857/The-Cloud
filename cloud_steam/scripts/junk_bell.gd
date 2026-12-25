@@ -20,7 +20,8 @@ const ROUND := BEAT.ROUND
 const SLACK := 0.22
 const LISTEN := 2.0
 const PERK := 0.2                        # 触角弹开要这么久，这是给她的信号。还没弹开就又按的不算
-const REACH := Vector2(806.0, 826.0)     # 站哪一段够得着。再往右就是门口
+const REACH := Vector2(799.0, 816.0)      # 站在哪一段够得着。按下去自己挪到 STAND
+const STAND := 806.0                      # 离铃 13 格：再近铃会被她的帽檐盖住
 const FLOOR := 538.0
 const BEAM := 459.0                      # 梁底
 const BELL_X := 819.0
@@ -44,6 +45,7 @@ var _beat := 2.5
 var _used := -1.0                        # 这一下鼓已经算过了
 var _left := true                        # 她出过门了
 var _stuffed := false
+var _shuffle := 0.0                       # 按下去以后还挪几秒
 var _full := 0.0
 var _man: Node2D
 var _on_man: Node2D                      # 他手里、腿上的铃，跟着他走
@@ -105,11 +107,14 @@ static func apart(a: float, b: float) -> float:
 func _press() -> void:
 	if _ear > LISTEN - PERK: return
 	var look: Node = main.player.look
-	if look.has_method("reach_up"): look.reach_up(position + _bell_at() + Vector2(0, 6))      # 停在上头，再叫一次就是拽一下
+	var h := nearest(_beat)
+	var last := _stuffed or done >= 2 and h != _used and apart(_beat, h) <= SLACK
+	main.player.facing = 1
+	_shuffle = 0.4
+	if look.has_method("reach_up"): look.reach_up(position + _bell_at() + Vector2(0, 6), 0.3 if last else 1.7)      # 停在上头，再叫一次就是拽一下
 	if _stuffed:
 		_take()
 		return
-	var h := nearest(_beat)
 	if apart(_beat, h) > SLACK:
 		_ring()
 		return
@@ -193,6 +198,9 @@ func _physics_process(dt: float) -> void:
 	_pan = _swing(_pan, 10.0, 2.0, dt)
 	_fall(dt)
 	if near() and main.player.tapped("interact"): _press()
+	_shuffle = maxf(_shuffle - dt, 0.0)
+	if _shuffle > 0.0 and main.player.state == "ground" and main.player.axis() == 0 and not main.player.locked and not main.player.frozen:
+		main.player.position.x = move_toward(main.player.position.x, position.x + STAND, 36.0 * dt)      # 挪一小步，最多十格
 	match state:
 		GRAB:
 			if _t >= 1.7 and not _can("grab"):      # 新图抱住以后就停在最后一格，等她走

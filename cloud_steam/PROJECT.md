@@ -240,9 +240,28 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
-### 2026-12-25 · Claude（sand-lift）· 偷到塞布的铜铃会记一笔
+### 2026-12-25 · Claude（sand-build）· 老吊桥要先打结、第五趟装图、重烘光（没编译、没导入新图、没在游戏里看过）
 
-- `junk_bell.gd`：拿走塞了布的那只时记 `bell_stuffed`，给大耳朵那段读（抽掉布才响）。语法查过，没试玩。
+- 老吊桥：没打结时叫葱爷放绳，他不肯，喊一句，镜头跟过去看滑子（`opens.gd` 的 `_refuse`）。桥西头按住 Q 打结：把桩上那截绳甩上去、套住粗绳、拽紧（`_tie_on`、`Toss`），要按 1.6 秒，松手就算了；滑子在近处时打不了。打好记 `top_knot`，进存档，绳子一直拴着。桥早就放下来的旧存档不用打。
+- 数据：`sand_locks.json` 的 actions 多了 `tie`、`need`、`refuse`、`say` 四种写法，说明在 `opens.gd` 开头。葱爷的 `refuse`、`peek` 两段图来了以后，重跑 `locks_make.py top_bridge` 就会用上；没来之前拿 `no` 那段顶着。
+- 站在桥西头推一下、站在镇口绳梯底下拽一下，镜头会去看那头的动静（`look_no`）。
+- 装了：上街石阶、大土崖、桥底左坡、街底小坑、旧土洞锚、坡背土、街影、赶集路篷布、风蚀石、会晃的 17 件、花盆、岔渠底罐口、凉沟干瀑布、水窖冰砖。
+- `lianggou_make.py` 也先问 `tools/先不换/`。现在拦着：地窖脚下六张 main、凉沟沟口两边的崖四张；水窖水里的石头第 2 轮在 `jing_make.py` 的 `alive()` 里跳过。
+- `sun_bake.py` 重跑，结果和提交里的一样。
+
+### 2026-12-25 · Claude（sand-touch）· 每一扇门：墙从门洞往四周化开（只查过语法，没导入、没在游戏里看过、没提交）
+
+- `door.gd`：前墙切成小格，从门洞往外一格格淡掉；屋里的光（`indoor.gdshader`）和窗光（`sun_window.gdshader`）跟同一条边走，算法在新的 `door_part.gdshaderinc`。主角一直画在墙前面，一直是实的。
+- 门多高低头低到多高：`door.gd`、`mouth.gd` 每格把高传给 `look_hero.gd` 的 `door_pose`。窑里先低头，再摊平。
+- 钻洞的黑边换成两张：`mouth.gdshader` 画黑，新的 `mouth_rim.gdshader` 乘一层暖褐，亮的地方不发灰。`door_edge.gdshader` 没人用，删了。
+- 葱家、两姐妹家、茶馆屋里那块纯色亮窗画上了窗框和外头。
+
+
+### 2026-12-25 · Claude（sand-lift）· 偷到塞布的铜铃会记一笔；岔渠底的罐口能贴上去听
+
+- `junk_bell.gd`：拿走塞了布的那只时记 `bell_stuffed`，给大耳朵那段读（抽掉布才响）。够铃时站在铃左边，按下去自己挪到离铃 13 格。
+- 新脚本 `pipe_ear.gd`：岔渠底的罐口，按 E 听街坊说一句，每来一次换一句，轮到第几句进存档（`memory.jar_talk`）。字在 `world.json` 的 `jar_say_*`，声音 `tools/pipe_talk.py` 合成。
+- 语法查过，没试玩，没听过。两个新声音要导入一次。
 
 ### 2026-12-25 · Claude（sand-police）· 滑子碰到绳结掉头；老吊桥上头多一根粗绳和一只滑子
 

@@ -637,17 +637,17 @@ func _pushing(dt: float, at: Vector2) -> Vector2:
 	_push_t = fposmod(_push_t + maxf(_push.y, 8.0) * dt / 20.0, 1.0)      # 走 20 格蹬一下
 	var f := float(player.facing)
 	var e := smoothstep(0.0, 1.0, _push_k)
-	b.aft = 9.0 * e
+	b.aft = lerpf(9.0, 15.0, _strain()) * e                          # 越沉后头的触手踩得越远，蹬得直
 	b.tuck = -roundf(lerpf(1.0, 4.0, _strain()) * e)                 # 越沉压得越低
 	at.x += f * roundf((-11.0 + _shove() * lerpf(1.0, 3.0, _strain())) * e)
 	_path.clear()
 	_far_path.clear()
 	var edge := 14.0 - _shove() * lerpf(1.0, 3.0, _strain())        # 东西最近的边离身子几格
 	for far: bool in [false, true]:                          # 从下摆底下出来，往前一拱，尖儿贴着东西的肚子往上弯
-		var a := at + Vector2(f * (8.0 if far else 9.0), -14.0)
-		var tip := at + Vector2(f * (edge + (4.0 if far else 9.0)), -26.0 if far else -19.0)
+		var a := at + Vector2(f * (8.0 if far else 9.0), -14.0 - b.tuck)
+		var tip := at + Vector2(f * (edge + (4.0 if far else 11.0)), -17.0 if far else -10.0)
 		var c1 := at + Vector2(f * (edge + 1.0), -8.0 if far else -3.0)
-		var c2 := at + Vector2(f * (edge + (5.0 if far else 11.0)), -13.0 if far else -8.0)
+		var c2 := at + Vector2(f * (edge + (5.0 if far else 13.0)), -9.0 if far else -3.0)
 		var low := at + Vector2(f * 15.0, -2.0)
 		for i in BODY.N:
 			var u := i / (BODY.N - 1.0)
@@ -855,6 +855,7 @@ func _show() -> void:
 		var where := 0.0
 		if roll: where = 3.0
 		elif l.i == 5 and _up_k > 0.0 and not _path.is_empty(): where = 3.0
+		elif _push_k > 0.0 and l.i not in [2, 5]: where = 1.0      # 往后蹬着地的几条，根不许从大衣后头冒出来
 		elif climb or b.mode == "hang" or (_door_i > 0 or _suck > 0.0) and not curl: where = 1.0
 		elif curl: where = 1.0 if b.curl_e < 0.1 and b.flat < 0.5 else 3.0 if l.far else 2.0
 		elif l.i == 5 and b.grab != Vector2.INF: where = 4.0

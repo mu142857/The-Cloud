@@ -9,6 +9,7 @@ const SOUND := "res://audio/sfx/slider_knot.wav"
 const THICK := 5
 const NEAR := 160.0                    # 这么近是满的，再远慢慢小
 const FAR := 620.0
+const HEART := Vector2(14, 10)         # 绳子中线从每格的这一点穿过去
 
 var slider: Node2D
 var _tex: Texture2D
@@ -20,7 +21,7 @@ func build(s: Node2D) -> void:
 	slider = s
 	name = str(s.name) + "_knot"
 	position = s.base
-	z_index = int(s.area.stream.z_of["最前"])
+	z_index = int(s.area.chen_z) - 1 if s.high else int(s.area.stream.z_of["最前"])      # 老吊桥那根从她身后过
 	material = CanvasItemMaterial.new()                          # 自己带一份材质，air.gd 就不来染它
 	if ResourceLoader.exists(PIC): _tex = load(PIC)
 	if s.high and ResourceLoader.exists(ROPE): _rope = load(ROPE)
@@ -57,15 +58,15 @@ func _draw() -> void:
 		if is_inf(x) or absf(x - cam.x - 240.0) > 270.0: continue
 		var i: int = 0 if _hit[side] < 0.0 else int(_hit[side] / 0.1)
 		var col: int = [0, 1, 2, 2, 0, 2][mini(i, 5)] if _hit[side] >= 0.0 else 0
-		var mid: Vector2 = Vector2(roundf(x), slider.rope_top(x) + 2.0)
+		var mid: Vector2 = Vector2(roundf(x), slider.rope_top(x) + 2.0 + roundf(slider.press(x)))
 		draw_set_transform(mid, 0.0, Vector2(1.0 if side == 1 else -1.0, 1.0))
-		draw_texture_rect_region(_tex, Rect2(-(size / 2.0).floor(), size), Rect2(Vector2(col * size.x, 0.0), size))
+		draw_texture_rect_region(_tex, Rect2(-HEART, size), Rect2(Vector2(col * size.x, 0.0), size))
 		draw_set_transform(Vector2.ZERO)
 
 ## 高低一样的几列并成一条画
 func _draw_rope(a: int, b: int, top: float) -> void:
-	if top > slider.rope_top(1830.0) + 40.0 or top + 270.0 < slider.rope_top(1000.0) - 10.0: return
-	if _rope == null: return
+	if _rope == null or top > slider.rope_top(1830.0) + 40.0 or top + 270.0 < slider.rope_top(1000.0) - 10.0: return
+	b = mini(b, int(slider.rule.rope.b[0]))
 	var wide: int = _rope.get_width()
 	var x: int = a
 	while x < b:
@@ -77,4 +78,4 @@ func _draw_rope(a: int, b: int, top: float) -> void:
 		x += n
 
 func _row(x: int) -> int:
-	return roundi(slider.rope_top(x)) + slider.press(x)
+	return roundi(slider.rope_top(x) + slider.shiver(x)) + slider.press(x)

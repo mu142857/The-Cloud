@@ -4,6 +4,7 @@ render_mode unshaded;
 uniform vec2 lens;                  // 灯口，从这一片的左上角算
 uniform vec2 span;                  // 落在桥面上的左头、右头
 uniform float strong = 0.13;        // 最浓的地方盖几成
+uniform float tail = 0.6;           // 落到底淡掉几成
 uniform float deck[84];             // 桥面在哪一行，每 4 像素一个
 varying vec2 at;
 
@@ -16,6 +17,6 @@ void fragment() {
 	float l = mix(lens.x, span.x, k);
 	float r = mix(lens.x, span.y, k);
 	float u = abs(p.x - (l + r) / 2.0) / max((r - l) / 2.0, 1.0);
-	float b = p.y > lens.y && p.y < floor_y ? clamp(1.0 - u * u, 0.0, 1.0) * (1.0 - 0.6 * k) : 0.0;
+	float b = p.y > lens.y && p.y < floor_y ? clamp(1.0 - u * u, 0.0, 1.0) * (1.0 - tail * k) : 0.0;
 	COLOR = vec4(vec3(255.0, 226.0, 150.0) / 255.0, strong * floor(b * 6.0 + 0.5) / 6.0);
 }

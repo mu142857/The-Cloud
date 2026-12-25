@@ -23,6 +23,25 @@ def 头_窑口(s, q):
         a = math.radians(r.uniform(236, 288)); x, y = 268 + 254 * math.cos(a), 236 + 254 * math.sin(a); k = r.uniform(4, 9)
         if y < 4: s.stone(x, y + 2, k * 1.5, k * .8, k * .6, 土 if r.uniform() < .7 else 砖, 1 + r.uniform(0, 4), r.uniform(-.1, .06), 2.3, .25)
     for x, n, h, l in ((226, 7, 20, -.2), (262, 9, 25, .1), (301, 6, 17, .3)): s.tuft(x, -14 if x < 300 else -10, n, h, 14, 2.4, 草, 0, l)
+    右脚_窑口(s)
+def 右脚_窑口(s):
+    """第四轮 19：右边原来是一根齐头的砖柱，还比拱该落的地方偏里 28 格，像凭空立着。挪回拱的弧线上：砖墩往上弯出几块拱石才断，断口一高一低；背后压着塌下来的土，草根从断口搭下来；掉下来那一段拱还连着灰缝，斜躺在脚边。"""
+    X, Y = s.X, s.Y; r = np.random.default_rng(1419); s.cut((X > 404) & (Y > 150)); cx, cy, ri = 268, 236, 206
+    土沿 = np.interp(X, [470, 486, 504, 520, 536, 548, 559], [236, 186, 176, 196, 236, 290, 352]) + 9 * s.nz(18, 300, 61) + 4 * s.nz(6, 300, 62); m = (Y > 土沿) & (X > 484) & (X < 558 + 5 * s.nz(300, 10, 63)); s.put(m, 1 + 1.6 * s.nz(20, 12, 64), 土, -.10 + .10 * s.nz(34, 10, 65)); s.tint(m & (Y < 土沿 + 2.4), .14)
+    for i in range(30): x = r.uniform(496, 552); y = float(np.interp(x, X[0], 土沿[0])) + r.uniform(3, 120); y < 346 and s.stone(x, y, r.uniform(4, 10), r.uniform(3, 6), 4, 土 if r.uniform() < .6 else 砖, 3, r.uniform(-.10, .06), 2.3, .25)
+    s.put((X > 476) & (X < 519) & (Y > 232), 4 + 0 * X, 土, -.22, .3); wall(s, 473, 521, 230, 352, 5, None, 15)      # 墩子
+    for 圈, (r0, r1, 尽) in enumerate(((206, 229, -29), (229, 253, -40))):      # 两圈拱石，里圈断得早
+        a = -1.
+        while a > 尽:
+            b = a - r.uniform(7.4, 9.4); A = math.radians((a + b) / 2); R = (r0 + r1) / 2; 松 = 1.5 if b < 尽 else 0; x, y = cx + R * math.cos(A) + 松 * 2, cy + R * math.sin(A) + 松; L = math.radians(a - b) * R - 1.8; T = A + math.pi / 2 + 松 * .06; s.plank(x - L / 2 * math.cos(T), y - L / 2 * math.sin(T), x + L / 2 * math.cos(T), y + L / 2 * math.sin(T), r1 - r0 - 1.8, 砖, 9 + 圈, r.uniform(-.12, .09), 4, .06, 0, .62); a = b
+    圆 = np.hypot(X - cx, Y - cy); 角 = np.degrees(np.arctan2(Y - cy, X - cx)); s.put((圆 > 208) & (圆 < 250) & (角 < 2) & (角 > np.where(圆 < 229, -27, -37) + 4 * s.nz(7, 7, 66)), 4 + 0 * X, 土, -.22, .3)      # 灰缝
+    for P, w in (([(452, 98), (447, 118), (440, 138), (444, 158)], 3.4), ([(458, 104), (462, 126), (456, 150), (458, 176), (452, 190)], 2.6), ([(446, 112), (436, 124), (433, 140)], 2.)): s.tube(P, w, 1.1, 木, 26, .06, .12)
+    s.tuft(486, 176, 7, 22, 16, 2.4, 草, 6, .2); s.tuft(520, 200, 5, 15, 12, 2.2, 草, 6, .4)
+    a0 = math.radians(-24); u0, v0 = math.cos(a0), math.sin(a0)                 # 躺着的那一段：四块还粘在一起，略带弧
+    for i in range(4):
+        d = (i - 1.5) * 25; k = a0 + (i - 1.5) * .13; x, y = 424 + d * u0, 326 + d * v0 + .006 * d * d; s.plank(x - 11.4 * math.cos(k), y - 11.4 * math.sin(k), x + 11.4 * math.cos(k), y + 11.4 * math.sin(k), 23, 砖, 30 + i % 2, r.uniform(-.10, .08), 4, .06, 0, .62)
+    q = np.abs((X - 424) * v0 - (Y - 326) * u0 + 0) < 9; s.put(q & (np.abs((X - 424) * u0 + (Y - 326) * v0) < 44), 24 + 0 * X, 土, -.20, .3)
+    for i in range(16): x = r.uniform(366, 470); s.stone(x, 349 - abs(r.normal(0, 7)), r.uniform(4, 9), r.uniform(3, 6), 4, 砖 if r.uniform() < .5 else 土, 33, r.uniform(-.10, .06), 2.6, .22)
 def 头_石拱(s, q):
     """塌剩的一团洞顶：顶上让石头砸得高低不平，几块碎石搁在上头。"""
     X, Y = s.X, s.Y; 沿 = np.interp(X, [116, 124, 146, 178, 214, 262, 306, 340, 372, 392, 400], [-44, -58, -70, -88, -84, -100, -92, -95, -78, -62, -44]) + 9 * s.nz(26, 300, 51) + 5 * s.nz(8, 300, 52); s.cut((Y < -44) & ((Y < 沿) | (X < 117 + 3 * np.sin(Y * .5)) | (X > 387 + 2 * np.sin(Y * .4) - .25 * np.clip(-60 - Y, 0, 40)))); s.tint((s.M >= 0) & (Y < 沿 + 3) & (Y < -44), .10)
@@ -50,7 +69,9 @@ def 接(n, 旧, 新):
     if 边 == '下': 旧 = 旧[:h - r]; 长 += r; h -= r
     assert o.shape == (h + 长, w, 4), (n, o.shape, 旧.shape); y0 = 长 if 边 == '上' else 0; 缝 = slice(长 + 4, 长 + 16) if 边 == '上' else slice(h - 16, h - 4); 旧缝 = 旧[4:16] if 边 == '上' else 旧[h - 16:h - 4]
     m = (旧缝[..., 3] > 0) & (o[缝][..., 3] > 0); 差 = (旧缝[m][:, :3].astype(float).mean(0) + 1) / (o[缝][m][:, :3].astype(float).mean(0) + 1); 色 = np.unique(旧[旧[..., 3] > 0][:, :3], axis=0).astype(float); 外 = o[..., 3] > 0; v = np.clip(o[外][:, :3] * 差, 0, 255); k = np.concatenate([((v[i:i + 4000, None] - 色[None]) ** 2).sum(-1).argmin(1) for i in range(0, len(v), 4000)]); o[外, :3] = 色[k]      # 只用原图有的颜色
-    留 = slice(3, h) if 边 == '上' else slice(0, h - 3); o[y0 + 留.start:y0 + 留.stop] = 旧[留]; return o, 差
+    留 = slice(3, h) if 边 == '上' else slice(0, h - 3); 保 = o.copy(); o[y0 + 留.start:y0 + 留.stop] = 旧[留]
+    if n == '窑口': o[y0 + 30:, 404:] = 保[y0 + 30:, 404:]; o[y0 + 316:, 360:404] = 保[y0 + 316:, 360:404]      # 右脚用新画的，别处一格不动
+    return o, 差
 def 全(n):
     if 表[n][4]: a = np.array(Image.open(旧图 / f'{n}_动.png').convert('RGBA')); w = a.shape[1] // 7; return np.hstack([接(n, a[:, i * w:i * w + w], 画(n, q))[0] for i, q in enumerate(Q)])
     return 接(n, np.array(Image.open(旧图 / f'{n}.png').convert('RGBA')), 画(n))[0]

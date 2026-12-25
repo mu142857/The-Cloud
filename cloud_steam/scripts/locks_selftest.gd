@@ -60,7 +60,8 @@ func _one(a: Node2D, x: Dictionary) -> void:
 	t.ok(x.reel.state == "shut" and not main.flag(n), n + " 晃完没回到原样")
 	_stand(a, x.pos)
 	await t.f(20)
-	for y in a.opens.list: if y.spec.get("of", "") == n: await _wrong(a, x, y)
+	if x.spec.has("need"): main.flags[str(x.spec.need)] = true      # 葱爷要先打了结才肯放，这儿当成打过了
+	for y in a.opens.list: if y.spec.get("of", "") == n and not y.spec.has("tie"): await _wrong(a, x, y)
 	if x.spec.has("light"): t.ok(a.opens.lit(n) == 0.0, n + " 还盖着，底下就有光了")
 	if x.spec.get("wait", "") == "roar":
 		for i in 900: if main.people.law.roaring(): await t.f(1)

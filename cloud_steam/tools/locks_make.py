@@ -911,7 +911,7 @@ def top_bridge():
     if "refuse" in more: extra = dict(refuse=[k for f in more["refuse"] for k in [r.frame(look(head) + cong(f))] * HOLD3])
     else: extra = {}
     r.more.update(need="top_knot", refuse=dict(seq="refuse", who=[7861, -2429], say="cong_no", at=.35, look=1.3, till=2.6), say=[.5, "cong_go"], look_no=[7830, -2940])
-    r.spots = [dict(kind="打结", flag="top_knot", at="sand_lg_kou/吊桥西头", tie=dict(knot=[6513, -3088], sec=1.6, open="top_bridge"))]
+    r.spots = [dict(kind="打结", flag="top_knot", at="sand_lg_kou/吊桥西头", tie=dict(post=[6499, -3053], sec=1.6, open="top_bridge"))]
     r.more.update(look=[7830, -2940], look_from=LET + .5, look_till=4.5, dx=-22)      # 看他松手、坐倒，再抬头看桥，桥震完就低下来
     return r, dict(shut=shut, go=go, open=[k for f in stool for k in [r.frame(cong(f))] * HOLD3], no=no, **extra)
 

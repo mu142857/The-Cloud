@@ -11,7 +11,7 @@ extends Node2D
 ##   dx 站在那个点往右几格的地方按。of 同一处旁边另外能按的地方，不会打通：try 放主卷里的哪一段（搬一块坯，又滑回去）；take 拿走旁边的哪一件（抽错的木头，抽出来就一直躺着）。
 ##   wait "roar" 要等大喝水的吼（law.roaring()）才放得下来，没等到就放 early 那一段。near 站到对的那根跟前，旁边哪一件自己动起来（土簌簌掉）。light 打通以后太阳光里哪一个开关亮（sun.gd）。unlock 打通以后交给 hang.gd 的是哪一架（踩上去会动/<区>/件.json 的 locked）。
 ##   data/locks/ 里另外两样：side 旁边自己动的小件 {名字: {layer, frames, in 还在 / out 正在倒 / gone 倒完, start 主卷打通时第几秒跟着倒（有 flow / flowed 的放这两段：让土冲下去）, near 站在跟前才放, behind 压在主卷底下}}；tie 拴在绳梯上的那根绳，打通以后跟着梯子晃（写法看最下面的 Tie）；cues 除了 go，别的几段的声音（shut 的只有人在堵着的那头听得见）。
-##   tie 按住打结（老吊桥西头），{knot 结在哪（镇坐标）, sec 按住几秒, open 哪条路早就通了就不用打}。松手、挨了照、滑子在外头都打不上；打好了记自己的 flag。
+##   tie 按住打结（老吊桥西头），{post 绳子从桩上哪儿拿（镇坐标）, sec 按住几秒, open 哪条路早就通了就不用打}。粗绳太高够不着，把桩上那截绳甩上去套住、拽紧（Toss）。松手、挨了照、滑子在外头都打不上；打好了记自己的 flag，绳子以后一直拴着。
 ##   need 先得有哪个 flag 才肯：没有就放 refuse 那一段，refuse = {seq, who 说话的人头在哪（镇坐标，脚底）, say 哪个词, at 第几秒喊, look 第几秒镜头去看绳上那只滑子, till 看到第几秒}。say 肯了以后说哪个词 [第几秒, 词]。
 ## 写了 run 的不放这里的图，交给凉沟（lianggou.gd 的 run）：摇绞盘开水闸、松开菜筐的刹车。放完它自己记 flag。
 ## 哪条路堵着：那条路写 requires = flag。路在别的块里、不想动它的 walk.json，就在大地图里写 locks: [{a, b, requires}]。
@@ -25,11 +25,13 @@ var list: Array[Dictionary] = []     # 有 kind 的那些 actions
 var _now := {}                       # 正在打通的那一件
 var _t := 0.0
 var _tying := {}                     # 正按着打结：{a, t, tug 离下一拽还有几秒}
+var _toss: Toss                      # 甩上去的那截绳
 var _saying := {}                    # 过一会儿要喊的那句：{t, at, key}
 var _mouth: Node2D                   # 画在卷里的人（葱爷）没有节点，说话的框挂在这儿
 var _looking := {}                   # 镜头正看着哪一件的动静：{at, from 几秒开始, till 几秒放开, t}
 
 const LOOK_IN := 0.55
+const HAND := Vector2(13, -62)       # 甩绳子的那条触手，尖儿在脚边往前、往上多少
 const LOOK_OUT := 0.8
 
 func build(a: Node2D) -> void:
@@ -44,6 +46,11 @@ func build(a: Node2D) -> void:
 			x.reel.under = x.other
 			x.reel.at = x.pos
 		list.append(x)
+	for x in list: if x.spec.has("tie"):
+		_toss = Toss.new()
+		_toss.z_index = int(area.chen_z) - 1
+		_toss.post = area.v(x.spec.tie.post)
+		add_child(_toss)
 	for x in list: if x.spec.has("of"): x["boss"] = list[list.find_custom(func(q): return q.reel != null and q.flag == x.spec.of)]
 
 ## 这会儿能不能打通："" 能，"side" 站错了边
@@ -94,12 +101,19 @@ func _tie(a: Dictionary) -> bool:
 	_tying = {"a": a, "t": 0.0, "tug": 0.0}
 	main.player.frozen = true
 	main.player.velocity = Vector2.ZERO
-	main.player.facing = 1 if area.v(a.spec.tie.knot).x >= main.player.position.x else -1
+	main.player.facing = 1
 	return true
+
+## 套在粗绳的哪儿（世界坐标）：滑子掉头的地方往东 34，疙瘩就在那儿
+func _hook() -> Vector2:
+	var s: Node2D = _on_rope()
+	var x: float = float(s.rule.knot.turn) + 34.0
+	return s.base + Vector2(x, s.rope_top(x) + 2.0)
 
 func _untie() -> void:
 	if _tying.is_empty(): return
 	_tying = {}
+	_toss.t = -1.0
 	if not main.player.carried: main.player.frozen = false
 	if main.player.look.has_method("reach_up"): main.player.look.reach_up(Vector2.INF)
 
@@ -113,12 +127,15 @@ func _tie_on(dt: float) -> void:
 	_tying.tug -= dt
 	if _tying.tug <= 0.0:                        # 停在上头，再叫一次就是拽一下
 		_tying.tug = 0.42
-		if p.look.has_method("reach_up"): p.look.reach_up(area.v(q.knot), 0.7)
-		if _tying.t > 0.4: main.people.law.sfx("rope_throw")
+		if p.look.has_method("reach_up"): p.look.reach_up(p.feet() + HAND, 0.7)
+		main.people.law.sfx("rope_throw" if _tying.t < 0.5 else "wood_knock")
+	_toss.hand = p.feet() + HAND
+	_toss.knot = _hook()
+	_toss.t = _tying.t
 	if float(_tying.t) < float(q.sec): return
 	var flag: String = _tying.a.flag
 	_untie()
-	main.people.law.sfx("wood_knock")
+	main.people.law.sfx("rope_throw")
 	main.open_up(flag)
 
 ## 他不肯：摇头，喊一句，抬手指对岸，镜头跟过去半秒，滑子正滑过来
@@ -204,7 +221,12 @@ func _process(dt: float) -> void:
 		if is_instance_valid(_looking.get("after")): _looking.at = _looking.after.spot()
 		if _looking.t > float(_looking.till) + LOOK_OUT: _looking = {}
 	for a in list:
-		if a.spec.has("tie"): a["used"] = main.flag(str(a.spec.tie.open)) or _on_rope() == null
+		if a.spec.has("tie"):
+			a["used"] = main.flag(str(a.spec.tie.open)) or _on_rope() == null
+			var tied: bool = _on_rope() != null and _on_rope().tied
+			if tied: _toss.knot = _hook()
+			if tied != _toss.done or _toss.t != _toss.drawn: _toss.queue_redraw()
+			_toss.done = tied
 		if a.reel:
 			a.reel.tick(dt, mid, main.flag(a.flag))
 			if main.player.position.distance_to(a.other) > 60.0: a["tried"] = false
@@ -504,3 +526,40 @@ class Tie extends Part:
 			while j < _dx.size() and _dx[j] == _dx[i]: j += 1
 			draw_texture_rect_region(tex, Rect2(float(q.at[0]) + _dx[i], float(q.at[1]) + i, c.size.x, j - i), Rect2(c.position + Vector2(0, i), Vector2(c.size.x, j - i)))
 			i = j
+
+## 桩上那截绳：甩上去、搭过粗绳、拽紧两下。打好以后一直从桩上拴到疙瘩
+class Toss extends Node2D:
+	const FLY := [0.35, 0.7]             # 第几秒甩出去、第几秒搭上
+	const DARK := Color8(43, 27, 17)
+	const PALE := Color8(206, 164, 106)
+	var post := Vector2.ZERO
+	var knot := Vector2.ZERO
+	var hand := Vector2.ZERO
+	var t := -1.0                        # 按住了几秒，-1 = 没在打
+	var drawn := -1.0                    # 画着的是第几秒的样子
+	var done := false
+
+	func _draw() -> void:
+		drawn = t
+		if done: return _rope(post, knot, 3.0)
+		if t < 0.0: return
+		_rope(post, hand, 9.0)
+		if t < FLY[0]: return _rope(hand, hand + Vector2(3, 15), 0.0)      # 还攥着，绳头垂着
+		var k := clampf((t - FLY[0]) / (FLY[1] - FLY[0]), 0.0, 1.0)
+		if k < 1.0:
+			var tip := hand.lerp(knot + Vector2(5, 0), k) - Vector2(0, 52.0 * k * (1.0 - k))
+			return _rope(hand, tip, -10.0 * sin(PI * k))
+		var u := t - FLY[1]
+		_rope(hand, knot, 4.0 * absf(cos(u * 7.0)))
+		var tail := maxf(24.0 - u * 16.0, 8.0)                             # 越拽越短
+		_rope(knot + Vector2(2, 0), knot + Vector2(3.0 + 2.0 * sin(u * 9.0), tail), 0.0)
+
+	## 两像素粗、一截深一截浅的绳子，往下坠 sag
+	func _rope(a: Vector2, b: Vector2, sag: float) -> void:
+		var n := maxi(int(maxf(absf(b.x - a.x), absf(b.y - a.y))), 1)
+		var flat := absf(b.x - a.x) > absf(b.y - a.y)
+		for i in n + 1:
+			var u := float(i) / n
+			var q := (a.lerp(b, u) + Vector2(0, 4.0 * sag * u * (1.0 - u))).round()
+			draw_rect(Rect2(q, Vector2(1, 2) if flat else Vector2(2, 1)), DARK)
+			if i % 4 < 2: draw_rect(Rect2(q, Vector2.ONE), PALE)

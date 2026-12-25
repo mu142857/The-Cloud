@@ -370,7 +370,7 @@ func _move_tip(l: Leg, dt: float) -> void:
 		l.st = GRIP
 		return
 	var k := 1.0 - pow(1.0 - l.t, 1.7)
-	l.tip = lifted(l.from.lerp(l.goal, k) - Vector2(0.0, sin(k * PI) * (8.0 + fmod(l.phase * 3.0, 4.0)) * (1.0 - 0.65 * flat)), 14.0)
+	l.tip = lifted(l.from.lerp(l.goal, k) - Vector2(0.0, sin(k * PI) * (8.0 + fmod(l.phase * 3.0, 4.0)) * (1.0 - 0.65 * flat) * (0.45 if aft > 0.0 else 1.0)), 14.0)
 	var r := root_of(l)
 	if l.tip.distance_to(r) > STRETCH: l.tip = r + (l.tip - r).normalized() * STRETCH
 
@@ -462,6 +462,7 @@ func _bend(l: Leg, dt: float) -> void:
 		var u := i / (N - 1.0)
 		var p := ps[i]
 		if l.st != GRIP: p.x += sin(clock * 7.0 + l.phase + u * 5.0) * 2.4 * sin(u * PI)
+		if aft > 0.0: p.y = maxf(p.y, r.y + minf(u * 24.0, 9.0))      # 推东西：后头的拖着地换步，不甩到大衣上头去
 		if not l.free: p = lifted(p, 8.0)
 		if p.y < r.y + 7.0 and l.tip.y > r.y + 13.0: p.x = clampf(p.x, pos.x - 9.0 - 14.0 * flat, pos.x + 9.0 + 14.0 * flat)      # 还在大衣里的那一截只能从下摆底下出来
 		l.nodes[i] = (l.nodes[i] + _adv * (1.0 - u)).lerp(p, k)
@@ -478,7 +479,9 @@ func _bend(l: Leg, dt: float) -> void:
 	var lack := 0.12 * d - bow * l.bent
 	if lack <= 0.0: return
 	l.shown = l.nodes.duplicate()
-	for i in N: l.shown[i] += q * l.bent * lack * sin(i / (N - 1.0) * PI)
+	for i in N:
+		l.shown[i] += q * l.bent * lack * sin(i / (N - 1.0) * PI)
+		if aft > 0.0: l.shown[i].y = maxf(l.shown[i].y, r.y + minf(i * 2.2, 9.0))
 
 static func _bow(ps: PackedVector2Array, r: Vector2, q: Vector2) -> float:
 	var best := 0.0

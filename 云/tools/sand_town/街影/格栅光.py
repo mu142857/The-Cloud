@@ -2,8 +2,8 @@
 原来是一格一格的平行四边形，像浮着的砖。只重画 sand_qu_x1、x2 两张 光柱.png 里这一处，别的不碰。渠铺.py 重跑过就再跑一遍这个：
   python3 -B 格栅光.py            写回 逆光/暗渠/sand_qu_x1、x2/光柱.png
   python3 -B 格栅光.py 试 出图    只出试样
-  后面加「管 上沿 下沿」（光柱.png 里的行）：井口下横着大陶管，光先落在管背上，底下只从两道裂缝漏一点。大陶管装进去的那一趟才加"""
-import sys; from pathlib import Path; import numpy as np; from PIL import Image
+  后面加「管 上沿 下沿」（光柱.png 里的行）：井口下横着大陶管，光先落在管背上，底下只从三道裂缝漏一点，水面亮片（水_0～7）和洞顶水光（波光_0～7）也一起收窄。大陶管装进去的那一趟才加，现在是 管 161 209"""
+import sys,json; from pathlib import Path; import numpy as np; from PIL import Image
 D=Path(__file__).resolve().parents[3]/'art/sand_town/逆光/暗渠'; X0,X1,Y0,Y1=1080,1300,0,284; 井,井底,脚=1190,128,271
 def 噪(X,Y,gx,gy,sd):
     r=np.random.RandomState(sd).rand(997); f=lambda i,j: r[(i*131+j*7919)%997]; u,v=X/gx,Y/gy; i,j=np.floor(u).astype(int),np.floor(v).astype(int); a,b=u-i,v-j; a,b=a*a*(3-2*a),b*b*(3-2*b)
@@ -32,8 +32,28 @@ def 画(洞,管=None):
 def 洞在():
     m=np.hstack([np.array(Image.open(D/k/'main.png').convert('RGBA'))[Y0:Y1,:,3] for k in('sand_qu_x1','sand_qu_x2')])[:,X0:X1]>0
     Y,X=np.mgrid[Y0:Y1,X0:X1]; return ~m|(Y>=脚)&(Y<脚+9)
+def 收水(写,看=None):
+    """管子装上以后，漏到地上的光只有一小片，水面的亮片和洞顶上晃的水光跟着收。只动这口井底下。渠铺.py 重跑过就再跑一遍"""
+    位={k:json.loads((D/k/'位置.json').read_text()) for k in('sand_qu_x1','sand_qu_x2')}; 出=[]
+    for i in range(8):
+        for 名 in('水','波光'):
+            C=np.zeros((360,2400,4),np.uint8); 框={}
+            for j,k in enumerate(位):
+                q=np.array(Image.open(D/k/f'{名}_{i}.png').convert('RGBA')); x,y=(位[k]['动画'][名][e] for e in 'xy'); x+=1200*j; 框[k]=(x,y,*q.shape[:2]); C[y:y+q.shape[0],x:x+q.shape[1]]=np.where(q[...,3:]>0,q,C[y:y+q.shape[0],x:x+q.shape[1]])
+            Y,X=np.mgrid[0:360,1080:1300]
+            if 名=='波光': C[Y,X,:3]=(C[Y,X,:3]*np.where(np.abs(X-井)<96,.35,.35+.65*np.clip((np.abs(X-井)-96)/14,0,1))[...,None]).astype(np.uint8)
+            else:
+                z=C[Y,X].astype(int); 亮=(z[...,3]>0)&(z[...,:3].mean(-1)>84)&(z[...,0]>z[...,2]+8); 深=np.clip((Y-脚-10)/46,0,1)
+                留=np.abs(X-(井-16)+2.5*噪(X,Y,11,3,75))<10+6*深                                      # 三道漏光正底下，越近越散
+                换=亮&~留; 源=C[Y,X-118]; C[Y[换],X[换]]=源[换]
+                近=亮&留; v=C[Y[近],X[近]].astype(float); v[:,:3]=v[:,:3]*.86; C[Y[近],X[近]]=v.astype(np.uint8)
+            if 写:
+                for k,(x,y,h,w) in 框.items(): Image.fromarray(C[y:y+h,x:x+w]).save(D/k/f'{名}_{i}.png',optimize=True)
+            if 名=='水': 出.append(C[脚-6:脚+66,1080:1300])
+    return 出
 if __name__=='__main__':
     管=[int(q) for q in sys.argv[sys.argv.index('管')+1:][:2]] if '管' in sys.argv else None; g=画(洞在(),管); 图={k:Image.open(D/k/'光柱.png') for k in('sand_qu_x1','sand_qu_x2')}; a=np.hstack([np.array(q.convert('RGB')) for q in 图.values()]); a[100:300,1100:1300]=0; a[Y0:Y1,X0:X1]=np.maximum(a[Y0:Y1,X0:X1],g)
     if '试' in sys.argv: Image.fromarray(a[Y0:Y1,X0:X1]).save(sys.argv[2])
     else:
         for i,k in enumerate(图): Image.fromarray(a[:,1200*i:1200*(i+1)]).save(D/k/'光柱.png',optimize=True)
+        if 管: 收水(True)
