@@ -65,38 +65,44 @@ def hammock_layer():
     front = c.poly(np.vstack([bot, rimP[::-1]]))
     back = c.poly(np.vstack([rimP, backP[::-1]]))
     c.put(back, LILAC, -4 - 1. * ((Xi + Yi) % 4 == 0))
-    # 三位：底下两个头朝外，第三个横在上面
-    A = c.blob([(224, 134), (230, 104), (258, 88), (296, 94), (320, 124), (304, 154), (248, 156)], 8)
-    B = c.blob([(296, 128), (318, 96), (354, 88), (386, 102), (394, 134), (372, 156), (322, 154)], 8)
-    Cb = c.blob([(250, 96), (260, 68), (298, 52), (342, 56), (370, 78), (362, 106), (310, 118), (264, 112)], 8)
-    fur(c, B, FUR2, 320, 12, -.3)
-    fur(c, A, FUR1, 321, 14, -.2)
-    for P_, m_ in (([(250, 104), (262, 118), (262, 138), (252, 152)], A), ([(286, 100), (296, 118), (294, 140)], A), ([(336, 96), (328, 116), (332, 140)], B), ([(366, 100), (372, 120), (366, 146)], B)):
-        c.add(c.curve(P_, 1) & m_, -1.)                                        # 肥出来的褶
-    # 头：A 的头搭在左边的沿上，B 的头搭在右边
-    for (hx, hy, mat, sd, flip) in ((240, 103, FUR1, 322, -1), (377, 101, FUR2, 323, 1)):
-        ears = c.poly([(hx - 10, hy - 4), (hx - 9, hy - 16), (hx - 2, hy - 9)]) | c.poly([(hx + 10, hy - 4), (hx + 9, hy - 16), (hx + 2, hy - 9)])
-        c.put(ears, mat, np.where(X < hx, 1., -1.)); c.put(shrink(ears, 2), PINK, -1)
-        hd = c.ell(hx - 14, hy - 10, hx + 14, hy + 11); fur(c, hd, mat, sd, 7, .2)
-        for sx_ in (-5, 4):                                                   # 闭着的眼睛
-            c.put(c.pts([(hx + sx_ - 1, hy), (hx + sx_, hy + 1), (hx + sx_ + 1, hy + 1), (hx + sx_ + 2, hy)]), INK, 0)
-        c.put(c.pts([(hx, hy + 4), (hx - 1, hy + 5), (hx + 1, hy + 5)]), PINKD, -1)                  # 鼻子
-        c.put(c.pts([(hx, hy + 7), (hx + flip, hy + 8), (hx + flip, hy + 9)]), CYD if False else WHITE, 0)   # 一道口水
-    c.cast(Cb, -1, 5, 1.5, on=A | B)
-    rC = fur(c, Cb, FUR3, 324, 10, 0.)
-    c.add(Cb & ((Xi + (Yi // 2)) % 13 < 3) & (rC < .6) & (Y < 100), -1.)
-    # C 的头在右边朝天，一条腿翘在左边的柱子方向
-    hx, hy = 362, 80
-    ears = c.poly([(hx - 3, hy - 9), (hx + 1, hy - 20), (hx + 6, hy - 10)]) | c.poly([(hx + 7, hy - 6), (hx + 17, hy - 14), (hx + 14, hy - 2)])
-    c.put(ears, FUR3, np.where(Y < hy - 12, 1., 0.)); c.put(shrink(ears, 2), PINK, -1)
-    hd = c.ell(hx - 10, hy - 11, hx + 17, hy + 11); fur(c, hd, FUR3, 325, 7, .2)
-    c.put(c.pts([(hx + 2, hy - 3), (hx + 3, hy - 2), (hx + 4, hy - 2), (hx + 5, hy - 3)]), INK, 0)
-    c.put(c.ell(hx + 8, hy + 1, hx + 12, hy + 5), DARK, 1); c.put(c.pts([(hx + 12, hy - 2)]), PINKD, -1)       # 张着嘴打呼
-    leg = c.curve([(260, 92), (250, 78), (244, 58), (247, 44)], 9); fur(c, leg, FUR3, 326, 5, 0.)
-    paw = c.ell(241, 36, 254, 48); fur(c, paw, FUR3, 327, 5, .4)
+    # 三只大肥猫：橘的坐在后面中间最高，白的和灰的在前面一左一右，下巴和前爪搭在吊床沿上。
+    # 先画后面的再画前面的，前面的在后面的身上落一道影子，谁压着谁一眼看得出。
+    def tone(m, mat, depth, k0=0., lo=-2, hi=2):
+        c.put(m, mat, np.clip(q(k0 + 1.7 * relief(m, depth)), lo, hi))
+
+    def cat_head(hx, hy, mat, snore=False, ear=None):
+        ears = c.poly([(hx - 14, hy - 4), (hx - 12, hy - 17), (hx - 3, hy - 9)]) | c.poly([(hx + 14, hy - 4), (hx + 12, hy - 17), (hx + 3, hy - 9)])
+        c.put(ears, mat, np.where(X < hx, 1., -1.))
+        if ear is not None: c.put(ears & (X > hx), ear, -1)
+        inn = c.poly([(hx - 12, hy - 7), (hx - 11, hy - 13), (hx - 6, hy - 9)]) | c.poly([(hx + 12, hy - 7), (hx + 11, hy - 13), (hx + 6, hy - 9)])
+        c.put(inn, PINK, np.where(X < hx, 0., -1.))
+        hd = c.ell(hx - 13, hy - 11, hx + 13, hy + 10) | c.ell(hx - 15, hy - 4, hx + 15, hy + 11)      # 腮帮子比脑门宽
+        tone(hd, mat, 8, .4)
+        mz = c.ell(hx - 5, hy + 2, hx + 5, hy + 9); c.add(mz & hd, 1.)                              # 嘴套浅一档
+        for ex in (hx - 7, hx + 7):                                                             # 闭着的眼睛，往下弯
+            c.put(c.pts([(ex - 2, hy), (ex - 1, hy + 1), (ex, hy + 1), (ex + 1, hy + 1), (ex + 2, hy)]), INK, 0)
+        c.put(c.pts([(hx - 1, hy + 3), (hx, hy + 3), (hx + 1, hy + 3), (hx, hy + 4)]), PINKD, 0)     # 鼻子
+        if snore: c.put(c.rect(hx - 1, hy + 6, hx + 1, hy + 8), DARK, 0); c.put(c.pts([(hx, hy + 8)]), PINKD, 0)
+        else: c.put(c.pts([(hx - 2, hy + 6), (hx - 1, hy + 7), (hx + 1, hy + 7), (hx + 2, hy + 6)]), INK, 2)
+        c.put(c.pts([(hx - 11, hy + 4), (hx - 10, hy + 4), (hx + 10, hy + 4), (hx + 11, hy + 4)]), PINK, 0)   # 腮红
+        return hd | ears
+
+    # 橘猫（后）
+    tailO = c.curve([(346, 104), (358, 88), (354, 70), (362, 60)], 6); tone(tailO, FUR3, 3)
+    c.add(tailO & (((Yi + Xi // 2) % 8) < 2), -1.)
+    O = c.ell(264, 66, 352, 162); tone(O, FUR3, 14)
+    hO = cat_head(308, 84, FUR3, snore=True)
+    c.add(c.pts([(305, 76), (305, 77), (308, 75), (308, 76), (308, 77), (311, 76), (311, 77)]), -1.)      # 脑门三道
+    c.cast(hO, 1, 4, 1., on=O)
+    # 白猫（前左）、灰猫（前右）
+    Gc = c.ell(304, 98, 390, 172); c.cast(Gc, -4, 1, 1.5, on=O); tone(Gc, FUR2, 14, -.2)
+    for x0_ in (330, 338, 346): c.add(c.curve([(x0_, 100), (x0_ - 2, 108), (x0_, 116)], 2) & Gc, -1.)
+    hG = cat_head(366, 113, FUR2); c.cast(hG, -2, 3, 1., on=Gc)
+    Wc = c.ell(226, 98, 312, 172); c.cast(Wc, 4, 1, 1.5, on=O | Gc); tone(Wc, FUR1, 14, -.2)
+    hW = cat_head(250, 113, FUR1); c.cast(hW, 2, 3, 1., on=Wc)
     # 吊床的前片：旧布，竖条，被撑出三个包
     form = relief(front, 22, 2.)
-    lumps = c.ell(226, 134, 306, 202) | c.ell(312, 134, 392, 202)
+    lumps = c.ell(228, 136, 300, 200) | c.ell(316, 136, 388, 200) | c.ell(280, 150, 336, 204)
     lr = relief(lumps & front, 14, 1.5)
     k = q(1.6 * form + 1.8 * lr + .2)
     u = X - 308
@@ -111,18 +117,13 @@ def hammock_layer():
     c.add(front & (Y > 186 + 1.5 * wave(X, 6, 332)), -1.)
     patch(c, 286, 166, 13, 11, YELF, 333, on=front, tilt=1); patch(c, 338, 174, 10, 9, PINK, 334, on=front, tilt=-1)
     patch(c, 276, 160, 9, 9, BLUE, 335, on=front)
-    # 最底下磨穿了一个洞，露出一撮毛；洞边挂着线头
-    hole = c.ell(302, 189, 312, 196) & front; c.put(hole, FUR1, q(1.2 * relief(hole, 3)) - 1.)
-    c.add(grow(hole, 1) & front & ~hole, -2.)
-    for x, n in ((301, 5), (306, 8), (311, 4), (314, 6)): c.put(c.rect(x, 197, x, 197 + n), LILAC, -1 - (x % 2))
-    # A 的一只胳膊搭在沿外面垂下来；B 的尾巴从右边挂下来
-    arm = c.curve([(262, 136), (258, 150), (259, 166), (257, 176)], 8); fur(c, arm, FUR1, 336, 4, .2)
-    c.put(c.pts([(254, 178), (257, 179), (260, 178)]), PINK, -1); c.cast(arm, 2, 2, 1.5, on=front)
-    spill = c.blob([(322, 140), (348, 134), (374, 140), (372, 158), (348, 164), (326, 158)], 8)
-    fur(c, spill, FUR2, 339, 8, .3); c.cast(spill, 1, 3, 1.5, on=front)
-    c.put(c.ell(338, 157, 346, 163) | c.ell(350, 158, 358, 164), FUR2, 1); c.put(c.pts([(341, 161), (343, 161), (353, 162), (355, 162)]), PINK, -1)   # 两只后脚
-    tb = c.curve([(380, 146), (392, 160), (389, 182), (396, 204), (391, 216)], 6) & ~front
-    fur(c, tb, FUR2, 337, 3, 0.); c.add(tb & (Yi % 9 < 3), -1.)
+    # 搭在沿外面的前爪（压在布上，落一道影子）；灰猫的尾巴从沿上搭出来垂着
+    for px_, py_, mat_ in ((240, 127, FUR1), (258, 138, FUR1), (376, 127, FUR2), (358, 138, FUR2)):
+        pw = c.ell(px_ - 6, py_ - 3, px_ + 6, py_ + 7); tone(pw, mat_, 4, .6)
+        c.put(c.pts([(px_ - 2, py_ + 4), (px_ - 2, py_ + 5), (px_ + 2, py_ + 4), (px_ + 2, py_ + 5)]), mat_, -2)
+        c.cast(pw, 1, 2, 1.5, on=front)
+    tb = c.curve([(384, 116), (391, 124), (394, 150), (390, 178), (395, 200)], 5)
+    tone(tb, FUR2, 3); c.add(tb & (Yi % 9 < 3), -1.); c.cast(tb, -2, 1, 1.5, on=front)
     # 两头：布收成一束，铁环，绳子缠了很多圈；左边断了一股
     for (ex, ey), sg in ((E1, -1), (E2, 1)):
         px = ex + sg * 5
@@ -190,7 +191,7 @@ def hammock_layer():
     for yy, lv in ((G - 24, 0), (G - 12, -1)):
         c.put(c.line([(430 - 6, yy - 6), (452, yy), (482, yy + 5)], 1), ROPE, lv)
     for x in range(456, 482, 9): c.put(c.rect(x, G - 23 + int((x - 452) * .17), x, int(f2(x))), ROPE, -1)
-    return c, dict(front=front, A=A, B=B, Cb=Cb)
+    return c, dict(front=front)
 
 
 def backdrop():
