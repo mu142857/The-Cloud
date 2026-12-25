@@ -9,6 +9,7 @@ extends Node
 ## main.gd 的 load_area() 里建，要排在居民前头。总开关 data/day.json 的「开摊收摊」。
 
 const BOOK := "res://data/shift.json"
+const LOOK := preload("res://scripts/patrol_look.gd")
 const SHEET := "res://art/newlook/shift/零件.png"
 const JI := "res://art/jing/新/集/%s.png"
 const VIEW := Vector2(480, 270)
@@ -291,7 +292,8 @@ func _take(s: Dictionary) -> void:
 func _play(s: Dictionary, dt: float) -> void:
 	var hush: bool = main.air != null and float(main.air.hush) >= 0.6
 	var beat: float = _book.beat
-	if hush or not s.wave.is_empty():             # 正飞着的先落稳
+	var stepping: bool = s.men.any(func(m: Dictionary) -> bool: return m.mine.get("mid", false))      # 走来的正迈到一半：先把脚并上
+	if (hush or not s.wave.is_empty()) and not stepping:             # 正飞着的先落稳
 		var going := false
 		for b: Dictionary in s.bits:
 			var k: float = maxf(float(b.k), s.t / beat)
@@ -380,7 +382,8 @@ func _people(s: Dictionary) -> void:
 		if now.is_empty() and s.t >= 0.0 and n.led.is_empty() and n.step != 0: continue      # 还没轮到他，先吃完嘴里这口
 		var led := {"anim": str(n.spec.get("base", "idle")), "shift": true}
 		if s.t < 0.0:
-			led = {"anim": "walk", "i": int((s.t + 100.0) / 0.1) % 8, "moving": true, "shift": true}
+			led = _stepping(n, floorf(s.t / 0.1 + 0.001) * 0.1 + 80.0)      # 一圈 0.8 秒，80 秒是整一百圈：走到跟前正好两脚并着
+			led["shift"] = true
 			n.facing = int(s.show.way)
 		elif not now.is_empty():
 			n.facing = int(now[2])
@@ -390,7 +393,9 @@ func _people(s: Dictionary) -> void:
 			if j < count or loop:
 				led.anim = str(now[1])
 				led["i"] = int(now[3][j % count])
-				if loop: led["moving"] = true
+				if loop:
+					led["moving"] = true
+					led["mid"] = j % count % (count / 2) != 0      # 烘的时候就从并着脚那格排起
 		if not s.wave.is_empty() and is_same(n, s.wave.n):      # 冲她摆手
 			n.facing = 1 if main.player.position.x >= n.position.x else -1
 			var pics: Array = n.look.book.anims[s.wave.anim].frames
@@ -438,6 +443,12 @@ func _man_at(s: Dictionary) -> Vector2:
 func _send_off(n: Node2D, way: int) -> void:
 	_leaver = {"n": n, "way": way, "t": 0.0}
 
+## 走了 t 秒是哪一格，两脚并没并着（resident.gd 看 mid：半步上不停）
+static func _stepping(n: Node2D, t: float) -> Dictionary:
+	var count: int = n.look.book.anims.walk.frames.size()
+	var i: int = LOOK.foot(n.look.who, "walk", count, t)
+	return {"anim": "walk", "i": i, "moving": true, "mid": LOOK.mid(n.look.who, "walk", count, i)}
+
 var _leaver := {}
 func _process(dt: float) -> void:
 	if _leaver.is_empty(): return
@@ -449,11 +460,11 @@ func _process(dt: float) -> void:
 			n.queue_free()
 		_leaver = {}
 		return
-	if main.air == null or float(main.air.hush) < 0.6:
+	if main.air == null or float(main.air.hush) < 0.6 or n.led.get("mid", false):
 		_leaver.t += dt
 		n._x += float(_leaver.way) * PACE * dt
 	n.facing = int(_leaver.way)
-	n.led = {"anim": "walk", "i": int(float(_leaver.t) / 0.1) % 8, "moving": true}
+	n.led = _stepping(n, float(_leaver.t))
 
 # ---------------------------------------------------------------- 完了
 ## 到做完的样子：正式的图露出来，零件同一帧拿走

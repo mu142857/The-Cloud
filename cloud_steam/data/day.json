@@ -44,7 +44,10 @@
   "door_tao": [5, "tao_told"],
   "ladder_kids": [6, "gully_ladder"],
   "door_che": [6, "stable_door"],
-  "ship_gift": [6, "pots"]
+  "ship_gift": [6, "pots"],
+  "noodle_kid": [5, "ear_gone"],
+  "town_guest": [6, "ear_gone"],
+  "ship_kid": [7, "ear_gone"]
  },
  "隔天少人": {"茶馆": {"evening": 0}},
  "_隔天少人": "other_day 那天说书的不在茶馆：街上的路人（data/maps/sand_ji.json 的 crowd）这一处、这一段换成多密",

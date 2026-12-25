@@ -20,7 +20,7 @@ def lit(a, side=1, whole=None):
     o = a.copy(); o[..., :3] = np.round(c*255); o[~m] = 0; return o
 def arr(s): return np.array(s.im())
 # ═════ 尺叔：一条尺蠖，量布靠自己的身子一弓一伸。整个人是一根圆滚滚的管子，坐下来尾巴垂到地上，没有膝盖
-WORM = ramp(58, .066, [.35, .44, .53, .63, .72, .80], 48); BELLY = ramp(58, .056, [.44, .54, .64, .74, .82], 34)
+WORM = ramp(58, .066, [.35, .44, .53, .63, .72, .80], 48); BELLY = ramp(58, .056, [.44, .54, .64, .74, .82], 34); LIPW = ['#5c4a48', '#94867e', '#c6b9ac', '#e0d5c6']      # 嘴唇灰白，跟头像
 SHAWL = ramp(14, .062, [.29, .36, .44, .52, .61], 34); TRIM = ramp(74, .085, [.46, .56, .66, .74])
 LINEN = ['#96826f', '#a38e7c', '#b9a491', '#cbb7a3', '#dccab5', '#ecdac0', '#f8e7ce']                      # 布：暗到亮，都过得了着色器那条线
 STACK = [ramp(34, .075, [.36, .46, .55]), ramp(80, .060, [.50, .62, .72]), ramp(150, .035, [.38, .47, .56]), ramp(60, .030, [.56, .68, .78])]
@@ -60,7 +60,7 @@ def wormhead(s, p):
     H = v(s, f'{hx-9.4},{hy+1} {hx-8},{hy-5.4} {hx-1.6},{hy-8.6} {hx+5.6},{hy-6.6} {hx+9.4},{hy-1} {hx+9},{hy+4.4} {hx+4.6},{hy+7.8} {hx-3.4},{hy+7.6} {hx-8},{hy+5}', WORM, 9, sh=WORM[0], bias=.03)
     # 脸：腮帮子一块暖的，嘴边一块浅的，眼窝压一档，额头和鼻梁各一小块亮
     s.cut(H, f'{hx-4.4},{hy+1.6} {hx-1.4},{hy+.6} {hx+1},{hy+2.6} {hx-.4},{hy+5} {hx-3.8},{hy+4.6}', '#c98a66'); s.cut(H, f'{hx-3.4},{hy+2} {hx-1.4},{hy+1.6} {hx-.8},{hy+3} {hx-2.8},{hy+3.6}', '#d89c72')
-    s.cut(H, f'{hx+2},{hy+2.4} {hx+5.4},{hy+1.4} {hx+9.6},{hy+2.2} {hx+8.4},{hy+5.4} {hx+4.4},{hy+6.4} {hx+1.6},{hy+4.8}', BELLY[3]); s.cut(H, f'{hx+2.4},{hy+5} {hx+5.4},{hy+5.2} {hx+8},{hy+4.4} {hx+6},{hy+7.6} {hx+2},{hy+7}', BELLY[1])
+    s.cut(H, f'{hx+2},{hy+2.4} {hx+5.4},{hy+1.4} {hx+9.6},{hy+2.2} {hx+8.4},{hy+5.4} {hx+4.4},{hy+6.4} {hx+1.6},{hy+4.8}', LIPW[2]); s.cut(H, f'{hx+2.4},{hy+5} {hx+5.4},{hy+5.2} {hx+8},{hy+4.4} {hx+6},{hy+7.6} {hx+2},{hy+7}', LIPW[1]); s.line(H, f'{hx+4},{hy+2.2} {hx+7},{hy+2}', LIPW[3])
     s.cut(H, f'{hx-2},{hy-2.4} {hx+1},{hy-4} {hx+3.4},{hy-2.4} {hx+7},{hy-3.6} {hx+9.4},{hy-1.4} {hx+8},{hy+1.2} {hx+4},{hy+.4} {hx},{hy+1.2}', WORM[2])
     s.line(H, f'{hx-7.4},{hy-2} {hx-6},{hy+3} {hx-3},{hy+6.6}', WORM[1])
     X, Y = int(round(hx)), int(round(hy)); W, D, G = '#fff0d6', '#2a1714', '#8a5a34'
@@ -72,8 +72,8 @@ def wormhead(s, p):
         if e == 'O': s.px(x-(i == 0), Y-4, '.ww./wwww/'+('ddww/dgww' if g < 0 else 'wwdd/wwgd')+'/.ww.', {'w': W, 'd': D, 'g': G})
     # 两撮花白的眉毛
     by = Y-5-p['brow']; s.px(X-2, by, 'mmm/n.m', {'m': '#ead9bd', 'n': '#c2ab8c'}); s.px(X+5, by, 'mmm/m..', {'m': '#ead9bd'})
-    if t == 0: s.line(H, f'{hx+3},{hy+4} {hx+5.4},{hy+4.8} {hx+7.6},{hy+4}', '#7a4434')
-    else: s.fill(s.blob(f'{hx+3.4},{hy+3.4} {hx+7.4},{hy+3.2} {hx+6.6},{hy+5.8+t*.4} {hx+4.2},{hy+5.8+t*.4}') & H, '#5e2c26'); s.px(X+4, Y+5, 'rr', {'r': '#a85a48'})
+    if t == 0: s.line(H, f'{hx+3},{hy+4} {hx+5.4},{hy+4.8} {hx+7.6},{hy+4}', LIPW[0])
+    else: s.fill(s.blob(f'{hx+3.4},{hy+3.4} {hx+7.4},{hy+3.2} {hx+6.6},{hy+5.8+t*.4} {hx+4.2},{hy+5.8+t*.4}') & H, '#4a2c2a'); s.px(X+4, Y+5, 'rr', {'r': '#8c5a50'})
     return H
 def wormarm(s, a, b, c, w=2.9, sh=None):
     """软胳膊：肩粗、手腕细，弯的地方不收窄。袖口是披肩卷上去的一圈"""
@@ -213,46 +213,57 @@ def jar():
 def bend(a, b, L, side, least=1.5):
     """两头定了，中间往哪边拱：绳子一样软，长度不变"""
     a, b = np.array(a, float), np.array(b, float); d = np.linalg.norm(b-a); h = max(least, np.sqrt(max(0, L*L-d*d))*.5); n = np.array([-(b-a)[1], (b-a)[0]])/(d+1e-6); m = (a+b)/2+n*h*side; return m
+WRAP = ramp(48, .046, [.34, .42, .50, .58, .66, .73], 16)      # 旧麻布
+DRIFT = ramp(58, .044, [.32, .41, .51, .61, .71, .80, .87], 14)      # 晒白的浮木，暗的地方也是暖的
 def ding(p=None):
     p = {**dict(hip=(34.4, 50), neck=(35.6, 38.4), nod=(0, 0), feet=((32, 0), (39.6, 0)), jar=None, near='hang', far='hang', skirt=0, eyes='o', gaze=1, leaf=0, turn=0, bow=1.6, mouth=0, jy=0), **(p or {})}
     hx, hy = p['hip']; nx, ny = p['neck']; X, Y = nx+1.6+p['nod'][0], ny-6+p['nod'][1]; L = []; ly = lambda: S(80, 68); w = p['skirt']
     J = p['jar']; J = (X-10, Y-9-17+p['jy']) if J == 'head' else J; J = J and (int(round(J[0])), int(round(J[1])))
-    B = bend((hx, min(hy+2, 54.4)), (nx, ny+2), 11.4, -1 if nx > hx+4 else 1, p['bow']); T = f'{hx},{min(hy+2.8, 55)},7.2 {B[0]:.2f},{B[1]:.2f},6.9 {nx},{ny+1},6.6 {X-.6},{Y},7 {X-.4},{Y-4.4},6.6'
+    B = bend((hx, min(hy+2, 54.4)), (nx, ny+2), 11.4, -1 if nx > hx+4 else 1, p['bow']); T = f'{hx},{min(hy+2.4, 54.6)},8 {B[0]:.2f},{B[1]:.2f},6.1 {nx},{ny+1},5 {X-.4},{Y-.4},7.3 {X-.4},{Y-4.8},6'      # 胯沉，腰收，脖子细，眉骨最宽
     def hand(which):
         q = p[which]; s0 = (nx+(5 if which == 'far' else -4), ny+3.4)
-        if q == 'hang': q = (s0[0]+(2.4 if which == 'far' else -2.4)-w*.6, s0[1]+11.6)
+        if q == 'hang': q = (s0[0]+(3.4 if which == 'far' else -4.4)-w*.6, s0[1]+(11 if which == 'far' else 11.4))      # 垂着的手离开身子
         if q == 'jar': q = (J[0]+(18.6 if which == 'far' else .8), J[1]+13.6) if J[1] < 16 else (J[0]+(15 if which == 'far' else 2.4), J[1]+(15.4 if which == 'far' else 12))      # 顶着时托两边，端在身前时一手抄底一手扶腰
         if q == '罐底': q = (J[0]+3.4, J[1]+16.4)                                                             # 飞碟来了：一只手从底下托着，一只手够上去扶住罐口
         if q == '罐口': q = (J[0]+15, J[1]+4.6)
         return s0, (q[0], min(q[1], 60.4))
     def armof(which):
-        s = ly(); a, q = hand(which); d = np.hypot(q[0]-a[0], q[1]-a[1]); up = q[1] < a[1]-10; hang = p[which] == 'hang'; m = bend(a, q, 13.6 if hang else max(17, d*(1.16 if p[which] == '罐口' else 1.3)), (-1 if which == 'near' else 1) if up else (1 if which == 'near' else -1) if hang else 1); R = TWIG if which == 'near' else TWIG[:4]
+        s = ly(); a, q = hand(which); d = np.hypot(q[0]-a[0], q[1]-a[1]); up = q[1] < a[1]-10; hang = p[which] == 'hang'; m = bend(a, q, 13 if hang else max(17, d*(1.16 if p[which] == '罐口' else 1.3)), (-1 if which == 'near' else 1) if up else (1 if which == 'near' else -1) if hang else 1); R = TWIG if which == 'near' else TWIG[:4]
         if not up and not hang and m[1] < min(a[1], q[1])+1.5: m[1] = min(a[1], q[1])+1.5
-        arm(s, f'{a[0]},{a[1]},2.5 {m[0]:.2f},{m[1]:.2f},2 {q[0]},{q[1]},1.5', R, 4); x, y = q; f = 1 if q[0] >= a[0] else -1
-        for ex, ey in (((-1.6, 3), (.4, 3.8), (2.2, 2.8)) if hang else ((3.4*f, -1.4), (3.8*f, .6), (2*f, 2.4))): lm(s, f'{x},{y},1.3 {x+ex*.6},{y+ey*.6},.9 {x+ex},{y+ey},.6', R[1:], 2)                  # 三根枝梢当手指
+        A, M, Q = (np.array(z, float) for z in (a, m, q)); u = (Q-M)/max(np.hypot(*(Q-M)), .1); g_ = lambda z, r: f'{z[0]:.2f},{z[1]:.2f},{r}'; R = DRIFT[1:6] if which == 'near' and not up else DRIFT[:5] if which == 'near' else DRIFT[:4]
+        lm(s, ' '.join((g_(A, 3), g_((A+M)/2, 2.5), g_(M, 1.9))), R, 4, sh=WOOD[1]); lm(s, ' '.join((g_(M, 2.3), g_(M+(Q-M)*.36, 2.2), g_(M+(Q-M)*.84, 1.2), g_(Q, 1.3))), R, 3, sh=R[0])                                                    # 浮木胳膊：肩头圆，肘是个树节，小臂先鼓再收，腕子最细
+        s.line(s.a, f'{M[0]-1.4},{M[1]-1} {M[0]},{M[1]-1.8} {M[0]+1.4},{M[1]-1}', R[-1]); s.px(int(round(M[0])), int(round(M[1])), 'a', {'a': R[0]}); x, y = q; f = 1 if q[0] >= a[0] else -1; v(s, f'{x-1.6},{y+.2} {x-.4},{y-1.8} {x+1.6},{y-1} {x+1.8},{y+1.2} {x},{y+2} {x-1.4},{y+1.6}', R[1:], 2, sh=R[0])      # 巴掌
+        for ex, ey in (((-1.6, 3), (.4, 3.8), (2.2, 2.8)) if hang else ((3.4*f, -1.4), (3.8*f, .6), (2*f, 2.4))): lm(s, f'{x+ex*.3},{y+ey*.3},1.1 {x+ex*.7},{y+ey*.65},.9 {x+ex},{y+ey},.6', R[1:] if abs(ey) < 1 or ex == .4 else R[:-1], 2)      # 三根枝梢当手指，中间那根亮
         if which == 'far': lm(s, f'{m[0]},{m[1]},.8 {m[0]+2.4},{m[1]-2.6},1.4 {m[0]+4.4+p["leaf"]*.6},{m[1]-3.2},.6', MOSSY, 2)                                                               # 胳膊弯上冒的一片小叶
         return s
     L.append(armof('far')); s = ly(); f0, f1 = p['feet']
     for i, (fx, up) in enumerate((p.get('rear') or (((f0[0]+f1[0])/2-7+(f1[0]-f0[0])*.2), 0), f0, f1)):                      # 三条根：后头那条拖着，前头两条轮着迈
-        R = TWIG[:3] if i < 2 else TWIG[:4]; a = (hx+(-4.6, -1.6, 3.4)[i], min(hy+6, 58)); q = (fx, 62-up); m = ((a[0]+q[0])/2+(-1.6, 0, 1.6)[i], (a[1]+q[1])/2-.6); lm(s, f'{a[0]},{a[1]},3.4 {m[0]},{m[1]},2.4 {q[0]},{q[1]},1.5', R, 3); e = (-1, 1, 1)[i]
-        v(s, f'{fx-1.6},{63.4-up}! {fx-1.2*e},{61.4-up} {fx+2*e},{61-up} {fx+5.4*e},{62.6-up} {fx+5.6*e},{63.4-up}!', R, 2)
+        R = DRIFT[:4] if i < 2 else DRIFT[:5]; a = (hx+(-4.6, -1.6, 3.4)[i], min(hy+6, 58)); q = (fx, 62-up); e = (-1, 1, 1)[i]; k = ((a[0]+q[0])/2+(-1.4, 1.2, 2)[i], (a[1]+q[1])/2-.2)
+        lm(s, f'{a[0]},{a[1]},3.6 {k[0]},{k[1]},2.7', R, 4, sh=WOOD[1]); lm(s, f'{k[0]},{k[1]},2.5 {(k[0]+q[0])/2-.2},{(k[1]+q[1])/2},1.9 {q[0]},{q[1]},1.5', R, 3); s.line(s.a, f'{k[0]-1},{k[1]-1.4} {k[0]+1.2},{k[1]-1}', R[-1])                       # 膝上一个节，过了节收细
+        v(s, f'{fx-1.6},{63.4-up}! {fx-1.2*e},{61.4-up} {fx+2*e},{61-up} {fx+5.4*e},{62.6-up} {fx+5.6*e},{63.4-up}!', R[1:], 2, sh=R[0])
     H = lm(s, T, WOOD, 9); c, nn = spine(T); N = len(c)-1; at = lambda t, o: (c[int(t*N), 0]+nn[int(t*N), 0]*c[int(t*N), 2]*o, c[int(t*N), 1]+nn[int(t*N), 1]*c[int(t*N), 2]*o)
     P_ = lambda t, o: '%.2f,%.2f' % at(t, o)
     for o, k, a, b, z in ((-.6, 1, .0, .5, .1), (-.2, 2, .0, .44, .12), (.36, 2, .0, .42, .1), (.68, 4, .06, .46, .05), (-.72, 1, .66, .97, .06)): s.line(H, ' '.join(P_(t, o+z*np.sin(t*7)) for t in np.linspace(a, b, 7)), WOOD[k])                                     # 拧着的木纹
     s.cut(H, ' '.join(P_(t, o) for t, o in ((.04, -.95), (.12, -.55), (.2, -.62), (.26, -.95), (.14, -1.1))), MOSSY[1]); s.cut(H, ' '.join(P_(t, o) for t, o in ((.02, -1), (.1, -.7), (.14, -1))), MOSSY[0]); s.cut(H, ' '.join(P_(t, o) for t, o in ((.2, .1), (.27, -.1), (.3, .2), (.24, .4))), TWIG[0])      # 背阴一面长着苔，肚子上一个树疤
+    # 围在胯上的旧布：腰上勒着一道绳，布从绳子底下鼓出来，往下坠，褶子上窄下宽，下摆一高一低，慢半拍
+    a, b = at(.13, -1.04), at(.13, 1.04); g0 = min(hy+8, 61.4); g1 = min(hy+6, 61); mx, my = (a[0]+b[0])/2, (a[1]+b[1])/2; K = v(s, f'{a[0]},{a[1]} {mx},{my+.6} {b[0]},{b[1]} {hx+9.4-w*.4},{(b[1]+g1)/2} {hx+9.4-w*.9},{g1} {hx+4-w},{g1+1.6} {hx-1-w},{g0} {hx-5-w},{g0-.6} {hx-10-w*1.1},{g0-1.2} {hx-9.6-w*.4},{(a[1]+g0)/2}', WRAP[1:], 6, sh=WOOD[0])
+    for z in (-4.6, 2.6): s.cut(K, f'{mx+z*.7-.3},{my+1.6} {mx+z*.7+.5},{my+1.6} {hx+z+1.4-w*.6},{hy+4} {hx+z+1.8-w},{g0+1} {hx+z-1.4-w},{g0+1} {hx+z-.4-w*.6},{hy+4}', WRAP[1]); s.cut(K, f'{mx+z*.7+1},{my+1.4} {mx+z*.7+2.4},{my+1.4} {hx+z+4-w*.6},{hy+4} {hx+z+4.6-w},{g0-1.4} {hx+z+2.4-w},{g0-1.4} {hx+z+2-w*.6},{hy+4}', WRAP[4])      # 只打两道褶，一深一浅
+    s.line(K, f'{hx-10-w*1.1},{g0-1.6} {hx-5-w},{g0-1} {hx-1-w},{g0-.6} {hx+4-w},{g1+1} {hx+9.4-w*.9},{g1-.6}', WRAP[1]); Q = v(s, f'{a[0]-.6},{a[1]-1} {mx},{my-.2} {b[0]+.6},{b[1]-1} {b[0]+.6},{b[1]+1} {mx},{my+1.8} {a[0]-.6},{a[1]+1}', STRAW, 2, sh=WRAP[0])
     # 围巾：厚布，绕两圈，尾巴搭在背后，慢半拍
     a, b = at(.5, -1.12), at(.5, 1.1); m = ((a[0]+b[0])/2, (a[1]+b[1])/2+2.2); K = v(s, f'{a[0]},{a[1]-2} {m[0]},{m[1]-2} {b[0]},{b[1]-1.6} {b[0]+.4},{b[1]+1.4} {m[0]+1},{m[1]+2.6} {a[0]-.4},{a[1]+2}', SCARF, 4, sh=WOOD[0]); s.line(K, f'{a[0]},{a[1]+.2} {m[0]},{m[1]+.6} {b[0]},{b[1]}', SCARF[0]); s.line(K, f'{m[0]-1},{m[1]-1.4} {b[0]-1},{b[1]-1}', SCARF[4])
     tx, ty = a[0]+1.4, a[1]+.6; K = v(s, f'{tx-1.8},{ty} {tx+2},{ty+.4} {tx+1.6-w*.5},{ty+6} {tx+1.8-w*1.3},{ty+11.4}! {tx-1-w*1.4},{ty+10.6} {tx-3.4-w*1.3},{ty+11.6}! {tx-2.6-w*.5},{ty+5.4}', SCARF[:4], 4, sh=WOOD[0]); s.line(K, f'{tx},{ty+1} {tx-.4-w*.5},{ty+6} {tx-.8-w*1.3},{ty+11}', SCARF[0]); s.line(K, f'{tx-3-w*1.1},{ty+9.4} {tx+1.6-w*1.1},{ty+9.2}', '#8a4a3c'); L.append(s)
     # 脸：木头上长出来的。眉棱是一道翻起来的树皮，眼窝陷进去，腮上两块橙色的地衣，嘴是一道裂
     h = ly(); h.a |= s.a & (np.mgrid[0:68, 0:80][0] < Y+7) & H; h.rgb[h.a] = s.rgb[h.a]; F = h.a.copy()
-    h.cut(F, f'{X-3},{Y-2.8} {X+1},{Y-3.8} {X+7},{Y-3} {X+6.8},{Y+.6} {X+2},{Y+1} {X-2.6},{Y+.4}', WOOD[2]); h.cut(F, f'{X-4},{Y-3} {X},{Y-4.8} {X+7},{Y-4} {X+7},{Y-2.6} {X+1},{Y-3} {X-3.4},{Y-1.8}', WOOD[4]); h.cut(F, f'{X-4.4},{Y+1.2} {X-2},{Y+.8} {X-1},{Y+2.4} {X-2.4},{Y+3.8} {X-4.4},{Y+3.2}', LICH[1]); h.cut(F, f'{X-3.8},{Y+1.4} {X-2.4},{Y+1.2} {X-2.2},{Y+2.2} {X-3.4},{Y+2.6}', LICH[2]); h.cut(F, f'{X+5.4},{Y+1.4} {X+7},{Y+1.2} {X+7},{Y+3.4} {X+5.6},{Y+3.2}', LICH[1])
-    h.cut(F, f'{X+1},{Y-.6} {X+2.6},{Y-1} {X+3.6},{Y+1.6} {X+2.4},{Y+2.6} {X+.8},{Y+1.8}', WOOD[5]); h.line(F, f'{X+.8},{Y+2.4} {X+3},{Y+2.8}', WOOD[2])                                              # 一个小树节当鼻子
-    x, y = int(round(X)), int(round(Y)); W, D = '#f6ead2', '#2a1a18'; e = p['eyes']
-    for i in (x-2, x+4):
-        if e == 'o': h.px(i, y-2, 'ww/wd/wd' if p['gaze'] > 0 else 'ww/dw/dw', {'w': W, 'd': D})
-        if e == '-': h.px(i, y-1, 'dd', {'d': D})
-        if e == 'u': h.px(i, y-2, 'wd/ww', {'w': W, 'd': D})
-        if e == 's': h.px(i, y-1, 'dd/wd', {'w': W, 'd': D})
+    C = lambda z, c: h.cut(F, ' '.join('%.2f,%.2f' % (X+float(a), Y+float(b)) for a, b in (t.split(',') for t in z.split())), c); N_ = lambda z, c: h.line(F, ' '.join('%.2f,%.2f' % (X+float(a), Y+float(b)) for a, b in (t.split(',') for t in z.split())), c)
+    C('-1.4,-8 1.4,-8.4 2,-5.4 1.4,-3.6 -.6,-3.6 -1.8,-5.4', WOOD[4]); N_('-2.8,-8 -3.4,-5.6 -2.6,-3.8', WOOD[2]); N_('3.4,-8 3,-5.8 4,-4.2', WOOD[2]); N_('-5.6,-5 -5.6,-1 -5,4', WOOD[1])                  # 顺着额头往下的木纹，到眉棱那儿分开
+    C('-3.6,-2.6 1,-2.4 7,-2.6 7,1.2 2.6,.8 -3.4,1.2', WOOD[2]); C('-4.4,-2.6 -2.6,-4 .4,-3.6 1.2,-2.6 3.4,-3.8 7,-3.4 7,-2.6 1.4,-2.2 -3.6,-2.2', WOOD[5])                                               # 浅眼窝，上头翻起来的一道树皮接着光
+    C('-5,1.4 -2.4,1 -1,2.6 -1.8,5 -4.6,4.8', WOOD[4]); C('-4.6,1.4 -2.2,1.4 -2,3.6 -4.4,3.8', LICH[1]); C('-4.4,1.4 -3,1.4 -3,2.4 -4.4,2.4', LICH[2]); C('5.4,1.6 7,1.4 7,3.4 5.6,3.2', LICH[1])        # 近的那边腮鼓着，两块橙色地衣
+    N_('-.6,6.4 2.4,7 5,6.2', WOOD[2])
+    x, y = int(round(X)), int(round(Y)); W, D = '#f0e2c6', '#2a1a18'; e = p['eyes']; K_ = {'w': W, 'd': D, 'k': WOOD[1], 'm': '#5a3f38', 'l': WOOD[4]}
+    h.px(x+1, y-1, '.a./aab/aab/cdb', {'a': WOOD[5], 'b': WOOD[3], 'c': WOOD[2], 'd': WOOD[1]})      # 一个圆树节当鼻子：左边接着光，右边和底下沉下去
+    for i in (x-2, x+4):                                                                          # 上眼皮压一道，比原来多一格厚
+        g = p['gaze'] > 0; r = {'o': 'kk/ww/wd/wd' if g else 'kk/ww/dw/dw', '-': '../../mm/ll', 'u': 'kk/wd/ww/ll', 's': '../kk/wd/ll', '>': None, '^': None}[e]
+        if r: h.px(i, y-3, r, K_)
         if e == '>': h.px(i, y-2, 'd./.d/d.' if i < x else '.d/d./.d', {'d': D})
         if e == '^': h.px(i, y-2, '.d./d.d', {'d': D})
     if p['mouth'] == 1: h.px(x+1, y+4, 'ddd/.d.', {'d': '#5a2c26'})
@@ -371,7 +382,7 @@ CUI = [ # 0～3 啃叶子　4～11 喝水、鼓、喷、抹嘴　12 13 转过头
     dict(near=((37, 50.6), (45.6, 46.4)), item='bowl', head=(40.6, 35.4), lean=1, puff=.1, mouth=2, eyes='-', spray=2.2, leaf=-.8), dict(near=((38.4, 50), (46.4, 39)), item=None, head=(39, 35.4), mouth=0, eyes='^', leaf=.4),
     dict(turn=1, gaze=0, near=((37, 50.6), (45.6, 46.4)), item='bowl', head=(37.6, 34.8), mouth=3, eyes='O', leaf=.8, lean=-.4), dict(turn=2, near=((37, 50.6), (45.6, 46.4)), item='bowl', head=(36, 34.8), mouth=0, eyes='s', leaf=-1.2, lean=-1)]
 # ═════ 鼾叔：一只坐着就睡着的陆龟。打盹的时候头一点点缩回壳里，帽子就搁在壳沿上；惊醒了脖子一下子伸得老长
-SHEL = ramp(134, .036, [.33, .41, .49, .58, .67, .75], -34); SKIN = ramp(74, .036, [.42, .51, .60, .69, .77, .84], 4); PLAS = ramp(72, .054, [.48, .57, .66, .75, .82], 8); SASH = ramp(132, .040, [.34, .43, .52, .60], -16)
+SHEL = ramp(134, .036, [.33, .41, .49, .58, .67, .75], -34); SKIN = ramp(60, .046, [.42, .51, .60, .69, .77, .84], 10); PLAS = ramp(72, .054, [.48, .57, .66, .75, .82], 8); SASH = ramp(132, .040, [.34, .43, .52, .60], -16)
 HOLD = (49, 46)                                                              # 线拴在这根手指上：pickings.json 的 hand [13, -17]，这只手哪一格都不许离开
 def han(p=None):
     p = {**dict(head=(44, 37), tilt=0, eyes='-', gaze=1, mouth=0, hat=0, turn=0, breath=0, far=((45, 51), (51, 47.4)), point=0, hop=0), **(p or {})}
@@ -423,7 +434,7 @@ HAN = [ # 0～3 打盹，头一点一点　4 5 一沉　6 惊醒　7 回头　8 
 HIDE = ramp(44, .034, [.37, .46, .55, .64, .73, .81], 26); PINK = ramp(30, .060, [.46, .56, .66], 14); APRON = ramp(128, .038, [.30, .37, .45, .53, .61], -30); MUD = ramp(42, .042, [.30, .37, .45, .53], 14); CLAW = ramp(80, .040, [.62, .74, .85])
 PLUGS = True                                                                 # 关掉就是没塞布的那一套：上头不吼了以后换
 def tao(p=None):
-    p = {**dict(head=(42, 31), tilt=24, lean=0, dip=0, ears=(-8, 6), eyes='o', gaze=1, lamp=1, mouth=0, pole=(59, 38, 90), hands=(7, 0), load=0, back=0, near=None, far=None, mud=0, pile=0, air=(), sit=0, pull=0, cup=None, tongue=0, tail=0), **(p or {})}
+    p = {**dict(head=(42, 31), tilt=24, lean=0, dip=0, ears=(-8, 6), eyes='o', gaze=1, lamp=1, mouth=0, pole=(59, 38, 90), hands=(7, 0), load=0, back=0, near=None, far=None, mud=0, pile=0, air=(), sit=0, pull=0, cup=None, tongue=0, tail=0, turn=0), **(p or {})}
     X, Y = p['head']; b, d = p['lean'], p['dip']; th = p['tilt']; L = []; ly = lambda: S(80, 68); r3 = lambda q: rot(q, th, X, Y); sit = p['sit']
     def on(t): c = p['pole']; a = np.radians(c[2]); return c[0]+np.cos(a)*t, c[1]+np.sin(a)*t
     def hand(s, x, y, R, dn=1):                                                                          # 掌厚，三根大爪子扣下来
@@ -477,6 +488,7 @@ def tao(p=None):
     h.cut(H, r3(f'{X+13},{Y+.6} {X+15.4},{Y+1.2} {X+15.4},{Y+4.2} {X+13.4},{Y+4}'), PINK[1]); h.cut(H, r3(f'{X-1},{Y+2.6} {X+3},{Y+1.8} {X+8},{Y+3} {X+4},{Y+4.8} {X},{Y+5}'), HIDE[2]); h.line(H, r3(f'{X+4},{Y-3.4} {X+8},{Y-.4} {X+12},{Y+1.2}'), HIDE[5]); h.line(H, r3(f'{X+14.4},{Y+2.4} {X+15},{Y+2.6}'), '#5a2c2a')
     if p['mouth']: h.cut(H, r3(f'{X+13.6},{Y+4} {X+9},{Y+3.4} {X+7},{Y+4} {X+9.6},{Y+5.4} {X+13},{Y+5.4}'), '#4a2620')
     else: h.line(H, r3(f'{X+13},{Y+4.2} {X+8},{Y+4} {X+5},{Y+3.4}'), '#6a4038')
+    if p['mouth'] > 1: g_ = p['mouth']; v(h, r3(f'{X+3},{Y+4.6} {X+12.6},{Y+4.6} {X+12.4},{Y+5.8+g_} {X+8},{Y+6.8+g_} {X+2.6},{Y+6.6}'), HIDE[:4], 2); h.fill(h.blob(r3(f'{X+5},{Y+4} {X+13.6},{Y+4} {X+11.6},{Y+4.6+g_} {X+7.4},{Y+5.4+g_}')), '#4a2620'); h.line(h.a, r3(f'{X+7.6},{Y+4.6+g_} {X+10.6},{Y+4.4+g_}'), '#b4645a')      # 说话：长嘴张开
     if p['tongue']: h.line(h.a, r3(f'{X+13},{Y+4.6} {X+15},{Y+6.6} {X+15.4},{Y+6.6+p["tongue"]}'), '#c0706a')
     u_, w_ = (int(float(k)) for k in r3(f'{X+4},{Y-.6}').split(',')); z = {'w': '#f6e8c8', 'd': '#241614', 'l': HIDE[4]}
     h.px(u_-1, w_-1, {'-': 'lll/ddd', 'o': 'lll/wdd/wdd', 'u': 'wdd/www/lll', 'O': 'wdd/wdd/www'}[p['eyes']] if p['gaze'] == 1 else {'-': 'lll/ddd', 'o': 'lll/ddw/ddw', 'u': 'ddw/www/lll', 'O': 'ddw/ddw/www'}[p['eyes']], z)
@@ -486,6 +498,8 @@ def tao(p=None):
     L.append(g); e = ly(); q = [float(k) for k in r3(f'{X-3.4},{Y-2.8}').split(',')]; c = ear(e, *q, p['ears'][0]-30, HIDE)
     if not p['pull']: wad(e, *c)
     h.cast(e.a, HIDE[1], 0, 1); L.append(e)
+    if p['turn']:                                                                                     # 扭头朝身后看：头、灯、两只耳朵一起左右翻过来，脖子不动
+        for z in L[-4:]: t = int(round(X*2))-3; src = np.clip(t-np.arange(80), 0, 79); z.a = z.a[:, src]; z.rgb = z.rgb[:, src]
     if p['mud']:                                                                                      # 一坨泥糊在头顶，灯也埋了，顺着脸往下淌
         s = ly(); k = p['mud']; M = v(s, r3(f'{X-6.4},{Y-1} {X-6},{Y-6} {X-2},{Y-9.6*k} {X+3},{Y-9*k} {X+7},{Y-5} {X+7.6},{Y-1.4} {X+6.4},{Y-1} {X+5},{Y-2.6} {X+1},{Y-3} {X-1.6},{Y+2.6*k} {X-3},{Y-1.6} {X-5},{Y+1}'), MUD, 5); s.cut(M, r3(f'{X-1},{Y-8*k} {X+3},{Y-7.4*k} {X+2},{Y-5.6} {X-1},{Y-6}'), MUD[3]); L.append(s)
     if p['cup']: s = ly(); x, y = p['cup']; m = v(s, f'{x-3.4},{y-5.4}! {x+3.6},{y-5.4}! {x+4.4},{y-2} {x+2.6},{y+1.6}! {x-1.8},{y+1.6}! {x-4},{y-2}', JARC, 4, light=(.42, -.72)); s.line(m, f'{x-2.6},{y-4.8} {x+3},{y-4.8}', '#4a2620'); L.append(s)
@@ -700,7 +714,7 @@ def hay(s, x, y, w, h, k=1):
     v(s, f'{x-w},{y+h} {x-w*.7},{y+h*.2} {x-w*.1},{y-h*.5} {x+w*.6},{y+h*.1} {x+w},{y+h}', HAY, 4, light=(.4, -.75))
     for a, b, c, e, r in ((-.9, .9, -1.25, .3, 1), (-.5, .2, -.9, -.6, 3), (0, 0, .2, -1.1, 3), (.4, .3, .95, -.5, 4), (.7, .8, 1.35, .5, 2), (-.3, .6, .3, .1, 1), (.1, .8, .7, .4, 1), (-.7, .7, -.2, .4, 3)): lm(s, f'{x+w*a},{y+h*b},.7 {x+w*(a+c)/2},{y+h*(b+e)/2-.4*k},.7 {x+w*c},{y+h*e},.6', [HAY[r]]*3, 1)
 def dian(p=None):
-    p = {**dict(head=(37, 27), tilt=0, lean=0, dy=0, near=None, far=None, chew=0, shut=0, back=0, hold=0, fly=None, mouth=0, sway=0, heap=1), **(p or {})}
+    p = {**dict(head=(37, 27), tilt=0, lean=0, dy=0, near=None, far=None, chew=0, shut=0, back=0, hold=0, fly=None, mouth=0, sway=0, heap=1, seed=0), **(p or {})}
     L = []; ly = lambda: S(80, 68); X, Y = p['head']; b = p['lean']; d = p['dy']; w = p['sway']; th = p['tilt']; r3 = lambda q: rot(q, th, X, Y)
     def paw(s, x, y, R, a=0):
         for g in (-46, 0, 44): c, z = np.cos(np.radians(g+a)), np.sin(np.radians(g+a)); lm(s, f'{x},{y},1 {x+c*2.9},{y+z*2.9},.9', R, 2)
@@ -738,6 +752,7 @@ def dian(p=None):
     L += hs
     if p['heap']: s = ly(); hay(s, 53, 57.4, 9.4, 6); s.erase(np.arange(68)[:, None]+np.zeros((68, 80), int) > 63); L.append(s)
     if p['hold']: s = ly(); q = p['near']; hay(s, q[0]+2.6, q[1]-3.6, 7.6*p['hold'], 6, 0); L.append(s)
+    if p['seed']: s = ly(); x, y = p['near']; v(s, f'{x-.6},{y-4} {x+1},{y-7} {x+3.4},{y-7.4} {x+4.6},{y-5} {x+3.4},{y-1.8} {x+.6},{y-1.4}', [HAY[1], HAY[2], HAY[4]], 2); s.line(s.a, f'{x+1},{y-3} {x+2.6},{y-6}', HAY[0]); L.append(s)      # 指头捏着一粒谷
     if p['near']: L.append(armof((31.6+b, 41+d), p['near'], 1, HAM, HAM[0]))
     else:                                                                                              # 叉着腰：胳膊肘往后撑出去
         s = ly(); arm(s, f'{30.6+b},{40.6+d},3.4 {22.6+b*.6-w*.3},{45+d},2.8 {29.4+b*.4},{49.6+d*.6},1.8', HAM, 4, sh=HAM[0]); paw(s, 29.8+b*.4, 49.6+d*.6, PAW, 20); L.append(s)
@@ -783,7 +798,7 @@ def shingle(s, pts, rows, inside, l, w, tone):
 REST = ((27, 54), (16.6, 53), (10.6, 44), (12.4, 32.6), (18.6, 24)); LAX = ((18.6, 24), (23, 18.4), (28, 21.6), (27.6, 32))
 UPT = ((27.6, 51), (18, 53), (11.4, 46), (12, 35), (17.4, 27)); UPL = ((17.4, 27), (21, 20.4), (26.4, 22.4), (26.4, 32))
 def bian(p=None):
-    p = {**dict(sit=1, head=(43, 31), tilt=8, lean=0, dy=0, tail=REST, lash=LAX, shut=0, tongue=0, feet=((33, 0), (39, 0)), pop=0, ball=0, flip=0, hands=0), **(p or {})}
+    p = {**dict(sit=1, head=(43, 31), tilt=8, lean=0, dy=0, tail=REST, lash=LAX, shut=0, tongue=0, feet=((33, 0), (39, 0)), pop=0, ball=0, flip=0, hands=0, mouth=0, point=None), **(p or {})}
     L = []; ly = lambda: S(80, 68); X, Y = p['head']; b = p['lean']; d = p['dy']; r3 = lambda q: rot(q, p['tilt'], X, Y)
     def tail():
         s = ly(); T = p['tail']; W = (4.2, 3.7, 3, 2.3, 1.5); pts = ' '.join(f'{x},{y},{w}' for (x, y), w in zip(T, W)); lm(s, pts, SCL[:4], 4); rings(s, pts, (1, .86, .72, .57, .41, .24, .06), lambda i: 3)      # 尾巴：一节套一节的箍，从梢往根画
@@ -816,6 +831,7 @@ def bian(p=None):
         # 头：尖尖一个长嘴，头顶的鳞一直盖到眉毛；脖子上一条旧围巾
         s = ly(); lm(s, f'{39+b},{37+d},4.6 {(40+b+X)/2},{(36+d+Y)/2},4.2 {X-1},{Y+1},4', PSK, 5); L.append(s); h = ly()
         if p['tongue']: q = p['tongue']; lm(h, r3(f'{X+12},{Y+3.4},.7 {X+14+q*2},{Y+4.4+q},.7 {X+14.6+q*3},{Y+7+q*2},.7'), ['#a85a54', '#c4746a'], 1)
+        if p['mouth']: g_ = p['mouth']; v(h, r3(f'{X+.6},{Y+3.6} {X+6},{Y+4.4} {X+10.6},{Y+4+g_} {X+10},{Y+5.8+g_} {X+5},{Y+7+g_*.6} {X},{Y+6.4}'), PSK[1:], 2); h.fill(h.blob(r3(f'{X+2},{Y+3.6} {X+11},{Y+3.4} {X+10},{Y+4.2+g_} {X+5},{Y+5.2+g_*.6}')), '#4a221e'); h.line(h.a, r3(f'{X+4.6},{Y+4.6+g_*.5} {X+8.4},{Y+4+g_*.8}'), '#b4645a')      # 说话：长嘴底下张开一道
         H = v(h, r3(f'{X-7},{Y+1.6} {X-6},{Y-4} {X-1},{Y-6.6} {X+4},{Y-4.8} {X+9},{Y-.4} {X+13},{Y+2.4} {X+12.4},{Y+4.4} {X+6},{Y+5.4} {X},{Y+6} {X-5},{Y+5}'), PSK, 6, sh=SCL[0], bias=.02)
         ex, ey = (int(round(float(q))) for q in r3(f'{X+2.4},{Y+.2}').split(',')); h.px(ex-1, ey-1, '.kk/kwk/.kk' if not p['shut'] else '.../kkk/...', {'k': '#2a1814', 'w': '#ffeccc'})
         h.line(H, r3(f'{X+11.4},{Y+3.8} {X+6},{Y+4} {X+2.4},{Y+3.4}'), PSK[0]); h.line(H, r3(f'{X+12},{Y+2.2} {X+12.4},{Y+2.6}'), SCL[1]); h.cut(H, r3(f'{X-1.8},{Y+1} {X-.4},{Y+.4} {X},{Y+2.4} {X-1.4},{Y+3.2}'), PSK[1]); h.line(H, r3(f'{X+6},{Y-.8} {X+9.6},{Y+1.2}'), PSK[4])
@@ -825,7 +841,9 @@ def bian(p=None):
         for o_, R_ in ((2.4, PSK[:3]), (-1.4, PSK)): e_ = p.get('ear', 0); v(g, r3(f'{X-3+o_},{Y-4} {X-6+o_-e_},{Y-8} {X-6.4+o_-e_},{Y-11.6} {X-3.6+o_-e_*.6},{Y-10.4} {X-1+o_},{Y-4.8}'), R_, 2, sh=SCL[0])      # 两只竖着的长耳朵
         L += [h, k, g]
         # 两只手揣在胸前，长指甲搭在一起
-        s = ly(); q = p['hands']; arm(s, f'{40+b},{41+d},3 {39.4+b*.8},{47.6+d+q*.4},2.6 {46+b*.7},{47+d-q},1.7', PSK, 4, sh=PSK[0]); x, y = 46.8+b*.7, 46.6+d-q
+        if p['point']:                                                                                 # 往前指：胳膊肘坠着，小臂平着送出去，一根长指甲伸着，另两根蜷着
+            s = ly(); x, y = p['point']; arm(s, f'{40+b},{41+d},3 {42+b*.8},{48+d},2.7 {x},{y},1.8', PSK, 4, sh=PSK[0]); v(s, f'{x-1.6},{y-1.8} {x+1.4},{y-2} {x+2.6},{y+.2} {x+1},{y+2} {x-1.8},{y+1.6}', PSK, 2); lm(s, f'{x+1.6},{y-.8},1.1 {x+4.6},{y-1},.9 {x+7},{y-.4},.7', PSK[2:], 1, sh=PSK[0]); lm(s, f'{x+1.6},{y+1},.9 {x+3},{y+2},.8 {x+1.8},{y+3},.7', PSK[1:4], 1); L.append(s)
+        else: s = ly(); q = p['hands']; arm(s, f'{40+b},{41+d},3 {39.4+b*.8},{47.6+d+q*.4},2.6 {46+b*.7},{47+d-q},1.7', PSK, 4, sh=PSK[0]); x, y = 46.8+b*.7, 46.6+d-q
         v(s, f'{x-2},{y-1.6} {x+1},{y-1.8} {x+2},{y+.2} {x+.6},{y+1.8} {x-2},{y+1.4}', PSK, 2); [lm(s, f'{x+.8},{y+a*.8},.9 {x+3},{y+a+.2},.8 {x+4.2},{y+a+1.6},.7', PSK[2:], 1) for a in (-1.2, .8)]; L.append(s)
     if p['flip']:
         src = np.clip(72-np.arange(80), 0, 79); ok = (72-np.arange(80) >= 0)
@@ -1126,6 +1144,7 @@ def cong(p=None):
     if p['mouth']: m_ = f(6.4, 2.6); s.px(int(round(m_[0]))-1, int(round(m_[1])), '.kk/kkk', {'k': '#3a1d18'})
     b_ = f(5.4, 2); s.fill(s.limb(f'{b_[0]-.6},{b_[1]+1},4 {b_[0]+w*.3-.4},{b_[1]+7},1.6') & M, ONI[2])
     for i, (x, ln_, d_) in enumerate(((2.8, 3.6, -1.4), (4, 5.6, -.6), (5.4, 7, .2), (6.8, 5.8, .6), (8, 3.8, 1.2))): b0 = f(x, 2.2+(.5-abs(i-2)*.3)); lm(s, f'{b0[0]},{b0[1]},1.2 {b0[0]+d_*.7+w*.2},{b0[1]+ln_*.5},1 {b0[0]+d_+w*.4},{b0[1]+ln_*.86},.6', BRD[1:] if i % 2 == 0 else BRD[:4], 1)
+    if p['mouth'] == 2: m_ = f(6.2, 2.8); v(s, f'{m_[0]-2},{m_[1]-.4} {m_[0]+.4},{m_[1]-1} {m_[0]+2.4},{m_[1]-.2} {m_[0]+1.4},{m_[1]+2} {m_[0]-1},{m_[1]+2}', ['#2e1512', '#4a221e'], 1); s.line(s.a, f'{m_[0]-.4},{m_[1]+1.6} {m_[0]+1},{m_[1]+1.4}', '#b4645a')      # 说话：胡子中间张开一个口
     L.append(s); L.append(leg(0, RTS))
     L += [leaf(-1.6, 21, -14, -22, 1.8), leaf(1, 19, 4, 10, 1.7, '折'), leaf(-.2, 13, -40, -60, 1.4, '枯')]
     s = ly(); v(s, t([(-3.2, -9.6), (-3, -13.4), (0, -14.6), (3, -13.4), (3.2, -9.6), (0, -8.8)]), [ONI[2], ONI[3], ONI[4], ONI[5]], 2); s.line(s.a, t([(-1, -13.4), (-1, -9.6)]), ONI[2]); s.line(s.a, t([(1.4, -13.4), (1.6, -9.6)]), SCA[4]); L.append(s)      # 脖子：葱白，套在葱管外头

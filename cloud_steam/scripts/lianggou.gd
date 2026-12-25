@@ -17,6 +17,7 @@ const HANG := preload("res://scripts/hang.gd")
 const HANGING := "res://art/newlook/lianggou/踩上去会动"      # 吊桥、梯子、码头板的零件
 const LIFT := preload("res://scripts/lift.gd")
 const FLUFF := preload("res://scripts/fluff.gd")
+const WIND := preload("res://scripts/wind.gd")
 const SUNNY := ["天", "天_东", "高台", "尘河", "沙墙", "远山", "远山_东", "远山_集", "空气"]      # 镇上的背景里跟太阳画在一起的几层：要挪一起挪
 const DUSK := "res://data/maps/sand_lg_dusk.json"      # 傍晚，tools/lianggou_dusk.py 出的
 
@@ -167,6 +168,9 @@ var _dune: Array[Dictionary] = []    # 沙梁：[白天, 傍晚]
 var _way_mask: Node2D
 var _gusts := []                     # 布被风掀着，一拍一张表：[从哪列, 几列, 往下几像素]
 var _gust := 0
+var _side := 0                       # 大布的下沿这会儿往右偏几格
+const SIDE := {"most": 4.5, "period": 3.4, "bands": 6}      # 一阵大风最多偏几格；荡一个来回几秒；从上到下分几截偏
+const TASSEL := 12.0                  # 布下沿的穗子有几格长
 var _way_full := false
 
 func _build_way() -> void:
@@ -196,13 +200,23 @@ func _build_way() -> void:
 		var c: Dictionary = w.cloth
 		for k in int(c.beats): _gusts.append(_gust_at(c, int(q.at[0]), int(q.size[0]), k / float(c.beats)))
 
+## 第 n 列离杆子多远：杆子上 0，两根中间 1
+static func _free_at(c: Dictionary, x: float) -> float:
+	var free := 1.0
+	for p: float in c.hold: free = minf(free, absf(x - p) / 60.0)
+	return free
+
+## 整颗星球那一阵风（wind.gd）吹到大布这儿，下沿往右偏几格
+func _side_now() -> int:
+	var x: float = at.x + float(spec.way.ref[0]) + 240.0
+	return roundi(float(SIDE.most) * WIND.cloth(floorf(main.clock * 10.0 + 0.0001) * 0.1 - x / WIND.speed + 50.0, float(SIDE.period)) * WIND.still)
+
 ## 风吹到第 u 圈，布一列一列往下错几像素：杆子上不动，两根中间错得最多
 static func _gust_at(c: Dictionary, x0: int, wide: int, u: float) -> Array:
 	var out := []
 	for n in wide:
 		var x := x0 + n
-		var free := 1.0
-		for p: float in c.hold: free = minf(free, absf(x - p) / 60.0)
+		var free := _free_at(c, x)
 		var dy := roundi(2.2 * free * sin(TAU * (x / 150.0 - u)) + 0.9 * free * sin(TAU * (x / 61.0 - 2.0 * u)))
 		if out.is_empty() or out[-1][2] != dy: out.append([n, 1, dy])
 		else: out[-1][1] += 1
@@ -219,11 +233,31 @@ func _draw_cloth(i: Dictionary) -> void:
 		var wide: float = half[1] - x
 		var dx: float = half[2]
 		i.node.draw_texture_rect_region(i.tex, Rect2(x + dx, 0, wide, y0), Rect2(x, 0, wide, y0))
-		i.node.draw_texture_rect_region(i.tex, Rect2(x + dx, y0 + h, wide, i.size.y - y0 - h), Rect2(x, y0 + h, wide, i.size.y - y0 - h))
+		i.node.draw_texture_rect_region(i.tex, Rect2(x + dx, y0 + h + TASSEL, wide, i.size.y - y0 - h - TASSEL), Rect2(x, y0 + h + TASSEL, wide, i.size.y - y0 - h - TASSEL))
+		for b in int(SIDE.bands) + 1:        # 上沿不动，越往下错得越多，也越往右偏。最后多的一截是穗子，整截跟着布的下沿走
+			var top := roundf(h * b / float(SIDE.bands))
+			var low := roundf(h * (b + 1) / float(SIDE.bands)) if b < int(SIDE.bands) else h + TASSEL
+			for r: Array in _slid(b, i.q):
+				var from := maxf(float(r[0]), x)
+				var to := minf(float(r[0] + r[1]), float(half[1]))
+				if to <= from: continue
+				var y1 := roundf(top * (h + r[2]) / h)
+				var high := roundf(low * (h + r[2]) / h) - y1 if b < int(SIDE.bands) else TASSEL
+				i.node.draw_texture_rect_region(i.tex, Rect2(from + dx, y0 + y1, to - from, high), Rect2(from - r[3], y0 + top, to - from, low - top))
+
+## 这一拍、这么偏的时候，从上往下第 b 截：[从哪列, 几列, 往下几像素, 往右几格]。算过的留着
+var _slides := {}
+func _slid(b: int, q: Dictionary) -> Array:
+	var key := Vector3i(_gust, _side, b)
+	if not _slides.has(key):
+		var out := []
 		for r: Array in _gusts[_gust]:
-			var from := maxf(float(r[0]), x)
-			var to := minf(float(r[0] + r[1]), float(half[1]))
-			if to > from: i.node.draw_texture_rect_region(i.tex, Rect2(from + dx, y0, to - from, h + r[2]), Rect2(from, y0, to - from, h))      # 上沿不动，越往下错得越多
+			for n in range(r[0], r[0] + r[1]):
+				var s := roundi(_side * _free_at(spec.way.cloth, float(q.at[0]) + n) * minf(b / (float(SIDE.bands) - 1.0), 1.0))
+				if out.is_empty() or out[-1][2] != r[2] or out[-1][3] != s: out.append([n, 1, r[2], s])
+				else: out[-1][1] += 1
+		_slides[key] = out
+	return _slides[key]
 
 ## 岩石中间那个口子，往下一直开到街上，往右开过沟的边：镇上那一片全看得见
 func _draw_way_mouth() -> void:
@@ -263,6 +297,7 @@ func _posts(x: float) -> Vector2:
 
 func _show_way() -> void:
 	var turned := int(_t * 1000.0 / float(spec.way.cloth.ms)) % _gusts.size()
+	var side := _side_now()
 	var any := false
 	var u: Dictionary = spec.way.dune
 	var gone := _covered(u.gone)
@@ -293,10 +328,11 @@ func _show_way() -> void:
 			i.node.visible = cut > 0.0
 		else:
 			var apart := _posts(place(i, _cam).x - _cam.x)
-			if turned != _gust or apart != _apart:
+			if turned != _gust or side != _side or apart != _apart:
 				_apart = apart
 				i.node.queue_redraw()
 	_gust = turned
+	_side = side
 	_way_mask.visible = any
 	var full: bool = _out_mask.tex != null
 	if full != _way_full:                # 口子那张图来了、走了，跟着重画
@@ -507,14 +543,16 @@ static func _line(l: Array, x: float) -> float:
 
 ## 人的倒影：上下翻，竖着压到 0.8，一行一行错开几像素，比岸上暗一档。画在罩里头，坐标从罩的左上角算
 func _draw_mirror(k: String) -> void:
-	var w: Dictionary = spec.water
 	var node := _mirror[0 if k == "open" else 1]
 	var p: CharacterBody2D = main.player
 	var q: Vector2 = p.position - at
-	if p.carried or q.x < 990.0 or q.x > 1490.0 or q.y < 2130.0 or q.y > 2262.0: return
-	var s: Sprite2D = p.look.get("_spr")
-	if s == null or not s.visible: s = p.look.get("_fake")
-	if s == null or not s.visible or s.texture == null or s.centered: return
+	if p.carried or q.x < 930.0 or q.x > 1490.0 or q.y < 2130.0 or q.y > 2262.0: return
+	for part: String in ["_spr", "_fake"]:                      # 变到一半：还是她的那半截、已经是东西的那半截，两张都照
+		var s: Sprite2D = p.look.get(part)
+		if s != null and s.visible and s.texture != null and not s.centered: _mirror_one(k, node, s, q, p)
+
+func _mirror_one(k: String, node: Node2D, s: Sprite2D, q: Vector2, p: CharacterBody2D) -> void:
+	var w: Dictionary = spec.water
 	var from := s.region_rect if s.region_enabled else Rect2(Vector2.ZERO, s.texture.get_size())
 	var up: float = float(w.rise) if k == "shut" else 0.0
 	var line := roundf(_line(w.line, q.x) - up)

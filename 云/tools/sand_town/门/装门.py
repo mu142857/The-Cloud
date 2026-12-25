@@ -15,7 +15,7 @@ R=Path(__file__).resolve().parents[4]; ART_=R/'cloud_steam/art/newlook/areas'; O
 敞={'sand_huaishu/houses/pi':[(174,148,231,194)],'sand_huaishu/houses/liang':[(97,187,137,240)],'sand_yaopo/houses/peng':[(56,64,115,122)],'sand_ji_s3/houses/guan':[(26,59,53,118)],
    'sand_qu_s2/houses/gang':[(164,284,206,354)],'sand_qu_s3/houses/xie':[(71,67,93,124)]}
 凉沟={'sand_lg_kou/houses/cong':[74,34,102,88],'sand_lg_yao/houses/jie':[55,38,82,92],'sand_lg_yao/houses/lao':[87,38,114,92],'sand_lg_an/houses/quan':[58,31,86,88]}       # 屋外画在崖上，只有洞
-路口={'sand_zhenxi/沟里':dict(arch=[2,0,18,53],land=[0,0],wet=True),'sand_qu_x1/下西口':dict(arch=[0,0,18,53],land=[160,0],wet=True),
+路口={'sand_zhenxi/沟里':dict(arch=[2,0,18,53],land=[0,0],wet=True),'sand_qu_x1/下西口':dict(arch=[0,0,18,53],land=[8,0],wet=True),
      'sand_ji_x2/窖水路口':dict(arch=[2,0,13,50],land=[0,0],wet=True),'sand_qu_x1/窖水路口':dict(arch=[-20,0,14,46],land=[0,0],wet=True),
      'sand_zhenxi/车马店口':dict(arch=[23,0,9,40],land=[0,0]),'sand_qu_s1/上西口':dict(arch=[4,0,12,43],land=[0,0]),
      'sand_tukeng/坑壁梯顶':dict(arch=[2,0,19,26],land=[0,0],wet=True),'sand_qu_x3/岔渠口':dict(arch=[-9,0,17,28],land=[-14,0],wet=True)}

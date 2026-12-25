@@ -13,8 +13,10 @@ def 左上(b, l): q = next((q for q in fresh.walk(b, True)['layers'] if q['name'
 def 图(b, l):
     """[现在的图（要被抠的）, 抠之前的, 左上角]"""
     if (b, l) not in 图们:
-        f, 抠, 原 = S / f'art/newlook/areas/{b}/{l}.png', O / f'抠/{b}_{l}.png', O / f'原/{b}_{l}.png'; a = 读(f)
-        if 抠.exists() and 原.exists() and np.array_equal(a, 读(抠)): a = 读(原)
+        名 = f"{b}_{l.replace('/', '_')}.png"; f, 抠, 原 = S / f'art/newlook/areas/{b}/{l}.png', O / '抠' / 名, O / '原' / 名; a = 读(f)
+        if 抠.exists() and 原.exists():                              # 只看自己抠过的那些格：还是抠掉的样子，就把原来的填回去（别的地方照现在的，别人后来改过也留着）
+            k, y = 读(抠), 读(原)
+            if k.shape == a.shape == y.shape: m = (k != y).any(-1); a[m] = y[m] if m.any() and (a[m] == k[m]).all() else a[m]
         图们[b, l] = [a.copy(), a, 左上(b, l)]
     return 图们[b, l]
 先 = eval(re.search(r'^LAST = (\(.*?\))', (S / 'tools/lianggou_make.py').read_text(), re.M)[1])      # 和装图用的同一份次序
@@ -78,6 +80,32 @@ def 吊(名, 层, 哪, 挂, 响=None):
         g, at = 剪(取(哪, 框, 前='7_前排'), *框[:2]); h, w = g.shape[:2]; bits.append(dict(kind=法, cell=T.放(g), at=at, hold=拴, long=(at[0] + w if 法 == '叶' else at[1] + h) - 1 - 拴, period=秒, most=多, blow=风, late=round(.09 * i, 2), **({'sound': 响} if 响 else {})))
     件.append(dict(type='dangle', name=名, layer=层, bits=bits))
 f = lambda x, y, w, h: 沟框(x, y, x + w, y + h)
+许 = {}                                                              # 哪一块有意和原图差几格
+def 收(夹):
+    图_, 在 = T.拼(); O.mkdir(parents=True, exist_ok=True); [(O / d).mkdir(exist_ok=True) for d in ('抠', '原')]
+    for d in 件:
+        for g in d['bits']: g['cell'] = 在(g['cell'])
+        for q in d.get('dips', {}).values(): q['cells'] = [在(c) for c in q['cells']]
+        for g in d['bits']: g.update(eve=[在(c) for c in g['eve']]) if 'eve' in g else None
+        for q in (g['lamp'] for g in d['bits'] if 'lamp' in g):
+            if 'fire' in q: q['fire']['cells'] = [在(c) for c in q['fire']['cells']]; q['glow']['body'] = [在(c) for c in q['glow']['body']]
+            q['glow']['cells'] = [[在(c) for c in r] for r in q['glow']['cells']]
+    for k in [k for k, (新, 原, _) in 图们.items() if np.array_equal(新, 原)]: del 图们[k]      # 只看过、没抠的
+    for (b, l), (新, 原, at) in 图们.items():                       # 抠过的 + 停着的零件 = 原图，差一格都不许
+        o = 新.copy()
+        for d in 件:
+            for g in d['bits']:
+                if d.get('图层', d['layer']) != l or d.get('块') and b not in d['块']: continue
+                x, y, w, h = g['cell']; X, Y = g['at'][0] - at[0], g['at'][1] - at[1]; l0, t0, r0, d0 = max(X, 0), max(Y, 0), min(X + w, o.shape[1]), min(Y + h, o.shape[0])
+                if l0 < r0 and t0 < d0: s = 图_[y + t0 - Y:y + d0 - Y, x + l0 - X:x + r0 - X]; k = s[..., 3] > 0; o[t0:d0, l0:r0][k] = s[k]
+        错 = int((o != 原).any(-1).sum()); print(b, l, '抠掉', int((新 != 原).any(-1).sum()), '格；停着和原图差', 错); assert 错 == 许.get(b, 0) or '看' in sys.argv
+        名 = f"{b}_{l.replace('/', '_')}.png"; Image.fromarray(新).save(O / '抠' / 名, optimize=True); Image.fromarray(原).save(O / '原' / 名, optimize=True)
+    Image.fromarray(图_).save(O / '图.png', optimize=True)
+    (O / '件.json').write_text(json.dumps({'_说明': '云/tools/sand_town/擦过去/ 出的，别手改。坐标 = 镇坐标', 'corner': [0, 0], 'layers': sorted({d['layer'] for d in 件}), 'things': 件}, ensure_ascii=False, indent=1)); print(len(件), '件', sum(len(d['bits']) for d in 件), '样；图', 图_.shape)
+    if '装' in sys.argv:
+        t = S / f'art/newlook/踩上去会动/{夹}'; t.mkdir(parents=True, exist_ok=True); [(t / n).write_bytes((O / n).read_bytes()) for n in ('图.png', '件.json')]
+        for b, l in 图们: (S / f'art/newlook/areas/{b}/{l}.png').write_bytes((O / '抠' / f"{b}_{l.replace('/', '_')}.png").read_bytes())
+        print('装好了，要导入')
 # ---- 凉沟
 葱 = (.42, 3.6, .17, .9); 叶 = (.62, 3., .17, .7); 菜 = (.5, 2., .19, .5); 架 = (1.15, 3.6, .12, 1.3); 麦 = (.55, 3.6, .15, 1.2)      # 秒数、她带几格、停得多快、风里几格
 种('葱家顶的葱', 'main', '沟', 934 + G[1], [(沟框(a, 906, b, 934), (), *葱) for a, b in ((2306, 2342), (2342, 2380), (2380, 2422), (2422, 2480))])
@@ -95,22 +123,4 @@ for 名, 哪, b, 脚, 框们 in (('高粱杆_西', 's1', 'sand_qu_s1', 434, ((62
 # ---- 镇西
 种('坑里的高粱', 'cliff', '坑', AT['sand_zhenxi'][1] + 550, [(D('sand_zhenxi', 1806, 502, 1846, 550), (), .9, 4., .10, .4)], 坑秆色)
 吊('装车台的旗', 'lower', '台', [('叶', D('sand_zhenxi', 758, 314, 784, 341), AT['sand_zhenxi'][0] + 757, 1.0, 5., 2.4), ('叶', D('sand_zhenxi', 844, 310, 861, 344), AT['sand_zhenxi'][0] + 843, 1.35, 4.5, 1.8), ('叶', D('sand_zhenxi', 910, 318, 937, 339), AT['sand_zhenxi'][0] + 909, 1.1, 5., 2.2)])
-if __name__ == '__main__':
-    图_, 在 = T.拼(); O.mkdir(parents=True, exist_ok=True); [(O / d).mkdir(exist_ok=True) for d in ('抠', '原')]
-    for d in 件:
-        for g in d['bits']: g['cell'] = 在(g['cell'])
-    for (b, l), (新, 原, at) in 图们.items():                       # 抠过的 + 停着的零件 = 原图，差一格都不许
-        o = 新.copy()
-        for d in 件:
-            for g in d['bits']:
-                if (b, l) not in 块们['沟'] and d['layer'] != l or d['name'][:1] in '葱菜洗桥' and l != 'main': continue
-                x, y, w, h = g['cell']; X, Y = g['at'][0] - at[0], g['at'][1] - at[1]; l0, t0, r0, d0 = max(X, 0), max(Y, 0), min(X + w, o.shape[1]), min(Y + h, o.shape[0])
-                if l0 < r0 and t0 < d0: s = 图_[y + t0 - Y:y + d0 - Y, x + l0 - X:x + r0 - X]; k = s[..., 3] > 0; o[t0:d0, l0:r0][k] = s[k]
-        错 = int((o != 原).any(-1).sum()); print(b, l, '抠掉', int((新 != 原).any(-1).sum()), '格；停着和原图差', 错); assert 错 == 0 or '看' in sys.argv
-        Image.fromarray(新).save(O / f'抠/{b}_{l}.png', optimize=True); Image.fromarray(原).save(O / f'原/{b}_{l}.png', optimize=True)
-    Image.fromarray(图_).save(O / '图.png', optimize=True)
-    (O / '件.json').write_text(json.dumps({'_说明': '云/tools/sand_town/擦过去/出.py 出的，别手改。坐标 = 镇坐标', 'corner': [0, 0], 'layers': sorted({d['layer'] for d in 件}), 'things': 件}, ensure_ascii=False, indent=1)); print(len(件), '件', sum(len(d['bits']) for d in 件), '样；图', 图_.shape)
-    if '装' in sys.argv:
-        t = S / 'art/newlook/踩上去会动/擦过去'; t.mkdir(parents=True, exist_ok=True); [(t / n).write_bytes((O / n).read_bytes()) for n in ('图.png', '件.json')]
-        for b, l in 图们: (S / f'art/newlook/areas/{b}/{l}.png').write_bytes((O / f'抠/{b}_{l}.png').read_bytes())
-        print('装好了，要导入')
+if __name__ == '__main__': 收('擦过去')

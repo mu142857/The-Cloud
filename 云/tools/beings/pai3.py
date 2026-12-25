@@ -14,20 +14,31 @@ def toes(s, X, y, R, n=3, w=5.4):
 # ═════ 路人 07：灯笼果
 PAPER = kr(46, .054, [.29, .36, .43, .50, .57, .63], 18); BERRY = kr(37, .063, [.35, .43, .51, .58, .64], 16); BUN = kr(64, .066, [.36, .44, .53, .60, .66], 8); VEIN = kr(30, .050, [.33])[0]
 def leaf(s, pts, mid, dark=0): m = s.b(pts, LEAF if not dark else LEAF[:4], 3); s.ln(m, mid, LEAF[0] if dark else LEAF[1]); return m
+BER7 = kr(33, .070, [.32, .40, .47, .545, .615, .675], 18); INN = kr(56, .050, [.40, .49, .58, .66, .72], 14)      # 果子；壳的里子，比外头浅
 def berry(s, X, Y, e, f=1., mouth=0):
-    """果子脸，(X, Y) 是画布坐标"""
+    """一整颗果子，(X, Y) 是画布坐标。它是全身最亮的一块：左上一片反光，只有底边一圈沉下去。眼睛是两颗黑亮的豆，嘴是一小道，嘴角往上挑"""
     q = lambda t: ' '.join(','.join(['%.2f' % (X+float(z.rstrip('!').split(',')[0])*f), '%.2f' % (Y+float(z.rstrip('!').split(',')[1]))])+'!'*z.endswith('!') for z in t.split())
-    h = v(s, q('-6.4,.4 -5.4,-4 -1,-6.4 3.6,-5.4 6.2,-1.6 5.8,3 2.4,5.8 -2.6,5.6'), BERRY[1:], 6, light=UP, sh=PAPER[1])
-    s.line(h, q('-4,-4 -1,-5.6 2.4,-5'), BERRY[4]); s.line(h, q('-4,3.4 -2,5 1.6,5.2'), BERRY[1]); s.cut(h, q('2.4,.4 4.6,.6 4.8,2.4 2.8,2.8'), BERRY[4]); s.cut(h, q('-3.8,1 -1.6,.8 -1.4,2.8 -3.4,3'), kr(24, .080, [.50])[0])
-    if mouth: a, b = parse(q('1.4,3'))[0][0]; s.px(int(round(a)), int(round(b)), {1: 'aa', 2: 'aaa/.b.', 3: '.a./aaa/aba'}[mouth], {'a': PUP, 'b': kr(20, .08, [.42])[0]})
-    else: s.line(h, q('.4,3.2 2,3.8 3.6,3'), BERRY[0])
-    s.px(int(round(parse(q('1.4,.6'))[0][0][0])), int(round(parse(q('1.4,.6'))[0][0][1])), 'a', {'a': BERRY[1]})
-    for z in ('-1.6,-1.6', '3,-1.8'): a, b = parse(q(z))[0][0]; lk(s, a-.5, b-1, e, BERRY[3], BERRY[2])
-def guo_husk(s, hop=0, lean=0):
-    """纸壳：上头收尖，下摆五个尖角翘着，筋从蒂那儿散下来，中间敞着口"""
-    y = hop; m = s.b(f'22.6,{54+y}! 23.6,{47+y} 25.6,{40+y} 30,{35+y} 35,{32.6+y} 40.6,{34.4+y} 45,{39+y} 47.6,{45+y} 48,{51+y} 49.4,{56+y}! 45,{55.4+y} 41.6,{59+y}! 38,{56.4+y} 33.6,{59.6+y}! 30.4,{56.4+y} 26,{58.6+y}! 25.6,{55+y}', PAPER, 9)
-    for z in (f'34,{33.6+y} 28.4,{39+y} 25.6,{46+y} 24,{53+y}', f'34.6,{33.6+y} 30.6,{41+y} 29.6,{49+y} 27.4,{56.6+y}', f'35.4,{33.6+y} 33.8,{42+y} 33.6,{58+y}'): s.ln(m, z, PAPER[1])
-    s.ct(m, f'30.4,{38+y} 32.4,{37+y} 32,{43+y} 30.8,{50+y} 29.6,{49+y}', PAPER[4]); s.ct(m, f'26.6,{42+y} 28,{41+y} 27,{47+y} 25.6,{50+y}', PAPER[4]); s.ct(m, f'41.6,{57+y} 45,{54+y} 48,{54.6+y} 49,{56+y} 45,{55.6+y}', PAPER[1]); return m
+    h = v(s, q('-8,.4 -6.8,-4.6 -2.4,-7.6 2.6,-7.4 6.8,-4.4 8,.6 6.4,5.2 2,7.6 -3,7.4 -6.8,4.8'), BER7[1:], 8, light=UP, sh=PAPER[0])
+    s.cut(h, q('-7.6,3.4 -4,5.6 0,6.4 4,5.8 7.6,2.8 6,7 0,8.6 -6,7'), BER7[1]); s.cut(h, q('-6,-2 -4.4,-5.4 -1,-6.6 1.4,-6 -1.4,-4.6 -3.4,-2.6 -4.6,-.4'), BER7[5])
+    a, b = parse(q('-3.4,-4.8'))[0][0]; s.px(int(round(a)), int(round(b)), '.a/a.', {'a': '#cf9a80'})
+    s.cut(h, q('-5.4,1.4 -3.4,1 -2.4,2.4 -3.4,3.8 -5.4,3.4'), kr(26, .088, [.53])[0]); y = int(round(Y-2))
+    for dx in (-1.4, 4.4):                                                                          # 豆眼
+        x = int(round(X+dx*f-.5)); s.px(x, y, {'o': 'gd/dd/dd', 'O': 'gdd/ddd/ddd', '-': '../../dd'}[e], {'g': '#d6b48c', 'd': PUP})
+        if e == '-': s.px(x-1, y+1, 'd..d', {'d': BER7[1]})
+    a, b = parse(q('1.8,3'))[0][0]; a, b = int(round(a)), int(round(b)); K_ = {'a': '#5a241e', 'b': '#8a3c30', 'l': BER7[4]}
+    s.px(a-1, b, {0: 'a..a/.aa./.ll.', 1: '.aaa/.lll', 2: '.aa./.ab./.ll.', 3: '.aa./aaaa/.bb.'}[mouth], K_)
+def petal(s, pts, vein, R, sh=None):
+    """翻下来的一瓣壳：里子朝外，中间一道筋，尖儿往外翘，背光那半边沉"""
+    m = s.b(pts, R, 3, sh=sh); s.ln(m, vein, R[1]); return m
+def guo_back(s, y):
+    """壳的后半边：罩在果子背后，鼓着，几道棱从蒂那儿下来，每一瓣中间亮、两边沉"""
+    m = s.b(f'25,{54+y} 23.4,{48+y} 25,{40.6+y} 29.4,{35+y} 35,{32.4+y} 41,{33.6+y} 46.4,{37.6+y} 49,{43.6+y} 48,{52+y} 40,{56+y} 31,{56.4+y}', PAPER[:5], 9)
+    s.ct(m, f'35,{33+y} 31,{37+y} 28.6,{43+y} 28.4,{52+y} 26.4,{52+y} 26.6,{43+y} 29.6,{37+y}', PAPER[1]); s.ln(m, f'34.4,{33.4+y} 29.2,{37.6+y} 26.2,{43+y} 26,{51+y}', PAPER[5]); s.ct(m, f'36,{33+y} 41,{34.6+y} 45,{38+y} 41,{36.4+y} 36.4,{35+y}', PAPER[4]); s.ln(m, f'36,{34+y} 34,{37+y} 32.6,{40+y}', PAPER[1]); return m
+def guo_front(s, y, b=0):
+    """敞开的三瓣搭在果子底下，像一圈翻领，瓣尖有长有短"""
+    petal(s, f'25.4,{46+y} 28.4,{49.6+y} 31.4,{53+y} 29.4,{56.4+y} 24.4,{58+y} 20.6,{57.4+y}! 23.4,{54+y} 23.6,{49.6+y}', f'26,{48+y} 27,{53+y} 22.6,{56.8+y}', INN[:4], PAPER[0])
+    petal(s, f'41.6,{53.6+y} 45.6,{51.4+y} 49,{47.4+y} 50,{51.4+y} 51.4,{55+y} 54,{57+y}! 48.6,{58+y} 43.6,{57+y}', f'48.4,{49.4+y} 48,{54+y} 52,{56.6+y}', INN[:4], PAPER[0])
+    petal(s, f'29.4,{51.4+y} 35,{54+y} 41,{54+y} 44.4,{52.4+y} 43,{56.6+y} 39,{58.4+y} 36.4,{61+y}! 33.6,{58.6+y} 30,{56.4+y}', f'36.6,{54.6+y} 36.4,{59+y}', INN, PAPER[0])
 def guo_stem(s, y, up=0):
     s.lb(f'35,{34+y},1.5 34.6,{31+y},1.2 35.2,{28.4+y},1', LEAF, 2)
     if up == 2: leaf(s, f'34.8,{30+y} 30.8,{27+y} 29.4,{21+y} 31.2,{16.6+y}! 34.2,{21+y} 35.6,{26.4+y}', f'34.6,{29+y} 31.6,{19+y}', 1); leaf(s, f'35.4,{30+y} 36.8,{24+y} 40,{19+y} 43,{16.6+y}! 42.6,{22+y} 39.4,{27+y}', f'36,{29+y} 42,{18.4+y}')
@@ -44,20 +55,25 @@ def sleeve(s, x, y, R, to=None, w=1.9, sh=None, k=None):
     H = to or {0: (a+4.6+d, b+4.4), 1: (a+9.6, b+2.6), 2: (a+11.4, b+3), 3: (a+5.4, b-5), 4: (a+7.4, b+.6)}[k]; e = ((a+H[0])/2+(1.8 if k == 3 else -.6), max(b, H[1])+2.6-(k == 3)*1.4)
     ARMS.append([(a, b), e, H]); lm(s, f'{a},{b},{w+.3} {(a+e[0])/2},{(b+e[1])/2},{w} {e[0]},{e[1]},{w-.4}', R, 3, sh=sh); lm(s, f'{e[0]},{e[1]},{w-.3} {H[0]},{H[1]},{w-.8}', R[1:], 2, sh=sh)
     v(s, f'{H[0]-1.2},{H[1]-1} {H[0]+1},{H[1]-1.8} {H[0]+2.6},{H[1]-.2} {H[0]+1.6},{H[1]+1.6} {H[0]-.8},{H[1]+1.4}', R[1:], 2, light=UP); s.px(int(round(H[0]+.6)), int(round(H[1]-2)), 'a', {'a': R[-1]}); return H
+def shin7(s, hx, hy, X, Y, R, sh=None):
+    """短腿：大腿圆，膝盖往前顶一点，小腿收细，脚腕子最细，脚背鼓着"""
+    a, b = s.at(hx, hy); y = 63-Y; kx, ky = (a+X)/2+1.6, (b+y)/2-.2; lm(s, f'{a},{b},2.7 {kx},{ky},2.2', R, 3, sh=sh); lm(s, f'{kx},{ky},2.1 {(kx+X)/2-.2},{(ky+y)/2-.4},1.7 {X-.2},{y-2},1.1', R, 2); s.line(s.a, f'{kx-.4},{ky-1.4} {kx+1.2},{ky-.8}', R[-1])
+    v(s, f'{X-1.7},{y+.4}! {X-1.6},{y-1.6} {X+.4},{y-2.6} {X+2.8},{y-1.6} {X+3.8},{y+.4}!', R[1:], 2, light=UP, sh=R[0]); s.line(s.a, f'{X-1.4},{y} {X+3.6},{y}', R[1]); s.px(int(round(X+2.4)), int(y)-1, 'a.a', {'a': R[1]})
+def sleeve7(s, x, y, R, to=None, sh=None, k=None):
+    """手和肘的位置跟 sleeve 一样，画的是有腕子有掌的一条"""
+    a, b = s.at(x, y); d = 0 if s.p['ph'] is None else np.sin(s.p['ph']/8*2*np.pi)*1.4; k = s.p['arm'] if k is None else k
+    H = to or {0: (a+4.6+d, b+4.4), 1: (a+9.6, b+2.6), 2: (a+11.4, b+3), 3: (a+5.4, b-5), 4: (a+7.4, b+.6)}[k]; e = ((a+H[0])/2+(1.8 if k == 3 else -.6), max(b, H[1])+2.6-(k == 3)*1.4); limb7(s, (a, b), e, H, R, 1.7, sh, fingers=2); return H
 def guo(s):
     d = s.p.get('do'); ph = s.p['ph']; hop = 0 if ph is None else -1.2*abs(np.sin(ph/8*2*np.pi)); b = s.p['bk']
-    X, h = gait(s, 32, .5); shin(s, 33, 55+hop, X, h, BERRY[:4], PAPER[0]); X, h = gait(s, 39, 0); shin(s, 39, 55+hop, X, h, BERRY, PAPER[0])
-    m = guo_husk(s, hop); guo_stem(s, hop)
-    x, y = s.at(40.6-b*3.4, 46.4+hop); s.ct(m, f'{33.6-b*3},{46.6+hop} {35.4-b*3},{41+hop} {40-b*3},{39+hop} {45.4-b*2},{41+hop} 47.4,{47+hop} 46,{51.4+hop} 40.6,{52.8+hop} {35.6-b*3},{51+hop}', PAPER[1])
-    berry(s, x+.4, y, '-' if d == 2 else s.p['e'], face_f(b), mouth={1: 3, 2: 1}.get(d, 0))
-    s.ln(None, f'{34-b*3},{48+hop} {35.4-b*3},{42+hop} {40-b*3},{39+hop} 45.4,{41.4+hop}', PAPER[5])                       # 壳口翻出来的一道亮边
-    if d: x, y = s.at(48.4, 50.6-(d == 1)*.6); bun(s, x, y, 1); sleeve(s, 40, 53, BERRY, to=(x-1.6, y+2.4), sh=BERRY[0], k=0); return
-    H = sleeve(s, 41, 52.6+hop, BERRY, sh=BERRY[0])
+    X, h = gait(s, 32, .5); shin7(s, 33, 55+hop, X, h, BERRY[:4], PAPER[0]); X, h = gait(s, 39, 0); shin7(s, 39, 55+hop, X, h, BERRY, PAPER[0])
+    guo_back(s, hop); guo_stem(s, hop); x, y = s.at(39.4-b*3.4, 45.4+hop)
+    berry(s, x, y, '-' if d == 2 else s.p['e'], face_f(b), mouth={1: 3, 2: 1}.get(d, 0)); guo_front(s, hop, b)
+    if d: x, y = s.at(48.4, 50.6-(d == 1)*.6); bun(s, x, y, 1); sleeve7(s, 41, 54, BERRY, to=(x-1.6, y+2.4), sh=BERRY[0], k=0); return
+    H = sleeve7(s, 43, 53+hop, BERRY, sh=PAPER[0])
     if s.p['arm'] in (0, 4): bun(s, H[0]+3, H[1]-1.6); s.px(int(round(H[0])), int(round(H[1])), 'aa', {'a': BERRY[3]})
 def guo_h(s, k):
-    shin(s, 33, 56, 32, 0, BERRY[:4], PAPER[0]); shin(s, 39, 56, 39, 0, BERRY, PAPER[0]); y = 0 if k else -1; m = guo_husk(s, y); guo_stem(s, y, k+1); x, q = s.at(41, 46.4+y)
-    s.ct(m, f'33.6,{46.6+y} 35.4,{41+y} 40,{39+y} 45.4,{41+y} 47.4,{47+y} 46,{51.4+y} 40.6,{52.8+y} 35.6,{51+y}', PAPER[1]); berry(s, x, q, 'O', mouth=3 if k else 2); s.ln(None, f'34,{48+y} 35.4,{42+y} 40,{39+y} 45.4,{41.4+y}', PAPER[5])
-    x, y = s.at(50.4, 52); bun(s, x, y, 1); sleeve(s, 41, 53.4, BERRY, to=(x-2.6, y+2), sh=BERRY[0], k=0)
+    shin7(s, 33, 56, 32, 0, BERRY[:4], PAPER[0]); shin7(s, 39, 56, 39, 0, BERRY, PAPER[0]); y = 0 if k else -1; guo_back(s, y); guo_stem(s, y, k+1); x, q = s.at(39.4, 45.4+y)
+    berry(s, x, q, 'O', mouth=3 if k else 2); guo_front(s, y); x, y = s.at(50.4, 52); bun(s, x, y, 1); sleeve7(s, 42, 54, BERRY, to=(x-2.6, y+2), sh=BERRY[0], k=0)
 
 # ═════ 石头：同一种岩，两个人。01 是立着的岩板，一层一层的纹斜着走；15 是驼背的大圆石，头长在胸前
 SAND = kr(50, .038, [.27, .33, .39, .45, .51, .57], 14); GREY = kr(38, .026, [.27, .33, .39, .45, .51, .56], 14); BUFFS = kr(52, .054, [.29, .35, .42, .48, .54, .60], 16); LICH = kr(92, .040, [.36, .43, .50, .56], 0); GAP = kr(30, .03, [.21])[0]
@@ -98,10 +114,16 @@ def shi(s):
         g = kr(70, .050, [.34, .44, .54, .62], 0); w = 1 if d == 1 else 0; s.lb(f'28.4,43,1.3 {24.6+w*1.6},40.6,1.3', g, 2, GAP); s.b(f'{25.6+w*2},38.4 {22+w*2},38 {19.6+w*2},40 {21.6+w*2},41.8 {25.4+w*2},41.8', g, 2); x, y = s.at(22.6+w*2, 39.4); s.px(int(x), int(y), 'd', {'d': PUP})
         d == 2 and s.ln(None, '25.4,42 23.6,44.4', g[1])
     # 肩膀上架着一块，头是另外一块，两块之间有影子
-    chip(s, '25,30.6 30,27.6 38,27.4 45.4,29.4 48,33 46,36.4 40,34.6 33,36 27,34.6', SAND, 4, sh=GREY[1], lines=('31,35 32.4,31.6',), hi=('29,29 36,28.2 43,29.6',))
-    b = s.p['bk']; chip(s, HEAD1, GREY, 7, lines=('30.6,13 30,16 32,19 31,23',), hi=('30.6,14 35,12.2 38,13',)); beakface(s, I, 37.4-b*6.4, 19.6, GREY, s.p['e'], b)
-    s.ct(s.a, '27.6,17 30,15.6 31,18 29.4,20.4 27.4,20', LICH[2]); s.ct(s.a, '28,17.4 29.4,16.6 29.8,18', LICH[3]); [s.ln(None, f'{33+i*1.2},12 {33+i*2.2},{6.4+abs(i)*1.2}', LEAF[4-abs(i)]) for i in (-1, 0, 1, 2)]
-    stonearm(s, 45, 33.6, SAND, GAP)
+    if s.p['ph'] is not None:                                                                               # 走路：身子也是两块摞着的，上半块踩下去的时候往旁边错一格，再慢慢坐回来
+        c = int(round(44+1.6*(1+np.cos((s.p['ph']-1.3)/4*2*np.pi))/2)); o = int(round(K.wav(s, 1.4)*1.5))
+        for y in range(c+4 if o else 0): u = o if y < c-2 else int(round(o*(c+4-y)/6)); s.rgb[y] = np.roll(s.rgb[y], u, 0); s.a[y] = np.roll(s.a[y], u)
+        x0 = np.where(s.a[c])[0]; s.line(s.a, f'{x0[0]},{c-1} {x0[0]+6},{c-.6} {x0[0]+11},{c+1} {x0[-1]-8},{c} {x0[-1]},{c-1.4}', GREY[1])
+    with K.late(s, .5, K.wav(s, 2.2)*1.6):
+        chip(s, '25,30.6 30,27.6 38,27.4 45.4,29.4 48,33 46,36.4 40,34.6 33,36 27,34.6', SAND, 4, sh=GREY[1], lines=('31,35 32.4,31.6',), hi=('29,29 36,28.2 43,29.6',))
+    with K.late(s, 1.1, K.wav(s, 3)*2.):
+        b = s.p['bk']; chip(s, HEAD1, GREY, 7, lines=('30.6,13 30,16 32,19 31,23',), hi=('30.6,14 35,12.2 38,13',)); beakface(s, I, 37.4-b*6.4, 19.6, GREY, s.p['e'], b)
+        s.ct(s.a, '27.6,17 30,15.6 31,18 29.4,20.4 27.4,20', LICH[2]); s.ct(s.a, '28,17.4 29.4,16.6 29.8,18', LICH[3]); [s.ln(None, f'{33+i*1.2},12 {33+i*2.2},{6.4+abs(i)*1.2}', LEAF[4-abs(i)]) for i in (-1, 0, 1, 2)]
+    with K.late(s, .5, K.wav(s, 2.2)*1.6): stonearm(s, 45, 33.6, SAND, GAP)
 def rubble(s, L):
     for pts, R, ln, hi in L: chip(s, pts, R, 5, lines=ln, hi=hi)
 def shi_h(s, k):

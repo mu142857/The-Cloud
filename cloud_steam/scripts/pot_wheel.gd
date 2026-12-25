@@ -139,7 +139,8 @@ func _touching(dt: float) -> bool:
 	if _wait < STILL: return false
 	p.facing = 1
 	_near = _edge()
-	if p.look.has_method("hauling"): p.look.hauling(position + _near, 0.12)
+	if p.look.has_method("cupping"): p.look.cupping(position + _near)
+	elif p.look.has_method("hauling"): p.look.hauling(position + _near, 0.12)
 	clay.rest(dt, NUDGE)
 	return true
 
@@ -233,7 +234,8 @@ func _hands(dt: float) -> void:
 	_near = _near.lerp(l, k)
 	_far = _far.lerp(r, k)
 	var look: Node2D = main.player.look
-	if clay.state != CLAY.DONE and look.has_method("hauling"): look.hauling(position + _near, 0.55 if clay.push < 0 else 0.3 if clay.push == 0 else 0.12)
+	if clay.state != CLAY.DONE and look.has_method("cupping"): look.cupping(position + _near, int(clay.push))
+	elif clay.state != CLAY.DONE and look.has_method("hauling"): look.hauling(position + _near, 0.55 if clay.push < 0 else 0.3 if clay.push == 0 else 0.12)
 
 ## 满姨这会儿该是图里第几格：一直闭着眼；塌了睁一只眼，伸手，托住，放下，接着睡；转盘停了再睁开看看
 func _sleeper() -> int:

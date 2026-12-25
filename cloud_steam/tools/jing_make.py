@@ -279,6 +279,7 @@ REDO, REDONE = SRC / "前景/重画", {"货堆", "篷布_动", "前景_一筐瓜
     "翻倒的车_动", "水草_动", "近蕨_动", "风蚀石", "大叶_动", "陶管_动", "独轮车", "车轮", "龙舌兰", "前景_挂着的席子", "前景_辣椒蒜", "前景_伞"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
 TALL = {k: v for k, v in read(REDO / "补头尾/补头尾.json")["件"].items() if k in ("木柱_动", "窑口", "石拱", "滑轮架_动", "大风筝_动", "粗根")}      # 补了头尾的：照它的左上角和大小，露出来的高矮还是 edges() 算
 TALL |= {k: v for k, v in read(REDO / "第7轮.json")["件"].items() if k not in TALL}      # 第 7 轮连左右一起补了的，大小、左上角都变了
+TALL["风蚀石"] |= {"at": [4610, -1850]}      # sand-key 的 暗渠前景八处：往东让，沙筛放进来。傍晚那张跟着
 SWUNG = read(REDO / "会晃/会晃.json")      # 拆成零件图的 17 件（云/tools/sand_town/前景/会晃.py）：一件件各晃各的，怎么动是 sway.gd 现画，不再放七格
 LOOSE = {"翻倒的车", "水草", "近蕨"}      # 底边是散开的碎土，不是一刀平的：不用贴着屏幕边，换层时照样往下沉
 gone = {o for v in FRONT.values() for o in v}
@@ -385,13 +386,20 @@ def fresh_front():
     for n, dx in book["挪"].items():
         hit = [w for w in wide if "speed" in w and name_(w) == n.replace("_动", "")]; assert len(hit) == 2, (n, len(hit))      # 会晃的零件到后面才拆成 _动，这会儿还是整张；白天、傍晚各一条
         for w in hit: w["at"] = [w["at"][0] + dx, w["at"][1]]
-    for q in book["件"]:
-        if q["图"] in NOT_YET: continue
-        n = Path(q["图"]).stem; pic, _, size = put(d / q["图"], "前/" + n, False); assert size == q["size"], n
-        im = Image.open(moved.held(d / q["图"])).convert("RGBA"); assert set(im.getchannel("A").tobytes()) <= {0, 255}, n
-        wide.append({"look": "new"} | {k: v for k, v in q.items() if k not in ("图", "傍晚")} | {"pic": pic, "solid": solid(im, im.width)}); n_front += 1
-        pic_, _, size = put(d / q["傍晚"], "前/晚/" + n, False); assert size == q["size"], n
-        wide.append({"layer": q["layer"] + "_晚", "pic": pic_, "eve": True, "with": pic, "look": "new", "over": [q["over"][0], q["over"][1] + 1], **{k: q[k] for k in ("at", "size", "ref", "speed")}})
+    for d in (d, SRC / "前景/暗渠新"):                    # 后一夹是暗渠前景八处（sand-key）。会动/ = 会晃的（sand-touch 拆的，镇上六件、暗渠五样）：一件换掉同名的那条
+        book = read(d / "位置.json"); hung = {Path(q["图"]).stem.removesuffix("_动"): q for q in read(d / "会动/位置.json")["件"]}; assert set(hung) <= {Path(q["图"]).stem for q in book["件"]}
+        for q in book["件"]: fresh_one(d, hung.get(Path(q["图"]).stem, q))
+    assert not book["撤"]
+def fresh_one(d, q):
+    global n_front
+    if q["图"] in NOT_YET: return
+    n = Path(q["图"]).stem; pic, _, size = put(d / q["图"], "前/" + n, False); assert size == q.get("sheet", q["size"]), n
+    im = Image.open(moved.held(d / q["图"])).convert("RGBA"); assert set(im.getchannel("A").tobytes()) <= {0, 255}, n
+    body = np.concatenate([np.asarray(swing.pose(im, q["size"], q["hang"], flat=f)) for f in (-1, 0, 1)], 1) if "hang" in q else im
+    wide.append({"look": "new"} | {k: v for k, v in q.items() if k not in ("图", "傍晚")} | {"pic": pic, "solid": solid(body, q["size"][0])}); n_front += 1
+    if "傍晚" not in q: return
+    pic_, _, size = put(d / q["傍晚"], "前/晚/" + n, False); assert size == q.get("sheet", q["size"]), n
+    wide.append({"layer": q["layer"] + "_晚", "pic": pic_, "eve": True, "with": pic, "look": "new", "over": [q["over"][0], q["over"][1] + 1], **{k: q[k] for k in ("at", "size", "ref", "speed", "sheet", "hang") if k in q}})
 NOT_YET = ()                                         # 还没审过、先不接的
 q_ = read(SRC / "河床前景/位置.json")             # 冲下来的树干（sand-land）
 for n, to in (("冲下来的树干", "前/冲下来的树干"), ("晚_冲下来的树干", "前/晚/冲下来的树干")):
@@ -463,6 +471,12 @@ for n, p in ji.PIECE.items():
         **({"when": p["时"]} if p["时"] else {}), **({"dusk": tone} if tone else {}), **({"fades": SHOP[n]} if n in SHOP else {}), **({"stand": True} if p["层"] == "前排" and p["先后"] > 54 else {})})
     if (TENTS / f"{n}.png").exists():                              # 断开的帐篷排、矮了一截的风塔（sand-houses 照装着的这张改的，已经裁过边）
         im = Image.open(moved.held(TENTS / f"{n}.png")).convert("RGBA"); assert [*im.size] == wide[-1]["size"], n; save(im, f"新/集/{n}")
+FEET = SRC / "沙漠房子/待审/脚下"                       # 照游戏里那张（裁过边的）改的几处脚下（sand-houses）：街后、两堆菜筐，另添一截石墙尾
+for f in sorted((FEET / "jing").rglob("*.png")):
+    n = str(f.relative_to(FEET / "jing").with_suffix("")); q = next(w for w in wide if w["pic"] == f"res://art/jing/{n}.png"); im = Image.open(moved.held(f)).convert("RGBA"); assert [*im.size] == q["size"], n; save(im, n)
+for q in read(FEET / "件_加.json"):
+    pic, _, size = put(FEET / Path(q["pic"]).name, q["pic"][len("res://art/jing/"):-4], False); assert size == q["size"] and "res://" + pic[6:] == q["pic"], q
+    wide.insert(next(i for i, w in enumerate(wide) if w["pic"] == "res://art/jing/新/镇/街后.png") + 1, q | {"pic": pic})
 fresh_front()                                        # 前景_辣椒蒜 是上面这一段才加的，所以放在这儿
 # 昨天被偷光了货的摊子早上不来（sand-things 的 不出摊/，旗子归 law.gd 的 _late）。罐子摊借傍晚那张扎起来的棚；草席帘垫在檐棚底下。不写 when：晌午他还没来，这几样也还在
 for q in read(SRC / "不出摊/位置.json"):

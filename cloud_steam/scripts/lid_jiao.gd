@@ -108,7 +108,7 @@ func _glow() -> float:
 	var u: float = _cell * 0.1
 	var k: float = 0.8 + 0.14 * sin(u * 2.3) + 0.1 * sin(u * 5.9 + 1.0)
 	if fposmod(sin(floorf(u * 3.0) * 12.9898) * 43758.5453, 1.0) < 0.16: k -= 0.24
-	return k * float(spec.fire.dusk if main.part == "evening" else spec.fire.day)
+	return k * lerpf(float(spec.fire.day), float(spec.fire.dusk), main.air.dusk() if is_instance_valid(main.air) else 0.0)      # 跟着天光慢慢走，换段那一下不跳
 
 ## 贴着拱门底的一窝火光：两边低、中间高，上沿一格一格地舔。由外到里四层，越靠底越亮。底下多画一点，门槛在前头挡着
 const HEAT: Array[Color] = [Color(0.10, 0.03, 0.01), Color(0.24, 0.07, 0.015), Color(0.30, 0.15, 0.03), Color(0.26, 0.24, 0.10)]

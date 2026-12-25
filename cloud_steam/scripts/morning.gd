@@ -15,8 +15,11 @@ const GLOWS := ["火苗", "灶火", "圆灯", "灶_", "窗_", "早饭火"]
 var _bodies: Array[Sprite2D] = []     # 屋里不会亮的（灯身）：用屋里那份材质。这个节点自己不在屋里那几层，air.gd 会当成屋外的
 var _round: Array[Sprite2D] = []      # 画里本来就吊着、会晃的圆灯：点亮的那片一行一行跟着 hang.gd 挪，光跟着灯心挪
 var _glows: Array[Sprite2D] = []
+var _panes := []                      # 墙上亮着的窗：{node, h 哪栋, at 窗心（世界）, open 上回看的时候墙开到几成}
 var _swing := []                      # {lamp, face 一行一行画的那层, thing, i 第几件, from 灯顶是那件的第几行, glow, x 光原来在哪}
+const DOOR := preload("res://scripts/door.gd")
 const WIND := preload("res://scripts/wind.gd")
+const SWELL := 1.2                     # 灯点着以后，光几秒涨满
 const DAWN := "res://art/newlook/lianggou_dawn/"      # 凉沟三家屋里早上那张（光斜的角度不一样），盖在 室内.png 上。云/tools/sand_town/街影/凉沟早上.py 出的
 var _rooms := {"sand_lg_kou/cong": "屋_cong", "sand_lg_yao/jie": "屋_jie", "sand_lg_yao/lao": "屋_lao"}
 var _dusk := []                        # 傍晚才点的：{node, cells, sec, at 天黑到几成点上, from 从第几格起}
@@ -66,13 +69,18 @@ func _hang(dir: String, tier: Dictionary) -> void:
 		add_child(s)
 		if q["图"] == "圆灯": _round.append(s)
 		if q["图"] == "光": _glows.append(s)
-		if q.has("房"): area.town.fade_with(str(q["房"]), s)          # 她进了这屋，跟着前墙一起淡
+		if q.has("房"):                                               # 她进了这屋，跟着前墙一起淡
+			var h: Dictionary = area.town.houses.get(str(q["房"]), {})
+			if h.has("way") and str(q["图"]).begins_with("窗"):       # 贴在墙上的窗：那一块墙什么时候淡它就什么时候淡，不会墙还在、灯先灭
+				var at := Rect2(position + s.position, Vector2(s.region_rect.size if s.region_enabled else s.texture.get_size() / Vector2(s.hframes, 1)))
+				_panes.append({"node": s, "h": h, "at": at.get_center(), "open": -1.0})
+			else: area.town.fade_with(str(q["房"]), s)
 		if q.get("时", "早") == "常": continue
 		if q.get("时", "早") == "晚":
 			s.hide()
-			_dusk.append({"node": s, "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "at": float(q["晚"]), "from": int(q["起"])})
+			_dusk.append({"add": bool(q["加"]), "glow": -1.0, "node": s, "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "at": float(q["晚"]), "from": int(q["起"])})
 			continue
-		_all.append({"node": s, "rect": Rect2(position + s.position, Vector2(s.texture.get_width() / float(q["格"]), s.texture.get_height())), "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "lit": _now()})
+		_all.append({"node": s, "rect": Rect2(position + s.position, Vector2(s.texture.get_width() / float(q["格"]), s.texture.get_height())), "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "shine": bool(q["加"]) or str(q["图"]).begins_with("窗_"), "lit": _now()})
 
 ## 早上那张挂在那间的 室内 底下：露不露、乘什么颜色都跟着它，它卸了也跟着卸。变天的时候慢慢淡
 func _dawn(k: float) -> void:
@@ -134,18 +142,27 @@ func _process(_dt: float) -> void:
 		q.was = rows.duplicate()
 		q.face.queue_redraw()
 		if q.glow: q.glow.position.x = q.x + rows[mini(q.from + 6, rows.size() - 1)]
-	_dawn(main.air.dawn() if main.air and main.day.on else 0.0)
+	for q: Dictionary in _panes:
+		if q.h.open == q.open: continue
+		q.open = q.h.open
+		q.node.modulate.a = 0.0 if q.open >= 1.0 else 1.0 - DOOR.gone(DOOR._off(q.at, q.h.way.from) / DOOR.reach(q.h), DOOR.front(q.h))
+	var dawn: float = main.air.dawn() if main.air and main.day.on else 0.0
+	_dawn(dawn)
 	var night: float = main.air.dusk() if main.air else 0.0
 	for q: Dictionary in _dusk:
 		q.node.visible = night >= q.at
 		if q.node.visible: q.node.frame = (int(main.clock / q.sec) + q.from) % int(q.cells)
+		if q.add:                                # 火苗一下就着，照出来的那圈光慢慢涨开。头一帧就点着的不用
+			q.glow = float(q.node.visible) if q.glow < 0.0 or not q.node.visible else move_toward(q.glow, 1.0, _dt / SWELL)
+			q.node.self_modulate.a = q.glow
 	for q: Dictionary in _all:
 		if q.lit != _now() and not main.day.sees(q.rect): q.lit = _now()
 		q.node.visible = q.lit and q.node.modulate.a > 0.0
 		if q.lit: q.node.frame = int(main.clock / q.sec) % int(q.cells)
+		if q.shine and main.day.on: q.node.self_modulate.a = dawn      # 灶火照出来的光、窗里的亮跟着早上退；火和烟等出了镜头再收
 	for q: Dictionary in _old:
 		if main.day.on and q.lit != _now() and not main.day.sees(q.rect): q.lit = _now()
 		if q.w.node == null: continue
-		var k: float = (q.k if q.lit else 0.0) - WIND.lean(floorf(main.clock * 10.0 + 0.0001) * 0.1, q.x)      # 一阵风过来，整股往右歪
+		var k: float = q.k * dawn - WIND.lean(floorf(main.clock * 10.0 + 0.0001) * 0.1, q.x)      # 一阵风过来，整股往右歪
 		q.w.node.transform = Transform2D(Vector2.RIGHT, Vector2(k, 1.0), q.w.at - Vector2(k * q.w.size.y, 0.0))
 		if q.lit: q.w.node.frame = int(main.clock * 1000.0 / float(main.day.book()["早上的烟"]["毫秒"])) % int(q.w.spec.cells)

@@ -36,5 +36,23 @@
   ],
   "look": "new",
   "unless": "here_cloth_seller"
+ },
+ {
+  "layer": "东街布棚",
+  "pic": "东街布棚.png",
+  "at": [
+   8330,
+   172
+  ],
+  "size": [
+   64,
+   108
+  ],
+  "over": [
+   "main",
+   5
+  ],
+  "look": "new",
+  "under": "一堆菜筐"
  }
 ]

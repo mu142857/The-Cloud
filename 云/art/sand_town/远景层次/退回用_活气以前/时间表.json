@@ -1,0 +1,558 @@
+{
+ "说明": "远处的活气装进去以前的样子（第 20 趟）。作者要退回去：图换回这个夹里的，far_new.things 换回下面这份，去掉谷中那层",
+ "things": [
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/牛车_沙.png",
+   "w": 84,
+   "h": 20,
+   "cells": 8,
+   "ms": 130,
+   "start": 0,
+   "flip": false,
+   "road": "路",
+   "speed": 5,
+   "x": 300,
+   "from": -60,
+   "to": 860,
+   "mid": 26,
+   "foot": 1,
+   "dx": 44
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/牛车_沙.png",
+   "w": 84,
+   "h": 20,
+   "cells": 8,
+   "ms": 130,
+   "start": 0,
+   "flip": false,
+   "road": "路",
+   "speed": 5,
+   "x": 372,
+   "from": -60,
+   "to": 860,
+   "mid": 26,
+   "foot": 1,
+   "dx": 44
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/牛车一.png",
+   "w": 52,
+   "h": 24,
+   "cells": 4,
+   "ms": 240,
+   "start": 0,
+   "flip": false,
+   "road": "路",
+   "speed": 5,
+   "x": 300,
+   "from": -60,
+   "to": 860,
+   "mid": 26,
+   "foot": 1,
+   "dx": 0
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/牛车三.png",
+   "w": 52,
+   "h": 24,
+   "cells": 4,
+   "ms": 240,
+   "start": 0,
+   "flip": false,
+   "road": "路",
+   "speed": 5,
+   "x": 372,
+   "from": -60,
+   "to": 860,
+   "mid": 26,
+   "foot": 1,
+   "dx": 0
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/窑烟.png",
+   "w": 74,
+   "h": 112,
+   "cells": 16,
+   "ms": 150,
+   "start": 0,
+   "flip": false,
+   "at": [
+    619,
+    53
+   ]
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/窑烟_小.png",
+   "w": 74,
+   "h": 112,
+   "cells": 16,
+   "ms": 150,
+   "start": 5,
+   "flip": false,
+   "at": [
+    646,
+    65
+   ]
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/风筝_红.png",
+   "w": 88,
+   "h": 56,
+   "cells": 20,
+   "ms": 150,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2259,
+    25
+   ]
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/风筝_黄.png",
+   "w": 96,
+   "h": 29,
+   "cells": 20,
+   "ms": 150,
+   "start": 5,
+   "flip": false,
+   "at": [
+    2293,
+    64
+   ]
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/风筝_粉.png",
+   "w": 134,
+   "h": 79,
+   "cells": 20,
+   "ms": 150,
+   "start": 10,
+   "flip": false,
+   "at": [
+    2271,
+    5
+   ]
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/风筝_橙.png",
+   "w": 153,
+   "h": 74,
+   "cells": 20,
+   "ms": 150,
+   "start": 15,
+   "flip": false,
+   "at": [
+    2279,
+    12
+   ]
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/远鸟.png",
+   "w": 7,
+   "h": 4,
+   "cells": 6,
+   "ms": 160,
+   "start": 5,
+   "flip": false,
+   "orbit": {
+    "at": [
+     969,
+     86
+    ],
+    "r": [
+     48,
+     18
+    ],
+    "sec": 22.4,
+    "start": 0.518
+   }
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/远鸟.png",
+   "w": 7,
+   "h": 4,
+   "cells": 6,
+   "ms": 170,
+   "start": 1,
+   "flip": false,
+   "orbit": {
+    "at": [
+     967,
+     77
+    ],
+    "r": [
+     47,
+     11
+    ],
+    "sec": 23.2,
+    "start": 0.274
+   }
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/远鸟.png",
+   "w": 7,
+   "h": 4,
+   "cells": 6,
+   "ms": 150,
+   "start": 1,
+   "flip": false,
+   "orbit": {
+    "at": [
+     973,
+     70
+    ],
+    "r": [
+     51,
+     12
+    ],
+    "sec": 19.0,
+    "start": 0.254
+   }
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/远鸟.png",
+   "w": 7,
+   "h": 4,
+   "cells": 6,
+   "ms": 130,
+   "start": 0,
+   "flip": false,
+   "orbit": {
+    "at": [
+     968,
+     51
+    ],
+    "r": [
+     61,
+     23
+    ],
+    "sec": 18.3,
+    "start": 0.024
+   }
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/远鸟.png",
+   "w": 7,
+   "h": 4,
+   "cells": 6,
+   "ms": 160,
+   "start": 2,
+   "flip": false,
+   "orbit": {
+    "at": [
+     973,
+     79
+    ],
+    "r": [
+     36,
+     17
+    ],
+    "sec": 17.0,
+    "start": 0.515
+   }
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/远鸟.png",
+   "w": 7,
+   "h": 4,
+   "cells": 6,
+   "ms": 140,
+   "start": 3,
+   "flip": false,
+   "orbit": {
+    "at": [
+     967,
+     77
+    ],
+    "r": [
+     53,
+     11
+    ],
+    "sec": 21.9,
+    "start": 0.575
+   }
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/远鸟.png",
+   "w": 7,
+   "h": 4,
+   "cells": 6,
+   "ms": 140,
+   "start": 0,
+   "flip": false,
+   "orbit": {
+    "at": [
+     975,
+     69
+    ],
+    "r": [
+     56,
+     16
+    ],
+    "sec": 17.2,
+    "start": 0.087
+   }
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/远鸟.png",
+   "w": 7,
+   "h": 4,
+   "cells": 6,
+   "ms": 170,
+   "start": 5,
+   "flip": false,
+   "orbit": {
+    "at": [
+     969,
+     88
+    ],
+    "r": [
+     52,
+     21
+    ],
+    "sec": 21.0,
+    "start": 0.635
+   }
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/远鸟.png",
+   "w": 7,
+   "h": 4,
+   "cells": 6,
+   "ms": 150,
+   "start": 4,
+   "flip": false,
+   "orbit": {
+    "at": [
+     976,
+     85
+    ],
+    "r": [
+     57,
+     10
+    ],
+    "sec": 19.5,
+    "start": 0.036
+   }
+  },
+  {
+   "layer": "小集市",
+   "pic": "res://art/jing/远新/集市_旗.png",
+   "w": 223,
+   "h": 93,
+   "cells": 12,
+   "ms": 110,
+   "start": 0,
+   "flip": false,
+   "at": [
+    3237,
+    51
+   ]
+  },
+  {
+   "layer": "远坡",
+   "pic": "res://art/jing/远新/石头_旗.png",
+   "w": 17,
+   "h": 10,
+   "cells": 12,
+   "ms": 110,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2244,
+    65
+   ]
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/远集市_旗和烟.png",
+   "w": 138,
+   "h": 62,
+   "cells": 12,
+   "ms": 130,
+   "start": 0,
+   "flip": false,
+   "fades": true,
+   "at": [
+    1282,
+    119
+   ]
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/赶路_牵驴.png",
+   "w": 17,
+   "h": 8,
+   "cells": 4,
+   "ms": 300,
+   "start": 1,
+   "flip": true,
+   "fades": true,
+   "road": "桥路",
+   "speed": 1.6,
+   "x": 1218,
+   "from": 1166,
+   "to": 1554,
+   "mid": 8,
+   "foot": 1,
+   "dx": 0
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/赶路_袍子.png",
+   "w": 4,
+   "h": 8,
+   "cells": 4,
+   "ms": 240,
+   "start": 2,
+   "flip": true,
+   "fades": true,
+   "road": "桥路",
+   "speed": 2.1,
+   "x": 1274,
+   "from": 1166,
+   "to": 1554,
+   "mid": 2,
+   "foot": 1,
+   "dx": 0
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/赶路_挑担.png",
+   "w": 9,
+   "h": 8,
+   "cells": 4,
+   "ms": 260,
+   "start": 3,
+   "flip": false,
+   "fades": true,
+   "road": "桥路",
+   "speed": 1.8,
+   "x": 1334,
+   "from": 1166,
+   "to": 1554,
+   "mid": 4,
+   "foot": 1,
+   "dx": 0
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/赶路_背筐.png",
+   "w": 5,
+   "h": 8,
+   "cells": 4,
+   "ms": 320,
+   "start": 4,
+   "flip": false,
+   "fades": true,
+   "road": "桥路",
+   "speed": 1.4,
+   "x": 1418,
+   "from": 1166,
+   "to": 1554,
+   "mid": 2,
+   "foot": 1,
+   "dx": 0
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/赶路_牛车.png",
+   "w": 24,
+   "h": 8,
+   "cells": 4,
+   "ms": 280,
+   "start": 5,
+   "flip": true,
+   "fades": true,
+   "road": "桥路",
+   "speed": 3.0,
+   "x": 1304,
+   "from": 1166,
+   "to": 1554,
+   "mid": 12,
+   "foot": 1,
+   "dx": 0
+  },
+  {
+   "layer": "沙尘",
+   "pic": "res://art/jing/远新/赶路_牛车.png",
+   "w": 24,
+   "h": 8,
+   "cells": 4,
+   "ms": 300,
+   "start": 6,
+   "flip": false,
+   "fades": true,
+   "road": "桥路",
+   "speed": 2.4,
+   "x": 1482,
+   "from": 1166,
+   "to": 1554,
+   "mid": 12,
+   "foot": 1,
+   "dx": 0
+  },
+  {
+   "layer": "远镇",
+   "pic": "res://art/jing/远新/远镇_烟1.png",
+   "w": 44,
+   "h": 31,
+   "cells": 16,
+   "ms": 150,
+   "start": 0,
+   "flip": false,
+   "at": [
+    2392,
+    80
+   ]
+  },
+  {
+   "layer": "远镇",
+   "pic": "res://art/jing/远新/远镇_烟2.png",
+   "w": 44,
+   "h": 51,
+   "cells": 16,
+   "ms": 150,
+   "start": 5,
+   "flip": false,
+   "at": [
+    2460,
+    46
+   ]
+  },
+  {
+   "layer": "远镇",
+   "pic": "res://art/jing/远新/远镇_烟3.png",
+   "w": 44,
+   "h": 26,
+   "cells": 16,
+   "ms": 150,
+   "start": 10,
+   "flip": false,
+   "at": [
+    2501,
+    83
+   ]
+  }
+ ]
+}

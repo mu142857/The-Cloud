@@ -136,6 +136,7 @@ func _physics_process(dt: float) -> void:
 
 ## 在码头板上走两步。主角来了就退到绞盘边上，把板头让出来；走到了返回 true
 func _step_to(x: float, dt: float) -> bool:
+	if (_her.ducking() or _her._still) and not _her.midstep(): return false      # 飞碟来了：脚并上了就缩在这儿
 	var left: float = lift.position.x + x - _her._x
 	if absf(left) < 1.0:
 		if not _face(1, dt): return false
@@ -143,8 +144,7 @@ func _step_to(x: float, dt: float) -> bool:
 		return true
 	var way: int = 1 if left > 0.0 else -1
 	if not _face(way, dt): return false
-	if str(_her.led.get("anim", "")) != "walk": _her.lead("walk", way)
-	_her._x = move_toward(_her._x, lift.position.x + x, float(_her.look.book.get("walk", 16.0)) * dt)
+	_her.march(lift.position.x + x - float(_her._off), "walk", float(_her.look.book.get("walk", 16.0)), dt)
 	return false
 
 ## 掉头：她没有转身的图，站定停三格，翻过来，再停两格。已经朝着那边、停够了返回 true

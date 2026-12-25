@@ -21,6 +21,7 @@ var _drone: Node2D
 var _seen: float = 0.0                 # 灯照着它、她看得见，攒了几秒
 var _hooked: bool = false             # 她看见牛给钩起来了
 var _cued: bool = false                # 这一回已经拨过飞碟了
+var _due: bool = false                 # 演完了，等着叫飞碟早点回来
 var _look: Node2D
 var _feet: AudioStreamPlayer           # 碎脚步，走的时候才有
 var _turned: int = 0                   # 她扭头看它之前脸朝哪边；0 = 还没看过
@@ -73,6 +74,7 @@ func _physics_process(dt: float) -> void:
 				_go(SIT)
 			elif _st >= float(spec.wait):
 				law.sfx("cup_set")
+				_due = true
 				_go(OUT)
 		OUT:
 			if _st >= _look.length("out"):
@@ -88,6 +90,7 @@ func _physics_process(dt: float) -> void:
 				_go(DONE)
 		DONE:
 			if not _on_screen(-60.0): queue_free()
+	_hasten()
 	_look_back(dt)
 	_steps(dt)
 	_play(dt)
@@ -100,6 +103,16 @@ func _cue() -> void:
 	_cued = true
 	if _on_screen(0.0) or _drone.state != _drone.FLY or _drone.seen > 0.0 or is_instance_valid(law.tether) and (law.tether.tied or law.tether._slip): return
 	_drone.cue(x + float(_drone.rule.light_w) / 2.0, float(spec.sec), main.cam_pos.x + main.VIEW.x + 110.0)
+
+## 演完了她往前走，飞碟在她前头不远、正往东飞：叫它掉头，不然她得在路口等它飞到头再回来，最久 15 秒。掉头它自己会先响铃。只叫一回
+func _hasten() -> void:
+	if not _due or not is_instance_valid(_drone) or _drone.state != _drone.FLY or main.busy: return
+	var her: float = main.player.feet().x - home.x
+	var gap: float = _drone.at.x - home.x - her
+	if her > float(_drone.rule.to) - 100.0: _due = false
+	if her < float(_drone.rule.from) - 60.0 or _drone.way < 0 or gap < 90.0 or gap > 330.0 or _drone._to_turn() < 2.5: return
+	_due = false
+	_drone.turn_back(main.player.feet().x)
 
 func _watch(dt: float) -> void:
 	var lit: bool = _drone.state == _drone.FLY and _drone._power > 0.9 and absf(_drone.at.x - home.x - x) < float(_drone.rule.light_w) / 2.0 + 6.0

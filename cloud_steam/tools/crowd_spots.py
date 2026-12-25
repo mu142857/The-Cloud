@@ -2,6 +2,7 @@
   python3 -B tools/crowd_spots.py    每段几个人、站着的两个人最近隔多远
 people(part, gone)  gone = 大秤已经砸下来、路通了（big_scale.gd 的 AFTER），不写就是一开始的样子（BEFORE）"""
 import json, re, sys
+import feet_check
 from pathlib import Path
 import fresh
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,7 +25,7 @@ def pick(n): n %= WHO - 1; return n + (n >= 7)              # 跳过 sand_crowd_
 def apart(p, q):
     """_apart()"""
     return max((min(p["x0"], p["x1"]) - max(q["x0"], q["x1"])) / SCREEN[0], (min(q["x0"], q["x1"]) - max(p["x0"], p["x1"])) / SCREEN[0], abs(level_y(p["line"], p["x0"]) - level_y(q["line"], q["x0"])) / SCREEN[1])
-NAMED = set()              # crowd.gd 的 _named：命令行写 --骑过粮袋 才有小果壳
+NAMED = set()              # crowd.gd 的 _named：命令行写 --骑过粮袋 才算有名字的，现在集市里只有小果壳
 def unlike(p, done):
     """_unlike()：一屏里不出现两个一样的，模样差不多的也算"""
     best, most = 0, -9.
@@ -46,15 +47,18 @@ def sort_out(all_):
             if not p["id"] or now_ >= 1: continue
             who = unlike(p, all_)
             if far_of(who, p, all_) > now_: p["who"] = who; continue
-            was = p["who"]
+            was = p["who"]; most = now_; best = None
             for i in range(WHO - 1):
                 who = pick(i)
                 if who in NAMED or who == was: continue
                 by = [q for q in all_ if q is not p and KIN[q["who"]] == KIN[who] and apart(p, q) < 1]
                 if len(by) != 1 or not by[0]["id"]: continue
                 q = by[0]; his = q["who"]; p["who"] = who; q["who"] = unlike(q, all_)
-                if far_of(q["who"], q, all_) >= 1: break
+                far = min(far_of(q["who"], q, all_), far_of(who, p, all_))
+                if far > most: most = far; best = (who, q, q["who"])
                 q["who"] = his; p["who"] = was
+                if most >= 1: break
+            if best: p["who"] = best[0]; best[1]["who"] = best[2]
 def die(): S[0] = S[0] * 48271 % 2147483647; return S[0] / 2147483647.0
 def level_y(line, x):
     if x <= line[0][0]: return line[0][1]
@@ -84,6 +88,13 @@ def busy(part, at):
         for a in J(f).get("actions", []):
             if a["at"] in N: out.append((N[a["at"]][0] + a.get("dx", 0), N[a["at"]][1], 22.))
     return out
+
+def close(s, spec, at):
+    """_close()：离集市很远的有名字的人，不占路人的脸"""
+    o = {b["id"]: b["at"] for b in fresh.blocks(True)}.get(s["area"])
+    if o is None: return False
+    x, y = o[0] + s["at"] - at[0], o[1] + s["y"] - at[1]; one = dict(x0=x, x1=x + s.get("to", s["at"]) - s["at"], line=[[x, y]])
+    return any(apart(one, dict(x0=f["a"], x1=f["b"], line=f["line"])) < 1 for f in spec["flow"])
 
 def people(part, gone=False):
     spec = J("data/maps/sand_ji.json"); at = next(b["at"] for b in fresh.blocks(True) if b["id"] == spec["block"]); off = busy(part, at) + [((q[0] + q[1]) / 2, level_y(f["line"], (q[0] + q[1]) / 2), (q[1] - q[0]) / 2) for f in spec["flow"] for q in f.get("clear", [])]; mine, out, keep = [], [], []; over = OVER["AFTER" if gone else "BEFORE"]
@@ -125,7 +136,7 @@ def people(part, gone=False):
         for gone_ in f.get("empty", {}).get(part, []): out = [p for p in out if not (p["id"] == f["id"] and p["line"] == f["line"] and abs(p["x0"] - gone_) < 10)]
         if "ahead" in f and f["b"] < f["ahead"]: out.append(dict(id=f["id"], who=num(f["id"]), x0=f["ahead"], x1=f["ahead"], line=f["line"], facing=1, t0=0., act="haggle", home=""))
     done = list(keep)
-    if "--骑过粮袋" in sys.argv: NAMED.update(int(s["who"][-2:]) - 1 for s in J("data/world.json")["planets"]["sand"]["residents"] if "only" in s and part in s["when"])
+    if "--骑过粮袋" in sys.argv: NAMED.update(int(s["who"][-2:]) - 1 for s in J("data/world.json")["planets"]["sand"]["residents"] if "only" in s and part in s["when"] and close(s, spec, at))
     for p in out: p["who"] = unlike(p, done); done.append(p)
     sort_out(done); NAMED.clear()
     return out + keep
@@ -140,9 +151,10 @@ def now(p, clock):
     if p["x0"] == p["x1"]:
         k = int(t / .1) % (len(idle) if p["act"] == "idle" else len(idle) * 2 + len(A["haggle"])); q = idle[k % len(idle)] if p["act"] == "idle" or k < len(idle) * 2 else A["haggle"][k - len(idle) * 2]
         return n, q, p["facing"], p["x0"], level_y(p["line"], p["x0"])
-    go = abs(p["x1"] - p["x0"]) / b["walk"]; rest = len(idle) * .1; d = 1 if p["x1"] > p["x0"] else -1; t %= (go + rest) * 2; back = t >= go + rest; t -= (go + rest) * back; a, z = (p["x1"], p["x0"]) if back else (p["x0"], p["x1"])
-    x = a + (z - a) * min(t / go, 1); q = A["walk"][int(t / .1) % len(A["walk"])] if t < go else idle[min(int((t - go) / .1), len(idle) - 1)]
-    return n, q, -d if back else d, x, level_y(p["line"], x)
+    W = len(A["walk"]); go = feet_check.stride(n, "walk", W, abs(p["x1"] - p["x0"]) / b["walk"]); rest = len(idle) * .1; turn = A.get("turn"); lap = go + rest + (len(turn) * .1 if turn else .5); d = 1 if p["x1"] > p["x0"] else -1; t %= lap * 2; back = t >= lap; t -= lap * back; a, z = (p["x1"], p["x0"]) if back else (p["x0"], p["x1"]); d = -d if back else d
+    x = a + (z - a) * min(t / go, 1); u = t - go - rest
+    q = A["walk"][feet_check.foot(n, "walk", W, t)] if t < go else idle[min(int((t - go) / .1), len(idle) - 1)] if u < 0 else turn[min(int(u / .1), len(turn) - 1)] if turn else idle[0]
+    return n, q, -d if u >= .3 and not turn else d, x, level_y(p["line"], x)
 
 if __name__ == "__main__":
     old = [0, 190, 91.2, 43.7, 28.5]; spec = J("data/maps/sand_ji.json")

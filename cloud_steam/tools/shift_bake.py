@@ -3,6 +3,7 @@
 坐标都是陶瓦镇的（槐树下那块左上角是 0,0），和 data/maps/sand_jing.json 的 at 一样。摊子的图重画过、挪过，就再跑一遍，不画新东西。
 一场戏 = {"len", "bits": [{"on": 挂在哪层, "z": 先后, "keys": [[第几拍, 第几格, x, y, 露几行（0 = 全露）], …]}], "people", "sfx"}。一拍 0.05 秒。"""
 import json, math, sys
+import feet_check
 from pathlib import Path
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent))
@@ -288,7 +289,8 @@ def lamps(way):
     x = pos[order[0]][0] - way * 24; steps, lit = [], []; t = 0.; first = x
     for n, q in enumerate(groups):
         to = pos[q[0]][0] - way * 21; sec = abs(to - x) / 16
-        steps.append([round(t, 2), "walk", way, list(range(8)), {"loop": 1, "x": [round(x - home, 1), round(to - home, 1)], "sec": round(sec, 2)}]); t += sec; x = to
+        gait = [feet_check.foot("sand_crowd_18", "walk", 8, k * .1) for k in range(8)]; sec = feet_check.stride("sand_crowd_18", "walk", 8, sec)      # 并着脚起步，并着脚到站
+        steps.append([round(t, 2), "walk", way, gait, {"loop": 1, "x": [round(x - home, 1), round(to - home, 1)], "sec": round(sec, 2)}]); t += sec; x = to
         for i in q:
             hand, up = ([FLICK["tip"][j] - LIT18["anchor"][j] for j in (0, 1)], FLICK["frames"].index(FLICK["out"])) if FLICK else ((16, -32), 3.5)
             steps.append([round(t, 2), "spark" if FLICK else "haggle", way, list(range(len(FLICK["frames"]) if FLICK else 9))]); b = s.bit(5, "town"); a = (x + way * hand[0], g(x) + hand[1]); e = pos[i]; t0 = math.ceil((t + up * .1) / BEAT - 1e-6) * BEAT

@@ -88,7 +88,8 @@
    "more": [
     {"after": "客人的箱子", "id": "床_店嫂", "at": [1067, 313], "zone": "indoor", "carry": false, "mimic": false, "house": "che"},
     {"after": "床_店嫂", "id": "床_赶路的", "at": [1140, 331], "zone": "indoor", "carry": false, "mimic": false, "house": "che"},
-    {"after": "床_赶路的", "id": "板_店嫂的存粮", "at": [1065, 292], "zone": "indoor", "carry": false, "mimic": false, "house": "che"}
+    {"after": "床_赶路的", "id": "板_店嫂的存粮", "at": [1065, 292], "zone": "indoor", "carry": false, "mimic": false, "house": "che"},
+    {"after": "没人领的货箱", "id": "卸下来的车轮", "at": [1434, 365], "zone": "street", "carry": false}
    ],
    "houses": {"che": {"at": [1014, 172]}}
   },
@@ -197,7 +198,9 @@
     {"after": "陶碗摊的碗架", "id": "垫石_陶碗摊的碗架", "at": [1315, 620], "zone": "street", "carry": false, "mimic": false},
     {"after": "早饭的矮桌", "id": "垫石_早饭的矮桌", "at": [977, 674], "zone": "street", "carry": false, "mimic": false},
     {"after": "皮货的木箱", "id": "垫石_皮货的木箱", "at": [1186, 642], "zone": "street", "carry": false, "mimic": false},
-    {"after": "车棚顶的筐", "id": "车棚顶的铺盖", "at": [305, 575], "zone": "roof", "carry": false, "mimic": false}
+    {"after": "车棚顶的筐", "id": "车棚顶的铺盖", "at": [305, 575], "zone": "roof", "carry": false, "mimic": false},
+    {"after": "车棚顶的铺盖", "id": "皮货棚顶的皮卷", "at": [1124, 532], "zone": "roof", "carry": false},
+    {"after": "皮货棚顶的皮卷", "id": "陶碗棚顶的陶盆", "at": [1317, 514], "zone": "roof", "carry": false}
    ],
    "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
    "nodes": {"残骸顶左": [685, 644], "残骸顶右": [805, 644], "水铺的长凳左": [666, 675], "水铺的长凳右": [706, 675]}, "paths": [{"a": "残骸顶左", "b": "残骸顶右", "kind": "platform", "points": [[685, 644], [805, 644]], "requires": "ji_scale_gone", "bare": true}, {"a": "水铺的长凳左", "b": "水铺的长凳右", "kind": "platform", "points": [[666, 675], [706, 675]]}], "hide": ["摊_卖水的", "摊_桥头早饭", "摊_桥头早饭_收", "摊_皮货", "摊_皮货_收", "摊_陶碗", "摊_陶碗_收"]

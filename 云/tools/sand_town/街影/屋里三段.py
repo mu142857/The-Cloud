@@ -77,7 +77,7 @@ def 小件(n):
     在 = {v['id']: v['at'] for v in w.get('houses', [])}
     if 角: 在[h] = 角
     return [(p.get('file', p['id']), (p['at'][0] - 在[h][0], p['at'][1] - 在[h][1])) for p in w.get('props', []) if p.get('house') == h and h in 在]
-无光 = Path('../云/art/sand_town/屋里早中晚/无光')
+无光 = Path('art/newlook/shafts')      # 游戏里现在用的那份
 def 束光(o, bare, 束, 柱光, 秒=0):
     """光柱，和 sun_room.gdshader 的 shafts 一样。o = 乘过颜色的画（0~1），bare = 无光那张。起宽写成负的 = 从侧墙的窗横着进来；多亮写成负的 = 从楼板缝漏下来，断成三条"""
     H, W = o.shape[:2]; Y, X = np.mgrid[:H, :W].astype(float); 物 = np.abs(bare[..., 3] - 250) < 2; 洞 = np.abs(bare[..., 3] - 245) < 2; 毛 = 3.4 * np.sin(X * .11 + Y * .05 + 1) + 2.6 * np.sin(Y * .17 - X * .07) + 2.2 * np.sin(X * .31 + np.sin(Y * .23) * 1.6)

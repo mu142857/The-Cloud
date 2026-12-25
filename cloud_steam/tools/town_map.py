@@ -128,9 +128,9 @@ def backdrop(im):
         if TINT and NEW: t = dim(t, far_tone(l))
         x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]) + lean(l["name"]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])
         if SHOT:
-            if NEW: things(im, f, l, y - l["at"][1], x, True)
+            if NEW: things(im, f, l, y - l["at"][1], x - l["at"][0], True)
             for k in (range(x % t.width - t.width, 480, t.width) if l.get("loop") else [x]): put(im, t, CAM[0] - X0 + k, CAM[1] - Y0 + y, l.get("add"))
-            if NEW: things(im, f, l, y - l["at"][1], x, False)
+            if NEW: things(im, f, l, y - l["at"][1], x - l["at"][0], False)
         else:
             if l["name"] in ("天色", "天"): t = t.resize((W, t.height), Image.NEAREST); im.paste(t.getpixel((0, t.height - 1)), (0, 0, W, H)); im.paste(t.getpixel((0, 0)), (0, 0, W, max(0, CAM[1] - Y0 + y)))
             for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 or l.get("loop") else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + y, l.get("add"))
@@ -377,14 +377,14 @@ def whole(open_):
         for s in P["residents"] + P["patrols"]:
             if PART in s.get("when", [PART]) and (("if" not in s) if "--通" not in sys.argv else ("unless" not in s)) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): t, x, y = person(s); put(im, world(t, x + X0, y + Y0) if TINT else t, x, y)
     if NEW and SHOT and PART == "morning": morning(im, "后")
-    houses("屋身", "室内", "漏光"); hung(im, "in")
+    houses("屋身", "室内", "漏光"); hung(im, "in"); hung(im, "body")
     wides(im, [["main", 2]], open_); props(True); wides(im, [["main", 3]], open_); folk(True)
     if NEW and SHOT: morning(im, "屋")
     if not open_: houses("前墙")
     if NEW and SHOT and PART == "morning" and not open_: morning(im, "墙")
     wides(im, [["main", 5]], open_); hung(im, "front")                                             # 集市的棚架、摊子：前墙前面、小物件后面
     props(False)
-    wides(im, [["main", 7]], open_); dipped(im)
+    wides(im, [["main", 7]], open_); hung(im, "prop"); dipped(im)
     if DEEP and NEW: gate(im, True)
     for path in M.get("crowd", []): crowd(im, json.loads((ROOT / path.replace("res://", "")).read_text()), open_)
     folk(False)

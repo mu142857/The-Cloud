@@ -20,6 +20,12 @@ def mv(ph, x, y, bob=2., low=1., nod=.8, roll=0., hem=0., hy=55, lag=.7, back=0.
     k = np.clip((50-y)/24, 0, 1); p = ph-lag*k-back*np.clip((32-x)/12, 0, 1); w = np.clip((61-y)/12, 0, 1); d = (1+np.cos((p-low)/4*2*np.pi))/2; h = np.exp(-((y-hy)/6)**2); u = 0
     if tip: cx, ty, am = tip; q = np.clip((ty-y)/4, 0, 1)*np.clip(abs(x-cx)/10, 0, 1.2); u = am*q*np.sin((ph-low-.4)/4*2*np.pi)
     return nod*(d-.5)*2*k+peck*np.sin((ph-low+.6)/4*2*np.pi)*np.clip((30-y)/5, 0, 1)+roll*np.sin((p-low)/8*2*np.pi)*np.clip((60-y)/30, 0, 1)-hem*np.sin((ph-1)/8*2*np.pi)*h, bob*d*w+u
+class late:
+    """with late(s, 1.): 这几笔晚一拍跟上来（只管走路那 8 格；dx dy 是另外再错开几像素）"""
+    def __init__(q, s, k=0, dx=0, dy=0): q.s, q.k, q.d = s, k, (dx, dy)
+    def __enter__(q): s = q.s; q.o = (s.p['ph'], s.dx, s.dy); s.p['ph'] is None or (s.p.__setitem__('ph', s.p['ph']-q.k), setattr(s, 'dx', s.dx+q.d[0]), setattr(s, 'dy', s.dy+q.d[1]))
+    def __exit__(q, *_): s = q.s; s.p['ph'], s.dx, s.dy = q.o
+def wav(s, k=0, n=8): return 0 if s.p['ph'] is None else np.sin((s.p['ph']-k)/n*2*np.pi)
 class B(S):
     """一个路人：带着姿势的画布"""
     def __init__(s, p, v):
@@ -285,7 +291,7 @@ WHO = [
 WALK = [18, 14, 20, 11, 16, 20, 22, 16, 20, 18, 14, 11, 20, 22, 20, 18, 14, 16]
 SAMPLE = [(k, dict(v_, walk=w)) for (k, v_, _), w in zip(WHO, WALK)]
 # 动起来第 1 轮（12-25）：这几位走路时身子跟着沉、跟着晃（mv）。没写的照旧
-MV = {0: dict(bob=2, nod=.4, roll=.6, lag=.6, peck=1.3), 1: dict(bob=2, nod=.4, roll=2.2, lag=.9), 4: dict(bob=1.6, nod=1.1, hem=2.6, hy=53, lag=1.1), 6: dict(bob=1.6, low=.2, nod=.9, roll=.6, hem=1.8, lag=.9, tip=(35, 32, 1.8)), 14: dict(bob=2, nod=.4, roll=1.6, lag=.5, tip=(30, 24, 1)), 15: dict(bob=1.8, nod=.7, roll=1.1, hem=2.6, hy=52, lag=1.2, tip=(36, 30, 1.4))}
+MV = {0: dict(bob=2.2, nod=.3, roll=.8, lag=.1, peck=.6), 2: dict(bob=2.2, nod=.9, roll=1., lag=.7), 12: dict(bob=2, nod=.7, roll=1.5, hem=3., hy=57, lag=.6, tip=(36, 20, 1.6)), 1: dict(bob=2, nod=.4, roll=2.2, lag=.9), 4: dict(bob=1.6, nod=1.1, hem=2.6, hy=53, lag=1.1), 6: dict(bob=1.6, low=.2, nod=.9, roll=.6, hem=1.8, lag=.9, tip=(35, 32, 1.8)), 14: dict(bob=2, nod=.4, roll=1.6, lag=.5, tip=(30, 24, 1)), 15: dict(bob=1.8, nod=.7, roll=1.1, hem=2.6, hy=52, lag=1.2, tip=(36, 30, 1.4))}
 MV_GAI = dict(bob=1.4, low=.2, nod=.6, roll=1.9, lag=1.3)
 for i_, q_ in MV.items(): SAMPLE[i_][1]['mv'] = q_
 def rim(a):

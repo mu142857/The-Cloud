@@ -6,7 +6,8 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = {"凉沟": ROOT / "art/newlook/lianggou/踩上去会动", **{n: ROOT / "art/newlook/踩上去会动" / n for n in ("集市", "暗渠", "陶瓦镇", "屋里")}}
-if (ROOT / "art/newlook/踩上去会动/擦过去/件.json").exists(): FOLDERS["擦过去"] = ROOT / "art/newlook/踩上去会动/擦过去"      # 身子擦过去会动的（sand-touch），装过了才有；corner 是 0，用镇坐标
+for _n in ("擦过去", "擦过去二", "擦过去三"):
+    if (ROOT / f"art/newlook/踩上去会动/{_n}/件.json").exists(): FOLDERS[_n] = ROOT / f"art/newlook/踩上去会动/{_n}"      # 身子擦过去会动的（sand-touch），装过了才有；corner 是 0，用镇坐标
 _town = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
 
 
@@ -39,6 +40,20 @@ def lamps(name):
     for d in json.loads((f / "件.json").read_text())["things"]:
         for g in (d["things"].values() if isinstance(d.get("things"), dict) else ()):
             if "lit" in g: x, y, w, h = g["lit"]; out.append((im.crop((x, y, x + w, y + h)), *g["at"]))
+    return out
+
+
+def glows():
+    """擦过去二里挂着的灯停着的样子（hang.gd 的 _glow、_fire）：[(图, 世界 x, 世界 y, 天黑才有)]，墙上的光、照亮的灯、火苗、照亮的藤，从后往前"""
+    f = FOLDERS.get("擦过去二")
+    if f is None: return []
+    im = Image.open(f / "图.png").convert("RGBA"); crop = lambda c: im.crop((c[0], c[1], c[0] + c[2], c[1] + c[3])); out = []
+    for d in json.loads((f / "件.json").read_text())["things"]:
+        for g in d.get("bits", ()):
+            if "lamp" in g:
+                q = g["lamp"]["glow"]; out.append((crop(q["cells"][q["zero"]][q["level"][0]]), *q["at"], True))
+                if "fire" in g["lamp"]: out.append((crop(q["body"][q["level"][0]]), *g["at"], True)); out.append((crop(g["lamp"]["fire"]["cells"][0]), *g["lamp"]["fire"]["at"], False))
+            if isinstance(g.get("eve", [0])[0], list): out.append((crop(g["eve"][0]), *g["at"], True))
     return out
 
 

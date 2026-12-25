@@ -15,7 +15,9 @@ for q in 集市 暗渠 陶瓦镇 屋里; do
   mkdir -p $to/$q && cp $(src 踩上去会动/$q/图.png) $(src 踩上去会动/$q/件.json) $to/$q/ && echo "零件：$q" || exit 1
 done
 mkdir -p art/newlook/lamps; for f in 件.json 灯身.png 火苗.png 灶火.png 光.png 光_贴地.png 圆灯.png; do cp $(src 街影/屋里的灯/$f) art/newlook/lamps/ || exit 1; done      # 屋里的灯（scripts/morning.gd）
+r python3 -B tools/lamps_more.py            # 傍晚亮起来的七扇窗，接在上面那份 件.json 后头
 r python3 -B tools/newlook_art.py            # 地面、房子、小物件（会先找拆掉梯子的那张：jishi_art.py、moved.py）
+r python3 -B tools/wall_foot.py 室内         # 屋里补的窗，要赶在下一步前头
 r python3 -B ../云/tools/sand_town/街影/屋里的光柱.py 装      # 没有光柱的室内，照刚装的 室内.png 出（art/newlook/shafts/，sand-air）
 r python3 -B ../云/tools/sand_town/踩得动/出.py 装      # 从刚装的 lower 上抠下大车、破车架、草料包，后面 jing_make.py 当单独的图收
 r python3 -B ../云/tools/sand_town/门/装门.py 装      # 门洞、井口、窖口，贴在地面和前墙上

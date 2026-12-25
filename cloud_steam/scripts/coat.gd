@@ -273,8 +273,13 @@ func _lift(i: int) -> void:
 	var rest := laid().duplicate()
 	rest.remove_at(i)
 	main.memory["laid"] = rest
-	main.player.look.reach(_at(q) + area.book.home_at, 0.25)
-	main.people.law.sfx("pickup")
+	var c := _cut(str(q.id))
+	if main.player.look.has_method("picking") and c[0] != null:
+		main.player.look.picking(_at(q) + area.book.home_at, c[0], c[1])
+		main.get_tree().create_timer(0.4, false).timeout.connect(main.people.law.sfx.bind("pickup"))      # 蹲下去手碰到了才响
+	else:
+		main.player.look.reach(_at(q) + area.book.home_at, 0.25)
+		main.people.law.sfx("pickup")
 
 ## 放在 at，回头还捡得着：左右够得着它的地方里，至少有连着六格不归机关、门和摊子
 func _handy(at: Vector2) -> bool:

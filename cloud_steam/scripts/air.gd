@@ -55,6 +55,9 @@ var _row0 := {}                      # 这一趟从什么数
 var _row1 := {}                      # 到什么数
 var _k0 := 0.0                       # 从几成
 var _k1 := 1.0                       # 到几成
+var _d0 := 0.0                       # 早上还剩几成：从几成到几成
+var _d1 := 0.0
+var leg := 0                         # 天换过几趟，stream.gd 看它知道又换了一趟
 var _sec := 0.0                      # 这一趟变多久，0 = 照 spec 的「过渡」
 var _left := 0.0
 var _skies := {}                     # 天和云：名字 → 材质
@@ -518,8 +521,11 @@ func set_part(p: String, now_ := false, push := true) -> void:
 		if not now_: for key in row: mid[key] = DAY.mix(_row0[key], _row1[key], k)
 		_row0 = row if now_ else mid
 		_k0 = DAY.deg(p) if now_ else _mixed()
+		_d0 = float(p == "morning") if now_ else dawn()
 		_row1 = row
 		_k1 = DAY.deg(p)
+		_d1 = float(p == "morning")
+		leg += 1
 		_goal = p
 		_turn = 1.0 if now_ else 0.0
 		if now_ and push: _push()
@@ -547,12 +553,17 @@ func _mixed() -> float:
 func turning() -> bool:
 	return _turn < 1.0
 
+## 这一趟天光走了几成。天刚说要走、这边还没起步的那一下是 -1
+func gone() -> float:
+	return -1.0 if main.light_part() != _goal else smoothstep(0.0, 1.0, _turn)
+
 ## 傍晚变到第几成：0 白天，1 全变过去了
 func dusk() -> float:
 	return lerpf(float(_from == "evening"), float(_to == "evening"), _mixed())
 
 ## 早上还剩几成：1 早上，0 别的时候
 func dawn() -> float:
+	if _own: return lerpf(_d0, _d1, smoothstep(0.0, 1.0, _turn))
 	return lerpf(float(_from == "morning"), float(_to == "morning"), _mixed())
 
 ## 太阳底下、地底下、屋里、最前面那层各乘什么。凉沟的傍晚跟着镜头高低变，和镇上不是一套：镜头在那儿就换成它的（lianggou.gd 的 dusk），走出来慢慢换回去。

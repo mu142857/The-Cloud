@@ -132,8 +132,9 @@ def 主():
             if d['type'] == 'deck' and d['x0'] <= 中 < d['x1'] and abs(y + b - np.interp(中, *zip(*d.get('line', [[d['x0'], d['y']], [d['x1'], d['y']]])))) <= (3 if r_ - l <= 80 else 8): d.setdefault('riders', []).append([n, 中]); break
     print('板上搁着的', {d['name']: [q[0] for q in d['riders']] for d in 件 if d['type'] == 'deck' and 'riders' in d})
     # ---- 搁在板上、挂在梁上的跨块大图（stream.gd 的 wides，sand_jing.json 里的）：[层名或者图名, 中间在哪]。脚踩在地上的（柱子、摆在地上的货）不在里头
-    挂 = {'木廊一': ['织毯架', '面摊_火和气', '面摊_火和气_晚'], '伞棚': ['摊_伞_小'], '伞架': ['摊_伞_大', '收摊_伞架_动'], '桥头棚': ['摊_桥头早饭_布', '收摊_桥头棚'], '干果棚': ['摊_干果_布', '收摊_干果棚'], '陶碗棚': ['摊_陶碗_布'], '条纹棚': ['摊_卖罐子的_布'],
-          '晾布架': ['摊_卖布的_动', '收摊_晾布架_动'], '花布棚': ['摊_花布_动'], '灯笼棚': ['摊_灯笼_动', '摊_灯笼_点着_动'], '烤饼棚': ['摊_烤饼_布']}
+    挂 = {'木廊一': ['织毯架', '面摊_火和气', '面摊_火和气_晚'], '伞棚': ['摊_伞_小'], '伞架': ['摊_伞_大', '收摊_伞架_动'], '桥头棚': ['摊_桥头早饭_布', '收摊_桥头棚', '棚顶_桥头'], '干果棚': ['摊_干果_布', '收摊_干果棚'], '陶碗棚': ['摊_陶碗_布'], '条纹棚': ['摊_卖罐子的_布'],
+          '晾布架': ['摊_卖布的_动', '收摊_晾布架_动'], '花布棚': ['摊_花布_动', '棚顶_花布'], '灯笼棚': ['摊_灯笼_动', '摊_灯笼_点着_动', '棚顶_灯笼'], '烤饼棚': ['摊_烤饼_布'],
+          '帽子棚': ['棚顶_旧帽子'], '鼓楼东檐': ['檐上_鼓楼东'], '鼓楼西檐': ['檐上_鼓楼西'], '晒药台': ['台上_晒药']}      # 棚顶_、檐上_、台上_ 开头的是 sand-land 画的（空棚顶.py）
     景 = json.loads((CLOUD_.parent / 'cloud_steam/data/maps/sand_jing.json').read_text())['wide']
     for d in 件:
         for n in 挂.get(d['name'], []) if d['type'] == 'deck' else []:
@@ -142,7 +143,8 @@ def 主():
             l, r_ = min(q['at'][0] for q in w), max(q['at'][0] + q['size'][0] for q in w); 中 = next(q[1] for q in d['riders'] if q[0] == '摊_木廊里的面') if n.startswith('面摊_火') else min(max((l + r_) / 2 + 1960, d['x0']), d['x1'] - 1)      # 灶里的火跟摊子一起沉，不许差一格
             d.setdefault('hold', []).append([n, 中])
     print('跟着板子的大图', {d['name']: d['hold'] for d in 件 if 'hold' in d})
+    for d in 件: d.update(layer='prop') if d['name'] == '梯9894_564' else None                # 鼓楼左边那架：靠在敲鼓家的墙角上，画在墙前头，不然左边那根给墙盖住
     件.sort(key=lambda d: ('deck', 'shed', 'lean').index(d['type']))                        # 梯子画在台子前头
     漏 = [k for k in 梯线 if k not in 用 and k[0] >= X0]; print('没换的梯子', 漏)
-    图 = T.图(); Image.fromarray(图).save(出 / '图.png', optimize=True); (出 / '件.json').write_text(json.dumps(dict(_说明='tools/sand_town/踩上去会动/拆集市.py 出的，别手改。坐标 = 集市.json 的世界坐标；corner = 「槐树下」那块的左上角', corner=[1960, 460], layers=['cliff', 'main', 'front'], things=件), ensure_ascii=False, separators=(',', ':'))); print('图', 图.shape[1::-1], len(件), '样，件.json', (出 / '件.json').stat().st_size // 1024, 'KB')
+    图 = T.图(); Image.fromarray(图).save(出 / '图.png', optimize=True); (出 / '件.json').write_text(json.dumps(dict(_说明='tools/sand_town/踩上去会动/拆集市.py 出的，别手改。坐标 = 集市.json 的世界坐标；corner = 「槐树下」那块的左上角', corner=[1960, 460], layers=['cliff', 'main', 'front', 'prop'], things=件), ensure_ascii=False, separators=(',', ':'))); print('图', 图.shape[1::-1], len(件), '样，件.json', (出 / '件.json').stat().st_size // 1024, 'KB')
 if __name__ == '__main__': 出底() if sys.argv[1:] == ['底'] else 主()

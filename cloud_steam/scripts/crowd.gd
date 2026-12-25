@@ -65,7 +65,7 @@ func build(a: Node2D, path: String) -> void:
 	if _sheets.is_empty():
 		for i in WHO:
 			var f := "res://art/patrol/sand_crowd_%02d/sand_crowd_%02d" % [i + 1, i + 1]
-			_sheets.append({"tex": load(f + ".png"), "book": JSON.parse_string(FileAccess.get_file_as_string(f + ".json"))})
+			_sheets.append({"who": "sand_crowd_%02d" % [i + 1], "tex": load(f + ".png"), "book": JSON.parse_string(FileAccess.get_file_as_string(f + ".json"))})
 	reset()
 
 ## 排这一段的人。同一段每次排出来都一样
@@ -210,6 +210,8 @@ func _sort_out(all: Array) -> void:
 
 func _trade(p: Dictionary, all: Array) -> void:
 	var was: int = p.who
+	var most := _far(was, p, all)
+	var best := []                                   # 换不干净就挑隔得最远的：[他换成谁, 哪个人, 那个人换成谁]
 	for i in WHO - 1:
 		var who := _pick(i)
 		if who in _named or who == was: continue
@@ -218,9 +220,16 @@ func _trade(p: Dictionary, all: Array) -> void:
 		var his: int = by[0].who
 		p.who = who
 		by[0].who = _unlike(by[0], all)
-		if _far(by[0].who, by[0], all) >= 1.0: return
+		var far := minf(_far(by[0].who, by[0], all), _far(who, p, all))
+		if far > most:
+			most = far
+			best = [who, by[0], by[0].who]
 		by[0].who = his
 		p.who = was
+		if most >= 1.0: break
+	if best.is_empty(): return
+	p.who = best[0]
+	best[1].who = best[2]
 
 ## 用路人的脸、又有名字的（world.json 写了 only），这一段在街上的是哪几张脸
 func _faces(part: String) -> Array[int]:
@@ -228,8 +237,17 @@ func _faces(part: String) -> Array[int]:
 	var planet: Dictionary = area.main.world.planets.get(area.main.planet_of.get(area.id, ""), {})
 	for s: Dictionary in planet.get("residents", []):
 		if s.has("only") and part in s.get("when", [part]) and (not s.has("if") or area.main.flag(s["if"])) and not (s.has("unless") and area.main.flag(s["unless"])):
-			out.append(int(str(s.who).trim_prefix("sand_crowd_")) - 1)
+			if _close(s): out.append(int(str(s.who).trim_prefix("sand_crowd_")) - 1)
 	return out
+
+## 他站的地方和路人会不会一起进镜头。在凉沟、碎瓦坡那么远的，集市里照样能用他那张脸
+func _close(s: Dictionary) -> bool:
+	for b in area.book.blocks:
+		if b.id != s.area: continue
+		var spot: Vector2 = b.rect.position + Vector2(s.at, s.y) - at
+		var one := {"x0": spot.x, "x1": float(s.get("to", s.at)) - float(s.at) + spot.x, "line": [[spot.x, spot.y]]}
+		return spec.flow.any(func(f): return _apart(one, {"x0": f.a, "x1": f.b, "line": f.line}) < 1.0)
+	return false
 
 ## 两个人最近的时候隔几个屏，1 以上就不会同时看见
 func _apart(p: Dictionary, q: Dictionary) -> float:
@@ -305,6 +323,9 @@ func _process(dt: float) -> void:
 		if hush > 0.0 or p.has("quiet"): _ease(p, hush, dt)
 		if p.get("quiet", 0.0) > p.halt: p.t0 -= dt  # 飞碟来了：一个接一个停在原地，它走了接着做刚才的
 		var off: bool = p.has("go") and _clock >= p.go.t
+		if off and not p.go.has("on"):               # 轮到他走了：正迈着步的先把脚并上，从他这会儿站的地方起步
+			off = not _mid(p)
+			if off: p.go.merge({"on": true, "t": _clock, "x": _now(p).x}, true)
 		if not off and (maxf(p.x0, p.x1) < view.position.x or minf(p.x0, p.x1) > view.end.x): continue
 		var a := _leaving(p) if off else _now(p)
 		if p.get("peek", 9.0) < RESIDENT.PEEK: a.facing = RESIDENT.glance_way(p.peek, area.main.people.law.gone_way)
@@ -339,13 +360,13 @@ func _aside(p: Dictionary, a: Dictionary, y: float, dt: float) -> float:
 	var q: Array = p.get("aside", [0.0, 0.0])        # [挪开几像素（带正负）, 走了几秒]
 	var gone: float = (goose.x - at.x - a.x) * goose_way if goose != Vector2.INF and absf(goose.y - at.y - y) < 20.0 else INF      # 鹅过去多远，负的是还没到
 	var want: float = -goose_way * YIELD[2] if gone > -YIELD[0] and gone < YIELD[1] else 0.0
-	if p.get("quiet", 0.0) > 0.0: want = q[0]        # 飞碟来了，站在哪儿就缩在哪儿
 	var b: Dictionary = _sheets[p.who].book
+	if p.get("quiet", 0.0) > 0.0 and (q[1] == 0.0 or not RESIDENT.LOOK.mid(_sheets[p.who].who, "walk", b.anims.walk.frames.size(), RESIDENT.LOOK.foot(_sheets[p.who].who, "walk", b.anims.walk.frames.size(), q[1]))): want = q[0]      # 飞碟来了，两脚并上，站在哪儿就缩在哪儿
 	if q[0] != want:
 		a.facing = 1 if want > q[0] else -1
-		q[0] = move_toward(q[0], want, float(b.walk) * dt)
+		q[0] = move_toward(q[0], want, YIELD[2] / RESIDENT.LOOK.stride(_sheets[p.who].who, "walk", b.anims.walk.frames.size(), YIELD[2] / float(b.walk)) * dt)
+		a.frame = _foot(p, q[1])
 		q[1] += dt
-		a.frame = b.anims.walk.frames[int(q[1] / 0.1) % b.anims.walk.frames.size()]
 	else: q[1] = 0.0
 	if q[0] == 0.0 and want == 0.0: p.erase("aside")
 	else: p["aside"] = q
@@ -357,6 +378,7 @@ func _ease(p: Dictionary, hush: float, dt: float) -> void:
 	var q: float = p.get("quiet", 0.0)
 	var bold: bool = is_same(p, _bold)
 	if hush >= 0.6 or hush > p.halt and not bold:
+		if q <= p.halt and _mid(p): return                       # 正迈着步：先把脚并上，最多再走三格
 		p.erase("peek")
 		p["quiet"] = maxf(q, minf(hush, maxf(q, p.halt + 0.001) + _deep(p) * 0.5 * dt / 0.1))      # 灯来得再快，缩到一半那格也停够 0.1 秒
 		p.erase("lag")
@@ -433,21 +455,64 @@ func leave(id: String, to: String, wait: float, each: float = 0.0, look: float =
 func _leaving(p: Dictionary) -> Dictionary:
 	var b: Dictionary = _sheets[p.who].book
 	var t: float = _clock - p.go.t
-	if p.go.has("hold"):
-		var back := minf(t * float(b.walk) * 2.4, 72.0)
-		if t < p.go.hold: return {"x": p.go.x - back, "facing": -1 if back < 72.0 else 1, "frame": b.anims.walk.frames[int(t / .05) % b.anims.walk.frames.size()] if back < 72.0 else _frame(b, t, "idle"), "fade": 1.0}
-		t -= p.go.hold + 72.0 / float(b.walk)
-	var walk: float = float(b.walk) * float(p.go.get("fast", 1.0))
-	var step: float = 0.1 / float(p.go.get("fast", 1.0))
+	var from: float = p.go.x
+	var still: int = b.anims.idle.frames[0]
+	if p.go.has("hold"):                               # 往回跑，跑到头站定，再转过来看
+		var run := _stride(p, 72.0 / (float(b.walk) * 1.2)) / 2.0      # 快 2.4 倍：一格只放半拍，步子再大一点
+		if t < run: return {"x": from - 72.0 * t / run, "facing": -1, "frame": _foot(p, t * 2.0), "fade": 1.0}
+		if t < p.go.hold: return {"x": from - 72.0, "facing": -1 if t < run + RESIDENT.STOP_TURN else 1, "frame": still if t < run + RESIDENT.STOP_TURN + 0.2 else _frame(b, t, "idle"), "fade": 1.0}
+		t -= p.go.hold
+		from -= 72.0
+	elif t < 0.2: return {"x": from, "facing": 1, "frame": still, "fade": 1.0}      # 先站直、朝好，再迈步
+	else: t -= 0.2
 	if p.go.has("look"):
-		var there: float = maxf(p.go.look - p.go.x, 0.0) / walk
-		if t >= there and t < there + LOOK_SEC: return {"x": p.go.x + there * walk, "facing": -1, "frame": _frame(b, t - there, "idle"), "fade": 1.0}
-		if t >= there:                                     # 看完了照平常的快慢走
-			t = t - LOOK_SEC - there + there * walk / float(b.walk)
-			walk = float(b.walk)
-			step = 0.1
-	var x: float = p.go.x + t * walk
-	return {"x": x, "facing": 1, "frame": b.anims.walk.frames[int(t / step) % b.anims.walk.frames.size()], "fade": clampf((p.go.end - x) / 40.0, 0.0, 1.0)}
+		var fast: float = p.go.get("fast", 1.0)
+		var far: float = maxf(p.go.look - from, 0.0)
+		var there: float = _stride(p, far / float(b.walk)) / fast
+		if t < there: return {"x": from + far * t / there, "facing": 1, "frame": _foot(p, t * fast), "fade": 1.0}
+		t -= there
+		from += far
+		if t < 0.2 or t >= LOOK_SEC - 0.2 and t < LOOK_SEC: return {"x": from, "facing": 1, "frame": still, "fade": 1.0}
+		if t < LOOK_SEC: return {"x": from, "facing": -1, "frame": _frame(b, t - 0.2, "idle"), "fade": 1.0}
+		t -= LOOK_SEC                                      # 看完了照平常的快慢走
+	var x: float = from + t * float(b.walk)
+	return {"x": x, "facing": 1, "frame": _foot(p, t), "fade": clampf((p.go.end - x) / 40.0, 0.0, 1.0)}
+
+## 走路放到第几格（图里的）、改成走几秒：见 patrol_look.gd 的 FEET
+func _foot(p: Dictionary, t: float) -> int:
+	var walk: Array = _sheets[p.who].book.anims.walk.frames
+	return walk[RESIDENT.LOOK.foot(_sheets[p.who].who, "walk", walk.size(), t)]
+
+func _stride(p: Dictionary, sec: float) -> float:
+	return RESIDENT.LOOK.stride(_sheets[p.who].who, "walk", _sheets[p.who].book.anims.walk.frames.size(), sec)
+
+## 来回走的人第 t 秒在哪：走过去（两脚并着到站）→ 喘一遍气 → 掉头（有 turn 的放 turn；没有的站三格，翻过来，再站两格）→ 走回来
+func _trip(p: Dictionary, t: float) -> Dictionary:
+	var b: Dictionary = _sheets[p.who].book
+	var idle: Array = b.anims.idle.frames
+	var turn: Array = b.anims.turn.frames if b.anims.has("turn") else []
+	var go := _stride(p, absf(p.x1 - p.x0) / float(b.walk))
+	var rest: float = idle.size() * 0.1
+	var round_: float = RESIDENT.STOP_TURN + 0.2 if turn.is_empty() else turn.size() * 0.1
+	var dir := signi(int(p.x1 - p.x0))
+	t = fposmod(t, (go + rest + round_) * 2.0)
+	var from: float = p.x0
+	var to: float = p.x1
+	if t >= go + rest + round_:
+		t -= go + rest + round_
+		from = p.x1
+		to = p.x0
+		dir = -dir
+	if t < go: return {"x": lerpf(from, to, t / go), "facing": dir, "frame": _foot(p, t), "mid": RESIDENT.LOOK.mid(_sheets[p.who].who, "walk", b.anims.walk.frames.size(), RESIDENT.LOOK.foot(_sheets[p.who].who, "walk", b.anims.walk.frames.size(), t))}
+	t -= go
+	if t < rest: return {"x": to, "facing": dir, "frame": idle[mini(int(t / 0.1), idle.size() - 1)]}
+	t -= rest
+	if not turn.is_empty(): return {"x": to, "facing": dir, "frame": turn[mini(int(t / 0.1), turn.size() - 1)]}
+	return {"x": to, "facing": dir if t < RESIDENT.STOP_TURN else -dir, "frame": idle[0]}
+
+## 正迈到一半
+func _mid(p: Dictionary) -> bool:
+	return p.x0 != p.x1 and _trip(p, _clock + p.t0).has("mid") and _trip(p, _clock + p.t0).mid
 
 ## 他这会儿在哪、朝哪、放第几帧
 func _now(p: Dictionary) -> Dictionary:
@@ -456,14 +521,7 @@ func _now(p: Dictionary) -> Dictionary:
 	if p.get("quiet", 0.0) > p.halt: return _stopped(p, b, t)
 	if p.x0 == p.x1:                                 # 站着：看两遍，讨价还价一遍
 		return {"x": p.x0, "facing": p.facing, "frame": _frame(b, t, p.act)}
-	var go: float = absf(p.x1 - p.x0) / float(b.walk)
-	var rest: float = b.anims.idle.frames.size() * .1
-	var dir := signi(int(p.x1 - p.x0))
-	t = fposmod(t, (go + rest) * 2.0)
-	var back := t >= go + rest
-	if back: t -= go + rest
-	if t < go: return {"x": lerpf(p.x1 if back else p.x0, p.x0 if back else p.x1, t / go), "facing": -dir if back else dir, "frame": b.anims.walk.frames[int(t / .1) % b.anims.walk.frames.size()]}
-	return {"x": p.x0 if back else p.x1, "facing": -dir if back else dir, "frame": b.anims.idle.frames[mini(int((t - go) / .1), b.anims.idle.frames.size() - 1)]}
+	return _trip(p, t)
 
 ## 飞碟在头上：站住不动。图里有 bow 就缩（塌下来、缩进壳、合上），停在最后一格；没有就用站着的第一格。
 ## 缩到第几格看 quiet 超过他自己那条线（halt）多少，所以松开的时候一格一格倒着来
@@ -472,14 +530,9 @@ func _stopped(p: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	var deep: float = (p.quiet - p.halt) / _deep(p)
 	var f: int = bow[clampi(int(deep * bow.size()), 0, bow.size() - 1)]
 	if p.x0 == p.x1: return {"x": p.x0, "facing": p.facing, "frame": f}
-	var go: float = absf(p.x1 - p.x0) / float(b.walk)
-	var rest: float = b.anims.idle.frames.size() * .1
-	var dir := signi(int(p.x1 - p.x0))
-	t = fposmod(t, (go + rest) * 2.0)
-	var back := t >= go + rest
-	if back: t -= go + rest
-	var k := minf(t / go, 1.0)
-	return {"x": lerpf(p.x1 if back else p.x0, p.x0 if back else p.x1, k), "facing": -dir if back else dir, "frame": f}
+	var a := _trip(p, t)
+	a.frame = f
+	return a
 
 static func _frame(b: Dictionary, t: float, act: String) -> int:
 	var idle: Array = b.anims.idle.frames

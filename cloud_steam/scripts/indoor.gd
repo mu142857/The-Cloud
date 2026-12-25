@@ -1,7 +1,8 @@
 extends ColorRect
 ## 进屋以后屋外压暗，屋里是整屏唯一亮的地方。只有新画面有，air.gd 建一个。镜头往屋子中心收在 town.gd 的 lean()。
 ## 做法：最上面盖一张一屏大的片（indoor.gdshader，只乘颜色），屋里那块照「室内」那张图空出来。全用已经读好的图，一屏只多画一遍。
-## 压几成看各栋房子的前墙一共没了几成（dark_of；镜头看 dim），自己不记时间：半路折返、上屋顶、从一栋走进另一栋都不会跳。
+## 先后：按下去同一拍起步，外头先暗（dark_of），前墙再淡（door.gd 的 open），屋里的光最后稳（glow_of）。出来反过来：屋里先收，墙盖回来，外头最后亮。
+## 两个数都只看 dim（镜头那个钟，进出都从按下去那一拍走起），自己不记时间：半路折返、上屋顶、从一栋走进另一栋都不会跳。
 ## 屋里那块亮也跟着墙走：墙还在的地方照样暗下去（gate、part，和 door_part.gdshaderinc 同一个算法）。
 
 const SHADER := preload("res://scripts/indoor.gdshader")
@@ -15,6 +16,10 @@ const LEAFY_DUSK := Vector3(0.32, 0.28, 0.16)      # 傍晚外头是金黄的，
 const SOFT := {"sand_qu_x2/tao": 0.55, "sand_lg_an/quan": 0.6, "sand_yaopo/yao": 0.8}      # 外头本来就黑的地底下，只压几成
 const SEEN := 2.2                              # 屋外的警察提亮几倍再压：她躲在屋里，要看得出他走到哪了
 const MARKS := 1.8                             # 他的视线和头上的记号提亮几倍
+
+const LEAD := 0.72                             # dim 走到几成，外头暗够了（0.56 秒）。这三个数一起改，改完跑 云/tools/sand_town/沙漠房子/进出门.py --蹭
+const LATE := 0.4                              # dim 走到几成，屋里的光才开始往上走
+const LOW := 0.55                              # 墙让开的时候屋里先有几成亮。再低，中间会黑一下
 
 var air: Node
 var _touched: Array = []                       # 改过颜色的人，亮回来以后还原。里头可能有已经下场的，所以不写类型
@@ -31,9 +36,17 @@ func _init() -> void:
 	process_priority = 91                      # 等人和镜头都走完这一帧
 	hide()
 
-## 这栋的前墙没了几成。没有门的（整面墙一起淡的）看 dim
+## 这栋叫屋外暗了几成。总比前墙早：墙没了几成，外头至少已经暗了几成
 static func dark_of(h: Dictionary) -> float:
-	return float(h.shown) if h.has("way") else smoothstep(0.0, 1.0, minf(h.dim, 1.0))
+	return smoothstep(0.0, LEAD if h.has("way") else 1.0, minf(h.dim, 1.0))
+
+## 屋里那块亮到几成。墙刚让开的时候先是半亮，墙没了才亮足
+static func glow_of(h: Dictionary) -> float:
+	return lerpf(LOW, 1.0, smoothstep(LATE, 1.0, minf(h.dim, 1.0))) if h.has("way") else 1.0
+
+## 这栋跟前空出来的那块有几成亮：人和飞碟在那儿，片压不到，要自己压这么多。墙还在的时候片照样压着，再压就暗两遍
+static func bare(h: Dictionary) -> float:
+	return (float(h.shown) if h.has("way") else dark_of(h)) * glow_of(h)
 
 func _process(_dt: float) -> void:
 	var area: Node2D = air.main.area
@@ -72,7 +85,7 @@ func _process(_dt: float) -> void:
 		_push("room" + tails[i], h.room.texture)
 		_push("body" + tails[i], wall.texture)
 		_push("box" + tails[i], Vector4(h.room.position.x, h.room.position.y, s.x, s.y))
-		_push("lit" + tails[i], smoothstep(0.0, 1.0, dark_of(h) / sum))
+		_push("lit" + tails[i], smoothstep(0.0, 1.0, dark_of(h) / sum) * glow_of(h))
 		var gate: Rect2 = h.way.from if h.has("way") else Rect2()
 		_push("gate" + tails[i], Vector4(gate.position.x, gate.position.y, gate.end.x, gate.end.y))
 		_push("part" + tails[i], Vector2(DOOR.front(h), DOOR.reach(h)) if h.has("way") and h.open < 1.0 else ALL)
@@ -110,7 +123,7 @@ func _people(area: Node2D, open: Array[Dictionary], much: float, dark: Color) ->
 			for h in open:
 				var r: Rect2 = area.town.span(h)
 				if n.position.y > r.position.y and n.position.y < r.end.y + 12.0:
-					over = maxf(over, smoothstep(-8.0, 8.0, minf(n.position.x - r.position.x, r.end.x - n.position.x)) * dark_of(h))
+					over = maxf(over, smoothstep(-8.0, 8.0, minf(n.position.x - r.position.x, r.end.x - n.position.x)) * bare(h))
 			if not police and over <= 0.0: continue
 			var gain := Color(SEEN, SEEN, SEEN) if police else Color.WHITE
 			var c := Color.WHITE.lerp(gain.lerp(gain * dark, over), much)
@@ -126,7 +139,7 @@ func _drones(area: Node2D, open: Array[Dictionary], dark: Color) -> void:
 		for h in open:
 			var r: Rect2 = area.town.span(h)
 			if d.eye.y > r.end.y: continue
-			var k: float = smoothstep(-8.0, 8.0, minf(d.eye.x - r.position.x, r.end.x - d.eye.x)) * dark_of(h)
+			var k: float = smoothstep(-8.0, 8.0, minf(d.eye.x - r.position.x, r.end.x - d.eye.x)) * bare(h)
 			over.y = maxf(over.y, k)
 			if d.eye.y > r.position.y: over.x = maxf(over.x, k)
 		if over == Vector2.ZERO: continue

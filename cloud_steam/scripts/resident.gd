@@ -7,6 +7,7 @@ extends Node2D
 ##   两头做的事不一样的：act 是在 from 那头做的，to 那头做 act_to（放 times_to 遍），做完当场掉头，不歇；back = 回 from 用哪个动作走（写 run 就跑，到了立刻做 act）。
 ##     现在只有绳姨：井口拽绳 → 走到泥袋 → 抖绳子 → 跑回井口。她站着的那套手里攥着井绳，所以离了井口不放。不写 act_to 的人照旧。
 ##   写了 from / to 的会慢慢走：走到头 → 歇 → 招牌动作 → 歇 → 原地转身（图里有 turn 就放完再翻面）→ 往回走。
+##     每一趟都从两脚并着那格起步，走到两脚并着那格正好到站（patrol_look.gd 的 FEET）；路上飞碟来了、有人叫他，也先把脚并上（最多再走三格）。
 ##     写了 halts 的路上会停一下：[{at 走到哪, way 往哪边走的时候才停（不写 = 两边都停）, act 放哪个动作, sec 图里没有这个动作就站几秒, face 脸朝哪}]，放完接着走。
 ##   stages = 手里的活越做越少：[动作, 动作, …]，每段放 each 遍换下一段，末一段一直放。两遍之间停在这一段的末一格，不放 idle（idle 画的是还没做的样子）。
 ##     现在只有姥姥：怀里的菜越来越少，筐越来越满，这一趟里不会变回去。
@@ -56,6 +57,8 @@ var _nosy_at := -99.0                       # 上回是什么时候看的
 var _air_t := 0.0                           # 半空那一格过了多久
 var _by := {}                               # 路上正停着的那一处（halts 里的一项）
 var _passes := 0                            # 写了 stages 的：一共做完几遍了
+var _leg := {}                              # 正走的这一趟：{from, to 不算 _off, sec 走几秒, anim, x 上一拍站在哪}。空的 = 迈步的时候现排
+var _march := {}                            # 别人领着他走的那一趟，同上（march）
 var _acted := false                         # 走路的人：这一趟到头以后招牌动作做过了没有
 
 const STOP_TURN := 0.3                       # 没有转身图的人：站定停三格，翻过来，再停两格才迈步
@@ -93,8 +96,9 @@ func _next(s: int) -> void:
 
 func _physics_process(dt: float) -> void:
 	if _hushed(dt): return
-	if not _jolt.is_empty() and led.is_empty() and _flinch(dt): return
+	if not _jolt.is_empty() and led.is_empty() and not midstep() and _flinch(dt): return
 	if not led.is_empty():
+		_leg = {}
 		_stand()
 		if led.has("up"):
 			led.up += dt
@@ -110,6 +114,9 @@ func _physics_process(dt: float) -> void:
 	if step == LOOK_BY:
 		look.play(str(_by.act) if look.book.anims.has(str(_by.act)) else "idle", int(_by.get("face", facing)), dt)
 		return
+	if step == WALK and look.book.anims.has(_gait()):
+		var n: int = look.book.anims[_gait()].frames.size()
+		return look.show_at(_gait(), LOOK.foot(look.who, _gait(), n, _st), facing)
 	if spec.has("act_to") and step == ACT and (was != ACT or _round() != round_was): look._anim = ""      # 放几遍就真的重来几遍
 	look.play([str(spec.get("base", "idle")), _act() if _round() >= 0 else str(spec.get("base", "idle")), str(spec.get("back", "walk")) if _hurry() else "walk", "turn"][step], facing, 0.0 if step == TURN and not look.book.anims.has("turn") else dt)
 
@@ -125,6 +132,29 @@ func _brace(t: float) -> void:
 ## 离开 from 那头了：在路上，或者在 to 那头。只有写了 act_to 的人才算
 func away() -> bool:
 	return spec.has("act_to") and (step == WALK or facing > 0 or step == TURN)
+
+## 走路用哪个动作
+func _gait() -> String:
+	return str(spec.back) if _hurry() else "walk"
+
+## 正迈到一半，两脚劈着：先别叫他停。别人领着他走的，那份 led 里写 mid
+func midstep() -> bool:
+	if not led.is_empty(): return led.get("mid", false)
+	if step != WALK or _leg.is_empty() or not look.book.anims.has(_gait()): return false
+	var n: int = look.book.anims[_gait()].frames.size()
+	return LOOK.mid(look.who, _gait(), n, LOOK.foot(look.who, _gait(), n, _st))
+
+## 这一趟走到哪儿、走几秒：头一个要停的地方，没有就走到头。快慢最多改半步的时间，到的时候两脚正好并着
+func _set_out() -> void:
+	var x: float = _x - _off
+	var to: float = float(spec.to if facing > 0 else spec.from)
+	for q: Dictionary in spec.get("halts", []):
+		if int(q.get("way", facing)) == facing and (float(q.at) - x) * facing > 0.0 and (to - float(q.at)) * facing > 0.0: to = float(q.at)
+	if (to - x) * facing < 0.0: to = x                    # 已经在头上，或者过了头
+	var pace: float = float(look.book.get(spec.back, 16.0) if _hurry() else look.book.get("walk", 16.0))      # 速度跟着图走，脚不滑
+	var n: int = look.book.anims[_gait()].frames.size() if look.book.anims.has(_gait()) else 8
+	_leg = {"from": x, "to": to, "sec": LOOK.stride(look.who, _gait(), n, absf(to - x) / pace), "x": _x}
+	_st = 0.0
 
 ## 正往回赶
 func _hurry() -> bool:
@@ -175,6 +205,7 @@ func _hushed(dt: float) -> bool:
 	var main: Variant = a.get("main") if a else null
 	var air: Variant = main.get("air") if main else null
 	if air == null: return false
+	if air.hush >= 0.6 and _duck == "" and midstep(): return false      # 半步上不停
 	var was: bool = _still
 	var hush: bool = air.hush >= 0.6 if look.book.anims.has("cower") else _slow(main, air.hush >= 0.6, dt)
 	if _ducks(main, hush, dt): return true
@@ -318,24 +349,44 @@ func _flinch(dt: float) -> bool:
 	if not away(): _next(IDLE)
 	return false
 
-## 手空着：没人叫他做事，或者只是在跟旁边那位搭手（pairs.gd），随时能叫走
-func at_ease() -> bool: return led.is_empty() or led.has("pair")
+## 手空着：没人叫他做事，或者只是在跟旁边那位搭手（pairs.gd），随时能叫走。正迈到一半的不算，等他把脚并上
+func at_ease() -> bool: return (led.is_empty() or led.has("pair")) and not midstep()
 
 ## 从第一格开始做这个动作；同一个动作再叫一次就重来
 func lead(anim: String, face: int) -> void:
+	_march = {}
 	led = {"anim": anim}
 	facing = face
 	if _seat: _seat.scale.x = face
 	if _duck == "": look._anim = ""
 	else: _kept = ["", 0, 0.0, _kept[3]]                   # 缩着的时候有人叫他换动作：缩完再从头放，不打断
 
+## 别人领着他走到 x（和 spec.at 一样算，不带 _off），anim 用哪套走路，pace 一秒几像素。走法和他自己走一样：并着脚起步，并着脚到站。到了返回 true
+func march(x: float, anim: String, pace: float, dt: float) -> bool:
+	var n: int = look.book.anims[anim].frames.size()
+	if _march.is_empty() or absf(float(_march.x) - _x) > 0.01 or absf(float(_march.to) - x) > 0.01 and not midstep():
+		var from: float = _x - _off
+		_march = {"from": from, "to": x, "t": 0.0, "sec": LOOK.stride(look.who, anim, n, absf(x - from) / pace)}
+		if absf(x - from) > 0.5: facing = 1 if x > from else -1
+	_march.t += dt
+	var k: float = clampf(float(_march.t) / float(_march.sec), 0.0, 1.0) if float(_march.sec) > 0.0 else 1.0
+	_x = _off + lerpf(float(_march.from), float(_march.to), k)
+	_march["x"] = _x
+	var i := LOOK.foot(look.who, anim, n, float(_march.t)) if k < 1.0 else int(LOOK.closed(look.who, anim, n)[0])
+	led = {"anim": anim, "i": i, "mid": k < 1.0 and LOOK.mid(look.who, anim, n, i)}
+	if _seat: _seat.scale.x = facing
+	if k < 1.0 or absf(float(_march.to) - x) > 0.01: return false
+	_march = {}
+	return true
+
 func shift(dx: float) -> void:
+	for l: Dictionary in [_leg, _march]: if l.has("x"): l.x += dx
 	_x += dx
 	_off += dx
 
 ## 走远了人会下场，回来时接着：snapshot 记下，restore 放回去再往前推 away 秒（people.gd 用）
 func snapshot() -> Dictionary:
-	return {"passes": _passes, "by": _by, "x": _x, "st": _st, "step": step, "facing": facing, "acted": _acted}
+	return {"passes": _passes, "by": _by, "x": _x, "st": _st, "step": step, "facing": facing, "acted": _acted, "leg": _leg.duplicate()}
 
 func restore(d: Dictionary, away: float) -> void:
 	_x = d.x
@@ -345,6 +396,7 @@ func restore(d: Dictionary, away: float) -> void:
 	step = d.step
 	facing = d.facing
 	_acted = d.acted
+	_leg = d.get("leg", {}).duplicate()
 	for i in int(minf(away, 30.0) / 0.25): _step(0.25)
 	if spec.has("from"): _x = clampf(_x, float(spec.from), float(spec.to))
 	_stand()
@@ -383,17 +435,19 @@ func _step(dt: float) -> void:
 		LOOK_BY:
 			if _st >= (look.length(str(_by.act)) if look.book.anims.has(str(_by.act)) else float(_by.get("sec", 1.2))) - 0.001: _next(WALK)
 		WALK:
-			var from_x := _x
-			_x += facing * float(look.book.get(spec.back, 16.0) if _hurry() else look.book.get("walk", 16.0)) * dt          # 速度跟着图走，脚不滑
+			if _leg.is_empty() or absf(float(_leg.x) - _x) > 0.01: _set_out()      # 刚迈步，或者别人把他挪了地方
+			var k: float = clampf(_st / float(_leg.sec), 0.0, 1.0) if float(_leg.sec) > 0.0 else 1.0
+			_x = _off + lerpf(float(_leg.from), float(_leg.to), k)
+			_leg.x = _x
+			if k < 1.0: return
+			var here: float = _leg.to
+			_leg = {}
 			for q: Dictionary in spec.get("halts", []):
-				if int(q.get("way", facing)) != facing or (from_x - _off - float(q.at)) * facing >= 0.0 or (_x - _off - float(q.at)) * facing < 0.0: continue
-				_x = _off + float(q.at)
+				if float(q.at) != here or int(q.get("way", facing)) != facing or float(_by.get("at", INF)) == here: continue
 				_by = q
-				_next(LOOK_BY)
-				return
-			if (_x - _off >= float(spec.to) and facing > 0) or (_x - _off <= float(spec.from) and facing < 0):
-				if spec.has("act_to"): _x = _off + float(spec.to if facing > 0 else spec.from)          # 正好停在那一格，手才对得上井绳
-				_next(ACT if spec.has("act_to") and (facing > 0 or _hurry()) else IDLE)
+				return _next(LOOK_BY)
+			_by = {}
+			_next(ACT if spec.has("act_to") and (facing > 0 or _hurry()) else IDLE)
 
 func _stand() -> void:
 	position = Vector2(roundf(_x), roundf(float(ground_fn.call(_x))) + 1 - float(spec.get("lift", 0)))

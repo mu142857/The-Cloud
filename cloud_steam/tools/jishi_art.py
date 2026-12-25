@@ -34,7 +34,7 @@ def pic(blk, n):
     f = LAND / blk / f"{n}.png"
     if ON and (MOVED / f"{blk}_{n}.png").exists(): f = MOVED / f"{blk}_{n}.png"
     cut = "抠好的" if ON else ""
-    for q in (LATE / "桥底木" / cut / f"{blk}_{n}.png", LATE / f"坡背土/{blk}_{n}.png", LATE / "桥底木_高柱" / cut / f"{blk}_{n}.png", LATE / f"坡背土_东口/{blk}_{n}.png"):
+    for q in (LATE / "桥底木" / cut / f"{blk}_{n}.png", LATE / f"坡背土/{blk}_{n}.png", LATE / "桥底木_高柱" / cut / f"{blk}_{n}.png", LATE / f"坡背土_东口/{blk}_{n}.png", *([ROOT / f"../云/art/sand_town/两种地二/{blk}/lower.png"] if n == "lower" else [])):      # 最后一条：桥根的石头接土（sand-land），main 在 moved.py 的 FOOT 里
         if q.exists():
             assert n != "main" or moved.held(f) != f or f.stat().st_mtime < q.stat().st_mtime, f"{f} 比 {q} 新：先跑 云/tools/sand_town/沙漠房子/集市_坡背土.py，不然新改的会被旧底图盖回去"
             f = moved.held(q)

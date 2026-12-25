@@ -2,11 +2,13 @@
 import sys, numpy as np; from PIL import Image, ImageDraw
 _V = sys.argv[:]; sys.argv = _V[:1]
 import dong as D
-EIGHT = dict(gai=('pai3', 'sand_gaigai'), shi=('pai3', 'sand_crowd_01'), bei=('pai5', 'sand_crowd_02'), mu=('pai', 'sand_crowd_05'), guo=('pai3', 'sand_crowd_07'), ding=('tou', 'sand_crowd_08'), lei=('pai3', 'sand_crowd_15'), dai=('pai4', 'sand_crowd_16'), gun=('gun', 'sand_gunshu'))
+EIGHT = dict(gai=('pai3', 'sand_gaigai'), shi=('pai3', 'sand_crowd_01'), bei=('pai5', 'sand_crowd_02'), mu=('pai', 'sand_crowd_05'), guo=('pai3', 'sand_crowd_07'), ding=('tou', 'sand_crowd_08'), lei=('pai3', 'sand_crowd_15'), dai=('pai4', 'sand_crowd_16'), gun=('gun', 'sand_gunshu'), mo=('pai5', 'sand_crowd_03'), duo=('pai4', 'sand_crowd_13'), xie=('guan', 'sand_guanxie'))
+R2 = ('shi', 'mo', 'duo', 'xie')                          # 第 2 轮：四位偏硬的
 import pai; STREET0 = dict(pai.STREET)
 def new(n):
     m = __import__(EIGHT[n][0])
     if n == 'ding': return [np.array(q[1]) for q in m.cells('ding')]
+    if n == 'xie': return [np.array(q) for q in m.cells()]
     if n == 'gun': return [np.array(q[1]) for q in m.tou.cells('gun')]
     if n == 'mu': pai.STREET.update(STREET0); return pai.street('mu')
     return getattr(m, {'pai3': 'bake3', 'pai4': 'bake4', 'pai5': 'bake5'}[EIGHT[n][0]])(n)[1]
@@ -39,7 +41,7 @@ def pair(n):
         m = __import__(EIGHT[n][0]); N = [new(n)]*2 if not p.exists() else list(m.gais()) if n == 'gai' else [[np.array(q[k]) for q in (m.tou if n == 'gun' else m).cells(n)] for k in (0, 1)]
         for k in sorted(set(F+(j['anims']['walk_bare']['frames'] if n == 'ding' else []))): L[k] = [N[0][k], N[1][k]]
         for a in ('walk', 'walk_bare'):
-            if a in j['anims']: f = sorted(j['anims'][a]['frames']); j['anims'][a]['frames'] = f[2:]+f[:2]                          # 从两脚并着那格起步，站着接过去不劈叉
+            if a in j['anims'] and n not in R2: f = sorted(j['anims'][a]['frames']); j['anims'][a]['frames'] = f[2:]+f[:2]                          # 从两脚并着那格起步，站着接过去不劈叉
     t = turn(n, L)
     if t: L += [list(q) for q in t[0]]; j['anims']['turn'] = dict(frames=t[1], loop=False, note=t[2]+'。最后一格已经朝左：放完再翻面')
     j['count'] = len(L); [j.__setitem__(k, (j[k]+[z]*len(L))[:len(L)]) for k, z in (('eyes', None), ('look', 0)) if k in j]

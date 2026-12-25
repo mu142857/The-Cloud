@@ -107,9 +107,12 @@ func _wide_now(spec: Dictionary) -> bool:
 	if spec.has("needs") and (not area.main.flag(str(spec.needs)) if area.opens == null else area.opens.lit(str(spec.needs)) <= 0.0): return false      # 深井盖着，光照不下来
 	return not spec.has("when") or (area.main.light_part() if _lit(spec) else area.main.part if area.shifts == null else area.shifts.part_of(str(spec.pic))) in spec.when
 
-## 地上的影子、炉火：跟着光走，不跟着人换班
+## 街影、炉火新旧两张都不透明，各露一半叠起来会先变淡再暗回来：多重叠一点。炉火傍晚那张不多叠，它带着一大圈光，会抢到天前头
+const LAP := 1.5
+
+## 地上的影子、炉火：跟着光走，不跟着人换班。面摊的火除外：那是摊主点的，摊子收着就没有火，跟着摊子一起换
 static func _lit(spec: Dictionary) -> bool:
-	return "/街影/" in str(spec.pic) or "/火/" in str(spec.pic)
+	return "/街影/" in str(spec.pic) or "/火/" in str(spec.pic) and not "面摊" in str(spec.pic)
 
 ## 写了 dusk 的傍晚乘到这个颜色：集市后排的剪影，照平常那样乘会比落日后的天还亮。平常那份 air.gd 已经乘了，这里只补差的
 ## 早上也走一半（「后几成」），再偏一点李子色（「后色」），不然后排和前排一个粉，糊成一片
@@ -186,7 +189,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 			w.a = w.level
 		if w.spec.has("when"):
 			if w.state != LOADING: w.open = _turn_over(w, view, dt)
-			w.a *= minf(w.open * 2.0, 1.0) if "/街影/" in str(w.spec.pic) else w.open      # 街影新旧两张都不透明，各露一半会先变淡再暗回来：新的前半程露满，旧的后半程才退
+			w.a *= minf(w.open * LAP, 1.0) if _lit(w.spec) and not "_晚" in str(w.spec.pic) else w.open
 		if w.spec.has("needs"):                  # 盖子推开多少，照下来多少
 			w.open = area.opens.lit(str(w.spec.needs))
 			w.a *= w.open
@@ -219,10 +222,15 @@ func _turn_over(w: Dictionary, view: Rect2, dt: float) -> float:
 	var want := float(_wide_now(w.spec))
 	var day: Node = area.main.day
 	if not day.on or w.open == want: return move_toward(w.open, want, dt / OPEN)
-	if _lit(w.spec):                         # 街影、炉火跟着天走：黑着屏就一下换好，「补到傍晚」天走几秒它也几秒
-		if area.main.fade.modulate.a >= 0.95: return want
-		var sun: Node = area.main.air.sun if area.main.air else null
-		return move_toward(w.open, want, dt / (float(sun.pace) if sun and sun.pace > 0.0 else float(day.book()["变多久"])))
+	if _lit(w.spec):                         # 街影、炉火跟着天走，天走到几成它就几成。黑着屏也一样，不然进一趟屋出来影子换完了天还在半路
+		var air: Node = area.main.air
+		if air == null or not air.on: return move_toward(w.open, want, dt / float(day.book()["变多久"]))
+		var k: float = air.gone()            # 和天、墙、人身上走同一条曲线，不自己数秒
+		if k < 0.0: return w.open
+		if int(w.get("leg", -1)) != air.leg: # 天又换了一趟：从这会儿的样子接着走
+			w["leg"] = air.leg
+			w["from"] = w.open
+		return lerpf(w.from, want, k)
 	return w.open if day.sees(Rect2(_wide_at(w, view.position), w.size)) else want
 
 func _follow(w: Dictionary, night: float) -> void:

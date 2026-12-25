@@ -2,7 +2,7 @@
   活气看.py 数 夹 [从 到]           每一屏远处哪些件露得出来，写 夹/露_从.json（只拍中午，走着的按路上三处各拍一次）
   活气看.py 查 夹                  照 露_*.json 和轮值表一秒十格地走完一整圈：每屏最多几样同时动、起步最近隔几秒
   活气看.py 动 夹 名 时段 脚x 脚y 从秒 到秒 [隔毫秒 200]     出 名_时段.gif 和第一格 png
-  活气看.py 拍 夹 名 时段 脚x 脚y [第几秒 0] [跳]           拍一格真的；跳 = 人离地 49 格、镜头跟着抬
+  活气看.py 拍 夹 名 时段 脚x 脚y [第几秒 0] [跳] [旧]      拍一格真的；旧 = 游戏里现在的样子；跳 = 人离地 49 格、镜头跟着抬
 会动的怎么贴：每一层先拍一张全黑、一张全白，算出那层的颜色到屏幕上变成什么，再把每一格的小图照样变了贴上去，早晚的颜色和前头挡着的都在里面。"""
 import sys, json, copy; sys.dont_write_bytecode = True; from pathlib import Path; A = sys.argv[1:]; sys.argv = ['x']
 import 横着走 as W, 上下走; import numpy as np; from PIL import Image; L, M = W.L, W.M; C = L.R; 云图 = W.H.parents[2] / 'art/sand_town'; 层夹 = 云图 / '远景层次'
@@ -11,7 +11,7 @@ def 新表():
     J = json.loads(_读(C / 'data/maps/sand_jing.json')); F = J['far_new']; i = next(k for k, l in enumerate(F['layers']) if l['name'] == '河谷')
     if not any(l['name'] == '谷中' for l in F['layers']): F['layers'].insert(i + 1, 谷['layer'])
     镇 = {q['pic'].split('/')[-1]: q['at'] for q in json.loads(_读(云图 / '前景/重画/新件/远镇.json'))['things']} if 镇表 else {}
-    T = [q for q in F['things'] if Path(q['pic']).stem not in 活['去'] and not Path(q['pic']).stem.startswith(('羊_', '吊杆井'))] + 谷['things'] + 活['加']; 数 = {}
+    T = [q for q in F['things'] if Path(q['pic']).stem not in 活['去'] + [Path(k['pic']).stem for k in 活['加']] and not Path(q['pic']).stem.startswith(('羊_', '吊杆井'))] + 谷['things'] + 活['加']; 数 = {}
     for q in T:
         n = Path(q['pic']).stem; q['at'] = 镇.get(n + '.png', q['at']) if 'at' in q else None; q['at'] is None and q.pop('at'); k = 数[n] = 数.get(n, -1) + 1; q['号'] = f'{n}{k}' if k else n
         if n in 活['轮值']: q.update(活['轮值'][n][k])
@@ -73,7 +73,7 @@ if __name__ == '__main__':
                 if 'road' in q: q.pop('road'); q.update(at=[a, b], flip=翻)
                 q['露'] = 露
             return [q for q in F['things'] if q['露'] > .5]
-        改['件'] = 定; 屏((int(x), int(y)), 段, 夹 / f'{名}_{段}.png', P, V, G, 49 if '跳' in A else 0)
+        改['旧'] = '旧' in A; 改['件'] = 定; 屏((int(x), int(y)), 段, 夹 / f'{名}_{段}.png', P, V, G, 49 if '跳' in A else 0)
     if 做 == '数':
         a, b = map(int, A[:2]) if A else (0, len(点)); o = {}
         for i, (x, y) in list(enumerate(点))[a:b]:

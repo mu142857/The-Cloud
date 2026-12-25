@@ -171,6 +171,18 @@ def 秤(d, 蹦=()):
 K = [秤(0), 秤(2), 秤(4), 秤(-3, ((2, 6), (5, 4))), 秤(2, ((1, 4), (7, 6))), 秤(-1, ((0, 10), (8, 12))), 秤(1)]; K[0].im = 格(a, 1, 4, 1, 3).im
 出('粮行的秤', 'sand_ji_s4', 'liang2', [9106, 285], [9098, 9132], 306, [9110, 296], K, [[0, .5], [1, .07], [2, .26], [3, .13], [4, .12], [5, .12], [6, .12], [5, .1], [0, .1]], {'1': 'lift_creak', '3': 'cup_clink', '4': 'crumbs'}, (1, 4))
 if (Path(__file__).parent / '第二轮.py').exists(): exec((Path(__file__).parent / '第二轮.py').read_text())
+if (Path(__file__).parent / '第三轮.py').exists(): exec((Path(__file__).parent / '第三轮.py').read_text())
+if (Path(__file__).parent / '第四轮.py').exists(): exec((Path(__file__).parent / '第四轮.py').read_text())
+for k, v in {'sand_lg_di/倒扣的旧船': (12, 99), 'sand_ji_s4/粮行的秤': (-20, 38), 'sand_zhenxi/客人的箱子': (-14, 30)}.items(): 表[k]['stand'] = list(v)      # 多走几步才不挡，路都够长
+import sys; sys.path.insert(0, str(Path(__file__).parent)); sys.dont_write_bytecode = True; import 让开
+for k, q in 表.items():
+    for 回, r in (('一', q), ('二', q.get('two')), ('三', q.get('three'))):
+        if r: r['aside'], 挡着 = 让开.算(q, O / '碰' / f"{k.split('/')[1]}.png", r['steps']); 挡着 and max(v or 0 for v in 挡着) > .25 and print('还挡着', k, 回, r['aside'], 挡着)
+for r in (表['sand_lg_yao/姥姥的床脚箱'], *(表['sand_lg_yao/姥姥的床脚箱'].get(k, {}) for k in ('two', 'three'))): r.get('aside') and r['aside'].__setitem__(0, None)      # 左边是门墙，会钻到墙后头
+for r in (表['sand_lg_kou/沟口的菜筐'], 表['sand_lg_kou/沟口的菜筐']['two'], 表['sand_lg_kou/沟口的菜筐']['three']): r['aside'] = [-44, None]      # 站开一点，菜滚到她脚边停住，不滚到她身后去
+for k, 左 in {'sand_lg_yao/姐妹的箱子': -24, 'sand_huaishu/拉坯铺门口的罐': -24, 'sand_yaopo/通铺门口的泥桶': -20, 'sand_zhenxi/卸下来的车轮': -18}.items(): 表[k]['stand'][0] = min(表[k]['stand'][0], 左 - 2); 表[k]['aside'][0] = 左      # 这四件她再站开几格，拼图看着才不挤
+表.pop('sand_lg_an/水道的浮木')      # 水道太暗，木头看不清，动了也没人发现
+import 灯下; print('灯下另有一条：', 灯下.出灯(G / 'cloud_steam', 表, O / '碰'))
 (O / '碰一下.json').write_text(json.dumps({'_comment': '看着能拿、其实拿不走的。scripts/poke.gd 读，云/tools/sand_town/能动手的东西/碰一下.py 出的，别手改。坐标从那件的左上角算。off = 图往左、往上多出几格；steps 头一格 0.5 秒是等手伸到', 'dir': 'res://art/newlook/poke/', **眼, 'things': 表}, ensure_ascii=False, indent=1))
 
 # ================================================================ 改得不像能拿

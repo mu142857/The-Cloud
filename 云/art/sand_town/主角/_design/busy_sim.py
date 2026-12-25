@@ -1,7 +1,7 @@
 """手里有事的时候被飞碟照到：脖子缩进领子、帽檐压低、眼睛睁圆，腾出一只手按帽子，别的照旧。
 走绳子腾近处那只，推东西、抱东西腾远处那只；两只手都拽着、捧着的只缩头。rows(cell) 返回 3 行 × 15 格 = hero.png 第 22、23、24 行，24 行是先缩头、手还没抬的那 0.1 秒；head(cell) = 爬梯子用的头，第 1 行第 14 格"""
 import numpy as np
-from shy_sim import GOLD, sleeves, mirror, parts, wide, down, over, plug, top_of
+from shy_sim import GOLD, PUPIL, sleeves, mirror, parts, wide, down, over, plug, top_of
 FAR = np.array([(0x24, 0x3a, 0x3e), (0x1c, 0x2c, 0x36), (0x25, 0x3b, 0x40), (0x1b, 0x2a, 0x35), (0x14, 0x1c, 0x2a), (0x32, 0x50, 0x4c)])
 def is_(c, L): return (np.abs(c[..., None, :3].astype(int) - L).sum(-1) == 0).any(-1)
 def pale(c): return (c[..., :3].min(-1) > 105) & (c[..., 3] == 255)
@@ -91,3 +91,28 @@ def stoop_shy(cell,i):
         for x in range(24,64):
             if not o[y,x,3] and c[y,x,3] and o[y-1,x,3]: o[y,x]=(*o[y-1,x,:3],255)
     return lone(o)
+# 蹲着捡东西、端着碗弯腰、在矮门里转身时被照到。放第 25 行
+SUNK = {(24, 12): (0, 49, 3, True), (24, 13): (0, 54, 3, True), (24, 14): (0, 53, 3, True), (10, 7): (0, 51, 3, True), (10, 8): (0, 57, 3, True), (7, 10): (36, 47, 3, False), (7, 11): (42, 53, 3, False), (7, 12): (46, 57, 3, False), (7, 13): (52, 62, 3, False), (15, 7): (0, 48, 3, False), (15, 8): (0, 57, 3, False), (15, 9): (0, 65, 3, False)}
+def sink(c, top, chin, k, side):
+    """整个头（连着按帽子的手）往领子里沉 k 格，眼睛睁圆。top 以上全跟着沉，chin 以上的皮肤算脸"""
+    r = c[..., :3].astype(int); a = c[..., 3]; skin = (r[..., 0] > r[..., 1] * 1.45) & (r[..., 0] > 70); d = top_of(c); gold = (r[..., 0] > 180) & (r[..., 1] > 130) & (r[..., 2] < 110) & (Y > d + 16) & (Y < min(chin - 2, d + 33)); eye = gold.copy()
+    for v in range(-2, 4): eye |= np.roll(gold, v, 1)
+    eye &= (a == 255) & (Y < chin) & ~skin | gold
+    if side is None: gy, gx = np.nonzero(gold); eye |= (r == (236, 217, 178)).all(-1) & (Y >= gy.min() - 3) & (Y <= gy.max()) & (X >= gx.min() - 1) & (X <= gx.max() + 4)      # 眼白
+    hd = (a > 0) & ((a >= 253) & (a < 255) | (Y < top) | skin & (Y < chin) & (X > 20) & (X < 60) | eye); h = c.copy(); h[~hd] = 0; b = c.copy(); b[hd] = 0
+    for y, x in zip(*np.nonzero(eye)) if side is not None else ():      # None：眼睛本来就睁圆了
+        if not eye[y-1, x] and h[y-1, x, 3] == 255: h[y-1, x] = c[y, x]
+        if not eye[y-1, x] and not eye[y-2, x] and h[y-2, x, 3] == 255: h[y-2, x, :3] = GOLD if gold[y, x] else h[y-2, x, :3]
+    if side:                  # 侧着脸的：补上瞳仁，顶着上眼皮
+        for lo, hi in ((20, 41), (41, 62)):
+            yy, xx = np.nonzero(gold[:, lo:hi])
+            if len(yy): u, v = yy.min() - 2, xx.min() + lo; m = h[u:u + 2, v + 1:v + 3]; m[m[..., 3] == 255] = (*PUPIL, 255)
+    h = down(h, k); q = h.copy(); q[(h[..., 3] == 255) & (b[..., 3] > 0) & (Y > top + k)] = 0; o = over(b, q); lo = int(np.nonzero(b[..., 3].any(1))[0][-1])
+    for y in range(d + 15, lo):
+        for x in range(1, 79):
+            if not o[y, x, 3] and c[y, x, 3] and o[y-1, x, 3]: o[y, x] = (*o[y-1, x, :3], 255)
+    return lone(o)
+FEAR = [(17, 2), (17, 6), (24, 12), (24, 13), (24, 14), (10, 6), (10, 7), (10, 8), (7, 10), (7, 11), (7, 12), (7, 13), (15, 7), (15, 8), (15, 9)]      # 第 25 行每一格是照谁画的：蹲下捡、端碗过矮门、弯着腰转身、弯着腰端碗转身
+SPILT = [(10, 3), (10, 4), (10, 5), (17, 8), (17, 9), (17, 10)]      # 碗洒到一半，站着三格、弯着腰三格。放第 27 行 8～13
+SUNK.update({(10, 4): (0, 46, 3, None), (17, 8): (0, 49, 2, None), (17, 9): (0, 51, 2, None), (17, 10): (0, 57, 1, None)})
+def fear(cell, those=FEAR): return [sink(cell(*q), *SUNK[q]) if q in SUNK else lone(shy(cell(*q), cell(0, 7))) for q in those]

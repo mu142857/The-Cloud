@@ -131,6 +131,16 @@ var _told := 0                                 # 掉头前的铃响过了，那�
 var _came := 0.0                               # 上一帧她在哪（镇坐标）
 var _bell_at := -99.0                          # 上一声铃什么时候响的
 var _open := false                             # 她正露在它照得到的那一段里：在这一层、没进棚没进屋
+static var _spots := {}                         # 哪一只 → 上回拨到 easy_to 里第几个，下回换一个
+var _halt := 0.0                               # 她刚露出来、灯马上就到：灯先原地顿几秒
+var _halt_all := 0.0                           # 这一回一共顿几秒
+var _calm := 0.0                               # 没在顿、没在盯她，过了几秒
+var _nod := 0.0                                # 自己的小动作：机身低几像素，负的 = 抬起来
+var _rock := 0.0                               # 自己的小动作：多歪几度，负的 = 西头低
+var _squint := -1                              # 自己的小动作：眼皮第几格，-1 = 照平常
+var _dart := INF                               # 自己的小动作：瞳仁往哪边，INF = 照平常
+var _near := false                             # 顿的时候灯已经贴着她了：刹得急一点，别滑到她身上
+var _halted := 0                               # 往哪边飞的这一趟顿过了。一趟只顿一回
 var _told_at := -99.0                          # 什么时候响的
 var _rang := false                             # 这一趟来，铃响过了没有
 var _stop := -1                                # 她到过的最后一个躲的地方，stops 里第几个
@@ -225,6 +235,9 @@ func build(l: Node, own := {}) -> void:
 	for k in spec["色"]: hue[k] = Color(str(spec["色"][k]))
 	_low = float(rule.light_w) / 2.0
 	for c in rule.cover:
+		if c.has("top"):                                        # 头上不是站得住的平台（挑出来的窗、布棚）：底边在哪写在数里，灯画到那儿为止
+			_tops.append([home + Vector2(c.x0, c.top), home + Vector2(c.x1, c.top)])
+			continue
 		var mid: float = home.x + (float(c.x0) + float(c.x1)) / 2.0
 		for f in area.floor_paths:
 			var a: Vector2 = f.points[0]
@@ -349,12 +362,15 @@ func _tell() -> void:
 	_glance = 1.2
 	_bell()
 
-## 铃响的时候她不在边上，响过了才从棚底下、门里、别的层、路外头进来，灯两秒内就到：补一声短的，眼睛转过来。飞的钟不动
+## 铃响的时候她不在边上，响过了才从棚底下、门里、别的层、路外头进来，灯两秒内就到：补一声短的，眼睛转过来，灯原地顿一下再接着扫，凑够 LEAST 秒。
+## 跟滑子一个钟的顿完由 _keep_time() 慢慢赶回去：从街上爬到鼓楼顶比赶回去还久，绳子上的空当不变
 func _late() -> void:
 	var feet: Vector2 = main.player.feet()
 	var x: float = feet.x - home.x
 	var reach: float = float(rule.light_w) / 2.0
 	var was: bool = _open
+	if way != _halted: _halted = 0
+	if state != FLY: _halt = 0.0
 	_open = state == FLY and _level() > 0.5 and not _covered(feet - home) and x > float(rule.from) - reach and x < float(rule.to) + reach
 	if was or not _open or rule.has("shut") or rule.has("lid") or _clock - _bell_at < 1.0 or absf(at.x - feet.x) < reach: return      # 灯就在头上，她看得见
 	var quick: float = maxf(_keep_time(), 1.0) * (HURRY if _rush else 1.0)
@@ -363,6 +379,11 @@ func _late() -> void:
 		_glance_at = feet - Vector2(0, 16)
 		_glance = 1.2
 		_bell(true)
+		if _halted == 0 and not _about:
+			_halted = way
+			_halt = LEAST - i * 0.1 / (1.35 if rule.has("sync") else 1.0)      # 1.35 = 顿完往回赶的时候快几成
+			_near = i < 2
+			_halt_all = _halt
 		return
 
 func _bell(brief := false) -> void:
@@ -434,7 +455,7 @@ func _place() -> void:
 	var p := where(_t)
 	way = p[1]
 	at = Vector2(home.x + float(p[0]) + _off, _lens() + _up)
-	eye = at + Vector2(_aside, 0.0) + tug
+	eye = at + Vector2(_aside, _nod) + tug
 	if state == SLEEP: _lie()
 
 ## 她变好了，灯到她身上就慢下来，正中的时候几乎停住，看够了再走。没变的时候照旧匀速，规矩的数不变
@@ -446,7 +467,10 @@ func _dwell(dt: float) -> float:
 	if _rush and (state != FLY or not _about and absf(_desk_x - at.x) < HURRY_TO): _rush = false      # 快到桌子了，照平常的来
 	var fast: float = HURRY if _rush else 1.0
 	var want: float = 0.0 if _about or _count >= 0.0 or _peep >= 0.0 and _at_porch() else lerpf(float(g[0]), fast, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else fast
-	_pace = lerpf(_pace, want, minf(dt * 12.0, 1.0))
+	if _halt > 0.0 and state == FLY:
+		_halt -= dt
+		want = 0.0
+	_pace = lerpf(_pace, want, minf(dt * (45.0 if _halt > 0.0 and _near else 12.0), 1.0))
 	if _told != 0 and not rule.has("sync") and _clock - _told_at < LEAST and (_about and _pace < 0.06 or _to_turn() < 0.05): return 0.0      # 她半路跑过来，铃才刚响：再等一会儿才掉头。跟滑子一个钟的不等，不然空当就错了
 	if _about and _pace < 0.06:                              # 停住了：同一个地方，换成往回走的那半趟
 		_about = false
@@ -481,6 +505,7 @@ func cue(x: float, sec: float, beyond: float) -> void:
 	_was = eye.x
 
 ## 她头一眼看见它以前（离这一段的头还有 FIRST_LOOK，它整个在镜头外头）：这一趟要是正赶上得等很久、或者得连着躲两回，就拨到只躲一回的那一刻。
+## easy_to = 拨到哪几刻，每回换一个，不让她背下来；没写就拨到正中。easy_if = 记了这一条，从西边来才拨（赶集路头一趟归 jar_show.gd 拨）
 ## rule.easy = [从, 到]：_t 在这中间都算松，本来就在里头的不拨。从东边来的差半圈。数核过，见 tools/drone_trip.py
 func _ease_in() -> void:
 	var x: float = main.player.position.x - home.x
@@ -489,12 +514,17 @@ func _ease_in() -> void:
 	if not rule.has("easy") or state != FLY or _laden or _rush or _about or _again != 0 or rule.has("steady") or _level() < 0.5 or absf(x - was) > 20.0: return
 	var east: bool = was < float(rule.from) - FIRST_LOOK and x >= float(rule.from) - FIRST_LOOK
 	var west: bool = was > float(rule.to) + FIRST_LOOK and x <= float(rule.to) + FIRST_LOOK
-	if not east and not west: return
+	if not east and not west or east and rule.has("easy_if") and not main.flag(str(rule.easy_if)): return
 	var lap: float = 2.0 * (_leg() + float(rule.hold))
 	var a: float = float(rule.easy[0]) + (lap / 2.0 if west else 0.0)
 	var wide: float = float(rule.easy[1]) - float(rule.easy[0])
 	if fposmod(_t - a, lap) <= wide: return
 	var to: float = fposmod(a + wide / 2.0, lap)
+	if rule.has("easy_to"):
+		var n: int = rule.easy_to.size()
+		var i: int = (int(_spots[rule.id]) + 1 + randi() % (n - 1)) % n if _spots.has(rule.id) else randi() % n
+		_spots[rule.id] = i
+		to = fposmod(float(rule.easy_to[i]) + (lap / 2.0 if west else 0.0), lap)
 	var view := Rect2(main.cam_pos, VIEW).grow(float(rule.light_w) / 2.0 + 10.0)
 	for at_x: float in [at.x, home.x + float(where(to)[0])]: if at_x > view.position.x and at_x < view.end.x: return
 	_t = to
@@ -672,6 +702,61 @@ func _heave(dt: float) -> void:
 	var low: float = lerpf(g["低"], g["高"], smoothstep(g["几远"][0], g["几远"][1], absf(d)))
 	_sunk = lerpf(_sunk, lerpf(g["高"], low, near), minf(dt * 6.0, 1.0))
 	ebb = move_toward(ebb, smoothstep(0.0, 130.0, d * heading()), dt * 0.8)      # 拎着布包走也算走：颜色跟着往回流
+
+## 一个鼓包：0 到 1 之间起来又落下，外头是 0
+func _hump(u: float) -> float:
+	return sin(PI * clampf(u, 0.0, 1.0))
+
+## 一只一个性子（drones.json 的 mien），还有露出来那一下的「顿」。只动机身的高低、歪几度、眼皮和瞳仁：灯在地上照谁、什么时候照到都不变。
+## tools/drone_who.py 的 mien() 照抄这里，改一边要改另一边
+func _mien(dt: float) -> void:
+	var m: Dictionary = rule.get("mien", {})
+	var nod := 0.0
+	var rock := 0.0
+	_squint = -1
+	_dart = INF
+	_calm += dt
+	if _halt > 0.0 or main.player.look.disguised() and absf(at.x - main.player.position.x) < 60.0: _calm = 0.0
+	if state == FLY and not rule.has("lid") and not rule.has("steady"):
+		var u: float = fposmod(_t, _leg() + float(rule.hold))      # 这半趟飞了几秒，0 = 刚掉头起步
+		if m.has("浮"): nod += float(m["浮"][0]) * sin(_clock * float(m["浮"][1]))
+		match str(m.get("性子", "")):
+			"笨":                                            # 起步先往下一坐，再把自己提起来
+				nod += 8.0 * _hump(u / 0.5) - 4.0 * _hump((u - 0.5) / 0.7)
+				rock -= way * 4.0 * _hump(u / 1.0)
+			"困":                                            # 飞着飞着往下坠，眼皮跟着掉，一惊又提起来。不全闭：灯还亮着
+				var c: float = fposmod(_calm, 4.6)
+				var sag: float = smoothstep(1.2, 2.5, c) * (1.0 - smoothstep(2.65, 2.8, c))
+				nod += 9.0 * sag - 4.0 * _hump((c - 2.8) / 0.35)
+				rock += way * 4.0 * sag
+				_squint = 3 if sag > 0.4 else 0 if c > 2.7 and c < 3.1 else 2
+			"疑":                                            # 边飞边回头瞟一眼，再看看前头
+				var c: float = fposmod(_calm, 3.2) - 1.2
+				if c >= 0.0 and c < 0.5:
+					_dart = -way * 0.9
+					rock -= way * 4.0 * _hump(c / 0.5)
+				elif c >= 0.5 and c < 0.8: _dart = way * 0.9
+				_squint = 2 if c >= 0.0 and c < 0.8 else -1
+			"急":                                            # 一掉头连蹦三下
+				if u < 0.9: nod -= 6.0 * absf(sin(PI * u / 0.3))
+				_squint = 0 if u < 0.9 else -1
+			"梦":                                            # 闭着眼晃着飞，睁眼的时候弹起来
+				var w: float = _parked(_t)
+				if w < 0.0:
+					var deep: float = smoothstep(0.0, 0.5, u) * smoothstep(0.0, 0.3, -w)
+					nod += 6.0 * deep
+					rock += 5.0 * deep * sin(TAU * u / 1.3)
+				else: nod -= 9.0 * _hump((w - 0.42) / 0.4)
+	if _halt > 0.0 and state == FLY:                         # 顿：沉下去、眨一下眯起来、瞳仁缩住，机身晃两晃；走以前先提一口气
+		var h: float = _halt_all - _halt
+		var on: float = smoothstep(0.0, 0.12, h)
+		var out: float = smoothstep(0.25, 0.0, _halt)
+		nod = lerpf(nod, 6.0 * (1.0 - out) - 3.0 * out, on)
+		rock = lerpf(rock, way * 5.0 * cos(TAU * h / 0.6) * exp(-1.0 * h) * (1.0 - out) - way * 3.0 * out, on)
+		_squint = 4 if h < 0.1 else 1 if _halt < 0.15 else 3
+		_dart = INF
+	_nod = move_toward(_nod, nod, 90.0 * dt)
+	_rock = move_toward(_rock, rock, 60.0 * dt)
 
 ## 机身比灯照的地方超前多少。s：灯过了她多远，没到是负的。先赶上来，在她头上停住，赖着，再追上去
 func drag(s: float) -> float:
@@ -1388,6 +1473,7 @@ func _physics_process(dt: float) -> void:
 	if state == FLY and rule.has("lid"): _power = led.lamp() if is_instance_valid(led) else 0.0
 	_doubt_her(dt)
 	_heave(dt)
+	_mien(dt)
 	_place()
 	_toll(dt)
 	var v := (eye.x - _was) / maxf(dt, 0.001)
@@ -1406,7 +1492,8 @@ func _sway(v: float, dt: float) -> void:
 	_slow = lerpf(_slow, v, minf(dt * 8.0, 1.0))
 	var push: float = clampf((v - _slow) * 8.0, -90.0, 90.0)
 	var want: float = clampf(v * float(b["飞"]) + push * float(b["冲"]), -6.0, 6.0)
-	_lean_v += ((want - _lean) * float(b["弹"]) - _lean_v * float(b["收"])) * dt
+	var own: Dictionary = rule.get("mien", {})
+	_lean_v += ((want - _lean) * float(own.get("弹", b["弹"])) - _lean_v * float(own.get("收", b["收"]))) * dt
 	_lean = clampf(_lean + _lean_v * dt, -7.0, 7.0)
 	_jar += dt
 	_glance = maxf(_glance - dt, 0.0)
@@ -1763,7 +1850,7 @@ func _draw_birds() -> void:
 func _look_out() -> void:
 	var b: Dictionary = spec["机身"]
 	var her: Node2D = main.player
-	var row: int = clampi(roundi(((heel if heel > 0.0 else _lean) + 6.0) / 2.0), 0, 6)
+	var row: int = clampi(roundi(((heel if heel > 0.0 else _lean + _rock) + 6.0) / 2.0), 0, 6)
 	if heel > 8.0 and not steep.is_empty(): row = 7 + clampi(roundi((heel - float(steep["歪"][0])) / 5.0), 0, 2)
 	if rule.has("lid") and state == FLY and is_instance_valid(led): row = clampi(3 + int(led.tilt()), 0, 6)
 	var rim: float = led.rim() - _hull.position.y if rule.has("lid") and state == FLY and is_instance_valid(led) else INF
@@ -1790,6 +1877,11 @@ func _look_out() -> void:
 	if _power < 0.5:
 		see = 0.9 * (_toward if state == SEND and _gone < 0.0 else -_toward if _trip or state == SEND else float(way))
 		low = 0
+	if state == FLY and hot < float(b["疑"][0]) and not stare or _halt > 0.0:      # 自己的小动作，起了疑、盯着她的时候不做
+		if _dart != INF and not back:
+			see = _dart
+			low = 1
+		if _squint >= 0 and lid != 4: lid = _squint
 	if _peep >= 0.0 and _at_porch():                       # 往门里张望：右、左，再回到正中
 		see = 0.9 * sin(TAU * _peep / PEEP)
 		low = 2
@@ -1808,7 +1900,7 @@ func _look_out() -> void:
 			low = int(look[1])
 			lid = int(look[2])
 	var red: int = 2 if hot >= float(b["红"][1]) else 1 if hot >= float(b["红"][0]) else 0
-	var pin: bool = state == HOVER or stare and past > -22.0 and past < 30.0 or red == 2      # 正盯着：瞳仁缩一下
+	var pin: bool = state == HOVER or _halt > 0.0 and _halt_all - _halt > 0.08 or stare and past > -22.0 and past < 30.0 or red == 2      # 正盯着：瞳仁缩一下
 	var cell: int = (red * 2 + int(pin)) * 15 + low * 5 + clampi(roundi((see + 0.9) / 0.45), 0, 4)
 	var face: Array = [row, leaf, lid, cell]
 	if state == SLEEP: face = _sleep_face(face)

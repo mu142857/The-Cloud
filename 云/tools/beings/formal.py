@@ -34,7 +34,7 @@ def shard(s, x, y, k=0, c=RED):
 BAM = ramp(84, .062, [.46, .54, .625, .695, .75, .80], 14); RIMB = ramp(84, .062, [.50, .58, .67, .745, .80, .85], 14); BAD = ramp(66, .056, [.38, .47, .56, .66, .75], 14); GAU = ramp(84, .020, [.58, .68, .76, .83])
 # ═════ 蒸姨：一缸发起来的面。身子从缸口鼓出来，压出两道褶
 def zhengyi(p=None):
-    p = {**dict(h=(55, 36), tilt=0, nood=0, bowl=0, full=0, bx=0, eyes='o', puff=0, sway=0), **(p or {})}; s = S(80, 68, dx=-5); hx, hy = p['h']; f = p['puff']; w = p['sway']
+    p = {**dict(h=(55, 36), tilt=0, nood=0, bowl=0, full=0, bx=0, eyes='o', puff=0, sway=0, mouth=0, pat=None), **(p or {})}; s = S(80, 68, dx=-5); hx, hy = p['h']; f = p['puff']; w = p['sway']
     # 远手端碗：平时搁在缸沿下头，要盛的时候托上来
     # 身子：上头小、下头大，两层褶压在缸沿上
     m = v(s, f'13,40 11,34 {15-f*.3},{30-f*.4} 24,28 44,28 {52+f*.3},{32-f*.4} 56,36 55,40', DOUGH, 8)
@@ -52,6 +52,7 @@ def zhengyi(p=None):
     e = p['eyes']; ex, ey = int(round(35+X)), int(round(24+Y)); Q = {'d': '#5a3a2c', 'm': DOUGH[0], 'h': DOUGH[4], 'l': DOUGH[1]}; Z = {'^': '......./.mddm../md..dm.', '-': '......./mddddm./.hhhh..', 's': '......./.dddd../mddddm./.hhhh..'}.get(e, '.mddm../mddddm./mddddm./.hhhhh.')
     for dx, dy in ((0, 0), (10, 0)): s.px(ex+dx-2, ey+dy-1, Z if dx == 0 else '/'.join(q[:5] for q in Z.split('/')), Q)
     s.line(hd, f'{16+X*.7},{27.6+Y} {22+X*.7},{30.4+Y*.6} {31+X*.6},{31.4+Y*.5} {41+X*.6},{30.8+Y*.6} {48+X*.7},{28+Y}', DOUGH[0]); s.line(hd, f'{18+X*.7},{30+Y*.8} {24+X*.7},{32+Y*.6} {34+X*.6},{32.6+Y*.5}', DOUGH[2])
+    if p['mouth']: g_ = p['mouth']; x_, y_ = 38+X*.6, 30+Y*.5; m_ = v(s, f'{x_-6},{y_} {x_},{y_-1} {x_+6},{y_-.4} {x_+4.6},{y_+2.4+g_} {x_},{y_+3.6+g_} {x_-4.6},{y_+2.6+g_}', DOUGH[:4], 2); s.fill(s.blob(f'{x_-4.8},{y_+.2} {x_},{y_-.4} {x_+4.8},{y_} {x_+3},{y_+1.4+g_} {x_-.4},{y_+2.2+g_} {x_-3.4},{y_+1.4+g_}'), '#5e3d2c'); s.line(s.a, f'{x_-2},{y_+1.2+g_} {x_+1.6},{y_+1.2+g_}', '#8a5f48')      # 说话：那道褶子裂开一条口，里头是热的
     # 蒸笼：三层扁竹圈摞着，圆筒子：每一圈的沿都往下弯，中间亮、两头转过去暗。没有竖缝，没有直角
     def ring(y0, y1, x0, x1, bw, hoop):
         cx = (x0+x1)/2; W_ = x1-x0; arc = lambda y, a=x0, b=x1, d=0.: ' '.join(f'{a+(b-a)*k:.2f},{y+bw*(1-((a+(b-a)*k-cx)/(W_/2))**2)+d:.2f}' for k in (0, .12, .3, .5, .7, .88, 1)); back = lambda q: ' '.join(q.split()[::-1])
@@ -72,6 +73,7 @@ def zhengyi(p=None):
         arm(s, f'17,40,3.4 {17.6+B*.1},{by+2.4},3.6 {20.6+B*.3},{by+6.4},3.7 {26+B*.6},{by+7.6},3.4 {34+B},{by+5},2.9', DOUGH, 4, sh=BAD[0])
         if p['full']: s.fill(s.blob(o_(f'33,{by+1} 36,{by-2} 41,{by-3} 45,{by-1} 46,{by+1}')), LIN[3]); s.line(s.a, o_(f'36,{by-1} 40,{by} 43,{by-2}'), LIN[1])
         b = v(s, o_(f'32,{by}! 47,{by}! 45,{by+4} 42,{by+6}! 37,{by+6}! 34,{by+4}'), CUP, 4, bias=.22); s.line(b, o_(f'33,{by+2} 39,{by+3} 46,{by+2}'), RED[1])
+    elif p['pat']: x_, y_ = p['pat']; arm(s, f'15,39,3.5 {10.6+(x_-22)*.2},{35+(y_-28)*.3},3.4 {x_},{y_},2.7', DOUGH, 4, sh=DOUGH[0]); v(s, f'{x_-2},{y_-2} {x_+1.6},{y_-2.8} {x_+3.4},{y_-.4} {x_+1.6},{y_+2.4} {x_-1.8},{y_+2.2}', DOUGH, 3, sh=DOUGH[0])      # 拿手托着往下坠的脸
     else: arm(s, '16,40,3.4 13,47,3.2 18,51,3', DOUGH, 4, sh=BAD[0])
     t = p['tilt']; s.line(None, f'{hx},{hy} {hx+3},{hy+1+t*.4} {hx+5},{hy+2+t}', IRON[1])
     if p['nood']:

@@ -19,6 +19,10 @@ const BACKUP := {
 	"wake": ["wake", "alert", "idle"], "busy": ["busy", "stamp", "idle"],
 }
 
+## 走路的第几格两脚并着（动作里的第几格，不是图里的）：从头一个起步，走到其中一格才停。没写的是第 0 格和正中间那格。tools/feet_check.py 量的，换了走路的图要再量
+const FEET := {"sand_crowd_03": [2, 6], "sand_crowd_04": [2, 6], "sand_crowd_06": [2, 6], "sand_crowd_09": [2, 6], "sand_crowd_10": [2, 6], "sand_crowd_11": [2, 6], "sand_crowd_12": [2, 6], "sand_crowd_13": [2, 6], "sand_crowd_14": [2, 6], "sand_crowd_17": [2, 6], "sand_crowd_18": [2, 6], "sand_caisao": [2, 6], "sand_goose": [2, 6], "sand_guanxie": [1, 5], "sand_bianshu": [6, 13], "sand_roper": [2, 7], "sand_roper run": [2, 5], "sand_niu": [3, 9], "sand_niu_duanjiao": [3, 9]}
+const BEAT := 0.1
+
 var who := ""
 var frame := 0
 var book: Dictionary
@@ -43,6 +47,33 @@ func load_who(n: String) -> void:
 	add_child(_spr)
 	show_behind_parent = true
 	play("idle", 1, 0.0)
+
+## n 走路一圈几格
+static func closed(name_: String, anim: String, n: int) -> Array:
+	return FEET.get(name_ + " " + anim, FEET.get(name_, [0, n / 2]))
+
+## 本来要走 sec 秒的，改成走几秒：到的时候正好两脚并着，挑离 sec 最近的。room = 最多给他几秒
+static func stride(name_: String, anim: String, n: int, sec: float, room := INF) -> float:
+	if sec <= 0.0: return 0.0
+	var c := closed(name_, anim, n)
+	var best := sec
+	var off := INF
+	var k := 1
+	while true:
+		var t: float = (int(c[k % 2]) - int(c[0]) + n * (k / 2)) * BEAT
+		if t > room + 0.001 or absf(t - sec) >= off: return best
+		off = absf(t - sec)
+		best = t
+		k += 1
+	return best
+
+## 走了 t 秒，放动作里的第几格。back = 倒着退
+static func foot(name_: String, anim: String, n: int, t: float, back := false) -> int:
+	return posmod(int(closed(name_, anim, n)[0]) + int(t / BEAT + 0.001) * (-1 if back else 1), n)
+
+## 正迈到一半，这时候不许停
+static func mid(name_: String, anim: String, n: int, i: int) -> bool:
+	return not i in closed(name_, anim, n)
 
 ## 每人两张图的：<名>.png 画好了逆光，<名>_素.png 没画，帧一样，json 共用。平常用画好的；开着太阳光时 air.gd 来拿素的，不然压暗两遍、亮边叠两层。没有就是 null
 func bare_sheet() -> Texture2D:

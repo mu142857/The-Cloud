@@ -44,7 +44,7 @@ def veg(s, x, y, deg=0., half=0):
     if not half: lm(s, q('1,0,1 7,-.8,.9'), STM, 1); v(s, q('3,-.4 4.6,-4 8.4,-5 7,-1.4'), GRN[1:], 2); v(s, q('6,-.8 10,-2.4 13.4,-.6 10,1'), GRN[1:], 2); v(s, q('3.4,.2 6,2.6 9.6,2.6 7,-.2'), GRN[:4], 2)
 def tip(s, x, y, a=0): q = lambda t: rot(' '.join('%.2f,%.2f' % (x+float(z.split(',')[0]), y+float(z.split(',')[1])) for z in t.split()), a, x, y); v(s, q('-1,.4 1,-3 4.6,-3.6 3.4,-.4'), GRN[1:], 2); v(s, q('0,.6 4,.2 6.4,1.8 3,2.8'), GRN[:4], 2); s.line(None, q('-3,1 0,.6'), STM[1])
 def lao(p=None):
-    p = {**dict(b=0, nod=0, hx=0, hy=0, eyes='s', near=(45, 46), far=(50, 47), veg=None, tip=None, chew=0, ear=0, full=1, air=0), **(p or {})}; s = S(80, 68); b = p['b']; g = p['chew']
+    p = {**dict(b=0, nod=0, hx=0, hy=0, eyes='s', near=(45, 46), far=(50, 47), veg=None, tip=None, chew=0, ear=0, full=1, air=0, so=0), **(p or {})}; s = S(80, 68); b = p['b']; g = p['chew']
     # 远的腿、远的手
     lm(s, '40,50,4.4 52,49.6,3.6 53.6,55,2.5 53,60.4,2', CAPY[:4], 4); v(s, '50.4,63.4! 50.6,60.8 54,60 58.4,61.6 59.4,63.4!', CAPY[:4], 3)
     q = p['far']; arm(s, f'{40+p["hx"]*.4},{37+b},3 {(42+q[0])/2+1},{max(q[1], 43)+3.6},2.4 {q[0]},{q[1]},1.8', SHWL[:3], 3)
@@ -84,16 +84,16 @@ def lao(p=None):
         if yy > 56 and (xx//3+yy//2) % 2: s.rgb[yy, xx] = hexc(BSK[2 if xx > 62 else 1])
     if p['veg']: veg(s, *p['veg'])
     if p['tip']: tip(s, *p['tip'])
-    q = p['near']; ex, ey = (31+q[0])/2+1, max(q[1], 44)+4.4; arm(s, f'30.6,{37+b},4 {(30.6+ex)/2-1},{(37+b+ey)/2+.6},3.4 {ex},{ey},2.6 {(ex+q[0])/2+.4},{(ey+q[1])/2+.4},2.3', SHWL, 4, sh=SHWL[0]); lm(s, f'{(ex+q[0])/2},{(ey+q[1])/2},2 {q[0]},{q[1]},1.7', CAPY, 2, sh=SHWL[0])
+    q = p['near']; ex, ey = (31+q[0])/2+1, max(q[1], 44)+4.4; O = p['so']; arm(s, f'{30.6+O},{37+b},4 {(30.6+O+ex)/2-1},{(37+b+ey)/2+.6},3.4 {ex},{ey},2.6 {(ex+q[0])/2+.4},{(ey+q[1])/2+.4},2.3', SHWL, 4, sh=SHWL[0]); lm(s, f'{(ex+q[0])/2},{(ey+q[1])/2},2 {q[0]},{q[1]},1.7', CAPY, 2, sh=SHWL[0])
     v(s, f'{q[0]-1.8},{q[1]-1.6} {q[0]+1.4},{q[1]-2.2} {q[0]+2.8},{q[1]+.2} {q[0]+1},{q[1]+2} {q[0]-1.6},{q[1]+1.6}', CAPY[1:], 2); s.line(None, f'{q[0]+.4},{q[1]+.4} {q[0]+2.4},{q[1]+.8}', CAPY[0]); return [s]
 LAO = [ # 0 1 歇着喘气 2 闭眼 3 4 嚼一嚼、抬眼看人　5 捏着一根菜 6 掐 7 掐断了 8 手伸到篮子上头 9 松手 10 收回来 11 凑近看一眼有没有虫
     dict(), dict(b=.8, nod=1), dict(eyes='-', nod=3, b=.6), dict(eyes='o', nod=-4, chew=.8, ear=1), dict(eyes='s', nod=-3, ear=0),
-    dict(nod=9, hy=1, eyes='d', near=(45, 43), far=(51.6, 41.6), veg=(46, 41.6, -8)), dict(nod=11, hy=1.4, eyes='d', near=(48, 42.6), far=(51.6, 41), veg=(46.6, 41, -8)), dict(nod=10, hy=1.2, eyes='-', near=(45, 43.6), far=(54, 40), veg=(45.6, 42.2, 8, 1), tip=(54.6, 38.4, -16)),
-    dict(nod=8, hy=1, eyes='s', near=(44, 44), far=(62, 45), veg=(44.6, 42.8, 10, 1), tip=(62.6, 44, 20)), dict(nod=8, hy=1, eyes='s', near=(44, 44), far=(61.4, 44), veg=(44.6, 42.8, 10, 1), tip=(64, 50.4, 40)), dict(nod=8, hy=1, eyes='s', near=(44, 44), far=(55, 45), veg=(44.6, 42.8, 10, 1)),
-    dict(nod=2, hx=-1, eyes='o', near=(50.6, 36.6), far=(53, 42), veg=(51.4, 35.4, -24))]
+    dict(nod=9, hy=1, eyes='d', near=(44.6, 44), far=(52.6, 41), veg=(45.6, 42.6, -10)), dict(b=1.6, nod=14, hy=1.6, hx=1, so=1.6, eyes='d', near=(48.4, 43.6), far=(51, 42), veg=(47, 42, -4)), dict(b=-.6, nod=4, hy=-.6, hx=-1, so=-2, eyes='-', near=(42.4, 45.6), far=(56.6, 36.4), veg=(43, 44.2, 14, 1), tip=(57.2, 34.8, -30)),
+    dict(b=1, nod=11, hy=1.4, hx=2.4, so=1.4, eyes='s', near=(44, 45), far=(62.6, 45.6), veg=(44.6, 43.8, 12, 1), tip=(63.2, 44.6, 30)), dict(b=.6, nod=10, hy=1.2, hx=2, so=1, eyes='s', near=(43.6, 45), far=(61.4, 43.4), veg=(44.2, 43.8, 12, 1), tip=(64, 50.4, 40)), dict(b=.2, nod=7, hy=.6, eyes='s', near=(44, 44.4), far=(55, 45.6), veg=(44.6, 43.2, 10, 1)),
+    dict(b=-.4, nod=1, hx=-1.4, hy=-.4, so=-1, eyes='o', near=(50.6, 36), far=(53, 42), veg=(51.4, 34.8, -24))]
 LAO += [dict(q, full=2) for q in LAO[5:12]]+[dict(q, full=3) for q in LAO[5:12]]      # 12～18 菜剩一半 19～25 只剩最后一两根，筐里堆起来
 for q in LAO: q['air'] = 1                                # 脚边的筐本来就跟人不挨着
-LAO_A = {'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 2, 2, 0, 3, 4, 3, 4, 0], loop=True, note='坐着歇：喘气，闭一会儿眼，嚼两下，抬眼看看人'), 'pick': dict(frames=[5, 5, 6, 6, 7, 8, 8, 9, 10, 11, 11, 11, 5, 6, 6, 7, 8, 8, 9, 10], loop=True, note='择菜：掐一截，扔进脚边的筐里；下一根先凑近看看有没有虫')}
+LAO_A = {'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 2, 2, 0, 3, 4, 3, 4, 0], loop=True, note='坐着歇：喘气，闭一会儿眼，嚼两下，抬眼看看人'), 'pick': dict(frames=[5, 6, 6, 6, 7, 7, 8, 9, 9, 10, 11, 11, 11, 5, 6, 6, 7, 8, 9, 10], loop=True, note='择菜：掐一截，扔进脚边的筐里；下一根先凑近看看有没有虫')}
 for i_, n_, t_ in ((7, 'pick_half', '同 pick，怀里的菜少了一半，筐里多了'), (14, 'pick_last', '同 pick，怀里只剩一两根，筐里堆尖了')): LAO_A[n_] = dict(frames=[k+i_ for k in LAO_A['pick']['frames']], loop=True, note=t_)
 # ═════ 飞碟走了，探头看一眼：写信的墨哥胆小，先缩进刺里，从刺底下慢慢探出来；店嫂爱管闲事，踮着脚伸长了脖子看，看完还咂嘴
 import mian as M

@@ -133,6 +133,7 @@ def 拆(T, 件, 抠, 角, 试=False):
             for u in 窗们: l_, t_, r_, d_ = u[1]; k_ = (a[t_:d_, l_:r_] != 原[t_:d_, l_:r_]).any(2) | m[t_:d_, l_:r_]; a[t_:d_, l_:r_][k_] = 窗后(原, u)[k_]
             if 晚 is not None: 补墙(晚, m, 框们, len(q) > 4, 避, 26 if h in ('jie', 'cong') else 999)      # 拴着的那行不挪，墙上那份留着
         件.append(dict(type='dangle', name=f'屋里吊着_{h}', house=h, bits=们, layer=f'in@{b}/{h}'))
+        if h == 'jie' and lg: import 姐妹墙; a = 姐妹墙.补(a)                                      # 窗光左边、红布黄布中间那条，补墙补不对，单补
         if lg: 沟[f'屋里_{h}_室内.png'] = a; 沟[f'傍晚_屋_{h}.png'] = 晚
         else: 抠[p] = a
         print(哪, len(们), '件', [q['cell'][2:] for q in 们])

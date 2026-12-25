@@ -3,7 +3,7 @@
   python3 -B tools/lianggou_look.py 文件.png x y [--脚 x y] [--开] [--拍 N] [--筐 N] [--掀 0~1] [--崖 0~1] [--屋 名字] [--秒 N] [--镇]
 x y = 镜头左上角，沟坐标（镇上的坐标减 5440、加 3445）。--脚 = 章鱼站在哪；--开 = 闸开了；--拍 = 开闸第几拍；--筐 = 吊篮离齐平多远（不写 = 停在底下，看不见）；--没吊篮 = 架子也不画；--没外头 = 口子外头不画；
 --掀 = 眼睛习惯了外头的亮几成（不写 = 全习惯）；--崖 = 洞外头的崖还剩几成（1 全在、0 没了；不写 = 0。和 lianggou.gd 的 face 一样：1～0.55 淡崖，0.55～0 散黑）；--跟 = 镜头照游戏里跟着 --脚 走，前面的 x y 不算；--镇 = 后面垫上暗渠、集市和天（慢，要拼整张）。没画到的地方是洋红。
---晚 几成 = 傍晚（1 = 全变过去）。数读 data/maps/sand_lg_dusk.json，算法和 lianggou.gd 的 dusk() 一样，只算凉沟自己的，--镇 垫的那层还是白天"""
+--晚 几成 = 傍晚（1 = 全变过去）。数读 data/maps/sand_lg_dusk.json，算法和 lianggou.gd 的 dusk() 一样，只算凉沟自己的，--镇 垫的那层还是白天；--偏 几格 = 大布的下沿被风吹得往右偏"""
 import json, math, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
@@ -18,6 +18,7 @@ arg = lambda k, n=1, d=None: ([float(v) for v in A[A.index(k) + 1:A.index(k) + 1
 CX, CY = int(A[1]), int(A[2])
 MOUTH = json.loads((ROOT / "data/maps/lg_mouth.json").read_text())
 foot, beat, sink_, out, face, T = arg("--脚", 2), int((arg("--拍") or [-1])[0]), arg("--筐"), (arg("--掀") or [1])[0], (arg("--崖") or [0])[0], (arg("--秒") or [1.0])[0]
+SIDE = round((arg("--偏") or [0])[0])                                          # 大布的下沿被风吹得往右偏几格
 room = A[A.index("--屋") + 1] if "--屋" in A else ""
 OPEN = "--开" in A
 low = OPEN or beat >= 10
@@ -83,11 +84,16 @@ def person():
     h = S.Hero(lambda x, y: y >= 1, 0, 0, 1); [h.step(1 / 60) for _ in range(60)]; im = Image.fromarray(np.array(h.paint(.1))).convert("RGBA"); return dye(im, "近") if night else im, S.CO[0], S.CO[1]
 WALK = {b["id"]: (json.loads((ROOT / "art/areas" / b["id"] / "walk.json").read_text()), [b["at"][0] - AT[0], b["at"][1] - AT[1]]) for b in B["blocks"]}
 
-def gust(a, c, x0, t):
-    """风掀着大布，和 lianggou.gd 的 _gust_at、_draw_cloth 一样：上沿不动，越往下错得越多"""
-    u = int(t * 1000 / c["ms"]) % c["beats"] / c["beats"]; x = np.arange(a.shape[1]) + x0; free = np.clip(np.min([np.abs(x - p) for p in c["hold"]], 0) / 60, 0, 1); y0, y1 = c["row"]; h = y1 - y0; out = a.copy(); out[y0:y1] = 0
+def gust(a, c, x0, t, side=0):
+    """风掀着大布，和 lianggou.gd 的 _gust_at、_draw_cloth 一样，side = 下沿往右偏几格：上沿不动，越往下错得越多"""
+    u = int(t * 1000 / c["ms"]) % c["beats"] / c["beats"]; x = np.arange(a.shape[1]) + x0; free = np.clip(np.min([np.abs(x - p) for p in c["hold"]], 0) / 60, 0, 1); y0, y1 = c["row"]; h = y1 - y0; out = a.copy(); out[y0:y1 + 12] = 0
     v = 2.2 * free * np.sin(2 * np.pi * (x / 150 - u)) + .9 * free * np.sin(2 * np.pi * (x / 61 - 2 * u)); dy = (np.sign(v) * np.floor(np.abs(v) + .5)).astype(int)
     for d in np.unique(dy): w = dy == d; r = np.arange(h + d); out[y0:y0 + h + d, w] = np.where(a[y0 + ((r + .5) * h / (h + d)).astype(int)][:, w][..., 3:] > 0, a[y0 + ((r + .5) * h / (h + d)).astype(int)][:, w], out[y0:y0 + h + d, w])
+    tail = a[y1:y1 + 12]                                    # 穗子整截跟着布的下沿走
+    for d in np.unique(dy): w = dy == d; out[y1 + d:y1 + d + 12, w] = np.where(tail[:, w][..., 3:] > 0, tail[:, w], out[y1 + d:y1 + d + 12, w])
+    if side:                                                                   # 整颗星球那一阵风：分六截，越往下越往右偏，和 lianggou.gd 的 _slid 一样
+        n = np.arange(a.shape[1]); src = out.copy()
+        for b in range(6): s = np.floor(side * free * b / 5 + .5).astype(int); r = slice(y0 + round(h * b / 6), y0 + round(h * (b + 1) / 6) if b < 5 else y1 + 16); out[r] = src[r][:, np.clip(n - s, 0, len(n) - 1)]
     return out
 
 def shot():
@@ -138,7 +144,7 @@ def shot():
                 if shown_(q) <= 0: continue
                 dx, dy = slide(q); dy -= round(DUNE["sink"].get(q["with_"], 0) * covered_(DUNE["sink_at"]))
                 if q["with_"] == "望近" and dx > DUNE["stop"][0]: dx = round(DUNE["stop"][0] + DUNE["stop"][1] * (1 - math.exp(-(dx - DUNE["stop"][0]) / DUNE["stop"][1])))
-                s = load(q["pic"], int(T * 1000 / q.get("ms", 1000)) % q["cells"], q["cells"]); s = Image.fromarray(gust(np.array(s), V["cloth"], q["at"][0], T)) if q is cloth else s
+                s = load(q["pic"], int(T * 1000 / q.get("ms", 1000)) % q["cells"], q["cells"]); s = Image.fromarray(gust(np.array(s), V["cloth"], q["at"][0], T, SIDE)) if q is cloth else s
                 if q is cloth: s = posts_(np.array(s), q["at"][0] - dx)
                 else: s = s.crop((0, 0, s.width, max(0, min(s.height, top_ + round(DUNE["cut"] * flat_) - (q["at"][1] - dy)))))
                 if s.height: put(t, s, q["at"][0] - dx, q["at"][1] - dy, shown_(q))
@@ -203,6 +209,10 @@ def shot():
         for l, q in zip(book["layers"], book["frames"][now]): add({"gou": 301.55, "top": 308.9}.get(l, Z.get(l, 300) + .4), lambda im, book=book, q=q: reel(im, book, q))
     for one, at in hang_rest.vines("后")[0]: add(301.45, lambda im, one=one, at=at: put(im, dye(one, "近") if night else one, at[0] - CX, at[1] - CY))      # 桥底下那四束大藤
     add(301.5, lambda im: put(im, (lambda t: dye(t, "近") if night else t)(hang_rest.still("凉沟", CX, CY, 480, 270, held)), 0, 0))      # 吊桥、梯子、码头板
+    for n in ("擦过去", "擦过去二"):                                # 身子擦过去会动的（sand-touch）：大图上已经抠掉了，从零件里贴回来。它们用镇坐标
+        if n in hang_rest.FOLDERS: add(301.4, lambda im, n=n: put(im, (lambda t: dye(t, "近") if night else t)(hang_rest.still(n, CX + 5440, CY - 3445, 480, 270)), 0, 0))
+    for t, x, y, dark in hang_rest.glows():
+        if night or not dark: add(301.42, lambda im, t=t, x=x, y=y, dark=dark: put(im, t, x - 5440 - CX, y + 3445 - CY, night if dark else 1))
     if night:
         for t, x, y in hang_rest.lamps("凉沟"): add(301.6, lambda im, t=t, x=x, y=y: put(im, t, x - CX, y - CY, night))
     for q in G["curtain"]["pics"]: item(q, 310, 3 if foot and abs(foot[0] - 990) < 26 and foot[1] < 1960 else 0)

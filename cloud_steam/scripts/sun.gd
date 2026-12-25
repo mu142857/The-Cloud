@@ -659,9 +659,10 @@ func _process(dt: float) -> void:
 	_clock += dt
 	_left += dt
 	if _left >= EVERY:
-		_left = fmod(_left, EVERY)
+		var n := floorf(_left / EVERY)       # 卡了一下就补上，不然比 air.gd 慢，天和人对不上
+		_left -= n * EVERY
 		if _turn < 1.0:
-			_turn = minf(_turn + EVERY / (pace if pace > 0.0 else float(spec["过渡"])), 1.0)
+			_turn = minf(_turn + n * EVERY / (pace if pace > 0.0 else float(spec["过渡"])), 1.0)
 			_push()
 		else: _near()
 	var cam := _cam()

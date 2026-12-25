@@ -17,6 +17,8 @@ const WARM := Color8(240, 184, 96)
 const TYPE := [0.07, 0.03, 0.03]                 # 一个字念多久：中、英、法
 const LINES := "res://data/stall_talk.json"      # 摊主说的话在这里改
 const SPARE := {"jar_seller": "jar", "cloth_seller": "cloth", "greens_seller": "greens"}      # 买不起时白给的：裂罐子、布头、黄叶，用现成的图。话是 stall_talk.json 的 spare
+## 摊主接钱、递东西的手：在身前几格、离地几格，量图得来的。不在这儿的（卖水的背对着她）不给，东西照旧只在她手里
+const PALM := {"jar_seller": Vector2(13, 17), "cloth_seller": Vector2(16, 20), "greens_seller": Vector2(16, 20)}
 const SPARE_WAIT := 0.8                          # 「不够」说完停多久才拿出来
 const TXT := {                                   # 菜单，中、英、法
 	"buy": ["买", "Buy", "Acheter"],
@@ -193,7 +195,10 @@ func _hand_over(coin: String, got: String) -> void:
 	var a: Texture2D = law.icon(coin)
 	if a == null or not p.look.has_method("paying"): return
 	var b: Texture2D = law.icon(got) if got != "" else null
-	p.look.paying(a, Rect2(a.get_image().get_used_rect()), b, Rect2(b.get_image().get_used_rect()) if b != null else Rect2())
+	var cut: Rect2 = Rect2(b.get_image().get_used_rect()) if b != null else Rect2()
+	if not PALM.has(stall.owner): return p.look.paying(a, Rect2(a.get_image().get_used_rect()), b, cut)
+	var palm: Vector2 = PALM[stall.owner]
+	p.look.paying(a, Rect2(a.get_image().get_used_rect()), b, cut, Vector2(float(stall.at) + signf(float(stall.stand) - float(stall.at)) * palm.x, float(stall.y) - palm.y))
 
 # ---------------------------------------------------------------- 画
 func _len(s: String) -> float:

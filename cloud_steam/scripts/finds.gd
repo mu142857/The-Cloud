@@ -167,7 +167,7 @@ func _grab(k: String) -> void:
 		main.people.law.sfx("pickup")
 	else: main.people.law.sfx("flood_drip%d" % (randi() % 3))
 	var c := _cut(str(q.item))
-	if hit and p.look.has_method("picking") and not c.is_empty(): p.look.picking(at + home, c[0], Rect2(Vector2.ZERO, c[0].get_size()))      # 蹲下捡，和捡地上的东西一套动作；鱼干从这一刻起画在她那边
+	if hit and p.look.has_method("picking") and not c.is_empty(): p.look.picking(at + home, c[1], Rect2(Vector2.ZERO, c[1].get_size()))      # 蹲下捡，和捡地上的东西一套动作；鱼干从这一刻起画在她那边
 	else: p.look.reach(at + home, 0.25)
 	_splash = 0.0
 	_splash_at = at

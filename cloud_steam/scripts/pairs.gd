@@ -112,7 +112,9 @@ func _tick(p: Dictionary, dt: float) -> void:
 	for k: String in p.who: if _taken(p.who[k]): return _break(p)
 	var stuck: bool = p.who.keys().any(func(k: String) -> bool: return _stuck(p.who[k]))
 	if stuck:
-		if _in_air(p): p.t += dt
+		var stepping: bool = p.who.values().any(func(w: Dictionary) -> bool: return w.mine.get("mid", false))      # 正迈到一半的先把脚并上
+		if stepping or _in_air(p): p.t += dt
+		if stepping: _show(p)
 		return
 	var far: float = _far(p)
 	var busy: bool = _busy(p, float(p.t))
@@ -213,7 +215,7 @@ func _go_back(w: Dictionary, dt: float) -> bool:
 		if _taken(w):
 			w.back = false
 			return false
-		if _stuck(w): return false
+		if _stuck(w) and not w.mine.get("mid", false): return false
 		w.t += dt
 		if _pose(w, float(w.t)): return false
 		w.back = false
@@ -234,7 +236,8 @@ func _go_back(w: Dictionary, dt: float) -> bool:
 			t = _long(w, steps[0], 0.0) + 0.1
 			now = way
 		steps.append([t, "walk", {"to": 0.0, "back": rear}])
-		t += absf(left) / _speed(w, "walk") + 0.2
+		w.steps = steps
+		t += _long(w, steps[-1], -left) + 0.1
 	if now != face: steps.append(_turn_step(w, t, face))
 	w.from = -left
 	w.face = int(w.n.facing)
@@ -254,7 +257,12 @@ func _speed(w: Dictionary, anim: String, o: Dictionary = {}) -> float:
 ## 这一步要多久。was = 这一步以前离原处多远
 func _long(w: Dictionary, s: Array, was: float) -> float:
 	var o: Dictionary = s[2] if s.size() > 2 else {}
-	if o.has("to"): return absf(float(o.to) - was) / _speed(w, str(s[1]), o)
+	if o.has("to"):                                                  # 走过去：并着脚起步，并着脚到站，别耽误下一步
+		var sec: float = absf(float(o.to) - was) / _speed(w, str(s[1]), o)
+		if not w.n.look.book.anims.has(str(s[1])): return sec
+		var room := INF
+		for q: Array in w.steps: if float(q[0]) > float(s[0]): room = minf(room, float(q[0]) - float(s[0]))
+		return RESIDENT.LOOK.stride(w.n.look.who, str(s[1]), w.n.look.book.anims[str(s[1])].frames.size(), sec, room)
 	if str(s[1]) == "flip": return float(o.get("sec", 0.5))
 	return w.n.look.length(str(s[1])) if w.n.look.book.anims.has(str(s[1])) else 0.0
 
@@ -269,6 +277,7 @@ func _pose(w: Dictionary, t: float) -> bool:
 	var more := false
 	var base := str(n.spec.get("base", "idle"))
 	w["moving"] = false
+	var mid := false
 	for s: Array in w.steps:
 		if t < float(s[0]):
 			more = true
@@ -290,11 +299,12 @@ func _pose(w: Dictionary, t: float) -> bool:
 			anim = what
 			i = int(into / 0.1 + 0.001)
 			var count: int = n.look.book.anims[what].frames.size() if n.look.book.anims.has(what) else 1
-			i = count - 1 - i % count if o.get("back", false) else i % count if o.has("to") else mini(int(into / n.look._beat(what) + 0.001), count - 1)
+			i = RESIDENT.LOOK.foot(n.look.who, what, count, into, o.get("back", false)) if o.has("to") else mini(int(into / n.look._beat(what) + 0.001), count - 1)
 		if o.has("to"):
 			if now:
-				x = move_toward(x, float(o.to), _speed(w, what, o) * into)
+				x = lerpf(x, float(o.to), into / long)
 				w["moving"] = true
+				mid = n.look.book.anims.has(what) and RESIDENT.LOOK.mid(n.look.who, what, n.look.book.anims[what].frames.size(), i)
 			else: x = float(o.to)
 		if now: more = true
 	if n.spec.has("stages") and anim in ["", "still"]:                  # 手里的活做到一半：歇在这一段的末一格
@@ -310,6 +320,7 @@ func _pose(w: Dictionary, t: float) -> bool:
 	n.z_index = int(w.z) if layer == 0 else z_index - 2                # 街上的人（crowd.gd）在我底下一层
 	if w.moving: w.mine["moving"] = true
 	else: w.mine.erase("moving")
+	w.mine["mid"] = mid
 	if anim == "": w.mine.erase("i")
 	else: w.mine["i"] = i
 	w.mine["anim"] = base if anim in ["", "still"] else anim

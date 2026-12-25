@@ -25,7 +25,8 @@ LONGER = {"瓦匠家靠墙的长梯": (13, 20)}        # 新屋顶高了，梯�
 HOLD = {}      # 写法 {("sand_huaishu", "cliff"): "为什么"}。 云/ 里的新图还没过，游戏里先用原来那张。过了就把那一行删掉
 bad, keep, wrote = [], set(), 0
 fresh.SINK.clear()                                       # 这里核对的是摆的位置，不算斜坡上往下沉的那几像素
-thing = lambda n: next((q for q in (SRC.parent / f"屋里摆设/{n}.png", SRC.parent / f"屋里的床/{n}.png", HOUSE / f"屋里的东西/{n}.png", SRC / f"小物件/{n}.png") if q.exists()), SRC / f"小物件/{n}.png")
+EXTRA = {"卸下来的车轮": [38, 36]}                         # 新添的能变的（sand-things 的 能变的东西/），大小写在这儿
+thing = lambda n: next((q for q in (SRC.parent / f"屋里摆设/{n}.png", SRC.parent / f"屋里的床/{n}.png", SRC.parent / f"能变的东西/{n}.png" if n in EXTRA else SRC / "没有", HOUSE / f"屋里的东西/{n}.png", SRC / f"小物件/{n}.png") if q.exists()), SRC / f"小物件/{n}.png")
 
 
 ROOMY = {q["id"]: q["size"] for d in ("屋里摆设", "屋里的床") for q in json.loads((SRC.parent / d / "件.json").read_text())}      # 屋里自家的东西（sand-things），摆哪儿写在 sand_new.json 的 more
@@ -43,6 +44,7 @@ def take(src, blk, name, like=None, change=None):
         return False
     if (blk, name) in HOLD and p.exists(): keep.add(p); print(f"{blk}/{name} 先不换：{HOLD[blk, name]}"); return True
     if src.parent.name in ("屋里摆设", "屋里的床"): like = ROOMY[src.stem]
+    if src.parent.name == "能变的东西" and src.stem in EXTRA: like = EXTRA[src.stem]
     if not like and not old.exists(): return False
     im = Image.open(src).convert("RGBA")
     like = like or Image.open(old).size
@@ -69,6 +71,7 @@ CORNER = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").re
 SHIFT = {n: int(v.split()[1]) for q in (SRC.parent / "暗渠整段/待审").glob("*/位置.json") for n, v in json.loads(q.read_text()).get("小东西", {}).get("挪", {}).items() if v.startswith("往东 ")}      # 坑挖进来以后让开的小东西，sand-key 写在 位置.json 里
 TORN = {"牲口棚顶接雨的盆": SRC.parent / "沙漠房子/待审/吊着的洞/单出/盆_没布.png"}      # 布拆下来归 hang.gd 了，图上不留
 ROOFTOP = SRC.parent / "沙漠房子/待审/屋顶/小物件"      # 棚顶的铺盖、补片、接雨的盆（sand-houses），画布就是大小；跟着棚顶沉的名单在 拆集市.py
+roof = lambda n: next((q for q in (ROOFTOP / f"{n}.png", SRC.parent / f"能变的东西/棚顶/{n}.png") if q.exists()), ROOFTOP / f"{n}.png")      # 后一夹是 sand-things 添的：皮卷、陶盆
 SPOT = SRC.parent / "沙漠房子/待审/没人叫你去"      # 没人叫你去的角落：盖在墙上的，摆哪儿照它的 件.json（镇坐标）
 SPOTS = json.loads((SPOT / "件.json").read_text()) | {n: q for n, q in json.loads((SPOT / "件_集市.json").read_text()).items() if n == "菜窖_亮着的墙洞"}
 for n in ("菜窖_手", "菜窖_换来的东西"):               # 墙洞里那只手，scripts/cellar_hand.gd 画
@@ -89,7 +92,7 @@ for blk, d in BLOCKS.items():
         if q["block"] != blk or [p["at"][i] + CORNER[blk][i] for i in (0, 1)] != q["at"]: bad.append(f"{p['id']} 该摆在 {q['block']} 的 {q['at']}，sand_new.json 写的是 {blk} 里 {p['at']}")
         take(SRC.parent / f"垫石/{q['id']}.png", blk, f"props/{p['id']}", q["size"])
     layers = [l["name"] for l in w["layers"] if l["speed"][0] >= 1 and ((OLD / blk / (l["name"] + ".png")).exists() or canal)]
-    got = [n for n in layers if take(SRC / d / f"{n}.png", blk, n, w["size"] if canal else None, (lambda im: ji.flat(blk)) if fair and n == "main" else (lambda im, n=n: locks_make.lift(blk, n, im)) if (blk, n) in locks_make.TOUCH else None)]          # 堵着的两架梯子剪掉，由 opens.gd 画；暗渠两口直井的井壁往下压暗
+    got = [n for n in layers if take(SRC / d / f"{n}.png", blk, n, w["size"] if canal else None, (lambda im: ji.flat(blk)) if fair and n == "main" else (lambda im, blk=blk: Image.fromarray(ji.pic(blk, "lower"))) if fair and n == "lower" else (lambda im, n=n: locks_make.lift(blk, n, im)) if (blk, n) in locks_make.TOUCH else None)]          # 堵着的两架梯子剪掉，由 opens.gd 画；暗渠两口直井的井壁往下压暗
     if (SRC / "标杆_碎瓦坡/feet.png").exists() and blk == "sand_yaopo": take(SRC / "标杆_碎瓦坡/feet.png", blk, "feet")
     props = sorted({p.get("file", p["id"]) for p in w["props"]})
     lit = [] if canal or fair else [n for n in props if take(thing(n), blk, f"props/{n}") or take(SRC / d / f"props/{n}.png", blk, f"props/{n}")]
@@ -115,8 +118,8 @@ for blk, d in BLOCKS.items():
         if n in SPOTS:
             if [p["at"][i] + CORNER[blk][i] for i in (0, 1)] != SPOTS[n]["at"]: bad.append(f"{n} 该摆在镇坐标 {SPOTS[n]['at']}，sand_new.json 写的是 {blk} 里 {p['at']}")
             if take(SPOT / f"{n}.png", blk, f"props/{n}", SPOTS[n]["size"]): lit.append(n)
-        elif (ROOFTOP / f"{n}.png").exists():
-            if take(TORN.get(n, ROOFTOP / f"{n}.png"), blk, f"props/{n}", Image.open(ROOFTOP / f"{n}.png").size): lit.append(n)
+        elif roof(n).exists():
+            if take(TORN.get(n, roof(n)), blk, f"props/{n}", Image.open(roof(n)).size): lit.append(n)
         elif n in ji.LITTLE:
             q = ji.LITTLE[n]
             if [q["块"], q["本地"], q["时"]] != [blk, p["at"], p.get("when")]: bad.append(f"{n} 该是 {q}，现在是 {blk} 里 {p}")

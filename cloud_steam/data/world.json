@@ -254,7 +254,10 @@
     {"area": "sand_yaopo", "name": "慢伯", "who": "sand_crowd_04", "only": 1, "at": 680, "y": 881, "facing": 1, "from": 680, "to": 980, "idle": 4, "when": ["morning", "evening"], "if": "tunnel_folk"},
     {"area": "sand_lg_kou", "name": "席子", "who": "sand_crowd_06", "only": 1, "at": 1623, "y": 420, "facing": -1, "when": ["afternoon"], "if": "bridge_folk"},
     {"area": "sand_lg_di", "name": "芽芽", "who": "sand_crowd_07", "only": 1, "at": 935, "y": 171.9, "facing": -1, "when": ["morning"], "if": "ladder_kids"},
-    {"area": "sand_lg_di", "name": "沟底的盖盖", "who": "sand_gaigai", "at": 815, "y": 169.9, "facing": 1, "from": 815, "to": 865, "idle": 3, "when": ["morning"], "if": "ladder_kids"}
+    {"area": "sand_lg_di", "name": "沟底的盖盖", "who": "sand_gaigai", "at": 815, "y": 169.9, "facing": 1, "from": 815, "to": 865, "idle": 3, "when": ["morning"], "if": "ladder_kids"},
+    {"area": "sand_huaishu", "name": "啃饼的", "who": "sand_crowd_07", "at": 236, "y": 400, "facing": 1, "fades": "mian", "act": "haggle", "times": 1, "idle": 7, "when": ["noon"], "if": "noodle_kid"},
+    {"area": "sand_shaichang", "name": "过路的", "who": "sand_crowd_05", "at": 1452, "y": 280, "facing": -1, "act": "haggle", "times": 1, "idle": 8, "when": ["evening"], "if": "town_guest"},
+    {"area": "sand_zhenxi", "name": "豆子", "who": "sand_kid", "at": 216, "y": 404, "facing": 1, "act": "toss", "times": 1, "idle": 6, "when": ["morning"], "if": "ship_kid"}
    ]
   },
   "canyon": {
