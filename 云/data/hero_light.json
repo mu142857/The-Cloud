@@ -1,0 +1,11 @@
+{
+ "_note": "主角身上的场景光，一个场景一套（scripts/hero.gd 的 light_for / set_light，shader 是 scripts/hero_light.gdshader）。先按房间名找，没有再按 room.json 的 env 找。like = 先照抄另一套再改。amb 环境色、amb_amt 压多少；key 主光颜色、key_amt 受光边多亮、dir 主光在哪边（屏幕方向，x 右 y 下）、band 亮面几格、shade 背光侧再暗多少；lamps = 近处的灯 [房间 x, 房间 y, 照多远, 可选颜色]，lamp 是默认灯色，lamp_gain / lamp_fill 见 shader。",
+ "river": {"amb": "#5e72a6", "amb_amt": 0.85, "key": "#b4c8ff", "key_amt": 0.45, "dir": [0.7, -0.7], "band": 2, "shade": 0.22, "lamp": "#ffb86a"},
+ "underwater": {"amb": "#6490a8", "amb_amt": 0.85, "key": "#a8e0f0", "key_amt": 0.35, "dir": [0.0, -1.0], "band": 2, "shade": 0.25, "lamp": "#bfeaff"},
+ "river_bank": {"like": "river", "lamps": [[996, 185, 64], [1338, 185, 64], [1806, 185, 64]]},
+ "market": {"like": "river", "lamps": [[382, 168, 60], [678, 168, 64], [1293, 164, 64], [1421, 163, 64]]},
+ "stairwell": {"like": "river", "amb": "#4c5a86", "key_amt": 0.0, "shade": 0.0, "lamps": [[86, 73, 78], [238, 127, 78], [372, 171, 78]]},
+ "oldstreet": {"like": "river", "lamps": [[44, 128, 64], [162, 128, 64]]},
+ "southbridge": {"like": "river", "lamps": [[148, 191, 64], [1735, 188, 70]]},
+ "warehouse": {"like": "underwater", "lamps": [[38, 155, 70, "#ffb86a"], [345, 120, 120]]}
+}
