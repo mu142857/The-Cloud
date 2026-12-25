@@ -715,7 +715,8 @@ def sleeve(c, path, lo=1, hi=5):
         m |= np.hypot(c.X - x, c.Y - y) <= r
     (ex, ey, er), (tx, ty) = P[-1], t[-1]
     along = (c.X - ex) * tx + (c.Y - ey) * ty
-    m &= along <= 0                                              # 袖口齐齐地截平
+    end = np.hypot(c.X - ex, c.Y - ey) <= er * 2.2               # 只在袖口附近算数：袖子弯回来时，肩膀那头也会落在袖口平面的「外面」，不能一起截掉
+    m &= ~(end & (along > 0))                                    # 袖口齐齐地截平
     # 褶：一圈一圈横着的，弯的里侧挤得密、鼓得高
     L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))]
     turn = np.gradient(np.unwrap(np.arctan2(t[:, 1], t[:, 0])), L + np.arange(len(L)) * 1e-6)
@@ -728,10 +729,10 @@ def sleeve(c, path, lo=1, hi=5):
         folds.append(([tuple(a), tuple((a + b) / 2 - t[i]), tuple(b)], 4.4, 2.4 + min(abs(k) * 60, 2.2)))
         q += 12 - min(abs(k) * 110, 5.5)
     c.cloth(m, [tuple(v) for v in P[::4]], folds, lo=lo, hi=hi, cast=(3, 4))
-    band = m & (along > -9) & (along <= -4)                      # 袖口一条平的襻带
+    band = m & end & (along > -9) & (along <= -4)                      # 袖口一条平的襻带
     side = (c.X - ex) * nr[-1][0] + (c.Y - ey) * nr[-1][1]
     c.put(band, 'coat', np.where(side * (1 if nr[-1][0] < 0 else -1) > 0, min(hi, 4), 3), (0, 1))
-    c.put(m & (along > -1.2), 'coat', 1)
+    c.put(m & end & (along > -1.2), 'coat', 1)
     bx, by = np.array([ex, ey]) - t[-1] * 6.5 + nr[-1] * er * .5 * (1 if nr[-1][0] > 0 else -1)
     c.put((np.hypot(c.X - bx, c.Y - by) <= 1.2) & m, 'brass', 3)
     c.warp = w
