@@ -12,10 +12,10 @@ def crown(a, z):
     C.sort(key=lambda c: c[1] + 9 * c[4]); top = np.where(z.any(0), z.argmax(0), 0); bx, by = xs.mean(), ys.mean(); v = np.full(z.shape, .10); L0 = KG.rgb2lab(a[..., :3])[..., 0]; tx = np.clip((L0 - np.median(L0[z])) * 1.6, -.14, .14)
     for x, y, rx, ry, k in C:                            # 从上往下叠，下头的团挡在前面
         u = (X - x) / rx; t = (Y - y) / ry; e = np.hypot(u, t) + .22 * bn(X, Y, 6, 4, int(x * 7 + y)) + .10 * bn(X, Y, 3, 2, int(x)); q = z & (e < 1); g = np.clip(-.42 * u - .90 * t, -1, 1); ex = np.clip(1 - (y - np.interp(x, np.arange(w), top)) / 62, 0, 1)      # 越靠外、越靠上，接到的光越多
-        v[q] = (.24 + .13 * ex + (.30 + .22 * ex) * np.maximum(g, 0) ** 1.2 - .20 * np.maximum(-g, 0) - .07 * (e > .86) * (t > -.1) + .05 * (k - .5))[q]
+        v[q] = (.24 + .20 * ex + (.31 + .36 * ex) * np.maximum(g, 0) ** 1.1 - .20 * np.maximum(-g, 0) - .07 * (e > .86) * (t > -.1) + .05 * (k - .5))[q]
     v = v + tx * .55; B = Board(0, 0, w, h); B.idx(z, v, LV, 1); return B.a, v
 def edge_(m, z, k=.0):                                  # 朝天、朝左的外边，断断续续
-    P = np.pad(m, 1); up = z & ~P[:-2, 1:-1]; lf = z & ~P[1:-1, :-2]; Y, X = np.mgrid[:m.shape[0], :m.shape[1]]; return (up & (bn(X, Y, 11, 5, 61) > -.45 + k)) | (lf & (bn(X, Y, 5, 9, 62) > .0 + k))
+    P = np.pad(m, 1); up = z & ~P[:-2, 1:-1]; lf = z & ~P[1:-1, :-2]; Y, X = np.mgrid[:m.shape[0], :m.shape[1]]; n_ = bn(X, Y, 15, 9, 61) + .4 * bn(X, Y, 5, 4, 63); return (up & (n_ > .30 + k)) | (lf & (n_ > .75 + k))
 def bark(a, z, foot=404):
     h, w = z.shape; Y, X = np.mgrid[:h, :w].astype(float); L = KG.rgb2lab(a[..., :3])[..., 0]; u = np.clip((L - np.percentile(L[z], 4)) / np.ptp(np.percentile(L[z], [4, 96])), 0, 1); b = np.clip((Y - foot + 46) / 46, 0, 1); lo = np.array([np.nonzero(r_)[0][0] if r_.any() else 0 for r_ in z & (X > 520)]); v = .10 + .42 * u + .10 * b - .16 * np.clip((300 - Y) / 40, 0, 1) - .10 * np.clip((X - 558) / 20, 0, 1) * (Y > 300); B = Board(0, 0, w, h); B.idx(z, v, BK, 0); return B.a
 def go(n):
@@ -30,6 +30,14 @@ def rest(b, n):                                         # 陶瓦镇各块还是�
     a = np.array(Image.open(A_ / f'陶瓦镇/{b}/{n}.png').convert('RGBA')); m = a[..., 3] > 127; h, w = m.shape; a[~m] = 0; a[m, 3] = 255; Y, X = np.mgrid[:h, :w]; bot = np.where(m.any(0), h - 1 - m[::-1].argmax(0), 0)
     lb = KG.rgb2lab(a[..., :3]); fire = m & (np.hypot(lb[..., 1], lb[..., 2]) > .125) & (lb[..., 0] > .50) if b == 'sand_yaopo' else m & False      # 窑眼里的火照原样
     o = backlit(np.pad(a, ((22, 0), (0, 0), (0, 0))), foot=h * 4, bounce=1., base=.125, reach=60)[22:]; lab = KG.rgb2lab(o[..., :3]); k = np.clip(1 - (bot[None] - Y) / 34, 0, 1) * m; edge = np.array([RIM, RIM2])[..., :3]; rim = m & ((o[..., :3] == edge[0]).all(-1) | (o[..., :3] == edge[1]).all(-1)); q = m & ~rim; lab[..., 0] += np.where(q, .05 * k ** 1.3, 0); c = np.hypot(lab[..., 1], lab[..., 2]); H = np.arctan2(lab[..., 2], lab[..., 1]); gr = np.arctan2(lb[..., 2], lb[..., 1]) > 1.55; H = np.clip(H, .38, np.where(gr, 1.8, 1.14)); H = np.where(gr, H, .82 + (H - .82) * .45); c = np.maximum(c * .88, .030); lab[..., 1], lab[..., 2] = np.where(q, c * np.cos(H), lab[..., 1]), np.where(q, c * np.sin(H), lab[..., 2]); o[m, :3] = KG.lab2rgb(lab)[m]; o[fire, :3] = a[fire, :3]
+    if b == 'sand_yaopo':                               # 一排圆窑室：每个当一只鼓肚子打光，左上亮、右边转暗、脚下有回光；原来的泥皮纹理留着
+        E = [446, 508, 568, 631, 692, 752, 811, 870, 921]; L0 = lb[..., 0]; lab = KG.rgb2lab(o[..., :3]); rim = m & ((o[..., :3] == edge[0]).all(-1) | (o[..., :3] == edge[1]).all(-1))
+        for x0, x1 in zip(E, E[1:]):
+            z = m & (X >= x0) & (X < x1) & (Y > 360) & ~fire & ~rim; tp = np.where(z.any(0), z.argmax(0), 0); tm = tp[x0 + 6:x1 - 6].min(); d = Y - tp[None]; bt = bot[None] - Y; u = (X + .5 - x0 - 7) / (x1 - x0 - 7) * 2 - 1; pier = X < x0 + 8      # 左边 8 像素是两室中间的垛子
+            v_ = np.clip((Y - tm) / 52., 0, 1) - .35; nz = np.sqrt(np.clip(1 - .86 * u ** 2 - .62 * v_ ** 2, .02, 1)); lit = np.clip(-.50 * u - .62 * v_ + .52 * nz, 0, 1); t = .265 + .27 * lit ** .9 + .045 * np.clip(1 - bt / 14, 0, 1) - .06 * np.clip((u - .72) / .28, 0, 1); t = np.where(pier, .375 - .0011 * d - .05 * (X >= x0 + 6), t)
+            mu = np.median(L0[z]); g = np.clip(L0 - (mu + .06 * np.clip(1 - d / 40, 0, 1)), -.20, .09); t = np.round((t + .62 * g) / .022) * .022; c = .062 + .012 * lit; hu = np.radians(38 + 12 * lit); lab[z] = np.stack([np.clip(t, .17, .70), c * np.cos(hu), c * np.sin(hu)], -1)[z]
+            for fx, fy in [(np.nonzero(q_)[1].mean(), np.nonzero(q_)[0].mean()) for q_ in [fire & (X >= x0) & (X < x1)] if q_.any()]: k_ = np.clip(1 - np.hypot(X - fx, (Y - fy) * 1.1) / 17, 0, 1) ** 1.6 * z; lab[..., 0] += .07 * k_; lab[..., 1] += .040 * k_; lab[..., 2] += .045 * k_      # 窑眼的火照在口子边上
+        o[m, :3] = np.where((fire | rim)[m][:, None], o[m, :3], KG.lab2rgb(lab)[m])
     if b == 'sand_yaopo': o[568:611, 176:376] = 0; s_ = o[611:612, 176:376].copy(); s_[..., :3] = s_[..., :3] * .72; o[603:611, 176:376] = s_; R_ = np.array(Image.open(A_ / '沙漠房子/成品/窑棚顶/窑棚顶.png').convert('RGBA')); t_ = o[554:554 + R_.shape[0], 172:172 + R_.shape[1]]; t_[R_[..., 3] > 127] = R_[R_[..., 3] > 127]      # 旧瓦顶拿掉，换 沙漠房子/成品/窑棚顶（sand-houses 的图，贴在 172,554，并在这一张里）；柱子、草帘往上接到顶底下
     return a, o
 REST = [('sand_zhenxi', 'upper'), ('sand_yaopo', 'lower'), ('sand_tukeng', 'lower'), ('sand_lan_dong', 'lower'), ('sand_lan_xi', 'lower')]

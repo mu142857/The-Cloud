@@ -10,6 +10,8 @@ def mud(B, L, air, haze, sd):
     for i, H in enumerate(L):
         x, w, t, b = H['x'], H['w'], H['t'], H['b']; l0, c0, h0 = H['c']; s = sd + 37 * i; r = np.random.default_rng(s); hh = b - t; lean = H.get('斜', .035); ed = lambda k: .9 * wave(Y, 19, s + k) + .5 * wave(Y, 6, s + k + 1)
         dy = Y - t; xl = x - lean * dy + ed(1) + 1.8 * np.exp(-np.maximum(dy, 0) / 1.6); xr = x + w + lean * dy + ed(3) - 1.8 * np.exp(-np.maximum(dy, 0) / 1.6); dip = 1.1 * bn(X, 0 * Y, 21, 9, s + 5) + .5 * bn(X, 0 * Y, 6, 9, s + 6) + (1.5 if H.get('角') else 0) * ((X > x + 5) & (X < x + w - 5)); m = (X >= xl) & (X < xr) & (Y >= np.round(t + dip)) & (Y < b)
+        g0 = B.a[..., 3] > 0; tp_ = np.where(g0.any(0), g0.argmax(0), B.h) + B.y0; ap = np.clip(np.minimum(X - x + 9, x + w + 9 - X) / 9, 0, 1); z = (X > x - 9) & (X < x + w + 9) & (Y >= b - 3 + 9 * (1 - ap) ** 1.5 + 1.2 * bn(X, 0 * Y, 7, 9, s + 20)) & (Y < tp_[None] + 1) & ~g0      # 墙脚伸到坡外头的地方，底下垫上土
+        if z.any() and H.get('垫', 1): src = np.clip(tp_[None] + 6 + 0 * Y, 0, B.h - 1).astype(int); xi = np.broadcast_to(np.arange(B.w), X.shape); B.a[z] = B.a[src, xi][z]; B.a[z, 3] = 255; e = z & ~np.roll(g0 | z, 1, 0) & (bn(X, Y, 9, 4, s + 21) > .2); B.put(e, C2)
         for q in H.get('顶', ()):                         # 先画屋顶上的东西，墙再盖住它们的脚
             k = q[0]; px = x + q[1]
             if k == '圆': rx, ry = q[2], q[3]; z = (((X + .5 - px) / rx) ** 2 + ((Y - t - 2) / ry) ** 2 < 1) & (Y < t + 3); u = (X - px) / rx * .7 + (Y - t) / ry * .5; flat(z, np.round((l0 + .05 - .11 * u + .03 * bn(X, Y, 9, 5, s + 8)) / .03) * .03, c0, h0); rim(z, i)
@@ -59,5 +61,5 @@ def far(ridge, sd=11):
         elif gi == 4: q.update(w=17, t=q['t'] - 18, 塔=(11, 3), 窗=[(6, 24, 3, 4)], 斜=.02)
         elif gi in (2, 7): q['顶'] = [('管', 5, [(0, 9, 3), (5, 6, 3)])]
         elif gi in (3, 5): q['顶'] = [('棚', 4, 14, 7)]
-        L += big + sm_
+        L += sorted(big, key=lambda d: d['b']) + sorted(sm_, key=lambda d: d['b'])
     return L

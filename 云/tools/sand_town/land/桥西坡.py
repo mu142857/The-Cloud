@@ -30,7 +30,7 @@ def spur(B, pts, bot, sd, v0, air, LG=(), rib=70, dip=0., fan=.35, rim=1., gl=()
         yy = y0 + dip * .7 * (X - xa) + 4 * wave(X, 57, sd + 20 + i) + 1.5 * wave(X, 13, sd + 21 + i); e_ = np.clip(np.minimum(X - xa, xb - X) / 26, 0, 1); t_ = Y - yy; h_ = th * e_ * (.65 + .5 * bn(X, 0 * Y, 19, 9, sd + 22 + i)) + .5; on = m & (e_ > .06) & (d > 5) & (bn(X, 0 * Y, 39, 9, sd + 23 + i) > -.1); lab[..., 0] -= .085 * (on & (t_ >= 0) & (t_ < h_)) + .05 * (on & (t_ >= 0) & (t_ < h_ * .5)); lab[..., 0] += .075 * (on & (t_ >= -2.2) & (t_ < 0)) * (1 + .5 * (t_ < -1.2))
         fr_ = on & (t_ >= h_) & (t_ < h_ + 11 * e_ + 3 * bn(X, Y, 11, 5, sd + 24)); lab[..., 0] += .025 * fr_      # 檐下滑下来的一片细土
     lab = hazy_(lab, air + .30 * np.clip((Y - bot + 120) / 120, 0, 1)[..., None] ** 1.4 * (1 - air)); B.a[m, :3] = KG.lab2rgb(np.clip(lab, [.1, -1, -1], [.95, 1, 1]))[m]; B.a[m, 3] = 255
-    sl = np.gradient(tp)[None]; e = m & (d < 1) & (sl < .55); C1, C2 = KG.lab2rgb(hazy_(KG.rgb2lab(np.array([RIM, RIM2])[..., :3].astype(np.uint8)), air * .5)); B.put(e & (wave(X, 23, sd + 30) > -.8 + (1 - rim)), C2); B.put(e & (sl < .05) & (wave(X, 17, sd + 31) > .1 + (1 - rim)), C1)
+    sl = np.gradient(tp)[None]; e = m & (d < 1) & (sl < .55); C1, C2 = KG.lab2rgb(hazy_(KG.rgb2lab(np.array([RIM, RIM2])[..., :3].astype(np.uint8)), air * .5)); on_ = bn(X, 0 * Y, 26, 9, sd + 30) + .5 * bn(X, 0 * Y, 8, 9, sd + 31) - .35 * (X > cx) ; B.put(e & (on_ > .35), C2); B.put(e & (sl < .05) & (on_ > .95), C1)      # 亮边断断续续，不连成描边
 def rubble(B, items, air, sd):                          # 崩下来的：几块大的带一片碎的，左上亮右下暗
     r = np.random.default_rng(sd); X, Y = B.X, B.Y
     for x, y, q0, n in items:
@@ -42,6 +42,10 @@ def house(B, n, air, base):                             # 坡上的房子（坡�
     import 坡上房 as PF; T1 = B.a.copy(); T0 = T1[..., 3]; X, Y = B.X, B.Y; top = np.where((T0 > 0).any(0), (T0 > 0).argmax(0), B.h)
     if n == '后一':
         a, _ = houses(n); z = (a[..., 3] > 127) & ((X >= 416) & (X < 492) & ((Y < 79) | (X > 453)) & (Y < 165) | (X >= 1000) & (X < 1066) & (Y < 107)); a = a.copy(); a[~z] = 0; b = backlit(np.pad(a, ((22, 0), (0, 0), (0, 0))), foot=252, bounce=1.1, base=base, reach=200)[22:]; lab = KG.rgb2lab(b[..., :3]); lab[..., 1:] *= .84; B.a[z, :3] = KG.lab2rgb(hazy_(lab, air))[z]; B.a[z, 3] = 255
+    if n == '后一':                                      # 大树的树干原来停在半空，接到土里，根脚分开一点
+        yb = 129; r0 = np.nonzero(z[yb - 1, 440:480])[0] + 440; a0, a1 = int(r0.min()), int(r0.max()) + 1; gy = int(top[a0:a1 + 6].max()) + 5
+        for y in range(yb, gy):
+            u = (y - yb) / (gy - yb); xl = a0 + round(2.5 * u - 3.5 * max(0, u - .82) / .18); xr = a1 + round(2.5 * u + 3 * max(0, u - .82) / .18); q = np.clip(np.round(np.linspace(a0, a1 - 1, xr - xl)).astype(int), a0, a1 - 1); c = B.a[yb - 3 - (y - yb) % 9, q]; k_ = c[:, 3] > 0; B.a[y, xl:xr][k_] = c[k_]
     P0 = B.a.copy(); PF.mud(B, PF.NEAR if n == '后一' else PF.far(lambda x: top[int(x)]), air, hazy_, 300 if n == '后一' else 900); m = (B.a != P0).any(-1); n_ = np.round(1.2 + 1.8 * np.clip(wave(X, 9, 71) + .5 * wave(X, 4, 72), -.6, 1.6)); bot_ = m & ~np.roll(m, -1, 0) & (T0 > 0)      # 墙脚让土埋住几格，边不齐
     for k in range(4): c = np.roll(bot_, -k, 0) & m & (k < n_); src = np.roll(T1, -(k + 3), 0); c &= src[..., 3] > 0; B.a[c] = src[c]
 def tufts(B, L, air):
@@ -68,5 +72,5 @@ def one():                                              # 后一，1250×380。�
     rubble(B, ((138, 262, 6, 12), (84, 312, 5, 10), (40, 354, 6, 14), (300, 312, 8, 18), (392, 352, 6, 14), (490, 342, 7, 16), (740, 304, 8, 18), (1090, 318, 8, 16), (282, 206, 5, 9), (1190, 214, 7, 12)), .12, 22); house(B, '后一', .22, .20); tufts(B, ((104, 297, 7), (158, 241, 7), (240, 273, 6), (338, 316, 6), (478, 162, 7), (560, 290, 7), (690, 268, 6), (980, 285, 7), (1158, 172, 6)), .1); return B
 if __name__ == '__main__':
     for n, f in (('后二', two), ('后一', one)):
-        a = f().a; old = np.array(Image.open(SC / f'bak/镇后/{n}.png').convert('RGBA')); assert a.shape == old.shape; a[a[..., 3] <= 127] = 0; Image.fromarray(a).save(SC / f'new/镇后/{n}.png')
+        a = f().a; old = np.array(Image.open(ST_ / f'标杆_镇里/_层/{n}.png').convert('RGBA')); assert a.shape == old.shape; a[a[..., 3] <= 127] = 0; Image.fromarray(a).save(SC / f'new/镇后/{n}.png')
         if '--交' in sys.argv: d = ST_ / '逆光/标杆_镇里/_层'; Image.fromarray(a).save(d / f'{n}.png')
