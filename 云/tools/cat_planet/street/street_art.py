@@ -635,9 +635,16 @@ def box_house(c, x0=648):
     cd = door & c.rect(dx1 - 12, G - 30, dx1 - 10, G - 24); c.put(cd, WHITE, -1); c.put(door & c.pts([(dx1 - 11, G - 32), (dx1 - 11, G - 31)]), WARM, 0)
     c.put(door & c.rect(dx1 - 18, G - 23, dx1 - 4, G - 22), WOOD, -1); c.put(door & (c.rect(dx1 - 17, G - 21, dx1 - 16, G - 1) | c.rect(dx1 - 6, G - 21, dx1 - 5, G - 1)), WOODD, -2)
     c.glow(dx1 - 11, G - 31, (30, 18, 8), WARMRGB, (.10, .16, .24), clip=door)
-    # 屋里墙上：一根绳上夹着几张照片，一只挂着的旧项圈（摘下来的）
+    # 屋里墙上：一根绳上挂着三条晾着的小鱼干（尾巴朝上），一只挂着的旧项圈（摘下来的）
     c.put(door & ~qx & c.line([(dx0 + 34, dt + 30), (dx1 - 2, dt + 36)], 1), ROPE, -2)
-    for i, x in enumerate((dx0 + 44, dx0 + 54, dx0 + 65)): c.put(door & ~qx & c.rect(x, dt + 33 + i, x + 6, dt + 40 + i), (CREAMD, WHITE, PINK)[i], -3)
+    for i, x in enumerate((dx0 + 43, dx0 + 54, dx0 + 65)):
+        fy = dt + 32 + i; fm = (TECH, CREAMD, TECH)[i]
+        tail = c.pts([(x + 1, fy), (x + 5, fy), (x + 1, fy + 1), (x + 2, fy + 1), (x + 4, fy + 1), (x + 5, fy + 1), (x + 2, fy + 2), (x + 3, fy + 2), (x + 4, fy + 2), (x + 3, fy + 3)])
+        body = c.poly([(x + 3, fy + 3), (x + 5, fy + 6), (x + 6, fy + 10), (x + 5, fy + 13), (x + 3, fy + 15), (x + 1, fy + 13), (x, fy + 10), (x + 1, fy + 6)])
+        fz = door & ~qx & (tail | body)
+        c.put(fz, fm, np.where(X <= x + 2, 0., -2.) - 1. * (tail & (Y <= fy + 1)))
+        c.put(fz & (X == x + 3) & (Y > fy + 5) & (Y < fy + 11) & (Y.astype(int) % 2 == 0), fm, -3)      # 一道骨线
+        c.put(door & ~qx & c.pts([(x + 2, fy + 12)]), DARK, 0)                                          # 眼睛
     c.put(door & ~qx & (c.ell(dx1 - 16, dt + 52, dx1 - 6, dt + 62) & ~c.ell(dx1 - 14, dt + 54, dx1 - 8, dt + 60)), IRON, 0); c.put(door & c.pts([(dx1 - 11, dt + 62)]), CYX, -2)
     for i, (m_, w) in enumerate(((BLUE, 9), (RED, 8), (CREAMD, 10))):
         c.put(door & c.rect(dx1 - 19 + i, G - 3 - i * 3, dx1 - 19 + i + w, G - 1 - i * 3), m_, -2 - 1. * (Y == G - 1 - i * 3))
@@ -651,18 +658,6 @@ def box_house(c, x0=648):
     c.cast(aw, 2, 7, 2.5, on=(m | door) & ~aw, grow=0)
     c.put(c.line([(dx1 + 10, dt + 9), (dx1 + 8, G - 1)], 1), WOODD, 0)
     c.put(c.line([(dx0 - 11, dt + 9), (dx0 - 9, G - 1)], 1), WOODD, 1)
-
-    # 窗：割三边往上掀的小窗，窗台一只罐头种着花
-    wx0, wy0 = x0 + 126, y0 + 18
-    win = c.rect(wx0, wy0, wx0 + 22, wy0 + 20); c.put(win, DARK, q(.6 * bnoise(X, Y, 7, 7, 430)))
-    c.put(grow(win, 1) & ~win & m, CARD, np.where((X.astype(int) + Y.astype(int)) % 2 == 0, 2., -2.))
-    c.put(win & (X == wx0 + 11), CARDD, -2)
-    c.put(win & c.rect(wx0 + 2, wy0 + 2, wx0 + 9, wy0 + 12) , LILAC, -2 - 1. * (X.astype(int) % 3 == 0))       # 帘子
-    fp = c.poly([(wx0 - 1, wy0 - 1), (wx0 + 23, wy0 - 1), (wx0 + 26, wy0 - 9), (wx0 + 2, wy0 - 10)]); c.put(fp, CARD, 2 - 1. * (flute)); c.cast(fp, 2, 4, 1.5, on=m | win)
-    can = c.rect(wx0 + 14, wy0 + 14, wx0 + 19, wy0 + 20); c.put(can, TECH, np.where(X == wx0 + 14, 2., np.where(X == wx0 + 19, -2., 0.))); c.put(can & (Y == wy0 + 17), RED, 0)
-    for i, (dx, dy) in enumerate(((0, -5), (2, -8), (4, -4))):
-        c.put(c.line([(wx0 + 15 + dx, wy0 + 14), (wx0 + 15 + dx, wy0 + 14 + dy)], 1), GREEND, 0); c.put(c.pts([(wx0 + 15 + dx, wy0 + 13 + dy)]), (PINK, WARMD, WHITE)[i], 1)
-    c.cast(~win & grow(win, 2), 2, 3, 2., on=win)
 
     # 小猫洞：箱子右下角咬出来的口，门是麦片盒的盖子
     hx = x1 - 24
