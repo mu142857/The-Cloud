@@ -1,0 +1,9 @@
+# 启动时从 ../云 抄过来的，别在这里改，改了会被盖掉
+/scripts/hero_talk.gd*
+/scripts/hero_words.gd*
+/scripts/ui_theme.gd*
+/scripts/hero_eye.gdshader*
+/scripts/i18n.gd*
+/art/
+/fonts/
+/.godot/
