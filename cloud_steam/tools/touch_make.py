@@ -189,7 +189,7 @@ def suiwapo():
         elif kind in ('布', '串', '吊筐'):
             p.still(n, fs[:1], ax, max(ay, 0))
             if kind == '布': more['on'] = rope
-            if d['层'] == '后一': more['deep'] = [book['视差']['镜头基准x'] - 1960 - p.zero[0], book['视差']['速度']['后一']]
+            if d['层'] == '后一': more['deep'] = [1150, .88, 330, .7] if LIT else [book['视差']['镜头基准x'] - 1960 - p.zero[0], book['视差']['速度']['后一']]      # 新样子：tools/jing_make.py 的 NEAR、SPOT，减掉这一块的左上角 (1440, -270)
             p.put(kind, n, x + ax, y + max(ay, 0), **more)
         elif kind in ('罐', '小摆设'):
             k = JARS.get(n, '轻罐'); roll, base = (load(f) if (f := new / f'{n}_{w}.png').exists() else None for w in ('滚', '碎底'))

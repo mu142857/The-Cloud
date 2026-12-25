@@ -4,6 +4,7 @@ extends Node
 ##
 ## 做法：不盖整屏的东西。每张图画的时候自己把光算上去（air.gdshader / air_far.gdshader），这里只管两件事：
 ##   1. 谁出现在场景里就给谁挂上对的材质（_hang），同一种共用一份；自己已经有材质的不碰。
+##      只有一样例外：进屋以后屋外压暗，是盖一张一屏大的片（indoor.gd），不在屋里就不画。
 ##   2. 每 0.1 秒把云走到哪、现在是哪一段推给这几份材质。远处的层还要每帧告诉它走到哪了。
 ## 图的颜色没有改过，变身照旧读原图。启动参数 --noair 整个不要。
 ## 用法：main.gd 里 add_child 一个就行，换区域、换时间段它自己会看见。
@@ -18,6 +19,7 @@ const FAR := preload("res://scripts/air_far.gdshader")
 const SKY := preload("res://scripts/air_sky.gdshader")
 const STREET := 199.0                # 镜头在街上时的 y。远层的行数都是照这时候写的
 const LIFE := preload("res://scripts/air_life.gd")
+const INDOOR := preload("res://scripts/indoor.gd")
 const HAZE := Vector4(0.80, 0.69, 0.57, 0.24)      # 路人往街上的土色里混多少
 
 var main: Node
@@ -51,6 +53,7 @@ var _tints := {}                     # 上回推的那几个跟着镜头变的�
 var _floor := {}
 var _in := 0.0                       # 她在屋里几成
 var sun: Node2D                      # 会动的太阳光（sun.gd，docs/太阳光.md）：新画面才有，--nosun 关掉。填好光的块里人和影子归它，这里只管景；没填的块照旧
+var shade_out: ColorRect              # 进屋以后把屋外压暗的那张片（indoor.gd）：新画面才有
 
 func _ready() -> void:
 	name = "Air"
@@ -64,6 +67,10 @@ func _ready() -> void:
 	if fresh and not "--nosun" in args:
 		sun = SUN.new()
 		add_child(sun)
+	if fresh:
+		shade_out = INDOOR.new()
+		shade_out.air = self
+		add_child(shade_out)
 	for q in spec["地下"]: _ground.append(Vector2(q[0], q[1]))
 	if "--airtest" in args:
 		var t: Node = load("res://scripts/air_selftest.gd").new()

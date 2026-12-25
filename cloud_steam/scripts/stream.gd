@@ -20,7 +20,7 @@ var area: Node2D
 var town: Node2D
 var blocks: Array[Dictionary] = []       # {id, rect, dir, pics, layers, state, left 还差几张, sprites, moving 其中每帧要挪或要淡的, t0}
 var z_of := {}                           # 层名 → z
-var wides: Array[Dictionary] = []        # {spec, node, path, at, ref 镜头左边在这儿时图正好在 at, ratio, size, state, a 现在露几成, z}
+var wides: Array[Dictionary] = []        # {spec, node, path, at, ref 镜头左上角在这儿时图正好在 at, ratio, size, state, a 现在露几成, z}
 ## 新样子的前景（spec 里有 solid 的那些）：会晃，她走过时带一下，挡住警察的脸就淡掉，她进屋就全淡掉。docs/大地图_边走边加载.md「前景」
 const BEAT := 0.1                        # 晃一格多久
 const HIDE := 0.2                        # 淡掉几秒、回来几秒
@@ -83,7 +83,7 @@ func add_wides(list: Array) -> void:
 	for s in list:
 		if s.get("look", "") == ("old" if area.main.newlook else "new"): continue
 		var z: int = z_of[s.over[0]] + int(s.over[1])
-		wides.append({"spec": s, "node": null, "path": s.pic, "at": o + area.v(s.at), "ref": o.x + s.get("ref", 0.0), "ratio": Vector2(s.get("speed", 1.0), 1), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1,
+		wides.append({"spec": s, "node": null, "path": s.pic, "at": o + area.v(s.at), "ref": o + Vector2(s.get("ref", 0.0), s.get("ref_y", 0.0)), "ratio": Vector2(s.get("speed", 1.0), s.get("speed_y", 1.0)), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1,
 			"cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true, "open": float(_wide_now(s))})
 
 ## 写了 when 的只在那几段有：集市的摊子，收了就只剩架子（架子是另一张）
@@ -104,8 +104,9 @@ func _beam_tone() -> Color:
 ## 镜头左上角在 cam 时，这张图在哪
 static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
 	if w.ratio.x == 1.0: return w.at as Vector2
-	var d: float = cam.x - w.ref
-	return w.at + Vector2(d - floorf(d * w.ratio.x + 0.5), 0)
+	var d: Vector2 = cam - w.ref
+	var to: Vector2 = d - (d * w.ratio + Vector2(0.5, 0.5)).floor()
+	return w.at + (to if w.ratio.y != 1.0 else Vector2(to.x, 0.0))      # 竖着也慢的只有坡后面那几层（写了 speed_y）
 
 ## 只在镜头高低合适的时候才有的（街上最前面的剪影，换一条街就淡掉）：露几成。只看镜头在哪，不看时间，停在中间就停在半透明
 func _wide_due(w: Dictionary, cam: Vector2) -> float:

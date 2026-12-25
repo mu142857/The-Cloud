@@ -338,10 +338,11 @@ func go(door: Dictionary) -> void:
 
 # ---------------------------------------------------------------- 镜头
 func _cam_target() -> Vector2:
-	return _cam_at(player.position + people.law.cam_off)          # 走到摊前时往摊主那边挪一点
+	var p: Vector2 = player.position + people.law.cam_off          # 走到摊前时往摊主那边挪一点
+	return _cam_at(p, area.town.lean(p.x - FOOT_X, VIEW.x) if newlook and area.town else 0.0)          # 进了屋往屋子正中收
 
-func _cam_at(p: Vector2) -> Vector2:
-	var to: Vector2 = area.cam_at(p, FOOT_X, VIEW)
+func _cam_at(p: Vector2, dx := 0.0) -> Vector2:
+	var to: Vector2 = area.cam_at(p, FOOT_X, VIEW, dx)
 	return area.gou.cam(to, p) if area.gou else to                # 凉沟：从黑道钻出来那一下滑过去，出口台上往下看一眼
 
 func _apply_cam(dt: float) -> void:

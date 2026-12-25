@@ -209,6 +209,13 @@ def slope(n, over, **more): add(n, PO / f"{n}.png", "坡/" + n, [1440 + po[n]["a
 for n, v in (("后二", .6), ("后一", .82)):
     slope(n, [n, 0])
     layer(n, [n, 0], ref=2590, speed=v)
+# 新样子里这两层的速度（作者 12-25 说视差不对）：越远越慢，横着竖着都是。画在近坡（.7、.38）前面，所以要比它快、比地面（1、1）慢；竖速和近坡一样，约是横速的 2.7 次方。
+# 对位 = 镜头左上角在这儿时和改之前摆得一模一样：坡上照窑坡往下走到一半，镇里照下街西头和上街中间。整张表和怎么查露空看 云/art/sand_town/背景/逆光/接入说明.md「视差」
+NEAR, SPOT = {"后二": (.78, .5), "后一": (.88, .7)}, {"坡": (2590, 60), "镇": (-200, 50)}
+for w in wide:
+    if w["over"][0] in NEAR and w.get("look") == "new":
+        (sx, sy), (x, y) = NEAR[w["over"][0]], SPOT[w["pic"].split("/")[-2]]
+        w["at"][0] += int(((x - w["ref"]) * (1 - w["speed"]) + .5) // 1); w |= {"ref": x, "speed": sx, "ref_y": y, "speed_y": sy}
 layer("崖影", ["upper", 1])
 layer("街后", ["upper", 2])
 layer("树影", ["lower", 1])

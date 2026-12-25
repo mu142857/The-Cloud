@@ -208,6 +208,7 @@ def wides(im, slots, open_):
             d = d if SHOT else d / s                                            # 整张图：镜头正对着它的时候它在哪
             x = w["at"][0] + d - int(d * s // 1)
         else: x = w["at"][0]
+        dy = CAM[1] - w.get("ref_y", 0); y = w["at"][1] + (dy - int((dy * w["speed_y"] + .5) // 1) if "speed_y" in w else 0)      # 坡后面的几层竖着也慢，和 stream.gd 的 _wide_at 一样
         t = Image.open(ROOT / w["pic"][6:]).convert("RGBA")
         if "eve" in w and not TINT: continue
         if "sunny" in w and SHOT:
@@ -220,7 +221,7 @@ def wides(im, slots, open_):
         if TINT and w.get("add"): t = beam(t, w)
         elif TINT: t = dim(t, w.get("dusk") or (EVE["近"] if s > 1 else [.94, .7, .62])) if "dusk" in w or s != 1 else world(t, w["at"][0], w["at"][1])
         if "cells" in w: k = w["sway"][w["start"] % len(w["sway"])] * w["size"][0]; t = t.crop((k, 0, k + w["size"][0], w["size"][1]))      # 会晃的前景：第一拍那格
-        put(im, t, round(x) - X0, w["at"][1] - Y0, w.get("add"))
+        put(im, t, round(x) - X0, y - Y0, w.get("add"))
 
 
 def whole(open_):

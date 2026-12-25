@@ -41,7 +41,7 @@ var stats := {"us": [], "most": 0, "sounds": 0, "noises": []}
 var rec = null                       # 自测、出动图用：不是 null 就把画了什么记进来
 var _back := Node2D.new()
 var _front := Node2D.new()
-var _deep: Node2D                    # 挂在后面那层慢景上的东西（写了 deep: [镜头左边在哪时对得准, 那层的速度]）
+var _deep: Node2D                    # 挂在后面那层慢景上的东西（写了 deep: [镜头左边在哪时对得准, 那层的横速, 镜头上边在哪时对得准, 那层的竖速]，后两个不写就是竖着跟地走）
 var _deep_at := []
 var _cells := {}
 var _range := Vector2i(1, 0)         # 现在管哪几格
@@ -164,7 +164,9 @@ func _physics_process(dt: float) -> void:
 		_step_grains(dt)
 		_dirty = true
 	_sag()
-	if _deep: _deep.position.x = roundf((view.position.x - _deep_at[0]) * (1.0 - _deep_at[1]))
+	if _deep:                            # 和 stream.gd 的 _wide_at 一样算，不然会和它挂着的架子差一个像素
+		_deep.position.x = _lag(view.position.x - _deep_at[0], _deep_at[1])
+		if _deep_at.size() > 2: _deep.position.y = _lag(view.position.y - _deep_at[2], _deep_at[3])
 	if _dirty:
 		_dirty = false
 		if _deep: _deep.queue_redraw()
@@ -382,6 +384,9 @@ func shades() -> Array:
 
 func _draw_side(front: bool) -> void:
 	paint(_front if front else _back, front)
+
+static func _lag(d: float, speed: float) -> float:
+	return d - floorf(d * speed + 0.5)
 
 func _draw_deep() -> void:
 	for t in near(): if t.d.has("deep"): t.paint(_deep)

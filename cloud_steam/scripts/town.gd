@@ -318,6 +318,36 @@ func tick(dt: float, player: Node2D) -> void:
 			for w in h.walls: _fade(w, a)
 			for w in h.inner: _fade(w, 1.0 - a)
 
+## 这会儿门开着（正开、正关也算）的房子，开得多的在前。能绕圈的地图真的和副本一起开，只留离 mid 近的那一份
+func opened(mid: Vector2) -> Array[Dictionary]:
+	var best := {}
+	for id in _here:
+		var h: Dictionary = houses[id]
+		if h.open <= 0.0: continue
+		var name_ := real(id)
+		if not best.has(name_) or absf(span(h).get_center().x - mid.x) < absf(span(best[name_]).get_center().x - mid.x): best[name_] = h
+	var out: Array[Dictionary] = []
+	for name_ in best: out.append(best[name_])
+	out.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.open > q.open)
+	return out
+
+## 这栋房子里面从哪到哪，几间合起来
+func span(h: Dictionary) -> Rect2:
+	var out := Rect2()
+	for r in h.spec.rooms:
+		var q := Rect2(r[0], r[1], r[2] - r[0], r[3] - r[1])
+		out = q if out.size == Vector2.ZERO else out.merge(q)
+	return out
+
+## 进了屋，镜头往屋子正中收：left 是没收的时候镜头左边在哪，返回该挪多少。跟前墙同一个节奏；屋子比一屏还宽的不收。森林树屋也是 0.55
+const LEAN := 0.55
+func lean(left: float, wide: float) -> float:
+	var out := 0.0
+	for h in opened(Vector2(left + wide * 0.5, 0.0)):
+		var r := span(h)
+		if r.size.x < wide: out += (r.get_center().x - wide * 0.5 - left) * LEAN * smoothstep(0.0, 1.0, h.open)
+	return out
+
 static func _fade(w: CanvasItem, a: float) -> void:
 	w.modulate.a = a
 	w.visible = a > 0.0

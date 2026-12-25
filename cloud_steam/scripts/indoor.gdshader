@@ -1,0 +1,87 @@
+shader_type canvas_item;
+render_mode unshaded, blend_mul;
+// 进屋以后屋外压暗（indoor.gd）。一张盖满一屏的片，只乘颜色：白 = 不动，dark = 全压下去。
+// 屋里那块照「室内」那张图的样子空出来。外沿十二像素分四档暗下去，只算在这栋房子自己的墙和屋檐上（屋身那张图）、和屋里地面底下那条路上：
+// 天很亮，要是也留一圈，看着就是给屋子描了个白框。
+uniform vec3 dark = vec3(0.26, 0.19, 0.15);    // 全压下去时乘什么
+uniform float much = 0.0;                      // 这会儿压下去几成
+uniform sampler2D room_a : filter_nearest;     // 开着的屋子。从一栋直接走进另一栋时有两张
+uniform sampler2D room_b : filter_nearest;
+uniform sampler2D body_a : filter_nearest;     // 同一栋的屋身，和屋里那张一样大。凉沟的没有屋身，用前面那圈框
+uniform sampler2D body_b : filter_nearest;
+uniform vec4 box_a = vec4(0.0);                // 这几张图占世界里哪个框
+uniform vec4 box_b = vec4(0.0);
+uniform float lit_a = 0.0;                     // 各留几成亮
+uniform float lit_b = 0.0;
+uniform sampler2D me : filter_nearest;         // 她这一帧的图：她站在屋外的那一小会儿（出门、上屋顶），她自己不跟着暗
+uniform vec4 me_box = vec4(0.0);               // 画在世界里哪个框
+uniform vec2 me_from = vec2(0.0);              // 从图的哪儿开始取
+uniform float me_flip = 0.0;                   // 1 = 左右翻
+varying vec2 at;
+
+const float RING = 3.0;                        // 一档几像素
+
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+}
+
+float in_a(vec2 p) {
+	vec2 q = floor(p - box_a.xy);
+	if (q.x < 0.0 || q.y < 0.0 || q.x >= box_a.z || q.y >= box_a.w) return 0.0;
+	return step(0.5, texelFetch(room_a, ivec2(q), 0).a);
+}
+
+float in_b(vec2 p) {
+	vec2 q = floor(p - box_b.xy);
+	if (q.x < 0.0 || q.y < 0.0 || q.x >= box_b.z || q.y >= box_b.w) return 0.0;
+	return step(0.5, texelFetch(room_b, ivec2(q), 0).a);
+}
+
+float wall_a(vec2 p) {
+	vec2 q = floor(p - box_a.xy);
+	if (q.x < 0.0 || q.y < 0.0 || q.x >= box_a.z || q.y >= box_a.w) return 0.0;
+	return step(0.5, texelFetch(body_a, ivec2(q), 0).a);
+}
+
+float wall_b(vec2 p) {
+	vec2 q = floor(p - box_b.xy);
+	if (q.x < 0.0 || q.y < 0.0 || q.x >= box_b.z || q.y >= box_b.w) return 0.0;
+	return step(0.5, texelFetch(body_b, ivec2(q), 0).a);
+}
+
+// 屋里 1，外沿一档档下去，再外面 0
+float hole(vec2 p, bool first) {
+	if ((first ? in_a(p) : in_b(p)) > 0.5) return 1.0;
+	bool wall = (first ? wall_a(p) : wall_b(p)) > 0.5;
+	for (int r = 1; r < 5; r++) {
+		float d = RING * float(r);
+		float s = floor(d * 0.7 + 0.5);
+		vec2 up = p - vec2(0.0, d);
+		float hit = first ? in_a(up) : in_b(up);
+		if (wall) {
+			for (int i = 0; i < 7; i++) {
+				vec2 o = i == 0 ? vec2(d, 0.0) : i == 1 ? vec2(-d, 0.0) : i == 2 ? vec2(0.0, d) : i == 3 ? vec2(s, s) : i == 4 ? vec2(-s, s) : i == 5 ? vec2(s, -s) : vec2(-s, -s);
+				hit = max(hit, first ? in_a(p + o) : in_b(p + o));
+			}
+		}
+		if (hit > 0.5) return 0.78 - 0.19 * float(r);
+	}
+	return 0.0;
+}
+
+// 是不是画着她
+float hers(vec2 p) {
+	vec2 q = floor(p - me_box.xy);
+	if (q.x < 0.0 || q.y < 0.0 || q.x >= me_box.z || q.y >= me_box.w) return 0.0;
+	if (me_flip > 0.5) q.x = me_box.z - 1.0 - q.x;
+	return step(0.5, texelFetch(me, ivec2(q + me_from), 0).a);
+}
+
+void fragment() {
+	vec2 p = floor(at) + 0.5;
+	float light = 0.0;
+	if (lit_a > 0.0) light = hole(p, true) * lit_a;
+	if (lit_b > 0.0) light = max(light, hole(p, false) * lit_b);
+	light = max(light, hers(p));
+	COLOR = vec4(mix(vec3(1.0), dark, much * (1.0 - light)), 1.0);
+}

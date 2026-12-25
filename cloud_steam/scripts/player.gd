@@ -316,7 +316,10 @@ func _move(dt: float) -> void:
 	collision_mask = MASK_NORMAL & ~(5 if drop_t > 0.15 else 4 if drop_t > 0.0 else 0)
 	if thru >= 0 and (position.y > drop_y + 24.0 or on_floor and drop_t <= 0.0): thru = -1
 	area.pass_crossings(position, on_path if on_floor and velocity.y >= 0.0 else -1, thru)
-	var hop: int = area.update_forks(position + Vector2(0, sink), stood if stood >= 0 else on_path, held("up"), held("down"), pick, velocity.y > 0.0 and thru < 0, dir)
+	# 自己走着台阶快到头、松劲刹车的那几帧：按着的 ↑ / ↓ 是「走到头」，不是「在岔口换一条」。
+	# 不然离桥头还有十来像素就被换到桥面上，桥面比脚高十几像素，两条都踩不住，从中间掉下去
+	var going: bool = dir == 0 and step.get("in", false) and on_path in [-1, step.path]
+	var hop: int = area.update_forks(position + Vector2(0, sink), stood if stood >= 0 else on_path, held("up") and not going, held("down") and not going, pick, velocity.y > 0.0 and thru < 0, dir)
 	if hop >= 0:
 		_board(hop)
 		on_path = hop          # 这一帧多半还没撞到新的那条，不记下来的话下一帧又被拉回旧的

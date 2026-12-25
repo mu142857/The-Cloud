@@ -239,8 +239,8 @@ func cam_box(p: Vector2) -> Rect2:
 	return room_at(p).frame if stream else Rect2(Vector2.ZERO, size_px)
 
 ## 人站在 p 时，镜头左上角该在哪
-func cam_at(p: Vector2, foot_x: float, view: Vector2) -> Vector2:
-	var want := p - Vector2(foot_x, foot_at(p))
+func cam_at(p: Vector2, foot_x: float, view: Vector2, dx := 0.0) -> Vector2:
+	var want := p - Vector2(foot_x - dx, foot_at(p))
 	var out := Vector2.ZERO
 	for q in (rooms_at(p) if stream else [[{}, 1.0]]):
 		var box: Rect2 = q[0].frame if stream else Rect2(Vector2.ZERO, size_px)
