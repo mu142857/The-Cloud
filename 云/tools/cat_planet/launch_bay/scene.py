@@ -1065,6 +1065,9 @@ def light_pass(img, st):
         L.lit(cone, CYAN, .22); L.lit(poly([(SX - 1, 229), (SX + 1, 229), (SX + 7, BTOP - 4), (SX - 7, BTOP - 4)]), CYAN, .2)
     L.glow(90, 257, (30, 20, 11), WARM, (.10, .12, .16))
     L.glow(WCX - 90 * D, WCY - 90 * D, (12, 7), CYAN if st['locked'] else (255, 150, 170), (.14, .18))
+    c = st.get('charge', 0.)
+    if c > .15:                                                   # 蓄力的时候灯越来越亮
+        L.glow(WCX - 90 * D, WCY - 90 * D, (20, 13) if c > .6 else (16, 10), CYAN, (.10 * c, .16 * c))
     L.lit(rect(144, 86, 230, 150), (150, 220, 220), .05)
     if st['flash'] > 0:
         L.lit(shaft_mask(), (255, 252, 236), st['flash'])

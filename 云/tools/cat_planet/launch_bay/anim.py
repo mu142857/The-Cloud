@@ -3,13 +3,15 @@
     python3 anim.py            出 3 个循环的视频（2 倍）和 1 个循环的动图
     python3 anim.py sheet      只出几张检查用的静帧
 
-一个循环 120 帧、每秒 20 帧（6 秒）：
+一个循环 144 帧、每秒 20 帧（7.2 秒）：
   0–19   带子走一格（50 格），新的一只从罩子里出来
   22–40  过秤、扣筒、盖章同时干；翻倒臂把排头那只放倒
   44–62  推板把它推进转轮正左的空格
   66–69  炮闩松锁（灯变粉），70–92 电机带着三只齿轮把轮子转一格，93 锁上
-  0–99   气罐一路加压；100 开炮：炮管后坐、漏一圈蒸汽、屋顶掉灰
-  106–109 计数牌翻一位
+  0–95   气罐慢慢加压
+  96–123 蓄力：大炮往里吸一口长气（周围的汽和灰被吸向炮闩，炮管慢慢往后缩 3 格，灯越来越亮，表针顶进红区发抖），124–125 憋住
+  126    开炮：炮管后坐、漏一圈蒸汽、屋顶掉灰
+  132–135 计数牌翻一位
 """
 import os, sys, math, subprocess
 import numpy as np
@@ -17,7 +19,8 @@ from PIL import Image
 import scene as S
 from kit import W, H, XC, YC
 
-FPS, N = 20, 120
+FPS, N = 20, 144
+CH0, FIRE = 96, 126                     # 蓄力（吸气）从哪一帧开始、哪一帧开炮
 OUT = os.path.join(S.OUT, '动画')
 REC = [6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 0]
 SHAKE = [(2, 2), (-2, -1), (1, 1), (-1, -1), (0, 1), (0, 0)]
@@ -49,7 +52,14 @@ def state(F):
         t = f - 20
         st['needle'] = -70 + (w + 70) * (1 - math.exp(-t / 3.) * math.cos(t * 1.1))
     st['scan'] = 24 <= f < 38 and f % 4 != 3
-    st['gauge'] = .12 + .80 * seg(f, 0, 99) ** .8 if f < 100 else .92 - .80 * sm(seg(f, 100, 106))
+    ch = seg(f, CH0, FIRE - 3)                                   # 蓄力走到哪了，0 到 1
+    st['charge'] = ch if f < FIRE else 0.
+    if f < CH0:
+        st['gauge'] = .12 + .52 * seg(f, 0, CH0) ** .8
+    elif f < FIRE:
+        st['gauge'] = .64 + .34 * sm(ch) + (.02 if ch > .6 and f % 2 else 0.)    # 顶进红区以后表针发抖
+    else:
+        st['gauge'] = .98 - .86 * sm(seg(f, FIRE, FIRE + 6))
     # 扣筒
     if f < 22:
         st.update(held=38., capped=False, clamp=S.BTOP - 69, clamp_closed=True, tube=0.)
@@ -75,17 +85,27 @@ def state(F):
     st['wheel'] = sm(seg(f, 70, 92))
     st['locked'] = not (66 <= f < 93)
     st['jit'] = (1 if f % 2 else 0) if 69 <= f < 93 else 0
-    st['fired'] = f >= 100
-    st['rec'] = REC[f - 100] if 100 <= f < 100 + len(REC) else 0
-    st['flash'] = FLASH[f - 100] if 100 <= f < 100 + len(FLASH) else 0.
-    st['shake'] = SHAKE[f - 100] if 100 <= f < 100 + len(SHAKE) else ((0, 1) if f == 93 else (0, 0))
+    st['fired'] = f >= FIRE
+    if f >= FIRE:
+        st['rec'] = REC[f - FIRE] if f < FIRE + len(REC) else 0
+    else:
+        st['rec'] = int(round(3 * sm(ch)))                       # 吸气的时候炮管慢慢往后缩，像憋着一口气
+    st['flash'] = FLASH[f - FIRE] if FIRE <= f < FIRE + len(FLASH) else 0.
+    if FIRE <= f < FIRE + len(SHAKE):
+        st['shake'] = SHAKE[f - FIRE]
+    elif f == 93:
+        st['shake'] = (0, 1)
+    elif CH0 + 14 <= f < FIRE - 2 and (f % 3 == 0 if f < FIRE - 10 else f % 2 == 0):
+        st['shake'] = (1, 0) if f % 4 < 2 else (-1, 0)           # 越憋越抖
+    else:
+        st['shake'] = (0, 0)
     a, b = 428 + n, 9572 - n
-    if f < 106:
+    if f < FIRE + 6:
         st.update(top='%04d' % a, bot='%04d' % b, blank=())
     else:
         ta, tb = '%04d' % (a + 1), '%04d' % (b - 1)
-        bl = () if f >= 110 else tuple(['t%d' % i for i in range(4) if ta[i] != ('%04d' % a)[i]] + ['b%d' % i for i in range(4) if tb[i] != ('%04d' % b)[i]])
-        st.update(top=ta if f >= 108 else '%04d' % a, bot=tb if f >= 108 else '%04d' % b, blank=bl)
+        bl = () if f >= FIRE + 10 else tuple(['t%d' % i for i in range(4) if ta[i] != ('%04d' % a)[i]] + ['b%d' % i for i in range(4) if tb[i] != ('%04d' % b)[i]])
+        st.update(top=ta if f >= FIRE + 8 else '%04d' % a, bot=tb if f >= FIRE + 8 else '%04d' % b, blank=bl)
     return st
 
 
@@ -109,16 +129,16 @@ def emitters():
     for sgn in (-1, 1):                                          # 开炮：接缝两边喷一大口
         for k in range(16):
             sp = 1.4 + 3.6 * rnd(k, sgn, 3)
-            E.append((100 + k // 4, BRX + sgn * 24 * S.D, BRY - sgn * 24 * S.D,
+            E.append((FIRE + k // 4, BRX + sgn * 24 * S.D, BRY - sgn * 24 * S.D,
                       sgn * sp * .8 + (rnd(k, 5) - .5), -sgn * sp * .7 - .3 + (rnd(k, 6) - .5), 5.5 + 4.5 * rnd(k, 7), 26 + int(16 * rnd(k, 8))))
     for k in range(5):                                           # 进气阀回一口气
-        E.append((101 + k, 646, 214, .5 + rnd(k, 11), -1.2 - rnd(k, 12), 3.5 + 2 * rnd(k, 13), 18))
+        E.append((FIRE + 1 + k, 646, 214, .5 + rnd(k, 11), -1.2 - rnd(k, 12), 3.5 + 2 * rnd(k, 13), 18))
     for k in range(4):                                           # 轮子的轴心
-        E.append((101 + k, S.WCX + 8, S.WCY - 6, .6 * (rnd(k, 21) - .3), -1.1, 3. + rnd(k, 22), 16))
+        E.append((FIRE + 1 + k, S.WCX + 8, S.WCY - 6, .6 * (rnd(k, 21) - .3), -1.1, 3. + rnd(k, 22), 16))
     for k in range(12):                                          # 底座底下也挤出一圈，贴着地往两边跑
         sgn = 1 if k % 2 else -1
-        E.append((101 + k // 4, S.WCX + sgn * (30 + 40 * rnd(k, 41)), 338, sgn * (1.5 + 2.5 * rnd(k, 42)), .35, 4. + 3 * rnd(k, 43), 24 + int(10 * rnd(k, 44))))
-    for f in range(84, 100, 4):                                  # 快到压力了，罐顶的安全阀先嘶几下
+        E.append((FIRE + 1 + k // 4, S.WCX + sgn * (30 + 40 * rnd(k, 41)), 338, sgn * (1.5 + 2.5 * rnd(k, 42)), .35, 4. + 3 * rnd(k, 43), 24 + int(10 * rnd(k, 44))))
+    for f in range(CH0 + 10, FIRE - 2, 3):                                  # 快到压力了，罐顶的安全阀先嘶几下
         E.append((f, 688, 152, .4, -1.1, 3., 14))
     E.append((33, 352, 222, .2, -.9, 2.4, 10)); E.append((34, 352, 222, -.3, -.8, 2., 10))    # 盖章臂收回去的时候放气
     E.append((37, S.CX2 + 17, 196, .7, -.6, 2.4, 10)); E.append((37, S.CX2 - 17, 196, -.7, -.6, 2.4, 10))   # 夹子松开
@@ -159,8 +179,34 @@ def draw_fx(img, F):
         reg[m] = reg[m] * (1 - al) + ST1 * al
         reg[m & m2] = reg[m & m2] * (1 - al) + ST2 * al
         img[y0:y1, x0:x1] = reg.round().astype(np.uint8)
-    age = (f - 100) % N                                                    # 屋顶震下来的灰
-    if age < 34 and F >= 100:
+    if CH0 + 2 <= f < FIRE - 1:                                            # 吸气：周围的汽丝和灰被吸向炮闩两边的进气缝
+        for k in range(40):
+            t0 = CH0 + 2 + int(19 * rnd(k, 61)); dur = 8 + int(4 * rnd(k, 62))
+            u = (f - t0) / float(dur)
+            if not 0 <= u < 1:
+                continue
+            sgn = 1 if k % 2 else -1
+            tx, ty = BRX + sgn * 24 * S.D, BRY - sgn * 24 * S.D
+            ang = math.radians(-45 + sgn * 90 + (rnd(k, 63) - .5) * 150)      # 各从自己那一侧的半圈里来
+            R = 38 + 50 * rnd(k, 64)
+            sx_, sy_ = tx + math.sin(ang) * R, ty - math.cos(ang) * R
+            if k % 3 == 0:                                                    # 三道里有一道是一小团汽，越吸越小
+                uu = u ** 1.6
+                px, py = sx_ + (tx - sx_) * uu, sy_ + (ty - sy_) * uu
+                rr = 3.6 * (1 - u) + 1.2
+                x0, y0, x1, y1 = max(0, int(px - rr - 1)), max(0, int(py - rr - 1)), min(W, int(px + rr + 2)), min(H, int(py + rr + 2))
+                m = (XC[y0:y1, x0:x1] - px) ** 2 + (YC[y0:y1, x0:x1] - py) ** 2 <= rr * rr
+                reg = img[y0:y1, x0:x1].astype(float); reg[m] = reg[m] * .3 + ST1 * .7
+                img[y0:y1, x0:x1] = reg.round().astype(np.uint8)
+            n_ = 18                                                           # 越近越快，拖出来的道越长
+            for j in range(n_):
+                uu = max(0., u - j * (.03 + .09 * u) / n_) ** 2
+                x, y = int(round(sx_ + (tx - sx_) * uu)), int(round(sy_ + (ty - sy_) * uu))
+                if 0 <= x < W and 0 <= y < H:
+                    al = .85 * (1 - j / float(n_))
+                    img[y, x] = (img[y, x] * (1 - al) + ST2 * al).astype(np.uint8)
+    age = (f - FIRE) % N                                                   # 屋顶震下来的灰
+    if age < 34 and F >= FIRE:
         for (x, y, dl, v) in DUST:
             a = age - dl
             if 0 <= a < 26:
@@ -187,7 +233,7 @@ def main_():
     os.makedirs(OUT, exist_ok=True)
     stage = S.Stage()
     if len(sys.argv) > 1 and sys.argv[1] == 'sheet':
-        fs = [int(a) for a in sys.argv[2:]] or [0, 10, 28, 34, 40, 52, 62, 68, 80, 96, 100, 103, 108, 118]
+        fs = [int(a) for a in sys.argv[2:]] or [0, 10, 28, 34, 40, 52, 62, 68, 80, 96, 110, 122, 126, 129, 134, 142]
         for F in fs:
             Image.fromarray(render(stage, F)).save('/tmp/lb_f%03d.png' % F)
         return
