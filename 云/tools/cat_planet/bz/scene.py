@@ -196,20 +196,7 @@ def board(L):
     L.put(rect(X, Y + 84, X + 196, Y + 88), YEL, 3); L.put(rect(X, Y + 84, X + 196, Y + 84), YEL, 5)
     for (bx, by) in [(X + 3, Y + 3), (X + 193, Y + 3)]:
         px(L, bx, by, MET[2]); px(L, bx, by - 1, CRM[6])
-    # 第一行：本月已发（一只小胶囊 + 勾）
-    ry1, ry2 = Y + 8, Y + 46
-    ix = X + 12
-    L.put(rrect(ix, ry1 + 3, ix + 12, ry1 + 22, 2), MET, 4); L.flat(rect(ix + 2, ry1 + 7, ix + 10, ry1 + 18), B.GLASS_L)
-    L.put(rect(ix, ry1 + 3, ix + 12, ry1 + 5), YEL, 4); L.put(rect(ix, ry1 + 20, ix + 12, ry1 + 22), YEL, 3)
-    for (dx, dy) in [(16, 14), (17, 15), (18, 16), (19, 15), (20, 14), (21, 13), (22, 12), (23, 11)]:
-        px(L, ix + dx, ry1 + dy, CYAND); px(L, ix + dx, ry1 + dy + 1, CYAND)
-    # 第二行：合同还差（一卷纸 + 负号）
-    L.put(rect(ix, ry2 + 3, ix + 12, ry2 + 22), PAP, 3); L.put(rect(ix + 12, ry2 + 3, ix + 12, ry2 + 22), PAP, 1)
-    cyl_h(L, ix - 1, ry2 + 1, ix + 13, ry2 + 4, PAP)
-    for k, w in enumerate((8, 6, 8, 5, 7)):
-        L.flat(rect(ix + 2, ry2 + 7 + k * 3, ix + 2 + w, ry2 + 7 + k * 3), INK)
-    paw(L, ix + 6, ry2 + 17, RED)
-    L.flat(rect(ix + 16, ry2 + 12, ix + 23, ry2 + 13), RED)
+    ry1, ry2 = Y + 8, Y + 46                                          # 两行数字，左边留空（作者不要图标）
     fx = X + 46
     for k, ch in enumerate('00428'):
         flap(L, fx + k * 20, ry1, ch, oklch(.93, .03, 95))
