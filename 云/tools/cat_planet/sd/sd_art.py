@@ -427,7 +427,9 @@ def build():
     c.add(c.line(P([(26, -28), (18, -25), (15, -19)]), 1) & st, -2.)
     chip = c.blob(P([(-55, -15), (-47, -21), (-43, -10), (-53, -2)]), 8) & st; c.add(chip, -2.); c.add(edge(chip, 1, 1), 1.)     # 左脸崩掉的一块
     cap = st & (Y < by - 51 * S + 4 * np.abs(X - bx) / 30.) & (np.abs(X - bx) < 34); c.put(cap, SAND, 1)                        # 头顶上落的砂
-    drift = (Y >= by - 34 + (X - bx + 62 * S) * .5 + 2 * wave(X, 9, 53)) & (X < bx - 30) & (X > bx - 75 * S) & ~gm              # 迎风那边堆上来的砂
+    tt = np.clip((X - (bx - 185)) / 125., 0, 1); tt = tt * tt * (3 - 2 * tt)                                              # 迎风那边堆上来的砂：从地面缓缓隆起来，靠到石像上
+    t2 = np.clip((bx - 34 - X) / 58., 0, 1); t2 = t2 * t2 * (3 - 2 * t2)                                                 # 到石像脸前面又缓缓落回地面
+    drift = (Y >= gy + 1 - 46 * tt * t2 + 1.5 * wave(X, 13, 53) * tt * t2) & (tt * t2 > .02) & ~gm
     c.put(drift, SAND, q(.6 + .3 * bnoise(X, Y, 40, 5, 58)) + 1. * (drift & ~np.roll(drift, 1, 0)))
     # 一截露出砂面的旧排气管：管口有暖光
     px = 300; py = gi(px)
