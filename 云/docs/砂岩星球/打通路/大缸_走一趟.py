@@ -10,18 +10,19 @@ def fly(t):
 ss=lambda a,b,v:(lambda k:k*k*(3-2*k))(min(max((v-a)/(b-a),0),1))
 def run(ph,slow,learn,log=None):
     """slow = 反应几秒；learn = 知道赶鹅那一下要往前挪。返回 (走到桌边没有, 在哪被抓, 几秒)"""
-    x=J["home"]; i=0; st=0.; state="W"; tilt=-1.; lean=0.; her=x; m=0.; t=0.; hist=[]; hold=0.; out=False
+    x=J["home"]; i=0; st=0.; state="W"; tilt=-1.; lean=0.; cough=False; her=x; m=0.; t=0.; hist=[]; hold=0.; out=False
     while t<90:
         t+=DT; st+=DT; L=fly(ph+t)
         if state=="W":
             to=J["stops"][i][0]; x=max(x-J["speed"]*DT,to)
-            if x<=to: state="S"; st=0.
+            if x<=to: state="S"; st=0.; cough=False
         elif state=="S":
             w=J["stops"][i][1]
             if w=="goose":
                 if tilt<0:
                     k=next((n*.1 for n in range(31) if abs(fly(ph+t+n*.1)-(G["at"]+10))<half),9e9)
-                    if 0<k<=G["early"] or st>G["most"] and k>1e9: tilt=0.
+                    cough|=G["early"]+.4<k<=G["cough"]
+                    if cough and 0<k<=G["early"] or st>G["most"] and k>1e9: tilt=0.
                 else:
                     tilt+=DT; lean=ss(0,.25,tilt)*(1-ss(G["tilt"],G["tilt"]+.3,tilt))
                     if tilt>=G["tilt"]+.3: tilt=-1.; lean=0.; i+=1; state="W"

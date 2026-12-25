@@ -1,25 +1,36 @@
 """一碗热面：碗、热气、端着走的样子。不开 Godot。
-python3 -B 一碗热面.py → art/sand_town/热面/ 碗.png（平时、热汤晃到左、晃到右、空碗，四格 18×12，碗底正中 (9, 11)）、动图_端着碗走.gif、动图_热气三档.gif
-热气（wisp）：碗口往上一股，每一点按它离开碗的时候碗在哪来算，所以人一走它往后拖，人一停它追上来。heat 秒数 → 粗细，和 做法_一碗热面.md 一样：0～90 越来越细（75 起断断续续），90～140 一丝，再往后没有。
+python3 -B 一碗热面.py 预览.png [只热气] → art/sand_town/热面/ 碗.png（满、空两格，每格 22×18，碗底正中 (9, 17)）、动图_端着碗走.gif、动图_热气三档.gif
+热气（wisp）：碗口往上一口一口的气，每一口按它离开碗的时候碗在哪来算：人一走它从碗口就往后弯，弯到肩膀后头散开；人一停又直着上去。整层画在她后面，脸和帽子盖得住它。
+端了几秒 → 粗细，和 做法_一碗热面.md 一样：0～90 越来越细（75 起断断续续），90～140 一丝，再往后没有。
 端碗的身子是拿推缸那套零件临时搭的，等 octo-anim 的。"""
 import math, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[2]; OUT = ROOT / "art/sand_town/热面"; sys.path.insert(0, str(ROOT / "art/sand_town/主角/_design"))
-P = {"r": "f4dcb0", "R": "d9a878", "n": "f6d58a", "N": "dba352", "m": "b8773a", "g": "7f8a4a", "a": "b06a4c", "b": "8d4a38", "c": "66302a", "d": "45201f", "s": "7a3d28", "h": "c98a66"}
-BOWL = [["..................", ".....nnNnn........", "...nnNnngnNnn.....", "..RnNnnNnnNgnnNR..", ".rNnnmNnnNnnmNnnr.", ".hrRRRnRRRRRnRRrb.", ".haaaanaaabbnbbbc.", "..haaanaabbbNbbc..", "..haaaNaabbbbbcc..", "...haaaabbbbbcc...", "....daabbbbccd....", ".....ddccccdd....."],
-        ["..................", "..................", "..................", "..RssssssssssssR..", ".rsddddddddddddsr.", ".hrRRRRRRRRRRRRrb.", ".haaaaaaaabbbbbbc.", "..haaaaaabbbbbbc..", "..haaaaaabbbbbcc..", "...haaaabbbbbcc...", "....daabbbbccd....", ".....ddccccdd....."]]
-def pic(rows):
-    im = Image.new("RGBA", (18, 12))
-    for y, r in enumerate(rows):
+P = {"r": "f4dcb0", "R": "d9a878", "a": "b06a4c", "b": "8d4a38", "c": "66302a", "d": "45201f", "s": "7a3d28", "h": "c98a66"}
+CW, CH, AX, AY = 22, 18, 9, 17                                               # 碗一格多大，碗底正中在哪
+CUP = ["..RrrrrrrrrrrrR..", ".rsddddddddddddsr.", ".hrRRRRRRRRRRRRrb.", ".haaaaaaaabbbbbbc.", "..haaaaaabbbbbbc..", "..haaaaaabbbbbcc..", "...haaaabbbbbcc...", "....daabbbbccd....", ".....ddccccdd....."]
+hexa = lambda c: tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+def cup():
+    im = Image.new("RGBA", (CW, CH))
+    for y, r in enumerate(CUP):
         for x, c in enumerate(r):
-            if c != ".": im.putpixel((x, y), tuple(int(P[c][i:i + 2], 16) for i in (0, 2, 4)) + (255,))
+            if c != ".": im.putpixel((x, y + CH - len(CUP)), hexa(P[c]))
     return im
-FULL, EMPTY = pic(BOWL[0]), pic(BOWL[1])
+P |= {"n": "fff0c0", "N": "edc06c", "m": "a3642f", "1": "a86044", "2": "6e362a"}
+NOODLE = ["..................1...", "................11..2.", "..............11..22..", "......nnnnnn11..22....", "....nnNNNNNNNN22......", "...nNNmmmmmmmNNN......", "..nNmmnnnnnmmmmNN.....", "..nNmnNNNNNNnnnmNN....",
+          ".nNmnNmmmmmnNNNNmN....", ".nNmnNmnnnnmmmmNNN....", ".rnNnNmNNNNNNnNmsr....", "....nNR...............", "....nN................", "....nNc...............", ".....nNd..............", ".....NN..............."]
+def full():
+    """三大圈面套着堆起来，每一根两格粗：上头一条亮、底下一条暗，隔一道影子。碗沿外头挂一根，插一双筷子"""
+    im = cup()
+    for y, r in enumerate(NOODLE):
+        for x, c in enumerate(r):
+            if c != ".": im.putpixel((x, y), hexa(P[c]))
+    return im
+FULL, EMPTY = full(), cup()
 
 RISE = 26.                                                                   # 热气一秒往上走多少
-DRAG = .11                                                                   # 人走开时，气有几成留在原地。多了就成了横在脸上的一道
 STEAM = (255, 240, 214)
 def noise(v, seed=0.):
     """平滑的起伏，-1～1"""
@@ -31,19 +42,22 @@ def body(sec):
         return [(x, h * (1 - .3 * k), w * (1 - .55 * k), gap) for x, h, w, end in ((-4, 27, 1.9, .55), (4, 32, 2.1, .8), (0, 42, 2.7, 9.)) if k < end]
     if sec < 140: k = (sec - 90) / 50; return [(0, 25 - 8 * k, .5, 0.)]
     return []
-def wisp(im, trail, t, sec):
-    """trail(秒前) → 那时候碗口正中在图上哪儿。每一缕：离开碗早的飘得高，绕着弯，中段粗、两头细"""
-    x0, y0 = trail(0); al = np.zeros((im.height, im.width))
+def wisp(im, trail, t, sec, fast=0.):
+    """trail(秒前) → 那时候碗口正中在图上哪儿；fast = 她走得多快，0～1。每一口气：离开碗越久越高、越往后。走着的时候升得慢、往后弯，断成一团一团"""
+    x0, y0 = trail(0); al = np.zeros((im.height, im.width)); yy, xx = np.mgrid[0:im.height, 0:im.width]
     for n, (off, tall, wide, gap) in enumerate(body(sec)):
-        for h in range(int(tall)):
-            u = h / tall; bx, _ = trail(h / RISE); born = t - h / RISE
-            on = min((noise(born * 4.6, 3.) + .8 - .75 * gap) / .3, 1.) if gap else 1.       # 断断续续：一口有、一口没有，长短不一样，断口两头收尖
+        life = tall / RISE; gap = max(gap, .62 * fast); steps = int(tall * (2 + 2 * fast))
+        for i in range(steps):
+            u = i / steps; ago = u * life; born = t - ago
+            on = min((noise(born * (4.6 + 3 * fast) + n * 1.9, 3.) + .8 - .75 * gap) / .3, 1.) if gap and u > .1 else 1.       # 一口有、一口没有，长短不一样，断口两头收尖
             if on <= 0: continue
-            x = x0 + off * (1 - .5 * u) + (bx - x0) * DRAG + noise(born * 3.4, n * 2.1 + 1.) * (.6 + 4.6 * u)
-            w = max(wide * math.sin(math.pi * min(.18 + u * .82, 1.)) ** .7 * (1 + .4 * noise(born * 5.3, n + 7.)) * on, .3); y = round(y0 - 1 - h); v = (.74 if u < .5 else .56 if u < .78 else .36)
-            for q in range(round(x - w), round(x + w) + 1):
-                if 0 <= q < im.width and 0 <= y < im.height: al[y, q] = max(al[y, q], v * (1 if abs(q - x) <= w * .55 or w < 1 else .55))
+            gone = x0 - trail(ago)[0]; back = BACK * (1 - math.exp(-abs(gone) * .5 / BACK)) * (1 if gone > 0 else -1)
+            x = x0 + off * (1 - .5 * u) - back + noise(born * 3.4, n * 2.1 + 1.) * (.6 + 4.6 * u) * (1 - .5 * fast)
+            y = y0 - 1 - tall * u * (1 - .38 * fast) + noise(born * 4.4, n * 3.) * 2.4 * u * fast
+            w = max(wide * math.sin(math.pi * min(.18 + u * .82, 1.)) ** .7 * (1 + .4 * noise(born * 5.3, n + 7.)) * on * (1 + .35 * fast), .3); v = (.74 if u < .5 else .56 if u < .78 else .36) * (1 - .25 * fast)
+            d = np.hypot(xx - round(x), (yy - round(y)) * (1 + .5 * fast)); al = np.maximum(al, np.where(d <= w * .55, v, np.where(d <= w, v * .55, 0))) if w >= 1 else np.maximum(al, np.where(d < .5, v, 0))
     lay = np.zeros((im.height, im.width, 4), np.uint8); lay[..., :3] = STEAM; lay[..., 3] = (al * 255).round(); im.alpha_composite(Image.fromarray(lay))
+BACK = 58.                                                                   # 走起来最多往后拖多远
 
 def carry(n):
     """身子 80×72：两手捧着碗。n = 0 站着，1、2 走着一沉一抬"""
@@ -51,14 +65,14 @@ def carry(n):
     from tug_sim import PRESS
     dy = [0, 0, 1][n]; o = blank(); h, f, c = parts(); b = blank(); skirt(b, .12, .5, top=43, L=11); lay(b, torso()); bx, by = BX, BY + dy
     far = blank(); tube(far, bez((46, 38), (52, 44), (57, 47), (bx + 4, by - 2)), 2.7, 2.2, M.FAR_); lay(o, b); lay(o, f); lay(o, c); lay(o, h); lay(o, far)
-    v = np.array(FULL); at = (bx - 9, by - 11); z = blank(); z[at[1]:at[1] + 12, at[0]:at[0] + 18] = v; lay(o, z)
+    v = np.array(FULL); at = (bx - AX, by - AY); z = blank(); z[at[1]:at[1] + CH, at[0]:at[0] + CW] = v[:, :80 - at[0]]; lay(o, z)
     tube(o, bez((31, 38.5), (27, 47), (36, 55), (bx - 6, by + 1)), 2.9, 2.2, M.NEAR); glove(o, PRESS, bx - 7, by - 3); return o
 BX, BY = 58, 48                                                              # 碗底正中在格子里哪儿
 
 def walk():
     import stage as ST, hero_sim as HS
     from hero_sim import Hero, CO, rnd
-    x0 = 215; G = ST.floors("sand_huaishu", [0, 28, 29, 1, 30, 35, 2])      # 街面，从面铺门口往东
+    x0 = 245; G = ST.floors("sand_huaishu", [0, 28, 29, 1, 30, 35, 2])      # 街面，从面铺门口往东
     g = lambda x: G.get(int(x)); solid = lambda x, y: y >= G.get(math.floor(x), 1e9)
     T = ST.Stage(100, 199, ["sand_huaishu", "sand_yaopo", "sand_zhenxi", "sand_shaichang"]); h = Hero(solid, x0, G[x0] - 1); ims = []; past = []; pose = [carry(0), carry(1), carry(2)]
     def coat(im, fr):
@@ -68,10 +82,10 @@ def walk():
     for f in range(330):
         h.dir = 0 if f < 40 or f >= 240 else 1; h.step(1 / 60)
         if f % 3 != 2: continue
-        h.last = h.paint(3 / 60); past.append((h.px + h.facing * (BX - HS.FOOT[0]), h.py - HS.FOOT[1] + BY + [0, 0, 1][h.kk] + rnd(h.bob) - 7))
+        h.last = h.paint(3 / 60); past.append((h.px + h.facing * (BX - HS.FOOT[0]), h.py - HS.FOOT[1] + BY + [0, 0, 1][h.kk] + rnd(h.bob) - 9))
         def trail(ago):
             k = ago * 20; i = max(len(past) - 1 - int(k), 0); j = max(i - 1, 0); r = k % 1; return past[i][0] * (1 - r) + past[j][0] * r - h.px + CO[0], past[i][1] - h.py + CO[1]
-        def lit(*a, **k): m = Image.fromarray(real(*a, **k)); wisp(m, trail, len(past) / 20, 8.); return np.array(m)      # 热气和她在同一层：她走到柱子后面，气也在后面
+        def lit(*a, **k): her = Image.fromarray(real(*a, **k)); m = Image.new("RGBA", her.size); wisp(m, trail, len(past) / 20, 8., min(abs(trail(0)[0] - trail(.25)[0]) / 32, 1.)); m.alpha_composite(her); return np.array(m)      # 热气垫在她底下：脸、帽子盖住它。她走到柱子后面，气也在后面
         ST.lit = lit; ims.append(T.shot(h, g).crop((150, 60, 420, 210)))
     ST.gif(ims, OUT / "动图_端着碗走.gif", k=2); return ims
 def tiers():
@@ -80,11 +94,11 @@ def tiers():
     for f in range(100):
         t = f / 20; W = Image.new("RGBA", (5 * 48, 136), (112, 66, 50, 255)); W.paste((236, 170, 128, 255), (0, 68, 240, 136))
         for r in (0, 1):
-            for i, sec in enumerate(secs): x = 24 + i * 48; y = 64 + r * 68; W.alpha_composite(FULL, (x - 9, y - 12)); wisp(W, lambda ago: (x, y - 7), t + i * 3, sec)
+            for i, sec in enumerate(secs): x = 24 + i * 48; y = 64 + r * 68; wisp(W, lambda ago: (x, y - 9), t + i * 3, sec); W.alpha_composite(FULL, (x - AX, y - CH))
         ims.append(W.convert("RGB").resize((960, 544), 0))
     pal = ims[0].quantize(200, dither=0); q = [m.quantize(palette=pal, dither=0) for m in ims]; q[0].save(OUT / "动图_热气三档.gif", save_all=True, append_images=q[1:], duration=50, loop=0); return ims
 if __name__ == "__main__":
-    OUT.mkdir(exist_ok=True); W = Image.new("RGBA", (36, 12)); W.paste(FULL, (0, 0)); W.paste(EMPTY, (18, 0)); W.save(OUT / "碗.png")
+    OUT.mkdir(exist_ok=True); W = Image.new("RGBA", (CW * 2, CH)); W.paste(FULL, (0, 0)); W.paste(EMPTY, (CW, 0)); W.save(OUT / "碗.png")
     b = tiers(); a = walk() if "只热气" not in sys.argv else []
     S = Image.new("RGB", (1640, 1240)); S.paste(b[10], (0, 0)); S.paste(b[52].resize((675, 382), 0), (965, 0))
     for k, i in enumerate((8, 14, 26, 40, 78, 100)):

@@ -41,9 +41,9 @@ class 泥:
             if u > .62: s.a += (0 - s.a) * (1 - math.exp(-dt * 5)); s.H += (13 - s.H) * (1 - math.exp(-dt * 3))
             if u > 2.6: s.taught = True; s.k = 0; s.t = 0.; s.v = 0.; s.kicks = [(.5, 1, 1.5, .9)] + [(t + .9, d, f, n) for t, d, f, n in s.谱(0)[1:]]; s.go("拉")
         s.摆(dt)
-    def 歇(s, dt=1 / 60):
+    def 歇(s, dt=1 / 60, 要=0.):
         """她走开了：没人扶，转盘自己慢慢停，泥软下来一点，歪着留在盘上。回来接着 step"""
-        s.push = 0; s.w *= math.exp(-dt * .9); s.w = 0. if s.w < .02 else s.w; s.rot += s.w * dt; s.v = 0.; s.a += (max(-.3, min(.3, s.a)) - s.a) * (1 - math.exp(-dt * 2)); s.摆(dt)
+        s.push = 0; s.w += (要 - s.w) * (1 - math.exp(-dt * (3 if 要 else .9))); s.w = 0. if not 要 and s.w < .02 else s.w; s.rot += s.w * dt; s.v = 0.; s.a += (max(-.3, min(.3, s.a)) - s.a) * (1 - math.exp(-dt * 2)); s.摆(dt)
     def go(s, n): s.state = n; s.st = 0.
     def 塌(s):
         d = 1 if s.a > 0 else -1; s.falls += 1; s.ease *= 软 if s.taught else 1; s.go("塌"); s.v = 0.; s.a = .92 * d if not s.taught else .45 * d; s.H = max(9.5, s.H - (9 if s.taught else 20)); s.fv = 26.; s.t = max(0., s.t - 退)

@@ -97,6 +97,13 @@ func _exit_tree() -> void:
 func slot_x(i: float) -> float:
 	return float(q.stand) - float(q.arm) - float(q.pitch) * (i - pulled)
 
+## 舀好的往东拽，拽到头就一只挨一只挤着
+func _spot(i: int) -> float:
+	return minf(slot_x(i), _heap(i))
+
+func _heap(i: int) -> float:
+	return float(q.heap) - float(q.close) * maxi(i, 0)
+
 func _ground(x: float) -> float:
 	return area.floor_y(position.x + x, position.y + float(q.y), 40.0) - position.y
 
@@ -107,7 +114,7 @@ func _west() -> float:
 	return slot_x(_row.length() - 1) - 12.0
 
 func _east() -> float:
-	return slot_x(0) + 12.0
+	return minf(slot_x(0), float(q.heap)) + 12.0
 
 func _on_mat(x: float) -> bool:
 	return x > _west() and x < _east()
@@ -341,9 +348,9 @@ func _pull(was: float) -> void:
 ## 席子上的全跟着走
 func _shift(to: float) -> void:
 	var dx: float = (to - pulled) * float(q.pitch)
-	if not her.is_empty() and _roll.is_empty() and her.place != "off" and (_mine() or _on_mat(float(her.x))): _slide(dx)
+	if not her.is_empty() and _roll.is_empty() and her.place != "off" and (_mine() or _on_mat(float(her.x))): _slide(minf(dx, maxf(_heap(int(her.slot)) - float(her.x), 0.0)))
 	pulled = to
-	for j: Dictionary in jars: j.x = slot_x(int(j.slot))
+	for j: Dictionary in jars: j.x = _spot(int(j.slot))
 
 func _slide(dx: float) -> void:
 	var x: float = _me().x
@@ -602,7 +609,12 @@ func _draw_mat() -> void:
 		_rug.draw_rect(Rect2(x, y - 1, 1, 1), STRAW[0 if grain < 5 else 1])
 		_rug.draw_rect(Rect2(x, y, 1, 1), STRAW[1 if grain != 3 else 2])
 		_rug.draw_rect(Rect2(x, y + 1, 1, 1), Color(STRAW[3], 0.7))
-	for end: Array in [[x0, -1], [x1 - 1, 1]]:                 # 两头散开的几根草
+	var over: float = slot_x(0) - float(q.heap)
+	if over > 0.0:                                             # 多出来的席子卷成一卷，越拽越粗
+		var tall: int = clampi(2 + int(over / 14.0), 2, 5)
+		var foot: float = roundf(_ground(float(x1))) + LOW + 1.0
+		for i in tall: _rug.draw_rect(Rect2(x1 - tall + (1 if i == 0 or i == tall - 1 else 0), foot - i, tall + 1 - (2 if i == 0 or i == tall - 1 else 0), 1), STRAW[2 if i == 0 else 0 if i == tall - 1 else 1])
+	for end: Array in [[x0, -1]] if over > 0.0 else [[x0, -1], [x1 - 1, 1]]:      # 两头散开的几根草
 		var x: float = float(end[0])
 		var way: float = float(end[1])
 		var y: float = roundf(_ground(x)) + LOW

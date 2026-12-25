@@ -63,7 +63,7 @@ say("没缸，从陶碗棚去、回陶碗棚", [(E, B), at, (B, E)], hi=.2); say
 say("没缸，西头进东头出", [(WEST, B), at, (B, E)], hi=.2); say("没缸，东头进西头出", [(E, B), at, (B, WEST)], hi=.2)
 say("只是过街，往东", [(WEST, E)], lo=1.); say("只是过街，往西", [(E, WEST)], lo=1.)
 say("有缸，从棚子底下出去拿、再回来", [(STOP, B), at, (B, STOP)], lo=1.)
-TILT = 2.2; g = GOOSE + 10; r = [t * DT for t in range(int(P2 / DT)) if abs(fly2(t * DT) - g) < L]; run_, w = gaps(lambda t: abs(fly2(t) - g) < L, P2)
+TILT = 2.7; g = GOOSE + 10; r = [t * DT for t in range(int(P2 / DT)) if abs(fly2(t * DT) - g) < L]; run_, w = gaps(lambda t: abs(fly2(t) - g) < L, P2)
 print(f"赶鹅：灯扫过缸和鹅中间（{g:.0f}）一次 {max(run_):.1f} 秒，棚子往前歪 {TILT} 秒；从停下到灯来最多等 {w:.1f} 秒")
 if max(run_) > TILT - .3: bad.append("赶鹅那一下棚子歪得不够久")
 r, w = gaps(lambda t: abs(fly2(t) - B) >= L, P2); left = max(r) + S["seen_still"]; print(f"不要缸，先在桌边变成东西等灯过去：灯不在 {max(r):.1f} 秒，照上还能撑 {S['seen_still']} 秒，变回来 1.1 秒再解 {TAKE} 秒，差 {1.1 + TAKE - left:.1f} 秒")

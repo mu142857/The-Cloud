@@ -55,9 +55,15 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-25 · Claude（sand-beings）· 又换了七个旧人形；断角牛、绳姨两个动作（后两样等审）
+- 已装进 cloud_steam：阿瓢（袋鼠，自己的图 `sand_apiao`，脚本 `tools/beings/piaoshui.py`）；小渠（土豚和獾的孩子，多了接糖 `sit_candy`）、咚伯（长耳兔）、哞叔（盘羊）、缸掌柜（鲶鱼）、快手（白鼬）、且慢（变色龙），都在新脚本 `tools/beings/liu.py`，放进画面 `yu_place.py qu|dong|mou|gang|kuai|qie`。动作名和原来的格号没变。
+- 等审，没装：`niu.py 出断角` 出赶集路拴着的那头（`sand_niu_duanjiao`）；绳姨 40 → 61 格，多了 `sit_bag`、`pat`、`rise`，`mud_bag.gd` 还没接。
+- `tou.check` 里坐着、跳起来的格子写 `off=1` 就不查脚底那一行。
+- 还没换的旧人形：驼叔、瞌叔、数哥、墩子（octo-anim 在画）。没开 Godot，没自测。
+
 ### 2026-12-25 · Claude（sand-things）· 收摊三样、带布棚的大缸、章和绳扣
 - `tools/sand_town/大秤/收摊三样.py` 直接出进 `cloud_steam/art/newlook/areas/`，数在 `data/maps/sand_new.json`。坯垛挪到了 [1085, 254]，避开一摞木板。
-- `tools/sand_town/大秤/布棚大缸.py` 出 `cloud_steam/art/newlook/cart/` 和 `art/items/stamp.png`，给 `jar_cart.gd`。
+- `tools/sand_town/大秤/布棚大缸.py` 出 `cloud_steam/art/newlook/cart/` 和 `art/items/stamp.png`，给 `jar_cart.gd`。里头有平地用的两列和会转的 `轮.png`。
 - 渠尾涨水的水纹拿新墙重拍的底对过，一格没变。
 
 ### 2026-12-25 · Claude（sand-design）· 整颗星球在纸上从头到尾走了一遍
@@ -84,7 +90,6 @@
 
 - `art/sand_town/街影/早上/`：灶火、窗里的亮、直烟柱和烙饼那堆火，`tools/sand_town/街影/早上.py`、`早饭火.py` 出的。
 - `art/sand_town/街影/飞碟的窝/`：三只窝（带空的）、太阳晒到机身的那层、草屑，`tools/sand_town/街影/飞碟的窝.py` 出的，等 sand-police 接进 drone.gd。
-- `art/sand_town/街影/雾/` 是没采用的早上薄雾，游戏里没接。
 
 ### 2026-12-25 没人叫你去：凉沟三处接进 cloud_steam（sand-houses）
 
@@ -511,7 +516,7 @@
 - 这批人以前只装了勾好亮边的图，漏了 `_素.png`，在填了太阳光的块里会被打两遍光；12 个人都补上了，要让 Godot 导入一遍才生效。
 - 新人葱爷（老葱头，西沟口拉吊桥的）32 格动作过审，图装进 `cloud_steam/art/patrol/sand_cong/`；老吊桥那边怎么摆他归 sand-build。
 - 面铺和拉坯铺四位：已经装进 `cloud_steam/art/patrol`（没导入、没编译）。大坑河马、二坑鹈鹕、小职员狐獴、满姨鳄鱼，脚本 `tools/beings/mian.py`、`mian_place.py`。写信的墨哥（豪猪）、老瘪（蜣螂）也在这个脚本里，也装了；老瘪多了听、摘铃、挨个摇三套，`junk_bell.gd` 会自己用上。
-- 集市路人重样：`crowd.gd` 按长相分组来比（`KIN`）；六个重的换了新模样（11 罐蟹、12 铺盖卷、13 草垛、16 口袋、17 尖螺、18 披鳞的），已装，在 `tools/beings/crowd.py`，拼图用 `crowd_swap.py`。盖盖不再借路人 14 的图，单独叫 `sand_gaigai`（`crowd.py 盖盖`，拼图 `lid_place.py`），已装。大个挠头装了；糖嫂转头和横杆（`tang_place.py`）、葱爷不肯放和看结（`tou_place.py 葱`）也装了。檐哥（树懒）、郎中（啄木鸟）在新脚本 `yu.py`，拼图 `yu_place.py yan|hea`，已装；牛重画成老瘤牛（`niu.py`，拼图 `niu_place.py`），等审；檐哥在 `world.json` 里从 358 挪到 318，不再半截悬空。蒸姨在 `world.json` 里往右挪了 17 格（287 → 304），脸不再被挡。菜嫂在 `world.json` 里还没有位置。
+- 集市路人重样：`crowd.gd` 按长相分组来比（`KIN`）；六个重的换了新模样（11 罐蟹、12 铺盖卷、13 草垛、16 口袋、17 尖螺、18 披鳞的），已装，在 `tools/beings/crowd.py`，拼图用 `crowd_swap.py`。盖盖不再借路人 14 的图，单独叫 `sand_gaigai`（`crowd.py 盖盖`，拼图 `lid_place.py`），已装。大个挠头装了；糖嫂转头和横杆（`tang_place.py`）、葱爷不肯放和看结（`tou_place.py 葱`）也装了。檐哥（树懒）、郎中（啄木鸟）在新脚本 `yu.py`，拼图 `yu_place.py yan|hea`，已装；牛重画成老瘤牛（`niu.py`，拼图 `niu_place.py`），已装；檐哥在 `world.json` 里从 358 挪到 318，不再半截悬空。蒸姨在 `world.json` 里往右挪了 17 格（287 → 304），脸不再被挡。菜嫂在 `world.json` 里还没有位置。
 - 集市路人同一屏里不再出现两个一样的：`cloud_steam/scripts/crowd.gd` 的 `_unlike`，`tools/crowd_spots.py` 照抄。赶集路堆着筐和破缸的一段不站人。编译过，没进游戏看过。
 - 三处偷要的动作都有了：举布、布底下露眼睛、放下和顶起罐子、转头；三叠布、单独的罐子、菜摊桌子三种样子也在。暗渠的老鼠放在 `cloud_steam/art/newlook/ears/`。
 - `tools/sand_town/沙漠房子/集市_东.py` 画菜摊矮桌那段改成直接读新图，不会再盖回旧的。

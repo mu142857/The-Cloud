@@ -138,8 +138,7 @@ func _touching(dt: float) -> bool:
 	p.facing = 1
 	_near = _edge()
 	if p.look.has_method("hauling"): p.look.hauling(position + _near, 0.12)
-	clay.rest(dt)
-	clay.spin = lerpf(clay.spin, NUDGE, 1.0 - exp(-dt * 3.0))
+	clay.rest(dt, NUDGE)
 	return true
 
 ## 泥左边，手搭的那一点

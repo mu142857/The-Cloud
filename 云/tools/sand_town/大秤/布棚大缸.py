@@ -7,7 +7,7 @@ from 动 import *; from 底 import _blur; from 余 import 染
 def 棚点(k, u, dy=0.):      # 棚子上的一点：u 从 -1（西）到 1，k = 歪了几成。脚在车板上，歪的时候往西倒、往下沉，西边沉得多
     return CX - 30 * k + 半宽 * u, 棚顶 + 6 * k * k - 5 * k * u + dy
 轮x, 轮半 = (-17, 17), 6.5
-轮在 = lambda p: [(d - 7, round(斜(CX + d, p) - 地y - 轮半) - 7) for d in 轮x]      # 两只轮子那一格的左上角，离脚多远
+轮在 = lambda p: [(d - 7, round(斜(CX + d, p) - 地y - 轮半) - 6) for d in 轮x]      # 两只轮子那一格的左上角，离脚多远
 def 轮(i):
     """实心木轮，三块板拼的，外头箍一圈铁；一块板上钉着补丁铁片，看得出在转。i = 第几格，往西滚，逆时针"""
     s = 板(420); cx = cy = 100; t = -i * math.pi / 4; X, Y = s.X - cx, s.Y - cy; d = np.hypot(X, Y); u, v = X * math.cos(t) + Y * math.sin(t), -X * math.sin(t) + Y * math.cos(t)

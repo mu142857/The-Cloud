@@ -240,6 +240,18 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-air）· 第一天每段最少待 4 分钟
+
+- 没睡过的时候，清得再快，天也是一段一段走，每段最少待 4 分钟（`data/day.json` 的「最少几分钟」），没到先欠着。三台都清了、她走进赶集客栈，4 秒内补到傍晚（「补到傍晚」）；天正变到一半也接着补。
+- 存档现在一直记着走到第几段（`day`），以前睡过才记。老存档没记过，照清了几台算。这一段待了多久不存，读档从头数。
+- 改了 `scripts/day.gd`、`scripts/main.gd` 存读档那几行。查过编译，规矩另外写小脚本算过五种走法，没进过游戏。
+
+### 2026-12-25 · Claude（sand-police）· 大缸接图、赶鹅早歪半秒、睡过一觉才开始
+- 赶鹅：灯到以前 1.4 秒咳、0.8 秒歪，歪 2.7 秒；停下来时来不及咳就等下一趟。站着不动次次被抓，往前挪次次过（`大缸_走一趟.py`）。
+- 小职员要在客栈睡过一觉才开口；天的总开关关着就不管这条。
+- 绳扣横过整张桌子，章放桌子右头，解开以后飞进包里。
+- 只做了编译检查。
+
 ### 2026-12-25 · Claude（sand-air）· 进客栈会报错的一行
 
 - `scripts/inn_bed.gd` 读屋里的颜色，把 Vector3 当成数组接，一进客栈就会报错，只查编译看不出来（sand-touch 发现的）。改成 Vector3。别的脚本读 `air.now` 的地方查过，没有同样的。
@@ -437,6 +449,7 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - 新图 `sand_gaigai`（盖盖，55 格，`pluck` 2），`world.json` 里他的 `who` 改成它，`jishi_build.py` 的 `OWN` 也加了。路人 14 没动。
 - `world.json`：檐哥 358 → 318，原来半截身子悬在草棚外头。
 - 墨哥、老瘪换成豪猪、蜣螂；大个多了 `scratch`。
+- `art/patrol/` 又换了八份图，动作名和原来的格号没变：`sand_niu`（连 `newlook/stable_door.png`）、`sand_canalkid`（多了 `sit_candy`）、`sand_drummer`、`sand_cowman`、`sand_jarkeeper`、`sand_pickpocket`、`sand_teller`，新的 `sand_apiao`（带 `把手.png`，json 有 `handle`、`mouth`）。`world.json`：小渠晌午 894 → 900，哞叔早和晌午 370 → 380。新添的 `_素.png` 要导入一次。
 - 檐哥换成树懒、郎中换成啄木鸟；糖嫂多了 `look` `look_back` `bar` `count`，葱爷多了 `refuse` `peek`（`locks_make.py` 要重跑）；`art/newlook/candy/糖把子_横.png` 换了。
 - 图要让 Godot 导入一次。`crowd.gd` 查过语法，没编译整个游戏，没自测。
 

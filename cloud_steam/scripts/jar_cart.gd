@@ -2,7 +2,7 @@ extends Node2D
 ## 跟着大缸走：小职员的章给扣在集市桌上，西街的飞碟守着桌子不走。滚叔推一口大缸过来，缸上支着布棚，棚子底下灯照不到，跟着它走到桌边，出去把绳扣解开，再跟着回来。
 ## 数 → data/jar_cart.json；照着做的一页 → ../云/docs/砂岩星球/做法_跟着大缸走.md；核算 → 同一夹 打通路/大缸_核.py。law.gd 建，挂在区域底下，坐标是镇坐标。
 ##
-##   小职员：集市通了，走到他跟前按 E，他说章的事，记 clerk_asked。拿到章记 clerk_stamp，拿回去给他，他把她包里的陶片和单子当场盖一回，记 clerk_done。
+##   小职员：集市通了、在客栈睡过一觉，走到他跟前按 E，他说章的事，记 clerk_asked。拿到章记 clerk_stamp，拿回去给他，他把她包里的陶片和单子当场盖一回，记 clerk_done。
 ##   缸：从陶碗棚东头往西，停四处，停以前滚叔咳一声。第二处有只鹅挡道：灯快到了他才探身去赶，棚子跟着往前歪，影子往前挪一截，她得缩到缸和鹅中间。
 ##   最后停在桌边等她。她解开了、回到棚子底下，缸就往回推；一直没去，等满 20 秒也往回推。拿到章以后他照旧推，只是不等人。
 ##   绳扣、桌子在 law.gd 的 _desk()；影子挡灯在 drone.gd 的 _covered()；飞碟换路在 law.gd 的 _errands()。
@@ -122,6 +122,7 @@ func untied() -> void:
 # ================================================================ 小职员
 func _near_clerk() -> bool:
 	if _say_t > 0.0 or main.busy or not main.flag(str(spec.open)) or main.flag(str(spec.done)): return false
+	if main.day.on and int(main.memory.get("slept", 0)) == 0: return false      # 睡过一觉，第二天他才开口。天的总开关关着就不管
 	if not is_instance_valid(_clerk) or _clerk.is_queued_for_deletion():
 		_clerk = null
 		for n: Variant in main.residents: if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == CLERK: _clerk = n
@@ -221,14 +222,14 @@ func _light_in(at: float) -> float:
 		for k: int in 31: if absf(float(d.where(d._t + k * 0.1)[0]) - at) < float(d.rule.light_w) / 2.0: return k * 0.1
 	return INF
 
-## 停在鹅跟前。灯快到了先咳一声，再探身往前赶，棚子跟着歪过去；灯走了才直起来
+## 停在鹅跟前。灯快到了先咳一声（来不及咳就等下一趟，不然没提醒就歪了），再探身往前赶，棚子跟着歪过去；灯走了才直起来
 func _scare(dt: float) -> void:
 	var g: Dictionary = spec.goose
 	if _bird != SITS or float(_bx) > x: return _next()             # 鹅已经不在道上
 	if _tilt < 0.0:
 		var t: float = _light_in(float(g.at) + 10.0)
-		if t <= float(g.cough): _cough()
-		if t <= float(g.early) and t > 0.0 or not on() and _st > 1.0 or _st > float(g.most) and is_inf(t): _tilt = 0.0
+		if t <= float(g.cough) and t > float(g.early) + 0.4: _cough()
+		if _coughed and t <= float(g.early) and t > 0.0 or not on() and _st > 1.0 or _st > float(g.most) and is_inf(t): _tilt = 0.0
 		return
 	_tilt += dt
 	lean = smoothstep(0.0, 0.25, _tilt) * (1.0 - smoothstep(float(g.tilt), float(g.tilt) + 0.3, _tilt))
@@ -315,7 +316,7 @@ func _wheels() -> void:
 	if _wheel == null or _flat() > 0: return                      # 平的那两列轮子是画死的
 	var q: Dictionary = _kit["轮"]
 	var size: Vector2 = area.v(q["格"])
-	var c: int = posmod(floori(x / float(q["一格走"])), int(q["几格"]))
+	var c: int = posmod(-floori(x / float(q["一格走"])), int(q["几格"]))      # 照往西滚排的
 	for p: Array in q["在"]: _back.draw_texture_rect_region(_wheel, Rect2(_foot() + area.v(p), size), Rect2(Vector2(c * size.x, 0), size))
 
 ## 章放在桌子右头，别的东西占着左边两格

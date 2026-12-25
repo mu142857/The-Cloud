@@ -14,7 +14,7 @@ g = lambda x: (704 + (x - 300) * (692 - 704) / 320) - 692 + 200                 
 row, pots = q["first"]["row"], q["first"]["pots"]; HER = 4; rnd = random.Random(5)
 jars = [dict(slot=i, pot=int(pots[i]), water=0., sink=0., sv=0., wob=9.) for i, c in enumerate(row) if c != "_"]; her = dict(slot=HER, pot=0, water=0., sink=0., sv=0., wob=9.); jars.append(her)
 pulled = 0.; front = 0; drops = []; out = []; took = False; tug = 0.; fly = None
-sx = lambda i: q["stand"] - q["arm"] - q["pitch"] * (i - pulled)
+sx = lambda i: min(q["stand"] - q["arm"] - q["pitch"] * (i - pulled), q["heap"] - q["close"] * i)
 smooth = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(min(max((x - a) / (b - a), 0), 1))
 wobble = lambda j: round(1.6 * math.sin(j["wob"] * 34) * math.exp(-j["wob"] * 7)) if j["wob"] < .6 else 0
 mouth = lambda j: (sx(j["slot"]), g(sx(j["slot"])) + 1 + j["sink"] - P[(j["pot"], "")].height + 1)
@@ -34,6 +34,10 @@ def shot(c, done, arm=0., look=0.):
     x0, x1 = int(sx(len(row) - 1) - 12), int(sx(0) + 12)
     for x in range(x0, x1):
         y = round(g(x)) + 2; r = random.Random(int((x - pulled * q["pitch"]) // 3)).randrange(7); rect(x, y - 1, 1, 1, ST[0 if r < 5 else 1]); rect(x, y, 1, 1, ST[1 if r != 3 else 2]); rect(x, y + 1, 1, 1, ST[3], .7)
+    over = q["stand"] - q["arm"] + q["pitch"] * pulled - q["heap"]
+    if over > 0:
+        n = min(2 + int(over / 14), 5); y = round(g(x1)) + 3
+        for i in range(n): e = i in (0, n - 1); rect(x1 - n + e, y - i, n + 1 - 2 * e, 1, ST[2 if i == 0 else 0 if i == n - 1 else 1])
     for j in jars:
         if j["slot"] >= done or j is her:
             t = jar(j)

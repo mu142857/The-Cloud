@@ -1,5 +1,5 @@
 extends Node
-## 天走起来：早上开头，每清掉一台大机器往下走一段，三台清完是傍晚，停住。
+## 天走起来：早上开头，每清掉一台大机器往下走一段，一段最少待几分钟，没到先欠着；三台清完走到傍晚，停住。
 ## 这时候去客栈二楼能睡一觉，醒来是早上；以后天自己走，几分钟一段，走到傍晚停住，再睡再来。
 ## 时辰表在 ../云/docs/砂岩星球/时辰表.md，数和总开关在 data/day.json。main.gd 建一个。
 ## 分两步：先是光（sky，air.gd、sun.gd、街上的影子、炉火跟着它慢慢走），光走完了 main.part 才换，人、摊子、飞碟照 main.part 换班。
@@ -45,7 +45,7 @@ static func mix(a: Variant, b: Variant, k: float) -> Variant:
 	if a is String: return "#" + Color(a).lerp(Color(b), k).to_html(false) if k > 0.0 and k < 1.0 else a if k <= 0.0 else b
 	return lerpf(a, b, k)
 
-## 读完存档、进区域以前叫。返回一开始是哪一段。没睡过，清掉几台就是第几段，旧存档也一样算；睡过的照存档
+## 读完存档、进区域以前叫。返回一开始是哪一段。照存档记的那一段；老存档没记过，清掉几台就是第几段
 func begin(planet: String) -> String:
 	var args := Array(OS.get_cmdline_user_args())
 	on = bool(book()["走"]) and main.newlook and planet == "sand" and (main.save_to != "" or "--day" in args) and not args.any(func(a): return a.begins_with("--part="))
@@ -69,7 +69,9 @@ func _due() -> int:
 
 ## 三台都清了，她走进客栈了，天还落在后头：不让她干等，一口气补到傍晚
 func _rush() -> bool:
-	return not _slept() and _cleared() >= 3 and main.area.town != null and main.area.town.inside(str(book()["补到傍晚"]["在哪屋"])) and (_step < 3 or main.air.turning())
+	var inn := str(book()["补到傍晚"]["在哪屋"])
+	var town: Node = main.area.town
+	return not _slept() and _cleared() >= 3 and (_step < 3 or main.air.turning()) and town != null and town.houses.has(inn) and town.inside(inn)
 
 func _name(n: int) -> String:
 	return str(book()["段"][n])
@@ -98,6 +100,7 @@ func _process(dt: float) -> void:
 	if _rush() and _quiet():                          # 正变到一半也行，从这会儿接着变
 		if _step < 3: _walk(3)
 		main.air.pace(float(book()["补到傍晚"]["几秒"]))
+		return                                        # 光下一拍才动，人等光走完
 	if main.air.turning(): return
 	if sky != main.part:                              # 光走完了，轮到人
 		main.part = sky
