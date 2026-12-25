@@ -30,6 +30,9 @@ def shot(cam, part, sheet=None, goose=None, octo_at=None, quiet=False):
             per = m.person
             def person(q):
                 t, x, y = per(q)
+                if isinstance(goose, dict):
+                    if q['who'] not in goose or not goose[q['who']]: return t, x, y
+                    c, fc = goose[q['who']]; return I.fromarray(c[:, ::-1] if fc < 0 else c), x, y
                 if q['who'] != 'sand_goose': return t, x, y
                 c = goose(0); return I.fromarray(c[:, ::-1] if q.get('facing', 1) < 0 else c), x, y
             m.person = person

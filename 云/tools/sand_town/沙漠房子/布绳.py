@@ -29,7 +29,7 @@ def 挂布(h,吊,下,k,v,seed=0,褶=.055,亮=.05,坠=.07,线=7,补=None,边=(2.2
     """拿几个点吊着的一片布。褶子从每个吊点放出来，越远越散；两个吊点中间往下坠、最薄、透光；底边卷过一道，磨毛了。"""
     X,Y=h.X,h.Y; xs=X[0]; g=np.random.RandomState(seed+11); x0,x1=吊[0][0],吊[-1][0]; T=np.full(xs.shape,1e4); 肚=np.zeros(xs.shape)
     for (a,ya),(b,yb) in zip(吊,吊[1:]): u=(xs-a)/(b-a); q=(u>=0)&(u<=1); w=4*u*(1-u); T[q]=(ya+(yb-ya)*u+w*min(1+(b-a)*坠,5))[q]; 肚[q]=w[q]
-    f=np.interp(xs,*zip(*下)); f=np.convolve(np.pad(f,4,'edge'),np.ones(9)/9,'valid'); B=f-2+h.lx(11)*3+h.lx(3)*1.8; L=x0+h.ly(13)*边[0]; R=x1-h.ly(11)*边[1]
+    f=np.interp(xs,*zip(*下)); f=np.convolve(np.pad(f,4,'edge'),np.ones(9)/9,'valid'); B=f-2+h.lx(11)*3+h.lx(3)*1.8; L=x0+h.ly(13)*边[0]+np.clip(Y-吊[0][1]-3,0,99)*.13; R=x1-h.ly(11)*边[1]-np.clip(Y-吊[-1][1]-3,0,99)*.16
     m=(X>=L)&(X<=R)&(Y>=np.round(T)[None])&(Y<=B[None]); t=np.clip((Y-T[None])/np.maximum(B-T,1)[None],0,1); D=np.zeros(X.shape); 晃=h.lx(19)[None]*.09+h.lx(7)[None]*.05
     兜=np.zeros(xs.shape); 移=np.zeros(xs.shape); 淡=np.ones(xs.shape)                                          # 每一兜重心偏的地方、褶的疏密都不一样，不是一个模子
     for i,((a,_1),(b,_2)) in enumerate(zip(吊,吊[1:])): u=(xs-a)/(b-a); q=(u>=0)&(u<=1); p=g.choice([.34,.62,.70] if i%2 else [.40,.30,.58]); e=np.log(.5)/np.log(p); uu=np.clip(u,0,1)**e; 兜[q]=(4*uu*(1-uu))[q]; 移[q]=(g.uniform(-.08,.08)+(u-.5)*g.uniform(-.34,.34))[q]; 淡[q]=(1 if i%2 else .72)
