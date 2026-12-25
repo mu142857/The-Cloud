@@ -35,6 +35,8 @@ def 录(T):
     T.wides,T.put,swing.pose=W5,put,pose; im=T.whole(False); T.wides,T.put,swing.pose=W0,P0,Q0
     for w in T.J['wide']:                                               # 鼓楼画在崖那一层，也是立在街上的墙
         if w['layer']=='鼓楼' and w.get('look')!='old': 件.append(('墙',Image.open(T.ROOT/w['pic'][6:]).convert('RGBA'),w['at'][0]-T.X0,w['at'][1]-T.Y0)); break
+    for w in T.J['wide']:                                               # 踩上去会沉的几样（破车架、草料包）从块图里拆出来单放了，照样有影子
+        if w['layer'].startswith('踩_') and X1<w['at'][0]<X2: 件.append(('摊',Image.open(T.ROOT/w['pic'][6:]).convert('RGBA'),w['at'][0]-T.X0,w['at'][1]-T.Y0))
     return 底[0],件,人,im
 def 已有影(T,a,平):
     """石墩、柱子早就画在地上的影子：土里头又暗又不红的那几片"""

@@ -44,7 +44,7 @@ def 坯(): a = 磨.压里('pi', A['pi']()[0]['室内']); return a if 关 else �
 屋 = {'sand_huaishu/gang': lambda: A['gang']()[0]['室内'], 'sand_huaishu/shu': lambda: A['shu']()[0]['室内'], 'sand_huaishu/pi': 坯, 'sand_ji_s4/liang2': 走.屋四['liang2'][0], 'sand_ji_x4/cha': 走.屋一['cha'][0],
      'sand_qu_s2/gang': lambda: (暗茶.铺 if 关 else A['茶铺_gang'])()[0]['室内'], 'sand_huaishu/tuo': lambda: A['tuo']()[0]['室内'], 'sand_huaishu/bank': lambda: (暗街.ALL if 关 else A)['bank']()[0]['室内'], 'sand_zhenxi/che': lambda: (暗车.ALL if 关 else A)['che']()[0]['室内']}
 # 地上的光斑：框（屋子自己图里的坐标，左 上 右 下）、多亮才算
-斑 = {'sand_ji_x3/bie': ((40, 107, 84, 118), 120), 'sand_ji_x2/xin': ((30, 110, 90, 124), 110), 'sand_yaopo/pu': ((34, 146, 175, 150), 100), 'sand_ji_s4/cai': ((60, 98, 122, 109), 110), 'sand_qu_s3/xie': ((80, 118, 130, 132), 95), 'sand_huaishu/liang': ((108, 216, 178, 228), 150)}
+斑 = {'sand_ji_x3/bie': ((40, 107, 84, 118), 120), 'sand_ji_x2/xin': ((30, 110, 90, 124), 110), 'sand_yaopo/pu': ((34, 146, 175, 150), 100), 'sand_ji_s4/cai': ((60, 102, 114, 109), 95), 'sand_qu_s3/xie': ((80, 118, 130, 132), 95), 'sand_huaishu/liang': ((108, 216, 178, 228), 150)}
 夹 = {'sand_qu_s2/gang': '茶铺_gang'}
 裂 = [(1394, 196), (1390, 210), (1396, 226), (1389, 244), (1393, 262), (1387, 276)]      # 茶铺后墙那条裂缝，照 细_茶铺.py
 def 现在(n, 预):

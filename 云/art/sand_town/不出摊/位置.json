@@ -15,10 +15,9 @@
    5
   ],
   "look": "new",
-  "fades": "cai",
-  "when": [
-   "morning"
-  ]
+  "fades": "sand_ji_s4/cai",
+  "unless": "here_greens_seller",
+  "under": "菜铺檐棚"
  },
  {
   "layer": "不出摊_绳头",
@@ -36,8 +35,6 @@
    5
   ],
   "look": "new",
-  "when": [
-   "morning"
-  ]
+  "unless": "here_cloth_seller"
  }
 ]

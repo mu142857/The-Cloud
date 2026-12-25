@@ -2,7 +2,7 @@ extends Node2D
 ## 菜窖墙洞里那只手。看不见是谁，只有一只手。图和三句话是 sand-houses 给的（云/art/sand_town/沙漠房子/待审/没人叫你去/件_集市.json）。
 ## 头一回：她走近了，指头扒上洞沿，伸出来递一根腌菜，晃着催。按 E 接。
 ## 以后：摊开手，两根指头一勾一勾。按 E 放一样小东西上去，放哪样提示里写着，从最不值钱的挑起，偷来的也收；用得上的（把手、弹簧、石头、铃、泥袋、钱）不会拿去放。
-##   手缩回去摸一阵，按次序递出来：勺、扣子、鱼干、一只袜子，每样一回，给完竖个拇指。四样都给过了，以后只有腌菜。给到第几样存在 memory.hand_gave，跟包一起存。
+##   手缩回去摸一阵，按次序递出来：勺、铜珠子、鱼干、一只袜子，每样一回，给完竖个拇指。四样都给过了，以后只有腌菜。给到第几样存在 memory.hand_gave，跟包一起存。
 ## 没给就走开、或者晾着它：勾三下，缩回去。等她走开几步背过身，它伸出来摸筐里的萝卜；她一回头，它停住，慢慢缩回去。
 ## 图没装好就不建。main.gd 的 load_area() 里建，没有菜窖的地图自己走掉。
 
@@ -15,7 +15,8 @@ const SEE := 74.0                        # 走到这么近，指头扒出来
 const LEFT := 96.0                       # 走开这么远，再回来算下一次
 const PALM := Vector2(17, 41)            # 摊开的手心、递东西的指尖，在一格里的哪
 const TIP := Vector2(27, 53)
-const GIFTS := ["pickle", "wooden_spoon", "button", "dried_fish", "odd_sock"]      # 头一样是白送的
+const GIFTS := ["pickle", "wooden_spoon", "copper_bead", "dried_fish", "odd_sock"]      # 头一样是白送的。扣子全星球只有一颗，在布摊的包里，这儿不给
+const STRIP := ["pickle", "wooden_spoon", "button", "dried_fish", "odd_sock"]      # 菜窖_换来的东西.png 一格一格是什么。不在里头的用包里的图标
 const SPARE := ["shard_scrap", "notice", "roof_tile", "clay_bowl", "tax_bill", "salt", "greens", "shard", "cloth", "melon_strip", "ration", "candy"]
 const WAIT := 7.0                        # 摊着手等几秒
 const FLY := 0.3
@@ -187,16 +188,20 @@ func _press() -> void:
 func _pass() -> void:
 	var pic: Array = _pic(_hold)
 	if main.player.look.has_method("handing") and pic[0] != null and _far() <= REACH + 8.0 and _free():
-		main.player.look.handing(position + AT + TIP + Vector2(0, 9), pic[0], pic[1], false)
+		main.player.look.handing(position + _tip(), pic[0], pic[1], false)
 		return _go("wait")
 	_toss(_hold, TIP, true)
 	_hold = ""
 	law.sfx("pickup")
 	_go("thumb")
 
+## 捏着的东西底边在哪：包里的图标没有留白，往上提一点，贴住指头
+func _tip() -> Vector2:
+	return AT + TIP + Vector2(0, 9 if _hold in STRIP else 5)
+
 ## 这样东西的图、裁哪一块（四周空的不要）。没有图：[null, …]
 func _pic(id: String) -> Array:
-	var i: int = GIFTS.find(id)
+	var i: int = STRIP.find(id)
 	var t: Texture2D = _things if i >= 0 else law.icon(id)
 	if t == null: return [null, Rect2()]
 	var from: Vector2i = Vector2i(i * 16, 0) if i >= 0 else Vector2i.ZERO
@@ -212,12 +217,12 @@ func _toss(id: String, spot: Vector2, hers: bool) -> void:
 	_fly = {"id": id, "a": there if hers else me, "b": me if hers else there, "t": 0.0}
 
 func _icon(id: String, foot: Vector2, a: float = 1.0) -> void:
-	var i: int = GIFTS.find(id)
+	var i: int = STRIP.find(id)
 	if i >= 0: draw_texture_rect_region(_things, Rect2((foot - Vector2(8, 14)).round(), Vector2(16, 16)), Rect2(i * 16, 0, 16, 16), Color(1, 1, 1, a))
 	else: law._put_icon(self, id, foot, a)
 
 func _draw() -> void:
-	if _st in ["back", "wait"] and _hold != GIFTS[0] and _cell == 9: _icon(_hold, AT + TIP + Vector2(0, 9))      # 画在手后头：指头捏着
+	if _st in ["back", "wait"] and _hold != GIFTS[0] and _cell == 9: _icon(_hold, _tip())      # 画在手后头：指头捏着
 	if _cell > 0: draw_texture_rect_region(_tex, Rect2(AT, CELL), Rect2(_cell * CELL.x, 0, CELL.x, CELL.y))
 	if _st == "put" and _put != "" and _t >= _land and _cell == 6: _icon(_put, AT + PALM + Vector2(0, 4))      # 搁在手心里，攥住就看不见了
 	if _fly.is_empty(): return

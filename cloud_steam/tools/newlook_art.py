@@ -32,7 +32,7 @@ def take(src, blk, name, like=None, change=None):
     """要和旧图一样大（like = 和这个大小一样），只有全透明 / 不透明。change = 拷之前先过一道手（集市的桥和房子）"""
     global wrote
     old, src = OLD / blk / (name + ".png"), moved.stone(blk, name) or moved.moved(src)
-    if moved.stone(blk, name) and (name == "cliff" or name == "main" and (blk in moved.WHOLE or moved.FOOT in str(moved.stone(blk, name)))): change = None      # 照游戏里那张改的，拆过、裁过了，别再来一遍
+    if moved.stone(blk, name) and (name == "cliff" or name == "main" and (blk in moved.WHOLE or any(d in str(moved.stone(blk, name)) for d in moved.FOOT))): change = None      # 照游戏里那张改的，拆过、裁过了，别再来一遍
     # 梯子、踩板归 hang.gd 画的，用拆掉它们的那张
     p = OUT / blk / (name + ".png")
     if not src.exists():
@@ -69,9 +69,9 @@ SPOT = SRC.parent / "沙漠房子/待审/没人叫你去"      # 没人叫你去
 SPOTS = json.loads((SPOT / "件.json").read_text()) | {n: q for n, q in json.loads((SPOT / "件_集市.json").read_text()).items() if n == "菜窖_亮着的墙洞"}
 for n in ("菜窖_手", "菜窖_换来的东西"):               # 墙洞里那只手，scripts/cellar_hand.gd 画
     (ROOT / "art/newlook/cellar").mkdir(exist_ok=True); q = ROOT / f"art/newlook/cellar/{n}.png"
-    if not q.exists() or q.read_bytes() != (SPOT / f"{n}.png").read_bytes(): q.write_bytes((SPOT / f"{n}.png").read_bytes())
+    if not q.exists() or q.read_bytes() != moved.held(SPOT / f"{n}.png").read_bytes(): q.write_bytes(moved.held(SPOT / f"{n}.png").read_bytes())
 for i, n in enumerate(("pickle", "wooden_spoon", "button", "dried_fish", "odd_sock")):      # 换来的五样，包里也用
-    im, q = Image.open(SPOT / "菜窖_换来的东西.png").convert("RGBA").crop((i * 16, 0, i * 16 + 16, 16)), ROOT / f"art/items/{n}.png"
+    im, q = Image.open(moved.held(SPOT / "菜窖_换来的东西.png")).convert("RGBA").crop((i * 16, 0, i * 16 + 16, 16)), ROOT / f"art/items/{n}.png"
     if not q.exists() or Image.open(q).convert("RGBA").tobytes() != im.tobytes(): im.save(q)
 for n in ("床头小灯", "窗里的天"):      # 客栈睡觉的两样（scripts/inn_bed.gd；位置和一格多大在 data/day.json 的「睡」）
     q, w = ROOT / f"art/newlook/inn/{n}.png", SRC.parent / f"街影/客栈睡觉/{n}.png"

@@ -41,9 +41,9 @@ class Cv:
             if x1 <= x0 or y1 <= y0: continue
             Y, X = np.mgrid[y0:y1, x0:x1]; z[y0:y1, x0:x1] = np.maximum(z[y0:y1, x0:x1], r*r-(X-x)**2-(Y-y)**2)
         m = z > 0; return m, nd.gaussian_filter(np.sqrt(np.maximum(z, 0)), .8)*k
-    def far(s, q, closed=False):                                                                               # 每个像素离一条线多远（没歪头时的位置）
-        q = curve(q, closed, 12); return cKDTree(q).query(np.stack([s.U, s.V], -1).reshape(-1, 2))[0].reshape(s.h, s.w)
-    def groove(s, q, w=1.6, d=1.6, closed=False): return -d*np.exp(-(s.far(q, closed)/w)**2)
+    def far(s, q, closed=False, n=12):                                                                               # 每个像素离一条线多远（没歪头时的位置）
+        q = curve(q, closed, n); return cKDTree(q).query(np.stack([s.U, s.V], -1).reshape(-1, 2))[0].reshape(s.h, s.w)
+    def groove(s, q, w=1.6, d=1.6, closed=False, n=12): return -d*np.exp(-(s.far(q, closed, n)/w)**2)       # 长褶子 n 要大，不然断成一粒一粒
     def scales(s, size, amp, seed=1, sx=1., sy=1., flow=None):                                              # 鳞：一片一片小鼓包，大小不齐
         r = np.random.default_rng(seed); n = int(s.w*s.h/size**2*1.9); X = r.uniform(-60, s.w+60, n*2); Y = r.uniform(-60, s.h+60, n*2); g = []; 
         gx, gy = np.arange(-60, s.w+60, size*sx), np.arange(-60, s.h+60, size*sy)

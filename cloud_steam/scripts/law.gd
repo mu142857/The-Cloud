@@ -529,7 +529,7 @@ func _restock_ten() -> void:
 	if main.newlook and bool(all.get("ten", false)): eco.restyle("canyon", all.get("ten_goods", {}))
 
 ## 昨天被她偷光货的：早上人不来、货不摆，只剩架子（economy.gd 的 late）；晌午了，那块地方出了镜头他才来，带着新货。
-## 人看 world.json 的 unless，摊上那几层看 stream.gd 的 unless，都认 late_<谁> 这个旗子。返回还有没有该来还没来的
+## 人看 world.json 的 unless，摊上那几层看 stream.gd 的 unless，都认 late_<谁> 这个旗子；他没来才有的（扎起来的棚布、光绳头、草席帘）认 here_<谁>。返回还有没有该来还没来的
 func _late(hidden: bool) -> bool:
 	var left := false
 	for s: Dictionary in book().get("stalls", []):
@@ -546,6 +546,7 @@ func _late(hidden: bool) -> bool:
 			var layers: Array = (JSON.parse_string(FileAccess.get_file_as_string(PICKINGS.DATA)) as Dictionary).late.get(o, [])
 			for w: Dictionary in main.area.stream.wides: if str(w.spec.get("layer", "")) in layers: w.spec["unless"] = key
 		if main.flag(key) != off: main.set_flag(key, off)
+		if main.flag("here_" + o) == off: main.set_flag("here_" + o, not off)      # 反过来的一面：只在他没来的时候才有的图，写 unless: here_<谁>
 	return left
 
 ## 天自己往下走的时候（day.gd）：摊子和飞碟出了镜头才换。返回还有没有没换的
@@ -1188,8 +1189,14 @@ func _start_steal() -> void:
 	game.open()
 	if main.player.look.has_method("reach"): main.player.look.reach(Vector2((at_stall.bag.x + float(at_stall.at)) / 2.0, main.player.feet().y - 13.0))      # 街上的她：一条触手摸过去
 
-func _end_steal() -> void:
+## 拉链要往回合了，街上还盖着，一点都看不见：该变的趁这时候变好，露出来就是对的。
+## 触手收回来，少了的东西那一格空着，摊主朝着她（界面里他刚才就在跟她说话）
+func closing() -> void:
 	if main.player.look.has_method("reach"): main.player.look.reach(Vector2.INF)
+	if main.area.town: main.area.town.set_part()
+	if is_instance_valid(pickings): pickings.greet(game.owner_id)
+
+func _end_steal() -> void:
 	var got: bool = not game._took.is_empty()
 	var who: String = game.owner_id
 	if main.newlook and game._end == "seen" and is_instance_valid(pickings): truce = maxf(truce, float(pickings.all.lamp.calm))      # 给灯赶回街上：先不看她，来得及变样子

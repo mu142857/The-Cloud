@@ -2,7 +2,7 @@
 紫披肩、脖子上搭一条软尺。格数、尺寸、眼睛的位置、手的姿势照本2兔那套，画法在 face_kit.py。python3 -B face_chi.py 出"""
 import sys; from face_kit import *; from face_han import POSE, REACH, grid, EYES, EY, TILT, EXPR, LID, JAW
 SKN = ramp(68, .066, [.27, .35, .43, .51, .59, .67, .75, .82, .89], 24); BRN = ramp(46, .056, [.22, .28, .35, .42, .49, .56, .63, .71], 22); PLU = ramp(352, .058, [.20, .25, .31, .37, .43, .50, .57, .65], 24); MUZ = ramp(60, .036, [.36, .45, .54, .63, .71, .78, .85, .90], 14)
-CHK = ramp(46, .090, [.34, .42, .50, .57, .63, .69, .75, .81, .87], 14); WHT = ramp(78, .022, [.48, .57, .66, .75, .83, .90, .95], 14); GLD = ramp(84, .100, [.36, .45, .54, .63, .71, .79, .86], 16); LIN = ramp(76, .026, [.42, .50, .58, .66, .74, .81, .87, .92], 14); RED = ramp(30, .085, [.28, .35, .42, .49, .56, .63, .70], 14)
+CHK = ramp(46, .090, [.34, .42, .50, .57, .63, .69, .75, .81, .87], 14); WHT = ramp(78, .022, [.48, .57, .66, .75, .83, .90, .95], 14); GLD = ramp(84, .100, [.36, .45, .54, .63, .71, .79, .86], 16); LIN = ramp(70, .034, [.42, .50, .58, .66, .74, .81, .87, .92], 14); RED = ramp(30, .085, [.28, .35, .42, .49, .56, .63, .70], 14)
 RIM = ['#d9a878', '#efca98', '#fbe6bd']; PRM = ['#a86a68', '#cf9484', '#eebf9c']; INK, GAP = '#2a1812', '#1d0f0e'; CLAW = ramp(40, .040, [.16, .21, .27, .34, .44, .58], 16)
 def hair(c, L, R, amb=.24, tone=0.):                                                                               # 一绺一绺的毛：点是 (x, y, 粗细)
     for q in L: m, z = c.tube(q); c.paint(m, z*1.1, R, amb=amb, tone=tone, shade=(-1, 1, 1))
@@ -13,7 +13,7 @@ def head(e, deg=0.):
     for q, w in (('130,124 143,129 158,130.6 173,128.6 185,123', 8.4), ('133,112 145,117 158,118.6 172,116.6 183,111', 8)):
         m, z = c.tube([(x, y, w*(.72 if k in (0, 4) else 1)) for k, (x, y) in enumerate(P(q))]); z = z+c.noise(9, 5, 3)*.8+c.groove([(x, y-2.6) for x, y in P(q)], 1, .7); c.paint(m, z, SKN, amb=.10, tone=-.7+c.noise(7, 6, 8)*.5, rim=RIM, shade=(-1, 2, 2), edge=1)
     # 卷须：从脑门上长出来，尖上一个小疙瘩
-    for q in ('139,38,2.6 136.6,29,2.2 137,19.6,1.9 141.6,13.6,1.8 148,14,1.7 149.6,18.6,2.4', '166,37,2.4 167.6,28,2.1 171.6,20,1.9 178.6,15.4,1.8 185,17.6,1.7 185.6,22.4,2.3'):
+    for q in ('139,38,3.2 136.6,29,2.6 137,19.6,2.3 141.6,13.6,2.1 148,14,2 149.6,18.6,2.8', '166,37,3 167.6,28,2.5 171.6,20,2.2 178.6,15.4,2 185,17.6,1.9 185.6,22.4,2.7'):
         q = [(x+up*-.3*(36-y)/20, y, w) for x, y, w in P(q)]; m, z = c.tube(q); L = nd.distance_transform_edt(m); c.paint(m, z*1.2+.7*np.cos(c.V*1.3+c.U*.7), BRN, amb=.26, tone=.9, rim=RIM, shade=None, edge=1)
     # 脑壳：光的，硬的，顶上一道缝往下劈成两股（毛虫的脑门都这样）
     m = c.mask(SKULL); z = c.puff(m, .92, 2.4)
@@ -64,7 +64,7 @@ def eyes():
 # ═════ 身子：一节一节的肚子，外头披着紫披肩，脖子上搭一条软尺
 H2 = 160
 def cloth(c, m, z, folds, R=PLU, tone=0., rim=PRM, seed=3, **k):
-    for q, w, d in folds: z = z+c.groove(q, w, d)
+    for q, w, d in folds: z = z+c.groove(q, w, d, n=48)
     th = .32*np.cos(c.U*2.1+c.V*.5+c.noise(9, 9, seed)*3)*np.cos(c.V*1.9-c.U*.3)                           # 织纹：粗粗细细，不成格子
     return c.paint(m, z+th, R, tone=tone+c.noise(14, 10, seed)*.6+c.noise(3, 5, seed+1)*.35, rim=rim, **{**dict(amb=.15, shade=(-1, 2, 2), edge=1), **k})
 def tape(c, q, w=3.6):
@@ -80,7 +80,7 @@ def body(i):
     cloth(c, m, c.puff(m, .5, 2.5), [(f'100,{112+s} 86,{130+s} 78,152 74,176', 3, 4), (f'108,{118+s} 98,138 94,158 92,176', 2.6, 3.4), (f'92,{113+s} 76,{130+s} 67,150', 2.2, 2.4), (f'212,{112+s} 224,{130+s} 230,152 232,176', 3, 4), (f'204,{120+s} 212,140 214,176', 2.4, 3)], tone=-.2, shade=None)
     # 肚子露出来的那几节：一节一节的软肉，下边沿压着上边沿
     b = c.mask(f'128,{118+s} 158,{124+s} 190,{117+s} 187,140 180,176 138,176 132,140')
-    for k, y in enumerate((178, 163, 148, 133+s*.5)): r_ = nd.binary_erosion(b) & c.mask(f'118,{y-9} 140,{y-5} 160,{y-3.6} 180,{y-5} 200,{y-9} 200,{y+9} 160,{y+15} 118,{y+9}'); c.paint(r_, c.puff(r_, 1.1, 1.4)+c.groove(f'128,{y+1} 158,{y+5} 190,{y+1}', 1.2, 1)+c.noise(6, 4, 4+k)*.7, SKN, amb=.12, tone=-.6+c.noise(9, 6, 20+k)*.6, rim=None, shade=(0, -1, 2))
+    for k, y in enumerate((178, 163, 148, 133+s*.5)): r_ = nd.binary_erosion(b) & c.mask(f'118,{y-9} 140,{y-5} 160,{y-3.6} 180,{y-5} 200,{y-9} 200,{y+9} 160,{y+15} 118,{y+9}'); c.paint(r_, c.puff(r_, 1.1, 1.4)+c.groove(f'128,{y+1} 158,{y+5} 190,{y+1}', 1.2, 1)+c.noise(6, 4, 4+k)*.7, SKN, amb=.15, tone=-.1+c.noise(9, 6, 20+k)*.6, rim=None, shade=(0, -1, 2))
     q = b & ~nd.binary_erosion(b, iterations=3); c.add(q, -2); yoke(c, s)
     tape(c, f'126,{101+s} 134,{112+s} 140,{124+s} 140,140 136,176'); tape(c, f'187,{102+s} 184,{113+s} 179,{125+s} 179,138 184,152 183,176'); return c
 # ═════ 胳膊：细，一节一节的虫腿，小臂上套着裁缝的套袖，三根细长的指头
@@ -89,35 +89,38 @@ def cuff(c, a, b, r, seed=11, k=1., tone=0.):
     """套袖：a 在胳膊肘，b 在手腕。两头抽着松紧，中间鼓，褶子从两头往中间散"""
     a, b = np.array(a, float), np.array(b, float); u = (b-a)/np.hypot(*(b-a)); p = np.array([-u[1], u[0]]); L = np.hypot(*(b-a)); at = lambda t, o: tuple(a+u*L*t+p*o*r); m, z = c.tube([(*at(0, 0), r*.70), (*at(.16, 0), r*.95), (*at(.45, .05), r*1.08), (*at(.76, 0), r*.93), (*at(.93, 0), r*.68)])
     F = [([at(.95, o), at(.72+.06*np.sin(o*9), o*1.12), at(.46+.1*np.cos(o*7), o*1.1+.06)], 1.3*k, 2.0*k) for o in (-.72, -.3, .1, .52, .86)]+[([at(.0, o), at(.2, o*1.15), at(.4-.06*np.sin(o*8), o*1.05-.05)], 1.3*k, 1.8*k) for o in (-.55, -.08, .4, .8)]
-    cloth(c, m, z, F, tone=tone+.3, seed=seed); e = [(*at(.95, -.62), 2.1*k), (*at(.985, 0), 2.5*k), (*at(.95, .62), 2.1*k)]; q, y = c.tube(e); c.paint(q, y, GLD, amb=.2, tone=-.1+c.noise(3*k, 3*k, 6), rim=['#efca98', '#fbe6bd'], shade=(-1, 1, 2), edge=1); return u
-def hand(c, x, y, deg, fing, back=1, k=1., tone=0., ln=1.42, w=2.9):
-    """掌小，指头长：一根指头三节，越往外越细，尖上一个黑钩。fing 照 face_han 的写法"""
-    a = np.radians(deg); d = lambda r, t, x0=x, y0=y: (x0+k*r*np.sin(a+np.radians(t)), y0-k*r*np.cos(a+np.radians(t))); B = [d(np.hypot(9, o), np.degrees(np.arctan2(o, 9))) for o in (-5.4, 0, 5.4)]
+    cloth(c, m, z, F, tone=tone+.3, seed=seed); e = [(*at(.95, -.62), 2.1*k), (*at(.985, 0), 2.5*k), (*at(.95, .62), 2.1*k)]; q, y = c.tube(e); c.paint(q, y, PLU, amb=.2, tone=1+tone, rim=PRM, shade=(-1, 1, 2), edge=1); return u
+def hand(c, x, y, deg, fing, back=1, k=1., tone=0., ln=1.36, w=3.5, big=0):
+    """掌小，指头长：一根指头三节，跟虫腿一样，每一节根上粗、往外收，关节上一道环缝；从掌往外越来越深，尖上一个黑钩"""
+    a = np.radians(deg); d = lambda r, t, x0=x, y0=y: (x0+k*r*np.sin(a+np.radians(t)), y0-k*r*np.cos(a+np.radians(t))); B = [d(np.hypot(9, o), np.degrees(np.arctan2(o, 9))) for o in (-5.6, 0, 5.6)]; rm = RIM if big else None
     def finger(j):
-        sp, l, cv = fing[j]; l = l*ln*(1.06 if j == 1 else 1); sp = sp*1.25; p0 = B[j]; p1 = d(l*.46, sp-cv*.2, *p0); p2 = d(l*.34, sp+cv*.9, *p1); p3 = d(l*.24, sp+cv*1.6, *p2); p4 = d(4.6, sp+cv*2.2, *p3)
-        m, z = c.tube([(*p4, .7*k), (*d(1.6, sp+cv*1.9, *p3), 1.4*k), (*p3, 1.9*k)]); c.paint(m, z*1.2, CLAW, amb=.2, tone=.4, rim=RIM, shade=(-1, 1, 2), edge=1)
-        m, z = c.tube([(*p0, w*k), (*d(l*.3, sp-cv*.2, *p0), (w-.4)*k), (*p1, (w+.25)*k), (*d(l*.16, sp+cv*.9, *p1), (w-.6)*k), (*p2, (w-.2)*k), (*p3, (w-1)*k)]); g = sum(np.exp(-((np.hypot(c.U-q[0], c.V-q[1])-1.7*k)/(.7*k))**2) for q in (p1, p2)); t = np.clip(np.hypot(c.U-p0[0], c.V-p0[1])/(l*k*1.05), 0, 1)
-        c.paint(m, z*1.15-g*.45*k, SKN, amb=.16, tone=tone+.3-t*2.2, rim=RIM, shade=(-1, 1, 2), edge=1)
+        sp, l, cv = fing[j]; l = l*ln*(1.06 if j == 1 else 1); sp = sp*1.25; p0 = B[j]; T = [(sp-cv*.2, .44), (sp+cv*.9, .34), (sp+cv*1.6, .26)]; Q = [p0]
+        for t_, s_ in T: Q.append(d(l*s_, t_, *Q[-1]))
+        t3 = sp+cv*2.2; m, z = c.tube([(*d(5.2, t3, *Q[3]), .6*k), (*d(2, sp+cv*1.9, *Q[3]), 1.3*k), (*Q[3], 1.9*k)]); c.paint(m, z*1.2, CLAW, amb=.24, tone=.6, rim=rm, shade=(-1, 1, 1), edge=1)
+        for n_ in (2, 1, 0):                                                                                     # 外头的先画，里头一节套在外头
+            t_, s_ = T[n_]; g = l*s_; r0 = (w, w-.3, w-.8)[n_]*k; m, z = c.tube([(*Q[n_], r0*.86), (*d(g*.3, t_, *Q[n_]), r0*1.0), (*d(g*.72, t_, *Q[n_]), r0*.80), (*Q[n_+1], r0*.98)]); al = (c.U-Q[n_][0])*np.sin(a+np.radians(t_))-(c.V-Q[n_][1])*np.cos(a+np.radians(t_))
+            c.paint(m, z*1.15+c.noise(2.4*k, 5*k, 7+n_)*.3*k, SKN, amb=.17, tone=tone+(0, -.9, -1.8)[n_]-np.exp(-((al-.3*k)/(1.0*k))**2)*1.8, rim=rm, shade=(-1, 1, 2), edge=1)
     if back: [finger(j) for j in range(3) if fing[j][1]]
-    m, z = c.tube([(*d(-5, 0), 4.6*k), (*d(1, 0), 5.4*k), (*d(6.4, 0), 7.2*k), (*d(9.4, 0), 6.4*k)]); z = z*1.05+c.noise(4*k, 4*k, 15)*.5*k
-    for o in (-2.8, 2.8): z = z+c.groove([d(3.4, o*4), d(9, np.degrees(np.arctan2(o, 9))), d(14, np.degrees(np.arctan2(o, 14)))], .9*k, (1.2 if back else .6)*k)
-    if not back: z = z-1.8*k*np.exp(-(np.hypot(c.U-d(6, 0)[0], c.V-d(6, 0)[1])/(3.4*k))**2)
-    c.paint(m, z, SKN, amb=.16, tone=tone+(.1 if back else .7), rim=RIM, shade=(-1, 1, 2), edge=1)
+    m, z = c.tube([(*d(-5, 0), 4.6*k), (*d(1, 0), 5.2*k), (*d(6.4, 0), 7.4*k), (*d(9.4, 0), 6.6*k)]); z = z*1.05+c.noise(4*k, 4*k, 15)*.5*k
+    if back: z = z+sum(1.1*k*np.exp(-(c.far([d(1, 0), d(6, np.degrees(np.arctan2(o*.7, 6))), B[q_]], n=30)/(1.5*k))**2) for q_, o in enumerate((-4, 0, 4)))+c.groove([d(3, -75), d(1, 0), d(3, 75)], .9*k, .8*k)          # 三道筋通到三根指头
+    else: z = z-1.6*k*np.exp(-(np.hypot(c.U-d(6, 0)[0], c.V-d(6, 0)[1])/(3.6*k))**2)+c.groove([d(6, -70), d(3.4, -10), d(6, 60)], .9*k, .7*k)
+    al = ((c.U-x)*np.sin(a)-(c.V-y)*np.cos(a))/k; c.paint(m, z, SKN, amb=.16, tone=tone+(.1 if back else .6)-np.clip((al-6)/6, 0, 1)*.6, rim=RIM if big else None, shade=(-1, 1, 2), edge=1)
     for j in range(3):
         if fing[j][1] and not back: finger(j)
-        if not fing[j][1]:
-            o = (-5, 0, 5)[j]; p0 = d(np.hypot(12.6, o), np.degrees(np.arctan2(o, 12.6))); p1 = d(8.6, 180+o*1.4, *p0); m, z = c.tube([(*d(3.4, 180, *p1), .8*k), (*p1, 1.7*k)]); c.paint(m, z, CLAW, amb=.2, tone=.4, shade=(-1, 1, 1)); m, z = c.tube([(*p0, 3.2*k), (*d(4.4, 180, *p0), 2.9*k), (*p1, 2.3*k)]); c.paint(m, z*1.2, SKN, amb=.17, tone=tone-.2-.4*(j == 0), rim=RIM, shade=(-1, 1, 2), edge=1)
+        if not fing[j][1]:                                                                                       # 蜷着的：第一节往外拱，第二节折回来，钩子扣在掌上
+            o = (-5.4, 0, 5.4)[j]; p0 = d(np.hypot(9, o), np.degrees(np.arctan2(o, 9))); p1 = d(np.hypot(14.6+(j == 1), o*1.12), np.degrees(np.arctan2(o*1.12, 14.6))); p2 = d(np.hypot(6.4, o*.86), np.degrees(np.arctan2(o*.86, 6.4))); m, z = c.tube([(*p0, 3.2*k), (*p1, 3.0*k)]); c.paint(m, z, SKN, amb=.17, tone=tone-.3, rim=rm, shade=(-1, 1, 1), edge=1)
+            m, z = c.tube([(*d(4, 180, *p2), .7*k), (*p2, 1.5*k)]); c.paint(m, z, CLAW, amb=.24, tone=.6, shade=(-1, 1, 1)); m, z = c.tube([(*p1, 2.9*k), (*d(4.4, 180+o, *p1), 2.4*k), (*p2, 2.2*k)]); al = (c.U-p1[0])*np.sin(a)-(c.V-p1[1])*np.cos(a); c.paint(m, z*1.2-1.2*np.exp(-((al+4.2*k)/(.8*k))**2)*(k > 1.5), SKN, amb=.17, tone=tone-1-.3*(j == 0)+np.clip((al+4.2*k)/k, -1, 0)*(k > 1.5)*.8, rim=rm, shade=(-1, 1, 2), edge=1)
 def drape(c, s=0, clip=None):                                                                             # 披肩搭在肩头那一片，胳膊从底下伸出来
     m = c.mask(f'118,{106+s} 104,{109+s} 90,{116+s} 80,{126+s} 75,138 80,143 92,142 102,146 112,150 122,146 128,126'); cloth(c, m, c.puff(m, .78, 1.6), [(f'108,{112+s} 96,{122+s} 88,140', 2, 2.8), (f'118,{116+s} 108,130 103,146', 2, 2.8), (f'98,{114+s} 86,{125+s} 79,138', 1.6, 1.8)], tone=.15, clip=clip)
 S_ = (97, 122)
 def arm(i):
     n, e, w, deg, back, fg = POSE[i]; c = Cv(W, H2)
-    if n == 'rest': bone(c, [(98, 128, 8), (86, 144, 8.6), (80, 160, 8), (78, 180, 8)]); drape(c); yoke(c, 0, c.U < 119); return c
-    e, w = np.array(e, float), np.array(w, float); u = (w-e)/np.hypot(*(w-e)); bone(c, [(*S_, 9), (*((np.array(S_)+e)/2+[1, 3]), 8), (*(e+[2, 0]), 7.6)], -.4); drape(c); yoke(c, 0, c.U < 119); bone(c, [(*(e+[1, 1]), 7.8), (*(e+u*8), 6.6), (*(w-u*3), 4.8)]); cuff(c, e+u*3, w-u*4, 11.6); hand(c, *w, deg, fg, back); return c
+    if n == 'rest': bone(c, [(98, 128, 8), (86, 144, 8.6), (80, 160, 8), (78, 180, 8)]); drape(c, clip=c.U < 117); yoke(c, 0, c.U < 119); return c
+    e, w = np.array(e, float), np.array(w, float); u = (w-e)/np.hypot(*(w-e)); bone(c, [(*S_, 9), (*((np.array(S_)+e)/2+[1, 3]), 8), (*(e+[2, 0]), 7.6)], -.4); drape(c, clip=c.U < 117); yoke(c, 0, c.U < 119); bone(c, [(*(e+[1, 1]), 7.8), (*(e+u*8), 6.6), (*(w-u*3), 4.8)]); cuff(c, e+u*3, w-u*4, 11.6); hand(c, *w, deg, fg, back); return c
 # ═════ 抱着的布：一卷白的一卷红的，竖着夹在胳膊弯里
 def roll(c, a, b, r, R, turn, seed, rim=RIM, band=None):
     a, b = np.array(a, float), np.array(b, float); u = (b-a)/np.hypot(*(b-a)); p = np.array([-u[1], u[0]]); L = np.hypot(*(b-a)); at = lambda t, o: tuple(a+u*L*t+p*r*o)
-    m = c.mask([at(0, 1), at(0, 1), at(.2, .95), at(.55, 1.05), at(1, 1), at(1, 1), at(1, -1), at(1, -1), at(.6, -1.0), at(.25, -1.06), at(0, -1), at(0, -1)]); o = ((c.U-a[0])*p[0]+(c.V-a[1])*p[1])/r; t = ((c.U-a[0])*u[0]+(c.V-a[1])*u[1])/L
+    m = c.mask([at(0, 1), at(0, 1), at(.2, .95), at(.55, 1.05), at(1, 1), at(1, 1), at(1, -1), at(1, -1), at(.6, -1.0), at(.25, -1.03), at(0, -1), at(0, -1)], False); o = ((c.U-a[0])*p[0]+(c.V-a[1])*p[1])/r; t = ((c.U-a[0])*u[0]+(c.V-a[1])*u[1])/L
     z = r*np.sqrt(np.clip(1-o*o*.96, 0, 1))+c.groove([at(.16, .95), at(.27, .4), at(.33, -.2), at(.3, -.8)], 2.2, 1.6)+c.groove([at(.62, .9), at(.52, .3), at(.55, -.3), at(.66, -.95)], 2.4, 1.6)+c.groove([at(.05, -.45), at(.3, -.52), at(.6, -.44), at(1, -.5)], 1.2, 2.4)
     c.paint(m, z, R, amb=.17, tone=c.noise(12, 9, seed)*.5+.25*np.cos(c.V*2.1+c.noise(9, 9, seed)*3), rim=rim, shade=(-1, 2, 2), edge=1)
     if band: # 布边上织的两道颜色，绕着卷走
@@ -128,14 +131,14 @@ def basket(f):
     l = (0, 0, 0, 5, 9)[f]; r_ = {1: (1, 2), 2: (0,)}.get(f, ()); c = Cv(W, H2); bone(c, [(208, 122, 9), (236, 121, 8.8), (262, 128, 8.8), (276, 146, 8.4)], -.5, seed=13)
     m = c.mask('192,106 206,107 222,111 238,119 249,130 252,141 243,146 230,143 214,147 198,142'); cloth(c, m, c.puff(m, .7, 1.6), [('204,112 218,122 226,142', 2, 2.8), ('216,112 234,122 243,142', 2, 2.6)], tone=.1, seed=8); yoke(c, 0, c.U > 191)
     roll(c, (251, 98-l), (240, 184-l), 13, RED, 11, 31); roll(c, (225, 90-l), (219, 184-l), 16, LIN, 13, 41, band=((.10, 1.3), (.16, .8)))
-    bone(c, [(276, 146, 8.6), (270, 154-l*.3, 8), (256, 153-l*.6, 7)], .1, seed=19); cuff(c, (270, 154-l*.4), (232, 149-l*.95), 10.6, 23); hand(c, 230, 148-l, -86, [((-16, 0, 15)[j]-(12 if j in r_ else 0)*(1 if j else -1), 13, (18 if j in r_ else (-12, -8, 2)[j])) for j in range(3)], 1, 1., .1); return c
+    bone(c, [(276, 146, 8.6), (270, 154-l*.3, 8), (256, 153-l*.6, 7)], .1, seed=19); cuff(c, (270, 154-l*.4), (232, 149-l*.95), 10.6, 23); hand(c, 231, 147-l, -84, [((-20, 0, 18)[j]-(12 if j in r_ else 0)*(1 if j else -1), 13, (18 if j in r_ else (-12, -8, 2)[j])) for j in range(3)], 1, 1., .1); return c
 # ═════ 伸进包里的那只：套袖跟原来的绿袖子一样宽，占的地方一样；手是细的
 def reach(i):
     deg, fg = REACH[i]; c = Cv(160, 480); K = 2.05; X = 80+(180-deg)*.12
     m, z = c.tube([(83, -40, 27), (79, 40, 26), (83, 120, 27.4), (79, 200, 26), (82, 280, 27.6), (80, 340, 26.6), (80, 376, 20)]); F = [([(80+o*19, 392), (80+o*25, 360+6*np.sin(o*9)), (80+o*24+2, 318+16*np.cos(o*7))], 2.4, 4.4) for o in (-.8, -.4, -.02, .36, .74)]
     F += [([(56, y+8), (68, y-3), (84, y-6), (98, y-15)], 2.8, 4.2) for y in (298, 196, 84)]+[([(106, y-4), (95, y+5), (80, y+9), (70, y+7)], 2.6, 3.8) for y in (252, 146, 34)]
-    cloth(c, m, z, F, tone=.2-np.clip((372-c.V)/150, 0, 1)*1.7, seed=11, rim=PRM); q, y = c.tube([(61, 383, 4.4), (70, 387.4, 5), (80, 388.6, 5.2), (90, 387.4, 5), (99, 383, 4.4)]); hd = lambda: c.paint(q, y*1.1, GLD, amb=.2, tone=-.2+c.noise(5, 5, 6), rim=['#efca98', '#fbe6bd'], shade=(-1, 2, 2), edge=1)
-    hand(c, X, 399, deg, fg, 1, K, ln=1.12, w=3.2); hd(); c.rid[476:] = -1; return c
+    cloth(c, m, z, F, tone=.2-np.clip((372-c.V)/150, 0, 1)*1.7, seed=11, rim=PRM); q, y = c.tube([(60, 381, 5), (70, 386, 6), (80, 387.6, 6.2), (90, 386, 6), (100, 381, 5)]); hand(c, X, 399, deg, fg, 1, K, ln=1.12, w=3.3, big=1)
+    c.paint(q, np.minimum(y, 4)*1.1+sum(c.groove([(80+o*20, 376), (80+o*21, 394)], 1.3, 1.6, n=20) for o in (-.82, -.5, -.1, .3, .72)), PLU, amb=.2, tone=.8, rim=PRM, shade=(-1, 2, 2), edge=1); c.line('59,383 70,388 80,389.6 90,388 101,383', GLD[4], q); c.line('59,384 70,389 80,390.6 90,389 101,384', GLD[2], q); c.rid[476:] = -1; return c
 def sheets():
     return dict(portrait_body=grid([[body(i) for i in range(3)]]), portrait_basket=grid([[basket(i) for i in range(5)]]), portrait_arm=grid([[arm(i) for i in range(16)]]), portrait_head=grid([[head(e, t) for e in EXPR] for t in TILT]), portrait_jaw=grid([[jaw(i, t) for i in range(5)] for t in TILT]), portrait_eyes=eyes(), reach=grid([[reach(i) for i in range(6)]]))
 def save(who, A):

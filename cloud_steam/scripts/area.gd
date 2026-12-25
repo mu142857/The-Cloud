@@ -59,6 +59,7 @@ var unders: Array[Node2D] = []        # 底下黑的地方：光、水、木盆�
 var crowds: Array[Node2D] = []       # 街上的路人，只是背景，见 crowd.gd
 var touches: Array[Node2D] = []      # 草、松瓦、罐子对她的反应，见 touch.gd
 var gou: Node = null               # 凉沟里会动的、远处的崖、前景、菜筐，见 lianggou.gd。只有新画面有
+var underfoot: Node2D                # 她脚下的沙、土、石，见 underfoot.gd
 var hangs: Array[Node2D] = []         # 集市、暗渠、陶瓦镇踩上去会动的梯子、木台、挂铺、棚顶，见 hang.gd。凉沟的归 gou
 var main: Node   # 用来问 flag（allowed）
 
@@ -108,6 +109,10 @@ func build(area_id: String, owner_main: Node) -> void:
 		touches.append(TOUCH.new())
 		add_child(touches[-1])
 		touches[-1].build(self, path)
+	if stream and main.newlook and FileAccess.file_exists("res://data/underfoot.json"):      # 脚下的沙、土、石，见 underfoot.gd
+		underfoot = (load("res://scripts/underfoot.gd") as GDScript).new()
+		add_child(underfoot)
+		underfoot.build(self)
 
 ## 踩上去会动的，按画在哪一层分成几个节点：cliff 崖和桥中间，upper、lower 就在那两层上面，main 桥那一层，front 棚架那一层。
 ## prop = 搭在小物件上的，压在它前头、人后头。

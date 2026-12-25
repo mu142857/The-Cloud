@@ -443,6 +443,11 @@ for n, p in ji.PIECE.items():
     box = im.getbbox(); tone = [1, 1, 1] if n.endswith("点着") else DUSK.get("头顶篷" if n.startswith("头顶篷") else p["层"])
     wide.append({"layer": n, "pic": save(im.crop(box), f"新/集/{n}"), "at": [at[0] + box[0], at[1] + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": ["cliff", 1] if p["先后"] < 54 else ["main", 5], "look": "new",
         **({"when": p["时"]} if p["时"] else {}), **({"dusk": tone} if tone else {}), **({"fades": SHOP[n]} if n in SHOP else {}), **({"stand": True} if p["层"] == "前排" and p["先后"] > 54 else {})})
+# 昨天被偷光了货的摊子早上不来（sand-things 的 不出摊/，旗子归 law.gd 的 _late）。罐子摊借傍晚那张扎起来的棚；草席帘垫在檐棚底下。不写 when：晌午他还没来，这几样也还在
+for q in read(SRC / "不出摊/位置.json"):
+    pic, cut, size = put(SRC / "不出摊" / q["pic"], "新/集/" + q["layer"])
+    i = next((i for i, w in enumerate(wide) if w["layer"] == q.get("under")), len(wide)); wide.insert(i, {k: v for k, v in q.items() if k != "under"} | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
+q = next(w for w in wide if w["layer"] == "收摊_条纹棚"); wide.insert(wide.index(q) + 1, {k: v for k, v in q.items() if k != "when"} | {"layer": "不出摊_条纹棚", "unless": "here_jar_seller"})
 # 暗渠（只有新样子）。次序照 sand-land 的 渠铺.py：主层 → 影 → 小物件 → 灯火 → 光柱、波光（加法）→ 水 → 人和木盆 → 近岸。木盆、鱼、7 号水闸归 scripts/under.gd、sluice.gd（tools/anqu_new.py 出数）
 CANAL, CX, CY = LIT / "暗渠", 640, -1960
 def clear(im):

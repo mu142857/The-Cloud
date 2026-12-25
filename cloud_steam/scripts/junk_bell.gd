@@ -2,7 +2,7 @@ extends Node2D
 ## 老瘪棚里挂着的铜铃，下午和傍晚；晌午要先把咚伯叫起来敲鼓，他才进棚（noodle.gd）。他背对着门理货，不回头，只听。鼓楼敲鼓的那一下铃响他听不出来，跟着鼓一下一下把绳松开。
 ## 鼓：一回三下，第三下最重，拍子和声音都归 drum.gd。每一下棚顶掉灰，挂着的锅和铃跟着颤。
 ## 按 E 离鼓点 SLACK 秒以内：绳结松了 → 铃滑下来一截 → 抱走。一下只算一次，做到哪步停在哪步，走开了、换了图、读了档，回来都接着做。
-## 头一下以前 LEAD 秒，咚伯往后抡槌子，梁先吃一下劲：她头顶那条缝漏一细股灰，锅微微抖。这时按 E 只是把触手先搭到绳上，不响，等鼓落下来再按。
+## 头一下以前 LEAD 秒，咚伯往后抡槌子，梁先吃一下劲：铃右边那条缝漏一小股灰，锅微微抖。这时按 E 只是把触手先搭到绳上，不响，等鼓落下来再按。
 ## 没按中：铃响，他停下手听 LISTEN 秒。这中间再响一声，他把铃摘下来抱着，听 HUG 秒，没动静了自己又挂回去，绳多绕一道（松了两道的退回一道）。不用出门。
 ## 连着错两回，后面的灰掉得大些，锅也晃得大些，直到按中。
 ## 拿到了：存档记 robbed_laobie。他把挂着的挨个摇一遍。下回挂出来的那只铃里塞了布，不响，随时能拿。
@@ -343,13 +343,13 @@ func _count(dt: float) -> void:
 		if to > 0.0 and to <= gone: _boom(1.4 if h == HITS[-1] else 0.85)
 	if _used >= 0.0 and apart(_beat, _used) > SLACK + 0.02: _used = -1.0
 
-## 只有她头顶那一条缝，细细一股，一直漏到鼓落下来；和鼓落下来五条缝一起掉分得开
+## 只有铃右边那一条缝，松松一小股，一直漏到鼓落下来；和鼓落下来五条缝一起掉分得开。别用中间那条，正对着板缝的光，看不见
 func _creak() -> void:
 	if _left or not _here(): return
 	_pan.y += 0.45 if _pan.y >= 0.0 else -0.45
 	_soft("lift_creak", -20.0, 0.75)
-	for i in 16:
-		_grains.append({"x": CRACKS[2] + randf_range(-1.6, 1.6), "y": BEAM, "vx": randf_range(-2.0, 2.0), "vy": randf_range(4.0, 14.0), "tall": randi_range(1, 3), "wide": 1, "wait": randf() * LEAD, "end": FLOOR - randf_range(0.0, 3.0), "lie": 0.0})
+	for i in 18:
+		_grains.append({"x": CRACKS[3] + randf_range(-3.0, 3.0), "y": BEAM, "vx": randf_range(-5.0, 5.0), "vy": randf_range(4.0, 26.0), "tall": randi_range(1, 2), "wide": 1, "wait": randf() * LEAD, "end": FLOOR - randf_range(0.0, 3.0), "lie": 0.0})
 
 func _boom(hard: float) -> void:
 	if _left or not _here(): return

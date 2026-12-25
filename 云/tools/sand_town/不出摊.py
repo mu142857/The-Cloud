@@ -70,6 +70,6 @@ def 绳():
 if __name__ == "__main__":
     出.mkdir(parents=True, exist_ok=True); a, b = 帘(), 绳(); a.save(出 / "菜铺_草席帘.png"); b.save(出 / "布摊_绳头.png")
     (出 / "位置.json").write_text(json.dumps([
-        {"layer": "不出摊_草席帘", "pic": "菜铺_草席帘.png", "at": [8780 + 37 + X0, -292 + 487 + Y0], "size": list(a.size), "over": ["main", 5], "look": "new", "fades": "cai", "when": ["morning"]},
-        {"layer": "不出摊_绳头", "pic": "布摊_绳头.png", "at": [7200, 202], "size": list(b.size), "over": ["main", 5], "look": "new", "when": ["morning"]}], ensure_ascii=False, indent=1) + "\n")
+        {"layer": "不出摊_草席帘", "pic": "菜铺_草席帘.png", "at": [8780 + 37 + X0, -292 + 487 + Y0], "size": list(a.size), "over": ["main", 5], "look": "new", "fades": "sand_ji_s4/cai", "unless": "here_greens_seller", "under": "菜铺檐棚"},
+        {"layer": "不出摊_绳头", "pic": "布摊_绳头.png", "at": [7200, 202], "size": list(b.size), "over": ["main", 5], "look": "new", "unless": "here_cloth_seller"}], ensure_ascii=False, indent=1) + "\n")
     print(a.size, b.size)

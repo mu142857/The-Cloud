@@ -186,6 +186,7 @@ const UITheme := I18n
 const RUSH := 2.6              # 被看见以后收场、合拉链快几倍
 const ENTER_SEC := 1.7         # 拉开市集进来一共多久
 const LEAVE_SPEED := 1.2       # 回去时快一点
+const FADE_SEC := 0.12         # 界面刚盖上来、快走的时候，和街上叠着化
 const SETTLE_SEC := 0.6
 const FLY_SEC := 0.45          # 偷到的东西飞进格子
 const DIMMED := Color(0.42, 0.42, 0.46)  # 结算时包暗到这个程度
@@ -325,17 +326,7 @@ func _ready() -> void:
 			if ResourceLoader.exists(ART + who_dir + "/" + n + ".png"): from = ART + who_dir + "/" + n + ".png"
 		_tex[n] = _load(from)
 	_dress()
-	var vp := SubViewport.new()
-	vp.size = Vector2i(960, 540)
-	vp.disable_3d = true
-	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	add_child(vp)
-	_cv = Node2D.new()
-	_cv.scale = Vector2(2, 2)
-	_cv.draw.connect(_paint)
-	vp.add_child(_cv)
-	_world = SubViewport.new()                      # 同一个世界，另一只眼睛：提示、话框这些界面不会拍进去
+	_world = SubViewport.new()                      # 同一个世界，另一只眼睛：提示、话框这些界面不会拍进去。要排在 vp 前头：同级的画布先来的先画，反过来第一帧是黑的
 	_world.size = Vector2i(960, 540)
 	_world.disable_3d = true
 	_world.world_2d = get_viewport().world_2d
@@ -346,6 +337,16 @@ func _ready() -> void:
 	_eye_cam.zoom = Vector2(2, 2)
 	_world.add_child(_eye_cam)
 	_eye_cam.make_current()
+	var vp := SubViewport.new()
+	vp.size = Vector2i(960, 540)
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	add_child(vp)
+	_cv = Node2D.new()
+	_cv.scale = Vector2(2, 2)
+	_cv.draw.connect(_paint)
+	vp.add_child(_cv)
 	_screen = TextureRect.new()
 	_screen.texture = vp.get_texture()
 	_screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -517,6 +518,7 @@ func _his_things() -> Array:
 func _set_mode(m: String) -> void:
 	mode = m
 	_phase_t = 0.0
+	if m == "leave" and law.has_method("closing"): law.closing()
 	if _world != null:
 		_world.render_target_update_mode = SubViewport.UPDATE_ALWAYS if m in ["enter", "leave"] else SubViewport.UPDATE_DISABLED
 
@@ -559,7 +561,7 @@ func _process(delta: float) -> void:
 	_act_tick(delta)
 	if law.main.newlook: _lamp_k = move_toward(_lamp_k, float(danger > 0), delta / LAMP_SEC)      # 结算那一页也跟着：天亮回来了，灯就过去了
 	_screen.visible = true
-	match mode:
+	match mode:                      # 头尾 FADE_SEC 秒和街上叠着化：街上正好有谁的话框，也是淡掉、淡回来
 		"enter":
 			_enter = minf(ENTER_SEC, _enter + delta)
 			if _enter > 0.2 and not _zip_said:
@@ -578,6 +580,7 @@ func _process(delta: float) -> void:
 				mode = "idle"
 				closed.emit()
 				return
+	_screen.modulate.a = _smooth(_enter / FADE_SEC)
 	_follow_eye()
 	_juice_tick(delta)
 	_cv.queue_redraw()
@@ -629,7 +632,7 @@ func _settle_tick(dt: float) -> void:
 			_hook = "idle"
 			_reach = ""
 			finished.emit()
-			_sfx("wire_scrape")
+			_sfx("wire_scrape", 0.3, 1.3)      # 合得快：从响的地方起，也放快一点
 			_set_mode("leave")
 		return
 	_hook_tick(dt * 2.2)
@@ -1399,7 +1402,8 @@ func _go_back() -> void:
 
 
 # ================================================================ 声音（先借项目里现成的，拉链声要补）
-func _sfx(n: String) -> void:
+## 挂在 law 上，不挂在界面上：界面走了，没放完的那一截照样放完，不掐断。from 从第几秒起，pitch 放快几倍
+func _sfx(n: String, from := 0.0, pitch := 1.0) -> void:
 	var path := "res://audio/sfx/%s.wav" % n
 	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path):      # 自测跑得比声音快，退出时会报没放完
 		return
@@ -1407,8 +1411,9 @@ func _sfx(n: String) -> void:
 	a.stream = load(path)
 	a.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
 	a.volume_db = -6.0
-	add_child(a)
-	a.play()
+	a.pitch_scale = pitch
+	law.add_child(a)
+	a.play(from)
 	a.finished.connect(a.queue_free)
 
 

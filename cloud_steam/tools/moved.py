@@ -12,7 +12,7 @@ HOME = {"茶铺_gang": ("sand_qu_s2", "gang"), "mian": ("sand_huaishu", "mian"),
 
 
 WHOLE = ("sand_qu_x3", "sand_yaopo", "sand_zhenxi", "sand_ji_x5", "sand_qu_x1", "sand_ji_x2")      # 渠底土_x3 和 sand_qu_x3 要一起换
-FOOT = "脚边石头"
+FOOT = ("大台阶底下", "脚边石头")
 WAIT = ROOT / "tools/先不换"      # 云/ 里换掉了、还没审过的：这儿存着审过的那版，路径一样。审过了把那张删掉
 
 
@@ -33,8 +33,8 @@ def held(src):
 
 def stone(blk, name):
     """单独立着的石头重画过（sand-land 的 单独的石头/<块>/），大小、位置没变：有就用它。sand_qu_s2 的 cliff 也在里头，是照游戏里那张改的，拿来就用，别再加工"""
-    p = ART / FOOT / blk / f"{name}.png"
-    if p.exists(): return held(p)      # 脚边的石头（sand-land）：照游戏里那张改的，压在下面几样之上。那几样再改要先重跑 云/tools/sand_town/land/脚边石头.py
+    for d in FOOT:
+        if (p := ART / d / blk / f"{name}.png").exists(): return held(p)      # 脚边的石头、大台阶底下的土（sand-land）：照游戏里那张改的，压在下面几样之上。那几样再改要先重跑 云/tools/sand_town/land/脚边石头.py
     if (blk, name) == ("sand_huaishu", "cliff"): return held(ART / "崖脚层次/cliff.png")      # 崖脚的土添了层次（sand-land），也是照游戏里那张改的
     if name == "main" and blk in WHOLE: return held(ART / "整面土" / blk / "main.png")      # 整面土里添了东西（sand-land），也是照游戏里那张改的
     p = ART / "单独的石头" / blk / (Path(name).name + ".png")
