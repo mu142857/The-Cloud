@@ -78,13 +78,12 @@ def box_roof(c, x0, x1, seed):
         c.add(c.rect(x, T + 6, x, H) & m & ~tp, -2.)
     for y in (T + 24, T + 52):                                                       # 横的折痕
         c.add(m & (Y == y + q(wave(X, 30, seed + 5))) & ~lid, -1.); c.add(m & (Y == y + 1 + q(wave(X, 30, seed + 5))) & ~lid, 1.)
-    # 箱子上印的：一条鱼，「此面朝上」的两个箭头，一行小字
+    # 箱子上印的：一条鱼，「此面朝上」的两个箭头。不写字、不贴便签（作者 12-25：不喜欢便签，没想法就留空）
     fx, fy = x0 + 28, T + 34
     fish = c.ell(fx, fy, fx + 22, fy + 10) | c.poly([(fx + 20, fy + 5), (fx + 29, fy), (fx + 29, fy + 10)])
     c.put(fish & m & ~shrink(fish, 1), CARDD, -2); c.put(c.pts([(fx + 5, fy + 4)]), CARDD, -2)
     for ax in (x1 - 52, x1 - 38):
         c.put(c.rect(ax, T + 34, ax + 2, T + 50) | c.poly([(ax - 4, T + 35), (ax + 1, T + 28), (ax + 6, T + 35)]), CARDD, -2)
-    scribble(c, x0 + 100, T + 40, 44, 3, CARDD, seed + 6, k=-2., gap=3, on=m)
     return m | lid
 
 
@@ -115,11 +114,6 @@ def mat_shed(c, x0=6):
         c.put(m, mt, k); c.put(m & (((d - ang * .5).astype(int) % 6) == 1), st, k - 1)
         c.put(c.rect(cx - 1, cy - 9, cx, cy + 8) & m, ROPE, -2)                       # 捆的绳
         c.cast(m, 2, 2, 1.5)
-    # 挂在杆上的日头牌：三个钉，木夹子夹在中间那个上——现在是中午
-    b = c.rect(x0 + 44, T - 44, x0 + 60, T - 35); c.put(b, CREAM, np.where(Y == T - 44, 1., 0.) - 1. * (X > x0 + 58))
-    c.put(c.pts([(x0 + 47, T - 39), (x0 + 52, T - 41), (x0 + 57, T - 39)]), YELD, -1)
-    c.put(c.rect(x0 + 52, T - 43, x0 + 52, T - 38), RED, 0); c.put(c.rect(x0 + 52, T - 47, x0 + 52, T - 45), IRON, 0)
-    c.cast(b, 1, 2, 1.)
 
 
 # ---------------------------------------------------------------- 鱼骨天线和底下的小阁楼
