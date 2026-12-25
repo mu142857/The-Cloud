@@ -306,6 +306,12 @@ func _gone() -> void:
 	if _wall: _wall.queue_free()
 	_wall = null
 
+## 镜头该抬几像素：走近了慢慢抬，倒了以后放平。她在水窖那一层的时候不抬
+func look_up() -> float:
+	if state == GONE: return 0.0
+	var d: Vector2 = main.player.position - home - Vector2(float(spec.at), 396)
+	return 25.0 * (1.0 - smoothstep(170.0, 400.0, absf(d.x))) * (1.0 - smoothstep(120.0, 220.0, absf(d.y)))
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_pick")]) if near_jar() else PackedStringArray()
 

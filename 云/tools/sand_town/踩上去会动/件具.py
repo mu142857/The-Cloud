@@ -30,16 +30,17 @@ def rgb(l):
     c = q @ np.array([[4.0767416621, -1.2684380046, -.0041960863], [-3.3077115913, 2.6097574011, -.7034186147], [.2309699292, -.3413193965, 1.7076147010]]); c = np.clip(c, 0, 1); return np.round(255 * np.where(c <= .0031308, 12.92 * c, 1.055 * c ** (1 / 2.4) - .055)).astype(int)
 def 木色(原, 亮=0.):
     """照原来那架梯子的颜色配：六档木头、四档绳子，明暗的中间和它一样。原 = 那些像素的 RGB。"""
-    q = lab(np.asarray(原).reshape(-1, 3)); L, a, b = float(np.median(q[:, 0])) + 亮, float(np.median(q[:, 1])), float(np.median(q[:, 2])); f = lambda d, k=1.: tuple(rgb([np.clip(L + d, .12, .95), a * k, b * k])); return [f(-.15), f(-.10), f(-.05), f(0), f(.055), f(.13)], [f(-.11), f(.0, .9), f(.07, .9), f(.14, .8)]
+    q = lab(np.asarray(原).reshape(-1, 3)); L, a, b = float(np.median(q[:, 0])) + 亮, float(np.median(q[:, 1])), float(np.median(q[:, 2])); f = lambda d, k=1.: tuple(rgb([np.clip(L + d, .12, .95), a * k, b * k])); return [f(-.15), f(-.10), f(-.05), f(0), f(.055), f(.13)], [f(-.11), f(.0, 1.1), f(.07, 1.1), f(.14, 1.)]
 def 分块(x0, x1, w=12): n = max(3, round((x1 - x0) / w)); e = [round(x0 + (x1 - x0) * k / n) for k in range(n + 1)]; return [[a, b] for a, b in zip(e, e[1:])]
 def 抄台(名, a, ax, ay, P, th, T, soft=1., 板=None, 底=()):
-    """木台、棚顶最上面那几行抄一份出来让它沉。原来的留着，只把头两行换成再上面一行，沉下去时不露缝。
+    """木台、棚顶最上面那几行抄一份出来让它沉。原来的留着，只把头几行换成再上面一行，沉下去时不露缝。
     P 是走线 [(x,y),…]；a 是要抠的那张（改在上头），底 是压在它底下、也要一起抠的几张 [(图, x0, y0)…]。"""
     x0, x1 = round(P[0][0]), round(P[-1][0]); xs = np.arange(x0, x1); ys = np.round(np.interp(xs, *zip(*P))).astype(int); y0, y1 = ys.min(), ys.max(); g = np.zeros((y1 - y0 + th, x1 - x0, 4), np.uint8)
+    深 = min(3 if soft <= 1 else 4, th)                                                   # 能沉多深就清几行，不然沉下去时上头会剩一条悬着的边
     for i, y in enumerate(ys):
         c = a[y - ay:y - ay + th, x0 + i - ax].copy(); g[y - y0:y - y0 + len(c), i] = c
         for q, qx, qy in ((a, ax, ay), *底):
-            if 0 <= x0 + i - qx < q.shape[1] and 0 < y - qy < q.shape[0] - 2: u = q[y - qy - 1, x0 + i - qx].copy(); q[y - qy:y - qy + 2, x0 + i - qx] = u if u[3] else 0
+            if 0 <= x0 + i - qx < q.shape[1] and 0 <= y - qy < q.shape[0] - 2: u = q[y - qy - 1, x0 + i - qx].copy() if y > qy else np.zeros(4, np.uint8); q[y - qy:y - qy + 深, x0 + i - qx] = u if u[3] else 0
     o = dict(type='deck', name=名, y=int(y0), x0=x0, x1=x1, planks=板 or 分块(x0, x1), deck=T.放(g), deck_top=0)
     if soft != 1: o['soft'] = soft
     if y1 > y0: o['line'] = [[float(p[0]), float(p[1])] for p in P]

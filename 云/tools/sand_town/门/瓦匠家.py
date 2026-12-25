@@ -1,7 +1,7 @@
 """瓦匠家的木门：门洞 23×38，门框是泥抹的，框边嵌三片瓦，门槛是立着码的旧瓦。出 前墙（洞空出来）、洞影、门扇五格"""
 import sys; from pathlib import Path
 H=Path(__file__).resolve().parent; sys.path.insert(0,str(H)); from 门画 import *
-R=H.parents[3]; SRC=R/'cloud_steam/art/newlook/areas/sand_huaishu/houses/yan/前墙.png'; OUT=R/'云/art/sand_town/门/瓦匠家'
+R=H.parents[3]; SRC=R/'云/art/sand_town/门/原墙/sand_huaishu_yan.png'; OUT=R/'云/art/sand_town/门/瓦匠家'
 X0,X1,Y0,Y1=43,66,164,202                                 # 门洞（右下不含），前墙图里的坐标
 def 做():
     a=np.array(Image.open(SRC).convert('RGBA')); h,w=a.shape[:2]; r=rnd(7)

@@ -57,6 +57,10 @@ class Reel:
         return s.seen[k]
 
     def save(s, seqs):
+        trim = [c.getbbox() or (0, 0, 1, 1) for c in s.cells]; s.cells = [c.crop(b) for c, b in zip(s.cells, trim)]      # 四边空的裁掉，摆的位置跟着挪
+        for f in s.frames:
+            for q in f.values():
+                for i in range(0, len(q), 3): q[i + 1] += trim[q[i]][0]; q[i + 2] += trim[q[i]][1]
         x = y = h = 0; at = [None] * len(s.cells); W = max(256, max(c.width for c in s.cells))
         for i in sorted(range(len(s.cells)), key=lambda i: (-s.cells[i].height, -s.cells[i].width)):
             c = s.cells[i]
@@ -67,6 +71,9 @@ class Reel:
         OUT.mkdir(parents=True, exist_ok=True); BOOK.mkdir(parents=True, exist_ok=True)
         p = OUT / f"{s.flag}.png"
         if not p.exists() or pic(p).tobytes() != sheet.tobytes() or pic(p).size != sheet.size: sheet.save(p, optimize=True)
+        ends = [(q[i + 1], q[i + 2], q[i + 1] + s.cells[q[i]].width, q[i + 2] + s.cells[q[i]].height) for f in s.frames for q in f.values() for i in range(0, len(q), 3)]
+        s.more["box"] = [min(e[0] for e in ends), min(e[1] for e in ends), max(e[2] for e in ends), max(e[3] for e in ends)]      # 走到离它多近开始读图
+        for k in ("go", "no"): assert seqs[k]                          # 两头接得上：放完就是打通以后的样子
         zs = [z for z in ("upper", "lower", "main", "gou", "top") if any(z in f for f in s.frames)]
         book = dict(pic=f"res://art/newlook/locks/{s.flag}.png", ms=MS, cells=at, cue=s.cue, **seqs, layers=zs, frames=[[f.get(z, []) for z in zs] for f in s.frames])
         (BOOK / f"{s.flag}.json").write_text(json.dumps(book, ensure_ascii=False, separators=(",", ":")) + "\n")
@@ -336,7 +343,7 @@ def old_tunnel():
     spin = {(i, d): r.cell(turn(im, d)) for i, im in enumerate(logs_im) for d in range(-90, 91, 6)}
     def stick(i, x, y, d):                              # x y = 木头正中
         im = r.cells[spin[(i, max(min(int(round(d / 6.0)) * 6, 90), -90))]]; return ("top", spin[(i, max(min(int(round(d / 6.0)) * 6, 90), -90))], x - im.width / 2, y - im.height / 2)
-    prop0 = [(0, 3277, 604, 36), (1, 3291, 610, 6), (2, 3298, 607, -30)]
+    prop0 = [(0, 3277, 604, 36), (1, 3291, 610, 6), (2, 3288, 605, 21)]
     z = "lower"; draw = lambda c, x, y: (z, c[3], x - c[2], y - c[2] * .8)
     shut = [r.frame([draw(c, c[0], c[1]) for c in clods] + [stick(*q) for q in prop0])]
     bits, dust = Bits(r, "top", SOIL + [(178, 116, 90)], 3), Dust(r, "top", SHADE, 3)
@@ -379,9 +386,9 @@ def old_tunnel():
                     if s["stay"] is None and rng.random() < .05: dust.puff(t, s["x"], f + 2, 1, 5, s["vx"] * .4, 24, 1)
             it.append(draw(c, s["x"], s["y"]))
         pull = ease(t / .4); fall = max(t - .4, 0)
-        lx, ly = 3291 + 17 * pull, 610 + 5 * pull; ld = 6 + 24 * pull; ld = min(ld + 230 * fall * fall * 2, 90); ly = min(ly + 260 * fall * fall, float(FLOOR(lx)) - 3)
+        lx = 3291 + 17 * pull; ld = min(6 + 24 * pull + 460 * fall * fall, 90); ly = float(FLOOR(lx)) - 17 * math.cos(math.radians(ld)) - 3.5 * math.sin(math.radians(ld)) - 1
         other = ease((t - 1.3) / .5); slide = 10 * other
-        sticks = [stick(0, 3277 - 43 * ease((t - 1.35) / .55), 604 + 8 * other, 36 - 30 * other), stick(2, 3298 - 56 * ease((t - 1.45) / .6), 607 + 2 * other, -30 + 18 * other), stick(1, lx - 0, ly, ld)]
+        sticks = [stick(0, 3277 - 43 * ease((t - 1.35) / .55), 604 + 8 * other, 36 - 30 * other), stick(2, 3288 - 46 * ease((t - 1.45) / .6), 605 + 4 * other, 21 - 33 * other), stick(1, lx - 0, ly, ld)]
         go.append(r.frame(it + sticks + dust.at(t) + bits.at(t))); t += DT
         if t > 3.2 and all(s["rest"] or s["x"] > 3560 for s in S) and not dust.at(t): break
     r.cue += [[0, "tools_clink"], [12, "wood_knock"], [30, "pat"], [36, "pat"], [44, "pat"]]; r.more = dict(look=[3350, 650])
@@ -403,27 +410,31 @@ def well_lid():
         w = np.zeros((7, 7, 4), np.uint8); Y, Z = np.mgrid[-3:4, -3:4]; m = Y * Y + Z * Z <= 11; w[m] = (60, 34, 28, 255); w[(Y * Y + Z * Z <= 11) & (Y * Y + Z * Z > 5)] = (112, 72, 50, 255)
         spoke = np.abs(np.sin(k * math.pi / 4) * Z - np.cos(k * math.pi / 4) * Y) < .7; w[m & spoke] = (170, 118, 80, 255); w[3, 3] = (40, 22, 18, 255); wheel.append(r.cell(w))
     # 井身里那道光：盖着的时候暗下去，板缝里漏一线
-    cliff = np.array(pic(SRC.parent / "暗渠/sand_qu_s2/cliff.png")); CX, CY = 1840, -1960; x0, x1, y0, y1 = 2928, 2953, -1572, -1441
+    cliff = np.array(pic(SRC.parent / "暗渠/sand_qu_s2/cliff.png")); CX, CY = 1840, -1960; x0, x1, y0, y1 = 2928, 2953, -1572, -1396; cliff = np.vstack([cliff[:560], np.array(pic(SRC.parent / "暗渠/sand_qu_x2/cliff.png"))[:40]])      # 井身的底在下面那块里
     shaft = cliff[y0 - CY:y1 - CY, x0 - CX:x1 - CX].copy(); lit = shaft[..., :3].astype(float).sum(2) > 430
-    dim = shaft.copy(); dim[..., :3] = (shaft[..., :3] * np.array([.34, .27, .26])).astype(np.uint8); Y, Z = np.mgrid[0:shaft.shape[0], 0:shaft.shape[1]]
-    slit = lit & ((Z == 5) | (Z == 18)); dim[slit, :3] = (shaft[slit, :3] * (.86 - .4 * (Y[slit] / shaft.shape[0]))[:, None]).astype(np.uint8)
+    dim = shaft.copy(); dim[..., :3] = (shaft[..., :3] * np.array([.56, .46, .42])).astype(np.uint8); Y, Z = np.mgrid[0:shaft.shape[0], 0:shaft.shape[1]]
+    slit = lit & ((Z == 5) | (Z == 18)); dim[slit, :3] = (shaft[slit, :3] * (1.0 - .12 * (Y[slit] / shaft.shape[0]))[:, None]).astype(np.uint8)
     strips = [(x0 + k, r.cell(Image.fromarray(dim[:, k:k + 2]))) for k in range(0, dim.shape[1], 2)]
     ground = lambda x: float(np.interp(x, [2836, 2904, 2980, 3040], [-1545.9, -1575.5, -1575.5, -1547.5]))
+    raw = lambda c: r.cells[c]
+    def unit(cup, spin, deg):                           # 盖子、轮子、桌子、茶壶拼成一件，绕右轮着地的那一点歪
+        im = Image.new("RGBA", (90, 70)); x, y = 14, 50
+        for c, px, py in ((lid, x - 3, y - 6), (wheel[spin % 4], x + 4, y - 7), (wheel[spin % 4], x + 29, y - 7), (desk, x, y - 5 - H), (pot, x + cup, y - 12 - H + 0)): im.alpha_composite(raw(c), (px, py))
+        return r.cell(im.rotate(deg, Image.NEAREST, center=(x + 32, y)) if deg else im)
     def look(dx, hop=0, cup=0, spin=0, gap=0):
-        x = X + dx; edge = X + dx + 43; yl, yr = ground(x + 9), ground(x + 32); y = min(yl, yr, TOP + 0) if dx > -14 else (yl + yr) / 2; tilt = yl - yr if dx <= -14 else 0
+        x = X + dx; edge = x + 43; yl, yr = ground(x + 7), ground(x + 32); deg = int(round(math.degrees(math.atan2(yl - yr, 25)) / 2.0)) * 2
         it = [("upper", c, sx, y0) for sx, c in strips if sx + 1 < edge and sx + 2 > x and not (gap and 3 < (sx - x0) < 21)]
-        base = TOP - 5 - 6 if dx > -14 else (yl + yr) / 2 - 6
-        return it + [("main", lid, x - 3, (TOP - 5 if dx > -14 else (yl + yr) / 2 - 5) - hop - gap)] + [("main", wheel[int(spin) % 4], x + 4, base - 1 - hop + (tilt / 2 if tilt else 0)), ("main", wheel[int(spin) % 4], x + 29, base - 1 - hop - (tilt / 2 if tilt else 0)), ("main", desk, x, base - H + 1 - hop), ("main", pot, x + cup, base - H - 6 - hop - (1 if cup else 0))]
+        return it + [("main", unit(cup, int(spin), deg), x - 14, yr - 50 - hop - gap)]
     dust, bits = Dust(r, "main", SAND, 6), Bits(r, "main", [(178, 116, 90), (120, 74, 58)], 6)
     shut = [r.frame(look(0))]
     no = []; bits.drop(.1, 2940, -1568, 9, -1450, 9)
     for k in span(1.0): t = k * DT; no.append(r.frame(look(0, 0, rnd(4 * math.exp(-3 * t) * math.sin(math.tau * 1.7 * t)), 0, 2 if .08 < t < .3 else 0) + bits.at(t)))
     go, t = [], 0.0; W = 2.0
     while t < W + .8:
-        k = ease(t / W); wob = math.sin(t * 23) * (1 if t < W else math.exp(-9 * (t - W))); dx = -46 * k - (2 * math.sin(math.tau * 2.2 * (t - W)) * math.exp(-6 * (t - W)) if t > W else 0)
+        k = ease(t / W); wob = math.sin(t * 23) * (1 if t < W else math.exp(-9 * (t - W))); dx = -36 * k - (2 * math.sin(math.tau * 2.2 * (t - W)) * math.exp(-6 * (t - W)) if t > W else 0)
         if .15 < t < W and int(t / DT) % 3 == 0: dust.puff(t, X + dx + 8, ground(X + dx + 8), 1, 4, 16, 14, 2); dust.puff(t, X + dx + 33, ground(X + dx + 33), 1, 4, 16, 14, 2)
         go.append(r.frame(look(dx, 1 if t < W and int(t * 9) % 4 == 0 else 0, 1 if wob > .5 else -1 if wob < -.5 else 0, -dx / 3.5) + dust.at(t))); t += DT
-    go.append(r.frame(look(-46, 0, 0, 13))); r.cue += [[0, "chair_drag"], [18, "wire_scrape"], [58, "tools_clink"]]
+    go.append(r.frame(look(-36, 0, 0, 10))); r.cue += [[0, "chair_drag"], [18, "wire_scrape"], [58, "tools_clink"]]
     r.more = dict(look_no=[2940, -1500]); return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
 
 
@@ -491,22 +502,34 @@ def top_bridge():
             while j < e and rnd(c[j] + dy(x0 + j)) == y and j - i < 24: j += 1
             out.append((z, r.cell(im.crop((i, 0, j, im.height))), x0 + i + ox, y + top + oy)); i = j
         return out
-    n = len(b["planks"]); plank = [deck.crop((p[0] - x0, 0, p[1] - x0, 20)).crop((0, 0, p[1] - p[0], 9)) for p in b["planks"]]; flips = [[r.cell(turn(p, a)) for a in (0, 22, 45, 68, 90)] for p in plank]
+    n = len(b["planks"]); plank = [deck.crop((p[0] - x0, 0, p[1] - x0, 20)).crop((0, 0, p[1] - p[0], 9)) for p in b["planks"]]; dot = r.cell(np.full((1, 1, 4), (*bytes.fromhex(b["ink"][0][1:]), 255), np.uint8))
+    def upright(p, j):                                      # 竖着挂的板：亮的那条边转到侧面去了，露出来的是木头面，一块深一块浅，才分得出一块块
+        a = np.array(p)[2:].copy(); a[..., :3] = np.clip(a[..., :3] * (1.0, 1.5, .8, 1.25)[j % 4], 0, 255); a[a[..., 3] > 0, 3] = 255; q = np.array(turn(Image.fromarray(a), 90)); q[0][q[0][:, 3] > 0, :3] = (196, 170, 118); return Image.fromarray(q)
+    flips = [[r.cell(turn(p, a)) for a in (0, 22, 45, 68)] + [r.cell(upright(p, j))] for j, p in enumerate(plank)]
     ink = r.cell(np.full((4, 1, 4), (*bytes.fromhex(b["ink"][0][1:]), 255), np.uint8)); knot = r.cell(np.full((3, 3, 4), (*bytes.fromhex(b["ink"][1][1:]), 255), np.uint8))
+    wrap = {(X + i, Y, min(8, w - i), h): r.cell(cut([X + i, Y, min(8, w - i), h])) for X, Y, w, h in (g["cell"] for g in b["wraps"]) for i in range(0, w, 8)}
     stack = [x1 - 8 - (n - 1 - j) * 1.15 for j in range(n)]; head = stack[0]
     legs = pic(ROOT / "art/newlook/lianggou/绞盘架.png").crop((0, 114, 40, 166)); legs = r.cell(legs.crop(legs.getbbox())); wh = pic(ROOT / "art/newlook/lianggou/绞盘轮.png"); wheel = [r.cell(wh.crop((0, 59 * k, 59, 59 * k + 59))) for k in range(8)]
     WX, WY = 7886, -2429; lw, lh = r.cells[legs].size; hub = WY - lh + 4
-    winch = lambda k, slack=0.0: [("main", legs, WX - lw / 2, WY - lh), ("main", wheel[int(k) % 8], WX - 29, hub - 29)] + [("main", cord, WX + 20 + (slack * math.sin(q / 9.0) if slack else 0), hub - 6 - q * 6) for q in range(97)]
+    winch = lambda k, slack=0.0: [("main", legs, WX - lw / 2, WY - lh), ("main", wheel[int(k) % 8], WX - 29, hub - 29)] + [("main", cord, WX + 20 + (slack * math.sin(q / 9.0) if slack else 0), hub - 6 - q * 6) for q in range(int((hub - 6 - tied) / 6) + 1)] + [("main", loop, WX + 18, tied - 3)]
+    tied = rnd(b["rope_c"][WX + 20 - ox - x0]) + oy + 3; loop = r.cell(np.array([[(0, 0, 0, 0)] + [(170, 128, 80, 255)] * 3 + [(0, 0, 0, 0)], [(170, 128, 80, 255), (104, 72, 46, 255), (170, 128, 80, 255), (104, 72, 46, 255), (170, 128, 80, 255)], [(170, 128, 80, 255), (104, 72, 46, 255), (104, 72, 46, 255), (104, 72, 46, 255), (170, 128, 80, 255)], [(104, 72, 46, 255)] * 5, [(0, 0, 0, 0), (170, 128, 80, 255), (170, 128, 80, 255), (104, 72, 46, 255), (0, 0, 0, 0)]], np.uint8))      # 绞盘绳拴在大绳上，打个结
     cord = r.cell(np.array([[(170, 128, 80, 255)], [(170, 128, 80, 255)], [(104, 72, 46, 255)], [(170, 128, 80, 255)], [(170, 128, 80, 255)], [(104, 72, 46, 255)]], np.uint8))
     def look(F, dy=lambda x: 0.0, west=x0, wild=0.0):
         """F：最前头那块板跑到哪了。west：再往西的不写（镜头看不见）"""
-        it = runs(rope, b["rope_c"], b["rope_top"], max(int(west) - x0, 0), x1 - x0, dy); back, front = [], []
+        it = runs(rope, b["rope_c"], b["rope_top"], max(int(west) - x0, 0), x1 - x0 + 1, dy); back, front = [], []
         shown = max(F, west)
         if F < head - 4:
-            back += runs(rail, b["rail_c"], b["rail_top"], int(shown) - x0, x1 - x0, lambda x: dy(x) * .6)
+            back += runs(rail, b["rail_c"], b["rail_top"], int(shown) - x0, x1 - x0 + 1, lambda x: dy(x) * .6)
             for g in b["hangers"]:
                 if g["x"] < shown + 4: continue
-                q = rnd(dy(g["x"]) * .6); back += [(z, ink, g["xs"][min(k, len(g["xs"]) - 1)] + ox, g["top"] + q + k + oy) for k in range(0, len(g["xs"]) - 3, 4)] + [(z, knot, g["knot"][0] + ox, g["knot"][1] + q + oy)]
+                q = rnd(dy(g["x"]) * .6); back += [(z, ink, g["xs"][min(k, len(g["xs"]) - 1)] + ox, g["top"] + q + k + oy) for k in range(0, len(g["xs"]) - 3, 4)] + [(z, dot, g["xs"][k] + ox, g["top"] + q + k + oy) for k in range(len(g["xs"]) // 4 * 4, len(g["xs"]))] + [(z, knot, g["knot"][0] + ox, g["knot"][1] + q + oy)]
+            for g in b["wraps"]:                             # 缠在扶手上的藤、挂着的辣椒：扶手拉到哪，它们跟到哪
+                X, Y, w, h = g["cell"]; gx = g["at"][0]; k = 0.6 if g["on"] == "rail" else 1.0
+                for i in range(0, w, 8):
+                    if gx + i >= shown + 6: back.append((z, wrap[(X + i, Y, min(8, w - i), h)], gx + i + ox, g["at"][1] + rnd(dy(gx + i) * k) + oy))
+        if F <= x0:                                          # 全落平了：照 hang.gd 停着的样子画，交过去的时候一个像素不跳
+            hang_ = [(z, r.cell(np.full((q, 1, 4), (*bytes.fromhex(b["ink"][0][1:]), 255), np.uint8)), g["x"] + c + ox, t + rnd(dy(g["x"])) + oy) for g in b["dangle"] for c, (t, q) in enumerate(zip(g["tops"], g["ns"])) if g["x"] >= west]
+            return back + it + runs(deck, b["deck_c"], b["deck_top"], max(int(west) - x0, 0), x1 - x0, dy) + hang_
         for j, p in enumerate(b["planks"]):
             lead = F + (p[0] - x0); x = max(min(stack[j], lead), p[0]) if F < head else stack[j]
             if x < west: continue
@@ -528,8 +551,8 @@ def top_bridge():
     while t < end + 1.5:
         a = t - end; dy = lambda x: 9.0 * math.exp(-2.6 * a) * math.sin(math.tau * 1.9 * a + (x1 - x) / 90) * math.sin(math.pi * min((x1 - x) / 420, .5)); last = t > end + .75
         go.append(r.frame((look(x0, dy, WEST) if t < end + 1.2 else look(x0, west=WEST)) + winch(9 + B * 30, 1.5) + dust.at(t) + bits.at(t))); t += DT
-    go.append(r.frame(winch(9 + B * 30, 1.5))); r.more["look"] = [7830, -2940]; r.more["look_from"] = .45
-    return r, dict(shut=shut, go=go, open=[go[-1]], no=no)
+    done = winch(9 + B * 30, 1.5); go.append(r.frame(look(x0) + done)); r.more["look"] = [7830, -2940]; r.more["look_from"] = .45
+    return r, dict(shut=shut, go=go, open=[r.frame(done)], no=no)
 
 
 # ---------------------------------------------------------------- 堵哪几条路，站在哪按
@@ -549,7 +572,7 @@ ROAD = dict(
 
 def main(only):
     more, p = {}, ROOT / "data/maps/sand_locks.json"
-    if p.exists(): more = {a["flag"]: {k: v for k, v in a.items() if k.startswith("look") or k == "hang"} for a in json.loads(p.read_text())["actions"]}
+    if p.exists(): more = {a["flag"]: {k: v for k, v in a.items() if k.startswith("look") or k in ("hang", "box")} for a in json.loads(p.read_text())["actions"]}
     for flag, do in DO.items():
         if only and flag not in only: continue
         reel, seqs = do(); reel.save(seqs); more[flag] = reel.more

@@ -1,7 +1,7 @@
 """面铺的布帘：两幅面口袋布，挂在一根去了皮的树枝上，底边缝进小石子坠着；沾着面粉。出 前墙、洞影、帘子七个样子（一幅左一幅右）"""
 import sys; from pathlib import Path
 H=Path(__file__).resolve().parent; sys.path.insert(0,str(H)); from 门画 import *
-R=H.parents[3]; SRC=R/'cloud_steam/art/newlook/areas/sand_huaishu/houses/mian/前墙.png'; OUT=R/'云/art/sand_town/门/面铺'
+R=H.parents[3]; SRC=R/'云/art/sand_town/门/原墙/sand_huaishu_mian.png'; OUT=R/'云/art/sand_town/门/面铺'
 X0,X1,Y0,Y1=152,175,124,160
 样子=((0,0),(.3,.5),(.68,1),(1,1),(.55,2.4),(.12,3),(0,-2.2),(0,1.2))      # (掀开几成, 底边整个往前荡几像素)：垂着、掀起三格、落下两格、荡回来两格
 def 一幅(w,h,s,荡,seed,左):

@@ -30,6 +30,7 @@ var slope := 0.0               # 脚下的坡（度），顺着面朝的方向�
 var locked := false            # true = 不听按键（躲藏变身、过场）
 var frozen := false            # true = 过场里，什么键都不听
 var lead := 0                  # 过场里自己往哪边走（走到摊前站好）：-1 左 1 右
+var duck := false              # true = 在摊前蹲着（stall_talk.gd）
 var carried := false           # true = 被警察拎着：不走物理，位置由 law.gd 写
 var carry_fn: Callable         # 被拖着的时候每帧叫一次：站哪、放哪一格（law.gd 的 _hold_on）
 var look: Node2D
@@ -91,7 +92,7 @@ func ground_slope() -> float:
 ## 现在在干什么，给外形挑动画用
 func motion() -> String:
 	if carried: return "hang"
-	if wind > 0.0: return "crouch"
+	if wind > 0.0 or duck and frozen: return "crouch"
 	match state:
 		"climb": return "climb" if held("up") or held("down") else "hang"
 		"air": return "jump" if velocity.y < 0.0 else "fall"

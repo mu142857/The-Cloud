@@ -30,6 +30,8 @@ const CROWD := preload("res://scripts/crowd.gd")
 const OPENS := preload("res://scripts/opens.gd")
 const TOUCH := preload("res://scripts/touch.gd")
 const GOU := preload("res://scripts/lianggou.gd")
+const HANG := preload("res://scripts/hang.gd")
+const HANGING := "res://art/newlook/踩上去会动/"      # 一区一个文件夹；没有的区就还是画死的
 const L_FLOOR := 1
 const L_WALL := 2
 const L_PLATFORM := 4
@@ -57,6 +59,7 @@ var unders: Array[Node2D] = []        # 底下黑的地方：光、水、木盆�
 var crowds: Array[Node2D] = []       # 街上的路人，只是背景，见 crowd.gd
 var touches: Array[Node2D] = []      # 草、松瓦、罐子对她的反应，见 touch.gd
 var gou: Node = null               # 凉沟里会动的、远处的崖、前景、菜筐，见 lianggou.gd。只有新画面有
+var hangs: Array[Node2D] = []         # 集市、暗渠、陶瓦镇踩上去会动的梯子、木台、挂铺、棚顶，见 hang.gd。凉沟的归 gou
 var main: Node   # 用来问 flag（allowed）
 
 static func v(p) -> Vector2:
@@ -82,6 +85,7 @@ func build(area_id: String, owner_main: Node) -> void:
 		add_child(stream.over)              # 排在房子后面加：同一层里压着房子
 		stream.no_front = _scenery.get("no_front", [])
 		if _scenery.has("wide"): stream.add_wides(_scenery.wide.filter(func(w): return not w.has("later") or "--later" in OS.get_cmdline_user_args()))
+	if stream and main.newlook: for region in ["集市", "暗渠", "陶瓦镇"]: _build_hang(region)
 	_build_geometry()
 	_build_columns()
 	_build_effects()
@@ -104,6 +108,20 @@ func build(area_id: String, owner_main: Node) -> void:
 		touches.append(TOUCH.new())
 		add_child(touches[-1])
 		touches[-1].build(self, path)
+
+## 踩上去会动的，按画在哪一层分成几个节点：cliff 崖和桥中间，main 桥那一层，front 棚架那一层
+func _build_hang(region: String) -> void:
+	if not FileAccess.file_exists(HANGING + region + "/件.json"): return
+	var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HANGING + region + "/件.json"))
+	for l: String in spec.layers:
+		var h := HANG.new()
+		h.name = "踩上去会动_%s_%s" % [region, l]
+		h.z_index = {"cliff": int(stream.z_of.cliff) + 1, "main": int(stream.z_of.main), "front": int(stream.z_of.main) + 5}[l]
+		h.set_meta("speed", Vector2.ONE)       # air.gd 看见这个就给地面那份光
+		h.set_meta("inside", false)
+		add_child(h)
+		h.build(self, HANGING + region, v(book.home_at) - v(spec.corner), l)
+		hangs.append(h)
 
 ## 大地图里整颗星球共用一套的远景：不跟着世界一起动、又不是前景的层
 func is_backdrop(spec: Dictionary) -> bool:

@@ -67,16 +67,46 @@ def near(im, r, u, v):
     x, y = r[0] + int(u * (r[2] - r[0])), r[1] + int(v * (r[3] - r[1])); d = 1 if u < .5 else -1
     while r[0] <= x < r[2] and im[y, x, 3] < 128: x += d
     return im[y, x] if r[0] <= x < r[2] else im[0, 0] * 0
+def cap(ball):
+    """缩成一团以后，哪些像素是帽子：每一列从最上头到最后一个蓝灰像素"""
+    c = ball[..., :3].astype(int); a = ball[..., 3] > 127; blue = a & (c[..., 2] >= c[..., 0] - 4) & (c[..., 2] > c[..., 1] + 4) & (np.arange(MH)[:, None] < 54); m = np.zeros((MH, MW), bool)
+    for x in range(FX - 16, FX + 17):
+        y = np.nonzero(blue[:, x])[0]
+        if len(y): m[:y[-1] + 1, x] = a[:y[-1] + 1, x] & ~((c[:y[-1] + 1, x, 0] > 200) & (np.arange(y[-1] + 1) > 43) | (c[:y[-1] + 1, x, 1] > c[:y[-1] + 1, x, 0] + 8))
+    return m
+def cracks(goal):
+    """罐子上的裂缝：比同一行周围暗一大截的像素。返回 (裂缝, 抹掉裂缝的罐子)"""
+    l = lum(goal[..., :3].astype(float)); a = goal[..., 3] > 127; k = np.zeros((MH, MW), bool); o = goal.copy()
+    for y in range(MH):
+        x = np.nonzero(a[y])[0]
+        for i in x[1:-1]:
+            q = [j for j in x if 0 < abs(j - i) <= 4]; k[y, i] = l[y, i] < np.median(l[y, q]) - 26
+        for i in np.nonzero(k[y])[0]: o[y, i] = goal[y, x[~k[y, x]][abs(x[~k[y, x]] - i).argmin()]]
+    return k, o
+STEPS = 15
 def morph(ball, goal, seed):
-    A, B = ball[..., 3] > 127, goal[..., 3] > 127; sa, sb, ua, ub = sdf(A), sdf(B), box(A), box(B); skin = recolor(ball, ramp(goal), ramp(ball)); r = random.Random(seed); yy, xx = np.mgrid[:MH, :MW]; spot = np.full((MH, MW), 99.)
-    for gy in range(-1, MH // 7 + 2):
-        for gx in range(-1, MW // 7 + 2): spot = np.minimum(spot, np.hypot(xx - gx * 7 - r.uniform(0, 6), yy - gy * 7 - r.uniform(0, 6)) * r.uniform(.75, 1.5) / 6.5)
-    out = []
-    for t, c1, c2 in ((0, .42, 0), (.22, .85, 0), (.5, 9, .3), (.8, 9, .7)):
-        im = np.zeros((MH, MW, 4), np.uint8); l, rr, tp = lerp(ua[0], ub[0], t), lerp(ua[2], ub[2], t), lerp(ua[1], ub[1], t)
-        for y, x in np.argwhere((lerp(sa, sb, t) < 0) & (yy <= FY)):
-            u, v = clamp((x + .5 - l) / (rr - l), 0, .999), clamp((y + .5 - tp) / (FY + 1 - tp), 0, .999); c = near(goal, ub, u, v) if spot[y, x] < c2 else None
-            im[y, x] = c if c is not None and c[3] > 127 else near(skin if spot[y, x] < c1 else ball, ua, u, v)
+    """从下往上一圈圈变成陶：先是颜色，跟着是形状，罐身长上去把帽子顶起来，裂缝再从底下爬上来，帽子最后沉进罐口"""
+    hat = cap(ball); k, plain = cracks(goal); B = ball.copy(); B[hat] = 0; g = box(goal[..., 3] > 127); clay = ramp(plain); skin = recolor(B, clay, ramp(B)); brim = int(np.nonzero(hat)[0].max()); hx = np.nonzero(hat)[1]; gx = (g[0] + g[2] - 1) / 2; shift = rnd(gx - (hx.min() + hx.max()) / 2); wide = (g[2] - g[0]) / 2; out = []
+    for n in range(1, STEPS):
+        t = n / STEPS; im = np.zeros((MH, MW, 4), np.uint8); F = lerp(FY + 1, g[1], sm(0, .62, t)); done = F <= g[1] + 1; sink = sm(.62, 1, t)
+        for y in range(MH):                                       # 圈还没到的那一截：还是她，越靠近圈越收成罐子那么宽，颜色先变
+            x = np.nonzero(B[y, :, 3])[0]
+            if not len(x) or done: continue
+            q = np.nonzero(goal[y, :, 3])[0]; near_ = clamp(1 - (F - y) / 16, 0, 1) * clamp(t * 6, 0, 1); l, r = x[0], x[-1] + 1; l2, r2 = (lerp(l, q[0], near_), lerp(r, q[-1] + 1, near_)) if len(q) else (l, r)
+            for X in range(rnd(l2), rnd(r2)):
+                s = min(int(l + (X + .5 - l2) / (r2 - l2) * (r - l)), r - 1); c = (skin if F - y < 7 else B)[y, s]
+                if c[3]: im[y, X] = c
+        dy = min(0, rnd(F) - brim + 1) + rnd(sink * 20); ys, xs = np.nonzero(hat)
+        for y, x in zip(ys, xs):                                  # 帽子骑在长高的罐口上，最后沉进去：帽檐往里收，落到罐口以下的看不见
+            X = x + rnd(shift * sm(0, .5, t)); Y = y + dy
+            if sink > .05: X = rnd(gx + (X - gx) * min(1, lerp(1, .8, sink)))
+            if 0 <= Y < (g[1] if done else MH) and (sink <= .05 or abs(X - gx) < wide - 1): im[Y, X] = ball[y, x]
+        for y in range(g[1], g[3]):
+            for x in range(g[0], g[2]):
+                if goal[y, x, 3] < 128: continue
+                e = g[1] if done else F + 2.4 * (1 - ((x - gx) / wide) ** 2)
+                if y >= e: im[y, x] = goal[y, x] if k[y, x] and y > lerp(FY + 1, g[1], sm(.5, .85, t)) else plain[y, x]
+                elif y >= e - 2 and not done: im[y, x] = (*clay[4 if y >= e - 1 else 1], 255)      # 正在变的那一圈：湿的，上沿一道亮
         out.append(im)
     return out + [goal]
 def on(im):                                                          # 贴图放到变形用的画布上：脚底对齐

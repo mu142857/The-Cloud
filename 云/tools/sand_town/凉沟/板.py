@@ -61,9 +61,9 @@ def 拴桩(W, R, 朝, r, h=15):
     for k, y in enumerate((3, 4, 5, 6, 7)): [p.点(x, y, R[1] if k in (1, 3) else R[3] if x == 3 else R[2]) for x in range(1, 6)]
     p.点(5 if 朝 < 0 else 1, 8, R[2]); p.点(5 if 朝 < 0 else 1, 9, R[1])                                 # 结子底下露的绳头
     return p.a, (3, h)
-def 做梯(名, x, y0, y1, k, sd, W, R, T, 朝=1, 高=11, 宽=6):
+def 做梯(名, x, y0, y1, k, sd, W, R, T, 朝=1, 高=11, 宽=6, 样=''):
     """一架梯子，每架都不一样：两根杆子粗细弯直不同，横档长短、斜度、新旧不同，绑绳的、接过的各有几处。
-    k='木' 靠着的，k='绳' 吊着的。返回 件.json 里的那一项。"""
+    k='木' 靠着的，k='绳' 吊着的。样：'' 横档出头、绑绳的；'齐' 木方梯，横档卯在两根杆子里头，不出头；'竹' 竹子的，杆上有节，横档短。返回 件.json 里的那一项。"""
     r = np.random.RandomState(sd * 131 + int(x)); 顶 = y0 - 高 - 3; n = int(y1 - 顶); g = 小图(宽 * 2 + 13, n); mx = 宽 + 6; 绳 = k == '绳'; ph = r.uniform(0, 6, 4); 档 = []; 杆 = []
     for j, s in enumerate((-1, 1)):
         头 = int(r.uniform(0, 3.4)) if not 绳 else 3; 弯 = (lambda t, j=j: .7 * np.sin((t + ph[j] * 40) / 31) + .35 * np.sin(t / 13 + ph[j + 2])) if not 绳 else (lambda t: 0.)
@@ -78,21 +78,26 @@ def 做梯(名, x, y0, y1, k, sd, W, R, T, 朝=1, 高=11, 宽=6):
         if not 绳 and y1 - y0 > 90 and r.rand() < .55:                                              # 杆子断过，绑了一截新木头接上
             t0 = int(r.uniform(.3, .7) * n); [[g.点(cs[t] - 1 + i, t, W[5 if i == (0 if 朝 < 0 else 2) else 4]) for i in range(3)] for t in range(t0, t0 + 13)]
             for q in (t0 + 1, t0 + 3, t0 + 9, t0 + 11): [g.点(cs[q] - 2 + i, q + d, R[3 if d == 0 and i in (2, 3) else 2 - d]) for i in range(5) for d in range(2)]
+    if 样 == '竹':                                                                              # 竹节：一道暗、上头一道亮，两根杆错开
+        for j, cs in enumerate(杆):
+            t = int(r.uniform(9, 16))
+            while t < n - 3: [g.点(cs[t] - 1 + i, t, W[1]) for i in range(3)]; [g.点(cs[t] - 1 + i, t - 1, W[5 if i < 2 else 4]) for i in range(3)]; t += int(r.uniform(13, 18))
     y = y0 + 3.; 步 = []
-    while y < y1 - 4: 步.append(y); y += r.uniform(7.4, 9.4) if not 绳 else r.uniform(8.6, 10.2)
+    while y < y1 - 4: 步.append(y); y += r.uniform(8.7, 9.3) if 样 == '齐' else r.uniform(8.4, 9.8) if 样 else r.uniform(7.4, 9.4) if not 绳 else r.uniform(8.6, 10.2)
     新 = set(r.choice(len(步), max(1, len(步) // 8), replace=False).tolist()) if len(步) > 3 else set()
     for i, y in enumerate(步):
         t = int(round(y)) - 顶; a, b = 杆[0][min(t, n - 1)], 杆[1][min(t, n - 1)]; l, h = int(r.choice([2, 2, 3, 4])), int(r.choice([2, 2, 3, 4])); 斜 = int(r.choice([0, 0, 0, 1, -1])) if i else 0; th = int(r.choice([2, 3, 3])) if i else 3
+        if 样: l = h = -2 if 样 == '齐' else 1; th = 2 if i else 3; 斜 = 0 if r.rand() < .85 else 斜
         w = b - a + l + h + 1; q = 小图(w, th + 5); c = 5 if i in 新 else int(r.choice([3, 3, 4, 2])); 磨 = r.uniform(.3, .7)
         for u in range(w):
             d = 2 + (int(round(斜 * (u / w - .5) * 2)) if 斜 else 0); 亮 = abs(u / w - 磨) < .20                             # 中间踩亮了
             for v in range(th): q.点(u, d + v, W[int(np.clip((c + 1 + 亮 if v == 0 else c - 1 if v < th - 1 or th == 2 else c - 2), 1, 5))])
         for e in ((0, 0), (0, 1)) if r.rand() < .4 else (): q.a[2 + e[0], e[1] - 1 if e[1] else 0] = 0
-        绑 = r.rand() < (.95 if 绳 else .5)
-        for p, 有 in ((l, 绑), (l + b - a, 绑 if 绳 else r.rand() < .45)):                                        # 绑在杆子上的绳；没绑的露一个木钉
+        绑 = r.rand() < (.95 if 绳 else .5 if not 样 else .3 if 样 == '竹' else 0)
+        for p, 有 in ((l, 绑), (l + b - a, 绑 if 绳 or 样 else r.rand() < .45)):                                        # 绑在杆子上的绳；没绑的露一个木钉
             if 绳: [q.点(p - 1 + i_, v, R[3 if v == 1 and i_ == 1 else 2 if v < 3 else 1]) for v in range(1, th + 4) for i_ in range(4) if not (v in (1, th + 3) and i_ in (0, 3))]
             elif 有: [q.点(p - 2 + i_, v, R[2 if (i_ + v) % 3 else 3] if v < th + 1 else R[1]) for v in range(1, th + 2) for i_ in range(5) if abs(i_ - 2) < 2 or v in (2, 3)]
-            else: q.点(p, 2 + th // 2, W[1]); q.点(p, 2 + th // 2 - 1, W[4])
+            elif 样 != '齐': q.点(p, 2 + th // 2, W[1]); q.点(p, 2 + th // 2 - 1, W[4])
         档.append(dict(y=round(float(y), 2), at=[int(x - mx + a - l), int(顶 + t - 2)], cell=T.放(q.a)))
     return dict(type='ropeladder' if 绳 else 'lean', name=名, x=x, y0=y0, y1=y1, side=T.放(g.a), side_at=[int(x - mx), int(顶)], rungs=档)
 def 做桥(名, pts, sd, W, R, T, 朝=1, 扶=24, 桩=True, 弯=9, 新=None, 口子=None, 竖距=(15, 25), 桩高=5):

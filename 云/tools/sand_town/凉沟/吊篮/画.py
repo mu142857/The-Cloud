@@ -273,12 +273,32 @@ def goods(k=0, K=2):
 def cover(k, K):
     """草帘：平时卷着搭在筐背后的沿上；缩下去就拉过头顶盖住筐口。k=0 卷着，k=K-1 盖严。画在人前面、前帮后面。"""
     P = Pad(2618, 2216, 65, 34); X, Y = P.X, P.Y; u = k / (K - 1); cx, y0 = 2650, 2262; el = np.sqrt(np.clip(1 - ((X - cx) / 28)**2, 0, 1)); dip = 5 * sm(4, 24, cx - X); back = y0 - RIM + dip - OPEN * el; front = y0 - RIM + dip + OPEN * el
-    hump = 7.5 * np.exp(-((X - 2649) / 15)**2) * min(u * 1.4, 1)          # 底下蹲着一个人，顶起来一点
-    top = back - 1.5 - hump; bot = back + 1 + (front + 2.5 - back) * u; m = (np.abs(X - cx) <= 27.5) & (Y >= top) & (Y <= bot + .8 * np.sin(X * .9)) & (u > 0)
+    top = back - 1.5; bot = back + 1 + (front + 2.5 - back) * u; right = cx + 15.5 + 2.2 * np.sin(Y * .7) + .35 * (Y - y0 + 24)          # 右边盖不到头：压着半只口袋。人顶起来的包是另一件（帽包）
+    m = (X >= cx - 27.5) & (X <= right) & (Y >= top) & (Y <= bot + .8 * np.sin(X * .9)) & (u > 0)
     reed = np.floor((X - cx) / 2.6 + (Y - top) * .06); v = .46 + (N(reed * 3, Y * .15, 3, 3, 33) - .5) * .30 + .22 * (Y < top + 1.6) - .22 * sm(.2, 1, (Y - top) / np.maximum(bot - top, 1)); P.tone(m, np.clip(v, .05, .95), STRAW)
     for f in (.36, .74): z = m & (np.abs((Y - top) / np.maximum(bot - top, 1) - f) < .06 + .02 * (bot - top < 9)); P.tone(z, .50, ROPE)
-    r = 3.2 * (1 - u) + 1.2; ry = np.where(u > 0, bot, back - 1); z = (np.abs(X - cx) <= 24 - 2 * (1 - u)) & (np.abs(Y - ry) < r); P.tone(z, np.clip(.48 - .26 * (Y - ry) / r + (N(X, Y, 2.2, 6, 34) - .5) * .22, .05, .92), STRAW)
+    r = 3.2 * (1 - u) + 1.2; ry = np.where(u > 0, bot, back - 1); z = (X >= cx - 24 + 2 * (1 - u)) & (X <= right + 1) & (np.abs(Y - ry) < r); P.tone(z, np.clip(.48 - .26 * (Y - ry) / r + (N(X, Y, 2.2, 6, 34) - .5) * .22, .05, .92), STRAW)
     for s in (-12, 11): q = z & (np.abs(X - cx - s) < 1.4); P.tone(q, np.clip(.60 - .2 * (Y - ry) / r, 0, .95), ROPE)
+    return P
+
+
+def hump(k):
+    """草帘底下的帽子：顶起一个包。k：0 刚拉过来，1 盖严，2 掀开一条缝，3 眼睛看左，4 眼睛看右。原点 = 人站的那一列、筐底。"""
+    P = Pad(-18, -50, 37, 30); X, Y = P.X, P.Y; a = np.abs(X + .5 + .8 * np.sin(Y * .4)); h = (7.6 * (1 - sm(5.8, 9.6, a)) + 4.6 * (1 - sm(12.5, 16.5, a))) * (.86 if k == 0 else 1) - 1.0 * np.exp(-((X + 1) / 2)**2) ; top = -31.5 - h; m = (Y >= top) & (Y <= -24 + 1.5 * np.sin(X * .8)) & (a < 16.5)
+    reed = np.floor(X / 2.6 + (Y - top) * .06); v = .47 + (N(reed * 3 + 40, Y * .15, 2, 3, 33) - .5) * .26 - .035 * (np.abs((X / 2.6 + (Y - top) * .06) % 1) < .3) + .30 * (Y < top + 1.6) + .10 * sm(2, 9, X) * (Y < -33) - .24 * np.exp(-((Y + 33.6 - .012 * X * X) / 1.2)**2) * (a < 13) + .20 * np.exp(-((Y + 35.6 - .012 * X * X) / .9)**2) * (a > 6) * (a < 14) - .10 * sm(-34, -28, Y) * (a < 9)          # 帽檐把帘子撑开，檐底下陷进去一道
+    P.tone(m, np.clip(v, .06, .97), STRAW)
+    if k < 2: return P
+    o = 1. if k == 2 else 2.4; d = ((X + .5) / 7.6)**2 + ((Y + 29) / o)**2; P.put(d < 1, WOOD[0]); P.tone((d >= 1) & (((X + .5) / 8.6)**2 + ((Y + 29.6) / (o + 1.2))**2 < 1) & (Y < -29), .66 + .16 * (np.floor(X / 2.6) % 2), STRAW)
+    if k > 2:
+        for s in (-1, 1): x = s * 3.4 + (-1.4 if k == 3 else 1.4); q = (np.abs(X - x) < 1.1) & (np.abs(Y + 29) < 1.1); P.put(q, (240, 196, 92)); P.put(q & (Y > -29) & (X > x), (196, 132, 58))
+    return P
+
+
+def coat_tail():
+    """盖严了还夹在外头的一角大衣，搭在筐沿上。画在前帮前面。原点同上。"""
+    P = Pad(-14, -25, 14, 16); X, Y = P.X, P.Y; c = -7.5 + (Y + 21) * -.14; w = 4.2 - .22 * (Y + 21) + .7 * np.sin(Y * .9); m = (np.abs(X - c) < w) & (Y >= -21.5) & (Y < -11.5 + .5 * X * .4); G4 = [(12, 34, 38), (18, 48, 48), (28, 66, 58), (46, 92, 74), (104, 138, 98)]
+    f = np.sin((X - c) * 1.25 + Y * .16); i = np.where(f > .5, 3, np.where(f > -.35, 2, 1)); i = np.where(Y < -20, 4, i); i = np.where(np.roll(m, -1, 0) & m, i, 0)
+    for n, g in enumerate(G4): P.put(m & (i == n), g)
     return P
 
 
@@ -289,9 +309,9 @@ def yoke():
     lash(P, 2650, 2183, 8, 7, False, 3); m = P.a[..., 3] > 0; near = sum(np.roll(m, o, ax) for o, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1))); P.cut(m & (near < 2)); return P
 
 
-def ring():
-    """筐绳和横担的绳碰头的地方：一个铁环，粗绳穿过去打了结。中心就是绳圈。"""
-    P = Pad(-5, -7, 11, 13); d = np.hypot(P.X, P.Y); P.tone((d < 3.6) & (d > 1.7), np.where(P.Y < -1, .30, np.where(P.X > 1, .62, .16)), STONE); P.tone((np.abs(P.X) <= 2) & (P.Y >= -7) & (P.Y <= -2), .50 + .2 * (P.Y % 2), ROPE); P.line([(2, -5), (4, -2)], ROPE[6]); return P
+def ring(k=3):
+    """筐绳和横担的绳碰头的地方：一个铁环，粗绳穿过去打了结。中心就是绳圈。k：绳斜着，结顶上往旁边偏 k-3 像素。"""
+    P = Pad(-7, -7, 15, 13); lean = np.round((k - 3) * np.clip(-P.Y - 1, 0, 7) / 6); d = np.hypot(P.X, P.Y); P.tone((d < 3.6) & (d > 1.7), np.where(P.Y < -1, .30, np.where(P.X > 1, .62, .16)), STONE); P.tone((np.abs(P.X - lean) <= 2) & (P.Y >= -7) & (P.Y <= -2), .50 + .2 * (P.Y % 2), ROPE); P.line([(2, -5), (4, -2)], ROPE[6]); return P
 
 
 def jar():
@@ -437,10 +457,10 @@ def parts():
     B, F = frame(); T, U = trestle(); b, f = basket()
     for x, y, r in (G["s_drum"], G["s_far"]): cheeks(B, x, y, r, 2146, False); cheeks(F, x, y, r, 2146)
     for x, y, r in (G["j_drum"], G["j_far"]): cheeks(B, x, y, r, 2138, False); cheeks(F, x, y, r, 2138)
-    one = {"架后": B, "架前": F, "腿后": T, "腿前": U, "筐后": b, "筐前": f, "横担": yoke(), "罐": jar(), "兜": mat(), "陶管": spout(), "陶管上": spout_up(), "杆": pole(), "铁环": ring(), "左柱": left_post(), "铃架": bracket(), "斜绳结": stay_tie(), "板下绑绳": under_ties(), "护木": fender(), "绳盘": coil(), "花筐": planter()}; q = {}
+    one = {"架后": B, "架前": F, "腿后": T, "腿前": U, "筐后": b, "筐前": f, "横担": yoke(), "罐": jar(), "兜": mat(), "陶管": spout(), "陶管上": spout_up(), "杆": pole(), "左柱": left_post(), "铃架": bracket(), "斜绳结": stay_tie(), "板下绑绳": under_ties(), "护木": fender(), "绳盘": coil(), "花筐": planter()}; q = {}
     for k, p in one.items(): q[k] = dict(img=p.a, at=[p.x0, p.y0], size=[p.w, p.h], cells=1)
     for k, fs in {"轮6": [sheave(6, i, KS, 3) for i in range(KS)], "轮7": [sheave(7, i, KS, 4) for i in range(KS)], "鼓": [drum(i, KD) for i in range(KD)], "鼓后": [rim(i, KD) for i in range(KD)], "小轴": [spool(i, KD) for i in range(KD)], "靴": [shoe(i, KL) for i in range(KL)], "货": [goods(0), goods(1), greens(0), greens(1)], "席左": [wing(1, i, 21) for i in range(21)], "席右": [wing(-1, i, 21) for i in range(21)], "铃": [bell(i, 18) for i in range(18)], "拉手": [grip(i, 2) for i in range(2)],
-                 **{n: [wrap(*w, i) for i in range(7)] for n, w in {"绕上左": (6, 1, 180, 270), "绕上右": (6, 1, 270, 360), "绕下左": (6, 3, 180, 270), "绕下右": (7, 3, 270, 360), "绕罐": (6, 1, 0, 180), "绕鼓": (15, 3, 0, 215)}.items()}, "刹车": [lever(i, KL) for i in range(KL)], "草帘": [cover(i, KL) for i in range(KL)]}.items(): q[k] = dict(img=sheet(fs), at=[fs[0].x0, fs[0].y0], size=[fs[0].w, fs[0].h], cells=len(fs))
+                 **{n: [wrap(*w, i) for i in range(7)] for n, w in {"绕上左": (6, 1, 180, 270), "绕上右": (6, 1, 270, 360), "绕下左": (6, 3, 180, 270), "绕下右": (7, 3, 270, 360), "绕罐": (6, 1, 0, 180), "绕鼓": (15, 3, 0, 215)}.items()}, "刹车": [lever(i, KL) for i in range(KL)], "草帘": [cover(i, KL) for i in range(KL)], "帽包": [hump(i) for i in range(5)], "衣角": [coat_tail()], "铁环": [ring(i) for i in range(7)]}.items(): q[k] = dict(img=sheet(fs), at=[fs[0].x0, fs[0].y0], size=[fs[0].w, fs[0].h], cells=len(fs))
     return q
 
 

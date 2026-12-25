@@ -73,12 +73,13 @@ func _add_prop(spec: Dictionary, tag: String, dx: float) -> void:
 
 ## 写了 when 的小物件只在那几段有（摊子开着一张图、收了一张图）。main.set_part() 换一段时叫 set_part()，换掉的图拿走，新的去读
 func _now(spec: Dictionary) -> bool:
+	if spec.has("stock") and area.main.eco and int(area.main.eco.has(spec.stock[0]).stock.get(spec.stock[1], 0)) < int(spec.stock[2]): return false      # 摊上少了一件，那一格就空着
 	return not spec.has("when") or area.main.part in spec.when
 
 func set_part() -> void:
 	for i in props.size():
 		var p: Dictionary = props[i]
-		if not p.spec.has("when") or p.off != _now(p.spec): continue
+		if not (p.spec.has("when") or p.spec.has("stock")) or p.off != _now(p.spec): continue
 		if not p.off and not p.gone: _lift(i)
 		p.off = not p.off
 		if p.off or p.gone or p.k < 0: continue

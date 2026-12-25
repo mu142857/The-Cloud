@@ -83,6 +83,7 @@ var up := 0.0                                    # 离筐底还有多高
 var upv := 0.0
 var crouch := 0.0                                # 缩了几成
 var cover := 0.0                                 # 草帘盖了几成
+var shut := 0.0                                  # 盖严了多久
 var wind := 0.0                                  # 起跳前蹲一下
 var pass_t := 0.0                                # 刚跳出来，这么久不再接她
 var was := -999.0                                # 上一步脚离筐底多高（负的 = 在上面）
@@ -438,6 +439,8 @@ func _ride(dt: float) -> void:
 	var old := cover
 	cover = clampf(cover + (dt if low and crouch > 0.5 else -dt) / float(r.hide), 0.0, 1.0)
 	if old == 0.0 and cover > 0.0: _say("拉草帘")
+	shut = shut + dt if cover >= 1.0 else 0.0
+	if low: rx = move_toward(rx, clampf(rx, r.tuck[0], r.tuck[1]), 40.0 * dt)      # 往中间缩，帘子才盖得住
 	if player.tapped("jump") and cover == 0.0 and wind <= 0.0: wind = 0.1
 	if wind > 0.0:
 		wind -= dt
@@ -491,7 +494,14 @@ func _hold() -> void:
 	if player.look.has_method("in_basket"): player.look.in_basket(low, lift_y)
 	elif player.look.has_method("_play"): player.look._play("jump_fall" if falling else "jump_crouch" if wind > 0.0 else "curl" if crouch > 0.3 else "idle", 0)
 
+## 盖严了：每隔几秒把帘子掀开一条缝，左右看一眼。返回帽包第几格
+func _peek() -> int:
+	var u := fmod(shut, float(r.peek[0])) - float(r.peek[1])
+	if u < 0.0 or u > 1.2: return 1
+	return 2 if u < 0.1 or u > 1.1 else 3 if u < 0.6 else 4
+
 func floor_y_drawn() -> float: return float(spot.floor) + roundf(s + b)
+func mid_drawn() -> float: return float(spot.x) + roundf(x)
 func _skew(q: float) -> float: return roundf(a * q / FRONT)
 
 # ---------------------------------------------------------------- 画。顺序和 tools/lift_paint.py 一样
@@ -604,7 +614,7 @@ func _draw_back() -> void:
 	_rope(line, 3)
 	for q in [-23.0, 23.0]: _rope(PackedVector2Array([Vector2(cx, ring), Vector2(cx + q, ring + 8.0 + _skew(q))]), 1)
 	for q in [-25.0, 25.0]: _rope(PackedVector2Array([Vector2(cx + q, ring + 11.0 + _skew(q)), Vector2(cx + q, fy - 26.0 + _skew(q))]), 1)
-	_cell(_back, "铁环", Vector2(cx - 5.0, ring - 7.0))
+	_cell(_back, "铁环", Vector2(cx - 7.0, ring - 7.0), clampi(roundi(-roundf(x) * 7.0 / maxf(ring - top.y, 1.0)), -3, 3) + 3)      # 绳斜，结也跟着斜
 	var move := _basket_move(fy)
 	_slant(_back, "筐后", move)
 	_slant(_back, "横担", move)
@@ -646,8 +656,12 @@ func _draw_front() -> void:
 	var fy := floor_y_drawn()
 	var move := _basket_move(fy)
 	var k := roundi(cover * (int(parts["草帘"].cells) - 1))
+	var most := int(parts["草帘"].cells) - 1
+	var hat := Vector2(mid_drawn() + roundf(rx), fy + _skew(rx))         # 帘子底下的人：跟着她站的地方走
 	if k > 0: _slant(_front, "草帘", move, k)
+	if k >= most - 1: _cell(_front, "帽包", hat + _at("帽包"), 0 if k < most else _peek())
 	_slant(_front, "筐前", move)
+	if k == most: _cell(_front, "衣角", hat + _at("衣角"))
 	for q in [-25.0, 25.0]:
 		var at := Vector2(float(spot.x) + roundf(x) + q - (1.0 if q > 0.0 else 0.0), fy - 28.0 + _skew(q) + (3.0 if q < 0.0 else 0.0))
 		_front.draw_rect(Rect2(at, Vector2(2, 4)), ROPE_LIT)

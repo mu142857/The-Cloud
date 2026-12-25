@@ -132,7 +132,9 @@ func _process(dt: float) -> void:
 		var h := int(b.frame[1])
 		s.region_rect = Rect2(int(a.frame) % int(b.cols) * w, int(a.frame) / int(b.cols) * h, w, h)
 		s.flip_h = a.facing < 0
-		s.position = Vector2(roundf(a.x) - (w - 1 - int(b.anchor[0]) if a.facing < 0 else int(b.anchor[0])), y - int(b.anchor[1]))
+		var low := Vector2.ZERO                     # 踩在木廊、挂铺上的跟着板子动
+		for hung: Node2D in area.hangs: if hung.busy: low += Vector2(hung.passer(s, at + Vector2(a.x, y), dt))
+		s.position = low + Vector2(roundf(a.x) - (w - 1 - int(b.anchor[0]) if a.facing < 0 else int(b.anchor[0])), y - int(b.anchor[1]))
 		s.modulate.a = 1.0
 		if off: s.modulate.a = _past(a.x, y) * a.fade
 		elif p.x1 != p.x0: s.modulate.a = _past(a.x, y)

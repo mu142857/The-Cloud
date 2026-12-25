@@ -5,7 +5,8 @@ extends Node2D
 ##
 ## 看见：站在光里不动，1.5 秒；在动（走、跳、蜷到一半、往外伸），0.35 秒；变好了，照多久都没事。离开光，1 秒慢慢忘掉。
 ## 照不到：写在 cover 里的两处（板桥底下、车棚底下）。灯画出来也是碰到那两处的顶就停。
-## 抓到：光收窄罩住她 → 提起来 → 蒙一层土色 → 放回上一个躲的地方（stops；一个都没到过就是 retry.first），2.5 秒内能走。偷来的不扣。它自己飞回刚才的地方接着巡。
+## 抓到：光收窄罩住她 → 提起来 → 蒙一层土色 → 放回上一个躲的地方（stops；一个都没到过就是 retry.first）→ 在她头顶再停 1.5 秒看这只罐子，按键只晃一下 → 灯灭 0.3 秒，亮着飞回去，路上照到动的照样抓。
+## 同一处连着被抓三次，第三次灯灭 2 秒，放她过去。偷来的不扣。数在 drone.json 的 retry，为什么这么定看设计稿。
 ##   放下来的时候她已经在变了，一按键就还原；只有板桥底下照不到，不用变。
 ## 位置只看 _t（这一趟走了几秒），她走远了它照样走，不用存。
 ##
@@ -24,7 +25,7 @@ const VIEW := Vector2(480, 270)
 const FAR := 760.0                             # 离这么远就什么都不画
 const BEAT := 0.05                             # 影子、沙、鸟多久重画一次
 const WING := [[-1, 0, 0, 0, -1], [0, 0, 0, 0, 0], [1, 0, 0, 0, 1], [0, 0, 0, 0, 0]]
-enum { FLY, GRAB, LIFT, LOWER, BACK }
+enum { FLY, GRAB, LIFT, LOWER, HOVER, BACK }
 
 var law: Node
 var main: Node
@@ -59,6 +60,12 @@ var _back := -1.0                              # 鸟往回飞几秒了
 var _rest := 9.0                               # 鸟落下来歇了几秒
 var _aside := 0.0                              # 机身比灯照的地方偏多少
 var _sunk := 0.0
+var _dark := 0.3                               # 放开她以后灯灭几秒，这段时间不看人
+var _same := [-9, 0]                           # 在哪个躲的地方、连着被抓几次
+var _jolt := 9.0                               # 头顶停着的时候她按了键：过去几秒
+var _tilted: Sprite2D                          # 正歪着的那张图，和它本来放哪
+var _seat := Vector2.ZERO
+var _tip := 1.0                                # 罐子往哪边歪；0 = 原地蹦一下
 var _lid := 0                                  # 眼睛眯几像素
 var _stop := -1                                # 她到过的最后一个躲的地方，stops 里第几个
 var _shook: Sprite2D                           # 正在抖的那张伪装
@@ -156,7 +163,7 @@ func _exit_tree() -> void:
 	if not is_instance_valid(main): return
 	if is_instance_valid(main.air): main.air.press_to(0.0)
 	if is_instance_valid(main.air): main.air.hush = 0.0
-	if state in [GRAB, LIFT, LOWER]: _free_her()
+	if state in [GRAB, LIFT, LOWER, HOVER]: _free_her()
 
 # ================================================================ 飞到哪
 ## 这一趟第 t 秒：[镇坐标 x, 往哪边]。两头慢慢停、慢慢起步
@@ -215,7 +222,7 @@ static func _soft(k: float) -> float:
 # ================================================================ 看见她
 ## 站在 feet（世界坐标）会不会被照到
 func lit(feet: Vector2) -> bool:
-	if _power < 0.9 or state != FLY: return false
+	if _power < 0.9 or not state in [FLY, BACK]: return false
 	var p := feet - home
 	var fall := (p.y - (at.y - home.y)) / maxf(land(at.x) - at.y, 1.0)
 	if fall <= 0.0 or fall > 1.4: return false
@@ -249,6 +256,11 @@ func _take() -> void:
 	p.frozen = true
 	p.carried = true
 	p.carry_fn = Callable()
+	_same = [_stop, _same[1] + 1 if _same[0] == _stop else 1]
+	_dark = float(rule.retry.dark)
+	if _same[1] >= int(rule.retry.mercy):
+		_dark = float(rule.retry.mercy_dark)
+		_same[1] = 0
 	_from = p.position
 	_off0 = _off
 	_go(GRAB)
@@ -273,7 +285,7 @@ func _free_her() -> void:
 		main.fade.modulate.a = 0.0
 		main.fade.color = _black
 
-## 加起来 2.1 秒：罩住 0.35、提起来 0.75、放下 1.0
+## 加起来 3.6 秒：罩住 0.35、提起来 0.75、放下 1.0、头顶停着看 1.5
 func _carry(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	_st += dt
@@ -308,8 +320,23 @@ func _carry(dt: float) -> void:
 			_off = _from.x - line
 			p.position = _from + Vector2(sin((1.0 - k) * 6.0) * 1.5 * (1.0 - k), -70.0 * (1.0 - k) - 0.5)
 			main.fade.modulate.a = 1.0 - _soft(_st / 0.45)
-			_power = 1.0 - _soft((_st - 0.8) / 0.2)
 			if _st >= 1.0:
+				main.fade.modulate.a = 0.0
+				main.fade.color = _black
+				p.position = _from + Vector2(0, -0.5)
+				_jolt = 9.0
+				_go(HOVER)
+		HOVER:
+			_off = _from.x - line
+			_jolt += dt
+			for a in ["left", "right", "up", "down", "jump", "hide"]:
+				if _jolt < 0.2 or not p._tapped(a): continue
+				_jolt = 0.0
+				_tip = -1.0 if a == "left" else 1.0 if a == "right" else 0.0
+				law.sfx("cup_clink")
+			var hop := -5.0 * sin(PI * minf(_jolt / 0.24, 1.0)) if _tip == 0.0 else 0.0
+			p.position = _from + Vector2(0, hop - 0.5)
+			if _st >= float(rule.retry.hover):
 				_free_her()
 				if _under_bridge(_stop) or p.look.hide_state() == p.look.FREE:
 					p.place(_from + Vector2(0, -0.5))
@@ -321,20 +348,20 @@ func _carry(dt: float) -> void:
 					p.on_path = -1
 					p.stood = -1
 					p.locked = true
-				law.truce = maxf(law.truce, 2.0)
+				law.truce = maxf(law.truce, _dark)
 				_off0 = _off
 				_go(BACK)
 				return
 	p.look.tick(dt)
 
-## 关着灯飞回刚才的地方，快到了再开
+## 灯灭一下，亮着飞回刚才的地方
 func _home(dt: float) -> void:
 	_st += dt
-	var sec := maxf(absf(_off0) / 240.0, 1.4)
+	var sec := maxf(absf(_off0) / float(rule.retry.home_speed), float(rule.retry.home_min))
 	_off = _off0 * (1.0 - _soft(_st / sec))
 	_low = float(rule.light_w) / 2.0
-	_power = _soft((_st - sec) / 0.6)
-	if _st >= sec + 0.6:
+	_power = maxf(1.0 - _soft(_st / 0.08), _soft((_st - _dark + 0.12) / 0.12))
+	if _st >= maxf(sec, _dark):
 		_off = 0.0
 		_power = 1.0
 		_go(FLY)
@@ -344,8 +371,10 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	if state in [FLY, BACK]: _t += dt                      # 提着她的时候这一趟先停着
 	if state == FLY: _watch(dt)
-	elif state == BACK: _home(dt)
-	if state in [GRAB, LIFT, LOWER]: _carry(dt)
+	elif state == BACK:
+		_home(dt)
+		_watch(dt)
+	if state in [GRAB, LIFT, LOWER, HOVER]: _carry(dt)
 	_heave(dt)
 	_place()
 	var v := (eye.x - _was) / maxf(dt, 0.001)
@@ -530,8 +559,9 @@ func _sow() -> void:
 func _shiver() -> void:
 	var look: Node2D = main.player.look
 	var fake: Sprite2D = look.get("_fake") as Sprite2D
-	var on: bool = fake != null and state == FLY and look.disguised() and lit(main.player.feet())
+	var on: bool = fake != null and state in [FLY, HOVER, BACK] and look.disguised() and (state == HOVER or lit(main.player.feet()))
 	var beat := floorf(_clock / 0.1)
+	_totter(fake if on and state == HOVER else null)
 	if on:
 		_shook = fake
 		fake.offset.x = (1.0 if _h(beat) > 0.5 else -1.0) if _h(beat + 0.3) < float(spec["先后"]["抖"]) else 0.0
@@ -539,12 +569,31 @@ func _shiver() -> void:
 		_shook.offset.x = 0.0
 		_shook = null
 
+## 头顶停着的时候按了键：罐子踮着底边，左一下右一下晃，越晃越小，自己站稳。只歪样子，不还原
+func _totter(fake: Sprite2D) -> void:
+	if fake == null:
+		if is_instance_valid(_tilted):
+			_tilted.position = _seat
+			_tilted.rotation = 0.0
+		_tilted = null
+		return
+	if _tilted != fake:
+		_tilted = fake
+		_seat = fake.position
+	var a := 0.0
+	if _jolt < 1.1: a = (_tip * 0.26 if _tip != 0.0 else 0.09) * exp(-3.2 * _jolt) * sin(14.0 * _jolt)
+	var foot := Vector2(5.0 * signf(a), 0.0)                  # 往哪边歪就踮着哪边的底
+	fake.rotation = a
+	fake.position = foot + (_seat - foot).rotated(a)
+
 ## 她变成的东西的亮边，盖在人那一层上头一点
 func _draw_rim() -> void:
 	var look: Node2D = main.player.look
 	var fake: Sprite2D = look.get("_fake") as Sprite2D
 	if press < 0.35 or fake == null or fake.texture == null or not fake.is_visible_in_tree() or not look.disguised(): return
-	_rim.draw_texture(fake.texture, (fake.global_position + fake.offset).round())
+	_rim.draw_set_transform((fake.global_position + fake.offset).round(), fake.rotation)
+	_rim.draw_texture(fake.texture, Vector2.ZERO)
+	_rim.draw_set_transform(Vector2.ZERO)
 
 ## 歇着的鸟：它一进 520 像素就全飞了，背着它飞；它走了，颜色和布都回来以后，再从同一边滑回来落下。刚落下、它还在远处晃，先不理
 func _scare(dt: float) -> void:
@@ -599,7 +648,7 @@ func _draw_eye() -> void:
 		var w: Dictionary = wires[i]
 		for j in int(w["长"]): _eye.draw_rect(Rect2(float(w.x) + roundf(_lag * pow(j / 10.0, 1.5) + sin(_clock * 2.1 + i) * j / 16.0), float(w.y) + j, 1, 1), hue["深"])
 	var e: Dictionary = b["眼"]
-	var hot := clampf(seen, 0.0, 1.0) if state == FLY else 1.0 if state == GRAB else 0.0
+	var hot := clampf(seen, 0.0, 1.0) if state in [FLY, BACK] else 1.0 if state == GRAB else 0.0
 	var bright := 0.35 + 0.65 * _power
 	for q in [[0, "深"], [2, "圈"], [4, "眼暗"], [5, "眼"]]:
 		var r := int(e.r) - int(q[0])
@@ -611,7 +660,8 @@ func _draw_eye() -> void:
 	for n in 8:
 		var q := _clock * (0.9 + 2.0 * hot) + n * PI / 4.0
 		_eye.draw_rect(Rect2(roundf(cos(q) * (e.r - 2)), float(e.y) + roundf(sin(q) * (e.r - 2) * 0.8), 1, 1), hue["深"])
-	_lid = roundi(3.0 * (1.0 - smoothstep(45.0, 90.0, absf(at.x - main.player.position.x)))) if state == FLY and main.player.look.disguised() else 0
+	_lid = roundi(3.0 * (1.0 - smoothstep(45.0, 90.0, absf(at.x - main.player.position.x)))) if state in [FLY, HOVER] and main.player.look.disguised() else 0
+	if state == HOVER and _jolt < 0.18: _lid = 6                 # 它眨一下眼
 	var wide := int(e.r) - 5
 	for r in _lid:                                             # 眯起眼
 		var w := int(sqrt(maxf(wide * wide - (wide - r) * (wide - r), 0.0)) + 1.5)

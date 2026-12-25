@@ -24,7 +24,7 @@ def 收():
     (O/'前墙').mkdir(parents=True,exist_ok=True); 房={}; 格=[]; 墙={}
     活={**{n:(p,h,k) for n,(p,h,k) in 洞.items()},**{n:(p,None,'帘' if n in 帘子 else '木') for n,(p,_) in 众门.门.items()}}
     for n,(p,h,k) in 活.items():
-        D=OUT/n; 旧=读(ART_/p/'前墙.png'); 新=读(D/'前墙.png'); 影=读(D/'洞影.png'); F=[读(q) for q in sorted(D.glob('门_*.png'))]
+        D=OUT/n; 旧=读(原墙(p) if 原墙(p).exists() else ART_/p/'前墙.png'); 新=读(D/'前墙.png'); 影=读(D/'洞影.png'); F=[读(q) for q in sorted(D.glob('门_*.png'))]
         if h is None: h=框(影)
         w=墙.setdefault(p,旧.copy()); ch=(新!=旧).any(-1); w[ch]=新[ch]                    # 通铺一面墙两扇门，各改各的
         并=框(np.maximum.reduce(F+[影])); x0,y0,x1,y1=并; 格.append((p,list(map(int,h)),k,并,[f[y0:y1,x0:x1] for f in F],影[y0:y1,x0:x1]))
@@ -36,7 +36,7 @@ def 收():
     窑=OUT/'凉了的窑/前墙.png'; p='sand_yaopo/houses/yao'
     if 窑.exists():                                       # 窑两头：洞里那几层砖和暗挪到「暗」那一格，前墙上抠空，她才走得进去
         from 窑口 import 洞 as 找洞
-        旧=读(ART_/p/'前墙.png'); 新=读(窑); w=旧.copy(); 块=[]
+        旧=读(原墙(p) if 原墙(p).exists() else ART_/p/'前墙.png'); 新=读(窑); w=旧.copy(); 块=[]
         for x,yy in ((24,275),(621,55)):
             m=找洞(旧,x,yy); s=np.zeros_like(新); s[m]=新[m]; w[m]=0; 块.append((框(s),s))
         add=np.zeros((sum(b[3]-b[1]+1 for b,_ in 块),宽,4),np.uint8); yy=0
@@ -44,8 +44,8 @@ def 收():
         W=np.concatenate([W,add]); 墙[p]=w
     for p,hs in 敞.items(): 房[p]=[dict(hole=list(h)) for h in hs]
     J={'_comment':'门。云/tools/sand_town/门/装门.py 出的，别手改。scripts/door.gd、mouth.gd 读','body':[[60,46,0.5],[52,40,0.5],[42,33,0.5],[38,29,0.5]],'houses':{},'mouths':路口}
-    for p,ds in 房.items(): b=框(读(ART_/p/'前墙.png')); J['houses'][p.replace('/houses/','/')]=dict(box=b,doors=sorted(ds,key=lambda d:d['hole'][0]))
-    for p,口 in 凉沟.items(): J['houses'][p.replace('/houses/','/')]=dict(box=框(读(ART_/p/'前墙.png')),doors=[dict(hole=口)])
+    for p,ds in 房.items(): b=框(读(原墙(p) if 原墙(p).exists() else ART_/p/'前墙.png')); J['houses'][p.replace('/houses/','/')]=dict(box=b,doors=sorted(ds,key=lambda d:d['hole'][0]))
+    for p,口 in 凉沟.items(): J['houses'][p.replace('/houses/','/')]=dict(box=框(读(原墙(p) if 原墙(p).exists() else ART_/p/'前墙.png')),doors=[dict(hole=口)])
     Image.fromarray(W).save(O/'doors.png'); (O/'doors.json').write_text(json.dumps(J,ensure_ascii=False,indent=1)+'\n')
     P=json.loads((OUT/'路口/位置.json').read_text()); 地={}                              # 洞口那几小块：车马店的贴在前墙上，别的贴在那一块的 main.png 上
     for n,q in P.items():
@@ -53,6 +53,11 @@ def 收():
         if '/houses/' in p: w=墙[p.rsplit('/',1)[0]]; m=im[...,3]>0; w[yy:yy+im.shape[0],x:x+im.shape[1]][m]=im[m]
         else: 地.setdefault(p,[]).append((im,x,yy))
     地.setdefault('sand_zhenxi/cliff.png',[]).append((读(OUT/'沟里洞口/洞里.png'),1634,498))
+    P=json.loads((OUT/'井口/位置.json').read_text())                                        # 井口窖口：main 贴整张；lower 盖在上面，只换它本来有东西的地方；菜窖口下半截在 sand_ji_x5
+    for n,q in P.items():
+        im=读(OUT/f'井口/{n}.png'); x,yy=q['at']; p=q['图']; H=712 if n=='菜窖口' else 9999
+        地.setdefault(p,[]).append((im[:H-yy],x,yy)); 地.setdefault(p.replace('main','lower'),[]).append((im[:H-yy],x,yy,True))
+        if yy+im.shape[0]>H: 地.setdefault('sand_ji_x5/main.png',[]).append((im[H-yy:],x,0))
     for p,w in 墙.items(): Image.fromarray(w).save(O/'前墙'/(p.replace('/houses/','_')+'.png'))
     print('门扇',len(格),'大图',W.shape[1::-1],'前墙',len(墙),'房子',len(J['houses'])); return J,墙,地
 def 装(墙,地):
@@ -61,7 +66,10 @@ def 装(墙,地):
     for p in 墙: shutil.copy(O/'前墙'/(p.replace('/houses/','_')+'.png'),ART_/p/'前墙.png')
     for p,L in 地.items():
         w=读(ART_/p)
-        for im,x,y in L: m=im[...,3]>0; w[y:y+im.shape[0],x:x+im.shape[1]][m]=im[m]
+        for im,x,y,*只换 in L:
+            m=im[...,3]>0
+            if 只换: m&=w[y:y+im.shape[0],x:x+im.shape[1],3]>0
+            w[y:y+im.shape[0],x:x+im.shape[1]][m]=im[m]
         Image.fromarray(w).save(ART_/p)
 if __name__=='__main__':
     J,墙,地=收()

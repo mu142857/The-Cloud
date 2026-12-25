@@ -42,10 +42,18 @@ vec3 beam(vec2 p) {
 	float n = murk(vec2(dx / 15.0 + clock * 0.25, (p.y - lens.y) / 9.0 - clock * 0.9)) * 0.65 + murk(vec2(dx / 6.0 - clock * 0.4, (p.y - lens.y) / 5.0 - clock * 1.5)) * 0.35;
 	float grain = speck(mod(floor(vec2(p.x, p.y + floor(clock * 9.0))), 289.0));
 	float cone = 0.0;
+	float open = 0.0;                                         // 边上的东西挡掉几成：顶和墙的边外头虚着暗下去，不是一刀切
+	if (p.y > lens.y && p.y <= f + 2.0) {
+		for (int k = -3; k <= 3; k++) {
+			int j = slot(p.x + float(k) * 4.0);
+			open += p.y > (roof[j] > 0.0 ? roof[j] : land[j]) + 8.0 ? 0.0 : 1.0 / 7.0;
+		}
+		open = clamp(open + (grain - 0.5) * 2.0 * open * (1.0 - open), 0.0, 1.0);
+	}
 	if (p.y > lens.y && p.y <= (r > 0.0 ? r : f) + 2.0) {
 		float e = 1.0 - smoothstep(mix(core.x, core.y, low), 1.0, u + (n - 0.5) * 0.3);
 		e = clamp(e + (grain - 0.5) * grit * 4.0 * e * (1.0 - e) * (0.35 + 0.65 * low), 0.0, 1.0);
-		cone = e * (1.0 + (faint - 1.0) * pow(low, 0.7)) * (1.0 - murk_k / 2.0 + murk_k * n);
+		cone = e * (1.0 + (faint - 1.0) * pow(low, 0.7)) * (1.0 - murk_k / 2.0 + murk_k * n) * open;
 	} else if (r > 0.0 && p.y > r + 7.0 && p.y <= f + 2.0 && u < 0.92) {
 		float k = (r - lens.y) / tall;
 		if (mod(mix(lens.x, aim, k) + dx / wide * (half_top + (half_low - half_top) * k), plank) < 1.6) cone = slit * (1.0 - u * 0.6);       // 这一点的光是从板上哪儿漏下来的

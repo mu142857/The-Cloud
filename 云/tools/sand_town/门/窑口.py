@@ -1,7 +1,7 @@
 """凉了的窑两头的洞口：原来是一块死黑。改成砖一圈、烟熏过的暗一圈，再往里才黑；底边跟着斜坡走。出 窑口/前墙.png"""
 import sys; from pathlib import Path
 H=Path(__file__).resolve().parent; sys.path.insert(0,str(H)); from 门画 import *
-R=H.parents[3]; SRC=R/'cloud_steam/art/newlook/areas/sand_yaopo/houses/yao/前墙.png'; O=R/'云/art/sand_town/门/凉了的窑'
+R=H.parents[3]; SRC=R/'云/art/sand_town/门/原墙/sand_yaopo_yao.png'; O=R/'云/art/sand_town/门/凉了的窑'
 砖=hexs('1c0b0a','260f0d','36160f','4d2116','68301f','83412a','9c5437')
 from collections import deque
 def 洞(a,x,y):

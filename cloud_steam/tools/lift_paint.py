@@ -50,7 +50,7 @@ def skew(P, g, x0, y0, cx, tilt, half=28.):
 
 def rest():
     """一帧里画图要的全部数。lift.gd 里同名。"""
-    return dict(rope=0., low=0., swing=0., tilt=0., slack=4., hum=0., ph=0., lever=0., bend=0., jswing=0., water=0., fill=0., cover=0., inside=None, goods=0, bell=0., tug=0., lit=0)
+    return dict(rope=0., low=0., swing=0., tilt=0., slack=4., hum=0., ph=0., lever=0., bend=0., jswing=0., water=0., fill=0., cover=0., hat=0., peek=0, inside=None, goods=0, bell=0., tug=0., lit=0)
 
 
 def wheel(P, k, x, y, a): P.img(cell(k, rnd(a / math.tau * PARTS[k]["cells"])), rnd(x) + PARTS[k]["at"][0], rnd(y) + PARTS[k]["at"][1])
@@ -121,10 +121,12 @@ def basket(P, L, s, bend=0):
     for q in (-23, 23): Rope.draw(P, [(cx, ring), (cx + q, ring + 8 + yk(q))], 1)
     for q in (-25, 25): Rope.draw(P, [(cx + q, ring + 11 + yk(q)), (cx + q, fy - 26 + yk(q))], 1)
     part = lambda k, i=0: skew(P, cell(k, i), PARTS[k]["at"][0] + ox + dx, PARTS[k]["at"][1] + dy, cx, tl)
-    P.img(cell("铁环"), cx - 5, ring - 7); part("筐后"); part("横担"); part("货", s["goods"])
+    P.img(cell("铁环", int(H.clamp(rnd(-dx * 7 / max(ring - ty, 1)), -3, 3)) + 3), cx - 7, ring - 7); part("筐后"); part("横担"); part("货", s["goods"])
     if s["inside"]: s["inside"](P, cx, fy, yk)
     k = rnd(s["cover"] * (PARTS["草帘"]["cells"] - 1)); k and part("草帘", k)
-    part("筐前")
+    under = lambda q, i=0: P.img(cell(q, i), cx + rnd(s["hat"]) + PARTS[q]["at"][0], fy + yk(s["hat"]) + PARTS[q]["at"][1])          # 帘子底下的人：跟着他站的地方走
+    if k >= PARTS["草帘"]["cells"] - 2: under("帽包", 0 if k < PARTS["草帘"]["cells"] - 1 else s["peek"])
+    part("筐前"); k == PARTS["草帘"]["cells"] - 1 and under("衣角")
     for q in (-25, 25): z = fy - 28 + yk(q) + (3 if q < 0 else 0); P.rect(cx + q - (q > 0), z, 2, 4, ROPE[2]); P.rect(cx + q - (q > 0), z + 4, 2, 1, ROPE[0])
 
 

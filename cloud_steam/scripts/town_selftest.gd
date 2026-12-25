@@ -85,6 +85,7 @@ func run() -> void:
 	if "fang" in only: await load("res://scripts/fang_selftest.gd").new().run(self)
 	if "zha" in only: await load("res://scripts/zha_selftest.gd").new().run(self)
 	if "lg" in only: await load("res://scripts/lg_selftest.gd").new().run(self)
+	if "locks" in only: await load("res://scripts/locks_selftest.gd").new().run(self)
 	if "foot" in only: await _foot()
 	if "long" in only: await _long()
 	if "ways" in only: await _ways()

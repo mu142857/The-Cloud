@@ -4,7 +4,7 @@
  "locks": [
   {"id": "goods_stairs", "no": 1, "name": "大台阶上堆满的坯", "kind": "堆着的货", "cut": [["sand_huaishu/大台阶中段", "sand_huaishu/大台阶顶"]], "open_from": ["sand_huaishu/大台阶顶"], "pair": ["sand_huaishu/大台阶脚", "sand_huaishu/大台阶顶"]},
   {"id": "rope_ladder", "no": 2, "name": "卷上去的绳梯", "kind": "收着的梯子", "cut": [["sand_zhenxi/绳梯顶", "sand_zhenxi/绳梯脚"]], "open_from": ["sand_zhenxi/绳梯顶"], "pair": ["sand_zhenxi/绳梯脚", "sand_zhenxi/绳梯顶"]},
-  {"id": "old_tunnel", "no": 3, "name": "旧土洞塌下来的土", "kind": "塌土", "cut": [["sand_yaopo/旧土洞东", "sand_tukeng/旧土洞东"], ["sand_tukeng/旧土洞东", "sand_tukeng/坑里洞口"]], "open_from": ["sand_tukeng/坑里洞口"], "pair": ["sand_yaopo/老窑井脚", "sand_tukeng/坑里洞口"]},
+  {"id": "old_tunnel", "no": 3, "name": "旧土洞塌下来的土", "kind": "塌土", "cut": [["sand_yaopo/旧土洞东", "sand_tukeng/旧土洞东"], ["sand_tukeng/土堆西", "sand_tukeng/坑里洞口"]], "open_from": ["sand_tukeng/坑里洞口"], "pair": ["sand_yaopo/老窑井脚", "sand_tukeng/坑里洞口"]},
   {"id": "stable_door", "no": 4, "name": "车马店里那扇门", "kind": "牛靠着的门", "cut": [["sand_zhenxi/车马店口", "sand_qu_s1/上西口"]], "open_from": ["sand_qu_s1/上西口"], "pair": ["sand_zhenxi/飞船", "sand_qu_s2/大缸门口"]},
   {"id": "short_well", "no": 5, "name": "短井的半截梯子", "kind": "收着的梯子", "cut": [["sand_qu_x1/灯洞", "sand_qu_x1/短井脚"]], "open_from": ["sand_qu_x1/灯洞"], "pair": ["sand_qu_x1/短井脚", "sand_qu_s1/短井口"]},
   {"id": "well_lid", "no": 6, "name": "深井绑着的井盖", "kind": "绑着的盖", "cut": [["sand_qu_s2/深井口", "sand_qu_x2/旧渠井"]], "open_from": ["sand_qu_s2/深井口"], "pair": ["sand_qu_x2/淘家门口", "sand_qu_s2/大缸门口"]},

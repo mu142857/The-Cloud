@@ -108,23 +108,36 @@ def lit(im, feet, sun, k, head=34, part=NOON, eyes=(), open_=1.):
     out = im.copy(); out[..., :3] = np.clip(o, 0, 255).round(); return out
 HERO = {"柱": SUN["种类"]["章鱼"].get("柱", [1.1, .06, 1, 1, .01, .03]), "晒": [.84, .0, .99, .95, .008, .001], "影": [.68, 0., .84, .92, .009, .0], "边下": [190, 110, 78]}      # 主角自己的一种：触手原来就够红，不再加彩；帽子、大衣往暗里压
 EYE = [(220, 150, 50), (245, 201, 92)]
-def shadow(bg, h, cx, cy, to, G, thing=None, k=1.):
-    """脚下的影子：贴着坡面的一条深的，和往坡面里、离开太阳那边斜下去的一片淡的。硬边，两档"""
-    a = np.array(bg).astype(float); im = h.last[..., 3] > 127; cols = {}
+def shadow(bg, h, cx, cy, to, G, thing=None, dark=1.):
+    """脚下的影子。太阳在后面低低的，影子朝我们、朝背太阳的那边拉长：每条触手落地的地方各拖一条，身子那一片淡一些、接在后头。
+    颜色是地面自己沉下去（亮的地方多沉、暗的地方少沉，偏红不发灰）；边上按地面的起伏碎开，不是一块整板"""
+    a = np.array(bg).astype(float); im = h.last[..., 3] > 127; side = -1 if to > 0 else 1; low = {}; body = np.zeros(CW)
     for x in range(CW):
-        w = h.px - CO[0] + x; g = G(w)
-        if g is None: continue
-        b = np.nonzero(im[:, x])[0]
-        if len(b): cols[w] = (g - (h.py - CO[1] + b[-1]) - 1, len(b))                          # 最低的像素离地几格、这一列有多厚
-    side = -1 if to > 0 else 1; high = max(0, (G(h.px) or h.py) - 1 - h.py); wide = 19 * max(.35, 1 - high / 110); k = k * max(.45, 1 - high / 130)      # 跳得越高，影子越小越淡
-    for w in range(h.px - 40, h.px + 41):
-        g = G(w)
-        if g is None: continue
-        up = thing and thing(w, g - 5); near = max((1 for d in range(-1, 2) if cols.get(w + d, (99,))[0] <= 2), default=0); body = max(0, 1 - abs(w - h.px) / wide)
-        for d in range(0 if up else 9):
-            q = cols.get(w - side * (d // 2 + 1)); v = .52 if near and d < 2 else .66 if (near or body > .25) and d < 3 + body * 2 else .82 if q and q[0] < 26 and d < 4 + min(q[1] / 9, 5) else 1
-            X, Y = w - cx, int(g) + d - cy
-            if v < 1 and 0 <= X < 480 and 0 <= Y < 270: a[Y, X] *= np.array([v, v * .93, v * .95]) * k + (1 - k)
+        g = G(h.px - CO[0] + x); b = np.nonzero(im[:, x])[0]
+        if g is None or not len(b): continue
+        low[x] = g - (h.py - CO[1] + b[-1]) - 1; body[x] = len(b)
+    high = max(0, (G(h.px) or h.py) - 1 - h.py); fade = max(0., 1 - high / 95); long_ = 1 - high / 160
+    if fade <= 0: return bg
+    slant = side * (1.5 + min(1.5, abs(to) / 90)); D, W0 = 10, h.px - 56; lv = np.zeros((D, 112), int); wob = lambda w, d: ((w // 5 * 37 + d // 2 * 53) % 7 - 3) / 3.      # 往下一格，往旁边斜几格：太阳越偏，拖得越长。边上按地面一小段一小段地进出一格（钉在地上，人走过去不跟着爬）
+    for n in range(112):
+        w = W0 + n; g = G(w)
+        if g is None or thing and thing(w, g - 5): continue
+        for d in range(D):
+            x = int(round(w - h.px + CO[0] - slant * d * long_)); y = int(g) + d; e = wob(w, y); foot = min((abs(q) for q in range(-3, 4) if low.get(x + q, 99) <= 2), default=9); under = min((abs(q) for q in range(-2, 3) if low.get(w - h.px + CO[0] + q, 99) <= 1), default=9)
+            if under <= 1 and d <= 1 or foot <= 1 and d <= 3 + e: lv[d, n] = 2
+            elif foot <= 2 - d * .2 + e * .6 and d < D - 1 or abs(x - CO[0]) < 15 - d * 1.1 + e * 1.5 and d < 7 + e: lv[d, n] = 1
+    for d in range(D):                                             # 一两格的碎点、碎洞都并进旁边：影子是整片的，只有边不齐
+        r = lv[d]; k = 0
+        while k < 112:
+            q = k
+            while q < 112 and r[q] == r[k]: q += 1
+            if q - k < 3 and 0 < k and q < 112: r[k:q] = min(r[k - 1], r[q]) if r[k] > min(r[k - 1], r[q]) else max(r[k - 1], r[q]) if r[k] < min(r[k - 1], r[q]) else r[k]
+            k = q
+        for n in np.nonzero(r)[0]:
+            X, Y = W0 + int(n) - cx, int(G(W0 + int(n))) + d - cy
+            if not (0 <= X < 480 and 0 <= Y < 270): continue
+            c = a[Y, X]; L = c @ (.3, .59, .11) / 255.; q = np.array([(.80, .69, .66), (.60, .47, .46)][r[n] - 1]); q = q + (1 - q) * (.45 * (1 - L) ** 2)      # 本来就暗的地方少压一点，不糊成黑
+            a[Y, X] = c * (1 - (1 - q) * dark * fade)
     return Image.fromarray(a.clip(0, 255).astype(np.uint8))
 def gif(ims, f, ms=50, k=1):
     """整条动图用同一套颜色，不抖不闪"""

@@ -1,7 +1,7 @@
 extends Node2D
 ## 吊桥、绳梯、靠着的木梯、木板台、吊床、绳吊着的棚子：人踩上去会沉、会晃、会颤。
 ##   手感在 tools/hang_sim.py 里调的，这里照着抄；改一边要改另一边。【12-25 夜写的，还没在 Godot 里跑过，跑过了删掉这句。】
-##   凉沟的由 lianggou.gd 建。
+##   凉沟的由 lianggou.gd 建；集市、暗渠、陶瓦镇的由 area.gd 建，一区按画在哪一层分成几个节点（件.json 里的 layer）。
 ##   手感的数 → data/hang.json；零件的图和位置 → 图.png、件.json（云/tools/sand_town/凉沟/拆桥.py 出的）。
 ##   碰撞、能不能站、跳多远全不变，只把画出来的她往下挪几像素：她的 look.position 每帧由 player 重写，这里加一次就行（和 touch.gd 的 _sag 一样）。
 ##   停着的时候不算也不重画，画出来和原画一个像素不差。镜头外的直接算停。
@@ -27,6 +27,8 @@ var lit := Node2D.new()              # 天黑了点着的灯，另一张画布�
 var night := 0.0                     # 天黑几成：点亮的灯是另一张图盖着，黑下来这张就淡掉
 var stats := {"us": []}               # 每个物理帧花了多少微秒，去测试时看这里
 var _others := {}                    # 居民节点 -> Body
+var _seen := {}                      # 路人的图 -> 上一帧在哪
+var busy := false                    # 镜头跟前有没有会动的
 var _dirty := true
 var _drawn := 0.0                    # 上回画的时候镜头在哪
 
@@ -54,7 +56,8 @@ class Grain:
 	var c := Color.WHITE
 
 ## a：大地图；folder：图.png 和 件.json 在哪；at：件.json 的 (0, 0) 在世界里的位置（节点自己由谁加、加在哪层，叫它的人管）
-func build(a: Node2D, folder: String, at: Vector2) -> void:
+## layer：只要写着这一层的那些件，空的 = 全要
+func build(a: Node2D, folder: String, at: Vector2, layer := "") -> void:
 	area = a
 	main = a.main
 	player = main.player
@@ -68,6 +71,7 @@ func build(a: Node2D, folder: String, at: Vector2) -> void:
 	tex = load(folder + "/图.png")
 	var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder + "/件.json"))
 	for d: Dictionary in book.things:
+		if layer != "" and str(d.layer) != layer: continue
 		var t := make(str(d.type))
 		t.host = self
 		t.d = d
@@ -114,6 +118,7 @@ func _physics_process(dt: float) -> void:
 			_dirty = true
 			if not here: t.settle()
 		any = any or here
+	busy = any
 	if any:
 		_watch()
 		_folk(dt)
@@ -175,6 +180,7 @@ func _folk(dt: float) -> void:
 
 func _shift_folk() -> void:
 	for n: Node2D in _others:
+		if n.get("look") == null: continue      # 路人自己挪，见 passer()
 		var b: Body = _others[n]
 		var to := sag_at(n.position + Vector2(0.0, -1.0))
 		if to != b.down: n.look.position.y += to - b.down
@@ -193,6 +199,19 @@ func tread(node: Node2D, feet: Vector2, vx: float, weight: float) -> void:
 	b.y = feet.y - where.y
 	b.vx = vx
 	b.ground = true
+
+## 街上的路人（crowd.gd）：一人一张图，走着的踩上来算一点重量，站着的只跟着板子高低。返回要偏几像素画
+func passer(node: Node2D, feet: Vector2, dt: float) -> Vector2i:
+	var f := feet - where
+	var on: Thing = null
+	if busy and view.has_point(f):
+		for t in things: if t.here and t.carries(f): on = t
+	var vx: float = (f.x - float(_seen.get(node, f.x))) / maxf(dt, 0.001)
+	_seen[node] = f.x
+	if on and absf(vx) > 3.0 and absf(vx) < 80.0: tread(node, feet, vx, LIGHT * 0.8)
+	else: leave(node)                 # 站住了就不压着，板子才停得下来；这张图换给别人用了也算
+	if on == null: return Vector2i.ZERO
+	return Vector2i(on.aside() if on is Shed else 0, on.stand(f.x) - roundi(on.floor_y(f.x)))
 
 ## 走开了、不在了
 func leave(node: Node2D) -> void:
@@ -239,6 +258,13 @@ func _draw() -> void:
 
 func _draw_lit() -> void:
 	for t in things: if t.here: t.paint_lit(lit)
+
+## 镇上的一件小物件（town.gd 管的）挪几像素画。没走到跟前、还没摆出来的就算了
+func nudge(prop: String, to: Vector2) -> void:
+	for id: String in area.town._index:
+		if id != prop and not id.ends_with("/" + prop): continue
+		var node: Variant = area.town.props[area.town._index[id]].node
+		if is_instance_valid(node) and node is Sprite2D: node.offset = to
 
 func cell(c: Array, x: float, y: float) -> void: part(c[0], c[1], c[2], c[3], x, y)
 
@@ -621,10 +647,7 @@ class Shed extends Thing:
 		if to == _was: return
 		_was = to
 		for name: String in d.get("riders", []):
-			for id: String in host.area.town._index:
-				if id != name and not id.ends_with("/" + name): continue
-				var node: Variant = host.area.town.props[host.area.town._index[id]].node
-				if node is Sprite2D and is_instance_valid(node): node.offset = to
+			host.nudge(name, Vector2(to))
 		for name: String in d.get("glows", []):
 			var node := host.get_parent().get_node_or_null(name)
 			if node is Sprite2D: node.offset = to
@@ -824,6 +847,7 @@ class Deck extends Thing:
 	var path := PackedVector2Array()           # 斜的台子：走线。平的是空的，就用 d.y
 	var soft := 1.0                            # 草棚布棚的顶比木板软
 	var _ys := PackedInt32Array()
+	var _low := {}                             # 搁在板上的小物件（town.gd 管的）：名字 → 这会儿挪了几像素
 	func rule() -> String: return "码头"
 	func setup() -> void:
 		s.resize(d.planks.size())
@@ -840,6 +864,13 @@ class Deck extends Thing:
 		wait.clear()
 		for h in hangs: h.a = Vector2.ZERO
 		rest = true
+		_carry()
+	func _carry() -> void:
+		for g: Array in d.get("riders", []):
+			var to := roundi(off(g[1]))
+			if to == int(_low.get(g[0], 0)): continue
+			_low[g[0]] = to
+			host.nudge(g[0], Vector2(0, to))
 	func idx(x: float) -> int:
 		var j := clampi(mid.bsearch(x), 1, mid.size() - 1)
 		return j if mid[j] - x < x - mid[j - 1] else j - 1
@@ -895,6 +926,7 @@ class Deck extends Thing:
 		if still:                              # 板停了，灯和筐还可以接着晃
 			s.fill(Vector2.ZERO)
 			rest = true
+		_carry()
 		return true
 	func paint_back() -> void:
 		var x0 := int(d.x0)
@@ -914,7 +946,9 @@ class Deck extends Thing:
 			for i in range(from, from + int(g.cell[2]) - 6): low = maxi(low, _ys[i] - int(d.y))
 			host.cell(g.cell, g.at[0], float(g.at[1]) + mini(low, 2))
 		for h in hangs: h.paint(host)
-	func paint() -> void: host.strip(d.deck, int(d.deck_top), int(d.x0), _ys)
+	func paint() -> void:
+		host.strip(d.deck, int(d.deck_top), int(d.x0), _ys)
+		if d.has("cord"): host.cell(d.cord.cell, d.cord.at[0], float(d.cord.at[1]) + roundi(off(d.cord.x)))      # 拴着这块台子的绳，跟着往下坠
 	func paint_lit(on: Node2D) -> void: for h in hangs: h.paint_lit(on, host.tex)
 
 ## 一根绳吊着的：整根一起摆。long：从拴着的地方往下多长以后就不再斜（底下是硬东西）

@@ -276,6 +276,7 @@ class Deck:
         d = s.d; ys = [d["y"] + rnd(s.off(x)) for x in range(d["x0"], d["x1"])]
         for n, q in s.sit.items(): x, w = q["at"][0], q["cell"][2]; back.cell(q["cell"], x, q["at"][1] + clamp(max(ys[x + 3 - d["x0"]:x + w - 3 - d["x0"]]) - d["y"], -1, 2))
         Bridge._strip(s, main, d["deck"], d["deck_top"], ys)
+        if "cord" in d: q = d["cord"]; main.cell(q["cell"], q["at"][0], q["at"][1] + rnd(s.off(q["x"])))
         for h in s.hangs: h.paint(back)
 
 
@@ -602,7 +603,7 @@ def check():
         if not todo: continue
         w = World(f["names"], f["road"], f["x"], todo, (), f.get("y")); top = low = 0.
         for i in range(60 * 60):
-            w.step(); t = list(w.t.values())[0]; v = t.p if n == "桥" else [a[0] for a in t.s]; top, low = max(top, *v), min(low, *v)
+            w.step(); t = next((t for t in w.t.values() if hasattr(t, "p" if n == "桥" else "s")), None); v = t.p if n == "桥" else [a[0] for a in t.s]; top, low = max(top, *v), min(low, *v)
         say(math.isfinite(top) and top <= 15.01 and low > -9, n, "乱跑乱跳一分钟：最低", round(top, 1), "最高", round(low, 1))
     # 4 她站在桥中间，三个轻一些的居民来回走：都压得动，不炸；人都走了照样停回原画
     w = World(["茶棚到姐妹家"], FILMS["桥"]["road"], 1905, [("走", 2050), ("等", 6), ("走", 2300), ("等", 9)]); b = w.t["茶棚到姐妹家"]; w.host.who += [w.host.body(.45) for _ in range(3)]; low = 0.; alone = 0.

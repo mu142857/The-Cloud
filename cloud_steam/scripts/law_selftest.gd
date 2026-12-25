@@ -739,30 +739,17 @@ func _town() -> void:
 	if main.area.book.get("cast", {}) != {}: return
 	var o0: Vector2 = main.people.corner("sand_zhenxi")
 	var cop := "车马店的警察"
-	for k in [["morning", 450, "walk"], ["afternoon", 1478, "sit"], ["evening", 1300, "walk"], ["noon", 1168, "nap"]]:
+	for k in [["morning", 450, "walk"], ["afternoon", 1478, "sit"], ["evening", 1300, "walk"], ["noon", 1325, "walk"]]:
 		await fresh(k[0], o0.x + k[1] + 160.0, o0.y + 402.0)
 		ok(await until(func(): return who(cop) != null, 4.0), "%s 没上场" % k[0])
 		var c := who(cop)
 		if c == null: continue
 		ok(c.act == k[2] and absf(c._x - o0.x - k[1]) < 170.0, "%s 不在该在的地方 %s %.0f" % [k[0], c.act, c._x - o0.x])
-		ok(absf(c.position.y - 1.0 - o0.y - (343.0 if k[0] == "noon" else 404.0)) < 8.0, "%s 站错了层 %.0f" % [k[0], c.position.y - o0.y])
-	ok(law.tables.size() == 2 and law.outs.size() == 2 and law._flags.size() == 9 and law._indoor_seats.size() == 1, "桌子、落点、旗子、屋里的凳子不对 %s" % [[law.tables.size(), law.outs.size(), law._flags, law._indoor_seats]])
-	# 晌午：真的按键进屋、爬上楼、走到他跟前站着，再从他面前走过去
-	await fresh("noon", o0.x + 1100.0, o0.y + 408.0)
-	await tap("up")
-	await f(40)
-	await _go_x(o0.x + 1128.0)
-	p.sim = {"up": true}
-	await until(func(): return absf(p.position.y - o0.y - 343.0) < 3.0 and p.state == "ground", 4.0)
-	p.sim = {}
-	var c := who(cop)
-	for x in [1150.0, 1230.0, 1146.0]:
-		await _go_x(o0.x + x)
-		await f(150)
-	ok(absf(p.position.y - o0.y - 343.0) < 3.0 and c.state == c.CALM and c.step == c.NAP and law.whistles == 0, "楼上凑近看，把他吵醒了 状态 %d 她在 %s" % [c.state, p.position - o0])
+		ok(absf(c.position.y - 1.0 - o0.y - 404.0) < 8.0, "%s 站错了层 %.0f" % [k[0], c.position.y - o0.y])
+	ok(law.tables.size() == 2 and law.outs.size() == 2 and law._flags.size() == 9 and law._indoor_seats.is_empty(), "桌子、落点、旗子、屋里的凳子不对 %s" % [[law.tables.size(), law.outs.size(), law._flags, law._indoor_seats]])
 	# 坡上抓：她在上坡、在下坡，两边坡各一次
 	await fresh("afternoon", o0.x + 1300.0, o0.y + 405.0)
-	c = who(cop)
+	var c := who(cop)
 	for k in [[1560, 1540], [1540, 1560], [1890, 1908], [1908, 1890], [1440, 1420]]:
 		c._go(c.BACK)
 		var y: float = main.area.floors_at(o0.x + k[0]).reduce(func(a, b): return maxf(a, b if b < o0.y + 560.0 else a), 0.0)
@@ -924,7 +911,7 @@ func _trap() -> void:
 # ---------------------------------------------------------------- 真的集市
 const DUTY := {                          # 每一段该有谁、在哪一块、在哪一段路上、在做什么
 	"morning": [["桥头查人的", "sand_ji_s1", 1118, 1118, "sit"], ["鼓楼查人的", "sand_ji_s3", 345, 345, "stand"], ["西街巡逻甲", "sand_ji_s2", 20, 640, "walk"], ["西街巡逻乙", "sand_ji_s2", 20, 640, "walk"]],
-	"noon": [["桥头查人的", "sand_ji_s1", 1118, 1118, "nap"], ["鼓楼查人的", "sand_ji_s3", 345, 345, "busy"]],
+	"noon": [["桥头查人的", "sand_ji_s1", 1118, 1118, "nap"], ["鼓楼查人的", "sand_ji_s3", 345, 345, "busy"], ["西街巡逻甲", "sand_ji_s2", 20, 640, "walk"], ["西街巡逻乙", "sand_ji_s2", 20, 640, "walk"]],
 	"afternoon": [["桥头查人的", "sand_ji_s1", 1118, 1118, "sit"], ["鼓楼查人的", "sand_ji_s3", 345, 345, "stand"], ["西街巡逻甲", "sand_ji_s2", 20, 640, "walk"], ["西街巡逻乙", "sand_ji_s2", 20, 640, "walk"],
 		["东街巡逻甲", "sand_ji_s3", 605, 1085, "walk"], ["东街巡逻乙", "sand_ji_s3", 605, 1085, "walk"]],
 	"evening": []}

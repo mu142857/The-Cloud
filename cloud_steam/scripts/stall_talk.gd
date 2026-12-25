@@ -20,6 +20,8 @@ const TXT := {                                   # 菜单，中、英、法
 	"buy": ["买", "Buy", "Acheter"],
 	"give": ["给", "Give", "Donner"],
 	"steal": ["偷", "Steal", "Voler"],
+	"duck": ["蹲下", "Crouch", "S'accroupir"],
+	"rise": ["站起来", "Stand up", "Se relever"],
 	"leave": ["走开", "Walk away", "Partir"],
 }
 
@@ -39,6 +41,7 @@ func _ready() -> void:
 
 func _w(k: String) -> String:
 	if k == "give" and not law.eco.can_swap(stall.owner).is_empty(): return TXT[k][law.main.lang] + ["", " ", " "][law.main.lang] + law.eco.item_name(law.eco.can_swap(stall.owner)[0], ["zh", "en", "fr"][law.main.lang])
+	if k == "duck" and law.main.player.duck: return TXT.rise[law.main.lang]
 	return TXT[k][law.main.lang]
 
 func open(_first: bool) -> void:
@@ -49,6 +52,7 @@ func open(_first: bool) -> void:
 ## 有他想换的东西，多一项「给」
 func _list() -> void:
 	_menu = ["buy", "steal", "leave"] if law.eco.can_swap(stall.owner).is_empty() else ["buy", "give", "steal", "leave"]
+	if is_instance_valid(law.pickings) and law.pickings.can_duck(stall.owner): _menu.insert(_menu.size() - 1, "duck")
 	_sel = mini(_sel, _menu.size() - 1)
 
 static var _book := {}
@@ -61,6 +65,7 @@ func line(k: String) -> String:
 
 func _say(k: String) -> void:
 	_line = line(k)
+	if is_instance_valid(law.pickings): law.pickings.greet(stall.owner)          # 说话的时候看着她
 	_st = "say"
 	_t = 0.0
 
@@ -105,7 +110,11 @@ func choose(i: int) -> void:
 	match _menu[i]:
 		"buy": _buy()
 		"give": _give()
-		"steal": _to("go")
+		"duck": law.main.player.duck = not law.main.player.duck
+		"steal":
+			law.cue = law.pickings.sight(stall.owner) if is_instance_valid(law.pickings) else "plain"
+			law.edge = law.pickings.chance(stall.owner) if is_instance_valid(law.pickings) else 0.75          # 他这会儿看不看得见，就看这一下
+			_to("go")
 		"leave": _to("bye")
 
 func _give() -> void:

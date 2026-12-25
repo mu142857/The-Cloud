@@ -59,19 +59,20 @@ def tap(p, on, off):
         if m >= 1: return False
     return True
 for off in (.2, .5, 1.): n = sum(tap(p, .2, off) for p in phases); print(f"一点一停（动 0.2 停 {off}）：{100 * n // len(phases)}% 能过"); bad += ["一点一停就能过"] * (n > len(phases) * .2)
-# 被抓以后：灯灭 dark 秒，亮着飞回去。一直冲的人也不能永远卡住，可是不能比躲着走还省事
-def stubborn(p, dark):
-    q = d["retry"]; x, t, m, k, el, n = 4210, p, 0., -1, 0., 0; since, x0, sec = 99., 0., 1.
+# 被抓以后：头顶停 hover 秒，灯灭 dark 秒，亮着飞回去；同一处连着 mercy 次就多灭一会儿。一直冲的人不能永远卡住，平均也不能比躲着走快
+def stubborn(p, hover, dark0, mercy):
+    q = d["retry"]; x, t, m, k, el, n = 4210, p, 0., -1, 0., 0; dark, last, same = dark0, None, 0; since, x0, sec = 99., 0., 1.
     while x < 5470 and el < 300:
         x += FAST * DT; t += DT; el += DT; since += DT; u = min(since / sec, 1); at = x0 + (drone(t) - x0) * u * u * (3 - 2 * u)
         k = max([i for i, s in enumerate(d["stops"]) if abs(x - s) < 14 and i != 1] + [k])
         on = since > dark and abs(x - at) < HALF and not any(c["x0"] <= x <= c["x1"] and c["name"] != "板桥底下" for c in d["cover"])
         m = m + DT / d["seen_move"] if on else max(0, m - DT / d["forget"])
-        if m >= 1: x = q["first"][0] if k < 0 else d["stops"][k]; x0, m, since, n, el = x, 0., -OUT, n + 1, el + 2.1 + OUT; sec = max(abs(drone(t) - x) / q["home_speed"], q["home_min"])
+        if m >= 1: x = q["first"][0] if k < 0 else d["stops"][k]; x0, m, since, n, el = x, 0., -OUT, n + 1, el + 2.1 + hover + OUT; same = same + 1 if last == k else 1; last = k; free = same >= mercy; dark = q["mercy_dark"] if free else dark0; same *= not free; sec = max(abs(drone(t) - x) / q["home_speed"], q["home_min"])
     return el, n
-for n, dark in (("灯灭 2 秒（原来）", 2.), (f"灯灭 {d['retry']['dark']} 秒", d["retry"]["dark"])):
-    r = sorted(stubborn(p, dark) for p in phases); print(f"被抓了还一直快跑，{n}：一半人 {r[len(r) // 2][0]:.0f} 秒过，最慢 {r[-1][0]:.0f} 秒，最多被抓 {max(b for _, b in r)} 次")
-bad += ["一直冲会卡死"] * (r[-1][0] > 120)
+q = d["retry"]
+for n, a in (("原来（灯灭 2 秒）", (0., 2., 99)), ("现在", (q["hover"], q["dark"], q["mercy"]))):
+    r = sorted(stubborn(p, *a) for p in phases); mean = sum(b for b, _ in r) / len(r); print(f"被抓了还一直快跑，{n}：平均 {mean:.0f} 秒，最慢 {r[-1][0]:.0f} 秒，最多被抓 {max(b for _, b in r)} 次")
+bad += ["一直冲会卡死"] * (r[-1][0] > 90)
 # 找一条走法：每 10 像素、每 0.05 秒一格，动作 = 等着变成东西（1.1 秒进、0.3 秒出）或者往前跑
 import heapq
 def best(p):

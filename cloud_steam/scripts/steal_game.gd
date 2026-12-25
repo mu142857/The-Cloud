@@ -168,6 +168,7 @@ const PICK_LAST := 3.8
 const DRIFT := 0.05            # 走神条每秒掉多少
 const BLURT_COST := 0.12       # 不是自己按回车说的、是时间到脱口而出的，少加这么多
 const PEEK_SEC := 1.3          # 他低头看包看多久
+const CUE_SEC := 1.8           # 街上那一下带进来多久
 const PEEK_WARN := 0.25        # 低于这条线，条开始闪
 const AGAIN_GAP := 3            # 隔几轮才把同一件事再问一遍；两次再问之间也隔这么久
 const AGAIN_OK := 0.35         # 对得上，走神条加这么多
@@ -219,6 +220,9 @@ var _eye_cam: Camera2D
 
 var _items: Array = []
 var _time := TIME_LIMIT
+var first_attn := 0.75       # 开场走神几成：平时 0.75，挑对了时候 0.95，他正盯着 0.45（law.gd 传）
+var cue := "plain"           # 选「偷」那一下他看不看得见：blind / plain / stare
+var _cue_t := 0.0            # 包拉开以后过了几秒
 var _attn := 0.0              # 走神条
 var _look := 0.0              # 目标往哪看（<0 转过去，0 看包）
 var _loot: Array = []
@@ -379,10 +383,12 @@ func _new_round() -> void:
 		var at: Vector2 = spots.pop_back()
 		var tex := _load(ART + "item_" + it["id"] + ".png")
 		_tex[it["id"]] = tex
-		_items.append({"id": it["id"], "name": it["name"], "w": it["w"], "v": it["v"], "pos": at, "home": at, "taken": false,
+		var tied: bool = is_instance_valid(law.pickings) and law.pickings.tied(owner_id, it["id"]) and not _items.any(func(q): return q["tied"])
+		_items.append({"tied": tied, "id": it["id"], "name": it["name"], "w": it["w"], "v": it["v"], "pos": at, "home": at, "taken": false,
 				"r": ITEM_R if tex == null else clampf(maxf(tex.get_width(), tex.get_height()) * 0.25, 6.0, 9.0)})
 	_time = TIME_LIMIT
-	_attn = 0.75
+	_attn = first_attn
+	_cue_t = 0.0
 	_chat_go("gap")
 	_chat_n = 0
 	_asked.clear()
@@ -466,6 +472,7 @@ func _process(delta: float) -> void:
 	if _font == null or mode == "idle":
 		return
 	_t += delta
+	if mode != "enter" or _enter > 1.0: _cue_t += delta
 	_phase_t += delta
 	for f in _floats:
 		f["t"] += delta
@@ -485,6 +492,7 @@ func _process(delta: float) -> void:
 			_enter = minf(ENTER_SEC, _enter + delta)
 			if _enter > 0.2 and not _zip_said:
 				_zip_said = true
+				if cue == "blind" and owner_id == "jar_seller": _sfx("snore")          # 还没有这声，有了自己会响
 				_sfx("wire_scrape")
 			if _enter >= ENTER_SEC:
 				_set_mode("play")
@@ -524,7 +532,9 @@ func _gaze_tick(dt: float) -> void:
 		var d := Vector2(m) - Vector2(win.position) - eye
 		_gaze_to = d / (d.length() + 90.0)
 	var to := _gaze_to
-	if mode == "result":
+	if _cue_t < CUE_SEC and cue == "stare" and mode != "result":
+		to = Vector2(0.1, 1.0)          # 没挑对时候：包一拉开他就正往下看
+	elif mode == "result":
 		to = _gaze_to if watching else Vector2.ZERO
 	elif (_chat == "peek" or _reach == "in") and mode == "play" or _attn < PEEK_WARN and mode == "play" and int(_t * 0.9) % 2 == 0:
 		to = Vector2(0.1, 1.0)          # 快不聊了：时不时往包那边瞟
@@ -990,6 +1000,10 @@ func _grab(hit: int) -> void:
 	_grab_t = 0.0
 	if hit >= 0:
 		_puff(_items[hit]["pos"], -_dir, 6, Color("#e8c98a"))
+		if _items[hit]["tied"]:              # 线那头在他手指上：一扯就醒，低头来看
+			_attn = 0.0
+			_alarm_t = 1.2
+			_sfx("tools_clink")
 		_sfx("pickup")
 
 
@@ -1348,7 +1362,7 @@ func _paint() -> void:
 		late = 0.0
 	_group(Vector2(0, -14.0 * late))
 	_draw_portrait()
-	_group(Vector2(0, 16.0 * late) + _kick)
+	_group(Vector2(0, 16.0 * late + _breathe()) + _kick)
 	_draw_bag(rise)
 	if _side < 1.0:
 		_group(Vector2(-16.0 * late - 96.0 * _side, 0))
@@ -1356,6 +1370,7 @@ func _paint() -> void:
 		_group(Vector2(16.0 * late + 96.0 * _side, 0))
 		_draw_right()
 	_group(Vector2.ZERO)
+	_draw_cue()
 	for f in _flyers:                  # 偷到的东西划一道弧进格子
 		var k := _smooth(f["t"] / FLY_SEC)
 		var p := (f["from"] as Vector2).lerp(_slot_at(f["k"]) + Vector2(11, 11), k) - Vector2(0, 34.0 * sin(k * PI))
@@ -1370,6 +1385,36 @@ func _paint() -> void:
 		_draw_result()
 	if mode == "enter" or mode == "leave":
 		_draw_cover()
+
+
+## 街上那一下跟着进来，一两秒就散：卖菜的飘几粒水雾，卖布的那块布的影子从包上掀过去。卖罐子的是整个包跟着鼾声起伏，见 _breathe()
+func _draw_cue() -> void:
+	if cue != "blind" or _cue_t >= CUE_SEC:
+		return
+	var left := CUE_SEC - _cue_t
+	if owner_id == "greens_seller":
+		for i in 70:
+			var r := fposmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0)
+			var q := fposmod(sin(i * 78.233 + 1.7) * 24634.6345, 1.0)
+			var p := Vector2(150.0 + 210.0 * r + 5.0 * sin(_cue_t * 2.0 + i), 40.0 + 120.0 * q + _cue_t * (22.0 + 34.0 * r))
+			_cv.draw_rect(Rect2(_snap(p), Vector2(1.5, 1.0) if i % 4 == 0 else Vector2.ONE), Color(0.99, 0.94, 0.86, 0.8 * minf(left * 1.6, 1.0) * (0.5 + 0.5 * q)))
+	elif owner_id == "cloth_seller":
+		var up := _smooth(_cue_t / CUE_SEC)
+		var x := AREA.position.x
+		while x < AREA.end.x:
+			var low := lerpf(208.0, 70.0, up) + 7.0 * sin(x / 41.0 + _cue_t * 2.6) + 3.0 * sin(x / 17.0 - _cue_t * 3.4)      # 布边一起一落
+			for k in 3:                              # 边上虚三道
+				var h := low - k * 5.0 - AREA.position.y
+				if h > 0.0:
+					_cv.draw_rect(Rect2(x, AREA.position.y, 2.0, roundf(h)), Color(0.13, 0.06, 0.07, 0.17))
+			x += 2.0
+
+
+## 卖罐子的还在打鼾：头一两秒整个包慢慢起、慢慢落
+func _breathe() -> float:
+	if cue != "blind" or owner_id != "jar_seller" or _cue_t >= CUE_SEC:
+		return 0.0
+	return -2.5 * sin(PI * clampf(_cue_t / CUE_SEC, 0.0, 1.0)) * absf(sin(PI * _cue_t / 0.8))
 
 
 ## 接下来画的这一组整体错开多少
@@ -1437,6 +1482,8 @@ func _panel(r: Rect2) -> void:
 func _expr() -> int:
 	if mode == "result":
 		return 5
+	if _cue_t < CUE_SEC and cue != "plain":
+		return 4 if cue == "stare" else 2 if _cue_t < CUE_SEC - 0.15 else 1      # 看不见的时候眼睛闭着，再慢慢睁开
 	if _blink_t < 0.0:
 		return 2 if _blink_t < -0.07 and _blink_t > -0.16 else 1
 	if _react_t > 0.0:
@@ -1742,6 +1789,7 @@ func _draw_bag(rise: float) -> void:
 		var p: Vector2 = it["pos"]
 		_spr_mid(it["id"], p + Vector2(1.5, 2), Color(C_SHADOW, C_SHADOW.a * a))
 		_spr_mid(it["id"], p, Color(1, 1, 1, a))
+		if it["tied"]: _draw_string_to(p, a)
 		if idx == glint and mode == "play":
 			_glint(p + Vector2(-4, -4), fmod(_t, 1.1) / 0.45)
 	# 瞄准（作者 12-23：「把瞄准线去掉，或者改成一个特别小的」）：指尖前面三个越来越淡的小点，只给方向，不指到东西
@@ -1775,10 +1823,23 @@ func _draw_bag(rise: float) -> void:
 	# 抓着的东西先画，手指压在它上面
 	if _held >= 0:
 		_spr_mid(_items[_held]["id"], _items[_held]["pos"])
+		if _items[_held]["tied"]: _draw_string_to(_items[_held]["pos"], 1.0)
 	_draw_glove()
 	if _hook == "caught":             # 他的拳头攥在我们手上面
 		_draw_reach()
 		_draw_tug()
+
+
+## 拴着的线：一头绕在罐口，一头从包的上沿出去，到他手指上
+func _draw_string_to(p: Vector2, a: float) -> void:
+	var c := Color(0.89, 0.78, 0.6, a)
+	var top := Vector2(clampf(p.x + 18.0, AREA.position.x + 6.0, AREA.end.x - 6.0), AREA.position.y)
+	var neck := p + Vector2(0, -5)
+	var n := maxi(int(neck.distance_to(top)), 1)
+	for i in n + 1:
+		var k := float(i) / n
+		_cv.draw_rect(Rect2(_snap(neck.lerp(top, k) + Vector2(3.0 * sin(k * PI), 0)), Vector2.ONE), c)
+	_cv.draw_rect(Rect2(_snap(neck) + Vector2(-3, 0), Vector2(7, 1)), c)
 
 
 ## 挣脱的提示：手旁边两个键，该按哪个哪个亮；底下一条格子，满了就挣开；再底下一条细线是还剩多久

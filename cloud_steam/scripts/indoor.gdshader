@@ -49,6 +49,28 @@ float wall_b(vec2 p) {
 	return step(0.5, texelFetch(body_b, ivec2(q), 0).a);
 }
 
+// 门前那段路，亮到房子两头不能一刀切齐：往外再淡六档，一档四像素上下，隔两行错开一点，边就不直。
+// 只认屋里地面底下的：那一列往上十二像素里有屋子、自己这一行又不在屋里。所以墙两边的天不会亮
+float spill(vec2 p, bool first) {
+	float row = floor(p.y * 0.5);
+	float shift = floor(fract(sin(row * 12.9898) * 43758.5453) * 5.0) - 2.0;
+	float best = 0.0;
+	for (int k = 1; k < 7; k++) {
+		for (int side = 0; side < 2; side++) {
+			vec2 c = p + vec2((float(k) * 4.0 + shift) * (side == 0 ? 1.0 : -1.0), 0.0);
+			if ((first ? in_a(c) : in_b(c)) > 0.5) continue;
+			for (int r = 1; r < 5; r++) {
+				vec2 up = c - vec2(0.0, RING * float(r));
+				if ((first ? in_a(up) : in_b(up)) < 0.5) continue;
+				best = max(best, (0.78 - 0.19 * float(r)) * (1.0 - float(k) / 7.0));
+				break;
+			}
+		}
+		if (best > 0.0) return best;
+	}
+	return 0.0;
+}
+
 // 屋里 1，外沿一档档下去，再外面 0
 float hole(vec2 p, bool first) {
 	if ((first ? in_a(p) : in_b(p)) > 0.5) return 1.0;
@@ -66,7 +88,7 @@ float hole(vec2 p, bool first) {
 		}
 		if (hit > 0.5) return 0.78 - 0.19 * float(r);
 	}
-	return 0.0;
+	return wall ? 0.0 : spill(p, first);
 }
 
 // 是不是画着她

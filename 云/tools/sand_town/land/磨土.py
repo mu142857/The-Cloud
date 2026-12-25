@@ -77,7 +77,7 @@ def town():
     埋(B, hang, 旧物.箱, 2560, 528, 5113, -.32, .30, scale=1.1, up=.03); rock1(B, hang, 2156, 500, 150, 44, 5115, .285, .10, 2, True, .03)      # 洞顶上：半只木箱、一条硬土层
     root(B, solid, 1962, 392, 1.35, 46, 8, 1581)
     # —— 第 3 件：晒场往东那面崖
-    崖面.west(K); 崖面.east(K); 崖面.pit(K)
+    oo = K.a[..., 3] > 0; 崖面.west(K); 崖面.east(K); __import__('土层').痕(K, oo); 崖面.pit(K)
     # —— 第一轮的尾巴：街面白边、镇42 的白带子
     崖面.street(B, np.round(surf(xs)).astype(int)); 崖面.shaft(B, K)
     M.save(); C.save()

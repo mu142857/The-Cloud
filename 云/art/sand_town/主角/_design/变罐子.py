@@ -19,9 +19,8 @@ for i in range(1, 14): h.last = curl.paint(min(1, i * .05 / .62)); snap()
 ball = np.zeros((MH, MW, 4), np.uint8); at = T.sun(*T.at); L = lit(h.last, (h.px, h.py), at, HERO, eyes=EYE)
 for x in range(MW): X = x - FX + CO[0]; c = np.roll(L[:, X], -curl.dy[X] - curl.gy, 0); ball[:, x] = c[CO[1] - FY:CO[1] - FY + MH]
 steps = morph(ball, goal, h.px); br = breathe(goal)
-K = [0, .25, .5, .8, 1]
-for k, m in zip(K, steps):
-    for _ in range(2): h.last = lay(m, k); snap(True)
+K = [clamp(i / 9, 0, 1) for i in range(len(steps))]
+for k, m in zip(K, steps): h.last = lay(m, k); snap(True)
 eye = SHEET[21:23, 34:47]; dark = ramp(goal)[0]; b = box(goal[..., 3] > 127); ex, ey = (b[0] + b[2]) // 2 - 6, b[1] + int((b[3] - b[1]) * .42)
 for i in range(70):
     t = i * .05; low = t % 1.6 > 1; m = (br if low else goal).copy(); e = 0 if not .8 < t < 2.9 else 1 if t < .95 or t > 2.75 or 1.8 < t < 1.9 else 2; look = 0 if t < 1.4 else 1 if t < 2 else -1
@@ -31,8 +30,7 @@ for i in range(70):
                 c = dark if y == 0 else eye[y - 1, x, :3] if lum(eye[y - 1, x, :3].astype(float)) > 115 else dark
                 if e == 2 or y == 2: m[ey + y + low, ex + x + look] = (*(c if e == 2 else dark), 255)
     h.last = lay(m); snap(True)
-for k, m in zip(K[::-1], steps[::-1]):
-    for _ in range(2): h.last = lay(m, k); snap(True)
+for k, m in zip(K[::-1], steps[::-1]): h.last = lay(m, k); snap(True)
 for i in range(9, -1, -1): h.last = curl.paint(i / 10); snap()
 for f in range(60):
     h.step(1 / 60)

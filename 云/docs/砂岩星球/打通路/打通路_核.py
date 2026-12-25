@@ -1,11 +1,30 @@
 #!/usr/bin/env python3
 """核「哪里堵着、怎么打通」：python3 -B 打通路/打通路_核.py（一分钟以内，不开 Godot）。
+不带参数核的是稿子（打通路.json，十七处全算上）；带 --游戏 核的是游戏里现在真有的：堵哪条路、站在哪按都从 cloud_steam 的 data/maps/sand_locks.json 和 data/drone.json 读，还没做的那几处算没堵。
 查：堵着的时候确实少走路或者走不到；每一处都打得开；走到哪一步都回得了飞船、都还有事可做（不会卡死）；先后有几种；同一种堵法别超过三次。"""
 import collections, json, sys
 from pathlib import Path
 H = Path(__file__).resolve().parent; sys.path.insert(0, str(H))
-from 路 import N, E, go
-B = json.loads((H / "打通路.json").read_text()); LK = B["locks"]; SHIP = B["ship"]; ALL = frozenset(l["id"] for l in LK); bad = []
+from 路 import N, E, G, D, M, L, STEAM, go
+B = json.loads((H / "打通路.json").read_text()); LK = B["locks"]; SHIP = B["ship"]; GAME = "--游戏" in sys.argv
+shut, press = {}, {}                                                       # 游戏里：flag → 堵住的路、站在哪能打通
+for g in G["locks"]: shut.setdefault(g["requires"], []).append([g["a"], g["b"]])
+for g in G["actions"]: press.setdefault(g["flag"], []).append(g["at"])
+door, sc = D["door"], D["scale"]; shut[door["flag"]], press[door["flag"]] = [[door["open_from"], door["shut_from"]]], [door["open_from"]]
+lock8 = next(l for l in LK if l["id"] == sc["flag"]); x0, y0, x1, y1 = sc["wall"]                      # 大秤是一堵墙：墙挡住的就是稿子里那几条，挡不住的不算
+across = lambda a, b: min(N[a][0], N[b][0]) <= x1 and max(N[a][0], N[b][0]) >= x0 and min(N[a][1], N[b][1]) < y1 + 60 and max(N[a][1], N[b][1]) > y0
+shut[sc["flag"]], press[sc["flag"]] = [c for c in lock8["cut"] if across(*c)], [D["tap"]["roof"]["at"], D["brake"]["at"]]
+READY = {"lg_sluice", "lg_basket"}                                         # 凉沟早就做好的两处，条件写在 sand_lg.json 和 lianggou.gd 里
+bad = []
+for l in LK:                                                               # 游戏和稿子对一对
+    if l["id"] not in shut: continue
+    # 两头焊在一起的同一点（旧土洞东）不用堵，稿子里算一条
+    same = lambda c: abs(N[c[0]][0] - N[c[1]][0]) <= 12 and abs(N[c[0]][1] - N[c[1]][1]) <= 4
+    if {frozenset(c) for c in l["cut"] if not same(c)} != {frozenset(c) for c in shut[l["id"]]} or not set(press[l["id"]]) <= set(l["open_from"]): bad.append(f"{l['name']}：游戏里堵的路或者按的地方和稿子不一样")
+if GAME:
+    LK = [l | ({"cut": shut[l["id"]], "open_from": press[l["id"]]} if l["id"] in shut else {}) for l in LK if l["id"] in shut or l["id"] in READY]
+    print("游戏里现在有的：", "、".join(l["name"] for l in LK)); print("还没做、现在不堵的：", "、".join(l["name"] for l in B["locks"] if l["id"] not in {q["id"] for q in LK} and l["id"] != "wet_wall"), "；湿印子那条路加上了，等能打开它的那个阀门")
+ALL = frozenset(l["id"] for l in LK)
 CUT = {tuple(c): l["id"] for l in LK for c in l["cut"]}; name = {l["id"]: l["name"] for l in LK}
 for l in LK:
     for n in l["open_from"] + l["pair"] + [x for c in l["cut"] for x in c]: assert n in N, n
@@ -51,6 +70,11 @@ while todo:                                         # 每一种「已经打通�
 full = go(SHIP, ALL, CUT); print(f"五片一共 {len(N)} 个点；一处都没打通走得到 {len(go(SHIP, set(), CUT))} 个，全打通走得到 {len(full)} 个")
 print("有时候回不了头、得接着往前走的地方：", "、".join(min(crowd[k]).split("/")[1] for k in oneway) or "没有")
 print(f"能出现的局面 {len(seen)} 种，卡死的 {len(stuck)} 种", *stuck[:3]); bad += ["会卡死"] * bool(stuck)
+# 被警察送到片外、被飞碟放下来的地方：离那儿最近的两个点，什么都没打通也得回得了飞船
+AT = {b["id"]: b["at"] for b in M["blocks"] + L["blocks"]}; world = json.loads((STEAM / "data/world.json").read_text())["planets"]["sand"]["police"]["out"]
+down = [(o["zone"] + "片外", AT[o["area"]][0] + o["at"], AT[o["area"]][1] + o["y"]) for o in world] + [("飞碟放下", x, 405.) for x in D["drone"]["stops"]] + [("飞碟头一回", *D["drone"]["retry"]["first"])]
+free = reach(HOME, frozenset()); lost = [n for n, x, y in down if not all(HOME in reach(team[q], frozenset()) and team[q] in free for q in sorted((q for q in N if abs(N[q][1] - y) < 40), key=lambda q: abs(N[q][0] - x))[:2])]
+print(f"被抓以后放下的 {len(down)} 处，回不了飞船的：", "、".join(lost) or "没有"); bad += ["放下来回不去"] * bool(lost)
 cnt = {}
 def orders(s):
     if s == ALL: return 1
@@ -63,7 +87,7 @@ def bosses(s, o, memo=set()):
     memo.add((s, o))
     if len(o) == len(boss): got.add(o); return
     for x in ways[s]: bosses(s | {x}, o + ((x,) if x in boss else ()))
-bosses(frozenset(), ()); print("三台大机器的先后：", "；".join("→".join(name[x] for x in o) for o in sorted(got))); bad += ["大机器只有一种先后"] * (len(got) < 2)
+bosses(frozenset(), ()); print("三台大机器的先后：", "；".join("→".join(name[x] for x in o) for o in sorted(got))); bad += ["大机器只有一种先后"] * (len(got) < 2 and not GAME)
 print("\n没打它之前、打了它以后（别的全通），pair 两头要走几秒；「第一次」= 走到能打通它的地方，最少得先打通哪些")
 for l in LK:
     a, b = l["pair"]; d0 = go(a, ALL - {l["id"]}, CUT).get(b); d1 = go(a, ALL, CUT)[b]

@@ -82,7 +82,7 @@ for blk, d in BLOCKS.items():
         elif k in ji.PIECE:
             at = [ji.PIECE[k]["at"][i] - ji.RECT[blk][i] for i in (0, 1)]
             if p["at"] != at: bad.append(f"{n} 该摆在 {blk} 里 {at}，sand_new.json 写的是 {p['at']}")
-            if take(ji.THINGS / f"{k}.png", blk, f"props/{n}", ji.PIECE[k]["大小"]): lit.append(n)
+            if take(ji.thing(k), blk, f"props/{n}", ji.PIECE[k]["大小"]): lit.append(n)
     print(f"{blk}：地面 {'、'.join(got) or '没有'}（还是旧的：{'、'.join(n for n in layers if n not in got) or '没有'}），小物件 {len(lit)}/{len(props)}" + (f"，还是旧的：{'、'.join(n for n in props if n not in lit)}" if len(lit) < len(props) else ""))
     for n in lit:                                    # 照着光的那张要和平常那张轮廓一样，盖上去才严实
         a, b = thing(n + "_光"), OUT / blk / f"props/{n}.png"

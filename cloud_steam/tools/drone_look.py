@@ -103,6 +103,7 @@ def beam_mask(cx, cy, dx, t, hx, ly):
     m = e * (1 + (g["底"] - 1) * low ** .7) * (1 - g["灰"] / 2 + g["灰"] * n) * (y > ly)
     k = (np.maximum(dk, ly + 1) - ly) / tall; ray = hx + (dx - hx) * k + (x - mid) / np.maximum(wide, 1) * (top + (bottom - top) * k); hit = np.where(dk > 0, dk, f)      # 这一点的光是从板上哪儿漏下来的
     slit = (dk > 0) & (y > dk + 7) & (y <= f + 2) & (u < .92) & (np.mod(ray, g["板宽"]) < 1.6) & (not SHOP)
+    near = np.array([[deck(cx + i + .5 + o) or floor(cx + i + .5 + o) for i in range(480)] for o in range(-12, 13, 4)])[:, None]; clear = np.mean(y[None] <= near + 8, 0); m = m * np.clip(clear + (grain - .5) * 2 * clear * (1 - clear), 0, 1)      # 顶和墙的边外头虚着暗下去
     m = np.where(slit, g["缝"] * (1 - u * .6), np.where(y <= hit + 2, m, 0))
     q = np.abs(x - dx) / bottom; deep = g["地厚"] * np.sqrt(np.clip(1 - q * q, 0, 1)); v = (y - f - 1) / np.maximum(deep, .01)
     open_ = np.mean([np.array([deck(cx + i + .5 + o) is None for i in range(480)]) for o in (-12, -6, 0, 6, 12)], 0)[None]      # 顶的边上虚着暗下去，不是一刀切

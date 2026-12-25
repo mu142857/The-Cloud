@@ -45,13 +45,20 @@ def 照(s, 光=(.50, -.80, .20), 底=.10, 亮=.66, 天=.20, 面=.15, 反=.30, �
 造噪 = lambda s: np.stack([s.nz(22, 13, 77), noise(s.w, s.h, 15, 9, s.seed + 5), noise(s.w, s.h, 9, 7, s.seed + 8)])      # 花纹跟着东西走，转起来不会闪
 # ---- 动起来用的大一圈的画布：左边多 60，上边多 30（局部坐标还是 5930,150 起）
 左, 上, 宽, 高 = 60, 30, 310, 284
-def _取(角, 心, 移):
+def _取(角, 心, 移, 整=True):
     """大画布上每一格对着原来那张板的哪一格。角：度，正的 = 顺时针。"""
-    y, x = np.mgrid[0:高, 0:宽] + .5; x = x - 左 - 心[0] - 移[0]; y = y - 上 - 心[1] - 移[1]; a = math.radians(角); c, k = math.cos(a), math.sin(a); return np.floor(x * c + y * k + 心[0]).astype(int), np.floor(-x * k + y * c + 心[1]).astype(int)
+    y, x = np.mgrid[0:高, 0:宽] + .5; x = x - 左 - 心[0] - 移[0]; y = y - 上 - 心[1] - 移[1]; a = math.radians(角); c, k = math.cos(a), math.sin(a); u, v = x * c + y * k + 心[0], -x * k + y * c + 心[1]; return (np.floor(u).astype(int), np.floor(v).astype(int)) if 整 else (u, v)
 def 转(s, 角=0., 心=(0, 0), 移=(0, 0)):
-    """把一张板连高低带材料一起转过去，转完再打光：受光的面会跟着变，不是转一张画好的图。"""
-    u, v = _取(角, 心, 移); 在 = (u >= 0) & (u < s.w) & (v >= 0) & (v < s.h); u, v = np.clip(u, 0, s.w - 1), np.clip(v, 0, s.h - 1); o = object.__new__(F); o.k = 1.; o.up = 上; o.w, o.h, o.seed, o.n = 宽, 高, s.seed, 0; o.Y, o.X = np.mgrid[0:高, 0:宽] + .5; o.X -= 左; o.Y -= 上
-    o.Z = np.where(在, s.Z[v, u], -99.); o.M = np.where(在, s.M[v, u], -1); o.T = np.where(在, s.T[v, u], 0); o.E = np.where(在, s.E[v, u], 1); o.噪 = 造噪(s)[:, v, u]; return o
+    """把一张板连高低带材料一起转过去，转完再打光：受光的面会跟着变，不是转一张画好的图。
+    高低和深浅在同一块面里是匀着取的（隔着台阶不混），不然斜着的面会冒出一排条纹。"""
+    U, V = _取(角, 心, 移, False); u, v = np.floor(U).astype(int), np.floor(V).astype(int); 在 = (u >= 0) & (u < s.w) & (v >= 0) & (v < s.h); u, v = np.clip(u, 0, s.w - 1), np.clip(v, 0, s.h - 1); o = object.__new__(F); o.k = 1.; o.up = 上; o.w, o.h, o.seed, o.n = 宽, 高, s.seed, 0; o.Y, o.X = np.mgrid[0:高, 0:宽] + .5; o.X -= 左; o.Y -= 上
+    Z0, T0, M0 = s.Z[v, u], s.T[v, u], s.M[v, u]; z, t = Z0, T0
+    if 角 % 90:
+        a0, b0 = np.floor(U - .5).astype(int), np.floor(V - .5).astype(int); fa, fb = U - .5 - a0, V - .5 - b0; z = t = w = 0
+        for da in (0, 1):
+            for db in (0, 1): a, b = np.clip(a0 + da, 0, s.w - 1), np.clip(b0 + db, 0, s.h - 1); q = (fa if da else 1 - fa) * (fb if db else 1 - fb) * ((s.M[b, a] >= 0) & (np.abs(s.Z[b, a] - Z0) < 1.8)) + 1e-9; z = z + q * np.where(np.abs(s.Z[b, a] - Z0) < 1.8, s.Z[b, a], Z0); t = t + q * np.where(np.abs(s.Z[b, a] - Z0) < 1.8, s.T[b, a], T0); w = w + q
+        z, t = z / w, t / w; z = np.where(M0 >= 0, z, Z0); k = (M0 >= 0) & 在; g = lambda q: _blur(np.where(k, q, 0), 1) / np.maximum(_blur(k * 1., 1), 1e-6); zz = g(z); z = np.where(k & (np.abs(zz - z) < .7), zz, z)
+    o.Z = np.where(在, z, -99.); o.M = np.where(在, M0, -1); o.T = np.where(在, t, 0); o.E = np.where(在, s.E[v, u], 1); o.噪 = 造噪(s)[:, v, u]; return o
 def 转图(a, 角=0., 心=(0, 0), 移=(0, 0)):
     a = np.asarray(a); u, v = _取(角, 心, 移); 在 = (u >= 0) & (u < a.shape[1]) & (v >= 0) & (v < a.shape[0]); o = a[np.clip(v, 0, a.shape[0] - 1), np.clip(u, 0, a.shape[1] - 1)].copy(); o[~在] = 0; return o
 def 点(p, 角, 心, 移): a = math.radians(角); x, y = p[0] - 心[0], p[1] - 心[1]; return x * math.cos(a) - y * math.sin(a) + 心[0] + 移[0], x * math.sin(a) + y * math.cos(a) + 心[1] + 移[1]

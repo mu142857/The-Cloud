@@ -46,6 +46,7 @@ MASKS = {q["pic"] for q in (G["out_mask"], G["water"]["mask"]["open"], G["water"
 def dye(im, tone):
     a = np.array(im); k = np.where(a[..., :1] / 255 >= .66, TONE["近"], TONE["前"]) if tone == "前" else TONE[tone]      # 最前面那层朝太阳的亮边吃得到光，和 scripts/air.gdshader 一样
     a[..., :3] = np.round(a[..., :3] * k); return Image.fromarray(a)
+LOCK = {}                                                          # 堵着的路放到第几拍，和 town_map.py 的一样
 _c = {}
 def load(p, k=0, cells=1):
     if p not in _c:
@@ -142,7 +143,16 @@ def shot():
                 if not q["range"][0] <= x <= q["range"][1]: continue
                 p = q["pics"][n + (3 if x <= q["dark"] else 0)]; put(im, load(p["pic"], (cell(p["ms"], 4, T) + k) % 4, 4), x - p["mid"][0] - CX, line(W["line"], x) - high + dy - p["mid"][1] - CY)
     if not low and beat < 0: add(307, leaves)
-    add(301.5, lambda im: put(im, (lambda t: dye(t, "近") if night else t)(hang_rest.still("凉沟", CX, CY, 480, 270)), 0, 0))      # 吊桥、梯子、码头板
+    held = []                                                      # 堵着的两处（吊桥、沟底梯）：--通 = 打通了的样子
+    def reel(im, book, list_):
+        T = Image.open(ROOT / book["pic"][6:]).convert("RGBA"); T = dye(T, "近") if night else T
+        for i in range(0, len(list_), 3): x, y, w, h = book["cells"][list_[i]]; put(im, T.crop((x, y, x + w, y + h)), list_[i + 1] - AT[0] - CX, list_[i + 2] - AT[1] - CY)
+    for one in json.loads((ROOT / "data/maps/sand_locks.json").read_text())["actions"]:
+        if "hang" not in one: continue
+        book = json.loads((ROOT / one["reel"][6:]).read_text()); now = LOCK.get(one["flag"], (book["open"] if "--通" in A else book["shut"])[0])
+        if now != book["open"][0]: held.append(one["hang"])
+        for l, q in zip(book["layers"], book["frames"][now]): add({"gou": 301.55, "top": 308.9}.get(l, Z.get(l, 300) + .4), lambda im, book=book, q=q: reel(im, book, q))
+    add(301.5, lambda im: put(im, (lambda t: dye(t, "近") if night else t)(hang_rest.still("凉沟", CX, CY, 480, 270, held)), 0, 0))      # 吊桥、梯子、码头板
     if night:
         for t, x, y in hang_rest.lamps("凉沟"): add(301.6, lambda im, t=t, x=x, y=y: put(im, t, x - CX, y - CY, night))
     for q in G["curtain"]["pics"]: item(q, 310, 3 if foot and abs(foot[0] - 990) < 26 and foot[1] < 1960 else 0)

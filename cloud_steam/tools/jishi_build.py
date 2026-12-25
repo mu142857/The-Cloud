@@ -431,7 +431,11 @@ for reg in (J, Region("暗渠")):
 bx, by = J.rect["sand_ji_x2"][:2]
 for x, f, when in ((8960, 1, ["morning", "noon"]), (9060, -1, ["morning", "noon"]), (9120, -1, ["afternoon", "evening"])):      # 牛：早上晌午两头，下午起只剩舍不得卖的那头
     folk.append({"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": x - bx, "y": round(B(x - X0) + Y0 - by, 1), "facing": f, "act": "swish", "times": 2, "idle": 2, "when": when})
-folk.append({"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 9386 - bx, "y": round(B(2186) + Y0 - by, 1), "from": 9340 - bx, "to": 9440 - bx, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": PARTS})
+folk.append({"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 9386 - bx, "y": round(B(2186) + Y0 - by, 1), "from": 9340 - bx, "to": 9440 - bx, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["morning", "evening"]})
+# 晌午、下午鹅跑去菜摊边上（卖菜的被偷了冲它喊），它那块地方换一头牛。顶罐子的给罐子摊送罐子，走走停停归 scripts/pickings.gd 管
+folk.append({"area": "sand_ji_x2", "name": "牛", "who": "sand_niu", "at": 9386 - bx, "y": round(B(2186) + Y0 - by, 1), "facing": -1, "act": "swish", "times": 2, "idle": 3, "when": ["noon", "afternoon"]})
+folk.append({"area": "sand_ji_s4", "name": "没人要的鹅", "who": "sand_goose", "at": 62, "y": 589.0, "from": 40, "to": 84, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"]})
+folk.append({"area": "sand_ji_s2", "name": "顶罐子的", "who": "sand_crowd_08", "at": 108, "y": 606.0, "from": 108, "to": 156, "facing": 1, "when": ["morning", "noon", "afternoon"]})
 f = ROOT / "data/world.json"
 s = f.read_text(); i = s.index('"residents": [', s.index('"map": "res://data/maps/sand.json"')) + len('"residents": ['); j = i
 depth = 1

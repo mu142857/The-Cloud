@@ -16,17 +16,17 @@
   "drink": ["凉的。", "It's cold.", "Elle est fraîche."],
   "free": ["水不收过桥税了。喝吗？", "No more bridge tax on water. Thirsty?", "Plus de taxe sur l'eau. Tu as soif ?"]
  },
- "jar_seller": {
+ "jar_seller": {"robbed": ["一、二、四、五。对。", "One, two, four, five. All here.", "Un, deux, quatre, cinq. Le compte y est."], 
   "hello": ["罐子。我刚才没睡。", "Jars. I wasn't asleep.", "Des jarres. Je ne dormais pas."],
   "sold": ["拿稳。摔了再来买。", "Hold it tight. Drop it, buy another.", "Tiens-la bien. Cassée, on en rachète une."],
   "poor": ["不够。你要不买半个？", "Not enough. Half a jar, maybe?", "Pas assez. Une demi-jarre, peut-être ?"]
  },
- "cloth_seller": {
+ "cloth_seller": {"robbed": ["少了三尺！", "Three feet short!", "Il manque trois pieds !"], 
   "hello": ["你几只手？哦，八只。", "How many arms? Oh. Eight.", "Combien de bras ? Ah. Huit."],
   "sold": ["做袖子肯定不够。", "It won't be enough for sleeves.", "Pour les manches, ça ne suffira pas."],
   "poor": ["钱不够。摸摸不要钱。", "Not enough. Touching is free.", "Pas assez. Toucher, c'est gratuit."]
  },
- "greens_seller": {
+ "greens_seller": {"robbed": ["又是你！", "You again!", "Encore toi !"], 
   "hello": ["新鲜的。早上更新鲜。", "Fresh. Fresher this morning.", "C'est frais. Ce matin, encore plus."],
   "sold": ["快吃，它在晒太阳。", "Eat it soon. The sun is.", "Mange vite, avant le soleil."],
   "poor": ["不够。傍晚来，便宜。", "Not enough. Come at dusk, it's cheaper.", "Pas assez. Ce soir, c'est moins cher."]

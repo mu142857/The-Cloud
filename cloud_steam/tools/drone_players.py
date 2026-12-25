@@ -9,24 +9,26 @@ def where(t):
     k=u*u/(2*e)/(1-e) if u<e else (u-e/2)/(1-e) if u<=1-e else 1-(1-u)**2/(2*e)/(1-e)
     return (D['to']+(D['from']-D['to'])*k if w else D['from']+(D['to']-D['from'])*k),-1 if w else 1
 class P:
-    def __init__(s,ph): s.x=4210.;s.hid=0.;s.want=False;s.low=False;s.m=0.;s.stop=-1;s.truce=0.;s.caught=[];s.t=0.;s.ph=ph;s.back=0.
+    def __init__(s,ph): s.x=4210.;s.hid=0.;s.want=False;s.low=False;s.m=0.;s.stop=-1;s.gone=99.;s.x0=0.;s.sec=1.;s.dark=0.;s.same=[-9,0];s.caught=[];s.t=0.;s.ph=ph
     def cover(s): return any(c['x0']<=s.x<=c['x1'] and (s.low if '板桥' in c['name'] else True) for c in D['cover'])
+    def lamp(s):                 # 放下她以后灯从她头上飞回去
+        x,w=where(s.ph+s.t);u=min(s.gone/s.sec,1);return s.x0+(x-s.x0)*u*u*(3-2*u),w
     def tick(s,v,hide):          # v 速度，hide 想躲
-        dx,w=where(s.ph+s.t);s.t+=dt;s.truce=max(s.truce-dt,0);s.back=max(s.back-dt,0)
+        dx,w=s.lamp();s.t+=dt;s.gone+=dt
         if hide: v=0;s.hid=min(s.hid+dt,1.1)
         elif s.hid>0: v=0;s.hid=max(s.hid-dt*1.1/.3,0)
         s.x+=v*dt
         for i,q in enumerate(D['stops']):
             if abs(s.x-q)<14 and (i!=1 or s.low): s.stop=i
-        lit=abs(s.x-dx)<60 and not s.cover() and s.truce<=0 and s.back<=0
+        lit=abs(s.x-dx)<60 and not s.cover() and s.gone>=s.dark
         if lit and s.hid<.6:
             s.m+=dt/(D['seen_move'] if v or s.hid>0 else D['seen_still'])
         else: s.m=max(0,s.m-dt/D['forget'])
         if s.m>=1:
-            s.caught.append((round(s.t,1),int(s.x),s.stop));s.m=0;s.t+=2.1;s.ph-=2.1;s.x=4210. if s.stop<0 else float(D['stops'][s.stop]);s.low=s.stop==1;s.hid=0 if s.stop==1 else 1.1;s.truce=2.;s.back=2.
+            s.caught.append((round(s.t,1),int(s.x),s.stop));s.m=0;q=D['retry'];z=2.1+q['hover'];s.t+=z;s.ph-=z;n=s.same[1]+1 if s.same[0]==s.stop else 1;free=n>=q['mercy'];s.same=[s.stop,0 if free else n];s.dark=q['mercy_dark'] if free else q['dark'];s.x=4210. if s.stop<0 else float(D['stops'][s.stop]);s.low=s.stop==1;s.hid=0 if s.stop==1 else 1.1;s.x0=s.x;s.gone=0.;s.sec=max(abs(where(s.ph+s.t)[0]-s.x)/q["home_speed"],q["home_min"])
             return True
 def careful(p,rng):
-    dx,w=where(p.ph+p.t);d=dx-p.x;near=d*w<0
+    dx,w=p.lamp();d=dx-p.x;near=d*w<0
     if p.cover(): p.low=p.low; go=(not near and abs(d)>70) or abs(d)>430
     else: go=(not near and abs(d)>75) or abs(d)>(300 if p.hid==0 else 420)
     if 4600<p.x<4720: p.low=True

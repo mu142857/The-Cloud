@@ -69,6 +69,9 @@ func begin(id: String, dir: int) -> void:
 	if not had: _z = p.z_index
 	p.frozen = true
 	p.velocity.x = 0.0
+	p.wind = 0.0                         # 刚按了跳、还蹲着没离地：这一跳不算了，不然会在门洞里蹦起来
+	p.buffer_t = 0.0
+	p.back = {}
 	if h.open <= NONE or h.open >= 1.0:
 		for c in town._all(id): c.way.from = c.way.doors[way.i].hole
 

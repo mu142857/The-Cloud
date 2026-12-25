@@ -29,8 +29,9 @@ for i, a in enumerate(K):
         if a.split("/")[0] != b.split("/")[0] and abs(N[a][0] - N[b][0]) <= 12 and abs(N[a][1] - N[b][1]) <= 4: edge(a, b, .05)
 # 菜筐：松了刹车，码头和鼓楼顶两头都能坐（lianggou.gd）
 edge("sand_lg_di/码头东头", "sand_ji_s3/鼓楼筐口", 10, "lg_basket")
-# 坑壁上的湿印子：两头的台子都搭好了，路还没接（建议加进 sand.json 的 roads）
-edge("sand_tukeng/洞口台东", "sand_qu_x3/岔渠口", 1.5, "wet_wall")
+# 游戏里堵着的九处和多出来的路口（坑壁上的湿印子）：cloud_steam/tools/locks_make.py 出的
+G = json.loads((STEAM / "data/maps/sand_locks.json").read_text()); D = json.loads((STEAM / "data/drone.json").read_text())
+for g in G["roads"]: edge(g["a"], g["b"], 1.5, g.get("requires", ""))
 def go(start, have, cut={}):
     d, q = {start: 0.}, [(0., start)]
     while q:

@@ -1,0 +1,346 @@
+extends Node2D
+## 三处偷：卖菜的喷水、卖罐子的打盹、卖布的抖布。站着看他一轮，就知道他什么时候看不见你；挑那几秒选「偷」，开场的走神条高一截。
+## 设计 → ../云/docs/砂岩星球/玩法_一片一片.md 第六节。每人一轮几秒、哪几秒看不见 → data/pickings.json。law.gd 建，挂在区域底下。
+##
+## 人还是 people.gd 放上场的居民，这里只告诉他现在做哪个动作、脸朝哪（resident.gd 的 led）。
+## 算的是选「偷」那一下（stall_talk.gd 问 chance()），不用在两秒里把话说完。
+##   卖菜的：喷起来的水雾挡着眼睛。被偷过：喷完先回头看一眼。
+##   卖罐子的：顶罐子的过来放下一只，「咚」，这声他听惯了，不醒。被偷过：包里那只罐子拴着线，碰了就醒。
+##   卖布的：布举在两个人中间。早上、下午她的影子会映在布上，得在菜单里选「蹲下」。被偷过：布底下露着眼睛，只剩晌午。
+## 被偷过记在存档里：robbed_<谁>。
+##
+## 还没有的图，有了自己会用上：卖布的 raise（举着布）、peek（布底下露眼睛）；顶罐子的 put、pick、walk_bare，和 顶罐子的罐.png。
+
+const DATA := "res://data/pickings.json"
+const JAR := "res://art/newlook/areas/sand_ganji/props/瓦罐堆_小.png"
+const SET_DOWN := "res://art/newlook/areas/sand_ji_s2/props/顶罐子的罐.png"
+const CLOTH := preload("res://scripts/pickings_cloth.gdshader")
+const FONT := preload("res://fonts/PixelFont_ui.ttf")
+const WALK := 16.0
+
+var law: Node
+var main: Node
+var area: Node2D
+var all: Dictionary
+var men := {}                    # owner → {t 这一轮第几秒, k 正在第几步, over 插进来的动作, node, fx, cloth}
+var porter := {}                 # 顶罐子的：{st 在做什么, t, n 搬完几只, x 离开头几像素, has 头上有没有罐子, laid 那一堆摆了没有, spare 放满以后临时搁着的, node}
+var _thud := 99.0                # 「咚」过去几秒
+var _jars: Array[Sprite2D] = []       # 放在摊边上的
+var _yard := Node2D.new()            # 地上的罐子都挂在这儿，她绕圈时跟着人一起挪
+var _heap: Array[Sprite2D] = []       # 还堆在那头的
+var _bubble: Node2D
+var _pic: Texture2D              # 拴着的那只小罐
+var _say := {}                   # {who, text, t}
+
+func build(l: Node) -> void:
+	law = l
+	main = l.main
+	area = main.area
+	name = "Pickings"
+	all = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	z_index = area.chen_z - 1
+	if ResourceLoader.exists(JAR): _pic = load(JAR)
+	for o in all:
+		if all[o] is Dictionary and all[o].has("steps"): men[o] = {"t": 0.0, "k": -1, "over": {}, "node": null, "fx": null, "cloth": null}
+	porter = {"st": "in", "t": 0.0, "n": 0, "x": 0.0, "has": true, "laid": false, "spare": null, "node": null}
+	add_child(_yard)
+	_bubble = Node2D.new()
+	_bubble.draw.connect(_draw_say)
+	main.ui.add_child(_bubble)
+
+func _exit_tree() -> void:
+	if is_instance_valid(_bubble): _bubble.queue_free()
+
+# ================================================================ 别人来问的
+func wise(o: String) -> bool:
+	return main.flag("robbed_" + o)
+
+## 他这会儿看得见她吗：blind / plain / stare
+func sight(o: String) -> String:
+	if not men.has(o) or not is_instance_valid(men[o].node): return "plain"
+	if not men[o].over.is_empty(): return "stare"
+	var b := _book(o)
+	if b.has("thud") and _thud < float(b.thud): return "blind"
+	if _within(b.get("stare", []), men[o].t): return "stare"
+	if not _within(b.get("blind", []), men[o].t): return "plain"
+	if b.has("shadow") and main.part in b.shadow and (wise(o) or not main.player.duck): return "stare"
+	return "blind"
+
+func chance(o: String) -> float:
+	return float(all.chance[sight(o)])
+
+## 摊前多一项「蹲下」：只有影子会露馅的时候
+func can_duck(o: String) -> bool:
+	return men.has(o) and not wise(o) and main.part in all[o].get("shadow", [])
+
+## 包里这件拴着线吗
+func tied(o: String, id: String) -> bool:
+	return id == "jar" and wise(o) and all.get(o, {}).has("string")
+
+## 跟她说话的时候他先看着她
+func greet(o: String) -> void:
+	if men.has(o): _interrupt(o, all[o].greet[0], float(all[o].greet[1]), "她")
+
+## 偷完了，拉链合上以后
+func robbed(o: String) -> void:
+	if not men.has(o): return
+	main.open_up("robbed_" + o)
+	var b: Array = all[o].robbed
+	_interrupt(o, b[0], float(b[1]), b[2], 0.9)
+	_say = {"who": o, "text": law.TALK.book()[o].robbed[main.lang], "t": -0.9 - (0.8 if b[0] == "startle" else 0.2)}
+
+# ================================================================ 每帧
+func _book(o: String) -> Dictionary:
+	var b: Dictionary = all[o].duplicate()
+	if wise(o): b.merge(b.get("wise", {}), true)
+	return b
+
+static func _within(spans: Array, t: float) -> bool:
+	if spans.is_empty(): return false
+	if not spans[0] is Array: spans = [spans]
+	return spans.any(func(s): return t >= s[0] and t < s[1])
+
+func _interrupt(o: String, anim: String, sec: float, face: String, wait := 0.0) -> void:
+	men[o].over = {"anim": anim, "left": sec, "face": face, "wait": wait, "on": false}
+
+func _find(who: String, near: String) -> Node2D:
+	for n in main.residents: if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == who and (near == "" or str(n.spec.name) == near): return n
+	return null
+
+func _physics_process(dt: float) -> void:
+	if main.air and main.air.hush >= 0.6: return              # 飞碟在头顶：谁都不动
+	_thud += dt
+	for o in men: _man(o, men[o], dt)
+	_carry(dt)
+	if not _say.is_empty():
+		_say.t += dt
+		if _say.t > 3.0: _say = {}
+	_bubble.queue_redraw()
+
+func _man(o: String, m: Dictionary, dt: float) -> void:
+	if not is_instance_valid(m.node) or m.node.is_queued_for_deletion():
+		m.node = _find(all[o].who, "")
+		m.fx = null
+		m.cloth = null
+		m.k = -1
+		if m.node == null: return
+		m.fx = Node2D.new()
+		m.fx.draw.connect(_draw_fx.bind(o))
+		m.node.add_child(m.fx)
+		if all[o].has("shadow"): _hang_cloth(m, all[o].who)
+	var b := _book(o)
+	var goods := int(b.goods)
+	var her := 1 if main.player.position.x >= m.node.position.x else -1
+	if not m.over.is_empty():
+		m.over.wait -= dt
+		if m.over.wait <= 0.0:
+			if not m.over.on:
+				m.over.on = true
+				m.node.lead(m.over.anim, her if m.over.face == "她" else goods)
+			m.over.left -= dt
+			if m.over.left <= 0.0:
+				m.over = {}
+				m.t = float(b.after)
+				m.k = -1
+		m.fx.queue_redraw()
+		return
+	m.t += dt
+	var total := 0.0
+	for s in b.steps: total += float(s[1])
+	if m.t >= total: m.t -= total
+	var from := 0.0
+	for i in b.steps.size():
+		var s: Array = b.steps[i]
+		if m.t < from + float(s[1]) or i == b.steps.size() - 1:
+			if i != m.k:
+				m.k = i
+				var anim: String = s[0]
+				if anim == "shake":                               # 有了举着布的图就换成那张
+					if wise(o) and m.node.look.book.anims.has("peek"): anim = "peek"
+					elif m.node.look.book.anims.has("raise"): anim = "raise"
+				# 转过去抖布：她站在货那一边的时候也朝着她
+				m.node.lead(anim, her if s[2] == "她" and absf(main.player.position.x - m.node.position.x) < 120.0 else -goods if s[2] == "她" else goods)
+			break
+		from += float(s[1])
+	m.fx.queue_redraw()
+
+# ---------------------------------------------------------------- 顶罐子的
+## 从堆着的地方顶一只过来，放下，空手回去再取。三只都搬完以后还是来回走：放下歇一口气，这只再顶回去，所以「咚」一直有
+func _carry(dt: float) -> void:
+	var b: Dictionary = all.jar_seller.porter
+	var p := porter
+	if not is_instance_valid(p.node) or p.node.is_queued_for_deletion():
+		p.node = _find(b.who, b.name)
+		if p.node == null:
+			for s in _jars + _heap: s.visible = false       # 收摊了一起收
+			return
+		_lay_heap()
+		for s in _jars + _heap: s.visible = true
+		if is_instance_valid(p.spare): p.spare.queue_free()
+		p.x = 0.0
+		p.has = true
+		_go("in")
+	var n: Node2D = p.node
+	p.t += dt
+	match p.st:
+		"in":
+			p.x += WALK * dt
+			var stop: float = float(b.stops[p.n]) if p.n < b.stops.size() else float(b.spare)
+			if float(n.spec.from) + p.x >= float(n.spec.to) + stop - float(b.stops[0]): _go("put")
+		"put":
+			if p.t >= float(b.down) and p.t - dt < float(b.down): _down(n)
+			if p.t >= float(b.put): _go("rest")
+		"rest": if p.t >= float(b.rest): _go("pick" if is_instance_valid(p.spare) else "back")
+		"pick":                                                     # 放满了：这只还是顶回去。罐子离地的那一格，地上那只才拿掉
+			if p.t >= float(b.put) - float(b.down): _up()
+			if p.t >= float(b.put): _go("back")
+		"back":
+			p.x -= WALK * dt
+			if p.x <= 0.0:
+				p.x = 0.0
+				_go("away" if p.has else "take")
+		"take":                                                     # 从那一堆里再顶一只
+			if p.t >= float(b.put) - float(b.down) and not p.has:
+				p.has = true
+				if not _heap.is_empty(): _heap.pop_back().queue_free()
+			if p.t >= float(b.put): _go("in")
+		"away": if p.t >= float(b.away): _go("in")
+	n._x = float(n.spec.from) + p.x + n._off
+	_yard.position.x = n._off
+
+## 换一步。头上有没有罐子看 porter.has；空着头的图还没有，就一直用顶着的
+func _go(st: String) -> void:
+	porter.st = st
+	porter.t = 0.0
+	var anims: Dictionary = porter.node.look.book.anims
+	var how := "idle"
+	match st:
+		"in", "back": how = "walk"
+		"put": how = "put" if anims.has("put") else "haggle"
+		"pick", "take": how = "pick"
+	if how in ["walk", "idle"] and not porter.has and anims.has(how + "_bare"): how += "_bare"
+	porter.node.lead(how, -1 if st in ["back", "take", "away"] else 1)
+
+func _can_put() -> bool:
+	return is_instance_valid(porter.node) and ["put", "pick", "walk_bare", "idle_bare"].all(func(k): return porter.node.look.book.anims.has(k)) and ResourceLoader.exists(SET_DOWN)
+
+func _jar_at(x: float) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = load(SET_DOWN)
+	s.centered = false
+	s.position = Vector2(x - s.texture.get_width() / 2.0, float(porter.node.ground_fn.call(x + porter.node._off)) + 1.0 - s.texture.get_height()).round()
+	_yard.add_child(s)
+	return s
+
+## 她来之前罐子堆在哪。搬走一只少一只
+func _lay_heap() -> void:
+	if porter.laid or not _can_put(): return
+	porter.laid = true
+	for x in all.jar_seller.porter.heap: _heap.append(_jar_at(float(porter.node.spec.to) + float(x) - float(all.jar_seller.porter.stops[0])))
+
+## 放下的那一下
+func _down(n: Node2D) -> void:
+	_thud = 0.0
+	if men.has("jar_seller") and men.jar_seller.over.is_empty():
+		men.jar_seller.t = 0.0                                  # 从头打盹：这两秒里不会自己惊醒。动作接着放，不跳格
+		men.jar_seller.k = 0
+	if absf(main.player.position.x - n.position.x) < 320.0 and absf(main.player.position.y - n.position.y) < 160.0:
+		law.sfx("jar_down" if ResourceLoader.exists("res://audio/sfx/jar_down.wav") else "wood_knock")
+	if not _can_put(): return
+	var s := _jar_at(n.position.x - n._off + float(all.jar_seller.porter.jar_dx))
+	porter.has = false
+	if porter.n < all.jar_seller.porter.stops.size():
+		_jars.append(s)
+		porter.n += 1
+	else: porter.spare = s
+
+func _up() -> void:
+	if not is_instance_valid(porter.spare): return
+	porter.spare.queue_free()
+	porter.spare = null
+	porter.has = true
+
+# ================================================================ 画
+## 挂在他身上的：水雾、拴着的那只罐子。坐标从他脚底算
+func _draw_fx(o: String) -> void:
+	var m: Dictionary = men[o]
+	var b := _book(o)
+	var fx: Node2D = m.fx
+	var f: int = m.node.facing
+	if b.has("mist") and m.over.is_empty() and m.t >= b.mist[0] and m.t < b.mist[1]: _mist(fx, m.t - float(b.mist[0]), float(b.mist[1]) - float(b.mist[0]), int(b.goods))
+	if b.has("string") and wise(o) and _pic:
+		var q: Dictionary = b.string
+		var t := _pic
+		var x := roundf(float(q.at) * f)
+		var y := roundf(float(m.node.ground_fn.call(m.node.position.x + x)) - m.node.position.y) + 1.0
+		fx.draw_texture(t, Vector2(x - roundf(t.get_width() / 2.0), y - t.get_height()))
+		var a := Vector2(float(q.hand[0]) * f, float(q.hand[1]))
+		var z := Vector2(x + float(q.neck[0]), y + float(q.neck[1]))
+		for i in 13:                                        # 线松松地垂一点，两头一头在手指上，一头绕着罐口
+			var k := i / 12.0
+			fx.draw_rect(Rect2((a.lerp(z, k) + Vector2(0, 3.0 * sin(k * PI))).round(), Vector2.ONE), Color8(226, 200, 160))
+		fx.draw_rect(Rect2(z.round() + Vector2(-4, 0), Vector2(9, 1)), Color8(204, 172, 130))
+	if o == "jar_seller" and _thud < 0.7 and is_instance_valid(porter.node):          # 放下时脚边扬起的土
+		var at: Vector2 = porter.node.position - m.node.position + Vector2(float(all.jar_seller.porter.jar_dx), 0)
+		for i in 12:
+			var s := _r(i) * 2.0 - 1.0
+			var u := _thud / (0.4 + 0.3 * _r(i + 40))
+			if u < 1.0: fx.draw_rect(Rect2((at + Vector2(s * (4.0 + 12.0 * u), -5.0 * sin(u * PI) * _r(i + 80))).round(), Vector2.ONE), Color(0.93, 0.79, 0.62, 0.8 * (1.0 - u)))
+
+static func _r(i: int) -> float:
+	return fposmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0)
+
+## 一口水喷出去，散成一团雾挡在他脸前头，慢慢往菜上落
+func _mist(fx: Node2D, t: float, sec: float, f: int) -> void:
+	for i in 130:
+		var born := _r(i) * 0.7
+		var u := (t - born) / (sec - 0.7)
+		if u <= 0.0 or u >= 1.0: continue
+		var out := 1.0 - pow(1.0 - minf((t - born) / 0.45, 1.0), 2.0)
+		var spread := _r(i + 200) - 0.5
+		var x := 11.0 + out * (2.0 + 24.0 * _r(i + 400)) + sin(t * 2.0 + i) * 1.0
+		var y := -27.0 + out * spread * 22.0 + 13.0 * u * u
+		fx.draw_rect(Rect2(Vector2(roundf(x * f), roundf(y)), Vector2(2, 1) if i % 5 == 0 else Vector2.ONE), Color(0.99, 0.94, 0.86, 0.85 * minf((1.0 - u) * 2.5, 1.0)))
+
+## 她的影子映在布上：同一张图再盖一层，只染布那几格
+func _hang_cloth(m: Dictionary, who: String) -> void:
+	var s := Sprite2D.new()
+	s.texture = load("res://art/patrol/%s/%s.png" % [who, who])
+	s.centered = false
+	s.region_enabled = true
+	s.material = ShaderMaterial.new()
+	s.material.shader = CLOTH
+	s.visible = false
+	m.fx.add_child(s)
+	m.cloth = s
+
+func _process(dt: float) -> void:
+	var m: Dictionary = men.cloth_seller
+	if m.cloth == null or not is_instance_valid(m.cloth): return
+	var n: Node2D = m.node
+	var dx: float = (main.player.position.x - n.position.x) * n.facing
+	var up: bool = m.over.is_empty() and _within(all.cloth_seller.blind, m.t) and main.part in all.cloth_seller.shadow
+	m.cloth.visible = up and dx > 12.0 and dx < 90.0 and absf(main.player.position.y - n.position.y) < 24.0
+	m["low"] = move_toward(float(m.get("low", 0.0)), 1.0 if main.player.duck else 0.0, dt * 4.0)
+	if not m.cloth.visible: return
+	var spr: Sprite2D = n.look._spr
+	m.cloth.region_rect = spr.region_rect
+	m.cloth.flip_h = spr.flip_h
+	m.cloth.position = spr.position + n.look.position
+	var foot: float = -spr.position.x                          # 图里他脚底在第几列
+	var mat: ShaderMaterial = m.cloth.material
+	mat.set_shader_parameter("face", float(n.facing))
+	mat.set_shader_parameter("foot", Vector2(foot, -spr.position.y))
+	mat.set_shader_parameter("head", Vector2(clampf(dx - 24.0, 14.0, 34.0), -31.0 + 22.0 * float(m.low)))
+
+func _draw_say() -> void:
+	if _say.is_empty() or _say.t < 0.0 or main.busy: return
+	var n: Node2D = men[_say.who].node
+	if not is_instance_valid(n): return
+	var a := minf(minf(_say.t * 5.0, (3.0 - _say.t) * 3.0), 1.0)
+	var head: Vector2 = (n.position + Vector2(0, -44) - main.cam_pos).round()
+	var w := FONT.get_string_size(_say.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0
+	var r := Rect2(clampf(roundf(head.x - w / 2.0), 6.0, 474.0 - w), head.y - 22.0, w, 18)
+	_bubble.draw_rect(r, Color(Color8(25, 24, 40), 0.88 * a))
+	_bubble.draw_rect(r.grow(-0.5), Color(Color8(246, 227, 199), 0.27 * a), false, 1.0)
+	_bubble.draw_string(FONT, r.position + Vector2(7, 2 + FONT.get_ascent(12)), _say.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Color8(246, 227, 199), a))

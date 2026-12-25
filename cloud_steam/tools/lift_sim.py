@@ -262,14 +262,19 @@ class World:
                 s.state = "ground"; s.y = 2262.; s.where = "deck"; s.vy = 0.
             s.todo.pop(0)
         return 0, False
-    hiding = False
+    hiding = False; shut = 0.
+    def peek(s):
+        """盖严了：每隔几秒把帘子掀开一条缝，左右看一眼。返回帽包第几格。"""
+        u = s.shut % R["peek"][0] - R["peek"][1]; return 1 if u < 0 or u > 1.2 else 2 if u < .1 or u > 1.1 else 3 if u < .6 else 4
     def step(s, dt=DT):
         s.t += dt; l = s.lift; l.step(dt); me = s.host.me; me.update(hit=0., jumped=False)
         if s.who:
             d, jump = s.keys(dt)
             if d and s.state != "climb": s.coat.face = d
-            s.sink += (clamp(35. if s.hiding else 0., 0, 35) - s.sink) * min(dt / R["hide"] * 3.2, 1); was = s.cover; s.cover = clamp(s.cover + (dt if s.hiding and s.sink > 18 else -dt if not s.hiding else 0) / R["hide"], 0, 1)
+            s.sink += ((27. if s.hiding else 0.) - s.sink) * min(dt / R["hide"] * 3.2, 1); was = s.cover; s.cover = clamp(s.cover + (dt if s.hiding and s.sink > 14 else -dt if not s.hiding else 0) / R["hide"], 0, 1)
             if was == 0 < s.cover: l.say("拉草帘")
+            s.shut = s.shut + dt if s.cover == 1 else 0.
+            if s.hiding and s.state == "in" and s.upv is None: l.rx += clamp(clamp(l.rx, *R["tuck"]) - l.rx, -40 * dt, 40 * dt)
             if s.state == "in": s.inside(dt, d, jump)
             elif s.state == "climb": s.vy = -72.; s.y += s.vy * dt; s.coat.step(dt, s.x, s.y, 0, False, None)
             else: s.move(dt, d, jump)
@@ -317,7 +322,7 @@ class World:
     def paint(s, P):
         """吊篮这一层。站在板上、落在兜里的人由 over 画。"""
         l = s.lift; k = {}
-        if s.state == "in": k = dict(inside=s.coat.inside(s.sink + 4 * math.sin(s.coat.squash * math.pi) + (3 if s.wind > 0 else 0) + 9 * min(l.daze * 4, 1), s.x - l.mid() if s.upv is not None else l.rx, s.up), cover=s.cover)
+        if s.state == "in": k = dict(inside=s.coat.inside(s.sink + 4 * math.sin(s.coat.squash * math.pi) + (3 if s.wind > 0 else 0) + 9 * min(l.daze * 4, 1), s.x - l.mid() if s.upv is not None else l.rx, s.up), cover=s.cover, hat=l.rx, peek=s.peek())
         elif s.by_rim(): k = dict(inside=lambda P, cx, fy, yk: s.coat.paint(P, s.x, s.y, s.vx, s.vy, False))      # 正跨过筐沿：前帮挡在腿前面
         Q.draw(P, s.L, l.look(**k))
         for g in l.grains: P.px(rnd(g[0]), rnd(g[1]), g[5])

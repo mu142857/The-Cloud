@@ -312,7 +312,7 @@ NUDGE = {"前景_伞": -165}                         # 接的时候往旁边挪�
 SHOP = {"糖铺檐布": "sand_ji_s2/tang", "菜铺檐棚": "sand_ji_s4/cai", "茶馆的壶牌": "sand_ji_x4/cha"}      # 贴在前墙上的，进了屋跟着淡
 for n, p in ji.PIECE.items():
     if p["层"] in ("房", "小物件"): continue
-    im = Image.open(ji.THINGS / f"{n}.png").convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
+    im = Image.open(ji.thing(n)).convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
     if n in NUDGE: at = [at[0] + NUDGE[n], at[1]]
     if p["层"] == "前景":
         lo, hi = [None if v is None else v - ji.CORNER[1] for v in p["镜y"]]

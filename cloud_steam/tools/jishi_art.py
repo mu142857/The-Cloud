@@ -17,6 +17,9 @@ PIECE = json.loads((THINGS / "件.json").read_text())
 SMALL = ROOT / "../云/art/sand_town/逆光/集市小件"       # 桥底下的摊子、屋里和两头的小物件（sand-things），名字就是 id，件.json 写着哪一块、块里哪儿
 LITTLE = json.loads((SMALL / "件.json").read_text())
 SAME = {"鼓楼顶的木箱": "鼓楼_箱"}                      # 小物件在那边叫别的名字
+MOVED = ROOT / "../云/art/sand_town/踩上去会动/集市/抠好的"      # 梯子、挂铺归 scripts/hang.gd 画，这几张里没有它们（云/tools/sand_town/踩上去会动/拆集市.py）
+ON = (ROOT / "art/newlook/踩上去会动/集市/件.json").exists()      # 零件拷进游戏了才用拆过的，不然梯子会凭空不见
+thing = lambda n: MOVED / f"{n}.png" if ON and (MOVED / f"{n}.png").exists() else THINGS / f"{n}.png"
 town = lambda at: [at[0] - CORNER[0], at[1] - CORNER[1]]
 SPAN = (min(q[0] for q in RECT.values()), min(q[1] for q in RECT.values()), max(q[0] + q[2] for q in RECT.values()), max(q[1] + q[3] for q in RECT.values()))
 
@@ -24,6 +27,7 @@ SPAN = (min(q[0] for q in RECT.values()), min(q[1] for q in RECT.values()), max(
 @lru_cache(None)
 def pic(blk, n):
     f = LAND / blk / f"{n}.png"
+    if ON and (MOVED / f"{blk}_{n}.png").exists(): f = MOVED / f"{blk}_{n}.png"
     if not f.exists(): return None
     a = np.array(Image.open(f).convert("RGBA")); assert a.shape[:2] == RECT[blk][3:1:-1], f
     return a

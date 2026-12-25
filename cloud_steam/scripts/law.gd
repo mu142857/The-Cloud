@@ -15,6 +15,7 @@ extends Node
 const ECONOMY := preload("res://scripts/economy.gd")
 const TALK := preload("res://scripts/stall_talk.gd")
 const STEAL := preload("res://scripts/steal_game.gd")
+const PICKINGS := preload("res://scripts/pickings.gd")
 const DRONE := preload("res://scripts/drone.gd")
 const SCALE := preload("res://scripts/big_scale.gd")
 const CELLAR := preload("res://scripts/cellar_door.gd")
@@ -37,6 +38,9 @@ var cellar: Node2D                   # 水窖后门，见 cellar_door.gd
 var cam_off := Vector2.ZERO          # 镜头挪开多少（main._cam_target 加上）
 var talk: Node2D
 var game: Control                    # 偷窃小游戏，开着的时候才有
+var pickings: Node2D             # 三处偷（pickings.gd），没有就照平常算
+var cue := "plain"               # 那一下他看不看得见：blind / plain / stare。包拉开的头一秒演出来
+var edge := 0.75                 # 选「偷」那一下他走神几成
 var at_stall := {}                   # 正在哪个摊前
 var caught_n := 0                    # 被抓了几次（自测看）
 var whistles := 0
@@ -207,6 +211,7 @@ func _fly() -> void:
 	drone = null
 	scale = null
 	cellar = null
+	pickings = null
 	if a == null or a.stream == null or not main.newlook or not main.patrol_on or not main.player.look.can_hide(): return
 	if Array(OS.get_cmdline_user_args()).any(func(q): return q == "--nodrone" or q.begins_with("--lawtest")): return
 	if not a.stream.blocks.any(func(b): return b.id == "sand_ganji"): return
@@ -219,6 +224,9 @@ func _fly() -> void:
 	cellar = CELLAR.new()
 	a.add_child(cellar)
 	cellar.build(self)
+	pickings = PICKINGS.new()
+	a.add_child(pickings)
+	pickings.build(self)
 
 ## 这个路口现在走不走得过去（main.gate_now 问）
 func shut(gate: Dictionary) -> bool:
@@ -327,10 +335,12 @@ func out_of(zone: String) -> Dictionary:
 func _physics_process(dt: float) -> void:
 	if main.area == null: return
 	for b in beats.values(): b.tick(dt)
+	if main.player.duck and not _may_duck(): main.player.duck = false
 	if carrying == null: truce = maxf(truce - dt, 0.0)
 	_claimed = _claimed.filter(func(c): return c[1] > main.clock)
 	# 镜头：带弹簧的平滑，起步和停下都是慢的
-	_cam_v += ((_cam_to - cam_off) * 36.0 - _cam_v * 12.0) * dt
+	var up: float = scale.look_up() if is_instance_valid(scale) else 0.0          # 走近大秤，镜头抬一点，看得见锅顶
+	_cam_v += ((_cam_to + Vector2(0, -up) - cam_off) * 36.0 - _cam_v * 12.0) * dt
 	cam_off += _cam_v * dt
 	for f in _flying: f.t += dt
 	_flying = _flying.filter(func(f): return f.t < f.sec)
@@ -700,10 +710,17 @@ func open_stall(s: Dictionary) -> void:
 	main.ui.add_child(talk)
 	talk.open(true)
 
+## 蹲着只在一种时候成立：正站在卖布的摊前说话或者在偷。走开、被抓、换了时段、换了地方、飞碟来了，下一帧就站起来
+func _may_duck() -> bool:
+	if at_stall.is_empty() or talk == null and game == null or carrying != null or not is_instance_valid(pickings): return false
+	return pickings.can_duck(at_stall.owner) and (main.air == null or main.air.press <= 0.0)
+
 func _leave_stall() -> void:
 	if talk: talk.queue_free()
 	talk = null
 	at_stall = {}
+	main.player.duck = false
+	if main.area.town: main.area.town.set_part()          # 摊上少了的，那一格空着
 	_cam_to = Vector2.ZERO
 	main.player.lead = 0
 	if carrying: return
@@ -717,13 +734,18 @@ func _start_steal() -> void:
 	game = STEAL.new()
 	game.law = self
 	game.owner_id = at_stall.owner
+	game.first_attn = edge
+	game.cue = cue
 	game.closed.connect(_end_steal)
 	main.ui.add_child(game)
 	game.open()
 
 func _end_steal() -> void:
+	var got: bool = not game._took.is_empty()
+	var who: String = game.owner_id
 	game.queue_free()
 	game = null
+	if got and is_instance_valid(pickings): pickings.robbed(who)
 	_leave_stall()
 
 ## 偷的时候街上照样有警察：往这边走近了摊主先看见，会嘀咕一句；真看见她了就吹哨，手只能马上抽出来

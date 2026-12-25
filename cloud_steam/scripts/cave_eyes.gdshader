@@ -36,7 +36,7 @@ void fragment() {
 		light = vec3(1.0, 0.965, 0.82) * dark;
 	} else {
 		float spill = smoothstep(850.0, 985.0, x) * smoothstep(1800.0, 1890.0, p.y) * (1.0 - smoothstep(1904.0, 1914.0, p.y));
-		dark = steps(0.7 * shut * (1.0 - 0.6 * spill));
+		dark = steps(0.7 * shut * (1.0 - 0.6 * spill) * smoothstep(700.0, 860.0, x));      // 往洞里慢慢没有，不然退回洞里那一秒，x 700 上是一刀直的
 		light = vec3(0.30, 0.31, 0.16) * steps(spill * dazed) * mix(0.4, 1.0, day);
 	}
 	COLOR = vec4(light, dark);

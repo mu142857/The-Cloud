@@ -52,8 +52,8 @@ def west(K):
     o = K.a[..., 3] > 0; B = Board(170, 0, 2370, 440)
     def big(b, m, v0, bands_=None, **kw):
         up = bands_ is W_.SLOPE; X, Y = b.X, b.Y
-        if up: d = Y - np.round(topb(b.xs + .5))[None]; return 崖石.rocks(b, m, .455 + .30 * W_.gentle(b, m, W_.left_edge2(Y)) - .10 * np.exp(-np.maximum(d - 5, 0) / 5.) - .085 * sm(1700, 2000, X) - .06 * sm(180, 330, Y), 崖石.UP) or 崖石.细(b, m & (d > 9), '上')
-        d = Y - 180; 崖石.rocks(b, m, .385 + .25 * W_.gentle(b, m, W_.left_edge(Y), 17, .24) - .10 * np.exp(-d / 6.) + .02 * sm(330, 400, Y), 崖石.DOWN, .92); 崖石.细(b, m & (d > 9), '下')
+        if up: d = Y - np.round(topb(b.xs + .5))[None]; return 崖石.rocks(b, m, .455 + .30 * W_.gentle(b, m, W_.left_edge2(Y)) - .10 * np.exp(-np.maximum(d - 5, 0) / 5.) - .085 * sm(1700, 2000, X) - .06 * sm(180, 330, Y), 崖石.UP, 土='上') or 崖石.细(b, m & (d > 9), '上')
+        d = Y - 180; 崖石.rocks(b, m, .385 + .25 * W_.gentle(b, m, W_.left_edge(Y), 17, .24) - .10 * np.exp(-d / 6.) + .02 * sm(330, 400, Y), 崖石.DOWN, .92, 土='下'); 崖石.细(b, m & (d > 9), '下')
     keep = W_.face; W_.face = big
     try: W_.wall(B)
     finally: W_.face = keep

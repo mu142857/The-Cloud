@@ -1,4 +1,5 @@
 """画门的零件。都在原大的像素上画：布 = numpy 的 RGBA，坐标 = 前墙那张图里的坐标。"""
+from pathlib import Path
 import numpy as np
 from PIL import Image
 
@@ -88,3 +89,6 @@ def 转开(leaf,k,左=True):
     if d:
         e=min(w,n+d); out[:,n:e]=(*木[3],255); out[:,e-1:e]=(*木[1],255); out[0:1,n:e]=(*木[4],255)
     return out if 左 else out[:,::-1]
+def 原墙(p):
+    """没装门以前的前墙。游戏里那张已经挖过门洞了，再从它身上挖会错，所以都从这里取。那栋房子的墙重画了，就把新墙存进来盖掉"""
+    return Path(__file__).resolve().parents[3]/'art/sand_town/门/原墙'/(p.replace('/houses/','_')+'.png')

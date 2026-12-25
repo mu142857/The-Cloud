@@ -18,6 +18,8 @@ var step := IDLE
 var _x := 0.0
 var _st := 0.0
 var _off := 0.0                             # 绕圈时整个人挪了多远（from / to 还是原来的数）
+var led := {}                               # 别人（pickings.gd）让他做哪个动作：{anim, facing}。空的 = 照自己那一套
+var _seat: Node2D
 var _acted := false                         # 走路的人：这一趟到头以后招牌动作做过了没有
 
 func setup(s: Dictionary) -> void:
@@ -34,6 +36,7 @@ func setup(s: Dictionary) -> void:
 		seat.scale.x = facing
 		seat.show_behind_parent = true
 		add_child(seat)
+		_seat = seat
 	look = LOOK.new()
 	look.load_who(str(spec.who))
 	add_child(look)
@@ -47,6 +50,10 @@ func _next(s: int) -> void:
 
 func _physics_process(dt: float) -> void:
 	if _hushed(): return
+	if not led.is_empty():
+		_stand()
+		look.play(led.anim, facing, dt)
+		return
 	_step(dt)
 	_stand()
 	look.play([str(spec.get("base", "idle")), str(spec.get("act", "idle")), "walk", "turn"][step], facing, dt)
@@ -60,6 +67,13 @@ func _hushed() -> bool:
 	if look.book.anims.has("bow"): look.play("bow", facing, get_physics_process_delta_time())
 	elif step == WALK: look.play(str(spec.get("base", "idle")), facing, 0.0)
 	return true
+
+## 从第一格开始做这个动作；同一个动作再叫一次就重来
+func lead(anim: String, face: int) -> void:
+	led = {"anim": anim}
+	facing = face
+	if _seat: _seat.scale.x = face
+	look._anim = ""
 
 func shift(dx: float) -> void:
 	_x += dx

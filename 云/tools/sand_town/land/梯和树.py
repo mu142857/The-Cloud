@@ -22,7 +22,7 @@ def pit_ladder(C, m):
 def slant(B, m):
     if B.x0 > 1080 or B.x0 + B.w < 985: return
     X, Y = B.X, B.Y; (xa, ya), (xb, yb) = PLANK['top'], PLANK['foot']; L = np.hypot(xb - xa, yb - ya); ux, uy = (xb - xa) / L, (yb - ya) / L; a = (X - xa) * ux + (Y - ya) * uy; b = (X - xa) * uy - (Y - ya) * ux
-    shade(B, m & (b > 4) & (b < 11 + 2 * wave(Y, 17, 940)) & (a > 6) & (a < L), .15)
+    import 土层; bs = b - 土层.凹(X, Y); shade(B, m & (bs > 3) & (bs < 10.5 + .8 * wave(Y, 13, 940)) & (a > 6) & (a < L), .13)
     W = WOODU.new(L=.62)
     def f(S):
         for i, (p, q) in enumerate(((0, .37), (.36, .71), (.70, 1.))): S.rod(xa + (xb - xa) * p, ya + (yb - ya) * p, xa + (xb - xa) * q, ya + (yb - ya) * q, 8.6, W.new(L=.60 + .035 * (i % 2)), z=14 + .5 * (i % 2), seed=950 + i)

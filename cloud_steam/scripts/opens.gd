@@ -64,6 +64,11 @@ func press(a: Dictionary) -> bool:
 	if a.get("reel"): _look(a.spec.get("look", null), float(a.spec.get("look_from", 0.0)), a.reel.long("go") - 0.4)
 	return true
 
+## 镜头一下子换了地方（传送、读档），跟前的当场读好，不许走到跟前才冒出来。main.gd 叫
+func finish(mid: Vector2) -> void:
+	_looking = {}
+	for a in list: if a.reel: a.reel.finish(mid, main.flag(a.flag))
+
 func _process(dt: float) -> void:
 	var mid: Vector2 = area.origin + main.VIEW / 2
 	if not _looking.is_empty():
@@ -132,11 +137,13 @@ class Reel:
 	var _next := {}
 	var _held: Object                    # 从 hang.gd 拿来的那一件
 	var _place := 0
+	var _hold := 0.0                     # 刚放完，最后一拍再留一会儿：交给 hang.gd 的要等它画出来，中间不能空一下
 
 	func _init(s: Dictionary, h: Node2D) -> void:
 		spec = s
 		host = h
-		box = Rect2(h.area.v(h.area.nodes[str(s.at)]), Vector2.ZERO)
+		box = Rect2(float(s.box[0]), float(s.box[1]), float(s.box[2]) - float(s.box[0]), float(s.box[3]) - float(s.box[1]))
+		box.position += h.area.v(s.zero)
 
 	func ready() -> bool: return not _parts.is_empty()
 	func long(seq: String) -> float: return book[seq].size() * float(book.ms) / 1000.0
@@ -173,33 +180,36 @@ class Reel:
 		if k >= seq.size():
 			if state == "go":
 				state = "open"               # 旗子由 opens 下一步记上
-				seq = book.open
-				k = 0
-			elif state == "no":
-				_turn("shut")
-				seq = book.shut
-				k = 0
-			else: k = k % seq.size()
-		_show(int(seq[k]))
+				_hold = 0.12
+			elif state == "no": _turn("shut")
+		if _hold > 0.0:
+			_hold -= dt
+			_show(int(book.go[-1]))
+		else: _show(int(book[state][k % book[state].size()]))
+
+	## 传送、读档、进门：当场读好，画出来
+	func finish(mid: Vector2, opened: bool) -> void:
+		if box.grow(NEAR).has_point(mid) and not ready(): _load(true)
+		tick(0.0, mid, opened)
 
 	func _show(f: int) -> void:
 		for i in _parts.size(): _parts[i].turn(book.frames[f][i])
 
 	# 表最大的有 1 MB，放到别的线程里读，走过来的时候不顿
-	func _load() -> void:
+	func _load(now := false) -> void:
 		if not _asked:
 			_asked = true
 			_task = WorkerThreadPool.add_task(_read)
-			return
+			if not now: return
 		if _task >= 0:
-			if not WorkerThreadPool.is_task_completed(_task): return
+			if not now and not WorkerThreadPool.is_task_completed(_task): return
 			WorkerThreadPool.wait_for_task_completion(_task)
 			_task = -1
 			book = _next
 			_next = {}
 			ResourceLoader.load_threaded_request(str(book.pic))
-			return
-		if ResourceLoader.load_threaded_get_status(str(book.pic)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+			if not now: return
+		if not now and ResourceLoader.load_threaded_get_status(str(book.pic)) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
 		tex = ResourceLoader.load_threaded_get(str(book.pic))
 		var zero: int = host.area.chen_z
 		var main_z: int = host.area.stream.z_of["main"]
@@ -260,6 +270,7 @@ class Part extends Node2D:
 		queue_redraw()
 
 	func _draw() -> void:
+		if tex == null: return              # 图还没导入：看不见，照样按得动、走得通
 		for i in range(0, now.size(), 3):
 			var c: Rect2 = cells[now[i]]
 			draw_texture_rect_region(tex, Rect2(Vector2(now[i + 1], now[i + 2]), c.size), c)

@@ -45,7 +45,7 @@ GODOT=($GODOT_APP --headless --audio-driver Dummy --path $PROJ)
 JOBS=${JOBS:-2}; (( JOBS > 2 )) && JOBS=2      # 别再往上加，见 author_gate.zsh
 LIMIT=${LIMIT:-60}      # 秒，只算正常优先级的时间
 HARD=${HARD:-240}      # 秒，全算
-ALL=(touch_react touch_break touch_laps touch_extra ji_steps0 ji_steps1 qu_steps steps2 steps ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 snow hide canyon octo walk2 walk3 qu_walk qu_walk2 qu_prop qu_misc lap far scar run walk prop2 seam turn road edge prop patrol room roof2 room2 roof ground air jing newlook newground front fang zha zha_under lg lg_walk0 lg_walk1 lg_walk2 lg_steps0 lg_steps1 lg_room view foot ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market law_jiway0 law_jiway1 law_jiway2 law_pinch law_ways law_steal law_caught law_chase law_rob law_sight law_town law_market law_front)      # 从慢到快
+ALL=(touch_react touch_break touch_laps touch_extra ji_steps0 ji_steps1 qu_steps steps2 steps ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 snow hide canyon octo walk2 walk3 qu_walk qu_walk2 qu_prop qu_misc lap far scar run walk prop2 seam turn road edge prop patrol room roof2 room2 roof ground air jing newlook newground front fang zha zha_under lg lg_walk0 lg_walk1 lg_walk2 lg_steps0 lg_steps1 lg_room locks view foot ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market law_jiway0 law_jiway1 law_jiway2 law_pinch law_ways law_steal law_caught law_chase law_rob law_sight law_town law_market law_front)      # 从慢到快
 ONLY=${ONLY:-}
 [[ $1 == [a-z]* ]] && ONLY=$1
 export ONLY
@@ -122,6 +122,7 @@ ARGS=(
   lg_steps0 "--towntest=steps --in=gou --slice=0/2 --newlook --planet=sand"
   lg_steps1 "--towntest=steps --in=gou --slice=1/2 --newlook --planet=sand"
   lg_room "--towntest=room --in=gou --newlook --planet=sand"
+  locks  "--towntest=locks --newlook --locks --planet=sand"
   view   "--towntest=view --planet=sand"
   foot   "--towntest=foot --planet=sand"
   lap    "--ringtest=lap --planet=sand --map=res://test/ringmap/map.json"
@@ -191,7 +192,7 @@ export OUT="$LOGS/cloud_selftest_out.$$.$EPOCHSECONDS"
 mkdir -p "$OUT"
 trap 'rm -rf "$OUT"' EXIT
 /usr/bin/lockf -k $GATE_LOCK $me --all; back=$?
-ORDER=(touch_react touch_break touch_laps touch_extra air jing newlook newground front fang zha zha_under lg lg_walk0 lg_walk1 lg_walk2 lg_steps0 lg_steps1 lg_room view foot steps steps2 qu_steps ji_steps0 ji_steps1 snow canyon octo hide patrol ground walk roof room prop walk2 walk3 roof2 room2 prop2 seam qu_walk qu_walk2 qu_prop qu_misc ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market lap far scar road run turn edge law_sight law_chase law_caught law_ways law_steal law_town law_market law_rob law_pinch law_jiway0 law_jiway1 law_jiway2 law_front)
+ORDER=(touch_react touch_break touch_laps touch_extra air jing newlook newground front fang zha zha_under lg lg_walk0 lg_walk1 lg_walk2 lg_steps0 lg_steps1 lg_room locks view foot steps steps2 qu_steps ji_steps0 ji_steps1 snow canyon octo hide patrol ground walk roof room prop walk2 walk3 roof2 room2 prop2 seam qu_walk qu_walk2 qu_prop qu_misc ji_walk0 ji_walk1 ji_walk2 ji_walk3 ji_walk4 ji_walk5 ji_walk6 ji_walk7 ji_walk8 ji_walk9 ji_walk10 ji_walk11 ji_walk12 ji_walk13 ji_roof0 ji_roof1 ji_hide0 ji_hide1 ji_ways0 ji_ways1 ji_ways2 ji_long0 ji_long1 ji_room ji_market lap far scar road run turn edge law_sight law_chase law_caught law_ways law_steal law_town law_market law_rob law_pinch law_jiway0 law_jiway1 law_jiway2 law_front)
 # 整理结果只起一个进程（原来每份十来个 grep、sed）
 python3 -B tools/selftest_sum.py $back "$OUT" ${ORDER:*ALL}; ok=$?
 (( ok == 3 )) && exit 3

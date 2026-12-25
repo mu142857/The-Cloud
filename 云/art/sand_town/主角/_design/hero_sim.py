@@ -72,16 +72,17 @@ class Hero:
         s.sway(dt)
         was = V(s.x - s.vel * dt, s.y); s.height(dt); s.place(); s.adv = V(s.x, s.y) - was; s.pick(ahead, busy); s.after(dt)
     def rest(s, l, wide): return l.root.real * s.facing * wide
+    def stand(s, l): return s.x + s.rest(l, 2.3) - clamp(s.incl, -.8, .8) * 13      # 砂岩：站在斜的地方，触手往高的那边收一点、人坐低，低的那边就不会伸出一条长腿来
     def pick(s, ahead, busy):
         """砂岩：一条接一条地换。每条有自己的一小段地盘（身子正中左右 30 格以内），落到地盘前头、被身子带到地盘后头就抬起来；同一刻最多三条离地，两条之间隔开一点，不会一起拖在后面"""
         v = abs(s.vel); f = int(math.copysign(1, s.vel)) if v > 12 else s.dir; s.gap -= 1 / 60; limit = 4 if s.fast else 3; go = v > 12 or s.dir; dur = clamp(25 / max(v, 1), .11, .26) if go else .24; worst, wk = None, 0.
         for l in s.legs:
             if l.st != GRIP: continue
-            k = (s.x + s.rest(l, 1.35) - l.tip.real) * f - 13 if go else abs(s.x + s.rest(l, 2.3) - l.tip.real) - 9
+            k = (s.x + s.rest(l, 1.35) - l.tip.real) * f - 13 if go else abs(s.stand(l) - l.tip.real) - 9
             if k > wk: worst, wk = l, k
-        if worst is not None and (busy < limit and s.gap <= 0 or wk > 9 and busy < limit + 1): s.swing(worst, (s.x + s.vel * dur + s.rest(worst, 1.35) + f * 16) if go else s.x + s.rest(worst, 2.3), dur); s.gap = dur * .36 if go else .07
+        if worst is not None and (busy < limit and s.gap <= 0 or wk > 9 and busy < limit + 1): s.swing(worst, (s.x + s.vel * dur + s.rest(worst, 1.35) + f * 16) if go else s.stand(worst), dur); s.gap = dur * .36 if go else .07
         elif not go and not busy and s.idle > s.next_feel:                      # 站着：隔一会儿挪一条
-            s.next_feel = s.idle + s.r.uniform(.7, 1.7); l = s.legs[s.r.randint(0, 5)]; s.swing(l, s.x + s.rest(l, 2.3) + s.r.uniform(-5, 5), .42)
+            s.next_feel = s.idle + s.r.uniform(.7, 1.7); l = s.legs[s.r.randint(0, 5)]; s.swing(l, s.stand(l) + s.r.uniform(-5, 5), .42)
     def swing(s, l, x, dur):
         c = V(s.x, s.y); g = math.nan; x0 = x
         for _ in range(12):                                          # 前头没有地（台子边上），就往回收，扒在边上
@@ -124,9 +125,11 @@ class Hero:
             r = s.root(l); l.st = REACH; hold = .02 + .018 * i                        # 一条一条离地，不是一起
             if s.t_air < hold and abs(l.tip - r) < STRETCH: continue
             up = V(s.x + l.root.real * f * .7 - s.vel * .07 - f * 2, s.y + 7 + (i * 7 % 5) * 2.2 - (vy * .012))      # 收拢：一把拖在身子底下、稍微靠后
+            if i in (2, 3, 5): up = V(s.x + f * (17, -15, 13)[(2, 3, 5).index(i)] - s.vel * .05, s.y + (-3, 1, 5)[(2, 3, 5).index(i)] - vy * .006); down_ = down * down      # 三条不进那一把：两边各甩开，尖儿卷着
+            else: down_ = down
             gx = s.x + l.root.real * f * 2.5 + s.vel * .10; g = s.drop(gx, r.imag - 6, 80); far = V(gx, s.y + 9 + (i % 3) * 3) + V(math.sin(s.clock * 8 + l.seed) * 3, math.cos(s.clock * 7 + l.seed) * 2)
             if g == g and abs(V(gx, g) - r) < STRETCH - 4: far = V(gx, g)                        # 够得着地的先伸过去
-            l.tip = lerp(l.tip + s.adv * .8, lerp(up, far, down), 1 - math.exp(-dt * 13))
+            l.tip = lerp(l.tip + s.adv * .8, lerp(up, far, down_), 1 - math.exp(-dt * 13))
             if s.solid(l.tip.real, l.tip.imag): q = s.drop(l.tip.real, l.tip.imag - 12, 30); l.tip = V(l.tip.real, q if q == q else l.tip.imag)
             v = l.tip - r
             if abs(v) > STRETCH: l.tip = r + v / abs(v) * STRETCH
@@ -137,43 +140,15 @@ class Hero:
             g = s.drop(l.tip.real, l.tip.imag - 10, 40); l.frm = l.tip; l.t = 0.
             if g == g and abs(g - l.tip.imag) < 3: l.tip = V(l.tip.real, g); l.st = GRIP
             else: l.goal = l.probe = V(l.tip.real, g if g == g else s.base); l.st = REACH; l.t = .5; l.dur = .10 + .02 * i
-        s.bob_v += 30
+        s.bob_v += 30; s.next_feel = .3; s.idle = 0.
     def sway(s, dt):
         """砂岩：帽子和下摆慢半拍。身子一沉一抬、一起步一刹车，帽子都晚一点到；下坡下摆往前荡；站着会喘气"""
         acc = (s.vel - s.was_v) / dt; s.was_v = s.vel; s.hx_v += (-acc * .16 - s.hx * 150 - s.hx_v * 11) * dt; s.hx = clamp(s.hx + s.hx_v * dt, -2, 2)
         vy = (s.y - s.was_y) / dt if s.was_y else 0; s.was_y = s.y; vy = clamp(vy, -200, 200); s.hat_v -= clamp((vy - s.vy_g) * .55, -40, 40); s.vy_g += (vy - s.vy_g) * (1 - math.exp(-dt * 9))
-        calm = clamp(1 - abs(s.vel) / 40, 0, 1); down = clamp(s.incl * math.copysign(1, s.vel) * 3, 0, 1) * (1 - calm); rest = calm * (.55 + .75 * math.sin(s.clock * 2.4)) + down * 2; s.sit_v += rest * 190 * dt; s.springs(dt)
+        calm = clamp(1 - abs(s.vel) / 40, 0, 1); down = clamp(s.incl * math.copysign(1, s.vel) * 3, 0, 1) * (1 - calm); rest = calm * (.55 + .75 * math.sin(s.clock * 2.4) + min(4., abs(s.incl) * 11)) + down * 2; s.sit_v += rest * 190 * dt; s.springs(dt)
     def springs(s, dt):
         """坐下去几格（大衣叠几行）、帽子比头高几格：都是弹簧，压过头一点再弹回来"""
         s.sit_v += (-s.sit * 190 - s.sit_v * 17) * dt; s.sit = clamp(s.sit + s.sit_v * dt, -1.5, 7); s.hat_v += (-s.hat * 260 - s.hat_v * 15) * dt; s.hat = clamp(s.hat + s.hat_v * dt, -2.4, 1.4)
-    # ---- 爬梯子：rungs = 横档的 y（从上到下），lx = 梯子正中。底下四条轮流缠，两条从大衣外面绕上去抱住
-    def climb(s, dt, x, y):
-        if s.mode != "climb":
-            s.mode = "climb"; s.nex = 0.
-            for l in s.legs: l.st = GROPE; l.t = 1.
-        s.clock += dt; s.adv = V(x - s.x, y - s.y); s.x, s.y = x, y; s.vel = 0.; s.place(); s.springs(dt); s.cloth(dt, 0); s.walked += abs(s.adv.imag); go = s.adv.imag / dt
-        s.lean += (math.sin(s.walked / 17 * math.pi) * 1.4 * (abs(go) > 5) - s.lean) * (1 - math.exp(-dt * 8)); busy = sum(l.st == REACH for l in s.legs); worst, wk = None, 0.
-        for i, l in enumerate(s.legs):
-            r = s.root(l); hi = i in (0, 2); a, b = (-32, -8) if hi else (10, 29)                      # 抱着的在胸口那一段，撑着的在下摆底下那一段
-            l.side = (-1 if i == 0 else 1) if hi else (-1 if i in (1, 3) else 1); d = l.tip.imag - r.imag
-            if l.st == REACH:
-                l.t += dt / l.dur
-                if l.t >= 1: l.st = GRIP; l.tip = l.goal
-                else:
-                    k = l.t * l.t * (3 - 2 * l.t); l.tip = lerp(l.frm, l.goal, k) + V(l.side * math.sin(k * math.pi) * (9 if hi else 8), -math.sin(k * math.pi) * 2)
-                continue
-            k = 99 if l.st == GROPE else max(d - b, a - d) + .1 * (i % 2)
-            if k > wk: worst, wk = i, k
-        if worst is not None and (busy < 2 or wk > 9):
-            i = worst; l = s.legs[i]; r = s.root(l); hi = i in (0, 2); a, b = (-32, -8) if hi else (10, 29); want = r.imag + (a + 3 if go < -5 else b - 3 if go > 5 else (a + b) / 2 + (i - 3) * 5)
-            used = [round(q.goal.imag) for j, q in enumerate(s.legs) if j != i and q.st in (GRIP, REACH) and (j in (0, 2)) == hi]
-            best = min(s.rungs, key=lambda y: abs(y - want) + 7 * (round(y) in used)); l.frm = l.tip; l.goal = V(s.x + l.side * (4 if hi else (5 if i in (1, 5) else 3)), best); l.st = REACH; l.t = 0.; l.dur = .17 + .001 * abs(l.goal - l.tip); s.bob_v += 9; s.hem_v += l.side * 7
-        for l in s.legs: s.bend(l, dt)
-    def wrap(s, l, dt):
-        r = s.root(l) + 1j * s.bob; hi = l.tip.imag < r.imag; k = 1 - math.exp(-dt * 24); q = l.side; slack = clamp(1 - abs(l.tip - r) / 44, 0, 1)
-        c1, c2 = (r + V(q * 19, 7), V(s.x + q * 24, l.tip.imag + 9)) if hi else (r + V(q * (13 + 8 * slack), 5), l.tip + V(q * (13 + 7 * slack), 1))      # 底下的：往外拱出去，再横着搭上横档
-        for i in range(N): l.nodes[i] = lerp(l.nodes[i] + s.adv * (1 - i / (N - 1)), bez(r, c1, c2, l.tip, i / (N - 1)), k)
-        l.nodes[0] = r; l.nodes[-1] = l.tip; l.shown = None
     def seek(s, l, d):
         r = s.root(l); a = r + 5j; best, score = None, -1e9; dur = .34 * (72 / max(72, abs(s.vel))) ** .62; ahead = l.want * .9 + abs(s.vel) * (dur + .03) if s.dir else 17      # 砂岩：走得快，伸得也快；落地时正好在身前 want 那么远
         for i in range(13):
@@ -210,7 +185,6 @@ class Hero:
         r = s.root(l); v = l.tip - r                                # 砂岩：再急也不许把触手拉得比它自己长
         if abs(v) > STRETCH: l.tip = r + v / abs(v) * STRETCH
     def bend(s, l, dt):
-        if s.mode == "climb": return s.wrap(l, dt)
         r = s.root(l) + 1j * s.bob; v = l.tip - r; loose = clamp(1 - abs(v) / REACH_MAX, 0, 1); side = math.copysign(1, v.real if abs(v.real) > 3 else l.root.real * s.facing + .1)
         c1 = r + V(v.real * .3 + side * loose * 9, 7 + loose * 3); c2 = l.tip + V(-v.real * .2 + side * loose * 4, -9 - loose * 3)
         if l.st == REACH and s.mode == "ground": c1 = r + V(v.real * .55 + side * 6, 7); c2 = l.tip + V(side * 3, -13 - loose * 3)      # 砂岩：先往外拱出去，再从上往下搭，永远是弯的
@@ -282,7 +256,7 @@ class Hero:
     def hem(s): return CO[1] - 13 + rnd(s.bob)
     def tube(s, im, l):
         o = V(*CO) - V(s.px, s.py); n = s.shape(l); pts = [cubic(n[i], n[i + 1], n[max(i - 1, 0)], n[min(i + 2, N - 1)], j / 4) + o for i in range(N - 1) for j in range(4)]
-        v = n[-1] - n[0]; side = math.copysign(1, v.real) if abs(v.real) > 2 else s.facing; e = n[-1] + o; pts.append(e); curl = .3 + .3 * math.sin(s.clock * 1.9 + l.seed * 2) if l.st == GRIP else .35 + .55 * (1 - l.t) if l.st == REACH and s.mode == "ground" else math.sin(s.clock * 13 + l.seed) * .5; a = 0.; coil = s.mode == "climb" and s.legs.index(l) not in (0, 2)      # 砂岩：伸出去时尖儿卷着，搭到地再摊开；站着时尖儿一卷一松
+        v = n[-1] - n[0]; side = math.copysign(1, v.real) if abs(v.real) > 2 else s.facing; e = n[-1] + o; pts.append(e); curl = .3 + .3 * math.sin(s.clock * 1.9 + l.seed * 2) if l.st == GRIP else .35 + .55 * (1 - l.t) if l.st == REACH and s.mode == "ground" else .75 - .5 * s.puff if s.mode == "air" and s.legs.index(l) in (2, 3, 5) else math.sin(s.clock * 13 + l.seed) * .5; a = 0.; coil = s.mode == "climb" and s.legs.index(l) not in (0, 2)      # 砂岩：伸出去时尖儿卷着，搭到地再摊开；站着时尖儿一卷一松
         for _ in range(7 if coil else 5):
             a += (.62 if l.st == GRIP else .25) if coil else curl; e += V(math.cos(a) * -l.side * 1.5, math.sin(a) * 1.5) if coil else V(math.cos(a) * side, -math.sin(a)); pts.append(e)      # 爬：尖儿从横档上头过去，绕下来勾住
         draw_tube(im, pts, l.far, -99 if s.mode == "climb" and s.legs.index(l) in (0, 2) else s.hem())
@@ -300,7 +274,7 @@ def draw_tube(im, pts, far, hem=-99, only=None, thin=1.):
     x0, x1, y0, y1 = max(int((px - r).min()) - 1, 0), min(int((px + r).max()) + 2, CW), max(int((py - r).min()) - 1, 0), min(int((py + r).max()) + 2, CH)
     if x1 <= x0 or y1 <= y0: return
     yy, xx = np.mgrid[y0:y1, x0:x1]; wx = (xx[..., None] - px) / r; wy = (yy[..., None] - py) / r; q = np.hypot(wx, wy); i = q.argmin(-1); g = np.take_along_axis; w = g(wx, i[..., None], -1)[..., 0]; h = g(wy, i[..., None], -1)[..., 0]; d = q.min(-1); i = i if only is None else no[i]
-    m = (d <= 1) & ((yy >= hem) | (abs(xx - CO[0]) > 12) & (yy >= hem - 9)); hi = 4 if far else 5; z = np.sqrt(np.maximum(0, 1 - w * w - h * h)); lv = np.clip(np.floor((w * LIGHT[0] + h * LIGHT[1] + z * LIGHT[2] + .55) / 1.5 * hi + .5), 0, hi).astype(int)
+    m = (d <= 1) & ((yy >= hem) | (abs(xx - CO[0]) > 12) & (yy >= hem - 15)); hi = 4 if far else 5; z = np.sqrt(np.maximum(0, 1 - w * w - h * h)); lv = np.clip(np.floor((w * LIGHT[0] + h * LIGHT[1] + z * LIGHT[2] + .55) / 1.5 * hi + .5), 0, hi).astype(int)
     lv = np.where((yy < hem + 2) & (abs(xx - CO[0]) < 13), np.maximum(lv - 1, 0), lv); lv = np.where((h > .62) & (i > n * .4), np.maximum(lv - 1, 0), lv); c = np.dstack([SKIN[lv], np.full(lv.shape, 255, np.uint8)])
     if not far: c[(i > n * .35) & (i % 5 < 1) & (h > .35) & (h < .95), :3] = CUP
     im[y0:y1, x0:x1][m] = c[m]

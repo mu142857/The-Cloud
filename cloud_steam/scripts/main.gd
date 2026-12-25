@@ -284,6 +284,7 @@ func snap_cam() -> void:
 		people.flush()
 	_apply_cam(0.0)
 	if area.gou: area.gou.finish()
+	area.opens.finish(cam_pos + VIEW / 2)
 
 func _wear(n: String) -> void:
 	if n == look_name: return
@@ -368,6 +369,8 @@ func _also(origin: Vector2) -> Array[Rect2]:
 	if ring.wrap: out.append(Rect2(origin + Vector2(ring.w if origin.x - ring.x0 < ring.w / 2.0 else -ring.w, 0), VIEW))
 	for g in area.gates:
 		if absf(g.pos.x - player.position.x) < 300.0 and absf(g.pos.y - player.position.y) < 300.0: out.append(Rect2(_cam_at(g.to).round(), VIEW))
+	var q: Vector3 = area.opens.peek()                             # 镜头要挪过去看的那一片
+	if q.z > 0.0: out.append(Rect2(Vector2(q.x, q.y) - VIEW / 2, VIEW))
 	return out
 
 # ---------------------------------------------------------------- 绕一圈、往里走

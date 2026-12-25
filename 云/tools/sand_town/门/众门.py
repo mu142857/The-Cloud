@@ -272,7 +272,7 @@ _=ART
 收={'布庄':.30,'敲鼓的家':.42,'赶集客栈':.18,'菜铺':.14,'茶馆':.14,'粮行':.12,'银行':.30,'缸婆家':.14,'糖铺':.08,'写信的':.10}      # 门、框、洞影往自家墙的颜色靠几成：后排那几栋墙淡，门照原色画会像贴上去的
 if __name__=='__main__':
     for n in sys.argv[1:] or 门:
-        a=np.array(Image.open(ART/门[n][0]/'前墙.png').convert('RGBA')); X0,X1,Y0,Y1,l=门[n][1](a); s=影子(a,X0,X1,Y0,Y1,泥[0],isinstance(l,list)); F=l if isinstance(l,list) else 五格(a,l,X0,X1,Y0,Y1); O=OUT/n; b=np.array(Image.open(ART/门[n][0]/'前墙.png').convert('RGBA')); a[(a[...,3]==0)&(b[...,3]==0)]=b[(a[...,3]==0)&(b[...,3]==0)]
+        a=np.array(Image.open(原墙(门[n][0])).convert('RGBA')); X0,X1,Y0,Y1,l=门[n][1](a); s=影子(a,X0,X1,Y0,Y1,泥[0],isinstance(l,list)); F=l if isinstance(l,list) else 五格(a,l,X0,X1,Y0,Y1); O=OUT/n; b=np.array(Image.open(原墙(门[n][0])).convert('RGBA')); a[(a[...,3]==0)&(b[...,3]==0)]=b[(a[...,3]==0)&(b[...,3]==0)]
         if n in 收:
             q=b[Y0:Y1,X1+6:X1+16].reshape(-1,4); 墙=np.median(q[q[:,3]>0][:,:3],axis=0); 改=(np.abs(a.astype(int)-b).sum(-1)>0)&(a[...,3]>0); 改[:Y0-7]=False; 改[:,:X0-6]=False; 改[:,X1+6:]=False
             混(a,墙,收[n],改); 混(s,墙,收[n]*.8); [混(f,墙,收[n]) for f in F]
