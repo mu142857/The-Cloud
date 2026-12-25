@@ -1,7 +1,7 @@
 """没有前景的底片：整条街各拍一条走过去的镜头，存成 npy，前景反复改的时候不用重拍。
   python3 -B 底片.py [镇西 下街 老窑 暗渠 赶集]     存到 $前景底片（默认草稿区）；镇西、下街一格 7.5 像素、50 毫秒，别的 15 像素、100 毫秒，章鱼平常走路 150 像素/秒
 每屏存：<名>.npy (格, 270, 480, 3)、<名>_章.npy 章鱼的遮罩、<名>.json 每格的镜头左上角、脚底"""
-import sys, os, json, time; from pathlib import Path; from concurrent.futures import ProcessPoolExecutor
+import sys, os, json, time; from pathlib import Path
 sys.dont_write_bytecode = True; TT = Path(__file__).resolve().parents[1]; OUT = Path(os.environ.get('前景底片', '/private/tmp/claude-501/s/328603083960/scratchpad/底片'))
 import numpy as np; from PIL import Image
 #        从哪走到哪 (章鱼脚底 x)   停下来拍的那一格的 x   脚在屏幕哪一行   坡道附近的 y
@@ -40,5 +40,5 @@ if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     for n in ARG or SC:
         t = time.time(); (x0, x1), key, *_ = SC[n]; J = [(n, i, x0 + STEP.get(n, 15) * i, True) for i in range(int((x1 - x0) / STEP.get(n, 15)))] + [(n, 999, key, False)]
-        with ProcessPoolExecutor(8) as ex: R = sorted(ex.map(one, J, chunksize=4), key=lambda r: r[0])
+        R = sorted(map(one, J), key=lambda r: r[0])           # 只用一个进程：12-24 死机以后定的，别再改回并行
         np.save(OUT / f'{n}.npy', np.stack([r[1] for r in R])); np.save(OUT / f'{n}_章.npy', np.stack([r[2] for r in R])); (OUT / f'{n}.json').write_text(json.dumps([r[3] for r in R])); print(n, len(R), '格', round(time.time() - t), '秒', flush=True)
