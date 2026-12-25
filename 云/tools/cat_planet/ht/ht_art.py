@@ -317,8 +317,7 @@ def build_top(people=True):
     for i, (sx, sh) in enumerate(((332, 36), (322, 24), (312, 12))):
         st = c.rect(sx, F - sh, sx + 9, F - 1); c.put(st, WOOD, np.where(Y == F - sh, 2. if i == 0 else 1., 0.) - 1. * (X >= sx + 8) - 1. * spots(X, Y, 3, 9, 81 + i, .5))
     c.put(c.rect(310, F - 2, 343, F - 1), WOODD, -1)
-    # ---- 左边：小心洞的牌子、排队的栏杆（逗猫棒当柱子）、长垫子
-    sg = c.poly([(150, F - 1), (159, F - 26), (168, F - 1)]); c.put(sg, YEL, np.where(X < 177, 1., -1.) + 0.); c.put(c.pts([(159, F - 17), (159, F - 16), (159, F - 15), (159, F - 14), (159, F - 13), (159, F - 10)]), INK, -1)
+    # ---- 左边：排队的栏杆（逗猫棒当柱子）、长垫子
     for x0 in (92, 134):
         sisal(c, x0, x0 + 3, F - 34, F - 3, 90 + x0); c.put(c.rrect(x0 - 4, F - 3, x0 + 7, F - 1, 1), IRON, 0)
         bl = c.ell(x0 - 2, F - 41, x0 + 5, F - 34); c.put(bl, PINK, q(2 * relief(bl, 3)))
@@ -328,11 +327,15 @@ def build_top(people=True):
     cu = c.blob([(8, F - 4), (10, F - 15), (34, F - 19), (64, F - 17), (78, F - 12), (78, F - 3), (44, F - 1)], 10) & (Y < F); cloth(c, cu, LILAC, 95, depth=6)
     seam(c, spline([(12, F - 9), (44, F - 11), (76, F - 8)], False, 10), on=cu)
     # 吊灯：一只铃铛球
-    c.put(c.rect(296, 6, 296, 40), IRON, -1)
-    lb = c.ell(288, 40, 305, 57); c.put(lb, WARMD, 0); c.put(shrink(lb, 3), WARM, 0)
-    dxn, dyn = (X - 296.5) / 8.5, (Y - 48.5) / 8.5
-    c.put(lb & ((np.abs(dyn) < .14) | (np.abs(dxn) < .14) | (np.abs(np.abs(dxn) - .62) < .1) | ~shrink(lb, 1)), PINK, q(2 * relief(lb, 8)))
-    c.glow(296.5, 48.5, (34, 24, 16), WARMRGB, (.06, .09, .13))
+    # 吊灯：布罩子的吊灯，罩口一圈穗子，底下露出半个灯泡
+    lx_ = 296
+    c.put(c.rect(lx_, 6, lx_, 36), IRON, -1); c.put(c.rect(lx_ - 2, 36, lx_ + 2, 38), IRON, np.where(Y == 36, 2., 0.))
+    shd = c.poly([(lx_ - 5, 39), (lx_ + 5, 39), (lx_ + 12, 52), (lx_ - 12, 52)])
+    c.put(shd, YELF, np.select([X < lx_ - 5, X < lx_ + 2, X < lx_ + 7], [2., 1., 0.], -1.) - 1. * (Y == 39) + 1. * (Y >= 50) - 1. * spots(X, Y, 7, 5, 97, .6))
+    c.put(shd & (Y == 49), YELD, -1); c.put(shd & ((X - lx_).astype(int) % 6 == 3) & (Y > 40) & (Y < 49), YELF, -1)
+    fringe(c, lx_ - 12, lx_ + 12, 53, YELD, 98, 3, 0)
+    bl_ = c.ell(lx_ - 4, 49, lx_ + 4, 58) & (Y >= 53); c.put(bl_, WARM, 0)
+    c.glow(lx_, 56, (34, 24, 15), WARMRGB, (.06, .09, .13), clip=(Y > 52))
     # ---- 人（占位）
     if people:
         person(c, 448, F, 112)                                                # 办事员，大个子，站在桌子后面
