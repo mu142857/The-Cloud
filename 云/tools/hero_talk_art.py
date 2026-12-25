@@ -204,7 +204,12 @@ def legs(i):
     b.r[:], b.l[:] = c.r, c.l
     A.torso(b, ins)
     on = coat()[0].r >= 0
+    lit = c.l.copy()
     c.l = np.where(on, c.l, b.l)
+    # 说话时大衣会往上抬、左右挪，平时被它盖住的那截腿就露出来了：这截也在大衣的影子里，和下摆底下那一圈一样暗（作者 12-25）
+    drop = (lit - b.l)[~on & (c.r >= 0)]
+    n = int(drop.max()) if drop.size else 2
+    c.l = np.where(on & (c.r >= 0), np.maximum(0, c.l - n), c.l)
     return c.im(), Image.fromarray(a)
 
 

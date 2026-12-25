@@ -27,7 +27,7 @@ const SKIN := [Color8(86, 40, 50), Color8(118, 53, 58), Color8(145, 72, 62), Col
 
 # ===================================================================== 1. 抠东西
 ## src = 主层贴图；off = 贴图左上角在世界里的位置；x = 她的位置；repeat = 贴图横向是否循环
-## 返回 {"img": 画布大小的图（脚底对齐）, "kind": "prop" / "ground", "x": 那件东西的中心, "size": 原物大小}
+## 返回 {"img": 画布大小的图（脚底对齐）, "kind": "prop" / "ground", "x": 那件东西的中心, "size": 原物大小, "d": 离她多远, "cut": 是不是从一大片里硬切下来的一段}
 static func grab(src: Image, off: Vector2, x: float, ground: Callable, ball: Image, repeat := true) -> Dictionary:
 	var half := int(REACH) + CAN_W + 24
 	var w := half * 2
@@ -125,7 +125,7 @@ static func grab(src: Image, off: Vector2, x: float, ground: Callable, ball: Ima
 			best_d = d
 			best = b
 	if best.is_empty() or best_d > REACH:
-		return {"img": _mound(src, off, x, ground, ball, repeat), "kind": "ground", "x": x, "size": Vector2i.ZERO}
+		return {"img": _mound(src, off, x, ground, ball, repeat), "kind": "ground", "x": x, "size": Vector2i.ZERO, "d": INF}
 	# 抠下来：块里的像素 + 它脚下那几行草皮高度里接着的像素
 	var r: Array = best["r"]
 	var bw: int = r[2] - r[0] + 1
@@ -143,7 +143,7 @@ static func grab(src: Image, off: Vector2, x: float, ground: Callable, ball: Ima
 		var sx := posmod(x0 + col - int(off.x), sw)
 		if best.get("wall", false):
 			break
-		for y in range(g[col] - GRASS, g[col]):
+		for y in range(maxi(g[col] - GRASS, 0), mini(g[col], src.get_height())):
 			var oy: int = y - top - int(r[1])
 			if oy < 1 or oy >= out.get_height() or out.get_pixel(i, oy - 1).a == 0.0:
 				break
@@ -153,7 +153,7 @@ static func grab(src: Image, off: Vector2, x: float, ground: Callable, ball: Ima
 			out.set_pixel(i, oy, _solid(p))
 	out = out.get_region(out.get_used_rect())
 	var size := out.get_size()
-	return {"img": _on_canvas(resize(out)), "kind": "prop", "x": x0 + (r[0] + r[2]) / 2.0, "size": size}
+	return {"img": _on_canvas(resize(out)), "kind": "prop", "x": x0 + (r[0] + r[2]) / 2.0, "size": size, "d": best_d, "cut": best.get("cut", false)}
 
 
 ## 连成一大片的（牌子靠着台子、一排灌木、整面墙前的售货机）拆开：
@@ -230,7 +230,7 @@ static func _split_wide(blobs: Array, w: int, h: int, src: Image, ox: int, top: 
 					cells.push_back(c)
 					a = [mini(a[0], c % w), mini(a[1], cy), maxi(a[2], c % w), maxi(a[3], cy)]
 			if cells.size() >= 50:
-				todo.append({"cells": cells, "r": a, "wall": wall})
+				todo.append({"cells": cells, "r": a, "wall": wall, "cut": not wall})
 	return out
 
 
@@ -256,14 +256,16 @@ static func _on_canvas(im: Image) -> Image:
 static func _mound(src: Image, off: Vector2, x: float, ground: Callable, ball: Image, repeat: bool) -> Image:
 	var c := Image.create_empty(CW, CH, false, Image.FORMAT_RGBA8)
 	var u := ball.get_used_rect()
-	var rx := u.size.x * 0.62                 # 比那团肉摊得开一点、矮一点
-	var ry := u.size.y * 0.62
+	var rx := u.size.x * 0.66                 # 比那团肉摊得开一点、矮很多
+	var ry := u.size.y * 0.5
+	var lean := 0.22 if posmod(int(x), 2) == 0 else -0.22          # 顶偏一边，不是正半圆
 	for i in CW:
 		var t := (i - FX) / rx
 		if absf(t) >= 1.0:
 			continue
-		var wob := sin(i * 0.55 + x) * 0.6 + sin(i * 0.23 + x * 0.7) * 0.9
-		var hh := int(roundf(ry * pow(1.0 - t * t, 0.8) + wob * (1.0 - absf(t))))
+		t = (t - lean) / (1.0 - lean * signf(t - lean))
+		var wob := sin(i * 0.55 + x) * 0.6 + sin(i * 0.23 + x * 0.7) * 1.2
+		var hh := int(roundf(ry * pow(maxf(0.0, 1.0 - t * t), 0.9) + wob * (1.0 - absf(t))))
 		var wx := int(x) + i - FX
 		var sx := wx - int(off.x)
 		if repeat:
@@ -275,9 +277,50 @@ static func _mound(src: Image, off: Vector2, x: float, ground: Callable, ball: I
 			gy += 1
 		for k in hh:
 			var y := FY + 1 - hh + k
-			if y >= 0 and y < CH:
-				c.set_pixel(i, y, _solid(src.get_pixel(sx, mini(gy + int(k * 0.6), src.get_height() - 1))))
+			if y >= 0 and y < CH:                 # 最上面 3 行是跟着轮廓走的地皮，底下按高低一层一层横着铺（和地里的层次一样，不是一圈套一圈）
+				var row := k if k < 3 else 3 + int((ry - (hh - k)) * 0.6)
+				c.set_pixel(i, y, _solid(src.get_pixel(sx, clampi(gy + row, 0, src.get_height() - 1))))
 	return c
+
+
+## 正背后就是一面墙（或者粗树干、大石头）：蜷成的那一团上直接长出背后那块墙的花纹。整个背后不是实的就返回 null
+## 往旁边偏几格取，石缝和背后对不齐，再加一道受光的边：看得出那里鼓了一块，但不仔细看就是墙
+static func patch(src: Image, off: Vector2, x: float, ground: Callable, ball: Image, repeat: bool) -> Image:
+	var u := ball.get_used_rect()
+	var rx := u.size.x * 0.5
+	var ry := u.size.y * 0.95
+	var c := Image.create_empty(CW, CH, false, Image.FORMAT_RGBA8)
+	var miss := 0
+	var n := 0
+	for i in CW:
+		var t := (i - FX) / rx
+		if absf(t) >= 1.0:
+			continue
+		var hh := int(roundf(ry * pow(1.0 - pow(absf(t), 3.0), 0.6)))
+		var gy := int(roundf(float(ground.call(x + i - FX))) - off.y)          # 一列一列量地面：站在楼梯上，花纹也和背后对得上
+		for k in hh:
+			var sx := int(x) + i - FX + 5 - int(off.x)
+			if repeat:
+				sx = posmod(sx, src.get_width())
+			var sy := gy - 1 - k - 3
+			n += 1
+			if sx < 0 or sx >= src.get_width() or sy < 0 or sy >= src.get_height() or src.get_pixel(sx, sy).a < 0.5:
+				miss += 1
+				continue
+			c.set_pixel(i, FY - k, _solid(src.get_pixel(sx, sy)))
+	if n == 0 or miss > n * 0.02:
+		return null
+	var out := c.duplicate() as Image
+	for y in range(1, FY + 1):
+		for i in range(1, CW - 1):
+			var p := c.get_pixel(i, y)
+			if p.a < 0.5:
+				continue
+			if c.get_pixel(i, y - 1).a < 0.5:                 # 顶上一格亮一点，两边一格暗一点，用的还是它自己的颜色
+				out.set_pixel(i, y, _solid(Color(minf(p.r * 1.3 + 0.03, 1.0), minf(p.g * 1.3 + 0.03, 1.0), minf(p.b * 1.3 + 0.03, 1.0))))
+			elif c.get_pixel(i + 1, y).a < 0.5 or c.get_pixel(i - 1, y).a < 0.5:
+				out.set_pixel(i, y, _solid(Color(p.r * 0.7, p.g * 0.7, p.b * 0.7)))
+	return out
 
 
 # ===================================================================== 2. 改大小（删 / 重复最不起眼的行列）
@@ -386,8 +429,8 @@ static func ramp(im: Image) -> Array:
 	return out
 
 
-## 把画着皮肤色的图换成 r 这 5 档（吸盘、眼睛按亮度落到最近的一档）
-static func recolor(im: Image, r: Array) -> Image:
+## 把图换成 r 这 5 档：每个颜色按亮度落到 from 里最近的一档（默认是章鱼的皮肤；主角还穿着大衣戴着帽子，from 给他自己那一团的 5 档）
+static func recolor(im: Image, r: Array, from: Array = SKIN) -> Image:
 	var out := im.duplicate() as Image
 	var memo := {}
 	for y in im.get_height():
@@ -399,7 +442,7 @@ static func recolor(im: Image, r: Array) -> Image:
 				var l := c.get_luminance()
 				var bi := 0
 				for k in 5:
-					if absf((SKIN[k] as Color).get_luminance() - l) < absf((SKIN[bi] as Color).get_luminance() - l):
+					if absf((from[k] as Color).get_luminance() - l) < absf((from[bi] as Color).get_luminance() - l):
 						bi = k
 				memo[c] = r[bi]
 			out.set_pixel(x, y, memo[c])
@@ -450,12 +493,12 @@ const STEPS := [[0.0, 0.42, 0.0], [0.22, 0.85, 0.0], [0.5, 9.0, 0.3], [0.8, 9.0,
 
 
 ## ball、target 都是画布大小、脚底对齐
-static func morph(ball: Image, target: Image, seed_x: int) -> Array:
+static func morph(ball: Image, target: Image, seed_x: int, from: Array = SKIN) -> Array:
 	var sb := _sdf(ball)
 	var st := _sdf(target)
 	var ub := ball.get_used_rect()
 	var ut := target.get_used_rect()
-	var skin := recolor(ball, ramp(target))
+	var skin := recolor(ball, ramp(target), from)
 	# 色素细胞：每 7 像素一格放一个点，格子里随机挪，越靠近点越早变
 	var spot := PackedFloat32Array()
 	spot.resize(CW * CH)
