@@ -146,9 +146,9 @@ def dome_house(c, cx=472):
     P = [(cx - 82 * S, by + 2), (cx - 84 * S, by - 34 * S), (cx - 70 * S, by - 78 * S), (cx - 38 * S, by - 106 * S), (cx + 4 * S, by - 112 * S),
          (cx + 44 * S, by - 101 * S), (cx + 72 * S, by - 70 * S), (cx + 83 * S, by - 30 * S), (cx + 81 * S, by + 2)]
     body = c.poly(np.vstack([spline(P, False, 14), [(cx + 81 * S, by + 2), (cx - 82 * S, by + 2)]])) & (Y <= by + 2)
-    # 耳朵（先画，身子压住根）：左耳竖着，打过补丁；右耳尖软了，折下来
+    # 耳朵（先画，身子压住根）：两只都竖着；左耳打过补丁
     E = 1.35
-    for sx, tip, bent in ((-1, (cx - 95, by - 198), False), (1, (cx + 92, by - 186), True)):
+    for sx, tip, bent in ((-1, (cx - 95, by - 198), False), (1, (cx + 95, by - 198), False)):
         bx = cx + sx * 72; ey = by - 118                    # 耳根
         cut = 13 if bent else 0
         tp = (tip[0], tip[1] + cut)
@@ -162,7 +162,7 @@ def dome_house(c, cx=472):
         if bent:
             fold = c.poly(spline([(tp[0] - 6, tp[1] + 2), (tp[0] + 6, tp[1] + 2), (tp[0] + 11, tp[1] + 10), (tp[0] + 12, tp[1] + 19), (tp[0] + 4, tp[1] + 10)], True, 6))
             c.put(fold, YELD, q(1.6 * relief(fold, 3) - 1)); c.cast(fold, 1, 2, 1.5, on=ear)
-        else:
+        elif sx < 0:
             patch(c, bx - 14, ey - 30, 11, 10, CREAMD, 77, on=ear, tilt=2)
 
     # 身子：五瓣，每瓣自己鼓
@@ -435,12 +435,28 @@ def cat_tree(c):
     # 中间的大箱子：里面住着人，洞口刚好够一张脸
     A, hA = cube(c, 92, 120, 171, 175, YEL, 120, hole=(131, 150, 19))
     c.cast(A, 3, 3, 2., on=p1 | (c.mid == ROPE.id) | (c.mid == ROPEW.id))
-    # 洞里：一盏小灯、挂着的照片、一截露出来的被子
-    c.put(hA & c.rect(119, 138, 124, 145), CREAMD, -3); c.put(hA & c.rect(120, 139, 123, 143), LILAC, -2)
-    c.put(hA & c.rect(141, 134, 141, 141), IRON, -1); bulb = hA & c.ell(138, 141, 144, 146); c.put(bulb, WARM, 0)
-    c.glow(141, 144, (17, 11, 6), WARMRGB, (.10, .14, .22), clip=hA)
-    qlt = hA & (Y > 158 + 2 * np.sin(X * .5)); c.put(qlt, PINKD, -1 - 1. * (((X.astype(int) // 4) + (Y.astype(int) // 4)) % 2 == 0))
-    c.put(qlt & (Y < 160 + 2 * np.sin(X * .5)), CREAM, -2)
+    # 洞里：一间小卧室。左墙一块搁板，吊灯带灯罩，枕头上睡着一个人（只露头和耳朵），被子鼓出身子的形状
+    c.put(hA & (Y >= 151), DARK2, -2 + q(.6 * bnoise(X, Y, 8, 5, 122)))                       # 墙裙
+    c.put(hA & (Y == 150), DARK2, 0)
+    c.put(hA & c.rect(114, 143, 127, 143), WOOD, -1); c.put(hA & c.rect(114, 144, 127, 144), WOODD, -3)
+    c.put(hA & c.pts([(116, 145), (125, 145)]), WOODD, -2)                                      # 托架
+    for x, w, h, m_ in ((115, 2, 5, RED), (118, 2, 6, BLUE), (121, 1, 4, CREAMD), (123, 3, 3, TECH)):
+        it = hA & c.rect(x, 143 - h, x + w, 142); c.put(it, m_, np.where(X == x, -1., -2.))
+    c.put(hA & c.rect(141, 131, 141, 137), IRON, -1)                                            # 吊灯
+    shade = hA & c.poly([(139, 138), (143, 138), (146, 143), (136, 143)])
+    c.put(shade, YELD, np.where(Y == 138, 1., np.where(X < 139, 0., -1.)))
+    c.put(hA & c.rect(140, 144, 142, 145), WARM, 0)
+    c.glow(141, 146, (17, 11, 6), WARMRGB, (.10, .14, .22), clip=hA & (Y > 143))
+    top_ = 159 - 5 * np.exp(-((X - 137) / 8.) ** 2) + 1.2 * np.sin(X * .45)                      # 被子上沿
+    pil = hA & c.rrect(114, 153, 128, 160, 2); c.put(pil, CREAM, np.where(Y <= 154, 0., -1.) - 1. * (X < 116))
+    head = hA & c.ell(119, 149, 127, 156)
+    ears = hA & c.pts([(119, 149), (120, 148), (120, 149), (121, 149), (125, 149), (126, 148), (126, 149), (127, 149)])
+    c.put(head | ears, CREAMD, np.where((X < 123) & (Y < 153), 0., -1.)); c.put(hA & c.pts([(120, 148), (126, 148)]), PINK, -1)
+    c.put(hA & c.rect(121, 153, 122, 153), WOODD, -1); c.put(hA & c.rect(125, 153, 126, 153), WOODD, -1)   # 闭着的眼睛
+    qlt = hA & (Y > top_) & (X > 122 - (Y - 156) * .6)
+    kq = np.where(Y - top_ < 3, 0., -1.) - 1. * (X > 142) - 1. * (((X - Y * .7).astype(int)) % 6 == 0)
+    c.put(qlt, PINKD, kq)
+    c.put(qlt & (Y - top_ < 1.6), CREAM, -1 - 1. * (X > 142))                                   # 翻过来的被头
     # 箱子外面：晾着一条大毛巾，搭在洞口右边的钩子上
     tw = c.poly([(156, 128), (168, 128), (168, 158), (166, 160), (163, 158), (160, 161), (156, 158)])
     c.put(tw, BLUE, q(.8 * bnoise(X, Y, 3, 9, 121)) - 1. * (Y.astype(int) % 6 == 0) + 1. * (X < 158))
@@ -451,8 +467,21 @@ def cat_tree(c):
     # 左柱外侧：给小个子的两格小屋，摞着，带一把自己钉的小梯子
     for i, (y0, m_) in enumerate(((154, CREAM), (132, PINK))):
         B, hB = cube(c, 42, y0, 68, y0 + 21, m_, 130 + i, hole=(55, y0 + 12, 7), arch=True)
-        if i == 0: c.put(hB & c.rect(52, y0 + 14, 57, y0 + 16), CYD, 0); c.glow(54, y0 + 15, (7,), CYRGB, (.16,), clip=hB)
-        else: c.put(hB & (Y < y0 + 9), LILAC, -1 - 1. * (X.astype(int) % 3 == 0))
+        if i == 0:                                                 # 下面一格：一只蜷着睡的橘猫
+            body = hB & c.ell(49, y0 + 12, 61, y0 + 19)
+            c.put(body, YELF, np.where(Y <= y0 + 14, 0., -1.) - 1. * (X > 58))
+            c.put(body & ((X.astype(int) == 54) | (X.astype(int) == 57)) & (Y < y0 + 16), YELD, -2)    # 虎斑
+            hd = hB & (c.ell(49, y0 + 12, 54, y0 + 17) | c.pts([(49, y0 + 11), (50, y0 + 11), (53, y0 + 11), (54, y0 + 11), (50, y0 + 10), (53, y0 + 10)]))
+            c.put(hd, YELF, np.where(Y <= y0 + 13, 1., 0.)); c.put(hB & c.rect(50, y0 + 15, 51, y0 + 15), WOODD, 0)
+            c.put(hB & c.rect(52, y0 + 18, 60, y0 + 18), YELD, -1)                                     # 绕到身前的尾巴
+            c.put(hB & c.rect(48, y0 + 19, 62, y0 + 19), CREAMD, -2)                                   # 垫子
+        else:                                                      # 上面一格：荷叶边的小帘子，一只靠垫，一团毛线
+            val = hB & (Y < y0 + 8 + 1. * ((X.astype(int) % 4) < 2))
+            c.put(val, LILAC, np.where(Y <= y0 + 6, 0., -1.) - 1. * (X.astype(int) % 4 == 3))
+            cu = hB & c.ell(48, y0 + 14, 58, y0 + 21)
+            c.put(cu, PINKD, np.where(Y <= y0 + 15, 0., -1.) - 1. * (X > 55)); c.put(hB & c.pts([(53, y0 + 17)]), CREAM, -1)
+            yb = hB & c.ell(57, y0 + 13, 61, y0 + 18)
+            c.put(yb, BLUE, np.where((X + Y).astype(int) % 2 == 0, 0., -1.) - 1. * (Y > y0 + 16))
         c.cast(B, 2, 2, 1.5, on=(c.mid == ROPE.id) | (c.mid == ROPEW.id) | p1)
     lad = c.rect(36, 150, 36, 175) | c.rect(41, 150, 41, 175)
     for y in range(152, 176, 5): lad |= c.rect(36, y, 41, y)
@@ -489,10 +518,22 @@ def cat_tree(c):
     # 第二层上的箱子：拱形窗，窗帘，窗台上晾着小衣服
     B2, hB2 = cube(c, 100, 58, 170, 111, CREAM, 170, hole=(128, 88, 15), arch=True)
     c.cast(B2, 3, 3, 2., on=p2 | (c.mid == ROPE.id) | (c.mid == ROPEW.id))
-    cur = hB2 & ((X < 120 + (Y - 72) * .25) | (X > 137 - (Y - 72) * .2)) & (Y < 98)
-    c.put(cur, PINK, -1 - 1. * (X.astype(int) % 3 == 0) - 1. * (Y > 94))
+    # 窗里：两幅帘子各用一道带子束在腰上，上面一条荷叶边，窗台上一盏带罩的台灯和一只杯子
+    wl = np.where(Y < 90, 7 - 3.5 * np.clip((Y - 74) / 16., 0, 1), 3.5 + 2.5 * np.clip((Y - 90) / 10., 0, 1))
+    cl_ = hB2 & (X - 113 < wl) & (Y < 100); cr_ = hB2 & (143 - X < wl) & (Y < 100)
+    for m_, d_ in ((cl_, X - 113), (cr_, 143 - X)):
+        c.put(m_, PINK, np.array([0., -1., -2.])[d_.astype(int) % 3] - 1. * (Y > 96))
+        c.put(m_ & (Y >= 89) & (Y <= 90), CREAM, np.where(Y == 89, 0., -1.))
+    val = hB2 & (Y < 78 + 1.5 * (np.abs((X.astype(int) - 113) % 6 - 2.5) < 1.6)) & (Y > 73)
+    c.put(val, PINKD, np.where(Y <= 75, 0., -1.) - 1. * ((X.astype(int) - 113) % 6 == 5))
     c.put(hB2 & c.rect(113, 73, 143, 73), WOODD, 0)
-    c.put(hB2 & ~cur & c.rect(126, 90, 131, 96), WARMD, 0); c.glow(128, 92, (12, 6), WARMRGB, (.12, .2), clip=hB2)
+    sill = hB2 & (Y >= 100); c.put(sill, WOOD, np.where(Y == 100, 1., -1.) - 1. * (X > 136))
+    c.put(hB2 & c.rect(126, 98, 130, 99), IRON, np.where(Y == 98, 1., -1.)); c.put(hB2 & c.rect(128, 93, 128, 97), IRON, 0)
+    shade = hB2 & c.poly([(125, 85), (131, 85), (134, 92), (122, 92)])
+    c.put(shade, WARMD, np.where(Y == 85, 1., 0.) - 1. * ((X.astype(int) % 3 == 0) & (Y > 86)))
+    c.put(hB2 & c.rect(124, 93, 132, 93), WARM, 0)
+    c.glow(128, 94, (13, 7), WARMRGB, (.12, .2), clip=hB2 & ~shade & ~cl_ & ~cr_ & (Y > 92))
+    mug = hB2 & c.rect(135, 96, 137, 99); c.put(mug, WHITE, np.where(X == 135, 0., -1.)); c.put(hB2 & c.pts([(138, 97), (138, 98)]), WHITE, -2)
     # 箱子右半：一块告示布和一只信箱
     mb = c.rrect(150, 80, 164, 92, 2); c.put(mb, TECH, np.where(Y <= 81, 2., np.where(Y >= 90, -2., 0.)) - 1. * (X > 161)); c.put(c.rect(153, 84, 161, 84), DARK, 0); c.put(c.pts([(162, 88)]), CY, 0)
     c.put(c.rect(155, 85, 158, 88), WHITE, 0); c.cast(mb, 1, 2, 1.5, on=B2)
@@ -514,8 +555,19 @@ def cat_tree(c):
     # 顶上还有一层，出了画面
     p4 = shelf_board(c, 60, 250, -3, 190, YEL, drip=True)
     c.cast(p4, 2, 5, 2., on=(c.mid == ROPE.id) | (c.mid == ROPEW.id))
-    # 第三层左头：一只装了感应器的小圆盘
-    ds = c.ell(34, 38, 48, 52) & (Y < 50); c.put(ds, TECH, q(1.4 * relief(ds, 4)) + 0.); c.put(c.rect(40, 44, 41, 51), IRON, 0); c.put(c.pts([(41, 43)]), CY, 0)
+    # 第三层左头：一只蹲在板子边上往街上看的灰猫，尾巴垂到板子外面
+    bd = c.poly(spline([(36, 52), (36, 46), (38, 41), (42, 40), (46, 42), (48, 47), (48, 52)], False, 6)) & (Y < 52)
+    hd = c.ell(37, 32, 47, 41) | c.poly([(37, 35), (37, 30), (40, 33)]) | c.poly([(47, 35), (47, 30), (44, 33)])
+    cat = bd | hd
+    c.put(cat, STONED, q(1.5 * relief(cat, 4) - .3) - 1. * (X > 45))
+    c.put(bd & c.ell(39, 42, 44, 51), WHITE, np.where(X < 42, 0., -1.))                       # 白胸口
+    c.put(hd & c.rect(40, 38, 44, 40) , WHITE, 0)                                              # 白嘴套
+    c.put(c.pts([(38, 32), (46, 32)]), PINK, 0)
+    c.put(c.pts([(39, 36), (45, 36)]), DARK, 0); c.put(c.pts([(42, 38)]), PINKD, 0)
+    c.put(c.pts([(41, 34), (43, 34), (42, 33)]), IRON, 1)                                      # 额头的纹
+    tl = c.curve([(47, 50), (51, 53), (51, 59), (49, 64)], 2)
+    c.put(tl, STONED, np.where(Y.astype(int) % 4 == 0, -2., 0.) - 1. * (X > 50)); c.put(tl & (Y > 62), WHITE, -1)
+    c.cast(tl, 1, 1, 1., on=p3)
     # 右柱上的感应器：一只眼睛
     ey = c.rrect(RP[0] + 2, 146, RP[1] - 2, 154, 2); c.put(ey, TECH, np.where(Y <= 147, 2., np.where(Y >= 153, -2., 0.))); c.put(c.rect(RP[0] + 5, 149, RP[0] + 8, 151), CYD, 0); c.put(c.pts([(RP[0] + 6, 150)]), CY, 0)
     for y in (144, 156): c.put(c.rect(RP[0], y, RP[1], y), IRON, 0)       # 两道扎带
@@ -760,15 +812,13 @@ def right_end(c, line_from, lc=None, ph=0.):
     c.put(c.rect(lx - 5, LT - 2, lx + 5, LT), WOODD, np.where(Y == LT - 2, 1., -1.))
     bk = c.poly([(lx - 7, LT - 12), (lx + 7, LT - 12), (lx + 5, LT - 3), (lx - 5, LT - 3)]); c.put(bk, ROPE, q(1.3 * relief(bk, 4)) - 1. * ((X.astype(int) + Y.astype(int) * 2) % 3 == 0))
     cl = c.blob([(lx - 6, LT - 12), (lx - 2, LT - 17), (lx + 3, LT - 15), (lx + 6, LT - 12)], 6); c.put(cl, WHITE, q(1.5 * relief(cl, 3)))
-    # 鱼罐头垃圾桶：拉环掀着，露出一根鱼骨
+    # 鱼罐头垃圾桶：盖子掀着
     tx = 828
     tb = c.rrect(tx, G - 22, tx + 17, G - 1, 2)
     rib = ((Y - G).astype(int) % 5 == 0)
     c.put(tb, TECH, cylk(X, tx, 18) - 1. * rib - 1. * spots(X, Y, 5, 7, 520, .45))
     lab_ = tb & c.rect(tx, G - 17, tx + 17, G - 8); c.put(lab_, RED, cylk(X, tx, 18) - 1. * spots(X, Y, 4, 3, 521, .3)); c.put(lab_ & c.ell(tx + 5, G - 15, tx + 12, G - 10), CREAM, 0)
     lidm = c.poly([(tx - 1, G - 23), (tx + 12, G - 24), (tx + 17, G - 31), (tx + 4, G - 30)]); c.put(lidm, TECH, 2 - 1. * (Y > G - 26))
-    c.put(c.line([(tx + 8, G - 23), (tx + 5, G - 34)], 1), WHITE, 0)
-    for i in range(3): c.put(c.rect(tx + 4 + i // 2, G - 33 + i * 3, tx + 8 - i // 2, G - 33 + i * 3), WHITE, -1)
     c.cast(tb, 3, 0, 0.)
 
 
