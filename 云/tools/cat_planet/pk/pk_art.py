@@ -121,8 +121,6 @@ def ground(c):
     c.put(soil, EARTH, k)
     for x, y, w in ((183, 250, 9), (300, 258, 7), (355, 246, 11), (455, 259, 8), (540, 248, 9), (640, 256, 10), (702, 247, 6)):
         m = c.ell(x, y, x + w, y + w * .55); c.put(m, STONED, q(-2 + 1.6 * relief(m, 3)))
-    for x, y in ((222, 256), (410, 250), (598, 262)):         # 埋着的鱼骨
-        c.put(c.rect(x, y, x + 8, y), WHITE, -3); c.put(c.pts([(x + 2, y - 1), (x + 2, y + 1), (x + 4, y - 1), (x + 4, y + 1), (x + 6, y - 1), (x + 6, y + 1), (x + 9, y - 1), (x + 9, y + 1)]), WHITE, -3)
     # 检修井（通到大炮的炮管中段）：铁盖盖着，缝里漏青光
     sh = c.rect(124, G + 3, 142, c.H); c.put(sh, DARK, q(.6 * bnoise(X, Y, 5, 9, 41)) - 1. * (X > 137))
     c.put(sh & ((X == 124) | (X == 142)), CONCD, -3)
@@ -332,7 +330,7 @@ def telescope(c, x=266):
     c.put(c.poly([(x - 6, G - 1), (x - 3, G - 6), (x + 4, G - 6), (x + 7, G - 1)]), IRON, cylk(X, x - 6, 14))
     post = c.rect(x - 1, G - 40, x + 2, G - 7); c.put(post, TECHD, cylk(X, x - 1, 4))
     box = c.rrect(x - 4, G - 34, x + 5, G - 24, 1); c.put(box, TECH, cylk(X, x - 4, 10) - 1. * (Y > G - 27))
-    c.put(c.rect(x - 1, G - 31, x + 1, G - 30), INK, 0); c.put(c.line([(x - 3, G - 33), (x + 4, G - 27)], 1) & box, WHITE, 0)     # 投币口和封条
+    c.put(c.rect(x - 1, G - 31, x + 1, G - 30), INK, 0)     # 投币口
     # 镜筒：两个筒并排（侧面只见一个），斜着朝右上
     ax, ay, bx, by = x - 9, G - 37, x + 12, G - 55
     L_ = math.hypot(bx - ax, by - ay); ux, uy = (bx - ax) / L_, (by - ay) / L_; nx, ny = -uy, ux
@@ -379,8 +377,6 @@ def beacon_pole(c, x=398):
     c.put(c.rect(x - 7, G - 2, x + 8, G - 1), IRON, np.where(Y == G - 2, 2., -1.))
     pole = c.rect(x - 1, G - 132, x + 1, G - 15); c.put(pole, TECHD, np.select([X == x - 1, X == x], [1., 0.], -2.) - 1. * spots(X, Y, 2, 9, 102, .5))
     for y in (G - 52, G - 96): c.put(c.rect(x - 2, y, x + 2, y + 1), IRON, 1)
-    # 贴的告示（掉了一个角）
-    nt = c.poly([(x - 4, G - 46), (x + 4, G - 46), (x + 4, G - 35), (x - 1, G - 35), (x - 4, G - 38)]); c.put(nt, WHITE, -1 - 1. * (Y > G - 38)); scribble(c, x - 3, G - 44, 7, 3, INK, 103, on=nt)
     # 喇叭：一只朝左一只朝右
     for f in (-1, 1):
         hx, hy = x + f * 2, G - 112 + (3 if f > 0 else 0)
@@ -559,18 +555,6 @@ def kiosk(c):
     jar = c.rect(jx, wy1 - 9, jx + 6, wy1); c.put(jar, GLASS, np.where(X == jx, 1., np.where(X == jx + 6, -1., 0.)))
     for (dx, dy) in ((1, -1), (3, -2), (5, -1), (2, -4), (4, -5), (1, -6), (5, -4), (3, -7)): c.put(c.pts([(jx + dx, wy1 + dy)]), PINK if (dx + dy) % 2 else YEL, 1)
     c.put(c.rect(jx - 1, wy1 - 10, jx + 7, wy1 - 10), RED, 0)
-    # 柜台下面：一张耳塞的画（一只耳朵，塞着一粒粉的）、一张奶杯的画，价钱是划掉重写的
-    for i, x in enumerate((618, 650)):
-        ps = c.rect(x, G - 23, x + 20, G - 5); c.put(ps, WHITE if i == 0 else CREAM, q(.6 * bnoise(X, Y, 7, 6, 196 + i)) - 1.)
-        c.put(c.pts([(x + 1, G - 22), (x + 19, G - 22)]), IRON, 1)
-        if i == 0:
-            ear = c.ell(x + 5, G - 20, x + 14, G - 9); c.put(ear & ~shrink(ear, 1), INK, 0)
-            c.put(c.rect(x + 8, G - 16, x + 11, G - 13), PINK, 0); c.put(c.pts([(x + 12, G - 15), (x + 13, G - 15)]), PINKD, 0)
-        else:
-            cp = c.rect(x + 6, G - 16, x + 12, G - 9); c.put(cp, WHITE, 1); c.put(cp & ~shrink(cp, 1) & (Y > G - 16), INK, 0)
-            c.put(c.pts([(x + 13, G - 14), (x + 14, G - 13), (x + 13, G - 12)]), INK, 0)
-            c.put(c.pts([(x + 8, G - 19), (x + 8, G - 20), (x + 10, G - 18), (x + 10, G - 19)]), INK, 1)
-        scribble(c, x + 3, G - 8, 15, 1, RED if i else INK, 198 + i)
     # 旁边：奶桶、一摞牛奶筐
     mx = 578
     can = c.rrect(mx, G - 26, mx + 13, G - 1, 2) | c.rect(mx + 3, G - 31, mx + 10, G - 26)
@@ -596,7 +580,7 @@ def bunting(c, p0, p1, seed, miss=()):
 
 def weeds(c):
     r = np.random.default_rng(211)
-    for x, n in ((119, 3), (186, 4), (290, 3), (371, 4), (471, 3), (546, 2), (612, 3)):
+    for x, n in ((119, 3), (206, 4), (290, 3), (371, 4), (471, 3), (546, 2), (612, 3)):
         for i in range(n):
             h = int(r.integers(2, 6)); xx = x + i * 2 + int(r.integers(0, 2)); lean = int(r.integers(-1, 2))
             c.put(c.line([(xx, G - 1), (xx + lean, G - h)], 1), GREEN if r.uniform() < .5 else GREEND, 0 if lean <= 0 else -1)
@@ -619,7 +603,7 @@ def build_main():
     ground(c)
     cannon(c)
     nest_and_mast(c)
-    sign(c); telescope(c); bench(c)
+    telescope(c); bench(c)                                  # 记数牌 sign() 不用了：Lyu 不要场景里的便签和字
     end = beacon_pole(c)
     c2 = Lay(MW, 270); stand(c2); kiosk(c2)                    # 整体右挪 SX
     m2 = np.roll(c2.mid, SX, 1); z = m2 >= 0
