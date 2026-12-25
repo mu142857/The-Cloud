@@ -100,14 +100,16 @@ def body(f, B):
     if ap:                                                        # 围裙下摆：一排从腰带垂下来的褶，每道褶都有厚度，
         n = ap['n']                                               # 所以明暗是褶自己的；哪条腿往前迈，那一侧的褶就被顶出去一点
         ndx, fdx = g('leg_dx', (0, 0))
-        for i in range(n):
-            t = i / (n - 1)
+        TS = (0, .17, .41, .60, .82, 1)                           # 褶不等宽、不等长：手抓出来的，不是机器压的
+        RB = (4.4, 5.6, 4.0, 5.8, 4.6, 5.0)
+        DH = (1, 0, 1.5, 0, .5, 1.5)
+        for i, t in enumerate(TS):
             xt = ap['top'][0] + (ap['top'][1] - ap['top'][0]) * t
             xb = ap['bot'][0] + (ap['bot'][1] - ap['bot'][0]) * t
             push = (1 - t) * ndx + t * fdx
             mid = 1 - abs(t * 2 - 1)
-            f.cap(P(xt, ap['waist']), P(xb + push * .3, ap['hem'] + 4.6 + max(0, push) / 5), 3.3, 4.7, 'cloth', 'skirt',
-                  14 + mid * 2, 15 + mid * 2 + max(0, push) * .3, .9, flow=(0, 1))
+            f.cap(P(xt, ap['waist']), P(xb + push * .3, ap['hem'] + RB[i] + DH[i] + max(0, push) / 5), 3.6, RB[i], 'cloth', 'skirt',
+                  14 + mid * 2 + (i % 2) * 1.2, 15 + mid * 2 + (i % 2) * 1.6 + max(0, push) * .3, .55, flow=(0, 1))
     f.ell(P(*B['pelvis'][:2]), *B['pelvis'][2:], 0, 'fur', 'pelvis', 0, .7)
     f.ell(P(*B['belly'][:2]), *B['belly'][2:], 0, 'fur', 'belly', 3, .7)
     f.ell(P(*B['chest'][:2]), *B['chest'][2:], g('chest_deg', 0), 'fur', 'chest', 5, .6)
@@ -426,7 +428,7 @@ C_ = dict(  # 三、大力士：桶一样的胸和肚子，脖子一圈鬃毛，
     eyes=(-13, 9, 6),
     face=dict(eye=(4, 4), lid=False, pup=((2, 2), (0, 0)), mouth='w', tusk=0, tongue=True, whisker=(5, 3), marks=(), skin='dark', blush=((-15, -2), (13, -2))),
     folds=(),
-    tail=dict(pts=((-10, 31), (-42, 31), (-61, 25), (-70, 15), (-74, 9)), r=(7, 5.2), sway=2.),
+    tail=dict(pts=((-10, 31), (-40, 30), (-58, 23), (-66, 12), (-72, 7), (-78, 9), (-80, 16)), r=(6.4, 3.4), sway=3.),
 )
 
 
