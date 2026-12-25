@@ -90,7 +90,7 @@ def things(G, raw=False):
     for b, w in G.walks.items():
         ox, oy = G.at[b]
         for p in w["props"]:
-            if p["id"].startswith("垫石_"): continue
+            if p["id"].startswith("垫石_") or p["id"] == "岔渠底_罐口": continue      # 罐口嵌在墙里，不落地
             f = pic(f"areas/{b}/props/{p.get('file', p['id'])}.png", G.new)
             if f.exists(): out.append(("摊子" if "when" in p else "小物件", b, p["id"], (ox + p["at"][0], oy + p["at"][1]), fresh.buried(Image.open(f), p) if not raw else Image.open(f), p))
     planet = json.loads((ROOT / "data/world.json").read_text())["planets"]["sand"]

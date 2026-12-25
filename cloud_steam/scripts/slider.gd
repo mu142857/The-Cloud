@@ -1,5 +1,5 @@
 extends Node2D
-## 滑子：骑在粗绳上来回滑的帝国机器，底下吊一只大眼睛，后脑勺是整块铁皮。law.gd 建，挂在区域底下。有两只：葡萄桥上头那根绳子（vine），鼓楼到客栈的斜绳（wire）。
+## 滑子：骑在粗绳上来回滑的帝国机器，底下吊一只大眼睛，后脑勺是整块铁皮。law.gd 建，挂在区域底下。有三只：葡萄桥上头那根绳子（vine），鼓楼到客栈的斜绳（wire），老吊桥上头那根（top）。
 ## 规矩、绳子在哪 → data/slider.json；零件怎么拼 → art/newlook/slider/滑子.json（云/tools/sand_town/大秤/滑子.py 出的，别手改）。葡萄桥那只用沟坐标，和 lianggou.gd 一样；斜绳那只用镇坐标。
 ##
 ## 只看前头：灯照着的那一段（它前面 16 到 150 像素），亮的地方就是会被看见的地方，一格不多一格不少。背后全瞎，转脸的时候没有灯。
@@ -10,6 +10,7 @@ extends Node2D
 ## 从后往前：桥 → 照亮的板和绳（_glow）→（人）→ 空中那一束（_beam）→ 前景那根绳 → 压弯的绳（_bend）→ 眼、头、架子（_rig）。
 ## 斜绳那只没有底板，她走的就是它骑的那根绳。绳子自己往下坠（_sag，像素），它和她压上去再坠一截，走了晃两三下停住；人、轮子、晾的布全问 _sag()。
 ## 绳子那张图是 stream.wides 里的一件：图拿过来，一列一列挪着画（_cord），挂在原来那个节点底下，光和颜色照旧。照亮归 slider_wire.gdshader（_bend），垫在她身后。
+## 葡萄桥那根绳两头各有一个疙瘩：滑到跟前撞停，咔一声，掉头。老吊桥上头也横着一根（top），她在西头打了结（top_knot），它就再也上不了桥；没打，一路滑到东头。疙瘩和那根绳归 slider_knot.gd 画。
 ## 葡萄桥的绳子画死在前景里，那层镜头横着走时挪得比地面快，所以滑子的高低每一帧照那层现在在哪算。
 
 const BOOK := "res://data/slider.json"
@@ -21,6 +22,7 @@ const SLANT := Vector2(340, 300)       # 斜绳那一片：两边各照得到 15
 const AXLE := 13.0                     # 斜着的架子：两个轮子压绳的地方离正中各几像素
 const TILT := 0.64                     # 架子的图是照这个坡画的
 const INK := Color(0.106, 0.043, 0.035)      # 换地方时画面往这个色里暗，和飞碟、钻洞一个色
+const KNOT := preload("res://scripts/slider_knot.gd")
 const REACH := 40.0                    # 和 hang.gd 一样：离绳子这么近，她还跟着往下挪，起跳落地才不闪
 enum { RIDE, LOCK, DARK, BACK }
 
@@ -29,6 +31,8 @@ var main: Node
 var area: Node2D
 var gou: Node                          # lianggou.gd：前景、桥
 var slant: bool = false                # 斜绳那只
+var high: bool = false                 # 老吊桥上头那只
+var tied: bool = false                 # 老吊桥西头打了结
 var base: Vector2 = Vector2.ZERO       # 坐标的 0,0 在世界哪里
 var rule: Dictionary
 var how: Dictionary
@@ -81,14 +85,18 @@ var _specks: Node2D
 var _copy: BackBufferCopy
 var _bend: ColorRect
 var _rig: Node2D
+var _knots: Node2D                     # 疙瘩，见 slider_knot.gd
+var _to: float = 0.0                   # 这会儿往东最远滑到哪
+var _lap_hit: float = -1.0             # 上一帧离撞上疙瘩过了几秒，-1 = 这一头没有疙瘩或者还没到
 
-## which：vine 或 wire。没有那座桥、那根绳子的图，就不建
+## which：vine、wire 或 top。没有那座桥、那根绳子的图，就不建
 func build(l: Node, which: String) -> bool:
 	law = l
 	main = l.main
 	area = main.area
 	gou = area.gou
 	slant = which == "wire"
+	high = which == "top"
 	name = "Slider_" + which
 	var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BOOK))
 	rule = book[which]
@@ -96,7 +104,14 @@ func build(l: Node, which: String) -> bool:
 	kit = JSON.parse_string(FileAccess.get_file_as_string(KIT + "滑子.json"))
 	retry = (JSON.parse_string(FileAccess.get_file_as_string("res://data/drone.json")) as Dictionary).drone.retry
 	for n: String in ["架子", "头", "头_眯", "头_盯上", "眼"]: _pics[n] = load(KIT + n + ".png")
-	if not (_set_wire() if slant else _set_vine()): return false
+	if not (_set_wire() if slant else _set_top() if high else _set_vine()): return false
+	_to = float(rule.to)
+	tied = _tied()
+	if tied: _to = float(rule.knot.turn)
+	if not slant:
+		_knots = KNOT.new()
+		area.add_child(_knots)
+		_knots.build(self)
 	position = base
 	process_physics_priority = 12                                    # 等她、等桥走完这一帧
 	process_priority = 92                                            # 等镜头和前景都走完这一帧
@@ -106,18 +121,32 @@ func build(l: Node, which: String) -> bool:
 	visible = false
 	return true
 
-func _set_vine() -> bool:
-	if gou == null: return false
-	for t: RefCounted in gou.hang.things: if str(t.d.get("name", "")) == str(rule.bridge): _bridge = t
-	for i: Dictionary in gou._front: if str(i.q.n) == str(rule.rope.pic): _rope = i
-	if _bridge == null or _rope.is_empty(): return false
-	base = gou.at
-	var runs: Array = rule.rope.line
+## 葡萄桥那根粗绳：在哪张前景图里，每一列上沿在第几行
+func _find_rope(rope: Dictionary) -> bool:
+	for i: Dictionary in gou._front: if str(i.q.n) == str(rope.pic): _rope = i
+	if _rope.is_empty(): return false
+	var runs: Array = rope.line
 	_tops.resize(int(_rope.size.x))
 	var k: int = 0
 	for x: int in _tops.size():
 		while k + 1 < runs.size() and x >= int(runs[k + 1][0]): k += 1
 		_tops[x] = float(runs[k][1])
+	return true
+
+## 桥收着的时候也滑，所以不问桥，路的高低写在 rule.deck
+func _set_top() -> bool:
+	if gou == null: return false
+	base = gou.at
+	_beam = _sheet(area.chen_z + 3, "slider_beam", Vector2(WIDE, 160))
+	_specks = _canvas(area.chen_z + 3, _draw_specks, CanvasItemMaterial.new())
+	_rig = _canvas(int(area.stream.z_of["最前"]), _draw_rig, CanvasItemMaterial.new())
+	return true
+
+func _set_vine() -> bool:
+	if gou == null or not _find_rope(rule.rope): return false
+	for t: RefCounted in gou.hang.things: if str(t.d.get("name", "")) == str(rule.bridge): _bridge = t
+	if _bridge == null: return false
+	base = gou.at
 	var front: int = int(area.stream.z_of["最前"])
 	_glow = _canvas(area.chen_z - 1, _draw_glow, _shader("slider_glow"))
 	_beam = _sheet(area.chen_z + 3, "slider_beam", Vector2(WIDE, 160))
@@ -181,21 +210,47 @@ func _exit_tree() -> void:
 ## 往右（east）那一程几秒。葡萄桥照速度算；斜绳下坡快、上坡慢，直接写几秒
 func _leg(east: bool) -> float:
 	if rule.has("sec"): return float(rule.sec[0 if east else 1])
-	return (float(rule.to) - float(rule.from)) / float(rule.speed) + float(rule.brake)
+	return (_to - float(rule.from)) / float(rule.speed) + float(rule.brake)
+
+func _hold(east: bool) -> float:
+	return float(rule.holds[1 if east else 0]) if rule.has("holds") else float(rule.hold)
+
+func _lap() -> float:
+	return _leg(true) + _leg(false) + _hold(true) + _hold(false)
+
+## 这一头有没有疙瘩：0 西头，1 东头
+func _knotted(side: int) -> bool:
+	return tied and side == 1 if high else rule.has("knots")
+
+## 疙瘩在哪，没有是 INF。架子半截 28 宽，撞上的时候正好贴着
+func knot_x(side: int) -> float:
+	if not _knotted(side): return INF
+	return _to + 34.0 if side == 1 else float(rule.from) - 34.0
+
+## 第 t 秒离撞上疙瘩过了几秒，-1 = 还在路上，或者这一头没有疙瘩
+func _since(t: float) -> float:
+	t = fposmod(t, _lap())
+	var east: bool = t < _leg(true) + _hold(true)
+	if not east: t -= _leg(true) + _hold(true)
+	var s: float = t - _leg(east) + float(rule.brake) / 2.0
+	return s if s >= 0.0 and _knotted(1 if east else 0) else -1.0
 
 ## 这一趟第 t 秒：[x, 朝向 1～-1]。先往右。两头 brake 秒刹住、起步；停稳了头还在荡，荡得差不多才转脸
 func where(t: float) -> Array:
 	var from: float = rule.from
-	var to: float = rule.to
+	var to: float = _to
 	var e: float = rule.brake
-	var hold: float = rule.hold
-	t = fposmod(t, _leg(true) + _leg(false) + 2.0 * hold)
+	var hold: float = _hold(true)
+	t = fposmod(t, _lap())
 	var east: bool = t < _leg(true) + hold
 	if not east: t -= _leg(true) + hold
 	var leg: float = _leg(east)
 	var fast: float = (to - from) / (leg - e)
 	var u: float = minf(t, leg)
 	var gone: float = fast * (u * u / (2.0 * e) if u < e else u - e / 2.0 if u < leg - e else leg - e - (leg - u) * (leg - u) / (2.0 * e))
+	if _knotted(1 if east else 0) and u >= e:                         # 有疙瘩：不刹车，撞停，往回弹一下
+		var s: float = t - leg + e / 2.0
+		gone = fast * (u - e / 2.0) if s < 0.0 else to - from - 5.0 * sin(PI * minf(s / 0.35, 1.0))
 	var turned: float = smoothstep(float(how.turn[0]), float(how.turn[1]), t - leg) * 2.0
 	return [from + gone if east else to - gone, 1.0 - turned if east else turned - 1.0]
 
@@ -209,13 +264,22 @@ func span() -> Array[float]:
 	if absf(face) < 0.9: return out
 	var a: float = float(rule.see[0])
 	var b: float = float(rule.see[1])
-	var l: float = maxf(at.x + a if face > 0.0 else at.x - b, float(rule.from))
-	var r: float = minf(at.x + b if face > 0.0 else at.x - a, float(rule.to))
+	var l: float = maxf(at.x + a if face > 0.0 else at.x - b, _edge(0))
+	var r: float = minf(at.x + b if face > 0.0 else at.x - a, _edge(1))
 	if r - l > 4.0: out.append_array([l, r])
 	return out
 
+## 她能被照到的路，两头到哪
+func _edge(side: int) -> float:
+	if high: return float(rule.deck[-side][0])
+	return float(rule.to if side == 1 else rule.from)
+
 ## 她走的那条路在 x 处多高：桥面，或者斜绳自己
 func _road(x: float) -> float:
+	if high:
+		var d: Array = rule.deck
+		for i: int in d.size() - 1: if x <= float(d[i + 1][0]): return lerpf(float(d[i][1]), float(d[i + 1][1]), clampf((x - float(d[i][0])) / (float(d[i + 1][0]) - float(d[i][0])), 0.0, 1.0))
+		return float(d[-1][1])
 	if not slant: return float(_bridge.line(x))
 	return float(rule.top[1]) + _slope() * (clampf(x, float(rule.from), float(rule.to)) - float(rule.top[0]))
 
@@ -231,12 +295,62 @@ func lit(p: Vector2) -> bool:
 
 ## 在桥面上，或者从桥面上跳起来
 func lit_deck(p: Vector2) -> bool:
-	if p.x < float(rule.from) or p.x > float(rule.to): return false
+	if p.x < _edge(0) or p.x > _edge(1): return false
 	var deck: float = _road(p.x)
 	return p.y < deck + 6.0 and p.y > deck - 60.0
 
+# ================================================================ 老吊桥西头打结（opens.gd 来问）
+func _tied() -> bool:
+	return high and (main.flag(str(rule.knot.flag)) or main.flag(str(rule.knot.open)))      # 桥早就放下来的老存档，当成打过了
+
+## 这会儿能不能打：它在西边画外，离它再露面还有 sec 秒。它在桥上的时候打，就把它关在桥这边了
+func can_tie() -> bool:
+	if not high or tied or state != RIDE or at.x > float(rule.knot.away): return false
+	var out: float = (float(rule.knot.away) - float(rule.from)) / float(rule.speed) + float(rule.brake) / 2.0      # 从最西头出来，几秒到画边上
+	var t: float = fposmod(_t, _lap())
+	return (out - t if t < out else _lap() - t + out) >= float(rule.knot.sec)
+
+## 葱爷抬手指对岸：让它正好从西边滑过来。看得见它的时候不挪。返回它在世界哪里
+func come(x: float = 1700.0) -> Vector2:
+	if high and not tied and state == RIDE and not visible:
+		_t = (x - float(rule.from)) / float(rule.speed) + float(rule.brake) / 2.0
+		at.x = x
+		face = 1.0
+		_v = float(rule.speed)
+	return spot()
+
+func spot() -> Vector2:
+	return base + Vector2(at.x, rope_top(at.x) + 34.0)
+
+## 打上了、解开了：它照旧在原来那儿，往后的路变了
+func _retie() -> void:
+	var left: float = _lap() - fposmod(_t, _lap())
+	var early: bool = left > _leg(false) + _hold(false)      # 正往东走
+	tied = _tied()
+	_to = float(rule.knot.turn if tied else rule.to)
+	if not early: _t = _lap() - left
+
+# ================================================================ 绳子在哪
+## 绳子上沿在 x 处哪一行（没压弯的时候）
+func rope_top(x: float) -> float:
+	if high:
+		var u: float = (x - float(rule.rope.mid[0])) / float(rule.rope.half)
+		return float(rule.rope.mid[1]) - float(rule.rope.rise) * u * u
+	var o: Vector2 = _rope.node.position
+	return o.y + _top(roundf(x) - o.x)
+
+## 滑子把 x 处的绳子压低几像素，和 slider_rope.gdshader 一样
+func press(x: float) -> int:
+	return int(floorf(5.4 * exp(-pow(maxf(absf(x - roundf(at.x)) - 15.0, 0.0) / 62.0, 1.1)) + 0.5))
+
+## 绳子露着几成：进了屋前景全淡掉
+func rope_there() -> float:
+	if high: return float(gou._cover)
+	return _rope.node.modulate.a if _rope.node.visible else 0.0
+
 # ================================================================ 每帧
 func _physics_process(dt: float) -> void:
+	if high and tied != _tied(): _retie()
 	_clock += dt
 	_st += dt
 	_dark = maxf(_dark - dt, 0.0)
@@ -249,6 +363,9 @@ func _physics_process(dt: float) -> void:
 		law.sfx("tools_clink")
 	_pace = move_toward(_pace, 1.0 if state == BACK or state == RIDE and _peek <= 0.0 else 0.0, dt / float(rule.brake))
 	_t += dt * _pace
+	var s: float = _since(_t)
+	if s >= 0.0 and _lap_hit < 0.0 and s < 0.2 and _knots != null: _knots.knock(1 if face > 0.0 else 0)
+	_lap_hit = s
 	var q: Array = where(_t)
 	var v: float = (float(q[0]) - at.x) / maxf(dt, 0.001)
 	var push: float = (v - _v) / maxf(dt, 0.001)
@@ -276,7 +393,7 @@ func _track() -> void:
 	if p.x < float(stops[0]) - 30.0 or p.x > float(stops[-1]) + 30.0 or p.y > deck + 8.0 or p.y < deck - 70.0:
 		_was = INF
 		return
-	if is_inf(_was): _stop = 0 if p.x < (float(rule.from) + float(rule.to)) / 2.0 else stops.size() - 1
+	if is_inf(_was): _stop = 0 if p.x < (_edge(0) + _edge(1)) / 2.0 else stops.size() - 1
 	else: for i: int in stops.size(): if (_was - float(stops[i])) * (p.x - float(stops[i])) <= 0.0: _stop = i
 	_was = p.x
 
@@ -326,6 +443,7 @@ func _watch(dt: float) -> void:
 	if not fair or p.look.disguised() or is_instance_valid(leaves) and leaves.covers() or not lit(p.feet() - base):
 		seen = maxf(seen - dt / float(rule.forget), 0.0)
 		return
+	if is_instance_valid(leaves) and leaves.fresh(): return
 	var moving: bool = p.look.hide_state() != p.look.FREE or p.state != "ground" or absf(p.velocity.x) > 8.0
 	seen += dt / float(rule.seen_move if moving else rule.seen) * (0.5 if is_instance_valid(leaves) and leaves.inside() else 1.0)      # 叶子挡着一半
 	if seen >= 1.0: _take()
@@ -398,16 +516,32 @@ func _process(_dt: float) -> void:
 		var r: float = _road(at.x + AXLE) + _sag(at.x + AXLE)
 		at.y = roundf((l + r) / 2.0 + float(rule.over))
 		_tilt = (r - l) / (2.0 * AXLE) - TILT if at.x > float(rule.from) + AXLE and at.x < float(rule.to) - AXLE else _slope() - TILT
-	visible = Rect2(cam, VIEW).grow(230.0).has_point(Vector2(at.x, at.y if slant else 720.0)) and (slant or gou.root.visible)
+	visible = Rect2(cam, VIEW).grow(230.0).has_point(Vector2(at.x, at.y if slant else rope_top(at.x) if high else 720.0)) and (slant or gou.root.visible)
 	if not visible:
 		_shine(0.0)
 		return
 	var s: Array[float] = span()
 	var on: bool = not s.is_empty()
 	if slant: _show_wire(s)
+	elif high: on = _show_top(s)
 	else: on = _show_vine(s)
 	_shine(_power if on and lit(main.player.feet() - base) and not (is_instance_valid(leaves) and leaves.covers()) else 0.0)
 	_rig.queue_redraw()
+
+func _show_top(s: Array[float]) -> bool:
+	at.y = roundf(rope_top(roundf(at.x))) + 5.0
+	_rig.modulate.a = rope_there()
+	var on: bool = not s.is_empty() and rope_there() > 0.0
+	_beam.visible = on
+	_specks.visible = on
+	if on:
+		_cast(s)
+		_specks.queue_redraw()
+	return on
+
+## 灯落到哪一行
+func _under(x: float) -> float:
+	return roundf(_road(x)) if high else float(_bridge.stand(x))
 
 func _show_vine(s: Array[float]) -> bool:
 	# 绳子那张前景现在在哪，轮子就压在哪
@@ -591,12 +725,12 @@ func _cast(s: Array[float]) -> void:
 	_beam.position = from
 	var deck: PackedFloat32Array = PackedFloat32Array()
 	deck.resize(84)
-	for i: int in 84: deck[i] = float(_bridge.stand(from.x + i * 4.0 + 2.0)) - from.y
+	for i: int in 84: deck[i] = _under(from.x + i * 4.0 + 2.0) - from.y
 	var m: ShaderMaterial = _beam.material
 	m.set_shader_parameter("lens", eye - from)
 	m.set_shader_parameter("span", Vector2(s[0], s[1]) - Vector2(from.x, from.x))
 	m.set_shader_parameter("deck", deck)
-	m.set_shader_parameter("strong", 0.13 * _power * (1.3 if state == LOCK else 1.0))
+	m.set_shader_parameter("strong", (0.26 if high else 0.13) * _power * (1.3 if state == LOCK else 1.0))
 
 static func _h(n: float) -> float:
 	var v: float = sin(n * 12.9898 + 4.1) * 43758.5453
@@ -613,7 +747,7 @@ func _draw_specks() -> void:
 		var h: float = 0.12 + 0.84 * _h(i + 30.0) + 0.03 * sin(_clock * 1.3 * v + i)
 		if w < 0.1 or w > 0.9 or sin(_clock * 2.2 + i * 1.7) < -0.5: continue
 		var x: float = eye.x + (lerpf(s[0], s[1], w) - eye.x) * h
-		_specks.draw_rect(Rect2(floorf(x), floorf(eye.y + (float(_bridge.stand(x)) - eye.y) * h), 1, 1), Color(1.0, 0.965, 0.808, 0.7 * _power))
+		_specks.draw_rect(Rect2(floorf(x), floorf(eye.y + (_under(x) - eye.y) * h), 1, 1), Color(1.0, 0.965, 0.808, 0.7 * _power))
 
 ## 一块板亮几成：里头全亮，边上那块全亮或者半亮，外头 13 像素压暗半档
 func _level(j: int, s: Array[float]) -> float:

@@ -20,6 +20,7 @@ const SKY := preload("res://scripts/air_sky.gdshader")
 const STREET := 199.0                # 镜头在街上时的 y。远层的行数都是照这时候写的
 const LIFE := preload("res://scripts/air_life.gd")
 const INDOOR := preload("res://scripts/indoor.gd")
+const SWAY := preload("res://scripts/sway.gd")
 const HAZE := Vector4(0.80, 0.69, 0.57, 0.0)       # 路人往街上的土色里混多少。外星身形的新图自己已经压暗，不混
 
 var main: Node
@@ -137,7 +138,7 @@ func _make() -> void:
 	var man: float = spec["云影"]["人"]
 	# 种类: [影子打几折, 自己会不会发光, 是不是在屋里]
 	var kinds := {"world": [1.0, true, 0.0], "prop": [1.0, false, 0.0], "body": [man, false, 0.0], "indoor": [1.0, false, 1.0],
-		"me": [man, false, 0.0], "fake": [1.0, false, 0.0], "crowd": [man, false, 0.0], "front": [1.0, false, 0.0], "pale": [1.0, true, 0.0]}
+		"me": [man, false, 0.0], "fake": [1.0, false, 0.0], "crowd": [man, false, 0.0], "front": [1.0, false, 0.0], "pale": [1.0, true, 0.0], "shade": [1.0, true, 0.0]}
 	for k in kinds:
 		var set_: Array = kinds[k]
 		var m := _material(SHADER)
@@ -147,6 +148,7 @@ func _make() -> void:
 		m.set_shader_parameter("inside", set_[2])
 		m.set_shader_parameter("front", k == "front")
 		m.set_shader_parameter("pale", k == "pale")
+		m.set_shader_parameter("cloth_shade", k == "shade")
 		mats[k] = m
 	mats.crowd.set_shader_parameter("haze", HAZE)
 
@@ -215,7 +217,7 @@ func _came(n: Node) -> void:
 		return
 	if n.has_meta("speed"):               # 跨块的大图（stream.gd 的 wides）：坡后面的、最前面的、贴在房子外面的
 		var v: Vector2 = n.get_meta("speed")
-		n.material = mats.front if v.x > 1.0 else _far_mat(n.get_meta("layer"), v) if v.x < 1.0 else mats.indoor if n.get_meta("inside") else mats.pale if n.get_meta("layer", "") == "影" else mats.world
+		n.material = mats.front if v.x > 1.0 else _far_mat(n.get_meta("layer", ""), v) if v.x < 1.0 else mats.indoor if n.get_meta("inside", false) else mats.pale if n.get_meta("layer", "") == "影" else mats.shade if str(n.get_meta("layer", "")).begins_with("街影") else mats.world
 		stats.hung += 1
 		return
 	if n.get_parent() == _area.stream:
@@ -492,6 +494,18 @@ func _push() -> void:
 		here["box" + tail] = Vector4() if i >= near.size() else Vector4(near[i].box.position.x, near[i].box.position.y, near[i].box.size.x, near[i].box.size.y)
 		if i < near.size(): here["light_tex" + tail] = near[i].tex
 	for m in mats: for key in here: mats[m].set_shader_parameter(key, here[key])
+	var tubes := PackedVector4Array()     # 暗渠的井筒和地面，晒得到的地方傍晚也变色
+	for q: Array in spec["井筒"]["框"]: tubes.append(Vector4(q[0], q[1], q[2], q[3]))
+	for m in mats:
+		mats[m].set_shader_parameter("wells", tubes)
+		mats[m].set_shader_parameter("well_count", tubes.size() if deep else 0)
+		mats[m].set_shader_parameter("well_lit", now["井里"])
+		mats[m].set_shader_parameter("crust", float(spec["井筒"]["地面"]))
+	var gust := PackedFloat32Array()      # 布的影子跟着布晃：和 sway.gd 同一阵风
+	var from: float = _area.origin.x - 60.0
+	for i in 16: gust.append(SWAY.wave(floorf(main.clock / SWAY.BEAT + 0.00001) * SWAY.BEAT - (from + i * 40.0) / 95.0 + 49.6, 2.8) * (1.0 - hush))
+	mats.shade.set_shader_parameter("gust", gust)
+	mats.shade.set_shader_parameter("gust_x", from)
 	_floor = {"ground": here.ground, "grounds": here.grounds}
 	_tint()
 	for n in _skies:

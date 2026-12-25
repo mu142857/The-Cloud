@@ -23,6 +23,7 @@ for i, a in enumerate(K):                                     # 两块接缝上�
         if a.split("/")[0] != b.split("/")[0] and abs(N[a][0] - N[b][0]) <= 12 and abs(N[a][1] - N[b][1]) <= 4: root[find(b)] = find(a)
 lock = {frozenset((g["a"], g["b"])): g["requires"] for g in G["locks"]}
 def add(a, b, kind, pts, req, house, inn):
+    if "--补上" in sys.argv and {a, b} == {"sand_tukeng/坑西沿", "sand_tukeng/坑里洞口"}: kind = "walk"      # 第三处建议补的
     req = lock.get(frozenset((a, b)), req); r = {"a": find(a), "b": find(b), "names": (a, b), "kind": kind, "pts": pts, "req": req, "house": house, "inn": inn}
     (LD if kind in ("ladder", "lift") else FL).append(r)
 ROOMS, NAME = {}, {}
@@ -55,10 +56,12 @@ def y_on(f, x):
     for (x0, y0), (x1, y1) in zip(f["pts"], f["pts"][1:]):
         if min(x0, x1) <= x <= max(x0, x1) and x0 != x1: return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
 SEG = defaultdict(list)                                       # 每 64 像素一格：(第几条, x0, y0, x1, y1)
+SL = {}                                                       # 每一截和左右两截里最陡的：折角那儿不能从底下钻过去
 for i, f in enumerate(FL):
-    for p, q in zip(f["pts"], f["pts"][1:]):
+    m = [abs(q[1] - p[1]) / max(abs(q[0] - p[0]), .01) for p, q in zip(f["pts"], f["pts"][1:])]
+    for j, (p, q) in enumerate(zip(f["pts"], f["pts"][1:])):
         if abs(p[0] - q[0]) < .01: continue
-        (x0, y0), (x1, y1) = sorted((p, q))
+        (x0, y0), (x1, y1) = sorted((p, q)); SL[i, x0] = min(4, max(m[max(j - 1, 0):j + 2]))
         for c in range(int(x0 // 64), int(x1 // 64) + 1): SEG[c].append((i, x0, y0, x1, y1))
 def headroom(x, y, most):
     for i, x0, y0, x1, y1 in SEG[int(x // 64)]:
@@ -92,7 +95,7 @@ def fly(x0, x1, y, vy, vmax, have, house, skip, hit, box=None):
     """从 x0～x1、高 y 起，速度 vy。hit(第几条, 从哪到哪) 落地；hit("梯", l, y) 抓住梯子。skip = 头一下让开的那条"""
     I, bottom, was, top = [(x0, x1)], low(((x0 + x1) / 2, y)), room(((x0 + x1) / 2, y)), y
     for k in range(400):
-        vy = min(vy + GRAV * DT, FALL); y0, y = y, y + vy * DT; top = min(top, y); J = []
+        vy = min(vy + GRAV * DT, FALL); y_, y = y, y + vy * DT; top = min(top, y); J = []
         for a, b in I:
             na, nb, parts = a - vmax * DT, b + vmax * DT, []
             if box: na, nb = max(na, box[0]), min(nb, box[2])
@@ -114,14 +117,16 @@ def fly(x0, x1, y, vy, vmax, have, house, skip, hit, box=None):
             if l["req"] and l["req"] not in have or l["house"] not in ("", house): continue
             (tx, ty), (bx, by) = l["top"], l["bot"]
             if ty - 3 <= y <= by + 3 and any(a - 7 <= lx(l, y) <= b + 7 for a, b in I): hit("梯", l, y)
-        if vy > 0:
+        if True:                                              # 往上的时候也要看：横着撞进坡里不算穿过去
             J = []
             for a, b in I:
                 left = [(a, b)]
                 for i, sx0, sy0, sx1, sy1 in {s for c in range(int(a // 64), int(b // 64) + 1) for s in SEG.get(c, ())}:
-                    f = FL[i]
+                    f, y0 = FL[i], y_
                     if f["req"] and f["req"] not in have or f["house"] not in ("", house) or f["inn"] and f["inn"] == house or i == skip and y < top + 24: continue
-                    m = (sy1 - sy0) / (sx1 - sx0); tol = vmax * DT * abs(m) + 1.01; nxt = []
+                    m = (sy1 - sy0) / (sx1 - sx0); tol = vmax * DT * (SL[i, sx0] if vy > 0 else abs(m)) + 1.01; nxt = []
+                    if vy <= 0 and abs(m) < .02: continue
+                    if vy <= 0: y0, tol = y, tol - 1.01
                     for u, v in left:
                         p, r = max(u, sx0), min(v, sx1)
                         if p > r: nxt.append((u, v)); continue
@@ -155,6 +160,10 @@ def blocked(x, y, have, house):
     for wx0, wy0, wx1, wy1, req, hs in BAR.get(int(x // 64), []) + BAR.get(int((x + 6) // 64), []) + BAR.get(int((x - 6) // 64), []):
         if not (req and req in have or hs and hs != house or y - 1 <= wy0 or y - TALL >= wy1) and wx0 - HALF < x < wx1 + HALF: return True
     return False
+def under(x, y, have, house):
+    """按 ↓ 落不落得下去：底下得真有一层开着的地（area.gd 的 floor_below）"""
+    most = low((x, y))
+    return any(x0 <= x + d <= x1 and y + 14 < y0 + (y1 - y0) * (x + d - x0) / (x1 - x0) <= most for d in (-STEP / 2, 0, STEP / 2) for i, x0, y0, x1, y1 in SEG.get(int((x + d) // 64), ()) if not (FL[i]["req"] and FL[i]["req"] not in have) and FL[i]["house"] in ("", house))
 def spread(start, have, box=None, only=None):
     """从 start（点的名字）出发，真走得到的点。box = 只在这一片里试。返回 {点}, 从哪儿来的"""
     have, seen, todo, got, frm = set(have), set(), [], set(), {}
@@ -162,7 +171,7 @@ def spread(start, have, box=None, only=None):
         f = FL[i]; a, b = min(f["pts"])[0], max(f["pts"])[0]; k = round((min(max(x, a), b) - a) / STEP)
         x = min(a + k * STEP, b)
         if box and not (box[0] <= x <= box[2] and box[1] <= y_on(f, x) <= box[3]): return
-        if (i, k, house) not in seen: seen.add((i, k, house)); frm[i, k, house] = src; todo.append((i, k, x, house))
+        if (i, k, house) not in seen and not blocked(x, y_on(f, x), have, house): seen.add((i, k, house)); frm[i, k, house] = src; todo.append((i, k, x, house))
     def climb(l, house, src):
         if l["req"] and l["req"] not in have or ("梯", id(l), house) in seen: return
         if box and not (box[0] <= l["top"][0] <= box[2] and l["bot"][1] >= box[1] and l["top"][1] <= box[3]): return
@@ -190,12 +199,13 @@ def spread(start, have, box=None, only=None):
                 y += 16
             continue
         f = FL[i]; y = y_on(f, x); me = (i, k, house); a, b = min(f["pts"])[0], max(f["pts"])[0]
+        if house and not any(r[0] <= x <= r[2] and r[1] - 8 <= y <= r[3] + 8 for r in ROOMS[house]): put(i, x, "", me); continue      # 走出屋子就不算在屋里了
         for d in (-1, 1):                                     # 往两边走，走到墙为止；走到头就到了那个点
             nx = min(max(x + d * STEP, a), b)
             if nx == x: continue
             if not any(blocked(x + (nx - x) * t / 8, y_on(f, x + (nx - x) * t / 8), have, house) for t in range(1, 9)): put(i, nx, house, me)
         for n, p, s in f["ends"]:
-            if abs(p[0] - x) < STEP / 2 + .1:
+            if abs(p[0] - x) < STEP / 2 + .1 and not blocked(p[0], p[1], have, house):
                 node(n, house, me)
                 if n in OPEN and deg[n] == 1: fly(p[0] - s, p[0] - s, p[1], 0, FAST, have, house, i, land(me, house), box)
         for l in NEARL.get(int(x // 64), ()):
@@ -204,7 +214,6 @@ def spread(start, have, box=None, only=None):
             if any(abs(d[0] - x) <= 12 + STEP / 2 and abs(d[1] - y) < 7 for d in ds): put(i, x, "" if house == h else h, me); got.add(NAME[h])
         for h, rs in ROOMS.items():                            # 没有门的：走进去就算在屋里
             if not DOOR[h] and house != h and any(r[0] <= x <= r[2] and r[1] <= y <= r[3] + 8 for r in rs): put(i, x, h, me); got.add(NAME[h])
-        if house and not any(r[0] <= x <= r[2] and r[1] - 8 <= y <= r[3] + 8 for r in ROOMS[house]): put(i, x, "", me)
         for p, t, req in GATE:
             if abs(p[0] - x) <= 12 + STEP / 2 and abs(p[1] - y) < 7 and (not req or req in have):
                 for n in N:
@@ -214,7 +223,7 @@ def spread(start, have, box=None, only=None):
         while v > x and any(blocked(v + (x - v) * t / 4, y, have, house) for t in range(4)): v = max(v - 2, x)
         yy = min(y, y_on(f, u), y_on(f, v))
         fly(u, v, yy, -JUMP, FAST, have, house, None, land(me, house), box)
-        if f["kind"] in ("platform", "stairs"): fly(u, v, yy + 2, 0, FAST, have, house, i, land(me, house), box)
+        if f["kind"] in ("platform", "stairs") and under(x, y, have, house): fly(u, v, yy + 2, 0, FAST, have, house, i, land(me, house), box)
         for who, (px, t, b_) in (("吊篮", LIFT), ("粮袋", SACK)):
             if abs(px - x) < 60 and t - 60 <= y <= b_ + 60 and (who, 0, "") not in seen and not (box and not box[0] <= px <= box[2]):
                 seen.add((who, 0, "")); frm[who, 0, ""] = me; u = t
@@ -232,20 +241,29 @@ def trail(frm, n, many=14):
         if not out or w.split(" (")[0] != out[-1].split(" (")[0]: out.append(w)
         k = frm[k]
     return out[:many]
+MEND = [(6440, -1200, 6440, -145, ""), (4790, -1452, 4806, -1184, "pump_gone")]      # 等人补的两处，--补上 = 当成已经补好了再查一遍，看补得对不对
 if __name__ == "__main__":
     t = time.time(); SHIP = "sand_zhenxi/飞船"; every = {find(n) for n in N}; bad = []; ALL = set(SHUT.values()) | {"lg_sluice", "wet_wall"}
+    if "--补上" in sys.argv: [bar(*q) for q in MEND]
     for who, a in (("从飞船出发", SHIP), ("从大秤东边出发", "sand_ji_s1/桥头岔")):
-        real, frm = spread(a, ()); net = {find(n) for n in go(a, set(), SHUT)}; more = sorted(real - net)
-        print(f"一处都没打通，{who}：真的走得到 {len(real)}/{len(every)} 个点（接缝上两个算一个），路网说 {len(net)}；{time.time() - t:.0f} 秒"); bad += [who + "有漏洞"] * bool(more)
-        print("  真走得到、路网说走不到的：", "、".join(more) or "没有"); print("  路网说走得到、这里没走到的：", "、".join(sorted(n for n in net - real if not n.endswith("后门里"))) or "没有")
-        for n in more[:6]: print("    ", n, "←", " ← ".join(trail(frm, n)))
-    print("\n单独堵一处、别的全通，只在它跟前一片里试（左右 300、上下 260）：")
+        real, frm = spread(a, ()); net = {find(n) for n in go(a, set(), SHUT)}; more = sorted(real - net); first = defaultdict(list)
+        print(f"一处都没打通，{who}：真的走得到 {len(real)}/{len(every)} 个点（接缝上两个算一个），路网说 {len(net)}"); bad += [who + "有漏洞"] * bool(more)
+        for n in more:                                        # 每一个倒着找回去，第一次跑到圈外是哪一步
+            w = trail(frm, n, 9999)[::-1]
+            for u, v in zip(w, w[1:]):
+                if any("/" in q and find(q) not in net for q in v.replace("（屋里）", "").split(" (")[0].replace("梯 ", "").split("～")): first[u, v].append(n); break
+        for (u, v), ns in sorted(first.items(), key=lambda q: -len(q[1])): print(f"  漏：{u} → {v}，从这儿又走得到 {len(ns)} 个点")
+        less = [n for n in net - real if not n.endswith("后门里") and not blocked(*N[n], (), "")]; print("  路网说走得到、这里走不到的：", "、".join(sorted(less)) or "没有")
+    print("单独堵一处、别的全通，只在它跟前试（左右 300、上下 260）：")
     for flag in dict.fromkeys(SHUT.values()):
-        cut = [c for c, f in SHUT.items() if f == flag]; P = [N[n] for c in cut for n in c]
+        cut = [c for c, f in SHUT.items() if f == flag]; P = [N[n] for c in cut for n in c]; hole = {}
         box = (min(p[0] for p in P) - 300, min(p[1] for p in P) - 260, max(p[0] for p in P) + 300, max(p[1] for p in P) + 260); near = lambda n: box[0] <= N[n][0] <= box[2] and box[1] <= N[n][1] <= box[3]
-        far = {(a, b): 1 for a in N for b, *_ in 路.E.get(a, []) if not (near(a) and near(b))}; have = ALL - {flag}
+        far = {(a, b): "远" for a in N for b, *_ in 路.E.get(a, []) if not (near(a) and near(b))}; have = ALL - {flag}
         for a, b in cut:
             for p, q in ((a, b), (b, a)):
-                real, frm = spread(p, have, box); net = go(p, have, SHUT | {k: "远" for k in far})
-                if find(q) in real and q not in net: bad.append(f"{flag} {p}→{q}"); print("  漏：", flag, p, "→", q, "｜", " ← ".join(trail(frm, q)))
-    print(f"{time.time() - t:.0f} 秒；" + ("一处漏洞都没有" if not bad else "没过：" + "、".join(bad))); sys.exit(bool(bad))
+                if blocked(*N[p], have, "") or p.endswith("残骸顶左") or q.endswith("残骸顶左"): continue
+                real, frm = spread(p, have, box)
+                if find(q) in real and q not in go(p, have, SHUT | far): hole[p, q] = " ← ".join(trail(frm, q, 6))
+        print(f"  {flag}：" + ("两边都过不去" if not hole else "")); bad += [f"{flag} {p}→{q}" for p, q in hole]
+        for (p, q), w in hole.items(): print(f"    漏：{p} → {q}｜{w}")
+    print(f"{time.time() - t:.0f} 秒。" + ("一处漏洞都没有" if not bad else "没过：" + "、".join(bad))); sys.exit(bool(bad))

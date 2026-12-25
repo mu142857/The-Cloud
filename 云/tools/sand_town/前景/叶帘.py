@@ -1,6 +1,6 @@
 """葡萄桥上四张能躲人的叶帘（2026-12-25，主对话要的，sand-police 接）。从葡萄棚的藤上垂到桥面，前后两层，她夹在中间，前一层在眼睛那儿留一条缝。
   python3 -B 叶帘.py 看 图.png [名…]   停着的样子，左前右后，4 倍
-  python3 -B 叶帘.py 出               → art/sand_town/凉沟/叶帘/{名}_{前,后}_{晃,抖}.png（一格一格往下排）、叶帘.json
+  python3 -B 叶帘.py 出               → art/sand_town/凉沟/叶帘/{名}_{前,后}_{晃,抖}.png（一格一格往下排）、同名 _傍晚.png（只有暖边和透光，叠在上面）、叶帘.json
 第 2 轮：一张帘子是 5 到 6 股藤，每股自己的长短粗细（见 股表）；叶子三档大小；叠得越薄越透光（厚 = 那一格叠了几片叶子）。
 缝按穿大衣的新主角开：站着眼睛在脚上 44 格，蹲着 41。她的样子在 叶帘/主角/，门/主角推算/emu.py 画的。坐标是沟坐标。"""
 import json, math, sys; from pathlib import Path; import numpy as np; from PIL import Image; from scipy.ndimage import gaussian_filter, label
@@ -16,6 +16,11 @@ W = 128; 沉下 = 26; 晃格, 晃毫秒 = 7, 170; 抖格, 抖毫秒 = 18, 80
           缺=((-23, -29, 11, 7.5, 1, 0, 0), (-12, -17, -15, 8.5, 3, 0, 0), (-1, -4, '左', 10, 2, 0, 0), (9, 9, 5, 9.5, 4, 0, 0), (24, 22, '右', 9, 1, .60, 0), (31, 35, 15, 6.5, 0, .70, 0)),
           葡萄=((-9, -41, 14, 8, 2, 0, 0), (0, -28, -12, 8.5, 3, 0, 0), (8, -14, 6, 10, 1, 0, 0), (16, 0, '左', 10, 4, 0, 0), (24, 13, 7, 9, 2, 0, 0), (33, 24, 40, 5.5, 0, 0, 0)),
           半枯=((-22, -24, 12, 5, 0, .42, .7), (-10, -12, '左', 7, 3, .16, .45), (1, 0, 6, 8, 2, .10, .5), (11, 12, -10, 7, 4, .20, .35), (24, 25, 30, 4, 0, .50, .8)))
+#  搭进眼睛缝里的几片：柄离眼睛多远（横、竖）、多大、朝哪。左上或者右上那片压住帽檐一角，旁边一片横着伸进来，别的小一点
+搭 = dict(密=((-10, -10.5, 6.2, -.35), (17, -1, 6., 1.25), (-13, 7.5, 4.6, -2.1), (5, -11, 3.6, .1)),
+         缺=((10, -11, 6.4, .30), (-17.5, 1.5, 6., -1.40), (8, 9.5, 4.6, 2.75), (-3, -11.5, 4., -.1)),
+         葡萄=((-8, -11.5, 6.2, -.10), (-16.5, 0, 5.4, -1.2), (13, -8, 5., .75), (12, 8.5, 4.4, 2.2)),
+         半枯=((8.5, -11, 6., .15), (-11, -10, 5.2, -.35), (17, 3, 5.8, 1.6), (-7, 9.5, 4., -2.8)))
 def 她():
     """新主角站着、蹲着、朝左、朝右叠在一起：(整个身子, 帽子和白手套)，画布 150×184，脚底 (92, 100)"""
     全 = np.zeros((150, 184), bool); 紧 = 全.copy()
@@ -78,11 +83,14 @@ def 长叶(名, 层):
                 if not 缝[p].any(): break
             else: 盖[py, px] = True; continue
             盖[p] = True; 盖[py[j], px[j]] = True; s = y - R * .5; 叶.append(dict(股=o, s=s, dx=x - o.静(s)[0], R=R, 角=角, 卷=0, 死=名 == '半枯' and i % 3 == 0, 档=0, 级=-1.2, z=(-2, 0, i)))
+    if 层 == '前':                                             # 搭进缝里的，挂在离它最近的那股藤上，跟着一起晃
+        for i, (dx, dy, R, 角) in enumerate(搭[名]):
+            s = 眼 + dy; o = min((o for o in 股们 if o.长 > s), key=lambda o: abs(o.静(s)[0] - dx)); 叶.append(dict(股=o, s=s, dx=dx - o.静(s)[0], R=R, 角=角, 卷=.05, 死=名 == '半枯' and i == 1, 档=1, 级=.25 - .3 * (i % 2), z=(8, 0, i), 搭=1))
     if 层 == '前':                                             # 顶上搭过去的几片，颜色跟棚子一样：帘子是从那儿长下来的
         for i, o in enumerate(股们):
             for d in ((-5, 4) if o.半 > 7 else (0,)): 叶.append(dict(股=o, s=3 + 4 * math.sin(i * 2 + d), dx=d + math.sin(i * 5), R=6.4 + 1.2 * math.sin(i * 3 + d), 角=.4 * math.sin(i + d), 卷=0, 死=0, 档=2, 级=.3, z=(9, 0, i), 棚=1))
     return 股们, 叶, 脚
-存 = {}
+存 = {}; 末 = [None]                                      # 末：刚画的这一格，傍晚那一层
 def 帘(名, 层, 类='晃', t=0):
     if (名, 层) not in 存: 存[名, 层] = 长叶(名, 层)
     股们, 叶, 脚 = 存[名, 层]; X0, sd = 表[名]; 顶y = 棚(X0) - 9; 上 = 10; H = int(round(脚)) + 上 + 沉下; cx = W / 2; 眼 = 脚 - 眼高; 朝 = 1 if X0 < 1830 else -1; 前 = 层 == '前'; L = np.zeros((H, W)); P = np.zeros((H, W), int); T = np.zeros((H, W)); 实 = np.zeros((H, W, 3), int); A = np.zeros((H, W), int)      # A：0 空 1 叶 2 直接上色
@@ -92,7 +100,7 @@ def 帘(名, 层, 类='晃', t=0):
         for r in np.arange(0, o.长, .5):
             x, y, _ = o.动(r, t, 类); j, i = int(round(y)) + 上, int(round(cx + x))
             if 0 <= j < H and 0 <= i < W: A[j, i] = 2; 实[j, i] = 藤色[(1 if 前 else 0) + (前 and (int(r) // 7 + o.k) % 5 == 0)]; (o.半 > 8 and i + 1 < W) and (A.__setitem__((j, i + 1), 2), 实.__setitem__((j, i + 1), 藤色[0]))
-    上一股 = None; 旧 = None
+    上一股 = None; 旧 = None; 搭着 = np.zeros((H, W), bool)
     for q in sorted(叶, key=lambda q: q['z']):
         if q['z'][0] != 上一股: 上一股 = q['z'][0]; 旧 = A == 1; 影过 = np.zeros((H, W), bool)      # 新的一股开始：它压着的那股，挨着的两格沉下去，股和股就分开了
         o = q['股']; x, y, 斜 = o.动(q['s'], t, 类); 角 = round((q['角'] - (0 if 'z' in q and q['z'][0] == 9 else 斜 * 1.8)) / .12) * .12; m, U, V, r = 叶形(q['R'], 角, q['卷']); xx, yy = int(round(cx + x + q['dx'])) - r, int(round(y)) + 上 - r
@@ -101,7 +109,7 @@ def 帘(名, 层, 类='晃', t=0):
             for dy, dx in ((0, 2), (0, -2), (1, 1), (1, -1), (2, 0), (0, 3), (0, -3)):
                 _, w = 位(m, yy + dy, xx + dx); k = 旧[w] & ~影过[w]; w = (w[0][k], w[1][k]); L[w] -= 1.9; 影过[w] = True
         a, w = 位(m, yy, xx); 级 = 1.7 + .7 * q['级'] + .22 * max(q['z'][0], 0) * (q['z'][0] < 9) + .3 * q['档'] + np.where(U * 朝 > .3 + .1 * V, .75, 0) - np.where((np.abs(U) < .5) & (np.abs(V) < q['R'] * .55), .9 if q['R'] > 4 else 0, 0) - np.where((np.abs(np.abs(U) - .55 * (q['R'] * .5 - V)) < .45) & (V < q['R'] * .4), .45 if q['R'] > 6 else 0, 0)
-        L[w] = 级[a]; P[w] = 2 if 'z' in q and q.get('棚') else (1 if q['死'] else 0) + (0 if 前 else 3); A[w] = 1; T[w] += 1
+        L[w] = 级[a]; P[w] = 2 if 'z' in q and q.get('棚') else (1 if q['死'] else 0) + (0 if 前 else 3); A[w] = 1; T[w] += 1; 搭着[w] |= '搭' in q
     if 名 == '葡萄':
         for (k, s, dx, 大) in (((0, 46, -2, 1.25), (1, 66, -4, 1.0), (2, 22, 3, .9), (4, 40, 6, .75)) if 前 else ((3, 26, 2, .9),)):
             o = 股们[k]; x0, y0, _ = o.动(s, t, 类); 主 = 果 if 前 else [果[0], 果[0], 果[1], 果[1], 果[2]]; 排 = [2, 3, 4, 3, 2, 1] if 大 > 1.1 else [2, 3, 3, 2, 1] if 大 > .95 else [2, 3, 2, 1]
@@ -112,9 +120,10 @@ def 帘(名, 层, 类='晃', t=0):
                     点(d < 3.1, 主[0], *w); 点(d < 2.4, 主[max(1, c)], *w); 点((d < 2.4) & (X * 朝 - Y > 1.2), 主[min(3, c + 1)], *w); c >= 2 and 点((X == 朝) & (Y == -1), 主[4], *w)
     厚 = gaussian_filter(T, 2.2); 透 = np.interp(厚, [.5, 1.0, 1.6, 2.4, 3.6, 5.], [2.1, 1.7, .9, .1, -.5, -.9]) * (1 if 前 else .7); 级 = np.clip(np.floor(L + np.where(P == 2, 透 * .3 - .1, 透) + .5), 0, 6).astype(int); a = np.zeros((H, W, 4), np.uint8); 叶色 = np.array(色板)[P, 级]; a[..., :3] = np.where((A == 1)[..., None], 叶色, 实); a[..., 3] = np.where(A > 0, 255, 0)
     if 前:                                                     # 眼睛那条缝，晃到哪一格都露着；边上参差，不是一刀切
-        yy_, xx_ = np.mgrid[0:H, 0:W].astype(float); a[((xx_ - cx) / (10.4 + 1.5 * np.sin(yy_ * 1.7 + sd) + 1.1 * np.sin(yy_ * .8))) ** 2 + ((yy_ - 上 - 眼) / (4.6 + 1.1 * np.sin(xx_ * .9 + sd) + .5 * np.sin(xx_ * 2.3))) ** 2 < 1] = 0
+        yy_, xx_ = np.mgrid[0:H, 0:W].astype(float); 洞 = lambda rx, ry: ((xx_ - cx) / (rx + 1.5 * np.sin(yy_ * 1.7 + sd) + 1.1 * np.sin(yy_ * .8))) ** 2 + ((yy_ - 上 - 眼) / (ry + 1.0 * np.sin(xx_ * .9 + sd) + .5 * np.sin(xx_ * 2.3))) ** 2 < 1; a[洞(10.8, 4.3) & ~搭着 | (np.abs(xx_ - cx) < 8.7 - .5 * (yy_ - 上 - 眼) * np.sin(sd)) & (np.abs(yy_ - 上 - 眼 + .3) < 2.6 + .5 * np.sin(xx_ * 1.3 + sd)) & (洞(10.8, 4.3) | ~搭着)] = 0
     if 前 and (类 == '晃' or t > 5):                             # 晃起来露出来的一两格针眼，补成最深的叶影（她刚钻进来那几格不补）
         全, 紧 = 她(); 移 = lambda m: np.pad(m, ((40, 40), (0, 0)))[int(140 - 脚 - 上):][:H, 92 - W // 2:92 + W // 2]; 全, 紧 = 移(全), 移(紧); 紧 = 紧 | np.roll(紧, 1, 1) | np.roll(紧, -1, 1) | np.roll(紧, 1, 0) | np.roll(紧, -1, 0); 孔 = (紧 | (全 & (yy_ < 脚 + 上 - 5) if 名 != '半枯' else 紧)) & (a[..., 3] == 0) & ~(((xx_ - cx) / 12.5) ** 2 + ((yy_ - 上 - 眼) / 6.) ** 2 < 1); a[孔] = (*(枯 if 名 == '半枯' else 绿)[0], 255)
+    叶在 = (A == 1) & (a[..., 3] > 0)
     块, n_ = label(a[..., 3] > 0, np.ones((3, 3))); a[np.isin(块, np.flatnonzero(np.bincount(块.ravel()) < 9))] = 0      # 落单的几格不要
     if 类 == '抖' and 前:                                       # 抖下来三片叶子，打着转落到桥面
         g3 = np.random.default_rng(sd + 7)
@@ -122,6 +131,10 @@ def 帘(名, 层, 类='晃', t=0):
             s = t * 抖毫秒 / 1000. - .22 - .14 * i; y = 脚 * g3.uniform(.35, .6); x = g3.uniform(-22, 22); R = g3.uniform(2.6, 3.4); y = y + 74 * max(0, s) ** 1.15
             if s <= 0 or y > 脚 - 1: continue
             m, U, V, r = 叶形(R, 1.3 * math.sin(s * 7 + i), .3 + .3 * math.sin(s * 9)); _, w = 位(m, int(y) + 上 - r, int(round(cx + x + 5 * math.sin(s * 5 + i * 2))) - r); a[w] = (*(枯 if 名 == '半枯' or i == 1 else 绿)[4], 255)
+    # 傍晚叠上去的一层：太阳低，从叶子后头照过来。叠得薄的透出橙来，朝太阳的边上一线亮；厚的地方一格不加
+    团 = gaussian_filter((a[..., 3] > 0).astype(float), 2.4); 空 = (a[..., 3] == 0) & (团 < .55); 朝日 = np.roll(空, -朝, 1) | np.roll(空, 1, 0); 朝日[:, 0] = 朝日[:, -1] = False; 朝日[0] = False; 夜 = np.zeros_like(a)
+    片, n_ = label(叶在 & (级 >= 4) & (团 < .93)); 夜[np.isin(片, 1 + np.flatnonzero(np.bincount(片.ravel())[1:] >= 7))] = (206, 122, 58, 60 if 前 else 40)
+    边 = 叶在 & 朝日 & (团 < .72) & ~((np.abs(np.arange(W)[None] - cx) < 16) & (np.abs(np.arange(H)[:, None] - 上 - 眼) < 10)); 片, n_ = label(边, np.ones((3, 3))); 夜[np.isin(片, 1 + np.flatnonzero(np.bincount(片.ravel())[1:] >= 5))] = (232, 160, 94, 120 if 前 else 80); 末[0] = 夜      # 只描最外一圈、连成段的；里头的针眼不描，不然碎成一粒粒
     return a, (X0 - W // 2, int(round(顶y)) - 上)
 if __name__ == '__main__':
     if sys.argv[1] == '看':
@@ -130,9 +143,9 @@ if __name__ == '__main__':
             for j, c in enumerate('前后'): q = Image.fromarray(帘(n, c)[0]); q = q.resize((q.width * 4, q.height * 4), 0); o.paste(q, (i * (2 * W * 4 + 16) + j * W * 4, 0), q)
         o.save(sys.argv[2])
     else:
-        OUT.mkdir(exist_ok=True); J = dict(_说明='葡萄桥四张叶帘。at 是沟坐标左上角；一格一格往下排；晃 循环放，抖 放一遍，最后一格就是 晃 的第 0 格。后 在人后面，前 在人前面', 晃=dict(cells=晃格, ms=晃毫秒), 抖=dict(cells=抖格, ms=抖毫秒), 帘=[])
+        OUT.mkdir(exist_ok=True); J = dict(_说明='葡萄桥四张叶帘。at 是沟坐标左上角；一格一格往下排；晃 循环放，抖 放一遍，最后一格就是 晃 的第 0 格。后 在人后面，前 在人前面。带 _傍晚 的叠在同名那张上面，一样大一样的格子，露几成 = 天黑了几成', 晃=dict(cells=晃格, ms=晃毫秒), 抖=dict(cells=抖格, ms=抖毫秒), 帘=[])
         for n in 表:
             for c in '后前':
-                for k, m in (('晃', 晃格), ('抖', 抖格)): F = [帘(n, c, k, t) for t in range(m)]; Image.fromarray(np.vstack([f for f, _ in F])).save(OUT / f'{n}_{c}_{k}.png')
-            f, at = F[0]; J['帘'].append(dict(名=n, x=表[n][0], at=list(at), size=[W, f.shape[0]], 眼睛=[表[n][0], round(高葡(表[n][0]) - 眼高)]))
+                for k, m in (('晃', 晃格), ('抖', 抖格)): F = [(*帘(n, c, k, t), 末[0]) for t in range(m)]; Image.fromarray(np.vstack([q[2] for q in F])).save(OUT / f'{n}_{c}_{k}_傍晚.png'); Image.fromarray(np.vstack([q[0] for q in F])).save(OUT / f'{n}_{c}_{k}.png')
+            f, at, _ = F[0]; J['帘'].append(dict(名=n, x=表[n][0], at=list(at), size=[W, f.shape[0]], 眼睛=[表[n][0], round(高葡(表[n][0]) - 眼高)]))
         (OUT / '叶帘.json').write_text(json.dumps(J, ensure_ascii=False, indent=1)); print(json.dumps(J['帘'], ensure_ascii=False))

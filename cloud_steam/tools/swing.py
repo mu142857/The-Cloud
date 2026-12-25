@@ -73,6 +73,15 @@ def wave(u, period):
     return max(-1.1, min(1.1, v + .2 * math.sin(math.tau * u / (period * 1.7))))
 
 
+def big_wave(u, period, big):
+    """最前面那层另加一阵大的：十三秒那一阵多推 big 倍，中间那一阵照平常的来（sway.gd 的 wave(…, big)）"""
+    def puff(k):
+        h = abs(math.sin(k * 78.233 + 1.3)) * 43758.5; h -= math.floor(h); s = u - k * 6.5 - h * 3
+        if s <= 0: return 0.
+        push = math.sin(s * math.pi / 3.2) ** 2 if s < 3.2 else 0.; r = min(s / .8, 1); return (.55 + .45 * h) * (.5 * push + .95 * r * r * (3 - 2 * r) * math.exp(-max(s - 2, 0) / 1.6) * math.sin(math.tau * s / period))
+    last = math.floor(u / 6.5); v = .2 * math.sin(math.tau * u / (period * 1.7)) + sum(puff(k) * (1 + big if k % 2 == 0 else 1) for k in (last, last - 1)); return max(-1.1 * (1 + big), min(1.1 * (1 + big), v))
+
+
 def late(name, i):
     """这一件比别人晚多少，一个来回的几分之几：照名字定死，点着的灯笼和没点的才对得上"""
     if i == 0 and name in SAME: name, i = SAME[name]
@@ -155,10 +164,12 @@ def _near(name, a, solid):
 
 
 # ---------------------------------------------------------------- 照数摆成一张图（和 scripts/sway.gd 一样）
-def pose(sheet, size, q, clock=None, x=0, flat=None):
+def pose(sheet, size, q, clock=None, x=0, flat=None, shove=0.):
     """clock 秒时这一件的样子；x = 它的左上角在世界哪儿。flat = 不看风，整件一律推到几成（算实不实用）。都不写 = 没有风"""
     a = np.array(sheet.convert("RGBA")); out = np.zeros((size[1] + 8, size[0], 4), np.uint8); P = q["period"]
-    def v(at, lag): return flat if flat is not None else 0. if clock is None else wave(math.floor(clock * 10 + 1e-6) / 10 - at / 95 + 50 - lag, P)
+    def v(at, lag, big=0, P=P):
+        if flat is not None: return flat * (1 + big)
+        u = 0 if clock is None else math.floor(clock * 10 + 1e-6) / 10 - at / 95 + 50 - lag; return 0. if clock is None else big_wave(u, P, big) if big else wave(u, P)
     def lay(im, X, Y):
         h, w = im.shape[:2]; l, r = max(X, 0), min(X + w, out.shape[1]); m = im[:, l - X:r - X]; d = out[Y:Y + h, l:r]; m = m[:len(d)]; k = m[..., 3] > 0; d[k] = m[k]
     for b in q["bits"]:
@@ -170,9 +181,9 @@ def pose(sheet, size, q, clock=None, x=0, flat=None):
                 u = min(max(b["u"][0] + b["u"][1] * (c + n / 2), 0), 1); i = min(int(u * 6), 5); f = node[i] + (node[i + 1] - node[i]) * (u * 6 - i)
                 k = int(math.sin(math.pi * u) ** .7 * b["most"] * (.5 + .5 * max(-1, min(1, f))) + .5); r = low - top + 1; row = [top + int((j + .5) * r / (r + k)) for j in range(r + k)]; lay(im[row, c:c + n], X + c, Y + top)
             continue
-        mid = x + X + w / 2; base = b.get("base", 0) * v(mid, 0) if "base" in b else 0; soft = b["kind"] == "布"; node = [v(mid, b["late"] + (.16 * P * i / 6 if soft else 0)) for i in range(7)]
+        mid = x + X + w / 2; P = b.get("period", q["period"]); big = b.get("gust", 0); base = b.get("base", 0) * v(mid, 0, big, P) if "base" in b else 0; soft = b["kind"] == "布"; node = [v(mid, b["late"] + (.16 * P * i / 6 if soft else 0), big, P) for i in range(7)]
         for j in range(h):
-            u = min(max((j - b["hold"]) / max(b["long"], 1), 0), 1); i = min(int(u * 6), 5); f = node[i] + (node[i + 1] - node[i]) * (u * 6 - i); d = math.floor(base + b["most"] * f * (u ** 1.3 if soft else u) + .5); lay(im[j:j + 1], X + d, Y + j)
+            u = min(max((j - b["hold"]) / max(b["long"], 1), 0), 1); i = min(int(u * 6), 5); f = node[i] + (node[i + 1] - node[i]) * (u * 6 - i); d = math.floor(base + (b["most"] * f + b.get("kick", 0) * shove) * (u ** 1.3 if soft else u) + .5); lay(im[j:j + 1], X + d, Y + j)
     return Image.fromarray(out[:size[1]])
 
 

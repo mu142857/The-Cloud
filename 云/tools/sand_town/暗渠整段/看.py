@@ -1,0 +1,37 @@
+"""把 待审 里的补丁照游戏的接法叠进去拍一屏（借 把关/连着走.py 和 town_map.py，不写 cloud_steam）。
+  python3 -B 看.py 输出.png 脚x 脚y [noon/morning/evening] [--净 不带主角和最前面那层] [--旧 不叠补丁]"""
+import sys, json, types, tempfile; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H.parent / '把关')); A = sys.argv[1:]; sys.argv = ['看']
+import 连着走 as W, 打磨 as M; from PIL import Image; import numpy as np
+V, P, G = M.book(); 根 = H.parents[2] / 'art/sand_town/暗渠整段/待审'; 夹 = 根 / '坑和管'
+def 落光(L):                                                   # 井口的光改成落在管子上：用 sand-light 的 街影/格栅光.py 现算，图只放临时文件夹，不写回
+    sys.path.insert(0, str(H.parent / '街影')); import 格栅光 as K
+    管 = [int(q) for q in json.loads((夹 / '位置.json').read_text())['光']['怎么来'].split()[-2:]]; g = K.画(K.洞在(), 管); 临 = Path(tempfile.gettempdir())
+    for k in ('x1', 'x2'):
+        w = next(w for w in L if w['pic'].endswith(f'光柱_{k}.png')); a = np.array(Image.open(W.R / w['pic'][6:]).convert('RGBA')); x, y = w['at']; X, Y = np.meshgrid(np.arange(a.shape[1]) + x, np.arange(a.shape[0]) + y); 里 = (X >= 1740) & (X < 1940) & (Y < -1116); u, v = X - 1720, Y + 1400
+        n = np.where((里 & (v < g.shape[0]))[..., None], g[np.clip(v, 0, g.shape[0] - 1), np.clip(u, 0, g.shape[1] - 1)], 0); a[里, :3] = n[里]; a[里, 3] = np.where(n[里].any(-1), 255, 0); f = 临 / f'看_光柱_{k}.png'; Image.fromarray(a).save(f); w['pic'] = 'res://' + str(f)
+def 拍(f, x, y, 段='noon', 净=False, 旧=False, 镜=None):
+    y = M.snap(P, x, y); cx, cy = 镜 or W.镜(V, G, x, y); old = sys.argv; sys.argv = ['town_map.py', '屏', str(cx), str(cy), '/dev/null', '--newlook', '--时段', 段]; t = W.R / 'tools/town_map.py'; m = types.ModuleType('t'); m.__file__ = str(t)
+    try:
+        exec(W.码(t), m.__dict__)
+        if not 旧:
+            L = m.J['wide']; 落光(L)
+            for 份 in sorted(p for p in 根.iterdir() if (p / '位置.json').exists()):
+                件 = json.loads((份 / '位置.json').read_text())
+                for n, k in 件.items():
+                    if '镇' not in k: continue
+                    f_ = 份 / f'{n}.png'
+                    if '格' in k: f_ = Path(tempfile.gettempdir()) / f'看_{n}.png'; Image.open(份 / f'{n}.png').crop((14 * k['大小'][0], 0, 15 * k['大小'][0], k['大小'][1])).save(f_)
+                    L.append(dict(at=k['镇'], size=k['大小'], pic='res://' + str(f_), layer='main', look='new', over=['cliff', 1]))
+                s = 件['小东西']
+                for b in m.B: b['w']['props'] = [p for p in b['w']['props'] if p['id'] not in s['拿掉']]; [p.update(at=[p['at'][0] + int(s['挪'][p['id']][3:]), p['at'][1]]) for p in b['w']['props'] if p['id'] in s['挪']]
+        w0 = m.wides; q = dict(脚=[x, y], 时段=段)
+        def 前(im, s, o):
+            if any(k[0] == '最前' for k in s):
+                if 净: return
+                if s == [['最前', 0]]: a, u, v = W.人(m, q, P); c = Image.fromarray(a); c = m.dim(c, m.EVE['地下色'] if y < -900 else m.WORLD) if 段 == 'evening' else c; im.alpha_composite(c, (int(u - m.X0), int(v - m.Y0)))
+            w0(im, s, o)
+        m.wides = 前; dx, dy = cx - m.X0, cy - m.Y0; im = m.whole(False).crop((dx, dy, dx + 480, dy + 270)).convert('RGB')
+    finally: sys.argv = old
+    if f: im.save(f)
+    return im, (cx, cy)
+if __name__ == '__main__': print(拍(A[0], int(A[1]), int(A[2]), next((a for a in A if a in ('noon', 'morning', 'evening', 'afternoon')), 'noon'), '--净' in A, '--旧' in A)[1])

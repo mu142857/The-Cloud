@@ -17,12 +17,13 @@ def 开(x,y,段):
     import town_map as T; T.J['wide']=[w for w in T.J['wide'] if not w['layer'].startswith('街影')]; return T      # 上一版已经挂进游戏的影子不算，不然影子上再叠影子
 def 录(T):
     """跑一遍，记下：地面画完那一刻的样子、街上每件东西和每个人画在哪"""
-    件,人,底=[],[],[]; 段=['后']; W0,P0=T.wides,T.put
+    件,人,底=[],[],[]; 段=['后']; W0,P0=T.wides,T.put; 摆=[0]; import swing; Q0=swing.pose
+    def pose(*a,**k): 摆[0]=1; return Q0(*a,**k)                    # 会晃的布：摆完紧接着就画，下一次 put 就是它
     def put(im,t,x,y,add=False):
         if 段[0]=='屋人' and t.width>90: 件.append(('墙',t,int(x),int(y)))
-        elif 段[0]=='摊' and not add: 件.append(('摊',t,int(x),int(y)))
+        elif 段[0]=='摊' and not add: 件.append(('布' if 摆[0] else '摊',t,int(x),int(y)))
         elif 段[0]=='人' and not add: 人.append((t,int(x),int(y)))
-        return P0(im,t,x,y,add)
+        摆[0]=0; return P0(im,t,x,y,add)
     def W5(im,s,o):                                                    # town_map 的 whole() 按这个次序画，走到哪一步就知道画的是什么
         k=s[0][1] if len(s)==1 and s[0][0]=='main' else None
         if k==2: 底.append(im.copy()); 段[0]='屋'
@@ -31,7 +32,7 @@ def 录(T):
         if k==8: 段[0]='完'
         W0(im,s,o)
         if k==3: 段[0]='屋人'
-    T.wides,T.put=W5,put; im=T.whole(False); T.wides,T.put=W0,P0
+    T.wides,T.put,swing.pose=W5,put,pose; im=T.whole(False); T.wides,T.put,swing.pose=W0,P0,Q0
     for w in T.J['wide']:                                               # 鼓楼画在崖那一层，也是立在街上的墙
         if w['layer']=='鼓楼' and w.get('look')!='old': 件.append(('墙',Image.open(T.ROOT/w['pic'][6:]).convert('RGBA'),w['at'][0]-T.X0,w['at'][1]-T.Y0)); break
     return 底[0],件,人,im
@@ -104,11 +105,12 @@ def 斜(x,段):
     q=时段[段]; rel=240-np.array([日x(v-240) for v in np.atleast_1d(x)],float); return q['斜']*rel/(np.abs(rel)+q['半'])
 def 死影(T,a,平,深,脚厚,件,段):
     """返回每个像素暗几档：0 / 1（房子、棚底下）/ 2（柱子、货、摊腿）"""
-    脚,厚=脚厚; H,W=平.shape; q=时段[段]; 实=块里的(T,(H,W)); 顶=np.zeros((H,W),bool)
+    脚,厚=脚厚; H,W=平.shape; q=时段[段]; 实=块里的(T,(H,W)); 顶=np.zeros((H,W),bool); 布=顶.copy()
     for 类,t,x,y in 件:
         m=np.array(t)[...,3]>127; h,w=m.shape; y0,x0=max(y,0),max(x,0); y1,x1=min(y+h,H),min(x+w,W)
         if y1<=y0 or x1<=x0: continue
         (顶 if 类=='墙' else 实)[y0:y1,x0:x1]|=m[y0-y:y1-y,x0-x:x1-x]
+        if 类=='布': 布[y0:y1,x0:x1]|=m[y0-y:y1-y,x0-x:x1-x]
     ys,xs=np.nonzero(平); e=深[ys,xs]; f=脚[ys,xs]; 列=np.arange(W); 斜_=斜(列[::1]+T.X0,段)[xs]; wx=xs+T.X0
     晃=噪(wx,e*1.,13.,3.4,41); 从=xs-斜_*e+晃*(1.2+.35*e)
     def 取(M,x,y): x=np.clip(np.round(x).astype(int),0,W-1); y=np.clip(np.round(y).astype(int),0,H-1); return M[y,x]
@@ -124,11 +126,12 @@ def 死影(T,a,平,深,脚厚,件,段):
     for g in (6,14,24):
         边+=np.any([取(实,从-g,f-h)&取(实,从+g,f-h) for h in range(26,112,6)],0)|(取(顶,从-g,f-22)&取(顶,从+g,f-22))
     破=噪(wx-e*1.2,e*1.,19.,5.,77)+.7*噪(wx-e*1.2,e*1.,7.,2.6,78); 软=((罩>0)|墙)&(破>np.choose(边.astype(int),(.12,-.16,-.42,-.70))+np.where(薄,.26,0))
+    global 布影; 布影=np.zeros((H,W),bool); 布影[ys,xs]=np.any([取(布,从,f-h) for h in range(20,112,3)],0)&~(硬&窄)&~墙      # 布落下来的影子，跟着风挪；柱子、房子的不动
     global 棚图; 棚图=np.zeros((H,W),bool); z=(((罩>0)|墙)&(e==0)); X_,F_,墙_=xs[z],f[z],墙[z]; 顶高=np.where(墙_,30,0); 末=np.where(墙_,30,112); 完=np.zeros(len(X_),bool)      # 棚顶在脚上头几格：站到顶上去的人不算在棚底下
     for h in range(26,251):
         有=np.where(墙_,取(顶,X_,F_-h),取(实,X_,F_-h)&取(实,X_-9,F_-h)&取(实,X_+9,F_-h)); 顶高=np.where(有&~完,h,顶高); 末=np.where(有&~完,h+10,末); 完|=h>末
     for x_,f_,h in zip(X_,F_,顶高): 棚图[max(f_-h,0):f_+3,x_]=h>0
-     S=np.zeros((H,W),np.uint8); S[ys,xs]=np.where(硬,2,np.where(软,1,0)); return S
+    S=np.zeros((H,W),np.uint8); S[ys,xs]=np.where(硬,2,np.where(软,1,0)); return S
 def 填满(S,平):
     """人影到哪儿停：有影子的地方连同漏在里头的小块太阳。小洞里不落人影，不然像一滴一滴的"""
     m=np.pad(S>0,9); f=lambda q,n,o: np.array(Image.fromarray(q).filter(o(n))); m=f(f(m,9,ImageFilter.MaxFilter),9,ImageFilter.MinFilter)[9:-9,9:-9]; return m&平
@@ -163,11 +166,16 @@ def 人影(im,T,cam,平,遮,人,段,浓=.6):
         f=np.clip(E*q['压']/(cwf-3),0,1); n=噪(XX+T.X0,E*1.,13.,3.4,9)*(.22+f*.30); g=np.clip((v/25-.10*np.exp(-E/1.2)-.42+n)/(.10+f*.45)+.5,0,1)*(1-.62*np.clip((f-.25)/.75,0,1)); Yp=py+E+1; ok=(Yp>=0)&(Yp<H); A[Yp[ok],XX[ok]]=np.maximum(A[Yp[ok],XX[ok]],g[ok])
     A*=平*~遮*q['浓']*浓; A=np.floor(A*6+.5)/6; o=im.astype(float); 石=格石(T,(H,W))[...,None]; c=np.where(石,石细+(石墨-石细)*(A*A)[...,None],细+(墨-细)*(A*A)[...,None]); k=np.where(A>0,A,1)**.7*.88*(A>0); o[...,:3]=o[...,:3]*(1-k[...,None])+c*k[...,None]; return np.clip(np.round(o),0,255).astype(np.uint8)
 def 格石(T,形): Y,X=np.ogrid[:形[0],:形[1]]; return 是石(X+T.X0,Y+T.Y0)
+def 记布(P,a,S,平,T):
+    """布的影子记成透明度 250，边外再画三格记成 4。scripts/air.gdshader 的 shade 照风左右挪这条边，地上的纹路不动；别处看都和不晃一样"""
+    k=布影&(S>0)&(P[...,3]>0); 近=S*k
+    for _ in range(3): 近=np.where(近>0,近,np.maximum(np.roll(近,1,1),np.roll(近,-1,1)))
+    边=(近>0)&~k&平&(P[...,3]==0)&(a[...,3]>0); Q=压(a,np.where(边,近,0).astype(np.uint8),0*S+9.,格石(T,S.shape),np.zeros_like(k)); 空=边&(Q[...,3]==0); Q[空]=a[空]; P[边,:3]=Q[边,:3]; P[边,3]=4; P[k,3]=250; return P
 def 算(cam,段):
     """→ (白天颜色的影子图, 分档, 平地, 原来就画着的影子)。地面一律取白天的，东西取那个时段的"""
     T=开(*cam,'noon'); 底,件,人,_=录(T); a,平,深,脚=地面(T,底)
     if 段!='noon': T=开(*cam,段); _,件,人,_=录(T)
-    S=收碎(死影(T,a,平,深,脚,件,段),平); 已=已有影(T,a,平); 细,宽=分宽窄(已,平,a[...,:3].mean(-1)); 细&=~涨(宽,23); S[宽]=0; S[细]=2; P=压(a,S,深,格石(T,S.shape),细); 宽&=a[...,3]>0; l=a[...,:3].mean(-1)[宽]; 暖=np.stack([np.interp(l,土坡[:,0],土坡[:,i]) for i in (1,2,3)],-1); 暖*=(l/np.maximum(暖.mean(-1),1))[:,None]; P[宽,:3]=np.clip(np.round(a[宽,:3]*.25+暖*.75),0,255); P[宽,3]=255; return T,P,S,平,(已|宽)&平
+    S=收碎(死影(T,a,平,深,脚,件,段),平); 已=已有影(T,a,平); 细,宽=分宽窄(已,平,a[...,:3].mean(-1)); 细&=~涨(宽,23); S[宽]=0; S[细]=2; P=压(a,S,深,格石(T,S.shape),细); 宽&=a[...,3]>0; l=a[...,:3].mean(-1)[宽]; 暖=np.stack([np.interp(l,土坡[:,0],土坡[:,i]) for i in (1,2,3)],-1); 暖*=(l/np.maximum(暖.mean(-1),1))[:,None]; P[宽,:3]=np.clip(np.round(a[宽,:3]*.25+暖*.75),0,255); P[宽,3]=255; return T,记布(P,a,S,平,T),S,平,(已|宽)&平
 def 拼(段,屏):
     """照 影.json 的挂法摆好，人影也铺上，裁几屏出来：[(没有影子, 有影子)]。一次拼整条街，屏 = [(x, y)]；人影照每一屏自己的太阳算"""
     T=开(*屏[0],段); _,_,人,原=录(T); H,W=原.height,原.width; 平=np.zeros((H,W),bool); 遮=平.copy(); 块={b['id']:b for b in T.B}

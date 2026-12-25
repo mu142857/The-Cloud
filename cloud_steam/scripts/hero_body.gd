@@ -63,6 +63,7 @@ var hands: Array[Hand] = []
 var landed: Array[Vector2] = []      # 这一帧刚落地的触手尖
 var grab := Vector2.INF               # 近处那条不踩地，伸去搭着这儿（推门）
 var narrow := 1.0                    # 触手收多拢：挤门洞的时候小于 1
+var aft := 0.0                       # 触手往身后多踩几格：推东西
 var low := 0.0                       # 屋顶矮，多坐低几格
 var flat := 0.0                      # 摊平几成
 var sneak := false                   # grab 是贴着地摸过去的，不是推门
@@ -263,7 +264,7 @@ func _spread(l: Leg, wide: float) -> float:
 ## 站着的时候这条该搭在哪。斜的地方往高的那边收，低的那边就不会伸出一条长腿
 func _stand(l: Leg) -> float:
 	if roped(pos.x): return pos.x + float(ROPE_AT[l.i]) * facing * (1.0 - 0.15 * brace) - clampf(_incl, -0.8, 0.8) * 5.0
-	return pos.x + _spread(l, 2.3) - clampf(_incl, -0.8, 0.8) * 13.0
+	return pos.x - aft * facing + _spread(l, 2.3) - clampf(_incl, -0.8, 0.8) * 13.0
 
 ## 走绳子：中间两条松开垂下去。下了绳子再踩回地上
 func _balance(dt: float) -> void:
@@ -276,7 +277,7 @@ func _balance(dt: float) -> void:
 		l.free = on
 
 func _reach_at(l: Leg, wide: float, on: bool) -> float:
-	return float(ROPE_AT[l.i]) * facing if on else _spread(l, wide)
+	return float(ROPE_AT[l.i]) * facing if on else _spread(l, wide) - aft * facing
 
 ## 一条接一条地换：被身子落在后头的先抬。同一刻最多三条（快走四条）离地
 func _pick(dir: int, fast: bool) -> void:

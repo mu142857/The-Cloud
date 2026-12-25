@@ -262,9 +262,10 @@ bit("人前", ["main", 10])
 # 后面写的是这一段顶掉的旧东西：旧的剪影，和这几块自己那张 front.png。为什么留、为什么去看 云/docs/砂岩星球/打磨/前景单子.md
 FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"], "屋顶": [], "上街": ["最前_上街"], "晒场": [], "窑坡": ["坡/最前"], "土坑": ["sand_tukeng"], "地下": [], "老窑": [], "暗渠": [], "暗上": [], "赶集": []}
 HOLD = set()                                      # 先别接的写在这儿（图的名字）：退回重画的时候用
-STAY = {"风蚀石"}                                 # 已经在游戏里，画的人还在改：改好之前用游戏里现在这张。好了就删掉
+STAY = set()                                     # 已经在游戏里，画的人还在改：改好之前用游戏里现在这张。好了就删掉
 MOVE = {"仙人掌": {"at": [2650, -1755]},      # 仙人掌：往西挪 136，原来正好盖住从深井盖上冲下来的茶桌
-    "花栏": {"at": [280, 151]}}      # 花栏：往西挪 80，原来那盆大叶子正好挡住银行的门（570, 180）
+    "花栏": {"at": [280, 151]},
+    "篷布": {"at": [4376, 75], "fade_y": [75, 91, 167, 187]}}      # 花栏：往西挪 80，原来那盆大叶子正好挡住银行的门（570, 180）
 # 接的时候挪过位置的写在这儿：{图的名字: {"at": …, "fade_y": …}}。画的人改了位置就从这儿删掉（第三轮的四件都已经并进它的 json）
 FQ = SRC / "前景/样张"
 REDO, REDONE = SRC / "前景/重画", {"货堆", "篷布_动", "前景_一筐瓜", "前景_石榴", "前景_鱼干", "前景_旧鼓", "前景_花盆", "食槽", "地窖缸", "地窖缸_翻", "瓜藤", "瓜藤_翻", "竹匾_翻", "仙人掌", "撑脚", "瓦垛", "龙舌兰", "破盆",
@@ -272,6 +273,7 @@ REDO, REDONE = SRC / "前景/重画", {"货堆", "篷布_动", "前景_一筐瓜
     "翻倒的车_动", "水草_动", "近蕨_动", "风蚀石", "大叶_动", "陶管_动", "独轮车", "车轮", "龙舌兰", "前景_挂着的席子", "前景_辣椒蒜", "前景_伞"}      # sand-far 重画了、点过头的：先读这里的，原来那张不动
 TALL = {k: v for k, v in read(REDO / "补头尾/补头尾.json")["件"].items() if k in ("木柱_动", "窑口", "石拱", "滑轮架_动", "大风筝_动", "粗根")}      # 补了头尾的：照它的左上角和大小，露出来的高矮还是 edges() 算
 TALL |= {k: v for k, v in read(REDO / "第7轮.json")["件"].items() if k not in TALL}      # 第 7 轮连左右一起补了的，大小、左上角都变了
+SWUNG = read(REDO / "会晃/会晃.json")      # 拆成零件图的 17 件（云/tools/sand_town/前景/会晃.py）：一件件各晃各的，怎么动是 sway.gd 现画，不再放七格
 LOOSE = {"翻倒的车", "水草", "近蕨"}      # 底边是散开的碎土，不是一刀平的：不用贴着屏幕边，换层时照样往下沉
 gone = {o for v in FRONT.values() for o in v}
 off = lambda n: {"look": "old"} if n in gone else {}
@@ -293,7 +295,7 @@ def solid(im, w):
 
 def glow(src):
     """刚放上去的那件有没有傍晚的暖橙（同名 _傍晚.png，一样大）：裁紧了叠在它上面，位置、格数、露几成都跟着它（stream.gd 的 _follow）"""
-    f = src.with_name(src.stem + "_傍晚.png"); on = wide[-1]
+    f = moved.held(src.with_name(src.stem + "_傍晚.png")); on = wide[-1]
     if src.parent != REDO or not f.exists(): return
     im = Image.open(f).convert("RGBA"); n = on.get("cells", 1); w, h = on["size"]; assert im.size == (w * n, h), f
     cut = [im.crop((i * w, 0, (i + 1) * w, h)) for i in range(n)]; box = [b for c in cut if (b := c.getbbox())]; l, t, r, b = min(q[0] for q in box), min(q[1] for q in box), max(q[2] for q in box), max(q[3] for q in box); row = Image.new("RGBA", ((r - l) * n, b - t))
@@ -302,7 +304,7 @@ def glow(src):
 
 
 INNER = {"晾绳": 163, "席檐": 163, "木柱": 163, "滑轮架": 18}      # 有人站得住的地方（缸婆家屋檐、上街东口）正好在放长的那一段里，会半露：这几件往里放，到这个数全出来
-REST = {"稻草人": {0: -235, 1: -195}, "风蚀石": {2: -1650, 3: -1610}, "篷布": {0: 113, 2: 227, 3: 267}}      # 镜头会停在淡到一半的高低上（晒场 -193，塌井东台阶最低 -1657，棚顶 112），站着就是个鬼影：把数挪到停不住的地方。tools/fade_check.py 查
+REST = {"稻草人": {0: -235, 1: -195}, "风蚀石": {2: -1650, 3: -1610}, "篷布": {2: 227, 3: 267}}      # 镜头会停在淡到一半的高低上（晒场 -193，塌井东台阶最低 -1657），站着就是个鬼影：把数挪到停不住的地方。tools/fade_check.py 查
 def edges(name, im, y, fy):
     """换层时怎么走。淡得太急的（不到 30 格）往外放到 40 格：图边会露出来的那一头，stream.gd 的 _stick 让它贴着屏幕边。
     flat = 上边、下边是不是贴着屏幕边的；leave = 不淡，整件挪出画面：-1 从屏幕上头挂下来的往上提，1 从底下立上来的往下沉。两头都贴着的（柱子、窑口）挪哪边都会露出切口，照旧淡"""
@@ -326,6 +328,14 @@ for name in FRONT:
         if src.stem in REDONE: src = REDO / src.name
         elif src.stem in TALL: src = REDO / "补头尾" / src.name
         if src.stem in STAY: src = OUT / "前" / src.name
+        if src.stem in SWUNG and src.stem not in STAY:
+            g, src = SWUNG[src.stem], REDO / "会晃" / src.name; pad, (w, h) = g["左边多出"], g["size"]; assert [w - 2 * pad, h] == q["size"] and q["speed"] > 1 and "kick" not in q, q
+            sheet = Image.open(src).convert("RGBA"); assert list(sheet.size) == g["sheet"], src; fy = q["fade_y"]; more = {k: g[k] for k in ("size", "sheet", "hang")}; at = [q["at"][0] - pad, q["at"][1]]
+            assert fy[0] >= q["at"][1] and (fy[3] <= q["at"][1] + h - 270 or q["at"][1] + h - 270 < (fy[1] + fy[2]) / 2), ("切平的边会露出来", name, q["pic"])
+            wide.append({"layer": q["layer"], "pic": save(sheet, "前/" + src.stem), "at": at, "over": q["over"], "look": "new", "ref": q["ref"], "speed": q["speed"], **edges(Path(q["pic"]).stem, sheet.crop((0, 0, 1, h)), q["at"][1], fy), "part": name, **more, "solid": solid(np.concatenate([np.asarray(swing.pose(sheet, (w, h), g["hang"], flat=f)) for f in (-1, 0, 1)], 1), w)})
+            n_front += 1; on, e = wide[-1], src.with_name(src.stem + "_傍晚.png")
+            if e.exists(): e = Image.open(e).convert("RGBA"); assert e.size == sheet.size, src; wide.append({"layer": on["layer"] + "_晚", "pic": save(e, "前/晚/" + src.stem), "at": at, "over": ["最前", 1], "look": "new", "ref": q["ref"], "speed": q["speed"], "with": on["pic"], "eve": True, **more})
+            continue
         pic, _, size = put(src, "前/" + src.stem, False)
         im, (w, h) = Image.open(src).convert("RGBA"), q["size"]
         cells = q.get("cells", 1)
@@ -360,7 +370,7 @@ SHOP = {"糖铺檐布": "sand_ji_s2/tang", "菜铺檐棚": "sand_ji_s4/cai", "�
 OURS = ("吊粮的梁", "吊着的粮袋", "漏下来的粮")      # 换成会动的了，归 scripts/sack.gd 画（云/tools/sand_town/集市/吊粮袋/装.py）
 for n, p in ji.PIECE.items():
     if p["层"] in ("房", "小物件") or n in OURS: continue
-    src = REDO / f"{n}.png" if n in REDONE else ji.thing(n); im = Image.open(src).convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
+    src = REDO / f"{n}.png" if n in REDONE else ji.thing(n); im = Image.open(moved.held(src)).convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
     if n in NUDGE: at = [at[0] + NUDGE[n], at[1]]
     if p["层"] == "前景":
         lo, hi = [None if v is None else v - ji.CORNER[1] for v in p["镜y"]]
@@ -431,7 +441,7 @@ moving("热气", [hot.crop((i * shop["画布"][0], 0, (i + 1) * shop["画布"][0
 # 火、水窖的水、烟（sand-air）：图里只有会变的像素，盖上去就行。at、格数、挂哪层都在它的 json 里。钟是 stream.gd 的 _sway，飞碟来了也不停
 def alive():
     AIR, smoke = SRC / "会动", []
-    for book, folder in (("火/火", "火"), ("面摊", ""), ("水窖_水", ""), ("烟/烟", "烟")):
+    for book, folder in (("火/火", "火"), ("面摊", ""), ("水窖_水", ""), ("冰砖", ""), ("烟/烟", "烟")):
         for q in read(AIR / (book + ".json")):
             src = AIR / folder / q["pic"]; n = q["cells"]; im = Image.open(src).convert("RGBA")
             assert im.size == (q["size"][0] * n, q["size"][1]) and im.width <= 4096, (src, im.size)

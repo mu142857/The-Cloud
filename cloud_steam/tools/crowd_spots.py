@@ -9,6 +9,7 @@ J = lambda f: json.loads((ROOT / f).read_text())
 PARTS = ["morning", "noon", "afternoon", "evening"]
 GD = (ROOT / "scripts/crowd.gd").read_text()
 KNOT = json.loads(re.search(r"const KNOT := (\[.*?\]\])", GD)[1]); APART = float(re.search(r"const APART := ([\d.]+)", GD)[1]); WHO = int(re.search(r"const WHO := (\d+)", GD)[1])
+KIN = json.loads(re.search(r"const KIN := (\[.*?\])", GD)[1])
 OVER = {k: json.loads(re.search(r"const %s := (\{.*\})" % k, (ROOT / "scripts/big_scale.gd").read_text())[1]) for k in ("BEFORE", "AFTER")}
 SCREEN = [float(v) for v in re.search(r"const SCREEN := Vector2\(([\d.]+), ([\d.]+)\)", GD).groups()]
 BOOK = {}
@@ -23,10 +24,10 @@ def apart(p, q):
     """_apart()"""
     return max((min(p["x0"], p["x1"]) - max(q["x0"], q["x1"])) / SCREEN[0], (min(q["x0"], q["x1"]) - max(p["x0"], p["x1"])) / SCREEN[0], abs(level_y(p["line"], p["x0"]) - level_y(q["line"], q["x0"])) / SCREEN[1])
 def unlike(p, done):
-    """_unlike()：一屏里不出现两个一样的"""
-    best, most = 0, -1.
+    """_unlike()：一屏里不出现两个一样的，模样差不多的也算"""
+    best, most = 0, -9.
     for i in range(WHO - 1):
-        who = pick(p["who"] % (WHO - 1) + i * 7); far = min([9.] + [apart(p, q) for q in done if q["who"] == who])
+        who = pick(p["who"] % (WHO - 1) + i * 7); far = min([9.] + [d - (q["who"] == who and d < 1) for q in done if KIN[q["who"]] == KIN[who] for d in [apart(p, q)]])
         if far > most: best, most = who, far
         if far >= 1: break
     return best
@@ -125,4 +126,4 @@ if __name__ == "__main__":
             for i, p in enumerate(st):
                 for q in st[:i]:
                     if abs(level_y(p["line"], p["x0"]) - level_y(q["line"], q["x0"])) < 30: near = min(near, abs(p["x0"] - q["x0"]))
-            print("路通了" if gone else "秤立着", part, f"路人 {len(fl)}（原来约 {was:.0f}）走动 {sum(p['x0'] != p['x1'] for p in fl)} 守摊 {len(P) - len(fl)} 站着的最近隔 {near:.0f} 会一起进镜头的同样两个 {sum(p["who"] == q["who"] and apart(p, q) < 1 for i, p in enumerate(P) for q in P[:i])} 对")
+            print("路通了" if gone else "秤立着", part, f"路人 {len(fl)}（原来约 {was:.0f}）走动 {sum(p['x0'] != p['x1'] for p in fl)} 守摊 {len(P) - len(fl)} 站着的最近隔 {near:.0f} 会一起进镜头的同样两个 {sum(p["who"] == q["who"] and apart(p, q) < 1 for i, p in enumerate(P) for q in P[:i])} 对，模样差不多的 {sum(KIN[p["who"]] == KIN[q["who"]] and apart(p, q) < 1 for i, p in enumerate(P) for q in P[:i])} 对")

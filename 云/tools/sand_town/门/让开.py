@@ -11,3 +11,15 @@ def when(h, x0, y0, W, H):
 def front(open_, ease): return ease(open_) * (1 + BAND)
 def gone(T, f): return sm((f - T) / BAND)
 def clear(h, f): return max(0., (f - BAND * .6) * reach(h))      # 门洞往外多少像素已经差不多没墙了
+def lines(size, a, b, grid=12.):
+    out = [0.]
+    for v in (min(max(a, 0), size), min(max(b, 0), size), size):
+        s = out[-1]; n = int(np.ceil((v - s) / grid)); out += [round(s + (v - s) * (i + 1) / n) for i in range(n)]
+    return np.array(out, float)
+def net(h):
+    """door.gd 的 _net：前墙切成格子，每个角什么时候轮到"""
+    g = h["d"]["hole"]; W, H = h["size"]; xs, ys = lines(W, g[0], g[2]), lines(H, g[1], g[3])
+    return xs, ys, off(xs[None], ys[:, None], g) / reach(h)
+def share(h, f):
+    """整面墙没了几成：在屋子那个框里均匀点 12×8 个点（图里框外头多半是透明的），door.gd 的 _share"""
+    l, t, r, u = h["bx"][0]; X, Y = np.meshgrid(l + (np.arange(12) + .5) / 12 * (r - l), t + (np.arange(8) + .5) / 8 * (u - t)); return float(gone(off(X, Y, h["d"]["hole"]) / reach(h), f).mean())

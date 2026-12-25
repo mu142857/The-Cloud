@@ -45,7 +45,7 @@ func build(a: Node2D, z0: int) -> void:
 		var doors := []                    # 门口的点。只写了 enter 的就一扇门，在屋里地面的高度
 		for d in spec.get("doors", [[spec.enter, spec.rooms[0][3]]] if spec.has("enter") else []): doors.append(area.v(d))
 		_same.get_or_add(real(str(spec.id)), []).append(str(spec.id))
-		houses[str(spec.id)] = {"spec": spec, "doors": doors, "open": 0.0, "hush": 0.0, "dim": 0.0, "inside": false, "walls": [], "inner": [], "body": null, "mended": null, "room": null, "leak": null, "front": null, "awning": null, "nodes": [], "i": houses.size()}
+		houses[str(spec.id)] = {"spec": spec, "doors": doors, "open": 0.0, "hush": 0.0, "dim": 0.0, "shown": 0.0, "inside": false, "walls": [], "inner": [], "body": null, "mended": null, "room": null, "leak": null, "front": null, "awning": null, "nodes": [], "i": houses.size()}
 		_houses_in.get_or_add(int(spec.block), []).append(str(spec.id))
 	for spec in area.book.props:
 		var ring: Dictionary = area.book.rings[area.book.blocks[int(spec.block)].ring]
@@ -441,12 +441,32 @@ func nearest(feet: Vector2, ground: Callable) -> Dictionary:
 			best = p
 	return best
 
+## 小物件写了 turns_to 的：她变出来不照抄它，用专门画的三张（平时、触手尖勾一下、有人看着缩回去）。缺一张就当没有
+func _own_look(kit: String) -> Array:
+	if kit == "": return []
+	var out := []
+	for i in 3:
+		var path := "res://art/newlook/%s_%d.png" % [kit, i]
+		if not ResourceLoader.exists(path): return []
+		if not _images.has(path):
+			var im: Image = (load(path) as Texture2D).get_image()
+			if im.is_compressed(): im.decompress()
+			im.convert(Image.FORMAT_RGBA8)
+			_images[path] = im
+		out.append(_images[path])
+	return out
+
 ## 给 look_octo 的：有小物件就给那一张小图；没有就给脚下这一小块地面的样子（地形和屋顶叠好），做鼓包用
 func mimic_source(feet: Vector2, ground: Callable) -> Dictionary:
 	var p := nearest(feet, ground)
 	if not p.is_empty():
 		var im := _image(p)
-		return {"prop": im, "prop_id": real(str(p.spec.id)), "prop_x": float(p.spec.at[0]) + im.get_width() / 2.0, "ground_fn": ground}
+		var out_ := {"prop": im, "prop_id": real(str(p.spec.id)), "prop_x": float(p.spec.at[0]) + im.get_width() / 2.0, "ground_fn": ground}
+		var own := _own_look(str(p.spec.get("turns_to", "")))
+		if not own.is_empty():
+			out_.prop = own[0]
+			out_["own"] = own
+		return out_
 	# 站在屋檐上：瓦在脚的上面，脚下是白墙。取上面 16 像素的瓦来用
 	var up := 0.0
 	if area.is_platform(area.main.player.on_path) and absf(ground.call(feet.x + 8) - ground.call(feet.x - 8)) < 2.0:      # 斜的屋顶脚下就是瓦

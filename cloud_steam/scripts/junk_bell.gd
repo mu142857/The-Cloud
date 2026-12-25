@@ -1,6 +1,6 @@
 extends Node2D
 ## 老瘪棚里挂着的铜铃，傍晚。他背对着门理货，不回头，只听。鼓楼敲鼓的那一下铃响他听不出来，跟着鼓一下一下把绳松开。
-## 鼓：一回三下，敲鼓的在场就跟着他的手，不在场这里接着数。每一下棚顶掉灰，挂着的锅和铃跟着颤。
+## 鼓：一回三下，第三下最重，拍子和声音都归 drum.gd。每一下棚顶掉灰，挂着的锅和铃跟着颤。
 ## 按 E 离鼓点 SLACK 秒以内：绳结松了 → 铃滑下来一截 → 抱走。一下只算一次，做到哪步停在哪步，走开了回来接着做。
 ## 没按中：铃响，他停下手听 LISTEN 秒。这中间再响一声，他把铃摘下来搁在腿上；她出门再进来，铃就挂回去了，绳也重新系好。
 ## 连着错两回，后面的灰掉得大些，锅也晃得大些，直到按中。
@@ -14,9 +14,9 @@ const HOUSE := "sand_ji_x3/bie"
 const WHO := "laobie"
 const WHAT := "copper_bell"
 const FLAG := "robbed_laobie"
-const HITS := [0.3, 0.8, 1.4]            # 敲鼓的 drum 那套动作，槌子落在第几秒
-const DRUM := 2.5                        # 那套动作一共多久
-const ROUND := 8.5                       # 加上歇的六秒
+const BEAT := preload("res://scripts/drum.gd")
+const HITS := BEAT.HITS                  # 鼓的拍子、声音都在 drum.gd
+const ROUND := BEAT.ROUND
 const SLACK := 0.22
 const LISTEN := 2.0
 const PERK := 0.2                        # 触角弹开要这么久，这是给她的信号。还没弹开就又按的不算
@@ -51,7 +51,6 @@ var _bell := Vector2.ZERO                # 摆到哪，摆多快
 var _pan := Vector2.ZERO
 var _slid := 0.0
 var _fly := 9.0
-var _grope := 0.0                        # 触手还搭几秒
 var _dust: Node2D
 var _grains: Array[Dictionary] = []
 var _pics := {}
@@ -106,9 +105,7 @@ static func apart(a: float, b: float) -> float:
 func _press() -> void:
 	if _ear > LISTEN - PERK: return
 	var look: Node = main.player.look
-	if _grope <= 0.0 and look.has_method("reach"):      # 连着按的时候触手一直搭在上头，不重新伸
-		look.reach(position + _bell_at() + Vector2(0, 6), 1.2)
-		_grope = 1.7
+	if look.has_method("reach_up"): look.reach_up(position + _bell_at() + Vector2(0, 6))      # 停在上头，再叫一次就是拽一下
 	if _stuffed:
 		_take()
 		return
@@ -153,7 +150,8 @@ func _take() -> void:
 	_fly = 0.0
 	_ear = 0.0
 	_go(GONE)
-	if not main.flag(FLAG): main.open_up(FLAG)
+	if _stuffed: main.open_up("bell_stuffed")      # 大耳朵那儿读：这只要先抽掉布才响
+	elif not main.flag(FLAG): main.open_up(FLAG)
 	else: main.save_game()
 
 func _go(s: int) -> void:
@@ -190,7 +188,6 @@ func _physics_process(dt: float) -> void:
 	_ear = maxf(_ear - dt, 0.0)
 	_full = maxf(_full - dt, 0.0)
 	_fly += dt
-	_grope = maxf(_grope - dt, 0.0)
 	_slid = move_toward(_slid, float(SLIP) if done >= 2 else 0.0, dt * 20.0)
 	_bell = _swing(_bell, 8.2, 1.5, dt)
 	_pan = _swing(_pan, 10.0, 2.0, dt)
@@ -230,32 +227,25 @@ func _find() -> void:
 	_on_man.draw.connect(_draw_held)
 	_man.add_child(_on_man)
 
-func _drummer() -> Node2D:
-	for n in main.residents:
-		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == "sand_drummer" and str(n.spec.get("act", "")) == "drum": return n
-	return null
-
 ## 数鼓点
 func _count(dt: float) -> void:
 	var was := _beat
-	var d := _drummer()
-	if d != null: _beat = fposmod(float(d._st) + (0.0 if d.step == d.ACT else DRUM), ROUND)
-	else: _beat = fposmod(_beat + dt, ROUND)
+	_beat = float(area.get_node("鼓声").beat) if area.has_node("鼓声") else fposmod(_beat + dt, ROUND)
 	var gone := fposmod(_beat - was, ROUND)
 	if gone > 0.2: return                   # 敲鼓的刚上场、刚下场，对一下拍子，这一帧不算
 	for h: float in HITS:
 		var to := fposmod(h - was, ROUND)
-		if to > 0.0 and to <= gone: _boom()
+		if to > 0.0 and to <= gone: _boom(1.4 if h == HITS[-1] else 0.85)
 	if _used >= 0.0 and apart(_beat, _used) > SLACK + 0.02: _used = -1.0
 
-func _boom() -> void:
+func _boom(hard: float) -> void:
 	if _left or not _here(): return
 	var big := _wrong >= 2
-	var k := 1.8 if big else 1.0
+	var k := (1.8 if big else 1.0) * hard      # 第三下最重
 	_pan.y += (1.1 if _pan.y >= 0.0 else -1.1) * k
 	_bell.y += (0.7 if _bell.y >= 0.0 else -0.7) * k
 	for x: float in CRACKS:                    # 每条梁缝漏一小股，先密后稀
-		for i in (14 if big else 7):
+		for i in roundi((14.0 if big else 7.0) * hard):
 			var late := randf()
 			_grains.append({"x": x + randf_range(-2.0, 2.0) * k, "y": BEAM, "vx": randf_range(-4.0, 4.0), "vy": randf_range(4.0, 26.0), "tall": 2 if i % 2 == 0 else 1, "wide": 2 if big and i % 4 == 0 else 1, "wait": late * late * 0.3, "end": FLOOR - randf_range(0.0, 3.0), "lie": 0.0})
 

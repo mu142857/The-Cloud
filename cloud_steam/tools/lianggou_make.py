@@ -15,6 +15,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from daqu import Region
+import moved
 
 SRC = ROOT / "../云/art/sand_town/凉沟"
 AREAS, NEW, OUT = ROOT / "art/areas", ROOT / "art/newlook/areas", ROOT / "art/newlook/lianggou"
@@ -30,7 +31,9 @@ MOVES = SRC / "踩上去会动"                                       # 吊桥�
 
 def pic(p, semi=False):
     cut = MOVES / "抠好的" / str(p).replace("/", "_")
-    im = Image.open(cut if cut.exists() else REDO / p if (REDO / p).exists() else SRC / p).convert("RGBA")
+    src = REDO / p if (REDO / p).exists() else SRC / p
+    kept = moved.held(src)                                        # 还没审过的，用 tools/先不换/ 里那版
+    im = Image.open(cut if cut.exists() else kept).convert("RGBA")
     assert semi or set(im.getchannel("A").tobytes()) <= {0, 255}, f"{p} 有半透明的像素"
     return im
 

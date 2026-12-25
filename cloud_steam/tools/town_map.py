@@ -79,7 +79,12 @@ def world(t, x, y):
     import numpy as np
     a = np.array(t.convert("RGBA")); line = np.interp(np.arange(t.width) + x, *zip(*AIR["地下"])) if not DEEP else np.full(t.width, -9e4)
     k = np.clip(np.floor((np.arange(t.height)[:, None] + y - line[None]) / 7) / 3, 0, 1)[..., None]
-    a[..., :3] = np.round(a[..., :3] * (np.array(WORLD) * (1 - k) + np.array(EVE["地下色"]) * k)); return Image.fromarray(a)
+    m = np.array(WORLD) * (1 - k) + np.array(EVE["地下色"]) * k
+    if DEEP:                                                                    # 井筒里和地面上晒得到太阳，亮的地方跟着变橙，和着色器的 well_count 那段一样
+        m = np.broadcast_to(m, a.shape[:2] + (3,)).copy(); X, Y = np.arange(t.width) + x, np.arange(t.height) + y; o = m.copy(); f = np.full(a.shape[:2], .30); o[Y < AIR["井筒"]["地面"]] = WORLD
+        for q in AIR["井筒"]["框"]: i = np.ix_((Y >= q[1]) & (Y < q[1] + q[3]), (X >= q[0]) & (X < q[0] + q[2])); o[i] = EVE["井里"]; f[i] = .14
+        g = np.clip((a[..., :3].mean(-1) / 255 - f) / .22, 0, 1)[..., None]; m = m + (o - m) * g * g * (3 - 2 * g)
+    a[..., :3] = np.round(a[..., :3] * m); return Image.fromarray(a)
 def beam(t, w):
     """傍晚的光柱：太阳的变橙，灯照的那几圈不变（art/sun 那张 A = 160 的是灯）"""
     import numpy as np

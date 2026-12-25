@@ -22,7 +22,6 @@ BLOCKS = {"sand_huaishu": "槐树下", **{b: f"陶瓦镇/{b}" for b in ("sand_zh
 HOUSE = ROOT / "../云/art/sand_town/沙漠房子/成品"
 PARTS = ("屋身", "补瓦", "室内", "漏光", "前墙", "前景")        # 和 scripts/town.gd 的 PARTS 一样
 LONGER = {"瓦匠家靠墙的长梯": (13, 20)}        # 新屋顶高了，梯子往上接两格：从第 13 行起抄 20 行（横档 10 行一格）插在那儿，sand_new.json 里的 at 跟着抬高 20
-WAS = {("sand_huaishu", "cliff"): "大崖/槐树下", ("sand_yaopo", "cliff"): "大崖/sand_yaopo"}      # 大土崖第 1 轮还没审：先用改之前那张（地面_新/打磨前/）。审过了改成 {}
 HOLD = {}      # 写法 {("sand_huaishu", "cliff"): "为什么"}。 云/ 里的新图还没过，游戏里先用原来那张。过了就把那一行删掉
 bad, keep, wrote = [], set(), 0
 fresh.SINK.clear()                                       # 这里核对的是摆的位置，不算斜坡上往下沉的那几像素
@@ -32,7 +31,6 @@ thing = lambda n: next((q for q in (HOUSE / f"屋里的东西/{n}.png", SRC / f"
 def take(src, blk, name, like=None, change=None):
     """要和旧图一样大（like = 和这个大小一样），只有全透明 / 不透明。change = 拷之前先过一道手（集市的桥和房子）"""
     global wrote
-    if (blk, name) in WAS: src = SRC.parent / f"地面_新/打磨前/{WAS[blk, name]}/{name}.png"; assert src.exists(), src
     old, src = OLD / blk / (name + ".png"), moved.moved(src)      # 梯子、踩板归 hang.gd 画的，用拆掉它们的那张
     p = OUT / blk / (name + ".png")
     if not src.exists():
@@ -62,6 +60,8 @@ def take(src, blk, name, like=None, change=None):
 # 暗渠的小物件：东西的大小、摆哪儿都照这一块的 位置.json（和旧图不一样大）；有几件换到隔壁那块去了，按名字找
 CANAL = {n: (f.parent / f"props/{n}.png", [at[0] + J["块"][0], at[1] + J["块"][1]]) for f in sorted((SRC / "暗渠").glob("sand_qu_*/位置.json")) for J in [json.loads(f.read_text())] for n, at in J["props"].items()}
 CORNER = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
+SPOT = SRC.parent / "沙漠房子/待审/没人叫你去"      # 没人叫你去的角落：盖在墙上的，摆哪儿照它的 件.json（镇坐标）
+SPOTS = json.loads((SPOT / "件.json").read_text())
 PAD = {q["id"]: q for q in json.loads((SRC.parent / "垫石/垫石.json").read_text())}
 for blk, d in BLOCKS.items():
     w = fresh.walk(blk, True)
@@ -80,6 +80,10 @@ for blk, d in BLOCKS.items():
         for p in w["props"]:
             if p["id"] not in CANAL:
                 n = p.get("file", p["id"])
+                if n in SPOTS:
+                    if [p["at"][i] + CORNER[blk][i] for i in (0, 1)] != SPOTS[n]["at"]: bad.append(f"{n} 该摆在镇坐标 {SPOTS[n]['at']}，sand_new.json 写的是 {blk} 里 {p['at']}")
+                    if take(SPOT / f"{n}.png", blk, f"props/{n}", SPOTS[n]["size"]): lit.append(n)
+                    continue
                 if p.get("house") and take(thing(n), blk, f"props/{n}"): lit.append(n)
                 continue
             src, at = CANAL[p["id"]]

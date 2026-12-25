@@ -5,12 +5,14 @@ extends Node2D
 ##    pic {pic 横着排的一条图：第一格是堵着的样子，最后一格是打通以后的样子，中间是动作, cells 几格, ms 一格多久（不写 100）, at [左, 上], front 画在人前面}}
 ## 写了 reel 的（砂岩星球那几处，tools/locks_make.py 出的）不用 pic：data/locks/ 里一份 {pic 零件图, cells 每个零件在图里哪一块, ms 一拍多久, layers 画在哪几层,
 ##   frames 每一拍每一层摆哪些零件 [第几个, x, y, …], shut / go / open / no 这四段各放哪几拍（shut 循环放；no = 从堵着的那头按，晃一下又回去）, cue 动作放到第几拍出什么声音}。
-##   坐标是镇坐标。actions 里另外能写：look 按下去镜头看哪里（look_from 第几秒开始看）、look_no 从堵着的那头按看哪里、hang 打通以后交给 hang.gd 接着晃的那一件叫什么（堵着的时候先从它那儿拿走）。
+##   坐标是镇坐标。actions 里另外能写：look 按下去镜头看哪里（look_from 第几秒开始看，look_till 看到第几秒，不写就看到快放完）、look_no 从堵着的那头按看哪里、hang 打通以后交给 hang.gd 接着晃的那一件叫什么（堵着的时候先从它那儿拿走）。
 ## 怎么打开：
 ##   startle 放 go 的时候旁边谁吓一跳，写法看 _startle。
 ##   dx 站在那个点往右几格的地方按。of 同一处旁边另外能按的地方，不会打通：try 放主卷里的哪一段（搬一块坯，又滑回去）；take 拿走旁边的哪一件（抽错的木头，抽出来就一直躺着）。
 ##   wait "roar" 要等大喝水的吼（law.roaring()）才放得下来，没等到就放 early 那一段。near 站到对的那根跟前，旁边哪一件自己动起来（土簌簌掉）。light 打通以后太阳光里哪一个开关亮（sun.gd）。unlock 打通以后交给 hang.gd 的是哪一架（踩上去会动/<区>/件.json 的 locked）。
 ##   data/locks/ 里另外两样：side 旁边自己动的小件 {名字: {layer, frames, in 还在 / out 正在倒 / gone 倒完, start 主卷打通时第几秒跟着倒（有 flow / flowed 的放这两段：让土冲下去）, near 站在跟前才放, behind 压在主卷底下}}；tie 拴在绳梯上的那根绳，打通以后跟着梯子晃（写法看最下面的 Tie）；cues 除了 go，别的几段的声音（shut 的只有人在堵着的那头听得见）。
+##   tie 按住打结（老吊桥西头），{knot 结在哪（镇坐标）, sec 按住几秒, open 哪条路早就通了就不用打}。松手、挨了照、滑子在外头都打不上；打好了记自己的 flag。
+##   need 先得有哪个 flag 才肯：没有就放 refuse 那一段，refuse = {seq, who 说话的人头在哪（镇坐标，脚底）, say 哪个词, at 第几秒喊, look 第几秒镜头去看绳上那只滑子, till 看到第几秒}。say 肯了以后说哪个词 [第几秒, 词]。
 ## 写了 run 的不放这里的图，交给凉沟（lianggou.gd 的 run）：摇绞盘开水闸、松开菜筐的刹车。放完它自己记 flag。
 ## 哪条路堵着：那条路写 requires = flag。路在别的块里、不想动它的 walk.json，就在大地图里写 locks: [{a, b, requires}]。
 
@@ -22,6 +24,9 @@ var main: Node
 var list: Array[Dictionary] = []     # 有 kind 的那些 actions
 var _now := {}                       # 正在打通的那一件
 var _t := 0.0
+var _tying := {}                     # 正按着打结：{a, t, tug 离下一拽还有几秒}
+var _saying := {}                    # 过一会儿要喊的那句：{t, at, key}
+var _mouth: Node2D                   # 画在卷里的人（葱爷）没有节点，说话的框挂在这儿
 var _looking := {}                   # 镜头正看着哪一件的动静：{at, from 几秒开始, till 几秒放开, t}
 
 const LOOK_IN := 0.55
@@ -45,6 +50,7 @@ func build(a: Node2D) -> void:
 ## 带 by 的（大秤、水窖后门塞进来的）问它自己，返回的是要显示哪个词
 func why_not(a: Dictionary, at: Vector2) -> String:
 	if a.has("by"): return a.by.why_not(a)
+	if a.spec.has("tie"): return "" if _on_rope() == null or _on_rope().can_tie() else "knot_wait"
 	return "side" if at.distance_to(a.other) < at.distance_to(a.pos) else ""
 
 ## 镜头往动静那边挪几成：x y = 看哪里，z = 几成。main.gd 的 _cam_target 每帧来问
@@ -77,6 +83,69 @@ func _covered() -> bool:
 	var b: Dictionary = EARS.book()
 	return main.flag(str(b.breath.gone)) or b.floors.all(func(q): return main.flag(str(q.flag)))
 
+# ---------------------------------------------------------------- 老吊桥西头打结
+## 绳上那只滑子（slider.gd 的 top）。没有它（自测、图没导入）就没有这回事：不用打结，葱爷也肯放
+func _on_rope() -> Node2D:
+	var law: Node = main.people.law
+	return law.slider_top if is_instance_valid(law.slider_top) else null
+
+func _tie(a: Dictionary) -> bool:
+	if _on_rope() == null or not _on_rope().can_tie() or not _tying.is_empty(): return false
+	_tying = {"a": a, "t": 0.0, "tug": 0.0}
+	main.player.frozen = true
+	main.player.velocity = Vector2.ZERO
+	main.player.facing = 1 if area.v(a.spec.tie.knot).x >= main.player.position.x else -1
+	return true
+
+func _untie() -> void:
+	if _tying.is_empty(): return
+	_tying = {}
+	if not main.player.carried: main.player.frozen = false
+	if main.player.look.has_method("reach_up"): main.player.look.reach_up(Vector2.INF)
+
+func _tie_on(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	var q: Dictionary = _tying.a.spec.tie
+	if not p._held("use") or p.state != "ground" or p.carried or p.stun > 0.0 or main.busy or p.look.disguised() or _on_rope() == null or _on_rope().state != 0 or ["left", "right", "jump", "hide"].any(p._held):
+		_untie()
+		return
+	_tying.t += dt
+	_tying.tug -= dt
+	if _tying.tug <= 0.0:                        # 停在上头，再叫一次就是拽一下
+		_tying.tug = 0.42
+		if p.look.has_method("reach_up"): p.look.reach_up(area.v(q.knot), 0.7)
+		if _tying.t > 0.4: main.people.law.sfx("rope_throw")
+	if float(_tying.t) < float(q.sec): return
+	var flag: String = _tying.a.flag
+	_untie()
+	main.people.law.sfx("wood_knock")
+	main.open_up(flag)
+
+## 他不肯：摇头，喊一句，抬手指对岸，镜头跟过去半秒，滑子正滑过来
+func _refuse(a: Dictionary) -> bool:
+	var q: Dictionary = a.spec.refuse
+	var r: Reel = a.reel
+	if not r.ready() or not r.play(str(q.seq) if r.book.has(str(q.seq)) else "no"): return false
+	_say(q.who, str(q.say), float(q.at))
+	_on_rope().come()
+	_look([0, 0], float(q.look), float(q.till))
+	_looking["after"] = _on_rope()
+	return true
+
+func _say(who: Array, key: String, wait: float) -> void:
+	if _mouth == null:
+		_mouth = Node2D.new()
+		add_child(_mouth)
+	_mouth.position = area.v(who)
+	_saying = {"t": wait, "key": key}
+
+func _speak(dt: float) -> void:
+	if _saying.is_empty(): return
+	_saying.t -= dt
+	if _saying.t > 0.0: return
+	if is_instance_valid(main.people.law.pickings): main.people.law.pickings.say(_mouth, main.word(_saying.key))
+	_saying = {}
+
 ## 旁边另外能按的：不会打通，看得出不是它
 func _fiddle(a: Dictionary) -> bool:
 	var r: Reel = a.boss.reel
@@ -88,6 +157,7 @@ func _fiddle(a: Dictionary) -> bool:
 
 func press(a: Dictionary) -> bool:
 	if not _now.is_empty() or main.flag(a.flag): return false
+	if a.spec.has("tie"): return _tie(a)
 	if a.spec.has("of"): return _fiddle(a)
 	var why := why_not(a, main.player.position)
 	if why != "":
@@ -101,12 +171,16 @@ func press(a: Dictionary) -> bool:
 	if a.spec.get("wait", "") == "roar" and a.get("reel") and not _covered():
 		if a.reel.play(str(a.spec.early)): _look(a.spec.get("look", null), 0.0, a.reel.long(str(a.spec.early)) - 0.3)
 		return false
+	if a.spec.has("need") and not main.flag(a.spec.need) and a.get("reel") and _on_rope() != null:
+		_refuse(a)
+		return false
 	if a.get("reel") and not a.reel.go(): return false             # 图还没读进来，或者上一下还没完
 	_now = a
 	_t = 0.0
 	main.player.frozen = true
-	if a.get("reel"): _look(a.spec.get("look", null), float(a.spec.get("look_from", 0.0)), a.reel.long("go") - 0.4)
+	if a.get("reel"): _look(a.spec.get("look", null), float(a.spec.get("look_from", 0.0)), float(a.spec.get("look_till", a.reel.long("go") - 0.4)))
 	for q: Array in a.spec.get("startle", []): _startle(q, a.pos)
+	if a.spec.has("say"): _say(a.spec.refuse.who, str(a.spec.say[1]), float(a.spec.say[0]))
 	return true
 
 ## 旁边坐着、站着的人不能一动不动。q = [谁, 正在做哪个动作, 几秒后, [[图里第几格, 停几拍], …]]
@@ -123,10 +197,14 @@ func finish(mid: Vector2) -> void:
 func _process(dt: float) -> void:
 	var mid: Vector2 = area.origin + main.VIEW / 2
 	_shine()
+	_speak(dt)
+	if not _tying.is_empty(): _tie_on(dt)
 	if not _looking.is_empty():
 		_looking.t += dt
+		if is_instance_valid(_looking.get("after")): _looking.at = _looking.after.spot()
 		if _looking.t > float(_looking.till) + LOOK_OUT: _looking = {}
 	for a in list:
+		if a.spec.has("tie"): a["used"] = main.flag(str(a.spec.tie.open)) or _on_rope() == null
 		if a.reel:
 			a.reel.tick(dt, mid, main.flag(a.flag))
 			if main.player.position.distance_to(a.other) > 60.0: a["tried"] = false
@@ -172,6 +250,7 @@ func _done() -> void:
 
 func _exit_tree() -> void:
 	for a in list: if a.reel: a.reel.close()
+	_untie()
 	if not _now.is_empty(): main.player.frozen = false
 
 # ---------------------------------------------------------------- 一处一卷

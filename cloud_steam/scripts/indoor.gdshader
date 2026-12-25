@@ -3,6 +3,7 @@ render_mode unshaded, blend_mul;
 // 进屋以后屋外压暗（indoor.gd）。一张盖满一屏的片，只乘颜色：白 = 不动，dark = 全压下去。
 // 屋里那块照「室内」那张图的样子空出来。外沿十二像素分四档暗下去，只算在这栋房子自己的墙和屋檐上（屋身那张图）、和屋里地面底下那条路上：
 // 天很亮，要是也留一圈，看着就是给屋子描了个白框。
+#include "res://scripts/door_part.gdshaderinc"
 uniform vec3 dark = vec3(0.26, 0.19, 0.15);    // 全压下去时乘什么
 uniform float much = 0.0;                      // 这会儿压下去几成
 uniform sampler2D room_a : filter_nearest;     // 开着的屋子。从一栋直接走进另一栋时有两张
@@ -13,6 +14,10 @@ uniform vec4 box_a = vec4(0.0);                // 这几张图占世界里哪个
 uniform vec4 box_b = vec4(0.0);
 uniform float lit_a = 0.0;                     // 各留几成亮
 uniform float lit_b = 0.0;
+uniform vec4 gate_a = vec4(0.0);               // 前墙从哪个门洞开始让开、走到哪了（parted）：墙还在的地方，屋里不亮
+uniform vec4 gate_b = vec4(0.0);
+uniform vec2 part_a = vec2(9.0, 100000.0);
+uniform vec2 part_b = vec2(9.0, 100000.0);
 uniform sampler2D me : filter_nearest;         // 她这一帧的图：她站在屋外的那一小会儿（出门、上屋顶），她自己不跟着暗
 uniform vec4 me_box = vec4(0.0);               // 画在世界里哪个框
 uniform vec2 me_from = vec2(0.0);              // 从图的哪儿开始取
@@ -104,8 +109,8 @@ float hers(vec2 p) {
 void fragment() {
 	vec2 p = floor(at) + 0.5;
 	float light = 0.0;
-	if (lit_a > 0.0) light = hole(p, true) * lit_a;
-	if (lit_b > 0.0) light = max(light, hole(p, false) * lit_b);
+	if (lit_a > 0.0) light = hole(p, true) * lit_a * parted(p, gate_a, part_a);
+	if (lit_b > 0.0) light = max(light, hole(p, false) * lit_b * parted(p, gate_b, part_b));
 	light = max(light, hers(p));
 	COLOR = vec4(mix(vec3(1.0), dark, much * (1.0 - light)), 1.0);
 }

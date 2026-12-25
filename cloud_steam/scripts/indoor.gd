@@ -1,9 +1,12 @@
 extends ColorRect
 ## 进屋以后屋外压暗，屋里是整屏唯一亮的地方。只有新画面有，air.gd 建一个。镜头往屋子中心收在 town.gd 的 lean()。
 ## 做法：最上面盖一张一屏大的片（indoor.gdshader，只乘颜色），屋里那块照「室内」那张图空出来。全用已经读好的图，一屏只多画一遍。
-## 压几成只看各栋房子的 dim（town.gd、door.gd，比前墙让开稍微早一点、慢一点），自己不记时间：半路折返、上屋顶、从一栋走进另一栋都不会跳。
+## 压几成看各栋房子的前墙一共没了几成（dark_of；镜头看 dim），自己不记时间：半路折返、上屋顶、从一栋走进另一栋都不会跳。
+## 屋里那块亮也跟着墙走：墙还在的地方照样暗下去（gate、part，和 door_part.gdshaderinc 同一个算法）。
 
 const SHADER := preload("res://scripts/indoor.gdshader")
+const DOOR := preload("res://scripts/door.gd")
+const ALL := Vector2(9, 100000)                # 墙全没了，多远都算
 const VIEW := Vector2(480, 270)
 const DARK := Vector3(0.27, 0.2, 0.155)        # 屋外乘什么：两成多，偏暖褐
 const DUSK := Vector3(0.34, 0.255, 0.2)        # 傍晚屋外本来就暗，少压一点，轮廓还认得出
@@ -25,12 +28,16 @@ func _init() -> void:
 	process_priority = 91                      # 等人和镜头都走完这一帧
 	hide()
 
+## 这栋的前墙没了几成。没有门的（整面墙一起淡的）看 dim
+static func dark_of(h: Dictionary) -> float:
+	return float(h.shown) if h.has("way") else smoothstep(0.0, 1.0, minf(h.dim, 1.0))
+
 func _process(_dt: float) -> void:
 	var area: Node2D = air.main.area
 	var open: Array[Dictionary] = []
 	if air.on and area != null and area.town != null: open = area.town.opened(area.origin + VIEW * 0.5)
 	var sum := 0.0
-	for h in open: sum += h.dim
+	for h in open: sum += dark_of(h)
 	if sum <= 0.0:
 		if not _warm and air.on:
 			_warm = true
@@ -43,8 +50,8 @@ func _process(_dt: float) -> void:
 	show()
 	position = area.origin
 	var soft := 0.0
-	for h in open: soft += h.dim / sum * float(SOFT.get(area.town.real(str(h.spec.id)), 1.0))
-	var much := smoothstep(0.0, 1.0, minf(sum, 1.0)) * soft
+	for h in open: soft += dark_of(h) / sum * float(SOFT.get(area.town.real(str(h.spec.id)), 1.0))
+	var much := minf(sum, 1.0) * soft
 	var dark := DARK.lerp(DUSK, air.dusk())
 	_push("much", much)
 	_push("dark", dark)
@@ -58,7 +65,10 @@ func _process(_dt: float) -> void:
 		_push("room" + tails[i], h.room.texture)
 		_push("body" + tails[i], wall.texture)
 		_push("box" + tails[i], Vector4(h.room.position.x, h.room.position.y, s.x, s.y))
-		_push("lit" + tails[i], smoothstep(0.0, 1.0, h.dim / sum))
+		_push("lit" + tails[i], smoothstep(0.0, 1.0, dark_of(h) / sum))
+		var gate: Rect2 = h.way.from if h.has("way") else Rect2()
+		_push("gate" + tails[i], Vector4(gate.position.x, gate.position.y, gate.end.x, gate.end.y))
+		_push("part" + tails[i], Vector2(DOOR.front(h), DOOR.reach(h)) if h.has("way") and h.open < 1.0 else ALL)
 	_her(air.main.player.look)
 	_people(area, open, much, Color(dark.x, dark.y, dark.z))
 
@@ -92,7 +102,7 @@ func _people(area: Node2D, open: Array[Dictionary], much: float, dark: Color) ->
 			for h in open:
 				var r: Rect2 = area.town.span(h)
 				if n.position.y > r.position.y and n.position.y < r.end.y + 12.0:
-					over = maxf(over, smoothstep(-8.0, 8.0, minf(n.position.x - r.position.x, r.end.x - n.position.x)) * minf(h.dim, 1.0))
+					over = maxf(over, smoothstep(-8.0, 8.0, minf(n.position.x - r.position.x, r.end.x - n.position.x)) * dark_of(h))
 			if not police and over <= 0.0: continue
 			var gain := Color(SEEN, SEEN, SEEN) if police else Color.WHITE
 			var c := Color.WHITE.lerp(gain.lerp(gain * dark, over), much)

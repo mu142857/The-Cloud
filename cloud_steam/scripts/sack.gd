@@ -17,6 +17,7 @@ extends Node2D
 
 signal sound(what: String, loud: float)
 
+const HISS := "res://audio/sfx/grain_run.wav"
 const DATA := "res://data/sack.json"
 const PIC := "res://art/newlook/sack/图.png"
 const BLOCK := "sand_ji_s4"
@@ -90,6 +91,8 @@ var _dab := 0.0                                  # 正够着，还剩几秒
 var _air: Array = []                             # 半空的粮：[几时漏的, x, y, 往下多快, 漏得多大, 往旁边多快]
 var _splash: Array = []                          # [位置, 速度]
 var _fell := 0
+var _hiss: AudioStreamPlayer                     # 漏粮的沙沙声，tools/drum_sfx.py 合成的，首尾接得上
+var _hiss_k := 0.0                               # 响几成
 var _pop := []                                   # 挤掉的布塞：[位置, 速度]
 var pile := 0.08
 var _birds: Array[Dictionary] = []
@@ -131,8 +134,32 @@ func _ready() -> void:
 		add_child(n)
 	if area.town and area.town.houses.has(HOUSE): area.town.fade_with(HOUSE, _wall)
 	_built = true
+	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(HISS): return
+	var s: AudioStreamWAV = (load(HISS) as AudioStreamWAV).duplicate()
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_end = int(s.get_length() * s.mix_rate)
+	_hiss = AudioStreamPlayer.new()
+	_hiss.stream = s
+	_hiss.volume_db = -80.0
+	main.add_child(_hiss)                        # 挂在外头：换地图时慢慢收
+
+## 漏多少响多少；她一捂住，跟着粮一起小下去。离洞远了听不见，在屋里闷
+func _rustle(dt: float) -> void:
+	if _hiss == null: return
+	var far := (player.position - position).distance_to(knot() + _hole())
+	var to := sqrt(flow) * (1.0 - smoothstep(60.0, 460.0, far))
+	if area.town and area.town.indoors(player.feet()): to *= 0.3
+	_hiss_k = move_toward(_hiss_k, to, dt / 0.25)
+	if _hiss_k > 0.0 and not _hiss.playing: _hiss.play()
+	elif _hiss_k <= 0.0 and _hiss.playing: _hiss.stop()
+	_hiss.volume_db = -9.0 + linear_to_db(maxf(_hiss_k, 0.0001))
+	_hiss.pitch_scale = 0.94 + 0.1 * _hiss_k                 # 漏得急，声音尖一点
 
 func _exit_tree() -> void:
+	if is_instance_valid(_hiss) and _hiss.is_inside_tree():
+		var tw := _hiss.create_tween()
+		tw.tween_property(_hiss, "volume_db", -60.0, 0.4)
+		tw.tween_callback(_hiss.queue_free)
 	if _built and is_instance_valid(player) and her != OFF: _drop()      # 换星球、关游戏：别让她一直吊着
 
 # ================================================================ 数
@@ -170,6 +197,7 @@ func _physics_process(dt: float) -> void:
 	_seen = view.intersects(Rect2(9080, 50, 190, 920))
 	_people(dt)
 	step(dt)
+	_rustle(dt)
 	if _seen or her != OFF or not _air.is_empty(): _grain(dt)
 	_pigeons(dt)
 	visible = _seen

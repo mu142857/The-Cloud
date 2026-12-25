@@ -101,13 +101,13 @@ s = D["scale"]; top = 242 - 49; print(f"大秤的墙：顶 y {s['wall'][1]}，�
 i = s["idle"]; assert all(a["t"] < b["t"] for a, b in zip(i, i[1:])); assert s["weight"]["top"] - s["travel"] == s["claw"][1]
 print("秤砣升", s["travel"], "像素正好碰到爪子；盘降到", s["pan"]["y"] + s["travel"], "，地在 396")
 r = D["brake"]["react"]; print(f"松了闸绳：{r[1]['t']} 秒内就有反应，{r[-1]['t']} 秒砸开"); bad += ["松了闸要干等"] * (r[-1]["t"] > 4)
-# 路：堵上大秤和水窖后门，看从飞船走得到哪
-sys.path.insert(0, str(HERE)); from 路 import N, E, go as walk_to
-SCALE, DOOR = s["flag"], D["door"]["flag"]; LOCKS = json.loads((HERE / "打通路.json").read_text())["locks"]
-CUT = {tuple(c): l["id"] for l in LOCKS if l["id"] in (SCALE, DOOR) for c in l["cut"]}
+# 路：照游戏里现在真堵着的（路.py 的 SHUT：sand_locks.json、后门、大秤和大喝水的墙），看从飞船走得到哪
+sys.path.insert(0, str(HERE)); from 路 import N, E, SHUT as CUT, go as walk_to
+SCALE, DOOR = s["flag"], D["door"]["flag"]
 go = lambda start, have: walk_to(start, have, CUT)
 SHIP, WELL, STREET = "sand_zhenxi/飞船", "sand_ji_x2/井底", "sand_ji_s1/桥头棚梯脚"
 a = go(SHIP, set()); print("什么都没打通，集市走得到吗：", STREET in a, "；从崖上绕（凉沟松了菜筐，坐到鼓楼顶）走得到码头吗：", any("sand_lg_di/筐绞盘" == n for n in a)); bad += ["没打通就进得去"] * (STREET in a)
+print(f"  一处都没打通走得到 {len(a)}/{len(N)} 个点，{100 * len(a) // len(N)}%"); bad += ["一上来就走得到四成以上"] * (len(a) > .4 * len(N))
 print("  水窖后门外头走得到吗：", "sand_qu_x1/窖水路口" in a, "；水铺的顶：", "sand_ji_s1/水铺檐右" in a)
 b = go(SHIP, {SCALE}); c = go(SHIP, {SCALE, DOOR}); print(f"大秤没了：集市 {b.get(STREET, -1):.0f} 秒、井底 {b.get(WELL, -1):.0f} 秒；再打通后门：井底 {c.get(WELL, -1):.0f} 秒，省 {b[WELL] - c[WELL]:.0f} 秒；到桥头棚 {c[STREET]:.0f} 秒")
 back = go("sand_ji_s3/鼓楼筐口", set()); print("从鼓楼顶下来，大秤还在：走得到牌坊背后", "sand_ji_s1/桥头岔" in back, "；走得到水窖后门里头", "sand_ji_x2/窖水路口" in back); bad += ["从背后来会卡住"] * ("sand_ji_x2/窖水路口" not in back)

@@ -303,7 +303,8 @@ def 名单():
 def 出(ids=()):
     J = OUT / '件.json'; D = json.loads(J.read_text()) if J.exists() else {}; L = 名单()
     for n in ids or L:
-        块, p = L[n]; a = np.array(_I.open(A / f'{借[n]}.png').convert('RGBA')) if n in 借 else 画(块[8:], n); a = 沉窖(a, 块[8:] != 'x5') if n.startswith('窖里') else a; a = 压(a, .80) if n in 借 and p.get('house') else a; _I.fromarray(a).save(OUT / f'{n}.png'); D[n] = dict(大小=[a.shape[1], a.shape[0]], 层='小物件', 时=p.get('when'), 块=块, 本地=p['at'], **({'借': 借[n]} if n in 借 else {}))
+        块, p = L[n]; a = np.array(_I.open(A / f'{借[n]}.png').convert('RGBA')) if n in 借 else 画(块[8:], n); a = 沉窖(a, 块[8:] != 'x5') if n.startswith('窖里') else a; a = np.array(_I.open(A / '大秤_小件/冰砖/窖里的冰砖.png')) if n == '窖里的冰砖' else a;      # 冰砖重画了，在 大秤/冰砖.py，颜色已经照着窖里调过
+        a = 压(a, .80) if n in 借 and p.get('house') else a; _I.fromarray(a).save(OUT / f'{n}.png'); D[n] = dict(大小=[a.shape[1], a.shape[0]], 层='小物件', 时=p.get('when'), 块=块, 本地=p['at'], **({'借': 借[n]} if n in 借 else {}))
     J.write_text(json.dumps(D, ensure_ascii=False, indent=1)); print(len(L), '件')
 def 查():
     坏 = 0; L = 名单(); 位 = {}

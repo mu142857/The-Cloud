@@ -19,4 +19,5 @@ r python3 -B tools/jing_make.py              # 跨块的图、棚架。要在装
 r python3 -B tools/locks_make.py             # 堵着的九处，从最新的底图上剪
 r python3 -B tools/ground_make.py            # 脚踩在哪一行
 last=6 r python3 -B tools/check_blocks.py    # 每一屏多少 MB
+last=9 r python3 -B tools/moved.py             # 原图又改过、拆过梯子的那张没跟上的，念出来
 echo "装好了，还要导入、编译"

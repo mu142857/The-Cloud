@@ -11,11 +11,12 @@ extends Node2D
 ## 每个人都是「现在第几秒」的函数：站着的一直站着，走动的在两处之间来回，到了站一会儿再回头。所以走远了不用记，回来接得上。
 ## 只画镜头里的那些，一人一张 Sprite2D，用完放回去接着用。新图自己已经压暗，不再往土色里混（混多少还是 air.gd 的 HAZE 管）。
 ## 三五个一堆，一堆里隔 46 以上，堆和堆中间空着，一个空档最多一个人来回走（KNOT）。
-## 一屏里没有两个长得一样的（_unlike）；守摊的一整天都是同一个。
+## 一屏里没有两个长得一样的，模样差不多的也算（_unlike、KIN）；守摊的一整天都是同一个。
 ## 随机数是自己算的（_die），tools/crowd_spots.py 照抄了一份给拼图用：这里的 reset、_now 改了，那边要跟着改。
 
 const WHO := 18                                   # sand_crowd_01 … 18
 const DING := 7                                   # sand_crowd_08 是顶姐，有名字的人，路人里不许再冒出一个
+const KIN := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 3, 8, 13, 0, 9, 1, 0]      # 每个号像谁：石摞 01 15 18，扇贝 02 11 17，背壳 04 12，大叶 09 13，长腿 10 16。写组里头一个的下标，换了图跟着改
 const APART := 46.0                               # 站着的两个人最少隔多远：新图最宽的有 46
 const KNOT := [[], [1, 3, 48, 58, 320, 470], [3, 4, 47, 57, 230, 330], [4, 5, 46, 54, 108, 136], [5, 5, 46, 49, 92, 104]]       # 每一档：一堆几个（少、多），堆里隔多远（近、远），堆和堆隔多远（近、远）
 const SCREEN := Vector2(520, 330)                 # 两个人隔开这么远，就不会一起在镜头里
@@ -121,14 +122,17 @@ func _stroll(p: Dictionary, far: float, f: Dictionary, keep_off: Array, mine: Ar
 func _taken(keep_off: Array, mine: Array, x: float, y: float) -> bool:
 	return keep_off.any(func(q): return absf(q.x - x) < q.z and absf(q.y - y) < 30.0) or mine.any(func(q): return absf(q[0] - x) < APART and absf(q[1] - y) < 30.0)
 
-## 他长什么样：先要抽中的那种，done 里有一样的、又会一起进镜头，就换一种。17 种都占了，挑离得最远的
+## 他长什么样：先要抽中的那种，done 里有同一组的、又会一起进镜头，就换一种。都占了，挑离得最远的；一模一样的比只是像的更要躲开
 func _unlike(p: Dictionary, done: Array) -> int:
 	var best := 0
-	var most := -1.0
+	var most := -9.0
 	for i in WHO - 1:
 		var who := _pick(int(p.who) % (WHO - 1) + i * 7)
 		var far := 9.0
-		for q in done: if q.who == who: far = minf(far, _apart(p, q))
+		for q in done:
+			if KIN[q.who] != KIN[who]: continue
+			var d := _apart(p, q)
+			far = minf(far, d - 1.0 if q.who == who and d < 1.0 else d)
 		if far > most:
 			most = far
 			best = who

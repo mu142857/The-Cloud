@@ -10,8 +10,7 @@ from PIL import Image
 sys.argv = ["x"]; import fresh, sun_shot as G, emu as E
 from gd2py import V2, L as GL
 import 让开 as Y2
-EVE = "--傍晚" in ARGS; BACKED = "--前" not in ARGS; PASS = .08                         # 挤进门洞这么久，整个人过了门框，画到前墙前面来
-_open, _pics = Image.open, {}
+EVE = "--傍晚" in ARGS; _open, _pics = Image.open, {}
 def pic(p):
     p = str(p)
     if p not in _pics: _pics[p] = _open(p); _pics[p].load()
@@ -56,6 +55,10 @@ def gone(f, block):
     if not f or not HUSH[0]: return False
     f = f if "/" in f else block + "/" + f; return f == HUSH[0] and HUSH[1] > .5
 def shot(cam):
+    k = 1 - sm(0, 1, HUSH[1]) if HUSH[0] else 1          # 游戏里墙前的人和东西是渐渐没的（door.gd 的 hush），不是一下子
+    if not .02 < k < .98: return shot_(cam)
+    keep = HUSH[1]; HUSH[1] = 0.; a = shot_(cam); HUSH[1] = 1.; b = shot_(cam); HUSH[1] = keep; return Image.blend(b, a, float(k))
+def shot_(cam):
     m = town(cam[1] < -700 and cam[0] < 5700); m.SHOT = m.CAM = [int(cam[0]), int(cam[1])]; m.X0, m.Y0, m.W, m.H = m.CAM[0], m.CAM[1], 480, 270
     m.B = [b for b in m.ALL if b["x"] - 700 < cam[0] + 480 and b["x"] + b["w"]["size"][0] + 700 > cam[0]]; return m.whole(False).convert("RGB")
 # ---------------------------------------------------------------- 房子和门
@@ -81,7 +84,7 @@ HUSH_, GROW, SHRINK, DIM, FREE, LEAVE, NONE = .22, .56, .54, .78, .5, .16, .002
 PUSH = {"木": [(.08, 0), (.12, 1), (.17, 2), (.21, 3), (.27, 4)], "帘": [(.06, 0), (.1, 1), (.17, 2), (.23, 3)]}
 BACK = {"木": [(0, 4), (.3, 3), (.46, 2), (.58, 1), (.66, 0), (.74, 1), (.86, 0)], "帘": [(0, 3), (.12, 4), (.22, 5), (.36, 6), (.54, 7), (.72, 6), (.86, 0)]}
 ease = lambda k: lerp(k, sm(0, 1, k), .5); grown = lambda o: math.sqrt(1 + 3 * ease(o)) - 1; _num = lambda k: json.loads(next(l for l in Path("scripts/look_hero.gd").read_text().split("\n") if l.startswith("const " + k + " :=")).split(":=")[1].split("#")[0])
-STOOP, SQUASH = _num("STOOP"), _num("SQUASH"); KILN = "sand_yaopo/yao"; BEND = .05      # 弯到第几格帽顶多高；一格弯多久
+STOOP, SQUASH = _num("STOOP"), _num("SQUASH"); KILN = "sand_yaopo/yao"; DOWN, UP = .034, .05      # 弯到第几格帽顶多高；弯下去、直起来一格多久
 stoop = lambda high: next((i for i, v in enumerate(STOOP) if v <= high), len(STOOP) - 1)
 LOW = json.loads("{" + next(l for l in Path("scripts/look_hero.gd").read_text().replace("\n\t", " ").split("\n") if l.startswith("const LOW")).split("{", 1)[1].split("}")[0] + "}"); F = 1 / 60
 class Go:
@@ -89,7 +92,7 @@ class Go:
     def __init__(s, h, face=1, wait=1.6, out=1.4, still=.5):
         s.h = h; s.b = b = E.g["Body"](); x = h["x"]; b.ground_x = int(x) - 200; b.ground = GL(ground(h, b.ground_x, 401)); b.facing = face; s.face = face; g = b.floor_at(x); y = (g if g < 1e9 else h["y"]) - 1; b.put(V2(x, y)); s.at = (x, y)
         s.hush = s.open = s.dim = 0.; s.f = 0; s.t = 9.; s.push = False; s.act = None; s.anim = 0.; s.on = False; s.cover = 1.; s.fr = {}; s.di = 0; s.bt = 0.
-        for i in range(int(still / F)): s.her("", 0, 64, 0)
+        for i in range(int(still / F)): s.her("", 999, 64)
         s.keep(-9.)
         s.act = [1, 0.]; s.on = True; s.gi = 0; s.step_t = 0.
         for i in range(int(wait / F)): s.step(True); s.keep((i + 1) * F)
@@ -116,13 +119,13 @@ class Go:
             for t, f in tb:
                 if s.t >= t: s.f = f
         a = s.act; door = s.h["hole"][2] - s.h["hole"][0]; q = s.hole(); x = s.at[0]; w = min(q[2] - q[0], 2 * max(door * .5, min(x - q[0], q[2] - x))); wide = min(door - 1 + (w - door) * .8, 64) if s.open < 1 else 64
-        low, high = s.at[1] + 1 - s.h["hole"][1], s.at[1] + 1 - q[1] if s.open < 1 else 999; s.behind = False; s.mul = 1.
+        low, high = s.at[1] + 1 - s.h["hole"][1], s.at[1] + 1 - q[1] if s.open < 1 else 999; s.behind = False
         if a is None: return s.her("", 999, 64)
+        if s.h["key"] == KILN: high = low
         a[1] += F; t = a[1]
         if a[0] > 0:
-            if t < HUSH_: go = t >= HUSH_ - stoop(low) * BEND; return s.her("fold" if go else "touch" if "kind" in s.h["d"] else "", low if go else 999, 64)
+            if t < HUSH_: go = t >= HUSH_ - stoop(low) * DOWN; return s.her("fold" if go else "touch" if "kind" in s.h["d"] else "", low if go else 999, 64)
             if t >= FREE and (high >= STOOP[0] and s.di == 0 or s.b.flat >= 1): s.act = None; return s.her("", 999, 64)
-            s.behind = BACKED and t < HUSH_ + PASS and s.di >= stoop(low); s.mul = lerp(.74, 1, sm(0, 1, grown(s.open) * 1.4)) if s.behind else 1.
             return s.her("fold", high, wide)
         if t < FREE: return s.her("fold", low, wide)      # 先在门洞里弯好，墙从她背后盖回来
         if t > 1.1: s.act = None
@@ -131,7 +134,7 @@ class Go:
         """look_hero.gd 的 door_pose 和 _free"""
         b = s.b; go = stoop(high) if pose in ("fold", "out") else 0; s.bt += F
         if b.flat > 0: s.di = go
-        elif s.di != go and s.bt >= BEND - 1e-6: s.di += 1 if go > s.di else -1; s.bt = 0.
+        elif s.di != go and s.bt >= (DOWN if go > s.di else UP) - 1e-3: s.di += 1 if go > s.di else -1; s.bt = 0.
         i = s.di; b.narrow = min(1, max(.35, wide / 60)) if pose == "fold" else 1.; b.tuck = -float(SQUASH[i]); b.low = LOW.get(s.h["key"], 0.) if s.dim > .3 else 0.
         b.grab = V2(s.at[0] + b.facing * 15, s.at[1] - 27) if pose == "touch" else V2.INF
         if s.h["key"] == KILN:                               # 弯到底过门，进去了再摊平
@@ -143,7 +146,7 @@ class Go:
         k = Y2.clear(s.h, Y2.front(s.open, ease)) if s.open < 1 else 999; a, b = s.h["hole"], s.h["box"]; return [max(b[0], E.rt(a[0] - k)), max(b[1], E.rt(a[1] - k)), min(b[2], E.rt(a[2] + k)), max(a[3], min(b[3], E.rt(a[3] + k)))]
     def keep(s, t):
         b = s.b; o = None
-        s.fr[round(t, 3)] = dict(t=t, hush=s.hush, cover=s.cover, open=s.open, dim=s.dim, f=s.f, hole=s.hole(), behind=getattr(s, "behind", False), mul=getattr(s, "mul", 1.), i=s.i, touch=s.touch, body=freeze(b), anim=s.anim)
+        s.fr[round(t, 3)] = dict(t=t, hush=s.hush, cover=s.cover, open=s.open, dim=s.dim, f=s.f, hole=s.hole(), behind=getattr(s, "behind", False), i=s.i, touch=s.touch, body=freeze(b), anim=s.anim)
 def lay(flat, down):
     """窑里缩成一团 ↔ 摊平：中间过两格半摊的（披风那几格本来就有）"""
     if down: return min(max(flat, .55) + F / .3, 1.) if flat < 1 else 1.
@@ -176,21 +179,14 @@ def parted(h, q, leaf, a):
         if "shade" in d: c = d["shade"]; t = np.array(LEAF.crop((c[0], c[1], c[0] + c[2], c[1] + c[3])).convert("RGBA")).astype(float); t[..., 3] *= min(1, max(0, 1 - grown(q["open"]) * 6)); sh.append((Image.fromarray(t.astype(np.uint8)), h["at"][0] + d["shade_at"][0], h["at"][1] + d["shade_at"][1]))
     return Image.fromarray(o.round().astype(np.uint8)), sh
 def dusk(h, cam, q, me):
-    """屋外的暗跟着前墙走：墙一共没了几成就暗几成；屋里那块亮，也只亮在墙已经没了的地方"""
-    a = np.array(pic(h["dir"] / "前墙.png").convert("RGBA")); H, W = a.shape[:2]
-    if q["open"] <= NONE: return np.ones((270, 480, 3)), 0.
-    much = float(shares(h, q["open"], a, 0, 0, W, H)[0][a[..., 3] > 127].mean()) if q["open"] < 1 else 1.
-    full = veil(h, cam, 1., None); d = full.min(axis=(0, 1)); light = ((full - d) / np.maximum(1 - d, 1e-6)).clip(0, 1)
-    if q["open"] < 1:
-        g = shares(h, q["open"], a, cam[0] - h["at"][0], cam[1] - h["at"][1], 480, 270)[0]; x0, y0, x1, y1 = [int(v) - cam[i % 2] for i, v in enumerate(h["hole"])]; g[max(y0, 0):max(y1, 0), max(x0, 0):max(x1, 0)] = 1; light = light * g[..., None]
-    v = 1 - much * (1 - d) * (1 - light)
-    if me is not None: v[me] = 1.
-    return v, much
-def veil(h, cam, much, me):
+    """屋外的暗跟着前墙走：墙一共没了几成就暗几成；屋里那块亮，也只亮在墙已经没了的地方。算法在 indoor.gdshader 里"""
+    much = Y2.share(h, Y2.front(q["open"], ease)) if NONE < q["open"] < 1 else float(q["open"] >= 1)
+    return veil(h, cam, much, me, (Y2.front(q["open"], ease), Y2.reach(h)) if q["open"] < 1 else (9., 1e5)), much
+def veil(h, cam, much, me, part=(9., 1e5)):
     """indoor.gdshader。me = 她这一帧画出来的那张和左上角"""
     if much <= 0: return np.ones((270, 480, 3))
     t = str(h["dir"] / "室内.png"); b = h["dir"] / "屋身.png"; b = str(b if b.exists() else h["dir"] / "前墙.png"); s = pic(t).size; box = [float(h["at"][0]), float(h["at"][1]), *map(float, s)]; SOFT = {"sand_qu_x2/tao": .55, "sand_lg_an/quan": .6, "sand_yaopo/yao": .8}
-    un = dict(dark=[.34, .255, .2] if EVE else [.27, .2, .155], much=float(much * SOFT.get(h["key"], 1)), room_a=dict(tex=t), room_b=dict(tex=t), body_a=dict(tex=b), body_b=dict(tex=b), box_a=box, lit_a=1., lit_b=0., box_b=[0.] * 4, me=dict(tex="art/octo/octo.png"), me_box=[0.] * 4, me_from=[0., 0.], me_flip=0.)
+    un = dict(dark=[.34, .255, .2] if EVE else [.27, .2, .155], much=float(much * SOFT.get(h["key"], 1)), room_a=dict(tex=t), room_b=dict(tex=t), body_a=dict(tex=b), body_b=dict(tex=b), box_a=box, gate_a=[float(v) for v in h["hole"]], gate_b=[0.] * 4, part_a=[float(v) for v in part], part_b=[9., 1e5], lit_a=1., lit_b=0., box_b=[0.] * 4, me=dict(tex="art/octo/octo.png"), me_box=[0.] * 4, me_from=[0., 0.], me_flip=0.)
     G.frame(dict(cam=[float(c) for c in cam], items=[dict(z=0, at=[float(c) for c in cam], size=[480, 270], m=dict(shader="res://scripts/indoor.gdshader", add=False, un=un))])); v = G.grab() / 255.
     if me is not None: v[me] = 1.
     return v
@@ -203,7 +199,7 @@ def moment(h, q, her=True, raw=False):
     a = draw_her(q) if her else None
     def put_her(im):
         if a is None: return
-        k = a.copy().astype(float); k[..., :3] *= q["mul"]; b = q["body"]; X, Y = int(b.px) - 92 - cam[0], int(b.py) - 100 - cam[1]; t = Image.fromarray(k.astype(np.uint8)); m.put(im, t, X, Y)
+        k = a; b = q["body"]; X, Y = int(b.px) - 92 - cam[0], int(b.py) - 100 - cam[1]; t = Image.fromarray(k.astype(np.uint8)); m.put(im, t, X, Y)
         if not q["behind"]: z = np.zeros((270, 480), bool); ys, xs = np.nonzero(a[..., 3] > 127); ys, xs = ys + Y, xs + X; ok = (ys >= 0) & (ys < 270) & (xs >= 0) & (xs < 480); z[ys[ok], xs[ok]] = True; me[0] = z
     HOOK.clear(); HOOK["洞影"] = lambda im: [m.put(im, t, x - cam[0], y - cam[1]) for t, x, y in sh]; HOOK["屋里" if q["behind"] else "外面"] = put_her
     aw = R / h["dir"] / "前景.png"
@@ -218,7 +214,14 @@ def strip(key, times=SIX, face=1, box=(130, 90, 350, 220)):
     for t in times: im, cam = moment(h, at(go, t)); x = int(round(h["x"])) - cam[0]; out.append((im, (x - 110, 86, x + 110, 216)))
     return h, go, out
 if __name__ == "__main__":
-    import time; out = Path(ARGS[0]); out.mkdir(parents=True, exist_ok=True); ts = [float(v) for v in ARGS[ARGS.index("--看") + 1].split(",")] if "--看" in ARGS else SIX
+    import time; out = Path(os.environ.get("PWD", "."), ARGS[0]); out.mkdir(parents=True, exist_ok=True); ts = [float(v) for v in ARGS[ARGS.index("--看") + 1].split(",")] if "--看" in ARGS else SIX
+    if "--动" in ARGS:                                      # 从头到尾一段 30 帧的 mp4，每扇半分钟上下
+        import subprocess
+        for key in [a for a in ARGS[1:] if "/" in a]:
+            k, n = (key.split("#") + ["0"])[:2]; h = house(k, int(n)); go = Go(h, wait=1.5, out=1.0); ks = [-9.] * 6 + sorted(t for t in go.fr if t > 0)[::2] + sorted((t for t in go.fr if -9 < t < 0), reverse=True)[::2]; p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "480x270", "-r", "30", "-i", "-", "-vf", "scale=1440:810:flags=neighbor", "-pix_fmt", "yuv420p", "-crf", "16", str(out / (h["name"] + ("" if n == "0" else "东") + ".mp4"))], stdin=subprocess.PIPE)
+            for t in ks: p.stdin.write(np.array(moment(h, go.fr[t])[0].convert("RGB")).tobytes())
+            p.stdin.close(); p.wait()
+        sys.exit()
     for key in [a for a in ARGS[1:] if "/" in a]:
         t0 = time.time(); h, go, s = strip(key, ts); W = Image.new("RGB", (3 * 223, -(-len(s) // 3) * 133)); [W.paste(im.crop(b), (i % 3 * 223, i // 3 * 133)) for i, (im, b) in enumerate(s)]
         W.resize((W.width * 2, W.height * 2), 0).save(out / (h["name"] + ("" if key.endswith("#0") or "#" not in key else "东") + ("_傍晚" if EVE else "") + ".png")); print(h["name"], round(time.time() - t0, 1), "秒")

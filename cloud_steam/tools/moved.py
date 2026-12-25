@@ -9,9 +9,20 @@ HOME = {"茶铺_gang": ("sand_qu_s2", "gang"), "mian": ("sand_huaishu", "mian"),
         **{h: (b, h) for b, h in (("sand_huaishu", "pi"), ("sand_huaishu", "yan"), ("sand_huaishu", "piao"), ("sand_huaishu", "bank"), ("sand_zhenxi", "che"), ("sand_ji_s2", "bu"), ("sand_ji_s3", "gu"), ("sand_ji_s3", "zhan"), ("sand_ji_s4", "liang2"), ("sand_ji_x4", "cha"), ("sand_qu_x2", "tao"))}}      # 房子的文件夹 → 在哪一块、叫什么
 
 
+WAIT = ROOT / "tools/先不换"      # 云/ 里换掉了、还没审过的：这儿存着审过的那版，路径一样。审过了把那张删掉
+
+
+def held(src):
+    p = Path(src).resolve()
+    if not p.is_relative_to(ART.resolve()): return src
+    q = WAIT / p.relative_to(ART.resolve())
+    return q if q.exists() else src
+
+
 def moved(src):
     p = Path(src).resolve()
     if not p.is_relative_to(ART.resolve()): return src
+    if held(p) != p: return held(p)
     for r in REGIONS:
         q = ART / "踩上去会动" / r / "抠好的" / p.relative_to(ART.resolve())
         if q.exists() and (ROOT / "art/newlook/踩上去会动" / r / "件.json").exists(): return q
@@ -26,3 +37,19 @@ def every():
             if q[0] == "沙漠房子": b, h = HOME[q[-2]]; yield f, b, f"houses/{h}/{f.stem}"
             elif "小物件" in q: yield f, "sand_huaishu", f"props/{f.stem}"
             else: yield f, "sand_huaishu" if q[1] == "槐树下" else q[2], f.stem
+
+
+def stale():
+    """原图后来又改过、拆过的那张没跟着重出的：游戏读的是旧拷贝，新画的进不去。装图.sh 最后会念出来"""
+    for r in REGIONS:
+        base = ART / "踩上去会动" / r / "抠好的"
+        for f in sorted(base.rglob("*.png")):
+            q = ART / f.relative_to(base)
+            if q.exists() and q.stat().st_mtime > f.stat().st_mtime: yield f"{r}：{f.relative_to(base)}"
+
+
+if __name__ == "__main__":
+    wait = [str(f.relative_to(WAIT)) for f in sorted(WAIT.rglob("*.png"))]
+    if wait: print("先不换（还没审，游戏里是上一版）：" + "、".join(wait))
+    old = list(stale())
+    print("拆过梯子的图都是新的" if not old else "✗ 这几张游戏里还是旧的，先重跑 云/tools/sand_town/踩上去会动/拆<区>.py，再装一遍：\n  " + "\n  ".join(old))

@@ -63,8 +63,10 @@ vec3 plain_at(vec2 p) {
 // 头上有棚、身后有房子几成（taowa.json 的「棚」）。看在哪一列，脚在棚顶上头的不算；边上烘的时候抹开了，走进走出慢慢变。遮罩下半张的 B：第一行是棚顶比框底高几格，别的行是几成
 float shed_in(sampler2D t, vec2 p, vec4 b) {
 	if (p.x < b.x || p.x >= b.x + b.z || p.y < b.y - 72.0 || p.y >= b.y + b.w + 4.0) return 0.0;
-	float roof = b.y + b.w - fetch(t, vec2(p.x, b.y), b, 1.0).b * 255.0;
-	return fetch(t, vec2(p.x, b.y + b.w - 1.0), b, 1.0).b * smoothstep(roof, roof + 12.0, p.y);
+	if (textureSize(t, 0).y < int(b.w * 1.5)) return 0.0;                              // 没有平地的块，图没有下半张
+	int x = int(p.x - b.x);
+	float roof = b.y + b.w - texelFetch(t, ivec2(x, int(b.w)), 0).b * 255.0;
+	return texelFetch(t, ivec2(x, int(b.w * 2.0) - 1), 0).b * smoothstep(roof, roof + 12.0, p.y);
 }
 float shed_at(vec2 p) {
 	return max(shed_in(mask, p, box), max(shed_in(mask2, p, box2), shed_in(mask3, p, box3)));

@@ -105,9 +105,23 @@ def 斜道(A):
     晒=np.clip((bed[None]+34-Y)/30,0,1); l=.335+.055*(cellrand(k,4,4401)-.5)+.040*(d<-厚+凸+2)+.20*np.floor(晒*4)/4-.045*(d>0)-.03*(w>宽-2)+.02*(w<3)*(w>1.1)+.012*(bn(X,Y,9,5,4408)>.3); l=np.where(缝,l-.075,l); L(B,石,np.clip(l,.215,.74),STONE,0)
     影=有&~石&~里&(np.roll(np.roll(石,2,0),2,1)|np.roll(石,1,1)|np.roll(石,1,0)); lab=KG.rgb2lab(B.a[...,:3]); lab[...,0]-=.04; B.a[影,:3]=KG.lab2rgb(lab)[影]
     A[s]=B.a
+def 护坡(A):
+    """东口路边那道平土坎（第四轮 21）：早先砌过一截护坡石，从桥头一直护到车马门底下，后来往东越塌越矮，散下来几块半埋在土里。只画在背阴的土上，晒着的那层不碰。"""
+    import 桥石
+    x0,x1,y0,y1=11868,12150,880,968; B=Board(x0,y0,x1-x0,y1-y0); s=np.s_[y0-Y0:y1-Y0,x0-X0:x1-X0]; B.a=A[s].copy(); X,Y=B.X,B.Y; lab=KG.rgb2lab(B.a[...,:3]); 暗=(B.a[...,3]>0)&(lab[...,0]<.36)&~((lab[...,1]<0))&~((X<11918)&(Y<896)); xs=B.xs
+    顶=np.array([Y[:,0][c.argmax()] if c.any() else y0 for c in (暗&np.roll(暗,-3,0)).T],float); 顶=np.maximum(np.array([np.median(顶[max(0,i-3):i+4]) for i in range(len(顶))]),y0); 高=np.interp(xs,[11868,11884,11930,11962,11990,12014,12040,12066],[30,36,38,42,27,29,13,0]); 底=顶+高+3*wave(xs,23,771)
+    比=1.45; XX,YY=X*比,(Y+1.2*wave(X,47,770)-880)*比+1372; M=桥石.大(XX,YY,gap=(1.,2.8),rad=(3.,7.),rough=1.3); mx,my=M.cx/比,(M.cy-1372)/比+880; 心=np.interp(mx,xs,底)-my; 在=(心>2-5*(M.R(71)-.5))&~((M.R(73)>.80)&(mx>11950))&(mx<12062); z=暗&在&(M.d>0); 缝=暗&在&~z
+    l=.335-.030*np.clip((Y-顶[None])/40,0,1)+桥石.石光(M,XX,YY,np.full(X.shape,.6),1.)+.03*(Y-顶[None]<2.5); E=lab[...,0]
+    lab[...,0]=np.where(缝,np.maximum(E-.040,.205),E); 影=暗&~z&~缝&(np.roll(z,2,0)|np.roll(z,1,0)|np.roll(np.roll(z,2,0),-2,1)); lab[...,0]=np.where(影,np.maximum(lab[...,0]-.032,.205),lab[...,0]); B.a[...,:3]=np.where((缝|影)[...,None],KG.lab2rgb(lab),B.a[...,:3]); L(B,z,np.clip(l,.225,.46),STONE,0)
+    r=np.random.default_rng(77)
+    for x,d,a,b,c in((12001,12,9,5.5,.35),(12030,9,7,4.6,-.3),(12049,17,10,6,.18),(12078,7,6,4,-.5),(12093,14,8,5,.12),(12121,10,5,3.4,.4)):                                                  # 滚下来的几块，下半截埋在土里
+        y=float(np.interp(x,xs,底))+d*.6; u=(X-x)*math.cos(c)+(Y-y)*math.sin(c); v=-(X-x)*math.sin(c)+(Y-y)*math.cos(c); q=(np.abs(u)<=a-(np.abs(v)>b-1.5)*1.5)&(v>=-b)&(v<=b*.35+.9*wave(X,5,int(x)))&暗; L(B,q,.325+.045*(v<-b+1.6)-.035*(u>a*.45)-.03*(v>0)+.014*(bn(X,Y,7,4,int(x))>.2),STONE,0); g=暗&~q&np.roll(q,2,0); lb=KG.rgb2lab(B.a[...,:3]); lb[...,0]=np.maximum(lb[...,0]-.03,.205); B.a[g,:3]=KG.lab2rgb(lb)[g]
+    A[s]=B.a
 def 硬伤(A): 坡脚(A,A1,-1); 坡脚(A,A2,1); 斜道(A)
 def 主():
-    A=拼(); 旧=A.copy(); 坡(A,8060,8790,True); 坡(A,11232,11990,False); 硬伤(A); 出夹.mkdir(parents=True,exist_ok=True); print('换了',int((A!=旧).any(-1).sum()),'轮廓变了',int((A[...,3]!=旧[...,3]).sum()))
+    A=拼(); 旧=A.copy(); 坡(A,8060,8790,True); 坡(A,11232,11990,False); 硬伤(A)
+    if '东口' in sys.argv: 护坡(A); global 出夹; 出夹=出夹.parent/'坡背土_东口'
+    出夹.mkdir(parents=True,exist_ok=True); print('换了',int((A!=旧).any(-1).sum()),'轮廓变了',int((A[...,3]!=旧[...,3]).sum()))
     for k,(x,y,w,h) in BLK.items():
         p=原夹/k/'main.png'
         if not p.exists(): continue

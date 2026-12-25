@@ -832,7 +832,9 @@ def goods_lift():
 
 # ---------------------------------------------------------------- 17 沟口的老吊桥
 def top_bridge():
-    """桥板全收在东头，像帘子一样一块块竖着挂在大绳上。绞盘一松，板顺着绳哗啦啦往西跑，跑到头，整座桥一震"""
+    """桥板全收在东头，像帘子一样一块块竖着挂在大绳上。底下葱爷两脚蹬着坑，拽着绳子不撒手（没有绞盘，绳在木桩上绕三圈）。
+    他手一松坐到地上，绳往上一抽，疙瘩卡在桩上，板顺着绳哗啦啦往西跑，跑到头整座桥一震；他爬起来拍拍土，坐回小凳，以后一直坐着。
+    葱爷（art/patrol/sand_cong，sand-beings）一格配一拍绳（待审/堵路/9_老吊桥/件.json，sand-houses），名字写在他的 json 的 rope 里，一起画在这一卷里，永远对得上"""
     r = Reel("top_bridge", hang="沟口的老吊桥"); d, cut = gou_things(); b = d["沟口的老吊桥"]; ox, oy = GOU; z = "gou"; x0, x1 = b["x0"], b["x1"]
     line = lambda x: float(np.interp(x, [p[0] for p in b["line"]], [p[1] for p in b["line"]])); deck, rope, rail = cut(b["deck"]), cut(b["rope"]), cut(b["rail"])
     def runs(im, c, top, a, e, dy=lambda x: 0.0):            # 一列列跟着弧线放，和 hang.gd 的 strip() 一样；挨着的并成一段
@@ -849,17 +851,24 @@ def top_bridge():
     ink = r.cell(np.full((4, 1, 4), (*bytes.fromhex(b["ink"][0][1:]), 255), np.uint8)); knot = r.cell(np.full((3, 3, 4), (*bytes.fromhex(b["ink"][1][1:]), 255), np.uint8))
     wrap = {(X + i, Y, min(8, w - i), h): r.cell(cut([X + i, Y, min(8, w - i), h])) for X, Y, w, h in (g["cell"] for g in b["wraps"]) for i in range(0, w, 8)}
     stack = [x1 - 8 - (n - 1 - j) * 1.15 for j in range(n)]; head = stack[0]
-    legs = pic(ROOT / "art/newlook/lianggou/绞盘架.png").crop((0, 114, 40, 166)); legs = r.cell(legs.crop(legs.getbbox())); wh = pic(ROOT / "art/newlook/lianggou/绞盘轮.png"); wheel = [r.cell(wh.crop((0, 59 * k, 59, 59 * k + 59))) for k in range(8)]
-    WX, WY = 7886, -2429; lw, lh = r.cells[legs].size; hub = WY - lh + 4
-    winch = lambda k, slack=0.0: [("main", legs, WX - lw / 2, WY - lh), ("main", wheel[int(k) % 8], WX - 29, hub - 29)] + [("main", cord, WX + 20 + (slack * math.sin(q / 9.0) if slack else 0), hub - 6 - q * 6) for q in range(int((hub - 6 - tied) / 6) + 1)] + [("main", loop, WX + 18, tied - 3)]
-    tied = rnd(b["rope_c"][WX + 20 - ox - x0]) + oy + 3; loop = r.cell(np.array([[(0, 0, 0, 0)] + [(170, 128, 80, 255)] * 3 + [(0, 0, 0, 0)], [(170, 128, 80, 255), (104, 72, 46, 255), (170, 128, 80, 255), (104, 72, 46, 255), (170, 128, 80, 255)], [(170, 128, 80, 255), (104, 72, 46, 255), (104, 72, 46, 255), (104, 72, 46, 255), (170, 128, 80, 255)], [(104, 72, 46, 255)] * 5, [(0, 0, 0, 0), (170, 128, 80, 255), (170, 128, 80, 255), (104, 72, 46, 255), (0, 0, 0, 0)]], np.uint8))      # 绞盘绳拴在大绳上，打个结
-    cord = r.cell(np.array([[(170, 128, 80, 255)], [(170, 128, 80, 255)], [(104, 72, 46, 255)], [(170, 128, 80, 255)], [(170, 128, 80, 255)], [(104, 72, 46, 255)]], np.uint8))
+    BR = ROOT / "../云/art/sand_town/沙漠房子/待审/堵路/9_老吊桥"; beat = json.loads((BR / "件.json").read_text())["拍"]; CONG = ROOT / "art/patrol/sand_cong"; me = json.loads((CONG / "sand_cong.json").read_text()); sheet = pic(CONG / "sand_cong.png"); FW, FH = me["frame"]
+    made = {}
+    def cong(f):                                             # 第几格的葱爷：先画身后的绳和小凳，再画他，再画手边那截绳
+        if f not in made:
+            q = beat[me["rope"][f]]; c = [("main", r.cell(pic(BR / e["图"])), *e["at"]) for e in q]; assert [e["图"].split("_")[-1] for e in q] == ["垂绳.png", "后面.png", "手边.png"], q
+            u, v = f % me["cols"] * FW, f // me["cols"] * FH; made[f] = c[:2] + [("main", r.cell(sheet.crop((u, v, u + FW, v + FH))), 7861 - me["anchor"][0], -2429 - me["anchor"][1])] + c[2:]
+        return made[f]
+    idle, see, let, stool = (me["anims"][k]["frames"] for k in ("idle", "see", "let_go", "stool")); more = {k: me["anims"][k]["frames"] for k in ("refuse", "peek") if k in me["anims"]}; see = more.get("peek", []) + see; HOLD3 = 3; assert abs(me["ms"] - HOLD3 * DT * 1000) < 2      # 他 100 毫秒一格，这里 33 毫秒一拍，三拍一格
     def look(F, dy=lambda x: 0.0, west=x0, wild=0.0):
         """F：最前头那块板跑到哪了。west：再往西的不写（镜头看不见）"""
         it = runs(rope, b["rope_c"], b["rope_top"], max(int(west) - x0, 0), x1 - x0 + 1, dy); back, front = [], []
         shown = max(F, west)
         if F < head - 4:
             back += runs(rail, b["rail_c"], b["rail_top"], int(shown) - x0, x1 - x0 + 1, lambda x: dy(x) * .6)
+            if F > max(x0, west) + 1:                        # 扶手绳的头拴在最前头那块板上，跟着它跑，不悬在半空
+                i = int(F) - x0; hy = b["rail_c"][i] + b["rail_top"] + int(np.nonzero(np.asarray(rail)[:, i, 3])[0][0]) + dy(F) * .6; ly = line(F) + dy(F) + 2; m = int(ly - hy)
+                for k in range(m + 1): u = k / max(m, 1); back.append((z, dot, F - 9 * math.sin(math.pi * u) * (1 - .35 * u) + ox, hy + k + oy))
+                back.append((z, knot, F - 1 + ox, ly - 2 + oy))
             for g in b["hangers"]:
                 if g["x"] < shown + 4: continue
                 q = rnd(dy(g["x"]) * .6); back += [(z, ink, g["xs"][min(k, len(g["xs"]) - 1)] + ox, g["top"] + q + k + oy) for k in range(0, len(g["xs"]) - 3, 4)] + [(z, dot, g["xs"][k] + ox, g["top"] + q + k + oy) for k in range(len(g["xs"]) // 4 * 4, len(g["xs"]))] + [(z, knot, g["knot"][0] + ox, g["knot"][1] + q + oy)]
@@ -877,22 +886,34 @@ def top_bridge():
             y = line(x) + dy(x) + (wild * 3.0 * math.sin(j * 1.9 + F * .09) if 0 < free and x > p[0] + .5 else 0)
             front.append((z, flips[j][f], x + ox, y - 1 + oy + (6 if f == 4 else 6 - f if f == 3 else 0) * (1 if f >= 3 else 0)))
         return back + it + front
+    smooth = lambda v: (lambda k: k * k * (3 - 2 * k))(min(max(v, 0.0), 1.0))
     dust, bits = Dust(r, "top", [(196, 176, 128), (150, 130, 88)], 17), Bits(r, "top", [(150, 130, 88), (112, 94, 60)], 17)
-    shut = [r.frame(look(head) + winch(0))]
-    no = [r.frame(look(head, lambda x: 4.0 * math.exp(-1.6 * t) * math.sin(math.tau * 1.4 * t - (x - x0) / 110) * min((x - x0) / 60, 1) * min(max((head + 40 - x) / 120, 0), 1)) + winch(0)) for k in span(1.6) for t in [k * DT]]
-    go, t = [], 0.0; WEST = 2040; A, B = 1.0, 2.5                                         # 1 秒看绞盘转起来、镜头抬上去；2.5 秒板跑到头
+    shut = [k for f in idle for k in [r.frame(look(head) + cong(f))] * HOLD3]
+    tug = [1, 2, 2, 2, 3, 4, 4, 4, 5, 6, 6, 6, 6, 6, 6, 0]      # 她在对岸推了一把：绳子把他拖过去，他又坐回来
+    no = [r.frame(look(head, lambda x: 4.0 * math.exp(-1.6 * t) * math.sin(math.tau * 1.4 * t - (x - x0) / 110) * min((x - x0) / 60, 1) * min(max((head + 40 - x) / 120, 0), 1)) + cong(tug[min(k // HOLD3, len(tug) - 1)])) for k in span(1.6) for t in [k * DT]]
+    # 前 1 秒他抬头看，1 秒松手，疙瘩 1.4 秒卡住，1.5 秒板开跑，4 秒跑到头。他坐在地上仰着头等桥震完，镜头回来了才爬起来
+    LET = len(see) * HOLD3 * DT; JAM = LET + let.index(let[4]) * HOLD3 * DT; A, B, UP = JAM + .1, 2.5, 5.2; WEST = 2040; sat = next(k for k, f in enumerate(let) if f == 19) + 2
+    wait = max(int((UP - LET) / DT) // HOLD3 - sat, 0); man = see + let[:sat] + [let[sat]] * wait + let[sat:]; at = lambda t: cong(man[min(int(t / DT + .01) // HOLD3, len(man) - 1)]); LONG = len(man) * HOLD3 * DT
+    go, t = [], 0.0
     while t < A + B:
         F = head - (head - x0) * ease((t - A) / B) ** .9 if t > A else head; run = t > A
-        dy = lambda x, F=F: 5.0 * math.exp(-max(x - F, 0) / 130) * math.sin((x - F) / 24 - t * 16) * min(max((x1 - x) / 70, 0), 1) if run and x > F - 60 else 0.0
+        kick = 3.0 * math.exp(-9 * max(t - LET, 0)) if t > LET else 0.0      # 手一松，收着的那一摞先往下一沉
+        dy = lambda x, F=F: 5.0 * math.exp(-max(x - F, 0) / 130) * math.sin((x - F) / 24 - t * 16) * min(max((x1 - x) / 70, 0), 1) * smooth((x - F + 200) / 200) if run else kick * min(max((x - head + 160) / 160, 0), 1) * min(max((x1 - x) / 70, 0), 1)
         if run and int(t / DT) % 2 == 0 and F + 60 > WEST: bits.drop(t, F + ox + 30, line(F) + oy + 10, 3, line(F) + oy + 180, 14)
-        go.append(r.frame(look(F, dy, WEST, 1.0) + winch(t * t * 9 if t < A else 9 + (t - A) * 30, 1.5 if run else 0) + bits.at(t))); t += DT
-    end = t; r.cue += [[0, "tools_clink"], [14, "wire_scrape"], [30, "tools_clink"], [50, "tools_clink"], [70, "tools_clink"], [len(go), "wood_knock"]]
+        go.append(r.frame(look(F, dy, WEST if run else x0, 1.0) + at(t) + bits.at(t))); t += DT
+    end = t; r.cue += [[int(LET / DT), "rope_throw"], [int(JAM / DT), "wood_knock"], [int(A / DT), "wire_scrape"], *[[int((A + q) / DT), "tools_clink"] for q in (.5, 1.1, 1.7)], [len(go), "wood_knock"]]
     dust.puff(end, x1 + ox - 6, line(x1) + oy + 4, 16, 18, 0, 36); bits.drop(end, x1 + ox - 120, line(2480) + oy + 9, 26, line(2480) + oy + 200, 130)
-    while t < end + 1.5:
-        a = t - end; dy = lambda x: 9.0 * math.exp(-2.6 * a) * math.sin(math.tau * 1.9 * a + (x1 - x) / 90) * math.sin(math.pi * min((x1 - x) / 420, .5)); last = t > end + .75
-        go.append(r.frame((look(x0, dy, WEST) if t < end + 1.2 else look(x0, west=WEST)) + winch(9 + B * 30, 1.5) + dust.at(t) + bits.at(t))); t += DT
-    done = winch(9 + B * 30, 1.5); go.append(r.frame(look(x0) + done)); r.more["look"] = [7830, -2940]; r.more["look_from"] = .45
-    return r, dict(shut=shut, go=go, open=[r.frame(done)], no=no)
+    while t < max(end + 1.5, LONG):
+        a = t - end; dy = lambda x: 9.0 * math.exp(-2.6 * a) * math.sin(math.tau * 1.9 * a + (x1 - x) / 90) * math.sin(math.pi * min((x1 - x) / 420, .5))
+        go.append(r.frame((look(x0, dy, WEST) if t < end + 1.2 else look(x0, west=WEST)) + at(t) + dust.at(t) + bits.at(t))); t += DT
+    go.append(r.frame(look(x0) + cong(stool[0]))); assert man[-1] == stool[0]
+    # 没打结他不肯：refuse 那几格，图没到先不出这一段，opens.gd 会拿 no 顶着
+    if "refuse" in more: extra = dict(refuse=[k for f in more["refuse"] for k in [r.frame(look(head) + cong(f))] * HOLD3])
+    else: extra = {}
+    r.more.update(need="top_knot", refuse=dict(seq="refuse", who=[7861, -2429], say="cong_no", at=.35, look=1.3, till=2.6), say=[.5, "cong_go"], look_no=[7830, -2940])
+    r.spots = [dict(kind="打结", flag="top_knot", at="sand_lg_kou/吊桥西头", tie=dict(knot=[6513, -3088], sec=1.6, open="top_bridge"))]
+    r.more.update(look=[7830, -2940], look_from=LET + .5, look_till=4.5, dx=-22)      # 看他松手、坐倒，再抬头看桥，桥震完就低下来
+    return r, dict(shut=shut, go=go, open=[k for f in stool for k in [r.frame(cong(f))] * HOLD3], no=no, **extra)
 
 
 # ---------------------------------------------------------------- 堵哪几条路，站在哪按
@@ -907,21 +928,22 @@ ROAD = dict(
     hatch=(10, "掀开", "sand_ji_s1/活板一", "sand_ji_x1/挂铺一上", ("sand_ji_s1/活板一", "sand_ji_x1/挂铺一上")),
     goods_lift=(11, "拉绳结", "sand_ji_x3/下货台上", "sand_ji_s3/下货口", ("sand_ji_s3/下货口", "sand_ji_x3/下货台上")),
     gully_ladder=(15, "放下来", "sand_lg_yao/沟底梯口", "sand_lg_di/沟底梯脚", ("sand_lg_yao/沟底梯口", "sand_lg_di/沟底梯脚")),
-    top_bridge=(17, "松绞盘", "sand_lg_kou/葱家门口", "sand_lg_kou/吊桥西头", ("sand_lg_kou/吊桥西头", "sand_lg_kou/吊桥东头")))
+    top_bridge=(17, "叫他放绳", "sand_lg_kou/葱家门口", "sand_lg_kou/吊桥西头", ("sand_lg_kou/吊桥西头", "sand_lg_kou/吊桥东头")))
 
 
 def main(only):
     more, p = {}, ROOT / "data/maps/sand_locks.json"
-    if p.exists(): more = {a["flag"]: {k: v for k, v in a.items() if k.startswith("look") or k in ("hang", "box", "dx", "wait", "early", "near", "light", "unlock", "startle")} for a in json.loads(p.read_text())["actions"] if "of" not in a}
+    if p.exists(): more = {a["flag"]: {k: v for k, v in a.items() if k.startswith("look") or k in ("need", "refuse", "say", "hang", "box", "dx", "wait", "early", "near", "light", "unlock", "startle")} for a in json.loads(p.read_text())["actions"] if "of" not in a}
     spots = {}
     if p.exists():
-        for a in json.loads(p.read_text())["actions"]: "of" in a and spots.setdefault(a["of"], []).append({k: a[k] for k in ("kind", "dx", "try", "take", "look") if k in a})
+        for a in json.loads(p.read_text())["actions"]: "of" in a and spots.setdefault(a["of"], []).append({k: a[k] for k in ("kind", "dx", "try", "take", "look", "tie", "at", "flag") if k in a and (k not in ("at", "flag") or "tie" in a)})
     for flag, do in DO.items():
         if only and flag not in only: continue
         reel, seqs = do(); reel.save(seqs); more[flag] = reel.more; spots[flag] = reel.spots
     book = dict(_comment="tools/locks_make.py 出的，别手改。堵着的路，只有新画面读（sand_new.json 的 locks）：locks = 哪条路堵着；actions = 站在哪按、动作在 data/locks/ 哪一份（写法看 scripts/opens.gd）；roads = 多出来的路口。编号和道理看 云/docs/砂岩星球/玩法_打通和时机.md 第三节",
                 locks=[dict(no=no, a=cut[0], b=cut[1], requires=f) for f, (no, _, _, _, cut) in ROAD.items()],
-                actions=[dict(at=at, flag=f, kind=word, other=other, reel=f"res://data/locks/{f}.json", **more.get(f, {})) for f, (_, word, at, other, _) in ROAD.items()] + [dict(at=ROAD[f][2], flag=f, of=f, **q) for f, qs in spots.items() for q in qs],
+                actions=[dict(q, of=f) for f, qs in spots.items() for q in qs if "tie" in q]      # 打结写在最前头：和「推推看」站在同一处，先轮到它
+                + [dict(at=at, flag=f, kind=word, other=other, reel=f"res://data/locks/{f}.json", **more.get(f, {})) for f, (_, word, at, other, _) in ROAD.items()] + [dict(at=ROAD[f][2], flag=f, of=f, **q) for f, qs in spots.items() for q in qs if "tie" not in q],
                 roads=[dict(no=7, a="sand_tukeng/洞口台东", b="sand_qu_x3/岔渠口", requires="wet_wall")])
     s = json.dumps({k: v for k, v in book.items() if not isinstance(v, list)}, ensure_ascii=False, indent=1)[:-2]
     for k in ("locks", "actions", "roads"): s += f',\n "{k}": [\n  ' + ",\n  ".join(json.dumps(q, ensure_ascii=False) for q in book[k]) + "\n ]"

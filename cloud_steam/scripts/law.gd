@@ -38,6 +38,7 @@ var truce := 0.0                     # 刚被放下：这么多秒没人看她
 var carrying: Node2D                 # 正拎着她的那个
 var slider: Node2D                   # 葡萄桥绳子上的滑子，见 slider.gd。没有凉沟就没有
 var slider_wire: Node2D              # 鼓楼斜绳上那只
+var slider_top: Node2D               # 老吊桥上头那只：西头打了结就过不来（can_tie()、come()，opens.gd 问）
 var drones: Array = []               # 几只飞碟，跟着区域一起放掉。见 drone.gd、data/drones.json。不写类型：里头可能有刚放掉的
 var drone: Node2D:                   # 压得最重的那只；都离得远就是第一只
 	get:
@@ -273,6 +274,7 @@ func _fly() -> void:
 	drones.clear()
 	slider = null
 	slider_wire = null
+	slider_top = null
 	scale = null
 	cellar = null
 	pickings = null
@@ -283,11 +285,12 @@ func _fly() -> void:
 	if Array(OS.get_cmdline_user_args()).any(func(q): return q == "--nodrone" or q.begins_with("--lawtest")): return
 	if not a.stream.blocks.any(func(b): return b.id == "sand_ganji"): return
 	slider = _slide(a, "vine")
-	if slider != null and FileAccess.file_exists(LEAF.KIT + "叶帘.json"):      # 叶帘的图还没过审，没有就不建
+	if slider != null and ResourceLoader.exists(LEAF.KIT + "半枯_前_抖.png"):      # 图还没导入就先不建
 		slider.leaves = LEAF.new()
 		a.add_child(slider.leaves)
 		slider.leaves.build(self, slider)
 	slider_wire = _slide(a, "wire")
+	slider_top = _slide(a, "top")
 	for q: Dictionary in _saucers():
 		var d: Node2D = DRONE.new()
 		a.add_child(d)

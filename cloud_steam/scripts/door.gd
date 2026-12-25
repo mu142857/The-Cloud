@@ -1,6 +1,6 @@
 extends Node2D
 ## 门。她先伸触手搭上门，门才开；她挤进门洞，整面前墙从门边往外淡掉，门边先走、远处后走。出来：她先在门洞里缩好，墙从她背后盖回来，她站直，走开以后门自己合上。
-## 她自己任何一刻都是实的：过了门框就画在前墙前面。屋外跟着墙一起暗，墙没了几成就暗几成（indoor.gd 读 shown）。
+## 她自己任何一刻都是实的：从头到尾画在前墙前面。屋外跟着墙一起暗，墙没了几成就暗几成（indoor.gd 读 shown）。
 ## 只有新画面有，town.gd 建一个。图和数都在 data/doors.json、art/newlook/doors.png（../云/tools/sand_town/门/装门.py 出的），缺一样就不建，进屋照旧整面墙淡掉。
 ##
 ## 每栋房子三个数，都是 0～1，一格一格往目标走，所以走到一半反着按也不会跳：
@@ -8,7 +8,7 @@ extends Node2D
 ##   open 墙淡到几成       dim 镜头往屋里收了几成（town.lean）
 ## 算出来的：shown 前墙一共没了几成
 ## 她被定住 FREE 秒，过了就能走，后面的画面自己放完。定住的时候反着按了，记着，一能动就照办。
-## 她的样子：外形里有 door_pose(pose, k) 就交给它（见 _pose），没有就拿蜷起来的那几格压窄，再借爬梯子那格举着的触手。
+## 她的样子：外形里有 door_pose 就交给它（大衣版：告诉它门洞顶多高，它自己弯腰弯到放得下，见 _coat_in），没有就拿蜷起来的那几格压窄，再借爬梯子那格举着的触手。
 
 const DATA := "res://data/doors.json"
 const PICS := "res://art/newlook/doors.png"
@@ -17,12 +17,12 @@ const GROW := 0.56
 const SHRINK := 0.54
 const DIM := 0.78
 const FREE := 0.5
-const PASS := 0.08                  # 挤进门洞这么久，整个人过了门框，换到前墙前面画
 const BAND := 0.62                  # 一格墙从全在到全没，占整段的几成。和 door_part.gdshaderinc 的一样
 const LEAF := 0.2                   # 门扇、帘子等她挤过去了才淡
 const GRID := 12.0                  # 前墙切成多大的格子，每个角各有各的透明度
 const LEAVE := 0.16                 # 挤出来以后，从缩着到站直
-const TALL := [64.0, 57.0, 46.0]     # 穿大衣的主角站直、缩一档、缩两档各多高，洞要这么高才放得下（../云/tools/sand_town/门/切掉多少.py 量的）
+const BEND := 0.034                 # 弯下去一格要多久（两帧），和 look_hero.gd 一样
+const HIGH := 999.0                 # 头顶上没东西
 const NONE := 0.002                 # 小于这个就是整面墙
 const PUSH := {"木": [[0.08, 0], [0.12, 1], [0.17, 2], [0.21, 3], [0.27, 4]], "帘": [[0.06, 0], [0.1, 1], [0.17, 2], [0.23, 3]]}      # [几秒, 第几格]
 const BACK := {"木": [[0.0, 4], [0.3, 3], [0.46, 2], [0.58, 1], [0.66, 0], [0.74, 1], [0.86, 0]], "帘": [[0.0, 3], [0.12, 4], [0.22, 5], [0.36, 6], [0.54, 7], [0.72, 6], [0.86, 0]]}      # 自己合上：越来越快，磕一下；帘子多晃两下
@@ -33,7 +33,6 @@ var pics: Texture2D
 var act := {}                       # 正在进出：{id, h, way, dir 1 进 / -1 出, t, next 反着按了, free 放开了}
 var _arm := Node2D.new()
 var _arm_down := 0                  # 举着的触手往下挪几像素
-var _z := 0                         # 她平时在第几层
 
 static func ready_in(main: Node) -> bool:
 	return main.newlook and FileAccess.file_exists(DATA) and ResourceLoader.exists(PICS)
@@ -70,10 +69,8 @@ func begin(id: String, dir: int) -> void:
 	var way := {}
 	for w in h.way.doors: if absf(p.position.x - w.x) <= 24.0 and absf(p.feet().y - w.hole.end.y) < 14.0: way = w
 	if way.is_empty(): return
-	var had := not act.is_empty()
-	if had: _straight()
-	act = {"id": id, "h": h, "way": way, "dir": dir, "t": 0.0, "next": false, "free": false, "i": 0, "step": 0.0}      # i = 她缩到第几档，step = 上一次换档的时候
-	if not had: _z = p.z_index
+	if not act.is_empty(): _straight()
+	act = {"id": id, "h": h, "way": way, "dir": dir, "t": 0.0, "next": false, "free": false}
 	p.frozen = true
 	p.velocity.x = 0.0
 	p.wind = 0.0                         # 刚按了跳、还蹲着没离地：这一跳不算了，不然会在门洞里蹦起来
@@ -82,7 +79,11 @@ func begin(id: String, dir: int) -> void:
 	if h.open <= NONE or h.open >= 1.0:
 		for c in town._all(id): c.way.from = c.way.doors[way.i].hole
 
-## 正从这栋挤出来、人还在墙后面：look_hero.gd 问的，屋顶矮的（凉了的窑）还不能站直
+## 正钻进这栋、墙还没让开多少：look_hero.gd 问的，窑里要过了门才摊平
+func entering(id: String) -> bool:
+	return not act.is_empty() and act.dir > 0 and act.id == id and act.h.open < 0.6
+
+## 正从这栋出来、还没走出门洞：look_hero.gd 问的，屋顶矮的还得坐低
 func leaving(id: String) -> bool:
 	return not act.is_empty() and act.dir < 0 and not act.free and act.id == id
 
@@ -96,12 +97,10 @@ func _drop() -> void:
 
 func _straight() -> void:
 	var p: CharacterBody2D = town.area.main.player
-	p.z_index = _z
 	_arm.hide()
 	if p.look == null: return
 	p.look.scale = Vector2.ONE
 	p.look.position.x = 0.0
-	p.look.modulate = Color.WHITE
 	if p.look.has_method("door_pose"): p.look.door_pose("", 0.0)
 
 # ---------------------------------------------------------------- 墙。town.tick 每帧叫
@@ -164,6 +163,7 @@ func step(h: Dictionary, dt: float) -> void:
 	if was == [h.open, w.doors.map(func(d: Dictionary) -> int: return d.f)]: return
 	if h.spec.get("inner", false): _show_inner(h)
 	elif h.front: _cut(h)
+	else: h.shown = _share(h)            # 前墙的图还没到
 
 ## 不是从门进出的（地窖的梯子、上屋顶）：洞从她身上那一点开始，也收到那一点
 func _around(h: Dictionary) -> Rect2:
@@ -200,14 +200,13 @@ func _net(h: Dictionary, s: Sprite2D) -> Dictionary:
 	var xs := _lines(size.x, door.position.x, door.end.x)
 	var ys := _lines(size.y, door.position.y, door.end.y)
 	var far := reach(h)
-	var n := {"of": a, "points": PackedVector2Array(), "uv": PackedVector2Array(), "far": PackedFloat32Array(), "part": PackedFloat32Array(), "all": PackedInt32Array(), "wall": PackedInt32Array()}
+	var n := {"of": a, "points": PackedVector2Array(), "uv": PackedVector2Array(), "far": PackedFloat32Array(), "all": PackedInt32Array(), "wall": PackedInt32Array()}
 	for j in ys.size():
 		for i in xs.size():
 			var p := Vector2(xs[i], ys[j])
 			n.points.append(p)
 			n.uv.append(p / size)
 			n.far.append(_off(p + s.position, a) / far)
-			n.part.append((xs[mini(i + 1, xs.size() - 1)] - xs[maxi(i - 1, 0)]) * (ys[mini(j + 1, ys.size() - 1)] - ys[maxi(j - 1, 0)]) * 0.25 / (size.x * size.y))      # 这个角管整张图的几成
 			if i == 0 or j == 0: continue
 			var k := j * xs.size() + i
 			var q := [k, k - 1, k - 1 - xs.size(), k, k - 1 - xs.size(), k - xs.size()]
@@ -236,15 +235,17 @@ func _paint(on: Node2D, h: Dictionary, s: Sprite2D, show_: bool) -> void:
 	var which: PackedInt32Array = n.all if show_ else n.wall
 	if not which.is_empty(): RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), which, n.points, tint, n.uv, PackedInt32Array(), PackedFloat32Array(), s.texture.get_rid())
 
-## 整张图一共没了几成
-func _share(h: Dictionary, s: Sprite2D) -> float:
+## 整面墙一共没了几成：在屋子那个框里均匀点 12×8 个点（图里框外头多半是透明的，不能算）
+func _share(h: Dictionary) -> float:
 	if h.open >= 1.0: return 1.0
 	if h.open <= NONE: return 0.0
-	var n := _net(h, s)
+	var b: Rect2 = h.way.box
+	var far := reach(h)
 	var f := front(h)
 	var out := 0.0
-	for i in n.far.size(): out += gone(n.far[i], f) * n.part[i]
-	return clampf(out, 0.0, 1.0)
+	for j in 8:
+		for i in 12: out += gone(_off(b.position + b.size * Vector2((i + 0.5) / 12.0, (j + 0.5) / 8.0), h.way.from) / far, f)
+	return out / 96.0
 
 ## 前墙正淡着：精灵自己不画，由它的孩子照格子画，材质跟着它，光就一样
 func _cut(h: Dictionary) -> void:
@@ -253,7 +254,7 @@ func _cut(h: Dictionary) -> void:
 	if w.cut == null or not is_instance_valid(w.cut): _dress(h)
 	f.modulate.a = 1.0
 	f.visible = h.open < 1.0
-	h.shown = _share(h, f)
+	h.shown = _share(h)
 	if not f.visible: return
 	f.self_modulate.a = 0.0 if h.open > NONE else 1.0
 	var a: Rect2 = w.from
@@ -304,7 +305,7 @@ func _draw_cut(h: Dictionary, f: Sprite2D) -> void:
 ## 凉沟那四间，屋外画在崖上：屋里那两张（室内、一圈框）反过来，从门边往外露；里头的东西轮到它那儿了再淡进来
 func _show_inner(h: Dictionary) -> void:
 	var f := front(h)
-	if h.room: h.shown = _share(h, h.room)
+	h.shown = _share(h)
 	for n in h.inner:
 		if n != h.room and n != h.front:
 			var at: Vector2 = h.way.from.get_center()
@@ -368,91 +369,60 @@ func _physics_process(dt: float) -> void:
 
 ## 洞有多宽，她就撑到多宽
 func _room() -> float:
+	if act.h.open >= 1.0: return 64.0
 	var door: float = act.way.hole.size.x
-	var q := hole(act.h)
-	var w := q.size.x
-	if _coat():                          # 门开在屋子边上的，洞往两边长得不一样宽：照窄的那边算
-		if act.h.open >= 1.0: return 64.0
-		var x: float = town.area.main.player.position.x
-		w = minf(w, 2.0 * maxf(door * 0.5, minf(x - q.position.x, q.end.x - x)))
+	var q := hole(act.h)                 # 门开在屋子边上的，两边让得不一样宽：照窄的那边算
+	var x: float = town.area.main.player.position.x
+	var w := minf(q.size.x, 2.0 * maxf(door * 0.5, minf(x - q.position.x, q.end.x - x)))
 	return minf(door - 1.0 + (w - door) * 0.8, 64.0)
 
-func _fold(wide: float) -> int:
-	var i := 3 if wide < 36.0 else 2 if wide < 44.0 else 1 if wide < 54.0 else 0
-	if not _coat() or act.h.open >= 1.0: return i
-	var q := hole(act.h)                 # 洞够宽了还不够高，帽子会被门楣切平：矮多少就缩多少
-	var high: float = town.area.main.player.feet().y - q.position.y
-	return maxi(i, 3 if high < TALL[2] else 2 if high < TALL[1] else 1 if high < TALL[0] else 0)
-
-## 外形自己会画挤门洞的样子（穿大衣的主角）
-func _coat() -> bool:
-	return town.area.main.player.look.has_method("door_pose")
+static func _fold(wide: float) -> int:
+	return 3 if wide < 36.0 else 2 if wide < 44.0 else 1 if wide < 54.0 else 0
 
 func _go_in(p: CharacterBody2D, t: float) -> void:
-	if t < HUSH and _coat():             # 触手搭上门沿推一把，收回来，一档一档缩下去，再进门洞
-		var i := 0 if t < 0.1 else 1 if t < 0.14 else 2 if t < 0.18 else _last(p)
-		act.i = i
-		_pose(p, "touch" if i == 0 and act.way.d.has("kind") else "fold", i, 64.0 - 10.0 * i, clampf(t / HUSH, 0.0, 1.0))
+	if p.look.has_method("door_pose"):
+		_coat_in(p, t)
 		return
 	if t < HUSH:                         # 触手搭上门沿，推
-		_pose(p, "touch" if act.way.d.has("kind") else "fold", 1 if t < 0.1 else 2, 64.0, clampf(t / HUSH, 0.0, 1.0))
+		_pose(p, "touch" if act.way.d.has("kind") else "fold", 1 if t < 0.1 else 2, 64.0)
 		return
 	var wide := _room()
-	if act.free and (act.i == 0 if _coat() and _kiln() else wide >= 60.0 and _fold(wide) == 0 and (act.i == 0 or not _coat())):
-		_drop()
-		return
-	p.z_index = _behind() if t < HUSH + PASS else _z
-	var i := _fold(wide)
-	if _coat():                          # 洞长得快，她还是一档一档直起来
-		i = maxi(i, 3 - int((t - HUSH) / 0.07))
-		if i < act.i: i = act.i - 1 if t - act.step >= 0.07 else act.i
-		if _kiln(): i = 0 if act.i == 0 or act.h.open >= 0.6 else 3      # 窑里站不直：缩到底过门，进去了直接摊平（look_hero.gd）
-		if i != act.i: act.step = t
-	act.i = i
-	_pose(p, "fold", act.i, wide, smoothstep(0.0, 1.0, grown(act.h.open) * 1.4))
+	if act.free and wide >= 60.0 and _fold(wide) == 0: _drop()
+	else: _pose(p, "fold", _fold(wide), wide)
 
 func _go_out(p: CharacterBody2D, t: float) -> void:
-	if act.free:                         # 挤出来了，站直；她还在门口，门就先别合
-		p.z_index = _z
+	if act.free:                         # 出来了，站直；她还在门口，门就先别合
 		var k := (t - FREE) / LEAVE
-		if k < 1.0: _pose(p, "out", mini(2 if k < 0.5 else 1, act.i if _coat() else 3), 64.0, 1.0)
+		if k < 1.0: _pose(p, "out", 2 if k < 0.5 else 1, 64.0)
 		else: _straight()
 		if t > 1.1: _drop()
 		return
-	p.z_index = _z                       # 先在门洞里缩好，墙从她背后盖回来
-	var wide := _room()
-	var slow := 1 if t < 0.1 else 2 if t < 0.2 else 3
-	act.i = mini(_fold(wide), slow)
-	if _coat(): act.i = 3 if _kiln() else maxi(_fold(wide), mini(_last(p), int(maxf(0.0, t - 0.02) / 0.07)))      # 早早地一档一档缩，不等墙压到帽子上
-	_pose(p, "fold", act.i, wide, 1.0)
+	var wide := _room()                  # 先在门洞里缩好，墙从她背后盖回来
+	_pose(p, "fold", mini(_fold(wide), 1 if t < 0.1 else 2 if t < 0.2 else 3), wide, _low(p))
 
-## 过这扇门最小要缩到第几档
-func _last(p: CharacterBody2D) -> int:
-	var a: Rect2 = act.way.hole
-	var high: float = p.feet().y - a.position.y
-	return maxi(3 if a.size.x < 36.0 else 2 if a.size.x < 44.0 else 1, 3 if high < TALL[2] else 2 if high < TALL[1] else 1)
+## 门洞顶离她脚底多高
+func _low(p: CharacterBody2D) -> float:
+	return p.feet().y - act.way.hole.position.y
 
-## 缩到底还比门洞高几格：再往下低这么多（look_hero.gd 问的）
-func over(p: CharacterBody2D) -> int:
-	if act.is_empty() or act.i < 3: return 0
-	return clampi(38 - int(p.feet().y - act.way.hole.position.y), 0, 8)
+## 大衣版进门：触手搭上门沿推一把，弯下腰过门洞，墙从她四周淡开，让出多高她就直到多高
+func _coat_in(p: CharacterBody2D, t: float) -> void:
+	var low := _low(p)
+	if t < HUSH:                         # 矮的门早点开始弯，到门洞跟前差不多正好弯够
+		var go: bool = t >= HUSH - p.look.stoop(low) * BEND
+		_pose(p, "fold" if go else "touch" if act.way.d.has("kind") else "", 0, 64.0, low if go else HIGH)
+		return
+	var high: float = HIGH if act.h.open >= 1.0 else p.feet().y - hole(act.h).position.y
+	if town.real(str(act.id)) == p.look.KILN: high = low      # 窑里直不起来：一直弯着，墙让开了直接摊平
+	if act.free and p.look.risen(high): _drop()
+	else: _pose(p, "fold", 0, _room(), high)
 
-func _kiln() -> bool:
-	return town.real(str(act.id)) == "sand_yaopo/yao"
-
-## 墙后面，屋里的人那一层
-func _behind() -> int:
-	return _z - int(town.Z.player) + int(town.Z.in_folk)
-
-## pose：touch 触手搭着门 / fold 缩着在门洞里 / out 刚挤出来 / "" 完了。i 缩到第几格（0 站直 3 最小），wide 最宽多少，k 0～1
-## 外形自己会画的（大衣版）：door_pose(pose, k, i, wide)，返回 true 就不用这边压
-func _pose(p: CharacterBody2D, pose: String, i: int, wide: float, k: float) -> void:
+## pose：touch 触手搭着门 / fold 缩着在门洞里 / out 刚挤出来 / "" 完了。i 缩到第几格（0 站直 3 最小），wide 最宽多少，high 头顶那条门楣离脚底多高
+## 外形自己会画的（大衣版）：door_pose(pose, k, i, wide, high)，返回 true 就不用这边压
+func _pose(p: CharacterBody2D, pose: String, i: int, wide: float, high := HIGH) -> void:
 	var look: Node2D = p.look
-	look.modulate = Color.WHITE if pose != "fold" or p.z_index == _z else Color.WHITE * lerpf(0.74, 1.0, k)
-	look.modulate.a = 1.0
 	look.position.x = 0.0
 	_arm.hide()
-	if look.has_method("door_pose") and look.door_pose(pose, k, i, wide): return
+	if look.has_method("door_pose") and look.door_pose(pose, 1.0, i, wide, high): return
 	if not look.has_method("_play") or not look.get("_anims") is Dictionary or not look._anims.has("curl"): return
 	look._play("curl" if i > 0 else "idle", i)
 	var b: Array = book.body[i]          # 这一格 [宽, 高, 正中离脚心多远]
@@ -463,7 +433,7 @@ func _pose(p: CharacterBody2D, pose: String, i: int, wide: float, k: float) -> v
 	if pose == "touch":
 		_arm_down = 15 - mini(2, int(act.t / 0.08))
 		_arm.show()
-		_arm.z_index = _z + 1
+		_arm.z_index = p.z_index + 1
 		_arm.material = look._spr.material
 		_arm.scale = Vector2(p.facing, 1)
 		_arm.position = p.position + look.position + Vector2(-look._foot.x if p.facing > 0 else look._foot.x + 1, _arm_down - look._foot.y)

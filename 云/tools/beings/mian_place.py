@@ -31,7 +31,7 @@ if WH == '新':
 if WH in SPOT:                                                                                        # 墨哥、老瘪：两个地方都放一遍
     import mian; real = Path.read_text; Path.read_text = lambda s, *a, **k: real(s, *a, **k).replace('"seat": 1, ', '') if s.name == 'world.json' else real(s, *a, **k)      # 凳子下面自己画在人后头
     st = np.zeros((11, 13, 4), np.uint8); st[0] = (176, 141, 112, 255); st[1:3] = (143, 111, 88, 255); st[3:, [0, 1, 9, 10]] = (111, 84, 69, 255); C = tou.cells(WH); who = WHO2[WH]; P = []; Q = []
-    T0 = {'mo': (('写着', 0), ('咬着笔杆想', 1), ('从背上拔一根', 2)), 'bie': (('理货', 0), ('停下来竖着听', 1), ('把铃抱进怀里', 2), ('挨个摇一遍', 3))}[WH]
+    T0 = {'mo': (('写着', 0), ('咬着笔杆想', 5), ('从背上拔一根', 11)), 'bie': (('理货', 0), ('停下来竖着听', 12), ('把铃抱进怀里', 23), ('挨个摇一遍', 28))}[WH]
     for k, (area, part, cam, hero) in enumerate(SPOT[WH]):
         r_ = next(x for x in J(游 / 'data/world.json')['planets']['sand']['residents'] if x['who'] == who and part in x['when']); crowd_place.INSIDE = bool(r_.get('house')); T.WHERE = area; draw, X, Y = stage(cam, who, hero, part); f = r_['facing']; print(part, X, Y, f, r_)
         lit = lambda q: shine(q, X, Y-1, f < 0, cam, area, 0., f"{area}/{r_['house']}" if r_.get('house') else None); d = lambda q: draw([(np.zeros((68, 80, 4), np.uint8), f, 0)], ([(st if f > 0 else st[:, ::-1], X+(-10 if f > 0 else -3), Y-11)] if WH == 'mo' else [])+[(lambda z: (z[0], int(z[1]), int(z[2])))(lit(q))]); old = cellof(游 / 'art/patrol', who, 0)
@@ -49,3 +49,39 @@ if WH == '动':                                                                 
     c3 = lambda z, k: z.crop(BX[k])
     k = fr('keng', 'idle', 'eat'); e = fr('er', 'idle', 'idle', 'eat'); n = max(len(k), len(e)); k += [0]*(n-len(k)); e += [0]*(n-len(e)); m = {}; film([m.setdefault((i, j), c3(a([q('keng', i), q('er', j)]), 'a')) for i, j in zip(k, e)], D / '动图_大坑二坑.gif')
     for z, sc, kk, nm in (('yuan', b, 'b', '小职员'), ('man', c, 'c', '满姨')): x = fr(z, 'idle', 'eat' if z == 'yuan' else 'shoo'); m = {i: c3(sc([q(z, i)]), kk) for i in sorted(set(x))}; film([m[i] for i in x], D / f'动图_{nm}.gif')
+
+if WH == '老瘪动':                                                                                     # 傍晚棚里，铃和锅按 junk_bell.gd 的位置挂上
+    import mian
+    C = tou.cells('bie'); A = mian.DO['bie'][2]; area, part, cam, hero = SPOT['bie'][1]; crowd_place.INSIDE = True; T.WHERE = area; draw, X, Y = stage(cam, 'sand_junkman', hero, part); print(X, Y)
+    pic = lambda n: np.array(I.open(游 / f'art/newlook/junk/{n}.png').convert('RGBA')); cord = lambda h: np.full((h, 1, 4), (132, 98, 72, 255), np.uint8); has = lambda i: 19 <= i <= 23; memo = {}
+    def d(i, f, off=0, gone=False):
+        if (i, f, off, gone) not in memo:
+            z = shine(C[i][0], X, Y-1, f < 0, cam, area, 0., f'{area}/bie'); o = [(cord(6), X+5, Y-80), (pic('锅'), X+5-6+off, Y-74), (cord(18 if not (gone or has(i)) else 13), X+27, Y-80)]+([] if gone or has(i) else [(pic('铜铃'), X+22, Y-62)])
+            memo[i, f, off, gone] = draw([(np.zeros((68, 80, 4), np.uint8), f, 0)], o+[(z[0], int(z[1]), int(z[2]))])
+        return memo[i, f, off, gone]
+    b = (X-cam[0]-80, Y-cam[1]-86, X-cam[0]+80, Y-cam[1]+14); c = lambda q: q.crop(b); P = [('理货', 1, -1), ('捡起来', 4, -1), ('凑近看', 5, -1), ('藏进锅底下', 7, -1), ('拍两下', 9, -1), ('听：弹开一半', 11, -1), ('听：全打开', 12, -1), ('一把往后转', 13, -1), ('一把往前转', 14, -1), ('抬头', 16, 1), ('跪直了去够', 18, 1), ('摘下来', 20, 1), ('抱住', 22, 1), ('下巴压上去', 23, 1), ('拨头上的锅', 25, -1), ('摇齿轮', 28, -1), ('摇罐子', 30, -1), ('看墙上', 31, -1), ('头垂下来', 32, -1)]
+    board([(t, c(d(i, f, 0, i >= 24))) for t, i, f in P], D / '老瘪_动作_4倍.png', cols=5)
+    F = [(i, -1) for i in A['idle']['frames']+A['stash']['frames']+A['listen']['frames']]+[(i, 1) for i in A['grab']['frames']+[23]*8]; film([c(d(*q)) for q in F], D / '动图_老瘪_听和摘铃.gif'); K = A['check']['frames']; film([c(d(0, -1, 0, True))]*10+[c(d(i, -1, (0, 1, 2, 1, 0, -1, -1, 0)[k-3] if 3 <= k < 11 else 0, True)) for k, i in enumerate(K)], D / '动图_老瘪_挨个摇.gif')
+    q = [d(1, -1), d(12, -1), d(19, 1), d(28, -1, 0, True)]; w = I.new('RGB', (1920, 540)); [(w.paste(z, (480*i, 0)), w.paste(z.convert('L').convert('RGB'), (480*i, 270))) for i, z in enumerate(q)]; w.save(D / '老瘪_动作_原大和去色.png')
+
+if WH == '墨哥动':                                                                                     # 早上屋里、傍晚外头各一遍
+    import mian; real = Path.read_text; Path.read_text = lambda s, *a, **k: real(s, *a, **k).replace('"seat": 1, ', '') if s.name == 'world.json' else real(s, *a, **k)
+    st = np.zeros((11, 13, 4), np.uint8); st[0] = (176, 141, 112, 255); st[1:3] = (143, 111, 88, 255); st[3:, [0, 1, 9, 10]] = (111, 84, 69, 255); C = tou.cells('mo'); A = mian.DO['mo'][2]; P = []; w = I.new('RGB', (1920, 1080))
+    for k, (area, part, cam, hero) in enumerate(SPOT['mo']):
+        crowd_place.INSIDE = k == 0; T.WHERE = area; draw, X, Y = stage(cam, 'sand_scribe', hero, part); memo = {}
+        def d(i):
+            if i not in memo: z = shine(C[i][0], X, Y-1, True, cam, area, 0., f'{area}/xin' if k == 0 else None); memo[i] = draw([(np.zeros((68, 80, 4), np.uint8), -1, 0)], [(st[:, ::-1], X-3, Y-11), (z[0], int(z[1]), int(z[2]))])
+            return memo[i]
+        b = (X-cam[0]-80, Y-cam[1]-80, X-cam[0]+80, Y-cam[1]+14); P += [(('早上 ', '傍晚 ')[k]+t, d(i).crop(b)) for t, i in (('写', 2), ('咬着笔杆想', 5), ('手伸到背后', 9), ('一拽', 10), ('一哆嗦', 11), ('写完，纸拖出去', 17))]
+        F = A['idle']['frames']+A['ponder']['frames']; film([d(i).crop(b) for i in F], D / f"动图_墨哥_{('早上', '傍晚')[k]}.gif"); [(w.paste(d(i), (480*(2*k+j), 0)), w.paste(d(i).convert('L').convert('RGB'), (480*(2*k+j), 270))) for j, i in enumerate((2, 11))]
+    board(P, D / '墨哥_动作_4倍.png', cols=6); w.crop((0, 0, 1920, 540)).save(D / '墨哥_动作_原大和去色.png')
+
+if WH == '量光':                                                                                       # 屋里傍晚的光把颜色压成什么样：喂一张灰阶，看出来多少
+    area, part, cam, hero = SPOT['bie'][1]; crowd_place.INSIDE = True; T.WHERE = area; draw, X, Y = stage(cam, 'sand_junkman', hero, part)
+    v = np.linspace(40, 255, 17).round().astype(int); G = np.array([(a, b, c) for a in v for b in v for c in v]); q = np.zeros((68, 80, 4), np.uint8); q[:, :, 3] = 255; q[2:66, 2:79, :3] = 90; O = np.zeros_like(G)      # 铃在他手里要和挂着的一个颜色：反查每个颜色该画成什么
+    yx = [(y, x) for y in range(4, 64) for x in range(4, 76)]
+    for k in range(0, len(G), len(yx)):
+        n = G[k:k+len(yx)]
+        for (y, x), c in zip(yx, n): q[y, x, :3] = c
+        z = shine(q, X, Y-1, False, cam, area, 0., f'{area}/bie')[0]; O[k:k+len(n)] = [z[y, x, :3] for (y, x), _ in zip(yx, n)]
+    b = np.array(I.open(游 / 'art/newlook/junk/铜铃.png').convert('RGBA')); print({'#%02x%02x%02x' % tuple(c): ('#%02x%02x%02x' % tuple(G[j]), '→ #%02x%02x%02x' % tuple(O[j])) for c in np.unique(b[b[..., 3] > 0][:, :3], axis=0) for j in [np.abs((O-c)*(3, 4, 2)).sum(1).argmin()]}, O.max(0))

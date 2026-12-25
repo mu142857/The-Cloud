@@ -888,6 +888,7 @@ def dizzy(i):
 FLP = dict(lean=2, dy=2.2, sag=1, head=(45, 23.4), tilt=12, shut=2, legs=((32, 62, 0), (40.4, 62, 0)), near=((30, 27.6), (26.6, 39), (37, 43.4)), staff=(50, 7, 50, 63), far=((43, 27), (47.6, 36), (50, 34.4)))
 TOUCH = dict(lean=5, dy=1.6, head=(47, 28), tilt=16, shut=2, count=1, near=((29.6, 27.6), (38.4, 42.6), (54, 43.6)), far=((43, 27), (53, 39), (58, 36.4)), staff=BACKST, sway=-.8)
 BEAD = dict(lean=1.4, dy=.8, head=(43.6, 23.6), tilt=24, shut=2, near=((30, 27.6), (27, 40), (42.6, 46)), staff=(52, 6, 52, 63), far=((43, 27), (48, 35), (52, 33.4)))
+SCR = dict(lean=.8, dy=.5, head=(44.4, 22), tilt=16, shut=2, near=((30, 28), (20, 20), (34, 13.4)), sway=.4)
 DAZ = [ # 0 1 站着喘气　2 正脸　3 4 扭头看背后　5～8 惊觉、提杆、杵地、往前探　9～14 跑　15～22 走　23～27 捞　28 29 踉跄　30～35 发晕　36 37 站直　38～41 摸缸　42 43 数绳结　44 45 掉头（已经朝左）　46 47 耳朵一动　48 直起腰
     dict(), dict(dy=.8, sag=.4, head=(44, 20.8), near=((30, 27.6), (26.4, 38.8), (37, 41.8))), dict(front=1, dy=.4), dict(back=1), dict(back=1, dy=.8, sag=.4, head=(44, 20.8), near=((30, 27.6), (26.4, 38.8), (37, 41.8))),
     dict(lean=-2, dy=-.4, head=(42, 19.4), tilt=1, shut=3, near=((29, 27.6), (22.6, 36.6), (28, 44.6)), sway=1), dict(lean=-1, dy=-1, sag=-.4, head=(43, 18.6), tilt=2, shut=3, staff=(51, 3, 51, 57), far=((43, 27), (48, 33), (51, 27.6)), near=((29.4, 27.6), (23.6, 37), (30, 44.6))), dict(lean=1.4, dy=2.2, sag=1, head=(45, 22.4), tilt=9, staff=(52, 7, 52, 63), far=((43, 27), (48.6, 37), (52, 36)), near=((30, 27.6), (25.6, 39), (34, 44.6)), sway=-1), dict(lean=3.4, dy=1, head=(47, 21.4), tilt=9, staff=(55, 7, 53, 63), far=((43, 27), (50, 36), (54, 33.4)), near=((30, 27.6), (26, 38.6), (35, 44)))] \
@@ -898,7 +899,9 @@ DAZ = [ # 0 1 站着喘气　2 正脸　3 4 扭头看背后　5～8 惊觉、提
     dict(lean=2.4, dy=2, head=(45.6, 24), tilt=13, shut=2, staff=(53, 7, 53, 63), near=((30.6, 28), (31, 41), (43.6, 42)), far=((43.6, 27.6), (49, 37), (53, 34)), legs=((30, 62, 0), (42, 62, 0))), dict(lean=.6, dy=.6, head=(44.4, 20.8), tilt=7),
     TOUCH, dict(TOUCH, dy=1.2, head=(46.6, 27), tilt=14, near=((29.6, 27.6), (38, 41), (53.6, 39)), far=((43, 27), (52.6, 36.6), (58, 32.4)), sway=0), dict(TOUCH, dy=2.6, sag=.6, head=(48.4, 31), tilt=19, brow=1, near=((29.6, 27.6), (38.6, 44.6), (54.4, 48)), far=((43, 27), (53, 42), (58, 41)), sway=0), dict(TOUCH, dy=2.6, sag=.6, head=(47.6, 29.4), tilt=11, brow=1, near=((29.6, 27.6), (38.6, 44), (54, 46)), far=((43, 27), (53, 42), (58, 41)), sway=.6),
     BEAD, dict(BEAD, dy=1, head=(43.6, 24.2), tilt=25, shut=1, near=((30, 27.6), (27, 41), (43, 49.6)), sway=.8), dict(FLP, flip=1), dict(flip=1), dict(BEAD, ear=-38), dict(BEAD, ear=24, dy=.6),
-    dict(lean=1, dy=.6, head=(44.4, 21), tilt=14, near=((30, 27.6), (26.8, 39), (40, 43.4)), staff=(51.4, 6, 51.4, 63), far=((43, 27), (47.8, 34.8), (51.4, 33)))]
+    dict(lean=1, dy=.6, head=(44.4, 21), tilt=14, near=((30, 27.6), (26.8, 39), (40, 43.4)), staff=(51.4, 6, 51.4, 63), far=((43, 27), (47.8, 34.8), (51.4, 33))),
+    # 挠头 49 手抬起来 50 51 在耳朵后头抓 52 停住，歪着头想
+    dict(lean=.6, dy=.4, head=(44.4, 21.4), tilt=14, near=((30, 28), (20.6, 31), (28, 22))), dict(SCR), dict(SCR, near=((30, 28), (20, 21.6), (35.6, 17)), ear=22, tilt=18, dy=.9), dict(SCR, near=((30, 28), (20.4, 21), (34.4, 14.4)), tilt=4, head=(43.4, 20), shut=3, ear=-14)]
 # ═════ 绳姨：井口放绳子的，一只獾。前臂比腿还粗；一大盘绳子斜挎在身上，脖子上一块绿布
 BDG = ramp(70, .010, [.29, .39, .50, .60, .70, .79], 20); BWH = ramp(80, .012, [.60, .72, .83, .91, .96], 10); BDK = ramp(20, .012, [.17, .22, .30, .39, .48], 20); ROPE = ramp(80, .050, [.38, .50, .62, .73, .83], 12); GRN = ramp(130, .036, [.33, .41, .50, .59, .67], -24)
 def shen(p=None):
@@ -1099,6 +1102,7 @@ NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳�
     'run': dict(frames=list(range(31, 37)), loop=True, note='底下拽绳，跑回井口。每帧往前 4.6 像素'), 'turn': dict(frames=[37, 37, 38, 39], loop=False, note='先低头再转身。最后一帧已经朝左：放完再翻面')}),
  'daz': ('sand_sentry', '大个：粮水铺看缸的，一头老犀牛，拄着量水的木杆。眼神不好，缸得凑近了用手摸着数', {
     'turn': dict(frames=[2], loop=True, note='站岗掉头：只转头，身子不翻，接着放 idle_back 或 idle'),
+    'scratch': dict(frames=[49, 50, 51, 50, 51, 50, 52, 52, 52, 50, 51, 50, 49, 0], loop=False, note='少了一包：低头瞅着，抓耳朵后头，停下来想想，又抓。1.4 秒'),
     'about': dict(frames=[2, 3, 3, 44, 45], loop=False, note='整个人转过去：头先转到背后，身子再跟过去。最后一帧已经朝左，放完再翻面。站岗用不着，留给以后来回走'),
     'count': dict(frames=[38, 38, 38, 39, 39, 39, 38, 38, 38, 40, 40, 40, 40, 40, 41, 41, 40, 40, 41, 41, 39, 39, 39, 42, 42, 43, 43, 42, 42, 43, 43, 42, 46, 47, 46, 48, 48], loop=False, note='摸缸：慢慢摸上去，摸到浅的那口停住、皱眉、再摸一遍，再捏着腰上的绳结记数。摸和数的时候看不见人；耳朵一动（46 47），下一格直起腰，又看得见了。手在脚底往前 21 格，缸对准它')}),
  'chi': ('sand_clothseller', '尺叔：卖布的，一条尺蠖，量布靠自己的身子。一边叠布一边说话，不抓人', {
@@ -1134,6 +1138,7 @@ def out(n):
         w = Image.new('RGBA', (c*80, -(-len(C)//c)*68)); [w.paste(Image.fromarray(q[k]), (i % c*80, i//c*68)) for i, q in enumerate(C)]; w.save(f'{d}/{who}{suf}.png')
     J.pop('tops', None); J.update(_comment=J['_comment'].replace(J['_comment'].split(' ')[0], 'tools/beings/tou.py'), frame=[80, 68], anchor=[36, 63], count=len(C), note=note, eyes=[None]*len(C), look=[0]*len(C)); J['anims'].update(more)
     if who == 'sand_cong': J['rope'] = [ROPE_AT.get(i, '5_留下的') for i in range(len(C))]                    # 每一格配 9_老吊桥/件.json 里哪一拍的绳
+    if who == 'sand_junkman': J['pluck'] = J['anims']['grab']['frames'].index(19)                          # 从第几格起铃由图里画
     if who == 'sand_roper': J.update(walk=16, run=46)
     if who == 'sand_sentry':
         J['anims']['stunned'] = dict(frames=list(range(30, 36)), loop=True)                                  # 弹开、爬起来由 pack_sheets.py 接上，这里别接，不然接两遍

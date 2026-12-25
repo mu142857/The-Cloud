@@ -1,0 +1,89 @@
+{
+ "_comment": "tools/three_pack.py 生成，不要手改。写法看 scripts/touch.gd",
+ "id": "ganji",
+ "block": "sand_ganji",
+ "pic": "res://art/newlook/touch/ganji/图.png",
+ "props": "res://art/newlook/touch/ganji/",
+ "dust": false,
+ "rect": [
+  590,
+  294,
+  120,
+  160
+ ],
+ "soil": [
+  [
+   650,
+   "#8a5f49",
+   "#6b4438",
+   "#452a26"
+  ]
+ ],
+ "pics": {
+  "桥上的驮鞍": {
+   "cells": [
+    [
+     1,
+     1,
+     46,
+     27,
+     20,
+     27
+    ],
+    [
+     48,
+     1,
+     48,
+     27,
+     20,
+     27
+    ],
+    [
+     97,
+     1,
+     49,
+     28,
+     20,
+     28
+    ],
+    [
+     147,
+     1,
+     51,
+     29,
+     20,
+     29
+    ],
+    [
+     199,
+     1,
+     52,
+     29,
+     20,
+     29
+    ]
+   ],
+   "mid": 2,
+   "roll": 0,
+   "turns": 1,
+   "tight": 43,
+   "high": 28,
+   "stand": [
+    20,
+    28
+   ],
+   "shards": []
+  }
+ },
+ "things": [
+  {
+   "kind": "驮鞍",
+   "pic": "桥上的驮鞍",
+   "x": 650,
+   "y": 374,
+   "prop": "桥上的驮鞍",
+   "add": true,
+   "turns_to": "touch/三件/桥上的驮鞍_她变的"
+  }
+ ]
+}

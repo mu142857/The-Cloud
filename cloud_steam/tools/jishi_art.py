@@ -5,6 +5,7 @@
 import json
 from functools import lru_cache
 from pathlib import Path
+import moved
 import numpy as np
 from PIL import Image
 
@@ -32,7 +33,7 @@ def pic(blk, n):
     for q in (LATE / "桥底木" / ("抠好的" if ON else "") / f"{blk}_{n}.png", LATE / f"坡背土/{blk}_{n}.png"):
         if q.exists():
             assert n != "main" or f.stat().st_mtime < q.stat().st_mtime, f"{f} 比 {q} 新：先跑 云/tools/sand_town/沙漠房子/集市_坡背土.py，不然新改的会被旧底图盖回去"
-            f = q
+            f = moved.held(q)
     if not f.exists(): return None
     a = np.array(Image.open(f).convert("RGBA")); assert a.shape[:2] == RECT[blk][3:1:-1], f
     return a

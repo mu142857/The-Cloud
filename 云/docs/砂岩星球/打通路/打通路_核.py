@@ -5,22 +5,24 @@
 import collections, json, sys
 from pathlib import Path
 H = Path(__file__).resolve().parent; sys.path.insert(0, str(H))
-from 路 import N, E, G, D, M, L, STEAM, go
+from 路 import N, E, G, D, M, L, STEAM, SHUT, go
+MOST = .4                                                                  # 一处都没打通就走得到的，超过这么多算没堵严。作者定的：不许随便走通全图
 B = json.loads((H / "打通路.json").read_text()); LK = B["locks"]; SHIP = B["ship"]; GAME = "--游戏" in sys.argv
-shut, press = {}, {}                                                       # 游戏里：flag → 堵住的路、站在哪能打通
-for g in G["locks"]: shut.setdefault(g["requires"], []).append([g["a"], g["b"]])
+shut, press = {}, {}                                                       # 游戏里：flag → 堵住的路（路.py 从 sand_locks.json、后门和几堵墙算出来的）、站在哪能打通
+for c, f in SHUT.items():
+    if frozenset(c) not in {frozenset(q) for q in shut.get(f, [])}: shut.setdefault(f, []).append(list(c))
 for g in G["actions"]: press.setdefault(g["flag"], []).append(g["at"])
-door, sc = D["door"], D["scale"]; shut[door["flag"]], press[door["flag"]] = [[door["open_from"], door["shut_from"]]], [door["open_from"]]
-lock8 = next(l for l in LK if l["id"] == sc["flag"]); x0, y0, x1, y1 = sc["wall"]                      # 大秤是一堵墙：墙挡住的就是稿子里那几条，挡不住的不算
-across = lambda a, b: min(N[a][0], N[b][0]) <= x1 and max(N[a][0], N[b][0]) >= x0 and min(N[a][1], N[b][1]) < y1 + 60 and max(N[a][1], N[b][1]) > y0
-shut[sc["flag"]], press[sc["flag"]] = [c for c in lock8["cut"] if across(*c)], [D["tap"]["roof"]["at"], D["brake"]["at"]]
+door, sc = D["door"], D["scale"]; press[door["flag"]] = [door["open_from"]]; press[sc["flag"]] = [D["tap"]["roof"]["at"], D["brake"]["at"]]
+for l in LK:                                                               # 墙是大机器自己立的，没写站在哪按，照稿子
+    if l["id"] in shut and l["id"] not in press: press[l["id"]] = l["open_from"]
 READY = {"lg_sluice"}                                                      # 凉沟早就做好的一处，条件写在 sand_lg.json 和 lianggou.gd 里
 bad = []
 for l in LK:                                                               # 游戏和稿子对一对
     if l["id"] not in shut: continue
     # 两头焊在一起的同一点（旧土洞东）不用堵，稿子里算一条
     same = lambda c: abs(N[c[0]][0] - N[c[1]][0]) <= 12 and abs(N[c[0]][1] - N[c[1]][1]) <= 4
-    if {frozenset(c) for c in l["cut"] if not same(c)} != {frozenset(c) for c in shut[l["id"]]} or not set(press[l["id"]]) <= set(l["open_from"]): bad.append(f"{l['name']}：游戏里堵的路或者按的地方和稿子不一样")
+    wreck = lambda c: "残骸" in c[0] + c[1]                                # 倒了以后才有的，不算堵
+    if {frozenset(c) for c in l["cut"] if not same(c)} != {frozenset(c) for c in shut[l["id"]] if not wreck(c)} or not set(press[l["id"]]) <= set(l["open_from"]): bad.append(f"{l['name']}：游戏里堵的路或者按的地方和稿子不一样")
 if GAME:
     LK = [l | ({"cut": shut[l["id"]], "open_from": press[l["id"]]} if l["id"] in shut else {}) for l in LK if l["id"] in shut or l["id"] in READY]
     print("游戏里现在有的：", "、".join(l["name"] for l in LK)); print("还没做、现在不堵的：", "、".join(l["name"] for l in B["locks"] if l["id"] not in {q["id"] for q in LK} and l["id"] != "wet_wall"), "；湿印子那条路加上了，等能打开它的那个阀门")
@@ -67,7 +69,7 @@ while todo:                                         # 每一种「已经打通�
     if left and not nxt: stuck.append((sorted(s), "没事可做"))
     for x in nxt:
         if (t := s | {x}) not in seen: seen.add(t); todo.append(t)
-full = go(SHIP, ALL, CUT); print(f"五片一共 {len(N)} 个点；一处都没打通走得到 {len(go(SHIP, set(), CUT))} 个，全打通走得到 {len(full)} 个")
+full = go(SHIP, ALL, CUT); none = len(go(SHIP, set(), CUT)); print(f"五片一共 {len(N)} 个点；一处都没打通走得到 {none} 个（{100 * none // len(N)}%，不许超过 {MOST * 100:.0f}%），全打通走得到 {len(full)} 个"); bad += ["没堵严，一上来就走得到太多"] * (none > MOST * len(N))
 print("有时候回不了头、得接着往前走的地方：", "、".join(min(crowd[k]).split("/")[1] for k in oneway) or "没有")
 print(f"能出现的局面 {len(seen)} 种，卡死的 {len(stuck)} 种", *stuck[:3]); bad += ["会卡死"] * bool(stuck)
 # 被警察送到片外、被飞碟放下来的地方：离那儿最近的两个点，什么都没打通也得回得了飞船
@@ -97,4 +99,11 @@ for l in LK:
 for b_ in boss:
     s = next(s for s in sorted(seen, key=len) if b_ in ways[s]); print(name[b_], "清掉的当下多走得到", len(go(SHIP, s | {b_}, CUT)) - len(go(SHIP, s, CUT)), "个点")
 k = collections.Counter(l["kind"] for l in LK); print("\n堵法：", dict(k)); bad += ["一种堵法用太多"] * (max(k.values()) > 3)
+print("\n撞见它的时候，走到能打通它的地方要几秒（先什么都没打通；走不到的，写最少先打通哪几处、打通以后几秒）")
+for l in B["locks"]:
+    if l["id"] not in name: continue
+    d = go(l["see"], set(), CUT); at = [d[n] for n in l["open_from"] if n in d]; need = ()
+    if not at:
+        need = min((s for s in seen if l["id"] not in s and any(n in go(l["see"], s, CUT) for n in l["open_from"])), key=lambda s: (len(s), sorted(s)), default=()); d = go(l["see"], need, CUT); at = [d[n] for n in l["open_from"] if n in d]
+    print(f"{l['no']:>2} {l['name']}：{min(at):.0f} 秒" + (f"，先要 {'、'.join(name[x] for x in need)}" if need else "") if at else f"{l['no']:>2} {l['name']}：走不到")
 print("全部通过" if not bad else "没过：" + "、".join(bad)); sys.exit(bool(bad))

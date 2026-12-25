@@ -17,9 +17,9 @@ for b in M["blocks"] + L["blocks"]:
     for p in w["paths"]:
         if p.get("look") != "old": edge(n + p["a"], n + p["b"], long(p["points"], p["kind"]), p.get("requires", "")); LINES.append((n + p["a"], n + p["b"], [(q[0] + o[0], q[1] + o[1]) for q in p["points"]], 0))
     moves += [(n, m) for m in w.get("moves", []) if m.get("look") != "old"]
-for n, m in moves:
+for n, m in moves:                      # 跳、落：最少 0.7 秒；两头离得远的，落地以后还要跑过去
     a, b = (x if "/" in x else n + x for x in (m["a"], m["b"]))
-    if a in N and b in N: one(a, b, .7, m.get("requires", "")); LINES.append((a, b, [N[a], N[b]], 5))
+    if a in N and b in N: one(a, b, max(.7, abs(N[a][0] - N[b][0]) / RUN), m.get("requires", "")); LINES.append((a, b, [N[a], N[b]], 5))
 for g in M["bridges"] + L["bridges"]:
     if g.get("look") != "old": edge(g["a"], g["b"], long([N[g["a"]], N[g["b"]]], g["kind"]), g.get("requires", "")); LINES.append((g["a"], g["b"], g.get("points", [N[g["a"]], N[g["b"]]]), 0))
 for g in M["roads"]: edge(g["a"], g["b"], 1.5)
@@ -32,10 +32,11 @@ edge("sand_lg_di/码头东头", "sand_ji_s3/鼓楼筐口", 13)
 # 游戏里堵着的九处和多出来的路口（坑壁上的湿印子）：cloud_steam/tools/locks_make.py 出的
 G = json.loads((STEAM / "data/maps/sand_locks.json").read_text()); D = json.loads((STEAM / "data/drone.json").read_text())
 for g in G["roads"]: edge(g["a"], g["b"], 1.5, g.get("requires", ""))
-# 游戏里真有的墙。凡是 data/*.json 顶上又写了 flag 又写了 walls 的都算（大喝水的 drinker.json；以后大耳朵也这么写，这里不用改），加上大秤那一堵
+# 游戏里真有的墙。凡是 data/*.json 顶上又写了 flag 又写了 walls（好几堵）或者 wall（一堵）的都算：大喝水的 drinker.json、大耳朵 big_ear.json；写了 at 的是沟坐标，加上去才是镇坐标。再加大秤那一堵
 WALLS = [(D["scale"]["flag"], *D["scale"]["wall"])]
 for f in sorted((STEAM / "data").glob("*.json")):
-    if '"walls"' in (t := f.read_text()) and "flag" in (q := json.loads(t)): WALLS += [(q["flag"], *w) for w in q.get("walls", [])]
+    if '"wall' in (t := f.read_text()) and isinstance(q := json.loads(t), dict) and "flag" in q:
+        X, Y = q.get("at", (0, 0)); WALLS += [(q["flag"], w[0] + X, w[1] + Y, w[2] + X, w[3] + Y) for w in q.get("walls", []) + ([q["wall"]] if "wall" in q else [])]
 def hits(p, q, w, half):
     """从 p 走到 q，身子（高 40）会不会给这堵墙挡住。half：跳过去的要站得下半个身子"""
     x0, y0, x1, y1 = w; a, b = 0., 1.

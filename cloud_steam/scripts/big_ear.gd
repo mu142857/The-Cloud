@@ -8,14 +8,19 @@ extends Node2D
 ##   先拔塞子再推，空缸一路响，过水帘以前只能挑它朝上的时候推。缸空了，她走远了自己又满，卡不死。缸的位置不进存档，回来就在老地方。
 ## 它一往下爬就记 ear_gone（进存档）：半路退出的，回来已经扣住了。楼梯通了，藤能爬。
 ## 难不难：tools/big_ear_players.py 拿同一套规则试玩
-## 铜铃那种清法（老瘪那儿）、姥姥坐到楼梯上择菜，还没做。
+## 也能挂铃：从老瘪那儿弄来的铜铃挂在滴水底下，一滴响一声，它爬下来把铃一口含住，铃在它耳朵里一直响，别的什么也听不见了。记 ear_bell。
+##   挂的时候铃会乱响一阵，要趁它朝上听；朝下听着就一口气给吹掉，铃回到包里。它下来的那一刻才从包里扣掉，半路退出不会丢。
+## 声音是 tools/ear_sfx.py 合成的：朝下吸气低、闷，朝上高、亮，转头的时候音滑过去，不看也听得出朝哪边。远近在 _voice()。
+## 姥姥坐到楼梯上择菜，还没做。
 
 const DATA := "res://data/big_ear.json"
 const KIT := "res://art/newlook/big_ear/"
 const MS := 0.1
 const WATER: Array[Color] = [Color8(96, 140, 118), Color8(150, 184, 140), Color8(226, 232, 178)]
 const DUST: Array[Color] = [Color8(150, 128, 92), Color8(190, 168, 120)]
-const LAST: Array[String] = ["爬下来", "藤_爬的时候", "扣缸", "藤_荡回去"]      # 清掉的时候才用，大，缸推近了才读
+const BELL := "res://art/newlook/junk/铜铃.png"
+const CORD: Array[Color] = [Color8(142, 100, 62), Color8(214, 178, 118)]
+const LAST: Array[String] = ["爬下来", "藤_爬的时候", "扣缸", "含住铃", "藤_荡回去"]      # 清掉的时候才用，大，缸推近了才读
 const ROARS: Dictionary = {"ledge": "朝下", "pool": "水帘台", "home": "朝上"}
 
 var law: Node
@@ -51,6 +56,14 @@ var _cam: float = -1.0                   # 镜头归它几秒了
 var _cam_back: bool = false              # 她按过键了，还给她
 var _puffs: Array[Dictionary] = []       # 起的土：{at, t}
 var _mid: Vector2 = Vector2.INF
+var _end: String = "扣缸"                # 怎么收场：扣缸 / 含住铃
+var _bell: bool = false                  # 铃挂着
+var _hang: float = -1.0                  # 正在挂，几秒了
+var _shaken: bool = false                # 挂的时候被它听见了，这口气要把铃吹掉
+var _lost: float = -1.0                  # 铃被吹回她手里，飞了几秒
+var _swing: Vector2 = Vector2.ZERO       # 铃摆到哪，摆多快
+var _bell_pic: Texture2D
+var _voices: Array[Dictionary] = []      # 正响着的：{node, to 要到几成, k 现在几成, breath 是不是吸气}
 
 func build(l: Node) -> void:
 	law = l
@@ -70,11 +83,14 @@ func build(l: Node) -> void:
 	process_physics_priority = 12
 	_vat = {"x": float(all.vat.x), "full": true, "spill": 0.0, "ring": 0, "slide": -1.0}
 	gone = main.flag(str(all.flag))
+	if ResourceLoader.exists(BELL): _bell_pic = load(BELL)
 	if gone:
-		_act = "扣缸"
+		_end = "含住铃" if main.flag(str(all.bell.flag)) else "扣缸"
+		_act = _end
 		_t = 99.0
-		_vat.x = float(all.vat.under)
-		_vat.full = false
+		if _end == "扣缸":
+			_vat.x = float(all.vat.under)
+			_vat.full = false
 		_hang_vine()
 		return
 	_wall = StaticBody2D.new()
@@ -88,13 +104,14 @@ func build(l: Node) -> void:
 	cs.position = Vector2(float(w[0]) + float(w[2]), float(w[1]) + float(w[3])) / 2.0
 	_wall.add_child(cs)
 	add_child(_wall)
-	for q: Array in [["推", "west"], ["推", "east"], ["拔塞子", "plug"]]:
+	for q: Array in [["推", "west"], ["推", "east"], ["拔塞子", "plug"], ["挂铃", "bell"]]:
 		_keys.append({"at": "", "pos": Vector2.ZERO, "flag": str(all.flag), "kind": str(q[0]), "other": Vector2(INF, INF), "run": str(q[1]), "pic": {}, "pic_at": Vector2.ZERO, "by": self})
 
 func _exit_tree() -> void:
 	for a: Dictionary in _keys: area.actions.erase(a)
 	if is_instance_valid(main):
 		_stop_push()
+		_stop_hang()
 		_let_go()
 
 static func _v(a: Array) -> Vector2:
@@ -121,6 +138,14 @@ func _len(n: String) -> int:
 func _play(n: String, from: int = 0) -> void:
 	_act = n
 	_t = from * MS
+	match n:
+		"听_朝下": _breathe("ear_low")
+		"听_朝上": if _turns == 0: _breathe("ear_high")
+		"转上去": _breathe("ear_up")
+		"转下来": _breathe("ear_down")
+		"听见_朝下": _breathe("ear_sniff")
+		"含住铃", "扣缸": pass
+		_: _breathe("")
 
 func _roaring() -> bool:
 	return _act.begins_with("吼_")
@@ -162,28 +187,33 @@ func _next() -> void:
 			_drop = -1.0
 		"吼_朝上": _play("转下来", 3)
 		"吼_朝下", "吼_水帘台": _play("转上去")                        # 吹完就转上去：她爬起来正好有一段它听不见的时候
-		"爬下来": _play("扣缸")
+		"爬下来": if _end == "扣缸" or fposmod(_next_hit() - 2.0, float(all.vat.every)) < 0.05: _play(_end)      # 含住铃那段第 2 秒铃响一声，等水滴对上了再开始
 
 ## 缸底下一直响：爬下去。这一刻就记进存档，看不看完都算
 func _come() -> void:
 	_play("爬下来")
 	_stop_push()
 	for a: Dictionary in _keys: _show_key(a, false)
+	_stop_hang()
 	_cam = 0.0
 	_cam_back = false
+	if _bell:
+		_end = "含住铃"
+		law.eco.drop(str(all.bell.item), 1, true)
+		main.open_up(str(all.bell.flag))
 	main.open_up(str(all.flag))
 
 func _cue(was: int) -> void:
 	var now: int = mini(_frame(), _len(_act) - 1)
-	var book: Dictionary = all.climb_sfx if _act == "爬下来" else all.grab_sfx
+	var book: Dictionary = all.climb_sfx if _act == "爬下来" else all.grab_sfx if _act == "扣缸" else all.bell_sfx
 	for i: int in range(was + 1, now + 1):
-		if book.has(str(i)): law.sfx(str(book[str(i)]))
+		if book.has(str(i)): _voice(str(book[str(i)]))
 		var dust: Dictionary = all.dust[_act]
 		if dust.has(str(i)): _puffs.append({"at": _v(dust[str(i)]), "t": 0.0})
 		if _act == "爬下来" and i == 68 and is_instance_valid(_wall):                    # 尾巴也离开楼梯了，才走得过去
 			_wall.queue_free()
 			_wall = null
-	if _act == "扣缸" and now == _len(_act) - 1 and not gone:
+	if (_act == "扣缸" and now == _len(_act) - 1 or _act == "含住铃" and now >= int(all.bell.loop)) and not gone:
 		gone = true
 		_hang_vine()
 
@@ -275,7 +305,9 @@ func _catch() -> void:
 func _carry_her(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	if not _her.up:                                                  # 还在吸：站着站不稳
-		if _roaring() and _frame() < 11: return
+		if _roaring() and _frame() < 11:
+			if p.look.has_method("sucked"): p.look.sucked()          # 大衣和帽檐往它那边飘，一只手按帽子（look_hero.gd）
+			return
 		_her.up = true
 		_her.a = _feet()
 		p.carried = true
@@ -297,7 +329,7 @@ func _carry_her(dt: float) -> void:
 			_puffs.append({"at": b, "t": 0.0})
 		if rolls: p.look.tumbled()
 	p.look.tick(dt)
-	var up: bool = rolls and sat > float(all.early) and (p._held("left") or p._held("right"))      # 坐稳了，按方向键提前起来
+	var up: bool = rolls and sat > float(all.early) and (p._held("left") or p._held("right") or p._held("jump") or p._held("hide"))      # 坐起来了，按方向、跳、躲都能提前起来
 	if up or sat >= float(all.daze if rolls else all.plain): _let_go()
 
 func _let_go() -> void:
@@ -317,7 +349,16 @@ func why_not(_a: Dictionary) -> String:
 	return ""
 
 func run(what: String) -> bool:
-	if _leaving() or not _her.is_empty() or _hand != 0 or float(_vat.slide) >= 0.0: return false
+	if _leaving() or not _her.is_empty() or _hand != 0 or _hang >= 0.0 or float(_vat.slide) >= 0.0: return false
+	if what == "bell":
+		if _muffled():
+			law.sfx("pat")
+			main.open_up(str(all.bell.clear))
+			return true
+		_hang = 0.0
+		main.player.frozen = true
+		if main.player.look.has_method("hang_up"): main.player.look.hang_up(home + Vector2(float(all.bell.x), float(all.bell.y)))
+		return true
 	if what == "plug":
 		if not _vat.full: return false
 		_vat.full = false
@@ -353,11 +394,59 @@ func _push(dt: float) -> void:
 	p.position.x = home.x + x - _hand * float(v.beside)
 	p.velocity.x = _hand * speed if moved else 0.0
 	if not moved: return _stop_push()
+	if p.look.has_method("pushing"): p.look.pushing(_hand, speed)      # 压低身子顶着缸走（look_hero.gd）
 	if _vat.full: return
 	_clank -= dt
 	if _clank <= 0.0:
 		_clank = 0.35
 		law.sfx("clay_bell")
+
+# ---------------------------------------------------------------- 铃
+func _has_bell() -> bool:
+	return law.eco != null and law.eco.count(str(all.bell.item)) > 0
+
+## 手里只剩塞了布的那只
+func _muffled() -> bool:
+	return main.flag(str(all.bell.stuffed)) and not main.flag(str(all.bell.clear)) and law.eco.count(str(all.bell.item)) == 1
+
+func _stop_hang() -> void:
+	if _hang < 0.0: return
+	_hang = -1.0
+	main.player.frozen = false
+
+func _tick_bell(dt: float) -> void:
+	_swing.y += (-90.0 * _swing.x - 3.0 * _swing.y) * dt
+	_swing.x += _swing.y * dt
+	if _lost >= 0.0:
+		_lost += dt
+		if _lost > 0.45: _lost = -1.0
+	if _bell and not _leaving() and not _has_bell(): _bell = false      # 铃还算在包里，包里没了就没了
+	if _hang < 0.0: return
+	var was: float = _hang
+	_hang += dt
+	var at: float = float(all.bell.jingle)
+	if was < at and _hang >= at:
+		_bell = true
+		_swing.y = 40.0
+		_vat.ring = 0
+		_voice("ear_jingle")
+		if _hears("pool"):                                            # 正朝着下头听
+			_shaken = true
+			_roar("pool")
+	if _hang >= float(all.bell.sec): _stop_hang()
+
+## 风起来，铃被吹下来，回到她手里
+func _shake_off() -> void:
+	if not _shaken: return
+	_shaken = false
+	if not _bell: return
+	_bell = false
+	_lost = 0.0
+	_vat.ring = 0
+	_voice("ear_jingle")
+
+func _taken() -> bool:                                               # 铃已经在它嘴里了
+	return _end == "含住铃" and _act == "含住铃" and (gone or _frame() >= int(all.bell.taken))
 
 func _drip_t() -> float:
 	return fposmod(main.clock, float(all.vat.every))
@@ -371,6 +460,34 @@ func _under() -> bool:
 static func _fall(h: float) -> float:                               # 掉 h 像素要几秒
 	return sqrt(2.0 * h / 700.0)
 
+## 水滴打在哪个高度：铃、缸沿、地上
+func _drip_y() -> float:
+	if _bell or _end == "含住铃": return float(all.bell.y)
+	return _vat_top() if _under() else float(all.vat.y)
+
+## 还有几秒下一滴打到
+func _next_hit() -> float:
+	var every: float = float(all.vat.every)
+	return every - fposmod(main.clock - _fall(_drip_y() - float(all.vat.top)), every)
+
+## 这一帧有一滴打下来了
+func _fell() -> bool:
+	var n: int = floori((main.clock - _fall(_drip_y() - float(all.vat.top))) / float(all.vat.every))
+	var yes: bool = n != _beat
+	_beat = n
+	return yes
+
+## 它下来的路上、含住以后，水还在滴
+func _keep_ringing() -> void:
+	if not _fell(): return
+	if _end == "扣缸":
+		if _act == "爬下来" or _frame() < 8: law.sfx("clay_bell")
+		return
+	if _taken(): _voice("ear_bell_in", -5.0)
+	else:
+		_swing.y += 14.0
+		_voice("ear_bell")
+
 func _tick_vat(dt: float) -> void:
 	_vat.spill = maxf(float(_vat.spill) - dt, 0.0)
 	if float(_vat.slide) >= 0.0:
@@ -378,10 +495,14 @@ func _tick_vat(dt: float) -> void:
 		if _vat.x == _vat.slide: _vat.slide = -1.0
 	var far: bool = absf(_mid.x - float(_vat.x)) > float(all.vat.fill) or absf(_mid.y - float(all.vat.y)) > float(all.vat.fill)
 	if far and not _vat.full and int(_vat.ring) == 0: _vat.full = true
-	var hit: float = _fall(_vat_top() - float(all.vat.top))
-	var n: int = floori((main.clock - hit) / float(all.vat.every))
-	var fell: bool = n != _beat
-	_beat = n
+	var fell: bool = _fell()
+	if _bell:
+		if not fell or _shaken or _hang >= 0.0: return
+		_vat.ring = int(_vat.ring) + 1
+		_swing.y += 14.0
+		_voice("ear_bell")
+		_other()
+		return
 	if not _under() or _vat.full or _hand != 0:
 		_vat.ring = 0
 		return
@@ -391,7 +512,7 @@ func _tick_vat(dt: float) -> void:
 	_other()                                                         # 朝上听着的听不见，转下来再说
 
 func _show_keys() -> void:
-	var on: bool = not _leaving() and _her.is_empty() and _hand == 0 and float(_vat.slide) < 0.0 and not main.busy
+	var on: bool = not _leaving() and _her.is_empty() and _hand == 0 and _hang < 0.0 and float(_vat.slide) < 0.0 and not main.busy
 	var v: Dictionary = all.vat
 	var y: float = float(v.y)
 	var x: float = _vat.x
@@ -402,6 +523,10 @@ func _show_keys() -> void:
 	_show_key(_keys[0], on and x > float(v.min) + 1.0)
 	_show_key(_keys[1], on and x < float(v.max) - 1.0)
 	_show_key(_keys[2], on and _vat.full)
+	_keys[3].pos = home + Vector2(float(all.bell.x), y)
+	var ring_: bool = on and not _bell and _lost < 0.0 and int(_vat.ring) == 0 and _has_bell()
+	if ring_: _keys[3].kind = "抽掉布" if _muffled() else "挂铃"
+	_show_key(_keys[3], ring_)
 
 # ================================================================ 镜头
 ## 镜头挪开多少（law.gd 每帧来问，它那边有弹簧，这里给的是要去的地方）
@@ -433,29 +558,37 @@ func _physics_process(dt: float) -> void:
 		_wind += dt
 		if int(_wind / MS) >= _len("风_%s_人后头" % _wind_of): _wind = -1.0
 	if not _her.is_empty(): _carry_her(dt)
-	if gone: return
+	_tick_voices(dt)
+	if gone:
+		if visible and _end == "含住铃": _keep_ringing()
+		return
 	_mid = area.origin + main.VIEW / 2.0 - home
 	if not visible and not _leaving():                                # 她走远了：停在原地，回来接着听
 		_stop_push()
+		_stop_hang()
 		_tick_vat(dt)
 		return
 	var was: int = _frame()
 	_t += dt
 	if _leaving():
 		_tick_cam(dt)
-		_vat.x = move_toward(float(_vat.x), float(all.vat.under), 4.0 * dt)      # 图里扣的那只正好在水滴底下，差几像素慢慢挪正
+		_tick_bell(dt)
+		_keep_ringing()
+		if _end == "扣缸": _vat.x = move_toward(float(_vat.x), float(all.vat.under), 4.0 * dt)      # 图里扣的那只正好在水滴底下，差几像素慢慢挪正
 		_vat.spill = maxf(float(_vat.spill) - dt, 0.0)
 		_cue(was if was > 0 or _t > dt else -1)
 		_next()
 		return
 	if _hand != 0: _push(dt)
+	_tick_bell(dt)
 	_tick_vat(dt)
 	_teach(dt)
 	if _roaring():
 		if was < 6 and _frame() >= 6:
 			_wind = 0.0
 			_wind_of = str(ROARS[_where])
-		if was < 11 and _frame() >= 11: law.sfx("nav_alert")
+			_voice("ear_roar", 6.0)
+		if was < 11 and _frame() >= 11: _shake_off()
 		_catch()
 	else: _listen(dt)
 	_next()
@@ -477,6 +610,42 @@ func _teach(dt: float) -> void:
 		_other()
 	if _drop > hit + 0.4: _drop = -1.0
 
+# ================================================================ 它的声音
+## 她离它多远，几分贝。远了听不见
+func _db() -> float:
+	var q: Dictionary = all.voice
+	var d: float = _feet().distance_to(_v(q.at))
+	if d > float(q.far): return -80.0
+	return lerpf(float(q.db), float(q.faint), clampf((d - float(q.near)) / (float(q.far) - float(q.near)), 0.0, 1.0))
+
+func _voice(n: String, more: float = 0.0, breath: bool = false) -> void:
+	if not n.begins_with("ear_"):
+		law.sfx(n)
+		return
+	var path: String = "res://audio/sfx/%s.wav" % n
+	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path) or _db() <= -80.0: return
+	var a: AudioStreamPlayer = AudioStreamPlayer.new()
+	a.stream = load(path)
+	a.volume_db = _db() + more
+	add_child(a)
+	a.play()
+	_voices.append({"node": a, "more": more, "k": 1.0, "to": 1.0, "breath": breath})
+
+## 换一口气：上一口慢慢收掉，新的接着起来。"" = 只收
+func _breathe(n: String) -> void:
+	for u: Dictionary in _voices: if u.breath: u.to = 0.0
+	if n != "" and visible: _voice(n, 0.0, true)
+
+func _tick_voices(dt: float) -> void:
+	if _voices.is_empty(): return
+	var db: float = _db()
+	for u: Dictionary in _voices:
+		var a: AudioStreamPlayer = u.node
+		u.k = move_toward(float(u.k), float(u.to), dt / 0.2)
+		a.volume_db = db + float(u.more) + linear_to_db(maxf(float(u.k), 0.0001))
+		if u.k <= 0.0 or not a.playing: a.queue_free()
+	_voices = _voices.filter(func(u: Dictionary) -> bool: return not u.node.is_queued_for_deletion())
+
 # ================================================================ 画
 func _process(_dt: float) -> void:
 	var mid: Vector2 = area.origin + main.VIEW / 2.0 - home
@@ -494,7 +663,7 @@ func _fetch(far: float) -> void:
 		return
 	if far > 1200.0: return
 	for n: String in _clips:
-		var want: bool = (n in ["扣缸", "藤_荡回去"]) if gone else (not n in LAST or _leaving() or float(_vat.x) < 1250.0 or not _vat.full)
+		var want: bool = (n == _end or n == "藤_荡回去") if gone else (not n in LAST or _leaving() or (_has_bell() if n == "含住铃" else float(_vat.x) < 1250.0 or not _vat.full or n != "扣缸" and _has_bell()))
 		if not want:
 			if gone: _pics.erase(n)
 			continue
@@ -519,19 +688,27 @@ func _put(n: String, i: int, on: CanvasItem = null, shift: Vector2 = Vector2.ZER
 func _draw_fore() -> void:
 	if _wind >= 0.0: _put("风_%s_人前头" % _wind_of, int(_wind / MS), _fore)
 	for u: Dictionary in _puffs: _puff(u)
+	if _lost >= 0.0 and _bell_pic != null:                            # 吹下来的铃，落回她手里
+		var k: float = clampf(_lost / 0.45, 0.0, 1.0)
+		var a: Vector2 = Vector2(float(all.bell.x) - 5.0, float(all.bell.y))
+		_fore.draw_texture(_bell_pic, (a.lerp(_feet() + Vector2(-5, -26), k) + Vector2(0, -14.0 * sin(PI * k))).round())
 
 func _draw() -> void:
 	var i: int = _frame()
-	if not gone and (_act != "扣缸" or i < 8): _draw_vat()
+	if _end == "含住铃" or not gone and (_act != "扣缸" or i < 8): _draw_vat()
+	if not (_end == "扣缸" and (_act == "扣缸" and i >= 8 or gone)): _draw_drop(float(all.vat.under), float(all.vat.top), _drip_y(), _drip_t())
+	if _bell and not _taken(): _draw_bell(float(all.bell.y))
 	if _act == "爬下来": _put("藤_爬的时候", i)
-	elif _act == "扣缸": _put("藤_荡回去", i)
+	elif _act in ["扣缸", "含住铃"]: _put("藤_荡回去", i)
 	else: _put("藤_没压着", int(main.clock / MS) % _len("藤_没压着"))
 	if _act == "爬下来":
 		for j in _kit.tread[mini(i, _len(_act) - 1)]: _put("踏板_压弯", int(j))
-	elif _act != "扣缸":
+	elif not _act in ["扣缸", "含住铃"]:
 		for j: int in range(2, 12): _put("踏板_压弯", j)
 	if _wind >= 0.0: _put("风_%s_人后头" % _wind_of, int(_wind / MS))
+	if _act == "含住铃" and i >= int(all.bell.loop): i = int(all.bell.loop) + int(fposmod(-_next_hit(), float(all.vat.every)) / MS + 0.001) % 12
 	_put(_act, i)
+	if _taken(): _draw_cord(float(all.bell.mouth), 0.0)
 	if not _leaving() and _drop >= 0.0: _draw_drop(float(all.drip.x), float(all.drip.top), float(all.drip.y), _drop)
 
 func _draw_vat() -> void:
@@ -545,7 +722,17 @@ func _draw_vat() -> void:
 			if y > float(v.y): break
 			draw_rect(Rect2(x + 11.0 + roundf(j * (0.4 + 0.8 * k)), roundf(y), 2, 1 if k < 0.4 else 2), WATER[2 if (j + int(main.clock * 20.0)) % 5 == 0 else 1])
 		draw_rect(Rect2(x + 12.0, float(v.y) - 1.0, roundf(8.0 + 22.0 * minf((1.0 - k) * 2.0, 1.0)), 1), WATER[1])
-	_draw_drop(float(v.under), float(v.top), _vat_top() if _under() else float(v.y), _drip_t())
+
+## 绳子从崖沿垂到 y，底下偏出去 off
+func _draw_cord(y: float, off: float) -> void:
+	var top: float = float(all.bell.top)
+	var n: int = int(y - top)
+	for j: int in n: draw_rect(Rect2(float(all.bell.x) + roundf(off * pow(float(j) / n, 1.4)), top + j, 1, 1), CORD[0 if j % 4 == 0 else 1])
+
+func _draw_bell(y: float) -> void:
+	var off: float = clampf(_swing.x, -5.0, 5.0)
+	_draw_cord(y, off)
+	if _bell_pic != null: draw_texture(_bell_pic, Vector2(float(all.bell.x) - 5.0 + roundf(off), y))
 
 ## 一滴水从 top 掉到 y，溅两点
 func _draw_drop(x: float, top: float, y: float, t: float) -> void:

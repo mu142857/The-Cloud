@@ -6,11 +6,12 @@ import 六刻 as S, 重放洞 as D
 import numpy as np
 from PIL import Image
 def 她(c, f):
-    b = S.E.g["Body"](); b.ground_x = -200; b.ground = S.GL([1.] * 401); b.facing = -1 if f else 1; b.put(S.V2(0, 0)); b.narrow = .7 if c else 1.
+    b = S.E.g["Body"](); b.ground_x = -200; b.ground = S.GL([1.] * 401); b.facing = -1 if f else 1; b.put(S.V2(0, 0))
     for _ in range(30): b.tuck = -float(S.SQUASH[c]); b.walk(1 / 60, S.V2(0, 0), 0., 0, False)
-    return S.draw_her(dict(body=b, i=c, drop=0, anim=0., touch=False)).astype(np.uint8)
+    return S.draw_her(dict(body=b, i=c, anim=0., touch=False)).astype(np.uint8)
 _m = {}
-def 她_(c, f):
+def 她_(c, f, 高):
+    c = S.stoop(高) if c else 0      # 洞口多高就弯到多高
     if (c, f) not in _m: _m[c, f] = 她(c, f)
     return _m[c, f]
 def 贴图(a, t, x, y, cam, f, mul):

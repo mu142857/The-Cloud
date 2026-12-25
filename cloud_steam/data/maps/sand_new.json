@@ -22,11 +22,11 @@
     "瓦匠家靠墙的长梯": {"at": [1015, 251], "fades": "yan"},
     "小职员的桌子": {"lit": "mian"},
     "小职员的凳子": {"lit": "mian"},
-    "粮袋堆中": {"mimic": false}
+    "粮袋堆中": {"mimic": false}, "屋里的水缸": {"turns_to": "jar_her/水缸_她变的"}
    },
-   "more": [{"after": "屋里的水缸", "id": "水缸_粮袋前", "at": [703, 151], "zone": "indoor", "carry": false, "house": "liang"},
-    {"after": "水缸_粮袋前", "id": "水缸_矮胖", "at": [749, 154], "zone": "indoor", "carry": false, "house": "liang"},
-    {"after": "水缸_矮胖", "id": "水缸_细高", "at": [776, 149], "zone": "indoor", "carry": false, "house": "liang"}],
+   "more": [{"after": "屋里的水缸", "id": "水缸_粮袋前", "turns_to": "jar_her/水缸_她变的", "at": [703, 151], "zone": "indoor", "carry": false, "house": "liang"},
+    {"after": "水缸_粮袋前", "id": "水缸_矮胖", "turns_to": "jar_her/水缸_她变的", "at": [749, 154], "zone": "indoor", "carry": false, "house": "liang"},
+    {"after": "水缸_矮胖", "id": "水缸_细高", "turns_to": "jar_her/水缸_她变的", "at": [776, 149], "zone": "indoor", "carry": false, "house": "liang"}],
    "nodes": {
     "缸婆檐左": [26, 325], "缸婆檐右": [170, 325],
     "面铺檐左": [222, 311], "面铺檐右": [437, 311],
@@ -134,7 +134,8 @@
     "岔渠边的木板": {"at": [643, 211]},
     "洞里的破罐": {"at": [1138, 202]},
     "水塘边的石头": {"at": [1063, 295]}
-   }
+   },
+   "more": [{"after": "水塘边的石头", "id": "岔渠底_罐口", "at": [736, 316], "zone": "under", "carry": false, "mimic": false}]
   },
   "sand_qu_x4": {
    "props": {

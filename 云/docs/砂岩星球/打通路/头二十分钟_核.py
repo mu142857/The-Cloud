@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""第一次玩的人头二十分钟：两条走法，一站一站算赶路几秒，挑出太久没事做的地方。python3 -B 打通路/头二十分钟_核.py
+路和堵着的地方读游戏里现在的（路.py）。赶路照跑 150 算，再乘 SLOW：第一次来的人会停下来看，这个倍数和每件事做几秒都是估的，没有人试过。
+只算「要动手的」：躲、按、推、偷、换。路过看见的人和风景不算，另外列。"""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from 路 import SHUT, go
+SLOW, MOST = 1.6, 40
+# 走到哪一点｜做什么｜大约几秒｜做完多了哪个 flag
+EAST = [("sand_zhenxi/飞船", "出飞船", 0, ""),
+ ("sand_zhenxi/车马店口", "躲第一只飞碟（陶瓦镇的）", 20, ""),
+ ("sand_huaishu/大台阶脚", "看见坯堵着大台阶", 5, ""),
+ ("sand_huaishu/大台阶顶", "从屋顶绕上来，抽楔子，坯滑下去", 15, "goods_stairs"),
+ ("sand_huaishu/粮水铺门口", "粮水铺：趁大个弯腰摸缸，拿干粮", 40, ""),
+ ("sand_yaopo/凉了的窑门口", "钻凉了的窑", 5, ""),
+ ("sand_tukeng/坑里洞口", "土坑里抽断木头，土滑开", 20, "old_tunnel"),
+ ("sand_ganji/沟西沿", "赶集路躲飞碟，捡桥底的罐子", 60, ""),
+ ("sand_ji_s1/水铺梯脚", "看大秤过秤，拿罐子换水嘴把手", 75, ""),
+ ("sand_ji_s1/水铺檐右", "上屋顶装把手、拧开，大秤摔下来", 25, "ji_scale_gone"),
+ ("sand_ji_s1/活板一", "掀活板，桥上桥下通了", 10, "hatch"),
+ ("sand_ji_s2/糖铺门口", "躲西街的飞碟", 25, ""),
+ ("sand_ji_s2/活板二", "卖罐子的、卖布的：看准了偷，或者买", 80, ""),
+ ("sand_ji_s3/鼓楼踏脚", "爬鼓楼，躲东街的飞碟", 40, ""),
+ ("sand_ji_x3/下货台上", "拉绳结，粮包落下来", 10, "goods_lift"),
+ ("sand_ji_s4/粮行门口", "骑粮袋，躲粮行街的飞碟，偷一把菜", 90, ""),
+ ("sand_ji_x2/窖水路口", "下水井，拔门闩，出来是自己镇子底下", 15, "ji_cellar_open"),
+ ("sand_zhenxi/飞船", "回到飞船", 0, "")]
+DOWN = [("sand_zhenxi/飞船", "出飞船", 0, ""),
+ ("sand_zhenxi/车马店口", "躲第一只飞碟（陶瓦镇的）", 20, ""),
+ ("sand_zhenxi/绳梯脚", "看见头顶一卷绳梯", 5, ""),
+ ("sand_qu_x1/短井脚", "看见梯子只到一半", 5, ""),
+ ("sand_qu_x2/深井脚", "底下那只小耳朵：趁吼声跑", 35, ""),
+ ("sand_qu_x3/旧渠东头", "上面那只小耳朵：趁吼声跑", 25, ""),
+ ("sand_qu_s2/深井口", "推开桌子，井盖开了；绳姨坐在泥袋上，拿不走", 30, "well_lid"),
+ ("sand_qu_s4/塌井西沿", "看大喝水的喘气，抢滤网", 60, "pump_gone"),
+ ("sand_lg_yao/水帘台梯脚", "出洞看见凉沟；被大耳朵吹下来，推缸，等它套住", 120, "ear_gone"),
+ ("sand_lg_yao/沟底梯口", "把沟底的梯子放下去", 10, "gully_ladder"),
+ ("sand_lg_kou/葱家门口", "叫葱爷放桥", 15, "top_bridge"),
+ ("sand_lg_kou/吊桥西头", "葡萄桥：跟在滑子背后", 30, ""),
+ ("sand_lg_di/码头东头", "坐吊篮下去", 25, ""),
+ ("sand_ji_s1/桥头岔", "从背后松闸绳，大秤摔下来", 15, "ji_scale_gone"),
+ ("sand_ganji/沟西沿", "从东往西躲赶集路的飞碟", 40, ""),
+ ("sand_tukeng/坑里洞口", "土坑里抽断木头，土滑开", 20, "old_tunnel"),
+ ("sand_huaishu/大台阶顶", "抽楔子，坯滑下去", 15, "goods_stairs"),
+ ("sand_zhenxi/飞船", "回到飞船", 0, "")]
+for name, walk in (("往东走", EAST), ("往地下走", DOWN)):
+    t, have, here, idle, long = 0., set(), walk[0][0], 0., []; last = here
+    print(f"\n{name}")
+    for at, what, sec, flag in walk:
+        d = go(here, have, SHUT).get(at)
+        if d is None: sys.exit(f"{here} 走不到 {at}，前面打通了 {have}")
+        d *= SLOW; t += d; idle += d
+        print(f"  {int(t // 60):>2} 分 {int(t % 60):02d} 秒｜路上 {d:3.0f} 秒｜{at.split('/')[1]}｜{what}（约 {sec} 秒）" + ("　← 太久没事做" if idle > MOST else ""))
+        if idle > MOST: long.append(f"{last.split('/')[1]} → {at.split('/')[1]} {idle:.0f} 秒")
+        if what.startswith("看见"): idle += sec                                # 只是看见，手上没事，接着算
+        else: idle, last = 0., at
+        t += sec; here = at; have |= {flag} - {""}
+    print(f"  一共约 {t / 60:.0f} 分钟；超过 {MOST} 秒没事做的：", "；".join(long) or "没有")

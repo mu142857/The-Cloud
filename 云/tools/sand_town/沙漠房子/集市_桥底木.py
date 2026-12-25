@@ -108,6 +108,34 @@ def 石脚(x,y,seed):
         for i,(dx,s) in enumerate(((-9,5.2),(9,6.),(-3,4.),(4,3.6))):
             a,b=x+dx+r.uniform(-1,1),y-s*.45; p=np.hypot((B.X-a)/s,(B.Y-b)/(s*.72))+.13*wave(np.arctan2(B.Y-b,B.X-a)*6,5,seed+i); m=p<1; L(B,m,.40+.05*(B.Y<b)-.06*(B.X>a+s*.35)+.02*bn(B.X,B.Y,4,4,seed+i),STONE,0); L(B,m&~np.roll(m,1,0),.55,STONE,0)
     return (x-20,y-13,x+21,y+6),f
+# 高柱的下半截（第四轮 8）：原来一根细杆从地上直顶出屏幕。现在矮处绑一根帮柱，隔一段扎一道绳，脚边斜着顶一两根撑木，塞石头。
+# (柱 x, 粗, 帮柱在哪边, 帮柱多高, [(撑脚离柱多远, 顶在多高)], 扎绳的高度, 挂什么)。高度都从地面往上量。横木一根不加：看着像能站，其实站不住
+高柱=((8800,7,1,118,((38,74),),(24,63,107),''),(8918,6,-1,0,(),(128,),''),(9112,7,-1,96,(),(82,),'绳盘'),(9402,7,-1,132,((-41,88),),(22,71,121),'绳盘'),(9566,6,1,104,((-31,58),(43,97)),(41,92),''),(9668,7,-1,141,((-37,79),),(30,96,132),'草捆'),
+    (9930,7,1,112,(),(30,70,103),''),(10060,6,-1,126,((-36,81),),(27,66,117),'草捆'),(10545,6,-1,0,(),(60,150),''),(10944,8,-1,124,((-44,91),),(26,72,114),'绳盘'),(11150,8,1,109,((41,76),),(33,99),''),(11258,6,-1,131,((-33,64),(29,99)),(48,120),''))
+def 木段(a,l,大=False):
+    x0,y0,x1,y1,w,sd=a
+    def f(B): u,v,n=斜(B,a); m=(u>=0)&(u<=n)&(np.abs(v+.4*wave(u,37,sd))<w/2)&~(((u<1.2)|(u>n-1.2))&(np.abs(v)>w/2-1.2)); L(B,m,料(u,v,w,n,sd,l,大)-.05*np.clip((9-u)/9,0,1),WOOD,0)
+    return (min(x0,x1)-w-3,min(y0,y1)-w-3,max(x0,x1)+w+4,max(y0,y1)+w+4),f
+def 绳盘(x,y,sd):
+    """挂在木橛上的一盘旧绳，三圈，垂得一头长。"""
+    def f(B):
+        X,Y=B.X,B.Y
+        for i,(rx,ry) in enumerate(((6.4,11.5),(5.,9.6),(3.6,7.6))): c=y+ry; d=np.hypot((X-x-.6*i)/rx,(Y-c)/ry); m=np.abs(d-1)*min(rx,ry)<1.05; L(B,m,.50-.07*i-.09*(X>x+1)*(Y>c)+.05*(Y<y+3),麻,0)
+        m=(np.abs(X-x)<2.1)&(Y>=y+3)&(Y<y+9); L(B,m,np.where((Y-y).astype(int)%2==0,.55,.42),麻,0); m=(np.abs(X-x)<=1.5)&(Y>=y-1)&(Y<y+2); L(B,m,np.where(Y<y,.52,.30),WOOD,0)
+    return (x-12,y-4,x+13,y+30),f
+def 草捆(x,y,sd):
+    """一捆草料绑在柱上，牲口够不着；中间勒一道，两头散开。"""
+    def f(B):
+        X,Y=B.X,B.Y; t=(Y-y)/27; w=5.2+4.6*np.abs(t-.46)**1.2*2+.9*wave(X,3,sd); c=x+1.4*(t-.5)*3; m=(t>=.04*np.abs(wave(X,3,sd+1)))&(t<=1-.16*np.abs(wave(X,2.6,sd+2)))&(np.abs(X-c)<w); z=.44+.06*wave(X+(Y-y)*.12*np.sign(X-c),2.7,sd+3)-.07*(X>c+w*.35)+.07*(X<c-w*.55)-.05*(t>.8); L(B,m,z,麻,0)
+        q=m&(np.abs(t-.46)<.075); L(B,q,np.where(t<.46,.60,.36),麻,0)
+    return (x-15,y-3,x+16,y+32),f
+def 立柱(G):
+    for i,(x,w,边,高,撑们,扎,物) in enumerate(高柱):
+        sd=2100+i*17; g=lambda q: float(ground(np.array([float(q)]))[0]); f=g(x)
+        for j,(dx,h) in enumerate(撑们): G.盖(*木段((x+dx,g(x+dx)+1,x+(2 if dx>0 else -2),f-h,5,sd+j),.33)); G.盖(*石脚(x+dx,g(x+dx)+1,sd+j)); G.盖(*绳扎(x,f-h-3,w+3,3,sd+j,-.22 if dx>0 else .22,j%2,1))
+        if 高: c=x+边*(w/2+1.6); G.盖(*木段((c+边*.8,g(c)+1,c,f-高,4,sd+5),.315)); G.盖(*石脚(x-边*3,f+1,sd+6))
+        for j,h in enumerate(扎): G.盖(*绳扎(x+(边*2.2 if h<高 else 0),f-h,w+(5 if h<高 else 1),(3,2,4)[(i+j)%3],sd+8+j,.08*(1 if j%2 else -1),(i+j)%2))
+        if 物: G.盖(*{'绳盘':绳盘,'草捆':草捆}[物](x+边*2.,f-(扎[-1]-16 if 物=='绳盘' else 高-20),sd))
 def 画(A):
     O=听(); G=图(A); 柱={}
     for k,a,w in O:
@@ -141,8 +169,12 @@ def 画(A):
         if k in('steps','ramp'):
             P=sorted(a[0]); sd=a[2] if k=='steps' else a[1]; o=10.5 if k=='steps' else 8.5; q=(P[0][0],P[0][1]+o,P[1][0],P[1][1]+o,7); n=math.hypot(q[2]-q[0],q[3]-q[1])
             for t in [6 if k=='steps' or P[0][1]<P[1][1] else 22,n-6]+([n*.36,n*.68] if n>150 else [n*.52] if n>90 else []): G.盖(*铁箍(q,t,3,sd+int(t),0))
+    
+    if '高柱' in sys.argv: 立柱(G)
     return G.A
 def 主():
+    global 出夹
+    if '高柱' in sys.argv: 出夹=出夹.parent/'桥底木_高柱'
     for 名,路,到 in (('',lambda k:原夹/k/'lower.png',出夹),('抠好的',lambda k:抠夹/f'{k}_lower.png',出夹/'抠好的')):
         到.mkdir(parents=True,exist_ok=True); 旧=拼(路); A=画(旧.copy()); print(名 or '原稿','换了',int((A!=旧).any(-1).sum()),'格，多出来',int(((A[...,3]>0)&(旧[...,3]==0)).sum()),'半透明',int(((A[...,3]>0)&(A[...,3]<255)).sum()))
         for k in 块:

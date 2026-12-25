@@ -292,6 +292,8 @@ func _beam(id: String, sheet: String, file: String, move: Vector2) -> ColorRect:
 	n.material = _new(BEAM)
 	_push_to(n.material, {"light": load(PICS + file + ".png"), "motes": load(PICS + "motes.png"), "home": home, "box": Vector4(r[0] + move.x, r[1] + move.y, r[2], r[3]),
 		"grain": _rgb(spec["光柱"]["粒"]), "daylight": _v(now["柱光"]), "slant": float(book["块"][id].get("灰斜", 0.52)), "power": 1.0})
+	var s: Array = book["块"][id].get("晃", [])          # 慢慢晃的那一框：左上、宽高
+	if s: n.material.set_shader_parameter("drift", Vector4(s[0] + move.x, s[1] + move.y, s[2], s[3]))
 	add_child(n)
 	return n
 
@@ -533,7 +535,7 @@ func _process(dt: float) -> void:
 	for w in _walls:
 		var a: float = w.modulate.a if w.visible else 0.0
 		_walls[w].visible = a > 0.0 and float(now["夜"]) > 0.0
-		if _walls[w].visible: _push_to(_walls[w].material, {"wall_a": a, "clock": _clock, "hole": w.get_meta("hole", Vector4())})
+		if _walls[w].visible: _push_to(_walls[w].material, {"wall_a": a, "clock": _clock, "hole": w.get_meta("hole", Vector4()), "part": w.get_meta("part", Vector2())})
 	stats.us = Time.get_ticks_usec() - t
 
 ## 镜头照天的规矩算在哪：[左上角, 是不是暗渠那间]。背景画到头就不再挪了
