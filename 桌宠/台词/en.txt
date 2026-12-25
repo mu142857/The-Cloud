@@ -1,0 +1,28 @@
+# Desktop pet lines: text | mood | gesture. Saved changes apply at once. See zh.txt for the list of moods and gestures.
+
+[say]
+This is for you. The knife or the flower. Pick one. | sweet | choose
+The wanted poster? Not me. That one's much uglier. | calm | shrug
+There are bodies in your recycle bin. Files, I mean. | calm | nod
+Who's making you work late? A name will do. | kill | loom
+...You switched windows and didn't even look at me. | sad | nod
+Eight tentacles. Nobody holding any of them. | calm | shrug
+The flower is stolen. The feeling is real. | sweet | sniff
+That pop-up. Want me to take care of it? | kill | loom
+I'm not staring at you. I'm casing the place. | calm | nod
+My bounty went up. Someone finally thinks I'm worth something. | sad | nod
+Drink some water. If you die I have to find another desktop. | calm | offer
+Don't move. ...Never mind. It was the cursor. | wide | nod
+
+[poke]
+Wait. Did you just... pet me? | love | sniff
+Poke me again. Go on. | kill | loom
+Five hundred per poke. Hugs are free. | calm | shrug
+The last one who poked me is still looking for his hand. | wide | nod
+You missed me? You can just say it. | sweet | offer
+
+[drop]
+Kidnapping me? Get in line. | calm | shrug
+...Nobody has picked me up in ages. | love | nod
+If the hat is crooked, you'll hear about it. | kill | nod
+Nice view from here. Easy to escape, too. | calm | nod
