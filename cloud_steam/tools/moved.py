@@ -11,11 +11,13 @@ HOME = {"茶铺_gang": ("sand_qu_s2", "gang"), "mian": ("sand_huaishu", "mian"),
         "药铺_yao": ("sand_ji_x3", "yao")}      # 房子的文件夹 → 在哪一块、叫什么
 
 
+WHOLE = ("sand_qu_x3", "sand_yaopo", "sand_zhenxi", "sand_ji_x5", "sand_qu_x1")      # 渠底土_x3 和 sand_qu_x3 要一起换
 WAIT = ROOT / "tools/先不换"      # 云/ 里换掉了、还没审过的：这儿存着审过的那版，路径一样。审过了把那张删掉
 
 
 # 后来在原图上又加了几笔、另存一张的：装的时候用后头这张，原图不盖（那几个加笔的脚本都从原图起，盖了再跑会叠两遍）
-LATER = {"前景/重画/新件/石锚.png": "傍晚走一遍/石锚.png", "前景/重画/新件/石锚_傍晚.png": "傍晚走一遍/石锚_傍晚.png",
+LATER = {"前景/重画/渠底土_x3.png": "整面土/渠底土/渠底土_x3.png",
+         "前景/重画/新件/石锚.png": "傍晚走一遍/石锚.png", "前景/重画/新件/石锚_傍晚.png": "傍晚走一遍/石锚_傍晚.png",
          "背景/天/沙墙.png": "傍晚走一遍/沙墙.png", "背景/天/傍晚/沙墙.png": "傍晚走一遍/傍晚_沙墙.png", "背景/天/傍晚/近沙.png": "傍晚走一遍/傍晚_近沙.png", "前景/重画/新件/远镇.png": "傍晚走一遍/远镇.png", "逆光/陶瓦镇/sand_zhenxi/lower.png": "飞船抠出来/lower_没飞船.png", "前景/重画/前景_石榴.png": "前景/切边补/前景_石榴.png", "前景/重画/前景_一筐瓜.png": "前景/切边补/前景_一筐瓜.png", "前景/重画/新件/沉石.png": "前景/切边补/沉石.png", "前景/重画/凉沟/沟底/10_前景远_石头缝.png": "前景/切边补/10_前景远_石头缝.png", **{f"凉沟/沟底/{n}.png": f"凉沟/走一遍/沟30叶子/{n}.png" for n in ("10_前景远_沟底", "12_前景近_沟底")}, **{f"凉沟/远景/{n}.png": f"凉沟/走一遍/{n}.png" for n in ("2_远崖", "3_中崖", "4_近崖")}, "逆光/标杆_碎瓦坡/后二.png": "远景层次/后二.png", "凉沟/远景/1_亮缝.png": "远景层次/1_亮缝.png", "凉沟/傍晚/1_亮缝.png": "远景层次/1_亮缝_傍晚.png", "背景/天/高台_高台.png": "远景层次/高台_高台.png", "背景/天/沙影.png": "远景层次/沙影.png",
          "背景/天/傍晚/高台_高台.png": "远景层次/高台_高台_傍晚.png", "踩上去会动/屋里/抠好的/沙漠房子/成品/yan/室内.png": "街影/早上/瓦匠家_室内.png"}
 
@@ -31,6 +33,7 @@ def held(src):
 def stone(blk, name):
     """单独立着的石头重画过（sand-land 的 单独的石头/<块>/），大小、位置没变：有就用它。sand_qu_s2 的 cliff 也在里头，是照游戏里那张改的，拿来就用，别再加工"""
     if (blk, name) == ("sand_huaishu", "cliff"): return held(ART / "崖脚层次/cliff.png")      # 崖脚的土添了层次（sand-land），也是照游戏里那张改的
+    if name == "main" and blk in WHOLE: return held(ART / "整面土" / blk / "main.png")      # 整面土里添了东西（sand-land），也是照游戏里那张改的
     p = ART / "单独的石头" / blk / (Path(name).name + ".png")
     return held(p) if p.exists() else None
 

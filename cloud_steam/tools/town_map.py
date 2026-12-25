@@ -167,7 +167,8 @@ def sky(im, name):
     at = lambda line: float(np.interp(x, [p[0] for p in line], [p[1] for p in line]))
     if DEEP and "只在" in q or x < q.get("从", -1e9) or not DEEP and x >= q.get("地上到", 1e9): return
     down, gone = 0, 0
-    if "下移" in q: down = q["下移"] * LOW
+    sink = min(at(W_["傍晚沉"]), 50 + r0((y - 181) * .06)) if "傍晚沉" in W_ else 0      # 和 sky.gd 的 sink 一样
+    if "下移" in q: down = (q["下移"] + sink) * LOW
     elif name == "沙墙":
         down = beyond(W_["沙高"], x)
     elif name == "近沙":
@@ -186,7 +187,7 @@ def sky(im, name):
             if np.max(k) <= 0: return
             u, v = int(u), int(v); h, w = t.shape[:2]; y0, y1, x0, x1 = max(v, 0), min(v + h, a.shape[0]), max(u, 0), min(u + w, a.shape[1])
             if y1 > y0 and x1 > x0: g = t[y0 - v:y1 - v, x0 - u:x1 - u]; c = a[y0:y1, x0:x1, :3]; c += np.round(g[..., :3] * (g[..., 3:] > 0) * k * sign).astype(int); np.clip(c, 0, 255, out=c)
-        seg = next(s for s in W_["段"] if x < s["到"]); v = S["图"]["天"]["速"]; dx, dy = seg["日"][0] - r0((x - seg["起"]) * v[0]), seg["日"][1] + S["傍晚下移"] * LOW - r0((y - 181) * v[1])
+        seg = next(s for s in W_["段"] if x < s["到"]); v = S["图"]["天"]["速"]; dx, dy = seg["日"][0] - r0((x - seg["起"]) * v[0]), seg["日"][1] + r0((S["傍晚下移"] + sink) * LOW) - r0((y - 181) * v[1])
         g = S["图"]["高台"]; gx, gy = put_(g); on(load(q["另"]["shade"]), gx - S["沙影"]["左多"] - px, gy - py, at(W_["影子"]) * (1 + (S["沙影"]["傍晚乘"] - 1) * K) if "影子" in W_ else 0, -1)
         low = dy - py - q["上"] - S["沙顶"][int(min(max(dx - px, 0), len(S["沙顶"]) - 1))]; lit_ = 1 + (np.array(S["光_傍晚乘"]) - 1) * K
         for i, e in enumerate(S["沙光"]):

@@ -97,7 +97,7 @@ def 吊(b, n, 名, 们):
     for i, (k, (l, t, r, u), most, period) in enumerate(们): g = 挂(b, n, (l + X, t + Y, r + X, u + Y), 0, t + Y); 出.append(dict(kind=k, cell=g['cell'], at=g['at'], hold=t + Y, long=g['long'] - 1, most=most, period=period, late=round(i * .23 * period, 2)))
     件.append(dict(type='dangle', name=名, bits=出, layer=n))
 吊('sand_ganji', 'lower', '赶集路口的路牌', [('布', (844, 288, 853, 308), 2., 2.2), ('摆', (869, 285, 877, 305), 1.4, 2.4), ('摆', (878, 285, 888, 307), 1.4, 2.5)])
-吊桶过审 = False      # 房子上吊着的第 2 轮。过审了改成 True 再重跑；没过审先不拆，免得谁一装图就装进去
+吊桶过审 = True      # 房子上吊着的第 2 轮。过审了改成 True 再重跑；没过审先不拆，免得谁一装图就装进去
 if 吊桶过审: 吊('sand_huaishu', 'upper', '缸婆家的吊桶', [('摆', (73, 191, 89, 292), 2.6, 2.6)])      # 桶绳从高台的洞里穿下来，在洞口那儿晃，上头那截不动
 # ---- 镇口高台上卷着的绳梯：sand-buildings 画的（堵着的九处·2，已过审），整架放下来的那张拆成两根绳和一档一档。堵着时是卷着的，所以写进 locked；底图里那架归 locks_make.py 的 lift() 剪
 def 拆绳梯(名, x):

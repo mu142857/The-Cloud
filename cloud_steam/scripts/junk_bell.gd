@@ -2,7 +2,7 @@ extends Node2D
 ## 老瘪棚里挂着的铜铃，下午和傍晚；晌午要先把咚伯叫起来敲鼓，他才进棚（noodle.gd）。他背对着门理货，不回头，只听。鼓楼敲鼓的那一下铃响他听不出来，跟着鼓一下一下把绳松开。
 ## 鼓：一回三下，第三下最重，拍子和声音都归 drum.gd。每一下棚顶掉灰，挂着的锅和铃跟着颤。
 ## 按 E 离鼓点 SLACK 秒以内：绳结松了 → 铃滑下来一截 → 抱走。一下只算一次，做到哪步停在哪步，走开了、换了图、读了档，回来都接着做。
-## 没按中：铃响，他停下手听 LISTEN 秒。这中间再响一声，他把铃摘下来搁在腿上；她出门再进来，铃就挂回去了，绳也重新系好。
+## 没按中：铃响，他停下手听 LISTEN 秒。这中间再响一声，他把铃摘下来抱着，听 HUG 秒，没动静了自己又挂回去，绳多绕一道（松了两道的退回一道）。不用出门。
 ## 连着错两回，后面的灰掉得大些，锅也晃得大些，直到按中。
 ## 拿到了：存档记 robbed_laobie。他把挂着的挨个摇一遍。下回挂出来的那只铃里塞了布，不响，随时能拿。
 ## 老瘪的新图（listen 听、grab 摘下抱住、check 挨个摇）有了自己会用上，没有就拿旧动作凑。grab 里抱着的铃画在他身上，json 的 pluck = 第几格手碰到铃，那以前铃还挂着。
@@ -35,7 +35,9 @@ const SLIP := 4                          # 松了两道，滑下来几像素
 const ROPE := Color8(132, 98, 72)
 const KNOT := Color8(178, 140, 102)
 
-enum { HANG, GRAB, LAP, GONE }
+const HUG := 2.1                         # 摘铃到往回挂，几秒（摘 1.3，抱着听 0.8）
+
+enum { HANG, GRAB, LAP, GONE, BACK }
 
 var area: Node2D
 var main: Node
@@ -180,9 +182,23 @@ func _go(s: int) -> void:
 func _can(anim: String) -> bool:
 	return _here() and _man.look.book.anims.has(anim)
 
-## 摘铃的新图里，手还没碰到铃
+## 摘铃的新图里，手还没碰到铃；往回挂的时候，手已经松开了
 func _reaching() -> bool:
-	return state == GRAB and _can("grab") and _t < float(_man.look.book.get("pluck", 5)) * 0.1
+	if not _can("grab"): return false
+	return state == GRAB and _t < _pluck() or state == BACK and _t >= _man.look.length("grab") - _pluck()
+
+func _pluck() -> float:
+	return float(_man.look.book.get("pluck", 5)) * 0.1
+
+## 抱着听了一会儿，没动静：倒着放一遍，挂回梁上
+func _put_back(dt: float) -> void:
+	var hooked: float = _man.look.length("grab") - _pluck()
+	if _t >= hooked and _t - dt < hooked:
+		main.people.law.sfx("lid_clink")
+		_bell = Vector2(0.0, 1.6)
+	if _t < _man.look.length("grab"): return
+	_let()
+	_go(HANG)
 
 ## 他接着理自己的货
 func _let() -> void:
@@ -232,9 +248,17 @@ func _physics_process(dt: float) -> void:
 		main.player.position.x = move_toward(main.player.position.x, position.x + STAND, 36.0 * dt)      # 挪一小步，最多十格
 	match state:
 		GRAB:
-			if _t >= 1.7 and not _can("grab"):      # 新图抱住以后就停在最后一格，等她走
+			if _t >= 1.7 and not _can("grab"):
 				_let()
 				_go(LAP)
+			elif _can("grab"):
+				if _t >= _pluck() and _t - dt < _pluck(): _untie(maxi(done - 1, 0))      # 回头挂上去的时候多绕一道
+				if _t >= HUG:
+					_man.lead("grab_back", 1)
+					_go(BACK)
+		BACK:
+			if _here(): _put_back(dt)
+			else: _go(HANG)
 		GONE: _search(dt)
 	queue_redraw()
 	_dust.queue_redraw()
@@ -243,9 +267,9 @@ func _physics_process(dt: float) -> void:
 func _tidy() -> void:
 	_left = true
 	_let()
-	if state != HANG:                       # 摘下来的挂回去；拿走了的，还有就换一只塞了布的
-		_untie(0)
-		_slid = 0.0
+	if state in [LAP, GONE]: _untie(0)      # 拿走了的，还有就换一只塞了布的
+	if state != HANG:                       # 摘下来的挂回去
+		_slid = float(SLIP) if done >= 2 else 0.0
 		_go(HANG)
 	_stuffed = main.flag(FLAG)
 	_ear = 0.0
@@ -260,6 +284,11 @@ func _find() -> void:
 	for n in main.residents:                # 不写类型：里头可能有刚收走的
 		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == "sand_junkman" and str(n.spec.get("house", "")) == HOUSE and str(n.led.get("anim", "")) != "run": _man = n      # 刚跑进门、还没坐下的先不算
 	if _man == null: return
+	var acts: Dictionary = _man.look.book.anims
+	if acts.has("grab") and not acts.has("grab_back"):                 # 挂回去 = 摘下来倒着放
+		var back: Dictionary = (acts.grab as Dictionary).duplicate(true)
+		(back.frames as Array).reverse()
+		acts["grab_back"] = back
 	_on_man = Node2D.new()
 	_on_man.draw.connect(_draw_held)
 	_man.add_child(_on_man)

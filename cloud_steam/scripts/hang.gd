@@ -1103,7 +1103,7 @@ class Bough extends Thing:
 ## 屋里挂着、吊着的（云/tools/sand_town/踩上去会动/吊着.py 抠的）：屋里没有风，平时一动不动。她从跟前走过带一下，在楼上落地震一下，自己荡着停。
 ##   没写 house 的是露天的（赶集路口那块路牌）：另外有风，和 sway.gd 是同一阵。写了 draft 的挂在风口上，一直轻轻飘。
 ##   写了 sound 的碰着会响（瓦片、茶碗、牙、钥匙牌），只有她听见，不惊动警察。
-##   摆 = 整件斜着荡，布 = 越往下越软、下摆慢半拍。隔着墙在街上走不算。看样子的 看吊着.py 照这里抄，改一边要改另一边
+##   摆 = 整件斜着荡，布 = 越往下越软、下摆慢半拍。叶 = 横着长的叶子，一列一列上下动，hold 是叶根在哪一列，long 往左长的是负数。隔着墙在街上走不算。看样子的 看吊着.py 照这里抄，改一边要改另一边
 class Dangle extends Thing:
 	const SWAY := preload("res://scripts/sway.gd")
 	const BEAT := 0.1                          # 作者定的：动画一拍 100 毫秒
@@ -1115,6 +1115,7 @@ class Dangle extends Thing:
 	var t := 0.0
 	var tie: Bridge = null                     # 吊在哪座桥的架子上：桥歪它就荡（葡萄桥的叶子和葡萄）
 	var lean := PackedFloat32Array()           # 架子这会儿倒了几像素
+	var seat := 0.0                            # 搭在小物件上的（with）：它这会儿沉了几格。它没摆出来就是 INF，布也不画
 	func rule() -> String: return "吊着"
 	func setup() -> void:
 		for g: Dictionary in d.bits:
@@ -1125,7 +1126,7 @@ class Dangle extends Thing:
 			lean.append(0.0)
 			on.append(false)
 			var rows := PackedInt32Array()
-			rows.resize(int(g.cell[3]))
+			rows.resize(int(g.cell[2] if g.kind == "叶" else g.cell[3]))
 			off.append(rows)
 		box = box.grow(8.0)
 	func settle() -> void:
@@ -1140,6 +1141,7 @@ class Dangle extends Thing:
 		var out := not d.has("house")
 		var inside: bool = out or host.area.town.inside(str(d.house))
 		if rest and not inside: return false
+		var moved: bool = d.has("with") and _follow()
 		var me: Body = host.me
 		if d.has("tie") and tie == null: for o: Thing in host.things: if o.d.name == d.tie: tie = o
 		rest = true
@@ -1162,7 +1164,7 @@ class Dangle extends Thing:
 				a[i].x -= to - lean[i]
 				lean[i] = to
 			if a[i] == Vector2.ZERO and tail[i] == Vector2.ZERO: continue
-			var soft: bool = g.kind == "布"
+			var soft: bool = g.kind != "摆"
 			a[i] = Thing.spring(a[i], 0.0, w / TAU, float(r.soft_damp) if soft else float(r.damp), dt)
 			a[i].x = clampf(a[i].x, -float(g.most), float(g.most))
 			tail[i] = Thing.spring(tail[i], a[i].x, w / TAU * 1.3, 0.5, dt) if soft else a[i]
@@ -1172,11 +1174,19 @@ class Dangle extends Thing:
 				tail[i] = Vector2.ZERO
 			else: rest = false
 		t += dt
-		if t < BEAT and (out or not rest or d.bits[0].has("draft")): return false
+		if t < BEAT and (out or not rest or d.bits[0].has("draft")): return moved
 		t = 0.0
-		var moved := false
 		for i in a.size(): moved = _rows(i) or moved
 		return moved
+	func _follow() -> bool:
+		var town: Node = host.area.town
+		var to := INF
+		if town._index.has(d.with):
+			var node: Variant = town.props[town._index[d.with]].node
+			if is_instance_valid(node) and node is Sprite2D and node.visible: to = node.offset.y
+		if to == seat: return false
+		seat = to
+		return true
 	## 桥板在这儿歪了多少，立在板上的架子就跟着往那边倒多少
 	func _lean(x: float) -> float: return 0.0 if tie.rest else (tie.sag(x + 24.0) - tie.sag(x - 24.0)) / 48.0 * float(r.pole)
 	## 走快了才碰得响：一声，跑着的荡回来再轻轻一声。s = [声音, 多响, 多尖]。一串里只响一件，刚响过也不响
@@ -1190,7 +1200,7 @@ class Dangle extends Thing:
 		if fast > float(r.twice): ear.sfx(s, ear.view.get_center().x, -7.0, high * 1.06, float(r.again))
 	func _rows(i: int) -> bool:
 		var g: Dictionary = d.bits[i]
-		var soft: bool = g.kind == "布"
+		var soft: bool = g.kind != "摆"
 		if g.has("shade"): return _shade(i, float(off[int(g.shade)][-1]) * 0.5)
 		var wind := 0.0
 		var low := 0.0
@@ -1206,7 +1216,7 @@ class Dangle extends Thing:
 			low = float(g.most) * (0.35 + 0.4 * sin(TAU * (u - 0.25) / 1.7) + 0.2 * sin(TAU * (u - 0.25) / 0.8))
 		var moved := false
 		for k in off[i].size():
-			var q := clampf((k + float(g.at[1]) - float(g.hold)) / float(g.long), 0.0, 1.0)
+			var q := clampf((k + float(g.at[0] if g.kind == "叶" else g.at[1]) - float(g.hold)) / float(g.long), 0.0, 1.0)
 			var x := roundi(lerpf(a[i].x + wind, tail[i].x + low, q) * pow(q, 1.3)) if soft else roundi((a[i].x + wind) * (sin(PI * q) if g.has("pin") else q))      # pin：两头都拴着，只鼓当中（垂根）
 			if x != off[i][k]:
 				off[i][k] = x
@@ -1225,7 +1235,10 @@ class Dangle extends Thing:
 	func paint_back() -> void: if d.has("tie"): _all()      # 葡萄在桥的扶手后头
 	func paint() -> void: if not d.has("tie"): _all()
 	func _all() -> void:
-		for i in a.size(): host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1], off[i])
+		if seat == INF: return
+		for i in a.size():
+			if d.bits[i].kind == "叶": host.strip(d.bits[i].cell, int(d.bits[i].at[1]), d.bits[i].at[0], off[i])
+			else: host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1] + seat, off[i])
 	func paint_lit(on_: Node2D) -> void:
 		for i in a.size(): if d.bits[i].has("eve"): host.rows(d.bits[i].eve, d.bits[i].at[0], d.bits[i].at[1], off[i], Color.WHITE, on_)
 

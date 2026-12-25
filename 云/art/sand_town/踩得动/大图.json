@@ -14,8 +14,7 @@
    "lower",
    1
   ],
-  "look": "new",
-  "stand": true
+  "look": "new"
  },
  {
   "layer": "踩_破车架",
@@ -32,8 +31,7 @@
    "lower",
    1
   ],
-  "look": "new",
-  "stand": true
+  "look": "new"
  },
  {
   "layer": "踩_草料包",
@@ -50,7 +48,6 @@
    "lower",
    1
   ],
-  "look": "new",
-  "stand": true
+  "look": "new"
  }
 ]

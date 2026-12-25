@@ -24,6 +24,7 @@ var main: Node
 var list: Array[Dictionary] = []     # 有 kind 的那些 actions
 var _now := {}                       # 正在打通的那一件
 var _t := 0.0
+var _fuss := {}                      # 正在旁边搬坯、抽木头：{a, seq 哪一段, t, at 她站的地方}。不锁住她，一走开就算了
 var _tying := {}                     # 正按着打结：{a, t, tug 离下一拽还有几秒}
 var _toss: Toss                      # 甩上去的那截绳
 var _saying := {}                    # 过一会儿要喊的那句：{t, at, key}
@@ -163,11 +164,31 @@ func _speak(dt: float) -> void:
 ## 旁边另外能按的：不会打通，看得出不是它
 func _fiddle(a: Dictionary) -> bool:
 	var r: Reel = a.boss.reel
+	if not _fuss.is_empty(): return false
+	var seq := str(a.spec.get("take", a.spec.get("try", "")))
+	var lead := HERO.WORK_LEAD if HERO.WORK.has(seq) and main.player.look.has_method("work") else 0.0
 	if a.spec.has("take"):
-		if not r.take(str(a.spec.take)): return false
+		if not r.take(seq, lead): return false
 		a["used"] = true                         # 抽出来了，这儿就没得按了
-	elif r.play(str(a.spec["try"])): _look(a.spec.get("look", null), 0.0, r.long(str(a.spec["try"])) - 0.3)
+	elif r.play(seq, lead): _look(a.spec.get("look", null), lead, lead + r.long(seq) - 0.3)
+	else: return false
+	if lead > 0.0: _fuss = {"a": a, "seq": seq, "t": 0.0, "at": main.player.position}
 	return false
+
+## 每个物理帧叫一次她的动作。还没够到就走开了：坯、木头当没碰过
+func _fuss_on(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	var seq: String = _fuss.seq
+	if p.state != "ground" or p.carried or p.stun > 0.0 or not _now.is_empty() or p.position.distance_to(_fuss.at) > 3.0 or p.look.disguised():
+		if _fuss.t < HERO.WORK_LEAD:
+			_fuss.a.boss.reel.call_off(seq)
+			if _fuss.a.spec.has("take"): _fuss.a["used"] = false
+			_looking = {}
+		_fuss = {}
+		return
+	p.look.work(seq, _fuss.t, _fuss.a.pos)
+	_fuss.t += dt
+	if _fuss.t >= float(HERO.WORK[seq][2][-1][1]): _fuss = {}
 
 func press(a: Dictionary) -> bool:
 	if not _now.is_empty() or main.flag(a.flag): return false
@@ -215,6 +236,7 @@ func finish(mid: Vector2) -> void:
 
 func _physics_process(dt: float) -> void:
 	if not _tying.is_empty(): _tie_on(dt)
+	if not _fuss.is_empty(): _fuss_on(dt)
 	if not _now.is_empty() and _lead(_now) > 0.0: main.player.look.work(_now.flag, _t, _now.pos)      # 每个物理帧叫一次，不叫她自己收回来
 
 func _process(dt: float) -> void:
@@ -322,15 +344,25 @@ class Reel:
 		return true
 
 	## 放一段，放完回到堵着的样子
-	func play(seq: String) -> bool:
+	func play(seq: String, wait := 0.0) -> bool:
 		if not ready() or state != "shut": return false
+		_idle = t + wait
 		_turn(seq)
+		t = -wait
 		return true
 
-	func take(n: String) -> bool:
+	## 还在等她伸手，她走开了：当没按过
+	func call_off(n: String) -> void:
+		if state == n and t < 0.0: _turn("shut")
+		if _side.has(n) and _side[n].s == "out" and _side[n].t < 0.0:
+			_side[n].s = "in"
+			_side[n].t = 0.0
+			_kept.erase(n)
+
+	func take(n: String, wait := 0.0) -> bool:
 		if not ready() or state != "shut" or not _side.has(n) or _side[n].s != "in": return false
 		_side[n].s = "out"
-		_side[n].t = 0.0
+		_side[n].t = -wait
 		_kept[n] = true
 		return true
 
@@ -390,7 +422,7 @@ class Reel:
 				if q.s == "flow" and int(q.t / step) >= e.flow.size(): q.s = "flowed"
 				seq = e[q.s]
 				if q.s == "out": for c: Array in e.get("cue", []): if int(c[0]) * step >= q.t - dt and int(c[0]) * step < q.t: host.main.people.law.sfx(str(c[1]))
-			q.part.turn(PackedInt32Array() if seq.is_empty() else e.frames[int(seq[int(q.t / step) % seq.size()])])
+			q.part.turn(PackedInt32Array() if seq.is_empty() else e.frames[int(seq[maxi(int(q.t / step), 0) % seq.size()])])
 
 	## 传送、读档、进门：当场读好，画出来
 	func finish(mid: Vector2, opened: bool) -> void:

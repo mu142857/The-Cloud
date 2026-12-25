@@ -110,6 +110,7 @@ func build(area_id: String, owner_main: Node) -> void:
 		touches[-1].build(self, path)
 
 ## 踩上去会动的，按画在哪一层分成几个节点：cliff 崖和桥中间，upper、lower 就在那两层上面，main 桥那一层，front 棚架那一层。
+## prop = 搭在小物件上的，压在它前头、人后头。
 ## 「front@sand_huaishu/yan」= 靠在这栋房子墙上的，进了这屋跟着前墙一起淡掉；「in@sand_huaishu/yan」= 屋里靠着后墙的，和「室内」那张一层，前墙盖着它
 func _build_hang(region: String) -> void:
 	if not FileAccess.file_exists(HANGING + region + "/件.json"): return
@@ -118,7 +119,7 @@ func _build_hang(region: String) -> void:
 		var h := HANG.new()
 		h.name = "踩上去会动_%s_%s" % [region, l]
 		var at := l.get_slice("@", 0)
-		h.z_index = {"cliff": int(stream.z_of.cliff) + 1, "upper": int(stream.z_of.upper), "lower": int(stream.z_of.lower), "main": int(stream.z_of.main), "front": int(stream.z_of.main) + 5, "in": int(stream.z_of.main) + int(TOWN.Z.inside)}[at]
+		h.z_index = {"cliff": int(stream.z_of.cliff) + 1, "upper": int(stream.z_of.upper), "lower": int(stream.z_of.lower), "main": int(stream.z_of.main), "front": int(stream.z_of.main) + 5, "prop": int(stream.z_of.main) + 7, "in": int(stream.z_of.main) + int(TOWN.Z.inside)}[at]
 		h.set_meta("speed", Vector2.ONE)       # air.gd 看见这个就给地面那份光
 		h.set_meta("inside", at == "in")
 		if at == "in": h.set_meta("house", l.get_slice("@", 1))      # air.gd 看见这个就给屋里那份光

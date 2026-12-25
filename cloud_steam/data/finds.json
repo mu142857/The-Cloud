@@ -1,0 +1,12 @@
+{
+ "_comment": "睡过一觉，打通了的路上早上多出来的东西。scripts/finds.gd 读，稿子 ../云/docs/砂岩星球/回头路.md 第三节。坐标是镇坐标（「槐树下」左上角是 0,0）",
+ "_写法": "item 包里哪一样；if 这几处都打通了才有；how：lie 躺在 at（脚底那一行），走过去捡。nudge 歪在 at，走到跟前碰到就照 path 滚下去，停在最后一点，再照 lie 捡。swirl 在水里绕着 at 转",
+ "干粮": {"item": "ration", "if": ["goods_lift"], "how": "lie", "at": [8160, 446]},
+ "碗": {"item": "clay_bowl", "if": ["hatch"], "how": "nudge", "at": [6677, 306], "foot": 319, "near": 15, "_at": "搁在掀开的盖子上头，靠洞那边。foot = 她站的那一行",
+  "_path": "x、y 到哪；up 先往上蹦几像素，写了就照重力飞过去；不写 up 写 sec = 贴着滚，几秒；sfx 到了那儿响什么",
+  "_sway": "她从洞那边过来碰到的，先往外歪一下，再晃回来往洞里滚", "sway": [{"x": 6679, "y": 306, "sec": 0.18}, {"x": 6677, "y": 306, "sec": 0.16}],
+  "path": [{"x": 6667, "y": 306, "sec": 0.24}, {"x": 6658, "y": 447, "up": 3, "sfx": "wood_knock"}, {"x": 6676, "y": 446, "up": 11, "sfx": "wood_knock"}, {"x": 6702, "y": 492, "up": 5, "sfx": "bowl_set"}, {"x": 6706, "y": 492, "up": 3, "sfx": "cup_clink"}, {"x": 6709, "y": 492, "sec": 0.3}]},
+ "鱼干": {"item": "dried_fish", "if": ["short_well", "pump_gone"], "how": "swirl", "at": [1700, -1102], "bank": -1128, "wide": 21, "tall": 8, "turn": 5.5, "reach": 0.7, "_reach": "离岸最近那一点前后几弧度够得着，0.7 = 一圈里 1.2 秒"},
+ "罐子": {"item": "jar", "if": ["well_lid"], "how": "lie", "at": [2114, -1536]},
+ "布": {"item": "cloth", "if": ["rope_ladder"], "how": "lie", "at": [-172, 554]}
+}

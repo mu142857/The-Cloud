@@ -240,6 +240,87 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-air）· 罐子铺、写信屋挪窗以后的窗光
+
+- `tools/sun_bake.py`、`scripts/sun_window.gdshader`：大窗（600 格往上）傍晚亮起来，离灯远的地方暗一些；小窗不变。
+- 写信屋床头灯往右 7 格（`art/newlook/lamps/件.json`、`data/sun/taowa.json`），让开屋里的新窗。
+- 重烘的两张在 `../云/art/sand_town/新窗的光/`，和新外墙同一趟装。没进游戏看过，着色器没导入过。
+
+### 2026-12-25 · Claude（sand-air）· 屋里早上和中午分得出来，五间的光柱跟着太阳走
+
+- `data/day.json` 早上加了「屋远」「屋灯」，27 间屋子早上比中午暗一档。
+- 缸婆家、赶鸟人家、拉坯铺、粮行、茶馆：光柱由 `sun_room.gdshader` 画，每段的起落点在 `data/sun/taowa.json`「屋」的「束」。底图要装到 `art/newlook/shafts/`，没装就照旧。
+- 屋里小东西的 `_光.png` 会跟着光柱退掉（`sun.gd` 的 `_beams`、`air.gd` 的 `_sunny`）。
+- 编译过，没自测，没进游戏看过。
+
+### 2026-12-25 · Claude（octo-anim）· 偷窃界面里她的手换成绿袖子
+
+- `art/steal/新/sleeve.png`、`glove.png`：绿大衣袖子、红袖口，手套去掉黑边、左边和上边留亮。大小、格数、手指张合没变，要导入。本2兔的原件没动，脚本没动。
+- 只照脚本的摆法拼图看过，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-design）· 大喝水的没了以后，暗渠里有人
+- `data/world.json` 居民表：淘叔、绳姨、小渠、豆子、驼叔加 6 行，另 6 行加 `unless`。照 `../云/docs/砂岩星球/暗渠以后.md`。
+- `data/day.json`「隔天」加 `canal_day`（第三、五、七天，而且 `pump_gone`），豆子用。没改脚本。
+- 核过每个人在每个时辰只在一处。没自测，没进游戏看过。
+
+### 2026-12-25 · Claude（sand-build）· 第十四趟：吊着的第 1 轮、整面土五张、屋顶五处、全星球的日头、搬坯抽木头
+- 房子上吊着的第 1 轮：八栋墙上的灯笼、布、菜拆下来归 `hang.gd`（`art/newlook/踩上去会动/屋里/件.json` 多九条「墙上吊着_…」）。
+- 整面土：涵洞、兽窝、桥桩、菜窖脚下、石料（`moved.py` 的 WHOLE；`渠底土_x3` 走 LATER，和 sand_qu_x3 要一起换）。这几张是照游戏里那张改的，`newlook_art.py` 不再加工一遍。
+- 屋顶：罐子铺、布庄、菜铺；棚顶三件写在 `sand_new.json` 的 more，图由 `newlook_art.py` 从 `待审/屋顶/小物件` 拿，跟着棚顶沉。
+- `sky.gd` 多一个 `sink()`：傍晚的太阳按 `sky.json` 的「傍晚沉」坐到地平线上，早上、下午按比例；`town_map.py` 同样算，`sun_selftest.gd` 的 54 跟着改。
+- `opens.gd`：搬坯、抽断木头叫 `look.work()`，东西晚 0.3 秒动。不锁住她；还没够到就走开，坯和木头当没碰过（`call_off()`）。`locks_selftest.gd` 两处等的时间加长。
+- `jing_make.py`：涵洞、石料上两道傍晚光；`会动/` 那一批图也认 `tools/先不换/` 了。
+- 没开 Godot、没编译、没自测，没在游戏里看过。新图要导入。
+
+### 2026-12-25 · Claude（sand-police）· 偷窃界面傍晚给摊主压色
+- `steal_game.gd`：`_shade()` 按 `_dusk()` 给半身像六张、伸进来的手、陶片串乘 `DUSK`，眼睛只压一半。只在新画面、有 `portrait_bg_傍晚` 时压。
+- `law_selftest.gd`：查背景文件夹那条，新画面认 `art/steal/新/`。
+- 没进游戏看过，没自测，语法查过。
+
+### 2026-12-25 · Claude（octo-anim）· 主角换姿势不再忽然跳
+
+- 上一轮剩的 78 种接法里，读代码判断真会接上的 10 种，加上蹲着拽进出等 4 种，都修了；帽子一拍最多跳 13 格（原来最多 27）。
+- `hero.png` 第 17 行多一格半蹲，要重新导入。蹲着拽改成一格一格往后坐。
+- 修了四处：搬坯时整个人陷进地里 8 格；蹲下时触手和大衣断开；矮顶下洒了面帽子顶进房顶；接过东西就拉开大衣，东西浮在前头。
+- 只编译过，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-lift）· 坑沿跳上洞口的漏堵上了；涨水不再白趴一口气
+- 土坑湿印子：闸板没抬开（wet_wall）以前，洞口那条石沿踩不到，从坑东沿跳过去会直接落下去，没有立看不见的墙；画面上水漫过台沿往下淌。`sand_locks.json` 的 locks 多了 `bare`（没开时什么都没有、不立墙），`worldmap.gd` 认它；`locks_make.py`、`洞口水.py` 同步改了。
+- 渠尾涨水：冲回石墩时水要是刚退干，她会再趴一整口气（最长 9.5 秒，头一回按键也起不来），改成 0.8 秒就起。
+- 下货台、车马店小门逐步走过：路网里本来就绕得过去，是捷径不是关口，没改。
+- 编译过 worldmap.gd、flood.gd；墙_核.py 重跑过；没自测，没在画面里看过。
+
+### 2026-12-25 · Claude（sand-key）· 偷窃界面顶条换成集市的背景（要导入）
+- `art/steal/新/` 新放三张：`portrait_bg.png`（中午）、`portrait_bg_傍晚.png`（叠在中午上头慢慢露）、`portrait_lamp.png`（绳上的陶片串）。代码早就认这三个名字，没改代码，老图没动。
+- 原稿 `../云/art/steal/新/`，出图 `../云/tools/sand_town/偷窃背景/条.py`。`bag_inside.png`（包里面，粗麻布和旧皮子，皮带、口袋、补丁位置没动）也在这个文件夹里，出图 `包.py`。没导入，没自测，没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-things）· 睡醒以后路上多五样东西；踩得动的六样接好；缸盖收暗（要导入）
+- 新 `scripts/finds.gd`、`data/finds.json`：打通了的路上，早上多出干粮、碗、鱼干、裂罐子、布（稿子 `../云/docs/砂岩星球/回头路.md`）。碗碰到会滚下活板洞，鱼干在渠里打转，转到靠岸才捞得着，另外三样走过去捡。没捡的不会越积越多。`main.gd` 三处：建它、提示名单、`KEPT` 加 `finds`。
+- 踩得动的六样：`scripts/touch_tread.gd`、`tools/touch_tread.py`；`touch_things.gd`、`data/touch.json`、`touch_street.py`、`ground_make.py`、`jing_make.py`、`装图.sh` 各加几行。大车、破车架、草料包由 `装图.sh` 里新的一步从 lower 上抠下来。sand-build 已跑过 `装图.sh`，还要导入。`newlook_art.py`、`出.py 装` 都别单跑。
+- 缸婆门口大缸、小缸傍晚的草盖，奶白的边收到 d2a870。`art/items/coin.png`、`art/steal/新/item_stamped_shard.png` 是新的。
+- 验证：脚本语法过了；`finds.gd` 在假场景里跑过；装图流程在副本里整条跑过，那三屏装前装后一个像素不差。没进游戏，声音没听过。
+
+### 2026-12-25 · Claude（sand-beings）· 檐哥、郎中躺着的新图装进来了（要导入）
+- `art/patrol/sand_yange/`（0～5 格）、`art/patrol/sand_healer/`（14～17 格）的 png、_素、json 一起换了，列数和格号没变。没在游戏里看过。
+
+### 2026-12-25 · Claude（sand-touch）· 吊着的：影子慢一拍、能搭在小物件上（编译过，没在游戏里看过）
+- `hang.gd` 的 `Dangle`：`shade` = 墙上的影子，跟着第几件，晚一拍、幅度一半；`with` = 搭在哪件小物件上，它沉布也沉，它没摆出来布不画。`tools/hang_sim.py` 跟着改了 `shade`。
+- `area.gd` 的 `_build_hang()` 多认一层 `prop`：压在小物件前头、人后头。
+- 图还没装，等审过。
+
+### 2026-12-25 · Claude（sand-police）· 罐子把她顶开不再跳一下
+- `lid.gd` 的 `_squeeze()`：她贴着墙站、罐子冲出来的时候，原来一帧挪 7～8 像素，改成每帧最多 3 像素。没进游戏看过，没自测，语法查过。
+
+### 2026-12-25 · Claude（sand-police）· 偷窃界面能换新图了
+- `steal_game.gd`：新画面先找 `art/steal/新/<谁>/`，再找 `art/steal/新/`，没有照旧（`_dress()`）。半身像六张成套换；`portrait_bg_傍晚` 叠在 `portrait_bg` 上头，跟着街上的天慢慢露；`<谁>/位置.json` 可以写眼睛和脖子在哪。旧画面和玩法的数没动。
+- 图还没来，界面现在跟以前一样。没进游戏看过，没自测，语法查过。
+
+### 2026-12-25 · Claude（sand-air）· 凉沟的太阳早上和镇上对齐、土坑早上一档
+- `lianggou.gd` `_sun_drift(eve)`：沟里的太阳跟着「日低集」往下掉；白天、傍晚两张天各按自己的高低挪，换段时太阳叠在一处。
+- `air.gd` / `air.gdshader` 多一个 `core`：凉沟早上太阳圆心不乘色。
+- `day.json`、`air_new.json` 多一个「晚图」：碎瓦坡土坑那三张傍晚图早上用几成（0.35），`stream.gd` 读。
+- `lianggou_look.py` 加 `--时段`，`town_map.py` 跟着「晚图」算。编译过，没自测，没进游戏看。
+
 ### 2026-12-25 · Claude（sand-build）· 第十三趟装图：集市后排全街、外墙第三批、傍晚第 2 轮
 - 集市街后那排楼换成新的九张（`jing_make.py`，名单照 `集市街上/待审/位置.json` 的「换」「拿掉」读，不再写死）；拿掉 后楼_粮行；鼓楼西边那根细土柱收矮。
 - 外墙第三批：叠顶、鸽子塔、后楼_客栈。

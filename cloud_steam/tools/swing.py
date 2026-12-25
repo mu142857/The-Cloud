@@ -75,6 +75,12 @@ HANG = {
 }
 # 抠走以后后头是墙、会露洞的：这几个框里的洞，照同一行离得最近的墙色补上
 FILL = {"棚": [[125, 38, 138, 57], [148, 38, 158, 62]], "摊_卖罐子的_货": [[10, 38, 12, 46]], "鸽子房_后": [[238, 84, 241, 91], [243, 84, 247, 87]], "通铺_后": [[153, 40, 157, 48]]}
+ROUND3 = False      # 房子上吊着的第 3 轮（sand-touch）：过审了改成 True
+if ROUND3:
+    HANG["龙窑_后"][1] += [("摆", [281, 82, 288, 94, 280, 83, 281, 84, 280, 85, 281, 91], 81, 1.7), ("布", [328, 75, 335, 92], 75, 2)]      # 靠着柱子的灯笼、布
+    HANG["收摊_旧帽子棚"] = [20, [("布", [57, 11, 65, 23], 10, 2.2)]]      # 棚布卷起来，垂着的那截绳头
+# 挂在柱子前头的：抠走以后柱子缺的那截，照哪一行的柱子抄。[左, 上, 右, 下（不含）, 抄哪一行]
+POST = {"龙窑_后": [[280, 82, 284, 88, 79], [280, 88, 284, 94, 98], [333, 75, 335, 84, 74], [333, 84, 335, 92, 96]]}
 HANG["摊_灯笼_点着"] = HANG["摊_灯笼"]
 # 几件叠在一起、按框切会切坏的：画的人拆开出了，一件一张，画布和整张一样大。上面的框写成图名，「大」= 不动的那张
 SPLIT = {"摊_伞_小": Path(__file__).resolve().parents[2] / "云/art/sand_town/沙漠房子/成品/集市/伞摊_拆开"}
@@ -160,6 +166,8 @@ def strips(name, im, near=False):
             bits.append(_bit(one[i], took[i], kind, top, most, late(name, i) * .35 * period, **more))
         out.append(_pack(bits, None, math.ceil(max(parts[i][3] for i in g) * 1.1) + 1, period))
     left = a.copy(); left[~(free | np.any([m for m, q in zip(took, parts) if q[0] == "不动"] or [np.zeros_like(solid)], 0))] = 0
+    for l, u, r, b, y in POST.get(name, []):
+        k = left[u:b, l:r, 3] == 0; left[u:b, l:r][k] = np.broadcast_to(a[y, l:r], (b - u, r - l, 4))[k]
     for l, u, r, b in FILL.get(name, []):
         for y in range(u, b):
             c = left[y].copy(); near = [x for x in range(max(l - 9, 0), min(r + 9, len(c))) if c[x, 3]]

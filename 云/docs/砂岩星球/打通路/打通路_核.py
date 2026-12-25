@@ -25,7 +25,7 @@ for l in LK:                                                               # 游
     if {frozenset(c) for c in l["cut"] if not same(c)} != {frozenset(c) for c in shut[l["id"]] if not wreck(c)} or not set(press[l["id"]]) <= set(l["open_from"]): bad.append(f"{l['name']}：游戏里堵的路或者按的地方和稿子不一样")
 if GAME:
     LK = [l | ({"cut": shut[l["id"]], "open_from": press[l["id"]]} if l["id"] in shut else {}) for l in LK if l["id"] in shut or l["id"] in READY]
-    print("游戏里现在有的：", "、".join(l["name"] for l in LK)); print("还没做、现在不堵的：", "、".join(l["name"] for l in B["locks"] if l["id"] not in {q["id"] for q in LK} and l["id"] != "wet_wall"), "；湿印子那条路加上了，等能打开它的那个阀门")
+    print("游戏里现在有的：", "、".join(l["name"] for l in LK)); print("还没做、现在不堵的：", "、".join(l["name"] for l in B["locks"] if l["id"] not in {q["id"] for q in LK}))
 LID = next(iter(LATER.values()), None)                                      # 坡顶那只飞碟：(清了哪台才来, 它自己的标记)。开关关着就没有，加 --盖子 当它开着
 if LID: LK = LK + [{"id": LID[1], "no": 17, "name": "坡顶的飞碟", "kind": "堵烟", "cut": [], "open_from": ["sand_yaopo/凉了的窑后门口", "sand_yaopo/坡顶"], "pair": ["sand_yaopo/坡顶", "sand_qu_x2/旧渠西头"], "see": "sand_yaopo/坡顶"}]      # 门洞两边各有一只罐子，哪边都清得掉
 can = lambda x, have: not LID or x != LID[1] or LID[0] in have             # 它还没来，就没得清

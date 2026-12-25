@@ -244,17 +244,19 @@ def trail(frm, n, many=14):
         k = frm[k]
     return out[:many]
 MEND = [(6440, -1200, 6440, -145, ""), (4790, -1452, 4806, -1184, "pump_gone")]      # 等人补的两处，--补上 = 当成已经补好了再查一遍，看补得对不对
+KNOWN = {"goods_lift": "捷径，不是关口：活板三旁边的梯子本来就绕得过去", "stable_door": "捷径，不是关口：短井、沟里、大台阶本来就绕得过去", "wet_ladder": "湿墙先打通了才跳得上去，那时候本来就上得去，不算抄近路"}      # 看过了、不用补的。别的再漏照样报
+BENCH = "长凳"                                              # 长凳和台子一样站得上去，从那儿再去不了别处
 if __name__ == "__main__":
     t = time.time(); SHIP = "sand_zhenxi/飞船"; every = {find(n) for n in N}; bad = []; ALL = set(SHUT.values()) | {"lg_sluice", "wet_wall"}
     if "--补上" in sys.argv: [bar(*q) for q in MEND]
     for who, a in (("从飞船出发", SHIP), ("从大秤东边出发", "sand_ji_s1/桥头岔")):
         real, frm = spread(a, ()); net = {find(n) for n in go(a, set(), SHUT)}; more = sorted(real - net); first = defaultdict(list)
-        print(f"一处都没打通，{who}：真的走得到 {len(real)}/{len(every)} 个点（接缝上两个算一个），路网说 {len(net)}"); bad += [who + "有漏洞"] * bool(more)
+        print(f"一处都没打通，{who}：真的走得到 {len(real)}/{len(every)} 个点（接缝上两个算一个），路网说 {len(net)}"); bad += [who + "有漏洞"] * any(BENCH not in n for n in more)
         for n in more:                                        # 每一个倒着找回去，第一次跑到圈外是哪一步
             w = trail(frm, n, 9999)[::-1]
             for u, v in zip(w, w[1:]):
                 if any("/" in q and find(q) not in net for q in v.replace("（屋里）", "").split(" (")[0].replace("梯 ", "").split("～")): first[u, v].append(n); break
-        for (u, v), ns in sorted(first.items(), key=lambda q: -len(q[1])): print(f"  漏：{u} → {v}，从这儿又走得到 {len(ns)} 个点")
+        for (u, v), ns in sorted(first.items(), key=lambda q: -len(q[1])): print(f"  {'知道的，长凳站得上去' if all(BENCH in n for n in ns) else '漏'}：{u} → {v}，从这儿又走得到 {len(ns)} 个点")
         less = [n for n in net - real if not n.endswith("后门里") and not blocked(*N[n], (), "")]; print("  路网说走得到、这里走不到的：", "、".join(sorted(less)) or "没有")
     print("单独堵一处、别的全通，只在它跟前试（左右 300、上下 260）：")
     for flag in dict.fromkeys(SHUT.values()):
@@ -266,6 +268,6 @@ if __name__ == "__main__":
                 if blocked(*N[p], have, "") or p.endswith("残骸顶左") or q.endswith("残骸顶左"): continue
                 real, frm = spread(p, have, box)
                 if find(q) in real and q not in go(p, have, SHUT | far): hole[p, q] = " ← ".join(trail(frm, q, 6))
-        print(f"  {flag}：" + ("两边都过不去" if not hole else "")); bad += [f"{flag} {p}→{q}" for p, q in hole]
-        for (p, q), w in hole.items(): print(f"    漏：{p} → {q}｜{w}")
+        print(f"  {flag}：" + ("两边都过不去" if not hole else "知道的，" + KNOWN[flag] if flag in KNOWN else "")); bad += [f"{flag} {p}→{q}" for p, q in hole if flag not in KNOWN]
+        for (p, q), w in hole.items(): print(f"    {'绕得过去' if flag in KNOWN else '漏'}：{p} → {q}｜{w}")
     print(f"{time.time() - t:.0f} 秒。" + ("一处漏洞都没有" if not bad else "没过：" + "、".join(bad))); sys.exit(bool(bad))

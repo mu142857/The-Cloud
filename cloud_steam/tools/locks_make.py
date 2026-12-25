@@ -947,7 +947,8 @@ def main(only):
         reel, seqs = do(); reel.save(seqs); more[flag] = reel.more; spots[flag] = reel.spots
     book = dict(_comment="tools/locks_make.py 出的，别手改。堵着的路，只有新画面读（sand_new.json 的 locks）：locks = 哪条路堵着；actions = 站在哪按、动作在 data/locks/ 哪一份（写法看 scripts/opens.gd）；roads = 多出来的路口。编号和道理看 云/docs/砂岩星球/玩法_打通和时机.md 第三节",
                 locks=[dict(no=no, a=cut[0], b=cut[1], requires=f) for f, (no, _, _, _, cut) in ROAD.items()]
-                + [dict(no=7, a="sand_tukeng/坑壁梯顶", b="sand_tukeng/坑壁梯脚", requires="wet_ladder")],      # 湿印子：洞口那架梯子先收着（件.json 的 locked）。wet_wall 是闸板抬了没有，wet_ladder 是她头一回从洞里出来、把梯子放下去了没有，两样都归 wet_gate.gd 记
+                + [dict(no=7, a="sand_tukeng/坑壁梯顶", b="sand_tukeng/坑壁梯脚", requires="wet_ladder")]
+                + [dict(no=7, a="sand_tukeng/坑壁梯顶", b=f"sand_tukeng/洞口台{k}", requires="wet_wall", bare=True) for k in "西东"],      # 湿印子：洞口那架梯子先收着（件.json 的 locked）。wet_wall 是闸板抬了没有，wet_ladder 是她头一回从洞里出来、把梯子放下去了没有，两样都归 wet_gate.gd 记
                 actions=[dict(q, of=f) for f, qs in spots.items() for q in qs if "tie" in q]      # 打结写在最前头：和「推推看」站在同一处，先轮到它
                 + [dict(at=at, flag=f, kind=word, other=other, reel=f"res://data/locks/{f}.json", **more.get(f, {})) for f, (_, word, at, other, _) in ROAD.items()] + [dict(at=ROAD[f][2], flag=f, of=f, **q) for f, qs in spots.items() for q in qs if "tie" not in q],
                 roads=[dict(no=7, a="sand_tukeng/坑壁梯顶", b="sand_qu_x3/岔渠口", requires="wet_wall"),

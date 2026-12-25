@@ -95,9 +95,9 @@ func _wrong(a: Node2D, x: Dictionary, y: Dictionary) -> void:
 	t.ok(not a.opens.press(y) and not p.frozen, n + " 按一下就打通了")
 	if y.spec.has("try"):
 		t.ok(x.reel.state == y.spec["try"], n + " 没动静")
-		await t.f(int(x.reel.long(y.spec["try"]) * 60.0) + 10)
+		await t.f(int(x.reel.long(y.spec["try"]) * 60.0) + 28)      # 晚 0.3 秒才动，等她先够到
 	else:
-		await t.f(60)
+		await t.f(78)
 		t.ok(x.reel._side[y.spec.take].s == "gone" and a.action_near(p.position) != y, n + " 抽出来了还能再抽")
 	t.ok(x.reel.state == "shut" and not main.flag(x.flag), n + " 弄完以后不是原样")
 	_stand(a, x.pos)

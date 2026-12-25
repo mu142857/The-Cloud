@@ -533,8 +533,8 @@ func _squeeze(j: Dictionary, dt: float) -> void:
 					_braced = true
 					var to: float = home.x + j.seat + out * ((j.slip + step) * side_ + j.w / 2.0 + 3.0)
 					var was: float = area.floor_y(p.position.x, p.feet().y, 14.0)
-					p.position.x = to
-					p.position.y += area.floor_y(to, p.feet().y, 14.0) - was
+					p.position.x = move_toward(p.position.x, to, 180.0 * dt)      # 一帧最多 3 像素：贴着墙站的时候要让开七八像素，不能一下子跳过去
+					p.position.y += area.floor_y(p.position.x, p.feet().y, 14.0) - was
 					p.velocity.x = 0.0
 				else: step = 0.0
 			j.slip = minf(j.slip + step, full)

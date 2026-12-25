@@ -50,6 +50,9 @@ const SPOTS := [Vector2(196, 198), Vector2(262, 134), Vector2(200, 102), Vector2
 const ITEM_R := 7.0            # 没有图的东西多大
 
 const ART := "res://art/steal/"
+const NEW := "res://art/steal/新/"             # 新画面的，见 _dress()
+const DUSK := Color(0.80, 0.62, 0.56)          # 傍晚全黑下来时摊主身上乘的颜色
+const BUST := ["portrait_body", "portrait_basket", "portrait_arm", "portrait_head", "portrait_jaw", "portrait_eyes"]
 
 # 名牌上写的，英法中。全名太长会把走神条挤没，所以像招牌一样只写卖什么；没写的用 economy.json 里的全名
 const PLATES := {
@@ -188,6 +191,9 @@ const DIMMED := Color(0.42, 0.42, 0.46)  # 结算时包暗到这个程度
 var mode := "idle"            # enter 拉开进来 / play / settle 收场 / result / leave 拉上回去
 var law: Node                 # 街上的事都问它
 var owner_id := ""            # economy.json 里的谁
+var _eye_near := EYE_NEAR     # 新画面的摊主眼睛、脖子可以在别处（_dress）
+var _eye_far := EYE_FAR
+var _neck := NECK
 var danger := 0               # 警察：0 没有 1 快到跟前了 2 看见了
 var _warned := 0.0            # 刚提醒过，隔一会儿再说
 var _took := []               # 这一趟偷到的（自测看）
@@ -306,6 +312,7 @@ func _ready() -> void:
 			var who_dir: String = DAY if n in ["portrait_bg", "portrait_lamp"] and not ResourceLoader.exists(ART + owner_id + "/" + n + ".png") else owner_id
 			if ResourceLoader.exists(ART + who_dir + "/" + n + ".png"): from = ART + who_dir + "/" + n + ".png"
 		_tex[n] = _load(from)
+	_dress()
 	var vp := SubViewport.new()
 	vp.size = Vector2i(960, 540)
 	vp.disable_3d = true
@@ -340,6 +347,59 @@ func _ready() -> void:
 	add_child(_screen)
 
 
+## 新画面（陶瓦镇大太阳那套）：art/steal/新/<谁>/ 里有就用，再找 art/steal/新/，都没有照旧。旧画面不进来
+##   半身像六张是一套：新的头和身子都有了才整套换，还缺的那张不画，不拿旧的人手人脸去凑
+##   背景和挂着的陶片串是一套；portrait_bg_傍晚 叠在 portrait_bg 上头，街上天黑几成它露几成
+##   眼睛不在老地方的，在 <谁>/位置.json 里写 {"eye_near": [x, y], "eye_far": [x, y], "neck": [x, y]}，没有那只眼就写 []
+func _dress() -> void:
+	if not law.main.newlook: return
+	var his: bool = _new_path("portrait_head") != "" and _new_path("portrait_body") != ""
+	var street: bool = _new_path("portrait_bg") != ""
+	for n: String in _tex.keys():
+		var path: String = _new_path(n)
+		if n in BUST:
+			if his: _tex[n] = _load(path)
+		elif n in ["portrait_bg", "portrait_lamp"]:
+			if street: _tex[n] = _load(path)
+		elif path != "": _tex[n] = _load(path)
+	if street: _tex["portrait_bg_傍晚"] = _load(_new_path("portrait_bg_傍晚"))
+	var spot: String = NEW + owner_id + "/位置.json"
+	if not his or not FileAccess.file_exists(spot): return
+	var at: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(spot))
+	_eye_near = _spot(at.get("eye_near"), EYE_NEAR)
+	_eye_far = _spot(at.get("eye_far"), EYE_FAR)
+	_neck = _spot(at.get("neck"), NECK)
+
+
+## 没写用老地方，写了 [] 就是没有这只眼
+func _spot(a: Variant, old: Vector2) -> Vector2:
+	if a == null: return old
+	var xy: Array = a
+	return Vector2.INF if xy.is_empty() else Vector2(float(xy[0]), float(xy[1]))
+
+
+func _eye_mid() -> Vector2:
+	if not _eye_near.is_finite(): return _eye_far if _eye_far.is_finite() else EYE_NEAR
+	return (_eye_near + _eye_far) * 0.5 if _eye_far.is_finite() else _eye_near
+
+
+func _new_path(n: String) -> String:
+	for dir: String in [NEW + owner_id + "/", NEW]:
+		if ResourceLoader.exists(dir + n + ".png"): return dir + n + ".png"
+	return ""
+
+
+## 街上往傍晚走了几成：早上一点点，中午 0，下午三成多，傍晚 1。天正在变的时候跟着一起变
+func _dusk() -> float:
+	var air: Variant = law.main.air
+	return air._mixed() if air and air.on else float(law.main.part == "evening")
+
+
+## 傍晚压在摊主身上的颜色，跟背景用同一个数慢慢变。amount：压几成（眼睛只压一半，看得清往哪边瞟）。没有新的傍晚背景就不压
+func _shade(amount := 1.0) -> Color:
+	return Color.WHITE.lerp(DUSK, _dusk() * amount) if _tex.get("portrait_bg_傍晚") != null else Color.WHITE
+
+
 func _load(path: String) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
@@ -370,6 +430,7 @@ func _new_round() -> void:
 	for it: Dictionary in _his_things():
 		var at: Vector2 = spots.pop_back()
 		var tex := _load(ART + "item_" + it["id"] + ".png")
+		if law.main.newlook and _new_path("item_" + it["id"]) != "": tex = _load(_new_path("item_" + it["id"]))
 		_tex[it["id"]] = tex
 		var tied: bool = is_instance_valid(law.pickings) and law.pickings.tied(owner_id, it["id"]) and not _items.any(func(q): return q["tied"])
 		_items.append({"tied": tied, "id": it["id"], "name": it["name"], "w": it["w"], "v": it["v"], "pos": at, "home": at, "taken": false,
@@ -516,7 +577,7 @@ func _gaze_tick(dt: float) -> void:
 		var win := get_window()
 		var k := minf(win.size.x / 480.0, win.size.y / 270.0)          # 窗口不是 16:9 时两边（或上下）有黑边
 		var eye := (Vector2(win.size) - Vector2(480, 270) * k) * 0.5 \
-				+ (PORTRAIT.position + Vector2(161, 0) + (EYE_NEAR + EYE_FAR) * 0.25) * k
+				+ (PORTRAIT.position + Vector2(161, 0) + _eye_mid() * 0.5) * k
 		var d := Vector2(m) - Vector2(win.position) - eye
 		_gaze_to = d / (d.length() + 90.0)
 	var to := _gaze_to
@@ -1327,10 +1388,10 @@ func _spr_mid(n: String, center: Vector2, tint := Color.WHITE) -> void:
 
 
 ## 横着排的多帧图里的一帧
-func _spr_frame(n: String, f: int, w: int, at: Vector2) -> void:
+func _spr_frame(n: String, f: int, w: int, at: Vector2, tint := Color.WHITE) -> void:
 	var t: Texture2D = _tex.get(n)
 	if t != null:
-		_cv.draw_texture_rect_region(t, Rect2(at, Vector2(w, t.get_height()) * 0.5), Rect2(f * w, 0, w, t.get_height()))
+		_cv.draw_texture_rect_region(t, Rect2(at, Vector2(w, t.get_height()) * 0.5), Rect2(f * w, 0, w, t.get_height()), tint)
 
 
 func _snap(p: Vector2) -> Vector2:
@@ -1642,30 +1703,32 @@ func _draw_opts() -> void:
 
 func _draw_portrait() -> void:
 	var o := PORTRAIT.position
+	var tone := _shade()
 	_spr("portrait_bg", o)
+	if _tex.get("portrait_bg_傍晚") != null and _dusk() > 0.0: _spr("portrait_bg_傍晚", o, Color(1, 1, 1, _dusk()))
 	# 绳子上挂的一串串陶片：两帧，错开晃。白天的集市，没有灯光和飞虫（河流夜市那套在 ../云/scripts/steal.gd）
 	for k in 4:
 		var lx: float = [22.0, 118.0, 330.0, 448.0][k]
 		var ly: float = [4.0, 7.0, 5.0, 2.0][k]
-		_spr_frame("portrait_lamp", int(_t * 1.4 + k * 0.7) % 2, 28, o + Vector2(lx, ly))
+		_spr_frame("portrait_lamp", int(_t * 1.4 + k * 0.7) % 2, 28, o + Vector2(lx, ly), tone)
 	# 摊主：呼吸 0 1 2 2 1 0，头比肩膀慢半拍；肩膀抬几个像素，头跟着抬
 	var beat := int(_t / 0.22)
 	var breath: int = [0, 0, 1, 2, 2, 2, 1, 0][beat % 8]
 	var nod: int = [0, 0, 0, 1, 2, 2, 2, 1][beat % 8]
 	var bo := o + Vector2(161, 0) + _body_at.round() * 0.5
 	var arms := bo + Vector2(0, -0.5 * breath)
-	_spr_cut("portrait_body", breath, bo)
-	_spr_cut("portrait_basket", int(_pose[1]), arms)
+	_spr_cut("portrait_body", breath, bo, tone)
+	_spr_cut("portrait_basket", int(_pose[1]), arms, tone)
 	# 头：单独的一层，自己歪、自己探；说话张大嘴时跟着点一下
 	var ex := _expr()
 	var jw := _jaw()
 	var row := clampi(roundi(_tilt), 0, TILT.size() - 1)
 	var ho := bo + Vector2(_head_at.round()) * 0.5 + Vector2(0, -0.5 * nod + (0.5 if jw == 3 else 0.0))
-	_eye(ho, _turn(EYE_NEAR, row) + EYE_SHIFT[ex], 0, 40, 7, Vector2(5, 2))
-	_eye(ho, _turn(EYE_FAR, row) + EYE_SHIFT[ex], 20, 48, 6, Vector2(4, 2))
-	_spr_cell("portrait_head", ex, row, ho)
-	_spr_cell("portrait_jaw", jw, row, ho + EYE_SHIFT[ex] * 0.5)
-	_spr_cut("portrait_arm", 0 if _reach != "" else int(_pose[0]), arms)       # 空着的手在最前面：要拢耳朵、捋胡子
+	if _eye_near.is_finite(): _eye(ho, _turn(_eye_near, row) + EYE_SHIFT[ex], 0, 40, 7, Vector2(5, 2))
+	if _eye_far.is_finite(): _eye(ho, _turn(_eye_far, row) + EYE_SHIFT[ex], 20, 48, 6, Vector2(4, 2))
+	_spr_cell("portrait_head", ex, row, ho, tone)
+	_spr_cell("portrait_jaw", jw, row, ho + EYE_SHIFT[ex] * 0.5, tone)
+	_spr_cut("portrait_arm", 0 if _reach != "" else int(_pose[0]), arms, tone)       # 空着的手在最前面：要拢耳朵、捋胡子
 	_spr("frame_top", o)
 	_draw_say()
 	# 名牌
@@ -1712,23 +1775,23 @@ static func talk_of(id: String) -> Dictionary:
 
 
 func _turn(p: Vector2, row: int) -> Vector2:
-	return (NECK + (p - NECK).rotated(deg_to_rad(TILT[row]))).round()
+	return (_neck + (p - _neck).rotated(deg_to_rad(TILT[row]))).round()
 
 
 ## 立绘的一格（300×152），第 row 行
-func _spr_cell(n: String, col: int, row: int, at: Vector2) -> void:
+func _spr_cell(n: String, col: int, row: int, at: Vector2, tint := Color.WHITE) -> void:
 	var t: Texture2D = _tex.get(n)
 	if t != null:
-		_cv.draw_texture_rect_region(t, Rect2(at, Vector2(150, 76)), Rect2(col * 300, row * 152, 300, 152))
+		_cv.draw_texture_rect_region(t, Rect2(at, Vector2(150, 76)), Rect2(col * 300, row * 152, 300, 152), tint)
 
 
 ## 身子 / 胳膊的一帧：图比立绘高 8 像素，抬起来时底下不露缝；多出来的裁掉，不画到框外面
-func _spr_cut(n: String, f: int, at: Vector2) -> void:
+func _spr_cut(n: String, f: int, at: Vector2, tint := Color.WHITE) -> void:
 	var t: Texture2D = _tex.get(n)
 	if t == null:
 		return
 	var h := clampf((PORTRAIT.end.y - at.y) * 2.0, 0.0, t.get_height())
-	_cv.draw_texture_rect_region(t, Rect2(at, Vector2(150, h * 0.5)), Rect2(f * 300, 0, 300, h))
+	_cv.draw_texture_rect_region(t, Rect2(at, Vector2(150, h * 0.5)), Rect2(f * 300, 0, 300, h), tint)
 
 
 ## 一只眼睛：眼白垫底，眼珠按 _gaze 挪整数个像素；画在头的下面，多出来的部分被眼皮盖住
@@ -1736,9 +1799,9 @@ func _eye(head: Vector2, c: Vector2, white_x: int, ball_x: int, ball_w: int, rea
 	var t: Texture2D = _tex.get("portrait_eyes")
 	if t == null:
 		return
-	_cv.draw_texture_rect_region(t, Rect2(head + (c - Vector2(10, 6)) * 0.5, Vector2(10, 6)), Rect2(white_x, 0, 20, 12))
+	_cv.draw_texture_rect_region(t, Rect2(head + (c - Vector2(10, 6)) * 0.5, Vector2(10, 6)), Rect2(white_x, 0, 20, 12), _shade(0.5))
 	var at := c + (_gaze * reach).round() - Vector2(3, 4)
-	_cv.draw_texture_rect_region(t, Rect2(head + at * 0.5, Vector2(ball_w, 8) * 0.5), Rect2(ball_x, 0, ball_w, 8))
+	_cv.draw_texture_rect_region(t, Rect2(head + at * 0.5, Vector2(ball_w, 8) * 0.5), Rect2(ball_x, 0, ball_w, 8), _shade(0.5))
 
 
 func _draw_bag(rise: float) -> void:
@@ -1856,7 +1919,7 @@ func _draw_reach() -> void:
 	elif _reach == "feel":
 		f = [1, 0, 5, 0, 1, 5][int(_reach_t / 0.16) % 6]
 	var at := _snap(_rp - Vector2(0, REACH_TIP) - REACH_WRIST * 0.5)
-	for q: Array in [[Vector2(3, 3), C_SHADOW], [Vector2.ZERO, Color.WHITE]]:
+	for q: Array in [[Vector2(3, 3), C_SHADOW], [Vector2.ZERO, _shade()]]:
 		var o: Vector2 = at + q[0]
 		var cut := maxf(0.0, (AREA.position.y + 2.0 - o.y) * 2.0)
 		if cut < 480.0:

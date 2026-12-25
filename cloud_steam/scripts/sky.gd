@@ -40,11 +40,16 @@ static func _part(way: Dictionary, x: float) -> Dictionary:
 	for s in way["段"]: if x < s["到"]: return s
 	return way["段"][-1]
 
+## 傍晚的太阳在这儿还要多沉几像素，坐到地平线上（sand-far）。50 那一头是顶：镜头很高的时候天的顶边会露出来，少沉一点
+static func sink(at: Vector2, deep: bool) -> float:
+	var way := walk(deep)
+	return minf(along(way["傍晚沉"], at.x), 50.0 + roundf((at.y - FROM.y) * 0.06)) if way.has("傍晚沉") else 0.0
+
 ## 画着的太阳，圆心在屏幕上哪儿
 static func sun(at: Vector2, deep: bool, night: float) -> Vector2:
 	var s := _part(walk(deep), at.x)
 	var v: Array = book()["图"]["天"]["速"]
-	return Vector2(s["日"][0] - roundf((at.x - s["起"]) * v[0]), s["日"][1] + roundf(float(book()["傍晚下移"]) * night) - roundf((at.y - FROM.y) * v[1]))
+	return Vector2(s["日"][0] - roundf((at.x - s["起"]) * v[0]), s["日"][1] + roundf((float(book()["傍晚下移"]) + sink(at, deep)) * night) - roundf((at.y - FROM.y) * v[1]))
 
 ## 光从哪边来（影子、亮边照它）。平时就是太阳；整屏是沙的时候跟着沙里那团大光走，太阳换位置那一下（134 → 331）影子就不跳
 static func light(at: Vector2, deep: bool, night: float) -> Vector2:
@@ -88,7 +93,7 @@ func sync(cam: Vector2, at: Vector2, deep: bool, night: float, low := -1.0, wash
 		if not s.visible: continue
 		var up: float = q["上"]
 		var down := 0.0
-		if q.has("下移"): down = float(q["下移"]) * low
+		if q.has("下移"): down = (float(q["下移"]) + sink(at, deep)) * low
 		elif n == "沙墙": down = beyond(way["沙高"], at.x)
 		elif n == "近沙": down = beyond(way["近沙高"], at.x)
 		s.position = cam + Vector2(-roundf((at.x - q["起"]) * q["速"][0]), roundf(down) - up - roundf((at.y - FROM.y) * q["速"][1]))

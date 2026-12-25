@@ -1,5 +1,5 @@
 """顺着渠漂过去的音乐盒、木板，和包里的小图标（sand-things）。python3 -B 云/tools/sand_town/音乐盒.py
-→ cloud_steam/art/newlook/box/{盒,板}.png、cloud_steam/art/items/{music_box,medicine,noodles,ration,spring}.png；原稿一份在 云/art/sand_town/音乐盒/
+→ cloud_steam/art/newlook/box/{盒,板}.png、cloud_steam/art/items/{music_box,medicine,noodles,spring}.png（干粮改由 图标查一遍.py 画）；原稿一份在 云/art/sand_town/音乐盒/
 盒.png：横着 8 个面（每面转 45 度，0 = 正脸，4 = 背面），竖着 4 格（滚筒和摇把转到哪儿）。一格 24×17，盒底正中在 (12, 16)。
 盒子是照一个小立体转出来的，没有近大远小，每个面都是正着看过去的样子。"""
 import sys
@@ -106,9 +106,6 @@ def 图(行, 色):
     # 一碗面：照 art/newlook/noodle/碗.png 那只，缩成手上拿的
     "noodles": 图([".......ss.", "..YYYYss..", ".YyzyyzYs.", "yyYYzYyyz.", "aaYaaaaaab", "eyYcbcccdd", ".eYcccddd.", "..ecccdd..", "...dddd..."],
                  {"y": "eebf62", "Y": "fff0c0", "z": "b87a34", "s": "9a5238", "a": "e6b088", "b": "c98f6c", "c": "a9604a", "d": "7f3f33", "e": "5a2a26"}),
-    # 一包干粮：外头运来的，灰纸压得方方正正，一道黑封条
-    "ration": 图(["aaaaaaaaa", "abbbkbbbc", "abbbkbbbc", "bbwwkwbbc", "bbbbkbbcc", "bccckcccd", "ddddddddd"],
-                {"a": "c9c0b2", "b": "9d9388", "c": "7b7069", "d": "4c4341", "k": "2e2627", "w": "d9543a"}),
     # 弹簧：立着的，一圈一圈，上头翘出一截
     "spring": 图([".....ab", ".aaaab.", "a...cd.", "aabbbc.", "c...cd.", "aabbbc.", "c...cd.", "aabbbc.", ".cddd.."],
                 {"a": "ffe0a4", "b": "d09a5c", "c": "9a6440", "d": "6a3d2c"}),

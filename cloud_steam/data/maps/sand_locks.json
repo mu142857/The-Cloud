@@ -10,7 +10,9 @@
   {"no": 11, "a": "sand_ji_s3/下货口", "b": "sand_ji_x3/下货台上", "requires": "goods_lift"},
   {"no": 15, "a": "sand_lg_yao/沟底梯口", "b": "sand_lg_di/沟底梯脚", "requires": "gully_ladder"},
   {"no": 17, "a": "sand_lg_kou/吊桥西头", "b": "sand_lg_kou/吊桥东头", "requires": "top_bridge"},
-  {"no": 7, "a": "sand_tukeng/坑壁梯顶", "b": "sand_tukeng/坑壁梯脚", "requires": "wet_ladder"}
+  {"no": 7, "a": "sand_tukeng/坑壁梯顶", "b": "sand_tukeng/坑壁梯脚", "requires": "wet_ladder"},
+  {"no": 7, "a": "sand_tukeng/坑壁梯顶", "b": "sand_tukeng/洞口台西", "requires": "wet_wall", "bare": true},
+  {"no": 7, "a": "sand_tukeng/坑壁梯顶", "b": "sand_tukeng/洞口台东", "requires": "wet_wall", "bare": true}
  ],
  "actions": [
   {"kind": "打结", "flag": "top_knot", "at": "sand_lg_kou/吊桥西头", "tie": {"post": [6499, -3053], "sec": 1.6, "open": "top_bridge"}, "of": "top_bridge"},

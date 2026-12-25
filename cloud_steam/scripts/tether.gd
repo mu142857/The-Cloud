@@ -43,6 +43,7 @@ const EASY := 0.25                     # 刚回头那一下还算
 const SETTLE := 0.7                    # 刚停下来，还没盯住，动了不算
 const HUFF := 0.7                      # 哼一声，几秒走
 const PATIENT := 2                     # 连着哼走几趟，下一趟就急了，见动就扑
+const AGAIN := 175.0                   # 上了当、哼走了：飞出去这么远又掉头回来看，不用等它巡完一整趟。再近的话她还没躲回桥底下
 const STOOP := 0.4                     # 盯着的时候放低几成
 const TAUT := 30.0                     # 绕紧了，布包最多提这么高
 
@@ -90,6 +91,7 @@ var _look: float = -1.0                # 盯着布包几秒了，没在盯是 -1
 var _huffs: int = 0                    # 连着哼走几趟了
 var _huff: float = -1.0                # 哼了几秒
 var _snub: bool = false                # 这一趟不理布包了，飞远了才忘
+var _owed: bool = false                # 刚才没成，它还要掉头回来一次
 var _bit: float = 0.0                  # 盯着看了几秒才来钩的，后头的时刻从这儿数
 var _aloft: bool = false               # 这一跳已经碰过了
 var _puff: float = 99.0                # 扬土放到第几秒
@@ -215,7 +217,9 @@ func _physics_process(dt: float) -> void:
 		_look = -1.0
 		_snub = false
 		_find()
-	elif _snub and absf(_drone.at.x - home.x - _bag.x) > 200.0: _snub = false
+	else:
+		if _snub and absf(_drone.at.x - home.x - _bag.x) > 200.0: _snub = false
+		_come_back()
 	_show_key(_tie_key, not tied and not _busy() and _bag_v == 0.0)
 	_show_key(_pull_key, not _busy() or _look >= 0.0)
 	_tie(dt)
@@ -232,6 +236,21 @@ func _physics_process(dt: float) -> void:
 			_shook = 0.0
 			_sfx("pat")
 	if is_instance_valid(_drone): _tease(dt)
+
+## 没拴紧给它提走了、或者动早了它哼一声走了：绳子重新绕好以后，它飞出去一截，听见绳子响，抖一下，掉头回来
+func _come_back() -> void:
+	if not _owed or not tied or _drone.state != _drone.FLY: return
+	var off: float = home.x + _bag.x - _drone.at.x
+	if off * _drone.way >= 0.0:                                      # 本来就正往回飞
+		if absf(off) >= AGAIN: _owed = false
+		return
+	if absf(off) < AGAIN: return
+	_owed = false
+	_snub = false
+	_drone.look_back(home + _bag - Vector2(0, 14.0), GLANCE)
+	_drone.turn_back(home.x + _bag.x)
+	_shook = 0.0
+	_sfx("lift_creak")
 
 ## 桥底下矮，站不直
 func _stoop() -> void:
@@ -405,6 +424,7 @@ func _eye_bag(t: float, dt: float, over: float, down: float) -> void:
 	if _huff < HUFF and t < BORED: return
 	_look = -1.0
 	_snub = true
+	_owed = _huff >= 0.0                                               # 都没动、看腻了走的，不回头
 	_yank_t = -1.0
 	d.bait_over()
 
@@ -469,6 +489,7 @@ func _peek(s: float, over: float, down: float) -> void:
 	if _hung and s >= UP + PEEK:
 		_hung = false
 		_fooled = true
+		_owed = true
 		_huffs = 0
 		_bag_v = 0.01
 	if s >= UP + PEEK + 0.35: d.bait_over()

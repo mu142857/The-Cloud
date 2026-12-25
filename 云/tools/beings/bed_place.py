@@ -12,8 +12,8 @@ if WH == '床':
             z = shine(C[i][0], X, Y-1, f < 0, cam, r_['area'], 0., f"{r_['area']}/{r_['house']}"); S_[i, b] = draw([(np.zeros((68, 80, 4), np.uint8), f, 0)], ([] if b is None else [(bw[b], X+30-9, Y-1-17)])+[(z[0], int(z[1]), int(z[2]))])
         return S_[i, b]
     bx = X-cam[0]; by = Y-cam[1]; box = (bx-60, by-84, bx+110, by+16); print(X, Y, cam)
-    P = [('睡着，面搁下了', d(11, 0)), ('鼻子一动', d(31, 0)), ('抬头', d(32, 0)), ('撑起来', d(33, 0)), ('瞪圆了', d(34, 0)), ('往前探', d(35, 0)), ('起身', d(36, 0)), ('端碗', d(38)), ('端起来', d(39)), ('放回去', d(41)), ('摸肚子', d(40, 1)), ('凉的：闻一下', d(42)), ('摆手', d(43)), ('摆过去', d(44)), ('往底下指', d(45))]
-    board([(t, q.crop(box)) for t, q in P], D / '咚伯晌午_4倍.png', cols=5); pair([P[k][1] for k in (0, 4, 7, 12)], D / '咚伯晌午_原大和去色.png'); nb = A['noodle_hot_bed']; L = [11]*4+[12]*2+[13]*3+[14, 13, 12, 12]
+    P = [('睡着，面搁下了', d(11, 0)), ('鼻子一动', d(31, 0)), ('抬头', d(32, 0)), ('前爪撑直（新加）', d(56, 0)), ('坐起来', d(33, 0)), ('瞪圆了', d(34, 0)), ('往前探', d(35, 0)), ('起身', d(36, 0)), ('端碗', d(38)), ('端起来', d(39)), ('放回去', d(41)), ('摸肚子', d(40, 1)), ('凉的：闻一下', d(42)), ('摆手', d(43)), ('摆过去', d(44)), ('往底下指', d(45))]
+    board([(t, q.crop(box)) for t, q in P], D / '咚伯晌午_4倍.png', cols=5); pair([P[k][1] for k in (0, 3, 8, 13)], D / '咚伯晌午_原大和去色.png'); nb = A['noodle_hot_bed']; L = [11]*4+[12]*2+[13]*3+[14, 13, 12, 12]
     F = [d(i) for i in L]+[d(i, 0) for i in L[:8]+A['get_up']['frames']]+[d(i, 0 if k < nb['take'] else None) for k, i in enumerate(nb['frames'])]+[d(i, 1) for i in A['lie_down']['frames']+L]+[d(0)]*4+[d(i) for i in A['refuse']['frames']]
     film([q.crop(box) for q in F], D / '动图_咚伯晌午.gif', sc=4)
 elif WH == '碗':

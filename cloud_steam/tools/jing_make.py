@@ -510,7 +510,7 @@ def alive():
     AIR, smoke = SRC / "会动", []
     for book, folder in (("火/火", "火"), ("面摊", ""), ("水窖_水", ""), ("冰砖", ""), ("洞口水", ""), ("烟/烟", "烟")):
         for q in read(AIR / (book + ".json")):
-            src = AIR / folder / q["pic"]; n = q["cells"]; im = Image.open(src).convert("RGBA")
+            src = AIR / folder / q["pic"]; n = q["cells"]; im = Image.open(moved.held(src)).convert("RGBA")
             assert im.size == (q["size"][0] * n, q["size"][1]) and im.width <= 4096, (src, im.size)
             on = {"look": "new", "sway": list(range(n)), "start": 0, **q, "pic": save(im, f"新/火/{src.stem}")}
             if q["layer"] == "洞口水": on["unless"] = "wet_wall"      # 岔渠底的闸板抬开以后，水就不往这儿流了
@@ -589,6 +589,10 @@ for book in ("土坑", "斜光"):
     for key, q in reversed(read(SRC / f"傍晚走一遍/{book}.json")):
         n = Path(q["pic"]).stem; pic, _, size = put(SRC / f"傍晚走一遍/{SRC_OF.get(n, n)}.png", "新/晚/" + n, False); assert size == q["size"], n; after(key, q | {"pic": pic})
 i_ = [next(i for i, w in enumerate(wide) if k in w["pic"]) for k in ("坡_坑底", "洞口水")]; assert i_[0] < i_[1], "坑底要排在洞口水前面，不然盖住水"
+# 照在涵洞、石料上的两道傍晚光（sand-air 的 光的三件小事）。照着 整面土 里那两块画的，那两块换了要重跑 云/tools/sand_town/街影/渠借光.py
+for q, tail in zip(read(SRC / "光的三件小事/借光.json"), ("/渠底土_x3.png", "/坑.png")):
+    n = Path(q["pic"]).stem; pic, _, size = put(SRC / f"光的三件小事/{n}.png", "新/晚/" + n, False); assert size == q["size"], n
+    wide.insert(next(i for i, w in enumerate(wide) if w["pic"].endswith(tail) and w["layer"] in ("渠底土", "渠_坑")) + 1, q | {"pic": pic})
 # 远处几层傍晚各有自己的颜色，不写的照 data/sun.json 的「远、景」（sand-far 的 傍晚走一遍）。背景的归 sun.gd 的 back()，坡后头两张归 stream.gd 的 _wide_tone()
 FAR_DUSK = {"远山": [.80, .56, .50], "远山_东": [.80, .56, .50], "远山_集": [.80, .56, .50], "路东": [.80, .56, .50], "远坡_集": [.88, .64, .60], "近坡_集": [.78, .54, .52]}
 HILL_DUSK = {"新/坡/后二": [.80, .56, .52], "新/坡/后一": [.72, .48, .46]}

@@ -4,7 +4,7 @@
  "walls": [[[6440, -1200], [6440, -145]]],
  "sink": "res://data/maps/sand_sink.json",
  "locks": "res://data/maps/sand_locks.json",
- "touch": ["res://data/maps/touch_街_sand_huaishu.json", "res://data/maps/touch_街_sand_zhenxi.json", "res://data/maps/touch_街_sand_yaopo.json", "res://data/maps/touch_街_sand_tukeng.json", "res://data/maps/touch_街_sand_ganji.json", "res://data/maps/touch_街_sand_ji_s1.json", "res://data/maps/touch_街_sand_ji_s2.json", "res://data/maps/touch_街_sand_ji_s3.json", "res://data/maps/touch_街_sand_ji_s4.json", "res://data/maps/touch_街_sand_ji_s5.json", "res://data/maps/touch_街_sand_ji_x1.json", "res://data/maps/touch_街_sand_ji_x2.json", "res://data/maps/touch_街_sand_ji_x3.json", "res://data/maps/touch_街_sand_ji_x4.json", "res://data/maps/touch_街_sand_ji_x5.json", "res://data/maps/touch_街_sand_qu_s1.json", "res://data/maps/touch_街_sand_qu_s2.json", "res://data/maps/touch_街_sand_qu_s3.json", "res://data/maps/touch_街_sand_qu_s4.json", "res://data/maps/touch_街_sand_qu_x1.json", "res://data/maps/touch_街_sand_qu_x2.json", "res://data/maps/touch_街_sand_qu_x3.json", "res://data/maps/touch_街_sand_qu_x4.json", "res://data/maps/touch_街_sand_lg_kou.json", "res://data/maps/touch_街_sand_lg_yao.json", "res://data/maps/touch_街_sand_lg_di.json", "res://data/maps/touch_街_sand_lg_an.json", "res://data/maps/touch_草_sand_huaishu.json", "res://data/maps/touch_草_sand_zhenxi.json", "res://data/maps/touch_草_sand_yaopo.json", "res://data/maps/touch_草_sand_shaichang.json", "res://data/maps/touch_草_sand_tukeng.json", "res://data/maps/touch_草_sand_ganji.json", "res://data/maps/touch_草_sand_ji_s1.json", "res://data/maps/touch_草_sand_ji_s2.json", "res://data/maps/touch_草_sand_ji_s3.json", "res://data/maps/touch_草_sand_ji_s4.json", "res://data/maps/touch_草_sand_ji_s5.json", "res://data/maps/touch_凳_sand_ji_s1.json", "res://data/maps/touch_凳_sand_ji_s3.json", "res://data/maps/touch_凳_sand_ji_x4.json", "res://data/maps/touch_凳_sand_qu_s2.json"],
+ "touch": ["res://data/maps/touch_街_sand_huaishu.json", "res://data/maps/touch_街_sand_zhenxi.json", "res://data/maps/touch_街_sand_yaopo.json", "res://data/maps/touch_街_sand_tukeng.json", "res://data/maps/touch_街_sand_ganji.json", "res://data/maps/touch_街_sand_ji_s1.json", "res://data/maps/touch_街_sand_ji_s2.json", "res://data/maps/touch_街_sand_ji_s3.json", "res://data/maps/touch_街_sand_ji_s4.json", "res://data/maps/touch_街_sand_ji_s5.json", "res://data/maps/touch_街_sand_ji_x1.json", "res://data/maps/touch_街_sand_ji_x2.json", "res://data/maps/touch_街_sand_ji_x3.json", "res://data/maps/touch_街_sand_ji_x4.json", "res://data/maps/touch_街_sand_ji_x5.json", "res://data/maps/touch_街_sand_qu_s1.json", "res://data/maps/touch_街_sand_qu_s2.json", "res://data/maps/touch_街_sand_qu_s3.json", "res://data/maps/touch_街_sand_qu_s4.json", "res://data/maps/touch_街_sand_qu_x1.json", "res://data/maps/touch_街_sand_qu_x2.json", "res://data/maps/touch_街_sand_qu_x3.json", "res://data/maps/touch_街_sand_qu_x4.json", "res://data/maps/touch_街_sand_lg_kou.json", "res://data/maps/touch_街_sand_lg_yao.json", "res://data/maps/touch_街_sand_lg_di.json", "res://data/maps/touch_街_sand_lg_an.json", "res://data/maps/touch_草_sand_huaishu.json", "res://data/maps/touch_草_sand_zhenxi.json", "res://data/maps/touch_草_sand_yaopo.json", "res://data/maps/touch_草_sand_shaichang.json", "res://data/maps/touch_草_sand_tukeng.json", "res://data/maps/touch_草_sand_ganji.json", "res://data/maps/touch_草_sand_ji_s1.json", "res://data/maps/touch_草_sand_ji_s2.json", "res://data/maps/touch_草_sand_ji_s3.json", "res://data/maps/touch_草_sand_ji_s4.json", "res://data/maps/touch_草_sand_ji_s5.json", "res://data/maps/touch_凳_sand_ji_s1.json", "res://data/maps/touch_凳_sand_ji_s3.json", "res://data/maps/touch_凳_sand_ji_x4.json", "res://data/maps/touch_凳_sand_qu_s2.json", "res://data/maps/touch_踩_sand_huaishu.json", "res://data/maps/touch_踩_sand_ganji.json", "res://data/maps/touch_踩_sand_ji_s2.json", "res://data/maps/touch_踩_sand_ji_s3.json", "res://data/maps/touch_踩_sand_ji_s4.json", "res://data/maps/touch_踩_sand_ji_x2.json", "res://data/maps/touch_踩_sand_ji_x4.json"],
  "blocks": {
   "sand_tukeng": {
    "nodes": {"土堆西": [105, 411.4]},
@@ -164,7 +164,8 @@
    "more": [
     {"after": "陶碗摊的碗架", "id": "垫石_陶碗摊的碗架", "at": [1315, 620], "zone": "street", "carry": false, "mimic": false},
     {"after": "早饭的矮桌", "id": "垫石_早饭的矮桌", "at": [977, 674], "zone": "street", "carry": false, "mimic": false},
-    {"after": "皮货的木箱", "id": "垫石_皮货的木箱", "at": [1186, 642], "zone": "street", "carry": false, "mimic": false}
+    {"after": "皮货的木箱", "id": "垫石_皮货的木箱", "at": [1186, 642], "zone": "street", "carry": false, "mimic": false},
+    {"after": "车棚顶的筐", "id": "车棚顶的铺盖", "at": [305, 575], "zone": "roof", "carry": false, "mimic": false}
    ],
    "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
    "nodes": {"残骸顶左": [685, 644], "残骸顶右": [805, 644], "水铺的长凳左": [666, 675], "水铺的长凳右": [706, 675]}, "paths": [{"a": "残骸顶左", "b": "残骸顶右", "kind": "platform", "points": [[685, 644], [805, 644]], "requires": "ji_scale_gone", "bare": true}, {"a": "水铺的长凳左", "b": "水铺的长凳右", "kind": "platform", "points": [[666, 675], [706, 675]]}], "hide": ["摊_卖水的", "摊_桥头早饭", "摊_桥头早饭_收", "摊_皮货", "摊_皮货_收", "摊_陶碗", "摊_陶碗_收"]
@@ -233,7 +234,9 @@
    },
    "more": [
     {"after": "摊_代写信的窗口", "id": "摊_代写信的窗口_收", "at": [211, 57], "zone": "street", "mimic": false, "when": ["evening"], "fades": "xin"},
-    {"after": "摊_牛和羊", "id": "摊_牛和羊_收", "at": [165, 507], "zone": "street", "mimic": false, "when": ["afternoon", "evening"]}
+    {"after": "摊_牛和羊", "id": "摊_牛和羊_收", "at": [165, 507], "zone": "street", "mimic": false, "when": ["afternoon", "evening"]},
+    {"after": "摊_牛和羊_收", "id": "牲口棚顶的补片", "at": [230, 446], "zone": "roof", "carry": false, "mimic": false},
+    {"after": "牲口棚顶的补片", "id": "牲口棚顶接雨的盆", "at": [320, 438], "zone": "roof", "carry": false, "mimic": false}
    ]
   },
   "sand_ji_x3": {

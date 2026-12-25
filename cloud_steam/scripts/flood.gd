@@ -4,7 +4,7 @@ extends Node2D
 ## 图 → art/newlook/flood/，../云/tools/sand_town/大秤/渠尾涨水.py 出的（烤、件）。声音 → tools/flood_sfx.py。law.gd 建，挂在区域底下，坐标是镇坐标。
 ##
 ## 先后：小螃蟹往石墩上爬 → 半秒后吼起来，顶上滴水、渠面起纹 → 一秒半后浪头过梯脚 → 满三秒多，退干。它打瞌睡那口不吼，浪也不来；它没了，再也不来。
-## 往东被赶上：越过身后那块，冲回再往西一块，趴到水退干；第二回起，趴 early 秒以后按键就起来，站在石墩上等。连着冲了三回，第四回只冲到身后那块。水满着从石墩边上迈下去，只是给顶回来。
+## 往东被赶上：越过身后那块，冲回再往西一块，趴到水退干；趴 early 秒（头一回 FIRST_LIE）以后按键就起来，站在石墩上等。连着冲了三回，第四回只冲到身后那块。水满着从石墩边上迈下去，只是给顶回来。
 ## 往西被赶上：漂到下一块石墩，脚一沾就接着走。
 ## 第二回（again）：她从西往东走通过一回，离开以后，细腰的那块石墩倒了，走不到下一块。它吸气的时候水是往回吸的，这时候下水，水带着她往东。
 ##   看水面上的碎水草往哪漂。下早了给顶回原来这块，下晚了水浅，半路搁下。第三回冲回来的时候水正好掉头，顺手送过去。设计 → ../云/docs/砂岩星球/做法_第二回不一样.md
@@ -19,6 +19,7 @@ const SHINE := Color8(120, 116, 88)
 const DROP := Color8(214, 200, 160)
 const FULL := -1133.0
 const WEEDS: Array[float] = [742, 871, 886, 951, 1012, 1027, 1041, 1155, 1296, 1310, 1433, 1502]      # 水草团原来搁在哪，一簇一簇的
+const FIRST_LIE := 1.2                   # 头一回冲倒，趴这么久以后按键就起得来。再早先撑一下又趴回去，看得见水还满着
 const NOD := 0.4                         # 趴着的时候按键，撑起来甩水几秒（「up」的头四格）
 const PUDDLES: Array[Vector2i] = [Vector2i(724, 15), Vector2i(812, 24), Vector2i(893, 9), Vector2i(1003, 19), Vector2i(1088, 28), Vector2i(1171, 12), Vector2i(1222, 17), Vector2i(1309, 22), Vector2i(1398, 11), Vector2i(1463, 26), Vector2i(1576, 14)]
 
@@ -309,11 +310,12 @@ func _carry(dt: float) -> void:
 				if h.lie:
 					_go("lie")
 					h.wait = maxf(fposmod(float(all.dry) - _beat(), EARS.beat(air)) + float(all.shake) - float(all.rise), 0.8)
+					if _beat() > float(all.dry) and _beat() < float(all.come): h.wait = 0.8      # 落到石墩上的时候水已经退干了：不用再趴一整口气
 				else:
 					_let_go()
 					return
 		"lie":
-			var up: bool = (washed_n > 1 or _down) and h.t >= float(all.early) and (p._held("left") or p._held("right") or p._held("jump") or p._held("hide"))      # 石墩淹不着，水满着走下去也只是给顶回来
+			var up: bool = h.t >= (float(all.early) if washed_n > 1 or _down else FIRST_LIE) and (p._held("left") or p._held("right") or p._held("jump") or p._held("hide"))      # 石墩淹不着，水满着走下去也只是给顶回来
 			for a: String in ["left", "right", "up", "down", "jump", "hide"]:                          # 还起不来：撑起来甩甩水，又趴下
 				if h.nod < NOD + 0.25 or up or float(h.wait) - h.t < NOD or not p._tapped(a): continue
 				h.nod = 0.0

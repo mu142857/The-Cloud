@@ -50,7 +50,8 @@ def 收():
     Image.fromarray(W).save(O/'doors.png'); (O/'doors.json').write_text(json.dumps(J,ensure_ascii=False,indent=1)+'\n')
     P=json.loads((OUT/'路口/位置.json').read_text()); 地={}                              # 洞口那几小块：车马店的贴在前墙上，别的贴在那一块的 main.png 上
     for n,q in P.items():
-        im=读(OUT/f'路口/{n}.png'); x,yy=q['at']; p=q['图']
+        铃_=ART_.parent/'踩上去会动/屋里/件.json'; 抠了=铃_.exists() and f'门口的铃_{n}' in 铃_.read_text()      # sand-touch 把门口那串铃抠走了，就贴只有绳子的
+        im=读(OUT/f"路口/{n}{'_没铃' if 抠了 else ''}.png"); x,yy=q['at']; p=q['图']
         if '/houses/' in p: w=墙[p.rsplit('/',1)[0]]; m=im[...,3]>0; w[yy:yy+im.shape[0],x:x+im.shape[1]][m]=im[m]
         else: 地.setdefault(p,[]).append((im,x,yy))
     地.setdefault('sand_zhenxi/cliff.png',[]).append((读(OUT/'沟里洞口/洞里.png'),1634,498))

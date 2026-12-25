@@ -375,7 +375,7 @@ class Bough:
 # ================================================================ 吊着的（露天的那种）、种在地里的
 TOWN_X = 5440                                                          # 沟坐标 → 镇坐标，风是一阵阵从左往右过去的
 class Dangle:
-    def __init__(s, d, host): s.d, s.host, s.r = d, host, RULE["吊着"]; n = len(d["bits"]); s.a = [[0., 0.] for _ in range(n)]; s.tail = [[0., 0.] for _ in range(n)]; s.was = [0.] * n; s.on = [False] * n; s.off = [[0] * g["cell"][3] for g in d["bits"]]; s.t = s.clock = 0.; s.tie = None; s.rest = True
+    def __init__(s, d, host): s.d, s.host, s.r = d, host, RULE["吊着"]; n = len(d["bits"]); s.a = [[0., 0.] for _ in range(n)]; s.tail = [[0., 0.] for _ in range(n)]; s.was = [0.] * n; s.on = [False] * n; s.off = [[0] * g["cell"][2 if g["kind"] == "叶" else 3] for g in d["bits"]]; s.t = s.clock = 0.; s.tie = None; s.rest = True
     def lean(s, x): return 0. if s.tie.rest else (s.tie.sag(x + 24) - s.tie.sag(x - 24)) / 48 * s.r["pole"]
     def step(s, dt):
         me, r = s.host.me, s.r; s.rest = True; s.clock += dt
@@ -385,7 +385,7 @@ class Dangle:
             s.on[i] = near
             if s.tie: to = s.lean((l + r1) / 2); s.a[i][0] -= to - s.was[i]; s.was[i] = to
             if s.a[i] == [0, 0] and s.tail[i] == [0, 0]: continue
-            soft = g["kind"] == "布"; s.a[i] = list(spring(*s.a[i], 0, w / math.tau, r["soft_damp"] if soft else r["damp"], dt)); s.a[i][0] = clamp(s.a[i][0], -g["most"], g["most"])
+            soft = g["kind"] != "摆"; s.a[i] = list(spring(*s.a[i], 0, w / math.tau, r["soft_damp"] if soft else r["damp"], dt)); s.a[i][0] = clamp(s.a[i][0], -g["most"], g["most"])
             s.tail[i] = list(spring(*s.tail[i], s.a[i][0], w / math.tau * 1.3, .5, dt)) if soft else list(s.a[i]); s.tail[i][0] = clamp(s.tail[i][0], -g["most"] * 1.3, g["most"] * 1.3)
             if (s.tie is None or s.tie.rest) and max(abs(s.a[i][0]), abs(s.tail[i][0])) < .2 and max(abs(s.a[i][1]), abs(s.tail[i][1])) < .2 * w: s.a[i], s.tail[i] = [0., 0.], [0., 0.]
             else: s.rest = False
@@ -394,10 +394,10 @@ class Dangle:
         s.t = 0.
         for i, g in enumerate(s.d["bits"]):
             if "shade" in g: far = s.off[g["shade"]][-1] * .5; s.off[i] = [rnd(far * clamp((k + g["at"][1] - g["hold"]) / g["long"], 0, 1)) for k in range(g["cell"][3])]; continue      # 墙上的影子：晚一拍、一半
-            u = math.floor(s.clock / .1 + 1e-5) * .1 - (TOWN_X + g["at"][0] + g["cell"][2] / 2) / 95 + 50 - g["late"]; soft = g["kind"] == "布"; blow = g.get("blow", g["most"]); wind = wave(u, g["period"]) * blow; low = wave(u - g["period"] * .16, g["period"]) * blow if soft else wind
-            for k in range(g["cell"][3]):
-                q = clamp((k + g["at"][1] - g["hold"]) / g["long"], 0, 1); s.off[i][k] = rnd(lerp(s.a[i][0] + wind, s.tail[i][0] + low, q) * q ** 1.3) if soft else rnd((s.a[i][0] + wind) * (math.sin(math.pi * q) if "pin" in g else q))
-    def paint(s, back, main): [rows(back if "tie" in s.d else main, g["cell"], *g["at"], s.off[i]) for i, g in enumerate(s.d["bits"])]
+            u = math.floor(s.clock / .1 + 1e-5) * .1 - (TOWN_X + g["at"][0] + g["cell"][2] / 2) / 95 + 50 - g["late"]; soft = g["kind"] != "摆"; leaf = g["kind"] == "叶"; blow = g.get("blow", g["most"]); wind = wave(u, g["period"]) * blow; low = wave(u - g["period"] * .16, g["period"]) * blow if soft else wind
+            for k in range(g["cell"][2 if leaf else 3]):
+                q = clamp((k + g["at"][0 if leaf else 1] - g["hold"]) / g["long"], 0, 1); s.off[i][k] = rnd(lerp(s.a[i][0] + wind, s.tail[i][0] + low, q) * q ** 1.3) if soft else rnd((s.a[i][0] + wind) * (math.sin(math.pi * q) if "pin" in g else q))
+    def paint(s, back, main): [Bridge._strip(s, main, g["cell"], g["at"][1], s.off[i], g["at"][0]) if g["kind"] == "叶" else rows(back if "tie" in s.d else main, g["cell"], *g["at"], s.off[i]) for i, g in enumerate(s.d["bits"])]
 
 
 class Rooted:

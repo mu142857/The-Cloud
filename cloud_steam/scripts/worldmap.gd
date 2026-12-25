@@ -101,6 +101,7 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 			for p in out.paths:
 				if a == "" or not (p.a == a and p.b == b or p.a == b and p.b == a): continue
 				p["requires"] = str(g.requires)
+				if g.has("bare"): p["bare"] = bool(g.bare)      # 没开的时候什么都没有，也不立墙
 				hit += 1
 		if hit == 0: push_error("locks 里的路不存在：%s ~ %s" % [g.a, g.b])
 	for g in map.get("actions", []):

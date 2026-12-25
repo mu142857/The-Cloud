@@ -26,3 +26,29 @@ print(f"一圈 {PUFF + LOOK + NAP:.0f} 秒")
 for jar, x in (("裂罐子", 2550), ("歪罐子", 2400)):
     push = (abs(x - DOOR) - 26) / 45; print(f"  {jar}从 {x} 推到门洞 {push:.1f} 秒")
 print(f"  罐子已经在门洞边上：走过去 {EDGE / 150:.1f} + 变身 {TURN} = {EDGE / 150 + TURN:.1f} 秒，空当 {NAP} 秒；听见盖子响才动，剩 {RATTLE} 秒，来不及")
+# 门洞里只有一只、烟憋着的那几秒，罐子往外退，顶着她退（lid.gd 的 _squeeze）：她会不会给挤进那堵墙。数全读 lid.json，动法照抄
+import json
+from 路 import STEAM
+L_ = json.loads((STEAM / "data/lid.json").read_text()); (x0, _, x1, _), (FULL_, KEEP), GRACE, SEAT = L_["walls"][0], L_["slip"], L_["grace"], L_["door"][0]
+WIDE, HALF = {-1: 18, 1: 26}, 5                                            # 歪罐、裂罐身子多宽（touch_suiwapo_new.json 的 tight）；她半个身子
+def squeeze(out, x, press, dt=1 / 60, late=0.):
+    """从 x 站着，烟憋 GRACE 秒。press：几秒以后开始往里顶（None = 不动）。回：离墙最近几像素、一帧最多挪几像素、最后站哪、给往里拽过几像素"""
+    slip, t, near, hop, pulled, side, v = 0., late, 1e9, 0., 0., 1. if out > 0 else .5, 0.
+    edge = x1 + HALF if out > 0 else x0 - HALF
+    while t < GRACE:
+        t += dt; was = x
+        if press is not None and t > press: v = min(v + 500 * dt, 150); x -= out * v * dt
+        if (x - edge) * out < 0: x, v = edge, 0.                           # 撞着墙：player 自己走不进去
+        step = FULL_ / GRACE * 2 * dt if t % .4 < .2 else 0.; d = (x - SEAT) * out; room = (d - WIDE[out] / 2 - 3) / side
+        high = out > 0 or L_['door'][1] - 14 * slip / FULL_ - 20 < 125.6 - 2      # 西边那只还没从洞里露出来，够不着她（她站的坡面 125.6，歪罐高 20）
+        if high and slip + step >= room - 1 and room > -10:
+            if v: step *= KEEP
+            to = SEAT + out * ((slip + step) * side + WIDE[out] / 2 + 3); hop, v = max(hop, abs(to - x)), 0.
+            pulled = max(pulled, (x - to) * out); x = to
+        slip = min(slip + step, FULL_); near = min(near, (x - edge) * out)
+    return near, hop, x, pulled
+print(f"罐子顶着她退：墙 {x0}～{x1}，烟憋 {GRACE} 秒")
+for out, name in ((1, "东边，裂罐"), (-1, "西边，歪罐")):
+    edge = x1 + HALF if out > 0 else x0 - HALF; got = [squeeze(out, edge + out * k / 4, pr, dt, late) for k in range(0, 200) for pr in (None, 0, .3, .8, 1.5) for dt in (1 / 60, 1 / 30) for late in (0., .1)]
+    n = min(g[0] for g in got); print(f"  {name}：试了 {len(got)} 种站法，身子离墙最近 {n:.1f} 像素（0 = 贴着，负的 = 挤进去了），{'没挤进去' if n >= 0 else '挤进去了！'}；一帧最多挪 {max(g[1] for g in got):.1f}；往里带过最多 {max(g[3] for g in got):.1f}；退完离门洞 {max(abs(squeeze(out, edge + out * 3, pr)[2] - SEAT) for pr in (None, 0)):.0f}（变身要在 {L_['near']} 以内）")
+print(f"  从烟开始憋算，{GRACE} 秒内开始变身都来得及（正变到一半它等她）")

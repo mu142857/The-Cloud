@@ -121,6 +121,7 @@ def 主():
         for q in fresh.walk(b['id'], True)['props']:
             f = CLOUD_.parent / f"cloud_steam/art/newlook/areas/{b['id']}/props/{q.get('file', q['id'])}.png"
             if q.get('house') and b['id'] in 块 and f.exists(): 摆.append((q['id'], 块[b['id']][0] + q['at'][0], 块[b['id']][1] + q['at'][1], f))
+    摆 += [(n, x, y, CLOUD_ / f'art/sand_town/沙漠房子/待审/屋顶/小物件/{n}.png') for n, x, y in (('车棚顶的铺盖', 7505, 743), ('牲口棚顶的补片', 8860, 1326), ('牲口棚顶接雨的盆', 8950, 1318))]      # sand-houses 画的，在 walk.json 里由 sand-build 加
     for n, x, y, f in 摆:
         l, _, r_, b = Image.open(f).convert('RGBA').getbbox(); 中 = x + (l + r_) / 2
         for d in 件:

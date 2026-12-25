@@ -361,7 +361,7 @@ func _sunny(n: Sprite2D) -> bool:
 		var at: Array = sun.book["屋"][id]["在"]
 		if part == "前墙": sun.wall(n, id)
 		elif part in ["室内", "漏光"]:
-			sun.room(n, id, n.position - sun.home - Vector2(at[0], at[1]))
+			sun.room(n, id, n.position - sun.home - Vector2(at[0], at[1]), "室内" if part == "室内" else "")
 			return true
 		return false
 	var i := int(n.get_meta("order")) - 100000
@@ -369,7 +369,7 @@ func _sunny(n: Sprite2D) -> bool:
 	var q: Dictionary = town.props[i / 2]
 	var house: String = town.real(str(q.spec.get("house", "")))
 	if house != "":
-		if sun.has_house(house): sun.room(n, house)
+		if sun.has_house(house): sun.room(n, house, Vector2.ZERO, "光" if path.ends_with("_光.png") else "")
 		return sun.has_house(house)
 	if i % 2 == 0: return false             # 单独一张的旧影子，跟着地走
 	n.material = mats.prop

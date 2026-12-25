@@ -32,7 +32,7 @@ def take(src, blk, name, like=None, change=None):
     """要和旧图一样大（like = 和这个大小一样），只有全透明 / 不透明。change = 拷之前先过一道手（集市的桥和房子）"""
     global wrote
     old, src = OLD / blk / (name + ".png"), moved.stone(blk, name) or moved.moved(src)
-    if name == "cliff" and moved.stone(blk, name): change = None
+    if moved.stone(blk, name) and (name == "cliff" or name == "main" and blk in moved.WHOLE): change = None      # 照游戏里那张改的，拆过、裁过了，别再来一遍
     # 梯子、踩板归 hang.gd 画的，用拆掉它们的那张
     p = OUT / blk / (name + ".png")
     if not src.exists():
@@ -63,6 +63,7 @@ def take(src, blk, name, like=None, change=None):
 CANAL = {n: (f.parent / f"props/{n}.png", [at[0] + J["块"][0], at[1] + J["块"][1]]) for f in sorted((SRC / "暗渠").glob("sand_qu_*/位置.json")) for J in [json.loads(f.read_text())] for n, at in J["props"].items()}
 CORNER = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}
 SHIFT = {n: int(v.split()[1]) for q in (SRC.parent / "暗渠整段/待审").glob("*/位置.json") for n, v in json.loads(q.read_text()).get("小东西", {}).get("挪", {}).items() if v.startswith("往东 ")}      # 坑挖进来以后让开的小东西，sand-key 写在 位置.json 里
+ROOFTOP = SRC.parent / "沙漠房子/待审/屋顶/小物件"      # 棚顶的铺盖、补片、接雨的盆（sand-houses），画布就是大小；跟着棚顶沉的名单在 拆集市.py
 SPOT = SRC.parent / "沙漠房子/待审/没人叫你去"      # 没人叫你去的角落：盖在墙上的，摆哪儿照它的 件.json（镇坐标）
 SPOTS = json.loads((SPOT / "件.json").read_text()) | {n: q for n, q in json.loads((SPOT / "件_集市.json").read_text()).items() if n == "菜窖_亮着的墙洞"}
 for n in ("菜窖_手", "菜窖_换来的东西"):               # 墙洞里那只手，scripts/cellar_hand.gd 画
@@ -109,6 +110,8 @@ for blk, d in BLOCKS.items():
         if n in SPOTS:
             if [p["at"][i] + CORNER[blk][i] for i in (0, 1)] != SPOTS[n]["at"]: bad.append(f"{n} 该摆在镇坐标 {SPOTS[n]['at']}，sand_new.json 写的是 {blk} 里 {p['at']}")
             if take(SPOT / f"{n}.png", blk, f"props/{n}", SPOTS[n]["size"]): lit.append(n)
+        elif (ROOFTOP / f"{n}.png").exists():
+            if take(ROOFTOP / f"{n}.png", blk, f"props/{n}", Image.open(ROOFTOP / f"{n}.png").size): lit.append(n)
         elif n in ji.LITTLE:
             q = ji.LITTLE[n]
             if [q["块"], q["本地"], q["时"]] != [blk, p["at"], p.get("when")]: bad.append(f"{n} 该是 {q}，现在是 {blk} 里 {p}")

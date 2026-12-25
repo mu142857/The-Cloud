@@ -643,7 +643,8 @@ func _steal() -> void:
 	var g: Control = law.game
 	ok(g != null and g._enter < 0.1 and g.mode == "enter" and w[0] < 5.0, "拉链没从眼前的画面开始拉")
 	_check_talks(g)
-	ok(g._tex.portrait_head.resource_path.contains("/jar_seller/") and g._tex.portrait_bg.resource_path.contains("/jar_seller/"), "半身像不是卖罐子的自己的")
+	var street: String = "/新/" if main.newlook and ResourceLoader.exists("res://art/steal/新/portrait_bg.png") else "/jar_seller/"
+	ok(g._tex.portrait_head.resource_path.contains("/jar_seller/") and g._tex.portrait_bg.resource_path.contains(street), "半身像不是卖罐子的自己的，或者背景拿错了")
 	for id in ["shard", "jar", "clay_bowl", "salt", "cloth", "greens", "melon_strip"]:
 		var t: Texture2D = law.icon(id)
 		ok(t != null and t.get_width() <= 9 and t.get_height() <= 9 and ResourceLoader.exists("res://art/steal/item_%s.png" % id), "缺图标或者太大 %s" % id)

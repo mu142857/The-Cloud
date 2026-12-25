@@ -27,11 +27,12 @@ class 帘:
 出 = Path(sys.argv[1]); 出.mkdir(parents=True, exist_ok=True); 要 = sys.argv[2:]; T, 件, 抠, 角 = 图集(), [], {}, {b['id']: b['at'] for b in fresh.blocks(True)}; W.拆(T, 件, 抠, 角, 试=True); H.ATLAS = T.图()
 def 片(b, h):
     屋 = fresh.FOLDER.get((b, h), h); w = next(q for q in fresh.walk(b, True)['houses'] if q['id'] == h); X, Y = 角[b][0] + w['at'][0], 角[b][1] + w['at'][1]; 夹 = ART_ / f'沙漠房子/成品/{屋}'
-    身, 墙, 屋里 = (抠.get(f'沙漠房子/成品/{屋}/{n}.png', 读(夹 / f'{n}.png')) for n in ('屋身', '前墙', '室内')); hh, ww = 身.shape[:2]; 地 = Y + max(np.nonzero(墙[..., 3].any(1))[0][-1], 0) - 1; 我 = [d for d in 件 if f'_{屋}_' in d['name']]
+    身, 墙, 屋里 = (抠.get(f'沙漠房子/成品/{屋}/{n}.png', 读(夹 / f'{n}.png')) for n in ('屋身', '前墙', '室内')); hh, ww = 身.shape[:2]; 地 = Y + max(np.nonzero(墙[..., 3].any(1))[0][-1], 0) - 1; 我 = [d for d in 件 if f'_{屋}_' in d['name'] or 屋 == 'che' and d['name'] == '门口的铃_车马店口']
     路 = [[[X - 200, 地], [X + ww + 200, 地]]]; host = H.Host(); her = H.Her(host, 路, X - 20, (), [('等', .5), ('走', X + ww + 20), ('等', .6), ('跑', X - 20), ('等', .5), ('走', X + ww // 2), ('等', 9)]); 晃 = [(H.MAKE['dangle'](d, host), d) for d in 我]; 起 = next(c / 10 for c in range(300, 700) if abs(H.wave(c / 10 + 5 - (H.TOWN_X + X + ww / 2) / 95 + 50, 1.3)) > .6); [setattr(t, 'clock', 起) for t, _ in 晃]      # 她走过去以后刮一阵风
     门 = [帘(d, X, Y) for d in 门册.get(f'{b}/{h}', {}).get('doors', []) if d.get('kind') == '帘']; c, o = (ART_ / f'门/{n}/{b}_{h}.png' for n in ('成品/前墙', '原墙'))
     if c.exists() and o.exists():      # 门洞照 door_walls.py 贴
         c, o = 读(c), 读(o); m = (c != o).any(2)
+        if 屋 == 'che': m[177:237, 235:265] = False; z = 读(ART_ / '门/路口/车马店口_没铃.png'); q = z[..., 3] > 0; c[177:237, 235:265][q] = z[q]; m[177:237, 235:265] |= q      # 铃另画
         if c.shape == 墙.shape: 墙 = 墙.copy(); 墙[m] = c[m]
     W_, H_ = ww + 40, min(hh + 14, 260); 天 = np.array([226, 190, 150]); F = []; 停 = 0; 淡 = 0.
     for i in range(60 * 14):

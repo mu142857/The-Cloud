@@ -22,7 +22,7 @@ _own = [{"日低": o["几成"], "日低集": o["几成"], "天": [1, 1, 1], **o}
         s = 换行(s, 'def wides(im, slots, open_):', '''def _open(w):
     if "when" not in w: return 1
     if not any(n in w["pic"] for n in ("/街影/", "/火/")): return float(PART in w["when"])
-    v = (变["段"][0] in w["when"]) * (1 - _k) + (变["段"][1] in w["when"]) * _k; return min(v * 2, 1) if 变["满"] else v
+    v = (变["段"][0] in w["when"]) * (1 - _k) + (变["段"][1] in w["when"]) * _k; return min(v * 2, 1) if 变["满"] and "/街影/" in w["pic"] else v
 def wides(im, slots, open_):''')
         s = 换行(s, 'for w in J["wide"] if J else []:', 'for w in JIA(J["wide"]) if J else []:')
         if D.日沉: s = 换行(s, 'q["下移"] * LOW', f'(q["下移"] + min(at({D.日沉!r}.get(how, [[0, 0]])), 50 + r0((y - 181) * .06))) * LOW'); s = 换行(s, 'S["傍晚下移"] * LOW', f'r0((S["傍晚下移"] + min(at({D.日沉!r}.get(how, [[0, 0]])), 50 + r0((y - 181) * .06))) * LOW)')

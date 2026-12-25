@@ -8,6 +8,7 @@ from PIL import Image
 T = Path(__file__).resolve().parents[5] / 'cloud_steam/tools' if (Path(__file__).resolve().parents[5] / 'cloud_steam').exists() else Path(__file__).resolve().parents[4] / 'cloud_steam/tools'
 件 = T.parent / 'art/newlook/areas'; 街, 晒 = 件 / 'sand_huaishu/props', 件 / 'sand_shaichang/props'
 光, 草亮, 草, 草暗, 草深 = (255, 236, 200), (206, 164, 108), (166, 122, 76), (128, 88, 56), (92, 58, 42)
+盖光 = (210, 168, 112)      # 缸上草盖的亮边：傍晚那屏里不许比主角还亮
 读 = lambda p: np.asarray(Image.open(p).convert('RGBA')).copy()
 def 垫高(a, 宽, 高):      # 原图放到大一圈的空图里，左右居中，底边对齐
     o = np.zeros((高, 宽, 4), np.uint8); x = (宽 - a.shape[1]) // 2; o[高 - a.shape[0]:, x:x + a.shape[1]] = a; return o
@@ -27,22 +28,22 @@ def 大缸():
     o = 垫高(读(街 / '大缸.png'), 30, 41); r = random.Random(4)
     for y, 半 in ((2, 5), (3, 9), (4, 12), (5, 14), (6, 15), (7, 15)):      # 一圈一圈编的草盖，中间鼓，沿上扎出草茬
         for x in range(15 - 半, 15 + 半):
-            外 = abs(x - 14.5) / 15; c = 光 if y < 6 and (x < 15 - 半 + 3 or x >= 15 + 半 - 3 or y == 2) else 草亮 if (x * 3 + y * 5) % 7 < 2 else 草 if 外 < .55 else 草暗
+            外 = abs(x - 14.5) / 15; c = 盖光 if y < 6 and (x < 15 - 半 + 3 or x >= 15 + 半 - 3 or y == 2) else 草亮 if (x * 3 + y * 5) % 7 < 2 else 草 if 外 < .55 else 草暗
             if y == 6: c = 草暗 if x % 4 else 草深
             if y == 7 and r.random() < .42: continue
             if y == 7: c = 草深 if x % 3 else 草暗
             点(o, x, y, c)
     for x in range(3, 27): o[8, x, :3] = (o[8, x, :3] * .72).astype(np.uint8)      # 盖沿压下来的影
     陶 = ((178, 92, 62), (132, 58, 42))
-    for x, y, c in [(x, 1, 陶[0]) for x in range(10, 18)] + [(x, 2, 陶[1]) for x in range(11, 17)] + [(x, 0, 光) for x in range(12, 17)] + [(10, 0, 陶[0]), (17, 1, 陶[1])]: 点(o, x, y, c)
+    for x, y, c in [(x, 1, 陶[0]) for x in range(10, 18)] + [(x, 2, 陶[1]) for x in range(11, 17)] + [(x, 0, 盖光) for x in range(12, 17)] + [(10, 0, 陶[0]), (17, 1, 陶[1])]: 点(o, x, y, c)
     return o
 def 小缸():
     o = 垫高(读(街 / '小缸.png'), 26, 32); 口 = [x for x in range(26) if o[4, x, 3]]; 左, 右 = 口[0], 口[-1]
     for x in range(左 + 1, 右): 点(o, x, 4, (58, 32, 28))      # 盖子没盖严，缝里黑
     for x in range(左 - 2, 右 + 3):
-        y = 5 - round((x - 左 + 2) * .24); 点(o, x, y - 1, 光 if (x + 1) % 6 else 草亮); 点(o, x, y, 草 if x % 3 else 草亮); 点(o, x, y + 1, 草深 if x % 2 else 草暗)
+        y = 5 - round((x - 左 + 2) * .24); 点(o, x, y - 1, 盖光 if (x + 1) % 6 else 草亮); 点(o, x, y, 草 if x % 3 else 草亮); 点(o, x, y + 1, 草深 if x % 2 else 草暗)
     点(o, 左 - 3, 6, 草暗); 点(o, 右 + 3, 2, 草亮); c = (左 + 右) // 2
-    for x, y in ((c - 2, 0), (c - 1, 0), (c, 0), (c + 1, 0), (c - 2, 1), (c + 2, 1)): 点(o, x, y, 光 if y == 0 else 草)      # 提着的草圈
+    for x, y in ((c - 2, 0), (c - 1, 0), (c, 0), (c + 1, 0), (c - 2, 1), (c + 2, 1)): 点(o, x, y, 盖光 if y == 0 else 草)      # 提着的草圈
     return o
 def 坯垛():
     原 = 读(晒 / '晒着的瓦坯一.png'); 色 = [tuple(int(v) for v in 原[6, 8, :3])]; o = np.zeros((26, 40, 4), np.uint8); 暗 = lambda c, k: tuple(int(v * k) for v in c)
