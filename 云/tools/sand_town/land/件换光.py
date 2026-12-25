@@ -1,4 +1,5 @@
-"""碎瓦坡会动的小件：补两只罐子滚的 8 格和碎底，全部换成逆光。旧光的写进 touch/（只加新名字），逆光的写进 逆光/ 下同样的位置，图名、尺寸、格数不变。"""
+"""碎瓦坡会动的小件：补两只罐子滚的 8 格和碎底，全部换成逆光。旧光的写进 touch/（只加新名字），逆光的写进 逆光/ 下同样的位置，图名、尺寸、格数不变。
+重跑过这个，接着跑 后二旗.py --交 和 滑槽.py（它们改的是这里写出去的「后二」「后一」）。"""
 import 标杆交接 as J; from 标杆交接 import *
 import 新土; from 新土 import backlit, KG; NEW = CLOUD / 'art/sand_town/逆光'; RAW = {}
 def frames(a, n): return [a[:, i * a.shape[1] // n:(i + 1) * a.shape[1] // n] for i in range(n)]

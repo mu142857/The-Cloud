@@ -15,6 +15,9 @@ extends Node
 const ECONOMY := preload("res://scripts/economy.gd")
 const TALK := preload("res://scripts/stall_talk.gd")
 const STEAL := preload("res://scripts/steal_game.gd")
+const DRONE := preload("res://scripts/drone.gd")
+const SCALE := preload("res://scripts/big_scale.gd")
+const CELLAR := preload("res://scripts/cellar_door.gd")
 const GAP := 34.0                    # 一组两个人隔多远
 const LEG := 150.0                   # 走多远停一下回头看
 const WALK_OFF := 1.2                # 拎着走几秒，画面才蒙上土色
@@ -28,6 +31,9 @@ var outs: Array[Dictionary] = []     # {zone, at, facing}
 var stalls: Array[Dictionary] = []   # {id, owner, at, y, stand, bag, zone}
 var truce := 0.0                     # 刚被放下：这么多秒没人看她
 var carrying: Node2D                 # 正拎着她的那个
+var drone: Node2D                    # 赶集路上空的飞碟，跟着区域一起放掉。见 drone.gd
+var scale: Node2D                    # 趴在牌坊上的大秤，见 big_scale.gd
+var cellar: Node2D                   # 水窖后门，见 cellar_door.gd
 var cam_off := Vector2.ZERO          # 镜头挪开多少（main._cam_target 加上）
 var talk: Node2D
 var game: Control                    # 偷窃小游戏，开着的时候才有
@@ -193,8 +199,34 @@ func on_duty() -> Array:
 	for q in out: q["n"] = mini(2, seen[q.group])
 	return out
 
+## 飞碟：新画面、主角会躲的时候才有。换时段它接着飞，换区域才重来
+## 大秤和水窖后门也在这儿建。自测不放（--nopatrol、--lawtest=…、--nodrone），路都是通的
+func _fly() -> void:
+	var a: Node2D = main.area
+	if is_instance_valid(drone) and a != null and drone.get_parent() == a: return
+	drone = null
+	scale = null
+	cellar = null
+	if a == null or a.stream == null or not main.newlook or not main.patrol_on or not main.player.look.can_hide(): return
+	if Array(OS.get_cmdline_user_args()).any(func(q): return q == "--nodrone" or q.begins_with("--lawtest")): return
+	if not a.stream.blocks.any(func(b): return b.id == "sand_ganji"): return
+	drone = DRONE.new()
+	a.add_child(drone)
+	drone.build(self)
+	scale = SCALE.new()
+	a.add_child(scale)
+	scale.build(self)
+	cellar = CELLAR.new()
+	a.add_child(cellar)
+	cellar.build(self)
+
+## 这个路口现在走不走得过去（main.gate_now 问）
+func shut(gate: Dictionary) -> bool:
+	return is_instance_valid(cellar) and cellar.shut(gate)
+
 func reset() -> void:
 	_run += 1
+	_fly()
 	if carrying:                                  # 正拖着她的人要被收走了：当场放开
 		var p: CharacterBody2D = main.player
 		carrying = null
@@ -258,6 +290,8 @@ func reset() -> void:
 		if o.x == INF or not _now(s): continue
 		stalls.append({"id": "%s/%s" % [s.area, s.id], "owner": str(s.owner), "at": o.x + s.at, "y": o.y + s.y, "stand": o.x + s.stand, "bag": o + main.area.v(s.bag)})
 
+	if is_instance_valid(scale): stalls.append(scale.stall())          # 卖水的
+
 ## 警察上场：认自己的组
 func join(o: Node2D, spec: Dictionary) -> void:
 	var g := str(spec.group)
@@ -314,6 +348,7 @@ func _physics_process(dt: float) -> void:
 	var s := stall_here()
 	if not t.is_empty(): take(t)
 	elif not s.is_empty(): open_stall(s)
+	elif is_instance_valid(scale) and scale.near_jar(): scale.take_jar()
 
 func _process(dt: float) -> void:
 	if talk: talk.tick(dt)
@@ -323,6 +358,7 @@ func hints() -> PackedStringArray:
 	if main.busy or main.player.state != "ground" or main.player.locked: return out
 	if not table_here().is_empty(): out.append(main.word("hint_table"))
 	elif not stall_here().is_empty(): out.append(main.word("hint_stall"))
+	elif is_instance_valid(scale): out.append_array(scale.hints())
 	return out
 
 ## 离画面 80 像素以外：没人看得见

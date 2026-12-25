@@ -21,6 +21,7 @@ HOUSE = ROOT / "../云/art/sand_town/沙漠房子/成品"
 PARTS = ("屋身", "补瓦", "室内", "漏光", "前墙", "前景")        # 和 scripts/town.gd 的 PARTS 一样
 LONGER = {"瓦匠家靠墙的长梯": (13, 20)}        # 新屋顶高了，梯子往上接两格：从第 13 行起抄 20 行（横档 10 行一格）插在那儿，sand_new.json 里的 at 跟着抬高 20
 bad, keep, wrote = [], set(), 0
+fresh.SINK.clear()                                       # 这里核对的是摆的位置，不算斜坡上往下沉的那几像素
 thing = lambda n: next((q for q in (HOUSE / f"屋里的东西/{n}.png", SRC / f"小物件/{n}.png") if q.exists()), SRC / f"小物件/{n}.png")
 
 

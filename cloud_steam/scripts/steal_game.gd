@@ -56,6 +56,7 @@ const PLATES := {
 	"jar_seller": ["Jars", "卖罐子的", "Jarres"],
 	"cloth_seller": ["Cloth", "卖布的", "Tissus"],
 	"greens_seller": ["Greens", "卖菜的", "Légumes"],
+	"water_seller": ["Water", "卖水的", "Eau"],
 }
 
 const TXT := {

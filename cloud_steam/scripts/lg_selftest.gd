@@ -102,10 +102,10 @@ func _rooms() -> void:
 # ---------------------------------------------------------------- 黑道口
 func _slide() -> void:
 	p.sim = {}
-	p.place(g.at + Vector2(900, 1896))
+	p.place(g.at + Vector2(840, 1896))
 	main.snap_cam()
 	await t.f(20)
-	t.ok(g.out == 0.0 and g._veil.visible and _eye().x <= 760.5, "黑道里外头没遮住，镜头在 %s" % _eye())
+	t.ok(g.out == 0.0 and g._eyes[0].visible and _eye().x <= 520.5, "黑道里看见图外头了，镜头在 %s" % _eye())
 	for key in ["right", "left"]:
 		g.late = 0
 		var fast := 0.0
@@ -124,14 +124,14 @@ func _slide() -> void:
 			fast = maxf(fast, (absf(move) - 1.0) / maxf(dt, 1.0 / 60.0))
 			back = maxf(back, -move if key == "right" else move)
 			if g.out > 0.0 and g.out < 1.0: secs += dt
-			if _me().x > 1200.0 and key == "right" or _me().x < 820.0 and key == "left": break
+			if _me().x > 1200.0 and key == "right" or _me().x < 760.0 and key == "left": break
 		p.sim = {}
 		t.ok(fast < 1000.0 and back <= 1.0, "往%s钻，镜头一秒最快挪 %.0f，往回退过 %.0f" % [key, fast, back])
-		t.ok(absf(secs - 0.45) < 0.12, "往%s钻，遮黑掀了 %.2f 秒" % [key, secs])
+		t.ok(absf(secs - 0.9) < 0.12, "往%s钻，眼睛习惯了 %.2f 秒" % [key, secs])
 		t.ok(g.late == 0, "往%s钻，缺图 %d 次" % [key, g.late])
 		await t.f(40)
-		if key == "right": t.ok(g.out == 1.0 and _eye().x >= 999.0 and not g._veil.visible, "出来了镜头还在 %s" % _eye())
-		else: t.ok(g.out == 0.0 and _eye().x <= 760.5, "退回去了镜头在 %s" % _eye())
+		if key == "right": t.ok(g.out == 1.0 and _eye().x >= 999.0 and not g._eyes[0].visible, "出来了镜头还在 %s" % _eye())
+		else: t.ok(g.out == 0.0 and _eye().x <= 520.5, "退回去了镜头在 %s" % _eye())
 	# 站在尖上不动：往下看一眼；一走就回来
 	await _go("sand_lg_yao/出口台尖")
 	await t.f(110)

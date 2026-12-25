@@ -25,6 +25,9 @@ var wides: Array[Dictionary] = []        # {spec, node, path, at, ref 镜头左�
 const BEAT := 0.1                        # 晃一格多久
 const HIDE := 0.2                        # 淡掉几秒、回来几秒
 const SHOW := 0.3
+const DUCK := 0.45                       # 给警察的脸让开：慢一点，提前一点，不会一下子没了
+const LEVEL := 0.5                       # 她换了一层地，那一层的前景几秒淡进来、淡掉
+const HOP := 56.0                        # 比跳一下高一点：离地这么多以内，还算站在原来那层
 const REACH := 30.0                      # 在屏幕上离她多近就被带到；走出 AWAY 才能再带一次
 const AWAY := 60.0
 const OPEN := 0.8                        # 摊子（spec 里有 when 的）开张、收摊，慢慢出来、慢慢没有要几秒
@@ -32,6 +35,8 @@ const CELL := 8                          # solid 一格几像素，和 tools/jin
 var no_front: Array = []                 # 这几块自己的 front.png 已经被新前景顶掉了
 var _sway := 0.0
 var _feet_x := INF
+var _held := 0.0                         # 她最后站稳的那层地，镜头该在多高（世界 y）
+var _seen := Vector2(INF, INF)           # 上一帧镜头在哪
 var over := Node2D.new()                 # 装 wides 的，area.gd 把它排在房子后面
 var back: Node2D = null                  # 整颗星球共用的背景（backdrop.gd）：节点它自己管，图从这里读，整套一起来去
 var back_state := OFF
@@ -108,7 +113,24 @@ static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
 	var to: Vector2 = d - (d * w.ratio + Vector2(0.5, 0.5)).floor()
 	return w.at + (to if w.ratio.y != 1.0 else Vector2(to.x, 0.0))      # 竖着也慢的只有坡后面那几层（写了 speed_y）
 
-## 只在镜头高低合适的时候才有的（街上最前面的剪影，换一条街就淡掉）：露几成。只看镜头在哪，不看时间，停在中间就停在半透明
+## 前景该不该在，看她站在哪一层，不看镜头这一下在哪：原地跳一下镜头就上下 41 像素，照镜头算，整件前景会闪没又闪回来。返回这一帧是不是换了地方
+func _hold(view: Rect2) -> bool:
+	var to: float = area.main._cam_target().y
+	var far := _seen.distance_to(view.position) > 60.0          # 进星球、传送：不慢慢淡，直接到位
+	_seen = view.position
+	_held = to if far or area.main.player.state != "air" else clampf(_held, to - HOP, to + HOP)
+	return far
+
+## 镜头抬过了挂着的图的上边，或者低过了立着的图的底：贴住屏幕的边，不露那条平边。这时它正在淡掉，或者她只是跳了一下
+static func _stick(w: Dictionary, at: Vector2, view: Rect2) -> Vector2:
+	if not w.spec.has("fade_y"): return at
+	var f: Array = w.spec.fade_y
+	var under: float = w.spec.at[1] + w.size.y - view.size.y - f[3]
+	if is_equal_approx(f[0], w.spec.at[1]): at.y = minf(at.y, view.position.y)                   # 挂着的：从图的上边起淡
+	if under >= 0.0 and under < 20.0: at.y = maxf(at.y, view.end.y - w.size.y)                   # 立着的：到图的底边淡完
+	return at
+
+## 只在镜头高低合适的时候才有的（街上最前面的剪影，换一条街就淡掉）：该露几成。游戏里 cam.y 给的是 _held
 func _wide_due(w: Dictionary, cam: Vector2) -> float:
 	if w.spec.get("add", false) and not w.spec.has("keep") and _by_sun(w): return 0.0          # 光柱归会动的太阳光画，不叠两层。keep = 水面的波光，太阳光那边不画，一直在
 	if w.spec.has("sunny"): return area.SKY.shadow(cam.x - area.book.home_at.x, false)      # 地上的长影子：赶集路漫天沙的时候淡掉
@@ -131,27 +153,31 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 	var indoors := false
 	var going := 0
 	var night: float = area.main.air.dusk() if fresh and area.main.air and area.main.air.on else 0.0
+	var jump := _hold(view)
 	if fresh:
-		_sway += dt
+		_sway += dt * (1.0 if area.main.air == null else 1.0 - area.main.air.hush)          # 飞碟还没露头，布先慢慢停住
 		faces = _faces(view)
 		for h in town.houses.values(): if h.inside: indoors = true
 		if absf(feet.x - _feet_x) > 0.05 and absf(feet.x - _feet_x) < 40.0: going = 1 if feet.x > _feet_x else -1      # 一帧挪 40 以上是换了地方，不是走
 		_feet_x = feet.x
 	for w: Dictionary in wides:
-		w.a = _wide_due(w, view.position)
+		w.a = _wide_due(w, Vector2(view.position.x, _held))
+		if w.spec.has("fade_y"):
+			w["level"] = w.a if jump or not w.has("level") else move_toward(w.level, w.a, dt / LEVEL)
+			w.a = w.level
 		if w.spec.has("when"):
 			if w.state != LOADING: w.open = move_toward(w.open, float(_wide_now(w.spec)), dt / OPEN)
 			w.a *= w.open
 		if w.spec.has("eve"): w.a *= night
-		var at := _wide_at(w, view.position) if w.state != OFF else Vector2.ZERO
+		var at := _stick(w, _wide_at(w, view.position), view) if w.state != OFF else Vector2.ZERO
 		if w.state != OFF and w.spec.has("solid"):
 			w.hiding = indoors or w.a > 0.0 and _in_the_way(w, at, faces)
-			w.cover = move_toward(w.cover, 0.0 if w.hiding else 1.0, dt / (HIDE if w.hiding else SHOW))
+			w.cover = move_toward(w.cover, 0.0 if w.hiding else 1.0, dt / ((HIDE if indoors else DUCK) if w.hiding else SHOW))
 			if w.spec.has("kick"): _brush(w, at, feet.x, going, dt)
 		if w.state != ON:
 			if w.a > 0.0 and view.intersects(Rect2(_wide_at(w, view.position), w.size)): stats.late += 1
 			continue
-		if w.ratio.x != 1.0: w.node.position = at
+		if w.ratio.x != 1.0 or w.spec.has("fade_y"): w.node.position = at
 		if w.spec.has("cells"): w.node.frame = _cell(w)
 		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec, night) if night > 0.0 else Color.WHITE
 		elif w.spec.has("keep"): w.node.modulate = Color.WHITE.lerp(_beam_tone(), night)
@@ -190,10 +216,10 @@ func _faces(view: Rect2) -> Array[Rect2]:
 		out.append(Rect2(o.position + Vector2(9 if o.gaze() > 0 else -27, -30), Vector2(18, 14)))
 	return out
 
-## 这件前景实的地方碰没碰到这几块。提前 6 像素就开始淡；淡着的时候要离开 14 像素才回来，不会在边上闪
+## 这件前景实的地方碰没碰到这几块。提前 18 像素就开始淡；淡着的时候要离开 28 像素才回来，不会在边上闪
 func _in_the_way(w: Dictionary, at: Vector2, faces: Array[Rect2]) -> bool:
 	for r in faces:
-		var q := r.grow(14.0 if w.hiding else 6.0)
+		var q := r.grow(28.0 if w.hiding else 18.0)
 		if not q.intersects(Rect2(at, w.size)): continue
 		var rows: Array = w.spec.solid
 		var from := ((q.position - at) / CELL).floor().max(Vector2.ZERO)

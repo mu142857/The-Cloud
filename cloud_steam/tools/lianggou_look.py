@@ -2,12 +2,13 @@
 """不开 Godot 看一屏凉沟，和 scripts/lianggou.gd、stream.gd、town.gd 一样算：
   python3 -B tools/lianggou_look.py 文件.png x y [--脚 x y] [--开] [--拍 N] [--筐 N] [--掀 0~1] [--崖 0~1] [--屋 名字] [--秒 N] [--镇]
 x y = 镜头左上角，沟坐标（镇上的坐标减 5440、加 3445）。--脚 = 章鱼站在哪；--开 = 闸开了；--拍 = 开闸第几拍；--筐 = 菜筐降了几像素（写了就是松开过刹车的）；
---掀 = 黑道口的遮黑掀开几成（不写 = 全掀开）；--崖 = 洞外头的崖盖几成（不写 = 不盖）；--镇 = 后面垫上暗渠、集市和天（慢，要拼整张）。没画到的地方是洋红。
+--掀 = 眼睛习惯了外头的亮几成（不写 = 全习惯）；--崖 = 洞外头的崖盖几成（不写 = 不盖）；--跟 = 镜头照游戏里跟着 --脚 走，前面的 x y 不算；--镇 = 后面垫上暗渠、集市和天（慢，要拼整张）。没画到的地方是洋红。
 --晚 几成 = 傍晚（1 = 全变过去）。数读 data/maps/sand_lg_dusk.json，算法和 lianggou.gd 的 dusk() 一样，只算凉沟自己的，--镇 垫的那层还是白天"""
 import json, math, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
+import fresh, hang_rest
 
 ROOT = Path(__file__).resolve().parent.parent
 B = json.loads((ROOT / "data/maps/sand_lg.json").read_text()); G = B["gou"]; AT = G["at"]
@@ -15,6 +16,7 @@ U = json.loads((ROOT / "data/maps/sand_qu_new.json").read_text())
 A = sys.argv[1:]
 arg = lambda k, n=1, d=None: ([float(v) for v in A[A.index(k) + 1:A.index(k) + 1 + n]] if k in A else d)
 CX, CY = int(A[1]), int(A[2])
+MOUTH = json.loads((ROOT / "data/maps/lg_mouth.json").read_text())
 foot, beat, sink_, out, face, T = arg("--脚", 2), int((arg("--拍") or [-1])[0]), arg("--筐"), (arg("--掀") or [1])[0], (arg("--崖") or [0])[0], (arg("--秒") or [1.0])[0]
 room = A[A.index("--屋") + 1] if "--屋" in A else ""
 OPEN = "--开" in A
@@ -22,6 +24,14 @@ low = OPEN or beat >= 10
 sunk = G["water"]["fall"][beat] if 0 <= beat < 10 else 0
 high = 0 if low else G["water"]["rise"] - sunk
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
+band = lambda y: smooth(*MOUTH["band"][:2], y) * (1 - smooth(*MOUTH["band"][2:], y))
+def follow(fx, fy):
+    """和 lianggou.gd 的 cam() 一样"""
+    m, x = MOUTH, fx - 200; mix = lambda a, b, k: a + (b - a) * k
+    here = mix(max(x, m["open"]), x, smooth(*m["free"], fy)) if fx >= m["open"] else x
+    dark = min(x, m["stop"]); dark = mix(min(dark, m["hold"]), max(dark, m["ahead"]), smooth(*m["pull"], fx))
+    return round(mix(here, mix(dark, max(x, m["open"]), smooth(*m["slide"], fx)), band(fy))), round(fy - 203)
+if "--跟" in A: CX, CY = follow(*foot)
 DUSK = json.loads((ROOT / "data/maps/sand_lg_dusk.json").read_text())
 night = (arg("--晚") or [0])[0]
 def tones():
@@ -34,7 +44,8 @@ TONE = tones() if night else {}
 FRONT = {q["pic"] for q in G["front"] if q["speed"][0] > 1}
 MASKS = {q["pic"] for q in (G["out_mask"], G["water"]["mask"]["open"], G["water"]["mask"]["shut"])}
 def dye(im, tone):
-    a = np.array(im); a[..., :3] = np.round(a[..., :3] * TONE[tone]); return Image.fromarray(a)
+    a = np.array(im); k = np.where(a[..., :1] / 255 >= .66, TONE["近"], TONE["前"]) if tone == "前" else TONE[tone]      # 最前面那层朝太阳的亮边吃得到光，和 scripts/air.gdshader 一样
+    a[..., :3] = np.round(a[..., :3] * k); return Image.fromarray(a)
 _c = {}
 def load(p, k=0, cells=1):
     if p not in _c:
@@ -109,7 +120,7 @@ def shot():
             for part, z in (("室内", 302), ("前墙", 310)): add(z, lambda im, i=i, h=h, at=at, part=part: put(im, load(f"art/newlook/areas/{i}/houses/{h['id']}/{part}.png"), at[0] + h["at"][0] - CX, at[1] + h["at"][1] - CY))
         for p in w["props"]:
             if p.get("house") and p["house"] != room or room and p.get("fades") == room: continue      # 门外的东西跟着前墙淡
-            add(303 if p.get("house") else 306, lambda im, i=i, p=p, at=at: put(im, load(f"art/newlook/areas/{i}/props/{p['id']}.png"), at[0] + p["at"][0] - CX, at[1] + p["at"][1] - CY))
+            add(303 if p.get("house") else 306, lambda im, i=i, p=p, at=at: put(im, fresh.buried(load(f"art/newlook/areas/{i}/props/{p['id']}.png"), p), at[0] + p["at"][0] - CX, at[1] + p["at"][1] - CY))
     s = U["sluice"]; q = s["pics"]["闸板"]; up = s["up"][min(max(beat, 0), 24)] if beat >= 0 else s["up"][-1] if OPEN else 0
     add(299, lambda im, q=q, up=up: put(im, load(q["pic"], 0, 1).crop((0, 0, *q["size"])), q["at"][0] - 4800 - CX, q["at"][1] + 1485 - up - CY))
     for q in DUSK["lamps"] if night else []:
@@ -131,6 +142,9 @@ def shot():
                 if not q["range"][0] <= x <= q["range"][1]: continue
                 p = q["pics"][n + (3 if x <= q["dark"] else 0)]; put(im, load(p["pic"], (cell(p["ms"], 4, T) + k) % 4, 4), x - p["mid"][0] - CX, line(W["line"], x) - high + dy - p["mid"][1] - CY)
     if not low and beat < 0: add(307, leaves)
+    add(301.5, lambda im: put(im, (lambda t: dye(t, "近") if night else t)(hang_rest.still("凉沟", CX, CY, 480, 270)), 0, 0))      # 吊桥、梯子、码头板
+    if night:
+        for t, x, y in hang_rest.lamps("凉沟"): add(301.6, lambda im, t=t, x=x, y=y: put(im, t, x - CX, y - CY, night))
     for q in G["curtain"]["pics"]: item(q, 310, 3 if foot and abs(foot[0] - 990) < 26 and foot[1] < 1960 else 0)
     tub = U["tub"]["far"]                                          # 木盆停在泉眼
     for part, z in (("back", 308), ("rim", 310)): add(z, lambda im, part=part: put(im, load(tub[part]["pic"], int(T * 5) % 8, 8), tub["home"] - 4800 - 28 - CX, line(W["line"], tub["home"] - 4800) - high - 22 - CY))
@@ -146,13 +160,28 @@ def shot():
         if room or any(k in q and not q[k][0] <= v <= q[k][1] for k, v in (("cam_x", CX), ("cam_y", CY))): continue
         k = smooth(*q["edge"], CX) if "edge" in q else 1
         if k: item(q, zz(q["z"]) if "z" in q else 500, ref=q["ref"], a=k)
-    if face: item(G["facade"], 313, a=face)
-    def veil(im):
-        x, y, w, h = G["veil"]["rect"]; k = smooth(0, 1, out)
-        for r in range(0, h, 2):
-            e = max(x, x + round(w * k + math.sin(math.pi * k) * (22 * math.sin(r * .045 + 1.4 * math.sin(r * .021)) + 7 * abs(math.sin(r * .16)))))
-            if e < x + w: put(im, Image.new("RGBA", (x + w - e, 2), (10, 5, 2, 255)), e - CX, y + r - CY)
-    if out < 1: add(501, veil)
+    if face:
+        q = np.array(load(G["facade"]["pic"])); q[..., :3] = q[..., :3] * (.3 + .7 * face); q = Image.fromarray(q); add(308, lambda im: put(im, q, G["facade"]["at"][0] - CX, G["facade"]["at"][1] - CY, face))
+    def edge(rows, k):
+        def f(im):
+            for i, much in enumerate((.4, .55, 1)):
+                t = new(); ImageDraw.Draw(t).polygon([(r[1 + i] - CX, r[0] - CY) for r in rows] + [(r[6 - i] - CX - 1, r[0] - CY) for r in rows[::-1]], fill=(10, 5, 2, round(255 * much * k))); im.alpha_composite(t)
+        return f
+    def eyes(im, front):
+        """scripts/cave_eyes.gdshader"""
+        w = band(foot[1]) if foot else 1; inside, deep, k = (1 - face) * w, (smooth(MOUTH["x"], MOUTH["deep"], foot[0]) if foot else 1) * w, smooth(0, 1, out); dazed, shut, day = (1 - k) * w, k * w, 1 - night
+        ss = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); st = lambda v: np.floor(np.clip(v, 0, 1) * 14 + .5) / 14
+        py, px = np.mgrid[0:270, 0:480] + .5; px, py = px + CX, py + CY; q = np.sin(np.floor(py / 3) * 12.9898) * 43758.5453; x = px + (q - np.floor(q)) * 4 - 2
+        edge_at = lambda rows, i: np.interp(py, [r[0] for r in rows], [r[i] for r in rows]); o = wo = px < edge_at(MOUTH["west"], 3)
+        d1 = np.where(o, st(np.full_like(px, .72 * deep)), st(.4 * inside * ss(20, 150, x) * (1 - ss(460, 640, x))))
+        l1 = (st((1 - ss(10, 150, x)) * ss(-4, 16, x) * (.12 + .88 * ss(1730, 1880, py)) * (1 - ss(1914, 1928, py)) * inside) * ~o * (.45 + .55 * day))[..., None] * (.25, .145, .05)
+        o = px >= edge_at(MOUTH["sill"], 1); g = st(np.full_like(px, .86 * dazed)) * (.4 + .6 * day); spill = ss(850, 985, x) * ss(1800, 1890, py) * (1 - ss(1904, 1914, py))
+        d2 = np.where(o, g, st(.7 * shut * (1 - .6 * spill))); l2 = np.where(o[..., None], g[..., None] * (1, .965, .82), (st(spill * dazed) * (.4 + .6 * day))[..., None] * (.3, .31, .16))
+        m = px < 700; dark, light = np.where(m, d1, d2), np.where(m[..., None], l1, l2); keep = (py >= MOUTH["view"][1]) & (py < MOUTH["view"][1] + MOUTH["view"][3]) & (np.where(m, wo, px >= MOUTH["split"]) if front else np.where(m, ~wo, px < MOUTH["split"]))
+        c = np.array(im).astype(float); c[..., :3] = np.where(keep[..., None], np.clip(light * 255 + c[..., :3] * (1 - dark[..., None]), 0, 255), c[..., :3]); im.paste(Image.fromarray(np.round(c).astype(np.uint8)))
+    if face < 1 and CX < 60: add(308, edge(MOUTH["west"], 1 - face))
+    if MOUTH["stop"] - 80 < CX < MOUTH["open"]: add(308, edge(MOUTH["east"], 1))
+    if CX < MOUTH["open"] and (not foot or band(foot[1])): add(308, lambda im: eyes(im, False)); add(501, lambda im: eyes(im, True))
     im = Image.new("RGBA", (480, 270), (255, 0, 255, 255))
     if "--镇" in A:
         p = Path(tempfile.mkdtemp()) / "a.png"; subprocess.run([sys.executable, "-B", str(ROOT / "tools/town_map.py"), "屏", str(CX + AT[0]), str(CY + AT[1]), str(p), "--newlook"] + (["--拍", str(beat if beat >= 0 else 25)] if OPEN or beat >= 0 else []), check=True, stdout=subprocess.DEVNULL)

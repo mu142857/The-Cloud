@@ -1,5 +1,5 @@
 {
- "_": "三个砂岩摊主偷东西时的问答，建议稿，等作者改。每句 [英, 中, 法]，一句一行，改这里就行，不用动代码。格式和 steal_talk.json（本2兔写的萝卜摊主那套）完全一样，各项的意思看那个文件开头。没写在这里的摊主用萝卜摊主那套",
+ "_": "四个砂岩摊主偷东西时的问答，建议稿，等作者改。每句 [英, 中, 法]，一句一行，改这里就行，不用动代码。格式和 steal_talk.json（本2兔写的萝卜摊主那套）完全一样，各项的意思看那个文件开头。没写在这里的摊主用萝卜摊主那套",
  "jar_seller": {
   "questions": [
    {"id": "asleep", "act": "stroke",
@@ -693,6 +693,112 @@
   "lose": [
    ["Not a vegetable. Out.", "不是菜。走。", "Pas un légume. Ouste."],
    ["This one's out of season.", "这个过季了。", "Hors saison, celui-là."]
+  ]
+ },
+ "water_seller": {
+  "questions": [
+   {"id": "thirsty", "act": "point", "q": ["Are you thirsty?", "你渴不渴？", "Tu as soif ?"],
+    "opts": [
+     {"t": ["I am water.", "我就是水做的。", "Je suis fait d'eau."], "r": ["How much a jug?", "那一桶卖多少？", "C'est combien, la cruche ?"], "belief": ["You are made of water", "你是水做的", "Tu es fait d'eau"], "d": 0.4, "act": "two", "set": "water"},
+     {"t": ["Since last year.", "去年就渴了。", "Depuis l'an dernier."], "r": ["Then a sip won't do.", "那喝一口不够。", "Alors une gorgée ne suffira pas."], "belief": ["You have been thirsty since last year", "你从去年渴到现在", "Tu as soif depuis l'an dernier"], "d": 0.35, "act": "stroke"},
+     {"t": ["No.", "不渴。", "Non."], "r": ["Then why are you here?", "那你站这儿干什么？", "Alors que fais-tu là ?"], "d": -0.1, "act": "point"}
+    ],
+    "again": ["What did you say, thirsty or not?", "你刚才说渴不渴？", "Tu disais quoi, soif ou pas ?"]},
+   {"id": "scale", "act": "listen", "q": ["That thing up there. Is it asleep?", "上头那个，睡着了没有？", "Ce machin, là-haut. Il dort ?"],
+    "opts": [
+     {"t": ["It only blinks.", "它只眨眼。", "Il cligne, c'est tout."], "r": ["One eye. Takes twice as long.", "一只眼，得眨两遍。", "Un seul œil. Il cligne deux fois."], "d": 0.4, "act": "two"},
+     {"t": ["It's counting us.", "它在数人。", "Il nous compte."], "r": ["Skip me, then.", "那别数我。", "Qu'il me saute, alors."], "belief": ["It is counting the queue", "它在数排队的人", "Il compte la file"], "d": 0.4, "act": "show", "set": "count"},
+     {"t": ["Ask it.", "你问问它。", "Demande-lui."], "r": ["I did. It weighed my hat.", "问过。它把我帽子称了。", "C'est fait. Il a pesé mon chapeau."], "d": 0.35, "act": "shrug"}
+    ]},
+   {"id": "cup", "act": "show", "q": ["Is this cup half full?", "这杯算满的，还是空的？", "Ce verre, plein ou vide ?"],
+    "opts": [
+     {"t": ["It's leaking.", "它漏了。", "Il fuit."], "r": ["So that's where the rest went.", "难怪，我说怎么老少一半。", "Voilà où passe l'autre moitié."], "belief": ["His cup leaks", "他的杯子漏", "Son verre fuit"], "d": 0.45, "act": "stroke", "set": "leak"},
+     {"t": ["Full, if it's small.", "杯子小就是满的。", "Plein, s'il est petit."], "r": ["I'll buy smaller cups!", "我明天就换小杯子！", "J'achète des petits verres !"], "d": 0.4, "act": "point"},
+     {"t": ["Empty.", "空的。", "Vide."], "r": ["Don't say that to customers.", "这话别跟客人说。", "Ne dis pas ça aux clients."], "d": -0.1, "act": "show"}
+    ],
+    "again": ["What was wrong with my cup?", "我的杯子怎么了来着？", "Il avait quoi, mon verre ?"]},
+   {"id": "drip", "act": "listen", "q": ["Do you hear dripping?", "你听见滴水没有？", "Tu entends goutter ?"],
+    "opts": [
+     {"t": ["That's me.", "是我在滴。", "C'est moi."], "r": ["Stand over the bucket.", "那你站桶上来。", "Mets-toi au-dessus du seau."], "belief": ["You are the one dripping", "滴水的是你", "C'est toi qui gouttes"], "d": 0.45, "act": "beckon"},
+     {"t": ["That's your nose.", "是你的鼻子。", "C'est ton nez."], "r": ["...Don't waste it.", "……别浪费。", "... Ne gaspillons pas."], "d": 0.4, "act": "stroke"},
+     {"t": ["I don't hear it.", "没听见。", "Je n'entends rien."], "r": ["Then it's stopped. Oh no.", "那就是停了。糟了。", "Alors ça s'est arrêté. Aïe."], "d": 0.3, "act": "listen"}
+    ]},
+   {"id": "price", "act": "two", "q": ["One sip or two?", "喝一口，还是两口？", "Une gorgée ou deux ?"],
+    "opts": [
+     {"t": ["Half a sip.", "半口。", "Une demi."], "r": ["I'd have to cut it.", "那我得切开。", "Il faudrait la couper."], "d": 0.4, "act": "show"},
+     {"t": ["Eight.", "八口。", "Huit."], "r": ["One per arm. Fair.", "一只手一口，合理。", "Une par bras. C'est juste."], "belief": ["You drink one sip per arm", "你一只手喝一口", "Tu bois une gorgée par bras"], "d": 0.4, "act": "point"},
+     {"t": ["I'll just look.", "我就看看。", "Je regarde."], "r": ["Looking dries it out.", "看多了会干的。", "À force, ça s'évapore."], "d": 0.35, "act": "shrug"}
+    ],
+    "again": ["How many sips was it?", "你要几口来着？", "Combien de gorgées, déjà ?"]},
+   {"id": "hat", "act": "stroke", "q": ["Is it going to rain?", "你看会不会下雨？", "Tu crois qu'il va pleuvoir ?"],
+    "opts": [
+     {"t": ["Tomorrow.", "明天下。", "Demain."], "r": ["You said it, not me.", "这可是你说的。", "C'est toi qui l'as dit."], "belief": ["It will rain tomorrow", "明天会下雨", "Il pleuvra demain"], "d": 0.35, "act": "point"},
+     {"t": ["I hope not.", "千万别下。", "J'espère que non."], "r": ["Exactly! I'd be ruined!", "就是！下了我卖给谁！", "Exactement ! Je serais ruiné !"], "d": 0.45, "act": "beckon"},
+     {"t": ["What's rain?", "雨是什么？", "C'est quoi, la pluie ?"], "r": ["Water. Free. Terrible.", "水。不要钱。可怕。", "De l'eau. Gratuite. Affreux."], "d": 0.4, "act": "two"}
+    ]},
+   {"id": "water2", "need": "water", "act": "two", "q": ["If you're water, what are you doing out of a jar?", "你是水，怎么不在缸里？", "Si tu es de l'eau, que fais-tu hors de la jarre ?"],
+    "opts": [
+     {"t": ["I overflowed.", "满出来的。", "J'ai débordé."], "r": ["Then it's a good year.", "那今年水多。", "Alors c'est une bonne année."], "d": 0.45, "act": "show"},
+     {"t": ["I'm airing.", "出来透透气。", "Je prends l'air."], "r": ["Don't dry up.", "别晒干了。", "Ne sèche pas."], "d": 0.4, "act": "point"},
+     {"t": ["The jar's taken.", "缸里有人。", "La jarre est prise."], "r": ["...Who?", "……谁？", "... Par qui ?"], "d": 0.35, "act": "listen"}
+    ]},
+   {"id": "count2", "need": "count", "act": "listen", "q": ["What number did it give me?", "它数到我是第几个？", "Il m'a donné quel numéro ?"],
+    "opts": [
+     {"t": ["Forty.", "四十。", "Quarante."], "r": ["There are nine of us.", "我们一共九个人。", "On est neuf."], "d": 0.4, "act": "two"},
+     {"t": ["Zero.", "零。", "Zéro."], "r": ["Good. Nobody taxes zero.", "好。零不用交税。", "Parfait. Zéro ne paie pas."], "belief": ["He is number zero", "他是第零个", "Il est le numéro zéro"], "d": 0.45, "act": "beckon"},
+     {"t": ["It lost count.", "它数乱了。", "Il s'est perdu."], "r": ["I moved on purpose.", "我故意动的。", "J'ai bougé exprès."], "d": 0.4, "act": "show"}
+    ]},
+   {"id": "leak2", "need": "leak", "act": "show", "q": ["So where does it leak?", "那它漏在哪儿？", "Alors, il fuit où ?"],
+    "opts": [
+     {"t": ["At the top.", "上头。", "En haut."], "r": ["The big hole? I drink from that one.", "那个大的？我从那儿喝的。", "Le grand trou ? C'est par là que je bois."], "d": 0.45, "act": "stroke"},
+     {"t": ["Into your sleeve.", "漏你袖子里了。", "Dans ta manche."], "r": ["I'll sell the sleeve.", "那我卖袖子。", "Je vendrai la manche."], "d": 0.4, "act": "point"},
+     {"t": ["It stopped.", "现在不漏了。", "Ça s'est arrêté."], "r": ["You talked to it. Thank you.", "你跟它说过了，谢谢。", "Tu lui as parlé. Merci."], "d": 0.4, "act": "beckon"}
+    ]}
+  ],
+  "topics": [
+   {"t": ["Is water heavy?", "水重吗？", "C'est lourd, l'eau ?"], "r": ["Ask my back. It answers in the morning.", "问我的腰，它早上回话。", "Demande à mon dos. Il répond le matin."], "d": 0.4, "act": "stroke"},
+   {"t": ["Where's your other jar?", "你另一只缸呢？", "Et ton autre jarre ?"], "r": ["It went for a walk. Downhill.", "散步去了。往坡下。", "Partie se promener. En pente."], "d": 0.4, "act": "point"},
+   {"t": ["Do fish live in there?", "里头有鱼吗？", "Il y a des poissons ?"], "r": ["They haven't paid.", "它们没交钱。", "Ils n'ont pas payé."], "d": 0.45, "act": "beckon"},
+   {"t": ["Your bucket's smiling.", "你的桶在笑。", "Ton seau sourit."], "r": ["That's a crack.", "那是裂了。", "C'est une fissure."], "d": 0.35, "act": "show"},
+   {"t": ["Do you ever drink it?", "你自己喝吗？", "Tu en bois, toi ?"], "r": ["Me? Too expensive.", "我？喝不起。", "Moi ? Trop cher."], "d": 0.45, "act": "two"},
+   {"t": ["Is the shade for sale?", "阴凉卖不卖？", "L'ombre est à vendre ?"], "r": ["Not before noon.", "中午才开始卖。", "Pas avant midi."], "d": 0.4, "act": "shrug"},
+   {"t": ["Er... wet.", "呃……挺湿的。", "Euh... c'est mouillé."], "r": ["...It should be.", "……应该的。", "... Encore heureux."], "d": 0.05, "act": "shrug"}
+  ],
+  "liar": ["Your word doesn't hold water", "你的话装不住水", "Ta parole prend l'eau"],
+  "again_ok": [
+   ["Clear. Same as before.", "清的，和刚才一样。", "Clair. Comme tout à l'heure."],
+   ["Same answer. No mud in it.", "还是那句，没掺泥。", "Même réponse. Pas de boue."]
+  ],
+  "again_bad": [
+   ["That's muddy. It was \"%s\"", "这话浑了。刚才是“%s”", "C'est trouble. C'était « %s »"],
+   ["Earlier it was \"%s\"", "你早一点说的是“%s”", "Plus tôt, c'était « %s »"]
+  ],
+  "reach": [
+   ["Let me check nothing's leaking.", "我看看里头漏没漏。", "Je vérifie que rien ne fuit."],
+   ["Hold on. My ladle's in here.", "等等，我的瓢在里头。", "Attends. Ma louche est là-dedans."],
+   ["Go on. I'm feeling for damp.", "你说你的，我摸摸潮没潮。", "Continue. Je cherche l'humidité."]
+  ],
+  "feel": [
+   ["Damp. That's a good sign.", "潮的，好兆头。", "Humide. Bon signe."],
+   ["Did I pack a sponge?", "我带海绵了？", "J'ai pris une éponge ?"],
+   ["Cold. That's money or a tap.", "凉的，不是钱就是水嘴。", "Froid. De l'argent ou un robinet."],
+   ["It's holding my hand.", "它拉着我的手。", "Ça me tient la main."]
+  ],
+  "take": [
+   ["That stays dry.", "这个不能沾水。", "Ça, ça reste au sec."],
+   ["Back down you go.", "下去待着。", "Redescends."]
+  ],
+  "done": [
+   ["No leaks.", "没漏。", "Rien ne fuit."],
+   ["All there. Mostly.", "都在，差不多。", "Tout y est. Presque."]
+  ],
+  "free": [
+   ["It slipped. Wet things do.", "滑走了，湿的都这样。", "Ça a glissé. Le mouillé glisse."],
+   ["It's flowing back.", "流回去了。", "Ça repart au fil de l'eau."]
+  ],
+  "lose": [
+   ["You're not a customer. You're a spill.", "你不是客人，你是洒出来的。", "Tu n'es pas un client. Tu es une flaque."],
+   ["Move along. You're dripping on the stock.", "走走走，滴到货上了。", "Circule. Tu gouttes sur la marchandise."]
   ]
  }
 }

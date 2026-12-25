@@ -23,11 +23,14 @@ func build(a: Node2D) -> void:
 		list.append(x)
 
 ## 这会儿能不能打通："" 能，"side" 站错了边
+## 带 by 的（大秤、水窖后门塞进来的）问它自己，返回的是要显示哪个词
 func why_not(a: Dictionary, at: Vector2) -> String:
+	if a.has("by"): return a.by.why_not(a)
 	return "side" if at.distance_to(a.other) < at.distance_to(a.pos) else ""
 
 func press(a: Dictionary) -> bool:
 	if not _now.is_empty() or main.flag(a.flag) or why_not(a, main.player.position) != "": return false
+	if a.has("by"): return a.by.run(a.run)
 	if a.run != "": return area.gou != null and area.gou.run(a.run)
 	_now = a
 	_t = 0.0

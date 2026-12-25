@@ -46,9 +46,20 @@ func _next(s: int) -> void:
 	_st = 0.0
 
 func _physics_process(dt: float) -> void:
+	if _hushed(): return
 	_step(dt)
 	_stand()
 	look.play([str(spec.get("base", "idle")), str(spec.get("act", "idle")), "walk", "turn"][step], facing, dt)
+
+## 飞碟到了跟前：手里的停下，站着不动，图里有 bow（低着头）就低头。它走远了接着做刚才的
+func _hushed() -> bool:
+	var a: Node2D = get_parent() as Node2D
+	var main: Variant = a.get("main") if a else null
+	var air: Variant = main.get("air") if main else null
+	if air == null or air.hush < 0.6: return false
+	if look.book.anims.has("bow"): look.play("bow", facing, get_physics_process_delta_time())
+	elif step == WALK: look.play(str(spec.get("base", "idle")), facing, 0.0)
+	return true
 
 func shift(dx: float) -> void:
 	_x += dx

@@ -1,7 +1,7 @@
 extends ColorRect
 ## 进屋以后屋外压暗，屋里是整屏唯一亮的地方。只有新画面有，air.gd 建一个。镜头往屋子中心收在 town.gd 的 lean()。
 ## 做法：最上面盖一张一屏大的片（indoor.gdshader，只乘颜色），屋里那块照「室内」那张图空出来。全用已经读好的图，一屏只多画一遍。
-## 压几成只看各栋房子的门开了几成（town.gd 的 open，和前墙同一个数），自己不记时间：半路折返、上屋顶、从一栋走进另一栋都不会跳。
+## 压几成只看各栋房子的 dim（town.gd、door.gd，比前墙让开稍微早一点、慢一点），自己不记时间：半路折返、上屋顶、从一栋走进另一栋都不会跳。
 
 const SHADER := preload("res://scripts/indoor.gdshader")
 const VIEW := Vector2(480, 270)
@@ -30,7 +30,7 @@ func _process(_dt: float) -> void:
 	var open: Array[Dictionary] = []
 	if air.on and area != null and area.town != null: open = area.town.opened(area.origin + VIEW * 0.5)
 	var sum := 0.0
-	for h in open: sum += h.open
+	for h in open: sum += h.dim
 	if sum <= 0.0:
 		if not _warm and air.on:
 			_warm = true
@@ -43,7 +43,7 @@ func _process(_dt: float) -> void:
 	show()
 	position = area.origin
 	var soft := 0.0
-	for h in open: soft += h.open / sum * float(SOFT.get(area.town.real(str(h.spec.id)), 1.0))
+	for h in open: soft += h.dim / sum * float(SOFT.get(area.town.real(str(h.spec.id)), 1.0))
 	var much := smoothstep(0.0, 1.0, minf(sum, 1.0)) * soft
 	var dark := DARK.lerp(DUSK, air.dusk())
 	_push("much", much)
@@ -58,12 +58,15 @@ func _process(_dt: float) -> void:
 		_push("room" + tails[i], h.room.texture)
 		_push("body" + tails[i], wall.texture)
 		_push("box" + tails[i], Vector4(h.room.position.x, h.room.position.y, s.x, s.y))
-		_push("lit" + tails[i], smoothstep(0.0, 1.0, h.open / sum))
+		_push("lit" + tails[i], smoothstep(0.0, 1.0, h.dim / sum))
 	_her(air.main.player.look)
 	_people(area, open, much, Color(dark.x, dark.y, dark.z))
 
 ## 她不跟着暗：片在她自己的轮廓上空出来。在屋里本来就空着，这是给出门、上屋顶那不到半秒的。变成东西的时候画的是 _fake
 func _her(look: Node2D) -> void:
+	if look.scale != Vector2.ONE:                 # 正挤在门洞里（door.gd），本来就在屋子那一块里头
+		_push("me_box", Vector4())
+		return
 	var s: Variant = look.get("_spr")
 	var fake: Variant = look.get("_fake")
 	if s is Sprite2D and not s.visible and fake is Sprite2D and fake.visible: s = fake
@@ -89,7 +92,7 @@ func _people(area: Node2D, open: Array[Dictionary], much: float, dark: Color) ->
 			for h in open:
 				var r: Rect2 = area.town.span(h)
 				if n.position.y > r.position.y and n.position.y < r.end.y + 12.0:
-					over = maxf(over, smoothstep(-8.0, 8.0, minf(n.position.x - r.position.x, r.end.x - n.position.x)) * minf(h.open, 1.0))
+					over = maxf(over, smoothstep(-8.0, 8.0, minf(n.position.x - r.position.x, r.end.x - n.position.x)) * minf(h.dim, 1.0))
 			if not police and over <= 0.0: continue
 			var gain := Color(SEEN, SEEN, SEEN) if police else Color.WHITE
 			var c := Color.WHITE.lerp(gain.lerp(gain * dark, over), much)

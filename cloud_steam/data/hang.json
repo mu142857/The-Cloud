@@ -1,0 +1,10 @@
+{
+ "_comment": "吊桥、梯子、木板踩上去怎么动。长度像素，时间秒，往下、往右为正。scripts/hang.gd 和 tools/hang_sim.py 读的是同一份，手感只改这里。",
+ "吊桥": {"gap": 7.0, "wave": 300.0, "slow": 1.0, "rough": 8.0, "keep": 12.0, "weight": 19000.0, "wide": 13.0, "step": 0.25, "tread": 16.0, "stride": 45.0, "crouch": 1.35, "push": 130.0, "land": 0.8, "most": 15.0,
+  "rail_wave": 420.0, "rail_slow": 2.0, "tie": 1500.0, "bow": 2.0, "board_g": 520.0, "board_hop": 3.0, "sway": 9.0, "crumbs": 7},
+ "绳梯": {"gap": 9.0, "g": 560.0, "body": 9.0, "slow": 1.5, "rough": 5.0, "push": 170.0, "beat": 0.6, "press": 2.0, "most": 7.0, "grab": 15.0, "sway": 45.0, "sway_freq": 1.2, "sway_damp": 0.13},
+ "木梯": {"press": 1.0, "freq": 7.0, "damp": 0.32, "knock": 6.0, "knock_damp": 0.16, "grab": 1.9, "step": 1.25},
+ "码头": {"press": 2.0, "wide": 40.0, "freq": 5.0, "damp": 0.24, "land": 0.08, "spread": 46.0, "speed": 420.0, "most": 3.0, "crumbs": 6},
+ "吊棚": {"sink": 2.0, "freq": 1.6, "damp": 0.22, "land": 0.045, "most": 4.0, "sway": 5.0, "side": 0.8, "side_damp": 0.10, "wide": 3.0},
+ "吊灯": {"freq": 1.1, "damp": 0.07, "pass": 0.10, "shake": 0.016, "most": 4.0}
+}

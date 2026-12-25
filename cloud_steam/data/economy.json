@@ -171,6 +171,12 @@
    "weight": 4,
    "value": {"canyon": 3, "river": 2}
   },
+  "tap_handle": {
+   "name": {"zh": "水嘴把手", "en": "Tap Handle", "fr": "Poignée de robinet"},
+   "desc": {"zh": "拧水嘴用的。水嘴不在这儿。", "en": "For turning a tap. The tap is somewhere else.", "fr": "Pour tourner un robinet. Le robinet est ailleurs."},
+   "weight": 2,
+   "value": {"canyon": 2}
+  },
   "spring": {
    "name": {"zh": "弹簧", "en": "Spring", "fr": "Ressort"},
    "desc": {"zh": "修东西的人看见会高兴。", "en": "Anyone who mends things would be glad of it.", "fr": "Un réparateur serait content de l'avoir."},
@@ -245,6 +251,15 @@
      "purse": {"shard": 10},
      "stock": {"candy": 3},
      "likes": {"music_box": 1}
+    },
+    "water_seller": {
+     "kind": "local", "place": "集市 西岸",
+     "name": {"zh": "卖水的", "en": "The Water Seller", "fr": "Le marchand d'eau"},
+     "takes": {"shard": 1, "coin": 4},
+     "purse": {"shard": 3},
+     "stock": {"tap_handle": 1},
+     "asks": {"tap_handle": 2},
+     "swaps": {"jar": "tap_handle"}
     },
     "jar_seller": {
      "kind": "local", "place": "集市 主街",

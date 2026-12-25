@@ -24,8 +24,12 @@ AT = D["joins"]["at"]["凉沟放进地上那一圈"]
 used, wrote = set(), 0
 
 
+MOVES = SRC / "踩上去会动"                                       # 吊桥、梯子、码头板拆出来的零件，和抠掉它们以后的层（云/tools/sand_town/凉沟/拆桥.py 出的）。由 scripts/hang.gd 画
+
+
 def pic(p, semi=False):
-    im = Image.open(SRC / p).convert("RGBA")
+    cut = MOVES / "抠好的" / str(p).replace("/", "_")
+    im = Image.open(cut if cut.exists() else SRC / p).convert("RGBA")
     assert semi or set(im.getchannel("A").tobytes()) <= {0, 255}, f"{p} 有半透明的像素"
     return im
 
@@ -116,6 +120,8 @@ for m in [m for m in J.moves if {m["a"], m["b"]} == {"小台三左", "石坎三�
     elif m["a"] == "石坎三口" and m["fx"] == J.N["石坎三口"][0]:
         m.update(how="drop", fx=m["tx"] + 26, on=["石坎二", "石坎三口"]); del m["tx"], m["span"]
     else: J.moves.remove(m)
+save(Image.open(MOVES / "图.png").convert("RGBA"), OUT / "踩上去会动/图.png")
+(OUT / "踩上去会动/件.json").write_text((MOVES / "件.json").read_text())
 J.layers = {}
 J.write(D["spawn"], "lianggou_make.py")
 for blk in RECT:
@@ -187,7 +193,7 @@ for d, y0 in (("沟口", 0), ("半腰", 1040)):
     for q in layer_files[d]["从后往前"]:
         n = Path(q["图"]).stem
         if n in ("10_前景远", "12_前景近") and pic(q["图"]).getbbox(): front.append(crop(q["图"], f"{d}_{n}", q["左上"], speed=[q["横速"], q["竖速"]], ref=1000, edge=[952, 1000]))
-        if n == "11_飞絮": front.append(crop(q["图"], n, q["左上"], speed=[q["横速"], q["竖速"]], ref=1000, z=["main", 12]))
+        if n == "11_飞絮": front.append(crop(q["图"], n, q["左上"], speed=[q["横速"], q["竖速"]], ref=1000, z=["后一", 3]))      # 走得比地慢，只能飘在地后面的沟里
 for n, q in by.items():
     if n.startswith(("10_", "12_")) and pic(names("沟底", q)[0]).getbbox():
         more = {k: q[j] for k, j in (("cam_x", "镜头x"), ("cam_y", "镜头y")) if j in q} | ({"slide": "右" if "石头缝" in n else "下"} if "镜头y" in q else {})
@@ -203,7 +209,7 @@ for n in ("cliff", "main"):
     t = np.array(Image.open(END / f"{n}.png").convert("RGBA"))[an[1] - 1485:1984 - 1485]; m = t[..., 3] > 0; face[:t.shape[0], :t.shape[1]][m] = t[m]
 t = np.array(five)[1984 - an[1]:CUT - an[1], :1000]; face[1984 - an[1]:] = t
 face = Image.fromarray(face); box = face.getbbox()
-facade = dict(n="洞外的崖", pic=save(face.crop(box), OUT / "洞外的崖.png"), size=[box[2] - box[0], box[3] - box[1]], cells=1, at=[box[0], an[1] + box[1]], z=["main", 13])
+facade = dict(n="洞外的崖", pic=save(face.crop(box), OUT / "洞外的崖.png"), size=[box[2] - box[0], box[3] - box[1]], cells=1, at=[box[0], an[1] + box[1]], z=["main", 8])
 
 tub = dict(back=sheet([f"沟底/浮盆_{k}.png" for k in range(8)], "浮盆"), rim=sheet([f"会动的/木盆_前沿_{k}.png" for k in range(8)], "木盆前沿"), row=dong["木盆"]["前沿行"])      # tools/anqu_new.py 拿去
 
@@ -226,9 +232,8 @@ for v in D["views"]:
     elif v["name"].endswith("菜筐"): v["back"] = 1                                              # 坐筐往下，沟外头慢慢换成集市的天
     else: v["back"] = 0
     views.append(v)
-veil = D["veils"][0]
 gou = dict(at=AT, far=far, far_clip=[980, 0, 1780, 3153], far_until=2606, out=out, out_mask=dict(sheet(["沟底/外罩.png"], "外罩"), at=[1560, 2000]), out_fade=[2800, 2915], water=water, anim=anim, still=still, wheel=wheel, lamp=lamp, leaves=leaves, tub=tub, curtain=dict(x=990, near=26, ms=[60, 110], pics=curtain),
-           front=front, facade=facade, veil=dict(rect=veil["rect"], until=veil["until_x"], again=940, sec=veil["open"], band=[1800, 1960], left=760, right=1000, free=[2040, 2140]), peek=dict(at=J.N["出口台尖"], down=D["looks"][0]["down"], after=D["looks"][0]["after"]), basket=basket)
+           front=front, facade=facade, peek=dict(at=J.N["出口台尖"], down=D["looks"][0]["down"], after=D["looks"][0]["after"]), basket=basket)
 r = lambda q: [round(v) for v in q]
 bridges = [b for b in D["bridges"]] + [b for b in D["joins"]["bridges"] if b["kind"] != "lift"]
 acts = [dict(at="sand_lg_di/筐绞盘", flag="lg_basket", kind="松开刹车", run="basket"), dict(at="sand_lg_an/绞盘", flag="lg_sluice", kind="摇绞盘", run="sluice")]

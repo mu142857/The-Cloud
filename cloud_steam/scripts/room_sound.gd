@@ -17,7 +17,7 @@ func _process(dt: float) -> void:
 	for path in voices.keys():
 		var v: Dictionary = voices[path]
 		v.level = move_toward(v.level, want.get(path, 0.0), dt / SEC)
-		v.node.volume_db = v.loud + linear_to_db(maxf(sin(v.level * PI / 2.0), 0.0001))
+		v.node.volume_db = v.loud + linear_to_db(maxf(sin(v.level * PI / 2.0) * (1.0 - 0.7 * (main.air.press if main.air else 0.0)), 0.0001))          # 飞碟来了，别的声音压下去
 		if v.level > 0.0 or want.has(path): continue
 		v.node.queue_free()
 		voices.erase(path)

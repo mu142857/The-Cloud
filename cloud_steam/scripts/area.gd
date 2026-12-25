@@ -332,7 +332,7 @@ func _build_geometry() -> void:
 			made.append(_segment(body, pts[i], pts[i + 1], true))
 		var info := {"a": str(p.a), "b": str(p.b), "kind": kind, "points": pts, "requires": req,
 			"shapes": made, "gate_walls": [] as Array[CollisionShape2D], "branch_off": false, "house": str(p.get("house", "")), "closed_in": str(p.get("closed_in", "")), "uid": str(p.get("uid", "")), "block": int(p.get("block", -1)), "wall": wall}
-		if not req.is_empty():
+		if not req.is_empty() and not p.get("bare", false):          # bare：没开的时候什么都没有，也不立墙（大秤的残骸顶）
 			# 没开的路：两头往路里缩进 6 像素各立一道墙（不压在节点上，免得把站在节点上的晨挤下去）
 			for end_i in [0, pts.size() - 1]:
 				var end: Vector2 = pts[end_i]

@@ -423,6 +423,25 @@ func pick_free(id: String, n := 1) -> Dictionary:
 	if n < 1 or not id in planet().get("free", []): return _no("not_there")
 	return _do(func(): _put(id, n), {})
 
+## 捡起地上摆着的一件（桥底下那只罐子）
+func find(id: String) -> Dictionary:
+	return _do(func(): _put(id, 1), {})
+
+## 拿一件换一件：他写了 swaps 的才肯。能换返回 [给他什么, 换到什么]，不能是空的
+func can_swap(pid: String) -> Array:
+	var all: Dictionary = who(pid).get("swaps", {})
+	for id in all: if count(id, false) > 0 and has(pid).stock.get(all[id], 0) > 0: return [id, all[id]]
+	return []
+
+func swap(pid: String) -> Dictionary:
+	var q := can_swap(pid)
+	if q.is_empty(): return _no("not_there")
+	return _do(func():
+		_take({q[0]: 1})
+		_add(has(pid).stock, q[1], -1)
+		_put(q[1], 1)
+		, {"got": q[1]})
+
 ## 烧：什么都能烧，越重火越旺（作者 12-09：只要是物品，都能烧）
 func burn(id: String, n := 1, confirmed := false) -> Dictionary:
 	var bad := _check({id: n}, confirmed)

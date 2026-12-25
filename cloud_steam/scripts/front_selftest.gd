@@ -90,14 +90,18 @@ func _sways() -> void:
 	var on: Array = pieces().filter(func(w): return w.node and w.spec.has("cells"))
 	t.ok(on.size() >= 4, "面铺这一屏会晃的只有 %d 件" % on.size())
 	var seen := {}
+	var want := {}
 	var apart := false
 	for i in 240:
 		await t.get_tree().process_frame
 		for w in on:
-			if not seen.has(_name(w)): seen[_name(w)] = {}
+			if not seen.has(_name(w)):
+				seen[_name(w)] = {}
+				want[_name(w)] = {}
+				for k in w.spec.sway: want[_name(w)][int(k)] = true
 			seen[_name(w)][w.node.frame] = true
 		if on.any(func(w): return w.node.frame != on[0].node.frame): apart = true
-	for k in seen: t.ok(seen[k].size() == 5, "%s 四秒里只放了 %s 这几格" % [k, seen[k].keys()])
+	for k in seen: t.ok(seen[k].size() == want[k].size(), "%s 四秒里只放了 %s 这几格" % [k, seen[k].keys()])
 	t.ok(apart, "几件一起晃，没错开")
 
 ## 草和近处的布：走过去带一下，往左走反过来；站着不动不带；走远了再来还能带

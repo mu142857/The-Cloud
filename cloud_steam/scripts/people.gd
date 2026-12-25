@@ -26,7 +26,7 @@ func specs(kind: String) -> Array:
 		for b in area.stream.blocks:
 			if b.id != s.area: continue
 			var q: Dictionary = s.duplicate()
-			for g in area.book.get("folk", []): if g.area == s.area and g.name == s.get("name", "") and g.when == s.get("when", []): q.merge({"at": g.at, "y": g.y}, true)      # 新画面里换了地方站的
+			for g in area.book.get("folk", []): if g.area == s.area and g.name == s.get("name", "") and g.when == s.get("when", []): q.merge({"at": g.at, "y": g.y, "lift": g.get("lift", q.get("lift", 0))}, true)      # 新画面里换了地方站的
 			for k in ["at", "from", "to"]: if q.has(k): q[k] = q[k] + b.rect.position.x
 			if q.has("keep"): q.keep = [q.keep[0] + b.rect.position.x, q.keep[1] + b.rect.position.x]
 			if q.has("y"): q.y = q.y + b.rect.position.y

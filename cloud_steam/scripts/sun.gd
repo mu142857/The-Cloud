@@ -46,6 +46,7 @@ var book := {}                       # data/sun/<地图>.json
 var home := Vector2.ZERO: set = _set_home
 var eye := Callable()                # () -> 镜头左上角的世界坐标
 var now := {}                        # 这会儿的颜色和数，名字和 sun.json「时段」里的一样
+var _press := 0.0                    # 飞碟有多近，air.gd 的 press_to 推过来：长影子拉长、变实
 var _haze := 1.0                     # 长影子剩几成：漫天沙的时候淡掉，换成脚下一小条
 var at := Vector2.ZERO               # 太阳这会儿在角色那一层的哪儿（槐树下坐标）
 var bodies: Array[Body] = []
@@ -433,7 +434,9 @@ func set_part(p: String, hard := false) -> void:
 		_to = p
 		_turn = 1.0
 	elif p != _to:
-		if _turn < 1.0: spec["时段"]["_半路"] = now.duplicate()          # 换到一半又换：从这会儿的样子接着变
+		if _turn < 1.0:
+			spec["时段"]["_半路"] = now.duplicate()          # 换到一半又换：从这会儿的样子接着变
+			spec["时段"]["_半路"]["影压"] = float(now["影压"]) / (1.0 - 0.45 * _press)
 		_from = "_半路" if _turn < 1.0 else _to
 		_to = p
 		_turn = 0.0
@@ -441,6 +444,10 @@ func set_part(p: String, hard := false) -> void:
 
 func part_now() -> String:
 	return _to
+
+func press_to(k: float) -> void:
+	_press = k
+	_push()
 
 func turning() -> bool:
 	return _turn < 1.0
@@ -457,12 +464,13 @@ static func _mix(a: Variant, b: Variant, k: float) -> Variant:
 func _push() -> void:
 	var k := smoothstep(0.0, 1.0, _turn)
 	for key in spec["时段"][_to]: now[key] = _mix(spec["时段"][_from][key], spec["时段"][_to][key], k)
+	now["影压"] = float(now["影压"]) * (1.0 - 0.45 * _press)
 	var body := {"edge_top": _rgb(now["亮边"]), "edge": _rgb(now["侧边"]), "edge_under": _rgb(now["边下"]), "edge_dull": _rgb(now["影边"]), "mul_lit": _v(now["亮"]), "mul_dull": _v(now["暗"]), "home": home}
 	body.merge(_plain)
 	for m in _mats.values(): _push_to(m, body)
 	var thin := _rgb(spec["影色"][0])
 	var ink := _rgb(spec["影色"][1])
-	for p in _piles.values(): _push_to(p.material, {"home": home, "lean": _v(now["影斜"]), "squash": float(now["影压"]), "ink_thin": Vector4(thin.x, thin.y, thin.z, 1), "ink": Vector4(ink.x, ink.y, ink.z, float(spec["影透"]))})
+	for p in _piles.values(): _push_to(p.material, {"home": home, "lean": _v(now["影斜"]), "squash": float(now["影压"]), "ink_thin": Vector4(thin.x, thin.y, thin.z, 1), "ink": Vector4(ink.x, ink.y, ink.z, minf(float(spec["影透"]) * (1.0 + 0.35 * _press), 1.0))})
 	for f in [_flat, _flat_in]: if f: f.material.set_shader_parameter("ink", Vector4(ink.x, ink.y, ink.z, float(spec["扁影透"])))
 	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"])}
 	for m in _rooms.values(): _push_to(m, dim)
@@ -498,7 +506,7 @@ func _process(dt: float) -> void:
 	for w in _walls:
 		var a: float = w.modulate.a if w.visible else 0.0
 		_walls[w].visible = a > 0.0 and float(now["夜"]) > 0.0
-		if _walls[w].visible: _push_to(_walls[w].material, {"wall_a": a, "clock": _clock})
+		if _walls[w].visible: _push_to(_walls[w].material, {"wall_a": a, "clock": _clock, "hole": w.get_meta("hole", Vector4())})
 	stats.us = Time.get_ticks_usec() - t
 
 ## 镜头照天的规矩算在哪：[左上角, 是不是暗渠那间]。背景画到头就不再挪了

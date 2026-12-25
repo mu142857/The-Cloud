@@ -10,6 +10,7 @@ import json, shutil
 import fresh
 import jishi_art as ji
 import sun_beams
+import swing
 from pathlib import Path
 import numpy as np
 from PIL import Image
@@ -61,7 +62,7 @@ NEW = BG / "逆光"
 MORE = SRC / "逆光/陶瓦镇/sand_ganji/背景"
 SKY = BG / "天"                                        # 天、尘河、高台、起的沙、远处的空气：sand-far 画的，怎么走见那边的 说明.md 和 scripts/sky.gd
 FAR_EAST = SKY / "接集市"
-EAST, SWAP = 10360, [4424, 4450]
+EAST, SWAP = 10360, [4220, 4450]
 new = {"zero": [-2060, 181], "reach": [-2060, EAST, -290, 480], "to_end": True, "own_light": True, "layers": [], "roads": {k: v for k, v in read(NEW / "路.json").items() if k != "说明"}, "things": []}
 more = [(MORE, m) for m in read(MORE / "层.json")["层"]] + [(FAR_EAST, m) for m in read(FAR_EAST / "层.json")["层"]]
 OLD_SKY = ("天", "云丝", "光晕")                         # 旧的天，一圈一圈的，不要了
@@ -77,7 +78,7 @@ def sky_layer(name, pic, more_pics=(), **q):
     path, _, size = put(SKY / f"{pic}.png", "天/" + pic, False)
     extra = {"dusk": put(SKY / f"傍晚/{pic}.png", "天/傍晚_" + pic, False)[0]} | {k: put(SKY / f"{n}.png", "天/" + n, False)[0] for k, n in more_pics}
     assert size == [src["宽"], src["高"]], src
-    sky["图"][name] = {"图": path, "晚": extra.pop("dusk"), "另": extra, "速": src["速"], "上": src["上"], "起": -2060} | q
+    sky["图"][name] = {"图": path, "晚": extra.pop("dusk"), "另": extra, "速": src["速"], "上": src["上"], "起": src.get("起", -2060)} | q
     new["layers"].append({"name": name, "sky": True, "pic": path, "more": {"dusk": sky["图"][name]["晚"], **extra}, "speed": src["速"], "at": [0, -src["上"]], "size": size})
 
 
@@ -106,7 +107,9 @@ sky["沙顶"] = [int(v) - 44 for v in a.argmax(0)]           # 沙墙每一列�
 for first in read(NEW / "层.json")["层"]:
     if first["名"] in OLD_SKY: continue
     for src, l in [(NEW, first), *chain(first["名"])]:
-        far_layer(l, VALLEY if (VALLEY / f"{l['名']}.png").exists() else src, **({"fade_x": SWAP} if l["名"] == "沙尘" else {}))
+        # 沙尘（竖 .12）不能留在河谷（竖 .06，上沿就是地平线）后头，一走上走下就比前面的快：和小集市同一刻收掉，那时近沙盖得严严的。
+        # 所以往集市接的「沙尘_集」用不上了（量过，从头到尾一格都露不出来）
+        if l["名"] != "沙尘_集": far_layer(l, VALLEY if (VALLEY / f"{l['名']}.png").exists() else src, **({"fade_x": SWAP} if l["名"] == "沙尘" else {}), **({"until": HIDE} if l["名"].startswith("沙尘") else {}))
         if l["名"] == "远山_集": sky_layer("空气", "空气")
         if l["名"] == "沙尘_集":
             (vx, vy), (cx, cy) = gorge["速"], [gorge["镜头0"][0] - ji.CORNER[0], gorge["镜头0"][1] - 377]      # 它的镜头用集市.json 的坐标；y − 377 是远景的算法（见上面的「抬」），画到 857 为止正好是 reach 的底
@@ -123,8 +126,7 @@ for first in read(NEW / "层.json")["层"]:
                 town_.alpha_composite(im.crop(r)); im.paste((0, 0, 0, 0), (max(r[0], 0), max(r[1], 0), min(r[2], im.width), min(r[3], im.height))); q["pic"] = save(im, f"远新/{q['name']}_没有集市"); used.discard(f)
             c = town_.getbbox()
             new["layers"].append({"name": "小集市", "pic": save(town_.crop(c), "远新/小集市"), "speed": l["速"], "at": [box[0] + c[0], box[1] + c[1]], "size": [c[2] - c[0], c[3] - c[1]], "until": HIDE})
-            sky_layer("近沙", "沙墙", 起=4540, 只在="地上")
-            sky["图"]["近沙"]["速"] = new["layers"][-1]["speed"] = [.4, .2]
+            sky_layer("近沙", "近沙", 起=4540, 只在="地上")          # 背景/近沙.py 出的，比远坡快一点
             sky["走法"]["地上"]["近沙高"] = [[4540, 190], [4630, 40], [4720, -60], [4880, -125], [5100, -125], [5340, 190]]          # 4720 以前就要高过集市的塔：塔 4752 才进画面，晚了就露个塔顶飘在沙上；5100 以前不能落，河谷的左边那时还在画面里
 (ROOT / "data/sky.json").write_text(json.dumps(sky, ensure_ascii=False, indent=1))
 parts = read(NEW / "件.json")
@@ -212,10 +214,14 @@ for n, v in (("后二", .6), ("后一", .82)):
 # 新样子里这两层的速度（作者 12-25 说视差不对）：越远越慢，横着竖着都是。画在近坡（.7、.38）前面，所以要比它快、比地面（1、1）慢；竖速和近坡一样，约是横速的 2.7 次方。
 # 对位 = 镜头左上角在这儿时和改之前摆得一模一样：坡上照窑坡往下走到一半，镇里照下街西头和上街中间。整张表和怎么查露空看 云/art/sand_town/背景/逆光/接入说明.md「视差」
 NEAR, SPOT = {"后二": (.78, .5), "后一": (.88, .7)}, {"坡": (2590, 60), "镇": (-200, 50)}
+SHIFT = {"坡/后二": (120, 10)}                            # 土房和砖堆那张再往右、往下挪：原来贴在裂石山正前面，两个轮廓粘成一团。挪开以后裂石山整个露在滑槽和土房中间
 for w in wide:
     if w["over"][0] in NEAR and w.get("look") == "new":
         (sx, sy), (x, y) = NEAR[w["over"][0]], SPOT[w["pic"].split("/")[-2]]
         w["at"][0] += int(((x - w["ref"]) * (1 - w["speed"]) + .5) // 1); w |= {"ref": x, "speed": sx, "ref_y": y, "speed_y": sy}
+        dx, dy = SHIFT.get("/".join(w["pic"].split("/")[-2:])[:-4], (0, 0)); w["at"] = [w["at"][0] + dx, w["at"][1] + dy]
+# 木滑槽搭在窑顶的柱子上、脚踩碎瓦坡，跟地一起走，不能留在「后一」里（land/滑槽.py 拆出来的）
+add("后一", LIT / "标杆_碎瓦坡/滑槽.png", "新/坡/滑槽", [2480, 50], ["后一", 1], look="new")
 layer("崖影", ["upper", 1])
 layer("街后", ["upper", 2])
 layer("树影", ["lower", 1])
@@ -302,10 +308,12 @@ for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/san
 # 集市（只有新样子）。先后 54 是房子：54 以前的（后排、鼓楼……）放在崖和桥中间；55～59 在房子前、桥后，被桥挡住的抠掉；60 起的在桥前头。小物件是 walk.json 的 props，tools/newlook_art.py 拷
 # when = 哪几段有（摊子，收了就只剩架子）；dusk = 傍晚乘到什么颜色（sand-houses 定的，成品/接入说明.md「集市傍晚」），不写就和地面一样
 DUSK = {"最后": [.77, .57, .54], "后排": [.84, .62, .57], "头顶篷": [.80, .55, .52]}
+NUDGE = {"前景_伞": -165}                         # 接的时候往旁边挪几像素。伞：弯把子和后面摊子的横梁一样高，原来走过去有半屏钩在一起；挪到鼓楼那面空墙前头，它在画面里的时候横梁总在它右边
 SHOP = {"糖铺檐布": "sand_ji_s2/tang", "菜铺檐棚": "sand_ji_s4/cai", "茶馆的壶牌": "sand_ji_x4/cha"}      # 贴在前墙上的，进了屋跟着淡
 for n, p in ji.PIECE.items():
     if p["层"] in ("房", "小物件"): continue
     im = Image.open(ji.THINGS / f"{n}.png").convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
+    if n in NUDGE: at = [at[0] + NUDGE[n], at[1]]
     if p["层"] == "前景":
         lo, hi = [None if v is None else v - ji.CORNER[1] for v in p["镜y"]]
         fy = [*((at[1], max(lo, at[1] + 14)) if lo is not None else (-9999, -9998)), *((hi - 20, hi) if hi is not None else (9998, 9999))]
@@ -381,6 +389,23 @@ def evening():
         n, (w, h) = q["cells"], q["size"]; X = np.arange(w) + q["at"][0]; sun = np.ones((h, w)) * (np.min([np.abs(X - u) for u, v, r, _ in lamps if abs(v - q["at"][1]) < 200] or [X * 0 + 999], 0) > 40)
         im = Image.open(ROOT / q["pic"][6:]).convert("RGBA"); cells = [Image.fromarray(fix(np.asarray(im.crop((i * w, 0, (i + 1) * w, h))), sun)) for i in range(n)]
         if any(c.getbbox() for c in cells): moving("水_晚", cells, f"新/晚/{Path(q['pic']).stem}", q["at"], ["main", 7], eve=True)
+# 吊着的东西会晃（作者：「吊着的东西要有物理」）：挂着的那几件抠出来算成几格，杆子、货堆留在原图里。哪几件、晃多少在 tools/swing.py
+def hang():
+    todo = {*swing.HANG, *swing.NEAR}; out = []
+    for w in wide:
+        n = Path(w["pic"]).stem
+        if w.get("look") == "old" or n not in todo: out.append(w); continue
+        im = Image.open(ROOT / w["pic"][6:]).convert("RGBA"); name = str(Path(w["pic"][6:]).relative_to("art/jing").with_suffix("")); still_, rows_ = swing.strips(n, im, n in swing.NEAR); todo.discard(n)
+        if still_:                                        # 不动的先画，会晃的盖在上面
+            b = still_.getbbox(); out.append(w | {"pic": save(still_.crop(b), name), "at": [w["at"][0] + b[0], w["at"][1] + b[1]], "size": [b[2] - b[0], b[3] - b[1]]})
+        else: used.discard(OUT / (name + ".png"))
+        for i, (row, at, size, order) in enumerate(rows_):
+            q = {**w, "pic": save(row, name + "_动" + (str(i) if len(rows_) > 1 else "")), "at": [w["at"][0] + at[0], w["at"][1] + at[1]], "size": list(size), "cells": max(order) + 1, "sway": order, "start": 0}
+            if still_: q.pop("stand", None)
+            if "solid" in w: q["solid"] = solid(row, size[0])
+            out.append(q)
+    assert not todo, ("swing.py 里写了、图里没有", todo); wide[:] = out
+hang()
 evening()
 for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），之前要淡完。新前景上面查过了
     if w["over"][0] == "最前" and "solid" not in w: assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w

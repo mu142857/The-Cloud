@@ -61,7 +61,7 @@ def beam(S, x0, y0, x1, y1, w, M, z, seed, worn=.0):     # 方木：上沿磨亮
     return u, v, m
 def lash(S, x, y, w, h, dg, z):                         # 绑绳：三圈，一头翘着
     u, v = rotp(S.X, S.Y, x, y, dg); m = (np.abs(u) < w / 2) & (np.abs(v) < h / 2); S.put(z + .6 * np.cos(u * 2.6), m, HEMP.new(L=.66), .4 * np.sign(np.cos(u * 2.6)), over=True)
-def back1():
+def back1(chute=True, out=None, bin=True):                         # chute=False 不画滑槽；out 给个字典，就把滑槽占的格子放进去（滑槽.py 用）
     x0, y0 = 2480, 50; S = Relief(x0, y0, 940, 390, base=400); X, Y = S.X, S.Y; t = .05; g = p1(X); D = Y - g; m = D > 0; A = lambda M, d=0.: air(M, t + d); lift = np.zeros(X.shape); f1 = lambda x: float(p1(np.array(float(x)))); r = np.random.default_rng(421)
     S.put(2 + .04 * D, m, A(Mat(.525, .074, 38, .15, (41, 11))), over=True); lift += np.where(m, calm(X, D, 710, 80, 11), 0); S.stain(m & (D < 2.2 + wave(X, 9, 412)), A(Mat(.64, .062, 46, .2, (9, 3))), .6)
     fall = sm(2930, 2966, X) * (1 - sm(3050, 3110, X)); lift += np.where(m, -1.25 * fall * sm(2, 8, D) - .7 * sm(20, 90, D), 0)      # 朝右下落的那一面背光
@@ -69,6 +69,18 @@ def back1():
     shards(S, p1, 2600, 2812, 210, 415, t, (1, 24), (2.6, 7), z=5); shards(S, p1, 2950, 3076, 190, 416, t, (1, 30), (2.6, 7.5), z=5)
     W = lambda k=0, d=0.: A(LOG.new(L=.535 + .025 * k, C=.044, h=54 + 3 * k, amp=.25, cell=(13, 3)), d)
     # 倒瓦的滑槽：三节搭接，接头绑绳；腿一高一低，有一条折了垫着石头
+    was = S.I.copy(), S.Z.copy(), S.K.copy(), [*S.M], lift.copy()
+    # 槽头的木斗：窑里烧坏的倒进来，顺着槽滑到坡上。脚站在窑顶，前面挡着那根吊筐的柱子
+    if bin:
+        beam(S, 2571, 92, 2567, 156, 3.4, W(-1), 4, 61); beam(S, 2597, 108, 2599, 156, 3.2, W(-2), 3, 62); beam(S, 2568, 134, 2598, 121, 2.2, W(-2), 4, 63)
+        c = [A(Mat(*q[:3], .2, (4, 3))) for q in YEARS[:8]]; dark = A(Mat(.29, .045, 34))      # 斗里：一只口朝左的破罐、半只碗、几片弧着的碎片
+        S.poly([(2600, 86), (2602, 78), (2606, 75), (2609, 77), (2612, 86)], 5, c[1], -.2, over=True); S.poly([(2566, 86), (2563, 80), (2566, 78.5), (2571, 81), (2573, 86)], 5, c[6], .1, over=True)
+        S.dome(2582, 78, 9.5, 7.5, 7, c[4], z=6, seed=71); e = np.hypot((X - 2574) / 3.1, (Y - 77) / 5.2); S.put(14, e < 1, c[4], .9, over=True); S.put(14, e < .62, dark, 0, over=True); S.stain((np.abs(X - 2585 - .4 * (Y - 74)) < 1.1) & (Y > 70) & (Y < 78), c[2], .4)
+        q = np.hypot((X - 2596) / 7.5, (Y - 75) / 9.5); S.put(9 - .3 * np.abs(X - 2596), (q < 1) & (Y > 75.5 + 1.4 * np.abs(wave(X, 5, 72))), c[0], .1, over=True); S.put(9, (q < 1) & (Y > 75) & (Y < 77.2) & (X < 2600), c[0], .9, over=True)
+        hop = S.poly([(2563, 84), (2612, 84), (2609, 118), (2589, 118)], 9, W(0), 0, over=True)
+        for y in (91.5, 99.5, 107.5): S.stain(hop & (np.abs(Y - y - .5 * wave(X, 15, int(y))) < .6), None, -2.4); S.stain(hop & (np.abs(Y - y - 1.2 - .5 * wave(X, 15, int(y))) < .6), None, .9)
+        S.stain(hop & (Y > 99.5) & (Y < 107), None, -.6); S.stain(hop & (Y > 84) & (Y < 91), None, .25)
+        beam(S, 2571, 84, 2592, 118, 3, W(1), 11, 64); beam(S, 2602, 84, 2602, 118, 3, W(1), 11, 65); beam(S, 2560, 84.5, 2615, 83.5, 4, W(2), 13, 66, .5)
     for i, (x, y) in enumerate(((2636, 127), (2676, 148), (2716, 168), (2752, 188))): b = f1(x) + 4; beam(S, x, y, x - 6, b, 3.2, W(-1), 4, x); beam(S, x + 4, y + 2, x + 11, b + 2, 2.6, W(-2), 3, x + 1); S.dome(x - 6, b, 4, 2.4, 2, A(STONE), z=5, seed=x, rough=.3); lift += np.where(cast(S, x - 7, x - 4, b, 20, .55) & m, -1.2, 0)
     beam(S, 2635, 156, 2676, 178, 2.4, W(-2), 5, 3); beam(S, 2678, 181, 2714, 177, 2.4, W(-2), 5, 4)
     for x in (2614, 2622, 2629, 2634, 2659, 2664, 2697, 2701, 2725, 2731): y = 107.5 + (x - 2604) * .497; S.poly([(x - 5, y), (x - 3, y - r.uniform(3, 6)), (x + 4, y - r.uniform(1, 4)), (x + 6, y + 3)], 8, A(Mat(*YEARS[x % 10], .2, (4, 3))), .5)
@@ -77,6 +89,8 @@ def back1():
     for x, y in ((2640, 131), (2680, 151), (2737, 179)): beam(S, x + 2.4, y - 6, x - 2.4, y + 6, 3, W(-1), 14, x)
     u, v = rotp(X, Y, 2758, 187, 26); br = (u > 1.5 * wave(v, 1.7, 420) + 1.4) & (np.abs(v) < 9) & (u < 9) & (S.I >= 0) & (Y < g); S.I[br] = -1; S.Z[br] = EMPTY
     beam(S, 2783, 215, 2806, 264, 8, W(0), 9, 8, .3); beam(S, 2789, 213, 2812, 261, 2.6, W(2), 12, 9, .6); beam(S, 2768, 257, 2801, 249, 3, W(1), 12, 10)
+    slid = S.I.copy(), S.Z.copy(); mine = (S.I != was[0]) | (S.Z != was[1])
+    if not chute: S.I[:], S.Z[:], S.K[:] = was[:3]; S.M[:] = was[3]; lift = was[4]
     # 横躺的大缸：口沿有厚度，破口一圈亮茬，釉往下淌；缸里照进一块光，积了土、长了草
     M = A(Mat(.655, .050, 64, .25, (13, 9))); GL = A(Mat(.485, .046, 122, .3, (7, 7))); pr = [(0, 21), (5, 21), (7, 17.6), (12, 18), (24, 29), (42, 35), (58, 34), (70, 30), (79, 23), (85, 15), (88, 7)]; bite = lambda u, v: u < np.interp(v, [25, 28, 34, 39, 46, 52, 58, 64, 66], [-40, -25, -18, -7, -10, -5, -17, -23, -40]) + 1.2 * wave(v, 3.4, 430); inn = A(Mat(.40, .048, 30, .2, (9, 7)))
     v_, u, v, ok = jar(S, 2924, 266, pr, M, 100, 5, bite, inn, 1, .95, 5); ch = ~ok & (np.abs(u) < np.interp(v, [p[0] for p in pr], [p[1] for p in pr])) & (v > 0) & (v < 88); i0, j0 = v_.x0 - x0, v_.y0 - y0; lv = lift[j0:j0 + v_.h, i0:i0 + v_.w]
@@ -103,6 +117,7 @@ def back1():
     for i, (x, y) in enumerate(((3246, 0), (3234, 0), (3240, -6))): S.slab(x, g0 + y - 4, x + 11, g0 + y + 1.6, 3, A(Mat(.56 + .02 * i, .076, 42, .2, (5, 3))), z=12 + i, seed=i + 740, rough=.4)
     ct = (Y > g0 + 2 - hh - .8) & (X > 3312) & (X < 3336) & (Y < g0 + 6 - .55 * hh + 1.6 * wave(X, 6, 733)); S.put(27 + 1.5 * wave(X - .3 * Y, 5, 734), ct, A(Mat(.66, .026, 80, .2, (5, 9))), over=True)
     for x, s_ in ((3216, 9), (3224, 12), (3352, 8), (3104, 8), (3098, 11), (2964, 9), (2700, 8), (3170, 6)): S.grass(x, f1(x) + 1, s_, 7, A(GR if x % 4 else DRYG), x, z=9)
+    if out is not None: out['滑槽'] = mine & (S.I == slid[0]) & (S.Z == slid[1])
     S.lift = lift; S.light(gain=.88, amb=.0, T=24); im = S.paint(None); bsave(lut(im, np.where(m, .42 * sm(3080, 3130, X) * sm(6, 26, D) , 0), DUSTC), x0, y0, '后一')
 STONE = Mat(.60, .032, 50, .3, (6, 5))
 if __name__ == '__main__': [dict(后二=back2, 后一=back1)[k]() for k in sys.argv[1:]]

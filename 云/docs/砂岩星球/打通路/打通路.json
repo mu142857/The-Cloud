@@ -1,0 +1,23 @@
+{
+ "_说明": "五片里堵着的每一处。cut = 堵住哪几条现成的路（两头的点）；open_from = 站在哪能打通，走得到一个就行；pair = 拿哪两处量省多少；kind 同一种别超过三次。全部是建议。改了跑 打通路/打通路_核.py",
+ "ship": "sand_zhenxi/飞船",
+ "locks": [
+  {"id": "goods_stairs", "no": 1, "name": "大台阶上堆满的坯", "kind": "堆着的货", "cut": [["sand_huaishu/大台阶中段", "sand_huaishu/大台阶顶"]], "open_from": ["sand_huaishu/大台阶顶"], "pair": ["sand_huaishu/大台阶脚", "sand_huaishu/大台阶顶"]},
+  {"id": "rope_ladder", "no": 2, "name": "卷上去的绳梯", "kind": "收着的梯子", "cut": [["sand_zhenxi/绳梯顶", "sand_zhenxi/绳梯脚"]], "open_from": ["sand_zhenxi/绳梯顶"], "pair": ["sand_zhenxi/绳梯脚", "sand_zhenxi/绳梯顶"]},
+  {"id": "old_tunnel", "no": 3, "name": "旧土洞塌下来的土", "kind": "塌土", "cut": [["sand_yaopo/旧土洞东", "sand_tukeng/旧土洞东"], ["sand_tukeng/旧土洞东", "sand_tukeng/坑里洞口"]], "open_from": ["sand_tukeng/坑里洞口"], "pair": ["sand_yaopo/老窑井脚", "sand_tukeng/坑里洞口"]},
+  {"id": "stable_door", "no": 4, "name": "车马店里那扇门", "kind": "牛靠着的门", "cut": [["sand_zhenxi/车马店口", "sand_qu_s1/上西口"]], "open_from": ["sand_qu_s1/上西口"], "pair": ["sand_zhenxi/飞船", "sand_qu_s2/大缸门口"]},
+  {"id": "short_well", "no": 5, "name": "短井的半截梯子", "kind": "收着的梯子", "cut": [["sand_qu_x1/灯洞", "sand_qu_x1/短井脚"]], "open_from": ["sand_qu_x1/灯洞"], "pair": ["sand_qu_x1/短井脚", "sand_qu_s1/短井口"]},
+  {"id": "well_lid", "no": 6, "name": "深井绑着的井盖", "kind": "绑着的盖", "cut": [["sand_qu_s2/深井口", "sand_qu_x2/旧渠井"]], "open_from": ["sand_qu_s2/深井口"], "pair": ["sand_qu_x2/淘家门口", "sand_qu_s2/大缸门口"]},
+  {"id": "wet_wall", "no": 7, "name": "坑壁上的湿印子", "kind": "水闸", "cut": [], "open_from": ["sand_qu_x3/岔渠底"], "pair": ["sand_tukeng/坑东沿", "sand_qu_x3/岔渠"]},
+  {"id": "ji_scale_gone", "no": 8, "boss": true, "name": "大秤", "kind": "大机器", "cut": [["sand_ji_s1/水铺梯脚", "sand_ji_s1/桥头岔"], ["sand_ji_s1/水铺檐右", "sand_ji_s1/牌坊梁左"], ["sand_ji_s1/牌坊梁左", "sand_ji_s1/牌坊梁右"], ["sand_ji_s1/牌坊梁左", "sand_ji_s1/桥头岔"], ["sand_ji_s1/牌坊梁右", "sand_ji_s1/桥头棚左"]], "open_from": ["sand_ji_s1/水铺檐右", "sand_ji_s1/桥头岔"], "pair": ["sand_ji_s1/水铺梯脚", "sand_ji_s1/桥头岔"]},
+  {"id": "ji_cellar_open", "no": 9, "name": "水窖后门", "kind": "闩着的门", "cut": [["sand_ji_x2/窖水路口", "sand_qu_x1/窖水路口"]], "open_from": ["sand_ji_x2/窖水路口"], "pair": ["sand_zhenxi/飞船", "sand_ji_x2/井底"]},
+  {"id": "hatch", "no": 10, "name": "桥面上的活板", "kind": "被人踩着的板", "cut": [["sand_ji_s1/活板一", "sand_ji_x1/挂铺一上"]], "open_from": ["sand_ji_s1/活板一"], "pair": ["sand_ji_s1/活板一", "sand_ji_x1/挂铺一上"]},
+  {"id": "goods_lift", "no": 11, "name": "卡在半空的粮包", "kind": "堆着的货", "cut": [["sand_ji_s3/下货口", "sand_ji_x3/下货台上"]], "open_from": ["sand_ji_x3/下货台上"], "pair": ["sand_ji_s3/下货口", "sand_ji_x3/下货台上"]},
+  {"id": "pump_gone", "no": 12, "boss": true, "name": "大喝水的", "kind": "大机器", "cut": [["sand_qu_s4/塌井西沿", "sand_qu_s4/塌井底"], ["sand_qu_s4/塌井西沿", "sand_qu_s4/塌井东沿"], ["sand_qu_s4/塌井底", "sand_qu_s4/塌井东沿"], ["sand_qu_s4/塌井底", "sand_qu_x4/塌井坡脚"], ["sand_qu_x4/水塘东", "sand_qu_x4/塌井坡脚"]], "open_from": ["sand_qu_s4/塌井西沿"], "pair": ["sand_qu_x4/水塘东", "sand_qu_s4/塌井西沿"]},
+  {"id": "lg_sluice", "no": 13, "name": "渠头的水闸（已经做好）", "kind": "水闸", "cut": [], "open_from": ["sand_lg_an/绞盘"], "pair": ["sand_qu_x4/渠头", "sand_lg_di/泉眼"]},
+  {"id": "ear_gone", "no": 14, "boss": true, "name": "大耳朵", "kind": "大机器", "cut": [["sand_lg_yao/出口台", "sand_lg_yao/姥姥家西头"]], "open_from": ["sand_lg_yao/水帘台梯脚"], "pair": ["sand_lg_yao/出口台", "sand_lg_yao/姥姥家门口"]},
+  {"id": "gully_ladder", "no": 15, "name": "沟底收上去的梯子", "kind": "收着的梯子", "cut": [["sand_lg_yao/沟底梯口", "sand_lg_di/沟底梯脚"]], "open_from": ["sand_lg_yao/沟底梯口"], "pair": ["sand_lg_di/沟底", "sand_lg_yao/洗衣台左"]},
+  {"id": "lg_basket", "no": 16, "name": "码头的菜筐（已经做好）", "kind": "停着的筐", "cut": [], "open_from": ["sand_lg_di/筐绞盘"], "pair": ["sand_lg_di/盆码头", "sand_ji_s3/鼓楼踏脚"]},
+  {"id": "top_bridge", "no": 17, "name": "沟口拉起来的吊桥", "kind": "人拉起来的桥", "cut": [["sand_lg_kou/吊桥西头", "sand_lg_kou/吊桥东头"]], "open_from": ["sand_lg_kou/葱家门口"], "pair": ["sand_lg_kou/西沟口", "sand_lg_kou/东沟口"]}
+ ]
+}

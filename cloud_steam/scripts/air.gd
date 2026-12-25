@@ -53,6 +53,8 @@ var _tints := {}                     # 上回推的那几个跟着镜头变的�
 var _floor := {}
 var _in := 0.0                       # 她在屋里几成
 var sun: Node2D                      # 会动的太阳光（sun.gd，docs/太阳光.md）：新画面才有，--nosun 关掉。填好光的块里人和影子归它，这里只管景；没填的块照旧
+var press := 0.0                     # 帝国飞碟有多近：0 平常，1 就在头顶。只有 drone.gd 写，灯、长影子、前景的布、路人、居民、环境声自己来读
+var hush := 0.0                      # 布和人停住几成。也只有 drone.gd 写：来的时候早早就停，走的时候比颜色晚一点再动
 var shade_out: ColorRect              # 进屋以后把屋外压暗的那张片（indoor.gd）：新画面才有
 
 func _ready() -> void:
@@ -365,8 +367,8 @@ func _indoors() -> void:
 	var k := 0.0
 	for id in _area.town._here:
 		var h: Dictionary = _area.town.houses[id]
-		if h.open > k:
-			k = h.open
+		if h.dim > k:
+			k = h.dim
 			best = _area.town.real(id)
 	sun.enter(_look._spr, best, smoothstep(0.0, 1.0, k))
 
@@ -440,6 +442,14 @@ func _step(dt: float) -> void:
 	stats.beat_us.append(Time.get_ticks_usec() - t)
 	if stats.beat_us.size() > 5000: stats.beat_us = stats.beat_us.slice(2500)
 
+## 飞碟近了几成。灯缩小，主角和人的长影子拉长变实。0 的时候每个数都和没有它一样
+func press_to(k: float) -> void:
+	if k == press or absf(k - press) < 0.02 and k > 0.0 and k < 1.0: return
+	press = k
+	if not on: return
+	_push()
+	if sun: sun.press_to(k)
+
 func seconds() -> float:
 	return beat * float(spec["一格"])
 
@@ -463,7 +473,7 @@ func _push() -> void:
 		"beat": float(beat), "dark": now["暗"]}
 	var here := all.duplicate()
 	here.merge({"frame": Vector2(PARTS.find(_from), PARTS.find(_to)), "turn": k, "leaf": now["荫"],
-		"cloud_deep": now["云深"], "spots": now["斑"], "beam_add": now["束色"] / 255.0 * 0.062 * now["束"], "lamps": now["灯"], "lamp": now["灯色"],
+		"cloud_deep": now["云深"], "spots": now["斑"], "beam_add": now["束色"] / 255.0 * 0.062 * now["束"] * (1.0 - 0.75 * press), "lamps": now["灯"] * (1.0 - 0.75 * press), "lamp": now["灯色"],
 		"window": now["窗"] / 255.0, "grounds": 2 if deep else _ground.size(),
 		"ground": PackedVector2Array([Vector2(-9999, -9999), Vector2(9999, -9999)]) if deep else _ground})
 	var near := _nearest()

@@ -183,7 +183,7 @@ func _newlook() -> void:
 	var b: Node2D = a.backdrop
 	var s: Node2D = a.stream
 	var home: Vector2 = a.book.home_at
-	ok(main.newlook and b.spec.layers.size() == 22 and b.sky.pics.size() == 7 and b.uses.keys().all(func(k): return b.have.get(k, false)) and b.pics.all(func(q): return Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 22 层（7 层是天），或者图没到")
+	ok(main.newlook and b.spec.layers.size() == 21 and b.sky.pics.size() == 7 and b.uses.keys().all(func(k): return b.have.get(k, false)) and b.pics.all(func(q): return Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 21 层（7 层是天），或者图没到")
 	ok(b.pics.all(func(q): return q in b.sky.pics.values() or q.material is CanvasItemMaterial and q.material.blend_mode == CanvasItemMaterial.BLEND_MODE_MIX), "叠法不对：除了天都是普通叠法，旧的光也不该挂上来")
 	# 镜头走到哪都不露底、不露边。天是满的而且盖满一屏，就不会露底；别的层，左右盖满，图的上下两条边要么在画面外、要么那一行是空的、要么被前面的层挡住
 	var im := {}
@@ -192,6 +192,9 @@ func _newlook() -> void:
 		if im[q].is_compressed(): im[q].decompress()
 	var solid := func(q: Sprite2D, x: int, y: int) -> bool:
 		return x >= 0 and y >= 0 and x < im[q].get_width() and y < im[q].get_height() and im[q].get_pixel(x, y).a > 0.5
+	var there := func(q: Sprite2D, sx: int, sy: int, cam: Vector2) -> bool:          # 这张图在屏幕这一格上有没有东西，翻过来的也认
+		var o := Vector2(sx, sy) - (q.position - home - cam)
+		return solid.call(q, int(q.region_rect.size.x - 1.0 - o.x) if q.flip_h else int(o.x), int(o.y))
 	for sky in [b.sky.pics["天"], b.sky.pics["天_东"]]: ok(range(0, im[sky].get_height()).all(func(y): return range(0, im[sky].get_width(), 3).all(func(x): return solid.call(sky, x, y))), "天上有洞")
 	var shots := 0
 	for x in range(-2060, 10361, 180): for y in range(-290, 481, 55):
@@ -205,6 +208,14 @@ func _newlook() -> void:
 			var size: Vector2 = q.region_rect.size
 			if not q.visible: continue
 			if l.get("sky", false):          # 天的几层左右都要盖满，天还要盖到画面顶。镜头很低时天的底边差一两行，那几行得让前头的山坡整行挡死
+				if l.name in ["沙墙", "近沙"]:          # 这两片不满一屏，两头是斜着升起来、落下去的：左右图边进了画面，得让前面的层整条挡死
+					for side in [[got.x > 0, int(got.x)], [got.x + size.x < 480, int(got.x + size.x) - 1]]:
+						if not side[0] or side[1] < 0 or side[1] > 479: continue
+						var bare := 0
+						for sy in 270:
+							if there.call(q, side[1], sy, cam) and not range(i + 1, b.pics.size()).any(func(j): return b.pics[j].visible and b.pics[j].self_modulate.a >= 1.0 and there.call(b.pics[j], side[1], sy, cam)): bare += 1
+						if bare > 0: ok(false, "%s 的图边在屏幕 x %d 露出 %d 格，镜头在 %s" % [l.name, side[1], bare, cam])
+					continue
 				if got.x > 0 or got.x + size.x < 480 or str(l.name).begins_with("天") and got.y > 0: ok(false, "%s 盖不满，镜头在 %s，图在 %s" % [l.name, cam, got])
 				if str(l.name).begins_with("天") and got.y + size.y < 270:
 					var open := 0
@@ -305,12 +316,12 @@ func _newlook() -> void:
 			var line: float = b._road_y(c.road, x + c.spec.mid)
 			if absf(foot - line) > 1.0 or x < c.spec.from or x > c.spec.to: ok(false, "%s 第 %d 秒离了桥，在 (%d, %d)，桥面 %.1f" % [c.spec.pic.get_file(), t, x, foot, line])
 	# 走近集市：小集市那一层淡到几成，桥上的旗、烟和人就是几成；别的不跟着
-	for x in [4400, 4437, 4460, 4424]:
+	for x in [4200, 4335, 4460, 4220]:
 		b.sync(home + Vector2(x, 181), Vector2(x, 181), 1.0)
 		for c in b.things:
 			var want: float = b.pics[b.spec.layers.find_custom(func(l): return l.name == "沙尘")].self_modulate.a if c.spec.get("fades", false) else 1.0
 			if not is_equal_approx(c.node.self_modulate.a, want): ok(false, "镜头在 %d，%s 露 %.2f，该是 %.2f" % [x, c.spec.pic.get_file(), c.node.self_modulate.a, want])
-		ok(is_equal_approx(b.pics[b.spec.layers.find_custom(func(l): return l.name == "沙尘")].self_modulate.a, {4400: 1.0, 4437: 0.5, 4460: 0.0, 4424: 1.0}[x]), "镜头在 %d，小集市淡得不对" % x)
+		ok(is_equal_approx(b.pics[b.spec.layers.find_custom(func(l): return l.name == "沙尘")].self_modulate.a, {4200: 1.0, 4335: 0.5, 4460: 0.0, 4220: 1.0}[x]), "镜头在 %d，小集市淡得不对" % x)
 
 	# 新背景一路铺到集市最东头，只有凉沟的沟口那一段看不见它：到那儿整套放掉。再从集市跑回镇子，一路都得在、不缺图
 	main.enter_at("sand_lg_kou/葡萄桥")
@@ -1321,7 +1332,9 @@ func _market() -> void:
 	ok(main.newlook or shut.size() == 30, "该有 30 个摊子，现在 %d" % shut.size())
 	# 新画面：十九张摊子的货是跨块的图（when）；换段的时候慢慢出来、慢慢没有。旧摊子都让开了
 	var goods: Array = a.stream.wides.filter(func(w): return w.spec.has("when"))
-	ok(goods.size() == (19 if main.newlook else 0), "新摊子该有 19 张，现在 %d" % goods.size())
+	var kinds := {}          # 会晃的摊子拆成两张：不动的架子、挂着的
+	for w in goods: kinds[w.spec.layer] = true
+	ok(kinds.size() == (19 if main.newlook else 0), "新摊子该有 19 张，现在 %d" % kinds.size())
 	if main.newlook: for n in ["卖布的", "卖伞的", "灯笼", "板车上的瓜"]: ok(not shut.has("摊_" + n), "旧的 %s 还叠着" % n)
 	# 桥底下五个摊子原来没有收摊的样子，新画面才有（sand_new.json 的 more）
 	for n in ["地上一块布", "代写信的窗口", "牛和羊", "草药担子", "旧货布一"]:
@@ -1336,7 +1349,7 @@ func _market() -> void:
 		p.place(at.call("sand_ji_s3/下货口") - Vector2(0, 2))
 		main.snap_cam()
 		await f(3)
-		for w in a.stream.wides: if str(w.path).get_file() == "前景_伞.png": ok(w.a == 1.0, "街上那把伞露了 %.2f" % w.a)
+		for w in a.stream.wides: if str(w.path).get_file() == "前景_伞_动.png": ok(w.a == 1.0, "街上那把伞露了 %.2f" % w.a)
 	var tinted := 0
 	# 四段：开着的那张和收了的那张不会一起出现，图都换对了，换的时候人不动
 	for part in ["morning", "noon", "evening", "afternoon"]:

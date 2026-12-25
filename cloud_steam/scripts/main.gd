@@ -294,6 +294,8 @@ func _wear(n: String) -> void:
 			for p in patrols:
 				var d := absf(p.position.x - player.position.x)
 				if d < 260.0 and (is_nan(best) or d < absf(best - player.position.x)): best = p.position.x
+			var ufo: Node2D = people.law.drone if is_instance_valid(people.law.drone) else null          # 飞碟也算
+			if is_nan(best) and ufo and ufo.press > 0.1: best = ufo.at.x
 			return best
 
 ## 一天四段的接口：换一段 = 这一段的人上场，其余的下场。world.json 里每个人可以写 when（["noon"] 这样），不写就一直在。
@@ -384,7 +386,7 @@ func gate_now() -> Dictionary:
 	if area.stream == null or busy or player.state != "ground" or player.locked: return {}
 	var f: Vector2 = player.feet()
 	var g: Dictionary = area.gate_near(f)
-	if g.is_empty(): return {}
+	if g.is_empty() or people.law.shut(g): return {}
 	var mine := absf(g.pos.x - f.x)
 	var other := INF
 	var l: Dictionary = area.ladder_at(player.position, g.dir)
@@ -503,7 +505,9 @@ func _update_prompt() -> void:
 	var d: Dictionary = area.door_near(player.position)
 	if not d.is_empty(): lines.append(_door_label(d))
 	var a: Dictionary = area.action_near(player.position)
-	if not a.is_empty() and a.kind != "": lines.append(word("wrong_side") if area.opens.why_not(a, player.position) != "" else "Q  " + word(a.kind))
+	if not a.is_empty() and a.kind != "":
+		var why: String = area.opens.why_not(a, player.position)
+		lines.append("Q  " + word(a.kind) if why == "" else word("wrong_side" if why == "side" else why))
 	elif not a.is_empty(): lines.append("Q  " + word(a.flag) + ("  ON" if flag(a.flag) else ""))
 	hint.text = hint_text()
 	hint.visible = not hint.text.is_empty() and not busy

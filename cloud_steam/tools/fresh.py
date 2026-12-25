@@ -3,11 +3,15 @@
 import json
 from pathlib import Path
 
+import numpy as np
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parent.parent
 NEW = json.loads((ROOT / "data/maps/sand_new.json").read_text())
 FRESH = NEW["blocks"]
 EXTRA = json.loads((ROOT / NEW["add"][6:]).read_text()) if "add" in NEW else {"blocks": []}      # 只有新画面有的一片：凉沟，tools/lianggou_make.py 出的
 FOLDER = {("sand_qu_s2", "gang"): "茶铺_gang", ("sand_ji_x3", "yao"): "药铺_yao"}      # 源图文件夹重名的：暗渠的大缸茶铺和缸婆家都叫 gang，集市的药铺和龙窑都叫 yao
+SINK = json.loads(f.read_text()) if "sink" in NEW and (f := ROOT / NEW["sink"][6:]).exists() else {}      # 斜路上的东西往下沉几像素，tools/float_check.py --写 出的
 MORE = {b["id"] for b in EXTRA["blocks"]}
 
 
@@ -24,7 +28,8 @@ def houses():
 def walk(block, new=False):
     w = json.loads((ROOT / "art/areas" / block / "walk.json").read_text())
     f = FRESH.get(block)
-    if not new or f is None: return w
+    if not new: return w
+    if f is None: return sunk(w, block)
     for i, p in enumerate(w["paths"]): p["no"] = i
     n = len(w["paths"])
     w["nodes"].update(f.get("nodes", {}))
@@ -44,7 +49,22 @@ def walk(block, new=False):
     w["moves"] = [m for m in w.get("moves", []) if keep(m) and (m["a"], m["b"], m["how"]) not in steps] + f.get("moves", [])
     w["open_ends"] = [e for e in w.get("open_ends", []) if e not in gone] + f.get("open_ends", [])
     for g in gone: w["nodes"].pop(g, None)
+    return sunk(w, block)
+
+
+def sunk(w, block):
+    """和 worldmap.gd 的 _sunk 一样"""
+    for p in w["props"]:
+        q = SINK.get(block, {}).get(p["id"])
+        if q: p["at"] = [p["at"][0], p["at"][1] + q["down"]]; p["cut"] = q["cut"]
     return w
+
+
+def buried(im, p):
+    """埋进土里的那截裁掉，和 town.gd 的 _buried 一样"""
+    if "cut" not in p: return im
+    a = np.array(im.convert("RGBA")); a[np.arange(a.shape[0])[:, None] >= np.array(p["cut"])[None, :]] = 0
+    return Image.fromarray(a)
 
 
 def faults(block):

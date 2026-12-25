@@ -1,6 +1,6 @@
 extends Node
 ## 凉沟（只有新画面有）里不归 stream.gd、town.gd 管的东西：慢的远处、码头外头的集市、泉眼的水、绞盘和灯、漂叶、门帘、快的前景、
-## 黑道口的遮黑和镜头、菜筐。数全在 data/maps/sand_lg.json 的 gou 里，tools/lianggou_make.py 照 云/art/sand_town/凉沟/ 出的，坐标都是沟坐标（at = 沟的 0,0 在镇上哪儿）。
+## 黑道两头的明暗和镜头、菜筐。数全在 data/maps/sand_lg.json 的 gou 里，tools/lianggou_make.py 照 云/art/sand_town/凉沟/ 出的，坐标都是沟坐标（at = 沟的 0,0 在镇上哪儿）。
 ## 傍晚另有一份数和十二张图，data/maps/sand_lg_dusk.json，tools/lianggou_dusk.py 出的。
 ## 不动的四块（崖、台子、屋里、小物件）和别处的块一样走 stream.gd。7 号水闸归 sluice.gd，木盆归 under.gd。
 ## 摇绞盘、松刹车从 opens.gd 进来，叫 run()。
@@ -14,6 +14,10 @@ const FLYING := 4                    # 后台同时读几张
 const GO := 110.0                    # 菜筐起步、停下有多快
 const CALL := 220.0                  # 空筐叫过来走多快
 const REACH := 22.0                  # 离筐多近能按 ↑
+const MOUTH := "res://data/maps/lg_mouth.json"         # 黑道两头：镜头怎么滑、厚边、明暗，手改的
+const EYES := preload("res://scripts/cave_eyes.gdshader")
+const HANG := preload("res://scripts/hang.gd")
+const HANGING := "res://art/newlook/lianggou/踩上去会动"      # 吊桥、梯子、码头板的零件
 const DUSK := "res://data/maps/sand_lg_dusk.json"      # 傍晚，tools/lianggou_dusk.py 出的
 
 var area: Node2D
@@ -23,6 +27,7 @@ var at := Vector2.ZERO               # 沟坐标的 (0, 0) 在世界哪里
 var root := Node2D.new()
 var items: Array[Dictionary] = []    # 一张图一项：{path, tex, node, at, speed, ref 镜头左上角在这儿时，图的左上角在屏幕的 at, size, zone 镜头看得到这一片才要它, state}
 var under: Node2D
+var hang: Node2D                     # 吊桥、梯子、码头板：踩上去会动，见 hang.gd
 var late := 0                        # 该看见的图还没到，数了几回（自测看）
 var _z := {}                         # 层名 → z
 var _cam := Vector2.ZERO             # 镜头左上角，沟坐标
@@ -40,15 +45,19 @@ func build(a: Node2D, s: Dictionary) -> void:
 	root.position = at
 	add_child(root)
 	_dusk = JSON.parse_string(FileAccess.get_file_as_string(DUSK))
+	mouth = JSON.parse_string(FileAccess.get_file_as_string(MOUTH))
 	_build_far()
 	_build_water()
 	_build_small()
+	_build_hang()
 	_build_front()
 	_build_basket()
+	_build_mouth()
 	settle()
 	for i in items: if i.node and _dusk.tones.has(str(i.node.name)): _toned.append([i.node, str(_dusk.tones[str(i.node.name)])])
 	for i in _lamps: _toned.append([i.node, "亮"])
 	for q in _swaps.values(): _toned.append([q[1].node, "亮"])
+	_toned.append([hang.lit, "亮"])
 
 func _z_at(q: Array) -> int:
 	return int(_z[q[0]]) + int(q[1])
@@ -222,6 +231,7 @@ func dusk(q: Dictionary, k: float) -> void:
 		i[0].self_modulate = Color(c.x, c.y, c.z, i[0].self_modulate.a)
 	for s in _swaps.values(): s[1].node.self_modulate.a = k if s[0].tex else 1.0
 	for i in _lamps: i.node.self_modulate.a = k
+	hang.dim(k)
 
 # ---------------------------------------------------------------- 水
 var _masks := {}                     # open / shut → 罩
@@ -426,7 +436,7 @@ func _show_small(dt: float) -> void:
 	_fire.node.frame = int(l[0])
 	for k in _glow: _put(_glow[k], k == l[1] and view.intersects(_glow[k].zone))
 	# 门帘：人走到跟前掀开，过去了落下来
-	var near: bool = absf(_foot().x - float(spec.curtain.x)) < float(spec.curtain.near) and _in_dark(_foot().y)
+	var near: bool = absf(_foot().x - float(spec.curtain.x)) < float(spec.curtain.near) and _band(_foot().y) > 0.5
 	_lift = clampf(_lift + dt * 1000.0 / (float(spec.curtain.ms[0]) if near else -float(spec.curtain.ms[1])), 0.0, 3.99)
 	for i in _curtain:
 		_put(i, view.intersects(i.zone))
@@ -484,32 +494,43 @@ func _show_front(dt: float) -> void:
 		i.node.position = p
 		i.node.modulate.a = _cover * (smoothstep(float(i.q.edge[0]), float(i.q.edge[1]), _cam.x) if i.q.has("edge") else 1.0)      # 图的左边是齐的，镜头从黑道滑过来时别露出那条直边
 
-# ---------------------------------------------------------------- 黑道口：遮黑、镜头
-## 人在黑道里，沟里那一片全黑。钻出去（x 过 988）从左往右掀开 0.45 秒，镜头趁这会儿从黑道最右头（760）滑到沟的最左头（1000）；退回到 940 才重新盖上、滑回去
-var out := 1.0                       # 掀开几成
-var face := 1.0                      # 洞外头的崖盖着几成：人钻进崖上那道缝就淡掉，看得见里头
+# ---------------------------------------------------------------- 黑道两头：镜头、厚边、明暗
+## 洞里的图右边只画到 1000，所以在洞里镜头最右停在 520。两头镜头都只跟着人的 x 走，不看时间：停在半路就停住，退回来按原路倒着走，不会跳。
+## 东口：人快到门帘，镜头就往外滑（slide），洞外先亮得发白，钻出去以后眼睛慢慢习惯，洞里反过来黑下去。
+## 西口：人钻进崖缝，盖在洞外的崖淡掉，身后的崖暗下去，镜头往洞里抢。两头图都是直直断开的，拿一条顺着崖缝的厚边盖住（west / east）。
+var mouth: Dictionary                # data/maps/lg_mouth.json
+var out := 1.0                       # 眼睛习惯了外头的亮几成
+var face := 1.0                      # 洞外头的崖盖着几成
 var peek := 0.0                      # 站在出口台的尖上不动，镜头往下挪几成
 var _idle := 0.0
-var _veil: Node2D
+var _eyes := []                     # 明暗：人前面一片，人和门帘后面一片，共用一份材质
+var _edges: Array[Node2D] = []       # 西口、东口的厚边
 var _facade: Dictionary
 const BLACK := Color8(10, 5, 2)      # 和黑道洞壁的黑一样
+const LAYERS := [0.4, 0.55, 1.0]     # 厚边从外到里三层各多实
 
 func _foot() -> Vector2:
 	return main.player.position - at
 
-func _in_dark(y: float) -> bool:
-	return y > float(spec.veil.band[0]) and y < float(spec.veil.band[1])
+## 人在不在上面那条道的高低：1 在，0 不在，两头各 40 像素慢慢变
+func _band(y: float) -> float:
+	var b: Array = mouth.band
+	return smoothstep(float(b[0]), float(b[1]), y) * (1.0 - smoothstep(float(b[2]), float(b[3]), y))
 
 func _want_out(was: float) -> float:
 	var p := _foot()
-	if p.x > float(spec.veil.until) or not _in_dark(p.y): return 1.0
-	return 0.0 if p.x < float(spec.veil.again) else signf(was)
+	if p.x > float(mouth.until) or _band(p.y) < 0.5: return 1.0
+	return 0.0 if p.x < float(mouth.again) else signf(was)
+
+## 崖要等镜头退出去才盖回来：它只画到 x 260，盖早了右边露出一条直边
+func _want_face() -> float:
+	return 1.0 if _foot().x < float(mouth.x) and _cam.x < float(mouth.hold) + 4.0 else 0.0
 
 ## 换了地方（进星球、传送、爬起来）：不滑，直接到位。main.snap_cam 先叫它，再算镜头
 func settle() -> void:
 	if main.player == null: return
-	out = 1.0 if main.player.position.x - at.x > float(spec.veil.again) else _want_out(1.0)
-	face = 1.0 if _foot().x < -14.0 else 0.0
+	out = 1.0 if _foot().x > float(mouth.again) else _want_out(1.0)
+	face = 1.0 if _foot().x < float(mouth.x) else 0.0
 	peek = 0.0
 	_idle = 0.0
 
@@ -523,39 +544,100 @@ func finish() -> void:
 
 ## main.gd 每帧问：平时的镜头 to，人在 p，这里改成哪
 func cam(to: Vector2, p: Vector2) -> Vector2:
-	var v: Dictionary = spec.veil
+	var m: Dictionary = mouth
 	var q := p - at
-	if q.x < 0.0 or q.x > 1760.0 or q.y < float(v.rect[1]) or q.y > float(v.free[1]): return to
+	if q.x < -60.0 or q.x > 1760.0 or q.y < float(m.view[1]) or q.y > float(m.free[1]): return to
 	var x := to.x - at.x
-	var shut := minf(x, float(v.left))
-	var open := maxf(x, minf(float(v.right), q.x - 40.0))
-	x = lerpf(x, lerpf(shut, open, smoothstep(0.0, 1.0, out)), 1.0 - smoothstep(float(v.free[0]), float(v.free[1]), q.y))
-	return Vector2(x + at.x, to.y + float(spec.peek.down) * smoothstep(0.0, 1.0, peek))
+	var here := lerpf(maxf(x, float(m.open)), x, smoothstep(float(m.free[0]), float(m.free[1]), q.y)) if q.x >= float(m.open) else x
+	var w := _band(q.y)
+	if w > 0.0:
+		var dark := minf(x, float(m.stop))
+		dark = lerpf(minf(dark, float(m.hold)), maxf(dark, float(m.ahead)), smoothstep(float(m.pull[0]), float(m.pull[1]), q.x))
+		here = lerpf(here, lerpf(dark, maxf(x, float(m.open)), smoothstep(float(m.slide[0]), float(m.slide[1]), q.x)), w)
+	return Vector2(here + at.x, to.y + float(spec.peek.down) * smoothstep(0.0, 1.0, peek))
 
 func _tick_veil(dt: float) -> void:
-	out = move_toward(out, _want_out(out), dt / float(spec.veil.sec))
-	face = move_toward(face, 1.0 if _foot().x < -14.0 else 0.0, dt / 0.35)
+	out = move_toward(out, _want_out(out), dt / float(mouth.sec))
+	face = move_toward(face, _want_face(), dt / 0.3)
 	var p: CharacterBody2D = main.player
 	var still: bool = p.state == "ground" and absf(p.velocity.x) < 4.0 and p.axis() == 0 and _foot().distance_to(area.v(spec.peek.at)) < 14.0
 	_idle = _idle + dt if still else 0.0
 	peek = move_toward(peek, 1.0 if _idle > float(spec.peek.after) else 0.0, dt / 0.6)
 
 func _show_veil() -> void:
-	_veil.visible = out < 1.0
-	if _veil.visible: _veil.queue_redraw()
+	var shown := smoothstep(0.0, 1.0, face)
 	_put(_facade, face > 0.0 and _view().intersects(_facade.zone))
-	_facade.node.modulate.a = smoothstep(0.0, 1.0, face)
-
-func _draw_veil() -> void:
-	var r: Array = spec.veil.rect
+	var lit := lerpf(0.3, 1.0, shown)          # 一边淡一边暗下去，不会两张画叠着看
+	_facade.node.modulate = Color(lit, lit, lit, shown)
+	var f := _foot()
+	var w := _band(f.y)
+	var see := _view().intersects(Rect2(mouth.view[0], mouth.view[1], mouth.view[2], mouth.view[3]))
+	_edges[0].visible = see and face < 1.0 and _cam.x < 60.0
+	_edges[0].modulate.a = 1.0 - shown
+	_edges[1].visible = see and _cam.x < float(mouth.open) and _cam.x > float(mouth.stop) - 80.0
+	var on := see and w > 0.0 and _cam.x < float(mouth.open)
+	for d in _eyes: d.visible = on
+	if not on: return
+	var m: ShaderMaterial = _eyes[0].material
 	var k := smoothstep(0.0, 1.0, out)
-	if k == 0.0:
-		_veil.draw_rect(Rect2(r[0], r[1], r[2], r[3]), BLACK)
+	m.set_shader_parameter("inside", (1.0 - shown) * w)
+	m.set_shader_parameter("deep", smoothstep(float(mouth.x), float(mouth.deep), f.x) * w)
+	m.set_shader_parameter("dazed", (1.0 - k) * w)
+	m.set_shader_parameter("shut", k * w)
+	m.set_shader_parameter("day", 1.0 - night)
+
+## 分成洞里（黑）、洞外（红）几块画，挨着的边一模一样。front = 人前面那片，只有洞外：洞里再暗，她自己不跟着暗
+func _draw_eyes(d: Node2D, front: bool) -> void:
+	var v: Array = mouth.view
+	var top := float(v[1])
+	var all := Rect2(v[0], top, v[2], v[3])
+	var split := float(mouth.split)
+	var line := PackedVector2Array()                 # 崖柱的右沿：左边是洞外
+	for r in mouth.west: line.append(Vector2(r[3], r[0]))
+	if front:
+		_draw_side(d, line, all.position.x, Color.RED)
+		d.draw_rect(Rect2(split, top, all.end.x - split, all.size.y), Color.RED)
 		return
-	for y in range(0, int(r[3]), 2):         # 边不是一条直线，像掀开的叶子
-		var x := float(r[0]) + roundf(float(r[2]) * k + sin(PI * k) * (22.0 * sin(y * 0.045 + 1.4 * sin(y * 0.021)) + 7.0 * absf(sin(y * 0.16))))
-		x = maxf(x, float(r[0]))
-		if x < float(r[0]) + float(r[2]): _veil.draw_rect(Rect2(x, float(r[1]) + y, float(r[0]) + float(r[2]) - x, 2), BLACK)
+	_draw_side(d, line, 640.0, Color.BLACK)
+	var sill := PackedVector2Array()
+	for r in mouth.sill: sill.append(Vector2(r[1], r[0]))
+	_draw_side(d, sill, 700.0, Color.BLACK)
+	_draw_side(d, sill, split, Color.RED)
+
+## line 这条边和 x 那条竖线中间
+func _draw_side(d: Node2D, line: PackedVector2Array, x: float, c: Color) -> void:
+	var pts := line.duplicate()
+	pts.append(Vector2(x, line[-1].y))
+	pts.append(Vector2(x, line[0].y))
+	d.draw_colored_polygon(pts, c)
+
+## 一条厚边。rows 的写法见 lg_mouth.json
+func _draw_edge(d: Node2D, rows: Array) -> void:
+	for i in 3:
+		var pts := PackedVector2Array()
+		for r in rows: pts.append(Vector2(r[1 + i], r[0]))
+		for k in range(rows.size() - 1, -1, -1): pts.append(Vector2(rows[k][6 - i], rows[k][0]))
+		d.draw_colored_polygon(pts, Color(BLACK, LAYERS[i]))
+
+func _build_mouth() -> void:
+	_facade = _pic(spec.facade, _z_at(spec.facade.z))
+	for side in ["west", "east"]:
+		var d := Node2D.new()
+		d.name = "厚边_" + side
+		d.z_index = int(_z["main"]) + 8          # 盖住地和小东西，在人和门帘后面
+		d.draw.connect(_draw_edge.bind(d, mouth[side]))
+		root.add_child(d)
+		_edges.append(d)
+	var m := ShaderMaterial.new()
+	m.shader = EYES
+	for front in [true, false]:
+		var d := Node2D.new()
+		d.name = "明暗_前" if front else "明暗_后"
+		d.z_index = int(_z["最前"]) + 1 if front else int(_z["main"]) + 8
+		d.material = m
+		d.draw.connect(_draw_eyes.bind(d, front))
+		root.add_child(d)
+		_eyes.append(d)
 
 # ---------------------------------------------------------------- 菜筐
 ## 码头外侧吊着一筐菜，松了绞盘的刹车就倒空，以后能坐：在码头头上、鼓楼顶上按 ↑ 跳进去，自己走；筐在另一头就先叫过来。路上按 ↑ / ↓ 掉头
@@ -566,6 +648,14 @@ var _v := 0.0
 var _hop := 0.0
 var _off := -1.0                     # 到头了，正往外跳，跳到第几成
 var _from := Vector2.ZERO
+## 主层里已经没有它们了，停着的样子也由 hang.gd 画。加在点亮的灯后面：灯那几块图里有一角画死的板，要给它盖住
+func _build_hang() -> void:
+	hang = HANG.new()
+	hang.name = "踩上去会动"
+	hang.z_index = int(_z["main"]) + 1
+	root.add_child(hang)
+	hang.build(area, HANGING, at)
+
 var _tip := -1.0                     # 倒菜倒到第几秒
 var _bk := {}                        # full / tilt / back / rim / spill / weight 秤砣
 var _rope: Node2D
@@ -578,8 +668,6 @@ func _build_basket() -> void:
 		if not q.has("at"): q["at"] = b.at
 		_bk[k] = _pic(q, area.chen_z + (-1 if k == "back" else -3 if k in ["spill", "weight"] else 1), root, {"zone": wide, "size": wide.size})
 	_rope = _drawn("筐绳", area.chen_z - 2, root, _draw_rope)
-	_veil = _drawn("洞外的黑", int(_z["最前"]) + 1, root, _draw_veil)
-	_facade = _pic(spec.facade, _z_at(spec.facade.z))
 
 func loose() -> bool:
 	return main.flag(str(spec.basket.flag))
@@ -758,7 +846,7 @@ var _dressed := false
 func _dress() -> void:
 	if _dressed or main.air == null or not main.air.mats.has("world"): return
 	_dressed = true
-	for n in root.find_children("*", "CanvasItem", true, false): if n.clip_children == CanvasItem.CLIP_CHILDREN_DISABLED: n.material = main.air.mats.world
+	for n in root.find_children("*", "CanvasItem", true, false): if n.clip_children == CanvasItem.CLIP_CHILDREN_DISABLED and not n in _eyes: n.material = main.air.mats.world
 	for i in _front: if i.speed.x > 1.0: i.node.material = main.air.mats.front
 	for b in under.boats:                # 泉眼的木盆
 		if not b.has("rim"): continue

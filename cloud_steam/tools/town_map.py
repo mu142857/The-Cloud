@@ -79,6 +79,10 @@ BEAM = json.loads((ROOT / "data/sun.json").read_text())["时段"]["evening"]["�
 TINT = EVENING_ = bool(SHOT) and PART == "evening"
 def dim(t, c):
     return Image.merge("RGBA", [v.point(lambda e, k=k: min(255, round(e * k))) for v, k in zip(t.split()[:3], c)] + [t.getchannel("A")])
+def near(t):
+    """最前面那层的傍晚：整件乘「近」，朝太阳的亮边乘太阳底下的颜色，和 scripts/air.gdshader 的 front 一样。地底下的前景没有亮边，不用分"""
+    import numpy as np
+    a = np.array(t.convert("RGBA")); rim = a[..., :1] / 255 >= .66; a[..., :3] = np.round(a[..., :3] * np.where(rim, WORLD, EVE["近"])); return Image.fromarray(a)
 def world(t, x, y):
     """傍晚街上和地底下乘的不一样（地下色）：地底下从哪一行开始、分三档过去，算法和 scripts/air.gdshader 的 under 一样。x、y = 这张图在镇里的左上角"""
     import numpy as np
@@ -128,6 +132,12 @@ def sky_at():
     return min(max(x, a), b), min(max(y, c), d), "暗渠地上" if DEEP else "地上"
 
 
+def beyond(line, x):
+    """折线在 x 处是多少，两头照头一段、末一段的斜度接着走，和 scripts/sky.gd 的 beyond 一样"""
+    p, q = (line[:2] if x < line[0][0] else line[-2:] if x > line[-1][0] else next(z for z in zip(line, line[1:]) if x <= z[1][0]))
+    return p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])
+
+
 def sky(im, name):
     """天的一层，和 scripts/sky.gd、sky.gdshader 一样算"""
     import math
@@ -139,15 +149,14 @@ def sky(im, name):
     down, gone = 0, 0
     if "下移" in q: down = q["下移"] * EVENING
     elif name == "沙墙":
-        if x <= W_["沙高"][0][0] or not DEEP and x >= W_["沙高"][-1][0]: return
-        down = at(W_["沙高"])
+        down = beyond(W_["沙高"], x)
     elif name == "近沙":
-        if not W_["近沙高"][0][0] < x < W_["近沙高"][-1][0]: return
-        down = at(W_["近沙高"])
+        down = beyond(W_["近沙高"], x)
     elif name == "尘河":
         gone = at(W_["散"])
         if gone >= 1: return
     put_ = lambda q, d=0: (-r0((x - q["起"]) * q["速"][0]), r0(d) - q["上"] - r0((y - 181) * q["速"][1]))
+    if SHOT and put_(q, down)[1] >= 270: return                                # 整片还在屏幕底下
     px, py = put_(q, down); load = lambda p: np.array(Image.open(ROOT / p[6:]).convert("RGBA"))
     a = load(q["晚" if EVENING else "图"]).astype(int)
     if q.get("翻"): a = a[:, ::-1].copy()
@@ -219,7 +228,7 @@ def wides(im, slots, open_):
             u = lambda a, b: min(1, max(0, (CAM[1] - a) / (b - a))); g = lambda v: v * v * (3 - 2 * v); k = g(u(*w["fade_y"][:2])) * (1 - g(u(*w["fade_y"][2:])))
             if k < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * k)))
         if TINT and w.get("add"): t = beam(t, w)
-        elif TINT: t = dim(t, w.get("dusk") or (EVE["近"] if s > 1 else [.94, .7, .62])) if "dusk" in w or s != 1 else world(t, w["at"][0], w["at"][1])
+        elif TINT: t = near(t) if s > 1 and "dusk" not in w else dim(t, w.get("dusk") or [.94, .7, .62]) if "dusk" in w or s != 1 else world(t, w["at"][0], w["at"][1])
         if "cells" in w: k = w["sway"][w["start"] % len(w["sway"])] * w["size"][0]; t = t.crop((k, 0, k + w["size"][0], w["size"][1]))      # 会晃的前景：第一拍那格
         put(im, t, round(x) - X0, y - Y0, w.get("add"))
 
@@ -238,14 +247,14 @@ def whole(open_):
     else:
         far = Image.open(HOME / "plain.png").convert("RGBA")
         for x in range((ground["x"] - X0) % far.width - far.width, W, far.width): put(im, far, x, ground["y"] - Y0)
-    wides(im, [["后二", 0]], open_); wides(im, [["后一", 0]], open_)
-    def pic(b, n, at=(0, 0)):
+    wides(im, [["后二", 0]], open_); wides(im, [["后一", 0], ["后一", 1]], open_)
+    def pic(b, n, at=(0, 0), p={}):
         f = b["d"] / (n + ".png")
         if NEW:
             if n.startswith("props/") and n.endswith("_影"): return
             q = ROOT / "art/newlook" / f.relative_to(ROOT / "art"); f = q if q.exists() else f
         if f.exists():
-            t = Image.open(f).convert("RGBA"); x, y = b["x"] + round(at[0]), b["y"] + round(at[1])
+            t = fresh.buried(Image.open(f).convert("RGBA"), p); x, y = b["x"] + round(at[0]), b["y"] + round(at[1])
             put(im, world(t, x, y) if TINT else t, x - X0, y - Y0)
     for n in ("cliff", "upper", "lower", "main"):
         if n == "main" and DEEP and NEW: gate(im, False)
@@ -262,8 +271,8 @@ def whole(open_):
             for p in b["w"].get("props", []):
                 if PART not in p.get("when", [PART]): continue
                 if bool(p.get("house")) != inside or (open_ and p.get("fades")): continue
-                for tail in ("_影", "") if not NEW or inside else ("",): pic(b, f"props/{p.get('file', p['id'])}{tail}", p["at"])
-                if NEW and inside: pic(b, f"props/{p.get('file', p['id'])}_光", p["at"])          # 照着光的样子，东西在原位就是这张
+                for tail in ("_影", "") if not NEW or inside else ("",): pic(b, f"props/{p.get('file', p['id'])}{tail}", p["at"], p)
+                if NEW and inside: pic(b, f"props/{p.get('file', p['id'])}_光", p["at"], p)          # 照着光的样子，东西在原位就是这张
     def folk(inside):
         for s in P["residents"] + P["patrols"]:
             if PART in s.get("when", [PART]) and any(b["id"] == s["area"] for b in B) and bool(s.get("house")) == inside and not (open_ and s.get("fades")): t, x, y = person(s); put(im, world(t, x + X0, y + Y0) if TINT else t, x, y)

@@ -23,10 +23,11 @@ static func merge(map: Dictionary, newlook := false) -> Dictionary:
 	var out := {"nodes": {}, "paths": [], "open_ends": [], "fold_walls": [], "houses": [], "props": [], "moves": [], "blocks": [], "rings": [], "gates": [], "size": [0, 0], "home": str(map.home), "cast": map.get("cast", {}), "under": map.get("under", []), "scenery": str(map.get("scenery", "")), "crowd": map.get("crowd", []), "touch": map.get("touch", []), "views": [], "rooms": [], "actions": [], "folk": []}
 	var by_ring := {}
 	var more: Dictionary = read(str(map.fresh)) if newlook and map.has("fresh") else {}
+	var sink: Dictionary = read(str(more.sink)) if more.has("sink") else {}          # 斜路上的小物件往下沉几像素
 	if more.has("add"): map = _wider(map, more, out)
 	var fresh: Dictionary = more.get("blocks", {})
 	out.folk = more.get("people", [])
-	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": _only(_fresh(read(art + str(b.id) + "/walk.json"), fresh.get(str(b.id), {})), other)})
+	for b in map.blocks: by_ring.get_or_add(str(b.get("ring", "")), []).append({"b": b, "w": _only(_sunk(_fresh(read(art + str(b.id) + "/walk.json"), fresh.get(str(b.id), {})), sink.get(str(b.id), {})), other)})
 	var from := 0.0
 	for r in by_ring:
 		var cfg: Dictionary = map.get("rings", {}).get(r, {})
@@ -147,6 +148,15 @@ static func _fresh(w: Dictionary, f: Dictionary) -> Dictionary:
 	w["moves"] = w.get("moves", []).filter(func(m): return not gone.has(m.a) and not gone.has(m.b) and not steps.any(func(g): return g.a == m.a and g.b == m.b and g.how == m.how)) + steps
 	w["open_ends"] = w.get("open_ends", []).filter(func(e): return not gone.has(e)) + f.get("open_ends", [])
 	for g in gone: w.nodes.erase(g)
+	return w
+
+## 摆在斜路上的小物件：平平的底，一头悬空。整件往下沉 down 像素，cut 是一列一列从图的第几行起埋在土里，town.gd 裁。tools/fresh.py 是同一套
+static func _sunk(w: Dictionary, s: Dictionary) -> Dictionary:
+	for p in w.get("props", []):
+		if not s.has(str(p.id)): continue
+		var q: Dictionary = s[str(p.id)]
+		p.at = [p.at[0], p.at[1] + q.down]
+		p["cut"] = q.cut
 	return w
 
 ## 去掉只在另一套画面里才有的路，和只有那些路用的点

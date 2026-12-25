@@ -6,6 +6,7 @@ uniform sampler2D wall : filter_nearest;      // 前墙那张图：玻璃上原�
 uniform vec2 pad;                             // 烘的图四边多留多少
 uniform float evening;                        // 天黑了几成
 uniform float wall_a = 1.0;
+uniform vec4 hole = vec4(0.0);                // 前墙正让开的那一块（door.gd），前墙图里的坐标：左 上 右 下
 uniform vec3 glass; uniform vec3 glow;
 uniform float clock;
 varying vec2 at;
@@ -23,5 +24,7 @@ void fragment() {
 		float k = floor(lit(h.r) * 4.0 + 0.5) / 4.0;
 		c = vec4(glass * clamp(0.84 + dot(w, vec3(0.3333)) * 0.6, 0.0, 1.12), 1.0) * k;
 	} else if (h.g > 0.0) c.rgb = glow * h.g * floor(clamp((evening - 0.45) * 2.5, 0.0, 1.0) * 10.0 + 0.5) / 10.0 * (0.98 + 0.03 * sin(floor(clock * 4.0) * 2.3));
-	COLOR = c * wall_a;
+	vec2 q = p - pad;
+	bool gone = q.x >= hole.x && q.y >= hole.y && q.x < hole.z && q.y < hole.w;
+	COLOR = gone ? vec4(0.0) : c * wall_a;
 }

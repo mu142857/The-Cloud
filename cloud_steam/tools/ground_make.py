@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image
 
 import fresh
+import hang_rest
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "art/areas"
@@ -126,7 +127,12 @@ def brink(imgs, pic, y, on, off):
 
 
 def measure(block, walk):
-    imgs = [(np.array(Image.open(f).convert("RGBA")), at, room) for f, at, room in pics(block, walk)]
+    imgs, moves = [], hang_rest.block(block, walk["size"]) if NEW else None
+    for f, at, room in pics(block, walk):
+        im = Image.open(f).convert("RGBA")
+        if moves is not None and f.stem == "main": im.alpha_composite(moves.crop((*at, at[0] + im.width, at[1] + im.height)))      # 吊桥、梯子、码头板不在图里，由 scripts/hang.gd 画，拼回去量
+        imgs.append((np.array(im), at, room))
+    flats = hang_rest.flats(block) if NEW else []
     wide, tall = int(walk["size"][0]), int(walk["size"][1])
     out = {}
     for i, p in ((p.get("no", i), p) for i, p in enumerate(walk["paths"])):
@@ -154,6 +160,7 @@ def measure(block, walk):
                 if len(gone) > 8:                          # 台阶从棚子后面穿过去：人走在棚顶前面，影子不能落在瓦上
                     hide = [int(gone[0]), int(gone[-1])]
         off = np.nan_to_num(off)
+        for x0, x1, y0, y1 in flats: off[(on >= x0) & (on < x1) & (y[on] >= y0) & (y[on] <= y1)] = 0          # 踩在哪块板上由 hang.gd 自己挪，这里不许再挪一遍
         top = flat(np.round(y[on] + off)) if p["kind"] != "stairs" else np.round(y[on] + off)
         # 地面的颜色：每 8 列、往下 6 像素，从最前面那张往后找
         tint = []
@@ -179,6 +186,7 @@ def stamp(block):
     m = hashlib.md5(json.dumps([walk["paths"], walk["layers"], walk.get("houses", [])], sort_keys=True).encode())
     for f, _, _ in pics(block, walk):
         m.update(f.read_bytes())
+    if NEW: m.update(hang_rest.stamp(block))
     return m.hexdigest()
 
 

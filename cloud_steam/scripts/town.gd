@@ -17,7 +17,8 @@ extends Node2D
 ## 有两扇门的（通铺、凉了的窑）写 doors: [[x, 地面 y], …]，两头都能进出；窑里的地是斜的，所以每扇门自己写高度。
 ## 楼上的地板、屋里的梯子只有进了屋才有，见 area.gd 的 house。
 
-const FADE := 0.4                    # 前墙淡掉 / 恢复要几秒
+const FADE := 0.4                    # 前墙淡掉 / 恢复要几秒（没有门图的时候；有门图的看 door.gd）
+const DOOR := preload("res://scripts/door.gd")
 const Z := {"body": 1, "inside": 2, "in_prop": 3, "in_folk": 4, "wall": 5, "out_prop": 6, "out_folk": 8, "player": 9, "front": 10}
 const REACH := 56.0                  # 多远以内的小物件能变（离它的边），和 octo_mimic 一样
 const LEVEL := 8.0                   # 小物件的脚底和她站的那层最多差几像素
@@ -33,6 +34,7 @@ var _live := {}                      # 正开着的块
 var _here: Array[String] = []        # 正开着的那几块里的房子。这两个每帧都要用，只在块开、放的时候重拼（_list）
 var _homes: Array[Dictionary] = []   # 同上，一栋一项：{id 真名, all [真的和副本], boxes 每一间的范围，往外多 1 像素}
 var _z0 := 0
+var door: Node2D = null              # 新画面的门：墙从门洞让开，她挤进挤出（door.gd）。没有就是 null
 var _images := {}                    # 路径 → Image，图放掉时一起忘
 
 func build(a: Node2D, z0: int) -> void:
@@ -43,7 +45,7 @@ func build(a: Node2D, z0: int) -> void:
 		var doors := []                    # 门口的点。只写了 enter 的就一扇门，在屋里地面的高度
 		for d in spec.get("doors", [[spec.enter, spec.rooms[0][3]]] if spec.has("enter") else []): doors.append(area.v(d))
 		_same.get_or_add(real(str(spec.id)), []).append(str(spec.id))
-		houses[str(spec.id)] = {"spec": spec, "doors": doors, "open": 0.0, "inside": false, "walls": [], "inner": [], "body": null, "mended": null, "room": null, "leak": null, "front": null, "awning": null, "nodes": [], "i": houses.size()}
+		houses[str(spec.id)] = {"spec": spec, "doors": doors, "open": 0.0, "hush": 0.0, "dim": 0.0, "inside": false, "walls": [], "inner": [], "body": null, "mended": null, "room": null, "leak": null, "front": null, "awning": null, "nodes": [], "i": houses.size()}
 		_houses_in.get_or_add(int(spec.block), []).append(str(spec.id))
 	for spec in area.book.props:
 		var ring: Dictionary = area.book.rings[area.book.blocks[int(spec.block)].ring]
@@ -51,6 +53,10 @@ func build(a: Node2D, z0: int) -> void:
 		if ring.wrap:                       # 能绕圈的：接缝两头外面各有一份副本，落在副本那几块里的才会真的画出来
 			_add_prop(spec.duplicate(), "@e", ring.w)
 			_add_prop(spec.duplicate(), "@w", -ring.w)
+	if DOOR.ready_in(area.main):
+		door = DOOR.new()
+		add_child(door)
+		door.build(self)
 
 func _add_prop(spec: Dictionary, tag: String, dx: float) -> void:
 	var m: Dictionary = area.main.memory.props.get(real(str(spec.id)), {})
@@ -126,6 +132,7 @@ func put_house(id: String, part: String, tex: Texture2D, path: String) -> void:
 		if part == "前墙": s.z_index = _z0 + int(Z.front)      # 那圈框挡在她前面
 		show_with(id, s)
 	elif part in ["前墙", "前景"]: fade_with(id, s)
+	if part == "前墙" and h.has("way") and not h.spec.get("inner", false): door._cut(h)
 
 ## 屋顶的洞补上 / 又破了。记在 main.memory 里。现在还没有人调用（玩法没做），图先接好
 func patch(id: String, on: bool) -> void:
@@ -146,7 +153,9 @@ func _show_lit(p: Dictionary) -> void:
 func put_prop(i: int, part: String, tex: Texture2D, path: String) -> void:
 	var p: Dictionary = props[i]
 	var z := int(Z.in_prop if str(p.spec.get("house", "")) != "" else Z.out_prop)
-	var s := _sprite(tex, path, area.v(p.spec.at), _z0 + z, 100000 + i * 2 + int(part != "shadow"))
+	var bury: bool = part != "shadow" and p.spec.has("cut") and area.v(p.spec.at) == p.born      # 挪过地方的不裁
+	var s := _sprite(_buried(tex, p.spec.cut) if bury else tex, path, area.v(p.spec.at), _z0 + z, 100000 + i * 2 + int(part != "shadow"))
+	if bury: s.set_meta("whole", tex)      # 变成它要用整张的
 	p[part] = s
 	if p.lit:                            # 两张同一个号，先到后到不一定：照着光的盖在平常那张上面
 		if p.node and p.lit.get_index() < p.node.get_index(): move_child(p.lit, p.node.get_index())
@@ -154,6 +163,16 @@ func put_prop(i: int, part: String, tex: Texture2D, path: String) -> void:
 	if str(p.spec.get("fades", "")) != "": fade_with(str(p.spec.fades), s)
 	var home := str(p.spec.get("house", ""))
 	if home != "" and houses[home].spec.get("inner", false): show_with(home, s)
+
+## 斜路上的东西：每一列从 cut 那一行往下埋在土里，不画（worldmap.gd 的 _sunk）
+static func _buried(tex: Texture2D, cut: Array) -> Texture2D:
+	var im := tex.get_image()
+	if im.is_compressed(): im.decompress()
+	im.convert(Image.FORMAT_RGBA8)
+	for x in mini(im.get_width(), cut.size()):
+		var y := int(cut[x])
+		if y < im.get_height(): im.fill_rect(Rect2i(x, y, 1, im.get_height() - y), Color.TRANSPARENT)
+	return ImageTexture.create_from_image(im)
 
 func open_block(k: int) -> void:
 	_live[k] = true
@@ -168,6 +187,9 @@ func drop_block(k: int) -> void:
 		h.nodes = []
 		for part in PARTS.values(): h[part[1]] = null
 		h.open = 0.0
+		if door: door.reset(h)
+		h.hush = 0.0
+		h.dim = 0.0
 		_set_inside(h, false)
 	for i in props_in(k): _free_prop(props[i])
 
@@ -223,6 +245,8 @@ func shove(id: String, at: Vector2) -> void:
 		if p.gone: continue
 		p.spec.at = [p.spec.at[0] + by.x, p.spec.at[1] + by.y]
 		if p.lit: _show_lit(p)
+		for s in [p.node, p.lit]:            # 从斜坡上碰走了：埋着的那截露出来
+			if s and s.has_meta("whole"): s.texture = s.get_meta("whole")
 		var k := _block_for(p.spec, "@e" if c.contains("@e/") else "@w" if c.contains("@w/") else "")
 		if k < 0 or k == p.k or not area.stream.is_on(k): continue          # 那一块还没开：先算在原来那块，图跟着原来那块放
 		_props_in[p.k].erase(i)
@@ -290,6 +314,7 @@ func _all(id: String) -> Array:
 	return _same[real(id)].map(func(c): return houses[c])
 
 func enter(id: String) -> void:
+	if door: door.begin(id, 1)
 	for h in _all(id): _set_inside(h, true)
 
 ## 在屋里、正站在门口：能出去。没有返回空
@@ -298,22 +323,29 @@ func way_out(feet: Vector2) -> String:
 	return ""
 
 func leave(id: String) -> void:
+	if door: door.begin(id, -1)
 	for h in _all(id): _set_inside(h, false)
 
 func tick(dt: float, player: Node2D) -> void:
 	var feet: Vector2 = player.feet()
+	if door: door.hear(player)
 	for home in _homes:
 		var all: Array = home.all           # 真的和副本一起开、一起关：绕回来那一下就什么都不用搬
 		var close := false
 		for b in home.boxes: if b.has_point(feet): close = true
-		if not close and not all.any(func(h): return h.inside or h.open != 0.0): continue      # 不在跟前、门也关着：没事可做
+		if not close and not all.any(func(h): return h.inside or h.open != 0.0 or h.has("way") and not door.still(h)): continue      # 不在跟前、门也关着：没事可做
 		var there := close and all.any(func(h): return in_rooms(h, feet))
 		var climbed: bool = player.state == "climb" and real(player.ladder.get("house", "")) == home.id
 		for h in all:
 			_set_inside(h, there and (h.inside or climbed or h.doors.is_empty()))
+			if h.has("way"):
+				door.step(h, dt)
+				continue
 			var was: float = h.open
 			h.open = move_toward(was, 1.0 if h.inside else 0.0, dt / FADE)
 			if h.open == was: continue
+			h.hush = h.open
+			h.dim = h.open
 			var a := 1.0 - smoothstep(0.0, 1.0, h.open)
 			for w in h.walls: _fade(w, a)
 			for w in h.inner: _fade(w, 1.0 - a)
@@ -323,12 +355,12 @@ func opened(mid: Vector2) -> Array[Dictionary]:
 	var best := {}
 	for id in _here:
 		var h: Dictionary = houses[id]
-		if h.open <= 0.0: continue
+		if h.dim <= 0.0: continue
 		var name_ := real(id)
 		if not best.has(name_) or absf(span(h).get_center().x - mid.x) < absf(span(best[name_]).get_center().x - mid.x): best[name_] = h
 	var out: Array[Dictionary] = []
 	for name_ in best: out.append(best[name_])
-	out.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.open > q.open)
+	out.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.dim > q.dim)
 	return out
 
 ## 这栋房子里面从哪到哪，几间合起来
@@ -345,7 +377,7 @@ func lean(left: float, wide: float) -> float:
 	var out := 0.0
 	for h in opened(Vector2(left + wide * 0.5, 0.0)):
 		var r := span(h)
-		if r.size.x < wide: out += (r.get_center().x - wide * 0.5 - left) * LEAN * smoothstep(0.0, 1.0, h.open)
+		if r.size.x < wide: out += (r.get_center().x - wide * 0.5 - left) * LEAN * smoothstep(0.0, 1.0, h.dim)
 	return out
 
 static func _fade(w: CanvasItem, a: float) -> void:
@@ -357,7 +389,7 @@ func fade_with(id: String, who: CanvasItem) -> void:
 	var h: Dictionary = houses[id]
 	h.walls.append(who)
 	who.tree_exiting.connect(func(): h.walls.erase(who))
-	_fade(who, 1.0 - smoothstep(0.0, 1.0, h.open))
+	_fade(who, 1.0 - smoothstep(0.0, 1.0, h.hush))
 
 ## 反过来：进了屋才露出来的（houses 的 inner）
 func show_with(id: String, who: CanvasItem) -> void:
@@ -371,7 +403,7 @@ func show_with(id: String, who: CanvasItem) -> void:
 func shown(p: Dictionary) -> bool:
 	var home := str(p.spec.get("house", ""))
 	var fades := str(p.spec.get("fades", ""))
-	return (home == "" or houses[home].open > 0.5) and (fades == "" or houses[fades].open < 0.5)
+	return (home == "" or houses[home].open > 0.5) and (fades == "" or houses[fades].hush < 0.5)
 
 func _image(p: Dictionary) -> Image:
 	if p.img == null:
@@ -382,7 +414,7 @@ func _image(p: Dictionary) -> Image:
 func _rgba(s: Sprite2D, path := "") -> Image:
 	if path == "": path = s.get_meta("path")
 	if not _images.has(path):
-		var im := s.texture.get_image()
+		var im: Image = s.get_meta("whole", s.texture).get_image()
 		if im.is_compressed(): im.decompress()
 		im.convert(Image.FORMAT_RGBA8)
 		_images[path] = im

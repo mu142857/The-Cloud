@@ -25,6 +25,12 @@ static func along(line: Array, x: float) -> float:
 	for i in range(1, line.size()): if x <= line[i][0]: return lerpf(line[i - 1][1], line[i][1], (x - line[i - 1][0]) / (line[i][0] - line[i - 1][0]))
 	return line[-1][1]
 
+## 同上，两头照着头一段、末一段的斜度接着走。沙墙用它：从坡后面自己升起来、落下去，不会到了头一下子有、一下子没
+static func beyond(line: Array, x: float) -> float:
+	var p: Array = line[0] if x < line[0][0] else line[-2]
+	var q: Array = line[1] if x < line[0][0] else line[-1]
+	return along(line, x) if x >= line[0][0] and x <= line[-1][0] else p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])
+
 ## 远景的镜头要往下补几像素：集市的街往上爬了一截，远处的山不跟着沉下去。x = 镜头左边
 static func rise(x: float, deep: bool) -> float:
 	return along(walk(deep)["抬"], x) if walk(deep).has("抬") else 0.0
@@ -80,9 +86,12 @@ func sync(cam: Vector2, at: Vector2, deep: bool, night: float) -> void:
 		var up: float = q["上"]
 		var down := 0.0
 		if q.has("下移"): down = float(q["下移"]) * night
-		elif n == "沙墙": down = along(way["沙高"], at.x)
-		elif n == "近沙": down = along(way["近沙高"], at.x)
+		elif n == "沙墙": down = beyond(way["沙高"], at.x)
+		elif n == "近沙": down = beyond(way["近沙高"], at.x)
 		s.position = cam + Vector2(-roundf((at.x - q["起"]) * q["速"][0]), roundf(down) - up - roundf((at.y - FROM.y) * q["速"][1]))
+		if s.position.y - cam.y >= 270.0:          # 整片还在屏幕底下
+			s.visible = false
+			continue
 		s.material.set_shader_parameter("night", night)
 		if n == "尘河":
 			var k := along(way["散"], at.x)
@@ -92,8 +101,6 @@ func sync(cam: Vector2, at: Vector2, deep: bool, night: float) -> void:
 func _here(n: String, q: Dictionary, way: Dictionary, x: float, deep: bool) -> bool:
 	if deep and q.has("只在") or x < q.get("从", -INF) or not deep and x >= q.get("地上到", INF): return false
 	if n == "尘河": return along(way["散"], x) < 1.0
-	if n == "沙墙": return x > way["沙高"][0][0] and (deep or x < way["沙高"][-1][0])
-	if n == "近沙": return x > way["近沙高"][0][0] and x < way["近沙高"][-1][0]
 	return true
 
 ## 沙后头两座高台的影子，和埋在沙里的太阳。put = 沙墙的左上角在屏幕上哪儿

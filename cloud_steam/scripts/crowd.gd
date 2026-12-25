@@ -21,6 +21,7 @@ var spec := {}
 var people: Array[Dictionary] = []                # {who, x0, x1, line, facing, t0 错开几秒, act, home}
 var shown := 0                                    # 这一帧画了几个
 var tick_us: Array = []
+var over := {}                                    # 哪一段换成多密、从哪到哪：{flow 的 id: {crowd: [早, 午, 下午, 傍晚], a, b}}。大秤（big_scale.gd）写，写完叫 reset()
 var _pool: Array[Sprite2D] = []
 var _clock := 0.0
 static var _sheets := []
@@ -51,6 +52,9 @@ func reset() -> void:
 	for n in spec.flow.size():
 		var f: Dictionary = spec.flow[n]
 		var level := int(f.crowd[part])
+		if over.has(f.id):
+			level = int(over[f.id].crowd[["morning", "noon", "afternoon", "evening"].find(part)])
+			f = f.merged(over[f.id], true)
 		if level == 0: continue
 		r.seed = hash("%s%s%d" % [f.id, part, n])
 		var x: float = f.a + r.randf() * GAP[level] * .6
@@ -60,13 +64,13 @@ func reset() -> void:
 			if who == last: who = (who + 7) % WHO
 			last = who
 			var y := _y(f.line, x)
-			var p := {"who": who, "x0": x, "x1": x, "line": f.line, "facing": 1 if r.randf() < (.8 if f.way == "往右" else .5) else -1, "t0": r.randf() * 60.0, "act": "haggle" if r.randf() < .45 else "idle", "home": _home(x, y)}
+			var p := {"id": f.id, "who": who, "x0": x, "x1": x, "line": f.line, "facing": 1 if r.randf() < (.8 if f.way == "往右" else .5) else -1, "t0": r.randf() * 60.0, "halt": r.randf_range(0.3, 0.95), "act": "haggle" if r.randf() < .45 else "idle", "home": _home(x, y)}
 			if f.way != "坐着" and r.randf() < .45: p.x1 = clampf(x + r.randf_range(60, 200) * (1 if r.randf() < .5 else -1), f.a, f.b)
 			if absf(p.x1 - x) < 40.0: p.x1 = x
 			if p.x1 != x or not keep_off.any(func(q): return absf(q.x - x) < q.z and absf(q.y - y) < 30.0): people.append(p)
 			x += GAP[level] * r.randf_range(.5, 1.4)
 	for k in spec.keepers:
-		if part in k.when: people.append({"who": hash(k.shop) % WHO, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]], "facing": int(k.facing), "t0": float(hash(k.shop) % 50), "act": "haggle", "home": k.get("house", "")})
+		if part in k.when: people.append({"who": hash(k.shop) % WHO, "x0": k.x, "x1": k.x, "line": [[k.x, k.y]], "facing": int(k.facing), "t0": float(hash(k.shop) % 50), "halt": 0.3 + (hash(k.shop) % 10) * 0.065, "act": "haggle", "home": k.get("house", "")})
 
 ## 站着的人不站在这些地方：警察站岗的跟前、她和摊主说话的地方、有名字的人站的地方。x, y, 让开多远
 func _busy_spots(part: String) -> Array:
@@ -83,6 +87,14 @@ func _busy_spots(part: String) -> Array:
 func _home(x: float, y: float) -> String:
 	for h in spec.houses: if x > h.x0 - 12 and x < h.x1 + 12 and absf(y - h.y) < 14.0: return h.id
 	return ""
+
+## 走动的人从房子前面过，她正在里头：走进这一段慢慢淡掉，走出去慢慢回来，不会到了边上一下子没了
+func _past(x: float, y: float) -> float:
+	var a := 1.0
+	for h in spec.houses:
+		if absf(y - h.y) >= 14.0 or not area.town.houses.has(h.id): continue
+		a = minf(a, 1.0 - smoothstep(0.0, 1.0, area.town.houses[h.id].hush) * smoothstep(0.0, 24.0, minf(x - h.x0 + 24.0, h.x1 + 24.0 - x)))
+	return a
 
 static func _y(line: Array, x: float) -> float:
 	if x <= line[0][0]: return line[0][1]
@@ -102,11 +114,14 @@ func _process(dt: float) -> void:
 	_clock += dt
 	var view := Rect2(area.origin - at, Vector2(480, 270)).grow(EDGE)
 	var n := 0
+	var hush: float = area.main.air.hush if area.main.air else 0.0
 	for p in people:
-		if maxf(p.x0, p.x1) < view.position.x or minf(p.x0, p.x1) > view.end.x: continue
-		var a := _now(p)
+		if hush > p.halt: p.t0 -= dt                # 飞碟来了：一个接一个停在原地，它走了接着做刚才的
+		var off: bool = p.has("go") and _clock >= p.go.t
+		if not off and (maxf(p.x0, p.x1) < view.position.x or minf(p.x0, p.x1) > view.end.x): continue
+		var a := _leaving(p) if off else _now(p)
 		if a.x < view.position.x or a.x > view.end.x: continue
-		var y := roundf(_y(p.line, a.x))
+		var y := roundf(_y(p.go.line if off else p.line, a.x))
 		if y < view.position.y or y > view.end.y + 10.0: continue
 		if n == _pool.size(): _add_sprite()
 		var s := _pool[n]
@@ -119,18 +134,42 @@ func _process(dt: float) -> void:
 		s.flip_h = a.facing < 0
 		s.position = Vector2(roundf(a.x) - (w - 1 - int(b.anchor[0]) if a.facing < 0 else int(b.anchor[0])), y - int(b.anchor[1]))
 		s.modulate.a = 1.0
-		var home := str(p.home) if p.x1 == p.x0 else _home(a.x, y)
-		if home != "" and area.town.houses.has(home): s.modulate.a = 1.0 - smoothstep(0.0, 1.0, area.town.houses[home].open)
+		if off: s.modulate.a = _past(a.x, y) * a.fade
+		elif p.x1 != p.x0: s.modulate.a = _past(a.x, y)
+		elif area.town.houses.has(str(p.home)): s.modulate.a = 1.0 - smoothstep(0.0, 1.0, area.town.houses[str(p.home)].hush)
 		s.visible = s.modulate.a > 0.0
 	for i in range(n, _pool.size()): _pool[i].visible = false
 	shown = n
 	tick_us.append(Time.get_ticks_usec() - t)
 	if tick_us.size() > 6000: tick_us = tick_us.slice(3000)
 
+## 路通了：id 这一段的人过 wait 秒开始，前头的先走，一个接一个往 to 那一段走过去，走到头混进人堆里
+func leave(id: String, to: String, wait: float) -> void:
+	var line := []
+	var end := 0.0
+	for f in spec.flow:
+		if f.id != id and f.id != to: continue
+		line += f.line
+		end = maxf(end, f.b)
+	line.sort_custom(func(p, q): return p[0] < q[0])
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(id)
+	for p in people:
+		if p.get("id", "") != id: continue
+		var x: float = _now(p).x
+		p["go"] = {"x": x, "end": end - r.randf() * 500.0, "t": _clock + wait + maxf(700.0 - x, 0.0) / 90.0 + r.randf() * 0.8, "line": line}
+
+func _leaving(p: Dictionary) -> Dictionary:
+	var b: Dictionary = _sheets[p.who].book
+	var t: float = _clock - p.go.t
+	var x: float = p.go.x + t * float(b.walk)
+	return {"x": x, "facing": 1, "frame": b.anims.walk.frames[int(t / .1) % b.anims.walk.frames.size()], "fade": clampf((p.go.end - x) / 40.0, 0.0, 1.0)}
+
 ## 他这会儿在哪、朝哪、放第几帧
 func _now(p: Dictionary) -> Dictionary:
 	var b: Dictionary = _sheets[p.who].book
 	var t: float = _clock + p.t0
+	if area.main.air and area.main.air.hush > p.halt: return _stopped(p, b, t)
 	if p.x0 == p.x1:                                 # 站着：看两遍，讨价还价一遍
 		return {"x": p.x0, "facing": p.facing, "frame": _frame(b, t, p.act)}
 	var go: float = absf(p.x1 - p.x0) / float(b.walk)
@@ -141,6 +180,19 @@ func _now(p: Dictionary) -> Dictionary:
 	if back: t -= go + rest
 	if t < go: return {"x": lerpf(p.x1 if back else p.x0, p.x0 if back else p.x1, t / go), "facing": -dir if back else dir, "frame": b.anims.walk.frames[int(t / .1) % b.anims.walk.frames.size()]}
 	return {"x": p.x0 if back else p.x1, "facing": -dir if back else dir, "frame": b.anims.idle.frames[mini(int((t - go) / .1), b.anims.idle.frames.size() - 1)]}
+
+## 飞碟在头上：站住不动。图里有 bow（低着头）就用它，没有就用站着的第一格
+func _stopped(p: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	var f: int = (b.anims.get("bow", b.anims.idle).frames as Array)[0]
+	if p.x0 == p.x1: return {"x": p.x0, "facing": p.facing, "frame": f}
+	var go: float = absf(p.x1 - p.x0) / float(b.walk)
+	var rest: float = b.anims.idle.frames.size() * .1
+	var dir := signi(int(p.x1 - p.x0))
+	t = fposmod(t, (go + rest) * 2.0)
+	var back := t >= go + rest
+	if back: t -= go + rest
+	var k := minf(t / go, 1.0)
+	return {"x": lerpf(p.x1 if back else p.x0, p.x0 if back else p.x1, k), "facing": -dir if back else dir, "frame": f}
 
 static func _frame(b: Dictionary, t: float, act: String) -> int:
 	var idle: Array = b.anims.idle.frames

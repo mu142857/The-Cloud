@@ -18,10 +18,10 @@ const TYPE := [0.07, 0.03, 0.03]                 # 一个字念多久：中、�
 const LINES := "res://data/stall_talk.json"      # 摊主说的话在这里改
 const TXT := {                                   # 菜单，中、英、法
 	"buy": ["买", "Buy", "Acheter"],
+	"give": ["给", "Give", "Donner"],
 	"steal": ["偷", "Steal", "Voler"],
 	"leave": ["走开", "Walk away", "Partir"],
 }
-const MENU := ["buy", "steal", "leave"]
 
 var law: Node
 var stall: Dictionary
@@ -29,6 +29,7 @@ var _st := "off"                                 # say 正在说 / pick 选 / go
 var _t := 0.0
 var _line := ""
 var _sel := 0
+var _menu: Array = ["buy", "steal", "leave"]
 var _ui := 0.0
 var _gain := ""                                  # 「+ 陶罐」
 var _gain_t := 9.0
@@ -37,10 +38,18 @@ func _ready() -> void:
 	z_index = 5
 
 func _w(k: String) -> String:
+	if k == "give" and not law.eco.can_swap(stall.owner).is_empty(): return TXT[k][law.main.lang] + ["", " ", " "][law.main.lang] + law.eco.item_name(law.eco.can_swap(stall.owner)[0], ["zh", "en", "fr"][law.main.lang])
 	return TXT[k][law.main.lang]
 
 func open(_first: bool) -> void:
+	_list()
+	if is_instance_valid(law.scale) and stall.owner == law.scale.all.tap.seller.id: return _say(law.scale.greeting())          # 卖水的看大秤还在不在
 	_say("hello" if not law.eco.has(stall.owner).stock.is_empty() else "empty")
+
+## 有他想换的东西，多一项「给」
+func _list() -> void:
+	_menu = ["buy", "steal", "leave"] if law.eco.can_swap(stall.owner).is_empty() else ["buy", "give", "steal", "leave"]
+	_sel = mini(_sel, _menu.size() - 1)
 
 static var _book := {}
 static func book() -> Dictionary:
@@ -48,7 +57,7 @@ static func book() -> Dictionary:
 	return _book
 
 func line(k: String) -> String:
-	return book().get(stall.owner, {}).get(k, book()._all[k])[law.main.lang]
+	return book().get(stall.owner, {}).get(k, book()._all.get(k, book()._all.hello))[law.main.lang]
 
 func _say(k: String) -> void:
 	_line = line(k)
@@ -78,7 +87,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if k and k.pressed and not k.echo: key(k.physical_keycode)
 
 func key(code: Key) -> void:
-	if code in [KEY_X, KEY_J, KEY_ESCAPE] and _st in ["say", "pick"]: return choose(2)
+	if code in [KEY_X, KEY_J, KEY_ESCAPE] and _st in ["say", "pick"]: return choose(_menu.size() - 1)
 	if _st == "say" and code in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E] and _t > 0.15: _t = 99.0      # 先把话补全
 	elif _st == "pick":
 		match code:
@@ -87,16 +96,29 @@ func key(code: Key) -> void:
 			KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E: choose(_sel)
 
 func _move(d: int) -> void:
-	_sel = posmod(_sel + d, MENU.size())
+	_sel = posmod(_sel + d, _menu.size())
 	law.sfx("small_click")
 
 func choose(i: int) -> void:
 	_sel = i
 	law.sfx("ui_click")
-	match MENU[i]:
+	match _menu[i]:
 		"buy": _buy()
+		"give": _give()
 		"steal": _to("go")
 		"leave": _to("bye")
+
+func _give() -> void:
+	var r: Dictionary = law.eco.swap(stall.owner)
+	if not r.ok: return _say("full")
+	_got(r.got)
+	_list()
+	_say("swapped")
+
+func _got(id: String) -> void:
+	_gain = "+ " + law.eco.item_name(id, ["zh", "en", "fr"][law.main.lang])
+	_gain_t = 0.0
+	law.sfx("pickup")
 
 func _buy() -> void:
 	var eco: RefCounted = law.eco
@@ -107,10 +129,9 @@ func _buy() -> void:
 		if give.is_empty(): continue
 		var r: Dictionary = eco.buy(stall.owner, id, give)
 		if r.ok:
-			_gain = "+ " + eco.item_name(id, ["zh", "en", "fr"][law.main.lang])
-			_gain_t = 0.0
-			law.sfx("pickup")
-			return _say("sold")
+			_got(id)
+			_list()
+			return _say("sold" if id != "clean_water" else "drink")
 		if r.why == "bag_full": return _say("full")
 	_say("poor")
 
@@ -141,11 +162,11 @@ func _draw() -> void:
 	if not _st in ["pick", "go", "bye"]: return
 	var me: Vector2 = Vector2(float(stall.stand), float(stall.y)) - cam
 	var wide := 0.0
-	for k in MENU: wide = maxf(wide, _len(_w(k)))
-	for i in MENU.size():
+	for k in _menu: wide = maxf(wide, _len(_w(k)))
+	for i in _menu.size():
 		var b := Rect2(roundf(me.x - wide / 2.0 - 12.0), roundf(me.y + 10.0 + 17.0 * i), wide + 24.0, 16)
-		b.position.y = minf(b.position.y, 252.0 - 17.0 * (MENU.size() - 1 - i))
+		b.position.y = minf(b.position.y, 252.0 - 17.0 * (_menu.size() - 1 - i))
 		_box(b)
 		var on := i == _sel
 		if on: for q in 4: draw_rect(Rect2(b.position.x + 5.0 + q, b.position.y + 5.0 + q, 1, 7 - 2 * q), Color(WARM, _ui))
-		_text(_w(MENU[i]), b.position + Vector2(15, 1), (WARM if _st != "pick" and int(_t / 0.07) % 2 == 0 else TEXT) if on else DIM)
+		_text(_w(_menu[i]), b.position + Vector2(15, 1), (WARM if _st != "pick" and int(_t / 0.07) % 2 == 0 else TEXT) if on else DIM)
