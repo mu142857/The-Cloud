@@ -400,12 +400,15 @@ def lean(im, s):
     return Image.fromarray(o)
 
 
+ALL = False        # 作者 12-25：人都去掉，池边最多留一个。True = 第一稿那一屋子人
+
+
 def people(img):
     d = ImageDraw.Draw(img)
     f1 = stripes(spr('f1'), lambda h, s: (h > 170) & (h < 250) & (s > .25))
     f3 = stripes(spr('f3'), lambda h, s: ((h > 320) | (h < 8) | ((h > 200) & (h < 260))) & (s > .22), every=6)
     # 后面那个被两个小个子叠着推
-    img.alpha_composite(f3, (176, F + 1 - 136))
+    if ALL: img.alpha_composite(f3, (176, F + 1 - 136))
     # 前面那个脚趾已经到池边了，腰上套着小黄鸭游泳圈
     x1, y1 = 246, F + 1 - 136
     ring_y = y1 + 96; cx = x1 + 67
@@ -426,9 +429,9 @@ def people(img):
     d.line((cx + 32, ring_y - 9, cx + 43, ring_y - 9), fill=YL)
     # 小个子：一个顶着大个子，一个顶着前一个
     ma, mb = lean(spr('ma'), .34), lean(spr('mb'), .30)
-    img.alpha_composite(mb, (136, F + 1 - 56)); img.alpha_composite(ma, (164, F + 1 - 56))
+    if ALL: img.alpha_composite(mb, (136, F + 1 - 56)); img.alpha_composite(ma, (164, F + 1 - 56))
     # 高椅上的救生员
-    img.alpha_composite(spr('mc'), (793, 144 - 54))
+    if ALL: img.alpha_composite(spr('mc'), (793, 144 - 54))
 
 
 def burrito(c, x=836):
@@ -467,19 +470,20 @@ def build():
     locker_area(c, wm); lost_found(c, wm); board(c, wm); chute(c, wm); blow_room(c, wm); diving_board(c, wm)
     wat = pool(c); floats(c, wat); guard_chair(c)
     base = Image.fromarray(c.render())
-    f = Lay(W, H); pm = puff(f); bm = burrito(f)
-    front = Image.fromarray(f.render())
     img = base.copy(); people(img)
-    # 毛球的脸、脚：从占位图上取
-    f2 = spr('f2')
-    img.alpha_composite(f2.crop((44, 118, 98, 136)), (905 - 27, F + 1 - 18))
-    img.alpha_composite(front)
-    face = f2.crop((56, 10, 94, 41)); fm = Image.new('L', face.size, 0); dd = ImageDraw.Draw(fm)
-    dd.rectangle((0, 0, 37, 14), fill=255); dd.ellipse((1, 4, 36, 30), fill=255)
-    img.paste(face, (905 - 19, 108), Image.fromarray(np.minimum(np.array(fm), np.array(face.split()[3]))))
-    face = spr('f3').crop((52, 31, 88, 51)).resize((26, 18), Image.NEAREST)
-    fm = Image.new('L', face.size, 0); ImageDraw.Draw(fm).rounded_rectangle((0, 0, 25, 17), 6, fill=255)
-    img.paste(face, (839, 100), fm)
+    if ALL:
+        f = Lay(W, H); pm = puff(f); bm = burrito(f)
+        front = Image.fromarray(f.render())
+        # 毛球的脸、脚：从占位图上取
+        f2 = spr('f2')
+        img.alpha_composite(f2.crop((44, 118, 98, 136)), (905 - 27, F + 1 - 18))
+        img.alpha_composite(front)
+        face = f2.crop((56, 10, 94, 41)); fm = Image.new('L', face.size, 0); dd = ImageDraw.Draw(fm)
+        dd.rectangle((0, 0, 37, 14), fill=255); dd.ellipse((1, 4, 36, 30), fill=255)
+        img.paste(face, (905 - 19, 108), Image.fromarray(np.minimum(np.array(fm), np.array(face.split()[3]))))
+        face = spr('f3').crop((52, 31, 88, 51)).resize((26, 18), Image.NEAREST)
+        fm = Image.new('L', face.size, 0); ImageDraw.Draw(fm).rounded_rectangle((0, 0, 25, 17), 6, fill=255)
+        img.paste(face, (839, 100), fm)
     img = steam(img)
     d = ImageDraw.Draw(img); d.fontmode = '1'
     for x, y, s, rgb in TEXT: d.text((x, y), s, fill=rgb, font=FONT)
