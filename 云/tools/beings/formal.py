@@ -9,6 +9,8 @@ def v(s, pts, R, r=7, bias=0, sh=None, light=LT, clean=5):
     if sh: s.cast(m, sh, 0, 1)
     return s.vol(m, R, light=light, round_=r, bias=bias, clean=clean)
 def lm(s, pts, R, r=4, sh=None, bias=0): return v(s, s.limb(pts), R, r, bias, sh, clean=3)
+ARMS = []                                                 # 这一帧画了哪几只胳膊，check() 拿去查有没有伸直斜举
+def arm(s, pts, *a, **k): ARMS.append([q[:2] for q, _ in parse(pts)]); return lm(s, pts, *a, **k)
 def rot(pts, deg, px, py, dx=0, dy=0):
     a = np.radians(deg); o = []
     for q, c in parse(pts):
@@ -18,12 +20,12 @@ def rp(x, y, deg, px, py):
     a = np.radians(deg); return px+(x-px)*np.cos(a)-(y-py)*np.sin(a), py+(x-px)*np.sin(a)+(y-py)*np.cos(a)
 def eye(s, x, y, k='o', c=INK, w='#f3e4cf'):
     x, y = int(round(x)), int(round(y)); s.px(x, y, {'o': 'wd/dd/dd', '-': '../dd/..', 'u': 'dw/dd/..', 'O': 'ddd/dwd/ddd', '^': '.d./d.d', 's': 'dd/dd'}[k], {'d': c, 'w': w})
-# 肉色：一家人像一家人（焦叔灰紫、豆子浅一点的灰粉），蒸姨是发面的奶粉色，缸婆是老陶土的赭褐
-SOOT = ramp(2, .030, [.36, .45, .54, .63, .71], 20); KID = ramp(5, .040, [.46, .56, .66, .75, .82], 30)
-DOUGH = ramp(48, .038, [.50, .60, .70, .79, .86], 24); OLD = ramp(30, .048, [.35, .43, .52, .61, .69], 18)
-BUFF = ramp(58, .055, [.36, .45, .55, .65, .74], 16); SOOTY = ramp(35, .022, [.24, .30, .36, .43])
+# 肉色：一家人像一家人（焦叔灰褐里带一点红、豆子浅一点的陶粉；在游戏的光里再冷就发灰），蒸姨是发面的奶粉色，缸婆是老陶土的赭褐
+SOOT = ramp(20, .040, [.39, .48, .57, .66, .74], 24); KID = ramp(18, .050, [.45, .55, .65, .74, .81], 30)
+DOUGH = ramp(44, .042, [.43, .52, .60, .67, .73], 24); OLD = ramp(30, .048, [.35, .43, .52, .61, .69], 18)
+BUFF = ramp(48, .036, [.38, .45, .55, .65, .74], 16); SOOTY = ramp(35, .022, [.24, .30, .36, .43])
 BROWN = ramp(38, .055, [.25, .32, .40, .48, .58], 16); GREEN = ramp(165, .038, [.40, .50, .60, .70])
-STONE = ramp(66, .030, [.40, .49, .58, .67, .75], 14); LIN = ramp(76, .030, [.60, .70, .80, .87])
+STONE = ramp(50, .026, [.40, .49, .58, .67, .75], 14); LIN = ramp(76, .030, [.60, .70, .80, .87]); CLOTH = ramp(58, .034, [.38, .46, .54, .60])
 CUP = ramp(74, .028, [.54, .64, .74, .83, .89]); RED = ramp(34, .080, [.40, .49, .58, .66]); IRON = ramp(50, .015, [.30, .42, .56])
 def shard(s, x, y, k=0, c=RED):
     """一片碎陶，三种朝向"""
@@ -39,9 +41,9 @@ def zhengyi(p=None):
     s.line(s.a, f'14,35 20,37 30,36', DOUGH[1])
     # 头巾：盖住上半个头，后头打一个结
     X, Y = w, -f
-    v(s, f'{17+X},{21+Y} {10+X},{17+Y} {7+X},{21+Y} {9+X},{26+Y} {14+X},{25+Y} {12+X},{30+Y} {17+X},{28+Y}', LIN, 3)
-    k = v(s, f'{15+X},{24+Y} {18+X},{14+Y} {27+X},{8+Y} {38+X},{8+Y} {47+X},{14+Y} {50+X},{21+Y} {44+X},{18.5+Y} {33+X},{17+Y} {24+X},{19.5+Y}', LIN, 7, sh=DOUGH[1])
-    s.line(k, f'{19+X},{20+Y} {27+X},{15+Y} {36+X},{14+Y}', LIN[1])
+    v(s, f'{17+X},{21+Y} {10+X},{17+Y} {7+X},{21+Y} {9+X},{26+Y} {14+X},{25+Y} {12+X},{30+Y} {17+X},{28+Y}', CLOTH, 3)
+    k = v(s, f'{15+X},{24+Y} {18+X},{14+Y} {27+X},{8+Y} {38+X},{8+Y} {47+X},{14+Y} {50+X},{21+Y} {44+X},{18.5+Y} {33+X},{17+Y} {24+X},{19.5+Y}', CLOTH, 7, sh=DOUGH[1])
+    s.line(k, f'{19+X},{20+Y} {27+X},{15+Y} {36+X},{14+Y}', CLOTH[1])
     for a, b in ((22, 14), (31, 9), (40, 12)): s.px(a+X, b+Y, 'r.r/rrr/.g.', {'r': RED[2], 'g': GREEN[1]})            # 三瓣的小花苞
     e = p['eyes']; eye(s, 37+X, 22+Y, e); eye(s, 45+X, 22+Y, e); s.px(32+X, 26+Y, '.cc/ccc', {'c': '#c98f7d'}); s.px(47+X, 26+Y, 'cc', {'c': '#c98f7d'}); s.px(40+X, 27+Y, 'd..d/.dd.', {'d': '#7a4844'})
     # 缸
@@ -52,10 +54,10 @@ def zhengyi(p=None):
     # 近手：先画笊篱和面，再画胳膊。胳膊肘总是在手下头，不伸直
     if p['bowl'] or p['full']:
         by = 46-p['bowl']; B = p['bx']; o_ = lambda q: ' '.join(f'{x+B},{y}{"!" if c else ""}' for (x, y), c in parse(q))
-        lm(s, f'17,40,3.4 {24+B*.4},{by+8},3.3 {34+B},{by+5},2.9', DOUGH, 4, sh=BROWN[0])
+        arm(s, f'17,40,3.4 {24+B*.4},{by+8},3.3 {34+B},{by+5},2.9', DOUGH, 4, sh=BROWN[0])
         if p['full']: s.fill(s.blob(o_(f'33,{by+1} 36,{by-2} 41,{by-3} 45,{by-1} 46,{by+1}')), LIN[3]); s.line(s.a, o_(f'36,{by-1} 40,{by} 43,{by-2}'), LIN[1])
         b = v(s, o_(f'32,{by}! 47,{by}! 45,{by+4} 42,{by+6}! 37,{by+6}! 34,{by+4}'), CUP, 4, bias=.22); s.line(b, o_(f'33,{by+2} 39,{by+3} 46,{by+2}'), RED[1])
-    else: lm(s, '16,40,3.4 13,47,3.2 18,51,3', DOUGH, 4, sh=BROWN[0])
+    else: arm(s, '16,40,3.4 13,47,3.2 18,51,3', DOUGH, 4, sh=BROWN[0])
     t = p['tilt']; s.line(None, f'{hx},{hy} {hx+3},{hy+1+t*.4} {hx+5},{hy+2+t}', IRON[1])
     if p['nood']:
         n = p['nood']; q = p.get('sw', 0)
@@ -64,7 +66,7 @@ def zhengyi(p=None):
             s.line(None, f'{hx+5+i},{hy+t+3} {hx+5+i+q*.5},{hy+t+3+L*.5} {hx+5+i+q},{hy+t+3+max(1, L)}', c)
         s.fill(s.blob(f'{hx+4},{hy+t+3} {hx+6},{hy+t-1} {hx+10},{hy+t-1} {hx+12},{hy+t+3}'), LIN[3]); s.line(s.a, f'{hx+6},{hy+t+1} {hx+9},{hy+t} {hx+11},{hy+t+1}', LIN[1])
     s.px(hx+4, hy+t+2, 'aaaaaaaaa/.bbbbbbb./..bbbbb..', {'a': IRON[2], 'b': IRON[1]})
-    ex, ey = 51+(hx-54)*.35, max(43, hy+9); lm(s, f'46,37,4 {ex-1},{ey},3.7 {hx-1},{hy+2.5},2.7', DOUGH, 4, sh=DOUGH[0]); v(s, f'{hx-3.4},{hy+2} {hx-2},{hy-1.6} {hx+1.4},{hy-1.4} {hx+2.4},{hy+1.4} {hx},{hy+3.6}', DOUGH, 3, sh=DOUGH[1])
+    ex, ey = 51+(hx-54)*.35, max(43, hy+9); arm(s, f'46,37,4 {ex-1},{ey},3.7 {hx-1},{hy+2.5},2.7', DOUGH, 4, sh=DOUGH[0]); v(s, f'{hx-3.4},{hy+2} {hx-2},{hy-1.6} {hx+1.4},{hy-1.4} {hx+2.4},{hy+1.4} {hx},{hy+3.6}', DOUGH, 3, sh=DOUGH[1])
     return s.tidy()
 
 # ═════ 焦叔：住在一截熏黑的烟囱瓦筒里，坐在小床沿上。脸从侧面的破口往外看
@@ -85,18 +87,21 @@ def jiaoshu(p=None):
     s.line(u, up('31,28! 29,24! 31.5,21! 30.5,17! 34.5,15!'), BUFF[4])
     o = p['out']; X, Y = rp(39.5, 22.5, A, *P); Y += g*1.6; X += o*.62; Y -= o*.45
     if o > 1: lm(s, f'{34},{26+g},3.6 {38+o*.3},{27-o*.05},3.6 {X-1},{Y+3},4', SOOT, 5)
+    if p['hand'] == 'brow': arm(s, f'{X+1},{Y+6},2 {X+7},{Y+4},2 {X+8.6},{Y-3},1.8', SOOT, 3)            # 小臂藏在脸后头
     v(s, f'{X-6.5},{Y+1} {X-4.5},{Y-5} {X+.5},{Y-7} {X+6},{Y-4} {X+7.5},{Y+1} {X+4.5},{Y+5.5} {X-2},{Y+6}', SOOT, 7)
     e = p['eyes']; eye(s, X-.5, Y-2, e); eye(s, X+4.5, Y-2, e); s.px(X+.5, Y+3, 'mmmmm/.mmm.', {'m': SOOTY[1]}); s.px(X-3.5, Y-4, 'aa/a.', {'a': SOOT[1]})       # 一把短胡子，额头一道灰
     # 手
     legs(); H = p['hand']; s.fill(s.blob(f'33,{39+g} 38,{38+g} 40,{42+g} 35,{44+g}'), '#3c2624')
-    lm(s, f'36,{41+g},2.5 41,{47+g*.5},2.3 46,45,2.3', SOOT, 3, sh=BUFF[0])                                       # 近手一直搭在膝盖上
-    # 另一只手从破口里伸出来，胳膊肘朝下弯着
-    if H == 'brow': lm(s, f'{X-6},{Y+8},2 {X+3},{Y+12},2.2 {X+10},{Y+7},2 {X+9.5},{Y+1},1.8 {X+8.5},{Y-4},1.6', SOOT, 3, sh=SOOT[0]); v(s, f'{X-1},{Y-4} {X+3},{Y-6.6} {X+10},{Y-6} {X+13},{Y-4.4} {X+9},{Y-3} {X+4},{Y-3.4}', SOOT[1:], 3, sh=SOOT[0])
+    arm(s, f'36,{41+g},2.5 41,{47+g*.5},2.3 46,45,2.3', SOOT, 3, sh=BUFF[0])                                       # 近手一直搭在膝盖上
+    # 另一只手：胳膊一直在壳里，只露出手。手搭在眼睛上、扒着烟囱口挠、托着下巴
+    if H == 'brow': v(s, f'{X-3},{Y-3.6} {X},{Y-6.8} {X+7},{Y-6.6} {X+12},{Y-4.6} {X+9},{Y-3.2} {X+3},{Y-3}', SOOT[1:], 3, sh=SOOT[0])
     if H in ('scr0', 'scr1'):
-        d = 0 if H == 'scr0' else 3; tx, ty = rp(40.5, 8, A, *P); ty += g*1.6; lm(s, f'{X+1},{Y+7},2.5 {X+9},{Y+5},2.5 {X+11},{Y-3},2.3 {tx+7-d*.4},{ty+2},2.2', SOOT, 3, sh=SOOT[0]); v(s, f'{tx-3-d},{ty+2} {tx-1-d},{ty-1.6} {tx+4-d},{ty-2.4} {tx+9-d*.4},{ty+1} {tx+7-d*.4},{ty+4} {tx+3-d},{ty+1}', SOOT[1:], 3)
-    if H == 'chin': lm(s, f'{X-5},{Y+8},2 {X+5},{Y+11},2.1 {X+8},{Y+6.4},1.9 {X+4},{Y+5},1.8', SOOT[1:], 3, sh=SOOT[0])
+        d = 0 if H == 'scr0' else 3; w = lambda x, y: '%.1f,%.1f' % (rp(x-d, y, A, *P)[0], rp(x-d, y, A, *P)[1]+g*1.6)
+        v(s, f'{w(27,7)} {w(28,3.6)} {w(33,2.4)} {w(39,3)} {w(41.6,6)} {w(40,8)} {w(33,8.6)}', SOOT, 4)
+        for i in range(3): arm(s, f'{w(30+i*4.4,4.6)},1.7 {w(31+i*4.4,8+d*.5)},1.6 {w(31.6+i*4.2,11.4+d*.7)},1.4', SOOT[1:], 3, sh=SOOTY[0])
+    if H == 'chin': arm(s, f'{X-6},{Y+8.4},2 {X+1},{Y+11.4},2.1 {X+4.6},{Y+6},1.9', SOOT[1:], 3, sh=SOOT[0])
     s.tidy()
-    for q in range(p['ash']): s.px([49, 53, 47, 56][q], [19, 25, 30, 14][q]+p.get('fall', 0), ['aa', 'ab/ba', 'aa', 'ab'][q], {'a': '#b09c8c', 'b': '#7d6c64'})
+    for q in range(p['ash']): s.px([45, 48, 46, 50][q], [15, 21, 27, 11][q]+p.get('fall', 0), ['aa', 'ab/ba', 'aa', 'ab'][q], {'a': '#b09c8c', 'b': '#7d6c64'})
     return s
 
 # ═════ 豆子：杯子太大，两条细腿撑着跑。脑袋是尖尖的一滴，头顶一根卷
@@ -110,7 +115,7 @@ def kid(p=None):
     e = p['eyes']; eye(s, 38+q, 37+d-t, e); eye(s, 43+q, 37+d-t, e); s.px(34+q, 41+d-t*.6, '.cc/cc.', {'c': '#c27f76'}); s.px(41+q, 41+d-t*.6, 'dd', {'d': '#7a4844'})
     m = v(s, f'25,{44+d}! 29,{46+d}! 32,{45+d}! 34,{48+d}! 38,{46+d}! 49,{44.5+d}! 48,{52+d} 44,{56+d} 40,{57.4+d}! 33,{57.4+d}! 29,{56+d} 26,{52+d}', CUP, 7, sh=KID[1])
     s.cut(m, f'25,{50+d} 37,{52+d} 49,{50+d} 49,{52+d} 37,{54+d} 25,{52+d}', GREEN[1]); s.cut(m, f'40,{50+d} 49,{49+d} 49,{52+d} 40,{54+d}', GREEN[2])
-    hx, hy = p['h']; lm(s, f'44,{47+d},1.8 {max(47, hx-1)},{max(50+d, hy+4)},1.7 {hx},{hy},1.8', KID, 2, sh=CUP[1])
+    hx, hy = p['h']; arm(s, f'44,{47+d},1.8 {max(47, hx-1)},{max(50+d, hy+4)},1.7 {hx},{hy},1.8', KID, 2, sh=CUP[1])
     if p['sh']: shard(s, *p['sh'], p['sk'])
     return s.tidy()
 
@@ -155,9 +160,9 @@ def counter(p=None):
     x, y = p['h']; K = p['k']
     if K < 4 and p['arm']:
         if p['sh'] and K == 0: shard(s, x+3, y-4, p['sk'], [RED, GREEN, BUFF][p.get('c', 0)])
-        ex, ey = (50, max(52, y+7)) if y < 50 else (50, 51); 
-        if K in (1, 2, 3): lm(s, f'44,53,2.9 47,{(53+y)/2+1},2.8 {x-3},{y+1.6},2.6', OLD, 3, sh=STONE[0])
-        else: lm(s, f'44,53,2.9 {ex},{ey},2.8 {x-2},{y+2},2.5', OLD, 3, sh=STONE[0])
+        ex, ey = (50, max(54, y+9.6)) if y < 50 else (50, 51); 
+        if K in (1, 2, 3): arm(s, f'44,53,2.9 47,{(53+y)/2+1},2.8 {x-3},{y+1.6},2.6', OLD, 3, sh=STONE[0])
+        else: arm(s, f'44,53,2.9 {ex},{ey},2.8 {x-2},{y+2},2.5', OLD, 3, sh=STONE[0])
         hand(s, x, y, K)
         w = np.array([x-4.5, y+(4 if K == 0 and y < 48 else 2)]).round().astype(int); s.px(w[0]-1, w[1]-2, 'hg/ge/hg/ge/ee', {'h': GREEN[3], 'g': GREEN[2], 'e': GREEN[0]})
     elif K == 4: hand(s, 42, 53, 4)
@@ -165,19 +170,13 @@ def counter(p=None):
 
 # ═════ 逆光：整个人压暗、压暖，只留右上方朝太阳那一侧一道断开的亮边
 import sys; sys.path.insert(0, HERE+'/../sand_town/定调一屏')
-def lit(a, side=1, k=1.):
-    from 光 import rgb2lab, lab2rgb
-    o = a.copy(); m = a[..., 3] > 127; z = rgb2lab(a[..., :3].astype(float)); L = z[..., 0]; H, W = m.shape
-    y = np.arange(H)[:, None]; N = np.where(L < .27, L*.90+.01, .275+(L-.27)*.66)+np.clip((y-46)/18, 0, 1)*.015
-    c = np.clip((N-.14)/.20, .35, 1); z[..., 0] = N; z[..., 1] = (z[..., 1]*.88+.014)*c; z[..., 2] = (z[..., 2]*.78+.012)*c
-    bg = np.pad(~m, 4, constant_values=True); g = lambda dx, dy: bg[4+dy:4+dy+H, 4+dx:4+dx+W]
-    top = m & g(0, -1); sd = m & g(side, 0); X = np.arange(W)[None]
-    e = (sd & (y < 50)) | (top & g(side*2, -1))
-    thick = m & ~g(-side, 0) & ~g(-side*2, 0) & ~g(-side*3, 0); e &= thick
-    for t, R in ((.42 if k else 0, e), ):
-        q = np.array([[.80, .030, .075]]); z[R] = z[R]*(1-t*1.5)+q*(t*1.5)
-    i2 = np.roll(e, -side, 1) & m & ~e; z[i2, 0] += .045
-    o[..., :3] = np.clip(np.round(lab2rgb(z)), 0, 255); o[~m] = 0; o[m, 3] = 255; return o
+def lit(a, side=1):
+    """和游戏里的太阳光同一套数（data/sun.json 的「人」，晌午，背阴的街面），走到没填光的块里换成这张时颜色接得上"""
+    from place import SUN, to_lab, to_rgb, tone
+    K = SUN['种类']['人']; T = SUN['时段']['noon']; m = a[..., 3] > 127; H, W = m.shape; z = to_lab(a[..., :3]/255.); c = to_rgb((tone(z, K['晒'])+tone(z, K['影']))/2)
+    bg = np.pad(~m, 2, constant_values=True); g = lambda dx, dy: bg[2+dy:2+dy+H, 2+dx:2+dx+W]; y = np.arange(H)[:, None]
+    e = m & (g(0, -1) | (g(side, 0) & (y < 56))); c[e] = (np.array(T['影边'])*.4+np.array(T['侧边'])*.6)/255
+    o = a.copy(); o[..., :3] = np.round(np.clip(c, 0, 1)*255); o[~m] = 0; o[m, 3] = 255; return o
 
 # ═════ 动作：帧号和旧图一一对应，idle 和招牌动作的 frames 照抄旧 json；只有缸婆多一段 reach
 def F(b, *q): return [dict(b, **k) for k in q]
@@ -250,8 +249,13 @@ def octomask(A):
                     if best is None or e < best[0]: best = (e, dx, dy, m)
     e, dx, dy, m = best; print('章鱼对位', round(float(e), 1), dx, dy); q = np.zeros(A.shape[:2], bool); q[dy:dy+80, dx:dx+96] = m; return q
 def check():
-    """查：半透明、脚底行、碰边、飘着的碎块、挨着的两帧脚动没动"""
+    """查：半透明、脚底行、碰边、飘着的碎块；胳膊有没有伸直斜举（长过 10、弯得不到一成、往上斜过 15 度）"""
     for n in CAST:
+        for k, p in enumerate(CAST[n][1]):
+            ARMS.clear(); CAST[n][0](p)
+            for a in ARMS:
+                a = np.array(a); d = a[-1]-a[0]; L = np.hypot(*d); go = np.hypot(*np.diff(a, axis=0).T).sum(); up = np.degrees(np.arctan2(-d[1], abs(d[0])))
+                if L > 10 and L/go > .9 and up > 15: print(n, k, '胳膊伸直斜举', a.round(1).tolist())
         for k, q in enumerate(frames(n)[1]):
             al = q[..., 3]; m = al > 0; lab, c = ndi.label(m, np.ones((3, 3))); sz = sorted(ndi.sum(m, lab, range(1, c+1)))[:-1]; ys, xs = np.where(m); w = []
             if set(np.unique(al)) - {0, 255}: w.append('半透明')
