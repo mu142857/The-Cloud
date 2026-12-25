@@ -76,7 +76,7 @@ def lamps(c, wallm):
     X, Y = c.XX, c.YY
     lit = np.zeros((H, W), np.float32)
     for x in LAMPS:
-        lit = np.maximum(lit, 1 - np.hypot(X - x, (Y - 52) * 1.25) / 200.)
+        lit = np.maximum(lit, 1 - np.hypot((X - x) * .35, (Y - 52) * 1.25) / 200.)   # 压扁成横着的一片，灯和灯之间不出尖角
     c.add(wallm, q(1.7 * lit - 1.0))
     for x in LAMPS:
         c.put(c.rect(x, 21, x, 41), IRON, -1)
