@@ -2,6 +2,8 @@
 import sys; WH = sys.argv[1]; sys.argv = ['x', '无']; sys.dont_write_bytecode = True
 import tou_place as T, crowd_place
 from tou_place import *
+if WH == '新':                                                                                        # 蒸姨往右挪，脸从两个人中间露出来；world.json 没动，只在内存里试
+    real = Path.read_text; Path.read_text = lambda s, *a, **k: real(s, *a, **k).replace('"who": "sand_zhengyi", "at": 287', '"who": "sand_zhengyi", "at": 304') if s.name == 'world.json' else real(s, *a, **k)
 WHO = {'keng': ('sand_dakeng', None, '大坑'), 'er': ('sand_erkeng', None, '二坑'), 'yuan': ('sand_zhiyuan', 'mian', '小职员'), 'man': ('sand_manyi', 'pi', '满姨')}
 RES = {r['who']: r for r in J(游 / 'data/world.json')['planets']['sand']['residents'] if r['who'].startswith('sand_')and 'noon' in r['when']}
 def scene(n, cam, hero):

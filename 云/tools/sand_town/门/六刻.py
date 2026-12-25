@@ -146,12 +146,15 @@ class Go:
         q = s.h["hole"]; w, high = q[2] - q[0], s.at[1] + 1 - q[1]; return max(3 if w < 36 else 2 if w < 44 else 1, 3 if high < 46 else 2 if high < 57 else 1)
     def her(s, pose, i, wide, k):
         """look_hero.gd 的 door_pose 和 _free"""
-        i, wide = look(pose, i, wide, k); b = s.b; b.narrow = wide; b.tuck = -float(SQUASH[i]); b.low = LOW.get(s.h["key"], 0.) if s.dim > .3 else 0.; s.drop = 0 if OLD or i < 3 else int(max(0, min(8, 39 - (E.rt(s.at[1]) + 1 - s.h["hole"][1])))); b.tuck -= min(s.drop, 4);      # 缩到底还比门洞高的，整格再往下放（最多 4），还不够就叠掉大衣几行
+        i, wide = look(pose, i, wide, k); b = s.b; b.narrow = wide; b.tuck = -float(SQUASH[i]); b.low = LOW.get(s.h["key"], 0.) if s.dim > .3 else 0.; s.drop = 0 if OLD or i < 3 else int(max(0, min(8, 38 - (E.rt(s.at[1]) + 1 - s.h["hole"][1])))); b.tuck -= min(s.drop, 4);      # 缩到底还比门洞高的，整格再往下放（最多 4），还不够就叠掉大衣几行
         b.grab = V2(s.at[0] + b.facing * 15, s.at[1] - 27) if pose == "touch" else V2.INF
         if s.h["key"] == "sand_yaopo/yao": b.flat = to(b.flat, float(s.on or s.act is not None and s.act[0] < 0 and s.act[1] < FREE), F / .45) if OLD else 1. if s.act is None and s.on or i == 0 and s.on and s.act[1] >= HUSH_ else 0.      # 缩成一团过门，进去了直接换成摊平的（一样高）
         if s.h["key"] == "sand_yaopo/yao" and not OLD: r = s.h["rooms"]; l, e = s.at[0] - r[0][0], r[-1][2] - s.at[0]; far = l if b.facing > 0 else e; b.spread = 1. if far >= 36 else .8 if far >= 27 else .6; b.narrow = min(b.narrow, min(1, max(.5, min(l, e) / 30))) if b.flat > 0 else b.narrow
         if s.h["key"] == "sand_yaopo/yao" and not OLD and i == 3: b.narrow = .35
-        b.walk(F, V2(*s.at), 0., 0, False); s.anim += F; s.i = i; s.touch = pose == "touch"
+        if s.h["key"] == "sand_yaopo/yao" and not OLD:      # 摊平了有半件大衣宽，离墙头不够的往里挪，不探到墙外
+            q = s.h["rooms"]; x = s.at[0]; go = min(max(x, q[0][0] + 23), q[-1][2] - 25) - x if s.on and s.open > .3 else 0.
+            s.kx = to(getattr(s, "kx", 0.), go, .8)
+        b.walk(F, V2(s.at[0] + getattr(s, "kx", 0.), s.at[1]), 0., 0, False); s.anim += F; s.i = i; s.touch = pose == "touch"
     def hole(s):
         if MODE: k = Y2.clear(MODE, s.h, Y2.front(MODE, s.open, ease, grown)) if s.open < 1 else 999; a, b = s.h["hole"], s.h["box"]; return [max(b[0], E.rt(a[0] - k)), max(b[1], E.rt(a[1] - k)), min(b[2], E.rt(a[2] + k)), max(a[3], min(b[3], E.rt(a[3] + k)))]
         r = grown(s.open); a, b = s.h["hole"], s.h["box"]; p = [E.rt(lerp(a[0], b[0], r)), E.rt(lerp(a[1], b[1], r))]; e = [E.rt(lerp(a[2], b[2], r)), E.rt(lerp(a[3], b[3], r))]; return [*p, *e]

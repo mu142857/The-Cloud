@@ -127,7 +127,8 @@ dark = tuple(int(v) for v in np.array(pic("黑道/5_洞壁.png"))[0, 0])
 b = np.array(wall); b[:1670 - an[1]] = dark; b[CUT - an[1]:] = 0
 five = flat([0, an[1], 1020, an[3]], [("水道/水道_5_崖身.png", [0, 1984])]); f = np.array(five); f[:CUT - an[1]] = 0
 lay("sand_lg_an", "cliff", flat([0, an[1], 1020, an[3]], [(Image.fromarray(b), [0, an[1]]), (Image.fromarray(f), [0, an[1]])]), [0, an[1]])
-lay("sand_lg_an", "main", flat([0, 1984, 1000, 596], [("水道/水道_7b_叶.png", [229, 2113]), ("水道/水道_8_脚下.png", [0, 1984])]), [0, 1984])
+low = np.array(flat([0, 1984, 1000, 596], [("水道/水道_7b_叶.png", [229, 2113]), ("水道/水道_8_脚下.png", [0, 1984])])); low[:CUT - 1984] = 0      # 左边那根砖柱画得比墙顶高，会从黑道的路底下冒出来一块红的
+lay("sand_lg_an", "main", Image.fromarray(low), [0, 1984])
 # 小台三左 ↔ 石坎三口：石坎三那道台阶从小台三头上斜过去，_jumps 当成了站着直往上跳，台阶那儿够不着。
 # 上去是从小台左沿往左跳过那条缝；回来往右跳会落在台阶上，走上台阶按着 ↓ 跳，穿下来
 for m in [m for m in J.moves if {m["a"], m["b"]} == {"小台三左", "石坎三口"}]:

@@ -1,5 +1,5 @@
 {
- "_comment": "黑道两头的切换，lianggou.gd 和 tools/lianggou_look.py 都读。沟坐标，手改的。镜头全跟着人的 x 走，不看时间：slide 从洞里滑到洞外；x～deep 从崖缝走进去慢慢暗；pull 这段路上镜头从 hold 往里抢到 ahead（崖画到 x 500，镜头过了 cover 就不盖回来）；stop 洞里镜头最右（图只到 1000）；open 洞外镜头最左。band 只管上面那条道的高低。until / again / sec 眼睛习惯亮光：走过 until 开始，退到 again 倒回去，一趟 sec 秒。west 崖柱的右沿，一行 [y, 左外, 左中, 左实, 右实, 右中, 右外]，现在只用左实，分洞里洞外（厚边改成图了，在 sand_lg.json 的 rim）。sill 东口的光从哪儿起，一行 [y, x]，洞口那段往里凹；split 往东归人前面那片管，往西在人和门帘后面，人是逆着光的剪影",
+ "_comment": "黑道两头的切换，lianggou.gd 和 tools/lianggou_look.py 都读。沟坐标，手改的。镜头全跟着人的 x 走，不看时间：slide 从洞里滑到洞外；x～deep 从崖缝走进去慢慢暗；pull 这段路上镜头从 hold 往里抢到 ahead（崖画到 x 500，镜头过了 cover 就不盖回来）；floor 洞外那段路面的高低，外崖换石壁时黑只盖到这儿；stop 洞里镜头最右（图只到 1000）；open 洞外镜头最左。band 只管上面那条道的高低。until / again / sec 眼睛习惯亮光：走过 until 开始，退到 again 倒回去，一趟 sec 秒。west 崖柱的右沿，一行 [y, 左外, 左中, 左实, 右实, 右中, 右外]，现在只用左实，分洞里洞外（厚边改成图了，在 sand_lg.json 的 rim）。sill 东口的光从哪儿起，一行 [y, x]，洞口那段往里凹；split 往东归人前面那片管，往西在人和门帘后面，人是逆着光的剪影",
  "band": [1760, 1800, 1960, 2000],
  "until": 988,
  "again": 940,
@@ -12,6 +12,7 @@
  "deep": 150,
  "hold": -222,
  "cover": 16,
+ "floor": 1917,
  "ahead": -16,
  "view": [-480, 1500, 1960, 510],
  "split": 1200,

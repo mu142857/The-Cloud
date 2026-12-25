@@ -900,11 +900,11 @@ func _sentry() -> void:
 	ok(await until(func(): return g.state == g.CHASING, 12.0), "进了屋一直站着，看守应该发现")
 	p.place(Vector2(r[2] + 30.0, r[3] - 3.0))
 	ok(await until(func(): return g.state in [g.SEARCH, g.BACK, g.CALM], 2.0), "出了门看守还在追")
-	ok(await until(func(): return g.state == g.CALM and g.position.x == g.home.x, 12.0), "看守没回到原位")
+	ok(await until(func(): return g.state == g.CALM and g.position.x >= g.home.x and g.position.x <= g.home.y, 12.0), "看守没回到原位")
 	# 躲着就认不出：趁他看别处进去躲好，等他看过来
 	p.place(Vector2(float(h.spec.enter), r[3] - 3.0))
 	await f(12)
-	await until(func(): return g.step == g.HOLD and g._st < 0.1 and signi(int(p.position.x - g.position.x)) != g.gaze(), 12.0)
+	await until(func(): return g.step == g.TALLY and g._st < 0.1, 12.0)
 	p.sim = {"up": true}
 	await f(2)
 	p.sim = {}

@@ -455,6 +455,14 @@ func burn(id: String, n := 1, confirmed := false) -> Dictionary:
 		s.fuel += data.items[id].weight * n
 		, {})
 
+## 当场被逮住：东西还回他那儿
+func put_back(pid: String, id: String, n := 1) -> Dictionary:
+	if n < 1 or count(id, false) < n: return _no("not_enough")
+	return _do(func():
+		_take({id: n})
+		_add(has(pid).stock, id, n)
+		, {})
+
 func drop(id: String, n := 1, confirmed := false) -> Dictionary:
 	var bad := _check({id: n}, confirmed)
 	if not bad.is_empty(): return bad

@@ -240,6 +240,22 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-lift）· 粮水铺的大个会巡缸，粮袋上的干粮能偷
+
+- `patrol.gd` 多一种 `tally`：站着回头看 → 走到缸前 → 摸缸数绳结（那几格看不见人）→ 耳朵动 → 直起腰 → 下一口，一轮约 27 秒。站位在 `world.json` 大个那行的 `stops`。
+- 屋里多三口缸（`sand_new.json` 的 more）；她变成缸混在里头，他会多摸一口、愣一下、重数。
+- 新脚本 `grain_shop.gd`、新图 `art/newlook/grain/干粮.png`（`tools/ration_make.py`）：按 E 拿一包，出了门才算；被抓就放回去。偷成过记 `robbed_dage`，下回他每次直起腰先回头看。`economy.gd` 加 `put_back`。
+- `police.gd` 继承 `patrol.gd`：给 patrol 加名字先查子类，这次 `GO` 撞过一回，改成 `TO_JAR`。
+- `newlook_art.py`：云/ 里没有原稿的小物件，`_光.png` 也留着不删。
+- 没编译、没自测。
+
+### 2026-12-25 · Claude（octo-anim）· 走斜绳第 1 轮：前后绕绳、中间垂着、滑子来了蹲低
+
+- 前后各两条触手绕绳一圈多，走一步松一条再绕上（走快了一前一后各松一条）；中间两条垂着找平衡。
+- `hero.png` 第 6 行第 3～10 格是新画的胳膊：弯着肘张开五格、蹲低三格。画法在 `云/art/sand_town/主角/_design/rope_sim.py`，要重新导入。
+- 滑子靠近或绳子在弹：身子坐低 7 格、绳圈绕紧。躲着时前后四条仍绕着绳子。
+- 代码在 `look_hero.gd` 的 `_wire()` 和 `hero_body.gd` 的 `_balance()`；平地走路新旧一个像素不差。没在 Godot 里看过。
+
 ### 2026-12-25 · Claude（sand-police）· 大喝水的会打瞌睡，残骸分两层；被吊走往深褐里暗（五个脚本查过语法，没开画面、没提交）
 - `drinker.gd`：三口没碰上人就睡一口（`_doze`、`_nap_cell`，数在 `drinker.json` 的 `nap`），睡着和惊醒都算「停」。`law.napping()` 给 `ears.gd` 和 `roaring()` 问；`law.noise()` 会转给它。残骸 `前`、晾布画在 `_fore`（人前头）。泥袋、拧着的网在 `小件.png`。
 - `tools/drinker_pack.py`：多出 睡、网1、网2、泥、残骸 和 `小件.png`。存档多一条 `net_rim`。

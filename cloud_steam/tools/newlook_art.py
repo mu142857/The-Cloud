@@ -90,6 +90,8 @@ for blk, d in BLOCKS.items():
             if p["at"] != at: bad.append(f"{n} 该摆在 {blk} 里 {at}，sand_new.json 写的是 {p['at']}")
             if take(ji.thing(k), blk, f"props/{n}", ji.PIECE[k]["大小"]): lit.append(n)
     print(f"{blk}：地面 {'、'.join(got) or '没有'}（还是旧的：{'、'.join(n for n in layers if n not in got) or '没有'}），小物件 {len(lit)}/{len(props)}" + (f"，还是旧的：{'、'.join(n for n in props if n not in lit)}" if len(lit) < len(props) else ""))
+    for n in props:                                  # 云/ 里没有原稿的（粮水铺那三口缸）：平常那张留着，照着光的也留着
+        if (OUT / blk / f"props/{n}.png") in keep and n not in lit and (OUT / blk / f"props/{n}_光.png").exists(): keep.add(OUT / blk / f"props/{n}_光.png")
     for n in lit:                                    # 照着光的那张要和平常那张轮廓一样，盖上去才严实
         a, b = thing(n + "_光"), OUT / blk / f"props/{n}.png"
         if a.exists() and take(a, blk, f"props/{n}_光", Image.open(b).size) and Image.open(a).convert("RGBA").getchannel("A").tobytes() != Image.open(b).convert("RGBA").getchannel("A").tobytes(): bad.append(f"{n}_光 和 {n} 的轮廓不一样")

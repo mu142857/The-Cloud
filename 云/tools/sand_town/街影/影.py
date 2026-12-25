@@ -40,13 +40,16 @@ def 已有影(T,a,平):
     R_,B_=a[...,0].astype(float),a[...,2].astype(float); m=平&~格石(T,平.shape)&(a[...,:3].mean(-1)<118)&((R_-B_)<R_*.46); q=Image.fromarray(m)
     q=q.filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(5)); k=np.array(q)&平; 灰=平&~格石(T,平.shape)&((R_-B_)<R_*.50)&(a[...,:3].mean(-1)<150)
     近=np.array(Image.fromarray(k).filter(ImageFilter.MaxFilter(7))); return k|近&灰
-def 分宽窄(已,平):
-    """细的是柱子的影子，换成新颜色；宽的是石墩的，整片只往暖里带一点，明暗不动"""
-    def f(q,n,o):
-        i=Image.fromarray(q); r=n//2                                  # 大方块拆成几次小的，结果一样、快得多
-        while r: k=min(r,3); i=i.filter(o(2*k+1)); r-=k
-        return np.array(i)
-    补=f(f(已,15,ImageFilter.MaxFilter),15,ImageFilter.MinFilter); 芯=f(f(补,17,ImageFilter.MinFilter),25,ImageFilter.MaxFilter); 宽=f(f(补&芯,31,ImageFilter.MaxFilter),31,ImageFilter.MinFilter)&平; return 已&~宽,宽
+def 数框(q,n):
+    """每个像素周围 n×n 里有几格是真的"""
+    r=n//2; c=np.pad(np.pad(q.astype(np.int32),r).cumsum(0).cumsum(1),((1,0),(1,0))); return c[n:,n:]-c[:-n,n:]-c[n:,:-n]+c[:-n,:-n]
+涨=lambda q,n: 数框(q,n)>0
+缩=lambda q,n: 数框(~q,n)==0
+def 分宽窄(已,平,亮):
+    """晒着的地上细细一条的是柱子的影子，换成新颜色；宽的是石墩的、夹在石墩影子里的小灰块，只往暖里带，明暗不动"""
+    补=缩(涨(已,15),15); 宽=涨(缩(补,17),25)&补; 宽=缩(涨(宽,31),31)&平; 旁=平&~已; n=np.maximum(数框(旁,41),1)
+    r=20; c=np.pad(np.pad(np.where(旁,亮,0).astype(np.float64),r).cumsum(0).cumsum(1),((1,0),(1,0))); 周=(c[41:,41:]-c[:-41,41:]-c[41:,:-41]+c[:-41,:-41])/n
+    return 已&~宽&(周>=115),宽|已&(周<115)
 def 块里的(T,形):
     """画死在块图里的棚子、柱子、木台阶也有影子。大片的石墩、墙不算（它们的影子地上早画了）"""
     M=np.zeros(形,bool)
@@ -160,7 +163,7 @@ def 算(cam,段):
     """→ (白天颜色的影子图, 分档, 平地, 原来就画着的影子)。地面一律取白天的，东西取那个时段的"""
     T=开(*cam,'noon'); 底,件,人,_=录(T); a,平,深,脚=地面(T,底)
     if 段!='noon': T=开(*cam,段); _,件,人,_=录(T)
-    S=收碎(死影(T,a,平,深,脚,件,段),平); 已=已有影(T,a,平); 细,宽=分宽窄(已,平); 细&=~np.array(Image.fromarray(宽).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MaxFilter(5))); S[宽]=0; S[细]=2; P=压(a,S,深,格石(T,S.shape),细); 宽&=a[...,3]>0; l=a[...,:3].mean(-1)[宽]; 暖=np.stack([np.interp(l,土坡[:,0],土坡[:,i]) for i in (1,2,3)],-1); 暖*=(l/np.maximum(暖.mean(-1),1))[:,None]; P[宽,:3]=np.clip(np.round(a[宽,:3]*.5+暖*.5),0,255); P[宽,3]=255; return T,P,S,平,(已|宽)&平
+    S=收碎(死影(T,a,平,深,脚,件,段),平); 已=已有影(T,a,平); 细,宽=分宽窄(已,平,a[...,:3].mean(-1)); 细&=~涨(宽,23); S[宽]=0; S[细]=2; P=压(a,S,深,格石(T,S.shape),细); 宽&=a[...,3]>0; l=a[...,:3].mean(-1)[宽]; 暖=np.stack([np.interp(l,土坡[:,0],土坡[:,i]) for i in (1,2,3)],-1); 暖*=(l/np.maximum(暖.mean(-1),1))[:,None]; P[宽,:3]=np.clip(np.round(a[宽,:3]*.25+暖*.75),0,255); P[宽,3]=255; return T,P,S,平,(已|宽)&平
 def 拼(段,屏):
     """照 影.json 的挂法摆好，人影也铺上，裁几屏出来：[(没有影子, 有影子)]。一次拼整条街，屏 = [(x, y)]；人影照每一屏自己的太阳算"""
     T=开(*屏[0],段); _,_,人,原=录(T); H,W=原.height,原.width; 平=np.zeros((H,W),bool); 遮=平.copy(); 块={b['id']:b for b in T.B}

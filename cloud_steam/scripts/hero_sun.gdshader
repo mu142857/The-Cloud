@@ -22,6 +22,7 @@ varying vec4 tint;
 varying flat vec2 origin;
 varying flat float soft;
 varying flat float covered;
+varying flat float shed;                      // 头上有棚几成：亮边和帽顶的天光跟着暗，最暗剩三成
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy - home;
@@ -29,6 +30,7 @@ void vertex() {
 	vec2 m = origin + vec2(cell.x * 0.5, mid_y);
 	soft = light_at(m + clamp((sun - m) * 0.05, vec2(-7.0, -5.0), vec2(7.0, 0.0))).b;
 	covered = cover(origin + vec2(cell.x * 0.5, cell.w));
+	shed = shed_at(origin + vec2(cell.x * 0.5, cell.w));
 	tint = COLOR;
 }
 
@@ -74,10 +76,11 @@ void fragment() {
 		c.rgb = to_rgb(mix(a, b, k)) * l;
 		bool rim = rim_px && !deep && facing > 0.45 && up > 1.0;
 		bool bright_rim = rim && up > head && facing > 0.8;
-		if (top && !deep && n.y < -0.72 && up > 14.0) c.rgb = mix(c.rgb, vec3(0.8863, 0.6588, 0.5020) * l, 0.5);
+		if (top && !deep && n.y < -0.72 && up > 14.0) c.rgb = mix(c.rgb, vec3(0.8863, 0.6588, 0.5020) * l, 0.5 - 0.35 * shed);
 		if (rim) {
 			float g = bright_rim ? 1.0 : 0.8;
 			if (hid || street) g = 0.55 * g + 0.2;
+			g *= 1.0 - 0.7 * shed;
 			c.rgb = mix(c.rgb, hid ? edge_dull : street ? mix(edge_dull, edge, 0.6) : bright_rim ? edge_top : edge, g);
 		} else if (rim_px && !hid && !street && facing < -0.6 && up > head * 0.6) c.rgb = mix(c.rgb, edge_under, 0.3);
 	}

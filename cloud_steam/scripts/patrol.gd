@@ -3,6 +3,9 @@ extends Node2D
 ##   rest  休息：不动，大部分时间闭眼，隔一阵抬头看几秒；抬头前有预兆（醒的点点，视线一点点伸出来）
 ##   pace  踱步：两点之间来回，走到头停一下再转身
 ##   guard 站岗：不走，左右转头看；转头前停顿一下（视线一闪一闪）
+##   tally 数缸（大个）：站着回头看一会儿 → 走到第一口缸 → 摸缸、数绳结（图里那几格没有眼睛，看不见人）→ 耳朵先动 → 直起腰 → 下一口，数完回头重来。
+##         stops 站哪几处，手在脚底往前 hand 格。她变成缸混在里头，他也停下来摸一把；数出来多一口，愣一下，走回去重数。
+##         wise = 被偷过（grain_shop.gd 写）：每次直起腰先回头看一眼。摸到的要是她本人，一样会发觉
 ## 三种人看见没伪装的她以后都一样：
 ##   愣一下（NOTICE，react 秒，离开视线就慢慢忘掉）→「!」认出来（ALERT）→ 追（CHASING）→ 追上发 caught，自己愣住（STUNNED）
 ##   躲好了 / 跑远了 →「?」站着找一下（SEARCH）→ 走回自己的地方（BACK），接着做原来的事
@@ -18,8 +21,9 @@ const RED := Color8(206, 50, 48)            # 认出来了
 
 enum { CALM, NOTICE, ALERT, CHASING, SEARCH, BACK, STUNNED }
 ## 平静时在做哪一步
-enum { SLEEP, STIR, WATCH, WALK, PAUSE, AFTER, HOLD, PRE, TURN }
-const FIRST := {"rest": SLEEP, "pace": WALK, "guard": HOLD}
+enum { SLEEP, STIR, WATCH, WALK, PAUSE, AFTER, HOLD, PRE, TURN, TO_JAR, ABOUT, TALLY, UP, PEEK, PUZZLE }
+const FIRST := {"rest": SLEEP, "pace": WALK, "guard": HOLD, "tally": HOLD}
+const LOOK_ROUND := 0.2                     # 回头、转回来各用多久
 
 var plain := false                          # 视线的点不变色（警察：起疑看动作，不看颜色）
 var player: CharacterBody2D
@@ -43,6 +47,9 @@ var _st := 0.0                              # 这一步（step）多久了
 var _clock := 0.0
 var _easing := ""                           # 刚走回来正坐下去（settle）/ 看完了正睡过去（doze），头半秒放这个
 var _after := CALM                          # 起疑消了回到哪个 state
+var wise := false                           # 数缸的：被偷过一回了
+var _goal := 0.0                            # 数缸的：这一口站在哪
+var _count := 0                             # 这一遍数了几口
 
 func setup(spec: Dictionary, rules: Dictionary) -> void:
 	kind = str(spec.kind)
@@ -53,6 +60,7 @@ func setup(spec: Dictionary, rules: Dictionary) -> void:
 	facing = int(spec.get("facing", 1))
 	_post_facing = facing
 	_x = float(spec.at)
+	_goal = _x
 	step = FIRST[kind]
 	look = LOOK.new()
 	look.load_who(str(spec.who))
@@ -82,7 +90,11 @@ func _same_room() -> bool:
 	return not room_fn.is_valid() or bool(room_fn.call())
 
 func _sees() -> bool:
-	return not player.look.disguised() and in_sight(player.position)
+	return not player.look.disguised() and (in_sight(player.position) or _touches())
+
+## 数缸的：手正好摸在她身上
+func _touches() -> bool:
+	return state == CALM and step == TALLY and _same_room() and absf(player.position.y - position.y) < float(rule.tall) and absf(player.position.x - _x - float(rule.hand) * facing) < 9.0
 
 # ---------------------------------------------------------------- 每个物理帧
 func _go(s: int) -> void:
@@ -101,13 +113,14 @@ func _physics_process(dt: float) -> void:
 	look.play(_pose(speed), facing, dt, "_up" if _after != CALM else "_back" if turned and state == CALM else "")
 	queue_redraw()
 
-const SAVED := ["state", "step", "facing", "turned", "sus", "_post_facing", "_x", "_t", "_st", "_clock", "_after"]
+const SAVED := ["state", "step", "facing", "turned", "sus", "_post_facing", "_x", "_t", "_st", "_clock", "_after", "_goal", "_count"]
 var _skipping := false
 
 ## 她绕了一整圈被挪回去：他也跟着挪，两个人还是隔那么远
 func shift(dx: float) -> void:
 	_x += dx
 	home += Vector2(dx, dx)
+	_goal += dx
 	bounds += Vector2(dx, dx)
 
 ## 走远了人会下场，回来时接着：snapshot 记下，restore 放回去再往前推 away 秒（people.gd 用）。
@@ -186,12 +199,14 @@ func _think(dt: float, seen: bool) -> float:
 func _calm_down() -> void:
 	_go(_after)
 	if _after == CALM and kind != "pace": facing = _post_facing
+	if step in [TALLY, ABOUT]: _st = 0.0                      # 动作从头放，这一步也从头算
 
 func _stand() -> void:
 	position = Vector2(roundf(_x), roundf(float(ground_fn.call(_x))) + 1)
 
 func _calm(dt: float) -> float:
 	_st += dt
+	if kind == "tally": return _tally(dt)
 	match step:
 		SLEEP: if _st >= float(rule.sleep): _next(STIR)
 		STIR: if _st >= float(rule.stir): _next(WATCH)
@@ -212,6 +227,71 @@ func _calm(dt: float) -> float:
 				_next(AFTER if kind == "pace" else HOLD)
 	return 0.0
 
+# ---------------------------------------------------------------- 数缸
+func _tally(dt: float) -> float:
+	match step:
+		HOLD:
+			if _st >= float(rule.hold): _again()
+		TO_JAR:
+			var d := _goal - _x
+			if absf(d) <= maxf(float(rule.walk) * dt, 0.5):
+				_x = _goal
+				_next(TALLY if facing > 0 else ABOUT)
+			elif d * facing < 0.0: _next(ABOUT)
+			else: return float(rule.walk)
+		ABOUT:
+			if _st >= look.length("about") - 0.001:
+				facing = -facing                              # 图的最后一格已经朝着那边
+				_post_facing = facing
+				_next(TO_JAR)
+		TALLY:
+			if _st >= look.length("count") - 0.001:
+				_count += 1
+				_next(UP)
+		UP:
+			if _st >= float(rule.up):
+				if wise: _next(PEEK)
+				else: _on()
+		PEEK:
+			if _st >= float(rule.peek): _on()
+		PUZZLE:
+			if _st >= float(rule.puzzle): _again()
+	turned = step in [HOLD, PEEK]
+	return 0.0
+
+## 站哪几处，现在的世界坐标。world.json 里写的是块里的数，第一处就是 from，所以按离左头多远算（绕圈时 home 会跟着挪）
+func _stops() -> Array[float]:
+	var out: Array[float] = []
+	for v in rule.stops: out.append(home.x + float(v) - float(rule.stops[0]))
+	return out
+
+## 下一口：右边最近的那一处。没有了就是数完一遍
+func _on() -> void:
+	var spots := _stops()
+	var extra := _fifth()
+	if not is_nan(extra): spots.append(extra)
+	var next := INF
+	for v: float in spots: if v > _goal + 1.0: next = minf(next, v)
+	if next < INF:
+		_goal = next
+		_next(TO_JAR)
+	else: _next(PUZZLE if _count > _stops().size() else HOLD)
+
+func _again() -> void:
+	_count = 0
+	_goal = _stops()[0]
+	_next(TO_JAR)
+
+## 她变成缸混在这一排里：该站在哪摸她。没有就是 NAN。和真的缸叠在一起的不算多一口
+func _fifth() -> float:
+	if not player.look.disguised() or not _same_room() or absf(player.position.y - position.y) > float(rule.tall): return NAN
+	var was: Variant = player.look.get("last")
+	if not was is Dictionary or not str((was as Dictionary).get("id", "")).contains("缸"): return NAN
+	var at := player.position.x - float(rule.hand)
+	if at < home.x + 10.0 or at > home.y: return NAN
+	for v: float in _stops(): if absf(v - at) < 10.0: return NAN
+	return roundf(at)
+
 func _pose(speed: float) -> String:
 	match state:
 		NOTICE: return "notice"
@@ -227,6 +307,11 @@ func _pose(speed: float) -> String:
 		PAUSE: return "pause"
 		PRE: return "pre"
 		TURN: return "turn"
+		HOLD, PEEK:
+			if kind == "tally" and (_st < LOOK_ROUND or _st > float(rule.hold if step == HOLD else rule.peek) - LOOK_ROUND): return "turn"
+		ABOUT: return "about"
+		TALLY: return "count"
+		PUZZLE: return "notice"
 	return "walk" if speed > 0.0 else "idle"
 
 # ---------------------------------------------------------------- 画
@@ -246,6 +331,7 @@ func list_dots() -> void:
 		SEARCH, STUNNED: _mark("?", INK)
 		CALM:
 			if step == SLEEP and fmod(_clock, 2.0) < 1.3: _mark("z", INK)
+			elif step == PUZZLE: _mark("?", INK)
 			elif step == STIR: _mark(".".repeat(1 + mini(2, int(_st / float(rule.stir) * 3.0))), INK)
 
 ## 视线能伸多远（0～1），多明显（0～1）

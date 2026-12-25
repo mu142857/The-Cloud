@@ -102,6 +102,7 @@ def backdrop(im):
         t = Image.open(ROOT / l["pic"][6:]).convert("RGBA")
         if faded(l) < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * faded(l))))
         cx, cy = (CAM[0] - ground["x"], CAM[1] - ground["y"] - ROOM.get("drop", 0)) if DEEP else CAM      # 暗渠那间：从它自己的左上角算，街面低几像素（scripts/area.gd 的 _sync_backdrop）
+        if SHOT: cx = min(max(cx, f["reach"][0]), f["reach"][1])                          # 左右也夹住，和 scripts/backdrop.gd 的 sync 一样：不夹的话世界东头远坡会断一截
         a, b = f["reach"][2:]; cy = min(max(cy, a), b) if DEEP else min(max(cy + rise(cx), a), b) if SHOT and NEW else cy
         if TINT and NEW: t = dim(t, [.96, .74, .66] if l["speed"][0] < .3 else [.94, .7, .62])
         x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]) + lean(l["name"]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])

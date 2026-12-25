@@ -657,6 +657,7 @@ var _idle := 0.0
 var _eyes := []                     # 明暗：人前面一片，人和门帘后面一片，共用一份材质
 var _rim := {}                       # 两头的厚边：inner 西口 x 0 往里、outer 西口往外（跟着外崖反着淡）、east 东口。盖住地和小东西，在人和门帘后面
 var _facade: Dictionary
+var _shade: Sprite2D                 # 外崖背后的一张黑崖：外崖先淡进黑里，黑再散开露出洞里的石头，不会两样各露一半叠成重影
 
 func _foot() -> Vector2:
 	return main.player.position - at
@@ -715,9 +716,12 @@ func _tick_veil(dt: float) -> void:
 	peek = move_toward(peek, 1.0 if _idle > float(spec.peek.after) else 0.0, dt / 0.6)
 
 func _show_veil() -> void:
-	var shown := smoothstep(0.0, 1.0, face)
+	var shown := smoothstep(0.55, 1.0, face)          # 往里走：前半段淡崖，后半段散黑；往外走倒过来
 	_put(_facade, face > 0.0 and _view().intersects(_facade.zone))
-	_facade.node.modulate.a = shown            # 只淡不暗：暗了就和旁边的路对不上，x 0 上露一条竖边
+	_shade.visible = _facade.on
+	_shade.texture = _facade.node.texture
+	_shade.self_modulate.a = smoothstep(0.0, 0.55, face)
+	_facade.node.self_modulate.a = shown       # 只淡不暗：暗了就和旁边的路对不上，x 0 上露一条竖边
 	var f := _foot()
 	var w := _band(f.y)
 	var see := _view().intersects(Rect2(mouth.view[0], mouth.view[1], mouth.view[2], mouth.view[3]))
@@ -762,6 +766,15 @@ func _draw_side(d: Node2D, line: PackedVector2Array, x: float, c: Color) -> void
 	d.draw_colored_polygon(pts, c)
 
 func _build_mouth() -> void:
+	_shade = Sprite2D.new()              # 最先摆，在里那半厚边的后面：厚边一直实着，黑不盖它
+	_shade.name = "黑崖"
+	_shade.centered = false
+	_shade.position = area.v(spec.facade.at)
+	_shade.z_index = _z_at(spec.facade.z)
+	_shade.region_enabled = true         # 只要路面以上的石壁。路不经过黑，不然洞口里外的路一亮一黑，x 0 上又是一条竖边
+	_shade.region_rect = Rect2(0, 0, spec.facade.size[0], mouth.floor - spec.facade.at[1])
+	_shade.self_modulate = Color(0.055, 0.035, 0.026)
+	root.add_child(_shade)
 	_rim["inner"] = _pic(spec.rim.inner, _z_at(spec.rim.inner.z))      # 先摆的在后面：里那半一直实着，外崖淡掉就露出来
 	_facade = _pic(spec.facade, _z_at(spec.facade.z))
 	for side in ["outer", "east"]: _rim[side] = _pic(spec.rim[side], _z_at(spec.rim[side].z))

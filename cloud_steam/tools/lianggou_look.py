@@ -2,7 +2,7 @@
 """不开 Godot 看一屏凉沟，和 scripts/lianggou.gd、stream.gd、town.gd 一样算：
   python3 -B tools/lianggou_look.py 文件.png x y [--脚 x y] [--开] [--拍 N] [--筐 N] [--掀 0~1] [--崖 0~1] [--屋 名字] [--秒 N] [--镇]
 x y = 镜头左上角，沟坐标（镇上的坐标减 5440、加 3445）。--脚 = 章鱼站在哪；--开 = 闸开了；--拍 = 开闸第几拍；--筐 = 吊篮离齐平多远（不写 = 停在底下，看不见）；--没吊篮 = 架子也不画；--没外头 = 口子外头不画；
---掀 = 眼睛习惯了外头的亮几成（不写 = 全习惯）；--崖 = 洞外头的崖盖几成（不写 = 不盖）；--跟 = 镜头照游戏里跟着 --脚 走，前面的 x y 不算；--镇 = 后面垫上暗渠、集市和天（慢，要拼整张）。没画到的地方是洋红。
+--掀 = 眼睛习惯了外头的亮几成（不写 = 全习惯）；--崖 = 洞外头的崖还剩几成（1 全在、0 没了；不写 = 0。和 lianggou.gd 的 face 一样：1～0.55 淡崖，0.55～0 散黑）；--跟 = 镜头照游戏里跟着 --脚 走，前面的 x y 不算；--镇 = 后面垫上暗渠、集市和天（慢，要拼整张）。没画到的地方是洋红。
 --晚 几成 = 傍晚（1 = 全变过去）。数读 data/maps/sand_lg_dusk.json，算法和 lianggou.gd 的 dusk() 一样，只算凉沟自己的，--镇 垫的那层还是白天"""
 import json, math, subprocess, sys, tempfile
 from pathlib import Path
@@ -72,8 +72,10 @@ def cell(ms, n, t):
         t -= ms[k]
         if t < 0: return k
 def person():
-    J = json.loads((ROOT / "art/octo/octo.json").read_text()); (w, h), (ax, ay) = J["frame"], J["anchor"]
-    im = Image.open(ROOT / "art/octo/octo.png").convert("RGBA").crop((0, 0, w, h)); return dye(im, "近") if night else im, ax, ay
+    """穿大衣的主角，站在平地上，朝东。画法就是样板那套（云/art/sand_town/主角/_design/hero_sim.py）"""
+    d = str(ROOT / "../云/art/sand_town/主角/_design"); sys.dont_write_bytecode = True; d in sys.path or sys.path.insert(0, d)
+    import hero_sim as S
+    h = S.Hero(lambda x, y: y >= 1, 0, 0, 1); [h.step(1 / 60) for _ in range(60)]; im = Image.fromarray(np.array(h.paint(.1))).convert("RGBA"); return dye(im, "近") if night else im, S.CO[0], S.CO[1]
 WALK = {b["id"]: (json.loads((ROOT / "art/areas" / b["id"] / "walk.json").read_text()), [b["at"][0] - AT[0], b["at"][1] - AT[1]]) for b in B["blocks"]}
 
 def gust(a, c, x0, t):
@@ -202,11 +204,13 @@ def shot():
         if room or any(k in q and not q[k][0] <= v <= q[k][1] for k, v in (("cam_x", CX), ("cam_y", CY))): continue
         k = smooth(*q["edge"], CX) if "edge" in q else 1
         if k: item(q, zz(q["z"]) if "z" in q else 500, ref=q["ref"], a=k)
+    shown = smooth(.55, 1, face)
     if face:
-        q = load(G["facade"]["pic"]); add(308, lambda im: put(im, q, G["facade"]["at"][0] - CX, G["facade"]["at"][1] - CY, face))
+        q = load(G["facade"]["pic"]); black = np.array(q); black[..., :3] = black[..., :3] * [.055, .035, .026]; black = black[:MOUTH["floor"] - G["facade"]["at"][1]]; black = Image.fromarray(black)
+        for z, t, k in ((307.8, black, smooth(0, .55, face)), (308, q, shown)): add(z, lambda im, t=t, k=k: put(im, t, G["facade"]["at"][0] - CX, G["facade"]["at"][1] - CY, k))
     def eyes(im, front):
         """scripts/cave_eyes.gdshader"""
-        w = band(foot[1]) if foot else 1; inside, deep, k = (1 - face) * w, (smooth(MOUTH["x"], MOUTH["deep"], foot[0]) if foot else 1) * w, smooth(0, 1, out); dazed, shut, day = (1 - k) * w, k * w, 1 - night
+        w = band(foot[1]) if foot else 1; inside, deep, k = (1 - shown) * w, (smooth(MOUTH["x"], MOUTH["deep"], foot[0]) if foot else 1) * w, smooth(0, 1, out); dazed, shut, day = (1 - k) * w, k * w, 1 - night
         ss = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); st = lambda v: np.floor(np.clip(v, 0, 1) * 14 + .5) / 14
         py, px = np.mgrid[0:270, 0:480] + .5; px, py = px + CX, py + CY; q = np.sin(np.floor(py / 3) * 12.9898) * 43758.5453; x = px + (q - np.floor(q)) * 4 - 2
         edge_at = lambda rows, i: np.interp(py, [r[0] for r in rows], [r[i] for r in rows]); o = wo = px < edge_at(MOUTH["west"], 3)
@@ -216,7 +220,7 @@ def shot():
         m = px < 700; dark, light = np.where(m, d1, d2), np.where(m[..., None], 0, l2); keep = (py >= MOUTH["view"][1]) & (py < MOUTH["view"][1] + MOUTH["view"][3]) & (np.where(m, wo, px >= MOUTH["split"]) if front else np.where(m, ~wo, px < MOUTH["split"]))
         c = np.array(im).astype(float); c[..., :3] = np.where(keep[..., None], np.clip(light * 255 + c[..., :3] * (1 - dark[..., None]), 0, 255), c[..., :3]); im.paste(Image.fromarray(np.round(c).astype(np.uint8)))
     rim = lambda k, a=1: (lambda im: put(im, dye(load(G["rim"][k]["pic"]), "近") if night else load(G["rim"][k]["pic"]), G["rim"][k]["at"][0] - CX, G["rim"][k]["at"][1] - CY, a))
-    if face < 1 and CX < 60: add(308, rim("outer", 1 - face)); add(307.9, rim("inner"))
+    if face < 1 and CX < 60: add(308, rim("outer", 1 - shown)); add(307.9, rim("inner"))
     if MOUTH["stop"] - 80 < CX < MOUTH["open"]: add(308, rim("east"))
     if CX < MOUTH["open"] and (not foot or band(foot[1])): add(308, lambda im: eyes(im, False)); add(501, lambda im: eyes(im, True))
     im = Image.new("RGBA", (480, 270), (255, 0, 255, 255))

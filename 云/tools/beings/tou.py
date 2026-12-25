@@ -978,7 +978,7 @@ ONI = ramp(70, .034, [.42, .55, .67, .77, .86, .93], 34); PAP = ramp(50, .078, [
 RTF = ramp(10, .040, [.27, .35, .43, .51], 20)       # 远的那条腿、那只手：压暗一档
 def cong(p=None):
     """c = 球根正中，lean = 往后仰几度。手、脚的位置是桥那边定好的，绳子对着它，别挪。脚底往前 0 = 镇坐标 7861"""
-    p = {**dict(c=(36, 51), lean=26, hands=((47, 49), (55, 48)), elbows=None, feet=((44, 63, 0), (52, 63, 0)), hip=((5, 8.6), (8, 7)), knee=((48, 56), (53, 54.6)), grip='攥', shut=0, up=0, sway=0, sit=0, mouth=0, perk=0, brow=0, look=0), **(p or {})}
+    p = {**dict(c=(36, 51), lean=26, hands=((47, 49), (55, 48)), elbows=None, feet=((44, 63, 0), (52, 63, 0)), hip=((5, 8.6), (8, 7)), knee=((48, 56), (53, 54.6)), grip='攥', shut=0, up=0, sway=0, sit=0, mouth=0, perk=0, brow=0, look=0, stub=0), **(p or {})}
     L = []; ly = lambda: S(80, 68); (cx, cy), le, w = p['c'], p['lean'], p['sway']; an = np.radians(-le); u = p['up']
     def xy(x, y): return cx+x*np.cos(an)-y*np.sin(an), cy+x*np.sin(an)+y*np.cos(an)
     def t(q): return ' '.join('%.2f,%.2f' % xy(z[0], z[1])+(',%.2f' % z[2] if len(z) > 2 else '') for z in q)
@@ -1009,6 +1009,7 @@ def cong(p=None):
         return s
     def s_poly(c, r): return ' '.join(f'{x-r:.2f},{y-r*.4:.2f}' for x, y in c[::4])+' '+' '.join(f'{x+r:.2f},{y+r*.4:.2f}' for x, y in c[::-4])
     L += [leaf(-1.4, 19, -30, -34, 1.5, '枯', SCA[:5]), leaf(1.4, 20, 14, 26, 1.5, '', SCA[:5]), leaf(.4, 23, -4, 8, 1.2, '花', SCA[:5])]
+    if p['stub']: s = ly(); x, y = p['hands'][1]; q = f'{x-2},{y+.6},.9 {x+3.6},{y-.4},.9 {x+8},{y+2.4},.8 {x+11},{y+6.4},.7'; M = lm(s, q, ROPE[1:], 1); s.line(M, f'{x+1},{y-.4} {x+4},{y-.6} {x+7.6},{y+1.8}', ROPE[-1]); L.append(s)      # 手里还剩半截绳尾，正在抽走
     L += [leg(1, RTF), armof(1, (6, -1.4), RTF)]
     # 球根：下半鼓，脖子收得细，一道一道的筋从脖子拉到根
     s = ly(); M = v(s, t([(-2.6, -13), (-4.6, -9.4), (-9, -5), (-11.4, .6), (-10.4, 6), (-5.6, 10.4), (0, 11.4), (5.6, 10.2), (10.2, 6), (11, .6), (8.8, -5), (4.6, -9.4), (2.6, -13)]), ONI, 10, bias=.02)
@@ -1056,7 +1057,7 @@ CONG = [ # 0 拽着　1 桥要拖他　2 被拖过去　3 往回坐　4 坐到�
     # 7 愣住　8 葱叶全竖起来，抬头看　9 落回去一点　10 眨一下
     mix(PU[0], SE, .4, shut=3, perk=-.25, hands=PU[0]['hands']), {**SE, 'perk': 1.15, 'up': 2.6}, SE, {**SE, 'shut': 1, 'brow': .6, 'perk': .8},
     # 11 手一松　12 往后倒　13 坐到地上，脚翘起来　14 弹一下　15 脚落下
-    LG[0], mix(LG[0], LG[1], .5, sway=-14, grip='张', shut=3, c=(32, 52), elbows=((37, 53), (45, 51))), LG[1], mix(LG[1], LG[2], .3, sway=-12, shut=1, perk=.2), mix(LG[1], LG[2], .75, sway=6, shut=0),
+    LG[0], mix(LG[0], LG[1], .5, sway=-14, grip='张', shut=3, c=(32, 52), elbows=((37, 53), (45, 51)), stub=1), LG[1], mix(LG[1], LG[2], .3, sway=-12, shut=1, perk=.2), mix(LG[1], LG[2], .75, sway=6, shut=0),
     # 16 抬头看桥　17 疙瘩卡住，一缩　18 缩着往上瞄　19 松口气
     LG[2], {**LG[2], 'c': (33, 52), 'up': -1, 'shut': 1, 'brow': -1, 'perk': 1.1, 'mouth': 0, 'lean': 18}, {**LG[2], 'c': (33, 52), 'up': 1, 'shut': 4, 'perk': .8, 'mouth': 0, 'lean': 18}, {**LG[2], 'mouth': 0, 'shut': 1, 'brow': 0, 'up': .6, 'sway': -2},
     # 20 往前倾，撑腿　21 站起来一半　22 站直　23 24 拍屁股上的土

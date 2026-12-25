@@ -870,7 +870,7 @@ func curl(k: float) -> void:
 			if on and l.i not in [1, 4]:                       # 躲在绳子上：前后四条伸出去绕着绳子，剩下两条盘着身子
 				var x := px + float(ROPE_AT[l.i]) * facing * 0.86
 				var end := Vector2(x, floor_at(x) - 1.0) - Vector2(px, py + gy)
-				p = Vector2(signf(end.x) * 4.0, -8.0).bezier_interpolate(Vector2(end.x * 0.55, -13.0), Vector2(end.x * 1.05, minf(end.y - 9.0, -5.0)), end, u)
+				p = Vector2(signf(end.x) * 4.0, -8.0).bezier_interpolate(Vector2(end.x * 0.55 if l.far else signf(end.x) * 15.0, -13.0), Vector2(end.x * 1.05 if l.far else signf(end.x) * 20.0, minf(end.y - 9.0, -5.0)), end, u)
 				p.x *= facing
 			l.nodes[j] = l.old[j].lerp(Vector2(px + p.x * facing, py + gy + p.y), t) - Vector2(0.0, sin(t * PI) * u * (2.0 if l.far else 3.5))
 		l.tip = l.nodes[N - 1]

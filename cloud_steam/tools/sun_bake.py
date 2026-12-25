@@ -43,10 +43,10 @@ def beam(q):
     if "只" in q: u, v, k, l = q["只"]; b = np.zeros_like(a); z = np.s_[max(v - Y, 0):v - Y + l, max(u - X, 0):u - X + k]; b[z] = a[z]; a = b
     return a
 def shed(s, b):
-    """「棚」：头上有遮的那几列，整列填满，两边抹开 24 格"""
+    """「棚」：头上有遮的那几列，整列填满，两边抹开 44 格：她跑过去正好 0.3 秒"""
     k = np.zeros(b[2])
     for q in s.get("棚", []): k = np.maximum(k, shape(q, b).any(0))
-    k = np.convolve(np.pad(k, 12, "edge"), np.ones(25) / 25, "valid"); return np.broadcast_to((k * 255).round().astype(np.uint8), (b[3], b[2]))
+    k = np.convolve(np.pad(k, 22, "edge"), np.ones(45) / 45, "valid"); return np.broadcast_to((k * 255).round().astype(np.uint8), (b[3], b[2]))
 def block(s):
     """返回 遮罩图、光的图（没有就是 None）、光的框"""
     b = s["框"]; x, y, w, h = b; r = np.full((h, w), (0, 110, 255)[s.get("底", 0)], np.uint8); g = np.zeros((h, w), np.uint8); f = np.zeros((h, w), np.uint8); L = np.zeros((h, w, 4), np.uint8)

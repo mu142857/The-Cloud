@@ -10,6 +10,10 @@ def 收(L):
     return 出, int(w), int(h)
 听下 = lambda t: dict(k=0., 相=t * 20 / 7, 抖=.016, 偏=5 * math.sin(2 * math.pi * t / 3.5), 气=math.sin(2 * math.pi * t / 3.5), 波=t / 3.5)
 听上 = lambda t: dict(k=2., 相=t / 1.8 * 5, 抖=.018, 偏=6 * math.sin(2 * math.pi * t / 1.8), 探=4, 气=math.sin(2 * math.pi * t / 1.8), 波=t / 1.8, 张=1., 直=1.)
+def 收拢(u):      # 花瓣从张着的收回来，接 演(6.4)
+    a, b = 听上(0.), 演(6.4); q = {**b}
+    for k in ('k', '偏', '探', '气', '张', '直'): q[k] = a.get(k, 0.) + (b.get(k, 0.) - a.get(k, 0.)) * u * u * (3 - 2 * u)
+    return q
 def 梯板():
     f = STEAM / 'art/newlook/areas/sand_lg_yao/main.png'; a = np.array(Image.open(f).convert('RGBA')); L = []
     for i in range(13):
@@ -33,7 +37,7 @@ def 组们():
     G['听见_朝下'] = ([板(演(1.7 + i / 10)) for i in range(14)], dict(循环=False, 用='响了一声：猛地探过去，等第二声，没有，缩回来。完了接 听_朝下'))
     G['转上去'] = ([板(演(3.5 + i / 10)) for i in range(11)], dict(循环=False, 用='接 听_朝下，完了接 听_朝上'))
     G['听_朝上'] = ([板(听上(i / 10)) for i in range(18)], dict(循环=True, 用='朝上听姥姥家，花瓣张着。这时候她在下头走，它听不见'))
-    G['转下来'] = ([板(演(6.4 + i / 10)) for i in range(7)], dict(循环=False, 用='接 听_朝上，完了接 听_朝下'))
+    G['转下来'] = ([板(收拢(i / 4)) for i in (1, 2, 3)] + [板(演(6.4 + i / 10)) for i in range(7)], dict(循环=False, 用='接 听_朝上，前 3 格收花瓣；完了接 听_朝下。吼_朝上 完了从第 3 格接'))
     for n, 上 in (('朝下', False), ('朝上', True)):
         G['吼_' + n] = ([板(吼_.吼(i / 10, 上)) for i in range(32)], dict(循环=False, 几件事={'探过去': 0, '开始吸': 6, '张开、她被吹起来': 11, '风停、花瓣收': 22}, 用='第二声响了才吼。完了接 听_' + n))
         吼_.镜x = 1180 if 上 else 925; a = dict(k=2., 偏=60.) if 上 else {}
