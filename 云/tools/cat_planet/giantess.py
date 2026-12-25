@@ -162,8 +162,8 @@ def head(f, B, P):
     for ex, ey, w, h, tilt, tg in B['ears']:
         base = P(hx + ex, hy + ey)
         tip = (base[0] + tilt, base[1] - h)
-        f.poly([(base[0] - w, base[1] + 4), tip, (base[0] + w, base[1] + 4)], 'fur', tg, hz - 3, bulge=2.5, flow=(0, -1))
-        f.poly([(base[0] - w + 2.4, base[1] + 4), (tip[0] + .2, tip[1] + 3.4), (base[0] + w - 1.8, base[1] + 4)], 'pink', tg + '_in', hz - 2, flow=(0, -1))
+        f.poly([(base[0] - w, base[1] + 4), tip, (base[0] + w, base[1] + 4)], 'fur', tg, hz + B.get('ear_z', 7), bulge=2.5, flow=(0, -1))
+        f.poly([(base[0] - w + 3, base[1] + 4), (tip[0] + .2, tip[1] + 4.5), (base[0] + w - 2.6, base[1] + 4)], 'pink', tg + '_in', hz + B.get('ear_z', 7) + 3, flow=(0, -1))
     f.ell(P(hx, hy), ha, hb, 0, 'fur', 'head', hz, 1.15)
     for ch in B.get('cheeks', ()):
         f.ell(P(hx + ch[0], hy + ch[1]), ch[2], ch[3], ch[4], 'fur', 'cheek', hz + 4 + ch[5], .8, flow=(ch[6], 1))
@@ -534,11 +534,6 @@ def variant_a(B=None, coat='橘'):
     stripes(f, ('tail',), n=6)
     overalls_detail(f, B, m, bib, strap, 66, 13, 40)
     finish(f, B)
-    x, y = B['cx'] + B['head'][0] - 13, FLOOR - B['head'][1] - 13       # 耳朵根上一只小蝴蝶结
-    f.px([(x - 3, y - 2), (x - 3, y - 1), (x - 3, y), (x - 2, y - 2), (x - 2, y - 1), (x - 2, y), (x - 1, y - 1),
-          (x + 1, y - 1), (x + 2, y - 2), (x + 2, y - 1), (x + 2, y), (x + 3, y - 2), (x + 3, y - 1), (x + 3, y)], 'pink', 2)
-    f.px([(x, y - 1), (x - 3, y), (x + 3, y), (x - 2, y), (x + 2, y)], 'pink', 1)
-    f.px([(x, y - 1)], 'pink', 0)
     return f
 
 
