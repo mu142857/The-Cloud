@@ -135,7 +135,13 @@ def ground(c):
 
 
 # ---------------------------------------------------------------- 炮口
-def cannon(c):
+def cannon(c, part='all'):
+    """part：'all' 静态图用；'barrel' 只画会后坐的炮身（不让硬地切面挡）；'collar' 只画不动的钢座和栏杆。"""
+    if part != 'collar': _barrel(c, cut=(part == 'all'))
+    if part != 'barrel': _collar(c)
+
+
+def _barrel(c, cut=True):
     X, Y = c.XX, c.YY
     a_ = (X - MX) * UX + (Y - MY) * UY            # 沿炮身：0 在口上，往里是负的
     b_ = (X - MX) * NX + (Y - MY) * NY            # 横着：负 = 朝光（左上）
@@ -144,7 +150,8 @@ def cannon(c):
     # 地下：混凝土套筒
     slv = (np.abs(b_) < HW + 7) & below
     c.put(slv, CONCD, q(-1 + .8 * bnoise(X, Y, 9, 6, 51)) - 1. * (b_ > HW * .4) - 1. * ((a_.astype(int) % 13) == 0))
-    brl = (a_ < 0) & (np.abs(b_) < HW) & ~((Y >= G) & (Y <= G + 8))       # 硬地的切面挡在前面
+    brl = (a_ < 0) & (np.abs(b_) < HW)
+    if cut: brl &= ~((Y >= G) & (Y <= G + 8))                   # 硬地的切面挡在前面
     k = np.select([t < -.80, t < -.42, t < .12, t < .58], [1., 2., 0., -1.], -2.)
     k = k - 1. * spots(a_, b_, 34, 7, 52, .74) + 1. * ((cellrand(np.floor(a_ / 2), np.floor(b_ / 2), 53) < .03) & (t < .1))
     c.put(brl, STEEL, k)
@@ -198,6 +205,11 @@ def cannon(c):
     # 拴晾衣绳的那一圈麻绳
     rope = (a_ > -62) & (a_ < -58.6) & (np.abs(b_) < HW + 1)
     c.put(rope, ROPE, np.select([t < -.6, t < 0, t < .5], [1., 2., 0.], -2.) - 1. * ((np.floor(b_ + 100).astype(int) % 3) == 0))
+    c.add(brl & (Y > G - 14) & (Y <= G - 9), -1.)               # 钢座上沿压的影子
+
+
+def _collar(c):
+    X, Y = c.XX, c.YY
     # 出地面的地方：一圈钢座，黄黑警示条，四颗大螺栓
     col = c.rect(22, G - 9, 116, G - 1) | c.rect(18, G - 3, 120, G - 1)
     kc = np.where(Y == G - 9, 2., np.where(Y >= G - 2, -1., 0.)) - 1. * spots(X, Y, 9, 3, 56, .55)
@@ -206,8 +218,6 @@ def cannon(c):
     for x in (20, 46, 92, 117):
         c.put(c.rect(x, G - 4, x + 2, G - 3), IRON, 1); c.put(c.pts([(x + 2, G - 3)]), IRON, -2)
     c.cast(col, 0, -1, 0)
-    # 炮身压在钢座上的影子、炮身底下那一片地的影子
-    c.add(brl & (Y > G - 14) & (Y <= G - 9), -1.)
     # 栏杆：三根铁桩拉一条链子，中间一根被撞歪了
     for x, lean in ((6, 0), (150, 2)):
         c.put(c.line([(x, G - 1), (x + lean, G - 24)], 2), IRON, 1); c.put(c.rect(x - 2, G - 2, x + 3, G - 1), IRON, -1)
@@ -216,7 +226,6 @@ def cannon(c):
         for xx in range(xa, xb + 1):
             tt_ = (xx - xa) / max(1, xb - xa); yy = ya + (yb - ya) * tt_ + 5 * 4 * tt_ * (1 - tt_) * (xb - xa > 10)
             c.put(c.pts([(xx, yy)]), IRON, 1 if xx % 2 else -1)
-    return a_, b_, brl | ring
 
 
 def nest_and_mast(c):
@@ -391,7 +400,7 @@ def beacon_pole(c, x=398):
     return x, G - 126
 
 
-def laundry(c, p0, p1):
+def laundry(c, p0, p1, sh=0., fly=True):
     """从炮管拉到广播杆的晾衣绳。这一下的气浪把衣服全掀向右边。"""
     X, Y = c.XX, c.YY
     (x0, y0), (x1, y1) = p0, p1
@@ -401,7 +410,7 @@ def laundry(c, p0, p1):
     def hang(x, pts, mat, seed, k0=0., stripes=None, pegs=(0,)):
         """pts 是相对夹子的多边形，已经是被吹斜的样子。"""
         y = f(x)
-        m = c.poly([(x + px, y + py) for px, py in pts])
+        m = c.poly([(x + px + sh * py, y + py * (1. - .25 * max(0., sh))) for px, py in pts])
         k = q(k0 + 1.1 * wave(X * .8 - Y * .9, 5, seed) + .6 * relief(m, 4))
         c.put(m, mat, k)
         if stripes is not None: c.put(m & (((X + Y).astype(int) // 3) % 3 == 0), stripes, k)
@@ -421,6 +430,7 @@ def laundry(c, p0, p1):
     hang(380, [(0, 0), (3, 0), (6, 6), (9, 7), (8, 10), (3, 9)], CREAM, 116, pegs=(1,))
     # 一只夹子上什么都没有了：那件正飞在半空
     c.put(c.rect(391, f(391) - 1, 391, f(391) + 1), WOOD, 1)
+    if not fly: return
     m = c.poly([(438, G - 120), (448, G - 124), (451, G - 118), (458, G - 117), (454, G - 112), (444, G - 111)]); c.put(m, CREAM, q(1.0 * wave(X + Y, 4, 117)))
 
 
@@ -496,7 +506,7 @@ def stand(c):
     return tiers
 
 
-def kiosk(c):
+def kiosk(c, hop=True):
     """观礼台底下的小卖部：卖耳塞和热牛奶。按小个子的身高开的窗。"""
     X, Y = c.XX, c.YY
     x0, x1, yt = 598, 719, G - 70
@@ -545,6 +555,7 @@ def kiosk(c):
     for (sx, sy, sr) in ((px + 4, wy1 - 16, 3), (px + 7, wy1 - 21, 2), (px + 3, wy1 - 25, 2)):
         m = c.ell(sx - sr, sy - sr, sx + sr, sy + sr); c.tint(m & win, (245, 240, 228), .55)
     for i, (x, dy) in enumerate(((656, 0), (665, -6), (688, 0))):
+        if dy and not hop: continue
         cup = c.rect(x, wy1 - 5 + dy, x + 4, wy1 + dy); c.put(cup, WHITE, np.where(X == x, 1., np.where(X == x + 4, -2., 0.)))
         c.put(c.pts([(x + 5, wy1 - 3 + dy), (x + 5, wy1 - 2 + dy)]), WHITE, -1)
         c.put(c.rect(x + 1, wy1 - 5 + dy, x + 3, wy1 - 5 + dy), CREAM, 2)
@@ -598,28 +609,29 @@ def ground_shadows(c, extra=()):
     c.add(stone & above[None, :] & (Y == G), -1.)
 
 
-def build_main():
+def build_main(anim=False):
+    """anim=True：只画不动的东西（炮身、晾衣绳、烟、鸟、跳起来的杯子由 pk_anim.py 逐帧画）。"""
     c = Lay(MW, 270)
     ground(c)
-    cannon(c)
-    nest_and_mast(c)
+    if anim: cannon(c, 'collar')
+    else: cannon(c); nest_and_mast(c)
     telescope(c); bench(c)                                  # 记数牌 sign() 不用了：Lyu 不要场景里的便签和字
     end = beacon_pole(c)
-    c2 = Lay(MW, 270); stand(c2); kiosk(c2)                    # 整体右挪 SX
+    c2 = Lay(MW, 270); stand(c2); kiosk(c2, hop=not anim)                    # 整体右挪 SX
     m2 = np.roll(c2.mid, SX, 1); z = m2 >= 0
     c.mid[z] = m2[z]; c.lev[z] = np.roll(c2.lev, SX, 1)[z]; c.post += [(np.roll(mk, SX, 1), rgb, t) for mk, rgb, t in c2.post]
     barriers(c); trash(c)
     p0 = (MX + UX * -60 + NX * (HW + 1), MY + UY * -60 + NY * (HW + 1))
-    laundry(c, p0, end)
+    if not anim: laundry(c, p0, end)
     bunting(c, (400, G - 131), (652 + SX, G - 150), 221, miss=(3, 4, 11, 17, 22))
     weeds(c)
-    smoke(c); birds(c)
+    if not anim: smoke(c); birds(c)
     ground_shadows(c, extra=((120, 190),))
     return c
 
 
 # ---------------------------------------------------------------- 占位人物
-def build_people():
+def build_people(who='all'):
     """纯色占位，只为了看姿势和大小：女性约 110 格、男性约 56 格。全都捂着耳朵。"""
     c = Lay(MW, 270); X, Y = c.XX, c.YY
 
@@ -663,9 +675,11 @@ def build_people():
         shade(m)
         c.put((c.rect(x - 6, hy + 1, x - 3, hy + 1) | c.rect(x + 3, hy + 1, x + 6, hy + 1)) & m, PH, -3)
 
-    big(152, guard=True, face=-1); big(536, guard=True)
-    small(284, face=-1); small(596 + SX, face=-1); small(508 + SX, gy=G - 26); small(466)
-    small(662 + SX, gy=G - 14, clip=c.rect(612 + SX, G - 58, 702 + SX, G - 32))
+    if who != 'sleeper':
+        big(152, guard=True, face=-1); big(536, guard=True)
+        small(284, face=-1); small(596 + SX, face=-1); small(508 + SX, gy=G - 26); small(466)
+        small(662 + SX, gy=G - 14, clip=c.rect(612 + SX, G - 58, 702 + SX, G - 32))
+    if who == 'awake': return c
     # 观礼台第二层上睡着一个：一个大包，尾巴垂下来，对「咚」没有反应
     m = c.blob([(536, G - 53), (540, G - 68), (560, G - 75), (580, G - 72), (592, G - 62), (594, G - 53)]) | c.ell(528, G - 66, 546, G - 52)
     m |= c.poly([(531, G - 64), (533, G - 72), (538, G - 66)]) | c.curve([(590, G - 55), (598, G - 48), (597, G - 38), (600, G - 32)], 5)
