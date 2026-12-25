@@ -1,0 +1,16 @@
+{
+ "_": "第三天、第五天……换地方的人。设计见 ../做法_第三天以后.md，核算和图 第三天_核.py。new 抄进 cloud_steam/data/world.json 的 residents；old 是同一个人原来那一条，加上同一个 unless，不删。at 是块里的数",
+ "flags": {"other_day": "", "road_day": "gj_drone_down", "bell_day": "gang_bell_given", "count_day": "robbed_dage"},
+ "new": [
+  {"area": "sand_ji_s1", "name": "驼叔", "who": "sand_porter", "at": 800, "y": 689, "facing": 1, "from": 800, "to": 890, "act": "hitch", "times": 1, "idle": 2, "when": ["morning"], "if": "road_day"},
+  {"area": "sand_qu_x3", "name": "墩子", "who": "sand_dunzi", "at": 116, "y": 258.1, "facing": -1, "act": "splash", "times": 1, "idle": 4, "when": ["noon"], "if": "other_day"},
+  {"area": "sand_ji_s4", "name": "菜嫂", "who": "sand_caisao", "at": 62, "y": 589, "facing": 1, "fades": "cai", "when": ["noon"], "if": "other_day"},
+  {"area": "sand_ji_x2", "name": "没人要的鹅", "who": "sand_goose", "at": 600, "y": 543, "from": 580, "to": 660, "facing": 1, "act": "honk", "times": 1, "idle": 2, "when": ["noon", "afternoon"], "if": "other_day"},
+  {"area": "sand_huaishu", "name": "老瘪", "who": "sand_junkman", "at": 580, "y": 400, "facing": -1, "act": "listen", "times": 1, "idle": 2, "when": ["noon"], "if": "bell_day"},
+  {"area": "sand_huaishu", "name": "数哥", "who": "sand_pacer", "at": 908, "y": 180, "facing": -1, "act": "watch", "times": 1, "idle": 6, "when": ["noon"], "if": "count_day"},
+  {"area": "sand_ji_x2", "name": "鞭叔", "who": "sand_bianshu", "at": 270, "y": 533.5, "facing": 1, "base": "stand", "when": ["afternoon"], "if": "road_day"},
+  {"area": "sand_ji_x2", "name": "店里的牛", "who": "sand_niu", "at": 340, "y": 535.4, "facing": 1, "act": "swish", "times": 1, "idle": 4, "when": ["afternoon"], "if": "road_day"},
+  {"area": "sand_qu_x3", "name": "豆子", "who": "sand_kid", "at": 430, "y": 233.4, "facing": 1, "act": "toss", "times": 2, "idle": 3, "when": ["afternoon"], "if": "other_day"},
+  {"area": "sand_shaichang", "name": "说书的", "who": "sand_teller", "at": 1258, "y": 280, "facing": 1, "act": "suspense", "times": 1, "idle": 2, "when": ["evening"], "if": "other_day"}
+ ]
+}

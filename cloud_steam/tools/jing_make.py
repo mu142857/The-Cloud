@@ -439,7 +439,7 @@ def grown(folder, names):
         q = book[n]; im = Image.open(d / f"{n}.png").convert("RGBA"); (w, h), c = q["大小"], q.get("格", 1); assert im.size == (w * c, h), (n, im.size, q); over = q.get("over", ["cliff", 1])
         if c > 1: moving("渠_" + n, [im.crop((i * w, 0, (i + 1) * w, h)) for i in range(c)], f"新/渠/{n}", q["镇"], over)
         else: still("渠_" + n, im, f"新/渠/{n}", q["镇"], over)
-grown("坑和管", ("坑", "陶管")); grown("拱和棚", ("棚", "拱", "滴水")); grown("坡和墙", ("后门", "火苗", "陶坡", "护墙")); grown("三处", ("菜圃", "圆印", "陶槽", "流水", "溢水", "入渠"))      # 陶坡、护墙要盖在渠底土上头，所以这一串写在渠底土后面
+grown("坑和管", ("坑", "陶管")); grown("拱和棚", ("棚", "拱", "滴水")); grown("坡和墙", ("后门", "火苗", "陶坡", "护墙")); grown("三处", ("菜圃", "圆印", "陶槽", "流水", "溢水", "入渠")); grown("下层", ("歇脚", "漏", "窖拱", "窖光", "漏水", "落水"))      # 陶坡、护墙要盖在渠底土上头，所以这一串写在渠底土后面
 loom, book = Image.open(SRC / "桥洞/织毯架/织毯架.png").convert("RGBA"), read(SRC / "桥洞/织毯架/织毯架.json")      # 木廊上的织毯架（sand-things）。一格走两拍 = 0.2 秒。坐着织的那个是路人，在 sand_ji.json 的 keepers 里
 moving("织毯架", [loom.crop((i * 128, 0, i * 128 + 128, 98)) for i in range(8)], "新/集/织毯架", book["at"], ["main", 5], sway=[i // 2 for i in range(16)])
 for t in ("灯火", "光柱", "波光", "水"):
@@ -481,6 +481,7 @@ def alive():
             on = {"look": "new", "sway": list(range(n)), "start": 0, **q, "pic": save(im, f"新/火/{src.stem}")}
             if q["layer"] == "洞口水": on["unless"] = "wet_wall"      # 岔渠底的闸板抬开以后，水就不往这儿流了
             (smoke if q["layer"] == "烟" and q["over"][0] == "cliff" else wide).append(on)
+    grown("下层", ("窖碎光",))                       # 水窖那束光落在水上的碎亮，盖在 水窖_水 上
     last = max(i for i, w in enumerate(wide) if w["layer"].startswith("后摊_"))
     wide[last + 1:last + 1] = smoke                 # 炊烟在后排的摊子前头、鼓楼和绳桥后头
 alive()

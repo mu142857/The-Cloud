@@ -63,7 +63,7 @@ def down(n):
     bx, by = BOWL[6+n]; look_ = lambda f: gaze(f, 1)
     if n == 0: a, h = cup((bx, by)); return lean(.24, 1, look_, (.12, 0, 0), a, ph=.15, hands=h, nod=2, hx=1, sq=(36, 39, 45, 47))
     if n < 3:
-        far = ((51, by-6), (bx-6, by-4), (bx+5, by-3)); near = ((25, by-3), (36, by+4), (bx-10, by))
+        far = ((51, by-6), (bx-6, by-4), (bx+5, by-3)); near = ((25, by-4), (36, min(by+4, 64)), (bx-10, min(by, 63)))
         def hands(o, w): glove(o, CUP, bx+2, by-4, 1, True) if w else glove(o, CUP, bx-9, by-4)
     else:
         far = ((50, 57), (55, 60), (57, 56)); near = ((27, 60), (40, 66), (48, 60))

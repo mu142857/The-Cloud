@@ -7,7 +7,7 @@ extends RefCounted
 ## 下一回（robbed_sand_roper，存档）：她把袋子踩在脚底下，也不走开了。拽绳子有直起身使劲的时候，也有弯下腰、整个人压在袋子上的时候。
 ##   触手碰到袋子的那一下她得是直着的，还要趁她弯腰以前拽出 10 像素；不然袋子缩回去，触手夹一下。拽出来了她就掉下来。
 ## 拿瓜干换，什么时候都行：点一下 E。
-## 晌午（world.json 里写了 on_mud 的那个）她坐在袋子上吃饭，偷不走，只能换：她接过瓜干咬一口，挪两下屁股，站起来，转身把袋子抽出来给她，再走回架子边拽绳。
+## 晌午（world.json 里写了 on_mud 的那个）她坐在袋子上吃饭，偷不走，只能换：她接过瓜干咬一口，挪两下屁股，站起来，拎起垫着的那盘绳套到肩上，转身把袋子抽出来给她，再走回架子边拽绳。
 ##   没有瓜干，她拍两下、摇摇头，说一句要什么。袋子早就没了的，她一上场就在架子边拽绳，不会坐在半空。
 
 const RESIDENT := preload("res://scripts/resident.gd")
@@ -16,8 +16,7 @@ const LIFT := 9.0                      # 踩在袋子上，脚离地几像素。
 const UNDER := 10.0                    # 拽出这么远，就不在她脚底下了
 const REST := {"at": 46.0, "mud": 50}      # 晌午饭吃完，她回架子边站哪（往面朝的那边走几像素）、袋子搁多远：和下午那个一样
 const SEAT := 3.0                      # 坐扁的袋子往坡里陷几像素
-const HAND := [[15, 6], [12, 3], [13, 5], [11, 1], [10, 99]]      # 伸手接、低头、咬一口（图里第几格，停几拍）
-const NOPE := [[12, 1], [10, 1], [12, 1], [10, 1], [11, 7], [10, 2]]      # 拍两下，闭眼摇头
+const HAND := [[60, 6], [57, 3], [58, 5], [56, 1], [55, 99]]      # 伸手接、低头、咬一口（图里第几格，停几拍）
 const ARRIVE := 0.55                   # 触手摸到袋子要几秒（look_hero.gd 的 _reaching）
 
 var d: Node2D                          # drinker.gd
@@ -122,8 +121,7 @@ func take() -> void:
 	if _sits():
 		if not _trade():
 			_no = 0.0
-			who.startle(NOPE, 0.0)
-			law.sfx("pat")
+			who.startle(who.look.book.anims.pat.frames.map(func(f: Variant) -> Array: return [int(f), 1]), 0.0)
 			_say("rope_sit")
 		return
 	if not busy():
@@ -303,10 +301,13 @@ func _giving(dt: float) -> void:
 			who._x = float(_give.x) + f * 2.0 * (floorf(n) + smoothstep(0.0, 1.0, fmod(n, 1.0)))
 			who.spec["lift"] = -SEAT + roundf(2.0 * hop)
 			if floorf(was / 0.3) != floorf(t / 0.3): law.sfx("pat")
-			if t >= 0.6: _step_to("rise", "turn", f)
-		"rise":                                                # 站起来，袋子鼓回来；转过身去
-			who.spec["lift"] = lerpf(-SEAT, 0.0, minf(t / 0.2, 1.0))
-			if t >= 0.1: _lie = 0
+			if t >= 0.6: _step_to("rise", "rise", f)
+		"rise":                                                # 头三格还坐着；站起来，袋子鼓回来，绳子套到肩上
+			who.spec["lift"] = lerpf(-SEAT, 0.0, clampf((t - 0.2) / 0.1, 0.0, 1.0))
+			if t >= 0.4: _lie = 0
+			if was < 1.1 and t >= 1.1: law.sfx("rope_throw")
+			if t >= who.look.length("rise"): _step_to("about", "turn", f)
+		"about":                                               # 转过身去
 			if t >= turn:
 				law.sfx("chair_drag")
 				_step_to("drag")
@@ -346,16 +347,12 @@ func _to_work() -> void:
 	who.look._anim = ""
 	who._stand()
 
-## 没有瓜干：拍两下，头左右摆（没有单画的，整个人晃一像素）
+## 没有瓜干：拍两下袋子，摇头
 func _shake_head(dt: float) -> void:
 	var was: float = _no
 	_no += dt
-	if was < 0.2 and _no >= 0.2: law.sfx("pat")
-	var x0: float = float(who.spec.at) + float(who._off)
-	who._x = x0 + (float([0, -1, 0, 1, 0, -1, 0][clampi(int((_no - 0.4) * 10.0), 0, 6)]) if _no >= 0.4 else 0.0)
-	if _no >= 1.3:
-		_no = -1.0
-		who._x = x0
+	for hit: float in [0.1, 0.3]: if was < hit and _no >= hit: law.sfx("pat")
+	if _no >= who.look.length("pat"): _no = -1.0
 
 # ---------------------------------------------------------------- 拽
 func _let_go() -> void:

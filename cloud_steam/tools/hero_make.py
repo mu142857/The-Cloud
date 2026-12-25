@@ -9,6 +9,8 @@ hero.png 一格 80×76，脚底在 (38, 70)：
   第 5 行  被抓：0、1 大衣正被吸起来，2～7 翻着飘的六格；8、9 被提着后领乱抓，10 手放下来，11～14 垂着晃
   第 8 行  0～3 往后仰着拽东西 4～7 攥着触手的手，画在触手前头 8、9 踮起来往高处够（tug_sim.py）
   第 9 行  0～3 往前压着推缸（push_sim.py） 4～7 甩绳套绳结 8、9 攥着触手的手，画在触手前头（toss_sim.py）
+  第 10 行 端着一碗热面：0～2 端着 3～5 洒了 6～9 放到脚边 10、11 递出去；12～14 仰头挥手（carry_sim.py，碗不画，碗底在哪写在 look_hero.gd 的 BOWL）
+  第 11 行 0～2 正在拉开大衣 3～8 全开（coat_sim.py）；9～13 团着睡，把帽子拉下来盖住眼睛（nap_sim.py，盖在第 2 行第 13 格上）
   第 7 行  进矮门：弯腰低头、一只手扶帽子，越来越低六格，高矮写在 look_hero.gd 的 STOOP；第 6～9 格 大耳朵吸气，大衣和帽檐往前飘（tumble_sim.py 的 sucked）
   第 6 行  挤门洞（旧的，不用了）：侧着身、手压着帽子，越来越窄三格；3～7 走斜绳，胳膊弯着张开，从往后歪到往前歪；8～10 绳子在晃，蹲低
 ball.png 96×72，缩到底的那一团，脚底在 (48, 67)，变身从它开始（scripts/hero_morph.gd）。"""
@@ -18,11 +20,11 @@ import numpy as np
 from PIL import Image
 sys.dont_write_bytecode = True
 C = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(C.parent / "云/art/sand_town/主角/_design"))
-import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K, rope_sim as R, stoop_sim as T, tumble_sim as U, tug_sim as V, push_sim as W_, toss_sim as Z_, crouch_sim as Y_
+import hero_sim as S, hide_sim as D, climb_sim as M, caught_sim as K, rope_sim as R, stoop_sim as T, tumble_sim as U, tug_sim as V, push_sim as W_, toss_sim as Z_, crouch_sim as Y_, carry_sim as C_, coat_sim as O_, nap_sim as N_
 from stage import HERO, tone, lab, rgb
 W, H, UP = 80, 76, 4
 def hat_mark(a, m): a = a.copy(); a[..., 3] = np.where(a[..., 3] > 127, 255, 0); a[..., 3][m & (a[..., 3] > 0)] = 254; return a
-sheet = np.zeros((H * 10, W * 15, 4), np.uint8)
+sheet = np.zeros((H * 12, W * 15, 4), np.uint8)
 def put(r, c, a): sheet[r * H + UP:r * H + UP + a.shape[0], c * W:c * W + W] = a
 for i in range(15): m = np.zeros((72, 80), bool); m[:19] = S.HATS[i]; put(0, i, hat_mark(S.SHEET[:, i * 80:i * 80 + 80], m))
 for i, a in enumerate([M.TORSO, *M.HEADS]): put(1, i, hat_mark(a, np.zeros((72, 80), bool)))
@@ -66,6 +68,8 @@ for n in range(4): a, hat = U.sucked(n); put(7, 6 + n, hat_mark(a, hat & (a[...,
 for n, (a, hat) in enumerate([V.haul(i) for i in range(4)] + [V.haul_hand(i) for i in range(4)] + [V.up_body(i) for i in range(2)]): put(8, n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
 for n in range(10): a, hat = W_.push(n) if n < 4 else Z_.toss(n - 4) if n < 8 else Z_.toss_hand(n - 6); put(9, n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
 for n, (a, hat) in enumerate(Y_.cells()): put(8 + n // 5, 10 + n % 5, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))      # 蹲着拽：第 8 行 10～14 身子，第 9 行 10～13 攥着的手
+for r, L in ((10, C_.cells()), (11, O_.cells())):
+    for n, (a, hat) in enumerate(L): put(r, n, hat_mark(a, hat & (a[..., 2].astype(int) + 8 >= a[..., 0]) & (a[..., 1] < 100)))
 class Flat(D.Curl):
     """站在平地上缩，触手不画"""
     def __init__(s): s.h = S.Hero(lambda x, y: y >= 1, 0, 0); s.h.x = s.h.px = 0; s.h.y = s.h.py = 0; s.h.hem_x = 0; s.hem0 = 0; s.gy = 0; s.dy = [0] * S.CW; s.frm = [list(l.nodes) for l in s.h.legs]
@@ -84,6 +88,7 @@ f = Flat()
 for i in range(14):
     a, b = f.two(i / 13)
     for r, q in ((2, a), (3, b)): q[..., 3] = np.where(q[..., 3] > 127, 255, 0); sheet[r * H:r * H + H, i * W:i * W + W] = q
+for n, q in enumerate(N_.make(sheet[3 * H:4 * H, 13 * W:14 * W])): q[..., 3] = np.where(q[..., 3] > 127, 255, 0); sheet[11 * H:12 * H, (9 + n) * W:(10 + n) * W] = q
 sheet[sheet[..., 3] == 0] = 0; out = C / "art/hero"; out.mkdir(exist_ok=True); Image.fromarray(sheet).save(out / "hero.png")
 im = Flat().paint(1.); x, y = S.CO[0] - D.FX, S.CO[1] - D.FY; ball = im[y:y + D.MH, x:x + D.MW].copy(); hat = D.cap(ball)
 ball = hat_mark(ball, hat); ball[ball[..., 3] == 0] = 0; Image.fromarray(ball).save(out / "ball.png")      # 原色，不压暗：光由 hero_sun 现照

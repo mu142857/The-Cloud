@@ -897,6 +897,10 @@ func _mind(t: Dictionary, dt: float) -> void:
 	var d: Node2D = _over_desk(t)
 	if d != null: d.guard(t.rect.get_center().x, main.flag("robbed_desk") and not eco.on_table(t.key).is_empty())
 	if t.late <= 0.0: return
+	if main.player.carried:                         # 刚拿走就给抓了：不响、不数
+		t.late = 0.0
+		t.bell = false
+		return
 	t.late -= dt
 	if t.late > 0.0: return
 	if d != null:

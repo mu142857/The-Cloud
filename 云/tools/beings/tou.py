@@ -1198,6 +1198,7 @@ NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳�
 ONLY = set()                                            # 这几位的动作整套换掉，旧的一段不留
 def out(n):
     import json
+    assert n not in ('piao', 'han'), '漂姐、鼾叔别重跑：漂姐画不出来（rope() 报错），鼾叔重画的和装着的对不上。游戏里用的是装着的那份'
     who, note, more = NAME[n]; assert not check(n); C = cells(n); d = f'{DST3}/{who}'; os.makedirs(d, exist_ok=True)
     new = n not in ('sao', 'cong') and not os.path.exists(f'{PAT}{who}/{who}.json'); J = dict(_comment='tools/beings/tou.py 画的', frame=[80, 68], sheet=f'{who}.png', count=0, cols=8, anchor=[36, 63], faces='right', ms=100, note='', anims={}) if new else json.load(open(f'{PAT}{who}/{who}.json')) if n not in ('sao', 'cong') else dict(_comment='tools/beings/tou.py 画的', frame=[80, 68], sheet=f'{who}.png', count=0, cols=8, anchor=[36, 63], faces='right', ms=100, note='', anims={}) if n == 'cong' else dict(_comment='tools/beings/tou.py 画的，脆哥那套的写法', frame=[80, 68], sheet='sand_caisao.png', count=0, cols=5, anchor=[36, 63], faces='right', ms=100, note='', anims={
         'idle': dict(frames=[0, 0, 0, 1, 1, 1, 0, 0, 2, 0, 1, 1, 3, 3, 3, 3, 0, 0, 1, 1, 4, 4, 5, 5], loop=True, note='蹲着喘气，慢吞吞眨眼，往边上瞟一眼，把筐往上推一推'), 'walk': dict(frames=list(range(6, 14)), loop=True, note='一摇一摆，一格 1.6 像素')}); c = J['cols']; old = J['count']

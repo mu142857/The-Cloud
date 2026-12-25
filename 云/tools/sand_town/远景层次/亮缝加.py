@@ -1,7 +1,7 @@
 """凉沟最后面那张（1_亮缝）原来是一圈圈亮度，竖着一条条平色，像帘子。这里在它上头加真的东西：一根根岩柱、柱脚的岩台、一道天生桥、几间小屋。
 颜色全从原图同一个地方取，只深一档、亮一档，不换色相。朝亮缝的一面亮，背面暗，硬岩层探出来、底下一线影。
 python3 -B 亮缝加.py 出 → art/sand_town/远景层次/1_亮缝.png；加「晚」出傍晚那张 1_亮缝_傍晚.png     坐标是图里的（层坐标加 50、加 20）。亮缝正中 x 379"""
-import sys; from pathlib import Path; import numpy as np; from PIL import Image
+import sys; from pathlib import Path; import numpy as np; from PIL import Image; from scipy.ndimage import label
 H = Path(__file__).resolve().parent; 云 = H.parents[2]; sys.path.insert(0, str(H.parent / '凉沟')); from 铺 import rgb2lab, lab2rgb
 源, 出 = 云 / 'art/sand_town/凉沟/远景/1_亮缝.png', 云 / 'art/sand_town/远景层次/1_亮缝.png'; 中 = 379
 if '晚' in sys.argv: 源, 出 = 云 / 'art/sand_town/凉沟/傍晚/1_亮缝.png', 出.with_name('1_亮缝_傍晚.png')
@@ -17,19 +17,24 @@ def 崖(顶, 近, 远, 深, sd, 底=660, 面宽=15, 倾=.05):
     r = np.random.default_rng(sd); 向 = 1 if 近[0][1] < 中 else -1; 行 = np.arange(h)
     缝 = np.cumsum(r.uniform(.5, 1.7, 40) * 27) - 20; 块号 = np.searchsorted(缝, X_ + 3 * 噪(h, 22, sd + 1)[:, None]); 错 = r.uniform(-4.5, 4.5, 60)[块号]
     V = Y_ + 向 * 倾 * (X_ - 近[0][1]) + 错 + 2.2 * 噪(w, 19, sd + 2)[None]                                     # 沿着岩层量的高低
-    厚 = np.empty(90); 厚[::2] = r.choice((3, 4, 6, 9), 45, p=(.25, .35, .25, .15)); 厚[1::2] = r.choice((6, 11, 17, 26, 38), 45, p=(.2, .25, .25, .2, .1)); 界 = np.r_[-60, -60 + np.cumsum(厚)]; 层 = np.clip(np.searchsorted(界, V, 'right') - 1, 0, 89); 硬 = 层 % 2 == 0; 上距, 下距 = V - 界[层], 界[层 + 1] - V
+    r2 = np.random.default_rng(sd + 500); 棱 = np.cumsum(r2.uniform(.45, 1.7, 60) * 面宽) - 10; 晃 = 3.6 * 噪(h, 31, sd + 6)[:, None] + 1.2 * 噪(h, 8, sd + 7)[:, None]; 坎 = -30 + np.cumsum(r2.uniform(.5, 1.6, 40) * 62); 级 = np.searchsorted(np.cumsum(r2.uniform(.35, 1.9, 200) * 15), np.arange(w)); 坎量 = V + (r2.uniform(-11, 11, 201)[级] + 1.3 * 噪(w, 7, sd + 41))[None]; 段 = np.searchsorted(坎, 坎量); 坎距 = 坎量 - 坎[np.clip(段 - 1, 0, 39)]
+    晃 = 晃 + r2.uniform(-.8, .8, 41)[段] * 面宽; 面 = np.clip(np.searchsorted(棱, X_ + 晃), 0, 59)                # 隔一大截一道坎，坎上坎下的竖面换位置、换明暗，不从头通到底
+    V = V + r2.uniform(-15, 15, (41, 60))[段, 面]                                                                      # 每个竖面的岩层高低各是各的，横线到棱上就断
+    厚 = np.empty(90); 厚[::2] = r.choice((3, 5, 8, 13), 45, p=(.2, .3, .3, .2)); 厚[1::2] = r.choice((9, 16, 27, 42, 60), 45, p=(.15, .25, .25, .2, .15)); 界 = np.r_[-60, -60 + np.cumsum(厚)]; 层 = np.clip(np.searchsorted(界, V, 'right') - 1, 0, 89); 硬 = 层 % 2 == 0; 上距, 下距 = V - 界[层], 界[层 + 1] - V
     探 = r.uniform(-1.5, 1.5, 90) + np.where(np.arange(90) % 2 == 0, r.choice((0, 1.5, 3.5), 90, p=(.4, .35, .25)), -r.uniform(0, 1.2, 90)); 边 = np.interp(行, *zip(*近))[:, None] + 向 * (探[层] + 1.6 * 噪(h, 9, sd + 3)[:, None])
     m = (X_ < 边 if 向 > 0 else X_ > 边) & (Y_ > np.interp(np.arange(w), *zip(*顶))[None] + 1.4 * 噪(w, 6, sd + 4)[None]) & (Y_ < 底)
     if 远: 远边 = np.interp(行, *zip(*远))[:, None] - 向 * (np.roll(探, 7)[层] * .8 + 1.8 * 噪(h, 11, sd + 5)[:, None]); m &= (X_ > 远边) if 向 > 0 else (X_ < 远边)
+    if m.any(): 号, _ = label(m); m = 号 == np.bincount(号[m]).argmax()                                          # 探出来的岩层被切断、离了身的碎块不要
     if not m.any(): return m
     靠 = np.abs(X_ - 边) < (999 if 远 else 58)                                                              # 取色只取靠亮缝的那一截，不然大块的会取成最黑的
     c = np.array([np.median(原[j][m[j] & 靠[j]], 0) if (m[j] & 靠[j]).any() else [np.nan] * 3 for j in range(h)]); 有 = ~np.isnan(c[:, 0]); k = np.exp(-(np.arange(-60, 61) / 24.) ** 2 / 2); 权 = np.convolve(有, k, 'same') + 1e-9
     c = np.stack([np.convolve(np.where(有, c[:, i], 0), k, 'same') / 权 for i in range(3)], 1); 格 = np.clip((np.floor((V + 60) / 18) * 18 - 51).astype(int), 0, h - 1); 身 = c[格]                 # 颜色一段一段慢慢换，段跟着岩层斜
-    棱 = np.cumsum(r.uniform(.45, 1.7, 60) * 面宽) - 10; 晃 = 3.6 * 噪(h, 31, sd + 6)[:, None] + 1.2 * 噪(h, 8, sd + 7)[:, None]; 面 = np.searchsorted(棱, X_ + 晃 + 2.4 * (层 % 3 - 1)); 向光 = r.permutation(np.tile((.034, -.030, .006, -.012), 16))[面]
-    离 = np.abs(X_ - 边); t = 向光 + .040 * np.exp(-离 / 9) - .012 + np.where(硬, .010, 0) + .012 * np.round(1.4 * 噪2(17, 5, sd + 8))
+    见 = r2.random((90, 60))[层, 面] < .5; 向光 = r2.choice((.030, -.030, .008, -.012, 0), (41, 60))[段, 面]
+    离 = np.abs(X_ - 边); t = 向光 + .040 * np.exp(-离 / 9) - .012 + np.where(硬 & 见, .012, 0) + .012 * np.round(1.4 * 噪2(17, 5, sd + 8))
+    凸 = (r2.random((41, 60)) < .6)[段, 面]; t = np.where(凸 & (坎距 < 1.2) & (段 > 0), t + .045, t); t = np.where(凸 & (坎距 >= 1.2) & (坎距 < 4), t + .012, t); 到坎 = 坎[np.clip(段, 0, 39)] - 坎量; t = np.where(~凸 & (到坎 < 3.2), t - .034, t)      # 坎沿的光、坎底下的影，一半的面有
     碎, 碎2 = 噪2(13, 40, sd + 9), 噪2(9, 40, sd + 10)
-    t = np.where(~硬 & (上距 < 2.2) & (碎 > -.25), t - .034, t); t = np.where(硬 & (上距 < 1.) & (碎2 > -.05), t + .042, t)      # 硬层底下的影、顶上的光，断断续续
-    棱距 = np.abs(X_ + 晃 + 2.4 * (层 % 3 - 1) - 棱[np.clip(面, 0, 59)]); t = np.where((棱距 < .8) & (噪2(30, 17, sd + 11) > .12), t - .034, t)                                                     # 竖缝
+    t = np.where(~硬 & 见 & (上距 < 2.2) & (碎 > -.25), t - .034, t); t = np.where(硬 & 见 & (上距 < 1.) & (碎2 > -.05), t + .042, t)      # 硬层底下的影、顶上的光，断断续续
+    棱距 = np.abs(X_ + 晃 - 棱[面]); t = np.where((棱距 < .8) & (噪2(30, 17, sd + 11) > .12), t - .034, t)                                                     # 竖缝
     t = np.where((离 < 1.05) & (噪(h, 7, sd + 12)[:, None] > -.35), t + .050, t); 顶距 = Y_ - np.interp(np.arange(w), *zip(*顶))[None]; t = np.where((顶距 < 2.2) & (噪(w, 8, sd + 13)[None] > -.45), t + .050, t)
     y0 = min(y for _, y in 顶); 淡 = np.clip(1.15 - np.maximum(0, V - y0 - 130) / (底 - y0 - 130), 0, 1); 淡 = np.round(淡 * 7) / 7      # 越往下越接近后头，最后并进去
     面序 = np.abs(面 - np.searchsorted(棱, np.interp(行, *zip(*近)))[:, None])                                   # 从边上往里数第几个面：一个面一个面地并进去

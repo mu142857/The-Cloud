@@ -29,7 +29,7 @@ func _ready() -> void:
 	position = area.book.home_at
 	var back: int = int(area.stream.z_of.main)
 	var wall: int = int(area.chen_z) - int(area.town.Z.player) + int(area.town.Z.wall)
-	var tier := {"后": back, "墙": wall, "人": int(area.chen_z) - 1, "人上": int(area.chen_z)}      # 后 = 崖和背后那排房子前面，街上的房子后面；墙 = 贴在街上房子的前墙上，摆件和人在它前面
+	var tier := {"后": back, "屋里": wall - int(area.town.Z.wall) + int(area.town.Z.in_prop), "墙": wall, "人": int(area.chen_z) - 1, "人上": int(area.chen_z)}      # 后 = 崖和背后那排房子前面，街上的房子后面；墙 = 贴在街上房子的前墙上，摆件和人在它前面；屋里 = 前墙后面，墙化开才看得见
 	for q: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(DIR + "件.json")):
 		if not ResourceLoader.exists(DIR + str(q["图"]) + ".png"): continue
 		var s := Sprite2D.new()

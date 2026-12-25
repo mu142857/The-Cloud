@@ -5,10 +5,10 @@ python3 -B coat_sim.py 图.png"""
 import sys
 from carry_sim import *
 LIN = [(46, 22, 30), (66, 30, 36), (84, 40, 42), (102, 51, 49), (122, 64, 57)]      # 里子：暗的红褐
-BOX = [(6, 33, 26, 26), (48, 33, 26, 26)]
+BOX = [(8, 33, 24, 24), (48, 33, 24, 24)]
 def edge(k, y, near):
     """衣襟外沿在这一行往外伸到哪：手捏着的那点最外，底下往里收，带一点起伏"""
-    out = lerp(9, 36.5, k); v = np.clip((y-33)/27, 0, 1); return out-v**1.6*4.5*k+np.sin(v*5+(0 if near else 1))*.9*v
+    out = lerp(9, 36.5, k); v = np.clip((y-33)/27, 0, 1); return out-v**1.6*3.*k+np.sin(v*5+(0 if near else 1))*.9*v
 def flap(o, x0, k, near):
     """一片拉开的衣襟。x0 = 身子那边从哪列起；手捏在上头外角，褶从手那儿往下摆散开"""
     sg = -1 if near else 1; mid = 39.5; hx = lerp(9, 36.5, k)

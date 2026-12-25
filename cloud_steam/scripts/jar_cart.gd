@@ -3,7 +3,7 @@ extends Node2D
 ## 数 → data/jar_cart.json；照着做的一页 → ../云/docs/砂岩星球/做法_跟着大缸走.md；核算 → 同一夹 打通路/大缸_核.py。law.gd 建，挂在区域底下，坐标是镇坐标。
 ##
 ##   小职员：集市通了、在客栈睡过一觉，走到他跟前按 E，他说章的事，记 clerk_asked。拿到章记 clerk_stamp，拿回去给他，他把她包里的陶片和单子当场盖一回，记 clerk_done。
-##   缸：从陶碗棚东头往西，停四处，停以前滚叔咳一声。第二处有只鹅挡道：灯快到了他才探身去赶，棚子跟着往前歪，影子往前挪一截，她得缩到缸和鹅中间。
+##   缸：从陶碗棚东头往西，停四处，停稳了滚叔咳两声。第二处有只鹅挡道：灯快到了他才探身去赶，棚子跟着往前歪，影子往前挪一截，她得缩到缸和鹅中间。
 ##   最后停在桌边等她。她解开了、回到棚子底下，缸就往回推；一直没去，等满 20 秒也往回推。拿到章以后他照旧推，只是不等人。
 ##   绳扣、桌子在 law.gd 的 _desk()；影子挡灯在 drone.gd 的 _covered()；飞碟换路在 law.gd 的 _errands()。
 ##
@@ -181,7 +181,7 @@ func _physics_process(dt: float) -> void:
 
 ## 哪只轮子刚压过一条石板缝：颠一下，带一声很轻的木头响，三声轮着来
 func _seam(was: float) -> void:
-	if is_equal_approx(was, x): return
+	if is_equal_approx(was, x) or _jolt < 0.25: return              # 两只轮子差不多一起压过去，只算一下
 	for s: Variant in spec.seams:
 		for w: float in [-float(spec.wheels), float(spec.wheels)]:
 			if (was + w < float(s)) == (x + w < float(s)): continue
@@ -217,9 +217,9 @@ func _cough() -> void:
 func _west(dt: float) -> void:
 	var to: float = float(spec.stops[_i][0])
 	x = maxf(x - float(spec.speed) * dt, to)
-	if x - to <= float(spec.cough) * float(spec.speed): _cough()
 	if x > to: return
 	_go(STOP)
+	if str(spec.stops[_i][1]) != "goose": _cough()                 # 缸先停稳，再咳：手松开了，颈圈才撑得开
 
 func _stop(dt: float, her: Vector2) -> void:
 	var what: Variant = spec.stops[_i][1]
@@ -249,7 +249,7 @@ func _scare(dt: float) -> void:
 	if _bird != SITS or float(_bx) > x: return _next()             # 鹅已经不在道上
 	if _tilt < 0.0:
 		var t: float = _light_in(float(g.at) + 10.0)
-		if t <= float(g.cough) and t > float(g.early) + 0.4: _cough()
+		if t <= float(g.cough) and t > float(g.early) + float(g.lead): _cough()
 		if _coughed and t <= float(g.early) and t > 0.0 or not on() and _st > 1.0 or _st > float(g.most) and is_inf(t): _tilt = 0.0
 		return
 	_tilt += dt
@@ -259,7 +259,7 @@ func _scare(dt: float) -> void:
 	lean = 0.0
 	_bird = SHOOED
 	_bt = 0.0
-	if _seen(_bx): law.sfx("goose_honk")
+	if _seen(_bx): law.sfx("goose_fright")
 	_next()
 
 ## 鹅：给赶起来，走到 6410 又坐下；缸到跟前了再挪到桌子那头去；缸回去了、没人看着的时候回原处
@@ -287,7 +287,6 @@ func _play(dt: float) -> void:
 	var way: int = 1 if state == EAST else -1
 	var at: float = x - way * float(spec.push)
 	_man.position = Vector2(at, ground(at)).round()
-	if state in [WEST, EAST] and (_ct < 0.12 or _ct > 0.34 and _ct < 0.46): _man.position += Vector2(way * 2, 1)      # 推着走的时候咳：手松不开，身子跟着两声各震一下
 	var a: String = "push" if state in [WEST, EAST] else "shoo" if _tilt >= 0.0 else "cough" if _ct < 1.4 else "idle"
 	if not _man.book.anims.has(a): a = "walk" if a == "push" else "idle"
 	_man.play(a, way, dt)

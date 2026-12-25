@@ -367,6 +367,7 @@ def whole(open_):
     if NEW and SHOT and PART == "morning": morning(im, "后")
     houses("屋身", "室内", "漏光"); hung(im, "in")
     wides(im, [["main", 2]], open_); props(True); wides(im, [["main", 3]], open_); folk(True)
+    if NEW and SHOT and PART == "morning": morning(im, "屋")
     if not open_: houses("前墙")
     if NEW and SHOT and PART == "morning" and not open_: morning(im, "墙")
     wides(im, [["main", 5]], open_); hung(im, "front")                                             # 集市的棚架、摊子：前墙前面、小物件后面

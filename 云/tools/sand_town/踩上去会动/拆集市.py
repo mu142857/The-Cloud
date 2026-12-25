@@ -118,10 +118,20 @@ def 主():
     小夹 = CLOUD_ / 'art/sand_town/逆光/集市小件'; 小 = json.loads((小夹 / '件.json').read_text()); 摆 = [(n, 块[q['块']][0] + q['本地'][0], 块[q['块']][1] + q['本地'][1], 小夹 / f'{n}.png') for n, q in 小.items()] + [(n, *q['at'], 件夹 / f'{n}.png') for n, q in 位.items() if q['层'] == '小物件']
     for n, x, y, f in 摆:
         l, _, r_, b = Image.open(f).convert('RGBA').getbbox(); 中 = x + (l + r_) / 2
-        if r_ - l > 80: continue
         for d in 件:
-            if d['type'] == 'deck' and d['x0'] <= 中 < d['x1'] and abs(y + b - np.interp(中, *zip(*d.get('line', [[d['x0'], d['y']], [d['x1'], d['y']]])))) <= 3: d.setdefault('riders', []).append([n, 中]); break
+            if d['type'] == 'deck' and d['x0'] <= 中 < d['x1'] and abs(y + b - np.interp(中, *zip(*d.get('line', [[d['x0'], d['y']], [d['x1'], d['y']]])))) <= (3 if r_ - l <= 80 else 8): d.setdefault('riders', []).append([n, 中]); break
     print('板上搁着的', {d['name']: [q[0] for q in d['riders']] for d in 件 if d['type'] == 'deck' and 'riders' in d})
+    # ---- 搁在板上、挂在梁上的跨块大图（stream.gd 的 wides，sand_jing.json 里的）：[层名或者图名, 中间在哪]。脚踩在地上的（柱子、摆在地上的货）不在里头
+    挂 = {'木廊一': ['织毯架', '面摊_火和气', '面摊_火和气_晚'], '伞棚': ['摊_伞_小'], '伞架': ['摊_伞_大', '收摊_伞架_动'], '桥头棚': ['摊_桥头早饭_布', '收摊_桥头棚'], '干果棚': ['摊_干果_布', '收摊_干果棚'], '陶碗棚': ['摊_陶碗_布'], '条纹棚': ['摊_卖罐子的_布'],
+          '晾布架': ['摊_卖布的_动', '收摊_晾布架_动'], '花布棚': ['摊_花布_动'], '灯笼棚': ['摊_灯笼_动', '摊_灯笼_点着_动'], '烤饼棚': ['摊_烤饼_布']}
+    景 = json.loads((CLOUD_.parent / 'cloud_steam/data/maps/sand_jing.json').read_text())['wide']
+    for d in 件:
+        for n in 挂.get(d['name'], []) if d['type'] == 'deck' else []:
+            w = [q for q in 景 if n in (q['layer'], Path(q['pic']).stem)]
+            if not w: print('没有这张大图', n); continue
+            l, r_ = min(q['at'][0] for q in w), max(q['at'][0] + q['size'][0] for q in w); 中 = next(q[1] for q in d['riders'] if q[0] == '摊_木廊里的面') if n.startswith('面摊_火') else min(max((l + r_) / 2 + 1960, d['x0']), d['x1'] - 1)      # 灶里的火跟摊子一起沉，不许差一格
+            d.setdefault('hold', []).append([n, 中])
+    print('跟着板子的大图', {d['name']: d['hold'] for d in 件 if 'hold' in d})
     件.sort(key=lambda d: ('deck', 'shed', 'lean').index(d['type']))                        # 梯子画在台子前头
     漏 = [k for k in 梯线 if k not in 用 and k[0] >= X0]; print('没换的梯子', 漏)
     图 = T.图(); Image.fromarray(图).save(出 / '图.png', optimize=True); (出 / '件.json').write_text(json.dumps(dict(_说明='tools/sand_town/踩上去会动/拆集市.py 出的，别手改。坐标 = 集市.json 的世界坐标；corner = 「槐树下」那块的左上角', corner=[1960, 460], layers=['cliff', 'main', 'front'], things=件), ensure_ascii=False, separators=(',', ':'))); print('图', 图.shape[1::-1], len(件), '样，件.json', (出 / '件.json').stat().st_size // 1024, 'KB')

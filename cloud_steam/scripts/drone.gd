@@ -126,6 +126,7 @@ var _peep := -1.0                              # 她刚躲进门：灯停在门�
 var _porch := 0.0                              # 哪扇门，世界 x
 var _desk_x: float = INF                       # 底下那张桌子，世界 x
 var _wary: bool = false                        # 从桌上丢过东西
+var _round: bool = false                       # 给桌上的动静闹醒的：到了桌边要来回绕一圈才走
 var _about: bool = false                       # 听见响了，正停下来要掉头
 var _short: bool = false                       # 刚少了一件，还没数过
 var _count: float = -1.0                       # 停在桌子上头数了几秒，-1 = 没在数
@@ -230,6 +231,9 @@ static func _v3(a: Array) -> Vector3:
 ## 区域放掉的时候正提着她：放开手，别的由换区域的那边摆
 func _exit_tree() -> void:
 	if not is_instance_valid(main): return
+	if is_instance_valid(nest):
+		nest.full = false
+		nest.sun = -1.0
 	press = 0.0
 	quiet = 0.0
 	if is_instance_valid(law): law.weigh()
@@ -348,9 +352,11 @@ func nap() -> void:
 	_place()
 	_was = eye.x
 
-## 有动静，醒过来。已经在醒的不管
+## 桌上有动静，醒过来。已经在醒的不管。飞到桌边要绕一圈才走
 func rouse() -> void:
-	if state == SLEEP and _doze < 0.0: _doze = 0.0
+	if state != SLEEP: return
+	_round = true
+	if _doze < 0.0: _doze = 0.0
 
 ## 不演了，直接在巡逻：看不见的时候才叫
 func up() -> void:
@@ -539,6 +545,8 @@ func _take() -> void:
 	if _riding(): law.ride.let_go()
 	seen = 0.0
 	_about = false
+	_round = false
+	_short = false                                            # 人抓到了，偷来的也摆回去，不用再数
 	caught_n += 1
 	main.busy = true
 	p.look.cancel_hide()
@@ -595,6 +603,9 @@ func count_again() -> void:
 
 ## 灯正到桌子上头，停下来看几秒。跟滑子一个钟的、守着桌子那一阵子的（rule.steady）不停，它们的空当是核过的
 func _look_over(dt: float) -> void:
+	if _round and state == FLY and way > 0 and at.x > _desk_x + 130.0 and at.x < _desk_x + 200.0:      # 从桌边往东走出一截，又掉头回去看一眼
+		_round = false
+		_about = true
 	var gap: float = (_desk_x - at.x) * way
 	if state != FLY or is_inf(_desk_x) or rule.has("sync") or rule.has("steady") or absf(gap) > 40.0:
 		_counted = false

@@ -21,7 +21,7 @@ def run(ph,slow,learn,log=None):
             if w=="goose":
                 if tilt<0:
                     k=next((n*.1 for n in range(31) if abs(fly(ph+t+n*.1)-(G["at"]+10))<half),9e9)
-                    cough|=G["early"]+.4<k<=G["cough"]
+                    cough|=G["early"]+G["lead"]<k<=G["cough"]
                     if cough and 0<k<=G["early"] or st>G["most"] and k>1e9: tilt=0.
                 else:
                     tilt+=DT; lean=ss(0,.25,tilt)*(1-ss(G["tilt"],G["tilt"]+.3,tilt))

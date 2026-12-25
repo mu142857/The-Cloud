@@ -19,7 +19,7 @@ def make(src):
             z = blank(); tube(z, bez((sh_[0], sh_[1]-4), (el[0], el[1]-4), (el[0]+(1 if fl else -1), hand[1]+2), (hand[0], hand[1]-2)), r0, 2.3, cols); z = np.roll(np.vstack([np.zeros((4, 80, 4), np.uint8), z]), 0, 0); m = z[..., 3] > 127; o[m] = z[m]
         hy = d0+15+d; e = [0, 1, 2, 3, 2][n]
         arm_((52., hy+3), (50., 64.), (56+e, 63), M.FAR_, 2.6, 1, True); m = hat[..., 3] > 127; o[m] = hat[m]; arm_((24., hy+3), (31., 64.), (20-e, 63), M.NEAR, 2.9, 0, False)
-        for g, x, dim, fl in ((PRESS, 49, 1, True), (PRESS, 21, 0, False)):
+        for g, x, dim, fl in ((PRESS, 47, 1, True), (PRESS, 23, 0, False)):
             for j, row in enumerate([".LLLL.", "LLLLLM", "LLMLMM", "LMLMMD", ".MDDD."]):
                 row = row[::-1] if fl else row
                 for i, ch in enumerate(row):

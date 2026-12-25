@@ -93,6 +93,9 @@ var _door_to := 0                   # 该弯到第几格，一格一格过去
 var _door_t := 0.0
 var _suck := 0.0                    # 大耳朵在吸气：吸了多久，0 = 没吸
 var _sucked := false
+const BOWL := [Vector2(58, 48), Vector2(58, 48), Vector2(58, 49), Vector2(64, 49), Vector2(55, 46), Vector2(57, 48), Vector2(62, 54), Vector2(64, 60), Vector2(65, 65), Vector2(65, 65), Vector2(62, 48), Vector2(67, 47)]      # 端着碗的每一格，碗底正中在哪，照 carry_sim.py
+const BOWL_TIP := {3: 3.0, 4: -2.0}
+const LINING := [Rect2(8, 33, 24, 24), Rect2(48, 33, 24, 24)]      # 大衣全开，两片里子挂东西的地方，照 coat_sim.py
 const TUMBLE := [0, 1, 2, 3, 4, 6, 8, 9, 11, 13]      # 被吹落地放哪几格（ride.png 的 tumble 有 14 格）
 var _door_wide := 1.0
 var _haul := Vector3.ZERO           # 拽东西：抓着哪（世界坐标），使几成劲
@@ -128,6 +131,16 @@ var _ck := 0.0                      # 坐在筐里、盆里缩了几成
 var _top := 0.0                     # 正爬的梯子头在哪
 var _ladder_x := INF
 
+var _cup := "hold"                  # 端着碗放到哪一段
+var _cup_t := 0.0
+var _cup_ask := false
+var _cup_i := -1                    # 端碗放哪一格，-1 = 没端
+var _wave := -1.0                   # 挥手挥到第几秒
+var _open_ask := false
+var _open_side := 0
+var _open_k := 0.0                  # 大衣拉开几成
+var _nap := false
+var _nap_t := 0.0                   # 帽子拉了多久
 var _wash := ""                    # 被浪卷着到哪一段
 var _ask := ""                      # 这一帧别人叫的是哪套：hook 被钩着 / sack 骑粮袋 / sit 坐吊篮
 var _ride := ""                     # 正演着哪套，"" = 没有
@@ -258,6 +271,7 @@ func tick(dt: float) -> void:
 	else: _play_seq(at)
 	_was = at
 	_pose = ["", 0]
+	_nap = false
 	_tub_on = _tub != Vector3.ZERO
 	_tub = Vector3.ZERO
 	_spr.z_index = 4 if state == FREE and b.mode == "ground" and b.cord != Vector2.ZERO and b.brace > 0.3 else 0      # 滑子的轮架在高三层：压到跟前时她画在轮架前头，不被盖成一团
@@ -406,6 +420,7 @@ func _free(dt: float, at: Vector2) -> void:
 	if b.flat > 0.0 and not player.carried: b.tuck = 0.0
 	if player.carried or player.state == "climb": b.off_rope()
 	_look_up(dt, at)
+	_handling(dt)
 	_suck = _suck + dt if _sucked and player.state == "ground" and not player.carried else 0.0
 	_sucked = false
 	if player.carried:
@@ -488,7 +503,7 @@ func _carried(dt: float, at: Vector2) -> void:
 		b.land(maxf(_vy, 0.0) if b.mode == "air" else 0.0)
 	if how == "curl":
 		if b.mode != "curl": b.curl_begin()
-		_ck = move_toward(_ck, 0.31 if _tub != Vector3.ZERO else clampf(_low, 0.0, 0.7), dt / 0.45)      # 眼睛一直睁着往外看，不缩到底；盆沿高，脸得露在沿上头
+		_ck = move_toward(_ck, 0.31 if _tub != Vector3.ZERO else 1.0 if _nap else clampf(_low, 0.0, 0.7), dt / 0.45)      # 眼睛一直睁着往外看，不缩到底；盆沿高，脸得露在沿上头
 		b.curl(_ck)
 		b.clock += dt
 		if _tub != Vector3.ZERO: b.drape(_tub.x, _tub.y, _tub.z, smoothstep(0.08, 0.3, _ck))
@@ -583,6 +598,83 @@ func hauling(at: Vector2, pull: float, high := 99.0) -> void:
 	_haul_low = high < 46.0
 	if _haul_low: ducking(high)
 	_haul = Vector3(at.x, at.y, clampf(pull, 0.0, 1.0))
+
+## 端着一碗热面，每个物理帧叫一次，不叫手就放下。碗不在图里：碗底正中问 bowl_at()，碗口往前歪几格问 bowl_tip()。how 是哪一段，t 是这一段放到第几秒：
+## hold 端着（站、走、跳、弯腰进门、爬梯子自己分）　spill 洒了一下，0.45 秒　down 放到脚边 / up 端起来，都是 0.5 秒
+## give 递出去，0.1 秒送到头，一直停着　take 把手收回来，0.2 秒，放完就别再叫了
+func carrying(how := "hold", t := 0.0) -> void:
+	_cup = how
+	_cup_t = t
+	_cup_ask = true
+
+## 碗底正中那一格在哪（世界坐标，那一格的左上角），没端着是 INF。画的时候在 _process 里拿，才跟得上这一帧
+func bowl_at() -> Vector2:
+	if _cup_i < 0 or _ride != "" or not _spr.visible or b.mode in ["curl", "hang"]: return Vector2.INF
+	var c: Vector2 = BOWL[_cup_i]
+	if b.mode == "climb": c = Vector2(18, 43 + roundf(b.bob + b.breath))
+	return _cell_to(c)
+
+func bowl_tip() -> float: return BOWL_TIP.get(_cup_i, 0.0) * b.facing
+
+## 仰着头，举手挥两下，叫一次，1 秒。走开、跳起来就算了；手里端着碗不理
+func wave_up() -> void:
+	_wave = 0.0
+
+## 站着把大衣往两边拉开，每个物理帧叫一次，不叫就合上。look_at：-1 看左边那片，1 看右边那片，0 平视（照屏幕上的左右）
+func show_coat(look_at := 0) -> void:
+	_open_ask = true
+	_open_side = look_at
+
+func coat_open() -> float: return _open_k
+
+## 全开的时候，左右两片里子能挂东西的框（世界坐标，屏幕上左边的在前），各 24×24。跟着喘气上下挪一格，在 _process 里拿
+func coat_boxes() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for i in 2:
+		var q: Rect2 = LINING[i if b.facing > 0 else 1 - i]
+		var a := _cell_to(q.position + Vector2(0.0 if b.facing > 0 else q.size.x - 1.0, _open_breath()))
+		out.append(Rect2(a, q.size))
+	return out
+
+func _open_breath() -> int: return int(_t / 0.7) % 2 if _open_k >= 1.0 else 0
+
+## 团着睡：缩到底，两只手把帽子拉下来盖住眼睛，半秒，然后只剩身子慢慢起伏。每个物理帧叫一次，和 _play("curl", 0) 一样用
+func asleep() -> void:
+	_play("curl", 0)
+	_nap = true
+
+## hero.png 一格里（不算上头空的四行）的第几列、第几行，在世界的哪儿
+func _cell_to(c: Vector2) -> Vector2:
+	return _spr.to_global(Vector2(FOOT.x + (c.x - 38.0) * b.facing, 34.0 + c.y))
+
+func _handling(dt: float) -> void:
+	var still: bool = b.flat <= 0.02 and not player.carried and player.state == "ground"
+	var going: bool = absf(player.velocity.x) > 40.0
+	_cup_i = -1
+	if _cup_ask and b.flat <= 0.02:
+		var t := _cup_t
+		if _cup == "up": t = 0.4999 - t
+		match _cup:
+			"spill": _cup_i = 3 if t < 0.1 else 4 if t < 0.3 else 5
+			"down", "up": _cup_i = 6 if t < 0.1 else 7 if t < 0.2 else 8 if t < 0.35 else 9
+			"give": _cup_i = 10 if t < 0.1 else 11
+			"take": _cup_i = 11 if t < 0.1 else 10
+			_: _cup_i = 6 if _door_i == 1 else 7 if _door_i in [2, 3] else 8 if _door_i > 3 else clampi(roundi(b.bob) + 1, 0, 2) if absf(b.vel) > 8.0 or b.mode == "air" else [0, 0, 1, 2, 2, 1][int(_t / 0.25) % 6]
+		if still and _door_i == 0 and _cup_i in [6, 7, 8, 9]: b.tuck = -float([1, 4, 8, 8][_cup_i - 6])
+	_cup_ask = false
+	if _wave >= 0.0:
+		_wave += dt
+		if _wave >= 1.0 or going or not still or _cup_i >= 0 or _door_i > 0: _wave = -1.0
+	_open_k = move_toward(_open_k, float(_open_ask), dt / (0.25 if _open_ask else 0.18))
+	if going or not still or _cup_i >= 0 or _door_i > 0: _open_k = 0.0
+	_open_ask = false
+	_nap_t = _nap_t + dt if _nap and b.mode == "curl" and b.curl_k >= 0.97 else 0.0
+
+func _show_handling(x: float, left: int) -> void:
+	var cell := Vector2(_cup_i, 10)
+	if _cup_i < 0 and _wave >= 0.0: cell.x = 12 if _wave < 0.1 or _wave >= 0.9 else 13 + int((_wave - 0.1) / 0.2) % 2
+	elif _cup_i < 0: cell = Vector2(int(_open_k * 3.0) if _open_k < 1.0 else 4 + _open_breath() * 3 + _open_side * b.facing, 11)
+	_show_still(cell, Vector3(x, 30.0, left), b.hem_x * b.facing if cell.y == 10 and cell.x < 6 else 0.0)
 
 ## 头顶上只有 high 这么高，弯着腰，走着也行。每个物理帧叫一次，不叫就直起来
 func ducking(high: float) -> void:
@@ -1026,6 +1118,7 @@ func _show() -> void:
 		var n := roundi(minf(b.flat * 1.5, 1.0) * 8.0)
 		if b.flat >= 1.0: n += roundi(sin(b.walked * 0.11))              # 一伸一缩
 		_show_low(Vector2(x, 30.0 + roundf(b.bob * 0.5)), left, n, minf(b.flat, _behind_her()), roundf(b.flat * (3.0 if absf(b.vel) > 8.0 else 1.0)) * f)
+	elif _cup_i >= 0 or _wave >= 0.0 or _open_k > 0.0: _show_handling(x, left)
 	elif _door_i > 0 and b.mode == "ground" and not (tug and _haul_k > 0.5): _show_still(Vector2(_door_i - 1, 7), Vector3(x, 30.0, left), 0.0)
 	elif _suck > 0.0 and b.mode == "ground": _show_still(Vector2(6 + int(_suck / MS) % 4, 7), Vector3(x, 30.0, left), 0.0)
 	elif tug and _haul_k > 0.5: _show_haul(x, left)
@@ -1050,7 +1143,11 @@ func _show_low(at: Vector2, left: int, n: int, wide: float, ahead: float) -> voi
 	elif wide > 0.7: cell = Vector2(1, 4)
 	elif wide > 0.5: cell = Vector2(0, 4)
 	_put(_coat, {"cell": cell, "place": Vector3(at.x, at.y, left), "bend": 1.0})
-	_put(_front, {"cell": Vector2(n, 3), "place": Vector3(at.x + ahead, at.y, left), "bend": 1.0 if b.mode == "curl" else 0.5})
+	var head := Vector2(n, 3)
+	if _nap_t > 0.0:                                         # 睡着：帽子拉下来，喘气一上一下
+		head = Vector2(9 + mini(int(_nap_t / MS), 4), 11)
+		if _nap_t > 0.6 and sin((_nap_t - 0.6) * 1.8) > 0.0: at.y -= 1.0
+	_put(_front, {"cell": head, "place": Vector3(at.x + ahead, at.y, left), "bend": 1.0 if b.mode == "curl" else 0.5})
 
 func _show_coat(x: float, left: int) -> void:
 	_anim += get_physics_process_delta_time()
@@ -1103,8 +1200,12 @@ func _show_arms(x: float, left: int) -> void:
 	var near: PackedVector2Array = b.arm(b.hands[0])
 	var far: PackedVector2Array = b.arm(b.hands[1])
 	var hold := func(h: BODY.Hand) -> float: return float(h.hold and h.t >= 1.0)
+	var grip := Vector3(near[13].x, near[13].y, hold.call(b.hands[0]))
+	if _cup_i >= 0:                                          # 端着碗爬：近处那只手在身后托着，远处的手和触手抓梯子
+		for i in 13: near[i] = Vector2(34, 39).bezier_interpolate(Vector2(27, 46), Vector2(24, 55), Vector2(18, 51), i / 12.0)
+		grip = Vector3(18, 48, 0)
 	_put(_arms, {"place": Vector3(x, 30.0 + roundf(b.bob + b.breath), left), "sway": b.hem_x * b.facing, "look_up": clampi(roundi(b.look_up), 0, 2), "nod": clampf(roundf(b.hat), -1.0, 1.0) if b.look_up < 1.0 else 0.0,
-		"near_arm": near.slice(0, 13), "far_arm": far.slice(0, 13), "near_hand": Vector3(near[13].x, near[13].y, hold.call(b.hands[0])), "far_hand": Vector3(far[13].x, far[13].y, hold.call(b.hands[1]))})
+		"near_arm": near.slice(0, 13), "far_arm": far.slice(0, 13), "near_hand": grip, "far_hand": Vector3(far[13].x, far[13].y, hold.call(b.hands[1]))})
 
 ## 离脚心 dx 的那一列，地面比脚心那列低几格
 ## 离脚心 dx 那一列的地比脚下低几格，不封在 7 格（宽的东西两头差得多）

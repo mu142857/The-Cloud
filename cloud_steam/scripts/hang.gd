@@ -291,10 +291,10 @@ func nudge(prop: String, to: Vector2) -> void:
 		var node: Variant = area.town.props[area.town._index[id]].node
 		if is_instance_valid(node) and node is Sprite2D: node.offset = to
 
-## 跨块的大图里的一件（拴在树枝上的秋千、陶铃），往下挪几像素。没读进来的就算了
+## 跨块的大图里的一件（拴在树枝上的秋千、陶铃，搁在板上的织毯架，挂在棚梁上的布），往下挪几像素。layer = 层名，或者那张图的名字。没读进来的就算了
 func hung(layer: String, down: int) -> void:
 	for w: Dictionary in area.stream.wides:
-		if w.node != null and is_instance_valid(w.node) and str(w.spec.layer) == layer: w.node.position.y = w.at.y + down
+		if w.node != null and is_instance_valid(w.node) and (str(w.spec.layer) == layer or str(w.spec.pic).get_file().get_basename() == layer): w.node.position.y = w.at.y + down
 
 func cell(c: Array, x: float, y: float) -> void: part(c[0], c[1], c[2], c[3], x, y)
 
@@ -909,6 +909,11 @@ class Deck extends Thing:
 			if to == int(_low.get(g[0], 0)): continue
 			_low[g[0]] = to
 			host.nudge(g[0], Vector2(0, to))
+		for h: Array in d.get("hold", []):     # 跨块的大图
+			var to := roundi(off(h[1]))
+			if to == int(_low.get(h[0], 0)): continue
+			_low[h[0]] = to
+			host.hung(h[0], to)
 	func idx(x: float) -> int:
 		var j := clampi(mid.bsearch(x), 1, mid.size() - 1)
 		return j if mid[j] - x < x - mid[j - 1] else j - 1
