@@ -21,6 +21,16 @@ var town: Node2D
 var blocks: Array[Dictionary] = []       # {id, rect, dir, pics, layers, state, left 还差几张, sprites, moving 其中每帧要挪或要淡的, t0}
 var z_of := {}                           # 层名 → z
 var wides: Array[Dictionary] = []        # {spec, node, path, at, ref 镜头左边在这儿时图正好在 at, ratio, size, state, a 现在露几成, z}
+## 新样子的前景（spec 里有 solid 的那些）：会晃，她走过时带一下，挡住警察的脸就淡掉，她进屋就全淡掉。docs/大地图_边走边加载.md「前景」
+const BEAT := 0.1                        # 晃一格多久
+const HIDE := 0.2                        # 淡掉几秒、回来几秒
+const SHOW := 0.3
+const REACH := 30.0                      # 在屏幕上离她多近就被带到；走出 AWAY 才能再带一次
+const AWAY := 60.0
+const CELL := 8                          # solid 一格几像素，和 tools/jing_make.py 一样
+var no_front: Array = []                 # 这几块自己的 front.png 已经被新前景顶掉了
+var _sway := 0.0
+var _feet_x := INF
 var over := Node2D.new()                 # 装 wides 的，area.gd 把它排在房子后面
 var back: Node2D = null                  # 整颗星球共用的背景（backdrop.gd）：节点它自己管，图从这里读，整套一起来去
 var back_state := OFF
@@ -72,7 +82,8 @@ func add_wides(list: Array) -> void:
 	for s in list:
 		if s.get("look", "") == ("old" if area.main.newlook else "new"): continue
 		var z: int = z_of[s.over[0]] + int(s.over[1])
-		wides.append({"spec": s, "node": null, "path": s.pic, "at": o + area.v(s.at), "ref": o.x + s.get("ref", 0.0), "ratio": Vector2(s.get("speed", 1.0), 1), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1})
+		wides.append({"spec": s, "node": null, "path": s.pic, "at": o + area.v(s.at), "ref": o.x + s.get("ref", 0.0), "ratio": Vector2(s.get("speed", 1.0), 1), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1,
+			"cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true})
 
 ## 镜头左上角在 cam 时，这张图在哪
 static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
@@ -88,16 +99,74 @@ func _wide_due(w: Dictionary, cam: Vector2) -> float:
 	var f: Array = w.spec.fade_y          # [淡入从, 淡入到, 淡出从, 淡出到]
 	return smoothstep(f[0], f[1], y) * (1.0 - smoothstep(f[2], f[3], y))
 
-func _tick_wides(view: Rect2) -> void:
+func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
+	var fresh: bool = area.main.newlook
+	var faces: Array[Rect2] = []
+	var indoors := false
+	var going := 0
+	if fresh:
+		_sway += dt
+		faces = _faces(view)
+		for h in town.houses.values(): if h.inside: indoors = true
+		if absf(feet.x - _feet_x) > 0.05 and absf(feet.x - _feet_x) < 40.0: going = 1 if feet.x > _feet_x else -1      # 一帧挪 40 以上是换了地方，不是走
+		_feet_x = feet.x
 	for w: Dictionary in wides:
 		w.a = _wide_due(w, view.position)
+		var at := _wide_at(w, view.position) if w.state != OFF else Vector2.ZERO
+		if w.state != OFF and w.spec.has("solid"):
+			w.hiding = indoors or w.a > 0.0 and _in_the_way(w, at, faces)
+			w.cover = move_toward(w.cover, 0.0 if w.hiding else 1.0, dt / (HIDE if w.hiding else SHOW))
+			if w.spec.has("kick"): _brush(w, at, feet.x, going, dt)
 		if w.state != ON:
 			if w.a > 0.0 and view.intersects(Rect2(_wide_at(w, view.position), w.size)): stats.late += 1
 			continue
-		if w.ratio.x != 1.0: w.node.position = _wide_at(w, view.position)
+		if w.ratio.x != 1.0: w.node.position = at
+		if w.spec.has("cells"): w.node.frame = _cell(w)
 		if w.spec.has("fade_y") or w.spec.get("add", false):
-			w.node.modulate.a = w.a
-			w.node.visible = w.a > 0.0
+			w.node.modulate.a = w.a * w.cover
+			w.node.visible = w.node.modulate.a > 0.0
+
+## 会晃的现在放第几格。0 歪到最左，中间那格不歪，最后一格歪到最右；kick 是往右带的，往左走就反过来
+func _cell(w: Dictionary) -> int:
+	if w.kick >= 0.0:
+		var c := int(w.spec.kick[mini(int(w.kick / BEAT), w.spec.kick.size() - 1)])
+		return c if w.dir > 0 else int(w.spec.cells) - 1 - c
+	return int(w.spec.sway[(int(_sway / BEAT) + int(w.spec.start)) % w.spec.sway.size()])
+
+## 她从高草、近处的布跟前走过，带一下。比的是屏幕上的位置：前景挪得比地面快，但 at 已经是照现在的镜头算好的，直接和她的世界坐标比就行
+func _brush(w: Dictionary, at: Vector2, x: float, going: int, dt: float) -> void:
+	if w.kick >= 0.0:
+		w.kick += dt
+		if w.kick >= BEAT * w.spec.kick.size(): w.kick = -1.0
+	var gap := absf(at.x + w.size.x / 2.0 - x)
+	if gap > AWAY: w.armed = true
+	elif gap <= REACH and w.armed and w.kick < 0.0 and going != 0 and w.a > 0.0:
+		w.kick = 0.0
+		w.dir = going
+		w.armed = false
+
+## 画面里每个警察不许挡的两块（世界坐标）：眼睛那一块，和他朝着的那一边身前。玩家要靠这个看他在往哪儿看
+func _faces(view: Rect2) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var people: Node = area.main.people
+	if people == null or people.law == null: return out
+	for o in people.law.police():
+		if not o.visible or not view.grow(30.0).has_point(o.position) or not o._same_room(): continue      # 她在外头，屋里的人本来就看不见
+		var eye: Vector2 = o.position + (o.look.eye(o.facing) if o.look.has_eyes() else Vector2(0, -33))
+		out.append(Rect2(eye - Vector2(8, 7), Vector2(17, 14)))
+		out.append(Rect2(o.position + Vector2(9 if o.gaze() > 0 else -27, -30), Vector2(18, 14)))
+	return out
+
+## 这件前景实的地方碰没碰到这几块。提前 6 像素就开始淡；淡着的时候要离开 14 像素才回来，不会在边上闪
+func _in_the_way(w: Dictionary, at: Vector2, faces: Array[Rect2]) -> bool:
+	for r in faces:
+		var q := r.grow(14.0 if w.hiding else 6.0)
+		if not q.intersects(Rect2(at, w.size)): continue
+		var rows: Array = w.spec.solid
+		var from := ((q.position - at) / CELL).floor().max(Vector2.ZERO)
+		var to := ((q.end - at) / CELL).ceil().min(Vector2(String(rows[0]).length(), rows.size()))
+		for y in range(int(from.y), int(to.y)): if String(rows[y]).substr(int(from.x), int(to.x - from.x)).contains("#"): return true
+	return false
 
 # ---------------------------------------------------------------- 每帧
 func tick(view: Rect2, feet: Vector2, dt: float) -> void:
@@ -115,7 +184,7 @@ func tick(view: Rect2, feet: Vector2, dt: float) -> void:
 				s.a = move_toward(s.a, 0.0 if feet.y - b.rect.position.y > s.below else 1.0, dt / 0.2)
 				s.node.modulate.a = s.a
 				s.node.visible = s.a > 0.0
-	_tick_wides(view)
+	_tick_wides(view, feet, dt)
 	if back and back_state != ON and back.visible: stats.late += 1
 	stats.peak_blocks = maxi(stats.peak_blocks, on)
 	stats.tick_us.append(now() - t)
@@ -175,7 +244,7 @@ func _start(k: int) -> void:
 	stats.loads += 1
 	town.open_block(k)
 	for spec in b.layers:
-		if area.is_backdrop(spec): continue
+		if area.is_backdrop(spec) or str(spec.name) == "front" and area.main.newlook and b.id in no_front: continue
 		_ask(k, "%s%s.png" % [b.dir, spec.name], {"kind": "layer", "spec": spec})
 	for id in town.houses_in(k):
 		var h: Dictionary = town.houses[id].spec
@@ -219,6 +288,7 @@ func _drop(k: int) -> void:
 func _drop_wide(i: int) -> void:
 	var w: Dictionary = wides[i]
 	w.state = OFF
+	w.merge({"cover": 1.0, "hiding": false, "kick": -1.0, "armed": true}, true)
 	_waiting = _waiting.filter(func(j): return j.get("w", -1) != i)
 	for path in _flying: _flying[path] = _flying[path].filter(func(j): return j.get("w", -1) != i)
 	if w.node == null: return
@@ -242,6 +312,9 @@ func _put_wide(i: int, tex: Texture2D) -> void:
 	var s := Sprite2D.new()
 	s.name = "w%d" % i
 	s.texture = tex
+	if w.spec.has("cells"):
+		s.hframes = int(w.spec.cells)
+		s.frame = _cell(w)
 	s.centered = false
 	s.z_index = w.z
 	s.position = w.at
@@ -253,8 +326,8 @@ func _put_wide(i: int, tex: Texture2D) -> void:
 	else:
 		s.set_meta("speed", w.ratio)
 		s.set_meta("inside", w.spec.has("inside"))
-	s.modulate.a = w.a
-	s.visible = w.a > 0.0
+	s.modulate.a = w.a * w.cover
+	s.visible = s.modulate.a > 0.0
 	w.node = s
 	over.add_child(s)
 	var at := over.get_child_count() - 1

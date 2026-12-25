@@ -1,0 +1,265 @@
+extends RefCounted
+## 新样子的前景（--newlook）自测。两份：
+##   --towntest=front --newlook  接上的三段都在、旧的让开了；平时会晃、错开着晃；她走过草和布带一下；进屋全淡掉；下地窖、上坡顶街不飘在半空；
+##                               门口、梯子两头、落脚点没被挡；从飞船走到下街东头，她被挡住过半不超过 0.5 秒；一帧多久
+##   --lawtest=front --newlook   警察的眼睛和身前那一块不许被挡住超过 0.3 秒（她走着、她变成东西躲着都算），只淡挡着的那一件，他走开就回来
+## 挡没挡是拿真的图一个像素一个像素数的，不用 stream.gd 自己那份粗格子。
+
+const HALF := 0.5
+var t: Node                          # town_selftest 或 law_selftest：借它的 f / ok / until
+var main: Node
+var p: CharacterBody2D
+var a: Node2D
+var s: Node2D
+var home: Vector2
+var _pics := {}
+
+func _from(test: Node) -> void:
+	t = test
+	main = t.main
+	p = t.p
+	a = main.area
+	s = a.stream
+	home = a.book.home_at
+
+func pieces() -> Array:
+	return s.wides.filter(func(w): return w.spec.has("solid"))
+
+func _pic(w: Dictionary) -> Image:
+	if not _pics.has(w.path): _pics[w.path] = Image.load_from_file(ProjectSettings.globalize_path(w.path))
+	return _pics[w.path]
+
+## 世界里这一块被前景挡住几成：[几成, 挡得最多的是谁]。淡到一半以下的不算挡
+func covered(r: Rect2) -> Array:
+	var on: Array = pieces().filter(func(w): return w.node and w.node.visible and w.node.modulate.a > HALF and Rect2(w.node.position, w.size).intersects(r))
+	if on.is_empty(): return [0.0, ""]
+	var n := 0
+	var hit := 0
+	var by := {}
+	for y in range(0, int(r.size.y), 2): for x in range(0, int(r.size.x), 2):
+		n += 1
+		for w in on:
+			var q: Vector2 = r.position + Vector2(x, y) - w.node.position
+			if q.x < 0 or q.y < 0 or q.x >= w.size.x or q.y >= w.size.y: continue
+			if _pic(w).get_pixel(int(q.x) + w.node.frame * int(w.size.x), int(q.y)).a == 0.0: continue
+			hit += 1
+			by[_name(w)] = by.get(_name(w), 0) + 1
+			break
+	var most := ""
+	for k in by: if most == "" or by[k] > by[most]: most = k
+	return [hit / float(n), most]
+
+func _name(w: Dictionary) -> String:
+	return w.path.get_file().get_basename()
+
+func _me() -> Rect2:
+	return Rect2(p.feet() + Vector2(-11, -38), Vector2(22, 38))
+
+## 站到这一片 x 处的地上（镇子坐标）
+func _stand(x: float, y: float) -> void:
+	p.place(Vector2(home.x + x, a.floor_y(home.x + x, home.y + y, 60.0) - 1.0))
+	main.snap_cam()
+
+# ---------------------------------------------------------------- 镇子那一份
+func run(test: Node) -> void:
+	_from(test)
+	t.ok(main.newlook, "这一份要加 --newlook")
+	var all := pieces()
+	var count := {}
+	for w in all: count[w.spec.part] = count.get(w.spec.part, 0) + 1
+	t.ok(count.get("镇西", 0) >= 10 and count.get("下街", 0) >= 12 and count.get("赶集", 0) >= 6, "前景没接全 %s" % count)
+	t.ok(s.wides.all(func(w): return not w.path.ends_with("/最前_树下.png")), "下街旧的剪影还叠着")
+	for w in all: t.ok(w.size == Vector2(_pic(w).get_width() / float(w.spec.get("cells", 1)), _pic(w).get_height()), "%s 的大小和图对不上" % w.path)
+	for n in ["sand_zhenxi/飞船", "面铺门口", "sand_ganji/路西头"]:
+		main.enter_at(n)
+		main.snap_cam()
+		await t.f(30)
+		t.ok(all.any(func(w): return w.node and w.node.visible and w.node.modulate.a > 0.9 and Rect2(a.origin, main.VIEW).intersects(Rect2(w.node.position, w.size))), "%s 一件前景都看不见" % n)
+		for b in s.blocks: for q in b.sprites: if b.id in ["sand_zhenxi", "sand_huaishu"]: t.ok(not q.path.ends_with("/front.png"), "%s 旧的草还叠着" % b.id)
+	await _sways()
+	await _kicks()
+	await _rooms()
+	await _clear()
+	await _walk()
+
+## 平时：一拍 100 毫秒照单子换格，不会都摆成一个样
+func _sways() -> void:
+	main.enter_at("面铺门口")
+	main.snap_cam()
+	await t.f(30)
+	var on: Array = pieces().filter(func(w): return w.node and w.spec.has("cells"))
+	t.ok(on.size() >= 4, "面铺这一屏会晃的只有 %d 件" % on.size())
+	var seen := {}
+	var apart := false
+	for i in 240:
+		await t.get_tree().process_frame
+		for w in on:
+			if not seen.has(_name(w)): seen[_name(w)] = {}
+			seen[_name(w)][w.node.frame] = true
+		if on.any(func(w): return w.node.frame != on[0].node.frame): apart = true
+	for k in seen: t.ok(seen[k].size() == 5, "%s 四秒里只放了 %s 这几格" % [k, seen[k].keys()])
+	t.ok(apart, "几件一起晃，没错开")
+
+## 草和近处的布：走过去带一下，往左走反过来；站着不动不带；走远了再来还能带
+func _kicks() -> void:
+	for w in pieces().filter(func(q): return q.spec.has("kick")):
+		var y: float = {"镇西": 390.0, "下街": 385.0}.get(w.spec.part, 0.0)
+		if y == 0.0: continue
+		var x := INF                         # 她站在哪，这件的中间正好在她身上
+		for k in range(-1940, 1430, 4):
+			var cam: Vector2 = main._cam_at(Vector2(home.x + k, a.floor_y(home.x + k, home.y + y, 60.0) - 1.0)).round()
+			if s._wide_due(w, cam) > 0.9 and absf(s._wide_at(w, cam).x + w.size.x / 2.0 - home.x - k) < 4.0: x = k
+		if x == INF:
+			t.ok(false, "%s 走到哪都碰不到" % _name(w))
+			continue
+		for dir in [1, -1]:
+			_stand(x - 100.0 * dir, y)
+			await t.f(30)
+			var times := 0
+			var was := -1.0
+			var cells := {}
+			p.sim = {("right" if dir > 0 else "left"): true}
+			for i in 60 * 5:
+				await t.get_tree().process_frame
+				if w.kick >= 0.0 and was < 0.0: times += 1
+				if w.kick >= 0.0:
+					cells[w.node.frame] = true
+					if w.dir != dir: t.ok(false, "%s 带的方向反了" % _name(w))
+				was = w.kick
+				if (p.position.x - home.x - x) * dir > 100.0 and w.kick < 0.0: break
+			p.sim = {}
+			t.ok(times == 1 and cells.has(6 if dir > 0 else 0), "%s 往%s走过去带了 %d 次，放了 %s" % [_name(w), "右" if dir > 0 else "左", times, cells.keys()])
+		_stand(x, y)
+		await t.f(90)
+		t.ok(w.kick < 0.0, "站着不动，%s 自己被带了" % _name(w))
+
+## 进屋：不管哪件，0.25 秒内全淡掉；出来 0.4 秒内都回来
+func _rooms() -> void:
+	for q in [["缸婆家门口", "sand_huaishu/gang"], ["面铺门口", "sand_huaishu/mian"], ["拉坯铺门口", "sand_huaishu/pi"], ["瓦匠家门口", "sand_huaishu/yan"], ["sand_zhenxi/车马店门口", "sand_zhenxi/che"]]:
+		main.enter_at(q[0])
+		main.snap_cam()
+		await t.f(30)
+		var lit: Array = pieces().filter(func(w): return w.node and w.node.visible)
+		t.town.enter(q[1])
+		await t.f(15)
+		var left: Array = pieces().filter(func(w): return w.node and w.node.visible)
+		t.ok(left.is_empty(), "进了 %s，前景还挡着：%s" % [q[1], left.map(_name)])
+		t.town.leave(q[1])
+		await t.f(24)
+		t.ok(lit.all(func(w): return w.node and w.cover == 1.0), "从 %s 出来，前景没回来" % q[1])
+	# 别的高度：这两段的前景不该飘在画面里
+	for n in ["泥窖梯脚", "水洞口", "旧土洞口", "sand_zhenxi/沟里", "漂姐家门口", "sand_zhenxi/台子左"]:
+		main.enter_at(n)
+		main.snap_cam()
+		await t.f(20)
+		var up: Array = pieces().filter(func(w): return w.spec.part in ["镇西", "下街"] and w.node and w.node.visible and Rect2(a.origin, main.VIEW).intersects(Rect2(w.node.position, w.size)))
+		t.ok(up.is_empty(), "站在 %s，前景飘在半空：%s" % [n, up.map(_name)])
+
+## 站在每个有名字的地方（门口、梯子两头、落脚点），她自己被挡住的不超过三成
+func _clear() -> void:
+	var n := 0
+	for k: String in a.nodes.keys():
+		if not k.get_slice("/", 0) in ["sand_zhenxi", "sand_huaishu", "sand_ganji"]: continue
+		main.enter_at(k)
+		main.snap_cam()
+		await t.f(12)
+		if p.position.distance_to(a.v(a.nodes[k])) > 8.0: continue       # 屋里的楼板，进了屋才有
+		n += 1
+		var c := covered(_me())
+		t.ok(c[0] <= 0.3, "站在 %s 被 %s 挡住 %d%%" % [k, c[1], c[0] * 100.0])
+	t.ok(n > 40, "只看了 %d 个地方" % n)
+	print("TOWN 前景：看了 %d 个站的地方" % n)
+
+## 从飞船一路走到下街东头
+func _walk() -> void:
+	main.enter_at("sand_zhenxi/飞船")
+	main.snap_cam()
+	await t.f(60)
+	s.stats.late = 0
+	s.stats.tick_us.clear()
+	var run_ := 0
+	var most := 0
+	var by := ""
+	p.sim = {"right": true}
+	for i in 60 * 60:
+		await t.f(1)
+		var c := covered(_me())
+		run_ = run_ + 1 if c[0] > 0.5 else 0
+		if run_ > most:
+			most = run_
+			by = c[1]
+		if p.position.x - home.x > 1300.0: break
+	p.sim = {}
+	t.ok(p.position.x - home.x > 1300.0, "没走到下街东头，停在 %.0f" % (p.position.x - home.x))
+	t.ok(most <= 30, "一路上她被 %s 挡住过半 %.2f 秒" % [by, most / 60.0])
+	t.ok(s.stats.late == 0, "一路走过去缺图 %d 帧" % s.stats.late)
+	var us: Array = s.stats.tick_us
+	us.sort()
+	t.ok(us[us.size() / 2] < 1500, "管图平常一帧就要 %.2f 毫秒" % (us[us.size() / 2] / 1000.0))
+	print("TOWN 前景：从飞船走到下街东头，被挡住过半最久 %.2f 秒（%s）；主线程管图一帧平常 %.2f 毫秒，最慢 %.2f" % [most / 60.0, by, us[us.size() / 2] / 1000.0, us[-1] / 1000.0])
+
+# ---------------------------------------------------------------- 警察那一份
+## 早上在飞船跟前走，下午坐在桥头，晚上在车马店门前走。她从旁边来回走，再变成东西原地躲一阵
+func run_law(test: Node) -> void:
+	_from(test)
+	t.ok(main.newlook, "这一份要加 --newlook")
+	var o0: Vector2 = main.people.corner("sand_zhenxi")
+	for q in [["morning", 60.0, 760.0, 80], ["afternoon", 1250.0, 1750.0, 40], ["evening", 1000.0, 1700.0, 60]]:
+		await t.fresh(q[0], o0.x + q[1] + 60.0, o0.y + 404.0)
+		t.law.truce = 9999.0
+		t.ok(await t.until(func(): return t.who("车马店的警察") != null, 4.0), "%s 警察没上场" % q[0])
+		var c: Node2D = t.who("车马店的警察")
+		if c == null: continue
+		var dir := 1
+		var got := {"most": 0, "by": "", "run": 0, "hid": {}, "alone": true, "x": INF}
+		for i in 60 * int(q[3]):
+			p.sim = {("right" if dir > 0 else "left"): true}
+			await t.f(1)
+			if (p.position.x - o0.x - (q[2] if dir > 0 else q[1])) * dir > 0.0: dir = -dir
+			_look_at(c, got)
+		p.sim = {}
+		t.ok(got.most <= 18, "%s 警察被 %s 挡住 %.2f 秒" % [q[0], got.by, got.most / 60.0])
+		t.ok(got.alone, "%s 挡着的那件淡掉时，别的也跟着没了" % q[0])
+		print("LAW 前景 %s：他的脸最久被挡 %.2f 秒；让开过的 %s" % [q[0], got.most / 60.0, got.hid.keys()])
+		if q[0] != "morning": continue
+		t.ok(got.hid.has("船壳圈"), "船壳圈一次也没让开，这一段没测到东西")
+		if got.x == INF: continue
+		# 变成东西躲在刚才挡住他的那个地方
+		p.place(Vector2(got.x, a.floor_y(got.x, o0.y + 390.0, 60.0) - 1.0))
+		main.snap_cam()
+		await t.f(30)
+		await t.hide_quietly()
+		t.law.truce = 9999.0
+		t.ok(p.look.hide_state() != p.look.FREE, "没躲起来")
+		got.most = 0
+		got.run = 0
+		for i in 60 * 40:
+			await t.f(1)
+			_look_at(c, got)
+		t.ok(got.most <= 18, "她躲着的时候，警察被 %s 挡住 %.2f 秒" % [got.by, got.most / 60.0])
+		# 他走开（整个收走），0.3 秒多一点就都回来
+		main.patrol_on = false
+		main.people.reset()
+		await t.f(24)
+		t.ok(pieces().all(func(w): return w.node == null or w.cover == 1.0), "警察走了，前景没回来")
+		main.patrol_on = true
+	print("LAW 前景 测完")
+
+func _look_at(c: Node2D, got: Dictionary) -> void:
+	if not is_instance_valid(c) or not Rect2(a.origin, main.VIEW).grow(-12.0).has_point(c.position - Vector2(0, 30)):
+		got.run = 0
+		return
+	var eye: Vector2 = c.position + (c.look.eye(c.facing) if c.look.has_eyes() else Vector2(0, -33))
+	var worst: Array = [0.0, ""]
+	for r in [Rect2(eye - Vector2(8, 7), Vector2(17, 14)), Rect2(c.position + Vector2(9 if c.gaze() > 0 else -27, -30), Vector2(18, 14))]:
+		var q := covered(r)
+		if q[0] > worst[0]: worst = q
+	got.run = got.run + 1 if worst[0] > 0.3 else 0
+	if got.run > got.most:
+		got.most = got.run
+		got.by = worst[1]
+	var off: Array = pieces().filter(func(w): return w.node and w.a > 0.0 and w.cover == 0.0)
+	for w in off:
+		if not got.hid.has(_name(w)) and _name(w) == "船壳圈": got.x = p.position.x
+		got.hid[_name(w)] = true
+	if off.size() > 0 and off.size() == pieces().filter(func(w): return w.node and w.a > 0.0).size() and off.size() > 2: got.alone = false

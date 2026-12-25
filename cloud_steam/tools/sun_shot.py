@@ -3,12 +3,13 @@
 再把 scripts/sun_*.gdshader 放到显卡上离屏画。东西、参数、着色器都和游戏里是同一份，只有「怎么摆」是这里挑的。
 python3 tools/sun_shot.py 出图到哪个文件夹 [清单.json]        不写清单就出下面 SHOTS 那些
 python3 tools/sun_shot.py --time                              量显卡：同一屏带光和不带光各叠画 300 遍，差多少毫秒
+作者在用电脑时不跑（tools/author_gate.zsh），退出码 3；作者亲口说了「去测试」才在最前面加 --作者说去测试
 环境变量 PROJ = 用哪个工程跑（默认就是这里；素材没导入过就先 --import）"""
 import ctypes as C, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-R = Path(os.environ.get("PROJ", Path(__file__).resolve().parents[1])); GODOT = "/Applications/Godot.app/Contents/MacOS/Godot"
+R = Path(os.environ.get("PROJ", Path(__file__).resolve().parents[1])); OPEN = [sys.argv.pop(1)] if sys.argv[1:2] == ["--作者说去测试"] else []
 g = C.CDLL("/System/Library/Frameworks/OpenGL.framework/OpenGL"); g.glUniform1f.argtypes = [C.c_int, C.c_float]
 def context():
     p, n, c = C.c_void_p(), C.c_int(), C.c_void_p(); assert g.CGLChoosePixelFormat((C.c_int * 8)(99, 0x3200, 8, 24, 0, 0, 0, 0), C.byref(p), C.byref(n)) == 0 and p.value
@@ -61,8 +62,11 @@ def frame(s, lit=True, keep=lambda q: True):
         if keep(q): draw(q, s["cam"], lit)
 def grab(): o = np.zeros((270, 480, 4), np.uint8); g.glReadPixels(0, 0, 480, 270, 0x1908, 0x1401, o.ctypes.data_as(C.c_void_p)); e = g.glGetError(); assert e == 0, e; return o[..., :3]
 def dump(jobs):                                          # 锁常在别人手里，最多等 25 分钟
-    f = Path(tempfile.mkdtemp()) / "jobs.json"; f.write_text(json.dumps(jobs)); r = subprocess.run(["/usr/bin/lockf", "-k", "/tmp/the_cloud_godot.lock", GODOT, "--headless", "--audio-driver", "Dummy", "--path", str(R), "res://scenes/sun_test.tscn", "--", f"--sundump={f}"], capture_output=True, text=True, timeout=1500); o = Path(str(f) + ".out.json")
-    if "ERROR" in r.stdout + r.stderr or not o.exists(): sys.exit(r.stdout + r.stderr)
+    f = Path(tempfile.mkdtemp()) / "jobs.json"; f.write_text(json.dumps(jobs)); log, o = Path(str(f) + ".log"), Path(str(f) + ".out.json")
+    r = subprocess.run([str(Path(__file__).resolve().parent / "gt_headless.sh"), *OPEN, "300", str(log), "res://scenes/sun_test.tscn", "--", f"--sundump={f}"], env=os.environ | {"GT_PROJ": str(R.resolve())}, timeout=1500)
+    if r.returncode == 3: sys.exit(3)                    # 作者在用电脑，gt_headless.sh 已经说了
+    t = log.read_text(errors="replace")
+    if "ERROR" in t or not o.exists(): sys.exit(t)
     return json.loads(o.read_text())
 W_, X_, D_ = "镇西开阔地", "下街", "旧土洞"
 N_ = dict(alone=True); E_ = dict(part="evening")

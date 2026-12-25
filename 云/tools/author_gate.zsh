@@ -1,5 +1,5 @@
 # tools/author_gate.zsh：开 Godot 以前先看作者在不在用电脑，在用就不跑；跑到一半作者回来了，把自己开的停掉。
-# 给 selftest.sh、gt_headless.sh、economy_test.sh 用（source 进去），自己不能单独跑。`云/tools/` 里有一样的一份，改了两边一起改。
+# 给 selftest.sh、gt_headless.sh、economy_test.sh 用（source 进去），自己不能单独跑。别的脚本（Python 的也是）要开 Godot，一律去叫 gt_headless.sh。`云/tools/` 里有一样的一份，改了两边一起改。
 # 为什么要有：12-24 作者的电脑整机卡死两次（16:31、20:31），都是自测在后台一秒起好几个小命令时，系统启动新进程那一步卡住，只能长按电源。
 # 所以这里两条规矩：作者在用电脑时一律不跑；能用 zsh 自带的就不起新进程（sleep → zselect，ln / rm / mkdir → zsh/files）。
 # 算「在用」：15 分钟内碰过键盘、鼠标或触摸板，或者最前面的程序是游戏（用手柄玩、放着不动时，键盘鼠标是闲的）。看不出来也算在用。

@@ -77,6 +77,7 @@ func build(area_id: String, owner_main: Node) -> void:
 		town.build(self, chen_z - int(TOWN.Z.player))
 		stream.town = town
 		add_child(stream.over)              # 排在房子后面加：同一层里压着房子
+		stream.no_front = _scenery.get("no_front", [])
 		if _scenery.has("wide"): stream.add_wides(_scenery.wide.filter(func(w): return not w.has("later") or "--later" in OS.get_cmdline_user_args()))
 	_build_geometry()
 	_build_columns()

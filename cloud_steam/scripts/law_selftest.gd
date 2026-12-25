@@ -6,6 +6,7 @@ extends Node
 ##   ways   棚顶、后巷、正面变身，三种过法各真的按键走一遍
 ##   town   真的陶瓦镇里那一个（--planet=sand，不带 --map）：四段各在哪、晌午睡着凑近没事、坡上往两边抓
 ##   market 真的集市里四段警察各在哪、居民反复上下场节点不涨；rob 三个摊子各偷一次；pinch 街上被抓送到桥头再把东西拿回来；jiway0～2 棚顶 / 桥洞 / 河床带着警察从西口走到东口
+##   front  新前景挡没挡住警察（front_selftest.gd，要加 --newlook）
 ##   race   不算自测，量数：从被看见到被抓几秒、最晚多久反应过来还跑得掉
 ##   trap   不算自测，量数：梯子在警察身后、死胡同、两头都有警察，这三种跑不跑得掉（环境变量 TRAP=梯子 / 死路 / 两头）
 ##   steal  走近、说话、买、偷、收手、包满、被警察看见，全程不黑不跳
@@ -80,6 +81,7 @@ func run() -> void:
 	var which := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--lawtest="): which = a.substr(10)
 	if which in ["town", "race", "trap", "market", "rob", "pinch"]: await call("_" + which)
+	if which == "front": await load("res://scripts/front_selftest.gd").new().run_law(self)
 	if which.begins_with("jiway"): await _jiway(int(which.substr(5)))
 	for part in ["sight", "chase", "caught", "ways", "steal"]:
 		if which == "" or which == part: await call("_" + part)

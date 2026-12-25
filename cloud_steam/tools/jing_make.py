@@ -2,11 +2,13 @@
 """陶瓦镇「跨块的图」：8 层背景和牛车、碎瓦坡的后二 / 后一 / 最前、贴在房子周围的一层层东西。
 从 ../云/art/sand_town/（只读）裁掉空边拷进 art/jing/，数写进 data/maps/sand_jing.json。画的人改了图就重跑：
   python3 tools/jing_make.py，再 tools/gt_headless.sh 100 日志 --import。
+新样子的前景也在这里收（FRONT 那几行）：图改了、又点头了一段，都是重跑这一条。
 谁在谁前面照 标杆_镇里/_层/说明.json 和 标杆_碎瓦坡/层.json；坐标一律是「槐树下」那块的（世界减 1960, 460）。
 第 91～100 遍的（下街_沉、叠顶、各处的 _沉、屋里_*）还没点头，也拷进来了，但标了 later，游戏加 --later 才画。
 """
 import json, shutil
 from pathlib import Path
+import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -126,27 +128,65 @@ bit("人后", ["main", 8])
 for p in PLACES:
     if (L / f"{p}_前.png").exists(): layer(p + "_前", ["main", 10])
 bit("人前", ["main", 10])
-slope("最前", ["最前", 0])
-layer("最前_上街", ["最前", 0], ref=2590, speed=1.35, fade_y=FADE["最前_上街"])
-layer("最前_树下", ["最前", 0], ref=2590, speed=1.35, fade_y=FADE["最前_树下"])
+# 新样子的前景（sand-things 画的，云/art/sand_town/前景/样张）：横速 1.25 的贴近一点，1.6 的几乎贴着镜头。点过头的段才接，接哪段就在 FRONT 里加哪段，
+# 后面写的是它顶掉的旧东西：旧的剪影，和这几块自己那张 front.png。没接的段还用旧的
+FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"], "赶集": []}
+WHERE = {"镇西", "下街", "窑坡", "土坑", "晒场", "上街", "地下", "老窑", "赶集"}      # 坐标已经是镇子的；暗渠那段等新地面一起接
+FQ = SRC / "前景/样张"
+gone = {o for v in FRONT.values() for o in v}
+off = lambda n: {"look": "old"} if n in gone else {}
+slope("最前", ["最前", 0], **off("坡/最前"))
+layer("最前_上街", ["最前", 0], ref=2590, speed=1.35, fade_y=FADE["最前_上街"], **off("最前_上街"))
+layer("最前_树下", ["最前", 0], ref=2590, speed=1.35, fade_y=FADE["最前_树下"], **off("最前_树下"))
 assert not bits, bits.keys()
+
+
+CELL = 8
+def solid(im, w):
+    """哪些地方是实的：8 像素一格，会晃的七格里任何一格有四分之一是实的就算。一行一串，# 实 . 空。stream.gd 用它看有没有挡住警察"""
+    a = np.asarray(im)[..., 3] > 0
+    a = np.stack([a[:, i:i + w] for i in range(0, a.shape[1], w)])
+    a = np.pad(a, ((0, 0), (0, -a.shape[1] % CELL), (0, -w % CELL)))
+    k = a.reshape(len(a), a.shape[1] // CELL, CELL, a.shape[2] // CELL, CELL).mean((2, 4)).max(0) >= .25
+    return ["".join(".#"[int(v)] for v in r) for r in k]
+
+
+front, n_front = read(FQ / "接入_wide.json"), 0
+for name in FRONT:
+    assert name in WHERE, name
+    for q in front[name]:
+        src = FQ / "件" / (q.get("strip") or q["pic"]).split("/")[-1]
+        pic, _, size = put(src, "前/" + src.stem, False)
+        im, (w, h) = Image.open(src).convert("RGBA"), q["size"]
+        cells = q.get("cells", 1)
+        assert size == [w * cells, h] and q["speed"] > 1 and q["over"][0] == "最前", q
+        top, low = (np.asarray(im)[r, :, 3].any() for r in (0, -1))
+        fy = q["fade_y"]
+        mid = (fy[1] + fy[2]) / 2                   # 平时镜头在这么高。图的边在画面外头的才是切口，在画面里的（竹匾的圆顶、陶铃的口）本来就是它的边
+        if top and q["at"][1] <= mid: assert fy[0] >= q["at"][1], ("上沿切平的地方会露出来", name, q["pic"])
+        if low and q["at"][1] + h - 270 >= mid: assert fy[3] <= q["at"][1] + h - 270, ("下沿切平的地方会露出来", name, q["pic"])
+        more = {k: q[k] for k in ("sway", "kick") if k in q} | ({"cells": cells, "start": n_front * 5 % len(q["sway"])} if cells > 1 else {})      # 每件错开几拍开始，别一起晃
+        if cells > 1: assert max(q["sway"] + q.get("kick", [])) < cells, q
+        wide.append({"layer": q["layer"], "pic": pic, "at": q["at"], "size": [w, h], "over": q["over"], "look": "new", "ref": q["ref"], "speed": q["speed"], "fade_y": fy, "part": name, **more, "solid": solid(im, w)})
+        n_front += 1
 # 新样子才有的：照进地下的光柱（加法，盖在地面上），集市开头那一段地（那边还没重画，不盖上是一刀竖切）
 for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/sand_zhenxi", -1960, 0), "yaopo": ("陶瓦镇/sand_yaopo", 1440, -270), "tukeng": ("陶瓦镇/sand_tukeng", 3100, 220), "ganji": ("陶瓦镇/sand_ganji", 4040, 40)}.items():
     if (LIT / d / "影.png").exists(): add("影", LIT / d / "影.png", "新/影_" + blk, [x, y], ["main", 1], look="new")       # 地上的东西落的影子，不透明
     if (LIT / d / "光柱.png").exists(): add("光柱", LIT / d / "光柱.png", "新/光柱_" + blk, [x, y], ["main", 2], look="new", add=True)       # 开了会动的太阳光（air.gd 的 sun）就归它画，stream.gd 这边不露
 add("地", LIT / "陶瓦镇/sand_ganji/东头_接长.png", "新/赶集路东头", [5240, 340], ["main", 0], look="new")
-for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），之前要淡完
-    if w["over"][0] == "最前": assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w
+for w in wide:                                      # 最前面的剪影底边是平的：镜头再往下就露出来了（下地洞、下坑），之前要淡完。新前景上面查过了
+    if w["over"][0] == "最前" and "solid" not in w: assert w["fade_y"][3] <= w["at"][1] + w["size"][1] - 270, w
 
 for p in OUT.rglob("*.png"):
     if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
 left = {p.stem for p in L.glob("*.png")} - {Path(w["pic"]).stem for w in wide}
 rows = lambda a: "[\n  " + ",\n  ".join(json.dumps(x, ensure_ascii=False) for x in a) + "\n ]"
-(ROOT / "data/maps/sand_jing.json").write_text('{\n "_comment": "tools/jing_make.py 生成，不要手改。写法看 scripts/backdrop.gd（far、far_new）和 scripts/stream.gd 的 wides（wide）",\n "slots": ["后二", "后一"],\n "far": '
+(ROOT / "data/maps/sand_jing.json").write_text('{\n "_comment": "tools/jing_make.py 生成，不要手改。写法看 scripts/backdrop.gd（far、far_new）和 scripts/stream.gd 的 wides（wide）",\n "slots": ["后二", "后一"],\n "no_front": ' + json.dumps(sorted(o for o in gone if o.startswith("sand_"))) + ',\n "far": '
     + json.dumps(far, ensure_ascii=False) + ',\n "far_new": ' + json.dumps(new, ensure_ascii=False) + ',\n "wide": ' + rows(wide) + "\n}\n")
-mb = sum(w["size"][0] * w["size"][1] * 4 for w in wide) / 1048576
+mb = sum(w["size"][0] * w["size"][1] * w.get("cells", 1) * 4 for w in wide) / 1048576
 def weigh(f):
     s = [Image.open(ROOT / p[6:]).size for p in sorted({x["pic"] for x in f["layers"] + f["things"]})]
     return f"{len(f['layers'])} 层、会动的 {len(f['things'])} 件，{sum(w * h * 4 for w, h in s) / 1048576:.1f} MB"
 print(f"背景：旧的 {weigh(far)}；新的（--newlook）{weigh(new)}，用哪套读哪套；跨块的大图 {len(wide)} 张 {mb:.0f} MB，走近了才读，其中 {sum('later' in w for w in wide)} 张要加 --later")
+print(f"新前景 {n_front} 件（{'、'.join(FRONT)}），还没接的：{'、'.join(k for k in front if k[0] != '_' and k not in FRONT)}")
 print("没用上的（切开过的整张）：" + "、".join(sorted(left)))

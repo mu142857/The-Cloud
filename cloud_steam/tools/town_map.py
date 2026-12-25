@@ -123,7 +123,9 @@ def wides(im, slots, open_):
             d = d if SHOT else d / s                                            # 整张图：镜头正对着它的时候它在哪
             x = w["at"][0] + d - int(d * s // 1)
         else: x = w["at"][0]
-        put(im, Image.open(ROOT / w["pic"][6:]).convert("RGBA"), round(x) - X0, w["at"][1] - Y0, w.get("add"))
+        t = Image.open(ROOT / w["pic"][6:]).convert("RGBA")
+        if "cells" in w: k = w["sway"][w["start"] % len(w["sway"])] * w["size"][0]; t = t.crop((k, 0, k + w["size"][0], w["size"][1]))      # 会晃的前景：第一拍那格
+        put(im, t, round(x) - X0, w["at"][1] - Y0, w.get("add"))
 
 
 def whole(open_):
@@ -167,7 +169,7 @@ def whole(open_):
     wides(im, [["main", 8]], open_)
     if not open_: houses("前景")
     wides(im, [["main", 10]], open_)
-    if SHOT: wides(im, [["最前", 0]], open_)
+    if SHOT: wides(im, [["最前", 0]], open_); wides(im, [["最前", 1]], open_)
     return im
 
 

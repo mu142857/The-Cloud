@@ -78,6 +78,7 @@ func run() -> void:
 	if "newlook" in only: await _newlook()
 	if "newground" in only: await _newground()
 	if "view" in only: await load("res://scripts/view_selftest.gd").new().run(self)
+	if "front" in only: await load("res://scripts/front_selftest.gd").new().run(self)
 	if "foot" in only: await _foot()
 	if "long" in only: await _long()
 	if "ways" in only: await _ways()
