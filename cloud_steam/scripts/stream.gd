@@ -112,10 +112,12 @@ static func _lit(spec: Dictionary) -> bool:
 	return "/街影/" in str(spec.pic) or "/火/" in str(spec.pic)
 
 ## 写了 dusk 的傍晚乘到这个颜色：集市后排的剪影，照平常那样乘会比落日后的天还亮。平常那份 air.gd 已经乘了，这里只补差的
-func _wide_tone(spec: Dictionary, night: float) -> Color:
-	var lit: Array = area.main.air.spec["时段"]["evening"]["远" if float(spec.get("speed", 1.0)) < 1.0 else "亮"]      # 走得比地面慢的（坡后头两张）底下乘的是「远」
-	var c := func(i: int) -> float: return lerpf(1.0, float(spec.dusk[i]) / float(lit[i]), night)
-	return Color(c.call(0), c.call(1), c.call(2))
+## 早上也走一半（「后几成」），再偏一点李子色（「后色」），不然后排和前排一个粉，糊成一片
+func _wide_tone(spec: Dictionary) -> Color:
+	var now: Dictionary = area.main.air.now
+	var lit: Vector3 = now["远" if float(spec.get("speed", 1.0)) < 1.0 else "亮"]      # 走得比地面慢的（坡后头两张）底下乘的是「远」
+	var c: Vector3 = Vector3.ONE.lerp(Vector3(spec.dusk[0], spec.dusk[1], spec.dusk[2]), float(now["后几成"])) * (now["后色"] as Vector3) / lit
+	return Color(c.x, c.y, c.z)
 
 ## 傍晚太阳光柱乘什么。水面的波光是光柱照出来的，跟它一起变；光柱自己归 sun.gd
 func _beam_tone() -> Color:
@@ -204,7 +206,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		if w.ratio.x != 1.0 or w.spec.has("fade_y"): w.node.position = at
 		if w.spec.has("cells"): w.node.frame = _cell(w)
 		elif w.spec.has("hang") and view.intersects(Rect2(w.node.position, w.size)): w.node.blow(area.main.clock, _still(), _shove(w))
-		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec, night) if night > 0.0 else Color.WHITE
+		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec) if night > 0.0 else Color.WHITE
 		elif w.spec.has("keep"): w.node.modulate = Color.WHITE.lerp(_beam_tone(), night)
 		if w.spec.has("eve") or w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.has("needs") or w.spec.has("unless") or w.spec.get("add", false):
 			w.node.modulate.a = (w.a if shift == 0 else float(w.a > 0.0)) * w.cover

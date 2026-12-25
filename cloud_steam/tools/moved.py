@@ -27,6 +27,12 @@ def held(src):
     return ART / LATER[str(q)] if str(q) in LATER else src
 
 
+def stone(blk, name):
+    """单独立着的石头重画过（sand-land 的 单独的石头/<块>/），大小、位置没变：有就用它。sand_qu_s2 的 cliff 也在里头，是照游戏里那张改的，拿来就用，别再加工"""
+    p = ART / "单独的石头" / blk / (Path(name).name + ".png")
+    return held(p) if p.exists() else None
+
+
 def moved(src):
     p = Path(src).resolve()
     if not p.is_relative_to(ART.resolve()): return src

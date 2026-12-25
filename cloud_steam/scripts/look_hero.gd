@@ -216,6 +216,13 @@ var _lit_i := -1
 var _work := ""                     # 正在动手开哪一处、第几秒、那一处站的点
 var _work_t := 0.0
 var _work_cell := -1
+var _rx := 2                        # 坐吊篮：在筐里的第几档
+var _soot := -1.0                   # 一脸灰，第几秒；-1 = 没有
+var _ear := Vector2.INF             # 正贴着哪个罐口听
+var _ear_t := 0.0
+var _pay := -1.0                    # 付钱，第几秒
+var _pay_tex: Array[Texture2D] = [null, null]
+var _pay_cut: Array[Rect2] = [Rect2(), Rect2()]
 var _work_slow := false             # 推完了慢慢走回原地，不然后头的触手跟不上
 var _push_low := 0.0
 var _work_at := Vector2.ZERO
@@ -584,13 +591,15 @@ func _free(dt: float, at: Vector2) -> void:
 	if player.state == "ground": _planks(at)
 	_wire(at, dt)
 	_reaching(dt, at)
+	at.x = _back_off(dt, at.x)                               # 先让开，后面的触手才从让开以后的身子上长出来
 	_hauling(dt, at)
+	_work = ""
 	at = _upping(dt, at)
 	at = _pushing(dt, at)
 	at = _twisting(at)
 	at = _tossing(dt, at)
-	at.x = _back_off(dt, at.x)
 	_tending(dt, at)
+	_ear = Vector2.INF
 	_lighting(dt)
 	if b.mode == "climb":
 		_ladder_x = INF
@@ -757,6 +766,9 @@ func carrying(how := "hold", t := 0.0) -> void:
 ## 碗底正中那一格在哪（世界坐标，那一格的左上角），没端着是 INF。画的时候在 _process 里拿，才跟得上这一帧
 func bowl_at() -> Vector2:
 	if _cup_i >= 0 and _ride == "sack" and _spr.visible and _ride_book.first.has("sack_bowl"): return _spr.to_global(Vector2(54.0, 98.0 - roundf(_sack.x * 10.0)))
+	if _cup_i >= 0 and _ride == "sit" and _spr.visible and _ride_book.first.has("sit_bowl"):
+		var q: Array = _ride_book.sit_bowl_at[_rx]
+		return _spr.to_global(Vector2(q[0], q[1]))
 	if _cup_i < 0 or _ride != "" or not _spr.visible or b.mode in ["curl", "hang"]: return Vector2.INF
 	var c: Vector2 = BOWL[_cup_i]
 	if b.mode == "climb": c = Vector2(18, 43 + roundf(b.bob + b.breath))
@@ -1069,6 +1081,7 @@ const WORK := {
 	"hatch": [-1, 25, [[0.0, 0.78, "low"], [0.95, 1.4, "wide"]]],
 	"goods_lift": [-1, 4, [[0.0, 0.42, "haul", -12, -11], [0.5, 0.85, "gaze", -8, -90], [0.95, 1.5, "turn"], [1.5, 2.2, "gaze", 34, -50]]],
 	"gully_ladder": [-1, 0, [[0.0, 0.6, "haul", -31, -23], [0.8, 2.4, "down"]]],
+	"lg_sluice": [1, -18, [[0.0, 1.3, "crank", 22, -34], [1.4, 2.4, "gaze", 40, -130]]],      # 在轮子左边，攥住左下那根把手往上掀；轮子每拍顺着转 5.6 度，也晚 0.3 秒
 	"top_bridge": [1, 0, [[0.0, 0.1, "wave"], [1.1, 3.0, "gaze", 67, -60]]],
 }
 
@@ -1087,6 +1100,9 @@ func _working() -> void:
 		match s[2]:
 			"haul": hauling(_work_at + Vector2(s[3], s[4]), smoothstep(0.16, WORK_LEAD, _work_t))
 			"push": pushing(way, 25.0)
+			"crank":
+				var turn := deg_to_rad(135.0 + 5.6 * clampf(floorf((_work_t - WORK_LEAD) / MS + 0.001), 0.0, 10.0))
+				hauling(_work_at + Vector2(s[3], s[4]) + 25.0 * Vector2(cos(turn), sin(turn)), smoothstep(0.16, WORK_LEAD, _work_t))
 			"low":                                           # 东西才到膝盖高：蹲下去推
 				pushing(way, 25.0)
 				_push_low = 8.0
@@ -1098,6 +1114,55 @@ func _working() -> void:
 	if q[2].any(func(s: Array) -> bool: return s[2] == "turn" and _work_t >= s[0]): way = -way
 	player.facing = way
 
+## 给烟喷了一脸灰，叫一次，2.6 秒：闭着眼愣住，睁开眨两下，甩头抖掉，摘下帽子倒一倒，戴回去。走开、跳起来就算了。
+## 被推着退（player.position 自己挪）的时候也能演
+func sooty() -> void:
+	_soot = 0.0
+	b._hat_v -= 26.0
+
+## 贴着墙上的罐口听，每个物理帧叫一次，不叫就收。at = 罐口正中（世界坐标），离她脚底三十几格高最合适。她自己往后让到离罐口 19 格，歪过身子凑上去
+func listening(at: Vector2) -> void:
+	_ear = at
+
+## 在摊前付钱，叫一次，1.7 秒：从怀里摸出钱，两只手捧着递出去，0.55 钱没了，0.65 买的东西落到手心里，抱回怀里。
+## coin、got = 钱和东西的图，cut 是要用的那一块；got 给 null 就是没东西（喝的），收回手就完。她脸要朝着摊主
+func paying(coin: Texture2D, coin_cut: Rect2, got: Texture2D, got_cut: Rect2) -> void:
+	_pay = 0.0
+	_pay_tex = [coin, got]
+	_pay_cut = [coin_cut, got_cut]
+
+## 一脸灰的时候放哪几格，一格 0.1 秒
+const SOOT := [0, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 2, 3, 2, 3, 10, 11, 4, 4, 5, 4, 5, 4, 6, 6, 6]
+
+func _doing(dt: float, at: Vector2) -> void:
+	if _soot >= 0.0:
+		_tend_cell = Vector2(SOOT[mini(int(_soot / MS + 0.001), SOOT.size() - 1)], 16)
+		_soot += dt
+		if _soot >= SOOT.size() * MS: _soot = -1.0
+		_pay = -1.0
+	elif _pay >= 0.0:
+		var t := _pay
+		_pay += dt
+		if t >= (0.95 if _pay_tex[1] == null else 1.7):
+			_pay = -1.0
+			return
+		_tend_cell = Vector2(1, 14) if t < 0.12 else Vector2(11, 10) if t >= 0.25 and t < 0.8 else Vector2(10, 10) if t < 0.95 else Vector2(3, 14) if t < 1.45 else Vector2(4, 14)
+		var i := 0 if t < 0.55 else 1
+		if t < 0.12 or t >= 0.55 and t < 0.65 or _pay_tex[i] == null: return
+		_thing.texture = _pay_tex[i]
+		_thing.region_rect = _pay_cut[i]
+		_tend_cut = _pay_cut[i]
+		var half := _tend_cut.size / 2.0
+		if t < 0.95: _thing_at = _cell_to(BOWL[int(_tend_cell.x)]) - Vector2(0, half.y + 5.0 * (1.0 - smoothstep(0.65, 0.75, t)) * float(i))
+		else: _thing_at = _cell_to(Vector2(49, 47 if t < 1.45 else 46)) + Vector2(1 if b.facing < 0 else 0, 0) - half * Vector2(b.facing, 1.0)
+	elif _ear != Vector2.INF:
+		_ear_t += dt
+		var u := fmod(_ear_t, 3.6)
+		_tend_cell = Vector2(7 if _ear_t < 0.5 or u > 3.2 else 9 if u > 1.8 and u < 2.3 else 8, 16)
+		if absf(at.x - _ear.x) > 26.0: _tend_cell.x = -1.0      # 还没退到
+	if _tend_cell.y == 16.0 and _tend_cell.x >= 0.0: b.narrow = minf(b.narrow, 0.7)      # 触手收拢，根藏在下摆里
+	if _ear == Vector2.INF: _ear_t = 0.0
+
 ## 离火盆太近就退开：烤火要 34 格，拉大衣要 50 格
 func _back_off(dt: float, x: float) -> float:
 	var f := float(player.facing)
@@ -1108,8 +1173,8 @@ func _back_off(dt: float, x: float) -> float:
 		if not (b.floor_at(x - f * (want + 14.0)) < INF): want = minf(want, 14.0)      # 背后没地了
 	_fire = Vector2.INF
 	if _work != "" and player.state == "ground": want = clampf((x - _work_at.x - float(WORK[_work][1])) * f, 0.0, 40.0) if _work_t < float(WORK[_work][2][0][1]) else 0.0      # 手松开就走回来
+	if _ear != Vector2.INF and player.state == "ground" and _work == "": want = clampf(19.0 - (_ear.x - x) * f, 0.0, 40.0)
 	if _work != "" or _tend != "" or want > 0.0: _work_slow = _work != ""
-	_work = ""
 	var was := _yield
 	_yield = move_toward(_yield, want, (50.0 if _work_slow and want < _yield else 95.0) * dt)
 	_yield_v = -f * (_yield - was) / dt
@@ -1121,6 +1186,8 @@ func _tend_off() -> void:
 	_tend_cell.x = -1.0
 	_thing_at = Vector2.INF
 	_turn = -1.0
+	_soot = -1.0
+	_pay = -1.0
 	if player.carried or player.state == "climb": _yield = 0.0
 
 func _tending(dt: float, at: Vector2) -> void:
@@ -1132,7 +1199,12 @@ func _tending(dt: float, at: Vector2) -> void:
 	_thing_at = Vector2.INF
 	if _turn >= 0.0 and how == "": return _turning(dt)
 	_turn = -1.0
-	if how == "" and _work_cell >= 0: _tend_cell = Vector2(_work_cell, 14)
+	if how == "":
+		_doing(dt, at)
+		if _tend_cell.x < 0.0 and _work_cell >= 0: _tend_cell = Vector2(_work_cell, 14)
+	else:
+		_soot = -1.0
+		_pay = -1.0
 	if how == "": return
 	_take = Vector2.INF
 	var t := _tend_t
@@ -1348,7 +1420,11 @@ func _riding(dt: float) -> bool:
 		var rx: Array = _ride_book.rx
 		var k := 0
 		for j in rx.size(): if absf(float(rx[j]) - _seat.x) < absf(float(rx[k]) - _seat.x): k = j
-		if _seat.z > 0.02:
+		_rx = k
+		if _cup_i >= 0 and first.has("sit_bowl"):            # 端着碗：碗搁在筐沿上，压着它不让洒，不往回缩
+			_lay(0, int(first.sit_bowl) + k * 21 + (_sit.x + 3) * 3 + clampi(_sit.y, -1, 1) + 1, false)
+			_lay(2, int(first.out_bowl) + k * 4 + n / 3 % 4, false)
+		elif _seat.z > 0.02:
 			var p := 0 if _seat.z < 0.5 else 1
 			_lay(0, int(first.sit_in) + k * 2 + p, false)
 			_lay(2, int(first.out_in) + k * 2 + p, false)

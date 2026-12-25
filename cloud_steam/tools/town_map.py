@@ -81,7 +81,7 @@ def near(t):
     a = np.array(t.convert("RGBA")); rim = a[..., :1] / 255 >= .66; a[..., :3] = np.round(a[..., :3] * np.where(rim, WORLD, EVE["近"])); return Image.fromarray(a)
 def far_tone(l):
     """背景一层傍晚乘什么：写了 dusk 的用自己的，和 scripts/sun.gd 的 _push 一样"""
-    return [1 + (v - 1) * LIGHT["几成"] for v in l["dusk"]] if "dusk" in l else SUN["远"] if l["speed"][0] < .3 else SUN["景"]
+    return [(1 + (v - 1) * EVE["后几成"]) * u for v, u in zip(l["dusk"], EVE["后色"])] if "dusk" in l else SUN["远"] if l["speed"][0] < .3 else SUN["景"]
 def world(t, x, y):
     """傍晚街上和地底下乘的不一样（地下色）：地底下从哪一行开始、分三档过去，算法和 scripts/air.gdshader 的 under 一样。x、y = 这张图在镇里的左上角"""
     import numpy as np
@@ -95,6 +95,7 @@ def world(t, x, y):
         for cx, cy, rx, ry in [] if DEEP else P["漏"]:
             n = np.clip((np.hypot((X - cx)[None] / rx, (Y - cy)[:, None] / ry) - .55) / .45, 0, 1); n = 1 - n * n * (3 - 2 * n); i = n > 0; o[i] = (m + (np.array(EVE["井里"]) - m) * n[..., None])[i]; f[i] = .18
         g = np.clip((a[..., :3].mean(-1) / 255 - f) / .22, 0, 1)[..., None]; m = m + (o - m) * g * g * (3 - 2 * g) * np.broadcast_to(k, m.shape)
+    if EVE["背光"] != [1, 1, 1]: g = np.clip((a[..., :3].mean(-1, keepdims=True) / 255 - .16) / .36, 0, 1); g = g * g * (3 - 2 * g); m = m * (1 + (np.array(EVE["背光"]) - 1) * (1 - g) * (1 - k))      # 早上背光的地方偏李子色
     a[..., :3] = np.round(a[..., :3] * m); return Image.fromarray(a)
 def beam(t, w):
     """傍晚的光柱：太阳的变橙，灯照的那几圈不变（art/sun 那张 A = 160 的是灯）"""
@@ -270,7 +271,7 @@ def wides(im, slots, open_):
             if k < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * k)))
         if over: x += over["at"][0] - w["at"][0]; y += over["at"][1] - w["at"][1]
         if TINT and w.get("add"): t = beam(t, w)
-        elif TINT: t = near(t) if s > 1 and "dusk" not in w else dim(t, [v * (1 + (d / e - 1) * LIGHT["几成"]) for v, d, e in zip(WORLD, w["dusk"], AIR["时段"]["evening"]["亮"])] if "dusk" in w else SUN["景"]) if "dusk" in w or s != 1 else world(t, w["at"][0], w["at"][1])
+        elif TINT: t = near(t) if s > 1 and "dusk" not in w else dim(t, far_tone(w) if "dusk" in w else SUN["景"]) if "dusk" in w or s != 1 else world(t, w["at"][0], w["at"][1])
         if "hang" in w: t = swing.pose(t, w["size"], w["hang"], CLOCK, round(x))      # 零件图：照风摆好，和 scripts/sway.gd 一样
         elif "cells" in w:                                                     # 几格横排的：看风的挑格子，水和火照次序放
             mid = round(x) + w["size"][0] / 2; k = (3 if CLOCK is None else 3 + round(3 * max(-1, min(1, swing.wave(int(CLOCK * 10 + 1e-6) / 10 - mid / 95 + 50 - w["wind"], 1.8))))) if "wind" in w else w["sway"][(int((CLOCK or 0) * 10) + w["start"]) % len(w["sway"])]

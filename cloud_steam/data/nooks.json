@@ -45,7 +45,7 @@
   "rope": [7828, -1990], "peel": [7942, -1960], "peel_fall": 60, "peel_every": [4.0, 5.4]
  },
  "pier": {"red": [7770, 743], "hatch": [7754, 238], "swap": "sand_ji_x3/墩台二的木箱", "clink": [2.4, 5.2], "hear": 170},
- "kiln": {"hole": [2438, 104], "bean": [245, 192], "who": "sand_kid", "when": "noon", "wink": 56},
+ "kiln": {"hole": [2438, 104], "bean": [245, 192], "who": "sand_kid", "when": "morning", "wink": 56, "hear": 130},
  "goose": {
   "swap": "sand_ji_s1/车棚顶的筐", "lid": [5624, 241], "nest": [5641, 285], "sit": [5637, 249], "stand": [5637, 237],
   "mid": 5664, "y": 300, "reach": 30, "every": [5.0, 9.0], "peck": 50, "away": 84,

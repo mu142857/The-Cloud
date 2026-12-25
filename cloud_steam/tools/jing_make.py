@@ -411,7 +411,13 @@ DUSK = {"最后": [.70, .48, .47], "后排": [.63, .41, .40], "头顶篷": [.90,
 NUDGE = {"前景_伞": -165}                         # 接的时候往旁边挪几像素。伞：弯把子和后面摊子的横梁一样高，原来走过去有半屏钩在一起；挪到鼓楼那面空墙前头，它在画面里的时候横梁总在它右边
 SHOP = {"糖铺檐布": "sand_ji_s2/tang", "菜铺檐棚": "sand_ji_s4/cai", "茶馆的壶牌": "sand_ji_x4/cha"}      # 贴在前墙上的，进了屋跟着淡
 OURS = ("吊粮的梁", "吊着的粮袋", "漏下来的粮")      # 换成会动的了，归 scripts/sack.gd 画（云/tools/sand_town/集市/吊粮袋/装.py）
+STREET = SRC / "集市街上/待审"; BEHIND = read(STREET / "位置.json")["换"]      # 最远那排楼并成矮墙（sand-key 的 集市街上）。只有西街、布庄两屏审过了，东街那几张还在改
+MERGED, GONE_TOWER = ("后排_西头", "后排_糖铺", "后排_布庄"), ("后楼_糖铺", "后楼_布庄", "后楼_布庄左")
 for n, p in ji.PIECE.items():
+    if n in GONE_TOWER: continue
+    if n in MERGED:
+        pic, cut, size = put(STREET / f"{n}.png", f"新/集/{n}"); assert size == BEHIND[n]["size"], n
+        wide.append({"layer": n, "pic": pic, "at": BEHIND[n]["at"], "size": size, "over": ["cliff", 1], "look": "new", "dusk": DUSK[p["层"]]}); continue
     if p["层"] in ("房", "小物件") or n in OURS: continue
     src = REDO / f"{n}.png" if n in REDONE else ji.thing(n); im = Image.open(moved.held(src)).convert("RGBA"); at = ji.town(p["at"]); assert list(im.size) == p["大小"], n
     if n in NUDGE: at = [at[0] + NUDGE[n], at[1]]
@@ -561,6 +567,11 @@ for p in OUT.rglob("*.png"):
     if p not in used: p.unlink(); p.with_name(p.name + ".import").unlink(missing_ok=True)
 left = {p.stem for p in L.glob("*.png")} - {Path(w["pic"]).stem for w in wide}
 rows = lambda a: "[\n  " + ",\n  ".join(json.dumps(x, ensure_ascii=False) for x in a) + "\n ]"
+# 赶集路和河床三个大形（sand-key 的 赶集路整段）：风蚀石柱、半截拱、搁浅的旧船。斜帆先画，压在桅杆后头
+q_ = read(SRC / "赶集路整段/待审/位置.json")
+for n in ("石柱", "断拱", "斜帆", "旧船"):
+    q = {k: v for k, v in q_[n].items() if k != "裁"}; pic, _, size = put(SRC / "赶集路整段/待审" / q["pic"], "新/路/" + Path(q["pic"]).stem, False)
+    assert size == [q["size"][0] * q.get("cells", 1), q["size"][1]], n; wide.append({"layer": q["over"][0]} | q | {"pic": pic})
 # 远处几层傍晚各有自己的颜色，不写的照 data/sun.json 的「远、景」（sand-far 的 傍晚走一遍）。背景的归 sun.gd 的 back()，坡后头两张归 stream.gd 的 _wide_tone()
 FAR_DUSK = {"远山": [.80, .56, .50], "远山_东": [.80, .56, .50], "远山_集": [.80, .56, .50], "路东": [.80, .56, .50], "远坡_集": [.88, .64, .60], "近坡_集": [.78, .54, .52]}
 HILL_DUSK = {"新/坡/后二": [.80, .56, .52], "新/坡/后一": [.72, .48, .46]}

@@ -16,7 +16,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -38,7 +37,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -60,7 +58,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -82,7 +79,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -104,7 +100,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -126,7 +121,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -148,7 +142,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -170,7 +163,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -192,7 +184,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -214,7 +205,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -236,7 +226,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -258,7 +247,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -280,7 +268,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -302,7 +289,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -324,7 +310,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -346,7 +331,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -368,7 +352,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -390,7 +373,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -412,7 +394,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -434,7 +415,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -456,7 +436,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -478,7 +457,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -500,7 +478,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -522,7 +499,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -544,7 +520,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -566,7 +541,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -588,7 +562,6 @@
   ],
   "look": "new",
   "when": [
-   "morning",
    "noon",
    "afternoon"
   ]
@@ -1131,6 +1104,546 @@
   "look": "new",
   "when": [
    "evening"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_1.png",
+  "at": [
+   5244,
+   408
+  ],
+  "size": [
+   396,
+   48
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_2.png",
+  "at": [
+   5640,
+   398
+  ],
+  "size": [
+   400,
+   57
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_3.png",
+  "at": [
+   6040,
+   353
+  ],
+  "size": [
+   400,
+   78
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_4.png",
+  "at": [
+   6440,
+   312
+  ],
+  "size": [
+   400,
+   51
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_5.png",
+  "at": [
+   6840,
+   296
+  ],
+  "size": [
+   400,
+   33
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_6.png",
+  "at": [
+   7240,
+   282
+  ],
+  "size": [
+   400,
+   28
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_7.png",
+  "at": [
+   7640,
+   268
+  ],
+  "size": [
+   400,
+   31
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_8.png",
+  "at": [
+   8040,
+   268
+  ],
+  "size": [
+   385,
+   28
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_9.png",
+  "at": [
+   8450,
+   283
+  ],
+  "size": [
+   390,
+   30
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_10.png",
+  "at": [
+   8840,
+   297
+  ],
+  "size": [
+   400,
+   24
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_11.png",
+  "at": [
+   9240,
+   314
+  ],
+  "size": [
+   307,
+   31
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_12.png",
+  "at": [
+   9679,
+   357
+  ],
+  "size": [
+   361,
+   71
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_13.png",
+  "at": [
+   10040,
+   397
+  ],
+  "size": [
+   400,
+   52
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_14.png",
+  "at": [
+   10440,
+   405
+  ],
+  "size": [
+   309,
+   49
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_15.png",
+  "at": [
+   6783,
+   639
+  ],
+  "size": [
+   57,
+   4
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_16.png",
+  "at": [
+   6840,
+   638
+  ],
+  "size": [
+   386,
+   5
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_17.png",
+  "at": [
+   7314,
+   638
+  ],
+  "size": [
+   245,
+   6
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_18.png",
+  "at": [
+   8409,
+   650
+  ],
+  "size": [
+   31,
+   2
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_19.png",
+  "at": [
+   8440,
+   650
+  ],
+  "size": [
+   384,
+   26
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_20.png",
+  "at": [
+   6800,
+   948
+  ],
+  "size": [
+   40,
+   25
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_21.png",
+  "at": [
+   6840,
+   949
+  ],
+  "size": [
+   400,
+   46
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_22.png",
+  "at": [
+   7240,
+   963
+  ],
+  "size": [
+   400,
+   44
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_23.png",
+  "at": [
+   7640,
+   950
+  ],
+  "size": [
+   400,
+   45
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_24.png",
+  "at": [
+   8040,
+   946
+  ],
+  "size": [
+   400,
+   51
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_25.png",
+  "at": [
+   8440,
+   958
+  ],
+  "size": [
+   400,
+   51
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_26.png",
+  "at": [
+   8840,
+   953
+  ],
+  "size": [
+   391,
+   45
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
+  ]
+ },
+ {
+  "layer": "街影_早上",
+  "pic": "云/art/sand_town/街影/影_早上_27.png",
+  "at": [
+   9297,
+   951
+  ],
+  "size": [
+   4,
+   3
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new",
+  "when": [
+   "morning"
   ]
  }
 ]

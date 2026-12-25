@@ -48,6 +48,7 @@ var _back: float = -1.0                   # 缩回去几秒了
 var _tap: float = -1.0                    # 敲缸敲了几秒
 var _mute: bool = false                   # 递过去的是塞了布的那只
 var _held_out: bool = false               # 递的时候她手已经摊着
+var _busy_hand: bool = false              # 接铃的手还没收回去
 var _rounds: int = 0                      # 没有铃的时候数了几遍
 
 func _ready() -> void:
@@ -127,6 +128,7 @@ func _hand_it() -> void:
 	_tap = -1.0
 	_paid = int(got.paid.get("shard", 0))
 	_held_out = ready
+	_busy_hand = true
 	if ready: her.startle([[12, 99]], 0.0)
 	else:
 		her._jolt = []
@@ -139,13 +141,15 @@ func _physics_process(dt: float) -> void:
 		_look_in = 0.5
 		_find()
 	if near() and main.player.tapped("interact"): _hand_it()
-	if main.air != null and float(main.air.hush) >= 0.6: return      # 飞碟在头顶：谁都不动
+	if _hushed():                                              # 飞碟在头顶：谁都不动。飞在半空的铃和陶片先落下，铃晃着的慢慢停
+		if is_instance_valid(her):
+			if _flying(): _pass(dt)
+			_sway(dt)
+			queue_redraw()
+		return
 	_listen(dt)
 	if not is_instance_valid(her): return queue_redraw()
-	if _give >= 0.0:
-		_giving(dt)
-		var u: float = _give - TAKE[0] + 0.2                       # 她伸手递：铃离手前 0.2 秒伸出去，再收回来。手里端着面就不管
-		if u >= 0.0 and u < 0.7 and not main.player.brim and main.player.look.has_method("carrying"): main.player.look.carrying("give" if u < 0.5 else "take", u if u < 0.5 else u - 0.5)
+	if _give >= 0.0: _pass(dt)
 	if _speak >= 0.0:
 		_speak -= dt
 		if _speak < 0.0 and is_instance_valid(law.pickings): law.pickings.say(her, main.word("gang_bell"))
@@ -170,9 +174,24 @@ func _physics_process(dt: float) -> void:
 			if was < beat and _ring >= beat: _swing.y += 22.0 if _swing.y >= 0.0 else -22.0
 		if was < HIT and _ring >= HIT: _sound()
 		if _ring > 1.2 or her._jolt.is_empty(): _ring = -1.0
+	_sway(dt)
+	queue_redraw()
+
+func _hushed() -> bool: return main.air != null and float(main.air.hush) >= 0.6
+
+## 铃或者陶片正在半空
+func _flying() -> bool:
+	if _give >= TAKE[0] and _give < TAKE[1]: return true
+	return _paid > 0 and _give >= PAY and _give < PAY + 0.12 * (_paid - 1) + FLY
+
+func _pass(dt: float) -> void:
+	_giving(dt)
+	var u: float = _give - TAKE[0] + 0.2                       # 她伸手递：铃离手前 0.2 秒伸出去，再收回来。手里端着面就不管
+	if u >= 0.0 and u < 0.7 and not main.player.brim and main.player.look.has_method("carrying"): main.player.look.carrying("give" if u < 0.5 else "take", u if u < 0.5 else u - 0.5)
+
+func _sway(dt: float) -> void:
 	_swing.y += (-324.0 * _swing.x - 5.0 * _swing.y) * dt         # 小铃，一秒来回三下
 	_swing.x = clampf(_swing.x + _swing.y * dt, -0.8, 0.8)
-	queue_redraw()
 
 ## 铃叮一声，她停下手，把手伸出来摊着；走开了再缩回去
 func _hand_out(dt: float) -> void:
@@ -252,7 +271,8 @@ func _giving(dt: float) -> void:
 		her.look._i = 6
 	if was < TAKE[1] and _give >= TAKE[1]: law.sfx("pat" if _mute else "clay_bell")          # 塞着布的落在手心是闷的，收进缸里她才把布抽掉
 	for i in _paid: if was < PAY + 0.12 * i and _give >= PAY + 0.12 * i: law.sfx("pickup" if i == _paid - 1 else "pat")
-	if was < 2.0 and _give >= 2.0:
+	if _busy_hand and _give >= 2.0 and not _hushed():          # 飞碟在头顶就先别缩手，等它走了再缩
+		_busy_hand = false
 		her.led = {}
 		her._next(her.IDLE)
 	if _give < maxf(PAY + 0.12 * _paid + FLY, 2.4): return

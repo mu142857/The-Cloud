@@ -517,10 +517,11 @@ func _push() -> void:
 	_backs = _backs.filter(func(q): return is_instance_valid(q[0]))
 	for q in _backs:
 		var c: Array = now[q[1]]
-		if q[0].has_meta("dusk"):              # 这一层傍晚有自己的颜色（backdrop.gd 的层写的 dusk）；别的时段不乘
+		if q[0].has_meta("dusk"):              # 这一层傍晚有自己的颜色（backdrop.gd 的层写的 dusk）；早上走一半
 			var d: Array = q[0].get_meta("dusk")
-			var night := float(now["夜"])
-			c = [lerpf(1.0, float(d[0]), night), lerpf(1.0, float(d[1]), night), lerpf(1.0, float(d[2]), night)]
+			var k_ := float(now["后几成"])      # 早上走一半，再乘「后色」，和 stream.gd 的 _wide_tone 一样
+			var tint: Array = now["后色"]
+			c = [lerpf(1.0, float(d[0]), k_) * float(tint[0]), lerpf(1.0, float(d[1]), k_) * float(tint[1]), lerpf(1.0, float(d[2]), k_) * float(tint[2])]
 		q[0].modulate = Color(c[0], c[1], c[2], q[0].modulate.a)
 	if book.size(): _near()
 

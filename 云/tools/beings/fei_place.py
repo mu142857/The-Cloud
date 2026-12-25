@@ -31,9 +31,17 @@ if WH in WHO:
 if WH == '路':                                                                                      # 路人：街上三屏，平常 / 正在缩 / 停住 / 停住去色。人站哪、谁，和游戏里一样
     import crowd_place as CP
     def cell(i, q, k): return crowd.hush_cell(i-1, k) if k is not None and i in crowd.HU else CP.cellof(CP.旧, f'sand_crowd_{i:02d}', q if k is None else 0)
+    def named(part):
+        """有名字的人停住的那一格：谁 -> (图, 朝哪)。没有缩的图的照旧"""
+        o = {}
+        for r in W0['residents']:
+            if part not in r.get('when', [part]) or r['who'].startswith('sand_crowd') and r['who'] != 'sand_crowd_08': continue
+            j = J(游 / f"art/patrol/{r['who']}/{r['who']}.json")['anims']; b = j.get('cower') or j.get('bow')
+            if b: o[r['who']] = (CP.cellof(CP.旧, r['who'], b['frames'][-1]), r.get('facing', 1))
+        return o
     P = []
     for t, c, o, part in (CP.VIEW[0], CP.VIEW[1], CP.VIEW[3]):
-        cam = CP.SH[c]; q = [CP.shot(cam, part, lambda i, q, k=k: cell(i, q, k), None, o) for k in (None, 0, 1)]; print(t, sorted({i for i, *_ in q[2][2]}))
+        cam = CP.SH[c]; q = [CP.shot(cam, part, lambda i, q, k=k: cell(i, q, k), named(part) if k == 1 else None, o) for k in (None, 0, 1)]; print(t, sorted({i for i, *_ in q[2][2]}))
         P += [(t+'　平常', q[0][0]), (t+'　停住', q[2][0]), (t+'　停住，去色', q[2][0].convert('L').convert('RGB'))]
     board(P, D / '飞碟来了_路人_街上.png', cols=3, sc=2)
     T = [(f'{i}　{crowd.WHO[i-1][0]}', [crowd.draw(*crowd.SAMPLE[i-1], crowd.POSE[0]), crowd.hush_cell(i-1, 0), crowd.hush_cell(i-1, 1)]) for i in crowd.HU]; Q = []

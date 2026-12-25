@@ -32,5 +32,6 @@ for b, h, 样, sd, 亮 in 屋:
     补(a, m); 跟光(T, d, 原, mm, 顶 + dy, .09); 件.append(d); 抠[p] = a
     print(h, f'横档 {len(d["rungs"])}，抠掉 {int(m.sum())} 像素，从 {顶} 到 {round(y1)}')
 import 吊着; 沟 = 吊着.拆(T, 件, 抠, 角)
+import 墙上吊着; 墙上吊着.拆(T, 件, 抠, 角)      # 房子正面的灯笼、门帘、窗帘……洞补好了的才拆
 交('屋里', T, 件, 抠, [0, 0], list(dict.fromkeys(d['layer'] for d in 件)), '拆屋里.py', '镇上大图（「槐树下」那块的左上角是 0,0）')
 for p, a in 沟.items(): Image.fromarray(a).save(ART_ / '凉沟/踩上去会动/抠好的' / p, optimize=True)

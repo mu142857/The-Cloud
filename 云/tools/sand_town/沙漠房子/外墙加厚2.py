@@ -5,7 +5,7 @@ import sys; from pathlib import Path; import numpy as np
 import 外墙加厚 as 甲; from 外墙加厚 import 成
 _素=甲.色; 色=甲.色=lambda L,C,h: _素(L,C*1.4 if C<.066 else C,h-5)      # 木头、坯在这几面红墙上显灰，都暖一点（只管这一批）
 class 墙(甲.墙):
-    阶=np.array([.018,.006,.006])
+    阶=np.array([.018,.006,.006]); 亮沿=False                  # 这一批的 掉() 自己画亮沿
     def __init__(s,*a): super().__init__(*a); s.避|=s.o[...,1]<.004; s.草=s.避.copy()                       # 草不许染
     def 暗(s,m,d,下=.17):                                           # 压暗的时候颜色跟着收，不然越暗越艳
         L=s.o[...,0].copy(); super().暗(m&~s.草,d,下); k=(s.o[...,0]/np.maximum(L,.01))**.55; s.o[...,1:]*=k[...,None]

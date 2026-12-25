@@ -30,6 +30,7 @@ var _saying := {}                    # 过一会儿要喊的那句：{t, at, key
 var _mouth: Node2D                   # 画在卷里的人（葱爷）没有节点，说话的框挂在这儿
 var _looking := {}                   # 镜头正看着哪一件的动静：{at, from 几秒开始, till 几秒放开, t}
 
+const HERO := preload("res://scripts/look_hero.gd")
 const LOOK_IN := 0.55
 const LOOK_OUT := 0.8
 
@@ -73,7 +74,7 @@ func _look(at: Variant, from: float, till: float) -> void:
 func lit(flag: String) -> float:
 	if main.flag(flag): return 1.0
 	if _now.get("flag", "") != flag or not _now.get("reel"): return 0.0
-	return smoothstep(0.25, 0.85, _t / _now.reel.long("go"))
+	return smoothstep(0.25, 0.85, (_t - _lead(_now)) / _now.reel.long("go"))
 
 func _shine() -> void:
 	var sun: Object = main.air.sun if main.air else null
@@ -187,20 +188,25 @@ func press(a: Dictionary) -> bool:
 	if a.spec.has("need") and not main.flag(a.spec.need) and a.get("reel") and _on_rope() != null:
 		_refuse(a)
 		return false
-	if a.get("reel") and not a.reel.go(): return false             # 图还没读进来，或者上一下还没完
+	var lead := _lead(a)
+	if a.get("reel") and not a.reel.go(lead): return false             # 图还没读进来，或者上一下还没完
 	_now = a
 	_t = 0.0
 	main.player.frozen = true
-	if a.get("reel"): _look(a.spec.get("look", null), float(a.spec.get("look_from", 0.0)), float(a.spec.get("look_till", a.reel.long("go") - 0.4)))
-	for q: Array in a.spec.get("startle", []): _startle(q, a.pos)
-	if a.spec.has("say"): _say(area.v(a.spec.refuse.who) + area.v(a.spec.zero), str(a.spec.say[1]), float(a.spec.say[0]))
+	if a.get("reel"): _look(a.spec.get("look", null), lead + float(a.spec.get("look_from", 0.0)), lead + float(a.spec.get("look_till", a.reel.long("go") - 0.4)))
+	for q: Array in a.spec.get("startle", []): _startle(q, a.pos, lead)
+	if a.spec.has("say"): _say(area.v(a.spec.refuse.who) + area.v(a.spec.zero), str(a.spec.say[1]), lead + float(a.spec.say[0]))
 	return true
 
+## 她的手先够到，东西再动（look_hero.gd 的 WORK_LEAD）。镜头、旁人吓一跳、喊话、光都跟着晚。没画动手的那几处不等
+func _lead(a: Dictionary) -> float:
+	return HERO.WORK_LEAD if a.get("reel") and HERO.WORK.has(a.flag) and main.player.look.has_method("work") else 0.0
+
 ## 旁边坐着、站着的人不能一动不动。q = [谁, 正在做哪个动作, 几秒后, [[图里第几格, 停几拍], …]]
-func _startle(q: Array, at: Vector2) -> void:
+func _startle(q: Array, at: Vector2, lead: float) -> void:
 	for n in main.residents:
 		if not is_instance_valid(n) or str(n.spec.who) != str(q[0]) or n.position.distance_to(at) > 700.0: continue
-		if str(q[1]) in [str(n.spec.get("act", "")), str(n.spec.get("base", ""))]: n.startle(q[3], float(q[2]))
+		if str(q[1]) in [str(n.spec.get("act", "")), str(n.spec.get("base", ""))]: n.startle(q[3], lead + float(q[2]))
 
 ## 镜头一下子换了地方（传送、读档），跟前的当场读好，不许走到跟前才冒出来。main.gd 叫
 func finish(mid: Vector2) -> void:
@@ -209,6 +215,7 @@ func finish(mid: Vector2) -> void:
 
 func _physics_process(dt: float) -> void:
 	if not _tying.is_empty(): _tie_on(dt)
+	if not _now.is_empty() and _lead(_now) > 0.0: main.player.look.work(_now.flag, _t, _now.pos)      # 每个物理帧叫一次，不叫她自己收回来
 
 func _process(dt: float) -> void:
 	var mid: Vector2 = area.origin + main.VIEW / 2
@@ -281,6 +288,7 @@ class Reel:
 	var tex: Texture2D
 	var state := "shut"
 	var t := 0.0
+	var _idle := 0.0                     # t 还是负的时候（等她伸手），堵着那段放到第几秒
 	var box := Rect2()                   # 这一处占多大
 	var under := Vector2.ZERO            # 堵着的那头
 	var at := Vector2.ZERO               # 按的地方
@@ -305,9 +313,12 @@ class Reel:
 	func ready() -> bool: return not _parts.is_empty()
 	func long(seq: String) -> float: return book[seq].size() * float(book.ms) / 1000.0
 
-	func go() -> bool:
+	## wait = 先等几秒，等她的手够到。这几秒接着放堵着的样子
+	func go(wait := 0.0) -> bool:
 		if not ready() or state != "shut": return false
+		_idle = t + wait
 		_turn("go")
+		t = -wait
 		return true
 
 	## 放一段，放完回到堵着的样子
@@ -358,6 +369,7 @@ class Reel:
 		if _hold > 0.0:
 			_hold -= dt
 			_show(int(book.go[-1]))
+		elif t < 0.0: _show(int(book.shut[int((_idle + t) / step) % book.shut.size()]))
 		else: _show(int(book[state][k % book[state].size()]))
 
 	func _aside(dt: float, step: float, opened: bool, feet: Vector2) -> void:

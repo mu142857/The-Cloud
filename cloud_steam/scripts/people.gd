@@ -140,6 +140,7 @@ func off_duty(n: Node2D) -> void:
 	for c in cast: if c.node == n: _maybe_off(c, main.area.stream)
 
 func tick() -> void:
+	_hail()
 	if not _coming.is_empty(): _enter(_coming.pop_front())
 	if main.area == null or main.area.stream == null: return
 	# 能绕圈的地图：每个人都站在离她近的那一边。她从东头走进接缝，西头的人得在前面等着；她被挪回一整圈，跟前的人一起挪
@@ -196,6 +197,33 @@ func _enter(c: Dictionary) -> void:
 	area.add_child(n)
 	c.node = n
 	if spec.has("fades"): area.town.fade_with(str(spec.fades), n)
+
+# ---------------------------------------------------------------- 头一回走近，他先开口
+## 居民里写了 hail 的：她头一回走到跟前，他转过来说一句（world.json 的 words），接着做自己的事。一辈子只说一回，记在 opened 的 hail_名字
+const HAIL_NEAR := 64.0
+const HAIL_SEC := 3.0
+var _hailing := {}                    # {n 谁, till 到几点, face 原来朝哪}
+
+func _hail() -> void:
+	if not _hailing.is_empty():
+		var n: Variant = _hailing.n
+		if not is_instance_valid(n) or n.is_queued_for_deletion(): _hailing = {}
+		elif main.clock >= float(_hailing.till):
+			n.led = {}
+			n.facing = int(_hailing.face)
+			_hailing = {}
+		return
+	var p: CharacterBody2D = main.player
+	if main.busy or p == null or p.state != "ground" or p.look.has_method("disguised") and p.look.disguised() or is_instance_valid(main.air) and float(main.air.hush) >= 0.6: return
+	for n: Variant in main.residents:
+		if not is_instance_valid(n) or n.is_queued_for_deletion() or not n.spec.has("hail") or not n.led.is_empty(): continue
+		var d: Vector2 = p.feet() - n.position
+		if absf(d.x) > HAIL_NEAR or absf(d.y) > 16.0 or main.flag("hail_" + str(n.spec.hail)) or not is_instance_valid(law.pickings): continue
+		_hailing = {"n": n, "till": main.clock + HAIL_SEC, "face": n.facing}
+		n.lead(str(n.spec.get("base", "idle")), 1 if d.x > 0.0 else -1)
+		law.pickings.say(n, main.word(str(n.spec.hail)))
+		main.open_up("hail_" + str(n.spec.hail))
+		return
 
 ## 人画在第几层：屋里的人在前墙后面
 func _z(spec: Dictionary) -> int:

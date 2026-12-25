@@ -40,6 +40,7 @@ func build(l: Node) -> void:
 	main = l.main
 	area = main.area
 	name = "WetGate"
+	for n: Node2D in [_low, _fore]: add_child(n)      # 先挂上：底下没图、没这块地就走了，不挂会漏
 	if not ResourceLoader.exists(PIC) or not FileAccess.file_exists(CELLS): return
 	spec = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	book = JSON.parse_string(FileAccess.get_file_as_string(CELLS))
@@ -51,7 +52,6 @@ func build(l: Node) -> void:
 	z_index = area.chen_z - int(area.town.Z.player) + int(area.town.Z.out_prop) + 1
 	_low.z_index = 1
 	_fore.z_index = int(area.town.Z.player) - int(area.town.Z.out_prop)
-	for n: Node2D in [_low, _fore]: add_child(n)
 	_low.draw.connect(_draw_low)
 	_fore.draw.connect(_draw_fore)
 	if main.flag(str(spec.ladder_flag)): _give()

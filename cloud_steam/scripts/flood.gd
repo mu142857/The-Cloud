@@ -6,6 +6,8 @@ extends Node2D
 ## 先后：小螃蟹往石墩上爬 → 半秒后吼起来，顶上滴水、渠面起纹 → 一秒半后浪头过梯脚 → 满三秒多，退干。它打瞌睡那口不吼，浪也不来；它没了，再也不来。
 ## 往东被赶上：越过身后那块，冲回再往西一块，趴到水退干；第二回起，趴 early 秒以后按键就起来，站在石墩上等。连着冲了三回，第四回只冲到身后那块。水满着从石墩边上迈下去，只是给顶回来。
 ## 往西被赶上：漂到下一块石墩，脚一沾就接着走。
+## 第二回（again）：她从西往东走通过一回，离开以后，细腰的那块石墩倒了，走不到下一块。它吸气的时候水是往回吸的，这时候下水，水带着她往东。
+##   看水面上的碎水草往哪漂。下早了给顶回原来这块，下晚了水浅，半路搁下。第三回冲回来的时候水正好掉头，顺手送过去。设计 → ../云/docs/砂岩星球/做法_第二回不一样.md
 ## 被卷着的样子问 look.washed("roll" / "hop" / "lie" / "up")。
 ## 头一次从东头（水窖后门）来：走到路口自己站住，往西看一回，镜头跟着带过去，看完了再还给她。不拦路，没有墙。
 
@@ -16,6 +18,7 @@ const WET := Color8(38, 22, 20)
 const SHINE := Color8(120, 116, 88)
 const DROP := Color8(214, 200, 160)
 const FULL := -1133.0
+const WEEDS: Array[float] = [742, 871, 886, 951, 1012, 1027, 1041, 1155, 1296, 1310, 1433, 1502]      # 水草团原来搁在哪，一簇一簇的
 const NOD := 0.4                         # 趴着的时候按键，撑起来甩水几秒（「up」的头四格）
 const PUDDLES: Array[Vector2i] = [Vector2i(724, 15), Vector2i(812, 24), Vector2i(893, 9), Vector2i(1003, 19), Vector2i(1088, 28), Vector2i(1171, 12), Vector2i(1222, 17), Vector2i(1309, 22), Vector2i(1398, 11), Vector2i(1463, 26), Vector2i(1576, 14)]
 
@@ -45,6 +48,12 @@ var _fore: Node2D
 var _floats: Array[Dictionary] = []      # {i 小物件编号, at [原来在哪, 推多远, 吃水]}
 var _loops: Dictionary = {}              # 名字 → {node, k, to}
 var _tapped: float = 0.0
+var _west: bool = false                  # 她在西头待过，这一趟是从那边来的
+var _down: bool = false                  # 细腰的那块倒了
+var _broken: Texture2D
+var _run: float = 0.0                    # 水面上的纹走到哪了：水往东的时候倒着走
+var _weed: Texture2D
+var _weeds: Array[float] = []            # 碎水草漂到哪
 var box: Node2D                          # 引她往西的音乐盒（music_box.gd）
 
 func build(l: Node) -> void:
@@ -74,7 +83,13 @@ func build(l: Node) -> void:
 	_water.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fore.add_child(_water)
 	add_child(_fore)
+	if ["石墩_倒", "碎草"].all(func(n: String) -> bool: return ResourceLoader.exists(KIT + n + ".png")):
+		_broken = load(KIT + "石墩_倒.png")
+		_weed = load(KIT + "碎草.png")
+	_down = _over()
+	main.flags[str(all.again.stand)] = not _down
 	for k: int in all.stones.size(): _stand(k)
+	_weeds.assign(WEEDS)
 	_seen = main.flag(str(all.seen)) or main.flag(str(all.gone))
 	for n: String in all.floats:
 		for i: int in area.town.props.size():
@@ -104,7 +119,7 @@ func _stand(k: int) -> void:
 	var made: Array[CollisionShape2D] = [area._segment(body, a, b, true)]
 	var pts: Array[Vector2] = [a, b]
 	var none: Array[CollisionShape2D] = []
-	area.floor_paths.append({"a": "渠尾石墩%d西" % k, "b": "渠尾石墩%d东" % k, "kind": "platform", "points": pts, "requires": "", "shapes": made, "gate_walls": none, "branch_off": false, "house": "", "closed_in": "", "uid": "", "block": -1, "wall": null})
+	area.floor_paths.append({"a": "渠尾石墩%d西" % k, "b": "渠尾石墩%d东" % k, "kind": "platform", "points": pts, "requires": str(all.again.stand) if k == int(all.again.down) else "", "shapes": made, "gate_walls": none, "branch_off": false, "house": "", "closed_in": "", "uid": "", "block": -1, "wall": null})
 	for c: int in range(ceili(a.x) >> 6, (floori(b.x) >> 6) + 1):              # 那几段列要是已经算过了，重算
 		area._segs.get_or_add(c, []).append([a, b, idx])
 		if area._ready_cols.erase(c):
@@ -136,6 +151,22 @@ func level(x: float) -> float:
 	var e: float = smoothstep(0.0, 1.0, clampf((1690.0 - x) / 80.0, 0.0, 1.0))
 	return minf(lerpf(brim, y, e), brim)
 
+## 走通过一回了。图没到就照旧，四块都立着
+func _over() -> bool:
+	return _broken != null and main.flag(str(all.again.flag))
+
+## 第 k 块还立着
+func _stands(k: int) -> bool:
+	return not (_down and k == int(all.again.down))
+
+## 水往哪边走：-1 往西冲，1 往东吸
+func _way() -> float:
+	return 2.0 * smoothstep(float(all.again.turn[0]), float(all.again.turn[1]), _w) - 1.0 if _down else -1.0
+
+## 往东带着走，一秒几像素：水越浅越慢
+func _pull(x: float) -> float:
+	return float(all.again.pull) * maxf(_way(), 0.0) * clampf((road(x) - level(x) - 2.0) / 6.0, 0.0, 1.0)
+
 func _beat() -> float:
 	return EARS.breath(air, main.clock)
 
@@ -145,7 +176,7 @@ func _coming() -> bool:
 
 ## 踩在第几块石墩的范围里，不在是 -1
 func _on(x: float) -> int:
-	for k: int in all.stones.size(): if x >= float(all.stones[k][0]) and x <= float(all.stones[k][1]): return k
+	for k: int in all.stones.size(): if _stands(k) and x >= float(all.stones[k][0]) and x <= float(all.stones[k][1]): return k
 	return -1
 
 func _mid(k: int) -> float:
@@ -164,6 +195,9 @@ func _physics_process(dt: float) -> void:
 		_cam = 0.0
 		_w = -9.0
 		_live = _coming()
+		if _down != _over():                                                   # 走远了才倒，回来看见它已经歪在那儿
+			_down = _over()
+			main.set_flag(str(all.again.stand), not _down)
 		return
 	_t = fmod(_t + dt, 992.0)
 	var u: float = _beat()
@@ -171,6 +205,7 @@ func _physics_process(dt: float) -> void:
 	if u >= early: _live = _coming() if _w < -1.0 or _w > 3.0 else _live       # 正好这一下定：吼了才来
 	_w = u - float(all.come) if u >= early else u + EARS.beat(air) - float(all.come)
 	if not _live or _w > 6.8: _w = -9.0
+	_drift(dt)
 	if not _her.is_empty(): _carry(dt)
 	else:
 		_track(p, f)
@@ -183,26 +218,35 @@ func _physics_process(dt: float) -> void:
 func _track(p: CharacterBody2D, f: Vector2) -> void:
 	if absf(f.y - road(f.x)) > 60.0: return
 	var k: int = _on(f.x)
-	if f.x > float(all.stones[-1][1]): _side = 4
-	elif k >= 0 and p.state == "ground" and (k == 0 and level(f.x) > road(f.x) or f.y < road(f.x) - 14.0): _side = k
+	if f.x > float(all.stones[-1][1]):
+		if _west and not main.flag(str(all.gone)) and not main.flag(str(all.again.flag)): main.open_up(str(all.again.flag))      # 赶着浪走通了一回
+		_side = 4
+		_west = false
+	elif f.x < float(all.stones[1][1]): _west = true
+	if k >= 0 and f.x <= float(all.stones[-1][1]) and p.state == "ground" and (k == 0 and level(f.x) > road(f.x) or f.y < road(f.x) - 14.0): _side = k
 	if _side >= 3: _row = 0
 
 func _caught(p: CharacterBody2D, f: Vector2) -> bool:
 	if _w < -1.0 or f.x < float(all.zone[0]) or f.x > float(all.zone[1]) or main.busy or p.frozen or p.carried or p.state == "climb": return false
+	if _way() > 0.0: return f.x < float(all.stones[-1][0]) and f.y < road(f.x) + 8.0 and level(f.x) < road(f.x) - float(all.again.deep) and f.y > level(f.x) + 4.0
 	return f.y < road(f.x) + 8.0 and level(f.x) < road(f.x) - 4.0 and f.y > level(f.x) + 4.0
 
 func _take(p: CharacterBody2D, f: Vector2) -> void:
 	washed_n += 1
 	var behind: int = 0
-	for k: int in all.stones.size(): if float(all.stones[k][0]) <= f.x: behind = k
+	for k: int in all.stones.size(): if _stands(k) and float(all.stones[k][0]) <= f.x: behind = k
 	var edge: float = f.x - float(all.stones[behind][1])
-	_her = {"st": "roll", "t": 0.0, "to": behind, "x": f.x, "y": f.y, "lie": false, "from": f, "wait": 0.0, "nod": 9.0}
-	if behind < 3 and _side <= behind:                                         # 往东
+	_her = {"st": "roll", "t": 0.0, "to": behind, "x": f.x, "y": f.y, "lie": false, "from": f, "wait": 0.0, "nod": 9.0, "east": _way() > 0.0, "sent": false}
+	if _her.east:                                                              # 水正往东吸
+		_her.to = _next_stone(f.x)
+		p.facing = -1                                                          # 图是背朝着水去的那边画的
+	elif behind < 3 and _side <= behind:                                         # 往东
 		if edge < float(all.back) and _past(f.x) > 160.0: _her.st = "hop"         # 水早就满了，自己迈下来的
 		else:
 			_row += 1
 			_her.lie = true
-			_her.to = behind if _row % 4 == 0 or edge <= 0.0 else maxi(behind - 1, 0)      # 已经贴着石墩了，差一跳：就近
+			_her.sent = _down and behind == 0 and _row % int(all.again.mercy) == 0
+			_her.to = behind if _down or _row % 4 == 0 or edge <= 0.0 else _back_stone(behind)      # 已经贴着石墩了，差一跳：就近
 	main.busy = true
 	p.look.cancel_hide()
 	p.locked = false
@@ -210,6 +254,16 @@ func _take(p: CharacterBody2D, f: Vector2) -> void:
 	p.carried = true
 	p.carry_fn = Callable()
 	law.sfx("splash_in")
+
+## x 往东头一块立着的
+func _next_stone(x: float) -> int:
+	for k: int in all.stones.size(): if _stands(k) and float(all.stones[k][0]) > x - 8.0: return k
+	return all.stones.size() - 1
+
+## 第 k 块再往西一块立着的
+func _back_stone(k: int) -> int:
+	for i: int in range(k - 1, -1, -1): if _stands(i): return i
+	return 0
 
 func _go(st: String) -> void:
 	_her.st = st
@@ -222,13 +276,30 @@ func _carry(dt: float) -> void:
 	h.t += dt
 	var k: int = h.to
 	match str(h.st):
+		"roll" when h.east:                                                      # 往东带
+			var v: float = _pull(h.x)
+			h.x += v * dt
+			h.y = move_toward(h.y, minf(level(h.x) + 14.0, road(h.x) + 1.0), 220.0 * dt)
+			if h.x >= float(all.stones[k][0]) - 8.0: _go("hop")
+			elif road(h.x) - level(h.x) < 2.6:                                   # 水浅了，搁在路上
+				h.to = 0
+				for i: int in all.stones.size(): if _stands(i) and float(all.stones[i][0]) <= h.x: h.to = i
+				_go("up")
+				_voice("flood_shake")
 		"roll":
 			h.x -= float(all.carry) * dt
+			if h.sent:                                                           # 冲到石墩跟前，水掉头了，又给带回去
+				h.x = maxf(h.x, float(all.stones[0][1]) + 12.0)
+				if _way() > 0.0:
+					h.east = true
+					h.lie = false
+					h.to = _next_stone(h.x)
+					p.facing = -1
 			var under: float = minf(level(h.x) + 14.0, road(h.x) + 1.0)
 			var mid: int = _on(h.x)
 			if mid > k: under = minf(under, _top(mid) + 3.0)                     # 半路那块：从它顶上翻过去
 			h.y = move_toward(h.y, under, 220.0 * dt)
-			if h.x <= float(all.stones[k][1]) + 8.0: _go("hop")
+			if not h.sent and h.x <= float(all.stones[k][1]) + 8.0: _go("hop")
 		"hop":
 			var s: float = minf(h.t / 0.32, 1.0)
 			h.x = lerpf(h.from.x, _mid(k), s)
@@ -242,7 +313,7 @@ func _carry(dt: float) -> void:
 					_let_go()
 					return
 		"lie":
-			var up: bool = washed_n > 1 and h.t >= float(all.early) and (p._held("left") or p._held("right") or p._held("jump") or p._held("hide"))      # 石墩淹不着，水满着走下去也只是给顶回来
+			var up: bool = (washed_n > 1 or _down) and h.t >= float(all.early) and (p._held("left") or p._held("right") or p._held("jump") or p._held("hide"))      # 石墩淹不着，水满着走下去也只是给顶回来
 			for a: String in ["left", "right", "up", "down", "jump", "hide"]:                          # 还起不来：撑起来甩甩水，又趴下
 				if h.nod < NOD + 0.25 or up or float(h.wait) - h.t < NOD or not p._tapped(a): continue
 				h.nod = 0.0
@@ -252,6 +323,7 @@ func _carry(dt: float) -> void:
 				_go("up")
 				_voice("flood_shake")
 		"up":
+			h.y = move_toward(h.y, _top(k) if h.x >= float(all.stones[k][0]) and h.x <= float(all.stones[k][1]) else road(h.x), 60.0 * dt)
 			if h.t >= float(all.rise):
 				_let_go()
 				return
@@ -384,7 +456,7 @@ func _sounds(f: Vector2, u: float, dt: float) -> void:
 	var side: float = maxf(maxf(600.0 - f.x, f.x - 1690.0), 0.0)
 	_loop("run", 1.0 if on and _w < 2.3 else 0.0, absf(f.x - clampf(head, 600.0, 1690.0)) * 0.7 + high, dt)
 	_loop("lap", 0.55 if on and _w > 0.6 and _w < 5.0 else 0.0, side + high, dt)
-	_loop("fall", 0.8 if on and _w > 3.2 and _w < 6.0 else 0.0, side + high, dt)
+	_loop("fall", 0.8 if on and _w > (2.4 if _down else 3.2) and _w < 6.0 else 0.0, side + high, dt)
 	if not _coming(): return
 	var was: float = u - dt
 	if was < float(all.crab) and u >= float(all.crab): _voice("flood_crab", Vector2(clampf(f.x, 884.0, 1486.0), -1122))
@@ -409,7 +481,7 @@ func _process(_dt: float) -> void:
 	var m: ShaderMaterial = _water.material
 	var roar: float = u - float(air.suck) - float(air.stop) if _coming() else -1.0
 	m.set_shader_parameter("w", _w)
-	m.set_shader_parameter("t", _t)
+	m.set_shader_parameter("t", _run)
 	m.set_shader_parameter("roar", roar)
 	m.set_shader_parameter("dusk", main.air.dusk() if main.air else 0.0)
 	_water.visible = _w > -1.0 or roar > 0.0
@@ -425,13 +497,16 @@ func _draw() -> void:
 			if level(x) > road(x) + 1.0: draw_rect(Rect2(x, roundf(road(x + 20.0)), 40, 5), Color(WET, 0.34 * k))
 		for q: Vector2i in PUDDLES: if level(float(q.x)) > road(float(q.x)) + 1.0: draw_rect(Rect2(q.x, roundf(road(float(q.x) + q.y / 2.0)), q.y, 1), Color(SHINE, 0.6 * k))
 	for k: int in all.stones.size():
+		if not _stands(k):
+			draw_texture(_broken, Vector2(roundf(_mid(k)) - 62.0, roundf(road(_mid(k))) - 31.0))
+			continue
 		draw_texture_rect_region(_stones, Rect2(roundf(_mid(k)) - 38.0, roundf(road(_mid(k))) - 31.0, 76, 38), Rect2(76 * k, 0, 76, 38))
 	for n: int in all.crabs.size():
 		var c: Vector2 = _crab_at(n, u).round()
 		draw_texture_rect_region(_crab, Rect2(c.x - 5.0, c.y - 5.0, 11, 7), Rect2(11 * (int(_t * 12.0 + n) % 2) if _crab_runs(n, u) else 0, 0, 11, 7))
 
 func _crab_way(n: int) -> Array:                                            # [家, 石墩边, 站哪, 路上几秒]
-	var q: Array = all.crabs[n]
+	var q: Array = all.again.crabs[n] if _down else all.crabs[n]
 	var s: Array = all.stones[int(q[1])]
 	var to: float = _mid(int(q[1])) + float(q[2])
 	var edge: float = float(s[0]) - 4.0 if float(q[0]) < to else float(s[1]) + 4.0
@@ -455,7 +530,30 @@ func _crab_at(n: int, u: float) -> Vector2:
 func _crab_runs(n: int, u: float) -> bool:
 	return _crab_at(n, u).distance_to(_crab_at(n, u - 0.05)) > 0.5
 
+## 碎水草：石墩倒了带出来的。浪来了往西冲，它吸气就掉头往东，和带着她走的是同一股水
+func _drift(dt: float) -> void:
+	var way: float = _way()
+	_run = fposmod(_run + dt * (way if way < 0.0 else 3.0 * way) * -1.0, 992.0)
+	if not _down: return
+	for i: int in WEEDS.size():
+		if _w < -1.0: _weeds[i] = WEEDS[i]
+		elif _past(_weeds[i]) < 24.0: continue
+		elif way < 0.0: _weeds[i] += way * float(all.again.weed) * dt
+		else: _weeds[i] += _pull(_weeds[i]) * (0.55 + 0.03 * float(i % 9)) * dt
+
+func _draw_weeds() -> void:
+	if not _down or _w < 0.0: return
+	var gone: float = clampf((6.7 - _w) / 0.9, 0.0, 1.0)
+	for i: int in WEEDS.size():
+		var x: float = roundf(_weeds[i])
+		if x < 668.0 or x > 1600.0: continue
+		var show: float = gone * clampf((_past(x) - 40.0) / 40.0, 0.0, 1.0)       # 跟在浪头后面冒出来，不凭空跳出来
+		if show <= 0.0: continue
+		var y: float = minf(level(x) + float(i % 4) * 1.5 + 1.2 * sin(_t * 2.6 + float(i) * 1.7), road(x) - 2.0)
+		_fore.draw_texture_rect_region(_weed, Rect2(x - 9.0, roundf(y) - 5.0, 18, 9), Rect2(18 * (i % 3), 0, 18, 9), Color(1, 1, 1, show))
+
 func _draw_fore() -> void:
+	_draw_weeds()
 	if not _coming(): return
 	var u: float = _beat() - float(air.suck) - float(air.stop)
 	if u <= 0.0: return

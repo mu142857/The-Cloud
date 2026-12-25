@@ -11,7 +11,7 @@ def 出(o):
     c=np.clip(c,0,1); return (np.where(c<=.0031308,c*12.92,1.055*c**(1/2.4)-.055)*255).round().astype(int)
 色=lambda L,C,h:np.array([L,C*np.cos(np.radians(h)),C*np.sin(np.radians(h))])
 class 墙:
-    阶=np.array([.018,.010,.010])
+    阶=np.array([.018,.010,.010]); 亮沿=True
     def __init__(s,夹,seed):
         s.层={}
         for n in('屋身','前墙'):
@@ -84,6 +84,8 @@ class 墙:
         s.暗(m&((s.噪(3,3,k+3)>.78)),.018)
         s.暗(m&~s.挪(m,0,1),-.07); s.暗(m&~s.挪(m,0,2),-.045); s.暗(m&~s.挪(m,1,0),-.055)
         口=(~m)&s.有&~s.避&(s.挪(m,0,1)|s.挪(m,1,0)); s.暗(口,.052); 上=(~m)&s.有&~s.避&(s.挪(m,0,-1)); s.暗(上,.018)
+        if s.亮沿:                                                  # 朝光的下沿、右沿是一道亮边，别整圈都黑
+            下=m&~s.挪(m,0,-1); 右=m&~s.挪(m,-1,0)&~下; s.暗(下,.11); s.暗(右,.065); s.暗((s.挪(m,0,1)|s.挪(m,0,2))&~m&~s.避&s.有,.03)
         return m
     def 裂(s,x,y,步,k):                                            # 从口子上裂出去的一道缝，连着走
         r=np.random.default_rng(s.sd*3+k)

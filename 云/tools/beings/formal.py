@@ -69,14 +69,25 @@ def zhengyi(p=None):
     ex, ey = 51+(hx-54)*.35, max(43, hy+9); arm(s, f'46,37,4 {ex-1},{ey},3.7 {hx-1},{hy+2.5},2.7', DOUGH, 4, sh=DOUGH[0]); v(s, f'{hx-3.4},{hy+2} {hx-2},{hy-1.6} {hx+1.4},{hy-1.4} {hx+2.4},{hy+1.4} {hx},{hy+3.6}', DOUGH, 3, sh=DOUGH[1])
     return s.tidy()
 
+PALM = ramp(60, .046, [.38, .47, .56, .65, .73], 20)
+def fan(s, x, y, deg, w=1., bend=0):
+    """破蒲扇：把手攥在 (x, y)，往 deg 度那边伸（0 = 朝上，90 = 朝右）。w = 侧过来多少，bend = 扇面被风兜弯"""
+    q = lambda P: rot(' '.join('%.2f,%.2f%s' % ((float(a)*w+bend*(float(b)/16)**2, float(b), c)) for a, b, c in ((*z.rstrip('!').split(','), '!'*z.endswith('!')) for z in P.split())), deg, 0, 0, x, y)
+    s.line(None, q('0,3 0,-7'), PALM[0]); s.line(None, q('.9,2.4 .9,-7'), PALM[2])
+    m = v(s, q('-1,-5! -5,-7 -8.6,-10.4 -9.4,-14! -7,-14.6! -7,-17.6! -4.4,-17! -3,-20! -1,-18! 1.4,-19.6! 1.6,-13! 3.6,-17.6! 5.6,-15.6! 8.4,-15.4! 8,-11 5,-7.2 1.4,-5!'), PALM, 9, light=(.4, -.6), sh=None)
+    for k, c in (('-.6,-6 -4,-10 -7.6,-13.6', 1), ('-.4,-6 -2,-12 -3.4,-18', 1), ('1,-6 4,-10.4 6.6,-14.4', 1), ('-.4,-6.4 -3,-11 -5.4,-15.6', 4), ('.4,-7 .2,-12 .6,-17.6', 4)): s.line(m, q(k), PALM[c])
+    s.line(None, q('-1.6,-5.4 0,-4.6 1.8,-5.4'), RED[1])                                                          # 扇柄上缠的一道布
+    return m
+
 # ═════ 焦叔：住在一截熏黑的烟囱瓦筒里，坐在小床沿上。脸从侧面的破口往外看
 def jiaoshu(p=None):
-    p = {**dict(nod=0, eyes='o', out=0, hand='knee', ash=0, sag=0), **(p or {})}; s = S(80, 68); g = p['sag']; A = p['nod']; P = (33, 33+g)
+    p = {**dict(nod=0, eyes='o', out=0, hand='knee', ash=0, sag=0, low=0, fan=None), **(p or {})}; s = S(80, 68, dy=p['low']); g = p['sag']; A = p['nod']; P = (33, 33+g)
     up = lambda t: rot(t, A, *P, 0, g*1.6)
     # 腿：两条细腿搭在床沿，脚朝前
     legs = lambda: (lm(s, '38,50,2.3 48,43,2.3 53,48,2 54,52,1.9', SOOT[:4], 3), v(s, '52,54.4! 52,52 55,51 59.4,53 59.4,54.4!', SOOT[:4], 3), lm(s, '38,52,2.5 45,45,2.5 49,49,2.2 49.6,52,2', SOOT, 3, sh=SOOT[0]), v(s, '47,54.4! 47,52 50,51 55.4,53 55.4,54.4!', SOOT, 3, sh=SOOT[0]))
     lo = v(s, f'24,{32+g} 41,{32+g} 41.4,{40+g} 42.6,48 43,54.4! 22,54.4! 22.4,47 23.6,{40+g}', BUFF, 9, light=(.75, -.3)); s.cut(lo, f'20,{30+g}! 46,{30+g}! 46,{36+g} 33,{37.5+g} 20,{36+g}', BUFF[0])
     s.line(lo, '27,54 28,49 26,45 27,42', BUFF[0]); s.line(lo, '28,49 31,47', BUFF[0]); s.cut(lo, '22,50 28,51 34,50 43,52 43,56 22,56', BUFF[1]); s.cut(lo, '39,48 43,46 43,53 40,52', BUFF[3])
+    if p['low']: legs = lambda: (lm(s, '39,50,2.3 50,38.6,2.4 56,45,2 55,52,1.9', SOOT[:4], 3), v(s, '53.4,54.4! 53.4,52 56,51 61,53 61,54.4!', SOOT[:4], 3), lm(s, '38,52,2.5 45.4,39.4,2.6 51,46,2.2 49.8,52,2', SOOT, 3, sh=SOOT[0]), v(s, '47,54.4! 47,52 50,51 55.4,53 55.4,54.4!', SOOT, 3, sh=SOOT[0]))
     # 上半截套在下半截外头，底下有一圈宽箍；口沿豁了两块
     u = v(s, up('25.5,9! 40,9! 40.6,18 41.6,31! 23.6,31! 24.8,19'), BUFF, 9, light=(.75, -.3))
     c = v(s, up('22,30 33,29 43.4,30 43.6,33.4 33,35 21.8,33.4'), BUFF, 4, sh=BUFF[0], light=(.7, -.5))
@@ -92,13 +103,17 @@ def jiaoshu(p=None):
     e = p['eyes']; eye(s, X-.5, Y-2, e); eye(s, X+4.5, Y-2, e); s.px(X+.5, Y+3, 'mmmmm/.mmm.', {'m': SOOTY[1]}); s.px(X-3.5, Y-4, 'aa/a.', {'a': SOOT[1]})       # 一把短胡子，额头一道灰
     # 手
     legs(); H = p['hand']; s.fill(s.blob(f'33,{39+g} 38,{38+g} 40,{42+g} 35,{44+g}'), '#3c2624')
-    arm(s, f'36,{41+g},2.5 41,{47+g*.5},2.3 46,45,2.3', SOOT, 3, sh=BUFF[0])                                       # 近手一直搭在膝盖上
+    if p['fan']:                                                                                                # 近手攥着蒲扇
+        fx, fy, *fk = p['fan']; fan(s, fx, fy, *fk); arm(s, f'36,{41+g},2.5 {38+(fx-36)*.45},{max(fy, 41)+4.6},2.3 {fx},{fy},2.3', SOOT, 3, sh=BUFF[0])
+    else: arm(s, f'36,{41+g},2.5 41,{47+g*.5},2.3 46,45,2.3', SOOT, 3, sh=BUFF[0])                                 # 近手一直搭在膝盖上
     # 另一只手：胳膊一直在壳里，只露出手。手搭在眼睛上、扒着烟囱口挠、托着下巴
     if H == 'brow': v(s, f'{X-3},{Y-3.6} {X},{Y-6.8} {X+7},{Y-6.6} {X+12},{Y-4.6} {X+9},{Y-3.2} {X+3},{Y-3}', SOOT[1:], 3, sh=SOOT[0])
     if H in ('scr0', 'scr1'):
         d = 0 if H == 'scr0' else 3; w = lambda x, y: '%.1f,%.1f' % (rp(x-d, y, A, *P)[0], rp(x-d, y, A, *P)[1]+g*1.6)
         v(s, f'{w(27,7)} {w(28,3.6)} {w(33,2.4)} {w(39,3)} {w(41.6,6)} {w(40,8)} {w(33,8.6)}', SOOT, 4)
         for i in range(3): arm(s, f'{w(30+i*4.4,4.6)},1.7 {w(31+i*4.4,8+d*.5)},1.6 {w(31.6+i*4.2,11.4+d*.7)},1.4', SOOT[1:], 3, sh=SOOTY[0])
+    if H in ('wipe0', 'wipe1'):                                                                                # 手背抹眼睛
+        d = 3 if H == 'wipe0' else -1; arm(s, f'{X-5},{Y+9.4},2 {X+4+d*.4},{Y+10.6},2.1 {X+4+d},{Y+4},1.9 {X+1.4+d},{Y-1.4},2.3', SOOT[1:], 3, sh=SOOT[0])
     if H == 'chin': arm(s, f'{X-6},{Y+8.4},2 {X+1},{Y+11.4},2.1 {X+4.6},{Y+6},1.9', SOOT[1:], 3, sh=SOOT[0])
     s.tidy()
     for q in range(p['ash']): s.px([45, 48, 46, 50][q], [15, 21, 27, 11][q]+p.get('fall', 0), ['aa', 'ab/ba', 'aa', 'ab'][q], {'a': '#b09c8c', 'b': '#7d6c64'})
@@ -185,6 +200,10 @@ ZY = F({}, dict(h=(55, 36)), dict(h=(57, 37), sway=.5), dict(h=(56, 38), sway=.5
        dict(h=(55, 30), nood=13, sw=1, eyes='^', bowl=2), dict(h=(55, 25), nood=9, sw=1, puff=1, eyes='^', bowl=2), dict(h=(49, 28), nood=9, sw=-1, sway=-.5, bowl=4, bx=7), dict(h=(47, 34), tilt=1, full=1, bowl=4, bx=12, sway=-.5, eyes='s'), dict(h=(52, 35), full=1, bowl=-1, bx=3))
 JS = F({}, dict(eyes='s'), dict(nod=5, eyes='-', sag=.5), dict(nod=11, eyes='-', sag=1), dict(nod=-4, eyes='O'),
        dict(eyes='o'), dict(out=6, eyes='o', nod=2), dict(out=13, eyes='o', nod=4, hand='brow'), dict(nod=3, eyes='-', sag=1), dict(nod=-1, eyes='s', hand='scr0', ash=2), dict(nod=1, eyes='-', hand='scr1', ash=4, fall=4), dict(eyes='s', hand='chin', ash=3, fall=14))
+# 蹲着扇烟 6 格，坐着歇 4 格（图里第 11～20 格）。用在烟囱上坐着飞碟的那阵子，见 docs/砂岩星球/做法_第二只卡路口的飞碟.md
+JF = [dict(low=9, nod=1, eyes='s', fan=(52, 38, 16)), dict(low=9, nod=5, eyes='s', fan=(53, 41, 52, .9, -3)), dict(low=9, nod=9, eyes='-', fan=(52, 44, 88, .8, -1)), dict(low=9, nod=5, eyes='-', fan=(53, 41, 38, .95, 2.4)),
+      dict(low=9, nod=4, eyes='-', hand='wipe0', fan=(50, 45, 96, .6)), dict(low=9, nod=0, eyes='-', hand='wipe1', fan=(50, 45, 96, .6)),
+      dict(eyes='s', fan=(46, 43, 82, .5)), dict(eyes='-', nod=3, sag=.5, fan=(46, 43.5, 83, .5)), dict(eyes='-', nod=6, sag=1, fan=(46, 44, 84, .5)), dict(eyes='^', nod=-3, fan=(46, 43, 80, .5))]
 KD = F({}, dict(h=(48, 47), sh=(49, 43)), dict(h=(48, 48), sh=(49, 42), sk=1, curl=1, st=-.5),
        dict(dy=1, h=(49, 50), sh=(50, 46), eyes='u'), dict(dy=2, h=(48, 53), sh=(49, 49), st=-1, curl=1, eyes='u'), dict(dy=-1, h=(50, 42), sh=(51, 35), sk=1, st=1.5, curl=2, eyes='u'),
        dict(dy=-1, h=(50, 43), sh=(51, 27), sk=2, st=1.5, eyes='u'), dict(h=(49, 45), sh=(51, 21), sk=0, st=1, curl=-1, eyes='u'), dict(h=(49, 46), sh=(51, 17), sk=1, st=1, eyes='u'), dict(h=(49, 46), sh=(51, 16), sk=2, st=1, eyes='u'),
@@ -208,7 +227,7 @@ def out():
     import json
     bed = Image.open(HERE+'/../../art/sand_town/逆光/小物件/焦叔的小床.png').convert('RGBA')
     for n, (_, P, sd, note) in CAST.items():
-        raw, L = frames(n); d = f'{DST}/{n}'; os.makedirs(d, exist_ok=True); c = len(P); J = json.load(open(f'{OLDJ}{n}/{n}.json')); assert c == J['count']+(5 if n == 'sand_counter' else 0)
+        raw, L = frames(n); d = f'{DST}/{n}'; os.makedirs(d, exist_ok=True); c = len(P); J = json.load(open(f'{OLDJ}{n}/{n}.json')); assert c in (J['count']+(5 if n == 'sand_counter' else 0), J['count']-(len(JF) if n == 'sand_jiaoshu' else 0)); [J['anims'].pop(k, None) for k in ('fan', 'rest')]
         for suf, A in (('', L), ('_素', raw)):
             sh = Image.new('RGBA', (240, 68*-(-c//3)))
             for i, q in enumerate(A): sh.paste(Image.fromarray(q), (i % 3*80, i//3*68))
@@ -219,6 +238,16 @@ def out():
         seq = []; [seq.extend(J['anims'][k]['frames']) for k in J['anims']]
         I = [bg_gif(q, bed if n == 'sand_jiaoshu' else None) for q in L]; w = Image.new('RGB', (400, 370*c)); [w.paste(q, (0, 370*i)) for i, q in enumerate(I)]; pal = w.quantize(255, dither=0); I = [q.quantize(palette=pal, dither=0) for q in I]
         I[seq[0]].save(f'{DST}/动图_{note.split("：")[0]}.gif', save_all=True, append_images=[I[k] for k in seq[1:]], duration=100, loop=0, disposal=1)
+def jf(dst):
+    """焦叔另外 10 格：接在原来 11 格后面，动作叫 fan 和 rest。别的三个人不动"""
+    import json
+    n = 'sand_jiaoshu'; raw, L = frames(n); e = [np.array(jiaoshu(p).im()) for p in JF]; raw += e; L += [lit(q, 1) for q in e]; c = len(L); os.makedirs(dst, exist_ok=True); J = json.load(open(f'{DST}/{n}/{n}.json'))
+    for suf, A in (('', L), ('_素', raw)):
+        sh = Image.new('RGBA', (240, 68*-(-c//3))); [sh.paste(Image.fromarray(q), (i % 3*80, i//3*68)) for i, q in enumerate(A)]; sh.save(f'{dst}/{n}{suf}.png')
+    J.update(count=c, cols=3, eyes=[None]*c, look=[0]*c, tops=[int(np.where(q[..., 3].any(1))[0][0]) for q in L])
+    J['anims']['fan'] = dict(frames=[11, 12, 13, 14]*3+[11, 15, 15, 16, 15, 16, 16], loop=True, note='烟囱给飞碟堵着：蹲在窑口拿破蒲扇扇，三下，抹一把眼睛。脚底在地上（第 63 行），不坐床')
+    J['anims']['rest'] = dict(frames=[17]*5+[18]*3+[19]*7+[18]*2+[20]*6, loop=True, note='飞碟走了：坐在小床上歇着，扇子搁膝盖上。坐的高低和 idle 一样')
+    json.dump(J, open(f'{dst}/{n}.json', 'w'), ensure_ascii=False, indent=1); return L, J
 def scene():
     from 光 import rgb2lab, lab2rgb
     A = np.array(Image.open(HERE+'/../../art/sand_town/定调一屏/主次/面铺.png').convert('RGB')); B = A.copy(); yy, xx = np.mgrid[0:270, 0:480]
@@ -263,6 +292,7 @@ def check():
             if ys.max() != (54 if n == 'sand_jiaoshu' else 63): w.append(f'脚底 {ys.max()}')
             if sz: w.append(f'单独的块 {[int(z) for z in sz]}')
             if w: print(n, k, w)
+if __name__ == '__main__' and sys.argv[1:2] == ['焦叔']: jf(sys.argv[2]); sys.exit()          # python3 -B formal.py 焦叔 输出文件夹
 if __name__ == '__main__':
     check(); out(); scene()
     if len(sys.argv) > 1:

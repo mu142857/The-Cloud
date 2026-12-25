@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """三种第一次来的人（买的、偷的、瞎逛的），从落地到火盆烧满，每一分钟手上有没有事、下一步看不看得见。给 ../从头再走一遍.md 用。
 路照地图量（路.py，光跑 150 一秒），乘 1.6。走法、每件事几秒、「看不看得见」都是我排的，没人试过；偷一回拿四件也是估的。天照 day.json 走。
-  python3 -B 从头再走_核.py [--盖子] [--两只]      --盖子 = 大秤倒了以后，坡顶大烟囱上坐着一只飞碟（cloud_steam/data/lid.json），烟把坡顶和老土洞堵住"""
+  python3 -B 从头再走_核.py [--盖子] [--一只]      --盖子 = 大秤倒了以后，坡顶大烟囱上坐着一只飞碟（cloud_steam/data/lid.json），烟把坡顶和老土洞堵住"""
 import json, sys
 from pathlib import Path
 from 路 import go, N, SHUT, LATER
@@ -47,9 +47,10 @@ THIEF = LAND + SHOP(1) + UP + SLOPE + ROAD + SCALE + [QUEUE] + DROP + [CANDY, ro
 BUY = [s(K + "糖铺门口", "买糖：「两串陶片」，一串都没有", 10, 0, see=0), s(K + "糖铺梯脚", "卖罐子的：买不起，只能走开", 12, 0, see=0), s(K + "活板二", "卖布的：买不起，只能走开", 12, 0, see=0)]
 GANG = near(196, 400)
 def GIVE(n, sec=12): return s(GANG, f"罐子给缸婆，她重数一遍，给 {n} 串陶片", sec, got="-jar " + "shard " * n)
-PAY = s(J + "水铺梯脚", "两串陶片跟阿瓢买把手", 15, got="-shard -shard tap_handle")
-TWO = "--两只" in sys.argv                # 对照：睡一觉多拉两只
+PAY = s(J + "水铺梯脚", "一串陶片跟阿瓢买把手", 15, got="-shard tap_handle")
+TWO = "--一只" not in sys.argv            # 睡一觉多拉两只，主对话定的；--一只 = 对照
 DAYS = [x for _ in range(8) for x in ((POT,) * (1 + TWO) + (FIRE(.5),) + ( s(K + "糖铺门口", "拿今天那块糖", 8, got="candy", see=.5), s(S3 + "赶集客栈里", "过了晌午进客栈，再睡一觉", 15, 1, "睡", see=.5)))]
+BUY = [s(K + "糖铺门口", "买一块糖，花掉最后一串", 10, got="-shard candy", see=.5), *BUY[1:]]
 BUYER = LAND + SHOP(0) + UP + [GIVE(2)] + SLOPE + ROAD + SCALE + [PAY] + DROP + BUY + DRUM + [s(S4 + "菜铺门口", "卖菜的：买不起", 12, 0, see=0)] + WELL + CANAL + [GATE, FIRE(.5), POT, GIVE(1)] + PUMP + EAR + BRIDGE + [LIFT,
  s(K + "糖铺门口", "摊子收了，音乐盒给不出去", 5, 0, see=0), BED, s(S3 + "鼓楼梯顶", "咚伯要一碗热面", 15)] + CLERK + [POT, GIVE(2), s(H + "面铺门口", "两串陶片买一碗热面", 12, got="-shard -shard"), s(S3 + "鼓楼梯顶", "端热面给咚伯，他欠一回鼓", 40, see=.5), s(K + "糖铺门口", "把音乐盒给糖嫂，拿一块糖", 15, got="-music_box candy", see=.5)] + CART + [
  s(H + "大台阶顶", "还章，他把那串陶片盖了，一串当两串", 12, got="-shard stamped_shard", see=.5), POT, FIRE(.5)] + [POT] * (1 + TWO) + [FIRE(.5), s(S3 + "赶集客栈里", "过了晌午进客栈，再睡一觉", 15, 1, "睡", see=.5)] + DAYS

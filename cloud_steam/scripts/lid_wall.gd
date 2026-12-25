@@ -20,7 +20,9 @@ var _front := Node2D.new()
 var _glow := Node2D.new()
 
 func build(l: Node, zero: Vector2, flag: String) -> bool:
-	if not ResourceLoader.exists(KIT + "砖墙.png") or not FileAccess.file_exists(KIT + "砖墙.json"): return false
+	if not ResourceLoader.exists(KIT + "砖墙.png") or not FileAccess.file_exists(KIT + "砖墙.json"):
+		for n: Node2D in [_front, _glow]: n.free()      # 还没挂上去，不放掉就漏了
+		return false
 	law = l
 	main = l.main
 	home = zero

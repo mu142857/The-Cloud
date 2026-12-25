@@ -68,6 +68,13 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_let()
+	_tell(false)
+
+## 告诉街上的路人它跑到哪儿了，站着的好让半步（crowd.gd）
+func _tell(on: bool) -> void:
+	for c: Node2D in area.crowds:
+		c.goose = him.position if on else Vector2.INF
+		if on: c.goose_way = float(him.facing)
 
 # ---------------------------------------------------------------- 找它
 func _alive() -> bool: return is_instance_valid(him) and not him.is_queued_for_deletion()
@@ -101,6 +108,7 @@ func _has() -> bool: return int(main.eco.count(WHAT)) > 0
 
 # ---------------------------------------------------------------- 一步一步
 func _physics_process(dt: float) -> void:
+	_tell(_alive() and step in [FOLLOW, RUN_HOME])
 	if main.air != null and float(main.air.hush) >= 0.6: return      # 飞碟在头顶：谁都不动
 	if not _alive():
 		_look_in -= dt

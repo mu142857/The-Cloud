@@ -8,6 +8,8 @@ extends Node2D
 ##   在桥桩上按住 E 把绳子绕紧；躲到桥底下按住 E 拽，灯正照着布包的时候布包一动，它就下来钩。
 ##   绳子没绕紧：连布包带绳子一起提上去，看一眼不是她，扔回来。绳头在半空里晃着，看得见是哪儿没拴住。
 ##   绕紧了：绳子绷直，它使劲提三下，灯一闪一闪，栽进沟里。缆绳松了，横木震开，板子落下来，磕一下、弹一下、平了。记 gj_drone_down：它再也不来，板子就是路，残骸留着。
+## 上过一回当（提上去看过、扔回来过），布包再动它就不扑了：停下来眯着眼盯着。盯着的时候一动，它认定是假的，走了，这一趟不再理。
+##   牛一甩头，它扭头去看牛，这一会儿扯一下，它回头看见布包挪了窝，马上来钩。一共扭两回头。连着两趟都动早了，第三趟它急了，和头一回一样见动就扑。设计 → ../云/docs/砂岩星球/做法_第二回不一样.md
 ## 她在桥底下，灯照不到，它下来也碰不着她。桥底下矮，她一路弯着腰，蹲着拽。
 ## 跳起来脑门碰到立着的板子，或者走过去顶着它半秒（按着不放只算一回）：板子晃两下、缆绳绷响，飞碟觉得尾巴给扯了一下，回头看一眼。
 
@@ -25,6 +27,14 @@ const TURN := 0.15                     # 缆绳扯到飞碟尾巴，晚几秒
 const GLANCE := 1.3                    # 它回头看几秒
 const PUFF := 0.08                     # 落地前几秒先扬土，盖住机身换成残骸那一格
 const HAND := 0.75                     # 蹲下去、触手摸到绳头，几秒。摸到了才扯得动
+const AWAY := [[2.0, 3.2], [4.6, 5.8]]  # 盯着布包的时候，哪几段工夫扭头去看牛（从它看见布包动算起）
+const BORED := 6.6                     # 都没动：没意思，走了
+const OX_FIRST := 0.25                 # 牛先甩头，隔这么久它才扭过去
+const EASY := 0.25                     # 刚回头那一下还算
+const SETTLE := 0.7                    # 刚停下来，还没盯住，动了不算
+const HUFF := 0.7                      # 哼一声，几秒走
+const PATIENT := 2                     # 连着哼走几趟，下一趟就急了，见动就扑
+const STOOP := 0.4                     # 盯着的时候放低几成
 const TAUT := 30.0                     # 绕紧了，布包最多提这么高
 
 var law: Node
@@ -59,6 +69,12 @@ var _ox: float = 0.0                   # 牛被提着几成
 var _ox_t: float = 9.0                 # 松开以后几秒
 var _clock: float = 0.0
 var _bonk: float = 9.0                 # 脑门碰了板子，过去几秒
+var _fooled: bool = false              # 上过当了
+var _look: float = -1.0                # 盯着布包几秒了，没在盯是 -1
+var _huffs: int = 0                    # 连着哼走几趟了
+var _huff: float = -1.0                # 哼了几秒
+var _snub: bool = false                # 这一趟不理布包了，飞远了才忘
+var _bit: float = 0.0                  # 盯着看了几秒才来钩的，后头的时刻从这儿数
 var _aloft: bool = false               # 这一跳已经碰过了
 var _puff: float = 99.0                # 扬土放到第几秒
 var _open: bool = false                # 板子平着，不拦人
@@ -130,7 +146,7 @@ func why_not(_a: Dictionary) -> String:
 
 func run(what: String) -> bool:
 	if what == "tie": _tie_t = 0.0
-	else: _yank_t = 0.0
+	else: _yank_t = 0.0 if _look < 0.0 else HAND - 0.06      # 它盯着的时候手一直搭在绳头上，按下去就是一扯
 	return true
 
 ## 还按着、站着没动
@@ -177,9 +193,13 @@ func _physics_process(dt: float) -> void:
 	_ox_t += dt
 	if _on_deck(float(spec.deck[0])) and not main.player.carried: main.player.look.position.y += _bump()      # 主角这一帧已经摆好了，下一帧自己会重摆
 	if gone: return
-	if not is_instance_valid(_drone): _find()
+	if not is_instance_valid(_drone):
+		_look = -1.0
+		_snub = false
+		_find()
+	elif _snub and absf(_drone.at.x - home.x - _bag.x) > 200.0: _snub = false
 	_show_key(_tie_key, not tied and not _busy() and _bag_v == 0.0)
-	_show_key(_pull_key, not _busy())
+	_show_key(_pull_key, not _busy() or _look >= 0.0)
 	_tie(dt)
 	_pull(dt)
 	if _hung: _carry_bag()                                           # 不看镜头在不在：她走开了也得照样扔回来
@@ -295,8 +315,10 @@ func _tie(dt: float) -> void:
 	law.sfx("wood_knock")
 
 func _pull(dt: float) -> void:
-	if _yank_t < 0.0: return
-	if _busy() or not _holding(area.v(spec.pull)):
+	if _yank_t < 0.0:
+		if _look >= 0.0 and _by_rope() and main.player.look.has_method("hauling"): main.player.look.hauling(home + _end(), 0.2, clampf(main.player.feet().y - home.y - float(spec.bag[1]), 36.0, 40.0))
+		return
+	if _busy() and _look < 0.0 or not _holding(area.v(spec.pull)):
 		_yank_t = -1.0
 		return
 	var was: float = _yank_t
@@ -307,14 +329,67 @@ func _pull(dt: float) -> void:
 	if on < 0.0 or was >= HAND and int((was - HAND) / float(spec.yank)) == int(on / float(spec.yank)): return
 	_shook = 0.0
 	law.sfx("chair_drag")
-	if is_instance_valid(_drone) and _drone.state == _drone.FLY and absf(_drone.at.x - home.x - _bag.x) < float(spec.near) and _bag_v == 0.0: _bite()
+	if _look >= 0.0: _moved()
+	elif is_instance_valid(_drone) and not _snub and _drone.state == _drone.FLY and absf(_drone.at.x - home.x - _bag.x) < float(spec.near) and _bag_v == 0.0: _bite()
 
 # ================================================================ 它来钩布包
 func _bite() -> void:
 	_was = 0.0
+	_bit = 0.0
 	_yank_t = -1.0
+	_huff = -1.0
+	if _fooled and _huffs < PATIENT: _look = 0.0
 	_drone.bait()
 	_sfx("nav_alert")
+
+## 她还蹲在绳头跟前，没走开
+func _by_rope() -> bool:
+	var p: CharacterBody2D = main.player
+	return p.state == "ground" and not p.carried and p.stun <= 0.0 and not p.frozen and not main.busy and not p.look.disguised() and absf(p.velocity.x) < 30.0 and p.feet().distance_to(home + area.v(spec.pull)) < 26.0
+
+## 它盯着的时候布包动了
+func _moved() -> void:
+	if _huff >= 0.0 or _look < SETTLE: return
+	for a: Array in AWAY:
+		if _look < float(a[0]) or _look > float(a[1]) + EASY: continue
+		_bit = _look                                                     # 刚才还不在这儿：扑
+		_look = -1.0
+		_was = 0.0
+		_yank_t = -1.0
+		_drone._off0 = _drone._off
+		_sfx("nav_alert")
+		return
+	_huff = 0.0
+	_huffs += 1
+	_sfx("lid_clink")
+	_drone._shake(_drone.spec["机身"]["刹抖"])
+
+## 停在布包上头盯着
+func _eye_bag(t: float, dt: float, over: float, down: float) -> void:
+	var d: Node2D = _drone
+	var was: float = _look
+	_look = t
+	d._off = lerpf(d._off0, over, smoothstep(0.0, 0.6, t))
+	d._low = lerpf(float(d.rule.light_w) / 2.0, 26.0, smoothstep(0.0, 0.45, t))
+	d._up = down * STOOP * smoothstep(0.2, 0.9, t) + 1.5 * sin(t * 3.0) * smoothstep(0.9, 1.4, t)
+	d._reach = d.HOOK * 0.3 * smoothstep(0.4, 0.9, t)
+	for a: Array in AWAY:
+		if was < float(a[0]) - OX_FIRST and t >= float(a[0]) - OX_FIRST and _huff < 0.0:
+			_ox_t = 0.0                                                   # 牛甩头
+			if _seen(float(spec.ox[0])): law.sfx("saddle_shake")
+	if _huff >= 0.0: _huff += dt
+	if _huff < HUFF and t < BORED: return
+	_look = -1.0
+	_snub = true
+	_yank_t = -1.0
+	d.bait_over()
+
+## 眼睛往哪看（drone.gd 的 BAIT 每帧问）：[左右, 高低, 眼皮第几格]，空的 = 照它自己
+func stare() -> Array:
+	if _look < 0.0 or not is_instance_valid(_drone): return []
+	if _huff >= 0.0: return [0.0, 2, 3]
+	for a: Array in AWAY: if _look >= float(a[0]) and _look < float(a[1]): return [-0.9, 1, 1]
+	return [clampf((home.x + _bag.x - _drone.eye.x) / 50.0, -0.9, 0.9), 2, 2]
 
 ## 布包底下正中到钩子咬的那一点：放着的时候，吊着的时候（拉长了）
 func _ear(col: int = 0) -> Vector2:
@@ -330,12 +405,17 @@ func fly(t: float, dt: float) -> void:
 	var line: float = home.x + float(d.where(d._t)[0])
 	var over: float = home.x + float(spec.bag[0]) + _ear().x - line
 	var down: float = home.y + float(spec.bag[1]) + _ear().y - d.HOOK - d._lens()      # 灯口放到多低，钩尖正好碰着
+	if _look >= 0.0:
+		_eye_bag(t, dt, over, down)
+		return
+	t -= _bit
+	var held: float = STOOP if _bit > 0.0 else 0.0                      # 盯过的：从低着的地方接着往下
 	var s: float = t - BITE
 	if s < 0.0:
 		d._off = lerpf(d._off0, over, smoothstep(0.0, 0.5, t))
-		d._low = lerpf(float(d.rule.light_w) / 2.0, 26.0, smoothstep(0.0, 0.35, t))
-		d._up = down * smoothstep(0.35, BITE - 0.05, t)
-		d._reach = d.HOOK * smoothstep(0.45, BITE - 0.1, t)
+		d._low = 26.0 if held > 0.0 else lerpf(float(d.rule.light_w) / 2.0, 26.0, smoothstep(0.0, 0.35, t))
+		d._up = down * lerpf(held, 1.0, smoothstep(0.35, BITE - 0.05, t))
+		d._reach = d.HOOK * lerpf(0.3 if held > 0.0 else 0.0, 1.0, smoothstep(0.45, BITE - 0.1, t))
 	elif tied: _strain(s, dt, line, over, down)
 	else: _peek(s, over, down)
 	if _was < BITE and t >= BITE:
@@ -356,6 +436,8 @@ func _peek(s: float, over: float, down: float) -> void:
 		_sfx("rope_throw")
 	if _hung and s >= 0.7 + PEEK:
 		_hung = false
+		_fooled = true
+		_huffs = 0
 		_bag_v = 0.01
 	if s >= 0.7 + PEEK + 0.35: d.bait_over()
 

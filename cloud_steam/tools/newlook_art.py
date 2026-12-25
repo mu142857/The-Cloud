@@ -31,7 +31,9 @@ thing = lambda n: next((q for q in (HOUSE / f"屋里的东西/{n}.png", SRC / f"
 def take(src, blk, name, like=None, change=None):
     """要和旧图一样大（like = 和这个大小一样），只有全透明 / 不透明。change = 拷之前先过一道手（集市的桥和房子）"""
     global wrote
-    old, src = OLD / blk / (name + ".png"), moved.moved(src)      # 梯子、踩板归 hang.gd 画的，用拆掉它们的那张
+    old, src = OLD / blk / (name + ".png"), moved.stone(blk, name) or moved.moved(src)
+    if name == "cliff" and moved.stone(blk, name): change = None
+    # 梯子、踩板归 hang.gd 画的，用拆掉它们的那张
     p = OUT / blk / (name + ".png")
     if not src.exists():
         if "/" in name and p.exists(): keep.add(p)       # 云/ 里没有原稿、直接画进游戏的小物件（赶集路的瓦罐堆）：留着，别当废图删了

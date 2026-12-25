@@ -153,10 +153,19 @@ func _buy() -> void:
 		var r: Dictionary = eco.buy(stall.owner, id, give)
 		if r.ok:
 			_got(id)
+			_hand_over(str(give.keys()[0]), "" if id == "clean_water" else str(id))
 			_list()
 			return _say("sold" if id != "clean_water" else "drink")
 		if r.why == "bag_full": return _say("full")
 	_say("poor")
+
+## 她掏钱、递出去、接过东西抱回怀里（look_hero.gd 的 paying）。喝的水没有东西可接
+func _hand_over(coin: String, got: String) -> void:
+	var p: CharacterBody2D = law.main.player
+	var a: Texture2D = law.icon(coin)
+	if a == null or not p.look.has_method("paying"): return
+	var b: Texture2D = law.icon(got) if got != "" else null
+	p.look.paying(a, Rect2(a.get_image().get_used_rect()), b, Rect2(b.get_image().get_used_rect()) if b != null else Rect2())
 
 # ---------------------------------------------------------------- 画
 func _len(s: String) -> float:

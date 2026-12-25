@@ -17,6 +17,7 @@ done
 mkdir -p art/newlook/lamps; for f in 件.json 灯身.png 火苗.png 灶火.png 光.png 光_贴地.png 圆灯.png; do cp $(src 街影/屋里的灯/$f) art/newlook/lamps/ || exit 1; done      # 屋里的灯（scripts/morning.gd）
 r python3 -B tools/newlook_art.py            # 地面、房子、小物件（会先找拆掉梯子的那张：jishi_art.py、moved.py）
 r python3 -B ../云/tools/sand_town/门/装门.py 装      # 门洞、井口、窖口，贴在地面和前墙上
+r python3 -B tools/door_walls.py             # 上一步用的是它自己存的旧前墙：重画过的墙，把门洞贴到新的上
 r python3 -B tools/jing_make.py              # 跨块的图、棚架。要在装门后头：傍晚地上的光照贴好井口的地面算，板车照拆集市.py 收了车辕的那张
 r python3 -B tools/locks_make.py             # 堵着的九处，从最新的底图上剪
 r python3 -B tools/ground_make.py            # 脚踩在哪一行

@@ -22,6 +22,7 @@ const APART := 46.0                               # 站着的两个人最少隔�
 const KNOT := [[], [1, 3, 48, 58, 320, 470], [3, 4, 47, 57, 230, 330], [4, 5, 46, 54, 108, 136], [5, 5, 46, 49, 92, 104]]       # 每一档：一堆几个（少、多），堆里隔多远（近、远），堆和堆隔多远（近、远）
 const SCREEN := Vector2(520, 330)                 # 两个人隔开这么远，就不会一起在镜头里
 const EDGE := 60.0
+const YIELD := [40.0, 30.0, 12.0, 3.0]             # 鹅小跑过来（goose_home.gd）：离多近开始让，过去多远走回来，迎着它挪几像素，往墙根退几像素
 const LOOKERS := 3                                # 活板落了，头几个走过去会回头看残骸
 const LOOK_SEC := 2.2
 const HAZE := "shader_type canvas_item;
@@ -42,6 +43,8 @@ var _pool: Array[Sprite2D] = []
 var _part := ""                                   # 现在站着的是哪一段的人
 var _clock := 0.0
 var _seed := 1
+var goose := Vector2.INF                          # 正小跑的那只鹅脚在哪（世界坐标），goose_home.gd 每个物理帧写；没在跑是 INF
+var goose_way := 1.0
 static var _sheets := []
 
 func build(a: Node2D, path: String) -> void:
@@ -251,6 +254,7 @@ func _process(dt: float) -> void:
 		var a := _leaving(p) if off else _now(p)
 		if a.x < view.position.x or a.x > view.end.x: continue
 		var y := roundf(_y(p.go.line if off else p.line, a.x))
+		if not off and p.x0 == p.x1 and p.has("id") and (p.has("aside") or goose != Vector2.INF): y -= _aside(p, a, y, dt)
 		if y < view.position.y or y > view.end.y + 10.0: continue
 		if n == _pool.size(): _add_sprite()
 		var s := _pool[n]
@@ -273,6 +277,24 @@ func _process(dt: float) -> void:
 	shown = n
 	tick_us.append(Time.get_ticks_usec() - t)
 	if tick_us.size() > 6000: tick_us = tick_us.slice(3000)
+
+## 站着的给鹅让半步：迎着它走开十来像素，两下错得快，不叠在一起走；它过去了再走回来，照原来的脸朝哪边站好。返回往墙根退了几像素
+func _aside(p: Dictionary, a: Dictionary, y: float, dt: float) -> float:
+	var q: Array = p.get("aside", [0.0, 0.0])        # [挪开几像素（带正负）, 走了几秒]
+	var gone: float = (goose.x - at.x - a.x) * goose_way if goose != Vector2.INF and absf(goose.y - at.y - y) < 20.0 else INF      # 鹅过去多远，负的是还没到
+	var want: float = -goose_way * YIELD[2] if gone > -YIELD[0] and gone < YIELD[1] else 0.0
+	if p.get("quiet", 0.0) > 0.0: want = q[0]        # 飞碟来了，站在哪儿就缩在哪儿
+	var b: Dictionary = _sheets[p.who].book
+	if q[0] != want:
+		a.facing = 1 if want > q[0] else -1
+		q[0] = move_toward(q[0], want, float(b.walk) * dt)
+		q[1] += dt
+		a.frame = b.anims.walk.frames[int(q[1] / 0.1) % b.anims.walk.frames.size()]
+	else: q[1] = 0.0
+	if q[0] == 0.0 and want == 0.0: p.erase("aside")
+	else: p["aside"] = q
+	a.x += q[0]
+	return roundf(absf(q[0]) / YIELD[2] * YIELD[3])
 
 ## 他自己觉得多紧（quiet）：飞碟来的时候跟着 hush 走；它走了，离她近的先松，远的后松，差零点几秒，松的时候也经过缩到一半那格
 func _ease(p: Dictionary, hush: float, dt: float) -> void:

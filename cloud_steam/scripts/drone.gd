@@ -151,6 +151,8 @@ var _glance: float = 0.0                       # 回头看，还剩几秒
 var _glance_at: Vector2 = Vector2.INF
 var led: Node = null                           # tether.gd：BAIT 的时候整个听它的；平时它只借机身去钩一下牛
 var heel := 0.0                                # tether.gd：被绳子扯着歪几度，东头低。0 = 没扯着，照自己飞的歪
+var soot: Texture2D = null                    # lid.gd 给的：坐烟囱的那只身上蹭的煤灰
+var _rim_at := INF                             # lid.gd：烟囱口的砖沿比灯心低几像素。INF = 没坐在里头
 var steep := {}                                # tether.gd 给的：歪得更狠的三行，{机身, 眼皮, 歪几度}
 var tug := Vector2.ZERO                        # 机身另外偏多少，灯照的地方不跟着动
 
@@ -1460,6 +1462,12 @@ func _look_out() -> void:
 	var her: Node2D = main.player
 	var row: int = clampi(roundi(((heel if heel > 0.0 else _lean) + 6.0) / 2.0), 0, 6)
 	if heel > 8.0 and not steep.is_empty(): row = 7 + clampi(roundi((heel - float(steep["歪"][0])) / 5.0), 0, 2)
+	if rule.has("lid") and state == FLY and is_instance_valid(led): row = clampi(3 + int(led.tilt()), 0, 6)
+	var rim: float = led.rim() - _hull.position.y if rule.has("lid") and state == FLY and is_instance_valid(led) else INF
+	if rim != _rim_at:                                        # 坐在烟囱口里：低过砖沿的那几行不画
+		_rim_at = rim
+		_hull.queue_redraw()
+		_eye.queue_redraw()
 	var cock: float = _cock()                                 # 什么都没掉：歪一下头，往飞的反面歪
 	if cock > 0.0: row = clampi(3 - roundi(3.0 * cock * _toward), 0, 6)
 	var leaf: int = int(_clock * 10.0) % 4
@@ -1490,6 +1498,12 @@ func _look_out() -> void:
 	if cock > 0.0:                                           # 眯着看她
 		low = 2
 		lid = 2
+	if state == BAIT and is_instance_valid(led) and led.has_method("stare"):      # 上过当，盯着布包看（tether.gd）
+		var look: Array = led.stare()
+		if not look.is_empty():
+			see = float(look[0])
+			low = int(look[1])
+			lid = int(look[2])
 	var red: int = 2 if hot >= float(b["红"][1]) else 1 if hot >= float(b["红"][0]) else 0
 	var pin: bool = state == HOVER or stare and past > -22.0 and past < 30.0 or red == 2      # 正盯着：瞳仁缩一下
 	var cell: int = (red * 2 + int(pin)) * 15 + low * 5 + clampi(roundi((see + 0.9) / 0.45), 0, 4)
@@ -1526,15 +1540,19 @@ func _cel(on: Node2D, pic: String, col: int, row: int, off := Vector2.ZERO, x :=
 	var b: Dictionary = spec["机身"]
 	var size := Vector2(b["格"][0], b["格"][1])
 	if w == 0.0: w = size.x
-	var tex: Texture2D = _pics[pic]
+	var h: float = clampf(_rim_at + float(b["灯心"][1]) - off.y, 0.0, size.y)      # 平时 _rim_at 是 INF，整格都画
+	if h < 1.0: return
+	var tex: Texture2D = soot if pic == "煤灰" else _pics[pic]
 	if row > 6:
 		tex = steep[pic]
 		row -= 7
-	on.draw_texture_rect_region(tex, Rect2(off + Vector2(x - float(b["灯心"][0]), -float(b["灯心"][1])), Vector2(w, size.y)), Rect2(Vector2(col * size.x + x, row * size.y), Vector2(w, size.y)))
+	on.draw_texture_rect_region(tex, Rect2(off + Vector2(x - float(b["灯心"][0]), -float(b["灯心"][1])), Vector2(w, h)), Rect2(Vector2(col * size.x + x, row * size.y), Vector2(w, h)))
 
 func _draw_hull() -> void:
 	if _face[0] < 0: return
-	for n: String in ["机身", "眼皮"]: _cel(_hull, n, _face[1 if n == "机身" else 2], _face[0])
+	_cel(_hull, "机身", _face[1], _face[0])
+	if soot != null: _cel(_hull, "煤灰", 0, _face[0])
+	_cel(_hull, "眼皮", _face[2], _face[0])
 
 ## 眼和断线没有歪的格子，跟着机身挪一两像素，才不会从眼窝里、边圈上错开
 func _tip_of(x: float, y: float) -> Vector2:

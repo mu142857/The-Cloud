@@ -4,7 +4,7 @@
 import sys,json,math; from pathlib import Path
 import numpy as np; from PIL import Image,ImageFilter
 R=Path(__file__).resolve().parents[4]; G=R/'cloud_steam'; O=R/'云/art/sand_town/街影'
-时段={'noon':dict(压=2.1,斜=1.3,半=38.,浓=1.),'evening':dict(压=1.35,斜=1.6,半=44.,浓=.92)}
+时段={'noon':dict(压=2.1,斜=1.3,半=38.,浓=1.),'morning':dict(压=1.4,斜=1.55,半=43.,浓=1.),'evening':dict(压=1.35,斜=1.6,半=44.,浓=.92)}
 毯子=[(6377,17),(7600,15),(8607,17),(9213,14)]                       # 搭在街沿上的旧毯子：中间在哪、半宽（镇坐标，照图量的）
 桥=(6130,9950)                                                       # 街面这一段是石桥，两头是土路
 是石=lambda x,y: (y<460)&(x>桥[0])&(x<桥[1])

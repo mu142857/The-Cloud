@@ -2,7 +2,7 @@ extends Node2D
 ## 跟着大缸走：小职员的章给扣在集市桌上，西街的飞碟守着桌子不走。滚叔推一口大缸过来，缸上支着布棚，棚子底下灯照不到，跟着它走到桌边，出去把绳扣解开，再跟着回来。
 ## 数 → data/jar_cart.json；照着做的一页 → ../云/docs/砂岩星球/做法_跟着大缸走.md；核算 → 同一夹 打通路/大缸_核.py。law.gd 建，挂在区域底下，坐标是镇坐标。
 ##
-##   小职员：集市通了、在客栈睡过一觉，走到他跟前按 E，他说章的事，记 clerk_asked。拿到章记 clerk_stamp，拿回去给他，他把她包里的陶片和单子当场盖一回，记 clerk_done。包里一串陶片都没有就先不记，有了再来找他盖。
+##   小职员：集市通了、在客栈睡过一觉，走到他跟前按 E，他说章的事，记 clerk_asked。拿到章记 clerk_stamp，拿回去给他，他把她包里的陶片和单子当场盖一回，记 clerk_done。包里一串陶片都没有就先不记：他不开口，伸长脖子端着碗盯着她等，框里画一串陶片。有了再来找他盖。
 ##   缸：从陶碗棚东头往西，停四处，停稳了滚叔咳两声。第二处有只鹅挡道：灯快到了他才探身去赶，棚子跟着往前歪，影子往前挪一截，她得缩到缸和鹅中间。
 ##   最后停在桌边等她。她解开了、回到棚子底下，缸就往回推；一直没去，等满 20 秒也往回推。拿到章以后他照旧推，只是不等人。
 ##   绳扣、桌子在 law.gd 的 _desk()；影子挡灯在 drone.gd 的 _covered()；飞碟换路在 law.gd 的 _errands()。
@@ -54,6 +54,8 @@ var _knock: int = 0                    # 上一回响的是第几声
 var _wheel: Texture2D                  # 轮子，没有就用大缸.png 里画死的
 var _clerk: Node2D
 var _say_t: float = 0.0                # 刚说过话，等一会儿再能问
+var _want: Node2D                      # 他要什么：一个框，里头画一串陶片，不写字
+var _want_t: float = -1.0
 
 func build(l: Node) -> bool:
 	law = l
@@ -143,17 +145,44 @@ func talk() -> void:
 	if main.flag(str(spec.got)):
 		line = "clerk_valid"
 		var shards: bool = law.eco.s.bag.any(func(e: Dictionary) -> bool: return e.id == "shard" and not e.has("from"))      # 跟 stamp_all() 认的一样：别人送的不盖
+		main.player.look.reach(_clerk.position + Vector2(0, -20), 0.3)
+		if not shards: return _wait_for()
 		law.eco.stamp_all()
 		law.sfx("wood_knock")
-		main.player.look.reach(_clerk.position + Vector2(0, -20), 0.3)
-		if shards: main.open_up(str(spec.done))
+		main.open_up(str(spec.done))
 	elif not main.flag(str(spec.asked)): main.open_up(str(spec.asked))
 	_say_t = 3.2
 	if is_instance_valid(law.pickings): law.pickings.say(_clerk, main.word(line))
 
+## 章还给他了，可是没东西可盖：不出字，他盯着她等，框里画一串陶片
+func _wait_for() -> void:
+	_say_t = 3.2
+	var stare: int = 2 if (main.player.feet().x - _clerk.position.x) * _clerk.facing >= 0.0 else 4
+	_clerk.startle([[0, 2], [stare, 20], [1 if stare == 2 else 0, 2], [stare, 8]], 0.0)
+	if _want == null:
+		_want = Node2D.new()
+		_want.draw.connect(_draw_want)
+		main.ui.add_child(_want)
+	_want_t = 0.0
+
+func _draw_want() -> void:
+	if _want_t < 0.0 or main.busy or not is_instance_valid(_clerk): return
+	var a: float = clampf(minf(_want_t * 5.0, (3.0 - _want_t) * 3.0), 0.0, 1.0)
+	var head: Vector2 = (_clerk.position + Vector2(0, -48) - main.cam_pos).round()
+	var r := Rect2(clampf(head.x - 11.0, 6.0, 452.0), head.y - 20.0, 22, 20)
+	_want.draw_rect(r, Color(Color8(25, 24, 40), 0.88 * a))                      # 跟说话的框一个颜色（pickings.gd）
+	_want.draw_rect(r.grow(-0.5), Color(Color8(246, 227, 199), 0.27 * a), false, 1.0)
+	law._put_icon(_want, "shard", r.position + Vector2(11, 16), a)
+
+func _exit_tree() -> void:
+	if is_instance_valid(_want): _want.queue_free()
+
 # ================================================================ 每帧
 func _physics_process(dt: float) -> void:
 	_say_t = maxf(_say_t - dt, 0.0)
+	if _want_t >= 0.0:
+		_want_t = _want_t + dt if _want_t < 3.0 else -1.0
+		_want.queue_redraw()
 	var her: Vector2 = main.player.feet() - home
 	var busy: bool = main.flag(str(spec.asked)) and absf(her.x - 6500.0) < FAR and absf(her.y - float(spec.level)) < 300.0
 	visible = main.flag(str(spec.asked))

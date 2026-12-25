@@ -2,6 +2,7 @@ extends Node2D
 ## 摸快手。换地方的日子（world.json 里带 other_day 的那条），傍晚，他在集市茶馆二楼帽子盖着脸睡。怀里一串陶片，露着一头。
 ##   设计 → ../云/docs/砂岩星球/第三天以后.md 第 4 件。
 ## 看他胸口：鼓着的时候那串压在怀里，瘪下去才抽得动。瘪着按 E，抽出来一截，一共 TUGS 截。
+##   一口气只抽得动一截：抽完他就吸气，得等下一回瘪下去。刚抽完那一眨眼又按，不算也不罚。
 ## 睡一会儿他要翻个身。先兆：胸口瘪着，可是帽子往上一顶，翘着的脚慢慢放下来（SIGN 那几格）。这时候也不能碰，等他背过去、喘几口、再翻回来。
 ## 按错了：他闭着眼一把按住她的触手，拍两下，抱着翻个身，再松开。什么也不罚，抽出来的也不缩回去。
 ## 陶片在 economy.json 他的 purse 里，抽完算偷来的；睡一觉起来他又有了（economy.gd 的 restock）。不进别的存档。
@@ -53,6 +54,7 @@ var _on_man: Node2D                      # 怀里露着的那串，挂在他身�
 var _arm: Node2D                         # 他的胳膊，画在她前面
 var _line: Array[int] = []               # 接下来一格一格放哪几格
 var _beat := 0.0
+var _loose := true                       # 上回抽完以后，胸口又鼓起来过了
 var _breaths := 2                        # 再喘几口翻身
 var _t := 0.0
 var _side := -1                          # 她在他哪一边
@@ -96,6 +98,7 @@ func _find() -> void:
 	done = 0
 	_line = []
 	_beat = 0.0
+	_loose = true
 	_breaths = 2
 	_on_man = Node2D.new()
 	_on_man.draw.connect(_draw_string)
@@ -118,6 +121,7 @@ func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_nap")]) if near() else PackedStringArray()
 
 func _press() -> void:
+	if not _loose and _frame() in SAFE: return
 	var p: CharacterBody2D = main.player
 	_side = -1 if p.feet().x < _chest().x else 1
 	p.facing = -_side
@@ -126,12 +130,9 @@ func _press() -> void:
 	_t = 0.0
 	_pats = 0
 	_rolled = _frame() >= 25
-	step = TUG if _frame() in SAFE and not _turning() else CAUGHT
+	step = TUG if _frame() in SAFE else CAUGHT
 
 func _frame() -> int: return _line[0] if not _line.is_empty() else 16
-
-## 这一格是翻身那一段里的吗（翻回来放脚的那几格不算瘪着）
-func _turning() -> bool: return _frame() >= 22
 
 func _free() -> void:
 	main.player.frozen = false
@@ -168,6 +169,7 @@ func _breathe(dt: float) -> void:
 		_beat -= 0.1
 		if not _line.is_empty(): _line.pop_front()
 		if _line.is_empty(): _next_breath()
+	if _frame() >= 20: _loose = true
 	_show(_frame())
 
 func _next_breath() -> void:
@@ -198,7 +200,8 @@ func _tug(dt: float) -> void:                 # 他这口气先不往下走：�
 	if u < 1.0: return
 	_tight = 0.0
 	done += 1
-	_line.assign([16, 16, 16])
+	_loose = false
+	_line.assign([16, 16])
 	_free()
 	if done >= TUGS: _take()
 

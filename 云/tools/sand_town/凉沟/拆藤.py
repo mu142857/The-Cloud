@@ -1,6 +1,6 @@
 """凉沟最靠前、最大的那些藤，从画好的几层里拆出来，由 cloud_steam/scripts/vines.gd 画：她碰到会荡开，没碰到只在风里微微动，根不动。
   python3 -B 拆藤.py      出 踩上去会动/前藤.png（零件）、前藤.json（在哪、拴在哪一行、多长），和不带它们的几层（踩上去会动/抠好的/，lianggou_make.py 读它）
-只拆不画，放回去和原来一个像素不差（跑完自己核）。远一点的、贴在崖上的、缠在粗根上的不拆。要加一根：在 藤们 里写一条。"""
+除了桥下四接长一截，只拆不画，放回去和原来一个像素不差（跑完自己核）。远一点的、贴在崖上的、缠在粗根上的不拆。要加一根：在 藤们 里写一条。"""
 import sys; sys.dont_write_bytecode = True
 import json, numpy as np; from PIL import Image
 from pathlib import Path
@@ -26,6 +26,13 @@ def 绳底(a, x0, x1, y0, y1):
         r = np.nonzero(a[y0 - 90:y1, x, 3])[0]
         if len(r) and r[-1] - r[0] < 12: xs.append(x); ys.append(r[-1] + y0 - 90)
     assert len(xs) > 8, (x0, len(xs)); return np.polyval(np.polyfit(xs, ys, 2), np.arange(a.shape[1]))
+def 接长(g, 借, 行, 段):
+    """桥下四原来垂不到人头顶：在 行 那儿剪开，中间接一段别的藤（借 的 段 那几行，两头都是光茎），茎对着茎，借来的那段慢慢斜过去"""
+    茎 = lambda a, y: next(float(np.nonzero(q)[0].mean()) for r in (0, 1, -1, 2, -2, 3, -3) if (q := (a[y + r, :, 3] > 0) & (a[y + r, :, :3].astype(int).sum(1) < 110)).any())
+    a, b = 段; n = b - a; h, w = g.shape[:2]; 上, 下 = 茎(g, 行), 茎(借, a); 尾 = 茎(借, b - 1) + 上 - 下; 挪 = round(尾 - 茎(g, 行 + 1)); 边 = 24; 出 = np.zeros((h + n, w + 2 * 边, 4), np.uint8)
+    出[:行, 边:边 + w] = g[:行]
+    for r in range(n): x = 边 + round(上 - 下); q = 借[a + r]; k = np.nonzero(q[:, 3])[0]; 出[行 + r, x + k] = q[k]
+    出[行 + n:, 边 + 挪:边 + 挪 + w] = g[行:]; c = np.nonzero(出[..., 3].any(0))[0]; return 出[:, c[0]:c[-1] + 1], int(c[0]) - 边
 def 主():
     出们, 图们, 原 = [], [], {k: 整(q) for k, q in 层们.items()}; 剩 = {k: a.copy() for k, a in 原.items()}
     for 名, 层, (x0, y0, x1, y1), 拴, 多, 风 in 藤们:
@@ -47,6 +54,11 @@ def 主():
     回 = {k: a.copy() for k, a in 剩.items()}
     for d in 出们: u, v, w, k = d['cell']; g = T[v:v + k, u:u + w]; z = g[..., 3] > 0; 回[d['layer']][d['at'][1]:d['at'][1] + k, d['at'][0]:d['at'][0] + w][z] = g[z]
     assert all((回[k] == 原[k]).all() for k in 原), '放回去对不上'
+    # 上面核完了原样，这里才动画：只有桥下四接长，茶棚往东那段桥上走过去正好蹭着
+    四, 三 = 出们[3], 图们[2][:, :24]; 长, dx = 接长(图们[3], 三, 205, (187, 251)); 行0 = T.shape[0] + 1; T = np.concatenate([T, np.zeros((长.shape[0] + 1, T.shape[1], 4), np.uint8)]); T[行0:行0 + 长.shape[0], :长.shape[1]] = 长
+    四.update(cell=[0, 行0, 长.shape[1], 长.shape[0]], at=[四['at'][0] + dx, 四['at'][1]], mid=[], half=[]); m = 长[..., 3] > 0; t = 四['at'][1]
+    for y in range(四['hold'], t + len(m) + 节, 节):
+        c = np.nonzero(m[max(y - 节 - t, 0):y + 节 - t].any(0))[0]; 四['mid'].append(int(四['at'][0] + (c.min() + c.max()) // 2) if len(c) else 四['mid'][-1]); 四['half'].append(int((c.max() - c.min()) // 2 + 1) if len(c) else 四['half'][-1])
     for k, q in 层们.items():
         for b in q['块']: Image.fromarray(剩[k][块[b]:块[b] + len(读(b, q['图']))]).save(出 / '抠好的' / f"{b}_{q['图']}.png", optimize=True)
     Image.fromarray(T).save(出 / '前藤.png', optimize=True)

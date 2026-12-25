@@ -27,6 +27,7 @@ func _ready() -> void:
 	area = get_parent() as Node2D
 	main = area.main
 	if area.town == null or not area.town.houses.has(HOUSE):
+		_front.free()
 		queue_free()
 		return
 	name = "客栈的铺盖"

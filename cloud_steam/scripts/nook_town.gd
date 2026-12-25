@@ -1,7 +1,7 @@
 extends Node2D
 ## 没人叫你去的地方，镇上和集市的三处。nook.gd 建的，小间也是它搭的，这儿管里头外头的动静。数在 data/nooks.json 的 pier、kiln、goose。
 ##   桥墩里头：集市第二个墩台上那扇红门。门缝漏光，走近了听得见楼上碰罐子。里头三架梯子，一直爬进罐子铺，铺子地上那块活板也能下来。
-##   烟囱里头：窑坡上不冒烟的那根矮烟囱。晌午豆子躲在里头不想搬瓦，让她别说出去；以后在街上碰见，冲她挤一下眼。
+##   烟囱里头：窑坡上不冒烟的那根矮烟囱。早上豆子躲在里头不想搬瓦，掂陶片的声音从洞里传出来，走近才听得见；钻进去，他让她别说出去；以后在街上碰见，冲她挤一下眼。
 ##   车棚顶的鹅：倒扣的筐隔一会儿自己挪一下。掀开是只孵蛋的鹅，离近了站起来啄一口，啄完镜头往大秤背面偏一会儿。
 ## 做过的事也记在 main.memory.opened：nook_pier、nook_bean、nook_goose。
 ## 三处各看各的图，缺了哪处的图，哪处就当没有。
@@ -30,8 +30,10 @@ var _red := 0.0                          # 红门开了几成
 var _hatch := 0.0                        # 铺子里的活板掀了几成
 var _was := ""                           # 上一帧她在哪间
 var _clink := 1.5
-var _bean_in := false                    # 今天晌午豆子躲进烟囱了：外头那个收起来
+var _bean_in := false                    # 这会儿豆子躲在烟囱里：外头那个收起来
 var _say_in := -1.0
+var _catch := 0.6                      # 再过几秒洞里响一声：他把抛起来的陶片接住了
+var _threw := 0
 var _mark := Node2D.new()                # 说话的框认它的位置
 var _wink := {}                          # {who, t, face}
 var _wink_ok := true
@@ -184,7 +186,21 @@ func _kiln(dt: float, now: String) -> void:
 			_mark.global_position = base._rooms["烟囱"].at + _v(q.bean) + Vector2(18, 42)
 			if is_instance_valid(law.pickings): law.pickings.say(_mark, base._word("bean"))
 			main.open_up("nook_bean")
+	_tossing(dt, now)
 	_winking(dt)
+
+## 洞里掂陶片：接连三下，歇一口气再来。只在外头听得见，离洞口越近越清楚；她一钻进去，他就停手了
+func _tossing(dt: float, now: String) -> void:
+	var far := _her().distance_to(_v(spec.rooms["烟囱"].gates[0].at))
+	if now != "" or main.busy or main.part != str(spec.kiln.when) or far >= float(spec.kiln.hear):
+		_catch = 0.6
+		_threw = 0
+		return
+	_catch -= dt
+	if _catch > 0.0: return
+	_threw = (_threw + 1) % 3
+	_catch = 0.8 if _threw > 0 else randf_range(1.6, 2.4)
+	base._sound("cup_clink", lerpf(-15.0, -32.0, far / float(spec.kiln.hear)), randf_range(1.12, 1.24))
 
 func _draw_low() -> void:
 	_low.position = home

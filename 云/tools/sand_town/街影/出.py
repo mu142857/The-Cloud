@@ -18,7 +18,7 @@ def 条(P,名,when):
 if __name__=='__main__':
     T,P1,S1,平,已=算((7420,130),'noon'); print('布的影子',int((P1[...,3]==250).sum()),'边外',int((P1[...,3]==4).sum())); 棚1=影.棚图; T,P2,S2,_,_=算((7420,130),'evening'); 棚=棚1&影.棚图; X0,Y0=T.X0,T.Y0
     for f in O.glob('影_*_*.png'): f.unlink()                          # 只删自己上一回出的
-    A=条(P1,'白天',['morning','noon','afternoon'])+条(P2,'傍晚',['evening']); (O/'影.json').write_text(json.dumps(A,ensure_ascii=False,indent=1))
+    P3=算((7420,130),'morning')[1]; A=条(P1,'白天',['noon','afternoon'])+条(P2,'傍晚',['evening'])+条(P3,'早上',['morning']); (O/'影.json').write_text(json.dumps(A,ensure_ascii=False,indent=1))
     print(len(A),'条，显存',round(sum(q['size'][0]*q['size'][1]*4 for q in A)/1e6,2),'MB'); f1,f2=填满(S1,平)|已,填满(S2,平)|已; 街=np.zeros_like(平); 街[:460-Y0]=1
     for 名,z in (('街',街),('下层',~街)): print(名,'地面',int((平&z).sum()),'白天影',int((f1&z).sum()),'傍晚影',int((f2&z).sum()),'两个时段都有',int((f1&f2&z).sum()),'亮着',round(float(((S1==0)&平&z).sum()/(平&z).sum()),2),round(float(((S2==0)&平&z).sum()/(平&z).sum()),2))
     for b in T.B:

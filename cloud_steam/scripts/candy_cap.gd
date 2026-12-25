@@ -2,7 +2,7 @@ extends Node2D
 ## 糖铺门口偷糖。糖嫂只看街上跑得最快的那个：碰一下盖盖头上的果壳帽，帽子顺着坡滚过糖铺，她的头跟着转过去，这时候按住 E 从糖缸里拿一块。
 ## 跟在帽子后头走，她看帽子；按了 Shift 比帽子快，她就盯着你，直到盖盖把帽子捡回来。
 ## 帽子：掉下来 → 滚 → 撞上皮货的木箱弹回来 → 转两圈倒下。盖盖追到陶碗棚底下蹲着，等飞碟的灯走开才去捡，再小跑回坡上。
-## 她正看着你的时候，轻点一下 E 是买，两串陶片（data/economy.json 的 asks），按住不放是伸手，会被拦。她看别处的时候按住才是拿。
+## 她正看着你的时候，轻点一下 E 是买，一串陶片（data/economy.json 的 asks），按住不放是伸手，会被拦。她看别处的时候按住才是拿。
 ## 她的头分五格转。从左边转回来以前眼睛先回来，停半秒，手抽得出来。
 ## 拿到以后（存档 robbed_tangsao）：她数一遍糖，骂盖盖；盖盖捂着帽子不让碰，分他一块糖，或者换一段时辰就好。下回缸上有盖子，揭开会响，要趁帽子还在滚。
 ## 图和声音 tools/cap_make.py。人在 data/world.json：糖嫂、盖盖。新动作（look、look_back、bar、count，盖盖的 lost、run_bare、crouch_bare、pick、run、guard）有了自己会用上，没有就拿旧的顶着。
@@ -107,6 +107,7 @@ func _ready() -> void:
 	o = main.people.corner(BLOCK) if area.stream != null else Vector2.INF
 	w = main.people.corner(WEST) if area.stream != null else Vector2.INF
 	if area.town == null or o == Vector2.INF or w == Vector2.INF or not ResourceLoader.exists(PICS + "果壳帽.png"):
+		_lid.free()
 		queue_free()
 		return
 	name = "糖嫂的糖"

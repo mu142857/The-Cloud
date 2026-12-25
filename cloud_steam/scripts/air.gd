@@ -474,8 +474,13 @@ func dusk() -> float:
 ## 太阳底下、地底下、屋里、最前面那层各乘什么。凉沟的傍晚跟着镜头高低变，和镇上不是一套：镜头在那儿就换成它的（lianggou.gd 的 dusk），走出来慢慢换回去。
 ## 所以有凉沟的时候每帧都算，变了才推
 func _tint() -> void:
-	var q := {"lit": now["亮"], "below": now["地下色"], "room": now["屋里"], "front_mul": now["近"]}
-	if _area.gou: _area.gou.dusk(q, dusk())
+	var q := {"lit": now["亮"], "below": now["地下色"], "room": now["屋里"], "front_mul": now["近"], "dull": now.get("背光", Vector3.ONE)}
+	if _area.gou:
+		_area.gou.dusk(q, dusk())
+		var there: float = _area.gou.share(_area.origin - _area.gou.at)
+		var dawn := Vector3.ONE.lerp(now.get("凉沟", Vector3.ONE), there)      # 凉沟只认天黑几成，早上几乎等于晌午：整个再乘一遍早上的
+		q["dull"] = (q["dull"] as Vector3).lerp(Vector3.ONE, there)            # 李子色只给红土那边，绿叶子不乘
+		for key: String in ["lit", "below", "room", "front_mul"]: q[key] = (q[key] as Vector3) * dawn
 	if q != _tints:
 		_tints = q
 		for m in mats: for key in q: mats[m].set_shader_parameter(key, q[key])

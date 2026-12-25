@@ -9,12 +9,17 @@ extends Node2D
 ## 它提着她的时候这一圈先停着；放开她以后接着往下演，灯不再亮，回去睡。
 ## 罐子是 touch.gd 管着的那两只旧罐子，这一段里借过来自己摆（不会碎，也踢不走），完了还回去。
 ## 存档只看 yao_lid_gone。没演完就退出的，回来从头。
-## 老窑底下那面砖墙归 lid_wall.gd。焦叔扇烟、机身上的煤灰，图还没有，也还没接：单子在 云/docs/砂岩星球/做法_第二只卡路口的飞碟.md 最后。
+## 老窑底下那面砖墙归 lid_wall.gd。走到坡顶呛着的路人归 lid_folk.gd。窑口扇烟的焦叔归 lid_jiao.gd。
 
 const WALL := preload("res://scripts/lid_wall.gd")
+const FOLK := preload("res://scripts/lid_folk.gd")
+const JIAO := preload("res://scripts/lid_jiao.gd")
 const DATA := "res://data/lid.json"
-const PUFF := "res://art/air/puff.png"
-const MID: Array[float] = [206.0, 236.0]      # 烟、汽那两行大概多亮，和 air_life.gd 一样
+const PUFF := "res://art/air/puff.png"          # 小团的：砖缝里渗的、飞碟掉下来拖的、扬起来的土
+const KILN := "res://art/newlook/lid/窑烟.png" # 大团的：64×48 一格，8 格，上排往上拱，下排贴地滚。没导入就全用小团的
+const SOOT := "res://art/newlook/lid/煤灰.png" # 飞碟身上蹭的灰，和机身.png 一格对一格
+## 顶着用的 puff.png 每行三档灰，照深浅换成这几排颜色，一排是一团烟的暗、中、亮。前四排是窑烟：贴地的暗红褐，越往上、越朝太阳越米黄；最后一排是坡后头扬起来的土
+const TONES: Array[Array] = [["43201a", "56291f", "6a3627"], ["643225", "7e4630", "985c3e"], ["925a3e", "b07c54", "c89a6c"], ["bc8c60", "d8b482", "ecd2a4"], ["7a4632", "a06c4a", "c89a70"]]
 const FAR := 430.0                             # 离这么远就不用出烟
 const BEAT := 0.1                              # 烟多久重画一次
 const HOPS: Array[float] = [0.0, 0.5, 0.95, 1.45, 1.9]      # 喷烟的时候给顶起来几下
@@ -39,7 +44,14 @@ var _puffs: Array[Dictionary] = []             # 一团团的烟
 var _owe := {}                                 # 哪个口还差几分之一团没出
 var _back := Node2D.new()
 var _front := Node2D.new()
+var _far := Node2D.new()                       # 坡后头的：掉下去拖的烟、扬起来的土
+var folk: Node2D                               # 走到坡顶呛着的路人，见 lid_folk.gd
+var jiao: Node2D                               # 窑口扇烟的焦叔、拱门砖缝里的烟和火光，见 lid_jiao.gd
+var _sooty := -1.0                             # 她给喷出来几秒了，等她站住了演一脸灰。-1 = 没有
+var _drag := Vector2.INF                       # 掉下来拖的烟：上一团出在哪
+var _sunk := false                             # 飞碟挪到坡后头那一层去了
 var _tex: Texture2D
+var _kiln: Texture2D
 var _left := 0.0
 var _cough := 9.0
 var _hop := 0                                  # 喷烟的时候跳到第几下了
@@ -66,20 +78,30 @@ func build(l: Node) -> bool:
 	main = l.main
 	area = main.area
 	spec = book()
-	if not on(): return false
+	if not on():
+		for n: Node2D in [_back, _front]: n.free()      # 还没挂上去，不放掉就漏了
+		return false
 	home = area.book.home_at
 	_move_gates()
 	name = "Lid"
 	position = home
 	process_physics_priority = 14                 # 她、飞碟都走完这一帧
 	process_priority = 93
-	_tex = load(PUFF)
+	_tex = _dye()
+	if ResourceLoader.exists(KILN): _kiln = load(KILN)
 	_back.z_index = area.chen_z - 1
 	_front.z_index = area.chen_z + 2
-	for n: Node2D in [_back, _front]:
+	_far.z_index = int(area.stream.z_of.get("后一", 0)) + 4      # 滑槽（后一 + 1）前头，土崖后头
+	for n: Node2D in [_back, _front, _far]:
 		n.material = CanvasItemMaterial.new()      # 自己照天色乘，air.gd 不来染
 		n.draw.connect(_draw_smoke.bind(n))
 		add_child(n)
+	folk = FOLK.new()
+	folk.build(self)
+	add_child(folk)
+	jiao = JIAO.new()
+	add_child(jiao)
+	jiao.build(self)
 	wall = WALL.new()
 	add_child(wall)
 	if not wall.build(law, home, str(spec.flag)):
@@ -126,18 +148,21 @@ func lens() -> Vector2:
 	var sit: Vector2 = _v(spec.sit)
 	var aim: Vector2 = _v(spec.aim)
 	match state:
-		BUILD: return sit - Vector2(0, 2.0 + 6.0 * st / float(spec.grace) * absf(sin(st * 14.0)))
-		HOLD: return sit - Vector2(0, 2.0 + 7.0 * st / float(spec.hold) * absf(sin(st * 17.0)))
+		BUILD: return sit - Vector2(0, 1.0 + 4.0 * st / float(spec.grace) * absf(sin(st * 14.0)))
+		HOLD: return sit - Vector2(0, 1.0 + 5.0 * st / float(spec.hold) * absf(sin(st * 17.0)))
 		POP:
 			var q: Dictionary = spec.pop
+			if st >= float(q.fall):                                  # 打着滚掉到坡后头去
+				var d: float = clampf((st - float(q.fall)) / (float(q.thud) - float(q.fall)), 0.0, 1.0)
+				return Vector2(lerpf(float(q.from[0]), float(q.to[0]), d), lerpf(float(q.from[1]), float(q.to[1]), d * (0.5 + 0.5 * d)))
 			return sit + Vector2(float(q.side) * st, -float(q.up) * st + float(q.slow) * st * st)
 		GONE: return sit
-	if t < float(spec.puff): return sit - Vector2(0, _bump(t) * (15.0 if _strong else 7.0))
+	if t < float(spec.puff): return sit - Vector2(0, _bump(t) * (25.0 if _strong else 19.0))
 	var k: float = smoothstep(float(spec.rise[0]), float(spec.rise[1]), t) * (1.0 - smoothstep(float(spec.home[0]), float(spec.home[1]), t))
 	var lit: float = clampf((t - float(spec.lamp[0])) / (float(spec.lamp[1]) - float(spec.lamp[0])), 0.0, 1.0)
 	aim += Vector2(float(spec.sway) * sin(TAU * lit), 1.5 * sin(t * 5.0))
-	var p: Vector2 = sit.lerp(aim, k)
-	if t > float(spec.rattle): p.y -= 2.0 * absf(sin((t - float(spec.rattle)) * 16.0))
+	var p := Vector2(lerpf(sit.x, aim.x, smoothstep(0.45, 1.0, k)), lerpf(sit.y, aim.y, k))      # 先往上拔出来，再往旁边飘；回来反着
+	if t > float(spec.rattle): p.y -= 1.0 * absf(sin((t - float(spec.rattle)) * 16.0))
 	return p
 
 ## 喷着烟，给顶起来几成：一下一下地跳，起得快、落得稳
@@ -147,6 +172,24 @@ static func _bump(at: float) -> float:
 		var u: float = clampf((at - HOPS[i]) / 0.38, 0.0, 1.0)
 		return 4.0 * u * (1.0 - u) * (1.0 - 0.14 * i)
 	return 0.0
+
+## 机身歪几档（一档 2 度，东头低）：坐着睡的时候整个歪着，像没盖正的锅盖。给顶起来、锅盖响的时候晃一下，飘起来就正了
+func tilt() -> int:
+	var most: float = float(spec.tilt)
+	match state:
+		BUILD, HOLD: return int(most) if fmod(st, 0.2) < 0.1 else 1
+		POP, GONE: return 0
+	if t < float(spec.puff): return roundi(most * (1.0 - _bump(t)))
+	if t > float(spec.rattle): return int(most) if fmod(t, 0.2) < 0.1 else 1
+	return roundi(most * (1.0 - smoothstep(float(spec.rise[0]), float(spec.rise[1]), t) * (1.0 - smoothstep(float(spec.home[0]), float(spec.home[1]), t))))
+
+## 烟囱口的砖沿在世界坐标多高：机身低过它的那几行不画，才像陷在里头。INF = 整个都画
+func rim() -> float:
+	return INF if state == GONE or state == POP and st > 0.06 else home.y + float(spec.rim)
+
+## 正往外喷
+func blowing() -> bool:
+	return state == ROUND and t < float(spec.puff)
 
 ## 灯亮几成
 func lamp() -> float:
@@ -190,6 +233,7 @@ func _physics_process(dt: float) -> void:
 		_find()
 		if not is_instance_valid(_drone) and state != POP: return      # 换时段那一会儿它不在：烟照旧，这一圈先停着
 	_cough += dt
+	if _sooty >= 0.0: _face(dt)
 	if is_instance_valid(_drone) and _drone.state != _drone.FLY and state != POP:      # 正提着她，或者正飞回来
 		if state != ROUND: _go(ROUND)
 		_done = true
@@ -205,14 +249,15 @@ func _physics_process(dt: float) -> void:
 	if state != POP: _wind(dt)
 
 func _process(dt: float) -> void:
-	if state == GONE: return
-	_big_smoke(0.0 if state != POP else smoothstep(0.6, float(spec.pop.sec), st))
+	if state == GONE and _puffs.is_empty(): return
+	if state != GONE: _big_smoke(0.0 if state != POP else smoothstep(0.6, 2.4, st))
 	_step_smoke(dt)
 	_left += dt
 	if _left < BEAT: return
 	_left = fmod(_left, BEAT)
 	_back.queue_redraw()
 	_front.queue_redraw()
+	_far.queue_redraw()
 
 func _go(s: int) -> void:
 	state = s
@@ -226,7 +271,9 @@ func _begin() -> void:
 
 func _find() -> void:
 	for d: Variant in law.drones: if is_instance_valid(d) and d.rule.has("lid"): _drone = d
-	if is_instance_valid(_drone): _drone.led = self
+	if not is_instance_valid(_drone): return
+	_drone.led = self
+	if ResourceLoader.exists(SOOT): _drone.soot = load(SOOT)
 
 func _wall(w: Array) -> StaticBody2D:
 	var b := StaticBody2D.new()
@@ -309,6 +356,16 @@ func _spit() -> void:
 	var p: CharacterBody2D = main.player
 	p.knock(_side(p.position.x - home.x))
 	_choke()
+	_sooty = 0.0
+
+## 滚完了、自己站住了，才演一脸灰。一直站不住（跑了、又变成罐子）就算了
+func _face(dt: float) -> void:
+	_sooty += dt
+	var p: CharacterBody2D = main.player
+	if _sooty > 4.0: _sooty = -1.0
+	if _sooty < 0.3 or p.state != "ground" or p.frozen or p.carried or absf(p.velocity.x) > 8.0 or p.look.hide_state() != p.look.FREE: return
+	_sooty = -1.0
+	if p.look.has_method("sooty"): p.look.sooty()
 
 func _side(x: float) -> int:
 	return -1 if x < float(spec.door[0]) else 1
@@ -319,7 +376,12 @@ func _pop() -> void:
 		for b: StaticBody2D in _walls: b.queue_free()
 		_walls.clear()
 	var thud: float = float(spec.pop.thud)
+	if st >= float(spec.pop.fall) and not _sunk:         # 这会儿在画面外：挪到坡后头那一层，再掉下来
+		_sunk = true
+		if is_instance_valid(_drone): for n: Node2D in [_drone._wire, _drone._eye, _drone._hull]: n.z_index = _far.z_index - 1
 	if st >= thud and _tick < 50.0:                      # 掉到坡后头去了
+		if is_instance_valid(_drone): for n: Node2D in [_drone._wire, _drone._eye, _drone._hull]: n.visible = false
+		for i: int in (30 if _kiln != null else 60): _puff("dust", true)
 		_tick = 99.0
 		_sfx("jar_thump")
 		_quake(30.0)
@@ -331,9 +393,6 @@ func _pop() -> void:
 	_big_smoke(1.0)
 	_give_back()
 	_go(GONE)
-	_puffs.clear()
-	_back.queue_redraw()
-	_front.queue_redraw()
 	_tick = 0.0
 	main.open_up(str(spec.flag))
 
@@ -517,19 +576,39 @@ func _step_smoke(dt: float) -> void:
 	for q: Dictionary in _puffs:
 		q.age += dt
 		q.v *= maxf(1.0 - float(q.drag) * dt, 0.0)
+		if q.has("seam") and jiao.push > 0.0:                    # 扇一下：缩回自己那条缝里，散得也快
+			q.p = (q.p as Vector2).move_toward(q.seam, 55.0 * dt)
+			q.v = Vector2(q.v) * 0.9
+			q.age += 1.5 * dt
 		q.v.y -= float(q.up) * dt
-		q.v.x += 7.0 * dt
+		if not q.has("big"): q.v.x += 7.0 * dt
 		q.p += q.v * dt
+		if q.has("low"): q.p.y = minf(q.p.y, float(q.low))      # 贴着地滚，不钻进地里
+		if q.has("hug"):                                         # 贴着坡脊铺开，慢慢浮起来一点
+			q.hug += float(q.rise) * dt
+			q.p.y = _ridge(q.p.x) - float(q.hug)
 	_puffs = _puffs.filter(func(q: Dictionary) -> bool: return q.age < q.life)
 	var blow: bool = state == ROUND and t < float(spec.puff)
-	var door: float = 0.0 if state == POP else 3.0 if state in [BUILD, HOLD] else (120.0 if _strong else 85.0) * (1.0 - smoothstep(float(spec.puff) - 0.6, float(spec.puff), t)) + 5.0 if blow else 5.0
+	var door: float = 0.0 if state in [POP, GONE] else 3.0 if state in [BUILD, HOLD] else (120.0 if _strong else 85.0) * (1.0 - smoothstep(float(spec.puff) - 0.6, float(spec.puff), t)) + 5.0 if blow else 5.0
+	if _kiln != null:                                    # 大团的一团顶好几团
+		door = 0.0 if state in [POP, GONE] else 1.5 if state in [BUILD, HOLD] else 2.0
+		if blow: door += (30.0 if _strong else 21.0) * (1.0 - smoothstep(float(spec.puff) - 0.6, float(spec.puff), t))
+		_flow("arch", 4.0 if blow else 0.0, true, dt)      # 大烟囱脚下那个黑拱门也冒一点，不然它比真冒烟的门洞还显眼
 	_flow("door", door, blow, dt)
 	_flow("shaft", door, blow, dt)
-	if wall != null and state != POP: _flow("crack", 1.6, false, dt)      # 砖缝里往外渗
-	_flow("top", 0.0 if state != POP else 40.0 * (1.0 - smoothstep(1.2, float(spec.pop.sec), st)), true, dt)
+	if wall != null and not state in [POP, GONE]: _flow("crack", 1.6, false, dt)      # 砖缝里往外渗
+	_flow("seam", jiao.seep() if not state in [POP, GONE] else 0.0, false, dt)      # 窑口拱门倒冒的
+	_flow("top", 0.0 if state != POP else (16.0 if _kiln != null else 40.0) * (1.0 - smoothstep(1.2, 2.4, st)), true, dt)
+	if state == POP and st > float(spec.pop.fall) and st < float(spec.pop.thud):      # 越掉越快：按走过的路出，每 7 像素一团，不会断成一颗颗
+		var to: Vector2 = lens()
+		if _drag == Vector2.INF: _drag = to
+		while _drag.distance_to(to) >= 7.0:
+			_drag = _drag.move_toward(to, 7.0)
+			_puff("trail", false)
+	_flow("dust", (6.0 if _kiln != null else 9.0) * (1.0 - smoothstep(float(spec.pop.thud) + 0.5, float(spec.pop.sec), st)) if state == POP and st > float(spec.pop.thud) else 0.0, false, dt)
 
 func _flow(from: String, many: float, hard: bool, dt: float) -> void:
-	var at: Vector2 = _v(spec.sit) if from == "top" else wall.crack(0) if from == "crack" else _v(spec[from])
+	var at: Vector2 = _v(spec.sit) if from in ["top", "trail", "dust"] else wall.crack(0) if from == "crack" else jiao.seam(0) if from == "seam" else _v(spec[from])
 	if many <= 0.0 or absf(area.origin.x + 240.0 - home.x - at.x) > FAR or absf(area.origin.y + 135.0 - home.y - at.y) > 330.0:
 		_owe[from] = 0.0
 		return
@@ -539,16 +618,43 @@ func _flow(from: String, many: float, hard: bool, dt: float) -> void:
 		_puff(from, hard)
 
 func _puff(from: String, hard: bool) -> void:
+	if _kiln != null and from in ["door", "shaft", "arch", "top", "trail", "dust"]:
+		_big(from, hard)
+		return
 	var r := func(a: float, b: float) -> float: return _rng.randf_range(a, b)
-	var q := {"age": 0.0, "row": 1 if hard and _rng.randf() < 0.6 else 0, "front": _rng.randf() < 0.45, "n": _rng.randi() % 8}
+	var q := {"age": 0.0, "row": 1 if (hard or from == "trail") and _rng.randf() < 0.6 else 0, "front": _rng.randf() < 0.45, "n": _rng.randi() % 8}
 	match from:
 		"top":                                               # 又粗又直的一根
-			q["p"] = _v(spec.sit) + Vector2(r.call(-9.0, 9.0), 16.0)
+			q["p"] = _v(spec.sit) + Vector2(r.call(-9.0, 9.0), 2.0)
 			q["v"] = Vector2(r.call(-14.0, 14.0), r.call(-330.0, -170.0))
 			q["drag"] = 1.5
 			q["up"] = 26.0
 			q["life"] = r.call(1.6, 2.6)
 			q["front"] = false
+		"trail":                                             # 掉下来一路拖着的
+			q["p"] = _drag + Vector2(r.call(-8.0, 8.0), r.call(-14.0, 2.0))
+			q["v"] = Vector2(r.call(-6.0, 6.0), r.call(-10.0, 16.0))
+			q["drag"] = 0.8
+			q["up"] = 8.0
+			q["life"] = r.call(0.9, 2.2)
+			q["far"] = true
+		"dust":                                              # 坡后头扬起来的土：hard 是砸下去那一下，往两边炸开
+			q["p"] = _v(spec.pop.dust) + Vector2(r.call(-16.0, 16.0), r.call(-2.0, 14.0))
+			q["v"] = Vector2(r.call(-110.0, 110.0), r.call(-190.0, -30.0)) if hard else Vector2(r.call(-14.0, 14.0), r.call(-34.0, -12.0))
+			q["drag"] = 1.9
+			q["up"] = 6.0
+			q["life"] = r.call(1.3, 2.4)
+			q["far"] = true
+			q["soil"] = true
+		"seam":                                              # 从砖缝里挤出来，往他脸上飘
+			q["p"] = jiao.seam(_rng.randi() % 4)
+			q["v"] = Vector2(r.call(-17.0, -3.0), r.call(-13.0, -4.0))
+			q["drag"] = 0.5
+			q["up"] = 5.0
+			q["life"] = r.call(1.2, 2.0)
+			q["front"] = false
+			q["ramp"] = 1
+			q["seam"] = q.p                                  # 从哪条缝出来的
 		"crack":                                             # 细细一缕，贴着墙往上
 			q["p"] = wall.crack(_rng.randi() % 4)
 			q["v"] = Vector2(_rng.randf_range(-3.0, 3.0), _rng.randf_range(-12.0, -6.0))
@@ -566,17 +672,112 @@ func _puff(from: String, hard: bool) -> void:
 			q["life"] = r.call(1.5, 2.5) if hard else r.call(1.8, 2.8)
 	_puffs.append(q)
 
-## 颜色照天色来，和 air_life.gd 的 _smoke 一个算法，压暗一档：这是憋出来的浓烟
+## 一大团窑烟。三成多走得慢，守在口上，不然门洞前头会空出来
+func _big(from: String, hard: bool) -> void:
+	var r := func(a: float, b: float) -> float: return _rng.randf_range(a, b)
+	var way: float = -1.0 if _rng.randf() < 0.5 else 1.0
+	var flat: bool = _rng.randf() < 0.5
+	var at: Vector2 = _v(spec.sit) if from == "top" else _drag if from == "trail" else _v(spec.pop.dust) if from == "dust" else _v(spec[from])
+	var q := {"age": 0.0, "big": true, "row": int(flat), "front": _rng.randf() < 0.45, "drag": 1.7, "up": 17.0, "life": r.call(0.9, 1.5), "foot": at.y}
+	match from:
+		"top":                                               # 又粗又直的一根
+			q["p"] = at + Vector2(r.call(-7.0, 7.0), 2.0)
+			q["v"] = Vector2(r.call(-14.0, 14.0), r.call(-360.0, -190.0))
+			q["row"] = 0
+			q["front"] = false
+			q["foot"] = INF
+		"arch":
+			q["p"] = at + Vector2(r.call(-4.0, 4.0), r.call(-8.0, 8.0))
+			q["v"] = Vector2(way * r.call(4.0, 20.0), r.call(-20.0, -8.0))
+			q["front"] = true
+			q["foot"] = at.y + 14.0
+		"trail":                                             # 飞碟掉下来拖的：只用越来越碎的后四格，一团压着一团
+			q["p"] = at + Vector2(r.call(-6.0, 6.0), r.call(-8.0, -3.0))
+			q["v"] = Vector2(r.call(-7.0, 7.0), r.call(1.0, 7.0))
+			q["up"] = 6.0
+			q["life"] = r.call(1.25, 1.6)
+			q["far"] = true
+			q["first"] = 4
+			q["dim"] = Vector3(0.84, 0.70, 0.62)
+		"dust":                                              # 落地扬起来的土：贴着坡脊往两边铺，不堆在一处
+			q["p"] = at + Vector2(r.call(-10.0, 10.0), 0.0)
+			q["v"] = Vector2(way * (r.call(20.0, 230.0) if hard else r.call(4.0, 30.0)), 0.0)
+			q["up"] = 0.0
+			q["row"] = 1
+			q["hug"] = r.call(-4.0, 9.0)
+			q["rise"] = r.call(4.0, 14.0)
+			q["life"] = r.call(1.2, 2.1)
+			q["far"] = true
+			q["first"] = 2
+			q["dim"] = Vector3(0.98, 0.88, 0.76)
+		_:
+			q["p"] = at + Vector2(r.call(-4.0, 4.0), r.call(-20.0, -8.0))
+			q["low"] = at.y - 6.0
+			q["v"] = Vector2(way * (r.call(4.0, 45.0) if _rng.randf() < 0.35 else r.call(50.0, 215.0)), r.call(-14.0, 4.0) if flat else r.call(-62.0, -16.0)) if hard else Vector2(way * r.call(2.0, 16.0), r.call(-24.0, -8.0))
+	_puffs.append(q)
+
+## 坡脊在 x 这儿多高：和路人走的是同一条折线
+func _ridge(x: float) -> float:
+	var l: Array = spec.folk.line
+	for i: int in l.size() - 1:
+		if x <= float(l[i + 1][0]): return lerpf(float(l[i][1]), float(l[i + 1][1]), clampf(inverse_lerp(float(l[i][0]), float(l[i + 1][0]), x), 0.0, 1.0))
+	return float(l[-1][1])
+
+## 把 puff.png 照 TONES 染成五份，上下接着
+func _dye() -> Texture2D:
+	var from: Image = (load(PUFF) as Texture2D).get_image()
+	if from.is_compressed(): from.decompress()
+	from.convert(Image.FORMAT_RGBA8)
+	var size: Vector2i = from.get_size()
+	var out := Image.create_empty(size.x, size.y * TONES.size(), false, Image.FORMAT_RGBA8)
+	for y: int in size.y:
+		var cut: Array[float] = [0.68, 0.81]
+		if y >= 40: cut = [0.86, 0.95]                      # 两行深浅不一样
+		for x: int in size.x:
+			var c: Color = from.get_pixel(x, y)
+			if c.a <= 0.0: continue
+			var k: int = 0 if c.g < cut[0] else 1 if c.g < cut[1] else 2
+			for i: int in TONES.size():
+				var to := Color(str(TONES[i][k]))
+				to.a = c.a
+				out.set_pixel(x, y + i * size.y, to)
+	return ImageTexture.create_from_image(out)
+
+## 天色只管明暗，蓝的那点压掉。离门洞越远、越老：越透、越碎。亮的那面朝着画着的太阳
 func _draw_smoke(on_: Node2D) -> void:
 	var air: Node = main.air
 	var ready_: bool = is_instance_valid(air) and air.on and air.now.has("亮")
 	var tone: Vector3 = (air.now["亮"] as Vector3).lerp(air.now["暗"], float(air.now["底"]) * 0.8) if ready_ else Vector3.ONE
+	tone.z = minf(tone.z, tone.x * 0.92)
+	var sun_x := -INF
+	if ready_ and is_instance_valid(air.sun): sun_x = area.origin.x - home.x + air.sun.sun_on_screen(area.origin).x
+	if _kiln != null: _draw_big(on_, (air.now["亮"] as Vector3) if ready_ else Vector3.ONE)
 	for q: Dictionary in _puffs:
-		if bool(q.front) != (on_ == _front): continue
+		if q.has("big"): continue
+		if (_far if q.has("far") else _front if q.front else _back) != on_: continue
 		var a: float = q.age / q.life
+		var off: float = 0.0
+		if not q.has("far") and absf(q.p.y - float(spec.door[1])) < 90.0: off = clampf((absf(q.p.x - float(spec.door[0])) - 30.0) / 150.0, 0.0, 1.0)
+		var old: float = clampf(maxf(a, off), 0.0, 1.0)
 		var row: int = q.row
-		var k: int = clampi((3 if row == 1 else 1) + int(a * 6.0), 0, 7)
-		var fog: float = 0.06 + 0.36 * a
-		var c: Vector3 = tone * Vector3(1.05, 1.0, 0.92) * (0.46 + 0.035 * int(q.n)) * (1.0 - fog)
-		if ready_: c += (air.now["气色"] as Vector3) / MID[row] * fog
-		on_.draw_texture_rect_region(_tex, Rect2((q.p as Vector2).floor() - Vector2(20, 20), Vector2(40, 40)), Rect2(k * 40, row * 40, 40, 40), Color(c.x, c.y, c.z, 0.86 * (1.0 - floorf(a * 5.0) / 5.0 * 0.75)))
+		var k: int = clampi((3 if row == 1 else 1) + int(old * 6.0), 0, 7)
+		var up: float = 0.36 if q.has("far") else (float(spec.shaft[1] if absf(q.p.x - float(spec.shaft[0])) < 200.0 else spec.door[1]) - q.p.y) / 74.0
+		if (q.p.x - float(spec.door[0])) * (sun_x - q.p.x) > 0.0: up += 0.18      # 朝太阳的那半边亮一排
+		var shade: int = 4 if q.has("soil") else int(q.ramp) + int(old * 1.9) if q.has("ramp") else clampi(int((up - 0.12) * 3.4 + 0.12 * int(q.n)), 0, 3)
+		var c: Vector3 = tone * (0.93 + 0.01 * int(q.n))
+		var to := Rect2((q.p as Vector2).floor() - Vector2(20, 20), Vector2(40, 40))
+		if sun_x > q.p.x: to.size.x = -40.0                  # 负的宽 = 左右翻过来，位置不动
+		on_.draw_texture_rect_region(_tex, to, Rect2(k * 40, row * 40 + shade * 80, 40, 40), Color(c.x, c.y, c.z, 0.92 * (1.0 - floorf(old * 5.0) / 5.0 * 0.85)))
+
+## 大团的：高的先画，低的盖在前头。图里带着透明和光（左上），不翻、不另外乘透明。离地越近乘得越暗，分五档
+func _draw_big(on_: Node2D, lit: Vector3) -> void:
+	var mine: Array[Dictionary] = _puffs.filter(func(q: Dictionary) -> bool: return q.has("big") and (_far if q.has("far") else _front if q.front else _back) == on_)
+	mine.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.p.y < b.p.y)
+	for q: Dictionary in mine:
+		var k: int = int(q.age / 0.1) if q.age < 0.4 else mini(4 + int((q.age - 0.4) / (q.life - 0.4) * 4.0), 7)
+		if q.has("first"): k = mini(int(q.first) + int(q.age / q.life * (8 - int(q.first))), 7)      # 从半当中的格起，平分着放完
+		var g: float = floorf(clampf((q.foot - q.p.y) / 38.0, 0.0, 1.0) * 5.0) / 5.0
+		var c: Vector3 = lit * Vector3(0.62, 0.46, 0.42).lerp(Vector3.ONE * 1.04, g)
+		if q.has("dim"): c = lit * (q.dim as Vector3)
+		if q.foot == float(spec.shaft[1]): c *= 0.7           # 老土洞里晒不到
+		on_.draw_texture_rect_region(_kiln, Rect2((q.p as Vector2).floor() - Vector2(32, 26), Vector2(64, 48)), Rect2(k * 64, int(q.row) * 48, 64, 48), Color(c.x, c.y, c.z))

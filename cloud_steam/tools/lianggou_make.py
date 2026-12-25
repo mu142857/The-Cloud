@@ -95,6 +95,7 @@ for q in D["props"]:
         x, y = round(q["left"]) - 3 - shui8b_at[0], round(q["top"]) - 3 - shui8b_at[1]
         im = shui8b.crop((x, y, x + round(q["w"]) + 6, y + round(q["h"]) + 6)); b = im.getbbox(); assert b, n
         im = im.crop(b); at = [x + b[0] + shui8b_at[0], y + b[1] + shui8b_at[1]]
+    if rock := moved.stone(blk, n): assert (new := Image.open(rock).convert("RGBA")).size == im.size, n; im = new      # 重画过的石头
     save(im, NEW / blk / f"props/{n}.png")
     e = dict(id=n, at=at, zone="indoor" if home else "street", carry=q["carry"], b_id=blk)
     if home: e["house"] = home
@@ -144,8 +145,9 @@ moving = read(MOVES / "件.json")
 for t in moving["things"]:
     if t["name"] == "盆码头": t["things"] = {k: v for k, v in t["things"].items() if k not in ("绞盘", "菜筐", "绳堆")}      # 换成吊篮那套的花筐、绳盘，lift.gd 画，也跟着板沉
 (OUT / "踩上去会动/件.json").write_text(json.dumps(moving, ensure_ascii=False))
-save(Image.open(moved.held(MOVES / "前藤.png")).convert("RGBA"), OUT / "踩上去会动/前藤.png")      # 最靠前的大藤（云/tools/sand_town/凉沟/拆藤.py 出的），由 scripts/vines.gd 画，上面那几层图里已经没有它们
-(OUT / "踩上去会动/前藤.json").write_text(moved.held(MOVES / "前藤.json").read_text())
+if not (moved.WAIT / "凉沟/踩上去会动/抠好的/半腰_7b_叶.png").exists():      # 藤还没审：那几层用的是没拆的原画
+    save(Image.open(moved.held(MOVES / "前藤.png")).convert("RGBA"), OUT / "踩上去会动/前藤.png")      # 最靠前的大藤（云/tools/sand_town/凉沟/拆藤.py 出的），由 scripts/vines.gd 画，上面那几层图里已经没有它们
+    (OUT / "踩上去会动/前藤.json").write_text(moved.held(MOVES / "前藤.json").read_text())
 save(Image.open(LIFTS / "图.png").convert("RGBA"), OUT / "吊篮/图.png")
 save(Image.open(LIFTS / "干.png").convert("RGBA"), OUT / "吊篮/干.png")      # 没水时的水垢、水印，tools/lift_dry.py 出的
 (OUT / "吊篮/件.json").write_text((LIFTS / "件.json").read_text())

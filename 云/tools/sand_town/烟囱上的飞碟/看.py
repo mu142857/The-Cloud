@@ -5,7 +5,7 @@ H0=Path(__file__).resolve().parent; sys.path.insert(0,str(H0.parent/'街影')); 
 段=A[0] if A else 'noon'; CX,CY=2221,-102; T=开(CX,CY,段); G=T.ROOT; 亮=np.array(json.loads((G/'data/air_new.json').read_text())['时段'].get(段,{}).get('亮') or json.loads((G/'data/day.json').read_text())['光'][段]['亮'])
 图=np.array(Image.open(O/'窑烟.png').convert('RGBA')); 格=lambda 种,k: 图[种*48:种*48+48,k*64:k*64+64]
 def 底():
-    T.J['wide']=[w for w in T.J['wide'] if '大烟囱_' not in w['pic']]; im=T.whole(False); x,y=CX-T.X0,CY-T.Y0; return im.convert('RGBA').crop((x,y,x+480,y+270))
+    T.J['wide']=[w for w in T.J['wide'] if '大烟囱_' not in w['pic']]; im=T.whole(False); x,y=CX-T.X0,CY-T.Y0; im=im.convert('RGBA').crop((x,y,x+480,y+270)); 洞=Image.open(G/'art/newlook/nooks/矮烟囱脚_门洞.png').convert('RGBA'); hx,hy=json.loads((G/'data/nooks.json').read_text())['kiln']['hole']; im.alpha_composite(乘(洞),(int(hx)-CX,int(hy)-CY)); return im      # 门洞那张是 nook_town.gd 另画的
 人=Image.open(G/'art/hero/hero.png').convert('RGBA').crop((0,0,80,76))
 class 烟:
     """一团活 0.9～1.5 秒。头四格一格 0.1 秒，后四格平分剩下的，所以一直在变；左边右边不翻图。越低越暗，近地的煤色才兜得住"""
