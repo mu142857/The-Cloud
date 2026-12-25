@@ -33,6 +33,7 @@ def palette(f, coat, cloth, cloth2=None, cloth_cool=270):
     f.ramp('ink', ramp((.22, .04, 300), (.30, .05, 300), (.40, .05, 290)))          # 眼睛、鼻孔、项圈
     f.ramp('pink', ramp((.52, .09, 15), (.66, .10, 18), (.76, .09, 22)))
     f.ramp('tech', ramp((.42, .07, 215), (.58, .10, 205), (.76, .11, 195), (.90, .07, 190)))
+    f.ramp('pencil', ramp((.60, .12, 85), (.82, .15, 95)))
     f.ramp('bone', ramp((.70, .03, 80), (.84, .03, 88), (.94, .02, 95)))
     f.ramp('metal', ramp((.36, .03, 270), (.50, .03, 260), (.68, .03, 250), (.84, .02, 240)))
 
@@ -65,13 +66,13 @@ def body(f, B):
         r = B['leg_r']
         f.cap(P(*hip), P(*kn), r[0], r[1], 'fur', tg, z, z + 2)
         f.cap(P(*kn), P(*an), r[1], r[2], 'fur', tg, z + 2, z + 1)
-        fx, fy = P(an[0] + 3, 3.6)
+        fx, fy = P(an[0] + 3, an[1] - 2.4)
         f.ell((fx, fy), B['foot'], 4.4, 0, 'fur', tg + '_foot', z + 5, .8, flow=(1, .3))
         for i in range(3):                                       # 三个圆脚趾，各带一点爪尖
             tx = fx + B['foot'] - 2.5 - i * 4.6
             f.ell((tx, fy + 1.4), 2.7, 2.6, 0, 'fur', tg + '_toe', z + 8 - i * .3, 1, flow=(1, .3))
     if getattr(f, 'skirt', None):                                 # 围裙的下摆是真的一片布，挡在两条腿前面
-        f.poly(f.skirt, 'cloth', 'skirt', 8, bulge=3)
+        f.poly(f.skirt, 'cloth', 'skirt', 15, bulge=3)
     f.ell(P(*B['pelvis'][:2]), *B['pelvis'][2:], 0, 'fur', 'pelvis', 0, .7)
     f.ell(P(*B['belly'][:2]), *B['belly'][2:], 0, 'fur', 'belly', 3, .7)
     f.ell(P(*B['chest'][:2]), *B['chest'][2:], g('chest_deg', 0), 'fur', 'chest', 5, .6)
@@ -148,48 +149,76 @@ def stripes(f, tags, n=3, w=.5, reach=.2):
 
 
 def face(f, B):
-    """五官直接点格子。呆：眼睛圆、分得开、上眼皮平平地盖下来一截，两个瞳孔各看各的；
-    嘴微张，舌头尖忘了收，两颗下牙从嘴角龇上来。"""
+    """五官直接点格子，每个人一套（B['face']）：
+    eye=(宽, 高)  lid 上眼皮盖不盖  pup 两个瞳孔各在眼眶里哪一格（斜视就是两边不一样）
+    mouth: wide 咧到两腮的一道 / frown 往下撇的地包天 / w 小猫嘴   tusk 下牙多高   tongue 舌头尖"""
     cx = B['cx']
+    F = B.get('face', {})
     hx, hy = B['head'][0], B['head'][1]
     X = lambda x: int(round(cx + hx + x)); Y = lambda y: int(round(FLOOR - hy - y))
     hm = f.mask('head', 'cheek', 'brow', 'jaw') & (f.Y < FLOOR - hy + B['head'][3] * .55)
     f.lv[hm] = np.maximum(f.lv[hm], 2)                              # 脸上不要大片死黑
     e = B['eyes']
+    ew, eh = F.get('eye', (4, 3))
+    lid = F.get('lid', True)
+    pups = F.get('pup', ((0, 1), (2, 0)))
+    ps = F.get('pupil', 2)
+    skin = F.get('skin', 'fur')
     for i, ex in enumerate(e[:2]):
-        x, y = X(ex), Y(e[2])
-        f.px([(x + xx, y + yy) for xx in range(4) for yy in range(2, 5)], 'bone', 2)
-        f.px([(x + xx, y + 4) for xx in range(1, 3)], 'bone', 1)
-        f.px([(x, y + 4), (x + 3, y + 4)], 'fur', 2)
-        px_, py_ = ((0, 3), (2, 2))[i] if B.get('derp', True) else (1, 2)
-        f.px([(x + px_, y + py_), (x + px_ + 1, y + py_), (x + px_, y + py_ + 1), (x + px_ + 1, y + py_ + 1)], 'ink', 0)
-        f.px([(x + xx, y) for xx in range(0, 4)], 'fur', 3)        # 眼皮：盖下来一截，下沿压一道暗线
-        f.px([(x + xx, y + 1) for xx in range(-1, 5)], 'fur', 1)
-        f.px([(x - 1, y + 2), (x + 4, y + 2)], 'fur', 2)
+        x, y = X(ex), Y(e[2]) + 2
+        f.px([(x + xx, y + yy) for xx in range(ew) for yy in range(eh)], 'bone', 2)
+        if eh >= 3:                                              # 下沿两角收圆
+            f.px([(x + xx, y + eh - 1) for xx in range(1, ew - 1)], 'bone', 1)
+            f.px([(x, y + eh - 1), (x + ew - 1, y + eh - 1)], skin, 2)
+        if not lid and eh >= 4:
+            f.px([(x, y), (x + ew - 1, y)], skin, 2)
+        px_, py_ = pups[i]
+        f.px([(x + px_ + a, y + py_ + b) for a in range(ps) for b in range(2)], 'ink', 0)
+        if lid:
+            f.px([(x + xx, y - 2) for xx in range(0, ew)], skin, 3)    # 眼皮：盖下来一截，下沿压一道暗线
+            f.px([(x + xx, y - 1) for xx in range(-1, ew + 1)], skin, 1)
+            f.px([(x - 1, y), (x + ew, y)], skin, 2)
+        else:
+            f.px([(x + xx, y - 1) for xx in range(0, ew)], skin, 1)
     mz = B['muzzle']
     nx, ny = X(mz[0]), Y(mz[1] + mz[3] - 2.4)
     f.px([(nx - 1, ny), (nx, ny), (nx + 1, ny), (nx, ny + 1)], 'pink', 1)
     f.px([(nx - 1, ny)], 'pink', 2)
-    my = ny + 3
-    mw = B.get('mouth_w', int(mz[2]) - 1)
-    f.px([(nx, ny + 2)], 'ink', 2)
-    f.px([(nx + d, my + (0 if abs(d) == mw else 1)) for d in range(-mw, mw + 1)], 'ink', 1)
-    if B.get('tongue', True):
-        f.px([(nx, my + 2), (nx + 1, my + 2), (nx, my + 3), (nx + 1, my + 3)], 'pink', 2)
-        f.px([(nx + 1, my + 3)], 'pink', 1)
-    if B.get('tusks', True):
+    my = ny + 3 + F.get('mouth_dy', 0)
+    mw = F.get('mouth_w', int(mz[2]) - 1)
+    kind = F.get('mouth', 'wide')
+    for yy in range(ny + 2, my):
+        f.px([(nx, yy)], 'ink', 2)
+    if kind == 'wide':
+        f.px([(nx + d, my + (0 if abs(d) == mw else 1)) for d in range(-mw, mw + 1)], 'ink', 1)
+    elif kind == 'frown':
+        f.px([(nx + d, my + (2 if abs(d) == mw else 1 if abs(d) >= mw - 2 else 0)) for d in range(-mw, mw + 1)], 'ink', 1)
+    else:                                                        # w
+        f.px([(nx - 3, my - 1), (nx - 2, my), (nx - 1, my), (nx, my - 1), (nx + 1, my), (nx + 2, my), (nx + 3, my - 1)], 'ink', 1)
+        f.px([(nx - 1, my + 1), (nx, my + 1), (nx + 1, my + 1)], 'ink', 0)
+    if F.get('tongue', True):
+        ty = my + (2 if kind != 'w' else 2)
+        f.px([(nx, ty), (nx + 1, ty), (nx, ty + 1), (nx + 1, ty + 1)], 'pink', 2)
+        f.px([(nx + 1, ty + 1)], 'pink', 1)
+    th = F.get('tusk', 2)
+    if th:
+        base = my + (1 if kind == 'frown' else 0)
         for sd in (-1, 1):
-            d = sd * (mw + 1)
-            f.px([(nx + d, my), (nx + d, my - 1), (nx + d, my - 2), (nx + d - sd, my - 1)], 'bone', 2)
-            f.px([(nx + d, my + 1), (nx + d - sd, my)], 'ink', 1)
-            f.px([(nx + d + sd, my - 1), (nx + d + sd, my), (nx + d, my - 3)], 'fur', 1)
-    for sd, x0, ln in ((-1, nx - mz[2] - 1, 8), (1, nx + mz[2] + 1, 5)):   # 胡子
-        ln -= 2
-        f.line((x0, my - 2), (x0 + sd * ln, my - 3), 'pale', 4)
-        f.line((x0, my + 1), (x0 + sd * ln, my + 2), 'pale', 4)
-    for d in B.get('brow_marks', (-3, 0, 3)):
+            d = sd * (mw + (1 if kind == 'wide' else -1))
+            f.px([(nx + d, base - k) for k in range(th + 1)] + [(nx + d - sd, base - 1)], 'bone', 2)
+            f.px([(nx + d, base + 1), (nx + d - sd, base)], 'ink', 1)
+            f.px([(nx + d + sd, base - 1), (nx + d + sd, base), (nx + d, base - th - 1)], skin, 1)
+    wl = F.get('whisker', (6, 3))
+    for sd, x0, ln in ((-1, nx - mz[2] - 1, wl[0]), (1, nx + mz[2] + 1, wl[1])):   # 胡子
+        if ln:
+            f.line((x0, my - 2), (x0 + sd * ln, my - 3), 'pale', 4)
+            f.line((x0, my + 1), (x0 + sd * ln, my + 2), 'pale', 4)
+    for d in F.get('marks', (-3, 0, 3)):
         x, y = X(1 + d), Y(B['head'][3] - 2)
         f.px([(x, y), (x, y + 1)] + ([(x, y + 2)] if d == 0 else []), 'fur', 2)
+    for bx, by in F.get('blush', ()):                               # 腮红
+        x, y = X(bx), Y(by)
+        f.px([(x, y), (x + 1, y), (x + 2, y)], 'pink', 2)
 
 
 def collar(f, B, on=True):
@@ -217,7 +246,7 @@ def scouter(f, B, on=True):
     if not on:
         return
     cx = B['cx']; hx, hy = B['head'][0], B['head'][1]; e = B['eyes']
-    x0, y0 = int(cx + hx + e[1] - 1), int(FLOOR - hy - e[2])
+    x0, y0 = int(round(cx + hx + e[1])) - 1, int(round(FLOOR - hy - e[2])) + 0
     lens = np.zeros((f.h, f.w), bool); lens[y0:y0 + 7, x0:x0 + 7] = True
     lens[y0, x0] = lens[y0 + 6, x0] = lens[y0 + 6, x0 + 6] = False
     eye = lens & np.isin(f.mat, [f.R('bone'), f.R('ink')])
@@ -251,6 +280,7 @@ A = dict(  # 一、大猩猩架子：肩最宽，胳膊垂到膝盖，腿短，�
     ears=((-12, 8, 7, 12, -3, 'ear'), (13, 8, 6.5, 12, 3, 'ear2')), brow=(-12, 5, 14, 5, 2.6),
     cheeks=((-16, -7, 6, 7, 20, -1, -.6), (17, -7, 5, 6, -20, -2, .6)),
     eyes=(-11, 8, 7),
+    face=dict(eye=(4, 3), lid=True, pup=((0, 1), (2, 0)), mouth='wide', tusk=2, tongue=True, whisker=(6, 3)),
     folds=((-3, 27, -9, 31), (3, 27, 9, 31), (-22, 17, -15, 16), (11, 17, 18, 16), (-6, 36, 6, 36)),
     tail=(((20, 30), (36, 22), 5, 5), ((36, 22), (44, 34), 5, 4.5), ((44, 34), (41, 48), 4.5, 4)),
 )
@@ -290,6 +320,36 @@ def overalls_detail(f, B, m, bib, strap, bib_top, bib_w, waist):
     f.recolor(cuff, 'cloth2')                                         # 卷起来的裤脚
     for (x0, y0, x1, y1) in B.get('folds', ()):                       # 裆和膝盖的几道褶
         f.line((cx + x0, FLOOR - y0), (cx + x1, FLOOR - y1), 'cloth', 1, clip=c & ~cuff)
+    for sx in (-bib_w + 1, bib_w - 1):                                # 背带扣换成金属的日字扣
+        x, y = int(cx + sx + 1), int(FLOOR - bib_top + 1)
+        f.px([(x - 1, y - 1), (x, y - 1), (x + 1, y - 1), (x + 2, y - 1), (x - 1, y + 2), (x, y + 2), (x + 1, y + 2), (x + 2, y + 2),
+              (x - 1, y), (x - 1, y + 1), (x + 2, y), (x + 2, y + 1)], 'metal', 2)
+        f.px([(x - 1, y - 1), (x, y - 1)], 'metal', 3)
+    # 胸袋里插着一支笔和一张发货单
+    x, y = int(cx - 3), int(FLOOR - bib_top + 5)
+    f.px([(x, y - 3), (x, y - 2), (x, y - 1), (x, y)], 'pencil', 1); f.px([(x, y - 4)], 'pink', 1)
+    f.px([(x + 3 + a, y - 2 + b) for a in range(4) for b in range(3)], 'bone', 2)
+    f.px([(x + 4, y - 1), (x + 5, y - 1)], 'metal', 2)
+    # 胸片右下角的工牌，会亮
+    x, y = int(cx + 8), int(FLOOR - bib_top + 16)
+    f.px([(x + a, y + b) for a in range(4) for b in range(3)], 'metal', 1)
+    f.px([(x + 1, y + 1), (x + 2, y + 1)], 'tech', 3)
+    # 近的那条腿膝盖上的补丁，四角有线脚
+    x, y = int(cx + B['kn'][0] - 2), int(FLOOR - B['kn'][1] - 5)
+    pt = [(x + a, y + b) for a in range(6) for b in range(5)]
+    pt = [q for q in pt if c[q[1], q[0]] and not cuff[q[1], q[0]]]
+    f.px(pt, 'cloth2', 3)
+    f.px([q for q in ((x, y), (x + 5, y), (x, y + 4), (x + 5, y + 4), (x + 2, y), (x + 3, y + 4)) if q in pt], 'cloth2', 1)
+    # 裤子外侧一道明线
+    side = c & f.mask('leg') & ~cuff
+    edge = side & ~np.roll(side, 1, 1)
+    st = np.roll(edge, 2, 1) & side & ((f.Y.astype(int) % 3) != 0)
+    f.add(st, 1)
+    # 腰两侧的扣子
+    for bx in (-17, 17):
+        x, y = int(cx + bx), int(FLOOR - waist + 2)
+        if c[y, x]:
+            f.px([(x, y), (x, y + 3)], 'metal', 3)
 
 
 B_ = dict(  # 二、高个驼背：最高，胳膊长到小腿，脖子往前探，下巴比脑门大
@@ -300,12 +360,13 @@ B_ = dict(  # 二、高个驼背：最高，胳膊长到小腿，脖子往前探
     neck=(8, 100, 10), trap=8, delt=10,
     sh=(-22, 92), el=(-29, 62), wr=(-25, 33), far_sh=(28, 90), far_el=(34, 62), far_wr=(31, 35),
     arm_r=(9, 8, 9.5, 7.5), hand=9,
-    head=(13, 108, 15, 12.5), jaw=(1, -8, 15.5, 9.5), muzzle=(3, -8, 9, 6.5),
-    ears=((-11, 6, 5.5, 9, -5, 'ear'), (10, 7, 5, 9, 4, 'ear2')), brow=(-11, 4, 13, 4, 2.6),
-    cheeks=((-14, -8, 5, 6, 20, -1, -.6), (15, -8, 4, 5, -20, -2, .6)),
-    eyes=(-10, 7, 6),
+    head=(13, 110, 13, 12), jaw=(1, -11, 13, 11), muzzle=(3, -11, 8, 8),
+    ears=((-10, 6, 4.5, 7, -6, 'ear'), (9, 7, 4, 7, 5, 'ear2')), brow=(-10, 3, 12, 3, 3.0),
+    cheeks=((-12, -13, 4, 5, 20, -1, -.6), (13, -13, 3.5, 4, -20, -2, .6)),
+    eyes=(-7, 6, 3),
+    face=dict(eye=(3, 2), lid=False, pup=((1, 0), (1, 0)), pupil=1, mouth='frown', mouth_w=8, mouth_dy=2, tusk=3, tongue=False, whisker=(7, 4), marks=()),
     folds=(),
-    collar_dy=4, collar_w=3,
+    collar_dy=5, collar_w=2,
     tail=(((14, 50), (24, 36), 4, 4), ((24, 36), (22, 18), 4, 3.5), ((22, 18), (27, 8), 3.5, 3)),
 )
 
@@ -321,7 +382,8 @@ C_ = dict(  # 三、大力士：桶一样的胸和肚子，脖子一圈鬃毛，
     ears=((-13, 9, 7, 11, -3, 'ear'), (13, 9, 6.5, 11, 3, 'ear2')), brow=(-13, 6, 15, 6, 2.6),
     cheeks=((-18, -6, 6, 8, 20, -1, -.7), (19, -6, 5, 7, -20, -2, .7)),
     mane=((-14, 83, 9, 7, 25, 0, -.6), (15, 83, 8, 7, -25, -1, .6), (1, 79, 13, 7, 0, 1, 0)),
-    eyes=(-12, 8, 7),
+    eyes=(-13, 9, 6),
+    face=dict(eye=(4, 4), lid=False, pup=((2, 2), (0, 0)), mouth='w', tusk=0, tongue=True, whisker=(5, 3), marks=(), skin='dark', blush=((-15, -2), (13, -2))),
     folds=(),
     tail=(((22, 28), (40, 22), 5.5, 5.5), ((40, 22), (48, 32), 5.5, 5)),
 )
@@ -348,14 +410,44 @@ def apron_detail(f, B, bib, skirt, tie, waist, top, hem):
     cx = B['cx']
     X, Y = f.X - cx, FLOOR - f.Y
     c = f.mat == f.R('cloth')
-    f.add(bib & ~np.roll(bib, 1, 0), 1)
-    f.add(skirt & ~np.roll(skirt, -1, 0), -1)                         # 下摆压一道
-    pk = skirt & (np.abs(X - 2) <= 7) & (Y < waist - 5) & (Y > waist - 14)
+    sk = skirt & c
+    f.add(bib & c & ~np.roll(bib, 1, 0), 1)
+    # 下摆一圈荷叶边：换成腰带的颜色，底边一高一低
+    hemband = sk & ~np.roll(sk, -3, 0)
+    f.recolor(hemband, 'cloth2')
+    low = sk & ~np.roll(sk, -1, 0) & ((f.X.astype(int) // 2) % 2 == 0)
+    f.mat[low] = -1; f.z[low] = -1e9
+    f.add(sk & np.roll(hemband, -1, 0) & ~hemband, -1)
+    for dx in (-10, -3, 5, 12):                                       # 下摆的竖褶：一暗一亮
+        f.line((cx + dx, FLOOR - hem - 4), (cx + dx * .8, FLOOR - hem - 13), 'cloth', 2, clip=sk & ~hemband)
+        f.line((cx + dx + 1, FLOOR - hem - 4), (cx + dx * .8 + 1, FLOOR - hem - 11), 'cloth', 5, clip=sk & ~hemband)
+    # 大口袋，里面露出一截奶瓶
+    px0, py0 = int(cx - 6), int(FLOOR - waist + 5)
+    pk = np.zeros_like(c); pk[py0:py0 + 9, px0:px0 + 14] = True; pk &= sk
     f.add(pk & ~(np.roll(pk, 1, 0) & np.roll(pk, -1, 1) & np.roll(pk, 1, 1)), -1)
-    for dx in (-9, 0, 10):                                            # 下摆的三道竖褶
-        f.line((cx + dx, FLOOR - hem - 1), (cx + dx * .8, FLOOR - hem - 9), 'cloth', 1, clip=skirt & c)
-    x, y = int(cx + 2), int(FLOOR - top + 5)                          # 胸口印的爪印
-    f.px([(x, y + 2), (x + 1, y + 2), (x - 1, y + 3), (x, y + 3), (x + 1, y + 3), (x + 2, y + 3), (x - 1, y), (x + 2, y), (x, y - 1), (x + 1, y - 1)], 'cloth2', 4)
+    f.add(pk & ~np.roll(pk, 1, 0), -1)
+    bx, by = px0 + 9, py0 - 4
+    f.px([(bx + a, by + b) for a in range(3) for b in range(1, 5)], 'bone', 2)
+    f.px([(bx + 2, by + 1), (bx + 2, by + 2), (bx + 2, by + 3)], 'bone', 1)
+    f.px([(bx + 1, by - 1), (bx + 1, by)], 'pink', 2); f.px([(bx, by), (bx + 2, by)], 'pink', 1)
+    # 口袋上的爪印
+    x, y = px0 + 3, py0 + 3
+    f.px([(x, y + 2), (x + 1, y + 2), (x + 2, y + 2), (x, y + 3), (x + 1, y + 3), (x + 2, y + 3), (x - 1, y + 1), (x + 3, y + 1), (x, y), (x + 2, y)], 'cloth2', 3)
+    # 胸口绣的鱼
+    x, y = int(cx + 1), int(FLOOR - top + 6)
+    f.px([(x + a, y + 1) for a in range(1, 7)] + [(x + a, y) for a in range(2, 6)] + [(x + a, y + 2) for a in range(2, 6)]
+         + [(x - 1, y), (x - 1, y + 2), (x, y + 1)], 'cloth2', 3)
+    f.px([(x + 5, y + 1)], 'ink', 1)
+    # 奶渍：两块比布亮一级的印子
+    for sx, sy in ((-7, waist - 20), (9, waist - 12)):
+        x, y = int(cx + sx), int(FLOOR - sy)
+        m = np.zeros_like(c); m[y:y + 2, x:x + 3] = True; m[y + 2, x + 1] = True
+        f.add(m & sk, 1)
+    # 腰带在近的那一侧打了个结，垂下两条
+    x, y = int(cx - 14), int(FLOOR - waist)
+    f.px([(x - 1, y - 2), (x, y - 2), (x - 2, y - 1), (x - 1, y - 1), (x, y - 1), (x + 1, y - 1), (x - 1, y), (x, y), (x - 2, y + 1), (x - 1, y + 1), (x, y + 1), (x + 1, y + 1)], 'cloth2', 3)
+    f.px([(x - 1, y), (x, y)], 'cloth2', 1)
+    f.px([(x - 2, y + 2), (x - 2, y + 3), (x - 3, y + 4), (x - 3, y + 5), (x + 1, y + 2), (x + 1, y + 3), (x + 1, y + 4)], 'cloth2', 2)
 
 
 def tshirt(f, B, hem, sleeve):
@@ -389,8 +481,8 @@ def finish(f, B, devices=True, tuft_tags=('arm', 'forearm', 'far_arm', 'cheek', 
     return f
 
 
-def variant_a(coat='橘'):
-    B = A
+def variant_a(B=None, coat='橘'):
+    B = B or A
     f = Fig(FW, FH)
     palette(f, coat, (.56, .075, 225))
     body(f, B)
@@ -407,8 +499,8 @@ def variant_a(coat='橘'):
     return f
 
 
-def variant_b(coat='灰蓝'):
-    B = B_
+def variant_b(B=None, coat='灰蓝'):
+    B = B or B_
     f = Fig(FW, FH)
     palette(f, coat, (.84, .11, 92), (.62, .10, 25), cloth_cool=55)
     palette_fix = None
@@ -417,20 +509,24 @@ def variant_b(coat='灰蓝'):
     f.skirt = [(cx - 15, FLOOR - 63), (cx + 17, FLOOR - 63), (cx + 23, FLOOR - hem0), (cx - 20, FLOOR - hem0)]
     body(f, B)
     top, hem = 90, 30
+    hx = cx + B['head'][0]
+    f.paint(f.mask('head', 'brow') & (np.abs(f.X - hx - 2.5) < 2.2), 'pale')          # 脑门到鼻梁一道白
     bib, skirt, tie, waist = apron(f, B, top, 11, hem)
     f.light(tooth=(4, .13), fur=('fur', 'pale', 'dark'), seed=2)
     apron_detail(f, B, bib, skirt, tie, waist, top, hem)
     return finish(f, B)
 
 
-def variant_c(coat='奶咖'):
-    B = C_
+def variant_c(B=None, coat='奶咖'):
+    B = B or C_
     f = Fig(FW, FH)
     palette(f, coat, (.60, .12, 22), (.90, .03, 90))
     f.ramp('cloth3', fur_ramp(.46, .05, 255))
     body(f, B)
     f.paint(f.mask('ear', 'ear2', 'hand', 'hand_f', 'hand_th', 'far_hand', 'far_hand_f', 'far_hand_th', 'tail',
                    'leg_foot', 'leg_toe', 'far_leg_foot', 'far_leg_toe'), 'dark')          # 重点色：耳朵、手脚、尾巴是深的
+    hx, hy = B['cx'] + B['head'][0], FLOOR - B['head'][1]
+    f.paint(f.mask('head', 'brow', 'jaw', 'cheek') & (((f.X - hx - 1.5) / 15) ** 2 + ((f.Y - hy - 2) / 10) ** 2 < 1), 'dark')   # 脸中间一块深色面罩
     tshirt(f, B, 46, 62); shorts(f, B, 33, 14)
     f.light(tooth=(4, .13), fur=('fur', 'pale', 'dark'), seed=4)
     cx = B['cx']; c = f.mat == f.R('cloth')
@@ -438,7 +534,22 @@ def variant_c(coat='奶咖'):
         f.line((cx + x0, FLOOR - y0), (cx + x1, FLOOR - y1), 'cloth', 1, clip=c)
     c3 = f.mat == f.R('cloth3')
     f.line((cx + 1, FLOOR - 31), (cx + 1, FLOOR - 20), 'cloth3', 1, clip=c3)
-    f.add(c3 & (FLOOR - f.Y < 15.5), 1)
+    f.recolor(c3 & (FLOOR - f.Y < 16.5), 'cloth2')                      # 裤脚一道白边
+    near = c3 & f.mask('leg', 'pelvis', 'belly') & (f.X < cx - 16) & (f.X > cx - 20)
+    f.recolor(near, 'cloth2')                                           # 裤子外侧的白条
+    x, y = int(cx + 1), int(FLOOR - 32)                                  # 抽绳：打了结垂下来两根
+    f.px([(x - 1, y), (x + 1, y), (x - 2, y + 1), (x + 2, y + 1), (x - 2, y + 2), (x + 2, y + 2), (x - 2, y + 3), (x + 3, y + 3)], 'bone', 2)
+    f.px([(x, y)], 'bone', 1)
+    # 胸口印的大号鱼骨头，被撑得有点裂
+    x, y = int(cx - 9), int(FLOOR - 63)
+    pr = [(x + a, y + 3) for a in range(3, 17)]
+    for a in (5, 8, 11, 14):
+        pr += [(x + a, y + 1), (x + a, y + 2), (x + a, y + 4), (x + a, y + 5)]
+    pr += [(x + 17, y + 2), (x + 18, y + 1), (x + 18, y + 2), (x + 18, y + 3), (x + 18, y + 4), (x + 18, y + 5), (x + 17, y + 4), (x + 19, y + 2), (x + 19, y + 3), (x + 19, y + 4), (x + 20, y + 3)]
+    pr += [(x + 2, y + 2), (x + 1, y + 1), (x, y), (x + 2, y + 4), (x + 1, y + 5), (x, y + 6), (x, y + 1), (x, y + 5)]
+    pr = [q for q in pr if c[q[1], q[0]] and (q[0] * 3 + q[1] * 5) % 11 != 0]
+    f.px(pr, 'cloth2', 4)
+    f.px([(x + 18, y + 2)], 'cloth', 2)
     return finish(f, B, devices=False)
 
 
@@ -452,6 +563,105 @@ def hero_frame():
     fr = im.crop((0, 0, 75, 72))
     bb = fr.getbbox()
     return fr.crop(bb)
+
+
+# ------------------------------------------------------------------ 走路
+WALK_N, STRIDE = 8, 6          # 8 帧，100 毫秒一帧；着地的脚每帧往后 3 格，所以每秒走 30 格，脚不滑
+
+
+def _ik(hip, an, l1, l2):
+    """两节腿：知道胯和脚踝，求膝盖。膝盖朝前（+x）弯。"""
+    dx, dy = an[0] - hip[0], an[1] - hip[1]
+    d = min(math.hypot(dx, dy), l1 + l2 - .01)
+    a = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
+    h = math.sqrt(max(0, l1 * l1 - a * a))
+    ux, uy = dx / (math.hypot(dx, dy) or 1), dy / (math.hypot(dx, dy) or 1)
+    return (hip[0] + ux * a + (-uy) * h * (1 if -uy * 1 >= 0 else -1), hip[1] + uy * a + ux * h * (1 if -uy >= 0 else -1))
+
+
+def walk_pose(B0, i):
+    """第 i 帧的骨架。又重又慢：脚抬得低，落地时整个人沉一格，胳膊跟腿反着甩，头晚一拍点一下。
+    返回 (骨架, 这一帧整个人往下沉几格)。"""
+    B = dict(B0)
+    p = i / WALK_N
+    bob = 1 if i % 4 == 0 else 0
+    for hip, kn, an, ph in (('hip', 'kn', 'an', p), ('far_hip', 'far_kn', 'far_an', (p + .5) % 1)):
+        h0, k0, a0 = B0[hip], B0[kn], B0[an]
+        l1, l2 = math.dist(h0, k0), math.dist(k0, a0)
+        if ph < .5:
+            x, lift = STRIDE * (1 - 4 * ph), 0
+        else:
+            u = (ph - .5) * 2
+            x, lift = STRIDE * (-1 + 2 * u), 3.2 * math.sin(math.pi * u)
+        an_ = (a0[0] + x, a0[1] + lift + bob)
+        B[an] = an_
+        B[kn] = _ik(h0, an_, l1 + .6, l2 + .6)
+    c = math.cos(2 * math.pi * p)
+    for sh, el, wr, sg in (('sh', 'el', 'wr', -1), ('far_sh', 'far_el', 'far_wr', 1)):
+        B[el] = (B0[el][0] + sg * 2 * c, B0[el][1])
+        B[wr] = (B0[wr][0] + sg * 5 * c, B0[wr][1] + abs(c) * 1.2)
+        B[sh] = (B0[sh][0], B0[sh][1] + (1 if sg * c > .5 else 0))
+    hd = list(B0['head']); hd[1] -= 1 if i % 4 == 1 else 0
+    B['head'] = tuple(hd)
+    if B0.get('tail'):
+        tl = list(B0['tail'])
+        sw = 2 * math.sin(2 * math.pi * p)
+        a, b, ra, rb = tl[-1]
+        tl[-1] = (a, (b[0] + sw, b[1]), ra, rb)
+        B['tail'] = tl
+    return B, bob
+
+
+def walk_frames(fn, B0):
+    global FLOOR
+    out = []
+    for i in range(WALK_N):
+        B, bob = walk_pose(B0, i)
+        FLOOR = 134 + bob
+        try:
+            out.append(fn(B).rgba())
+        finally:
+            FLOOR = 134
+    return out
+
+
+def walks():
+    os.makedirs(OUT, exist_ok=True)
+    BG, GR, TK = (226, 214, 190, 255), (176, 158, 150, 255), (156, 138, 134, 255)
+    K = 4
+    allf = []
+    for n, (fn, B0, name) in enumerate(((variant_a, A, '走路1_大猩猩架子'), (variant_b, B_, '走路2_高个驼背'), (variant_c, C_, '走路3_大力士'))):
+        fr = walk_frames(fn, B0)
+        allf.append(fr)
+        sh = Image.new('RGBA', (FW * WALK_N, FH))
+        for i, g in enumerate(fr):
+            sh.alpha_composite(g, (i * FW, 0))
+        sh.save(os.path.join(OUT, name + '.png'))
+    W, H = FW * 3 + 8, FH + 4
+    gif = []
+    for i in range(WALK_N):
+        im = Image.new('RGBA', (W, H), BG)
+        d = ImageDraw.Draw(im)
+        d.rectangle((0, FLOOR, W, H), fill=GR)
+        for x in range(-24, W + 24, 24):                              # 地上的砖缝跟着往后走，看脚滑不滑
+            xx = x - (i * STRIDE // 2) % 24
+            d.line((xx, FLOOR + 2, xx, H), fill=TK)
+        for n in range(3):
+            im.alpha_composite(allf[n][i], (4 + n * FW, 0))
+        gif.append(im.convert('RGB').resize((W * K, H * K), Image.NEAREST))
+    gif[0].save(os.path.join(OUT, '走路_三个人_4倍.gif'), save_all=True, append_images=gif[1:], duration=100, loop=0)
+    strip = Image.new('RGB', (W * 2 * 4, H * 2 * 2))
+    for i in range(WALK_N):
+        strip.paste(gif[i].resize((W * 2, H * 2), Image.NEAREST), ((i % 4) * W * 2, (i // 4) * H * 2))
+    strip.save('/tmp/walk_strip.png')
+
+
+def faces20():
+    for i, (fn, B) in enumerate(((variant_a, A), (variant_b, B_), (variant_c, C_))):
+        g = fn().rgba()
+        hx, hy = B['cx'] + B['head'][0], FLOOR - B['head'][1]
+        bg = Image.new('RGBA', g.size, (226, 214, 190, 255)); bg.alpha_composite(g)
+        bg.crop((int(hx) - 22, int(hy) - 20, int(hx) + 24, int(hy) + 22)).resize((46 * 16, 42 * 16), Image.NEAREST).save('/tmp/face%d.png' % (i + 1))
 
 
 def sheet():
@@ -493,4 +703,9 @@ def sheet():
 
 
 if __name__ == '__main__':
-    sheet()
+    if 'faces' in sys.argv:
+        faces20()
+    elif 'walk' in sys.argv:
+        walks()
+    else:
+        sheet()

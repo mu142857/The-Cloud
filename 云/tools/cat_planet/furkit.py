@@ -227,11 +227,10 @@ class Fig:
         on = s.mat >= 0
         zs = s.z.copy()
         ys, xs = np.nonzero(m & ~ndi.binary_erosion(m))
-        ang = np.arctan2(ys - ys.mean(), xs - xs.mean()) if len(ys) else []
-        acc, new = 0., []
-        for i in np.argsort(ang):
-            x, y = xs[i], ys[i]
-            # 往外：周围一圈里「空的或者低一截的」格子的平均方向
+        # 一撮毛长在哪，按它在自己那个部位里的位置定（顺着走到第几段、在哪一侧），
+        # 不按屏幕位置定：胳膊甩起来毛跟着胳膊走，不会一帧一个样。
+        best = {}
+        for x, y in zip(xs, ys):
             ox = oy = 0.
             for dy in (-1, 0, 1):
                 for dx in (-1, 0, 1):
@@ -243,10 +242,20 @@ class Fig:
                 continue
             ox, oy = ox / n, oy / n
             fx, fy = s.fx[y, x], s.fy[y, x]
-            acc += 1
-            if fx * ox + fy * oy < -.15 or acc < every * rng.uniform(.7, 1.3):
+            if fx * ox + fy * oy < -.15:
                 continue
-            acc = 0.
+            seg = s.ta[y, x] * 3.2
+            key = (int(s.tag[y, x]), int(math.floor(seg)), s.td[y, x] > 0)
+            err = abs(seg - math.floor(seg) - .5)
+            if key not in best or err < best[key][0]:
+                best[key] = (err, x, y, ox, oy)
+        new = []
+        for key, (err, x, y, ox, oy) in sorted(best.items()):
+            r2 = np.random.default_rng(abs(hash((key[0], key[1], bool(key[2]), seed))) % (2 ** 31))
+            if r2.uniform() < .25:
+                continue
+            fx, fy = s.fx[y, x], s.fy[y, x]
+            rng = r2
             dx, dy = fx * .8 + ox * .6, fy * .8 + oy * .6
             dn = math.hypot(dx, dy); dx, dy = dx / dn, dy / dn
             L = int(rng.integers(length[0], length[1] + 1))
