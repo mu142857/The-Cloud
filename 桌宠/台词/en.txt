@@ -1,7 +1,7 @@
 # Desktop pet lines: text | mood | gesture. Saved changes apply at once. See zh.txt for the list of moods and gestures.
 
 [say]
-This is for you. ...The knife isn't. Relax. | sweet | offer
+This is for you. The knife or the flower. Pick one. | sweet | choose
 The wanted poster? Not me. That one's much uglier. | calm | shrug
 There are bodies in your recycle bin. Files, I mean. | calm | nod
 Who's making you work late? A name will do. | kill | loom

@@ -1,10 +1,11 @@
 extends Node2D
 ## 主角说话的独立试玩（2026-12-24）：scenes/hero_talk_test.tscn，编辑器里打开按 F6。
 ##   鼠标 = 他看哪儿；空格 = 下一句；L 换语言；Esc 退出。台词是占位的，等作者写。
+## 录一句自己的话、透明背景（做表情包 / 动图用）：--film=目录 --say=第一行\\n第二行 --mood=calm --act=shrug --alpha --secs=5
 ## 命令行（-- 后面）：--film=目录 --secs=22  自动演一遍，每 0.05 秒存一张图；--talkqa  把每种情绪、动作、角度走一遍，打 HERO_TALK_QA 后退出；--lang=zh/en/fr。
 
 const LINES := [
-	[["This is for you. ...The knife isn't. Relax.", "送你的。……刀不是，别紧张。", "C'est pour toi. ...Pas le couteau, du calme."], "sweet", "offer"],
+	[["This is for you. The knife or the flower. Pick one.", "送给你。刀和花，你选一个吧。", "C'est pour toi. Le couteau ou la fleur. Choisis."], "sweet", "choose"],
 	[["Wait. Did you just... say something nice to me?", "等等。你刚才……是在夸我吗？", "Attends. Tu viens... de me faire un compliment ?"], "love", "sniff"],
 	[["The wanted poster? No. That one's much uglier.", "通缉令上那个？不是我。那个丑多了。", "L'avis de recherche ? Non. Lui est bien plus laid."], "calm", "shrug"],
 	[["Go on. Say that again.", "来，你再说一遍。", "Vas-y. Répète un peu."], "kill", "loom"],
@@ -21,6 +22,8 @@ var _hint: Label
 var _n := -1
 var _wait := 0.6
 var _film := ""
+var _one: Array = []          # --say 给的那一句：[字, 情绪, 动作]，只说一遍
+var _alpha := false
 var _secs := 24.0
 var _t := 0.0
 var _shot := 0
@@ -38,12 +41,23 @@ func _ready() -> void:
 			_secs = float(a.trim_prefix("--secs="))
 		elif a.begins_with("--lang="):
 			I18n.lang = a.trim_prefix("--lang=")
+		elif a.begins_with("--say="):
+			_one = [a.trim_prefix("--say="), "calm", "nod"] if _one.is_empty() else [a.trim_prefix("--say="), _one[1], _one[2]]
+		elif a.begins_with("--mood=") or a.begins_with("--act="):
+			if _one.is_empty():
+				_one = ["", "calm", "nod"]
+			_one[1 if a.begins_with("--mood=") else 2] = a.get_slice("=", 1)
+		elif a == "--alpha":
+			_alpha = true
 		elif a == "--talkqa":
 			qa = true
 	hero = HeroTalk.new()
 	hero.scale = Vector2.ONE * 0.75               # 1280×720 时立绘一个像素正好占两个屏幕像素
 	hero.position = Vector2(24, 26)
 	add_child(hero)
+	if _alpha:
+		get_viewport().transparent_bg = true
+		hero.ground = false
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	words = HeroWords.new()
@@ -83,6 +97,8 @@ func _lang() -> void:
 
 
 func _draw() -> void:
+	if _alpha:
+		return
 	draw_rect(Rect2(0, 0, 480, 270), Color("#4a3040"))
 	draw_rect(Rect2(0, 0, 480, 226), Color("#5a3a48"))
 	draw_circle(Vector2(128, 122), 112, Color("#6d4650"))
@@ -91,6 +107,11 @@ func _draw() -> void:
 
 
 func _next() -> void:
+	if not _one.is_empty():
+		var line: String = _one[0]
+		hero.say(line.replace("\\n", ""), _one[1], _one[2])
+		words.say(line.replace("\\n", "\n"), _one[1], WIDE)
+		return
 	_n = (_n + 1) % LINES.size()
 	var l: Array = LINES[_n]
 	hero.say(I18n.row_text(l[0]), l[1], l[2])
@@ -106,11 +127,11 @@ func _process(dt: float) -> void:
 		words.step(dt)
 		_wait -= dt
 		if hero.text == "" or not hero.talking() and hero.said > hero.text.length() * hero.char_sec() + 1.3:
-			if _wait <= 0.0:
+			if _wait <= 0.0 and (_one.is_empty() or hero.text == ""):
 				_wait = 0.4
 				_next()
-		# 样片里没有鼠标：说话时看着你，说完看别处
-		if hero.talking() or hero.text == "":
+		# 样片里没有鼠标：说话时看着你，说完看别处；只说一句时结尾再看回来，好接上开头
+		if hero.talking() or hero.text == "" or not _one.is_empty() and _t > _secs - 1.0:
 			hero.gaze_at(Vector2(190, 100) + Vector2(sin(_t * 0.9) * 60.0, 0))
 		else:
 			hero.gaze_free()

@@ -1,11 +1,11 @@
 # 主角桌宠的台词。改完保存就生效，不用重启。占位的，等作者写。
 # 一行一句：台词 | 情绪 | 动作
 #   情绪：calm 平时  sweet 装可怜  love 被夸了  kill 起杀心  sad 没人理  wide 愣住
-#   动作：nod 点头  offer 递花  sniff 闻花  shrug 摊手  loom 压过来
+#   动作：nod 点头  offer 递花  choose 刀和花选一个  sniff 闻花  shrug 摊手  loom 压过来
 # [say] 自己冒出来的  [poke] 被戳了一下  [drop] 被提起来又放下
 
 [say]
-送你的。……刀不是，别紧张。 | sweet | offer
+送给你。刀和花，你选一个吧。 | sweet | choose
 通缉令上那个？不是我。那个丑多了。 | calm | shrug
 你的回收站里有几具尸体。我说的是文件。 | calm | nod
 谁让你加班的？给我名字就行。 | kill | loom

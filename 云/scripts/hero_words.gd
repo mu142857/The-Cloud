@@ -1,7 +1,7 @@
 class_name HeroWords
 extends Node2D
 ## 主角说的话：没有对话框，字一个个蹦出来，高低、间距、斜度都差一点点（作者 12-24：「不需要对话框，字打出来不能那么工整，应该稍微的乱一点点」）。
-##   say(字, 情绪, 宽)   换一句话；shown = 现在露出几个字（外面跟着口型给）。原点是第一行左上角，1 = 字的一个像素。
+##   say(字, 情绪, 宽)   换一句话，字里的换行照着换（换行不算一个字）；shown = 现在露出几个字（外面跟着口型给）。原点是第一行左上角，1 = 字的一个像素。
 ## 乱是按整格挪的：每个字错开几格，斜就是右半边比左半边高一两格，所以像素不会糊。同一句话每次乱得一样。
 ## 字外面有一圈深色，放在什么背景上都看得清。
 
@@ -38,6 +38,12 @@ func say(text: String, mood := "calm", width := 140.0) -> void:
 	var at := 0
 	var ahead := 0
 	for word in words:
+		if word == "\n":                               # 写的人自己定的换行
+			row += 1
+			x = float(rng.randi_range(0, 5))
+			ahead = 0
+			at += 1
+			continue
 		if ahead <= 0:                                 # 新的半句：这一行放不下、另起一行放得下，就整个挪下去
 			var half := 0.0
 			for k in range(at, words.size()):
@@ -72,9 +78,13 @@ static func _words(text: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	var glue := false
 	for ch in text:
+		if ch == "\n":
+			out.append(ch)
+			glue = false
+			continue
 		var cjk := ch.unicode_at(0) > 0x2e7f
 		var tail := ch in "，。！？、…—!?:;»)" or ch in ",." and not (out.size() > 0 and out[-1].ends_with(" "))
-		if out.is_empty() or (not tail and (cjk or not glue)):
+		if out.is_empty() or out[-1] == "\n" or (not tail and (cjk or not glue)):
 			out.append(ch)
 		else:
 			out[-1] += ch

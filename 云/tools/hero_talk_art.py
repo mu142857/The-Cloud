@@ -1,11 +1,13 @@
 """主角说话用的分层立绘：头（真的在转）、口型、帽子、两只手、大衣、地上的腿、背后藏刀的触手，各是一层。
 
     python3 tools/hero_talk_art.py        → art/characters/hero/talk/*.png 和 talk.json
+    python3 tools/hero_talk_art.py body   头不动，只重出脖子以下（大衣、手、腿、刀）
 
 眼睛不在这里：眼珠、眼皮、瞳孔由 scripts/hero_eye.gdshader 现画，才能想看哪儿看哪儿。拼起来的是 scripts/hero_talk.gd。
 形状全部来自 hero_art.py 和 hero_head.py，改立绘以后重跑一遍这个脚本就行。
 """
 import json
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -113,14 +115,16 @@ def head(k):
 
 
 # ================================================================ 胳膊
-R_REST, L_REST = (222, 160), (71, 203)                # 两只手腕
-R_W = [(173, 126, 0), (184, 129, 0), (192, 142, .1), (200, 158, .35), (206, 167, .6), (213, 157, 1), (232, 164, 1), (225, 178, .9), (214, 191, .65), (204, 196, .5), (195, 192, .4),
-       (186, 178, .25), (177, 160, .1), (171, 144, 0)]
-L_W = [(93, 125, 0), (101, 130, 0), (103, 146, .1), (96, 160, .3), (91, 178, .6), (83, 204, 1), (60, 202, 1), (62, 184, .7), (69, 164, .4), (77, 146, .15), (84, 131, 0)]
+R_REST, L_REST = (223, 162), (72, 203)                # 两只手腕
+# 摆姿势时袖子中线上每一点跟着手腕走多少：肩不动，越往袖口跟得越紧，所以整条是弯过去的，不是从手肘折过去的
+R_W = [(x, y, (i / (len(A.R_ARM) - 1)) ** 1.5) for i, (x, y, r) in enumerate(A.R_ARM)]
+L_W = [(x, y, (i / (len(A.L_ARM) - 1)) ** 1.5) for i, (x, y, r) in enumerate(A.L_ARM)]
 # 右手（拿花）：每格 = 手腕转几度、往右、往下。0 平时，1-3 递出去，4-6 收回来闻，7-8 举高，9-10 垂下去
-RIGHT = [(0, 0, 0), (7, 3, 1), (14, 8, 3), (18, 12, 2), (-9, -8, -2), (-18, -17, -4), (-25, -25, -5), (-3, -1, -8), (3, -2, -15), (12, 3, 9), (24, 5, 18)]
+RIGHT = [(0, 0, 0), (7, 3, 1), (14, 8, 3), (18, 12, 2), (-9, -8, -2), (-18, -17, -4), (-25, -25, -5), (-3, -1, -8), (3, -2, -15), (12, 3, 9), (24, 5, 18),
+         (-5, -4, 0), (-2.5, -2, 0), (2.5, 2, 0), (5, 4, 1)]       # 11-14 待机时左右摆
 # 左手：0 垂着，1 半路，2-4 摊开
-LEFT = [('hang', 0, 0, 0), ('hang', 14, -6, -5), ('open', 16, 2, 11), ('open', 0, 0, 0), ('open', -13, -4, -5)]
+LEFT = [('hang', 0, 0, 0), ('hang', 14, -6, -5), ('open', 16, 2, 11), ('open', 0, 0, 0), ('open', -13, -4, -5),
+        ('hang', 7, -6, -1), ('hang', 3.5, -3, 0), ('hang', -3.5, 3, 0), ('hang', -7, 6, -1)]      # 5-8 待机时左右摆
 
 
 def rigid(o, k):
@@ -143,23 +147,22 @@ def bend(T, wt):
 
 def open_hand(c):
     """摊开的手：指头松松地往上张着，不并拢也不绷直"""
-    A.glove(c, [(38, 134), (50, 132), (56, 140), (54, 150), (47, 155), (39, 152), (35, 143)],
-            [[(40, 136, 4.4), (35, 126, 4.3), (30, 119, 4)], [(45, 134, 4.6), (43, 122, 4.5), (41, 113, 4.2)], [(50, 135, 4.4), (51, 124, 4.3), (53, 116, 4)],
-             [(52, 145, 4.4), (61, 140, 4.2), (66, 133, 3.8)]],
-            [[(41.6, 135), (39.6, 127)], [(47.4, 134), (47.6, 126)], [(54, 137), (57, 139)]], ([(47, 159), (47, 153)], [(40, 156), (47, 157.4), (54, 156)]))
+    A.glove(c, [(38, 126), (50, 124), (56, 132), (54, 142), (47, 147), (39, 144), (35, 135)],
+            [[(40, 128, 4.4), (35, 118, 4.3), (30, 111, 4)], [(45, 126, 4.6), (43, 114, 4.5), (41, 105, 4.2)], [(50, 127, 4.4), (51, 116, 4.3), (53, 108, 4)],
+             [(52, 137, 4.4), (61, 132, 4.2), (66, 125, 3.8)]],
+            [[(41.6, 127), (39.6, 119)], [(47.4, 126), (47.6, 118)], [(54, 129), (57, 131)]], ([(46, 163), (47, 144)], [(40, 148), (47, 149.4), (54, 148)]))
 
 
 def coat(arm=None):
     c = A.Cv(top=A.TOP)
-    ins = c.poly([(86, 226), (118, 190), (150, 190), (184, 226), (188, 249), (134, 251), (80, 249)], False)
-    A.torso(c, ins)
+    A.torso(c, None)
     flip = lambda f: (lambda x, y: (lambda q: (269 - q[0], q[1]))(f(x, y)))
     hand = None
     if arm and arm[0] == 'R':
         T = rigid(R_REST, arm[1])
         c.warp = bend(T, R_W)
         A.right_sleeve(c)
-        hand = A.right_hand, T
+        hand = (lambda q: A.right_hand(q, False)), T
     elif arm and arm[1][0] == 'hang':
         T = rigid(L_REST, arm[1][1:])
         c.warp = bend(T, L_W)
@@ -248,29 +251,52 @@ def pack(name, ims, at=(0, 0), cols=8):
     return {'at': [int(box[0]) + at[0], int(box[1]) + at[1]], 'size': [w, h], 'cols': cols}
 
 
+SWING = [-154, -145, -136, -127, -118, -109, -100, -91, -82]      # 花头晃到哪：正中（第 4 格）是平时垂着的样子
+
+
+def flower(k):
+    """花单独一层：一行 = 右手的一格（花梗跟着手歪），一列 = 花头晃到哪。垫在手套下面。"""
+    f, w = divmod(k, len(SWING))
+    c = A.Cv(top=A.TOP)
+    x, y = rigid(R_REST, RIGHT[f])(*A.FLOWER)
+    A.flower(c, x, y, RIGHT[f][0], SWING[w])
+    return c.im()
+
+
+def arms(J, base, up):
+    for n, side, F in (('right', 'R', RIGHT), ('left', 'L', LEFT)):
+        fr = []
+        for f in F:
+            c, _ = coat((side, f))
+            d = (c.r != base.r) | (c.l != base.l)
+            fr.append(im(np.where(d, c.r, -1), c.l))
+        J[n] = pack(n, fr, up, 6)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     poses = [(y, p, r, j) for p in PITCH for r in ROLL for j in JAW for y in YAW]
-    with ProcessPoolExecutor(3) as pool:
-        heads = pool.map(head, poses, chunksize=4)
-        L, K = pool.map(legs, range(8)), pool.map(knife_arm, range(16))
-        heads, L, K = list(heads), list(L), list(K)
     base, (br, bl) = coat()
-    J = {'yaw': YAW, 'pitch': PITCH, 'roll': ROLL, 'jaw': JAW, 'mouths': MOUTHS, 'mouth_size': [MW, MH]}
     up = (0, -A.TOP)
+    body = 'body' in sys.argv                                    # 只改了脖子以下：头不用重照（那要四分钟）
+    with ProcessPoolExecutor(3) as pool:
+        heads = [] if body else pool.map(head, poses, chunksize=4)
+        L, K, FL = pool.map(legs, range(8)), pool.map(knife_arm, range(16)), pool.map(flower, range(len(RIGHT) * len(SWING)), chunksize=8)
+        heads, L, K, FL = list(heads), list(L), list(K), list(FL)
+    J = {'yaw': YAW, 'pitch': PITCH, 'roll': ROLL, 'jaw': JAW, 'mouths': MOUTHS, 'mouth_size': [MW, MH]}
+    if body:
+        J = json.loads((OUT / 'talk.json').read_text('utf-8'))
     J['knife'] = pack('knife', K, up)
     J['legs'] = pack('legs', [q[0] for q in L], up, 4)
     J['shadow'] = pack('shadow', [q[1] for q in L], up, 4)
     J['coat'] = pack('coat', [im(br, bl)], up, 1)
     ch = (base.r != br) | (base.l != bl)
     J['collar'] = pack('collar', [im(np.where(ch, base.r, -1), base.l)], up, 1)
-    for n, arms, F in (('right', 'R', RIGHT), ('left', 'L', LEFT)):
-        fr = []
-        for f in F:
-            c, _ = coat((arms, f))
-            d = (c.r != base.r) | (c.l != base.l)
-            fr.append(im(np.where(d, c.r, -1), c.l))
-        J[n] = pack(n, fr, up, 6)
+    J['flower'] = {**pack('flower', FL, up, len(SWING)), 'hand': [[round(v, 1) for v in rigid(R_REST, f)(*A.FLOWER)] for f in RIGHT]}
+    arms(J, base, up)
+    if body:
+        (OUT / 'talk.json').write_text(json.dumps(J, ensure_ascii=False, separators=(',', ':')), 'utf-8')
+        return
     cols = len(YAW) * len(JAW)
     J['skin'] = pack('skin', [h[0] for h in heads], (CX + DX, DY), cols)
     J['hat'] = pack('hat', [h[1] for h in heads if h[1]], (CX + DX, DY), len(YAW))

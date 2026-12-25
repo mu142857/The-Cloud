@@ -29,6 +29,9 @@ const MOOD := {
 const ACTS := {
 	"offer": {"in": [[4, 0, -4, 2, -1, -1, -1, 0.12], [1, 0, 3, 2, 1, 1, 0, 0.07], [2, 0, 7, 3, 2, 2, 1, 0.07], [3, 0, 10, 4, 3, 3, 1, 0.36]],
 		"loop": [[2, 0, 8, 1, 2, 2, 0, 0.16], [3, 0, 11, 5, 3, 3, 1, 0.22], [2, 0, 6, 0, 0, 2, 0, 0.18], [3, 0, 9, 3, 4, 3, 1, 0.3]], "out": [[1, 0, 4, 0, 0, 1, 0, 0.09]]},
+	# 让人在花和刀里挑一个（作者 12-24：「送给你，刀和花你选一个吧」）：花递出去、眼睛跟着花；再把花收回一点，抬头歪向刀那边
+	"choose": {"in": [[4, 0, -4, 2, -1, -1, -1, 0.12], [2, 0, 5, 3, 2, 2, 1, 0.08], [3, 0, 7, 4, 3, 3, 1, 0.5]],
+		"loop": [[3, 0, 7, 4, 3, 3, 1, 0.5], [1, 0, 5, -1, 0, 1, 1, 0.1], [4, 0, 7, -5, -4, 0, 2, 0.6], [1, 0, 5, 0, 0, 1, 0, 0.1]], "out": [[1, 0, 4, 0, 0, 1, 0, 0.09]]},
 	"sniff": {"in": [[1, 0, 4, -2, 0, 1, 0, 0.1], [4, 0, 0, 0, 1, 0, 0, 0.08], [5, 0, 4, 3, 3, 0, 0, 0.08], [6, 0, 8, 6, 4, 0, -1, 0.5]],
 		"loop": [[5, 0, 4, 2, 4, 0, 0, 0.2], [6, 0, 7, 5, 3, 0, -1, 0.34], [5, 0, 2, 0, 0, -1, 0, 0.22], [6, 0, 6, 4, -3, 0, -1, 0.34]], "out": [[5, 0, 3, 0, 1, 0, 0, 0.08], [4, 0, 2, 0, 0, 0, 0, 0.08]]},
 	"shrug": {"in": [[9, 0, 0, 4, 0, 0, -2, 0.13], [0, 1, -4, 0, -1, -1, 0, 0.08], [7, 2, -8, -3, -3, -1, 2, 0.07], [8, 3, -11, -4, -4, -1, 3, 0.34]],
@@ -55,6 +58,8 @@ var _part := "in"
 var _i := 0
 var _act_t := 0.0
 var _pose: Array = REST
+var _fl_x := INF                    # 花头（照它自己的惯性）在哪，和手差多少就晃多少
+var _fl_v := 0.0
 var _head := Vector3.ZERO     # 现在转、低、歪几度
 var _hv := Vector3.ZERO
 var _at := Vector3i(3, 1, 1)   # 头现在用哪一档：转、低、歪
@@ -78,7 +83,7 @@ var _seed := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_j = JSON.parse_string(FileAccess.get_file_as_string(DIR + "talk.json"))
-	for n in ["shadow", "knife", "legs", "coat", "skin", "eye0", "eye1", "mouth", "hat", "tag", "collar", "left", "right"]:
+	for n in ["shadow", "knife", "legs", "coat", "skin", "eye0", "eye1", "mouth", "hat", "tag", "collar", "left", "flower", "right"]:
 		if n.begins_with("eye"):
 			var e := ColorRect.new()
 			e.size = Vector2(44, 40)
@@ -203,6 +208,12 @@ func _gaze_tick(dt: float) -> void:
 		_hv += ((to - _head) * 260.0 - _hv * 22.0) * dt / n
 		_head += _hv * dt / n
 	_body = _body.lerp(Vector2(_pose[5], -float(_pose[6])), 1.0 - exp(-20.0 * dt))
+	if _fl_x != INF:
+		var rf0: int = _pose[0] if _pose[0] != 0 else _sway(_t * 1.7, 11)
+		var hx: float = _j["flower"]["hand"][rf0][0] + _body.x
+		for k in n:
+			_fl_v += ((hx - _fl_x) * 85.0 - _fl_v * 5.5) * dt / n
+			_fl_x += _fl_v * dt / n
 
 
 func _face_tick(dt: float) -> void:
@@ -243,6 +254,12 @@ func _mouth() -> int:
 	return MOOD[mood]["mouth"]
 
 
+## 荡到哪一格：base 起的四格是从一头到另一头，正中间用第 0 格（原来的姿势）
+func _sway(ph: float, base: int) -> int:
+	var k := int(roundf(sin(ph) * 2.0))
+	return 0 if k == 0 else base + k + (2 if k < 0 else 1)
+
+
 ## 离哪一档最近；已经在一档上时要多走一点才换，不然会在两档之间来回抖
 static func _near(v: float, stops: Array, now: int) -> int:
 	var b := now
@@ -274,8 +291,16 @@ func _show() -> void:
 	_cell("knife", int(_t / (0.07 if wild else 0.12)) % 8 + (8 if wild else 0), Vector2(body.x, 0))
 	for n in ["coat", "collar"]:
 		_cell(n, 0, body)
-	_cell("right", _pose[0], body)
-	_cell("left", _pose[1], body)
+	# 袖子里是触手：不做动作的时候两只手也各自慢慢左右荡（作者 12-24：「可以待机的时候也左右动一动」），两边不同拍
+	var rf: int = _pose[0] if _pose[0] != 0 else _sway(_t * 1.7, 11)
+	_cell("right", rf, body)
+	# 蔫了的花：花头挂在梗尖上，手一动它慢半拍跟过去，手停了还要荡两下（作者 12-25）
+	var hx: float = _j["flower"]["hand"][rf][0] + body.x
+	if _fl_x == INF:
+		_fl_x = hx
+	var lag := clampf(_fl_x - hx, -6.0, 6.0)
+	_cell("flower", rf * 9 + clampi(roundi(-lag * 0.9), -4, 4) + 4, body)
+	_cell("left", _pose[1] if _pose[1] != 0 else _sway(_t * 1.3 + 2.0, 5), body)
 	# 头
 	_at.x = _near(_head.x, _j["yaw"], _at.x)
 	_at.y = _near(_head.y, _j["pitch"], _at.y)

@@ -1,7 +1,7 @@
 # Répliques : texte | humeur | geste. Enregistrer suffit. Voir zh.txt pour la liste.
 
 [say]
-C'est pour toi. ...Pas le couteau, du calme. | sweet | offer
+C'est pour toi. Le couteau ou la fleur. Choisis. | sweet | choose
 L'avis de recherche ? Pas moi. Lui est bien plus laid. | calm | shrug
 Il y a des cadavres dans ta corbeille. Des fichiers, hein. | calm | nod
 Qui te fait bosser si tard ? Un nom me suffit. | kill | loom
