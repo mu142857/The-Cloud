@@ -140,54 +140,7 @@ def L_sky():
 
 
 # ================================================================ 远处：保温窝的大厅
-def L_far():
-    L = Layer('far')
-    box_ = rect(8, 96, 118, FLOOR)
-    R = fade(ROCK, HAZE, .62); Dk = fade(DARK, HAZE, .66); Wm = fade(WALL, HAZE, .60)
-    idx, val, seam = facets(40, 21, 1, .6, (8, 96, 118, 345))
-    L.put(box_, R, 3.4 + val * .8)
-    r = np.random.default_rng(5)
-    # 一墙的窝：一层一层，错开排。大部分是空的
-    row = 0
-    for y in range(104, 322, 13):
-        off = 6 if row % 2 else 0
-        for x in range(10 + off - 12, 120, 13):
-            m = rrect(x, y, x + 9, y + 8, 3) & box_
-            if not m.any():
-                continue
-            L.put(grow(m, 1) & box_, Wm, 4)
-            L.put(m, Dk, 1)
-            L.put(m & shift(m, 0, 2) & shift(m, 2, 0), Dk, 2)
-            if r.random() < .11:                         # 还有宝宝的：一点暖光，一小团
-                L.put(m, fade(YEL, HAZE, .5), 4)
-                L.flat(rect(x + 3, y + 5, x + 7, y + 7) & m, fade(CRM, HAZE, .3)[5])
-                L.flat(rect(x + 3, y + 4, x + 3, y + 4) & m, fade(CRM, HAZE, .3)[5])
-                L.flat(rect(x + 6, y + 4, x + 6, y + 4) & m, fade(CRM, HAZE, .3)[5])
-            elif r.random() < .18:                      # 空的，垫子还在
-                L.flat(rect(x + 2, y + 6, x + 7, y + 7) & m, Dk[3])
-        row += 1
-        if row % 4 == 0:                                # 走道
-            L.put(rect(8, y + 10, 118, y + 11), Wm, 2)
-            for x in range(12, 118, 9):
-                L.put(rect(x, y + 4, x, y + 9), Wm, 2)
-            L.put(rect(8, y + 4, 118, y + 4), Wm, 3)
-    for x in (44, 52):
-        L.put(rect(x, 96, x, 326), Wm, 2)
-    L.put(rect(40, 236, 57, 239), Wm, 1); L.put(rect(40, 228, 40, 236), Wm, 1); L.put(rect(57, 228, 57, 236), Wm, 1)
-    L.put(ell(42, 229, 55, 237), fade(CRM, HAZE, .45), 5); L.put(rect(44, 229, 53, 231), fade(YEL, HAZE, .45), 4)
-    L.put(rect(48, 96, 48, 228), Wm, 1)
-    L.put(rect(8, 326, 118, FLOOR), Wm, 3)
-    L.put(rect(8, 326, 118, 327), Wm, 5)
-    # 底下的雾
-    L.lit(rect(8, 300, 118, FLOOR), HAZE, .35); L.lit(rect(8, 318, 118, FLOOR), HAZE, .3)
-    return L
-
-
 # ================================================================ 后墙
-def arch_mask():
-    return (rect(16, 150, 108, FLOOR) | ell(16, 108, 108, 192))
-
-
 def shaft_mask():
     return poly([(290, 52), (408, 52), (356, -1), (238, -1)])
 
@@ -246,16 +199,6 @@ def L_back():
         L.put(rect(x0 - 2, 56, x1 + 2, 62), WALL, 5); L.put(rect(x0 - 2, 63, x1 + 2, 64), WALL, 2)
         L.put(rect(x0 - 2, FLOOR - 10, x1 + 2, FLOOR), WALL, 3); L.put(rect(x0 - 2, FLOOR - 10, x1 + 2, FLOOR - 10), WALL, 5)
         wear(L, pm, 50 + x0, .92, .45, 8)
-    # 拱门（通到保温窝大厅）
-    am = arch_mask()
-    trim = grow(am, 5) & ~am & rect(0, 0, W - 1, FLOOR)
-    L.put(trim, WALL, 5)
-    L.put(grow(am, 1) & ~am & rect(0, 0, W - 1, FLOOR), WALL, 2)
-    L.put(edge(grow(am, 5), -1, -1) & trim, WALL, 6)
-    for a in range(-80, 81, 20):                                   # 拱石的缝
-        ca, sa = math.sin(math.radians(a)), -math.cos(math.radians(a))
-        L.put(line([(62 + ca * 44, 150 + sa * 40), (62 + ca * 54, 150 + sa * 49)]) & trim, WALL, 3)
-    L.cut(am)
     # 发射井：砌了一圈井壁
     sm = shaft_mask()
     lin = grow(sm, 7) & ~sm & rect(0, 0, W - 1, 62)
@@ -294,15 +237,6 @@ def L_back():
     drips(L, rect(590, 163, 626, 164), 3, 6, .88)
     box(L, 664, 96, 700, 122, YEL, 4)
     paw(L, 668, 102, INK); L.put(rect(676, 103, 696, 104), YEL, 1); L.put(rect(676, 108, 690, 109), YEL, 1); L.put(rect(676, 113, 694, 114), YEL, 1)
-    # 墙上刻的「正」字，数日子（也可能是数别的）
-    tx = 160
-    for i in range(5):
-        x = tx + i * 11; y = 153
-        full5 = i < 4
-        L.shade(rect(x, y, x + 6, y), .78); L.shade(rect(x + 3, y, x + 3, y + 7), .78)
-        L.shade(rect(x + 3, y + 3, x + 6, y + 3), .78); L.shade(rect(x + 1, y + 3, x + 1, y + 7), .78)
-        if full5:
-            L.shade(rect(x, y + 8, x + 7, y + 8), .78)
     return L
 
 
@@ -609,17 +543,6 @@ def draw_lock(L, locked):
     L.flat(disc(lx, ly, 3.2), CYAND if locked else oklch(.55, .14, 8)); L.flat(disc(lx - .8, ly - .8, 1.6), CYAN if locked else SEALP)
 
 
-def draw_glints(L, rot):
-    """每个格子前面一块玻璃：左上角两道短的斜反光（反光不跟着转，只跟着格子走）。"""
-    for a in ANG:
-        if abs(((a + rot - 315 + 180) % 360) - 180) < 40:
-            continue
-        cx, cy = slot_xy(a + rot)
-        m = slot(a + rot)[0]
-        g1 = (line([(cx - 9, cy - 3), (cx - 2, cy - 10)]) | line([(cx - 9, cy + 1), (cx - 6, cy - 2)])) & m
-        L.flat(g1, (236, 246, 244))
-
-
 # ================================================================ 传送带、工位、合同
 BX_0, BX_1, BTOP = 214, 402, 261
 
@@ -628,7 +551,6 @@ SX, CX2 = 233, 283                    # 秤盘、扣筒工位的中线
 STAMP_X, WAIT_X, U_X = 322, 372, 422  # 盖章位、等候位、翻倒位（胶囊左边）
 HID_X = 172                           # 进口罩子里藏着的那一只
 QX, QY = 426.5, BTOP - 4.5            # 翻倒架的耳轴（在胶囊下半截的正中，胶囊几乎原地躺倒）
-CNT = (146, 88)
 
 
 def L_main(place):
@@ -729,25 +651,6 @@ def L_main(place):
     for x in (374, 472):
         L.put(rect(x, 198, x + 2, 206), MET, 2)
 
-    # ---- 计数牌：吊在梁上的翻页牌
-    bx0, by0, bx1, by1 = 146, 88, 228, 148
-    for x in (bx0 + 10, bx1 - 11):
-        L.put(rect(x, 50, x + 1, by0), MET, 2)
-    box(L, bx0, by0, bx1, by1, DARK, 1, 4)
-    L.put(rect(bx0 + 2, by0 + 2, bx1 - 2, by1 - 2), DARK, 2)
-    L.put(rect(bx0, by0, bx1, by0), MET, 3)
-    # 上排：这个月已经发了多少（青色）；下排：合同还差多少（粉红，前面一个减号）
-    # 左边两个小图标：一只胶囊、一张合同
-    L.put(rrect(bx0 + 6, by0 + 8, bx0 + 14, by0 + 22, 2), ramp((.66, .10, 205), (.86, .10, 195)), 1)
-    L.put(rect(bx0 + 6, by0 + 8, bx0 + 14, by0 + 10), YEL, 4); L.put(rect(bx0 + 6, by0 + 20, bx0 + 14, by0 + 22), YEL, 4)
-    L.put(rect(bx0 + 8, by0 + 12, bx0 + 8, by0 + 17), PAP, 4)
-    L.put(rect(bx0 + 6, by0 + 35, bx0 + 14, by0 + 50), PAP, 3)
-    for y in (38, 41, 44):
-        L.flat(rect(bx0 + 8, by0 + y, bx0 + 12, by0 + y), INK)
-    L.flat(rect(bx0 + 10, by0 + 47, bx0 + 12, by0 + 48), SEALP)
-    L.flat(rect(bx0 + 17, by0 + 42, bx0 + 20, by0 + 43), SEALP)
-    L.put(rect(bx0 + 4, by0 + 29, bx1 - 4, by0 + 29) & (noise(5, 3) > -.6), DARK, 3)
-    place.append(dict(件='计数牌', x=bx0, y=by0, 说明='上排「本月已发」青色 0428，下排「合同还差」粉色 -9572；每格 11×18，可以一格一格翻'))
 
     # ---- 合同：钉在柱子上，太长了，下半截堆在地上
     px0, px1 = 118, 144
@@ -949,21 +852,6 @@ def put_layer(img, L):
     img[L.al] = L.a[L.al]
 
 
-def counter(L, top, bot, blank=()):
-    """计数牌上的两排翻页数字。blank 里的格子（'t0'..'t3'、'b0'..'b3'）正翻到一半：只看得见一片侧着的页。"""
-    bx0, by0 = CNT
-    for row, (txt, rgb, yy) in enumerate([(top, CYAN, 7), (bot, SEALP, 34)]):
-        for i, ch in enumerate(txt):
-            x, y = bx0 + 22 + i * 13, by0 + yy
-            L.put(rect(x, y, x + 10, y + 17), DARK, 0); L.put(rect(x, y, x + 10, y), DARK, 3)
-            L.put(rect(x, y + 8, x + 10, y + 8), DARK, 1)
-            if ('tb'[row] + str(i)) in blank:
-                L.put(rect(x + 1, y + 7, x + 9, y + 9), DARK, 3); L.put(rect(x + 1, y + 7, x + 9, y + 7), MET, 4)
-            else:
-                digits(L, ch, x + 2, y + 4, rgb, 2)
-                L.put(rect(x, y + 8, x + 1, y + 8), DARK, 3); L.put(rect(x + 9, y + 8, x + 10, y + 8), DARK, 3)
-
-
 def tilt_center(phi):
     """翻倒臂转到 phi 度时胶囊的中心。0 = 立着，90 = 躺倒（头朝左）。"""
     a = math.radians(phi)
@@ -1068,7 +956,6 @@ def light_pass(img, st):
     c = st.get('charge', 0.)
     if c > .15:                                                   # 蓄力的时候灯越来越亮
         L.glow(WCX - 90 * D, WCY - 90 * D, (20, 13) if c > .6 else (16, 10), CYAN, (.10 * c, .16 * c))
-    L.lit(rect(144, 86, 230, 150), (150, 220, 220), .05)
     if st['flash'] > 0:
         L.lit(shaft_mask(), (255, 252, 236), st['flash'])
         L.lit(poly([(290, 52), (408, 52), (640, FLOOR), (430, FLOOR)]), (255, 250, 232), st['flash'] * .22)
@@ -1112,8 +999,7 @@ def still_state():
     return dict(n=0, adv=1., belt=0., needle=-38., scan=True, gauge=.42, stamp=1., sealed=True,
                 held=10., capped=False, tube=0., clamp=BTOP - 31 - 10, clamp_closed=True,
                 tilt=45., grip=True, at_u=True, push=392., loaded=False, lying=None,
-                wheel=0., locked=True, fired=False, rec=0, flash=0., shake=(0, 0),
-                top='0428', bot='9572', blank=())
+                wheel=0., locked=True, fired=False, rec=0, flash=0., shake=(0, 0))
 
 
 class Stage:
@@ -1121,7 +1007,7 @@ class Stage:
 
     def __init__(s):
         s.place = []
-        s.sky, s.far, s.back = L_sky(), L_far(), L_back()
+        s.sky, s.back = L_sky(), L_back()
         s.cannon, s.barrel, s.cyl = L_cannon()
         s.wfront, s.folk, s.main = L_wheel_front(), L_folk(), L_main(s.place)
         s.hood, s.tubeglass, s.front = L_hood(), L_tubeglass(), L_front()
@@ -1132,7 +1018,7 @@ class Stage:
         wsh = shift(w0.al, 4, 5)                                           # 轮子压在炮架和炮管上的影子
         s.cannon.shade(wsh, .8); s.barrel.shade(wsh, .8); s.cyl.shade(wsh, .8)
         s.hsh = shift(s.wfront.al, 3, 4) & ~s.wfront.al                    # 炮闩压在轮子上的影子
-        s.bg = stack([s.sky, s.far, s.back, s.cannon])
+        s.bg = stack([s.sky, s.back, s.cannon])
         s._w = {}
 
     def wheel(s, rot):
@@ -1151,7 +1037,6 @@ class Stage:
             paste_c(img, spr_full(i, True), cx, cy, ang)
         if st['lying'] is not None:                         # 躺在滚台上、正被推进格子的那一只
             paste_c(img, spr_full(st['n'], True), st['lying'], BTOP - 11, 270)
-        L = Layer(); draw_glints(L, rot); put_layer(img, L)
         put_layer(img, s.wfront)
         L = Layer(); draw_lock(L, st['locked']); draw_gears(L, rot, st.get('jit', 0)); put_layer(img, L)
         if people:
@@ -1164,7 +1049,7 @@ class Stage:
         put_layer(img, s.main)
         L = Layer(); draw_dyn_back(L, st); put_layer(img, L)
         for (i, kind, x) in belt_items(st):
-            x = int(round(x)); y = BTOP - 36
+            x = int(round(x)); y = BTOP - 36 - (st.get('hop', 0) if x > 215 else 0)
             if kind == 'bare':
                 paste_img(img, spr_bare(i, False), x, y, x_min=200)
             elif kind == 'cap':
@@ -1179,7 +1064,7 @@ class Stage:
         if st['at_u']:
             cx, cy = tilt_center(st['tilt'])
             paste_c(img, spr_full(st['n'], True), cx, cy, -st['tilt'])
-        L = Layer(); draw_dyn_front(L, st); counter(L, st['top'], st['bot'], st['blank']); put_layer(img, L)
+        L = Layer(); draw_dyn_front(L, st); put_layer(img, L)
         put_layer(img, s.hood); put_layer(img, s.tubeglass); put_layer(img, s.front)
         return light_pass(img, st)
 
@@ -1198,9 +1083,9 @@ def main_():
     for old in os.listdir(os.path.join(OUT, '层')):
         os.remove(os.path.join(OUT, '层', old))
     dyn = Layer('moving')
-    draw_lock(dyn, True); draw_gears(dyn, 0.); draw_dyn_back(dyn, st); draw_dyn_front(dyn, st); counter(dyn, st['top'], st['bot'])
-    order = [S.sky, S.far, S.back, S.cannon, S.barrel, S.cyl, S.wheel(0.), S.wfront, S.folk, S.main, dyn, S.hood, S.tubeglass, S.front]
-    names = ['sky', 'far', 'back', 'cannon_frame', 'barrel', 'recoil_cylinders', 'wheel', 'wheel_front', 'folk_placeholder', 'main', 'moving_parts', 'hood', 'tube_glass', 'front']
+    draw_lock(dyn, True); draw_gears(dyn, 0.); draw_dyn_back(dyn, st); draw_dyn_front(dyn, st)
+    order = [S.sky, S.back, S.cannon, S.barrel, S.cyl, S.wheel(0.), S.wfront, S.folk, S.main, dyn, S.hood, S.tubeglass, S.front]
+    names = ['sky', 'back', 'cannon_frame', 'barrel', 'recoil_cylinders', 'wheel', 'wheel_front', 'folk_placeholder', 'main', 'moving_parts', 'hood', 'tube_glass', 'front']
     for i, (l, nm) in enumerate(zip(order, names)):
         l.save(os.path.join(OUT, '层', '%02d_%s.png' % (i, nm)))
     for i in range(len(B.BABIES)):
@@ -1214,7 +1099,7 @@ def main_():
                            电机齿轮=dict(齿数=MOT_N, 节圆半径=round(MOT_R, 2), 圆心=[round(MCX, 1), round(MCY, 1)]), 说明='轮子转 1°，小齿轮反着转 5°，电机齿轮同向转 7.5°'),
                    炮管=dict(从=[round(BX0), round(BY0)], 方向='左上 45°', 半宽=BH, 后坐='沿轴线往右下，最多 6 格'),
                    工位=dict(进口=HID_X, 秤盘=SX - 11, 扣筒=CX2 - 11, 盖章=STAMP_X, 等候=WAIT_X, 翻倒=U_X, 翻倒臂的轴=[QX, QY]),
-                   计数牌=list(CNT), 东西=S.place),
+                   东西=S.place),
               open(os.path.join(OUT, '件', '位置.json'), 'w'), ensure_ascii=False, indent=1)
     n = 10
     sheet = np.zeros((B.CH + 8, (B.CW + 6) * n + 6, 3), np.uint8); sheet[:] = (150, 156, 176)
