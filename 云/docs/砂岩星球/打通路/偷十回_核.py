@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""偷东西，头一回、第三回、第十回：摊子上一天能偷几回、一回几斤，灯隔多久照一次，几回烧满火盆。给 ../偷十回.md 用，只读。python3 -B 偷十回_核.py（几秒）"""
+"""偷东西，头一回、第三回、第十回：摊子上一天能偷几回、一回几斤，灯隔多久照一次。几分钟烧满看 偷十回_几分钟.py。给 ../偷十回.md 用，只读。python3 -B 偷十回_核.py（几秒）"""
 import json, sys
 from 路 import STEAM
 sys.path.insert(0, str(STEAM / "tools"))
@@ -45,10 +45,4 @@ for nm, x in X.items(): print(f"  {nm}：头一天 {dark(x, [])}；睡过一觉�
 G = 8780 + 188; near = [(d["id"], d["from"] - 60, d["to"] + 60) for d in J("data/drones.json")["list"] if "from" in d]
 print(f"  卖菜的（{G}）：", [d for d in near if d[1] <= G <= d[2]] or "没有一只飞碟照得到他")
 print("\n伸一次手几秒（瞄准不算）：", {NM(i): round(110 / 180 + .2 + 110 / (300 / (1 + .55 * (I[i]["weight"] - 1))), 1) for i in ("shard", "jar", "cloth", "greens")})
-for k, v in (("一回四件", 4), ("一回两件", 2)):
-    n = [sum(I[i]["weight"] for i in g) for w in ("jar_seller", "cloth_seller", "greens_seller") for g in visits(w, v)[0]]; t = 0
-    for m, a in enumerate(sorted(n, reverse=True), 1):
-        t += a
-        if t >= FULL: break
-    print(f"  {k}：偷 {m} 回够烧满")
 print("被飞碟抓到耽误：头一回 4.7 秒，当天第二回起 2.65 秒（drone.gd 的 FIRST、AGAIN）；扣下偷来的，买的换的不动。睡一觉从头数")

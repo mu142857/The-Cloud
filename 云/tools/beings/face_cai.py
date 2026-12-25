@@ -56,8 +56,8 @@ def hat(c, up=0):
     k = c.mask(v('163,27 170,25.6 172,30 167.6,33 162,31.4')) & b; c.flat(k, STW[0]); c.line(v('163,27.6 169,26.4 172,29'), STW[5], b); c.line(v('160,31 166,33.8 173,30.6'), STW[5], b)                                                                  # 破了一个洞，断篾翘着
     m, z = c.tube(v('172,29,1.4 178,25,1.2 181.6,20.6,.7')); c.paint(m, z, STW, amb=.3, tone=.6, shade=(-1, 1, 1))
     m, z = c.tube(v('102,51,4 116,54.4,5 134,56.8,5.4 152,57.4,5.5 172,56.4,5.4 190,53.4,5 203,49.4,3.8')); s = X*.62+(Y-55)*1.5; c.paint(m, z+1.5*np.abs(np.cos(s*.5+c.noise(16, 9, 2)*.5))**.7, STW, amb=.17, tone=.5+c.noise(8, 8, 13)*.6-1.2*(np.abs(np.cos(s*.5+c.noise(16, 9, 2)*.5)) < .22), rim=RIM, shade=(0, 2, 2), edge=1)      # 口沿：拧着的
-    l = c.mask(v('170,21 176,14.6 186,11 197,11.6 206,16.4 200,20.4 190,22.4 180,21.6 174,24')); vein = '171,22 182,17.4 193,15.6 205,16.4'; z = c.puff(l, .6, .8)+c.groove(v(vein), 1, 1.8, n=24); q = np.minimum(*(c.far(v(p)) for p in ('180,18 184,13.6', '187,16.4 192,21')))
-    c.paint(l, z-1*np.exp(-(q/.9)**2), LEF, amb=.24, tone=.2+(Y > 17+(X-171)*-.02)*-.8, rim=['#b9c078', '#dfe09c'], shade=(-1, 1, 2), edge=1); c.line(v(vein), 1, l); m, z = c.tube(v('166,26,1.6 171,22,1.5')); c.paint(m, z, LEF, amb=.2, shade=(-1, 1, 1))
+    l = c.mask(v('170,25 176,19.4 186,16 197,16.4 206,21 200,25 190,26.8 180,25.8 174,28')); vein = '171,26 182,22 193,20.2 205,21'; z = c.puff(l, .6, .8)+c.groove(v(vein), 1, 1.8, n=24); q = np.minimum(*(c.far(v(p)) for p in ('180,22.6 184,18.4', '187,21 192,25.6')))
+    c.paint(l, z-1*np.exp(-(q/.9)**2), LEF, amb=.24, tone=.2+(Y > 21.6+(X-171)*-.02)*-.8, rim=['#b9c078', '#dfe09c'], shade=(-1, 1, 2), edge=1); c.line(v(vein), 1, l); m, z = c.tube(v('166,28,1.6 171,26,1.5')); c.paint(m, z, LEF, amb=.2, shade=(-1, 1, 1))
 def jaw(f, deg=0.):
     """一张大嘴，横到两边腮帮子。张开时整个下巴往下掉，舌头又厚又宽"""
     d = JAW[f][0]; w = f == 4; c = Cv(deg=deg); k = lambda x: np.clip(min((x-107)/26, (204-x)/16), 0, 1); dn = lambda q, a=1: [(x, y+d*k(x)*np.clip((y-91)/6, 0, 1), *r) for x, y, *r in P(q)]
@@ -67,7 +67,7 @@ def jaw(f, deg=0.):
     c.paint(j, z, PAL, amb=.14, tone=-.5+t*.4+c.noise(12, 5, 4)*.7, rim=RIM, shade=(-1, 2, 2), edge=1)
     if f:
         up_ = [(x, y-(1.4 if w else 0)*k(x)) for x, y in lx]; lo = [(x, y+(d+.8)*k(x)*(1 if not w else 1.1)+.3) for x, y in lx[::-1]]; o = c.mask([tuple(p) for p in up_]+[tuple(p) for p in lo], False)
-        if w: o &= np.abs(c.U-170) < 17
+        if w: o = c.mask([(170+15*np.cos(h), float(np.interp(170+15*np.cos(h), lx[:, 0], lx[:, 1]))+(d*.5+.6)+(d*.5+1.6)*np.sin(h)) for h in np.linspace(0, 2*np.pi, 14, endpoint=False)])
         c.flat(o, GAP); i = nd.binary_erosion(o, border_value=1)
         if d > 3:
             if not w: q = c.mask([(126, 98+d), (136, 95.6+d*.72), (152, 94+d*.62), (170, 92+d*.62), (184, 92.6+d*.74), (194, 96+d)]) & i; c.paint(q, c.puff(q, .7, .8)+c.groove([(158, 93+d*.6), (157, 100+d)], 1.4, 1.4), TNG, amb=.16, tone=-.2+c.noise(4, 3, 5)*.4, shade=None)
@@ -75,6 +75,7 @@ def jaw(f, deg=0.):
         l = nd.binary_dilation(o, np.ones((3, 3))) & ~o & j & (c.V > ly+1); c.flat(l, PAL[6]); l2 = nd.shift(l, (1, 0), order=0) & j & ~l & ~o; c.add(l2, 1)
     face(c, (c.V < ly) & (c.V > 84.4), None)
     if not f: c.line(LIPS, INK); c.line([(x, y+1.2) for x, y in P(LIPS)][1:-1], LIPC[2], j)
+    elif w: c.line('107,92.4 117,95 134,96.6 152,96 158,95.2', INK); c.line('183,92.4 190,91.8 203,92.6', INK)
     else: c.line(LIPS, LIPC[0])
     for q in ('107,88 105.6,92 108,97', '203.6,88.6 205,92.4 203,96'): c.line(q, -2)                                                                                                                 # 嘴角的褶
     return c
@@ -105,21 +106,25 @@ def palm(c, x, y, deg, fing, back=1, k=1., tone=0., arm=None, pl=1., ln=.92, w0=
     a = np.radians(deg); d = lambda r, t, x0=x, y0=y: (x0+k*r*np.sin(a+np.radians(t)), y0-k*r*np.cos(a+np.radians(t))); O = [o*gap for o in (-9.6, -3.4, 3.4, 9.6)]; br = (11.6 if back else 13)*pl; B = [d(np.hypot(br-abs(o)*.18, o), np.degrees(np.arctan2(o, br-abs(o)*.18))) for o in O]; F = four(fing); G = {}
     for j, (sp, l, cv) in enumerate(F):
         if l: l = l*ln*(1.12 if j in (1, 2) else .96); sp = sp*fan; p1 = d(l*.5, sp, *B[j]); p2 = d(l*.5, sp+cv, *p1); G[j] = (sp, l, cv, p1, p2, d(3.4, sp+cv*1.3, *p2))
+    def mix(m, z, T):                                                                                         # 掌背、蹼、指头合成一整块：谁高露谁，挨着的地方自己成一道沟
+        o = m & ((z > U_[1]) | ~U_[0]); U_[1][o] = z[o]; U_[2][o] = (T+tone+np.zeros(m.shape))[o]; U_[0] |= m
     def web():
         for j in range(3):
-            if j in G and j+1 in G: a_, b_ = np.array(G[j][4]), np.array(G[j+1][4]); q = c.mask([B[j], tuple(np.array(G[j][3])*.4+a_*.6), tuple((np.array(G[j][3])+G[j+1][3])*.5), tuple(np.array(G[j+1][3])*.4+b_*.6), B[j+1]]); c.paint(q, c.puff(q, .5, 1), SKN, amb=.10, tone=tone-1.1, shade=None)
+            if j in G and j+1 in G: a_, b_ = np.array(G[j][4]), np.array(G[j+1][4]); q = c.mask([B[j], tuple(np.array(G[j][3])*.4+a_*.6), tuple((np.array(G[j][3])+G[j+1][3])*.5), tuple(np.array(G[j+1][3])*.4+b_*.6), B[j+1]]); mix(q, c.puff(q, .40, 1), -.55) if back else c.paint(q, c.puff(q, .5, 1), SKN, amb=.10, tone=tone-1.1, shade=None)
     def finger(j):
         sp, l, cv, p1, p2, p3 = G[j]; w = w0; t = a+np.radians(sp+cv*1.4); al = (c.U-p2[0])*np.sin(t)-(c.V-p2[1])*np.cos(t)
         m, z = c.tube([(*B[j], w*k), (*p1, (w-.8)*k), (*p2, (w-1.2)*k), (*d(1.6, sp+cv*1.2, *p2), (w-.8)*k)]); q = c.mask([(p3[0]+k*(pad*5*np.cos(h)*np.cos(t)+pad*4.1*np.sin(h)*np.sin(t)), p3[1]+k*(pad*5*np.cos(h)*np.sin(t)-pad*4.1*np.sin(h)*np.cos(t))) for h in np.linspace(0, 2*np.pi, 12, endpoint=False)]); z = np.maximum(z*1.05, c.puff(q, .72, .8)) if back else np.where(q, c.puff(q, .62, .8)+1, z*1.05)
-        z = nd.gaussian_filter(z, .5)+c.noise(3*k, 3*k, 4+j)*.35*k-1.0*k*np.exp(-((np.hypot(c.U-B[j][0], c.V-B[j][1])-l*.62*k)/(.8*k))**2); c.paint(m | q, z, SKN, amb=.15, tone=tone-.2+np.clip(al/(3*k), 0, 1)*(.5 if back else 1.2), rim=RIM, shade=(-1, 1, 2), edge=1)                       # 圆垫：从指头上慢慢张开，扁的
+        z = nd.gaussian_filter(z, .5)+c.noise(3*k, 3*k, 4+j)*.35*k-1.0*k*np.exp(-((np.hypot(c.U-B[j][0], c.V-B[j][1])-l*.62*k)/(.8*k))**2); T = -.2+np.clip(al/(3*k), 0, 1)*(.7 if back else 1.2); mix(m | q, z, T) if back else c.paint(m | q, z, SKN, amb=.15, tone=tone+T, rim=RIM, shade=(-1, 1, 2), edge=1)                       # 圆垫：从指头上慢慢张开，扁的
         if not back: c.paint(nd.binary_erosion(q), c.puff(q, .6, .8), PAL, amb=.16, tone=-.6, shade=None)
     m = c.mask([d(-6, 0), d(8, -86), d(14, -58), d(19*pl+1, -36), d(19*pl+.6, 0), d(19*pl+1, 36), d(14, 58), d(8, 86)]); z = c.puff(m, .8, 1.2)
     if back: wz, tt = warts(c, [(*d(9*pl, -34), 2.4*k), (*d(13*pl, 16), 1.9*k), (*d(4, 24), 1.6*k)]); z = z+wz+c.noise(4*k, 4*k, 3)*.5*k; T = tone+tt-.1
     else: z = z-2*k*np.exp(-(np.hypot(c.U-d(9*pl, 0)[0], c.V-d(9*pl, 0)[1])/(5*k))**2); T = tone+.2+np.zeros(m.shape)
     if arm is not None: am, az, aT = arm; w = np.clip(nd.gaussian_filter((m & ~nd.binary_erosion(am, iterations=1)).astype(float)+m*1., 2*k), 0, 1)*m*np.where(am, np.clip((((c.U-x)*np.sin(a)-(c.V-y)*np.cos(a))/k-1)/9, 0, 1), 1); h = np.where(m & am, np.maximum(z*w+az*(1-w), z*.4+az*.6), np.where(m, z, az)); z = nd.gaussian_filter(h, .7); T = np.where(m, T*w+aT*(1-w), aT); mm = m | am
     else: mm = m
+    if back:
+        U_ = [mm.copy(), np.where(mm, z, 0), T+np.zeros(mm.shape)]; web(); [finger(j) for j in G]; mm, z, T = U_; z = nd.gaussian_filter(z, .35*k)
+        for j in G: z = z+.9*k*np.exp(-(c.far([d(3, O[j]*2), B[j], G[j][3]], n=30)/(1.5*k))**2)*np.clip((((c.U-x)*np.sin(a)-(c.V-y)*np.cos(a))/k-1)/5, 0, 1)                  # 掌背上通到指头的筋
     c.paint(mm, z, SKN, amb=.14, tone=T, rim=RIM, shade=(-1, 1, 2), edge=1)
-    if back: web(); [finger(j) for j in (0, 3, 1, 2) if j in G]                                              # 指头从掌背上长出去，压在掌沿上，看得见筋
     if not back: q = c.mask([d(3, -60), d(12*pl, -46), d(18*pl, -32), d(18*pl, 0), d(18*pl, 32), d(12*pl, 46), d(3, 60)]); c.paint(q, z, PAL, amb=.14, tone=tone-.1, shade=None); web(); [finger(j) for j in G]                                                                                                                                     # 掌心是浅的
     for j in range(4):
         if j not in G: p0 = d(np.hypot(17*pl, O[j]*.92), np.degrees(np.arctan2(O[j]*.92, 17*pl))); p1 = d(8, 180, *p0); m, z = c.tube([(*p0, 4.3*k), (*d(4, 180, *p0), 3.7*k)]); c.paint(m, z, SKN, amb=.15, tone=tone-.2-.3*(j == 0), rim=RIM, shade=(-1, 1, 2), edge=1); m, z = c.tube([(*p1, 3.7*k), (*d(1, 180, *p1), 3.5*k)]); c.paint(m, z, SKN, amb=.18, tone=tone+(.3 if back else .1), shade=(-1, 1, 2), edge=1)
@@ -141,7 +146,7 @@ def reach(i):
     deg, fg = REACH[i]; c = Cv(160, 480); K = 1.62; A = limb(c, [(83, -40, 26.6), (80, 90, 26), (82, 180, 26.6), (79, 270, 25), (81, 330, 25.4), (80, 372, 21.6), (80, 398, 18)], 7, -.3, draw=0, n=44, big=2.1); m, z, T = A
     for a, up, l, dr in [(1, 50, 30, 9), (-1, 66, 26, 8)]: z = z+c.groove([(80+a*27, 396-up-dr), (80+a*(27-l*.5), 396-up-dr*.2), (80+a*(27-l), 396-up)], 1.9, 3, n=24)
     for y, w in ((376, 23), (384, 21)): z = z+c.groove([(80-w, y-4), (80-w*.4, y), (80+w*.4, y+.6), (80+w, y-3)], 1.7, 3, n=30)
-    palm(c, 80+(180-deg)*.12, 394, deg, fg, 1, K, arm=(m, z, T-np.clip((372-c.V)/150, 0, 1)*1.2), pl=.80 if i != 2 else 1.12, ln=1.26, w0=3.5, pad=.95, fan=1.0, gap=.98); c.rid[476:] = -1; return c
+    palm(c, 80+(180-deg)*.12, 394, deg, fg, 1, K, arm=(m, z, T-np.clip((372-c.V)/150, 0, 1)*1.2), pl=.80 if i != 2 else 1.12, ln=1.26, w0=4.1, pad=1.02, fan=1.0, gap=1.); c.rid[476:] = -1; return c
 def sheets():
     return dict(portrait_body=grid([[body(i) for i in range(3)]]), portrait_basket=grid([[basket(i) for i in range(5)]]), portrait_arm=grid([[arm(i) for i in range(16)]]), portrait_head=grid([[head(e, t) for e in EXPR] for t in TILT]), portrait_jaw=grid([[jaw(i, t) for i in range(5)] for t in TILT]), portrait_eyes=eyes(), reach=grid([[reach(i) for i in range(6)]]))
 if __name__ == '__main__' and sys.argv[1:] == ['出']: save('greens_seller', sheets())

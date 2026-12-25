@@ -47,6 +47,7 @@ const DIVIDERS := [Rect2(312, 84, 5, 89), Rect2(104, 153, 64, 5)]
 
 # 六个放东西的位置（和 ../云 一样，隔层就是照它们摆的）。左上那处要绕过横皮带，右上那处要借墙反弹
 const SPOTS := [Vector2(196, 198), Vector2(262, 134), Vector2(200, 102), Vector2(356, 102), Vector2(330, 220), Vector2(130, 140)]
+const EASY := [Vector2(196, 198), Vector2(330, 220), Vector2(262, 134), Vector2(200, 102), Vector2(130, 140), Vector2(356, 102)]      # 同样六处，从好够到难够
 const ITEM_R := 7.0            # 没有图的东西多大
 
 const ART := "res://art/steal/"
@@ -445,7 +446,15 @@ func _new_round() -> void:
 	_items.clear()
 	var spots := SPOTS.duplicate()
 	spots.shuffle()
-	for it: Dictionary in _his_things():
+	var things := _his_things()
+	var put: String = (rule.get("put", ["乱", "乱", "乱"]) as Array)[maxi(["blind", "plain", "stare"].find(cue), 0)]
+	if put != "乱":                     # 陶片以外的先挑位置：等准了在包口，给他盯着就在最里头
+		spots = EASY.duplicate()
+		if put == "近": spots.reverse()      # 下面从末尾往前拿
+		things.shuffle()
+		var cash := func(q: Dictionary) -> bool: return law.eco.is_money(q["id"])
+		things = things.filter(func(q): return not cash.call(q)) + things.filter(cash)
+	for it: Dictionary in things:
 		var at: Vector2 = spots.pop_back()
 		var tex := _load(ART + "item_" + it["id"] + ".png")
 		if law.main.newlook and _new_path("item_" + it["id"]) != "": tex = _load(_new_path("item_" + it["id"]))

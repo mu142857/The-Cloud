@@ -19,6 +19,7 @@ const PILE := "res://art/newlook/pickings/布叠_%s.png"       # 别放 areas/ �
 const TABLE := "菜摊矮桌"         # sand_ji_s4 的小物件：满的是它自己的图，少一把、空了换成下面两张
 const BASKET := "菜铺的菜筐"       # 桌边那只筐：菜卖完了，筐里也没有了（tools/basket_make.py）
 const TABLE_PIC := "res://art/newlook/pickings/%s_%s.png"
+const DISH := "res://art/newlook/pickings/罐子摊的碗.png"
 const PILE_X := -50.0            # 布叠左边离他脚底多远
 const FONT := preload("res://fonts/PixelFont_ui.ttf")
 const WALK := 16.0
@@ -75,7 +76,8 @@ func nth(o: String) -> int:
 func bag(o: String) -> Dictionary:
 	var out: Dictionary = {}
 	if not ten(): return out
-	for q: Dictionary in all.get(o, {}).get("bag", []): if nth(o) >= int(q.from): out = q
+	for q: Dictionary in all.get(o, {}).get("bag", []): if nth(o) >= int(q.from): out = q.duplicate()
+	for q: Dictionary in all.get("put", []): if nth(o) >= int(q.from): out["put"] = q.at
 	return out
 
 ## 他这会儿看得见她吗：blind / plain / stare
@@ -113,17 +115,47 @@ func greet(o: String) -> void:
 	if men.has(o): _interrupt(o, all[o].greet[0], float(all[o].greet[1]), "她")
 
 ## 偷完了，拉链合上以后
-func robbed(o: String) -> void:
+## took = 偷到的那几样，hands = 手给他抓住过几回。什么也没偷到、手给抓住过，也来一趟：不算偷成一回
+func robbed(o: String, took: Array = [], hands := 0) -> void:
 	if not men.has(o): return
+	if main.newlook and took.is_empty() and hands > 0:
+		var g: Array = all[o].greet
+		_interrupt(o, g[0], float(g[1]), "她", 0.4)
+		_say = {"who": o, "text": law.TALK.book()[o][_pick_line(o, ["caught"])][main.lang], "t": -0.9}
+		return
+	var first := not wise(o)
 	if main.newlook: law.eco.emptied(o)                       # 偷光了：明天早上他不来。写在存档前头
 	if main.newlook: law.eco.has(o)["robs"] = nth(o)
+	var said := "robbed"
+	if main.newlook and not took.is_empty():
+		var can: Array = []                                    # 说得通的几句，前头的先说
+		if took.any(func(id): return law.eco.who(o).get("stock", {}).has(id)): can.append("robbed")
+		if hands > 0: can.append("caught")
+		if sold_out(o): can.push_front("robbed_all")
+		if can.is_empty() or can[0] == "caught" and not first: can.append("robbed_button" if "button" in took else "robbed_money")
+		if first and can.has("robbed"): can = ["robbed"]       # 头一回就说那句
+		elif nth(o) % 4 == 0: can.push_front("robbed_more")
+		said = _pick_line(o, can)
 	main.open_up("robbed_" + o)
 	var b: Array = all[o].robbed
 	_interrupt(o, b[0], float(b[1]), b[2], 0.9)
-	var blamed: Node2D = _by(str(all[o].blame), men[o].node) if all[o].has("blame") else null
-	var k := "robbed_alone" if all[o].has("blame") and blamed == null else "robbed"      # 想赖鹅，边上没有鹅
+	var goose: bool = all[o].has("blame") and said == "robbed"
+	var blamed: Node2D = _by(str(all[o].blame), men[o].node) if goose else null
+	var k := "robbed_alone" if goose and blamed == null else said      # 想赖鹅，边上没有鹅
 	_say = {"who": o, "text": law.TALK.book()[o][k][main.lang], "t": -0.9 - float({"startle": 0.8, "shake": 1.3}.get(b[0], 0.2))}      # 先数一遍、抖开量一遍，才开口
 	if blamed != null: _goose = {"node": blamed, "t": _say.t - 1.1}
+
+## 挑一句：从前往后，跟上一回一样的跳过；都不行就说那句什么时候都通的。说过哪句记在他名下，跟着存档走
+func _pick_line(o: String, can: Array) -> String:
+	var him: Dictionary = law.eco.has(o)
+	var out := "robbed_more"
+	for k: String in can:
+		if k != str(him.get("said", "")) and law.TALK.book()[o].has(k):
+			out = k
+			break
+	if out == str(him.get("said", "")): out = "caught" if can.has("caught") else can.back()
+	him["said"] = out
+	return out
 
 # ================================================================ 每帧
 func _book(o: String) -> Dictionary:
@@ -219,6 +251,7 @@ func _man(o: String, m: Dictionary, dt: float) -> void:
 		if all[o].has("shadow"):
 			_hang_cloth(m, all[o].who)
 			_lay_pile(m)
+		if o == "jar_seller": _lay_dish(m)
 	if _cowed(m.node): return                              # 缩着：这时候叫他换动作，缩的那段会从头放。松开了接着刚才的
 	var b := _book(o)
 	var goods := int(b.goods)
@@ -446,6 +479,7 @@ func _hang_cloth(m: Dictionary, who: String) -> void:
 
 func _process(dt: float) -> void:
 	_table()
+	_dish(men.jar_seller)
 	var m: Dictionary = men.cloth_seller
 	_pile(m)
 	if m.cloth == null or not is_instance_valid(m.cloth): return
@@ -486,38 +520,58 @@ func _process(dt: float) -> void:
 func _her() -> Sprite2D:
 	return main.player.look.get("_spr") as Sprite2D
 
-## 脚边那叠布：两块都在是一叠，剩一块就一块，卖完了地上就空了
+## 脚边那叠布：几块就画几块，卖完了地上就空了
 func _pile(m: Dictionary) -> void:
-	var left: int = clampi(int(law.eco.has("cloth_seller").stock.get("cloth", 0)), 0, 2)
+	var left: int = clampi(int(law.eco.has("cloth_seller").stock.get("cloth", 0)), 0, 3)
 	if not is_instance_valid(m.get("pile")) or int(m.get("left", -1)) == left: return
 	m["left"] = left
 	var s: Sprite2D = m.pile
 	s.visible = left > 0
 	if left == 0: return
-	var t: Texture2D = load(PILE % ["一块", "三块"][left - 1])
+	var t: Texture2D = load(PILE % ["一块", "两块", "三块"][left - 1])
 	s.texture = t
 	s.position = Vector2(PILE_X, float(m.node.ground_fn.call(m.node.position.x + PILE_X + 12.0)) - m.node.position.y + 1.0 - t.get_height()).round()
 
-## 菜桌：她拿走或买走一把，桌上就少一把；一把不剩就是空桌子。桌子那块读进来的时候是满的，这里再换。绕圈的那份副本一起换
+## 菜桌：桌上两把，筐里算一把。少一把桌上就少一把，桌子空了还剩筐里的，全没了筐也空。桌子那块读进来的时候是满的，这里再换。绕圈的那份副本一起换
 func _table() -> void:
 	if area == null or area.town == null: return
 	if _desks.is_empty():
 		for i: int in area.town.props.size(): if str(area.town.props[i].spec.file) in [TABLE, BASKET]: _desks.append(i)
 	var left: int = int(law.eco.has("greens_seller").stock.get("greens", 0))
 	var all_of: int = int(law.eco.data.planets.canyon.people.greens_seller.stock.greens)
-	var want: String = "满" if left >= all_of else "少一把" if left > 0 else "空"
+	var table: String = "满" if left >= all_of else "少一把" if left == all_of - 1 else "空"
 	for i: int in _desks:
 		var s: Sprite2D = area.town.props[i].node as Sprite2D
 		var file := str(area.town.props[i].spec.file)
+		var want: String = table if file == TABLE else "满" if left > 0 else "空"
 		if s == null or not is_instance_valid(s) or str(s.get_meta("shown", "满")) == want: continue
-		if file == BASKET and (want == "少一把" or not ResourceLoader.exists(TABLE_PIC % [file, "空"])): continue
+		if file == BASKET and want == "空" and not ResourceLoader.exists(TABLE_PIC % [file, "空"]): continue
 		if not s.has_meta("full"): s.set_meta("full", s.texture)
 		s.set_meta("shown", want)
 		s.texture = s.get_meta("full") if want == "满" else load(TABLE_PIC % [file, want])
 
+## 罐子摊他跟前那只碗：碗在不在、里头的陶片少没少
+func _dish(m: Dictionary) -> void:
+	if not is_instance_valid(m.get("dish")): return
+	var s: Sprite2D = m.dish
+	var him: Dictionary = law.eco.has("jar_seller")
+	s.visible = int(him.stock.get("clay_bowl", 0)) > 0
+	s.frame = int(int(him.purse.get("shard", 0)) < int(law.eco.who("jar_seller").purse.shard))
+	var x: float = float(all.dish.x) * float(m.node.facing)
+	s.position = Vector2(x - s.texture.get_width() / 4.0, float(m.node.ground_fn.call(m.node.position.x + x)) - m.node.position.y + 1.0 - s.texture.get_height()).round()
+
+func _lay_dish(m: Dictionary) -> void:
+	if not main.newlook or not ResourceLoader.exists(DISH): return
+	var s := Sprite2D.new()
+	s.texture = load(DISH)
+	s.hframes = 2
+	s.centered = false
+	m.node.add_child(s)
+	m["dish"] = s
+
 func _lay_pile(m: Dictionary) -> void:
 	m["left"] = -1
-	if not ["一块", "三块"].all(func(k: String) -> bool: return ResourceLoader.exists(PILE % k)): return
+	if not ["一块", "两块", "三块"].all(func(k: String) -> bool: return ResourceLoader.exists(PILE % k)): return
 	var s: Sprite2D = Sprite2D.new()
 	s.centered = false
 	s.show_behind_parent = true

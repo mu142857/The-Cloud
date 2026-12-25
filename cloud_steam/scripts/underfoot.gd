@@ -155,14 +155,14 @@ func _draw() -> void:
 	for p in prints:
 		var age: float = p.t / p.more
 		var w := HALF if age < LIFE[1] else HALF - 1
-		var k := 0.34 if age < LIFE[0] else 0.24 if age < LIFE[1] else 0.13      # 坑里多暗
+		var k := 0.66 if age < LIFE[0] else 0.46 if age < LIFE[1] else 0.24      # 坑里多暗
 		for i in range(-w, w + 1):
 			var y: float = p.ys[i + HALF + 1]
 			draw_rect(Rect2(p.x + i, y, 1, 1), Color(SHADE, k * (0.6 if absi(i) == w else 1.0)))
-			if age < LIFE[0] and absi(i) < w: draw_rect(Rect2(p.x + i, y + 1.0, 1, 1), Color(SHADE, k * 0.55))
+			if age < LIFE[1] and absi(i) < w: draw_rect(Rect2(p.x + i, y + 1.0, 1, 1), Color(SHADE, k * 0.6))
 		if age < LIFE[0]:                    # 挤出来的沙拱在两边
-			draw_rect(Rect2(p.x - w - 1, p.ys[0] - 1.0, 1, 1), Color(HAZE, 0.30))
-			draw_rect(Rect2(p.x + w + 1, p.ys[-1] - 1.0, 1, 1), Color(SHADE, 0.15))
+			draw_rect(Rect2(p.x - w - 1, p.ys[0], 1, 1), Color(HAZE, 0.35))
+			draw_rect(Rect2(p.x + w + 1, p.ys[-1], 1, 1), Color(HAZE, 0.35))
 	for g in grains:
 		var s: float = g[6]
 		draw_rect(Rect2(roundf(g[0]), roundf(g[1]) - s, s, s), g[7])

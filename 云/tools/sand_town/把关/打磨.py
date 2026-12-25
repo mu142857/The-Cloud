@@ -7,7 +7,7 @@
 import json, subprocess, sys, types; from pathlib import Path
 sys.dont_write_bytecode = True
 R = Path(__file__).resolve().parents[4] / 'cloud_steam'; J = R.parent / '云/docs/砂岩星球/打磨/镜头.json'
-sys.path[:0] = [str(R / 'tools')]; import fresh; from PIL import Image, ImageChops
+MOUTH = json.loads((R / 'data/maps/lg_mouth.json').read_text()); sys.path[:0] = [str(R / 'tools')]; import fresh; from PIL import Image, ImageChops
 # 编号前缀 层 [章鱼脚底 x…] 大概的 y（或每个 x 一个）
 站 = [('镇', '街面', [-1820, -1460, -1100, -740, -380, -20, 340, 700, 1060, 1420, 1720], 400), ('镇', '窑坡到土坑', [(2080, 288), (2440, 160), (2760, 220), (3040, 398), (3400, 398), (3760, 404)], 0),
       ('镇', '下街屋顶', [(330, 311), (740, 263), (1200, 280), (1600, 304)], 0), ('镇', '上街', [(-100, 180), 260, 620, 980, 1300, (1560, 180)], 180), ('镇', '崖顶晒场', [(1000, 10), 1360, 1720, (2080, 21), (2400, 108)], 10),
@@ -41,9 +41,12 @@ def cam(V, G, x, y):
     F = [(k(v['rect']), v['foot']) for v in V if 'foot' in v]; m = max([f[0] for f in F] + [0]); foot = (sum(a * b for a, b in F) + 203 * (1 - m)) / (sum(a for a, _ in F) + 1 - m)
     Q = [(k(v['rect']), v['frame']) for v in V if 'frame' in v and k(v['rect']) > 0]; n = sum(a for a, _ in Q); cx = cy = 0
     for a, f in Q: cx += a / n * min(max(x - 200, f[0]), f[0] + f[2] - 480); cy += a / n * min(max(y - foot, f[1]), f[1] + f[3] - 270)
-    v = G['veil']; qx, qy = x - G['at'][0], y - G['at'][1]                       # 凉沟洞口那一截，照 lianggou.gd 的 cam()
-    if 0 <= qx <= 1760 and v['rect'][1] <= qy <= v['free'][1]:
-        X = cx - G['at'][0]; o = 0 if qx <= v['until'] and v['band'][0] < qy < v['band'][1] else 1; t = max(X, min(v['right'], qx - 40)) if o else min(X, v['left']); X += (t - X) * (1 - s((qy - v['free'][0]) / (v['free'][1] - v['free'][0]))); cx = X + G['at'][0]
+    m, qx, qy = MOUTH, x - G['at'][0], y - G['at'][1]                             # 凉沟洞口那一截，照 lianggou.gd 的 cam()，数读 lg_mouth.json（12-25 改：原来读的 veil 已经没有了）
+    if -60 <= qx <= 1760 and m['view'][1] <= qy <= m['free'][1]:
+        r = lambda a, b, v: s((v - a) / (b - a)); mix = lambda a, b, k: a + (b - a) * k; u = round(cx) - G['at'][0]
+        here = mix(max(u, m['open']), u, r(*m['free'], qy)) if qx >= m['open'] else u; w = r(*m['band'][:2], qy) * (1 - r(*m['band'][2:], qy))
+        if w > 0: d = min(u, m['stop']); d = mix(min(d, m['hold']), max(d, m['ahead']), r(*m['pull'], qx)); here = mix(here, mix(d, max(u, m['open']), r(*m['slide'], qx)), w)
+        cx = here + G['at'][0]
     return [round(cx), round(cy)]
 
 

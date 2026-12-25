@@ -39,11 +39,11 @@ def 画():
         i, j = int(px - X), int(py - Y)
         if 0 <= i < 480 - s and 0 <= j < 270 - s: im[j:j + s, i:i + s] = 掺(im[j:j + s, i:i + s], c, k)
     for p in 印:
-        age = p['t'] / p['more']; w = HALF if age < 命[1] else HALF - 1; k = .34 if age < 命[0] else .24 if age < 命[1] else .13
+        age = p['t'] / p['more']; w = HALF if age < 命[1] else HALF - 1; k = .66 if age < 命[0] else .46 if age < 命[1] else .24
         for i in range(-w, w + 1):
             点(p['x'] + i, p['ys'][i + HALF + 1], 暗, 1, k * (.6 if abs(i) == w else 1))
-            if age < 命[0] and abs(i) < w: 点(p['x'] + i, p['ys'][i + HALF + 1] + 1, 暗, 1, k * .55)
-        if age < 命[0]: 点(p['x'] - w - 1, p['ys'][0] - 1, 雾, 1, .30); 点(p['x'] + w + 1, p['ys'][-1] - 1, 暗, 1, .15)
+            if age < 命[1] and abs(i) < w: 点(p['x'] + i, p['ys'][i + HALF + 1] + 1, 暗, 1, k * .6)
+        if age < 命[0]: 点(p['x'] - w - 1, p['ys'][0], 雾, 1, .35); 点(p['x'] + w + 1, p['ys'][-1], 雾, 1, .35)
     for g in 粒: 点(E.rt(g[0]), E.rt(g[1]) - g[5], g[6], g[5])
     o = E.frame(b, anim); q = np.argwhere(o[..., 3] > 127); jj = q[:, 0] + b.py - 100 + 陷 - Y; ii = q[:, 1] + b.px - 92 - X; ok = (ii >= 0) & (ii < 480) & (jj >= 0) & (jj < 270); im[jj[ok].astype(int), ii[ok].astype(int)] = o[q[ok][:, 0], q[ok][:, 1], :3]
     if 陷:
@@ -93,8 +93,8 @@ pal = im[len(im) // 2].quantize(255); q = [i.quantize(palette=pal, dither=0) for
 for k, i in enumerate(挑):
     i = min(i, len(F) - 1); cx = int(数[i][0] - X); l = max(0, min(390, cx - 45)); c = Image.fromarray(np.clip(F[i], 0, 255).astype(np.uint8)).crop((l, 145, l + 90, 205)).resize((450, 300), 0); W.paste(c, (k % 4 * 455, k // 4 * 305))
 W.save(出 / f'{名}_格.png')
-if 料 == '沙':                                                  # 身后那一串：刚停下、停两秒、快平了
-    W = Image.new('RGB', (1210, 3 * 205), (20, 20, 20)); cx = int(X0 - X)
-    for k, i in enumerate((17, 50, 70)): W.paste(Image.fromarray(np.clip(F[i], 0, 255).astype(np.uint8)).crop((cx - 20, 170, cx + 222, 211)).resize((1210, 205), 0), (0, k * 205))
+if 料 == '沙':                                                  # 身后那一串：正在走、停下、快平了、平了
+    W = Image.new('RGB', (1200, 4 * 205), (20, 20, 20)); 高 = 地(X0 + 70) - Y
+    for k, i in enumerate((19, 30, 50, 70)): W.paste(Image.fromarray(np.clip(F[i], 0, 255).astype(np.uint8)).crop((60, 高 - 14, 210, 高 + 11)).resize((1200, 200), 0), (0, k * 205))
     W.save(出 / f'{名}_脚印.png')
 print(len(F), '格；脚印最多', max(k[1] for k in 数), '沙粒最多', max(k[2] for k in 数), '停住 3 秒以后还有', 数[-1][1:3])

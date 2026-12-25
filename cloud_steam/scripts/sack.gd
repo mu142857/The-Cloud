@@ -234,7 +234,9 @@ func step(dt: float) -> void:
 				_jolt(1.3)
 				v = 0.0
 				_to(TOP)
-				if her == ON and not main.flag(FLAG): main.open_up(FLAG)
+				if her == ON and not main.flag(FLAG):
+					main.open_up(FLAG)
+					main.people.law.let_see(Vector2(-90.0, 0.0), 1.2, 0.6)      # 头一回到顶：让一眼旁边的房顶
 				_say("短木撞上滑轮")
 		TOP:
 			open = move_toward(open, 1.0, dt / float(r.reach))

@@ -1,6 +1,7 @@
 """尺叔（卖布的尺蠖）的半身像 → 云/art/steal/新/cloth_seller/。跟街上的小人是同一位：土黄的光脑壳、两根卷须、一对白眉毛、腮上一块橘红、
 紫披肩、脖子上搭一条软尺。格数、尺寸、眼睛的位置、手的姿势照本2兔那套，画法在 face_kit.py。python3 -B face_chi.py 出"""
 import sys; from face_kit import *; from face_han import POSE, REACH, grid, EYES, EY, TILT, EXPR, LID, JAW
+REACH = REACH[:3]+[(194, ((-11, 18, -4), (-1, 20, -6), (8, 18, -8)))]+REACH[4:]          # 他指头细，往左探要多转几度才挡到原来那么宽
 SKN = ramp(68, .066, [.27, .35, .43, .51, .59, .67, .75, .82, .89], 24); BRN = ramp(46, .056, [.22, .28, .35, .42, .49, .56, .63, .71], 22); PLU = ramp(352, .058, [.20, .25, .31, .37, .43, .50, .57, .65], 24); MUZ = ramp(60, .036, [.36, .45, .54, .63, .71, .78, .85, .90], 14)
 CHK = ramp(46, .090, [.34, .42, .50, .57, .63, .69, .75, .81, .87], 14); WHT = ramp(78, .022, [.48, .57, .66, .75, .83, .90, .95], 14); GLD = ramp(84, .100, [.36, .45, .54, .63, .71, .79, .86], 16); LIN = ramp(70, .034, [.42, .50, .58, .66, .74, .81, .87, .92], 14); RED = ramp(30, .085, [.28, .35, .42, .49, .56, .63, .70], 14)
 RIM = ['#d9a878', '#efca98', '#fbe6bd']; PRM = ['#a86a68', '#cf9484', '#eebf9c']; INK, GAP = '#2a1812', '#1d0f0e'; CLAW = ramp(40, .040, [.16, .21, .27, .34, .44, .58], 16)
@@ -137,7 +138,7 @@ def reach(i):
     deg, fg = REACH[i]; c = Cv(160, 480); K = 2.05; X = 80+(180-deg)*.12
     m, z = c.tube([(83, -40, 27), (79, 40, 26), (83, 120, 27.4), (79, 200, 26), (82, 280, 27.6), (80, 340, 26.6), (80, 376, 20)]); F = [([(80+o*19, 392), (80+o*25, 360+6*np.sin(o*9)), (80+o*24+2, 318+16*np.cos(o*7))], 2.4, 4.4) for o in (-.8, -.4, -.02, .36, .74)]
     F += [([(56, y+8), (68, y-3), (84, y-6), (98, y-15)], 2.8, 4.2) for y in (298, 196, 84)]+[([(106, y-4), (95, y+5), (80, y+9), (70, y+7)], 2.6, 3.8) for y in (252, 146, 34)]
-    cloth(c, m, z, F, tone=.2-np.clip((372-c.V)/150, 0, 1)*1.7, seed=11, rim=PRM); q, y = c.tube([(60, 381, 5), (70, 386, 6), (80, 387.6, 6.2), (90, 386, 6), (100, 381, 5)]); hand(c, X, 399, deg, fg, 1, K, ln=1.12, w=3.3, big=1)
+    cloth(c, m, z, F, tone=.2-np.clip((372-c.V)/150, 0, 1)*1.7, seed=11, rim=PRM); q, y = c.tube([(60, 381, 5), (70, 386, 6), (80, 387.6, 6.2), (90, 386, 6), (100, 381, 5)]); hand(c, X, 397, deg, fg, 1, K, ln=.84, w=4.1, big=1)
     c.paint(q, np.minimum(y, 4)*1.1+sum(c.groove([(80+o*20, 376), (80+o*21, 394)], 1.3, 1.6, n=20) for o in (-.82, -.5, -.1, .3, .72)), PLU, amb=.2, tone=.8, rim=PRM, shade=(-1, 2, 2), edge=1); c.line('59,383 70,388 80,389.6 90,388 101,383', GLD[4], q); c.line('59,384 70,389 80,390.6 90,389 101,384', GLD[2], q); c.rid[476:] = -1; return c
 def sheets():
     return dict(portrait_body=grid([[body(i) for i in range(3)]]), portrait_basket=grid([[basket(i) for i in range(5)]]), portrait_arm=grid([[arm(i) for i in range(16)]]), portrait_head=grid([[head(e, t) for e in EXPR] for t in TILT]), portrait_jaw=grid([[jaw(i, t) for i in range(5)] for t in TILT]), portrait_eyes=eyes(), reach=grid([[reach(i) for i in range(6)]]))

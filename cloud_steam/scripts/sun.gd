@@ -210,7 +210,11 @@ func _body_mat(kind: String, cell: Vector4, room_name := "", o := {}) -> ShaderM
 		_push_to(m, {"cell": cell, "mid_y": cell.w - (float(k["脚"]) - float(k["中"][1])), "head": float(k["头"])})
 		if o.has("painted"): _push_to(m, {"painted": o.painted, "has_painted": true})
 		if o.has("haze"): m.set_shader_parameter("plain_haze", o.haze)
-		if room_name != "": _push_to(m, _room_book(room_name).merged({"indoor": 1.0}))
+		var in_: Dictionary = spec["屋"]["屋里的人"].get(kind, spec["屋"]["屋里的人"]["人"])
+		_push_to(m, {"follow": float(in_["跟墙"]), "lamp_new": _v(in_["晚灯"]), "half_lit": float(in_["半边"]), "shaft_tone": float(in_["柱亮"]), "shaft_mul": _v(in_["柱色"])})
+		if room_name != "":
+			_push_to(m, _room_book(room_name).merged({"indoor": 1.0}))
+			_shaft_on(m, room_name)
 		if k.has("混"): m.set_shader_parameter("haze", Vector4(k["混"][0] / 255.0, k["混"][1] / 255.0, k["混"][2] / 255.0, k["混"][3]))
 		_push()
 	return _mats[key]
@@ -401,20 +405,36 @@ func _room_book(id: String, move := Vector2.ZERO) -> Dictionary:
 	var r: Array = _sheets[_house_key(id)]
 	return {"room": load(house_sheet(id)), "room_box": Vector4(r[0] + move.x, r[1] + move.y, r[2], r[3])}
 
+## 这间的光柱是不是着色器画的。底图没装就全照旧，不会出两道光
+func _walks(id: String) -> bool:
+	return _shafts.has(id) and ResourceLoader.exists(BARE + id.replace("/", "_") + ".png")
+
+## 人身上也要照到这间的光柱。这间没有就清掉
+func _shaft_on(m: ShaderMaterial, id: String) -> void:
+	m.remove_meta("beam")
+	m.set_shader_parameter("beams", 0)
+	if not _walks(id): return
+	m.set_meta("beam", _shafts.find(id))
+	m.set_meta("beam_what", "人")
+
 ## 屋里的画、屋里摆的东西。move：绕圈的副本挪了多远
-## what：「室内」= 整间屋那张，「光」= 小东西照着光的那张，空 = 别的。有「束」的那几间，光柱由着色器照天的早晚画
+## what：「室内」= 整间屋那张，「光」= 小东西照着光的那张，「凳」= 居民坐的小凳，空 = 别的。有「束」的那几间，光柱由着色器照天的早晚画
 func room(s: CanvasItem, id: String, move := Vector2.ZERO, what := "") -> void:
-	var bare_ := BARE + id.replace("/", "_") + ".png"
-	var walks := _shafts.has(id) and ResourceLoader.exists(bare_)          # 底图没装就全照旧，不会出两道光
-	var key := "%s|%s|%s" % [id, move, what if walks else ""]
+	var walks := _walks(id)
+	var key := "%s|%s|%s" % [id, move, what if walks or what in ["凳", "室内"] else ""]
 	if not _rooms.has(key):
 		_rooms[key] = _new(ROOM)
 		_push_to(_rooms[key], _room_book(id, move))
 		_rooms[key].set_shader_parameter("home", home)
+		_rooms[key].set_shader_parameter("stool", what == "凳")
+		if what == "室内" and book["屋"][id].has("外"):
+			var holes := PackedVector4Array()
+			for q: Array in book["屋"][id]["外"]: holes.append(_v(q))
+			_push_to(_rooms[key], {"outs": holes.size(), "out_box": holes})
 		if walks:
 			_rooms[key].set_meta("beam", _shafts.find(id))
 			_rooms[key].set_meta("beam_what", what)
-			if what == "室内": _push_to(_rooms[key], {"no_beam": load(bare_), "shell": true})
+			if what == "室内": _push_to(_rooms[key], {"no_beam": load(BARE + id.replace("/", "_") + ".png"), "shell": true})
 		_push()
 	s.material = _rooms[key]
 
@@ -446,6 +466,8 @@ func enter(s: CanvasItem, id: String, k: float, move := Vector2.ZERO) -> void:
 	if k > 0.0 and s.get_meta("room", "") != id + str(move):
 		s.set_meta("room", id + str(move))
 		_push_to(s.material, _room_book(id, move))
+		_shaft_on(s.material, id)
+		if s.material.has_meta("beam"): _beams(s.material)
 	if k == s.get_meta("indoor", 0.0): return
 	s.set_meta("indoor", k)
 	s.material.set_shader_parameter("indoor", k)
@@ -504,9 +526,9 @@ func _beams(m: ShaderMaterial) -> void:
 	var line := PackedVector4Array()
 	var look := PackedVector4Array()
 	for q: Array in now["束"][i]:
-		var whole := what == "室内"
+		var whole := what != ""          # 小东西那张画的时候已经带着晌午的光，只补光柱挪过来的份
 		line.append(Vector4(q[0], q[1], q[2], q[3]))
-		look.append(Vector4(q[4], q[5], float(q[6]) * (1.0 if whole else 1.0 - near), q[7] if whole else 0.0))
+		look.append(Vector4(q[4], q[5], float(q[6]) * (1.0 if whole else 1.0 - near), q[7] if what == "室内" else 0.0))
 	_push_to(m, {"beams": line.size(), "beam_line": line, "beam_look": look, "daylight": _v(now["柱光"])})
 
 ## 换到 p 那一段，慢慢变过去。hard = true 马上变
@@ -549,11 +571,13 @@ func _push() -> void:
 	for f in [_flat, _flat_in]: if f:
 		f.material.set_shader_parameter("ink", Vector4(ink.x, ink.y, ink.z, float(spec["扁影透"])))
 		f.material.set_shader_parameter("warm", thin)
-	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_sky": _v(now["亮"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"])}
+	var dim: Dictionary = {"dusk": float(now["夜"]), "window_light": float(now["窗光"]), "mul_far": _v(now["屋远"]), "mul_sky": _v(now["亮"]), "mul_out": _v(now["窗外天"]), "mul_lamp": _v(now["屋灯"]), "mul_new": _v(spec["屋"]["新灯"])}
 	for m in _rooms.values():
 		_push_to(m, dim)
 		if m.has_meta("beam"): _beams(m)
-	for m in _mats.values(): _push_to(m, {"dusk": dim.dusk, "window_light": dim.window_light, "lamp_mul": _v(spec["屋"]["人灯"]), "lamp_edge": _rgb(spec["屋"]["人边"])})
+	for m in _mats.values():
+		_push_to(m, {"dusk": dim.dusk, "window_light": dim.window_light, "mul_far": dim.mul_far, "lamp_mul": _v(spec["屋"]["人灯"]), "lamp_edge": _rgb(spec["屋"]["人边"])})
+		if m.has_meta("beam"): _beams(m)
 	for n in _walls.values(): n.material.set_shader_parameter("evening", float(now["夜"]))
 	for b in _on.values(): for n in b.beams: n.material.set_shader_parameter("daylight", _v(now["柱光"]))
 	for r in _dust: _push_to(r.material, {"tint": _rgb(now["尘"]), "tint_lit": _rgb(now["亮尘"])})

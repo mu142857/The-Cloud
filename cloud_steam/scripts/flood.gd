@@ -35,6 +35,7 @@ var washed_n: int = 0
 var _shy: Dictionary = {}               # 哪只螃蟹让她吓着了：第几只 → {t 几秒了, way 往哪边躲}
 var _wag: float = 9.0                   # 细腰的那块石墩给踩了一下，过去几秒
 var _trod: bool = false
+var _proud: float = 0.0                  # 头一回走通，站在东头还等几秒：下一道浪过来的时候镜头回头看一眼
 
 var _near: bool = false
 var _live: bool = false                  # 这会儿路上那道浪是真来了的
@@ -218,6 +219,7 @@ func _physics_process(dt: float) -> void:
 		_track(p, f)
 		if _caught(p, f): _take(p, f)
 	_first(f, dt)
+	_look_back(f, dt)
 	_float_all(u)
 	_sounds(f, u, dt)
 
@@ -256,7 +258,9 @@ func _track(p: CharacterBody2D, f: Vector2) -> void:
 	if absf(f.y - road(f.x)) > 60.0: return
 	var k: int = _on(f.x)
 	if f.x > float(all.stones[-1][1]):
-		if _west and not main.flag(str(all.gone)) and not main.flag(str(all.again.flag)): main.open_up(str(all.again.flag))      # 赶着浪走通了一回
+		if _west and not main.flag(str(all.gone)) and not main.flag(str(all.again.flag)):
+			main.open_up(str(all.again.flag))      # 赶着浪走通了一回
+			_proud = 10.0
 		_side = 4
 		_west = false
 	elif f.x < float(all.stones[1][1]): _west = true
@@ -412,6 +416,15 @@ func _go_on() -> void:
 	_hold = ""
 	_east = false
 	if not main.busy and not main.player.carried: main.player.frozen = false
+
+## 头一回走通：还站在东头的话，下一道浪从脚边过去，镜头跟着往西让一眼，刚走过的那条路全淹了
+func _look_back(f: Vector2, dt: float) -> void:
+	if _proud <= 0.0: return
+	_proud -= dt
+	if f.x < float(all.stones[-1][0]) or f.x > float(all.stones[-1][1]) + 180.0: _proud = 0.0
+	elif _w > -0.1 and _w < 0.8:
+		_proud = 0.0
+		law.let_see(Vector2(-140.0, 0.0), 2.0, 0.6)
 
 ## 镜头往西挪多少（law.gd 每帧问）
 func look() -> Vector2:

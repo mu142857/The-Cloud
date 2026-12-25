@@ -631,6 +631,7 @@ func _dress() -> void:
 
 func _down() -> void:
 	main.open_up(spec.flag)
+	law.let_see(Vector2(120.0 if main.player.position.x - home.x < float(spec.at) else -150.0, 0.0), 2.0)      # 牌坊底下空了，等着的人往里走
 	_gone()
 	stock()
 

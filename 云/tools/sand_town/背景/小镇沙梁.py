@@ -8,12 +8,13 @@ H = Path(__file__).resolve().parent; CLOUD = H.parents[2]; 出 = CLOUD / 'art/sa
 def 圈噪(n, k, seed):
     r = np.random.default_rng(seed); p = r.uniform(-1, 1, k); x = np.arange(n) * k / n; i = x.astype(int); f = x - i; f = f * f * (3 - 2 * f); return p[i % k] * (1 - f) + p[(i + 1) % k] * f
 顶线 = np.round(9 + 6 * 圈噪(宽, 7, 3) + 2.4 * 圈噪(宽, 23, 4) + .9 * 圈噪(宽, 90, 5)).astype(int)      # 梁顶在图里哪一行
+切 = 20                                                                  # 小镇从图里这一行往下不画（一条平的）；梁顶都在它上面，梁身都盖过它
 色 = [(243, 205, 172), (229, 181, 152), (221, 170, 143), (225, 175, 147)]     # 朝光的边、梁身、背阴的几片、往下散
 晚色 = [(234, 160, 126), (219, 131, 98), (211, 126, 93), (215, 129, 96)]    # 傍晚那片沙地上取的
 def 图(色=色, 名='沙梁'):
     a = np.zeros((高, 宽, 4), np.uint8); y = np.arange(高)[:, None]; d = y - 顶线[None]
     def 片(ky, kx, seed): return np.array([圈噪(宽, kx, seed + i // ky) for i in range(高)])
-    底 = 24 + 11 * 圈噪(宽, 9, 11) + 5 * 圈噪(宽, 31, 12)                    # 梁身往下厚薄不一，底下散成几条长条
+    底 = np.maximum(24 + 11 * 圈噪(宽, 9, 11) + 5 * 圈噪(宽, 31, 12), 切 + 2 - 顶线 + 2 * 圈噪(宽, 41, 13))                    # 梁身往下厚薄不一，底下散成几条长条
     身 = (d >= 0) & (d < 底[None]); 散 = (d >= 0) & (d < 底[None] + 20) & (片(4, 17, 40) > .34)
     a[散] = (*色[3], 255); a[身] = (*色[1], 255); a[身 & (d > 3) & (片(3, 21, 80) > .30)] = (*色[2], 255)
     边厚 = np.clip(np.round(1.5 + 1.3 * 圈噪(宽, 29, 21)), 1, 3); a[(d >= 0) & (d < 边厚[None])] = (*色[0], 255)
@@ -34,8 +35,9 @@ def 装(src):
     src = src.replace(b, 'put(t, s, q["at"][0] - dx, q["at"][1] - dy, 梁.露(q, CX, CY, V)); t = 梁.盖(t, q, CX, CY, V, night, _L.get("亮", [1, 1, 1]) if night < 1 else [1, 1, 1])')
     c = 'any(left(q) > 0 for q in V["layers"])'; assert c in src; return src.replace(c, '(any(left(q) > 0 for q in V["layers"]) or 梁.几成(CX, CY, V) < 1)')
 def 露(q, cx, cy, V):
-    k = 几成(cx, cy, V)
-    if q['n'] == '望檐': l = V['leave']['望檐']['x']; s_ = cx - V['ref'][0]; return 0 if cy >= 3105 else 1 - 滑(*l, max(0, s_))
+    k = 几成(cx, cy, V); l = V['leave'][q['with_']]; s_ = cx - V['ref'][0]
+    if q['with_'] == '望檐' and cy >= 3105: return 0
+    if q['with_'] == '望檐' or s_ < 0 and cy < V['leave']['望远']['low']: return 1 - 滑(*l['x'], 0 if s_ < 0 and cy < l.get('low', -1) else abs(s_))       # 站在沟底、坐在吊篮上：和原来一样
     return (0 if k >= 1 else 1) if '烟' not in q['n'] else 1 - 滑(.1, .55, k)       # 烟本来就是淡的，跟着先散
 def 杆(s, q, cx, cy, V):
     """挂大布的四根木杆：不变淡。吊篮快到楼顶那一截（布已经出了画面），左边两根往左、右边两根往右让出去，到楼顶就都在画面外头了"""
@@ -54,8 +56,8 @@ def 盖(t, q, cx, cy, V, night, 亮):
     if q['n'] != '望近': return t
     k = 几成(cx, cy, V); y0 = 梁顶(cx, cy, V)
     if k <= 0 or k >= 1: return t
-    p_ = [np.array(Image.open(出 / f'{n}.png')).astype(float) for n in ('沙梁', '沙梁_傍晚')]; s = np.roll(p_[0] * (1 - night) + p_[1] * night, -(math.floor((cx - V['ref'][0]) * 速[0] + .5) % 宽), 1)[:, :480]; a = np.array(t); 顶 = np.roll(顶线, -(math.floor((cx - V['ref'][0]) * 速[0] + .5) % 宽))[:480]
-    扁 = 1 - .75 * 滑(.6, 1, k); 行 = np.minimum((np.arange(高) / 扁).astype(int), 高 + 1); yy = np.arange(270)[:, None]; a[yy >= y0 + np.floor(顶 * 扁)[None]] = 0          # 到了远处就压扁，贴上地平线
+    p_ = [np.array(Image.open(出 / f'{n}.png')).astype(float) for n in ('沙梁', '沙梁_傍晚')]; s = np.roll(p_[0] * (1 - night) + p_[1] * night, -(math.floor((cx - V['ref'][0]) * 速[0] + .5) % 宽), 1)[:, :480]; a = np.array(t)
+    扁 = 1 - .75 * 滑(.6, 1, k); 行 = np.minimum((np.arange(高) / 扁).astype(int), 高 + 1); a[max(0, y0 + round(切 * 扁)):] = 0   # 到了远处就压扁，贴上地平线
     for r in range(高):
         if 行[r] < 高 and 0 <= y0 + r < 270:
             c = s[行[r]].astype(float); z = c[:, 3] > 0
@@ -66,7 +68,7 @@ if __name__ == '__main__':
     if sys.argv[1] == '图': 图(); 图(晚色, '沙梁_傍晚'); sys.exit()
     出图, *余 = sys.argv[2:]; 出图 = str(Path(出图).resolve()); 段 = next((x for x in 余 if x in ('noon', 'evening', 'morning')), 'noon'); 横 = '横' in 余; 筐 = '筐' in 余; 原 = '原' in 余
     sys.path.insert(0, str(H.parent / '把关')); sys.argv = ['x']; import 上下走 as U; L, M = U.L, U.M; V, P, G = M.book(); 自 = sys.modules['__main__']; 文 = M.R / 'tools/lianggou_look.py'; 码 = compile(文.read_text() if 原 else 装(文.read_text()), str(文), 'exec')
-    路 = [(8099, -262 + 16 * i) for i in range(12)] if 筐 else [(8080, -88), (8130, -88)] + [(8154 + 34 * i, round(-88 + 34 * i * 238 / 374)) for i in range(10)] if 横 else [(7958, -88 + 17 * i) for i in range(12)]
+    路 = [(8099, -262 + 16 * i) for i in range(12)] if 筐 else [(5440 + 2170 + 26 * i, 2262 - 3445) for i in range(12)] if '沟底' in 余 else [(8080, -88), (8130, -88)] + [(8154 + 34 * i, round(-88 + 34 * i * 238 / 374)) for i in range(10)] if 横 else [(7958, -88 + 17 * i) for i in range(12)]
     if '半' in 余: 路 = 路[::2]
     W = Image.new('RGB', (4 * 484, (len(路) + 3) // 4 * 274))
     for i, (fx, fy) in enumerate(路):

@@ -290,7 +290,7 @@ def wides(im, slots, open_):
         put(im, t, round(x) - X0, y - Y0, w.get("add"))
 
 
-LIT = {}                                                                       # 打通了才照得下来的光（深井）：名字 → 亮不亮。不写的照 --通
+LIT = {f"here_{n}": True for n in ("greens_seller", "jar_seller", "cloth_seller")}                                                                       # 打通了才照得下来的光（深井）：名字 → 亮不亮。不写的照 --通
 LOCK = {}                                                                      # 堵着的路放到第几拍：名字 → data/locks/ 那份的 frames 编号。不写的照 --通（有 = 打通以后，没有 = 堵着）
 def locks(im, z):
     """堵着的九处（opens.gd 画的），只有新画面有。LOCK 里还能写 "名字/旁边那件"（in / gone 那几段的编号）"""

@@ -7,6 +7,11 @@ render_mode unshaded;
 #include "res://scripts/sun_house.gdshaderinc"
 uniform float indoor = 0.0;
 uniform vec3 lamp_mul; uniform vec3 lamp_edge;
+uniform vec3 mul_far = vec3(1.0);             // 没灯的地方墙乘多少
+uniform float follow = 0.0;                   // 人跟着墙暗几成
+uniform vec3 lamp_new = vec3(1.0);            // 傍晚刚点上的灯底下乘什么
+uniform float half_lit = 0.0;                 // 朝灯、朝窗那半边身子多亮，另半边少多亮
+uniform float shaft_tone = 1.0; uniform vec3 shaft_mul = vec3(1.0);      // 站在光柱里
 uniform vec4 cell;                            // 画布宽、高，脚底在哪
 uniform float mid_y = 38.0;
 uniform float head = 34.0;
@@ -88,10 +93,16 @@ void fragment() {
 		float b = bright(p);
 		vec3 r = room_at(p);
 		float warm = max(r.x, r.y * dusk);
-		vec3 d = to_rgb(mix(tone(lab, dull * vec4(face ? 1.0 : 0.86, 1.0, 1.0, 1.0), dull_tint), tone(lab, sunny, sunny_tint) + vec3(0.0, 0.016, 0.026) * warm, floor(b * 6.0 + 0.5) / 6.0)) * mix(vec3(1.0), lamp_mul, warm);      // 灯底下和居民一样偏暖，不然帽子发蓝像贴上去的
+		float fresh = max(r.y * dusk - r.x, 0.0);
+		float lean = clamp((bright(feet + vec2(22.0, -30.0)) - bright(feet - vec2(22.0, 30.0))) * 2.5, -1.0, 1.0);
+		float v = clamp(b + half_lit * lean * clamp((p.x - feet.x) / 12.0, -1.0, 1.0) * min(b * 2.5, 1.0), 0.0, 1.0);
+		vec3 d = to_rgb(mix(tone(lab, dull * vec4(face ? 1.0 : 0.86, 1.0, 1.0, 1.0), dull_tint), tone(lab, sunny, sunny_tint) + vec3(0.0, 0.016, 0.026) * warm, floor(v * 6.0 + 0.5) / 6.0)) * (vec3(1.0) + (mul_far - 1.0) * follow * (1.0 - warm)) * mix(vec3(1.0), lamp_mul, warm - fresh) * mix(vec3(1.0), lamp_new, fresh);      // 灯底下和居民一样偏暖，不然帽子发蓝像贴上去的
 		float side = bright(p + vec2(9.0, 0.0)) - bright(p - vec2(9.0, 0.0));
 		bool e = side > 0.01 && texture(TEXTURE, UV + vec2(px.x, 0.0)).a < 0.3 || side < -0.01 && texture(TEXTURE, UV - vec2(px.x, 0.0)).a < 0.3 || top && up > head;
 		if (e && b > 0.25 && up > 8.0) d = mix(d, lamp_edge, 0.75 * min(b * 1.3, 1.0));
+		float s = shaft_at(p);
+		d = mix(d, to_rgb(tone(lab, beam * vec4(shaft_tone, 1.0, 1.0, 1.0), beam_tint)) * daylight * shaft_mul, s);
+		if (top && s > 0.2) d = mix(d, up > head ? edge_top : edge, 0.8 * s);
 		c.rgb = mix(c.rgb, d, indoor);
 	}
 	if (covered < 1.0) c.rgb = mix(mix(raw, plain_haze.rgb, plain_haze.a) * plain_at(p), c.rgb, covered);

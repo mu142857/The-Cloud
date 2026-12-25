@@ -32,6 +32,7 @@ signal changed                       # 包、钱、谁的摊子上少了什么�
 signal full                          # 装不下，整个退回去了。coat.gd 听见就让主角拉开大衣看一眼、摇摇头
 
 const DATA := "res://data/economy.json"
+const LATE_MOST := 2                  # 同一个早上最多几家不出摊
 
 var data: Dictionary
 var s: Dictionary        # 全部状态，只有字典、数组、整数、字符串，可以直接存
@@ -95,9 +96,12 @@ func restyle(pl: String, people: Dictionary) -> void:
 ## 数据里 once 列着的不补：全星球就那么几件，拿走就没了。只能偷的（carries）也不动。收过几件（bought）清掉，第二天他接着收
 func restock() -> void:
 	var once: Array = planet().get("once", [])
+	var off: Array = planet().get("people", {}).keys().filter(func(q): return int(has(q).get("dry", 0)) > 0 and has(q).stock.is_empty())
+	off.sort_custom(func(a, b): return int(has(a).dry) < int(has(b).dry))
+	off = off.slice(0, LATE_MOST)                     # 三家都偷空了，最后那家照样来，免得早上整条街没人
 	for pid in planet().get("people", {}):
 		var him: Dictionary = has(pid)
-		var dry: bool = him.get("dry", false) and him.stock.is_empty()
+		var dry: bool = pid in off
 		him.erase("dry")
 		him.erase("late")
 		if dry:                                       # 昨天被她偷光了：早上不出摊，货等他来了再补
@@ -117,9 +121,12 @@ func _fill(pid: String, once: Array) -> void:
 			if not id in once: now[id] = maxi(int(now.get(id, 0)), int(full[id]))
 
 
-## 货被她偷光了，记一笔：明天早上他不出摊，晌午才来（law.gd 的 _late）。花钱买光的不记
+## 货被她偷光了，记一笔（dry = 当天第几个偷空的）：明天早上他不出摊，晌午才来（law.gd 的 _late）。花钱买光的不记
 func emptied(pid: String) -> void:
-	if has(pid).stock.is_empty(): has(pid)["dry"] = true
+	if not has(pid).stock.is_empty(): return
+	var n := 0
+	for q in planet().get("people", {}): n = maxi(n, int(has(q).get("dry", 0)))
+	has(pid)["dry"] = n + 1
 
 ## 今天还没来的
 func late(pid: String) -> bool:

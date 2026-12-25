@@ -7,15 +7,15 @@ uniform vec3 mul_far = vec3(1.0);             // 没灯的地方乘什么
 uniform vec3 mul_lamp = vec3(1.0);            // 一直亮着的灯底下乘什么
 uniform vec3 mul_new = vec3(1.0);             // 刚点上的灯底下乘什么
 uniform vec3 mul_sky = vec3(1.0);             // 窗外的天、地上晒着的那块：跟外面一个颜色
-// 光柱从画里拿掉了的几间（taowa.json「束」）：由这里照天的早晚画，起落点跟着走。no_beam = 没有光柱的那张，A：255 墙，250 东西，245 窗洞，240 画着光斑
+// 有光柱的那几间（sun_house.gdshaderinc 的 beams）。no_beam = 没有光柱的那张，A：255 墙，250 东西，245 窗洞，240 画着光斑
 uniform sampler2D no_beam : filter_nearest;
 uniform bool shell = false;                    // 整间屋那张（用 no_beam 的底），不是屋里摆的小东西
 uniform float shown = 1.0;                    // 「照着光」那张盖着几成：光柱挪走了就退掉
 uniform vec3 slip = vec3(0.0, 1.0, 0.0);      // 地上的光斑：往右挪几格、拉长几倍、从哪儿往外拉。(0, 1, _) = 原来那样
-uniform int beams = 0;
-uniform vec4 beam_line[3];                    // 起 x、起 y、落 x、落 y，屋子自己图里的坐标
-uniform vec4 beam_look[3];                    // 起宽（负 = 从侧墙的窗横着进来）、落宽、多亮（负 = 从楼板缝漏下来，断成三条）、落地光斑半宽
-uniform vec3 daylight = vec3(1.0);            // 太阳光这会儿的颜色
+uniform vec3 mul_out = vec3(1.0);             // 窗外、门外、屋顶洞外的天：跟街上这会儿的天一起暗。地上晒着的光斑还是 mul_sky
+uniform int outs = 0;
+uniform vec4 out_box[6];                      // 窗框、门框的左上右下，屋子自己图里的坐标（taowa.json「外」）
+uniform bool stool = false;                    // 居民坐的小凳：平色画的，再亮也不是窗外的天
 varying vec2 at;
 varying vec4 tint;
 
@@ -91,10 +91,14 @@ void fragment() {
 	}
 	vec3 r = room_at(floor(at));
 	vec3 m = mix(mul_far, mul_lamp, floor(r.x * 6.0 + 0.5) / 6.0);
-	vec3 hot = mix(mul_new, mul_sky, smoothstep(0.32, 0.56, dot(c.rgb, vec3(0.3333))));      // 本来就亮的（帘子、窗、晒着的床）灯再照也只跟着天变暖，乘两倍会烧成一片白
+	vec3 hot = mix(mul_new, mul_sky, stool ? 0.0 : smoothstep(0.32, 0.56, dot(c.rgb, vec3(0.3333))));      // 本来就亮的（帘子、窗、晒着的床）灯再照也只跟着天变暖，乘两倍会烧成一片白
 	m = mix(m, hot, floor(r.y * 6.0 + 0.5) / 6.0 * dusk);
 	float sky = floor(smoothstep(0.54, 0.7, c.g) * 4.0 + 0.5) / 4.0 * (1.0 - clamp(r.x * 2.0, 0.0, 1.0));      // 一直亮着的灯照着的不算
-	m = mix(m, mul_sky, sky);
+	if (!stool) m = mix(m, mul_sky, sky);
+	float far_ = kind == 2 ? 1.0 : 0.0;
+	vec2 spot = floor(at) - room_box.xy - vec2(30.0);
+	for (int i = 0; i < outs; i++) if (spot.x >= out_box[i].x && spot.y >= out_box[i].y && spot.x < out_box[i].z && spot.y < out_box[i].w) far_ = floor(smoothstep(0.30, 0.42, c.g) * 4.0 + 0.5) / 4.0;
+	m = mix(m, mul_out, far_);
 	vec3 o = max(c.rgb * m, min(c.rgb, vec3(0.16, 0.065, 0.055)));               // 压暗也只到深暖褐，原来画得更黑的洞照原样
 	if (beams > 0) o = shafts(o, floor(at) - room_box.xy - vec2(30.0), kind);
 	COLOR = vec4(clamp(o, 0.0, 1.0), c.a * shown) * tint;

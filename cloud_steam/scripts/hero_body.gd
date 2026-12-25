@@ -80,6 +80,7 @@ var sit := 0.0
 var hat := 0.0
 var hat_x := 0.0
 var hem_x := 0.0
+var wind := 0.0                      # 她身上的风，往右为正，1 = 一阵大的。look_hero 每帧给，屋里是 0
 var lean := 0.0
 var puff := 0.0
 var breath := 0.0
@@ -400,8 +401,8 @@ func _cloth(dt: float, n: int) -> void:
 	_bob_v += (-bob * 210.0 - _bob_v * 15.0) * dt
 	_low = 7.0 * smoothstep(0.0, 1.0, brace)                 # 绳子在晃：整个身子往绳子上坐
 	bob = clampf(bob + _bob_v * dt, -1.0, 2.0) + _low
-	var rest := -vel * 0.016 + sin(clock * 1.3) * 0.7 + clampf(_incl * vel * 0.05, 0.0, 4.2) * facing
-	_hem_v += ((rest - hem_x) * 95.0 - _hem_v * 8.0) * dt
+	var rest := -vel * 0.016 + sin(clock * 1.3) * 0.7 + clampf(_incl * vel * 0.05, 0.0, 4.2) * facing + wind * 1.6
+	_hem_v += ((rest - hem_x) * 95.0 - _hem_v * lerpf(3.2, 8.0, clampf(absf(vel) / 40.0, 0.0, 1.0))) * dt      # 停下来以后多荡两下才停
 	hem_x = clampf(hem_x + _hem_v * dt, -4.0, 4.0)
 	var want := Vector2.ZERO
 	for l in legs:

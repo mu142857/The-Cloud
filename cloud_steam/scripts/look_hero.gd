@@ -185,6 +185,15 @@ var _ride_now := [-1, -1, -1]
 var _ride_flip := false
 var _behind := Sprite2D.new()       # 袋子后头的触手，低两层
 var _lash := Sprite2D.new()         # 躲在绳子上：变成的东西后头，还绕着绳子的那四条
+var _airy := 1.0                    # 她站的地方风多大：0 屋里和地底下，1 街上，2 风口（WINDY）
+var _airy_now := 1.0                 # 进屋出屋慢慢变
+var _tag_x := 0.0                    # 帽檐上的小牌子荡到哪、多快
+var _tag_v := 0.0
+var _neck_x := 0.0                   # 远处那片领子，同上
+var _neck_v := 0.0
+var _vel_was := 0.0
+var _flick := 1.0
+var _loose := Vector3.ZERO           # 这 0.1 秒画的：衣摆、牌子、领子
 var _tilt := 0                      # 走绳子：胳膊这 0.1 秒歪到第几格，-2～2
 var _ahead := Sprite2D.new()        # 搭在筐外头的触手和手，高两层
 var _t := 0.0                       # 躲：这一段放了多久
@@ -554,7 +563,46 @@ func _flat(at: Vector2, half: int) -> void:
 	b.ground.fill(INF)
 	for i in range(HALF - half, HALF + half + 1): b.ground[i] = roundf(at.y) + 1.0
 
+## 风口：坡顶、桥上。哪一块地图、块里的哪个框。屋里和地底下不用写，自己认
+const WINDY := {"sand_yaopo": [Rect2(900, 300, 440, 180)], "sand_zhenxi": [Rect2(1480, 100, 488, 330)], "sand_lg_kou": [Rect2(40, 360, 1580, 90), Rect2(300, 770, 1080, 90)]}
+
+func _how_airy(at: Vector2) -> float:
+	var a: Node2D = player.area
+	if a.town and a.town.indoors(player.feet()): return 0.0
+	var air: Node = a.main.air if a.main else null
+	if air and air.under(at - air.home) > 0.5: return 0.0
+	for q in a.book.blocks:
+		if WINDY.has(q.id) and q.rect.has_point(at):
+			for r: Rect2 in WINDY[q.id]: if r.has_point(at - q.rect.position): return 2.0
+	return 1.0
+
+## 和草、布同一阵风（touch.gd 的 wind()）
+func _gust_at(at: Vector2) -> float:
+	var all: Array = player.area.touches
+	if all.is_empty(): return 0.0
+	var t: Node2D = all[0]
+	for q: Node2D in all: if absf(q.position.x - at.x) < absf(t.position.x - at.x) and q.position.x <= at.x: t = q
+	return t.wind(at.x - t.position.x)
+
+## 衣摆、小牌子、领子：风吹、走起来往后拖、停下来往前荡。每帧算，0.1 秒才换一次画
+func _breeze(dt: float, at: Vector2) -> void:
+	if _tick % 6 == 0: _airy = _how_airy(at)
+	_airy_now = move_toward(_airy_now, _airy, dt * 2.5)
+	var gale := maxf(_airy_now - 1.0, 0.0)
+	b.wind = _gust_at(at) * (0.6 * minf(_airy_now, 1.0) + 0.5 * gale) + gale * (0.45 + 0.2 * sin(_t * 9.0))
+	var jolt := clampf(b.vel - _vel_was, -60.0, 60.0)
+	if absf(b.vel) < absf(_vel_was): b._hem_v -= jolt * 0.24      # 人停了，衣摆还往前荡，来回两下
+	_vel_was = b.vel
+	for q in b.landed:
+		_tag_v += _flick * 7.0
+		_flick = -_flick
+	_tag_v += ((b.wind * 1.4 - clampf(b.vel * 0.01, -1.2, 1.2) + sin(b.clock * 1.1) * 0.6 - _tag_x) * 170.0 - _tag_v * 2.6) * dt - jolt * 0.2
+	_tag_x = clampf(_tag_x + _tag_v * dt, -2.4, 2.4)
+	_neck_v += ((b.wind * 1.2 - _neck_x) * 260.0 - _neck_v * 7.0) * dt - jolt * 0.35
+	_neck_x = clampf(_neck_x + _neck_v * dt, -1.4, 2.4)
+
 func _free(dt: float, at: Vector2) -> void:
+	_breeze(dt, at)
 	_inward = move_toward(_inward, clampf(at.x, _ends.x + 23.0, _ends.y - 25.0) - at.x if b.flat > 0.0 and _ends.x + 48.0 < _ends.y else 0.0, 48.0 * dt)
 	at.x += _inward
 	_working()
@@ -1604,6 +1652,7 @@ func risen(high: float) -> bool:
 func _put(c: ColorRect, d: Dictionary) -> void:
 	if c == _front: _front_new = true
 	if c == _coat and d.has("cell"):
+		if not d.has("tag"): d.merge({"tag": Vector3.ZERO, "collar": 0.0})      # 别的姿势照原图
 		_cell_now = d["cell"]
 		_place_now = d["place"]
 	for k: String in d: c.material.set_shader_parameter(k, d[k])
@@ -1745,6 +1794,7 @@ func _show_low(at: Vector2, left: int, n: int, wide: float, ahead: float) -> voi
 
 func _show_coat(x: float, left: int) -> void:
 	_anim += get_physics_process_delta_time()
+	if int(_anim / MS) != int((_anim - get_physics_process_delta_time()) / MS): _loose = Vector3(b.hem_x, roundf(_tag_x), _neck_x)
 	var i := int(_anim / 0.2)
 	var fr := 6 if i % 19 == 18 else i % 6
 	if b.mode == "air": fr = 7 if b.puff > 0.5 else 0
@@ -1761,7 +1811,7 @@ func _show_coat(x: float, left: int) -> void:
 	if b.roped(b.pos.x) and b.mode == "ground":              # 走绳子：胳膊张开找平衡；绳子在晃就蹲低
 		if int(_anim / MS) != int((_anim - get_physics_process_delta_time()) / MS): _tilt = roundi(b.tilt * 2.0)
 		cell = Vector2(5 + _tilt, 6) if b.brace < 0.5 else Vector2(9 + roundi(sin(_anim * 9.0)), 6)
-	_put(_coat, {"place": Vector3(x, 30.0 + roundf(b.bob), left), "cell": cell, "bend": 0.0, "sway": b.hem_x * f, "push": b.push if f > 0.0 else Vector2(b.push.y, b.push.x),
+	_put(_coat, {"place": Vector3(x, 30.0 + roundf(b.bob), left), "cell": cell, "bend": 0.0, "sway": _loose.x * f, "collar": roundf(_loose.z * f), "tag": Vector3.ZERO if cell.y == 6.0 else Vector3(roundf(b.hat_x * f) + _loose.y * f, roundf(b.hat), signf(_loose.y * f) if absf(_loose.y) > 1.0 else 0.0), "push": b.push if f > 0.0 else Vector2(b.push.y, b.push.x),
 		"puff": 0.0 if b.puff <= 0.3 else 1.0 if b.puff <= 0.7 else 2.0, "lean": roundf(b.lean * f), "sit": float(maxi(sit, 0)), "hat": Vector2(roundf(b.hat_x * f), roundf(b.hat)), "fold": rows})
 
 ## 被抓着：大衣翻上去的那几格（第 5 行）。帽子有手按着，不自己晃

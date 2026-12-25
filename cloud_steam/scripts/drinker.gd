@@ -289,9 +289,10 @@ func _nap_cell() -> int:
 
 ## 走近了镜头往它那边挪，看得见整个肚子
 func look() -> Vector2:
-	if gone and _end > 8.0: return Vector2.ZERO
+	if gone and _end > 9.0: return Vector2.ZERO
 	var at: Vector2 = main.player.position - home
-	return Vector2(115, 0) * smoothstep(4160.0, 4330.0, at.x) * (1.0 - smoothstep(4500.0, 4700.0, at.x)) * smoothstep(-1700.0, -1600.0, at.y) * (1.0 - smoothstep(-1440.0, -1400.0, at.y))
+	var over: float = smoothstep(float(all.end.pop), float(all.end.flat) + 0.2, _end) if main.player.axis() == 0 else 0.0      # 瘫下去的时候再往东让一点，看得见对面的坑沿
+	return Vector2(115.0 + 60.0 * over, 0) * (1.0 - smoothstep(6.6, 9.0, _end)) * smoothstep(4160.0, 4330.0, at.x) * (1.0 - smoothstep(4500.0, 4700.0, at.x)) * smoothstep(-1700.0, -1600.0, at.y) * (1.0 - smoothstep(-1440.0, -1400.0, at.y))
 
 func _near() -> bool:
 	var at: Vector2 = main.player.position - home

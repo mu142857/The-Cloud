@@ -30,6 +30,8 @@ MOVES = SRC / "踩上去会动"                                       # 吊桥�
 
 
 def pic(p, semi=False):
+    if (new := SRC / "重复的" / p).exists():                       # 重复的石头、叶子打散了的（sand-key）：照抠好的那张改的，最先读它
+        im = Image.open(new).convert("RGBA"); assert semi or set(im.getchannel("A").tobytes()) <= {0, 255}, f"{p} 有半透明的像素"; return im
     cut = MOVES / "抠好的" / str(p).replace("/", "_")
     src = REDO / p if (REDO / p).exists() else SRC / p
     kept = moved.held(src)                                        # 还没审过的，用 tools/先不换/ 里那版

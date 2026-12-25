@@ -95,6 +95,7 @@ var _flags: Array = []               # 旗杆落地的地方
 var _flying: Array = []              # 正在飞的小东西 {tex, from, to, t, sec}
 var _cam_to := Vector2.ZERO
 var _cam_v := Vector2.ZERO
+var _new_road := {}                  # 刚打通一处，镜头正让一眼：{off 挪几像素, sec 停几秒, wait 还肯等她几秒, t, k 让了几成}
 
 # ================================================================ 时间表
 ## 一组人的时间表：一段一段，走完从头再来。所有人都是「现在第几秒」的函数，没有别的状态
@@ -567,6 +568,27 @@ func turn_over() -> bool:
 		else: stalls.append(s)
 	return left
 
+## 打通了：镜头平着滑过去 off 那么远，停 sec 秒，再滑回来。等她站定了才让（最多等 wait 秒，一直在走就算了）；让着的时候她一按方向、跳、躲，马上还给她
+func let_see(off: Vector2, sec: float, wait := 2.5) -> void:
+	_new_road = {"off": off, "sec": sec, "wait": wait, "t": 0.0, "k": 0.0}
+
+func _seeing(dt: float) -> Vector2:
+	if main.fade.modulate.a > 0.9: _new_road = {}          # 黑场了，换地方了
+	if _new_road.is_empty(): return Vector2.ZERO
+	var p: CharacterBody2D = main.player
+	var idle: bool = p.axis() == 0 and not p._held("jump") and not p._held("hide") and carrying == null and _cam_to == Vector2.ZERO
+	if float(_new_road.t) <= 0.0 and not idle:
+		_new_road.wait -= dt
+		if float(_new_road.wait) <= 0.0: _new_road = {}
+		return Vector2.ZERO
+	if not idle: _new_road.t = maxf(float(_new_road.t), 0.8 + float(_new_road.sec))
+	_new_road.t += dt
+	var there: bool = float(_new_road.t) < 0.8 + float(_new_road.sec)
+	_new_road.k = move_toward(float(_new_road.k), 1.0 if there else 0.0, dt / (0.8 if there or idle else 0.45))
+	var out: Vector2 = Vector2(_new_road.off) * smoothstep(0.0, 1.0, float(_new_road.k))
+	if not there and float(_new_road.k) <= 0.0: _new_road = {}
+	return out
+
 ## 警察上场：认自己的组
 func join(o: Node2D, spec: Dictionary) -> void:
 	var g := str(spec.group)
@@ -616,6 +638,7 @@ func _physics_process(dt: float) -> void:
 	if is_instance_valid(big_ear): side += big_ear.look()      # 站在水帘台上，抬一点看得见喇叭朝哪边
 	if is_instance_valid(flood): side += flood.look()          # 头一次从水窖后门到渠尾，往西看一回浪
 	if is_instance_valid(tether): side += tether.look()        # 拽了布包，飞碟在远处没看见：往它那边偏一点
+	side += _seeing(dt)
 	_cam_v += ((_cam_to + Vector2(0, -up) + side - cam_off) * 36.0 - _cam_v * 12.0) * dt
 	cam_off += _cam_v * dt
 	for f in _flying: f.t += dt
@@ -1114,6 +1137,17 @@ func _lamp(feet: Vector2) -> Node2D:
 	for d: Variant in drones: if is_instance_valid(d) and d.nears(feet): return d
 	return null
 
+## 灯还远，可是正往她这边来：拉链刚拉开就得抽手，先不开包（pickings.json 的 lamp.open）。返回那只飞碟
+func lamp_soon() -> Node2D:
+	if not is_instance_valid(pickings) or not pickings.ten(): return null
+	for d: Variant in drones: if is_instance_valid(d) and d.comes(main.player.feet(), float(pickings.all.lamp.open)): return d
+	return null
+
+## 她抬头看它一眼
+func glance(d: Node2D) -> void:
+	_startled = d
+	_startle = 0.9
+
 ## 睡过一觉以后，偷过的摊子在哪（世界 x，她站的地方）。飞碟飞过去还要回头看一眼
 func marked() -> Array[float]:
 	var out: Array[float] = []
@@ -1199,10 +1233,12 @@ func closing() -> void:
 func _end_steal() -> void:
 	var got: bool = not game._took.is_empty()
 	var who: String = game.owner_id
+	var took: Array = game._took.duplicate()
+	var hands: int = game._touched
 	if main.newlook and game._end == "seen" and is_instance_valid(pickings): truce = maxf(truce, float(pickings.all.lamp.calm))      # 给灯赶回街上：先不看她，来得及变样子
 	game.queue_free()
 	game = null
-	if got and is_instance_valid(pickings): pickings.robbed(who)
+	if is_instance_valid(pickings) and (got or main.newlook and hands > 0): pickings.robbed(who, took, hands)
 	_leave_stall()
 
 ## 偷的时候街上照样有警察：往这边走近了摊主先看见，会嘀咕一句；真看见她了就吹哨，手只能马上抽出来

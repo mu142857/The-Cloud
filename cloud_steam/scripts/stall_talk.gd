@@ -126,6 +126,10 @@ func choose(i: int) -> void:
 		"give": _give()
 		"duck": law.main.player.duck = not law.main.player.duck
 		"steal":
+			var lamp: Node2D = law.lamp_soon()
+			if lamp != null:                          # 灯快到了：他提一句，她抬头看，菜单还在
+				law.glance(lamp)
+				return _say("lamp")
 			law.cue = law.pickings.sight(stall.owner) if is_instance_valid(law.pickings) else "plain"
 			law.edge = law.pickings.chance(stall.owner) if is_instance_valid(law.pickings) else 0.75          # 他这会儿看不看得见，就看这一下
 			_to("go")

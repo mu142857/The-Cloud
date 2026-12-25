@@ -568,6 +568,8 @@ func _down() -> void:
 	_drone.led = null
 	_drone.queue_free()                                              # 残骸这一帧接上
 	main.open_up(str(spec.flag))
+	_ox_t = -0.25                                                    # 牛吓一跳，甩一下头
+	law.let_see(Vector2(110.0, 0.0), 1.6)                            # 板子落平，过了沟就是去集市的路
 
 # ================================================================ 路过那头牛
 ## 飞到牛头上放下钩子，咬住往前走，走不动，松开。只动机身和钩子，灯在地上照旧走，规矩的数不变
@@ -756,7 +758,7 @@ func _draw_ox() -> void:
 		var up: Array = q["被钩"]
 		var j: int = int(_ox * (up.size() - 1))
 		col = int(up[j if j < up.size() - 1 else up.size() - 1 - int(_clock / 0.1) % 2])
-	elif int(_ox_t / 0.1) < (q["松开"] as Array).size(): col = int(q["松开"][int(_ox_t / 0.1)])
+	elif _ox_t >= 0.0 and int(_ox_t / 0.1) < (q["松开"] as Array).size(): col = int(q["松开"][int(_ox_t / 0.1)])
 	_cel(_back, "牛", col, area.v(spec.ox))
 	_rope(area.v(spec.stake) + Vector2(0, -12), area.v(spec.ox) + area.v(q["缰"][col]) - area.v(q["脚"]), 0.0 if _ox > 0.0 else 7.0)
 

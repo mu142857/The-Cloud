@@ -16,6 +16,8 @@ var _bodies: Array[Sprite2D] = []     # 屋里不会亮的（灯身）：用屋�
 var _round: Array[Sprite2D] = []      # 画里本来就吊着、会晃的圆灯：点亮的那片一行一行跟着 hang.gd 挪，光跟着灯心挪
 var _glows: Array[Sprite2D] = []
 var _swing := []                      # {lamp, face 一行一行画的那层, thing, i 第几件, from 灯顶是那件的第几行, glow, x 光原来在哪}
+const DAWN := "res://art/newlook/lianggou_dawn/"      # 凉沟三家屋里早上那张（光斜的角度不一样），盖在 室内.png 上。云/tools/sand_town/街影/凉沟早上.py 出的
+var _rooms := {"sand_lg_kou/cong": "屋_cong", "sand_lg_yao/jie": "屋_jie", "sand_lg_yao/lao": "屋_lao"}
 var _dusk := []                        # 傍晚才点的：{node, cells, sec, at 天黑到几成点上, from 从第几格起}
 var _old := []                         # 平时就有的烟：{w = stream.gd 的那一条, k = 往回扳多少, rect, lit}
 
@@ -69,6 +71,23 @@ func _hang(dir: String, tier: Dictionary) -> void:
 			continue
 		_all.append({"node": s, "rect": Rect2(position + s.position, Vector2(s.texture.get_width() / float(q["格"]), s.texture.get_height())), "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "lit": _now()})
 
+## 早上那张挂在那间的 室内 底下：露不露、乘什么颜色都跟着它，它卸了也跟着卸。变天的时候慢慢淡
+func _dawn(k: float) -> void:
+	for id: String in _rooms:
+		var h: Dictionary = area.town.houses.get(id, {})
+		if h.is_empty() or not is_instance_valid(h.room): continue
+		var s: Sprite2D = h.room.get_node_or_null("Dawn")
+		if s == null:
+			if k <= 0.0 or h.open <= 0.0 or not ResourceLoader.exists(DAWN + str(_rooms[id]) + ".png"): continue
+			s = Sprite2D.new()
+			s.name = "Dawn"
+			s.texture = load(DAWN + str(_rooms[id]) + ".png")
+			s.centered = false
+			s.use_parent_material = true
+			h.room.add_child(s)
+		s.visible = k > 0.0
+		s.self_modulate.a = k
+
 ## 每只圆灯是 hang.gd 里哪一件
 func _tie() -> void:
 	for s in _round:
@@ -112,6 +131,7 @@ func _process(_dt: float) -> void:
 		q.was = rows.duplicate()
 		q.face.queue_redraw()
 		if q.glow: q.glow.position.x = q.x + rows[mini(q.from + 6, rows.size() - 1)]
+	_dawn(main.air.dawn() if main.air and main.day.on else 0.0)
 	var night: float = main.air.dusk() if main.air else 0.0
 	for q: Dictionary in _dusk:
 		q.node.visible = night >= q.at

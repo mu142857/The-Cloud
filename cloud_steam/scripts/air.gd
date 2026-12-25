@@ -230,6 +230,10 @@ func _came(n: Node) -> void:
 					o.painted = look._spr.texture
 					look._spr.texture = bare
 				sun.wear(look._spr, "人", o)
+			if n.get("_seat") is Node2D:       # 坐着的人自己带的小凳，也跟着屋里、街上的光
+				if house != "": sun.room(n._seat, house, Vector2.ZERO, "凳")
+				elif not (town and z == int(town.Z.in_folk)): n._seat.material = sun.prop(0.0)
+				else: n._seat.material = mats.indoor
 		_hang(look, mats.indoor if town and z == int(town.Z.in_folk) else mats.body)
 		return
 	if sun and n.has_meta("house") and sun.has_house(n.get_meta("house")):      # 屋里会动的梯子（area.gd 的 _build_hang）：和「室内」那张一样的光
@@ -470,6 +474,10 @@ func turning() -> bool:
 ## 傍晚变到第几成：0 白天，1 全变过去了
 func dusk() -> float:
 	return lerpf(float(_from == "evening"), float(_to == "evening"), _mixed())
+
+## 早上还剩几成：1 早上，0 别的时候
+func dawn() -> float:
+	return lerpf(float(_from == "morning"), float(_to == "morning"), _mixed())
 
 ## 太阳底下、地底下、屋里、最前面那层各乘什么。凉沟的傍晚跟着镜头高低变，和镇上不是一套：镜头在那儿就换成它的（lianggou.gd 的 dusk），走出来慢慢换回去。
 ## 所以有凉沟的时候每帧都算，变了才推

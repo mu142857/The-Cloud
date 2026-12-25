@@ -12,7 +12,7 @@ HOME = {"茶铺_gang": ("sand_qu_s2", "gang"), "mian": ("sand_huaishu", "mian"),
 
 
 WHOLE = ("sand_qu_x3", "sand_yaopo", "sand_zhenxi", "sand_ji_x5", "sand_qu_x1", "sand_ji_x2")      # 渠底土_x3 和 sand_qu_x3 要一起换
-FOOT = ("大台阶底下", "脚边石头")
+FOOT = ("路面打散", "大台阶底下", "脚边石头")      # 都是照游戏里那张接着改的（sand-land）：同一块两个夹里都有，前头的画在后头的上面
 WAIT = ROOT / "tools/先不换"      # 云/ 里换掉了、还没审过的：这儿存着审过的那版，路径一样。审过了把那张删掉
 
 

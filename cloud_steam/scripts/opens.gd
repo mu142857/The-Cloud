@@ -25,6 +25,7 @@ var list: Array[Dictionary] = []     # 有 kind 的那些 actions
 var _now := {}                       # 正在打通的那一件
 var _t := 0.0
 var _fuss := {}                      # 正在旁边搬坯、抽木头：{a, seq 哪一段, t, at 她站的地方}。不锁住她，一走开就算了
+var _bowl := {}                      # 端着面来搬：碗先搁在背后，做完再端。{a, soup, way 干活脸朝哪边, x 身子站到哪, at 她站的地方, t, st down 放 / work 干活 / up 端 / off 走开了}
 var _tying := {}                     # 正按着打结：{a, t, tug 离下一拽还有几秒}
 var _toss: Toss                      # 甩上去的那截绳
 var _saying := {}                    # 过一会儿要喊的那句：{t, at, key}
@@ -164,9 +165,10 @@ func _speak(dt: float) -> void:
 ## 旁边另外能按的：不会打通，看得出不是它
 func _fiddle(a: Dictionary) -> bool:
 	var r: Reel = a.boss.reel
-	if not _fuss.is_empty(): return false
+	if not _fuss.is_empty() or str(_bowl.get("st", "work")) != "work": return false
 	var seq := str(a.spec.get("take", a.spec.get("try", "")))
 	var lead := HERO.WORK_LEAD if HERO.WORK.has(seq) and main.player.look.has_method("work") else 0.0
+	if lead > 0.0 and _lay_first(a, seq): return false
 	if a.spec.has("take"):
 		if not r.take(seq, lead): return false
 		a["used"] = true                         # 抽出来了，这儿就没得按了
@@ -174,6 +176,47 @@ func _fiddle(a: Dictionary) -> bool:
 	else: return false
 	if lead > 0.0: _fuss = {"a": a, "seq": seq, "t": 0.0, "at": main.player.position}
 	return false
+
+## 两只手要空出来：碗先搁在背后那边（前头是坯和木头），放好了自己接着搬。没端着碗返回 false
+func _lay_first(a: Dictionary, seq: String) -> bool:
+	if not _bowl.is_empty(): return false
+	var soup: Node = area.get_node_or_null("一碗热面")
+	if soup == null or not soup.holding() or not main.player.look.has_method("stand_aside"): return false
+	var p: CharacterBody2D = main.player
+	var way: int = int(HERO.WORK[seq][0])
+	var x: float = a.pos.x + float(HERO.WORK[seq][1])
+	p.facing = -way
+	var sec: float = float(soup.lay_by())
+	if sec <= 0.0: return false
+	_bowl = {"a": a, "soup": soup, "way": way, "x": maxf(x, p.position.x) if way < 0 else minf(x, p.position.x), "at": p.position, "t": sec, "st": "down"}
+	return true
+
+func _bowl_on(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	var soup: Node = _bowl.soup
+	if not is_instance_valid(soup) or not soup.holding():
+		_bowl = {}
+		return
+	if p.state != "ground" or p.carried or p.stun > 0.0 or p.position.distance_to(_bowl.at) > 3.0 or p.look.disguised(): _bowl.st = "off"
+	_bowl.t -= dt
+	match str(_bowl.st):
+		"off":                                   # 走开了：碗落了地再捞回来
+			if float(soup.take_up()) > 0.0: _bowl = {}
+		"down":
+			p.look.stand_aside(_bowl.x)
+			if _bowl.t > 0.0: return
+			p.facing = _bowl.way
+			_bowl.st = "work"
+			_fiddle(_bowl.a)
+		"work":
+			if not _fuss.is_empty(): return
+			p.facing = -int(_bowl.way)
+			p.look.stand_aside(_bowl.x)
+			_bowl.t = float(soup.take_up())
+			_bowl.st = "up"
+		"up":
+			p.look.stand_aside(_bowl.x)
+			if _bowl.t <= 0.0: _bowl = {}
 
 ## 每个物理帧叫一次她的动作。还没够到就走开了：坯、木头当没碰过
 func _fuss_on(dt: float) -> void:
@@ -237,6 +280,7 @@ func finish(mid: Vector2) -> void:
 func _physics_process(dt: float) -> void:
 	if not _tying.is_empty(): _tie_on(dt)
 	if not _fuss.is_empty(): _fuss_on(dt)
+	if not _bowl.is_empty(): _bowl_on(dt)
 	if not _now.is_empty() and _lead(_now) > 0.0: main.player.look.work(_now.flag, _t, _now.pos)      # 每个物理帧叫一次，不叫她自己收回来
 
 func _process(dt: float) -> void:

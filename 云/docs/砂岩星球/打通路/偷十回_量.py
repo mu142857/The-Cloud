@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""偷十回：三家头一回、第三回、第十回，改了数以后熟手中等手生手各偷几件。python3 -B 偷十回_量.py [次数 25] [罐|菜|布|旧|场]（一组半分钟上下，只读）
+"""偷十回：三家头一回、第三回、第十回，改了数以后熟手中等手生手各偷几件。python3 -B 偷十回_量.py [次数 25] [罐|菜|布|旧|场|游戏|灯]（一组半分钟上下，只读）
 动法是 sand-police 的 偷窃难度_量.py 抄来的（它照 scripts/steal_game.gd 抄），这儿多了几个能改的数，改法写在最底下的 改。给 ../偷十回.md 用。"""
 import json,math,random,sys,time,numpy as np
 from pathlib import Path
@@ -136,9 +136,22 @@ JB=BAG['jar_seller']; CB=['shard','cloth','button','shard','cloth','shard']; CB2
 T3=lambda t:dict(zip(('blind','plain','stare'),t))          # 怀表开场有几秒：看不见、平常、正盯着
 ORD={'blind':'近','plain':'乱','stare':'远'}; FIRST={'blind':'近','plain':'近','stare':'近'}      # 好东西摆在包口还是里头
 改={
- '罐':('jar_seller',[('头一回',dict(order=FIRST)),('第三回',dict(noise={'jar':.25,'clay_bowl':.15},tied=1,order=ORD)),('第十回',dict(noise={'jar':.35,'clay_bowl':.2},tied=2,order=ORD))]),
- '菜':('greens_seller',[('头一回',dict(time=T3((45,45,45)),order=FIRST)),('第三回',dict(time=T3((28,22,16)),order=ORD)),('第十回',dict(time=T3((22,17,12)),order=ORD))]),
- '布':('cloth_seller',[('头一回',dict(bag=CB,order=FIRST)),('第三回',dict(bag=CB2,hand=(7,5,3),order=ORD)),('第十回',dict(bag=CB2,hand=(4,5,4),order=ORD))])}
+ '罐':('jar_seller',[('头一回',dict(order=FIRST)),('第三回',dict(time=T3((42,35,28)),noise={'jar':.25,'clay_bowl':.15},tied=1,order=ORD)),('第十回',dict(time=T3((36,30,23)),noise={'jar':.35,'clay_bowl':.2},tied=2,order=ORD))]),
+ '菜':('greens_seller',[('头一回',dict(time=T3((50,50,50)),order=FIRST)),('第三回',dict(time=T3((34,28,22)),order=ORD)),('第十回',dict(time=T3((28,23,18)),order=ORD))]),
+ '布':('cloth_seller',[('头一回',dict(bag=CB,order=FIRST)),('第三回',dict(time=T3((42,34,26)),bag=CB2,hand=(7,5,3),order=ORD)),('第十回',dict(time=T3((36,29,22)),bag=CB2,hand=(4,5,4),order=ORD))])}
+def 游戏():
+    """cloud_steam/data/pickings.json 里现在真有的三档。没写摆在哪 = 随便摆"""
+    G=json.load(open(STEAM/'data/pickings.json')); out={}
+    for z,(w,L) in 改.items():
+        q=[]
+        for b,nm in zip(G[w]['bag'],('头一回','第三回','第十回')):
+            P={k:b[k] for k in ('pull','noise','tied') if k in b}
+            if 'time' in b: P['time']=T3(b['time'])
+            if 'hand' in b: P['hand']=(b['hand']['first'],b['hand']['gap'],b['hand']['sec'])
+            if w=='cloth_seller': P['bag']=CB if nm=='头一回' else CB2
+            q.append((nm,P))
+        out[z]=(w,q)
+    return out
 # 灯：西街那只，照 drone.gd 的起停（again_watch.py 同一套）。随便什么时候开口，拉链拉开以后几秒照到
 sys.path.insert(0,str(STEAM/'tools')); import again_watch as W_
 NEAR=400                                                            # 灯离她多少像素以内、正飞过来，他就不开口（现在 175）
@@ -162,7 +175,11 @@ def row(name,n,who,edge,h,P,lamp='碰上',ROOM=NEW):
     print(f"{name} {h} {edge:5s} {lamp} 偷到 {m(lambda o:o['got']):.1f} 件，货 {g:.1f} 件，{w:4.1f} 斤，值 {v:4.1f} 串，用时 {m(lambda o:o['T']):3.0f} 秒，空手 {100*m(lambda o:o['got']==0):3.0f}%，伸手 {m(lambda o:o['reach']):.1f}，被抓住 {m(lambda o:o['catch']):.1f}",flush=True)
 if __name__=='__main__':
     n=int(sys.argv[1]) if len(sys.argv)>1 else 25; which=sys.argv[2] if len(sys.argv)>2 else '罐'; random.seed(7); t0=time.time()
-    if which=='灯':
+    if which=='游戏':
+        for z,(w,L) in 游戏().items():
+            for nm,P in L:
+                for h in ('中等','生手') if nm=='头一回' else ('中等',): row(f'{z} 游戏里 {nm}',n,w,'plain',h,P,ROOM=OLD)
+    elif which=='灯':
         for z,(w,_) in 改.items(): 
             for q,R in (('现在',OLD),(f'改成 {NEAR}',NEW)): L=sorted(R[w]); print(f"{z} {q}：能开口的时候 {len(L)/W_.LAP*10:.0f}%；拉开包以后几秒灯照到，最短 {L[0]:.1f}，一半 {L[len(L)//2]:.1f}，最长 {L[-1]:.1f}")
     elif which=='旧':
