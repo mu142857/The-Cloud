@@ -259,6 +259,7 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 - `jar_cart.gd`：缸停稳了滚叔才咳，两声对着颈圈撑开的两下；赶鹅早 1.8 秒咳（原来 1.4），咳得完才歪；往回走改成倒着拖，人不换边；推的格子跟着缸走的远近。
 - `drone.gd`：早上给桌上的动静闹醒的西街飞碟，到了桌边往东走一截再掉头看一回才走。
 - `mud_bag.gd`、`world.json`：绳姨晌午坐着垫绳（`sit_bag`），没瓜干拍袋子摇头（`pat`），换完起身把绳子套上肩（`rise`）。
+- `jar_show.json` 的罐蟹换成 `sand_guanxie`（图还没拷）；`law.keep_clear()` 给前景问：罐蟹正演着的那一块别挡，`stream.gd` 还要接一行。
 - 鹅给吓着的叫声改名 `goose_fright.wav`，`goose_honk.wav` 归车棚顶那只鹅，已照 `tools/nook_sfx.py` 还原。
 - 只做了编译检查。
 

@@ -2147,6 +2147,42 @@
      "main",
      7
     ]
+   },
+   {
+    "n": "盆水光",
+    "pic": "res://art/newlook/lianggou/盆水光.png",
+    "size": [
+     140,
+     65
+    ],
+    "cells": 8,
+    "at": [
+     548,
+     2163
+    ],
+    "z": [
+     "cliff",
+     1
+    ],
+    "ms": 100
+   },
+   {
+    "n": "滴水",
+    "pic": "res://art/newlook/lianggou/滴水.png",
+    "size": [
+     33,
+     106
+    ],
+    "cells": 8,
+    "at": [
+     1993,
+     2414
+    ],
+    "z": [
+     "main",
+     2
+    ],
+    "ms": 100
    }
   ],
   "still": [
@@ -2199,6 +2235,57 @@
     "z": [
      "main",
      6
+    ]
+   },
+   {
+    "n": "葡萄",
+    "pic": "res://art/newlook/lianggou/葡萄.png",
+    "size": [
+     236,
+     101
+    ],
+    "cells": 1,
+    "at": [
+     1716,
+     725
+    ],
+    "z": [
+     "main",
+     1
+    ]
+   },
+   {
+    "n": "卡住的盆",
+    "pic": "res://art/newlook/lianggou/卡住的盆.png",
+    "size": [
+     75,
+     97
+    ],
+    "cells": 1,
+    "at": [
+     582,
+     2119
+    ],
+    "z": [
+     "main",
+     1
+    ]
+   },
+   {
+    "n": "接水",
+    "pic": "res://art/newlook/lianggou/接水.png",
+    "size": [
+     62,
+     146
+    ],
+    "cells": 1,
+    "at": [
+     1983,
+     2407
+    ],
+    "z": [
+     "main",
+     1
     ]
    },
    {

@@ -12,11 +12,17 @@ HOME = {"茶铺_gang": ("sand_qu_s2", "gang"), "mian": ("sand_huaishu", "mian"),
 WAIT = ROOT / "tools/先不换"      # 云/ 里换掉了、还没审过的：这儿存着审过的那版，路径一样。审过了把那张删掉
 
 
+# 后来在原图上又加了几笔、另存一张的：装的时候用后头这张，原图不盖（那几个加笔的脚本都从原图起，盖了再跑会叠两遍）
+LATER = {"凉沟/远景/1_亮缝.png": "远景层次/1_亮缝.png", "凉沟/傍晚/1_亮缝.png": "远景层次/1_亮缝_傍晚.png", "背景/天/高台_高台.png": "远景层次/高台_高台.png", "背景/天/沙影.png": "远景层次/沙影.png",
+         "背景/天/傍晚/高台_高台.png": "远景层次/高台_高台_傍晚.png", "踩上去会动/屋里/抠好的/沙漠房子/成品/yan/室内.png": "街影/早上/瓦匠家_室内.png"}
+
+
 def held(src):
     p = Path(src).resolve()
     if not p.is_relative_to(ART.resolve()): return src
-    q = WAIT / p.relative_to(ART.resolve())
-    return q if q.exists() else src
+    q = p.relative_to(ART.resolve())
+    if (WAIT / q).exists(): return WAIT / q
+    return ART / LATER[str(q)] if str(q) in LATER else src
 
 
 def moved(src):
@@ -25,7 +31,7 @@ def moved(src):
     if held(p) != p: return held(p)
     for r in REGIONS:
         q = ART / "踩上去会动" / r / "抠好的" / p.relative_to(ART.resolve())
-        if q.exists() and (ROOT / "art/newlook/踩上去会动" / r / "件.json").exists(): return q
+        if q.exists() and (ROOT / "art/newlook/踩上去会动" / r / "件.json").exists(): return held(q)
     return src
 
 

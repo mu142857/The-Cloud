@@ -33,6 +33,8 @@ func build(l: Node) -> bool:
 	if main.flag(str(spec.flag)) or main.flag(str(spec.gone)): return false
 	_find()
 	if _drone == null: return false
+	var art: String = "res://art/patrol/%s/%s" % [spec.who, spec.who]
+	if not FileAccess.file_exists(art + ".json") or not ResourceLoader.exists(art + ".png"): return false
 	_look = LOOK.new()
 	add_child(_look)
 	_look.load_who(str(spec.who))
@@ -146,6 +148,11 @@ func _steps(dt: float) -> void:
 ## 罐子在不在镜头里，离边至少 inset
 func _on_screen(inset: float) -> bool:
 	return Rect2(main.cam_pos, main.VIEW).grow(-inset).has_point(home + Vector2(x, _y() - home.y - 20.0))
+
+## 演的时候前景别挡着它：占的那一块（世界坐标），没在演就是空的。law.gd 的 keep_clear() 收走
+func stage() -> Rect2:
+	if state == DONE or state == SIT and not _cued or not _on_screen(-20.0): return Rect2()
+	return Rect2(home.x + x - 16.0, _y() - 46.0, 32.0, 46.0)
 
 func _y() -> float:
 	return area.floor_y(home.x + x, home.y + float(spec.y), 30.0)

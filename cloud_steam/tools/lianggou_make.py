@@ -225,6 +225,12 @@ for q in read(SRC.parent / "会动/gou.anim_四条.json"):
 still = [crop("沟底/8c_近岸.png", "近岸_沟底", by["8c_近岸"]["左上"], z=["main", 11]), crop("水道/水道_8c_近岸.png", "近岸_水道", sq["8c_近岸"]["左上"], z=["main", 11]),
          crop("水道/水道_9_绞盘架.png", "绞盘架", sq["9_绞盘架"]["左上"], z=["main", 6])]
 grass = np.array(pic("沟底/8_脚下.png")); grass[:, :2430 - dib[0]] = 0; grass = Image.fromarray(grass); gb = grass.getbbox()      # 码头柱脚上的青苔：吊架插在主层前面，这几撮再盖回架子上（lianggou.gd 把架子塞在它后面）
+WALK, book = SRC / "走一遍", read(SRC / "走一遍/位置.json")      # 整段走一遍补的五件（sand-key）。水光在盆后头，接水排在最后，滴水压在它上面
+for n in ("葡萄", "盆水光", "卡住的盆", "接水", "滴水"):          # 过了审的才写在这儿
+    q = book[n]; (w, h), c, im = q["大小"], q["格"], pic(f"走一遍/{n}.png", True); assert im.size == (w, h * c), n
+    d = dict(n=n, pic=save(im, OUT / f"{n}.png"), size=[w, h], cells=c, at=q["沟"], z=q["over"])
+    if c > 1: anim.append(d | {"ms": round(q["每格秒"] * 1000)})
+    else: still.append(d)
 still.append(dict(n="柱脚", pic=save(grass.crop(gb), OUT / "柱脚.png"), size=[gb[2] - gb[0], gb[3] - gb[1]], cells=1, at=[dib[0] + gb[0], dib[1] + gb[1]], z=["main", 1]))
 wheel = dict(n="绞盘轮", **sheet(names("水道", sq["绞盘轮"]), "绞盘轮"), at=sq["绞盘轮"]["左上"], z=["main", 6])
 lq = dong["水道的灯"]

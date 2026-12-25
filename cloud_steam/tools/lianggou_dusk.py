@@ -7,6 +7,7 @@
 import json
 from pathlib import Path
 from PIL import Image
+import moved
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC, OUT = ROOT / "../云/art/sand_town/凉沟/傍晚", ROOT / "art/newlook/lianggou_dusk"
@@ -24,7 +25,7 @@ def wider(im):
 
 def take(name, size, im=None):
     p = OUT / name
-    im = im or Image.open(SRC / name).convert("RGBA")
+    im = im or Image.open(moved.held(SRC / name)).convert("RGBA")
     assert list(im.size) == list(size), f"{name} 是 {im.size}，该是 {size}"
     used.add(p); p.parent.mkdir(parents=True, exist_ok=True)
     if not p.exists() or Image.open(p).size != im.size or Image.open(p).convert("RGBA").tobytes() != im.tobytes(): im.save(p)

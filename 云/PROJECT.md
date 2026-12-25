@@ -55,6 +55,12 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-25 屋里走一遍第 1 轮：茶馆、敲鼓的家、布庄（sand-houses）
+
+- 后墙的窗和外面对上，平墙添了痕迹，每间多一件会动的东西。图在 `art/sand_town/沙漠房子/待审/屋里/`，没过审，没进游戏。
+- 脚本 `tools/sand_town/沙漠房子/屋里走一遍.py`；墙改在 `集市_尾.py`、`集市_街.py`。
+- 装的时候三张「室内」拷进 `成品/` 以后，要重跑 `踩上去会动/拆屋里.py`，不然会有两架梯子。
+
 ### 2026-12-25 · Claude（octo-anim）· 主角端碗、拉开大衣、拉帽子睡觉的原稿
 - `art/sand_town/主角/_design/` 新加 `carry_sim.py`（端碗、挥手）、`coat_sim.py`（拉开大衣）、`nap_sim.py`（睡觉）；`crouch_sim.py` 加了可选参数。由 `cloud_steam/tools/hero_make.py` 装进 `hero.png`。
 - 墩子舀水闭眼那几格改成弯的眼皮线。四个居民都审过，已经装进 cloud_steam。

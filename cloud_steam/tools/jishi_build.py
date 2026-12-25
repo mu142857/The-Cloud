@@ -401,6 +401,7 @@ houses = [dict(id=q["block"] + "/" + q["id"], x0=q["rect"][0] - X0, x1=q["rect"]
 next(f for f in flow if f["id"] == "西岸排队")["ahead"] = 694      # 大秤立着的时候，排到他过秤了：站在西腿外头、秤盘左边（给sand-build_大秤边上谁站哪.md）
 next(f for f in flow if f["id"] == "西岸排队")["clear"] = [[460, 712]]      # 水铺门口那一排罐子，见 scripts/jar_line.gd
 next(f for f in flow if f["id"] == "西半条街")["clear"] = [[1488, 1666]]      # 糖缸到顶姐放罐子那一截不站人：挡着糖缸，也会和顶姐叠上
+next(f for f in flow if f["id"] == "桥头")["clear"] = [[6322 - T0, 6412 - T0]]      # 查人桌跟前不站人，打伞的那个本来贴着桌腿
 loom = json.loads((ROOT / "../云/art/sand_town/桥洞/织毯架/织毯架.json").read_text())      # 木廊上的织毯架（jing_make.py 贴图）：它前头不站人，坐着织的那个排在最前头，别的守摊的才会避开他的长相
 next(f for f in flow if f["id"] == "木廊西")["clear"] = [[loom["不站人"][0] - T0, 7528 - T0]]      # 右头放宽到 7528：再近就和架子的腿叠上
 keepers.insert(0, dict(shop="织毯架", x=loom["织的人"]["脚"][0] - T0, y=loom["织的人"]["脚"][1] + 292, when=["morning", "noon", "afternoon", "evening"], facing=loom["织的人"]["朝"], look=int(loom["织的人"]["谁"][-2:])))

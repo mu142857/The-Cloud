@@ -26,7 +26,7 @@ used = set()
 
 def put(src, name, cut=True):
     """拷一张，裁掉四边的空。返回 [路径, 裁掉的左上, 大小]"""
-    im = sun_beams.open_(src)                            # 只有光柱会补接头，别的原样
+    im = sun_beams.open_(moved.held(src))                            # 只有光柱会补接头，别的原样
     box = im.getbbox() if cut else (0, 0, *im.size)
     p = OUT / (name + ".png")
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -261,7 +261,7 @@ bit("人前", ["main", 10])
 # 新样子的前景（sand-things 画的，云/art/sand_town/前景/样张/接入_wide.json）：横速 1.25 的贴近一点，1.6 的几乎贴着镜头。
 # 后面写的是这一段顶掉的旧东西：旧的剪影，和这几块自己那张 front.png。为什么留、为什么去看 云/docs/砂岩星球/打磨/前景单子.md
 FRONT = {"镇西": ["sand_zhenxi"], "下街": ["最前_树下", "sand_huaishu"], "屋顶": [], "上街": ["最前_上街"], "晒场": [], "窑坡": ["坡/最前"], "土坑": ["sand_tukeng"], "地下": [], "老窑": [], "暗渠": [], "暗上": [], "赶集": []}
-HOLD = {"石拱"}                                      # 先别接的写在这儿（图的名字）：退回重画的时候用。石拱：盖住暗渠取土坑的右半，不要了。sand-key 想换的矮的画好了（沉石，在 会动.json 里），主会话点头了再加进 fourth()
+HOLD = {"石拱"}                                      # 先别接的写在这儿（图的名字）：退回重画的时候用。石拱：盖住暗渠取土坑的右半，不要了，换成了矮的「沉石」（fourth()）
 STAY = set()                                     # 已经在游戏里，画的人还在改：改好之前用游戏里现在这张。好了就删掉
 MOVE = {"仙人掌": {"at": [2650, -1755]},      # 仙人掌：往西挪 136，原来正好盖住从深井盖上冲下来的茶桌
     "花栏": {"at": [280, 151]},
@@ -358,7 +358,7 @@ for name in FRONT:
 def fourth():
     global n_front
     book, d = read(REDO / "新件/会动/会动.json"), REDO / "新件"
-    for n, part in (("泥燕窝", "集市"), ("燕子_动", "集市"), ("染线_动", "集市"), ("石柱", "集市"), ("鱼篓", "集市"), ("石锚", "集市"), ("棚杆", "集市"), ("线轴", "暗上"), ("芦苇_动", "集市"), ("吊板_动", "集市"), ("锔钉", "暗上"), ("沉石", "暗上")):
+    for n, part in (("泥燕窝", "集市"), ("燕子_动", "集市"), ("染线_动", "集市"), ("石柱", "集市"), ("鱼篓", "集市"), ("石锚", "集市"), ("棚杆", "集市"), ("线轴", "暗上"), ("芦苇_动", "集市"), ("吊板_动", "集市"), ("锔钉", "暗上"), ("沉石", "暗渠")):
         q = book[n]; im = Image.open((d / "会动" if n.endswith("_动") else d) / f"{n}.png").convert("RGBA"); (w, h), c = q["size"], q.get("cells", 1); assert list(im.size) == q.get("sheet", [w * c, h]), n
         body = np.concatenate([np.asarray(swing.pose(im, (w, h), q["hang"], flat=f)) for f in (-1, 0, 1)], 1) if "hang" in q else im
         more = {k: q[k] for k in ("sheet", "hang", "cells", "wind", "sway", "start") if k in q}
@@ -374,6 +374,8 @@ fourth()
 far_town = read(REDO / "新件/远镇.json")      # 站在鼓楼顶回头看得见来时的陶瓦镇：和河谷一个速度，紧跟在它后面画
 put(REDO / "新件/远镇.png", "远新/远镇", False); new["layers"].insert(next(i for i, l in enumerate(new["layers"]) if l["name"] == "河谷") + 1, far_town["layer"])
 for t in far_town["things"]: n = Path(t["pic"]).stem; assert put(REDO / f"新件/{n}.png", "远新/" + n, False)[2] == [t["w"] * t["cells"], t["h"]], n; new["things"].append(t)
+for n, i in (("谷东", next(i for i, l in enumerate(new["layers"]) if l["name"] == "河谷") + 1), ("路东", next(i for i, l in enumerate(new["layers"]) if l["name"] == "空气"))):      # 远景里空的两段（sand-far 的 远景层次/）：河谷东头、赶集路东头
+    q = read(SRC / f"远景层次/{n}.json")["layer"]; assert put(SRC / f"远景层次/{n}.png", "远新/" + n, False)[2] == q["size"], n; new["layers"].insert(i, q)
 for q in read(REDO / "渠底土.json"):              # 暗渠脚下的土断面，盖在地面前头（sand-far，前景第 6 轮）
     pic, cut, size = put(REDO / Path(q["pic"]).name, "新/渠/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
 for q in read(SRC / "街影/影.json"):               # 集市街上的影子：棚、摊、柱、房子落在地上的，白天傍晚各一套（sand-light 的 街影/出.py）。摊子挪了先重跑它
@@ -440,8 +442,8 @@ def grown(folder, names):
         if c > 1: moving("渠_" + n, [im.crop((i * w, 0, (i + 1) * w, h)) for i in range(c)], f"新/渠/{n}", q["镇"], over)
         else: still("渠_" + n, im, f"新/渠/{n}", q["镇"], over)
 grown("坑和管", ("坑", "陶管")); grown("拱和棚", ("棚", "拱", "滴水")); grown("坡和墙", ("后门", "火苗", "陶坡", "护墙")); grown("三处", ("菜圃", "圆印", "陶槽", "流水", "溢水", "入渠")); grown("下层", ("歇脚", "漏", "窖拱", "窖光", "漏水", "落水"))      # 陶坡、护墙要盖在渠底土上头，所以这一串写在渠底土后面
-loom, book = Image.open(SRC / "桥洞/织毯架/织毯架.png").convert("RGBA"), read(SRC / "桥洞/织毯架/织毯架.json")      # 木廊上的织毯架（sand-things）。一格走两拍 = 0.2 秒。坐着织的那个是路人，在 sand_ji.json 的 keepers 里
-moving("织毯架", [loom.crop((i * 128, 0, i * 128 + 128, 98)) for i in range(8)], "新/集/织毯架", book["at"], ["main", 5], sway=[i // 2 for i in range(16)])
+loom, book = Image.open(SRC / "桥洞/织毯架/织毯架.png").convert("RGBA"), read(SRC / "桥洞/织毯架/织毯架.json")      # 木廊上的织毯架（sand-things）。一格 0.18 秒（钟是 0.1 秒一拍，五格走九拍）。坐着织的那个是路人，在 sand_ji.json 的 keepers 里
+moving("织毯架", [loom.crop((i * 128, 0, i * 128 + 128, 98)) for i in range(8)], "新/集/织毯架", book["at"], ["main", 5], sway=[i * 5 // 9 % 8 for i in range(72)])
 for t in ("灯火", "光柱", "波光", "水"):
     for n, d, q in parts:
         x, y, a = CX + q["块"][0], CY + q["块"][1], q["动画"].get(t)

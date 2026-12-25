@@ -69,6 +69,7 @@ var _opened: int = -1             # 上一帧打通了几处：多了一处，�
 var cart: Node2D                 # 滚叔的大缸和小职员的章（jar_cart.gd）；图没到就没有
 var nests: Dictionary = {}       # 哪只飞碟 → 它的窝（nest.gd）；窝一整天都在，飞碟不在也在
 var risen: Array[String] = []    # 今天早上已经醒过的飞碟。每个早上只醒一次
+var jar_show: Node2D             # 赶集路的罐蟹（jar_show.gd），演过就没有了
 var pickings: Node2D             # 三处偷（pickings.gd），没有就照平常算
 var cue := "plain"               # 那一下他看不看得见：blind / plain / stare。包拉开的头一秒演出来
 var edge := 0.75                 # 选「偷」那一下他走神几成
@@ -370,7 +371,8 @@ func _fly() -> void:
 		tether = null
 	var jar: Node2D = JAR_SHOW.new()            # 牛西边的罐子，演一回自己走掉
 	a.add_child(jar)
-	if not jar.build(self): jar.free()
+	if jar.build(self): jar_show = jar
+	else: jar.free()
 	scale = SCALE.new()
 	a.add_child(scale)
 	scale.build(self)
@@ -591,6 +593,12 @@ func _physics_process(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	if talk: talk.tick(dt)
+
+## 正演着、前景不许挡的几块（世界坐标）。stream.gd 的 _faces() 来问
+func keep_clear() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if is_instance_valid(jar_show) and jar_show.stage().has_area(): out.append(jar_show.stage())
+	return out
 
 func hints() -> PackedStringArray:
 	var out := PackedStringArray()
