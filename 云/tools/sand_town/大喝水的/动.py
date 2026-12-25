@@ -36,13 +36,13 @@ def 吼(t):
     权 = np.zeros((5, 3)); 起 = (.62, .46, .20, .26, .34); 塌 = (1.95, 1.50, 1.00, .84, .72); 长_ = (1.05, 1.0, .85, .85, .80)
     憋 = 滑(0, .10, t) * (1 - 滑(.12, .30, t))                       # 吼之前再往里憋一口
     晃 = lambda k: math.exp(-(t - 3.0) * 2.3) * math.sin((t - 3.0 - .03 * k) * 2 * math.pi / .46) if t > 3.0 + .03 * k else 0
-    for k in range(5): b = 滑(起[k], 起[k] + .55, t); c = 滑(塌[k], 塌[k] + 长_[k], t); c = c + .10 * 晃(k); 权[k] = (b * c, 1 - b, b * (1 - c))
+    for k in range(5): b = 滑(起[k], 起[k] + .55, t); c = 滑(塌[k], 塌[k] + 长_[k], t); c = c + .17 * 晃(k); 权[k] = (b * c, 1 - b, b * (1 - c))
     权[:, 1] += .06 * 憋; 权[:, 0] -= .06 * 憋; 劲 = 滑(.10, .28, t) * (1 - 滑(1.9, 2.9, t)); 发 = [.16 + .30 * i for i in range(9)]
     包 = tuple((-.04 + (t - a) / .62 * 1.06, (6.0 - .35 * i) * 滑(0, .10, t - a), 8.) for i, a in enumerate(发) if 0 < t - a < .62)
     泄 = tuple(((t - a) / .9 * 1.05, 4.2 - .25 * i, 11) for i, a in enumerate(发) if 0 < t - a < .9)
     颤 = round(1.2 * 劲 * math.sin(t * 57)) if t < 2.6 else 0; 移 = np.zeros((7, 2)); 甩 = 劲 * math.sin(t * 21); 移[2:6, 0] += np.array((1.5, 2.4, 2.8, 1.6)) * 甩; 移[2:4, 1] += 1.5 * 劲 * math.sin(t * 33)
     v = 关(t, (0, (1.02, .02, 0, -1., .12, .8)), (.10, (1.12, .06, 0, -.8, .0, .7)), (.30, (.56, -.36, .38, -.95, .15, .6)), (1.7, (.60, -.34, .34, -.95, .15, .6)), (2.6, (.36, .02, .14, -.7, .5, .9)), (3.1, (.30, .14, .04, -.4, .9, 1.05)), (3.45, (.52, .14, 0, -.4, .9, 1.1)), (3.9, (.46, .16, 0, -.35, .95, 1.1)))
-    s_ = 晃(0); return dict(权=权, 包=包, 泄=泄, 涨=(0,) * 5, dx=颤 + round(2.6 * s_), 脸=脸(v), 网歪=9 * 劲 * math.sin(t * 38) + 3 * s_, 糊=max(.12, 1 - 滑(.14, .55, t) * .9), 管移=移 + np.array([(2.2 * s_, 0)] * 5 + [(1.2 * s_, 0), (0, 0)]), 脸歪=2.5 * s_ + 1.5 * 劲 * math.sin(t * 57), 脸移=(-1.6 * 劲, 0), 模='吐' if t < 2.7 else '停', 劲=劲, 声=劲)
+    s_ = 晃(0); return dict(权=权, 包=包, 泄=泄, 涨=(0,) * 5, dx=颤 + round(4.2 * s_), 脸=脸(v), 网歪=9 * 劲 * math.sin(t * 38) + 3 * s_, 糊=max(.12, 1 - 滑(.14, .55, t) * .9), 管移=移 + np.array([(3.4 * s_, 0)] * 5 + [(1.8 * s_, 0), (0, 0)]), 脸歪=4. * s_ + 1.5 * 劲 * math.sin(t * 57), 脸移=(-1.6 * 劲, 0), 模='吐' if t < 2.7 else '停', 劲=劲, 声=劲)
 段 = dict(喝=喝, 停=停, 吼=吼)
 class 桥板:
     """七块板真的搁在背上：背往上顶就跟着起，背往下塌得比掉得快就腾空，落下来磕两下。绳子拴着，飞不远。"""
@@ -90,8 +90,18 @@ def 存段(名):
         J.append(dict(格=i, 板=[[round(x, 1), round(y, 1), round(math.degrees(a), 1)] for x, y, a in 位], 背=[round(线(x), 1) for x in range(4530, 4711, 20)]))
     (动 / f'{名}.json').write_text(json.dumps(dict(说明='镇坐标。板：七块板的中心 x、y、斜几度。背：x 从 4530 起每 20 像素，背有多高', 左上=[X0, Y0], 毫秒=100, 格=J), ensure_ascii=False))
 def 读段(名): return [tuple(np.array(Image.open(动 / 名 / f'{n}_{i:02d}.png')) for n in ('后', '身', '板')) for i in range(数[名])]
+def 动图(L, f, k=2):
+    """几格一张共用的色板，不抖色。"""
+    L = [倍(a, k) for a in L]; 小图 = Image.new('RGB', (480, 270 * min(len(L), 12))); [小图.paste(L[int(i * len(L) / min(len(L), 12))].resize((480, 270), 0), (0, i * 270)) for i in range(min(len(L), 12))]; 板_ = 小图.quantize(255, Image.Quantize.MEDIANCUT, dither=0); Q = [a.quantize(palette=板_, dither=0) for a in L]; Q[0].save(f, save_all=True, append_images=Q[1:], duration=100, loop=0, disposal=1)
+def 拼():
+    景_ = {n: [景(n, i, *q) for i, q in enumerate(读段(n))] for n in 数}; 底 = (247, 232, 212)
+    动图(景_['喝'], 动 / '1_喝_2倍.gif'); 动图(景_['吼'], 动 / '2_吼_2倍.gif'); 动图(景_['喝'] + 景_['停'] + 景_['吼'], 动 / '3_连着_喝停吼_2倍.gif')
+    for n, 名 in (('喝', '4_喝_逐格.png'), ('吼', '5_吼_逐格.png')):
+        L = 景_[n][::2]; 列 = 5; o = Image.new('RGB', (列 * 304 - 4, (len(L) + 列 - 1) // 列 * 204 - 4), 底); [o.paste(a.crop((60, 40, 360, 240)), (i % 列 * 304, i // 列 * 204)) for i, a in enumerate(L)]; o.save(动 / 名)
+    挑 = [('喝', 11), ('喝', 17), ('吼', 6), ('吼', 13)]; o = Image.new('RGB', (2 * 1204 - 4, 2 * 804 - 4), 底); [o.paste(倍(景_[n][i].crop((60, 40, 360, 240)), 4), (j % 2 * 1204, j // 2 * 804)) for j, (n, i) in enumerate(挑)]; o.save(动 / '6_挑四格_4倍.png')
 if __name__ == '__main__':
     k = sys.argv[1]
     if k in 段: 存段(k)
+    if k == '拼': 拼()
     if k == '试':
         L = [景(sys.argv[2], q[0], *q[2:5]) for q in 算(sys.argv[2], set(map(int, sys.argv[3:])))]; n = len(L); 列 = 3; o = Image.new('RGB', (列 * 604, (n + 列 - 1) // 列 * 404)); [o.paste(倍(a.crop((60, 40, 360, 240)), 2), (i % 列 * 604, i // 列 * 404)) for i, a in enumerate(L)]; o.save(试 / f'试_{sys.argv[2]}.png')

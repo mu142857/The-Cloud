@@ -7,7 +7,7 @@ extends Node2D
 ##   抢滤网：躲在台阶上那块石头后面，等它停的时候跑到管口拧下来。没了网，下一口它自己把石头吸进去。
 ## 石头往东没有遮挡：吸的时候被吸到网上，它憋得抖两下，把她喷回西沿；吐的时候直接被吹回去。每吸上去一回网就松一扣，第三回抱着网一起飞出来。
 ## 收场：肚子越鼓越大 → 停住 → 嗝 → 管子崩开 → 瘫成一张皮。记 pump_gone：不吼了，小耳朵跟着睡，墙没了。
-## 以后：渠尾的水慢慢涨回来一截（_rise），淘叔拄着勺子说一句「这几天水自己会走」，她走远了他就收工，再也不来（_farewell，记 tao_told）。
+## 以后：渠尾的水慢慢涨回来一截（_rise），淘叔掏出耳朵里的布，说一句「这几天水自己会走」，她走远了他就收工，再也不来（_farewell，记 tao_told）。
 ##
 ## 图全是替身，要画的写在 缺的图_大喝水的.md。
 
@@ -25,6 +25,7 @@ const GRASS := Color8(98, 96, 58)
 const WATER := Color8(240, 206, 168)
 const PIT := [[4340.0, -1536.0], [4400.0, -1494.0], [4540.0, -1454.0], [4680.0, -1494.0], [4740.0, -1536.0]]       # 坑的两边台阶
 
+const NO_PLUG := "res://art/patrol/sand_dredger/sand_dredger_没塞布.png"          # 格子和原来那张一模一样
 var law: Node
 var main: Node
 var area: Node2D
@@ -360,8 +361,14 @@ func _rise() -> void:
 ## 不用淘了：他拄着勺子站着。她走近，他说一句；她走远了他就收工
 func _farewell(dt: float) -> void:
 	if _told >= 0.0:
+		var was: float = _told
 		_told += dt
-		if _told < 3.0: return
+		if is_instance_valid(_tao) and not _tao.is_queued_for_deletion():
+			if was < 0.8 and _told >= 0.8: _tao.look._spr.texture = load(NO_PLUG)          # 布掏出来，听了听，不塞回去了
+			if was < 1.1 and _told >= 1.1:
+				_tao.lead("look", _tao.facing)
+				law.pickings.say(_tao, main.word("tao_water"))
+		if _told < 4.0: return
 		if not main.flag("tao_told"): main.open_up("tao_told")
 		if not is_instance_valid(_tao) or _tao.is_queued_for_deletion(): _tao = null
 		elif absf(_tao.position.x - main.cam_pos.x - 240.0) > 420.0 or absf(_tao.position.y - main.cam_pos.y - 135.0) > 300.0:
@@ -371,7 +378,10 @@ func _farewell(dt: float) -> void:
 			main.residents.erase(_tao)
 			_tao = null
 		return
-	if main.flag("tao_told"): return
+	if main.flag("tao_told"):                                   # 收了工，在家吃饭的他耳朵里也没有布了
+		for n in main.residents:
+			if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.get("name", "")) == "淘叔" and n.look._spr.texture.resource_path != NO_PLUG: n.look._spr.texture = load(NO_PLUG)
+		return
 	if not is_instance_valid(_tao) or _tao.is_queued_for_deletion():
 		_tao = null
 		for n in main.residents:                                # 不写类型：里头可能有刚收走的
@@ -381,8 +391,7 @@ func _farewell(dt: float) -> void:
 	var d: Vector2 = main.player.position - _tao.position
 	if absf(d.x) > 64.0 or absf(d.y) > 30.0 or main.busy or main.player.frozen or _end < float(all.end.flat) + 1.0 or not is_instance_valid(law.pickings): return
 	_told = 0.0
-	_tao.lead("look", 1 if d.x > 0.0 else -1)
-	law.pickings.say(_tao, main.word("tao_water"))
+	_tao.lead("listen", 1 if d.x > 0.0 else -1)
 
 func _down() -> void:
 	gone = true

@@ -22,16 +22,24 @@ def 棱石(s, cx, 底y, rx, ry, seed, z, t=0., 斜=0., mat=石):
 def 石堆(w, h, seed, 朝=1):
     """脚前头的一堆：一块大的、一块靠着它的、几块碎的，缝里长草。画布 = 宽 w、露出来 h，底下切平（贴着屏幕底）。"""
     s = F(w, h, seed); r = np.random.default_rng(seed * 7); X, Y = s.X, s.Y; 式 = seed % 3; 大 = w * (.42, .57, .50)[式]
-    棱石(s, w - w * .20 if 式 != 1 else w * .20, h + 6, w * .185, h * r.uniform(.46, .56), seed + 60, -14, -.05, .1)
-    a = 棱石(s, 大, h + 10, w * (.33, .30, .27)[式], h * (.98, .94, 1.0)[式], seed, 0, .02, (.12, -.14, .05)[式])
-    b = 棱石(s, w * (.80, .22, .24)[式], h + 9, w * (.21, .23, .22)[式], h * r.uniform(.60, .72), seed + 20, 12, .0, (-.2, .16, .1)[式])
-    if 式 == 2: 棱石(s, w * .78, h + 8, w * .20, h * .50, seed + 30, 10, .02, -.1)
+    def 到(cx, rx, 顶, sd, z, tt, 斜):                       # 顶正好到「顶」那一行：先试画一块量一量，再按比例拉高（画面里只露上头四十来行）
+        ry = h - 顶 + 10.
+        for _ in range(3): q = F(w, h, seed); 棱石(q, cx, h + 10, rx, ry, sd, 0, 0, 斜); y = np.flatnonzero((q.M >= 0).sum(1) > 3)[0]; ry *= (h + 10 - 顶) / (h + 10 - y)
+        return 棱石(s, cx, h + 10, rx, ry, sd, z, tt, 斜)
+    到(w - w * .19 if 式 != 1 else w * .19, w * .21, h * r.uniform(.24, .34), seed + 60, -14, -.05, .1)
+    a = 到(大, w * (.36, .33, .30)[式], 3, seed, 0, .02, (.08, -.10, .05)[式])
+    b = 到(w * (.79, .23, .22)[式], w * (.25, .27, .26)[式], h * r.uniform(.15, .24), seed + 20, 14, .0, (-.14, .12, .1)[式])
+    if 式 == 2: 到(w * .77, w * .25, h * r.uniform(.24, .30), seed + 30, 10, .02, -.1)
+    for k in range(4):                                      # 卡在肩膀窝里的小石头
+        x = r.uniform(w * .2, w * .8); 列 = np.flatnonzero(s.M[:, int(x)] >= 0); y = (列[0] if len(列) else h) + r.uniform(6, 12); R_ = r.uniform(5, 9); y > h * .30 and 棱石(s, x, y, R_ * 1.4, R_ * 1.2, seed + 80 + k, 44 + k * 3, r.uniform(-.02, .06))
     if 式 != 1:                                             # 裂口：有的从肩上斜劈下来，有的横着错开一层，有的没有
         x0, d = 大 + r.uniform(-w * .14, w * .14), r.choice((-1, 1)); P = [(x0 + d * q * w * .16 + r.uniform(-4, 4), h * (.14 + .17 * q * 3)) for q in np.linspace(0, 1, 5)]; crack(s, a & (s.M >= 0), P, (1.5, .5), -.26); crack(s, a, [P[2], (P[2][0] - d * r.uniform(9, 20), P[2][1] + r.uniform(2, 9))], (1, .4), -.20)
     for k in range(15): x = r.uniform(w * .06, w * .95); R_ = r.uniform(2.5, 9) * (1 - .35 * abs(x / w - .5)); 棱石(s, x, h + 2 - r.uniform(0, 7), R_ * r.uniform(1.1, 1.7), R_ * r.uniform(.9, 1.4), seed + 40 + k, 26 + k, r.uniform(-.05, .09))
     高 = h - 2 - 7 * np.clip(1 - np.abs(X[0] / w - r.uniform(.35, .65)) * 2.1, 0, 1) - 5 * (line1(w, 23, seed + 70) - .4) - 3 * (line1(w, 7, seed + 72) - .5); s.put((Y > 高[None]) & (np.abs(X / w - .5) < .485), 38, 土, -.03 + .12 * (noise(w, h, 7, 4, seed + 71) - .5))
     for q in r.permutation(5)[:int(r.integers(2, 4))]: x = w * (.10 + .20 * q + r.uniform(-.05, .05)); l = r.uniform(11, 27); s.tuft(x, h + 1, int(r.integers(5, 11)), l, l * r.uniform(.5, .95), 2.3, 草, 72, r.uniform(-.25, .25), seeds=int(r.integers(1, 3)) if r.random() < .3 else 0)
-    return lit(s, (.52 * 朝, -.74, .46), 底=.25, 亮=.50, 沉=.10, 边=1.25, 换=沟换, 缘='天')
+    for q in range(3):                                      # 石头缝里长出来的干草，长在露得见的那一截
+        x = w * (.20 + .27 * q + r.uniform(-.08, .08)); 列 = np.flatnonzero(s.M[:, int(x)] >= 0); y = (列[0] if len(列) else h) + r.uniform(2, 14); l = r.uniform(9, 17); y > 16 and s.tuft(x, y, int(r.integers(4, 8)), l, l * .8, 2.1, 草, 90, r.uniform(-.3, .3))
+    return lit(s, (.52 * 朝, -.74, .46), 底=.25, 亮=.50, 沉=.10, 边=.95, 换=沟换, 缘='天')
 def 石壁(形, seed, 右):
     """从画面旁边探进来的一截石壁。形 = 原来那块占的格子，轮廓就照它，里头画成一层压一层的岩。"""
     h, w = 形.shape; s = F(w, h, seed); X, Y = s.X, s.Y; d = np.cumsum(形 if 右 else 形[:, ::-1], 1); d = d if 右 else d[:, ::-1]; 层 = Y + .20 * X * (1 if 右 else -1) + 13 * (noise(w, h, 60, 34, seed) - .5) + 5 * (noise(w, h, 14, 12, seed + 1) - .5); k = np.floor(层 / 19); q = np.mod(层 / 19, 1); r = np.random.default_rng(seed).uniform(-1, 1, 400); kk = r[(k.astype(int) + 90) % 400]
