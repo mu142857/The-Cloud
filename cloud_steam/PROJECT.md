@@ -240,6 +240,24 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-25 · Claude（sand-build）· 装图第九趟：凉沟五件、远景补两层、飞碟的窝、瓦匠家的灶
+
+- 凉沟补了葡萄、盆水光、卡住的盆、接水、滴水（`lianggou_make.py`，坐标读 `云/art/sand_town/凉沟/走一遍/位置.json`）。
+- 远景多两层：「谷东」在河谷前面，「路东」在空气后面；凉沟亮缝、平顶山、沙影换新。
+- 有几张是在原图上又加了几笔、另存一张的（远景五张、瓦匠家的「室内」）。没去盖 `云/` 的原图，对照表是 `tools/moved.py` 的 `LATER`，装图时自动用后头那张。
+- 飞碟的窝在 `art/newlook/nest/`，瓦匠家灶里的火在 `art/newlook/morning/`。
+- 织毯架一格 0.18 秒，跟着木廊沉（sand-touch 改的 `hang.gd`）。集市查人桌跟前不站路人（`jishi_build.py`，「桥头」那段的 clear）。
+- `tools/先不换/` 里有接水、滴水两张：`云/` 里是还没审的第 2 轮。
+- 只做了静态检查。没导入、没编译、没进游戏看过。
+
+### 2026-12-25 · Claude（sand-lift）· 铜铃给缸婆，阿瓢嘟囔，三处换话
+- 新 `scripts/gang_bell.gd`：清了大耳朵，把铜铃给缸婆，换四串陶片，存档记 `gang_bell_given`。以后她每数完一遍摇一下，老瘪坐在旁边就竖触角听。
+- `jar_line.gd`：阿瓢六句嘟囔，词在 `jar_line.json` 的 `mutter`；`mutter_again` = 同一句隔几秒才再说。
+- `pipe_ear.gd`：`count_day`、`bell_day` 时换第一、三句，这两个标记等 `day.gd` 来记。
+- `stall_talk.json` 加 `hello_wise`（偷过他以后的招呼）、`robbed_alone`（卖菜的边上没有鹅）。
+- 菜窖那只手的图装好了，`cellar_hand.gd` 不用改。
+- 查过：导入和语法没报错。没进游戏，没听声音。
+
 ### 2026-12-25 · Claude（octo-anim）· 主角端碗、挥手、拉开大衣、拉帽子睡觉；四个居民换成动物
 - `look_hero.gd` 新加：`carrying(哪段, 秒)`、`bowl_at()`、`bowl_tip()`（端一碗热面，碗由别人画）；`wave_up()`（仰头挥手）；`show_coat(看哪边)`、`coat_open()`、`coat_boxes()`（拉开大衣，里子挂东西的框）；`asleep()`（客栈里团着睡）。
 - `hero.png` 加了第 10、11 两行，旧的十行没变，要重新导入。

@@ -54,6 +54,7 @@ func _ready() -> void:
 	_floor.draw.connect(_draw_floor)
 	add_child(_floor)
 	eco.full.connect(_no_room)
+	main.memory["laid"] = laid().filter(func(q): return q is Dictionary and eco.data.items.has(q.get("id", "")) and q.get("at") is Array and q.at.size() == 2)
 	for i in 2:
 		var l := Label.new()
 		l.add_theme_font_override("font", main.FONT)
@@ -89,6 +90,7 @@ func _by() -> int:
 	var best := -1
 	for i in laid().size():
 		var at := _at(laid()[i])
+		if not _same_side(laid()[i]): continue
 		if absf(at.x - f.x) <= REACH and absf(at.y - f.y) <= 8.0 and (best < 0 or absf(at.x - f.x) < absf(_at(laid()[best]).x - f.x)): best = i
 	if best < 0 or _door(main.player.feet()): return -1
 	for n in area.get_children():
@@ -99,6 +101,11 @@ func _by() -> int:
 func _door(f: Vector2) -> bool:
 	if area.town and (area.town.door_at(f) != "" or area.town.way_out(f) != ""): return true
 	return area.stream != null and not area.gate_near(f).is_empty() or not area.door_near(f).is_empty()
+
+## 屋里的东西街上看不见，街上的屋里看不见（两边是同一片坐标）
+func _same_side(q: Dictionary) -> bool: return bool(q.get("in", false)) == _indoors()
+
+func _indoors() -> bool: return area.town != null and area.town.indoors(main.player.feet())
 
 static func _at(q: Dictionary) -> Vector2: return Vector2(q.at[0], q.at[1])
 
@@ -186,6 +193,7 @@ func _lay() -> void:
 	var q: Dictionary = r.what
 	var home: Vector2 = area.book.home_at
 	q["at"] = [roundf(spot.x - home.x), roundf(spot.y - home.y)]
+	if _indoors(): q["in"] = true
 	main.memory["laid"] = laid() + [q]
 	_fly = {"q": q, "t": 0.0, "from": _place(it) - home}
 	main.people.law.sfx("pat")
@@ -226,13 +234,11 @@ func _hang() -> void:
 		var e: Dictionary = eco.s.bag[k]
 		var most: int = 1 if e.has("from") else int(eco.data.bag.stack.get(e.id, 1))
 		var left := int(e.n)
-		while left > 0 and _items.size() < int(eco.data.bag.slots):
+		while left > 0:
 			var c := _cut(str(e.id))
 			_items.append({"id": str(e.id), "k": k, "n": mini(left, most), "tex": c[0], "cut": c[1], "size": (c[1] as Rect2).size})
 			left -= most
-	var used := {-1: PackedInt32Array(), 1: PackedInt32Array()}
-	var wide := WIDE + 18
-	for s: int in used: used[s].resize(wide * (TALL + 18))
+	var used := {-1: [], 1: []}                                            # 两片上已经占了的框，右边留一格、底下留两格（下一件的别针）
 	var load_on := {-1: 0, 1: 0}
 	var order := range(_items.size())
 	order.sort_custom(func(a, b):
@@ -250,13 +256,14 @@ func _hang() -> void:
 		for y in range(1, maxi(TALL - h, 1) + 1): for x in maxi(WIDE - w, 0) + 1:
 			var out := x if s > 0 else WIDE - w - x                         # 离身子多远
 			if y + h > 20 and out + w > WIDE - 3: continue                 # 下摆外头那个角是斜的
+			var me := Rect2i(x, y, w + 1, h + 2)
 			var hit := 0
-			for yy in range(y, y + h + 2): for xx in range(x, x + w + 1): hit += used[s][yy * wide + xx]
+			for q: Rect2i in used[s]: hit += me.intersection(q).get_area()
 			var cost := hit * 100 + (y if h < 12 else TALL - h - y) * 3 + out       # 小的从上头挂起，大的坠在底下
 			if cost < best:
 				best = cost
 				at = Vector2i(x, y)
-		for yy in range(at.y, at.y + h + 2): for xx in range(at.x, at.x + w + 1): used[s][yy * wide + xx] += 1
+		used[s].append(Rect2i(at, Vector2i(w + 1, h + 2)))
 		it["side"] = s
 		it["at"] = at
 	_items.sort_custom(func(a, b):
@@ -347,7 +354,9 @@ func _draw() -> void:
 	if main == null or _says.is_empty() or not on and _look_t < 0.0 and main.player.look.coat_open() <= 0.0: return
 	var k: float = main.player.look.coat_open()
 	if k < 0.34: return
-	for i in _items.size(): if i != _pick or not on: _one(_items[i], i, k, false)
+	var order := range(_items.size())                                      # 大的先画，小的压在上头，挤满了也看得见
+	order.sort_custom(func(a, b): return _items[a].size.x * _items[a].size.y > _items[b].size.x * _items[b].size.y)
+	for i: int in order: if i != _pick or not on: _one(_items[i], i, k, false)
 	if on and not _items.is_empty(): _one(_items[_pick], _pick, k, k >= 1.0)      # 挑到的最后画，别的压不着它
 
 func _one(it: Dictionary, i: int, k: float, mine: bool) -> void:
@@ -392,7 +401,7 @@ func _draw_floor() -> void:
 	var view := Rect2(main.cam_pos - Vector2(20, 20), main.VIEW + Vector2(40, 40))
 	for q: Dictionary in laid():
 		var at := _at(q) + home
-		if not view.has_point(at): continue
+		if not view.has_point(at) or not _same_side(q): continue
 		var down := 0                                                       # 搁在会沉的板上，跟着沉
 		for h in area.hangs: down += h.sag_at(at + Vector2(0, -1))
 		var c := _cut(str(q.id))

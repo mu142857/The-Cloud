@@ -12,7 +12,8 @@ import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 C=Path(__file__).resolve().parent.parent; T=C.parent/"云/art/sand_town"; S=tempfile.mkdtemp()+"/"
 OUT=C.parent/"云/docs/砂岩星球/打磨/装图核对"; OUT.mkdir(parents=True,exist_ok=True)
-rd=lambda p:Image.open(p).convert("RGBA")
+sys.path.insert(0,str(C/"tools")); import moved
+rd=lambda p:Image.open(moved.held(p)).convert("RGBA")
 BLK={'逆光/陶瓦镇/sand_zhenxi':(-1960,0),'逆光/槐树下':(0,0),'逆光/陶瓦镇/sand_yaopo':(1440,-270),'逆光/陶瓦镇/sand_tukeng':(3100,220),'逆光/陶瓦镇/sand_tu_zhong':(0,540),'逆光/陶瓦镇/sand_tu_dong':(1440,680)}
 for n in [f"sand_qu_{r}{i}" for r in "sx" for i in(1,2,3,4)]:
     q=json.load(open(T/f"逆光/暗渠/{n}/位置.json"))["块"]; BLK[f"逆光/暗渠/{n}"]=(640+q[0],-1960+q[1])      # 暗渠原点从 凉沟/水道/水道_层.json 的说明反推
@@ -32,6 +33,9 @@ def layers(kind,cam):
         for q in json.load(open(T/"凉沟/水道/水道_层.json"))["从后往前"]:
             if q["名"] in("5_崖身","7b_叶","8_脚下"): L.append((q["名"],rd(T/"凉沟/水道"/q["图"]),q["左上"][0]-cam[0],q["左上"][1]-cam[1]))
         return L
+    if kind=="走一遍":
+        B=json.load(open(T/"凉沟/走一遍/位置.json"))
+        return [(n,(lambda a,c:a.crop((0,0,a.width,a.height//c)))(rd(T/f"凉沟/走一遍/{n}.png"),B[n]["格"]),B[n]["沟"][0]-cam[0],B[n]["沟"][1]-cam[1]) for n in("葡萄","卡住的盆","接水")]
     if kind=="沟底":
         for q in json.load(open(T/"凉沟/沟底/层.json"))["从后往前"]:
             n=q.get("名","")or q.get("图","")
@@ -89,11 +93,13 @@ SC=[("地窖后墙","镇",(1600,380),"sand_yaopo/cliff"),("土洞口","镇",(283
  ("织毯架","织毯架",(7200,433),"织毯架"),("傍晚_织毯架","织毯架",(7200,433),"织毯架"),("菜窖的墙洞","菜窖_亮着的墙洞",(10270,370),"菜窖_亮着的墙洞"),("傍晚_菜窖的墙洞","菜窖_亮着的墙洞",(10270,370),"菜窖_亮着的墙洞"),
  ("歇脚","下层",(1960,-1240),"歇脚"),("矮拱漏水","下层",(4160,-1270),"漏"),("塌拱","下层",(8020,960),"窖拱"),("傍晚_歇脚","下层",(1960,-1240),"歇脚"),("傍晚_矮拱漏水","下层",(4160,-1270),"漏"),("傍晚_塌拱","下层",(8020,960),"窖拱"),
  ("沉石","沉石",(962,-1320),"沉石"),("傍晚_沉石","沉石",(962,-1320),"沉石"),("洞口水","洞口水",(3330,430),"洞口水"),("傍晚_洞口水","洞口水",(3330,430),"洞口水"),("镇子地底的石头","镇",(900,520),"sand_tu_zhong/main"),("镇东地底的石头","镇",(2100,560),"sand_tu_dong/main"),("集市岸脚","岸脚",(6700,760),"岸脚"),
+ ("崖上护墙","镇",(1460,130),"sand_yaopo/cliff"),("土里的大石","镇",(2420,300),"sand_yaopo/main"),
+ ("葡萄","走一遍",(1600,600),"葡萄"),("卡住的盆","走一遍",(400,2030),"卡住的盆"),("接水","走一遍",(1780,2310),"接水"),
  ("葡萄桥粗绳","沟",(1600,600),"沟口/12_粗绳.png"),("下水道的顶","水道",(300,2010),"5_崖身"),("沟底崖身","沟底",(1200,2050),"5_崖身")]
 SC=[(n,k,c if c else (round((FRONT[k]["at"][0]+FRONT[k]["size"][0]/2-FRONT[k]["ref"]-240)/FRONT[k]["speed"])+FRONT[k]["ref"],FRONT[k]["at"][1]+FRONT[k]["size"][1]-250),w) for n,k,c,w in SC if c or k in FRONT]
 def game(j):
     n,kind,cam,_=j; p=f"{S}_g_{n}.png"
-    cmd=["nice","python3","-B","tools/lianggou_look.py",p,str(cam[0]),str(cam[1])] if kind in("沟","水道","沟底") else ["nice","python3","-B","tools/town_map.py","屏",str(cam[0]),str(cam[1]),p,"--newlook","--时段","evening" if n.startswith("傍晚") else "noon"]
+    cmd=["nice","python3","-B","tools/lianggou_look.py",p,str(cam[0]),str(cam[1])] if kind in("沟","水道","沟底","走一遍") else ["nice","python3","-B","tools/town_map.py","屏",str(cam[0]),str(cam[1]),p,"--newlook","--时段","evening" if n.startswith("傍晚") else "noon"]
     r=subprocess.run(cmd,cwd=C,capture_output=True,text=True); return r.returncode,r.stderr[-300:]
 if __name__=="__main__":
     pick=[j for j in SC if len(sys.argv)<2 or any(a in j[0] for a in sys.argv[1:])]

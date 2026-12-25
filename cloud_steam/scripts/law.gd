@@ -590,6 +590,7 @@ func _physics_process(dt: float) -> void:
 	elif is_instance_valid(scale) and scale.near_jar(): scale.take_jar()
 	elif is_instance_valid(ears) and ears.near_gift(): ears.take_gift()
 	elif is_instance_valid(drinker) and drinker.near_mud(): drinker.take_mud()
+	elif is_instance_valid(flood) and is_instance_valid(flood.box) and flood.box.near_box(): flood.box.take()
 
 func _process(dt: float) -> void:
 	if talk: talk.tick(dt)
@@ -610,6 +611,7 @@ func hints() -> PackedStringArray:
 		if is_instance_valid(scale): out.append_array(scale.hints())
 		if is_instance_valid(ears): out.append_array(ears.hints())
 		if is_instance_valid(drinker): out.append_array(drinker.hints())
+		if is_instance_valid(flood) and is_instance_valid(flood.box): out.append_array(flood.box.hints())
 	return out
 
 ## 离画面 80 像素以外：没人看得见

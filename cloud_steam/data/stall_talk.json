@@ -1,5 +1,5 @@
 {
- "_说明": "摊前说的话。每句 [中, 英, 法]。hello 招呼，sold 买到了，poor 钱不够，empty 卖完了，full 她拿不下。swapped 拿东西换到了。卖水的 free = 大秤没了以后的招呼，empty = 把手已经给出去了。_all 是谁都能说的；摊主自己写了的用自己的，没写的用 _all。建议稿，等作者改；改这里就行，不用动代码",
+ "_说明": "摊前说的话。每句 [中, 英, 法]。hello 招呼，sold 买到了，poor 钱不够，empty 卖完了，full 她拿不下。swapped 拿东西换到了。hello_wise 偷过他以后的招呼。robbed_alone 被偷了想赖鹅、边上没有鹅。卖水的 free = 大秤没了以后的招呼，empty = 把手已经给出去了。_all 是谁都能说的；摊主自己写了的用自己的，没写的用 _all。建议稿，等作者改；改这里就行，不用动代码",
  "_all": {
   "hello": ["看看？", "Have a look.", "Regarde."],
   "sold": ["拿好。", "Here you go.", "Tiens."],
@@ -17,16 +17,18 @@
   "free": ["水不收过桥税了。喝吗？", "No more bridge tax on water. Thirsty?", "Plus de taxe sur l'eau. Tu as soif ?"]
  },
  "jar_seller": {"robbed": ["一、二、四、五。对。", "One, two, four, five. All here.", "Un, deux, quatre, cinq. Le compte y est."], 
+  "hello_wise": ["罐子。这回我真没睡。", "Jars. I really wasn't asleep this time.", "Des jarres. Cette fois, je ne dormais vraiment pas."],
   "hello": ["罐子。我刚才没睡。", "Jars. I wasn't asleep.", "Des jarres. Je ne dormais pas."],
   "sold": ["拿稳。摔了再来买。", "Hold it tight. Drop it, buy another.", "Tiens-la bien. Cassée, on en rachète une."],
   "poor": ["不够。你要不买半个？", "Not enough. Half a jar, maybe?", "Pas assez. Une demi-jarre, peut-être ?"]
  },
  "cloth_seller": {"robbed": ["少了三尺！", "Three feet short!", "Il manque trois pieds !"], 
+  "hello_wise": ["手呢？八只都放上来。", "Hands? All eight, up here.", "Les mains ? Toutes les huit, là-dessus."],
   "hello": ["你几只手？哦，八只。", "How many arms? Oh. Eight.", "Combien de bras ? Ah. Huit."],
   "sold": ["做袖子肯定不够。", "It won't be enough for sleeves.", "Pour les manches, ça ne suffira pas."],
   "poor": ["钱不够。摸摸不要钱。", "Not enough. Touching is free.", "Pas assez. Toucher, c'est gratuit."]
  },
- "greens_seller": {"robbed": ["又是你！", "You again!", "Encore toi !"], 
+ "greens_seller": {"robbed_alone": ["……鹅呢？", "...Where's the goose?", "... Où est l'oie ?"], "robbed": ["又是你！", "You again!", "Encore toi !"], 
   "hello": ["新鲜的。早上更新鲜。", "Fresh. Fresher this morning.", "C'est frais. Ce matin, encore plus."],
   "sold": ["快吃，它在晒太阳。", "Eat it soon. The sun is.", "Mange vite, avant le soleil."],
   "poor": ["不够。差一点也不行。", "Not enough. Close doesn't count.", "Pas assez. Presque, ça ne compte pas."]

@@ -1,7 +1,7 @@
 extends Node2D
 ## 岔渠底的罐口：磨亮的那只，贴上去能听见头顶上街坊说话。站到跟前按 E 听一句，字浮在罐口上方，不写是谁说的。
 ## 每来一次换一句，轮着来，轮到第几句进存档（memory.jar_talk）；没走开再按还是同一句，走出 AWAY 再回来算下一次。
-## 字全在 data/world.json 的 words：hint_jar、jar_say_1～4，jar_say_2_gone 顶第二句（清掉大喝水的以后）。
+## 字全在 data/world.json 的 words：hint_jar、jar_say_1～4，jar_say_2_gone 顶第二句（清掉大喝水的以后），jar_say_1_count、jar_say_3_bell 顶第一、三句（换地方的日子，day.gd 记的 count_day、bell_day）。
 ## 声音 tools/pipe_talk.py 合成的。两份都一直循环，只改大小：没凑上去时隐约一点嘟囔，凑上去半秒里变成说话声。
 ## main.gd 的 load_area() 里建，没有那块地的地图自己走掉。
 
@@ -105,6 +105,8 @@ func _listen() -> void:
 		main.save_game()
 	var k: String = LINES[_now]
 	if _now == 1 and main.flag("pump_gone"): k = "jar_say_2_gone"
+	if _now == 0 and main.flag("count_day"): k = "jar_say_1_count"      # 换地方的日子：数哥站在粮水铺外头
+	if _now == 2 and main.flag("bell_day"): k = "jar_say_3_bell"        # 老瘪坐在缸婆旁边
 	_text = main.word(k)
 	_sec = maxf(SEC, _text.length() * 0.05)            # 外文长，多留一会儿
 	_t = 0.0

@@ -1,39 +1,48 @@
 extends Node2D
+## 跟着时辰亮的火：早上的灶火和直烟，傍晚屋里的灯。
 ## 早上才有的灶火、窗里的亮、刚起的直烟柱，还有大坑二坑烙饼那堆火。人那一段（main.part）是早上才有，出了镜头才来、才走，和换班一个规矩。
 ## 图和坐标是 云/tools/sand_town/街影/早上.py 出的（art/newlook/morning/，件.json 一行一件），没装的时候什么都不画。
 ## 平时往右歪的那几股烟（stream.gd 摆的），早上往回扳直一点、放慢一点，根脚不动。数在 data/day.json「早上的烟」。
 ## main.gd 的 load_area() 里建。拼图里的同一份在 tools/town_map.py 的 morning()。
 
 const DIR := "res://art/newlook/morning/"
+const LAMPS := "res://art/newlook/lamps/"      # 屋里的灯：灯身一直在（时 = 常），火苗和光傍晚一盏一盏亮（时 = 晚，晚 = 天黑到几成点上）。云/tools/sand_town/街影/屋里的灯.py 出的
 
 var area: Node2D
 var main: Node
 var _all := []                         # {node, rect, cells, sec, lit}
+var _dusk := []                        # 傍晚才点的：{node, cells, sec, at 天黑到几成点上, from 从第几格起}
 var _old := []                         # 平时就有的烟：{w = stream.gd 的那一条, k = 往回扳多少, rect, lit}
 
 func _ready() -> void:
 	area = get_parent() as Node2D
 	main = area.main
-	if not main.day.on or area.id != "sand":
+	if area.id != "sand":
 		queue_free()
 		return
-	for w: Dictionary in area.stream.wides:
+	if main.day.on: for w: Dictionary in area.stream.wides:
 		if str(w.spec.get("layer", "")) != "烟": continue
 		var file := str(w.spec.pic).get_file()
 		for pair: Array in main.day.book()["早上的烟"]["扳直"]:
 			if file.begins_with(str(pair[0])):
 				_old.append({"w": w, "k": float(pair[1]), "rect": Rect2(w.at, w.size), "lit": _now()})
 				break
-	if not FileAccess.file_exists(DIR + "件.json"): return
 	name = "早上的火和烟"
 	position = area.book.home_at
 	var back: int = int(area.stream.z_of.main)
 	var wall: int = int(area.chen_z) - int(area.town.Z.player) + int(area.town.Z.wall)
 	var tier := {"后": back, "屋里": wall - int(area.town.Z.wall) + int(area.town.Z.in_prop), "墙": wall, "人": int(area.chen_z) - 1, "人上": int(area.chen_z)}      # 后 = 崖和背后那排房子前面，街上的房子后面；墙 = 贴在街上房子的前墙上，摆件和人在它前面；屋里 = 前墙后面，墙化开才看得见
-	for q: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(DIR + "件.json")):
-		if not ResourceLoader.exists(DIR + str(q["图"]) + ".png"): continue
+	for dir: String in ([DIR, LAMPS] if main.day.on else [LAMPS]):
+		if FileAccess.file_exists(dir + "件.json"): _hang(dir, tier)
+
+func _hang(dir: String, tier: Dictionary) -> void:
+	for q: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(dir + "件.json")):
+		if not ResourceLoader.exists(dir + str(q["图"]) + ".png"): continue
 		var s := Sprite2D.new()
-		s.texture = load(DIR + str(q["图"]) + ".png")
+		s.texture = load(dir + str(q["图"]) + ".png")
+		if q.has("框"):
+			s.region_enabled = true
+			s.region_rect = Rect2(q["框"][0], q["框"][1], q["框"][2], q["框"][3])
 		s.hframes = int(q["格"])
 		s.centered = false
 		s.position = area.v(q["在"])
@@ -44,12 +53,21 @@ func _ready() -> void:
 			s.material = m
 		add_child(s)
 		if q.has("房"): area.town.fade_with(str(q["房"]), s)          # 她进了这屋，跟着前墙一起淡
+		if q.get("时", "早") == "常": continue
+		if q.get("时", "早") == "晚":
+			s.hide()
+			_dusk.append({"node": s, "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "at": float(q["晚"]), "from": int(q["起"])})
+			continue
 		_all.append({"node": s, "rect": Rect2(position + s.position, Vector2(s.texture.get_width() / float(q["格"]), s.texture.get_height())), "cells": int(q["格"]), "sec": float(q["毫秒"]) / 1000.0, "lit": _now()})
 
 func _now() -> bool:
 	return main.part == "morning"
 
 func _process(_dt: float) -> void:
+	var night: float = main.air.dusk() if main.air else 0.0
+	for q: Dictionary in _dusk:
+		q.node.visible = night >= q.at
+		if q.node.visible: q.node.frame = (int(main.clock / q.sec) + q.from) % int(q.cells)
 	for q: Dictionary in _all:
 		if q.lit != _now() and not main.day.sees(q.rect): q.lit = _now()
 		q.node.visible = q.lit and q.node.modulate.a > 0.0

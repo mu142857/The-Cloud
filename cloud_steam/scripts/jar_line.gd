@@ -14,6 +14,7 @@ const DATA := "res://data/jar_line.json"
 const FLAG := "robbed_water_seller"
 const KIT := "res://art/newlook/jar_line/"
 const HANDLE := "res://art/patrol/sand_apiao/把手.png"
+const FONT := preload("res://fonts/PixelFont_ui.ttf")
 const POTS := 5
 const NEAR := 56.0                       # 离哪只罐子这么近，变出来就是罐子（和 town.gd 的 REACH 一样）
 const LOW := 2.0                         # 席子在他前头，低两像素
@@ -58,6 +59,10 @@ var _hush: float = 0.0                   # 滴水声隔一会儿才响一回
 var _drops: Array[Dictionary] = []
 var _spots: Array[Dictionary] = []
 var _was_air: bool = false
+var _line: Dictionary = {}                # 他嘟囔着的：{s, t}
+var _since: float = 99.0                 # 上一句过去几秒
+var _told: Dictionary = {}               # 哪一句 → 过去几秒了
+var _bubble: Node2D
 var _rug: Node2D                         # 席子和等着的罐子，挂在他身上，画在他前头、她后头
 var _back: Node2D                        # 舀好的几只，从他身后过去，不挡他的腰包
 var _top: Node2D                         # 她前头的：触手、水点、飞进来的把手
@@ -87,10 +92,14 @@ func _ready() -> void:
 	_top.z_index = int(area.town.Z.player) - int(area.town.Z.out_prop) + 1
 	_top.draw.connect(_draw_top)
 	add_child(_top)
+	_bubble = Node2D.new()
+	_bubble.draw.connect(_draw_line)
+	main.ui.add_child(_bubble)
 	process_physics_priority = 12          # 等她和他都走完这一帧
 	_set_out()
 
 func _exit_tree() -> void:
+	if is_instance_valid(_bubble): _bubble.queue_free()
 	if is_instance_valid(main) and is_instance_valid(main.player): _stop_roll()
 
 # ================================================================ 在哪
@@ -223,6 +232,24 @@ func _say(n: String) -> void:
 	var at: Vector2 = _me()
 	if absf(at.x - float(q.stand)) < 300.0 and absf(at.y - float(q.y)) < 120.0: law.sfx(n)
 
+## 自言自语，一次一句。隔 mutter_gap 秒才说下一句，同一句隔 mutter_again 秒才再说；伸早了那句「谁？」不用等
+func _mutter(k: String) -> void:
+	var at: Vector2 = _me()
+	if not is_instance_valid(man) or absf(at.x - float(q.stand)) > 300.0 or absf(at.y - float(q.y)) > 120.0 or area.town.indoors(main.player.feet()): return
+	if k != "who" and (_since < float(q.mutter_gap) or float(_told.get(k, 999.0)) < float(q.mutter_again)): return
+	_line = {"s": str(q.mutter[k][main.lang]), "t": 0.0}
+	_since = 0.0
+	_told[k] = 0.0
+
+func _muttering(dt: float) -> void:
+	_since += dt
+	for k: String in _told: _told[k] += dt
+	if not _line.is_empty():
+		_line.t += dt
+		if float(_line.t) >= 2.8 or not is_instance_valid(man): _line = {}
+	if _wet > float(q.wet) * 0.4 and her.is_empty() and main.player.state == "ground" and absf(main.player.velocity.x) < 8.0 and absf(_me().x - float(q.stand)) < 80.0: _mutter("drip")
+	_bubble.queue_redraw()
+
 func _run(dt: float) -> void:
 	if _stare > 0.0 and _st in ["rest", "knock", "look", "scoop"]:      # 听见动静了：手里停住，抬头看看，又低下去
 		_pose("look", _sec("look") - _stare)
@@ -249,10 +276,19 @@ func _run(dt: float) -> void:
 				_next()
 		"look":
 			_pose("bend", _t)
-			if was < 0.3 and _t >= 0.3: _say("ear_sniff")
+			if was < 0.3 and _t >= 0.3:
+				_say("ear_sniff")
+				if f == her and not her.get("asked", false):
+					her.asked = true
+					_mutter("look")
 			if _t >= _sec("bend"): _next()
 		"scoop":
 			_pose("scoop", _t)
+			if was <= 0.0:
+				_round += 1
+				var leaks: bool = int(f.pot) == int(q.leaky)
+				if f != her and leaks and _round > int(q.scoops): _mutter("leaky")
+				elif f != her and not leaks and _round == 1: _mutter("scoop")
 			_pour(f, was, dt)
 			if _t >= _sec("scoop"): _next()
 		"push":
@@ -265,7 +301,7 @@ func _decide(f: Dictionary) -> void:
 	var mine: bool = _mine()
 	if mine and int(her.slot) == front and (her.place == "over" or int(her.sus) >= int(q.strikes)): return _step_to("push")
 	if mine and her.get("served", false): return
-	if not mine and _waiting() <= _keep(): return
+	if not mine and _waiting() <= _keep(): return _mutter("idle")
 	if f.is_empty():
 		if mine or _waiting() > 0: _step_to("pull")
 		return
@@ -435,6 +471,7 @@ func _reach(dt: float) -> void:
 		if _st in ["rest", "knock", "look", "scoop"]:              # 正拽着席子哗啦哗啦的，他听不见
 			her.sus = int(her.sus) + 1
 			_stare = _sec("look")
+			_mutter("who")
 		return
 	if not ok or not main.player._held("interact"):
 		_reaching = false                                         # 他直起来了，松手。拽开的那点还算
@@ -496,6 +533,7 @@ func _physics_process(dt: float) -> void:
 			_fly = {}
 			_say("drop_in")
 	_drip(dt)
+	_muttering(dt)
 	if close or not _drops.is_empty() or not _spots.is_empty():
 		queue_redraw()
 		_top.queue_redraw()
@@ -655,6 +693,19 @@ func _draw_top() -> void:
 	if not _fly.is_empty():
 		var u: float = float(_fly.t) / 0.35
 		law._put_icon(_top, str(_fly.id), Vector2(_fly.from).lerp(_mouth(her) + Vector2(0, 6), u) - Vector2(0, 30.0 * u * (1.0 - u)), 1.0 - smoothstep(0.85, 1.0, u))
+
+## 字浮在他头顶上，比腰包和罐口都高，他弯下去也不跟着落
+func _draw_line() -> void:
+	if _line.is_empty() or main.busy or not is_instance_valid(man): return
+	var t: float = float(_line.t)
+	var a: float = clampf(minf(t * 5.0, (2.8 - t) * 3.0), 0.0, 1.0)
+	var s: String = str(_line.s)
+	var head: Vector2 = (man.position + Vector2(0, -64) - main.cam_pos).round()
+	var w: float = FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0
+	var r: Rect2 = Rect2(clampf(roundf(head.x - w / 2.0), 6.0, 474.0 - w), head.y - 18.0, w, 18)
+	_bubble.draw_rect(r, Color(Color8(25, 24, 40), 0.88 * a))
+	_bubble.draw_rect(r.grow(-0.5), Color(Color8(246, 227, 199), 0.27 * a), false, 1.0)
+	_bubble.draw_string(FONT, r.position + Vector2(7, 2 + FONT.get_ascent(12)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Color8(246, 227, 199), a))
 
 ## 从罐口探出来的一条触手：根粗尖细
 func _draw_arm() -> void:

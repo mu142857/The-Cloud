@@ -93,8 +93,10 @@ func robbed(o: String) -> void:
 	main.open_up("robbed_" + o)
 	var b: Array = all[o].robbed
 	_interrupt(o, b[0], float(b[1]), b[2], 0.9)
-	_say = {"who": o, "text": law.TALK.book()[o].robbed[main.lang], "t": -0.9 - float({"startle": 0.8, "shake": 1.3}.get(b[0], 0.2))}      # 先数一遍、抖开量一遍，才开口
-	if all[o].has("blame"): _goose = {"node": _by(str(all[o].blame), men[o].node), "t": _say.t - 1.1}
+	var blamed: Node2D = _by(str(all[o].blame), men[o].node) if all[o].has("blame") else null
+	var k := "robbed_alone" if all[o].has("blame") and blamed == null else "robbed"      # 想赖鹅，边上没有鹅
+	_say = {"who": o, "text": law.TALK.book()[o][k][main.lang], "t": -0.9 - float({"startle": 0.8, "shake": 1.3}.get(b[0], 0.2))}      # 先数一遍、抖开量一遍，才开口
+	if blamed != null: _goose = {"node": blamed, "t": _say.t - 1.1}
 
 # ================================================================ 每帧
 func _book(o: String) -> Dictionary:

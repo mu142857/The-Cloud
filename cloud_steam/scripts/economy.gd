@@ -29,6 +29,8 @@ extends RefCounted
 
 signal changed                       # 包、钱、谁的摊子上少了什么，成了一笔就叫一声。main.gd 听见就存档
 
+signal full                          # 装不下，整个退回去了。coat.gd 听见就让主角拉开大衣看一眼、摇摇头
+
 const DATA := "res://data/economy.json"
 
 var data: Dictionary
@@ -489,6 +491,25 @@ func drop(id: String, n := 1, confirmed := false) -> Dictionary:
 	return _do(func(): _take({id: n}), {})
 
 
+## 看包时把第 k 条里的一个放到地上（coat.gd）。放哪条就是哪条，偷来的、别人送的都不会拿错。what = 放下的那一个，gone = 这一条放空了
+func lay(k: int) -> Dictionary:
+	if k < 0 or k >= s.bag.size(): return _no("not_enough")
+	var one: Dictionary = s.bag[k].duplicate(true)
+	one.erase("n")
+	var last: bool = int(s.bag[k].n) <= 1
+	return _do(func():
+		if last: s.bag.remove_at(k)
+		else: s.bag[k].n -= 1
+		, {"what": one, "gone": last})
+
+## 从地上捡回来：原来是偷来的、别人送的，还是
+func lift_up(what: Dictionary) -> Dictionary:
+	if not data.items.has(what.get("id", "")): return _no("not_there")
+	return _do(func():
+		if what.has("from"): s.bag.append(_ints({"id": what.id, "n": 1, "from": what.from, "quote": what.get("quote", {})}))
+		else: _put(what.id, 1, what.has("stolen"))
+		, {})
+
 # ================================================================ 里面用的
 func _no(why: String, more := {}) -> Dictionary:
 	var out := {"ok": false, "why": why, "react": why}
@@ -514,6 +535,7 @@ func _do(work: Callable, result: Dictionary) -> Dictionary:
 	work.call()
 	if slots_used() > maxi(used, data.bag.slots):
 		s = before
+		full.emit()
 		return _no("bag_full")
 	result.ok = true
 	changed.emit()

@@ -19,8 +19,9 @@ void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	vec3 r = room_at(floor(at));
 	vec3 m = mix(mul_far, mul_lamp, floor(r.x * 6.0 + 0.5) / 6.0);
-	m = mix(m, mul_new, floor(r.y * 6.0 + 0.5) / 6.0 * dusk);
-	float sky = floor(smoothstep(0.54, 0.7, c.g) * 4.0 + 0.5) / 4.0 * (1.0 - clamp(max(r.x, r.y * dusk) * 2.0, 0.0, 1.0));      // 灯照着的亮东西不算
+	vec3 hot = mix(mul_new, mul_sky, smoothstep(0.32, 0.56, dot(c.rgb, vec3(0.3333))));      // 本来就亮的（帘子、窗、晒着的床）灯再照也只跟着天变暖，乘两倍会烧成一片白
+	m = mix(m, hot, floor(r.y * 6.0 + 0.5) / 6.0 * dusk);
+	float sky = floor(smoothstep(0.54, 0.7, c.g) * 4.0 + 0.5) / 4.0 * (1.0 - clamp(r.x * 2.0, 0.0, 1.0));      // 一直亮着的灯照着的不算
 	m = mix(m, mul_sky, sky);
 	COLOR = vec4(min(c.rgb * m, vec3(1.0)), c.a) * tint;
 }

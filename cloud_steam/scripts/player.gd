@@ -29,6 +29,7 @@ var facing := 1
 var slope := 0.0               # 脚下的坡（度），顺着面朝的方向往上是正
 var locked := false            # true = 不听按键（躲藏变身、过场）
 var frozen := false            # true = 过场里，什么键都不听
+var hands := false            # true = 拉着大衣看包（coat.gd）：左右键拿去挑东西，脚不动。不算过场，灯照到照样看见
 var lead := 0                  # 过场里自己往哪边走（走到摊前站好）：-1 左 1 右
 var brim := false              # true = 手里端着一碗热面，按着 Shift 也跑不快（noodle.gd）
 var duck := false              # true = 在摊前蹲着（stall_talk.gd）
@@ -102,11 +103,11 @@ func motion() -> String:
 
 # ---------------------------------------------------------------- 输入（键盘或自测）
 func held(a: String) -> bool:
-	if locked or frozen or stun > 0.0: return false
+	if locked or frozen or hands or stun > 0.0: return false
 	return _held(a)
 
 func tapped(a: String) -> bool:
-	if locked or frozen or stun > 0.0: return false
+	if locked or frozen or hands or stun > 0.0: return false
 	return _tapped(a)
 
 func _held(a: String) -> bool:

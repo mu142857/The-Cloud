@@ -268,6 +268,7 @@ func _faces(view: Rect2) -> Array[Rect2]:
 		var eye: Vector2 = o.position + (o.look.eye(o.facing) if o.look.has_eyes() else Vector2(0, -33))
 		out.append(Rect2(eye - Vector2(8, 7), Vector2(17, 14)))
 		out.append(Rect2(o.position + Vector2(9 if o.gaze() > 0 else -27, -30), Vector2(18, 14)))
+	out.append_array(people.law.keep_clear())      # 正演着的那场戏：赶集路的罐蟹
 	return out
 
 ## 这件前景实的地方碰没碰到这几块。提前 18 像素就开始淡；淡着的时候要离开 28 像素才回来，不会在边上闪

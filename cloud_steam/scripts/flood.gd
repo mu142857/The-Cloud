@@ -44,6 +44,7 @@ var _fore: Node2D
 var _floats: Array[Dictionary] = []      # {i 小物件编号, at [原来在哪, 推多远, 吃水]}
 var _loops: Dictionary = {}              # 名字 → {node, k, to}
 var _tapped: float = 0.0
+var box: Node2D                          # 引她往西的音乐盒（music_box.gd）
 
 func build(l: Node) -> void:
 	law = l
@@ -78,6 +79,12 @@ func build(l: Node) -> void:
 		for i: int in area.town.props.size():
 			if str(area.town.props[i].spec.id).ends_with(n): _floats.append({"i": i, "at": all.floats[n]})
 	_live = _coming()
+	if all.has("lure") and ["盒", "板"].all(func(n: String) -> bool: return ResourceLoader.exists("res://art/newlook/box/%s.png" % n)):
+		var her: GDScript = load("res://scripts/music_box.gd")
+		if her != null and her.can_instantiate():
+			box = her.new()
+			_fore.add_child(box)                                                  # 在水的上面
+			box.build(self)
 
 func _exit_tree() -> void:
 	if is_instance_valid(main) and not _her.is_empty(): _let_go()
@@ -388,7 +395,7 @@ func _hush(dt: float) -> void:
 # ================================================================ 画
 func _process(_dt: float) -> void:
 	var mid: Vector2 = area.origin + main.VIEW / 2.0 - home
-	visible = mid.x > 380.0 and mid.x < 2140.0 and mid.y < -900.0 and mid.y > -1420.0
+	visible = mid.x > 380.0 and mid.x < 2620.0 and mid.y < -900.0 and mid.y > -1420.0
 	if not visible: return
 	_lift_boats()                                                               # drinker.gd 每帧先写一遍 swell，跟在它后头
 	var u: float = _beat()

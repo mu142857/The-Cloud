@@ -1,0 +1,190 @@
+extends Node2D
+## 铜铃给缸婆。大耳朵清了以后，包里的铜铃没别的用处，她要：站到她跟前按 E，她从裂缝里伸手接过去，给四串陶片（economy.json 里写好的价，这里只叫 eco.sell）。设计 → ../云/docs/砂岩星球/做法_铜铃给缸婆.md
+## 给过以后（存档 gang_bell_given）她每数完一遍，停一下，举着铃摇一下。下午她不数，光伸手，就不响。
+## 老瘪要是坐在她旁边（换地方的日子，晌午），铃一响，触角弹开竖着听两秒。
+## 图全是现成的：接铃用 reach，摇铃是举着陶片的两格来回放，铃是包里那张小图。main.gd 的 load_area() 里建。
+
+const HER := "sand_counter"
+const JUNKMAN := "sand_junkman"
+const WHAT := "copper_bell"
+const FLAG := "gang_bell_given"
+const FRONT := [-16.0, 50.0]              # 站在她身前这一段里
+const HEAR := 320.0                       # 多远还听得见
+const LOUD := -10.0
+const SHAKE := [[2, 2], [3, 1], [2, 1], [3, 1], [2, 1], [3, 1], [2, 5]]      # [图里第几格, 停几拍]，一拍 0.1 秒：手一高一低
+const HAND := {2: Vector2(24, -26), 3: Vector2(25, -21)}      # 那两格里指尖在哪，从脚底算，图朝右
+const HIT := 0.2                          # 第几秒响
+const PALM := Vector2(31, -12)            # 接铃的时候手心
+const CRACK := Vector2(8, -14)            # 裂缝口，陶片从这儿出来
+const TAKE := [0.55, 0.9, 1.65]           # 铃飞出去、落到手心、收进缸里
+const PAY := 1.75                         # 头一串陶片什么时候出来
+const FLY := 0.35
+
+var area: Node2D
+var main: Node
+var law: Node
+var her: Node2D
+var _look_in: float = 0.0
+var _step: int = -1                       # 她上一帧在做什么
+var _ring: float = -1.0                   # 摇了几秒，-1 = 没在摇
+var _give: float = -1.0                   # 递铃递了几秒
+var _paid: int = 0                        # 给了几串
+var _speak: float = -1.0                  # 再过几秒开口
+var _swing: Vector2 = Vector2.ZERO        # 铃歪多少、多快
+var _ears: Node2D                         # 正竖着触角听的老瘪
+var _ears_t: float = 0.0
+var _voice: AudioStreamPlayer
+
+func _ready() -> void:
+	area = get_parent() as Node2D
+	main = area.main
+	law = main.people.law
+	if area.stream == null or main.people.corner("sand_huaishu") == Vector2.INF:
+		queue_free()
+		return
+	name = "缸婆的铃"
+	z_index = int(area.chen_z) + 1
+	var path := "res://audio/sfx/clay_bell.wav"
+	if DisplayServer.get_name() != "headless" and ResourceLoader.exists(path):
+		_voice = AudioStreamPlayer.new()
+		_voice.stream = load(path)
+		add_child(_voice)
+
+func _exit_tree() -> void:
+	_let_go()
+
+func _find() -> void:
+	if is_instance_valid(her) and not her.is_queued_for_deletion(): return
+	her = null
+	_step = -1
+	_ring = -1.0
+	_give = -1.0
+	_speak = -1.0
+	for n in main.residents:                                   # 不写类型：里头可能有刚收走的
+		if is_instance_valid(n) and not n.is_queued_for_deletion() and str(n.spec.who) == HER: her = n
+
+## 和她在同一间屋里，或者都在外头
+func _same_room() -> bool:
+	var f: Vector2 = main.player.feet()
+	if not her.spec.has("house"): return not area.town.indoors(f)
+	return area.town.indoors(f) and absf(f.x - her.position.x) < HEAR and absf(f.y - her.position.y) < 60.0
+
+func near() -> bool:
+	if not is_instance_valid(her) or _give >= 0.0 or main.flag(FLAG) or not main.flag("ear_gone") or law.eco.count(WHAT) < 1: return false
+	var p: CharacterBody2D = main.player
+	if main.busy or p.state != "ground" or p.locked or p.frozen or p.carried or p.stun > 0.0 or p.look.disguised(): return false
+	var d: Vector2 = p.feet() - her.position
+	if absf(d.y) > 16.0 or d.x * her.facing < FRONT[0] or d.x * her.facing > FRONT[1] or not _same_room(): return false
+	return main.gate_now().is_empty() and area.door_near(p.position).is_empty()
+
+func hints() -> PackedStringArray:
+	return PackedStringArray([main.word("hint_bell_give")]) if near() else PackedStringArray()
+
+func _hand_it() -> void:
+	var got: Dictionary = law.eco.sell("gangpo", WHAT, false, true)
+	if not got.ok: return
+	main.open_up(FLAG)
+	_give = 0.0
+	_ring = -1.0
+	_paid = int(got.paid.get("shard", 0))
+	her._jolt = []
+	her.lead("reach", her.facing)
+	if main.player.look.has_method("hand_over"): main.player.look.hand_over()
+
+func _physics_process(dt: float) -> void:
+	_look_in -= dt
+	if _look_in <= 0.0 or not is_instance_valid(her):
+		_look_in = 0.5
+		_find()
+	if near() and main.player.tapped("interact"): _hand_it()
+	if main.air != null and float(main.air.hush) >= 0.6: return      # 飞碟在头顶：谁都不动
+	_listen(dt)
+	if not is_instance_valid(her): return queue_redraw()
+	if _give >= 0.0: _giving(dt)
+	if _speak >= 0.0:
+		_speak -= dt
+		if _speak < 0.0 and is_instance_valid(law.pickings): law.pickings.say(her, main.word("gang_bell"))
+	var now: int = her.step
+	if main.flag(FLAG) and _give < 0.0 and _step == her.ACT and now == her.IDLE and str(her.spec.get("act", "")) == "count" and her.led.is_empty(): _shake()      # 数完一遍
+	_step = now
+	if _ring >= 0.0:
+		var was: float = _ring
+		_ring += dt
+		for beat: float in [HIT, HIT + 0.2, HIT + 0.4]:             # 手往下顿一下，铃甩开一下
+			if was < beat and _ring >= beat: _swing.y += 22.0 if _swing.y >= 0.0 else -22.0
+		if was < HIT and _ring >= HIT: _sound()
+		if _ring > 1.2 or her._jolt.is_empty(): _ring = -1.0
+	_swing.y += (-324.0 * _swing.x - 5.0 * _swing.y) * dt         # 小铃，一秒来回三下
+	_swing.x = clampf(_swing.x + _swing.y * dt, -0.8, 0.8)
+	queue_redraw()
+
+func _shake() -> void:
+	_ring = 0.0
+	_swing = Vector2.ZERO
+	her.startle(SHAKE, 0.0)
+
+## 近的响，远的轻；隔着墙听不见
+func _sound() -> void:
+	var far: float = main.player.feet().distance_to(her.position)
+	if _voice != null and far < HEAR and _same_room():
+		_voice.volume_db = LOUD - 20.0 * far / HEAR
+		_voice.play()
+	for n in main.residents:
+		if not is_instance_valid(n) or n.is_queued_for_deletion() or str(n.spec.who) != JUNKMAN: continue
+		if absf(n.position.x - her.position.x) > 200.0 or absf(n.position.y - her.position.y) > 40.0 or not n.led.is_empty() or n.spec.has("house"): continue
+		_let_go()
+		_ears = n
+		_ears_t = float(n.look.length("listen"))
+		n.lead("listen", 1 if her.position.x > n.position.x else -1)
+
+func _listen(dt: float) -> void:
+	if _ears_t <= 0.0: return
+	_ears_t -= dt
+	if _ears_t <= 0.0: _let_go()
+
+func _let_go() -> void:
+	if is_instance_valid(_ears) and str(_ears.led.get("anim", "")) == "listen":
+		_ears.led = {}
+		_ears._next(_ears.IDLE)
+	_ears = null
+	_ears_t = 0.0
+
+func _giving(dt: float) -> void:
+	var was: float = _give
+	_give += dt
+	if was < TAKE[1] and _give >= TAKE[1]: law.sfx("clay_bell")
+	for i in _paid: if was < PAY + 0.12 * i and _give >= PAY + 0.12 * i: law.sfx("pickup" if i == _paid - 1 else "pat")
+	if was < 2.0 and _give >= 2.0:
+		her.led = {}
+		her._next(her.IDLE)
+	if _give < maxf(PAY + 0.12 * _paid + FLY, 2.4): return
+	_give = -1.0
+	_shake()                                                  # 先摇一下听听，再开口
+	_speak = 1.2
+
+# ================================================================ 画
+func _on_her(p: Vector2) -> Vector2:
+	return her.position + Vector2(p.x * her.facing, p.y) - position
+
+func _arc(a: Vector2, b: Vector2, u: float) -> Vector2:
+	return a.lerp(b, u) - Vector2(0, 40.0 * u * (1.0 - u))
+
+func _draw() -> void:
+	if not is_instance_valid(her): return
+	if _ring >= 0.0 and HAND.has(int(her.look.frame)): _bell(_on_her(HAND[int(her.look.frame)]), _swing.x)
+	if _give < 0.0: return
+	var chest: Vector2 = main.player.feet() - position + Vector2(6.0 * main.player.facing, -18)
+	if _give >= TAKE[0] and _give < TAKE[1]: law._put_icon(self, WHAT, _arc(chest, _on_her(PALM), (_give - TAKE[0]) / FLY))
+	elif _give >= TAKE[1] and _give < TAKE[2]: law._put_icon(self, WHAT, _on_her(PALM))
+	for i in _paid:
+		var u: float = (_give - PAY - 0.12 * i) / FLY
+		if u > 0.0 and u < 1.0: law._put_icon(self, "shard", _arc(_on_her(CRACK), chest, u), 1.0 - smoothstep(0.85, 1.0, u))
+
+## 一行一行错开着画，歪了也不糊
+func _bell(top: Vector2, a: float) -> void:
+	var t: Texture2D = law.icon(WHAT)
+	if t == null: return
+	var c: Vector3 = main.air.now.get("屋里" if her.spec.has("house") else "亮", Vector3.ONE) if main.air else Vector3.ONE
+	var w: int = t.get_width()
+	for y in t.get_height():
+		draw_texture_rect_region(t, Rect2(roundf(top.x + sin(a) * y) - floorf(w / 2.0), roundf(top.y) + y, w, 1), Rect2(0, y, w, 1), Color(c.x, c.y, c.z))

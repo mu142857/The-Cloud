@@ -315,5 +315,29 @@ DO['mo'] = DO_MO; DO['bie'] = ('sand_junkman', '老瘪：蜣螂，收旧货的�
     'listen': dict(frames=[11, 12, 12, 12, 12, 13, 13, 13, 13, 12, 12, 14, 14, 14, 14, 12, 12, 12, 15, 15], loop=False, note='停下手竖着听，两秒。前 0.2 秒触角弹开'), 'grab': dict(frames=[16, 16, 17, 18, 18, 19, 19, 20, 21, 22, 22, 22, 23], loop=False, note='朝右放。跪直起来把铃摘下来，抱进怀里，停在最后一格。第 5 格起铃画在图里'),
     'check': dict(frames=[24, 25, 25, 25, 26, 25, 26, 24, 27, 28, 27, 28, 27, 28, 27, 27, 29, 30, 29, 30, 29, 30, 29, 29, 31, 31, 31, 31, 31, 31, 32, 32, 32, 32, 32, 32, 32, 32], loop=False, note='朝左放。拨头上的锅（第 3 格碰到），摇齿轮，摇罐子，看一眼墙上，头垂下来')})
 
-MINE = {'keng': (keng, KENG), 'er': (er, ER), 'yuan': (yuan, YUAN), 'man': (man, MAN), 'mo': (mo, MO), 'bie': (bie, BIE)}; tou.WHO3.update(MINE)
+BND = ramp(28, .060, [.30, .39, .48, .57, .66], 18)
+def bie_run(i):
+    """听见鼓响当是要下雨：半立起来，两对腿倒腾，怀里抱一兜旧货，锅在头上颠。4 格一圈，一格往前 9 像素；8 格是两圈，锅和触角错开"""
+    b = (0, 1.4, 3, 1)[i % 4]; R = 10+round(b*.8); hop = (0, .6, 2.4, 1.6)[(i+3) % 4]; L = bie(dict(R=R, head=(48, 42), tilt=2+(0, 2, 4, 1)[i % 4], shut=2 if i != 5 else 1, mid=0, lift=hop, pot=(-3, 2, 6, 1, -4, -1, 5, 3)[i], sw=(0, 10, 18, 8, -4, 6, 14, 4)[i], open=.35+(i % 4 == 2)*.2, near=((37, 45), (39, 55.6), (54.6, 57)), far=((45, 46), (54, 53), (61, 50))))[1:]
+    L = [s for s in L if s.a.any()]; far, near = ly(), ly(); y0 = 60-R
+    for s, R_, ks in ((far, CHI[:3], ((1, 31, 27, 2), (0, 42, 43, 0))), (near, CHI, ((1, 27.6, 23, 0), (0, 39, 39, 2)))):
+        for hind, hx, fx, ph in ks:
+            x, u = gait(i+ph, 4, 9, fx+2, 4.4); y = 62.2-u; k = 1 if hind else .85; kx, ky = (hx+x)/2+(3.6 if hind else 4.4), (y0+y)/2-1.4+u*.2
+            lm(s, f'{hx},{y0+1},{3.6*k} {(hx+kx)/2},{(y0+ky)/2},{3.2*k} {kx},{ky},{2.5*k}', R_, 3, sh=SHE[0] if s is near else None); m = lm(s, f'{kx},{ky},{2.3*k} {(kx+x)/2-.6},{(ky+y)/2},{1.9*k} {x-.6},{y-.4},{1.4*k}', R_, 2); lm(s, f'{x-.6},{y},1.2 {x+2.4},{min(y+.6, 62.7)},.8', R_[:3], 1); lm(s, f'{(kx+x)/2-1.4},{(ky+y)/2},.9 {(kx+x)/2-3.8},{(ky+y)/2+1.6},.6', R_[:3], 1)
+        s.a[64:] = False
+    # 怀里那兜：旧布兜着，露出一只齿轮、一截弯铁管、一只罐子
+    s = ly(); d = -R; j = (0, .6, 1.2, .4)[i % 4]; x, y = 55.6, 51+d-j
+    lm(s, f'{x+2},{y},1.3 {x+4.6},{y-8},1.3 {x+7},{y-10.6},1.3 {x+9.4},{y-9.6},1.5', IRN[1:5], 1); g = v(s, f'{x-6},{y-3} {x-5.4},{y-6.6}! {x-3.6},{y-6} {x-2.4},{y-8.4}! {x-.8},{y-6.6} {x+1.4},{y-7}! {x+1.4},{y-4.4} {x+2},{y-1} {x-4},{y}', IRN[1:5], 2); s.cut(g, f'{x-3},{y-4.6} {x-1.4},{y-5.2} {x-.6},{y-3.6} {x-2.2},{y-2.8}', IRN[0])
+    v(s, f'{x+3.4},{y-1} {x+3},{y-5.4}! {x+7.4},{y-4.6}! {x+7},{y}', BND, 2); m = v(s, f'{x-8},{y-1.6}! {x-3},{y-.6} {x+2},{y-1.6} {x+8.6},{y-2.6}! {x+8},{y+3.4} {x+4},{y+7} {x-2},{y+7.4} {x-6.6},{y+4}', SAC, 4, sh=CHI[0]); s.line(m, f'{x-3},{y+.6} {x-1.4},{y+4} {x-2},{y+6.6}', SAC[1]); s.line(m, f'{x+4},{y-.6} {x+3},{y+3} {x+4},{y+5.6}', SAC[1]); s.line(m, f'{x-6.4},{y-.4} {x+1},{y+.6} {x+7},{y-1}', SAC[4])
+    n = L.pop(); hd = L[-3:]; sh_ = L[:-3]; up = sh_[:1]+[near.__class__(80, 68)]+sh_[1:]+hd+[s, n]
+    for q in up:          # 上身往前栽：越高越往前，一行最多错一格
+        for r in range(64):
+            k = int(round((56-r)*.13))
+            if k > 0: q.a[r] = np.roll(q.a[r], k); q.rgb[r] = np.roll(q.rgb[r], k, 0); q.a[r, :k] = False
+    return [far]+up[:3]+[near]+up[3:]
+_bie0 = bie
+def bie2(p=None): return bie_run(p['run']) if p and 'run' in p else _bie0(p)
+RUN0 = len(BIE); BIE = BIE+[dict(run=i) for i in range(8)]
+DO['bie'][2]['run'] = dict(frames=list(range(RUN0, RUN0+8)), loop=True, note='抱着一兜货往棚里跑，锅在头上颠。一格往前 9 像素，每秒 90')
+MINE = {'keng': (keng, KENG), 'er': (er, ER), 'yuan': (yuan, YUAN), 'man': (man, MAN), 'mo': (mo, MO), 'bie': (bie2, BIE)}; tou.WHO3.update(MINE)
 tou.NAME.update(DO); tou.ONLY.update(DO)

@@ -17,6 +17,7 @@
  "wet": 30, "dry": 6,
  "_嘟囔": "他舀水时嘟囔的，每句 [中, 英, 法]，从收起来的问答里挑的原句。scoop 舀新的一只；look 轮到她，头一回弯腰瞧；leaky 漏的那只多舀的那一瓢；idle 舀完了歇着；drip 她满着一肚子水站在跟前滴；who 她伸早了，他抬头。离他 300 以内才说，隔 mutter_gap 秒最多一句，who 不用等",
  "mutter_gap": 8,
+ "mutter_again": 40,
  "mutter": {
   "scoop": ["喝一口，还是两口？", "One sip or two?", "Une gorgée ou deux ?"],
   "look": ["你渴不渴？", "Are you thirsty?", "Tu as soif ?"],

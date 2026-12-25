@@ -3,12 +3,15 @@
 import sys, json, types, tempfile; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H.parent / '把关')); A = sys.argv[1:]; sys.argv = ['看']
 import 连着走 as W, 打磨 as M; from PIL import Image
 V, P, G = M.book(); 夹 = H.parents[2] / 'art/sand_town/凉沟/走一遍'
-def 拍(x, y, 晚=False, 旧=False, 净=False, T=None, 镜=None, 多=()):
+def 拍(x, y, 晚=False, 旧=False, 净=False, T=None, 镜=None, 多=(), 底=False):
     y = M.snap(P, x, y); cx, cy = 镜 or W.镜(V, G, x, y); t = W.R / 'tools/lianggou_look.py'; f = Path(tempfile.gettempdir()) / '走一遍_.png'; old = sys.argv
     sys.argv = [str(t), str(f), str(cx - 5440), str(cy + 3445), '--脚', str(x - 5440), str(y + 3445), '--通', *(['--晚', '1'] if 晚 else []), *(['--镇'] if y > -900 else []), *多]
     try:
         m = types.ModuleType('沟图'); m.__file__ = str(t); exec(W.码(t), m.__dict__)
         if T is not None: m.T = T
+        if (夹 / '位置.json').exists() and (not 旧 or 底):      # 已经装进游戏的同名旧图先撤下，不然新旧叠在一起
+            有 = set(json.loads((夹 / '位置.json').read_text()))
+            for k in ('still', 'anim'): m.G[k][:] = [e for e in m.G[k] if e['n'] not in 有]
         if not 旧 and (夹 / '位置.json').exists():
             for n, q in json.loads((夹 / '位置.json').read_text()).items(): e = dict(n=n, pic='res://../云/art/sand_town/凉沟/走一遍/' + n + '.png', size=q['大小'], cells=q['格'], at=q['沟'], z=q['over'], ms=100); m.G['anim' if q['格'] > 1 else 'still'].append(e)
         if not 旧:
@@ -18,4 +21,4 @@ def 拍(x, y, 晚=False, 旧=False, 净=False, T=None, 镜=None, 多=()):
         else: a, u, v = W.人(m, dict(脚=[x, y]), P); m.person = lambda: (m.dye(Image.fromarray(a), '近') if m.night else Image.fromarray(a), x - u, y - v)
         return m.shot().convert('RGB')
     finally: sys.argv = old
-if __name__ == '__main__' and '底' in A: 拍(7400, -895, 旧=True, 净=True).save(夹 / '底_第二坎.png')
+if __name__ == '__main__' and '底' in A: 拍(7400, -895, 旧=True, 净=True, 底=True).save(夹 / '底_第二坎.png')

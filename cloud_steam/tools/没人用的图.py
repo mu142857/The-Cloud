@@ -23,10 +23,10 @@ LIVE = {n: t for n, t in GD.items() if n not in TRIAL}
 JS = {p: p.read_text() for d in ("data", "art") for p in (R / d).rglob("*.json") if p != R / "data/sand_look.json"}
 FULL = set(re.findall(r'"res://(art/[^"]+)"', "\n".join([*LIVE.values(), *JS.values(), *(p.read_text() for p in (R / "scenes").glob("*.tscn"))])))
 MADE = [r"jar_her/水缸_她变的_[012]", r"touch/三件/.+_她变的_[012]", r"jar_line/罐_[0-4](_满|_眼)?", r"lianggou/叶帘/.+_(前|后)_(抖|晃)(_傍晚)?", r"pickings/(布叠_(一块|两块|三块)|菜摊矮桌_(空|少一把))",
-        r"big_ear/风_(朝上|朝下|水帘台)_人(前|后)头", r"scale/残骸_(白天|傍晚)_亮处", r"touch/\w+/props/.+", r"(踩上去会动/\w+|lianggou/踩上去会动|lianggou/吊篮)/图", r"lianggou/吊篮/干", r"nooks/.+_傍晚", r"morning/.+"]
+        r"big_ear/风_(朝上|朝下|水帘台)_人(前|后)头", r"scale/残骸_(白天|傍晚)_亮处", r"touch/\w+/props/.+", r"(踩上去会动/\w+|lianggou/踩上去会动|lianggou/吊篮)/图", r"lianggou/吊篮/干", r"nooks/.+_傍晚", r"morning/.+", r"nest/窝_[二三四]_(前|后|空)"]
 
 
-SOON = {r"nooks/(桥墩|烟囱|矮烟囱|罐子铺|豆子|车棚顶).*": "sand-houses 正在接的三处（桥墩里头、烟囱里头、车棚顶的鹅），图先放进来了，代码还没写到"}      # 接好了就删掉这一行
+SOON = {r"box/.+": "刚放进来的盒子和板，脚本里还没提到，先别当废图"}      # 图先放进来、代码还没写到的：{r"nooks/桥墩.*": "谁正在接"}。接好了就删
 
 
 def areas():

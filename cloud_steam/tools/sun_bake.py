@@ -93,9 +93,9 @@ def house(s):
     halo = np.where(land, spill * .8, near * (on | (body[..., 3] > 127)) * ~win); halo = np.floor(halo * 5 + .5) / 5      # 分档，和画出来的灯晕一样一圈一圈的
     ragged = (np.random.default_rng(5).random((H // 2 + 1, W // 3 + 1)).repeat(2, 0).repeat(3, 1)[:H, :W] - .5) * .16; halo = np.where(halo > 0, np.floor(np.clip(halo + ragged, 0, 1) * 5 + .5) / 5, 0)
     lamp = np.zeros((H, W)); day = np.clip(box(sky_, 14, 14) * 2.4, 0, 1)
-    late = lamp.copy()
+    late = lamp.copy(); rough = 3.4 * np.sin(X * .11 + Y * .05 + 1) + 2.6 * np.sin(Y * .17 - X * .07) + 2.2 * np.sin(X * .31 + np.sin(Y * .23) * 1.6) + (np.random.default_rng(9).random((H // 2 + 1, W // 5 + 1)).repeat(2, 0).repeat(5, 1)[:H, :W] - .5) * 5      # 土墙不平，灯晕的边是毛的，不是一圈圈的圆
     for n, z in (("灯", lamp), ("晚灯", late)):
-        for x, y, r, k in s.get(n, []): np.maximum(z, k * np.exp(-(np.hypot(X - x, (Y - y) * 1.1) / r) ** 2), out=z)
+        for x, y, r, k in s.get(n, []): np.maximum(z, k * np.exp(-((np.hypot(X - x, (Y - y) * 1.1) + rough * np.clip(np.hypot(X - x, Y - y) / 20 - .3, 0, 1)) / r) ** 2), out=z)
     day = np.maximum(day, np.clip(box(sky_, 40, 40) * 2.6, 0, .7)); u = lambda a: (np.clip(a, 0, 1) * 255).round().astype(np.uint8); return np.concatenate([np.dstack([glass, u(halo), u(lamp)]), np.dstack([u(day), u(late), glass * 0])]), [s["在"][0] - PAD, s["在"][1] - PAD, W, H]
 if __name__ == "__main__":
     save = lambda n, a: Image.fromarray(a).save(OUT / n)

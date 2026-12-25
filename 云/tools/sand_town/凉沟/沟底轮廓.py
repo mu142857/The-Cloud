@@ -52,16 +52,16 @@ def 低崖():
     a = L.a; g = a[..., 3] > 0; z = rgb2lab(a[g][:, :3]); h = np.degrees(np.arctan2(z[:, 2], z[:, 1])) % 360; c = np.hypot(z[:, 1], z[:, 2]); h = np.radians(np.where(h > 124, 124 + (h - 124) * .5, h)); z[:, 1], z[:, 2] = c * np.cos(h), c * np.sin(h); a[g, :3] = lab2rgb(z); 存(L, '低崖', ['main', 1], '第24屏头顶，人后面')
 def 豆架():
     """照得着太阳的这几棵豆，竿子接了又接，长到比梯子还高。一根根豆藤中间漏光，风一过全是碎亮"""
-    L = 层('豆', 1, 1, 1690, 1920, 190, 330); 地_ = 2243; r = np.random.RandomState(5); K, q = 窗画(L, 1690, 1920, 1880, 2250); 竿 = [(1722, 2052, 1), (1745, 2002, -3), (1769, 1970, 2), (1795, 1950, -2), (1821, 1974, 3), (1845, 2022, -2)]
-    在 = lambda p, y: p[0] + p[2] * (地_ - y) / 90 + 1.2 * np.sin(y / 31. + p[0])
-    for p in 竿: z = K.line([(在(p, y), y) for y in range(p[1] - 8, 地_, 6)] + [(在(p, 地_), 地_)], 2); q.put(z, W[2]); q.put(z & ~shift(z, -1, 0, False), W[1]); [q.put(K.line([(在(p, y) - 2, y + d), (在(p, y) + 2, y + d - 1)]), 绳[2]) for y in range(p[1] + 60, 地_ - 40, 78) for d in (0, 2)]
+    L = 层('豆', 1, 1, 1690, 1920, 190, 330); 地_ = lambda x: int(np.interp(x, [1560, 1760, 2060], [2243, 2248, 2255])); r = np.random.RandomState(5); K, q = 窗画(L, 1690, 1920, 1880, 2250); 竿 = [(1722, 2052, 1), (1745, 2002, -3), (1769, 1970, 2), (1795, 1950, -2), (1821, 1974, 3), (1845, 2022, -2)]
+    在 = lambda p, y: p[0] + p[2] * (地_(p[0]) - y) / 90 + 1.2 * np.sin(y / 31. + p[0])
+    for p in 竿: z = K.line([(在(p, y), y) for y in range(p[1] - 8, 地_(p[0]), 6)] + [(在(p, 地_(p[0])), 地_(p[0]))], 2); q.put(z, W[2]); q.put(z & ~shift(z, -1, 0, False), W[1]); [q.put(K.line([(在(p, y) - 2, y + d), (在(p, y) + 2, y + d - 1)]), 绳[2]) for y in range(p[1] + 60, 地_(p[0]) - 40, 78) for d in (0, 2)]
     for y0, sag in ((2186, 3), (2118, 4), (2052, 3)):
         列 = [p for p in 竿 if p[1] < y0 - 4]; [q.put(K.line([(在(a, y0) + (在(b, y0) - 在(a, y0)) * t, y0 + (i % 2) * 3 + sag * 4 * t * (1 - t)) for t in np.linspace(0, 1, 9)]), 绳[1]) for i, (a, b) in enumerate(zip(列, 列[1:]))]
     L.贴(K, q); K, q = 窗画(L, 1690, 1920, 1880, 2250); y = K.Ye(441); r = y.r
     for n, p in enumerate(竿):
         t = p[1]
-        while t < 地_ - 6:
-            u = (地_ - t) / (地_ - p[1]); 宽 = np.interp(u, [0, .26, .5, .9, 1], [2, 4, 10.5, 11, 5]) * (.75 + .5 * np.sin(t / 13. + n * 2)**2); k = 1 + 2 * (u > .32) + (r.rand() < .5); [y.leaf(在(p, t) + r.normal(0, 宽 * .62), t + r.uniform(-3, 3), r.uniform(4.2, 7.4) * (.85 + .25 * u), r.normal(0, .55), 0, IVY, 0) for _ in range(k)]; t += r.uniform(3.4, 6)
+        while t < 地_(p[0]) - 5:
+            u = (地_(p[0]) - t) / (地_(p[0]) - p[1]); 宽 = np.interp(u, [0, .26, .5, .9, 1], [2, 4, 10.5, 11, 5]) * (.75 + .5 * np.sin(t / 13. + n * 2)**2); k = 1 + 2 * (u > .32) + (r.rand() < .5); [y.leaf(在(p, t) + r.normal(0, 宽 * .62), t + r.uniform(-3, 3), r.uniform(4.2, 7.4) * (.85 + .25 * u), r.normal(0, .55), 0, IVY, 0) for _ in range(k)]; t += r.uniform(3.4, 6)
     for a, b, 垂_ in ((竿[1], 竿[2], 16), (竿[2], 竿[3], 12), (竿[3], 竿[4], 13), (竿[4], 竿[5], 18)):                                          # 顶上一根竿爬到另一根
         [y.leaf(在(a, a[1]) + (在(b, b[1]) - 在(a, a[1])) * t + r.normal(0, 2), a[1] + (b[1] - a[1]) * t + 垂_ * 4 * t * (1 - t) + r.normal(3, 4), r.uniform(4, 6.4), r.normal(0, .6), 0, IVY, 0) for t in np.linspace(0, 1, 26)]
     lt = np.clip(np.interp(K.YY, [1950, 2100, 2243], [.80, .66, .50]) + 0 * K.XX, 0, 1); K.calm(y, q, lt, 1880, .26, .66, hi=.74); L.贴(K, q); K, q = 窗画(L, 1690, 1920, 1880, 2250); r = np.random.RandomState(8)

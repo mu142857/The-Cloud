@@ -47,7 +47,8 @@ func _w(k: String) -> String:
 func open(_first: bool) -> void:
 	_list()
 	if is_instance_valid(law.scale) and stall.owner == law.scale.all.tap.seller.id: return _say(law.scale.greeting())          # 卖水的看大秤还在不在
-	_say("hello" if not law.eco.has(stall.owner).stock.is_empty() else "empty")
+	var wise: bool = is_instance_valid(law.pickings) and law.pickings.wise(stall.owner) and book().get(stall.owner, {}).has("hello_wise")      # 偷过他：换一句招呼
+	_say("empty" if law.eco.has(stall.owner).stock.is_empty() else "hello_wise" if wise else "hello")
 
 ## 有他想换的东西，多一项「给」
 func _list() -> void:

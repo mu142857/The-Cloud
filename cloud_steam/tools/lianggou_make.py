@@ -227,7 +227,7 @@ still = [crop("沟底/8c_近岸.png", "近岸_沟底", by["8c_近岸"]["左上"]
 grass = np.array(pic("沟底/8_脚下.png")); grass[:, :2430 - dib[0]] = 0; grass = Image.fromarray(grass); gb = grass.getbbox()      # 码头柱脚上的青苔：吊架插在主层前面，这几撮再盖回架子上（lianggou.gd 把架子塞在它后面）
 WALK, book = SRC / "走一遍", read(SRC / "走一遍/位置.json")      # 整段走一遍补的五件（sand-key）。水光在盆后头，接水排在最后，滴水压在它上面
 for n in ("葡萄", "盆水光", "卡住的盆", "接水", "滴水"):          # 过了审的才写在这儿
-    q = book[n]; (w, h), c, im = q["大小"], q["格"], pic(f"走一遍/{n}.png", True); assert im.size == (w, h * c), n
+    q = book[n]; c, im = q["格"], pic(f"走一遍/{n}.png", True); w, h = im.width, im.height // c; assert h == q["大小"][1] and im.height == h * c, n
     d = dict(n=n, pic=save(im, OUT / f"{n}.png"), size=[w, h], cells=c, at=q["沟"], z=q["over"])
     if c > 1: anim.append(d | {"ms": round(q["每格秒"] * 1000)})
     else: still.append(d)

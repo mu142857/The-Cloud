@@ -36,7 +36,7 @@ class 看:
         喘 = int(s.t / .7) % 2 if s.开 >= 1 else 0
         for n, i in enumerate(s.地): q = 图标(i); h, w = q.shape[:2]; s.放图(A, q, x + 35 - w // 2 + n * 11, y - h); A[y, x + 34 - w // 2 + n * 11:x + 36 + w - w // 2 + n * 11] = A[y, x + 34 - w // 2 + n * 11:x + 36 + w - w // 2 + n * 11] * .6
         挑 = s.序[s.选] if s.序 else -1; 她站着(A, x, y, s.开, 喘, s.位[挑][0] if 挑 >= 0 and s.开 >= 1 else 0)
-        for k, i in sorted(enumerate(s.包), key=lambda q: q[0] == 挑):                                       # 挑到的最后画，别的压不着它
+        for k, i in sorted(enumerate(s.包), key=lambda q: (q[0] == 挑, -图标(q[1]).size if q[1] else 0)):                                       # 大的先画，小的压在上头；挑到的最后画
             if not i or s.开 < .34: continue
             晃 = s.摆 * (1 + .3 * math.sin(k * 2.1)); 是 = k == 挑 and s.开 >= 1
             if 是: 晃 += 2.6 * math.exp(-s.选了 * 3.2) * math.sin(s.选了 * 15) + .7 * math.sin(s.t * 3.4)

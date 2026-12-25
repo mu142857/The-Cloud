@@ -4,7 +4,7 @@ python 屋里走一遍.py      出到 art/sand_town/沙漠房子/待审/屋里/�
 过了审：室内 拷进 成品/<屋>/，重跑 踩上去会动/拆屋里.py（梯子要从新图里再抠一遍），再装图。"""
 import sys,json; sys.dont_write_bytecode=True
 import 集市_尾 as 尾, 集市_街 as 街_; from 集市_尾 import *; from 屋光 import 小图
-from pathlib import Path; from PIL import Image as _I
+from pathlib import Path; from PIL import Image as _I; sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'门')); import 窗光
 家=Path(__file__).resolve().parents[3]/'art/sand_town/沙漠房子'; 出_=家/'待审/屋里'
 屋={'cha':(尾.茶馆里,(10812,964)),'gu':(街_.鼓家里,(9786,560)),'bu':(街_.布庄里,(8770,548))}; 件_={}
 def 东西(名,屋_,块,x,y,w,H,seed,动,说):
@@ -14,6 +14,7 @@ def 东西(名,屋_,块,x,y,w,H,seed,动,说):
 def 画屋():
     for i,(f,角) in 屋.items():
         J=json.loads((家/f'成品/{i}/说明.json').read_text()); 旧=np.array(_I.open(家/f'成品/{i}/室内.png').convert('RGBA')); a=f(); x,y=J['at'][0]-角[0],J['at'][1]-角[1]; h,w=旧.shape[:2]; a=a[y:y+h,x:x+w].copy(); a[旧[...,3]==0]=0; 缺=(旧[...,3]>0)&(a[...,3]==0); a[缺]=旧[缺]
+        if i=='cha': m=(a[...,:3]==(252,242,208)).all(-1)&(a[...,3]>127); a=窗光.paint(a,m,窗光.FAR['街'])       # 东墙那扇窗 sand-touch 画过木框，重出以后得照它的再画一遍，不然退回一块白
         (出_/i).mkdir(parents=True,exist_ok=True); _I.fromarray(a).save(出_/i/'室内.png'); print(i,a.shape,'补',int(缺.sum()),'改了',int(np.any(a!=旧,axis=2).sum()))
 def 画东西():
     @东西('茶馆的一串碗','cha','sand_ji_x4',10984,1070,36,24,701,'街_吊','楼板底下的木条上倒扣着五只茶碗，她从底下过，碗碰碗')

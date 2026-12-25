@@ -110,7 +110,7 @@ def 图(行, 色):
     "ration": 图(["aaaaaaaaa", "abbbkbbbc", "abbbkbbbc", "bbwwkwbbc", "bbbbkbbcc", "bccckcccd", "ddddddddd"],
                 {"a": "c9c0b2", "b": "9d9388", "c": "7b7069", "d": "4c4341", "k": "2e2627", "w": "d9543a"}),
     # 弹簧：立着的，一圈一圈，上头翘出一截
-    "spring": 图(["....aab", ".aaab..", "ac..bd.", ".abbd..", "ac..bd.", ".abbd..", "ac..bd.", ".abbd..", "..bbdd."],
+    "spring": 图([".....ab", ".aaaab.", "a...cd.", "aabbbc.", "c...cd.", "aabbbc.", "c...cd.", "aabbbc.", ".cddd.."],
                 {"a": "ffe0a4", "b": "d09a5c", "c": "9a6440", "d": "6a3d2c"}),
 }
 if __name__ == "__main__":

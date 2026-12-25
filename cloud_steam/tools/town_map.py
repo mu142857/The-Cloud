@@ -193,10 +193,11 @@ def sky(im, name):
 def morning(im, where):
     """早上才生的灶火和直烟柱，第 0 格，和 scripts/morning.gd 一样"""
     from PIL import ImageChops
-    d = ROOT / "../云/art/sand_town/街影/早上"
-    for q in json.loads((d / "件.json").read_text()):
-        if q["层"][:1] != where: continue
-        c = Image.open(d / (q["图"] + ".png")).convert("RGBA"); c = c.crop((0, 0, c.width // q["格"], c.height)); at = (q["在"][0] - X0, q["在"][1] - Y0)
+    S = ROOT / "../云/art/sand_town/街影"
+    for d, q in [(S / n, q) for n in ("早上", "屋里的灯") for q in json.loads((S / n / "件.json").read_text())]:
+        when = q.get("时", "早")                                                # 屋里的灯：灯身一直在，火苗和光天黑了才有
+        if q["层"][:1] != where or when == "早" and PART != "morning" or when == "晚" and (not TINT or LIGHT["几成"] < q["晚"]): continue
+        c = Image.open(d / (q["图"] + ".png")).convert("RGBA"); k = c.width // q["格"]; f = q.get("起", 0); c = c.crop((q["框"][0], q["框"][1], q["框"][0] + q["框"][2], q["框"][1] + q["框"][3])) if "框" in q else c.crop((f * k, 0, f * k + k, c.height)); at = (q["在"][0] - X0, q["在"][1] - Y0)
         if not q["加"]: put(im, c, *at); continue
         l = Image.new("RGB", im.size); l.paste(c.convert("RGB"), at); a = im.getchannel("A") if im.mode == "RGBA" else None
         r = ImageChops.add(im.convert("RGB"), l); im.paste(r if a is None else Image.merge("RGBA", (*r.split(), a)))
@@ -367,7 +368,7 @@ def whole(open_):
     if NEW and SHOT and PART == "morning": morning(im, "后")
     houses("屋身", "室内", "漏光"); hung(im, "in")
     wides(im, [["main", 2]], open_); props(True); wides(im, [["main", 3]], open_); folk(True)
-    if NEW and SHOT and PART == "morning": morning(im, "屋")
+    if NEW and SHOT: morning(im, "屋")
     if not open_: houses("前墙")
     if NEW and SHOT and PART == "morning" and not open_: morning(im, "墙")
     wides(im, [["main", 5]], open_); hung(im, "front")                                             # 集市的棚架、摊子：前墙前面、小物件后面
