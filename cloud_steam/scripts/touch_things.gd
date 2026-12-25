@@ -16,6 +16,7 @@ static func make(type: String) -> Thing:
 		"bug": return Bug.new()
 		"bird": return Bird.new()
 		"water": return Water.new()
+		"basket", "axle", "cart", "bale", "tile", "eave": return load("res://scripts/touch_tread.gd").make(type)      # 站得上去、踩了才动的
 	push_error("没有这种动法：" + type)
 	return Thing.new()
 

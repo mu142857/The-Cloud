@@ -204,6 +204,8 @@
     {"area": "sand_ji_s4", "name": "卖菜的", "who": "sand_greens", "at": 144, "y": 591.8, "facing": -1, "act": "spray", "times": 1, "idle": 3, "seat": 1, "fades": "cai", "when": ["morning", "noon", "afternoon", "evening"]},
     {"area": "sand_lg_kou", "name": "菜嫂", "who": "sand_caisao", "at": 336, "y": 930, "facing": -1, "when": ["morning"]},
     {"area": "sand_ji_s4", "name": "菜嫂", "who": "sand_caisao", "at": 62, "y": 589, "facing": 1, "fades": "cai", "when": ["noon"], "if": "other_day"},
+    {"area": "sand_lg_yao", "name": "菜嫂", "who": "sand_caisao", "at": 80, "y": 860, "facing": 1, "when": ["afternoon"], "if": "ear_gone"},
+    {"area": "sand_lg_yao", "name": "菜嫂", "who": "sand_caisao", "at": 350, "y": 720, "facing": -1, "when": ["evening"], "if": "ear_gone"},
     {"area": "sand_qu_x1", "name": "淘叔", "who": "sand_dredger", "at": 1040, "y": 272.8, "facing": 1, "act": "dredge", "times": 3, "idle": 1, "when": ["morning"], "unless": "pump_gone"},
     {"area": "sand_qu_x1", "name": "淘叔", "who": "sand_dredger", "at": 1040, "y": 272.8, "facing": 1, "when": ["morning"], "if": "pump_gone", "unless": "tao_told"},
     {"area": "sand_qu_x2", "name": "淘叔", "who": "sand_dredger", "at": 866, "y": 260, "facing": -1, "base": "sit", "seat": 1, "house": "tao", "when": ["noon"]},

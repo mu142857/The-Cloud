@@ -18,7 +18,7 @@ def tile(s, x, y, deg):
 def feetcut_(s): s.a[64:] = False; return s
 def yange(p=None):
     """檐哥：树懒，仰在屋脊上。side 0 仰着 … 1 侧过来枕着瓦"""
-    p = {**dict(br=0, foot=0, knee=0, side=0, tile=(20.8, 45.2, 11), arm=((27, 52), (33, 50), (39, 50.4)), back=0, shut=1, head=(17, 53), tilt=-62, legs=((55.6, 52.4), (49, 43.4), (55, 56), (47.6, 48.4)), belly=0), **(p or {})}
+    p = {**dict(br=0, foot=0, knee=0, side=0, tile=(19.4, 52.4, -8), arm=((27, 52), (33, 50), (39, 50.4)), back=0, shut=1, head=(17, 54), tilt=-14, legs=((55.6, 52.4), (49, 43.4), (55, 56), (47.6, 48.4)), belly=0), **(p or {})}
     L = []; b = p['br']; X, Y = p['head']; r3 = lambda q: rot(q, p['tilt'], X, Y); ly_ = p['side']
     def leg(h, k, f, R, dang, sh=None):
         s = ly(); flesh(s, ((*h, 5), ((h[0]+k[0])/2, (h[1]+k[1])/2-.8, 4.6), (*k, 3.9), ((k[0]+f[0])/2, (k[1]+f[1])/2, 3.2), (*f, 2.8)), R, 5, sh=sh, inner=100, limb=0); claws(s, f[0]+1.4, f[1]-.4, dang, curl=1); s.a[64:] = False; return s

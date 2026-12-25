@@ -20,7 +20,8 @@ var _act := {}
 var _try := {}                         # 外头那扇：推推看
 var _hop := 9.0                        # 跟着吼声跳，跳了几秒了
 var _roared := true                    # 上一帧在不在吼。先当在吼：走到跟前正吼到一半的，等下一声
-var _pushed := 9.0                     # 外头推了几秒了
+var _pushed := 9.0                     # 外头推了几秒了。她先伸手，所以从负的数起，0 = 顶上门板
+var _pull := 0.0                       # 里头抽闩抽了几秒了，也从负的数起
 var _bar := 0.0                        # 门闩抽出来几成
 var _going := false
 var _pic: Texture2D
@@ -58,13 +59,25 @@ func run(what: String) -> bool:
 	if _going: return false
 	if what == "try":
 		if _pushed < 0.6: return false
-		_pushed = 0.0
-		law.sfx("wood_knock")
+		_pushed = -maxf(_lead(), 0.001)
 		return false
 	_going = true
 	main.player.frozen = true
-	law.sfx("wood_knock")
+	_pull = -maxf(_lead(), 0.001)
 	return true
+
+## 她伸手要多久，门和门闩等她够到了再动。老主角没有这套动作，不等
+func _lead() -> float:
+	var look: Node2D = main.player.look
+	return float(look.WORK_LEAD) if look.has_method("work") else 0.0
+
+## 抽闩、推推看的样子，每个物理帧叫一次，不叫就收
+func _physics_process(_dt: float) -> void:
+	var lead: float = _lead()
+	if lead <= 0.0: return
+	var p: CharacterBody2D = main.player
+	if _going: p.look.work("cellar_bar", _pull + lead, _at[0])
+	elif _pushed < 1.0 and p.state == "ground" and p.axis() == 0: p.look.work("cellar_try", _pushed + lead, _at[1])
 
 func _exit_tree() -> void:
 	if _going and is_instance_valid(main): main.player.frozen = false
@@ -85,14 +98,20 @@ func _shudder(dt: float) -> void:
 	_hop = 0.0
 	law.sfx("wood_knock")
 
-## 门闩抽出来 0.4 秒，停一下，推开 0.8 秒
+## 她先伸手 0.3 秒，门闩抽出来 0.55 秒，推开 0.8 秒
 func _process(dt: float) -> void:
 	var was: float = _pushed
 	_pushed += dt
-	if was < JOLT[1][0] and _pushed >= JOLT[1][0]: law.sfx("small_click")          # 门闩磕一下
+	if was < 0.0 and main.player.axis() != 0: _pushed = 9.0                    # 手还没够到就走开了：不算
+	elif was < 0.0 and _pushed >= 0.0: law.sfx("wood_knock")
+	if was < JOLT[1][0] and _pushed >= JOLT[1][0] and _pushed < 1.0: law.sfx("small_click")          # 门闩磕一下
 	if was < 0.6: queue_redraw()
 	_shudder(dt)
 	if _going:
+		var before: float = _pull
+		_pull += dt
+		if _pull < 0.0: return
+		if before < 0.0: law.sfx("wood_knock")
 		if _bar < 1.0: _bar = minf(_bar + dt / 0.55, 1.0)
 		else: open = minf(open + dt / 0.8, 1.0)
 		queue_redraw()

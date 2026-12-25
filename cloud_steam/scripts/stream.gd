@@ -191,7 +191,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 			w.open = area.opens.lit(str(w.spec.needs))
 			w.a *= w.open
 		if w.spec.has("unless") and area.main.flag(str(w.spec.unless)): w.a = 0.0      # 打通了就没有的：土坑洞口那层水
-		if w.spec.has("eve"): w.a *= night
+		if w.spec.has("eve"): w.a *= float(area.main.air.now.get("晚图", night)) if night > 0.0 and "/晚/坡_" in str(w.spec.pic) else night      # 碎瓦坡底下的土坑早上借三成多傍晚那张，不然和天一个色
 		var at := _stick(w, _wide_at(w, view.position), view) if w.state != OFF else Vector2.ZERO
 		if w.state != OFF and w.spec.has("solid"):
 			w.hiding = indoors or w.a > 0.0 and _in_the_way(w, at, faces)

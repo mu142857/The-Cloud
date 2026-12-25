@@ -151,12 +151,11 @@ func _show_far() -> void:
 	var see: bool = _view().intersects(_out_mask.zone) and _sky_left()
 	_put(_out_mask, see)
 	if see: _out_mask.node.queue_redraw()
-	var sun := _sun_drift()
 	for i in _out:
 		_put(i, see and _shown(i) and _seen(i))
 		if not i.on: continue
 		i.node.position -= _out_mask.node.position
-		if str(i.path).get_file() == "外_天.png": i.node.position += sun      # 白天、傍晚两张
+		if str(i.path).get_file() == "外_天.png": i.node.position += _sun_drift(i.has("eve"))      # 白天、傍晚两张
 
 # ---------------------------------------------------------------- 半路：坐吊篮下去，身后的集市
 ## 四层房子加炊烟，画在 云/tools/sand_town/凉沟/半路/画.py。最近一层横着绷一幅大遮阳布，它从下面升上来的时候，布的中线以上还是沟里的天，以下是镇上的天（backdrop.gd 画的），换的那一下给布挡着。
@@ -278,10 +277,13 @@ func _draw_mouth() -> void:
 	for p in pts: uvs.append(p / i.size)
 	i.node.draw_colored_polygon(pts, Color.WHITE, uvs, i.tex)
 
-## 沟里的天挪了多少
-func _sun_drift() -> Vector2:
+## 沟里的天挪了多少。太阳往下掉几成跟着镇上走（日低集）；傍晚那张里太阳本来就画低了 20 格，少挪 20，两张叠着的时候太阳在一处
+const SUN_DROP := 54.0                  # 镇上的太阳从晌午到傍晚掉几格（sky.json 的 傍晚下移）
+func _sun_drift(eve: bool) -> Vector2:
 	var w: Dictionary = spec.way.sun
-	return ((area.v(w.day) as Vector2).lerp(area.v(w.eve), night) * smoothstep(float(w.during[0]), float(w.during[1]), _cam.y)).round()
+	var fall: float = float(main.air.sun.now.get("日低集", night)) if main.air and main.air.on and main.air.sun else night
+	var at_: Vector2 = area.v(w.eve) - Vector2(0, SUN_DROP * (1.0 - fall)) if eve else area.v(w.day) + Vector2(0, SUN_DROP * fall)
+	return (at_ * smoothstep(float(w.during[0]), float(w.during[1]), _cam.y)).round()
 
 ## 镇上的天往右挪了多少。只看横着离鼓楼多远：直着往下坐的时候一动不动
 func _town_drift() -> float:

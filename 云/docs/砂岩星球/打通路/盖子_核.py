@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """窑坡烟囱上那只飞碟：烟堵上以后谁过不去、清了以后近路省多少、一口烟里来不来得及。给 ../做法_第二只卡路口的飞碟.md 用，只读。python3 -B 盖子_核.py"""
-from 路 import N, E, SHUT, go
+from 路 import N, E, SHUT, LATER, go
+LATER.clear()                                                             # 这里比的是「有它」和「没它」，烟自己画（WALL）。lid.json 的开关开着的时候，路.py 会先堵上一遍，撤掉
 DOOR, SHAFT = 2461, 2030                                                  # 矮烟囱的门洞；通风井底下
-ALL = set(SHUT.values()) | {t for a in E for _, _, t in E[a] if t}
+ALL = set(SHUT.values()) | {t for a in E for _, _, t in E[a] if t} - {"yao_lid_gone"}      # 冲开砖墙那条近路不算在平常里，下面单独加
 def smoke(x, lo, hi): return {(a, m): "烟" for a in E for m, _, _ in E[a] if N[a][1] > -300 and N[m][1] > -300 and min(N[a][0], N[m][0]) <= x <= max(N[a][0], N[m][0]) and N[a][0] != N[m][0] and max(N[a][1], N[m][1]) >= lo and min(N[a][1], N[m][1]) <= hi}
 WALL = smoke(DOOR, -60, 200) | smoke(SHAFT, 480, 680)                      # 坡顶那团烟，土洞里那团烟
 SHIP, SHOP = "sand_zhenxi/飞船", "sand_ji_s2/糖铺梯脚"

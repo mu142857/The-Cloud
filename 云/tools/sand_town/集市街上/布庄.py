@@ -3,7 +3,7 @@
   python3 -B 布庄.py 看 输出.png 时段 [灰] 脚x …   每行左改前右改后（后排用 待审/ 的）"""
 import sys; C = sys.argv[1:]; sys.argv = ['x']; from pathlib import Path; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H)); sys.path.insert(1, str(H.parent / '沙漠房子')); sys.dont_write_bytecode = True
 import json, numpy as np; from PIL import Image
-云 = H.parents[2]; sys.path.append(str(云.parent / 'cloud_steam/tools')); OUT = 云 / 'art/sand_town/集市街上/布庄'; 旧 = 云 / 'art/sand_town/沙漠房子/待审/集市'; 墙原 = 云.parent / 'cloud_steam/art/newlook/areas/sand_ji_s2/houses/bu/前墙.png'
+云 = H.parents[2]; sys.path.append(str(云.parent / 'cloud_steam/tools')); OUT = 云 / 'art/sand_town/集市街上/布庄'; 旧 = 云 / 'art/sand_town/沙漠房子/待审/集市'; 墙原 = 云 / 'art/sand_town/沙漠房子/待审/吊着的洞/补好/bu_前墙.png'
 def 出():
     import 集市_一屏 as 甲; from 集市_一屏 import 幅, 图, 布卷, 街, shift, ID, new
     from 布绳 import 绳; OUT.mkdir(parents=True, exist_ok=True); 表 = dict(换={}, 新={}, 拿掉=['错棚_布庄右']); 甲.CX, 甲.CY = 8790, 558; 甲.日 = (8940, 658)
@@ -16,21 +16,22 @@ def 出():
     杆 = h.box(9009, 688, 9056, 690); h.put(杆, '木', .40, True, True); h.dv(杆 & (h.Y == 688), .16); h.dv(杆 & (h.Y == 690), -.12)
     for i, x in enumerate((9016, 9028, 9039, 9050)): z = h.box(x, 687, x + 1, 692 + i % 2); h.put(z, '席', .50, True, True); h.dv(z & (h.Y > 690), -.12)
     布 = 图(h, .05, .3); 占 = h.M.copy(); 存(布, h.x0, h.y0, '布庄的白布', '新', fades='sand_ji_s2/bu', over=['main', 5], look='new')
-    # 前墙：旧布和旧影子的地方用没挂布的那面墙补上，再落新布的影子
-    w = np.array(Image.open(墙原).convert('RGBA')); g = 甲.布庄(); b = 图(g, .24, .25); ox, oy = 8953 - g.x0, 605 - g.y0; b = b[oy:oy + w.shape[0], ox:ox + w.shape[1]]; Y, X = np.mgrid[605:605 + w.shape[0], 8953:8953 + w.shape[1]]
-    补 = (X >= np.where(Y > 726, 9006, 9015)) & (X <= 9056) & (Y >= 691) & (Y <= 747) & (b[..., 3] > 0) & (w[..., 3] > 0); w[补] = b[补]
+    # 前墙：从 sand-houses 补好的那张起（旧布已经拆走、后头的墙画全了），只落新布的影子
+    w = np.array(Image.open(墙原).convert('RGBA'))
     m = 占[605 - h.y0:605 - h.y0 + w.shape[0], 8953 - h.x0:8953 - h.x0 + w.shape[1]]; M = np.zeros_like(m)
     for i in range(1, 7): M |= shift(m, round(-3 * i / 6), round(5 * i / 6), False)
+    r = np.random.RandomState(4); 毛 = np.repeat(r.randint(0, 4, 60), 4)[:len(M)]; 左 = np.where(M.any(1), M.argmax(1), 999); M &= np.arange(M.shape[1])[None] >= (左 + 毛)[:, None]      # 左边那条别太直，布荡开时看得见
     M &= w[..., 3] > 0; w[M, :3] = (w[M, :3] * np.array([.80, .77, .77])).astype(np.uint8); Image.fromarray(w).save(OUT / '前墙.png')
     # 晾布架：一整幅，宽褶，和后头的大篷一个颜色，压得安静
     def 卷(h):
         g = int(街(9210)); 布卷(h, ((9190, g - 6, 7, '粉'), (9203, g - 6, 7.4, '粉'), (9216, g - 7, 7.4, '粉'), (9228, g - 7, 6.6, '粉'), (9197, g - 17, 7, '粉'), (9210, g - 17, 7, '粉'), (9222, g - 17, 6.4, '粉'), (9205, g - 27, 6.4, '粉')), .24)
     h = new(23, .4); 卷(h); q = 幅(h, 9146, 9226, 660, 64, '布粉', .47, 5, 12, 2, 4, 0, 0, None, 6, .42); z = h.box(9143, 659, 9229, 661); h.put(z, '木', .24); h.cut(h.Y > 街(h.X) + 1); 存(图(h, .30, .15), h.x0, h.y0, '摊_卖布的', when=['morning', 'noon', 'afternoon'])
     # 收摊以后：只剩一幅搭着，短一截
-    h = new(24, .4); 幅(h, 9168, 9206, 660, 40, '布粉', .47, 3, 7, 2, 2, 0, 0, None, 3, .5); z = h.box(9166, 659, 9208, 661); h.put(z, '木', .24); 存(图(h, .30, .15), h.x0, h.y0, '收摊_晾布架', when=['evening'])
+    h = new(24, .4); 幅(h, 9168, 9206, 660, 40, '布粉', .30, 3, 7, 2, 2, 0, 0, None, 3, .45); z = h.box(9166, 659, 9208, 661); h.put(z, '木', .24); 存(图(h, .30, .15), h.x0, h.y0, '收摊_晾布架', when=['evening'])
     # 后头：草棚只留西边那座；横梁上那块小碎布和半截绳子去掉
     a = np.array(Image.open(旧 / '错棚_布庄.png').convert('RGBA')); a[:, 150:] = 0; 存(a, 8803, 671, '错棚_布庄')
     a = np.array(Image.open(云.parent / 'cloud_steam/art/jing/新/集/横梁.png').convert('RGBA')); [a.__setitem__((y, slice(42, 52)), a[y, 40]) for y in range(0, 7)]; 存(a, 7312 + 1960, 209 + 460, '横梁')      # 梯子是另一张，别从 待审/集市/横梁.png 起（那张带梯子）
+    a = np.array(Image.open(云.parent / 'cloud_steam/art/jing/新/集/后摊_布庄.png').convert('RGBA')); z = a[53:60, 480:498]; z[z[..., 0] > 185] = a[64, 478]; 存(a, 6810 + 1960, 225 + 460, '后摊_布庄')      # 帐篷门帘卷起来那一截：前头的旗杆没了，它看着像一片飘着的碎布
     (OUT / '位置.json').write_text(json.dumps(表, ensure_ascii=False, indent=1))
 def 换布(J):
     from 看后排 import 换新

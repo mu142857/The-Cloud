@@ -30,5 +30,11 @@
  "卷毯": {"type": "jar", "freq": 1.3, "damp": 0.13, "most": 2, "push": 11, "sound": ["pat", -20], "far": 20},
  "驮鞍": {"type": "jar", "freq": 2.3, "damp": 0.08, "most": 2, "push": 19, "sound": ["saddle_shake", -16], "far": 70},
  "串": {"type": "cloth", "row": 1, "freq": 1.7, "damp": 0.05, "most": 5, "wind": 2.4, "drag": 0.05, "sound": ["tools_clink", -20]},
- "吊筐": {"type": "cloth", "row": 1, "stiff": true, "freq": 0.55, "damp": 0.03, "most": 4, "wind": 2.6, "drag": 0.0}
+ "吊筐": {"type": "cloth", "row": 1, "stiff": true, "freq": 0.55, "damp": 0.03, "most": 4, "wind": 2.6, "drag": 0.0},
+ "踩_筐": {"type": "basket", "hit": 0.004, "back": 0.4, "sound": ["basket_rub", -21], "far": 0, "again": 0.35},
+ "踩_大车": {"type": "axle", "press": 1.2, "freq": 1.5, "damp": 0.16, "hit": 0.01, "sound": ["wood_knock", -20]},
+ "踩_破车": {"type": "cart", "push": 9.0, "hit": 0.03, "kick": 0.04, "freq": 1.0, "damp": 0.16, "sound": ["wood_knock", -19]},
+ "踩_草料": {"type": "bale", "press": 2, "hit": 0.012, "down": 0.18, "back": 1.1, "straw": ["#c9a673", "#a98658", "#8a6a44"], "sound": ["branch_shift", -22]},
+ "踩_瓦": {"type": "tile", "up": 0.16, "crack": 330, "chip": ["#a4492c", "#7d2f1e", "#c9714a"], "sound": ["cup_set", -20], "land": ["crumbs", -20]},
+ "踩_土顶": {"type": "eave", "crumbs": 14, "soil": ["#b07a58", "#8a5b43", "#6f4433"], "sound": ["crumbs", -22], "rattle": ["jar_thump", -22]}
 }

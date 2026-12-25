@@ -4,17 +4,26 @@ import json, random
 from pathlib import Path
 R = Path(__file__).resolve().parent.parent
 D = json.loads((R / "data/big_ear.json").read_text()); K = json.loads((R / "art/newlook/big_ear/件.json").read_text())["clips"]
-N = {k: v["n"] for k, v in K.items()}; DT = 1 / 60; V = D["vat"]
+N = {k: v["n"] for k, v in K.items()}; N["探"] = 41;      # 探身子：放到第 16 格，等 8 格，倒着收回去
+DT = 1 / 60; V = D["vat"]
 class Ear:
-    def __init__(s, r): s.act = r.choice(["听_朝下", "转上去", "听_朝上", "转下来"]); s.t = r.uniform(0, N[s.act] * .1); s.turns = 0; s.loud = 0.; s.still = 0.; s.where = ""; s.hits = 0; s.ring = 0
+    def __init__(s, r): s.act = r.choice(["听_朝下", "转上去", "听_朝上", "转下来"]); s.t = r.uniform(0, N[s.act] * .1); s.turns = 0; s.loud = 0.; s.still = 0.; s.where = ""; s.hits = 0; s.ring = 0; s.angry = ""
     f = property(lambda s: int(s.t * 10 + .001))
     def play(s, n, i=0): s.act, s.t = n, i * .1
     def hears(s, w):
         if w == "home": return s.act == "听_朝上"
-        return s.act in ("听_朝下", "听见_朝下") or s.act == "转上去" and s.f < D["deaf"] or s.act == "转下来" and s.f >= D["back"]
+        return s.act in ("听_朝下", "听见_朝下", "探") or s.act == "转上去" and s.f < D["deaf"] or s.act == "转下来" and s.f >= D["back"]
     def other(s):
         if s.act == "听_朝下": s.play("听见_朝下"); s.loud = -D["loud"]
-    def roar(s, w): i = 2 if s.act == "听见_朝下" and 1 <= s.f <= 8 else 0; s.where = w; s.loud = 0.; s.play("吼_" + {"ledge": "朝下", "pool": "水帘台", "home": "朝上"}[w], i)
+        elif s.act == "听见_朝下": s.play("探", 4 if 2 <= s.f < 10 else 0); s.loud = -D["loud"]; s.angry = ""
+        elif s.act == "探" and s.ring >= V["ring"] and not s.angry: return True      # 第三声：下来了
+    def roar(s, w):
+        if s.act == "探":
+            if not s.angry:
+                s.angry = w
+                if s.f < 24: s.t = (40 - min(s.f, 16)) * .1
+            return
+        i = 2 if s.act == "听见_朝下" and 1 <= s.f <= 8 else 0; s.where = w; s.loud = 0.; s.play("吼_" + {"ledge": "朝下", "pool": "水帘台", "home": "朝上"}[w], i)
     def tick(s, w, loud):
         """返回 这一帧她在听得见的地方、逃不掉了；下来扣缸了"""
         s.t += DT; got = False
@@ -24,16 +33,17 @@ class Ear:
             if not (s.act == "听见_朝下" and s.f < 3):
                 s.loud += DT
                 if s.loud >= D["loud"]:
-                    if s.act == "听见_朝下" or w == "home" and s.loud >= 2 * D["loud"]: s.roar(w)
+                    if s.act in ("听见_朝下", "探") or w == "home" and s.loud >= 2 * D["loud"]: s.roar(w)
                     elif w != "home": s.loud = 0.; s.play("听见_朝下")
         else:
             s.still += DT
             if s.still >= D["calm"]: s.loud = min(s.loud, 0.)
         if s.f >= N[s.act]:
             a = s.act
+            if a == "探" and s.angry: w_, s.angry, s.act = s.angry, "", "听_朝下"; s.roar(w_); return got, False
             if a in ("听_朝下", "听见_朝下") and s.ring >= V["ring"]: return got, True
             if a == "听_朝上": s.turns += 1
-            s.play({"听_朝下": "转上去", "听见_朝下": "听_朝下", "转上去": "听_朝上", "转下来": "听_朝下", "吼_朝上": "转下来", "吼_朝下": "转上去", "吼_水帘台": "转上去"}.get(a) or ("听_朝上" if s.turns < D["up"] else "转下来"), 3 if a == "吼_朝上" else 0)
+            s.play({"听_朝下": "转上去", "听见_朝下": "听_朝下", "探": "听_朝下", "转上去": "听_朝上", "转下来": "听_朝下", "吼_朝上": "转下来", "吼_朝下": "转上去", "吼_水帘台": "转上去"}.get(a) or ("听_朝上" if s.turns < D["up"] else "转下来"), 3 if a == "吼_朝上" else 0)
             if s.act == "听_朝上" and a == "转上去": s.turns = 0
         return got, False
 place = lambda n, x: n if D[n][0] <= x <= D[n][2] else ""
@@ -64,7 +74,8 @@ def vat(kind, r):
         if go: x -= (V["full"] if full else V["empty"]) * DT
         if beat >= V["every"]:
             beat = 0.
-            if there and spill <= 0: e.ring += 1; e.other()
+            if there and spill <= 0: e.ring += 1
+            if there and spill <= 0 and e.other(): return t, hit
         got, down = e.tick(place("pool", x + V["beside"]) or ("pool" if x > D["pool"][0] else ""), go and not full and x > D["pool"][0])
         if down: return t, hit
         if got: hit += 1; hold = .5 + D["fly"] + D["daze"] + r.uniform(.2, .8); x = min(x + V["back"], V["max"])

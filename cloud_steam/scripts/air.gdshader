@@ -15,6 +15,7 @@ uniform vec3 lit;             // 太阳底下乘什么颜色
 uniform vec3 leaf;            // 树荫、棚子底下乘什么颜色
 uniform vec3 below;           // 地底下
 uniform float rim = 0.0;         // 早上：横着的房沿、棚沿、石板顶上最上面一格往亮边走几成。别的时段是 0
+uniform float core = 0.0;        // 凉沟早上：太阳圆心（255,254,246）不乘色几成
 uniform vec3 dull = vec3(1.0);   // 早上背光的地方：图里暗的那些格再乘它，偏李子色。亮的不乘。别的时段是 1
 uniform vec3 room;            // 屋里
 uniform float cloud_deep;
@@ -126,6 +127,7 @@ void fragment() {
 		float g = (self_lit ? (own ? 0.0 : 0.8) : glow / 200.0) * lamps;
 		m = mix(m, lamp, g);
 		m *= mix(mix(dull, vec3(1.0), smoothstep(0.16, 0.52, dot(c, vec3(0.3333)))), vec3(1.0), max(g, deep));      // tools/town_map.py 的 world() 照它
+		if (core > 0.0) m = mix(m, vec3(1.0), core * step(0.99, c.g) * step(0.955, c.b));
 		vec3 o = c * m;
 		if (rim > 0.0 && plain > 0.5 && deep < 0.01 && texture(TEXTURE, UV - vec2(0.0, TEXTURE_PIXEL_SIZE.y)).a < 0.5) {      // tools/town_map.py 的 world() 照它
 			float flat_ = 1.0;

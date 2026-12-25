@@ -19,18 +19,22 @@ const GIFTS := ["pickle", "wooden_spoon", "button", "dried_fish", "odd_sock"]   
 const SPARE := ["shard_scrap", "notice", "roof_tile", "clay_bowl", "tax_bill", "salt", "greens", "shard", "cloth", "melon_strip", "ration", "candy"]
 const WAIT := 7.0                        # 摊着手等几秒
 const FLY := 0.3
+const GIVE := 0.55                       # 她递过来，第几秒落到它手心；捧着手接，第几秒落到她手里（look_hero.gd 的 handing）
+const TAKE := 0.65
 
 var area: Node2D
 var main: Node
 var law: Node
 var _tex: Texture2D
 var _things: Texture2D
-var _st: String = "in"                   # in 没人 / out 伸出来 / offer 递着 / ask 摊着 / dig 缩回去摸 / back 递出来 / thumb 拇指 / hook 勾三下 / sulk 等她走 / rob 摸萝卜 / froze 被看见 / slow 慢慢缩 / gone 这一趟完了
+var _st: String = "in"                   # in 没人 / out 伸出来 / offer 递着 / ask 摊着 / dig 缩回去摸 / back 递出来 / wait 捏着等她捧住 / thumb 拇指 / hook 勾三下 / sulk 等她走 / rob 摸萝卜 / froze 被看见 / slow 慢慢缩 / gone 这一趟完了
 var _t: float = 0.0
 var _cell: int = 0
 var _hold: String = ""                   # 手里捏着的（图里没画的那几样）
 var _fly: Dictionary = {}                # {id, a, b, t}
 var _full: float = 0.0
+var _land: float = FLY                   # 她给的这一样第几秒落到手心
+var _put: String = ""                    # 她递过来的是哪样，落下来以后在手心里搁一下
 
 func _ready() -> void:
 	area = get_parent() as Node2D
@@ -109,9 +113,10 @@ func _physics_process(dt: float) -> void:
 			_cell = 2 if _t < 0.15 else 1
 			if _t >= 0.35: _go("gone")
 		"put":                                                    # 东西落到手心里，停一下，攥住
-			_cell = 6 if _t < FLY + 0.15 else 7
-			if _t >= FLY + 0.3:
-				_hold = ""
+			_cell = 6 if _t < _land + 0.15 else 7
+			if was < _land and _t >= _land: law.sfx("pat")
+			if _t >= _land + 0.3:
+				_put = ""
 				_go("dig")
 		"dig":
 			_cell = 1 if _t < 0.15 or _t > 1.25 else 0
@@ -120,11 +125,11 @@ func _physics_process(dt: float) -> void:
 		"back":                                                   # 递出来；画里手上就是腌菜，别的捏在指尖
 			var plain: bool = _hold == GIFTS[0]
 			_cell = 1 if _t < 0.1 else (2 if _t < 0.25 else 3) if plain else 9
-			if _t >= 0.6:
-				_toss(_hold, TIP, true)
-				_hold = ""
-				law.sfx("pickup")
-				_go("thumb")
+			if _t >= 0.6: _pass()
+		"wait": if _t >= TAKE:                                    # 她捧住了才松手
+			_hold = ""
+			law.sfx("pickup")
+			_go("thumb")
 		"thumb":
 			_cell = 9 if _t < 0.25 else 8 if _t < 1.3 else 1
 			if _t >= 1.45: _go("gone")
@@ -157,9 +162,8 @@ func _press() -> void:
 			return
 		main.memory["hand_gave"] = 1
 		main.save_soon()
-		law.sfx("pickup")
-		_toss(GIFTS[0], TIP, true)
-		return _go("thumb")
+		_hold = GIFTS[0]
+		return _pass()
 	var id: String = _spare()
 	if id == "": return
 	var gift: String = _next_gift()
@@ -171,10 +175,35 @@ func _press() -> void:
 		return
 	main.memory["hand_gave"] = mini(_gave() + 1, GIFTS.size())
 	main.save_soon()
-	_toss(id, PALM, false)
-	law.sfx("pat")
+	var pic: Array = _pic(id)
+	_put = id if main.player.look.has_method("handing") and pic[0] != null else ""
+	_land = GIVE if _put != "" else FLY
+	if _put != "": main.player.look.handing(position + AT + PALM, pic[0], pic[1], true)
+	else: _toss(id, PALM, false)
 	_go("put")
 	_hold = gift
+
+## 把捏着的给她。她在跟前站着：捧着手接，它捏到她接住为止。走开了、没有这套动作、东西没有图：照旧飞过去
+func _pass() -> void:
+	var pic: Array = _pic(_hold)
+	if main.player.look.has_method("handing") and pic[0] != null and _far() <= REACH + 8.0 and _free():
+		main.player.look.handing(position + AT + TIP + Vector2(0, 9), pic[0], pic[1], false)
+		return _go("wait")
+	_toss(_hold, TIP, true)
+	_hold = ""
+	law.sfx("pickup")
+	_go("thumb")
+
+## 这样东西的图、裁哪一块（四周空的不要）。没有图：[null, …]
+func _pic(id: String) -> Array:
+	var i: int = GIFTS.find(id)
+	var t: Texture2D = _things if i >= 0 else law.icon(id)
+	if t == null: return [null, Rect2()]
+	var from: Vector2i = Vector2i(i * 16, 0) if i >= 0 else Vector2i.ZERO
+	var im: Image = t.get_image()
+	if im.is_compressed(): im.decompress()
+	var used: Rect2i = im.get_region(Rect2i(from, Vector2i(16, 16) if i >= 0 else im.get_size())).get_used_rect()
+	return [t, Rect2(used.position + from, used.size)]
 
 ## 东西飞过去：hers = 朝她飞
 func _toss(id: String, spot: Vector2, hers: bool) -> void:
@@ -188,8 +217,9 @@ func _icon(id: String, foot: Vector2, a: float = 1.0) -> void:
 	else: law._put_icon(self, id, foot, a)
 
 func _draw() -> void:
-	if _st == "back" and _hold != GIFTS[0] and _cell == 9: _icon(_hold, AT + TIP + Vector2(0, 9))      # 画在手后头：指头捏着
+	if _st in ["back", "wait"] and _hold != GIFTS[0] and _cell == 9: _icon(_hold, AT + TIP + Vector2(0, 9))      # 画在手后头：指头捏着
 	if _cell > 0: draw_texture_rect_region(_tex, Rect2(AT, CELL), Rect2(_cell * CELL.x, 0, CELL.x, CELL.y))
+	if _st == "put" and _put != "" and _t >= _land and _cell == 6: _icon(_put, AT + PALM + Vector2(0, 4))      # 搁在手心里，攥住就看不见了
 	if _fly.is_empty(): return
 	var u: float = clampf(float(_fly.t) / FLY, 0.0, 1.0)
 	_icon(str(_fly.id), Vector2(_fly.a).lerp(_fly.b, u) - Vector2(0, 40.0 * u * (1.0 - u)), 1.0 - smoothstep(0.85, 1.0, u))

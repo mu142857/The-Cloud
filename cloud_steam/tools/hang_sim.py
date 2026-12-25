@@ -393,6 +393,7 @@ class Dangle:
         if s.t < .1: return
         s.t = 0.
         for i, g in enumerate(s.d["bits"]):
+            if "shade" in g: far = s.off[g["shade"]][-1] * .5; s.off[i] = [rnd(far * clamp((k + g["at"][1] - g["hold"]) / g["long"], 0, 1)) for k in range(g["cell"][3])]; continue      # 墙上的影子：晚一拍、一半
             u = math.floor(s.clock / .1 + 1e-5) * .1 - (TOWN_X + g["at"][0] + g["cell"][2] / 2) / 95 + 50 - g["late"]; soft = g["kind"] == "布"; blow = g.get("blow", g["most"]); wind = wave(u, g["period"]) * blow; low = wave(u - g["period"] * .16, g["period"]) * blow if soft else wind
             for k in range(g["cell"][3]):
                 q = clamp((k + g["at"][1] - g["hold"]) / g["long"], 0, 1); s.off[i][k] = rnd(lerp(s.a[i][0] + wind, s.tail[i][0] + low, q) * q ** 1.3) if soft else rnd((s.a[i][0] + wind) * (math.sin(math.pi * q) if "pin" in g else q))

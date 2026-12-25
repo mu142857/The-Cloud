@@ -507,22 +507,23 @@ func _plug(j: Dictionary) -> void:
 	j.met = false
 	_sfx("cup_set")
 
-## 堵在门洞里的这一只。只有它自己：烟冲一下它退一点，东边的顺着坡往外挪，西边的给烟从洞口托起来。
+## 堵在门洞里的这一只。只有它自己：烟冲一下它退一点，东边的顺着坡往外挪，西边的背后是窑墙，退不了，给烟从洞口托起来半截，烟从它底下的缝里冲；落回去刚好盖满（门洞补矮过，云/tools/sand_town/烟囱上的飞碟/门洞补矮.py）。
 ## 她站在后头往里顶，退得慢些，可脚底下跟着往后滑。变成罐子的她烟推不动，它碰上她就停住，「咚」
 func _squeeze(j: Dictionary, dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	var out: int = int(j.side)
 	var full: float = float(spec.slip[0])
+	var side_: float = 1.0 if out > 0 else 0.5                                  # 退一格，横着挪几格
 	var d: float = (p.position.x - home.x - float(j.seat)) * out              # 她在它外头多远
 	var hers: bool = d > 0.0 and p.state == "ground" and not p.carried and not main.busy and not p.frozen \
-		and absf(p.feet().y - home.y - _ground(j.seat + out * (full + 6.0), 146.0 if out > 0 else 124.0)) < 16.0
+		and absf(p.feet().y - home.y - _ground(p.position.x - home.x, 146.0 if out > 0 else 122.0)) < 16.0
 	var free: bool = p.look.hide_state() == p.look.FREE
 	j.t.lv = int(sin(st * 60.0) * 1.9) if state in [BUILD, HOLD] else 0
 	match state:
 		BUILD:
 			var step: float = full / float(spec.grace) * 2.0 * dt if _gush() else 0.0
-			var room: float = d - j.w / 2.0 - 3.0                              # 退到这儿就碰着她
-			var high: bool = j.y - float(j.t.pic.high) < p.feet().y - home.y - 6.0      # 西边那只还在洞里，没露出来，够不着
+			var room: float = (d - j.w / 2.0 - 3.0) / side_                              # 退到这儿就碰着她
+			var high: bool = j.y - float(j.t.pic.high) < p.feet().y - home.y - 2.0      # 西边那只还在洞里，没露出来，够不着
 			if hers and high and j.slip + step >= room - 1.0 and room > -10.0:
 				if free:
 					var press: bool = p.axis() == -out
@@ -530,7 +531,7 @@ func _squeeze(j: Dictionary, dt: float) -> void:
 						step *= float(spec.slip[1])
 						if p.look.has_method("pushing"): p.look.pushing(-out, 0.0)
 					_braced = true
-					var to: float = home.x + j.seat + out * (j.slip + step + j.w / 2.0 + 3.0)
+					var to: float = home.x + j.seat + out * ((j.slip + step) * side_ + j.w / 2.0 + 3.0)
 					var was: float = area.floor_y(p.position.x, p.feet().y, 14.0)
 					p.position.x = to
 					p.position.y += area.floor_y(to, p.feet().y, 14.0) - was
@@ -539,16 +540,16 @@ func _squeeze(j: Dictionary, dt: float) -> void:
 			j.slip = minf(j.slip + step, full)
 		HOLD:
 			var to_: float = j.slip
-			if hers and not free: to_ = clampf(d - j.w / 2.0 - 12.0, 0.0, full + 4.0)
+			if hers and not free: to_ = clampf(d - j.w / 2.0 - 12.0, 0.0, full + 4.0) if out > 0 else 0.0      # 西边的：她一压上来，落回洞里
 			j.slip = move_toward(j.slip, to_, 90.0 * dt)
 			if not j.met and is_equal_approx(j.slip, to_):
 				j.met = true
 				_sfx("jar_thump")
 				_quake(40.0)
 		ROUND: j.slip = move_toward(j.slip, 0.0, 30.0 * dt)
-	j.x = float(j.seat) + out * float(j.slip)
+	j.x = float(j.seat) + out * float(j.slip) * side_
 	if out > 0: j.y = _ground(j.x, 150.0)
-	else: j.y = lerpf(float(spec.door[1]), _ground(j.seat + out * full, 124.0), clampf(j.slip / full, 0.0, 1.0))
+	else: j.y = float(spec.door[1]) - 14.0 * clampf(j.slip / full, 0.0, 1.0)
 
 ## 她顶着罐子往门洞推：每秒 60 像素（lid.json 的 push），她跟着慢下来
 func _shove(j: Dictionary, dt: float) -> void:

@@ -1,0 +1,42 @@
+[
+ {
+  "layer": "借光_晚",
+  "pic": "res://art/jing/新/晚/借光_涵洞.png",
+  "at": [
+   3970,
+   -1061
+  ],
+  "size": [
+   86,
+   94
+  ],
+  "over": [
+   "main",
+   8
+  ],
+  "look": "new",
+  "add": true,
+  "keep": true,
+  "eve": true
+ },
+ {
+  "layer": "借光_晚",
+  "pic": "res://art/jing/新/晚/借光_石料.png",
+  "at": [
+   1093,
+   -1308
+  ],
+  "size": [
+   97,
+   46
+  ],
+  "over": [
+   "main",
+   2
+  ],
+  "look": "new",
+  "add": true,
+  "keep": true,
+  "eve": true
+ }
+]

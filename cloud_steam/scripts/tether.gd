@@ -523,11 +523,12 @@ func _down() -> void:
 ## 飞到牛头上放下钩子，咬住往前走，走不动，松开。只动机身和钩子，灯在地上照旧走，规矩的数不变
 func _tease(dt: float) -> void:
 	var d: Node2D = _drone
-	if _sniff_bag(dt) or not _pics.has("牛"): return
+	if _sniff_bag(dt): return
 	if d.state != d.FLY:
 		if _ox > 0.0: _let_ox()
 		d.tug = d.tug.move_toward(Vector2.ZERO, 160.0 * dt)
 		return
+	if not _pics.has("牛"): return
 	var s: float = (d.at.x - home.x - float(spec.ox[0]) - _ox_hook().x) * d.way
 	var dip: float = smoothstep(-70.0, -14.0, s) * (1.0 - smoothstep(34.0, 74.0, s))
 	var low: float = home.y + float(spec.ox[1]) + _ox_hook().y - d.HOOK - d.at.y

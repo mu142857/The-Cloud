@@ -102,7 +102,8 @@ i = s["idle"]; assert all(a["t"] < b["t"] for a, b in zip(i, i[1:])); assert s["
 print("秤砣升", s["travel"], "像素正好碰到爪子；盘降到", s["pan"]["y"] + s["travel"], "，地在 396")
 r = D["brake"]["react"]; print(f"松了闸绳：{r[1]['t']} 秒内就有反应，{r[-1]['t']} 秒砸开"); bad += ["松了闸要干等"] * (r[-1]["t"] > 4)
 # 路：照游戏里现在真堵着的（路.py 的 SHUT：sand_locks.json、后门、大秤和大喝水的墙），看从飞船走得到哪
-sys.path.insert(0, str(HERE)); from 路 import N, E, SHUT as CUT, go as walk_to
+sys.path.insert(0, str(HERE)); from 路 import LATER, N, E, SHUT as CUT, go as walk_to
+LATER.clear()      # 这里只核第一段自己的东西，坡顶那只飞碟另有 盖子_核.py、盖子_卡不卡.py
 SCALE, DOOR = s["flag"], D["door"]["flag"]
 go = lambda start, have: walk_to(start, have, CUT)
 SHIP, WELL, STREET = "sand_zhenxi/飞船", "sand_ji_x2/井底", "sand_ji_s1/桥头棚梯脚"

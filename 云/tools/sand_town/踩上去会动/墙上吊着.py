@@ -13,9 +13,18 @@ R, G, B = (lambda a: a[..., 0].astype(int)), (lambda a: a[..., 1].astype(int)), 
 列 = lambda a: np.arange(a.shape[1])[None]
 行 = lambda a: np.arange(a.shape[0])[:, None]
 黄 = lambda a: G(a) > R(a) * .74      # 墙是红褐的，布和灯笼发黄
-# 名, 图, 画法, 框 [左 上 右 下], 拴在哪一行, 哪些像素是它, 碰着最多荡几格, 来回几秒, 风里几格
+# 名, 图, 画法, 框 [左 上 右 下], 拴在哪一行, 哪些像素是它, 碰着最多荡几格, 来回几秒, 风里几格[, 从拴的那行往下多长（同一块布画在两张图里的，两片写一样的）]
+def 不是墙(a, 墙, 布=None):
+    """墙 = 哪一块里全是墙和影子：那儿有的颜色都不算布"""
+    l, t, r, b = 墙; 有 = np.unique(a[t:b, l:r][a[t:b, l:r, 3] > 0][:, :3].astype(int) @ [65536, 256, 1]); return ~np.isin(a[..., :3].astype(int) @ [65536, 256, 1], 有)
 单 = {
- 'sand_huaishu/liang': [('灯笼', '前墙', '摆', [162, 160, 180, 196], 160, lambda a: 黄(a) & (行(a) > 175) | (列(a) == 170) & (行(a) < 178), 3.5, 1.7, 1.5)],
+ # 车马店：塔顶搭的布（边上坠块石头）、墙头搭的粉布（上半截在屋身、下半截在前墙）、窗台上搭的、小塔窗里的
+ 'sand_zhenxi/che': [('墙头粉布上', '屋身', '布', [190, 100, 212, 107], 99, lambda a: (列(a) < 212) & ((列(a) > 190) | (行(a) < 104)), 1.8, 1.3, 1.6, 18),
+                     ('墙头粉布下', '前墙', '布', [191, 107, 213, 120], 99, lambda a: (行(a) < 115) | (R(a) - G(a) > 44) & (亮(a) > 235), 1.8, 1.3, 1.6, 18),
+                     ('塔顶布', '屋身', '布', [58, 43, 94, 66], 42, lambda a: (行(a) < 52) & (列(a) > 58) & (列(a) < 93) | (行(a) > 51) & (行(a) < 55) & (列(a) < 93) | (列(a) > 72) & (列(a) < 75) & (行(a) < 59) | (行(a) > 54) & (行(a) < 59) & 不是墙(a, (57, 66, 98, 70)) & (黄(a) | (B(a) > 70)) | (行(a) > 57) & (列(a) > 70) & (列(a) < 76) & (B(a) > 90), 1.6, 1.5, 1.4),
+                     ('窗台布', '前墙', '布', [138, 149, 155, 161], 148, lambda a: (列(a) < 154 + (行(a) > 154)) & (列(a) >= 138 + (行(a) > 154)), 1.4, 1.2, 1.3),
+                     ('小塔布', '屋身', '布', [231, 56, 241, 71], 56, lambda a: ((亮(a) > 45) & (G(a) < 98) | (行(a) < 60) & (列(a) == 231)) & ((行(a) < 67) | (列(a) < 240)) & ~((列(a) == 231) & (行(a) > 68)), 1.8, 1.1, 1.6)],
+ 'sand_huaishu/liang': [('灯笼影子', '前墙', '摆', [167, 176, 186, 206], 160, lambda a: 亮(a) < 170, 0., 1.7, 0.), ('灯笼', '前墙', '摆', [162, 160, 180, 196], 160, lambda a: 黄(a) & (行(a) > 175) | (列(a) == 170) & (行(a) < 178), 3.5, 1.7, 1.5)],
  'sand_huaishu/shu': [('三色旗', '屋身', '布', [89, 102, 111, 127], 102, lambda a: ((B(a) > 92) & (亮(a) > 240) | 黄(a) & (亮(a) > 250)) & ~((列(a) > 105) & (行(a) < 109) & (G(a) > 130)), 3.2, 1.3, 2.4)],
  'sand_huaishu/yan': [('吊篮', '前墙', '摆', [78, 92, 98, 120], 92, lambda a: (np.arange(a.shape[0])[:, None] >= 101) | np.isin(np.arange(a.shape[1]), (87,)), 3., 1.6, 1.8)],
  'sand_yaopo/pu': [('绳上粉布', '前墙', '布', [120, 89, 137, 109], 90, lambda a: B(a) > 88, 7., 1.2, 1.6), ('绳上黄布', '前墙', '布', [136, 90, 148, 106], 91, lambda a: (G(a) > 100) & (R(a) - G(a) < 45), 5., 1.1, 1.4), ('绳上红布', '前墙', '布', [154, 87, 165, 101], 88, lambda a: (R(a) > 120) & (G(a) < 75), 4.5, 1., 1.3),
@@ -39,13 +48,16 @@ def 认(a, 框, 是):
 def 圈(q, k):
     for x, y in 漏.get(q[0], ()): k[y, x] = True
     return k
+源 = {'灯笼影子': '待审/吊着的洞/liang_前墙_带影.png'}      # 影子让灯笼挡着的那半，成品里没有，从 sand-houses 补全的那张上取
+跟 = {'灯笼影子': 1}                                            # 影子跟着同一张图里的第几件（排在它前头）：晚一拍，幅度一半
+def 取(q, a): return 读(ART_ / '沙漠房子' / 源[q[0]]) if q[0] in 源 else a
 def 每张():
     import fresh
     for 哪, 表 in 单.items():
         b, h = 哪.split('/'); 屋 = fresh.FOLDER.get((b, h), h)
         for 图 in ('前墙', '屋身'):
             们 = [q for q in 表 if q[1] == 图]
-            if 们: p = f'沙漠房子/成品/{屋}/{图}.png'; a = 读(ART_ / p); yield b, h, 屋, 图, p, a, [(q, 圈(q, 认(a, q[3], q[5]))) for q in 们]
+            if 们: p = f'沙漠房子/成品/{屋}/{图}.png'; a = 读(ART_ / p); yield b, h, 屋, 图, p, a, [(q, 圈(q, 认(取(q, a), q[3], q[5]))) for q in 们]
 def 出洞():
     夹.mkdir(parents=True, exist_ok=True); 账 = {}
     for b, h, 屋, 图, p, a, 们 in 每张():
@@ -69,8 +81,9 @@ def 拆(T, 件, 抠, 角, 试=False):
             m = np.any([k for _, k in 们], 0)
             assert (底[~m] == a[~m]).all(), f'{补} 洞外头和成品对不上，成品又改过了，或者补到了外头'
         ax, ay = next(q['at'] for q in fresh.walk(b, True)['houses'] if q['id'] == h); dx, dy = 角[b][0] + ax, 角[b][1] + ay; 出 = []
-        for i, ((名, _, 画法, _, 拴, _, 荡, 秒, 风), k) in enumerate(们):
-            g, at = 剪(a, k, dx, dy); 长 = max(at[1] + g.shape[0] - 1 - 拴 - dy, 1); 出.append(dict(kind=画法, cell=T.放(g), at=at, hold=拴 + dy, long=长, most=荡, blow=风, period=秒, late=round(i * .31, 2)))
+        for i, (q, k) in enumerate(们):
+            名, _, 画法, _, 拴, _, 荡, 秒, 风, *定 = q
+            g, at = 剪(取(q, a), k, dx, dy); 长 = 定[0] if 定 else max(at[1] + g.shape[0] - 1 - 拴 - dy, 1); 出.append(dict(kind=画法, cell=T.放(g), at=at, hold=拴 + dy, long=长, most=荡, blow=风, period=秒, late=round(i * .31, 2)) | ({'shade': 跟[名]} if 名 in 跟 else {}))
         件.append(dict(type='dangle', name=f'墙上吊着_{屋}_{图}', bits=出, layer=f'front@{b}/{h}' if 图 == '前墙' else 'front')); 抠[p] = 底
     if 等: print('✗ 墙上吊着的先不拆（洞还没补）：', '、'.join(等))
 if __name__ == '__main__': sys.path.insert(0, str(ART_.parents[2] / 'cloud_steam/tools')); 出洞()

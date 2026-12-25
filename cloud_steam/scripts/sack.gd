@@ -2,6 +2,7 @@ extends Node2D
 ## 粮行的吊粮袋：河床到房顶。走到袋子边按跳就骑上去，袋子漏轻了，墙前头那兜土坯把它一路坠到顶。
 ##   互动键按住 = 捂住洞，停着不升；跳 = 蹬出去；X/J 或 ↓ = 松手掉下去。到顶以后跳、或者往左，跳上房顶。
 ##   人一走袋子自己升到顶，二楼的钩竿换一袋满的，降回河床。不存档：读档总是在底下、满的。
+##   骑到过顶（存档 sack_rode）：等她走开看不见了，河床上那堆粮就再也吃不完，多两只鸽子；房顶上也撒了一摊，两只鸽子守着。
 ##
 ## 手感的数、零件的格子 → data/sack.json，图 → art/newlook/sack/图.png，都是 云/tools/sand_town/集市/吊粮袋/装.py 出的，别手改。
 ## 不开窗口看样子：那边的 动.py（物理和这里一段段对应）、装.py 看（画法和这里一行行对应），改一边要改另一边。
@@ -21,6 +22,9 @@ const HISS := "res://audio/sfx/grain_run.wav"
 const DATA := "res://data/sack.json"
 const PIC := "res://art/newlook/sack/图.png"
 const BLOCK := "sand_ji_s4"
+const FLAG := "sack_rode"
+const RICH := 0.7                                # 骑到过顶以后，河床那堆粮最少剩多少
+const LOFT := Vector2(9075, 171)                 # 房顶那摊粮的正中
 const SFX := {"骑上": "pat", "短木撞上滑轮": "wood_knock", "钩竿": "wood_knock", "回到河床": "pat"}      # 先借现成的
 const REACH := 36.0                              # 离绳多远按跳就骑得上
 const SIDE := 15.0                               # 她坐在绳左边几格
@@ -95,6 +99,7 @@ var _hiss: AudioStreamPlayer                     # 漏粮的沙沙声，tools/dr
 var _hiss_k := 0.0                               # 响几成
 var _pop := []                                   # 挤掉的布塞：[位置, 速度]
 var pile := 0.08
+var _rich := false                               # 留下的那些摆出来了
 var _birds: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 
@@ -124,7 +129,8 @@ func _ready() -> void:
 	span = float(r.low) - float(r.top)
 	rng.seed = 3
 	for q: Array in [[9178.0, 0.0, false], [9166.0, 0.7, false], [9222.0, 0.4, true]]:
-		_birds.append({"x": q[0], "ph": q[1], "flip": q[2], "out": -1.0, "back": -1.0})      # out、back：几时飞走、几时往回飞，-1 = 没有
+		_birds.append({"x": q[0], "ph": q[1], "flip": q[2], "out": -1.0, "back": -1.0})      # out、back：几时飞走、几时往回飞，-1 = 没有。房顶上的多一个 y
+	if main.flag(FLAG): _leave()
 	var z := int(area.chen_z)
 	for q: Array in [[_ground, "地上", z - 1, _draw_ground], [_mach, "机器", z - 3, _draw_mach], [_wall, "墙外", z - 3, _draw_wall], [_back, "她后", z, _draw_back], [_bag, "袋子", z + 1, _draw_bag], [_front, "她前", z + 2, _draw_front]]:
 		var n: Node2D = q[0]
@@ -194,7 +200,8 @@ func _physics_process(dt: float) -> void:
 	if not _built: return
 	clock += dt
 	var view := Rect2(main.cam_pos - position, main.VIEW).grow(24.0)
-	_seen = view.intersects(Rect2(9080, 50, 190, 920))
+	_seen = view.intersects(Rect2(9040, 50, 230, 920))
+	if not _rich and not _seen and her == OFF and main.flag(FLAG): _leave()
 	_people(dt)
 	step(dt)
 	_rustle(dt)
@@ -226,6 +233,7 @@ func step(dt: float) -> void:
 				_jolt(1.3)
 				v = 0.0
 				_to(TOP)
+				if her == ON and not main.flag(FLAG): main.open_up(FLAG)
 				_say("短木撞上滑轮")
 		TOP:
 			open = move_toward(open, 1.0, dt / float(r.reach))
@@ -493,22 +501,29 @@ func _grain(dt: float) -> void:
 		pv = Vector2.ZERO
 	_pop = [pp, pv]
 
+## 骑到过顶以后一直留着的
+func _leave() -> void:
+	_rich = true
+	pile = maxf(pile, RICH)
+	for q: Array in [[9141.0, 0.3, false], [9240.0, 0.9, true]]: _birds.append({"x": q[0], "ph": q[1], "flip": q[2], "out": -1.0, "back": -1.0})
+	for q: Array in [[LOFT.x - 20.0, 0.5, false], [LOFT.x + 17.0, 0.2, true]]: _birds.append({"x": q[0], "ph": q[1], "flip": q[2], "out": -1.0, "back": -1.0, "y": LOFT.y})
+
 ## 她走近就飞；袋子落稳、她走开了再飞回来，慢慢把粮吃掉
 func _pigeons(dt: float) -> void:
 	var f := player.position - position
-	var on_bed := absf(f.y - road(f.x)) < 60.0
 	var eat := 0
 	for q: Dictionary in _birds:
 		var d := absf(f.x - float(q.x))
+		var on_bed := absf(f.y - float(q.get("y", road(f.x)))) < 60.0      # 和它在一层
 		if float(q.out) < 0.0:
 			if on_bed and d < 62.0: q.out = clock + float(q.ph) * 0.18
-			else: eat += 1
+			elif not q.has("y"): eat += 1
 		elif float(q.back) < 0.0:
-			if clock > float(q.out) + 2.6 and state == WAIT and not (on_bed and d < 130.0): q.back = clock + 0.35 + float(q.ph)
+			if clock > float(q.out) + 2.6 and (state == WAIT or q.has("y")) and not (on_bed and d < 130.0): q.back = clock + 0.35 + float(q.ph)
 		elif clock > float(q.back) + 1.6:
 			q.out = -1.0
 			q.back = -1.0
-	if state == WAIT: pile = maxf(pile - eat * 0.007 * dt, 0.04)
+	if state == WAIT: pile = maxf(pile - eat * 0.007 * dt, RICH if _rich else 0.04)
 
 # ================================================================ 画
 func _cell(d: Node2D, k: String, i: int, px := 0.0, py := 0.0, alpha := 1.0) -> void:
@@ -584,6 +599,7 @@ func _net(d: Node2D, below: bool) -> void:
 func _draw_ground() -> void:
 	_cell(_ground, "影", 0, roundf(knot().x), 0.0, clampf(1.0 - rise / 160.0, 0.0, 1.0))
 	_cell(_ground, "粮堆", clampi(roundi((pile - 0.04) / 0.96 * 9.0), 0, 9))
+	if _rich: _cell(_ground, "粮堆", 3, LOFT.x - float(look.heap), LOFT.y - 959.0)
 	for q: Dictionary in _birds: _bird(q)
 	if not _pop.is_empty() and (_pop[1] as Vector2) == Vector2.ZERO:
 		var p: Vector2 = _pop[0]
@@ -592,7 +608,7 @@ func _draw_ground() -> void:
 func _bird(q: Dictionary) -> void:
 	var ph := float(q.ph)
 	var px := float(q.x)
-	var py := road(px) + 3.0
+	var py := float(q.get("y", road(px) + 3.0))
 	var flip: bool = q.flip
 	var n := int((clock + ph) * 10.0)
 	var f := 0

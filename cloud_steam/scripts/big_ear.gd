@@ -5,6 +5,8 @@ extends Node2D
 ## 平时：朝下听 → 转上去听姥姥家 → 转下来。朝上的时候下头走动它听不见。
 ## 听见：第一声转过来等着，第二声吹一口风，把她吹回去一段，不扣东西。踩上楼梯脚它感觉得到，马上吹。站住不响；水帘底下水声盖着，怎么走都行。
 ## 清掉：水帘台上有只满缸。推到滴水底下，拔掉塞子，水滴在空缸里当、当、当，它就顺着藤爬下来把缸扣住，拔不出来，坐倒了。
+##   满缸在滴水底下，水从缸沿漫下来，不响；塞子边上隔两秒渗一滴，看得出那儿能放水。
+##   头一声转过来，第二声探出身子、一只爪子往藤上伸（「爬下来」的头十几格）。第三声接着就下来了；没有第三声，倒着收回去。崖沿上掉的那两滴先演一遍。
 ##   先拔塞子再推，空缸一路响，过水帘以前只能挑它朝上的时候推。缸空了，她走远了自己又满，卡不死。缸的位置不进存档，回来就在老地方。
 ## 它一往下爬就记 ear_gone（进存档）：半路退出的，回来已经扣住了。楼梯通了，藤能爬。
 ## 难不难：tools/big_ear_players.py 拿同一套规则试玩
@@ -20,6 +22,9 @@ const WATER: Array[Color] = [Color8(96, 140, 118), Color8(150, 184, 140), Color8
 const DUST: Array[Color] = [Color8(150, 128, 92), Color8(190, 168, 120)]
 const BELL := "res://art/newlook/junk/铜铃.png"
 const CORD: Array[Color] = [Color8(142, 100, 62), Color8(214, 178, 118)]
+const REACH := 16                        # 探身子：「爬下来」放到第几格，爪子正好搭上藤
+const WAIT := 8                          # 搭着等几格
+const VAT_WATER := preload("res://scripts/vat_water.gd")      # 满缸渗水、漫水
 const LAST: Array[String] = ["爬下来", "藤_爬的时候", "扣缸", "含住铃", "藤_荡回去"]      # 清掉的时候才用，大，缸推近了才读
 const ROARS: Dictionary = {"ledge": "朝下", "pool": "水帘台", "home": "朝上"}
 
@@ -63,6 +68,8 @@ var _shaken: bool = false                # 挂的时候被它听见了，这口�
 var _lost: float = -1.0                  # 铃被吹回她手里，飞了几秒
 var _swing: Vector2 = Vector2.ZERO       # 铃摆到哪，摆多快
 var _bell_pic: Texture2D
+var _over: float = 9.0                   # 满缸漫水，过去几秒
+var _angry: String = ""                  # 探着身子的时候听见她了：收回去就吹哪一处
 var _voices: Array[Dictionary] = []      # 正响着的：{node, to 要到几成, k 现在几成, breath 是不是吸气}
 
 func build(l: Node) -> void:
@@ -133,6 +140,7 @@ func _frame() -> int:
 	return int(_t / MS + 0.001)
 
 func _len(n: String) -> int:
+	if n == "探": return REACH * 2 + WAIT + 1
 	return int(_clips[n].n)
 
 func _play(n: String, from: int = 0) -> void:
@@ -143,7 +151,7 @@ func _play(n: String, from: int = 0) -> void:
 		"听_朝上": if _turns == 0: _breathe("ear_high")
 		"转上去": _breathe("ear_up")
 		"转下来": _breathe("ear_down")
-		"听见_朝下": _breathe("ear_sniff")
+		"听见_朝下", "探": _breathe("ear_sniff")
 		"含住铃", "扣缸": pass
 		_: _breathe("")
 
@@ -158,7 +166,7 @@ func _leaving() -> bool:
 func _hears(where: String) -> bool:
 	if where == "home": return _act == "听_朝上"
 	match _act:
-		"听_朝下", "听见_朝下": return true
+		"听_朝下", "听见_朝下", "探": return true
 		"转上去": return _frame() < int(all.deaf)
 		"转下来": return _frame() >= int(all.back)
 	return false
@@ -176,6 +184,9 @@ func _next() -> void:
 			_loud = 0.0
 			if int(_vat.ring) >= int(all.vat.ring): _come()
 			else: _play("听_朝下")
+		"探":                                                          # 没有第三声
+			if _angry != "": _roar(_angry)
+			else: _play("转上去" if int(_vat.ring) == 0 else "听_朝下")
 		"转上去":
 			_turns = 0
 			_play("听_朝上")
@@ -190,12 +201,12 @@ func _next() -> void:
 		"爬下来": if _end == "扣缸" or fposmod(_next_hit() - 2.0, float(all.vat.every)) < 0.05: _play(_end)      # 含住铃那段第 2 秒铃响一声，等水滴对上了再开始
 
 ## 缸底下一直响：爬下去。这一刻就记进存档，看不看完都算
-func _come() -> void:
-	_play("爬下来")
+func _come(from: int = 0) -> void:
+	_play("爬下来", from)
 	_stop_push()
 	for a: Dictionary in _keys: _show_key(a, false)
 	_stop_hang()
-	_cam = 0.0
+	_cam = from * MS
 	_cam_back = false
 	if _bell:
 		_end = "含住铃"
@@ -242,7 +253,7 @@ func _listen(dt: float) -> void:
 	var where: String = _place()
 	if free and where == "ledge" and _feet().x > float(all.stair) and p.state == "ground" and not _roaring():       # 踩上楼梯脚了
 		if _act in ["听_朝上", "转上去"]: _play("转下来", 0 if _act == "听_朝上" else 3 + int((_len("转上去") - 1 - _frame()) * 0.6))
-		elif _act != "转下来": _roar("ledge")
+		elif _act != "转下来": _scare("ledge")
 		return
 	var loud: bool = free and where != "" and _hears(where) and (p.state == "air" or p.state == "ground" and absf(p.velocity.x) > float(all.step))
 	if _hand != 0 and not _vat.full and _vat.x > float(all.pool[0]) and _hears("pool"):                              # 推着空缸
@@ -256,7 +267,8 @@ func _listen(dt: float) -> void:
 	if _act == "听见_朝下" and _frame() < 3: return                    # 还是头一声
 	_loud += dt
 	if _loud < float(all.loud): return
-	if _act == "听见_朝下" or where == "home" and _loud >= float(all.loud) * 2.0: _roar(where)
+	if _act == "探": _scare(where)
+	elif _act == "听见_朝下" or where == "home" and _loud >= float(all.loud) * 2.0: _roar(where)
 	elif where != "home":
 		_loud = 0.0
 		_play("听见_朝下")
@@ -274,10 +286,39 @@ func _other() -> void:
 	_play("听见_朝下")
 	_loud = -float(all.loud)
 
+## 缸或者铃响了一下，它听得见的时候：头一声转过来，第二声探身子，第三声下来
+func _rung() -> void:
+	match _act:
+		"听_朝下": _other()
+		"听见_朝下": _lean()
+		"探": if int(_vat.ring) >= int(all.vat.ring) and _angry == "": _come(_leant())
+
+## 图还在后台读，就先不探，照旧数满了再下来
+func _lean() -> void:
+	if _pics.get("爬下来") == null or _pics.get("藤_爬的时候") == null: return
+	var f: int = _frame()
+	_play("探", 4 if f >= 2 and f < 10 else 0)                          # 喇叭已经朝下了，从朝下的那格接
+	_angry = ""
+	_loud = -float(all.loud)
+
+## 探到「爬下来」第几格了：放过去、搭着、倒着放回来
+func _leant() -> int:
+	var f: int = _frame()
+	if f > REACH and f < REACH + WAIT: return REACH + [0, 1, 1, 0][(f - REACH) % 4]      # 搭着藤试两下，不是定住
+	return f if f <= REACH else maxi(REACH - maxi(f - REACH - WAIT, 0), 0)
+
+## 探着身子的先收回去再吹
+func _scare(where: String) -> void:
+	if _act != "探": return _roar(where)
+	if _angry != "": return
+	_angry = where
+	if _frame() < REACH + WAIT: _t = (REACH + WAIT + REACH - _leant()) * MS
+
 func _roar(where: String) -> void:
 	var from: int = 2 if _act == "听见_朝下" and _frame() >= 1 and _frame() <= 8 else 0      # 已经探过来了，从探着的那格接
 	_where = where
 	_loud = 0.0
+	_angry = ""
 	_play("吼_" + str(ROARS[where]), from)
 
 ## 吸的那半秒她还在它听得见的地方，就跑不掉了
@@ -432,7 +473,7 @@ func _tick_bell(dt: float) -> void:
 		_voice("ear_jingle")
 		if _hears("pool"):                                            # 正朝着下头听
 			_shaken = true
-			_roar("pool")
+			_scare("pool")
 	if _hang >= float(all.bell.sec): _stop_hang()
 
 ## 风起来，铃被吹下来，回到她手里
@@ -501,15 +542,17 @@ func _tick_vat(dt: float) -> void:
 		_vat.ring = int(_vat.ring) + 1
 		_swing.y += 14.0
 		_voice("ear_bell")
-		_other()
+		_rung()
 		return
+	_over += dt
+	if fell and _vat.full and _under(): _over = 0.0
 	if not _under() or _vat.full or _hand != 0:
 		_vat.ring = 0
 		return
 	if not fell or float(_vat.spill) > 0.0: return
 	_vat.ring = int(_vat.ring) + 1
 	law.sfx("clay_bell")
-	_other()                                                         # 朝上听着的听不见，转下来再说
+	_rung()                                                          # 朝上听着的听不见，转下来再说
 
 func _show_keys() -> void:
 	var on: bool = not _leaving() and _her.is_empty() and _hand == 0 and _hang < 0.0 and float(_vat.slide) < 0.0 and not main.busy
@@ -582,6 +625,9 @@ func _physics_process(dt: float) -> void:
 	if _hand != 0: _push(dt)
 	_tick_bell(dt)
 	_tick_vat(dt)
+	if _leaving(): return                                            # 第三声，下来了
+	if _act == "探":                                                  # 爪子离开台阶、放回台阶
+		if was < 10 and _frame() >= 10 or was <= REACH * 2 + WAIT - 10 and _frame() > REACH * 2 + WAIT - 10: _voice("wood_knock")
 	_teach(dt)
 	if _roaring():
 		if was < 6 and _frame() >= 6:
@@ -594,7 +640,7 @@ func _physics_process(dt: float) -> void:
 	_next()
 	_show_keys()
 
-## 崖沿上掉下来一滴，嗒。它整个转过来听，没有第二声，又转回去
+## 崖沿上掉下来两滴，和缸上那滴一个快慢。嗒，它整个转过来听；嗒，它探出身子，爪子往藤上伸。没有第三声，收回去
 func _teach(dt: float) -> void:
 	var q: Dictionary = all.drip
 	if _drop < 0.0:
@@ -605,10 +651,13 @@ func _teach(dt: float) -> void:
 	var hit: float = _fall(float(q.y) - float(q.top))
 	var was: float = _drop
 	_drop += dt
-	if was < hit and _drop >= hit:
+	for k: int in 2:
+		var at: float = hit + k * float(all.vat.every)
+		if was >= at or _drop < at: continue
 		law.sfx("water_drop")
-		_other()
-	if _drop > hit + 0.4: _drop = -1.0
+		if k == 0: _other()
+		elif _act == "听见_朝下" and _loud <= 0.0: _lean()
+	if _drop > hit + float(all.vat.every) + 0.4: _drop = -1.0
 
 # ================================================================ 它的声音
 ## 她离它多远，几分贝。远了听不见
@@ -656,14 +705,14 @@ func _process(_dt: float) -> void:
 		queue_redraw()
 		_fore.queue_redraw()
 
-## 图走近才读，后台读，走远放掉。清掉那四张等缸推过来才读；已经清掉的只要扣着缸的和藤
+## 图走近才读，后台读，走远放掉。清掉那几张等缸推过来才读，探身子要用「爬下来」，早一点读；已经清掉的只要扣着缸的和藤
 func _fetch(far: float) -> void:
 	if far > 1600.0:
 		_pics.clear()
 		return
 	if far > 1200.0: return
 	for n: String in _clips:
-		var want: bool = (n == _end or n == "藤_荡回去") if gone else (not n in LAST or _leaving() or (_has_bell() if n == "含住铃" else float(_vat.x) < 1250.0 or not _vat.full or n != "扣缸" and _has_bell()))
+		var want: bool = (n == _end or n == "藤_荡回去") if gone else (not n in LAST or n in ["爬下来", "藤_爬的时候"] or _leaving() or (_has_bell() if n == "含住铃" else float(_vat.x) < 1250.0 or not _vat.full or n != "扣缸" and _has_bell()))
 		if not want:
 			if gone: _pics.erase(n)
 			continue
@@ -698,23 +747,31 @@ func _draw() -> void:
 	if _end == "含住铃" or not gone and (_act != "扣缸" or i < 8): _draw_vat()
 	if not (_end == "扣缸" and (_act == "扣缸" and i >= 8 or gone)): _draw_drop(float(all.vat.under), float(all.vat.top), _drip_y(), _drip_t())
 	if _bell and not _taken(): _draw_bell(float(all.bell.y))
-	if _act == "爬下来": _put("藤_爬的时候", i)
+	var down: bool = _act == "爬下来" or _act == "探"
+	if _act == "探": i = _leant()
+	if down: _put("藤_爬的时候", i)
 	elif _act in ["扣缸", "含住铃"]: _put("藤_荡回去", i)
 	else: _put("藤_没压着", int(main.clock / MS) % _len("藤_没压着"))
-	if _act == "爬下来":
-		for j in _kit.tread[mini(i, _len(_act) - 1)]: _put("踏板_压弯", int(j))
+	if down:
+		for j in _kit.tread[mini(i, _kit.tread.size() - 1)]: _put("踏板_压弯", int(j))
 	elif not _act in ["扣缸", "含住铃"]:
 		for j: int in range(2, 12): _put("踏板_压弯", j)
 	if _wind >= 0.0: _put("风_%s_人后头" % _wind_of, int(_wind / MS))
 	if _act == "含住铃" and i >= int(all.bell.loop): i = int(all.bell.loop) + int(fposmod(-_next_hit(), float(all.vat.every)) / MS + 0.001) % 12
-	_put(_act, i)
+	_put("爬下来" if down else _act, i)
 	if _taken(): _draw_cord(float(all.bell.mouth), 0.0)
-	if not _leaving() and _drop >= 0.0: _draw_drop(float(all.drip.x), float(all.drip.top), float(all.drip.y), _drop)
+	if not _leaving() and _drop >= 0.0:
+		for k: int in 2:
+			var t: float = _drop - k * float(all.vat.every)
+			if t >= 0.0: _draw_drop(float(all.drip.x), float(all.drip.top), float(all.drip.y), t)
 
 func _draw_vat() -> void:
 	var v: Dictionary = all.vat
 	var x: float = roundf(float(_vat.x))
 	_put("缸", int(main.clock * 3.0) % 2 if _vat.full else 2, null, Vector2(x - float(v.under), 0))
+	if _vat.full:
+		VAT_WATER.seep(self, x - 17.0, float(v.y), main.clock)
+		VAT_WATER.over(self, x - 17.0, float(v.y), _over)
 	if float(_vat.spill) > 0.0:                                       # 塞子拔了，水从洞里往外冲，越来越细
 		var k: float = float(_vat.spill) / float(v.spill)
 		for j: int in 13:

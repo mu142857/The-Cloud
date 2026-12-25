@@ -9,6 +9,7 @@ extends Node2D
 ## 清掉：顺着管子往东有一个松了的接头，拔下来，这一层两只都瘪了，老鼠也不躲了。拔也响，也得挑吼的时候。记在存档里（flag），以后一直通。
 ##   以后大喝水的清掉了（breath.gone），全都跟着睡。接头还拔得下来，这时候静着拔也没人听，管子里剩的一口气照样把卡着的东西吐出来。
 ## 吼声也从集市河床那口井里传上来（data 的 well），井边的牛转头看井，吼完转回来。大喝水的清了就都没有了。
+## 淘渠人家门口两口接滴水的缸：空的那口响一声，最近那只转过头听一下，又垂下去（drip_vats.gd）。
 ## 图在 art/newlook/ears/。墙灰、淘叔耳朵里的布、管子里的鼓包还是这里画的。
 
 const DATA := "res://data/ears.json"
@@ -57,7 +58,7 @@ func build(l: Node) -> void:
 		var g: Dictionary = f.duplicate()
 		g["ears"] = []
 		g["art"] = _book["层"]["下层" if floors.is_empty() else "上层"]
-		for x: float in f.at: g.ears.append({"x": float(x), "heard": 0.0, "side": 0, "perk": 0.0, "turn": 0.0, "deaf": 0.0, "blown": 9.0, "rat": 0.0, "turn_to": 1.0, "show": {}})
+		for x: float in f.at: g.ears.append({"x": float(x), "heard": 0.0, "side": 0, "perk": 0.0, "turn": 0.0, "deaf": 0.0, "blown": 9.0, "rat": 0.0, "ring": 0.0, "ring_at": 0.0, "turn_to": 1.0, "show": {}})
 		g["rat"] = {"side": -1, "x": _den(f, -1), "st": "wait", "t": 0.0, "x0": 0.0, "tried": false, "face": 1}
 		g["gone"] = 1.0 if _off(f) else 0.0
 		g["act"] = {}
@@ -74,6 +75,10 @@ func build(l: Node) -> void:
 		_roar.stream = load(ROAR)
 		add_child(_roar)
 	process_physics_priority = 12                              # 等她走完这一帧
+	if all.has("vats") and ResourceLoader.exists("res://art/newlook/ears/滴水的缸.png"):
+		var pots: Node2D = load("res://scripts/drip_vats.gd").new()
+		add_child(pots)
+		pots.build(self)
 
 func _exit_tree() -> void:
 	for f: Dictionary in floors: if not f.act.is_empty(): area.actions.erase(f.act)
@@ -257,6 +262,14 @@ func _listen(dt: float) -> void:
 					_wake(f, e)
 					return
 
+## 门口那口空缸响了一声，x 在哪：离得最近那只转过头来听，不喷。吼着的时候听不见
+func rung(x: float) -> void:
+	if roar_t() >= 0.0: return
+	var near: Dictionary = {}
+	for e: Dictionary in floors[0].ears: if near.is_empty() or absf(float(e.x) - x) < absf(float(near.x) - x): near = e
+	near.ring = 1.3
+	near.ring_at = x
+
 # ================================================================ 老鼠
 func _rat(f: Dictionary, dt: float) -> void:
 	var r: Dictionary = f.rat
@@ -340,14 +353,16 @@ func _physics_process(dt: float) -> void:
 		_rat(f, dt)
 		for e: Dictionary in f.ears:
 			e.blown += dt
+			e.ring = maxf(float(e.ring) - dt, 0.0) if loud < 0.0 and not _off(f) else 0.0
 			var me: float = main.player.position.x - home.x
-			var want: float = 0.0 if loud >= 0.0 else maxf(0.35 + 0.65 * e.heard if e.heard > 0.0 else 0.0, e.rat)
+			var want: float = 0.0 if loud >= 0.0 else maxf(0.35 + 0.65 * e.heard if e.heard > 0.0 else 0.0, maxf(float(e.rat), 0.9 if e.ring > 0.0 else 0.0))
 			if f.alert and loud < 0.0: want = 1.0
 			if e.blown < 0.7: want = 1.0
 			e.perk = move_toward(e.perk, want, dt * 3.0)               # 四格竖起来
 			var to: float = e.turn
 			if e.rat > 0.0: to = e.turn_to
 			elif e.heard > 0.0 or f.alert or e.blown < 0.1 and not _hit.is_empty() and _hit.ear == e: to = 1.0 if me > e.x else -1.0
+			elif e.ring > 0.0: to = 1.0 if e.ring_at > e.x else -1.0
 			e.turn = move_toward(e.turn, to, dt * 8.0)
 			e.deaf = move_toward(e.deaf, 1.0 if loud >= 0.0 else 0.0, dt * 6.0)
 

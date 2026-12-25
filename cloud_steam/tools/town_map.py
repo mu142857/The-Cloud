@@ -265,7 +265,7 @@ def wides(im, slots, open_):
         dy = CAM[1] - w.get("ref_y", 0); y = w["at"][1] + (dy - int((dy * w["speed_y"] + .5) // 1) if "speed_y" in w else 0)      # 坡后面的几层竖着也慢，和 stream.gd 的 _wide_at 一样
         over = w.get("crop"); t = Image.open(ROOT / (over or w)["pic"][6:]).convert("RGBA")
         if "eve" in (over or w) and not TINT: continue
-        if "eve" in (over or w) and LIGHT["几成"] < 1: t.putalpha(t.getchannel("A").point(lambda v: round(v * LIGHT["几成"])))
+        if "eve" in (over or w) and LIGHT["几成"] < 1: _k = EVE["晚图"] if "/晚/坡_" in w["pic"] else LIGHT["几成"]; t.putalpha(t.getchannel("A").point(lambda v: round(v * _k)))
         if "sunny" in w and SHOT:
             import numpy as np
             L = json.loads((ROOT / "data/sky.json").read_text())["走法"]["地上"]["影浓"]; k = float(np.interp(CAM[0], *zip(*L)))

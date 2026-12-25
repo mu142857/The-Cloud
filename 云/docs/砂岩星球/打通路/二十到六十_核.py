@@ -4,7 +4,8 @@
   python3 -B 二十到六十_核.py [--陶片=1] [--改]      --改 = 货卖完就没有「偷」这一项，不会有第三圈"""
 import json, sys
 from pathlib import Path
-from 路 import go, N, SHUT, M
+from 路 import LATER, go, N, SHUT, M
+LATER.clear()      # 这一稿比坡顶那只飞碟早，路上没算它；带它的走法看 从头再走_核.py
 DAY = json.loads((Path(__file__).resolve().parents[4] / "cloud_steam/data/day.json").read_text())
 SLOW, PART = 1.6, ["早上", "晌午", "下午", "傍晚"]
 BIG = DAY["大机器"]; LEAST, EACH, TURN = DAY["最少几分钟"] * 60, DAY["几分钟一段"] * 60, DAY["变多久"]

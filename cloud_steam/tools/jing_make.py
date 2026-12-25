@@ -363,7 +363,8 @@ def fourth():
     global n_front
     book, d = read(REDO / "新件/会动/会动.json"), REDO / "新件"
     for n, part in (("泥燕窝", "集市"), ("燕子_动", "集市"), ("染线_动", "集市"), ("石柱", "集市"), ("鱼篓", "集市"), ("石锚", "集市"), ("棚杆", "集市"), ("线轴", "暗上"), ("芦苇_动", "集市"), ("吊板_动", "集市"), ("锔钉", "暗上"), ("沉石", "暗渠")):
-        q = book[n]; im = Image.open(moved.held((d / "会动" if n.endswith("_动") else d) / f"{n}.png")).convert("RGBA"); (w, h), c = q["size"], q.get("cells", 1); assert list(im.size) == q.get("sheet", [w * c, h]), n
+        q = book[n] | ({"at": [9192, 910], "size": [330, 118]} if n == "石锚" else {})      # 石锚换矮的，倒在泥里（sand-far 的 傍晚走一遍），会动.json 里还是旧数
+        im = Image.open(moved.held((d / "会动" if n.endswith("_动") else d) / f"{n}.png")).convert("RGBA"); (w, h), c = q["size"], q.get("cells", 1); assert list(im.size) == q.get("sheet", [w * c, h]), n
         body = np.concatenate([np.asarray(swing.pose(im, (w, h), q["hang"], flat=f)) for f in (-1, 0, 1)], 1) if "hang" in q else im
         more = {k: q[k] for k in ("sheet", "hang", "cells", "wind", "sway", "start") if k in q}
         if any("kick" in b for b in q.get("hang", {}).get("bits", [])): more["kick"] = [0] * 30      # 不是格子：stream.gd 借它的长度计时，三秒里跟着她摆一下（_shove）
@@ -388,6 +389,8 @@ for n, i in (("谷东", next(i for i, l in enumerate(new["layers"]) if l["name"]
 q = read(SRC / "远景层次/崖顶.json"); assert put(SRC / "远景层次/崖顶.png", "新/镇/崖顶", False)[2] == q["size"]; wide.append(q)      # 窑坡崖顶上的窗，盖在崖上（sand-far）
 for q in read(REDO / "渠底土.json"):              # 暗渠脚下的土断面，盖在地面前头（sand-far，前景第 6 轮）
     pic, cut, size = put(REDO / Path(q["pic"]).name, "新/渠/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
+for q in read(SRC / "踩得动/大图.json"):          # 踩上去会动的三件：大车、破车架、草料包，从 lower 里抠出来的（云/tools/sand_town/踩得动/出.py，装图.sh 里先跑）
+    pic, _, size = put(SRC / "踩得动" / q["pic"], "新/踩/" + Path(q["pic"]).stem, False); assert size == q["size"]; wide.append(q | {"pic": pic})
 for q in read(SRC / "街影/影.json"):               # 集市街上的影子：棚、摊、柱、房子落在地上的，白天傍晚各一套（sand-light 的 街影/出.py）。摊子挪了先重跑它
     pic, cut, size = put(SRC / "街影" / Path(q["pic"]).name, "新/集/街影/" + Path(q["pic"]).stem); wide.append(q | {"pic": pic, "at": [q["at"][0] + cut[0], q["at"][1] + cut[1]], "size": size})
 # 新样子才有的：照进地下的光柱（加法，盖在地面上），集市开头那一段地（那边还没重画，不盖上是一刀竖切）
@@ -416,11 +419,11 @@ DUSK = {"最后": [.70, .48, .47], "后排": [.63, .41, .40], "头顶篷": [.90,
 NUDGE = {"前景_伞": -165}                         # 接的时候往旁边挪几像素。伞：弯把子和后面摊子的横梁一样高，原来走过去有半屏钩在一起；挪到鼓楼那面空墙前头，它在画面里的时候横梁总在它右边
 SHOP = {"糖铺檐布": "sand_ji_s2/tang", "菜铺檐棚": "sand_ji_s4/cai", "茶馆的壶牌": "sand_ji_x4/cha"}      # 贴在前墙上的，进了屋跟着淡
 OURS = ("吊粮的梁", "吊着的粮袋", "漏下来的粮")      # 换成会动的了，归 scripts/sack.gd 画（云/tools/sand_town/集市/吊粮袋/装.py）
-STREET = SRC / "集市街上/待审"; BEHIND = read(STREET / "位置.json")["换"]      # 最远那排楼并成矮墙（sand-key 的 集市街上）。只有西街、布庄两屏审过了，东街那几张还在改
-MERGED, GONE_TOWER = ("后排_西头", "后排_糖铺", "后排_布庄"), ("后楼_糖铺", "后楼_布庄", "后楼_布庄左")
+STREET = SRC / "集市街上/待审"; BEHIND = read(STREET / "位置.json")["换"]      # 最远那排楼并成矮墙（sand-key 的 集市街上），全街八张；鼓楼西边那根细土柱收矮了
+GONE_TOWER = read(STREET / "位置.json")["拿掉"]; assert set(BEHIND) | set(GONE_TOWER) <= set(ji.PIECE)
 for n, p in ji.PIECE.items():
     if n in GONE_TOWER: continue
-    if n in MERGED:
+    if n in BEHIND:
         pic, cut, size = put(STREET / f"{n}.png", f"新/集/{n}"); assert size == BEHIND[n]["size"], n
         wide.append({"layer": n, "pic": pic, "at": BEHIND[n]["at"], "size": size, "over": ["cliff", 1], "look": "new", "dusk": DUSK[p["层"]]}); continue
     if p["层"] in ("房", "小物件") or n in OURS: continue
@@ -577,6 +580,15 @@ q_ = read(SRC / "赶集路整段/待审/位置.json")
 for n in ("石柱", "断拱", "斜帆", "旧船"):
     q = {k: v for k, v in q_[n].items() if k != "裁"}; pic, _, size = put(SRC / "赶集路整段/待审" / q["pic"], "新/路/" + Path(q["pic"]).stem, False)
     assert size == [q["size"][0] * q.get("cells", 1), q["size"][1]], n; wide.append({"layer": q["over"][0]} | q | {"pic": pic})
+# 只在傍晚有的七条（sand-far 的 傍晚走一遍 第 2 轮）：土坑那三张另画的傍晚，集市两道斜光。每条写着跟在哪张图后面
+def after(key, q):
+    i = next(i for i, w in enumerate(wide) if w["layer"] == key or Path(w["pic"]).stem == key) if key.startswith("影_") else max(i for i, w in enumerate(wide) if Path(w["pic"]).stem == key and w["pic"].endswith(f"/坡/{key}.png"))
+    wide.insert(i + 1, q)
+SRC_OF = {"坡_后二": "后二_晚", "坡_后一": "后一_晚", "坡_坑底": "坑底_晚"}
+for book in ("土坑", "斜光"):
+    for key, q in reversed(read(SRC / f"傍晚走一遍/{book}.json")):
+        n = Path(q["pic"]).stem; pic, _, size = put(SRC / f"傍晚走一遍/{SRC_OF.get(n, n)}.png", "新/晚/" + n, False); assert size == q["size"], n; after(key, q | {"pic": pic})
+i_ = [next(i for i, w in enumerate(wide) if k in w["pic"]) for k in ("坡_坑底", "洞口水")]; assert i_[0] < i_[1], "坑底要排在洞口水前面，不然盖住水"
 # 远处几层傍晚各有自己的颜色，不写的照 data/sun.json 的「远、景」（sand-far 的 傍晚走一遍）。背景的归 sun.gd 的 back()，坡后头两张归 stream.gd 的 _wide_tone()
 FAR_DUSK = {"远山": [.80, .56, .50], "远山_东": [.80, .56, .50], "远山_集": [.80, .56, .50], "路东": [.80, .56, .50], "远坡_集": [.88, .64, .60], "近坡_集": [.78, .54, .52]}
 HILL_DUSK = {"新/坡/后二": [.80, .56, .52], "新/坡/后一": [.72, .48, .46]}

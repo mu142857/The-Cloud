@@ -3,7 +3,8 @@
 跑：python3 -B 火盆_核.py"""
 import json
 from pathlib import Path
-from 路 import go, SHUT
+from 路 import LATER, go, SHUT
+LATER.clear()      # 这里比的是没有坡顶那只飞碟时的来回；它在的时候看 盖子_核.py
 D = json.loads((Path(__file__).resolve().parents[4] / "cloud_steam/data/economy.json").read_text())
 W = {k: v["weight"] for k, v in D["items"].items()}; P = D["planets"]["canyon"]["people"]
 MUD, FULL = 1, 24                                      # 稀泥建议改成 1；烧够建议改成 24

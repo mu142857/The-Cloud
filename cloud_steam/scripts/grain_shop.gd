@@ -16,6 +16,7 @@ const REACH := Vector2(716.0, 737.0)             # 站在哪一段够得着：�
 const FLOOR := 180.0
 const SPOTS := [Vector2(724, 118), Vector2(735, 118), Vector2(730, 112)]      # 底下两包、上头一包，先拿上头的
 const FLY := 0.3
+const TAKE := 0.4                                # 她踮脚伸触手，第几秒够到：架上那包这时候才没（look_hero.gd 的 snatching）
 const DOOR := 750.0
 const HEAR := 170.0                              # 门外多远就听不见了
 const SOUNDS := [[0.3, "jar_thump", 0.0], [1.3, "jar_thump", -5.0], [2.4, "jar_thump", -5.0], [3.5, "staff_tap", 0.0]]      # 弯腰第几秒，哪一声，轻几分贝。3.5 = 图里直起腰那一格
@@ -28,6 +29,7 @@ var _mine := 0                                   # 这一趟拿了几包，还�
 var _t := 9.0                                    # 刚拿的那包飞了几秒
 var _from := Vector2.ZERO
 var _which := 0
+var _own := false                                # 这一包是她自己伸触手拿的，不用飞
 var _full := 0.0                                 # 包满了，提示换一句，还剩几秒
 var _was := -1
 var _short := false                              # 少了一包，他还没发现
@@ -66,7 +68,7 @@ func _physics_process(dt: float) -> void:
 	_t += dt
 	_watch()
 	_hear()
-	if near() and main.player.tapped("interact"): _grab()
+	if near() and main.player.tapped("interact") and (not _own or _t > 0.9): _grab()      # 上一包还没抱进怀里，先不拿下一包
 	if _mine > 0 and not area.town.inside(HOUSE):              # 带出门了
 		_mine = 0
 		_short = true
@@ -74,7 +76,7 @@ func _physics_process(dt: float) -> void:
 		if not main.flag(FLAG): main.open_up(FLAG)
 		else: main.save_game()
 	var n := _left()
-	if n != _was or _t < FLY + 0.1:
+	if n != _was or _t < TAKE + 0.1:
 		_was = n
 		queue_redraw()
 
@@ -88,6 +90,9 @@ func _grab() -> void:
 	_which = i
 	_from = SPOTS[i]
 	_t = 0.0
+	var look: Node2D = main.player.look
+	_own = look.has_method("snatching")
+	if _own: look.snatching(position + _from + Vector2(5, 3.5), _tex, Rect2(i * 10, 0, 10, 7))
 	law.sfx("pickup")
 
 ## 找到大个，告诉他被偷过没有；他一上场就接上「撞上她」
@@ -130,7 +135,9 @@ func _caught() -> void:
 
 func _draw_all() -> void:
 	for i in _left(): _pack(i, SPOTS[i], 1.0)
-	if _t < FLY:                                                # 刚拿的那包：划一道弧进她怀里
+	if _own:
+		if _t < TAKE: _pack(_which, _from, 1.0)                  # 还没够到，照旧搁在那儿。够到以后归她画
+	elif _t < FLY:                                                # 刚拿的那包：划一道弧进她怀里
 		var u := _t / FLY
 		var to: Vector2 = main.player.position - position + Vector2(-5, -24)
 		_pack(_which, (_from.lerp(to, u) + Vector2(0, -10.0 * sin(u * PI))).round(), 1.0 - smoothstep(0.75, 1.0, u))

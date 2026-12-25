@@ -1191,6 +1191,7 @@ class Dangle extends Thing:
 	func _rows(i: int) -> bool:
 		var g: Dictionary = d.bits[i]
 		var soft: bool = g.kind == "布"
+		if g.has("shade"): return _shade(i, float(off[int(g.shade)][-1]) * 0.5)
 		var wind := 0.0
 		var low := 0.0
 		if not d.has("house"):
@@ -1207,6 +1208,16 @@ class Dangle extends Thing:
 		for k in off[i].size():
 			var q := clampf((k + float(g.at[1]) - float(g.hold)) / float(g.long), 0.0, 1.0)
 			var x := roundi(lerpf(a[i].x + wind, tail[i].x + low, q) * pow(q, 1.3)) if soft else roundi((a[i].x + wind) * (sin(PI * q) if g.has("pin") else q))      # pin：两头都拴着，只鼓当中（垂根）
+			if x != off[i][k]:
+				off[i][k] = x
+				moved = true
+		return moved
+	## 墙上的影子：跟着第几件，晚一拍、幅度一半。它排在那件前头，所以这会儿读到的是那件上一拍的样子
+	func _shade(i: int, far: float) -> bool:
+		var g: Dictionary = d.bits[i]
+		var moved := false
+		for k in off[i].size():
+			var x := roundi(far * clampf((k + float(g.at[1]) - float(g.hold)) / float(g.long), 0.0, 1.0))
 			if x != off[i][k]:
 				off[i][k] = x
 				moved = true

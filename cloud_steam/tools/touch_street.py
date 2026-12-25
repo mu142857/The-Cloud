@@ -48,15 +48,15 @@ def kind(n):
 
 
 def register():
-    """写进 sand_new.json 的 touch：街上的小物件、街上的草（tools/touch_grass.py）、长凳（tools/touch_bench.py），照大地图里块的次序"""
-    order = [b["id"] for b in fresh.blocks(True)]; names = [f"res://data/maps/{f.name}" for k in ("街", "草", "凳") for f in sorted((R / "data/maps").glob(f"touch_{k}_*.json"), key=lambda f: order.index(f.stem.split("_", 2)[2]))]
+    """写进 sand_new.json 的 touch：街上的小物件、街上的草（tools/touch_grass.py）、长凳（tools/touch_bench.py）、踩得动的（tools/touch_tread.py），照大地图里块的次序"""
+    order = [b["id"] for b in fresh.blocks(True)]; names = [f"res://data/maps/{f.name}" for k in ("街", "草", "凳", "踩") for f in sorted((R / "data/maps").glob(f"touch_{k}_*.json"), key=lambda f: order.index(f.stem.split("_", 2)[2]))]
     f = R / "data/maps/sand_new.json"; s = f.read_text(); j = json.loads(s); line = ' "touch": ' + json.dumps(names, ensure_ascii=False) + ",\n"
     old = [l for l in s.split("\n") if l.startswith(' "touch":')]
     s = s.replace(old[0] + "\n", line) if old else s.replace(' "blocks":', line + ' "blocks":', 1); assert json.loads(s) == {**j, "touch": names}; f.write_text(s)
 
 
 def main():
-    have = {(d["block"], t["prop"]) for f in (R / "data/maps").glob("touch_*.json") if not f.name.startswith(("touch_街", "touch_草", "touch_凳")) for d in [json.loads(f.read_text())] for t in d["things"] if "prop" in t}
+    have = {(d["block"], t["prop"]) for f in (R / "data/maps").glob("touch_*.json") if not f.name.startswith(("touch_街", "touch_草", "touch_凳", "touch_踩")) for d in [json.loads(f.read_text())] for t in d["things"] if "prop" in t}
     (R / "art/newlook/touch/街").mkdir(parents=True, exist_ok=True); names, left, n_all, film = [], [], 0, {}
     for f in (R / "data/maps").glob("touch_街_*.json"): f.unlink()
     for b in fresh.blocks(True):

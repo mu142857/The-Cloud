@@ -1,4 +1,5 @@
-"""站得上去、踩了会动的六样：菜筐、瓦檐、翻了的大车、破车架、草料包、土屋顶。python3 -B 出.py
+"""站得上去、踩了会动的六样：菜筐、瓦檐、翻了的大车、破车架、草料包、土屋顶。python3 -B 出.py [装]
+cloud_steam/tools/装图.sh 里装完地面就跑「出.py 装」：连抠、连写 data/maps/touch_踩_*.json。后面 jing_make.py 收那三张大图，所以只跑装图.sh，别单跑「装」，不然车会缺一块。
 从 cloud_steam 现在用的图里取，出 云/art/sand_town/踩得动/：图.png（每样每一格）、件.json（格子在哪、每一列沉几格、瓦缝、罐子）、抠/<块>.png（大层里要抠掉的，白 = 抠）。
 0 格和原画一个像素不差。动法的数在 cloud_steam/data/touch.json，画在 touch_things.gd。房子的 屋身.png、车和草料包的 lower.png 重画过就重跑。坐标 = 镇坐标。"""
 import json, sys; sys.dont_write_bytecode = True
@@ -11,9 +12,10 @@ AT = {b["id"]: b["at"] for b in fresh.blocks(True)}
 
 
 def 原层(b):
-    """抠过的就用留着的原画，免得抠完再跑取到空的"""
-    p = O / f"原/{b}_lower.png"
-    return 读(p) if p.exists() else 读(S / f"art/newlook/areas/{b}/lower.png")
+    """没抠过的那张。游戏里那张要是没抠（刚装过图、重画过），就把它留一份在 原/，抠完再跑也有得取"""
+    f, m, o = S / f"art/newlook/areas/{b}/lower.png", O / f"抠/{b}.png", O / f"原/{b}_lower.png"; a = 读(f)
+    if o.exists() and m.exists() and not a[np.array(Image.open(m)) > 0].any(): return 读(o)
+    o.parent.mkdir(parents=True, exist_ok=True); o.write_bytes(f.read_bytes()); return a
 
 
 def 剪(a, at, x, y, w, h): return a[y - at[1]:y - at[1] + h, x - at[0]:x - at[0] + w].copy()
@@ -140,7 +142,7 @@ def 瓦(T):
     """一片瓦一片瓦地磕：踩这头，那头翘一格，底下露一条黑缝。盖在原画上"""
     out = {}
     for h, 名 in (("mian", "面铺檐"), ("pi", "拉坯铺顶"), ("yan", "瓦匠檐")):
-        a, (hx, hy) = 屋("sand_huaishu", h); n = fresh.walk("sand_huaishu", True)["nodes"]; 线 = {"mian": [n["面铺檐左"], n["面铺檐右"]], "pi": [n["拉坯铺顶左"], n["屋顶梯脚"]], "yan": [[920, 260], [935, 249], [950, 243], [972, 240], [994, 243], [1009, 249], [1020, 256]]}[h]
+        a, (hx, hy) = 屋("sand_huaishu", h); n = fresh.walk("sand_huaishu", True)["nodes"]; 线 = {"mian": [n["面铺檐左"], n["面铺檐右"]], "pi": [n["拉坯铺顶左"], [860, 263]], "yan": [[920, 260], [935, 249], [950, 243], [972, 240], [994, 243], [1009, 249], [1020, 256]]}[h]
         lo, hi = max(int(线[0][0] - hx), 1), min(int(线[-1][0] - hx), a.shape[1] - 1); lum = a[..., :3].astype(int).sum(2)
         走 = [round(float(np.interp(hx + c, [q[0] for q in 线], [q[1] for q in 线]))) - hy for c in range(lo, hi)]
         def 顶(c, g):                                  # 这一列瓦面在第几行：离站的那条线最近的、上面空着的那格；上头搁着罐子、烟囱的列就照线算
@@ -162,7 +164,7 @@ def 瓦(T):
                     if (i < n) if 头 == 0 else (i >= q - p - n):
                         c = lo + p + i; j = tt[i] - top; o[j:j + 4, i] = a[tt[i]:tt[i] + 4, c]; o[j + 4, i] = [38, 12, 10, 255]
                 一.append(T.放(o))
-            片.append({"x": hx + lo + p, "w": q - p, "y": hy + min(t[p:q]) - 1, "cells": 一})
+            片.append({"x": hx + lo + p, "w": q - p, "y": hy + min(t[p:q]) - 1, "foot": hy + 走[(p + q) // 2], "cells": 一})
         out[名] = {"house": h, "tiles": 片, "loose": [i for i in range(1, len(片), 4)]}; print(名, len(片), "片", [p["w"] for p in 片])
     return out
 
@@ -179,11 +181,21 @@ def 土顶(T):
 
 def main():
     (O / "抠").mkdir(parents=True, exist_ok=True); T, 抠 = 图集(), {}; J = {"_comment": "云/tools/sand_town/踩得动/出.py 出的，不要手改。坐标 = 镇坐标", "菜筐": 筐(T), "大轮": 大轮(T, 抠), "破车": 破车(T, 抠), "草料": 草料(T, 抠), "瓦": 瓦(T), "土顶": 土顶(T)}
+    图们 = {}
     for b, l in 抠.items():
         m = np.zeros(原层(b).shape[:2], np.uint8)
         for x, y, q in l: x -= AT[b][0]; y -= AT[b][1]; m[y:y + q.shape[0], x:x + q.shape[1]] |= (q * 255).astype(np.uint8)
-        Image.fromarray(m).save(O / f"抠/{b}.png", optimize=True)
+        图们[b] = (原层(b), m)
     a = T.图(); Image.fromarray(a).save(O / "图.png", optimize=True); (O / "件.json").write_text(json.dumps(J, ensure_ascii=False, separators=(",", ":")) + "\n"); print("图", a.shape[1], a.shape[0], len(T.r), "格")
+    (O / "大图").mkdir(exist_ok=True); 大 = []                                        # 从 lower 里抠出来的三件，各当一张跨块的大图，cloud_steam/tools/jing_make.py 来收
+    for n, k, q in (("踩_大车轮", "大轮", J["大轮"]["cells"]["0,0"]), ("踩_破车架", "破车", J["破车"]["cells"]["0"]), ("踩_草料包", "草料", J["草料"]["still"])):
+        x, y, w, h = q; Image.fromarray(a[y:y + h, x:x + w]).save(O / f"大图/{n}.png", optimize=True); 大.append({"layer": n, "pic": f"大图/{n}.png", "at": J[k]["at"], "size": [w, h], "over": ["lower", 1], "look": "new"})
+    (O / "大图.json").write_text(json.dumps(大, ensure_ascii=False, indent=1) + "\n")
+    if "装" not in sys.argv: return
+    for b, (原, m) in 图们.items():                                                # 抠掉。格子、大图都存好了才动游戏里那张
+        c = 原.copy(); c[m > 0] = 0; Image.fromarray(m).save(O / f"抠/{b}.png", optimize=True); f = S / f"art/newlook/areas/{b}/lower.png"
+        if (读(f) != c).any(): Image.fromarray(c).save(f)
+    sys.path.insert(0, str(S / "tools")); import touch_tread; touch_tread.main(); import touch_street; touch_street.register()
 
 
 if __name__ == "__main__": main()

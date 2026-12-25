@@ -298,5 +298,6 @@ func _lay_paw() -> void:
 	var body: Sprite2D = _man.look._spr
 	if _paw.texture != body.texture: _paw.texture = body.texture
 	if _paw.material != body.material: _paw.material = body.material
-	_paw.region_rect = Rect2(f % 4 * 80, f / 4 * 68, 80, 68)
+	var cols := int(_man.look.book.cols)                    # 一行几格，重新排图会变
+	_paw.region_rect = Rect2(f % cols * 80, f / cols * 68, 80, 68)
 	_paw.position = _man.position + body.position + Vector2(0, up)

@@ -33,7 +33,7 @@ def walk(name, plan):
         print(f"  {NAME.get(flag, flag):<6} 这儿回飞船 {was:3.0f} → {here:3.0f}；最远 {top} {now[top]:.0f}；新去得了 {'、'.join(new) or '没有'}；变近 {'、'.join(f'{k} {old[k]:.0f}→{now[k]:.0f}' for _, k in less[:5]) or '没有'}")
         old = now
 # 《回头路.md》第三节放的东西：叫什么、放哪、几斤（账本里的重量）。睡过一觉才有，每天早上一样
-PUT = {"掉的干粮": ("sand_ji_x3/下货台左", "ration"), "滚下去的碗": ("sand_ji_x1/挂铺一上", "clay_bowl"), "缸掌柜的裂罐": ("sand_qu_s2/大缸门口", "jar"), "冲上来的鱼干": ("sand_qu_x1/渠尾", "dried_fish"),
+PUT = {"掉的干粮": ("sand_ji_x3/下货台左", "ration"), "滚下去的碗": ("sand_ji_x1/挂铺一上", "clay_bowl"), "缸掌柜的裂罐": ("sand_qu_s2/大缸门口", "jar"), "冲上来的鱼干": ("sand_qu_x1/短井脚", "dried_fish"),
  "瓜干": ("sand_tukeng/瓜棚右", "melon_strip"), "吹下来的布": ("sand_zhenxi/绳梯脚", "cloth"), "掉的袜子": ("sand_lg_yao/根台左", "odd_sock"), "掉的菜": ("sand_lg_kou/西沟口", "greens")}
 assert all(v[0] in N for v in PUT.values())
 def lap(plan):
@@ -41,7 +41,7 @@ def lap(plan):
     from 从头再走_核 import s, POT, FIRE
     cut = [i for i, x in enumerate(plan) if x[4] == "烧"][2] + 1; sleep = next(x for x in plan[cut:] if x[4] == "睡")
     pick = lambda k: s(PUT[k][0], "捡：" + k, 6, got=PUT[k][1], see=1)
-    return plan[:cut] + [sleep, pick("掉的干粮"), pick("滚下去的碗"), pick("冲上来的鱼干"), pick("缸掌柜的裂罐"), POT, FIRE(1)]
+    return plan[:cut] + [sleep, pick("掉的干粮"), s("sand_ji_s1/活板一", "碰到碗，它滚进活板洞", 3), pick("滚下去的碗"), s(PUT["冲上来的鱼干"][0], "鱼干在回水里转，等它转到渠边，捡", 11, got="dried_fish", see=1), pick("缸掌柜的裂罐"), POT, FIRE(1)]
 def used(plan):
     """打通以后，后面每一段路，少了它要多走 1 秒以上的算用上了一回。清了机器才进得去的那一片，每回进出都算"""
     have, here, n, legs = set(), plan[0][0], {}, 0

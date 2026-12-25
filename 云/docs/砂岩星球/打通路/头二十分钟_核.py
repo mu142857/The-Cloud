@@ -5,7 +5,8 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from 路 import SHUT, go
+from 路 import LATER, SHUT, go
+LATER.clear()      # 这一稿比坡顶那只飞碟早，路上没算它；带它的走法看 从头再走_核.py
 SLOW, MOST = 1.6, 40
 # 走到哪一点｜做什么｜大约几秒｜做完多了哪个 flag
 EAST = [("sand_zhenxi/飞船", "出飞船", 0, ""),

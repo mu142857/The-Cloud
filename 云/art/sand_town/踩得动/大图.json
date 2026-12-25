@@ -1,0 +1,56 @@
+[
+ {
+  "layer": "踩_大车轮",
+  "pic": "大图/踩_大车轮.png",
+  "at": [
+   4330,
+   330
+  ],
+  "size": [
+   66,
+   70
+  ],
+  "over": [
+   "lower",
+   1
+  ],
+  "look": "new",
+  "stand": true
+ },
+ {
+  "layer": "踩_破车架",
+  "pic": "大图/踩_破车架.png",
+  "at": [
+   8794,
+   918
+  ],
+  "size": [
+   96,
+   50
+  ],
+  "over": [
+   "lower",
+   1
+  ],
+  "look": "new",
+  "stand": true
+ },
+ {
+  "layer": "踩_草料包",
+  "pic": "大图/踩_草料包.png",
+  "at": [
+   6826,
+   908
+  ],
+  "size": [
+   68,
+   46
+  ],
+  "over": [
+   "lower",
+   1
+  ],
+  "look": "new",
+  "stand": true
+ }
+]

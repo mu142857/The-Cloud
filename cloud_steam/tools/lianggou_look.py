@@ -33,7 +33,9 @@ def follow(fx, fy):
     return round(mix(here, mix(dark, max(x, m["open"]), smooth(*m["slide"], fx)), band(fy))), round(fy - 203)
 if "--跟" in A: CX, CY = follow(*foot)
 DUSK = json.loads((ROOT / "data/maps/sand_lg_dusk.json").read_text())
-night = (arg("--晚") or [0])[0]
+PART = A[A.index("--时段") + 1] if "--时段" in A else ""                       # 早上、中午、傍晚一起变：沟里的颜色、太阳高低、--镇 垫的那层
+_L = json.loads((ROOT / "data/day.json").read_text())["光"].get(PART, {})
+night = _L["几成"] if PART else (arg("--晚") or [0])[0]; FALL = _L.get("日低集", night); DAWN = np.array(_L.get("凉沟", [1, 1, 1]))
 def tones():
     d, ramp = DUSK["deep_at"], lambda r, v: min(1, max(0, (v - r[0]) / (r[1] - r[0])))
     t = {n: np.array([np.interp(CY, [q[0] for q in DUSK["table"]], [q[k + 1][c] for q in DUSK["table"]]) for c in range(3)]) for k, n in enumerate(DUSK["names"])} | {"亮": np.ones(3)} | {n: np.array(v) for n, v in DUSK["own"].items()}
@@ -53,7 +55,10 @@ def load(p, k=0, cells=1):
         n = Path(p).stem; _c[p] = Image.open(ROOT / p.replace("res://", "")).convert("RGBA")
         if night and p not in MASKS and "lianggou_dusk" not in p:
             _c[p] = dye(_c[p], "前" if p in FRONT else DUSK["tones"].get(n, "近") if "newlook/lianggou/" in p else "近")
-            if n in DUSK["swap"] and "newlook/lianggou/" in p: _c[p] = Image.blend(_c[p], load(DUSK["swap"][n]["pic"]), night)      # 两张叠着淡过去
+            if n in DUSK["swap"] and "newlook/lianggou/" in p: eve_ = load(DUSK["swap"][n]["pic"]); eve_ = Image.fromarray(np.concatenate([np.array(eve_)[20:], np.repeat(np.array(eve_)[-1:], 20, 0)])) if n == "外_天" else eve_; _c[p] = Image.blend(_c[p], eve_, night)      # 两张叠着淡过去
+        if PART and night < 1 and p not in MASKS and "lianggou_dusk" not in p:      # 早上：air.gd 的 _tint，走出凉沟慢慢换回镇上的；太阳圆心不乘
+            r = DUSK["reach"]; w = smooth(*r["west"], CX) * (1 - smooth(*r["down"], CY)) * (1 - smooth(*r["east"], CX)); a = np.array(_c[p]); f = np.array(_L.get("亮", [1, 1, 1])) * (1 - w) + DAWN * w
+            keep = (a[..., 1:2] >= 251) & (a[..., 2:3] >= 238) if n == "外_天" else False; a[..., :3] = np.where(keep, a[..., :3], np.round(a[..., :3] * f)); _c[p] = Image.fromarray(a)
     im = _c[p]; h = im.height // cells
     return im.crop((0, k * h, im.width, k * h + h)) if cells > 1 else im
 def put(im, t, x, y, a=1.0):
@@ -103,7 +108,7 @@ def shot():
             t = new(); b = int(T * 10) % 8
             for q in G["out"]:
                 x, y = spot(q["at"], q["speed"]); s = np.array(load(q["pic"]))
-                if q["n"] == "外_天": k = smooth(*V["sun"]["during"], CY); x, y = [v + round((d + (e - d) * night) * k) for v, d, e in zip((x, y), V["sun"]["day"], V["sun"]["eve"])]
+                if q["n"] == "外_天": k = smooth(*V["sun"]["during"], CY); x, y = [v + round((d + s * 54 * FALL) * k) for v, d, s in zip((x, y), V["sun"]["day"], (0, 1))]      # 和 lianggou.gd 的 _sun_drift 一样
                 if q["heat"]:
                     for r in range(s.shape[0]): s[r] = np.roll(s[r], round(q["heat"] * (.62 * math.sin(2 * math.pi * (b / 8 + (r + q["at"][1]) / 13)) + .55 * math.sin(2 * math.pi * (b / 8 + (r + q["at"][1]) / 31 + .3)))), 0)
                 put(t, Image.fromarray(s), x, y)
@@ -232,7 +237,7 @@ def shot():
     im = Image.new("RGBA", (480, 270), (255, 0, 255, 255))
     if "--镇" in A:
         p = Path(tempfile.mkdtemp()) / "a.png"
-        def town(*more): subprocess.run([sys.executable, "-B", str(ROOT / "tools/town_map.py"), "屏", str(CX + AT[0]), str(CY + AT[1]), str(p), "--newlook", *more] + (["--拍", str(beat if beat >= 0 else 25)] if OPEN or beat >= 0 else []), check=True, stdout=subprocess.DEVNULL); return Image.open(p).convert("RGBA").copy()
+        def town(*more): subprocess.run([sys.executable, "-B", str(ROOT / "tools/town_map.py"), "屏", str(CX + AT[0]), str(CY + AT[1]), str(p), "--newlook", *(["--时段", PART] if PART else []), *more] + (["--拍", str(beat if beat >= 0 else 25)] if OPEN or beat >= 0 else []), check=True, stdout=subprocess.DEVNULL); return Image.open(p).convert("RGBA").copy()
         im.paste(town())
         if CY > 2884:                              # 鼓楼和街上的房子在半路那几层前面：和只有背景的那张不一样的地方就是它们，再盖一遍
             full = np.array(im); full[..., 3] = np.where((full != np.array(town("--只背景"))).any(-1), 255, 0); full = Image.fromarray(full); add(2, lambda im: im.alpha_composite(full))

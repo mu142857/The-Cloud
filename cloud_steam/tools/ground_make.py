@@ -16,6 +16,7 @@ from PIL import Image
 
 import fresh
 import hang_rest
+import touch_tread
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "art/areas"
@@ -160,6 +161,7 @@ def measure(block, walk):
     for f, at, room in pics(block, walk):
         im = Image.open(f).convert("RGBA")
         if moves is not None and f.stem == "main": im.alpha_composite(moves.crop((*at, at[0] + im.width, at[1] + im.height)))      # 吊桥、梯子、码头板不在图里，由 scripts/hang.gd 画，拼回去量
+        if NEW and f.stem == "lower" and block in touch_tread.AT: im = touch_tread.rest(block, im)      # 大车、破车架、草料包抠出来了，贴回去量
         imgs.append((np.array(im), at, room))
         if f.stem == "屋身": bodies.append((imgs[-1][0], at))
     flats = hang_rest.flats(block) if NEW else []
