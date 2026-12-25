@@ -251,7 +251,7 @@ def shoes(c, x, mat, k=0.):
 def queue_area(c, inn):
     X, Y = c.XX, c.YY
     rug(c, 30, 118, RUG2, 3); rug(c, 150, 262, RUG1, 5, RUG3)
-    lamp(c, 150, inn=inn); lamp(c, 322, inn=inn)
+    lamp(c, 150, inn=inn); lamp(c, 322, inn=inn); lamp(c, 473, inn=inn)
     # 墙上用粉笔记的：等了几天
     for i in range(9):
         x = 56 + i * 4 + (i // 5) * 5; c.put(c.rect(x, 126, x, 133) & inn, CHALK, -2 if i % 3 else -1)
@@ -436,15 +436,41 @@ def listen(c, inn):
 
 
 # ---------------------------------------------------------------- 合成
+AMB = np.array([.42, .36, .47])                              # 没灯的地方：暗，偏紫
+LAMPC = np.array([1.10, .86, .52]); HEATC = np.array([.80, .44, .20]); CYC = np.array([.20, .52, .58])
+LAMPS = [(150, CT + 15, 112), (322, CT + 15, 112), (473, CT + 15, 124), (690, CT + 15, 112)]
+
+
+def light(c, inn):
+    """整张先压暗，再只让灯泡、暖气芯、猫门的青光把东西照出来。光分五档，硬边。作者：「整个地图的光线可以暗一点，灯光照出温暖感觉」。"""
+    X, Y = c.XX, c.YY
+    base = c.render()[..., :3].astype(np.float32)
+    step = lambda v: np.floor(np.clip(v, 0, 1) * 5 + .35) / 5
+    near = grow(inn, 14)
+    L = np.zeros((H, W, 3), np.float32) + AMB
+    for x, y, r in LAMPS:
+        d = np.hypot(X - x, (Y - y) * 1.15)
+        L += (step(np.clip(1 - d / r, 0, 1) ** 1.3 * 1.05) * np.where(near, 1., .25))[..., None] * LAMPC
+    d = np.hypot(X - 473, (Y - (TB + 16)) * 1.1)                # 暖气芯：从窝底下往上烤
+    L += step(np.clip(1 - d / 105, 0, 1) ** 1.4)[..., None] * HEATC * np.where(Y < FL - 34, .35, 1.)[..., None]
+    L += ((inn & (Y > FL - 22) & (X > TX0 - 6) & (X < TX1 + 6)) * .45)[..., None] * LAMPC   # 窝里整堆人垫一层暖光，免得光圈的边切在人身上
+    shaft = c.poly([(RX0 + 4, 11), (RX1 - 4, 11), (RX1 + 26, FL), (RX0 - 26, FL)]) & inn
+    L += (shaft * step(1 - (Y - 10) / 230.) * .8)[..., None] * CYC
+    d = np.hypot(X - 920, Y - 114); L += step((1 - d / 26) * .8)[..., None] * CYC      # 喇叭口里的青光
+    d = np.hypot(X - 360, Y - 125); L += (step((1 - d / 30) * .7) * inn)[..., None] * CYC  # 叫号的数码
+    out = np.clip(base * L, 0, 255)
+    em = np.array([m.emis for m in MATS] + [False])[c.mid]
+    out[em] = base[em]                                           # 自己发光的不吃这一遍
+    return out.round().astype(np.uint8)
+
+
 def build():
     c = Lay(W, H)
     earth(c); back_pipes(c)
     inn = main_pipe(c)
     queue_area(c, inn); nest(c, inn); tool_room(c, inn); listen(c, inn)
-    # 整体压暗一点（地底下），再让灯和暖气把人捞出来
-    c.post.insert(0, (np.ones((H, W), bool), NIGHT, .09))
-    c.post.insert(1, (~inn, NIGHT, .20))
-    return c.render()[..., :3]
+    c.post = [p for p in c.post if p[1] == STEAM]                # 旧的光晕都不要了，只留热气
+    return light(c, inn)
 
 
 if __name__ == '__main__':
