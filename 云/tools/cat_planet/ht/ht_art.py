@@ -342,9 +342,15 @@ def build_top(people=True):
     out = over(back, main)
     # 光：大厅里是暗的，只有窗户斜着打进来一道太阳（作者：「其他地方特别暗，然后这里光打过来的感觉」）
     YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
-    xl = np.maximum(89., 34 + (YY - 100) * .52); xr = 89 + (YY - 34) * 1.62
-    beam = (YY >= 34) & (XX >= xl) & (XX <= xr) & ((YY < F) | ((XX > HX0) & (XX < HX1) & (YY < 232)))
-    beam |= (b.mid == SKYW.id)
+    glass = (b.mid == SKYW.id) & (c.mid < 0)                                    # 光从玻璃的形状里出来，平行着往右下扫
+    beam = glass.copy()
+    for s_ in range(1, 300):
+        dy_ = int(round(s_ * .62)); sh = np.zeros_like(glass)
+        if dy_ < H and s_ < W: sh[dy_:, s_:] = glass[:H - dy_, :W - s_]
+        beam |= sh
+    beam &= (YY < F) | ((XX > HX0) & (XX < HX1) & (YY < 232))
+    fr_ = (b.mid == YELD.id) & (XX > 28) & (XX < 96) & (YY > 22) & (YY < 102) & (c.mid < 0)      # 窗框自己：朝里的一圈被照亮，不算在光柱里
+    beam &= ~(fr_ & (XX < 62))
     pen = ndi.binary_dilation(beam, iterations=3) & ~beam
     lampd = np.hypot(XX - 296, (YY - 60) * .9)
     t = np.where(YY < F + 8, .50, np.minimum(.62, .50 + (YY - F - 8) / 400.))
