@@ -3,24 +3,26 @@ extends HeroPose
 ## 主角融进场景，照真实章鱼的拟态体态做的一组（2026-12-25）。Lyu：「请你帮我参考一下，真实章鱼的拟态姿势是什么样子的」「基于真实的这几个也要做」。
 ## 流程还是 scripts/hero_pose.gd 那一套（吓一跳 → 甩到位 → 僵住 → 变成背后的景），不一样的是：
 ##   身子是软的：大多数姿势不再用大衣原画，而是几个鼓包（blobs）揉在一起，用大衣的四档颜色现画；帽子、脸、手套还是原画的像素
-##   变色的同时皮肤鼓疙瘩（_bumps），轮廓就碎了；装海藻的触手长小叶子（leaf），狮子鱼和海蛇的触手有环纹（band）
+##   变色的同时皮肤鼓疙瘩（_bumps），轮廓就碎了
 ##   躲着的时候能踮着触手慢慢挪（sneak = -1 / 1），身上的画面跟着变；seen_fn() 说有人看着，就停在半步上不敢动
 ##
-## 九个姿势各对应哪种真章鱼（出处写在 PROJECT.md 的这一条里）：
+## 六个姿势各对应哪种真章鱼（出处写在 PROJECT.md 的这一条里）：
 ##   flat 压扁贴地   pyramid 金字塔   ball 团成石头（会走的石头）   climb 竖着扒在柱子上   —— 礁石章鱼的体态
-##   algae 触手举过头顶拧成海藻，踮着走（flamboyant，会走的海藻）                      —— 藻章鱼和礁石章鱼
-##   sole 触手全拖在身后贴地滑（比目鱼）  lion 触手四面张开（狮子鱼）  snake 只留两条朝两边伸直（海蛇）  —— 拟态章鱼
+##   sole 触手全拖在身后贴地滑（比目鱼）                                              —— 拟态章鱼
 ##   coconut 六条裹紧身子，用两条倒着踮脚走（椰子）                                    —— 椰子章鱼
+## 装海藻、狮子鱼、海蛇做过，Lyu 不要（「主要我们不是在海里面」），别再加回来。
 ## 哪个姿势配哪种地方（OCTO_FIT）是我们自己定的，资料里没有写。
 ##
 ## 姿势的写法和 POSES 一样，多了几项（坐标都是相对脚底、朝右）：
 ##   blobs [[x, y, 横半径, 竖半径], …] 软身子；有它就不画大衣原画，face = 下巴正中，sh = 两个肩膀
-##   flat  帽顶压掉几行   bald 帽子摘了，光头有多高   front 画在身子前面的触手   band / leaf 有环纹 / 长叶子的触手
-##   walk  踮着走用哪两条   lift 走的时候身子抬多高   sway 跟着水流晃多少
+##   flat  帽顶压掉几行   bald 帽子摘了，光头有多高   front 画在身子前面的触手
+##   walk  踮着走用哪两条   lift 走的时候身子抬多高
 
 const SNEAK := 18.0                 # 踮着走多快（正常走是 72）
 const STRIDE := 6.0                 # 一步往前、往后各多远
-const STICK := ["star", "climb"]     # 贴在墙上、扒在柱子上的：不能带着姿势走，一走就下来
+const STICK := ["climb"]             # 固定在柱子上的：不能带着姿势走，一走就下来。别的都能慢慢走（Lyu 12-25）
+## 搞笑那五个慢慢走：用哪两条触手迈步、身子抬多高、（脚本来盘着的）从哪儿重新伸两只脚下来；花盆是倒立着的，用两只手走
+const STEP := {"star": [[1, 5], 2], "tree": [[3, 5], 3], "lamp": [[3, 4], 4, Vector2(2, -13)], "teapot": [[3, 5], 6, Vector2(7, -5)], "pot": [[], 3]}
 const COAT_BALL := [0.0, -9.0, 14.0, 9.0]         # 缩成一团时的大衣，鼓包都从这里长出来
 const BRASS := Color8(222, 178, 92)
 
@@ -32,22 +34,12 @@ var _lift := 0.0
 var _live := 0.0
 var _off := 0                       # 从 _survey 那一处挪开几列了
 var _rough := 0.0                   # 疙瘩鼓到几成
-var _pts := {}                      # 这一帧每条触手画在哪
 var _px := 0.0
 var _going := false                 # 正往合适的地方跑
 var _goal_x := 0.0
 var _go_t := 0.0
 var _want := ""
-
-
-static func _coil(root: Vector2, a: Vector2, b: Vector2, amp: float, turns: float, ph: float) -> Array:
-	var out: Array = [root]
-	for i in 11:
-		var k := i / 10.0
-		var c := a.lerp(b, k)
-		var n := (b - a).normalized().orthogonal()
-		out.append(c + n * sin(ph + k * turns * TAU) * amp * (0.35 + 0.65 * k) + Vector2(0, cos(ph + k * turns * TAU) * amp * 0.45 * k))
-	return out
+var _lim := Vector2(-INF, INF)       # 慢慢走能走到哪
 
 
 func _poses() -> Dictionary:
@@ -85,21 +77,10 @@ static func _real() -> Dictionary:
 	"climb": {"hem": Vector2(0, -41), "h": 24, "w": 0.6, "flat": 3, "arms": [[Vector2(-20, -24), Vector2(-7, -49)], [Vector2(22, -22), Vector2(12, -46)]], "slip": "R", "lift": 0, "walk": [1, 4], "front": [3, 5],
 		"legs": [v.call([0, -44, -16, -50, -26, -62, -24, -76, -16, -80, -13, -74]), v.call([-1, -42, -5, -32, 4, -24, -4, -15, -1, -7]), v.call([0, -44, 18, -50, 28, -60, 27, -73, 19, -77, 16, -71]),
 			v.call([-1, -42, -9, -36, -2, -29, 7, -24, 0, -18, -9, -15, -14, -20]), v.call([1, -42, 6, -31, -4, -23, 5, -14, 2, -7]), v.call([1, -42, 9, -36, 3, -28, -7, -22, 1, -14, 10, -11, 15, -16])]},
-	"algae": {"hem": Vector2(0, -20), "h": 21, "w": 0.7, "flat": 0, "arms": [[Vector2(-20, -8), Vector2(-26, -27)], [Vector2(22, -10), Vector2(30, -20)]], "slip": "L", "lift": 2, "walk": [1, 4], "front": [], "leaf": [0, 2, 3, 5], "sway": 3.0,
-		"legs": [_coil(Vector2(-2, -25), Vector2(-20, -34), Vector2(-33, -90), 7.0, 1.6, 0.4), v.call([-3, -22, -8, -13, -5, -5, -7, -1]), _coil(Vector2(2, -25), Vector2(20, -34), Vector2(35, -86), 7.0, 1.5, 2.6),
-			_coil(Vector2(-3, -24), Vector2(-26, -32), Vector2(-58, -66), 6.0, 1.4, 3.0), v.call([3, -22, 8, -13, 5, -5, 8, -1]), _coil(Vector2(3, -24), Vector2(26, -32), Vector2(60, -62), 6.0, 1.5, 0.2)]},
 	"sole": {"face": Vector2(23, -11), "flat": 8, "blobs": [[-24, -4, 20, 5], [-6, -6, 22, 7], [18, -6, 17, 7]],
 		"sh": [Vector2(6, -11), Vector2(10, -10)], "arms": [[Vector2(-8, -17), Vector2(-25, -13)], [Vector2(-4, -8), Vector2(-20, -5)]], "slip": 0, "lift": 1, "walk": [], "front": [3, 4, 5], "ripple": 1.6,
 		"legs": [v.call([-8, -8, -26, -14, -44, -13, -60, -7, -70, -5]), v.call([-8, -7, -28, -10, -48, -9, -72, -4]), v.call([-6, -4, -28, -5, -50, -5, -71, -3]),
 			v.call([-10, -7, -28, -8, -46, -7, -68, -4]), v.call([-8, -4, -28, -3, -46, -3, -66, -2]), v.call([-6, -3, -24, -1, -42, -1, -58, -2])]},
-	"lion": {"face": Vector2(3, -44), "flat": 2, "blobs": [[-12, -30, 13, 10], [2, -31, 17, 13], [-2, -24, 12, 9]],
-		"sh": [Vector2(-10, -27), Vector2(12, -27)], "arms": [[Vector2(-28, -20), Vector2(-46, -14)], [Vector2(30, -20), Vector2(48, -14)]], "slip": 2, "lift": 2, "walk": [1, 4], "front": [], "band": [0, 2, 3, 5], "sway": 1.5,
-		"legs": [v.call([-4, -34, -22, -52, -34, -72, -42, -92]), v.call([-4, -20, -8, -12, -5, -5, -8, -2]), v.call([6, -34, 26, -52, 38, -72, 48, -90]),
-			v.call([-6, -30, -28, -39, -48, -48, -66, -60]), v.call([4, -20, 8, -12, 5, -5, 9, -2]), v.call([8, -30, 32, -39, 52, -47, 70, -58])]},
-	"snake": {"face": Vector2(1, -14), "flat": 3, "blobs": [[-8, -5, 13, 7], [9, -5, 13, 7], [0, -7, 16, 8]],
-		"sh": [Vector2(-10, -7), Vector2(12, -7)], "arms": [[Vector2(-16, -6), Vector2(-15, -2)], [Vector2(18, -6), Vector2(17, -2)]], "slip": 2, "lift": 0, "walk": [], "front": [0, 2], "band": [0, 2], "ripple": 3.0,
-		"legs": [v.call([-6, -6, -20, -4, -31, -10, -42, -4, -54, -9, -62, -19, -72, -20]), v.call([-6, -4, -12, -3, -16, -3]), v.call([8, -6, 22, -4, 33, -10, 44, -4, 56, -9, 64, -19, 74, -20]),
-			v.call([-4, -3, -10, -2, -14, -2]), v.call([4, -3, 9, -2, 13, -2]), v.call([6, -4, 12, -3, 18, -3])]},
 	"coconut": {"face": Vector2(1, -43), "flat": 5, "blobs": [[1, -26, 18, 18]],
 		"sh": [Vector2(-13, -32), Vector2(15, -32)], "arms": [[Vector2(-20, -20), Vector2(4, -21)], [Vector2(24, -26), Vector2(-3, -28)]], "slip": "R", "lift": 3, "walk": [1, 4], "front": [0, 2, 3, 5],
 		"legs": [v.call([-15, -36, -8, -32, 4, -32, 14, -34, 19, -38]), v.call([-5, -14, -7, -8, -5, -4, -7, -1]), v.call([17, -26, 8, -24, -4, -24, -14, -27, -18, -32]),
@@ -111,10 +92,10 @@ static func _real() -> Dictionary:
 const OCTO_FIT := {
 	"wall": ["star", "climb"],
 	"pole": ["climb", "lamp"],
-	"tall": ["tree", "algae", "lamp", "lion"],
-	"low": ["ball", "pot", "algae", "coconut", "pyramid", "teapot", "lion"],
+	"tall": ["tree", "lamp"],
+	"low": ["ball", "pot", "coconut", "pyramid", "teapot"],
 	"slope": ["ball", "flat", "pyramid"],
-	"open": ["flat", "sole", "ball", "snake", "coconut"],                 # 附近什么都没有时的保底
+	"open": ["flat", "sole", "ball", "coconut"],                 # 附近什么都没有时的保底
 }
 ## 附近有更合适的地方，他先自己跑过去：每种地方最远肯跑多少像素（按两下方向键的距离，跑到最多大半秒）。空地和坡不用专门去
 const GO := {"wall": 72, "pole": 64, "tall": 40, "low": 40}
@@ -153,9 +134,27 @@ func _settle_here() -> void:
 	_off = 0
 	_ph = 0.0
 	_lift = 0.0
-	_hop = 0
 	_px = position.x
 	super.hide_now()
+	_limits()
+
+
+## 摊饼只能贴着墙走：左右走到哪儿墙就没了。别的姿势不限
+func _limits() -> void:
+	_lim = Vector2(-INF, INF)
+	if pose != "star":
+		return
+	var hs := _heights(216)
+	if _place_kind(hs, 0) != "wall":
+		return
+	for s in [-1, 1]:
+		var at := 0
+		while absi(at) < 172 and _place_kind(hs, at + 4 * s) == "wall":
+			at += 4 * s
+		if s < 0:
+			_lim.x = position.x + at
+		else:
+			_lim.y = position.x + at
 
 
 func _pick() -> String:
@@ -276,7 +275,7 @@ func _hold(delta: float) -> void:
 		_act_t = 0.0
 		_lift = move_toward(_lift, 1.0 if sneak != 0 else 0.0, delta / 0.2)
 		if sneak != 0 and _lift >= 1.0:
-			var nx := clampf(_px + sneak * SNEAK * delta, bounds.x, bounds.y)
+			var nx := clampf(_px + sneak * SNEAK * delta, maxf(bounds.x, _lim.x), minf(bounds.y, _lim.y))
 			if not _solid(Vector2(nx + sneak * 11.0, position.y - 40.0)):
 				_ph = fposmod(_ph + (nx - _px) * facing / (STRIDE * 4.0), 1.0)
 				_move(nx)
@@ -299,6 +298,7 @@ func _move(nx: float) -> void:
 	if absi(_off) > SURVEY - 90:                      # 走远了，地面重新量一遍
 		_off = 0
 		_survey()
+		_limits()
 
 
 # ===================================================================== 摆
@@ -306,8 +306,7 @@ func _goal() -> Dictionary:
 	var d := super()
 	var src: Dictionary = _poses()[pose]
 	if not src.has("walk"):
-		_hop = int(roundf(absf(sin(_ph * TAU)) * 3.0 * _lift))        # 搞笑那几个是「东西」：整个一蹦一蹦地挪
-		return d
+		return _step_old(d) if _lift > 0.0 else d
 	var up := Vector2(0, -float(src["lift"]) * _lift)
 	if _lift >= 1.0 and not src["walk"].is_empty():
 		up.y -= roundf(absf(sin(_ph * TAU)))
@@ -317,14 +316,7 @@ func _goal() -> Dictionary:
 		var a: Array = d["legs"][i].duplicate()
 		var w := walk.find(i)
 		if w >= 0 and _lift > 0.0:
-			var ph := fposmod(_ph + w * 0.5, 1.0)
-			var root: Vector2 = a[0] + up
-			var side := -1.0 if w == 0 else 1.0
-			var fx: float = side * 7.0 + (lerpf(STRIDE, -STRIDE, ph * 2.0) if ph < 0.5 else lerpf(-STRIDE, STRIDE, ph * 2.0 - 1.0))
-			var fy: float = -1.0 - (sin((ph - 0.5) * TAU) * 5.0 if ph > 0.5 else 0.0)
-			var foot := Vector2(fx, fy)
-			var knee := Vector2(lerpf(root.x, fx, 0.6) + side * 3.0, minf(lerpf(root.y, fy, 0.5), -5.0))
-			var go := _curve([root, knee, foot + Vector2(side * 0.6, -3.0), foot])
+			var go := _toe(a[0] + up, w)
 			for n in N:
 				a[n] = (a[n] as Vector2).lerp(go[n], _lift)
 		else:
@@ -333,8 +325,6 @@ func _goal() -> Dictionary:
 				var p: Vector2 = a[n]
 				if p.y < -8.0 or src.has("blobs"):
 					p += up if src.has("tuck") else up * clampf(-p.y / 8.0, 0.0, 1.0)
-				if src.has("sway"):
-					p.x += sin(_live * 1.7 + u * 2.4 + i) * float(src["sway"]) * u
 				if src.has("ripple") and _lift > 0.0:         # 不走，一波一波往后滑
 					p.y = minf(p.y + sin(_live * 9.0 - u * 9.0) * float(src["ripple"]) * _lift * u, -1.0)
 				a[n] = p
@@ -358,6 +348,54 @@ func _goal() -> Dictionary:
 		if not d.has(n):
 			d[n] = Vector2.ZERO
 	d["rot"] = 0
+	return d
+
+
+## 第 w 只脚（0 / 1）这会儿迈到哪了：踩着的时候跟着地往后退，另一半时间抬起来往前够
+func _foot(w: int) -> Vector2:
+	var ph := fposmod(_ph + w * 0.5, 1.0)
+	if ph < 0.5:
+		return Vector2(lerpf(STRIDE, -STRIDE, ph * 2.0), 0) * _lift
+	return Vector2(lerpf(-STRIDE, STRIDE, ph * 2.0 - 1.0), sin((ph - 0.5) * TAU) * -5.0) * _lift
+
+
+## 踮着的一只脚：从 root 往下，膝盖往外拐一点，脚尖竖着点地
+func _toe(root: Vector2, w: int) -> Array:
+	var side := -1.0 if w == 0 else 1.0
+	var foot := Vector2(side * 7.0, 0.0) + _foot(w)
+	var knee := Vector2(lerpf(root.x, foot.x, 0.6) + side * 3.0, minf(lerpf(root.y, foot.y, 0.5), -5.0))
+	return _curve([root, knee, foot + Vector2(side * 0.6, -3.0), foot])
+
+
+## 搞笑那五个：姿势不变，整个抬起来一点，只有迈步的那两条动
+func _step_old(d: Dictionary) -> Dictionary:
+	var st: Array = STEP[pose]
+	var up := Vector2(0, -float(st[1]) * _lift)
+	if _lift >= 1.0:
+		up.y -= roundf(absf(sin(_ph * TAU)))
+	d["hem"] = d["hem"] + up
+	var ls: Array = []
+	for i in 6:
+		var w: int = st[0].find(i)
+		var a: Array = d["legs"][i].duplicate()
+		if w >= 0 and st.size() > 2:
+			var go := _toe(Vector2(st[2].x * (-1.0 if w == 0 else 1.0), st[2].y) + up, w)
+			for n in N:
+				a[n] = (a[n] as Vector2).lerp(go[n], _lift)
+			ls.append(a)
+			continue
+		for n in N:
+			var u := pow(n / float(N - 1), 1.5) if w >= 0 else 0.0
+			a[n] = a[n] + up * (1.0 - u) + ((_foot(w) + Vector2(0, 2.0 * _lift)) * u if w >= 0 else Vector2.ZERO)
+		ls.append(a)
+	d["legs"] = ls
+	if pose == "pot":                                 # 身子是倒过来的，手的坐标也是反的
+		var arms: Array = d["arms"].duplicate(true)
+		for i in 2:
+			var f := _foot(i) - up
+			arms[i][1] -= f
+			arms[i][0] -= f * 0.5
+		d["arms"] = arms
 	return d
 
 
@@ -398,6 +436,10 @@ func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 
 
 # ===================================================================== 画
+func _tag() -> String:
+	return "%.2f,%.3f,%d" % [_lift, _ph, _off]
+
+
 func _show_pose(d: Dictionary) -> void:
 	if not _poses()[pose].has("walk"):
 		super(d)
@@ -408,7 +450,6 @@ func _show_pose(d: Dictionary) -> void:
 		return
 	_drawn = key
 	_im.fill(Color(0, 0, 0, 0))
-	_pts.clear()
 	var k := 1.0 if state == HIDDEN else clampf(_p / T_DUCK, 0.0, 1.0) if state == CURLING else clampf(_back * 2.0, 0.0, 1.0)
 	var o := Vector2(CO.x + _shake, CO.y + _base() * k)
 	var front: Array = d.get("front", [])
@@ -443,7 +484,6 @@ func _show_pose(d: Dictionary) -> void:
 	for i in front:
 		_leg_at(d["legs"][i], i, o, k)
 	if _rough > 0.0 and state != OPENING:
-		_leaves()
 		_bumps(o, skip)
 	_tex.update(_im)
 
@@ -459,24 +499,6 @@ func _leg_at(l: Array, i: int, o: Vector2, k: float) -> void:
 	for v: Vector2 in l:
 		pts.append(Vector2(v.x * facing + o.x, minf(v.y + o.y + clampf(_slope(v.x * facing), -12, 12) * k * clampf(1.0 + v.y / 30.0, 0.0, 1.0), CH - 3)))
 	_draw_leg(pts, i, -999, 1.0)
-	_pts[i] = pts
-	if state == OPENING or not i in _poses()[pose].get("band", []) or _p < T_DUCK + T_HOLD + T_SNAP:
-		return
-	var seen := {}                                           # 环纹：一节深一节浅
-	for n in range(4, (N - 1) * 4):
-		if (n / 4) % 2 == 0:
-			continue
-		var a := n / 4
-		var c: Vector2 = (pts[a] as Vector2).lerp(pts[a + 1], (n % 4) / 4.0)
-		var t: Vector2 = ((pts[a + 1] as Vector2) - pts[a]).normalized()
-		var r := _rad(n / float((N - 1) * 4)) + 0.2
-		for y in range(int(c.y - r), int(c.y + r) + 1):
-			for x in range(int(c.x - r), int(c.x + r) + 1):
-				if x >= 0 and y >= 0 and x < CW and y < CH and not seen.has(Vector2i(x, y)) and Vector2(x, y).distance_to(c) <= r and absf((Vector2(x, y) - c).dot(t)) < 1.1:
-					seen[Vector2i(x, y)] = true
-					var q := _im.get_pixel(x, y)
-					if q.a > 0.5:
-						_im.set_pixel(x, y, q.darkened(0.5))
 
 
 ## 小画布（原点在 LO）贴到大画布上
@@ -643,23 +665,3 @@ func _bumps(o: Vector2, skip: Rect2i) -> void:
 			_plot(x + 1, y, c.lightened(0.14))
 			_plot(x + 1, y + 1, c.darkened(0.4))
 			_plot(x, y + 1, c.darkened(0.25))
-
-
-## 触手上的小叶子，装海藻用
-func _leaves() -> void:
-	for i in _poses()[pose].get("leaf", []):
-		var pts: Array = _pts[i]
-		for n in range(3, N - 1):
-			for half in 2:
-				var p: Vector2 = (pts[n] as Vector2).lerp(pts[n + 1], half * 0.5)
-				var t: Vector2 = ((pts[n + 1] as Vector2) - pts[n - 1]).normalized()
-				var side := 1.0 if (n * 2 + half) % 2 == 0 else -1.0
-				var dir2 := (t.orthogonal() * side + t * 0.7).normalized()
-				var c := SKIN[4] if side * facing < 0 else SKIN[2]
-				var ln := (3.0 + 3.0 * _noise(n, i + half)) * _rough
-				var r := _rad((n + half * 0.5) / float(N - 1)) - 0.5
-				for j in int(ln) + 1:
-					var q := (p + dir2 * (r + j)).round()
-					_plot(int(q.x), int(q.y), c)
-					if j > 0 and j < int(ln):
-						_plot(int(q.x), int(q.y) + 1, SKIN[2])

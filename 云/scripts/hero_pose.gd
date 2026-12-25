@@ -77,7 +77,6 @@ var _shake := 0
 var _look := 0                      # 眼珠：-1 / 0 / 1
 var _eye := 1                       # 0 闭着 1 平常 2 瞪大
 var _drawn := ""
-var _hop := 0                       # 蹦起来几像素（hero_octo 挪的时候用）
 
 
 func _ready() -> void:
@@ -383,14 +382,19 @@ func _mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 
 
 # ===================================================================== 画
+## 还有什么会让画面变（hero_octo 慢慢走的时候用）
+func _tag() -> String:
+	return ""
+
+
 func _show_pose(d: Dictionary) -> void:
-	var key := "%d|%s|%.2f|%d|%d|%d|%.3f|%.3f" % [_hop, pose, _slip, _shake, _eye, _look, _p, _back]
+	var key := "%s|%s|%.2f|%d|%d|%d|%.3f|%.3f" % [_tag(), pose, _slip, _shake, _eye, _look, _p, _back]
 	if key == _drawn:
 		return
 	_drawn = key
 	_im.fill(Color(0, 0, 0, 0))
 	var k := 1.0 if state == HIDDEN else clampf(_p / T_DUCK, 0.0, 1.0) if state == CURLING else clampf(_back * 2.0, 0.0, 1.0)
-	var o := Vector2(CO.x + _shake, CO.y + _base() * k - _hop)
+	var o := Vector2(CO.x + _shake, CO.y + _base() * k)
 	for i in 6:
 		var pts: Array = []
 		for v: Vector2 in d["legs"][i]:
