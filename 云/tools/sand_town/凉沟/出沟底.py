@@ -1,9 +1,9 @@
 """把 sand_lg_di 整块（泉眼、沟底、码头、石头缝、干瀑布、空洞）出成图并自查。python3 -B 出沟底.py。先跑 远、半腰、沟底、瀑布、瀑布前景。"""
-from 前景 import *; from 水 import *; import 瀑布 as P
+from 前景 import *; from 水 import *; import 瀑布 as P, 远沟口
 O = ROOT / 'art/sand_town/凉沟'; D3 = O / '沟底'; X0, Y1, W1, H1 = 1000, 2080, 1760, 1073; 筐里 = O / '筐'
 def 主程():
     D3.mkdir(parents=True, exist_ok=True); [f.unlink() for f in D3.glob('*.png')]; [f.unlink() for f in D3.glob('*.gif')]
-    F, 外, L, G = 远.取(), P.读外(), B.读('pu.npz') + [l for l in B.读('di.npz') if l.n == '4b_湿沿'], [l for l in B.读('fg2.npz') if l.a[..., 3].any()]; 组, 光 = 全(L, F); T = []; N0 = {l.n: l for l in L}
+    F, 外, L, G = 远沟口.取2(), P.读外(), B.读('pu.npz') + [l for l in B.读('di.npz') if l.n == '4b_湿沿'], [l for l in B.读('fg2.npz') if l.a[..., 3].any()]; 组, 光 = 全(L, F); T = []; N0 = {l.n: l for l in L}
     def 排全(高): z = 排好(F, L, 组, 光, G, 高); i = z.index(N0['6_后排']) + 1; return F + 外 + z[len(F):i] + [N0['6d_秤砣绳'], N0['6c_满筐']] + z[i:]
     开, 关 = 排全(0), 排全(7); 裁 = lambda l: (lambda y, x: (l.x0 + int(x.min()), l.y0 + int(y.min()), int(np.ptp(x)) + 1, int(np.ptp(y)) + 1))(*np.nonzero(l.a[..., 3]))
     def 出(l, x0, y0, w, h, 说=''):

@@ -21,7 +21,7 @@ void fragment() {
 	if (h.r > 0.0) {
 		vec3 w = texelFetch(wall, ivec2(p - pad), 0).rgb;
 		float k = floor(lit(h.r) * 4.0 + 0.5) / 4.0;
-		c = vec4(glass * clamp(0.62 + dot(w, vec3(0.3333)) * 0.75, 0.0, 1.12), 1.0) * k;
+		c = vec4(glass * clamp(0.84 + dot(w, vec3(0.3333)) * 0.6, 0.0, 1.12), 1.0) * k;
 	} else if (h.g > 0.0) c.rgb = glow * h.g * floor(clamp((evening - 0.45) * 2.5, 0.0, 1.0) * 10.0 + 0.5) / 10.0 * (0.98 + 0.03 * sin(floor(clock * 4.0) * 2.3));
 	COLOR = c * wall_a;
 }

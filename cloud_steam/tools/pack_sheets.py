@@ -5,6 +5,7 @@ json 原样拷，多写一项 cols（一行几格）。第 k 帧在第 k // cols
 
 顺带把偷东西用的图拷进来：art/items 的小图标、art/steal 里同名的大图、每个摊主一个文件夹的半身像。
 拷哪些：章鱼怪 → art/octo；data/world.json 的 patrols / residents 里 who 写到的人、所有 sand_* → art/patrol/<名字>。
+有 <名>_素.png 的（每人两张图）一起拷，格子排得一样。
 巡逻的人 json 里要有 eyes（格式见 scripts/patrol_look.gd）。"""
 import json
 import sys
@@ -51,6 +52,17 @@ def pack(name, out):
         if again.crop((x, y, x + w, y + h)).tobytes() != old[k].tobytes():
             sys.exit(f"{name} 第 {k} 帧排完不一样")
     print(f"{name}: {n} 帧 {im.size} → {sheet.size}，逐帧和原图一样")
+    plain = SRC / name / f"{name}_素.png"                                # 没画逆光的那张：格子一样排，开着太阳光的地方用它（scripts/patrol_look.gd）
+    if plain.exists():
+        p = Image.open(plain).convert("RGBA")
+        if p.size != im.size or p.getchannel("A").tobytes() != im.getchannel("A").tobytes():
+            sys.exit(f"{name}_素.png 的外形和 {name}.png 不一样，走过没填光的地方会闪")
+        two = Image.new("RGBA", sheet.size)
+        for k in range(n):
+            two.paste(p.crop((k % was * w, k // was * h, k % was * w + w, k // was * h + h)), cell(k))
+        two.save(out / f"{name}_素.png")
+    else:
+        (out / f"{name}_素.png").unlink(missing_ok=True)
 
 
 def extra_anims(a, eyes, look):

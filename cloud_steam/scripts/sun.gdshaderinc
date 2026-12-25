@@ -2,6 +2,10 @@
 uniform vec2 home;                            // 槐树下的左上角在世界里哪儿
 uniform vec2 sun;                             // 太阳落在角色这一层的哪儿（跟着镜头走，每帧推一次）
 uniform vec4 box; uniform vec4 box2; uniform vec4 box3;      // 开着的三块遮罩图各管哪儿：左、上、宽、高
+uniform vec4 bare[4];                         // 附近还没填光的块。走近它 60 像素里，太阳光慢慢退掉，换回平常的画法
+uniform vec3 plain_lit = vec3(1.0); uniform vec3 plain_below = vec3(1.0); uniform vec3 plain_room = vec3(1.0);      // 平常的画法只乘一个颜色：地上、地底下、屋里（air.gd 给，和 air.gdshader 一样）
+uniform float plain_in = 0.0;                 // 在没填光的屋里几成，只有主角用
+uniform vec2 plain_ground[12]; uniform float plain_grounds = 0.0;      // 地底下从哪一行开始，一串折点
 uniform sampler2D mask : filter_nearest; uniform sampler2D mask2 : filter_nearest; uniform sampler2D mask3 : filter_nearest;
 
 const mat3 M1 = mat3(vec3(0.4122214708, 0.2119034982, 0.0883024619), vec3(0.5363325363, 0.6806995451, 0.2817188376), vec3(0.0514459929, 0.1073969566, 0.6299787005));
@@ -39,6 +43,22 @@ vec3 light_at(vec2 p) {
 		if (inside(p, box3, g)) return fetch(mask3, p, box3, 0.0);
 	}
 	return vec3(0.0);
+}
+// 这里归太阳光管几成：填好的块 1，没填的 0
+float cover(vec2 p) {
+	float d = 60.0;
+	for (int i = 0; i < 4; i++) {
+		if (bare[i].z > 0.0) d = min(d, length(max(max(bare[i].xy - p, p - bare[i].xy - bare[i].zw), vec2(0.0))));
+	}
+	return smoothstep(0.0, 60.0, d);
+}
+vec3 plain_at(vec2 p) {
+	float line = plain_ground[0].y;
+	for (int i = 0; float(i) < plain_grounds - 1.0; i++) {
+		if (p.x >= plain_ground[i].x) line = mix(plain_ground[i].y, plain_ground[i + 1].y, clamp((p.x - plain_ground[i].x) / (plain_ground[i + 1].x - plain_ground[i].x), 0.0, 1.0));
+	}
+	float deep = plain_grounds > 0.0 ? clamp(floor((p.y - line) / 7.0) / 3.0, 0.0, 1.0) : 0.0;
+	return mix(mix(plain_lit, plain_below, deep), plain_room, plain_in);
 }
 // 这里的地能不能铺长影：是平地，而且还没有画死的影子
 float flat_at(vec2 p) {

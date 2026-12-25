@@ -159,6 +159,23 @@ func run() -> void:
 	check(win.visible and main.walker.look._spr.material.get_shader_parameter("indoor") == 0.0, "出了屋没换回来")
 	check(main.cook.look._spr.material.get_shader_parameter("indoor") == 1.0, "铺子里的人不是屋里的光")
 	sun.set_part("noon", true)
+	# 没填光的块：那里没有影子，走近慢慢淡；清掉就回来
+	main.go("镇西开阔地")
+	await frames(3)
+	var feet: Vector2 = main.walker.at
+	var shown := func() -> int:
+		sun._near()
+		sun.rec = []
+		sun._shadows(main.cam)
+		var n: int = sun.rec.filter(func(r): return r[1] == main.walker.look._spr.texture).size()
+		sun.rec = null
+		return n
+	check(shown.call() > 0, "开阔地上没有长影子")
+	sun.bare.append(Rect2(feet.x - 30.0, feet.y - 200.0, 400.0, 400.0))
+	check(sun.cover_at(feet) == 0.0 and shown.call() == 0, "没填光的块里还有影子")
+	check(absf(sun.cover_at(feet - Vector2(60, 0)) - 0.5) < 0.01 and sun.cover_at(feet - Vector2(91, 0)) == 1.0, "交界 60 像素没有慢慢换")
+	sun.bare.clear()
+	check(shown.call() > 0, "填好了影子没回来")
 	# 太阳的位置和背景的天对得上（只比主图，往东接的那截也叫「天」）
 	for p in main.PLACES:
 		main.go(p)

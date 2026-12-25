@@ -16,21 +16,27 @@ uniform vec3 edge_top; uniform vec3 edge; uniform vec3 edge_under; uniform vec3 
 uniform vec3 mul_lit = vec3(1.0);
 uniform vec3 mul_dull = vec3(1.0);
 uniform vec4 haze = vec4(0.0);                // 路人往街上的土色里混一点
+uniform vec4 plain_haze = vec4(0.0);          // 同上，走到没填光的块里混多少
+uniform bool has_painted = false;             // 每人两张图的：身上这张是「_素」，painted 是画好逆光的那张，走到没填光的块里换成它
+uniform sampler2D painted : filter_nearest;
 varying vec2 at;
 varying vec4 tint;
 varying flat vec2 origin;
 varying flat float soft;
+varying flat float covered;                   // 这个人归太阳光管几成
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy - home;
 	origin = floor((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy - home + 0.5);
 	vec2 m = origin + vec2(cell.x * 0.5, mid_y);
 	soft = light_at(m + clamp((sun - m) * 0.05, vec2(-7.0, -5.0), vec2(7.0, 0.0))).b;
+	covered = cover(origin + vec2(cell.x * 0.5, cell.w));
 	tint = COLOR;
 }
 
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
+	vec3 raw = has_painted ? texture(painted, UV).rgb : c.rgb;
 	vec2 px = TEXTURE_PIXEL_SIZE;
 	float flip = dFdx(UV.x) < 0.0 ? -1.0 : 1.0;
 	vec2 p = floor(at);
@@ -66,5 +72,6 @@ void fragment() {
 		if (e && b > 0.25 && up > 8.0) d = mix(d, lamp_edge, 0.75 * min(b * 1.3, 1.0));
 		c.rgb = mix(c.rgb, d, indoor);
 	}
+	if (covered < 1.0) c.rgb = mix(mix(raw, plain_haze.rgb, plain_haze.a) * plain_at(p), c.rgb, covered);
 	COLOR = c * tint;
 }

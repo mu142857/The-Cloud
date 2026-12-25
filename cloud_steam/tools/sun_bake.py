@@ -3,7 +3,7 @@
   <地图>_<块>.png     上半张：R 挡住没有（0 晒得到 / 110 背阴，天光照得到 / 170 东西挡出来的影子 / 255 地底），G 光柱（0 / 128 光柱 / 255 正中），B 这附近有几成是暗的（整个人的明暗用；地底下已经算进了灯和天光）
                       下半张：R 哪里是平地，能铺长影；G 地上哪里已经有画死的影子（人的影子到这儿就停，不叠两层）。没有平地的块没有下半张
   <地图>_<块>_光.png  画好的光柱和灯晕，裁到只剩有光的那一框，钉死的灰点抹掉了。A 255 太阳的 / 160 灯的
-  <地图>_屋_<名>.png  上半张：R 窗玻璃，数越小天黑时亮得越早（0 不是玻璃），G 窗外墙上和地上的一圈光，B 屋里一直亮着的灯照得多亮；下半张：R 白天从窗和门进来多少光，G 傍晚才点的灯照得多亮
+  <地图>_屋_<块>_<名>.png  上半张：R 窗玻璃，数越小天黑时亮得越早（0 不是玻璃），G 窗外墙上和地上的一圈光，B 屋里一直亮着的灯照得多亮；下半张：R 白天从窗和门进来多少光，G 傍晚才点的灯照得多亮
   sky.png             天的颗粒：R 天色错开多少，G 光晕错开多少
   <地图>_<块>_水.png  哪里是水，一帧一位，人的倒影用
   sheets.json         每块的光占哪个框、每栋屋占哪个框
@@ -60,11 +60,15 @@ def block(s):
     j, i = rows[0], cols[0]; H, W = rows[-1] + 1 - j, cols[-1] + 1 - i; return out, L[j:j + H, i:i + W], [int(x + i), int(y + j), int(W), int(H)]
 PAD = 30                                                 # 屋子的图四边多留的，给照到墙外、地上的光
 def house(s):
-    """一栋屋：窗、口（敞着的柜台、门）、灯、晚灯写的都是屋子自己图里的坐标（左上角 = 0, 0）"""
-    d = TOP / s["图"]; rd = lambda n: np.array(Image.open(d / f"{n}.png").convert("RGBA")); wall, body = rd("前墙"), rd("屋身"); h, w = wall.shape[:2]; P = lambda a: np.pad(a, ((PAD, PAD), (PAD, PAD)) + ((0, 0),) * (a.ndim - 2)); wall, body = P(wall), P(body); H, W = wall.shape[:2]; Y, X = np.mgrid[:H, :W]; X, Y = X - PAD, Y - PAD
+    """一栋屋：窗、口（敞着的柜台、门）、灯、晚灯照图旁边的 说明.json，taowa.json 里写了的盖过它；都是屋子自己图里的坐标（左上角 = 0, 0）"""
+    d = TOP / s["图"]; note = json.loads((d / "说明.json").read_text()) if (d / "说明.json").exists() else {}; s = {k: [q["灯"] if isinstance(q, dict) else q for q in note.get(k, [])] for k in ("窗", "口", "灯", "晚灯")} | s; rd = lambda n: np.array(Image.open(d / f"{n}.png").convert("RGBA")); wall, body = rd("前墙"), rd("屋身"); h, w = wall.shape[:2]; P = lambda a: np.pad(a, ((PAD, PAD), (PAD, PAD)) + ((0, 0),) * (a.ndim - 2)); wall, body = P(wall), P(body); H, W = wall.shape[:2]; Y, X = np.mgrid[:H, :W]; X, Y = X - PAD, Y - PAD
     glass = np.zeros((H, W), np.uint8); hole = np.zeros((H, W), bool); win = np.zeros((H, W), bool); on = wall[..., 3] > 127; rng = np.random.default_rng(len(s["图"]))
     im = rd("窗")[..., 3] > 127 if (d / "窗.png").exists() else None      # 有「窗.png」就照它：不透明的地方是玻璃
-    for i, (x, y, a, b) in enumerate(s.get("窗", [])): z = (X >= x) & (X < x + a) & (Y >= y) & (Y < y + b); m = z & P(im) if im is not None else z & on & (lum(wall) > s.get("棂", .3)); glass[m] = 40 + int(rng.integers(0, 170)); win |= m
+    lamps = s["灯"] + s["晚灯"]; home = lambda x, y, a, b: any(np.hypot(max(x - u, u - x - a, 0), max(y - v, v - y - b, 0) * 1.1) < k * .62 for u, v, k, _ in lamps)      # 灯照得到的窗才亮：屋里有人的那几扇，不是整面墙都亮
+    sky_ = np.zeros((H, W))                               # 白天从哪些口子进光：所有的窗和门，不管晚上亮不亮
+    for x, y, a, b in s["窗"] + s["口"]: sky_[max(y + PAD, 0):y + PAD + b, max(x + PAD, 0):x + PAD + a] = 1
+    s["窗"] = [q for q in s["窗"] if home(*q)]; s["口"] = [q for q in s["口"] if home(*q)]
+    for i, (x, y, a, b) in enumerate(s["窗"]): z = (X >= x) & (X < x + a) & (Y >= y) & (Y < y + b); m = z & P(im) if im is not None else z & on & (lum(wall) > s.get("棂", .3)); glass[m] = 40 + int(rng.integers(0, 170)); win |= m
     for x, y, a, b in s.get("口", []): hole |= (X >= x) & (X < x + a) & (Y >= y) & (Y < y + b) & ~on
     src = (win | hole) * 1.; foot = h - 1; near = np.zeros((H, W))
     for r, k in ((3, .55), (8, .75), (16, .9)): near = np.maximum(near, np.clip(box(src, r, r) * 2.2, 0, 1) * k)
@@ -72,11 +76,11 @@ def house(s):
     for i in np.flatnonzero(src.any(0)): v = np.exp(-((X - (i - PAD)) / 20.) ** 2) * np.clip(1 - (Y - foot) / 9., 0, 1) * land; spill = np.maximum(spill, v)
     halo = np.where(land, spill * .8, near * (on | (body[..., 3] > 127)) * ~win); halo = np.floor(halo * 5 + .5) / 5      # 分档，和画出来的灯晕一样一圈一圈的
     ragged = (np.random.default_rng(5).random((H // 2 + 1, W // 3 + 1)).repeat(2, 0).repeat(3, 1)[:H, :W] - .5) * .16; halo = np.where(halo > 0, np.floor(np.clip(halo + ragged, 0, 1) * 5 + .5) / 5, 0)
-    lamp = np.zeros((H, W)); day = np.clip(box(src, 14, 14) * 2.4, 0, 1)
+    lamp = np.zeros((H, W)); day = np.clip(box(sky_, 14, 14) * 2.4, 0, 1)
     late = lamp.copy()
     for n, z in (("灯", lamp), ("晚灯", late)):
         for x, y, r, k in s.get(n, []): np.maximum(z, k * np.exp(-(np.hypot(X - x, (Y - y) * 1.1) / r) ** 2), out=z)
-    day = np.maximum(day, np.clip(box(src, 40, 40) * 2.6, 0, .7)); u = lambda a: (np.clip(a, 0, 1) * 255).round().astype(np.uint8); return np.concatenate([np.dstack([glass, u(halo), u(lamp)]), np.dstack([u(day), u(late), glass * 0])]), [s["在"][0] - PAD, s["在"][1] - PAD, W, H]
+    day = np.maximum(day, np.clip(box(sky_, 40, 40) * 2.6, 0, .7)); u = lambda a: (np.clip(a, 0, 1) * 255).round().astype(np.uint8); return np.concatenate([np.dstack([glass, u(halo), u(lamp)]), np.dstack([u(day), u(late), glass * 0])]), [s["在"][0] - PAD, s["在"][1] - PAD, W, H]
 def sky():
     sys.path.insert(0, str(TOP / "云/tools/sand_town/背景")); from 逆光 import B, fbm, noise, UPY
     l = B("天"); h, w = l.h + UPY, l.w; a = (fbm(w, h, 90, 14, 3) - .5) * 26; q = np.zeros((h, w)); m = B("光晕"); n = (noise(m.w, m.h, 34, 16, 2) - .5) * 12; q[UPY:UPY + m.h, :m.w] = n[:h - UPY]; f = lambda v: np.clip(v * 4 + 128, 0, 255).round().astype(np.uint8); return np.pad(np.dstack([f(a), f(q), f(a) * 0]), ((8, 0), (0, 35), (0, 0)), "reflect")      # 从第 -20 行开始；往东接长的那一条照着镜像补
@@ -97,7 +101,7 @@ if __name__ == "__main__":
                 keep(f"{m}_{n}_水.png", bits); sheets[f"{m}_{n}_水"] = [*q["在"], bits.shape[1], bits.shape[0]]
             for k, qs in s.get("开关", {}).items():      # 开了才亮的光，一个开关一张
                 q = qs[0]; a = quiet(np.array(Image.open(TOP / q["图"]).convert("RGBA"))); on = (a[..., 3] > 0) & a[..., :3].any(-1); a[~on] = 0; a[on, 3] = 255; keep(f"{m}_{n}_光_{k}.png", a); sheets[f"{m}_{n}_{k}"] = [*q["在"], a.shape[1], a.shape[0]]; print("  开关", k, sheets[f"{m}_{n}_{k}"])
-        for n, s in j.get("屋", {}).items(): a, at = house(s); keep(f"{m}_屋_{n}.png", a); sheets[f"{m}_屋_{n}"] = at; print(m, "屋", n, at)
+        for n, s in j.get("屋", {}).items(): a, at = house(s); f = f"{m}_屋_{n.replace('/', '_')}"; keep(f + ".png", a); sheets[f] = at; print(m, "屋", n, at)
     (OUT / "sheets.json").write_text(json.dumps(sheets, ensure_ascii=False)); save("sky.png", sky()); shutil.copy(R / "art/sand_look/out/dust.png", OUT / "dust.png"); shutil.copy(R / "art/sand_look/shed/motes.png", OUT / "motes.png")
     old = [p.name for p in OUT.glob("*.png") if p.name not in used]
     if old: print("用不着了、可以删的：", " ".join(old))

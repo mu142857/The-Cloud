@@ -7,8 +7,8 @@ extends Node2D
 ##   sun.block_on("xiajie") / sun.block_off("xiajie")          这一块开了、关了
 ##   sun.wear(精灵, "人")                                       章鱼 / 人 / 路人 / 物，见 data/sun.json「种类」
 ##   sun.set_part("evening")                                    换段，慢慢变过去
-##   sun.wall(前墙, "mian") / sun.room(屋里的图, "mian")          傍晚窗子会亮 / 屋里照屋里的光
-##   sun.wear(精灵, "人", {"room": "mian"})                      一直在屋里的人；进进出出的用 sun.enter(精灵, "mian", 几成)
+##   sun.wall(前墙, "块/mian") / sun.room(屋里的图, "块/mian")          傍晚窗子会亮 / 屋里照屋里的光
+##   sun.wear(精灵, "人", {"room": "块/mian"})                      一直在屋里的人；进进出出的用 sun.enter(精灵, "块/mian", 几成)
 ##   sun.more_shadows(func(): return [[脚底, 半宽, 离地], …])      会滚的东西，脚下一小条影子
 ## 人身上的光全在着色器里，加多少人这里都不多花时间；影子每人每帧往画布里放一个四边形。
 
@@ -25,6 +25,7 @@ const WINDOW := preload("res://scripts/sun_window.gdshader")
 const ROOM := preload("res://scripts/sun_room.gdshader")
 const SCREEN := Vector2(480, 270)
 const EVERY := 0.1
+const EDGE := 60.0                   # 走近没填光的块，多少像素里慢慢退掉。和 sun.gdshaderinc 的 cover() 一样
 
 class Body:                          # 一个投影子的人
 	var spr: Sprite2D
@@ -53,6 +54,9 @@ var _mats := {}                      # 种类|格子 -> 材质
 var _piles := {}                     # 格子 -> 画长影子的节点
 var _flat: Node2D                    # 画扁影子的节点
 var _flat_in: Node2D                 # 同上，屋里的人的，在前墙后面
+var bare: Array[Rect2] = []          # 还没填光的块，槐树下坐标。那里面人和东西照平常的画法，没有影子
+var _bare_near: Array = []           # 其中镜头附近的
+var _plain := {}                     # 平常的画法乘什么颜色，见 plain()
 var _more: Array[Callable] = []      # 还有谁要投小影子
 var _sheets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PICS + "sheets.json"))
 var _rooms := {}                     # 屋名 -> 屋里的画用的材质
@@ -71,7 +75,7 @@ var _clock := 0.0
 var _left := 0.0
 var _much := 0.0                     # 沙尘这会儿有几成
 var _line := PackedVector2Array()    # 沙尘贴着哪条地，槐树下坐标，十个点
-var _z := {"影": 0, "屋影": 0, "窗": 0, "后尘": 0, "光柱": 1, "前尘": 2}
+var _z := {"影": 0, "倒影": 0, "屋影": 0, "窗": 0, "后尘": 0, "光柱": 1, "前尘": 2}
 var _spots: Array = []               # 镜头附近的几「处」
 
 func _init() -> void:
@@ -82,6 +86,7 @@ func open(map_name: String, eye_: Callable, z := {}) -> void:
 	eye = eye_
 	book = JSON.parse_string(FileAccess.get_file_as_string("res://data/sun/%s.json" % map))
 	_z.merge(z, true)
+	if not z.has("倒影"): _z["倒影"] = _z["影"]
 	_flat = _canvas(PUDDLE, "影")
 	_flat_in = _canvas(PUDDLE, "屋影")
 	for k in ["后", "前"]:
@@ -129,6 +134,8 @@ static func _rgb(a: Variant) -> Vector3:         # "#aabbcc" 或 [0～255 × 3] 
 ##   ground  (世界 x) -> 那里地面的世界 y。会跳的才要给
 ##   slope   (脚底的世界坐标) -> 坡，往右 1 往下多少。走坡的、不会跳的给这个
 ##   shadow  false = 不投影子
+##   painted 每人两张图的：精灵自己的图是「_素」，这里给画好逆光的那张，走进没填光的块里换成它
+##   haze    走进没填光的块里往哪个颜色混几成（路人）
 ##   born    「物」用：原来摆的地方有几成暗，0～1。不写就看它现在在哪
 ##   room    一直在哪栋屋里
 func wear(s: CanvasItem, kind := "人", o := {}) -> void:
@@ -137,20 +144,20 @@ func wear(s: CanvasItem, kind := "人", o := {}) -> void:
 		s.material = prop(float(o.get("born", shade_at(s.global_position - home))), kind)
 		return
 	if o.has("room"):
-		s.material = _body_mat(kind, _cell(kind, o), str(o.room))
+		s.material = _body_mat(kind, _cell(kind, o), str(o.room), o)
 		if o.get("shadow", k["影子"]):
 			_cast(s, kind, _cell(kind, o), o)
 			for b in bodies: if b.spr == s: b.stay = true
 		return
 	var cell := _cell(kind, o)
-	s.material = _body_mat(kind, cell)
+	s.material = _body_mat(kind, cell, "", o)
 	s.material.set_shader_parameter("indoor", 0.0)
 	if o.get("shadow", k["影子"]): _cast(s, kind, cell, o)
 
 ## 路人那种：一个父节点带着一池子精灵，大家共用父节点的材质，不够用了还会再添
 func wear_pool(parent: Node2D, kind := "路人", o := {}) -> void:
 	var cell := _cell(kind, o)
-	parent.material = _body_mat(kind, cell)
+	parent.material = _body_mat(kind, cell, "", o)
 	var one := func(n: Node) -> void: if n is Sprite2D: _cast(n, kind, cell, o)
 	for n in parent.get_children(): one.call(n)
 	parent.child_entered_tree.connect(one)
@@ -181,14 +188,16 @@ func _cast(s: Sprite2D, kind: String, cell: Vector4, o: Dictionary) -> void:
 	b.crowd = kind == "路人"
 	bodies.append(b)
 
-func _body_mat(kind: String, cell: Vector4, room_name := "") -> ShaderMaterial:
-	var key := "%s|%s|%s" % [kind, cell, room_name]
+func _body_mat(kind: String, cell: Vector4, room_name := "", o := {}) -> ShaderMaterial:
+	var key := "%s|%s|%s|%s" % [kind, cell, room_name, o.painted.resource_path if o.has("painted") else ""]
 	if not _mats.has(key):
 		var k: Dictionary = spec["种类"][kind]
 		var m := _new(BODY)
 		_mats[key] = m
 		_tones(m, k, {"晒": "sunny", "影": "dull", "柱": "beam"})
 		_push_to(m, {"cell": cell, "mid_y": cell.w - (float(k["脚"]) - float(k["中"][1])), "head": float(k["头"])})
+		if o.has("painted"): _push_to(m, {"painted": o.painted, "has_painted": true})
+		if o.has("haze"): m.set_shader_parameter("plain_haze", o.haze)
 		if room_name != "": _push_to(m, _room_book(room_name).merged({"indoor": 1.0}))
 		if k.has("混"): m.set_shader_parameter("haze", Vector4(k["混"][0] / 255.0, k["混"][1] / 255.0, k["混"][2] / 255.0, k["混"][3]))
 		_push()
@@ -240,6 +249,7 @@ func sheets_for(id: String) -> Array:
 	if not has_block(id): return []
 	var one := PICS + "%s_%s" % [map, id]
 	var out := [one + ".png"]
+	for h in book.get("屋", {}): if h.begins_with(id + "/"): out.append(house_sheet(h))
 	if _sheets.has("%s_%s" % [map, id]): out.append(one + "_光.png")
 	if _sheets.has("%s_%s_水" % [map, id]): out.append(one + "_水.png")
 	for k in book["块"][id].get("开关", {}): out.append(one + "_光_%s.png" % k)
@@ -327,6 +337,11 @@ func _near() -> void:
 	var all := _on.values()
 	all.sort_custom(func(p, q): return _gap(p.box, mid) < _gap(q.box, mid))
 	var mats := _lit()
+	_bare_near = bare.filter(func(r): return r.grow(EDGE).intersects(view.grow(120.0)))
+	_bare_near.sort_custom(func(p, q): return _gap(p, mid) < _gap(q, mid))
+	var rest := PackedVector4Array(_bare_near.slice(0, 4).map(_box))
+	rest.resize(4)
+	for m in mats: m.set_shader_parameter("bare", rest)
 	for i in 3:
 		var tail := ["", "2", "3"][i] as String
 		for m in mats:
@@ -340,15 +355,34 @@ func _near() -> void:
 			var line := PackedVector2Array(f.map(_v) if f is Array else [Vector2(r.position.x, f), Vector2(r.end.x, f)])
 			_spots.append({"q": q, "r": r, "long": q["影"] == "长", "line": line})
 
+## 平常的画法乘什么颜色：{plain_lit 地上, plain_below 地底下, plain_room 屋里, plain_ground 地底下从哪一行开始, plain_grounds 几个折点}。变了才推
+func plain(q: Dictionary) -> void:
+	if q == _plain: return
+	_plain = q
+	for m in _mats.values(): _push_to(m, _plain)
+
+## p 归太阳光管几成：填好的块里 1，没填的 0，挨着的 60 像素里慢慢换
+func cover_at(p: Vector2) -> float:
+	var d := EDGE
+	for r in bare: d = minf(d, _gap(r, p))
+	return smoothstep(0.0, EDGE, d)
+
+## 画在 p 的光柱是不是归这里画
+func filled(p: Vector2) -> bool:
+	return book.get("块", {}).values().any(func(q): return Rect2(q["框"][0], q["框"][1], q["框"][2], q["框"][3]).has_point(p))
+
 # ---------------------------------------------------------------- 屋子
 func has_house(id: String) -> bool:
 	return book.get("屋", {}).has(id)
 
+func _house_key(id: String) -> String:
+	return "%s_屋_%s" % [map, id.replace("/", "_")]
+
 func house_sheet(id: String) -> String:
-	return PICS + "%s_屋_%s.png" % [map, id]
+	return PICS + _house_key(id) + ".png"
 
 func _room_book(id: String, move := Vector2.ZERO) -> Dictionary:
-	var r: Array = _sheets["%s_屋_%s" % [map, id]]
+	var r: Array = _sheets[_house_key(id)]
 	return {"room": load(house_sheet(id)), "room_box": Vector4(r[0] + move.x, r[1] + move.y, r[2], r[3])}
 
 ## 屋里的画、屋里摆的东西。move：绕圈的副本挪了多远
@@ -364,7 +398,7 @@ func room(s: CanvasItem, id: String, move := Vector2.ZERO) -> void:
 ## 前墙挂上来的时候叫一次。窗光自己跟着它淡、跟着它没
 func wall(s: Sprite2D, id: String) -> void:
 	if _walls.has(s): return
-	var r: Array = _sheets["%s_屋_%s" % [map, id]]
+	var r: Array = _sheets[_house_key(id)]
 	var at0: Array = book["屋"][id]["在"]
 	var pad := Vector2(at0[0] - r[0], at0[1] - r[1])
 	var n := ColorRect.new()
@@ -439,6 +473,7 @@ func _push() -> void:
 	var k := smoothstep(0.0, 1.0, _turn)
 	for key in spec["时段"][_to]: now[key] = _mix(spec["时段"][_from][key], spec["时段"][_to][key], k)
 	var body := {"edge_top": _rgb(now["亮边"]), "edge": _rgb(now["侧边"]), "edge_under": _rgb(now["边下"]), "edge_dull": _rgb(now["影边"]), "mul_lit": _v(now["亮"]), "mul_dull": _v(now["暗"]), "home": home}
+	body.merge(_plain)
 	for m in _mats.values(): _push_to(m, body)
 	var thin := _rgb(spec["影色"][0])
 	var ink := _rgb(spec["影色"][1])
@@ -488,6 +523,7 @@ func sun_on_screen(cam: Vector2) -> Vector2:
 	var v: Array = spec["太阳速"]
 	for q in book.get("另起", []):                     # 暗渠在世界里摆在高处，天照镇上那样高低算，不然太阳会沉下去
 		if Rect2(q["框"][0], q["框"][1], q["框"][2], q["框"][3]).has_point(cam + SCREEN * 0.5): cam += _v(q["挪"])
+	if book.has("天到"): cam = cam.clamp(Vector2(book["天到"][0], book["天到"][2]), Vector2(book["天到"][1], book["天到"][3]))      # 背景画到这儿就不再挪了
 	return _v(now["太阳"]) - Vector2(roundf((cam.x - c[0]) * v[0]), roundf((cam.y - c[1]) * v[1]))
 
 func _shadows(cam: Vector2) -> void:
@@ -532,11 +568,13 @@ func _shadows(cam: Vector2) -> void:
 				b.tilt = clampf(b.slope.call(p), -0.7, 0.7)
 			tilt = b.tilt
 		var l := p - home
+		var here := 1.0 if _bare_near.is_empty() else cover_at(l)
+		if here <= 0.0: continue
 		var long := 0.0 if b.stay else _long_at(l) * (1.0 - b.room)
 		var fade := spr.modulate.a * spr.self_modulate.a
 		var dark := shade_at(l - Vector2(0, 22))
 		n += 1
-		if not b.stay and b.room < 0.5: _dip(b, p, l, up, fade)
+		if not b.stay and b.room < 0.5: _dip(b, p, l, up, fade * here)
 		if long > 0.0 and dark < 0.98:
 			var far := (c.w - 3.0 + up) / squash
 			var near := maxf(up / squash - 2.0, 0.0)
@@ -554,7 +592,7 @@ func _shadows(cam: Vector2) -> void:
 			var small := clampf(1.0 - up / 110.0, 0.5, 1.0)              # 跳得越高影子越小
 			var rx := (b.wide + 3.0) * small
 			var ry := (3.6 if b.wide > 20.0 else 2.8) * small
-			var w := Color(rx, ry, (1.0 - long) * (1.0 - 0.35 * dark) * (1.0 - clampf(up / 130.0, 0.0, 0.5)) * fade, 0.0)
+			var w := Color(rx, ry, (1.0 - long) * (1.0 - 0.35 * dark) * (1.0 - clampf(up / 130.0, 0.0, 0.5)) * fade * here, 0.0)
 			var q := p + Vector2(0, 1)
 			_quad(_flat_in.get_canvas_item() if b.stay else flat, null, PackedVector2Array([q + Vector2(-40, -2 - 40 * tilt), q + Vector2(40, -2 + 40 * tilt), q + Vector2(40, 5 + 40 * tilt), q + Vector2(-40, 5 - 40 * tilt)]),
 				PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(-40, -2), Vector2(40, -2), Vector2(40, 5), Vector2(-40, 5)]))
@@ -564,9 +602,10 @@ func _shadows(cam: Vector2) -> void:
 			continue
 		for q in _more[i].call():
 			var p: Vector2 = q[0].round() + Vector2(0, 1)
-			if not view.has_point(p - home): continue
+			var here := 1.0 if _bare_near.is_empty() else cover_at(p - home)
+			if here <= 0.0 or not view.has_point(p - home): continue
 			var rx := (float(q[1]) + 1.0) * clampf(1.0 - float(q[2]) / 60.0, 0.4, 1.0)
-			var w := Color(rx, clampf(rx * 0.2, 1.2, 3.0), 0.9 - clampf(float(q[2]) / 80.0, 0.0, 0.6), 0.0)
+			var w := Color(rx, clampf(rx * 0.2, 1.2, 3.0), (0.9 - clampf(float(q[2]) / 80.0, 0.0, 0.6)) * here, 0.0)
 			var s := 40.0 * (float(q[3]) if q.size() > 3 else 0.0)
 			_quad(flat, null, PackedVector2Array([p + Vector2(-40, -2 - s), p + Vector2(40, -2 + s), p + Vector2(40, 5 + s), p + Vector2(-40, 5 - s)]), PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(-40, -2), Vector2(40, -2), Vector2(40, 5), Vector2(-40, 5)]))
 			n += 1
@@ -589,7 +628,7 @@ func _dip(b: Body, p: Vector2, l: Vector2, up: float, fade: float) -> void:
 			if absf(a) > 6.0: a = 0.0                       # 底下水面有台阶的地方就按平的画
 			if absf(c) > 6.0: c = 0.0
 			if not w.dips.has(b.cell):
-				var n := _canvas(DIP, "影")
+				var n := _canvas(DIP, "倒影")
 				w.dips[b.cell] = n
 				_push_to(n.material, {"cell": b.cell, "home": home, "water": w.tex, "box": _box(w.box), "frame": floorf(_clock * 10.0)})
 			var r := b.spr.region_rect.position if b.spr.region_enabled else Vector2.ZERO

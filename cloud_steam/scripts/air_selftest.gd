@@ -70,7 +70,7 @@ func sewer() -> void:
 func sunny() -> void:
 	var sun: Node = air.sun
 	var town: Node2D = main.area.town
-	var id: String = town.houses.keys().filter(func(k): return k.ends_with("mian"))[0]
+	var id: String = town.houses.keys().filter(func(k): return k.ends_with("/mian"))[0]
 	var h: Dictionary = town.houses[id]
 	await go(370.0)
 	await frames(30)
@@ -99,6 +99,50 @@ func sunny() -> void:
 	var many: int = main.residents.size() + main.patrols.size()
 	print("AIR 太阳光：挂了 %d 件小物件、%d 面墙、%d 间屋、%d 个投影子的（区域里 %d 个人）、%d 种材质" % [hung.size(), sun._walls.size(), sun._rooms.size(), sun.bodies.size(), many, sun._mats.size()])
 
+## 太阳光按块开：填好的块归它，没填的照平常的画法，交界慢慢换
+func edge() -> void:
+	var sun: Node = air.sun
+	var home: Vector2 = main.area.book.home_at
+	# 房子：填好的块里，新画面有前墙的都登记了，烘好的图也在
+	for id in main.area.town.houses:
+		var h: String = main.area.town.real(id)
+		if sun.has_block(h.get_slice("/", 0)) and ResourceLoader.exists("res://art/newlook/areas/%s/houses/%s/前墙.png" % [h.get_slice("/", 0), h.get_slice("/", 1)]):
+			check(sun.has_house(h), "%s 换了新图，窗和灯没登记" % h)
+	for h in sun.book["屋"]: check(ResourceLoader.exists(sun.house_sheet(h)) and sun._sheets.has(sun._house_key(h)), "%s 的光没烘，或者没导入" % h)
+	check(sun.house_sheet("sand_huaishu/gang") != sun.house_sheet("sand_qu_s2/gang"), "两个 gang 用了同一张")
+	# 过渡：赶集路走到集市口
+	var y := 400.0
+	check(sun.cover_at(Vector2(5100, y)) == 1.0 and sun.cover_at(Vector2(5241, y)) == 0.0, "赶集路 %.2f，集市 %.2f" % [sun.cover_at(Vector2(5100, y)), sun.cover_at(Vector2(5241, y))])
+	var last := 1.0
+	for x in range(5100, 5260):
+		var k: float = sun.cover_at(Vector2(x, y))
+		check(k <= last and last - k < 0.03, "交界 x=%d 跳了 %.3f" % [x, last - k])
+		last = k
+	check(sun.cover_at(Vector2(-2000, y)) == 1.0, "镇子西头不该淡")
+	for q in [[5080.0, true], [5760.0, false]]:
+		await go(q[0])
+		await frames(20)
+		sun.rec = []
+		sun._shadows(sun._cam())
+		var many: int = sun.rec.size()
+		var mine: int = sun.rec.filter(func(r): return r[1] == main.player.look._spr.texture).size()
+		sun.rec = null
+		check((mine > 0) == q[1] and (q[1] or many == 0), "x=%d 影子不对：她 %d 个，一共 %d 个" % [q[0], mine, many])
+	# 没填的地方乘的颜色和 air.gd 一样；光柱归谁
+	var m: ShaderMaterial = main.player.look._spr.material
+	check(m.get_shader_parameter("plain_lit") == air.now["亮"] and (m.get_shader_parameter("bare") as PackedVector4Array).size() == 4, "平常的画法没推给她")
+	check(air.sun_at(home + Vector2(900, 450)) and not air.sun_at(home + Vector2(6000, 400)), "光柱归谁画，答错了")
+	# 每人两张图的：有「_素」的用素的，画好的那张留着换
+	var two := 0
+	for p in main.residents + main.patrols:
+		var l: Node = p.look
+		if not l.has_method("bare_sheet") or not ResourceLoader.exists(l.bare_path(l.who)) or not l._spr.material in sun._mats.values(): continue
+		two += 1
+		check(l._spr.texture == l.bare_sheet() and l._spr.material.get_shader_parameter("has_painted") == true, "%s 有素图没用上，会压暗两遍" % l.who)
+	print("AIR 按块开：%d 栋屋，没填 %d 块，两张图的 %d 人" % [sun.book["屋"].size(), sun.bare.size(), two])
+	await go(560.0)
+	await frames(10)
+
 func run() -> void:
 	_t = Time.get_ticks_msec()
 	main.patrol_on = true
@@ -107,7 +151,7 @@ func run() -> void:
 	check(air.on, "进了砂岩星球，光没有打开")
 	var args := OS.get_cmdline_user_args()
 	check(("--newlook" in args) == air.spec.has("时段照"), "新旧画面用错了参数")
-	check(("--sun" in args and "--newlook" in args) == (air.sun != null), "太阳光该开没开，或者不该开开了")
+	check(("--newlook" in args and not "--nosun" in args) == (air.sun != null), "太阳光该开没开，或者不该开开了")
 	await go(560.0)
 	check(bare().is_empty(), "槐树下没挂上材质：%s" % [bare()])
 	var old: bool = not air.spec["图"].is_empty()            # 新画面（--newlook）没有光照图、只有两段
@@ -117,7 +161,9 @@ func run() -> void:
 	var raw: Image = main.area.town.houses.values().filter(func(h): return h.body != null)[0].body.texture.get_image()
 	var before: int = hash(raw.get_data()) if raw else 0
 
-	if air.sun: await sunny()
+	if air.sun:
+		await sunny()
+		await edge()
 	lap("进场")
 	# 四段：每一段慢慢变过去，中间没有哪一格跳得太多
 	var most := 0.0

@@ -31,7 +31,7 @@ func run(path: String) -> void:
 		main._open = 1.0 if main._in else 0.0
 		main._wall.modulate.a = 1.0 - main._open
 		main._wall.visible = not main._in
-		sun.enter(w.look._spr, "mian", main._open)
+		sun.enter(w.look._spr, main.HOUSE, main._open)
 		for i in 90: main._move_camera(0.1)
 		sun.switch("水闸", float(j.get("gate", 0)))
 		main._blocks()
@@ -52,7 +52,7 @@ func _a(v: Variant) -> Variant:
 	if v is Vector4: return [v.x, v.y, v.z, v.w]
 	if v is Color: return [v.r, v.g, v.b, v.a]
 	if v is Texture2D: return {"tex": v.resource_path}
-	if v is PackedVector3Array or v is PackedVector2Array or v is Array: return Array(v).map(_a)
+	if v is PackedVector4Array or v is PackedVector3Array or v is PackedVector2Array or v is Array: return Array(v).map(_a)
 	return v
 
 func _mat(n: CanvasItem) -> Dictionary:

@@ -75,6 +75,7 @@ func _free(c: Dictionary) -> void:
 func sheets(k: int) -> Array:
 	var out := {}
 	for c in cast: if k in c.blocks: out["res://art/patrol/%s/%s.png" % [c.spec.who, c.spec.who]] = true
+	if main.air and main.air.sun: for path in out.keys(): out[path.replace(".png", "_素.png")] = true          # 没有这张的 stream 自己会跳过
 	return out.keys()
 
 func block_on(k: int) -> void:

@@ -9,6 +9,7 @@ const OCTO := preload("res://scripts/look_octo.gd")
 const FOLK := preload("res://scripts/patrol_look.gd")
 const FONT := preload("res://fonts/PixelFont_ui.ttf")
 const PICS := "res://art/sun_test/"
+const HOUSE := "sand_huaishu/mian"       # 面铺在 taowa.json「屋」里叫什么
 const PLACES := ["镇西开阔地", "河沟", "下街", "旧水道", "断撑木", "老窑", "旧土洞", "碎瓦坡", "土坑", "瓜地", "赶集路", "沟底", "渠上", "暗渠", "旧渠"]
 # 走哪条线（地 / 洞）、她站哪、能走到哪、脚在屏幕上多高、人都在哪、能推的摆哪
 const AT := {
@@ -98,10 +99,10 @@ func _ready() -> void:
 	sun.wear_pool(crowd, "路人", {"slope": _slope})
 	for t in things: sun.wear(t, "物", {"born": 0})
 	sun.more_shadows(func() -> Array: return things.map(func(t: Sprite2D) -> Array: return [t.position + Vector2(t.texture.get_width() * 0.5, t.texture.get_height()), t.texture.get_width() * 0.42, 0.0, _slope(t.position + Vector2(t.texture.get_width() * 0.5, 0))]))
-	sun.room(inner, "mian")
-	sun.wall(_wall, "mian")
+	sun.room(inner, HOUSE)
+	sun.wall(_wall, HOUSE)
 	var cb: Dictionary = cook.look.book
-	sun.wear(cook.look._spr, "人", {"cell": [cb.frame[0], cb.frame[1], cb.anchor[0], cb.anchor[1] + 1], "room": "mian"})
+	sun.wear(cook.look._spr, "人", {"cell": [cb.frame[0], cb.frame[1], cb.anchor[0], cb.anchor[1] + 1], "room": HOUSE})
 	for b in _back: sun.back(b[0], b[1]["名"], b[1]["速"][0], Vector2(b[1]["x"], b[1]["y"]))
 	# ---- 到这里 ----
 
@@ -221,7 +222,7 @@ func _physics_process(dt: float) -> void:
 	_open = move_toward(_open, 1.0 if _in else 0.0, dt / 0.3)
 	_wall.modulate.a = 1.0 - smoothstep(0.0, 1.0, _open)
 	_wall.visible = _open < 1.0
-	sun.enter(walker.look._spr, "mian", smoothstep(0.0, 1.0, _open))
+	sun.enter(walker.look._spr, HOUSE, smoothstep(0.0, 1.0, _open))
 	walker.step(dt)
 	walker.position = home + Vector2(roundf(walker.at.x), roundf(walker.at.y))
 	for t in things:                       # 推：碰到了就跟着走
@@ -246,11 +247,12 @@ func _move_camera(dt := 1.0) -> void:
 	cam = Vector2(clampf(roundf(_cam_f), 640.0 if "渠" in str(AT[place].line) else -2060.0, 4960.0 if "渠" in str(AT[place].line) else 4750.0), minf(roundf(floor_at(walker.at.x)) - AT[place].foot, 510.0))
 	get_viewport().canvas_transform = Transform2D(0.0, -(home + cam))
 	_tip.position = home + cam + Vector2(8, 4)
-	var low := 1960.0 if "渠" in str(AT[place].line) else 0.0          # 暗渠摆在高处，远景照镇上那样高低摆
+	var far := cam + (Vector2(-640, 1936) if "渠" in str(AT[place].line) else Vector2.ZERO)          # 暗渠摆在高处，远景从它自己的左上角算，街面低 24；画到头就停。和 area.gd、backdrop.gd 一样
+	far = far.clamp(Vector2(-2060, -290), Vector2(5000, 480))
 	for b in _back:
 		var v: Array = b[1]["速"]
-		b[0].position = home + cam + Vector2(b[1]["x"] - roundf((cam.x + 2060) * v[0]), b[1]["y"] - roundf((cam.y + low - 181) * v[1]))
-		if b[1].has("淡"): b[0].modulate.a = 1.0 - smoothstep(b[1]["淡"][0], b[1]["淡"][1], cam.x)
+		b[0].position = home + cam + Vector2(b[1]["x"] - roundf((far.x + 2060) * v[0]), b[1]["y"] - roundf((far.y - 181) * v[1]))
+		if b[1].has("淡"): b[0].modulate.a = 1.0 - smoothstep(b[1]["淡"][0], b[1]["淡"][1], far.x)
 	for s in _land: s.modulate = _c("景")
 	_wall.modulate = Color(_c("景"), _wall.modulate.a)
 	if Engine.get_physics_frames() % 10 == 0: _blocks()

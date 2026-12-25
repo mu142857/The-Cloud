@@ -41,10 +41,10 @@ def land():
             if f.exists(): save(f"真_{k}_{lay}", np.array(Image.open(f).convert("RGBA"))); L.append(dict(图=f"真_{k}_{lay}", 在=at, 块=k, 层=lay))
     return dict(层=L, 地=[[float(a), float(b)] for a, b in surf + road], 板=[[float(a), float(b)] for a, b in surf + [q for q in road if not 4520 < q[0] < 4840]], 渠=mv(QU), 渠上=mv(UP), 旧渠=mv(OLD), 洞=[[float(a), float(b)] for a, b in Z.CAVE_ALL])
 def house():
-    """旧面铺，拿提交过的 逆光.py 临时换一遍光，只为了试窗和屋里的灯。新房子来了就不用它了。"""
-    import subprocess, types; D = T / "标杆_镇里"; sys.path.insert(0, str(D)); src = subprocess.run(["git", "show", "71cecdd:./逆光.py"], cwd=D, capture_output=True, text=True, check=True).stdout; P = types.ModuleType("逆光"); P.__file__ = str(D / "逆光.py"); exec(compile(src, P.__file__, "exec"), P.__dict__); (OUT / "屋_mian").mkdir(exist_ok=True)
-    for k in ("屋身", "室内", "前墙"): save(f"屋_mian/{k}", P.house("mian", k, np.array(Image.open(R / f"art/areas/sand_huaishu/houses/mian/{k}.png").convert("RGBA")), 214, 238))
-    return dict(mian=[214, 238])
+    """面铺：新房子的成品，原样拷三张"""
+    d = A / "沙漠房子/成品/mian"; (OUT / "屋_mian").mkdir(exist_ok=True)
+    for k in ("屋身", "室内", "前墙"): save(f"屋_mian/{k}", np.array(Image.open(d / f"{k}.png").convert("RGBA")))
+    return dict(mian=json.loads((d / "说明.json").read_text())["at"])
 def things():
     """能推的小东西，逆光那套里挑三样。"""
     for a, b in (("小物件/大水缸", "缸"), ("小物件/坑底的土筐", "筐"), ("小东西/推到半坡的柴车", "车")): save("物_" + b, np.array(Image.open(A / f"逆光/{a}.png").convert("RGBA")))

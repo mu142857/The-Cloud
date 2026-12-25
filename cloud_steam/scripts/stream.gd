@@ -93,11 +93,19 @@ static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
 
 ## 只在镜头高低合适的时候才有的（街上最前面的剪影，换一条街就淡掉）：露几成。只看镜头在哪，不看时间，停在中间就停在半透明
 func _wide_due(w: Dictionary, cam: Vector2) -> float:
-	if w.spec.get("add", false) and not w.spec.has("keep") and area.main.air and area.main.air.sun: return 0.0          # 光柱归会动的太阳光画，不叠两层。keep = 水面的波光，太阳光那边不画，一直在
+	if w.spec.get("add", false) and not w.spec.has("keep") and _by_sun(w): return 0.0          # 光柱归会动的太阳光画，不叠两层。keep = 水面的波光，太阳光那边不画，一直在
 	if not w.spec.has("fade_y"): return 1.0
 	var y: float = cam.y - area.book.home_at.y
 	var f: Array = w.spec.fade_y          # [淡入从, 淡入到, 淡出从, 淡出到]
 	return smoothstep(f[0], f[1], y) * (1.0 - smoothstep(f[2], f[3], y))
+
+## 这道光柱是不是归太阳光画：它的正中在填好光的块里。太阳光的数据进了区域才读，读到以前不记
+func _by_sun(w: Dictionary) -> bool:
+	var air: Node = area.main.air
+	if air == null or air.sun == null: return false
+	if air.sun.book.is_empty(): return true          # 头一两帧，宁可先不画，也不叠两层
+	if not w.has("by_sun"): w["by_sun"] = air.sun_at(w.at + w.size / 2.0)
+	return w.by_sun
 
 func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 	var fresh: bool = area.main.newlook
@@ -246,12 +254,12 @@ func _start(k: int) -> void:
 	for spec in b.layers:
 		if area.is_backdrop(spec) or str(spec.name) == "front" and area.main.newlook and b.id in no_front: continue
 		_ask(k, "%s%s.png" % [b.dir, spec.name], {"kind": "layer", "spec": spec})
+	if sheets_for.is_valid():                # 排在房子前面：屋里的光先到，房子的图挂上去时就不用停下来等
+		for path in sheets_for.call(k): _ask(k, path, {"kind": "sheet"})
 	for id in town.houses_in(k):
 		var h: Dictionary = town.houses[id].spec
 		for part in town.PARTS: _ask(k, "%shouses/%s/%s.png" % [b.pics, h.file, part], {"kind": "house", "id": id, "part": part})
 	for i in town.props_in(k): _ask_prop(k, i)
-	if sheets_for.is_valid():
-		for path in sheets_for.call(k): _ask(k, path, {"kind": "sheet"})
 	if b.left == 0: _done(k)
 
 func _ask_prop(k: int, i: int) -> void:

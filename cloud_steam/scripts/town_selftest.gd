@@ -329,7 +329,7 @@ func _newground() -> void:
 				if path.begins_with("res://art/areas/") and ResourceLoader.exists(fresh): ok(false, "%s 有新图，画的还是旧的" % path)
 				if path.begins_with("res://art/newlook/areas/"): swapped[path] = true
 		for w in s.wides:
-			if w.node and w.spec.get("add", false): ok(w.node.visible == (main.air.sun == null or w.spec.has("keep")), "%s 和太阳光叠了两层，或者两边都没画" % w.path)
+			if w.node and w.spec.get("add", false): ok(w.node.visible == (w.spec.has("keep") or not main.air.sun_at(w.at + w.size / 2.0)), "%s 和太阳光叠了两层，或者两边都没画" % w.path)
 			if w.node and w.spec.get("add", false): ok(w.node.material is CanvasItemMaterial and w.node.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD, "%s 不是加法" % w.path)
 	for q in ["sand_huaishu/main", "sand_huaishu/cliff", "sand_zhenxi/main", "sand_zhenxi/cliff", "sand_zhenxi/lower", "sand_yaopo/main", "sand_yaopo/cliff", "sand_tukeng/main", "sand_tukeng/cliff", "sand_ganji/main", "sand_ganji/cliff", "sand_ganji/lower", "sand_ganji/props/沟里的筐"]:
 		ok(swapped.has("res://art/newlook/areas/%s.png" % q), "新的 %s 一次也没画出来" % q)

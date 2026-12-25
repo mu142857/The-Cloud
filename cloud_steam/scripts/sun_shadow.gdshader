@@ -41,7 +41,7 @@ void fragment() {
 	float f = clamp(e * squash / (cell.w - 3.0), 0.0, 1.0);
 	float noise = wobble(p) * (0.22 + f * 0.30) * min(blur, 1.0);
 	float a = clamp((v / 25.0 - 0.10 * exp(-e / 1.2) - (blur > 1.0 ? 0.42 : 0.30) + noise) / (0.10 + f * 0.45) + 0.5, 0.0, 1.0) * (1.0 - 0.62 * clamp((f - 0.25) / 0.75, 0.0, 1.0));
-	a *= abs(who.z) * (1.0 - clamp(who.w / 130.0, 0.0, 0.5)) * flat_at(p);
+	a *= abs(who.z) * (1.0 - clamp(who.w / 130.0, 0.0, 0.5)) * flat_at(p) * cover(p);
 	a = floor(a * 6.0 + 0.5) / 6.0;
 	COLOR = vec4(mix(ink_thin.rgb, ink.rgb, a * a), pow(a, 0.7) * ink.a);          // 淡的地方是暖的褐色，不发灰
 }

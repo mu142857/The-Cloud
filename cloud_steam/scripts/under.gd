@@ -298,8 +298,8 @@ func _process(dt: float) -> void:
 	var lit := light_at(mid)
 	var d := dark_at(mid) * (1.0 - 0.82 * lit)
 	var want := 1.0 - d if p.look.disguised() else 1.0 - d * 0.2 + (0.1 * lit if dark_at(mid) > 0.0 else 0.0)
-	if painted:                                                   # 变成的东西照旁边的图取色，本来就暗；开了会动的太阳光，人也归它照
-		want = 1.0 if p.look.disguised() or main.air and main.air.sun else minf(want, 1.0)
+	if painted:                                                   # 变成的东西照旁边的图取色，本来就暗；填好了太阳光的块，人也归它照
+		want = 1.0 if p.look.disguised() or main.air and main.air.sun_at(p.position) else minf(want, 1.0)
 	_tint = move_toward(_tint, want, dt * 2.5)
 	p.look.modulate = Color(_tint, _tint, _tint)
 	_swim(dt)

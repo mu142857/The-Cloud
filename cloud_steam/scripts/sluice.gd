@@ -114,7 +114,7 @@ func _show() -> void:
 	nodes["闸板"].position = area.v(spec.pics["闸板"].at) - Vector2(0, up)
 	_put("漏水", i if not open else -1)
 	var sun: Node2D = main.air.sun if main.air else null
-	_put("开闸光", 0 if open and sun == null else -1)    # 开了会动的太阳光就归它画
+	_put("开闸光", 0 if open and not by_sun() else -1)
 	nodes["开闸光"].modulate.a = lifted()
 	if sun and _shone != lifted():
 		_shone = lifted()
@@ -126,6 +126,11 @@ func _show() -> void:
 	_put("浪头", b - 2 if b >= 2 and b < 20 else -1)
 	if b >= 2 and b < 20: nodes["浪头"].position = area.v(spec.crest[b - 2])
 	_put("喷", b - 1 if b >= 1 and b < 17 else -1)
+
+## 开闸的光归会动的太阳光画（这一块填好了光），还是当图画（--nosun，或者这一块先不开）
+func by_sun() -> bool:
+	var q: Dictionary = spec.pics["开闸光"]
+	return main.air != null and main.air.sun_at(to_global(area.v(q.at) + area.v(q.size) / 2.0))
 
 ## 放第几格，-1 = 不画。from：这条线往左的不画（整张暗渠的 x）
 func _put(n: String, k: int, from := -INF) -> void:

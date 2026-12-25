@@ -18,6 +18,7 @@ const FAR := preload("res://scripts/air_far.gdshader")
 const SKY := preload("res://scripts/air_sky.gdshader")
 const STREET := 199.0                # 镜头在街上时的 y。远层的行数都是照这时候写的
 const LIFE := preload("res://scripts/air_life.gd")
+const HAZE := Vector4(0.80, 0.69, 0.57, 0.24)      # 路人往街上的土色里混多少
 
 var main: Node
 var spec: Dictionary
@@ -47,7 +48,7 @@ var _skyline: Image
 var _ground := PackedVector2Array()
 var _old_sheets: Callable
 var _in := 0.0                       # 她在屋里几成
-var sun: Node2D                      # 会动的太阳光（sun.gd，docs/太阳光.md）：新画面加 --sun 才有。人和影子归它，这里只管景
+var sun: Node2D                      # 会动的太阳光（sun.gd，docs/太阳光.md）：新画面才有，--nosun 关掉。填好光的块里人和影子归它，这里只管景；没填的块照旧
 
 func _ready() -> void:
 	name = "Air"
@@ -58,7 +59,7 @@ func _ready() -> void:
 		return
 	var fresh: bool = main.get("newlook") or "--newlook" in args          # main 挂上这里以后才读启动参数，所以自己也看一眼
 	spec = JSON.parse_string(FileAccess.get_file_as_string(NEW if fresh else DATA))
-	if fresh and "--sun" in args:
+	if fresh and not "--nosun" in args:
 		sun = SUN.new()
 		add_child(sun)
 	for q in spec["地下"]: _ground.append(Vector2(q[0], q[1]))
@@ -134,7 +135,7 @@ func _make() -> void:
 		m.set_shader_parameter("inside", set_[2])
 		m.set_shader_parameter("front", k == "front")
 		mats[k] = m
-	mats.crowd.set_shader_parameter("haze", Vector4(0.80, 0.69, 0.57, 0.24))
+	mats.crowd.set_shader_parameter("haze", HAZE)
 
 func _material(shader: Shader) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -166,7 +167,7 @@ func _hang_area() -> void:
 func _came(n: Node) -> void:
 	if not n is Node2D or n == _area.stream or n == _area.town or _area.stream and n == _area.stream.over or n is Sprite2D and n in _area.layers or n in _area.unders: return
 	if n in _area.crowds and sun:
-		sun.wear_pool(n, "路人", {"slope": _slope})
+		sun.wear_pool(n, "路人", {"slope": _slope, "haze": HAZE})
 		return
 	if sun and n in _area.touches:        # touch.gd：草、瓦、滚着的罐子都画在它的两张画布上。图按晒得到的地方画的
 		_hang(n, sun.prop(0.0))
@@ -186,7 +187,12 @@ func _came(n: Node) -> void:
 			var o := {"cell": [b.frame[0], b.frame[1], b.anchor[0], b.anchor[1] + 1], "slope": _slope}
 			var house := _house_at(n.global_position) if town and z == int(town.Z.in_folk) else ""
 			if house != "": o.room = house
-			if house != "" or not (town and z == int(town.Z.in_folk)): sun.wear(look._spr, "人", o)      # 屋里的人，那栋还没填灯的照旧
+			if house != "" or not (town and z == int(town.Z.in_folk)):      # 屋里的人，那栋还没填灯的照旧
+				var bare: Texture2D = look.bare_sheet() if look.has_method("bare_sheet") else null
+				if bare:                      # 每人两张图的：太阳光照在「_素」上，画好逆光的那张留给没填光的块
+					o.painted = look._spr.texture
+					look._spr.texture = bare
+				sun.wear(look._spr, "人", o)
 		_hang(look, mats.indoor if town and z == int(town.Z.in_folk) else mats.body)
 		return
 	if n.has_meta("speed"):               # 跨块的大图（stream.gd 的 wides）：坡后面的、最前面的、贴在房子外面的
@@ -281,20 +287,30 @@ func _block_off(k: int) -> void:
 func _sun_up(a: Node2D) -> void:
 	var z: int = a.chen_z - (int(a.town.Z.player) if a.town else 9)
 	if sun.book.is_empty():
-		sun.open("taowa", func() -> Vector2: return main.area.origin, {"影": z + 7, "屋影": z + int(a.town.Z.in_folk) if a.town else z, "窗": z + int(a.town.Z.out_prop) if a.town else z, "后尘": _world_z() - 1, "光柱": a.chen_z + 1, "前尘": a.chen_z + 2})
-		for id in sun.book["块"].keys():                    # 新图还没接进来的，先当没填
-			if sun.book["块"][id].get("等图", false) and not ResourceLoader.exists("res://art/newlook/areas/%s/main.png" % id):
+		sun.open("taowa", func() -> Vector2: return main.area.origin, {"影": z + 7, "倒影": z + 8, "屋影": z + int(a.town.Z.in_folk) if a.town else z, "窗": z + int(a.town.Z.out_prop) if a.town else z, "后尘": _world_z() - 1, "光柱": a.chen_z + 1, "前尘": a.chen_z + 2})
+		for id in sun.book["块"].keys():                    # 新图还没接进来的、数据里写了「先别开」的，当没填
+			var b: Dictionary = sun.book["块"][id]
+			if b.get("先别开", false) or b.get("等图", false) and not ResourceLoader.exists("res://art/newlook/areas/%s/main.png" % id):
 				sun.book["块"].erase(id)
 				sun.book["处"] = sun.book["处"].filter(func(q): return q.get("等图", "") != id)
 	sun.home = home
+	sun.bare.clear()
+	if a.stream:
+		for b in a.stream.blocks:
+			var id := str(b.id).get_slice("@", 0)
+			if not sun.has_block(id) and not sun.book["不用填"].has(id): sun.bare.append(Rect2(b.rect.position - home, b.rect.size))
 	sun.set_part(_from, true)
+
+## 世界坐标 p 那里的光柱归不归太阳光画：填好的块归它，没填的、--nosun 的还当图画（stream.gd 问）
+func sun_at(p: Vector2) -> bool:
+	return sun != null and sun.filled(p - sun.home)
 
 ## 房子的前墙、屋里的画、小物件：太阳光那边接得住就接过去，返回 true
 func _sunny(n: Sprite2D) -> bool:
 	var path: String = n.get_meta("path")
 	var town: Node2D = _area.town
 	if "/houses/" in path:
-		var id := path.get_base_dir().get_file()
+		var id := path.get_base_dir().get_base_dir().get_base_dir().get_file() + "/" + path.get_base_dir().get_file()      # 块/房子：暗渠和槐树下各有一个 gang
 		var part := path.get_file().get_basename()
 		if not sun.has_house(id): return false
 		var at: Array = sun.book["屋"][id]["在"]
@@ -306,7 +322,7 @@ func _sunny(n: Sprite2D) -> bool:
 	var i := int(n.get_meta("order")) - 100000
 	if i < 0: return false
 	var q: Dictionary = town.props[i / 2]
-	var house := str(q.spec.get("house", "")).get_file()
+	var house: String = town.real(str(q.spec.get("house", "")))
 	if house != "":
 		if sun.has_house(house): sun.room(n, house)
 		return sun.has_house(house)
@@ -327,7 +343,7 @@ func _props_wait() -> void:
 
 func _house_at(p: Vector2) -> String:
 	for h in _area.town.houses.values():
-		var id := str(h.spec.id).get_file()
+		var id: String = _area.town.real(str(h.spec.id))
 		if sun.has_house(id) and _area.town.in_rooms(h, p): return id
 	return ""
 
@@ -341,7 +357,7 @@ func _indoors() -> void:
 		var h: Dictionary = _area.town.houses[id]
 		if h.open > k:
 			k = h.open
-			best = id.get_file()
+			best = _area.town.real(id)
 	sun.enter(_look._spr, best, smoothstep(0.0, 1.0, k))
 
 ## p 脚下那条路的坡，往右 1 往下多少
@@ -432,6 +448,7 @@ func _push() -> void:
 		here["box" + tail] = Vector4() if i >= near.size() else Vector4(near[i].box.position.x, near[i].box.position.y, near[i].box.size.x, near[i].box.size.y)
 		if i < near.size(): here["light_tex" + tail] = near[i].tex
 	for m in mats: for key in here: mats[m].set_shader_parameter(key, here[key])
+	if sun: sun.plain({"plain_lit": now["亮"], "plain_below": now["地下色"], "plain_room": now["屋里"], "plain_ground": here.ground, "plain_grounds": float(here.grounds)})
 	for n in _skies:
 		var pic: String = PICS + str(spec["天"]["层"][n]["图"])
 		_skies[n].set_shader_parameter("from_tex", load("%s_%s.png" % [pic, _from]))
@@ -471,6 +488,7 @@ func _scroll() -> void:
 		_in = move_toward(_in, want, get_process_delta_time() / 0.4)
 		mats.me.set_shader_parameter("inside", _in)
 		mats.fake.set_shader_parameter("inside", _in)
+		if sun and _look.get("_spr") and _look._spr.material is ShaderMaterial: _look._spr.material.set_shader_parameter("plain_in", _in)
 
 # ---------------------------------------------------------------- 给别人查
 func lights() -> Array:

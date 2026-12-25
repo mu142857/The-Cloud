@@ -112,7 +112,8 @@ func _open() -> void:
 func _after() -> void:
 	await t.get_tree().process_frame
 	t.ok(s.is_open() and not s.opening() and not s.pull() and s.head() == 0.0 and not p.frozen, "开完了状态不对")
-	_only(["闸板", "开闸光", "开闸水光"] if main.air == null or main.air.sun == null else ["闸板", "开闸水光"], "开了以后")
+	_only(["闸板", "开闸光", "开闸水光"] if not s.by_sun() else ["闸板", "开闸水光"], "开了以后")
+	t.ok(s.by_sun() == (main.air != null and main.air.sun != null), "开闸的光归谁画，不对")
 	await t.until(func(): return u.boats.size() == u.spec.tub.berths.size(), 30.0)
 	t.ok(u.boats.size() == u.spec.tub.berths.size(), "漂走的那只盆没收掉")
 	main.enter_at("面铺门口")

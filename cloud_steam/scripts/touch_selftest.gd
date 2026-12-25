@@ -345,7 +345,7 @@ func _laps() -> void:
 	var strips := 0
 	for i in 200: strips = t.shades().size()
 	print("TOUCH 影子 %d 条，拿一次 %.3f 毫秒" % [strips, (Time.get_ticks_usec() - t1) / 200000.0])
-	if "--sun" in OS.get_cmdline_user_args(): ok(main.air.sun._more.any(func(c): return c.get_object() == t), "开了太阳光，没来拿影子")
+	if main.air and main.air.sun: ok(main.air.sun._more.any(func(c): return c.get_object() == t), "开了太阳光，没来拿影子")
 	# 走远了不花时间
 	main.enter_at("sand_huaishu/下街西口")
 	main.snap_cam()

@@ -1,9 +1,9 @@
 """把半腰出成图并自查。python3 -B 出半腰.py。先跑 远.py、半腰.py、沟底.py、沟底前景.py（沟底有几样东西的上头伸进半腰，所以用沟底画完以后的那几张层）。"""
-from 前景 import *; import 半腰 as B, 远, 半腰前景 as G
+from 前景 import *; import 半腰 as B, 远沟口, 半腰前景 as G
 O = ROOT / 'art/sand_town/凉沟'; D1, D2 = O / '远景', O / '半腰'; BX, BY, BW, BH = B.BX, B.BY, B.BW, B.BH
 def 主程():
     for d in (D1, D2): d.mkdir(parents=True, exist_ok=True); [f.unlink() for f in d.glob('*.png')]
-    Y, M, F = 远.取(), [l for l in B.读('di.npz') if l.n != '8c_近岸'], [l for l in B.读('fg.npz') if l.n.split('_')[-1] not in 段]; T = []
+    Y, M, F = 远沟口.取2(), [l for l in B.读('di.npz') if l.n != '8c_近岸'], [l for l in B.读('fg.npz') if l.n.split('_')[-1] not in 段]; T = []
     def 出(l, d, f, x0, y0, w, h): x, y = x0 - l.x0, y0 - l.y0; a = np.zeros((h, w, 4), np.uint8); s = l.a[max(y, 0):y + h, max(x, 0):x + w]; a[max(-y, 0):max(-y, 0) + s.shape[0], max(-x, 0):max(-x, 0) + s.shape[1]] = s; Image.fromarray(a).save(d / f, optimize=True); T.append(dict(图=f'{d.name}/{f}', 横速=l.v, 竖速=l.vy, 左上=[int(x0), int(y0)], 宽高=[int(w), int(h)]))
     for l in Y: 出(l, D1, f'{l.n}.png', l.x0, l.y0, l.w, l.h)
     for l in M: 出(l, D2, f'{l.n}.png', BX, BY, BW, BH)

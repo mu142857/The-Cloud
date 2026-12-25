@@ -26,5 +26,8 @@ void fragment() {
 		float k = (abs(hid - born) - 0.2) * 1.25;
 		c.rgb = to_rgb(mix(lab, hid > born ? tone(lab, dull, dull_tint) : vec3(min(lab.x / dull.x, 0.93), (lab.yz - dull_tint) / dull.w), k));
 	}
-	COLOR = vec4(c.rgb * (m.r > 0.8 ? vec3(1.0) : mix(mul_lit, mul_dull, hid)), c.a) * tint;
+	c.rgb *= m.r > 0.8 ? vec3(1.0) : mix(mul_lit, mul_dull, hid);
+	float k = cover(p);
+	if (k < 1.0) c.rgb = mix(texture(TEXTURE, UV).rgb * plain_at(p), c.rgb, k);
+	COLOR = c * tint;
 }

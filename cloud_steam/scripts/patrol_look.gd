@@ -44,6 +44,13 @@ func load_who(n: String) -> void:
 	show_behind_parent = true
 	play("idle", 1, 0.0)
 
+## 每人两张图的：<名>.png 画好了逆光，<名>_素.png 没画，帧一样，json 共用。平常用画好的；开着太阳光时 air.gd 来拿素的，不然压暗两遍、亮边叠两层。没有就是 null
+func bare_sheet() -> Texture2D:
+	return load(bare_path(who)) if ResourceLoader.exists(bare_path(who)) else null
+
+static func bare_path(n: String) -> String:
+	return "res://art/patrol/%s/%s_素.png" % [n, n]
+
 func play(want: String, facing: int, dt: float, tail := "") -> void:
 	var a := "idle"
 	for n in BACKUP.get(want, [want, "idle"]):
