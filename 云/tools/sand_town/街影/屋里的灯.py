@@ -1,7 +1,7 @@
 """屋里看得见的灯。以前傍晚屋里有光、没有灯。在 cloud_steam 下跑 python3 -B ../云/tools/sand_town/街影/屋里的灯.py
 出 云/art/sand_town/街影/屋里的灯/：灯身.png（一张大图，每盏一框）、火苗.png、光.png、件.json；scripts/morning.gd 画，拼图看 tools/town_map.py。
 也把光的中心写回 data/sun/taowa.json「屋」每栋的「晚灯」（写完要重烘 art/sun）。坐标都是屋子自己图里的（左上角 0, 0），x、y = 火苗正中。
-式：吊碗（顶 = 绳子拴在哪一行）、铁笼（同）、壁（墙上一块小搁板）、碟（坐在现成的桌面、架子上）、泡（画里本来就挂着的圆灯，只点亮）、火（灶口里的火）、无（灯在别处，这儿只有光）"""
+式：吊碗（顶 = 绳子拴在哪一行）、铁笼（同）、壁（墙上一块小搁板）、碟（坐在现成的桌面、架子上）、泡（画里本来就挂着的圆灯，只点亮）、火（灶口里的火）、灶底（也是火，灶口贴着架空的地板，墙脚有两行缝，火和光都不过地板线）、无（灯在别处，这儿只有光）"""
 import json, re, math, numpy as np; from PIL import Image
 D='../云/art/sand_town/街影/屋里的灯/'; P='data/sun/taowa.json'
 #   屋              x    y   多远 多亮  式    顶
@@ -29,7 +29,7 @@ D='../云/art/sand_town/街影/屋里的灯/'; P='data/sun/taowa.json'
  'sand_ji_x2/xin':[(104,64,56,.95,'铁笼',48)],
  'sand_ji_x3/yao':[(112,36,64,.95,'吊碗',16)],
  'sand_ji_x3/bie':[(90,61,46,.9,'铁笼',37)],
- 'sand_ji_x4/cha':[(226,27,58,.9,'泡',0),(150,110,74,.95,'吊碗',87),(291,140,40,.8,'火',145)]}
+ 'sand_ji_x4/cha':[(226,27,58,.9,'泡',0),(150,110,74,.95,'吊碗',87),(291,138,40,.8,'灶底',143)]}
 绳,暗,中,亮,沿=(62,32,27),(66,32,28),(108,56,42),(150,84,58),(186,112,78); 铁=((38,20,20),(70,40,34),(112,68,52))
 def 身(式,x,y,顶,种):
     """返回 (图, 左上角)。每盏大小、歪法都差一点"""
@@ -76,9 +76,9 @@ for q,ls in 灯.items():
             a,(l,t)=身(式,x,y,顶,n*7+1); 件.append({"图":"灯身","框":[左,0,a.shape[1],a.shape[0]],"在":[ox+l,oy+t],"格":1,"毫秒":100,"层":"屋里","加":False,"时":"常"}); 列.append(a); 左+=a.shape[1]
         起=(n*5)%12
         if 式=='泡': 件.append({"图":"圆灯","在":[ox+x-6,oy+y-6],"格":1,"毫秒":100,"层":"屋里","加":False,"时":"晚","晚":.3+.05*(n%7),"起":0})
-        elif 式!='火': 件.append({"图":"火苗","在":[ox+x-4,oy+y-6],"格":12,"毫秒":100,"层":"屋里","加":False,"时":"晚","晚":.3+.05*(n%7),"起":起})
+        elif 式 not in('火','灶底'): 件.append({"图":"火苗","在":[ox+x-4,oy+y-6],"格":12,"毫秒":100,"层":"屋里","加":False,"时":"晚","晚":.3+.05*(n%7),"起":起})
         else: 件.append({"图":"灶火","在":[ox+x-6,oy+顶-13],"格":12,"毫秒":100,"层":"屋里","加":False,"时":"晚","晚":.3,"起":起})
-        件.append({"图":"光","在":[ox+x-17,oy+y-17],"格":12,"毫秒":100,"层":"屋里","加":True,"时":"晚","晚":.3+.05*(n%7),"起":起})
+        件.append({"图":"光" if 式!='灶底' else "光_贴地","在":[ox+x-17,oy+y-17],"格":12,"毫秒":100,"层":"屋里","加":True,"时":"晚","晚":.3+.05*(n%7),"起":起})
 H=max(a.shape[0] for a in 列); T=np.zeros((H,左,4),np.uint8); u=0
 for a in 列: T[:a.shape[0],u:u+a.shape[1]]=a; u+=a.shape[1]
 Image.fromarray(T).save(D+'灯身.png')
@@ -96,7 +96,7 @@ o=[]
 for f in range(12):
     w=2*math.pi*f/12; y,x=np.mgrid[0:34,0:34]; d=np.hypot(x-16.5,y-16.5)+.9*np.sin(x*.9+y*.4)+.7*np.sin(y*1.1-x*.5); v=np.floor(np.clip(1-d/(16.5*(.95+.03*math.sin(w)+.02*math.sin(2*w+1))),0,1)**1.5*6+.4)/6
     o.append(np.dstack([v*112,v*56,v*18,np.full_like(v,255)]))
-Image.fromarray(np.hstack(o).astype(np.uint8)).save(D+'光.png')
+g=np.hstack(o).astype(np.uint8); Image.fromarray(g).save(D+'光.png'); Image.fromarray(g[:22]).save(D+'光_贴地.png')
 y,x=np.mgrid[0:13,0:13]; d=np.hypot(x-6,y-6); e=np.hypot(x-5,y-7); a=np.zeros((13,13,4),np.uint8); a[d<5.6]=(214,120,58,255); a[(d<5.6)&(e<4.4)]=(246,176,92,255); a[(d<5.6)&(e<2.6)]=(255,226,158,255); Image.fromarray(a).save(D+'圆灯.png')
 json.dump(件,open(D+'件.json','w'),ensure_ascii=False,indent=1)
 # 写回 taowa.json：只动「屋」那几行，别的一个字不动

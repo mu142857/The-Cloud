@@ -15,6 +15,7 @@ extends Node2D
 ## 它走的时候颜色从远处、从天上先流回来（ebb），沙粒落下，布再动，鸟最后回来。布和人停没停看 air.hush。
 ## 从后往前：东西的长影子 →（人）→ 灯 → 沙 → 鸟 → 断线 → 眼 → 机身和眼皮 →（最前面的剪影）→ 抽颜色的那张片（先压过来的大影子也在里头，它要爬上货包和罐子）。
 ## 沙一颗也不用脚本算，全在 drone_dust.gdshader 的顶点里。
+## 闭着眼飞的那只（rule.shut，粮行街）：两头停下来才睁眼亮灯，路上合着眼、没有灯，撞上也不抓。睁眼前 warn 秒先抖两下眼皮、灯漏一点光。
 ## law.gd 建，挂在区域底下，跟着区域一起放掉。
 
 const RULES := "res://data/drone.json"
@@ -268,6 +269,32 @@ func where(t: float) -> Array:
 	else: k = 1.0 - (1.0 - u) * (1.0 - u) / (2.0 * e) / (1.0 - e)
 	return [lerpf(rule.to, rule.from, k) if west else lerpf(rule.from, rule.to, k), -1 if west else 1]
 
+## 闭着眼飞的：这一趟第 t 秒，离这一头停稳几秒了。负的 = 还在路上
+func _parked(t: float) -> float:
+	return fposmod(t, _leg() + float(rule.hold)) - _leg()
+
+## 灯亮几成。路上不亮；停稳以后先漏两下光，warn 秒整才全亮；起飞那一下很快收掉
+func _wink() -> float:
+	if state != FLY: return 0.0
+	var w: float = _parked(_t)
+	var warn: float = float(rule.shut.warn)
+	if w < 0.0: return 1.0 - smoothstep(0.0, float(rule.shut.close), w + _leg())
+	if w >= warn: return 1.0
+	return 0.25 if _twitch(w / warn) else 0.08
+
+## 抖两下：0.2 到 0.4、0.6 到 0.8 眼皮掀开一条缝
+static func _twitch(k: float) -> bool:
+	return k >= 0.2 and k < 0.4 or k >= 0.6 and k < 0.8
+
+## 闭着眼飞的眼皮第几格，-1 = 睁着，照平常的来
+func _shut_lid() -> int:
+	if state == BACK: return 4
+	if state == SLEEP: return 4 if _doze > DOZE_GO + 0.35 else -1       # 起飞了又合上
+	if state != FLY: return -1
+	var w: float = _parked(_t)
+	if w >= float(rule.shut.warn): return -1
+	return 3 if w >= 0.0 and _twitch(w / float(rule.shut.warn)) or w < 0.0 and w + _leg() < float(rule.shut.close) / 2.0 else 4
+
 ## 灯口平时在多高
 func _lens() -> float:
 	return home.y + float(rule.lens_y) + _sunk + float(spec["浮"]) * sin(_clock * 1.7)
@@ -288,6 +315,7 @@ func _dwell(dt: float) -> float:
 	var g: Array = spec["盯"]["停灯"]
 	var her: Vector2 = main.player.feet() - home
 	var on: bool = state == FLY and main.player.look.disguised() and _level() > 0.5 and not _covered(her)
+	if rule.has("shut"): on = false                          # 本来就停着看，不用再慢
 	var want: float = 0.0 if _about or _count >= 0.0 or _peep >= 0.0 and _at_porch() else lerpf(float(g[0]), 1.0, smoothstep(float(g[1]), float(g[2]), absf(at.x - home.x - her.x))) if on else 1.0
 	_pace = lerpf(_pace, want, minf(dt * 12.0, 1.0))
 	if _about and _pace < 0.06:                              # 停住了：同一个地方，换成往回走的那半趟
@@ -304,7 +332,7 @@ func _peep_in(dt: float) -> void:
 		if seen > 0.0 or gap > -60.0 and gap < 150.0:
 			_peep = 0.0
 			_porch = main.player.position.x
-	if not _in or state != FLY: _peep = -1.0
+	if not _in or state != FLY or rule.has("shut"): _peep = -1.0
 	if _peep < 0.0 or not _at_porch(): return
 	_peep += dt
 	if _peep >= PEEP: _peep = -1.0
@@ -347,6 +375,7 @@ func nap() -> void:
 	_lean = 0.0
 	_lean_v = 0.0
 	_t = _leg() + float(rule.hold) if int(rule.start_dir) > 0 else 0.0
+	if rule.has("shut"): _t = fposmod(_t - float(rule.hold), 2.0 * (_leg() + float(rule.hold)))      # 同一个地方，从刚停稳算起：先抖眼皮再睁眼
 	_doze = -1.0
 	_go(SLEEP)
 	_place()
@@ -417,7 +446,7 @@ func _lie() -> void:
 	if _doze < 0.0: lie.y -= roundf(0.5 + 0.5 * sin(_clock * TAU / float(nest.kit["睡"]["呼吸"][1])))
 	eye = lie.lerp(go, k)
 	at = eye
-	_power = smoothstep(glide - 0.3, glide, _doze - DOZE_GO)
+	_power = 0.0 if rule.has("shut") else smoothstep(glide - 0.3, glide, _doze - DOZE_GO)
 	nest.full = _doze < DOZE_UP + 0.35
 	nest.on = eye
 	nest.sun = _doze
@@ -631,6 +660,7 @@ func look_back(to: Vector2, sec: float) -> void:
 
 ## x 那儿响了：背着它飞的，停一下，掉头飞过去看。跟滑子一个钟的、守着桌子那阵子的只回头看，不改路
 func turn_back(x: float) -> void:
+	if rule.has("shut") and _parked(_t) >= 0.0: return      # 正停着看，看完再说
 	if state == FLY and not rule.has("sync") and not rule.has("steady") and (x - at.x) * way < 0.0: _about = true
 
 ## 不是她：飞回去接着巡
@@ -811,10 +841,12 @@ func _home(dt: float) -> void:
 	_reach = 0.0
 	if _st > 0.1: _perch = INF                                 # 灯正灭着
 	_power = maxf(1.0 - _soft(_st / 0.08), _soft((_st - _dark + 0.12) / 0.12) * (1.0 - smoothstep(20.0, 60.0, absf(_up))))      # 还在高处的，飞低了灯才亮
+	if rule.has("shut"): _power = maxf(1.0 - _soft(_st / 0.08), 0.0)      # 合着眼飞回去
 	if _st >= maxf(sec, _dark):
 		_off = 0.0
 		_up = 0.0
 		_power = 1.0
+		if rule.has("shut") and _parked(_t) >= 0.0: _t -= _parked(_t)      # 回来正赶上停着：从头抖一遍眼皮再睁
 		_go(FLY)
 
 # ================================================================ 每帧
@@ -823,6 +855,7 @@ func _physics_process(dt: float) -> void:
 	_peep_in(dt)
 	_look_over(dt)
 	if state in [FLY, BACK]: _t += dt * _dwell(dt) * _keep_time()          # 提着她的时候这一趟先停着
+	if state == FLY and rule.has("shut"): _power = _wink()
 	if state == FLY: _watch(dt)
 	elif state == SLEEP: _sleep(dt)
 	elif state == BACK:
@@ -1134,7 +1167,7 @@ func _look_out() -> void:
 	var past: float = (at.x - her.position.x) * way
 	var stare: bool = state in [FLY, HOVER] and her.look.disguised() and absf(at.x - her.position.x) < 60.0 and _level() > 0.5 and not _in
 	var lid: int = 0 if state in [GRAB, LIFT, BITE, AWAY] else 3 if stare or hot >= float(b["疑"][1]) else 2 if hot >= float(b["疑"][0]) else 1
-	if state == HOVER and _jolt < 0.18 or state == FLY and hot < float(b["疑"][0]) and fposmod(_clock, float(b["眨"][0])) < float(b["眨"][1]): lid = 4
+	if state == HOVER and _jolt < 0.18 or state == FLY and not rule.has("shut") and hot < float(b["疑"][0]) and fposmod(_clock, float(b["眨"][0])) < float(b["眨"][1]): lid = 4
 	# 瞳仁看着灯正照的地方；起了疑就转到她身上。灯灭的时候看前头
 	var to := Vector2(lerpf(at.x, her.position.x, minf(hot * 3.0, 1.0)) - eye.x, land(at.x) - eye.y)
 	var back: bool = _glance > 0.0 and state == FLY and hot < float(b["疑"][0])
@@ -1158,6 +1191,7 @@ func _look_out() -> void:
 	var cell: int = (red * 2 + int(pin)) * 15 + low * 5 + clampi(roundi((see + 0.9) / 0.45), 0, 4)
 	var face: Array = [row, leaf, lid, cell]
 	if state == SLEEP: face = _sleep_face(face)
+	if rule.has("shut") and _shut_lid() >= 0: face[2] = _shut_lid()
 	if face != _face:
 		_face = face
 		_hull.queue_redraw()

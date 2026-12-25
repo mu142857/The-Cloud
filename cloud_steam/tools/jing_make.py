@@ -24,6 +24,9 @@ read = lambda p: json.loads(p.read_text())
 used = set()
 
 
+ji.bridge()                                          # 集市的底图先都认一遍：有哪张没跟上就停在这儿，一张也还没写。停在半路会留下一半新一半旧
+
+
 def put(src, name, cut=True):
     """拷一张，裁掉四边的空。返回 [路径, 裁掉的左上, 大小]"""
     im = sun_beams.open_(moved.held(src))                            # 只有光柱会补接头，别的原样
@@ -385,6 +388,7 @@ for blk, (d, x, y) in {"huaishu": ("槐树下", 0, 0), "zhenxi": ("陶瓦镇/san
     if (LIT / d / "影.png").exists():                                                                                             # 地上的东西落的影子，不透明
         im = np.array(Image.open(LIT / d / "影.png").convert("RGBA")); g = np.array(Image.open(LIT / d / "main.png").convert("RGBA"))[:im.shape[0], :im.shape[1]]
         t = im[:g.shape[0], :g.shape[1]]; t[(t[..., :3].astype(int).sum(2) > g[..., :3].astype(int).sum(2) + 30) & (g[..., 3] > 0)] = 0      # 影子不许比地亮：地面换过、影子还是照旧地面画的，会露出一粒粒亮点
+        if blk == "ganji": sack = im[356:371, 357:394].copy(); im[356:371, 357:394] = 0; to = im[356:371, 376:413]; to[sack[..., 3] > 0] = sack[sack[..., 3] > 0]      # 路上的麻袋往东挪了 19（罐蟹要站它原来的地方，位置在 sand_new.json），脚下的影子跟着挪
         im = Image.fromarray(im); box = im.getbbox(); wide.append({"layer": "影", "pic": save(im.crop(box), "新/影_" + blk), "at": [x + box[0], y + box[1]], "size": [box[2] - box[0], box[3] - box[1]], "over": ["main", 1], "look": "new", "sunny": True})
     if (LIT / d / "光柱.png").exists() and sun_beams.open_(LIT / d / "光柱.png").getbbox(): add("光柱", LIT / d / "光柱.png", "新/光柱_" + blk, [x, y], ["main", 2], look="new", add=True)       # 开了会动的太阳光（air.gd 的 sun）就归它画，stream.gd 这边不露
 # 集市（只有新样子）。先后 54 是房子：54 以前的（后排、鼓楼……）放在崖和桥中间；55～59 在房子前、桥后，被桥挡住的抠掉；60 起的在桥前头。小物件是 walk.json 的 props，tools/newlook_art.py 拷
@@ -436,9 +440,9 @@ for n, d, q in parts:
     if (d / "影.png").exists(): still("影", d / "影.png", f"新/渠/影_{n}", [x, y], ["main", 1])
 def grown(folder, names):
     """暗渠整段后画的（sand-key，云/art/sand_town/暗渠整段/待审/，过了审的才写在下面）：坑、陶管、拱、棚、后门的灯洞盖在崖上、小东西底下；几格的照格循环"""
-    d = SRC / "暗渠整段/待审" / folder; book = read(d / "位置.json")
+    d = SRC / "暗渠整段/待审" / folder; book = read(moved.held(d / "位置.json"))
     for n in names:
-        q = book[n]; im = Image.open(d / f"{n}.png").convert("RGBA"); (w, h), c = q["大小"], q.get("格", 1); assert im.size == (w * c, h), (n, im.size, q); over = q.get("over", ["cliff", 1])
+        q = book[n]; im = Image.open(moved.held(d / f"{n}.png")).convert("RGBA"); (w, h), c = q["大小"], q.get("格", 1); assert im.size == (w * c, h), (n, im.size, q); over = q.get("over", ["cliff", 1])
         if c > 1: moving("渠_" + n, [im.crop((i * w, 0, (i + 1) * w, h)) for i in range(c)], f"新/渠/{n}", q["镇"], over)
         else: still("渠_" + n, im, f"新/渠/{n}", q["镇"], over)
 grown("坑和管", ("坑", "陶管")); grown("拱和棚", ("棚", "拱", "滴水")); grown("坡和墙", ("后门", "火苗", "陶坡", "护墙")); grown("三处", ("菜圃", "圆印", "陶槽", "流水", "溢水", "入渠")); grown("下层", ("歇脚", "漏", "窖拱", "窖光", "漏水", "落水"))      # 陶坡、护墙要盖在渠底土上头，所以这一串写在渠底土后面

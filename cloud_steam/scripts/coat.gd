@@ -20,7 +20,7 @@ const WALK := 0.3                        # 左右键按住这么久 = 走开
 const DROP := 0.42                       # 落到脚边几秒
 const SPOTS := [35, 46, 24, 58, 14]      # 放在离脚多远。前头有门、有坎就换下一个
 const REACH := 14.0
-const GLANCE := 1.15                     # 装不下那一眼
+const GLANCE := 1.5                      # 装不下那一眼
 const HUSH := 2.6                        # 看这一眼的时候，别处那句「装不下了」不出（main.gd 的 hint_text）
 const TELL := 8.0                        # 头一回偷到东西，「B 看包」出这么久
 const ART := ["zh", "en", "fr"]
@@ -183,7 +183,7 @@ func _hold(dt: float) -> void:
 		_chosen()
 	if p._tapped("interact") and _fly.is_empty(): _lay()
 
-## 装不下：拉开，看左边，看右边，再看左边，合上。走开就算了
+## 装不下：拉开，看左边，看右边，闭着眼摇摇头，合上。走开就算了
 func _no_room() -> void:
 	if on or _look_t >= 0.0 or not _free() or main.player.brim: return
 	_hang()
@@ -193,14 +193,10 @@ func _no_room() -> void:
 
 func _glance(dt: float) -> void:
 	_look_t += dt
-	var look: Node2D = main.player.look
-	var nod: bool = look.has_method("shake_head")                           # 有摇头的动作：看一眼，合上，再摇。没有就拉着的时候左看右看
-	if _look_t >= (0.8 if nod else GLANCE) or not _free() or main.player.axis() != 0:
-		if nod and _free() and main.player.axis() == 0: look.shake_head()
+	if _look_t >= GLANCE or not _free() or main.player.axis() != 0:
 		_look_t = -1.0
 		return
-	if nod and _look_t > 0.62: return                                      # 不叫就合上
-	look.show_coat(0 if _look_t < 0.35 else -1 if _look_t < 0.6 or nod else 1 if _look_t < 0.85 else -1)
+	main.player.look.show_coat(0 if _look_t < 0.35 else -1 if _look_t < 0.62 else 1 if _look_t < 0.9 else 2)
 
 # ---------------------------------------------------------------- 放下、捡起来
 func _lay() -> void:

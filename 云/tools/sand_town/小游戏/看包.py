@@ -32,15 +32,15 @@ class 看:
                 if s.飞[3] == "放": s.地.append(s.飞[0])
                 else: s.包 = [i for i in s.包 if i] + [s.飞[0]]
                 s.飞 = None
-    def paint(s, A, x, y):
+    def paint(s, A, x, y, 看一眼=None):
        
         for n, i in enumerate(s.地): q = 图标(i); h, w = q.shape[:2]; s.放图(A, q, x + 35 - w // 2 + n * 11, y - h); A[y, x + 34 - w // 2 + n * 11:x + 36 + w - w // 2 + n * 11] = A[y, x + 34 - w // 2 + n * 11:x + 36 + w - w // 2 + n * 11] * .6
-        挑 = s.序[s.选] if s.序 else -1; 她站着(A, x, y, s.开, s.t, s.位[挑][0] if 挑 >= 0 and s.开 >= 1 else 0)
+        挑 = s.序[s.选] if s.序 else -1; 挑 = -1 if 看一眼 is not None else 挑; 她站着(A, x, y, s.开, s.t, 看一眼 if 看一眼 is not None else s.位[挑][0] if 挑 >= 0 and s.开 >= 1 else 0)
         for k, i in sorted(enumerate(s.包), key=lambda q: (q[0] == 挑, -图标(q[1]).size if q[1] else 0)):                                       # 大的先画，小的压在上头；挑到的最后画
             if not i or s.开 < .34: continue
             晃 = s.摆 * (1 + .3 * math.sin(k * 2.1)); 是 = k == 挑 and s.开 >= 1
             if 是: 晃 += 2.6 * math.exp(-s.选了 * 3.2) * math.sin(s.选了 * 15) + .7 * math.sin(s.t * 3.4)
-            画件(A, x, y, i, 在哪(s.位[k], s.开), 晃, 是, s.开 >= 1 and not 是)
+            画件(A, x, y, i, 在哪(s.位[k], s.开), 晃, 是, s.开 >= 1 and not 是 and 看一眼 is None)
         if s.飞:
             i, 位, u, 做 = s.飞; q = 图标(i); h, w = q.shape[:2]; a = np.array(在哪(位) if 位 else (4, -30)); b = np.array((35 - w // 2, -h)); u = u if 做 == "放" else 1 - u
             p = a + (b - a) * (u if 做 == "放" else u); p[1] = a[1] + (b[1] - a[1]) * u * u - (10 * u * (1 - u)); 
@@ -72,3 +72,8 @@ if __name__ == "__main__":
     for 字, 包, 选, (底, x, y), 框 in (("十六件，满了", 满包, 11, (底图, x, y), (120, 95, 440, 215)), ("什么都没有", [], 0, (底图, x, y), (120, 95, 440, 215)), ("满的，挑到最左边", 满包, 0, (底图, x, y), (0, 95, 320, 215))):
         s = 看(包); s.按("B"); [s.step() for _ in range(120)]; [s.按("→") for _ in range(选)]; [s.step() for _ in range(40)]; A = 底.copy(); s.paint(A, x, y); l.append((字, I.fromarray(A).crop(框)))
     A = 底图.copy(); s = 看(包十); s.按("B"); [s.step() for _ in range(120)]; s.paint(A, 92, 185); l.append(("贴着屏幕左边：字写到另一边去", I.fromarray(A).crop((0, 95, 320, 215)))); board(l, OUT / "看包_满的空的.png", cols=2, sc=4)
+    s = 看(满包); s.按("B"); s.速 = 26; F = []                                                              # 装不下：拉开，看左看右，闭着眼摇头，合上
+    for n in range(int(2.4 * 60)):
+        t = n / 60 - .3; s.要 = 0 <= t < 1.5; s.step() if t >= 0 else None
+        if n % 3 == 0: A = 底图.copy(); s.paint(A, x, y, 0 if t < .35 else -1 if t < .62 else 1 if t < .9 else 2); F.append(I.fromarray(A).crop((120, 95, 440, 215)))
+    存(F, "看包_装不下.gif", 960, 360); board([("看左边", F[16]), ("看右边", F[21]), ("闭着眼摇头", F[27]), ("合上", F[-1])], OUT / "看包_装不下.png", cols=2, sc=3)
