@@ -1,11 +1,12 @@
 extends Node2D
 ## 星际地图的试玩（2026-12-25）：scenes/star_map_test.tscn，编辑器里打开按 F6。
 ## 方向键 / WASD 或鼠标挑星球，E / 空格 / 回车 / 点一下出发。到了以后进那颗星球的场景（data/star_map.json 的 land）。
-## 1 / 2 / 3 = 把光标那颗星球换成 原样 / 变好 / 变坏 的样子（看「玩家的选择改变星球」那套状态）；L 换语言；- / = 窗口大小；Esc 退出。
+## 1 / 2 / 3 = 把光标那颗星球换成 原样 / 变好 / 变坏 的样子（看「玩家的选择改变星球」那套状态）；F 把燃料加满；L 换语言；- / = 窗口大小；Esc 退出。
 ## 命令行（-- 后面）：
 ##   --lang=zh|en|fr     语言
 ##   --at=forest         飞船一开始停在哪颗（不给 = data 里的 start）
 ##   --state=home:worse,forest:better   开场就把这些星球换成这种样子
+##   --fuel=60           开场的燃料（不给 = data 里 fuel.start）
 ##   --stay              到了以后不进场景，留在星图上接着挑（连着飞几颗）
 ##   --tour=forest,cloud,cat,river   自动按顺序挑（不能降落的那颗只会闷响一声），配 --stay 用
 ##   --film=目录 --secs=20   每 0.05 秒存一张图，录样片用；到时间退出
@@ -35,6 +36,8 @@ func _ready() -> void:
 		elif a.begins_with("--state="):
 			for s in a.trim_prefix("--state=").split(","):
 				STAR_MAP.set_state(s.get_slice(":", 0), s.get_slice(":", 1))
+		elif a.begins_with("--fuel="):
+			STAR_MAP.set_fuel(int(a.trim_prefix("--fuel=")))
 		elif a == "--stay":
 			_stay = true
 		elif a.begins_with("--tour="):
@@ -65,7 +68,7 @@ func _run() -> void:
 		if not _tour.is_empty():
 			var next := str(_tour.pop_front())
 			opts["auto"] = next
-			if STAR_MAP.land_scene(next) == "":       # 巡回里夹一颗不能降落的：看它闷响一声，然后接着下一颗
+			if STAR_MAP.land_scene(next) == "" or not STAR_MAP.can_afford(STAR_MAP.at(), next):   # 巡回里夹一颗不能降落 / 燃料不够的：看它闷响一声，接着下一颗
 				_ui.play(opts)
 				await get_tree().create_timer(3.2).timeout
 				_ui._auto = ""
@@ -86,6 +89,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_1, KEY_2, KEY_3:
 			var id: String = _ui._planets[_ui._sel]["id"]
 			STAR_MAP.set_state(id, ["default", "better", "worse"][event.keycode - KEY_1])
+			_ui._retext()
+		KEY_F:
+			STAR_MAP.set_fuel(STAR_MAP.fuel_max())
 			_ui._retext()
 		KEY_L:
 			I18n.lang = I18n.LANGS[(I18n.LANGS.find(I18n.lang) + 1) % I18n.LANGS.size()]
@@ -149,6 +155,27 @@ func _check() -> void:
 	StoryState.from_dict(saved)
 	if STAR_MAP.state(first) != "worse" or STAR_MAP.at() != first or not STAR_MAP.seen(first):
 		print("STAR_MAP_BAD 状态存不回来")
+		bad += 1
+	# 燃料：飞一趟的消耗两个方向一样、是 step 的整倍数、从出发的星球至少去得了一颗
+	var start := str(d.get("start", ""))
+	var fc: Dictionary = d.get("fuel", {})
+	var reach := 0
+	for p in STAR_MAP.planets():
+		var id2 := str(p["id"])
+		if id2 == start:
+			continue
+		var c: int = STAR_MAP.cost(start, id2)
+		if c != STAR_MAP.cost(id2, start) or c <= 0 or c % int(fc.get("step", 5)) != 0:
+			print("STAR_MAP_BAD %s → %s 的燃料算得不对：%d" % [start, id2, c])
+			bad += 1
+		if c <= int(fc.get("start", 0)) and STAR_MAP.land_scene(id2) != "":
+			reach += 1
+	if reach == 0:
+		print("STAR_MAP_BAD 一开始的燃料哪儿都去不了")
+		bad += 1
+	STAR_MAP.set_fuel(40)
+	if STAR_MAP.fuel() != 40:
+		print("STAR_MAP_BAD 燃料存不进去")
 		bad += 1
 	if STAR_MAP.set_state(first, "没有这种"):
 		print("STAR_MAP_BAD 不存在的样子也设上了")

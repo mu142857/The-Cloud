@@ -2,6 +2,10 @@ extends Control
 ## 星际地图的界面（2026-12-25）：整屏 480×270。中间是太阳，九颗星球各在自己的轨道上自转，飞船绕着现在这颗星球转。
 ## 方向键 / WASD 或鼠标挑一颗，E / 空格 / 回车 / 点一下 = 出发：飞船离开轨道，绕开太阳飞过去，绕上那颗星球，落下去，画面黑掉。
 ## 挑的是现在这颗 = 直接落下去。不能降落的星球框是灰的，按了只闷响一声、名字后面写一句。
+## 燃料（12-25 作者要的）：上面正中一条燃料条（画法照 scripts/fuel_bar.gd：小火苗、1 像素暗轨道、3 像素琥珀色填充、右边一个数）。
+##   光标放到一颗星球上：条上要烧掉的那一段变成一闪一闪的玫瑰色，那颗星球底下写「火苗 -45」。
+##   不够：数字和框变成玫瑰色，名字后面写「燃料不够」，按了只闷响一声。出发以后燃料跟着飞的进度一点点降下去。
+##   选项 free = true：这一次不算燃料（剧情里送你一程的时候用），条和数字都不画。
 ##
 ##   var ui: Control = preload("res://scripts/star_map_ui.gd").new()
 ##   add_child(ui)
@@ -26,10 +30,18 @@ const ORBIT_C := Color(0.62, 0.64, 0.86, 0.2)
 const LINE_C := Color("#d9c9a0")
 const SEL_C := Color("#e8dcb0")
 const LOCK_C := Color("#7c86a0")
+const FLAME := preload("res://art/level1/icon_flame.png")
+const C_DIM := Color("3a4a46")          # 下面四个颜色和 fuel_bar.gd 一样
+const C_AMBER := Color("f0b860")
+const C_TICK := Color("ea8aa0")
+const C_LOW := Color("e0607a")
+const BAR_W := 84.0
+const BAR_Y := 11.0
 const TXT := {
 	"keys": ["Arrows choose   E go", "方向键 选   E 出发", "Flèches Choisir   E Partir"],
 	"no_land": ["no landing", "无法降落", "atterrissage impossible"],
 	"here": ["in orbit", "现在在这里", "en orbite"],
+	"no_fuel": ["not enough fuel", "燃料不够", "pas assez de carburant"],
 }
 
 var _planets: Array = []               # [{id, pos, r, tex, speed, phase, ring}]
@@ -56,7 +68,13 @@ var _sfx: Callable
 var _stay := false
 var _auto := ""
 var _auto_t := 0.0
-var _mouse_seen := false
+var _free := false
+var _fuel_show := 0.0                  # 条上现在画的数（飞的时候慢慢降）
+var _fuel_from := 0
+var _fuel_to := 0
+var _fuel_lbl: Label
+var _cost_lbl: Label
+var _cost_at := Vector2.ZERO
 
 var _sky: TextureRect
 var _far: TextureRect
@@ -104,6 +122,10 @@ func _ready() -> void:
 	_name = _label(Vector2(0, 236), HORIZONTAL_ALIGNMENT_CENTER, UITheme.TEXT)
 	_keys = _label(Vector2(0, 252), HORIZONTAL_ALIGNMENT_CENTER, Color(UITheme.TEXT_DIM, 0.7))
 	_keys.text = _tx("keys")
+	_fuel_lbl = _label(Vector2(VIEW.x * 0.5 + BAR_W * 0.5 + 5, BAR_Y - 9), HORIZONTAL_ALIGNMENT_LEFT, UITheme.WARM)
+	_cost_lbl = _label(Vector2.ZERO, HORIZONTAL_ALIGNMENT_LEFT, UITheme.WARM)
+	_cost_lbl.size = Vector2(60, 16)
+	_fuel_show = float(STAR_MAP.fuel())
 	_black = ColorRect.new()
 	_black.color = Color("#08080a")
 	_black.size = VIEW
@@ -156,6 +178,7 @@ func play(opts := {}) -> String:
 			_allowed[str(a)] = true
 	_sfx = opts.get("sfx", Callable())
 	_stay = bool(opts.get("stay", false))
+	_free = bool(opts.get("free", false))
 	_auto = str(opts.get("auto", ""))
 	_retext()
 	var id: String = await done
@@ -165,10 +188,18 @@ func play(opts := {}) -> String:
 ## F8「跳过」：不飞了，直接算选了第一颗能降落的
 func dev_skip() -> void:
 	for i in _planets.size():
-		if can_land(i):
+		if can_land(i) and can_afford(i):
 			STAR_MAP.arrive(_planets[i]["id"])
 			done.emit(_planets[i]["id"])
 			return
+
+
+func cost_to(i: int) -> int:
+	return 0 if _free else STAR_MAP.cost(_planets[_at]["id"], _planets[i]["id"])
+
+
+func can_afford(i: int) -> bool:
+	return cost_to(i) <= STAR_MAP.fuel()
 
 
 func can_land(i: int) -> bool:
@@ -209,6 +240,7 @@ func _process(dt: float) -> void:
 			var k := clampf(_mt / _fly_time, 0.0, 1.0)
 			var e := k * k * (3.0 - 2.0 * k)
 			var was := _ship
+			_fuel_show = lerpf(float(_fuel_from), float(_fuel_to), e)
 			_ship = _bezier(e)
 			var tan := _bezier(minf(e + 0.02, 1.0)) - _bezier(maxf(e - 0.02, 0.0))
 			_ship_dir = _dir16(tan)
@@ -216,6 +248,7 @@ func _process(dt: float) -> void:
 			if _trail.is_empty() or (_trail[-1][0] as Vector2).distance_to(_ship) >= 5.0:
 				_trail.append([was.round(), 0.0])
 			if k >= 1.0:
+				_fuel_show = float(_fuel_to)
 				_at = _target
 				STAR_MAP.arrive(_planets[_at]["id"])
 				_orbit_a = _enter_angle()
@@ -341,7 +374,7 @@ func _draw_stage() -> void:
 	# 预览的虚线（挑的时候）：从飞船现在这颗到光标那颗，小点顺着方向走
 	if _mode == "pick" and _sel != _at:
 		var pth := _path_to(_sel, _planets[_at]["pos"])
-		_dots(d, pth, Color(LINE_C if can_land(_sel) else LOCK_C, 0.9), 8.0, fmod(_t * 10.0, 8.0), _orbit_r(_at))
+		_dots(d, pth, Color((LINE_C if can_afford(_sel) else C_LOW) if can_land(_sel) else LOCK_C, 0.9), 8.0, fmod(_t * 10.0, 8.0), _orbit_r(_at))
 	# 飞过的尾迹
 	for tr in _trail:
 		var a2 := clampf(1.0 - float(tr[1]) / 1.4, 0.0, 1.0)
@@ -367,6 +400,7 @@ func _draw_stage() -> void:
 		_draw_ship(d)
 	if _mode == "pick":
 		_draw_reticle(d, _sel)
+	_draw_fuel(d)
 
 
 ## 一格像素（轨道、虚线、尾迹、落地那一圈都用它）
@@ -402,7 +436,7 @@ func _draw_reticle(d: Control, i: int) -> void:
 	var c: Vector2 = _planets[i]["pos"]
 	var ok := can_land(i)
 	var h := float(_planets[i]["r"]) + (5.0 if not _planets[i]["ring"] else 9.0) + (1.0 if int(_t * 2.0) % 2 == 0 else 0.0)
-	var col := SEL_C if ok else LOCK_C
+	var col := (SEL_C if can_afford(i) else C_LOW) if ok else LOCK_C
 	var off := Vector2(roundf(sin(_thud_t * 40.0) * 2.0), 0) if _thud_t > 0.0 else Vector2.ZERO
 	for sx in [-1.0, 1.0]:
 		for sy in [-1.0, 1.0]:
@@ -419,12 +453,59 @@ func _retext() -> void:
 	if _mode == "pick":
 		if not can_land(_sel):
 			s += "   " + _tx("no_land")
+		elif not can_afford(_sel):
+			s += "   " + _tx("no_fuel")
 		elif _sel == _at:
 			s += "   " + _tx("here")
 	_name.text = s
-	_name.add_theme_color_override("font_color", UITheme.TEXT if can_land(_sel) else LOCK_C)
+	_name.add_theme_color_override("font_color", LOCK_C if not can_land(_sel) else (C_LOW if not can_afford(_sel) and _mode == "pick" else UITheme.TEXT))
+	if _mode == "pick":
+		_fuel_show = float(STAR_MAP.fuel())
+	_place_cost()
 	_keys.text = _tx("keys")
 	_keys.visible = _mode == "pick"
+
+
+## 光标那颗星球底下的「火苗 -45」：能降落、不是现在这颗才写；太靠下就挪到星球上面
+func _place_cost() -> void:
+	var c := cost_to(_sel)
+	_cost_lbl.visible = _mode == "pick" and not _free and _sel != _at and can_land(_sel)
+	if not _cost_lbl.visible:
+		return
+	_cost_lbl.text = "-%d" % c
+	_cost_lbl.add_theme_color_override("font_color", UITheme.WARM if can_afford(_sel) else C_LOW)
+	var p: Vector2 = _planets[_sel]["pos"]
+	var h := float(_planets[_sel]["r"]) + (9.0 if not _planets[_sel]["ring"] else 13.0)
+	var w := UITheme.font().get_string_size(_cost_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 10.0
+	var y := p.y + h if p.y + h + 16.0 < 232.0 else p.y - h - 15.0
+	_cost_at = Vector2(roundf(p.x - w * 0.5), roundf(y))
+	_cost_lbl.position = _cost_at + Vector2(10, 0)
+
+
+## 上面正中的燃料条
+func _draw_fuel(d: Control) -> void:
+	if _free:
+		_fuel_lbl.visible = false
+		return
+	var mx := float(STAR_MAP.fuel_max())
+	var x0 := roundf(VIEW.x * 0.5 - BAR_W * 0.5)
+	d.draw_texture(FLAME, Vector2(x0 - 11, BAR_Y - 6))
+	d.draw_rect(Rect2(x0, BAR_Y, BAR_W, 1), C_DIM)
+	var have := clampf(_fuel_show / mx, 0.0, 1.0)
+	var fill := roundf(BAR_W * have)
+	var aiming := _mode == "pick" and _sel != _at and can_land(_sel)
+	var spend := minf(roundf(BAR_W * float(cost_to(_sel)) / mx), fill) if aiming else 0.0
+	var enough := can_afford(_sel)
+	var blink := int(_t * 3.0) % 2 == 0
+	if aiming and not enough:                           # 不够：整条一闪一闪变玫瑰色
+		d.draw_rect(Rect2(x0, BAR_Y - 1, fill, 3), C_LOW if blink else C_AMBER)
+	else:
+		d.draw_rect(Rect2(x0, BAR_Y - 1, fill - spend, 3), C_AMBER)
+		if spend > 0.0:                                 # 这一趟要烧掉的那一段
+			d.draw_rect(Rect2(x0 + fill - spend, BAR_Y - 1, spend, 3), C_TICK if blink else Color(C_TICK, 0.45))
+	_fuel_lbl.text = str(int(round(_fuel_show)))
+	if _cost_lbl.visible:
+		d.draw_texture(FLAME, _cost_at + Vector2(0, 3))
 
 
 # ---------------------------------------------------------------- 操作
@@ -472,7 +553,7 @@ func _hit(p: Vector2) -> int:
 func _choose() -> void:
 	if _mode != "pick":
 		return
-	if not can_land(_sel):
+	if not can_land(_sel) or not can_afford(_sel):
 		_thud_t = 0.35
 		_sound("thud", -10.0, 0.9)
 		return
@@ -482,6 +563,10 @@ func _choose() -> void:
 		_begin_land()
 		_retext()
 		return
+	_fuel_from = STAR_MAP.fuel()
+	_fuel_to = _fuel_from - cost_to(_sel)
+	if not _free:
+		STAR_MAP.set_fuel(_fuel_to)             # 出发那一下就扣（存档里的数是对的），条上跟着飞的进度慢慢降
 	_target = _sel
 	_path = _path_to(_sel, _ship)
 	_fly_len = _path[0].distance_to(_path[1]) + _path[1].distance_to(_path[2])

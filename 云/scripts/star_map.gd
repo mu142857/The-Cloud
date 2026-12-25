@@ -8,6 +8,7 @@ extends RefCounted
 ##   star_at            现在飞船停在哪颗星球旁边（没有 = data 里的 start）
 ##   planet_<id>        这颗星球现在是哪种样子（没有 = "default"）
 ##   StoryState 的 flag star_seen_<id>：去过这颗星球
+##   fuel               燃料，和驾驶舱燃料表是同一个数（StoryState.fuel()）；还没有这个数的时候 = data 里 fuel.start
 ## 剧本里改星球的样子：{"do": "planet", "id": "forest", "state": "worse"}（story_runner.gd）。
 ## 别的脚本：STAR_MAP.set_state("forest", "worse")、STAR_MAP.state("forest")、STAR_MAP.at()、STAR_MAP.arrive("river")。
 
@@ -109,3 +110,43 @@ static func name_of(id: String) -> String:
 ## 降落以后进哪个场景（"" = 不能降落）
 static func land_scene(id: String) -> String:
 	return str(field(id, "land", ""))
+
+
+# ---------------------------------------------------------------- 燃料
+## 作者 12-25：「这里引入燃料的机制，也就是说，你能够看到自己的剩余燃料值，但鼠标选中一个星球的时候，就能看到去那个星球会消耗多少的燃料」。
+## 用的就是游戏里已有的那个燃料数（StoryState.props 的 fuel，驾驶舱里烧东西加的也是它），不另开一份。
+static func _fuel_cfg() -> Dictionary:
+	return data().get("fuel", {})
+
+
+static func fuel_max() -> int:
+	return int(_fuel_cfg().get("max", 100))
+
+
+static func fuel() -> int:
+	if StoryState.props.has("fuel"):
+		return StoryState.fuel()
+	return int(_fuel_cfg().get("start", fuel_max()))
+
+
+## 直接写 props：StoryState.set_fuel 会把数夹在「这一段航程需要的量」以内，那是驾驶舱里一段飞行的规矩，星图上不适用
+static func set_fuel(n: int) -> void:
+	StoryState.set_prop("fuel", str(maxi(n, 0)))
+
+
+## 从 a 飞到 b 要多少燃料：按轨道面里的真实距离（画面上压扁的那个方向要还原回去）
+static func cost(a: String, b: String) -> int:
+	if a == b or not has_planet(a) or not has_planet(b):
+		return 0
+	var pa := planet(a)
+	var pb := planet(b)
+	var va := Vector2.from_angle(deg_to_rad(float(pa.get("angle", 0)))) * float(pa.get("orbit", 0))
+	var vb := Vector2.from_angle(deg_to_rad(float(pb.get("angle", 0)))) * float(pb.get("orbit", 0))
+	var c := _fuel_cfg()
+	var step := maxi(int(c.get("step", 5)), 1)
+	var raw := va.distance_to(vb) / 100.0 * float(c.get("per_100", 25))
+	return maxi(int(round(raw / step)) * step, int(c.get("min", step)))
+
+
+static func can_afford(a: String, b: String) -> bool:
+	return cost(a, b) <= fuel()
