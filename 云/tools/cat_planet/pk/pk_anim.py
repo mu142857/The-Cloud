@@ -22,6 +22,8 @@ OUT = A.OUT / '_preview'
 N, FIRE, FPS = 84, 18, 20
 RECOIL = [8, 9, 8, 6, 5, 4, 3, 2, 2, 1, 1]
 SHAKE = [(0, 8), (3, -7), (-3, 6), (2, -5), (-1, 4), (1, -3), (0, 3), (-1, -2), (0, 2), (1, -2), (0, 1), (0, -1), (0, 1), (0, -1), (0, 1), (0, 0), (0, -1)]
+NEST_X, NEST_Y = 211, 40                     # 窝那一块的中心（平时搭在炮口最高的角上）
+CATCH, HOME = 20, 56                         # 开火后第几帧被鸟接住、第几帧放回去
 HOP = [0, 4, 6, 6, 5, 3, 1]
 
 col = lambda m, k=0: tuple(int(v) for v in m.col(k))
@@ -45,7 +47,8 @@ def tint(img, mask, rgb, t):
 def static_layers():
     L = {'sky': A.build_sky(), 'far': A.build_far(), 'mid': A.build_mid(), 'front': A.build_front()}
     L['base'] = A.build_main(anim=True).render()
-    b = Lay(MW, 270); A.cannon(b, 'barrel'); A.nest_and_mast(b); L['barrel'] = b.render()
+    b = Lay(MW, 270); A.cannon(b, 'barrel'); A.nest_and_mast(b, nest=False); L['barrel'] = b.render()
+    nl = Lay(MW, 270); A.nest_and_mast(nl, mast=False); L['nest'] = nl.render()[NEST_Y - 12:NEST_Y + 12, NEST_X - 12:NEST_X + 12].copy()   # 窝单独一块 24×24
     # 硬地的切面要挡在炮身前面：从 base 里把那一条抠出来单独盖
     strip = np.zeros_like(L['base']); strip[G:G + 9, :170] = L['base'][G:G + 9, :170]
     cl = Lay(MW, 270); A.cannon(cl, 'collar'); cr = cl.render(); a = cr[..., 3] > 0; strip[a] = cr[a]
@@ -113,13 +116,32 @@ def bird(img, x, y, wing, face, small=False):
 BIRDS = [(-50, -8, 0, 0), (-28, -24, 3, 0), (14, -26, 1, 0), (-62, 6, 5, 0), (0, -30, 2, 0), (-40, -16, 4, 1), (-18, -10, 6, 1), (-70, -22, 7, 1)]
 
 
+def nest_pos(f):
+    """窝的中心和转了几个 90 度。震飞：往左上抛出去打转；被鸟接住以后拎回来。"""
+    fly = lambda t: (NEST_X - 2.6 * t, NEST_Y - 3.2 * t + .16 * t * t)
+    if f < 0 or f >= HOME: return NEST_X, NEST_Y, 0
+    if f < CATCH: return (*fly(f), (f + 1) // 2)
+    x0, y0 = fly(CATCH); t = (f - CATCH) / (HOME - CATCH); e = t * t * (3 - 2 * t)
+    return x0 + (NEST_X - x0) * e, y0 + (NEST_Y - y0) * e - 10 * math.sin(math.pi * t) + 1.2 * math.sin(f * .9), 0
+
+
+def draw_nest(img, L, f, rec):
+    x, y, rot = nest_pos(f)
+    if f < 0 or f >= HOME: x, y = x - .707 * rec, y + .707 * rec
+    sp = np.rot90(L['nest'], -rot)
+    x0, y0 = int(round(x)) - 12, int(round(y)) - 12
+    for yy in range(24):
+        for xx in range(24):
+            if sp[yy, xx, 3] and 0 <= y0 + yy < 270 and 0 <= x0 + xx < MW: img[y0 + yy, x0 + xx] = sp[yy, xx]
+
+
 def birds(img, f):
     nx, ny = 211, 35
-    if f < 0 or f > 58:                                   # 蹲在窝里：只露两个头
+    if f < 0 or f >= HOME + 7:                                   # 蹲在窝里：只露两个头
         for dx in (-3, 4): img[ny - 1, nx + dx] = (*WHITE, 255); img[ny - 1, nx + dx + 1] = (*BEAK, 255)
         return
     for i, (tx, ty, ph, small) in enumerate(BIRDS):
-        dur = 44 + ph * 2
+        dur = HOME + ph
         t = min(1., f / dur)
         if t >= 1: continue
         out = math.sin(math.pi * min(1., t * 1.15) ** .6) if t < .87 else math.sin(math.pi * 1. ** .6) + (1 - t) / .13 * 0
@@ -128,6 +150,12 @@ def birds(img, f):
         ca, sa = math.cos(ang), math.sin(ang)
         x = nx + (tx * ca - ty * sa) * out; y = ny - 3 + (tx * sa + ty * ca) * out * .9 - 6 * out
         vx = (tx * ca - ty * sa) * (1 if t < .45 else -1)
+        if f >= CATCH - 8:                                # 去追窝：四只大的叼着边拎回来，小的跟在后面
+            gx, gy, _ = nest_pos(max(f, CATCH))
+            ox, oy = ((-9, -7), (9, -8), (-4, -10), (5, -11), (0, -15), (-14, -3), (14, -4), (-19, 2))[i]
+            w_ = min(1., (f - (CATCH - 8)) / 8.)
+            x, y = x * (1 - w_) + (gx + ox) * w_, y * (1 - w_) + (gy + oy + (1 if (f + i) % 4 < 2 else 0)) * w_
+            vx = 1 if f >= CATCH else gx + ox - x
         bird(img, x, y, ((f + ph) // 2) % 3 - 1, 1 if vx > 0 else -1, bool(small))
 
 
@@ -159,6 +187,7 @@ def frame(L, i):
     w[cy0 - 5, cx0 + 1:cx0 + 4] = (*col(A.CREAM, 2), 255)
     if cy > 3:
         for px, py in ((1, -8), (3, -10), (6, -8), (-1, -6)): w[cy0 + py - (cy - 4), cx0 + px] = (*col(A.WHITE, 1), 255)
+    draw_nest(w, L, f, rec)
     birds(w, f)
     # 地缝喷灰：气浪扫到哪，哪喷。离炮越远越晚、越小
     d = ImageDraw.Draw(im := Image.fromarray(w))

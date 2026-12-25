@@ -228,18 +228,20 @@ def _collar(c):
             c.put(c.pts([(xx, yy)]), IRON, 1 if xx % 2 else -1)
 
 
-def nest_and_mast(c):
+def nest_and_mast(c, mast=True, nest=True):
     """炮口沿上：一窝鸟的窝，和通往天线林的那根桅杆。"""
     X, Y = c.XX, c.YY
-    # 桅杆：从炮口箍的后沿竖着上去，出画
-    bx, by = 197, 46
-    c.put(c.rect(bx, 0, bx + 1, by), IRON, np.where(X == bx, 1., -1.))
-    c.put(c.rect(bx - 2, by - 2, bx + 3, by), IRON, 1)
-    for y in range(4, by - 3, 5): c.put(c.rect(bx - 2, y, bx + 3, y), IRON, 0)               # 脚蹬
-    for y, w in ((6, 13), (11, 9), (16, 12), (22, 7)):                                     # 鱼骨天线
-        c.put(c.rect(bx - w, y, bx + w + 1, y), TECH, 1); c.put(c.pts([(bx - w, y - 1), (bx + w + 1, y - 1)]), TECH, 1)
-    c.put(c.line([(bx + 1, 26), (bx + 22, by + 15)], 1) & (c.mid < 0), IRON, -1)             # 拉线
-    c.put(c.pts([(bx, 1)]), ORG, 0)
+    if mast:
+        # 桅杆：从炮口箍的后沿竖着上去，出画
+        bx, by = 197, 46
+        c.put(c.rect(bx, 0, bx + 1, by), IRON, np.where(X == bx, 1., -1.))
+        c.put(c.rect(bx - 2, by - 2, bx + 3, by), IRON, 1)
+        for y in range(4, by - 3, 5): c.put(c.rect(bx - 2, y, bx + 3, y), IRON, 0)               # 脚蹬
+        for y, w in ((6, 13), (11, 9), (16, 12), (22, 7)):                                     # 鱼骨天线
+            c.put(c.rect(bx - w, y, bx + w + 1, y), TECH, 1); c.put(c.pts([(bx - w, y - 1), (bx + w + 1, y - 1)]), TECH, 1)
+        c.put(c.line([(bx + 1, 26), (bx + 22, by + 15)], 1) & (c.mid < 0), IRON, -1)             # 拉线
+        c.put(c.pts([(bx, 1)]), ORG, 0)
+    if not nest: return
     # 窝：搭在炮口最高的那个角上。草棍、一截毛线、两根羽毛
     nx, ny = 211, 37
     ne = c.ell(nx - 9, ny - 3, nx + 9, ny + 5) & (Y >= ny - 1)
