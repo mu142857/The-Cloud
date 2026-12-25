@@ -58,6 +58,8 @@ var _part := "in"
 var _i := 0
 var _act_t := 0.0
 var _pose: Array = REST
+var _fl_x := INF                    # 花头（照它自己的惯性）在哪，和手差多少就晃多少
+var _fl_v := 0.0
 var _head := Vector3.ZERO     # 现在转、低、歪几度
 var _hv := Vector3.ZERO
 var _at := Vector3i(3, 1, 1)   # 头现在用哪一档：转、低、歪
@@ -81,7 +83,7 @@ var _seed := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_j = JSON.parse_string(FileAccess.get_file_as_string(DIR + "talk.json"))
-	for n in ["shadow", "knife", "legs", "coat", "skin", "eye0", "eye1", "mouth", "hat", "tag", "collar", "left", "right"]:
+	for n in ["shadow", "knife", "legs", "coat", "skin", "eye0", "eye1", "mouth", "hat", "tag", "collar", "left", "flower", "right"]:
 		if n.begins_with("eye"):
 			var e := ColorRect.new()
 			e.size = Vector2(44, 40)
@@ -206,6 +208,12 @@ func _gaze_tick(dt: float) -> void:
 		_hv += ((to - _head) * 260.0 - _hv * 22.0) * dt / n
 		_head += _hv * dt / n
 	_body = _body.lerp(Vector2(_pose[5], -float(_pose[6])), 1.0 - exp(-20.0 * dt))
+	if _fl_x != INF:
+		var rf0: int = _pose[0] if _pose[0] != 0 else _sway(_t * 1.7, 11)
+		var hx: float = _j["flower"]["hand"][rf0][0] + _body.x
+		for k in n:
+			_fl_v += ((hx - _fl_x) * 85.0 - _fl_v * 5.5) * dt / n
+			_fl_x += _fl_v * dt / n
 
 
 func _face_tick(dt: float) -> void:
@@ -284,7 +292,14 @@ func _show() -> void:
 	for n in ["coat", "collar"]:
 		_cell(n, 0, body)
 	# 袖子里是触手：不做动作的时候两只手也各自慢慢左右荡（作者 12-24：「可以待机的时候也左右动一动」），两边不同拍
-	_cell("right", _pose[0] if _pose[0] != 0 else _sway(_t * 1.7, 11), body)
+	var rf: int = _pose[0] if _pose[0] != 0 else _sway(_t * 1.7, 11)
+	_cell("right", rf, body)
+	# 蔫了的花：花头挂在梗尖上，手一动它慢半拍跟过去，手停了还要荡两下（作者 12-25）
+	var hx: float = _j["flower"]["hand"][rf][0] + body.x
+	if _fl_x == INF:
+		_fl_x = hx
+	var lag := clampf(_fl_x - hx, -6.0, 6.0)
+	_cell("flower", rf * 9 + clampi(roundi(-lag * 0.9), -4, 4) + 4, body)
 	_cell("left", _pose[1] if _pose[1] != 0 else _sway(_t * 1.3 + 2.0, 5), body)
 	# 头
 	_at.x = _near(_head.x, _j["yaw"], _at.x)

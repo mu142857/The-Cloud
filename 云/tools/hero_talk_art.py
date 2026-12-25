@@ -162,7 +162,7 @@ def coat(arm=None):
         T = rigid(R_REST, arm[1])
         c.warp = bend(T, R_W)
         A.right_sleeve(c)
-        hand = A.right_hand, T
+        hand = (lambda q: A.right_hand(q, False)), T
     elif arm and arm[1][0] == 'hang':
         T = rigid(L_REST, arm[1][1:])
         c.warp = bend(T, L_W)
@@ -251,6 +251,18 @@ def pack(name, ims, at=(0, 0), cols=8):
     return {'at': [int(box[0]) + at[0], int(box[1]) + at[1]], 'size': [w, h], 'cols': cols}
 
 
+SWING = [-154, -145, -136, -127, -118, -109, -100, -91, -82]      # 花头晃到哪：正中（第 4 格）是平时垂着的样子
+
+
+def flower(k):
+    """花单独一层：一行 = 右手的一格（花梗跟着手歪），一列 = 花头晃到哪。垫在手套下面。"""
+    f, w = divmod(k, len(SWING))
+    c = A.Cv(top=A.TOP)
+    x, y = rigid(R_REST, RIGHT[f])(*A.FLOWER)
+    A.flower(c, x, y, RIGHT[f][0], SWING[w])
+    return c.im()
+
+
 def arms(J, base, up):
     for n, side, F in (('right', 'R', RIGHT), ('left', 'L', LEFT)):
         fr = []
@@ -269,8 +281,8 @@ def main():
     body = 'body' in sys.argv                                    # 只改了脖子以下：头不用重照（那要四分钟）
     with ProcessPoolExecutor(3) as pool:
         heads = [] if body else pool.map(head, poses, chunksize=4)
-        L, K = pool.map(legs, range(8)), pool.map(knife_arm, range(16))
-        heads, L, K = list(heads), list(L), list(K)
+        L, K, FL = pool.map(legs, range(8)), pool.map(knife_arm, range(16)), pool.map(flower, range(len(RIGHT) * len(SWING)), chunksize=8)
+        heads, L, K, FL = list(heads), list(L), list(K), list(FL)
     J = {'yaw': YAW, 'pitch': PITCH, 'roll': ROLL, 'jaw': JAW, 'mouths': MOUTHS, 'mouth_size': [MW, MH]}
     if body:
         J = json.loads((OUT / 'talk.json').read_text('utf-8'))
@@ -280,6 +292,7 @@ def main():
     J['coat'] = pack('coat', [im(br, bl)], up, 1)
     ch = (base.r != br) | (base.l != bl)
     J['collar'] = pack('collar', [im(np.where(ch, base.r, -1), base.l)], up, 1)
+    J['flower'] = {**pack('flower', FL, up, len(SWING)), 'hand': [[round(v, 1) for v in rigid(R_REST, f)(*A.FLOWER)] for f in RIGHT]}
     arms(J, base, up)
     if body:
         (OUT / 'talk.json').write_text(json.dumps(J, ensure_ascii=False, separators=(',', ':')), 'utf-8')
