@@ -19,6 +19,7 @@ const STAGES := [
 ]
 var end_x := START + SPAN * STAGES.size()
 const TUNNEL := 80.0
+const HEIGHTS := [0.6, 0.9, 1.35, 1.5, 1.0, 1.2, 0.6, 1.1, 1.0, 0.65]
 var hazards: Array[Dictionary] = []
 var tunnels: Array[float] = []
 var lower := -1.0
@@ -48,7 +49,8 @@ func reset(index: int) -> void:
 func floor_at(x: float) -> float:
 	var section := clampi(floori((x - START) / SPAN), 0, STAGES.size()-1)
 	if section >= 10: return 204.0
-	var size: float = [0.6, 0.9, 1.35, 1.5, 1.0, 1.2, 0.6, 1.1, 1.0, 0.65][section]
+	var blend := smoothstep(0.0, 180.0, x - (START + section * SPAN))
+	var size := lerpf(HEIGHTS[maxi(0, section - 1)], HEIGHTS[section], blend)
 	var t := smoothstep(0.0, 180.0, START + 10 * SPAN - x)
 	return 204.0 + t * (3.0 + size * (sin(x / 196.0) * 10.0 + sin(x / 71.0) * 3.8) * smoothstep(0.0, 300.0, x - 200.0))
 

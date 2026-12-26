@@ -9,12 +9,13 @@ var book := {"blocks": []}
 var floor_paths := [{}]
 var _columns := PackedByteArray()
 var props: Array[Texture2D] = []
-var route: RefCounted
+const ROUTE := preload("res://scripts/wilds/route.gd")
+var route: ROUTE
 
 func setup(host: Node2D) -> void:
 	main = host
 	route = main.route
-	_columns.resize(route.END + 600)
+	_columns.resize(route.end_x + 600)
 	for name_ in ["路边的石头", "掉在路上的罐", "掉在路上的麻袋", "掉在路上的木箱", "沟里的破缸", "沟里的筐"]:
 		props.append(load("res://art/newlook/areas/sand_ganji/props/" + name_ + ".png"))
 

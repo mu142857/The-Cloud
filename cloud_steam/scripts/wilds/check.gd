@@ -32,6 +32,10 @@ func _test() -> void:
 	p.sim_on = true
 	await frames(10)
 	expect(p.state == "ground" and route.stage == 0, "spawn")
+	expect(game.area._columns.size() > route.end_x and game.area.props.size() == 6, "terrain and disguise props ready")
+	for i in range(1, route.STAGES.size()):
+		var x: float = route.START + i * route.SPAN
+		expect(absf(route.floor_at(x) - route.floor_at(x-1)) < 1.0, "continuous ground at lamp %d" % i)
 	await frames(70, {"right":true})
 	expect(p.position.x > 280, "walk")
 	await frames(1, {"hide":true})

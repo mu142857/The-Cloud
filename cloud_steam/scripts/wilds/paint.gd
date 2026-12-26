@@ -24,7 +24,8 @@ const JADE := Color("87f5ce")
 const PARCH := Color("fff0c6")
 const RED := Color("ff4429")
 var main: Node2D
-var route: RefCounted
+const ROUTE := preload("res://scripts/wilds/route.gd")
+var route: ROUTE
 var fg := Node2D.new()
 var cam := Vector2.ZERO
 var time := 0.0
@@ -158,7 +159,7 @@ func _land() -> void:
 				base += roundi(route.TUNNEL*smoothstep(295.0,108.0,absf(x-mouth)))
 				span = true
 				break
-		var bridge := x > route.START + route.SPAN*10 and x < route.end_x - 360
+		var bridge: bool = x > route.START + route.SPAN*10 and x < route.end_x - 360
 		if bridge and not span:
 			_plank(x,top)
 			continue
@@ -168,7 +169,8 @@ func _land() -> void:
 		var u := posmod(x,1440)
 		var h := 270-edge[u]
 		box(x,base+h-1,4,106,Color("47232d"))
-		draw_texture_rect_region(LAND,Rect2(x,base,4,h),Rect2(u,edge[u],4,h),Color.WHITE.lerp(Color("c87560"),stage/17.0))
+		var progress := clampf((x - route.START) / float(route.SPAN), 0.0, 11.0)
+		draw_texture_rect_region(LAND,Rect2(x,base,4,h),Rect2(u,edge[u],4,h),Color.WHITE.lerp(Color("c87560"),progress/17.0))
 		if span and posmod(x,64)==0 and base-top>66:
 			box(x,top+22,3,6,SUN)
 			draw_circle(Vector2(x+1,top+25),12,Color(1,0.64,0.27,0.09))
@@ -199,17 +201,18 @@ func _details() -> void:
 		var x := i*178
 		if x < 285: continue
 		var y: float = route.floor_at(x)
-		if i%4==0 and stage < 10:
-			image_at(CRASH if stage < 2 else TOWER,x,y+4,0.64,Color("bd8174"))
+		var section := floori((x - route.START) / float(route.SPAN))
+		if i%4==0 and section < 10:
+			image_at(CRASH if section < 2 else TOWER,x,y+4,0.64,Color("bd8174"))
 		image_at(main.area.props[posmod(i,6)],x,y+2)
-		if stage < 10:
+		if section < 10:
 			for j in range(7):
 				var u := x-43+sin(i*3+j*7.5)*24
 				var v: float = route.floor_at(u)
 				line(u,v,u+cos(j)*5-3+sin(time+i),v-j*1.5-2,IRON if j%2 else RUST,2)
 	for pos in route.tunnels:
 		if absf(cam.x+240-pos)>655: continue
-		var x := pos - 327
+		var x: float = pos - 327
 		var y: float = route.floor_at(x)
 		box(x-1,y-44,3,45,INK)
 		box(x-10,y-46,21,18,INK)
