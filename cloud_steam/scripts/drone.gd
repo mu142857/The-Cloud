@@ -1417,7 +1417,7 @@ func _pin(dt: float) -> void:
 			_pose("land" if k >= 1.0 else "down")
 			p.position = _from + Vector2(_land_x * (1.0 - k), -8.0 * (1.0 - k * k) - 0.5 * k * k)
 		HOVER:
-			if _under_bridge(_stop) and p.look.has_method("held"): p.look.held("idle", 0)          # 板桥底下照不到，不用变，站着等
+			if _under_bridge(_stop) and p.look.has_method("_play"): p.look._play("idle", 0)          # 已经落地，不查被拎住时的后领握点
 			p.position = _from + Vector2(0, (-5.0 * sin(PI * minf(_jolt / 0.24, 1.0)) if _tip == 0.0 else 0.0) - 0.5)
 	if dt > 0.0: p.look.tick(dt)
 

@@ -145,6 +145,10 @@ func edge() -> void:
 
 func run() -> void:
 	_t = Time.get_ticks_msec()
+	# 不依赖当次启动的帧顺序，模拟主角在第一次绑定区域前询问风力。
+	var unbound: Node = air.get_script().new()
+	check(unbound.under(Vector2.ZERO) == 0.0, "还没绑定区域时应按地上算")
+	unbound.free()
 	main.patrol_on = true
 	main.people.reset()
 	await frames(10)

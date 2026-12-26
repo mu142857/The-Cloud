@@ -405,11 +405,12 @@ func _move_tip(l: Leg, dt: float) -> void:
 	var r := root_of(l)
 	if l.tip.distance_to(r) > STRETCH: l.tip = r + (l.tip - r).normalized() * STRETCH
 
-## 下摆、身子的上下：每扒住一条，身子被压下去一点再弹回来，下摆甩一下
+## 同一拍落地的触手一起承重，身子只压一次。下摆仍跟着每条触手动。
 func _cloth(dt: float, n: int) -> void:
+	if n > 0:
+		_bob_v += 4.0
+		_hat_v -= 2.0
 	for k in n:
-		_bob_v += 20.0
-		_hat_v -= 5.0
 		_hem_v += _kick * 13.0
 		_kick = -_kick
 	bob -= _low

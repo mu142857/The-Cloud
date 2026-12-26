@@ -41,6 +41,8 @@ var area: Node2D
 var player: CharacterBody2D       # 移动在 player.gd，长相在 player.look
 var cam := Camera2D.new()
 var cam_pos := Vector2.ZERO          # 镜头左上角（浮点，平滑用）
+var _cam_elapsed := 0.0              # 自上次画面更新以来，角色实际走过的物理时间
+var _following_x := false
 var ui := CanvasLayer.new()
 var prompt := Label.new()
 var hint := Label.new()              # 左下角的键位提示，见 hint_text()
@@ -348,6 +350,8 @@ func load_area(id: String, entry: String) -> void:
 ## 镜头直接到位；大地图上把这里的图等齐（会停一下，只在进星球、传送时用）
 func snap_cam() -> void:
 	if area.gou: area.gou.settle()
+	_cam_elapsed = 0.0
+	_following_x = false
 	cam_pos = _cam_target()
 	if area.stream:
 		area.stream.finish(Rect2(cam_pos.round(), VIEW))
@@ -430,6 +434,10 @@ func _cam_at(p: Vector2, dx := 0.0) -> Vector2:
 
 func _apply_cam(dt: float) -> void:
 	var origin := cam_pos.round()
+	# 匀速跟拍时只把人和镜头的间距取整，避免两者轮流跨过半像素。
+	# 到地图边缘、进屋或看机关时，镜头有自己的目标，仍按世界坐标取整。
+	if _following_x:
+		origin.x = roundf(player.position.x) - roundf(player.position.x - cam_pos.x)
 	cam.position = origin + VIEW / 2
 	cam.force_update_scroll()
 	area.sync_parallax(origin)
@@ -526,6 +534,7 @@ func landed() -> void:
 
 func _physics_process(dt: float) -> void:
 	clock += dt
+	_cam_elapsed += dt
 	if area: _wrap()
 	people.tick()
 	if area == null or area.town == null: return
@@ -546,8 +555,13 @@ func _physics_process(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	if area == null: return
-	var k := 1.0 - exp(-dt / CAM_SMOOTH)
-	cam_pos = cam_pos.lerp(_cam_target(), k)
+	# 高刷新率下同一个物理帧可能画两次，第二次不能让镜头单独往前走。
+	var elapsed := _cam_elapsed if newlook else dt
+	_cam_elapsed = 0.0
+	if elapsed > 0.0:
+		var target := _cam_target()
+		_following_x = newlook and not player.carried and absf(player.velocity.x) > 1.0 and absf(target.x - player.position.x + FOOT_X) < 0.01
+		cam_pos = cam_pos.lerp(target, 1.0 - exp(-elapsed / CAM_SMOOTH))
 	_apply_cam(dt)
 	_update_prompt()
 	if busy or player.sim_on or player.locked or player.stun > 0.0: return

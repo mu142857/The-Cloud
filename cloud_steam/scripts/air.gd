@@ -747,6 +747,8 @@ func _low_sun(p: Vector2) -> float:
 
 ## 地底下 1，地上 0
 func under(p: Vector2) -> float:
+	# 角色的物理帧可能早于 _process 绑定新区域。这时先按地上算，--noair 也走这里。
+	if not on or not is_instance_valid(_area) or _area != main.area: return 0.0
 	if _area.stream and home != _area.book.home_at: return 1.0
 	return clampf(floorf((p.y - ground_y(p.x)) / 7.0) / 3.0, 0.0, 1.0)
 
