@@ -230,6 +230,41 @@ var _sfx_t := {}                     # 音效名 → 上次放的时刻（毫秒
 var step_i := -1                     # 正在播的 scene 的第几步（开发者面板、卡死检测用）
 var step_t := 0.0                    # 这一步播了多久
 var step_do := ""                    # 正在播的这一步是什么（"say" / "narr" / do 的名字；没在播 = ""）。level_forest.gd 连按两次空格跳过场时看它
+## 12-26 连按两次空格跳过场（level_forest.gd 的 skip_start）：skip_req 开着时，纯演出的步骤（SKIP_PASSIVE）一律瞬间过（ff），
+## 播到要玩家动手的一步就把 ff 关掉、照常播那一步，并立起 skip_hit 告诉关卡「到了」。一段播完也把 ff 关掉（关卡照常收尾）。
+const SKIP_PASSIVE := ["say", "narr", "inner", "walk", "face", "wait", "show", "hide", "give", "take", "flag", "journal", "journal_mark",
+	"journal_strike", "sfx", "fade_to", "anim", "prop", "goto", "if", "ambient", "music", "pose", "follow", "water", "camera", "blackout",
+	"show_item", "cycle", "planet", "form", "fuel", "count", "drawing_closeup", "treeline_match", "elephant_call", "reward", "flashback_wake",
+	"burn_held", "todo_mechanic"]
+## 不能瞬间过、但也不用玩家动手的几步（章节结尾的起飞 / 结束卡、结局回看、陨石砸中）：照常播，关卡盖着黑幕接着跳，不算「到了」
+const SKIP_CINE := ["end_chapter", "montage", "cockpit_meteor"]
+var skip_req := false                # 关卡要跳过场
+var skip_hit := false                # 跳到了要玩家动手的一步
+var skip_ffd := false                # 这一次跳里有步骤是瞬间过的（关卡收尾时把镜头直接摆到位）
+var _skip_ff := false                # ff 是跳过场开的（不是跳节拍）
+var _skip_block := 0                 # 正在播几层要玩家动手的步骤
+
+
+## 现在播的是不是纯演出（两步之间、一段刚开始还没到第一步也算）
+func step_passive() -> bool:
+	return (_skip_block == 0 and (step_do == "" or step_do in SKIP_PASSIVE)) or (_skip_block == 1 and step_do in SKIP_CINE)
+
+
+## 每一步开头：跳过场开着就按这一步是不是纯演出开 / 关 ff
+func _skip_gate(passive: bool, hit := true) -> void:
+	if skip_req and passive and not skip_hit:
+		if not ff:
+			ff = true
+			dlg.instant = true
+			_skip_ff = true
+			skip_ffd = true
+		return
+	if _skip_ff:
+		_skip_ff = false
+		ff = false
+		dlg.instant = false
+	if skip_req and not passive and hit:
+		skip_hit = true
 var _enter_scene := false            # 这段剧情是走进 trigger:"enter" 的点触发的（不许推晨走）
 var pending_guide: Dictionary = {}   # 鹿带路停在半路的剧情：{scene, index, x}
 var mark_added := OS.is_debug_build()  # 补写台词标蓝
@@ -619,9 +654,12 @@ func play(id: String, manage := true, from_index := 0) -> void:
 	dlg.close_box()
 	if view:
 		await world.treeline_view_out(0.7 if auto == "" else 0.3)
+	if _skip_ff:
+		_skip_gate(false, false)             # 跳过场一路过到这一段播完：关掉 ff，下面关卡照常收尾（黑边、回到能走）
 	free_walk = false
 	step_i = -1
 	step_do = ""
+	_skip_block = 0
 	if manage and not ff and not ended:
 		level.story_end()
 	busy = false
@@ -786,16 +824,27 @@ func cycle_test(clicks: int) -> void:
 
 ## 一步。返回下一个 scene（goto / pick），"" = 接着播这个 scene
 func _step(st: Dictionary) -> String:
+	var kind := "say" if st.has("say") else ("narr" if st.has("narr") else str(st.get("do", "")))
+	var passive := kind in SKIP_PASSIVE
+	step_do = kind
+	# 要玩家动手的步骤（小游戏、点选……）里面自己再播的 walk / say 不算过场：整个那一步期间都不跳（_skip_block）
+	_skip_gate(passive and _skip_block == 0, not (kind in SKIP_CINE and _skip_block == 0))
+	if not passive:
+		_skip_block += 1
+	var g: String = await _step_body(st)
+	if not passive:
+		_skip_block = maxi(0, _skip_block - 1)
+	return g
+
+
+func _step_body(st: Dictionary) -> String:
 	if st.has("say"):
-		step_do = "say"
 		await _say(st)
 		return ""
 	if st.has("narr"):
-		step_do = "narr"
 		await _narr(st)
 		return ""
 	var d := str(st.get("do", ""))
-	step_do = d
 	if _overlap_log and not ff and d in ["walk", "show", "fade_to"]:
 		print("STEP %s:%d %s → %s | %s" % [_cur_scene, step_i, d, str(st.get("to", st.get("at", ""))), _bodies_str()])
 	match d:
@@ -974,7 +1023,7 @@ func _step(st: Dictionary) -> String:
 			var bp: String = await _burn_pick(st)
 			return bp
 		"music":
-			if not ff:
+			if not ff or _skip_ff:               # 跳过场：配乐照换（跳完以后放的曲子和看完一样）
 				var bgm = BGM_GD.get_bgm(level.get_tree())
 				if st.get("stop", false):
 					bgm.stop(float(st.get("fade", 1.5)))
