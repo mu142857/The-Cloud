@@ -229,6 +229,7 @@ var _family: Array = []              # 正在响的音乐盒 / 留声机音效
 var _sfx_t := {}                     # 音效名 → 上次放的时刻（毫秒）：下水转场不和剧本里刚放的入水声叠
 var step_i := -1                     # 正在播的 scene 的第几步（开发者面板、卡死检测用）
 var step_t := 0.0                    # 这一步播了多久
+var step_do := ""                    # 正在播的这一步是什么（"say" / "narr" / do 的名字；没在播 = ""）。level_forest.gd 连按两次空格跳过场时看它
 var _enter_scene := false            # 这段剧情是走进 trigger:"enter" 的点触发的（不许推晨走）
 var pending_guide: Dictionary = {}   # 鹿带路停在半路的剧情：{scene, index, x}
 var mark_added := OS.is_debug_build()  # 补写台词标蓝
@@ -620,6 +621,7 @@ func play(id: String, manage := true, from_index := 0) -> void:
 		await world.treeline_view_out(0.7 if auto == "" else 0.3)
 	free_walk = false
 	step_i = -1
+	step_do = ""
 	if manage and not ff and not ended:
 		level.story_end()
 	busy = false
@@ -785,12 +787,15 @@ func cycle_test(clicks: int) -> void:
 ## 一步。返回下一个 scene（goto / pick），"" = 接着播这个 scene
 func _step(st: Dictionary) -> String:
 	if st.has("say"):
+		step_do = "say"
 		await _say(st)
 		return ""
 	if st.has("narr"):
+		step_do = "narr"
 		await _narr(st)
 		return ""
 	var d := str(st.get("do", ""))
+	step_do = d
 	if _overlap_log and not ff and d in ["walk", "show", "fade_to"]:
 		print("STEP %s:%d %s → %s | %s" % [_cur_scene, step_i, d, str(st.get("to", st.get("at", ""))), _bodies_str()])
 	match d:
