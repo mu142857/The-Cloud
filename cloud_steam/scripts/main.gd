@@ -659,7 +659,7 @@ func _update_prompt() -> void:
 	elif not a.is_empty(): lines.append("E  " + word(a.flag) + ("  ON" if flag(a.flag) else ""))
 	hint.text = hint_text()
 	hint.visible = not hint.text.is_empty() and not busy
-	if lines.is_empty() or busy or player.locked or player.frozen:
+	if lines.is_empty() or busy or player.locked or player.frozen or a.get("hide_prompt",false):
 		prompt.hide()
 		return
 	var say := "     ".join(lines)

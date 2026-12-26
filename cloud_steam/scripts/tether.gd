@@ -253,6 +253,8 @@ func _physics_process(dt: float) -> void:
 		if _snub and absf(_drone.at.x - home.x - _bag.x) > 200.0: _snub = false
 		_come_back()
 	_show_key(_tie_key, not tied and not _busy() and _bag_v == 0.0)
+	# 仍可试拉松绳，但不要在「先拴包」「松手等它回头」上方催人按住 E。
+	_pull_key["hide_prompt"] = not tied or _snub or _look >= 0.0
 	_show_key(_pull_key, not _busy() or _look >= 0.0)
 	_tie(dt)
 	_pull(dt)
