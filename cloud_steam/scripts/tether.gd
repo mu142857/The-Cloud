@@ -165,6 +165,32 @@ func _show_key(a: Dictionary, on: bool) -> void:
 	if on: area.actions.append(a)
 	else: area.actions.erase(a)
 
+# 赶集路东头。只显示眼下能做的那一步，桥下和桥面不能共用一个距离判断。
+func bridge_hint() -> String:
+	if gone or not is_instance_valid(_drone) or main.busy: return ""
+	var p: CharacterBody2D = main.player
+	var f: Vector2 = p.feet()-home
+	if p.carried or f.x<spec.bag[0]-110 or f.x>spec.board[0]+8 or absf(f.y-spec.bag[1])>58: return ""
+	if _look>=0.0:
+		if _huff>=0.0: return "bridge_wait"
+		for span: Array in AWAY:
+			if _look>=span[0] and _look<span[1]: return "bridge_now"
+		return "bridge_ox"
+	if _busy(): return "bridge_hook" if tied else "bridge_slip"
+	if p.locked: return "bridge_hide"
+	var below := f.y>float(spec.bag[1])+20.0
+	if not tied:
+		if below: return "bridge_return"
+		if _tie_t>=0.0: return "bridge_hold"
+		if main._act_here()==_tie_key: return "bridge_post"
+		return "bridge_left" if f.x>spec.post[0] else "bridge_right"
+	if below:
+		if _snub: return "bridge_wait"
+		if main._act_here()==_pull_key: return "bridge_light"
+		return "bridge_pull_left" if f.x>spec.pull[0] else "bridge_pull_right"
+	if absf(f.x-spec.pull[0])<15.0 and p.down_does()=="drop": return "bridge_drop"
+	return "bridge_drop_left" if f.x>spec.pull[0] else "bridge_drop_right"
+
 func why_not(_a: Dictionary) -> String:
 	return ""
 

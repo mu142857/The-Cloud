@@ -611,6 +611,9 @@ func _door_label(d: Dictionary) -> String:
 
 ## 左下角：会躲的角色一直显示键位；站在能往下 / 能选路的地方，再加上 ↓、↑ 现在能干什么
 func hint_text() -> String:
+	if area.has_node("Tether"):
+		var step: String = area.get_node("Tether").bridge_hint()
+		if step!="": return word(step)
 	if player.hands and area.has_node("看包"): return "   ".join(area.get_node("看包").hints())
 	if area.has_node("拉坯") and area.get_node("拉坯").quiet(): return ""          # 站在转盘跟前、扶着泥，一个字都不出
 	var out := PackedStringArray()
