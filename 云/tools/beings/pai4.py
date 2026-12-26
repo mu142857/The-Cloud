@@ -92,9 +92,9 @@ def gen(s):
     for z, c in (('24.6,46 28,48 31,47.4', 1), ('24.6,53.4 29,55.4 35,54.6', 1), ('27,40.6 30,42.4 33,41.4', 1), ('40,57.6 45,54', 1), ('25,48 28,49.6', 4), ('28,56.8 32,57.6', 1), ('30,37.6 32.6,38.8', 4)): s.ln(m, z, RT[c])
     [s.lb(z, RT[1:5], 1) for z in ('24.6,49,1.2 20.6,50.4,1 19.4,53,.7', '26.4,42.6,1.1 23,41.6,.8')]
     s.lb('34.6,33,2.2 34,27,1.8 33.6,22,1.6', LF2, 2); x, y = s.at(39.6-b*6, 41); rootface(s, x, y, b, s.p['e'])
-    fl = K.sk(s, 1.7, 4.2)-1.8 if s.p['ph'] is not None else K.sk(s, i=2.); tl = K.sg(s, 2.6, 2.4, .9)                # 头顶一大片叶子：梗上硬、梢上软。身子沉到底以后，叶尖再晚一格多才耷拉下来，起来时又被带着翘
+    fl = K.sk(s, 1.7, 6.4)-2.8 if s.p['ph'] is not None else K.sk(s, i=2.); tl = K.sg(s, 2.6, 4.2, .9)                # 头顶一大片叶子：梗上硬、梢上软。身子沉到底以后，叶尖再晚一格多才耷拉下来，起来时又被带着翘
     with K.warp(s, None if fl == tl == 0 else lambda x, y: (x-np.sign(x-34)*abs(fl)*.18*np.clip((abs(x-34)-6)/20, 0, 1), y+fl*np.clip((abs(x-34)-5)/20, 0, 1)**1.4+np.radians(tl)*(x-34))): crown(s, I)
-    H = sleeve(s, 40, 50, RT, to=None if s.p['arm'] in (1, 2, 3) else (lambda a: (a[0]+5.6, a[1]+3.4))(s.at(40, 50)), w=1.9, sh=RT[0]) if s.p['arm'] in (1, 2, 3) else None; x, y = s.at(48.6, 53.4); x += K.sg(s, 2.4, 1.4, .5); y += K.sk(s, 1.3, 1.8, .7)-(s.p['ph'] is not None)*.5; sling(s, x, y); chick(s, x, y+K.sk(s, 2.2, .9, .4), d); pouch(s, x, y)      # 布兜晚一格往下坠，小鸟在里头再晚一格
+    H = sleeve(s, 40, 50, RT, to=None if s.p['arm'] in (1, 2, 3) else (lambda a: (a[0]+5.6, a[1]+3.4))(s.at(40, 50)), w=1.9, sh=RT[0]) if s.p['arm'] in (1, 2, 3) else None; x, y = s.at(48.6, 53.4); x += K.sg(s, 2.4, 1.8, .5); y += K.sk(s, 1.3, 2.4, .7)-(s.p['ph'] is not None)*.5; y = min(y, 56.2); sling(s, x, y); chick(s, x, y+K.sk(s, 2.2, .9, .4), d); pouch(s, x, y)      # 布兜晚一格往下坠，小鸟在里头再晚一格
     if H is None: a, c = s.at(37, 50.6); lm(s, f'{a},{c},2.3 {a+3},{c+4.6},1.9 {x-2},{y+3.4},1.5', RT[1:], 2, sh=RT[0]); s.line(None, f'{x-1},{y+2.6} {x+1.6},{y+1.6}', RT[4]); s.line(None, f'{x-1},{y+4} {x+2},{y+3.4}', RT[3])
 def gen_h(s, k):
     if k == 0:
@@ -208,7 +208,7 @@ SAK = kr(66, .036, [.27, .34, .41, .48, .55, .60], 14); SHR = kr(34, .050, [.32,
 def snout(s, X, Y, b, e, g=0, sniff=0):
     f = face_f(b); q = QQ(X, Y, f, g); s.fill(s.blob(q('-7,1 -6,-5 -1,-7 5,-5.4 6.4,0 5,5 -1,6.4 -5.6,5')) & s.a, SAK[0])
     v(s, q('-5,-3 -5.6,-6.6 -2.6,-8 -.6,-5.6 -1,-3'), PCH[1:]+[SHR[3]], 2, light=UP, sh=SAK[0]); h = v(s, q('-5.4,1 -4.6,-3.6 -.6,-5.4 3.4,-4 5.4,-.6 4.8,3 1,4.8 -3.6,4.4'), SHR, 5, light=UP, sh=SAK[0]); w = sniff*1.6
-    lm(s, q(f'3.4,.4,2.3 7,{1.6-w*.4},1.6 10.4,{3.4-w},1.2 13,{4.2-w*2},1'), SHR[1:], 2, sh=SHR[0]); p = pt(q(f'13.6,{4-w*2}')); s.px(int(round(p[0]))-1, int(round(p[1]))-1, 'aa/aa', {'a': PUP}); s.line(s.a, q(f'4,3 7.4,{3.6-w*.4} 10,{4.6-w}'), SHR[0]); s.line(h, q('-4,2.4 -1,3.4 2,3.2'), SHR[4])
+    lm(s, q(f'3.4,.4,2.3 7,{1.6-w*.4},1.6 10.4,{3.4-w},1.5 13,{4.2-w*2},1.4'), SHR[1:], 2, sh=SHR[0]); p = pt(q(f'13.6,{4-w*2}')); s.px(int(round(p[0]))-1, int(round(p[1]))-2, 'aaa/aaaa/aaaa/.aa', {'a': PUP}); s.line(s.a, q(f'4,3 7.4,{3.6-w*.4} 10,{4.6-w}'), SHR[0]); s.line(h, q('-4,2.4 -1,3.4 2,3.2'), SHR[4])
     s.cut(h, q('-3,-1.4 1.6,-2.6 3.4,-.6 .6,1.4 -2.6,1'), SHR[1]); s.line(h, q('-3,-2 0,-3.6 3,-2.8'), SHR[4]); p = pt(q('.6,-.8')); lk(s, p[0]-.5, p[1]-1, e, SHR[3], SHR[4])
     s.line(None, q('-6.4,3 -4.6,5.6 -1,6.8 3.6,6 5.8,3.6'), SAK[5]); s.line(None, q('-6.6,-3 -4,-6.6 0,-7.6'), SAK[1])
 def sackbody(s, m, L):

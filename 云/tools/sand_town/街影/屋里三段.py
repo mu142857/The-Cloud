@@ -45,7 +45,7 @@ def 沟灯(o, 晚, h, k, H, W):
     if '点' not in q or not p.exists(): return o * (1 - k) + 晚[..., :3] * k
     on = 满(k, q['点']); 没 = np.array(Image.open(p).convert('RGBA')).astype(float)[:H, :W, :3] / 255; a = 0. if k * on >= .999 else 1 - (1 - k) / (1 - k * on); o = o * (1 - a) + 没 * a; return o * (1 - k * on) + 晚[..., :3] * k * on
 def 屋(n, 段, 室内=None, 晚灯=None, 带灯=True, 旧=False, 秒=0.):
-    新光 = n in T and ('束' in T[n] or '斑' in T[n]) and not 旧; a = 图(n) if 室内 is None else 室内.astype(float); 底 = np.array(Image.open(无光 / (n.replace('/', '_') + '.png'))).astype(float) if 新光 else None; a = np.dstack([挪斑(a, 底, 混(T[n].get('斑'), 段))[..., :3], a[..., 3]]) if 新光 else a; H, W = a.shape[:2]; c = a[..., :3] / 255; h = n.split('/')[1]
+    新光 = n in T and ('束' in T[n] or '斑' in T[n]) and not 旧; a = 图(n) if 室内 is None else 室内.astype(float); 底 = np.array(Image.open(无光 / (n.replace('/', '_') + '.png'))).astype(float) if 新光 else None; a = np.dstack([挪斑(a, 底, 混(T[n].get('斑'), 段), T[n].get('断'))[..., :3], a[..., 3]]) if 新光 else a; H, W = a.shape[:2]; c = a[..., :3] / 255; h = n.split('/')[1]
     if n in 沟:
         f = np.array(光[段].get('凉沟', [1, 1, 1]), float); k = 光[段]['几成']; f = f * (1 + (np.array([.93, .85, .77]) - 1) * k) if h == 'quan' else f; p = Path(f'art/newlook/lianggou_dusk/屋_{h}.png'); d = np.array(Image.open(p).convert('RGBA')).astype(float) / 255 if p.exists() else None
         if d is not None and d.shape[:2] != (H, W): d = d[:H, :W]
@@ -65,7 +65,7 @@ def 屋(n, 段, 室内=None, 晚灯=None, 带灯=True, 旧=False, 秒=0.):
     m = q['屋远'] + (q['屋灯'] - q['屋远']) * np.floor(x * 6 + .5) / 6; hot = 热(c, q); m = m + (hot - m) * np.floor(y * 6 + .5) / 6 * q['夜']
     sky = np.floor(ss(.54, .7, c[..., 1:2]) * 4 + .5) / 4 * (1 - np.clip(x * 2, 0, 1)); m = m + (q['亮'] - m) * sky + 日 * (1 - sky); 远 = (abs(底[..., 3:] - 245) < 2) * (c[..., 1:2] > .5) * 1. if 新光 else np.zeros((H, W, 1))
     for x0, y0, x1, y1 in T[n].get('外', []): 远[y0:y1, x0:x1] = (np.floor(ss(.30, .42, c[..., 1:2]) * 4 + .5) / 4)[y0:y1, x0:x1]
-    m = m + (q['窗外天'] - m) * 远; o = np.clip(np.maximum(c * m, np.minimum(c, [.16, .065, .055])), 0, 1); o = (束光(o, 底, 束在(n, 段), q['柱光'], 秒) if 新光 else o)
+    m = m + (q['窗外天'] - m) * 远; o = np.clip(np.maximum(c * m, np.minimum(c, [.16, .065, .055])), 0, 1); o = (束光(o, 底, 束在(n, 段), q['柱光'], 秒, T[n].get('断')) if 新光 else o)
     近 = max(0., 1 - abs(束在(n, 段)[0][2] - T[n]['束']['noon'][0][2]) / T[n]['束']['noon'][0][5]) if 新光 and '束' in T[n] else 1.
     for 名_, (dx, dy) in 小件(n):
         for 尾, 几 in (('', 1.), ('_光', 近)):
@@ -74,7 +74,7 @@ def 屋(n, 段, 室内=None, 晚灯=None, 带灯=True, 旧=False, 秒=0.):
             t = np.array(Image.open(p).convert('RGBA')).astype(float) / 255; C = np.zeros((H, W, 4)); x0, y0 = max(dx, 0), max(dy, 0); x1, y1 = min(dx + t.shape[1], W), min(dy + t.shape[0], H)
             if x1 <= x0 or y1 <= y0: continue
             C[y0:y1, x0:x1] = t[y0 - dy:y1 - dy, x0 - dx:x1 - dx]; z = 染(C[..., :3])
-            if 新光 and not 尾: z = 束光(z, np.full((H, W, 4), 250.), [[*b[:6], b[6] * (1 - 近), 0] for b in 束在(n, 段)], q['柱光'])
+            if 新光 and not 尾: z = 束光(z, np.full((H, W, 4), 250.), [[*b[:6], b[6] * (1 - 近), 0] for b in 束在(n, 段)], q['柱光'], 断=T[n].get('断'))
             z = np.clip(z, 0, 1); k = (C[..., 3:] > .5) * 几; o = o * (1 - k) + z * k
     o = o * 255
     ox, oy = T[n]['在']; bx, by = 块在(n)
@@ -84,7 +84,7 @@ def 屋(n, 段, 室内=None, 晚灯=None, 带灯=True, 旧=False, 秒=0.):
         u, v = e['在'][0] - ox, e['在'][1] - oy; t = np.array(Image.open(f"art/newlook/lamps/{e['图']}.png").convert('RGBA')).astype(float); fx = e.get('框'); w = t.shape[1] // e['格']; t = t[fx[1]:fx[1] + fx[3], fx[0]:fx[0] + fx[2]] if fx else t[:, e.get('起', 0) * w:e.get('起', 0) * w + w]
         x0, y0, x1, y1 = max(u, 0), max(v, 0), min(u + t.shape[1], W), min(v + t.shape[0], H)
         if x1 <= x0 or y1 <= y0: continue
-        t = t[y0 - v:y1 - v, x0 - u:x1 - u]; z = o[y0:y1, x0:x1]; o[y0:y1, x0:x1] = np.minimum(z + t[..., :3] * (t[..., 3:] > 0), 255) if e['加'] else np.where(t[..., 3:] > 127, t[..., :3], z)
+        t = t[y0 - v:y1 - v, x0 - u:x1 - u]; z = o[y0:y1, x0:x1]; o[y0:y1, x0:x1] = np.minimum(z + t[..., :3] * (t[..., 3:] > 0) * e.get('露', 1.), 255) if e['加'] else np.where(t[..., 3:] > 127, t[..., :3], z)
     return np.round(o * (a[..., 3:] > 127)).astype(np.uint8)
 _走 = {}; 新图 = json.loads(Path('data/maps/sand_new.json').read_text())['blocks']
 def 小件(n):
@@ -95,38 +95,55 @@ def 小件(n):
     if 角: 在[h] = 角
     return [(p.get('file', p['id']), (p['at'][0] - 在[h][0], p['at'][1] - 在[h][1])) for p in w.get('props', []) if p.get('house') == h and h in 在]
 无光 = Path('art/newlook/shafts')      # 游戏里现在用的那份
-def 束光(o, bare, 束, 柱光, 秒=0):
+鼓 = lambda 进, X: max(进, 1) if 进 < 3 else 进 + np.floor(1.6 * np.sin(X * .55) + 1.2 * np.sin(X * .23 + 2) + .5)
+def 底下(断, X, Y):
+    o = np.zeros(np.broadcast(X, Y).shape, bool)
+    X = X + np.floor(1.1 * np.sin(Y * 1.3) + .5)
+    for l, u, y, 进 in 断 or []: o |= (X >= l) & (X < u) & (Y >= y + max(进, 1))
+    return o
+def 漏过(b, 断, X, Y):
+    """从 (X, Y) 顺着光往回找，碰没碰到挡光的顶面（taowa.json「断」：左、右、高、照进去几格）。和 sun_house.gdshaderinc 的 past() 一样"""
+    ax, ay, bx, by, w0, w1 = b[:6]; o = np.ones(np.shape(X))
+    if w0 < 0 or not 断: return o
+    落 = max(by - ay, 1.); 宽 = lambda t: w0 + (w1 - w0) * np.clip(t, 0, 1); t = (Y - ay) / 落; r = np.clip((X - ax - (bx - ax) * t) / 宽(t), -.5, .5)
+    for l, u, y, 进 in 断:
+        s = (y - ay) / 落
+        if s >= 0: x = ax + (bx - ax) * s + r * 宽(s); o = np.where((Y >= y + 鼓(进, X)) & (x >= l) & (x < u), np.minimum(o, max(-进, 0.)), o)
+    return o
+def 束光(o, bare, 束, 柱光, 秒=0, 断=None):
     """光柱，和 sun_room.gdshader 的 shafts 一样。o = 乘过颜色的画（0~1），bare = 无光那张。起宽写成负的 = 从侧墙的窗横着进来；多亮写成负的 = 从楼板缝漏下来，断成三条"""
     H, W = o.shape[:2]; Y, X = np.mgrid[:H, :W].astype(float); 物 = np.abs(bare[..., 3] - 250) < 2; 洞 = np.abs(bare[..., 3] - 245) < 2; 毛 = 3.4 * np.sin(X * .11 + Y * .05 + 1) + 2.6 * np.sin(Y * .17 - X * .07) + 2.2 * np.sin(X * .31 + np.sin(Y * .23) * 1.6)
-    for ax, ay, bx, by, w0, w1, 亮, 斑 in 束:
+    for b_ in 束:
+        ax, ay, bx, by, w0, w1, 亮, 斑 = b_; 过 = 漏过(b_, 断, X, Y) if np.hypot(bx - ax, by - ay) > 1 else 1. - 底下(断, X, Y)
         板 = 亮 < 0; 横 = w0 < 0; 亮 = abs(亮); w0 = abs(w0); 长 = max(np.hypot(bx - ax, by - ay), 1.); ux, uy = (bx - ax) / 长, (by - ay) / 长
         if 横: t = ((X - ax) * ux + (Y - ay) * uy) / 长; d = -(X - ax) * uy + (Y - ay) * ux
         else: t = (Y - ay) / max(by - ay, 1); d = X - (ax + (bx - ax) * t)
         if 长 <= 1: 亮柱 = 0.                                                    # 起落在一处：只有落地的光斑
         else: 亮柱 = 亮
-        k = np.clip(t, 0, 1); w = w0 + (w1 - w0) * k; 边 = np.abs(d) * (1 if 横 else uy ** .5); 里 = (t >= 0) & (t <= 1.02) & (np.abs(d) <= w / 2) & ~洞
-        外 = np.hypot(np.maximum(边 - w / 2, 0), np.maximum(np.maximum(-t, t - 1), 0) * 长) + 毛 * .8; g = np.floor(np.exp(-np.maximum(外, 0) / 24) * (.3 + .7 * k) * 亮柱 * 6 + .5) / 6 * ~洞
+        k = np.clip(t, 0, 1); w = w0 + (w1 - w0) * k; 边 = np.abs(d) * (1 if 横 else uy ** .5); 里 = (t >= 0) & (t <= 1.02) & (np.abs(d) <= w / 2) & ~洞 & (过 > 0)
+        外 = np.hypot(np.maximum(边 - w / 2, 0), np.maximum(np.maximum(-t, t - 1), 0) * 长) + 毛 * .8; g = np.floor(np.exp(-np.maximum(外, 0) / 24) * (.3 + .7 * k) * 亮柱 * 6 + .5) / 6 * ~洞 * 过
         o = o + (g * np.where(物, .6, 1.))[..., None] * 柱光 * np.array([.085, .062, .050])
         if 板 and w1 < 13: 里 &= ~((d >= -1.2) & (d < .6))
         elif 板:
-            圈 = 边 + 毛 * .35; o = o + (((圈 < 14) * .6 + (圈 < 24) * .4) * (t >= 0) * (t <= 1.02) * 亮)[..., None] * 柱光 * np.array([.20, .135, .03]); 里 &= ~(((d >= -9) & (d < -7)) | ((d >= -4) & (d < -1.5)) | ((d >= 2) & (d < 5.5)))
+            圈 = 边 + 毛 * .35; o = o + (((圈 < 14) * .6 + (圈 < 24) * .4) * (t >= 0) * (t <= 1.02) * 亮 * 过)[..., None] * 柱光 * np.array([.20, .135, .03]); 里 &= ~(((d >= -9) & (d < -7)) | ((d >= -4) & (d < -1.5)) | ((d >= 2) & (d < 5.5)))
         淡 = np.clip((.92 - o @ [.333, .333, .334]) / .59, 0, 1) * 亮柱; 芯 = 里 & (np.abs(d + w * .12) <= w * .22)
         灰 = 0.
         for n_ in (0, 1): mx, my = np.mod(X - np.floor(秒 * (.3 + .4 * n_) + 1.5 * np.sin(秒 * .35 + n_ * 2)) + 71 * n_, 289), np.mod(Y + np.floor(秒 * (.7 + .8 * n_)) + 71 * n_, 289); 粒 = (np.sin(mx * 12.9898 + my * 78.233) * 43758.5453) % 1; 灰 = 灰 + (粒 >= .993) * ss(.1, .7, np.sin(秒 * .8 + 粒 * 9173 % 1 * 6.283))
         o = o + (里 * 淡 * 灰)[..., None] * 柱光 * np.array([.18, .14, .09])
         o = o + (里 * 淡)[..., None] * 柱光 * (np.array([.19, .145, .09]) + 芯[..., None] * np.array([.10, .075, .04]) + 物[..., None] * np.array([.16, .13, .09]))
+        for l, u, y, 进 in 断 or []: 顶 = (里 & (进 < 3) & (Y == y) & (X >= l) & (X < u))[..., None] * .8 * 亮柱; o = o * (1 - 顶) + 柱光 * np.array([.97, .85, .60]) * 顶
         if 斑 > 0:
-            e = ((X - bx) / 斑) ** 2 + ((Y - by - .5) / 2.9) ** 2 + 毛 * .035; f = (e < 1) & (Y <= by + 1); s = np.array([.62, .50, .36]) + np.array([.38, .50, .64]) * 亮; o = np.where((f & (e < .38))[..., None], np.array([.97, .91, .74]) * 柱光 * s, np.where(f[..., None], np.array([.91, .73, .41]) * 柱光 * s, o))
+            e = ((X - bx) / 斑) ** 2 + ((Y - by - .5) / 2.9) ** 2 + 毛 * .035; f = (e < 1) & (Y <= by + 1) & (过 > 0); s = np.array([.62, .50, .36]) + np.array([.38, .50, .64]) * 亮; 几 = np.minimum(过 * 1.5, 1)[..., None]; 亮色 = np.where((e < .38)[..., None], np.array([.97, .91, .74]), np.array([.91, .73, .41])) * 柱光 * s; o = np.where(f[..., None], o * (1 - 几) + 亮色 * 几, o)
     return np.clip(o, 0, 1)
 def 混(b, 段):
     if not b: return None
     k = 光[段]['几成']; f = lambda u, v: [f(p, q) for p, q in zip(u, v)] if isinstance(u, list) else u + (v - u) * k
     return b[段] if 段 in b else f(b['noon'], b['evening'])
 def 束在(n, 段): return 混(T[n].get('束'), 段) or []
-def 挪斑(a, 底, 滑):
+def 挪斑(a, 底, 滑, 断=None):
     """地上的光斑挪着画，和 sun_room.gdshader 的 slip 一样"""
     o = 底.copy(); dx, k, c = 滑 or (0, 1, 0); H, W = 底.shape[:2]; X = np.arange(W); u = np.floor((X - c) / k + c - dx + .5).astype(int); 行 = (u >= 0) & (u < W); u = np.clip(u, 0, W - 1)
-    m = (底[:, u, 3] == 240) & 行[None] & ((底[..., 3] == 255) | (底[..., 3] == 240)); o[m] = a[:, u][m]; return o
+    m = (底[:, u, 3] == 240) & 行[None] & ((底[..., 3] == 255) | (底[..., 3] == 240)); m &= ~底下(断, X[None], np.arange(H)[:, None]); o[m] = a[:, u][m]; return o
 def 块在(n): return 0, 0
 def 量(n, 室内=None, 晚灯=None):
     L = lambda v: v.astype(float) @ [.299, .587, .114]; z = [屋(n, t, 室内, 晚灯) for t in ('morning', 'noon', 'evening')]; a = z[1].any(-1); l = [L(v)[a] for v in z]

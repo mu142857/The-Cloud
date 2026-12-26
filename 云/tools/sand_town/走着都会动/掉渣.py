@@ -26,11 +26,16 @@ def 堆(名, b, prop, 右):
        台('窖水路坡', 'sand_qu_x2', [(560, 402), (760, 260)], 陶), 台('窖水路的碎石', 'sand_qu_x2', [(20, 420), (90, 417)], 陶),
        台('姥姥家西梯', 'sand_lg_yao', [(180, 860), (330, 720)], 水, '滴'), dict(kind='抖', name='水草堆', x0=6690, x1=6718, y=-1428, foot=-1415, ink=水),
        dict(kind='漏水', name='街底下的断水管', x0=421, x1=422, y=432, foot=509, ink=['f0d8c4', 'b08c7c', '6e4a44']),
-       dict(kind='飘', name='岩缝那线光', x0=6766, x1=6676, y=-820, foot=-795, ink=['a8905c', '8a7444'])]      # 一线光里慢慢飘的灰，从 (x0, y) 到 (x1, foot)
+       dict(kind='掉灰', name='东崖二台的台沿', x0=7886, x1=7898, y=-2884, foot=-2700, ink=['7e5a32', '5a402c', '463020']),      # 石台底下隔几秒掉一小撮，不用人碰
+       dict(kind='掉灰', name='东坡底下缺了的砖', x0=9522, x1=9552, y=928, foot=967, ink=['a8755c', '8a5a48', '6b4032']),      # 台阶侧面砖塌了一角，隔几秒掉一小撮
+       dict(kind='掉灰', name='东坡中台斜木板底下', x0=9566, x1=9592, y=694, foot=728, ink=['a8835c', '6b4a34', '4a3226']),      # 早上这一带没人
+       dict(kind='飘', name='岩缝那线光', x0=6769, x1=6740, to=dict(morning=6698, noon=6740, afternoon=6713, evening=6672), y=-823, foot=-793, ink=['a8905c', '8a7444'])]      # 一线光里慢慢飘的灰，从 (x0, y) 到 (x1, foot)；to = 四个时段各落在哪一列
+# 暗渠漏沙的坡脚：踩出印、带起一小股沙、沙沙响，underfoot.gd 读；hiss = 落沙声从哪儿来、多近最响、多远听不见，grit.gd 放
+漏沙 = [dict(name='暗渠漏沙', x0=3585, x1=3680, y=-1172, kind='沙', ink='b8764e', lit=.3, hiss=dict(x=3633, y=-1190, near=30, far=230, db=-21))]
 def 盘影():
     """旧铜盘的盘面一行一行从第几格到第几格（照 最不像壁纸/第二轮.py 的 铜盘() 那个斜椭圆，只要里头，盘沿不算）。她走过去，影子只落在这里头"""
     h, w = 62, 47; Y, X = np.mgrid[0:h, 0:w]; c, d = np.cos(-.32), np.sin(-.32); a, b = X - 21, Y - 19; m = np.hypot((a * c + b * d) / 13.5, (-a * d + b * c) / 19.5) < np.where(b > 0, .81, .74); ys = np.flatnonzero(m.any(1))
     return dict(name='旧铜盘', at=[1986, -1191 + int(ys[0])], wide=w, rows=[[int(np.flatnonzero(m[y])[0]), int(np.flatnonzero(m[y])[-1]) + 1] for y in ys], over=['cliff', 2], foot=61 - int(ys[0]), aside=36, high=.93, tilt=.2)
 if __name__ == '__main__':
-    O.mkdir(parents=True, exist_ok=True); (O / 'grit.json').write_text(json.dumps({'_comment': '云/tools/sand_town/走着都会动/掉渣.py 写的，别手改。scripts/grit.gd 读', 'edge': ['b89a76', '8d7458', '54402f'], 'spots': 地方, 'shades': [盘影()]}, ensure_ascii=False)); 
+    O.mkdir(parents=True, exist_ok=True); (O / 'grit.json').write_text(json.dumps({'_comment': '云/tools/sand_town/走着都会动/掉渣.py 写的，别手改。scripts/grit.gd 读', 'edge': ['b89a76', '8d7458', '54402f'], 'spots': 地方, 'sand': 漏沙, 'shades': [盘影()]}, ensure_ascii=False)); 
     for d in 地方: t = d.get('tops', []); print(d['kind'], d['name'], d['x0'], len(t), '级' if t else '', sum(a != b for a, b in zip(t, t[1:])), '最大一跳', max([abs(a - b) for a, b in zip(t, t[1:])] or [0]))

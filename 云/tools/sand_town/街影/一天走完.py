@@ -2,7 +2,7 @@
 在 cloud_steam 下：python3 -B ../云/tools/sand_town/街影/一天走完.py 拍 夹 号…     每屏出 号.gif、号.png（十二格 4 列）
                    python3 -B …/一天走完.py 量 夹 号…      每趟再拍 8 步，报哪一块不跟着天光走：差 = 比天光快几成（负的 = 慢）
 八屏在 屏 里。"""
-import sys, json; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; A = sys.argv[1:]; sys.argv = ['x']; sys.path[:0] = [str(H), str(H.parent / '把关')]
+import sys, json, re; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; A = sys.argv[1:]; sys.argv = ['x']; sys.path[:0] = [str(H), str(H.parent / '把关')]
 import numpy as np; from PIL import Image; import 换段 as Z
 屏 = {'镇_瓦匠家': (1000, 400), '镇_通铺': (1600, 400), '镇_银行': (620, 180), '集_敲鼓家': (7900, 276), '集_菜铺灯笼棚': (8800, 295), '桥_药铺边': (7980, 608), '沟_葱家外': ('沟', 7760, -2429), '屋_瓦匠家': ('屋', 'sand_huaishu/yan')}
 段 = ('morning', 'noon', 'afternoon', 'evening'); 格 = [(0, 0), (0, .33), (0, .67), (1, 0), (1, .33), (1, .67), (2, 0), (2, .2), (2, .4), (2, .6), (2, .8), (2, 1.)]      # 第几趟、走了几成时间
@@ -18,6 +18,8 @@ def 屋里(n, 甲, 乙, t):
         if v: p, q = (_R.混({k: w for k, w in v.items() if k != '混'}, s) for s in (甲, 乙)); v['混'] = Z.混(p, q, K)
     return _R.屋(n, '混')
 _窗 = {}; 屋们 = json.loads(Path('data/sun/taowa.json').read_text())['屋']; 屋色 = json.loads(Path('data/sun.json').read_text())['屋']
+档 = float(re.search(r'k = floor\(k \* ([\d.]+)', Path('scripts/sun_window.gdshader').read_text())[1])      # 玻璃分几档亮
+外 = float(re.search(r'floor\(spill\(p - pad\) \* ([\d.]+)', Path('scripts/sun_window.gdshader').read_text())[1])      # 窗外那圈光分几档
 def 窗光(o, x, y, 夜):
     """街上看见的窗：玻璃和窗外那圈光，和 sun_window.gdshader 一样（town_map.py 没画）。没写「亮窗」就是改之前的样子"""
     if 夜 <= 0: return o
@@ -32,7 +34,7 @@ def 窗光(o, x, y, 夜):
         Y, X = np.mgrid[:H, :W].astype(float); 开 = lambda f: np.clip((夜 - f) * 9, 0, 1); k = 开(.25 + .6 * a[..., 0]); g = np.full((H, W), np.clip((夜 - .45) * 2.5, 0, 1))
         if h.get('亮窗'):
             d = np.stack([(X - 30 - q[0]) ** 2 + (Y - 30 - q[1]) ** 2 for q in h['亮窗']]); z = np.array([0. if q[3] else 开(q[2]) for q in h['亮窗']]); k = z[d.argmin(0)]; m = 1 / ((d / 576) ** 2 + .001); g = (m * np.array([开(q[2]) for q in h['亮窗']])[:, None, None]).sum(0) / m.sum(0)
-        玻 = a[..., :1] > 0; k = np.floor(k * 4 + .5)[..., None] / 4 * 玻; c = np.array(屋色['玻璃']) * np.clip(.84 + w * .6, 0, 1.12) * (1 + (np.array([.74, .55, .42]) - 1) * a[..., 1:2]) * k + np.array(屋色['窗外']) * a[..., 1:2] * np.floor(g * 10 + .5)[..., None] / 10 * ~玻
+        玻 = a[..., :1] > 0; k = np.floor(k * 档 + .5)[..., None] / 档 * 玻; c = np.array(屋色['玻璃']) * np.clip(.84 + w * .6, 0, 1.12) * (1 + (np.array([.74, .55, .42]) - 1) * a[..., 1:2]) * k + np.array(屋色['窗外']) * a[..., 1:2] * np.floor(g * 外 + .5)[..., None] / 外 * ~玻
         s = np.s_[max(-v, 0):min(270 - v, H), max(-u, 0):min(480 - u, W)]; t = np.s_[max(v, 0):min(v + H, 270), max(u, 0):min(u + W, 480)]; o[t] = np.minimum(c[s] + o[t] * (1 - k[s]), 255)
     return o.astype(np.uint8)
 余 = .4 if 'const EMBER' in Path('scripts/morning.gd').read_text() else 0.      # 早上过了火还没收，光留几成

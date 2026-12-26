@@ -35,10 +35,11 @@ def softface(s, X, Y, b, e, mouth=0):
 def feelers(s, L, k=0):
     """软身子边上那圈须，长长短短"""
     for i, (x, y, dx, dy) in enumerate(L): s.lb(f'{x},{y},1.1 {x+dx*.6},{y+dy*.4+.4},.9 {x+dx+k*(i%2)},{y+dy},.7', SOF[2:] if i % 2 else SOF[1:5], 1)
-def wicker(s, x, y, w=5.4, h=6.4):
+RIMW = kr(76, .050, [.65], 8)[0]      # 篮沿亮半档：递篮子、正面抱着的时候用，跟手分开
+def wicker(s, x, y, w=5.4, h=6.4, rim=None):
     """菜篮：口沿一圈粗的，编的纹一道压一道；冒着菜叶"""
     [v(s, z, R, 2, light=UP, sh=LF2[0]) for z, R in ((f'{x-4.6},{y+1} {x-5},{y-3} {x-2.4},{y-4.4} {x},{y-1} {x-.6},{y+1}', LF2), (f'{x-1},{y+1} {x-.4},{y-3.4} {x+2.6},{y-3.6} {x+5},{y-1} {x+4.4},{y+1}', LF3))]; s.line(None, f'{x-3.4},{y-2.6} {x-2},{y}', LF2[4]); s.line(None, f'{x+1.6},{y-2.6} {x+1.8},{y}', LF3[4])
-    m = v(s, f'{x-w},{y+.4} {x+w},{y} {x+w*.94},{y+h*.6} {x+w*.6},{y+h} {x-w*.56},{y+h} {x-w*.92},{y+h*.6}', WIC, 4, light=UP); s.line(m, f'{x-w},{y+2.4} {x},{y+3} {x+w},{y+2.2}', WIC[1]); s.line(m, f'{x-w*.8},{y+4.6} {x},{y+5} {x+w*.8},{y+4.4}', WIC[1]); [s.line(m, f'{x+i},{y+2} {x+i*.8},{y+h}', WIC[0]) for i in (-2.6, 1, 3.4)]; s.line(s.a, f'{x-w},{y+.6} {x},{y+1} {x+w},{y+.4}', WIC[4])
+    m = v(s, f'{x-w},{y+.4} {x+w},{y} {x+w*.94},{y+h*.6} {x+w*.6},{y+h} {x-w*.56},{y+h} {x-w*.92},{y+h*.6}', WIC, 4, light=UP); s.line(m, f'{x-w},{y+2.4} {x},{y+3} {x+w},{y+2.2}', WIC[1]); s.line(m, f'{x-w*.8},{y+4.6} {x},{y+5} {x+w*.8},{y+4.4}', WIC[1]); [s.line(m, f'{x+i},{y+2} {x+i*.8},{y+h}', WIC[0]) for i in (-2.6, 1, 3.4)]; s.line(s.a, f'{x-w},{y+.6} {x},{y+1} {x+w},{y+.4}', rim or WIC[4])
 def bei(s):
     b = s.p['bk']; d = s.p.get('do') or 0; X, h = gait(s, 30, .5, 2.6); shin(s, 30.6, 56, X, h, SOF[:4], SHC[0], 2); X, h = gait(s, 39.6, 0, 2.6); shin(s, 39.6, 56, X, h, SOF[:5], SHC[0], 2.1); g = {0: 0, 1: 11, 2: -5}[d]
     hg = s.p.get('hg', {}); g = hg.get('g', g)                                                        # hg = 讨价还价那几格：壳合多少、篮子递到哪（huang.py）
@@ -49,9 +50,9 @@ def bei(s):
     if d != 1: x, y = s.at(48.8-b*2.4, 43.6); softface(s, x, y, b, s.p['e'], hg.get('m', 2 if d == 2 else 1 if s.p['arm'] == 3 else 0))
     else: x, y = s.at(49.6, 45); softface(s, x, y, 0, '-')
     valve(s, g); feelers(s, [(41.6, 45.6, 2.4, .8), (40, 50, 2.6, 1.2)] if d != 1 else [(48, 40, 2.6, .8), (45, 50, 2.8, 1)], sw(s, .8))
-    x, y = s.at(52.4+sw(s, .8), 53.6); x += hg.get('b', (0, 0))[0]; y += hg.get('b', (0, 0))[1]; a, c = s.at(44, 52); s.line(None, f'{x-4},{y} {x-2.6},{y-4.6} {x+1.6},{y-5} {x+4},{y}', WIC[1]); wicker(s, x, y)
+    x, y = s.at(52.4+sw(s, .8), 53.6); x += hg.get('b', (0, 0))[0]; y += hg.get('b', (0, 0))[1]; a, c = s.at(44, 52); s.line(None, f'{x-4},{y} {x-2.6},{y-4.6} {x+1.6},{y-5} {x+4},{y}', WIC[1]); wicker(s, x, y, rim=RIMW if hg else None)
     if s.p['arm'] == 0: sleeve(s, 42, 52.6, SOF, to=(x-1.6, y-3.8), sh=SHC[0])
-    else: lm(s, f'{a},{c+1},1.6 {(a+x)/2-1},{c+2},1.4 {x-2},{y-4},1.1', SOF[:4], 2, sh=SHC[0]); sleeve(s, 42, 50.4, SOF, sh=SHC[0])
+    else: lm(s, f'{a},{c+1},1.6 {(a+x)/2-1},{c+2},1.4 {x-2},{y-4},1.1', SOF[:4], 2, sh=SHC[0]); sleeve(s, 42, 50.4, SOF[:5] if hg else SOF, sh=SHC[0])
 def bei_h(s, k):
     if k == 0:
         shin(s, 31, 57.6, 30, 0, SOF[:4], SHC[0], 2); shin(s, 39.6, 57.6, 40, 0, SOF[:5], SHC[0], 2.1); s.b('35,60.6! 41,49 47,38 53,36 57,41 57,48 51,56 45,60.4!', SHC[:5], 8); s.b('37,59 43,47 49,39.4 53.6,40 54.6,46 50,54 43,59', [SHC[0]]*2, 6); s.b('38,58 42,48 48,44 53,48 53,55 48,59.4', SOF[:4], 5); x, y = s.at(50, 47); softface(s, x, y, 0, 'O'); valve(s, 13, 0, 2.4, .96); x, y = s.at(56, 55.6); wicker(s, x, y); return
@@ -134,12 +135,12 @@ def plate(s, x, y, a, l, w, R, sh):
     m = v(s, ' '.join((f(-l*.5, -w*.6), f(l*.1, -w), f(l*.62, -w*.6), f(l, 0)+'!', f(l*.62, w*.6), f(l*.1, w), f(-l*.5, w*.6))), R, 3, light=UP, sh=sh, clean=2); s.line(m, f'{f(l*.2, -w)} {f(l*.7, -w*.5)} {f(l, 0)} {f(l*.7, w*.5)} {f(l*.2, w)}', R[1]); s.line(m, f'{f(-l*.1, -w*.1)} {f(l*.4, 0)}', R[-1])
 SPN = [(43, 33.4), (37.4, 33.4), (32.6, 36.8), (30, 42), (29.2, 47.6)]
 TAIL = [(30, 52.6, 4.8), (24.6, 56.8, 4.4), (18, 57, 3.7), (12.8, 52.6, 3), (11.8, 46.4, 2.4), (15, 42, 1.9), (18.8, 43.4, 1.5), (18.6, 46.6, 1)]         # 第 3 轮改的：尾巴不拖地了，往后翘起来打个卷
-def scales(s, S_):
+def scales(s, S_, fl=0):
     """背脊上一排大鳞，一片一片看得清；底下的并成两大块暗的，只在压着的地方留一道缝"""
     for z, R in (('26.6,53 26.8,47 31,44.6 37,47 38.6,51.6 35,55 29,55.6', SCB[:3]), ('28,49 28.4,42 32,38.6 39,38 42,42.6 40,48.6 33,50', SCB[:5])):
         m = s.b(z, R, 6, sh=SCB[0]); q = [k.split(',') for k in z.split()]; s.ln(m, ' '.join(f'{float(x)-1},{float(y)-1.4}' for x, y in q[4:]), R[0])
     for i in range(len(S_)-1, -1, -1):
-        x, y = S_[i]; u = np.array(S_[min(i+1, len(S_)-1)])-np.array(S_[max(i-1, 0)]); a = np.degrees(np.arctan2(u[1], u[0])); u = u/np.hypot(*u); p = np.array([u[1], -u[0]]); X, Y = s.at(x+p[0]*1.2, y+p[1]*1.2); plate(s, X, Y, a+2, 7.4, 4.6-.3*i, SCA[max(0, 1-i//3):6-i//2], SCB[0])
+        x, y = S_[i]; u = np.array(S_[min(i+1, len(S_)-1)])-np.array(S_[max(i-1, 0)]); a = np.degrees(np.arctan2(u[1], u[0])); u = u/np.hypot(*u); p = np.array([u[1], -u[0]]); X, Y = s.at(x+p[0]*(1.2+fl*2.4), y+p[1]*(1.2+fl*2.4)); plate(s, X, Y, a+2+fl*(58+10*(i % 2)), 7.4+fl*2.6, 4.6-.3*i, SCA[max(0, 1-i//3):6-i//2], SCB[0])
 def curl(s, r):
     T = [(*s.at(x+r*(56-y)*.09, y), w) for x, y, w in TAIL]; f = lambda t: tuple(np.interp(t, range(len(T)), [q[k] for q in T]) for k in range(3))
     lm(s, ' '.join(f'{x:.2f},{y:.2f},{w}' for x, y, w in T), SCB[:5], 4)
@@ -156,17 +157,25 @@ def panhead(s, X, Y, b, e, g=0, tg=0):
     v(s, q('-6,3 -5.6,-3 -2,-5.6 2,-4.6 3,-1 0,4 -4,5'), SCB[:5], 4, light=UP, sh=SCB[0]); h = v(s, q('-4,3.8 -3.6,-2 0,-4.4 4,-3.2 8,0 11.6,2.4 12.4,4 10.6,5 6.4,5.4 1.4,6.2'), PNF, 5, light=UP, sh=SCB[0], bias=.05); s.line(h, q('3,-2.4 7,.2 11,2.8'), PNF[5]); s.cut(h, q('3.6,-1.4 6.6,.2 9,2 6,2.6 4,1.6'), PNF[4]); s.line(h, q('3,4.6 7,4.2 10.8,4.4'), PAN[0]); s.cut(h, q('-3.4,3 1,3.6 2,5.8 -3,5'), PNF[1]); s.cut(h, q('-.4,2.4 2.4,2.2 2,4 0,4'), PAN[3]); s.cut(h, q('-3.2,-.6 -1.4,-1.6 -.8,.8 -2.6,1.8'), PAN[1]); p = pt(q('11.6,3.2')); s.px(int(round(p[0]))-(f < 0), int(round(p[1])), 'ab', {'a': PAN[0], 'b': PAN[0]}); p = pt(q('2,.2')); lk(s, p[0]-.5, p[1]-1, e, PNF[2], PNF[1])
     x, y = pt(q('-.6,-4.4')); strawhat(s, x, y, f, g+4)
 def claw(s, H, R=None): [s.line(None, f'{H[0]+1.4},{H[1]+i} {H[0]+3.4},{H[1]+i+1.4}', SCB[0]) for i in (-1, .8)]
+def tally(s, H, n):
+    """竖着爪子比数：n 根长的伸直，别的蜷着"""
+    v(s, f'{H[0]-1.8},{H[1]+1} {H[0]-1.6},{H[1]-1.8} {H[0]+1.6},{H[1]-2} {H[0]+2.4},{H[1]} {H[0]+1},{H[1]+1.8}', PAN[2:], 2, light=UP, sh=PAN[0])
+    for i in range(3):
+        x = H[0]-1.6+i*1.9; L = 5.4-abs(i-1)*.6 if i < n else 0
+        if L: s.lb0 = lm(s, f'{x},{H[1]-1.4},.9 {x+.5+i*.5},{H[1]-1.4-L*.6},.8 {x+1.4+i*.6},{H[1]-1.4-L},.6', SCB[1:4], 1)
+        else: s.px(int(round(x+1)), int(round(H[1]-1)), 'a/a', {'a': SCB[1]})
 def lin(s):
     b = s.p['bk']; d = s.p.get('do') or 0; r = sw(s, 1.)
+    hg = s.p.get('hg', {}); r = r+hg.get('t', 0)                                                    # hg = 讨价还价：fl 背上的鳞炸开几成，t 尾巴甩，n 伸几根爪子，h 手，tl 头仰
     curl(s, r); s.b('32,36 39,33.6 41,42 40,52 36,56.6 30,56 28,48', SCB[:2], 8); X, h = gait(s, 31, .5); leg18(s, 33.4, 51.4, X, h, PAN[:4], SCB[0])
     m = s.b('36,32.6 42,32 45.6,36 47.4,42 48.2,48 46.6,53.6 42,56.4 35,56.4 31,53 31.4,44', PAN, 8, bias=.03); s.ct(m, '40.6,36 44,36.6 46.6,43 46.8,49.6 43,50.4 41,44', PNF[2]); s.ct(m, '42.6,40.6 45,41.4 46.4,46.6 44.4,48 43,45', PNF[3]); [s.ln(m, z, PAN[2]) for z in ('41,42.4 44,43.4 46.8,42.4', '41,46.4 44.4,47.6 47.6,46.6')]
-    scales(s, SPN)
+    scales(s, SPN, hg.get('fl', 0))
     # 腰上缠一条旧布：肚子把布顶出一道亮棱，一头掖着，一头垂到膝盖
     X, h = gait(s, 40, 0); leg18(s, 39.4, 55.4, X, h, PAN, SCB[0])
     k = s.b('26.4,48.6 31,50.8 37,51.6 43,51 48.2,48 48.6,52 45,55.4 38,56.4 31,55.2 26.4,52.6', SSH, 4, sh=SCB[0]); s.ln(k, '27.4,49.8 32,51.8 38,52.8 44,52 47.8,50', SSH[4]); s.ln(k, '28,52.4 33,54 39,54.8 45,53.6', SSH[1]); s.ln(k, '34,52.4 35.6,55', SSH[0])
     k = s.b(f'43,51.4 47,50 {48.2+r*.4},54 {47.6+r*.8},59.6! {45.6+r*.7},58 {43.8+r*.6},60! 43,56', SSH, 3, sh=SCB[0]); s.ln(k, f'44.6,52.4 44.8,56 {44.8+r*.5},58.6', SSH[1]); s.ln(k, f'46.4,51.6 47,55 {46.8+r*.5},57.6', SSH[4])
-    x, y = s.at(46.6-b*6, 29.6); panhead(s, x, y, b, s.p['e'], (6 if d else 0)+s.p.get('tilt', 0), {0: 0, 1: .6, 2: 2}[d])
-    A = s.p['arm']; a, c = s.at(46, 43.6); lm(s, f'{a-2},{c-1},1.7 {a+1.6},{c+3},1.5 {a+5},{c+1.4},1.2', PAN[:3], 2); H = s.p['limb'](s) if s.p.get('limb') else sleeve(s, 39.6, 41.6, PAN, to=s.p.get('to') or ((a+4, c+2.6) if A == 0 and s.p['ph'] is None else None), sh=PAN[0], w=2.4); s.p['fing'](s, H) if s.p.get('fing') else claw(s, H); x, y = s.at(39, 40.4); plate(s, x, y, 74, 4.6, 3, SCA, PAN[0])
+    x, y = s.at(46.6-b*6, 29.6); panhead(s, x, y, b, s.p['e'], (6 if d else 0)+s.p.get('tilt', 0)+hg.get('tl', 0), {0: 0, 1: .6, 2: 2}[d])
+    A = s.p['arm']; a, c = s.at(46, 43.6); lm(s, f'{a-2},{c-1},1.7 {a+1.6},{c+3},1.5 {a+5},{c+1.4},1.2', PAN[:3], 2); H = s.p['limb'](s) if s.p.get('limb') else sleeve(s, 39.6, 41.6, PAN, to=s.p.get('to') or ((a+hg['h'][0], c+hg['h'][1]) if 'h' in hg else None) or ((a+4, c+2.6) if A == 0 and s.p['ph'] is None else None), sh=PAN[0], w=2.4); s.p['fing'](s, H) if s.p.get('fing') else tally(s, H, hg['n']) if 'n' in hg else claw(s, H); x, y = s.at(39, 40.4); plate(s, x, y, 74, 4.6, 3, SCA, PAN[0])
 
 ST5 = {'bei': ('sand_crowd_02', bei, bei_h, 1), 'mo': ('sand_crowd_03', mo, mo_h, 2), 'gui': ('sand_crowd_06', gui, gui_h, 5), 'lin': ('sand_crowd_18', lin, None, 17)}
 P.ALLN.clear(); P.ALLN.update({k: q[0] for k, q in ST5.items()}); P.STREET.clear(); P.STREET.update(ST5); P.NM.clear(); P.NM.update(bei='路人02', mo='路人03', gui='路人06', lin='路人18'); P.MORE.clear(); P.MORE.update({k: 2 for k in ST5}); P.OKAY.clear(); P.DO.clear()

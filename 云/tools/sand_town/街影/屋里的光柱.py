@@ -46,6 +46,7 @@ def 坯(): a = 磨.压里('pi', A['pi']()[0]['室内']); return a if 关 else �
 # 地上的光斑：框（屋子自己图里的坐标，左 上 右 下）、多亮才算
 斑 = {'sand_ji_x3/bie': ((40, 107, 84, 118), 120), 'sand_ji_x2/xin': ((30, 110, 90, 124), 110), 'sand_yaopo/pu': ((34, 146, 175, 150), 100), 'sand_ji_s4/cai': ((60, 102, 114, 109), 95), 'sand_qu_s3/xie': ((80, 118, 130, 132), 95), 'sand_huaishu/liang': ((108, 216, 178, 228), 150), 'sand_huaishu/yan': ((94, 137, 126, 140), 150)}
 夹 = {'sand_qu_s2/gang': '茶铺_gang'}
+洞 = {'sand_ji_s3/zhan': ((79, 88, 98, 116), (60, 92, 73, 109))}      # 画里本来就没有光柱的，底图就是原图，只记下窗洞在哪（光柱不盖）；光从哪儿来写在 错开.py 的「束」
 裂 = [(1394, 196), (1390, 210), (1396, 226), (1389, 244), (1393, 262), (1387, 276)]      # 茶铺后墙那条裂缝，照 细_茶铺.py
 def 现在(n, 预):
     """游戏里现在那张。预 = 成品里换过、还没装的室内先叠上去（只叠变了的格子，拆出去会晃的那些不动）"""
@@ -81,8 +82,12 @@ def 无斑(n, q):
     return o, int(m.sum())
 def 出图(n, 预):
     q = 现在(n, 预)
+    if n in 洞:
+        q[..., 3] = np.where(q[..., 3] > 127, 255, 0)
+        for x0, y0, x1, y1 in 洞[n]: v = q[y0:y1, x0:x1, 3]; v[v > 0] = 245
+        return q, '原图'
     if n in 屋: o, 条, 变, 同 = 无柱(n, q); return o, f'光柱：变了 {变} 格，{同} 格和游戏里一样'
     o, k = 无斑(n, q); return o, f'光斑：{k} 格'
 if __name__ == '__main__':
     装 = '装' in sys.argv; 去 = 工程 / 'art/newlook/shafts' if 装 else 出; 去.mkdir(parents=True, exist_ok=True)
-    for n in [*屋, *斑]: o, 话 = 出图(n, not 装); Image.fromarray(o).save(去 / (n.replace('/', '_') + '.png')); print(n, 话)
+    for n in [*屋, *斑, *洞]: o, 话 = 出图(n, not 装); Image.fromarray(o).save(去 / (n.replace('/', '_') + '.png')); print(n, 话)

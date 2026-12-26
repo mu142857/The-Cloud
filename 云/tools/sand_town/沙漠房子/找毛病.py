@@ -1,5 +1,6 @@
 """读 推门走一遍.py --存 出的 npz，找「墙没在动、东西却变了」和「屋子外头的东西变了」的地方。她自己和整屏一起变暗的不算。
-python3 -B 找毛病.py 出夹/*.npz      每扇门打印最厉害的几块：什么时候、世界坐标、变了多少"""
+python3 -B 找毛病.py 出夹/*.npz      每扇门打印最厉害的几块：什么时候、世界坐标、变了多少
+python3 -B 找毛病.py --比 中午的夹 出夹/*.npz      只报中午同一拍、同一处没有的（早晚的灯、火、换了的人）。从右边来的镜头不一样，按 ±24 像素、±0.1 秒对"""
 import sys,json; import numpy as np
 from PIL import Image
 G=12
@@ -19,7 +20,23 @@ def 看(p,多=6):
             y,x=divmod(int(j),差.shape[1])
             if 差[y,x]>.16: 出.append((float(差[y,x]),i,u['名']+v['名'],round(v['t'],2),int(xs[x]),int(ys[y]),'屋里' if 内[y,x] else '屋外'))
     return 记,出
-if __name__=='__main__':
+if __name__=='__main__' and '--比' in sys.argv:
+    from pathlib import Path
+    i=sys.argv.index('--比'); 夹=Path(sys.argv[i+1]); 总=[]
+    for p in sys.argv[i+2:]:
+        名=Path(p).stem; 底=名.replace('_左',''); 底=底.rsplit('_',1)[0]+'_noon'
+        if not (夹/f'{底}.npz').exists(): print('没有中午那份',名); continue
+        记,出=看(p,40); _,中=看(夹/f'{底}.npz',80)
+        for d,i_,n,t,x,y,里 in 出:
+            旧=max([c[0] for c in 中 if abs(c[3]-t)<=.11 and abs(c[4]-x)<=24 and abs(c[5]-y)<=24],default=0.)
+            if d-旧>.16: 总.append((round(d-旧,2),round(d,2),名,记['名'],n,t,x,y,里))
+    总.sort(reverse=True); 见={}
+    for q in 总:
+        k=(q[2],q[6]//60,q[7]//60)
+        if k in 见: 见[k][1].append(q[5]); continue
+        见[k]=[q,[q[5]]]
+    for q,ts in 见.values(): print(*q[:5],'在',q[6:8],q[8],'第几秒',sorted(set(ts))[:8])
+elif __name__=='__main__':
     for p in sys.argv[1:]:
         记,出=看(p); print('##',记['名'],记['k'],'框',[round(v) for v in 记['框']]); 组={}
         for d,i,名,t,x,y,里 in 出: 组.setdefault((t,名,里),[]).append((round(d,2),x,y))

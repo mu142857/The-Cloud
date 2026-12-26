@@ -1,0 +1,9 @@
+{
+ "_说明": "整张换，同名同尺寸，轮廓没变，接着 两种地 那一版画的。不用_沟底 那张别装",
+ "换图": [
+  {
+   "图": "sand_yaopo/main.png",
+   "换掉": "art/newlook/areas/sand_yaopo/main.png"
+  }
+ ]
+}

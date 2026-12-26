@@ -20,7 +20,7 @@ def 束里(n, 段, X, Y):
     for ax, ay, bx, by, w0, w1, 亮, _ in (R.混(表[n].get('束'), 段) or []):
         vx, vy = bx - ax, by - ay; far = math.hypot(vx, vy)
         if far <= 1: continue
-        ux, uy = vx / far, vy / far; 横 = w0 < 0; t = ((X - ax) * ux + (Y - ay) * uy) / far if 横 else (Y - ay) / max(vy, 1); d = (Y - ay) * ux - (X - ax) * uy if 横 else X - (ax + vx * t); w = abs(w0) + (w1 - abs(w0)) * np.clip(t, 0, 1); o = np.maximum(o, (t >= 0) * (t <= 1.02 + 0.25 * (not 横)) * (abs(d) < w / 2) * abs(亮))
+        ux, uy = vx / far, vy / far; 横 = w0 < 0; t = ((X - ax) * ux + (Y - ay) * uy) / far if 横 else (Y - ay) / max(vy, 1); d = (Y - ay) * ux - (X - ax) * uy if 横 else X - (ax + vx * t); w = abs(w0) + (w1 - abs(w0)) * np.clip(t, 0, 1); o = np.maximum(o, (t >= 0) * (t <= 1.02 + 0.25 * (not 横)) * (abs(d) < w / 2) * abs(亮) * R.漏过((ax, ay, bx, by, w0, w1), 表[n].get('断'), X, Y))
     return o
 居民 = dict(跟墙=.48, 晚灯=(1.30, .93, .66), 半边=.42, 柱亮=.86, 柱色=(1.0, .88, .70))
 她 = dict(跟墙=0., 晚灯=(1.10, .94, .76), 半边=.30, 柱亮=1.0, 柱色=(1.0, .89, .70))                     # 她平常的颜色不动：不跟着墙暗，只在灯旁边、光柱里变

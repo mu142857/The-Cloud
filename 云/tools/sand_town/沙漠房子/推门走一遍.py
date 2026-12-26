@@ -61,18 +61,34 @@ if 改:
         _她(s,pose,high,wide)
     L.Go.step=步; L.Go.her=她
     from scipy import ndimage as _nd
+    # 墙上会晃的挂件（件.json 里写着 front@哪栋 的）：游戏里一栋的一批是一个节点，整批按正中那一点跟着墙走（area.gd 的 _build_hang、door.gd 的 mid）
+    import hang_rest as _HR; _停=_HR.still; _藏=[False]
+    def _批(key):
+        o=[]
+        for n,f in _HR.FOLDERS.items():
+            if n=='凉沟': continue
+            J=json.loads((f/'件.json').read_text()); t=[d for d in J['things'] if d.get('layer','')=='front@'+key]; r=[(*g['at'],g['at'][0]+g['cell'][2],g['at'][1]+g['cell'][3]) for d in t for g in d.get('bits',[])+([dict(at=d['side_at'],cell=d['side'])] if 'side_at' in d else [])]
+            if r: a=np.array(r); o.append(({d['name'] for d in t},((a[:,0].min()+a[:,2].max())/2-J['corner'][0],(a[:,1].min()+a[:,3].max())/2-J['corner'][1])))
+        return o
+    _批们={}
+    def _停着(name,x0,y0,w,h_,off=(),layer='main',also=()):
+        return _停(name,x0,y0,w,h_,(*off,*(_藏[0] or ())),layer,also)
+    _HR.still=_停着
     def 拍(cam):
         """墙前的人按自己正中那一点跟着墙走（door.gd 的 before、left），比墙先没一点"""
         h,q=D.此
         if h is None or q['open']<=L.NONE:
             L.HUSH[1]=0.; return L.shot_(cam)
-        def 要(w,v):
-            D._哪[0]=w; L.HUSH[1]=v
+        批=_批们.setdefault(h['key'],_批(h['key'])); 都={n for q_,_ in 批 for n in q_}
+        def 要(w,v,藏=None):
+            D._哪[0]=w; L.HUSH[1]=v; _藏[0]=都 if 藏 is None else 藏
             try: return np.array(L.shot_(cam)).astype(float)
-            finally: D._哪[0]=''
-        f=D.墙沿(q); 有,无=要('人',1.),要('无',0.); 差=np.abs(有-无).max(2)>0; 块,n=_nd.label(差,np.ones((3,3))); X,Y=cam[0]-h['at'][0],cam[1]-h['at'][1]; d=h['d']['hole']; 出_=无.copy()
+            finally: D._哪[0]=''; _藏[0]=False
+        几=lambda cx,cy: float(L.Y2.gone(np.float64(min(float(L.Y2.off(np.float64(cx-h['at'][0]),np.float64(cy-h['at'][1]),h['d']['hole'])/L.Y2.reach(h)),1.)),f))
+        f=D.墙沿(q); 有,无=要('人',1.),要('无',0.); 挂=sum(((要('无',0.,都-名)-无)*(1-几(*中)) for 名,中 in 批),0.) if q['open']<1 else 0.; 差=np.abs(有-无).max(2)>0; 块,n=_nd.label(差,np.ones((3,3))); X,Y=cam[0]-h['at'][0],cam[1]-h['at'][1]; d=h['d']['hole']; 出_=无.copy()
         for i,sl in enumerate(_nd.find_objects(块)):
             cy=(sl[0].start+sl[0].stop)/2+Y; cx=(sl[1].start+sl[1].stop)/2+X; g=1. if q['open']>=1 else (lambda 远:D.sm(max(远-.25,0.),远+.25,f))(min(float(L.Y2.off(np.float64(cx),np.float64(cy),d))/L.Y2.reach(h),1.)); m=块[sl]==i+1; 出_[sl][m]=(无[sl]+(有[sl]-无[sl])*g)[m]
+        出_=出_+挂
         if f<=0: return Image.fromarray(出_.round().clip(0,255).astype(np.uint8))
         g=L.Y2.gone(np.minimum(L.Y2.when(h,X,Y,480,270),1.),f)[...,None] if q['open']<1 else 1.; 全=要('全',1.)
         return Image.fromarray((出_+(全-有)*g).round().clip(0,255).astype(np.uint8))

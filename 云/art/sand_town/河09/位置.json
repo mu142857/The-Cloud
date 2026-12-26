@@ -1,0 +1,33 @@
+{
+ "_说明": "同名同尺寸换掉，位置和踩的高度都不动",
+ "换图": [
+  {
+   "图": "cliff.png",
+   "换掉": "art/newlook/areas/sand_ji_x4/cliff.png"
+  },
+  {
+   "图": "lower.png",
+   "换掉": "art/newlook/areas/sand_ji_x4/lower.png"
+  },
+  {
+   "图": "main.png",
+   "换掉": "art/newlook/areas/sand_ji_x4/main.png"
+  },
+  {
+   "图": "拆下来的木箱.png",
+   "换掉": "art/newlook/areas/sand_ji_x4/props/拆下来的木箱.png"
+  },
+  {
+   "图": "拆下来的铁桶.png",
+   "换掉": "art/newlook/areas/sand_ji_x4/props/拆下来的铁桶.png"
+  },
+  {
+   "图": "摊_船上拆的_收.png",
+   "换掉": "art/newlook/areas/sand_ji_x4/props/摊_船上拆的_收.png"
+  },
+  {
+   "图": "摊_船上拆的.png",
+   "换掉": "art/newlook/areas/sand_ji_x4/props/摊_船上拆的.png"
+  }
+ ]
+}

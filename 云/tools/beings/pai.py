@@ -336,7 +336,7 @@ def towel(s, T, w=0):
     m = v(s, T('37.4,30.4 39,27 43,29 48.6,26.6 50.6,29 48,32.6 42.6,34 38.6,33'), TW7, 3, light=UP, sh=GR7[0]); s.line(m, T('39.4,30.6 43.6,31.6 49,28.8'), TW7[1]); s.line(m, T('39.6,28.4 43,30 47.6,28.2'), TW7[4])
     m = v(s, T(f'42,31.6 47.4,31 {48+w*.5:.2f},36 {49.6+w:.2f},41.6! {47+w:.2f},40.8 {44.6+w:.2f},42.6! {42+w:.2f},41 {42.4+w*.5:.2f},36'), TW7, 3, light=UP, sh=GR7[0]); s.line(m, T(f'44,33 {44.4+w*.5:.2f},37 {43.8+w:.2f},41'), TW7[1]); s.line(m, T(f'46.4,33 {47+w*.6:.2f},38'), TW7[4]); s.line(m, T(f'{42.4+w*.8:.2f},39 {49+w*.8:.2f},38.8'), BL7[1])
 def niao(s):
-    b = s.p['bk']; I = lambda t: K._turn(t, K.sg(s, 2.1, 2.6, .5), 32, 41, 0, K.sk(s, .8, .7)) if s.p['ph'] is not None or 'swing' in s.p else t; hy = -2.*(1+np.cos((s.p['ph']-1.4)/4*2*np.pi))/2+.6 if s.p['ph'] is not None else K.sk(s, i=-.5); hx = K.sk(s, 2.6, 2.6)-1. if s.p['ph'] is not None else 0; d = s.p.get('do'); X, h = gait(s, 32, .5, 5); shank(s, 30, 41, 34 if d else X, h, SH7[:4], back=1)                # 小动作：金鸡独立，另一条腿慢慢收上来      # 长脖子的鸟走路：身子往下沉，头留在原来那么高，等脚踩实了再往前一送
+    b = s.p['bk']; I = lambda t: K._turn(t, K.sg(s, 2.1, 4., .5), 32, 41, 0, K.sk(s, .8, 1.)) if s.p['ph'] is not None or 'swing' in s.p else t; hy = -2.9*(1+np.cos((s.p['ph']-1.4)/4*2*np.pi))/2+.8 if s.p['ph'] is not None else K.sk(s, i=-.5); hx = K.sk(s, 2.6, 3.4)-1.4 if s.p['ph'] is not None else 0; d = s.p.get('do'); X, h = gait(s, 32, .5, 5); shank(s, 30, 41, 34 if d else X, h, SH7[:4], back=1)                # 小动作：金鸡独立，另一条腿慢慢收上来      # 长脖子的鸟走路：身子往下沉，头留在原来那么高，等脚踩实了再往前一送
     s.lb(f'42,33,4.4 47.6,{30+hy*.15:.2f},3.4 {48.6-b+hx*.1:.2f},{24.6+hy*.5:.2f},2.5 {46.6-b*2+hx*.45:.2f},{19.4+hy*.8:.2f},2.1 {48-b*3+hx:.2f},{14.6+hy:.2f},2.4', FC7[:5], 4); gourd(s, I); X = 49-b*6; x, y = s.at(X, 12.6); bird(s, x+hx, y+hy, s.p['e'], face_f(b)); towel(s, lambda t: s.W(I(t)), -K.sg(s, 2.8, 3., 1.))
     X, h = gait(s, 39, 0, 5); X, h = {1: (38, 5), 2: (36.6, 10)}.get(d, (X, h)); shank(s, 36, 42, X, h, SH7, GR7[0]); hand7(s, 40.4, 35.4, FC7[:5], GR7[0], 1.5, 'hang')
 def niao_h(s, k):
@@ -354,7 +354,7 @@ def grub(s, X, Y, e, f=1., tuck=0):
     """虫脸：脑门圆圆一大块接着光；眼睛坐在浅眼窝里；腮帮一左一右两团鼓着，中间夹着小嘴，嘴上两片小颚。下半张脸沉下去"""
     q = lambda t: ' '.join(','.join(['%.2f' % (X+float(z.rstrip('!').split(',')[0])*f), '%.2f' % (Y+float(z.rstrip('!').split(',')[1]))])+'!'*z.endswith('!') for z in t.split())
     if not tuck:
-        for a, w in ((-2.4, 0), (1.4, 1)): lm(s, q(f'{a},-4.6')+',1.4 '+q(f'{a-1.6},-8.6')+',.9 '+q(f'{a+.8},-11.4')+',.9', SHIN[1:4] if w else SHIN[:3], 2); x, y = parse(q(f'{a+1.4},-12'))[0][0]; s.px(int(round(x)), int(round(y)), 'ab/bb', {'a': BILL[3], 'b': BILL[1]})
+        for a, w in ((-2.4, 0), (1.4, 1)): u = (-1.8, 2.2)[w]; lm(s, q(f'{a},-4.6')+',1.3 '+q(f'{a+u*.2},-7.4')+',1 '+q(f'{a+u},-9.4')+',1', SHIN[1:4] if w else SHIN[:3], 2); x, y = parse(q(f'{a+u*1.4},-11'))[0][0]; s.px(int(round(x))-2, int(round(y))-1, '.bb./bbcc/bccc/.cc.', {'b': BILL[1], 'c': BILL[0]})      # 触角头是个小疙瘩，中间暗，刷了边光也不成白点
     h = v(s, q('-6,.6 -5.4,-3.8 -1.6,-6.2 3,-5.8 6.2,-2.8 6.8,1.4 4.8,5 0,6 -4.4,4.6'), GRUB, 6, light=UP, sh=QUILT[2][0])
     s.cut(h, q('-3.6,-3.4 -1,-5.6 2.4,-5.4 3.8,-4 1,-3.4 -2,-2.8'), GRUB[5]); s.cut(h, q('-5.8,2.6 -3,4 0,4.4 4,4.2 6.6,3 5,6.6 -1,7 -5.6,5'), GRUB[1]); e == '-' or s.cut(h, q('-2.8,-1.8 .6,-2.2 5.8,-1.8 5.6,.8 1,.4 -2.8,.8'), GRUB[2])      # 眼窝；闭着眼就不画，不然像墨镜
     for z, c in (('-4.8,1.2 -2.4,.8 -.4,2 -.8,3.8 -3,4.2 -4.6,3', 4), ('3,1.4 5.2,1 6.6,2.2 5.8,3.8 3.6,4', 4)): s.cut(h, q(z), GRUB[c])                               # 两团腮

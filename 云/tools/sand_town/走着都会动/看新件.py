@@ -24,6 +24,21 @@ for n, o, 晃 in 件:
     if not 晃: 固.append((染(im), o)); continue
     留, [(片, 在, 大, 数)] = g['strips'](n.split('/')[1], im); 动.append([染(留) if 留 else None, 染(片), 在, 大, 数, o, [[0., 0.] for _ in 数['bits']], [False] * 9, [0.] * 9])
 影 = json.loads((A / '走着都会动/grit.json').read_text())['shades'][0]; 暗 = np.array([.09, .02, .03]) * 255
+手 = {}
+def 扶(d, n, b, x, 脚, f):                                       # 照抄 sway.gd 的 _hold()
+    l = d[5][0] + d[2][0] + b['at'][0]; W_ = b['cell'][2]; p = d[6][n]; on = l <= x < l + W_; w = math.tau / (.65 * math.sqrt(W_ / 35))
+    if on:
+        u = (x - l) / W_; p[0] += (1 + 2.3 * math.sin(math.pi * u) - p[0]) * (1 - math.exp(-f * 30)); p[1] = 0.; 手[n] = 手[n] + (u - 手[n]) * (1 - math.exp(-f * 20)) if n in 手 else u
+    else:
+        if d[7][n]: p[1] = -2.6 * w
+        拉 = 0.
+        for k in (n - 1, n + 1):
+            if 0 <= k < len(d[4]['bits']) and d[7][k] and d[4]['bits'][k]['kind'] == '绳': 拉 = -min(max((d[6][k][0] - 1) / 1.5, 0), 1)
+        p[1] -= (w * w * (p[0] - 拉) + .36 * w * p[1]) * f; p[0] += p[1] * f
+        if n in 手: 手[n] += (.5 - 手[n]) * (1 - math.exp(-f * 6))
+        if 拉 == 0 and abs(p[0]) < .45 and abs(p[1]) < .45 * w: p[:] = [0., 0.]
+    if p == [0., 0.]: 手.pop(n, 0)
+    d[7][n] = on; d[8][n] = max(d[8][n], abs(p[0]))
 if 哪 == '蕨': _d = json.loads((A / '擦过去五/件.json').read_text())['things'][0]; _g = np.array(读(A / '擦过去五/图.png')); import hang_sim as HS; HS.ATLAS = _g; HS.TOWN_X = 0; host = HS.Host(); 蕨 = HS.MAKE['rooted'](_d, host)
 import emu as E; from gd2py import V2, L as GL
 她 = E.g['Body'](); 她.ground_x = 甲 - 300; 她.ground = GL([地(甲 - 300 + i) for i in range(乙 - 甲 + 700)]); 她.facing = 1; 她.put(V2(float(甲), 地(甲) - 1.)); x, vx, t, 走, f, F = float(甲), 0., 0., 0., 1 / 60, []; 程 = (乙 - 甲) / 150; 影k = 0.; 歪 = 0.
@@ -31,6 +46,7 @@ for i in range(int(60 * (程 * 2 + 5.6))):
     t += f; 向 = 1 if .4 < t < .4 + 程 else -1 if 程 + 3 < t < 2 * 程 + 3 else 0; vx += max(-9., min(9., 向 * 150 - vx)); x += vx * f; 脚 = 地(x); 她.facing = 向 or 她.facing; 她.walk(f, V2(x, 脚 - 1.), vx, 向, False); 走 += f
     for d in 动:
         for n, b in enumerate(d[4]['bits']):
+            if b['kind'] == '绳': 扶(d, n, b, x, 脚, f); continue
             绳, 软 = b['kind'] == '绳', b['kind'] in '布草'; w = math.tau / (b.get('period', d[4]['period']) * (.55 if 软 else .7)); 多 = 1.7 if 绳 else min(max(b['long'] * (.14 if 软 else .09), 1.5), 7. if 软 else 5.); 多 = min(多, b['cap'] / 1.5) if 'cap' in b else 多
             l, tt = d[5][0] + d[2][0] + b['at'][0], d[5][1] + d[2][1] + b['at'][1]; on = l < x + 9 and l + b['cell'][2] > x - 9 and tt < 脚 and tt + b['cell'][3] > 脚 - 62; p = d[6][n]
             if on and not d[7][n] and abs(vx) > 15: p[1] += 多 * w * min(max(abs(vx) / 150, .4), 1.3) * (1 if 绳 else math.copysign(1, vx))
@@ -55,10 +71,10 @@ for i in range(int(60 * (程 * 2 + 5.6))):
         if 留: im.alpha_composite(留, (o[0] - X, o[1] - Y))
         for b, p in zip(数['bits'], ps): b['kick'] = p[0]
         q = {**数, 'bits': [b for b in 数['bits'] if b['kind'] != '绳']}; q['bits'] and im.alpha_composite(g['pose'](片, 大, q, t + 20, o[0] + 在[0], None, 1.), (o[0] + 在[0] - X, o[1] + 在[1] - Y)); 纸 = np.array(片)
-        for b, p in zip(数['bits'], ps):
+        for n, (b, p) in enumerate(zip(数['bits'], ps)):
             if b['kind'] != '绳': continue
-            cx, cy, w, h = b['cell']
-            for c in range(w): col = Image.fromarray(纸[cy:cy + h, cx + c:cx + c + 1]); im.alpha_composite(col, (o[0] + 在[0] - X + b['at'][0] + c, o[1] + 在[1] - Y + b['at'][1] + round(math.sin(math.pi * (c + .5) / w) * p[0])))
+            cx, cy, w, h = b['cell']; hh = min(max(手.get(n, .5), .12), .88)
+            for c in range(w): col = Image.fromarray(纸[cy:cy + h, cx + c:cx + c + 1]); im.alpha_composite(col, (o[0] + 在[0] - X + b['at'][0] + c, o[1] + 在[1] - Y + b['at'][1] + math.floor(math.sin(math.pi / 2 * ((c + .5) / w / hh if (c + .5) / w < hh else (1 - (c + .5) / w) / (1 - hh))) * p[0] + .5)))
     if 哪 == '蕨':
         pa = HS.Paper(X, Y); a_, b_ = HS.Ops(), HS.Ops(); 蕨.paint(a_, b_); a_.play(pa); b_.play(pa); z = np.array(im); z[pa.ok, :3] = np.clip(pa.a[pa.ok][:, :3] * 比, 0, 255); im = Image.fromarray(z)
     o = E.frame(她, 走); im.alpha_composite(Image.fromarray(np.where(o[..., 3:] > 127, o, 0).astype(np.uint8)), (int(她.px) - 92 - X, int(她.py) - 100 - Y)); F.append(im)

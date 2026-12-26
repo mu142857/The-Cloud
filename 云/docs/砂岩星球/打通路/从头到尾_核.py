@@ -33,7 +33,8 @@ FIRST = [("zhenxi/飞船", "看 出飞船", 3, ""), ("zhenxi/车马店口", "推
  ("tukeng/坑里洞口", "抽断木头，土滑开", 18, "old_tunnel"), ("tukeng/坑壁梯脚", "敲湿墙，听见墙里有水", 12, "敲湿墙")]
 ROAD = [("ganji/沟底", "赶集路飞碟：看它钩牛、绑绳、桥底下拽；捡桥底下的罐子", 110, "gj_drone_down")]
 SCALE = [("ji_s1/水铺梯脚", "变成罐子排队，摸阿瓢的把手（或者拿罐子换）", 60, "排队的罐子"), ("ji_s1/水铺檐右", "装把手、拧开，大秤摔下来", 25, "ji_scale_gone")]
-TOWN = [("ji_s1/活板一", "掀活板", 8, "hatch"), ("ji_s2/糖铺门口", "碰果壳帽，偷一块糖", 50, "偷糖"), ("ji_s2/活板二", "躲西街飞碟，卖罐子的、卖布的各偷一回", 90, "偷罐子、偷布"),
+TOWN = [("ji_s1/活板一", "掀活板", 8, "hatch"), ("ji_s2/活板二", "躲西街飞碟，卖罐子的、卖布的各偷一回", 90, "偷罐子、偷布"), ("ji_s2/糖铺门口", "碰果壳帽，偷一块糖", 50, "偷糖"),      # 糖嫂晌午才出来，先去摊子
+
  ("ji_s3/鼓楼踏脚", "爬鼓楼，躲东街飞碟", 40, "上鼓楼"), ("ji_x3/下货台上", "拉绳结，粮包落下来", 8, "goods_lift"), ("ji_s4/粮行门口", "骑粮袋，躲粮行街飞碟", 45, "骑粮袋"),
  ("ji_s4/菜铺门口", "喷水那一下偷菜和瓜干", 40, "偷瓜干"), ("ji_x5/菜窖左", "墙洞里的手递腌菜", 15, "没人叫你去：手")]
 DOOR = [("ji_x2/窖水路口", "拔门闩，出来是暗渠", 12, "ji_cellar_open")]
@@ -54,18 +55,19 @@ CLERK = [(小职员, "问小职员怎么了", 10, "小职员丢了章")]
 GRAN = [(缸婆, "把铜铃给缸婆，换四串陶片", 8, "缸婆收铃")]
 SOUP = [("huaishu/面铺里", "跟蒸姨买一碗面", 10, "买面"), (咚伯, "端着热面送到，咚伯喝干，给一张通勤卡", 15, "一碗热面")]
 STAMP = [("ji_s1/活板一", "缩在大缸的棚子底下，跟到桌边解章", 60, "跟着大缸走")]
+SWEET = [("ji_s2/糖铺门口", "再偷一回糖", 60, "第二回偷糖")]      # 早上她在屋里，等跟完大缸、过了晌午再去
 GIVE = [(小职员, "把章还给小职员，他盖了一串", 12, "还章")]
 DUSK = [("huaishu/面铺门口", "看 傍晚收摊：凳子倒扣、缸盖上草盖、瓦坯收成一垛", 10, "收摊三样")]
 BED = [("ji_s3/赶集客栈二楼右", "睡一觉", 9, "睡")]
 甲 = FIRST + ROAD + SCALE + TOWN + DOOR + BOX + KID + CANAL + GULLY + LIFT + BELL + BED
 乙 = FIRST[:5] + [("qu_x1/渠尾", "渠尾涨水：一块一块赶石墩", 40, "渠尾涨水")] + CANAL + GULLY + LIFT + BELL + [("ji_s1/桥头岔", "从背后解开闸绳，大秤摔下来", 15, "ji_scale_gone")] + TOWN[:2] + TOWN[2:3] + TOWN[4:] + BED
 AGAIN = [("ji_s4/菜铺门口", "再偷一回卖菜的", 30, "第二回偷菜"), ("ji_x5/菜窖左", "放一样上去，手换一样给你", 12, "手换东西"), ("ji_s2/活板二", "再偷鼾叔、量哥，躲飞碟", 70, "第二回偷罐子、偷布"),
- ("ji_s2/糖铺门口", "再偷一回糖", 60, "第二回偷糖"), ("ji_s1/水铺梯脚", "再排一回队（要夹在满的前头）", 50, "第二回排队")]
+ ("ji_s1/水铺梯脚", "再排一回队（要夹在满的前头）", 50, "第二回排队")]
 POT = [("huaishu/拉坯铺里", "再拉一只坯；看见自己上回那只", 50, "第二只坯"), ("huaishu/粮水铺里", "再偷一回干粮", 30, "第二回偷干粮")]
 TREE = [("lg_yao/晾叶台左", "看 大树后头，两姐妹分葡萄（只有晌午）", 10, "没人叫你去：树后")]
 LIE = [("ji_s3/赶集客栈二楼右", "睡第二觉", 9, "再睡")]
-SECOND = ASK + AGAIN + CLERK + GRAN + STAMP + GIVE + POT + DUSK + SOUP + LIE      # 面放最后：鼓楼就在客栈旁边，送完就睡，不用空着手跑回来
-SECOND_乙 = ASK + AGAIN + DOOR + BOX_乙 + CLERK + GRAN + [FIRST[5], FIRST[6]] + ROAD + STAMP + GIVE + POT[:1] + DUSK + SOUP + LIE
+SECOND = ASK + AGAIN + CLERK + GRAN + STAMP + SWEET + GIVE + POT + DUSK + SOUP + LIE      # 面放最后：鼓楼就在客栈旁边，送完就睡，不用空着手跑回来
+SECOND_乙 = ASK + AGAIN + DOOR + BOX_乙 + CLERK + GRAN + [FIRST[5], FIRST[6]] + ROAD + STAMP + SWEET + GIVE + POT[:1] + DUSK + SOUP + LIE
 def run(plan, name, loud=True):
     t = 0.; have = {"qu_x1"} - {"qu_x1"}; here = "sand_zhenxi/飞船"; part = 0; idle = 0.; idle_from = "飞船"; seen = {}; rows = []; long = []; new = {}; late = []
     slept = 0; met = {}; S = {"step": 0, "from": 0., "turn": 0., "ok": 0., "big": 0}      # 光走到第几段、这一段从几秒算起、正在变就是变完那一秒、清掉那台以后几秒起肯走、清了几台
@@ -101,6 +103,7 @@ def run(plan, name, loud=True):
         if any("渠尾" in n or "短井脚" in n for n, _ in way) and "pump_gone" not in have and way[-1][1] > 1 and any("渠尾" in a[0] for a in way) and any("短井脚" in a[0] for a in way): new.setdefault("渠尾涨水（路过）", (t, part))
         t += go; idle += go
         see = what.startswith("看 "); day(t)
+        if "偷" in what and "糖" in what and PART[part] not in ("noon", "afternoon"): sys.exit(f"{name}：{int(t // 60)}:{int(t % 60):02d} {what}，可是{ZH[PART[part]]}糖嫂不在外头")
         if what.startswith("端"): idle = 0.
         if flags == "睡" and part < 3: t += DAY["补到傍晚"]["几秒"]; part = 3
         if flags in ("再睡", "收摊三样") and part < 3:                                          # 还没到傍晚：等

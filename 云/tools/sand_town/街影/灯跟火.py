@@ -63,3 +63,4 @@ for 名, h in 本['屋'].items():
 assert json.loads(字) == 本
 文 = '[\n' + ',\n'.join(json.dumps(q, ensure_ascii=False) for q in 件) + '\n]'
 for p, t in ((甲, 字), (乙, 文)): q = 出 / p; q.parent.mkdir(parents=True, exist_ok=True); q.write_text(t + ('\n' if Path(p).read_text().endswith('\n') else ''))
+import 错开; 错开.数(出)                                      # 同一屏里同一秒亮的窗再错开两秒左右

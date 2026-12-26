@@ -37,8 +37,8 @@ def stuck(n):
     fy, ny = (66-DROP[n]-k for k in HIGH[n//5]); px = EDGE-5; fs, ns = (46+sh(37), 38.), (31+sh(38), 38.5)
     dip = [15, 17, 18, 18, 16, 8, 9, 9, 9, 9, 17, 18, 19, 19, 18][n]                      # 胳膊肘往下坠多少：越压得近弯得越厉害
     fa = bez(fs, (fs[0]+(px-fs[0])*.35, max(fs[1], fy)+dip*.7), (px-6, fy+dip*.75), (px+1, fy+4)); ne = bez(ns, (ns[0]-8, ns[1]+13), (px-17, ny+4), (px, ny+4)) if low else bez(ns, (ns[0]-5, ns[1]+dip*.8), (px-15, min(ny+dip, 60-DROP[n])), (px, ny+4))
-    if high:                                                          # 肘往下坠，小臂立起来往斜上顶
-        fa = bez(fs, (fs[0]+7, fs[1]+9), (px-3, fy+17), (px+1, fy+4)); ne = bez(ns, (ns[0]-1, ns[1]+17), (px-10, ny+22), (px, ny+4))
+    if high:                                                          # 肘沉在胸口高，小臂立起来往上顶，别伸直斜举
+        fa = bez(fs, (fs[0]+8, fs[1]+6), (px-6, fy+24), (px, fy+4)); ne = bez(ns, (ns[0]+12, ns[1]+13), (px+3, ny+23), (px, ny+4))
     far = blank(); tube(far, fa, 2.7, 2.2, M.FAR_); lay(o, far); lay(o, U_(b)); lay(o, H_(f, 0)); lay(o, U_(c)); hat_ = H_(t, -8); lay(o, hat_)
     q = blank(); tube(q, fa, 2.6, 2.2, M.FAR_); q[:, :rnd(fs[0])+4] = 0; q[:rnd(fs[1])] = 0; lay(o, q); glove(o, P.PALM, px, fy-3, 1)
     tube(o, ne, 2.9, 2.2, M.NEAR); glove(o, P.PALM, px, ny-3); o = plug(lone(clean(o))); return o, (hat_[..., 3] > 127) & (o[..., 3] > 127)
@@ -50,7 +50,7 @@ def half():
     down = lambda q: tuple(np.roll(z, 3, 0) for z in q)                      # 蹲着的那格整个往下放三行
     return [pose(W1, low_=1, sl=.09, far=(P.PALM, 58, 30, (53, 48), (57, 42)), near=(FIST, 54, 41, (24, 49), (42, 54)), hx=1, hat=(.03, 0, 0), nod=1),
             down(pose(W1, low_=3, sl=.20, far=(P.PALM, 60, 42, (55, 45), (58, 50)), near=(FIST, 55, 50, (23, 50), (38, 59)), hx=2, hat=(.06, 0, 0), nod=1)),
-            pose(lambda f: gaze(f, 1, 0), low_=1, sl=.05, far=(P.PALM, 59, 24, (54, 46), (60, 38)), near=(FIST, 53, 33, (27, 53), (46, 53)), hx=1, hat=(.0, 0, 0)),
+            pose(lambda f: gaze(f, 1, 0), low_=1, sl=.05, far=(P.PALM, 59, 27, (53, 49), (62, 47)), near=(FIST, 53, 35, (36, 54), (55, 52)), hx=1, hat=(.0, 0, 0)),
             pose(lambda f: gaze(f, 1, 0), low_=3, sl=.05, far=(FIST, 53, 46, (52, 43), (55, 48)), near=(FIST, 36, 50, (22, 47), (26, 55)), hx=1, hat=(.02, 0, 0), nod=1)]
 if __name__ == "__main__":
     from PIL import Image

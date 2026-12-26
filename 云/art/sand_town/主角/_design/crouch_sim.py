@@ -14,8 +14,8 @@ def low(n, top=None, look_=None, arms=None, hands=None):
     """look_ 换脸、arms = (远处, 近处) 换胳膊、hands(o, 哪只) 换手：端碗放到脚边用（carry_sim.py），不给就是蹲着拽"""
     o = blank(); top = TOP[n] if top is None else top; hx = HX[n]; k = min(n, 3)/3; gx, gy = GRIP[n]; yy, xx = np.mgrid[:72, :80]; hat_m = np.zeros((72, 80), bool)
     # 远处那条胳膊，在身子后头
-    far = blank(); fs = (43+hx, 52.); fe = (gx+4, gy-1) if n < 4 else (55, 47)
-    tube(far, bez(fs, *arms[0]) if arms else bez(fs, (fs[0]+4, 56), (fe[0]-3, fe[1]+1), fe), 2.6, 2.2, M.FAR_); lay(o, far)
+    far = blank(); fs = (43+hx, 52. if n < 4 else 57.); fe = (gx+4, gy-1) if n < 4 else (54, 53)      # 松手那格：肘子沉着，小臂立起来，别伸直斜举
+    tube(far, bez(fs, *arms[0]) if arms else bez(fs, (fs[0]+4, 56), (fe[0]-3, fe[1]+1), fe) if n < 4 else bez(fs, (fs[0]+6, 61), (55, 63), fe), 2.6, 2.2, M.FAR_); lay(o, far)
     # 身子：后背拱着，屁股往后坐，衣摆堆在地上。左边是背、右边敞着怀
     cx = BACK[n]; hump = top+13+1.*k; back = cx-11.5-1.5*k; front = 45.+hx*.35+(5 if top < 26 else 0)
     t = np.clip((yy+.5-hump)/(HEM-hump), 0, 1)
@@ -42,9 +42,13 @@ def low(n, top=None, look_=None, arms=None, hands=None):
     elif n < 4:
         glove(o, PRESS, gx+1, gy-5, 1); el = (s[0]-3.5+k, 59.5); tube(near, bez(s, (s[0]-4, 57), (el[0]+8, 62), (gx-4, gy)), 2.9, 2.3, M.NEAR)
     else:
-        tube(near, bez(s, (s[0]+1, 58), (gx-9, 59), (gx-3, gy+3)), 2.9, 2.3, M.NEAR); glove(near, M.OPEN, gx-4, gy-1); glove(o, M.OPEN, 54, 43, 1)
+        tube(near, bez(s, (s[0]+1, 58), (gx-9, 59), (gx-3, gy+3)), 2.9, 2.3, M.NEAR); glove(near, M.OPEN, gx-4, gy-1); glove(o, M.OPEN, 53, 48, 1)
     lay(o, near); hat_m &= near[..., 3] < 128
-    o = lone(clean(o)); return o, hat_m & (o[..., 3] > 127)
+    o = lone(clean(o))
+    if n == 4 and not arms:                                                # 指缝里漏出来的那一点黑，填成手套的颜色
+        for y, x in np.argwhere(o[..., 0] < 60):
+            if 48 < y < 58 and 40 < x < 50 and o[y, x-1, 0] > 200 and o[y, x+1, 0] > 200: o[y, x] = o[y, x+1]
+    return o, hat_m & (o[..., 3] > 127)
 def low_hand(n): o = blank(); gx, gy = GRIP[n]; glove(o, PRESS, gx-5, gy-2); return o, np.zeros((72, 80), bool)
 def cells(): return [low(n) for n in range(5)]+[low_hand(n) for n in range(4)]
 if __name__ == "__main__":

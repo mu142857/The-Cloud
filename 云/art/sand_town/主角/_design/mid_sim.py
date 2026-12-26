@@ -4,6 +4,7 @@
 6 半蹲：站和蹲到底的正中间，两头都用（搬坯、放碗、端碗）
 7 拉大衣：两只手攥住衣襟刚往外带，上头敞开一个尖口，衣摆还合着（接在第 11 行 0 和 1 中间）
 8～10 顶着矮顶洒了面，吓一跳：帽子往下一压、两只手一缩。三种弯法各一格，跟第 10 行 6、7、8 一样高。碗底在哪见 FLINCH
+11 捧着碗半蹲，跟 6 一样高
 python3 -B mid_sim.py 图.png"""
 import sys
 from soot_sim import *
@@ -14,6 +15,10 @@ def half():
     def hands(o, w): glove(o, O, 59, 48, 1) if w else glove(o, O, 48, 53)
     arms = (((55, 49), (55, 53), (60, 51)), ((23, 53), (30, 61), (47, 58)))
     return lean(.20, 7, lambda f: gaze(f, 1), (.10, 0, 0), arms, ph=.15, spread=.75, hands=hands, nod=1, sq=(36, 39, 45, 47))
+def half_cup():
+    """跟 6 一样高，两只手捧着碗：放碗、端碗，弯腰和蹲下中间那一格。碗底正中在 CUP_AT"""
+    a, h = cup(CUP_AT); return lean(.20, 7, lambda f: gaze(f, 1), (.10, 0, 0), a, ph=.15, spread=.75, hands=h, nod=1, sq=(36, 39, 45, 47))
+CUP_AT = (63, 57)
 def grab():
     """上头拉开、底下还合着：里头先画敞着的，外头盖上合着的大衣，中间留一个往下收的尖口"""
     MID = C0.MID; k = .2; inn = blank(); C0.flap(inn, .42, False, 0); C0.flap(inn, .42, True, 0); C0.vest(inn); _, _, c = parts()
@@ -47,7 +52,7 @@ def cells():
             pose(low, low_=4, sl=.17, far=(FIST, 57, 48, (55, 47), (56, 50)), near=(FIST, 46, 52, (24, 52), (38, 56)), hx=2, hat=(.05, 0, 0)),
             pose(fwd, low_=2, sl=.26, far=(FIST, 56, 33, (56, 48), (58, 42)), near=(FIST, 46, 42, (27, 50), (40, 50)), hx=2, hat=(.05, 0, 0)),
             pose(lambda f: peek(f, 0), low_=2, sl=-.02, far=(FIST, 52, 29, (57, 47), (58, 38)), near=(FIST, 42, 38, (24, 48), (36, 46)), hx=-1, hat=(-.08, 0, 0)),
-            pose(fwd, low_=2, sl=.08, far=(FIST, 54, 33, (58, 47), (59, 41)), near=(FIST, 27, 48, (26, 45), (28, 47)), hx=1, hat=(-.05, 0, 0)), half(), grab(), *[flinch(n) for n in range(3)]]
+            pose(fwd, low_=2, sl=.08, far=(FIST, 54, 33, (58, 47), (59, 41)), near=(FIST, 27, 48, (26, 45), (28, 47)), hx=1, hat=(-.05, 0, 0)), half(), grab(), *[flinch(n) for n in range(3)], half_cup()]
 if __name__ == "__main__":
     from PIL import Image
     L = cells(); Z = 5; o = Image.new("RGB", (6*62*Z, 66*Z*2), (150, 112, 92))

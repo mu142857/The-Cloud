@@ -325,7 +325,7 @@ SAMPLE = [(k, dict(v_, walk=w)) for (k, v_, _), w in zip(WHO, WALK)]
 # 动起来第 1 轮（12-25）：这几位走路时身子跟着沉、跟着晃（mv）。没写的照旧
 MV = {0: dict(bob=2.2, nod=.3, roll=.8, lag=.1, peck=.6), 2: dict(bob=2.2, nod=.9, roll=1., lag=.7), 12: dict(bob=2, nod=.7, roll=1.5, hem=3., hy=57, lag=.6, tip=(36, 20, 1.6)), 1: dict(bob=2, nod=.4, roll=2.2, lag=.9), 4: dict(bob=1.6, nod=1.1, hem=2.6, hy=53, lag=1.1), 6: dict(bob=1.6, low=.2, nod=.9, roll=.6, hem=1.8, lag=.9, tip=(35, 32, 1.8)), 14: dict(bob=2, nod=.4, roll=1.6, lag=.5, tip=(30, 24, 1)), 15: dict(bob=1.8, nod=.7, roll=1.1, hem=2.6, hy=52, lag=1.2, tip=(36, 30, 1.4))}
 MV_GAI = dict(bob=1.4, low=.2, nod=.6, roll=1.9, lag=1.3)
-MV.update({8: dict(bob=1.8, nod=.5, roll=1., lag=.6), 9: dict(bob=2.4, nod=1., roll=1.2, lag=.4), 16: dict(bob=1.6, nod=.5, roll=.6, lag=.4)})      # 平时动作第 2 轮：09、10、17 原来走路身子不沉
+MV.update({8: dict(bob=2.6, nod=.7, roll=1.6, lag=.6), 9: dict(bob=3.2, nod=1.2, roll=1.4, lag=.3), 16: dict(bob=1.6, nod=.5, roll=.6, lag=.4)})      # 平时动作第 2 轮：09、10、17 原来走路身子不沉
 for i_, q_ in MV.items(): SAMPLE[i_][1]['mv'] = q_
 def rim(a):
     """头顶断断续续一点暖光，别的边都不勾"""

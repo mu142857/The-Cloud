@@ -11,7 +11,17 @@ C = Path(__file__).resolve().parents[4]; S = C / 'cloud_steam'; O = C / '云/art
       ('鸟', 6506, None, 0),                                  # 上洞口：湿石头上站着一只
       ('小虫', 3872, -1008, 3834),                            # 岔渠口：钻到烂筐底下
       ('小虫', 806, -1119, 760),                              # 下西口：钻进草堆
-      ('小虫', 5004, -1548, 4974)]                            # 塌井东沿：钻到木箱底下
+      ('小虫', 5004, -1548, 4974),                            # 塌井东沿：钻到木箱底下
+      # 第二批：轻重第 2 轮反查出来太静的屏。最后写了块的，就停在那一格高，不落到路上
+      ('鸟', 5178, -1640, 0, 'sand_qu_s4'), ('鸟', 5241, -1669, 1, 'sand_qu_s4'),     # 塌井东沿：枯树的两根枝上，一低一高
+      ('鸟', 4575, -1479, 1, 'sand_qu_s4'),                   # 塌井底：木头堆上
+      ('鸟', 6704, -2721, 1, 'sand_lg_kou'),                  # 西崖一台口：栏杆柱头
+      ('鸟', 6633, -2895, 0),                                 # 西崖二台：草捆边上捡草籽
+      ('鸟', 7738, -2142, 0, 'sand_lg_yao'),                  # 姐妹家梯脚：晾叶架的柱头
+      ('鸟', 8107, -3051, 1, 'sand_lg_kou'),                  # 东崖二台：小筐的沿上
+      ('鸟', 9132, 36, 1, 'sand_ji_s4'),                      # 灯笼棚右：高架子右头那根柱子顶上
+      ('鸟', 8807, 808, 1, 'sand_ji_x4'), ('鸟', 9084, 781, 0, 'sand_ji_x4'),      # 早上东坡底下没人：墩台四那块木台的左沿，船架的横梁
+      ('小虫', 10506, 571, 10459)]                            # 菜窖：钻到菜筐底下
 新 = json.loads((S / 'data/maps/touch_suiwapo_new.json').read_text()); L = json.loads((S / 'data/maps/sand_lg.json').read_text())['blocks']; 块们 = fresh.blocks(True); 块们 += [b for b in L if b['id'] not in {q['id'] for q in 块们}]
 def 落(x, y):
     """离 y 最近的那条能走的路：哪一块、地面多高"""
@@ -25,8 +35,9 @@ def 落(x, y):
     return best
 def 摆():
     o = {}
-    for k, x, y, z in 放:
-        if y is None:                                          # 站在 洞口的湿石头 顶上
+    for k, x, y, z, *架 in 放:
+        if 架: id_ = 架[0]; at = next(b['at'] for b in 块们 if b['id'] == id_); v = y
+        elif y is None:                                        # 站在 洞口的湿石头 顶上
             b = next(b for b in 块们 if b['id'] == 'sand_lg_yao'); p = next(p for p in fresh.walk('sand_lg_yao', True)['props'] if p['id'] == '洞口的湿石头'); a = np.array(Image.open(S / f"art/newlook/areas/sand_lg_yao/props/{p.get('file', p['id'])}.png").convert('RGBA'))[..., 3] > 0
             c = x - b['at'][0] - p['at'][0]; id_, at, v = b['id'], b['at'], b['at'][1] + p['at'][1] + int(np.flatnonzero(a[:, c])[0]); print('石头', a.shape, '第', c, '列')
         else: id_, at, v = 落(x, y)

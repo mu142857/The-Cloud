@@ -1,0 +1,98 @@
+{
+ "_说明": "第 8 轮（sand-key，12-25）。底是第 7 轮装完的样子。换图：同名同尺寸。墙两张归 sand-land 合进整条洞，从他那边装，别从这里单独拷。渠下06：两条加进 sand_jing.json 的 wide，墙上反光 跟在「铜盘」后面，水路碎光 跟在「铜盘碎光_动_0」后面，keep 不能少。拿掉：整条去掉",
+ "换图": [
+  {
+   "图": "风蚀石.png",
+   "换掉": "art/jing/前/风蚀石.png"
+  },
+  {
+   "图": "晚/风蚀石.png",
+   "换掉": "art/jing/前/晚/风蚀石.png"
+  }
+ ],
+ "墙_归sand-land合": [
+  {
+   "图": "sand_yaopo__cliff.png",
+   "换掉": "art/newlook/areas/sand_yaopo/cliff.png"
+  },
+  {
+   "图": "sand_tukeng__cliff.png",
+   "换掉": "art/newlook/areas/sand_tukeng/cliff.png"
+  }
+ ],
+ "渠下06": [
+  {
+   "layer": "波光",
+   "pic": "res://art/jing/新/渠/墙上反光_动.png",
+   "at": [
+    2076,
+    -1248
+   ],
+   "size": [
+    236,
+    66
+   ],
+   "cells": 8,
+   "over": [
+    "cliff",
+    1
+   ],
+   "look": "new",
+   "sway": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "start": 0,
+   "add": true,
+   "keep": true
+  },
+  {
+   "layer": "波光",
+   "pic": "res://art/jing/新/渠/水路碎光_动.png",
+   "at": [
+    2008,
+    -1112
+   ],
+   "size": [
+    196,
+    34
+   ],
+   "cells": 8,
+   "over": [
+    "main",
+    7
+   ],
+   "look": "new",
+   "sway": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "start": 0,
+   "add": true,
+   "keep": true
+  }
+ ],
+ "拿掉": [
+  {
+   "图": "res://art/jing/新/集/高风车.png",
+   "在": "sand_jing.json 的 wide"
+  },
+  {
+   "件": "牲口棚顶接雨的盆",
+   "在": "sand_new.json 的 blocks/sand_ji_x2/more",
+   "注": "后面那条的 after 改成「牲口棚顶的补片」"
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "_说明": "同名同尺寸换掉；踩的高度不动",
+ "换图": [
+  {
+   "图": "sand_huaishu__cliff.png",
+   "换掉": "art/newlook/areas/sand_huaishu/cliff.png"
+  },
+  {
+   "图": "sand_yaopo__cliff.png",
+   "换掉": "art/newlook/areas/sand_yaopo/cliff.png"
+  }
+ ]
+}

@@ -302,7 +302,7 @@ def W8(i):
         if t < .5: o.append((fx+st/2-st*t*2, 0))
         else: u = t*2-1; o.append((fx-st/2+st*(u*u*(3-2*u)), up*np.sin(np.pi*u)))
     d = lambda k: (1+np.cos((i-1-k)/4*2*np.pi))/2; r = np.sin((i-1)/8*2*np.pi)
-    return dict(feet=tuple(o[:2]), rear=o[2], hip=(34.4+r*.9, 49.6+2*d(0)), neck=(36.+r*1.5, 38+2.*d(0)), nod=(1.5*(np.sin((i-1.9)/8*2*np.pi)-r)*.8, 2.*(d(.6)-d(0))), crack=d(.3), skirt=3.2*np.sin((i-2.2)/8*2*np.pi)+.8*d(1.6), gait=(-3.2*np.sin((i+1.6)/8*2*np.pi)+.8, 3.*np.sin((i+1.6)/8*2*np.pi)), jy=1.2*(d(1.5)-d(.5)))
+    return dict(feet=tuple(o[:2]), rear=o[2], hip=(34.4+r*1.1, 49.2+2.7*d(0)), neck=(35.8+r*2.2, 37.6+2.7*d(0)), nod=(2.2*(np.sin((i-1.9)/8*2*np.pi)-r)*.8, 2.7*(d(.6)-d(0))), crack=d(.3), skirt=3.2*np.sin((i-2.2)/8*2*np.pi)+.8*d(1.6), gait=(-3.2*np.sin((i+1.6)/8*2*np.pi)+.8, 3.*np.sin((i+1.6)/8*2*np.pi)), jy=1.8*(d(1.5)-d(.6)))
 HEAD = dict(jar='head')
 DING = [dict(HEAD), dict(HEAD, hip=(34.4, 50.6), neck=(35.6, 39.2)), dict(HEAD, neck=(37.6, 39), eyes='s'), dict(HEAD, neck=(38, 39.6), eyes='-', skirt=.6), dict(HEAD, turn=1, neck=(34.8, 38.4), skirt=-.6),
         dict(HEAD, near=(45, 47.6), neck=(36.4, 38.6), mouth=1), dict(HEAD, near=(48.6, 46), neck=(37.2, 39), mouth=2), dict(HEAD, near=(42.6, 42.6), eyes='s', mouth=1), dict(HEAD, near=(44.4, 46), neck=(34.8, 38.6), eyes='-', mouth=2), dict(HEAD, near=(44, 47), turn=1, neck=(34.6, 38.6), eyes='-'), dict(HEAD, near=(48, 47.6), neck=(38.6, 39.6), mouth=1)]+[dict(W8(i), **HEAD) for i in range(8)]
