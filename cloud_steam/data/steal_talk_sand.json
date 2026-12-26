@@ -1,5 +1,92 @@
 {
- "_": "四个砂岩摊主偷东西时的问答，建议稿，等作者改。每句 [英, 中, 法]，一句一行，改这里就行，不用动代码。格式和 steal_talk.json（本2兔写的萝卜摊主那套）完全一样，各项的意思看那个文件开头。没写在这里的摊主用萝卜摊主那套。卖水的阿瓢改成排队摸包（jar_line.gd），这一套问答用不上了，名字前头加了「_收起来的_」，要用就去掉；挑出来的六句在 jar_line.json 的 mutter",
+ "_": "砂岩摊主偷东西时的问答，建议稿，等作者改。每句 [英, 中, 法]，一句一行，改这里就行，不用动代码。格式和 steal_talk.json（本2兔写的萝卜摊主那套）完全一样，各项的意思看那个文件开头。没写在这里的摊主用萝卜摊主那套。卖水的阿瓢改成排队摸包（jar_line.gd），这一套问答用不上了，名字前头加了「_收起来的_」，要用就去掉；挑出来的六句在 jar_line.json 的 mutter",
+ "gangpo": {
+  "questions": [
+   {"id": "weight", "q": ["What did Man say about my jars?", "满姨怎么说我的罐子？", "Man a dit quoi de mes pots ?"], "again": ["What was it again?", "她说罐子怎么了来着？", "Elle a dit quoi, déjà ?"], "act": "point",
+    "opts": [
+     {"t": ["Too heavy.", "太重了。", "Trop lourds."], "r": ["Good. Harder to steal.", "那就好。不容易偷。", "Tant mieux. Durs à voler."], "d": 0.32, "act": "heft"},
+     {"t": ["Too light.", "太轻了。", "Trop légers."], "r": ["Funny. My bag is too.", "巧了。我的包也是。", "Tiens. Mon sac aussi."], "d": -0.28, "act": "peek"},
+     {"t": ["Very pretty.", "真好看。", "Très jolis."], "r": ["She never said that.", "她嘴里长不出这句话。", "Elle ? Jamais."], "d": -0.12, "act": "listen"}]},
+   {"id": "wrap", "q": ["What should I wrap it in?", "拿什么给你包上？", "Je l'emballe dans quoi ?"], "again": ["What did you want?", "你刚才要拿什么包？", "Tu voulais quoi ?"], "act": "point",
+    "opts": [
+     {"t": ["Cloth.", "拿布。", "Du tissu."], "r": ["That was his shirt.", "那是我家老头的衬衫。", "C'était sa chemise."], "d": 0.35, "act": "show"},
+     {"t": ["A blanket.", "拿被子。", "Une couette."], "r": ["He took both.", "两床都被他拿走了。", "Il a pris les deux."], "d": 0.32, "act": "two"},
+     {"t": ["Your bag.", "就用你的包。", "Ton sac."], "r": ["Not the bag.", "你惦记它多久了？", "Tu le guettes depuis quand ?"], "d": -0.3, "act": "point"}]}
+  ],
+  "topics": [
+   {"t": ["Where is he?", "他去哪儿了？", "Il est où ?"], "r": ["Next door. He hates hills.", "隔壁。他嫌上坡累。", "À côté. Ça grimpe trop."], "d": 0.4, "act": "point"},
+   {"t": ["Any cracks?", "罐子裂了？", "Une fêlure ?"], "r": ["That is my signature.", "那是我的落款。", "C'est ma signature."], "d": 0.32, "act": "show"},
+   {"t": ["I hear bells.", "有铃声。", "Une cloche."], "r": ["Where? Which ear?", "哪边？我这只耳朵好。", "Où ? De ce côté ?"], "d": 0.45, "act": "listen"},
+   {"t": ["One is gone.", "少了一个。", "Il en manque."], "r": ["I can count.", "我会数。你别动。", "Je sais compter. Stop."], "d": -0.25, "act": "peek"}
+  ],
+  "liar": ["Two stories", "改了两次口", "Deux versions"],
+  "again_ok": [["Good. I heard right.", "嗯。我耳朵还行。", "Oui. J'ai bien entendu."]],
+  "again_bad": [["You said \"%s\".", "刚说的可不是“%s”吗？", "Tu as dit « %s »."]],
+  "reach": [["Let me count.", "我数数。", "Je compte."]],
+  "feel": [["A warm jar?", "罐子有体温？", "Un pot chaud ?"]],
+  "take": [["Mine.", "我的。", "À moi."]],
+  "done": [["Still heavy.", "还挺沉。", "Bien lourd."]],
+  "free": [["Slippery!", "滑得很。", "Ça glisse !"]],
+  "lose": [["Hands off.", "别摸。", "Pas touche."]]
+ },
+ "manyi": {
+  "questions": [
+   {"id": "price", "q": ["How much across the street?", "对面那只碗卖多少？", "Le bol en face, combien ?"], "again": ["How much did you say?", "刚才报的什么价？", "Tu disais combien ?"], "act": "point",
+    "opts": [
+     {"t": ["Half yours.", "你的一半。", "La moitié."], "r": ["She sells halves now?", "她开始卖半只了？", "Elle vend des demi-bols ?"], "d": 0.4, "act": "two"},
+     {"t": ["Same price.", "跟你一样。", "Pareil."], "r": ["Then mine includes air.", "我的还送一碗空气。", "Moi, j'offre l'air avec."], "d": 0.32, "act": "show"},
+     {"t": ["Free.", "白送。", "Gratuit."], "r": ["Go get me ten.", "你去给我拿十只。", "Va m'en chercher dix."], "d": -0.25, "act": "point"}]},
+   {"id": "melon", "q": ["Who told you about the melon?", "谁说我藏了瓜干？", "Qui a parlé du melon ?"], "again": ["Who knew?", "你说谁知道？", "Qui le savait ?"], "act": "point",
+    "opts": [
+     {"t": ["Your teeth.", "你的牙。", "Tes dents."], "r": ["Which one? Point.", "哪颗？指给我看。", "Laquelle ? Montre."], "d": 0.42, "act": "show"},
+     {"t": ["Granny Vat.", "缸婆。", "Mamie Jarre."], "r": ["She gave it to me.", "就是她塞给我的。", "Ça vient d'elle."], "d": 0.3, "act": "shrug"},
+     {"t": ["I saw it.", "我看见了。", "Je l'ai vu."], "r": ["Through leather?", "隔着牛皮看见的？", "À travers le cuir ?"], "d": -0.3, "act": "peek"}]}
+  ],
+  "topics": [
+   {"t": ["Lower it?", "再便宜点？", "Moins cher ?"], "r": ["Sure. Lose the bottom.", "行。碗底给我留下。", "Oui. Je garde le fond."], "d": 0.32, "act": "point"},
+   {"t": ["Nice bowl.", "碗真好看。", "Joli bol."], "r": ["That one is hers.", "那只是她家的。", "Celui-là est à elle."], "d": -0.14, "act": "shrug"},
+   {"t": ["Hungry?", "饿了？", "Faim ?"], "r": ["I ate the price tag.", "刚吃了张价签。", "J'ai mangé le prix."], "d": 0.35, "act": "listen"},
+   {"t": ["She waved!", "她招手呢！", "Elle salue !"], "r": ["That means two hundred.", "她那是比了个二百。", "Ça veut dire deux cents."], "d": 0.4, "act": "two"}
+  ],
+  "liar": ["Two stories", "改了两次口", "Deux versions"],
+  "again_ok": [["Good. I heard right.", "嗯。我耳朵还行。", "Oui. J'ai bien entendu."]],
+  "again_bad": [["You said \"%s\".", "刚说的可不是“%s”吗？", "Tu as dit « %s »."]],
+  "reach": [["Where is my snack?", "我的瓜干呢？", "Et mon melon ?"]],
+  "feel": [["A fifth claw?", "多了只爪？", "Une patte ?"]],
+  "take": [["Full price.", "原价。", "Plein tarif."]],
+  "done": [["All paid.", "算清了。", "Tout payé."]],
+  "free": [["Fast hands.", "手挺快。", "Bien joué."]],
+  "lose": [["No credit.", "不赊账。", "Pas de prêt."]]
+ },
+ "zhengyi": {
+  "questions": [
+   {"id": "soup", "q": ["Taste this. What is missing?", "尝尝汤。缺点什么？", "Il manque quoi au bouillon ?"], "again": ["What did the soup need?", "汤里还缺什么来着？", "Il manquait quoi ?"], "act": "point",
+    "opts": [
+     {"t": ["Noodles.", "面。", "Des nouilles."], "r": ["That costs extra.", "那得另加钱。", "C'est en supplément."], "d": 0.36, "act": "two"},
+     {"t": ["Love.", "爱。", "De l'amour."], "r": ["Come back when he cooks.", "等我老伴上班再来。", "Reviens quand il cuisine."], "d": 0.4, "act": "shrug"},
+     {"t": ["Salt.", "盐。", "Du sel."], "r": ["I just had it here.", "我那包盐呢？", "Où est mon sel ?"], "d": -0.32, "act": "peek"}]},
+   {"id": "bowl", "q": ["Who gets the last bowl?", "末碗面留给谁？", "Le dernier bol, pour qui ?"], "again": ["Who was it for?", "你刚说给谁？", "Pour qui, déjà ?"], "act": "point",
+    "opts": [
+     {"t": ["You.", "给你。", "Pour toi."], "r": ["Nobody asks if I ate.", "头回有人问我吃没吃。", "Enfin on pense à moi."], "d": 0.45, "act": "listen"},
+     {"t": ["The cook.", "给厨子。", "Au chef."], "r": ["That makes two for me.", "那我可吃两碗了。", "Ça m'en fait deux."], "d": 0.32, "act": "two"},
+     {"t": ["My hand.", "给我的手。", "À ma main."], "r": ["Why is it in there?", "难怪它自己来拿。", "Elle se sert déjà ?"], "d": -0.25, "act": "point"}]}
+  ],
+  "topics": [
+   {"t": ["Too hot.", "烫嘴。", "Ça brûle."], "r": ["Try blowing on it.", "吹一吹。别把面吹跑了。", "Souffle dessus."], "d": 0.3, "act": "show"},
+   {"t": ["One strand?", "就一根面？", "Un seul fil ?"], "r": ["The end is in the kitchen.", "另一头还在后厨呢。", "Le bout est en cuisine."], "d": 0.42, "act": "point"},
+   {"t": ["More soup?", "能续汤吗？", "Du bouillon ?"], "r": ["Bring your own water.", "行。水自己带。", "Apporte ton eau."], "d": 0.31, "act": "shrug"},
+   {"t": ["Nice bag.", "包真好看。", "Beau sac."], "r": ["Eyes on your bowl.", "看碗。", "Regarde ton bol."], "d": -0.3, "act": "peek"}
+  ],
+  "liar": ["Two stories", "改了两次口", "Deux versions"],
+  "again_ok": [["Good. I heard right.", "嗯。我耳朵还行。", "Oui. J'ai bien entendu."]],
+  "again_bad": [["You said \"%s\".", "刚说的可不是“%s”吗？", "Tu as dit « %s »."]],
+  "reach": [["A pinch of salt.", "我摸点盐。", "Un peu de sel."]],
+  "feel": [["Raw noodles?", "面还生着？", "Pâtes crues ?"]],
+  "take": [["Back in!", "回锅！", "À la marmite !"]],
+  "done": [["Just right.", "够咸了。", "Parfait."]],
+  "free": [["Too oily!", "油多了！", "Trop gras !"]],
+  "lose": [["No seconds.", "不续了。", "Ça suffit."]]
+ },
  "jar_seller": {
   "questions": [
    {"id": "asleep", "act": "stroke",

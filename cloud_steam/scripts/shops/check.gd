@@ -83,6 +83,13 @@ func try_theft(owner: String) -> void:
 	if not law.game: return
 	var g: Control = law.game
 	check_paths(g)
+	if owner == "gangpo":
+		var qa := preload("res://scripts/law_selftest.gd").new()
+		qa.main = m
+		var before: int = m.fails
+		qa._check_talks(g)
+		check(m.fails == before, "shop talk fits and uses available glyphs")
+		qa.free()
 	for part: String in g.BUST:
 		var tex: Texture2D = g._tex.get(part)
 		check(tex!=null and tex.resource_path==g.NEW+owner+"/"+part+".png","portrait "+owner+" "+part)

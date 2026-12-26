@@ -579,12 +579,12 @@ func _at_stall() -> void:
 	await f(15)
 	await tap("interact")
 
-## 三个摊主的问答：和萝卜摊主那套格式一样，字放得下、字库里都有
+## 集市和镇上柜台的问答：和萝卜摊主那套格式一样，字放得下、字库里都有
 func _check_talks(g: Control) -> void:
 	var old: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(g.TALK_PATH))
 	var wide := func(t: String) -> float: return g._font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	var room := [0.0, 0, 0.0]                    # 选项多宽、他的话几行、包里飘的字多宽：都不超过原来那套里最长的
-	for id in ["radish", "jar_seller", "cloth_seller", "greens_seller"]:
+	for id in ["radish", "jar_seller", "cloth_seller", "greens_seller", "gangpo", "manyi", "zhengyi"]:
 		var tk: Dictionary = g.talk_of(id)
 		ok((tk == old) == (id == "radish"), "%s 用的不是自己的问答" % id)
 		var picks: Array = tk.topics.duplicate()
