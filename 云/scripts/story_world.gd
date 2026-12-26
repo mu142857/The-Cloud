@@ -1573,7 +1573,7 @@ func _set_stage_room(r: String, was: String, instant: bool) -> void:
 	if sg2 != null:
 		chen.ground_fn = func(x: float) -> float: return sg2.ground_y(x)
 		var e: String = sg2.env if not (sg2.is_house and sg2.host != null) else sg2.host.env
-		chen.set_env(e)
+		chen.set_env(e, Callable(), r, sg2.origin)
 		_bubbles(e == "underwater", sg2)
 		_lowpass(e == "underwater")
 	else:

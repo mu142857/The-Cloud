@@ -1,0 +1,108 @@
+{
+  "_note": "F6 地图传送面板（scripts/dev_warp.gd）的数据：先选星球，再在这颗星球的大地图上点小区块。planets 的 id 和 data/star_map.json 一样的，图标用 art/star_map/planet_<id>.png（写了 icon 就用那张，icon_region 是从里面裁哪一块）。每个区块：id、name、at = [x, y, 宽, 高]（地图上的格子，随便什么单位，面板自己缩放到放得下；unit = 一格最多画多少像素）。怎么进：scene = 直接换到这个场景（entry = 冰脉城 / 真菌星 / 峡谷那套门路场景从哪个点进）；story + room = 正篇那一章的自由探索，站在那个房间；view = 只有图，点了看图（原大，鼠标挪动看别处）；都没写 = 还没做，灰的。links = [[a, b]] 区块之间画一条线。from = 区块从另一份 JSON 读（猫娘星球的总房间表，房间的框就是总图上的框），rooms 里写的同 id 的字段盖上去。小图在 art/dev_warp/<星球>__<区块>.png，跑 -- --warp_shots 重出。",
+  "planets": [
+    {"id": "home", "name": "母星", "unit": 30, "rooms": [
+      {"id": "city_test", "name": "兜帽大街（小样）", "at": [0, 0, 4, 2], "scene": "res://scenes/city_test.tscn"},
+      {"id": "escape_intro", "name": "出逃：街上躲巡警", "at": [4, 0, 3, 2], "scene": "res://scenes/escape_intro_test.tscn"},
+      {"id": "escape_tutorial", "name": "出逃教程", "at": [7, 0, 3, 2], "scene": "res://scenes/escape_tutorial.tscn"},
+      {"id": "city", "name": "母星城市（正篇尾声）", "at": [0, 2, 5, 2], "story": "final", "room": "city"},
+      {"id": "home_train", "name": "回家的列车", "at": [5, 2, 2, 2], "story": "final", "room": "home_train"}
+    ], "links": [["city_test", "escape_intro"], ["escape_intro", "escape_tutorial"], ["city", "home_train"]]},
+
+    {"id": "forest", "name": "森林", "unit": 30, "rooms": [
+      {"id": "forest", "name": "森林（正篇第一章）", "at": [0, 0, 9, 2], "story": "forest", "room": "forest"},
+      {"id": "treehouse", "name": "树屋里", "at": [3.5, 2.4, 2, 1.6], "story": "forest", "room": "treehouse"},
+      {"id": "forest_test", "name": "森林（小样）", "at": [0, 4.4, 4.5, 2], "scene": "res://scenes/forest_test.tscn"},
+      {"id": "forest_shadows", "name": "森林影子（小样）", "at": [4.5, 4.4, 4.5, 2], "scene": "res://scenes/forest_shadows_test.tscn"}
+    ], "links": [["forest", "treehouse"]]},
+
+    {"id": "river", "name": "河岸", "unit": 30, "rooms": [
+      {"id": "market", "name": "高处市集", "at": [2, 0, 4.5, 1.5], "story": "river", "room": "market"},
+      {"id": "stairwell", "name": "楼梯间", "at": [6.5, 0, 1.5, 1.5], "story": "river", "room": "stairwell"},
+      {"id": "river_bank", "name": "河岸", "at": [0, 1.5, 6, 1.5], "story": "river", "room": "river_bank"},
+      {"id": "oldstreet", "name": "旧街", "at": [6, 1.5, 3.5, 1.5], "story": "river", "room": "oldstreet"},
+      {"id": "southbridge", "name": "南桥", "at": [9.5, 1.5, 4.5, 1.5], "story": "river", "room": "southbridge"},
+      {"id": "river_home", "name": "泥芙家", "at": [3.6, 3.3, 1.6, 1.3], "story": "river", "room": "river_home"},
+      {"id": "warehouse", "name": "旧仓库", "at": [6.5, 3.3, 3.5, 1.5], "story": "river", "room": "warehouse"},
+      {"id": "underwater", "name": "水底（小样）", "at": [0, 3.3, 3, 1.5], "scene": "res://scenes/underwater_test.tscn"},
+      {"id": "river_test", "name": "河岸（小样）", "at": [10.5, 3.3, 3.5, 1.5], "scene": "res://scenes/river_test.tscn"}
+    ], "links": [["river_bank", "river_home"], ["stairwell", "warehouse"]]},
+
+    {"id": "cloud", "name": "云层", "unit": 30, "rooms": [
+      {"id": "cloud_test", "name": "云海码头（小样）", "at": [0, 0, 5, 2], "scene": "res://scenes/cloud_test.tscn"},
+      {"id": "town", "name": "小镇广场（正篇结局三）", "at": [0, 2, 6, 2], "story": "final", "room": "town"},
+      {"id": "town_room", "name": "小镇住处", "at": [4, 4.4, 2, 1.6], "story": "final", "room": "town_room"}
+    ], "links": [["town", "town_room"]]},
+
+    {"id": "reed", "name": "芦苇地", "unit": 30, "rooms": [
+      {"id": "reed_field", "name": "芦苇地（正篇结局一、二）", "at": [0, 0, 8, 2], "story": "final", "room": "reed_field"}
+    ]},
+
+    {"id": "snow", "name": "雪原", "unit": 30, "rooms": [
+      {"id": "snowfield", "name": "雪原针叶林", "at": [0, 0, 4.5, 1.5], "scene": "res://scenes/snowfield_test.tscn"},
+      {"id": "icefall", "name": "冻住的瀑布", "at": [4.5, 0, 3.5, 1.5], "scene": "res://scenes/snowfield_icefall_test.tscn"},
+      {"id": "snow_fan", "name": "通风井", "at": [8.5, 0, 2.1, 2], "scene": "res://scenes/snow_fan_test.tscn"},
+      {"id": "snow_upper", "name": "上层居民区（小样）", "at": [10.6, 0, 4.4, 1.5], "scene": "res://scenes/snow_upper_test.tscn"},
+      {"id": "snow_quarters", "name": "归班街", "at": [0, 2, 3.4, 3.5], "scene": "res://scenes/snow_quarters_test.tscn"},
+      {"id": "snow_stair", "name": "换层井", "at": [3.4, 2, 1.2, 3.5], "scene": "res://scenes/snow_stair_test.tscn"},
+      {"id": "snow_spindle", "name": "中央吊轮井", "at": [4.6, 2, 3.9, 5.5], "scene": "res://scenes/snow_spindle_test.tscn"},
+      {"id": "snow_solarium", "name": "初照台", "at": [8.5, 2, 6.5, 2], "scene": "res://scenes/snow_solarium_test.tscn"},
+      {"id": "snow_heat", "name": "供暖站", "at": [8.5, 4, 3, 1.5], "scene": "res://scenes/snow_heat_test.tscn"},
+      {"id": "snow_power", "name": "地热发电站", "at": [11.5, 4, 3.5, 1.5], "scene": "res://scenes/snow_power_test.tscn"},
+      {"id": "snow_waste", "name": "废料压缩站", "at": [8.5, 5.5, 3, 1.5], "scene": "res://scenes/snow_waste_test.tscn"},
+      {"id": "snow_orefold", "name": "矿背斜", "at": [0, 7.5, 6.5, 2], "scene": "res://scenes/snow_orefold_test.tscn"},
+      {"id": "snow_deepvein", "name": "灯骨湖", "at": [6.5, 7.5, 8.5, 2], "scene": "res://scenes/snow_deepvein_test.tscn"}
+    ], "links": [["snow_fan", "snow_spindle"], ["snow_spindle", "snow_solarium"], ["snow_spindle", "snow_heat"], ["snow_spindle", "snow_waste"], ["snow_power", "snow_waste"], ["snow_spindle", "snow_orefold"]]},
+
+    {"id": "canyon", "name": "峡谷", "unit": 30, "rooms": [
+      {"id": "canyon", "name": "峡谷谷底", "at": [0, 0, 5, 2], "scene": "res://scenes/canyon_test.tscn"},
+      {"id": "canyon_slot", "name": "狭缝峡谷", "at": [5, 0, 4, 2], "scene": "res://scenes/canyon_slot_test.tscn"},
+      {"id": "canyon_foldshore", "name": "翻层故岸", "at": [0, 2.4, 5.5, 3.6], "scene": "res://scenes/canyon_foldshore_test.tscn"},
+      {"id": "canyon_colorhouse", "name": "验色房", "at": [5.9, 4, 2.4, 1.6], "scene": "res://scenes/canyon_colorhouse_test.tscn"},
+      {"id": "canyon_windstairs", "name": "风筛天阶", "at": [8.7, 2.4, 3.6, 3.6], "scene": "res://scenes/canyon_windstairs_test.tscn"}
+    ], "links": [["canyon_foldshore", "canyon_colorhouse"], ["canyon_colorhouse", "canyon_windstairs"]]},
+
+    {"id": "fungal", "name": "真菌地", "unit": 30, "rooms": [
+      {"id": "fungal_codex", "name": "花潮沼泽", "at": [0, 0, 4.5, 2], "scene": "res://scenes/fungal_codex_test.tscn"},
+      {"id": "fungal_claude", "name": "雾林", "at": [4.5, 0, 4.5, 2], "scene": "res://scenes/fungal_claude_test.tscn"},
+      {"id": "fungal_town_ruin", "name": "废弃工人小镇", "at": [9, 0, 4, 2], "scene": "res://scenes/fungal_town_ruin_test.tscn"},
+      {"id": "fungal_bellworks", "name": "倾钟埠", "at": [0, 2.4, 8, 3.2], "scene": "res://scenes/fungal_bellworks_test.tscn"},
+      {"id": "fungal_raftloft", "name": "浮桶宿舍", "at": [8.4, 2.4, 2.2, 1.5], "scene": "res://scenes/fungal_raftloft_test.tscn"},
+      {"id": "fungal_weighhouse", "name": "工人磅房", "at": [8.4, 4.1, 2.2, 1.5], "scene": "res://scenes/fungal_weighhouse_test.tscn"},
+      {"id": "fungal_dropwell", "name": "分拣井", "at": [11, 2.4, 2, 3.2], "scene": "res://scenes/fungal_dropwell_test.tscn"}
+    ], "links": [["fungal_bellworks", "fungal_raftloft"], ["fungal_bellworks", "fungal_weighhouse"], ["fungal_weighhouse", "fungal_dropwell"]]},
+
+    {"id": "cat", "name": "猫娘星", "from": "res://docs/猫娘星球/房间表.json", "rooms": [
+      {"id": "ms", "view": "res://art/cat_planet/ms/_preview/整个公园_刚落地.png"},
+      {"id": "dm", "view": "res://art/cat_planet/dm/_preview/掉毛坡.png"},
+      {"id": "wj", "view": "res://art/cat_planet/street/_preview/整条街.png"},
+      {"id": "pj", "view": "res://art/cat_planet/pj/_preview/大堂.png"},
+      {"id": "pk", "view": "res://art/cat_planet/pk/_preview/炮口广场.png"},
+      {"id": "tx", "view": "res://art/cat_planet/tx/_preview/两屏全图.png"},
+      {"id": "sd", "view": "res://art/cat_planet/sd/_preview/猫砂荒地_荒漠.png"},
+      {"id": "bh", "view": "res://art/cat_planet/bh/_preview/整片田.png"},
+      {"id": "zx", "view": "res://art/cat_planet/zx/_preview/整条巷子.png"},
+      {"id": "ng", "view": "res://art/cat_planet/ng/样板段.png"},
+      {"id": "ht", "view": "res://art/cat_planet/ht/top.png"},
+      {"id": "zt", "scene": "res://scenes/zt_test.tscn"},
+      {"id": "dp", "view": "res://art/cat_planet/launch_bay/_preview/发射场_全图.png"},
+      {"id": "hs", "view": "res://art/cat_planet/hs/哄睡厅.png"},
+      {"id": "bz", "view": "res://art/cat_planet/bz/_preview/包装线_静态.png"}
+    ]},
+
+    {"id": "other", "name": "别的", "icon": "res://art/flight/ship.png", "icon_region": [0, 0, 54, 40], "unit": 30, "rooms": [
+      {"id": "cockpit", "name": "驾驶舱（正篇）", "at": [0, 0, 3, 1.7], "story": "flight1", "room": "cockpit"},
+      {"id": "flight", "name": "飞行", "at": [3, 0, 3, 1.7], "scene": "res://scenes/flight_test.tscn"},
+      {"id": "star_map", "name": "星际地图", "at": [6, 0, 3, 1.7], "scene": "res://scenes/star_map_test.tscn"},
+      {"id": "steal", "name": "偷盗小游戏", "at": [9, 0, 3, 1.7], "scene": "res://scenes/steal_test.tscn"},
+      {"id": "hide", "name": "躲藏", "at": [0, 1.7, 3, 1.7], "scene": "res://scenes/hide_test.tscn"},
+      {"id": "hero", "name": "主角走路", "at": [3, 1.7, 3, 1.7], "scene": "res://scenes/hero_test.tscn"},
+      {"id": "hero_hide", "name": "主角拟态", "at": [6, 1.7, 3, 1.7], "scene": "res://scenes/hero_hide_test.tscn"},
+      {"id": "hero_light", "name": "主角光照", "at": [9, 1.7, 3, 1.7], "scene": "res://scenes/hero_light_test.tscn"},
+      {"id": "hero_talk", "name": "主角说话", "at": [0, 3.4, 3, 1.7], "scene": "res://scenes/hero_talk_test.tscn"},
+      {"id": "police3d", "name": "巡警 3D", "at": [3, 3.4, 3, 1.7], "scene": "res://scenes/police3d_test.tscn"},
+      {"id": "rabbit", "name": "兔子舞步", "at": [6, 3.4, 3, 1.7], "scene": "res://scenes/rabbit_dance_demo.tscn"},
+      {"id": "screensaver", "name": "屏保", "at": [9, 3.4, 3, 1.7], "scene": "res://scenes/screensaver.tscn"}
+    ]}
+  ]
+}

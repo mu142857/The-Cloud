@@ -111,6 +111,7 @@ const STEPS := ["say", "narr", "walk", "face", "wait", "show", "hide", "give", "
 	"choice", "elephant_call", "journal_strike", "count", "journal_mark", "drawing_closeup", "treeline_match", "fuel", "camera",
 	"mechanic", "todo_mechanic", "form", "follow", "water", "closeup",   # 后六个：多房间章节（docs/river_rooms_contract.md）
 	"pose",   # pose：通用角色的图斜过来 / 挪一点 / 压到物件后面（_pose）
+	"planet",   # planet：换一颗星球在星图上的样子（scripts/star_map.gd，玩家的选择改变星球）
 	"barter",   # barter：以物易物（scripts/barter.gd，剧本顶层 "barter" 表）
 	"cycle",   # cycle：一次念一句，一直按一直往下念（_cycle_next，阿汀的河岸条例）
 	"flashback", "flashback_wake",   # 母星闪回（scripts/flashback.gd）
@@ -123,6 +124,8 @@ const COCKPIT_STEPS := {"debris_steer": "res://scripts/cockpit_debris.gd", "keep
 	"cockpit_dash": "res://scripts/cockpit_dash.gd",   # 驾驶舱（cockpit_dash：飞行一结尾往前一冲）
 	"cockpit_meteor": "res://scripts/cockpit_meteor.gd"}   # cockpit_meteor：飞行一大陨石砸中后冒烟、爆炸、永燃之木掉下去（11-08）
 const BURN_PICK_GD := preload("res://scripts/burn_pick.gd")    # burn_pick：选烧什么的模板（_burn_pick）
+const STAR_MAP := "res://scripts/star_map.gd"         # 12-25 星际地图的数据和状态；剧本 {"do": "planet", "id", "state"} 改一颗星球的样子
+const STAR_MAP_UI := "res://scripts/star_map_ui.gd"   # pick 带 "ui": "starmap"：整屏星图，挑一颗星球飞过去
 const COCKPIT_NAV := "res://scripts/cockpit_nav.gd"   # pick 带 "ui": "nav" / "action"：驾驶舱里的行动选择 + 二次确认（终章）
 const HOOKS := {
 	"crash": ["crash_wake", "wake", "crash", "intro", "opening"],
@@ -226,6 +229,42 @@ var _family: Array = []              # 正在响的音乐盒 / 留声机音效
 var _sfx_t := {}                     # 音效名 → 上次放的时刻（毫秒）：下水转场不和剧本里刚放的入水声叠
 var step_i := -1                     # 正在播的 scene 的第几步（开发者面板、卡死检测用）
 var step_t := 0.0                    # 这一步播了多久
+var step_do := ""                    # 正在播的这一步是什么（"say" / "narr" / do 的名字；没在播 = ""）。level_forest.gd 连按两次空格跳过场时看它
+## 12-26 连按两次空格跳过场（level_forest.gd 的 skip_start）：skip_req 开着时，纯演出的步骤（SKIP_PASSIVE）一律瞬间过（ff），
+## 播到要玩家动手的一步就把 ff 关掉、照常播那一步，并立起 skip_hit 告诉关卡「到了」。一段播完也把 ff 关掉（关卡照常收尾）。
+const SKIP_PASSIVE := ["say", "narr", "inner", "walk", "face", "wait", "show", "hide", "give", "take", "flag", "journal", "journal_mark",
+	"journal_strike", "sfx", "fade_to", "anim", "prop", "goto", "if", "ambient", "music", "pose", "follow", "water", "camera", "blackout",
+	"show_item", "cycle", "planet", "form", "fuel", "count", "drawing_closeup", "treeline_match", "elephant_call", "reward", "flashback_wake",
+	"burn_held", "todo_mechanic"]
+## 不能瞬间过、但也不用玩家动手的几步（章节结尾的起飞 / 结束卡、结局回看、陨石砸中）：照常播，关卡盖着黑幕接着跳，不算「到了」
+const SKIP_CINE := ["end_chapter", "montage", "cockpit_meteor"]
+var skip_req := false                # 关卡要跳过场
+var skip_hit := false                # 跳到了要玩家动手的一步
+var skip_ffd := false                # 这一次跳里有步骤是瞬间过的（关卡收尾时把镜头直接摆到位）
+var _skip_ff := false                # ff 是跳过场开的（不是跳节拍）
+var _skip_block := 0                 # 正在播几层要玩家动手的步骤
+
+
+## 现在播的是不是纯演出（两步之间、一段刚开始还没到第一步也算）
+func step_passive() -> bool:
+	return (_skip_block == 0 and (step_do == "" or step_do in SKIP_PASSIVE)) or (_skip_block == 1 and step_do in SKIP_CINE)
+
+
+## 每一步开头：跳过场开着就按这一步是不是纯演出开 / 关 ff
+func _skip_gate(passive: bool, hit := true) -> void:
+	if skip_req and passive and not skip_hit:
+		if not ff:
+			ff = true
+			dlg.instant = true
+			_skip_ff = true
+			skip_ffd = true
+		return
+	if _skip_ff:
+		_skip_ff = false
+		ff = false
+		dlg.instant = false
+	if skip_req and not passive and hit:
+		skip_hit = true
 var _enter_scene := false            # 这段剧情是走进 trigger:"enter" 的点触发的（不许推晨走）
 var pending_guide: Dictionary = {}   # 鹿带路停在半路的剧情：{scene, index, x}
 var mark_added := OS.is_debug_build()  # 补写台词标蓝
@@ -615,8 +654,12 @@ func play(id: String, manage := true, from_index := 0) -> void:
 	dlg.close_box()
 	if view:
 		await world.treeline_view_out(0.7 if auto == "" else 0.3)
+	if _skip_ff:
+		_skip_gate(false, false)             # 跳过场一路过到这一段播完：关掉 ff，下面关卡照常收尾（黑边、回到能走）
 	free_walk = false
 	step_i = -1
+	step_do = ""
+	_skip_block = 0
 	if manage and not ff and not ended:
 		level.story_end()
 	busy = false
@@ -781,6 +824,20 @@ func cycle_test(clicks: int) -> void:
 
 ## 一步。返回下一个 scene（goto / pick），"" = 接着播这个 scene
 func _step(st: Dictionary) -> String:
+	var kind := "say" if st.has("say") else ("narr" if st.has("narr") else str(st.get("do", "")))
+	var passive := kind in SKIP_PASSIVE
+	step_do = kind
+	# 要玩家动手的步骤（小游戏、点选……）里面自己再播的 walk / say 不算过场：整个那一步期间都不跳（_skip_block）
+	_skip_gate(passive and _skip_block == 0, not (kind in SKIP_CINE and _skip_block == 0))
+	if not passive:
+		_skip_block += 1
+	var g: String = await _step_body(st)
+	if not passive:
+		_skip_block = maxi(0, _skip_block - 1)
+	return g
+
+
+func _step_body(st: Dictionary) -> String:
 	if st.has("say"):
 		await _say(st)
 		return ""
@@ -836,6 +893,8 @@ func _step(st: Dictionary) -> String:
 			await _guide(st)
 			if not pending_guide.is_empty() and not pending_guide.has("scene"):
 				return "__pause__"
+		"planet":
+			(load(STAR_MAP) as GDScript).set_state(str(st.get("id", "")), str(st.get("state", "default")))
 		"goto":
 			return str(st.get("scene", ""))
 		"pick":
@@ -964,7 +1023,7 @@ func _step(st: Dictionary) -> String:
 			var bp: String = await _burn_pick(st)
 			return bp
 		"music":
-			if not ff:
+			if not ff or _skip_ff:               # 跳过场：配乐照换（跳完以后放的曲子和看完一样）
 				var bgm = BGM_GD.get_bgm(level.get_tree())
 				if st.get("stop", false):
 					bgm.stop(float(st.get("fade", 1.5)))
@@ -1227,6 +1286,8 @@ func _say(st: Dictionary) -> void:
 		gn.talk(true)
 	var source_text := txt_in(st, "zh")
 	var typing_sec := clampf(float(source_text.length()) / dlg.CPS_ZH, 0.25, 4.0)
+	if who == "chen" and (st.has("mood") or st.has("act")):          # 主角的立绘这一句用什么情绪、动作（没写就让对话框自己猜）
+		dlg.hero_hint = [str(st.get("mood", "calm")), str(st.get("act", "nod"))]
 	await dlg.say(nm, NAME_COLORS.get(who, UITheme.ACCENT), text, _anchor.bind(who), bool(st.get("added", false)) and mark_added, typing_sec, txt_in(st, "en" if I18n.is_zh() else "zh"), who, rename_to)
 	if gn != null and is_instance_valid(gn):
 		gn.talk(false)
@@ -1245,11 +1306,13 @@ func _anchor(who: String) -> Vector2:
 	var n := npc(who)
 	if n != null and n.visible:
 		var hd := float(n.head) if npcs.values().has(n) else float(HEAD.get(who, 50.0))
+		if n == chen and chen.hero != null:
+			hd += chen.head_h() - float(chen.FOOT.y)                # 章鱼戴着帽子，比晨高一截
 		var a := (n.position - left + Vector2(0, -hd)) * zk
 		# 11-05 夜测（河流篇 farewell_b）：show_item 举在晨头顶的图标压在她那句话的字上：框放到图标上面
 		if n == chen and _item_show != null and is_instance_valid(_item_show) and _item_show.visible and _item_show.texture != null:
 			# 和 _update_item_show 同一个算法（刚举起来那一帧图标还没摆好位置）：头顶上 3 像素 + 图标高 + 抬起 6
-			var icon_top: float = (chen.position.y - left.y - float(chen.FOOT.y) - 4.0) * zk - _item_show.texture.get_size().y - 6.0
+			var icon_top: float = (chen.position.y - left.y - chen.head_h() - 4.0) * zk - _item_show.texture.get_size().y - 6.0
 			a.y = minf(a.y, icon_top - 1.0)
 		return a
 	# 画面外的声音：树屋在屏幕里就从门那边来（屋里的人隔着门说话），不然屏幕上方中间
@@ -2337,6 +2400,25 @@ func _pick(st: Dictionary) -> String:
 	var opts: Array = st.get("options", [])
 	if opts.is_empty():
 		return ""
+	if str(st.get("ui", "")) == "starmap":
+		# 12-25 星际地图（scripts/star_map_ui.gd）：选项的 id = 星球 id（data/star_map.json），列了的才能降落；选了哪颗就走它的 scene。
+		# 跳节拍 / 自动玩：不开界面，直接算到了那颗星球
+		var si := clampi(_auto_pick(st) if auto != "" or ff else 0, 0, opts.size() - 1)
+		var sm_gd: GDScript = load(STAR_MAP)
+		if not (auto != "" or ff):
+			var ids: Array = []
+			for o in opts:
+				ids.append(str(o.get("id", "")))
+			var sm: Control = (load(STAR_MAP_UI) as GDScript).new()
+			sm.name = "star_map"
+			dlg.add_child(sm)
+			cockpit_ui = sm
+			var picked: String = await sm.play({"allowed": ids, "sfx": dlg.sfx, "stay": st.get("stay", false)})
+			cockpit_ui = null
+			sm.queue_free()
+			si = maxi(ids.find(picked), 0)
+		sm_gd.arrive(str(opts[si].get("id", "")))
+		return str(opts[si].get("scene", ""))
 	if str(st.get("ui", "")) in ["nav", "action"] and world.cockpit != null and world.room == "cockpit":
 		var ai := _auto_pick(st) if auto != "" or ff else -1
 		if ff:
@@ -2793,7 +2875,7 @@ func alarm(on: bool) -> void:
 func _engine_line(text: String) -> void:
 	if ff:
 		return
-	await dlg.say(txt(speakers.get("chen", "chen")), NAME_COLORS["chen"], text, _anchor.bind("chen"))
+	await dlg.say(txt(speakers.get("chen", "chen")), NAME_COLORS["chen"], text, _anchor.bind("chen"), false, 0.0, "", "chen")
 
 
 ## accepts 里背包现在有的东西
@@ -2887,7 +2969,7 @@ func _choice(st: Dictionary) -> String:
 		var tl := txt_lang(o)
 		await dlg.say(txt_in(speakers.get("chen", "chen"), str(tl[1])), NAME_COLORS["chen"], str(tl[0]), _anchor.bind("chen"),
 			bool(o.get("added", false)) and mark_added, clampf(float(txt_in(o, "zh").length()) / dlg.CPS_ZH, 0.25, 4.0),
-			txt_in(o, "en" if I18n.is_zh() else "zh"))
+			txt_in(o, "en" if I18n.is_zh() else "zh"), "chen")
 	return str(o.get("scene", ""))
 
 

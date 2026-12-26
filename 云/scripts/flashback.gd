@@ -1313,14 +1313,15 @@ func _ghost(delay: float) -> void:
 		await get_tree().create_timer(delay, false).timeout
 	if not is_instance_valid(_chen) or _spr == null or _spr.sprite_frames == null:
 		return
-	var tex := _spr.sprite_frames.get_frame_texture(_spr.animation, _spr.frame)
+	var look: Dictionary = _chen.frame_look(true)          # 章鱼皮时是章鱼的这一帧（chen.gd）
+	var tex: Texture2D = look["tex"]
 	if tex == null:
 		return
 	var g := Sprite2D.new()
 	g.texture = tex
 	g.centered = false
-	g.flip_h = _spr.flip_h
-	g.offset = _spr.offset
+	g.flip_h = look["flip_h"]
+	g.offset = look["offset"]
 	g.position = _chen.position + _spr.position
 	g.modulate = Color(GHOST_C, 0.45)
 	_world.add_child(g)

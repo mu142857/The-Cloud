@@ -11,7 +11,7 @@ ART=dict(ms=[('ms/整个公园_刚落地_3倍.png','底')],bh=[('bh/整片田_3�
          pj=[('pj/大堂_空场_3倍.png','底'),('pj/吊床层_空场_3倍.png','叠')],pk=[('pk/炮口广场_没有人_3倍.png','底')],
          sd=[('sd/猫砂荒地_荒漠_3倍.png','底')],dm=[('dm_v4/掉毛坡_占位人物_3倍.png','底')],tx=[('tx/两屏全图_3倍.png','底')],
          ng=[('ng/样板段_3倍.png','底')],ht=[('ht/top_带占位人物_3倍.png','顶'),('ht/mid_带占位人物_3倍.png','中'),('ht/bottom_带占位人物_3倍.png','底')],
-         zt=[('zt/大池子_2倍.png','底')],dp=[('launch_bay/发射场_全图_不带人.png','底')],zx=[('zx/整条巷子_3倍.png','底')],
+         zt=[('zt/大池子_2倍.png','底')],dp=[('launch_bay/发射场_全图_不带人.png','底左')],zx=[('zx/整条巷子_3倍.png','底')],
          hs=[('hs/哄睡厅_2倍.png','底')],bz=[('bz/包装线_静态_2倍.png','底')])
 BASE=(46,42,52)
 FONT=next(p for p in('/System/Library/Fonts/Hiragino Sans GB.ttc','/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc','/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc') if os.path.exists(p))
@@ -64,9 +64,9 @@ def draw(first_only=False,out='总房间图.png',art=False):
                 p=os.path.join(ARTDIR,fn)
                 if not os.path.exists(p): print('没有',p); continue
                 g=Image.open(p).convert('RGB'); k=min(bw/g.width,bh/g.height); g=g.resize((max(1,int(g.width*k)),max(1,int(g.height*k))),Image.LANCZOS)
-                gy={'底':a[1]+bh-g.height,'顶':a[1],'中':a[1]+(bh-g.height)//2,'叠':yb-g.height}[where]; im.paste(g,(a[0]+(bw-g.width)//2,gy)); yb=gy
+                gy={'底':a[1]+bh-g.height,'顶':a[1],'中':a[1]+(bh-g.height)//2,'叠':yb-g.height}[where[0]]; im.paste(g,(a[0] if where.endswith('左') else a[0]+(bw-g.width)//2,gy)); yb=gy
     # 两样认路用的大东西：大炮的炮管、合同
-    if not art: d.line([T((18250,2070)),T((20060,-850))],fill=(28,30,40),width=int(300*S)); d.line([T((18250,2070)),T((20060,-850))],fill=(84,90,110),width=int(180*S)); d.ellipse([T((17950,1830))[0],T((17950,1830))[1],T((18600,2330))[0],T((18600,2330))[1]],fill=(28,30,40))
+    if not art: d.line([T((16403,1603)),T((18826,-762))],fill=(28,30,40),width=int(300*S)); d.line([T((16403,1603)),T((18826,-762))],fill=(84,90,110),width=int(180*S)); d.ellipse([T((16080,1280))[0],T((16080,1280))[1],T((16730,1930))[0],T((16730,1930))[1]],fill=(28,30,40))
     if not art: d.line([T((11520,270)),T((11520,2330))],fill=(255,252,240),width=int(150*S)); [d.line([T((11450,y)),T((11590,y))],fill=DIM,width=1) for y in range(330,2300,60)]
     marks=[]
     pth,rp=V.ring(E,V.RING[0][2],True)                         # 第一个环
