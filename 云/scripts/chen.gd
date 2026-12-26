@@ -143,7 +143,7 @@ func _process(delta: float) -> void:
 			var again := spr.animation == &"run_stop"
 			spr.play(&"run_start" if ANIMS.has("run_start") and not again else &"run")
 		# Shift 只让她移动得更快，动画帧不加速（永远 100ms 一帧）
-		target = RUN_SPEED * (FAST if input_enabled and Input.is_key_pressed(KEY_SHIFT) else 1.0)
+		target = RUN_SPEED * (FAST if input_enabled and Input.is_key_pressed(KEY_SHIFT) else 1.0) * DevWarp.speed_mul()   # F6 面板勾了「快速移动」= ×3（没勾 / 正式版 = ×1）
 	else:
 		var down := input_enabled and (Input.is_action_pressed("ui_down") or Input.is_key_pressed(KEY_S))
 		var want := &"front" if down and ANIMS.has("front") else &"idle"
@@ -153,7 +153,7 @@ func _process(delta: float) -> void:
 		elif _moving(spr.animation) and spr.animation != &"run_stop" or is_front != (want == &"front"):
 			spr.play(want)
 	# 惯性：加速用 ACCEL_TIME（前摇那 3 帧），减速用 DECEL_TIME（后摇那 2 帧）
-	var rate := RUN_SPEED / (ACCEL_TIME if target > _vel else DECEL_TIME)
+	var rate := RUN_SPEED * DevWarp.speed_mul() / (ACCEL_TIME if target > _vel else DECEL_TIME)
 	_vel = move_toward(_vel, target, rate * delta)
 	if _vel > 0.0 and not intro_run:
 		# 别人（过场、调试参数）直接挪过她，就从那里接着走
@@ -169,7 +169,7 @@ func _process(delta: float) -> void:
 
 ## 现在松手的话还会往前滑多远（像素）：过场「走到某处停下」时提前这么多松手，就正好停在那里
 func stop_distance() -> float:
-	return _vel * _vel / (2.0 * RUN_SPEED / DECEL_TIME)
+	return _vel * _vel / (2.0 * RUN_SPEED * DevWarp.speed_mul() / DECEL_TIME)
 
 
 func _set_facing(f: int) -> void:

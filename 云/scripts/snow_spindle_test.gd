@@ -325,7 +325,7 @@ func _physics_process(dt: float) -> void:
 			# 回折梯可用上/下爬完整段；走进水平踏板也可沿入口切线继续。
 			if absf(axis) < 0.15: axis = dir.dot((track[1]-track[0]).normalized())
 			if bool(edge.get("oneway",false)): axis = maxf(axis,0)
-			if absf(axis) > 0.14: advance(signf(axis)*dt*(220.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 125.0))
+			if absf(axis) > 0.14: advance(signf(axis)*dt*(220.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 125.0)*DevWarp.speed_mul())
 	var riding := lift_car != null and old.x == 1770.0 and foot.x == old.x
 	active_move = not riding and old.distance_to(foot) > 0.01
 	if absf(old.x-foot.x) > 0.01: facing = 1 if foot.x > old.x else -1
