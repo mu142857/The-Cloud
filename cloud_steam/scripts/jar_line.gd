@@ -243,6 +243,9 @@ func _find() -> void:
 	if is_instance_valid(man) and not man.is_queued_for_deletion(): return
 	if man != null:                                             # 走远了，人下场了
 		man = null
+		# 人已排队卸载，子节点要到帧末才释放。这一帧也不能再追着他摆席子。
+		_rug = null
+		_back = null
 		_step_to("rest")
 		_stare = 0.0
 	for n in main.residents:                                    # 不写类型：里头可能有刚收走的

@@ -197,6 +197,7 @@ func nearby() -> Node2D:
 	var best := TALK_RANGE
 	var found: Node2D
 	for n in main.residents:
+		if not is_instance_valid(n): continue
 		var distance := counter_distance(n,at)
 		if distance>=best: continue
 		best = distance
