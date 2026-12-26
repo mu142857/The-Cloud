@@ -313,7 +313,7 @@ INNER = {"晾绳": 163, "席檐": 163, "木柱": 163, "滑轮架": 18}      # �
 REST = {"稻草人": {0: -235, 1: -195}, "风蚀石": {2: -1650, 3: -1610}, "篷布": {2: 227, 3: 267}}      # 镜头会停在淡到一半的高低上（晒场 -193，塌井东台阶最低 -1657），站着就是个鬼影：把数挪到停不住的地方。tools/fade_check.py 查
 def edges(name, im, y, fy):
     """换层时怎么走。淡得太急的（不到 30 格）往外放到 40 格：图边会露出来的那一头，stream.gd 的 _stick 让它贴着屏幕边。
-    flat = 上边、下边是不是贴着屏幕边的；leave = 不淡，整件挪出画面：-1 从屏幕上头挂下来的往上提，1 从底下立上来的往下沉。两头都贴着的（柱子、窑口）挪哪边都会露出切口，照旧淡"""
+    flat = 上边、下边是不是贴着屏幕边的；leave 保留旧数据的挂向，游戏里两种都在原地缓慢淡入淡出"""
     flat = [abs(fy[0] - y) < 1, 0 <= y + im.height - 270 - fy[3] < 20]; fy = list(fy)          # 规矩：挂着的第一个数 = 图的上边，立着的最后一个数 = 图的下边减 270
     if -9000 < fy[0] and fy[1] - fy[0] < 30: fy[1] = INNER.get(name, fy[1]); fy[0] = fy[1] - 40
     if fy[3] < 9000 and fy[3] - fy[2] < 30: fy[3] = fy[2] + 40
@@ -332,6 +332,7 @@ for name in FRONT:
         q = q | MOVE.get(Path(q["pic"]).stem, {})
         src = FQ / "件" / (q.get("strip") or q["pic"]).split("/")[-1]
         if src.stem in TALL and src.stem not in STAY: q = q | {k: TALL[src.stem][k] for k in ("at", "size")}
+        if src.stem == "泥车": q["at"] = [q["at"][0], 386]  # 瓜棚前的车斗留在脚下，晚图一起挪
         if src.stem in REDONE: src = REDO / src.name
         elif src.stem in TALL: src = REDO / "补头尾" / src.name
         if src.stem in STAY: src = OUT / "前" / src.name

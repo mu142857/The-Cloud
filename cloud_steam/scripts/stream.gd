@@ -30,7 +30,7 @@ const HIDE := 0.2                        # 淡掉几秒、回来几秒
 const SHOW := 0.3
 const DUCK := 0.45                       # 给警察的脸让开：慢一点，提前一点，不会一下子没了
 const LEVEL := 0.5                       # 她换了一层地，那一层的前景几秒淡进来、淡掉
-const LIFT := 0.8                        # 换层时不淡、整件挪出画面的（spec 里的 leave）：挪出去、挪回来要几秒
+const FRONT_FADE := 0.8                  # 大件留在原地换透明度，不从脚底或头顶整张滑进来
 const HOP := 56.0                        # 比跳一下高一点：离地这么多以内，还算站在原来那层
 const REACH := 30.0                      # 在屏幕上离她多近就被带到；走出 AWAY 才能再带一次
 const AWAY := 60.0
@@ -185,7 +185,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 			continue
 		w.a = _wide_due(w, Vector2(view.position.x, _held))
 		if w.spec.has("fade_y"):
-			w["level"] = w.a if jump or not w.has("level") else move_toward(w.level, w.a, dt / (LIFT if w.spec.has("leave") else LEVEL))
+			w["level"] = w.a if jump or not w.has("level") else move_toward(w.level, w.a, dt / (FRONT_FADE if w.spec.has("leave") else LEVEL))
 			w.a = w.level
 		if w.spec.has("when"):
 			if w.state != LOADING: w.open = _turn_over(w, view, dt)
@@ -203,16 +203,13 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		if w.state != ON:
 			if w.a > 0.0 and view.intersects(Rect2(_wide_at(w, view.position), w.size)): stats.late += 1
 			continue
-		var shift := int(w.spec.get("leave", 0))
-		if shift != 0:                       # 换层：不淡，顺着曲线整件挪出画面。挂着的往上提（-1），立着的往下沉（1）
-			at.y += roundf((1.0 - smoothstep(0.0, 1.0, w.a)) * shift * maxf(at.y + w.size.y - view.position.y if shift < 0 else view.end.y - at.y, 0.0))
 		if w.ratio.x != 1.0 or w.spec.has("fade_y"): w.node.position = at
 		if w.spec.has("cells"): w.node.frame = _cell(w)
 		elif w.spec.has("hang") and view.intersects(Rect2(w.node.position, w.size)): w.node.blow(area.main.clock, _still(), _shove(w))
 		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec) if night > 0.0 else Color.WHITE
 		elif w.spec.has("keep"): w.node.modulate = Color.WHITE.lerp(_beam_tone(), night)
 		if w.spec.has("eve") or w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.has("needs") or w.spec.has("unless") or w.spec.get("add", false):
-			w.node.modulate.a = (w.a if shift == 0 else float(w.a > 0.0)) * w.cover
+			w.node.modulate.a = w.a * w.cover
 			w.node.visible = w.node.modulate.a > 0.0
 
 ## 开张、收摊露几成。天自己往下走的时候（day.gd）：影子和火跟着天慢慢换，摊子出了镜头才换
