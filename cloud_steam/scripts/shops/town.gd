@@ -526,15 +526,17 @@ func _counter() -> void:
 	var rows := menu()
 	var item: Array = rows[row]
 	var blocked := unavailable(item)
-	draw_rect(Rect2(76,60,328,155),EDGE)
-	draw_rect(Rect2(77,61,326,153),Color("0e1816",0.96))
+	draw_rect(Rect2(76,60,328,168),EDGE)
+	draw_rect(Rect2(77,61,326,166),Color("0e1816",0.96))
 	label(TITLES[pid],89,80,LIGHT,194)
-	icon("coin",299,75,12)
-	label("%d 元"%ledger.money(),309,80,GOLD,69,HORIZONTAL_ALIGNMENT_RIGHT)
+	var cash := "%d 元"%ledger.money()
+	var width := mini(94,ceili(font.get_string_size(cash,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x))
+	icon("coin",368-width,75,12)
+	label(cash,284,80,GOLD,94,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in 7:
 		draw_rect(Rect2(389+i,71+i,1,1),MUTED)
 		draw_rect(Rect2(395-i,71+i,1,1),MUTED)
-	for y in [87,179]: draw_rect(Rect2(88,y,304,1),Color(EDGE,0.65))
+	for y in [87,192]: draw_rect(Rect2(88,y,304,1),Color(EDGE,0.65))
 	_slots(rows)
 	var lift := roundi(2.0*sin(main.clock*2.7))
 	icon(item[3],306,117+lift,42)
@@ -546,9 +548,9 @@ func _counter() -> void:
 	if not confirm and pid in LEDGER.OTHER:
 		help = "大衣 %d/%d    空格 选择    X 返回" % [main.eco.slots_used(),main.eco.capacity()]
 	if pid=="gate" and not confirm: help = "仅询价    空格 选择    X 返回"
-	label(help,88,175,MUTED,304,HORIZONTAL_ALIGNMENT_CENTER)
+	label(help,88,186,MUTED,304,HORIZONTAL_ALIGNMENT_CENTER)
 	var info := note if note!="" else description(item[0])
-	label(info,88,201,GOLD if confirm else LIGHT,304,HORIZONTAL_ALIGNMENT_CENTER)
+	label(info,88,214,GOLD if confirm else LIGHT,304,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _speech() -> void:
 	# 按整句量宽，逐字出现时框的位置不跟着跳。换行按真实字宽，机型和票价也能放下。
