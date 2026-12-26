@@ -187,6 +187,19 @@ var _rng := RandomNumberGenerator.new()
 var _fireflies: Node2D
 var _ship_frame_t := 0.0
 var _skip_armed := 0.0        # >0：已经按过一次，这段时间内再按就跳过
+## 12-26 用户「增加一个跳过动画的选项，需要连续按两次空格」：剧情里没有对话框、玩家也不能动的那些段（走位、镜头、淡入淡出、等待、
+## 拾木头 / 起飞这类过场），SKIP_TAP 秒内连按两次空格 = 快进到下一句对话 / 下一个要玩家动手的地方 / 能自由走为止。
+## 做法是整个游戏 ×SKIP_SCALE 真播过去（和 F12 的快进同一个办法），不是把步骤掐掉：flag、物品、站位、镜头都和看完一模一样。
+## 这些时候空格本来什么都不做（对话框开着时空格归对话框，轮不到这里）。开场的耳机提示 / 下落 / 坠毁、结局回看照旧不能跳（11-04、11-07 作者）。
+const SKIP_TAP := 0.6         # 两次空格最多隔这么久（真实时间，不看 time_scale）
+const SKIP_SCALE := 6.0       # 同 dev_panel.gd 的 FF_SCALE：再大物理一步走太远
+## 剧本里哪些步骤算「动画」。只列纯演出的：台词、心里话、点选、看东西、各种小游戏和要按键的步骤都不在里面，播到那里快进自己停。
+## 剧本引擎加了新的纯演出步骤要跳的话，往这里添。
+const SKIP_STEPS := ["walk", "face", "wait", "show", "hide", "give", "take", "flag", "journal", "journal_mark", "journal_strike", "sfx",
+	"fade_to", "anim", "prop", "goto", "if", "ambient", "music", "pose", "follow", "water", "camera", "blackout", "end_chapter"]
+var _skip_tap_ms := -100000   # 上一次「第一下」是什么时候（Time.get_ticks_msec）
+var _skipping := false        # 正在快进过场
+var skips := 0                # 跳过了几次（自测看）
 var _walk_target := NAN       # 自动走到这个 x（点了够不着的东西、剧本让走）
 var _cine_target := NAN       # 拾取过场：自动走到这个 x
 var _moved_from := NAN        # 晨开始能动时的位置（用来藏「← →」提示）
@@ -3475,6 +3488,8 @@ func _input(event: InputEvent) -> void:
 			return
 		if event is InputEventMouseButton and story.dlg.pick_buttons_shown():
 			return                                # 点选按钮自己接（按下和松开都要放过去）
+		if _skip_anim_input(event):
+			return
 		if not story.free_walk and (event is InputEventKey or event is InputEventMouseButton):
 			if not (event is InputEventKey and event.keycode == KEY_ESCAPE):
 				_handled()
@@ -3511,6 +3526,8 @@ func _input(event: InputEvent) -> void:
 			_on_use_item()                            # 剧本 item_views：E / 空格 = 「查看」
 			return
 	if _settings.visible or _bag.visible:
+		return
+	if _skip_anim_input(event):
 		return
 	var confirm: bool = event.is_action_pressed("ui_accept") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
 	match state:
@@ -3556,6 +3573,62 @@ func _input(event: InputEvent) -> void:
 					or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)):
 				_handled()
 				story.bark.skip()                # 11-04 作者「这个对话框消不掉」：飘着的那一句，按一下 / 点一下就收
+
+
+## 现在是不是一段能跳的过场：剧情在播（或关卡自己的过场）、玩家不能动、没有对话框 / 点选 / 特写 / 小游戏 / 结局回看在等人
+func can_skip_anim() -> bool:
+	if story == null or story.ended or story.ff or not state in [S.PLAY, S.CINE] or _settings.visible or _bag.visible:
+		return false
+	if story.free_walk or story.mech_wait or not (story.busy or state == S.CINE):
+		return false
+	if story.busy and not story.step_do in SKIP_STEPS:
+		return false
+	if _dlg_on or story.dlg.is_open() or story.dlg.picking() or story.cockpit_ui != null or story.montage_ui != null:
+		return false
+	return story.closeup_ui == null or not story.closeup_ui.is_open()
+
+
+## 连按两次空格跳过场。返回 true = 这一下用掉了
+func _skip_anim_input(event: InputEvent) -> bool:
+	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE) or not can_skip_anim():
+		return false
+	_handled()
+	if _skipping:
+		return true
+	var now := Time.get_ticks_msec()
+	if now - _skip_tap_ms <= int(SKIP_TAP * 1000.0):
+		_skip_tap_ms = -100000
+		_skipping = true
+		skips += 1
+		_skip_label.text = ">>"
+		_skip_label.modulate.a = 1.0
+		_skip_armed = 0.0
+		Engine.time_scale = SKIP_SCALE
+		print("SKIP_ANIM start scene=%s step=%d" % [story._cur_scene, story.step_i])
+	else:
+		_skip_tap_ms = now
+		_skip_label.text = I18n.t("skip_again")
+		_skip_label.modulate.a = 1.0
+		_skip_armed = SKIP_TAP                # 到点自己淡掉（_process）
+	return true
+
+
+## 每帧：快进着的过场到头了（出对话框 / 能走了 / 要玩家动手）就回到原速
+func _skip_anim_tick() -> void:
+	if not _skipping:
+		return
+	if can_skip_anim():
+		Engine.time_scale = SKIP_SCALE
+		return
+	_skipping = false
+	Engine.time_scale = 1.0                   # F12 的快进开着的话，dev_panel 下一帧自己再拉回去
+	_skip_label.modulate.a = 0.0
+	print("SKIP_ANIM end scene=%s step=%d busy=%s" % [story._cur_scene, story.step_i, story.busy])
+
+
+func _exit_tree() -> void:
+	if _skipping:
+		Engine.time_scale = 1.0               # 换章 / 回标题时别把快进留给下一个场景
 
 
 ## 这个输入用掉了（乱玩时偶尔在换场景的那一帧，viewport 已经没了：不报错）
@@ -3658,9 +3731,10 @@ func _process(delta: float) -> void:
 		while not _seq.is_empty() and _seq[0][0] <= _seq_t:
 			var e: Array = _seq.pop_front()
 			(e[1] as Callable).call()
+	_skip_anim_tick()
 	if _skip_armed > 0.0:
 		_skip_armed -= delta
-		if _skip_armed <= 0.0:
+		if _skip_armed <= 0.0 and not _skipping:
 			create_tween().tween_property(_skip_label, "modulate:a", 0.0, 0.4)
 
 	_update_walls()
