@@ -334,7 +334,7 @@ func step(delta: float) -> void:
 			busy += 1
 		elif (l.tip.x - _x) * f > 5.0:
 			ahead += 1
-	var top := SPEED * (FAST if fast else 1.0)
+	var top := SPEED * (FAST if fast else 1.0) * DevWarp.speed_mul()   # F6 面板勾了「快速移动」= ×3（没勾 / 正式版 = ×1）
 	var goal_v := dir * top if busy < 6 else 0.0                   # 六条全扑空了才停
 	if not puppet:
 		vel = move_toward(vel, goal_v, top / (START_TIME if dir != 0 else STOP_TIME) * delta)

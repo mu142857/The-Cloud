@@ -80,7 +80,11 @@ var _flag_box: VBoxContainer
 var _flag_btns := {}
 var _toggles := {}
 var _overlay: Node2D
-var fast := false
+var fast: bool:                  # 快走：和 F6 地图传送面板的「快速移动」是同一个开关（scripts/dev_warp.gd，晨自己按 DevWarp.speed_mul() 走快）
+	get:
+		return DevWarp.fast
+	set(v):
+		DevWarp.set_fast(v)
 var skip_dialog := false
 var show_ranges := false
 var _last_x := NAN
@@ -354,6 +358,8 @@ func _prep_chapter(ch: String) -> void:
 
 # ======================================================================= 传送：每章一张简略地图
 func _build_teleport(v: VBoxContainer) -> void:
+	# 12-26 用户要「先选星球，再从大地图里选小区块」：所有星球的所有地图在 F6 那个面板里（scripts/dev_warp.gd），这里留一个入口
+	v.add_child(_btn("所有星球的地图  [F6]", DevWarp.open, "先选星球，再点大地图上的区块；小样场景里按 F6 也能开"))
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 2)
 	v.add_child(tabs)
@@ -860,7 +866,7 @@ func _build_state(v: VBoxContainer) -> void:
 
 
 func _build_switches(v: VBoxContainer) -> void:
-	for k in [["ff", "快进 ×%d（F9；按住 Ctrl 临时）" % int(FF_SCALE)], ["fast", "快走 ×3"], ["skip", "跳过对话"], ["ranges", "显示互动范围 / 传送点"], ["fog", "雾"], ["front", "前景层"],
+	for k in [["ff", "快进 ×%d（F9；按住 Ctrl 临时）" % int(FF_SCALE)], ["fast", "快走 ×3（= F6 的快速移动）"], ["skip", "跳过对话"], ["ranges", "显示互动范围 / 传送点"], ["fog", "雾"], ["front", "前景层"],
 			["added", "补写台词标蓝"]]:
 		var b := _btn("", _switch.bind(str(k[0])))
 		b.set_meta("label", str(k[1]))
@@ -1458,9 +1464,9 @@ func _hit(p: Vector2) -> Button:
 
 
 func _process(delta: float) -> void:
-	# 快走：只把晨这一帧走的距离再加两倍（这个节点在晨后面处理，晨的动画照常 100ms 一帧）；自由探索里按住 Shift 也再加
+	# 自由探索里按住 Shift：把晨这一帧走的距离再加一些（这个节点在晨后面处理，晨的动画照常 100ms 一帧）
 	var chen: Node2D = level.chen
-	var more := 2.0 if fast else 0.0
+	var more := 0.0                           # 12-26：「快走」挪到 chen.gd 里乘（DevWarp.speed_mul），这里只剩探索时的 Shift
 	if level.free_roam != "" and Input.is_key_pressed(KEY_SHIFT) and chen.input_enabled:
 		more += level.FREE_SHIFT
 	if more > 0.0 and not is_nan(_last_x) and chen._vel > 0.0:
