@@ -9,7 +9,7 @@ extends Control
 ##   - 包里是这个摊主真有的东西（economy.gd 的 steal_list），偷到一件当场进自己的包，记成偷来的；包满了就掉回去。
 ##   - 警察（law.gd 每帧写 danger）：1 = 快走到跟前了，摊主先看见，会往那边瞟、说一句；2 = 看见了，手马上抽出来，拉链飞快合上，回到街上就得跑。
 ##   - 结算不显示隐藏价值。
-## 立绘还是 ../云 那位萝卜摊主，只有卖罐子的有自己的。问答在 data/steal_talk_sand.json，砂岩星球的摊主一人一套。
+## 新立绘优先用各自的分层半身像，找不到才回退到旧版。问答在 data/steal_talk_sand.json，砂岩星球的摊主一人一套。
 
 signal closed
 signal finished
@@ -44,6 +44,24 @@ const AIM_FINE := 0.2094395    # 按住 Shift：12° / 秒
 # 包里的隔层皮带（钩爪会弹开）：右上一道竖的把蓝色石头挡在后面，得借右墙反弹；左边一道横的挡着弹簧。
 # 皮带画在 bag_inside.png 上，位置和 tools/steal_art.py 的 DIVIDERS 一样（改一边要改另一边）。
 const DIVIDERS := [Rect2(312, 84, 5, 89), Rect2(104, 153, 64, 5)]
+
+# 同一张皮包内衬。额外隔带从原图原尺寸取，绘制、碰撞、掉落用同一组位置。
+# 顺序和 _his_things 一致：零钱、货物各一件、私人物、最后才是重复的货。
+const POCKETS := {
+	"gangpo": { # 两侧夹袋，中间放瓷器，一碰就响
+		"straps": [Rect2(193, 84, 5, 89)],
+		"spots": [Vector2(136, 180), Vector2(272, 136), Vector2(207, 197), Vector2(350, 127), Vector2(220, 106), Vector2(314, 210)],
+		"rule": {"noise": {"jar": 0.30, "clay_bowl": 0.18}}},
+	"manyi": { # 交错的碗架，端着东西回收慢些
+		"straps": [Rect2(214, 150, 64, 5), Rect2(285, 197, 64, 5)],
+		"spots": [Vector2(359, 144), Vector2(272, 205), Vector2(167, 201), Vector2(244, 113), Vector2(134, 124), Vector2(350, 229)],
+		"rule": {"pull": 0.80, "noise": {"jar": 0.16, "clay_bowl": 0.25}}},
+	"zhengyi": { # 面铺开口宽，忙起来总要腾手摸盐
+		"straps": [],
+		"spots": [Vector2(152, 110), Vector2(217, 200), Vector2(350, 111), Vector2(296, 189), Vector2(227, 125), Vector2(148, 222)],
+		"rule": {"time": [50, 50, 50], "hand": {"first": 8, "gap": 7, "sec": 2.5}}}
+}
+var _dividers := DIVIDERS.duplicate()
 
 # 六个放东西的位置（和 ../云 一样，隔层就是照它们摆的）。左上那处要绕过横皮带，右上那处要借墙反弹
 const SPOTS := [Vector2(196, 198), Vector2(262, 134), Vector2(200, 102), Vector2(356, 102), Vector2(330, 220), Vector2(130, 140)]
@@ -109,6 +127,9 @@ const EYE_FAR := Vector2(176, 68)
 const EYE_SHIFT := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2(-3, 0), Vector2(1, -1), Vector2(0, -1)]   # 每种表情头错开多少
 ## 东西被偷走以后嘀咕一句，一人一句，偷一趟只说一回
 const MUTTER := {
+	"gangpo": ["I wrapped that one.", "那一只，我包了布的。", "Je l’avais emballée."],
+	"manyi": ["Even cheaper than hers!", "比对面还便宜。白送。", "Moins cher qu’en face. Gratuit."],
+	"zhengyi": ["One less bowl to wash.", "少洗一只碗。", "Un bol de moins à laver."],
 	"jar_seller": ["Wasn't there one here?", "刚才这儿有一个吧？", "Il n'y en avait pas une, là ?"],
 	"cloth_seller": ["Three inches lighter.", "轻了三寸。", "Plus léger de trois pouces."],
 	"greens_seller": ["Who snapped off a leaf?", "谁掰走一片？", "Qui a cassé une feuille ?"],
@@ -448,7 +469,14 @@ func _new_round() -> void:
 	spots.shuffle()
 	var things := _his_things()
 	var put: String = (rule.get("put", ["乱", "乱", "乱"]) as Array)[maxi(["blind", "plain", "stare"].find(cue), 0)]
-	if put != "乱":                     # 陶片以外的先挑位置：等准了在包口，给他盯着就在最里头
+	_dividers = DIVIDERS.duplicate()
+	if POCKETS.has(owner_id):
+		var pocket: Dictionary = POCKETS[owner_id]
+		rule.merge(pocket.rule, true)
+		_dividers.append_array(pocket.straps)
+		spots = pocket.spots.duplicate()
+		spots.reverse()
+	elif put != "乱":                     # 陶片以外的先挑位置：等准了在包口，给他盯着就在最里头
 		spots = EASY.duplicate()
 		if put == "近": spots.reverse()      # 下面从末尾往前拿
 		things.shuffle()
@@ -932,7 +960,7 @@ func _reach_go(st: String) -> void:
 ## 下一处摸哪：多半去还没偷走的东西旁边，挡在它前面。伸进来以后不越过右边那道竖皮带
 func _reach_spot() -> void:
 	var left: Array = _items.filter(func(it): return not it["taken"])
-	var strap: float = DIVIDERS[0].position.x
+	var strap: float = _dividers[0].position.x
 	if _reach == "feel":
 		var right := _rp.x > strap
 		left = left.filter(func(it): return (float(it["pos"].x) > strap) == right)
@@ -1053,7 +1081,7 @@ func _reach_near(p: Vector2) -> Vector2:
 func _take_back() -> void:
 	var p: Vector2 = _items[_held]["pos"]
 	p = p.clamp(AREA.position + Vector2(10, 10), AREA.end - Vector2(10, 26))
-	for rr in DIVIDERS:
+	for rr in _dividers:
 		if (rr as Rect2).grow(8.0).has_point(p):         # 掉在皮带上够不着：放回老地方
 			p = _items[_held]["home"]
 	_items[_held]["pos"] = p
@@ -1290,7 +1318,7 @@ func _advance(p: Vector2, d: Vector2, s: float) -> Array:
 		np.y = lo.y + (lo.y - np.y)
 		d.y = absf(d.y)
 		bounced = true
-	for rr in DIVIDERS:
+	for rr in _dividers:
 		var e: Rect2 = (rr as Rect2).grow(HOOK_R)
 		if e.has_point(np):
 			if p.x <= e.position.x or p.x >= e.end.x:
@@ -1890,9 +1918,15 @@ func _draw_bag(rise: float) -> void:
 	var a := 1.0 - _dim            # 收场时东西淡掉，偷到的在结算里摆出来
 	if _tex.get("bag_inside") != null:
 		_spr("bag_inside", AREA.position, tint)
+		for i in range(DIVIDERS.size(), _dividers.size()):
+			var strap: Rect2 = _dividers[i]
+			var sample: Rect2 = DIVIDERS[0 if strap.size.y > strap.size.x else 1]
+			var edge := Vector2(2, 0) if sample == DIVIDERS[0] else Vector2(0, 2)
+			var src := Rect2((sample.position - AREA.position - edge) * 2, (strap.size + edge + Vector2(3, 3)) * 2)
+			_cv.draw_texture_rect_region(_tex.bag_inside, Rect2(strap.position - edge, src.size * 0.5), src, tint)
 	else:
 		_cv.draw_rect(AREA, Color("#271d24"))
-		for rr in DIVIDERS:
+		for rr in _dividers:
 			_cv.draw_rect(rr, Color("#8a5a36"))
 	# 包口：下边一排拉开的拉链，正中是开口（手从这里伸进去）
 	var ta: Texture2D = _tex.get("zip_tooth_a")

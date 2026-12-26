@@ -53,6 +53,16 @@ func visit(person: String) -> bool:
 		return shop.pid!="" and not get_tree().paused and main.busy and main.clock>clock and shop.mode=="shop"
 	return false
 
+# 检查每个实物能否从包口瞄到，考虑墙和夹层反弹，也考虑其它物品的遮挡。
+func check_paths(g: Control) -> void:
+	var hits := {}
+	for deg in range(-171, -8):
+		var tr: Dictionary = g._trace(Vector2.from_angle(deg_to_rad(deg)),g.MAX_BOUNCE+1,0.0)
+		if tr.hit>=0: hits[tr.hit] = int(hits.get(tr.hit,0))+1
+	for i in g._items.size():
+		var it: Dictionary = g._items[i]
+		check(hits.get(i,0)>=2 and g._tex[it.id]!=null,"reachable %s %s %s (%d angles)" % [g.owner_id,it.id,it.pos,hits.get(i,0)])
+
 func try_theft(owner: String) -> void:
 	var m: Node = shop.main
 	var law: Node = m.people.law
@@ -72,6 +82,7 @@ func try_theft(owner: String) -> void:
 	check(law.game!=null and law.game.owner_id==owner and not get_tree().paused,"theft opens real inventory "+owner)
 	if not law.game: return
 	var g: Control = law.game
+	check_paths(g)
 	for part: String in g.BUST:
 		var tex: Texture2D = g._tex.get(part)
 		check(tex!=null and tex.resource_path==g.NEW+owner+"/"+part+".png","portrait "+owner+" "+part)
