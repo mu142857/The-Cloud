@@ -267,6 +267,7 @@
      "name": {"zh": "蒸姨", "en": "Auntie Steam", "fr": "Tante Vapeur"},
      "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 8},
+     "pocket": {"salt": 1},
      "stock": {"noodles": 3},
      "asks": {"noodles": 2},
      "likes": {"greens": 1, "salt": 1}
@@ -276,6 +277,7 @@
      "name": {"zh": "满姨", "en": "Auntie Man", "fr": "Tante Man"},
      "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 10},
+     "pocket": {"melon_strip": 1},
      "stock": {"clay_bowl": 2, "jar": 2}
     },
     "gangpo": {
@@ -283,6 +285,7 @@
      "name": {"zh": "缸婆", "en": "Granny Vat", "fr": "Mamie Jarre"},
      "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 7},
+     "pocket": {"cloth": 1},
      "stock": {"jar": 1, "clay_bowl": 2},
      "likes": {"copper_bell": 1}
     },

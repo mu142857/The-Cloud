@@ -89,10 +89,16 @@ func offer_handoff(person: Node2D, question: String, deliver: Callable) -> void:
 	say([question])
 
 
+const GUARDED := {
+	"gangpo":"想摸罐子？我拿给你。手就别伸了。",
+	"manyi":"这只手我认得。今天只收钱。",
+	"zhengyi":"我这儿只捞面，不捞手。"
+}
+
 func actions() -> Array:
 	if handoff.is_valid(): return ["成交","算了"]
 	var a := ["对话",SERVICE.get(pid,"交易")]
-	if pid in ["gangpo","manyi","zhengyi"] and not main.eco.steal_list(pid).is_empty():
+	if pid in GUARDED and not main.eco.steal_list(pid).is_empty():
 		a.append("偷窃")
 	a.append("离开")
 	return a
@@ -126,6 +132,9 @@ func select_action() -> void:
 			# 对话期间街上照常走动，选中时要重新看人和门的位置。
 			if counter_distance(npc,main.player.feet())>=TALK_RANGE:
 				say(["主角　够不着，得走近点。"])
+				return
+			if main.eco.guarding(pid):
+				say([GUARDED[pid],"主角　她把包抱紧了。等明早进货再来吧。"])
 				return
 			if law._lamp(main.player.feet())!=null:
 				say(["主角　灯快扫过来了，先等等。"])

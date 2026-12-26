@@ -1000,6 +1000,7 @@ func _catch() -> void:
 	_caught_at = _tip
 	_steer = 0.0
 	_touched += 1
+	law.eco.guard_pocket(owner_id)
 	_reach_say("feel", 1.4)
 	_sfx("pat")
 
@@ -1076,6 +1077,7 @@ func _finish(why: String) -> void:
 	if mode != "play":
 		return
 	_end = why
+	if why == "seen": law.eco.guard_pocket(owner_id)
 	if _held >= 0:                 # 时间到，手里那件不算。头两回给灯赶出来：抓着的那件跟着手一起走，算她的
 		var it: Dictionary = _items[_held]
 		if why == "seen" and _hook != "caught" and rule.get("keep", false) and law.eco.steal(owner_id, it["id"]).ok:

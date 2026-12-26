@@ -70,10 +70,15 @@ func _land() -> void:
 	var here: Dictionary = s.places[s.planet]
 	if not here.has("tables"): here.tables = {}
 	for pid in p.get("people", {}):
-		if here.people.has(pid): continue
 		var who: Dictionary = p.people[pid]
-		here.people[pid] = {"purse": who.get("purse", {}).duplicate(), "stock": who.get("stock", {}).duplicate(),
-			"carries": who.get("carries", {}).duplicate(), "bought": {}}
+		if not here.people.has(pid):
+			here.people[pid] = {"purse": who.get("purse", {}).duplicate(), "stock": who.get("stock", {}).duplicate(),
+				"carries": who.get("carries", {}).duplicate(), "bought": {}}
+		# 老档也补进随身物。掏空后保留标记，读档、换星和早市都不能重领。
+		var him: Dictionary = here.people[pid]
+		if who.has("pocket") and not him.has("packed"):
+			him.carries.merge(who.pocket)
+			him["packed"] = true
 	if p.get("bank") != null and not here.has("bank"):
 		here.bank = {"drawer": p.bank.drawer.duplicate(), "notice": "up" if p.bank.get("notice", false) else "", "hat": "bank", "got": 0, "turn": 0}
 
@@ -105,6 +110,7 @@ func restock() -> void:
 	for pid in planet().get("people", {}):
 		var him: Dictionary = has(pid)
 		var dry: bool = pid in off
+		him.erase("guarded")
 		him.erase("dry")
 		him.erase("late")
 		if dry:                                       # 昨天被她偷光了：早上不出摊，货等他来了再补
@@ -409,6 +415,14 @@ func _queue(r: Dictionary, times: int) -> void:
 			break
 
 
+## 柜台只在开局检查。一次摸包里可以冒险再拿，离开后店主会护着包到明早。
+func guarding(pid: String) -> bool:
+	return bool(has(pid).get("guarded", false))
+
+func guard_pocket(pid: String) -> void:
+	if who(pid).has("pocket"): has(pid)["guarded"] = true
+
+
 # ================================================================ 小偷的办法
 ## 他身上有什么能偷：钱包、摊上的货、随身的东西。给偷窃小游戏摆进包里用，w 重量，v 藏着的价值
 func steal_list(pid: String) -> Array:
@@ -427,6 +441,7 @@ func steal(pid: String, id: String, n := 1) -> Dictionary:
 			return _do(func():
 				_add(box, id, -n)
 				_put(id, n, true)
+				guard_pocket(pid)
 				, {})
 	return _no("not_there")
 

@@ -1246,7 +1246,7 @@ func _leave_stall() -> void:
 
 ## 拉链把眼前这幅画面拉开，底下就是他的包
 func steal_from_counter(owner: String, at: Vector2) -> void:
-	if main.busy or carrying or game or talk or eco.steal_list(owner).is_empty(): return
+	if main.busy or carrying or game or talk or not eco.who(owner).has("pocket") or eco.guarding(owner) or eco.steal_list(owner).is_empty(): return
 	main.busy = true
 	main.player.frozen = true
 	main.player.facing = 1 if at.x>main.player.position.x else -1
