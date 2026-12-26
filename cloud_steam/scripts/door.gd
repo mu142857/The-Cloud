@@ -391,6 +391,8 @@ func _child(f: Sprite2D, draw_: Callable) -> Node2D:
 
 func _draw_cut(h: Dictionary, f: Sprite2D) -> void:
 	var cut: Node2D = h.way.cut
+	# 卸下的旧墙可能还排着最后一次重画，不能画到新墙或已清空的节点。
+	if not is_instance_valid(cut) or cut.get_parent()!=f: return
 	if h.open > NONE: _paint(cut, h, f, false)
 	for w in h.way.doors:
 		if not w.d.has("kind"): continue
