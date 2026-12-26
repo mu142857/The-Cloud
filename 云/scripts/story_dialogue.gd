@@ -35,6 +35,7 @@ const NARR_Y := 206.0
 const NARR_W := 440.0               # 旁白最宽（左右各留 20），超过就换行
 const NARR_LINE := 18.0             # 旁白一行多高
 const HINT_TEX := preload("res://art/level1/hint_arrow.png")
+const CHEN_SKIN := preload("res://scripts/chen.gd")
 const ADDED_C := Color("#8fb8e0")       # 补写台词的蓝
 const MURMUR_TIME := 3.5
 ## 对话那一带（11-04）：屏幕上从这里往下归对话框 / 选项 / 旁白 / 拿到东西的提示——三句对话选项最上面一行 186、
@@ -201,6 +202,16 @@ func say(who_name: String, name_color: Color, text: String, anchor: Callable, ad
 	if instant:
 		return
 	_murmur_t = 0.0
+	if voice == "chen" and hero_portrait:
+		# 主角开口：不在头顶出框，直接切到立绘和对话框（见下面「主角说话」）
+		close_box()
+		_hero_show(who_name, name_color, text, added)
+		_open = true
+		_typing = true
+		_age = 0.0
+		await advanced
+		return
+	_hero_hide()
 	_show_line(who_name, name_color, text, anchor, added, layout_peer)
 	_set_voice(voice)
 	if typing_sec > 0.0:
@@ -329,6 +340,7 @@ static func _line_layout_height(value: String, width: float) -> float:
 
 
 func close_box() -> void:
+	_hero_hide()
 	_voice_stop()
 	_open = false
 	_box.visible = false
@@ -342,7 +354,7 @@ func is_open() -> bool:
 
 ## 现在有没有字在显示（对话框、选项、道具条、点选、旁白、自言自语）：小游戏的按键提示 / 字幕这时候让开
 func showing() -> bool:
-	return _open or _narr_wait or _pick_on or _menu_kind != "" or _murmur_t > 0.0 \
+	return _hero_on or _open or _narr_wait or _pick_on or _menu_kind != "" or _murmur_t > 0.0 \
 		or (_narr != null and _narr.visible and _narr.modulate.a > 0.05)
 
 
@@ -369,9 +381,13 @@ func confirm() -> bool:
 		_typing = false
 		_text.visible_characters = -1
 		_voice_stop()
+		if _hero_on:
+			_hero_finish()
 		return true
 	if _rename_lock:
 		return true                          # 名字还在渐变：吞掉这一下
+	if _hero_on:
+		_hero_keep = 0.12                    # 他紧接着还有一句的话立绘不闪一下；这一小会儿没人接就收掉
 	_open = false
 	_box.visible = false
 	_tail.visible = false
@@ -446,6 +462,173 @@ func _draw_tail() -> void:
 		_tail.draw_rect(Rect2(x0 + w - 1, i, 1, 1), BOX_EDGE)
 
 
+# ======================================================================= 主角说话
+## 作者 12-25：「从这里开始主角，就是换成我们的章鱼……他说话的时候，直接切换到立绘和对话框，就可以」。
+## 主角（say 的 voice == "chen"）的每一句：画面压暗，左边是会动的大立绘（scripts/hero_talk.gd），右边一个对话框，字在框里一个个蹦出来。
+## 字还是 12-24 定的那种不太工整的字（scripts/hero_words.gd，「字打出来不能那么工整，应该稍微的乱一点点」），只是现在放在框里。
+## 不淡入淡出，直接切。连着说几句时立绘不收（_hero_keep）；别人一开口、对话结束就收掉，回到游戏画面。
+## 确认键和别人的台词一样：第一下把这句补完，第二下下一句。自己小声嘀咕（murmur）、头顶的小气泡（bark）不切立绘，免得走着路被打断。
+## 情绪和动作：剧本那一步写了 "mood" / "act" 就用（story_runner 放进 hero_hint）；没写就看这句话的标点猜一个（_hero_guess）。
+## hero_portrait = false（--chen_old）：主角还是晨原来的样子，照旧在头顶出框。
+const HERO_DIM := Color(0.035, 0.02, 0.05, 0.66)
+const HERO_AT := Vector2(18, 28)             # 立绘左上角
+const HERO_SCALE := 0.75
+const HERO_BOX_X := 236.0
+const HERO_BOX_W := 226.0
+const HERO_TEXT_W := 198.0
+const HERO_MOUTH_Y := 118.0                  # 嘴在屏幕上多高：框的小尖角对着这里
+const HERO_BG := Color(0.07, 0.04, 0.08, 0.9)
+const HERO_EDGE := Color(0.76, 0.56, 0.5, 0.55)
+
+var hero_portrait := CHEN_SKIN.hero_skin()
+var hero_hint: Array = []                    # [情绪, 动作]，只管下一句
+var _hero_on := false
+var _hero_keep := 0.0
+var _hero_len := 0.0                         # 这一句念完要多久（自动播放时等它）
+var _hero_root: Control
+var _hero_talk: HeroTalk
+var _hero_words: HeroWords
+var _hero_box: Panel
+var _hero_name: Label
+var _hero_tail: Control
+var _hero_more: ColorRect
+
+
+func _hero_build() -> void:
+	_hero_root = Control.new()
+	_hero_root.name = "HeroSay"
+	_hero_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hero_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_root.visible = false
+	add_child(_hero_root)
+	move_child(_hero_root, 0)
+	var dim := ColorRect.new()
+	dim.color = HERO_DIM
+	dim.position = Vector2(-40, -40)             # 镜头抖的时候边上不露
+	dim.size = Vector2(560, 350)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_root.add_child(dim)
+	_hero_talk = HeroTalk.new()
+	_hero_talk.scale = Vector2.ONE * HERO_SCALE
+	_hero_talk.position = HERO_AT
+	_hero_talk.ground = false
+	_hero_root.add_child(_hero_talk)
+	_hero_box = Panel.new()
+	_hero_box.add_theme_stylebox_override("panel", UITheme.box(HERO_BG, HERO_EDGE, 1))
+	_hero_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_root.add_child(_hero_box)
+	_hero_tail = Control.new()
+	_hero_tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_tail.draw.connect(func():
+		# 朝左的像素尖角，挂在框左沿，指着他的嘴：7、5、3、1 高，上下各一格框边色
+		for i in 4:
+			var h := 7 - i * 2
+			_hero_tail.draw_rect(Rect2(-1 - i, -h / 2, 1, h), HERO_BG)
+			_hero_tail.draw_rect(Rect2(-1 - i, -h / 2, 1, 1), HERO_EDGE)
+			_hero_tail.draw_rect(Rect2(-1 - i, h / 2, 1, 1), HERO_EDGE))
+	_hero_root.add_child(_hero_tail)
+	_hero_name = _mk_label(UITheme.ACCENT)
+	_hero_box.add_child(_hero_name)
+	_hero_words = HeroWords.new()
+	_hero_words.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hero_box.add_child(_hero_words)
+	_hero_more = ColorRect.new()
+	_hero_more.size = Vector2(3, 3)
+	_hero_more.color = UITheme.TEXT_DIM
+	_hero_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_box.add_child(_hero_more)
+
+
+## 没写情绪的台词：照标点猜。只用不拿花、不亮刀的那几种动作（递花、闻花、压过来是有戏的时候才用的）
+static func _hero_guess(text: String) -> Array:
+	var t := text.strip_edges()
+	if t.begins_with("…") or t.begins_with("..."):
+		return ["sad", "nod"]
+	if t.contains("？") or t.contains("?"):
+		return ["calm", "shrug"]
+	if t.contains("！") or t.contains("!"):
+		return ["wide", "nod"]
+	return ["calm", "nod"]
+
+
+func _hero_show(who_name: String, name_color: Color, text: String, added: bool) -> void:
+	if _hero_root == null:
+		_hero_build()
+	var how: Array = hero_hint if hero_hint.size() == 2 else _hero_guess(text)
+	hero_hint = []
+	if not HeroTalk.MOOD.has(how[0]):
+		how[0] = "calm"
+	if not HeroTalk.ACTS.has(how[1]):
+		how[1] = "nod"
+	_hero_on = true
+	_hero_keep = 0.0
+	_hero_root.visible = true
+	_hero_bark(false)
+	_hero_name.text = who_name
+	_hero_name.visible = who_name != ""
+	_hero_name.add_theme_color_override("font_color", name_color)
+	_hero_talk.say(text.replace("\n", ""), how[0], how[1])
+	_hero_words.modulate = ADDED_C.lerp(Color.WHITE, 0.35) if added else Color.WHITE
+	_hero_words.say(text, how[0], HERO_TEXT_W)
+	_hero_len = text.length() * _hero_talk.char_sec()
+	# 框多高看这句话排了几行；竖着居中在嘴那一带，放不下就往上让
+	var top := 22.0 if _hero_name.visible else 8.0
+	var h := top + _hero_words.lines * HeroWords.LINE + 12.0
+	var y := clampf(roundf(HERO_MOUTH_Y - h * 0.4), 14.0, 256.0 - h)
+	_hero_box.position = Vector2(HERO_BOX_X, y)
+	_hero_box.size = Vector2(HERO_BOX_W, h)
+	_hero_name.position = Vector2(12, 4)
+	_hero_words.position = Vector2(13, top)
+	_hero_tail.position = Vector2(HERO_BOX_X + 1.0, clampf(HERO_MOUTH_Y, y + 8.0, y + h - 8.0))
+	_hero_tail.queue_redraw()
+	_hero_more.position = Vector2(HERO_BOX_W - 10.0, h - 8.0)
+	_hero_more.visible = false
+
+
+## 这句话直接补完：字全出来，嘴合上
+func _hero_finish() -> void:
+	_hero_talk.said = maxf(_hero_talk.said, _hero_len + 0.01)
+	_hero_words.shown = 9999.0
+
+
+func _hero_hide() -> void:
+	if not _hero_on:
+		return
+	_hero_on = false
+	_hero_keep = 0.0
+	_hero_root.visible = false
+	_hero_talk.shut_up()
+	_hero_bark(true)
+
+
+## 立绘开着时，别人头顶的小气泡（story_bark.gd，和本节点并排）先藏起来，免得和对话框叠字
+func _hero_bark(on: bool) -> void:
+	var b := get_parent().get_node_or_null("StoryBark") if get_parent() != null else null
+	if b is CanvasItem:
+		(b as CanvasItem).modulate.a = 1.0 if on else 0.0
+
+
+func _hero_tick(delta: float) -> void:
+	if not _hero_on:
+		return
+	if not _open:
+		_hero_keep -= delta
+		if _hero_keep <= 0.0:
+			_hero_hide()
+		return
+	if _typing:
+		_hero_words.shown = _hero_talk.said / _hero_talk.char_sec() + 1.0
+		if not _hero_talk.talking():
+			_typing = false
+			_hero_words.shown = 9999.0
+	# 说话时看着屏幕外的你，说完眼睛自己到处看
+	if _typing:
+		_hero_talk.gaze_at(Vector2(200, 96) + Vector2(sin(_t * 0.9) * 40.0, 0))
+	else:
+		_hero_talk.gaze_free()
+	_hero_more.visible = not _typing and fmod(_t, 1.0) < 0.6
+
+
 # ======================================================================= 旁白 / 小提示
 ## 屏幕中下方一行小字。停 hold 秒（或按确认）就返回；字自己再留一会儿慢慢淡掉。
 func narr(text: String, hold: float) -> void:
@@ -508,6 +691,7 @@ func toast(icon: Texture2D, text: String) -> void:
 ## options：[{label: String, rect: Callable（→ 屏幕 Rect2；Rect2() = 场景里没有这个物件）, node: Sprite2D 或 null}]。返回选了第几个。
 ## auto_pick >= 0：自动玩时过一会儿自己选它。
 func pick(options: Array, auto_pick := -1) -> int:
+	_hero_hide()
 	if instant:
 		return maxi(0, auto_pick)
 	_pick_opts = options
@@ -674,6 +858,7 @@ func menu_open() -> bool:
 
 
 func _open_menu(kind: String, opts: Array, auto_i: int) -> void:
+	_hero_hide()                             # 主角的立绘还没收：选项一出来就让开
 	_fade_narr_now()
 	_menu_kind = kind
 	_menu_opts = opts
@@ -1219,7 +1404,14 @@ func end_card(main_text: String, sub_text: String, parent: Node, hint := "") -> 
 
 func _process(delta: float) -> void:
 	_t += delta
-	if _open:
+	_hero_tick(delta)
+	if _open and _hero_on:
+		_age += delta
+		if auto_delay >= 0.0 and _age >= auto_delay + (_hero_len if auto_delay >= 1.0 else 0.0):      # 自动播放：等他把这句念完再翻（快进式的自测不等）
+			if _typing:
+				confirm()
+			confirm()
+	elif _open:
 		_age += delta
 		if _typing:
 			_chars += _cps * delta

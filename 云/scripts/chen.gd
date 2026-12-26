@@ -91,6 +91,8 @@ func _ready() -> void:
 	_set_facing(facing)
 	_snap()
 	_env_ready()
+	if hero_skin():
+		_hero_ready()
 
 
 func _build_frames() -> SpriteFrames:
@@ -99,6 +101,8 @@ func _build_frames() -> SpriteFrames:
 	# 命令行 --chen_sheet=res://….png：用另一张同排布的精灵表代替 SHEET（比斗篷换色候选用）
 	var alt := Array(OS.get_cmdline_user_args()).filter(func(s: String) -> bool: return s.begins_with("--chen_sheet="))
 	var sheet: Texture2D = load(String(alt[0]).trim_prefix("--chen_sheet=")) if not alt.is_empty() else SHEET
+	if hero_skin():
+		sheet = _blank_sheet()             # 章鱼皮：各段动画照样播（时长、信号、谁在等它播完都不变），只是这一层什么都不画
 	for name in ANIMS:
 		var a: Dictionary = ANIMS[name]
 		var frames: Array = a["frames"]
@@ -230,6 +234,116 @@ static func slope_k(gf: Callable, x: float, dir: float) -> float:
 	return 1.0 / sqrt(1.0 + s * s)
 
 
+# ===================================================================== 章鱼皮（2026-12-25）
+## 作者：「从这里开始主角，就是换成我们的章鱼，从游戏的最开始就是」。
+## 正篇里几百处剧情、镜头、过场、小游戏认的都是这个节点（位置、朝向、auto_dir、spr 播到哪一段），所以节点不换，只换画出来的样子：
+##   spr 换成一张全透明的图，各段动画照样播；真正画出来的是 scripts/hero.gd 的章鱼（Hero，puppet 模式），放在 HeroPivot 底下。
+##   每帧 Hero 来问 _hero_lead()：脚底在哪、朝哪边。走路的触手是它自己现找地方扒的，所以这里走多快它就跟多快。
+##   别人对 spr 做的转 / 挪 / 压扁（被甩出舱、趴着、QTE 抖、捡东西压一下、兔子舞）照搬到 HeroPivot 上，绕的还是脚底。
+##   没有趴着 / 爬起来 / 弯腰捡的帧：has_anim() 对这几段说没有，关卡自己退回「整个人转 90°」「压扁一下」的老办法（本来就留着）。
+##   场景光：set_env 顺手按 data/hero_light.json 给章鱼换一套（先按房间名，再按 env 名）。
+## 命令行 --chen_old：还用晨原来的图（对比、查问题用）。
+static var _skin := -1
+static var _blank: ImageTexture
+var hero: Hero
+var _pivot: Node2D
+var _room := ""
+var _room_origin := Vector2.ZERO
+var _step_n := 0
+const HERO_HEAD := 64.0            # 章鱼帽顶离脚底多高（晨是 FOOT.y = 56）
+const SKIN_OFF := ["lie", "getup", "pickup"]      # 章鱼没有的几段：让关卡用不靠帧的老办法演
+
+
+static func hero_skin() -> bool:
+	if _skin < 0:
+		_skin = 0 if OS.get_cmdline_user_args().has("--chen_old") else 1
+	return _skin == 1
+
+
+## 这一段是不是真有画好的帧可看（章鱼皮下，趴着 / 爬起来 / 弯腰捡没有）
+static func has_anim(name: String) -> bool:
+	return ANIMS.has(name) and not (hero_skin() and name in SKIN_OFF)
+
+
+## 头顶离脚底多高：话框、举着的东西照这个放
+func head_h() -> float:
+	return HERO_HEAD if hero != null else float(FOOT.y)
+
+
+static func _blank_sheet() -> ImageTexture:
+	if _blank == null:
+		_blank = ImageTexture.create_from_image(Image.create_empty(SHEET.get_width(), SHEET.get_height(), false, Image.FORMAT_RGBA8))
+	return _blank
+
+
+func _hero_ready() -> void:
+	_pivot = Node2D.new()
+	_pivot.name = "HeroPivot"
+	add_child(_pivot)
+	move_child(_pivot, spr.get_index() + 1)
+	hero = Hero.new()
+	hero.name = "Hero"
+	hero.puppet = true
+	hero.facing = facing
+	hero.solid_fn = _hero_solid
+	hero.lead = _hero_lead
+	hero.position = Vector2.ZERO
+	_pivot.add_child(hero)
+	hero.stepped.connect(_on_hero_step)
+	_hero_light()
+
+
+## 现在画出来的这一帧，给要照抄一份的人用（水里的倒影、闪回里的残影）：{tex, offset, flip_h}，offset 相对脚底。
+## 章鱼皮：是章鱼合成好的那一张（触手 + 大衣，没过场景光）；still = true 要一张定住的（残影），不然是一直跟着动的（倒影）
+func frame_look(still := false) -> Dictionary:
+	if hero == null:
+		return {"tex": spr.sprite_frames.get_frame_texture(spr.animation, spr.frame), "offset": spr.offset, "flip_h": spr.flip_h}
+	var t: Texture2D = hero._vp.get_texture()
+	if still:
+		t = ImageTexture.create_from_image(t.get_image())
+	return {"tex": t, "offset": -Vector2(Hero.CO), "flip_h": false}
+
+
+func _hero_solid(p: Vector2) -> bool:
+	return ground_fn.is_valid() and p.y > roundf(float(ground_fn.call(p.x))) + SINK
+
+
+func _hero_lead() -> Array:
+	_pivot.position = spr.position
+	_pivot.rotation = spr.rotation
+	_pivot.scale = spr.scale
+	_pivot.skew = spr.skew
+	_pivot.visible = spr.visible
+	_pivot.modulate = spr.modulate * spr.self_modulate
+	var at := _pivot.global_position
+	var gy := at.y
+	if ground_fn.is_valid():
+		gy = roundf(float(ground_fn.call(position.x))) + SINK + (at.y - position.y)
+	# 被拎着：整个人转着（甩出舱、趴着），或者站着不走却不在地上（过场把她挪到半空）。走着的时候脚下的台阶差几格不算
+	var carry := absf(spr.rotation) > 0.02 or (_vel <= 0.0 and absf(at.y - gy) > 2.5)
+	var floor_y := gy - (_pivot.global_position.y - position.y)
+	if not carry:
+		at.y = gy
+	return [at, facing, carry, spr.global_rotation, floor_y if carry else NAN]
+
+
+func _hero_light() -> void:
+	if hero != null:
+		hero.set_light(Hero.light_for(_room, env), _room_origin)
+
+
+## 一条触手刚扒住地：脚下那一点场景反应（原来是跟着晨跑步的着地帧）。六条腿落得密，隔一条放一次
+func _on_hero_step(at: Vector2) -> void:
+	var kind: String = _env_cfg.get("fx", "")
+	_step_n += 1
+	if kind == "" or _step_n % 2 != 0 or _fx_front == null:
+		return
+	_fx_front.step(Vector2(at.x, position.y), facing, kind)
+	_steps_n += 1
+	if step_bubbles != null and _steps_n % 2 == 0 and step_bubbles.has_method("emit"):
+		step_bubbles.emit(Vector2(at.x, position.y - 3.0), 1 + _steps_n % 3)
+
+
 # ===================================================================== 环境对晨的反应（场景的光、脚下、头发光晕）
 ## 各场景在 _ready 里调一次：chen.set_env("forest", 光函数)。光函数 func(chen) -> float，0 = 不在光里，1 = 正站在最亮的光里；
 ## 没有光柱的场景不给（河岸、云星）。下面这些都只是「环境对晨的反应」，不改移动和动画。
@@ -295,10 +409,14 @@ var _rain_t := 1.0
 var _last_fx_key := ""
 
 
-func set_env(name: String, fn: Callable = Callable()) -> void:
+## room / origin：现在在哪个房间、它的原点（章鱼皮的场景光按房间找，灯的位置相对原点；不给就只按 env 名找）
+func set_env(name: String, fn: Callable = Callable(), room := "", origin := Vector2.ZERO) -> void:
 	env = name
 	light_fn = fn
 	_env_cfg = ENVS.get(name, {})
+	_room = room
+	_room_origin = origin
+	_hero_light()
 	if _mat == null:
 		return
 	var on := not _env_cfg.is_empty()
@@ -307,7 +425,7 @@ func set_env(name: String, fn: Callable = Callable()) -> void:
 	_mat.set_shader_parameter("rim_color", _env_cfg.get("rim", Color.WHITE))
 	_mat.set_shader_parameter("rim_amt", _env_cfg.get("rim_amt", 0.0))
 	_mat.set_shader_parameter("rim_back", _env_cfg.get("back", 0.0))
-	_halo.visible = on
+	_halo.visible = on and hero == null         # 光晕是照晨的白头发做的，章鱼戴着帽子，不要
 	var h: Color = _env_cfg.get("halo", Color.WHITE)
 	_halo.modulate = Color(h.r, h.g, h.b, HALO_A)
 
@@ -395,7 +513,7 @@ func _upright() -> bool:
 
 func _on_frame_env() -> void:
 	var kind: String = _env_cfg.get("fx", "")
-	if kind == "" or not _upright():
+	if kind == "" or not _upright() or hero != null:       # 章鱼皮：脚下的反应跟着触手落地（_on_hero_step），不跟晨的帧
 		return
 	var i := _atlas_frame()
 	# 换段的那一下 animation_changed 和 frame_changed 会各来一次：同一段的同一帧只算一次
@@ -442,6 +560,11 @@ func _env_update(delta: float) -> void:
 	var running := spr.animation in [&"run", &"run_start", &"run_stop"]
 	_fx_back.shadow_w = 7 if i in AIR_FRAMES else 9
 	_fx_back.shadow_x = -3.0 * facing if running else 0.0
+	if hero != null:
+		_fx_back.shadow_w = 13
+		_fx_back.shadow_x = 0.0
+		up = up and not hero.carried
+		_fx_back.shadow_on = up and not _env_cfg.is_empty()
 	# 城市：雨偶尔打在肩上
 	if _env_cfg.get("fx", "") == "city" and up:
 		_rain_t -= delta
