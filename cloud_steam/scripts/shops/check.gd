@@ -100,12 +100,27 @@ func try_theft(owner: String) -> void:
 	press(KEY_SPACE)
 	for i in 8: await get_tree().physics_frame
 	check(law.game!=null and law.game._hook!="idle","theft reaches "+owner)
+	# 同一段出手，分别模拟被抓手、被灯照到、没得手就收回。
+	var notices := [0]
+	var on_change := func(): notices[0] += 1
+	m.eco.changed.connect(on_change)
+	if owner=="gangpo":
+		g._reach_in()
+		g._catch()
+		for i in g.TUG_N: press(KEY_LEFT if i%2==0 else KEY_RIGHT)
+		check(g._hook!="caught", "escaped grip")
+	elif owner=="manyi":
+		g.danger = 2
+		g._play_tick(0.0)
+	m.eco.changed.disconnect(on_change)
+	check(g._took.is_empty() and notices[0]==(0 if owner=="zhengyi" else 1),"empty-hand save notice "+owner)
 	for i in 225:
 		if law.game==null: break
 		if law.game.mode=="play": press(KEY_X)
 		elif law.game.mode=="result": press(KEY_SPACE)
 		await get_tree().physics_frame
 	check(not m.busy and not m.player.frozen and law.game==null,"leave theft "+owner)
+	check(m.eco.guarding(owner)==(owner!="zhengyi"),"guard on exposure only "+owner)
 
 func run(panel: Node) -> void:
 	shop = panel

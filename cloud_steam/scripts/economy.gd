@@ -419,8 +419,11 @@ func _queue(r: Dictionary, times: int) -> void:
 func guarding(pid: String) -> bool:
 	return bool(has(pid).get("guarded", false))
 
-func guard_pocket(pid: String) -> void:
-	if who(pid).has("pocket"): has(pid)["guarded"] = true
+func guard_pocket(pid: String, notify := true) -> void:
+	if not who(pid).has("pocket") or guarding(pid): return
+	has(pid)["guarded"] = true
+	# 空手被抓也要触发存档。得手则由 _do 在验过容量后统一通知。
+	if notify: changed.emit()
 
 
 # ================================================================ 小偷的办法
@@ -441,7 +444,7 @@ func steal(pid: String, id: String, n := 1) -> Dictionary:
 			return _do(func():
 				_add(box, id, -n)
 				_put(id, n, true)
-				guard_pocket(pid)
+				guard_pocket(pid, false)
 				, {})
 	return _no("not_there")
 
