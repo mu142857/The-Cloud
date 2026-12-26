@@ -5,7 +5,7 @@
    {"id": "weight", "q": ["What did Man say about my jars?", "满姨怎么说我的罐子？", "Man a dit quoi de mes pots ?"], "again": ["What was it again?", "她说罐子怎么了来着？", "Elle a dit quoi, déjà ?"], "act": "point",
     "opts": [
      {"t": ["Too heavy.", "太重了。", "Trop lourds."], "r": ["Good. Harder to steal.", "那就好。不容易偷。", "Tant mieux. Durs à voler."], "d": 0.32, "act": "heft"},
-     {"t": ["Too light.", "太轻了。", "Trop légers."], "r": ["Funny. My bag is too.", "巧了。我的包也是。", "Tiens. Mon sac aussi."], "d": -0.28, "act": "peek"},
+     {"t": ["Too light.", "太轻了。", "Trop légers."], "r": ["Funny. My bag is too.", "巧了。我的包也是。", "Tiens. Mon sac aussi."], "d": -0.28, "act": "peek", "inspect": "jar"},
      {"t": ["Very pretty.", "真好看。", "Très jolis."], "r": ["She never said that.", "她嘴里长不出这句话。", "Elle ? Jamais."], "d": -0.12, "act": "listen"}]},
    {"id": "wrap", "q": ["What should I wrap it in?", "拿什么给你包上？", "Je l'emballe dans quoi ?"], "again": ["What did you want?", "你刚才要拿什么包？", "Tu voulais quoi ?"], "act": "point",
     "opts": [
@@ -40,7 +40,7 @@
     "opts": [
      {"t": ["Your teeth.", "你的牙。", "Tes dents."], "r": ["Which one? Point.", "哪颗？指给我看。", "Laquelle ? Montre."], "d": 0.42, "act": "show"},
      {"t": ["Granny Vat.", "缸婆。", "Mamie Jarre."], "r": ["She gave it to me.", "就是她塞给我的。", "Ça vient d'elle."], "d": 0.3, "act": "shrug"},
-     {"t": ["I saw it.", "我看见了。", "Je l'ai vu."], "r": ["Through leather?", "隔着牛皮看见的？", "À travers le cuir ?"], "d": -0.3, "act": "peek"}]}
+     {"t": ["I saw it.", "我看见了。", "Je l'ai vu."], "r": ["Through leather?", "隔着牛皮看见的？", "À travers le cuir ?"], "d": -0.3, "act": "peek", "inspect": "melon_strip"}]}
   ],
   "topics": [
    {"t": ["Lower it?", "再便宜点？", "Moins cher ?"], "r": ["Sure. Lose the bottom.", "行。碗底给我留下。", "Oui. Je garde le fond."], "d": 0.32, "act": "point"},
@@ -64,7 +64,7 @@
     "opts": [
      {"t": ["Noodles.", "面。", "Des nouilles."], "r": ["That costs extra.", "那得另加钱。", "C'est en supplément."], "d": 0.36, "act": "two"},
      {"t": ["Love.", "爱。", "De l'amour."], "r": ["Come back when he cooks.", "等我老伴上班再来。", "Reviens quand il cuisine."], "d": 0.4, "act": "shrug"},
-     {"t": ["Salt.", "盐。", "Du sel."], "r": ["I just had it here.", "我那包盐呢？", "Où est mon sel ?"], "d": -0.32, "act": "peek"}]},
+     {"t": ["Salt.", "盐。", "Du sel."], "r": ["I just had it here.", "我那包盐呢？", "Où est mon sel ?"], "d": -0.32, "act": "peek", "inspect": "salt"}]},
    {"id": "bowl", "q": ["Who gets the last bowl?", "末碗面留给谁？", "Le dernier bol, pour qui ?"], "again": ["Who was it for?", "你刚说给谁？", "Pour qui, déjà ?"], "act": "point",
     "opts": [
      {"t": ["You.", "给你。", "Pour toi."], "r": ["Nobody asks if I ate.", "头回有人问我吃没吃。", "Enfin on pense à moi."], "d": 0.45, "act": "listen"},

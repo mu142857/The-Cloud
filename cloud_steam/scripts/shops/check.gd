@@ -63,6 +63,28 @@ func check_paths(g: Control) -> void:
 		var it: Dictionary = g._items[i]
 		check(hits.get(i,0)>=2 and g._tex[it.id]!=null,"reachable %s %s %s (%d angles)" % [g.owner_id,it.id,it.pos,hits.get(i,0)])
 
+# 先试一句说漏嘴的回答，再重开这一局做按键测试。货卖掉了也要能伸手查包。
+func check_reply(g: Control) -> void:
+	for q: Dictionary in g._talk.questions:
+		for i in q.opts.size():
+			var option: Dictionary = q.opts[i]
+			if not option.has("inspect"): continue
+			g._q = q
+			g._opts = q.opts.duplicate()
+			g._sel = i
+			g._choose(false)
+			g._chat_tick(0.71)
+			check(g._inspect == option.inspect and g._reach_wait>0,"reply warns before reaching "+g.owner_id)
+			for frame in 86: g._reach_tick(1.0/60.0)
+			check(g._reach=="in","reach after reply "+g.owner_id)
+			for it: Dictionary in g._items:
+				if it.id==option.inspect:
+					check(it.pos.distance_to(g._rp_to)<14,"reaches named item "+it.id)
+					break
+			g.open()
+			return
+	check(false,"missing pocket reply "+g.owner_id)
+
 func try_theft(owner: String) -> void:
 	var m: Node = shop.main
 	var law: Node = m.people.law
@@ -83,6 +105,7 @@ func try_theft(owner: String) -> void:
 	if not law.game: return
 	var g: Control = law.game
 	check_paths(g)
+	check_reply(g)
 	if owner == "gangpo":
 		var qa := preload("res://scripts/law_selftest.gd").new()
 		qa.main = m

@@ -59,7 +59,7 @@ const POCKETS := {
 	"zhengyi": { # 面铺开口宽，忙起来总要腾手摸盐
 		"straps": [],
 		"spots": [Vector2(152, 110), Vector2(217, 200), Vector2(350, 111), Vector2(296, 189), Vector2(227, 125), Vector2(148, 222)],
-		"rule": {"time": [50, 50, 50], "hand": {"first": 8, "gap": 7, "sec": 2.5}}}
+		"rule": {"time": [50, 50, 50], "hand": {"first": 8, "gap": 7, "sec": 2.5, "inspect": "salt"}}}
 }
 var _dividers := DIVIDERS.duplicate()
 
@@ -289,6 +289,7 @@ var _reach := ""               # 他的手："" 不在 / in 伸进来 / feel 摸
 var _reach_t := 0.0           # 这一段过了多久
 var _reach_left := 0.0        # 还要摸多久
 var _reach_wait := -1.0       # 说漏嘴以后过一会儿才伸手（负的 = 没有）
+var _inspect := ""            # 说漏嘴提起的东西，等这句话说完先去摸它
 var _reach_n := 0             # 这一轮伸进来几次
 var _rp := Vector2.ZERO       # 手指中间在哪
 var _rp_to := Vector2.ZERO
@@ -508,6 +509,7 @@ func _new_round() -> void:
 	_alarm_t = 0.0
 	_reach = ""
 	_reach_wait = -1.0
+	_inspect = ""
 	_reach_n = 0
 	_reach_grip = 0.0
 	_touched = 0
@@ -815,6 +817,9 @@ func _chat_tick(dt: float) -> void:
 					_alarm_t = 1.2
 					_reach_wait = 1.4          # 话说完，手就伸进来了
 					_sfx("nav_alert")
+				elif _chosen.has("inspect") and _reach == "":
+					_inspect = _chosen.inspect
+					_reach_wait = 1.4
 				elif float(_chosen["d"]) >= 0.3 and _reach == "feel":
 					_reach_left -= REACH_TALK
 				_chat_go("react")
@@ -870,6 +875,7 @@ func _ask_again() -> bool:
 		for o: Dictionary in q["opts"]:
 			var d := o.duplicate()
 			var same: bool = o["t"][0] == first["t"][0]
+			d.erase("inspect")  # 追问只核对说法，不再按第一回的答案翻包
 			d["d"] = AGAIN_OK if same else AGAIN_BAD
 			d["act"] = "show" if same else "point"
 			if same:
@@ -934,6 +940,7 @@ func _self_tick(dt: float) -> void:
 	if was >= PEEK_SEC and _self_in < PEEK_SEC and _say == "": _play("peek")
 	if _self_in > 0.0: return
 	_peek_t = 0.0
+	_inspect = rule.hand.get("inspect", "")
 	_reach_in()
 	_reach_left = float(rule.hand.sec)
 
@@ -945,7 +952,8 @@ func _reach_in() -> void:
 		return
 	_reach_n += 1
 	_reach_left = minf(REACH_MAX, REACH_SEC + REACH_MORE * (_reach_n - 1))
-	_reach_spot()
+	_reach_spot(_inspect)
+	_inspect = ""
 	_rp = Vector2(_rp_to.x, AREA.position.y - 30.0)
 	_reach_go("in")
 	_sfx("chair_drag")
@@ -957,23 +965,32 @@ func _reach_go(st: String) -> void:
 	_reach_pat = 0.0
 
 
-## 下一处摸哪：多半去还没偷走的东西旁边，挡在它前面。伸进来以后不越过右边那道竖皮带
-func _reach_spot() -> void:
+## 提到的物品还在，就先摸那里。换地方时手不穿过竖隔带。
+func _reach_spot(wanted := "") -> void:
 	var left: Array = _items.filter(func(it): return not it["taken"])
-	var strap: float = _dividers[0].position.x
+	var lane := _reach_lane(_rp.x) if _reach == "feel" else Vector2(130, 290)
 	if _reach == "feel":
-		var right := _rp.x > strap
-		left = left.filter(func(it): return (float(it["pos"].x) > strap) == right)
-	var p := Vector2(randf_range(130, 290), randf_range(120, 190))
-	if _reach == "feel" and _rp.x > strap:
-		p.x = randf_range(334, 370)
+		left = left.filter(func(it): return _reach_lane(it.pos.x) == lane)
+	var p := Vector2(randf_range(lane.x, lane.y), randf_range(120, 190))
 	if not left.is_empty() and randf() < 0.75:
 		p = left.pick_random()["pos"] + Vector2(randf_range(-12, 12), randf_range(4, 18))
-	if p.x > strap:
-		p.x = clampf(p.x, 334, 370)
-	else:
-		p.x = clampf(p.x, 108, 296)
-	_rp_to = Vector2(p.x, clampf(p.y, 108, 200))      # 不伸到包口那边，免得一出手就撞上
+	if wanted != "":
+		for it: Dictionary in left:
+			if it.id == wanted:
+				p = it.pos + Vector2(0, 6)
+				break
+	if _reach != "feel": lane = _reach_lane(p.x)
+	_rp_to = p.clamp(Vector2(lane.x, 108), Vector2(lane.y, 200))
+
+
+func _reach_lane(lane_x: float) -> Vector2:
+	var lo := 108.0
+	var hi := 370.0
+	for strap: Rect2 in _dividers:
+		if strap.size.x >= strap.size.y: continue
+		if lane_x > strap.position.x: lo = maxf(lo, strap.end.x + 17.0)
+		else: hi = minf(hi, strap.position.x - 16.0)
+	return Vector2(lo, hi)
 
 
 func _reach_tick(dt: float) -> void:
