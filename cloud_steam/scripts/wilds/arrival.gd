@@ -1,5 +1,6 @@
 extends "res://scripts/main.gd"
 ## 从荒野来时直接站在镇口。原来的地点和时段表仍供镇内各项任务使用。
+const PIXEL := preload("res://scripts/steal_text.gd")
 var entering := true
 
 func enter_at(key: String) -> void:
@@ -18,14 +19,16 @@ func _ready() -> void:
 	crowd.stream = preload("res://audio/sfx/amb_crowd.wav")
 	crowd.volume_db = -30
 	add_child(crowd)
-	crowd.play()
+	crowd.tree_exiting.connect(crowd.stop)
+	# 无声自测在淡入刚开始时就切换场景，Dummy 驱动还没有消费播放请求。
+	if AudioServer.get_driver_name() != "Dummy": crowd.play()
 	var title := Label.new()
 	title.text = ["陶瓦镇", "Tile Town", "Village des tuiles"][lang]
-	title.add_theme_font_override("font", FONT)
-	title.add_theme_font_size_override("font_size",18)
+	title.add_theme_font_override("font", PIXEL.font())
+	title.add_theme_font_size_override("font_size",28)
 	title.add_theme_color_override("font_color",Color("ffe3a0"))
 	title.add_theme_color_override("font_outline_color",Color("382432"))
-	title.add_theme_constant_override("outline_size",4)
+	title.add_theme_constant_override("outline_size",2)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.size = Vector2(480,32)
 	title.position.y = 32

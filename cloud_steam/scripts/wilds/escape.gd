@@ -1,325 +1,330 @@
-extends Node2D
-## sand_new 的荒野序章。只在灯边记进度，不写陶瓦镇的物品或剧情旗子。
+extends "res://scripts/main.gd"
+## 镇西的第一次搜捕。使用陶瓦镇的地图、角色、碰撞、视差和居民。
 const ROUTE := preload("res://scripts/wilds/route.gd")
-const GROUND := preload("res://scripts/wilds/ground.gd")
 const PAINT := preload("res://scripts/wilds/paint.gd")
-const PLAYER := preload("res://scripts/player.gd")
-const HERO := preload("res://scripts/look_hero.gd")
-const SAVE := preload("res://scripts/save.gd")
-const SLOT := "user://sand_wilds_v1.json"
 const TOWN := "res://scenes/sand_arrival.tscn"
-const WORDS := {
-	"start": ["往右走，去陶瓦镇  →", "Head east to town  →", "Vers le village  →"],
-	"keys": ["A / D 走    Shift 跑    空格 跳    X 变身", "A / D Walk    Shift Run    Space Jump    X Hide", "A / D Marcher   Shift Courir   Espace Sauter   X Se cacher"],
-	"hide": ["光扫来前，停下按 X 变身", "Stop and press X before the beam hits", "Arrête-toi et appuie sur X avant le faisceau"],
-	"wait": ["等最后一道光过去，再按 X", "Wait for the last beam, then press X", "Attends le dernier faisceau, puis appuie sur X"],
-	"out": ["X  变回来", "X  Come out", "X  Reprendre forme"],
-	"dog": ["猎犬会追跑过的脚印。变身，等它走远", "Hounds track running footsteps. Hide and wait.", "Les chiens suivent tes traces. Cache-toi."],
-	"eye": ["等眼睛合上，再穿过去", "Cross when the eye closes", "Passe quand l’œil se ferme"],
-	"down": ["按住 ↓ 走桥下，或等哨兵闭眼", "Hold ↓ for the lower path or wait for the blink", "Maintiens ↓ ou attends que l’œil se ferme"],
-	"wire": ["空格  跳过绊索", "Space  Jump the tripwire", "Espace  Sauter le câble"],
-	"winch": ["按住 E 升起铁闸", "Hold E to lift the gate", "Maintiens E pour lever la grille"],
-	"carrier": ["运输舰正在放出巡逻队", "Carrier deploying scouts", "Le transporteur lâche ses éclaireurs"],
-	"death": ["被发现了", "Spotted", "Repéré"],
-	"saved": ["已保存", "Saved", "Sauvegardé"],
-	"failed": ["本次进度未能写入磁盘", "Could not save to disk", "Échec de la sauvegarde"],
-	"gap": ["穿过岩缝  →", "Through the gap  →", "Par la faille  →"],
-	"replay": ["试走", "Replay", "Rejouer"],
-	"town": ["陶瓦镇", "Tile Town", "Village des tuiles"]
+const SLOT := "user://sand_west_v2.json"
+const RADIO := {
+	"call":["母星　星际逃犯疑似降落在砂岩星落烬湾。","Home  ·  Fugitive sighted near Cinder Bay.","Base  ·  Fugitive signalée à la baie des Cendres."],
+	"crash":["一号　陶瓦镇西，发现坠毁的飞船。","One  ·  Wreck found west of Tile Town.","Un  ·  Épave à l’ouest du village."],
+	"empty":["一号　舱里没人。脚印到货台就断了。","One  ·  Empty cabin. Tracks end at the cart.","Un  ·  Cabine vide. Piste perdue au chariot."],
+	"count":["母星　回去。再数一遍车上的罐子。","Home  ·  Go back. Count those jars again.","Base  ·  Revenez. Recomptez les pots."],
+	"jar":["一号　刚才……有这么多吗？","One  ·  Were there that many before?","Un  ·  Il y en avait autant, avant ?"],
+	"dog":["母星　放猎犬。她还没过桥。","Home  ·  Release the hound. Check the bridge.","Base  ·  Lâchez le chien. Vérifiez le pont."],
+	"tracks":["犬队　有新脚印。她刚才在跑。","K9  ·  Fresh prints. She was running.","Brigade  ·  Traces fraîches. Elle courait."],
+	"nothing":["犬队　只闻到车马店的炊烟。","K9  ·  All we smell is cooking smoke.","Brigade  ·  Rien que la fumée des fourneaux."],
+	"eye":["母星　接西桥的监视眼。","Home  ·  Patch in the bridge camera.","Base  ·  Branchez la caméra du pont."],
+	"blank":["西桥　眼睛每次闭上，她就往前一截。","Bridge  ·  She moves every time it blinks.","Pont  ·  Elle avance à chaque clignement."],
+	"ship":["母舰　封住桥面。三艇，依次离舰。","Carrier  ·  Seal the bridge. Launch all three.","Nef  ·  Bloquez le pont. Lancez les trois."],
+	"below":["三号　桥下有动静。","Three  ·  Movement under the bridge.","Trois  ·  Ça bouge sous le pont."],
+	"water":["二号　水声。灯照不进去。","Two  ·  Water. The lights cannot reach.","Deux  ·  De l’eau. Les feux ne passent pas."],
+	"miss":["三号　桥上只剩一排空罐子。","Three  ·  Nothing here but empty jars.","Trois  ·  Rien que des pots vides."],
+	"again":["母星　再飞一趟。别惊动镇上的人。","Home  ·  Sweep again. Keep the town quiet.","Base  ·  Encore un tour. Restez discrets."],
+	"repeat":["母星　保持静默。按原路复查。","Home  ·  Radio silence. Sweep again.","Base  ·  Silence radio. Un autre passage."],
+	"end":["一号　镇上开窑了。看不清……","One  ·  The kilns are lit. We lost her…","Un  ·  Les fours fument. On la perd…"],
+	"keys":["往右走　光扫来前按 X 变身","Go right. Press X before the light hits.","À droite. X avant le faisceau."],
+	"wait":["别动，它会回头","Stay still. It doubles back.","Attends son retour."],
+	"hide":["X　变身","X  Hide","X  Se cacher"],
+	"out":["X　变回来，往右走","X  Come out and go right","X  Reprends forme et avance"],
+	"quiet":["慢走，疾跑会留下脚印","Walk. Running leaves tracks.","Marche. Courir laisse des traces."],
+	"close":["等监视眼闭上","Wait for the eye to close","Attends que l’œil se ferme"],
+	"pass":["趁现在，往右走","Go right now","À droite, vite !"],
+	"bridge":["↓ 走桥下，或按 X 躲过三架巡逻艇","↓ Under the bridge or X to hide","↓ Sous le pont ou X pour te cacher"],
+	"third":["等第三道光过去","Wait for the third beam","Attends le troisième faisceau"],
+	"up":["顺台阶上去，陶瓦镇就在右边","Up the steps. Town is on the right.","Monte les marches. Le village est à droite."],
+	"caught":["被发现了","Spotted","Repérée"],
+	"saved":["已保存","Saved","Sauvegardé"],
+	"error":["未能保存进度","Could not save","Échec de la sauvegarde"]
 }
 @export var replay := false
 var route := ROUTE.new()
-var area: GROUND
-var player: PLAYER
-var hero: HERO
-var cam: Camera2D
+var hero: Node2D
 var paint: PAINT
-var air: Node
-var people: Node
-var newlook := true
-var lang := 0
-var clock := 0.0
-var returning := false
-var finished := false
-var death := 0.0
-var title_time := 0.0
-var hint := ""
-var flash := 0.0
-var danger := 0.0
-var noise := 0.0
-var dust: Array[Vector3] = []
-var origin := Vector2.ZERO
-var follow := Vector2.ZERO
-var saved := true
-var _last_step := 0.0
-var _step_i := 0
-var _hum: AudioStreamPlayer
-var _wind: AudioStreamPlayer
-var _sounds: Array[AudioStreamPlayer] = []
-var _sound_i := 0
-var _assets := {}
 var slot := SLOT
 var checking := false
-var _crossing := false
+var death := 0.0
+var finished := false
+var watched := false
+var alarm := 0.0
+var speaking := ""
+var radio_time := 0.0
+var tip := ""
+var _said := {}
+var _pending: Array[String] = []
+var _quiet := 0.0
+var _elapsed := 0.0
+var _finish := 0.0
+var _retry := 0.0
+var _saved := true
+var _hum: AudioStreamPlayer
+var _effects: Array[AudioStreamPlayer] = []
+var _next_fx := 0
+
+func line(key: String) -> String:
+	return RADIO[key][lang]
+
+# 序章不读镇内存档，也不开启 main 的测试捷径。
+func load_save() -> void:
+	pass
+
+func load_area(id: String, entry: String) -> void:
+	patrol_on = false
+	super.load_area(id,entry)
 
 func _ready() -> void:
-	var args := OS.get_cmdline_user_args()
-	checking = "--wildtest" in args
-	if checking: slot = "user://wilds_probe_%d.json" % OS.get_process_id()
-	lang = 0 if OS.get_locale_language().begins_with("zh") else (2 if OS.get_locale_language().begins_with("fr") else 1)
-	var start := 0 if replay or checking else clampi(int(SAVE.read(slot).get("lamp", 0)), 0, ROUTE.STAGES.size())
-	if start == ROUTE.STAGES.size():
-		returning = true
-		call_deferred("_enter_town")
+	planet = "sand"
+	newlook = true
+	save_to = ""
+	checking = "--wildtest" in OS.get_cmdline_user_args()
+	if checking: slot = "user://west_test_%d.json" % OS.get_process_id()
+	var start := 0 if replay else clampi(int(SAVE.read(slot).get("post",0)),0,3)
+	if start == 3:
+		# 跳过 main._ready() 时，预先构造的五个节点还没有挂到场景树上。
+		for unused in [cam,ui,prompt,hint,fade]: unused.free()
+		set_process(false)
+		set_physics_process(false)
+		call_deferred("_town")
 		return
-	area = GROUND.new()
-	player = PLAYER.new()
-	hero = HERO.new()
-	cam = Camera2D.new()
+	super._ready()
+	busy = true
+	day.set_process(false)
+	hero = player.look
+	hero.seen_fn = func() -> bool: return watched
+	route.setup(area)
 	paint = PAINT.new()
-	_bind()
-	add_child(area)
-	area.setup(self)
-	add_child(player)
-	player.set_physics_process(false)
-	player.area = area
-	player.set_look(hero)
-	player.z_index = 3
-	add_child(cam)
-	cam.make_current()
 	add_child(paint)
 	paint.setup(self)
 	for i in 6:
 		var fx := AudioStreamPlayer.new()
 		add_child(fx)
-		_sounds.append(fx)
-	_wind = _loop("amb_wind", -15.0)
-	_hum = _loop("drone_hum", -60.0)
+		_effects.append(fx)
+	_hum = AudioStreamPlayer.new()
+	_hum.stream = preload("res://audio/sfx/drone_hum.wav")
+	_hum.volume_db = -58
+	add_child(_hum)
+	_hum.finished.connect(_hum.play.bind(0.0))
+	_hum.play()
 	_respawn(start)
 	if checking: load("res://scripts/wilds/check.gd").new().run(self)
 
-func _bind() -> void:
-	var keys := {"left":[KEY_A,KEY_LEFT], "right":[KEY_D,KEY_RIGHT], "jump":[KEY_SPACE,KEY_K,KEY_Z],
-		"down":[KEY_DOWN,KEY_S], "hide":[KEY_X,KEY_J], "run":[KEY_SHIFT], "interact":[KEY_E], "lang":[KEY_TAB]}
-	for action in keys:
-		if not InputMap.has_action(action): InputMap.add_action(action)
-		for key in keys[action]:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = key
-			if not InputMap.action_has_event(action, ev): InputMap.action_add_event(action, ev)
+func _town() -> void:
+	get_tree().change_scene_to_file(TOWN)
 
-func _loop(id: String, db: float) -> AudioStreamPlayer:
-	var a := AudioStreamPlayer.new()
-	a.stream = load("res://audio/sfx/" + id + ".wav")
+func _cam_target() -> Vector2:
+	var base := super._cam_target()
+	if route.stage != 2 or route.hazards.is_empty(): return base
+	# 露出三扇舱门，脚边的岔路仍留在画面里。进沟后交还原镜头。
+	var t: float = route.hazards[3].time
+	var lift := smoothstep(0.0,1.35,t)*(1.0-smoothstep(4.9,6.9,t))
+	lift *= 1.0-smoothstep(405,473,player.position.y-route.zero.y)
+	lift *= 1.0-smoothstep(1460,1610,player.position.x-route.zero.x)
+	return base+Vector2(110,-36)*lift
+
+func _update_prompt() -> void:
+	prompt.hide()
+	hint.hide()
+
+func sound(id: String,db := -12.0,pitch := 1.0) -> void:
+	var a := _effects[_next_fx]
+	_next_fx = (_next_fx+1)%_effects.size()
+	a.stream = load("res://audio/sfx/"+id+".wav")
 	a.volume_db = db
-	add_child(a)
-	a.finished.connect(a.play.bind(0.0))
+	a.pitch_scale = pitch
 	a.play()
-	return a
 
-func sound(id: String, db := -10.0, pitch := 1.0) -> void:
-	if not _assets.has(id): _assets[id] = load("res://audio/sfx/" + id + ".wav")
-	var s := _sounds[_sound_i]
-	_sound_i = (_sound_i + 1) % _sounds.size()
-	s.stream = _assets[id]
-	s.volume_db = db
-	s.pitch_scale = pitch
-	s.play()
+func _say(key: String) -> void:
+	if _said.has(key): return
+	_said[key] = true
+	if _pending.size()>=2: _pending.pop_front()
+	_pending.append(key)
 
-func _save(at: int) -> void:
-	saved = replay or SAVE.write({"lamp":at},slot)
-	title_time = 3.0
-	sound("clay_bell", -8.0)
+func _radio(dt: float) -> void:
+	radio_time += dt
+	if speaking!="" and radio_time>2.68: speaking = ""
+	if speaking=="" and not _pending.is_empty():
+		speaking = _pending.pop_front()
+		radio_time = 0.0
+		_quiet = 0.0
+		sound("small_click",-14.0,0.68)
+	if speaking=="": _quiet += dt
+	if _quiet>7.0 and not finished:
+		_quiet = 0
+		for key in [["jar","repeat"],["nothing","blank","repeat"],["miss","again","repeat"]][route.stage]:
+			if not _said.has(key):
+				_say(key)
+				break
 
 func _respawn(index: int) -> void:
 	route.reset(index)
-	var x := route.checkpoint()
-	player.place(Vector2(x, route.ground(x)))
-	player.state = "ground"
+	watched = false
+	death = 0.0
+	alarm = 0.0
+	_elapsed = 0.0
+	_quiet = 0.0
+	_retry = 0.0
+	_pending.clear()
+	_said.clear()
+	speaking = ""
+	tip = ""
+	player.place(route.post()-Vector2.DOWN)
 	player.facing = 1
-	player.stood = 0
-	player.on_path = 0
 	player.frozen = false
 	player.sim.clear()
 	player._sim_prev.clear()
-	hero._on = false
-	death = 0.0
-	danger = 0.0
-	noise = 0.0
-	dust.clear()
-	hint = ""
-	_last_step = x
-	title_time = 2.6
-	flash = 1.0
-	follow = Vector2(x - 172, player.position.y - 206)
-	_camera(0.0)
+	snap_cam()
+	fade.modulate.a = 1.0
+	_say(["call","dog","ship"][index])
+	if index==0: _say("crash")
 
-func _camera(dt: float) -> void:
-	var at := player.position
-	var goal := Vector2(at.x - 172, route.ground(at.x) - 206.0)
-	follow = follow.lerp(goal, 1.0 - exp(-dt / 0.11))
-	origin = Vector2(roundf(at.x) - roundf(at.x - follow.x), roundf(follow.y))
-	cam.position = origin + Vector2(240,135)
-	cam.force_update_scroll()
+func _mark(index: int) -> void:
+	route.stage = index
+	_saved = replay or SAVE.write({"post":index},slot)
+	_retry = 1.1 if not replay else 0.0
+	sound("clay_bell",-9.0,1.2)
+	_pending.clear()
+	if index==1: _say("dog")
+	if index==2: _say("ship")
+	if index==3:
+		finished = true
+		player.frozen = true
+		speaking = "end"
+		radio_time = 0.0
 
-func _walk(dt: float) -> void:
-	var p := player
-	p._hide_keys()
-	var dir := p.axis()
-	var run := p.held("run")
-	var pace := 174.0 if run else 112.0
-	if route.depth(p.position.x) > 0: pace = 82.0
-	p.velocity.x = move_toward(p.velocity.x, pace * dir, dt * (920.0 if dir == 0 else 655.0))
-	if dir != 0: p.facing = dir
-	if p.state == "ground" and p.tapped("jump"):
-		p.velocity.y = -314.0
-		p.state = "air"
-	var old := p.position.x
-	var x := maxf(route.checkpoint() - 110, old + p.velocity.x * dt)
-	var branch := route.fork(x)
-	if p.state == "ground" and branch >= 0 and p.held("down"): route.lower = branch
-	if absf(x - route.lower) > 370: route.lower = -1.0
-	for q in route.hazards:
-		if q.clear or q.kind != "g" or absf(q.x - x) > 95: continue
-		if x > q.x - 22:
-			x = q.x - 22
-			p.velocity.x = 0
-		if x > q.x - 83 and p.held("interact") and p.state == "ground":
-			if q.progress == 0: sound("lift_creak")
-			q.progress += dt / 1.4
-			if q.progress >= 1.0:
-				q.clear = true
-				sound("hatch_close")
-	p.position.x = x
-	var y := route.ground(x)
-	if p.state == "air":
-		p.velocity.y += dt * 960.0
-		p.position.y += p.velocity.y * dt
-		if p.position.y >= y:
-			p.state = "ground"
-			p.velocity.y = 0
-			sound("step_沙3", -10.0)
-	if p.state == "ground":
-		p.position.y = y
-		if absf(x - _last_step) > 27.0 and absf(p.velocity.x) > 2.0:
-			_last_step = x
-			_step_i = (_step_i + 1) % 5
-			sound(("step_木" if route.stage >= 10 and route.depth(x) == 0 else "step_沙") + str(_step_i), -15.0 if run else -21.0)
-			dust.append(Vector3(x,y,clock))
-			if run: noise = 1.0
-	while not dust.is_empty() and clock - dust[0].z > 2.0: dust.pop_front()
-	p.stood = 0 if p.state == "ground" else -1
-	p.look.tick(dt)
-	if p.sim_on: p._sim_prev = p.sim.duplicate()
+func _start(q: Dictionary) -> void:
+	q.time = 0.0
+	match q.kind:
+		"s": sound("ear_bell",-6.0,0.88)
+		"d": sound("ear_sniff",-5.0)
+		"e": _say("eye")
+		"c": sound("ear_roar",-7.0,0.72)
 
-func _die() -> void:
-	if death > 0: return
-	death = 1.15
-	player.frozen = true
-	player.velocity = Vector2.ZERO
-	_hum.volume_db = -48
-	sound("nav_alert", -5.0, 0.81)
+func _advance(q: Dictionary,p: Vector2,dt: float,hidden: bool) -> void:
+	var x := p.x-route.zero.x
+	if q.time<0:
+		match q.kind:
+			"s":
+				if x<372 and _elapsed<4.8: return
+			"d":
+				if route.stage!=1: return
+			"e":
+				if x<1000 or route.stage!=1: return
+			"c":
+				if route.stage!=2: return
+		_start(q)
+	var old: float = q.time
+	match q.kind:
+		"s":
+			if route.stage>0:
+				q.time = ROUTE.REST
+				return
+			var gap := absf(route.patrol(q)[0][1]-p.x)
+			q.time += dt*(lerpf(0.39,1.0,smoothstep(8,43,gap)) if hidden and old<ROUTE.REST else 1.0)
+			if old<3.3 and q.time>=3.3: _say("empty")
+			if old<4.1 and q.time>=4.1:
+				_say("count")
+				sound("ear_tug",-8.0)
+			if old<ROUTE.TURN and q.time>=ROUTE.TURN: sound("clay_bell",-6.0,0.79)
+			if old<ROUTE.REST and q.time>=ROUTE.REST:
+				_say("jar")
+				sound("ear_down",-10.0)
+			if q.time>=ROUTE.LAP: _start(q)
+		"d":
+			if route.stage!=1: return
+			q.time += dt
+			if not q.alert and q.time<2.6 and player.held("run") and absf(player.velocity.x)>150 and route.dog_at(q)>p.x+90:
+				q.sniff = true
+				q.trail = clampf(p.x,route.zero.x+861,route.zero.x+1085)
+				_say("tracks")
+			if not q.alert and route.sniffing(q):
+				sound("ear_sniff",-6.0,0.74)
+				q.alert = true
+			if old<5.7 and q.time>=5.7: _say("nothing")
+		"e":
+			if route.stage!=1: return
+			q.time += dt
+			if fposmod(old,6.45)<5.7 and fposmod(q.time,6.45)>=5.7:
+				sound("ear_high",-12.0)
+				_say("blank")
+		"c":
+			q.time += dt
+			for i in 3:
+				var when := ROUTE.DROP+i*ROUTE.GAP
+				if old<when and q.time>=when: sound("ear_bell_in",-8.0,0.84+i*0.11)
+			if route.covered(p):
+				_say("below")
+				_say("water")
+			if old<8.4 and q.time>=8.4: _say("miss")
+			if old<12.0 and q.time>=12.0: _say("again")
+			if q.time>=ROUTE.PASS: _start(q)
 
 func _search(dt: float) -> void:
-	var p := player.feet()
-	var intensity := 0.0
-	var alarm := 0.0
-	var nearby := ""
-	var nearest := INF
-	var cloaked := hero.disguised()
-	var wait_here := false
+	var p: Vector2 = player.feet()
+	var x := p.x-route.zero.x
+	var hidden: bool = hero.disguised()
+	var noise := 0.0
+	watched = false
+	alarm = 0.0
+	tip = ""
 	for q in route.hazards:
-		if q.clear or q.stage != route.stage: continue
-		var dx: float = q.x - p.x
-		var k: String = q.kind
-		if q.time < 0 and dx <= (415 if k == "c" else 340):
-			q.time = 0.0
-			if k in ["s","c","p"]: sound("ear_bell", -9.0, 0.7 if k == "c" else 1.0)
-			elif k == "d": sound("ear_sniff", -6.0)
-		if q.time < 0: continue
-		q.time += dt
-		if dx < -360:
-			q.clear = true
-			continue
-		if k == "j" and absf(dx) < 9 and p.y > route.ground(p.x) - 15:
-			_die()
+		_advance(q,p,dt,hidden)
+		if q.time<0: continue
+		if q.kind=="d" and (route.stage!=1 or q.time>=ROUTE.DOG): continue
+		if q.kind=="e" and route.stage!=1: continue
+		var hit := route.hit(q,p)
+		if hit and q.kind!="d": watched = true
+		q.lock = clampf(q.lock+dt*(3.85 if hit and not hidden else -4.0),0.0,1.0)
+		alarm = maxf(alarm,q.lock)
+		if alarm>=1.0:
+			death = 1.15
+			player.frozen = true
+			player.velocity = Vector2.ZERO
+			sound("nav_alert",-6.0,0.8)
 			return
-		if k == "d" and noise > 0 and not dust.is_empty() and q.time < 3.7:
-			var track: float = clampf(dust.back().x - q.x, -300.0, 132.0)
-			if q.time < (294.0 - track)/103.0:
-				q.noise = true
-				q.track = track
-		if cloaked and dx >= -135 and not route.safe_to_leave(q):
-			wait_here = true
-		var dark := true
-		var caught := false
 		for lamp in route.patrol(q):
-			var away := absf(p.x - float(lamp[1]))
-			if k in ["s","p","c","d"] and lamp[1] >= p.x - lamp[3] - 8 and dx > -135: wait_here = true
-			intensity = maxf(intensity, 1.0 - smoothstep(64, 386, away))
-			if lamp[4] and away < 175: dark = false
-			if not cloaked and route.exposed(lamp, p):
-				caught = true
-				if k != "d": hero.in_light()
-		if k in ["e","b"] and q.hit != dark:
-			if not dark and absf(dx) < 190: sound("ear_bell", -16.0, 1.35)
-			q.hit = dark
-		var period: float = {"s":8.8, "p":11.0, "d":9.4, "c":12.6}.get(k, INF)
-		if q.time >= period and dx > 0:
-			q.time = 0.0
-			q.noise = false
-			sound("ear_sniff" if k == "d" else "ear_bell", -12.0)
-		q.lock = clampf(q.lock + dt * (1.0 / 0.32 if caught else -5.0), 0.0, 1.0)
-		alarm = maxf(alarm, q.lock)
-		if q.lock >= 1.0:
-			_die()
-			return
-		if absf(dx) < nearest and dx > -130:
-			nearest = absf(dx)
-			nearby = {"s":"hide","d":"dog","e":"eye","b":"eye","c":"carrier","g":"winch","j":"wire","p":"hide"}[k]
-			if k in ["s","p","d","c"] and dark and q.time > 6.0: nearby = ""
-			if k == "g" and dx > 84: nearby = ""
-			if k == "j" and dx > 200: nearby = ""
-	if route.fork(p.x) > 0: nearby = "down"
-	if route.depth(p.x) > 42: nearby = ""
-	if route.stage == 0 and p.x < 590: nearby = "start"
-	if cloaked: nearby = "wait" if wait_here else "out"
-	if p.x > route.end_x - 445: nearby = "gap"
-	hint = nearby
-	danger = move_toward(danger, maxf(intensity * 0.56, alarm), dt * 3)
-	_hum.volume_db = lerpf(-56.0,-9.0, danger)
-	_hum.pitch_scale = 0.7 + danger * 0.46
-	_wind.volume_db = -14.0 - 12 * danger
+			if lamp[4]: noise = maxf(noise,1-smoothstep(50,485,absf(p.x-lamp[1])))
+		if q.kind=="c": noise = maxf(noise,0.74*(1-smoothstep(5,8,q.time)))
+	_hum.volume_db = lerpf(-54,-10,noise)
+	_hum.pitch_scale = 0.74+noise*0.34
+	if route.stage==0:
+		var t: float = route.hazards[0].time
+		if t<0: tip = "keys"
+		elif t>=ROUTE.REST and t<ROUTE.LAP-0.8: tip = "out" if hidden else "pass"
+		else: tip = "wait" if hidden else "hide"
+	elif route.stage==1:
+		var dog := route.hazards[1]
+		var eye := route.hazards[2]
+		if x<1150 and route.dog_at(dog)>p.x-82:
+			tip = "wait" if hidden and dog.sniff else "quiet" if hidden else "hide"
+		elif hidden: tip = "out"
+		elif x<1150: tip = "quiet"
+		elif x<1400: tip = "close" if route.beam_on(eye) else "pass"
+	else:
+		var t: float = route.hazards[3].time
+		if route.covered(p): tip = "up"
+		elif hidden: tip = "out" if t>8.4 and t<12.5 else "third"
+		elif x<1770: tip = "bridge" if t<8.4 else "pass"
+	if x>=ROUTE.STOPS[route.stage+1]: _mark(route.stage+1)
 
 func _physics_process(dt: float) -> void:
-	if returning: return
 	clock += dt
-	if Input.is_action_just_pressed("lang"): lang = (lang + 1) % 3
-	title_time = maxf(0, title_time - dt)
-	noise = maxf(0, noise - dt * 0.65)
+	_cam_elapsed += dt
+	people.tick()
+	_elapsed += dt
+	_retry = maxf(0,_retry-dt)
 	if finished:
-		flash = minf(1, flash + dt / 1.8)
-		_wind.volume_db = -14 - flash * 44
-		if flash >= 1.0 and not _crossing:
-			_crossing = true
-			call_deferred("_enter_town")
-	elif death > 0:
+		_finish += dt
+		fade.modulate.a = smoothstep(0.36,1.9,_finish)
+		_hum.volume_db = -55
+		if _finish>=1.9:
+			set_physics_process(false)
+			call_deferred("_town")
+	elif death>0:
 		death -= dt
-		if death <= 0.0: _respawn(route.stage)
+		_hum.volume_db = -50
+		fade.modulate.a = smoothstep(0.15,0.86,1.15-death)
+		if death<=0: _respawn(route.stage)
 	else:
-		flash = maxf(0.0, flash - dt * 2.2)
-		_walk(dt)
-		_camera(dt)
+		fade.modulate.a = maxf(0,fade.modulate.a-dt*2.0)
 		_search(dt)
-		if death <= 0 and player.position.x >= route.checkpoint() + ROUTE.SPAN:
-			if route.stage == ROUTE.STAGES.size() - 1:
-				finished = true
-				player.frozen = true
-				_save(ROUTE.STAGES.size())
-			else:
-				route.stage += 1
-				_save(route.stage)
-	paint.refresh()
-
-func _enter_town() -> void:
-	get_tree().change_scene_to_file(TOWN)
+	if death<=0: _radio(dt)
+	paint.refresh(dt)

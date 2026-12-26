@@ -1,33 +1,33 @@
-extends Node2D
-## 给现有 look_hero 提供触手采样的路面和可变身物件。
-var main: Node2D
-var town: Node2D
-var gou: Node2D
-var hangs := []
-var touches := []
-var book := {"blocks": []}
-var floor_paths := [{}]
-var _columns := PackedByteArray()
-var props: Array[Texture2D] = []
-const ROUTE := preload("res://scripts/wilds/route.gd")
-var route: ROUTE
+extends RefCounted
+## 只读镇西原图的路面、桥板与沟底。角色照常走 area.gd 的碰撞和岔路。
+var zero := Vector2.ZERO
+var road := PackedFloat32Array()
+var under := PackedFloat32Array()
 
-func setup(host: Node2D) -> void:
-	main = host
-	route = main.route
-	_columns.resize(route.end_x + 600)
-	for name_ in ["路边的石头", "掉在路上的罐", "掉在路上的麻袋", "掉在路上的木箱", "沟里的破缸", "沟里的筐"]:
-		props.append(load("res://art/newlook/areas/sand_ganji/props/" + name_ + ".png"))
+func setup(area: Node2D) -> void:
+	zero = (area.v(area.nodes[area.key("sand_zhenxi/飞船")])-Vector2(330,405.2)).round()
+	var block: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/areas/sand_zhenxi/walk.json"))
+	road.resize(1969)
+	road.fill(405.0)
+	under.resize(1969)
+	for path in block.paths:
+		if path.a in ["西边","飞船","车马店门口","车马店口","桥西头","桥东头"] and path.b in ["飞船","车马店门口","车马店口","桥西头","桥东头","下街西口"]:
+			_fill(road,path.points)
+		if path.a in ["桥西头","沟里","绳梯脚","沟东脚"] and path.b in ["沟里","绳梯脚","沟东脚","桥东头"]:
+			_fill(under,path.points)
 
-func column(x: int) -> Array:
-	return [Vector2(route.ground(x), 0)]
+func _fill(out: PackedFloat32Array, points: Array) -> void:
+	for i in range(1,points.size()):
+		var a: Array = points[i-1]
+		var b: Array = points[i]
+		for x in range(roundi(a[0]),roundi(b[0])+1):
+			if x >= 0 and x < out.size(): out[x] = lerpf(a[1],b[1],inverse_lerp(a[0],b[0],x))
 
-func is_open(_path: Dictionary) -> bool:
-	return true
+func floor_at(x: float) -> float:
+	return zero.y+road[clampi(roundi(x-zero.x),0,1968)]
 
-func mimic_source(feet: Vector2) -> Dictionary:
-	var i := posmod(roundi(feet.x / 178.0), props.size())
-	var im := props[i].get_image()
-	if im.is_compressed(): im.decompress()
-	im.convert(Image.FORMAT_RGBA8)
-	return {"prop": im, "prop_id": "wild_%d" % i, "prop_x": feet.x}
+func below(x: float) -> float:
+	return maxf(floor_at(x),zero.y+under[clampi(roundi(x-zero.x),0,1968)])
+
+func covered(p: Vector2) -> bool:
+	return p.x-zero.x > 1498 and p.x-zero.x < 1950 and p.y > floor_at(p.x)+19

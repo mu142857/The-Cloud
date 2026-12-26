@@ -1,99 +1,110 @@
 extends Node
-## 只由 --wildtest 挂在根上，跨场景确认进镇。临时存档与正式进度隔离。
+## 只由 --wildtest 启动，跳到各处，再用玩家的模拟按键试走。进镇后也不写正式存档。
 var game: Node
 var bad := 0
 
 func run(host: Node) -> void:
 	game = host
-	host.get_tree().root.call_deferred("add_child", self)
+	host.get_tree().root.call_deferred("add_child",self)
 
 func _ready() -> void:
 	call_deferred("_test")
 
-func expect(ok: bool, label: String) -> void:
+func expect(ok: bool,label: String) -> void:
 	if not ok: bad += 1
-	print("WILD ", "OK " if ok else "FAIL ", label)
+	print("WEST ","OK " if ok else "FAIL ",label)
 
-func frames(n: int, keys := {}) -> void:
+func frames(n: int,keys := {}) -> void:
 	if is_instance_valid(game): game.player.sim = keys
 	for i in n: await get_tree().physics_frame
 
-func place_at(x: float) -> void:
-	game.player.place(Vector2(x,game.route.ground(x)))
-	game.player.state = "ground"
-	game.hero._on = false
-	game.follow = game.player.position - Vector2(172,206)
-	game._camera(0.0)
-
 func _test() -> void:
 	var path: String = game.slot
-	var route: RefCounted = game.route
+	var r: RefCounted = game.route
 	var p: CharacterBody2D = game.player
 	p.sim_on = true
+	await frames(20)
+	expect(game.area.id=="sand" and game.newlook and game.save_to=="" and p.state=="ground","live town map isolated")
+	expect(game.paint.mother.get_size()==Vector2(672,456) and game.paint.dog.get_size()==Vector2(648,264) and game.paint.mast.get_size()==Vector2(444,264),"patrol atlases")
+	expect(absf(p.position.x-r.zero.x-330)<3 and game.speaking=="call","ship and radio")
+	await frames(34,{"right":true})
+	expect(p.position.x>r.zero.x+380,"walk east")
+	await frames(1,{"hide":true})
+	await frames(102)
+	expect(p.look.disguised(),"disguise")
+	r.hazards[0].time = 4.7
 	await frames(10)
-	expect(p.state == "ground" and route.stage == 0, "spawn")
-	expect(game.area._columns.size() > route.end_x and game.area.props.size() == 6, "terrain and disguise props ready")
-	for i in range(1, route.STAGES.size()):
-		var x: float = route.START + i * route.SPAN
-		expect(absf(route.floor_at(x) - route.floor_at(x-1)) < 1.0, "continuous ground at lamp %d" % i)
-	await frames(70, {"right":true})
-	expect(p.position.x > 280, "walk")
-	await frames(1, {"hide":true})
-	await frames(92)
-	expect(p.look.disguised(), "disguise")
-	await frames(1, {"hide":true})
-	await frames(54)
-	expect(p.look.hide_state() == p.look.FREE, "return")
-	place_at(route.hazards[0].x-100)
-	await frames(195, {"right":true})
-	expect(game.death > 0 or p.position.x < 510, "beam catches running player")
-	game._respawn(0)
-	place_at(route.hazards[0].x-110)
-	await frames(1, {"hide":true})
-	await frames(245)
-	expect(game.death == 0 and p.look.disguised(), "hidden player survives sweep")
-	game._respawn(0)
-	place_at(route.checkpoint()+route.SPAN-2)
-	await frames(12, {"right":true})
-	expect(route.stage == 1 and game.SAVE.read(path).get("lamp") == 1, "checkpoint written")
-	game._die()
+	expect(game.paint.fleet[0].way==1 and game.paint.fleet[0]._tied and game.tip=="wait","tether turns")
+	r.hazards[0].time = 8.1
+	await frames(5)
+	expect(not game.paint.fleet[0]._beam.visible and game.tip=="out","crossing signal")
+	await frames(1,{"hide":true})
+	for i in 248:
+		await frames(1,{"right":true})
+		if r.stage==1: break
+	print("WEST at ",p.position-r.zero," stage ",r.stage)
+	expect(r.stage==1 and game.SAVE.read(path).get("post")==1,"loading platform saved")
+	game._respawn(1)
+	await frames(44,{"right":true,"run":true})
+	expect(r.hazards[1].sniff,"running leaves a trail")
+	await frames(148,{"right":true})
+	print("WEST return ",p.position-r.zero," stage ",r.stage)
+	expect(game.death>0 or p.position.x-r.zero.x<1080,"hound catches and returns")
+	game._respawn(1)
+	p.place(r.zero+Vector2(1327,400))
+	await frames(31)
+	expect(game.death>0,"watch locks")
 	await frames(75)
-	expect(absf(p.position.x - route.checkpoint()) < 1.0 and not p.frozen, "restore last checkpoint")
-	for kind in ["s","d","e","p","c","g","j","b"]:
-		var q: Dictionary = route.hazards.filter(func(a): return a.kind == kind)[0]
-		game._respawn(q.stage)
-		place_at(q.x-60)
-		await frames(4)
-		if kind == "g":
-			await frames(92, {"interact":true})
-			expect(q.clear, "winch opens")
-		elif kind == "b":
-			place_at(q.x-330)
-			await frames(142, {"right":true,"down":true})
-			expect(route.depth(p.position.x)>55 and game.death == 0, "lower route")
-		elif kind == "j":
-			await frames(12, {"right":true})
-			await frames(48, {"jump":true,"right":true})
-			expect(p.position.x > q.x and game.death == 0, "tripwire jump")
-		else:
-			expect(not route.patrol(q).is_empty(), "patrol " + kind)
-			if kind == "d":
-				await frames(9, {"run":true,"right":true})
-				expect(q.noise, "dog tracks sprint")
-			if kind == "c":
-				q.time = 4.0
-				await frames(2)
-				expect(route.patrol(q).size()==3, "carrier launches three scouts")
-	game._respawn(route.STAGES.size()-1)
-	place_at(route.end_x-2)
-	await frames(12, {"right":true})
-	expect(game.finished and game.SAVE.read(path).get("lamp")==route.STAGES.size(), "finished")
-	await frames(132)
+	expect(absf(p.position.x-r.zero.x-865)<8,"checkpoint restore")
+	game._respawn(1)
+	await frames(5)
+	await frames(1,{"hide":true})
+	await frames(355)
+	expect(game.death==0 and p.look.disguised() and game.tip=="out","hound walks past disguise")
+	await frames(1,{"hide":true})
+	for i in 200:
+		await frames(1,{"right":true})
+		if p.position.x-r.zero.x>1155: break
+	for i in 200:
+		await frames(1)
+		if not r.beam_on(r.hazards[2]): break
+	for i in 150:
+		await frames(1,{"right":true})
+		if r.stage==2: break
+	print("WEST crossing ",p.position-r.zero," stage ",r.stage)
+	expect(r.stage==2 and game.SAVE.read(path).get("post")==2,"walk through closed eye")
+	game._respawn(2)
+	await frames(96,{"right":true,"down":true})
+	print("WEST under ",p.position-r.zero)
+	expect(r.covered(p.feet()) and game.death==0,"walk under bridge")
+	game._respawn(2)
+	await frames(3)
+	await frames(1,{"hide":true})
+	await frames(119)
+	var deck: Vector2 = r.carrier(r.hazards[3].time)-game.area.origin
+	print("WEST deck ",deck)
+	expect(deck.x+60<480 and deck.y+68>0,"hangar in view")
+	await frames(173)
+	expect(game.paint.fleet[3].visible and p.look.disguised() and game.death==0,"third launch")
+	expect(r.covered(r.zero+Vector2(1670,550)) and not r.covered(r.zero+Vector2(1670,396)),"bridge cover")
+	r.hazards[3].time = 8.6
+	await frames(1,{"hide":true})
+	for i in 340:
+		await frames(1,{"right":true})
+		if game.finished: break
+	print("WEST exit ",p.position-r.zero," stage ",r.stage)
+	expect(game.finished and game.SAVE.read(path).get("post")==3,"bridge exit")
+	await frames(136)
 	var town := get_tree().current_scene
-	expect(town != null and town.scene_file_path.ends_with("sand_arrival.tscn"), "town loaded")
-	if town != null and town.get("save_to") != null:
-		expect(town.save_to == "" and town.planet == "sand" and town.newlook, "town isolated")
-		expect(absf(town.player.position.x - town.people.corner("sand_huaishu").x)<40,"town gate")
+	expect(town!=null and town.scene_file_path.ends_with("sand_arrival.tscn") and town.save_to=="","arrival isolated")
+	if town!=null and bad==0:
+		get_tree().change_scene_to_file("res://scenes/sand_new.tscn")
+		await frames(24)
+		town = get_tree().current_scene
+		expect(town!=null and town.scene_file_path.ends_with("sand_arrival.tscn") and town.save_to=="","completed save resumes in town")
+	if town!=null:
+		town.queue_free()
+		await frames(12)
 	if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
-	print("WILD END failures=",bad)
+	print("WEST END failures=",bad)
 	get_tree().quit(1 if bad else 0)

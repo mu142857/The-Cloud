@@ -763,16 +763,17 @@ func _draw_ox() -> void:
 
 ## 一根绳子，中间往下坠 sag，往旁边飘 side。照走得远的那一头一格一格画
 func _rope(a: Vector2, b: Vector2, sag: float, pic: String = "绳子", side: float = 0.0) -> void:
+	draw_rope(_back, _pics[pic], a, b, sag, 3 if pic == "绳子" else 2, side)
+
+static func draw_rope(canvas: Node2D, tex: Texture2D, a: Vector2, b: Vector2, sag: float, thick: int, side: float) -> void:
 	var flat: bool = absf(b.x - a.x) >= absf(b.y - a.y)
 	var n: int = maxi(int(maxf(absf(b.x - a.x), absf(b.y - a.y)) + 4.0 * (absf(sag) + absf(side))), 1)      # 坠得深的多走几格，中间不断
-	var tex: Texture2D = _pics[pic]
-	var thick: int = 3 if pic == "绳子" else 2
 	for i: int in n + 1:
 		var k: float = float(i) / n
 		var p: Vector2 = (a.lerp(b, k) + Vector2(side, sag) * 4.0 * k * (1.0 - k)).round()
 		var src: Rect2 = Rect2(posmod(i, tex.get_width()), 1, 1, thick)      # 第 0 行空着
-		if flat: _back.draw_texture_rect_region(tex, Rect2(p.x, p.y - 1.0, 1, thick), src)
-		else: _back.draw_texture_rect_region(tex, Rect2(p.x - 1.0, p.y, thick, 1), src, Color.WHITE, true)
+		if flat: canvas.draw_texture_rect_region(tex, Rect2(p.x, p.y - 1.0, 1, thick), src)
+		else: canvas.draw_texture_rect_region(tex, Rect2(p.x - 1.0, p.y, thick, 1), src, Color.WHITE, true)
 
 ## 扬一片土，从第 0 格放到散没
 func _draw_dust(t: float, at: Vector2) -> void:

@@ -243,6 +243,15 @@ func build(l: Node, own := {}) -> void:
 			var a: Vector2 = f.points[0]
 			var b: Vector2 = f.points[f.points.size() - 1]
 			if f.kind == "platform" and a.x <= mid and b.x >= mid and a.y - home.y < float(c.feet_below) and a.y - home.y > float(rule.lens_y): _tops.append([a, b])
+	_build_visuals(own)
+	process_priority = 92                                     # 等人和镜头都走完这一帧
+	if int(rule.start_dir) > 0: _t = _leg() + float(rule.hold)
+	_was = float(rule.start)
+	_place()
+	_show(false)
+
+## 镇上和荒野共用机身、眼、钩子、光、沙和投影。巡逻和抓捕分别由各自的关卡决定。
+func _build_visuals(own: Dictionary) -> void:
 	var z: int = area.chen_z - (int(area.town.Z.player) - int(area.town.Z.wall) if area.town else 4)          # 房子前面、街上的小物件后面
 	_cast = _canvas(z, _draw_cast)
 	var flat := ShaderMaterial.new()
@@ -283,11 +292,6 @@ func build(l: Node, own := {}) -> void:
 	_push(_drain, {"spread": q["漫"], "reach": q["远"], "hard": q["硬"], "ash": _v3(q["灰"]), "drained": q["几成"], "near_dark": q["身边暗"], "corners": q["四角"], "kept": q["光里留"], "bright_kept": q["亮处留"], "her_kept": q["留她"], "ebb_by": Vector2(q["退"][0], q["退"][1])})
 	var g: Dictionary = spec["大影"]
 	_push(_drain, {"shade_by": _v3(g["乘"]), "shade_size": Vector4(g["前"], g["后"], g["厚"], g["高"]), "shade_soft": g["边"], "shade_full": g["几成到位"], "shade_dim": g["天暗了留"]})
-	process_priority = 92                                     # 等人和镜头都走完这一帧
-	if int(rule.start_dir) > 0: _t = _leg() + float(rule.hold)
-	_was = float(rule.start)
-	_place()
-	_show(false)
 
 func _canvas(z: int, fn: Callable) -> Node2D:
 	var n := Node2D.new()
@@ -1488,6 +1492,17 @@ func _physics_process(dt: float) -> void:
 
 ## 机身歪多少：往哪边飞哪边低，起步更低，急刹翘起来再晃回去。刹住那一下、铃响那一下抖两三格
 func _sway(v: float, dt: float) -> void:
+	_bank(v, dt)
+	var b: Dictionary = spec["机身"]
+	var d: float = (eye.x - main.player.position.x) * way         # 负的 = 还没到她头上
+	if _told != 0 and (way != _told or state != FLY): _told = 0      # 掉过头了
+	_tell()
+	_late()
+	if _told != 0: pass
+	elif d > 0.0 or d < -float(rule.warn): _rang = false
+	elif not _rang and state == FLY and not rule.has("lid") and d > -float(b["铃"]) - (140.0 if _rush else 0.0) and _level() > 0.5: _bell()      # 赶路的快，远一点就响
+
+func _bank(v: float, dt: float) -> void:
 	var b: Dictionary = spec["机身"]
 	_slow = lerpf(_slow, v, minf(dt * 8.0, 1.0))
 	var push: float = clampf((v - _slow) * 8.0, -90.0, 90.0)
@@ -1501,13 +1516,6 @@ func _sway(v: float, dt: float) -> void:
 	elif _fast and absf(v) < 18.0:
 		_fast = false
 		_shake(b["刹抖"])
-	var d: float = (eye.x - main.player.position.x) * way         # 负的 = 还没到她头上
-	if _told != 0 and (way != _told or state != FLY): _told = 0      # 掉过头了
-	_tell()
-	_late()
-	if _told != 0: pass
-	elif d > 0.0 or d < -float(rule.warn): _rang = false
-	elif not _rang and state == FLY and not rule.has("lid") and d > -float(b["铃"]) - (140.0 if _rush else 0.0) and _level() > 0.5: _bell()      # 赶路的快，远一点就响
 
 ## 它的那几下铃
 func _ring() -> void:
@@ -1592,6 +1600,9 @@ func _process(dt: float) -> void:
 	_sing(dt)
 	_scare(dt)
 	_shiver()
+	_render_patrol(dt, p)
+
+func _render_patrol(dt: float, p: Vector2) -> void:
 	var mid: Vector2 = area.origin + VIEW / 2.0
 	var near := absf(at.x - mid.x) < FAR and absf(at.y + 60.0 - mid.y) < 400.0
 	_show(near or press > 0.0)
