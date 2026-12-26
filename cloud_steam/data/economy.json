@@ -283,7 +283,7 @@
      "name": {"zh": "缸婆", "en": "Granny Vat", "fr": "Mamie Jarre"},
      "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 7},
-     "stock": {"jar": 1},
+     "stock": {"jar": 1, "clay_bowl": 2},
      "likes": {"copper_bell": 1}
     },
     "tangsao": {

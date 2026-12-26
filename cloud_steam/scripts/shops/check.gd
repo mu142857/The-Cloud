@@ -1,0 +1,149 @@
+extends Node
+## 仅 --shoptest。真实场景、模拟柜台按键、仅内存经济档。
+var failed := 0
+var shop: Node
+func check(yes: bool, what: String) -> void:
+	print("SHOP ","OK " if yes else "FAIL ",what)
+	if not yes: failed += 1
+
+func press(key: Key) -> void:
+	for held in [true,false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.pressed = held
+		get_viewport().push_input(event,true)
+
+func visit(person: String) -> bool:
+	var main: Node = shop.main
+	for c in main.people.cast:
+		if c.spec.get("name","")!=person: continue
+		main.player.place(Vector2(c.spec.at,c.spec.y-1))
+		main.snap_cam()
+		for i in 12: await get_tree().physics_frame
+		if not is_instance_valid(c.node): return false
+		if c.spec.has("house"):
+			main.area.town.enter(c.spec.house)
+			for i in 48: await get_tree().physics_frame
+		var target: Node2D = shop.nearby()
+		if target!=c.node:
+			print("SHOP near ",person," at ",main.player.position," vs ",c.node.position," status ",main.player.state," chosen ",target)
+			return false
+		press(KEY_F)
+		await get_tree().process_frame
+		return shop.pid!="" and get_tree().paused
+	return false
+
+func run(panel: Node) -> void:
+	shop = panel
+	var m: Node = shop.main
+	if m.save_to!="":
+		print("SHOP ABORT save")
+		get_tree().quit(1)
+		return
+	var e: RefCounted = m.eco
+	var l: RefCounted = shop.ledger
+	for i in 15: await get_tree().physics_frame
+	check(l.money()==0 and e.capacity()==16,"fresh")
+	check(l.deposit(1000).ok,"deposit")
+	check(await visit("缸婆"),"find granny")
+	if shop.pid=="gangpo":
+		press(KEY_DOWN)
+		check(shop.row==1,"keyboard navigation")
+		press(KEY_UP)
+		press(KEY_SPACE)
+		press(KEY_ESCAPE)
+		check(not shop.confirm and l.money()==1000,"cancel")
+		press(KEY_SPACE)
+		check(l.money()==1000 and shop.confirm,"confirm before payment")
+		press(KEY_SPACE)
+		check(l.money()==700 and l.clean("jar")==1 and l.price("manyi","jar")==270,"price war")
+		press(KEY_RIGHT)
+		press(KEY_SPACE)
+		press(KEY_SPACE)
+		check(l.money()==940 and l.clean("jar")==0 and e.has("gangpo").stock.jar==1,"80 percent")
+		press(KEY_ESCAPE)
+	check(not get_tree().paused,"close")
+	check(await visit("豆子"),"find kid")
+	if shop.pid=="catch":
+		press(KEY_SPACE)
+		shop.phase = 0.5
+		press(KEY_SPACE)
+		check(l.money()==1040,"win")
+		shop.close()
+	check(await visit("驼叔"),"find wager")
+	if shop.pid=="bet":
+		var cash: int = l.money()
+		press(KEY_SPACE)
+		press(KEY_SPACE)
+		check(absi(l.money()-cash)==50,"wager")
+		shop.close()
+	check(await visit("折跃商人"),"find Oscar")
+	if shop.pid=="gate":
+		var before_quote: int = l.money()
+		press(KEY_UP)
+		press(KEY_SPACE)
+		check(shop.page==0,"Oscar story")
+		for i in shop.STORY.size(): press(KEY_SPACE)
+		press(KEY_UP)
+		for i in 5: press(KEY_SPACE)
+		check(shop.menu()[1][2]==3200 and l.money()==before_quote,"bargain")
+		press(KEY_UP)
+		press(KEY_SPACE)
+		check(shop.page==0 and shop.lines==shop.POSTCARD,"wrong stop")
+		for i in shop.POSTCARD.size(): press(KEY_SPACE)
+		check(shop.page==-1 and l.money()==before_quote and shop.rank_at_gate()==3,"quote only")
+		press(KEY_UP)
+		press(KEY_SPACE)
+		press(KEY_ESCAPE)
+		check(shop.pid=="gate" and shop.page==-1 and l.money()==before_quote,"leave ticket story")
+		var too_wide := []
+		for line in shop.STORY+shop.POSTCARD+shop.BARGAIN+shop.GREET.values():
+			if shop.font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>361: too_wide.append(line)
+		check(too_wide.is_empty(),"text width "+str(too_wide))
+		shop.close()
+	check(l.equip("lining").ok and e.capacity()==18 and not l.equip("lining").ok,"lining")
+	check(l.equip("glove").ok and shop.margin()>0.1,"glove")
+	var cash: int = l.money()
+	var snapshot := JSON.parse_string(JSON.stringify(e.to_save())) as Dictionary
+	e.new_game("canyon")
+	check(e.from_save(snapshot) and l.money()==cash and e.capacity()==18 and shop.rank_at_gate()==3,"save round trip")
+	e.new_game("canyon",{"coin":2,"cloth":15})
+	l.book()
+	var before: Dictionary = e.to_save()
+	check(not l.trade("manyi","jar",false).ok and before==e.to_save(),"bag rollback")
+	e.new_game("canyon")
+	e._put("jar",1,true)
+	check(not l.trade("manyi","jar",true).ok and e.count_stolen("jar")==1,"stolen")
+	e._put("jar",1)
+	check(l.trade("manyi","jar",true).ok and e.count_stolen("jar")==1,"clean first")
+	check(not l.toss(2).ok and not l.trade("gangpo","bad",false).ok,"invalid choice")
+	check(await visit("焦叔"),"find equipment dealer")
+	if shop.pid!="": shop.close()
+	e.new_game("canyon",{"shard":6})
+	check(await visit("蒸姨"),"find noodle shop indoors")
+	if shop.pid=="zhengyi":
+		press(KEY_ENTER)
+		press(KEY_ENTER)
+		check(l.money()==400 and l.book().fed and shop.margin()>0.14,"meal")
+		shop.row = 1
+		press(KEY_ENTER)
+		press(KEY_ENTER)
+		check(l.money()==400,"takeaway locked before sleep")
+		m.memory.slept = 1
+		press(KEY_ENTER)
+		press(KEY_ENTER)
+		check(l.money()==200 and m.memory.noodle.has("sec"),"takeaway")
+		if shop.pid!="": shop.close()
+		m.area.get_node("一碗热面").mem.erase("sec")
+		m.player.brim = false
+	check(await visit("满姨"),"find potter indoors")
+	if shop.pid!="": shop.close()
+	e.new_game("canyon",{"shard":7})
+	check(l.trade("manyi","clay_bowl",false).ok and l.price("gangpo","clay_bowl")==180,"second price war")
+	e.restock()
+	check(l.price("gangpo","clay_bowl")==200,"next day")
+	check(l.trade("gangpo","jar",false).ok,"jar in bag")
+	var hand: Node = m.area.get_node("给缸婆的罐子")
+	check(hand._price()==2 and l.offer("gangpo","jar")==240,"counter and handoff agree")
+	print("SHOP END failures=",failed)
+	get_tree().quit(1 if failed else 0)

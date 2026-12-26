@@ -230,6 +230,12 @@ func _press(a: String) -> void:
 		"ration": _ration(_beside(DRUMMER, 34.0))
 		"wave": _wave()
 
+func can_order(cook: Node2D) -> bool:
+	return _slept() and _free() and not holding() and _beside(COOK,44.0)==cook
+
+func serve_order(cook: Node2D) -> void:
+	_serve(cook,0.9)
+
 func _buy() -> void:
 	var cook: Node2D = _beside(COOK, 44.0)
 	var pay: Dictionary = _price()

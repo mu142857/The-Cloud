@@ -1,10 +1,12 @@
 extends Node2D
 ## 缸婆收罐子：不偷的人头一回挣到陶片的地方。包里有陶罐，站到她跟前按 E，她从裂缝里伸手接过去，掏出陶片给她；
 ##   罐子收进缸里，她从头再数一遍，数到末了愣一下，竖起手指点两点，拿陶片敲两下缸：多出来一只，高兴。
-## 价照账本（economy.gd 的 bid）：头一只两串，第二只一串，再多不要；睡一觉又收。拉的、捡的、偷的都一样。
+## 普通陶罐与柜台按同一个八折价结算。只有偷来的罐子时仍走原来的私下交易。
 ## 她钱包里要留够买铜铃的那几串，铃还没给就不拿来买罐子，不然铃递不出去。包里有铃、她要铃的时候，E 归铃（gang_bell.gd）。
 ## 递的几秒和站的地方跟 gang_bell.gd 一样，图也是那几格。main.gd 的 load_area() 里建，排在 gang_bell.gd 后面。
 
+const LEDGER := preload("res://scripts/shops/ledger.gd")
+var ledger: LEDGER
 const HER := "sand_counter"
 const WHO := "gangpo"
 const WHAT := "jar"
@@ -34,6 +36,7 @@ func _ready() -> void:
 	area = get_parent() as Node2D
 	main = area.main
 	law = main.people.law
+	ledger = LEDGER.new(law.eco)
 	if area.stream == null or area.town == null or main.people.corner("sand_huaishu") == Vector2.INF:
 		queue_free()
 		return
@@ -59,6 +62,9 @@ func _same_room() -> bool:
 
 ## 她肯出几串。0 = 今天不要了，或者剩下的要留着买铃
 func _price() -> int:
+	if ledger.clean(WHAT)>0:
+		return floori(ledger.offer(WHO,WHAT)/100.0) if ledger.can_pay(WHO,WHAT,not main.flag(BELL_FLAG)) else 0
+	if law.eco.count_stolen(WHAT)==0: return 0
 	var n: int = floori(float(law.eco.bid(WHO, WHAT)) / law.eco.who(WHO).takes["shard"])
 	var keep: int = 0 if main.flag(BELL_FLAG) else floori(float(law.eco.bid(WHO, BELL)) / law.eco.who(WHO).takes["shard"])
 	return n if n > 0 and int(law.eco.has(WHO).purse.get("shard", 0)) - n >= keep else 0
@@ -78,9 +84,14 @@ func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("hint_jar_give")]) if near() else PackedStringArray()
 
 func _hand_it() -> void:
-	var got: Dictionary = law.eco.sell(WHO, WHAT, false, true)
-	if not got.ok: return
-	_paid = int(got.paid.get("shard", 0))
+	if ledger.clean(WHAT)>0:
+		var deal := ledger.trade(WHO,WHAT,true,not main.flag(BELL_FLAG))
+		if not deal.ok: return
+		_paid = floori(float(deal.amount)/100.0)
+	else:
+		var got: Dictionary = law.eco.sell(WHO, WHAT, false, false)
+		if not got.ok: return
+		_paid = int(got.paid.get("shard", 0))
 	_give = 0.0
 	her._jolt = []
 	her._next(her.IDLE)                                        # 正数到一半的也停下，不然放开她那一下像是数完了一遍，铃会跟着摇

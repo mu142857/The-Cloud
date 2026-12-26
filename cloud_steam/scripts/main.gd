@@ -140,7 +140,16 @@ func _ready() -> void:
 	var hidetest: bool = Array(args).any(func(x): return x.begins_with("--hidetest"))
 	patrol_on = not ("--nopatrol" in args or "--selftest" in args or hidetest or Array(args).any(func(x): return x.begins_with("--towntest") or x.begins_with("--streamtest") or x.begins_with("--ringtest") or x.begins_with("--touchtest")))
 	part = day.begin(planet)
+	var counters := newlook and planet=="sand" and not is_west_intro()
+	if counters:
+		# 缸婆在槐树下摆摊时朝着街对面的拉坯铺，回家仍照原来的朝向。
+		for resident in world.planets.sand.residents:
+			if resident.get("name")=="缸婆" and resident.at==516: resident.facing = 1
+		world.planets.sand.residents.append({"area":"sand_shaichang","name":"折跃商人","who":"sand_teller",
+			"at":1160,"y":280,"facing":-1,"act":"suspense","times":1,"idle":3})
 	load_area(start, entry)
+	if counters and area.town:
+		(load("res://scripts/shops/town.gd") as GDScript).new().setup(self)
 	if "--selftest" in args:
 		call_deferred("selftest")
 	for a in args:
@@ -187,6 +196,8 @@ func probe(key: String) -> void:
 				hits.append("%s n=%s" % [(c.get_collider() as Node).name, c.get_normal().round()])
 			print("PROBE f=%d pos=%s state=%s stood=%d hits=%s" % [i, player.position, player.state, player.stood, hits])
 	get_tree().quit()
+
+func is_west_intro() -> bool: return false
 
 func _bind_keys() -> void:
 	var keys := {

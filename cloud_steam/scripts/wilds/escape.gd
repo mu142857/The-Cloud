@@ -63,6 +63,8 @@ var _next_fx := 0
 func line(key: String) -> String:
 	return RADIO[key][lang]
 
+func is_west_intro() -> bool: return true
+
 # 序章不读镇内存档，也不开启 main 的测试捷径。
 func load_save() -> void:
 	pass

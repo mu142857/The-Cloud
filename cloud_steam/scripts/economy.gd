@@ -95,6 +95,9 @@ func restyle(pl: String, people: Dictionary) -> void:
 ## 天亮进货（睡醒的时候 day.gd 叫）：每个人的货和钱包，少了的补回数据里写的数，多的不动。
 ## 数据里 once 列着的不补：全星球就那么几件，拿走就没了。只能偷的（carries）也不动。收过几件（bought）清掉，第二天他接着收
 func restock() -> void:
+	if s.planet == "canyon":
+		var counter: Dictionary = s.places.canyon.get("counter",{})
+		for item in ["jar","clay_bowl"]: counter.erase("sale_"+item)
 	var once: Array = planet().get("once", [])
 	var off: Array = planet().get("people", {}).keys().filter(func(q): return int(has(q).get("dry", 0)) > 0 and has(q).stock.is_empty())
 	off.sort_custom(func(a, b): return int(has(a).dry) < int(has(b).dry))
@@ -210,6 +213,10 @@ func stolen() -> Dictionary:
 	for e in s.bag:
 		if e.has("stolen"): box[e.id] = e.n
 	return _in_order(box)
+
+func capacity() -> int:
+	var counter: Dictionary = s.places.get("canyon",{}).get("counter",{})
+	return int(data.bag.slots)+(2 if counter.get("lining",false) else 0)
 
 func slots_used() -> int:
 	var n := 0
@@ -619,7 +626,7 @@ func _do(work: Callable, result: Dictionary) -> Dictionary:
 	var before := s.duplicate(true)
 	var used := slots_used()
 	work.call()
-	if slots_used() > maxi(used, data.bag.slots):
+	if slots_used() > maxi(used, capacity()):
 		s = before
 		full.emit()
 		return _no("bag_full")
