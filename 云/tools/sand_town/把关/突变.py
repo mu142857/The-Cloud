@@ -6,7 +6,7 @@
 会自己动的（牛车、烟、鸟、布）不画，它们动不是突变。"""
 import sys, json, math, types; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H)); A = sys.argv[1:]; sys.argv = ['x']
 import numpy as np, 打磨 as M, 连着走 as L; from PIL import Image
-R = Path(A.pop()) if A and A[-1].endswith('cloud_steam') else M.R; M.R = L.R = R; import os; 出处 = os.getcwd(); os.chdir(R)      # 街影/风.py 从 cloud_steam 里读数
+R = Path(A.pop()).resolve() if A and (Path(A[-1]) / 'project.godot').exists() else M.R; M.R = L.R = R; import os; 出处 = os.getcwd(); os.chdir(R)      # 街影/风.py 从 cloud_steam 里读数
 r0 = lambda v: math.copysign(math.floor(abs(v) + .5), v); 滑 = lambda t: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, t)))
 def 折(l, x): return float(np.interp(x, [p[0] for p in l], [p[1] for p in l]))
 def 过(l, x):

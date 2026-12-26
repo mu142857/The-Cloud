@@ -31,7 +31,7 @@ def 网层(后):
             if len(段) > 2: s.tube(段, 1.5, 1.5, 网线, 4, (-.10 if 后 else .10) + r.uniform(-.04, .06))
     if not 后:
         s.cut((np.hypot((s.X - 45) / 8, (s.Y - 150) / 10) + .5 * s.nz(5, 5, 9) < 1) & (s.Z > 0))      # 破了一处
-        for d in (-1, 1): s.tube([点(d * 1.5, t) for t in np.linspace(.02, 1, 18)], 1.9, 1.7, 网线, 6, .10, .25)      # 两边的轮廓
+        for d in (-1, 1): s.tube([点(d * 1.5, t) for t in np.linspace(.02, 1, 18)], 1.9 if d < 0 else 1.5, 1.7 if d < 0 else 1.4, 网线, 6, .10, .25)      # 两边的轮廓，右边细一点
     return s
 def 绳扣():
     s = F(W, Hh, 8401); s.tube([(60, 0), (62, 40), (61.5, 78), (62, 104)], 4.6, 4.2, 绳, 20, .05, twist=4.2)      # 吊绳
@@ -54,7 +54,7 @@ def 网边(线=False):
     s = F(W, Hh, 8402); L = 笔.spline(边线, 1.); n = len(L); f = lambda t: L[int(np.clip(t, 0, 1) * (n - 1))]
     里 = 笔.spline([(63, 105), (70, 118), (80, 136), (86, 154), (91, 168)], 1.); g = lambda t: 里[int(np.clip(t, 0, 1) * (len(里) - 1))]
     格 = lambda a, t: tuple(np.array(f(t)) * a + np.array(g(t)) * (1 - a) + np.array([0, 3.5 * math.sin(math.pi * a) * t]))
-    for i in range(1, 15):
+    for i in (1, 3, 5, 7, 9, 11, 13, 14):      # 隔一根抽一根：和网兜叠着的地方原来糊成一条
         t = i / 15.
         for d in (1, -1):
             P = [格(a if d > 0 else 1 - a, t + .10 * a - .05) for a in np.linspace(0, 1, 7)]

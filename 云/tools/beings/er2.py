@@ -268,6 +268,12 @@ def eave():
         for y in range(l): d.line([(x+round(k*y/l), y), (x+round(k*y/l)+max(0, w-1-(y > l*.7)), y)], fill=C[c])
     for x in (3, 8, 12): d.point((x, 1), fill=C[4])
     a.save('../../art/characters/_新设计/正式/两个人的事/檐草.png')
+BUN2 = K.ramp(78, .050, [.47, .62, .76, .87, .94], 6)
+def white(a):
+    """包子提亮：原来和手一个颜色，掉在地上找不着。五个颜色只有包子在用，整条换掉"""
+    a = a.copy()
+    for o, n in zip(P3.BUN, BUN2): m = (a[..., :3] == [int(o[i:i+2], 16) for i in (1, 3, 5)]).all(2) & (a[..., 3] > 0); a[m, :3] = [int(n[i:i+2], 16) for i in (1, 3, 5)]
+    return a
 def baozi():
     """掉在地上那只：跟手里那只同一张画法，咬过一口"""
-    from PIL import Image; s = K.B({}, {}); bun(s, 40, 40, 1); a = np.array(s.tidy().im()); y, x = np.where(a[..., 3] > 0); Image.fromarray(a[y.min():y.max()+1, x.min():x.max()+1]).save('../../art/characters/_新设计/正式/两个人的事/包子.png'); print(x.max()-x.min()+1, y.max()-y.min()+1)
+    from PIL import Image; s = K.B({}, {}); bun(s, 40, 40, 1); a = np.array(s.tidy().im()); y, x = np.where(a[..., 3] > 0); Image.fromarray(white(a)[y.min():y.max()+1, x.min():x.max()+1]).save('../../art/characters/_新设计/正式/两个人的事/包子.png'); print(x.max()-x.min()+1, y.max()-y.min()+1)

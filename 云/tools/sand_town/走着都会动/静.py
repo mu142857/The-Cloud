@@ -50,7 +50,7 @@ for p, o in [(S / 'art/newlook/lianggou/踩上去会动/件.json', G)] + [(S / f
     for t in d['things']:
         if t['type'] != 'rooted': continue
         for g in t['bits']: X, Y = g['at'][0] + o[0], g['at'][1] + o[1]; w, h = g['cell'][2:]; 扎.append(dict(名=t['name'], 块=[(X, Y, X + w, Y + h, 2.4, float(g.get('blow', 规2['most'])), 0, '草', 0, 0, 1, 0)]))
-藤 = C / '云/art/sand_town/凉沟/前藤/前藤.json'; 藤 = 藤 if 藤.exists() else next(iter(sorted((C / '云/art/sand_town').rglob('前藤.json'))), None)
+藤 = C / '云/art/sand_town/吊桥藤_第2版/前藤.json'; 藤 = 藤 if 藤.exists() else C / '云/art/sand_town/凉沟/前藤/前藤.json'; 藤 = 藤 if 藤.exists() else next(iter(sorted((C / '云/art/sand_town').rglob('前藤.json'))), None)
 if 藤:
     d = 读(藤)
     for v in d['vines']: l = d['layers'][v['layer']]; sp = l['speed'][0]; 加('藤_' + v['name'], '吊着的', v['at'][0] + l['at'][0] + G[0], v['at'][1] + l['at'][1] + G[1], *v['cell'][2:], sp, G[0])

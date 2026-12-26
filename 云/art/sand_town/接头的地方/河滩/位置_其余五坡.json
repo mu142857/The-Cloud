@@ -1,0 +1,87 @@
+[
+ {
+  "layer": "接头_坡一",
+  "pic": "res://art/jing/新/接头/坡一.png",
+  "at": [
+   6824,
+   923
+  ],
+  "size": [
+   106,
+   34
+  ],
+  "over": [
+   "cliff",
+   1
+  ],
+  "look": "new"
+ },
+ {
+  "layer": "接头_坡二",
+  "pic": "res://art/jing/新/接头/坡二.png",
+  "at": [
+   7139,
+   927
+  ],
+  "size": [
+   84,
+   39
+  ],
+  "over": [
+   "cliff",
+   1
+  ],
+  "look": "new"
+ },
+ {
+  "layer": "接头_坡三",
+  "pic": "res://art/jing/新/接头/坡三.png",
+  "at": [
+   7343,
+   928
+  ],
+  "size": [
+   142,
+   49
+  ],
+  "over": [
+   "cliff",
+   1
+  ],
+  "look": "new"
+ },
+ {
+  "layer": "接头_坡四",
+  "pic": "res://art/jing/新/接头/坡四.png",
+  "at": [
+   7588,
+   932
+  ],
+  "size": [
+   95,
+   36
+  ],
+  "over": [
+   "cliff",
+   1
+  ],
+  "look": "new"
+ },
+ {
+  "layer": "接头_坡五",
+  "pic": "res://art/jing/新/接头/坡五.png",
+  "at": [
+   7851,
+   925
+  ],
+  "size": [
+   70,
+   31
+  ],
+  "over": [
+   "cliff",
+   1
+  ],
+  "look": "new"
+ }
+]

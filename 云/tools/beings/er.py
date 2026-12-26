@@ -186,6 +186,7 @@ def make(n):
     j, C = BASE(n); j = json.loads(json.dumps(j)); N = new(n); X = {k: v_.split() for k, v_ in ANI[n].items()}
     if n == 'ke': o, a = cao(); N.update(o); X.update(a)
     k0 = len(C); ix = {k: k0+i for i, k in enumerate(N)}; C = C+list(N.values())
+    if n in ('guo', 'xie'): C = [E2.white(q) for q in C]
     for a, F in X.items(): j['anims'][a] = dict(frames=[int(k) if k.isdigit() else ix[k] for k in F], loop=a in LOOP, note='两个人的事')
     if n == 'ke': j['anims']['bow']['bare'] = sorted({*j['anims']['idle_cao']['frames'], *j['anims']['walk_cao']['frames'], *ix.values()})      # 手里拿着草的时候飞碟来了：缩着也还拿着（resident.gd 的 _ducks()）
     if n in E2.BARE: j['anims']['bow']['bare'] = sorted({*(ix[k] for k in E2.BARE[n])})      # 手里没包子的、头上顶着草的，飞碟来了也照那样缩

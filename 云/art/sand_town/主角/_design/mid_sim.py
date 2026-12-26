@@ -19,6 +19,11 @@ def half_cup():
     """跟 6 一样高，两只手捧着碗：放碗、端碗，弯腰和蹲下中间那一格。碗底正中在 CUP_AT"""
     a, h = cup(CUP_AT); return lean(.20, 7, lambda f: gaze(f, 1), (.10, 0, 0), a, ph=.15, spread=.75, hands=h, nod=1, sq=(36, 39, 45, 47))
 CUP_AT = (63, 57)
+def rise():
+    """蹲到底往起站的头一格：近处那只手撑着膝盖把自己顶起来，远处那只往前带。帽子在蹲到底和弯腰的正中间，走开、起跳都垫它"""
+    def hands(o, w): glove(o, FIST, 56, 51, 1) if w else glove(o, PRESS, 43, 58)
+    arms = (((54, 55), (56, 58), (58, 54)), ((22, 55), (27, 65), (43, 61)))
+    return lean(.17, 11, lambda f: gaze(f, 1), (.08, 0, 0), arms, ph=.2, spread=.85, hands=hands, nod=1, hx=1, sq=(36, 39, 45, 47))
 def grab():
     """上头拉开、底下还合着：里头先画敞着的，外头盖上合着的大衣，中间留一个往下收的尖口"""
     MID = C0.MID; k = .2; inn = blank(); C0.flap(inn, .42, False, 0); C0.flap(inn, .42, True, 0); C0.vest(inn); _, _, c = parts()
@@ -45,6 +50,14 @@ def flinch(n):
     far = ((52, by-9), (bx+9, by-4), (bx+4, by-3)); near = ((22, by-5), (27, min(by+4, 64)), (bx-10, min(by, 63)))
     def hands(o, w): glove(o, CUP, bx+2, by-4, 1, True) if w else glove(o, CUP, bx-9, by-4)
     return low(0, [None, 23, 33][n], look_, (far, near), hands)
+def wipes():
+    """挨了一坨泥，坐在泥堆上抹脸：近处那只手从眼睛上抹到腮帮子，两格。跟吓一跳最矮那格（10）一样高"""
+    out = []
+    for hx_, hy_, kind in ((31, 46, PRESS), (40, 53, PRESS)):
+        far = ((52, 56), (66, 61), (61, 62)); near = ((14, 56), (18, 67), (hx_-3, hy_+4))
+        def hands(o, w, hx_=hx_, hy_=hy_, kind=kind): glove(o, CUP, 59, 61, 1, True) if w else glove(o, kind, hx_, hy_)
+        out.append(low(0, 33, lambda f: C0.closed(f), (far, near), hands))
+    return out
 def cells():
     fwd = lambda f: gaze(f, 1); low = lambda f: gaze(f, 1, 0)
     return [pose(wide, low_=1, far=(FIST, 55, 27, (56, 46), (60, 36)), near=(FIST, 16, 28, (22, 48), (17, 38))),
@@ -52,7 +65,7 @@ def cells():
             pose(low, low_=4, sl=.17, far=(FIST, 57, 48, (55, 47), (56, 50)), near=(FIST, 46, 52, (24, 52), (38, 56)), hx=2, hat=(.05, 0, 0)),
             pose(fwd, low_=2, sl=.26, far=(FIST, 56, 33, (56, 48), (58, 42)), near=(FIST, 46, 42, (27, 50), (40, 50)), hx=2, hat=(.05, 0, 0)),
             pose(lambda f: peek(f, 0), low_=2, sl=-.02, far=(FIST, 52, 29, (57, 47), (58, 38)), near=(FIST, 42, 38, (24, 48), (36, 46)), hx=-1, hat=(-.08, 0, 0)),
-            pose(fwd, low_=2, sl=.08, far=(FIST, 54, 33, (58, 47), (59, 41)), near=(FIST, 27, 48, (26, 45), (28, 47)), hx=1, hat=(-.05, 0, 0)), half(), grab(), *[flinch(n) for n in range(3)], half_cup()]
+            pose(fwd, low_=2, sl=.08, far=(FIST, 54, 33, (58, 47), (59, 41)), near=(FIST, 27, 48, (26, 45), (28, 47)), hx=1, hat=(-.05, 0, 0)), half(), grab(), *[flinch(n) for n in range(3)], half_cup(), rise()]
 if __name__ == "__main__":
     from PIL import Image
     L = cells(); Z = 5; o = Image.new("RGB", (6*62*Z, 66*Z*2), (150, 112, 92))

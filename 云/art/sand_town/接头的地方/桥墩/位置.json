@@ -1,0 +1,70 @@
+[
+ {
+  "layer": "接头_桥墩一",
+  "pic": "res://art/jing/新/接头/桥墩一.png",
+  "at": [
+   7232,
+   947
+  ],
+  "size": [
+   100,
+   21
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new"
+ },
+ {
+  "layer": "接头_桥墩二",
+  "pic": "res://art/jing/新/接头/桥墩二.png",
+  "at": [
+   7723,
+   944
+  ],
+  "size": [
+   114,
+   15
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new"
+ },
+ {
+  "layer": "接头_桥墩三",
+  "pic": "res://art/jing/新/接头/桥墩三.png",
+  "at": [
+   8233,
+   933
+  ],
+  "size": [
+   176,
+   27
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new"
+ },
+ {
+  "layer": "接头_石墙底",
+  "pic": "res://art/jing/新/接头/石墙底.png",
+  "at": [
+   8635,
+   950
+  ],
+  "size": [
+   149,
+   16
+  ],
+  "over": [
+   "main",
+   1
+  ],
+  "look": "new"
+ }
+]

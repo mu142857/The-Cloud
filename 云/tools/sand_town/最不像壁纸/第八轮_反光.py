@@ -6,12 +6,21 @@ import sys, json; from pathlib import Path; sys.dont_write_bytecode = True
 import numpy as np; from PIL import Image
 级 = np.array([(0, 0, 0), (26, 18, 10), (46, 34, 19), (66, 49, 27), (86, 64, 35), (128, 98, 56), (176, 142, 88)], np.uint8); 格数 = 8
 墙框, 水框 = (2076, -1248, 236, 66), (2008, -1112, 196, 34)
-def 墙上():      # 一片斜着拉长的亮斑，里头是水纹一样的亮筋；离盘子越远越散
-    x, y, w, h = 墙框; Y, X = np.mgrid[y:y + h, x:x + w].astype(float); 帧 = []
+def 墙上():      # 一条条分开的亮斑，像水光映在墙上：缝里露出原来的墙，离盘子越远越短越稀，四边参差着淡掉（sand-light 看过第一版提的）
+    x, y, w, h = 墙框; Y, X = np.mgrid[y:y + h, x:x + w].astype(float); g = np.random.default_rng(8812); 条 = []
+    for 行 in range(9):
+        t = -.12 + g.uniform(0, .14)
+        while t < 1:
+            长 = (30 - 17 * t) * g.uniform(.6, 1.25); 高 = (行 - 4) * (4.3 - 1.0 * t) + g.uniform(-1.1, 1.1); 心 = 1.05 - abs(行 - 4) / 4.6 - .40 * t
+            if t > 0 and g.random() < .62 + .6 * 心: 条.append((2098 + 176 * t, 高, 长, max(1.2, (2.6 - 1.0 * t) * g.uniform(.75, 1.15)), 心, g.uniform(0, 6.283), g.uniform(-.10, .10)))
+            t += (长 + g.uniform(3, 9) + 9 * t) / 176
+    帧 = []
     for f in range(格数):
-        p = 2 * np.pi * f / 格数; u = (X - 2192) / 108; 脊 = -1216 - 9 * u + 2.2 * np.sin(u * 5 + 1) ; v = (Y - 脊) / (17 - 5 * u)
-        毛 = .10 * np.sin(X * .19 + Y * .5) + .07 * np.sin(X * .43 - Y * .31 + 2); r = np.sqrt(u ** 2 + v ** 2) + 毛; L = np.zeros(X.shape, int); L[r < 1.] = 1; L[r < .72] = 2
-        筋 = np.sin(v * 5.2 + 1.5 * np.sin(u * 6.3 + p) + 2.2 * u) + .55 * np.sin(u * 17 + v * 3 - p + 1.3 * np.sin(v * 3 + p)); L[(r < .92) & (筋 > .95)] += 1; L[(r < .74) & (筋 > 1.22)] += 1
+        p = 2 * np.pi * f / 格数; L = np.zeros(X.shape, int)
+        for cx, 高, 长, 厚, 心, 相, 歪 in 条:
+            s = np.sin(p + 相); 半 = 长 / 2 * (.82 + .26 * s); dx = X - cx - 2.2 * np.sin(p + 相 + 1.1); u = dx / 半; u0 = (X - 2192) / 108; 脊 = -1216 - 9 * u0 + 高 + 歪 * dx + 1.5 * np.sin(dx * .17 + 相 + .6 * s) ; r = np.abs(u) ** 2.2 + ((Y - 脊) / 厚) ** 2 + .22 * np.sin(X * .9 + 相)
+            级_ = 1 + (心 > .14) + (心 > .42); L = np.maximum(L, np.where(r < 1, 级_, 0))
+            if 心 > .56: L = np.maximum(L, np.where((np.abs(u + .1) < .55) & (np.abs(Y - 脊) < .6), 4 + (心 > .82 and s > -.2), 0))
         帧.append(L)
     return 帧
 def 水路():      # 碎光：近盘子的长而密，越往右下越短越稀

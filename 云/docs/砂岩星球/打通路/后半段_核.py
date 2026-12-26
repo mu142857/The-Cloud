@@ -24,7 +24,7 @@ OK = {
 }
 NEW = {
  "飞碟": ("趁飞碟打呼，掏它的窝", t({M: M_.S3 + "客栈顶左"}, 35, "灯", lambda s: day(s) >= 3 and s.big >= 3, give="布 陶片", want=1.1)),
- "数罐子": ("脚边放一只真罐子，让飞碟敲", t(M_.K + "糖铺梯脚", 30, "灯", lambda s: day(s) >= 3 and s.big >= 3 and s.part in (D, P) and "罐子" in s.bag, want=1.)),
+ "数罐子": ("脚边放一只真罐子，让飞碟敲", t(M_.K + "糖铺梯脚", 30, "灯", lambda s: day(s) >= 4 and s.big >= 3 and s.part in (D, P) and "罐子" in s.bag, want=1.)),
  "湿菜": ("一捆湿菜，送到面铺", t({M: "sand_lg_kou/菜台一左", P: "sand_lg_yao/姥姥家门口"}, 0, "戏", lambda s: day(s) >= 4 and {"pump_gone", "ear_gone"} <= s.have, want=1.1)),
 }
 old = M_.act
