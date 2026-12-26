@@ -195,7 +195,6 @@ const DIMMED := Color(0.42, 0.42, 0.46)  # 结算时包暗到这个程度
 # ---------------------------------------------------------------- 状态
 var mode := "idle"            # enter 拉开进来 / play / settle 收场 / result / leave 拉上回去
 var law: Node                 # 街上的事都问它
-var resident_face := []
 var owner_id := ""            # economy.json 里的谁
 var _eye_near := EYE_NEAR     # 新画面的摊主眼睛、脖子可以在别处（_dress）
 var _eye_far := EYE_FAR
@@ -1788,33 +1787,24 @@ func _draw_portrait() -> void:
 		var lx: float = [22.0, 118.0, 330.0, 448.0][k]
 		var ly: float = [4.0, 7.0, 5.0, 2.0][k]
 		_spr_frame("portrait_lamp", int(_t * 1.4 + k * 0.7) % 2, 28, o + Vector2(lx, ly), strings)
-	if not resident_face.is_empty():
-		var src: Rect2 = resident_face[1]
-		var anchor: Vector2 = resident_face[2]
-		var col := mini(int(resident_face[3])-1,int(_t*4.0)%3)
-		src.position.x = src.size.x*col
-		var k := minf(2.0,68.0/maxf(1.0,anchor.y))
-		var dest := Rect2((o+Vector2(234,72)-anchor*k).round(),(src.size*k).round())
-		_cv.draw_texture_rect_region(resident_face[0],dest,src,tone)
-	else:
-		# 摊主：呼吸 0 1 2 2 1 0，头比肩膀慢半拍；肩膀抬几个像素，头跟着抬
-		var beat := int(_t / 0.22)
-		var breath: int = [0, 0, 1, 2, 2, 2, 1, 0][beat % 8]
-		var nod: int = [0, 0, 0, 1, 2, 2, 2, 1][beat % 8]
-		var bo := o + Vector2(161, 0) + _body_at.round() * 0.5
-		var arms := bo + Vector2(0, -0.5 * breath)
-		_spr_cut("portrait_body", breath, bo, tone)
-		_spr_cut("portrait_basket", int(_pose[1]), arms, tone)
-		# 头：单独的一层，自己歪、自己探；说话张大嘴时跟着点一下
-		var ex := _expr()
-		var jw := _jaw()
-		var row := clampi(roundi(_tilt), 0, TILT.size() - 1)
-		var ho := bo + Vector2(_head_at.round()) * 0.5 + Vector2(0, -0.5 * nod + (0.5 if jw == 3 else 0.0))
-		if _eye_near.is_finite(): _eye(ho, _turn(_eye_near, row) + EYE_SHIFT[ex], 0, 40, 7, Vector2(5, 2))
-		if _eye_far.is_finite(): _eye(ho, _turn(_eye_far, row) + EYE_SHIFT[ex], 20, 48, 6, Vector2(4, 2))
-		_spr_cell("portrait_head", ex, row, ho, tone)
-		_spr_cell("portrait_jaw", jw, row, ho + EYE_SHIFT[ex] * 0.5, tone)
-		_spr_cut("portrait_arm", 0 if _reach != "" else int(_pose[0]), arms, tone)       # 空着的手在最前面：要拢耳朵、捋胡子
+	# 摊主：呼吸 0 1 2 2 1 0，头比肩膀慢半拍；肩膀抬几个像素，头跟着抬
+	var beat := int(_t / 0.22)
+	var breath: int = [0, 0, 1, 2, 2, 2, 1, 0][beat % 8]
+	var nod: int = [0, 0, 0, 1, 2, 2, 2, 1][beat % 8]
+	var bo := o + Vector2(161, 0) + _body_at.round() * 0.5
+	var arms := bo + Vector2(0, -0.5 * breath)
+	_spr_cut("portrait_body", breath, bo, tone)
+	_spr_cut("portrait_basket", int(_pose[1]), arms, tone)
+	# 头：单独的一层，自己歪、自己探；说话张大嘴时跟着点一下
+	var ex := _expr()
+	var jw := _jaw()
+	var row := clampi(roundi(_tilt), 0, TILT.size() - 1)
+	var ho := bo + Vector2(_head_at.round()) * 0.5 + Vector2(0, -0.5 * nod + (0.5 if jw == 3 else 0.0))
+	if _eye_near.is_finite(): _eye(ho, _turn(_eye_near, row) + EYE_SHIFT[ex], 0, 40, 7, Vector2(5, 2))
+	if _eye_far.is_finite(): _eye(ho, _turn(_eye_far, row) + EYE_SHIFT[ex], 20, 48, 6, Vector2(4, 2))
+	_spr_cell("portrait_head", ex, row, ho, tone)
+	_spr_cell("portrait_jaw", jw, row, ho + EYE_SHIFT[ex] * 0.5, tone)
+	_spr_cut("portrait_arm", 0 if _reach != "" else int(_pose[0]), arms, tone)       # 空着的手在最前面：要拢耳朵、捋胡子
 	_spr("frame_top", o)
 	_draw_say()
 	# 名牌

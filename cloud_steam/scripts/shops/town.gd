@@ -61,10 +61,6 @@ var playing := false
 var phase := 0.0
 var confirm := false
 var icons := {}
-var portrait: Texture2D
-var face_rect := Rect2()
-var face_at := Vector2()
-var face_cols := 1
 var font := PIXEL.font()
 
 # Jam 版的说话顺序。话框只管说话，选项另起一列。
@@ -136,9 +132,8 @@ func select_action() -> void:
 				return
 			var owner := pid
 			var pos := npc.position
-			var look := [portrait,face_rect,face_at,face_cols]
 			close()
-			law.steal_from_counter(owner,pos,look)
+			law.steal_from_counter(owner,pos)
 		_:
 			row = 0
 			selling = false
@@ -246,15 +241,6 @@ func open(n: Node2D) -> bool:
 	main.prompt.hide()
 	say([note])
 	note = ""
-	if pid not in ["gangpo","manyi","zhengyi"]:
-		queue_redraw()
-		return true
-	var path := "res://art/patrol/%s/%s" % [n.spec.who,n.spec.who]
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path+".json"))
-	portrait = load(path+".png")
-	face_rect = Rect2(0,0,info.frame[0],info.frame[1])
-	face_at = Vector2(info.anchor[0],info.anchor[1])
-	face_cols = int(info.cols)
 	queue_redraw()
 	return true
 
@@ -269,7 +255,6 @@ func close() -> void:
 	pid = ""
 	npc = null
 	playing = false
-	portrait = null
 	handoff = Callable()
 	queue_redraw()
 

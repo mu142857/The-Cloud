@@ -71,6 +71,10 @@ func try_theft(owner: String) -> void:
 	press(KEY_ENTER)
 	check(law.game!=null and law.game.owner_id==owner and not get_tree().paused,"theft opens real inventory "+owner)
 	if not law.game: return
+	var g: Control = law.game
+	for part: String in g.BUST:
+		var tex: Texture2D = g._tex.get(part)
+		check(tex!=null and tex.resource_path==g.NEW+owner+"/"+part+".png","portrait "+owner+" "+part)
 	for i in 150:
 		await get_tree().physics_frame
 		if law.game==null or law.game.mode=="play": break

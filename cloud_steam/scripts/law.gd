@@ -1245,12 +1245,12 @@ func _leave_stall() -> void:
 	main.busy = false
 
 ## 拉链把眼前这幅画面拉开，底下就是他的包
-func steal_from_counter(owner: String, at: Vector2, face: Array) -> void:
+func steal_from_counter(owner: String, at: Vector2) -> void:
 	if main.busy or carrying or game or talk or eco.steal_list(owner).is_empty(): return
 	main.busy = true
 	main.player.frozen = true
 	main.player.facing = 1 if at.x>main.player.position.x else -1
-	at_stall = {"owner":owner,"at":at.x,"bag":at,"stand":main.player.position.x,"resident_face":face}
+	at_stall = {"owner":owner,"at":at.x,"bag":at,"stand":main.player.position.x}
 	edge = 0.75
 	cue = "plain"
 	_start_steal()
@@ -1261,7 +1261,6 @@ func _start_steal() -> void:
 	game = STEAL.new()
 	game.law = self
 	game.owner_id = at_stall.owner
-	game.resident_face = at_stall.get("resident_face",[])
 	game.first_attn = edge
 	game.cue = cue
 	if is_instance_valid(pickings): game.rule = pickings.bag(game.owner_id)
