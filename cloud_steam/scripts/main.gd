@@ -575,7 +575,7 @@ func _process(dt: float) -> void:
 		cam_pos = cam_pos.lerp(target, 1.0 - exp(-elapsed / CAM_SMOOTH))
 	_apply_cam(dt)
 	_update_prompt()
-	if busy or player.sim_on or player.locked or player.stun > 0.0: return
+	if busy or player.sim_on or player.locked or player.stun > 0.0 or Engine.get_physics_frames()<=player.consumed_until: return
 	if Input.is_action_just_pressed("lang"):
 		lang = (lang + 1) % 3
 	if player.hands: return                                # 拉着大衣看包，E 是放下

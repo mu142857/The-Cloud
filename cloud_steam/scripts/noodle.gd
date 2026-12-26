@@ -168,9 +168,9 @@ func _let(n: Node2D) -> void:
 	n.led = {}
 	n._next(n.IDLE)
 
-func _free() -> bool:
+func _free(at_counter := false) -> bool:
 	var p: CharacterBody2D = main.player
-	return not main.busy and _busy <= 0.0 and p.state == "ground" and not p.locked and not p.frozen and not p.carried and p.stun <= 0.0 and p.look.can_hide() and p.look.hide_state() == p.look.FREE
+	return (at_counter or not main.busy and not p.frozen) and _busy <= 0.0 and p.state == "ground" and not p.locked and not p.carried and p.stun <= 0.0 and p.look.can_hide() and p.look.hide_state() == p.look.FREE
 
 ## 脚边没有别的要按 E 的
 func _alone() -> bool:
@@ -237,8 +237,8 @@ func _press(a: String) -> void:
 		"ration": _ration(_beside(DRUMMER, 34.0))
 		"wave": _wave()
 
-func can_order(cook: Node2D) -> bool:
-	return _slept() and _free() and not holding() and _beside(COOK,44.0)==cook
+func can_order(cook: Node2D, at_counter := false) -> bool:
+	return _slept() and _free(at_counter) and not holding() and _beside(COOK,44.0)==cook
 
 func serve_order(cook: Node2D) -> void:
 	_serve(cook,0.9)

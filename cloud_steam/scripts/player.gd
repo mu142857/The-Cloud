@@ -106,7 +106,13 @@ func held(a: String) -> bool:
 	if locked or frozen or hands or stun > 0.0: return false
 	return _held(a)
 
+var consumed_until := -1
+
+func consume_interaction() -> void:
+	consumed_until = Engine.get_physics_frames()+1
+
 func tapped(a: String) -> bool:
+	if Engine.get_physics_frames()<=consumed_until: return false
 	if locked or frozen or hands or stun > 0.0: return false
 	return _tapped(a)
 

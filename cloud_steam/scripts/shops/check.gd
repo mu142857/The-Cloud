@@ -29,21 +29,28 @@ func visit(person: String) -> bool:
 		if target!=c.node:
 			print("SHOP near ",person," at ",main.player.position," vs ",c.node.position," status ",main.player.state," chosen ",target)
 			return false
+		var clock: float = main.clock
+		var tick: float = main.player.look._t
 		press(KEY_F)
-		await get_tree().process_frame
+		for frame in 4: await get_tree().process_frame
+		check(not get_tree().paused and main.clock>clock and main.player.look._t>tick and main.busy and main.player.frozen,"live dialogue "+person)
 		check(shop.mode=="speech" and shop.page==0 and not main.hint.visible,"speech before menu "+person)
 		press(KEY_SPACE)
 		check(shop.mode=="speech" and shop.letters>=shop.words.length(),"reveal "+person)
 		press(KEY_SPACE)
 		check(shop.mode=="choice" and shop.choice==0,"choice "+person)
+		var first: Rect2 = shop.action_rect(0)
+		var second: Rect2 = shop.action_rect(1)
+		check(first.position.x==second.position.x and first.end.y<=second.position.y,"vertical choices "+person)
 		press(KEY_SPACE)
 		check(shop.page==0 and shop.lines==shop.CHAT[shop.pid],"chat "+person)
 		for i in shop.lines.size()*2: press(KEY_SPACE)
 		check(shop.mode=="choice","back from chat "+person)
-		press(KEY_RIGHT)
+		press(KEY_DOWN)
 		press(KEY_SPACE)
-		await get_tree().process_frame
-		return shop.pid!="" and get_tree().paused and shop.mode=="shop"
+		clock = main.clock
+		for frame in 4: await get_tree().process_frame
+		return shop.pid!="" and not get_tree().paused and main.busy and main.clock>clock and shop.mode=="shop"
 	return false
 
 func run(panel: Node) -> void:
@@ -60,9 +67,9 @@ func run(panel: Node) -> void:
 	check(l.deposit(1000).ok,"deposit")
 	check(await visit("缸婆"),"find granny")
 	if shop.pid=="gangpo":
-		press(KEY_DOWN)
-		check(shop.row==1,"keyboard navigation")
-		press(KEY_UP)
+		press(KEY_RIGHT)
+		check(shop.row==1 and not shop.selling,"keyboard navigation")
+		press(KEY_LEFT)
 		press(KEY_SPACE)
 		press(KEY_ESCAPE)
 		check(not shop.confirm and l.money()==1000,"cancel")
@@ -70,14 +77,15 @@ func run(panel: Node) -> void:
 		check(l.money()==1000 and shop.confirm,"confirm before payment")
 		press(KEY_SPACE)
 		check(l.money()==700 and l.clean("jar")==1 and l.price("manyi","jar")==270,"price war")
-		press(KEY_RIGHT)
+		press(KEY_DOWN)
+		check(shop.selling and shop.row==0,"sell row")
 		press(KEY_SPACE)
 		press(KEY_SPACE)
 		check(l.money()==940 and l.clean("jar")==0 and e.has("gangpo").stock.jar==1,"80 percent")
 		press(KEY_ESCAPE)
 		check(shop.mode=="choice","leave trade")
 		press(KEY_ESCAPE)
-	check(not get_tree().paused,"close")
+	check(not get_tree().paused and not m.busy and not m.player.frozen,"close")
 	check(await visit("豆子"),"find kid")
 	if shop.pid=="catch":
 		press(KEY_SPACE)
@@ -154,9 +162,10 @@ func run(panel: Node) -> void:
 		click.pressed = true
 		get_viewport().push_input(click,true)
 		check(shop.mode=="shop","mouse select")
-		shop.row = 1
-		press(KEY_ENTER)
-		press(KEY_ENTER)
+		click.position = shop.slot_rect(1,false).get_center()
+		get_viewport().push_input(click,true)
+		check(shop.row==1 and shop.confirm and l.money()==400,"click slot confirms first")
+		get_viewport().push_input(click,true)
 		check(l.money()==200 and m.memory.noodle.has("sec"),"takeaway")
 		if shop.pid!="": shop.close()
 		m.area.get_node("一碗热面").mem.erase("sec")

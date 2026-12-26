@@ -36,13 +36,18 @@ const POSTCARD := [
 	"他当上市长了。"]
 const PRICES := [15999,3500,3300,3200]
 const BARGAIN := ["统一售价，谢绝还价。","三千？您能坐到我死！三千五。","三千三！就当我今天没开张。","三千二！因为马上到月底了……"]
-const ERR := {"poor":"钱不够。豆子接陶片的游戏不收钱。","empty":"卖完啦。明早再来。","broke":"今天能收的都收了，明天再来吧。","owned":"这件已经装上了。","no_goods":"只收普通陶器，礼物和赃物请自己留着。","bag_full":"大衣装不下，钱和货都没动。"}
-const DARK := Color("191c20",0.94)
+const ERR := {"poor":"钱不够。豆子接陶片的游戏不收钱。","empty":"卖完啦。明早再来。","broke":"今天能收的都收了，明天再来吧。","owned":"这件已经装上了。","no_goods":"只收普通陶器，礼物和赃物不收。","bag_full":"大衣装不下，钱和货都没动。"}
+# 与 Jam 的 story_dialogue.choose_line 和 level_forest._build_bag 共用字库、色值和像素间距。
+const DARK := Color(0.02,0.05,0.04,0.85)
 const PANEL := Color("354039")
-const LIGHT := Color("ffe9bc")
-const GOLD := Color("ffbd69")
-const MUTED := Color("deb394")
-const JADE := Color("a2d6ac")
+const LIGHT := Color("dfe8e2")
+const GOLD := Color("e8b860")
+const MUTED := Color("8fa69a")
+const ACCENT := Color("c48fb4")
+const EDGE := Color("4d6659")
+const MARK := "▸"
+const BACK := Rect2(383,65,19,19)
+var mouse_anchor := Vector2.INF
 var main: Node
 var ledger: LEDGER
 var npc: Node2D
@@ -62,7 +67,7 @@ var face_at := Vector2()
 var face_cols := 1
 var font := PIXEL.font()
 
-# Jam 版的说话顺序。话框只管说话，底栏只在选行动时出现。
+# Jam 版的说话顺序。话框只管说话，选项另起一列。
 const CHAT := {
 	"gangpo":["主角　满姨说你的罐子太重。","我家老头走的时候，带走了两床被子。","罐子一个都没带。","主角　背不动？","嗯。我特意烧的。"],
 	"manyi":["主角　你俩天天打价格战，不亏吗？","上个月缸婆烧坏一窑，赔了不少。","主角　那你赚了？","我买下来了。","主角　为什么？","……你到底买不买罐子？"],
@@ -78,13 +83,12 @@ var choice := 0
 var letters := 0.0
 var words := ""
 var mine := false
-var remembered := [false,false]
 var handoff := Callable()
 
 # 老的 E 递罐和端面仍播原动作，先由店主说出交易条件。
 func offer_handoff(person: Node2D, question: String, deliver: Callable) -> void:
-	if pid!="" or get_tree().paused or not is_instance_valid(person): return
-	open(person)
+	if not is_instance_valid(person): return
+	if not open(person): return
 	handoff = deliver
 	say([question])
 
@@ -112,6 +116,7 @@ func start_line(i: int) -> void:
 
 func select_action() -> void:
 	var options := actions()
+	main.people.law.sfx("choice_ring",1.0,-4.0)
 	match options[choice]:
 		"离开","算了": close()
 		"成交":
@@ -132,7 +137,7 @@ func select_action() -> void:
 		_:
 			row = 0
 			selling = false
-			note = BARGAIN[rank_at_gate()] if pid=="gate" else ""
+			note = ""
 			mode = "shop"
 
 func handle_conversation(key: Key, accept: bool, back: bool) -> void:
@@ -151,13 +156,12 @@ func handle_conversation(key: Key, accept: bool, back: bool) -> void:
 	if back: close()
 	elif accept: select_action()
 	elif key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W,KEY_RIGHT,KEY_DOWN,KEY_D,KEY_S]:
-		choice = posmod(choice+(-1 if key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W] else 1),actions().size())
+		focus_action(posmod(choice+(-1 if key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W] else 1),actions().size()))
 
 func setup(host: Node) -> void:
 	main = host
 	ledger = LEDGER.new(host.eco)
 	name = "镇上买卖"
-	process_mode = Node.PROCESS_MODE_ALWAYS
 	z_index = 100
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	main.ui.add_child(self)
@@ -193,15 +197,24 @@ func _process(dt: float) -> void:
 		if target==null and npc==null and not visible: return
 		visible = target!=null
 		npc = target
+	elif not is_instance_valid(npc) or npc.is_queued_for_deletion():
+		close()
+		return
 	elif mode=="speech":
 		letters = minf(words.length(),letters+dt*21.0)
 	elif playing:
 		phase = fposmod(phase+dt*0.76,1.0)
-	else: return
 	queue_redraw()
 
-func open(n: Node2D) -> void:
-	if n==null or pid!="" or get_tree().paused: return
+func open(n: Node2D) -> bool:
+	if n==null or pid!="" or get_tree().paused or main.busy or main.player.frozen: return false
+	# 和摊位交互一样只收走角色输入，物理、居民、镜头和待机动画都继续。
+	main.busy = true
+	main.player.frozen = true
+	main.player.velocity.x = 0
+	main.player.buffer_t = 0.0
+	main.player.wind = 0.0
+	mouse_anchor = get_viewport().get_mouse_position()
 	npc = n
 	visible = true
 	pid = OWNERS[n.spec.name]
@@ -216,27 +229,28 @@ func open(n: Node2D) -> void:
 		note = "她那罐子也值三百？我只收二百七。"
 	if pid=="gate": note = "不查证件。逃犯也放心坐！您是来办卡的吧？"
 	choice = 0
-	remembered = [main.hint.visible,main.prompt.visible]
 	main.hint.hide()
 	main.prompt.hide()
 	say([note])
 	note = ""
 	if pid not in ["gangpo","manyi","zhengyi"]:
-		get_tree().paused = true
 		queue_redraw()
-		return
+		return true
 	var path := "res://art/patrol/%s/%s" % [n.spec.who,n.spec.who]
 	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path+".json"))
 	portrait = load(path+".png")
 	face_rect = Rect2(0,0,info.frame[0],info.frame[1])
 	face_at = Vector2(info.anchor[0],info.anchor[1])
 	face_cols = int(info.cols)
-	get_tree().paused = true
 	queue_redraw()
+	return true
 
 func close() -> void:
-	main.hint.visible = remembered[0]
-	main.prompt.visible = remembered[1]
+	if pid=="": return
+	main.busy = false
+	main.player.frozen = false
+	# X 关菜单、空格离开、E 交货不能在下个物理帧又变身、起跳、触发交货。
+	main.player.consume_interaction()
 	mode = ""
 	page = -1
 	pid = ""
@@ -244,11 +258,10 @@ func close() -> void:
 	playing = false
 	portrait = null
 	handoff = Callable()
-	get_tree().paused = false
 	queue_redraw()
 
 func _exit_tree() -> void:
-	if pid!="": get_tree().paused = false
+	if pid!="" and is_instance_valid(main.player): close()
 
 func rank_at_gate() -> int:
 	return clampi(int(ledger.book().get("sand_forest_deal",0)),0,3)
@@ -270,25 +283,53 @@ func menu() -> Array:
 		"gate": return [["return","往返票",2999,"commute_card"],["life","单线终身票",PRICES[rank_at_gate()],"commute_card"],["haggle","砍价",0,"coin"]]
 	return []
 
+func focus_action(i: int) -> void:
+	if choice==i: return
+	choice = i
+	main.people.law.sfx("ui_click",1.35,-8.0)
+	queue_redraw()
+
+func focus_goods(i: int, sell: bool) -> void:
+	if row==i and selling==sell: return
+	confirm = false
+	note = ""
+	row = i
+	selling = sell
+	main.people.law.sfx("ui_click",1.35,-8.0)
+	queue_redraw()
+
+func point_at(at: Vector2, click: bool) -> void:
+	if mode=="speech" or playing:
+		if click: key_down(KEY_SPACE)
+	elif mode=="choice":
+		for i in actions().size():
+			if not action_rect(i).has_point(at): continue
+			focus_action(i)
+			if click: select_action()
+			return
+	elif mode=="shop":
+		if click and BACK.has_point(at):
+			key_down(KEY_ESCAPE)
+			return
+		# 点了确认之后，不让鼠标晃动把订单换成另一件。
+		if confirm and not click: return
+		for side in (2 if pid in LEDGER.OTHER else 1):
+			for i in menu().size():
+				if not slot_rect(i,side==1).has_point(at): continue
+				focus_goods(i,side==1)
+				if click: key_down(KEY_SPACE)
+				return
+
 func _input(event: InputEvent) -> void:
+	if pid!="" and event is InputEventMouseMotion:
+		if mouse_anchor.distance_to(event.position)>3.0:
+			mouse_anchor = Vector2.INF
+			point_at(event.position,false)
+		return
 	if pid!="" and event is InputEventMouseButton and event.pressed:
-		var at: Vector2 = event.position
+		mouse_anchor = event.position
 		if event.button_index==MOUSE_BUTTON_RIGHT: key_down(KEY_ESCAPE)
-		elif event.button_index==MOUSE_BUTTON_LEFT:
-			if mode=="speech" or playing: key_down(KEY_SPACE)
-			elif mode=="choice" and at.y>=204 and at.y<244:
-				for i in actions().size():
-					if action_rect(i).has_point(at):
-						choice = i
-						select_action()
-						break
-			elif mode=="shop":
-				if pid in LEDGER.OTHER and Rect2(30,90,224,24).has_point(at): key_down(KEY_LEFT)
-				elif at.x>=30 and at.x<254 and at.y>=117 and at.y<117+menu().size()*29:
-					var selected := floori((at.y-117)/29.0)
-					if row!=selected: confirm = false
-					row = selected
-					key_down(KEY_SPACE)
+		elif event.button_index==MOUSE_BUTTON_LEFT: point_at(event.position,true)
 		get_viewport().set_input_as_handled()
 		queue_redraw()
 		return
@@ -299,7 +340,9 @@ func _input(event: InputEvent) -> void:
 		var target := nearby()
 		if target==null: return
 		open(target)
-	else: key_down(key)
+	else:
+		mouse_anchor = get_viewport().get_mouse_position()
+		key_down(key)
 	get_viewport().set_input_as_handled()
 	queue_redraw()
 
@@ -320,21 +363,19 @@ func key_down(key: Key) -> void:
 	if playing:
 		if accept: _catch()
 		return
-	if key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D] and pid in LEDGER.OTHER:
-		selling = not selling
-		confirm = false
-		note = ""
-	elif key in [KEY_UP,KEY_DOWN,KEY_W,KEY_S]:
-		row = posmod(row+(-1 if key in [KEY_UP,KEY_W] else 1),menu().size())
-		confirm = false
-		note = ""
+	if key in [KEY_UP,KEY_DOWN,KEY_W,KEY_S] and pid in LEDGER.OTHER:
+		focus_goods(row,not selling)
+	elif key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_UP,KEY_DOWN,KEY_W,KEY_S]:
+		var step := -1 if key in [KEY_LEFT,KEY_A,KEY_UP,KEY_W] else 1
+		focus_goods(posmod(row+step,menu().size()),selling)
 	elif accept:
 		var item: Array = menu()[row]
-		if pid in LEDGER.OTHER and not selling and not main.eco.has(pid).stock.has(item[0]):
-			note = ERR.empty
+		var blocked := unavailable(item)
+		if blocked!="":
+			note = blocked
 		elif pid!="gate" and item[2]>0 and not confirm:
 			confirm = true
-			note = "再按一次确认%s　%s 元" % ["卖出" if selling else "下注" if pid=="bet" else "支付",item[2]]
+			note = "%s %d 元%s%s？" % ["收取" if selling else "花",item[2],"卖出" if selling else "，" if pid=="bet" else "买下",item[1]]
 		else:
 			confirm = false
 			_choose(item[0])
@@ -363,7 +404,7 @@ func _choose(id: String) -> void:
 		if not main.eco.has(pid).stock.has("noodles"):
 			note = ERR.empty
 			return
-		if id=="take" and (kitchen==null or not kitchen.can_order(npc)):
+		if id=="take" and (kitchen==null or not kitchen.can_order(npc,true)):
 			note = "先在客栈睡一晚，再空着手来端面。"
 			return
 		if id=="meal" and ledger.book().get("fed",false):
@@ -406,32 +447,108 @@ func label(s: String, x: int, y: int, color: Color, limit: int, align := HORIZON
 		s = s.left(cut)+"…"
 	draw_string(font,Vector2(x,y),s,align,limit,14,color)
 
-func icon(id: String, x: int, y: int) -> void:
+func icon(id: String, x: int, y: int, size := 20, tint := Color.WHITE) -> void:
 	var tex: Texture2D = icons[id]
-	var k := maxi(1,floori(24.0/maxf(tex.get_width(),tex.get_height())))
-	var size := tex.get_size()*k
-	draw_texture_rect(tex,Rect2((Vector2(x,y)-size*0.5).round(),size),false)
+	var k := maxi(1,floori(float(size)/maxf(tex.get_width(),tex.get_height())))
+	var extent := tex.get_size()*k
+	draw_texture_rect(tex,Rect2((Vector2(x,y)-extent*0.5).round(),extent),false,tint)
 
-func details(id: String) -> Array:
+func unavailable(item: Array) -> String:
+	var id: String = item[0]
 	if pid in LEDGER.OTHER:
-		var other: String = LEDGER.OTHER[pid]
-		var shop: String = "满姨" if other=="manyi" else "缸婆"
-		var stock := int(main.eco.has(pid).stock.get(id,0))
-		return ["店里 %d 件　可卖 %d 件" % [stock,ledger.clean(id)],
-			"本店标价　%d 元" % ledger.price(pid,id),
-			"八折回收　%d 元" % ledger.offer(pid,id),
-			"对面%s　%d 元" % [shop,ledger.price(other,id)]]
-	match id:
-		"meal": return ["一碗热面","下次接陶片时","接取范围加宽。","吃饱后不能叠加。"]
-		"take": return ["端去鼓楼给咚伯。","住过客栈才能端走。","慢走，跑快会洒。","凉了能回来热。"]
-		"lining","glove": return ["大衣多两个口袋" if id=="lining" else "接陶片的范围加宽","买下自动穿戴。","","已装备" if ledger.book().get(id,false) else "限购一件"]
-		"heads","tails": return ["每次押 50 元","两面各有一半机会","猜对连本拿回 100","猜错扣掉本金。"]
-		"catch": return ["空格接住陶片","接住赚一串陶片","没接住不扣钱","可重复游玩"]
-		_: return ["砂岩星　往返　森林星","出发站与接收站分开","终身票仅限这条线","筹备中　只询价"]
+		if selling and ledger.clean(id)<1: return ERR.no_goods
+		if not selling and int(main.eco.has(pid).stock.get(id,0))<1: return ERR.empty
+	if pid=="zhengyi" and int(main.eco.has(pid).stock.get("noodles",0))<1: return ERR.empty
+	if pid=="kit" and ledger.book().get(id,false): return ERR.owned
+	return ""
 
 func action_rect(i: int) -> Rect2:
-	var count := actions().size()
-	return Rect2(240-count*45+i*90,204,90,40)
+	# 文字和点击区域一起躲开两个人，给箭头留固定缩进。
+	var hero: float = main.player.feet().x-main.area.origin.x
+	var other: float = npc.position.x-main.area.origin.x
+	var x := roundi(maxf(hero,other))+42
+	if x>380: x = roundi(minf(hero,other))-132
+	return Rect2(clampi(x,6,384),240-20*(actions().size()-i),90,20)
+
+func _choices() -> void:
+	var opts := actions()
+	for i in opts.size():
+		var r := action_rect(i)
+		draw_rect(Rect2(r.position,r.size-Vector2(0,1)),DARK)
+		var x := int(r.position.x)
+		var y := int(r.position.y)+14
+		if choice==i: label(MARK,x+6,y,LIGHT,10)
+		label(opts[i],x+19,y,LIGHT if choice==i else MUTED,68)
+
+# 陶器按来源分成货架和自己的大衣。服务有共用图标，格子旁保留名字。
+func slot_rect(i: int, sell: bool) -> Rect2:
+	if pid in LEDGER.OTHER: return Rect2(139+i*33,131 if sell else 98,30,30)
+	return Rect2(91,94+i*27,122,26)
+
+func _slots(rows: Array) -> void:
+	var pots := pid in LEDGER.OTHER
+	for side in (2 if pots else 1):
+		var sell := side==1
+		if pots: label("卖出" if sell else "买入",95,150 if sell else 117,LIGHT if sell==selling else MUTED,38)
+		for i in rows.size():
+			var r := slot_rect(i,sell)
+			var on := i==row and selling==sell
+			var id: String = rows[i][0]
+			var faded := false
+			if pots:
+				faded = ledger.clean(id)<1 if sell else int(main.eco.has(pid).stock.get(id,0))<1
+			else:
+				faded = unavailable(rows[i])!=""
+				label(rows[i][1],124,int(r.position.y)+18,LIGHT if on else MUTED,89)
+			var frame := Rect2(r.position,Vector2.ONE*r.size.y)
+			draw_rect(frame,ACCENT if on else Color("384d42"))
+			draw_rect(frame.grow(-1),Color("241f24") if on else Color("0f1a17"))
+			var mid := frame.get_center()
+			icon(rows[i][3],int(mid.x),int(mid.y),20,Color(1,1,1,0.33 if faded else 1.0))
+
+func description(id: String) -> String:
+	if pid in LEDGER.OTHER:
+		if selling: return "能卖 %d 件，按店价八折回收。" % ledger.clean(id)
+		var rival := "满姨" if pid=="gangpo" else "缸婆"
+		return "还剩 %d 件。%s家卖 %d 元。" % [int(main.eco.has(pid).stock.get(id,0)),rival,ledger.price(LEDGER.OTHER[pid],id)]
+	match id:
+		"meal": return "吃饱了，下次接陶片更容易。"
+		"take": return "给鼓楼的咚伯端去。跑快会洒。"
+		"lining": return "多两个口袋，买下就缝好。"
+		"glove": return "接陶片的亮格永久加宽。"
+		"heads","tails": return "各占一半。猜中赚 50 元。"
+		"catch": return "接住赚 100 元，没接住不扣钱。"
+		"life": return "砂岩星往返森林星，终身有效。"
+		"return": return "砂岩星往返森林星，限一次。"
+		_: return BARGAIN[rank_at_gate()]
+
+func _counter() -> void:
+	var rows := menu()
+	var item: Array = rows[row]
+	var blocked := unavailable(item)
+	draw_rect(Rect2(76,60,328,155),EDGE)
+	draw_rect(Rect2(77,61,326,153),Color("0e1816",0.96))
+	label(TITLES[pid],89,80,LIGHT,194)
+	icon("coin",299,75,12)
+	label("%d 元"%ledger.money(),309,80,GOLD,69,HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in 7:
+		draw_rect(Rect2(389+i,71+i,1,1),MUTED)
+		draw_rect(Rect2(395-i,71+i,1,1),MUTED)
+	for y in [87,179]: draw_rect(Rect2(88,y,304,1),Color(EDGE,0.65))
+	_slots(rows)
+	var lift := roundi(2.0*sin(main.clock*2.7))
+	icon(item[3],306,117+lift,42)
+	label(item[1],223,155,LIGHT,92)
+	var price := "%d 元"%item[2] if item[2]>0 else ("免费" if pid=="catch" else "")
+	if blocked!="": price = "已装备" if pid=="kit" else "无货" if selling else "售罄"
+	label(price,315,155,GOLD if blocked=="" else MUTED,75,HORIZONTAL_ALIGNMENT_RIGHT)
+	var help := "空格 确认    X 取消" if confirm else "空格 选择    X 返回"
+	if not confirm and pid in LEDGER.OTHER:
+		help = "大衣 %d/%d    空格 选择    X 返回" % [main.eco.slots_used(),main.eco.capacity()]
+	if pid=="gate" and not confirm: help = "仅询价    空格 选择    X 返回"
+	label(help,88,175,MUTED,304,HORIZONTAL_ALIGNMENT_CENTER)
+	var info := note if note!="" else description(item[0])
+	label(info,88,201,GOLD if confirm else LIGHT,304,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _speech() -> void:
 	# 按整句量宽，逐字出现时框的位置不跟着跳。换行按真实字宽，机型和票价也能放下。
@@ -447,17 +564,18 @@ func _speech() -> void:
 	var h := 32+rows.size()*18
 	var x := clampi(roundi(pos.x-width*0.5),6,474-width)
 	var y := clampi(roundi(pos.y)-76-h,6,206-h)
-	draw_rect(Rect2(x,y,width,h),DARK)
+	draw_rect(Rect2(x,y,width,h),EDGE)
+	draw_rect(Rect2(x+1,y+1,width-2,h-2),Color("0e1816",0.96))
 	var tail := clampi(int(pos.x),x+10,x+width-10)
 	for j in 5: draw_rect(Rect2(tail-5+j,y+h+j,10-2*j,1),DARK)
-	label("主角" if mine else npc.spec.name,x+10,y+18,JADE if mine else GOLD,width-20)
+	label("主角" if mine else npc.spec.name,x+10,y+18,LIGHT if mine else ACCENT,width-20)
 	var left := floori(letters)
 	for i in rows.size():
 		label(rows[i].left(maxi(0,left)),x+10,y+37+18*i,LIGHT,width-16)
 		left -= rows[i].length()
 	if letters>=words.length():
 		for i in 4: draw_rect(Rect2(x+width-13+i,y+h-10+i,7-i*2,1),GOLD)
-	footer("空格　继续　　　X　取消" if handoff.is_valid() else "空格　继续　　　X　跳过")
+
 
 func footer(text: String) -> void:
 	var w := ceili(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+18
@@ -480,14 +598,7 @@ func _draw() -> void:
 		_speech()
 		return
 	if mode=="choice":
-		var opts := actions()
-		draw_rect(Rect2(action_rect(0).position,Vector2(90*opts.size(),37)),DARK)
-		for i in opts.size():
-			var rect := action_rect(i)
-			if choice==i:
-				draw_rect(Rect2(rect.position+Vector2(9,32),Vector2(72,2)),GOLD)
-			label(opts[i],int(rect.position.x),228,GOLD if choice==i else LIGHT,90,HORIZONTAL_ALIGNMENT_CENTER)
-		footer("方向键　选择　　　空格　确认　　　X　离开")
+		_choices()
 		return
 	if playing:
 		var span := margin()*370.0
@@ -498,31 +609,4 @@ func _draw() -> void:
 		icon("shard",roundi(55+phase*370),218)
 		footer("空格　接住　　　X　放弃")
 		return
-	# 只占下方，保留街景。不在店名旁边重复放头像和对白。
-	var pottery := pid in LEDGER.OTHER
-	var rows := menu()
-	draw_rect(Rect2(20,63,440,172),DARK)
-	label(TITLES[pid],34,83,GOLD,260)
-	label("%d 元"%ledger.money(),294,83,LIGHT,150,HORIZONTAL_ALIGNMENT_RIGHT)
-	draw_rect(Rect2(34,90,410,1),Color(MUTED,0.38))
-	label(("←  卖出  →" if selling else "←  买入  →") if pottery else "挑选",36,108,GOLD,182)
-	label("大衣　%d / %d 格"%[main.eco.slots_used(),main.eco.capacity()],240,108,MUTED,204,HORIZONTAL_ALIGNMENT_RIGHT)
-	for i in rows.size():
-		var option: Array = rows[i]
-		var y := 131+i*29
-		if i==row:
-			draw_rect(Rect2(30,y-14,224,28),PANEL)
-			draw_rect(Rect2(30,y-14,2,28),GOLD)
-		icon(option[3],50,y)
-		var ink := GOLD if i==row else LIGHT
-		label(option[1],68,y+5,ink,95)
-		if option[2]>0:
-			var cost := str(option[2])+" 元"
-			if pottery and not selling and not main.eco.has(pid).stock.has(option[0]): cost = "售罄"
-			if pid=="kit" and ledger.book().get(option[0],false): cost = "已装备"
-			if pid=="zhengyi" and not main.eco.has(pid).stock.has("noodles"): cost = "售罄"
-			label(cost,163,y+5,ink,84,HORIZONTAL_ALIGNMENT_RIGHT)
-	var info := details(rows[row][0])
-	for i in info.size(): label(info[i],269,133+i*22,JADE if i==3 else LIGHT,184)
-	if note!="": label(note,30,226,GOLD if confirm else LIGHT,420,HORIZONTAL_ALIGNMENT_CENTER)
-	footer("空格　确认　　　X　取消" if confirm else "↑↓　挑选　　　空格　选定　　　X　返回")
+	_counter()
