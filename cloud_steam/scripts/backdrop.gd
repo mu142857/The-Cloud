@@ -56,6 +56,13 @@ func build(at: Node2D, spec_: Dictionary, z: int) -> int:
 			s.set_meta("own_light", true)
 			if l.has("dusk"): s.set_meta("dusk", l.dusk)      # 这一层傍晚自己的颜色，sun.gd 的 back() 那几张用
 		uses.get_or_add(str(l.pic), []).append(s)
+		if spec.get("own_light", false):
+			# 原图中岩脚和倒影之间留了透明带，亮天空会从底下透出。
+			# 只下移岩体，不挪水面、倒影或相邻图块。路东单独一张，直接对齐水面。
+			match l.name:
+				"远山": _ground_rocks(s, l.pic, 51, 41)
+				"远山_集": _ground_rocks(s, l.pic, 60, 50)
+				"路东": s.offset.y = 14
 		if l.get("sky", false):
 			if sky == null: sky = SKY.new()
 			sky.add(str(l.name), s)
@@ -67,6 +74,19 @@ func build(at: Node2D, spec_: Dictionary, z: int) -> int:
 		for c in spec.things: if c.layer == l.name: _thing(c, s, l)
 		z += 10
 	return z
+
+func _ground_rocks(water: Sprite2D, path: String, surface: int, base: int) -> void:
+	var size := water.region_rect.size
+	water.region_rect = Rect2(0,surface,size.x,size.y-surface)
+	water.offset.y = surface
+	var rocks := Sprite2D.new()
+	rocks.centered = false
+	rocks.region_enabled = true
+	rocks.region_rect = Rect2(0,0,size.x,base)
+	rocks.position.y = surface-base
+	rocks.use_parent_material = true
+	water.add_child(rocks)
+	uses[path].append(rocks)
 
 ## 记下这一层和贴在它上面的东西，镜头走到哪一段才用得着
 func _note(l: Dictionary) -> void:
