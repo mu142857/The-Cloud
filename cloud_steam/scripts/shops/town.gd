@@ -116,6 +116,7 @@ func start_line(i: int) -> void:
 
 func select_action() -> void:
 	var options := actions()
+	choice = clampi(choice,0,options.size()-1)
 	main.people.law.sfx("choice_ring",1.0,-4.0)
 	match options[choice]:
 		"离开","算了": close()
@@ -126,6 +127,10 @@ func select_action() -> void:
 		"对话": say(CHAT[pid])
 		"偷窃":
 			var law: Node = main.people.law
+			# 对话期间街上照常走动，选中时要重新看人和门的位置。
+			if counter_distance(npc,main.player.feet())>=TALK_RANGE:
+				say(["主角　够不着，得走近点。"])
+				return
 			if law._lamp(main.player.feet())!=null:
 				say(["主角　灯快扫过来了，先等等。"])
 				return
@@ -172,22 +177,29 @@ func setup(host: Node) -> void:
 		add_child(t)
 		t.call_deferred("run",self)
 
+const TALK_RANGE := 46.0
+
+func counter_distance(n: Node2D, at: Vector2) -> float:
+	if not is_instance_valid(n) or n.is_queued_for_deletion() or not n.is_visible_in_tree(): return INF
+	if not OWNERS.has(n.spec.get("name","")): return INF
+	var d := n.position-at
+	if absf(d.x)>=TALK_RANGE or absf(d.y)>19: return INF
+	if n.spec.has("house"):
+		if not main.area.town.inside(n.spec.house): return INF
+	elif main.area.town.indoors(at): return INF
+	return absf(d.x)
+
 func nearby() -> Node2D:
 	if main.busy or main.area==null or main.area.town==null or main.area.id!="sand": return null
 	var p: CharacterBody2D = main.player
 	if p.state!="ground" or p.locked or p.frozen or p.carried or p.hands or p.brim or p.stun>0: return null
 	var at: Vector2 = p.feet()
-	var best := 46.0
+	var best := TALK_RANGE
 	var found: Node2D
 	for n in main.residents:
-		if not is_instance_valid(n) or n.is_queued_for_deletion() or not n.is_visible_in_tree(): continue
-		if not OWNERS.has(n.spec.get("name","")): continue
-		var d: Vector2 = n.position-at
-		if absf(d.x)>=best or absf(d.y)>19: continue
-		if n.spec.has("house"):
-			if not main.area.town.inside(n.spec.house): continue
-		elif main.area.town.indoors(at): continue
-		best = absf(d.x)
+		var distance := counter_distance(n,at)
+		if distance>=best: continue
+		best = distance
 		found = n
 	return found
 

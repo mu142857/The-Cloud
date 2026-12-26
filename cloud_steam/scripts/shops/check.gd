@@ -53,6 +53,38 @@ func visit(person: String) -> bool:
 		return shop.pid!="" and not get_tree().paused and main.busy and main.clock>clock and shop.mode=="shop"
 	return false
 
+func try_theft(owner: String) -> void:
+	var m: Node = shop.main
+	var law: Node = m.people.law
+	press(KEY_ESCAPE)
+	check(shop.actions().has("偷窃"),"theft choice "+owner)
+	press(KEY_DOWN)
+	press(KEY_DOWN)
+	var at: Vector2 = shop.npc.position
+	shop.npc.position.x += 100
+	press(KEY_ENTER)
+	shop.npc.position = at
+	check(law.game==null and shop.mode=="speech" and m.busy,"out of reach "+owner)
+	press(KEY_ESCAPE)
+	press(KEY_DOWN)
+	press(KEY_DOWN)
+	press(KEY_ENTER)
+	check(law.game!=null and law.game.owner_id==owner and not get_tree().paused,"theft opens real inventory "+owner)
+	if not law.game: return
+	for i in 150:
+		await get_tree().physics_frame
+		if law.game==null or law.game.mode=="play": break
+	check(law.game!=null and law.game.mode=="play","theft playable "+owner)
+	press(KEY_SPACE)
+	for i in 8: await get_tree().physics_frame
+	check(law.game!=null and law.game._hook!="idle","theft reaches "+owner)
+	for i in 225:
+		if law.game==null: break
+		if law.game.mode=="play": press(KEY_X)
+		elif law.game.mode=="result": press(KEY_SPACE)
+		await get_tree().physics_frame
+	check(not m.busy and not m.player.frozen and law.game==null,"leave theft "+owner)
+
 func run(panel: Node) -> void:
 	shop = panel
 	var m: Node = shop.main
@@ -170,8 +202,10 @@ func run(panel: Node) -> void:
 		if shop.pid!="": shop.close()
 		m.area.get_node("一碗热面").mem.erase("sec")
 		m.player.brim = false
+	check(await visit("蒸姨"),"return to noodle shop")
+	if shop.pid=="zhengyi": await try_theft("zhengyi")
 	check(await visit("满姨"),"find potter indoors")
-	if shop.pid!="": shop.close()
+	if shop.pid=="manyi": await try_theft("manyi")
 	e.new_game("canyon",{"shard":7})
 	check(l.trade("manyi","clay_bowl",false).ok and l.price("gangpo","clay_bowl")==180,"second price war")
 	e.restock()
@@ -181,30 +215,14 @@ func run(panel: Node) -> void:
 	check(hand._price()==2 and l.offer("gangpo","jar")==240,"counter and handoff agree")
 	check(await visit("缸婆"),"return to granny")
 	if shop.pid=="gangpo":
-		press(KEY_ESCAPE)
-		press(KEY_LEFT)
-		press(KEY_LEFT)
+		await try_theft("gangpo")
+		var stock: int = l.clean("jar")
+		var pocket: int = l.money()
+		shop.offer_handoff(hand.her,"卖吗？",hand._hand_it)
+		press(KEY_SPACE)
+		press(KEY_SPACE)
+		check(l.clean("jar")==stock and shop.actions()[0]=="成交","jar held for consent")
 		press(KEY_ENTER)
-		var law: Node = m.people.law
-		check(law.game!=null and law.game.owner_id=="gangpo" and not get_tree().paused,"theft opens real inventory")
-		if law.game:
-			for i in 150:
-				await get_tree().physics_frame
-				if law.game==null or law.game.mode=="play": break
-			check(law.game!=null and law.game.mode=="play","theft playable")
-			press(KEY_ESCAPE)
-			for i in 225:
-				await get_tree().physics_frame
-				if law.game==null: break
-				if law.game.mode=="result": press(KEY_SPACE)
-			check(not m.busy and not m.player.frozen and law.game==null,"leave theft")
-			var stock: int = l.clean("jar")
-			var pocket: int = l.money()
-			shop.offer_handoff(hand.her,"卖吗？",hand._hand_it)
-			press(KEY_SPACE)
-			press(KEY_SPACE)
-			check(l.clean("jar")==stock and shop.actions()[0]=="成交","jar held for consent")
-			press(KEY_ENTER)
-			check(shop.pid=="" and l.clean("jar")==stock-1 and l.money()==pocket+240,"jar shortcut pays once")
+		check(shop.pid=="" and l.clean("jar")==stock-1 and l.money()==pocket+240,"jar shortcut pays once")
 	print("SHOP END failures=",failed)
 	get_tree().quit(1 if failed else 0)
