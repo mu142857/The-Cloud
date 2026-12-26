@@ -115,14 +115,30 @@ func _draw() -> void:
 	var foot := Vector2(x,route.floor_at(x)).round()
 	var dir := route.dog_way(h)
 	var sniff := route.sniffing(h)
-	var frame := (12 if sniff else 0)+posmod(floori(h.time*(9 if sniff else 16)),12)
+	var crouch: bool = h.time>=ROUTE.CROUCH and h.time<ROUTE.LEAP
+	var flight := clampf((h.time-ROUTE.LEAP)/(ROUTE.LAND-ROUTE.LEAP),0,1)
+	var frame := (12 if sniff or crouch else 0)+posmod(floori(h.time*(9 if sniff else 18)),12)
+	if flight>0 and flight<1: frame = 2 if flight<0.55 else 7
 	draw_set_transform(foot,0,Vector2(-dir,1))
 	draw_ellipse_shadow()
+	# 落脚点留在地上。起扑后身体腾空，刹住时从后爪扬起沙雾。
+	var burst: float = h.time-ROUTE.LAND
+	if burst>0 and burst<0.5:
+		for i in 24:
+			var a := burst*2.0
+			var spread := Vector2((i%9-4)*(4+10*a),-absf(sin(i*5.0))*29*sin(PI*a))
+			draw_rect(Rect2(spread.round(),Vector2(3,2)),Color(GOLD,0.78*(1-a)))
+	var rise := roundf(17*sin(PI*flight))
+	draw_set_transform(foot-Vector2(0,rise),0,Vector2(-dir,1))
 	draw_texture_rect_region(dog,Rect2(-54,-64,108,66),Rect2((frame%6)*108,floori(frame/6.0)*66,108,66))
-	var c := Color("ffb452").lerp(Color("ff4822"),h.lock)
+	var c := Color("ffb452").lerp(Color("ff4822"),1.0 if crouch or sniff else h.lock)
+	if crouch or sniff:
+		var lens := Vector2(-43,-16 if sniff else -20)
+		for r in [11,7,4]: draw_circle(lens,r,Color(c,0.16+0.08*sin(h.time*22)))
+		draw_rect(Rect2(lens-Vector2(2,1),Vector2(4,2)),PAPER)
 	for i in 24:
 		var a := fposmod(h.time*1.7+i*0.618,1.0)
-		var u := -82.0+48*a
+		var u := (-106.0 if flight>0 and flight<1 else -82.0)+48*a
 		var v := -3.0-absf(sin(i*31.0))*17*sin(a*PI)
 		draw_rect(Rect2(roundf(u),roundf(v),2,1),Color(c,sin(a*PI)*0.78))
 	draw_set_transform(Vector2.ZERO)
@@ -175,6 +191,25 @@ func _hud() -> void:
 		caption(main.line(main.speaking),baseline,GOLD,alpha,int(age*32))
 	if main._retry>0: caption(main.line("saved" if main._saved else "error"),30,GOLD,minf(1,main._retry*3))
 	if main.tip!="": caption(main.line(main.tip),252,PAPER,1.0)
+	if main.tip=="bridge" or main.tip=="up":
+		var down: bool = main.tip=="bridge"
+		var x: float = route.zero.x+(1512 if down else 1870)
+		var arrow: Vector2 = (Vector2(x,route.below(x)-21)-main.area.origin).round()
+		if arrow.y<222 and arrow.y>22:
+			var v := Vector2(1,1 if down else -1)
+			for i in 2:
+				var head: Vector2 = arrow+v*(i*7+roundf(2*sin(main.clock*6)))
+				var pts := PackedVector2Array([head-Vector2(6,0),head,head-Vector2(0,6*v.y)])
+				overlay.draw_polyline(pts,INK,4)
+				overlay.draw_polyline(pts,GOLD,2)
+	if main.tip=="third":
+		var wave := route.hazards[3]
+		for i in 3:
+			var done: bool = wave.time>ROUTE.DROP+ROUTE.GAP*i+0.72
+			for lamp in route.patrol(wave):
+				if lamp[6]==i and lamp[1]+lamp[3]+10>main.player.feet().x: done = false
+			overlay.draw_rect(Rect2(219+i*15,229,12,5),INK)
+			overlay.draw_rect(Rect2(220+i*15,230,10,3),GOLD if done else Color("856253"))
 	if main.alarm>0.0:
 		var p: Vector2 = (main.player.position-main.area.origin-Vector2(15,71)).round()
 		overlay.draw_rect(Rect2(p,Vector2(30,4)),INK)

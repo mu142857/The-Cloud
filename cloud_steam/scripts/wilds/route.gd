@@ -5,10 +5,13 @@ const POST := -25.0
 const TURN := 4.65
 const REST := 8.0
 const LAP := 13.6
-const DOG := 8.5
+const DOG := 9.2
+const CROUCH := 1.6
+const LEAP := 2.02
+const LAND := 2.88
 const DROP := 1.04
 const GAP := 1.64
-const PASS := 14.0
+const PASS := 16.0
 var hazards: Array[Dictionary] = []
 var stage := 0
 
@@ -39,23 +42,39 @@ func gaze(q: Dictionary) -> float:
 func scan(q: Dictionary) -> float:
 	return q.x+gaze(q)*39
 
+# 先压低身子，扑到最后一处脚印前，嗅闻、越过、突然折返，最后向西撤。
+# 起扑前锁定落点。伪装不会被识破，跑过留痕会多检查一次。
+func turn_end(q: Dictionary) -> float:
+	return 5.88 if q.sniff else 5.08
+
 func dog_at(q: Dictionary) -> float:
 	var t: float = q.time
-	var nose: float = q.x+280
-	var mark: float = q.trail if q.sniff else q.x-165
-	var stop := (nose-mark)/113.0
-	if t < stop: return nose-t*113
-	var linger := 1.52 if q.sniff else 0.46
-	var late := maxf(0,t-stop-linger)
-	if q.sniff: return mark+minf(1.12,late)*104-maxf(0.0,late-1.12)*153
-	return mark-late*136
+	var hold: float = q.x+40
+	if t<CROUCH: return q.x+280-150*t
+	if t<LEAP: return hold+7*smoothstep(CROUCH,LEAP,t)
+	var mark: float = q.trail
+	if t<LAND: return lerpf(hold+7,mark+43,1-pow((LAND-t)/(LAND-LEAP),1.6))
+	if t<3.84: return mark+43-7*smoothstep(LAND,3.84,t)
+	if t<4.38: return mark+36-105*smoothstep(3.84,4.38,t)
+	var reach := 94.0 if q.sniff else 48.0
+	if t<5.08: return mark-69+(69+reach)*smoothstep(4.38,5.08,t)
+	return mark+reach-maxf(t-turn_end(q),0.0)*218
 
 func dog_way(q: Dictionary) -> int:
-	var since: float = q.time-(q.x+280-q.trail)/113.0-1.52
-	return 1 if q.sniff and since>0 and since<1.12 else -1
+	return 1 if q.time>=4.38 and q.time<5.08 else -1
 
 func sniffing(q: Dictionary) -> bool:
-	return q.sniff and absf(dog_at(q)-q.trail)<3.0
+	return (q.time>=LAND and q.time<3.84) or (q.time>=5.08 and q.time<turn_end(q))
+
+func dog_gone(q: Dictionary,p: Vector2) -> bool:
+	return q.time>=turn_end(q) and dog_at(q)<p.x-68
+
+func bridge_clear(q: Dictionary,p: Vector2) -> bool:
+	# 末艇的后沿完全离开脚下，才允许解除伪装。
+	if q.time < DROP+2*GAP+0.72: return false
+	for lamp in patrol(q):
+		if lamp[1]+lamp[3]+10>p.x: return false
+	return true
 
 func patrol(q: Dictionary) -> Array:
 	var t: float = q.time
@@ -83,7 +102,7 @@ func hit(q: Dictionary,p: Vector2) -> bool:
 	match q.kind:
 		"d":
 			var ahead := (p.x-dog_at(q))*dog_way(q)
-			return above < 38 and ahead > -12 and ahead < 83
+			return above < 46 and ahead > -18 and ahead < (106 if q.time>=LEAP and q.time<LAND else 83)
 		"e": return beam_on(q) and absf(p.x-scan(q)) < 64.0-maxf(0,above)*0.46
 		_:
 			for lamp in patrol(q):

@@ -105,7 +105,12 @@ func _physics_process(dt: float) -> void:
 		_find()
 	if not _alive(): return queue_redraw()
 	if main.air != null and float(main.air.hush) >= 0.6 or her.ducking(): return      # 飞碟在头顶：谁都不动
-	if near() and main.player.tapped("interact"): _hand_it()
+	if near() and main.player.tapped("interact"):
+		var counter: Node = main.ui.get_node_or_null("镇上买卖")
+		if counter==null: _hand_it()
+		else:
+			var ask := "这只罐子，我出 %d 元。卖吗？" % ledger.offer(WHO,WHAT) if ledger.clean(WHAT)>0 else "这只来路不明的罐子，给你 %d 串。卖吗？" % _price()
+			counter.offer_handoff(her,ask,_hand_it)
 	if _give >= 0.0: _giving(dt)
 	elif _count >= 0.0:
 		_count += dt

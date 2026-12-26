@@ -29,8 +29,13 @@ const RADIO := {
 	"quiet":["慢走，疾跑会留下脚印","Walk. Running leaves tracks.","Marche. Courir laisse des traces."],
 	"close":["等监视眼闭上","Wait for the eye to close","Attends que l’œil se ferme"],
 	"pass":["趁现在，往右走","Go right now","À droite, vite !"],
-	"bridge":["↓ 走桥下，或按 X 躲过三架巡逻艇","↓ Under the bridge or X to hide","↓ Sous le pont ou X pour te cacher"],
-	"third":["等第三道光过去","Wait for the third beam","Attends le troisième faisceau"],
+	"duck":["猎犬要扑了　按 X 变身","X  Hide before it pounces","X  Cache-toi avant le bond"],
+	"sniff":["别动，它在闻你","Hold still. It is sniffing.","Ne bouge pas. Il renifle."],
+	"deck":["已上桥　马上按 X 变身","On deck. Hide now with X","Sur le pont. X pour te cacher"],
+	"cross":["三艇已过　按 X 还原，向右走","All clear. X then move right","Voie libre. X puis à droite"],
+	"low":["沿沟底往右走","Follow the ditch to the right","Suis le fossé vers la droite"],
+	"bridge":["桥头按住 ↓ ＋ →　走桥下","↓ Under the bridge or X to hide","↓ Sous le pont ou X pour te cacher"],
+	"third":["保持变身，等第三道光过去","Wait for the third beam","Attends le troisième faisceau"],
 	"up":["顺台阶上去，陶瓦镇就在右边","Up the steps. Town is on the right.","Monte les marches. Le village est à droite."],
 	"caught":["被发现了","Spotted","Repérée"],
 	"saved":["已保存","Saved","Sauvegardé"],
@@ -231,16 +236,24 @@ func _advance(q: Dictionary,p: Vector2,dt: float,hidden: bool) -> void:
 				sound("ear_down",-10.0)
 			if q.time>=ROUTE.LAP: _start(q)
 		"d":
-			if route.stage!=1: return
+			if route.stage!=1 or old>=ROUTE.DOG: return
 			q.time += dt
-			if not q.alert and q.time<2.6 and player.held("run") and absf(player.velocity.x)>150 and route.dog_at(q)>p.x+90:
-				q.sniff = true
-				q.trail = clampf(p.x,route.zero.x+861,route.zero.x+1085)
-				_say("tracks")
-			if not q.alert and route.sniffing(q):
-				sound("ear_sniff",-6.0,0.74)
-				q.alert = true
-			if old<5.7 and q.time>=5.7: _say("nothing")
+			if old<ROUTE.CROUCH:
+				if not q.sniff and player.held("run") and absf(player.velocity.x)>150:
+					q.sniff = true
+					_say("tracks")
+				if not hidden or q.trail==0.0:
+					q.trail = clampf(p.x,route.zero.x+850,route.zero.x+1070)
+			if old<ROUTE.CROUCH and q.time>=ROUTE.CROUCH: sound("ear_tug",-5.0,0.81)
+			if old<ROUTE.LEAP and q.time>=ROUTE.LEAP: sound("ear_roar",-6.0,1.32)
+			if old<ROUTE.LAND and q.time>=ROUTE.LAND: sound("ear_down",-4.0,0.78)
+			if old<4.38 and q.time>=4.38: sound("ear_tug",-7.0,1.27)
+			if route.sniffing(q) and not q.alert: sound("ear_sniff",-4.0,0.8)
+			q.alert = route.sniffing(q)
+			var near := 1.0-smoothstep(60,370,absf(route.dog_at(q)-p.x))
+			if near>0 and not q.alert and floori(old*5.4)!=floori(q.time*5.4):
+				sound("step_石"+str(floori(q.time*5.4)%4),-23+16*near,0.7)
+			if old<6.6 and q.time>=6.6: _say("nothing")
 		"e":
 			if route.stage!=1: return
 			q.time += dt
@@ -274,7 +287,8 @@ func _search(dt: float) -> void:
 		if q.kind=="e" and route.stage!=1: continue
 		var hit := route.hit(q,p)
 		if hit and q.kind!="d": watched = true
-		q.lock = clampf(q.lock+dt*(3.85 if hit and not hidden else -4.0),0.0,1.0)
+		var speed := 5.0 if q.kind=="d" else 3.85
+		q.lock = clampf(q.lock+dt*(speed if hit and not hidden else -4.0),0.0,1.0)
 		alarm = maxf(alarm,q.lock)
 		if alarm>=1.0:
 			death = 1.15
@@ -295,16 +309,21 @@ func _search(dt: float) -> void:
 	elif route.stage==1:
 		var dog := route.hazards[1]
 		var eye := route.hazards[2]
-		if x<1150 and route.dog_at(dog)>p.x-82:
-			tip = "wait" if hidden and dog.sniff else "quiet" if hidden else "hide"
+		if not route.dog_gone(dog,p) and x<1170:
+			tip = ("sniff" if route.sniffing(dog) else "wait") if hidden else "duck"
+		elif x<1130: tip = "out" if hidden else "quiet"
+		elif x>=1290 and not hidden and (x>=1428 or not route.beam_on(eye)): tip = "bridge"
+		elif x<1410:
+			tip = "close" if route.beam_on(eye) or fposmod(eye.time,6.45)>5.45 else ("out" if hidden else "pass")
 		elif hidden: tip = "out"
-		elif x<1150: tip = "quiet"
-		elif x<1400: tip = "close" if route.beam_on(eye) else "pass"
 	else:
-		var t: float = route.hazards[3].time
-		if route.covered(p): tip = "up"
-		elif hidden: tip = "out" if t>8.4 and t<12.5 else "third"
-		elif x<1770: tip = "bridge" if t<8.4 else "pass"
+		var carrier := route.hazards[3]
+		var clear: bool = route.bridge_clear(carrier,p) and carrier.time<ROUTE.PASS-1.5
+		if route.covered(p): tip = "low" if x<1780 else "up"
+		elif hidden: tip = "cross" if clear else "third"
+		elif clear: tip = "pass"
+		elif x<=1480 or (x<1520 and p.y>route.floor_at(p.x)+2): tip = "bridge"
+		elif x<1820: tip = "deck"
 	if x>=ROUTE.STOPS[route.stage+1]: _mark(route.stage+1)
 
 func _physics_process(dt: float) -> void:

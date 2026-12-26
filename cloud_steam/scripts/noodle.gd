@@ -224,7 +224,14 @@ func hints() -> PackedStringArray:
 # ================================================================ 按下去
 func _press(a: String) -> void:
 	match a:
-		"buy": _buy()
+		"buy":
+			var counter: Node = main.ui.get_node_or_null("镇上买卖")
+			var pay := _price()
+			if counter==null or pay.is_empty(): _buy()
+			else:
+				var id: String = pay.keys()[0]
+				var ask := "拿%s × %d 换碗热面，端走吗？" % [_item(id),pay[id]]
+				counter.offer_handoff(_beside(COOK,44.0),ask,_buy)
 		"heat": _heat()
 		"give": _give(_beside(DRUMMER, 34.0))
 		"ration": _ration(_beside(DRUMMER, 34.0))

@@ -9,6 +9,7 @@ func check(yes: bool, what: String) -> void:
 func press(key: Key) -> void:
 	for held in [true,false]:
 		var event := InputEventKey.new()
+		event.keycode = key
 		event.physical_keycode = key
 		event.pressed = held
 		get_viewport().push_input(event,true)
@@ -30,7 +31,19 @@ func visit(person: String) -> bool:
 			return false
 		press(KEY_F)
 		await get_tree().process_frame
-		return shop.pid!="" and get_tree().paused
+		check(shop.mode=="speech" and shop.page==0 and not main.hint.visible,"speech before menu "+person)
+		press(KEY_SPACE)
+		check(shop.mode=="speech" and shop.letters>=shop.words.length(),"reveal "+person)
+		press(KEY_SPACE)
+		check(shop.mode=="choice" and shop.choice==0,"choice "+person)
+		press(KEY_SPACE)
+		check(shop.page==0 and shop.lines==shop.CHAT[shop.pid],"chat "+person)
+		for i in shop.lines.size()*2: press(KEY_SPACE)
+		check(shop.mode=="choice","back from chat "+person)
+		press(KEY_RIGHT)
+		press(KEY_SPACE)
+		await get_tree().process_frame
+		return shop.pid!="" and get_tree().paused and shop.mode=="shop"
 	return false
 
 func run(panel: Node) -> void:
@@ -62,6 +75,8 @@ func run(panel: Node) -> void:
 		press(KEY_SPACE)
 		check(l.money()==940 and l.clean("jar")==0 and e.has("gangpo").stock.jar==1,"80 percent")
 		press(KEY_ESCAPE)
+		check(shop.mode=="choice","leave trade")
+		press(KEY_ESCAPE)
 	check(not get_tree().paused,"close")
 	check(await visit("豆子"),"find kid")
 	if shop.pid=="catch":
@@ -81,16 +96,12 @@ func run(panel: Node) -> void:
 	if shop.pid=="gate":
 		var before_quote: int = l.money()
 		press(KEY_UP)
-		press(KEY_SPACE)
-		check(shop.page==0,"Oscar story")
-		for i in shop.STORY.size(): press(KEY_SPACE)
-		press(KEY_UP)
 		for i in 5: press(KEY_SPACE)
 		check(shop.menu()[1][2]==3200 and l.money()==before_quote,"bargain")
 		press(KEY_UP)
 		press(KEY_SPACE)
 		check(shop.page==0 and shop.lines==shop.POSTCARD,"wrong stop")
-		for i in shop.POSTCARD.size(): press(KEY_SPACE)
+		for i in shop.POSTCARD.size()*2: press(KEY_SPACE)
 		check(shop.page==-1 and l.money()==before_quote and shop.rank_at_gate()==3,"quote only")
 		press(KEY_UP)
 		press(KEY_SPACE)
@@ -130,6 +141,20 @@ func run(panel: Node) -> void:
 		press(KEY_ENTER)
 		check(l.money()==400,"takeaway locked before sleep")
 		m.memory.slept = 1
+		shop.close()
+		m.area.get_node("一碗热面")._press("buy")
+		check(shop.handoff.is_valid() and shop.mode=="speech" and l.money()==400,"meal shortcut asks first")
+		press(KEY_ESCAPE)
+		check(shop.pid=="" and not get_tree().paused and l.money()==400,"decline barter")
+		press(KEY_F)
+		press(KEY_ESCAPE)
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = shop.action_rect(1).get_center()
+		click.pressed = true
+		get_viewport().push_input(click,true)
+		check(shop.mode=="shop","mouse select")
+		shop.row = 1
 		press(KEY_ENTER)
 		press(KEY_ENTER)
 		check(l.money()==200 and m.memory.noodle.has("sec"),"takeaway")
@@ -145,5 +170,32 @@ func run(panel: Node) -> void:
 	check(l.trade("gangpo","jar",false).ok,"jar in bag")
 	var hand: Node = m.area.get_node("给缸婆的罐子")
 	check(hand._price()==2 and l.offer("gangpo","jar")==240,"counter and handoff agree")
+	check(await visit("缸婆"),"return to granny")
+	if shop.pid=="gangpo":
+		press(KEY_ESCAPE)
+		press(KEY_LEFT)
+		press(KEY_LEFT)
+		press(KEY_ENTER)
+		var law: Node = m.people.law
+		check(law.game!=null and law.game.owner_id=="gangpo" and not get_tree().paused,"theft opens real inventory")
+		if law.game:
+			for i in 150:
+				await get_tree().physics_frame
+				if law.game==null or law.game.mode=="play": break
+			check(law.game!=null and law.game.mode=="play","theft playable")
+			press(KEY_ESCAPE)
+			for i in 225:
+				await get_tree().physics_frame
+				if law.game==null: break
+				if law.game.mode=="result": press(KEY_SPACE)
+			check(not m.busy and not m.player.frozen and law.game==null,"leave theft")
+			var stock: int = l.clean("jar")
+			var pocket: int = l.money()
+			shop.offer_handoff(hand.her,"卖吗？",hand._hand_it)
+			press(KEY_SPACE)
+			press(KEY_SPACE)
+			check(l.clean("jar")==stock and shop.actions()[0]=="成交","jar held for consent")
+			press(KEY_ENTER)
+			check(shop.pid=="" and l.clean("jar")==stock-1 and l.money()==pocket+240,"jar shortcut pays once")
 	print("SHOP END failures=",failed)
 	get_tree().quit(1 if failed else 0)
