@@ -7,6 +7,7 @@ extends RefCounted
 const DATA := "res://data/sky.json"
 const SHADER := preload("res://scripts/sky.gdshader")
 const FROM := Vector2(-2060, 181)
+const WIND := 2.0                 # 云层每秒向右几像素，和走路、爬高无关
 const BIG_DROP := 70.0             # 傍晚沙里那团大光往下掉几格，落到地平线
 
 static var _book := {}
@@ -40,18 +41,17 @@ static func _part(way: Dictionary, x: float) -> Dictionary:
 	for s in way["段"]: if x < s["到"]: return s
 	return way["段"][-1]
 
-## 傍晚的太阳在这儿还要多沉几像素，坐到地平线上（sand-far）。50 那一头是顶：镜头很高的时候天的顶边会露出来，少沉一点
+## 傍晚的太阳在这儿还要多沉几像素，坐到地平线上（sand-far）。底图顶边最多下沉 104 格，天色本身占 54 格
 static func sink(at: Vector2, deep: bool) -> float:
 	var way := walk(deep)
-	return minf(along(way["傍晚沉"], at.x), 50.0 + roundf((at.y - FROM.y) * 0.06)) if way.has("傍晚沉") else 0.0
+	return minf(along(way["傍晚沉"], at.x), 50.0) if way.has("傍晚沉") else 0.0
 
 ## 画着的太阳，圆心在屏幕上哪儿
 static func sun(at: Vector2, deep: bool, night: float) -> Vector2:
 	var s := _part(walk(deep), at.x)
-	var v: Array = book()["图"]["天"]["速"]
-	return Vector2(s["日"][0] - roundf((at.x - s["起"]) * v[0]), s["日"][1] + roundf((float(book()["傍晚下移"]) + sink(at, deep) * smoothstep(0.62, 1.0, night)) * night) - roundf((at.y - FROM.y) * v[1]))
+	return Vector2(s["日"][0], s["日"][1] + roundf((float(book()["傍晚下移"]) + sink(at, deep) * smoothstep(0.62, 1.0, night)) * night))
 
-## 光从哪边来（影子、亮边照它）。平时就是太阳；整屏是沙的时候跟着沙里那团大光走，太阳换位置那一下（134 → 331）影子就不跳
+## 光从哪边来（影子、亮边照它）。平时就是太阳；整屏是沙的时候跟着沙里那团大光走，两张天交接时影子就不跳
 static func light(at: Vector2, deep: bool, night: float) -> Vector2:
 	var s := sun(at, deep, night)
 	var k := soft(at.x, deep)
@@ -77,19 +77,19 @@ func add(n: String, s: Sprite2D) -> void:
 	var c: Array = book()["光_傍晚乘"]
 	s.material.set_shader_parameter("glow_dusk", Vector3(c[0], c[1], c[2]))
 
-## 傍晚那张、散的次序、沙影、沙光。读好了才来
+## 傍晚那张、沙影、沙光。读好了才来
 func dress(n: String, key: String, tex: Texture2D) -> void:
 	pics[n].material.set_shader_parameter(key, tex)
 
 ## cam = 镜头左上角的世界坐标
 ## night = 天的图几成傍晚，low = 太阳往下掉了几成，wash = 乘什么（早上、下午的天色）
-func sync(cam: Vector2, at: Vector2, deep: bool, night: float, low := -1.0, wash := Color.WHITE) -> void:
+func sync(cam: Vector2, at: Vector2, deep: bool, night: float, low := -1.0, wash := Color.WHITE, seconds := 0.0) -> void:
 	if low < 0.0: low = night
 	var way := walk(deep)
 	for n in pics:
 		var q: Dictionary = book()["图"][n]
 		var s: Sprite2D = pics[n]
-		s.visible = _here(n, q, way, at.x, deep)
+		s.visible = _here(q, at.x, deep)
 		if not s.visible: continue
 		var up: float = q["上"]
 		var down := 0.0
@@ -103,13 +103,13 @@ func sync(cam: Vector2, at: Vector2, deep: bool, night: float, low := -1.0, wash
 		s.material.set_shader_parameter("night", night)
 		s.self_modulate = wash
 		if n == "尘河":
-			var k := along(way["散"], at.x)
-			s.material.set_shader_parameter("gone", k * 225.0 / 255.0 if k > 0.0 else -1.0)
+			var width := s.region_rect.size.x if s.region_enabled else s.texture.get_size().x
+			s.material.set_shader_parameter("cloud_x",fposmod(300.0-roundf(seconds*WIND),width*2.0)/width)
+			s.self_modulate.a *= 0.78
 		elif n == "沙墙": _glow(s, s.position - cam, way, at, deep, night, low)
 
-func _here(n: String, q: Dictionary, way: Dictionary, x: float, deep: bool) -> bool:
+func _here(q: Dictionary, x: float, deep: bool) -> bool:
 	if deep and q.has("只在") or x < q.get("从", -INF) or not deep and x >= q.get("地上到", INF): return false
-	if n == "尘河": return along(way["散"], x) < 1.0
 	return true
 
 ## 沙后头两座高台的影子，和埋在沙里的太阳。put = 沙墙的左上角在屏幕上哪儿

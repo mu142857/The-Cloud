@@ -79,6 +79,7 @@ sky["图"] = {}
 def sky_layer(name, pic, more_pics=(), **q):
     """天的一层：白天、傍晚各一张。从 = 镜头 x 过了这儿才有；地上到 = 走到这儿就没了（暗渠地上不管，一直是第一片天）；起 = 图的左边对着哪个镜头 x；上 = 图往上多画了几行"""
     src = next(l for l in sky["层"] if l["名"] == pic)
+    if name in ("天", "天_东", "尘河"): src["速"] = [0, 0]  # 云靠风吹，天和太阳不跟镜头走
     path, _, size = put(SKY / f"{pic}.png", "天/" + pic, False)
     extra = {"dusk": put(SKY / f"傍晚/{pic}.png", "天/傍晚_" + pic, False)[0]} | {k: put(SKY / f"{n}.png", "天/" + n, False)[0] for k, n in more_pics}
     assert size == [src["宽"], src["高"]], src
@@ -103,8 +104,8 @@ def chain(name):
 turn = sky["走法"]["地上"]["段"][0]["到"]                 # 走到这儿换一片天，那时整屏是沙
 sky_layer("天", "尘河_天", 地上到=turn, 下移=sky["傍晚下移"])
 sky_layer("天_东", "高台_天", 从=turn, 起=turn, 下移=sky["傍晚下移"], 只在="地上")
+sky_layer("尘河", "尘河_云")
 sky_layer("高台", "高台_高台", 从=turn, 起=turn, 只在="地上")
-sky_layer("尘河", "尘河_云", [("order", "尘河_次序")], 地上到=turn)
 sky_layer("沙墙", "沙墙", [("shade", "沙影"), ("glow1", "沙光_一"), ("glow2", "沙光_二"), ("glow3", "沙光_三")])
 a = np.asarray(Image.open(SKY / "沙墙.png").convert("RGBA"))[..., 3] > 0
 sky["沙顶"] = [int(v) - 44 for v in a.argmax(0)]           # 沙墙每一列从哪一行开始有沙：太阳埋多深照它算

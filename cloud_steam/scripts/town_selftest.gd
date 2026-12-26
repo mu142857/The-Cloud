@@ -78,6 +78,7 @@ func run() -> void:
 	if only.is_empty() or "under" in only: await _under()
 	if only.is_empty() or "steps" in only: await _climbs()
 	if "jing" in only: await _scenery()
+	if "sky" in only: _sky()
 	if "newlook" in only: await _newlook()
 	if "newground" in only: await _newground()
 	if "view" in only: await load("res://scripts/view_selftest.gd").new().run(self)
@@ -179,6 +180,30 @@ func _scenery() -> void:
 	await _laps()
 
 # ---------------------------------------------------------------- 新背景（--newlook）
+func _sky() -> void:
+	var a: Node2D = main.area
+	var b: Node2D = a.backdrop
+	var home: Vector2 = a.book.home_at
+	var cloud: Sprite2D = b.sky.pics["尘河"]
+	var width := cloud.region_rect.size.x
+	for cam in [Vector2(-2060,181),Vector2(3500,230),Vector2(6100,-230)]:
+		for sec in [0.0,2.0,151.0,1140.0]:
+			b.sky.sync(home+cam,cam,false,0.0,0.0,Color.WHITE,sec)
+			var u: float = cloud.material.get_shader_parameter("cloud_x")
+			ok(cloud.visible and cloud.position-home-cam==Vector2(0,-44) and is_equal_approx(u*width,fposmod(300.0-sec*2.0,width*2.0)), "云跟着镜头跑了 %s %s" % [cam,sec])
+			ok(a.SKY.sun(cam,false,0.0).x==331,"太阳和天底图没有对齐")
+	# 两片天同时只有一片；尘河贯穿整段；光从哪来走一路不跳
+	var last := Vector2.INF
+	for x in range(-2060, 10361, 4):
+		var at: Vector2 = a.SKY.light(Vector2(x, 181), false, 0.0)
+		if last != Vector2.INF and at.distance_to(last) > 4.0: ok(false, "镜头 %d，光的方向跳了 %.1f" % [x, at.distance_to(last)])
+		last = at
+		if x % 80 != 20: continue
+		b.sync(home + Vector2(x, 181), Vector2(x, 181), 1.0)
+		if b.sky.pics["天"].visible == b.sky.pics["天_东"].visible or not b.sky.pics["尘河"].visible: ok(false, "镜头 %d，天不对" % x)
+	ok(a.SKY.sun(Vector2(-2060, 181), false, 0.0) == Vector2(331, 92) and a.SKY.sun(Vector2(4500, 181), false, 1.0) == Vector2(331, 142), "太阳不在图里画的地方")
+	ok(a.SKY.shadow(4500.0, false) == 0.15 and a.SKY.shadow(0.0, false) == 1.0 and a.SKY.shadow(4500.0, true) == 1.0, "漫天沙的时候影子没淡")
+
 func _newlook() -> void:
 	var a: Node2D = main.area
 	var b: Node2D = a.backdrop
@@ -268,17 +293,7 @@ func _newlook() -> void:
 		b.sync(home + Vector2(q[0], 168), Vector2(q[0], 168), 1.0)
 		ok(gorge.visible != q[1], "镜头 %d，河谷该在沙后头换上来" % q[0])
 	ok(a.SKY.rise(5700.0, false) == 0.0 and a.SKY.rise(6400.0, false) == 83.0 and a.SKY.rise(9000.0, false) == 83.0 and a.SKY.rise(9000.0, true) == 0.0, "集市的街往上爬，远景的镜头没跟着补")
-	# 两片天同时只有一片；尘河到土坑东头散光；光从哪来走一路不跳
-	var last := Vector2.INF
-	for x in range(-2060, 10361, 4):
-		var at: Vector2 = a.SKY.light(Vector2(x, 181), false, 0.0)
-		if last != Vector2.INF and at.distance_to(last) > 4.0: ok(false, "镜头 %d，光的方向跳了 %.1f" % [x, at.distance_to(last)])
-		last = at
-		if x % 80 != 20: continue
-		b.sync(home + Vector2(x, 181), Vector2(x, 181), 1.0)
-		if b.sky.pics["天"].visible == b.sky.pics["天_东"].visible or b.sky.pics["尘河"].visible and x >= 3000: ok(false, "镜头 %d，天不对" % x)
-	ok(a.SKY.sun(Vector2(-2060, 181), false, 0.0) == Vector2(331, 92) and a.SKY.sun(Vector2(4500, 181), false, 1.0) == Vector2(331, 142), "太阳不在图里画的地方")
-	ok(a.SKY.shadow(4500.0, false) == 0.15 and a.SKY.shadow(0.0, false) == 1.0 and a.SKY.shadow(4500.0, true) == 1.0, "漫天沙的时候影子没淡")
+	_sky()
 
 	# 会动的：21 件，加上远处小集市的 7 件，照说明里的式子走
 	ok(b.things.size() == 28, "会动的该有 28 件，有 %d" % b.things.size())

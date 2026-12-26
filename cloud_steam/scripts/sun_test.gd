@@ -50,6 +50,7 @@ var folk: Array[Folk] = []
 var cook: Folk
 var crowd := Node2D.new()
 var things: Array[Sprite2D] = []
+var _seconds := 0.0
 var _cam_f := 0.0
 var sky := preload("res://scripts/sky.gd").new()
 var _back: Array = []                # [精灵, 层的数据]，和游戏里同一份（data/maps/sand_jing.json），天的几层归 sky
@@ -218,6 +219,7 @@ func _pressed(k: Key) -> bool:
 	return hit
 
 func _physics_process(dt: float) -> void:
+	_seconds += dt
 	if _pressed(KEY_TAB): go(PLACES[(PLACES.find(place) + 1) % PLACES.size()])
 	if _pressed(KEY_E):
 		part = "evening" if part == "noon" else "noon"
@@ -257,7 +259,7 @@ func _move_camera(dt := 1.0) -> void:
 	var deep := "渠" in str(AT[place].line)
 	var far := cam + (Vector2(-640, 1936) if deep else Vector2.ZERO)          # 暗渠摆在高处，远景从它自己的左上角算，街面低 24；画到头就停。和 area.gd、backdrop.gd 一样
 	far = far.clamp(Vector2(-2060, -290), Vector2(10360, 480))
-	sky.sync(home + cam, far, deep, float(sun.now["夜"]))
+	sky.sync(home + cam, far, deep, float(sun.now["夜"]), -1.0, Color.WHITE, _seconds)
 	for b in _back:
 		var l: Dictionary = b[1]
 		b[0].position = home + cam + Vector2(l.at[0] - roundf((far.x + 2060) * l.speed[0]), l.at[1] - roundf((far.y - 181) * l.speed[1]))

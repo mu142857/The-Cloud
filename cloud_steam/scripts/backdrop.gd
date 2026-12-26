@@ -220,7 +220,7 @@ func sync(cam: Vector2, rel: Vector2, here: float, deep := false) -> void:
 	if not visible: return
 	modulate.a = a
 	var at: Vector2 = rel.clamp(Vector2(spec.reach[0], spec.reach[2]), Vector2(spec.reach[1], spec.reach[3])) - area.v(spec.zero)
-	if sky: sky.sync(cam, at + area.v(spec.zero), deep, night, low, wash)
+	if sky: sky.sync(cam, at + area.v(spec.zero), deep, night, low, wash, _t)
 	for i in pics.size():
 		var l: Dictionary = spec.layers[i]
 		if l.get("sky", false): continue
