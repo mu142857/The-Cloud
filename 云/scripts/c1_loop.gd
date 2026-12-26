@@ -46,6 +46,7 @@ var _end: Node
 
 func _ready() -> void:
 	process_priority = -10                 # 在晨（chen.gd）之前算好 intro_run，这一帧她就不往前挪
+	level.chen.belt_fn = func() -> float: return d     # 章鱼皮：跑步机卷了多远告诉它，触手才跟着跑（chen.gd 的 belt_fn）
 	var cm: Dictionary = (level.chen.get_script() as Script).get_script_constant_map()
 	_sink = float(cm.get("SINK", 1))
 	_run_speed = float(cm.get("RUN_SPEED", 150.0))

@@ -71,6 +71,10 @@ var _to_face := 1
 var _floor := NAN                   # 被拎着时外面说的地面在世界里多高（NAN = 不知道）
 var _tilt := 0.0                    # 整个人被转了多少（外面转的是父节点），拖着的触手照这个找「下」
 var _pos := Vector2.ZERO            # 脚底在世界里的哪一格（不 puppet 时就是 position）
+## 跑步机（12-26 用户：「过场动画的时候，跑步动画失灵了」）：片头 CG、鹿带路那段原地循环里，晨的世界 x 是钉住的（chen.intro_run），
+## 只有背景往后卷——puppet 的章鱼看不到位移，就站着不动被背景拖过去。belt = 外面说的「虚拟地已经走了多远」：
+## 章鱼自己算的那套坐标（_x、触手扒的点、问地面）一律加上它，就是在一条一直往前的地上走；只有摆到画面上、往外报落脚点、算灯时减回来。
+var belt := 0.0
 
 var _y := 0.0
 var _x := 0.0
@@ -165,9 +169,24 @@ func place(at: Vector2) -> void:
 func _process(delta: float) -> void:
 	if lead.is_valid():
 		var to: Array = lead.call()
-		follow(to[0], to[1], to[2], to[3], to[4])
+		belt = float(to[5]) if to.size() > 5 else 0.0
+		follow(to[0] + Vector2(belt, 0.0), to[1], to[2], to[3], to[4])
 	step(minf(delta, 0.05))
 	_paint()
+
+
+## 跑步机停了、外面把 belt 归零：自己那套坐标整体挪 dx（画出来一格不变，不会当成「被挪到别处」重新扒一遍）
+func shift_x(dx: float) -> void:
+	_x += dx
+	_to.x += dx
+	_pos.x += dx
+	for l in legs:
+		l.tip.x += dx
+		l.from.x += dx
+		l.probe.x += dx
+		l.goal.x += dx
+		for i in l.nodes.size():
+			l.nodes[i].x += dx
 
 
 ## puppet：这一帧脚底该在世界里的哪、朝哪边、是不是被拎着 / 抛着 / 趴着（tilt = 整个人转了几弧度）
@@ -258,7 +277,7 @@ func set_light(cfg: Dictionary, origin := Vector2.ZERO) -> void:
 func _update_light(delta: float) -> void:
 	if _lamps.is_empty():
 		return
-	var chest := (_pos if puppet else position) + CHEST
+	var chest := (_pos - Vector2(belt, 0.0) if puppet else position) + CHEST
 	var best := 0.0
 	for l: Dictionary in _lamps:
 		var d: Vector2 = l["at"] - chest
@@ -379,7 +398,7 @@ func step(delta: float) -> void:
 		if was == REACH and l.st == GRIP:
 			landed += 1
 			if dir != 0:
-				stepped.emit(l.tip)
+				stepped.emit(l.tip - Vector2(belt, 0.0))
 	_cloth(delta, landed)
 	for l in legs:
 		_bend(l, delta)
@@ -440,7 +459,7 @@ func _height(delta: float) -> void:
 func _place_node() -> void:
 	_pos = Vector2(roundf(_x), roundf(_y))
 	if puppet and is_inside_tree():
-		global_position = _pos                                     # 父节点可能转着、缩着（被甩出去、落地压扁），脚底还是钉在这一格
+		global_position = _pos - Vector2(belt, 0.0)                # 父节点可能转着、缩着（被甩出去、落地压扁），脚底还是钉在这一格
 	else:
 		position = _pos
 
