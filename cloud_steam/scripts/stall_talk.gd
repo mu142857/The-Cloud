@@ -73,7 +73,7 @@ func _empty() -> String:
 ## 有他想换的东西，多一项「给」。货卖完了就没得偷
 func _list() -> void:
 	_menu = ["buy", "steal", "leave"] if law.eco.can_swap(stall.owner).is_empty() else ["buy", "give", "steal", "leave"]
-	if stall.owner == "water_seller" and law.main.area.has_node("排队的罐子"): _menu.erase("steal")      # 他的包只能变成罐子排队去摸（jar_line.gd）
+	if stall.owner == "water_seller" and (stall.get("queue_only", false) or law.main.area.has_node("排队的罐子")): _menu.erase("steal")      # 他的包只能变成罐子排队去摸（jar_line.gd）
 	if law.eco.has(stall.owner).stock.is_empty(): _menu.erase("steal")
 	if not _menu.has("steal"): law.main.player.duck = false      # 蹲下只为了偷
 	elif is_instance_valid(law.pickings) and law.pickings.can_duck(stall.owner): _menu.insert(_menu.size() - 1, "duck")
