@@ -359,7 +359,7 @@ func _prep_chapter(ch: String) -> void:
 # ======================================================================= 传送：每章一张简略地图
 func _build_teleport(v: VBoxContainer) -> void:
 	# 12-26 用户要「先选星球，再从大地图里选小区块」：所有星球的所有地图在 F6 那个面板里（scripts/dev_warp.gd），这里留一个入口
-	v.add_child(_btn("所有星球的地图  [F6]", DevWarp.open, "先选星球，再点大地图上的区块；小样场景里按 F6 也能开"))
+	v.add_child(_btn("所有星球的地图  [`]", DevWarp.open, "先选星球，再点大地图上的区块；哪个场景里点左上角的「地图」或按数字 1 左边那个键也能开"))
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 2)
 	v.add_child(tabs)

@@ -5,7 +5,10 @@ extends CanvasLayer
 ## 这个面板管的是「所有星球的所有地图」，F12 传送页最上面有按钮开它，F12 的「快走」和这里的「快速移动」是同一个开关。
 ##
 ## 用法：
-##   F6          开 / 关（开着时 Esc 也关）。全程用鼠标点，不抢方向键
+##   左上角「地图」小按钮 / 数字 1 左边那个键（` ~）/ F6    开 / 关（开着时 Esc 也关）。全程用鼠标点，不抢方向键
+##               12-26 用户「控制面板在哪里我没有看见」：F6 在编辑器内嵌的游戏窗口里是编辑器的「运行当前场景」，到不了游戏，
+##               所以加了一个看得见的按钮和一个编辑器不占的键；F6 留着，单独窗口跑的时候还能用。
+##               按钮只在 debug 构建里有；带着调试参数跑的（自动玩、QA、截图、录样片）不出，免得进画面，要它出来加 -- --warp_btn
 ##   上面一排    星球（data/star_map.json 那九颗的图标 + 「别的」：驾驶舱、飞行、星图、各种试验场景）
 ##   中间        这颗星球的大地图，一个区块一个方块，方块里是那张图的小样：
 ##               绿边 = 能进去走（小样场景 / 正篇那一章的自由探索，站在那个房间）
@@ -57,6 +60,7 @@ var _thumbs := {}                 # 路径 → Texture2D / null
 var _viewer: Control
 var _view_tex: Texture2D
 var _shooting := false
+var _corner: CanvasLayer          # 左上角那个看得见的入口（自己一层：这个节点 visible = false 时它照样在）
 
 
 func _ready() -> void:
@@ -73,6 +77,7 @@ func _ready() -> void:
 		fast = bool(cfg.get_value("dev", "fast", false)) and OS.get_cmdline_user_args().is_empty()
 		_pi = int(cfg.get_value("dev", "planet", 0))
 	_load_data()
+	_build_corner()
 	_pi = clampi(_pi, 0, maxi(_planets.size() - 1, 0))
 	for a in OS.get_cmdline_user_args():
 		if a == "--warp_shots" or a.begins_with("--warp_shots="):
@@ -93,6 +98,24 @@ func set_fast(v: bool) -> void:
 	_save_cfg()
 	if _fast_btn != null:
 		_fast_btn.text = ("■" if fast else "□") + " 快速移动 ×%d" % int(FAST_MUL)
+
+
+## 左上角的小按钮：平时半透明，鼠标挪上去变亮。挂在 root 上的另一层（这个 CanvasLayer 关着的时候整层不画）
+func _build_corner() -> void:
+	for a in OS.get_cmdline_user_args():
+		if not (a.begins_with("--warp_open") or a.begins_with("--warp_png") or a == "--warp_btn"):
+			return
+	_corner = CanvasLayer.new()
+	_corner.layer = 99
+	_corner.process_mode = Node.PROCESS_MODE_ALWAYS
+	var b := _small_btn("地图 `", open, "开发用：所有星球的地图传送（也可以按数字 1 左边那个键）。正式版里没有这个按钮")
+	b.theme = UITheme.get_theme()
+	b.position = Vector2(2, 2)
+	b.modulate.a = 0.55
+	b.mouse_entered.connect(func(): b.modulate.a = 1.0)
+	b.mouse_exited.connect(func(): b.modulate.a = 0.55)
+	_corner.add_child(b)
+	get_tree().root.add_child.call_deferred(_corner)
 
 
 func open() -> void:
@@ -134,7 +157,8 @@ func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed or k.echo:
 		return
-	if k.keycode == KEY_F6:
+	var bare := not (k.ctrl_pressed or k.shift_pressed or k.alt_pressed or k.meta_pressed)
+	if k.keycode == KEY_F6 or (k.physical_keycode == KEY_QUOTELEFT and bare):
 		get_viewport().set_input_as_handled()
 		if visible:
 			close()
@@ -287,7 +311,7 @@ func _build() -> void:
 	title.add_theme_color_override("font_color", UITheme.WARM)
 	_root.add_child(title)
 	var hint := Label.new()
-	hint.text = "先选星球，再点区块   F6 / Esc 关"
+	hint.text = "先选星球，再点区块   ` / Esc 关"
 	hint.position = Vector2(72, 6)
 	hint.add_theme_font_size_override("font_size", FS)
 	hint.add_theme_color_override("font_color", UITheme.TEXT_DIM)

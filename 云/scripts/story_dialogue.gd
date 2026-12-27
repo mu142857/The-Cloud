@@ -464,19 +464,28 @@ func _draw_tail() -> void:
 
 # ======================================================================= 主角说话
 ## 作者 12-25：「从这里开始主角，就是换成我们的章鱼……他说话的时候，直接切换到立绘和对话框，就可以」。
-## 主角（say 的 voice == "chen"）的每一句：画面压暗，左边是会动的大立绘（scripts/hero_talk.gd），右边一个对话框，字在框里一个个蹦出来。
+## 主角（say 的 voice == "chen"）的每一句：画面压暗，左边是会动的半身立绘（scripts/hero_talk.gd），底下一条横着的对话框，字在框里一个个蹦出来。
+## 作者 12-26：「立绘不应该是全身，而是半身，放在左边，有一半身体是被对话框遮住的」——
+##   立绘站在对话框后面：腰带往下（大衣下摆、垂着的那只手、触手腿）都在框后面，框的上沿就是切口，所以不悬空、也看不见切口。
+##   框后面那一截不画（_hero_clip 裁掉），免得透过半透明的框看见一团腿压在字底下。手抬起来时从框后面伸出来，放下去就回到框后面。
+##   立绘的一个像素 = 屏幕上整数个像素（_hero_fit 照窗口大小算），窗口不是 720p 的整数倍时也不糊、不出现宽窄不一的像素。
+##   话长了框往上长，立绘跟着往上让，嘴不会被框盖住；帽子顶到屏幕上沿就不再让。
 ## 字还是 12-24 定的那种不太工整的字（scripts/hero_words.gd，「字打出来不能那么工整，应该稍微的乱一点点」），只是现在放在框里。
 ## 不淡入淡出，直接切。连着说几句时立绘不收（_hero_keep）；别人一开口、对话结束就收掉，回到游戏画面。
 ## 确认键和别人的台词一样：第一下把这句补完，第二下下一句。自己小声嘀咕（murmur）、头顶的小气泡（bark）不切立绘，免得走着路被打断。
 ## 情绪和动作：剧本那一步写了 "mood" / "act" 就用（story_runner 放进 hero_hint）；没写就看这句话的标点猜一个（_hero_guess）。
 ## hero_portrait = false（--chen_old）：主角还是晨原来的样子，照旧在头顶出框。
 const HERO_DIM := Color(0.035, 0.02, 0.05, 0.66)
-const HERO_AT := Vector2(18, 28)             # 立绘左上角
-const HERO_SCALE := 0.75
-const HERO_BOX_X := 236.0
-const HERO_BOX_W := 226.0
-const HERO_TEXT_W := 198.0
-const HERO_MOUTH_Y := 118.0                  # 嘴在屏幕上多高：框的小尖角对着这里
+const HERO_X := 10.0                         # 立绘左边（它的图左边留了 11 像素空，手臂荡到最左也不会出屏幕）
+const HERO_SCALE := 0.95                     # 立绘一个像素最多占这么多（480×270 里的单位）；实际取不超过它的整数屏幕像素
+const HERO_CUT := 190.0                      # 立绘从上往下第几行压在框的上沿：腰带下面一点
+const HERO_HAT := -10.0                      # 帽顶在立绘里的第几行（帽子比图的上边高）
+const HERO_TOP := 3.0                        # 帽顶最高到屏幕哪里
+const HERO_BOX_X := 14.0
+const HERO_BOX_W := 452.0
+const HERO_BOX_BOTTOM := 263.0
+const HERO_BOX_MIN := 74.0                   # 框最矮这么高（名字 + 两行）：一两行的话立绘不上下跳
+const HERO_TEXT_W := 424.0
 const HERO_BG := Color(0.07, 0.04, 0.08, 0.9)
 const HERO_EDGE := Color(0.76, 0.56, 0.5, 0.55)
 
@@ -490,7 +499,7 @@ var _hero_talk: HeroTalk
 var _hero_words: HeroWords
 var _hero_box: Panel
 var _hero_name: Label
-var _hero_tail: Control
+var _hero_clip: Control
 var _hero_more: ColorRect
 
 
@@ -508,25 +517,18 @@ func _hero_build() -> void:
 	dim.size = Vector2(560, 350)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hero_root.add_child(dim)
+	_hero_clip = Control.new()                   # 只画框上沿以上的部分
+	_hero_clip.clip_contents = true
+	_hero_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_clip.position = Vector2(-40, -40)
+	_hero_root.add_child(_hero_clip)
 	_hero_talk = HeroTalk.new()
-	_hero_talk.scale = Vector2.ONE * HERO_SCALE
-	_hero_talk.position = HERO_AT
 	_hero_talk.ground = false
-	_hero_root.add_child(_hero_talk)
+	_hero_clip.add_child(_hero_talk)
 	_hero_box = Panel.new()
 	_hero_box.add_theme_stylebox_override("panel", UITheme.box(HERO_BG, HERO_EDGE, 1))
 	_hero_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hero_root.add_child(_hero_box)
-	_hero_tail = Control.new()
-	_hero_tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hero_tail.draw.connect(func():
-		# 朝左的像素尖角，挂在框左沿，指着他的嘴：7、5、3、1 高，上下各一格框边色
-		for i in 4:
-			var h := 7 - i * 2
-			_hero_tail.draw_rect(Rect2(-1 - i, -h / 2, 1, h), HERO_BG)
-			_hero_tail.draw_rect(Rect2(-1 - i, -h / 2, 1, 1), HERO_EDGE)
-			_hero_tail.draw_rect(Rect2(-1 - i, h / 2, 1, 1), HERO_EDGE))
-	_hero_root.add_child(_hero_tail)
 	_hero_name = _mk_label(UITheme.ACCENT)
 	_hero_box.add_child(_hero_name)
 	_hero_words = HeroWords.new()
@@ -571,18 +573,30 @@ func _hero_show(who_name: String, name_color: Color, text: String, added: bool) 
 	_hero_words.modulate = ADDED_C.lerp(Color.WHITE, 0.35) if added else Color.WHITE
 	_hero_words.say(text, how[0], HERO_TEXT_W)
 	_hero_len = text.length() * _hero_talk.char_sec()
-	# 框多高看这句话排了几行；竖着居中在嘴那一带，放不下就往上让
+	# 框贴着屏幕下沿，多高看这句话排了几行；话长了往上长
 	var top := 22.0 if _hero_name.visible else 8.0
-	var h := top + _hero_words.lines * HeroWords.LINE + 12.0
-	var y := clampf(roundf(HERO_MOUTH_Y - h * 0.4), 14.0, 256.0 - h)
+	var h := maxf(HERO_BOX_MIN, top + _hero_words.lines * HeroWords.LINE + 12.0)
+	var y := maxf(8.0, HERO_BOX_BOTTOM - h)
 	_hero_box.position = Vector2(HERO_BOX_X, y)
 	_hero_box.size = Vector2(HERO_BOX_W, h)
 	_hero_name.position = Vector2(12, 4)
 	_hero_words.position = Vector2(13, top)
-	_hero_tail.position = Vector2(HERO_BOX_X + 1.0, clampf(HERO_MOUTH_Y, y + 8.0, y + h - 8.0))
-	_hero_tail.queue_redraw()
 	_hero_more.position = Vector2(HERO_BOX_W - 10.0, h - 8.0)
 	_hero_more.visible = false
+	_hero_fit(y)
+
+
+## 立绘摆在框后面：HERO_CUT 那一行压在框的上沿（box_y），框后面的不画。
+## 一个立绘像素 = 整数个屏幕像素，位置也落在屏幕像素上（窗口最大化时一个单位是 3.7 个屏幕像素这种，不这样算就糊）。
+func _hero_fit(box_y: float) -> void:
+	var px := maxf(0.01, get_viewport().get_stretch_transform().get_scale().y)      # 一个单位几个屏幕像素
+	var k := maxf(1.0, floorf(HERO_SCALE * px + 0.001))
+	var sc := k / px
+	var at := Vector2(HERO_X, maxf(HERO_TOP - HERO_HAT * sc, box_y - HERO_CUT * sc))
+	at = (at * px).round() / px
+	_hero_clip.size = Vector2(560, box_y + 1.0 - _hero_clip.position.y)      # 多留一个单位压在框边底下，不露缝
+	_hero_talk.scale = Vector2.ONE * sc
+	_hero_talk.position = at - _hero_clip.position
 
 
 ## 这句话直接补完：字全出来，嘴合上

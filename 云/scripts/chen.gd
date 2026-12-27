@@ -63,6 +63,11 @@ const EYE_CHANCE := 0.25           # 该眨眼时有多大可能换成 idle_eye�
 
 var facing := 1                    # 1 朝右，-1 朝左
 var intro_run := false
+## 跑步机已经卷了多远（世界 x 钉住、背景往后卷的那些段）。c1_loop.gd 把它的 d 接到 belt_fn 上；没人接的（别处也用 intro_run）自己按速度累计。
+## 章鱼皮靠它知道「其实在往前走」（hero.gd 的 belt），不然 puppet 的章鱼看不到位移，站着不动。
+var belt_fn: Callable
+var _belt_own := 0.0
+var _belt_base := 0.0              # 上一次不在跑步机上时 belt 是多少：告诉章鱼的是减掉它以后的（下了跑步机 = 0，别的房间的地面不是一圈一圈的）
 var auto_dir := 0.0                # 非 0 时自己走（--walk、空格展示模式）
 var input_enabled := true          # false = 不听键盘（过场、打开面板时）；auto_dir 照样能让她走
 var _idle_t := 0.0
@@ -164,6 +169,8 @@ func _process(delta: float) -> void:
 		_snap_walk(delta)
 	else:
 		_x = NAN
+		if _vel > 0.0 and intro_run and not belt_fn.is_valid():
+			_belt_own += facing * _vel * delta
 	_idle_t += delta
 
 
@@ -317,14 +324,19 @@ func _hero_lead() -> Array:
 	_pivot.modulate = spr.modulate * spr.self_modulate
 	var at := _pivot.global_position
 	var gy := at.y
+	var belt_raw: float = float(belt_fn.call()) if belt_fn.is_valid() else _belt_own
+	if not intro_run and belt_raw != _belt_base:
+		hero.shift_x(_belt_base - belt_raw)     # 下了跑步机（这时卷的是整圈，地面和世界对得上）：归零，章鱼那套坐标跟着挪回来
+		_belt_base = belt_raw
+	var belt := belt_raw - _belt_base
 	if ground_fn.is_valid():
-		gy = roundf(float(ground_fn.call(position.x))) + SINK + (at.y - position.y)
+		gy = roundf(float(ground_fn.call(position.x + belt))) + SINK + (at.y - position.y)     # 跑步机上脚下的地是 x + belt 那里的（c1_loop._stick_feet）
 	# 被拎着：整个人转着（甩出舱、趴着），或者站着不走却不在地上（过场把她挪到半空）。走着的时候脚下的台阶差几格不算
 	var carry := absf(spr.rotation) > 0.02 or (_vel <= 0.0 and absf(at.y - gy) > 2.5)
 	var floor_y := gy - (_pivot.global_position.y - position.y)
 	if not carry:
 		at.y = gy
-	return [at, facing, carry, spr.global_rotation, floor_y if carry else NAN]
+	return [at, facing, carry, spr.global_rotation, floor_y if carry else NAN, belt]
 
 
 func _hero_light() -> void:
