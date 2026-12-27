@@ -15,7 +15,29 @@ signal closed
 signal finished
 
 # ---------------------------------------------------------------- 版面
-const DAY := "jar_seller"                    # 白天集市的背景和陶片串在这个文件夹里，砂岩星球的摊主共用
+const DAY := "jar_seller"
+# 从对应房间的室内层取景。卖罐子的留在日晒的露天货架前。
+const ROOMS := {
+	"gangpo": ["huaishu/houses/gang", Rect2(35, 83, 118, 19)],
+	"manyi": ["huaishu/houses/pi", Rect2(38, 91, 236, 38)],
+	"zhengyi": ["huaishu/houses/mian", Rect2(25, 106, 157, 25)],
+	"cloth_seller": ["ji_s2/houses/bu", Rect2(22, 43, 118, 19)],
+	"greens_seller": ["ji_s4/houses/cai", Rect2(22, 50, 118, 19)]
+}
+const LINING := {"gangpo":Color("ffcfb0"), "manyi":Color("d1eaff"), "zhengyi":Color("ffdc93"),
+	"cloth_seller":Color("cebcff"), "greens_seller":Color("c9efa5")}
+# 集市保留 pickings 的远近难度。每组由好够到难够排列，普通时在自己的格子里打乱。
+const STALL_POCKETS := {
+	"jar_seller": {
+		"straps":[Rect2(170,187,64,5),Rect2(225,126,64,5)],
+		"spots":[Vector2(192,221),Vector2(283,186),Vector2(349,223),Vector2(132,177),Vector2(249,149),Vector2(348,132)]},
+	"cloth_seller": {
+		"straps":[Rect2(182,84,5,89),Rect2(260,84,5,89)],
+		"spots":[Vector2(245,198),Vector2(164,216),Vector2(332,211),Vector2(204,127),Vector2(128,185),Vector2(355,104)]},
+	"greens_seller": {
+		"straps":[Rect2(114,205,64,5),Rect2(288,201,64,5)],
+		"spots":[Vector2(213,216),Vector2(267,124),Vector2(166,184),Vector2(211,108),Vector2(291,160),Vector2(338,229)]}
+}
 const PORTRAIT := Rect2(4, 4, 472, 76)       # 944×152 像素，和 tools/steal_portrait_art.py 一致
 const AREA := Rect2(92, 84, 296, 180)          # 改了要同步 tools/steal_art.py
 const LEFT := Rect2(4, 84, 84, 180)
@@ -344,6 +366,8 @@ func _ready() -> void:
 			if ResourceLoader.exists(ART + who_dir + "/" + n + ".png"): from = ART + who_dir + "/" + n + ".png"
 		_tex[n] = _load(from)
 	_dress()
+	if law.main.newlook and ROOMS.has(owner_id):
+		_tex.room = load("res://art/newlook/areas/sand_%s/室内.png" % ROOMS[owner_id][0])
 	_world = SubViewport.new()                      # 同一个世界，另一只眼睛：提示、话框这些界面不会拍进去。要排在 vp 前头：同级的画布先来的先画，反过来第一帧是黑的
 	_world.size = Vector2i(960, 540)
 	_world.disable_3d = true
@@ -472,12 +496,18 @@ func _new_round() -> void:
 		_dividers.append_array(pocket.straps)
 		spots = pocket.spots.duplicate()
 		spots.reverse()
-	elif put != "乱":                     # 陶片以外的先挑位置：等准了在包口，给他盯着就在最里头
-		spots = EASY.duplicate()
-		if put == "近": spots.reverse()      # 下面从末尾往前拿
-		things.shuffle()
-		var cash := func(q: Dictionary) -> bool: return law.eco.is_money(q["id"])
-		things = things.filter(func(q): return not cash.call(q)) + things.filter(cash)
+	else:
+		if STALL_POCKETS.has(owner_id):
+			var layout: Dictionary = STALL_POCKETS[owner_id]
+			_dividers.append_array(layout.straps)
+			spots = layout.spots.duplicate()
+			if put == "乱": spots.shuffle()
+		elif put != "乱": spots = EASY.duplicate()
+		if put != "乱":
+			if put == "近": spots.reverse()
+			things.shuffle()
+			var cash := func(q: Dictionary) -> bool: return law.eco.is_money(q["id"])
+			things = things.filter(func(q): return not cash.call(q)) + things.filter(cash)
 	for it: Dictionary in things:
 		var at: Vector2 = spots.pop_back()
 		var tex := _load(ART + "item_" + it["id"] + ".png")
@@ -1819,13 +1849,16 @@ func _draw_portrait() -> void:
 	var tone := _shade()
 	var strings := tone * sky
 	tone *= _lampshade()
-	_spr("portrait_bg", o, sky)
-	if _tex.get("portrait_bg_傍晚") != null and _dusk() > 0.0: _spr("portrait_bg_傍晚", o, Color(sky, _dusk()))
-	# 绳子上挂的一串串陶片：两帧，错开晃。白天的集市，没有灯光和飞虫（河流夜市那套在 ../云/scripts/steal.gd）
-	for k in 4:
-		var lx: float = [22.0, 118.0, 330.0, 448.0][k]
-		var ly: float = [4.0, 7.0, 5.0, 2.0][k]
-		_spr_frame("portrait_lamp", int(_t * 1.4 + k * 0.7) % 2, 28, o + Vector2(lx, ly), strings)
+	if _tex.has("room"):
+		_cv.draw_texture_rect_region(_tex.room, PORTRAIT, ROOMS[owner_id][1], strings)
+	else:
+		_spr("portrait_bg", o, sky)
+		if _tex.get("portrait_bg_傍晚") != null and _dusk() > 0.0: _spr("portrait_bg_傍晚", o, Color(sky, _dusk()))
+		# 绳子上挂的一串串陶片：两帧，错开晃。白天的集市，没有灯光和飞虫（河流夜市那套在 ../云/scripts/steal.gd）
+		for k in 4:
+			var lx: float = [22.0, 118.0, 330.0, 448.0][k]
+			var ly: float = [4.0, 7.0, 5.0, 2.0][k]
+			_spr_frame("portrait_lamp", int(_t * 1.4 + k * 0.7) % 2, 28, o + Vector2(lx, ly), strings)
 	# 摊主：呼吸 0 1 2 2 1 0，头比肩膀慢半拍；肩膀抬几个像素，头跟着抬
 	var beat := int(_t / 0.22)
 	var breath: int = [0, 0, 1, 2, 2, 2, 1, 0][beat % 8]
@@ -1923,7 +1956,8 @@ func _eye(head: Vector2, c: Vector2, white_x: int, ball_x: int, ball_w: int, rea
 
 
 func _draw_bag(rise: float) -> void:
-	var tint := Color.WHITE.lerp(DIMMED, _dim)
+	var tint: Color = LINING.get(owner_id, Color.WHITE)
+	tint = tint.lerp(DIMMED, _dim)
 	var a := 1.0 - _dim            # 收场时东西淡掉，偷到的在结算里摆出来
 	if _tex.get("bag_inside") != null:
 		_spr("bag_inside", AREA.position, tint)
