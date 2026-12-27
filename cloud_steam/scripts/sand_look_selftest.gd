@@ -1,5 +1,5 @@
 extends Node
-## 定调试走的自测：tools/gt_headless.sh 90 日志 -- 之类的 headless 跑法，场景参数 res://scenes/sand_look.tscn，后面加 -- --looktest
+## 定调试走的自测：tools/gt_headless.sh 90 日志 -- 之类的 headless 跑法，脚本参数 --script res://test/lighting.gd，后面加 -- --looktest
 ## 查：街上三屏来回走、进出棚子来回走、节点不增加、每层都盖满屏幕、镜头和人不抖、章鱼进出树影和船影、影子跟着走。
 
 var main: Node2D

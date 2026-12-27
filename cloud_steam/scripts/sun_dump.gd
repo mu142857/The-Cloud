@@ -1,6 +1,6 @@
 extends Node
 ## 出合成图用（tools/sun_shot.py 会自己调）：不开窗口，把试光场地这一帧要画的每样东西写成 json，那边照着在离屏画布上画。
-##   Godot --headless --path . res://scenes/sun_test.tscn -- --sundump=清单.json     清单 = [{name, place, x, part, cam, left, up, frame}]，写回同名 .out.json
+##   Godot --headless --path . --script res://test/lighting.gd -- --sundump=清单.json     清单 = [{name, place, x, part, cam, left, up, frame}]，写回同名 .out.json
 
 var main: Node
 

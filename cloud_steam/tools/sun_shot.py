@@ -63,7 +63,7 @@ def frame(s, lit=True, keep=lambda q: True):
 def grab(): o = np.zeros((270, 480, 4), np.uint8); g.glReadPixels(0, 0, 480, 270, 0x1908, 0x1401, o.ctypes.data_as(C.c_void_p)); e = g.glGetError(); assert e == 0, e; return o[..., :3]
 def dump(jobs):                                          # 锁常在别人手里，最多等 25 分钟
     f = Path(tempfile.mkdtemp()) / "jobs.json"; f.write_text(json.dumps(jobs)); log, o = Path(str(f) + ".log"), Path(str(f) + ".out.json")
-    r = subprocess.run([str(Path(__file__).resolve().parent / "gt_headless.sh"), *OPEN, "300", str(log), "res://scenes/sun_test.tscn", "--", f"--sundump={f}"], env=os.environ | {"GT_PROJ": str(R.resolve())}, timeout=1500)
+    r = subprocess.run([str(Path(__file__).resolve().parent / "gt_headless.sh"), *OPEN, "300", str(log), "--script", "res://test/lighting.gd", "--", f"--sundump={f}"], env=os.environ | {"GT_PROJ": str(R.resolve())}, timeout=1500)
     if r.returncode == 3: sys.exit(3)                    # 作者在用电脑，gt_headless.sh 已经说了
     t = log.read_text(errors="replace")
     if "ERROR" in t or not o.exists(): sys.exit(t)

@@ -1,6 +1,6 @@
 extends Node2D
-## 试看：太阳又大又近的一条街，走进去看光。编辑器里打开 scenes/sand_look.tscn 按 F6，或者
-##   Godot --path . res://scenes/sand_look.tscn            （后面加 -- --look=里 直接从棚子里开始）
+## 试看：太阳又大又近的一条街，走进去看光。启动方式如下
+##   Godot --path . --script res://test/lighting.gd -- --look  （换成 --look=里 直接从棚子里开始）
 ## ← → 走，Shift 快走，空格跳。往右走到底是草棚，走进去淡变成棚子里，往左走出来。
 ##
 ## 和游戏本体不相干，只借了 look_octo.gd。图、颜色、速度都在 art/sand_look/<哪一套>/look.json 里，用哪一套写在 data/sand_look.json，

@@ -1,5 +1,5 @@
 extends Node
-## 太阳光的自测：Godot --headless --path . res://scenes/sun_test.tscn -- --suntest。不开窗口，画面好不好看它不管。
+## 太阳光的自测：Godot --headless --path . --script res://test/lighting.gd -- --suntest。不开窗口，画面好不好看它不管。
 ##   十个地方都走一遍：挂没挂上、影子图和眼睛看到的对不对得上、长短影子换得顺不顺、推东西、跳、换段不跳、来回几十趟节点不增长、每帧花多久。
 
 var main: Node

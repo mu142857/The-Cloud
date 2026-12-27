@@ -18,7 +18,7 @@ R = Path(__file__).resolve().parent.parent
 OUT = R.parent / "云/docs/砂岩星球/打磨/没人用的图.md"
 bare = lambda t: "\n".join(re.sub(r"(^|\s)#(?![0-9a-fA-F]{6}).*$", "", l) for l in t.split("\n"))      # 注释里提到不算
 GD = {p.name: bare(p.read_text()) for p in (R / "scripts").glob("*.gd") if "selftest" not in p.name}
-TRIAL = {"sand_look.gd", "sand_look_walker.gd", "sun_test.gd", "sun_dump.gd"}      # 只有 scenes/sand_look.tscn、sun_test.tscn 用，主场景走不到
+TRIAL = {"sand_look.gd", "sand_look_walker.gd", "sun_test.gd", "sun_dump.gd"}      # 只有 test/lighting.gd 用，主场景走不到
 LIVE = {n: t for n, t in GD.items() if n not in TRIAL}
 JS = {p: p.read_text() for d in ("data", "art") for p in (R / d).rglob("*.json") if p != R / "data/sand_look.json"}
 FULL = set(re.findall(r'"res://(art/[^"]+)"', "\n".join([*LIVE.values(), *JS.values(), *(p.read_text() for p in (R / "scenes").glob("*.tscn"))])))
@@ -52,8 +52,8 @@ def main():
     book = "\n".join([*LIVE.values(), (R / "data/world.json").read_text(), *(t for p, t in JS.items() if "patrol" not in str(p))])
     for p in sorted((R / "art").rglob("*.png")):
         r = str(p.relative_to(R)); k = r[4:-4]
-        if r.startswith("art/sand_look/"): trial.append((r, "scenes/sand_look.tscn")); continue
-        if r.startswith("art/sun_test/"): trial.append((r, "scenes/sun_test.tscn")); continue
+        if r.startswith("art/sand_look/"): trial.append((r, "test/lighting.gd -- --look")); continue
+        if r.startswith("art/sun_test/"): trial.append((r, "test/lighting.gd")); continue
         if r in FULL or r[:-4] in FULL: continue
         if r.startswith("art/newlook/areas/"):
             if k[len("newlook/areas/"):] not in new: no.append((r, "新样子的地图块里没有这一张"))
@@ -87,8 +87,8 @@ def main():
          "## 正在接，先别动", "", *([soon[0][1] + "。", ""] + [f"- `{q}`" for q, _ in soon] if soon else ["没有。"]), "",
          "## 乙 只有出图的脚本用", "", *(rows(tool) if tool else ["没有。"]), "",
          "`sand_cong` 是葱爷放吊桥绳子那几格，`tools/locks_make.py` 把它画进 `locks/top_bridge.png`，游戏里读的是画好的那张。", "",
-         "## 丙 只有单独打开的试验场景用", "", "主场景走不到，编辑器里单独打开 `.tscn` 才会读。", ""]
-    for d, say in (("art/sand_look", "定稿颜色的试走。跟着它走的还有 `scenes/sand_look.tscn`、`scripts/sand_look*`、`data/sand_look.json`。它归别人管，删之前要问"), ("art/sun_test", "太阳光的小场地。`sun_selftest.gd`、`sun_dump.gd` 也靠它跑，太阳光还在改的时候别删")):
+         "## 丙 只有单独打开的试验场景用", "", "主场景走不到，单独运行 `test/lighting.gd` 才会读。", ""]
+    for d, say in (("art/sand_look", "定稿颜色的试走。跟着它走的还有 `test/lighting.gd -- --look`、`scripts/sand_look*`、`data/sand_look.json`。它归别人管，删之前要问"), ("art/sun_test", "太阳光的小场地。`sun_selftest.gd`、`sun_dump.gd` 也靠它跑，太阳光还在改的时候别删")):
         q = [t for t in trial if t[0].startswith(d + "/")]; L.append(f"- `{d}/`：{len(q)} 张，{size(q):.0f} KB。{say}。")
     L += ["", "## 丁 只有旧样子才读", "",
           "先说清楚两件事：", "",
