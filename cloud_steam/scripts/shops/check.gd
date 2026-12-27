@@ -171,6 +171,21 @@ func run(panel: Node) -> void:
 	var l: RefCounted = shop.ledger
 	for i in 15: await get_tree().physics_frame
 	check(l.money()==0 and e.capacity()==16,"fresh")
+	var legacy: Dictionary = e.to_save()
+	var granny: Dictionary = legacy.places.canyon.people.gangpo
+	granny.erase("shelf_added")
+	granny.stock.clear()
+	check(e.from_save(legacy) and e.has("gangpo").stock=={"roof_tile":2,"shard_scrap":3},"only add new shelf to old save")
+	e.has("gangpo").stock.erase("roof_tile")
+	check(e.from_save(e.to_save()) and not e.has("gangpo").stock.has("roof_tile"),"do not refill on load")
+	for id in l.GOODS:
+		for item in l.GOODS[id]:
+			e.new_game("canyon",{"coin":3})
+			var price: int = l.price(id,item)
+			check(l.trade(id,item,false).ok and l.clean(item)==1 and l.money()==1200-price,"buy "+id+" "+item)
+			check(l.trade(id,item,true).ok and l.clean(item)==0 and l.money()==1200-price+roundi(price*0.8),"sell "+id+" "+item)
+	e.new_game("canyon")
+	check(l.inventory("gangpo").is_empty(),"no phantom items")
 	check(l.deposit(1000).ok,"deposit")
 	check(await visit("缸婆"),"find granny")
 	if shop.pid=="gangpo":
@@ -185,7 +200,7 @@ func run(panel: Node) -> void:
 		press(KEY_SPACE)
 		check(l.money()==700 and l.clean("jar")==1 and l.price("manyi","jar")==270,"price war")
 		press(KEY_DOWN)
-		check(shop.selling and shop.row==0,"sell row")
+		check(shop.selling and l.inventory(shop.pid)[shop.row][0]=="jar","select actual jar in coat")
 		press(KEY_SPACE)
 		press(KEY_SPACE)
 		check(l.money()==940 and l.clean("jar")==0 and e.has("gangpo").stock.jar==1,"80 percent")
@@ -241,6 +256,8 @@ func run(panel: Node) -> void:
 	e._put("jar",1,true)
 	check(not l.trade("manyi","jar",true).ok and e.count_stolen("jar")==1,"stolen")
 	e._put("jar",1)
+	var both := l.inventory("manyi") as Array
+	check(both.size()==2 and both[0][2]==240 and both[1][2]==0,"only clean stock can sell")
 	check(l.trade("manyi","jar",true).ok and e.count_stolen("jar")==1,"clean first")
 	check(not l.toss(2).ok and not l.trade("gangpo","bad",false).ok,"invalid choice")
 	check(await visit("焦叔"),"find equipment dealer")

@@ -2,9 +2,16 @@ extends RefCounted
 ## 陶瓦镇柜台。沿用 economy 的实物、钱包、补货、整笔回滚和存档。
 ## 1 串陶片折 100 元。不到一串的零钱留在账上，凑齐即进大衣。
 const CASH := {"shard":100,"stamped_shard":200,"coin":400}
-const POTS := {"jar":300,"clay_bowl":200}
+const POTS := ["jar","clay_bowl"]
 const OTHER := {"gangpo":"manyi","manyi":"gangpo"}
 const KITS := {"lining":400,"glove":250}
+# 柜台的标价和收购范围。食堂的一碗面与缝在大衣上的装备不回收。
+const GOODS := {
+	"gangpo":{"jar":300,"clay_bowl":200,"roof_tile":200,"shard_scrap":60},
+	"manyi":{"jar":300,"clay_bowl":200,"cloth":400,"salt":300},
+	"zhengyi":{"greens":300,"melon_strip":200},
+	"kit":{"cloth":400,"copper_bead":400,"shard_scrap":60}
+}
 const ESCROW := 400 # 缸婆要留下买铜铃的钱
 var eco: RefCounted
 
@@ -62,14 +69,15 @@ func _till(pid: String, delta: int) -> void:
 
 func price(pid: String, id: String) -> int:
 	if pid=="zhengyi" and id=="noodles": return eco.ask(pid,id)*100
-	if not OTHER.has(pid) or not POTS.has(id): return 0
-	var base := int(POTS[id])
+	if not GOODS.get(pid,{}).has(id): return 0
+	if not POTS.has(id): return GOODS[pid][id]
+	var base := int(GOODS[pid][id])
 	# 别家刚卖出一件，本店同款降一成。再卖出就换对面降价。
 	var last: String = book().get("sale_"+id,"")
 	return roundi(base*0.9) if last==OTHER[pid] else base
 
 func offer(pid: String, id: String) -> int:
-	return roundi(price(pid,id)*0.8) if pid in OTHER else 0
+	return roundi(price(pid,id)*0.8) if GOODS.get(pid,{}).has(id) else 0
 
 func can_pay(pid: String, id: String, reserve: bool) -> bool:
 	return till(pid)-offer(pid,id)>=(ESCROW if pid=="gangpo" and reserve else 0)
@@ -92,9 +100,8 @@ func trade(pid: String, id: String, selling: bool, reserve := true) -> Dictionar
 			eco._add(eco.has(pid).bought,id,1)
 		else:
 			eco._add(stock,id,-1)
-			if pid in OTHER:
-				eco._put(id,1)
-				book()["sale_"+id] = pid
+			if id!="noodles": eco._put(id,1)
+			if id in POTS: book()["sale_"+id] = pid
 			eco.s.paid = true
 		_till(pid,-delta)
 		_change(delta)
@@ -119,3 +126,30 @@ func toss(guess: int) -> Dictionary:
 	var result := deposit(delta)
 	result["side"] = side
 	return result
+
+# 物品栏与容量计算使用相同的堆叠规则。礼物单放，混在一起的同类物品先卖自有的。
+func inventory(pid: String) -> Array:
+	var slots := []
+	var piles := {}
+	for e: Dictionary in eco.s.bag:
+		var id: String = e.id
+		var name: String = eco.item_name(id)
+		if e.has("from"):
+			slots.append([id,name,0,id,1,"别人送的，留着吧。"])
+			continue
+		if piles.has(id): continue
+		piles[id] = true
+		var n: int = eco.count(id,false)
+		var owned := clean(id)
+		var stack: int = eco.data.bag.stack.get(id,1)
+		while n>0:
+			var count := mini(n,stack)
+			var bid := offer(pid,id)
+			var why := ""
+			if owned<=0: why = "这东西来路不明，我可不敢收。"
+			elif eco.is_money(id): why = "这是钱，买东西时用。"
+			elif bid<=0: why = "这件我用不上。"
+			slots.append([id,name,bid if why=="" else 0,id,count,why])
+			n -= count
+			owned -= count
+	return slots

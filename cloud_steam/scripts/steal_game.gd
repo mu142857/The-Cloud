@@ -76,7 +76,7 @@ const POCKETS := {
 		"rule": {"noise": {"jar": 0.30, "clay_bowl": 0.18}}},
 	"manyi": { # 交错的碗架，端着东西回收慢些
 		"straps": [Rect2(214, 150, 64, 5), Rect2(285, 197, 64, 5)],
-		"spots": [Vector2(359, 144), Vector2(272, 205), Vector2(167, 201), Vector2(244, 113), Vector2(134, 124), Vector2(350, 229)],
+		"spots": [Vector2(350, 229), Vector2(272, 205), Vector2(167, 201), Vector2(244, 113), Vector2(134, 124), Vector2(359, 144)],
 		"rule": {"pull": 0.80, "noise": {"jar": 0.16, "clay_bowl": 0.25}}},
 	"zhengyi": { # 面铺开口宽，忙起来总要腾手摸盐
 		"straps": [],

@@ -262,13 +262,21 @@
      "stock": {"ration": 3},
      "asks": {"ration": 4}
     },
+    "kit": {
+     "kind": "local", "place": "陶瓦镇 窑边杂货",
+     "name": {"zh": "焦叔", "en": "Uncle Jiao", "fr": "Oncle Jiao"},
+     "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
+     "purse": {"shard": 8},
+     "stock": {"cloth": 2, "copper_bead": 1, "shard_scrap": 3}
+    },
     "zhengyi": {
      "kind": "local", "place": "陶瓦镇 面铺",
      "name": {"zh": "蒸姨", "en": "Auntie Steam", "fr": "Tante Vapeur"},
      "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 8},
      "pocket": {"salt": 1},
-     "stock": {"noodles": 3},
+     "stock": {"noodles": 3, "greens": 2, "melon_strip": 2},
+     "new_shelf": ["greens", "melon_strip"],
      "asks": {"noodles": 2},
      "likes": {"greens": 1, "salt": 1}
     },
@@ -278,7 +286,8 @@
      "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 10},
      "pocket": {"melon_strip": 1},
-     "stock": {"clay_bowl": 2, "jar": 2}
+     "stock": {"clay_bowl": 2, "jar": 2, "cloth": 2, "salt": 2},
+     "new_shelf": ["cloth", "salt"]
     },
     "gangpo": {
      "kind": "local", "place": "陶瓦镇 缸婆家",
@@ -286,7 +295,8 @@
      "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 7},
      "pocket": {"cloth": 1},
-     "stock": {"jar": 1, "clay_bowl": 2},
+     "stock": {"jar": 1, "clay_bowl": 2, "roof_tile": 2, "shard_scrap": 3},
+     "new_shelf": ["roof_tile", "shard_scrap"],
      "likes": {"copper_bell": 1}
     },
     "tangsao": {

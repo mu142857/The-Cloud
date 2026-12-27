@@ -76,6 +76,11 @@ func _land() -> void:
 				"carries": who.get("carries", {}).duplicate(), "bought": {}}
 		# 老档也补进随身物。掏空后保留标记，读档、换星和早市都不能重领。
 		var him: Dictionary = here.people[pid]
+		# 旧档只补新货一次，卖光的旧货保持原样。
+		if who.has("new_shelf") and not him.has("shelf_added"):
+			for id in who.new_shelf:
+				if not him.stock.has(id): him.stock[id] = who.stock[id]
+			him.shelf_added = true
 		if who.has("pocket") and not him.has("packed"):
 			him.carries.merge(who.pocket)
 			him["packed"] = true

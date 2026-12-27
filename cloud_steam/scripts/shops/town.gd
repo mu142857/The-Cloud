@@ -46,6 +46,17 @@ const MUTED := Color("8fa69a")
 const ACCENT := Color("c48fb4")
 const EDGE := Color("4d6659")
 const MARK := "▸"
+func bag_cols() -> int:
+	return ceili(main.eco.capacity()*0.5)
+
+const MERCHANT_BACK := Rect2(398,18,20,20)
+const SHOPS := {
+	"gangpo":["gang",Rect2(34,79,120,47),Color("d79060")],
+	"manyi":["pi",Rect2(42,83,120,47),Color("9bcac5")],
+	"zhengyi":["mian",Rect2(25,107,120,47),Color("efbd69")],
+	"kit":["yan",Rect2(28,142,120,47),Color("afacca")]
+}
+var room: Texture2D
 const BACK := Rect2(383,65,19,19)
 var mouse_anchor := Vector2.INF
 var main: Node
@@ -235,6 +246,8 @@ func open(n: Node2D) -> bool:
 	npc = n
 	visible = true
 	pid = OWNERS[n.spec.name]
+	if pid in SHOPS:
+		room = load("res://art/newlook/areas/sand_huaishu/houses/%s/室内.png" % SHOPS[pid][0])
 	row = 0
 	page = -1
 	confirm = false
@@ -242,7 +255,7 @@ func open(n: Node2D) -> bool:
 	note = GREET[pid]
 	if pid in LEDGER.OTHER and ledger.book().get("visits_"+pid,0)>0:
 		note = "又来啦？对面没少说我坏话吧。"
-	if pid in LEDGER.OTHER and ledger.price(pid,"jar")<LEDGER.POTS.jar:
+	if pid in LEDGER.OTHER and ledger.price(pid,"jar")<LEDGER.GOODS[pid].jar:
 		note = "她那罐子也值三百？我只收二百七。"
 	if pid=="gate": note = "不查证件。逃犯也放心坐！您是来办卡的吧？"
 	choice = 0
@@ -274,17 +287,17 @@ func rank_at_gate() -> int:
 	return clampi(int(ledger.book().get("sand_forest_deal",0)),0,3)
 
 func menu() -> Array:
-	match pid:
-		"gangpo","manyi":
-			var rows := []
-			for id in LEDGER.POTS:
-				var price := ledger.offer(pid,id) if selling else ledger.price(pid,id)
-				rows.append([id,main.eco.item_name(id),price,id])
-			return rows
-		"zhengyi":
+	if pid in LEDGER.GOODS:
+		var rows := []
+		if pid=="zhengyi":
 			var meal_price := ledger.price(pid,"noodles")
-			return [["meal","堂食",meal_price,"noodles"],["take","端走",meal_price,"noodles"]]
-		"kit": return [["lining","内衬口袋",400,"cloth"],["glove","接片手套",250,"button"]]
+			rows = [["meal","堂食",meal_price,"noodles"],["take","端走",meal_price,"noodles"]]
+		elif pid=="kit":
+			rows = [["lining","内衬口袋",LEDGER.KITS.lining,"cloth"],["glove","接片手套",LEDGER.KITS.glove,"button"]]
+		for id in LEDGER.GOODS[pid]:
+			rows.append([id,main.eco.item_name(id),ledger.price(pid,id),id])
+		return rows
+	match pid:
 		"catch": return [["catch","接陶片",0,"shard"]]
 		"bet": return [["heads","押正面",50,"coin"],["tails","押反面",50,"coin"]]
 		"gate": return [["return","往返票",2999,"commute_card"],["life","单线终身票",PRICES[rank_at_gate()],"commute_card"],["haggle","砍价",0,"coin"]]
@@ -315,13 +328,14 @@ func point_at(at: Vector2, click: bool) -> void:
 			if click: select_action()
 			return
 	elif mode=="shop":
-		if click and BACK.has_point(at):
+		if click and (MERCHANT_BACK if pid in SHOPS else BACK).has_point(at):
 			key_down(KEY_ESCAPE)
 			return
 		# 点了确认之后，不让鼠标晃动把订单换成另一件。
 		if confirm and not click: return
-		for side in (2 if pid in LEDGER.OTHER else 1):
-			for i in menu().size():
+		for side in (2 if pid in SHOPS else 1):
+			var entries := menu() if side==0 else ledger.inventory(pid)
+			for i in entries.size():
 				if not slot_rect(i,side==1).has_point(at): continue
 				focus_goods(i,side==1)
 				if click: key_down(KEY_SPACE)
@@ -370,19 +384,35 @@ func key_down(key: Key) -> void:
 	if playing:
 		if accept: _catch()
 		return
-	if key in [KEY_UP,KEY_DOWN,KEY_W,KEY_S] and pid in LEDGER.OTHER:
-		focus_goods(row,not selling)
+	var entries := ledger.inventory(pid) if selling else menu()
+	if entries.is_empty() or row>=entries.size():
+		focus_goods(0,false)
+		return
+	if key in [KEY_UP,KEY_DOWN,KEY_W,KEY_S] and pid in SHOPS:
+		var down := key in [KEY_DOWN,KEY_S]
+		if selling:
+			var next := row+(bag_cols() if down else -bag_cols())
+			if next>=0 and next<entries.size(): focus_goods(next,true)
+			else: focus_goods(mini(row%bag_cols(),menu().size()-1),false)
+		else:
+			var bag := ledger.inventory(pid)
+			if bag.is_empty():
+				note = "大衣里还是空的。"
+				return
+			var first := bag.find_custom(func(it): return it[2]>0)
+			focus_goods(maxi(first,0),true)
 	elif key in [KEY_LEFT,KEY_RIGHT,KEY_A,KEY_D,KEY_UP,KEY_DOWN,KEY_W,KEY_S]:
-		var step := -1 if key in [KEY_LEFT,KEY_A,KEY_UP,KEY_W] else 1
-		focus_goods(posmod(row+step,menu().size()),selling)
+		var step := -1 if key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W] else 1
+		focus_goods(posmod(row+step,entries.size()),selling)
 	elif accept:
-		var item: Array = menu()[row]
-		var blocked := unavailable(item)
+		var item: Array = entries[row]
+		var blocked := unavailable(item,selling)
 		if blocked!="":
 			note = blocked
 		elif pid!="gate" and item[2]>0 and not confirm:
 			confirm = true
-			note = "%s %d 元%s%s？" % ["收取" if selling else "花",item[2],"卖出" if selling else "，" if pid=="bet" else "买下",item[1]]
+			if selling: note = "把%s卖给我？我付 %d 元。" % [item[1],item[2]]
+			else: note = "花 %d 元%s%s？" % [item[2],"，" if pid=="bet" else "买下",item[1]]
 		else:
 			confirm = false
 			_choose(item[0])
@@ -394,9 +424,15 @@ func _receipt(result: Dictionary, text: String) -> void:
 		main.save_soon()
 
 func _choose(id: String) -> void:
-	if pid in LEDGER.OTHER:
+	if selling or id in LEDGER.GOODS.get(pid,{}):
 		var result := ledger.trade(pid,id,selling,not main.flag("gang_bell_given"))
-		_receipt(result,"收好，%+d 元。%s" % [result.get("amount",0),"" if selling else "对面又得降价了！"])
+		var line := "收好，%+d 元。" % result.get("amount",0)
+		if not selling and id in LEDGER.POTS: line += "对面又得降价了！"
+		if selling and result.ok:
+			var bag := ledger.inventory(pid)
+			row = clampi(row,0,maxi(0,bag.size()-1))
+			if bag.is_empty(): selling = false
+		_receipt(result,line)
 	elif pid=="kit":
 		_receipt(ledger.equip(id),"缝好了，已经穿在身上。")
 	elif pid=="bet":
@@ -455,18 +491,23 @@ func label(s: String, x: int, y: int, color: Color, limit: int, align := HORIZON
 	draw_string(font,Vector2(x,y),s,align,limit,14,color)
 
 func icon(id: String, x: int, y: int, size := 20, tint := Color.WHITE) -> void:
+	if not icons.has(id):
+		var tex: Texture2D = main.people.law.icon(id)
+		if tex==null and id in ["clean_water","river_water"]:
+			tex = load("res://art/steal/item_river_water.png")
+		icons[id] = tex
 	var tex: Texture2D = icons[id]
+	if not tex: return
 	var k := maxi(1,floori(float(size)/maxf(tex.get_width(),tex.get_height())))
 	var extent := tex.get_size()*k
 	draw_texture_rect(tex,Rect2((Vector2(x,y)-extent*0.5).round(),extent),false,tint)
 
-func unavailable(item: Array) -> String:
+func unavailable(item: Array, from_bag := false) -> String:
 	var id: String = item[0]
-	if pid in LEDGER.OTHER:
-		if selling and ledger.clean(id)<1: return ERR.no_goods
-		if not selling and int(main.eco.has(pid).stock.get(id,0))<1: return ERR.empty
-	if pid=="zhengyi" and int(main.eco.has(pid).stock.get("noodles",0))<1: return ERR.empty
-	if pid=="kit" and ledger.book().get(id,false): return ERR.owned
+	if from_bag: return item[5]
+	if id in LEDGER.GOODS.get(pid,{}) and int(main.eco.has(pid).stock.get(id,0))<1: return ERR.empty
+	if id in ["meal","take"] and int(main.eco.has(pid).stock.get("noodles",0))<1: return ERR.empty
+	if id in LEDGER.KITS and ledger.book().get(id,false): return ERR.owned
 	return ""
 
 func action_rect(i: int) -> Rect2:
@@ -487,35 +528,82 @@ func _choices() -> void:
 		if choice==i: label(MARK,x+6,y,LIGHT,10)
 		label(opts[i],x+19,y,LIGHT if choice==i else MUTED,68)
 
-# 陶器按来源分成货架和自己的大衣。服务有共用图标，格子旁保留名字。
+# 上半部是货架，下半部按物品栏的真实顺序和堆叠显示。
 func slot_rect(i: int, sell: bool) -> Rect2:
-	if pid in LEDGER.OTHER: return Rect2(139+i*33,131 if sell else 98,30,30)
+	if sell:
+		var cols := bag_cols()
+		return Rect2(roundi(242-cols*17.5)+i%cols*35,143+floori(float(i)/cols)*28,32,26)
+	if pid in SHOPS: return Rect2(76+i*35,62,32,32)
 	return Rect2(91,94+i*27,122,26)
 
+func _slot(r: Rect2, id: String, selected: bool, active: bool, count := 1) -> void:
+	var edge: Color = SHOPS[pid][2] if pid in SHOPS else ACCENT
+	draw_rect(r,edge if selected else Color("41574c"))
+	draw_rect(r.grow(-2 if selected else -1),Color("342b2c") if selected else Color("111d1a"))
+	if id=="": return
+	var mid := r.get_center()
+	icon(id,int(mid.x),int(mid.y),21,Color(1,1,1,1 if active else 0.42))
+	if count>1:
+		draw_rect(Rect2(r.end-Vector2(11,13),Vector2(10,12)),DARK)
+		label(str(count),int(r.end.x)-20,int(r.end.y)-2,LIGHT,18,HORIZONTAL_ALIGNMENT_RIGHT)
+
 func _slots(rows: Array) -> void:
-	var pots := pid in LEDGER.OTHER
-	for side in (2 if pots else 1):
-		var sell := side==1
-		if pots: label("卖出" if sell else "买入",95,150 if sell else 117,LIGHT if sell==selling else MUTED,38)
-		for i in rows.size():
-			var r := slot_rect(i,sell)
-			var on := i==row and selling==sell
-			var id: String = rows[i][0]
-			var faded := false
-			if pots:
-				faded = ledger.clean(id)<1 if sell else int(main.eco.has(pid).stock.get(id,0))<1
-			else:
-				faded = unavailable(rows[i])!=""
-				label(rows[i][1],124,int(r.position.y)+18,LIGHT if on else MUTED,89)
-			var frame := Rect2(r.position,Vector2.ONE*r.size.y)
-			draw_rect(frame,ACCENT if on else Color("384d42"))
-			draw_rect(frame.grow(-1),Color("241f24") if on else Color("0f1a17"))
-			var mid := frame.get_center()
-			icon(rows[i][3],int(mid.x),int(mid.y),20,Color(1,1,1,0.33 if faded else 1.0))
+	for i in rows.size():
+		var r := slot_rect(i,false)
+		label(rows[i][1],124,int(r.position.y)+18,LIGHT if i==row else MUTED,89)
+		_slot(Rect2(r.position,Vector2.ONE*r.size.y),rows[i][3],i==row,true)
+
+func _goods() -> void:
+	var stock := menu()
+	var bag := ledger.inventory(pid)
+	if selling and row>=bag.size(): focus_goods(0,false)
+	var item: Array = bag[row] if selling else stock[row]
+	var blocked := unavailable(item,selling)
+	var trim: Color = SHOPS[pid][2]
+	draw_rect(Rect2(60,14,360,235),EDGE)
+	draw_rect(Rect2(61,15,358,233),Color("0e1816",0.98))
+	draw_texture_rect_region(room,Rect2(288,47,120,47),SHOPS[pid][1])
+	label(TITLES[pid],75,35,trim,215)
+	icon("coin",305,29,12)
+	label("%d 元"%ledger.money(),314,35,GOLD,77,HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in 7:
+		draw_rect(Rect2(404+i,25+i,1,1),MUTED)
+		draw_rect(Rect2(410-i,25+i,1,1),MUTED)
+	for y in [42,113,202]: draw_rect(Rect2(73,y,334,1),EDGE)
+	for i in stock.size():
+		_slot(slot_rect(i,false),stock[i][3],not selling and i==row,unavailable(stock[i])=="")
+	label("货架",75,57,MUTED if selling else LIGHT,64)
+	label("大衣   %d/%d" % [main.eco.slots_used(),main.eco.capacity()],75,135,LIGHT if selling else MUTED,154)
+	label("选中随身物品可出售",206,135,MUTED,199,HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in main.eco.capacity():
+		var it: Array = bag[i] if i<bag.size() else []
+		_slot(slot_rect(i,true),it[3] if it else "",selling and row==i,it and it[2]>0,it[4] if it else 1)
+	var tag := "%d 元"%item[2]
+	if blocked!="": tag = "不收" if selling else ("已装备" if blocked==ERR.owned else "售罄")
+	elif selling: tag = "收购  "+tag
+	label(item[1],75,109,LIGHT,183)
+	label(tag,260,109,GOLD if blocked=="" else MUTED,145,HORIZONTAL_ALIGNMENT_RIGHT)
+	var info := note
+	if info=="": info = blocked if blocked!="" else description(item[0])
+	label(info,71,220,GOLD if confirm else LIGHT,338,HORIZONTAL_ALIGNMENT_CENTER)
+	var help := "空格 确认    X 取消" if confirm else "↑↓ 换栏    ←→ 挑选    空格 选择    X 返回"
+	label(help,68,241,MUTED,344,HORIZONTAL_ALIGNMENT_CENTER)
+
+const PITCH := {
+	"roof_tile":"漏哪儿补哪儿。别全屋换。",
+	"shard_scrap":"装不下整罐？这袋原来也是。",
+	"cloth":"包罐子送根绳。绳子得还。",
+	"salt":"上釉用的。别让蒸姨拿去煮面。",
+	"greens":"现洗的。沙子只剩半斤。",
+	"melon_strip":"别拿汤泡，我替你试过了。",
+	"copper_bead":"上一位顾客从口袋里抖出来的。"
+}
 
 func description(id: String) -> String:
+	if selling: return "本店按标价八折收，每次收一件。"
+	if id in LEDGER.GOODS.get(pid,{}) and id not in LEDGER.POTS:
+		return "还剩 %d 件。%s" % [int(main.eco.has(pid).stock.get(id,0)),PITCH[id]]
 	if pid in LEDGER.OTHER:
-		if selling: return "能卖 %d 件，按店价八折回收。" % ledger.clean(id)
 		var rival := "满姨" if pid=="gangpo" else "缸婆"
 		return "还剩 %d 件。%s家卖 %d 元。" % [int(main.eco.has(pid).stock.get(id,0)),rival,ledger.price(LEDGER.OTHER[pid],id)]
 	match id:
@@ -530,9 +618,10 @@ func description(id: String) -> String:
 		_: return BARGAIN[rank_at_gate()]
 
 func _counter() -> void:
+	if pid in SHOPS: return _goods()
 	var rows := menu()
 	var item: Array = rows[row]
-	var blocked := unavailable(item)
+	var blocked := unavailable(item,selling)
 	draw_rect(Rect2(76,60,328,168),EDGE)
 	draw_rect(Rect2(77,61,326,166),Color("0e1816",0.96))
 	label(TITLES[pid],89,80,LIGHT,194)
@@ -549,11 +638,9 @@ func _counter() -> void:
 	icon(item[3],306,117+lift,42)
 	label(item[1],223,155,LIGHT,92)
 	var price := "%d 元"%item[2] if item[2]>0 else ("免费" if pid=="catch" else "")
-	if blocked!="": price = "已装备" if pid=="kit" else "无货" if selling else "售罄"
+	if blocked!="": price = "售罄"
 	label(price,315,155,GOLD if blocked=="" else MUTED,75,HORIZONTAL_ALIGNMENT_RIGHT)
 	var help := "空格 确认    X 取消" if confirm else "空格 选择    X 返回"
-	if not confirm and pid in LEDGER.OTHER:
-		help = "大衣 %d/%d    空格 选择    X 返回" % [main.eco.slots_used(),main.eco.capacity()]
 	if pid=="gate" and not confirm: help = "仅询价    空格 选择    X 返回"
 	label(help,88,186,MUTED,304,HORIZONTAL_ALIGNMENT_CENTER)
 	var info := note if note!="" else description(item[0])
