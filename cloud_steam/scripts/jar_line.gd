@@ -14,7 +14,7 @@ const DATA := "res://data/jar_line.json"
 const FLAG := "robbed_water_seller"
 const KIT := "res://art/newlook/jar_line/"
 const HANDLE := "res://art/patrol/sand_apiao/把手.png"
-const FONT := preload("res://fonts/PixelFont_ui.ttf")
+const UI_TEXT := preload("res://scripts/steal_text.gd")
 const POTS := 5
 const NEAR := 56.0                       # 离哪只罐子这么近，变出来就是罐子（和 town.gd 的 REACH 一样）
 const LOW := 2.0                         # 席子在他前头，低两像素
@@ -772,11 +772,7 @@ func _draw_line() -> void:
 	var a: float = clampf(minf(t * 5.0, (2.8 - t) * 3.0), 0.0, 1.0)
 	var s: String = str(_line.s)
 	var head: Vector2 = (man.position + Vector2(0, -64) - main.cam_pos).round()
-	var w: float = FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0
-	var r: Rect2 = Rect2(clampf(roundf(head.x - w / 2.0), 6.0, 474.0 - w), head.y - 18.0, w, 18)
-	_bubble.draw_rect(r, Color(Color8(25, 24, 40), 0.88 * a))
-	_bubble.draw_rect(r.grow(-0.5), Color(Color8(246, 227, 199), 0.27 * a), false, 1.0)
-	_bubble.draw_string(FONT, r.position + Vector2(7, 2 + FONT.get_ascent(12)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Color8(246, 227, 199), a))
+	UI_TEXT.bubble(_bubble, s, head, a)
 
 ## 从罐口探出来的一条触手：根粗尖细
 func _draw_arm() -> void:

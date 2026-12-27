@@ -19,7 +19,7 @@ const DAY := preload("res://scripts/day.gd")
 const ROOM_SOUND := preload("res://scripts/room_sound.gd")
 ## 玩家的样子（写法看 look.gd）。哪颗星球用哪个写在 world.json 的 look；启动参数 --look=chen 可以临时换
 const LOOKS := {"chen": preload("res://scripts/look_chen.gd"), "octo": preload("res://scripts/look_octo.gd")}
-const FONT := preload("res://fonts/PixelFont_ui.ttf")
+const UI_TEXT := preload("res://scripts/steal_text.gd")
 const VIEW := Vector2(480, 270)
 const WORLD := "res://data/world.json"
 ## 每颗星球落在人身上的光（world.json 里 env 写名字）。字段看 look_chen.gd；canyon 抄自 ../云/scripts/canyon_test.gd 的 CANYON_ENV：
@@ -91,8 +91,8 @@ func _ready() -> void:
 	add_child(cam)
 	cam.make_current()
 	add_child(ui)
-	prompt.add_theme_font_override("font", FONT)
-	prompt.add_theme_font_size_override("font_size", 12)
+	prompt.add_theme_font_override("font", UI_TEXT.font())
+	prompt.add_theme_font_size_override("font_size", UI_TEXT.SIZE)
 	prompt.add_theme_color_override("font_color", Color8(246, 227, 199))
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color8(25, 24, 40, 225)
@@ -103,12 +103,14 @@ func _ready() -> void:
 	prompt.add_theme_stylebox_override("normal", box)
 	prompt.hide()
 	ui.add_child(prompt)
-	hint.add_theme_font_override("font", FONT)
-	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_font_override("font", UI_TEXT.font())
+	hint.add_theme_font_size_override("font_size", UI_TEXT.SIZE)
 	hint.add_theme_color_override("font_color", Color8(246, 227, 199))
 	hint.add_theme_color_override("font_outline_color", Color8(25, 24, 40))
 	hint.add_theme_constant_override("outline_size", 3)
-	hint.position = Vector2(8, 250)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.size.x = VIEW.x - 16
+	hint.position.x = 8
 	hint.hide()
 	ui.add_child(hint)
 	fade.color = Color.BLACK
@@ -657,19 +659,28 @@ func _update_prompt() -> void:
 		if why == "side" and a.get("reel") and not a.get("tried", false): why = "try"         # 堵着的那头也能按：东西晃一下，这才知道得从另一头来
 		lines.append("E  " + word(a.kind) if why == "" else "E  " + word("wrong_try") if why == "try" else word("wrong_side" if why == "side" else why))
 	elif not a.is_empty(): lines.append("E  " + word(a.flag) + ("  ON" if flag(a.flag) else ""))
-	hint.text = hint_text()
+	var keys := hint_text()
+	if hint.text != keys:
+		hint.text = keys
+		hint.size.y = 0
+		hint.position.y = VIEW.y - 5 - hint.get_minimum_size().y
 	hint.visible = not hint.text.is_empty() and not busy
 	if lines.is_empty() or busy or player.locked or player.frozen or a.get("hide_prompt",false):
 		prompt.hide()
 		return
 	var say := "     ".join(lines)
 	if prompt.text != say or not prompt.visible:
+		prompt.autowrap_mode = TextServer.AUTOWRAP_OFF
+		prompt.custom_minimum_size.x = 0
 		prompt.text = say
+		if UI_TEXT.font().get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, UI_TEXT.SIZE).x > VIEW.x - 20:
+			prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			prompt.custom_minimum_size.x = VIEW.x - 8
 		prompt.show()
 		prompt.reset_size()
 	var screen: Vector2 = player.position - cam_pos.round()
 	prompt.position = Vector2(clampf(roundf(screen.x - prompt.size.x / 2), 4, VIEW.x - prompt.size.x - 4),
-		clampf(roundf(screen.y - player.look.tall() - 24), 4, VIEW.y - 24))
+		clampf(roundf(screen.y - player.look.tall() - prompt.size.y - 5), 4, VIEW.y - prompt.size.y - 4))
 
 # ---------------------------------------------------------------- 自测（headless）
 ## 每个区域：出生点站得住；镜头走到四角每层图都盖得住；每条地面路两个方向都走得通、脚在路上；每架梯子上下爬得通；

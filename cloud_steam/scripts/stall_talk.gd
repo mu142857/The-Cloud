@@ -7,8 +7,9 @@ extends Node2D
 signal steal
 signal done
 
-const FONT := preload("res://fonts/PixelFont_ui.ttf")
-const SIZE := 12
+const UI_TEXT := preload("res://scripts/steal_text.gd")
+const SIZE := UI_TEXT.SIZE
+var font := UI_TEXT.font()
 const BG := Color8(25, 24, 40, 225)              # 和 main.gd 的提示框一样
 const EDGE := Color8(246, 227, 199, 70)
 const TEXT := Color8(246, 227, 199)
@@ -202,10 +203,10 @@ func _hand_over(coin: String, got: String) -> void:
 
 # ---------------------------------------------------------------- 画
 func _len(s: String) -> float:
-	return FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
+	return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 
 func _text(s: String, at: Vector2, c: Color) -> void:
-	draw_string(FONT, Vector2(roundf(at.x), roundf(at.y + FONT.get_ascent(SIZE))), s, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Color(c, c.a * _ui))
+	draw_string(font, Vector2(roundf(at.x), roundf(at.y + font.get_ascent(SIZE))), s, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, Color(c, c.a * _ui))
 
 func _box(r: Rect2, bg := BG) -> void:
 	draw_rect(r, Color(bg, bg.a * _ui))
@@ -219,19 +220,20 @@ func _draw() -> void:
 		_text(_gain, p + Vector2(-_len(_gain) / 2.0, -66.0 - up), Color(WARM, clampf((1.4 - _gain_t) * 2.5, 0.0, 1.0)))
 	if _ui <= 0.0: return
 	var head := Vector2(float(stall.at), float(stall.y)) - cam + Vector2(0, -56)
-	var w := _len(_line) + 14.0
-	var r := Rect2(clampf(roundf(head.x - w / 2.0), 6.0, 474.0 - w), roundf(head.y - 22.0), w, 18)
-	_box(r)
+	var letters := int(_t / float(TYPE[law.main.lang])) if _st == "say" else -1
+	var r := UI_TEXT.bubble(self, _line, head - Vector2(0, 5), _ui, letters)
 	for i in 3: draw_rect(Rect2(roundf(head.x) - 2.0 + i, r.end.y + i, 5 - 2 * i, 1), Color(BG, BG.a * _ui))
-	_text(_line.left(int(_t / float(TYPE[law.main.lang])) if _st == "say" else 999), r.position + Vector2(7, 2), TEXT)
 	if not _st in ["pick", "go", "bye"]: return
 	var me: Vector2 = Vector2(float(stall.stand), float(stall.y)) - cam
 	var wide := 0.0
 	for k in _menu: wide = maxf(wide, _len(_w(k)))
+	var x := clampf(roundf(me.x - wide / 2 - 12), 6, 450 - wide)
+	var y := minf(roundf(me.y + 8), 266 - 20 * _menu.size())
+	if y < me.y:
+		x = me.x + 38 if me.x + wide + 62 <= 474 else me.x - wide - 62
 	for i in _menu.size():
-		var b := Rect2(roundf(me.x - wide / 2.0 - 12.0), roundf(me.y + 10.0 + 17.0 * i), wide + 24.0, 16)
-		b.position.y = minf(b.position.y, 252.0 - 17.0 * (_menu.size() - 1 - i))
+		var b := Rect2(x, y + 20 * i, wide + 24, 19)
 		_box(b)
 		var on := i == _sel
-		if on: for q in 4: draw_rect(Rect2(b.position.x + 5.0 + q, b.position.y + 5.0 + q, 1, 7 - 2 * q), Color(WARM, _ui))
-		_text(_w(_menu[i]), b.position + Vector2(15, 1), (WARM if _st != "pick" and int(_t / 0.07) % 2 == 0 else TEXT) if on else DIM)
+		if on: for q in 4: draw_rect(Rect2(b.position.x + 5.0 + q, b.position.y + 6.0 + q, 1, 7 - 2 * q), Color(WARM, _ui))
+		_text(_w(_menu[i]), b.position + Vector2(15, 2), (WARM if _st != "pick" and int(_t / 0.07) % 2 == 0 else TEXT) if on else DIM)

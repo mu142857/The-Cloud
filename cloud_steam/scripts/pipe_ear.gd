@@ -17,7 +17,7 @@ const PITCH := [0.94, 1.14, 1.05, 0.86]  # 四句不是同一个人说的
 const SEC := 3.5
 const FADE := 0.5
 const WIDE := 300.0
-const FONT := preload("res://fonts/PixelFont_ui.ttf")
+const UI_TEXT := preload("res://scripts/steal_text.gd")
 
 var area: Node2D
 var main: Node
@@ -124,11 +124,5 @@ func _listen() -> void:
 
 func _draw_text() -> void:
 	if _show <= 0.0 or _text == "" or main.busy: return
-	var one := FONT.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	var wide := minf(ceilf(one) + 2.0, WIDE)
-	var size := FONT.get_multiline_string_size(_text, HORIZONTAL_ALIGNMENT_CENTER, wide, 12)
-	var at: Vector2 = (position + MOUTH - main.cam_pos).round()
-	var r := Rect2(clampf(roundf(at.x - wide / 2.0) - 7.0, 6.0, 474.0 - wide - 14.0), maxf(at.y - 22.0 - size.y, 6.0), wide + 14.0, size.y + 5.0)
-	_board.draw_rect(r, Color(Color8(25, 24, 40), 0.88 * _show))
-	_board.draw_rect(r.grow(-0.5), Color(Color8(246, 227, 199), 0.27 * _show), false, 1.0)
-	_board.draw_multiline_string(FONT, r.position + Vector2(7, 2 + FONT.get_ascent(12)), _text, HORIZONTAL_ALIGNMENT_CENTER, wide, 12, -1, Color(Color8(246, 227, 199), _show))
+	var at: Vector2 = position + MOUTH - main.cam_pos
+	UI_TEXT.bubble(_board, _text, at - Vector2(0, 17), _show, -1, WIDE, HORIZONTAL_ALIGNMENT_CENTER)

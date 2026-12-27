@@ -10,7 +10,7 @@ extends Node2D
 
 const DATA := "res://data/noodle.json"
 const PIC := "res://art/newlook/noodle/碗.png"
-const FONT := preload("res://fonts/PixelFont_ui.ttf")
+const UI_TEXT := preload("res://scripts/steal_text.gd")
 const EMPTY := "res://art/newlook/noodle/空碗.png"      # 横三格：平的、槌头压着歪、晃回来
 const POT := Vector2(26, 18)
 const POT_FOOT := Vector2(12, 17)
@@ -1064,8 +1064,4 @@ func _draw_say() -> void:
 	var a: float = clampf(minf(t * 5.0, (2.8 - t) * 3.0), 0.0, 1.0)
 	var s: String = str(_talk[0].s)
 	var head: Vector2 = ((_talk[0].at as Node2D).position + Vector2(0, -60) - main.cam_pos).round()
-	var w: float = FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0
-	var r: Rect2 = Rect2(clampf(roundf(head.x - w / 2.0), 6.0, 474.0 - w), clampf(head.y - 22.0, 4.0, 236.0), w, 18)
-	_bubble.draw_rect(r, Color(Color8(25, 24, 40), 0.88 * a))
-	_bubble.draw_rect(r.grow(-0.5), Color(Color8(246, 227, 199), 0.27 * a), false, 1.0)
-	_bubble.draw_string(FONT, r.position + Vector2(7, 2 + FONT.get_ascent(12)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Color8(246, 227, 199), a))
+	UI_TEXT.bubble(_bubble, s, head - Vector2(0, 4), a)

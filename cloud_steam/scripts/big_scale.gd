@@ -17,7 +17,7 @@ const DATA := "res://data/drone.json"
 const HUES := "res://data/drone_look.json"
 const JAR := "res://art/newlook/areas/sand_ganji/props/掉在路上的罐.png"
 const KIT := "res://art/newlook/scale/"
-const FONT := preload("res://fonts/PixelFont_ui.ttf")
+const UI_TEXT := preload("res://scripts/steal_text.gd")
 const NEAR := 460.0                    # 她离这么近才演「倒下来」
 const QUEUE := ["两袋它都晃。", "Two sacks and it wobbles.", "Deux sacs, et elle vacille."]
 const EDGE := Vector2(5992, 399)       # 袋子从哪儿抓起来、放回哪儿
@@ -793,11 +793,7 @@ func _draw_say() -> void:
 			var at: float = c.at.x + p.x0 - home.x
 			if p.x0 == p.x1 and at > 5700.0 and at < 5956.0 and absf(at - 5905.0) < absf(x - 5905.0) + 60.0: x = at
 	var head: Vector2 = (home + Vector2(x, 336) - main.cam_pos).round()
-	var w := FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0
-	var r := Rect2(clampf(roundf(head.x - w / 2.0), 6.0, 474.0 - w), head.y - 22.0, w, 18)
-	_bubble.draw_rect(r, Color(Color8(25, 24, 40), 0.88 * a))
-	_bubble.draw_rect(r.grow(-0.5), Color(Color8(246, 227, 199), 0.27 * a), false, 1.0)
-	_bubble.draw_string(FONT, r.position + Vector2(7, 2 + FONT.get_ascent(12)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Color8(246, 227, 199), a))
+	UI_TEXT.bubble(_bubble, s, head - Vector2(0, 4), a)
 
 # ================================================================ 换成图：零件.json 的 at 就是镇坐标，和这里一样
 ## 零件 what 的第 i 格，挪开 off。part：只画这一格里的哪一块，不写就是整格

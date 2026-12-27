@@ -21,7 +21,7 @@ const BASKET := "菜铺的菜筐"       # 桌边那只筐：菜卖完了，筐�
 const TABLE_PIC := "res://art/newlook/pickings/%s_%s.png"
 const DISH := "res://art/newlook/pickings/罐子摊的碗.png"
 const PILE_X := -50.0            # 布叠左边离他脚底多远
-const FONT := preload("res://fonts/PixelFont_ui.ttf")
+const UI_TEXT := preload("res://scripts/steal_text.gd")
 const WALK := 16.0
 const FAR := -420.0            # 卖空了，顶罐子的最远往西走到哪
 
@@ -734,8 +734,4 @@ func _draw_say() -> void:
 	var n: Node2D = from
 	var a := minf(minf(_say.t * 5.0, (3.0 - _say.t) * 3.0), 1.0)
 	var head: Vector2 = (n.position + Vector2(0, -44) - main.cam_pos).round()
-	var w := FONT.get_string_size(_say.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0
-	var r := Rect2(clampf(roundf(head.x - w / 2.0), 6.0, 474.0 - w), head.y - 22.0, w, 18)
-	_bubble.draw_rect(r, Color(Color8(25, 24, 40), 0.88 * a))
-	_bubble.draw_rect(r.grow(-0.5), Color(Color8(246, 227, 199), 0.27 * a), false, 1.0)
-	_bubble.draw_string(FONT, r.position + Vector2(7, 2 + FONT.get_ascent(12)), _say.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Color8(246, 227, 199), a))
+	UI_TEXT.bubble(_bubble, _say.text, head - Vector2(0, 4), a)

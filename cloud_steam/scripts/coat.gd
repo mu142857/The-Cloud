@@ -67,8 +67,8 @@ func _ready() -> void:
 	main.memory["laid"] = laid().filter(func(q): return q is Dictionary and eco.data.items.has(q.get("id", "")) and q.get("at") is Array and q.at.size() == 2)
 	for i in 2:
 		var l := Label.new()
-		l.add_theme_font_override("font", main.FONT)
-		l.add_theme_font_size_override("font_size", 12)
+		l.add_theme_font_override("font", main.UI_TEXT.font())
+		l.add_theme_font_size_override("font_size", main.UI_TEXT.SIZE)
 		l.add_theme_color_override("font_color", Color8(246, 227, 199))
 		l.add_theme_color_override("font_outline_color", Color8(30, 16, 22))
 		l.add_theme_constant_override("outline_size", 3)
@@ -443,7 +443,7 @@ func _chosen(say := "") -> void:
 
 func _wide(rows: PackedStringArray) -> float:
 	var w := 0.0
-	for r in rows: w = maxf(w, main.FONT.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+	for r in rows: w = maxf(w, main.UI_TEXT.font().get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, main.UI_TEXT.SIZE).x)
 	return w
 
 ## 写不下就折行，折在标点、空格后头，几行差不多长
