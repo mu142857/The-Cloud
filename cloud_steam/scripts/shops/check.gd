@@ -72,7 +72,7 @@ func check_reply(g: Control) -> void:
 			g._q = q
 			g._opts = q.opts.duplicate()
 			g._sel = i
-			g._choose(false)
+			g._choose()
 			g._chat_tick(0.71)
 			check(g._inspect == option.inspect and g._reach_wait>0,"reply warns before reaching "+g.owner_id)
 			for frame in 86: g._reach_tick(1.0/60.0)
@@ -105,6 +105,21 @@ func try_theft(owner: String) -> void:
 	if not law.game: return
 	var g: Control = law.game
 	check_paths(g)
+	g._set_mode("play")
+	g._q = g._talk.questions[0]
+	g._say_line(g._q.q,g._q.act)
+	g._chat_go("ask")
+	var left: float = g._time
+	var attention: float = g._attn
+	for i in 180:
+		g._say_tick(0.1)
+		g._play_tick(0.1)
+	check(g._chat=="pick" and g._say!="" and g._opts.size()==3 and g._sel==0,"read for 18 seconds "+owner)
+	check(g._time==left and g._attn==attention,"idle reading is free "+owner)
+	press(KEY_DOWN)
+	press(KEY_ENTER)
+	check(g._chat=="said" and g._sel==1,"manual choice "+owner)
+	g.open()
 	check_reply(g)
 	if owner == "gangpo":
 		var qa := preload("res://scripts/law_selftest.gd").new()

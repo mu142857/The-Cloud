@@ -180,10 +180,7 @@ const WRIST := Vector2(240, 258)         # 没出手时手腕在哪（包口正�
 # ---------------------------------------------------------------- 对话
 const TALK_PATH := "res://data/steal_talk.json"             # 本2兔写的，萝卜摊主那套
 const TALK_SAND := "res://data/steal_talk_sand.json"        # 砂岩星球的摊主一人一套，格式一样；没写的人用上面那套
-const PICK_FIRST := 5.5        # 第一题给几秒，越往后越短
-const PICK_LAST := 3.8
 const DRIFT := 0.05            # 走神条每秒掉多少
-const BLURT_COST := 0.12       # 不是自己按回车说的、是时间到脱口而出的，少加这么多
 const PEEK_SEC := 1.3          # 他低头看包看多久
 const CUE_SEC := 1.8           # 街上那一下带进来多久
 const PEEK_WARN := 0.25        # 低于这条线，条开始闪
@@ -200,7 +197,7 @@ const TUG_N := 7               # ← → 轮流按几下挣脱
 const TUG_SEC := 2.8           # 这么久没挣脱，他就把东西拿回去
 const HOOK_FLEE := 380.0       # 挣脱以后抓着东西逃回来的速度
 const REACH_TALK := 1.5        # 聊得好一句，少摸这么久
-const OPT := Rect2(10, 7, 150, 50)       # 选项框（立绘左边）
+const OPT := Rect2(10, 6, 164, 55)       # 选项框（立绘左边）
 
 # ---------------------------------------------------------------- 过渡
 const I18n := preload("res://scripts/steal_text.gd")
@@ -275,8 +272,6 @@ var _chat_n := 0              # 聊了几轮
 var _q := {}                  # 正在聊的这一题；自己起话头时没有 "q"
 var _opts: Array = []
 var _sel := 0
-var _pick_sec := PICK_FIRST
-var _blurted := false
 var _asked := {}              # 问过的题 / 说过的话头
 var _facts := {}              # 选过的 set
 var _fact_n := {}             # 哪一轮说的（隔一轮再问回来）
@@ -726,8 +721,13 @@ func _ease(x: float) -> float:
 	return 1.0 - pow(1.0 - c, 3.0)
 
 
+# 只读题时等玩家。选了回答或继续出手，就承担耗时和走神的代价。
+# 动画、街上搜查和已伸进来的手始终继续。
+func _reading() -> bool:
+	return not _auto and _hook == "idle" and _chat in ["ask", "pick"]
+
 func _play_tick(dt: float) -> void:
-	_time -= dt
+	if not _reading(): _time -= dt
 	_warned = maxf(0.0, _warned - dt)
 	if danger == 2:
 		_finish("seen")
@@ -762,7 +762,7 @@ func _play_tick(dt: float) -> void:
 			_tip = _start(_aim)
 	if _hook != "caught":          # 被抓着的时候不逼着答话
 		_chat_tick(dt)
-	_self_tick(dt)
+	if not _reading(): _self_tick(dt)
 	_reach_tick(dt)
 	_hook_tick(dt)
 	_hand_tick(dt)
@@ -783,9 +783,9 @@ func _chat_go(st: String) -> void:
 
 func _chat_tick(dt: float) -> void:
 	_chat_t += dt
-	_attn = maxf(0.0, _attn - DRIFT * dt)
+	if not _reading(): _attn = maxf(0.0, _attn - DRIFT * dt)
 	# 走神条见底：话说到一半也要停下来看一眼包（刚选完的那句让他先反应完）
-	if _attn <= 0.0 and _reach == "" and _reach_wait < 0.0 and _chat in ["gap", "ask", "pick"]:
+	if not _reading() and _attn <= 0.0 and _reach == "" and _reach_wait < 0.0 and _chat in ["gap", "ask", "pick"]:
 		_opts = []
 		_say = ""
 		_chat_go("peek")
@@ -796,20 +796,18 @@ func _chat_tick(dt: float) -> void:
 		"gap":
 			if _chat_t > 0.5 and _phase_t > 0.7:
 				_next_talk()
-		"ask":                    # 他还在问；问到一大半选项就出来
-			if _say == "" or _say_t > _say.length() * _say_step() * 0.6:
+		"ask":                    # 问题显示完整才接受选项输入
+			if _say == "" or _say_t > _say.length() * _say_step():
 				_open_pick()
 		"pick":
 			if _auto and _chat_t > 1.5:
 				_sel = randi() % _opts.size()
-				_choose(false)
-			elif _chat_t >= _pick_sec:
-				_choose(true)
+				_choose()
 		"said":
 			if _chat_t > 0.7:
 				_opts = []
 				_say_line(_chosen["r"], _chosen.get("act", "stroke"))
-				_attn = clampf(_attn + float(_chosen["d"]) - (BLURT_COST if _blurted else 0.0), 0.0, 1.0)
+				_attn = clampf(_attn + float(_chosen["d"]), 0.0, 1.0)
 				if float(_chosen["d"]) < 0.0:
 					_sus_t = 1.8
 				if _chosen.has("lie"):
@@ -837,7 +835,6 @@ func _chat_tick(dt: float) -> void:
 ## 下一题：先问和前面说过的话有关的；每三轮、或者他快不聊了的时候，轮到我们起话头
 func _next_talk() -> void:
 	_chat_n += 1
-	_pick_sec = maxf(PICK_LAST, PICK_FIRST - 0.25 * (_chat_n - 1))
 	_q = {}
 	if _attn >= PEEK_WARN and _chat_n - _again_n >= AGAIN_GAP and _ask_again():
 		return
@@ -900,14 +897,13 @@ func _open_pick() -> void:
 	if _q.has("opts"):
 		_opts = (_q["opts"] as Array).duplicate()
 		_opts.shuffle()
-	_sel = randi() % _opts.size()          # 不管的话会说出哪句，全看运气
+	_sel = 0
 	_sfx("choice_ring")
 	_chat_go("pick")
 
 
-func _choose(blurt: bool) -> void:
+func _choose() -> void:
 	_chosen = _opts[_sel]
-	_blurted = blurt
 	_asked[_chosen["t"][0]] = true
 	if _q.has("again"):
 		_said[_q["id"]] = {"o": _chosen, "n": _chat_n}
@@ -1448,7 +1444,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_sfx("small_click")
 		KEY_ENTER, KEY_KP_ENTER:
 			if mode == "play" and _chat == "pick":
-				_choose(false)
+				_choose()
 		KEY_X, KEY_J, KEY_ESCAPE:
 			if mode == "play" and _hook != "caught":
 				_finish("end_quit")
@@ -1730,7 +1726,7 @@ func _say_tick(dt: float) -> void:
 		return
 	if _say != "":
 		_say_t += dt
-		if _say_t > _say.length() * _say_step() + 0.9:       # 说完了，字再留一会儿
+		if _chat not in ["ask", "pick"] and _say_t > _say.length() * _say_step() + 2.2:
 			_say = ""
 		return
 
@@ -1798,27 +1794,23 @@ func _draw_say() -> void:
 		left -= (rows[k] as String).length()
 
 
-## 我们能说的三句：选中的那句亮、往右顶一点；顶上一条线是剩下的时间。时间到，停在哪句就说哪句
+## 保留问题和全部选项，直到玩家亲自确认。
 func _draw_opts() -> void:
 	var a := 1.0 - _side
 	if _opts.is_empty() or a <= 0.0 or mode not in ["play", "settle"]:
 		return
 	var said := _chat == "said"
-	var k := clampf(1.0 - _chat_t / _pick_sec, 0.0, 1.0)
-	var rush := not said and _pick_sec - _chat_t < 1.4 and int(_t * 9.0) % 2 == 0
-	_box(OPT, C_WARN if rush else Color("#ba8a3e"), a)
-	if not said:
-		_cv.draw_rect(Rect2(OPT.position + Vector2(1, 1), Vector2(_snap(Vector2((OPT.size.x - 2.0) * k, 0)).x, 1.5)), Color(C_WARN if k < 0.35 else C_WARM, a))
+	_box(OPT, Color("#ba8a3e"), a)
 	for i in _opts.size():
 		var on := i == _sel
 		if said and not on:
 			continue
-		var at := OPT.position + Vector2(5, 3 + 15.5 * i)
+		var at := OPT.position + Vector2(5, 3 + 17 * i)
 		if on:
 			_cv.draw_rect(Rect2(OPT.position.x + 1.5, at.y + 0.5, OPT.size.x - 3.0, 15), Color(Color("#7a4a24") if said else Color("#2f4a40"), a))
 			for t in 5:           # 小三角
 				_cv.draw_rect(Rect2(at.x - 1.5 + t * 0.5, at.y + 5.5 + t * 0.5, 0.5, 5.0 - t), Color(C_WARM, a))
-		_text(I18n.row_text(_opts[i]["t"]), at + Vector2(5.0 if on else 2.0, 0), Color((C_WARM if said else C_TEXT) if on else C_DIM, a), HORIZONTAL_ALIGNMENT_LEFT)
+		_text(I18n.row_text(_opts[i]["t"]), at + Vector2(5.0 if on else 2.0, 0), Color((C_WARM if said else C_TEXT) if on else Color("#c0cfc4"), a), HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _draw_portrait() -> void:
@@ -2162,7 +2154,7 @@ func _draw_help() -> void:
 	y += 45.0
 	_key(Vector2(x + 7, y), 16, "↑", Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W))
 	_key(Vector2(x + 24, y), 16, "↓", Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S))
-	_text(_tx("talk"), Vector2(x + 44, y - 1), C_WARM if _chat == "pick" and int(_t * 4.0) % 2 == 0 else C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(_tx("talk"), Vector2(x + 44, y - 1), C_WARM if _chat == "pick" else C_TEXT, HORIZONTAL_ALIGNMENT_LEFT)
 	_text(_tx("enter"), Vector2(mid, y + 17), C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(_tx("stop"), Vector2(mid, y + 36), C_WARM if danger > 0 and int(_t * 5.0) % 2 == 0 else C_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
