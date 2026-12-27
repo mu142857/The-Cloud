@@ -2,6 +2,16 @@
  "_": "砂岩摊主偷东西时的问答，建议稿，等作者改。每句 [英, 中, 法]，一句一行，改这里就行，不用动代码。格式和 steal_talk.json（本2兔写的萝卜摊主那套）完全一样，各项的意思看那个文件开头。没写在这里的摊主用萝卜摊主那套。卖水的阿瓢改成排队摸包（jar_line.gd），这一套问答用不上了，名字前头加了「_收起来的_」，要用就去掉；挑出来的六句在 jar_line.json 的 mutter",
  "gangpo": {
   "questions": [
+   {"id": "chips", "q": ["What do I do with broken pots?", "碎罐子拿去做什么？", "Que faire des pots cassés ?"], "act": "listen",
+    "opts": [
+     {"t": ["Pave a road.", "铺路。", "Une route."], "r": ["She put the flowers face up.", "她把有花的那面全朝上了。", "Les fleurs sont toutes en haut."], "d": 0.45, "act": "show"},
+     {"t": ["Sell them.", "论斤卖。", "Les vendre."], "r": ["I charge by the piece.", "我论片。比整只还赚。", "À la pièce. Ça rapporte plus."], "d": 0.3, "act": "two"},
+     {"t": ["Hide them.", "藏起来。", "Les cacher."], "r": ["You saw where?", "你看见我藏哪儿了？", "Tu as vu où ?"], "d": -0.2, "act": "peek", "inspect": "shard_scrap"}]},
+   {"id": "rattle", "q": ["Shake this jar. Hear that?", "摇一下，听见什么？", "Secoue ce pot. Tu entends quoi ?"], "act": "listen",
+    "opts": [
+     {"t": ["The sea.", "海。", "La mer."], "r": ["I made it before the lake dried.", "那时候盐湖还有水呢。", "Le lac était encore plein."], "d": 0.43, "act": "listen"},
+     {"t": ["Loose change.", "零钱。", "Des sous."], "r": ["That's my pocket. Hands off.", "那是我兜里的。手拿开。", "C'est ma poche. Pas touche."], "d": -0.26, "act": "peek", "inspect": "shard"},
+     {"t": ["A crack.", "裂了。", "Une fissure."], "r": ["No. That was my knee.", "刚才响的是我的膝盖。", "Non, ça, c'est mon genou."], "d": 0.19, "act": "heft"}]},
    {"id": "weight", "q": ["What did Man say about my jars?", "满姨怎么说我的罐子？", "Man a dit quoi de mes pots ?"], "again": ["What was it again?", "她说罐子怎么了来着？", "Elle a dit quoi, déjà ?"], "act": "point",
     "opts": [
      {"t": ["Too heavy.", "太重了。", "Trop lourds."], "r": ["Good. Harder to steal.", "那就好。不容易偷。", "Tant mieux. Durs à voler."], "d": 0.32, "act": "heft"},
@@ -31,6 +41,16 @@
  },
  "manyi": {
   "questions": [
+   {"id": "discount", "q": ["Want to know how to pay less?", "想知道怎么能便宜点儿？", "Tu veux payer moins cher ?"], "act": "listen",
+    "opts": [
+     {"t": ["Ask nicely.", "叫声姐姐。", "Un mot doux."], "r": ["Call my teacher that. I'll pay.", "你去叫我师父。我付钱。", "Dis ça à ma patronne. Je paie."], "d": 0.39, "act": "two"},
+     {"t": ["Go next door.", "去对面买。", "En face."], "r": ["Buy one there. I'll cut my price.", "你去买一只。我就降价。", "Achète là-bas. Je baisse mon prix."], "d": 0.26, "act": "point"},
+     {"t": ["Take two.", "拿两个。", "Deux pots."], "r": ["You already did?", "你已经拿了？", "C'est déjà fait ?"], "d": -0.25, "act": "peek", "inspect": "jar"}]},
+   {"id": "apprentice", "q": ["My first pot took all day. Why?", "头一个罐我做了一天。猜猜为什么？", "Mon premier pot a pris un jour. Pourquoi ?"], "act": "listen",
+    "opts": [
+     {"t": ["A long name.", "名字太长。", "Un nom long."], "r": ["One word. I wrote it very slowly.", "一个满字。我故意写得慢。", "Un seul mot. Je prenais mon temps."], "d": 0.42, "act": "show"},
+     {"t": ["Bad clay.", "泥不好。", "La terre."], "r": ["She dug it up by hand.", "师父亲手给我挖的泥。", "Elle l'a tirée à la main."], "d": -0.21, "act": "point"},
+     {"t": ["A nap.", "睡着了。", "Une sieste."], "r": ["That's the fellow at the market.", "你说的是集市那位。", "Ça, c'est le gars du marché."], "d": 0.22, "act": "shrug"}]},
    {"id": "price", "q": ["How much across the street?", "对面那只碗卖多少？", "Le bol en face, combien ?"], "again": ["How much did you say?", "刚才报的什么价？", "Tu disais combien ?"], "act": "point",
     "opts": [
      {"t": ["Half yours.", "你的一半。", "La moitié."], "r": ["She sells halves now?", "她开始卖半只了？", "Elle vend des demi-bols ?"], "d": 0.4, "act": "two"},
@@ -60,6 +80,16 @@
  },
  "zhengyi": {
   "questions": [
+   {"id": "steam", "q": ["One bowl. How many pairs of sticks?", "一碗面，几双筷子？", "Un bol. Combien de paires ?"], "act": "listen",
+    "opts": [
+     {"t": ["Four.", "四双。", "Quatre."], "r": ["You'd tie your arms in knots.", "当心把自己系成个结。", "Tes bras vont faire un nœud."], "d": 0.34, "act": "two"},
+     {"t": ["One.", "一双。", "Une."], "r": ["What will the other six hands do?", "剩下六只手，打算干什么？", "Et tes six autres mains ?"], "d": -0.26, "act": "peek", "inspect": "noodles"},
+     {"t": ["One extra.", "多来一双。", "Une de plus."], "r": ["Waiting for someone too?", "你也在等人啊。", "Tu attends quelqu'un aussi ?"], "d": 0.44, "act": "listen"}]},
+   {"id": "quiet", "q": ["Why do I keep a spoon by the door?", "门口为什么要挂把勺？", "Pourquoi cette cuillère à la porte ?"], "act": "listen",
+    "opts": [
+     {"t": ["A doorbell.", "当门铃。", "Une sonnette."], "r": ["One tap for soup, two for noodles.", "敲一下加汤，两下加面。", "Un coup, du bouillon. Deux, des nouilles."], "d": 0.44, "act": "two"},
+     {"t": ["For a thief.", "防贼。", "Les voleurs."], "r": ["The thief brings it back washed.", "上次那贼还洗干净送回来了。", "Le dernier me l'a rendue propre."], "d": 0.21, "act": "shrug"},
+     {"t": ["What spoon?", "哪有勺？", "Quelle cuillère ?"], "r": ["Again?!", "又丢了？！", "Encore ?!"], "d": -0.28, "act": "peek", "inspect": "salt"}]},
    {"id": "soup", "q": ["Taste this. What is missing?", "尝尝汤。缺点什么？", "Il manque quoi au bouillon ?"], "again": ["What did the soup need?", "汤里还缺什么来着？", "Il manquait quoi ?"], "act": "point",
     "opts": [
      {"t": ["Noodles.", "面。", "Des nouilles."], "r": ["That costs extra.", "那得另加钱。", "C'est en supplément."], "d": 0.36, "act": "two"},

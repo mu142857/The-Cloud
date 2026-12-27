@@ -10,6 +10,7 @@
   "swapped": ["换了。", "Fair trade.", "Marché conclu."]
  },
  "water_seller": {
+  "chat": [["卖水前我卖过伞。", "I used to sell umbrellas.", "Avant, je vendais des parapluies."], ["后来下了一场雨。全镇就我没伞。", "Then it rained. I was the only one without one.", "Puis il a plu. Tout le monde en avait un sauf moi."], ["所以最后一口水，我留给自己。", "So I keep the last sip.", "Alors, la dernière gorgée est pour moi."]],
   "hello": ["要水？先拿罐子换把手。", "Water? Trade me a jar for the handle first?", "De l'eau ? D'abord une jarre contre la poignée ?"],
   "sold": ["上头那个嘴子，你去拧？", "The tap up there. You'll turn it?", "Le robinet là-haut, tu vas le tourner ?"],
   "swapped": ["桥底下那只？行。上头那个嘴子，你去拧？", "The one from under the bridge? Fine. The tap up there, you'll turn it?", "Celle de sous le pont ? Ça va. Le robinet là-haut, tu vas le tourner ?"],
@@ -17,7 +18,9 @@
   "drink": ["凉的。", "It's cold.", "Elle est fraîche."],
   "free": ["水不收过桥税了。喝吗？", "No more bridge tax on water. Thirsty?", "Plus de taxe sur l'eau. Tu as soif ?"]
  },
- "jar_seller": {"empty_well": ["卖完了。那口井老在吼，我哪睡得着。", "Sold out. That well keeps roaring. Who could sleep?", "Tout est vendu. Ce puits rugit sans arrêt. Qui dormirait ?"], "robbed": ["一、二、四、五。对。", "One, two, four, five. All here.", "Un, deux, quatre, cinq. Le compte y est."], 
+ "jar_seller": {
+  "chat": [["你能帮我看一会儿摊吗？", "Mind my stall for a bit?", "Tu peux tenir mon étal un instant ?"], ["别答应得这么快。上一个人也这么说。", "Not so fast. The last fellow said yes too.", "Pas si vite. Le dernier a dit oui aussi."], ["我就是上一个人。", "I'm the last fellow.", "Le dernier, c'était moi."]],
+  "empty_well": ["卖完了。那口井老在吼，我哪睡得着。", "Sold out. That well keeps roaring. Who could sleep?", "Tout est vendu. Ce puits rugit sans arrêt. Qui dormirait ?"], "robbed": ["一、二、四、五。对。", "One, two, four, five. All here.", "Un, deux, quatre, cinq. Le compte y est."],
   "hello_wise": ["罐子。这回我真没睡。", "Jars. I really wasn't asleep this time.", "Des jarres. Cette fois, je ne dormais vraiment pas."],
   "robbed_well": ["那口井老在吼，我哪睡得着。", "That well keeps roaring. Who could sleep?", "Ce puits rugit sans arrêt. Qui dormirait ?"],
   "robbed_money": ["钱怎么少了？我又没睡。", "Where did my money go? I wasn't asleep.", "Où est passé mon argent ? Je ne dormais pas."],
@@ -29,7 +32,9 @@
   "spare": ["这只裂了。拿走，别吵醒它。", "This one's cracked. Take it. Don't wake it.", "Celle-ci est fendue. Prends-la, sans la réveiller."],
   "poor": ["要不买半个？", "Half a jar, maybe?", "Une demi-jarre, peut-être ?"]
  },
- "cloth_seller": {"robbed": ["少了三尺！", "Three feet short!", "Il manque trois pieds !"], 
+ "cloth_seller": {
+  "chat": [["八只袖子，两只口袋，行吗？", "Eight sleeves, two pockets. Deal?", "Huit manches, deux poches. Ça va ?"], ["八个口袋也行。不过得另外收钱。", "Eight pockets cost extra.", "Huit poches, c'est en supplément."], ["上回给你们缝八个，找零钱找到了天黑。", "Last time it took till dusk to find the change.", "La dernière fois, on a cherché la monnaie toute la journée."]],
+  "robbed": ["少了三尺！", "Three feet short!", "Il manque trois pieds !"],
   "hello_wise": ["手呢？八只都放上来。", "Hands? All eight, up here.", "Les mains ? Toutes les huit, là-dessus."],
   "robbed_money": ["布没少。钱呢？", "The cloth's all here. Where's the money?", "Le tissu est là. Et l'argent ?"],
   "robbed_button": ["我的扣子呢？", "Where's my button?", "Où est mon bouton ?"],
@@ -41,7 +46,9 @@
   "spare": ["这截做什么都不够。", "This scrap's too short for anything.", "Ce bout est trop court pour quoi que ce soit."],
   "poor": ["摸摸不要钱。", "Touching is free.", "Toucher, c'est gratuit."]
  },
- "greens_seller": {"empty_ear": ["卖完了。沟里的菜下不来。", "Sold out. The greens can't get down from the gully.", "Tout est vendu. Les légumes du ravin ne descendent plus."], "robbed_alone": ["……鹅呢？", "...Where's the goose?", "... Où est l'oie ?"], "robbed": ["又是你！", "You again!", "Encore toi !"], 
+ "greens_seller": {
+  "chat": [["这边的菜都听得懂人话。", "My greens understand every word.", "Mes légumes comprennent tout."], ["我每天都跟它们说，明天就放你们回家。", "Every day I promise to send them home tomorrow.", "Chaque jour, je promets de les ramener demain."], ["你别提价钱。上回听见，蔫了一筐。", "Don't mention prices. A whole basket wilted.", "Pas un mot sur le prix. Tout un panier a fané."]],
+  "empty_ear": ["卖完了。沟里的菜下不来。", "Sold out. The greens can't get down from the gully.", "Tout est vendu. Les légumes du ravin ne descendent plus."], "robbed_alone": ["……鹅呢？", "...Where's the goose?", "... Où est l'oie ?"], "robbed": ["又是你！", "You again!", "Encore toi !"],
   "robbed_money": ["鹅又不花钱。", "Geese don't use money.", "Une oie, ça ne se sert pas d'argent."],
   "robbed_all": ["谁吃得下这么多？", "Who could eat that much?", "Qui peut manger autant ?"],
   "caught": ["手拿开，菜洗过了。", "Hands off. Those are washed.", "Bas les pattes. C'est déjà lavé."],

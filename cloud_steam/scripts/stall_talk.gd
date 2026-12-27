@@ -1,7 +1,7 @@
 extends Node2D
 ## 摊前：摊主招呼一句，选买 / 偷 / 走开。照 ../云/scripts/steal_meet.gd 搬的（作者 12-23：「我觉得就是可以选买或者偷，然后偷就进入那个界面」）。
 ## 不同的是这里不另画一幅市集：就在走着的街上说，话框贴着摊主头顶，街上的人照样走。
-## 钱走 economy.gd：买 = 他摊上第一样她付得起的。正式的买卖界面做好以后换掉 _buy()。
+## 钱走 economy.gd：新画面按左右选货，按当下选中的那件结算。
 ## 操作：↑↓ 换，空格 / 回车 / E 确定，X / Esc 走开。
 
 signal steal
@@ -23,6 +23,7 @@ const PALM := {"jar_seller": Vector2(13, 17), "cloth_seller": Vector2(16, 20), "
 const SPARE_WAIT := 0.8                          # 「不够」说完停多久才拿出来
 const TXT := {                                   # 菜单，中、英、法
 	"buy": ["买", "Buy", "Acheter"],
+	"chat": ["闲聊", "Chat", "Parler"],
 	"give": ["给", "Give", "Donner"],
 	"steal": ["偷", "Steal", "Voler"],
 	"duck": ["蹲下", "Crouch", "S'accroupir"],
@@ -36,6 +37,7 @@ var _st := "off"                                 # say 正在说 / pick 选 / go
 var _t := 0.0
 var _line := ""
 var _sel := 0
+var _goods := 0
 var _menu: Array = ["buy", "steal", "leave"]
 var _ui := 0.0
 var _spare := false                              # 这句「不够」说完，他要白给一样
@@ -46,6 +48,11 @@ func _ready() -> void:
 	z_index = 5
 
 func _w(k: String) -> String:
+	if k=="buy" and law.main.newlook:
+		var ids: Array = law.eco.has(stall.owner).stock.keys()
+		if not ids.is_empty():
+			var name_text: String = law.eco.item_name(ids[_goods % ids.size()], ["zh","en","fr"][law.main.lang])
+			return "%s %s" % [TXT.buy[law.main.lang], "← "+name_text+" →" if ids.size()>1 else name_text]
 	if k == "give" and not law.eco.can_swap(stall.owner).is_empty(): return TXT[k][law.main.lang] + ["", " ", " "][law.main.lang] + law.eco.item_name(law.eco.can_swap(stall.owner)[0], ["zh", "en", "fr"][law.main.lang])
 	if k == "duck" and law.main.player.duck: return TXT.rise[law.main.lang]
 	return TXT[k][law.main.lang]
@@ -77,6 +84,8 @@ func _list() -> void:
 	if law.eco.has(stall.owner).stock.is_empty(): _menu.erase("steal")
 	if not _menu.has("steal"): law.main.player.duck = false      # 蹲下只为了偷
 	elif is_instance_valid(law.pickings) and law.pickings.can_duck(stall.owner): _menu.insert(_menu.size() - 1, "duck")
+	if law.main.newlook and book().get(stall.owner,{}).has("chat"):
+		_menu.insert(_menu.size()-1,"chat")
 	_sel = mini(_sel, _menu.size() - 1)
 
 static var _book := {}
@@ -126,6 +135,11 @@ func key(code: Key) -> void:
 		match code:
 			KEY_UP, KEY_W: _move(-1)
 			KEY_DOWN, KEY_S: _move(1)
+			KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D:
+				var stock: Dictionary = law.eco.has(stall.owner).stock
+				if law.main.newlook and _menu[_sel]=="buy" and stock.size()>1:
+					_goods = posmod(_goods+(-1 if code in [KEY_LEFT,KEY_A] else 1),stock.size())
+					law.sfx("small_click")
 			KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E: choose(_sel)
 
 func _move(d: int) -> void:
@@ -141,6 +155,15 @@ func choose(i: int) -> void:
 	law.sfx("ui_click")
 	match _menu[i]:
 		"buy": _buy()
+		"chat":
+			var lines: Array = book()[stall.owner].chat
+			var owner: Dictionary = law.eco.has(stall.owner)
+			var step := int(owner.get("chat",0)) % lines.size()
+			owner.chat = (step+1) % lines.size()
+			_line = lines[step][law.main.lang]
+			if is_instance_valid(law.pickings): law.pickings.greet(stall.owner)
+			_to("say")
+			law.eco.changed.emit()
 		"give": _give()
 		"duck": law.main.player.duck = not law.main.player.duck
 		"steal":
@@ -169,7 +192,9 @@ func _buy() -> void:
 	var eco: RefCounted = law.eco
 	var stock: Dictionary = eco.has(stall.owner).stock
 	if stock.is_empty(): return _say(_empty())
-	for id in stock:
+	var ids := stock.keys()
+	if law.main.newlook: ids = [ids[_goods % ids.size()]]
+	for id in ids:
 		var give: Dictionary = eco.cash_for(stall.owner, id)          # 只拿钱付，不动包里的东西
 		if give.is_empty(): continue
 		var r: Dictionary = eco.buy(stall.owner, id, give)
@@ -230,7 +255,7 @@ func _draw() -> void:
 	var x := clampf(roundf(me.x - wide / 2 - 12), 6, 450 - wide)
 	var y := minf(roundf(me.y + 8), 266 - 20 * _menu.size())
 	if y < me.y:
-		x = me.x + 38 if me.x + wide + 62 <= 474 else me.x - wide - 62
+		x = clampf(me.x + 38 if me.x + wide + 62 <= 474 else me.x - wide - 62,6,450-wide)
 	for i in _menu.size():
 		var b := Rect2(x, y + 20 * i, wide + 24, 19)
 		_box(b)

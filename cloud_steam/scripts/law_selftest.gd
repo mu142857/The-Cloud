@@ -630,7 +630,7 @@ func _steal() -> void:
 	law.talk.choose(0)
 	await until(func(): return law.talk._st == "pick", 6.0)
 	ok(law.eco.s.bag.any(func(b): return b.id != "shard" and not b.has("stolen")), "买不到东西 %s" % [law.eco.s.bag])
-	law.talk.choose(2)
+	law.talk.choose(law.talk._menu.find("leave"))
 	ok(await until(func(): return not main.busy, 3.0) and not p.frozen and law.talk == null, "走不开")
 
 	# 偷一整轮：自动瞄
