@@ -1,5 +1,5 @@
 """磨土.py 改完查一遍：走的线上下 3 格的有没有一格没动，尺寸、半透明、最暗、冷色。"""
-import sys; from 磨土 import *; sys.path.insert(0, str(CLOUD.parent / 'cloud_steam/tools')); import fresh
+import sys; from 磨土 import *; sys.path.insert(0, str(CLOUD.parent / '云/planets/tools')); import fresh
 bad = 0
 for bl in (镇块, 渠块):
     for d, (b, x, y) in bl.items():

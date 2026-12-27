@@ -18,4 +18,4 @@ u, v = 14, 14; 框 = (X >= u - 3) & (X < u + 25) & (Y >= v - 4 + .7 * 噪(w, 6, 
 盆 = (np.abs(X - u + 2) < 3.6 - .5 * (Y > v + 18)) & (Y >= v + 15) & (Y < v + 21); 涂(盆, 陶, .47 - .04 * (X < u - 2)); 亮(盆 & (Y < v + 16), .06)
 for i in range(9): gx, gy = int(u - 2 + r.integers(-4, 5)), int(v + 14 - r.integers(0, 6)); 涂((np.abs(X - gx) < 1.3) & (np.abs(Y - gy) < 1), 绿, .40 + .06 * (i % 3 == 0))
 改 = np.abs(画 - 原).max(2) > 1e-6; 出 = np.zeros((h, w, 4), np.uint8); 出[..., :3] = np.asarray(lab2rgb(画.reshape(-1, 3))).reshape(h, w, 3); 出[~改] = 0; 出[改, 3] = 255; D = 云 / 'art/sand_town/远景层次'
-Image.fromarray(出).save(D / '崖顶.png', optimize=True); (D / '崖顶.json').write_text(json.dumps({"layer": "崖顶", "pic": "res://art/jing/新/镇/崖顶.png", "at": [x0, y0], "size": [w, h], "over": ["cliff", 1], "look": "new"}, ensure_ascii=False, indent=1))
+Image.fromarray(出).save(D / '崖顶.png', optimize=True); (D / '崖顶.json').write_text(json.dumps({"layer": "崖顶", "pic": "res://planets/art/jing/新/镇/崖顶.png", "at": [x0, y0], "size": [w, h], "over": ["cliff", 1], "look": "new"}, ensure_ascii=False, indent=1))

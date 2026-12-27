@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """陶瓦镇的人四段各站哪：python3 -B 镇上四段_图.py [输出.png]（用带 Pillow 的那个 python）。不开 Godot。
-人照 cloud_steam/data/world.json，背景借 cloud_steam/tools/town_map.py 拼的「都进了屋」那张，所以屋里屋外的人都看得见。光没有分时段，只有傍晚换了天。
+人照 云/planets/data/world.json，背景借 云/planets/tools/town_map.py 拼的「都进了屋」那张，所以屋里屋外的人都看得见。光没有分时段，只有傍晚换了天。
 顺带查：每段谁不在、站的地方有没有地、两个人叠没叠。"""
 import json, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
-H = Path(__file__).resolve().parent; STEAM = H.parents[2] / "cloud_steam"
+H = Path(__file__).resolve().parent; STEAM = H.parents[2] / "云/planets"
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else H / "镇上四段_站位图.png"
 sys.path.insert(0, str(STEAM / "tools")); sys.argv = ["town_map.py", "陶瓦镇", "noon", "--newlook", "--傍晚"]
 T = {"__name__": "town", "__file__": str(STEAM / "tools/town_map.py")}; exec(compile((STEAM / "tools/town_map.py").read_text(), "town_map.py", "exec"), T)

@@ -20,6 +20,12 @@ var _leaving := false
 
 
 func _ready() -> void:
+	# 2026-12-26 两套玩法共用工程。旧的 --planet= 调试命令仍从星球入口进。
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--planet=") and ResourceLoader.exists("res://planets/scenes/main.tscn"):
+			set_process(false)
+			get_tree().change_scene_to_file.call_deferred("res://planets/scenes/main.tscn")
+			return
 	GameSettings.load_and_apply()
 	var layer := CanvasLayer.new()
 	add_child(layer)

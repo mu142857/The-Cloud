@@ -3,7 +3,7 @@ from stage import *; from climb_sim import *
 OUT = Path(__file__).resolve().parents[1]; low, top = floors("sand_huaishu", [15, 16]), floors("sand_huaishu", [42, 45, 8, 7, 46]); RUNGS = [182, 192, 200, 208, 217, 225, 233, 241, 249, 257, 264, 273]; LX = 886
 up = [False]; g = lambda x: (top if up[0] else low).get(int(x)); solid = lambda x, y: (lambda q: q is not None and y >= q)(g(math.floor(x)))
 h = Climber(solid, 838, low[838] - 1); h.rungs = RUNGS; h.lx = LX; T = Stage(600, 60, ["sand_huaishu", "sand_yaopo", "sand_shaichang"]); big, near = [], []; y = 0.; cy = None
-# ---- 梯子：从主层里认出来（木头比土墙黄），按 cloud_steam/scripts/hang.gd 的木梯动：抓住的那档沉 1 格；抓上去、每爬三档，梯子头离墙一点再磕回去
+# ---- 梯子：从主层里认出来（木头比土墙黄），按 云/planets/scripts/hang.gd 的木梯动：抓住的那档沉 1 格；抓上去、每爬三档，梯子头离墙一点再磕回去
 K = json.loads((C / "data/hang.json").read_text())["木梯"]; Y0, Y1, XA = 183, 274, 876; sink = {r: [0., 0.] for r in RUNGS}; tilt = [0., 0.]; st = {"n": 0, "on": False}; seen = {}
 def spring(s, to, fr, damp, dt): w = fr * math.tau; s[1] += (-(s[0] - to) * w * w - 2 * damp * w * s[1]) * dt; s[0] += s[1] * dt
 def shake(dt):

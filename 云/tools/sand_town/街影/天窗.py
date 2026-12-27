@@ -1,5 +1,5 @@
 """画在里墙上的窗和门：白天人站在旁边，身上也要亮（只照人，墙不动）。写进 taowa.json「屋」各间的「天窗」，坐标是屋子自己图里的 [x, y, 宽, 高]。
-在 cloud_steam 下 python3 -B ../云/tools/sand_town/街影/天窗.py [taowa.json]，写完跑 tools/sun_bake.py。跑几遍都一样。外墙上的窗和门不用写，说明.json 里有"""
+在 云/planets 下 python3 -B ../tools/sand_town/街影/天窗.py [taowa.json]，写完跑 tools/sun_bake.py。跑几遍都一样。外墙上的窗和门不用写，说明.json 里有"""
 import json, re, sys; from pathlib import Path
 窗 = {'sand_ji_x2/xin': [[22, 56, 59, 33]], 'sand_ji_s4/cai': [[113, 52, 28, 49]], 'sand_ji_x3/bie': [[43, 49, 28, 28], [75, 45, 3, 55]],
      'sand_ji_x4/cha': [[41, 17, 53, 47], [109, 21, 51, 47], [185, 27, 44, 38]], 'sand_ji_s4/liang2': [[135, 42, 28, 24]], 'sand_yaopo/pu': [[24, 93, 20, 53]]}

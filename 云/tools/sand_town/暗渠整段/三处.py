@@ -77,7 +77,7 @@ def 溢水(n=8):
         a = 全[:, k * w:(k + 1) * w]; 相 = lambda s, 长=16: (s - k * 长 / n) % 长
         x = np.round(溢x(Y)); g = (Y >= 751) & (Y < 779) & ((X == x) | ((X == x + 1) & (Y > 757) & (Y < 772))); 点(a, g, 2); 点(a, g & (相(Y) < 5), 3); 点(a, g & (相(Y) < 1.6) & (X == x), 4)
         口 = (Y >= 750) & (Y < 752) & (np.abs(X - 大罐[0]) < 7.5) & (Y == 750 + (np.abs(X - 大罐[0]) > 5)); 点(a, 口, 2); 点(a, 口 & ((X + k) % 8 < 2), 3)      # 罐口那一圈水面
-        底 = float(np.round(溢x(778))); 石 = np.array(Image.open(CL / 'cloud_steam/art/newlook/areas/sand_qu_x4/main.png').convert('RGBA'))[749 - 560:749 - 560 + h, 18:18 + w]      # 石沿：打湿的石头照原来的石头压暗，上头两股细水
+        底 = float(np.round(溢x(778))); 石 = np.array(Image.open(CL / '云/planets/art/newlook/areas/sand_qu_x4/main.png').convert('RGBA'))[749 - 560:749 - 560 + h, 18:18 + w]      # 石沿：打湿的石头照原来的石头压暗，上头两股细水
         湿半 = 3.2 + 1.1 * np.sin(Y * 1.1) + 1.4 * np.clip((Y - 780) / 6, 0, 1); 沿 = (Y >= 779) & (Y < 790) & (石[..., 3] > 0) & (np.abs(X - 底 - .5) < 湿半); a[沿, :3] = (石[沿, :3] * np.array([.62, .68, .70])).astype(np.uint8); a[沿, 3] = 255
         for 偏, 起 in ((lambda y: -.16 * (y - 779) - .4 * np.sin(y * .9), 0), (lambda y: 1 + .22 * (y - 779) + .5 * np.sin(y * .8 + 1), 7)): 股 = 沿 & (X == np.round(底 + 偏(Y))); 点(a, 股, 1); 点(a, 股 & (相(Y + 起) < 6), 2); 点(a, 股 & (相(Y + 起) < 2), 3)
     return 全
@@ -101,7 +101,7 @@ def 流水(n=8):
             p = (k + i * 3) % 4; [a.__setitem__((int(y1_ - Y0 - 1 - (1, 2, 1, 0)[p]), int(np.clip(round(x - X0) + s * (1 + p), 0, w - 1))), (*KG.lab2rgb(np.array([[.66, -.006, .016]]))[0], 255)) for s in (-1, 1) if 粗 and p < 3]
         for i, (x0_, y0_, x1_, y1_) in enumerate(槽们): d, t, _n = 线(X + X0, Y + Y0, x0_, y0_, x1_, y1_); g = (d >= -1) & (d < .1) & (t > .04) & (t < .98); 点(a, g & ((t * _n - k * 25 / 8) % 25 < 5), 3)      # 槽里的水光往低处走
     return 全
-def 底块(i, x, w): f = CL / f'cloud_steam/art/newlook/areas/sand_qu_x{i}'; k = x - (i - 1) * 1200; q = [np.array(Image.open(f / n).convert('RGBA'))[:, k:k + w] for n in ('cliff.png', 'main.png')]; return q[0], q[1][..., 3] > 0
+def 底块(i, x, w): f = CL / f'云/planets/art/newlook/areas/sand_qu_x{i}'; k = x - (i - 1) * 1200; q = [np.array(Image.open(f / n).convert('RGBA'))[:, k:k + w] for n in ('cliff.png', 'main.png')]; return q[0], q[1][..., 3] > 0
 def 出():
     OUT.mkdir(parents=True, exist_ok=True); 件 = {}
     for 名, 块, x_, w_, 画 in (('菜圃', 2, 1740, 190, 菜圃), ('圆印', 3, 2829, 130, 圆印), ('陶槽', 4, 3600, 130, 陶槽)):

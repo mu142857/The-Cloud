@@ -1,7 +1,7 @@
 """凉沟的傍晚。绝大部分靠乘色：一层一个颜色，按镜头高低慢慢变；整张换的只有崖缝那张天，另加几小块点亮的灯和窗。
 python3 -B 傍晚.py                      出图和数到 art/sand_town/凉沟/傍晚/
 python3 -B 傍晚.py 屋里                 只重出三家屋里（平时用这句；上头那句会冲掉后来盖在亮缝和天上的东西）
-python3 -B 傍晚.py 看 出图.png x y [lianggou_look.py 的参数…] [--工程 cloud_steam在哪]      看傍晚的一屏，x y 是镜头左上角，沟坐标"""
+python3 -B 傍晚.py 看 出图.png x y [lianggou_look.py 的参数…] [--工程 云/planets在哪]      看傍晚的一屏，x y 是镜头左上角，沟坐标"""
 import sys, types; from pathlib import Path; from 件 import *
 O = ROOT / 'art/sand_town/凉沟/傍晚'
 # 镜头左上角的 y（沟坐标） → 每一层乘什么。没写到的高度照上下两行匀着来
@@ -68,7 +68,7 @@ def 类(n):
     return '近'
 def 屏(cx, cy, 多=(), 工程=None, 晚=True, 灯=True):
     """借 lianggou_look.py 来拼：它读每张图的时候乘上颜色。"""
-    f = (工程 or ROOT.parent / 'cloud_steam') / 'tools/lianggou_look.py'; 旧 = sys.argv; sys.argv = ['x', 'x', str(cx), str(cy), *map(str, 多)]; g = {'__name__': 'look', '__file__': str(f)}
+    f = (工程 or ROOT.parent / '云/planets') / 'tools/lianggou_look.py'; 旧 = sys.argv; sys.argv = ['x', 'x', str(cx), str(cy), *map(str, 多)]; g = {'__name__': 'look', '__file__': str(f)}
     try:
         exec(compile(f.read_text(), str(f), 'exec'), g)
         if 晚:
@@ -108,7 +108,7 @@ if __name__ == '__main__':
     A = sys.argv[1:]; 工程 = None
     if '--工程' in A: i = A.index('--工程'); 工程 = Path(A[i + 1]); del A[i:i + 2]
     if A and A[0] == '看': save(屏(int(A[2]), int(A[3]), A[4:], 工程), Path(A[1]), 1); sys.exit()
-    O.mkdir(exist_ok=True); 工程 = 工程 or ROOT.parent / 'cloud_steam'; import json
+    O.mkdir(exist_ok=True); 工程 = 工程 or ROOT.parent / '云/planets'; import json
     if '屋里' in A:                                      # 只重出三家屋里，别的图后来有人盖过东西，不碰
         q = json.loads((O / '傍晚.json').read_text()); q['屋里'] = 屋晚()[0]; (O / '傍晚.json').write_text(json.dumps(q, ensure_ascii=False, indent=1)); print('三家屋里出好了'); sys.exit()
     if '灯' not in A: Image.fromarray(缝晚()).save(O / '1_亮缝.png', optimize=True); Image.fromarray(外天晚()).save(O / '外_天.png', optimize=True)

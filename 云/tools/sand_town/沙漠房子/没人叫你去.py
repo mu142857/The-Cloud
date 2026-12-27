@@ -3,7 +3,7 @@
 import sys,json,math; sys.dont_write_bytecode=True; from pathlib import Path; H=Path(__file__).resolve().parent; sys.path[:0]=[str(H.parent/'land'),str(H.parent)]
 import numpy as np; from PIL import Image
 from 集桥 import Board,L,STONE,WOOD,bn,wave,cellrand,KG
-C=H.parents[2]/'art/sand_town'; 出=C/'沙漠房子/待审/没人叫你去'; 游=H.parents[3]/'cloud_steam/art/newlook/areas'; 件={}
+C=H.parents[2]/'art/sand_town'; 出=C/'沙漠房子/待审/没人叫你去'; 游=H.parents[3]/'云/planets/art/newlook/areas'; 件={}
 def 读(块,名): return np.array(Image.open(游/块/f'{名}.png').convert('RGBA'))
 def 色(B,m,l,a,b):                                         # 直接给亮度和色（OKLab），一档一档
     l=np.broadcast_to(l,B.X.shape); z=np.stack([np.round(l*48)/48,np.broadcast_to(a,l.shape)+0.,np.broadcast_to(b,l.shape)+0.],-1); B.a[m,:3]=KG.lab2rgb(z)[m]; B.a[m,3]=255

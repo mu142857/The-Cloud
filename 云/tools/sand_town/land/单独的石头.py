@@ -3,7 +3,7 @@
 读留底的原图（地面_新/打磨前/单独的石头），成品存 云/art/sand_town/单独的石头/<块>/<名>.png；红石直接出整张 sand_qu_s2/cliff.png。"""
 from 埋石 import *
 from pathlib import Path
-CL = Path(__file__).resolve().parents[4]; G = CL / 'cloud_steam/art/newlook/areas'; 出 = CL / '云/art/sand_town/单独的石头'; 底 = CL / '云/art/sand_town/地面_新/打磨前/单独的石头'
+CL = Path(__file__).resolve().parents[4]; G = CL / '云/planets/art/newlook/areas'; 出 = CL / '云/art/sand_town/单独的石头'; 底 = CL / '云/art/sand_town/地面_新/打磨前/单独的石头'
 def 色(a):
     q = a[a[..., 3] > 0][:, :3]; l = KG.rgb2lab(q); o = np.argsort(l[:, 0]); l = l[o]; f = lambda p: l[max(0, int(len(l) * p) - 6):int(len(l) * p) + 6].mean(0)
     return f

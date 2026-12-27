@@ -1,4 +1,4 @@
-"""推缸：身子，80×72 的格子，hero.png 第 9 行（cloud_steam/tools/hero_make.py 装进去）。触手是 look_hero.gd 现算的。
+"""推缸：身子，80×72 的格子，hero.png 第 9 行（云/planets/tools/hero_make.py 装进去）。触手是 look_hero.gd 现算的。
 push(n)  身子往前压，两只手撑在缸肩上，n = 0 轻轻推着、1 推着走、2 使劲、3 使足了劲（眯着眼）
 直接跑出一张对照：python3 -B push_sim.py 图.png"""
 import sys
@@ -15,6 +15,6 @@ def push(n):
     tube(o, bez((31+sh(38), 38.5), (ex-24, ey+3), (ex-16, ey+12), (hx-6, hy+13)), 2.9, 2.2, M.NEAR); glove(o, PALM, hx-5, hy+9); o = lone(clean(o)); return o, (hat[..., 3] > 127) & (o[..., 3] > 127)
 if __name__ == "__main__":
     from PIL import Image
-    v = Image.open("../../../../../cloud_steam/art/newlook/big_ear/缸.png").convert("RGBA").crop((0, 0, 34, 40)); o = Image.new("RGB", (100*4, 78), (222, 178, 138))
+    v = Image.open("../../../../../云/planets/art/newlook/big_ear/缸.png").convert("RGBA").crop((0, 0, 34, 40)); o = Image.new("RGB", (100*4, 78), (222, 178, 138))
     for i in range(4): im = Image.fromarray(push(i)[0]); o.paste(v, (i*100+40+14, 72-40), v); o.paste(im, (i*100, 2), im)
     o.resize((o.width*4, o.height*4), 0).save(sys.argv[1])

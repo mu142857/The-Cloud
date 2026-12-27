@@ -1,6 +1,6 @@
 """蹲着拽：桥底下只有 38 格高，帽顶到脚底不过 36。五格：low(0) 蹲着攥住、low(1..3) 往后坐、越使劲坐得越低；low(4) 手一松，往后一墩，两只手张开。
 low_hand(n) 攥着触手的那只手，画在触手前头。身子是蹲着重新画的，不是把站着的压扁。
-cells() 给 cloud_steam/tools/hero_make.py 用。python3 -B crouch_sim.py 出图路径"""
+cells() 给 云/planets/tools/hero_make.py 用。python3 -B crouch_sim.py 出图路径"""
 import sys
 from tug_sim import *
 FOOT = 66; HEM = 63

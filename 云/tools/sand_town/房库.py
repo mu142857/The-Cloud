@@ -1,5 +1,5 @@
 """「槐树下」九栋房子共用的零件（镇库的零件照旧能用，这里只加新的）。
-Home：画布固定 = 左右各 12、屋顶尖往上 46，最下面一行是地面，和 cloud_steam/docs/槐树下_换图说明.md 一样，换图不用改位置。
+Home：画布固定 = 左右各 12、屋顶尖往上 46，最下面一行是地面，和 云/planets/docs/槐树下_换图说明.md 一样，换图不用改位置。
 坐标：X 从房子左墙算，Y 是离地多高；屋檐、屋脊、楼板照 docs/砂岩星球/槐树下.json。"""
 from 镇库 import *; from oscarkit.palette import srgb_to_oklab, oklab_to_srgb
 NT = dict(tex=None); OK_ = OAK.new(**NT); OLD_ = OLDW.new(**NT); Z0, ZB = 22, 58; ROPE = Mat(.60, .040, 66, 0)

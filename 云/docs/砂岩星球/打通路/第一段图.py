@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""第一段的图：先出四屏现在的画面（cloud_steam/tools/town_map.py，只读），再把飞碟、大秤、门照 第一段.json 的坐标标上去；上面两条是没打通和打通以后走得到哪。
+"""第一段的图：先出四屏现在的画面（云/planets/tools/town_map.py，只读），再把飞碟、大秤、门照 第一段.json 的坐标标上去；上面两条是没打通和打通以后走得到哪。
 用 AI Oscar/.venv 的 python 跑。出 打通路/第一段_图.png"""
 import contextlib, io, json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
-HERE = Path(__file__).resolve().parent; STEAM = HERE.parents[3] / "cloud_steam"; D = json.loads((HERE / "第一段.json").read_text())
+HERE = Path(__file__).resolve().parent; STEAM = HERE.parents[3] / "云/planets"; D = json.loads((HERE / "第一段.json").read_text())
 sys.argv = ["x"]
 with contextlib.redirect_stdout(io.StringIO()):
     G = {"__file__": str(HERE / "第一段_核.py")}; exec(compile((HERE / "第一段_核.py").read_text().replace("sys.exit(bool(bad))", ""), "第一段_核.py", "exec"), G)

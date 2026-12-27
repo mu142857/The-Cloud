@@ -1,12 +1,12 @@
 """站得上去、踩了会动的六样：菜筐、瓦檐、翻了的大车、破车架、草料包、土屋顶。python3 -B 出.py [装]
-cloud_steam/tools/装图.sh 里装完地面就跑「出.py 装」：连抠、连写 data/maps/touch_踩_*.json。后面 jing_make.py 收那三张大图，所以只跑装图.sh，别单跑「装」，不然车会缺一块。
-从 cloud_steam 现在用的图里取，出 云/art/sand_town/踩得动/：图.png（每样每一格）、件.json（格子在哪、每一列沉几格、瓦缝、罐子）、抠/<块>.png（大层里要抠掉的，白 = 抠）。
-0 格和原画一个像素不差。动法的数在 cloud_steam/data/touch.json，画在 touch_things.gd。房子的 屋身.png、车和草料包的 lower.png 重画过就重跑。坐标 = 镇坐标。"""
+云/planets/tools/装图.sh 里装完地面就跑「出.py 装」：连抠、连写 data/maps/touch_踩_*.json。后面 jing_make.py 收那三张大图，所以只跑装图.sh，别单跑「装」，不然车会缺一块。
+从 云/planets 现在用的图里取，出 云/art/sand_town/踩得动/：图.png（每样每一格）、件.json（格子在哪、每一列沉几格、瓦缝、罐子）、抠/<块>.png（大层里要抠掉的，白 = 抠）。
+0 格和原画一个像素不差。动法的数在 云/planets/data/touch.json，画在 touch_things.gd。房子的 屋身.png、车和草料包的 lower.png 重画过就重跑。坐标 = 镇坐标。"""
 import json, sys; sys.dont_write_bytecode = True
 from pathlib import Path
 import numpy as np
 from PIL import Image
-C = Path(__file__).resolve().parents[4]; S = C / "cloud_steam"; O = C / "云/art/sand_town/踩得动"; sys.path.insert(0, str(S / "tools")); import fresh
+C = Path(__file__).resolve().parents[4]; S = C / "云/planets"; O = C / "云/art/sand_town/踩得动"; sys.path.insert(0, str(S / "tools")); import fresh
 AT = {b["id"]: b["at"] for b in fresh.blocks(True)}
 读 = lambda p: np.array(Image.open(p).convert("RGBA"))
 
@@ -189,7 +189,7 @@ def main():
         for x, y, q in l: x -= AT[b][0]; y -= AT[b][1]; m[y:y + q.shape[0], x:x + q.shape[1]] |= (q * 255).astype(np.uint8)
         图们[b] = (原层(b), m)
     a = T.图(); Image.fromarray(a).save(O / "图.png", optimize=True); (O / "件.json").write_text(json.dumps(J, ensure_ascii=False, separators=(",", ":")) + "\n"); print("图", a.shape[1], a.shape[0], len(T.r), "格")
-    (O / "大图").mkdir(exist_ok=True); 大 = []                                        # 从 lower 里抠出来的三件，各当一张跨块的大图，cloud_steam/tools/jing_make.py 来收
+    (O / "大图").mkdir(exist_ok=True); 大 = []                                        # 从 lower 里抠出来的三件，各当一张跨块的大图，云/planets/tools/jing_make.py 来收
     for n, k, q in (("踩_大车轮", "大轮", J["大轮"]["cells"]["0,0"]), ("踩_破车架", "破车", J["破车"]["cells"]["0"]), ("踩_草料包", "草料", J["草料"]["still"])):
         x, y, w, h = q; Image.fromarray(a[y:y + h, x:x + w]).save(O / f"大图/{n}.png", optimize=True); 大.append({"layer": n, "pic": f"大图/{n}.png", "at": J[k]["at"], "size": [w, h], "over": ["lower", 1], "look": "new"})
     (O / "大图.json").write_text(json.dumps(大, ensure_ascii=False, indent=1) + "\n")

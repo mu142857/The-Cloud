@@ -17,8 +17,8 @@ def z(q, x): i = bg.copy(); i.paste(I.new('RGB', (300, 14), (120, 84, 62)), (0, 
 fr += [z(G[i], 20) for i in (0, 0, 0, 0, 1, 1, 2, 2, 2, 1, 1, 0, 0, 3, 3, 0, 4, 5, 4, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 11)]+[z(K[i % 12], 20+round((i+1)*1.4)) for i in range(48)]+[z(G[i], 20+67) for i in (11, 12, 12, 13, 14, 13, 14, 13, 14, 15, 15, 15, 12, 12, 11, 11)]
 film(fr, D / '动图_牛_起身走过去吃.gif')
 # 门后那处：借 车马店后门_看.py 的拼法，图换成新的
-src = open(云 / 'tools/sand_town/门/车马店后门_看.py').read() if '云' in globals() else open(游.parent / '云/tools/sand_town/门/车马店后门_看.py').read()
-F_ = 游.parent / '云/tools/sand_town/门/车马店后门_看.py'; src = src.replace('Image.open(S.R / "art/newlook/stable_door.png")', f'Image.open({str(D / "sand_niu/stable_door.png")!r})'); assert 'sand_niu/stable_door' in src
+src = open(云 / 'tools/sand_town/门/车马店后门_看.py').read() if '云' in globals() else open(游.parent / 'tools/sand_town/门/车马店后门_看.py').read()
+F_ = 游.parent / 'tools/sand_town/门/车马店后门_看.py'; src = src.replace('Image.open(S.R / "art/newlook/stable_door.png")', f'Image.open({str(D / "sand_niu/stable_door.png")!r})'); assert 'sand_niu/stable_door' in src
 import tempfile, shutil; tmp = tempfile.mkdtemp(); sys.argv = ['x', tmp]; exec(compile(src, str(F_), 'exec'), {'__file__': str(F_), '__name__': 'x'})
 for a in ('镇上推一下', '暗渠喂牛'): shutil.copy(f'{tmp}/{a}.png', D / f'牛_{a}.png')
 shutil.rmtree(tmp)

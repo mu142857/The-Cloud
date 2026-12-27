@@ -1,10 +1,10 @@
-"""动起来看（12-25）：所有会走、会干活的居民，一位一行，只看动作。读的是装着的那份（cloud_steam/art/patrol），不改图。
+"""动起来看（12-25）：所有会走、会干活的居民，一位一行，只看动作。读的是装着的那份（云/planets/art/patrol），不改图。
   python3 -B dong.py 量                 每位走路：脚滑几像素、身子起伏几像素、上半身是不是整块平移
   python3 -B dong.py 条 图.png 倍 who:动作 …      一位一行，把这个动作里不一样的格子按先后摊开
   （任何一条后面加 --新：先读 _新设计/正式/动起来 里还没装的）
   python3 -B dong.py 动 图.gif 倍 who:动作 …      同一批，一位一行，走路的地面照游戏里的速度往后退"""
 import sys, json, numpy as np; from pathlib import Path; from PIL import Image, ImageDraw, ImageFont
-sys.dont_write_bytecode = True; R = Path(__file__).resolve().parents[3]; P = [R/'云/art/characters/_新设计/正式/动起来']*('--新' in sys.argv)+[R/'cloud_steam/art/patrol']; sys.argv = [q for q in sys.argv if q != '--新']; BG, F = (185, 143, 115), ImageFont.truetype('/System/Library/Fonts/Hiragino Sans GB.ttc', 15)
+sys.dont_write_bytecode = True; R = Path(__file__).resolve().parents[3]; P = [R/'云/art/characters/_新设计/正式/动起来']*('--新' in sys.argv)+[R/'云/planets/art/patrol']; sys.argv = [q for q in sys.argv if q != '--新']; BG, F = (185, 143, 115), ImageFont.truetype('/System/Library/Fonts/Hiragino Sans GB.ttc', 15)
 def load(w):
     for d in P:
         if (d/w/f'{w}.json').exists(): break

@@ -1,4 +1,4 @@
-"""镇西到集市东头 53 格（格号照 把关/横着走.py：脚 x = -1820 + 240×i）的前景普查和看图。只读 cloud_steam，不开 Godot。
+"""镇西到集市东头 53 格（格号照 把关/横着走.py：脚 x = -1820 + 240×i）的前景普查和看图。只读 云/planets，不开 Godot。
   python3 -W ignore -B 看镇上.py 普查 [新] [起 止]     前景单独排一张 + 每格的数。一次十来格，接着上一段画
   屏(i 或 (x, y), 时段, 新) → dict(全, 只, 无, 人, 件)    全 = 成品；只 = 前景（透明底）；无 = 没有前景；人 = 她占的格；件 = 这屏有哪几件、在屏幕哪儿
 待画的新前景在 art/sand_town/前景/镇上新/位置.json：撤 = 去掉哪几张图（文件名），挪 = 旧图往右挪几格，件 = 照 sand_jing.json 的 wide 写，图写文件名，有 傍晚 就再叠一张。"""
@@ -13,7 +13,7 @@ def 摆(J):
     for q in J['wide']:
         if K.get('挪', {}).get(名(q)): q['at'] = [q['at'][0] + K['挪'][名(q)], q['at'][1]]      # 旧件只挪左右
     for q in K['件']:
-        p = 'res://../云/art/sand_town/前景/镇上新/'; e = {k: v for k, v in q.items() if k not in ('图', '傍晚')} | dict(pic=p + q['图'], look='new'); J['wide'].append(e)
+        p = 'res://planets/../art/sand_town/前景/镇上新/'; e = {k: v for k, v in q.items() if k not in ('图', '傍晚')} | dict(pic=p + q['图'], look='new'); J['wide'].append(e)
         if q.get('傍晚'): J['wide'].append(dict(layer=q['layer'] + '_晚', pic=p + q['傍晚'], at=q['at'], size=q['size'], over=q['over'], look='new', eve=True, **{'with': e['pic']}))
 def 屏(i, 时段='noon', 新=False, 镜=None):
     x, y = Z.路[i] if isinstance(i, int) else i; V, P, G = 本

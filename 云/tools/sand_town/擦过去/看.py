@@ -3,7 +3,7 @@
 走过去 → 等 → 跑回来 → 等 → 跑到当中变成罐子。出 <场>.gif，再念每样东西走和跑各荡多少格、多久停、变成东西以后多久停。"""
 import sys, os, json, math, subprocess, tempfile; sys.dont_write_bytecode = True
 from pathlib import Path
-H = Path(__file__).resolve(); C = H.parents[4]; R = C / 'cloud_steam'; O = C / '云/art/sand_town/擦过去'; sys.path[:0] = [str(R / 'tools'), str(H.parents[1] / '门/主角推算')]
+H = Path(__file__).resolve(); C = H.parents[4]; R = C / '云/planets'; O = C / '云/art/sand_town/擦过去'; sys.path[:0] = [str(R / 'tools'), str(H.parents[1] / '门/主角推算')]
 A = sys.argv[1:]; 出 = Path(A[1]).resolve(); os.chdir(R)
 import numpy as np; from PIL import Image; import fresh, emu as E, hang_sim as S; from gd2py import V2, L as GL
 AX, AY = 5440, -3445; f = 1 / 60; rd = lambda v: math.floor(v + .5); 几成 = float(A[A.index('--晚') + 1]) if '--晚' in A else 1.; 晚 = '--傍晚' in A or '--晚' in A      # --晚 .5 = 天正在变黑，变到一半
@@ -101,7 +101,7 @@ def 点灯(im, t):
     if 晚 and 二:                                                       # 窗子的光（lianggou.gd 画的，同一层、后加）盖在灯的光上头
         for q in json.loads((R / 'data/maps/sand_lg_dusk.json').read_text())['lamps']:
             if '窗' not in q['n'] or q.get('room') or not any('lamp' in g and abs(q['at'][0] + AX - g['at'][0]) < 90 and abs(q['at'][1] + AY - g['at'][1]) < 90 for d in 会动 for g in d.d['bits']): continue
-            a = np.array(Image.open(R / q['pic'].replace('res://', '')).convert('RGBA'))[:q['size'][1]]; W_ = S.Paper(X, Y); W_.img(a, q['at'][0] + AX, q['at'][1] + AY); im[W_.ok] = W_.a[W_.ok]
+            a = np.array(Image.open(R / q['pic'].replace('res://planets/', '')).convert('RGBA'))[:q['size'][1]]; W_ = S.Paper(X, Y); W_.img(a, q['at'][0] + AX, q['at'][1] + AY); im[W_.ok] = W_.a[W_.ok]
     if 几成 < 1: im = np.floor(前 * (1 - 几成) + im.astype(float) * 几成 + .5).astype(np.uint8)
     return im
 # 染色：停着的时候零件该和整张那一屏一样。每种颜色在这一屏变成了什么，从整张上学过来（傍晚、沟里的暗都在里头）

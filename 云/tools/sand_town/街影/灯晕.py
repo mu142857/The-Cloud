@@ -1,6 +1,6 @@
 """不挪地方的灯和井光，照着岩壁的真图算它落成什么样（算法在 光落下.py）：矿道三盏油灯的圆晕和会闪的那三条，x1 水井落下来的那道光。
 油灯总光量和原来相等，颜色还是原来的，只换形状；井光那根柱子的边和亮度不动，只加岩层的深浅和石台上一摊。出到 云/art/sand_town/光落下/：光柱_yaopo.png、光柱_x1.png（换 逆光/ 里同名那两张 光柱.png）、火/矿道油灯1～3_光.png（大小位置格数不变）。
-从 光落下/原样/ 里的老图算起，重跑几遍都一样。在 cloud_steam 下：python3 -B ../云/tools/sand_town/街影/灯晕.py [灯笼 临时夹 | 灶火 临时夹]"""
+从 光落下/原样/ 里的老图算起，重跑几遍都一样。在 云/planets 下：python3 -B ../tools/sand_town/街影/灯晕.py [灯笼 临时夹 | 灶火 临时夹]"""
 import sys; from pathlib import Path; 这 = Path(__file__).resolve().parent; sys.path[:0] = [str(这), str(这.parent / '会动')]
 from 底 import *; import 光落下 as 光; import shutil
 出 = R / '云/art/sand_town/光落下'; 源 = R / '云/art/sand_town/逆光'; 图 = {'yaopo': (源 / '陶瓦镇/sand_yaopo/光柱.png', (1440, -270)), 'x1': (源 / '暗渠/sand_qu_x1/光柱.png', (640, -1400))}
@@ -61,7 +61,7 @@ def 近处(x, y, w, h, 不要=()):
                 f = G / f"art/newlook/areas/{b}/houses/{q['id']}/{n}.png"
                 if f.exists(): m |= 盖(Image.open(f), 块[b][0] + q['at'][0], 块[b][1] + q['at'][1])
     for q in J:
-        f = G / q['pic'].replace('res://', '')
+        f = G / q['pic'].replace('res://planets/', '')
         if q.get('over', [''])[0] == 'main' and 1 < q['over'][1] < 8 and not q.get('add') and not q.get('cells') and not q.get('hang') and 'when' not in q and f.exists() and not any(n in q['pic'] for n in 不要) and q['at'][0] < x + w and q['at'][1] < y + h and q['at'][0] + q['size'][0] > x and q['at'][1] + q['size'][1] > y: m |= 盖(Image.open(f), *q['at']); print('  近处', q['pic'][-24:], q['over'])
     return m
 def 灯笼棚(夹):

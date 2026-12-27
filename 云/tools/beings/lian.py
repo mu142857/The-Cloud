@@ -3,7 +3,7 @@
   python3 -B lian.py 看 图.png [谁…]    1 倍、去色、4 倍，旧的在上
   python3 -B lian.py 出                写到 art/characters/_新设计/正式/重画/"""
 import sys, json, os, numpy as np; from PIL import Image; from scipy import ndimage as ndi
-G = '../../../cloud_steam/art/patrol/'; D = '../../art/characters/_新设计/正式/重画/'; PUP = (0x1f, 0x14, 0x16)
+G = '../../../云/planets/art/patrol/'; D = '../../art/characters/_新设计/正式/重画/'; PUP = (0x1f, 0x14, 0x16)
 WHO = ['02', '03', '04', '06', '09', '13', '14', '15', '16', '17', '18']
 def lum(a): return a[..., :3].astype(float) @ [.299, .587, .114]
 def load(w, d=G):

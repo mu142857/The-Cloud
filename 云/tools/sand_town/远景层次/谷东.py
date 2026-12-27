@@ -61,4 +61,4 @@ def 全():
     屋(1238, 128, 10, 7, 3, ((7, 5),)); 屋(1580, 131, 11, 7, 6)
 if __name__ == '__main__':
     全(); o = np.zeros((h, w, 4), np.uint8); o[..., :3] = np.asarray(lab2rgb(画.reshape(-1, 3))).reshape(h, w, 3); o[..., 3] = M * 255; o[~M] = 0; D = 云 / 'art/sand_town/远景层次'; Image.fromarray(o).save(D / '谷东.png', optimize=True)
-    (D / '谷东.json').write_text(json.dumps(dict(layer=dict(name='谷东', pic='res://art/jing/远新/谷东.png', speed=[.25, .06], at=[1802 + X0, 54 + Y0], size=[w, h], **{'from': 4940})), ensure_ascii=False, indent=1))
+    (D / '谷东.json').write_text(json.dumps(dict(layer=dict(name='谷东', pic='res://planets/art/jing/远新/谷东.png', speed=[.25, .06], at=[1802 + X0, 54 + Y0], size=[w, h], **{'from': 4940})), ensure_ascii=False, indent=1))

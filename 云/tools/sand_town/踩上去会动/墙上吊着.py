@@ -1,4 +1,4 @@
-"""房子正面画死的吊着的东西：灯笼、旗、吊篮、绳上的布、门帘、屋顶的坠布、窗帘、窗里的菜。照 沙漠房子/成品/<屋>/{前墙,屋身}.png 抠下来，一件一条数交给 cloud_steam/scripts/hang.gd 的 Dangle。
+"""房子正面画死的吊着的东西：灯笼、旗、吊篮、绳上的布、门帘、屋顶的坠布、窗帘、窗里的菜。照 沙漠房子/成品/<屋>/{前墙,屋身}.png 抠下来，一件一条数交给 云/planets/scripts/hang.gd 的 Dangle。
   python3 -B 墙上吊着.py 洞      出 沙漠房子/待审/吊着的洞/<屋>_<图>.png（抠掉以后带洞的墙）、_洞.png（白 = 要补的地方）。后头的墙由 sand-houses 补，补好的放 沙漠房子/待审/吊着的洞/补好/<屋>_<图>.png
   拆屋里.py 最后会叫 拆()：补好了的那几张才拆；没补的那几样照旧画死在墙上，不会看见两份，也不会看见洞。
 画在前墙上的，进屋跟着前墙一起淡（layer = front@块/屋）；画在屋身上的（屋顶、旗杆）屋身不淡，它也不淡（layer = front）。"""
@@ -131,4 +131,4 @@ def 拆(T, 件, 抠, 角, 试=False):
         件.append({'type': 'dangle', 'name': 名, 'with': f'{b}/{物}', 'bits': [dict(kind='布', cell=T.放(g), at=at, hold=拴, long=at[1] + len(g) - 1 - 拴, most=荡, blow=风, period=秒, late=0.)], 'layer': 'prop'})
     if 试 or 过审 >= 3: 铃件(T, 件, 角, 试)
     if 等: print('✗ 墙上吊着的先不拆（洞还没补）：', '、'.join(等))
-if __name__ == '__main__': sys.path.insert(0, str(ART_.parents[2] / 'cloud_steam/tools')); 出洞()
+if __name__ == '__main__': sys.path.insert(0, str(ART_.parents[2] / '云/planets/tools')); 出洞()

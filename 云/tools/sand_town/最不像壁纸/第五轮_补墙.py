@@ -2,7 +2,7 @@
   python3 -B 第五轮_补墙.py [工程文件夹]     写 第5轮/换图/小屋/。墙的样子取自源头 沙漠房子/成品/bie（那边本来就是整的，不用改）。不改原件
 要先跑过 第五轮_撑木.py，抠了哪些格子从它的图里比出来"""
 import sys, numpy as np; from pathlib import Path; from PIL import Image
-CL = Path(__file__).resolve().parents[4]; G = Path(sys.argv[1]) if len(sys.argv) > 1 else CL / 'cloud_steam'; 出 = CL / '云/art/sand_town/最不像壁纸/第5轮/换图'
+CL = Path(__file__).resolve().parents[4]; G = Path(sys.argv[1]) if len(sys.argv) > 1 else CL / '云/planets'; 出 = CL / '云/art/sand_town/最不像壁纸/第5轮/换图'
 A = lambda p: np.array(Image.open(p).convert('RGBA')); 旧, 新 = A(G / 'art/newlook/areas/sand_ji_x3/lower.png'), A(出 / 'sand_ji_x3_lower.png'); DX, DY = 8426 - 7695, 843 - 420
 去 = ((旧[..., 3] > 0) & (新[..., 3] == 0))[DY:DY + 118, DX:DX + 157]; 去[:, :100] = 0; q = 去.copy()
 for y, x in ((0, 1), (0, -1), (1, 0), (-1, 0)): q |= np.roll(去, (y, x), (0, 1))      # 挖的时候比木头宽一圈

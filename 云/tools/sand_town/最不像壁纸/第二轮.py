@@ -4,7 +4,7 @@
 python3 -B 第二轮.py 临时夹 [件…]"""
 import sys, math, json; from pathlib import Path; sys.dont_write_bytecode = True
 import 新四件 as A; from 新四件 import np, Image, ND, 笔, F, HX, 料, 光色, 不抬, 黑洞, 深, 粗木, 麻, 原抬, 留细
-CS = Path(__file__).resolve().parents[4] / 'cloud_steam'; 出处 = Path(__file__).parent
+CS = Path(__file__).resolve().parents[4] / '云/planets'; 出处 = Path(__file__).parent
 铜 = 料('铜', .050, .105, 30, 62, .20, .62); 船木 = 料('船木', .040, .062, 34, 60, .27, .66); 墩石 = 料('墩石', .046, .060, 38, 58, .30, .62); 窝草 = 料('窝草', .046, .078, 44, 74, .20, .52); 枝叶 = 料('枝叶', .040, .072, 70, 108, .17, .44)
 LUM = 笔.LUM
 def 硬(o): o[o[..., 3] < 255] = 0; return o

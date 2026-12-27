@@ -3,7 +3,7 @@
  "件": [
   {
    "layer": "最前",
-   "pic": "res://art/jing/前/匣钵.png",
+   "pic": "res://planets/art/jing/前/匣钵.png",
    "over": [
     "最前",
     0
@@ -34,9 +34,9 @@
   },
   {
    "layer": "最前_晚",
-   "pic": "res://art/jing/前/晚/匣钵.png",
+   "pic": "res://planets/art/jing/前/晚/匣钵.png",
    "eve": true,
-   "with": "res://art/jing/前/匣钵.png",
+   "with": "res://planets/art/jing/前/匣钵.png",
    "over": [
     "最前",
     1

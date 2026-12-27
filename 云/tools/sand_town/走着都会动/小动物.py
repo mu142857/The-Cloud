@@ -1,9 +1,9 @@
 """补几处会飞会跑的（sand-touch，12-25）：麻雀、小虫，图和动法都是碎瓦坡那套现成的（touch.gd 的 鸟、小虫），这里只写摆在哪。坐标 = 镇坐标。
-python3 -B 小动物.py          写 云/art/sand_town/走着都会动/小动物/touch_动物_<块>.json，拷进 cloud_steam/data/maps/，再把路径加进 sand_new.json 的 touch
+python3 -B 小动物.py          写 云/art/sand_town/走着都会动/小动物/touch_动物_<块>.json，拷进 云/planets/data/maps/，再把路径加进 sand_new.json 的 touch
 别的脚本 import 它：群(从x, 到x, y) = 看动图用的照抄（touch_things.gd 的 Bird、Bug，数在 data/touch.json）；改那边要改这边"""
 import json, math, sys; sys.dont_write_bytecode = True; from pathlib import Path
 import numpy as np; from PIL import Image
-C = Path(__file__).resolve().parents[4]; S = C / 'cloud_steam'; O = C / '云/art/sand_town/走着都会动/小动物'; sys.path.insert(0, str(S / 'tools')); import fresh
+C = Path(__file__).resolve().parents[4]; S = C / '云/planets'; O = C / '云/art/sand_town/走着都会动/小动物'; sys.path.insert(0, str(S / 'tools')); import fresh
 #        哪种    x     大概多高  往哪躲(小虫) 或 1 = 脸朝西(鸟)
 放 = [('鸟', 7233, 961, 1), ('鸟', 7249, 961, 0),             # 牲口市口：水桶边上捡草籽
       ('鸟', 3771, 406, 0), ('鸟', 3787, 406, 1),             # 洞口台东：长板尽头，大瓜跟前
@@ -44,7 +44,7 @@ def 摆():
         d = dict(kind=k, pic=k, x=x - at[0], y=round(v) - at[1], key=f'{k}@{x}'); d.update({'flip': True} if k == '鸟' and z else {'hole': z - at[0], 'front': True} if k == '小虫' else {}); o.setdefault(id_, (at, []))[1].append(d)
     return o
 class 只:
-    图 = np.array(Image.open(S / 新['pic'].replace('res://', '')).convert('RGBA'))
+    图 = np.array(Image.open(S / 新['pic'].replace('res://planets/', '')).convert('RGBA'))
     def __init__(s, d, at, 数): s.d = d; s.x = s.X = d['x'] + at[0]; s.y = s.Y = float(d['y'] + at[1]); s.p = 新['pics'][d['pic']]; s.r = 数[d['kind']]; s.t = 0.; s.做 = '在'; s.i = 0; s.脸 = -1 if d.get('flip') else 1; s.v = [0., 0.]; s.啄 = 1.; s.等 = 0.; s.ran = np.random.RandomState(int(s.x)); s.惊 = []
     def 怕(s, x, y, vx, 静): return 静 < 4 and abs(x - (s.X if s.d['kind'] == '小虫' else s.x)) < (s.r.get('fast', 30) if abs(vx) > 170 else s.r['near']) and abs(y - s.y) < 80 and abs(vx) > 20
     def 步(s, f, x, y, vx, 静, 框):

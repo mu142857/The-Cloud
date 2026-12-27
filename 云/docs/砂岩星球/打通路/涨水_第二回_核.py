@@ -1,7 +1,7 @@
 """渠尾涨水第二回：石墩二倒了，水往回吸的时候往东拉。水面照 flood.gd 的 level() 算。python3 -B 涨水_第二回_核.py（sand-lift）
-一口气 9.5 秒，0 = 大喝水的开始吸；w = 浪头过梯脚几秒。数在 cloud_steam/data/flood.json 的 again。"""
+一口气 9.5 秒，0 = 大喝水的开始吸；w = 浪头过梯脚几秒。数在 云/planets/data/flood.json 的 again。"""
 import json, os, random, statistics as S
-D = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../cloud_steam/data/flood.json')))
+D = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../云/planets/data/flood.json')))
 A = D.get('again', {'pull': 330, 'turn': [2.35, 2.85], 'deep': 8}); T = 9.5
 墩 = [tuple(q) for i, q in enumerate(D['stones']) if i != 1]
 def 路(x):

@@ -1,5 +1,5 @@
 """凉沟三家屋里早上那张：葱家的光柱放平、往里照得更远；两姐妹家墙上那块光抬高一点；姥姥家地板缝漏上来的光歪向右边、弱一点。只动光，画的东西一格不动。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/街影/凉沟早上.py        出到 云/art/sand_town/街影/凉沟早上/屋_<名>.png（和游戏里 室内.png 一样大，盖在它上面；颜色还要乘 day.json 的「凉沟」）
+在 云/planets 下：python3 -B ../tools/sand_town/街影/凉沟早上.py        出到 云/art/sand_town/街影/凉沟早上/屋_<名>.png（和游戏里 室内.png 一样大，盖在它上面；颜色还要乘 day.json 的「凉沟」）
 画法借 凉沟/屋里.py 的，只换几个数，不写它的夹。游戏里吊着的东西已经从 室内.png 拆走了，所以不用新画的那张，用「早上 ÷ 中午」乘在 室内.png 上。"""
 import sys; from pathlib import Path; sys.dont_write_bytecode = True; import numpy as np; from PIL import Image
 这 = Path(__file__).resolve().parent; 沟 = 这.parent / '凉沟'; 云 = 这.parents[2]; sys.path.insert(0, str(沟)); O = 云 / 'art/sand_town/街影/凉沟早上'

@@ -3,7 +3,7 @@
 from pathlib import Path
 import numpy as np
 from PIL import Image
-R = Path(__file__).resolve().parents[4]; A, C = "云/art/sand_town/", "cloud_steam/art/newlook/areas/"
+R = Path(__file__).resolve().parents[4]; A, C = "云/art/sand_town/", "云/planets/art/newlook/areas/"
 ALL = [((248, 231, 185), "沟", [A + "凉沟/屋里/cong/前墙.png", C + "sand_lg_kou/houses/cong/前墙.png"]), ((248, 231, 185), "绿", [A + "凉沟/屋里/jie/前墙.png", C + "sand_lg_yao/houses/jie/前墙.png"]),
        ((252, 242, 208), "街", [A + "沙漠房子/成品/cha/室内.png", A + "踩上去会动/屋里/抠好的/沙漠房子/成品/cha/室内.png", C + "sand_ji_x4/houses/cha/室内.png"])]
 FAR = {"沟": ((176, 140, 92), (142, 108, 68)), "绿": ((150, 146, 92), (112, 112, 66)), "街": ((206, 158, 116), (170, 116, 84))}      # 远的、近的

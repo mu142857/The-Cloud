@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """核「哪里堵着、怎么打通」：python3 -B 打通路/打通路_核.py（一分钟以内，不开 Godot）。
-不带参数核的是稿子（打通路.json，十六处全算上）；带 --游戏 核的是游戏里现在真有的：堵哪条路、站在哪按都从 cloud_steam 的 data/maps/sand_locks.json 和 data/drone.json 读，还没做的那几处算没堵。
+不带参数核的是稿子（打通路.json，十六处全算上）；带 --游戏 核的是游戏里现在真有的：堵哪条路、站在哪按都从 云/planets 的 data/maps/sand_locks.json 和 data/drone.json 读，还没做的那几处算没堵。
 查：堵着的时候确实少走路或者走不到；每一处都打得开；走到哪一步都回得了飞船、都还有事可做（不会卡死）；先后有几种；同一种堵法别超过三次。"""
 import collections, json, sys
 from pathlib import Path

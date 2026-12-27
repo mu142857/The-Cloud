@@ -45,7 +45,7 @@ def 漏(B, 壁, 地):
     [着(B, 壁 & (np.abs(X - x) < 2.6 - .28 * (Y - y)) & (Y > y - 1) & (Y < y + 7), .45 - .05 * (X > x), .056, 50) for x, y in ((3719, 838),)]
 def 漏水(n=8):
     """从裂缝里挂下来的几股水、落进石槽溅起来的、从槽口溢出去淌过石沿的。左上角 (3766, 808)，每格 50×87"""
-    w, h, X0, Y0 = 50, 87, 3766, 808; 全 = np.zeros((h, w * n, 4), np.uint8); Y, X = np.mgrid[0:h, 0:w].astype(float); X += X0; Y += Y0; 石 = np.array(Image.open(CL / 'cloud_steam/art/newlook/areas/sand_qu_x4/main.png').convert('RGBA'))[Y0 - 560:Y0 - 560 + h, X0 - 3600:X0 - 3600 + w]
+    w, h, X0, Y0 = 50, 87, 3766, 808; 全 = np.zeros((h, w * n, 4), np.uint8); Y, X = np.mgrid[0:h, 0:w].astype(float); X += X0; Y += Y0; 石 = np.array(Image.open(CL / '云/planets/art/newlook/areas/sand_qu_x4/main.png').convert('RGBA'))[Y0 - 560:Y0 - 560 + h, X0 - 3600:X0 - 3600 + w]
     for k in range(n):
         a = 全[:, k * w:(k + 1) * w]; 相 = lambda s, 长=24: (s - k * 长 / n) % 长
         for x, y0_, 宽, 起, 满 in ((3784, 816, 1, 3, 13), (3788, 822, 2, 0, 20), (3790, 824, 1, 9, 17), (3794, 819, 1, 15, 10), (3799, 813, 1, 20, 6)):
@@ -112,9 +112,9 @@ def 出():
     OUT.mkdir(parents=True, exist_ok=True); 件 = {}
     for 名, 块, x_, w_, 从, 画 in (('歇脚', 2, 1490, 130, 930, 歇脚), ('漏', 4, 3694, 136, 850, 漏)):
         a, s = 底块(块, x_, w_); 补 = np.zeros((560, w_, 4), np.uint8); B = Board(x_, 560, w_, 560); B.a[...] = a; 地 = np.broadcast_to(沿线(s, 从 - 560) + 560, a.shape[:2]); 画(B, ~s & (a[..., 3] > 0), 地); 裁(B, (B.a != a).any(-1), 名, 件, ('cliff 上面、小东西下面', ['cliff', 1]), OUT)
-    a = np.array(Image.open(CL / 'cloud_steam/art/newlook/areas/sand_ji_x3/main.png').convert('RGBA'))[1060 - 420:1200 - 420, 8150 - 7695:8370 - 7695]; B = Board(8150, 1060, 220, 140); B.a[...] = a; 地 = np.broadcast_to(np.interp(np.arange(8150, 8370), [7940, 8370], [1185, 1192]).round() + 0, a.shape[:2]); 窖拱(B, B.Y < 地, 地); m = (B.a != a).any(-1); ys, xs = np.where(m); y0_, y1_, x0_, x1_ = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; o = np.where(m[..., None], B.a, 0)[y0_:y1_, x0_:x1_]
+    a = np.array(Image.open(CL / '云/planets/art/newlook/areas/sand_ji_x3/main.png').convert('RGBA'))[1060 - 420:1200 - 420, 8150 - 7695:8370 - 7695]; B = Board(8150, 1060, 220, 140); B.a[...] = a; 地 = np.broadcast_to(np.interp(np.arange(8150, 8370), [7940, 8370], [1185, 1192]).round() + 0, a.shape[:2]); 窖拱(B, B.Y < 地, 地); m = (B.a != a).any(-1); ys, xs = np.where(m); y0_, y1_, x0_, x1_ = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; o = np.where(m[..., None], B.a, 0)[y0_:y1_, x0_:x1_]
     Image.fromarray(o.astype(np.uint8)).save(OUT / '窖拱.png'); 件['窖拱'] = dict(镇=[8150 + int(x0_), 1060 + int(y0_)], 大小=[int(x1_ - x0_), int(y1_ - y0_)], 层='主层上面、人后面', over=['main', 1])
-    a = np.array(Image.open(CL / 'cloud_steam/art/newlook/areas/sand_ji_x3/main.png').convert('RGBA'))[940 - 420:1200 - 420, 8130 - 7695:8260 - 7695]; B = Board(8130, 940, 130, 260); B.a[...] = a; q = 件['窖拱']; 叠 = Image.fromarray(B.a.astype(np.uint8)); 叠.alpha_composite(Image.open(OUT / '窖拱.png').crop((0, 0, 8260 - q['镇'][0], q['大小'][1])), (q['镇'][0] - 8130, q['镇'][1] - 940)); a = np.array(叠); B.a[...] = a
+    a = np.array(Image.open(CL / '云/planets/art/newlook/areas/sand_ji_x3/main.png').convert('RGBA'))[940 - 420:1200 - 420, 8130 - 7695:8260 - 7695]; B = Board(8130, 940, 130, 260); B.a[...] = a; q = 件['窖拱']; 叠 = Image.fromarray(B.a.astype(np.uint8)); 叠.alpha_composite(Image.open(OUT / '窖拱.png').crop((0, 0, 8260 - q['镇'][0], q['大小'][1])), (q['镇'][0] - 8130, q['镇'][1] - 940)); a = np.array(叠); B.a[...] = a
     地 = np.broadcast_to(np.interp(np.arange(8130, 8260), [7940, 8370], [1185, 1192]).round() + 3, a.shape[:2]); 窖光(B, (B.Y < 地) & (a[..., 3] > 0), 地); m = (B.a != a).any(-1); ys, xs = np.where(m); y0_, y1_, x0_, x1_ = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     Image.fromarray(np.where(m[..., None], B.a, 0)[y0_:y1_, x0_:x1_].astype(np.uint8)).save(OUT / '窖光.png'); 件['窖光'] = dict(镇=[8130 + int(x0_), 940 + int(y0_)], 大小=[int(x1_ - x0_), int(y1_ - y0_)], 层='主层上面、人后面，排在窖拱后头', over=['main', 1])
     Image.fromarray(窖碎光()).save(OUT / '窖碎光.png'); 件['窖碎光'] = dict(镇=[8156, 1194], 大小=[46, 24], 格=8, 每格秒=.1, 层='人后面，排在 水窖_水 后头', over=['main', 1])

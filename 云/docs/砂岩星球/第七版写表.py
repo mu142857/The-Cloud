@@ -11,7 +11,7 @@ def links():
 def write(r):
     bad,E,D0,D1,res,steps=r; L=links(); lk=lambda g:V.LK.get(g,V.LK.get(L[g][0])); nm=lambda r:ROOM[r]['name']
     out=dict(_说明=['砂岩星球第七版，第七版.py 写出来的，别手改。坐标单位是像素。',
-     'rect = [左, 上, 宽, 高]，整颗星球一张平面，和 陶瓦镇其余部分.json、集市.json 是同一套坐标；cloud_steam/data/maps/sand.json 里的坐标 = 这里减 (1960, 460)。暗渠现在单独一圈，搬进这张平面就是 at (640, -1960)；不搬也行，凉沟跟着它放在同一圈，两边只差菜筐那一处要写 roads。',
+     'rect = [左, 上, 宽, 高]，整颗星球一张平面，和 陶瓦镇其余部分.json、集市.json 是同一套坐标；云/planets/data/maps/sand.json 里的坐标 = 这里减 (1960, 460)。暗渠现在单独一圈，搬进这张平面就是 at (640, -1960)；不搬也行，凉沟跟着它放在同一圈，两边只差菜筐那一处要写 roads。',
      'places、roads、doors 里的 x y 都是这间房自己的，左上角是 0,0。这是路怎么走的骨架：落脚的板子、跳多远，搭那一间之前还要细排一遍。',
      'doors.side：左边 / 右边 / 顶上 / 脚下 / 往里（按 ↑）。doors.shortcut 是堵住的捷径的号码，没写就是一开始就开着。',
      '已搭好的三间，places 和 roads 只是示意，准的在各自的 json 里。'],wrap=V.WRAP,rooms=[],shortcuts=[],links=[],rings=[],when=[dict(name=a,what=c) for a,b,c in V.WHEN],oneway=[dict(name=a,where=b,note=c) for a,b,c in V.ONEWAY])

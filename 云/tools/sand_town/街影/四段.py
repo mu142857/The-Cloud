@@ -1,4 +1,4 @@
-# 一屏拼四个时段：在 cloud_steam 下跑 python3 -B ../云/tools/sand_town/街影/四段.py 出图.png x,y x,y …（颜色照 data/day.json 的「光」）
+# 一屏拼四个时段：在 云/planets 下跑 python3 -B ../tools/sand_town/街影/四段.py 出图.png x,y x,y …（颜色照 data/day.json 的「光」）
 import sys; sys.path.insert(0,'tools'); from PIL import Image
 名=sys.argv[1]; C=[tuple(map(int,q.split(','))) for q in sys.argv[2:]]; W=Image.new('RGB',(4*484,len(C)*274))
 for r,c in enumerate(C):

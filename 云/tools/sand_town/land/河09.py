@@ -1,7 +1,7 @@
 """河09 右边（下街河床，楼梯脚那一堆），只减不加：船骨整条往天色退三成；木箱、铁桶、靠着的船板收成一块，少亮边；楼梯不动，只去掉楼梯脚外头飘着的一截黑桩头。
 读游戏里 sand_ji_x4 的图，原样先存一份在 云/art/sand_town/河09/原/，以后都从原样算起，重跑不会越退越淡。出 云/art/sand_town/河09/ 同名同尺寸 + 位置.json（换图的写法和 最不像壁纸 一样）。在项目根跑"""
 import json, shutil; from pathlib import Path; import numpy as np; from PIL import Image
-源 = Path('cloud_steam/art/newlook/areas/sand_ji_x4'); 出 = Path('云/art/sand_town/河09'); 原 = 出 / '原'; 原.mkdir(parents=True, exist_ok=True)
+源 = Path('云/planets/art/newlook/areas/sand_ji_x4'); 出 = Path('云/art/sand_town/河09'); 原 = 出 / '原'; 原.mkdir(parents=True, exist_ok=True)
 船色 = [(149, 105, 78), (136, 94, 70), (187, 142, 102), (142, 99, 74), (155, 111, 82), (117, 77, 59), (130, 88, 66), (210, 168, 123), (123, 82, 63), (162, 117, 86), (181, 135, 98), (205, 161, 118), (193, 148, 107), (111, 71, 55), (105, 66, 51)]
 def 读(n): (原 / n).exists() or shutil.copy(源 / ('props/' + n if n[0] in '拆摊' else n), 原 / n); return np.array(Image.open(原 / n).convert('RGBA'))
 def 存(n, a): Image.fromarray(a).save(出 / n); return dict(图=n, 换掉='art/newlook/areas/sand_ji_x4/' + ('props/' + n if n[0] in '拆摊' else n))

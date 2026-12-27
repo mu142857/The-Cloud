@@ -1,10 +1,10 @@
 """西街皮子棚：四张皮子各有各的快慢，三处绳头也接风，她走过去带一下（sand-touch，12-25）。
 python3 -B 皮子.py 出.gif    拿真屏幕当底（town_map.py 一屏），动法就是 swing.py 的 strips、pose 加上 sway.gd _feel() 的那一份
-装的时候照 `挂`、`快慢` 两行改 cloud_steam/tools/swing.py，见 副本_走着都会动/swing.py_皮货棚.md"""
+装的时候照 `挂`、`快慢` 两行改 云/planets/tools/swing.py，见 副本_走着都会动/swing.py_皮货棚.md"""
 import json, math, os, subprocess, sys, tempfile; sys.dont_write_bytecode = True
 from pathlib import Path
 import numpy as np; from PIL import Image
-C = Path(__file__).resolve().parents[4]; S = C / 'cloud_steam'; 图 = C / '云/art/sand_town/集市街上/遮挡三样/皮货棚.png'; sys.path[:0] = [str(S / 'tools'), str(C / '云/tools/sand_town/门/主角推算')]
+C = Path(__file__).resolve().parents[4]; S = C / '云/planets'; 图 = C / '云/art/sand_town/集市街上/遮挡三样/皮货棚.png'; sys.path[:0] = [str(S / 'tools'), str(C / '云/tools/sand_town/门/主角推算')]
 挂 = [28, [("摆", [13, 9, 44, 62], 9, 1.8), ("摆", [45, 9, 71, 53], 9, 1.6), ("摆", [78, 9, 111, 66], 9, 1.8), ("摆", [112, 9, 129, 43], 9, 1.4), ("布", [5, 11, 7, 17], 11, 1.3), ("布", [75, 9, 76, 13], 9, 1.2), ("布", [134, 7, 135, 10], 7, 1.1)]]
 快慢 = [28, 25, 33, 19, 13, 12, 11]                        # 各件晃一个来回几拍：最大的那张慢，最小的快，绳头更快
 def 拆():

@@ -4,7 +4,7 @@
 借 = 镇上、暗渠、集市屋里已经有的新图，原样抄一份。其余新画：一件只有一个看得出用处的地方，明暗收在一起，亮边只在顶上。"""
 import sys, json; from pathlib import Path; sys.dont_write_bytecode = True; ARG = sys.argv[1:]; sys.argv = ['x']; T = Path(__file__).resolve().parents[1]; sys.path[:0] = [str(T / '沙漠房子')]
 from 厚 import *; from PIL import Image as _I
-G = T.parents[2]; A = G / '云/art/sand_town'; OUT = A / '逆光/集市小件'; OLD = G / 'cloud_steam/art/areas'; 新件 = {}
+G = T.parents[2]; A = G / '云/art/sand_town'; OUT = A / '逆光/集市小件'; OLD = G / '云/planets/art/areas'; 新件 = {}
 def 旧图(块, 名): return np.array(_I.open(OLD / f'sand_ji_{块}/props/{名}.png').convert('RGBA'))
 def 件(名, seed=None, rim=.13):
     def f(g): 新件[名] = (g, seed or 1000 + len(新件), rim); return g

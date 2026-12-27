@@ -1,4 +1,4 @@
-"""飞碟的灯照出来的长影子：左原来、右现在。从上到下：飞碟在 300、180、90 像素外，正到头顶。算法和 cloud_steam/scripts/drone.gd 的 _throw()、drone_cast.gdshader 一样，改数先在这儿看。
+"""飞碟的灯照出来的长影子：左原来、右现在。从上到下：飞碟在 300、180、90 像素外，正到头顶。算法和 云/planets/scripts/drone.gd 的 _throw()、drone_cast.gdshader 一样，改数先在这儿看。
 python3 -B 飞碟的长影.py [镜头左上角 x y]。不画飞碟自己和压过来的大暗，只看地上的影子（约 5 秒）"""
 import sys; A=sys.argv[1:]; import numpy as np; from PIL import Image; from 影 import 开,录,噪,O,地面
 墨=np.array((0x2a,0x15,0x12))/255.; 暖=np.array((.61,.45,.37)); 深=.5; 歪=1.1

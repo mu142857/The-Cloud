@@ -3,7 +3,7 @@ python3 -B -W ignore 客栈亮窗.py [--看 出夹]     出 待审/客栈亮窗/
 格：0 最旺，1～3 越来越暗，4 刚点着。脚本是 inn_window.gd，挂在前墙上。灯色和 傍晚灯.py 同一条，屋里那盏床头小灯在窗的左下边，所以左边那格最亮。
 坐标都是屋子图里的（屋子左上角 = 镇坐标 8522, 86）"""
 import sys; from pathlib import Path; import numpy as np; from PIL import Image
-HH=Path(__file__).resolve().parent; C=HH.parents[3]/'cloud_steam'; OUT=HH.parents[2]/'art/sand_town/沙漠房子/待审/客栈亮窗/inn'; 屋=(8522,86); 灯=(56,118)
+HH=Path(__file__).resolve().parent; C=HH.parents[3]/'云/planets'; OUT=HH.parents[2]/'art/sand_town/沙漠房子/待审/客栈亮窗/inn'; 屋=(8522,86); 灯=(56,118)
 阶=np.array([(60,30,28),(92,46,32),(124,64,38),(158,88,46),(190,122,60),(216,162,85),(232,187,113),(243,211,148)])
 墙=np.array(Image.open(C/'art/newlook/areas/sand_ji_s3/houses/zhan/前墙.png').convert('RGBA')).astype(float); H,W=墙.shape[:2]; Y,X=np.mgrid[0:H,0:W]
 def 盒(a,b,c,d): return (X>=a)&(X<c)&(Y>=b)&(Y<d)

@@ -1,7 +1,7 @@
 {
  "layer": {
   "name": "路东",
-  "pic": "res://art/jing/远新/路东.png",
+  "pic": "res://planets/art/jing/远新/路东.png",
   "speed": [
    0.08,
    0.06

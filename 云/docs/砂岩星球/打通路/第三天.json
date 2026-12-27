@@ -1,5 +1,5 @@
 {
- "_": "第三天、第五天……换地方的人。设计见 ../做法_第三天以后.md，核算和图 第三天_核.py。new 抄进 cloud_steam/data/world.json 的 residents；old 是同一个人原来那一条，加上同一个 unless，不删。at 是块里的数",
+ "_": "第三天、第五天……换地方的人。设计见 ../做法_第三天以后.md，核算和图 第三天_核.py。new 抄进 云/planets/data/world.json 的 residents；old 是同一个人原来那一条，加上同一个 unless，不删。at 是块里的数",
  "flags": {"other_day": "", "road_day": "gj_drone_down", "bell_day": "gang_bell_given", "count_day": "robbed_dage"},
  "new": [
   {"area": "sand_ji_s1", "name": "驼叔", "who": "sand_porter", "at": 1040, "y": 670, "facing": 1, "from": 1040, "to": 1110, "act": "hitch", "times": 1, "idle": 2, "when": ["morning"], "if": "road_day"},

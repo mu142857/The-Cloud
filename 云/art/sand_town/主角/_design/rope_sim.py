@@ -1,5 +1,5 @@
 """走斜绳时的大衣，八格：0～4 两只胳膊张开找平衡，从往后歪到往前歪；5～7 绳子在晃，蹲低，胳膊肘架着、手压低。
-胳膊肘永远弯着。cells() 给 cloud_steam/tools/hero_make.py 用，放在 hero.png 第 6 行第 3～10 格。"""
+胳膊肘永远弯着。cells() 给 云/planets/tools/hero_make.py 用，放在 hero.png 第 6 行第 3～10 格。"""
 import numpy as np, math
 import hero_sim as S, climb_sim as M, caught_sim as K
 def body():

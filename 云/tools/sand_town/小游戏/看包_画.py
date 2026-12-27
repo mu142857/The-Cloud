@@ -1,5 +1,5 @@
 """看包：主角把大衣往两边一拉，里子上挂着包里的东西。这里只管画，怎么挑怎么放在 看包.py。
-拉开的姿势是 octo-anim 画的（hero.png 第 11 行），东西挂在哪、怎么晃和 cloud_steam/scripts/coat.gd 一样，改一处要改两处。坐标都从脚底正中量，左右 -/+，往上是负。"""
+拉开的姿势是 octo-anim 画的（hero.png 第 11 行），东西挂在哪、怎么晃和 云/planets/scripts/coat.gd 一样，改一处要改两处。坐标都从脚底正中量，左右 -/+，往上是负。"""
 import sys, os, math
 sys.dont_write_bytecode = True
 import 拉坯_画 as P

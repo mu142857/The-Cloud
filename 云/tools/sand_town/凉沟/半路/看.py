@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 sys.dont_write_bytecode = True
-HERE = Path(__file__).resolve().parent; TOP = HERE.parents[4]; GAME = TOP / "cloud_steam"; ART = TOP / "云/art/sand_town/凉沟/半路"; TMP = Path(tempfile.gettempdir()) / "half_way_bg"; TMP.mkdir(exist_ok=True)
+HERE = Path(__file__).resolve().parent; TOP = HERE.parents[4]; GAME = TOP / "云/planets"; ART = TOP / "云/art/sand_town/凉沟/半路"; TMP = Path(tempfile.gettempdir()) / "half_way_bg"; TMP.mkdir(exist_ok=True)
 sys.path.insert(0, str(GAME / "tools"))
 J = json.loads((ART / "层.json").read_text()); PIC = {}; fl = lambda v: math.floor(v + .5)
 G = json.loads((GAME / "data/maps/sand_lg.json").read_text())["gou"]; OUT = G["out"]; DUSK = json.loads((GAME / "data/maps/sand_lg_dusk.json").read_text())
@@ -22,7 +22,7 @@ def put(im, a, x, y, k=1.):
 
 
 def other(tool, f, *args):
-    """跑 cloud_steam/tools 里的看图工具，算过的存起来。"""
+    """跑 云/planets/tools 里的看图工具，算过的存起来。"""
     f = TMP / f
     if not f.exists(): subprocess.run([sys.executable, "-B", str(GAME / "tools" / tool), *[str(f) if a == "@" else str(a) for a in args]], check=True, stdout=subprocess.DEVNULL)
     return pic(f)
@@ -49,7 +49,7 @@ def scene(cx, cy, T=0.):
     up = np.arange(270)[:, None] < (np.interp(np.arange(480) + sx, *zip(*J["swap"])) - sy)[None]
     if up.any():
         old = im.copy(); d = drift(cy)
-        for g in OUT: k = g["n"] == "外_天"; put(old, tint(pic(GAME / g["pic"][6:]) if not (k and EVE) else pic(GAME / "art/newlook/lianggou_dusk/外_天.png"), g["n"]), g["at"][0] - fl((cx - 1000) * g["speed"][0]) + d[0] * k, g["at"][1] - fl(cy * g["speed"][1]) + d[1] * k)
+        for g in OUT: k = g["n"] == "外_天"; put(old, tint(pic(GAME / g["pic"].removeprefix('res://planets/')) if not (k and EVE) else pic(GAME / "art/newlook/lianggou_dusk/外_天.png"), g["n"]), g["at"][0] - fl((cx - 1000) * g["speed"][0]) + d[0] * k, g["at"][1] - fl(cy * g["speed"][1]) + d[1] * k)
         im[up] = old[up]
     for n, q in J["layers"].items():
         k_ = left(n, cx, cy); ox, oy = fl((cx - 2280) * q["speed"][0]), fl((cy - 3154) * q["speed"][1])
@@ -85,7 +85,7 @@ def ride(out, t0=0., long=99.):
     import lift_sim as M
     Q = M.Q; base = Q.layers; keep = [None]; now = [0., 0]
     def layers():
-        A = dict(base()); d = drift(now[1]); W = next(q for q in OUT if q["n"] == "外_天"); L = [l if l["n"] != "外_天" else {**l, "a": pic(GAME / W["pic"][6:]), "at": [W["at"][0] + d[0], W["at"][1] + d[1]]} for l in A["沟底"] if "集市" not in l["n"]]; i = max(k for k, l in enumerate(L) if l["n"].startswith("外_")) + 1; new = []
+        A = dict(base()); d = drift(now[1]); W = next(q for q in OUT if q["n"] == "外_天"); L = [l if l["n"] != "外_天" else {**l, "a": pic(GAME / W["pic"].removeprefix('res://planets/')), "at": [W["at"][0] + d[0], W["at"][1] + d[1]]} for l in A["沟底"] if "集市" not in l["n"]]; i = max(k for k, l in enumerate(L) if l["n"].startswith("外_")) + 1; new = []
         for n, q in J["layers"].items():
             f = lambda n2, a, at: new.append(dict(n="外_" + n2, a=a, at=[round(at[0] + q["speed"][0] * 1280), round(at[1] + q["speed"][1] * 3154)], v=q["speed"][0], vy=q["speed"][1], cx=None, cy=None, mask=False))
             [f(s["pic"], pic(ART / s["pic"])[(k := int(now[0] * 1000 / s["ms"]) % 8) * 74:k * 74 + 74], s["at"]) for s in J["smoke"] if s["layer"] == n]; f(n, pic(ART / f"{n}.png"), q["at"])

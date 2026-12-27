@@ -1,9 +1,9 @@
-"""镇上新.py 那几件里会动的拆成零件图（sand-touch，12-25），怎么晃交给 cloud_steam/scripts/sway.gd。图不重画：同一个函数多画几遍，每遍藏掉几笔。
+"""镇上新.py 那几件里会动的拆成零件图（sand-touch，12-25），怎么晃交给 云/planets/scripts/sway.gd。图不重画：同一个函数多画几遍，每遍藏掉几笔。
   python3 -W ignore -B 镇上会晃.py [件名…]     → art/sand_town/前景/镇上新/会动/{名}_动.png、_傍晚.png、位置.json（sand_jing.json 的 wide 一条一件，换掉 镇上新/位置.json 里同名的那条）
 镇上新.py 改了那几件就重跑一遍；认的是「画在哪儿」，不是第几笔。对不上原图会停。"""
 import sys, json, math; from pathlib import Path; 令 = sys.argv[1:]; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H)); sys.argv = ['x']
 import numpy as np; from PIL import Image; from scipy import ndimage as ND; import 镇上新 as 新
-sys.path.insert(0, str(H.parents[3] / 'cloud_steam/tools')); import swing
+sys.path.insert(0, str(H.parents[3] / '云/planets/tools')); import swing
 出处 = 新.夹 / '会动'; 原F = 新.F; 账 = {}
 def 记(名):
     def g(s, *a, **k):

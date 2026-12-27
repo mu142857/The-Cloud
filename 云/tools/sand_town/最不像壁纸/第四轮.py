@@ -1,11 +1,11 @@
 """第 3 轮名单里归 sand-key 的七屏，第一批四屏（sand-key，12-25）。画法借 前景/笔.py 和同夹的 新四件.py、第二轮.py。
   减和挪：退淡（街43 秤后面的铁架、绳桥、竹杆）　断锚（河09 前景的锚，竖起来那根弯木头拿掉）　屋顶船（河08 的小船搬到小屋屋顶上，河09 看不见了）
   新画：  草垛车（街32 棚子后头，比棚顶还高）　水槽（街32 最前面，饮牲口的）　老树（街35 两座棚子当中）
-python3 -W ignore -B 第四轮.py 出夹 件…      件不写就是全部。读 cloud_steam 里现在的图，不改它"""
+python3 -W ignore -B 第四轮.py 出夹 件…      件不写就是全部。读 云/planets 里现在的图，不改它"""
 import sys, math; from pathlib import Path; sys.dont_write_bytecode = True
 这 = Path(__file__).resolve(); sys.path[:0] = [str(这.parent), str(这.parents[1] / '前景')]
 import numpy as np; from PIL import Image; from scipy import ndimage as ND; import 笔; import 新四件 as 一; from 新四件 import F, HX, 料, 光色, 不抬, 麻, 粗木, 坑木, 深
-CS = 这.parents[4] / 'cloud_steam'; 集 = CS / 'art/jing/新/集'; 雾 = np.array([232, 188, 158.])      # 集市那片天的颜色，淡的东西往它靠
+CS = 这.parents[4] / '云/planets'; 集 = CS / 'art/jing/新/集'; 雾 = np.array([232, 188, 158.])      # 集市那片天的颜色，淡的东西往它靠
 def 硬(o): o[o[..., 3] < 255] = 0; return o
 # ---------------------------------------------------------------- 街43：只减
 淡几成 = {'高风车.png': .50, '绳桥_鼓楼到客栈.png': .42, **{f'绳桥_鼓楼到客栈_动{i}.png': .42 for i in range(9)}, '棚架_花布棚.png': .34, '东街布棚.png': .40, '东街布棚_动.png': .34, '棚架_伞架.png': .34}

@@ -3,7 +3,7 @@
  "件": [
   {
    "layer": "碎瓦坯",
-   "pic": "res://art/jing/前/碎瓦坯.png",
+   "pic": "res://planets/art/jing/前/碎瓦坯.png",
    "at": [
     920,
     514
@@ -52,7 +52,7 @@
   },
   {
    "layer": "粗树根",
-   "pic": "res://art/jing/前/粗树根.png",
+   "pic": "res://planets/art/jing/前/粗树根.png",
    "at": [
     1235,
     520
@@ -101,7 +101,7 @@
   },
   {
    "layer": "歪缸",
-   "pic": "res://art/jing/前/歪缸.png",
+   "pic": "res://planets/art/jing/前/歪缸.png",
    "at": [
     2405,
     -981

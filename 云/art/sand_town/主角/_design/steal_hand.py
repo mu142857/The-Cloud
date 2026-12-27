@@ -1,4 +1,4 @@
-"""偷窃界面里她伸手的那条袖子、那只手套（cloud_steam/art/steal/新/sleeve.png、glove.png）。
+"""偷窃界面里她伸手的那条袖子、那只手套（云/planets/art/steal/新/sleeve.png、glove.png）。
 本2兔的原件不动，从原件读进来改：轮廓、格数、手指张合一格不变。
 袖子：绿大衣，左边朝光。steal_game.gd 每次取 4 行、每 28 行一轮沿着胳膊铺，所以第 28～31 行要和第 0～3 行一样。
 手套：那圈黑边换成料子自己的颜色，左边和上边是亮边，右边和底下是暗面，指头缝留深色；底下那圈翻边是大衣的红袖口。
@@ -6,7 +6,7 @@ python3 -B steal_hand.py"""
 from pathlib import Path
 import numpy as np
 from PIL import Image
-P = Path(__file__).resolve().parents[5]; OLD = P / "云/art/steal"; NEW = P / "cloud_steam/art/steal/新"; KEEP = Path(__file__).resolve().parents[1]
+P = Path(__file__).resolve().parents[5]; OLD = P / "云/art/steal"; NEW = P / "云/planets/art/steal/新"; KEEP = Path(__file__).resolve().parents[1]
 G = [(20, 28, 42), (28, 44, 54), (36, 58, 62), (48, 80, 74), (70, 104, 86), (94, 132, 104)]
 RED = [(66, 28, 44), (88, 34, 50), (112, 44, 56), (140, 62, 66)]
 LINE, SHADE, BASE, LIGHT, GAP = (42, 28, 38), (178, 168, 164), (226, 218, 200), (250, 244, 226), (126, 112, 120)

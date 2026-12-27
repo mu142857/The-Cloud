@@ -12,7 +12,7 @@ extends Node2D
 ##   走：起步 / 走 / 停下跟着晨自己的 run_start / run / run_stop 一帧一帧对上，速度从 0 加到 150、减到 0 都和触手的步子一致。
 ##   坡：看脚下前后 12 像素的真实坡度，分五级（两级上坡、平、两级下坡，图按 15°、30° 画的）。换级只在换帧的时候换，
 ##       一次只挪一级，走到第几帧不变，所以从平地上坡是慢慢仰起来的，不会跳姿势。进出的度数不一样（ENTER / LEAVE），不会来回抖。
-##   跳：jump_press() / jump_release()，数和 cloud_steam 的晨一样（约 49 像素高，松手早跳得低）。晨一直贴着地走，
+##   跳：jump_press() / jump_release()，数和 云/planets 的晨一样（约 49 像素高，松手早跳得低）。晨一直贴着地走，
 ##       跳多高是这里自己算的，只抬高这个节点；position.x 还是她的，所以巡逻的人照样看得见、追得上。
 ##       按下先蓄力 0.1 秒（一帧）才离地；空中和蓄力时不能躲。
 
@@ -32,7 +32,7 @@ const LV := {2: "_up2", 1: "_up1", 0: "", -1: "_down1", -2: "_down2"}      # oct
 const ENTER := [7.5, 22.5]          # 坡度超过几度算第一级、第二级
 const LEAVE := [5.0, 20.0]          # 低于几度才退回来
 const SLOPE_REACH := 12.0           # 看脚下前后多远（和触手扒住的地方差不多宽）
-# 跳：和 ../cloud_steam/scripts/chen.gd 一样
+# 跳：和 ../云/planets/scripts/chen.gd 一样
 const GRAVITY := 980.0
 const JUMP_V := 310.0
 const JUMP_CUT := 0.45

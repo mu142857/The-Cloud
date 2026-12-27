@@ -1,5 +1,5 @@
 """把主角和居民放到地底下的画面里，看走进天光柱、走过壁灯身上跟不跟着变。照 sun_body.gdshader、hero_sun.gdshader 地底下那几句算（没有踩边、棚子那些）。不出成品，只看图。
-在 cloud_steam 下 import：放(底图, 镜头左上角, [(谁, x, 脚底y, 朝向, 动作)…], 新) → RGB 数组。坐标都是「槐树下」的"""
+在 云/planets 下 import：放(底图, 镜头左上角, [(谁, x, 脚底y, 朝向, 动作)…], 新) → RGB 数组。坐标都是「槐树下」的"""
 import 屋里的人 as M, json, numpy as np; from pathlib import Path; from PIL import Image
 书 = json.loads(Path('data/sun/taowa.json').read_text()); lab, rgb, tone = M.lab, M.rgb, M.tone; _图 = {}
 照旧 = [r for s in 书['块'].values() for r in s.get('照旧', [])]

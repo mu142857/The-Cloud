@@ -14,7 +14,7 @@ class 画:
     def 涂(s, q, l, a, b): q = q & (s.Y < s.地 + 1); 涂色(s.B, q, l, a, b); s.全 |= q
     def 图(s):
         if s.边 == '窑':
-            C = np.array(Image.open(CL / 'cloud_steam/art/newlook/areas/sand_yaopo/cliff.png').convert('RGBA')); x, y = 位['窑'][0] - CX - 1440, 位['窑'][1] - 地 + 270; c = C[y:y + H, x:x + W, :3].astype(int); 世 = s.X + 位['窑'][0] - CX
+            C = np.array(Image.open(CL / '云/planets/art/newlook/areas/sand_yaopo/cliff.png').convert('RGBA')); x, y = 位['窑'][0] - CX - 1440, 位['窑'][1] - 地 + 270; c = C[y:y + H, x:x + W, :3].astype(int); 世 = s.X + 位['窑'][0] - CX
             布 = (世 >= 1960) & (世 <= 1973) & (s.Y + 位['窑'][1] - 地 < 561) & ((c[..., 0] > 84) | (c[..., 1] > 48)); 上, 下 = np.maximum.accumulate(布, 0), np.maximum.accumulate(布[::-1], 0)[::-1]; 布 = 上 & 下; s.全 = s.全 & ~布                                    # 草绳和旧布挂在墙前头，墙开不开它都在
         o = s.B.a.copy(); o[..., 3] = 255 * s.全; o[~s.全] = 0; return o.astype(np.uint8)
 def 门(X, Y, r, 顶=25): return ((Y >= 40) & (np.abs(X - CX) < r)) | ((Y < 40) & (((X - CX) / r) ** 2 + ((Y - 40) / 顶) ** 2 < 1))

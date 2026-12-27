@@ -1,5 +1,5 @@
 """鼾叔（卖罐子的陆龟）的半身像 → 云/art/steal/新/jar_seller/portrait_*.png。跟街上的小人是同一位：灰绿格子壳、灰褐皮、浅黄胸甲、
-头上扣一只磕了角的旧罐子盖。格数、尺寸、眼睛的位置、手的姿势照本2兔那套（cloud_steam/scripts/steal_game.gd、tools/steal_portrait_art.py）。
+头上扣一只磕了角的旧罐子盖。格数、尺寸、眼睛的位置、手的姿势照本2兔那套（云/planets/scripts/steal_game.gd、tools/steal_portrait_art.py）。
 python3 -B face_han.py 看 → 只出预览；python3 -B face_han.py 出 → 写正式图"""
 import sys; from pathlib import Path; from face_kit import *
 SKN = ramp(60, .062, [.25, .33, .41, .49, .57, .65, .73, .80, .87], 20); SHL = ramp(122, .040, [.22, .29, .36, .43, .50, .57, .65, .73], -40); PLA = ramp(78, .062, [.30, .40, .50, .59, .67, .75, .82, .88], 22)

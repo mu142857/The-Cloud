@@ -1,4 +1,4 @@
-"""屋里看得见的灯。以前傍晚屋里有光、没有灯。在 cloud_steam 下跑 python3 -B ../云/tools/sand_town/街影/屋里的灯.py
+"""屋里看得见的灯。以前傍晚屋里有光、没有灯。在 云/planets 下跑 python3 -B ../tools/sand_town/街影/屋里的灯.py
 火苗别挨着布、纸、皮子。
 可以放心重跑：别人添在 件.json 里的行（「窗_」「窗照_」）原样留着，没改的灯一格不变。
 要和新的 室内.png 同一趟装的，写在 待 里，点名才换：屋里的灯.py yan tao。换过一次以后（taowa.json 里已经是新的），再跑不用点名。
@@ -7,7 +7,7 @@
 件.json、灯身这些 云/ 和 art/newlook/lamps/ 两份一起写。也把光的中心写回 data/sun/taowa.json「屋」每栋的「晚灯」（写完要重烘 art/sun）。坐标都是屋子自己图里的（左上角 0, 0），x、y = 火苗正中。
 式：吊碗（顶 = 绳子拴在哪一行）、铁笼（同）、壁（墙上一块小搁板）、碟（坐在现成的桌面、架子上）、泡（画里本来就挂着的圆灯，只点亮）、火（灶口里的火）、灶底（也是火，灶口贴着架空的地板，墙脚有两行缝，火和光都不过地板线）、无（灯在别处，这儿只有光）"""
 import json, re, math, sys, shutil, numpy as np; from pathlib import Path; from PIL import Image
-D='../云/art/sand_town/街影/屋里的灯/'; 游='art/newlook/lamps/'; P=出P='data/sun/taowa.json'; 名=sys.argv[1:]
+D='../art/sand_town/街影/屋里的灯/'; 游='art/newlook/lamps/'; P=出P='data/sun/taowa.json'; 名=sys.argv[1:]
 if '试' in 名: D=名[-1].rstrip('/')+'/'; 出P=D+'taowa.json'; 游=None; Path(D).mkdir(parents=True,exist_ok=True); 名=名[:名.index('试')]
 #   屋              x    y   多远 多亮  式    顶
 灯={'sand_huaishu/gang':[(128,103,44,.9,'火',109)],
@@ -110,7 +110,7 @@ for f in range(12):
 g=np.hstack(o).astype(np.uint8); Image.fromarray(g).save(D+'光.png'); Image.fromarray(g[:22]).save(D+'光_贴地.png')
 y,x=np.mgrid[0:13,0:13]; d=np.hypot(x-6,y-6); e=np.hypot(x-5,y-7); a=np.zeros((13,13,4),np.uint8); a[d<5.6]=(214,120,58,255); a[(d<5.6)&(e<4.4)]=(246,176,92,255); a[(d<5.6)&(e<2.6)]=(255,226,158,255); Image.fromarray(a).save(D+'圆灯.png')
 自家={'灯身','火苗','光','光_贴地','圆灯','灶火'}; 别家=[]
-for f in ('art/newlook/lamps/件.json','../云/art/sand_town/街影/屋里的灯/件.json'): 别家+=[q for q in json.load(open(f)) if q['图'] not in 自家 and q not in 别家]
+for f in ('art/newlook/lamps/件.json','../art/sand_town/街影/屋里的灯/件.json'): 别家+=[q for q in json.load(open(f)) if q['图'] not in 自家 and q not in 别家]
 件+=别家; json.dump(件,open(D+'件.json','w'),ensure_ascii=False,indent=1)
 if 游: [shutil.copy(D+f,游+f) for f in ('灯身.png','火苗.png','灶火.png','光.png','光_贴地.png','圆灯.png','件.json')]
 # 写回 taowa.json：只动「屋」那几行，别的一个字不动

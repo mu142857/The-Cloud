@@ -1,6 +1,6 @@
-"""集市里踩上去会动的：梯子、木廊木台、绳吊着的挂铺、棚顶。画好的几张里不要它们，另外画成零件，由 cloud_steam/scripts/hang.gd 画。
+"""集市里踩上去会动的：梯子、木廊木台、绳吊着的挂铺、棚顶。画好的几张里不要它们，另外画成零件，由 云/planets/scripts/hang.gd 画。
   python3 -B 拆集市.py 底     桥底下的木头层（land/集桥.py）在每架梯子、每个挂铺那一窄条重画一遍，不画它们（约一分钟；集桥.py 改了要重跑）
-  python3 -B 拆集市.py        出 art/sand_town/踩上去会动/集市/：图.png、件.json、抠好的/（<块>_lower.png 和 棚架图。cloud_steam/tools/jishi_art.py 读它，没有才用原图）
+  python3 -B 拆集市.py        出 art/sand_town/踩上去会动/集市/：图.png、件.json、抠好的/（<块>_lower.png 和 棚架图。云/planets/tools/jishi_art.py 读它，没有才用原图）
 坐标 = 集市.json 的世界坐标。集桥.py、集市_*.py 一个字不改，只在这儿把画梯子的函数换成空的再叫一遍。"""
 import sys, json; sys.dont_write_bytecode = True
 from pathlib import Path
@@ -123,10 +123,10 @@ def 主():
     for k, d in enumerate(件): d['layer'] = 'main' if k < 桥数 else 'cliff' if any(d['name'].startswith(q) for q in 远名) else 'front'      # 画在哪一层：桥（吊罐、翻板压在它前头）、崖和桥中间、棚架那一层
     # ---- 搁在板上、棚顶上的小物件（town.gd 管的）：[名字, 中间在哪]，跟着那儿的板子高低
     小夹 = CLOUD_ / 'art/sand_town/逆光/集市小件'; 小 = json.loads((小夹 / '件.json').read_text()); 摆 = [(n, 块[q['块']][0] + q['本地'][0], 块[q['块']][1] + q['本地'][1], 小夹 / f'{n}.png') for n, q in 小.items()] + [(n, *q['at'], 件夹 / f'{n}.png') for n, q in 位.items() if q['层'] == '小物件']
-    sys.path.insert(0, str(CLOUD_.parent / 'cloud_steam/tools')); import fresh      # 写信屋、药铺、茶馆的地面就是木廊的板：屋里楼下的桌柜也跟着沉（楼上的地板画在屋里那张上，不沉）
+    sys.path.insert(0, str(CLOUD_.parent / '云/planets/tools')); import fresh      # 写信屋、药铺、茶馆的地面就是木廊的板：屋里楼下的桌柜也跟着沉（楼上的地板画在屋里那张上，不沉）
     for b in fresh.blocks(True):
         for q in fresh.walk(b['id'], True)['props']:
-            f = CLOUD_.parent / f"cloud_steam/art/newlook/areas/{b['id']}/props/{q.get('file', q['id'])}.png"
+            f = CLOUD_.parent / f"云/planets/art/newlook/areas/{b['id']}/props/{q.get('file', q['id'])}.png"
             if q.get('house') and b['id'] in 块 and f.exists(): 摆.append((q['id'], 块[b['id']][0] + q['at'][0], 块[b['id']][1] + q['at'][1], f))
     摆 += [(n, x, y, CLOUD_ / f'art/sand_town/沙漠房子/待审/屋顶/小物件/{n}.png') for n, x, y in (('车棚顶的铺盖', 7505, 743), ('牲口棚顶的补片', 8860, 1326), ('牲口棚顶接雨的盆', 8950, 1318))]      # sand-houses 画的，在 walk.json 里由 sand-build 加
     for n, x, y, f in 摆:
@@ -138,7 +138,7 @@ def 主():
     挂 = {'木廊一': ['织毯架', '面摊_火和气', '面摊_火和气_晚'], '伞棚': ['摊_伞_小', '伞棚的草席', '伞棚的伞捆'], '伞架': ['摊_伞_大', '收摊_伞架_动'], '桥头棚': ['摊_桥头早饭_布', '收摊_桥头棚', '棚顶_桥头'], '干果棚': ['摊_干果_布', '收摊_干果棚'], '陶碗棚': ['摊_陶碗_布'], '条纹棚': ['摊_卖罐子的_布'],
           '晾布架': ['摊_卖布的_动', '收摊_晾布架_动'], '花布棚': ['摊_花布_动', '棚顶_花布'], '灯笼棚': ['摊_灯笼_动', '摊_灯笼_点着_动', '棚顶_灯笼'], '烤饼棚': ['摊_烤饼_布'],
           '帽子棚': ['棚顶_旧帽子'], '鼓楼东檐': ['檐上_鼓楼东'], '鼓楼西檐': ['檐上_鼓楼西'], '晒药台': ['台上_晒药']}      # 棚顶_、檐上_、台上_ 开头的是 sand-land 画的（空棚顶.py）
-    景 = json.loads((CLOUD_.parent / 'cloud_steam/data/maps/sand_jing.json').read_text())['wide']
+    景 = json.loads((CLOUD_.parent / '云/planets/data/maps/sand_jing.json').read_text())['wide']
     for d in 件:
         for n in 挂.get(d['name'], []) if d['type'] == 'deck' else []:
             w = [q for q in 景 if n in (q['layer'], Path(q['pic']).stem)]

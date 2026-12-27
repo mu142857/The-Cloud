@@ -1,8 +1,8 @@
-"""脚下的沙、土、石，看样子：后头是真的那一屏（tools/town_map.py），主角的身子和触手跑的是真的 hero_body.gd（门/主角推算/emu.py），脚印和沙粒照抄 cloud_steam/scripts/underfoot.gd，改一边要改另一边。
+"""脚下的沙、土、石，看样子：后头是真的那一屏（tools/town_map.py），主角的身子和触手跑的是真的 hero_body.gd（门/主角推算/emu.py），脚印和沙粒照抄 云/planets/scripts/underfoot.gd，改一边要改另一边。
 python3 -B 看脚下.py 沙|土|石|坡|湿|苔|晒场|土顶|通铺|歇脚|缸沿|藤台|洗衣台 出哪儿 [--时段 evening]      出 <哪种>.gif（3 倍）和 <哪种>_格.png（挑几格并排，5 倍，只看脚边）"""
 import re, sys, os, json, math, random, subprocess, tempfile; sys.dont_write_bytecode = True
 from pathlib import Path
-H = Path(__file__).resolve(); R = H.parents[4] / 'cloud_steam'; sys.path[:0] = [str(R / 'tools'), str(H.parents[1] / '门/主角推算')]
+H = Path(__file__).resolve(); R = H.parents[4] / '云/planets'; sys.path[:0] = [str(R / 'tools'), str(H.parents[1] / '门/主角推算')]
 A = sys.argv[1:]; 出 = Path(A[1]).resolve(); 时 = A[A.index('--时段') + 1] if '--时段' in A else 'noon'; os.chdir(R)
 import numpy as np; from PIL import Image; import fresh, emu as E; from gd2py import V2, L as GL
 场 = {'沙': ('sand_ganji', 0, 60, '沙'), '土': ('sand_huaishu', 1, 20, '土'), '石': ('sand_ji_s2', 4, 40, '石'), '坡': ('sand_qu_s2', 2, 30, '沙'), '湿': ('sand_lg_di', 3, 90, '湿'), '苔': ('sand_lg_di', 2, 70, '湿'), '晒场': ('sand_shaichang', 1, 150, '土'), '土顶': ('sand_yaopo', 8, 190, '土'), '通铺': ('sand_yaopo', 6, 40, '土'), '歇脚': ('sand_qu_s3', 3, 30, '土'), '缸沿': ('sand_qu_s2', 7, 130, '石'), '藤台': ('sand_lg_yao', 29, 20, '板'), '洗衣台': ('sand_lg_yao', 45, 20, '板')}[A[0]]
@@ -44,8 +44,8 @@ x, y, vx, vy, 空, 蓄 = float(X0), 地(X0) - 1., 0., 0., False, 0.; 印, 粒, �
 # 做什么：[几秒, 往哪边, 跳不跳]
 戏 = [(.8, 0, 0), (1.0, 1, 0), (.6, 0, 0), (.3, 1, 0), (.1, 1, 1), (.65, 1, 0), (2.2, 0, 0), (.7, -1, 0), (4.2, 0, 0)]
 if A[0] in ('通铺', '歇脚', '缸沿', '藤台', '洗衣台'): 戏 = [(.8, 0, 0), (.45, 1, 0), (.5, 0, 0), (.1, 0, 1), (1.7, 0, 0), (.35, -1, 0), (.1, 0, 1), (2.2, 0, 0)]
-# 屋檐掉土、顶上的东西跳一下：照抄 cloud_steam/scripts/touch_tread.gd 的 Eave
-顶 = {'通铺': '通铺顶', '歇脚': '歇脚屋檐', '缸沿': '缸沿'}.get(A[0]); 掉 = json.loads((R.parent / '云/art/sand_town/踩得动/件.json').read_text())['土顶'].get(顶) if 顶 else None; 集 = np.array(Image.open(R.parent / '云/art/sand_town/踩得动/图.png').convert('RGBA')).astype(float) if 掉 else None; 掉t, 狠 = 9., 0.
+# 屋檐掉土、顶上的东西跳一下：照抄 云/planets/scripts/touch_tread.gd 的 Eave
+顶 = {'通铺': '通铺顶', '歇脚': '歇脚屋檐', '缸沿': '缸沿'}.get(A[0]); 掉 = json.loads((R.parent / 'art/sand_town/踩得动/件.json').read_text())['土顶'].get(顶) if 顶 else None; 集 = np.array(Image.open(R.parent / 'art/sand_town/踩得动/图.png').convert('RGBA')).astype(float) if 掉 else None; 掉t, 狠 = 9., 0.
 土们 = [np.array([int(q[k:k + 2], 16) for k in (1, 3, 5)], float) for q in json.loads((R / 'data/touch.json').read_text())['踩_缸沿' if A[0] == '缸沿' else '踩_土顶' if '踩_土顶' in json.loads((R / 'data/touch.json').read_text()) else 'x']['soil']] if 掉 and '踩_土顶' in json.loads((R / 'data/touch.json').read_text()) else [np.array(q, float) for q in ((176, 122, 88), (138, 91, 67), (111, 68, 51))]
 def 扬(px0, n, dir, speed):
     if 料 == '湿' or 料 == '石' and dir: return
@@ -56,7 +56,7 @@ def 扬(px0, n, dir, speed):
 台 = None                                                         # 凉沟会沉的台子（藤台一、洗衣台）：真的那套弹簧，苔长在上头跟着沉
 if 料 == '板':
     import hang_sim as HS
-    d_ = next(q for q in json.loads((R.parent / '云/art/sand_town/凉沟/踩上去会动/件.json').read_text())['things'] if q['name'] == {'藤台': '藤台一'}.get(A[0], A[0])); 主人 = HS.Host(); 台 = HS.Deck(d_, 主人)
+    d_ = next(q for q in json.loads((R.parent / 'art/sand_town/凉沟/踩上去会动/件.json').read_text())['things'] if q['name'] == {'藤台': '藤台一'}.get(A[0], A[0])); 主人 = HS.Host(); 台 = HS.Deck(d_, 主人)
 def 沉(px): return HS.rnd(台.sag(px + -5440)) if 台 else 0
 def 弯(px, n):
     for i in range(-n, n + 1):

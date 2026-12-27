@@ -1,7 +1,7 @@
-"""给 会动/ 里几支脚本用：从 cloud_steam 现在的新画面里取一块不动的底（只读）。坐标是镇坐标。"""
+"""给 会动/ 里几支脚本用：从 云/planets 现在的新画面里取一块不动的底（只读）。坐标是镇坐标。"""
 import json,sys; from pathlib import Path
 import numpy as np; from PIL import Image
-R=Path(__file__).resolve().parents[4]; G=R/'cloud_steam'; O=R/'云/art/sand_town/会动'; sys.path.insert(0,str(G/'tools')); import fresh
+R=Path(__file__).resolve().parents[4]; G=R/'云/planets'; O=R/'云/art/sand_town/会动'; sys.path.insert(0,str(G/'tools')); import fresh
 块={b['id']:b['at'] for b in json.loads((G/'data/maps/sand.json').read_text())['blocks']}
 def 层(b,n):
     w=fresh.walk(b,True); q=next((l for l in w['layers'] if l['name']==n),None); p=G/f'art/newlook/areas/{b}/{n}.png'

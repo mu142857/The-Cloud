@@ -7,7 +7,7 @@ def 出灯(游, 表, 碰):
         k = g.get('prop', '')
         if k not in 表: continue
         b, n = k.split('/'); q = 表[k]; w, h = q['cell']; l, t = q['off']; rd = lambda p: np.asarray(Image.open(p).convert('RGBA')).astype(float)
-        a, e, s = rd(游 / f'art/newlook/areas/{b}/props/{n}.png'), rd(游 / g['pic'].replace('res://', '')), rd(碰 / f'{n}.png'); o = s.copy(); m = a[..., 3] > 127; A, E = a[m][:, :3], e[m][:, :3]; 平 = E.mean(0) / A.mean(0)
+        a, e, s = rd(游 / f'art/newlook/areas/{b}/props/{n}.png'), rd(游 / g['pic'].replace('res://planets/', '')), rd(碰 / f'{n}.png'); o = s.copy(); m = a[..., 3] > 127; A, E = a[m][:, :3], e[m][:, :3]; 平 = E.mean(0) / A.mean(0)
         for i in range(s.shape[1] // w):
             for y, x in zip(*np.nonzero(s[:, i * w:i * w + w, 3] > 127)):
                 c = s[y, i * w + x, :3]; X, Y = x - l, y - t

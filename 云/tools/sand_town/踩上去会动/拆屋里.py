@@ -1,4 +1,4 @@
-"""屋里上二楼的木梯，全星球 11 架：从 沙漠房子/成品/<屋>/室内.png 里抠掉，各画各的样子，由 cloud_steam/scripts/hang.gd 画，踩上去会磕墙、横档会沉
+"""屋里上二楼的木梯，全星球 11 架：从 沙漠房子/成品/<屋>/室内.png 里抠掉，各画各的样子，由 云/planets/scripts/hang.gd 画，踩上去会磕墙、横档会沉
   python3 -B 拆屋里.py （要 scipy，AI Oscar 那个 venv 里没有）     出 art/sand_town/踩上去会动/屋里/：图.png、件.json、抠好的/（凉沟三间的在 凉沟/踩上去会动/抠好的/，lianggou_make.py 从那儿拿）
 还有屋里吊着的东西（吊着.py 里那张单子）：抠下来，她走过去带一下，自己荡着停。六样是 sand-houses 单独画的（沙漠房子/待审/屋里/东西/），杆子由这里画回墙上，不用再当小物件摆。
   待审/屋里/<屋>/室内.png 还没拷进 成品/ 的，那间吊着的先不拆，念一声。看样子用 看吊着.py。
@@ -9,7 +9,7 @@ from pathlib import Path
 H_ = Path(__file__).resolve().parent; sys.path[:0] = [str(H_)]
 from 件具 import *
 import 真墙
-sys.path.insert(0, str(CLOUD_.parent / 'cloud_steam/tools')); import fresh
+sys.path.insert(0, str(CLOUD_.parent / '云/planets/tools')); import fresh
 角 = {b['id']: b['at'] for b in fresh.blocks()}; T, 件, 抠 = 图集(), [], {}
 # 块、屋、样子（'' 圆木绑绳的，'齐' 方木卯榫的，'竹' 竹子的）、随机数、比原来亮多少（原来和墙几乎一个颜色）
 屋 = [('sand_huaishu', 'pi', '', 61, .075), ('sand_huaishu', 'yan', '竹', 62, .045), ('sand_huaishu', 'piao', '竹', 63, .055), ('sand_huaishu', 'bank', '齐', 64, .055), ('sand_zhenxi', 'che', '', 65, .045),

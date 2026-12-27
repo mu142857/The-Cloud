@@ -3,7 +3,7 @@ python3 -B 手边.py → 云/art/sand_town/手边/<谁>.png、位置.json（stre
 import json
 from pathlib import Path
 from PIL import Image
-云 = Path(__file__).resolve().parents[2]; 出 = 云 / "art/sand_town/手边"; 戏 = 云.parent / "cloud_steam"
+云 = Path(__file__).resolve().parents[2]; 出 = 云 / "art/sand_town/手边"; 戏 = 云.parent / "云/planets"
 色 = {"草": "e2bf82 c49a5c 94683c 5e3c26", "布": "b8644a 8a4034", "瓜": "8f9a4a 66743a 46502c f0c08a d8925e 3a2018", "纸": "f4e6c6 dcc49c b0906c 8a6a50 b0503c", "石": "a8846c 7c5a4c 543a34", "墨": "6a5048 46322e 2c1e1e c89a60", "陶": "d08a5c a86040 7a402e 4c2820", "水": "a8b4a0 6e7c70", "砾": "d8b498 a07c68 6e5044"}
 P = {}
 for 组, 串 in (("ABCD", "草"), ("EF", "布"), ("GHIJKL", "瓜"), ("MNOPQ", "纸"), ("RST", "石"), ("UVWX", "墨"), ("abcd", "陶"), ("ef", "水"), ("jkl", "砾")): P |= dict(zip(组, 色[串].split()))

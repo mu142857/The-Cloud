@@ -4,7 +4,7 @@
 机会 = (3.2 + 动作几秒) / 一圈几秒，最多十成。大概几回 = 机会倒过来。没算飞碟来了人都停住，也没算屏幕上别的东西抢眼。只读。python3 -B 看得出_核.py"""
 import json
 from pathlib import Path
-R = Path(__file__).resolve().parents[4] / "cloud_steam"; W = json.loads((R / "data/world.json").read_text())["planets"]["sand"]; SEE = 480 / 150
+R = Path(__file__).resolve().parents[4] / "云/planets"; W = json.loads((R / "data/world.json").read_text())["planets"]["sand"]; SEE = 480 / 150
 ZH = {"morning": "早", "noon": "晌", "afternoon": "下", "evening": "傍"}
 rows = {}
 for r in W["residents"]:

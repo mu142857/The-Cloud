@@ -1,4 +1,4 @@
-"""拿 cloud_steam/scripts/octo_mimic.gd 把小东西真的变一遍（headless，排队）。变身看.py 出图.png [件名...]，不写件名 = 清单.json 里全部。
+"""拿 云/planets/scripts/octo_mimic.gd 把小东西真的变一遍（headless，排队）。变身看.py 出图.png [件名...]，不写件名 = 清单.json 里全部。
 作者在用电脑时不跑（云/tools/author_gate.zsh），退出码 3；作者亲口说了「去测试」才在最前面加 --作者说去测试。"""
 import os, sys, shutil, subprocess, tempfile; from 屏 import *
 OPEN = [sys.argv.pop(1)] if sys.argv[1:2] == ['--作者说去测试'] else []

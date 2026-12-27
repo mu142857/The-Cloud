@@ -1,5 +1,5 @@
 """人站着不动，天从早上走到天黑，有没有哪一下是跳的。每趟 60 秒，隔 4 秒拍一张，连成一条；挑出一小块地方在哪 4 秒里变得太多，再细拍那 4 秒，看它几秒走完。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/街影/跳不跳.py 夹 屏 [趟]     出 夹/屏.png（每行一趟的一半，红框 = 最猛的几处）和 夹/屏.json。拍过的存在 夹/屏_趟.npz，再跑不重拍
+在 云/planets 下：python3 -B ../tools/sand_town/街影/跳不跳.py 夹 屏 [趟]     出 夹/屏.png（每行一趟的一半，红框 = 最猛的几处）和 夹/屏.json。拍过的存在 夹/屏_趟.npz，再跑不重拍
 颜色、影子、灯的快慢都照 一天走完.py。人和摊子一屏里不换，没拍；火苗一格格跳、烟、风都停住"""
 import sys, json; from pathlib import Path; sys.dont_write_bytecode = True; A = sys.argv[1:]; sys.argv = ['x']; sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np; from PIL import Image, ImageDraw, ImageFont; import 一天走完 as D

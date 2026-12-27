@@ -1,8 +1,8 @@
-"""五片已经能走的地方（陶瓦镇、赶集路、集市、暗渠、凉沟）连成一张图，读 cloud_steam 现在的数据，只读。
+"""五片已经能走的地方（陶瓦镇、赶集路、集市、暗渠、凉沟）连成一张图，读 云/planets 现在的数据，只读。
 N 点 → 镇坐标；E 点 → [(到哪, 几秒, 原来就要的 flag)]；go(从哪, 打通了哪些, 堵着的 {(a, b): 哪一处})。"""
 import heapq, json, sys
 from pathlib import Path
-STEAM = Path(__file__).resolve().parents[4] / "cloud_steam"; RUN, CLIMB = 150., 72.
+STEAM = Path(__file__).resolve().parents[4] / "云/planets"; RUN, CLIMB = 150., 72.
 sys.path.insert(0, str(STEAM / "tools"))
 import fresh
 M = json.loads((STEAM / "data/maps/sand.json").read_text()); L = json.loads((STEAM / "data/maps/sand_lg.json").read_text())
@@ -27,9 +27,9 @@ K = list(N)
 for i, a in enumerate(K):
     for b in K[i + 1:]:
         if a.split("/")[0] != b.split("/")[0] and abs(N[a][0] - N[b][0]) <= 12 and abs(N[a][1] - N[b][1]) <= 4: edge(a, b, .05)
-# 吊篮：码头和鼓楼顶两头都能坐（cloud_steam/scripts/lift.gd）。12-25 定的：大喝水的清掉它才动，写在 lift.json 的 needs，删掉那一行就退回去，这里跟着变。13 秒 = 路上，等它来的几秒没算
+# 吊篮：码头和鼓楼顶两头都能坐（云/planets/scripts/lift.gd）。12-25 定的：大喝水的清掉它才动，写在 lift.json 的 needs，删掉那一行就退回去，这里跟着变。13 秒 = 路上，等它来的几秒没算
 edge("sand_lg_di/码头东头", "sand_ji_s3/鼓楼筐口", 13, json.loads((STEAM / "data/lift.json").read_text())["places"]["凉沟码头"].get("needs", ""))
-# 游戏里堵着的九处和多出来的路口（坑壁上的湿印子）：cloud_steam/tools/locks_make.py 出的
+# 游戏里堵着的九处和多出来的路口（坑壁上的湿印子）：云/planets/tools/locks_make.py 出的
 G = json.loads((STEAM / "data/maps/sand_locks.json").read_text()); D = json.loads((STEAM / "data/drone.json").read_text())
 for g in G["roads"]: edge(g["a"], g["b"], 1.5, g.get("requires", ""))
 # 游戏里真有的墙。凡是 data/*.json 顶上又写了 flag 又写了 walls（好几堵）或者 wall（一堵）的都算：大喝水的 drinker.json、大耳朵 big_ear.json；写了 at 的是沟坐标，加上去才是镇坐标。再加大秤那一堵

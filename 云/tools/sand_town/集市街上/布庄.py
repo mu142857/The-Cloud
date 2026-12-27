@@ -3,7 +3,7 @@
   python3 -B 布庄.py 看 输出.png 时段 [灰] 脚x …   每行左改前右改后（后排用 待审/ 的）"""
 import sys; C = sys.argv[1:]; sys.argv = ['x']; from pathlib import Path; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H)); sys.path.insert(1, str(H.parent / '沙漠房子')); sys.dont_write_bytecode = True
 import json, numpy as np; from PIL import Image
-云 = H.parents[2]; sys.path.append(str(云.parent / 'cloud_steam/tools')); OUT = 云 / 'art/sand_town/集市街上/布庄'; 旧 = 云 / 'art/sand_town/沙漠房子/待审/集市'; 墙原 = 云 / 'art/sand_town/沙漠房子/待审/吊着的洞/补好/bu_前墙.png'
+云 = H.parents[2]; sys.path.append(str(云.parent / '云/planets/tools')); OUT = 云 / 'art/sand_town/集市街上/布庄'; 旧 = 云 / 'art/sand_town/沙漠房子/待审/集市'; 墙原 = 云 / 'art/sand_town/沙漠房子/待审/吊着的洞/补好/bu_前墙.png'
 def 出():
     import 集市_一屏 as 甲; from 集市_一屏 import 幅, 图, 布卷, 街, shift, ID, new
     from 布绳 import 绳; OUT.mkdir(parents=True, exist_ok=True); 表 = dict(换={}, 新={}, 拿掉=['错棚_布庄右']); 甲.CX, 甲.CY = 8790, 558; 甲.日 = (8940, 658)
@@ -30,12 +30,12 @@ def 出():
     h = new(24, .4); 幅(h, 9168, 9206, 660, 40, '布粉', .30, 3, 7, 2, 2, 0, 0, None, 3, .45); z = h.box(9166, 659, 9208, 661); h.put(z, '木', .24); 存(图(h, .30, .15), h.x0, h.y0, '收摊_晾布架', when=['evening'])
     # 后头：草棚只留西边那座；横梁上那块小碎布和半截绳子去掉
     a = np.array(Image.open(旧 / '错棚_布庄.png').convert('RGBA')); a[:, 150:] = 0; 存(a, 8803, 671, '错棚_布庄')
-    a = np.array(Image.open(云.parent / 'cloud_steam/art/jing/新/集/横梁.png').convert('RGBA')); [a.__setitem__((y, slice(42, 52)), a[y, 40]) for y in range(0, 7)]; 存(a, 7312 + 1960, 209 + 460, '横梁')      # 梯子是另一张，别从 待审/集市/横梁.png 起（那张带梯子）
-    a = np.array(Image.open(云.parent / 'cloud_steam/art/jing/新/集/后摊_布庄.png').convert('RGBA')); z = a[53:60, 480:498]; z[z[..., 0] > 185] = a[64, 478]; 存(a, 6810 + 1960, 225 + 460, '后摊_布庄')      # 帐篷门帘卷起来那一截：前头的旗杆没了，它看着像一片飘着的碎布
+    a = np.array(Image.open(云.parent / '云/planets/art/jing/新/集/横梁.png').convert('RGBA')); [a.__setitem__((y, slice(42, 52)), a[y, 40]) for y in range(0, 7)]; 存(a, 7312 + 1960, 209 + 460, '横梁')      # 梯子是另一张，别从 待审/集市/横梁.png 起（那张带梯子）
+    a = np.array(Image.open(云.parent / '云/planets/art/jing/新/集/后摊_布庄.png').convert('RGBA')); z = a[53:60, 480:498]; z[z[..., 0] > 185] = a[64, 478]; 存(a, 6810 + 1960, 225 + 460, '后摊_布庄')      # 帐篷门帘卷起来那一截：前头的旗杆没了，它看着像一片飘着的碎布
     (OUT / '位置.json').write_text(json.dumps(表, ensure_ascii=False, indent=1))
 def 换布(J):
     from 看后排 import 换新
-    换新(J); t = json.loads((OUT / '位置.json').read_text()); 名 = lambda w: w['pic'].split('/')[-1][:-4]; 径 = f'res://../云/art/sand_town/集市街上/布庄/'
+    换新(J); t = json.loads((OUT / '位置.json').read_text()); 名 = lambda w: w['pic'].split('/')[-1][:-4]; 径 = f'res://planets/../art/sand_town/集市街上/布庄/'
     J[:] = [w for w in J if not ('/新/集/' in w['pic'] and (名(w).removesuffix('_动') in t['拿掉'] or (名(w).endswith('_动') and 名(w)[:-2] in t['换'])))]; i0 = next(i for i, w in enumerate(J) if 名(w) == '棚架_晾布架')
     for w in J:
         n = 名(w)

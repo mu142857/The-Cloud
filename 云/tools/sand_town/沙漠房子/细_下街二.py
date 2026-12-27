@@ -1,7 +1,7 @@
 """下街剩下四栋：瓦匠家、通铺、坯棚、龙窑（凉了的那口）。坐标都是镇子坐标（窑坡那块 = 镇子 + (-1440, 270)）。"""
 from 厚 import *
 from PIL import Image as _I
-HU=Path(__file__).resolve().parents[4]/'cloud_steam/art/areas'
+HU=Path(__file__).resolve().parents[4]/'云/planets/art/areas'
 # ================================================================ 瓦匠家：房间 916,276～1028,400，两层（楼板 336），门 942，屋里梯子 934，外头梯子 1020（顶 271）
 _dx=np.arange(0,90.); _dy=np.interp(_dx,[0,11,22,37,48,52,57,62,70,89],[0,.8,3,9,16,20,26,33,40,40]); _dy=np.convolve(np.pad(_dy,3,'edge'),np.ones(7)/7,'valid')
 拱高=lambda x: 240+np.interp(np.abs(np.asarray(x,float)-972),_dx,_dy)      # 走线照 走线清单.md 的圆拱

@@ -4,7 +4,7 @@
 python3 -B 沟绳.py [往右挪几格]"""
 import sys, json; from pathlib import Path; sys.dont_write_bytecode = True
 import numpy as np; from PIL import Image; from scipy import ndimage as N; from scipy.interpolate import PchipInterpolator
-根 = Path(__file__).resolve().parents[4]; 游 = 根 / 'cloud_steam/art/newlook/lianggou'; 出 = 根 / '云/art/sand_town/主次再看/沟'; X0, Y0, W, H = 470, 552, 500, 800
+根 = Path(__file__).resolve().parents[4]; 游 = 根 / '云/planets/art/newlook/lianggou'; 出 = 根 / '云/art/sand_town/主次再看/沟'; X0, Y0, W, H = 470, 552, 500, 800
 色 = np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in ('120904', '1a0f06', '23160a', '311f10', '3b2715', '45301b', '857244')], np.uint8)
 def 藤(o, P, w0, w1, seed, 亮=1.):
     """一根老藤：P 是走的线。两股拧着，粗细不匀，左上受光断断续续一条"""

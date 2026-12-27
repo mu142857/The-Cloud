@@ -89,7 +89,7 @@ def 石带(yao, tu):
     for i, (x0, x1, 深, 上) in enumerate(((104, 128, 4, True), (162, 196, 6, True), (224, 243, 5, True), (330, 352, 5, True), (370, 392, 7, True), (128, 162, 3, False), (190, 208, 3, False), (228, 262, 3, False), (404, 436, 4, False))): 咬(x0, x1, 深, 上, 8340 + i)
     yao[800:930, 1400:] = z[:, :260]; tu[310:440, :300] = z[:, 260:]; return 原, z
 if __name__ == '__main__':
-    出.mkdir(exist_ok=True); y = 读(根 / '云/art/sand_town/整条洞/sand_yaopo__cliff.png'); t = 读(根 / 'cloud_steam/art/newlook/areas/sand_tukeng/cliff.png'); y0, t0 = y.copy(), t.copy(); 脸后(y); 原, z = 石带(y, t); 亮 = lambda a: float(a[a[..., 3] > 0][:, :3].dot([.299, .587, .114]).mean())
+    出.mkdir(exist_ok=True); y = 读(根 / '云/art/sand_town/整条洞/sand_yaopo__cliff.png'); t = 读(根 / '云/planets/art/newlook/areas/sand_tukeng/cliff.png'); y0, t0 = y.copy(), t.copy(); 脸后(y); 原, z = 石带(y, t); 亮 = lambda a: float(a[a[..., 3] > 0][:, :3].dot([.299, .587, .114]).mean())
     for a, b, 名 in ((y0, y, 'sand_yaopo'), (t0, t, 'sand_tukeng')):
         assert (a[..., 3] == b[..., 3]).all(); 旧色 = {tuple(c) for c in np.unique(np.concatenate([y0[y0[..., 3] > 0], t0[t0[..., 3] > 0]])[:, :3], axis=0)}; 多 = {tuple(c) for c in np.unique(b[(a != b).any(-1)][:, :3], axis=0)} - 旧色
         Image.fromarray(b).save(出 / f'{名}__cliff.png'); print(名, '改', int((a != b).any(-1).sum()), '墙上没有的颜色', 多)

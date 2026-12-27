@@ -1,6 +1,6 @@
-"""屋顶上几处要跳的地方，照 cloud_steam/scripts/player.gd 的数逐帧算（60 帧，先加重力再走）。只读，不改那边。"""
+"""屋顶上几处要跳的地方，照 云/planets/scripts/player.gd 的数逐帧算（60 帧，先加重力再走）。只读，不改那边。"""
 import re; from pathlib import Path
-t=(Path(__file__).resolve().parents[4]/'cloud_steam/scripts/player.gd').read_text(); V=lambda k: float(re.search(rf'const {k} := ([\d.]+)',t)[1]); JV,G,RUN,F,MF=V('JUMP_V'),V('GRAVITY'),V('RUN_SPEED'),V('FAST'),V('MAX_FALL')
+t=(Path(__file__).resolve().parents[4]/'云/planets/scripts/player.gd').read_text(); V=lambda k: float(re.search(rf'const {k} := ([\d.]+)',t)[1]); JV,G,RUN,F,MF=V('JUMP_V'),V('GRAVITY'),V('RUN_SPEED'),V('FAST'),V('MAX_FALL')
 def far(rise,sp):
     v,y,x,up=-JV,0,0,False
     while y<400:

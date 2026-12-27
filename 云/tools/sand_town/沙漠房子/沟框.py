@@ -2,7 +2,7 @@
 上沿和外圈换成外头那面墙真有的木头、墙皮（照进屋以后外头的暗压过），檩子头垂进来几格；里圈留四格墙厚，分出受光和背光。
 python3 -B 沟框.py 出图的文件夹      读 云/art/sand_town/凉沟/屋里/<屋>/前墙.png 的原稿（第一次跑时留一份 前墙_宽框.png）和游戏里崖那张 main.png"""
 import sys,json; from pathlib import Path; import numpy as np; from PIL import Image
-H=Path(__file__).resolve(); 云=H.parents[3]; G=云.parent/'cloud_steam/art/newlook/areas'; 稿=云/'art/sand_town/凉沟/屋里'; 出=Path(sys.argv[1])
+H=Path(__file__).resolve(); 云=H.parents[3]; G=云.parent/'云/planets/art/newlook/areas'; 稿=云/'art/sand_town/凉沟/屋里'; 出=Path(sys.argv[1])
 块={'sand_lg_kou':(6440,-3445),'sand_lg_yao':(6440,-2405),'sand_lg_an':(5440,-1945)}; 屋={'cong':('sand_lg_kou',(7736,-2517)),'jie':('sand_lg_yao',(7630,-2357)),'lao':('sand_lg_yao',(6826,-1777)),'quan':('sand_lg_an',(6288,-1301))}
 亮=lambda c:c@np.array([.3,.59,.11]); 暗=np.array([.27,.2,.155])
 def 挪(m,x,y): o=np.zeros_like(m); H_,W_=m.shape; o[max(y,0):H_+min(y,0),max(x,0):W_+min(x,0)]=m[max(-y,0):H_-max(y,0),max(-x,0):W_-max(x,0)]; return o

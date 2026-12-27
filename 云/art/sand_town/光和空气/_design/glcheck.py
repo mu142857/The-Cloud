@@ -2,7 +2,7 @@
 import ctypes as C, re, sys, json
 from pathlib import Path
 import numpy as np
-R=Path("/Users/jiamulin/Desktop/程序programs/小游戏/The Cloud/cloud_steam"); sys.path.insert(0,str(R/"tools"))
+R=Path("/Users/jiamulin/Desktop/程序programs/小游戏/The Cloud/云/planets"); sys.path.insert(0,str(R/"tools"))
 argv=sys.argv[1:]; sys.argv=["x"]
 import air_look as L
 from PIL import Image

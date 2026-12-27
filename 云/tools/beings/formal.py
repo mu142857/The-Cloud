@@ -235,7 +235,7 @@ CAST = {  # 名字: (函数, 每帧姿势, 太阳在图里哪一侧, 说明)。�
     'sand_jiaoshu': (jiaoshu, JS, 1, '焦叔：守窑的，住在一截熏黑的瓦筒里，坐在小床上等饭，不抓人'),
     'sand_kid': (kid, KD, 1, '豆子：住在一只大茶杯里，抛陶片，不抓人')}
 def frames(n): f, P, sd, _ = CAST[n]; a = [np.array(f(p).im()) for p in P]; return a, [lit(q, sd) for q in a]
-OLDJ = HERE+'/../../../cloud_steam/art/patrol/'; DST = OUT+'/正式'
+OLDJ = HERE+'/../../../云/planets/art/patrol/'; DST = OUT+'/正式'
 def bg_gif(q, bed=None, sc=5):
     o = Image.new('RGBA', (80, 74), (116, 74, 60, 255)); d = ImageDraw.Draw(o); d.rectangle([0, 64, 80, 74], fill=(70, 42, 36, 255)); d.line([0, 64, 80, 64], fill=(92, 56, 46, 255))
     if bed is not None: o.alpha_composite(bed, (13, 55))

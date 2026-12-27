@@ -14,6 +14,6 @@ def 闭(a,哪):
         if i not in 哪: continue
         皮=a[y0-1,x0:x1+1]; o[y0:y1+1,x0:x1+1]=皮; o[y1,x0:x1+1]=a[y1,x1]; o[y1-1,x0 if i else x1]=a[y1,x1]                 # 眼皮照头上一格的脸色补平，底下一道弯弯的缝
     return o
-kid=np.array(Image.open(R/'cloud_steam/art/patrol/sand_kid/sand_kid.png').convert('RGBA')); 蹲=np.array(Image.open(出/'豆子_蹲着.png').convert('RGBA'))
+kid=np.array(Image.open(R/'云/planets/art/patrol/sand_kid/sand_kid.png').convert('RGBA')); 蹲=np.array(Image.open(出/'豆子_蹲着.png').convert('RGBA'))
 Image.fromarray(np.concatenate([闭(kid[:68,80*i:80*i+80],(1,)) for i in(0,1)],1)).save(出/'豆子_挤眼.png'); Image.fromarray(闭(蹲,(0,1))).save(出/'豆子_蹲着_眨.png')
 if __name__=='__main__': print([眼(kid[:68,80*i:80*i+80]) for i in(0,1)],眼(蹲))

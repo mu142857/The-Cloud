@@ -1,6 +1,6 @@
 {
  "_comment": "看着能拿、其实拿不走的。scripts/poke.gd 读，云/tools/sand_town/能动手的东西/碰一下.py 出的，别手改。坐标从那件的左上角算。off = 图往左、往上多出几格；steps 头一格 0.5 秒是等手伸到",
- "dir": "res://art/newlook/poke/",
+ "dir": "res://planets/art/newlook/poke/",
  "look_houses": [
   "sand_huaishu/bank",
   "sand_ji_x3/yao",

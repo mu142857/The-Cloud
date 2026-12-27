@@ -109,5 +109,5 @@ def 拼():
 
 if __name__ == "__main__":
     T, J = 拼()
-    for d in [OUT] + ([ROOT.parent / "cloud_steam/art/newlook"] if "--装" in sys.argv else []): T.save(d / "wet_gate.png"); (d / "wet_gate.json").write_text(json.dumps(J, ensure_ascii=False))
+    for d in [OUT] + ([ROOT.parent / "云/planets/art/newlook"] if "--装" in sys.argv else []): T.save(d / "wet_gate.png"); (d / "wet_gate.json").write_text(json.dumps(J, ensure_ascii=False))
     print(T.size, {k: len(v) for k, v in J["cells"].items()}, J["up"])

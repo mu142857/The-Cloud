@@ -76,7 +76,7 @@ def 石头(a, cx, cy, rx, ry, 底, seed, 埋=0):
     顶 = 占 & ~np.roll(占, 1, 0); q[顶 & (X < cx + rx * .35)] += 1.2; 缝 = 占 & (np.roll(面, 1, 0) != 面) & (噪(石宽, 石高, 4, 4, r) > .62); q[缝] -= 1.1
     a[占, :3] = 石色[np.clip(np.round(q), 0, 6).astype(int)][占]; a[占, 3] = 255; return 占
 def 石(i):
-    a = np.zeros((石高, 石宽, 4)); m = np.array(Image.open(G / 'cloud_steam/art/newlook/areas/sand_ji_x3/main.png').convert('RGB')).astype(float); x0, y0 = 石在[0] - 7695, 石在[1] - 420; 底 = m[y0:y0 + 石高, x0:x0 + 石宽].copy(); Y, X = np.mgrid[:石高, :石宽]
+    a = np.zeros((石高, 石宽, 4)); m = np.array(Image.open(G / '云/planets/art/newlook/areas/sand_ji_x3/main.png').convert('RGB')).astype(float); x0, y0 = 石在[0] - 7695, 石在[1] - 420; 底 = m[y0:y0 + 石高, x0:x0 + 石宽].copy(); Y, X = np.mgrid[:石高, :石宽]
     红 = 底[..., 0] > 底[..., 1] + 6; 水面 = (Y > 23) & (Y < 55); 旧 = 水面 & 红
     for y in range(石高):      # 旧石头抹成水：每一行从旁边的水照着翻过来
         好 = np.where(~旧[y])[0]

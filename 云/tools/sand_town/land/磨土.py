@@ -1,13 +1,13 @@
 """打磨第一轮：第 9 件（断头、悬着的柱子、水头直边）和第 2 件（地底下大片实土）。
 在画好的成品上改：各块拼成整张，改完切回去，尺寸不变。改之前的图存在 art/sand_town/地面_新/打磨前/，每次都从那儿读，跑几遍都一样，想退就把那儿的拷回来。
 走的线、碰撞一处不动：洞只往顶上抬，脚下不碰。
-  磨土.py 镇|渠|赶     改好写回 逆光/。后面加 进游戏，再把同样的几张拷进 cloud_steam/art/newlook（拍屏读的是那边）；近岸 的框变了要重跑 jing_make.py
+  磨土.py 镇|渠|赶     改好写回 逆光/。后面加 进游戏，再把同样的几张拷进 云/planets/art/newlook（拍屏读的是那边）；近岸 的框变了要重跑 jing_make.py
   跑完要接着跑 ../小东西/补地面.py，不然 sand-things 改的两处会被盖掉
   磨土.py 退           全部退回打磨前"""
 import shutil; from 镇 import *; from 新土 import *; import 新土; import 集桥; from 集桥 import L, STONE, timber, lift
 import 埋物; from 埋物 import *; import 崖面, 崖石, 旧物, 水边; from 旧物 import 埋
 from PIL import ImageFilter
-新土.FAULT[:] = []; LIT = CLOUD / 'art/sand_town/逆光'; OLD = CLOUD / 'art/sand_town/地面_新/打磨前'; GAME = CLOUD.parent / 'cloud_steam/art/newlook/areas'; 进 = '进游戏' in sys.argv      # 默认只写 云/，要顺手拷进 cloud_steam 才加这个字
+新土.FAULT[:] = []; LIT = CLOUD / 'art/sand_town/逆光'; OLD = CLOUD / 'art/sand_town/地面_新/打磨前'; GAME = CLOUD.parent / '云/planets/art/newlook/areas'; 进 = '进游戏' in sys.argv      # 默认只写 云/，要顺手拷进 云/planets 才加这个字
 镇块 = {'槐树下': ('sand_huaishu', 0, 0), **{f'陶瓦镇/{b}': (b, x, y) for b, x, y in (('sand_zhenxi', -1960, 0), ('sand_yaopo', 1440, -270), ('sand_tukeng', 3100, 220), ('sand_tu_zhong', 0, 540), ('sand_tu_dong', 1440, 680), ('sand_tu_xi', -1960, 680))}}
 渠块 = {f'暗渠/sand_qu_{r}{i}': (f'sand_qu_{r}{i}', (i - 1) * 1200, 0 if r == 's' else 560) for r in 'sx' for i in (1, 2, 3, 4)}
 class Whole:
@@ -124,7 +124,7 @@ def canal():
     崖面.well(B, K)
     M.save(); C.save(); N.save(); 进 and jing(N)
 def jing(N):                                            # 近岸在游戏里是裁紧的小图：框没变就直接换；变了要让 sand-build 重跑 jing_make.py
-    G = CLOUD.parent / 'cloud_steam/art/jing/新/渠'
+    G = CLOUD.parent / '云/planets/art/jing/新/渠'
     for f, b, x, y, a in N.parts:
         g = G / f'近岸_{b[8:]}.png'; im = Image.open(f).convert('RGBA'); c = im.crop(im.getbbox())
         if not g.exists(): print('没有', g.name); continue

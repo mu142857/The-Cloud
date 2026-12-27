@@ -1,7 +1,7 @@
 """上街五栋：漂姐家、银行、粮水铺、驼叔家、赶鸟人家。街面 y 180。坐标是镇子坐标，画法看 厚.py。"""
 from 厚 import *; from 细_布和罐 import 幅,草顶,棚柱
 from PIL import Image as _I
-HU=Path(__file__).resolve().parents[4]/'cloud_steam/art/areas'
+HU=Path(__file__).resolve().parents[4]/'云/planets/art/areas'
 from 屋光 import *
 def 凸(h,xl,xr,y0,y1,格,seed=0,v=.48):
     """挂在墙外的大木格窗，只有银行和粮水铺有。伸出来一尺多：左边窄窄一条侧板迎光，右边背光，底下托木，墙上一大片影子。格：每一扇怎么样——竖、花、开、帘。"""

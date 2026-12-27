@@ -9,7 +9,7 @@ def 屏(f,x,y,n,晚=False,前=None):
     im.alpha_composite(o); return im
 def 帘(x,y):
     """最前那层的席檐跟着镜头视差走，位置不好算：拿图在一屏里对，对上的地方就是它"""
-    e=next(q for q in json.loads((G/'data/maps/sand_jing.json').read_text())['wide'] if '席檐_动' in q['pic']); im=np.array(Image.open(T+'晚_mian_noon.png').convert('RGB')).astype(int); s_=np.array(Image.open(G/e['pic'].replace('res://','')).convert('RGBA')).astype(int); w,h=e['size']; best=(-1,)
+    e=next(q for q in json.loads((G/'data/maps/sand_jing.json').read_text())['wide'] if '席檐_动' in q['pic']); im=np.array(Image.open(T+'晚_mian_noon.png').convert('RGB')).astype(int); s_=np.array(Image.open(G/e['pic'].replace('res://planets/','')).convert('RGBA')).astype(int); w,h=e['size']; best=(-1,)
     for c in range(e['cells']):
         a=s_[:,c*w:c*w+w]; ys,xs=np.where(a[...,3]>200); r=np.random.RandomState(1); 挑=r.choice(len(ys),90); ys,xs=ys[挑],xs[挑]; col=a[ys,xs,:3]; 大=np.full((270+2*h,480+2*w,3),-999); 大[h:h+270,w:w+480]=im; DX=np.arange(0,480+w)
         for dy in range(0,270+h):

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """四种人（偷的、瞎逛的、买的、只睡觉不偷不买的）火盆几分钟烧满，照改过的偷东西算。python3 -B 四种人_核.py [--细]（十几秒，只读）给 ../四种人重算.md 用。
-路和每件事几秒全用 从头再走_核.py 的；一回偷到什么照 偷十回_量.py 的中等手；路上捡的照 cloud_steam/data/finds.json"""
+路和每件事几秒全用 从头再走_核.py 的；一回偷到什么照 偷十回_量.py 的中等手；路上捡的照 云/planets/data/finds.json"""
 import contextlib, copy, io, json, re, sys
 with contextlib.redirect_stdout(io.StringIO()):
     import importlib.util as U

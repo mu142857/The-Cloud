@@ -98,7 +98,7 @@ def 晚(a):
     for c, q in zip(笔.EDGE['天'], ((188, 134, 92, 125), (176, 124, 92, 90), (176, 124, 92, 70))): o[(a[..., :3] == c).all(-1) & (a[..., 3] > 0)] = q
     return o
 if __name__ == '__main__':
-    sys.path.insert(0, str(H.parents[3] / 'cloud_steam/tools')); import swing; 夹.mkdir(parents=True, exist_ok=True); 存 = lambda a, n: (a if isinstance(a, Image.Image) else Image.fromarray(a)).save(夹 / f'{n}.png')
+    sys.path.insert(0, str(H.parents[3] / '云/planets/tools')); import swing; 夹.mkdir(parents=True, exist_ok=True); 存 = lambda a, n: (a if isinstance(a, Image.Image) else Image.fromarray(a)).save(夹 / f'{n}.png')
     格 = [出(椰枣树顶((i - 3) / 3 * 1.6), 46, (.42, -.86), 边=1.3) for i in range(7)]; 全 = np.concatenate(格, 1); 存(全, '椰枣树顶_动'); 存(晚(全), '椰枣树顶_动_傍晚'); h, w = 格[0].shape[:2]
     共 = dict(layer='近前', over=['最前', 1], look='new', speed=1.25, part='集市')
     件 = [共 | dict(图='椰枣树顶_动', at=[6826, 616], size=[w, h], ref=6700, fade_y=[310, 420, 452, 540], flat=[False, True], leave=1, cells=7, wind=.42)]
@@ -107,4 +107,4 @@ if __name__ == '__main__':
     pad = 7; sheet, _, size, hang = swing._pack(零, (a.shape[1], a.shape[0]), pad, 期); e = np.zeros((sheet.height, sheet.width, 4), np.uint8)
     for k, b in zip(夜, hang['bits']): x, y, cw, ch = b['cell']; e[y:y + ch, x:x + cw] = k
     存(sheet, '吊水缸_动'); 存(e, '吊水缸_动_傍晚'); 件.append(共 | dict(图='吊水缸_动', at=[9465 - pad, 302], size=list(size), ref=9280, fade_y=[330, 440, 480, 590], flat=[True, False], leave=-1, sheet=list(sheet.size), hang=hang))
-    (夹 / '位置.json').write_text(json.dumps({'_说明': 'tools/sand_town/前景/桥头两件.py 出的，别手改。cloud_steam/tools/jing_make.py 读，傍晚那张同名 _傍晚', '件': 件}, ensure_ascii=False, indent=1) + '\n'); print([(q['图'], q['at'], q['size'], q.get('sheet')) for q in 件])
+    (夹 / '位置.json').write_text(json.dumps({'_说明': 'tools/sand_town/前景/桥头两件.py 出的，别手改。云/planets/tools/jing_make.py 读，傍晚那张同名 _傍晚', '件': 件}, ensure_ascii=False, indent=1) + '\n'); print([(q['图'], q['at'], q['size'], q.get('sheet')) for q in 件])

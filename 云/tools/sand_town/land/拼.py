@@ -1,7 +1,7 @@
 """把所有层、已有的房子、人、章鱼按游戏里的顺序叠起来看。拼.py → _preview/ 的 整图.png、定调图_4倍.png …
-房子：art/sand_town/<id>/ 有正式图就用，没有就用 cloud_steam 里现在的色块。"""
+房子：art/sand_town/<id>/ 有正式图就用，没有就用 云/planets 里现在的色块。"""
 import sys; from 浮雕 import *; from 看 import put
-AREA = CLOUD.parent / 'cloud_steam' / 'art' / 'areas' / 'sand_huaishu'; WALK = json.loads((AREA / 'walk.json').read_text()); L_ = {}
+AREA = CLOUD.parent / '云/planets' / 'art' / 'areas' / 'sand_huaishu'; WALK = json.loads((AREA / 'walk.json').read_text()); L_ = {}
 def lay(n): return L_.setdefault(n, Image.open(LAND / f'{n}.png').convert('RGBA'))
 MINE = {p['id'] for p in D_['props'] if p.get('front_of') is None and p['at'] in ('street', 'roof', 'under', 'upper')}
 FR = dict(octo=(96, 80, 48, 60), sand_niu=(100, 68, 50, 63)); SH = {}

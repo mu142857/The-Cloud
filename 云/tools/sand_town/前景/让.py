@@ -1,6 +1,6 @@
 """前景让不让路（12-25 第三轮起）：照游戏里的镜头，把镇上、赶集路、暗渠每条能走的路每隔 2 像素走一遍，量前景盖住章鱼几成。摆.py 查 只走一条线，这个全走。
   python3 -B 让.py [接入_wide.json [图.png]]  列出盖过一半的每一段；要求：一段都没有，或者走过去不到半秒而且露出一半以上。给了图名就把每件盖得最多的那一刻画出来（浅的是露出来的）
-  python3 -B 让.py 看 <接入_wide.json> 输出文件夹 [屏号…]   拿这份 json（件图在它旁边的 件/）拍打磨的那几屏，不动 cloud_steam。报占屏和平均"""
+  python3 -B 让.py 看 <接入_wide.json> 输出文件夹 [屏号…]   拿这份 json（件图在它旁边的 件/）拍打磨的那几屏，不动 云/planets。报占屏和平均"""
 import json, sys; from pathlib import Path
 sys.dont_write_bytecode = True; TT = Path(__file__).resolve().parents[1]; CLOUD = TT.parents[1]; sys.path[:0] = [str(TT / '把关')]
 import numpy as np; from PIL import Image
@@ -10,12 +10,12 @@ def 读(f):
     for part, L in json.loads(f.read_text()).items():
         if part == '_说明': continue
         for q in L:
-            p = f.parent / '件' / (q.get('strip') or q['pic']).split('/')[-1]; o.append(q | {'part': part, 'look': 'new', 'pic': 'res://' + str(p)} | ({'start': n * 5 % len(q['sway'])} if 'cells' in q else {})); n += 1
+            p = f.parent / '件' / (q.get('strip') or q['pic']).split('/')[-1]; o.append(q | {'part': part, 'look': 'new', 'pic': 'res://planets/' + str(p)} | ({'start': n * 5 % len(q['sway'])} if 'cells' in q else {})); n += 1
     return o
 def 走(f, 限=.5):
     import 打磨 as D
     V, P, G = D.book(); o = json.loads((D.R / 'art/octo/octo.json').read_text()); w, h = o['frame']; me = np.asarray(Image.open(D.R / 'art/octo/octo.png').convert('RGBA').crop((0, 0, w, h)))[..., 3] > 127; ax, ay = o['anchor']; W = []
-    for q in 读(f): a = np.asarray(Image.open(q['pic'][6:]).convert('RGBA'))[..., 3] > 0; k = q['sway'][q['start']] * q['size'][0] if 'cells' in q else 0; W.append((q, a[:, k:k + q['size'][0]]))
+    for q in 读(f): a = np.asarray(Image.open(q['pic'].removeprefix('res://planets/')).convert('RGBA'))[..., 3] > 0; k = q['sway'][q['start']] * q['size'][0] if 'cells' in q else 0; W.append((q, a[:, k:k + q['size'][0]]))
     坏 = 0; 顶 = {}; 图 = {}
     for p in P:
         段 = None; L = []

@@ -1,7 +1,7 @@
 """scripts/grit.gd 的照抄（加上 wet.gd 里渠沿那两粒渣和水圈），给 擦过去/看.py 用。坐标 = 镇坐标。改一边要改另一边"""
 import json, math; from pathlib import Path
 import numpy as np; from PIL import Image
-C = Path(__file__).resolve().parents[4]; S = C / 'cloud_steam'; G = 420.; 色 = lambda c: tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)); sgn = lambda v: (v > 0) - (v < 0)
+C = Path(__file__).resolve().parents[4]; S = C / '云/planets'; G = 420.; 色 = lambda c: tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)); sgn = lambda v: (v > 0) - (v < 0)
 class 渣:
     def __init__(s, 种=7):
         j = json.loads((C / '云/art/sand_town/走着都会动/grit.json').read_text()); s.q = j['spots']; s.沿 = j['edge']; s.r = np.random.RandomState(种); s.b = []; s.左 = 90.; s.在 = {}; s.圈 = []; s.数 = {}

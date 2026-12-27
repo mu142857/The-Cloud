@@ -1,7 +1,7 @@
 """把半身像照 steal_game.gd 的 _draw_portrait 拼进 944×152 那一条里看，不开 Godot。python3 -B face_place.py jar_seller"""
 import sys, re, json, numpy as np; from pathlib import Path; from PIL import Image, ImageDraw, ImageFont
-R = Path(__file__).resolve().parents[3]; A = R/'cloud_steam/art/steal'; NEW = R/'云/art/steal/新'; op = lambda p: Image.open(p).convert('RGBA'); F = ImageFont.truetype(str(R/'cloud_steam/fonts/PixelFont_ui.ttf'), 28)
-SH = [(0, 0)]*3+[(-3, 0), (1, -1), (0, -1)]; TILT = (-6, -3, 0, 3, 6); G = (R/'cloud_steam/scripts/steal_game.gd').read_text()
+R = Path(__file__).resolve().parents[3]; A = R/'云/planets/art/steal'; NEW = R/'云/art/steal/新'; op = lambda p: Image.open(p).convert('RGBA'); F = ImageFont.truetype(str(R/'云/planets/fonts/PixelFont_ui.ttf'), 28)
+SH = [(0, 0)]*3+[(-3, 0), (1, -1), (0, -1)]; TILT = (-6, -3, 0, 3, 6); G = (R/'云/planets/scripts/steal_game.gd').read_text()
 class Man:
     def __init__(s, d): s.t = {n: op(Path(d)/f'portrait_{n}.png') for n in ('body', 'basket', 'arm', 'head', 'jaw', 'eyes')}; s.bg = [op((NEW if NEW in Path(d).parents else A/'jar_seller')/n) if (NEW in Path(d).parents or '傍晚' not in n) else None for n in ('portrait_bg.png', 'portrait_bg_傍晚.png')]; s.lamp = op((NEW if NEW in Path(d).parents else A/'jar_seller')/'portrait_lamp.png'); s.top = op(A/'frame_top.png')
     def strip(s, e=0, gaze=(0, 0), jaw=0, arm=0, bask=0, head=(0, 0), tilt=2, body=(0, 0), breath=0, nod=0, dusk=0., lamp=0):

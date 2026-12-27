@@ -1,18 +1,18 @@
 """前景挡不挡人：沿能走的路每 6 格算一次镜头，量她身上（18×60）被每件前景挡住几成。八成以上算看不见，连着多长就是走过去多久看不见（一秒走 150 格）。
 python3 -B 看得见人.py [最短几格，默认 40] [挡几成算，默认 .8]      没装进游戏的（会动.json）也算。几十秒"""
 import json, sys; import numpy as np; from pathlib import Path; from collections import defaultdict; from PIL import Image
-根 = Path(__file__).resolve().parents[4]; C = 根 / 'cloud_steam'; 短 = int(sys.argv[1]) if len(sys.argv) > 1 else 40; 线 = float(sys.argv[2]) if len(sys.argv) > 2 else .8; sys.argv = ['x']
+根 = Path(__file__).resolve().parents[4]; C = 根 / '云/planets'; 短 = int(sys.argv[1]) if len(sys.argv) > 1 else 40; 线 = float(sys.argv[2]) if len(sys.argv) > 2 else .8; sys.argv = ['x']
 sys.path[:0] = [str(C / 'tools'), str(根 / '云/tools/sand_town/把关'), str(Path(__file__).parent)]
 import 连着走 as L, fresh, swing, 放回看 as F
 V, _, G = L.M.book()
 def 件们():
     for q in json.loads((C / 'data/maps/sand_jing.json').read_text())['wide']:
         if 'fade_y' not in q or q.get('look') == 'old' or 'with' in q or q.get('eve') or q['speed'] <= 1: continue
-        p = C / q['pic'][6:]
+        p = C / q['pic'].removeprefix('res://planets/')
         q = {**q, **F.新位(p.stem)}      # 改过、还没重跑装图的，按新位置
         if p.exists(): yield p.stem, q, p
     for q in json.loads((C / 'data/maps/sand_lg.json').read_text())['gou']['front']:      # 凉沟的，坐标是沟坐标，换成镇上的
-        if q['speed'][0] > 1: yield '凉沟·' + q['n'], {**q, '沟': True, 'speed': q['speed'][0], 'fade_y': [-1e9, -1e9, 1e9, 1e9]}, C / q['pic'][6:]
+        if q['speed'][0] > 1: yield '凉沟·' + q['n'], {**q, '沟': True, 'speed': q['speed'][0], 'fade_y': [-1e9, -1e9, 1e9, 1e9]}, C / q['pic'].removeprefix('res://planets/')
     有 = {Path(q['pic']).stem for q in json.loads((C / 'data/maps/sand_jing.json').read_text())['wide']}
     for n, q in F.A.items():
         if n not in 有: yield n + '（没装）', q, F.件夹 / f'{"会动/" if n.endswith("_动") else ""}{n}.png'

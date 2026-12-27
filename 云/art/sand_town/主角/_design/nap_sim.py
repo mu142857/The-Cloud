@@ -1,6 +1,6 @@
 """在客栈团着睡：两只手把帽子往下拉，盖住眼睛。五格，80×76 的整格（带上头空的四行），接在 hero.png 第 3 行第 13 格后面，放在第 11 行 9～13。
 0 先往上提一格 1～3 往下拉 4 拉好，胳膊放松。做法：帽子、脸、手拆开，脸不动、帽子盖下来，胳膊重画
-make(团起来那一格) 给 cloud_steam/tools/hero_make.py 用。python3 -B nap_sim.py 图.png"""
+make(团起来那一格) 给 云/planets/tools/hero_make.py 用。python3 -B nap_sim.py 图.png"""
 import sys
 from tug_sim import *
 DROP = [-1, 2, 4, 6, 6]; SINK = [0, 0, 0, 1, 1]
@@ -30,7 +30,7 @@ from caught_sim import IV
 K_ = "LMDK"
 if __name__ == "__main__":
     from PIL import Image
-    s = np.array(Image.open("../../../../../cloud_steam/art/hero/hero.png").convert("RGBA")); s = s[:76*10]; a, b = s[2*76:3*76, 13*80:14*80], s[3*76:4*76, 13*80:14*80]; L = [b]+make(b); o = Image.new("RGB", (64*6, 46), (222, 178, 138))
+    s = np.array(Image.open("../../../../../云/planets/art/hero/hero.png").convert("RGBA")); s = s[:76*10]; a, b = s[2*76:3*76, 13*80:14*80], s[3*76:4*76, 13*80:14*80]; L = [b]+make(b); o = Image.new("RGB", (64*6, 46), (222, 178, 138))
     for i, f in enumerate(L):
         for z in (a, f): im = Image.fromarray(z).crop((8, 30, 72, 76)); im.putalpha(im.getchannel("A").point(lambda v: 255 if v > 127 else 0)); o.paste(im, (i*64, 0), im)
     o.resize((o.width*5, o.height*5), 0).save(sys.argv[1])

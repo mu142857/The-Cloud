@@ -2,7 +2,7 @@
 太阳在哪儿露头照那一屏的镜头量的：大篷的杆子右边（镜头 6940）、挂钩架和小楼中间（镜头 8220）。
 python3 -B 斜光.py [出夹]   → art/sand_town/傍晚走一遍/斜光_*.png 和 斜光.json（接进 sand_jing.json 的 wide 用）"""
 import json, sys; import numpy as np; from pathlib import Path; from PIL import Image
-根 = Path(__file__).resolve().parents[4]; C = 根 / 'cloud_steam'; O = Path(sys.argv[1]) if len(sys.argv) > 1 else 根 / '云/art/sand_town/傍晚走一遍'
+根 = Path(__file__).resolve().parents[4]; C = 根 / '云/planets'; O = Path(sys.argv[1]) if len(sys.argv) > 1 else 根 / '云/art/sand_town/傍晚走一遍'
 #  名: 上口 [左, 右, y]，落地 [左, 右]（都是世界坐标），光里的暗条 [(从左数几成, 宽几成)]，两边收暗到哪儿 [西, 东]，亮
 道 = {'大篷': dict(上=(7340, 7386, 178), 下=(7192, 7268), 条=[(.30, .07), (.68, .035)], 暗=(6990, 7400), 亮=1.15),
       '挂钩': dict(上=(8482, 8524, 172), 下=(8352, 8412), 条=[(.52, .06)], 暗=(8215, 8560), 亮=1.05,
@@ -48,5 +48,5 @@ if __name__ == '__main__':
     for i, (名, q) in enumerate(道.items()):
         for n, im, x, y in 一道(名, q, 70 + i * 11):
             t = Image.fromarray(im); l, u, r, d = t.getbbox(); f = f'斜光_{名}_{n}'; t.crop((l, u, r, d)).save(O / f'{f}.png')
-            单.append(['影_傍晚_25', {'layer': '斜光_晚', 'pic': f'res://art/jing/新/晚/{f}.png', 'at': [x + l, y + u], 'size': [r - l, d - u], 'over': ['main', 1 if n == '地' else 7], 'look': 'new', 'eve': True, **({'add': True, 'keep': True} if n == '柱' else {})}])
+            单.append(['影_傍晚_25', {'layer': '斜光_晚', 'pic': f'res://planets/art/jing/新/晚/{f}.png', 'at': [x + l, y + u], 'size': [r - l, d - u], 'over': ['main', 1 if n == '地' else 7], 'look': 'new', 'eve': True, **({'add': True, 'keep': True} if n == '柱' else {})}])
     (O / '斜光.json').write_text(json.dumps(单, ensure_ascii=False, indent=1)); print([(e['pic'][-12:], e['at'], e['size']) for _, e in 单])

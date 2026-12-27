@@ -1,8 +1,8 @@
-"""全体居民排一张总图：游戏里真在用的每一位，站着一格、动得最大的一格（读 cloud_steam/art/patrol，只读）。
+"""全体居民排一张总图：游戏里真在用的每一位，站着一格、动得最大的一格（读 云/planets/art/patrol，只读）。
   python3 -B all_look.py     写到 art/characters/_新设计/正式/全体再排一遍/"""
 import json, numpy as np
 from PIL import Image, ImageDraw, ImageFont
-G = '../../../cloud_steam/'; O = '../../art/characters/_新设计/正式/全体再排一遍/'
+G = '../../../云/planets/'; O = '../../art/characters/_新设计/正式/全体再排一遍/'
 F = [ImageFont.truetype('/System/Library/Fonts/Hiragino Sans GB.ttc', n) for n in (18, 13)]
 W = json.load(open(G+'data/world.json'))['planets']['sand']; WHO = {}
 for x in W['residents']+W['patrols']: WHO.setdefault(x['who'], x['name'])

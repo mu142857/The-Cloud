@@ -3,7 +3,7 @@ python3 -B -W ignore 窗口.py 出夹 [--傍晚] [--新] [块/屋 …]"""
 import sys; from pathlib import Path
 A=sys.argv[1:]; sys.argv=['x','_']+(['--傍晚'] if '--傍晚' in A else [])
 HH=Path(__file__).resolve().parent; 出=Path(A[0]).resolve(); 出.mkdir(parents=True,exist_ok=True)
-sys.path[:0]=[str(HH.parent/'门'),str(HH.parents[3]/'cloud_steam/tools')]; import fresh, 屋顶; 单=[(b['id'],q['id']) for b in fresh.blocks() for q in fresh.walk(b['id'],True)['houses']]
+sys.path[:0]=[str(HH.parent/'门'),str(HH.parents[3]/'云/planets/tools')]; import fresh, 屋顶; 单=[(b['id'],q['id']) for b in fresh.blocks() for q in fresh.walk(b['id'],True)['houses']]
 sys.argv=['x']+(['--傍晚'] if '--傍晚' in A else [])
 import 六刻 as S; from PIL import Image
 屋顶.A0=A

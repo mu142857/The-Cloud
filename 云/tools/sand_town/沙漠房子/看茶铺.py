@@ -2,7 +2,7 @@
 import sys,json,importlib.util; from pathlib import Path; import numpy as np; from PIL import Image
 H=Path(__file__).resolve(); f=H.parents[1]/'把关/拼屏.py'; sys.path.insert(0,str(f.parent)); sys.argv,A=[sys.argv[0]],sys.argv[1:]
 sp=importlib.util.spec_from_file_location('拼屏_',f); K=importlib.util.module_from_spec(sp); sp.loader.exec_module(K)
-ART=H.parents[3]/'art/sand_town'; Q=ART/'逆光/暗渠/sand_qu_s2'; D=Path(A[0]); O=Path(A[1]); J=json.loads((D/'说明.json').read_text()); op=lambda p: Image.open(p).convert('RGBA'); CW=ART.parents[2]/'cloud_steam/art/areas/sand_qu_s2'
+ART=H.parents[3]/'art/sand_town'; Q=ART/'逆光/暗渠/sand_qu_s2'; D=Path(A[0]); O=Path(A[1]); J=json.loads((D/'说明.json').read_text()); op=lambda p: Image.open(p).convert('RGBA'); CW=ART.parents[2]/'云/planets/art/areas/sand_qu_s2'
 def 屏(cx,cy,w=480,h=270,里=False,章=None,背=(-1040,181)):
     """cx,cy：屏左上角的暗渠坐标。背：背景按镇子哪个位置取。"""
     im=Image.new('RGBA',(480,270)); K.S.ids=np.zeros((270,480),int); K.S.mode='露天'; K.backdrop(im,*背); im=im.resize((w,h),0) if (w,h)!=(480,270) else im

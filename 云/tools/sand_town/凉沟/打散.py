@@ -4,7 +4,7 @@
   python3 -B 打散.py          全画
   python3 -B 打散.py 蕨 菜     只画这几处（别的照上次存的）"""
 import sys, math; from pathlib import Path; import numpy as np; from PIL import Image
-CL = Path(__file__).resolve().parents[4]; sys.path.insert(0, str(CL / 'cloud_steam/tools')); import moved
+CL = Path(__file__).resolve().parents[4]; sys.path.insert(0, str(CL / '云/planets/tools')); import moved
 SRC = CL / '云/art/sand_town/凉沟'; REDO = SRC.parent / '前景/重画/凉沟'; CUT = SRC / '踩上去会动/抠好的'; OUT = SRC / '重复的'
 AT = {'沟底': (1000, 2080), '沟口': (1000, 0), '半腰': (1000, 1040), '黑道': (-20, 1670)}
 def 源(p):

@@ -2,7 +2,7 @@
   python3 -B 减断管.py    写 art/sand_town/暗渠整段/陶管_减断管/：陶管.png、sand_qu_x2/水_0…7.png（源图）、水_x2_0.png、水_x2_1.png（工程里那两条，八格横排或竖排照原样）
 只读工程和 逆光/暗渠。坑和管.py 重跑过就再跑一遍这个"""
 import 倒影 as R; from 倒影 import *
-出 = CL / '云/art/sand_town/暗渠整段/陶管_减断管'; 工 = CL / 'cloud_steam/art/jing/新/渠'; (出 / 'sand_qu_x2').mkdir(parents=True, exist_ok=True)
+出 = CL / '云/art/sand_town/暗渠整段/陶管_减断管'; 工 = CL / '云/planets/art/jing/新/渠'; (出 / 'sand_qu_x2').mkdir(parents=True, exist_ok=True)
 管 = np.array(Image.open(审 / '坑和管/陶管.png').convert('RGBA')); 减 = 管.copy(); 减[60:, 434:] = 0; Image.fromarray(减).save(出 / '陶管.png'); X, Y0 = 1654 - 640, 1960 - 1244          # 管子在暗渠坐标里的位置
 旧, 有, 改 = 源(); x, y = json.loads((审 / '坑和管/位置.json').read_text())['陶管']['镇']; g = np.s_[y + 1400:y + 1400 + 117, x - 640:x - 640 + 588]; 去 = np.zeros((560, 3600), bool); 去[g] = (管[..., 3] > 0) & (减[..., 3] == 0) & 改[g]; 无 = 有.copy(); 无[去] = 旧[去]
 a = json.loads((渠_ / 'sand_qu_x2/位置.json').read_text())['动画']['水']; w, h = a['宽'], a['高']; G = np.s_[a['y']:a['y'] + h, 1200 + a['x']:1200 + a['x'] + w]; print('水', a['x'], a['y'], w, h)

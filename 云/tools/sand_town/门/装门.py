@@ -3,13 +3,13 @@
   doors.json  每栋房子：box 前墙占哪一块，doors 每扇门的洞、门扇在大图哪儿；body 主角四格多大；mouths 换地方的四对洞口
   前墙/块_房子.png   改过门洞的前墙
 python3 -B 装门.py        只出成品
-python3 -B 装门.py 装     再拷进 cloud_steam（要先问过主对话），拷完要 --import
+python3 -B 装门.py 装     再拷进 云/planets（要先问过主对话），拷完要 --import
 """
 import sys,json; from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from 门画 import *
 import 众门
-R=Path(__file__).resolve().parents[4]; ART_=R/'cloud_steam/art/newlook/areas'; OUT=R/'云/art/sand_town/门'; O=OUT/'成品'
+R=Path(__file__).resolve().parents[4]; ART_=R/'云/planets/art/newlook/areas'; OUT=R/'云/art/sand_town/门'; O=OUT/'成品'
 洞={'瓦匠家':('sand_huaishu/houses/yan',(43,164,67,203),'木'),'面铺':('sand_huaishu/houses/mian',(152,124,176,161),'帘')}
 帘子={'赶集客栈','茶馆','菜铺','药铺','驼叔家','通铺东门'}
 敞={'sand_huaishu/houses/pi':[(174,148,231,194)],'sand_huaishu/houses/liang':[(97,187,137,240)],'sand_yaopo/houses/peng':[(56,64,115,122)],'sand_ji_s3/houses/guan':[(26,59,53,118)],
@@ -69,7 +69,7 @@ def 收():
     print('门扇',len(格),'大图',W.shape[1::-1],'前墙',len(墙),'房子',len(J['houses'])); return J,墙,地
 def 装(墙,地):
     import shutil
-    shutil.copy(O/'doors.png',ART_.parent/'doors.png'); shutil.copy(O/'doors.json',R/'cloud_steam/data/doors.json')
+    shutil.copy(O/'doors.png',ART_.parent/'doors.png'); shutil.copy(O/'doors.json',R/'云/planets/data/doors.json')
     for p in 墙: shutil.copy(O/'前墙'/(p.replace('/houses/','_')+'.png'),ART_/p/'前墙.png')
     for p,L in 地.items():
         w=读(ART_/p)
@@ -78,7 +78,7 @@ def 装(墙,地):
 def 板车():
     """镇外那辆板车的车辕收起来，让开菜窖口；换过的就不再换"""
     import shutil; from 井口画 import 收车辕
-    shutil.copy(OUT/'井口/板车.png',R/'cloud_steam/art/jing/新/集/板车.png')
+    shutil.copy(OUT/'井口/板车.png',R/'云/planets/art/jing/新/集/板车.png')
     p=R/'云/art/sand_town/踩上去会动/集市/抠好的/板车.png'
     if p.exists(): print('sand-touch 抠过的那张板车也要换：用 井口画.收车辕()，见 井口/板车_抠好的.png')
 if __name__=='__main__':

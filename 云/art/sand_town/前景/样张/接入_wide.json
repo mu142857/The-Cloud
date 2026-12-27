@@ -3,7 +3,7 @@
  "镇西": [
   {
    "layer": "最前",
-   "pic": "res://art/front/撑脚.png",
+   "pic": "res://planets/art/front/撑脚.png",
    "at": [
     -1328,
     221
@@ -27,7 +27,7 @@
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/食槽.png",
+   "pic": "res://planets/art/front/食槽.png",
    "at": [
     -828,
     396
@@ -51,7 +51,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/船壳圈.png",
+   "pic": "res://planets/art/front/船壳圈.png",
    "at": [
     -1786,
     187
@@ -77,7 +77,7 @@
  "下街": [
   {
    "layer": "最前",
-   "pic": "res://art/front/晾绳.png",
+   "pic": "res://planets/art/front/晾绳.png",
    "at": [
     -460,
     139
@@ -119,11 +119,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/晾绳_动.png"
+   "strip": "res://planets/art/front/晾绳_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/吊筐.png",
+   "pic": "res://planets/art/front/吊筐.png",
    "at": [
     -130,
     95
@@ -165,11 +165,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/吊筐_动.png"
+   "strip": "res://planets/art/front/吊筐_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/席檐.png",
+   "pic": "res://planets/art/front/席檐.png",
    "at": [
     38,
     139
@@ -211,11 +211,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/席檐_动.png"
+   "strip": "res://planets/art/front/席檐_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/陶铃.png",
+   "pic": "res://planets/art/front/陶铃.png",
    "at": [
     1122,
     136
@@ -257,11 +257,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/陶铃_动.png"
+   "strip": "res://planets/art/front/陶铃_动.png"
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/木柱.png",
+   "pic": "res://planets/art/front/木柱.png",
    "at": [
     96,
     131
@@ -303,7 +303,7 @@
     2,
     2
    ],
-   "strip": "res://art/front/木柱_动.png",
+   "strip": "res://planets/art/front/木柱_动.png",
    "kick": [
     4,
     5,
@@ -323,7 +323,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/封口缸.png",
+   "pic": "res://planets/art/front/封口缸.png",
    "at": [
     816,
     389
@@ -347,7 +347,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/柴垛.png",
+   "pic": "res://planets/art/front/柴垛.png",
    "at": [
     1500,
     390
@@ -373,7 +373,7 @@
  "屋顶": [
   {
    "layer": "最前",
-   "pic": "res://art/front/滑轮架.png",
+   "pic": "res://planets/art/front/滑轮架.png",
    "at": [
     1298,
     -5
@@ -415,13 +415,13 @@
     2,
     2
    ],
-   "strip": "res://art/front/滑轮架_动.png"
+   "strip": "res://planets/art/front/滑轮架_动.png"
   }
  ],
  "老窑": [
   {
    "layer": "最前",
-   "pic": "res://art/front/土根.png",
+   "pic": "res://planets/art/front/土根.png",
    "at": [
     1800,
     321
@@ -463,11 +463,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/土根_动.png"
+   "strip": "res://planets/art/front/土根_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/吊钩.png",
+   "pic": "res://planets/art/front/吊钩.png",
    "at": [
     2966,
     350
@@ -509,11 +509,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/吊钩_动.png"
+   "strip": "res://planets/art/front/吊钩_动.png"
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/窑口.png",
+   "pic": "res://planets/art/front/窑口.png",
    "at": [
     2428,
     414
@@ -537,7 +537,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/地窖缸_翻.png",
+   "pic": "res://planets/art/front/地窖缸_翻.png",
    "at": [
     3280,
     653
@@ -563,7 +563,7 @@
  "上街": [
   {
    "layer": "最前",
-   "pic": "res://art/front/花栏.png",
+   "pic": "res://planets/art/front/花栏.png",
    "at": [
     360,
     151
@@ -587,7 +587,7 @@
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/鸟笼.png",
+   "pic": "res://planets/art/front/鸟笼.png",
    "at": [
     1370,
     -99
@@ -629,11 +629,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/鸟笼_动.png"
+   "strip": "res://planets/art/front/鸟笼_动.png"
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/龙舌兰.png",
+   "pic": "res://planets/art/front/龙舌兰.png",
    "at": [
     -396,
     -9
@@ -657,7 +657,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/大叶.png",
+   "pic": "res://planets/art/front/大叶.png",
    "at": [
     -86,
     -83
@@ -699,13 +699,13 @@
     2,
     2
    ],
-   "strip": "res://art/front/大叶_动.png"
+   "strip": "res://planets/art/front/大叶_动.png"
   }
  ],
  "晒场": [
   {
    "layer": "最前",
-   "pic": "res://art/front/竹匾_翻.png",
+   "pic": "res://planets/art/front/竹匾_翻.png",
    "at": [
     1484,
     -17
@@ -729,7 +729,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/染布.png",
+   "pic": "res://planets/art/front/染布.png",
    "at": [
     806,
     -291
@@ -771,11 +771,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/染布_动.png"
+   "strip": "res://planets/art/front/染布_动.png"
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/稻草人.png",
+   "pic": "res://planets/art/front/稻草人.png",
    "at": [
     1818,
     -195
@@ -817,13 +817,13 @@
     2,
     2
    ],
-   "strip": "res://art/front/稻草人_动.png"
+   "strip": "res://planets/art/front/稻草人_动.png"
   }
  ],
  "窑坡": [
   {
    "layer": "最前",
-   "pic": "res://art/front/瓦垛.png",
+   "pic": "res://planets/art/front/瓦垛.png",
    "at": [
     2042,
     276
@@ -849,7 +849,7 @@
  "土坑": [
   {
    "layer": "最前",
-   "pic": "res://art/front/大风筝.png",
+   "pic": "res://planets/art/front/大风筝.png",
    "at": [
     3462,
     114
@@ -891,11 +891,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/大风筝_动.png"
+   "strip": "res://planets/art/front/大风筝_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/独轮车.png",
+   "pic": "res://planets/art/front/独轮车.png",
    "at": [
     3716,
     366
@@ -921,7 +921,7 @@
  "地下": [
   {
    "layer": "近前",
-   "pic": "res://art/front/地窖缸.png",
+   "pic": "res://planets/art/front/地窖缸.png",
    "at": [
     276,
     491
@@ -947,7 +947,7 @@
  "暗渠": [
   {
    "layer": "最前",
-   "pic": "res://art/front/水草.png",
+   "pic": "res://planets/art/front/水草.png",
    "at": [
     650,
     -1172
@@ -989,11 +989,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/水草_动.png"
+   "strip": "res://planets/art/front/水草_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/挂绳_翻.png",
+   "pic": "res://planets/art/front/挂绳_翻.png",
    "at": [
     1480,
     -1424
@@ -1035,11 +1035,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/挂绳_翻_动.png"
+   "strip": "res://planets/art/front/挂绳_翻_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/破盆.png",
+   "pic": "res://planets/art/front/破盆.png",
    "at": [
     1400,
     -991
@@ -1063,7 +1063,7 @@
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/渔网.png",
+   "pic": "res://planets/art/front/渔网.png",
    "at": [
     1880,
     -1386
@@ -1105,11 +1105,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/渔网_动.png"
+   "strip": "res://planets/art/front/渔网_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/陶管.png",
+   "pic": "res://planets/art/front/陶管.png",
    "at": [
     2550,
     -1417
@@ -1151,11 +1151,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/陶管_动.png"
+   "strip": "res://planets/art/front/陶管_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/吊灯.png",
+   "pic": "res://planets/art/front/吊灯.png",
    "at": [
     3170,
     -1426
@@ -1197,11 +1197,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/吊灯_动.png"
+   "strip": "res://planets/art/front/吊灯_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/撑木.png",
+   "pic": "res://planets/art/front/撑木.png",
    "at": [
     2924,
     -1555
@@ -1243,11 +1243,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/撑木_动.png"
+   "strip": "res://planets/art/front/撑木_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/根帘.png",
+   "pic": "res://planets/art/front/根帘.png",
    "at": [
     3698,
     -1435
@@ -1289,11 +1289,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/根帘_动.png"
+   "strip": "res://planets/art/front/根帘_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/根帘_翻.png",
+   "pic": "res://planets/art/front/根帘_翻.png",
    "at": [
     4450,
     -1459
@@ -1335,11 +1335,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/根帘_翻_动.png"
+   "strip": "res://planets/art/front/根帘_翻_动.png"
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/石拱.png",
+   "pic": "res://planets/art/front/石拱.png",
    "at": [
     1265,
     -1385
@@ -1363,7 +1363,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/水车.png",
+   "pic": "res://planets/art/front/水车.png",
    "at": [
     3516,
     -1215
@@ -1387,7 +1387,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/粗根.png",
+   "pic": "res://planets/art/front/粗根.png",
    "at": [
     4226,
     -1455
@@ -1411,7 +1411,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/近蕨.png",
+   "pic": "res://planets/art/front/近蕨.png",
    "at": [
     3780,
     -1249
@@ -1453,7 +1453,7 @@
     2,
     2
    ],
-   "strip": "res://art/front/近蕨_动.png",
+   "strip": "res://planets/art/front/近蕨_动.png",
    "kick": [
     4,
     5,
@@ -1475,7 +1475,7 @@
  "暗上": [
   {
    "layer": "最前",
-   "pic": "res://art/front/兽骨.png",
+   "pic": "res://planets/art/front/兽骨.png",
    "at": [
     1010,
     -1720
@@ -1499,7 +1499,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/仙人掌.png",
+   "pic": "res://planets/art/front/仙人掌.png",
    "at": [
     2786,
     -1755
@@ -1523,7 +1523,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/倒罐.png",
+   "pic": "res://planets/art/front/倒罐.png",
    "at": [
     4176,
     -1577
@@ -1547,7 +1547,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/风蚀石.png",
+   "pic": "res://planets/art/front/风蚀石.png",
    "at": [
     4480,
     -1796
@@ -1573,7 +1573,7 @@
  "赶集": [
   {
    "layer": "最前",
-   "pic": "res://art/front/瓜藤.png",
+   "pic": "res://planets/art/front/瓜藤.png",
    "at": [
     4090,
     378
@@ -1597,7 +1597,7 @@
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/篷布.png",
+   "pic": "res://planets/art/front/篷布.png",
    "at": [
     4536,
     130
@@ -1639,11 +1639,11 @@
     2,
     2
    ],
-   "strip": "res://art/front/篷布_动.png"
+   "strip": "res://planets/art/front/篷布_动.png"
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/货堆.png",
+   "pic": "res://planets/art/front/货堆.png",
    "at": [
     4845,
     390
@@ -1667,7 +1667,7 @@
   },
   {
    "layer": "最前",
-   "pic": "res://art/front/瓜藤_翻.png",
+   "pic": "res://planets/art/front/瓜藤_翻.png",
    "at": [
     5170,
     377
@@ -1691,7 +1691,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/车轮.png",
+   "pic": "res://planets/art/front/车轮.png",
    "at": [
     4278,
     382
@@ -1715,7 +1715,7 @@
   },
   {
    "layer": "近前",
-   "pic": "res://art/front/翻倒的车.png",
+   "pic": "res://planets/art/front/翻倒的车.png",
    "at": [
     5182,
     209
@@ -1757,7 +1757,7 @@
     2,
     2
    ],
-   "strip": "res://art/front/翻倒的车_动.png"
+   "strip": "res://planets/art/front/翻倒的车_动.png"
   }
  ]
 }

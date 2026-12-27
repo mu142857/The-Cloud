@@ -1,4 +1,4 @@
-"""快手睡着放进茶馆二楼看（不开 Godot）：python3 -B kuai_place.py。陶片、胳膊按 cloud_steam/scripts/nap_pick.gd 里的位置画；主角只会站着，触手没画。
+"""快手睡着放进茶馆二楼看（不开 Godot）：python3 -B kuai_place.py。陶片、胳膊按 云/planets/scripts/nap_pick.gd 里的位置画；主角只会站着，触手没画。
 她站在胸口左边 44 格。nap_pick.gd 的 STAND 现在是 27，那样触手把他的脸全挡住"""
 import sys; sys.argv = ['x', '无']; sys.dont_write_bytecode = True
 import tou_place as T, crowd_place, liu

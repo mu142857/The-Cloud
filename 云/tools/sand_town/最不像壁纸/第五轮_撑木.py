@@ -2,7 +2,7 @@
   python3 -B 第五轮_撑木.py [工程文件夹]
 去掉的（局部坐标）：x2 935 的两条斜腿（柱子留）、x3 403、x3 865 和它的细斜撑。x2 288 撑着木廊，留。能走的坡、楼梯、平台一格不碰"""
 import sys, numpy as np; from pathlib import Path; from PIL import Image, ImageDraw
-CL = Path(__file__).resolve().parents[4]; G = Path(sys.argv[1]) if len(sys.argv) > 1 else CL / 'cloud_steam'; 出 = CL / '云/art/sand_town/最不像壁纸/第5轮/换图'; 出.mkdir(parents=True, exist_ok=True)
+CL = Path(__file__).resolve().parents[4]; G = Path(sys.argv[1]) if len(sys.argv) > 1 else CL / '云/planets'; 出 = CL / '云/art/sand_town/最不像壁纸/第5轮/换图'; 出.mkdir(parents=True, exist_ok=True)
 读 = lambda b: np.array(Image.open(G / f'art/newlook/areas/{b}/lower.png').convert('RGBA'))
 def 块(a, *形):
     m = Image.new('1', (a.shape[1], a.shape[0])); d = ImageDraw.Draw(m); [d.polygon(p, fill=1) for p in 形]; return np.array(m)

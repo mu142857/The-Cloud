@@ -8,14 +8,14 @@ H = Path(__file__).resolve().parent; 云 = H.parents[2]; D = 云 / 'art/sand_tow
 def 淡烟(名, 层, x, y, 长, 宽, 种, 地, k, ms):
     """x y = 烟从哪冒出来（层坐标，和 things 的 at 一样）；地 = 那儿后头什么颜色，k = 往那个颜色靠几成"""
     o, (左, 上), w, h = 镇.冒(x, y, 长, 宽, 种); m = o[..., 3] > 0; o[m, :3] = np.round(o[m, :3] * (1 - k) + np.array(地) * k); Image.fromarray(o).save(D / f'{名}.png', optimize=True)
-    return dict(layer=层, pic=f'res://art/jing/远新/{名}.png', w=w, h=h, cells=16, ms=ms, start=0, flip=False, at=[左, 上])
+    return dict(layer=层, pic=f'res://planets/art/jing/远新/{名}.png', w=w, h=h, cells=16, ms=ms, start=0, flip=False, at=[左, 上])
 def 帆角():
     """大船长桁低的那头，帆没捆住的一只角，垂着，来一阵风晃两下"""
     摆 = (0, 0, 1, 2, 3, 2, 1, 0, 0, -1, -1, 0, 1, 2, 1, 0); o = np.zeros((9, 12 * len(摆), 4), np.uint8)
     for i, v in enumerate(摆):
         for j in range(7):
             u = j / 6; x = 4 + round(v * u ** 1.6); o[j, i * 12 + x] = (*镇.影, 255); j < 6 and o[j].__setitem__(i * 12 + x + 1, (*镇.体, 255)); j < 3 and o[j].__setitem__(i * 12 + x + 2, (*镇.体, 255))
-    Image.fromarray(o).save(D / '帆角.png', optimize=True); return dict(layer='远镇', pic='res://art/jing/远新/帆角.png', w=12, h=9, cells=len(摆), ms=200, start=0, flip=False, at=[2335 + 551, 66 + 41])
+    Image.fromarray(o).save(D / '帆角.png', optimize=True); return dict(layer='远镇', pic='res://planets/art/jing/远新/帆角.png', w=12, h=9, cells=len(摆), ms=200, start=0, flip=False, at=[2335 + 551, 66 + 41])
 def 拆集市():
     """旗和烟原来是一张。烟只有两个颜色，挑出来；烟盖住的那几格绳子照别的格补上"""
     a = np.array(Image.open(云 / 'art/sand_town/背景/逆光/远集市_旗和烟.png').convert('RGBA')); n = 12; w = a.shape[1] // n; f = np.stack([a[:, i * w:i * w + w] for i in range(n)]); 烟 = (f[..., 3] > 0) & ((f[..., :3] == (222, 189, 165)).all(-1) | (f[..., :3] == (205, 164, 139)).all(-1)); 旗, 气 = f.copy(), f.copy(); 气[~烟] = 0; 旗[烟] = 0
@@ -23,7 +23,7 @@ def 拆集市():
         别 = [tuple(int(v) for v in f[j, y, x]) for j in range(n) if not 烟[j, y, x]]
         if 别: c, k = Counter(别).most_common(1)[0]; 旗[i, y, x] = c if k * 2 > len(别) else 0
     for 名, g in (('远集市_旗', 旗), ('远集市_烟', 气)): Image.fromarray(np.concatenate(list(g), 1)).save(D / f'{名}.png', optimize=True)
-    return [dict(layer='沙尘', pic=f'res://art/jing/远新/{名}.png', w=w, h=a.shape[0], cells=n, ms=130, start=0, flip=False, fades=True, at=[1282, 119]) for 名 in ('远集市_旗', '远集市_烟')]
+    return [dict(layer='沙尘', pic=f'res://planets/art/jing/远新/{名}.png', w=w, h=a.shape[0], cells=n, ms=130, start=0, flip=False, fades=True, at=[1282, 119]) for 名 in ('远集市_旗', '远集市_烟')]
 def 长(秒, 格, ms, 整=1): u = 格 * ms / 1000 * 整; return round(max(1, round(秒 / u)) * u, 3)      # 走满几个来回，停的时候脚收得拢
 def 轮值():
     """{图名: [when 和 puff]}。同名的有几件（沙、赶路的牛车），按先后各一条。同一段路上的用同一个圈长，对得上"""
@@ -44,7 +44,7 @@ def 沟外():
     for k in range(1, n + 1):
         y, x = np.nonzero(L == k); 框 = np.s_[y.min() - 1:y.max() + 2, x.min() - 1:x.max() + 2]; 里 = 背[框].sum() * 2 > (~鸟[框]).sum(); m = L == k; a[m] = a[在[0][m], 在[1][m]] if 里 else 0      # 后头是石柱就补石柱的颜色，后头是天就挖空
     Image.fromarray(a).save(D / '沟外_远坡.png', optimize=True)
-    样 = np.array(Image.open(云.parent / 'cloud_steam/art/jing/远新/远鸟.png').convert('RGBA')); N, w, h = 96, 78, 34; o = np.zeros((h * N, w, 4), np.uint8); 群 = ((0, 24, 8, 0), (.09, 27, 10, 2), (.17, 22, 7, 4), (.52, 30, 9, 1), (.63, 26, 11, 3))
+    样 = np.array(Image.open(云.parent / '云/planets/art/jing/远新/远鸟.png').convert('RGBA')); N, w, h = 96, 78, 34; o = np.zeros((h * N, w, 4), np.uint8); 群 = ((0, 24, 8, 0), (.09, 27, 10, 2), (.17, 22, 7, 4), (.52, 30, 9, 1), (.63, 26, 11, 3))
     for i in range(N):
         for 起, rx, ry, 拍 in 群:
             k = 2 * np.pi * (起 + i / N); x = int(w / 2 + rx * np.cos(k)) - 3; y = int(h / 2 + ry * np.sin(k)) - 2; f = (i // 1 + 拍) % 24; f = f % 6 if f < 12 else 2      # 扇几下，滑一段

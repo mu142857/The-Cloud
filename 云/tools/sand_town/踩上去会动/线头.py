@@ -1,13 +1,13 @@
 """把全星球画上去的细长东西（绳、扶手、晾衣绳、藤、杆）的两头找出来，看 3 像素里有没有能拴的实物。
 往下垂的那头不算；只查横着、斜着的两头，和竖着那种的上头。背后只有崖壁的记成「贴着崖」，要人看一眼。
-跑（在 cloud_steam 里）：python3 -B ../云/tools/sand_town/踩上去会动/线头.py [放大图存哪]"""
+跑（在 云/planets 里）：python3 -B ../tools/sand_town/踩上去会动/线头.py [放大图存哪]"""
 import json, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage as N
-ROOT = Path.cwd(); assert (ROOT / 'project.godot').exists()
-J = lambda p: json.loads((ROOT / p).read_text()); at = lambda r: ROOT / r.replace('res://', '')
+ROOT = Path.cwd(); assert (ROOT / 'data/maps/sand.json').exists()
+J = lambda p: json.loads((ROOT / p).read_text()); at = lambda r: ROOT / r.replace('res://planets/', '')
 不查 = ('水', '光', '波光', '影', '灯火', '落叶', '草', '鸽子', '烟', '飞絮', '热气', '亮缝', '沙')
 def 圈(r):
     q = [(dx, -r) for dx in range(-r, r + 1)] + [(r, dy) for dy in range(-r + 1, r + 1)] + [(dx, r) for dx in range(r - 1, -r - 1, -1)] + [(-r, dy) for dy in range(r - 1, -r, -1)]

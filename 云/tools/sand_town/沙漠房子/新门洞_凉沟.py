@@ -1,8 +1,8 @@
 """凉沟两个敞着的门洞重画：葱家（洞里平黑）、姥姥家（草帘一根根短直条）。画在崖那张大图上，只换洞里那一块。
-出 待审/新门/<名>/门洞.png（56×64，只有改过的格子不透明）和 位置.json：左上角在 凉沟/<块>/6_后排.png 和 cloud_steam 的 areas/<块>/main.png 上的坐标，两张同一个位置"""
+出 待审/新门/<名>/门洞.png（56×64，只有改过的格子不透明）和 位置.json：左上角在 凉沟/<块>/6_后排.png 和 云/planets 的 areas/<块>/main.png 上的坐标，两张同一个位置"""
 import sys,json; from pathlib import Path
 H=Path(__file__).resolve().parent; sys.path.insert(0,str(H)); from 新门 import *
-C=H.parents[3]/'cloud_steam/art/newlook/areas'; 草_=众门.草
+C=H.parents[3]/'云/planets/art/newlook/areas'; 草_=众门.草
 def 开(块,at): return np.array(Image.open(C/块/'main.png').convert('RGBA').crop((*at,at[0]+68,at[1]+76)))
 def 洞格(a,x0,x1,y0,y1): lum=a[...,:3].astype(int).sum(-1); m=np.zeros(a.shape[:2],bool); m[y0:y1,x0:x1]=(lum[y0:y1,x0:x1]<62); m[m.sum(1)<14]=False; return m
 def 葱家():

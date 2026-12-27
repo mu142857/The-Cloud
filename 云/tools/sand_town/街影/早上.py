@@ -1,8 +1,8 @@
-"""早上才生的灶火、刚起的直烟柱。在 cloud_steam 下跑 python3 -B ../云/tools/sand_town/街影/早上.py
+"""早上才生的灶火、刚起的直烟柱。在 云/planets 下跑 python3 -B ../tools/sand_town/街影/早上.py
 出 云/art/sand_town/街影/早上/ 的图和 件.json（每件：图、左上角镇坐标、几格、几毫秒、加亮吗、哪一层）。scripts/morning.gd 画，拼图看 tools/town_map.py --时段 morning。
 烙饼那堆火是 早饭火.py 画的，这儿只登记。加一处就在最底下添一行，管口、灶口的坐标从放大图上数。"""
 import json, math, shutil, numpy as np; from PIL import Image
-D='../云/art/sand_town/街影/早上/'; 件=[]
+D='../art/sand_town/街影/早上/'; 件=[]
 def 登(图,在,格,层,加=False,毫秒=100,房=None): 件.append({"图":图,"在":在,"格":格,"毫秒":毫秒,"层":层,"加":加,**({"房":房} if 房 else {})})
 def 存(名,帧): Image.fromarray(np.hstack(帧).astype(np.uint8)).save(D+名+'.png')
 def 烟(名,口,高,种,浓=1.0,N=24,W=19,层="后",房=None):
@@ -55,6 +55,6 @@ def 窗(名,框,N=12,栅=(),层="后",房=None):
 # 四、晾棚：墙上伸出来的那截管子冒烟，带栅栏的那扇窗亮
 烟('烟_晾棚',(904,320),46,37,层='墙',房='sand_huaishu/yan'); 窗('窗_晾棚',(976,360,996,373),栅=(7,13),层='墙',房='sand_huaishu/yan')
 灶('灶_瓦匠家',(955,398),(951,390,959,399),14,层='屋里',苗=.72)                                    # 屋里那只小泥灶的火，灶身是 瓦匠家的灶.py 画进「室内」的
-for n in ('早饭火','早饭火_光'): shutil.copy(f'../云/art/sand_town/街影/早饭火/{n}.png',D+n+'.png')
+for n in ('早饭火','早饭火_光'): shutil.copy(f'../art/sand_town/街影/早饭火/{n}.png',D+n+'.png')
 登('早饭火',[1571-18,397+1-46],12,"人",房='sand_yaopo/pu'); 登('早饭火_光',[1571-52,397+5-64],12,"人上",True,房='sand_yaopo/pu')      # 她进通铺，火和吃饭的人一起跟着前墙淡
 json.dump(件,open(D+'件.json','w'),ensure_ascii=False,indent=1)

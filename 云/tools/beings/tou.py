@@ -1,7 +1,7 @@
 """三处偷要的三个人（12-25）：尺叔（卖布的）、顶姐（顶罐子的）、脆哥（卖菜的）。一帧 80×68，脚底 (36,63)，朝右，100 毫秒一格。
   python3 -B tou.py 看 图.png 名字      一个人的每一格排开
   python3 -B tou.py 出                  查一遍，写到 art/characters/_新设计/正式/三处偷/
-玩法怎么用这些动作：cloud_steam/scripts/pickings.gd、data/pickings.json。
+玩法怎么用这些动作：云/planets/scripts/pickings.gd、data/pickings.json。
 尺叔举着的布是单独一层：不跟着人压暗，颜色收在灰白里，不然 pickings_cloth.gdshader 认不出布，影子映不上去。"""
 from formal import *
 import formal
@@ -1261,7 +1261,7 @@ CONGA = {'idle': dict(frames=CHOLD, loop=True, note='拽着绳往后坠。桥一
          'refuse': dict(frames=[32, 33, 34, 33, 34, 35, 36, 37, 37, 38, 37, 38, 37, 37, 39, 32, 0], loop=False, note='不肯放：一只手死攥着绳，脸左右甩，反手往身后的对岸指两下，再抓回去'), 'peek': dict(frames=[40, 41, 41, 41, 42, 41, 41, 41, 43, 43, 40, 0], loop=False, note='探头往身后看绳上的结：直起来，伸长了瞅，眨眼，点头'),
          'stool': dict(frames=[28]*10+[29]+[28]*6+[30]*6+[31, 31]+[30]*5+[29]+[30]*4+[31]*2+[28]*3, loop=True, note='桥放下以后，坐在小凳上看一眼桥，低头歇着')}
 ROPE_AT = {**{k: '平时1' for k in (0, 1, 7, *range(32, 44))}, 2: '平时2', 3: '平时2', 4: '平时3', 5: '平时3', 6: '平时4', 8: '看见灯掉头', 9: '看见灯掉头', 10: '看见灯掉头', 11: '1_手一松', 12: '2_绳往上抽', 13: '2_绳往上抽', 14: '3_疙瘩卡住', 15: '3_疙瘩卡住', 16: '3_疙瘩卡住', 17: '4_绳一抖', 18: '4_绳一抖'}      # 哪一格配哪一拍的绳；没写的都是 5_留下的
-DST3 = OUT+'/正式/三处偷'; PAT = HERE+'/../../../cloud_steam/art/patrol/'
+DST3 = OUT+'/正式/三处偷'; PAT = HERE+'/../../../云/planets/art/patrol/'
 NAME = {'cong': ('sand_cong', '葱爷：一颗老葱头，拽着老吊桥的绳子。脚底对镇坐标 (7861, -2429)，每一格都一样，走动画在格子里头了', CONGA), 'shen': ('sand_roper', '绳姨：井口放绳子的，一只獾，斜挎一盘绳。不抓人', {
     'walk': dict(frames=list(range(16, 26)), loop=True, note='每帧往前 1.6 像素'), 'shake': dict(frames=[26, 26, 27, 28, 29, 28, 29, 30, 30, 26, 26], loop=False, note='走几步停下来，扯出一截绳子抖两下'),
     'run': dict(frames=list(range(31, 37)), loop=True, note='底下拽绳，跑回井口。每帧往前 4.6 像素'), 'turn': dict(frames=[37, 37, 38, 39], loop=False, note='先低头再转身。最后一帧已经朝左：放完再翻面'),

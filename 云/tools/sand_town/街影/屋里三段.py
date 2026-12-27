@@ -1,5 +1,5 @@
 """能进的屋子早上、中午、傍晚各一张，照 scripts/sun_room.gdshader 算，加上屋里的灯（morning.gd 那份 件.json）。凉沟四间照 lianggou.gd：白天图乘「凉沟」、傍晚换图。没有人、没有散着的小东西。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/街影/屋里三段.py 出.png [屋名…] [--新 夹]     --新 夹：夹里有 块_栋.png 就用它当室内
+在 云/planets 下：python3 -B ../tools/sand_town/街影/屋里三段.py 出.png [屋名…] [--新 夹]     --新 夹：夹里有 块_栋.png 就用它当室内
 也能 import：屋(名, 段, 室内=None) → RGB 数组"""
 import sys, json; from pathlib import Path; sys.dont_write_bytecode = True; sys.path.insert(0, 'tools')
 import numpy as np; from PIL import Image, ImageDraw, ImageFont

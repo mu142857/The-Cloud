@@ -1,4 +1,4 @@
-"""她站在外面时天光从一段走到下一段：从头到尾八格，逐像素算每一块走到几成。不开 Godot。在 cloud_steam 下 python3 -B 换段.py 名字 镜头x 镜头y 从 到 她站的x [新|旧] → 云/art/sand_town/换时段/名字_从_到[_旧].png 和 .npz（给 换段看.py）
+"""她站在外面时天光从一段走到下一段：从头到尾八格，逐像素算每一块走到几成。不开 Godot。在 云/planets 下 python3 -B 换段.py 名字 镜头x 镜头y 从 到 她站的x [新|旧] → 云/art/sand_town/换时段/名字_从_到[_旧].png 和 .npz（给 换段看.py）
 天光整个照 K = 三次缓动(走了几成时间)（air.gd、sun.gd）。旧 = 改之前：街影、炉火照时间匀着走，早上的灶火亮光、直烟到走完也不退。摊子、人是走完了又出了镜头才换，所以八格里都是头一段的"""
 import sys, json, types; from pathlib import Path; import numpy as np; from PIL import Image
 sys.path[:0] = [str(Path(__file__).parent), 'tools']; import 人影 as Y
@@ -38,5 +38,5 @@ def 一格(源, x, y, 从, 到, t, 新, 她):
     o = Y.画(o, (x, y), '_换', [('主角', 她, 1, 'idle')], True); Y.M.边 = 旧边; return np.clip(o, 0, 255).astype(np.uint8)
 if __name__ == '__main__':
     名, x, y, 从, 到, 她 = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], sys.argv[5], int(sys.argv[6]); 新 = '旧' not in sys.argv[7:]; 夹 = sys.argv[-1]
-    源 = 开(x, y); F = np.stack([一格(源, x, y, 从, 到, i / 7, 新, 她) for i in range(8)]); 出 = Path('../云/art/sand_town/换时段'); 尾 = f'{名}_{从}_{到}' + ('' if 新 else '_旧'); np.savez_compressed(Path(夹) / f'{尾}.npz', F=F)
+    源 = 开(x, y); F = np.stack([一格(源, x, y, 从, 到, i / 7, 新, 她) for i in range(8)]); 出 = Path('../art/sand_town/换时段'); 尾 = f'{名}_{从}_{到}' + ('' if 新 else '_旧'); np.savez_compressed(Path(夹) / f'{尾}.npz', F=F)
     W = Image.new('RGB', (4 * 484 - 4, 2 * 274 - 4), (12, 8, 8)); [W.paste(Image.fromarray(f), (i % 4 * 484, i // 4 * 274)) for i, f in enumerate(F)]; W.save(出 / f'{尾}.png')

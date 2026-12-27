@@ -2,7 +2,7 @@
 颜色直接画成最后看见的（叠上去的这张 dusk 写 [1, 1, 1]，底下那张的 dusk 不动，早上还要用），中午那张不动，傍晚按几成叠上去。
 python3 -B 土坑傍晚.py   → art/sand_town/傍晚走一遍/后二_晚.png、后一_晚.png、坑底_晚.png 和 土坑.json（接进 sand_jing.json 的 wide 用）"""
 import json; import numpy as np; from pathlib import Path; from PIL import Image; from scipy.ndimage import gaussian_filter as G, zoom, label, binary_closing
-根 = Path(__file__).resolve().parents[4]; 坡 = 根 / 'cloud_steam/art/jing/新/坡'; O = 根 / '云/art/sand_town/傍晚走一遍'
+根 = Path(__file__).resolve().parents[4]; 坡 = 根 / '云/planets/art/jing/新/坡'; O = 根 / '云/art/sand_town/傍晚走一遍'
 阶 = np.array([0, .12, .26, .40, .54, .66, .78, .90, 1.])
 后一色 = np.array([(30, 11, 13), (44, 16, 18), (62, 24, 25), (82, 34, 32), (106, 48, 40), (146, 72, 48), (192, 104, 58), (232, 152, 82), (250, 192, 118)], float)
 后二色 = np.array([(58, 23, 26), (74, 31, 33), (93, 41, 39), (114, 53, 46), (136, 67, 53), (166, 88, 62), (204, 118, 70), (236, 160, 90), (250, 196, 124)], float)
@@ -59,12 +59,12 @@ def 后一():
     return 收(a, 上色(np.clip(s, 0, 1), 后一色, 43), .5, 外 | 里)
 def 坑底():
     """土坑后墙（sand_tukeng/cliff）：太阳照不进去。上沿还有一点暖，往下转成李子色，坑底最暗。左边老窑的屋子有灯，不动。画的是乘傍晚颜色之前的"""
-    a = np.array(Image.open(根 / 'cloud_steam/art/newlook/areas/sand_tukeng/cliff.png').convert('RGBA')); h, w = a.shape[:2]; Y, X = np.mgrid[:h, :w]; c = a[..., :3].astype(float); g = (c @ [.3, .59, .11])[..., None]
+    a = np.array(Image.open(根 / '云/planets/art/newlook/areas/sand_tukeng/cliff.png').convert('RGBA')); h, w = a.shape[:2]; Y, X = np.mgrid[:h, :w]; c = a[..., :3].astype(float); g = (c @ [.3, .59, .11])[..., None]
     左 = np.interp(np.arange(h), [170, 172, 270, 276, 300, 398, 420, 470, 510, 560], [12, 14, 68, 134, 140, 200, 250, 280, 308, 320])[:, None]; 坑 = (a[..., 3] > 0) & (X >= 左) & (Y >= 176)
     d = np.clip((Y - 176) / 300 + .035 * 噪(h, w, 3, 26, 51) + .02 * 噪(h, w, 2, 8, 52), 0, 1); d = np.floor(d * 12) / 12; k = np.interp(d, [0, .08, .25, .55, 1], [.92, .78, .66, .54, .44])[..., None]; 紫 = np.interp(d, [0, .1, .4], [0, .40, .78])[..., None]
     o = np.zeros_like(a); 李 = g * [1.50, .72, .76]; o[..., :3] = np.clip((c * (1 - 紫) + 李 * 紫) * k, 0, 255).round(); o[..., 3] = 坑 * 255; o[~坑] = 0; return o
 if __name__ == '__main__':
     for n, f in (('后二', 后二), ('后一', 后一), ('坑底', 坑底)): Image.fromarray(f()).save(O / f'{n}_晚.png')
-    W = {w['pic'].split('/jing/')[1]: w for w in json.loads((根 / 'cloud_steam/data/maps/sand_jing.json').read_text())['wide']}      # 要加进 wide 的三条：[跟在哪张后面, 整条]
-    单 = [[n, {**W[f'新/坡/{n}.png'], 'layer': f'{n}_晚', 'pic': f'res://art/jing/新/晚/坡_{n}.png', 'dusk': [1, 1, 1], 'eve': True}] for n in ('后二', '后一')] + [['后一', {'layer': '坑底_晚', 'pic': 'res://art/jing/新/晚/坡_坑底.png', 'at': [3100, 220], 'size': [940, 560], 'over': ['cliff', 1], 'look': 'new', 'eve': True}]]
+    W = {w['pic'].split('/jing/')[1]: w for w in json.loads((根 / '云/planets/data/maps/sand_jing.json').read_text())['wide']}      # 要加进 wide 的三条：[跟在哪张后面, 整条]
+    单 = [[n, {**W[f'新/坡/{n}.png'], 'layer': f'{n}_晚', 'pic': f'res://planets/art/jing/新/晚/坡_{n}.png', 'dusk': [1, 1, 1], 'eve': True}] for n in ('后二', '后一')] + [['后一', {'layer': '坑底_晚', 'pic': 'res://planets/art/jing/新/晚/坡_坑底.png', 'at': [3100, 220], 'size': [940, 560], 'over': ['cliff', 1], 'look': 'new', 'eve': True}]]
     (O / '土坑.json').write_text(json.dumps(单, ensure_ascii=False, indent=1))

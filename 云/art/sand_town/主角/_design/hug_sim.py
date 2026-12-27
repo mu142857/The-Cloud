@@ -1,4 +1,4 @@
-"""火盆边上的几格：身子和手，80×72 的格子，hero.png 第 14 行（cloud_steam/tools/hero_make.py 装进去）。手套全用现成的。
+"""火盆边上的几格：身子和手，80×72 的格子，hero.png 第 14 行（云/planets/tools/hero_make.py 装进去）。手套全用现成的。
 0 眼睛睁圆 1 低头看着火 2 伸手接回来 3 抱紧，闭着眼 4 抱着，斜眼看火
 5～7 是 2～4 盖在东西前头的手和小臂。东西夹在中间，位置在 HUG
 python3 -B hug_sim.py 图.png 东西.png"""

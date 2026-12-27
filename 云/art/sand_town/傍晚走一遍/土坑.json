@@ -3,7 +3,7 @@
   "后二",
   {
    "layer": "后二_晚",
-   "pic": "res://art/jing/新/晚/坡_后二.png",
+   "pic": "res://planets/art/jing/新/晚/坡_后二.png",
    "at": [
     2565,
     115
@@ -33,7 +33,7 @@
   "后一",
   {
    "layer": "后一_晚",
-   "pic": "res://art/jing/新/晚/坡_后一.png",
+   "pic": "res://planets/art/jing/新/晚/坡_后一.png",
    "at": [
     2480,
     172
@@ -63,7 +63,7 @@
   "后一",
   {
    "layer": "坑底_晚",
-   "pic": "res://art/jing/新/晚/坡_坑底.png",
+   "pic": "res://planets/art/jing/新/晚/坡_坑底.png",
    "at": [
     3100,
     220

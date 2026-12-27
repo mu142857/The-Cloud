@@ -1,7 +1,7 @@
 {
  "_": "第三天以后每天多一点（第 2 轮）。稿子 ../第三天以后_每天多一点.md，核 每天多一点_核.py。攒着、new、goods、finds、doors 都照着抄进游戏",
  "攒着": {
-  "_": "抄进 cloud_steam/data/day.json。[从第几天起, 先做过什么]。到了那天早上立起来，以后一直在",
+  "_": "抄进 云/planets/data/day.json。[从第几天起, 先做过什么]。到了那天早上立起来，以后一直在",
   "door_gang": [3, "gang_bell_given"],
   "tunnel_folk": [4, "old_tunnel"],
   "bridge_folk": [5, "top_bridge"], "door_tao": [5, "tao_told"],

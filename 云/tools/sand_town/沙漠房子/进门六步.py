@@ -35,7 +35,7 @@ if '--墙根' in A:
         for r in (Path('.'),S.R): S._pics[str(r/f'art/newlook/areas/{q.parts[-3]}/houses/{q.parts[-2]}/前墙.png')]=im
 布影=None
 if '--改' in A:      # 这一轮改的：压暗片换成改好的那份；布庄白布的影子跟着布，不画死在墙上
-    S.G.program('res://scripts/indoor.gdshader'); S.G.PROG['res://scripts/indoor.gdshader']=S.G.program(str(HH/'进门六步_改/indoor.gdshader'))
+    S.G.program('res://planets/scripts/indoor.gdshader'); S.G.PROG['res://planets/scripts/indoor.gdshader']=S.G.program(str(HH/'进门六步_改/indoor.gdshader'))
     布影=np.array(Image.open(成.parent/'待审/吊着的洞/单出/bu_白布影.png')); q=np.array(Image.open(成.parent/'待审/吊着的洞/补好/bu_前墙.png')); g=np.array(S.pic(S.R/'art/newlook/areas/sand_ji_s2/houses/bu/前墙.png').convert('RGBA')); m=布影[...,3]>0; g[m]=q[m]
     for r in (Path('.'),S.R): S._pics[str(r/'art/newlook/areas/sand_ji_s2/houses/bu/前墙.png')]=Image.fromarray(g)
 if '--新门' in A:      # 待审/新门 里重画的八扇，贴进门扇大图里同一格

@@ -1,4 +1,4 @@
-"""凉沟的灯该亮才亮：每盏灯写上天黑到几成点（「点」），葱家、姐妹家、姥姥家的屋里和小东西各多一张「没点灯」的画。在 cloud_steam 下 python3 -B ../云/tools/sand_town/街影/凉沟灯.py [写到哪个夹]
+"""凉沟的灯该亮才亮：每盏灯写上天黑到几成点（「点」），葱家、姐妹家、姥姥家的屋里和小东西各多一张「没点灯」的画。在 云/planets 下 python3 -B ../tools/sand_town/街影/凉沟灯.py [写到哪个夹]
 不写夹 = 直接改 data/maps/sand_lg_dusk.json、往 art/newlook/lianggou_dusk/ 里加图；写了就在那个夹里照同样的路径放一份。lianggou_dusk.py 之后都要跑，换过这三家的屋里也要。跑几遍都一样。
 没点灯那张 = 白天的画乘窗外下午的颜色，平均亮度配到和傍晚那张一样，所以灯点不点，屋里一样亮。lianggou.gd 的 _lit() 照着叠"""
 import json, sys; from pathlib import Path; import numpy as np; from PIL import Image

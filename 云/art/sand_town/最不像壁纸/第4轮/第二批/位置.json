@@ -26,7 +26,7 @@
     "start": 0,
     "cells": 16,
     "layer": "淘家窗光",
-    "pic": "res://art/jing/新/壁纸/淘家窗光.png",
+    "pic": "res://planets/art/jing/新/壁纸/淘家窗光.png",
     "at": [
      2624,
      -1269
@@ -74,7 +74,7 @@
     "start": 0,
     "cells": 16,
     "layer": "淘家窗水光",
-    "pic": "res://art/jing/新/壁纸/淘家窗水光.png",
+    "pic": "res://planets/art/jing/新/壁纸/淘家窗水光.png",
     "at": [
      2690,
      -1129
@@ -121,7 +121,7 @@
     "start": 0,
     "cells": 16,
     "layer": "采石灯_光",
-    "pic": "res://art/jing/新/壁纸/采石灯_光.png",
+    "pic": "res://planets/art/jing/新/壁纸/采石灯_光.png",
     "at": [
      1166,
      -1327
@@ -168,7 +168,7 @@
     "start": 0,
     "cells": 16,
     "layer": "采石灯",
-    "pic": "res://art/jing/新/壁纸/采石灯.png",
+    "pic": "res://planets/art/jing/新/壁纸/采石灯.png",
     "at": [
      1249,
      -1263
@@ -187,7 +187,7 @@
    "跟在": "棚架_小板车",
    "条": {
     "layer": "大篷车",
-    "pic": "res://art/jing/新/壁纸/大篷车.png",
+    "pic": "res://planets/art/jing/新/壁纸/大篷车.png",
     "at": [
      10496,
      264
@@ -207,7 +207,7 @@
    "跟在": "坑",
    "条": {
     "layer": "灯龛_灭",
-    "pic": "res://art/jing/新/壁纸/灯龛_灭.png",
+    "pic": "res://planets/art/jing/新/壁纸/灯龛_灭.png",
     "at": [
      1327,
      -1209
@@ -227,7 +227,7 @@
  "换图": [
   {
    "图": "草垛.png",
-   "换掉": "cloud_steam/art/jing/新/集/草垛.png"
+   "换掉": "云/planets/art/jing/新/集/草垛.png"
   },
   {
    "图": "淘渠人家_前墙_源.png",
@@ -239,12 +239,12 @@
   },
   {
    "图": "淘渠人家_前墙.png",
-   "换掉": "cloud_steam/art/newlook/areas/sand_qu_x2/houses/tao/前墙.png",
+   "换掉": "云/planets/art/newlook/areas/sand_qu_x2/houses/tao/前墙.png",
    "说": "游戏里那张。以后重出房子就用上面两张源图重出，别用这张"
   },
   {
    "图": "换图/水_x1_1.png",
-   "换掉": "cloud_steam/art/jing/新/渠/水_x1_1.png",
+   "换掉": "云/planets/art/jing/新/渠/水_x1_1.png",
    "说": "只去掉小灯龛那几道碎光（x 276～330），八格都去；照 md5 f34b536664c9d1e7ee0418f719d32dbe 那张改的，要是又换过就重跑 第四轮_补.py 灯龛"
   }
  ],
@@ -260,7 +260,7 @@
  ],
  "改数": [
   {
-   "文件": "cloud_steam/data/sun/taowa.json",
+   "文件": "云/planets/data/sun/taowa.json",
    "哪儿": "屋 → sand_qu_x2/tao → 亮窗 第二个",
    "从": [
     205.7,
@@ -288,13 +288,13 @@
    ]
   },
   {
-   "文件": "cloud_steam/data/sun/taowa.json",
+   "文件": "云/planets/data/sun/taowa.json",
    "哪儿": "灯 里 [1346,-1171,45,0.85]、油灯 里 [1346,-1172,52,0.85]",
    "从": "有",
    "到": "去掉"
   },
   {
-   "文件": "cloud_steam/data/sun.json",
+   "文件": "云/planets/data/sun.json",
    "哪儿": "火苗 里 \"1346,-1172\"",
    "从": "有",
    "到": "去掉"

@@ -20,7 +20,7 @@ def 摆(G):
     f = 夹 / '位置.json'
     if not f.exists(): return
     J = json.loads(f.read_text()); G['front'][:] = [q for q in G['front'] if q['n'] not in J.get('撤', [])]
-    for q in J['件']: G['front'].append(dict(q, pic='res://../云/art/sand_town/凉沟/前景新/' + q['图']))
+    for q in J['件']: G['front'].append(dict(q, pic='res://planets/../art/sand_town/凉沟/前景新/' + q['图']))
 人形 = None
 def 量(p, 晚=False, 新=True):
     a = np.array(拍(*p, 晚=晚, 模='只', 新=新)); m = a[..., 3] > 127; n = int(m.sum()); 全, 无 = (np.array(拍(*p, 晚=晚, 模=t, 新=新)).astype(int) for t in ('无', '无')); 净 = np.array(拍(*p, 晚=晚, 模='无', 新=新, 净=True)).astype(int); 人 = (无 != 净).any(-1)

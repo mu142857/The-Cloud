@@ -1,5 +1,5 @@
 """东崖风筝：按住放线、松手。和 副本_难处改三处/nook.gd 一套算法，数从脚本里读。底图是拼好的一屏（没有人）。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/每样东西谁要/风筝动图.py 底图.png nook.gd 出.gif 出静图.png"""
+在 云/planets 下：python3 -B ../tools/sand_town/每样东西谁要/风筝动图.py 底图.png nook.gd 出.gif 出静图.png"""
 import json, math, re, sys
 from pathlib import Path
 from PIL import Image

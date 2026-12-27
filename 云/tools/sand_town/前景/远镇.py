@@ -100,6 +100,6 @@ def 画():
     样(172, 平 + 47, 停车, (178, 110, 86)); 样(158, 平 + 50, 卧牛, 牛); 样(188, 平 + 54, 篷, (206, 146, 112)); 样(176, 平 + 58, 卧牛, 牛); 样(203, 平 + 59, 停车, (186, 128, 92))
     return a
 if __name__ == '__main__':
-    画(); Image.fromarray(a).save(OUT.parents[2] / '傍晚走一遍/远镇.png'); cx, cy, sx, sy = 顶; q = dict(name='远镇', pic='res://art/jing/远新/远镇.png', speed=[.25, .06], at=[round(sx + (cx + 2060) * .25), round(sy + (cy - 181) * .06)], size=[W, H], **{'from': 4940}); 件 = []
-    for i, (o, (x, y), w, h) in enumerate(烟们): Image.fromarray(o).save(OUT / f'远镇_烟{i + 1}.png'); 件.append(dict(layer='远镇', pic=f'res://art/jing/远新/远镇_烟{i + 1}.png', w=w, h=h, cells=16, ms=150, start=i * 5, flip=False, at=[q['at'][0] + x, q['at'][1] + y]))
+    画(); Image.fromarray(a).save(OUT.parents[2] / '傍晚走一遍/远镇.png'); cx, cy, sx, sy = 顶; q = dict(name='远镇', pic='res://planets/art/jing/远新/远镇.png', speed=[.25, .06], at=[round(sx + (cx + 2060) * .25), round(sy + (cy - 181) * .06)], size=[W, H], **{'from': 4940}); 件 = []
+    for i, (o, (x, y), w, h) in enumerate(烟们): Image.fromarray(o).save(OUT / f'远镇_烟{i + 1}.png'); 件.append(dict(layer='远镇', pic=f'res://planets/art/jing/远新/远镇_烟{i + 1}.png', w=w, h=h, cells=16, ms=150, start=i * 5, flip=False, at=[q['at'][0] + x, q['at'][1] + y]))
     (OUT / '远镇.json').write_text(json.dumps(dict(layer=q, things=件), ensure_ascii=False, indent=1)); print(q, 件)

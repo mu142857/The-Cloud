@@ -54,7 +54,7 @@ def 条(名, 框, 拍们, ms):
     for i, f in enumerate(拍们):
         f(); d = (np.abs(谷.画 - 旧画).max(2) > 1e-9) | (谷.M != 旧M); assert not (d & ~((X >= x0) & (X < x1) & (Y >= y0) & (Y < y1))).any(), (名, i, '画出框了')
         g = np.zeros((h, w, 4), np.uint8); g[..., :3] = np.asarray(lab2rgb(谷.画.reshape(-1, 3))).reshape(h, w, 3); g[..., 3] = d * 255; g[~d] = 0; o[:, i * (x1 - x0):(i + 1) * (x1 - x0)] = g[c]; 谷.画[:] = 旧画; 谷.M[:] = 旧M
-    return Image.fromarray(o), dict(layer='谷中', pic=f'res://art/jing/远新/{名}.png', w=x1 - x0, h=y1 - y0, cells=len(拍们), ms=ms, start=0, flip=False, at=[1802 + x0, 54 + y0])
+    return Image.fromarray(o), dict(layer='谷中', pic=f'res://planets/art/jing/远新/{名}.png', w=x1 - x0, h=y1 - y0, cells=len(拍们), ms=ms, start=0, flip=False, at=[1802 + x0, 54 + y0])
 def 动的():
     """要先跑过 全()"""
     出 = {}
@@ -66,4 +66,4 @@ def 图():
 if __name__ == '__main__':
     D = 云 / 'art/sand_town/远景层次'; 图().save(D / '谷中.png', optimize=True); 件 = []
     for n, (im, q) in 动的().items(): im.save(D / f'{n}.png', optimize=True); 件.append(q)
-    (D / '谷中.json').write_text(json.dumps(dict(layer=dict(name='谷中', pic='res://art/jing/远新/谷中.png', speed=[.25, .06], at=[1802 + X0, 54 + Y0], size=[w, h], **{'from': 4940}), things=件), ensure_ascii=False, indent=1))
+    (D / '谷中.json').write_text(json.dumps(dict(layer=dict(name='谷中', pic='res://planets/art/jing/远新/谷中.png', speed=[.25, .06], at=[1802 + X0, 54 + Y0], size=[w, h], **{'from': 4940}), things=件), ensure_ascii=False, indent=1))

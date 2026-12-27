@@ -1,7 +1,7 @@
 [
  {
   "layer": "借光_晚",
-  "pic": "res://art/jing/新/晚/借光_涵洞.png",
+  "pic": "res://planets/art/jing/新/晚/借光_涵洞.png",
   "at": [
    3970,
    -1061
@@ -21,7 +21,7 @@
  },
  {
   "layer": "借光_晚",
-  "pic": "res://art/jing/新/晚/借光_石料.png",
+  "pic": "res://planets/art/jing/新/晚/借光_石料.png",
   "at": [
    1093,
    -1310

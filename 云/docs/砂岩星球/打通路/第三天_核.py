@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""第三天换了地方的人站得住吗：python3 -B 打通路/第三天_核.py [出图.png]。不开 Godot，只读 cloud_steam。数在 第三天.json。
+"""第三天换了地方的人站得住吗：python3 -B 打通路/第三天_核.py [出图.png]。不开 Godot，只读 云/planets。数在 第三天.json。
 查：脚底下有没有路（差 6 像素以内；来回走的两头跟着坡，放宽到 26）；和同一段别的人横着叠不叠；原来那一条找不找得到；图里有没有那个动作。
-出图：背景借 cloud_steam/tools/town_map.py，每人一格，屋里的是进了屋的样子。"""
+出图：背景借 云/planets/tools/town_map.py，每人一格，屋里的是进了屋的样子。"""
 import json, sys
 from pathlib import Path
 H = Path(__file__).resolve().parent; sys.path.insert(0, str(H)); OUT = sys.argv[1] if len(sys.argv) > 1 else ""; sys.argv = ["第三天_核.py"]

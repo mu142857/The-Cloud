@@ -1,4 +1,4 @@
-"""西街布摊前头那条红船（补船_动）往西挪，让开量布的尺叔。人站在偷布的地方（7290）、镜头照 law.gd 开口时那样滑到两人中间，拼早中晚，上旧下新。只读 cloud_steam。
+"""西街布摊前头那条红船（补船_动）往西挪，让开量布的尺叔。人站在偷布的地方（7290）、镜头照 law.gd 开口时那样滑到两人中间，拼早中晚，上旧下新。只读 云/planets。
   python3 -W ignore -B 红船让开.py 图.png [往西几格] [时段 …]"""
 import sys; from pathlib import Path; 令 = sys.argv[1:]; sys.path.insert(0, str(Path(__file__).resolve().parent)); sys.argv = ['x']; import 看镇上 as K; from PIL import Image, ImageDraw
 西 = int(令[1]) if len(令) > 1 else 22; 时 = 令[2:] or ['morning', 'noon', 'evening']

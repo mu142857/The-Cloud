@@ -3,7 +3,7 @@
 import sys,math,heapq,collections
 sys.dont_write_bytecode=True
 import 镇子 as Z
-RUN,CLIMB,LIFT=150,72,130                      # 章鱼跑、爬、吊筐，像素/秒（cloud_steam/scripts/player.gd）
+RUN,CLIMB,LIFT=150,72,130                      # 章鱼跑、爬、吊筐，像素/秒（云/planets/scripts/player.gd）
 def R_(name,ring,w,h,ground,places,roads,**k): return dict(name=name,ring=ring,w=w,h=h,ground=ground,places=places,roads=roads,**k)
 # places: id:(名字,x,y)    roads: (a,b,怎么走,种类,中间的折点)   种类：走 台阶 梯子 吊筐 桥 洞 单向
 REG={}

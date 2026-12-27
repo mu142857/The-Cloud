@@ -13,7 +13,7 @@ def 上(B, m, l, pal, c=0): lo, hi = {id(陶土): (.20, .82), id(陶): (.19, .83
 def 底图():
     a = np.zeros((560, 2400, 4), np.uint8); s = np.zeros((560, 2400), bool)
     for i in (1, 2):
-        d = CL / f'cloud_steam/art/newlook/areas/sand_qu_x{i}'; k = (i - 1) * 1200; a[:, k:k + 1200] = np.array(Image.open(d / 'cliff.png').convert('RGBA')); s[:, k:k + 1200] = np.array(Image.open(d / 'main.png').convert('RGBA'))[..., 3] > 0
+        d = CL / f'云/planets/art/newlook/areas/sand_qu_x{i}'; k = (i - 1) * 1200; a[:, k:k + 1200] = np.array(Image.open(d / 'cliff.png').convert('RGBA')); s[:, k:k + 1200] = np.array(Image.open(d / 'main.png').convert('RGBA'))[..., 3] > 0
     return a, s
 F = lambda X: np.interp(X, [24, 560, 900, 1200, 1360, 1960], [842, 838, 834, 831, 830, 820])      # 石沿的上沿
 灯 = (700, 787)

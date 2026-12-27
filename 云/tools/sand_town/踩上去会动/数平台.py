@@ -3,7 +3,7 @@
 一段路分两头，连着的几段（同一高、头碰头）合成一样东西。每一列上下差 7 格以内有会动的才算，一样东西一半以上的列会动就算会动。"""
 import json, sys; sys.dont_write_bytecode = True
 from pathlib import Path
-H = Path(__file__).resolve(); 云 = H.parents[3]; R = 云.parent / 'cloud_steam'; sys.path.insert(0, str(R / 'tools')); import fresh
+H = Path(__file__).resolve(); 云 = H.parents[3]; R = 云.parent / '云/planets'; sys.path.insert(0, str(R / 'tools')); import fresh
 装 = '装' in sys.argv; AT = {b['id']: b['at'] for b in fresh.blocks(True)}; 会 = []
 def 线高(q, x):
     for a, b in zip(q, q[1:]):

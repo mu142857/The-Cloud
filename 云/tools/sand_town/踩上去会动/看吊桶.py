@@ -1,7 +1,7 @@
 """缸婆家的吊桶，看样子：后头是真的那一屏（tools/town_map.py 出的，把桶抹掉），她从屋顶上走过去，头碰着桶。python3 -B 看吊桶.py 出哪儿"""
 import sys; sys.dont_write_bytecode = True
 from pathlib import Path
-R = Path(__file__).resolve().parents[4] / 'cloud_steam'; sys.path[:0] = [str(Path(__file__).resolve().parent), str(R / 'tools')]
+R = Path(__file__).resolve().parents[4] / '云/planets'; sys.path[:0] = [str(Path(__file__).resolve().parent), str(R / 'tools')]
 import os, runpy, tempfile, numpy as np; from PIL import Image
 import hang_sim as H; from 件具 import 读, 剪, 图集, ART_
 X, Y = -60, 130; 框 = (73, 191, 89, 292); 出 = Path(sys.argv[1]).resolve(); 出.mkdir(parents=True, exist_ok=True)

@@ -5,7 +5,7 @@
 python3 -W ignore -B 大墙.py  → 云/art/sand_town/整条街/大墙_第2版/（第 1 版的图在 大墙/，不动）。在项目根跑"""
 import sys, math, json; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path[:0] = [str(H.parent / '前景')]
 import numpy as np; from PIL import Image; from scipy import ndimage; import 笔, 重画 as 重; from 笔 import F, HX, ramp, 绳, 木, 黑洞
-根 = H.parents[3]; 出 = 根 / '云/art/sand_town/整条街/大墙_第2版'; 区 = 根 / 'cloud_steam/art/newlook/areas'
+根 = H.parents[3]; 出 = 根 / '云/art/sand_town/整条街/大墙_第2版'; 区 = 根 / '云/planets/art/newlook/areas'
 管 = ramp(.052, .098, 24, 46, .18, .52); 管旧 = ramp(.044, .080, 30, 52, .17, .49); 白碱 = ramp(.034, .044, 46, 64, .32, .56); 墙石 = ramp(.042, .070, 30, 54, .16, .44); 胎色 = ramp(.044, .078, 38, 58, .26, .60); 石窝色 = ramp(.044, .066, 42, 62, .17, .45); 暗里 = ramp(.028, .034, 20, 26, .11, .15); 蕨 = ramp(.034, .080, 88, 122, .16, .46); 罐泥 = ramp(.048, .098, 26, 46, .14, .46); 罐灰 = ramp(.038, .070, 26, 48, .14, .45)
 笔.MATS += [管, 管旧, 白碱, 墙石, 石窝色, 胎色, 暗里, 蕨, 罐泥, 罐灰]; 笔.EDGE['墙'] = HX('#a67a58', '#8c6048', '#774f3c')      # 红别超过 .66，不然傍晚不跟着压暗
 上 = 14; X0, Y0, W_, H_ = 6296, 366 - 上, 176, 214 + 上                      # 墙上这一块在世界里的左上角和大小

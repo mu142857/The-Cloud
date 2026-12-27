@@ -2,53 +2,53 @@
  "_说明": "云/tools/sand_town/land/前景总表.py 出的，别手改。先拿掉，再改，再加。数都是最后的绝对数，套几遍都一样。fade_y 是没放长的，放长归 sand-far 的 jing_make 那段（RISE），要排在这张表后面",
  "拿掉": [
   {
-   "pic": "res://art/jing/前/石柱.png",
+   "pic": "res://planets/art/jing/前/石柱.png",
    "谁": [
     "sand-key 5",
     "sand-land 4"
    ]
   },
   {
-   "pic": "res://art/jing/前/晚/石柱.png",
+   "pic": "res://planets/art/jing/前/晚/石柱.png",
    "谁": [
     "sand-key 5",
     "sand-land 4"
    ]
   },
   {
-   "pic": "res://art/jing/前/鱼篓.png",
+   "pic": "res://planets/art/jing/前/鱼篓.png",
    "谁": [
     "sand-key 5",
     "sand-land 4"
    ]
   },
   {
-   "pic": "res://art/jing/前/晚/鱼篓.png",
+   "pic": "res://planets/art/jing/前/晚/鱼篓.png",
    "谁": [
     "sand-key 5",
     "sand-land 4"
    ]
   },
   {
-   "pic": "res://art/jing/前/沙筛.png",
+   "pic": "res://planets/art/jing/前/沙筛.png",
    "谁": [
     "sand-land 6"
    ]
   },
   {
-   "pic": "res://art/jing/前/晚/沙筛.png",
+   "pic": "res://planets/art/jing/前/晚/沙筛.png",
    "谁": [
     "sand-land 6"
    ]
   },
   {
-   "pic": "res://art/jing/前/根帘_翻_动.png",
+   "pic": "res://planets/art/jing/前/根帘_翻_动.png",
    "谁": [
     "sand-far"
    ]
   },
   {
-   "pic": "res://art/jing/前/晚/根帘_翻_动.png",
+   "pic": "res://planets/art/jing/前/晚/根帘_翻_动.png",
    "谁": [
     "sand-far"
    ]
@@ -56,7 +56,7 @@
  ],
  "改": [
   {
-   "pic": "res://art/jing/前/封口缸.png",
+   "pic": "res://planets/art/jing/前/封口缸.png",
    "谁": [
     "sand-key 5"
    ],
@@ -68,7 +68,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/晚/封口缸.png",
+   "pic": "res://planets/art/jing/前/晚/封口缸.png",
    "谁": [
     "sand-key 5"
    ],
@@ -80,7 +80,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/瓦垛.png",
+   "pic": "res://planets/art/jing/前/瓦垛.png",
    "谁": [
     "sand-key 5"
    ],
@@ -92,7 +92,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/晚/瓦垛.png",
+   "pic": "res://planets/art/jing/前/晚/瓦垛.png",
    "谁": [
     "sand-key 5"
    ],
@@ -104,7 +104,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/翻倒的车_动.png",
+   "pic": "res://planets/art/jing/前/翻倒的车_动.png",
    "谁": [
     "sand-key 5"
    ],
@@ -116,7 +116,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/染线_动.png",
+   "pic": "res://planets/art/jing/前/染线_动.png",
    "谁": [
     "sand-key 5",
     "sand-land 4"
@@ -129,7 +129,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/旧船肋_动.png",
+   "pic": "res://planets/art/jing/前/旧船肋_动.png",
    "谁": [
     "sand-key 6",
     "sand-key 7"
@@ -190,7 +190,7 @@
      "#################################################.",
      "##################################################"
     ],
-    "pic": "res://art/jing/前/旧船肋_动.png",
+    "pic": "res://planets/art/jing/前/旧船肋_动.png",
     "sheet": [
      419,
      360
@@ -290,10 +290,10 @@
      ]
     }
    },
-   "原来的pic": "res://art/jing/前/兽骨.png"
+   "原来的pic": "res://planets/art/jing/前/兽骨.png"
   },
   {
-   "pic": "res://art/jing/前/晚/旧船肋.png",
+   "pic": "res://planets/art/jing/前/晚/旧船肋.png",
    "谁": [
     "sand-key 6",
     "sand-key 7"
@@ -307,13 +307,13 @@
      314,
      71
     ],
-    "pic": "res://art/jing/前/晚/旧船肋.png",
-    "with": "res://art/jing/前/旧船肋_动.png"
+    "pic": "res://planets/art/jing/前/晚/旧船肋.png",
+    "with": "res://planets/art/jing/前/旧船肋_动.png"
    },
-   "原来的pic": "res://art/jing/前/晚/兽骨.png"
+   "原来的pic": "res://planets/art/jing/前/晚/兽骨.png"
   },
   {
-   "pic": "res://art/jing/前/倒罐.png",
+   "pic": "res://planets/art/jing/前/倒罐.png",
    "谁": [
     "sand-key 6",
     "sand-key 7"
@@ -352,7 +352,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/风蚀石.png",
+   "pic": "res://planets/art/jing/前/风蚀石.png",
    "谁": [
     "sand-key 6"
    ],
@@ -368,7 +368,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/晚/风蚀石.png",
+   "pic": "res://planets/art/jing/前/晚/风蚀石.png",
    "谁": [
     "sand-key 6"
    ],
@@ -384,7 +384,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/蒲苇_动.png",
+   "pic": "res://planets/art/jing/前/蒲苇_动.png",
    "谁": [
     "sand-key 6"
    ],
@@ -400,7 +400,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/晚/蒲苇_动.png",
+   "pic": "res://planets/art/jing/前/晚/蒲苇_动.png",
    "谁": [
     "sand-key 6"
    ],
@@ -416,7 +416,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/渔网_动.png",
+   "pic": "res://planets/art/jing/前/渔网_动.png",
    "谁": [
     "sand-key 8"
    ],
@@ -453,7 +453,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/前景_草捆.png",
+   "pic": "res://planets/art/jing/前/前景_草捆.png",
    "谁": [
     "sand-land 5"
    ],
@@ -465,7 +465,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/晚/前景_草捆.png",
+   "pic": "res://planets/art/jing/前/晚/前景_草捆.png",
    "谁": [
     "sand-land 5"
    ],
@@ -477,7 +477,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/碎瓦坯.png",
+   "pic": "res://planets/art/jing/前/碎瓦坯.png",
    "谁": [
     "sand-far"
    ],
@@ -496,7 +496,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/吊钩_动.png",
+   "pic": "res://planets/art/jing/前/吊钩_动.png",
    "谁": [
     "sand-far"
    ],
@@ -509,7 +509,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/管垛.png",
+   "pic": "res://planets/art/jing/前/管垛.png",
    "谁": [
     "sand-far"
    ],
@@ -528,7 +528,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/水位桩_动.png",
+   "pic": "res://planets/art/jing/前/水位桩_动.png",
    "谁": [
     "sand-far"
    ],
@@ -547,7 +547,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/水车.png",
+   "pic": "res://planets/art/jing/前/水车.png",
    "谁": [
     "sand-far"
    ],
@@ -560,7 +560,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/大风筝_动.png",
+   "pic": "res://planets/art/jing/前/大风筝_动.png",
    "谁": [
     "sand-far"
    ],
@@ -573,7 +573,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/晚/大风筝_动.png",
+   "pic": "res://planets/art/jing/前/晚/大风筝_动.png",
    "谁": [
     "sand-far"
    ],
@@ -586,7 +586,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/篷布_动.png",
+   "pic": "res://planets/art/jing/前/篷布_动.png",
    "谁": [
     "sand-far"
    ],
@@ -599,7 +599,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/晚/篷布_动.png",
+   "pic": "res://planets/art/jing/前/晚/篷布_动.png",
    "谁": [
     "sand-far"
    ],
@@ -612,7 +612,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/车轮.png",
+   "pic": "res://planets/art/jing/前/车轮.png",
    "谁": [
     "sand-far"
    ],
@@ -631,7 +631,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/前景_伞_动.png",
+   "pic": "res://planets/art/jing/前/前景_伞_动.png",
    "谁": [
     "sand-far"
    ],
@@ -644,7 +644,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/晚/前景_伞_动.png",
+   "pic": "res://planets/art/jing/前/晚/前景_伞_动.png",
    "谁": [
     "sand-far"
    ],
@@ -657,7 +657,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/货堆.png",
+   "pic": "res://planets/art/jing/前/货堆.png",
    "谁": [
     "sand-far"
    ],
@@ -670,7 +670,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/晚/货堆.png",
+   "pic": "res://planets/art/jing/前/晚/货堆.png",
    "谁": [
     "sand-far"
    ],
@@ -683,7 +683,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/食槽.png",
+   "pic": "res://planets/art/jing/前/食槽.png",
    "谁": [
     "sand-far"
    ],
@@ -696,7 +696,7 @@
    }
   },
   {
-   "pic": "res://art/jing/前/晚/食槽.png",
+   "pic": "res://planets/art/jing/前/晚/食槽.png",
    "谁": [
     "sand-far"
    ],
@@ -711,11 +711,11 @@
  ],
  "加": [
   {
-   "跟在": "res://art/jing/前/瓦垛.png",
+   "跟在": "res://planets/art/jing/前/瓦垛.png",
    "谁": "sand-key 5",
    "条": {
     "layer": "近前",
-    "pic": "res://art/jing/新/壁纸/坯橇.png",
+    "pic": "res://planets/art/jing/新/壁纸/坯橇.png",
     "at": [
      1792,
      312
@@ -773,11 +773,11 @@
    }
   },
   {
-   "跟在": "res://art/jing/前/泥燕窝.png",
+   "跟在": "res://planets/art/jing/前/泥燕窝.png",
    "谁": "sand-key 5",
    "条": {
     "layer": "近前",
-    "pic": "res://art/jing/新/壁纸/旧桅_帆角.png",
+    "pic": "res://planets/art/jing/新/壁纸/旧桅_帆角.png",
     "at": [
      7676,
      616
@@ -826,11 +826,11 @@
    }
   },
   {
-   "跟在": "res://art/jing/新/壁纸/旧桅_帆角.png",
+   "跟在": "res://planets/art/jing/新/壁纸/旧桅_帆角.png",
    "谁": "sand-key 5",
    "条": {
     "layer": "近前",
-    "pic": "res://art/jing/新/壁纸/旧桅.png",
+    "pic": "res://planets/art/jing/新/壁纸/旧桅.png",
     "at": [
      7676,
      616
@@ -881,7 +881,7 @@
    "谁": "sand-land 3",
    "条": {
     "layer": "大墙_水槽",
-    "pic": "res://art/jing/新/大墙/旧陶水槽.png",
+    "pic": "res://planets/art/jing/新/大墙/旧陶水槽.png",
     "at": [
      6296,
      352
@@ -902,7 +902,7 @@
    "谁": "sand-land 3",
    "条": {
     "layer": "大墙_会晃",
-    "pic": "res://art/jing/新/大墙/水槽_会晃.png",
+    "pic": "res://planets/art/jing/新/大墙/水槽_会晃.png",
     "at": [
      6360,
      450
@@ -970,7 +970,7 @@
    "谁": "sand-land 3",
    "条": {
     "layer": "大墙_滴水",
-    "pic": "res://art/jing/新/大墙/水槽_滴水.png",
+    "pic": "res://planets/art/jing/新/大墙/水槽_滴水.png",
     "at": [
      6374,
      440
@@ -1019,7 +1019,7 @@
    "谁": "sand-land 3",
    "条": {
     "layer": "最前",
-    "pic": "res://art/jing/前/翻斗罐_动.png",
+    "pic": "res://planets/art/jing/前/翻斗罐_动.png",
     "over": [
      "最前",
      0
@@ -1129,9 +1129,9 @@
    "谁": "sand-land 3",
    "条": {
     "layer": "最前_晚",
-    "pic": "res://art/jing/前/晚/翻斗罐_动.png",
+    "pic": "res://planets/art/jing/前/晚/翻斗罐_动.png",
     "eve": true,
-    "with": "res://art/jing/前/翻斗罐_动.png",
+    "with": "res://planets/art/jing/前/翻斗罐_动.png",
     "over": [
      "最前",
      1
@@ -1182,7 +1182,7 @@
    "谁": "sand-land 3",
    "条": {
     "layer": "最前",
-    "pic": "res://art/jing/前/匣钵_动.png",
+    "pic": "res://planets/art/jing/前/匣钵_动.png",
     "over": [
      "最前",
      0
@@ -1288,9 +1288,9 @@
    "谁": "sand-land 3",
    "条": {
     "layer": "最前_晚",
-    "pic": "res://art/jing/前/晚/匣钵_动.png",
+    "pic": "res://planets/art/jing/前/晚/匣钵_动.png",
     "eve": true,
-    "with": "res://art/jing/前/匣钵_动.png",
+    "with": "res://planets/art/jing/前/匣钵_动.png",
     "over": [
      "最前",
      1
@@ -1354,11 +1354,11 @@
    }
   },
   {
-   "跟在": "res://art/jing/前/晚/吊板_动.png",
+   "跟在": "res://planets/art/jing/前/晚/吊板_动.png",
    "谁": "sand-land 4",
    "条": {
     "layer": "近前",
-    "pic": "res://art/jing/前/旧渔网_动.png",
+    "pic": "res://planets/art/jing/前/旧渔网_动.png",
     "at": [
      8223,
      610
@@ -1472,13 +1472,13 @@
    }
   },
   {
-   "跟在": "res://art/jing/前/旧渔网_动.png",
+   "跟在": "res://planets/art/jing/前/旧渔网_动.png",
    "谁": "sand-land 4",
    "条": {
     "layer": "近前_晚",
-    "pic": "res://art/jing/前/晚/旧渔网_动.png",
+    "pic": "res://planets/art/jing/前/晚/旧渔网_动.png",
     "eve": true,
-    "with": "res://art/jing/前/旧渔网_动.png",
+    "with": "res://planets/art/jing/前/旧渔网_动.png",
     "at": [
      8223,
      610
@@ -1575,7 +1575,7 @@
     "leave": 1,
     "cells": 7,
     "wind": 0.42,
-    "pic": "res://art/jing/前/椰枣树顶_动.png",
+    "pic": "res://planets/art/jing/前/椰枣树顶_动.png",
     "solid": [
      "..............................................",
      "..............................................",
@@ -1610,9 +1610,9 @@
    "谁": "sand-far",
    "条": {
     "layer": "近前_晚",
-    "pic": "res://art/jing/前/晚/椰枣树顶_动.png",
+    "pic": "res://planets/art/jing/前/晚/椰枣树顶_动.png",
     "eve": true,
-    "with": "res://art/jing/前/椰枣树顶_动.png",
+    "with": "res://planets/art/jing/前/椰枣树顶_动.png",
     "look": "new",
     "over": [
      "最前",
@@ -1709,7 +1709,7 @@
       }
      ]
     },
-    "pic": "res://art/jing/前/吊水缸_动.png",
+    "pic": "res://planets/art/jing/前/吊水缸_动.png",
     "solid": [
      "..........##.............#.......",
      "..........##.............#.......",
@@ -1757,9 +1757,9 @@
    "谁": "sand-far",
    "条": {
     "layer": "近前_晚",
-    "pic": "res://art/jing/前/晚/吊水缸_动.png",
+    "pic": "res://planets/art/jing/前/晚/吊水缸_动.png",
     "eve": true,
-    "with": "res://art/jing/前/吊水缸_动.png",
+    "with": "res://planets/art/jing/前/吊水缸_动.png",
     "look": "new",
     "over": [
      "最前",

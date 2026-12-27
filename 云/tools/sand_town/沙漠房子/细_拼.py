@@ -1,7 +1,7 @@
 """把细画的房子放进整屏里看。python 细_拼.py 出图.png 章鱼x [屋里的id] ；另存 _4倍。旧房子只在内存里换掉。"""
 import sys; from pathlib import Path; sys.path.insert(0,str(Path(__file__).parent))
 from 下街 import *; import 出细,json
-HU=Path(__file__).resolve().parents[4]/'cloud_steam/art/areas/sand_huaishu'
+HU=Path(__file__).resolve().parents[4]/'云/planets/art/areas/sand_huaishu'
 from 厚 import 厚
 from 光 import rgb2lab,lab2rgb
 def 叠(*ls):

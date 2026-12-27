@@ -44,10 +44,10 @@ S.town=town
 带=float(A[A.index('--带')+1]) if '--带' in A else S.Y2.BAND; S.Y2.BAND=带        # 让开那条边有多宽（door.gd 的 BAND）
 if '--改' in A or '--带' in A:                                  # 压暗用 墙淡掉_改/ 里那份试改的着色器；--带 连 door_part.gdshaderinc 里那个数一起换
     源=(Path(__file__).resolve().parent/'墙淡掉_改/indoor.gdshader' if '--改' in A else S.R/'scripts/indoor.gdshader').read_text(); 夹=(S.R/'scripts/door_part.gdshaderinc').read_text(); assert 'PART_BAND = 0.62' in 夹
-    片=出/'_片.gdshader'; 片.write_text(源.replace('#include "res://scripts/door_part.gdshaderinc"',夹.replace('PART_BAND = 0.62','PART_BAND = %.3f'%带))); _frame=S.G.frame; _新='res://'+os.path.relpath(片,S.R)
+    片=出/'_片.gdshader'; 片.write_text(源.replace('#include "res://planets/scripts/door_part.gdshaderinc"',夹.replace('PART_BAND = 0.62','PART_BAND = %.3f'%带))); _frame=S.G.frame; _新='res://planets/'+os.path.relpath(片,S.R)
     def frame(d):
         for i in d['items']:
-            if i['m']['shader']=='res://scripts/indoor.gdshader': i['m']['shader']=_新
+            if i['m']['shader']=='res://planets/scripts/indoor.gdshader': i['m']['shader']=_新
         return _frame(d)
     S.G.frame=frame
 全=[k+('#%d'%i if len(v['doors'])>1 else '') for k,v in S.BOOK['houses'].items() for i in range(len(v['doors']))]; 字=ImageFont.truetype('/System/Library/Fonts/Hiragino Sans GB.ttc',18)

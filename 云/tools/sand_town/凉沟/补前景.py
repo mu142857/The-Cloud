@@ -1,6 +1,6 @@
 """打磨第二轮：凉沟三屏让开大叶以后空了，各补一件大的（sand-things 画）。只动 沟口、半腰 的 12_前景近.png（横速 1.6）。
   python3 -B 补前景.py            从 补前_原图/ 重新叠一遍，写回 沟口/、半腰/
-  python3 -B 补前景.py 试 夹      写到别处，另出一份 cloud_steam 的小副本给 查挡.py --工程 用
+  python3 -B 补前景.py 试 夹      写到别处，另出一份 云/planets 的小副本给 查挡.py --工程 用
 三件都挂在那两根横绳上，镜头上下走也不会露出断头：沟10 葫芦藤，沟20 垂芋，沟22 鸟巢藤。颜色用 前景.py 的 褐、绿 两组。
 重跑 出沟口.py、出半腰.py 会把它们盖掉，跑完再跑一次这个就行（它认得出图被重出过）。"""
 import sys, json, math, shutil, hashlib; from pathlib import Path
@@ -61,9 +61,9 @@ def 叠():
 if __name__ == '__main__':
     R = 叠()
     if ARG[:1] != ['试']: [(Image.fromarray(a).save(O / d / '12_前景近.png', optimize=True), (原 / d / '12_前景近.上次').write_text(指纹(O / d / '12_前景近.png'))) for d, a in R.items()]; sys.exit(print('写好了', *R))
-    D = Path(ARG[1]); C = T.parents[2] / 'cloud_steam'; (D / 'data/maps').mkdir(parents=True, exist_ok=True); J = json.loads((C / 'data/maps/sand_lg.json').read_text())
+    D = Path(ARG[1]); C = T.parents[2] / '云/planets'; (D / 'data/maps').mkdir(parents=True, exist_ok=True); J = json.loads((C / 'data/maps/sand_lg.json').read_text())
     for q in J['gou']['front']:
-        p = D / q['pic'][6:]; p.parent.mkdir(parents=True, exist_ok=True); d = q['n'].split('_')[0]
+        p = D / q['pic'].removeprefix('res://planets/'); p.parent.mkdir(parents=True, exist_ok=True); d = q['n'].split('_')[0]
         if q['n'].endswith('12_前景近') and d in R: im = Image.fromarray(R[d]); b = im.getbbox(); im.crop(b).save(p); q.update(size=[b[2] - b[0], b[3] - b[1]], at=[-60 + b[0], 块[d] + b[1]]); im.save(D / f'{d}.png')
-        else: shutil.copyfile(C / q['pic'][6:], p)
+        else: shutil.copyfile(C / q['pic'].removeprefix('res://planets/'), p)
     (D / 'data/maps/sand_lg.json').write_text(json.dumps(J, ensure_ascii=False)); print('试的在', D)

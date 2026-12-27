@@ -35,4 +35,4 @@ for k, q in enumerate(图):
     for y, l in enumerate(q.strip('\n').split('\n')):
         for x, c in enumerate(l):
             if c != '.': o.putpixel((18 * k + x, y), 色[c] + (255,))
-o.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../cloud_steam/art/newlook/flood/碎草.png'))
+o.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../云/planets/art/newlook/flood/碎草.png'))

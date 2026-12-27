@@ -1,10 +1,10 @@
-"""把主角放进真的砂岩星球画面：背景用 cloud_steam/tools/town_map.py（--newlook，远景按速度走），太阳照 scripts/sun_body.gdshader 的算法。只读那边，不写。"""
+"""把主角放进真的砂岩星球画面：背景用 云/planets/tools/town_map.py（--newlook，远景按速度走），太阳照 scripts/sun_body.gdshader 的算法。只读那边，不写。"""
 import json, os, sys, math
 from pathlib import Path
 import numpy as np
 from PIL import Image
 sys.dont_write_bytecode = True
-C = Path(__file__).resolve().parents[5] / "cloud_steam"; sys.path[:0] = [str(C / "tools"), str(Path(__file__).parent)]
+C = Path(__file__).resolve().parents[5] / "云/planets"; sys.path[:0] = [str(C / "tools"), str(Path(__file__).parent)]
 from hero_sim import CO, CW, CH, FOOT
 _o, _k = Image.open, {}
 def _open(f, *a):                                                     # 一帧一帧地拼，图只读一次

@@ -1,4 +1,4 @@
-"""屋里挂着、吊着的：从「室内」那张里抠下来，后头的墙补上，一件一条数交给 cloud_steam/scripts/hang.gd 的 Dangle。拆屋里.py 叫它，不单独跑。
+"""屋里挂着、吊着的：从「室内」那张里抠下来，后头的墙补上，一件一条数交给 云/planets/scripts/hang.gd 的 Dangle。拆屋里.py 叫它，不单独跑。
 一件 = (画法, [左, 上, 右, 下]（那张图里的像素，右下不含）, 拴在哪一行)。画法：摆 整件斜着荡；布 越往下越软。
 怎么认出哪些像素是它：一种颜色大半都在框里头（跟框外十来格比，别的吊着的不算）就是它的，连成一片的留着。
 大块家具不动。没有的两间：窑洞（没有吊的）、泉眼屋（只有水和石头）。"""
@@ -108,7 +108,7 @@ def 归影(哪, 原, 换的, 表, 这, 认, 身):
 看过 = {}
 def 拆(T, 件, 抠, 角, 试=False):
     核过 = json.loads(核.read_text()) if 核.exists() else {}
-    sys.path.insert(0, str(ART_.parents[2] / 'cloud_steam/tools')); import fresh
+    sys.path.insert(0, str(ART_.parents[2] / '云/planets/tools')); import fresh
     沟, 角 = {}, {b['id']: b['at'] for b in fresh.blocks(True)}; 审 = ART_ / '沙漠房子/待审/屋里'; 件书 = json.loads((审 / '件.json').read_text())['件']; 市 = json.loads((ART_ / '踩上去会动/集市/件.json').read_text())['corner']; 等 = []
     for 哪, 表 in 单.items():
         b, h = 哪.split('/'); 屋 = fresh.FOLDER.get((b, h), h); lg = b.startswith('sand_lg'); p = f'凉沟/屋里/{h}/室内.png' if lg else f'沙漠房子/成品/{屋}/室内.png'; 新 = 审 / 屋 / '室内.png'; 源 = ART_ / p

@@ -1,4 +1,4 @@
-"""赶集路和集市底下的河床，一屏一屏拼（借 把关/连着走.py 和 town_map.py，不写 cloud_steam）。
+"""赶集路和集市底下的河床，一屏一屏拼（借 把关/连着走.py 和 town_map.py，不写 云/planets）。
   python3 -B 看.py 长 输出.png [noon/evening/morning] [街/河]     整段每 120 像素一屏，标脚的坐标
 拍(脚x, 脚y, 段, 净, 镜) 回一张 480×270。净 = 不带主角"""
 import sys, types, tempfile; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H.parent / '把关')); A = sys.argv[1:]; sys.argv = ['看']

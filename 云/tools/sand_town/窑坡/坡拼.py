@@ -1,9 +1,9 @@
-"""把陶瓦镇的几块拼起来看（镇子坐标）。谁有正式图用谁的：我的 → sand-land 的 art/sand_town/<块名>/ → cloud_steam 里现在的图。
+"""把陶瓦镇的几块拼起来看（镇子坐标）。谁有正式图用谁的：我的 → sand-land 的 art/sand_town/<块名>/ → 云/planets 里现在的图。
 坡拼.py → _preview/ 的 窑坡_外面、窑坡_屋里（各带 2 倍）、窑坡_定调_4倍、车马店_外面/屋里。"""
 import json, sys; from pathlib import Path; HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE.parent))
 from PIL import Image; from 看 import put
-R = HERE.parents[3]; ST = R / '云/art/sand_town'; AR = R / 'cloud_steam/art/areas'; CH = R / '云/art/characters'; PRE = ST / '_preview'; LANDN = {'sand_huaishu': '槐树下'}; AT = dict(sand_zhenxi=(0, 460), sand_huaishu=(1960, 460), sand_yaopo=(3400, 190), sand_shaichang=(1960, 190), sand_tukeng=(5060, 680), sand_tu_zhong=(1960, 1000), sand_tu_dong=(3400, 1140)); BL = ['sand_zhenxi', 'sand_huaishu', 'sand_shaichang', 'sand_yaopo', 'sand_tukeng']
-WALK = {b: json.loads((AR / b / 'walk.json').read_text()) for b in BL}; FOLK = [f for v in json.loads((R / 'cloud_steam/data/world.json').read_text())['planets']['sand'].items() if v[0] in ('residents', 'patrols') for f in v[1]]
+R = HERE.parents[3]; ST = R / '云/art/sand_town'; AR = R / '云/planets/art/areas'; CH = R / '云/art/characters'; PRE = ST / '_preview'; LANDN = {'sand_huaishu': '槐树下'}; AT = dict(sand_zhenxi=(0, 460), sand_huaishu=(1960, 460), sand_yaopo=(3400, 190), sand_shaichang=(1960, 190), sand_tukeng=(5060, 680), sand_tu_zhong=(1960, 1000), sand_tu_dong=(3400, 1140)); BL = ['sand_zhenxi', 'sand_huaishu', 'sand_shaichang', 'sand_yaopo', 'sand_tukeng']
+WALK = {b: json.loads((AR / b / 'walk.json').read_text()) for b in BL}; FOLK = [f for v in json.loads((R / '云/planets/data/world.json').read_text())['planets']['sand'].items() if v[0] in ('residents', 'patrols') for f in v[1]]
 USED = set()
 def first(*ps):
     for p in ps:
@@ -14,7 +14,7 @@ def layer(b, n):
 house = lambda b, i, n: first(ST / i / f'{n}.png') if (ST / i / f'{i}.json').exists() else first(AR / b / 'houses' / i / f'{n}.png')
 prop = lambda b, n: first(ST / '小物件' / f'{n}.png', ST / LANDN.get(b, b) / 'props' / f'{n}.png', ST / '陶瓦镇' / b / 'props' / f'{n}.png', ST / '陶瓦镇' / 'props' / f'{n}.png', ST / b / 'props' / f'{n}.png', AR / b / 'props' / f'{n}.png')
 def man(im, f, ox, oy):
-    d = CH / f['who']; d = d if d.exists() else R / 'cloud_steam/art/patrol' / f['who']; J = json.loads((d / f"{f['who']}.json").read_text()); w, h = J['frame']; ax, ay = J['anchor']; A = J.get('anims', {}); fr = (A.get(f.get('act') or ('sleep' if f.get('kind') == 'rest' else 'idle')) or A.get('idle') or {'frames': [0]})['frames'][0]; S = Image.open(d / f"{f['who']}.png").convert('RGBA'); c = S.width // w; q = S.crop((fr % c * w, fr // c * h, fr % c * w + w, fr // c * h + h))
+    d = CH / f['who']; d = d if d.exists() else R / '云/planets/art/patrol' / f['who']; J = json.loads((d / f"{f['who']}.json").read_text()); w, h = J['frame']; ax, ay = J['anchor']; A = J.get('anims', {}); fr = (A.get(f.get('act') or ('sleep' if f.get('kind') == 'rest' else 'idle')) or A.get('idle') or {'frames': [0]})['frames'][0]; S = Image.open(d / f"{f['who']}.png").convert('RGBA'); c = S.width // w; q = S.crop((fr % c * w, fr // c * h, fr % c * w + w, fr // c * h + h))
     if f.get('facing', 1) < 0: q = q.transpose(Image.FLIP_LEFT_RIGHT); ax = w - 1 - ax
     put(im, q, ox + f['at'] - ax, oy + round(f['y']) + 1 - f.get('lift', 0) - ay)
 def octo(im, x, y): put(im, Image.open(CH / 'octo/octo.png').convert('RGBA').crop((0, 0, 96, 80)), x - 48, y - 60)
@@ -33,6 +33,6 @@ def scene(x0, y0, x1, y1, wall=True, octos=(), folk=True, extra=(), sky=None):
     return im
 def save(im, n, k=2): im.save(PRE / f'{n}.png'); im.resize((im.width * k, im.height * k), 0).save(PRE / f'{n}_{k}倍.png')
 if __name__ == '__main__':
-    if len(sys.argv) > 5: a = [int(v) for v in sys.argv[1:6]]; q = scene(*a[:4], wall='屋里' not in sys.argv, octos=[(3700, 764), (4060, 689), (4300, 599)] if '章鱼' in sys.argv else ()); q.resize((q.width * a[4], q.height * a[4]), 0).save(sys.argv[-1]); print(*sorted(u for u in USED if 'cloud_steam' in u and 'props' not in u), sep='\n')
+    if len(sys.argv) > 5: a = [int(v) for v in sys.argv[1:6]]; q = scene(*a[:4], wall='屋里' not in sys.argv, octos=[(3700, 764), (4060, 689), (4300, 599)] if '章鱼' in sys.argv else ()); q.resize((q.width * a[4], q.height * a[4]), 0).save(sys.argv[-1]); print(*sorted(u for u in USED if '云/planets' in u and 'props' not in u), sep='\n')
     else:
-        save(scene(3360, 380, 4560, 920), '窑坡_外面'); save(scene(3360, 380, 4560, 920, wall=False), '窑坡_屋里'); save(scene(4030, 440, 4510, 710), '窑坡_定调', 4); save(scene(990, 690, 1470, 960), '车马店_外面', 4); save(scene(990, 690, 1470, 960, wall=False), '车马店_屋里', 4); print('还在用色块的：', *sorted({u.split('/')[3] + '/' + u.split('/')[-1] for u in USED if 'cloud_steam' in u and 'patrol' not in u}))
+        save(scene(3360, 380, 4560, 920), '窑坡_外面'); save(scene(3360, 380, 4560, 920, wall=False), '窑坡_屋里'); save(scene(4030, 440, 4510, 710), '窑坡_定调', 4); save(scene(990, 690, 1470, 960), '车马店_外面', 4); save(scene(990, 690, 1470, 960, wall=False), '车马店_屋里', 4); print('还在用色块的：', *sorted({u.split('/')[3] + '/' + u.split('/')[-1] for u in USED if '云/planets' in u and 'patrol' not in u}))

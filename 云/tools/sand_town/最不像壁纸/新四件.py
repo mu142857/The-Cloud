@@ -160,8 +160,8 @@ def 藤笼_大():
     留细(False); 笔.档次['自己'] = None; return o
 小笼单 = [('开门的', 34, 110, 44, 56, 30, 2.0, .5, 2.2), ('扁的', 88, 84, 42, 28, 20, 1.7, .9, 2.0)]
 def 藤笼_两只():
-    """开着门的和扁的，各晃各的。零件图、尺寸和 hang 数照 cloud_steam/tools/swing.py"""
-    sys.path.insert(0, str(TT.parents[2] / 'cloud_steam/tools')); import swing; bits = []; 整 = np.zeros((200, 116, 4), np.uint8); 留细(); 笔.tone = 原抬; 光色('#cc986e', '#be835b', '#ae6e4b')
+    """开着门的和扁的，各晃各的。零件图、尺寸和 hang 数照 云/planets/tools/swing.py"""
+    sys.path.insert(0, str(TT.parents[2] / '云/planets/tools')); import swing; bits = []; 整 = np.zeros((200, 116, 4), np.uint8); 留细(); 笔.tone = 原抬; 光色('#cc986e', '#be835b', '#ae6e4b')
     for n, cx, 顶, 宽, 高, z, 多, 晚, 带 in 小笼单:
         笔.档次.update(现='远', 自己=47); s = F(116, 200, 4413); s.tube([(cx + 1, -2), (cx + 1, 顶 * .5), (cx, 顶)], 2.6, None, 笔.绳, z + 2, .0, .04, 4.4); 笼(s, cx, 顶, 宽, 高, z, True) if n == '开门的' else 扁笼(s, cx, 顶, 宽, 高, z)
         a = s.out((0., -.95), 5, .9, keep=4); m = a[..., 3] > 0; 整 = np.where(m[..., None], a, 整); bits.append(swing._bit(a, m, '摆', 0, 多, 晚, gust=.8, kick=带))

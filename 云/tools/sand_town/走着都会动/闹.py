@@ -3,7 +3,7 @@
 动 = 这一秒里最歪和最不歪差一格以上；明显 = 差两格以上。风吹的、她碰的、她踩的都算；草算一样；烟、水、人、光不算（一直都在，另有人管）。
 轻重 = 副本里的表（重.json）；没有就照现在工程里的数。"""
 import os, sys, math, json, collections; from pathlib import Path; sys.dont_write_bytecode = True
-H = Path(__file__).resolve().parent; C = H.parents[3]; S = C / 'cloud_steam'; sys.path[:0] = [str(H), str(H.parent / '街影')]
+H = Path(__file__).resolve().parent; C = H.parents[3]; S = C / '云/planets'; sys.path[:0] = [str(H), str(H.parent / '街影')]
 os.chdir(S); 旧 = '--旧' in sys.argv; import 风, 数
 读 = 数.读; G = 数.G; 重 = 读(H / '重.json') if (H / '重.json').exists() and not 旧 else {}
 W = 480; TALL = 270; V = 150

@@ -1,4 +1,4 @@
-"""远处会动的东西装进游戏以前先看：谷中、远镇、老窑、天边平顶山都换成 云/ 里最新的，轮值表照 远景层次/活气.json。只在内存里换，不动 cloud_steam。
+"""远处会动的东西装进游戏以前先看：谷中、远镇、老窑、天边平顶山都换成 云/ 里最新的，轮值表照 远景层次/活气.json。只在内存里换，不动 云/planets。
   活气看.py 数 夹 [从 到]           每一屏远处哪些件露得出来，写 夹/露_从.json（只拍中午，走着的按路上三处各拍一次）
   活气看.py 查 夹                  照 露_*.json 和轮值表一秒十格地走完一整圈：每屏最多几样同时动、起步最近隔几秒
   活气看.py 动 夹 名 时段 脚x 脚y 从秒 到秒 [隔毫秒 200]     出 名_时段.gif 和第一格 png
@@ -61,7 +61,7 @@ def 层位(c, l, F):
     抬 = float(np.interp(c[0], *zip(*json.loads(_读(C / 'data/sky.json'))['走法']['地上'].get('抬', [[0, 0]])))); a, b, d, e = F['reach']; cx = min(max(c[0], a), b); cy = min(max(c[1] + 抬, d), e); r = lambda v: int(np.floor(abs(v) + .5) * (1 if v >= 0 else -1))
     return -round((cx - F['zero'][0]) * l['speed'][0]), -round((cy - F['zero'][1]) * l['speed'][1])
 def 布件(层, 色, F, c):
-    l = next(l for l in F['layers'] if l['name'] == 层); u, v = 层位(c, l, F); 改['布'] = Image.new('RGBA', (560, 350), (*色, 255)); return [dict(layer=层, pic='res://art/jing/远新/布.png', w=560, h=350, cells=1, ms=100, start=0, flip=False, at=[-u - 40, -v - 40])]
+    l = next(l for l in F['layers'] if l['name'] == 层); u, v = 层位(c, l, F); 改['布'] = Image.new('RGBA', (560, 350), (*色, 255)); return [dict(layer=层, pic='res://planets/art/jing/远新/布.png', w=560, h=350, cells=1, ms=100, start=0, flip=False, at=[-u - 40, -v - 40])]
 点 = [(x, None) for x, _ in W.路] + [(1013, 10), (1697, 10), (2432, 104), (3930, 328), (5880, 274), (6132, 242), (7958, -88), (8528, 150), (9102, 54), (9532, 286), (10240, 304), (7840, 608), (8270, 608)]
 if __name__ == '__main__':
     做, 夹, *A = A; 夹 = Path(夹).resolve(); 夹.mkdir(parents=True, exist_ok=True); V, P, G = M.book(); F = 新表()['far_new']; 号 = [q['号'] for q in F['things']]
@@ -95,7 +95,7 @@ if __name__ == '__main__':
                 for q, r in T:
                     m = np.zeros((270, 480), bool)
                     if 'at' in q:      # 只算真有颜色的格子（所有帧叠起来）
-                        s = np.array(开(f"{C}/{q['pic'][6:]}").convert('RGBA'))[..., 3] > 60; s = s[:q['h']].reshape(q['h'], q['cells'], q['w']).any(1); yy, xx = np.nonzero(s); xx = xx + r[0] + u; yy = yy + r[1] + v; k = (xx >= 0) & (xx < 480) & (yy >= 0) & (yy < 270); m[yy[k], xx[k]] = True
+                        s = np.array(开(f"{C}/{q['pic'].removeprefix('res://planets/')}").convert('RGBA'))[..., 3] > 60; s = s[:q['h']].reshape(q['h'], q['cells'], q['w']).any(1); yy, xx = np.nonzero(s); xx = xx + r[0] + u; yy = yy + r[1] + v; k = (xx >= 0) & (xx < 480) & (yy >= 0) & (yy < 270); m[yy[k], xx[k]] = True
                     else: m[max(0, r[1] + v):max(0, r[3] + v), max(0, r[0] + u):max(0, r[2] + u)] = True
                     n = int((m & 见).sum()); n > 3 and 露.__setitem__(q['号'], n)
             o[i] = dict(脚=[x, y], 露=露); print(i, x, y, 露, flush=True)
@@ -116,7 +116,7 @@ if __name__ == '__main__':
         for l in F['layers']:
             if 'until' in l and c[0] >= l['until'] or 'from' in l and c[0] < l['from'] or not any(q['layer'] == l['name'] for q in F['things']): continue
             改['件'] = lambda F_, 层名=l['name']: 布件(层名, (0, 0, 0), F_, c); 黑 = 屏(脚, 段, f, P, V, G)[1]; 改['件'] = lambda F_, 层名=l['name']: 布件(层名, (255, 255, 255), F_, c); 白 = 屏(脚, 段, f, P, V, G)[1]; 层[l['name']] = (黑, (白 - 黑) / 255, 层位(c, l, F))
-        图 = {q['号']: np.array(开(f"{C}/{q['pic'][6:]}").convert('RGBA')) for q in F['things'] if q['layer'] in 层}; 帧 = []; 全 = []
+        图 = {q['号']: np.array(开(f"{C}/{q['pic'].removeprefix('res://planets/')}").convert('RGBA')) for q in F['things'] if q['layer'] in 层}; 帧 = []; 全 = []
         for t in np.arange(从, 到, 隔 / 1000):
             o = 底.copy(); 动着 = []
             for q in F['things']:

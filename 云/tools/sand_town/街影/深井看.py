@@ -1,5 +1,5 @@
 """深井的光：左 改前盖着、中 现在盖着、右 推开。光柱用 art/sun 里烘好的。python3 -B 深井看.py"""
-import sys; from pathlib import Path; R=Path(__file__).resolve().parents[4]; G=R/'cloud_steam'; sys.path.insert(0,str(G/'tools'))
+import sys; from pathlib import Path; R=Path(__file__).resolve().parents[4]; G=R/'云/planets'; sys.path.insert(0,str(G/'tools'))
 C=(2700,-1390); import json
 from PIL import Image
 W=Image.new('RGB',(1456,1092),(12,8,8)); S=json.loads((G/'art/sun/sheets.json').read_text())

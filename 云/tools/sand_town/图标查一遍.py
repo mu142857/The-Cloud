@@ -1,10 +1,10 @@
 """包里图标查一遍以后重画的（sand-things）：干粮改成粗布包，通勤卡改成晒褪色的旧卡，弹簧、铜铃的大图去掉蓝灰。
 python3 -B 图标查一遍.py 画  → 云/art/sand_town/图标/{小,大}/<名>.png。旧图不动
-python3 -B 图标查一遍.py 装  → 小的拷进 cloud_steam/art/items/，大的拷进 cloud_steam/art/steal/新/（pack_sheets.py 跑过以后要再装一次，它会把旧的通勤卡拷回来）"""
+python3 -B 图标查一遍.py 装  → 小的拷进 云/planets/art/items/，大的拷进 云/planets/art/steal/新/（pack_sheets.py 跑过以后要再装一次，它会把旧的通勤卡拷回来）"""
 import shutil, sys
 from pathlib import Path
 from PIL import Image
-云 = Path(__file__).resolve().parents[2]; 出 = 云 / "art/sand_town/图标"; STEAM = 云.parent / "cloud_steam/art"
+云 = Path(__file__).resolve().parents[2]; 出 = 云 / "art/sand_town/图标"; STEAM = 云.parent / "云/planets/art"
 C = lambda h: (int(h[:2], 16), int(h[2:4], 16), int(h[4:6], 16), 255)
 # 粗布：亮到暗；绳；饼：亮到暗。比主角的脸暗一档，黄灰
 布 = [C(c) for c in ("bc9a70", "a07e5a", "7e6248", "5a4436")]; 绳 = [C(c) for c in ("ceb488", "8c7048", "4e3a2c")]; 饼 = [C(c) for c in ("d6994e", "b4703a", "824828")]

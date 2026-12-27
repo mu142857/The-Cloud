@@ -1,9 +1,9 @@
 """飞碟灯底下能变的那几件，一眼认得出来（sand-things，第 1 轮）。
-    python3 -B 认得出.py        磨前/ 里没有的先从 cloud_steam 抄一份原图，再从原图重画到 云/art/sand_town/能变的东西/。跑几遍都一样
+    python3 -B 认得出.py        磨前/ 里没有的先从 云/planets 抄一份原图，再从原图重画到 云/art/sand_town/能变的东西/。跑几遍都一样
 改法：身子的颜色、大小、脚底都不动。① 朝天的沿加一格暖亮边，和陶瓦镇、赶集路上那些一样；后排不能变的没有这道边。
 ② 和后头撞脸的添实物：菜筐一装红萝卜、菜筐二装黄洋葱（后面那堆筐只有绿叶子），粮袋敞着口露出谷子，柴看得见断面，小罐画一道白花边。③ 新画一只卸下来的车轮，摆在陶瓦镇桥头。"""
 import shutil, json; from pathlib import Path; import numpy as np; from PIL import Image
-G = Path(__file__).resolve().parents[4]; OUT = G / '云/art/sand_town/能变的东西'; 原 = OUT / '磨前'; 游 = G / 'cloud_steam/art/newlook/areas'
+G = Path(__file__).resolve().parents[4]; OUT = G / '云/art/sand_town/能变的东西'; 原 = OUT / '磨前'; 游 = G / '云/planets/art/newlook/areas'
 沿色 = np.array([238, 190, 132.])
 def 开(块, 名):
     p = 原 / f'{名}.png'

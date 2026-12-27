@@ -1,6 +1,6 @@
-"""姥姥家的竹筒、洗脚盆傍晚那张：照它们背后那块墙和地从白天到傍晚的比例乘。白天那两张改了就重跑。在 cloud_steam 下 python3 -B ../云/tools/sand_town/屋里摆设_傍晚.py，只写 云/art/sand_town/屋里摆设/傍晚/"""
+"""姥姥家的竹筒、洗脚盆傍晚那张：照它们背后那块墙和地从白天到傍晚的比例乘。白天那两张改了就重跑。在 云/planets 下 python3 -B ../tools/sand_town/屋里摆设_傍晚.py，只写 云/art/sand_town/屋里摆设/傍晚/"""
 import json, numpy as np; from PIL import Image; from pathlib import Path
-R = Path('../云/art/sand_town/屋里摆设'); 出 = R / '傍晚'; 出.mkdir(exist_ok=True); h = next(q for q in json.loads(Path('art/areas/sand_lg_yao/walk.json').read_text())['houses'] if q['id'] == 'lao'); 读 = lambda p: np.array(Image.open(p).convert('RGBA')).astype(float)
+R = Path('../art/sand_town/屋里摆设'); 出 = R / '傍晚'; 出.mkdir(exist_ok=True); h = next(q for q in json.loads(Path('art/areas/sand_lg_yao/walk.json').read_text())['houses'] if q['id'] == 'lao'); 读 = lambda p: np.array(Image.open(p).convert('RGBA')).astype(float)
 昼, 晚, 表 = 读('art/newlook/areas/sand_lg_yao/houses/lao/室内.png'), 读('art/newlook/lianggou_dusk/屋_lao.png'), []
 for q in json.loads((R / '件.json').read_text()):
     if not q['id'].startswith('姥姥'): continue

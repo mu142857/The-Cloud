@@ -82,7 +82,7 @@ def look(S, step=170, wide_=6):                         # 整条街每隔 step �
         for i, f in enumerate(F_): T.paste(Image.fromarray(comp(A[f], W, J[f][0], J[f][1], TI(f, J), K)[0]), (i % wide_ * 482, i // wide_ * 272))
         T.save(TMP / f'看_{s}.png'); print(s, len(F_), T.size, [round(J[f][3]) for f in F_])
 def check(S=None):
-    AR = CLOUD.parent / 'cloud_steam/art/areas'; bad = 0
+    AR = CLOUD.parent / '云/planets/art/areas'; bad = 0
     for s in S or PUT:
         A, O, J = load_(s); W = where(s, J); H = []; cut = {}
         for f, j in enumerate(J[:-1]):
@@ -100,7 +100,7 @@ def check(S=None):
         print(f"{s}  主角挡住过半最久 {best * DT(J):.2f} 秒，最多挡 {H.max() * 100:.0f}%，定格那屏挡主角 {(kM[O[-1]] > 0).mean() * 100:.0f}%；一路上前景占画面 % {full}；露切口 {cut or '无'}", '  <<<' if b else '')
     print('PASS' if not bad else f'{bad} 屏不合格')
 def targets(s):                                          # 不许挡的：门、梯子两头、东西、人。(名, 左, 上, 右, 下)
-    AR = CLOUD.parent / 'cloud_steam'; T = []
+    AR = CLOUD.parent / '云/planets'; T = []
     if s not in ('暗渠', '暗上', '赶集'):
         sys.path[:0] = [str(TT / d) for d in ('小东西',)]; import 屏 as P
         for b in P.B.values():
@@ -143,7 +143,7 @@ def near(S=None):                                        # 章鱼站在它跟前
         print(s, f'看了 {sum(any(abs(j[3] - (q[1] + q[3]) / 2) <= 30 and abs(j[2] - q[4]) < 60 for j in J[:-1]) for q in T)} 样，站在跟前还被挡三成以上的：', sorted(D, reverse=True) or '无'); bad += bool(D)
     print('PASS' if not bad else 'BAD')
 def cops():                                              # 警察要站、要走的地方（镇子坐标）：(名, 从, 到, 脚底)
-    w = json.loads((CLOUD.parent / 'cloud_steam/data/world.json').read_text())['planets']['sand']['police']['officers']; M = {b['id']: b['at'] for b in json.loads((CLOUD.parent / 'cloud_steam/data/maps/sand.json').read_text())['blocks']}
+    w = json.loads((CLOUD.parent / '云/planets/data/world.json').read_text())['planets']['sand']['police']['officers']; M = {b['id']: b['at'] for b in json.loads((CLOUD.parent / '云/planets/data/maps/sand.json').read_text())['blocks']}
     return [(f"{o['id']} {'/'.join(p['when'])}", M[p['area']][0] + p.get('from', p['at']), M[p['area']][0] + p.get('to', p['at']), M[p['area']][1] + p['y']) for o in w for p in o['posts'] if 'house' not in p]
 def guard(S=None):                                       # 警察走的整段路：章鱼在哪儿都算一遍，他只要在画面里，眼睛（头那一块）和手电（身前两边）都不许被挡掉三成
     bad = 0
@@ -172,8 +172,8 @@ def wide(s, f, q):                                       # 换成 stream.gd 的 
     (cx, cy), (x, y), (w, h) = q['镜头'], q['屏'], q['大']; ox, oy = (640, -1960) if s in ('暗渠', '暗上') else (0, 0); up, lo = -y, y + h - 270; cx += ox; cy += oy
     fy = [cy - up, cy - up + 16] if up > 0 else [cy - 90, cy - 60]; fy += [cy + lo - 20, cy + lo] if lo > 0 else [cy + 60, cy + 90]
     fy = list(淡定.get(f, fy))
-    o = dict(layer='近前' if q['横'] > 1.5 else '最前', pic=f'res://art/front/{f}.png', at=[cx + x, cy + y], size=[w, h], over=['最前', 1 if q['横'] > 1.5 else 0], ref=cx, speed=q['横'], fade_y=fy)
-    if '动' in q: o.update(cells=7, sway=q['平时'], strip=f'res://art/front/{f}_动.png'); o.update({'kick': q['碰到']} if '碰到' in q else {})
+    o = dict(layer='近前' if q['横'] > 1.5 else '最前', pic=f'res://planets/art/front/{f}.png', at=[cx + x, cy + y], size=[w, h], over=['最前', 1 if q['横'] > 1.5 else 0], ref=cx, speed=q['横'], fade_y=fy)
+    if '动' in q: o.update(cells=7, sway=q['平时'], strip=f'res://planets/art/front/{f}_动.png'); o.update({'kick': q['碰到']} if '碰到' in q else {})
     for c in range(cx - 500, cx + 500, 7): assert abs((o['at'][0] - c + (c - cx) - int(np.floor((c - cx) * o['speed'] + .5))) - (x - round((c - cx) * q['横']))) <= 1
     WIDE.setdefault(s, []).append(o)
 def pieces():                                            # 件图和摆放表。图 = 不动的那一格；动 = 七格横排，从歪到最左到歪到最右

@@ -1,5 +1,5 @@
 """陶婶放在她飞船边的罐子（sand-things，data/finds.json 的「飞船边的罐子」用）。python3 -B 飞船边的罐子.py
-罐口压一块布，草绳扎着，布角垂下来。脚底 = 图的最下一行。出 云/art/sand_town/飞船边的罐子/ 和 cloud_steam/art/newlook/finds/ 各一张。"""
+罐口压一块布，草绳扎着，布角垂下来。脚底 = 图的最下一行。出 云/art/sand_town/飞船边的罐子/ 和 云/planets/art/newlook/finds/ 各一张。"""
 from pathlib import Path; from PIL import Image
 G = Path(__file__).resolve().parents[3]; W, H = 16, 18; im = Image.new('RGBA', (W, H))
 def 点(x, y, c): 0 <= x < W and 0 <= y < H and im.putpixel((x, y), (*bytes.fromhex(c), 255))
@@ -18,5 +18,5 @@ for x in range(5, 11): 点(x, 4, 'd0a868' if x < 8 else '94703f')               
 点(11, 4, '94703f'); 点(12, 5, 'b98f58'); 点(12, 6, '94703f')
 for y, xs in ((5, (3, 4, 5, 7, 8, 9, 10, 11)), (6, (2, 3, 4, 7, 8, 11)), (7, (2, 3, 8)), (8, (2,))):   # 布角垂在绳子底下
     for x in xs: 点(x, y, 布['亮'] if x == min(xs) and y < 8 else 布['底'] if x in (5, 9, 11) else 布['暗'] if x in (8, 4) else 布['中'])
-for p in (G / '云/art/sand_town/飞船边的罐子/飞船边的罐子.png', G / 'cloud_steam/art/newlook/finds/飞船边的罐子.png'): im.save(p)
+for p in (G / '云/art/sand_town/飞船边的罐子/飞船边的罐子.png', G / '云/planets/art/newlook/finds/飞船边的罐子.png'): im.save(p)
 print(im.size, im.getbbox())

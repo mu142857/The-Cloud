@@ -1,5 +1,5 @@
 """远处两座小绳桥、两根横绳的头：原来有的断在半空，补上小桩、小台，把线接过去。
-直接画在 云/art/sand_town/凉沟/远景/ 的 2_远崖、3_中崖 上，画过了再跑不会再画。远.py 那一串重出远景以后要再跑一次，然后 cloud_steam/tools/lianggou_make.py。
+直接画在 云/art/sand_town/凉沟/远景/ 的 2_远崖、3_中崖 上，画过了再跑不会再画。远.py 那一串重出远景以后要再跑一次，然后 云/planets/tools/lianggou_make.py。
 跑：python3 -B 远桥头.py"""
 import sys
 from pathlib import Path

@@ -1,11 +1,11 @@
 """姐妹家、姥姥家拆走衣服草药以后背后的墙：不补，直接叫 凉沟/屋里.py 不画挂着的东西重画一遍，得到真的墙（sand-air，12-25）。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/街影/凉沟真墙.py [对照.png]
+在 云/planets 下：python3 -B ../tools/sand_town/街影/凉沟真墙.py [对照.png]
 出 云/art/sand_town/补墙/真墙/屋里_<jie|lao>_室内.png、傍晚_屋_<jie|lao>.png（名字和 抠好的/ 一样）。
 每张都核：会晃的件停着叠回去，和带衣服的原画比，只许差衣服旁边那条一格宽的细影子（姐妹家 70 格、姥姥家 4 格）；影子留在墙上的话，衣服一晃就剩一根孤零零的竖线，所以不要。葱家不出：葱辫子背后换成了石头，不是原来的墙。"""
 import sys; sys.dont_write_bytecode = True
 import json; from pathlib import Path
 这 = Path(__file__).resolve().parent; T = 这.parent; A = T.parents[1] / 'art/sand_town'; 看 = sys.argv[1] if len(sys.argv) > 1 else None; sys.argv = ['x']
-sys.path[:0] = [str(这), str(T / '踩上去会动'), str(T / '凉沟'), str(T.parents[2] / 'cloud_steam/tools')]
+sys.path[:0] = [str(这), str(T / '踩上去会动'), str(T / '凉沟'), str(T.parents[2] / '云/planets/tools')]
 import numpy as np; from PIL import Image; import 凉沟早上 as Z, fresh; from 看吊着 import 画, 摆
 读 = lambda p: np.array(Image.open(p).convert('RGBA')); 抠 = A / '凉沟/踩上去会动/抠好的'; 盒 = A / '踩上去会动/屋里'; 出 = A / '补墙/真墙'; 出.mkdir(parents=True, exist_ok=True)
 t = (T / '凉沟/屋里.py').read_text()

@@ -1,5 +1,5 @@
 """树根台子边上搭着的一块布，从上头洗衣台吹下来的。早上地上多出来的东西（finds.gd 的 drape）。颜色和包里那块布的图标一样。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/能动手的东西/搭着的布.py → 云/art/sand_town/能动手的东西/搭着的布.png
+在 云/planets 下：python3 -B ../tools/sand_town/能动手的东西/搭着的布.py → 云/art/sand_town/能动手的东西/搭着的布.png
 头 3 行搁在台面上，往下的垂着；游戏里垂着的那截一行一行跟着风偏。"""
 import math
 from pathlib import Path

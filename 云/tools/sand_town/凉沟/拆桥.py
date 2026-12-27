@@ -1,6 +1,6 @@
-"""凉沟里踩上去会动的东西：吊桥、梯子、木板台、吊床。画好的几层里不要它们，另外画成零件，由 cloud_steam/scripts/hang.gd 画。
+"""凉沟里踩上去会动的东西：吊桥、梯子、木板台、吊床。画好的几层里不要它们，另外画成零件，由 云/planets/scripts/hang.gd 画。
   python3 -B 拆桥.py 底      先跑一次：四块重画一遍，梯子、绳桥、辣椒、吊床不画，存到 踩上去会动/底/（四十来秒；别的画改了要重跑）
-  python3 -B 拆桥.py         出 踩上去会动/图.png（零件）、件.json（位置）、抠好的/（不带它们的几层，cloud_steam/tools/lianggou_make.py 读它）
+  python3 -B 拆桥.py         出 踩上去会动/图.png（零件）、件.json（位置）、抠好的/（不带它们的几层，云/planets/tools/lianggou_make.py 读它）
 桥板、绳、梯子、码头板面在 板.py 里画，每一座、每一架都不一样。别的木台不重画，只把最上面那层板抄一份出来让它沉。"""
 import sys; sys.dont_write_bytecode = True
 import json, numpy as np; from PIL import Image

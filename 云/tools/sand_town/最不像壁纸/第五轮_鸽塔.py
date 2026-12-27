@@ -19,7 +19,7 @@ L = f[..., :3].astype(int).sum(-1); f = np.where((k & ((L > 420) | (L < 130)))[.
 g = f.copy(); M = ND.median_filter(f[..., :3].astype(int).sum(-1), (3, 5)); 近 = np.abs(f[..., :3].astype(int).sum(-1) - M) > 14
 for y, x in zip(*np.nonzero(k & 近)): q = f[max(y - 1, 0):y + 2, max(x - 2, 0):x + 3].reshape(-1, 4); g[y, x] = q[np.abs(q[:, :3].astype(int).sum(-1) - M[y, x]).argmin()]
 c[k] = g[k]; Image.fromarray(a).save(出 / 'sand_huaishu_cliff.png')
-b = np.array(Image.open(CL / 'cloud_steam/art/jing/新/镇/鸽子房_后.png').convert('RGBA')); l, _ = ND.label(b[..., 3] > 0, np.ones((3, 3)))
+b = np.array(Image.open(CL / '云/planets/art/jing/新/镇/鸽子房_后.png').convert('RGBA')); l, _ = ND.label(b[..., 3] > 0, np.ones((3, 3)))
 for x, y in ((257, 30), (349, 113), (346, 103)):          # 世界 (900,-23) 那一屏里，那一块的左上角
     n = next(i + 1 for i, s in enumerate(ND.find_objects(l)) if (s[1].start, s[0].start) == (x - 126, y - 30)); print('去掉', (l == n).sum()); b[l == n] = 0
 Image.fromarray(b).save(出 / '鸽子房_后.png'); print('崖面补', int(m.sum()))

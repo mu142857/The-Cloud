@@ -169,9 +169,9 @@ def 炉子():
 
 
 if __name__ == '__main__':
-    import sys; sys.path.insert(0, str(H.parents[3] / 'cloud_steam/tools')); import swing
+    import sys; sys.path.insert(0, str(H.parents[3] / '云/planets/tools')); import swing
     活 = {'摊_干果_货': 干果, '干果筐一': lambda: 筐('干果筐一', 3, 2), '干果筐二': lambda: 筐('干果筐二', 8, 1), '摊_烤饼_货': 烤饼, '烤饼的炉子': 炉子, '摊_桥头早饭_货': 早饭, '摊_陶碗_货': 陶碗, '摊_瓜': 瓜, '摊_旧帽子': 帽子, '摊_修锁的': 锁车, '摊_卖布的': 布卷, '菜铺的菜筐': lambda: 菜筐('菜铺的菜筐', 5, 6, 0), '菜铺里的筐': lambda: 菜筐('菜铺里的筐', 7, 6, 2), '菜铺顶的筐': lambda: 菜筐('菜铺顶的筐', 4, 0, 1)}
     for n, f in 活.items():
         a, o = f(); assert (a[..., 3] == o[..., 3]).all(), n; Image.fromarray(a).save(出 / f'{n}.png'); m = o[..., 3] > 0; print(n, '明暗差', round(float(亮度(a)[..., 0][m].mean() - 亮度(o)[..., 0][m].mean()), 4), '换了', int((a != o).any(-1).sum()), '/', int(m.sum()))
         if n in swing.HANG:
-            l, b = swing.strips(n, Image.fromarray(a)); _, c = swing.strips(n, Image.fromarray(o)); assert [q[1:] for q in b] == [q[1:] for q in c]; b[0][0].save(出 / f'拆好/{n}_动.png'); g = Image.open(S.parents[2] / f'cloud_steam/art/jing/新/集/{n}.png'); l = l if l.size == g.size else l.crop(l.getbbox()); assert l.size == g.size, (n, l.size, g.size); l.save(出 / f'拆好/{n}.png')
+            l, b = swing.strips(n, Image.fromarray(a)); _, c = swing.strips(n, Image.fromarray(o)); assert [q[1:] for q in b] == [q[1:] for q in c]; b[0][0].save(出 / f'拆好/{n}_动.png'); g = Image.open(S.parents[2] / f'云/planets/art/jing/新/集/{n}.png'); l = l if l.size == g.size else l.crop(l.getbbox()); assert l.size == g.size, (n, l.size, g.size); l.save(出 / f'拆好/{n}.png')

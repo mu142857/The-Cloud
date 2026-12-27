@@ -1,8 +1,8 @@
-# 火盆的光照在飞船、沙地、主角身上的样子，早晚 × 火小、半旺、烧满。只出看图，游戏里是 cloud_steam/scripts/fire_cast.gdshader 和 sun.gdshaderinc 的 by_fire()，两边一样的算法。
+# 火盆的光照在飞船、沙地、主角身上的样子，早晚 × 火小、半旺、烧满。只出看图，游戏里是 云/planets/scripts/fire_cast.gdshader 和 sun.gdshaderinc 的 by_fire()，两边一样的算法。
 # 盆、火苗、圆火光是游戏里那几张（art/newlook/brazier），圆 = brazier.gd 的 _draw_add 乘多少。跑法：python3 -B 火盆的光.py（几秒）
 import os, numpy as np; from PIL import Image
-os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../../cloud_steam'))
-S='../云/art/sand_town/街影/'; D='art/newlook/areas/sand_zhenxi/'; X0,Y0,W,H=200,300,330,150
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../../../云/planets'))
+S='../art/sand_town/街影/'; D='art/newlook/areas/sand_zhenxi/'; X0,Y0,W,H=200,300,330,150
 def 图(n): return np.array(Image.open(D+n+'.png').convert('RGBA').crop((X0,Y0,X0+W,Y0+H))).astype(float)/255
 def 船图():                                                       # 飞船和船前的土拆成单独两张了（sand_jing.json），镇坐标 + 1960 = 镇西这块图里的位置
     im=Image.fromarray((图('lower')*255).round().astype(np.uint8))

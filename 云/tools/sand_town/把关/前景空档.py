@@ -1,5 +1,5 @@
 """走到底，前景连着空多长。沿 打磨.py 的每一条路，每 24 格算一次屏上看得见多少前景（按图的真像素，淡入淡出、视差、贴边都照 stream.gd / lianggou.gd）。只读，不改东西。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/把关/前景空档.py [挪位置.json] [全]
+在 云/planets 下：python3 -B ../tools/sand_town/把关/前景空档.py [挪位置.json] [全]
 挪位置.json：{"挪": {件名: [右, 下]}, "拿掉": [件名], "加新": [整条，加 "图" = 图在哪]}。屏上露出不到 1500 格（一屏的百分之一多点）算没有。「全」= 每条路每一屏都写有什么。"""
 import sys, json; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H)); A = sys.argv[1:]; sys.argv = ['x']
 import numpy as np; from PIL import Image; import 打磨 as M, 连着走 as L
@@ -12,12 +12,12 @@ def 数(S, x, y):      # 这张图摆在屏上 (x,y)，露出几格
 for w in json.load(open('data/maps/sand_jing.json'))['wide'] + 改.get('加新', []):
     n = w['pic'].split('/')[-1][:-4]
     if w['over'][0] != '最前' or w.get('look') == 'old' or w.get('eve') or '/晚/' in w['pic'] or n in 改.get('拿掉', []): continue
-    dx, dy = 改.get('挪', {}).get(n, (0, 0)); p = w.get('图') or w['pic'].replace('res://', '')
+    dx, dy = 改.get('挪', {}).get(n, (0, 0)); p = w.get('图') or w['pic'].replace('res://planets/', '')
     if w.get('hang'):
         sys.path.insert(0, 'tools'); import swing; im = swing.pose(Image.open(p), w['size'], w['hang'], clock=0, x=w['at'][0]); S = np.pad((np.array(im.convert('RGBA'))[..., 3] > 60).astype(np.int32).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
     else: S = 积(p, *w['size'])
     件.append((n, S, {**w, 'at': [w['at'][0] + dx, w['at'][1] + dy]}))
-沟 = json.load(open('data/maps/sand_lg.json'))['gou']; 沟件 = [(q['n'] if 'n' in q else q['pic'].split('/')[-1][:-4], 积(q['pic'].replace('res://', ''), *q['size']), q) for q in 沟['front'] if q['speed'][0] > 1]
+沟 = json.load(open('data/maps/sand_lg.json'))['gou']; 沟件 = [(q['n'] if 'n' in q else q['pic'].split('/')[-1][:-4], 积(q['pic'].replace('res://planets/', ''), *q['size']), q) for q in 沟['front'] if q['speed'][0] > 1]
 藤夹 = 改.get('沟藤', 'art/newlook/lianggou/踩上去会动'); 沟件 = [q for q in 沟件 if q[0] not in 改.get('拿掉', [])]; 藤 = json.load(open(藤夹 + '/前藤.json')); z = np.array(Image.open(藤夹 + '/前藤.png').convert('RGBA'))[..., 3] > 60
 for v in 藤['vines']:
     l = 藤['layers'][v['layer']]; x, y, w, h = v['cell']

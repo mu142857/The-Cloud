@@ -2,10 +2,10 @@
   python3 -B 第二个十分钟_核.py          街上三只飞碟、斜绳上那只滑子，按着 Shift 直冲过去给抓几回、抓在哪
   python3 -B 第二个十分钟_核.py 改      粮行街那只，跑着来的人单给一段松的时候（easy_run），前后各抓几回
   python3 -B 第二个十分钟_核.py 三条路    三条路一步一步的钟：路照地图量（225 一秒），每件事几秒是估的
-飞碟的钟借 cloud_steam/tools/drone_trip.py，它照抄 drone.gd。抓完放回哪、灯灭多久照 drone.gd 的 _take()；放下来以后愣几秒再跑是假设的。"""
+飞碟的钟借 云/planets/tools/drone_trip.py，它照抄 drone.gd。抓完放回哪、灯灭多久照 drone.gd 的 _take()；放下来以后愣几秒再跑是假设的。"""
 import json, random, sys, statistics as st
 from pathlib import Path
-STEAM = Path(__file__).resolve().parents[4] / "cloud_steam"
+STEAM = Path(__file__).resolve().parents[4] / "云/planets"
 WAY3, NEW = "三条路" in sys.argv, "改" in sys.argv; sys.argv = sys.argv[:1]
 sys.path.insert(0, str(STEAM / "tools"))
 import drone_trip as T

@@ -147,11 +147,11 @@ def 缝边石():
     return lit(s, (-.62, -.62, .48), 底=.24, 亮=.52, 沉=.0, 边=1.0, 换=暗, 缘='洞')
 def 沟底叶():
     """沟底那一长条前景：别的不动，只把压在下码头梯子口上的那丛大叶换成重画的，往左挪开，梯子露全。"""
-    from scipy import ndimage as N; a = np.array(Image.open(CLOUD.parent / 'cloud_steam/art/newlook/lianggou/沟底_10_前景远_沟底.png').convert('RGBA')); l, n = N.label(a[..., 3] > 0, np.ones((3, 3))); b = N.find_objects(l); i = max(range(n), key=lambda i: (l[b[i]] == i + 1).sum() if b[i][1].start > 1400 else 0); x0, y0 = b[i][1].start, b[i][0].start; a[l == i + 1] = 0
+    from scipy import ndimage as N; a = np.array(Image.open(CLOUD.parent / '云/planets/art/newlook/lianggou/沟底_10_前景远_沟底.png').convert('RGBA')); l, n = N.label(a[..., 3] > 0, np.ones((3, 3))); b = N.find_objects(l); i = max(range(n), key=lambda i: (l[b[i]] == i + 1).sum() if b[i][1].start > 1400 else 0); x0, y0 = b[i][1].start, b[i][0].start; a[l == i + 1] = 0
     q = 大叶丛(176, a.shape[0] - y0 + 2, 3); m = q[..., 3] > 0; r = a[y0 - 2:, x0 - 112:x0 - 112 + 176]; r[m[:r.shape[0]]] = q[:r.shape[0]][m[:r.shape[0]]]; return a
 def 半腰远():
     """半腰那一整张前景：别的不动，只拿掉吊桥底下那根斜绳（两头都断在半空，又跟桥几乎平行，看着乱）。"""
-    from scipy import ndimage as N; a = np.array(Image.open(CLOUD.parent / 'cloud_steam/art/newlook/lianggou/半腰_10_前景远.png').convert('RGBA')); l, n = N.label(a[..., 3] > 0, np.ones((3, 3))); b = N.find_objects(l); 绳号 = [i + 1 for i, q in enumerate(b) if q[1].stop - q[1].start > 380 and q[0].stop - q[0].start < 260 and 700 < q[1].start < 900]; assert len(绳号) == 1, 绳号; print('拿掉', b[绳号[0] - 1]); a[l == 绳号[0]] = 0; return a
+    from scipy import ndimage as N; a = np.array(Image.open(CLOUD.parent / '云/planets/art/newlook/lianggou/半腰_10_前景远.png').convert('RGBA')); l, n = N.label(a[..., 3] > 0, np.ones((3, 3))); b = N.find_objects(l); 绳号 = [i + 1 for i, q in enumerate(b) if q[1].stop - q[1].start > 380 and q[0].stop - q[0].start < 260 and 700 < q[1].start < 900]; assert len(绳号) == 1, 绳号; print('拿掉', b[绳号[0] - 1]); a[l == 绳号[0]] = 0; return a
 表 = dict(牵绳=牵绳, 蜂巢=蜂巢, 竹槽=竹槽, 扇架=扇架, 皮囊架=皮囊架, 大叶丛=大叶丛, 水道近=水道近, 水道远=水道远, 捞草耙=捞草耙, 缝边石=缝边石, 沟底叶=沟底叶, 半腰远=半腰远)
 if __name__ == '__main__':
     看 = 命[:1] == ['看']; 名 = 命[2:] if 看 else 命; 名 = 名 or list(表); I = {n: 表[n]() for n in 名}

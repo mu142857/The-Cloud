@@ -3,7 +3,7 @@
  "件": [
   {
    "layer": "近前",
-   "pic": "res://art/jing/前/旧渔网_动.png",
+   "pic": "res://planets/art/jing/前/旧渔网_动.png",
    "at": [
     8223,
     610
@@ -117,9 +117,9 @@
   },
   {
    "layer": "近前_晚",
-   "pic": "res://art/jing/前/晚/旧渔网_动.png",
+   "pic": "res://planets/art/jing/前/晚/旧渔网_动.png",
    "eve": true,
-   "with": "res://art/jing/前/旧渔网_动.png",
+   "with": "res://planets/art/jing/前/旧渔网_动.png",
    "at": [
     8223,
     610

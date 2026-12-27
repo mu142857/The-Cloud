@@ -2,9 +2,9 @@
     python3 -B 碰一下.py     → 云/art/sand_town/能动手的东西/：碰/*.png 一格一格横排、碰一下.json（几格、几秒、站哪），改/*.png 换掉的原图
 碰：站到跟前按 E，她伸手碰一下，东西自己动一回，看得出为什么拿不走。scripts/poke.gd 读。
 改：不给反应，改得不像能拿：五只空木盆（和能坐的那只像）、粮袋上那块粉布（像干粮）、老瘪墙上那块灰铁（像铃）。
-原图第一次从 cloud_steam 抄到 磨前/，以后都从 磨前/ 画，跑几遍一样。"""
+原图第一次从 云/planets 抄到 磨前/，以后都从 磨前/ 画，跑几遍一样。"""
 import json, shutil; from pathlib import Path; from PIL import Image
-G = Path(__file__).resolve().parents[4]; O = G / '云/art/sand_town/能动手的东西'; 游 = G / 'cloud_steam/art/newlook/areas'
+G = Path(__file__).resolve().parents[4]; O = G / '云/art/sand_town/能动手的东西'; 游 = G / '云/planets/art/newlook/areas'
 for d in ('磨前', '碰', '改'): (O / d).mkdir(parents=True, exist_ok=True)
 def 色(h): return (*bytes.fromhex(h), 255)
 def 开(块, 名):
@@ -182,8 +182,8 @@ for r in (表['sand_lg_yao/姥姥的床脚箱'], *(表['sand_lg_yao/姥姥的床
 for r in (表['sand_lg_kou/沟口的菜筐'], 表['sand_lg_kou/沟口的菜筐']['two'], 表['sand_lg_kou/沟口的菜筐']['three']): r['aside'] = [-44, None]      # 站开一点，菜滚到她脚边停住，不滚到她身后去
 for k, 左 in {'sand_lg_yao/姐妹的箱子': -24, 'sand_huaishu/拉坯铺门口的罐': -24, 'sand_yaopo/通铺门口的泥桶': -20, 'sand_zhenxi/卸下来的车轮': -18}.items(): 表[k]['stand'][0] = min(表[k]['stand'][0], 左 - 2); 表[k]['aside'][0] = 左      # 这四件她再站开几格，拼图看着才不挤
 表.pop('sand_lg_an/水道的浮木')      # 水道太暗，木头看不清，动了也没人发现
-import 灯下; print('灯下另有一条：', 灯下.出灯(G / 'cloud_steam', 表, O / '碰'))
-(O / '碰一下.json').write_text(json.dumps({'_comment': '看着能拿、其实拿不走的。scripts/poke.gd 读，云/tools/sand_town/能动手的东西/碰一下.py 出的，别手改。坐标从那件的左上角算。off = 图往左、往上多出几格；steps 头一格 0.5 秒是等手伸到', 'dir': 'res://art/newlook/poke/', **眼, 'things': 表}, ensure_ascii=False, indent=1))
+import 灯下; print('灯下另有一条：', 灯下.出灯(G / '云/planets', 表, O / '碰'))
+(O / '碰一下.json').write_text(json.dumps({'_comment': '看着能拿、其实拿不走的。scripts/poke.gd 读，云/tools/sand_town/能动手的东西/碰一下.py 出的，别手改。坐标从那件的左上角算。off = 图往左、往上多出几格；steps 头一格 0.5 秒是等手伸到', 'dir': 'res://planets/art/newlook/poke/', **眼, 'things': 表}, ensure_ascii=False, indent=1))
 
 # ================================================================ 改得不像能拿
 def 盆(名, 块, 洞, 草):

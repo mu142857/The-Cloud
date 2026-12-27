@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """跟着大缸走一整趟：照 jar_cart.gd 的写法推缸，飞碟从每个拍子上开始各走一遍，她跟在棚子底下，反应慢几拍。
-python3 -B 打通路/大缸_走一趟.py。数现读 cloud_steam/data/jar_cart.json、drones.json，不开 Godot。"""
+python3 -B 打通路/大缸_走一趟.py。数现读 云/planets/data/jar_cart.json、drones.json，不开 Godot。"""
 import json
 from pathlib import Path
-C=Path(__file__).resolve().parents[4]/"cloud_steam/data"; J=json.loads((C/"jar_cart.json").read_text()); G=J["goose"]; W=next(d for d in json.loads((C/"drones.json").read_text())["list"] if d["id"]=="西街的飞碟"); E=W["while"]; R=json.loads((C/"drone.json").read_text())["drone"]; roof=W["cover"][0]
+C=Path(__file__).resolve().parents[4]/"云/planets/data"; J=json.loads((C/"jar_cart.json").read_text()); G=J["goose"]; W=next(d for d in json.loads((C/"drones.json").read_text())["list"] if d["id"]=="西街的飞碟"); E=W["while"]; R=json.loads((C/"drone.json").read_text())["drone"]; roof=W["cover"][0]
 DT=1/60; LEG=(E["to"]-E["from"])/E["speed"]; LAP=2*(LEG+E["hold"]); DESK=6355; half=R["light_w"]/2
 def fly(t):
     t%=LAP; w=t<LEG+E["hold"]; u=min((t if w else t-LEG-E["hold"])/LEG,1); return E["to"]-(E["to"]-E["from"])*u if w else E["from"]+(E["to"]-E["from"])*u

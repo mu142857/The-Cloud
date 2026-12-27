@@ -151,7 +151,7 @@ def 骨():
     p.存('大船骨')
 def 崖脚():
     """干瀑布口往外看，石壁和白地之间原来是一条平线：沿着 望远.png 的上沿堆一溜塌下来的碎石，有高有低，有断开的地方"""
-    a = np.array(Image.open(Path(__file__).resolve().parents[4] / 'cloud_steam/art/newlook/lianggou/半路/望远.png').convert('RGBA')); 沿 = (a[..., 3] > 0).argmax(0); W = a.shape[1]; 上 = 16; p = 纸(W, 上 + 40); 数 = np.random.default_rng(7)
+    a = np.array(Image.open(Path(__file__).resolve().parents[4] / '云/planets/art/newlook/lianggou/半路/望远.png').convert('RGBA')); 沿 = (a[..., 3] > 0).argmax(0); W = a.shape[1]; 上 = 16; p = 纸(W, 上 + 40); 数 = np.random.default_rng(7)
     C = ((214, 176, 148), (196, 156, 132), (180, 140, 120), (166, 126, 110)); 堆 = np.zeros(W); X = np.arange(W)
     for 中, 半, 高 in ((14, 30, 8), (62, 22, 5), (112, 46, 11), (166, 20, 4), (226, 38, 9), (262, 24, 6), (318, 52, 12), (392, 26, 5), (438, 40, 10), (486, 18, 4), (548, 50, 11), (604, 24, 6), (660, 42, 9), (708, 26, 7)): 堆 = np.maximum(堆, 高 * np.clip(1 - np.abs(X - 中 + 3 * np.sin(X * .3)) / 半, 0, 1) ** .8)
     堆 = np.round(堆 + .9 * np.sin(X * .21) * (堆 > 1)); 脚 = np.round(2 + 1.6 * np.sin(X * .067) + 1.2 * np.sin(X * .19 + 1))

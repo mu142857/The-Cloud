@@ -1,13 +1,13 @@
-"""客栈睡觉用的两张图，照新屋（沙漠房子/成品/zhan/室内.png）修。在 cloud_steam 下跑 python3 -B ../云/tools/sand_town/街影/客栈睡觉.py
+"""客栈睡觉用的两张图，照新屋（沙漠房子/成品/zhan/室内.png）修。在 云/planets 下跑 python3 -B ../tools/sand_town/街影/客栈睡觉.py
 原稿是 sand-houses 的 客栈铺盖，不动它；出到 云/art/sand_town/街影/客栈睡觉/，拷去 art/newlook/inn/，day.json「睡」的「窗里的天」跟着改位置和格子。
 窗里的天：只留窗洞里看得见天的格子，窗框由屋里自己的光管；旁边那扇小格窗一起变黑、一起亮。
 床头小灯：只留灯和火苗，墙上那圈光由 taowa.json 的晚灯照（和别的灯一个颜色）。"""
 import json,numpy as np; from pathlib import Path; from PIL import Image
 import os,sys; sys.dont_write_bytecode=True
-O=Path('../云/art/sand_town/街影/客栈睡觉'); 源=O/'原稿'; 源.mkdir(exist_ok=True)
-_回=os.getcwd(); _出=源.resolve(); os.chdir('../云/tools/sand_town/沙漠房子'); sys.path.insert(0,'.'); import 客栈铺盖 as 盖; 盖.前.出=_出; 盖.前.件={}; 盖.灯(); 盖.天(); os.chdir(_回)      # 照现在的 室内.png 从头出，窗换过也对得上
+O=Path('../art/sand_town/街影/客栈睡觉'); 源=O/'原稿'; 源.mkdir(exist_ok=True)
+_回=os.getcwd(); _出=源.resolve(); os.chdir('../tools/sand_town/沙漠房子'); sys.path.insert(0,'.'); import 客栈铺盖 as 盖; 盖.前.出=_出; 盖.前.件={}; 盖.灯(); 盖.天(); os.chdir(_回)      # 照现在的 室内.png 从头出，窗换过也对得上
 rd=lambda p:np.array(Image.open(p).convert('RGBA'))
-屋=rd('../云/art/sand_town/沙漠房子/成品/zhan/室内.png').astype(int); 屋在=(8522,86); 旧在=(8596,171); 新在=(8574,171); 宽,高=54,34
+屋=rd('../art/sand_town/沙漠房子/成品/zhan/室内.png').astype(int); 屋在=(8522,86); 旧在=(8596,171); 新在=(8574,171); 宽,高=54,34
 天=rd(源/'窗里的天.png'); N=天.shape[1]//32; 亮=lambda x0,y0,w,h:(lambda q:(q[...,0]>150)&(q[...,2]>85)&(q[...,3]>0))(屋[y0-屋在[1]:y0-屋在[1]+h,x0-屋在[0]:x0-屋在[0]+w])
 大=亮(*旧在,32,34); 大&=np.arange(32)[None]<24; 小=亮(新在[0],新在[1],22,34); out=np.zeros((高,宽*N,4),np.uint8)
 for i in range(N):

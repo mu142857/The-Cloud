@@ -5,7 +5,7 @@
 主次（定调一屏/主次.md）：淘家的主角是灯，歇脚屋的主角是那束光。家具只比墙亮一点点，里面的花纹只差一档。"""
 import sys, json; from pathlib import Path; 我_ = Path(__file__).resolve().parent; sys.dont_write_bytecode = True
 sys.path[:0] = [str(我_.parent / '定调一屏')]; import numpy as np; from PIL import Image; from 底子 import noise, shift
-ROOT = 我_.parents[2]; OUT = ROOT / 'art/sand_town/逆光/小物件'; AR = ROOT.parent / 'cloud_steam/art/areas'
+ROOT = 我_.parents[2]; OUT = ROOT / 'art/sand_town/逆光/小物件'; AR = ROOT.parent / '云/planets/art/areas'
 MINE = {p['id']: dict(p, 块=b) for b in ('sand_qu_s3', 'sand_qu_x2') for p in json.loads((AR / b / 'walk.json').read_text())['props'] if p.get('house') in ('xie', 'tao')}
 hx = lambda s: np.array([[int(c[i:i + 2], 16) for i in (0, 2, 4)] for c in s.split()], float)
 #      一档比一档亮，头三四档平时用，后面几档只给接到光的地方

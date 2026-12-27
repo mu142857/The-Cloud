@@ -2,7 +2,7 @@
 python3 -B -W ignore 屋顶.py 出夹 [--傍晚] [--新] [从 到]     出 屋顶_NN_块.png（1 倍）、单.json；--新 = 贴上 待审/屋顶窗口*/ 里画好的"""
 import sys,json; from pathlib import Path
 HH=Path(__file__).resolve().parent; A0=A=sys.argv[1:]; 出=Path(A[0]).resolve() if A[0]!='_' else HH; 出.mkdir(parents=True,exist_ok=True); EVE='--傍晚' in A; 数=[int(a) for a in A[1:] if a.isdigit()]
-sys.path[:0]=[str(HH.parent/'门'),str(HH.parents[3]/'cloud_steam/tools')]; sys.argv=['x']+(['--傍晚'] if EVE else [])
+sys.path[:0]=[str(HH.parent/'门'),str(HH.parents[3]/'云/planets/tools')]; sys.argv=['x']+(['--傍晚'] if EVE else [])
 import fresh
 台=[]
 for b in fresh.blocks():

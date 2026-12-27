@@ -1,7 +1,7 @@
 [
  {
   "layer": "接头_坡六",
-  "pic": "res://art/jing/新/接头/坡六.png",
+  "pic": "res://planets/art/jing/新/接头/坡六.png",
   "at": [
    8113,
    896
@@ -18,7 +18,7 @@
  },
  {
   "layer": "接头_漏光的裂口",
-  "pic": "res://art/jing/新/接头/漏光的裂口.png",
+  "pic": "res://planets/art/jing/新/接头/漏光的裂口.png",
   "at": [
    8208,
    949

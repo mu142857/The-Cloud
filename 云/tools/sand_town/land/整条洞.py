@@ -1,7 +1,7 @@
 """土洞整条看过以后的减法：只减实物，光一律不动。拿走 1123、2306、2806 三根木撑（画死在大图里的，墙顺着土层补上）；
 2306 上头的洞顶空了，吊两撮细根（掖在洞顶土后头，会晃）。泥块她能变，不拿也不改颜色。原样先存 云/art/sand_town/整条洞/原/，出同名同尺寸 + 位置.json。在项目根跑"""
 import json, shutil; from pathlib import Path; import numpy as np; from PIL import Image
-区 = Path('cloud_steam/art/newlook/areas'); 出 = Path('云/art/sand_town/整条洞'); 原 = 出 / '原'; 原.mkdir(parents=True, exist_ok=True); 换 = []; 数 = np.random.default_rng(7)
+区 = Path('云/planets/art/newlook/areas'); 出 = Path('云/art/sand_town/整条洞'); 原 = 出 / '原'; 原.mkdir(parents=True, exist_ok=True); 换 = []; 数 = np.random.default_rng(7)
 def 读(路):
     名 = 路.replace('/', '__'); (原 / 名).exists() or shutil.copy(区 / 路, 原 / 名); return np.array(Image.open(原 / 名).convert('RGBA'))
 def 存(路, a): 名 = 路.replace('/', '__'); Image.fromarray(a).save(出 / 名); 换.append(dict(图=名, 换掉='art/newlook/areas/' + 路))

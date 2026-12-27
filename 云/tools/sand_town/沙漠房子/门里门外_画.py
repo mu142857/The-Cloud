@@ -1,6 +1,6 @@
 """外墙的开口里看进去的那一块，换成屋里同一格真有的东西（屋里.png + 屋里的小件）。只换看进去的格子（贴片_前墙）；屋里那头也要跟着改的出 贴片_室内；要挖成透明的出 挖_前墙（不透明的格子 = 挖掉）。窗框、花盆、窗帘、糖条、茶壶这些长在外墙上的一格不动。
 python3 -B -W ignore 门里门外_画.py          出到 art/sand_town/沙漠房子/待审/门里门外/areas/<块>/houses/<屋>/贴片_前墙.png。不开 Godot"""
-import sys,os; from pathlib import Path; H=Path(__file__).resolve().parent; 游=H.parents[3]/'cloud_steam'; 审=H.parents[2]/'art/sand_town/沙漠房子/待审/门里门外/areas'
+import sys,os; from pathlib import Path; H=Path(__file__).resolve().parent; 游=H.parents[3]/'云/planets'; 审=H.parents[2]/'art/sand_town/沙漠房子/待审/门里门外/areas'
 os.chdir(游); sys.path.insert(0,str(H.parent/'街影')); import numpy as np; from PIL import Image; import 屋里三段 as R
 hx=lambda s:np.array([[int(c[i:i+2],16) for i in (0,2,4)] for c in s.split()],float)
 def 图(k,f): b,h=k.split('/'); return np.array(Image.open(f'art/newlook/areas/{b}/houses/{h}/{f}.png').convert('RGBA'))

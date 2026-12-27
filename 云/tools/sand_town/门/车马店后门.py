@@ -1,5 +1,5 @@
-"""车马店那扇小门：镇上那头推不动，暗渠那头有头牛卧着顶住它。喂一把草，牛起身走开，门就通了（cloud_steam/scripts/stable_door.gd 放）。
-牛用 sand_town_folk_art.py 的骨架，只多几个姿势；门板用 门画.py 的。出 art/sand_town/门/车马店后门/ 的 门牛.png、门牛.json、看图.png；--装 = 连 cloud_steam/art/newlook/stable_door.* 一起写
+"""车马店那扇小门：镇上那头推不动，暗渠那头有头牛卧着顶住它。喂一把草，牛起身走开，门就通了（云/planets/scripts/stable_door.gd 放）。
+牛用 sand_town_folk_art.py 的骨架，只多几个姿势；门板用 门画.py 的。出 art/sand_town/门/车马店后门/ 的 门牛.png、门牛.json、看图.png；--装 = 连 云/planets/art/newlook/stable_door.* 一起写
 "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B tools/sand_town/门/车马店后门.py"""
 import sys, json, math
 from pathlib import Path
@@ -136,5 +136,5 @@ def sheet():
     return A_.crop((0, 0, W, y + row)), at
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True); im, at = sheet(); im.save(OUT / "门牛.png"); J = dict(_comment="云/tools/sand_town/门/车马店后门.py 出的，别手改。每件一格一格的 [x, y, 宽, 高]", cells=at); (OUT / "门牛.json").write_text(json.dumps(J, ensure_ascii=False))
-    if "--装" in sys.argv: im.save(R / "cloud_steam/art/newlook/stable_door.png"); (R / "cloud_steam/art/newlook/stable_door.json").write_text(json.dumps(J, ensure_ascii=False))
+    if "--装" in sys.argv: im.save(R / "云/planets/art/newlook/stable_door.png"); (R / "云/planets/art/newlook/stable_door.json").write_text(json.dumps(J, ensure_ascii=False))
     b = Image.new("RGBA", im.size, (206, 150, 106, 255)); b.alpha_composite(im); b.resize((b.width * 2, b.height * 2), 0).save(OUT / "看图.png"); print(im.size)

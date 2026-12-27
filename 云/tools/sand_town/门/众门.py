@@ -1,7 +1,7 @@
 """其余的门，一扇一个样，跟这家的手艺走。python3 -B 众门.py [名字…]，出 前墙、洞影、门_0…（木门五格，帘子八格）"""
 import sys; from pathlib import Path
 H=Path(__file__).resolve().parent; sys.path.insert(0,str(H)); from 门画 import *
-R=H.parents[3]; ART=R/'cloud_steam/art/newlook/areas'; OUT=R/'云/art/sand_town/门'
+R=H.parents[3]; ART=R/'云/planets/art/newlook/areas'; OUT=R/'云/art/sand_town/门'
 开=(0,.36,.58,.8,1)
 铁=hexs('1f1412','35231f','4e3630','6b4c42','8d6a59','b8937a'); 石=hexs('4b2b25','66413a','80574b','9a6e5d','b48872','cda68c'); 皮=hexs('4a2a1e','6b4130','8c5b41','a97655','c59372','ddb591'); 草=hexs('3f2a1a','5c4027','7a5835','96734a','b39162','cfb084')
 def 腾(a,X0,X1,Y0,Y1,l=4,r=4,t=3,取=(6,7)):

@@ -1,10 +1,10 @@
-"""房子和街当中那一带最差的六处。python3 -B -W ignore 脚下.py  →  待审/脚下/（路和 cloud_steam/art/ 底下一样；石墙尾 是新的一张，压在槐树下底图的石头墙上面）
+"""房子和街当中那一带最差的六处。python3 -B -W ignore 脚下.py  →  待审/脚下/（路和 云/planets/art/ 底下一样；石墙尾 是新的一张，压在槐树下底图的石头墙上面）
   漂姐家西边、东边两段院墙：墙头是尺子拉的一条线，西头一刀切到地；  缸婆家西边的石头墙：左边一刀切，下半截一块平土
   糖铺、布庄门口两堆菜筐：跟后头的墙一个色，糊成了砖台；  写信铺外头的木箱：三块平色
 菜筐的外形一格没动（她能站上去，踩得动/出.py 照这个外形切）。院墙在街后面，不能踩，外形可以改。"""
 import numpy as np; from pathlib import Path; from PIL import Image
 from 屋顶过日子 import 纸,色,写
-G=Path(__file__).resolve().parents[4]/'cloud_steam/art'; 待=Path(__file__).resolve().parents[3]/'art/sand_town/沙漠房子/待审/脚下'
+G=Path(__file__).resolve().parents[4]/'云/planets/art'; 待=Path(__file__).resolve().parents[3]/'art/sand_town/沙漠房子/待审/脚下'
 def 开(p): a=np.array(Image.open(G/p).convert('RGBA')); (待/p).parent.mkdir(parents=True,exist_ok=True); return a
 def 角石(s,x,y,a,b,k):
     """敲出来的石头，五六个角，不是圆斑"""

@@ -1,5 +1,5 @@
 """每样东西谁要：五处小样。底图用 town_map 拼好的五屏（没有人），这里贴人、画新加的东西。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/每样东西谁要/小样.py 底图文件夹 出.png"""
+在 云/planets 下：python3 -B ../tools/sand_town/每样东西谁要/小样.py 底图文件夹 出.png"""
 import json, math, random, sys
 from pathlib import Path
 from PIL import Image, ImageDraw

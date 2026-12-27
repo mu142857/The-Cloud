@@ -8,7 +8,7 @@ import pai as PA; _b6 = PA.bake6
 STR = dict(PA.STREET)
 import pai3 as P3; _b3 = PA.bake6
 import pai4 as P4, tou as T, liu as LI
-G = '../../../cloud_steam/art/patrol/'; W = dict(guo='sand_crowd_07', chong='sand_crowd_12', mu='sand_crowd_05', ding='sand_crowd_08', shi='sand_crowd_01', niao='sand_crowd_10', xie='sand_crowd_11', mou='sand_cowman',
+G = '../../../云/planets/art/patrol/'; W = dict(guo='sand_crowd_07', chong='sand_crowd_12', mu='sand_crowd_05', ding='sand_crowd_08', shi='sand_crowd_01', niao='sand_crowd_10', xie='sand_crowd_11', mou='sand_cowman',
          yan='sand_yange', gang='sand_jarkeeper', gai='sand_gaigai', shu='sand_pacer', jiao='sand_jiaoshu', gen='sand_crowd_09', lin='sand_crowd_18', piao='sand_piaojie')
 def cells(n):
     if n == 'ding': C = T.cells('ding'); return [c[0] for c in C], [c[1] for c in C]

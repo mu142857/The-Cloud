@@ -56,6 +56,6 @@ flag='hatch'; 层=[('桥面','main')]
 def 加(d,i):
     """底下那片光还用 sand-build 的，只为预览好看"""
     import json; from pathlib import Path
-    G=Path(__file__).resolve().parents[4]/'cloud_steam'; b=json.loads((G/'data/locks/hatch.json').read_text()); T=Image.open(G/b['pic'][6:]).convert('RGBA'); q=b['frames'][b['open'][0] if i>2 else b['shut'][0]][0]; n=1 if i>2 else 3; L=[]
+    G=Path(__file__).resolve().parents[4]/'云/planets'; b=json.loads((G/'data/locks/hatch.json').read_text()); T=Image.open(G/b['pic'].removeprefix('res://planets/')).convert('RGBA'); q=b['frames'][b['open'][0] if i>2 else b['shut'][0]][0]; n=1 if i>2 else 3; L=[]
     for k in range(0,n*3,3): x,y,w,h=b['cells'][q[k]]; L.append((T.crop((x,y,x+w,y+h)),q[k+1],q[k+2]))
     d['main']=L+d['main']

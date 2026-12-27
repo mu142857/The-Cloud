@@ -1,0 +1,328 @@
+{
+ "_comment": "新画面（main.newlook）才有的改动，叠在各块的 walk.json 上，旧画面一个数都不变。scripts/worldmap.gd 的 _fresh 和 tools/fresh.py 照同一套规则叠，改一边就改另一边。坐标和 walk.json 一样，从块的左上角算。houses / props = 挪到哪（写在 houses 里的那几栋才接新图，tools/newlook_art.py 照这里拷）；nodes = 点挪到哪、新加的点；drop = 去掉的点，连着它的路和 moves 一起去掉；paths = a、b 一样的换掉那条的 points，没有的加一条；moves = 加的；open_ends = 加的；props 的 lit = 光从哪栋屋顶的洞漏下来，补上就不亮了；layers = 换掉整串层（多了一张图、少了一张图的时候）；hide = 新画面里不要了的小物件（集市的摊子换成 sand_jing.json 里带 when 的大图了）；more = 只有新画面有的小物件，插在 after 那件后面（集市有五个摊子原来没有收摊的样子，旧画面没有图，所以不写进 walk.json）。paths 里写 was = 换掉的是那一条，两头也改（一条路中间插一个点用）；locks = 堵着的九处，tools/locks_make.py 出的；views = 哪间房的镜头框、露几成背景、街面比陶瓦镇低几像素（写法看 scripts/area.gd「一间房」）；sink = 摆在斜路上的小物件往下沉几像素，工具算的；walls = 看不见的墙 [[上头 x, y], [下头 x, y]]，镇坐标（凉沟沟底靠左的梯子上往左一跳会掉进集市，绕过大秤，拿一道挡住）；people = world.json 里谁在这一段时间换个地方站",
+ "add": "res://planets/data/maps/sand_lg.json",
+ "walls": [[[6440, -1200], [6440, -145]]],
+ "sink": "res://planets/data/maps/sand_sink.json",
+ "locks": "res://planets/data/maps/sand_locks.json",
+ "touch": ["res://planets/data/maps/touch_街_sand_huaishu.json", "res://planets/data/maps/touch_街_sand_zhenxi.json", "res://planets/data/maps/touch_街_sand_yaopo.json", "res://planets/data/maps/touch_街_sand_tukeng.json", "res://planets/data/maps/touch_街_sand_ganji.json", "res://planets/data/maps/touch_街_sand_ji_s1.json", "res://planets/data/maps/touch_街_sand_ji_s2.json", "res://planets/data/maps/touch_街_sand_ji_s3.json", "res://planets/data/maps/touch_街_sand_ji_s4.json", "res://planets/data/maps/touch_街_sand_ji_s5.json", "res://planets/data/maps/touch_街_sand_ji_x1.json", "res://planets/data/maps/touch_街_sand_ji_x2.json", "res://planets/data/maps/touch_街_sand_ji_x3.json", "res://planets/data/maps/touch_街_sand_ji_x4.json", "res://planets/data/maps/touch_街_sand_ji_x5.json", "res://planets/data/maps/touch_街_sand_qu_s1.json", "res://planets/data/maps/touch_街_sand_qu_s2.json", "res://planets/data/maps/touch_街_sand_qu_s3.json", "res://planets/data/maps/touch_街_sand_qu_s4.json", "res://planets/data/maps/touch_街_sand_qu_x1.json", "res://planets/data/maps/touch_街_sand_qu_x2.json", "res://planets/data/maps/touch_街_sand_qu_x3.json", "res://planets/data/maps/touch_街_sand_qu_x4.json", "res://planets/data/maps/touch_街_sand_lg_kou.json", "res://planets/data/maps/touch_街_sand_lg_yao.json", "res://planets/data/maps/touch_街_sand_lg_di.json", "res://planets/data/maps/touch_街_sand_lg_an.json", "res://planets/data/maps/touch_草_sand_huaishu.json", "res://planets/data/maps/touch_草_sand_zhenxi.json", "res://planets/data/maps/touch_草_sand_yaopo.json", "res://planets/data/maps/touch_草_sand_shaichang.json", "res://planets/data/maps/touch_草_sand_tukeng.json", "res://planets/data/maps/touch_草_sand_ganji.json", "res://planets/data/maps/touch_草_sand_ji_s1.json", "res://planets/data/maps/touch_草_sand_ji_s2.json", "res://planets/data/maps/touch_草_sand_ji_s3.json", "res://planets/data/maps/touch_草_sand_ji_s4.json", "res://planets/data/maps/touch_草_sand_ji_s5.json", "res://planets/data/maps/touch_凳_sand_ji_s1.json", "res://planets/data/maps/touch_凳_sand_ji_s3.json", "res://planets/data/maps/touch_凳_sand_ji_x4.json", "res://planets/data/maps/touch_凳_sand_qu_s2.json", "res://planets/data/maps/touch_踩_sand_huaishu.json", "res://planets/data/maps/touch_踩_sand_yaopo.json", "res://planets/data/maps/touch_踩_sand_ganji.json", "res://planets/data/maps/touch_踩_sand_ji_s1.json", "res://planets/data/maps/touch_踩_sand_ji_s2.json", "res://planets/data/maps/touch_踩_sand_ji_s3.json", "res://planets/data/maps/touch_踩_sand_ji_s4.json", "res://planets/data/maps/touch_踩_sand_ji_x2.json", "res://planets/data/maps/touch_踩_sand_ji_x4.json", "res://planets/data/maps/touch_踩_sand_qu_s2.json", "res://planets/data/maps/touch_踩_sand_qu_s3.json"],
+ "blocks": {
+  "sand_tukeng": {
+   "props": {"瓜棚上的筐": {"at": [792, 91]}},
+   "nodes": {"土堆西": [105, 411.4]},
+   "paths": [{"was": ["旧土洞东", "坑里洞口"], "a": "土堆西", "b": "坑里洞口", "kind": "walk", "points": [[105, 411.4], [176, 412], [202, 408]]}, {"a": "旧土洞东", "b": "土堆西", "kind": "walk", "points": [[0, 410.7], [105, 411.4]]}]
+  },
+  "sand_ganji": {
+   "props": {"掉在路上的麻袋": {"at": [384, 328]}},
+   "more": [{"after": "路边的石头", "id": "瓦罐堆_大", "at": [1175, 340], "zone": "street", "carry": false}, {"after": "瓦罐堆_大", "id": "瓦罐堆_红", "at": [1197, 344], "zone": "street", "carry": false},
+	{"after": "瓦罐堆_红", "id": "瓦罐堆_小", "at": [1163, 347], "zone": "street", "carry": false}]
+  },
+  "sand_shaichang": {
+   "props": {"晒着的瓦坯一": {"when": ["morning", "noon", "afternoon"]}, "晒着的瓦坯二": {"when": ["morning", "noon", "afternoon"]}},
+   "more": [{"after": "晒着的瓦坯二", "id": "晒着的瓦坯_收", "at": [1085, 254], "zone": "street", "carry": false, "when": ["evening"]}]
+  },
+  "sand_huaishu": {
+   "houses": {"gang": {"at": [4, 262]}, "mian": {"at": [206, 238]}, "pi": {"at": [586, 206]}, "yan": {"at": [886, 196]},
+	"piao": {"at": [206, -34]}, "bank": {"at": [448, -54]}, "liang": {"at": [632, -60]}, "tuo": {"at": [846, 54]}, "shu": {"at": [1040, -62]}},
+   "props": {
+	"屋顶晾坯架": {"at": [752, 229]},
+	"屋顶湿罐": {"at": [702, 237]},
+	"横过来的瓦": {"at": [224, 294]}, "竹架上的罐二": {"at": [1104, 260]}, "竹架上的罐三": {"at": [1303, 254]},
+	"瓦匠家靠墙的长梯": {"at": [1015, 251], "fades": "yan"},
+	"小职员的桌子": {"lit": "mian"},
+	"小职员的凳子": {"lit": "mian"},
+	"粮袋堆中": {"mimic": false}, "屋里的水缸": {"turns_to": "jar_her/水缸_她变的"},
+	"面铺桌子": {"when": ["morning", "noon", "afternoon"]}, "大坑的凳子": {"when": ["morning", "noon", "afternoon"]}, "二坑的凳子": {"when": ["morning", "noon", "afternoon"]},
+	"大缸": {"when": ["morning", "noon", "afternoon"]}, "小缸": {"when": ["morning", "noon", "afternoon"]}
+   },
+   "more": [{"after": "屋里的水缸", "id": "水缸_粮袋前", "turns_to": "jar_her/水缸_她变的", "at": [703, 151], "zone": "indoor", "carry": false, "house": "liang"},
+	{"after": "水缸_粮袋前", "id": "水缸_矮胖", "turns_to": "jar_her/水缸_她变的", "at": [749, 154], "zone": "indoor", "carry": false, "house": "liang"},
+	{"after": "水缸_矮胖", "id": "水缸_细高", "turns_to": "jar_her/水缸_她变的", "at": [776, 149], "zone": "indoor", "carry": false, "house": "liang"},
+	{"after": "面铺桌子", "id": "面铺桌子_收", "at": [292, 371], "zone": "street", "carry": false, "fades": "mian", "when": ["evening"]},
+	{"after": "大缸", "id": "大缸_收", "at": [105, 360], "zone": "street", "carry": false, "fades": "gang", "when": ["evening"]},
+	{"after": "小缸", "id": "小缸_收", "at": [137, 369], "zone": "street", "carry": false, "fades": "gang", "when": ["evening"]},
+	{"after": "柜台", "id": "银行_数到一半", "at": [518, 144], "zone": "indoor", "carry": false, "mimic": false, "house": "bank"},
+	{"after": "银行_数到一半", "id": "银行_三把锁的柜子", "at": [529, 90], "zone": "indoor", "carry": false, "mimic": false, "house": "bank"},
+	{"after": "缸婆的桌子", "id": "缸婆_拼到一半的罐", "at": [73, 372], "zone": "indoor", "carry": false, "mimic": false, "house": "gang"},
+	{"after": "缸婆_拼到一半的罐", "id": "缸婆_一排锔钉", "at": [131, 374], "zone": "indoor", "carry": false, "mimic": false, "house": "gang"},
+	{"after": "银行_三把锁的柜子", "id": "板_银行的图章", "at": [492, 70], "zone": "indoor", "carry": false, "mimic": false, "house": "bank"},
+	{"after": "缸婆_一排锔钉", "id": "床_缸婆", "at": [116, 375], "zone": "indoor", "carry": false, "mimic": false, "house": "gang"},
+	{"after": "水缸_细高", "id": "板_大个的绳账", "at": [678, 115], "zone": "indoor", "carry": false, "mimic": false, "house": "liang"},
+	{"after": "小职员的凳子", "id": "床_蒸姨", "at": [394, 377], "zone": "indoor", "carry": false, "mimic": false, "house": "mian"},
+	{"after": "脏衣筐", "id": "床_漂姐", "at": [248, 90], "zone": "indoor", "carry": false, "mimic": false, "house": "piao"},
+	{"after": "床_漂姐", "id": "板_漂姐的皂", "at": [252, 74], "zone": "indoor", "carry": false, "mimic": false, "house": "piao"},
+	{"after": "数哥的桌子", "id": "床_数哥", "at": [1180, 141], "zone": "indoor", "carry": false, "mimic": false, "house": "shu"},
+	{"after": "大背筐", "id": "床_驼叔", "at": [905, 149], "zone": "indoor", "carry": false, "mimic": false, "house": "tuo"},
+	{"after": "床_驼叔", "id": "板_驼叔的水囊", "at": [908, 130], "zone": "indoor", "carry": false, "mimic": false, "house": "tuo"},
+	{"after": "工具凳", "id": "床_檐哥", "at": [988, 303], "zone": "indoor", "carry": false, "mimic": false, "house": "yan"}
+   ],
+   "nodes": {
+	"缸婆檐左": [26, 325], "缸婆檐右": [170, 325],
+	"面铺檐左": [222, 311], "面铺檐右": [437, 311],
+	"瓦坯垛左": [419, 298], "瓦坯垛右": [442, 298],
+	"拉坯铺顶左": [602, 263],
+	"瓦匠檐左": [912, 280], "瓦匠梯顶": [1020, 256]
+   },
+   "drop": ["缸婆脊左", "缸婆脊右", "横板右", "面铺脊左", "面铺脊右"],
+   "paths": [
+	{"a": "缸婆檐左", "b": "缸婆檐右", "kind": "platform", "points": [[26, 325], [170, 325]]},
+	{"a": "横板左", "b": "面铺檐左", "kind": "platform", "points": [[158, 312], [221, 312], [222, 311]]},
+	{"a": "面铺檐左", "b": "面铺檐右", "kind": "platform", "points": [[222, 311], [437, 311]]},
+	{"a": "瓦坯垛左", "b": "瓦坯垛右", "kind": "platform", "points": [[419, 298], [442, 298]]},
+	{"a": "拉坯铺顶左", "b": "屋顶梯脚", "kind": "platform", "points": [[602, 263], [860, 263], [886, 276]]},
+	{"a": "屋顶梯脚", "b": "瓦匠檐左", "kind": "platform", "points": [[886, 276], [912, 280]]},
+	{"a": "瓦匠檐左", "b": "瓦匠脊", "kind": "platform", "points": [[912, 280], [920, 260], [935, 249], [950, 243], [972, 240]]},
+	{"a": "瓦匠脊", "b": "瓦匠梯顶", "kind": "platform", "points": [[972, 240], [994, 243], [1009, 249], [1020, 256]]},
+	{"a": "瓦匠梯顶", "b": "竹架左", "kind": "platform", "points": [[1020, 256], [1032, 280], [1035, 280]]},
+	{"a": "瓦匠梯顶", "b": "瓦匠梯脚", "kind": "ladder", "points": [[1020, 256], [1020, 399.0]]}
+   ],
+   "moves": [
+	{"a": "横板左", "b": "缸婆檐右", "how": "drop", "fx": 163},
+	{"a": "横板左", "b": "缸婆家门口", "how": "drop", "fx": 200},
+	{"a": "面铺檐右", "b": "瓦坯垛左", "how": "jump", "fx": 428, "tx": 428, "span": [419, 437]},
+	{"a": "瓦坯垛左", "b": "面铺檐右", "how": "drop", "fx": 428},
+	{"a": "瓦坯垛右", "b": "树枝左", "how": "jump", "fx": 442, "tx": 465, "span": [465, 442]},
+	{"a": "拉坯铺顶左", "b": "大台阶中段", "how": "jump", "fx": 602, "tx": 602, "span": [602, 680]}
+   ],
+   "open_ends": ["瓦坯垛左", "瓦坯垛右"]
+  },
+  "sand_zhenxi": {
+   "more": [
+	{"after": "客人的箱子", "id": "床_店嫂", "at": [1067, 313], "zone": "indoor", "carry": false, "mimic": false, "house": "che"},
+	{"after": "床_店嫂", "id": "床_赶路的", "at": [1140, 331], "zone": "indoor", "carry": false, "mimic": false, "house": "che"},
+	{"after": "床_赶路的", "id": "板_店嫂的存粮", "at": [1065, 292], "zone": "indoor", "carry": false, "mimic": false, "house": "che"},
+	{"after": "没人领的货箱", "id": "卸下来的车轮", "at": [1434, 365], "zone": "street", "carry": false}
+   ],
+   "houses": {"che": {"at": [1014, 172]}}
+  },
+  "sand_yaopo": {
+   "more": [
+	{"after": "窑里没搬完的瓦一", "id": "垫石_窑里没搬完的瓦一", "at": [513, 593], "zone": "indoor", "carry": false, "mimic": false, "house": "yao"},
+	{"after": "窑里没搬完的瓦二", "id": "垫石_窑里没搬完的瓦二", "at": [703, 526], "zone": "indoor", "carry": false, "mimic": false, "house": "yao"},
+	{"after": "通铺的脏衣筐", "id": "板_河马的碗", "at": [146, 615], "zone": "indoor", "carry": false, "mimic": false, "house": "pu"}
+   ],
+   "houses": {"pu": {"at": [-44, 524]}, "peng": {"at": [176, 158]}, "yao": {"at": [370, 350]}}
+  },
+  "sand_qu_s1": {
+   "more": [
+	{"after": "干了的泥一", "id": "垫石_干了的泥一", "at": [310, 432], "zone": "street", "carry": false, "mimic": false},
+	{"after": "干了的泥二", "id": "垫石_干了的泥二", "at": [347, 420], "zone": "street", "carry": false, "mimic": false}
+   ],
+   "props": {
+	"干了的泥二": {"at": [350, 398]},
+	"井边的泥筐": {"at": [659, 423]},
+	"短井的水罐": {"at": [1018, 411]},
+	"装泥的麻袋": {"at": [1036, 399]}
+   }
+  },
+  "sand_qu_s2": {
+   "open_ends": ["茶铺的长凳左", "茶铺的长凳右"],
+   "paths": [{"a": "茶铺的长凳左", "b": "茶铺的长凳右", "kind": "platform", "points": [[287, 408], [333, 408]]}],
+   "nodes": {"茶铺的长凳左": [287, 408], "茶铺的长凳右": [333, 408]},
+   "more": [
+	{"after": "茶铺的水缸", "id": "垫石_茶铺的水缸", "at": [495, 419], "zone": "street", "carry": false, "mimic": false},
+	{"after": "泥筐一", "id": "垫石_泥筐一", "at": [1138, 388], "zone": "street", "carry": false, "mimic": false},
+	{"after": "缸里的长凳", "id": "茶铺_长嘴壶", "at": [210, 378], "zone": "indoor", "carry": false, "mimic": false, "house": "gang"},
+	{"after": "茶铺_长嘴壶", "id": "茶铺_茶饼", "at": [311, 402], "zone": "indoor", "carry": false, "mimic": false, "house": "gang"}
+   ],
+   "houses": {"gang": {"at": [36, 70]}},
+   "props": {
+	"旧木盆": {"at": [771, 393]},
+	"摇绳的架子": {"at": [1119, 358]},
+	"泥筐一": {"at": [1141, 366]}
+   }
+  },
+  "sand_qu_s3": {
+   "more": [
+	{"after": "歇脚屋的长凳", "id": "歇脚屋_一把手杖", "at": [127, 389], "zone": "indoor", "carry": false, "mimic": false, "house": "xie"},
+	{"after": "歇脚屋_一把手杖", "id": "歇脚屋_落下的包袱", "at": [113, 398], "zone": "indoor", "carry": false, "mimic": false, "house": "xie"},
+	{"after": "歇脚屋_落下的包袱", "id": "歇脚屋_墙上划的", "at": [78, 399], "zone": "indoor", "carry": false, "mimic": false, "house": "xie"}
+   ],
+   "houses": {"xie": {"at": [8, 300]}},
+   "props": {
+	"歇脚的石头": {"at": [273, 401]},
+	"泥筐二": {"at": [691, 394]}
+   }
+  },
+  "sand_qu_s4": {
+   "props": {
+	"坑沿的瓦罐": {"at": [684, 380]}
+   }
+  },
+  "sand_qu_x1": {
+   "layers": [{"name": "cliff", "speed": [1, 1]}, {"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
+   "props": {
+	"渠尾的木盆": {"at": [138, 263]},
+	"漂来的木箱": {"at": [803, 241]},
+	"水边的罐一": {"at": [848, 257]},
+	"短井脚的泥筐": {"at": [1323, 253]}
+   },
+   "hide": ["水边的泥堆"]
+  },
+  "sand_qu_x2": {
+   "more": [
+	{"after": "上铺的木箱", "id": "淘渠_捞上来的鞋", "at": [960, 214], "zone": "indoor", "carry": false, "mimic": false, "house": "tao"},
+	{"after": "淘渠_捞上来的鞋", "id": "淘渠_小渠画的", "at": [782, 153], "zone": "indoor", "carry": false, "mimic": false, "house": "tao"}
+   ],
+   "houses": {"tao": {"at": [744, 104]}},
+   "layers": [{"name": "cliff", "speed": [1, 1]}, {"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
+   "props": {
+	"修渠的石板": {"at": [358, 246]},
+	"水边的罐二": {"at": [404, 246]},
+	"淘家的木盆": {"at": [706, 243]},
+	"淘家的鱼篓": {"at": [746, 238]}
+   },
+   "hide": ["等着拉的泥", "旧渠的绳子", "深井脚的桶"]
+  },
+  "sand_qu_x3": {
+   "props": {
+	"水坎边的罐": {"at": [275, 195]},
+	"歇脚井脚的泥筐": {"at": [306, 216]},
+	"分水的石头": {"at": [613, 205]},
+	"岔渠边的木板": {"at": [643, 211]},
+	"洞里的破罐": {"at": [1138, 202]},
+	"水塘边的石头": {"at": [1063, 295]}
+   },
+   "hide": ["小渠的石头堆"],
+   "more": [{"after": "水塘边的石头", "id": "岔渠底_罐口", "at": [736, 316], "zone": "under", "carry": false, "mimic": false}]
+  },
+  "sand_qu_x4": {
+   "props": {
+	"长青苔的石头": {"at": [-101, 195]},
+	"坡脚的碎土": {"at": [730, 184]},
+	"坡脚的旧筐": {"at": [764, 179]},
+	"渠头的水罐": {"at": [1001, 161]}
+   }
+  },
+  "sand_ji_s1": {
+   "open_ends": ["水铺的长凳左", "水铺的长凳右"],
+   "more": [
+	{"after": "陶碗摊的碗架", "id": "垫石_陶碗摊的碗架", "at": [1315, 620], "zone": "street", "carry": false, "mimic": false},
+	{"after": "早饭的矮桌", "id": "垫石_早饭的矮桌", "at": [977, 674], "zone": "street", "carry": false, "mimic": false},
+	{"after": "皮货的木箱", "id": "垫石_皮货的木箱", "at": [1186, 642], "zone": "street", "carry": false, "mimic": false},
+	{"after": "车棚顶的筐", "id": "车棚顶的铺盖", "at": [305, 575], "zone": "roof", "carry": false, "mimic": false},
+	{"after": "车棚顶的铺盖", "id": "皮货棚顶的皮卷", "at": [1124, 532], "zone": "roof", "carry": false},
+	{"after": "皮货棚顶的皮卷", "id": "陶碗棚顶的陶盆", "at": [1317, 514], "zone": "roof", "carry": false}
+   ],
+   "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
+   "nodes": {"残骸顶左": [685, 644], "残骸顶右": [805, 644], "水铺的长凳左": [666, 675], "水铺的长凳右": [706, 675]}, "paths": [{"a": "残骸顶左", "b": "残骸顶右", "kind": "platform", "points": [[685, 644], [805, 644]], "requires": "ji_scale_gone", "bare": true}, {"a": "水铺的长凳左", "b": "水铺的长凳右", "kind": "platform", "points": [[666, 675], [706, 675]]}], "hide": ["摊_卖水的", "摊_桥头早饭", "摊_桥头早饭_收", "摊_皮货", "摊_皮货_收", "摊_陶碗", "摊_陶碗_收"]
+  },
+  "sand_ji_s2": {
+   "houses": {"tang": {"at": [12, 481]}, "bu": {"at": [323, 437]}},
+   "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
+   "props": {
+	"糖铺的糖缸": {"at": [95, 578]}, "糖铺的柴": {"at": [146, 587]}, "罐子摊的大罐": {"at": [209, 565], "stock": ["jar_seller", "jar", 1]},
+	"罐子摊的小罐": {"at": [183, 579], "stock": ["jar_seller", "jar", 2]}, "台阶口的花缸": {"at": [715, 540]}, "干果筐一": {"at": [795, 560]},
+	"干果筐二": {"at": [823, 562]}, "草席卷": {"at": [976, 557]}, "糖铺顶的糖罐": {"at": [121, 499]},
+	"摊_地上一块布": {"at": [489, 569]}
+   },
+   "more": [
+	{"after": "摊_地上一块布", "id": "摊_地上一块布_收", "at": [514, 584], "zone": "street", "mimic": false, "when": ["morning", "noon", "evening"]},
+	{"after": "糖嫂的床脚箱", "id": "糖铺_草把子", "at": [21, 563], "zone": "indoor", "carry": false, "mimic": false, "house": "tang"},
+	{"after": "糖铺_草把子", "id": "糖铺_木模子", "at": [69, 554], "zone": "indoor", "carry": false, "mimic": false, "house": "tang"}
+   ],
+   "hide": ["摊_卖罐子的", "摊_卖罐子的_收", "摊_卖布的", "摊_干果", "摊_干果_收", "摊_修锁的", "摊_修锁的_收", "摊_草席", "布庄的布卷", "没卖掉的筐", "布摊的木箱", "布庄顶的布卷"]
+  },
+  "sand_ji_s3": {
+   "more": [
+	{"after": "没上釉的罐", "id": "罐子铺_画到一半的罐", "at": [4, 538], "zone": "indoor", "carry": false, "mimic": false, "house": "guan"},
+	{"after": "罐子铺_画到一半的罐", "id": "罐子铺_花样板", "at": [16, 498], "zone": "indoor", "carry": false, "mimic": false, "house": "guan"}
+   ],
+   "open_ends": ["客栈的长凳左", "客栈的长凳右"],
+   "paths": [{"a": "客栈的长凳左", "b": "客栈的长凳右", "kind": "platform", "points": [[935, 566], [979, 566]]}],
+   "nodes": {"客栈的长凳左": [935, 566], "客栈的长凳右": [979, 566]},
+   "houses": {"guan": {"at": [-7, 452]}, "gu": {"at": [141, 409]}, "zhan": {"at": [827, 378]}},
+   "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
+   "props": {
+	"罐子铺的罐一": {"at": [52, 535]}, "罐子铺的罐二": {"at": [87, 543]}, "罐子铺的碗架": {"at": [114, 531]},
+	"鼓楼下的石墩": {"at": [274, 538]}, "鼓楼下的水缸": {"at": [412, 527]}, "头巾箱": {"at": [518, 541]},
+	"菜筐一": {"at": [632, 545]}, "菜筐二": {"at": [664, 550]}, "伞筒": {"at": [752, 545]},
+	"客栈的行李": {"at": [839, 542]}, "客栈的长凳": {"at": [935, 566]}, "灯笼箱": {"at": [1026, 557]},
+	"罐子铺顶的罐": {"at": [74, 438]}, "客栈顶的水缸": {"at": [923, 409]}, "鼓楼顶的木箱": {"at": [299, 179]}
+   },
+   "hide": ["摊_花布", "摊_花布_收", "摊_菜筐堆", "摊_卖伞的", "摊_卖伞的_收", "摊_灯笼", "摊_灯笼_收"]
+  },
+  "sand_ji_s4": {
+   "more": [
+	{"after": "桥尾的瓦垛", "id": "垫石_桥尾的瓦垛", "at": [895, 650], "zone": "street", "carry": false, "mimic": false}
+   ],
+   "houses": {"cai": {"at": [37, 487]}, "liang2": {"at": [207, 446]}},
+   "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
+   "props": {
+	"菜铺的菜筐": {"at": [63, 564]}, "菜摊矮桌": {"at": [92, 571]}, "粮袋一": {"at": [279, 555]},
+	"粮袋二": {"at": [319, 570]}, "烤饼的炉子": {"at": [421, 574]}, "粮行顶的粮袋": {"at": [245, 429]},
+	"菜铺顶的筐": {"at": [138, 483]}
+   },
+   "hide": ["摊_卖菜的", "摊_烤饼", "摊_烤饼_收", "摊_旧帽子", "摊_旧帽子_收", "摊_板车上的瓜", "摊_板车上的瓜_收"]
+  },
+  "sand_ji_s5": {
+   "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}]
+  },
+  "sand_ji_x1": {
+   "props": {
+	"摊_剃头": {"at": [1348, 190]},
+	"摊_剃头_收": {"at": [1349, 190]},
+	"摊_挂铺糖水": {"at": [1379, 26]},
+	"摊_挂铺糖水_收": {"at": [1380, 26]}
+   }
+  },
+  "sand_ji_x2": {
+   "hide": ["木廊的麻袋"],
+   "houses": {"xin": {"at": [154, -32]}},
+   "props": {
+	"摊_代写信的窗口": {"at": [211, 50]},
+	"摊_木廊里的面": {"at": [616, 158]},
+	"摊_木廊里的面_收": {"at": [616, 158]},
+	"摊_牛和羊": {"at": [136, 499]}
+   },
+   "more": [
+	{"after": "摊_代写信的窗口", "id": "摊_代写信的窗口_收", "at": [211, 57], "zone": "street", "mimic": false, "when": ["evening"], "fades": "xin"},
+	{"after": "摊_牛和羊", "id": "摊_牛和羊_收", "at": [165, 507], "zone": "street", "mimic": false, "when": ["afternoon", "evening"]},
+	{"after": "摊_牛和羊_收", "id": "牲口棚顶的补片", "at": [230, 446], "zone": "roof", "carry": false, "mimic": false},
+	{"after": "牲口棚顶的补片", "id": "牲口棚顶接雨的盆", "at": [320, 438], "zone": "roof", "carry": false, "mimic": false}
+   ]
+  },
+  "sand_ji_x3": {
+   "houses": {"yao": {"at": [156, 90]}, "bie": {"at": [731, 423]}},
+   "props": {
+	"摊_草药担子": {"at": [466, 139]},
+	"药铺边的箱子": {"at": [499, 160]}, "木廊三的罐": {"at": [852, 200]}, "摊_补鞋的": {"at": [726, 161]},
+	"摊_补鞋的_收": {"at": [724, 184]},
+	"摊_挂铺鸟笼": {"at": [947, 16]},
+	"摊_挂铺鸟笼_收": {"at": [947, 16]},
+	"摊_旧货布一": {"at": [257, 500]},
+	"摊_旧货布二": {"at": [371, 470]},
+	"摊_旧货布二_收": {"at": [371, 470]}
+   },
+   "more": [
+	{"after": "摊_草药担子", "id": "摊_草药担子_收", "at": [530, 140], "zone": "street", "mimic": false, "when": ["noon", "evening"]},
+	{"after": "摊_旧货布一", "id": "摊_旧货布一_收", "at": [286, 505], "zone": "street", "mimic": false, "when": ["morning"]}
+   ]
+  },
+  "sand_ji_x4": {
+   "open_ends": ["茶馆外的长凳左", "茶馆外的长凳右"],
+   "paths": [{"a": "茶馆外的长凳左", "b": "茶馆外的长凳右", "kind": "platform", "points": [[416, 234], [464, 234]]}],
+   "nodes": {"茶馆外的长凳左": [416, 234], "茶馆外的长凳右": [464, 234]},
+   "houses": {"cha": {"at": [87, 106]}},
+   "props": {
+	"摊_缝补": {"at": [671, 198]},
+	"摊_缝补_收": {"at": [671, 198]},
+	"摊_船上拆的": {"at": [116, 473]},
+	"摊_船上拆的_收": {"at": [116, 473]}
+   }
+  },
+  "sand_ji_x5": {
+   "layers": [{"name": "lower", "speed": [1, 1]}, {"name": "main", "speed": [1, 1]}],
+   "more": [
+	{"after": "窖里的菜筐一", "id": "菜窖_亮着的墙洞", "at": [540, 83], "zone": "under", "carry": false, "mimic": false}
+   ]
+  }
+ },
+ "views": {
+  "暗渠": {"frame": [640, -1960, 5060, 1120], "back": 1, "drop": 24}
+ },
+ "people": [
+  {"area": "sand_qu_x3", "name": "淘叔", "when": ["afternoon"], "at": 50, "y": 258.8},
+  {"area": "sand_qu_x2", "name": "小渠", "when": ["morning"], "at": 1126, "y": 259.8},
+  {"area": "sand_qu_x3", "name": "小渠", "when": ["afternoon"], "at": 474, "y": 232.5}
+ ]
+}

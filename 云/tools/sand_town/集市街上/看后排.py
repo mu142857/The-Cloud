@@ -4,7 +4,7 @@ def 换新(J):
     t = json.loads((待审夹 / '位置.json').read_text()); 名 = lambda w: w['pic'].split('/')[-1][:-4]
     J[:] = [w for w in J if not ('/新/集/' in w['pic'] and 名(w) in t['拿掉'])]
     for w in J:
-        if '/新/集/' in w['pic'] and 名(w) in t['换']: n = 名(w); w.update(t['换'][n]); w['pic'] = f'res://../云/art/sand_town/集市街上/待审/{n}.png'
+        if '/新/集/' in w['pic'] and 名(w) in t['换']: n = 名(w); w.update(t['换'][n]); w['pic'] = f'res://planets/../art/sand_town/集市街上/待审/{n}.png'
 if __name__ == '__main__':
     段 = 'evening' if '晚' in B else 'noon'; X = [int(a) for a in B if a.isdigit()]; o = Image.new('RGB', (1928, 544 * len(X)))
     for i, x in enumerate(X):

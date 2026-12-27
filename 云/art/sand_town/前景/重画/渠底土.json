@@ -1,7 +1,7 @@
 [
  {
   "layer": "渠底土",
-  "pic": "res://art/jing/新/渠/渠底土_x1.png",
+  "pic": "res://planets/art/jing/新/渠/渠底土_x1.png",
   "at": [
    640,
    -1076
@@ -18,7 +18,7 @@
  },
  {
   "layer": "渠底土",
-  "pic": "res://art/jing/新/渠/渠底土_x2.png",
+  "pic": "res://planets/art/jing/新/渠/渠底土_x2.png",
   "at": [
    1840,
    -1135
@@ -35,7 +35,7 @@
  },
  {
   "layer": "渠底土",
-  "pic": "res://art/jing/新/渠/渠底土_x3.png",
+  "pic": "res://planets/art/jing/新/渠/渠底土_x3.png",
   "at": [
    3040,
    -1165
@@ -52,7 +52,7 @@
  },
  {
   "layer": "渠底土",
-  "pic": "res://art/jing/新/渠/渠底土_x4.png",
+  "pic": "res://planets/art/jing/新/渠/渠底土_x4.png",
   "at": [
    4240,
    -1180

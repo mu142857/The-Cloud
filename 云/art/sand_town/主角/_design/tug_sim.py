@@ -1,4 +1,4 @@
-"""拽袋子、往高处够：身子和手，80×72 的格子，hero.png 第 8 行（cloud_steam/tools/hero_make.py 装进去）。触手是 look_hero.gd 现算的。
+"""拽袋子、往高处够：身子和手，80×72 的格子，hero.png 第 8 行（云/planets/tools/hero_make.py 装进去）。触手是 look_hero.gd 现算的。
 haul(n)    往后仰着拽，n = 0～3 越仰越多；haul_hand(n) 攥着触手的那只手，画在触手前头
 up_body(n) 踮起来往高处够，n = 0 半仰 1 仰足，帽子往后滑
 直接跑出一张对照：python3 -B tug_sim.py 图.png"""

@@ -1,5 +1,5 @@
 """凉沟三家（葱家、姐妹家、姥姥家）屋里的灯和窗照在人身上。只照人：屋里的画早晚各有一张，不归太阳光乘。
-在 cloud_steam 下 python3 -B ../云/tools/sand_town/街影/凉沟照人.py [taowa.json]     往「只照人」里写三家（不写 = data/sun/taowa.json），再出 云/art/sand_town/凉沟/屋里照人/<家>/ 前墙、屋身（空的，烘的时候要）
+在 云/planets 下 python3 -B ../tools/sand_town/街影/凉沟照人.py [taowa.json]     往「只照人」里写三家（不写 = data/sun/taowa.json），再出 云/art/sand_town/凉沟/屋里照人/<家>/ 前墙、屋身（空的，烘的时候要）
 写完跑 tools/sun_bake.py。灯挪了、三家的室内换了就改「家」再跑"""
 import json, sys; from pathlib import Path; from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parent)); from 凉沟灯 import 家 as 点

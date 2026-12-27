@@ -2,7 +2,7 @@
 nice -n 15 python3 -W ignore -B 老前景_平色.py 看 出.png 名 名 …   → 放大三倍，平的那片画一圈青边（右边一张）
 平：17×17 的框里，占到百分之四以上的颜色不超过三个，最亮最暗差不到 26；框里有八成在图上。连成的最大一片占整件多少"""
 import sys, json; from pathlib import Path; import numpy as np; from PIL import Image, ImageDraw, ImageFont; import scipy.ndimage as ND
-根老 = Path(__file__).resolve().parents[4]; 游老 = 根老 / 'cloud_steam'; 夹老 = 根老 / '云/art/sand_town/前景/老前景近看'
+根老 = Path(__file__).resolve().parents[4]; 游老 = 根老 / '云/planets'; 夹老 = 根老 / '云/art/sand_town/前景/老前景近看'
 新近 = '风箱 线轮 泥车 碎瓜 驼鞍 大秤 织架 石碾 补船 水位桩 沙筛 灰浆桶 竹筏 管垛 菌木 蒲苇 大螺壳 陶管 风蚀石 燕子'.split()      # 第 20、21 趟新做的、刚重出的，不算
 干净 = lambda n: n.replace('.png', '').replace('_动', '').replace('_翻', '').replace('前景_', '')
 def 单子():
@@ -11,7 +11,7 @@ def 单子():
         if z.get('over', [''])[0] != '最前' or z.get('look') == 'old' or '/晚/' in z['pic'] or 'with' in z: continue
         n = Path(z['pic']).name
         if 干净(n) in 新近: continue
-        o.setdefault(n, dict(名=n, 路=z['pic'].replace('res://', ''), 在=f"{z.get('part', '')} {z['at'][0]},{z['at'][1]}", 会动='sheet' in z and '零件' or 'cells' in z and '几格' or ''))
+        o.setdefault(n, dict(名=n, 路=z['pic'].replace('res://planets/', ''), 在=f"{z.get('part', '')} {z['at'][0]},{z['at'][1]}", 会动='sheet' in z and '零件' or 'cells' in z and '几格' or ''))
     for p in sorted((游老 / 'art/newlook/lianggou').glob('*.png')):
         if '前景' in p.name or p.stem in ('半腰_10_竹槽', '半腰_12_扇架', '水道_12_捞草耙', '沟口_12_粗绳', '沟口_12_蜂巢', '沟底_10_皮囊架', '黑道_12_牵绳'): o[p.name] = dict(名=p.name, 路=f'art/newlook/lianggou/{p.name}', 在='凉沟 ' + p.name.split('_')[0], 会动='')
     return o

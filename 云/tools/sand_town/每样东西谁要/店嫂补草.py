@@ -1,5 +1,5 @@
 """店嫂拿木勺舀两下料，抱起脚边的草，踮脚往牛棚顶的破洞里塞。照工程里那张图往后加格子，加一个动作 patch，原来的 22 格一个像素不动。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/每样东西谁要/店嫂补草.py 出到哪个文件夹"""
+在 云/planets 下：python3 -B ../tools/sand_town/每样东西谁要/店嫂补草.py 出到哪个文件夹"""
 import json, math, random, sys
 from pathlib import Path
 from PIL import Image

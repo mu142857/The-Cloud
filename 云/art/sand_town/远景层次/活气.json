@@ -2,7 +2,7 @@
  "加": [
   {
    "layer": "谷中",
-   "pic": "res://art/jing/远新/户烟.png",
+   "pic": "res://planets/art/jing/远新/户烟.png",
    "w": 44,
    "h": 17,
    "cells": 16,
@@ -16,7 +16,7 @@
   },
   {
    "layer": "谷东",
-   "pic": "res://art/jing/远新/村烟.png",
+   "pic": "res://planets/art/jing/远新/村烟.png",
    "w": 44,
    "h": 19,
    "cells": 16,
@@ -30,7 +30,7 @@
   },
   {
    "layer": "远镇",
-   "pic": "res://art/jing/远新/帆角.png",
+   "pic": "res://planets/art/jing/远新/帆角.png",
    "w": 12,
    "h": 9,
    "cells": 16,
@@ -44,7 +44,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/远集市_旗.png",
+   "pic": "res://planets/art/jing/远新/远集市_旗.png",
    "w": 138,
    "h": 62,
    "cells": 12,
@@ -59,7 +59,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/远集市_烟.png",
+   "pic": "res://planets/art/jing/远新/远集市_烟.png",
    "w": 138,
    "h": 62,
    "cells": 12,

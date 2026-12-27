@@ -1,9 +1,9 @@
-"""按玩家的镜头拼一屏（480×270）。坐标一律用「镇子坐标」：槐树下那块的左上角 = (0,0)，和 cloud_steam/data/maps/sand.json 一样。
-  from 屏 import *；shot(px, py, new=清单).save(...)。new=清单.json 里的条目；没有就是现在游戏里的样子。只读 cloud_steam 的图。"""
+"""按玩家的镜头拼一屏（480×270）。坐标一律用「镇子坐标」：槐树下那块的左上角 = (0,0)，和 云/planets/data/maps/sand.json 一样。
+  from 屏 import *；shot(px, py, new=清单).save(...)。new=清单.json 里的条目；没有就是现在游戏里的样子。只读 云/planets 的图。"""
 import json, sys
 from pathlib import Path
 from PIL import Image
-HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[3]; ST = ROOT / 'cloud_steam'; AR = ST / 'art/areas'
+HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[3]; ST = ROOT / '云/planets'; AR = ST / 'art/areas'
 OUT = ROOT / '云/art/sand_town/小东西'; LOG = ROOT / '云/docs/一百遍'
 M = json.loads((ST / 'data/maps/sand.json').read_text()); PL = json.loads((ST / 'data/world.json').read_text())['planets']['sand']
 B = {b['id']: dict(id=b['id'], x=b['at'][0], y=b['at'][1], w=json.loads((AR / b['id'] / 'walk.json').read_text())) for b in M['blocks'] if not b['id'].startswith(('sand_qu', 'sand_ji', 'sand_ganji'))}

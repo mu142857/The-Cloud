@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """飞碟一来，街上的人都停住。要等居民走动、转身才能做的事，真要等几秒。python3 -B 等人走动_核.py（约半分钟）
-照 cloud_steam/scripts/drone.gd 的 where()、press、ebb、quiet，resident.gd 的 _slow()、_ducks()，pickings.gd 的 _man()、_carry()，law.gd 的 lamp_soon() 写的。飞碟的数现读。
+照 云/planets/scripts/drone.gd 的 where()、press、ebb、quiet，resident.gd 的 _slow()、_ducks()，pickings.gd 的 _man()、_carry()，law.gd 的 lamp_soon() 写的。飞碟的数现读。
 没算：她被抓、铃响以后灯顿一下、刚走近时把飞碟拨到松的那一刻。所以这里的数是「随便哪一刻走到」。表 → ../等人走动的事.md"""
 import json
 from pathlib import Path
-C = Path(__file__).resolve().parents[4] / "cloud_steam/data"; J = lambda n: json.loads((C / n).read_text())
+C = Path(__file__).resolve().parents[4] / "云/planets/data"; J = lambda n: json.loads((C / n).read_text())
 L = J("drone_look.json"); HEAVY, Q, E0 = float(L["最重"]), L["先后"], float(L["起停"]); D0 = J("drone.json")["drone"]; ALL = {d["id"]: dict(D0, **d) for d in J("drones.json")["list"]}; DT = 1 / 30
 ALL = {k: dict(d, ease=d.get("ease", E0)) for k, d in ALL.items()}
 def ss(a, b, x): u = min(max((x - a) / (b - a), 0), 1); return u * u * (3 - 2 * u)

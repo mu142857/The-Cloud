@@ -22,5 +22,5 @@ for key in BOOK["houses"]:
         if w["over"][0] != "main" or w["over"][1] < 4 or w.get("speed", 1) != 1 or w.get("fades") or w.get("look", "new") != "new" or w.get("add"): continue
         x, y = w["at"]; w_, h_ = w["size"]
         if x + w_ > a + 2 and x < b - 2 and y + h_ > t + 4 and y < d - 3:
-            im = np.array(pic(R / w["pic"][6:]).convert("RGBA"))[:h_, :w_, 3]; Y, X = np.nonzero(im); n = int(((X + x > a) & (X + x < b) & (Y + y > t) & (Y + y < d)).sum())
+            im = np.array(pic(R / w["pic"].removeprefix('res://planets/')).convert("RGBA"))[:h_, :w_, 3]; Y, X = np.nonzero(im); n = int(((X + x > a) & (X + x < b) & (Y + y > t) & (Y + y < d)).sum())
             if n > 30: print("宽 不让开", h["name"], w["pic"].split("/")[-1], w["at"], w["size"], w["over"], "盖住", n, w.get("when"))

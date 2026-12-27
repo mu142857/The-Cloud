@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """核 做法_引她往西.md：从水窖后门（1650）出来往东走，罐子、木板、音乐盒在哪儿碰上她、看得见几秒；掉头追音乐盒追不追得上。python3 -B 打通路/引她往西_核.py
-数直接读 cloud_steam/data/flood.json 的 lure。镇坐标，镜头照她在正中、左右各 240 算；窖水路在水渠底下 150，水渠一直在画面里。她走多快：跑着不停 150，边走边看 94。"""
+数直接读 云/planets/data/flood.json 的 lure。镇坐标，镜头照她在正中、左右各 240 算；窖水路在水渠底下 150，水渠一直在画面里。她走多快：跑着不停 150，边走边看 94。"""
 import json
 from pathlib import Path
-A = json.loads((Path(__file__).resolve().parents[4] / "cloud_steam/data/flood.json").read_text()); Q = A["lure"]
+A = json.loads((Path(__file__).resolve().parents[4] / "云/planets/data/flood.json").read_text()); Q = A["lure"]
 DRIFT, AHEAD, SPRING, FROM, WAVE = Q["speed"], Q["ahead"], Q["spring"], Q["from"], A["speed"]
 EDDY, NEAR, WAIT, STUCK, REACH = Q["eddy"], Q["near"], Q["wait"], Q["stuck"], Q["reach"]; POP, BREATH = .9, 9.5      # 冒泡 0.9 秒（music_box.gd 的 POP），两道浪最多隔几秒
 def pass_by(v):

@@ -1,11 +1,11 @@
 """把借壳居民放进新画面里他们真正站的地方看（不开 Godot）。
   python3 -B place.py 输出文件夹            四个人各一屏，左旧右新，再加傍晚
-背景照 cloud_steam 里接好的图拼（town_map.py 屏 --newlook，只读），镜头用 docs/砂岩星球/打磨/镜头.json。
-人身上的光照 cloud_steam/scripts/sun_body.gdshader 一句一句搬过来，参数读 data/sun.json，影子图读 art/sun/；脚下的扁影子照 sun_puddle.gdshader。
+背景照 云/planets 里接好的图拼（town_map.py 屏 --newlook，只读），镜头用 docs/砂岩星球/打磨/镜头.json。
+人身上的光照 云/planets/scripts/sun_body.gdshader 一句一句搬过来，参数读 data/sun.json，影子图读 art/sun/；脚下的扁影子照 sun_puddle.gdshader。
 这几个人站的块全填好了太阳光，所以游戏里用的是「_素」那张。"""
 import sys, json, types; sys.dont_write_bytecode = True
 from pathlib import Path; import numpy as np; from PIL import Image as I, ImageDraw, ImageFont
-云 = Path(__file__).resolve().parents[2]; 游 = 云.parent / 'cloud_steam'; 正 = 云 / 'art/characters/_新设计/正式'
+云 = Path(__file__).resolve().parents[2]; 游 = 云.parent / '云/planets'; 正 = 云 / 'art/characters/_新设计/正式'
 J = lambda f: json.loads(Path(f).read_text())
 SUN = J(游 / 'data/sun.json'); MAP = J(游 / 'data/sun/taowa.json'); SHEET = J(游 / 'art/sun/sheets.json'); SKY = J(游 / 'data/sky.json')
 BLOCK = {'sand_huaishu': (0, 0), 'sand_yaopo': (1440, -270)}

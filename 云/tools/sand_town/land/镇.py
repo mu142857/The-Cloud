@@ -1,7 +1,7 @@
 """整个陶瓦镇共用的坐标和线。坐标 = 「槐树下」那一套（左上角 0,0），世界坐标减 (1960,460)。噪声都按坐标取，所以和「槐树下」接缝两边是同一块土。"""
 from 浮雕 import *
 T2 = json.loads((CLOUD / 'docs' / '砂岩星球' / '陶瓦镇其余部分.json').read_text()); OX, OY = T2['huaishu_offset']
-TOWN = CLOUD / 'art' / 'sand_town' / '陶瓦镇'; TP = TOWN / '_preview'; LY = TP / '_层'; AREAS = CLOUD.parent / 'cloud_steam' / 'art' / 'areas'
+TOWN = CLOUD / 'art' / 'sand_town' / '陶瓦镇'; TP = TOWN / '_preview'; LY = TP / '_层'; AREAS = CLOUD.parent / '云/planets' / 'art' / 'areas'
 N2 = {k: (v[0] - OX, v[1] - OY) for k, v in T2['nodes'].items()}
 def pth(a, b): return [(x - OX, y - OY) for x, y in next(p['points'] for p in T2['paths'] if p['a'] == a and p['b'] == b)]
 def joinp(*k): return [q for a, b in k for q in pth(a, b)]

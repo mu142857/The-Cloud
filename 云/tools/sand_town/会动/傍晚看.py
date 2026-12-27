@@ -1,4 +1,4 @@
-"""面铺、糖铺、面摊：中午一张、傍晚一张并排，火照进真的整屏里（底是 cloud_steam/tools/town_map.py 出的一屏，先出到临时夹）。python3 -B 傍晚看.py 临时夹"""
+"""面铺、糖铺、面摊：中午一张、傍晚一张并排，火照进真的整屏里（底是 云/planets/tools/town_map.py 出的一屏，先出到临时夹）。python3 -B 傍晚看.py 临时夹"""
 import sys; from 动图 import *
 T=sys.argv[1]+'/'; J=json.loads((FO/'火.json').read_text())+json.loads((O/'面摊.json').read_text())
 房={'mian':('sand_huaishu','mian'),'tang':('sand_ji_s2','tang')}

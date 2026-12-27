@@ -1,4 +1,4 @@
-"""被飞碟的灯照着：身子和手，80×72 的格子，hero.png 第 15 行（cloud_steam/tools/hero_make.py 装进去）。手套全用现成的。
+"""被飞碟的灯照着：身子和手，80×72 的格子，hero.png 第 15 行（云/planets/tools/hero_make.py 装进去）。手套全用现成的。
 0 肩膀一缩，两只手抓住帽檐 1、2 把帽子拽下来盖住半张脸，从帽檐底下往上瞄（1、2 换着放就是发抖） 3 灯走了，掀起帽檐斜眼看
 python3 -B lit_sim.py 图.png"""
 import sys

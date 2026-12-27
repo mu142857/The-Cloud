@@ -3,13 +3,13 @@
   python3 -B 渠底土.py      → art/sand_town/前景/重画/渠底土_x1～x4.png、渠底土.json（照 sand_jing.json 里 wide 的写法，可以直接加进去）
 上沿从游戏里的 main.png 和水的位置量出来，main 的上沿改了要重跑。坐标：x = 四块连起来 0～4800，y = 块里的 0～560。"""
 import json, sys, math; from pathlib import Path; from scipy.ndimage import label, median_filter, gaussian_filter1d; sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'land')); import 沟土 as T; from 沟土 import *; from 重画 import OUT, CLOUD; import numpy as np; from PIL import Image
-GAME = CLOUD.parent / 'cloud_steam'; W, H = 4800, 560; OX, OY = 640, -1400
+GAME = CLOUD.parent / '云/planets'; W, H = 4800, 560; OX, OY = 640, -1400
 def 量():
     """每一列从哪儿开始是土、往下盖到哪儿：水底一条，最底下的地面一条（没有下层的地方两条是同一条）。盖到镜头最低能照到的地方。"""
     图 = np.hstack([np.array(Image.open(GAME / f'art/newlook/areas/sand_qu_x{k}/main.png').convert('RGBA')) for k in (1, 2, 3, 4)]); A = 图[..., 3] > 0; 水 = np.zeros((H, W), bool)
     for w in json.loads((GAME / 'data/maps/sand_jing.json').read_text())['wide']:
         if '/渠/水_x' not in w.get('pic', ''): continue
-        a = np.array(Image.open(GAME / w['pic'][6:]).convert('RGBA'))[..., 3] > 0; x, y, (n, h) = w['at'][0] - OX, w['at'][1] - OY, w['size']; 水[y:y + h, x:x + n] |= a[:h, :n]
+        a = np.array(Image.open(GAME / w['pic'].removeprefix('res://planets/')).convert('RGBA'))[..., 3] > 0; x, y, (n, h) = w['at'][0] - OX, w['at'][1] - OY, w['size']; 水[y:y + h, x:x + n] |= a[:h, :n]
     底 = np.where(A[-1], H - np.argmax(~A[::-1], 0), H).astype(int); 沾水 = 水[np.clip(底[None] + np.arange(-6, 5)[:, None], 0, H - 1), np.arange(W)].any(0)
     低 = np.array([底[max(0, x - 250):x + 251].max() for x in range(W)]) + 78; 上 = np.full(W, 9999.); 到 = np.zeros(W)
     for x in np.flatnonzero(水.any(0)):
@@ -70,5 +70,5 @@ def 洞边(B, ok, 底, A, g):
 if __name__ == '__main__':
     o = 画(); J = []; OUT.mkdir(exist_ok=True)
     for k in range(4):
-        a = Image.fromarray(o[:, k * 1200:k * 1200 + 1200]); b = a.getbbox(); a.crop(b).save(OUT / f'渠底土_x{k + 1}.png'); J.append(dict(layer='渠底土', pic=f'res://art/jing/新/渠/渠底土_x{k + 1}.png', at=[OX + k * 1200 + b[0], OY + b[1]], size=[b[2] - b[0], b[3] - b[1]], over=['main', 8], look='new'))
+        a = Image.fromarray(o[:, k * 1200:k * 1200 + 1200]); b = a.getbbox(); a.crop(b).save(OUT / f'渠底土_x{k + 1}.png'); J.append(dict(layer='渠底土', pic=f'res://planets/art/jing/新/渠/渠底土_x{k + 1}.png', at=[OX + k * 1200 + b[0], OY + b[1]], size=[b[2] - b[0], b[3] - b[1]], over=['main', 8], look='new'))
     (OUT / '渠底土.json').write_text(json.dumps(J, ensure_ascii=False, indent=1)); print(J)

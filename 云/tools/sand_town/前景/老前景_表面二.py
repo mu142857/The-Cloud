@@ -2,7 +2,7 @@
 nice -n 15 python3 -W ignore -B 老前景_表面二.py 看 出.png 件 …  → 三倍左旧右新        … 出 [件 …] → 写 前景/老前景近看/第2轮/"""
 import sys, math; from pathlib import Path; sys.path.insert(0, str(Path(__file__).resolve().parent)); 命二 = sys.argv[1:]
 import 老前景_表面 as B; from 老前景_表面 import np, Image, ND, spline, 筒, 棱, 亮度
-游 = B.TT面.parents[2] / 'cloud_steam/art'; 夹二 = B.新夹 / '第2轮'
+游 = B.TT面.parents[2] / '云/planets/art'; 夹二 = B.新夹 / '第2轮'
 class 面(B.面):
     def __init__(s, 源, 出, 光, seed): super().__init__(游 / 源, 光, seed); s.路 = 出
     def 开(s, m, **k):                                    # 朝光那条亮边一格都不许吃掉

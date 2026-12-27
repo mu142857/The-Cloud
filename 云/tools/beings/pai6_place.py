@@ -1,5 +1,5 @@
 """第 6 轮六位站在街上看（不开 Godot）：python3 -B pai6_place.py    写到 正式/全体再排一遍/第6轮_站在街上*.png
-排人照 town_map.py，和 crowd_place.py 一样；读到 cloud_steam/art/patrol/<谁> 的图时，正式/ 里有新的就换成新的。"""
+排人照 town_map.py，和 crowd_place.py 一样；读到 云/planets/art/patrol/<谁> 的图时，正式/ 里有新的就换成新的。"""
 import sys; sys.argv = ['x']; sys.dont_write_bytecode = True
 import crowd_place as Q
 from crowd_place import *

@@ -32,7 +32,7 @@
  },
  "添层": {
   "name": "谷西",
-  "pic": "res://art/jing/远新/谷西.png",
+  "pic": "res://planets/art/jing/远新/谷西.png",
   "speed": [
    0.25,
    0.06
@@ -50,7 +50,7 @@
  },
  "石拱": {
   "name": "石拱",
-  "pic": "res://art/jing/远新/石拱.png",
+  "pic": "res://planets/art/jing/远新/石拱.png",
   "speed": [
    0.7,
    0.38
@@ -317,7 +317,7 @@
  "添件": [
   {
    "layer": "谷西",
-   "pic": "res://art/jing/远新/谷西_牛车.png",
+   "pic": "res://planets/art/jing/远新/谷西_牛车.png",
    "w": 24,
    "h": 8,
    "cells": 4,
@@ -340,7 +340,7 @@
   },
   {
    "layer": "谷西",
-   "pic": "res://art/jing/远新/谷西_牛车.png",
+   "pic": "res://planets/art/jing/远新/谷西_牛车.png",
    "w": 24,
    "h": 8,
    "cells": 4,

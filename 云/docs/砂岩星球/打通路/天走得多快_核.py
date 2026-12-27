@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """天走得多快：同一条路线，三种规矩各走七天。结果在共用笔记夹 审过_天走得多快_第1轮.txt。python3 -B 打通路/天走得多快_核.py [--段=3] [--慢=1.3] [--街]
-规矩照抄 cloud_steam/scripts/day.gd（每 0.4 秒看一眼），飞碟照 drone.gd 的 where()、weight()、早上在窝里睡、窝露全了才醒。
+规矩照抄 云/planets/scripts/day.gd（每 0.4 秒看一眼），飞碟照 drone.gd 的 where()、weight()、早上在窝里睡、窝露全了才醒。
   照常 = 以前几份稿子的算法，当成一直安静    旧 = 飞碟在附近就不算安静（air.press > 0）    新 = 只有被照着、被提着才不算
 路线和每件事几秒用 从头到尾_核.py、四种人_核.py 的，是我估的，没人试过。假人不会被照着，所以「新」没算被抓的那几秒。睡一觉算 9 秒。"""
 import contextlib, io, json, sys

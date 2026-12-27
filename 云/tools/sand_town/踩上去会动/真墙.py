@@ -64,7 +64,7 @@ def 梯后(名, 成品, X):
     亮 = lambda a: a[..., :3].astype(int).sum(-1)[:, X - 3:X + 4]; 高 = (亮(带) - 亮(净)) > 0; 行 = np.flatnonzero(高.sum(1) >= 6); 横 = [int(r) for r in 行 if r - 1 not in 行]
     return 净, D & ~nd.binary_dilation(异, np.ones((5, 9), bool)), 横
 if __name__ == '__main__':
-    sys.path[:0] = [str(H), str(T.parents[2] / 'cloud_steam/tools')]; import fresh; k = 4; 行 = []
+    sys.path[:0] = [str(H), str(T.parents[2] / '云/planets/tools')]; import fresh; k = 4; 行 = []
     for 名 in 表:
         b, h = 名.split('/'); p = f'沙漠房子/成品/{fresh.FOLDER.get((b, h), h)}/室内.png'; 读 = lambda q: np.array(Image.open(q).convert('RGBA')); a = 读(A / p); n, D = 换(名, a); y, x = np.nonzero(D); s = np.s_[max(y.min() - 8, 0):y.max() + 9, max(x.min() - 8, 0):x.max() + 9]
         行.append([Image.fromarray(z[s]).resize((z[s].shape[1] * k, z[s].shape[0] * k), 0) for z in (a, 读(A / '踩上去会动/屋里/抠好的' / p), n)])

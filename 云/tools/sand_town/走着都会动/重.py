@@ -1,4 +1,4 @@
-"""轻重表：吊着的东西按料子分几类，每类怎么起、荡多大、多久停；再加上哪几件风里收小。写出 重.json，拷一份就是 cloud_steam/data/heft.json（sway.gd、hang.gd 读，闹.py 也读）。
+"""轻重表：吊着的东西按料子分几类，每类怎么起、荡多大、多久停；再加上哪几件风里收小。写出 重.json，拷一份就是 云/planets/data/heft.json（sway.gd、hang.gd 读，闹.py 也读）。
   python3 -B 重.py [拷到哪]
 期 = 她碰一下以后一个来回几秒。吊着的只看绳多长：39 格一米，一个来回 0.321 × √长；布一路都有分量，快两成。阻 = 停得多快，从几秒停住倒着算；起 = 碰了以后几秒才使上劲（重的起得晚）。"""
 import json, math, sys; from pathlib import Path

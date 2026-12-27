@@ -42,5 +42,5 @@ if __name__ == '__main__':
     出.mkdir(exist_ok=True); 条 = []
     for 名, 框, 帧 in (('墙上反光_动', 墙框, 墙上()), ('水路碎光_动', 水框, 水路())):
         a = 级[np.concatenate(帧, 1)]; Image.fromarray(np.dstack([a, np.where(a.any(-1), 255, 0).astype(np.uint8)])).save(出 / f'{名}.png', optimize=True)
-        条.append({'layer': '波光', 'pic': f'res://art/jing/新/渠/{名}.png', 'at': list(框[:2]), 'size': list(框[2:]), 'cells': 格数, 'over': ['cliff', 1] if '墙' in 名 else ['main', 7], 'look': 'new', 'sway': list(range(格数)), 'start': 0, 'add': True, 'keep': True}); print(名, a.shape, '动', [int((帧[i] != 帧[i - 1]).sum()) for i in range(3)])
+        条.append({'layer': '波光', 'pic': f'res://planets/art/jing/新/渠/{名}.png', 'at': list(框[:2]), 'size': list(框[2:]), 'cells': 格数, 'over': ['cliff', 1] if '墙' in 名 else ['main', 7], 'look': 'new', 'sway': list(range(格数)), 'start': 0, 'add': True, 'keep': True}); print(名, a.shape, '动', [int((帧[i] != 帧[i - 1]).sum()) for i in range(3)])
     位 = 出 / '位置.json'; J = json.loads(位.read_text()) if 位.exists() else {}; J['渠下06'] = 条; 位.write_text(json.dumps(J, ensure_ascii=False, indent=1))

@@ -85,7 +85,7 @@ import random,json
 def leaf(d,x,y,c,r=1): d.polygon([(x-4*r,y),(x,y-3*r),(x+4*r,y),(x,y+4*r)],fill=c)
 LV=[(226,240,132),(188,220,98),(140,190,80),(92,146,68),(56,100,58)]
 def octo(im,x,y,dark=0,run=0):
-    O=json.load(open(HERE+'/../../../cloud_steam/art/octo/octo.json')); S=Image.open(HERE+'/../../../cloud_steam/art/octo/octo.png').convert('RGBA'); w,h=O['frame']; q=S.crop((run*w,0,run*w+w,h)); ax,ay=O['anchor']
+    O=json.load(open(HERE+'/../../../云/planets/art/octo/octo.json')); S=Image.open(HERE+'/../../../云/planets/art/octo/octo.png').convert('RGBA'); w,h=O['frame']; q=S.crop((run*w,0,run*w+w,h)); ax,ay=O['anchor']
     if dark: q=Image.composite(Image.new('RGBA',q.size,(18,16,18,255)),q,Image.new('L',q.size,int(dark*255))); q.putalpha(S.crop((run*w,0,run*w+w,h)).getchannel('A'))
     im.paste(q,(int(x-ax),int(y-ay)),q)
 def green(cx,cy):                              # 洞外：远处一条亮缝，前头一层层叶子

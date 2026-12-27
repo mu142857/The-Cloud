@@ -1,12 +1,12 @@
-# python3 -B 凉沟检查.py：拿 cloud_steam/scripts/player.gd 里的真数，一帧一帧算跳和落；算镜头看得见哪些地方、每段多少秒。只读 cloud_steam。
+# python3 -B 凉沟检查.py：拿 云/planets/scripts/player.gd 里的真数，一帧一帧算跳和落；算镜头看得见哪些地方、每段多少秒。只读 云/planets。
 import re,os,heapq,math,sys
 sys.dont_write_bytecode=True
 import 凉沟布局 as K
 from 布局 import at_
-A=K.A; HERE=K.os.path.dirname(os.path.abspath(__file__)); SRC=open(HERE+'/../../../cloud_steam/scripts/player.gd').read(); MAIN=open(HERE+'/../../../cloud_steam/scripts/main.gd').read()
+A=K.A; HERE=K.os.path.dirname(os.path.abspath(__file__)); SRC=open(HERE+'/../../../云/planets/scripts/player.gd').read(); MAIN=open(HERE+'/../../../云/planets/scripts/main.gd').read()
 c=lambda n: float(re.search(rf'const {n} := ([\d.]+)',SRC).group(1))
 RUN,FAST,ACC,JV,GR,MF,CL,LIFT=[c(n) for n in('RUN_SPEED','FAST','ACCEL_TIME','JUMP_V','GRAVITY','MAX_FALL','CLIMB_SPEED','LIFT_SPEED')]
-AREA=open(HERE+'/../../../cloud_steam/scripts/area.gd').read(); FOOT=(float(re.search(r'const FOOT_X :?= ?([\d.]+)',MAIN).group(1)),float(re.search(r'const FOOT := ([\d.]+)',AREA).group(1))); DT=1/60; HALF=5
+AREA=open(HERE+'/../../../云/planets/scripts/area.gd').read(); FOOT=(float(re.search(r'const FOOT_X :?= ?([\d.]+)',MAIN).group(1)),float(re.search(r'const FOOT := ([\d.]+)',AREA).group(1))); DT=1/60; HALF=5
 if not hasattr(A,'D'): A.build(K.notes)
 def fly(vx,vy,n=400):                         # 离地以后每帧的 (dx, dy)
     x=y=0; out=[(0,0,0)]

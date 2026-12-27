@@ -6,7 +6,7 @@ import json, sys
 import numpy as np
 from pathlib import Path
 from PIL import Image
-G = Path('cloud_steam/art/newlook/areas'); 出 = Path('云/art/sand_town/补墙')
+G = Path('云/planets/art/newlook/areas'); 出 = Path('云/art/sand_town/补墙')
 单 = dict(老窑井拱=dict(块='sand_yaopo', 层='cliff', at=(1440, -270), 条=[(1934, 508, 1943, 545), (1944, 503, 1952, 523), (1959, 495, 1973, 561), (2068, 508, 2077, 536), (2078, 517, 2089, 571)]))
 
 

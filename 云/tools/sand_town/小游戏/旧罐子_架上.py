@@ -1,5 +1,5 @@
 """拉坯照着拉的三只裂了的旧罐子，搁在满姨铺子架子左头。sand-lift 的 pot_wheel.gd 用这三张。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/小游戏/旧罐子_架上.py 出到哪个文件夹
+在 云/planets 下：python3 -B ../tools/sand_town/小游戏/旧罐子_架上.py 出到哪个文件夹
 每张 21×22，罐底正中在 (10, 21)，底贴着最底下一行。和 clay.gd 的 SHAPES 最后一样同一个形状，缩到肚子宽 13、高 19。光从右上来。"""
 import math, sys
 from pathlib import Path

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""核第一段：python3 -B 打通路/第一段_核.py（几秒钟，不开 Godot）。读 第一段.json 和 cloud_steam 现在的路。
+"""核第一段：python3 -B 打通路/第一段_核.py（几秒钟，不开 Godot）。读 第一段.json 和 云/planets 现在的路。
 查：飞碟每个时刻开始都过得去、站着不动过不去、闷头一直跑多半被抓、每一小段最窄的空当；墙跳不过去；近路省多少。"""
 import json, sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 D = json.loads((HERE / "第一段.json").read_text())
-STEAM = HERE.parents[3] / "cloud_steam"
+STEAM = HERE.parents[3] / "云/planets"
 RUN, FAST, CLIMB, HIDE, OUT = 150., 225., 72., 1.1, .3
 d = D["drone"]; A, B, V, HOLD, HALF = d["from"], d["to"], d["speed"], d["hold"], d["light_w"] / 2
 LEG = (B - A) / V; T = 2 * (LEG + HOLD); DT = .05; bad = []

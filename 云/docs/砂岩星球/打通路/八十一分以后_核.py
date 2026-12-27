@@ -70,7 +70,7 @@ if __name__ == "__main__":
     print("\n== 两处的窗口（秒）")
     print("  甲：看 竖洞_核.py")
     import json, math
-    W = json.loads((Path(__file__).resolve().parents[4] / "cloud_steam/data/wind.json").read_text())
+    W = json.loads((Path(__file__).resolve().parents[4] / "云/planets/data/wind.json").read_text())
     odd = lambda k: (lambda h: h - math.floor(h))(abs(math.sin(k * 78.233 + 1.3)) * 43758.5)
     size = lambda k: (.55 + .45 * odd(k)) * (1 if k % 2 == 0 else W["小阵"])
     def gust(u):                                                                        # 照 wind.gd 的 gust()，晌午下午

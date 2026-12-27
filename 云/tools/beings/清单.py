@@ -1,6 +1,6 @@
-"""数一遍砂岩星球现在还有多少旧的人形，写成 art/characters/_新设计/正式/旧人形清单.md。只读 cloud_steam 的数据。换掉几个以后重跑一次就更新。"""
+"""数一遍砂岩星球现在还有多少旧的人形，写成 art/characters/_新设计/正式/旧人形清单.md。只读 云/planets 的数据。换掉几个以后重跑一次就更新。"""
 import json, sys; sys.dont_write_bytecode = True; from pathlib import Path
-云 = Path(__file__).resolve().parents[2]; 游 = 云.parent / 'cloud_steam'; W = json.loads((游 / 'data/world.json').read_text())['planets']['sand']; C = json.loads((游 / 'data/maps/sand_ji.json').read_text())
+云 = Path(__file__).resolve().parents[2]; 游 = 云.parent / '云/planets'; W = json.loads((游 / 'data/world.json').read_text())['planets']['sand']; C = json.loads((游 / 'data/maps/sand_ji.json').read_text())
 AT = {b['id']: b['at'] for b in json.loads((游 / 'data/maps/sand.json').read_text())['blocks']}; SHOT = json.loads((云 / 'docs/砂岩星球/打磨/镜头.json').read_text())['镜头']
 T = {'morning': '早', 'noon': '午', 'afternoon': '下午', 'evening': '傍晚'}; P = list(T); 新 = {'sand_counter', 'sand_zhengyi', 'sand_jiaoshu', 'sand_kid'}; 兽 = {'sand_niu', 'sand_goose'}
 place = lambda a: '陶瓦镇' if a in ('sand_huaishu', 'sand_zhenxi', 'sand_yaopo', 'sand_tukeng') else '赶集路' if a in ('sand_ganji', 'sand_lan_dong') else '暗渠' if a.startswith('sand_qu') else '集市'
@@ -30,6 +30,6 @@ O += ['', '### 集市的路人和守摊的（`scripts/crowd.gd` 现排的，没�
 for f in C['flow']: O.append(f"| {f['id']}（x {AT[C['block']][0]+f['a']}～{AT[C['block']][0]+f['b']}，{f['way']}） | " + ' | '.join(str(round(est(f, p))) for p in P) + ' |')
 路 = {p: sum(est(f, p) for f in C['flow']) for p in P}; 守 = {p: sum(p in k['when'] for k in C['keepers']) for p in P}
 O += ['| **路人合计，约** | ' + ' | '.join(f'{路[p]:.0f}' for p in P) + ' |', '| **守摊的** | ' + ' | '.join(str(守[p]) for p in P) + ' |', '', f"路人的数是按路长和间隔算的，代码里随机排，会差几个。守摊的一共 {len(C['keepers'])} 个：" + '、'.join(k['shop'] for k in C['keepers']) + '。']
-O += ['', '## 画在别处的人形，也别漏', '', '- **远景赶路的小人**：`cloud_steam/art/jing/远新/` 里 `赶路_牵驴`、`赶路_袍子`、`赶路_挑担`、`赶路_背筐`，8 像素高，走在集市远处的路上（`sand_jing.json` 的 `far_new.things`），看得出是人。远处的牛车上没有人。', '- **摊前的半身像**：只有卖罐子的一套（`art/steal/jar_seller/`），白天的摊主共用。换掉这三个摊主时半身像要跟着重画。', '- **谷底（canyon，不在镇上）**：数哥、瞌叔、大个，加上豆子、缸婆、驼叔共用这几张图。豆子和缸婆一换，那边也跟着换成新的。', '- 前景里的稻草人是稻草人，不算。凉沟的数据里没有居民。']
+O += ['', '## 画在别处的人形，也别漏', '', '- **远景赶路的小人**：`云/planets/art/jing/远新/` 里 `赶路_牵驴`、`赶路_袍子`、`赶路_挑担`、`赶路_背筐`，8 像素高，走在集市远处的路上（`sand_jing.json` 的 `far_new.things`），看得出是人。远处的牛车上没有人。', '- **摊前的半身像**：只有卖罐子的一套（`art/steal/jar_seller/`），白天的摊主共用。换掉这三个摊主时半身像要跟着重画。', '- **谷底（canyon，不在镇上）**：数哥、瞌叔、大个，加上豆子、缸婆、驼叔共用这几张图。豆子和缸婆一换，那边也跟着换成新的。', '- 前景里的稻草人是稻草人，不算。凉沟的数据里没有居民。']
 O[3:3] = ['', '| 地方 | 有名字的 | 其中新的已画好 | 会抓人的居民 | 警察 |', '|---|---|---|---|---|'] + [f'| {k} | {a} | {b} | {c} | {d} |' for k, (a, b, c, d) in N.items()] + [f"| **合计** | **{sum(v[0] for v in N.values())}** | **{sum(v[1] for v in N.values())}** | **{sum(v[2] for v in N.values())}** | **{sum(v[3] for v in N.values())}** |", '', f"另有集市的路人（最多的时候是{T[max(P, key=路.get)]}，约 {max(路.values()):.0f} 个，共用 18 张图）和守摊的 {len(C['keepers'])} 个（也用那 18 张）。牛和鹅不算人，没列。"]
 (云 / 'art/characters/_新设计/正式/旧人形清单.md').write_text('\n'.join(O)+'\n'); print('\n'.join(O))

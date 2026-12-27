@@ -106,7 +106,7 @@
  "件": [
   {
    "layer": "看_大缸",
-   "pic": "res://art/jing/远新/户烟.png",
+   "pic": "res://planets/art/jing/远新/户烟.png",
    "w": 44,
    "h": 17,
    "cells": 16,
@@ -126,7 +126,7 @@
   },
   {
    "layer": "看_船",
-   "pic": "res://art/jing/远新/小船窗.png",
+   "pic": "res://planets/art/jing/远新/小船窗.png",
    "w": 7,
    "h": 6,
    "cells": 1,
@@ -141,7 +141,7 @@
   },
   {
    "layer": "看_船",
-   "pic": "res://art/jing/远新/小船窗.png",
+   "pic": "res://planets/art/jing/远新/小船窗.png",
    "w": 7,
    "h": 6,
    "cells": 1,
@@ -156,7 +156,7 @@
   },
   {
    "layer": "看_船",
-   "pic": "res://art/jing/远新/小船窗.png",
+   "pic": "res://planets/art/jing/远新/小船窗.png",
    "w": 7,
    "h": 6,
    "cells": 1,

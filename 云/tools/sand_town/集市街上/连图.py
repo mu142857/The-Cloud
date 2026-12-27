@@ -5,7 +5,7 @@ def 连(新=True, 晚=False, x0=6220, x1=9640, y0=60, y1=360):
     for w in J:
         if w.get('over') != ['cliff', 1] or '/新/集/' not in w['pic'] and '待审' not in w['pic'] or w.get('cells') or not x0 - 700 < w['at'][0] < x1: continue
         if w.get('when') and ('evening' if 晚 else 'noon') not in str(w['when']): continue
-        p = w['pic'].replace('res://', ''); p = (K.W.R / p).resolve() if not p.startswith('../') else (K.W.R / p).resolve(); a = np.array(Image.open(p).convert('RGBA')).astype(float)
+        p = w['pic'].replace('res://planets/', ''); p = (K.W.R / p).resolve() if not p.startswith('../') else (K.W.R / p).resolve(); a = np.array(Image.open(p).convert('RGBA')).astype(float)
         if 晚: a[..., :3] *= w.get('dusk', [1, 1, 1])
         a = Image.fromarray(a.astype(np.uint8)); t = Image.new('RGBA', o.size); t.paste(a, (w['at'][0] - x0, w['at'][1] - y0)); o = Image.alpha_composite(o, t)
     return o.convert('RGB')

@@ -1,9 +1,9 @@
 """凉沟傍晚的十盏灯会闪：原来每盏一张定图，用 凉沟/傍晚.py 的 点灯() 多点三张（大一圈、小一圈、暗一下），按各自的拍子排开，多半不动，偶尔一跳。
-出到 云/art/sand_town/会动/灯/：灯_名字.png（竖排，和游戏里 vframes 一样）、灯.json（cells、ms、at、size，换进 sand_lg_dusk.json 的 lamps）。只读 cloud_steam。python3 -B 灯.py"""
+出到 云/art/sand_town/会动/灯/：灯_名字.png（竖排，和游戏里 vframes 一样）、灯.json（cells、ms、at、size，换进 sand_lg_dusk.json 的 lamps）。只读 云/planets。python3 -B 灯.py"""
 import sys,json; from pathlib import Path
 H=Path(__file__).resolve().parents[1]/'凉沟'; sys.path.insert(0,str(H)); import os; os.chdir(H)
 from 傍晚 import *
-OUT=ROOT/'art/sand_town/会动/灯'; 工程=ROOT.parent/'cloud_steam'
+OUT=ROOT/'art/sand_town/会动/灯'; 工程=ROOT.parent/'云/planets'
 _原底=底图
 def 茶棚底(x0,y0,x1,y1,工程):
     """茶棚已经拆出去会晃了，底图里没有它：茶灶照会晃的那份算。定住的旧热气、炉火每一格会画到的地方都不算"""

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 HERE = Path(__file__).resolve().parent; R = json.loads((HERE / "手感.json").read_text()); ARGS = sys.argv[1:]; DT = 1 / 60
-sys.path.insert(0, str(HERE.parents[1] / "街影")); import 风      # 和 cloud_steam/scripts/wind.gd 是同一套算法
+sys.path.insert(0, str(HERE.parents[1] / "街影")); import 风      # 和 云/planets/scripts/wind.gd 是同一套算法
 SPAN = R["low"] - R["top"]
 clamp = lambda v, a, b: max(a, min(b, v)); lerp = lambda a, b, u: a + (b - a) * u
 def sm(a, b, v): t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -289,7 +289,7 @@ def pole_at(k):
 _birds = None
 def bird(b, t, ground):
     global _birds
-    if _birds is None: T = json.loads((P_.STEAM / "data/maps/touch_lianggou.json").read_text()); S = np.array(Image.open(P_.STEAM / T["pic"][6:]).convert("RGBA")); _birds = [[(S[c[1]:c[1] + c[3], c[0]:c[0] + c[2]], c[4], c[5]) for c in T["pics"][f"鸽_醒{i}"]["cells"]] for i in range(3)]
+    if _birds is None: T = json.loads((P_.STEAM / "data/maps/touch_lianggou.json").read_text()); S = np.array(Image.open(P_.STEAM / T["pic"].removeprefix('res://planets/')).convert("RGBA")); _birds = [[(S[c[1]:c[1] + c[3], c[0]:c[0] + c[2]], c[4], c[5]) for c in T["pics"][f"鸽_醒{i}"]["cells"]] for i in range(3)]
     i = round(b["ph"] * 3) % 3; x, y, flip = b["x"], ground(b["x"]) + 3, b["f"]; n = int((t + b["ph"]) * 10)
     fly = None
     if b["back"] is not None: u = (t - b["back"]) / 1.6; fly = None if u >= 1 else 1 - u if u > 0 else 2

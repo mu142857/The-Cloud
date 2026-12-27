@@ -1,6 +1,6 @@
 """同一屏里同一秒亮的窗错开两秒左右；火苗也各错开一点；火苗、圆灯刚着时从一小点长起的那几格，客栈铺盖摊到一半的几格。跑几遍都一样。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/街影/错开.py 数 [哪个工程]   改那个工程的 data/sun/taowa.json 和 art/newlook/lamps/件.json（不写 = 当前目录）。灯跟火.py 跑过以后再跑它
-              python3 -B ../云/tools/sand_town/街影/错开.py 图 夹           出 火苗_起.png、灶火_起.png（5 格）、圆灯_起.png（9 格）、铺盖_摊到一半.png（6 格）
+在 云/planets 下：python3 -B ../tools/sand_town/街影/错开.py 数 [哪个工程]   改那个工程的 data/sun/taowa.json 和 art/newlook/lamps/件.json（不写 = 当前目录）。灯跟火.py 跑过以后再跑它
+              python3 -B ../tools/sand_town/街影/错开.py 图 夹           出 火苗_起.png、灶火_起.png（5 格）、圆灯_起.png（9 格）、铺盖_摊到一半.png（6 格）
 表里的数是天黑到几成，写死的。都在 0.36 以后，下午停住的样子不变"""
 import json, math, re, sys; from pathlib import Path; import numpy as np; from PIL import Image
 # 屋 → {第几扇窗: 几成}。从街上看：银行 18.4、19.9 秒，粮水铺 21.7，银行 23.8，拉坯铺 25.8，赶鸟人家 27.8，拉坯铺 29.8，驼叔家 31.8

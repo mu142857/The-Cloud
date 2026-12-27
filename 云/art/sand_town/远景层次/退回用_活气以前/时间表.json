@@ -3,7 +3,7 @@
  "things": [
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/牛车_沙.png",
+   "pic": "res://planets/art/jing/远新/牛车_沙.png",
    "w": 84,
    "h": 20,
    "cells": 8,
@@ -21,7 +21,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/牛车_沙.png",
+   "pic": "res://planets/art/jing/远新/牛车_沙.png",
    "w": 84,
    "h": 20,
    "cells": 8,
@@ -39,7 +39,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/牛车一.png",
+   "pic": "res://planets/art/jing/远新/牛车一.png",
    "w": 52,
    "h": 24,
    "cells": 4,
@@ -57,7 +57,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/牛车三.png",
+   "pic": "res://planets/art/jing/远新/牛车三.png",
    "w": 52,
    "h": 24,
    "cells": 4,
@@ -75,7 +75,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/窑烟.png",
+   "pic": "res://planets/art/jing/远新/窑烟.png",
    "w": 74,
    "h": 112,
    "cells": 16,
@@ -89,7 +89,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/窑烟_小.png",
+   "pic": "res://planets/art/jing/远新/窑烟_小.png",
    "w": 74,
    "h": 112,
    "cells": 16,
@@ -103,7 +103,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/风筝_红.png",
+   "pic": "res://planets/art/jing/远新/风筝_红.png",
    "w": 88,
    "h": 56,
    "cells": 20,
@@ -117,7 +117,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/风筝_黄.png",
+   "pic": "res://planets/art/jing/远新/风筝_黄.png",
    "w": 96,
    "h": 29,
    "cells": 20,
@@ -131,7 +131,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/风筝_粉.png",
+   "pic": "res://planets/art/jing/远新/风筝_粉.png",
    "w": 134,
    "h": 79,
    "cells": 20,
@@ -145,7 +145,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/风筝_橙.png",
+   "pic": "res://planets/art/jing/远新/风筝_橙.png",
    "w": 153,
    "h": 74,
    "cells": 20,
@@ -159,7 +159,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/远鸟.png",
+   "pic": "res://planets/art/jing/远新/远鸟.png",
    "w": 7,
    "h": 4,
    "cells": 6,
@@ -181,7 +181,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/远鸟.png",
+   "pic": "res://planets/art/jing/远新/远鸟.png",
    "w": 7,
    "h": 4,
    "cells": 6,
@@ -203,7 +203,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/远鸟.png",
+   "pic": "res://planets/art/jing/远新/远鸟.png",
    "w": 7,
    "h": 4,
    "cells": 6,
@@ -225,7 +225,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/远鸟.png",
+   "pic": "res://planets/art/jing/远新/远鸟.png",
    "w": 7,
    "h": 4,
    "cells": 6,
@@ -247,7 +247,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/远鸟.png",
+   "pic": "res://planets/art/jing/远新/远鸟.png",
    "w": 7,
    "h": 4,
    "cells": 6,
@@ -269,7 +269,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/远鸟.png",
+   "pic": "res://planets/art/jing/远新/远鸟.png",
    "w": 7,
    "h": 4,
    "cells": 6,
@@ -291,7 +291,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/远鸟.png",
+   "pic": "res://planets/art/jing/远新/远鸟.png",
    "w": 7,
    "h": 4,
    "cells": 6,
@@ -313,7 +313,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/远鸟.png",
+   "pic": "res://planets/art/jing/远新/远鸟.png",
    "w": 7,
    "h": 4,
    "cells": 6,
@@ -335,7 +335,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/远鸟.png",
+   "pic": "res://planets/art/jing/远新/远鸟.png",
    "w": 7,
    "h": 4,
    "cells": 6,
@@ -357,7 +357,7 @@
   },
   {
    "layer": "小集市",
-   "pic": "res://art/jing/远新/集市_旗.png",
+   "pic": "res://planets/art/jing/远新/集市_旗.png",
    "w": 223,
    "h": 93,
    "cells": 12,
@@ -371,7 +371,7 @@
   },
   {
    "layer": "远坡",
-   "pic": "res://art/jing/远新/石头_旗.png",
+   "pic": "res://planets/art/jing/远新/石头_旗.png",
    "w": 17,
    "h": 10,
    "cells": 12,
@@ -385,7 +385,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/远集市_旗和烟.png",
+   "pic": "res://planets/art/jing/远新/远集市_旗和烟.png",
    "w": 138,
    "h": 62,
    "cells": 12,
@@ -400,7 +400,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/赶路_牵驴.png",
+   "pic": "res://planets/art/jing/远新/赶路_牵驴.png",
    "w": 17,
    "h": 8,
    "cells": 4,
@@ -419,7 +419,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/赶路_袍子.png",
+   "pic": "res://planets/art/jing/远新/赶路_袍子.png",
    "w": 4,
    "h": 8,
    "cells": 4,
@@ -438,7 +438,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/赶路_挑担.png",
+   "pic": "res://planets/art/jing/远新/赶路_挑担.png",
    "w": 9,
    "h": 8,
    "cells": 4,
@@ -457,7 +457,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/赶路_背筐.png",
+   "pic": "res://planets/art/jing/远新/赶路_背筐.png",
    "w": 5,
    "h": 8,
    "cells": 4,
@@ -476,7 +476,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/赶路_牛车.png",
+   "pic": "res://planets/art/jing/远新/赶路_牛车.png",
    "w": 24,
    "h": 8,
    "cells": 4,
@@ -495,7 +495,7 @@
   },
   {
    "layer": "沙尘",
-   "pic": "res://art/jing/远新/赶路_牛车.png",
+   "pic": "res://planets/art/jing/远新/赶路_牛车.png",
    "w": 24,
    "h": 8,
    "cells": 4,
@@ -514,7 +514,7 @@
   },
   {
    "layer": "远镇",
-   "pic": "res://art/jing/远新/远镇_烟1.png",
+   "pic": "res://planets/art/jing/远新/远镇_烟1.png",
    "w": 44,
    "h": 31,
    "cells": 16,
@@ -528,7 +528,7 @@
   },
   {
    "layer": "远镇",
-   "pic": "res://art/jing/远新/远镇_烟2.png",
+   "pic": "res://planets/art/jing/远新/远镇_烟2.png",
    "w": 44,
    "h": 51,
    "cells": 16,
@@ -542,7 +542,7 @@
   },
   {
    "layer": "远镇",
-   "pic": "res://art/jing/远新/远镇_烟3.png",
+   "pic": "res://planets/art/jing/远新/远镇_烟3.png",
    "w": 44,
    "h": 26,
    "cells": 16,

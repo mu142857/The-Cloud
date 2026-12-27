@@ -1,10 +1,10 @@
 """查视差.py：全星球的远近层，后头的不许比前头的快，横着竖着都查；再查每次硬换（until、from、换天）那一下屏上变没变。
-只读 cloud_steam 里的数和图，几秒钟。改了哪一层的速度、换图的位置，跑一遍。"""
+只读 云/planets 里的数和图，几秒钟。改了哪一层的速度、换图的位置，跑一遍。"""
 import json, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
-R = Path(__file__).resolve().parents[4] / 'cloud_steam'
+R = Path(__file__).resolve().parents[4] / '云/planets'
 if len(sys.argv) > 1: R = Path(sys.argv[1])
 J, G, SK = (json.loads((R / f'data/{n}.json').read_text()) for n in ('maps/sand_jing', 'maps/sand_lg', 'sky'))
 W = SK['走法']['地上']; at = lambda t, x: float(np.interp(x, *zip(*t))); r0 = lambda v: int(np.floor(v + .5)); bad = 0
@@ -26,7 +26,7 @@ def span(l): a, b = reach(l); c, d = reach_sand.get(l['name'], (a, b)); return m
 order('镇上、赶集路、集市', [(l['name'], *l['speed'], *span(l)) for l in FAR] + [(n, *wide(n), -9e9, 9e9) for n in ('后二', '后一')] + [('地面', 1, 1, -9e9, 9e9)] + [('最前 %s' % s, s, 1, -9e9, 9e9) for s in sorted({w['speed'] for w in J['wide'] if w['over'][0] == '最前' and 'speed' in w and w.get('look') != 'old'})])
 g = G['gou']; row = lambda q: (q['n'], *q['speed'], -9e9, 9e9); air = [q for q in g['front'] if q.get('z', [''])[0] == '后一']; rest = [q for q in g['front'] if q not in air]
 order('凉沟里', [row(q) for q in g['far'] + air] + [('地面', 1, 1, -9e9, 9e9)] + [row(q) for q in sorted(rest, key=lambda q: q['speed'][0])]); order('凉沟码头外头', [row(q) for q in g['out']])
-pic = {l['name']: np.array(Image.open(R / l['pic'][6:]).convert('RGBA')) for l in FAR}
+pic = {l['name']: np.array(Image.open(R / l['pic'].removeprefix('res://planets/')).convert('RGBA')) for l in FAR}
 def screen(x, y):
     im = np.zeros((270, 480, 4), np.uint8); y = min(max(y + at(W['抬'], x), -290), 480)
     for l in FAR:

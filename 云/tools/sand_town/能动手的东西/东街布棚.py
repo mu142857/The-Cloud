@@ -1,6 +1,6 @@
 """东街两筐菜头上的小布棚（sand-things）。python3 -B 东街布棚.py → 云/art/sand_town/不出摊/东街布棚.png
 两根杆子插在筐后头，一块旧布绷在上面，给菜挡太阳；她站在底下，飞碟的灯照不到（drones.json 的 cover 归 sand-police）。
-图左上角 = 镇 (8330, 172)。布从 8334 到 8388，下沿 192～198。布肚子的晃在 cloud_steam/tools/swing.py 的 HANG 里登记。"""
+图左上角 = 镇 (8330, 172)。布从 8334 到 8388，下沿 192～198。布肚子的晃在 云/planets/tools/swing.py 的 HANG 里登记。"""
 from pathlib import Path; from PIL import Image; import math
 O = Path(__file__).resolve().parents[4] / '云/art/sand_town/不出摊/东街布棚.png'; W, H = 64, 108; im = Image.new('RGBA', (W, H))
 def 点(x, y, c):

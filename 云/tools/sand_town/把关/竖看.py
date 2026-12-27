@@ -5,7 +5,7 @@
 import sys, json, re; sys.dont_write_bytecode = True; from pathlib import Path; A = sys.argv[1:]; sys.argv = ['x']
 import 横着走 as W, 上下走 as U; import numpy as np; from PIL import Image; L, M = W.L, W.M; C = L.R; PINK = (255, 0, 255)
 J = json.loads((C / 'data/maps/sand_jing.json').read_text()); F = J['far_new']; Z, 界 = F['zero'], F['reach']
-远 = {l['pic'][6:]: l['name'] for l in F['layers']} | {w['pic'][6:]: w['pic'].split('/')[-1] for w in J['wide'] if w.get('look') == 'new' and w['over'][0] in ('后一', '后二') and 'hang' not in w}
+远 = {l['pic'].removeprefix('res://planets/'): l['name'] for l in F['layers']} | {w['pic'].removeprefix('res://planets/'): w['pic'].split('/')[-1] for w in J['wide'] if w.get('look') == 'new' and w['over'][0] in ('后一', '后二') and 'hang' not in w}
 def 涂边(im, 天):
     a = np.array(im.convert('RGBA')); s = a[..., 3] > 128; b = np.zeros_like(s); b[-2:] = s[-2:]; t = np.zeros_like(s); t[:2] = s[:2]
     if not 天: b[:, :2] |= s[:, :2]; b[:, -2:] |= s[:, -2:]

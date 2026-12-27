@@ -1,7 +1,7 @@
 """瓦匠家屋里加一只小泥灶：地上那只红陶罐搬到灶上，烟管贴后墙上去、拐到左墙，接外头那截管子。灶身画进「室内」那张，火在 早上.py。
-在 cloud_steam 下跑。底图 = 云/art/sand_town/踩上去会动/屋里/抠好的/ 里那张（和游戏里现在的一模一样），出 云/art/sand_town/街影/早上/瓦匠家_室内.png，整张换"""
+在 云/planets 下跑。底图 = 云/art/sand_town/踩上去会动/屋里/抠好的/ 里那张（和游戏里现在的一模一样），出 云/art/sand_town/街影/早上/瓦匠家_室内.png，整张换"""
 import numpy as np; from PIL import Image
-底='../云/art/sand_town/踩上去会动/屋里/抠好的/沙漠房子/成品/yan/室内.png'; a=np.array(Image.open(底).convert('RGBA')); b=a.copy(); X0,Y0=886,196
+底='../art/sand_town/踩上去会动/屋里/抠好的/沙漠房子/成品/yan/室内.png'; a=np.array(Image.open(底).convert('RGBA')); b=a.copy(); X0,Y0=886,196
 def 取(x0,y0,x1,y1): return b[y0-Y0:y1-Y0,x0-X0:x1-X0].copy()
 def 贴(t,x,y):
     m=t[...,3]>0; a[y-Y0:y-Y0+t.shape[0],x-X0:x-X0+t.shape[1]][m]=t[m]
@@ -44,4 +44,4 @@ for x,y in ((952,388),(953,387),(955,387),(956,388),(958,389),(954,388),(955,388
 for x in range(948,962): 点(x,399,(120,64,46) if x%5 else (86,42,34))                          # 口前一溜石沿
 # 4. 罐子坐在灶上，底下一圈压着的影
 贴(罐,949,373); [点(x,385,(74,32,28)) for x in range(951,960)]
-Image.fromarray(a).save('../云/art/sand_town/街影/早上/瓦匠家_室内.png'); d=np.argwhere((a!=b).any(-1)); print('改动的范围',d.min(0)+[Y0,X0],d.max(0)+[Y0,X0])
+Image.fromarray(a).save('../art/sand_town/街影/早上/瓦匠家_室内.png'); d=np.argwhere((a!=b).any(-1)); print('改动的范围',d.min(0)+[Y0,X0],d.max(0)+[Y0,X0])

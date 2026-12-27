@@ -1,5 +1,5 @@
 """把 scripts/hero_body.gd 翻成 Python 跑，再照三个 hero_*.gdshader 一行一行画（从 octo-anim 那边抄来的，它收工会删草稿）。frame(b) 出 150×184 的一张，脚底在 (100, 92)"""
-import sys,math; from pathlib import Path; sys.path.insert(0,str(Path(__file__).resolve().parent)); C=str(Path(__file__).resolve().parents[5]/"cloud_steam")+"/"
+import sys,math; from pathlib import Path; sys.path.insert(0,str(Path(__file__).resolve().parent)); C=str(Path(__file__).resolve().parents[5]/"云/planets")+"/"
 import numpy as np, gd2py
 from gd2py import V2,L,rt
 from PIL import Image

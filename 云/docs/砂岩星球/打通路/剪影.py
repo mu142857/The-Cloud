@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""大喝水的、大耳朵的黑块剪影，放进真画面。先跑 cloud_steam 的 town_map.py / lianggou_look.py 截底图，再：python 剪影.py 底图文件夹 → 剪影_两台大机器.png、剪影_小耳朵和滑子.png"""
+"""大喝水的、大耳朵的黑块剪影，放进真画面。先跑 云/planets 的 town_map.py / lianggou_look.py 截底图，再：python 剪影.py 底图文件夹 → 剪影_两台大机器.png、剪影_小耳朵和滑子.png"""
 import sys, math
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageChops

@@ -3,7 +3,7 @@
 一屏 = 沿着路 480 格一段（上下 270），只看她脚走得到的地方，不管画面里还有什么。走得多少 = 从头到尾_核.py 甲的那趟（三台清完、睡一觉、再走一天）经过几回，和她在那儿走了多长。
 已经装进游戏的、审过等着装的（擦过去二、三，老藤）都算有。屋里不算。"""
 import collections, glob, io, json, math, sys, contextlib; from pathlib import Path; sys.dont_write_bytecode = True
-C = Path(__file__).resolve().parents[4]; S = C / 'cloud_steam'; sys.path.insert(0, str(C / '云/docs/砂岩星球/打通路')); sys.argv = ['x']
+C = Path(__file__).resolve().parents[4]; S = C / '云/planets'; sys.path.insert(0, str(C / '云/docs/砂岩星球/打通路')); sys.argv = ['x']
 with contextlib.redirect_stdout(io.StringIO()):
     import 从头到尾_核 as 核, 路
 AT = 核.AT; G = (5440, -3445); 读 = lambda p: json.loads(Path(p).read_text())

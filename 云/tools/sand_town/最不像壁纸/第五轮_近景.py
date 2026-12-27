@@ -78,7 +78,7 @@ def 旧桅():
     return 体, 帧
 if __name__ == '__main__':
     出.mkdir(parents=True, exist_ok=True); a = 坯橇(); Image.fromarray(a).save(出 / '坯橇.png'); 体, 帧 = 旧桅(); Image.fromarray(体).save(出 / '旧桅.png'); Image.fromarray(np.concatenate(帧, 1)).save(出 / '旧桅_帆角.png')      # 每格和旧桅一样大、左上角一样：换层时整件往下沉，两张才不散开
-    def 条(名, at, size, ref, fade, **k): return {'layer': '近前', 'pic': f'res://art/jing/新/壁纸/{名}.png', 'at': at, 'size': size, 'over': ['最前', 0], 'look': 'new', 'ref': ref, 'speed': 1.25, 'fade_y': fade, 'flat': [False, True], 'leave': 1, **k}
+    def 条(名, at, size, ref, fade, **k): return {'layer': '近前', 'pic': f'res://planets/art/jing/新/壁纸/{名}.png', 'at': at, 'size': size, 'over': ['最前', 0], 'look': 'new', 'ref': ref, 'speed': 1.25, 'fade_y': fade, 'flat': [False, True], 'leave': 1, **k}
     橇在, 桅在, 淡 = [1792, 312], [7676, 616], [300, 330, 412, 446]
     件 = [{'跟在': '瓦垛', '条': 条('坯橇', 橇在, [宽, 高], 1820, [30, 60, 200, 240])}, {'跟在': '泥燕窝', '条': 条('旧桅_帆角', 桅在, [桅宽, 桅高], 7420, 淡, cells=7, wind=.3)}, {'跟在': '旧桅_帆角', '条': 条('旧桅', 桅在, [桅宽, 桅高], 7420, 淡)}]
     位 = 出 / '位置.json'; 表 = json.loads(位.read_text()) if 位.exists() else {}; 表['件'] = 件; 位.write_text(json.dumps(表, ensure_ascii=False, indent=1)); print([Image.open(出 / f'{n}.png').size for n in ('坯橇', '旧桅', '旧桅_帆角')])

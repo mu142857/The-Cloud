@@ -2,7 +2,7 @@
   python3 -B er_place.py 文件夹 [哪件…]      每件：1 倍、3 倍动图，1 倍去色，一张关键几格"""
 import sys, os, json; _Q = sys.argv[:]; sys.argv = ['x', 'no']
 import os, er, place as PL, numpy as np; from PIL import Image
-P = json.load(open('er.json')); FL = json.load(open('../../../cloud_steam/data/maps/sand_ji.json'))['flow']; B0 = json.load(open('../../../cloud_steam/data/maps/sand_ji.json'))
+P = json.load(open('er.json')); FL = json.load(open('../../../云/planets/data/maps/sand_ji.json'))['flow']; B0 = json.load(open('../../../云/planets/data/maps/sand_ji.json'))
 FEET = (2, 6); BEAT = .1
 def line(x, y0):
     """街面在 x 有多高：几条线里挑离 y0 最近的"""

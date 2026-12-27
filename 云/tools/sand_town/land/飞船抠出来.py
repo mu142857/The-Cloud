@@ -13,8 +13,8 @@ def 叠(a, b, x, y):
 def main():
     出.mkdir(parents=True, exist_ok=True); 原夹 = 出 / '原样'; 原夹.mkdir(exist_ok=True)
     for n, p in (('lower', 'newlook/areas/sand_zhenxi/lower.png'), ('影_zhenxi', 'jing/新/影_zhenxi.png')):
-        if not (原夹 / f'{n}.png').exists(): Image.open(CL / 'cloud_steam/art' / p).save(原夹 / f'{n}.png')
-    L = 读(原夹 / 'lower.png'); M = 读(CL / 'cloud_steam/art/newlook/areas/sand_zhenxi/main.png'); 画 = 读(CL / '云/art/cloud_town/ship_parked.png'); H, W = 画.shape[:2]
+        if not (原夹 / f'{n}.png').exists(): Image.open(CL / '云/planets/art' / p).save(原夹 / f'{n}.png')
+    L = 读(原夹 / 'lower.png'); M = 读(CL / '云/planets/art/newlook/areas/sand_zhenxi/main.png'); 画 = 读(CL / '云/art/cloud_town/ship_parked.png'); H, W = 画.shape[:2]
     形 = 画[..., 3] > 127; 现 = L[SY:SY + H, SX:SX + W].astype(int); assert (现[..., 3][形] > 0).all()
     灯 = (画[..., 0].astype(int) - 画[..., 2] > 60); y, x = np.mgrid[0:H, 0:W]
     土 = (现[..., 3] > 0) & (y >= 42) & (现[..., 0] - 现[..., 2] > 48) & ~(灯 & 形) & ~((x >= 136) & (y < 44)); 土 |= (现[..., 3] > 0) & ~形                                # 船外头那几粒也是土

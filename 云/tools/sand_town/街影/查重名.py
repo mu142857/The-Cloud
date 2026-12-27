@@ -1,8 +1,8 @@
 """着色器里局部变量、参数和全局（uniform、varying、const）撞名，Godot 编译会报错。不开 Godot 先查一遍：python3 -B 查重名.py [某个.gdshader …]   不写就查全部"""
 import re,sys; from pathlib import Path
-R=Path(__file__).resolve().parents[4]/'cloud_steam/scripts'; T=r'(?:bool|u?int|float|[iub]?vec[234]|mat[234]|sampler2D)'
+R=Path(__file__).resolve().parents[4]/'云/planets/scripts'; T=r'(?:bool|u?int|float|[iub]?vec[234]|mat[234]|sampler2D)'
 def 去(s): return re.sub(r'/\*.*?\*/','',re.sub(r'//[^\n]*','',s),flags=re.S)
-def 展(s): return re.sub(r'#include\s+"res://scripts/([^"]+)"',lambda m:展(去((R/m[1]).read_text())),s)
+def 展(s): return re.sub(r'#include\s+"res://planets/scripts/([^"]+)"',lambda m:展(去((R/m[1]).read_text())),s)
 def 查(s):
     s=展(去(s)); 定=re.findall(r'^(?:uniform|varying|const)\s+(?:flat\s+|smooth\s+)?(?:(?:lowp|mediump|highp)\s+)?%s\s+(\w+)'%T,s,re.M); 全=set(定); out=['全局写了两遍 '+x for x in 全 if 定.count(x)>1]; 栈=[{}]; 参={}
     for m in re.finditer(r'[{}]|\b%s\s+(\w+)\s*(?=[=;,)\[:])'%T,s):

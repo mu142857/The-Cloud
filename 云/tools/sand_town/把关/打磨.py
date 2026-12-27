@@ -1,12 +1,12 @@
 """打磨用：同一批镜头每一轮重拍一次（作者 12-24：「要打磨啊……再查很多遍吧」）。镜头在 docs/砂岩星球/打磨/镜头.json，定死了别改，只许往后加。
   python3 -B 打磨.py 输出文件夹             全拍（白天 195 屏加傍晚 20 屏，约五分钟）；后面写编号只拍那几屏，或写 镇/赶/渠/沟/屋/集/晚 拍一片
   python3 -B 打磨.py --定                   按下面的 站 重算镜头.json（只在加镜头时用，已有的编号不许动；屋里和开闸那些不在 站 里，照原样留着）
-读的是 cloud_steam 里真接进去的图（town_map.py 屏 --newlook、lianggou_look.py），镜头照 scripts/area.gd 的 cam_at 算，章鱼站在 x=200。居民是旧的，不用看。
+读的是 云/planets 里真接进去的图（town_map.py 屏 --newlook、lianggou_look.py），镜头照 scripts/area.gd 的 cam_at 算，章鱼站在 x=200。居民是旧的，不用看。
 屋 = 她进的那一栋（拍法在 打磨_屋里.py；进了屋前景会收，所以不画）；多 = 多给 lianggou_look.py 的参数（--屋 进哪间，--开 闸开了）。
 集 = 集市，照下午拍（摊子最全），不画人（人和路人都是旧的，会挡住画）；晚 = 傍晚，和「同」那一屏同一个镜头，镇上没有灯，凉沟有。"""
 import json, subprocess, sys, types; from pathlib import Path
 sys.dont_write_bytecode = True
-R = Path(__file__).resolve().parents[4] / 'cloud_steam'; J = R.parent / '云/docs/砂岩星球/打磨/镜头.json'
+R = Path(__file__).resolve().parents[4] / '云/planets'; J = R.parent / 'docs/砂岩星球/打磨/镜头.json'
 MOUTH = json.loads((R / 'data/maps/lg_mouth.json').read_text()); sys.path[:0] = [str(R / 'tools')]; import fresh; from PIL import Image, ImageChops
 # 编号前缀 层 [章鱼脚底 x…] 大概的 y（或每个 x 一个）
 站 = [('镇', '街面', [-1820, -1460, -1100, -740, -380, -20, 340, 700, 1060, 1420, 1720], 400), ('镇', '窑坡到土坑', [(2080, 288), (2440, 160), (2760, 220), (3040, 398), (3400, 398), (3760, 404)], 0),

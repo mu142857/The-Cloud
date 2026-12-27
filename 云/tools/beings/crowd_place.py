@@ -1,4 +1,4 @@
-"""把新路人放进集市里看（不开 Godot）。人站哪照 cloud_steam/tools/town_map.py 的 crowd 排，密度照 sand_ji.json，不是游戏里那一批位置。
+"""把新路人放进集市里看（不开 Godot）。人站哪照 云/planets/tools/town_map.py 的 crowd 排，密度照 sand_ji.json，不是游戏里那一批位置。
   python3 -B crowd_place.py 输出文件夹    三屏（外加缝补桥洞），白天、傍晚，旧的和新的
 集市的街还没填太阳光，游戏里直接用图上的颜色（sun_body.gdshader 里 raw 那一支），傍晚乘 air_new.json 的 亮 / 地下色；脚下也没有影子（sun.gd 的 _shadows 在没填的块里不画）。这里照同一条算，混色当成已经关掉。"""
 import sys, types, json, random; sys.dont_write_bytecode = True

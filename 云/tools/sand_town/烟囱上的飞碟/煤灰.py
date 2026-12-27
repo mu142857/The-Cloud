@@ -1,7 +1,7 @@
 """坐在烟囱上的那只飞碟身上蹭的煤灰：124×86 一格，竖着 7 格，和 drone/机身.png 的 7 行（歪 -6～6 度）一格对齐，画在机身后面、眼皮前面。→ 云/art/sand_town/烟囱上的飞碟/煤灰.png（124×602）
 圈底下最黑，往两边翅膀上淡下去，圆顶落一层薄的。花纹长在机身上，歪了跟着转。眼睛、眼皮、边上那圈太阳光不盖。python3 -B 煤灰.py（几秒）"""
 import numpy as np; from PIL import Image; from pathlib import Path
-R=Path(__file__).resolve().parents[4]; O=R/'云/art/sand_town/烟囱上的飞碟'; D=R/'cloud_steam/art/newlook/drone'; W,H=124,86; 歪=(-6,-4,-2,0,2,4,6); 绕=(62,40)
+R=Path(__file__).resolve().parents[4]; O=R/'云/art/sand_town/烟囱上的飞碟'; D=R/'云/planets/art/newlook/drone'; W,H=124,86; 歪=(-6,-4,-2,0,2,4,6); 绕=(62,40)
 身=np.array(Image.open(D/'机身.png').convert('RGBA')).astype(float); 皮=np.array(Image.open(D/'眼皮.png').convert('RGBA'))
 def 哈(i,j,k): v=np.sin(i*127.1+j*311.7+k*74.7)*43758.5453; return v-np.floor(v)
 def 噪(x,y,k):

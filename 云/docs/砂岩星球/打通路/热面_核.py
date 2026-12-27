@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""核「一碗热面」（玩法_加厚五件.md 第二件）：python3 -B 打通路/热面_核.py。读 cloud_steam 现在的地图，不开 Godot。
+"""核「一碗热面」（玩法_加厚五件.md 第二件）：python3 -B 打通路/热面_核.py。读 云/planets 现在的地图，不开 Godot。
 从面铺门口端到咚伯跟前：每一段他在哪、走哪条、几个岔口、几处灯、三种人各要几秒，热的时限定多少。端着不能快跑，按 150 算。"""
 import heapq, json, sys
 from pathlib import Path

@@ -57,7 +57,7 @@
  "渠下06": [
   {
    "layer": "波光",
-   "pic": "res://art/jing/新/渠/墙上反光_动.png",
+   "pic": "res://planets/art/jing/新/渠/墙上反光_动.png",
    "at": [
     2076,
     -1248
@@ -88,7 +88,7 @@
   },
   {
    "layer": "波光",
-   "pic": "res://art/jing/新/渠/水路碎光_动.png",
+   "pic": "res://planets/art/jing/新/渠/水路碎光_动.png",
    "at": [
     2008,
     -1112
@@ -120,7 +120,7 @@
  ],
  "拿掉": [
   {
-   "图": "res://art/jing/新/集/高风车.png",
+   "图": "res://planets/art/jing/新/集/高风车.png",
    "在": "sand_jing.json 的 wide"
   },
   {

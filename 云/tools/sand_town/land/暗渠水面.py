@@ -6,7 +6,7 @@ import json, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
-R = Path('cloud_steam/art'); 出 = Path('云/art/sand_town/地上地下二'); 源 = 出 / '暗渠水/原样'; 让 = 4; 甲, 乙 = 3994, 4604
+R = Path('云/planets/art'); 出 = Path('云/art/sand_town/地上地下二'); 源 = 出 / '暗渠水/原样'; 让 = 4; 甲, 乙 = 3994, 4604
 块 = {3040: np.array(Image.open(R / 'newlook/areas/sand_qu_x3/main.png').convert('RGBA')), 4240: np.array(Image.open(R / 'newlook/areas/sand_qu_x4/main.png').convert('RGBA'))}
 def 主(x, y): b = 3040 if x < 4240 else 4240; return 块[b][y + 1400, x - b]
 路 = lambda x: np.interp(x, (3940, 4240, 4640), (-1174, -1180, -1188))

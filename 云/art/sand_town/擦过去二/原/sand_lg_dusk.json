@@ -304,7 +304,7 @@
  "swap": {
   "1_亮缝": {
    "n": "1_亮缝",
-   "pic": "res://art/newlook/lianggou_dusk/1_亮缝.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/1_亮缝.png",
    "size": [
     800,
     1032
@@ -321,7 +321,7 @@
   },
   "外_天": {
    "n": "外_天",
-   "pic": "res://art/newlook/lianggou_dusk/外_天.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/外_天.png",
    "size": [
     593,
     388
@@ -339,7 +339,7 @@
   },
   "沙梁": {
    "n": "沙梁",
-   "pic": "res://art/newlook/lianggou/半路/沙梁_傍晚.png",
+   "pic": "res://planets/art/newlook/lianggou/半路/沙梁_傍晚.png",
    "size": [
     480,
     60
@@ -354,7 +354,7 @@
  "lamps": [
   {
    "n": "灯_葱家的窗",
-   "pic": "res://art/newlook/lianggou_dusk/灯_葱家的窗.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/灯_葱家的窗.png",
    "size": [
     73,
     73
@@ -384,7 +384,7 @@
   },
   {
    "n": "灯_姐妹家的灯笼",
-   "pic": "res://art/newlook/lianggou_dusk/灯_姐妹家的灯笼.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/灯_姐妹家的灯笼.png",
    "size": [
     95,
     95
@@ -419,7 +419,7 @@
   },
   {
    "n": "灯_姐妹家的窗",
-   "pic": "res://art/newlook/lianggou_dusk/灯_姐妹家的窗.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/灯_姐妹家的窗.png",
    "size": [
     57,
     57
@@ -449,7 +449,7 @@
   },
   {
    "n": "灯_姥姥家的灯笼",
-   "pic": "res://art/newlook/lianggou_dusk/灯_姥姥家的灯笼.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/灯_姥姥家的灯笼.png",
    "size": [
     95,
     95
@@ -488,7 +488,7 @@
   },
   {
    "n": "灯_姥姥家的圆窗",
-   "pic": "res://art/newlook/lianggou_dusk/灯_姥姥家的圆窗.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/灯_姥姥家的圆窗.png",
    "size": [
     65,
     65
@@ -518,7 +518,7 @@
   },
   {
    "n": "灯_茶灶",
-   "pic": "res://art/newlook/lianggou_dusk/灯_茶灶.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/灯_茶灶.png",
    "size": [
     99,
     99
@@ -553,7 +553,7 @@
   },
   {
    "n": "灯_别人家的窗_一",
-   "pic": "res://art/newlook/lianggou_dusk/灯_别人家的窗_一.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/灯_别人家的窗_一.png",
    "size": [
     45,
     45
@@ -582,7 +582,7 @@
   },
   {
    "n": "灯_别人家的窗_二",
-   "pic": "res://art/newlook/lianggou_dusk/灯_别人家的窗_二.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/灯_别人家的窗_二.png",
    "size": [
     45,
     45
@@ -611,7 +611,7 @@
   },
   {
    "n": "灯_别人家的窗_三",
-   "pic": "res://art/newlook/lianggou_dusk/灯_别人家的窗_三.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/灯_别人家的窗_三.png",
    "size": [
     45,
     45
@@ -640,7 +640,7 @@
   },
   {
    "n": "灯_码头的灯",
-   "pic": "res://art/newlook/lianggou_dusk/灯_码头的灯.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/灯_码头的灯.png",
    "size": [
     107,
     107
@@ -676,7 +676,7 @@
   },
   {
    "n": "屋_cong_火苗",
-   "pic": "res://art/newlook/lianggou_dusk/屋_cong_火苗.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_cong_火苗.png",
    "size": [
     9,
     10
@@ -695,7 +695,7 @@
   },
   {
    "n": "屋_jie_火苗",
-   "pic": "res://art/newlook/lianggou_dusk/屋_jie_火苗.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_jie_火苗.png",
    "size": [
     9,
     10
@@ -714,7 +714,7 @@
   },
   {
    "n": "屋_lao_火苗",
-   "pic": "res://art/newlook/lianggou_dusk/屋_lao_火苗.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_lao_火苗.png",
    "size": [
     9,
     10
@@ -733,7 +733,7 @@
   },
   {
    "n": "屋_cong",
-   "pic": "res://art/newlook/lianggou_dusk/屋_cong.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_cong.png",
    "size": [
     192,
     100
@@ -751,7 +751,7 @@
   },
   {
    "n": "屋_cong_葱家的小桌",
-   "pic": "res://art/newlook/lianggou_dusk/屋_cong_葱家的小桌.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_cong_葱家的小桌.png",
    "size": [
     36,
     26
@@ -770,7 +770,7 @@
   },
   {
    "n": "屋_cong_葱家的种子罐",
-   "pic": "res://art/newlook/lianggou_dusk/屋_cong_葱家的种子罐.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_cong_葱家的种子罐.png",
    "size": [
     17,
     24
@@ -789,7 +789,7 @@
   },
   {
    "n": "屋_jie",
-   "pic": "res://art/newlook/lianggou_dusk/屋_jie.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_jie.png",
    "size": [
     188,
     104
@@ -807,7 +807,7 @@
   },
   {
    "n": "屋_jie_姐妹的线筐",
-   "pic": "res://art/newlook/lianggou_dusk/屋_jie_姐妹的线筐.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_jie_姐妹的线筐.png",
    "size": [
     23,
     20
@@ -826,7 +826,7 @@
   },
   {
    "n": "屋_jie_姐妹的箱子",
-   "pic": "res://art/newlook/lianggou_dusk/屋_jie_姐妹的箱子.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_jie_姐妹的箱子.png",
    "size": [
     32,
     26
@@ -845,7 +845,7 @@
   },
   {
    "n": "屋_lao",
-   "pic": "res://art/newlook/lianggou_dusk/屋_lao.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_lao.png",
    "size": [
     212,
     104
@@ -863,7 +863,7 @@
   },
   {
    "n": "屋_lao_姥姥的床脚箱",
-   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥的床脚箱.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_lao_姥姥的床脚箱.png",
    "size": [
     34,
     23
@@ -882,7 +882,7 @@
   },
   {
    "n": "屋_lao_姥姥的药罐",
-   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥的药罐.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_lao_姥姥的药罐.png",
    "size": [
     17,
     24
@@ -901,7 +901,7 @@
   },
   {
    "n": "屋_lao_姥姥_听水的竹筒",
-   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥_听水的竹筒.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_lao_姥姥_听水的竹筒.png",
    "size": [
     20,
     19
@@ -920,7 +920,7 @@
   },
   {
    "n": "屋_lao_姥姥_洗脚盆",
-   "pic": "res://art/newlook/lianggou_dusk/屋_lao_姥姥_洗脚盆.png",
+   "pic": "res://planets/art/newlook/lianggou_dusk/屋_lao_姥姥_洗脚盆.png",
    "size": [
     17,
     9

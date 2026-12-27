@@ -1,7 +1,7 @@
 """光落在东西上：旧、新对照的动图。飞碟的灯在赶集路和集市各扫一段（中午、傍晚各一张），矿道油灯和灯笼棚闪、晃一圈。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/街影/落光动图.py 飞碟 noon|evening 临时夹    或    灯 临时夹（先跑过 灯晕.py 灯笼 临时夹）    或    灶火 临时夹（先跑过 灯晕.py 灶火 临时夹）。出到 云/art/sand_town/光落下/"""
+在 云/planets 下：python3 -B ../tools/sand_town/街影/落光动图.py 飞碟 noon|evening 临时夹    或    灯 临时夹（先跑过 灯晕.py 灯笼 临时夹）    或    灶火 临时夹（先跑过 灯晕.py 灶火 临时夹）。出到 云/art/sand_town/光落下/"""
 import sys, importlib, json; from pathlib import Path; 这 = Path(__file__).resolve().parent; sys.path[:0] = [str(这), str(这.parent / '会动'), 'tools']; import numpy as np; from PIL import Image; import 光落下 as 光
-出 = Path('../云/art/sand_town/光落下'); 图 = lambda q: Image.fromarray((np.clip(q, 0, 1) * 255).astype(np.uint8))
+出 = Path('../art/sand_town/光落下'); 图 = lambda q: Image.fromarray((np.clip(q, 0, 1) * 255).astype(np.uint8))
 def 存动(L, 名):
     色 = Image.new('RGB', (L[0].width, L[0].height * 2)); 色.paste(L[0], (0, 0)); 色.paste(L[len(L) // 2], (0, L[0].height)); 板 = 色.quantize(255, dither=0); F = [q.quantize(palette=板, dither=0) for q in L]; F[0].save(出 / 名, save_all=True, append_images=F[1:], duration=100, loop=0); print(名, L[0].size, len(L), (出 / 名).stat().st_size // 1024, 'KB')
 def 飞碟(段, 夹):

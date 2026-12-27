@@ -34,7 +34,7 @@ def 段管(B, 中, y0, y1, w, 阶, 节=15, sd=0, 熏=0.):
 
 def 枯树根():
     """飞船旁边那棵大枯树：沙地是朝人摊开的，树影躺在上头，所以根只在树脚两边拱出来一两截，半埋半露，自己压着影子；树影从右边那截上头爬过去"""
-    影 = ('cloud_steam/art/jing/新/影_zhenxi.png', (-1657, 403)); B = 底(-1530, 398, 230, 50, ['zhenxi/main', 影]); X, Y = B.X, B.Y; 有影 = np.zeros(X.shape, bool); i = np.array(Image.open(影[0]).convert('RGBA'))[..., 3] > 0
+    影 = ('云/planets/art/jing/新/影_zhenxi.png', (-1657, 403)); B = 底(-1530, 398, 230, 50, ['zhenxi/main', 影]); X, Y = B.X, B.Y; 有影 = np.zeros(X.shape, bool); i = np.array(Image.open(影[0]).convert('RGBA'))[..., 3] > 0
     for r in range(i.shape[0]):
         y = 403 + r - 398
         if 0 <= y < X.shape[0]: 有影[y] = i[r, -1530 + 1657:-1300 + 1657]
@@ -149,7 +149,7 @@ def 淘家烟囱():
 def 水铺湿土():
     """水铺天天舀水、天天洒：同一种土洇深了，颜色不变只变暗。只有缸脚一摊水和前头两道横着的印子，再往下是干的。街上的影子早中晚不一样，所以按时段各出一张，影子照样压在湿土上"""
     for 时, 段名 in (('白天', ['noon', 'afternoon']), ('傍晚', ['evening']), ('早上', ['morning'])):
-        B = 底(5780, 398, 190, 80, ['ji_s1/main', 'ji_x1/main', (f'cloud_steam/art/jing/新/集/街影/影_{时}_2.png', (5640, 398))]); X, Y = B.X, B.Y; L, A, C = np.moveaxis(lab_(B), -1, 0); y = Y - 2.2 * np.sin((X - 5800) / 31.) - 1.2 * bn(X, 0 * Y, 13, 9, 30)
+        B = 底(5780, 398, 190, 80, ['ji_s1/main', 'ji_x1/main', (f'云/planets/art/jing/新/集/街影/影_{时}_2.png', (5640, 398))]); X, Y = B.X, B.Y; L, A, C = np.moveaxis(lab_(B), -1, 0); y = Y - 2.2 * np.sin((X - 5800) / 31.) - 1.2 * bn(X, 0 * Y, 13, 9, 30)
         地 = B.m & (Y < 470); 级 = np.round(L / .0125).astype(int); 表 = {}                # 这块地自己的颜色表：每一档明暗配它原来的颜色，压暗了还是同一种土
         for g in range(0, 81): m = 地 & (np.abs(级 - g) <= 2); 表[g] = (float(np.median(A[m])), float(np.median(C[m]))) if m.sum() > 12 else None
         有 = [g for g in 表 if 表[g]]; 甲, 乙 = (np.interp(np.arange(81), 有, [表[g][j] for g in 有]) for j in (0, 1))

@@ -1,5 +1,5 @@
 """被抓时的大衣，一共 15 格：0～7 吸在飞碟的光里（下摆往上翻，近处的手按着帽子）、8～14 被警察提着后领（远处的手按着帽子，近处的先乱抓后垂着）。
-cells() 给 cloud_steam/tools/hero_make.py 用，放在 hero.png 第 5 行；squeeze() 是挤门洞的三格，第 6 行。原图的帽子、脸、上半身照搬，下摆和胳膊是新画的。直接跑会出 a.png 看样子：python3 -B caught_sim.py 出图路径"""
+cells() 给 云/planets/tools/hero_make.py 用，放在 hero.png 第 5 行；squeeze() 是挤门洞的三格，第 6 行。原图的帽子、脸、上半身照搬，下摆和胳膊是新画的。直接跑会出 a.png 看样子：python3 -B caught_sim.py 出图路径"""
 import sys
 import numpy as np, math
 import hero_sim as S, climb_sim as M

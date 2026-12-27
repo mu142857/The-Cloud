@@ -5,7 +5,7 @@
 "跟在": "陶管",
 "条": {
 "layer": "铜盘",
-"pic": "res://art/jing/新/壁纸/铜盘.png",
+"pic": "res://planets/art/jing/新/壁纸/铜盘.png",
 "at": [
 1986,
 -1191
@@ -25,7 +25,7 @@
 "跟在": "拱",
 "条": {
 "layer": "老窖",
-"pic": "res://art/jing/新/壁纸/老窖.png",
+"pic": "res://planets/art/jing/新/壁纸/老窖.png",
 "at": [
 3121,
 -1194
@@ -45,7 +45,7 @@
 "跟在": "老窖",
 "条": {
 "layer": "老窖_光",
-"pic": "res://art/jing/新/壁纸/老窖_光.png",
+"pic": "res://planets/art/jing/新/壁纸/老窖_光.png",
 "at": [
 3121,
 -1194
@@ -67,7 +67,7 @@
 "跟在": "盖板_水窖坡",
 "条": {
 "layer": "挂船",
-"pic": "res://art/jing/新/壁纸/挂船.png",
+"pic": "res://planets/art/jing/新/壁纸/挂船.png",
 "at": [
 8727,
 825
@@ -87,7 +87,7 @@
 "跟在": "燕子_动",
 "条": {
 "layer": "织巢枝",
-"pic": "res://art/jing/新/壁纸/织巢枝_动.png",
+"pic": "res://planets/art/jing/新/壁纸/织巢枝_动.png",
 "at": [
 1260,
 -212
@@ -293,7 +293,7 @@ false
 ],
 "换图": [
 {
-"原图": "res://art/jing/前/窑口.png",
+"原图": "res://planets/art/jing/前/窑口.png",
 "新图": "断拱.png",
 "solid": [
 "......................................................................",

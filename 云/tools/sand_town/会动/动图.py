@@ -1,6 +1,6 @@
 """把火、面摊、盆、飞絮放回画面里出动图，给人看的。python3 -B 动图.py"""
 import sys,math; from 火 import *; from PIL import ImageChops
-J={e['pic'][:-4]:e for e in json.loads((FO/'火.json').read_text())}; 柱=next(q for q in json.loads((G/'data/maps/sand_jing.json').read_text())['wide'] if q['layer']=='光柱' and 'yaopo' in q['pic']); 柱图=Image.open(G/柱['pic'][6:]).convert('RGBA')
+J={e['pic'][:-4]:e for e in json.loads((FO/'火.json').read_text())}; 柱=next(q for q in json.loads((G/'data/maps/sand_jing.json').read_text())['wide'] if q['layer']=='光柱' and 'yaopo' in q['pic']); 柱图=Image.open(G/柱['pic'].removeprefix('res://planets/')).convert('RGBA')
 def 加(im,t,p): l=Image.new('RGBA',im.size); l.paste(t,p); m=np.array(l); m[m[...,3]==0]=0; return ImageChops.add(im.convert('RGB'),Image.fromarray(m[...,:3])).convert('RGBA')
 def 放(im,e,n,x,y,夹=FO):
     s=Image.open(夹/e['pic']).convert('RGBA'); W_,H_=e['size']; i=n%e['cells']; c=s.crop((i*W_,0,i*W_+W_,H_)); p=(e['at'][0]-x,e['at'][1]-y)

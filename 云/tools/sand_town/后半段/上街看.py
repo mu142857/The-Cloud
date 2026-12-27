@@ -1,5 +1,5 @@
-"""窝里的布包、湿菜、一盆菜放到街上看。只读 cloud_steam，不开 Godot。
-在 cloud_steam 下：nice -n 15 python3 -W ignore -B ../云/tools/sand_town/后半段/上街看.py 图在哪个文件夹 出.png 早|午"""
+"""窝里的布包、湿菜、一盆菜放到街上看。只读 云/planets，不开 Godot。
+在 云/planets 下：nice -n 15 python3 -W ignore -B ../tools/sand_town/后半段/上街看.py 图在哪个文件夹 出.png 早|午"""
 import sys; from pathlib import Path; 夹, 出, 哪 = Path(sys.argv[1]).resolve(), sys.argv[2], sys.argv[3]; H = Path(__file__).resolve().parent; sys.path[:0] = [str(H.parent / '前景')]; sys.argv = ['x']
 import 看镇上 as K; from 看镇上 import L, np; from PIL import Image, ImageDraw
 I = lambda p: Image.open(p).convert('RGBA'); 主 = I('art/hero/hero.png'); 菜, 手, 包, 盆 = (I(夹 / f'{n}.png') for n in ('湿菜', '湿菜_手', '窝里的布包', '一盆菜')); 碗底 = {0: (58, 48), 1: (58, 48), 2: (58, 49), 10: (62, 48), 11: (67, 47)}

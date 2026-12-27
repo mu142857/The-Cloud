@@ -1,7 +1,7 @@
 """稻草人的布跟着风动、鸟停在帽子上又飞走，出一张动图。鸟怎么飞的数都在 飞() 里，写脚本照抄。
 python3 -B 看飞.py 底图.png 镜头x 镜头y 出.gif   底图是没有稻草人的那一屏"""
 import sys, json, math; from pathlib import Path; sys.dont_write_bytecode = True
-根 = Path(__file__).resolve().parents[4]; sys.path[:0] = [str(根 / 'cloud_steam/tools')]; 夹 = 根 / '云/art/sand_town/主次再看/稻草人'
+根 = Path(__file__).resolve().parents[4]; sys.path[:0] = [str(根 / '云/planets/tools')]; 夹 = 根 / '云/art/sand_town/主次再看/稻草人'
 import numpy as np; from PIL import Image; import swing
 件 = json.load(open(夹 / '件.json'))[0]; 零 = Image.open(夹 / '晒场_稻草人_动.png'); 鸟 = Image.open(夹 / '帽子上的鸟.png').convert('RGBA'); 帽 = (1951, -79)      # 鸟脚踩的地方：帽顶偏右（镇坐标）
 def 飞(t):

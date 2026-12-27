@@ -1,5 +1,5 @@
 """四样东西、鱼干、两个吼声口子的动图。和 give.gd、ear_mouth.gd 一套算法、同一份数据。底图是拼好的七屏（没有人）。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/每样东西谁要/动图.py 底图文件夹 副本文件夹 出.gif [出静图.png]"""
+在 云/planets 下：python3 -B ../tools/sand_town/每样东西谁要/动图.py 底图文件夹 副本文件夹 出.gif [出静图.png]"""
 import json, math, sys
 from pathlib import Path
 from PIL import Image

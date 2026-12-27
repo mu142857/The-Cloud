@@ -2,11 +2,11 @@
 import sys,json; from pathlib import Path; from PIL import Image; import numpy as np
 P=Path(sys.argv[1]); H={}
 for 块,dx,dy in(('sand_huaishu',0,0),('sand_yaopo',1440,-270),('sand_zhenxi',-1960,0)):                    # 窑坡那块换成镇子坐标
-    for h in json.load(open(Path(__file__).resolve().parents[4]/f'cloud_steam/art/areas/{块}/walk.json'))['houses']:
+    for h in json.load(open(Path(__file__).resolve().parents[4]/f'云/planets/art/areas/{块}/walk.json'))['houses']:
         H[h['id']]=dict(h,rooms=[[a+dx,b+dy,c+dx,e+dy] for a,b,c,e in h['rooms']],enters=[h['enter']+dx]+[q[0]+dx for q in h.get('doors',[])])
 for 块,dx,dy in(('sand_qu_s3',2400,0),('sand_qu_x2',1200,560)):
-    for h in json.load(open(Path(__file__).resolve().parents[4]/f'cloud_steam/art/areas/{块}/walk.json'))['houses']: H[h['id']]=dict(h,rooms=[[a+dx,b+dy,c+dx,e+dy] for a,b,c,e in h['rooms']],enters=[h['enter']+dx])
-_h=next(h for h in json.load(open(Path(__file__).resolve().parents[4]/'cloud_steam/art/areas/sand_qu_s2/walk.json'))['houses'] if h['id']=='gang'); H['茶铺_gang']=dict(_h,rooms=[[a+1200,b,c+1200,e] for a,b,c,e in _h['rooms']],enters=[_h['enter']+1200])      # 暗渠的大缸茶铺，和缸婆家重名
+    for h in json.load(open(Path(__file__).resolve().parents[4]/f'云/planets/art/areas/{块}/walk.json'))['houses']: H[h['id']]=dict(h,rooms=[[a+dx,b+dy,c+dx,e+dy] for a,b,c,e in h['rooms']],enters=[h['enter']+dx])
+_h=next(h for h in json.load(open(Path(__file__).resolve().parents[4]/'云/planets/art/areas/sand_qu_s2/walk.json'))['houses'] if h['id']=='gang'); H['茶铺_gang']=dict(_h,rooms=[[a+1200,b,c+1200,e] for a,b,c,e in _h['rooms']],enters=[_h['enter']+1200])      # 暗渠的大缸茶铺，和缸婆家重名
 线=dict(xie=[((2434,350),(2552,350))],茶铺_gang=[((1352,128),(1630,128)),((1600,300),(1700,300))],gang=[((26,325),(170,325))],mian=[((222,311),(437,311)),((421,298),(441,298))],pi=[((594,263),(858,263)),((860,264),(886,275))],
   yan=[((912,276),(920,260)),((920,260),(935,249)),((935,249),(950,243)),((950,243),(972,240)),((972,240),(994,243)),((994,243),(1009,249)),((1009,249),(1020,256)),((1020,256),(1030,272))],pu=[((1426,304),(1626,304))],yao=[((1838,327),(2430,105))])       # 踩的线（镇子坐标）
 坏=0
@@ -21,7 +21,7 @@ for d in sorted(p for p in P.iterdir() if (p/'前墙.png').exists()):
     for a,b,c,e in H[i]['rooms']:
         a,b,c,e=[int(round(v)) for v in(a-x0,b-y0,c-x0,e-y0)]
         if i=='yao':                                                       # 斜的：不按方框，照旧图的外轮廓比
-            O=lambda n: np.array(Image.open(Path(__file__).resolve().parents[4]/f'cloud_steam/art/areas/sand_yaopo/houses/yao/{n}.png').convert('RGBA'))[...,3]>0
+            O=lambda n: np.array(Image.open(Path(__file__).resolve().parents[4]/f'云/planets/art/areas/sand_yaopo/houses/yao/{n}.png').convert('RGBA'))[...,3]>0
             说((A('室内')==O('室内')).all(),'窑里和旧图轮廓不一样'); 说((A('屋身')==O('屋身')).all(),'窑背和旧图轮廓不一样'); 说((A('前墙')|口)[O('前墙')].all(),'前墙漏了'); 说(A('挡光')[A('室内')].all(),'挡光漏了'); continue
         说(A('室内')[b:e,a:c].all(),'屋里没铺满'); f=A('前墙')[b:e,a:c]|口[b:e,a:c]; 说(f.all(),'前墙漏了',(~f).sum(),'格'); 说(A('挡光')[b:e,a:c].all(),'挡光漏了')
     W=A('窗'); [说(a<q-x0<c,'门不在房间里',q) for q in H[i]['enters']]; 说(not(W&~A('前墙')).any(),'窗画到前墙外头了')

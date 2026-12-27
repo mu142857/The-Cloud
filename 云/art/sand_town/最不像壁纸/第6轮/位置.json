@@ -22,7 +22,7 @@
   {
    "名": "旧船肋",
    "傍晚叠的那张": false,
-   "pic": "res://art/jing/前/旧船肋.png",
+   "pic": "res://planets/art/jing/前/旧船肋.png",
    "at": [
     1010,
     -1748
@@ -82,7 +82,7 @@
   {
    "名": "旧船肋",
    "傍晚叠的那张": true,
-   "pic": "res://art/jing/前/晚/旧船肋.png",
+   "pic": "res://planets/art/jing/前/晚/旧船肋.png",
    "at": [
     1040,
     -1611
@@ -95,7 +95,7 @@
   {
    "名": "倒罐",
    "傍晚叠的那张": false,
-   "pic": "res://art/jing/前/倒罐.png",
+   "pic": "res://planets/art/jing/前/倒罐.png",
    "at": [
     4176,
     -1555
@@ -108,7 +108,7 @@
   {
    "名": "风蚀石",
    "傍晚叠的那张": false,
-   "pic": "res://art/jing/前/风蚀石.png",
+   "pic": "res://planets/art/jing/前/风蚀石.png",
    "at": [
     4715,
     -1850
@@ -121,7 +121,7 @@
   {
    "名": "风蚀石",
    "傍晚叠的那张": true,
-   "pic": "res://art/jing/前/晚/风蚀石.png",
+   "pic": "res://planets/art/jing/前/晚/风蚀石.png",
    "at": [
     4747,
     -1842
@@ -134,7 +134,7 @@
   {
    "名": "蒲苇_动",
    "傍晚叠的那张": false,
-   "pic": "res://art/jing/前/蒲苇_动.png",
+   "pic": "res://planets/art/jing/前/蒲苇_动.png",
    "at": [
     3309,
     -1705
@@ -147,7 +147,7 @@
   {
    "名": "蒲苇_动",
    "傍晚叠的那张": true,
-   "pic": "res://art/jing/前/晚/蒲苇_动.png",
+   "pic": "res://planets/art/jing/前/晚/蒲苇_动.png",
    "at": [
     3309,
     -1705

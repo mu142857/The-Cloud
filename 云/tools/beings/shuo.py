@@ -166,7 +166,7 @@ def out(n):
     for k, x in ((1, ''), (0, '_素'))[:1+two]: o = Image.new('RGBA', (c*80, 68*-(-len(L)//c))); [o.paste(Image.fromarray(q[k]), (i % c*80, i//c*68)) for i, q in enumerate(L)]; o.save(d/f'{w}{x}.png')
     json.dump(j, open(d/f'{w}.json', 'w'), ensure_ascii=False, indent=1); print(w, len(L))
     if n == 'tao':                                          # 没塞布的那一套，格子和原来那张一模一样，新格子也要有
-        g = Image.open(OUT.parents[5]/'cloud_steam/art/patrol'/w/f'{w}_没塞布.png').convert('RGBA'); o = Image.new('RGBA', (c*80, 68*-(-len(L)//c))); o.paste(g, (0, 0)); T.PLUGS = False
+        g = Image.open(OUT.parents[5]/'云/planets/art/patrol'/w/f'{w}_没塞布.png').convert('RGBA'); o = Image.new('RGBA', (c*80, 68*-(-len(L)//c))); o.paste(g, (0, 0)); T.PLUGS = False
         for i, q in enumerate(cells(n)): o.paste(Image.fromarray(q[1]), ((b+i) % c*80, (b+i)//c*68))
         T.PLUGS = True; o.save(d/f'{w}_没塞布.png')
     if n == 'pia':                                          # 盆单独一张，瓢搁在里头；位置和格子里一样

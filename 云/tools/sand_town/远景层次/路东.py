@@ -11,4 +11,4 @@ def 全():
     石(185, [(172, 793), (185, 783)], [(172, 806), (185, 818)], [(788, 177), (794, 175), (796, 172), (804, 173), (808, 178)], [(172, 799), (185, 802)], 31, 9)
 if __name__ == '__main__':
     全(); M = 谷.M; o = np.zeros((h, w, 4), np.uint8); o[..., :3] = np.asarray(lab2rgb(谷.画.reshape(-1, 3))).reshape(h, w, 3); o[..., 3] = M * 255; o[~M] = 0; D = 云 / 'art/sand_town/远景层次'; Image.fromarray(o).save(D / '路东.png', optimize=True)
-    (D / '路东.json').write_text(json.dumps(dict(layer=dict(name='路东', pic='res://art/jing/远新/路东.png', speed=[.08, .06], at=[谷.X0, 谷.Y0], size=[w, h], until=4940)), ensure_ascii=False, indent=1))
+    (D / '路东.json').write_text(json.dumps(dict(layer=dict(name='路东', pic='res://planets/art/jing/远新/路东.png', speed=[.08, .06], at=[谷.X0, 谷.Y0], size=[w, h], until=4940)), ensure_ascii=False, indent=1))

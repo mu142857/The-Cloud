@@ -3,7 +3,7 @@
 拍子从淘叔的图里读（dredge、listen、look、idle），爬多快、落多快从 player.gd 读。没进游戏试过。只读。python3 -B 竖洞_核.py"""
 import json, re
 from pathlib import Path
-G = Path(__file__).resolve().parents[4] / "cloud_steam"
+G = Path(__file__).resolve().parents[4] / "云/planets"
 B = json.loads((G / "art/patrol/sand_dredger/sand_dredger.json").read_text())["anims"]; P = (G / "scripts/player.gd").read_text()
 num = lambda k: float(re.search(rf"const {k} := ([\d.]+)", P)[1])
 CLIMB, FALL_G, MAX, JUMP = num("CLIMB_SPEED"), num("GRAVITY"), num("MAX_FALL"), num("JUMP_V")

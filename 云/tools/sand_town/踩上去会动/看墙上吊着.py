@@ -1,13 +1,13 @@
 """房子正面吊着的，看样子：她从门口走过去、跑回来，再进一次屋（墙连着上头的东西一起淡掉）。python3 -B 看墙上吊着.py 出哪儿 [屋 …]
-用 cloud_steam/tools/hang_sim.py 的 Dangle 和主角。后头只有房子和一条地，没有街。洞没补的，洞里露的是天色。"""
+用 云/planets/tools/hang_sim.py 的 Dangle 和主角。后头只有房子和一条地，没有街。洞没补的，洞里露的是天色。"""
 import sys; sys.dont_write_bytecode = True
 from pathlib import Path
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[4] / 'cloud_steam/tools')]
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[4] / '云/planets/tools')]
 import numpy as np, hang_sim as H, fresh, 墙上吊着 as W
 from 件具 import 图集, ART_, 读
 from PIL import Image
 import json
-门图 = 读(ART_.parents[2] / 'cloud_steam/art/newlook/doors.png'); 门册 = json.loads((ART_.parents[2] / 'cloud_steam/data/doors.json').read_text())['houses']
+门图 = 读(ART_.parents[2] / '云/planets/art/newlook/doors.png'); 门册 = json.loads((ART_.parents[2] / '云/planets/data/doors.json').read_text())['houses']
 PUSH = [[.06, 0], [.1, 1], [.17, 2], [.23, 3]]; BACK = [[0, 3], [.12, 4], [.22, 5], [.36, 6], [.54, 7], [.72, 6], [.86, 0]]      # 照 door.gd 抄的，帘子那行
 class 帘:
     """door.gd 的 _swing + _brush：路过掀起来"""

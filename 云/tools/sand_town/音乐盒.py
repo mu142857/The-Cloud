@@ -1,12 +1,12 @@
 """顺着渠漂过去的音乐盒、木板，和包里的小图标（sand-things）。python3 -B 云/tools/sand_town/音乐盒.py
-→ cloud_steam/art/newlook/box/{盒,板}.png、cloud_steam/art/items/{music_box,medicine,noodles,spring}.png（干粮改由 图标查一遍.py 画）；原稿一份在 云/art/sand_town/音乐盒/
+→ 云/planets/art/newlook/box/{盒,板}.png、云/planets/art/items/{music_box,medicine,noodles,spring}.png（干粮改由 图标查一遍.py 画）；原稿一份在 云/art/sand_town/音乐盒/
 盒.png：横着 8 个面（每面转 45 度，0 = 正脸，4 = 背面），竖着 4 格（滚筒和摇把转到哪儿）。一格 24×17，盒底正中在 (12, 16)。
 盒子是照一个小立体转出来的，没有近大远小，每个面都是正着看过去的样子。"""
 import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
-ROOT = Path(__file__).resolve().parents[3]; STEAM = ROOT / "cloud_steam"; 原 = ROOT / "云/art/sand_town/音乐盒"
+ROOT = Path(__file__).resolve().parents[3]; STEAM = ROOT / "云/planets"; 原 = ROOT / "云/art/sand_town/音乐盒"
 C = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 W, D, 格宽, 格高 = 16, 9, 24, 17
 # 每样料：[亮边, 亮, 中, 暗]

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """三种第一次来的人（买的、偷的、瞎逛的），从落地到火盆烧满，每一分钟手上有没有事、下一步看不看得见。给 ../从头再走一遍.md 用。
 路照地图量（路.py，光跑 150 一秒），乘 1.6。走法、每件事几秒、「看不看得见」都是我排的，没人试过；偷一回拿四件也是估的。天照 day.json 走。
-  python3 -B 从头再走_核.py [--盖子] [--一只]      --盖子 = 大秤倒了以后，坡顶大烟囱上坐着一只飞碟（cloud_steam/data/lid.json），烟把坡顶和老土洞堵住"""
+  python3 -B 从头再走_核.py [--盖子] [--一只]      --盖子 = 大秤倒了以后，坡顶大烟囱上坐着一只飞碟（云/planets/data/lid.json），烟把坡顶和老土洞堵住"""
 import json, sys
 from pathlib import Path
 from 路 import go, N, SHUT, LATER
-STEAM = Path(__file__).resolve().parents[4] / "cloud_steam/data"
+STEAM = Path(__file__).resolve().parents[4] / "云/planets/data"
 DAY, ECO = (json.loads((STEAM / f).read_text()) for f in ("day.json", "economy.json"))
 SLOW, PART, BIG = 1.6, ["早上", "晌午", "下午", "傍晚"], DAY["大机器"]
 LEAST, EACH, TURN = DAY["最少几分钟"] * 60, DAY["几分钟一段"] * 60, DAY["变多久"]

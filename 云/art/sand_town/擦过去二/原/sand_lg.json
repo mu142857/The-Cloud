@@ -169,7 +169,7 @@
   "far": [
    {
     "n": "1_亮缝",
-    "pic": "res://art/newlook/lianggou/1_亮缝.png",
+    "pic": "res://planets/art/newlook/lianggou/1_亮缝.png",
     "size": [
      800,
      1032
@@ -186,7 +186,7 @@
    },
    {
     "n": "远谷",
-    "pic": "res://art/newlook/lianggou/远谷.png",
+    "pic": "res://planets/art/newlook/lianggou/远谷.png",
     "size": [
      468,
      642
@@ -203,7 +203,7 @@
    },
    {
     "n": "远瀑",
-    "pic": "res://art/newlook/lianggou/远瀑.png",
+    "pic": "res://planets/art/newlook/lianggou/远瀑.png",
     "size": [
      25,
      101
@@ -221,7 +221,7 @@
    },
    {
     "n": "远河",
-    "pic": "res://art/newlook/lianggou/远河.png",
+    "pic": "res://planets/art/newlook/lianggou/远河.png",
     "size": [
      221,
      16
@@ -239,7 +239,7 @@
    },
    {
     "n": "2_远崖",
-    "pic": "res://art/newlook/lianggou/2_远崖.png",
+    "pic": "res://planets/art/newlook/lianggou/2_远崖.png",
     "size": [
      960,
      1321
@@ -256,7 +256,7 @@
    },
    {
     "n": "3_中崖",
-    "pic": "res://art/newlook/lianggou/3_中崖.png",
+    "pic": "res://planets/art/newlook/lianggou/3_中崖.png",
     "size": [
      1155,
      1899
@@ -273,7 +273,7 @@
    },
    {
     "n": "4_近崖",
-    "pic": "res://art/newlook/lianggou/4_近崖.png",
+    "pic": "res://planets/art/newlook/lianggou/4_近崖.png",
     "size": [
      1480,
      2622
@@ -299,7 +299,7 @@
   "out": [
    {
     "n": "外_天",
-    "pic": "res://art/newlook/lianggou/外_天.png",
+    "pic": "res://planets/art/newlook/lianggou/外_天.png",
     "size": [
      593,
      388
@@ -317,7 +317,7 @@
    },
    {
     "n": "外_远山",
-    "pic": "res://art/newlook/lianggou/外_远山.png",
+    "pic": "res://planets/art/newlook/lianggou/外_远山.png",
     "size": [
      622,
      240
@@ -335,7 +335,7 @@
    },
    {
     "n": "外_沙尘",
-    "pic": "res://art/newlook/lianggou/外_沙尘.png",
+    "pic": "res://planets/art/newlook/lianggou/外_沙尘.png",
     "size": [
      801,
      260
@@ -353,7 +353,7 @@
    },
    {
     "n": "外_远坡",
-    "pic": "res://art/newlook/lianggou/外_远坡.png",
+    "pic": "res://planets/art/newlook/lianggou/外_远坡.png",
     "size": [
      1057,
      460
@@ -386,11 +386,11 @@
      0.12
     ],
     "heat": 0,
-    "pic": "res://art/newlook/lianggou/外_鸟.png"
+    "pic": "res://planets/art/newlook/lianggou/外_鸟.png"
    }
   ],
   "out_mask": {
-   "pic": "res://art/newlook/lianggou/外罩.png",
+   "pic": "res://planets/art/newlook/lianggou/外罩.png",
    "size": [
     1280,
     1190
@@ -808,7 +808,7 @@
    "layers": [
     {
      "n": "烟1",
-     "pic": "res://art/newlook/lianggou/半路/烟1.png",
+     "pic": "res://planets/art/newlook/lianggou/半路/烟1.png",
      "size": [
       44,
       74
@@ -827,7 +827,7 @@
     },
     {
      "n": "望远",
-     "pic": "res://art/newlook/lianggou/半路/望远.png",
+     "pic": "res://planets/art/newlook/lianggou/半路/望远.png",
      "size": [
       724,
       190
@@ -845,7 +845,7 @@
     },
     {
      "n": "烟2",
-     "pic": "res://art/newlook/lianggou/半路/烟2.png",
+     "pic": "res://planets/art/newlook/lianggou/半路/烟2.png",
      "size": [
       44,
       74
@@ -864,7 +864,7 @@
     },
     {
      "n": "烟3",
-     "pic": "res://art/newlook/lianggou/半路/烟3.png",
+     "pic": "res://planets/art/newlook/lianggou/半路/烟3.png",
      "size": [
       44,
       74
@@ -883,7 +883,7 @@
     },
     {
      "n": "望中",
-     "pic": "res://art/newlook/lianggou/半路/望中.png",
+     "pic": "res://planets/art/newlook/lianggou/半路/望中.png",
      "size": [
       786,
       230
@@ -901,7 +901,7 @@
     },
     {
      "n": "烟4",
-     "pic": "res://art/newlook/lianggou/半路/烟4.png",
+     "pic": "res://planets/art/newlook/lianggou/半路/烟4.png",
      "size": [
       44,
       74
@@ -920,7 +920,7 @@
     },
     {
      "n": "望近",
-     "pic": "res://art/newlook/lianggou/半路/望近.png",
+     "pic": "res://planets/art/newlook/lianggou/半路/望近.png",
      "size": [
       780,
       224
@@ -938,7 +938,7 @@
     },
     {
      "n": "望檐",
-     "pic": "res://art/newlook/lianggou/半路/望檐.png",
+     "pic": "res://planets/art/newlook/lianggou/半路/望檐.png",
      "size": [
       960,
       640
@@ -1009,7 +1009,7 @@
     },
     "day": {
      "n": "沙梁",
-     "pic": "res://art/newlook/lianggou/半路/沙梁.png",
+     "pic": "res://planets/art/newlook/lianggou/半路/沙梁.png",
      "size": [
       480,
       60
@@ -1022,7 +1022,7 @@
     },
     "eve": {
      "n": "沙梁",
-     "pic": "res://art/newlook/lianggou/半路/沙梁_傍晚.png",
+     "pic": "res://planets/art/newlook/lianggou/半路/沙梁_傍晚.png",
      "size": [
       480,
       60
@@ -1037,7 +1037,7 @@
   },
   "lift": {
    "place": "凉沟码头",
-   "art": "res://art/newlook/lianggou/吊篮"
+   "art": "res://planets/art/newlook/lianggou/吊篮"
   },
   "water": {
    "cam_x": [
@@ -1052,7 +1052,7 @@
    "both": [
     {
      "n": "倒影1",
-     "pic": "res://art/newlook/lianggou/倒影1.png",
+     "pic": "res://planets/art/newlook/lianggou/倒影1.png",
      "size": [
       800,
       72
@@ -1069,7 +1069,7 @@
     },
     {
      "n": "倒影2",
-     "pic": "res://art/newlook/lianggou/倒影2.png",
+     "pic": "res://planets/art/newlook/lianggou/倒影2.png",
      "size": [
       960,
       72
@@ -1086,7 +1086,7 @@
     },
     {
      "n": "倒影3",
-     "pic": "res://art/newlook/lianggou/倒影3.png",
+     "pic": "res://planets/art/newlook/lianggou/倒影3.png",
      "size": [
       1155,
       72
@@ -1103,7 +1103,7 @@
     },
     {
      "n": "倒影4",
-     "pic": "res://art/newlook/lianggou/倒影4.png",
+     "pic": "res://planets/art/newlook/lianggou/倒影4.png",
      "size": [
       1480,
       72
@@ -1120,7 +1120,7 @@
     },
     {
      "n": "碎光",
-     "pic": "res://art/newlook/lianggou/碎光.png",
+     "pic": "res://planets/art/newlook/lianggou/碎光.png",
      "size": [
       480,
       72
@@ -1139,7 +1139,7 @@
    "open": [
     {
      "n": "倒影5",
-     "pic": "res://art/newlook/lianggou/倒影5.png",
+     "pic": "res://planets/art/newlook/lianggou/倒影5.png",
      "size": [
       560,
       72
@@ -1156,7 +1156,7 @@
     },
     {
      "n": "水面",
-     "pic": "res://art/newlook/lianggou/水面.png",
+     "pic": "res://planets/art/newlook/lianggou/水面.png",
      "size": [
       560,
       72
@@ -1175,7 +1175,7 @@
    "shut": [
     {
      "n": "倒影5_满",
-     "pic": "res://art/newlook/lianggou/倒影5_满.png",
+     "pic": "res://planets/art/newlook/lianggou/倒影5_满.png",
      "size": [
       560,
       72
@@ -1192,7 +1192,7 @@
     },
     {
      "n": "水面_满",
-     "pic": "res://art/newlook/lianggou/水面_满.png",
+     "pic": "res://planets/art/newlook/lianggou/水面_满.png",
      "size": [
       560,
       72
@@ -1210,7 +1210,7 @@
    ],
    "mask": {
     "open": {
-     "pic": "res://art/newlook/lianggou/水罩.png",
+     "pic": "res://planets/art/newlook/lianggou/水罩.png",
      "size": [
       560,
       80
@@ -1218,7 +1218,7 @@
      "cells": 1
     },
     "shut": {
-     "pic": "res://art/newlook/lianggou/水罩_满.png",
+     "pic": "res://planets/art/newlook/lianggou/水罩_满.png",
      "size": [
       560,
       80
@@ -1231,7 +1231,7 @@
     ]
    },
    "ring": {
-    "pic": "res://art/newlook/lianggou/水圈.png",
+    "pic": "res://planets/art/newlook/lianggou/水圈.png",
     "size": [
      52,
      16
@@ -1958,7 +1958,7 @@
   "anim": [
    {
     "n": "波光_沟底",
-    "pic": "res://art/newlook/lianggou/波光_沟底.png",
+    "pic": "res://planets/art/newlook/lianggou/波光_沟底.png",
     "size": [
      640,
      180
@@ -1976,7 +1976,7 @@
    },
    {
     "n": "波光_水道",
-    "pic": "res://art/newlook/lianggou/波光_水道.png",
+    "pic": "res://planets/art/newlook/lianggou/波光_水道.png",
     "size": [
      321,
      59
@@ -1994,7 +1994,7 @@
    },
    {
     "n": "泉水",
-    "pic": "res://art/newlook/lianggou/泉水.png",
+    "pic": "res://planets/art/newlook/lianggou/泉水.png",
     "size": [
      132,
      74
@@ -2013,7 +2013,7 @@
    },
    {
     "n": "泉水_满",
-    "pic": "res://art/newlook/lianggou/泉水_满.png",
+    "pic": "res://planets/art/newlook/lianggou/泉水_满.png",
     "size": [
      132,
      74
@@ -2032,7 +2032,7 @@
    },
    {
     "n": "水道_水面",
-    "pic": "res://art/newlook/lianggou/水道_水面.png",
+    "pic": "res://planets/art/newlook/lianggou/水道_水面.png",
     "size": [
      990,
      55
@@ -2051,7 +2051,7 @@
    },
    {
     "n": "水道_水面_满",
-    "pic": "res://art/newlook/lianggou/水道_水面_满.png",
+    "pic": "res://planets/art/newlook/lianggou/水道_水面_满.png",
     "size": [
      990,
      62
@@ -2071,7 +2071,7 @@
    },
    {
     "n": "水道_闸前",
-    "pic": "res://art/newlook/lianggou/水道_闸前.png",
+    "pic": "res://planets/art/newlook/lianggou/水道_闸前.png",
     "size": [
      40,
      55
@@ -2090,7 +2090,7 @@
    },
    {
     "n": "水道_旧渠水",
-    "pic": "res://art/newlook/lianggou/水道_旧渠水.png",
+    "pic": "res://planets/art/newlook/lianggou/水道_旧渠水.png",
     "size": [
      72,
      42
@@ -2108,7 +2108,7 @@
    },
    {
     "n": "黑道_碎光",
-    "pic": "res://art/newlook/lianggou/黑道_碎光.png",
+    "pic": "res://planets/art/newlook/lianggou/黑道_碎光.png",
     "size": [
      150,
      96
@@ -2126,7 +2126,7 @@
    },
    {
     "n": "黑道_水滴",
-    "pic": "res://art/newlook/lianggou/黑道_水滴.png",
+    "pic": "res://planets/art/newlook/lianggou/黑道_水滴.png",
     "size": [
      24,
      65
@@ -2153,7 +2153,7 @@
    },
    {
     "n": "水光_lao",
-    "pic": "res://art/newlook/lianggou/水光_lao.png",
+    "pic": "res://planets/art/newlook/lianggou/水光_lao.png",
     "size": [
      212,
      104
@@ -2172,7 +2172,7 @@
    },
    {
     "n": "水光_quan",
-    "pic": "res://art/newlook/lianggou/水光_quan.png",
+    "pic": "res://planets/art/newlook/lianggou/水光_quan.png",
     "size": [
      156,
      100
@@ -2191,7 +2191,7 @@
    },
    {
     "n": "吊灯1",
-    "pic": "res://art/newlook/lianggou/吊灯1.png",
+    "pic": "res://planets/art/newlook/lianggou/吊灯1.png",
     "size": [
      24,
      26
@@ -2220,7 +2220,7 @@
    },
    {
     "n": "吊灯2",
-    "pic": "res://art/newlook/lianggou/吊灯2.png",
+    "pic": "res://planets/art/newlook/lianggou/吊灯2.png",
     "size": [
      24,
      26
@@ -2262,7 +2262,7 @@
      "main",
      1
     ],
-    "pic": "res://art/newlook/lianggou/水帘_一.png"
+    "pic": "res://planets/art/newlook/lianggou/水帘_一.png"
    },
    {
     "n": "水帘_二",
@@ -2280,7 +2280,7 @@
      "main",
      1
     ],
-    "pic": "res://art/newlook/lianggou/水帘_二.png"
+    "pic": "res://planets/art/newlook/lianggou/水帘_二.png"
    },
    {
     "n": "热气_茶壶",
@@ -2294,7 +2294,7 @@
      1175
     ],
     "ms": 100,
-    "pic": "res://art/newlook/lianggou/热气_茶壶.png",
+    "pic": "res://planets/art/newlook/lianggou/热气_茶壶.png",
     "z": [
      "main",
      7
@@ -2312,7 +2312,7 @@
      1217
     ],
     "ms": 100,
-    "pic": "res://art/newlook/lianggou/炉火_茶棚.png",
+    "pic": "res://planets/art/newlook/lianggou/炉火_茶棚.png",
     "z": [
      "main",
      7
@@ -2320,7 +2320,7 @@
    },
    {
     "n": "盆水光",
-    "pic": "res://art/newlook/lianggou/盆水光.png",
+    "pic": "res://planets/art/newlook/lianggou/盆水光.png",
     "size": [
      140,
      65
@@ -2338,7 +2338,7 @@
    },
    {
     "n": "滴水",
-    "pic": "res://art/newlook/lianggou/滴水.png",
+    "pic": "res://planets/art/newlook/lianggou/滴水.png",
     "size": [
      33,
      106
@@ -2358,7 +2358,7 @@
   "still": [
    {
     "n": "近岸_沟底",
-    "pic": "res://art/newlook/lianggou/近岸_沟底.png",
+    "pic": "res://planets/art/newlook/lianggou/近岸_沟底.png",
     "size": [
      1323,
      225
@@ -2375,7 +2375,7 @@
    },
    {
     "n": "近岸_水道",
-    "pic": "res://art/newlook/lianggou/近岸_水道.png",
+    "pic": "res://planets/art/newlook/lianggou/近岸_水道.png",
     "size": [
      1000,
      322
@@ -2392,7 +2392,7 @@
    },
    {
     "n": "绞盘架",
-    "pic": "res://art/newlook/lianggou/绞盘架.png",
+    "pic": "res://planets/art/newlook/lianggou/绞盘架.png",
     "size": [
      108,
      166
@@ -2409,7 +2409,7 @@
    },
    {
     "n": "卡住的盆",
-    "pic": "res://art/newlook/lianggou/卡住的盆.png",
+    "pic": "res://planets/art/newlook/lianggou/卡住的盆.png",
     "size": [
      75,
      97
@@ -2426,7 +2426,7 @@
    },
    {
     "n": "低崖",
-    "pic": "res://art/newlook/lianggou/低崖.png",
+    "pic": "res://planets/art/newlook/lianggou/低崖.png",
     "size": [
      146,
      245
@@ -2443,7 +2443,7 @@
    },
    {
     "n": "接水",
-    "pic": "res://art/newlook/lianggou/接水.png",
+    "pic": "res://planets/art/newlook/lianggou/接水.png",
     "size": [
      62,
      146
@@ -2460,7 +2460,7 @@
    },
    {
     "n": "脚蹬柱头",
-    "pic": "res://art/newlook/lianggou/脚蹬柱头.png",
+    "pic": "res://planets/art/newlook/lianggou/脚蹬柱头.png",
     "size": [
      14,
      31
@@ -2477,7 +2477,7 @@
    },
    {
     "n": "岩层_瀑布梯",
-    "pic": "res://art/newlook/lianggou/岩层_瀑布梯.png",
+    "pic": "res://planets/art/newlook/lianggou/岩层_瀑布梯.png",
     "size": [
      146,
      27
@@ -2494,7 +2494,7 @@
    },
    {
     "n": "土_闸口草根",
-    "pic": "res://art/newlook/lianggou/土_闸口草根.png",
+    "pic": "res://planets/art/newlook/lianggou/土_闸口草根.png",
     "size": [
      132,
      25
@@ -2511,7 +2511,7 @@
    },
    {
     "n": "土_黑道老根",
-    "pic": "res://art/newlook/lianggou/土_黑道老根.png",
+    "pic": "res://planets/art/newlook/lianggou/土_黑道老根.png",
     "size": [
      256,
      83
@@ -2528,7 +2528,7 @@
    },
    {
     "n": "土_黑道坛子",
-    "pic": "res://art/newlook/lianggou/土_黑道坛子.png",
+    "pic": "res://planets/art/newlook/lianggou/土_黑道坛子.png",
     "size": [
      113,
      42
@@ -2545,7 +2545,7 @@
    },
    {
     "n": "土_黑道旧洞",
-    "pic": "res://art/newlook/lianggou/土_黑道旧洞.png",
+    "pic": "res://planets/art/newlook/lianggou/土_黑道旧洞.png",
     "size": [
      97,
      34
@@ -2562,7 +2562,7 @@
    },
    {
     "n": "土_沟36水印",
-    "pic": "res://art/newlook/lianggou/土_沟36水印.png",
+    "pic": "res://planets/art/newlook/lianggou/土_沟36水印.png",
     "size": [
      217,
      85
@@ -2579,7 +2579,7 @@
    },
    {
     "n": "土_沟57虫道",
-    "pic": "res://art/newlook/lianggou/土_沟57虫道.png",
+    "pic": "res://planets/art/newlook/lianggou/土_沟57虫道.png",
     "size": [
      86,
      115
@@ -2596,7 +2596,7 @@
    },
    {
     "n": "缝口_藤",
-    "pic": "res://art/newlook/lianggou/缝口_藤.png",
+    "pic": "res://planets/art/newlook/lianggou/缝口_藤.png",
     "size": [
      76,
      156
@@ -2613,7 +2613,7 @@
    },
    {
     "n": "柱脚",
-    "pic": "res://art/newlook/lianggou/柱脚.png",
+    "pic": "res://planets/art/newlook/lianggou/柱脚.png",
     "size": [
      196,
      80
@@ -2631,7 +2631,7 @@
   ],
   "wheel": {
    "n": "绞盘轮",
-   "pic": "res://art/newlook/lianggou/绞盘轮.png",
+   "pic": "res://planets/art/newlook/lianggou/绞盘轮.png",
    "size": [
     59,
     59
@@ -2649,7 +2649,7 @@
   "lamp": {
    "fire": {
     "n": "火苗",
-    "pic": "res://art/newlook/lianggou/火苗.png",
+    "pic": "res://planets/art/newlook/lianggou/火苗.png",
     "size": [
      13,
      13
@@ -2667,7 +2667,7 @@
    "wall": {
     "大": {
      "n": "墙光_大",
-     "pic": "res://art/newlook/lianggou/墙光_大.png",
+     "pic": "res://planets/art/newlook/lianggou/墙光_大.png",
      "size": [
       189,
       146
@@ -2684,7 +2684,7 @@
     },
     "小": {
      "n": "墙光_小",
-     "pic": "res://art/newlook/lianggou/墙光_小.png",
+     "pic": "res://planets/art/newlook/lianggou/墙光_小.png",
      "size": [
       179,
       132
@@ -2771,7 +2771,7 @@
   "leaves": {
    "pics": [
     {
-     "pic": "res://art/newlook/lianggou/漂叶1.png",
+     "pic": "res://planets/art/newlook/lianggou/漂叶1.png",
      "size": [
       27,
       10
@@ -2784,7 +2784,7 @@
      "ms": 400
     },
     {
-     "pic": "res://art/newlook/lianggou/漂叶2.png",
+     "pic": "res://planets/art/newlook/lianggou/漂叶2.png",
      "size": [
       22,
       8
@@ -2797,7 +2797,7 @@
      "ms": 400
     },
     {
-     "pic": "res://art/newlook/lianggou/漂叶3.png",
+     "pic": "res://planets/art/newlook/lianggou/漂叶3.png",
      "size": [
       18,
       8
@@ -2810,7 +2810,7 @@
      "ms": 400
     },
     {
-     "pic": "res://art/newlook/lianggou/漂叶1_暗.png",
+     "pic": "res://planets/art/newlook/lianggou/漂叶1_暗.png",
      "size": [
       27,
       10
@@ -2823,7 +2823,7 @@
      "ms": 400
     },
     {
-     "pic": "res://art/newlook/lianggou/漂叶2_暗.png",
+     "pic": "res://planets/art/newlook/lianggou/漂叶2_暗.png",
      "size": [
       22,
       8
@@ -2836,7 +2836,7 @@
      "ms": 400
     },
     {
-     "pic": "res://art/newlook/lianggou/漂叶3_暗.png",
+     "pic": "res://planets/art/newlook/lianggou/漂叶3_暗.png",
      "size": [
       18,
       8
@@ -2944,7 +2944,7 @@
   },
   "tub": {
    "back": {
-    "pic": "res://art/newlook/lianggou/浮盆.png",
+    "pic": "res://planets/art/newlook/lianggou/浮盆.png",
     "size": [
      56,
      40
@@ -2952,7 +2952,7 @@
     "cells": 8
    },
    "rim": {
-    "pic": "res://art/newlook/lianggou/木盆前沿.png",
+    "pic": "res://planets/art/newlook/lianggou/木盆前沿.png",
     "size": [
      56,
      40
@@ -2980,7 +2980,7 @@
    "pics": [
     {
      "n": "门帘_左",
-     "pic": "res://art/newlook/lianggou/门帘_左.png",
+     "pic": "res://planets/art/newlook/lianggou/门帘_左.png",
      "size": [
       96,
       84
@@ -2993,7 +2993,7 @@
     },
     {
      "n": "门帘_右",
-     "pic": "res://art/newlook/lianggou/门帘_右.png",
+     "pic": "res://planets/art/newlook/lianggou/门帘_右.png",
      "size": [
       96,
       84
@@ -3009,7 +3009,7 @@
   "front": [
    {
     "n": "沟口_12_粗绳",
-    "pic": "res://art/newlook/lianggou/沟口_12_粗绳.png",
+    "pic": "res://planets/art/newlook/lianggou/沟口_12_粗绳.png",
     "size": [
      1850,
      272
@@ -3031,7 +3031,7 @@
    },
    {
     "n": "沟口_10_前景远",
-    "pic": "res://art/newlook/lianggou/沟口_10_前景远.png",
+    "pic": "res://planets/art/newlook/lianggou/沟口_10_前景远.png",
     "size": [
      230,
      363
@@ -3053,7 +3053,7 @@
    },
    {
     "n": "沟底_10_前景远",
-    "pic": "res://art/newlook/lianggou/沟底_10_前景远.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_10_前景远.png",
     "size": [
      1859,
      676
@@ -3071,7 +3071,7 @@
    },
    {
     "n": "沟底_10_前景远_坎一",
-    "pic": "res://art/newlook/lianggou/沟底_10_前景远_坎一.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_10_前景远_坎一.png",
     "size": [
      677,
      80
@@ -3098,7 +3098,7 @@
    },
    {
     "n": "沟底_10_前景远_坎二",
-    "pic": "res://art/newlook/lianggou/沟底_10_前景远_坎二.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_10_前景远_坎二.png",
     "size": [
      191,
      95
@@ -3125,7 +3125,7 @@
    },
    {
     "n": "沟底_10_前景远_坎三",
-    "pic": "res://art/newlook/lianggou/沟底_10_前景远_坎三.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_10_前景远_坎三.png",
     "size": [
      158,
      79
@@ -3152,7 +3152,7 @@
    },
    {
     "n": "沟底_10_前景远_瀑布底",
-    "pic": "res://art/newlook/lianggou/沟底_10_前景远_瀑布底.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_10_前景远_瀑布底.png",
     "size": [
      1395,
      101
@@ -3179,7 +3179,7 @@
    },
    {
     "n": "黑道_10_前景远",
-    "pic": "res://art/newlook/lianggou/黑道_10_前景远.png",
+    "pic": "res://planets/art/newlook/lianggou/黑道_10_前景远.png",
     "size": [
      164,
      188
@@ -3197,7 +3197,7 @@
    },
    {
     "n": "黑道_12_牵绳",
-    "pic": "res://art/newlook/lianggou/黑道_12_牵绳.png",
+    "pic": "res://planets/art/newlook/lianggou/黑道_12_牵绳.png",
     "size": [
      470,
      256
@@ -3215,7 +3215,7 @@
    },
    {
     "n": "半腰_10_前景远",
-    "pic": "res://art/newlook/lianggou/半腰_10_前景远.png",
+    "pic": "res://planets/art/newlook/lianggou/半腰_10_前景远.png",
     "size": [
      2069,
      1040
@@ -3237,7 +3237,7 @@
    },
    {
     "n": "半腰_10_竹槽",
-    "pic": "res://art/newlook/lianggou/半腰_10_竹槽.png",
+    "pic": "res://planets/art/newlook/lianggou/半腰_10_竹槽.png",
     "size": [
      440,
      320
@@ -3260,7 +3260,7 @@
    },
    {
     "n": "水道_10_前景远",
-    "pic": "res://art/newlook/lianggou/水道_10_前景远.png",
+    "pic": "res://planets/art/newlook/lianggou/水道_10_前景远.png",
     "size": [
      825,
      354
@@ -3278,7 +3278,7 @@
    },
    {
     "n": "沟底_10_皮囊架",
-    "pic": "res://art/newlook/lianggou/沟底_10_皮囊架.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_10_皮囊架.png",
     "size": [
      230,
      252
@@ -3305,7 +3305,7 @@
    },
    {
     "n": "沟底_10_前景远_沟底",
-    "pic": "res://art/newlook/lianggou/沟底_10_前景远_沟底.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_10_前景远_沟底.png",
     "size": [
      1805,
      126
@@ -3328,7 +3328,7 @@
    },
    {
     "n": "沟底_10_前景远_石头缝",
-    "pic": "res://art/newlook/lianggou/沟底_10_前景远_石头缝.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_10_前景远_石头缝.png",
     "size": [
      151,
      252
@@ -3355,7 +3355,7 @@
    },
    {
     "n": "半腰_12_前景近",
-    "pic": "res://art/newlook/lianggou/半腰_12_前景近.png",
+    "pic": "res://planets/art/newlook/lianggou/半腰_12_前景近.png",
     "size": [
      788,
      65
@@ -3377,7 +3377,7 @@
    },
    {
     "n": "沟底_12_前景近_沟底",
-    "pic": "res://art/newlook/lianggou/沟底_12_前景近_沟底.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_12_前景近_沟底.png",
     "size": [
      1210,
      134
@@ -3400,7 +3400,7 @@
    },
    {
     "n": "沟底_12_前景近_坎一",
-    "pic": "res://art/newlook/lianggou/沟底_12_前景近_坎一.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_12_前景近_坎一.png",
     "size": [
      176,
      88
@@ -3427,7 +3427,7 @@
    },
    {
     "n": "沟底_12_前景近_坎二",
-    "pic": "res://art/newlook/lianggou/沟底_12_前景近_坎二.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_12_前景近_坎二.png",
     "size": [
      209,
      88
@@ -3454,7 +3454,7 @@
    },
    {
     "n": "沟底_12_前景近_坎三",
-    "pic": "res://art/newlook/lianggou/沟底_12_前景近_坎三.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_12_前景近_坎三.png",
     "size": [
      198,
      88
@@ -3481,7 +3481,7 @@
    },
    {
     "n": "沟底_12_前景近_瀑布底",
-    "pic": "res://art/newlook/lianggou/沟底_12_前景近_瀑布底.png",
+    "pic": "res://planets/art/newlook/lianggou/沟底_12_前景近_瀑布底.png",
     "size": [
      1123,
      101
@@ -3508,7 +3508,7 @@
    },
    {
     "n": "沟口_12_蜂巢",
-    "pic": "res://art/newlook/lianggou/沟口_12_蜂巢.png",
+    "pic": "res://planets/art/newlook/lianggou/沟口_12_蜂巢.png",
     "size": [
      270,
      356
@@ -3526,7 +3526,7 @@
    },
    {
     "n": "半腰_12_扇架",
-    "pic": "res://art/newlook/lianggou/半腰_12_扇架.png",
+    "pic": "res://planets/art/newlook/lianggou/半腰_12_扇架.png",
     "size": [
      250,
      350
@@ -3549,7 +3549,7 @@
    },
    {
     "n": "水道_12_前景近",
-    "pic": "res://art/newlook/lianggou/水道_12_前景近.png",
+    "pic": "res://planets/art/newlook/lianggou/水道_12_前景近.png",
     "size": [
      604,
      379
@@ -3567,7 +3567,7 @@
    },
    {
     "n": "水道_12_捞草耙",
-    "pic": "res://art/newlook/lianggou/水道_12_捞草耙.png",
+    "pic": "res://planets/art/newlook/lianggou/水道_12_捞草耙.png",
     "size": [
      190,
      268
@@ -3586,7 +3586,7 @@
   ],
   "facade": {
    "n": "洞外的崖",
-   "pic": "res://art/newlook/lianggou/洞外的崖.png",
+   "pic": "res://planets/art/newlook/lianggou/洞外的崖.png",
    "size": [
     1000,
     514
@@ -3604,7 +3604,7 @@
   "rim": {
    "inner": {
     "n": "5_崖柱厚边_里",
-    "pic": "res://art/newlook/lianggou/5_崖柱厚边_里.png",
+    "pic": "res://planets/art/newlook/lianggou/5_崖柱厚边_里.png",
     "size": [
      40,
      446
@@ -3621,7 +3621,7 @@
    },
    "outer": {
     "n": "1_崖柱厚边_外",
-    "pic": "res://art/newlook/lianggou/1_崖柱厚边_外.png",
+    "pic": "res://planets/art/newlook/lianggou/1_崖柱厚边_外.png",
     "size": [
      113,
      534
@@ -3638,7 +3638,7 @@
    },
    "east": {
     "n": "4_东口厚边",
-    "pic": "res://art/newlook/lianggou/4_东口厚边.png",
+    "pic": "res://planets/art/newlook/lianggou/4_东口厚边.png",
     "size": [
      77,
      540
@@ -3664,6 +3664,6 @@
   }
  },
  "touch": [
-  "res://data/maps/touch_lianggou.json"
+  "res://planets/data/maps/touch_lianggou.json"
  ]
 }

@@ -2,7 +2,7 @@
 先核：都停着的时候叠起来，要和 凉沟/傍晚/屋_*.png 一格不差。人从左走到右再走回来。"""
 import sys; sys.dont_write_bytecode = True
 from pathlib import Path
-H_ = Path(__file__).resolve().parent; sys.path[:0] = [str(H_), str(H_.parents[3] / 'cloud_steam/tools')]
+H_ = Path(__file__).resolve().parent; sys.path[:0] = [str(H_), str(H_.parents[3] / '云/planets/tools')]
 出 = sys.argv[1]; sys.argv = ['x']
 from 件具 import *; import fresh; from 看吊着 import 画, 摆
 from PIL import ImageDraw

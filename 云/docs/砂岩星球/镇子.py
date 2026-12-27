@@ -188,7 +188,7 @@ PROPS2=[P_('装车台的瓦垛','tiles',735,DOCK,50,40,'dock',True),P_('装车�
  P_('通铺的木箱','box',3452,g(3452),30,22,'pu'),P_('通铺的脏衣筐','basket',3552,g(3552),22,24,'pu',True),P_('车马店的料桶','basket',1106,867,20,20,'che'),P_('客人的箱子','box',1252,867-FLOOR_H,24,24,'che',True)]
 NOON2=[('店嫂',None,'stand',1150,867,1,'che','给客人的牛添草'),('店里的牛','sand_niu','ox',1228,867,-1,'che','拴在店里，甩尾巴'),('鞭叔',None,'sit',1420,g(1420),-1,'plain','坐在路边等货装完'),('焦叔',None,'sit',3640,g(3640),1,'street','坐在小床上等豆子送饭'),('数哥','sand_pacer','idle',3676,TOP,-1,'peng','在棚里吃干粮'),('瞌叔','sand_dozer','sleep',5836,788,1,'guapeng','吃完瓜又睡了')]
 GUARDS2=[dict(name='数哥',who='sand_pacer',kind='pace',at=[2960,3570],y=TOP,room=None,note='晌午在坯棚里吃干粮，看不见外面；早上和下午来回走'),dict(name='瞌叔',who='sand_dozer',kind='doze',at=5836,y=788,room=None,note='只看得见爬上瓜棚的人；棚面比地面高 78，从底下走过去他看不见')]
-# 帝国警察：陶瓦镇只有这一个，住车马店楼上。写法照 cloud_steam/scripts/law.gd 开头的说明；晌午睡觉的时候，桌上扣下的东西没人看
+# 帝国警察：陶瓦镇只有这一个，住车马店楼上。写法照 云/planets/scripts/law.gd 开头的说明；晌午睡觉的时候，桌上扣下的东西没人看
 OFFICER2=dict(id='车马店的警察',type='beat',who='empire_cha',zone='陶瓦镇',posts=[
  dict(when=['morning'],at=340,y=round(g(340),1),**{'from':330},to=570,facing=1,act='walk',note='在飞船跟前来回走，看不出是什么。西头不能再往西，离落点至少要 260'),
  dict(when=['noon'],at=1168,y=867-FLOOR_H,facing=-1,act='nap',house='che',note='在车马店楼上午睡'),

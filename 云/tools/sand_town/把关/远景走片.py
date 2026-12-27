@@ -3,7 +3,7 @@
   python3 -B 远景走片.py 条 夹 路 时段 出.png [从 到 [一行几张 [隔几张取一张]]]    一行八张缩一半，一行四张以下原大
   python3 -B 远景走片.py 动 夹 路 时段 出.gif [从 到]    超过 70 张就缩一半
   加 --全 = 不压暗，前头什么都不画。加 --新 夹 = 那个夹里有同名图就用它（试改用），夹里有 sand_jing.json / sky.json 也用它
-读的是 cloud_steam 里装着的图和数，只读。"""
+读的是 云/planets 里装着的图和数，只读。"""
 import sys, json, types; from pathlib import Path; H = Path(__file__).resolve().parent; sys.dont_write_bytecode = True; sys.path.insert(0, str(H))
 A = sys.argv[1:]; 全 = '--全' in A; 全 and A.remove('--全'); 新 = None
 if '--新' in A: k = A.index('--新'); 新 = Path(A[k + 1]).resolve(); del A[k:k + 2]
@@ -12,7 +12,7 @@ import numpy as np, 打磨 as M, 连着走 as L; from PIL import Image; R = M.R
 _开, _读 = Image.open, Path.read_text; _存 = {}
 def 开(p, *a, **k):
     s = str(p)
-    if 'cloud_steam/art/' not in s and str(R / 'art') not in s: return _开(p, *a, **k)
+    if '云/planets/art/' not in s and str(R / 'art') not in s: return _开(p, *a, **k)
     if s not in _存: q = 新 and next((f for f in (新 / Path(s).relative_to(R / 'art') if Path(s).is_relative_to(R / 'art') else 新 / Path(s).name, 新 / Path(s).name) if f.exists()), None); i = _开(q or p); i.load(); _存[s] = i
     return _存[s].copy() if _存[s].width < 3000 else _存[s]
 def 读(self, *a, **k): return _读(新 / self.name if 新 and self.name in ('sand_jing.json', 'sky.json', 'sand_lg.json') and (新 / self.name).exists() else self, *a, **k)

@@ -133,7 +133,7 @@ def 坡(块, 框, 阶, 旧, 点, sd, 亮):
             j, k = int(x - X.min()), int(y - Y.min()); l, a, b = (float(v) for v in np.median(L2[max(0, k - 5):k + 6, max(0, j - 8):j + 9].reshape(-1, 3), 0)); 石(B, m & 离, x, y, w, h, sd + 20 * i, l + (.040 if 亮 else .055) + r.uniform(-.018, .012), (a * .66, b * .8 + .004), 反=.10 if 亮 else .070, 埋=.36, 斜=斜, 沿=.07 if 亮 else .055, 影=.085 if 亮 else .055)
     开(块, 'cliff', X0, Y0, X1 - X0, Y1 - Y0, f)
 def 走线(块):
-    import sys; sys.path.insert(0, str(CL / 'cloud_steam/tools')); import fresh; P = {}
+    import sys; sys.path.insert(0, str(CL / '云/planets/tools')); import fresh; P = {}
     for p in fresh.walk(块, True)['paths']:
         if p['kind'] in ('ladder', 'stairs'): continue
         for (x0, y0), (x1, y1) in zip(p['points'], p['points'][1:]):

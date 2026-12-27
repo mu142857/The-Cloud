@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True; sys.path.insert(0, str(Path(__file__).resolve().
 import numpy as np
 from PIL import Image
 from 新土 import bn
-R = Path('cloud_steam/art/newlook/areas'); 出 = Path('云/art/sand_town/口子'); 出.mkdir(parents=True, exist_ok=True); 件 = []
+R = Path('云/planets/art/newlook/areas'); 出 = Path('云/art/sand_town/口子'); 出.mkdir(parents=True, exist_ok=True); 件 = []
 原 = {'sand_zhenxi': (-1960, 0), 'sand_qu_x1': (640, -1400), 'sand_qu_s1': (640, -1960), 'sand_ji_x2': (6670, 420)}
 def 取(块, 层, x0, y0, x1, y1): a = Image.open(R / 块 / f'{层}.png').convert('RGBA'); ox, oy = 原[块]; return np.array(a.crop((x0 - ox, y0 - oy, x1 - ox, y1 - oy))).astype(float)
 def 存(名, x0, y0, a, over, 说):

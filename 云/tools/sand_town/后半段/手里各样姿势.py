@@ -1,4 +1,4 @@
-"""碗和湿菜，她每种姿势各拼一格，照 look_hero.gd 的 bowl_at()。在 cloud_steam 下：python3 -B 这个文件 出图文件夹 湿菜图在哪个文件夹"""
+"""碗和湿菜，她每种姿势各拼一格，照 look_hero.gd 的 bowl_at()。在 云/planets 下：python3 -B 这个文件 出图文件夹 湿菜图在哪个文件夹"""
 import sys,json; from PIL import Image,ImageDraw,ImageFont; S=sys.argv[1]; 夹=sys.argv[2] if len(sys.argv)>2 else S+'/后'
 I=lambda p:Image.open(p).convert('RGBA'); 主=I('art/hero/hero.png'); 骑=I('art/hero/ride.png'); B=json.load(open('data/hero_ride.json')); 菜=I(夹+'/湿菜.png'); 手=I(夹+'/湿菜_手.png'); 碗=I('art/newlook/noodle/碗.png').crop((0,0,22,18))
 BOWL=[(58,48),(58,48),(58,49),(64,49),(55,46),(57,48),(62,54),(64,60),(65,65),(65,65),(62,48),(67,47)]
@@ -37,7 +37,7 @@ def 坐(k):
 def 袋(样): i=B['first']['sack_bowl']+10*5*2; o=骑格(i); o.alpha_composite(骑格(i+1)); 贴(o,样,54,88,1 if 样=='碗' else -1,放=True); return o
 加('骑粮袋',袋)
 def 爬(样):
-    sys.path.insert(0,'../云/art/sand_town/主角/_design'); import climb_sim as M, numpy as np; h=M.Climber(lambda x,y:y>=400,100,300); h.rungs=[180+i*9 for i in range(16)]; h.lx=100+M.OFF; 
+    sys.path.insert(0,'../art/sand_town/主角/_design'); import climb_sim as M, numpy as np; h=M.Climber(lambda x,y:y>=400,100,300); h.rungs=[180+i*9 for i in range(16)]; h.lx=100+M.OFF;
     for t in range(60): h.climb(1/60,100,250)
     n=h.hands[0]; n.at=n.goal=M.V(h.px-38+18,h.py-70+51); n.t=1.; n.hold=False
     a=Image.fromarray(h.paint(1/60)); o=Image.new('RGBA',(184,150)); d=ImageDraw.Draw(o); x=92+(M.OFF); [d.rectangle((x+e,0,x+e+1,149),fill=(120,78,50,255)) for e in (-6,5)]; [d.rectangle((x-5,y,x+5,y+1),fill=(150,100,62,255)) for y in range(5,150,9)]

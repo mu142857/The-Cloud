@@ -1,4 +1,4 @@
-"""灯火和它照出来的光对齐：屋里的墙、窗玻璃、窗外的光，都等那盏灯的火苗着了才亮。在 cloud_steam 下 python3 -B ../云/tools/sand_town/街影/灯跟火.py [写到哪个夹]
+"""灯火和它照出来的光对齐：屋里的墙、窗玻璃、窗外的光，都等那盏灯的火苗着了才亮。在 云/planets 下 python3 -B ../tools/sand_town/街影/灯跟火.py [写到哪个夹]
 不写夹 = 直接改 data/sun/taowa.json 和 art/newlook/lamps/件.json；写了就在那个夹里照同样的路径放一份。什么时候跑：屋里的灯.py、sun_bake.py 之后，换过窗也要。跑几遍都一样。
 写四样：taowa.json「屋」每间的 补 = 每盏灯没着的时候日光补几成；点 = 每盏晚灯天黑到几成点上（照最近那朵火苗）；亮窗 = [窗心 x, y, 几成开始亮, 有没有另画的亮窗]；件.json 里分四步亮的窗，下午停在 0.36 时要是正好卡在半路，整组提前（连屋里那盏一起）。"""
 import json, re, sys; from pathlib import Path; import numpy as np; from PIL import Image; from scipy import ndimage as nd

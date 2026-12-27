@@ -40,4 +40,4 @@ class 纸:
             for i in range(h): s.点(x + d + w * (i / max(h - 1, 1))**1.8, 底 - i, 色[min(len(色) - 1, i * len(色) // h)])
     def 存(s, 夹, 名, over=('main', 1)):
         yy, xx = np.nonzero(s.a[..., 3]); y0, y1, x0, x1 = yy.min(), yy.max() + 1, xx.min(), xx.max() + 1; Path(夹).mkdir(parents=True, exist_ok=True); Image.fromarray(s.a[y0:y1, x0:x1]).save(Path(夹) / f'{名}.png')
-        return dict(layer=f'接头_{名}', pic=f'res://art/jing/新/接头/{名}.png', at=[int(s.x + x0), int(s.y + y0)], size=[int(x1 - x0), int(y1 - y0)], over=list(over), look='new')
+        return dict(layer=f'接头_{名}', pic=f'res://planets/art/jing/新/接头/{名}.png', at=[int(s.x + x0), int(s.y + y0)], size=[int(x1 - x0), int(y1 - y0)], over=list(over), look='new')

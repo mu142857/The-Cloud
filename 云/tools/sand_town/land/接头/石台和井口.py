@@ -16,7 +16,7 @@ for x0, y0, x1, y1 in ((1134, 1910, 1145, 1946), (1163, 1908, 1174, 1938), (1192
 苔 = m & (底线 - Y < 3.4) & (p.噪(6, 5, 7) > .60) & (X > 1130); p.放(苔, (48, 68, 38)); p.放(苔 & (p.噪(3, 3, 8) > .6), (86, 108, 54))
 石条 = p.存(夹, '石台底', ('cliff', 5)); json.dump(石条, open(夹 / '位置_沟坐标.json', 'w'), ensure_ascii=False)
 # 三：大图里浮木的残枝（四小块，局部坐标），只擦这几块
-主 = np.array(Image.open(根 / 'cloud_steam/art/newlook/areas/sand_lg_di/main.png').convert('RGBA')); 前 = (主[..., 3] > 0).sum()
+主 = np.array(Image.open(根 / '云/planets/art/newlook/areas/sand_lg_di/main.png').convert('RGBA')); 前 = (主[..., 3] > 0).sum()
 主[428:462, 950:1002] = 0; 主[458:476, 904:921] = 0; Image.fromarray(主).save(夹 / '换掉/sand_lg_di_main.png'); print('擦掉', 前 - (主[..., 3] > 0).sum(), '格')
 # 二：木井口。世界坐标，井筒 x 10575~10606，地面 y 408，井筒底 484
 夹 = 图 / '木井口'; p = 纸(10544, 396, 96, 104); X, Y = p.X, p.Y

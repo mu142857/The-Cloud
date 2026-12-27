@@ -1,8 +1,8 @@
 """斜路上平底的东西（桌子、箱子、垛子、水缸）低的那头垫的石头和土。每件一张小图，宽 = 底宽 + 6，放在东西前面、贴着它的底。
-地面高低照 cloud_steam/data/maps/sand_sink.json 量好的（cut 到顶了的几列照斜度接着往外推）。每件垫的不一样：扁石头、碎砖、碎瓦、一把土、半截陶片。
+地面高低照 云/planets/data/maps/sand_sink.json 量好的（cut 到顶了的几列照斜度接着往外推）。每件垫的不一样：扁石头、碎砖、碎瓦、一把土、半截陶片。
 写 云/art/sand_town/垫石/*.png 和 垫石.json：at 是镇坐标左上角；sink 是东西抬回原来的高度以后该写进 sand_sink.json 的 down / cut。"""
 from 埋物 import *; from 沟土 import 涂; from pathlib import Path
-R = Path(__file__).resolve().parents[4]; OUT = R / '云/art/sand_town/垫石'; 沉 = json.loads((R / 'cloud_steam/data/maps/sand_sink.json').read_text())
+R = Path(__file__).resolve().parents[4]; OUT = R / '云/art/sand_town/垫石'; 沉 = json.loads((R / '云/planets/data/maps/sand_sink.json').read_text())
 #      块            件              原来的左上角（镇）  宽 高 低头  落差  样 (每块料：从低头往里多远、宽、料)
 表 = [('sand_ji_s4', '桥尾的瓦垛', 9678, 330.4, 44, 30, '右', 7, ((-1, 15, '石'), (13, 9, '瓦'), (21, 11, '石'))),
      ('sand_ji_s1', '陶碗摊的碗架', 6558, 296.0, 44, 34, '左', 7, ((0, 11, '石'), (10, 8, '砖'), (19, 13, '石'))),

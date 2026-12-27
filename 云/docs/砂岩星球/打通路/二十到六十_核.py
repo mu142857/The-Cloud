@@ -6,7 +6,7 @@ import json, sys
 from pathlib import Path
 from 路 import LATER, go, N, SHUT, M
 LATER.clear()      # 这一稿比坡顶那只飞碟早，路上没算它；带它的走法看 从头再走_核.py
-DAY = json.loads((Path(__file__).resolve().parents[4] / "cloud_steam/data/day.json").read_text())
+DAY = json.loads((Path(__file__).resolve().parents[4] / "云/planets/data/day.json").read_text())
 SLOW, PART = 1.6, ["早上", "晌午", "下午", "傍晚"]
 BIG = DAY["大机器"]; LEAST, EACH, TURN = DAY["最少几分钟"] * 60, DAY["几分钟一段"] * 60, DAY["变多久"]
 Z, H, S1, S2, S3, S4 = "sand_zhenxi/", "sand_huaishu/", "sand_ji_s1/", "sand_ji_s2/", "sand_ji_s3/", "sand_ji_s4/"
@@ -15,7 +15,7 @@ SHIP = Z + "飞船"
 # (在哪, 干什么, 几秒, 哪一种 空=只看, 打通了什么, 进包几斤)；"烧" = 倒进火盆
 JAR, CLOTH, GREEN = S2 + "糖铺梯脚", S2 + "活板二", S4 + "菜铺门口"
 SHARD = next((int(a[5:]) for a in sys.argv if a.startswith("--陶片=")), 2)      # 试一串陶片算几斤，现在是 2
-ECO = json.loads((Path(__file__).resolve().parents[4] / "cloud_steam/data/economy.json").read_text()); P = ECO["planets"]["canyon"]["people"]
+ECO = json.loads((Path(__file__).resolve().parents[4] / "云/planets/data/economy.json").read_text()); P = ECO["planets"]["canyon"]["people"]
 WT = {k: v["weight"] for k, v in ECO["items"].items()} | {"shard": SHARD}
 WHO = {"罐": "jar_seller", "布": "cloth_seller", "菜": "greens_seller", "粮": "dage"}
 def fresh(): return {k: {**P[p].get("purse", {}), **P[p]["stock"]} if k != "粮" else dict(P[p]["stock"]) for k, p in WHO.items()}
@@ -75,7 +75,7 @@ def run(name, plan, have, t=18 * 60 + 32., here="sand_ji_x3/下货台上", fire=
 HAVE = {"goods_stairs", "rope_ladder", "old_tunnel", "gj_drone_down", "ji_scale_gone", "hatch", "goods_lift"}
 def lamp():
     """闷头跑过去（150 不停），灯碰上 0.35 秒就算看见：从哪一刻起跑都试一遍，几成跑得过去。起停慢下来、斜坡、躲的地方都没算"""
-    for q in json.loads((Path(__file__).resolve().parents[4] / "cloud_steam/data/drones.json").read_text())["list"]:
+    for q in json.loads((Path(__file__).resolve().parents[4] / "云/planets/data/drones.json").read_text())["list"]:
         a, b, v, h = q.get("from", 4440), q.get("to", 5420), q.get("speed", 75), q.get("hold", 1.0); go1 = (b - a) / v; full = 2 * (go1 + h)
         def at(t):
             t %= full

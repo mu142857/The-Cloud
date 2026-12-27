@@ -118,7 +118,7 @@ def 空气():
 def 看(名, cx, cy, 旧=False, 拍=None):
     """游戏里那个镜头的一屏，别的层照 town_map.py 摆，只换天。"""
     import importlib.util, io, contextlib
-    P = ROOT.parent / 'cloud_steam/tools'; old = sys.argv; sys.argv = ['town_map.py', '屏', str(cx), str(cy), 'x', '--newlook']; sys.path.insert(0, str(P))
+    P = ROOT.parent / '云/planets/tools'; old = sys.argv; sys.argv = ['town_map.py', '屏', str(cx), str(cy), 'x', '--newlook']; sys.path.insert(0, str(P))
     s = importlib.util.spec_from_file_location('tm', P / 'town_map.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); sys.argv = old
     if not 旧:
         层, _ = 拍 or 全[名](); f = m.J['far_new']; 原 = f['layers']; 贴 = m.put; 口 = lambda im, a, v, 起=-2060, dx=0, dy=0: 贴(im, Image.fromarray(a), cx - m.X0 + dx - round((cx - 起) * v[0]), cy - m.Y0 - UP + round(dy) - round((cy - 181) * v[1]))

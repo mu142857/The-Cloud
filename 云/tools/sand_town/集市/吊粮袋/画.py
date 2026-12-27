@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-CLOUD = Path(__file__).resolve().parents[4]; STEAM = CLOUD.parent / "cloud_steam"; OUT = CLOUD / "art/sand_town/集市/吊粮袋/静图"
+CLOUD = Path(__file__).resolve().parents[4]; STEAM = CLOUD.parent / "云/planets"; OUT = CLOUD / "art/sand_town/集市/吊粮袋/静图"
 spec = importlib.util.spec_from_file_location("lift_art", CLOUD / "tools/sand_town/凉沟/吊篮/画.py"); A = importlib.util.module_from_spec(spec); spec.loader.exec_module(A)
 A.SUN = (9232, 110); N, Pad, ramp, sm = A.N, A.Pad, A.ramp, A.sm; WOOD, NEW, ROPE = A.WOOD, A.NEW, A.ROPE
 BAG = ramp([(.25, .040, 34), (.35, .056, 44), (.46, .068, 52), (.58, .076, 62), (.72, .080, 72), (.92, .058, 84)], 14)
@@ -198,7 +198,7 @@ def drone(im, cx, cy, dx, way, t, speed=1., her=None):
 
 
 def pigeons(P, x0, y0, cells):
-    T = json.loads((STEAM / "data/maps/touch_lianggou.json").read_text()); S = np.array(Image.open(STEAM / T["pic"][6:]).convert("RGBA")); Q = [v for k, v in sorted(T["pics"].items()) if k.startswith("鸽")]
+    T = json.loads((STEAM / "data/maps/touch_lianggou.json").read_text()); S = np.array(Image.open(STEAM / T["pic"].removeprefix('res://planets/')).convert("RGBA")); Q = [v for k, v in sorted(T["pics"].items()) if k.startswith("鸽")]
     for i, (dx, k, flip) in enumerate(cells):
         x, y, w, h, ax, ay = Q[i % len(Q)]["cells"][k]; g = S[y:y + h, x:x + w]; g = g[:, ::-1] if flip else g; X0, Y0 = x0 + dx - ax - P.x0, y0 - ay - P.y0; z = g[..., 3] > 0; P.a[Y0:Y0 + h, X0:X0 + w][z] = g[z]
 

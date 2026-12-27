@@ -1,9 +1,9 @@
-"""集市街面、牲口市、木廊的长影子。地面和东西都从 cloud_steam/tools/town_map.py 现拼的整张里取（只读），不用另外登记摊子在哪。
+"""集市街面、牲口市、木廊的长影子。地面和东西都从 云/planets/tools/town_map.py 现拼的整张里取（只读），不用另外登记摊子在哪。
 死的（房子、棚、摊、柱、吊着的布）画成贴在地面上的图；人的由 scripts/sun.gd 现算，这里照着它的着色器仿一份，只为了看。
 太阳照「人站到跟前那一刻」算，所以摊子和它旁边的人影子朝同一边。脚本：python3 -B 看.py；出图：python3 -B 出.py"""
 import sys,json,math; from pathlib import Path
 import numpy as np; from PIL import Image,ImageFilter
-R=Path(__file__).resolve().parents[4]; G=R/'cloud_steam'; O=R/'云/art/sand_town/街影'
+R=Path(__file__).resolve().parents[4]; G=R/'云/planets'; O=R/'云/art/sand_town/街影'
 时段={'noon':dict(压=2.1,斜=1.3,半=38.,浓=1.),'morning':dict(压=1.4,斜=1.55,半=43.,浓=1.),'evening':dict(压=1.35,斜=1.6,半=44.,浓=.92)}
 毯子=[(6377,17),(7600,15),(8607,17),(9213,14)]                       # 搭在街沿上的旧毯子：中间在哪、半宽（镇坐标，照图量的）
 桥=(6130,9950)                                                       # 街面这一段是石桥，两头是土路
@@ -34,9 +34,9 @@ def 录(T):
         if k==3: 段[0]='屋人'
     T.wides,T.put,swing.pose=W5,put,pose; im=T.whole(False); T.wides,T.put,swing.pose=W0,P0,Q0
     for w in T.J['wide']:                                               # 鼓楼画在崖那一层，也是立在街上的墙
-        if w['layer']=='鼓楼' and w.get('look')!='old': 件.append(('墙',Image.open(T.ROOT/w['pic'][6:]).convert('RGBA'),w['at'][0]-T.X0,w['at'][1]-T.Y0)); break
+        if w['layer']=='鼓楼' and w.get('look')!='old': 件.append(('墙',Image.open(T.ROOT/w['pic'].removeprefix('res://planets/')).convert('RGBA'),w['at'][0]-T.X0,w['at'][1]-T.Y0)); break
     for w in T.J['wide']:                                               # 踩上去会沉的几样（破车架、草料包）从块图里拆出来单放了，照样有影子
-        if w['layer'].startswith('踩_') and X1<w['at'][0]<X2: 件.append(('摊',Image.open(T.ROOT/w['pic'][6:]).convert('RGBA'),w['at'][0]-T.X0,w['at'][1]-T.Y0))
+        if w['layer'].startswith('踩_') and X1<w['at'][0]<X2: 件.append(('摊',Image.open(T.ROOT/w['pic'].removeprefix('res://planets/')).convert('RGBA'),w['at'][0]-T.X0,w['at'][1]-T.Y0))
     return 底[0],件,人,im
 def 已有影(T,a,平):
     """石墩、柱子早就画在地上的影子：土里头又暗又不红的那几片"""

@@ -4,7 +4,7 @@ sys.dont_write_bytecode = True; TT = Path(__file__).resolve().parents[1]; sys.pa
 import numpy as np; from PIL import Image
 import 笔; from 笔 import F, MATS, spline, noise, line1, shift, lch, 木, 陶, 酒, 席, 石, 土, 绳, 布米, 黑洞, _blur
 from 底子 import clean
-CLOUD = TT.parents[1]; OUT = CLOUD / 'art/sand_town/大秤'; STEAM = CLOUD.parent / 'cloud_steam'
+CLOUD = TT.parents[1]; OUT = CLOUD / 'art/sand_town/大秤'; STEAM = CLOUD.parent / '云/planets'
 def ramp9(stops, n=9): s = np.array(stops, float); t = np.linspace(0, len(s) - 1, n); i = np.clip(t.astype(int), 0, len(s) - 2); f = (t - i)[:, None]; return np.array([lch(*q) for q in s[i] * (1 - f) + s[i + 1] * f]).reshape(n, 3)
 漆, 黄铜, 锈铁, 白铁 = (np.zeros((7, 3)) + k for k in range(4)); MATS += [漆, 黄铜, 锈铁, 白铁]
 R = {id(漆): ramp9([(.196, .020, 18), (.226, .023, 20), (.262, .026, 24), (.310, .030, 28), (.375, .036, 36), (.470, .050, 48)]),      # 黑漆：不是死黑，最暗也是暖褐

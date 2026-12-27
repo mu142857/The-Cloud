@@ -1,5 +1,5 @@
 """旧土洞上头那个斜着挖上去的窟窿（镇 3063～3145, 404～505）。后壁露出横着的土层，照着土坑那面的层往里接；洞口下来的光边上碎、宽窄不匀，往下一档一档暗，碰到凸出来的硬层就断一下。
-改 逆光/陶瓦镇/{sand_yaopo,sand_tukeng}/{cliff,光柱}.png。光柱原来的上半截是 cloud_steam/tools/sun_beams.py 的 slope() 按一行样子推上去的，现在直接画在图里（它看 md5 变了就不再补；通风井和灯它补的那两处先照样收进图里）。"""
+改 逆光/陶瓦镇/{sand_yaopo,sand_tukeng}/{cliff,光柱}.png。光柱原来的上半截是 云/planets/tools/sun_beams.py 的 slope() 按一行样子推上去的，现在直接画在图里（它看 md5 变了就不再补；通风井和灯它补的那两处先照样收进图里）。"""
 import sys; from 埋物 import *; import shutil, 土层; from 沟土 import 涂; from pathlib import Path
 CL = Path(__file__).resolve().parents[4]; T = CL / '云/art/sand_town/逆光/陶瓦镇'; OLD = CL / '云/art/sand_town/地面_新/打磨前/斜洞'; 位 = dict(sand_yaopo=(1440, -270), sand_tukeng=(3100, 220)); x0, y0, w, h = 3040, 270, 160, 260
 def 拼(n, 源):
@@ -27,7 +27,7 @@ def 画():
     凿 = 洞 & (np.abs(((X + 1.9 * Y) % 23) - 11) < .7) & (bn(X, Y, 11, 7, 9808) > .16) & ~硬; q[..., 0] -= .035; 涂(B, 凿, q, .16)      # 镐子刨的印子
     B.a[..., 3] = c[..., 3]; 拆('cliff', B.a, ci, 洞); Y = Yq
     # 光：补接头的脚本原来补的通风井和灯先收进来，再把斜洞这一段换掉
-    sys.path.insert(0, str(CL / 'cloud_steam/tools')); import sun_beams as S
+    sys.path.insert(0, str(CL / '云/planets/tools')); import sun_beams as S
     for b, (x, y) in 位.items():
         a = np.array(Image.open(OLD / b / '光柱.png').convert('RGBA')).copy(); S.slope = lambda *k: None; b == 'sand_yaopo' and (S.vent(a, x, y), S.lamps(a, x, y, S.LAMPS)); (OLD / '_补' / b).mkdir(parents=True, exist_ok=True); Image.fromarray(a).save(OLD / '_补' / b / '光柱.png')
     a, gi = 拼('光柱', OLD / '_补'); shutil.rmtree(OLD / '_补'); L = Board(x0, y0, w, h); s = Y - 288.; l = 3117 - (512 - Y) * .52; u = X - l; 毛 = np.clip((512 - Y) / 26., 0, 1)

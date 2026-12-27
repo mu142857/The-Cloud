@@ -1,10 +1,10 @@
-"""屋里的前景普查和看图：每间屋一屏，她在屋里、镜头照 town.gd 的 lean() 往屋子正中收，屋外照 indoor.gd 压暗。直接拍 cloud_steam 现在的图。
+"""屋里的前景普查和看图：每间屋一屏，她在屋里、镜头照 town.gd 的 lean() 往屋子正中收，屋外照 indoor.gd 压暗。直接拍 云/planets 现在的图。
   python3 -W ignore -B 看屋里.py 普查 [新] 起 止            三十一间，凉了的窑拍三处，一共 33 屏
   python3 -W ignore -B 看屋里.py 看 图.png noon|evening|morning 新|旧 屋…     屋写名字（缸婆家）、名字@门（站在门口）
 新的前景在 art/sand_town/前景/屋里新/位置.json：图、屋、at（镇坐标，她站在屋子正中时的左上角）、speed。画在压暗那层的上头。"""
-import sys, json, os; from pathlib import Path; 令 = sys.argv[1:]; H = Path(__file__).resolve().parent; sys.path[:0] = [str(H.parent / '把关'), str(H.parents[3] / 'cloud_steam/tools')]; sys.argv = ['x']; sys.dont_write_bytecode = True
+import sys, json, os; from pathlib import Path; 令 = sys.argv[1:]; H = Path(__file__).resolve().parent; sys.path[:0] = [str(H.parent / '把关'), str(H.parents[3] / '云/planets/tools')]; sys.argv = ['x']; sys.dont_write_bytecode = True
 import numpy as np; from PIL import Image, ImageDraw, ImageFont; import 打磨 as D, 打磨_屋里 as W, fresh; from scipy import ndimage as ND
-游 = H.parents[3] / 'cloud_steam'; 夹 = H.parents[2] / 'art/sand_town/前景/屋里新'; 字 = lambda n: ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc', n)
+游 = H.parents[3] / '云/planets'; 夹 = H.parents[2] / 'art/sand_town/前景/屋里新'; 字 = lambda n: ImageFont.truetype('/System/Library/Fonts/STHeiti Medium.ttc', n)
 源 = Path(W.__file__).read_text(); 源 = 源[源.index('def 拍('):源.index("if __name__ == '__main__'")]
 for a, b in (("def 拍(号, 换=None, 人=False, 章鱼=True):", "def 拍(q, 换=None, 人=False, 章鱼=True, 段='noon'):"), ("    q = next(q for q in json.loads(J.read_text())['镜头'] if q['号'] == 号); ", "    "), ("'--newlook', '--进屋']", "'--newlook', '--进屋', '--时段', 段]"), ("I.open(f).convert('RGBA'); r =", "_读(f); r =")): assert a in 源, a; 源 = 源.replace(a, b)
 def _读(f):

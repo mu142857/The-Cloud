@@ -1,7 +1,7 @@
 [
  {
   "layer": "坡顶",
-  "pic": "res://art/jing/新/镇/晒场_稻草人_动.png",
+  "pic": "res://planets/art/jing/新/镇/晒场_稻草人_动.png",
   "at": [
    1882,
    -86
@@ -150,7 +150,7 @@
  },
  {
   "layer": "近前",
-  "pic": "res://art/jing/前/前景_草捆.png",
+  "pic": "res://planets/art/jing/前/前景_草捆.png",
   "at": [
    1918,
    -1
@@ -193,7 +193,7 @@
  },
  {
   "layer": "近前_晚",
-  "pic": "res://art/jing/前/晚/前景_草捆.png",
+  "pic": "res://planets/art/jing/前/晚/前景_草捆.png",
   "at": [
    1918,
    -1
@@ -209,7 +209,7 @@
   "look": "new",
   "ref": 1880,
   "speed": 1.6,
-  "with": "res://art/jing/前/前景_草捆.png",
+  "with": "res://planets/art/jing/前/前景_草捆.png",
   "eve": true
  }
 ]

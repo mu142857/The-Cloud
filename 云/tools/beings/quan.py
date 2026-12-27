@@ -1,4 +1,4 @@
-"""全员一排（12-25）：砂岩星球上出现的居民和路人，同一个比例。只读 cloud_steam/art/patrol 和 云/ 里等着装的新图。
+"""全员一排（12-25）：砂岩星球上出现的居民和路人，同一个比例。只读 云/planets/art/patrol 和 云/ 里等着装的新图。
   python3 -B quan.py 排 文件夹      原大、3 倍、去色各一张
   python3 -B quan.py 大 图.png 谁…  站着一格 + 动得最大的一格，7 倍，看脸和关节"""
 import sys, json, numpy as np; from pathlib import Path; from PIL import Image, ImageDraw

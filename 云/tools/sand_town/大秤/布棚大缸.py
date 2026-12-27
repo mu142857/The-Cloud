@@ -1,6 +1,6 @@
 """「跟着大缸走」要的几件（sand-things，做法见 docs/砂岩星球/做法_跟着大缸走.md）：带布棚的大缸、桌上的章、绳扣。scripts/jar_cart.gd 读。
   python3 -B 布棚大缸.py 看|交 底图夹      底图 = town_map.py 屏 6240 170 拍的 街_noon.png、街_evening.png
-→ cloud_steam/art/newlook/cart/ 大缸.png（两行：上一行画在她后头，下一行画在她前头；九列：头七列棚子从正着到往西歪到底，后两列是街面半平、全平的时候）、大缸.json、绳扣.png（三格）、轮.png（八格，往西滚一圈），cloud_steam/art/items/stamp.png"""
+→ 云/planets/art/newlook/cart/ 大缸.png（两行：上一行画在她后头，下一行画在她前头；九列：头七列棚子从正着到往西歪到底，后两列是街面半平、全平的时候）、大缸.json、绳扣.png（三格）、轮.png（八格，往西滚一圈），云/planets/art/items/stamp.png"""
 from 动 import *; from 底 import _blur; from 余 import 染
 件夹 = STEAM / 'art/newlook/cart'; 存 = CLOUD / 'art/sand_town/跟着大缸走'; CX, 地y, 坡, 列数 = 130, 200, 1 / 6, 7; 框 = (56, 104, 176, 212); 脚 = (CX - 框[0], 地y - 框[1]); 斜 = lambda x, p=坡: 地y - p * (x - CX)      # 街面往东高；p 小了就是平一点的地
 棚顶, 半宽 = 地y - 92, 26

@@ -39,7 +39,7 @@
  "船肋": [
   {
    "傍晚叠的那张": false,
-   "pic": "res://art/jing/前/旧船肋_动.png",
+   "pic": "res://planets/art/jing/前/旧船肋_动.png",
    "at": [
     1010,
     -1748
@@ -196,8 +196,8 @@
   },
   {
    "傍晚叠的那张": true,
-   "pic": "res://art/jing/前/晚/旧船肋.png",
-   "with": "res://art/jing/前/旧船肋_动.png",
+   "pic": "res://planets/art/jing/前/晚/旧船肋.png",
+   "with": "res://planets/art/jing/前/旧船肋_动.png",
    "at": [
     1040,
     -1531

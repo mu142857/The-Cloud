@@ -1,7 +1,7 @@
 [
  {
   "layer": "接头_桥墩一",
-  "pic": "res://art/jing/新/接头/桥墩一.png",
+  "pic": "res://planets/art/jing/新/接头/桥墩一.png",
   "at": [
    7232,
    947
@@ -18,7 +18,7 @@
  },
  {
   "layer": "接头_桥墩二",
-  "pic": "res://art/jing/新/接头/桥墩二.png",
+  "pic": "res://planets/art/jing/新/接头/桥墩二.png",
   "at": [
    7723,
    944
@@ -35,7 +35,7 @@
  },
  {
   "layer": "接头_桥墩三",
-  "pic": "res://art/jing/新/接头/桥墩三.png",
+  "pic": "res://planets/art/jing/新/接头/桥墩三.png",
   "at": [
    8233,
    933
@@ -52,7 +52,7 @@
  },
  {
   "layer": "接头_石墙底",
-  "pic": "res://art/jing/新/接头/石墙底.png",
+  "pic": "res://planets/art/jing/新/接头/石墙底.png",
   "at": [
    8635,
    950

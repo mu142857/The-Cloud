@@ -6,7 +6,7 @@ OUT = CL / '云/art/sand_town/暗渠整段/待审/拱和棚'; X0_, W_ = 1950, 90
 草 = KG.ramp([(.22, .040, 44), (.32, .054, 52), (.42, .064, 60), (.52, .070, 68), (.64, .066, 76)], 16)
 def 底图(块=(2, 3), x0=X0_, w=W_):
     a = np.zeros((560, 3600, 4), np.uint8); s = np.zeros((560, 3600), bool)
-    for i in 块: d = CL / f'cloud_steam/art/newlook/areas/sand_qu_x{i}'; k = (i - 1) * 1200; a[:, k:k + 1200] = np.array(Image.open(d / 'cliff.png').convert('RGBA')); s[:, k:k + 1200] = np.array(Image.open(d / 'main.png').convert('RGBA'))[..., 3] > 0
+    for i in 块: d = CL / f'云/planets/art/newlook/areas/sand_qu_x{i}'; k = (i - 1) * 1200; a[:, k:k + 1200] = np.array(Image.open(d / 'cliff.png').convert('RGBA')); s[:, k:k + 1200] = np.array(Image.open(d / 'main.png').convert('RGBA'))[..., 3] > 0
     return a[:, x0:x0 + w], s[:, x0:x0 + w]
 地 = lambda X: np.where(X < 2560, 819, np.where(X < 2612, 806, 795)) + 0. * X      # 水边石沿的上沿
 def 石墙(X, Y, y0, y1, xl, xr, sd, 高=(7, 14), 宽=(12, 30), 啃=9):

@@ -1,5 +1,5 @@
 """漂姐接过鱼干、仰脖子吞下去、一个鼓包顺着长脖子滑下去。照工程里那张图往后加 7 格，加一个动作 gulp，原来的 12 格一个像素不动。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/每样东西谁要/漂姐吞鱼.py 出到哪个文件夹"""
+在 云/planets 下：python3 -B ../tools/sand_town/每样东西谁要/漂姐吞鱼.py 出到哪个文件夹"""
 import json, sys
 from pathlib import Path
 from PIL import Image

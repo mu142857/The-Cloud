@@ -5,7 +5,7 @@
 import json, re, sys; sys.dont_write_bytecode = True
 from pathlib import Path
 import numpy as np; from PIL import Image
-C = Path(__file__).resolve().parents[4]; S = C / 'cloud_steam'; O = C / '云/art/sand_town/擦过去'; 沟画 = C / '云/art/sand_town/凉沟'; sys.path.insert(0, str(S / 'tools')); import fresh
+C = Path(__file__).resolve().parents[4]; S = C / '云/planets'; O = C / '云/art/sand_town/擦过去'; 沟画 = C / '云/art/sand_town/凉沟'; sys.path.insert(0, str(S / 'tools')); import fresh
 读 = lambda p: np.array(Image.open(p).convert('RGBA')); AT = {b['id']: b['at'] for b in fresh.blocks(True)}; G = (5440, -3445)
 AT.update({b['id']: b['at'] for b in json.loads((S / 'data/maps/sand_lg.json').read_text())['blocks']})
 def 左上(b, l): q = next((q for q in fresh.walk(b, True)['layers'] if q['name'] == l), {}).get('at', (0, 0)) if not b.startswith('sand_lg') else (0, 0); return AT[b][0] + q[0], AT[b][1] + q[1]

@@ -52,7 +52,7 @@
      3
     ],
     "inside": true,
-    "pic": "res://art/jing/新/火/淘家灶里的炭_火.png",
+    "pic": "res://planets/art/jing/新/火/淘家灶里的炭_火.png",
     "at": [
      2762,
      -1153
@@ -98,7 +98,7 @@
      2
     ],
     "inside": true,
-    "pic": "res://art/jing/新/火/淘家油灯_火.png",
+    "pic": "res://planets/art/jing/新/火/淘家油灯_火.png",
     "at": [
      2784,
      -1196

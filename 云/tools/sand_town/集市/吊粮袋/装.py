@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """把吊粮袋切成零件给游戏用，不开 Godot。
-  python3 -B 装.py            出 cloud_steam/art/newlook/sack/图.png 和 cloud_steam/data/sack.json（scripts/sack.gd 读）
+  python3 -B 装.py            出 云/planets/art/newlook/sack/图.png 和 云/planets/data/sack.json（scripts/sack.gd 读）
   python3 -B 装.py 看 秒…     照 sack.gd 的画法摆这几刻，左边它、右边动.py，存 $SACK_WORK/对.png
 手感的数在 手感.json，改完再跑一遍这个，它抄进 data/sack.json。"""
 import json, math, os, sys
@@ -54,7 +54,7 @@ def bake():
         pile = .04 + .96 * i / (PILES - 1); G = Pad(9140, 930, 130, 40); hw, hh = 8 + 11 * pile**.5, 1.5 + 7.5 * pile**.6; d = (G.X - 9187) / hw; base = road(G.X) + 3; m = (np.abs(d) < 1) & (G.Y >= base - hh * np.clip(1 - np.abs(d), 0, 1)**.8) & (G.Y <= base); v = .50 + .20 * (P_.N(G.X, G.Y, 3, 2, 61) - .5) - .18 * d; G.tone(m, np.clip(v + .3 * (m & ~np.roll(m, 1, 0)), .05, .95), P_.RICE)
         [G.put((G.X == 9187 + a) & (G.Y == 955 + b), P_.RICE[c]) for a, b, c in ((-20, 3, 3), (-24, 2, 5), (17, 2, 4), (22, 1, 5), (13, 3, 3))]; add("粮堆", G)
     P = Pad(-22, 954, 60, 14); e = ((P.X - 5 - (P.Y - 960) * .8) / 19)**2 + ((P.Y - 960) / 4.2)**2; P.a[e < 1] = (74, 26, 30, 70); P.a[e < .45] = (74, 26, 30, 96); add("影", P)
-    T = json.loads((STEAM / "data/maps/touch_lianggou.json").read_text()); S = np.array(Image.open(STEAM / T["pic"][6:]).convert("RGBA"))
+    T = json.loads((STEAM / "data/maps/touch_lianggou.json").read_text()); S = np.array(Image.open(STEAM / T["pic"].removeprefix('res://planets/')).convert("RGBA"))
     for i in range(3):
         for x, y, w, h, ax, ay in T["pics"][f"鸽_醒{i}"]["cells"]: P = Pad(-ax, -ay, w, h); P.a[:] = S[y:y + h, x:x + w]; add("鸽", P)
     W, x, y, row = 2048, 0, 0, 0; put = []

@@ -1,7 +1,7 @@
 """大秤：趴在集市牌坊上的帝国机器。每样一张同样大的板（240×252，左上角 = 镇坐标 5930,150），叠起来就是整台；动作和出图都从这里拆。
   python3 -B 画.py 静 [甲|乙|丙]     草稿：放进牌坊那一屏
   python3 -B 画.py 交 / 多 / 端       重出 art/sand_town/大秤/静图/ 那几张
-坐标照 cloud_steam/data/drone.json 的 scale / tap / brake，数一样，只是减掉 (5930,150)。"""
+坐标照 云/planets/data/drone.json 的 scale / tap / brake，数一样，只是减掉 (5930,150)。"""
 from 底 import *; from 底 import _blur
 X0, Y0 = 5930, 150; W, H = 240, 252
 轮心, 轮半 = (120, 140), 20; 眼心 = (120, 60); 桩 = (216, 200)
@@ -244,10 +244,10 @@ def 整台(式='丙', lift=16, 袋=1, 看=(-.32, .95), 平=None):
 def 场景(cam, L, 梁=5, 时段='afternoon', 存=None, 人=True):
     """L：叠在牌坊上头的图。前后次序照游戏：在牌坊前头、人后头。"""
     import json, subprocess, tempfile, os
-    t = Path(tempfile.mkdtemp()); 全 = 叠(牌坊(梁), *L); 全.save(t / 'a.png'); m = json.loads((STEAM / 'data/maps/sand.json').read_text()); j = json.loads((STEAM / m['scenery'][6:]).read_text())
+    t = Path(tempfile.mkdtemp()); 全 = 叠(牌坊(梁), *L); 全.save(t / 'a.png'); m = json.loads((STEAM / 'data/maps/sand.json').read_text()); j = json.loads((STEAM / m['scenery'].removeprefix('res://planets/')).read_text())
     for w in j['wide']:
-        if w['layer'] == '牌坊': w.update(pic='res://' + str(t / 'a.png'), at=[X0, Y0], size=[W, H])
-    (t / 'j.json').write_text(json.dumps(j)); m['scenery'] = 'res://' + str(t / 'j.json'); (t / 'm.json').write_text(json.dumps(m)); f = 存 or t / 'o.png'
+        if w['layer'] == '牌坊': w.update(pic='res://planets/' + str(t / 'a.png'), at=[X0, Y0], size=[W, H])
+    (t / 'j.json').write_text(json.dumps(j)); m['scenery'] = 'res://planets/' + str(t / 'j.json'); (t / 'm.json').write_text(json.dumps(m)); f = 存 or t / 'o.png'
     subprocess.run([sys.executable, '-B', 'tools/town_map.py', '屏', str(cam[0]), str(cam[1]), str(f), '--newlook', '--时段', 时段], cwd=STEAM, env={**os.environ, 'MAP': str(t / 'm.json')}, check=True, stdout=subprocess.DEVNULL); return Image.open(f).convert('RGB')
 def 大(im, k): return im.resize((im.width * k, im.height * k), 0)
 def 飞碟():

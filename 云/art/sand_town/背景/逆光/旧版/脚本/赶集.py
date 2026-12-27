@@ -220,7 +220,7 @@ def screen(cx, foot, D, octo=True, px=None):
         else: im.alpha_composite(C_)
     for q in old: lay(H_ / f"{q['名']}.png", q); [lay(D / f"背景/{n['名']}.png", n) for n in new if n['接在'] == q['名']]
     bgd = np.array(im); T_ = lambda p, x, y: p.exists() and im.alpha_composite(big(Image.open(p).convert('RGBA'), x - cx, y - cy))
-    AR_ = CLOUD.parent / 'cloud_steam/art/areas'; Q = ART / '逆光/陶瓦镇/sand_tukeng'; LW = Image.fromarray(DG.backlit(rgba(ART / '陶瓦镇/sand_tukeng/lower.png'), 560, bounce=1.15)) if (ART / '陶瓦镇/sand_tukeng/lower.png').exists() else None
+    AR_ = CLOUD.parent / '云/planets/art/areas'; Q = ART / '逆光/陶瓦镇/sand_tukeng'; LW = Image.fromarray(DG.backlit(rgba(ART / '陶瓦镇/sand_tukeng/lower.png'), 560, bounce=1.15)) if (ART / '陶瓦镇/sand_tukeng/lower.png').exists() else None
     T_(Q / 'cliff.png', 3100, 220); LW and im.alpha_composite(big(LW, 3100 - cx, 220 - cy)); T_(Q / 'main.png', 3100, 220)
     for n in ('cliff', 'lower', 'main'): T_(AR_ / f'sand_ji_s1/{n}.png', 5240, -292)
     T_(D / '东头_接长.png', 5240, 340)

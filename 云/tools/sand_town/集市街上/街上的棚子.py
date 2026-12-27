@@ -1,6 +1,6 @@
 """街上的皮子、素布棚、头顶篷、伞：只重画里头的明暗。外形一格不动，所以会晃的零件（tools/swing.py 照外形拆）数都不变。
 源图只读，出到 art/sand_town/集市街上/街上的棚子/（整张）和 拆好/（零件图，看样用）。各布的明暗平均和原来一样，光从左上来。"""
-import sys; from pathlib import Path; H = Path(__file__).resolve().parent; sys.dont_write_bytecode = True; sys.path[:0] = [str(H.parent / '凉沟'), str(H.parents[3] / 'cloud_steam/tools')]
+import sys; from pathlib import Path; H = Path(__file__).resolve().parent; sys.dont_write_bytecode = True; sys.path[:0] = [str(H.parent / '凉沟'), str(H.parents[3] / '云/planets/tools')]
 import numpy as np; from PIL import Image; from scipy.ndimage import gaussian_filter as 糊, gaussian_filter1d as 糊1, distance_transform_edt as 离, label; from 铺 import rgb2lab, lab2rgb
 S = H.parents[2] / 'art/sand_town'; 源 = S / '沙漠房子/成品/集市'; 出 = S / '集市街上/街上的棚子'; (出 / '拆好').mkdir(parents=True, exist_ok=True); (出 / '伞摊_拆开').mkdir(exist_ok=True)
 读 = lambda p: np.array(Image.open(p).convert('RGBA'))
@@ -76,7 +76,7 @@ def 晃(n, 整, 拆=None):
     import swing; 旧 = swing.SPLIT.copy()
     if 拆: swing.SPLIT[n] = 拆
     left, out = swing.strips(n, Image.fromarray(整)); 原左, 原 = None, None; swing.SPLIT.update(旧); _, 原 = swing.strips(n, Image.open(底图(n))); assert [q[1:] for q in out] == [q[1:] for q in 原], n; out[0][0].save(出 / f'拆好/{n}_动.png')
-    if left is not None: q = Image.open(S.parents[2] / f'cloud_steam/art/jing/新/集/{n}.png').convert('RGBA'); g = left.crop(left.getbbox()) if left.size != q.size else left; assert g.size == q.size, (n, g.size, q.size); g.save(出 / f'拆好/{n}.png')
+    if left is not None: q = Image.open(S.parents[2] / f'云/planets/art/jing/新/集/{n}.png').convert('RGBA'); g = left.crop(left.getbbox()) if left.size != q.size else left; assert g.size == q.size, (n, g.size, q.size); g.save(出 / f'拆好/{n}.png')
 底图 = lambda n: S / '踩上去会动/集市/抠好的/皮货棚.png' if n == '皮货棚' else 源 / f'{n}.png'
 def 交(n, a, 原, 拆=None): assert (a[..., 3] == 原[..., 3]).all(), n; Image.fromarray(a).save(出 / f'{n}.png'); 晃(n, a, 拆)
 

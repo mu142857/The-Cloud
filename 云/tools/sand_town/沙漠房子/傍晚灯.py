@@ -4,7 +4,7 @@ python3 -B -W ignore 傍晚灯.py [--看 出.png]    出 待审/傍晚的灯/lam
 「晚」= 天黑到几成亮。同一扇分四步亮，每步差一点点，看着是慢慢点起来的。窗照 是加亮的：窗台、窗侧、檐底，照墙自己的颜色乘的，墙上的裂缝纹理都在。
 灯什么时候点，照屋里那盏的「晚」（云/tools/sand_town/街影/屋里的灯.py），里外一起亮。车马店那扇在塔上，塔画在 屋身 里，她进了店塔还立着，所以没有「房」；塔上那间进不去，屋里没有画"""
 import json,sys; from pathlib import Path; import numpy as np; from PIL import Image
-HH=Path(__file__).resolve().parent; C=HH.parents[3]/'cloud_steam'; D=HH.parents[2]/'art/sand_town/沙漠房子/待审'; OUT=D/'傍晚的灯/lamps'
+HH=Path(__file__).resolve().parent; C=HH.parents[3]/'云/planets'; D=HH.parents[2]/'art/sand_town/沙漠房子/待审'; OUT=D/'傍晚的灯/lamps'
 在={k:v['在'] for k,v in json.loads((C/'data/sun/taowa.json').read_text())['屋'].items()}
 屋灯=[q for q in json.loads((C/'art/newlook/lamps/件.json').read_text()) if q['图']=='火苗' and q['时']=='晚']
 阶=np.array([(92,46,32),(124,64,38),(158,88,46),(190,122,60),(216,162,85),(232,187,113),(243,211,148)])      # 和街上点着的灯笼同一条色

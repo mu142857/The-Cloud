@@ -1,4 +1,4 @@
-"""整颗星球那一阵风，照 cloud_steam/scripts/wind.gd 算，看图用。数读 cloud_steam/data/wind.json。在 cloud_steam 下 import；改了 wind.gd 这里也要改。
+"""整颗星球那一阵风，照 云/planets/scripts/wind.gd 算，看图用。数读 云/planets/data/wind.json。在 云/planets 下 import；改了 wind.gd 这里也要改。
 阵(秒,x,早) 草(秒,x,早) 布(u,一个来回几秒,big,早) 烟歪(秒,x,早) 沙快(秒,x,早)。x 是镇坐标，早 = 早上几成。接上(swing) 让 tools/swing.py 也用这一阵"""
 import json, math; from pathlib import Path
 数 = json.loads(Path('data/wind.json').read_text()); 快, 隔, 晚, 长 = (数[k] for k in ('快', '隔', '晚', '长')); 布_ = 数['布']; 沙_ = 数['沙']; 烟_ = 数['烟']; 今 = {'早': 0.}

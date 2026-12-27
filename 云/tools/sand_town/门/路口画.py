@@ -103,6 +103,6 @@ if __name__=='__main__':
     O.mkdir(parents=True,exist_ok=True); J={}; W=Image.new('RGB',(3*484,484),(20,14,12))
     for i,(n,(f,p)) in enumerate(贴.items()):
         a,at=f(); Image.fromarray(a).save(O/f'{n}.png'); J[n]={'图':p,'at':at}
-        m=Image.open(R/'cloud_steam/art/newlook/areas'/p).convert('RGBA'); b=Image.new('RGBA',m.size,(236,196,150,255) if n!='窖水路口' else (34,20,18,255)); b.alpha_composite(m); b.alpha_composite(Image.fromarray(a),tuple(at)); x=at[0]+a.shape[1]//2; y=at[1]+a.shape[0]
+        m=Image.open(R/'云/planets/art/newlook/areas'/p).convert('RGBA'); b=Image.new('RGBA',m.size,(236,196,150,255) if n!='窖水路口' else (34,20,18,255)); b.alpha_composite(m); b.alpha_composite(Image.fromarray(a),tuple(at)); x=at[0]+a.shape[1]//2; y=at[1]+a.shape[0]
         W.paste(b.crop((x-60,y-90,x+60,y+30)).convert('RGB').resize((480,480),0),(i*484,0))
     (O/'位置.json').write_text(json.dumps(J,ensure_ascii=False,indent=1)+'\n'); W.save(O/'三处.png')

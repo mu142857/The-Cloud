@@ -1,6 +1,6 @@
 """量每栋房子的侧边、楼上黑窗、大块平色。python3 -B -W ignore 量屋顶.py [--新]"""
 import sys; from pathlib import Path; import numpy as np; from PIL import Image; from scipy import ndimage as nd
-R=Path(__file__).resolve().parents[4]/'cloud_steam/art/newlook/areas'; 待=Path(__file__).resolve().parents[3]/'art/sand_town/沙漠房子/待审'; 新='--新' in sys.argv
+R=Path(__file__).resolve().parents[4]/'云/planets/art/newlook/areas'; 待=Path(__file__).resolve().parents[3]/'art/sand_town/沙漠房子/待审'; 新='--新' in sys.argv
 def 读(b,h,n):
     p=R/b/'houses'/h/n
     if 新:

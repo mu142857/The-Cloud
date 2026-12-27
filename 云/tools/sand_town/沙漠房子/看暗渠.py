@@ -2,7 +2,7 @@
 import sys,json,importlib.util; from pathlib import Path; import numpy as np; from PIL import Image
 H=Path(__file__).resolve(); f=H.parents[1]/'把关/拼屏.py'; sys.path.insert(0,str(f.parent)); A=sys.argv[1:]; sys.argv=[sys.argv[0]]
 sp=importlib.util.spec_from_file_location('拼屏_',f); K=importlib.util.module_from_spec(sp); sp.loader.exec_module(K)
-ART=H.parents[3]/'art/sand_town'; Q=ART/'逆光/暗渠'; CW=ART.parents[2]/'cloud_steam/art/areas'; op=lambda p: Image.open(p).convert('RGBA')
+ART=H.parents[3]/'art/sand_town'; Q=ART/'逆光/暗渠'; CW=ART.parents[2]/'云/planets/art/areas'; op=lambda p: Image.open(p).convert('RGBA')
 块={'s1':(0,0),'s2':(1200,0),'s3':(2400,0),'s4':(3600,0),'x1':(0,560),'x2':(1200,560),'x3':(2400,560),'x4':(3600,560)}
 def 屏(D,cx,cy,里=False,章=None):
     im=Image.new('RGBA',(480,270)); K.S.ids=np.zeros((270,480),int); K.S.mode='露天'; K.backdrop(im,-1040,181) if cy<420 else im.paste((40,20,18,255),(0,0,480,270))

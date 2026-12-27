@@ -3,7 +3,7 @@
  "件": [
   {
    "layer": "大墙_水槽",
-   "pic": "res://art/jing/新/大墙/旧陶水槽.png",
+   "pic": "res://planets/art/jing/新/大墙/旧陶水槽.png",
    "at": [
     6296,
     366
@@ -20,7 +20,7 @@
   },
   {
    "layer": "大墙_会晃",
-   "pic": "res://art/jing/新/大墙/水槽_会晃.png",
+   "pic": "res://planets/art/jing/新/大墙/水槽_会晃.png",
    "at": [
     6360,
     450
@@ -84,7 +84,7 @@
   },
   {
    "layer": "大墙_滴水",
-   "pic": "res://art/jing/新/大墙/水槽_滴水.png",
+   "pic": "res://planets/art/jing/新/大墙/水槽_滴水.png",
    "at": [
     6374,
     440
@@ -129,7 +129,7 @@
   },
   {
    "layer": "最前",
-   "pic": "res://art/jing/前/翻斗罐_动.png",
+   "pic": "res://planets/art/jing/前/翻斗罐_动.png",
    "over": [
     "最前",
     0
@@ -188,9 +188,9 @@
   },
   {
    "layer": "最前_晚",
-   "pic": "res://art/jing/前/晚/翻斗罐_动.png",
+   "pic": "res://planets/art/jing/前/晚/翻斗罐_动.png",
    "eve": true,
-   "with": "res://art/jing/前/翻斗罐_动.png",
+   "with": "res://planets/art/jing/前/翻斗罐_动.png",
    "over": [
     "最前",
     1

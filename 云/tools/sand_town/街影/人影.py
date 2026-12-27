@@ -1,4 +1,4 @@
-"""街上人脚下的影子，照 scripts/sun.gd 的 _shadows() 和 sun_shadow.gdshader、sun_puddle.gdshader 算。不出成品，只看图。在 cloud_steam 下 import：
+"""街上人脚下的影子，照 scripts/sun.gd 的 _shadows() 和 sun_shadow.gdshader、sun_puddle.gdshader 算。不出成品，只看图。在 云/planets 下 import：
   景(镜头x, 镜头y, 段) → 没有人的一屏；画(底, 角, 段, [(谁, x, 朝向, 动作[, y])…], 新) → 影子和人。坐标都是「槐树下」的，y 不写就站在最上面那条路上
 谁 = "主角"、art/patrol 里的名字、"变:图的路径"（她变成的东西）；名字前加 ! 的是以前没挂上影子的，旧的那张不画影子。新 = False 是改之前的画法"""
 import sys, json, math; from pathlib import Path; sys.dont_write_bytecode = True; sys.path[:0] = [str(Path(__file__).resolve().parent), 'tools']

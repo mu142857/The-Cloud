@@ -1,14 +1,14 @@
-"""前景里会晃的几件：染布、大风筝、稻草人、两幅根帘。一件件拆开，拼成零件图，怎么晃交给游戏里那套风（cloud_steam/scripts/sway.gd）。
+"""前景里会晃的几件：染布、大风筝、稻草人、两幅根帘。一件件拆开，拼成零件图，怎么晃交给游戏里那套风（云/planets/scripts/sway.gd）。
 原来是整件画好七格换着放：上头和下摆一齐歪、一齐回，三块布也一齐动。现在拴着的那一行不动，越往下动得越多、越晚；每件自己有自己的快慢。
 python3 -B 会晃.py 出        → 重画/会晃/{名}.png、{名}_傍晚.png、会晃.json
-会晃.json 里一件 = {多大, 往左多出几格, 数}，和 cloud_steam/tools/swing.py 的 _near() 交回来的是同一套。"""
+会晃.json 里一件 = {多大, 往左多出几格, 数}，和 云/planets/tools/swing.py 的 _near() 交回来的是同一套。"""
 import sys, json, math
 from pathlib import Path
 import numpy as np
 from PIL import Image
 import 重画 as 重
 from 重画 import OUT, F, 酒, 布橙, 布米, 席, 陶, 铁, 黑洞, MATS
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / 'cloud_steam/tools')); import swing
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / '云/planets/tools')); import swing
 出处 = OUT / '会晃'; 号 = lambda *q: [next(i for i, k in enumerate(MATS) if k is m) for m in q]
 抓, 跳 = {}, set()                                        # 抓：每一样东西画下去以后占着哪些格；跳：这一遍哪些不画
 _幅, _lit, _cloth, _根, _藤 = 重.幅, 重.lit, F.cloth, 重.根, 重.藤; 数 = [0]

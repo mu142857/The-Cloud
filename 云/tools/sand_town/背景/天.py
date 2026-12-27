@@ -182,7 +182,7 @@ def 景(cx, cy, 晚=False, 处='地上'):
     return np.array(im)
 def 屏(cx, cy, 晚=False, 旧=False, 处='地上'):
     """游戏里那个镜头的一屏，别的层照 town_map.py 摆，只换天。傍晚别的层先乘一遍 sun.json 的「景」，只看个大概。"""
-    import importlib.util; P = ROOT.parent / 'cloud_steam/tools'; old = sys.argv; sys.argv = ['town_map.py', '屏', str(cx), str(cy), 'x', '--newlook']; sys.path.insert(0, str(P))
+    import importlib.util; P = ROOT.parent / '云/planets/tools'; old = sys.argv; sys.argv = ['town_map.py', '屏', str(cx), str(cy), 'x', '--newlook']; sys.path.insert(0, str(P))
     s = importlib.util.spec_from_file_location('tm', P / 'town_map.py'); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); sys.argv = old; f = m.J['far_new']; 原 = f['layers']; 贴 = m.put; 乘 = np.array([.94, .70, .62]); 记 = {}
     lx, ly = (cx - m.ground['x'], cx * 0 + min(max(cy - m.ground['y'] - m.ROOM.get('drop', 0), f['reach'][2]), f['reach'][3])) if m.DEEP else (cx, cy); 看法 = 处 if not m.DEEP else '暗渠地上'
     if not 旧:

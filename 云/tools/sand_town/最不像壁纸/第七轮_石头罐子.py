@@ -3,7 +3,7 @@ python3 -W ignore -B 第七轮_石头罐子.py"""
 import sys, inspect; from pathlib import Path; sys.dont_write_bytecode = True
 这 = Path(__file__).resolve(); 根 = 这.parents[4]; sys.path[:0] = [str(这.parents[1] / '前景')]
 import numpy as np; from PIL import Image; from scipy import ndimage as ND; import 重画 as R
-出 = 根 / '云/art/sand_town/最不像壁纸/第7轮'; 工 = 根 / 'cloud_steam/art/jing/前'; 读 = lambda p: np.array(Image.open(p).convert('RGBA'))
+出 = 根 / '云/art/sand_town/最不像壁纸/第7轮'; 工 = 根 / '云/planets/art/jing/前'; 读 = lambda p: np.array(Image.open(p).convert('RGBA'))
 def 石头():
     a = 读(工 / '风蚀石.png'); o = a.copy(); 有 = a[..., 3] > 0; l, n = ND.label(~有); k = l[288, 130]; 洞 = l == k; assert 3000 < 洞.sum() < 9000, 洞.sum()
     h, w = 有.shape; yy, xx = np.nonzero(洞); 顶, 底 = yy.min(), yy.max(); 粗 = R.noise(w, h, 40, 11, 7101); 细 = R.noise(w, h, 9, 3, 7102)

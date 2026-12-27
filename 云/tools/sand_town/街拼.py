@@ -1,16 +1,16 @@
-"""把九栋放回「槐树下」整块里看：外面一张、前墙淡掉一张、黑影对照一张。位置和人读 cloud_steam 的 walk.json / world.json。
-底图优先用 sand-land 画的 art/sand_town/槐树下/，还没有的层先用 cloud_steam 里的色块。没画完的房子也先用色块。"""
+"""把九栋放回「槐树下」整块里看：外面一张、前墙淡掉一张、黑影对照一张。位置和人读 云/planets 的 walk.json / world.json。
+底图优先用 sand-land 画的 art/sand_town/槐树下/，还没有的层先用 云/planets 里的色块。没画完的房子也先用色块。"""
 import json, sys; from PIL import Image, ImageDraw; from pathlib import Path
 from 看 import put
-R = Path(__file__).resolve().parents[3]; ART = R / '云/art'; ST = ART / 'sand_town'; PH = R / 'cloud_steam/art/areas/sand_huaishu'; NEW = ST / '槐树下'; PRE = ST / '_preview'
-WK = json.loads((PH / 'walk.json').read_text()); FOLK = [p for p in json.loads((R / 'cloud_steam/data/world.json').read_text())['people'] if p.get('area') == 'sand_huaishu'] if 'people' in json.loads((R / 'cloud_steam/data/world.json').read_text()) else []
+R = Path(__file__).resolve().parents[3]; ART = R / '云/art'; ST = ART / 'sand_town'; PH = R / '云/planets/art/areas/sand_huaishu'; NEW = ST / '槐树下'; PRE = ST / '_preview'
+WK = json.loads((PH / 'walk.json').read_text()); FOLK = [p for p in json.loads((R / '云/planets/data/world.json').read_text())['people'] if p.get('area') == 'sand_huaishu'] if 'people' in json.loads((R / '云/planets/data/world.json').read_text()) else []
 def walk_(o):
     if isinstance(o, dict):
         if o.get('area') == 'sand_huaishu' and 'who' in o: yield o
         for v in o.values(): yield from walk_(v)
     elif isinstance(o, list):
         for v in o: yield from walk_(v)
-FOLK = list(walk_(json.loads((R / 'cloud_steam/data/world.json').read_text()))); IDS = [h['id'] for h in WK['houses']]
+FOLK = list(walk_(json.loads((R / '云/planets/data/world.json').read_text()))); IDS = [h['id'] for h in WK['houses']]
 def lay(n): p = NEW / f'{n}.png'; return Image.open(p if p.exists() else PH / f'{n}.png').convert('RGBA')
 def hs(id, n):
     d = ST / id if (ST / id / f'{id}.json').exists() else PH / 'houses' / id; p = d / f'{n}.png'; return Image.open(p).convert('RGBA') if p.exists() else None

@@ -7,8 +7,8 @@ def 源():
     """整条水边 3600 宽的背后：旧的和加了新东西的"""
     旧 = np.zeros((560, 3600, 4), np.uint8)
     for i in (1, 2, 3):
-        d = CL / f'cloud_steam/art/newlook/areas/sand_qu_x{i}'; im = Image.open(d / 'cliff.png').convert('RGBA'); im.alpha_composite(Image.open(d / 'main.png').convert('RGBA')); 旧[:, (i - 1) * 1200:i * 1200] = np.array(im)
-    新 = 旧.copy(); 主 = np.hstack([np.array(Image.open(CL / f'cloud_steam/art/newlook/areas/sand_qu_x{i}/main.png').convert('RGBA'))[..., 3] > 0 for i in (1, 2, 3)]); 改 = np.zeros((560, 3600), bool)
+        d = CL / f'云/planets/art/newlook/areas/sand_qu_x{i}'; im = Image.open(d / 'cliff.png').convert('RGBA'); im.alpha_composite(Image.open(d / 'main.png').convert('RGBA')); 旧[:, (i - 1) * 1200:i * 1200] = np.array(im)
+    新 = 旧.copy(); 主 = np.hstack([np.array(Image.open(CL / f'云/planets/art/newlook/areas/sand_qu_x{i}/main.png').convert('RGBA'))[..., 3] > 0 for i in (1, 2, 3)]); 改 = np.zeros((560, 3600), bool)
     for 份, n in (('坑和管', '坑'), ('坑和管', '陶管'), ('拱和棚', '拱')):
         x, y = json.loads((审 / 份 / '位置.json').read_text())[n]['镇']; p = np.array(Image.open(审 / 份 / f'{n}.png')); g = np.s_[y + 1400:y + 1400 + p.shape[0], x - 640:x - 640 + p.shape[1]]; m = (p[..., 3] > 0) & ~主[g]; 新[g][m] = p[m]; 改[g] |= m
     return 旧, 新, 改

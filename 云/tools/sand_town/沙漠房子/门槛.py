@@ -94,7 +94,7 @@ def 药铺(s): s.底(5,3); s.凹(15,24); s.裂(9)
 家={'sand_zhenxi/che#0':车马店,'sand_ji_s4/liang2#0':粮行,'sand_huaishu/piao#0':漂姐家,'sand_qu_x2/tao#0':淘渠人家,'sand_yaopo/pu#0':通铺西,'sand_ji_s2/tang#0':糖铺,'sand_huaishu/gang#0':缸婆家,
    'sand_huaishu/bank#0':银行,'sand_ji_s3/gu#0':敲鼓的家,'sand_huaishu/shu#0':赶鸟人家,'sand_yaopo/pu#1':通铺东,'sand_ji_s2/bu#0':布庄,'sand_ji_x2/xin#0':写信的,'sand_huaishu/tuo#0':驼叔家,'sand_ji_x4/cha#0':茶馆,'sand_ji_s4/cai#0':菜铺,'sand_ji_x3/yao#0':药铺}
 def 墙(P,键): b,h=键.split('/'); return P/区/b/'houses'/h/'前墙.png'
-def 出(P=R/'cloud_steam'):
+def 出(P=R/'云/planets'):
     O.mkdir(parents=True,exist_ok=True); B=json.loads((P/'data/doors.json').read_text())['houses']; 图={}
     for i,(q,fn) in enumerate(家.items()):
         键,n=q.split('#'); a0=图.setdefault(键,[np.array(Image.open(墙(P,键)).convert('RGBA'))]*2); a=a0[1].copy(); fn(槛(a,B[键]['doors'][int(n)]['hole'],40+i)); 图[键]=[a0[0],a]

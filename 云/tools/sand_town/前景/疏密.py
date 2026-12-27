@@ -2,7 +2,7 @@
 每加一件前景就重跑一次。还没装进游戏、摆在 重画/新件/会动/会动.json 里的也算进去（名字后面带「新」）。
 python3 -B 疏密.py   → 重画/疏密/疏密_横轴.png"""
 import json, sys, os; from pathlib import Path; import numpy as np; from PIL import Image, ImageDraw, ImageFont
-根 = Path(__file__).resolve().parents[4]; C = 根 / 'cloud_steam'; N = 根 / '云/art/sand_town/前景/重画'; os.chdir(C); sys.path.insert(0, str(C / 'tools')); import fresh
+根 = Path(__file__).resolve().parents[4]; C = 根 / '云/planets'; N = 根 / '云/art/sand_town/前景/重画'; os.chdir(C); sys.path.insert(0, str(C / 'tools')); import fresh
 M = json.load(open('data/maps/sand.json')); J = [q for q in json.load(open('data/maps/sand_jing.json'))['wide'] if 'ref' in q and not q.get('eve')]
 sys.path.insert(0, str(Path(__file__).resolve().parent)); from 放回看 import 新位      # 改过、还没重跑装图的，按新位置算
 for q in J:

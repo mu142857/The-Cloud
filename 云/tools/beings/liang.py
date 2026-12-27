@@ -3,7 +3,7 @@
   python3 -B liang.py 看 图.png 倍 谁:格 …   上原图，中 太阳底下，下 标出来"""
 import sys, os, json; _Q = sys.argv[:]; sys.argv = ['x', 'no']
 import place as PL, numpy as np; from PIL import Image; from scipy import ndimage as ndi
-Z = '../../art/characters/_新设计/正式/'; G = '../../../cloud_steam/art/patrol/'; ORD = ('边光', '平时动作3', '平时动作2', '苍蝇', '说话', '平时动作')      # 新的优先；都没有就是装着的
+Z = '../../art/characters/_新设计/正式/'; G = '../../../云/planets/art/patrol/'; ORD = ('边光', '平时动作3', '平时动作2', '苍蝇', '说话', '平时动作')      # 新的优先；都没有就是装着的
 def path(w, skip=()):
     for d in ORD:
         if d not in skip and os.path.exists(f'{Z}{d}/{w}/{w}.json'): return f'{Z}{d}/{w}/{w}', d

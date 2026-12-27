@@ -5,7 +5,7 @@
    "跟在": "瓦垛",
    "条": {
     "layer": "近前",
-    "pic": "res://art/jing/新/壁纸/坯橇.png",
+    "pic": "res://planets/art/jing/新/壁纸/坯橇.png",
     "at": [
      1792,
      312
@@ -38,7 +38,7 @@
    "跟在": "泥燕窝",
    "条": {
     "layer": "近前",
-    "pic": "res://art/jing/新/壁纸/旧桅_帆角.png",
+    "pic": "res://planets/art/jing/新/壁纸/旧桅_帆角.png",
     "at": [
      7676,
      616
@@ -73,7 +73,7 @@
    "跟在": "旧桅_帆角",
    "条": {
     "layer": "近前",
-    "pic": "res://art/jing/新/壁纸/旧桅.png",
+    "pic": "res://planets/art/jing/新/壁纸/旧桅.png",
     "at": [
      7676,
      616
@@ -198,7 +198,7 @@
  ],
  "改条": [
   {
-   "图": "res://art/jing/前/封口缸.png",
+   "图": "res://planets/art/jing/前/封口缸.png",
    "层": "近前",
    "at_原": [
     816,
@@ -210,7 +210,7 @@
    ]
   },
   {
-   "图": "res://art/jing/前/晚/封口缸.png",
+   "图": "res://planets/art/jing/前/晚/封口缸.png",
    "层": "近前_晚",
    "at_原": [
     1047,
@@ -222,7 +222,7 @@
    ]
   },
   {
-   "图": "res://art/jing/前/瓦垛.png",
+   "图": "res://planets/art/jing/前/瓦垛.png",
    "层": "最前",
    "at_原": [
     2042,
@@ -234,7 +234,7 @@
    ]
   },
   {
-   "图": "res://art/jing/前/晚/瓦垛.png",
+   "图": "res://planets/art/jing/前/晚/瓦垛.png",
    "层": "最前_晚",
    "at_原": [
     2089,
@@ -246,7 +246,7 @@
    ]
   },
   {
-   "图": "res://art/jing/前/翻倒的车_动.png",
+   "图": "res://planets/art/jing/前/翻倒的车_动.png",
    "层": "近前",
    "at_原": [
     5142,
@@ -258,7 +258,7 @@
    ]
   },
   {
-   "图": "res://art/jing/前/染线_动.png",
+   "图": "res://planets/art/jing/前/染线_动.png",
    "层": "近前",
    "at_原": [
     8886,
@@ -273,10 +273,10 @@
  ],
  "拿掉": [
   {
-   "图": "res://art/jing/新/镇/鸽子房_后_动.png"
+   "图": "res://planets/art/jing/新/镇/鸽子房_后_动.png"
   },
   {
-   "图": "res://art/jing/前/石柱.png",
+   "图": "res://planets/art/jing/前/石柱.png",
    "层": "近前",
    "at_原": [
     7230,
@@ -285,7 +285,7 @@
    "注": "主对话定的：河滩石柱拿掉（12-25）"
   },
   {
-   "图": "res://art/jing/前/晚/石柱.png",
+   "图": "res://planets/art/jing/前/晚/石柱.png",
    "层": "近前_晚",
    "at_原": [
     7331,
@@ -294,7 +294,7 @@
    "注": "主对话定的：河滩石柱拿掉（12-25）"
   },
   {
-   "图": "res://art/jing/前/鱼篓.png",
+   "图": "res://planets/art/jing/前/鱼篓.png",
    "层": "近前",
    "at_原": [
     8448,
@@ -303,7 +303,7 @@
    "注": "换成 sand-land 垂下来的旧渔网，和他那份同一趟"
   },
   {
-   "图": "res://art/jing/前/晚/鱼篓.png",
+   "图": "res://planets/art/jing/前/晚/鱼篓.png",
    "层": "近前_晚",
    "at_原": [
     8514,

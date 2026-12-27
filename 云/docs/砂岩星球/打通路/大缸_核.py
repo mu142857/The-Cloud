@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""核「跟着大缸走」（玩法_加厚五件.md 第四件）：python3 -B 打通路/大缸_核.py。飞碟的数现读 cloud_steam/data，不开 Godot。
+"""核「跟着大缸走」（玩法_加厚五件.md 第四件）：python3 -B 打通路/大缸_核.py。飞碟的数现读 云/planets/data，不开 Godot。
 往西走，罐子摊 → 扣东西的桌子。先核飞碟照现在这样飞行不行（不行，用不着缸），再核改过的：飞碟只守桌子这一小段，解绳扣要按住 4.5 秒、松手就缩回去。"""
 import json
 from pathlib import Path
-C = Path(__file__).resolve().parents[4] / "cloud_steam/data"
+C = Path(__file__).resolve().parents[4] / "云/planets/data"
 D = next(d for v in json.loads((C / "drones.json").read_text()).values() if isinstance(v, list) for d in v if isinstance(d, dict) and d.get("id") == "西街的飞碟"); S = json.loads((C / "drone.json").read_text())["drone"]
 V, DT, A, B = 150., .02, 7000., 6355.; SP = D.get("speed", S["speed"]); L = S["light_w"] / 2; SEE = S["seen_move"]
 LEG = (D["to"] - D["from"]) / SP; LAP = 2 * (LEG + D["hold"]); c = D["cover"][0]; roof = lambda x: c["x0"] <= x <= c["x1"]

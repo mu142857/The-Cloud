@@ -1,4 +1,4 @@
-"""集市街上：后排一根根同模子的细楼并成整块的老城。写 云/art/sand_town/集市街上/待审/，不进 cloud_steam。坐标都是镇坐标。
+"""集市街上：后排一根根同模子的细楼并成整块的老城。写 云/art/sand_town/集市街上/待审/，不进 云/planets。坐标都是镇坐标。
   python3 -B 画.py [平]        平 = 只出平涂的剪影（草图用）
 位置.json：换 = 同名换图（at、size 会变），拿掉 = 这一条不要了
   西街（脚 6480）：老城压低，鸽子塔一个人站出来        布庄（脚 7120）：后头一整面墙，大篷那条斜线站出来        东街（脚 9360）：往东一级级矮下去，末了露出天
@@ -98,7 +98,7 @@ def 鼓楼东():                                                                
         D(a=8634, b=8752, t=201, z=0, k=1, 顶=长矮, 阴=.34, 窗=[(8694, 216, 6, 9, 1)]),
         D(a=8738, b=8824, t=222, z=1, k=0, 顶=平顶, 阴=.30, 窗=[(8790, 238, 6, 7, 0)])], sd=71, 版=2)
 def 土柱():                                                                                                    # 鼓楼西边那根细土柱：架子拿掉，收到比铺子顶高一点点，底下没动
-    a = np.array(Image.open(H.parents[3] / 'cloud_steam/art/jing/新/集/后楼_罐子铺.png').convert('RGBA')) if not (OUT.parent / '原/后楼_罐子铺.png').exists() else np.array(Image.open(OUT.parent / '原/后楼_罐子铺.png').convert('RGBA'))
+    a = np.array(Image.open(H.parents[3] / '云/planets/art/jing/新/集/后楼_罐子铺.png').convert('RGBA')) if not (OUT.parent / '原/后楼_罐子铺.png').exists() else np.array(Image.open(OUT.parent / '原/后楼_罐子铺.png').convert('RGBA'))
     if not (OUT.parent / '原/后楼_罐子铺.png').exists(): Image.fromarray(a).save(OUT.parent / '原/后楼_罐子铺.png')
     b = np.concatenate([a[22:52], a[78:]]); Image.fromarray(b).save(OUT / '后楼_罐子铺.png'); 表['换']['后楼_罐子铺'] = dict(at=[7826, 300 - len(b)], size=[29, len(b)])
 if __name__ == '__main__': 土柱(); 西街(); 布庄(); 东街(); 鼓楼西(); 鼓楼东(); (OUT / '位置.json').write_text(json.dumps(表, ensure_ascii=False, indent=1))

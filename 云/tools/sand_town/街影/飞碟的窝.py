@@ -1,8 +1,8 @@
-"""飞碟夜里趴的窝：二在鱼干底下压扁了，三是好的，四歪着快散了。在 cloud_steam 下跑 python3 -B ../云/tools/sand_town/街影/飞碟的窝.py
+"""飞碟夜里趴的窝：二在鱼干底下压扁了，三是好的，四歪着快散了。在 云/planets 下跑 python3 -B ../tools/sand_town/街影/飞碟的窝.py
 出 云/art/sand_town/街影/飞碟的窝/：窝_二、三、四 的 _后、_前（84×34，前沿压在机身前面，后沿在机身后面，最底一行贴着顶子，横里正中是窝心）、
 机身_晒.png（124×86 一格，12 格，加亮的：太阳从顶上往下爬，只在机身自己身上，对着机身.png 平着那一行）、草屑.png（12 格，起飞时抖下来的）、件.json。"""
 import json, math, numpy as np; from PIL import Image
-D='../云/art/sand_town/街影/飞碟的窝/'; W,H=84,34
+D='../art/sand_town/街影/飞碟的窝/'; W,H=84,34
 枝=[(66,34,27),(92,48,33),(124,68,42),(160,96,56),(206,140,86)]
 def 窝(名,种,布,东西,宽=0,歪=0,厚=0,豁=None):
     r=np.random.default_rng(种); 后=np.zeros((H,W,4),np.uint8); 前=后.copy()

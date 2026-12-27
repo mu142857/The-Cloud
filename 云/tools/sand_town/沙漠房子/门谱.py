@@ -2,8 +2,8 @@
 关着 = 前墙 + 第 0 格；一半、全开后头垫的是屋里那张图和门洞里的暗，跟游戏里一样（墙还没动的那 0.2 秒）。--新 用 待审/新门 里重画的"""
 import sys,json; from pathlib import Path
 import numpy as np; from PIL import Image
-H=Path(__file__).resolve().parent; R=H.parents[3]; N=R/'cloud_steam/art/newlook/areas'; 出=Path(sys.argv[1]); 出.mkdir(parents=True,exist_ok=True); 新夹=H.parents[2]/'art/sand_town/沙漠房子/待审/新门'
-B=json.loads((R/'cloud_steam/data/doors.json').read_text())['houses']; P=Image.open(R/'cloud_steam/art/newlook/doors.png').convert('RGBA')
+H=Path(__file__).resolve().parent; R=H.parents[3]; N=R/'云/planets/art/newlook/areas'; 出=Path(sys.argv[1]); 出.mkdir(parents=True,exist_ok=True); 新夹=H.parents[2]/'art/sand_town/沙漠房子/待审/新门'
+B=json.loads((R/'云/planets/data/doors.json').read_text())['houses']; P=Image.open(R/'云/planets/art/newlook/doors.png').convert('RGBA')
 名={'yan':'瓦匠家','mian':'面铺','bank':'银行','gu':'敲鼓的家','che':'车马店','zhan':'赶集客栈','gang':'缸婆家','piao':'漂姐家','shu':'赶鸟人家','pu':'通铺','tang':'糖铺','bu':'布庄','liang2':'粮行','xin':'写信的','tao':'淘渠人家','bie':'老瘪的棚','tuo':'驼叔家','cha':'茶馆','cai':'菜铺','yao':'药铺','pi':'拉坯铺','liang':'粮水铺','peng':'坯棚','guan':'罐子铺','xie':'歇脚屋','cong':'葱家','jie':'两姐妹家','lao':'姥姥家','quan':'泉眼洞'}
 def 图(k,n): b,h=k.split('/'); f=N/b/'houses'/h/(n+'.png'); return Image.open(f).convert('RGBA') if f.exists() else None
 def 一扇(k,i,新=False):

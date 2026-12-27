@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 出 = Path('云/art/sand_town/坑壁洞'); 出.mkdir(parents=True, exist_ok=True); X0, Y0, W, H = 3520, 508, 84, 56; H2 = 130      # H2：咬缝往下多管一截
-崖 = np.array(Image.open('cloud_steam/art/newlook/areas/sand_tukeng/cliff.png').convert('RGBA'))[Y0 - 220:Y0 - 220 + H2, X0 - 3100:X0 - 3100 + W].astype(int)
+崖 = np.array(Image.open('云/planets/art/newlook/areas/sand_tukeng/cliff.png').convert('RGBA'))[Y0 - 220:Y0 - 220 + H2, X0 - 3100:X0 - 3100 + W].astype(int)
 地 = 560; 顶点 = [(3533, 561), (3532, 550), (3535, 539), (3540, 531), (3548, 524), (3557, 521), (3566, 520), (3575, 523), (3583, 530), (3588, 539), (3590, 550), (3589, 561)]
 r = random.Random(5); a = np.zeros((H, W, 4), np.uint8)
 def 半宽(y):                                                  # 这一行洞从哪列到哪列
@@ -63,7 +63,7 @@ def 画(崖, 晚):
     咬缝(a, 崖, 559, 571); return a
 def 存(a, 名, over, 说, **更):
     ys, xs = np.nonzero(a[..., 3]); x0, y0, x1, y1 = (int(q) for q in (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)); Image.fromarray(a[y0:y1, x0:x1]).save(出 / f'{名}.png'); 件.append(dict(名=名, at=[X0 + x0, Y0 + y0], size=[x1 - x0, y1 - y0], over=over, 说=说, **更)); print(名, 件[-1]['at'], 件[-1]['size'])
-件 = []; 晚崖 = np.array(Image.open('cloud_steam/art/jing/新/晚/坡_坑底.png').convert('RGBA'))[Y0 - 220:Y0 - 220 + H2, X0 - 3100:X0 - 3100 + W].astype(int)
+件 = []; 晚崖 = np.array(Image.open('云/planets/art/jing/新/晚/坡_坑底.png').convert('RGBA'))[Y0 - 220:Y0 - 220 + H2, X0 - 3100:X0 - 3100 + W].astype(int)
 午 = 画(崖, False); 夜 = 画(晚崖, True); 漏 = (午[..., 3] > 0) & (夜[..., 3] == 0) & (晚崖[..., 3] > 0); 夜[漏] = np.concatenate([晚崖[..., :3], np.full((H2, W, 1), 255)], -1)[漏]      # 中午盖住的地方，傍晚都要有自己的颜色
 存(午, '洞沿_坑壁', ['cliff', 2], '坑壁梯顶的洞扩大一圈，磨圆的边沿')
 存(夜, '洞沿_坑壁_晚', ['cliff', 3], '同一圈边沿，傍晚的颜色', 晚=True, 装进="art/jing/新/晚/坡_洞沿_坑壁.png")

@@ -1,5 +1,5 @@
 """最前面的剪影会不会整个盖住她：沿着路每 12 格算一次，报出盖住六成以上要走多远。只读，不改东西。
-在 cloud_steam 下：python3 -B 盖住她.py 单.json [挪位置.json]   单.json 是 傍晚走.py 那种位置单，挪位置.json 是 {件名: {at…}}，还没装的新件写在 "加新": [整条, …] 里。纱、网也按实心算，报出来的要再看一眼图。"""
+在 云/planets 下：python3 -B 盖住她.py 单.json [挪位置.json]   单.json 是 傍晚走.py 那种位置单，挪位置.json 是 {件名: {at…}}，还没装的新件写在 "加新": [整条, …] 里。纱、网也按实心算，报出来的要再看一眼图。"""
 import json,numpy as np
 import sys; 单=json.load(open(sys.argv[1])); J=json.load(open('data/maps/sand_jing.json'))['wide']
 g=lambda v:v*v*(3-2*v); u=lambda c,a,b:min(1,max(0,(c-a)/(b-a)))

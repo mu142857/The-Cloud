@@ -1,5 +1,5 @@
 """凉沟四间的六刻。屋外那面画在崖上，进屋是屋里那张从门边露出来。python3 -B 凉沟六刻.py 出图.png [--看 秒,…] 块/屋 …
-画面用 cloud_steam/tools/lianggou_look.py，她和门的钟用 六刻.py"""
+画面用 云/planets/tools/lianggou_look.py，她和门的钟用 六刻.py"""
 import sys, os
 from pathlib import Path
 A = sys.argv[1:]; HERE = Path(__file__).resolve().parent; sys.path.insert(0, str(HERE)); sys.argv = ["x"]

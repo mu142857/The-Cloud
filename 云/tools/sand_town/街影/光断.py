@@ -1,4 +1,4 @@
-"""光穿不穿实物：屋外、暗渠五道光的「断」和要盖的小图。在 cloud_steam 下跑：python3 -B ../云/tools/sand_town/街影/光断.py
+"""光穿不穿实物：屋外、暗渠五道光的「断」和要盖的小图。在 云/planets 下跑：python3 -B ../tools/sand_town/街影/光断.py
 只写 云/art/sand_town/光断/待审/ 和 断.json，不碰工程。后面加 写 = 把「断」加进这个工程的 data/sun/taowa.json（只加不盖，跑几遍都一样），不出图。断.json 里：块 = 往 taowa.json 每块「光柱」里加的「断」；屋 = 往「屋」里加的「断」；件 = 要装的小图"""
 import json, re, sys, numpy as np
 from pathlib import Path

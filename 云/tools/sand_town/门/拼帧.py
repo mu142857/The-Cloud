@@ -1,7 +1,7 @@
-"""拼门的一串帧，别的脚本 from 拼帧 import *。只读 cloud_steam，不写。town(cam,open,eve) 返回没有主角的一屏；now(h,k) = 现在游戏里门开了 k 成"""
+"""拼门的一串帧，别的脚本 from 拼帧 import *。只读 云/planets，不写。town(cam,open,eve) 返回没有主角的一屏；now(h,k) = 现在游戏里门开了 k 成"""
 import sys, os, json, importlib.util
 from pathlib import Path
-HERE=Path(__file__).resolve().parent; R=HERE.parents[3]/'cloud_steam'; OUT=HERE.parents[2]/'art/sand_town/门'; os.chdir(R)
+HERE=Path(__file__).resolve().parent; R=HERE.parents[3]/'云/planets'; OUT=HERE.parents[2]/'art/sand_town/门'; os.chdir(R)
 sys.dont_write_bytecode=True; sys.path.insert(0,str(R/'tools')); sys.path.insert(0,str(HERE))
 import numpy as np
 from PIL import Image
@@ -66,7 +66,7 @@ def veil(h,cam,much,me=None):
     un=dict(dark=[.27,.2,.155],much=float(much*SOFT.get(h['key'],1)),room_a=dict(tex=t),room_b=dict(tex=t),body_a=dict(tex=b),body_b=dict(tex=b),box_a=[*o,*map(float,s)],lit_a=1.,lit_b=0.,box_b=[0.]*4,me=dict(tex='art/octo/octo.png'),me_box=[0.]*4,me_from=[0.,0.],me_flip=0.)
     if me:
         x,y,anim,i,fl=me; fw,fh=OJ['frame']; ax,ay=OJ['anchor']; f=OJ['anims'][anim]['frames']; f=f[i%len(f)]; c=OJ['cols']; un.update(me_box=[float(x-(fw-1-ax if fl else ax)),float(y-ay),float(fw),float(fh)],me_from=[float(f%c*fw),float(f//c*fh)],me_flip=float(fl))
-    G.frame(dict(cam=[float(c) for c in cam],items=[dict(z=0,at=[float(c) for c in cam],size=[480,270],m=dict(shader='res://scripts/indoor.gdshader',add=False,un=un))])); return G.grab()/255.
+    G.frame(dict(cam=[float(c) for c in cam],items=[dict(z=0,at=[float(c) for c in cam],size=[480,270],m=dict(shader='res://planets/scripts/indoor.gdshader',add=False,un=un))])); return G.grab()/255.
 def now(h,cam,k):
     a=np.array(town(cam,False)).astype(float); 
     if k<=0: return Image.fromarray(a.astype(np.uint8))

@@ -1,10 +1,10 @@
-"""打磨用：和 把关/打磨.py 拍的一模一样，只是能把几张图换成还没接进游戏的新图，也能说出每个像素是哪张图画的。cloud_steam 一个文件都不改。
+"""打磨用：和 把关/打磨.py 拍的一模一样，只是能把几张图换成还没接进游戏的新图，也能说出每个像素是哪张图画的。云/planets 一个文件都不改。
   拼(号, 换=None) → (图, 谁, 名)    号 = 镜头.json 里的编号；换(路径, RGBA 数组) → 新数组，或 None = 不画，原样返回 = 不换
   谁 = 每个像素最上面那张图在 名 里的第几个，-1 = 天或没人画
   python 磨_拼.py 层 镇07 …          列出每屏每张图占多少、多花、多亮"""
 import sys, os, json, types; sys.dont_write_bytecode = True
 from pathlib import Path; import numpy as np; from PIL import Image as I
-云 = Path(__file__).resolve().parents[3]; 游 = 云.parent / 'cloud_steam'; 镜 = {q['号']: q for q in json.loads((云 / 'docs/砂岩星球/打磨/镜头.json').read_text())['镜头']}
+云 = Path(__file__).resolve().parents[3]; 游 = 云.parent / '云/planets'; 镜 = {q['号']: q for q in json.loads((云 / 'docs/砂岩星球/打磨/镜头.json').read_text())['镜头']}
 移 = {}      # 换上的图裁完以后左上角挪了多少：{路径结尾: (dx, dy)}
 def 拼(号, 换=None, 章鱼=True, 进屋=False):
     q = 镜[号]; (cx, cy), (fx, fy) = q['镜头'], q['脚']; 旧 = sys.argv, list(sys.path); sys.argv = ['town_map.py', '屏', str(cx), str(cy), '/dev/null', '--newlook'] + ['--进屋'] * 进屋; sys.path.insert(0, str(游 / 'tools'))

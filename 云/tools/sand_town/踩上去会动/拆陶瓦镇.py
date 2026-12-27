@@ -1,4 +1,4 @@
-"""陶瓦镇、赶集路里踩上去会动的：上街的长斜板、靠着的木梯、木桥、竹架、草棚顶、瓜棚、坑上沟上架的板、吊水架的台子。画好的几张里拆掉它们，另外画成零件，由 cloud_steam/scripts/hang.gd 画。
+"""陶瓦镇、赶集路里踩上去会动的：上街的长斜板、靠着的木梯、木桥、竹架、草棚顶、瓜棚、坑上沟上架的板、吊水架的台子。画好的几张里拆掉它们，另外画成零件，由 云/planets/scripts/hang.gd 画。
   "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B 拆陶瓦镇.py      出 art/sand_town/踩上去会动/陶瓦镇/：图.png、件.json、抠好的/
 坐标 = 镇上大图（「槐树下」那块的左上角是 0,0）。land/ 里画土的脚本一个字不改，只借它们认出哪些像素是梯子。土崖、坡重出过以后，这个也要重跑一遍。"""
 import sys; sys.dont_write_bytecode = True
@@ -6,7 +6,7 @@ from pathlib import Path
 H_ = Path(__file__).resolve().parent; sys.path[:0] = [str(H_)]
 from 件具 import *
 sys.path.insert(0, str(H_.parent / 'land')); import 出, 梯和树 as TS, 背崖; YA = 背崖.YA
-RECT = {b['id']: b['at'] for b in json.loads((CLOUD_.parent / 'cloud_steam/data/maps/sand.json').read_text())['blocks']}; 件, 抠, T = [], {}, 图集()
+RECT = {b['id']: b['at'] for b in json.loads((CLOUD_.parent / '云/planets/data/maps/sand.json').read_text())['blocks']}; 件, 抠, T = [], {}, 图集()
 def 图(b, n):
     p = f'逆光/{"槐树下" if b == "sand_huaishu" else "陶瓦镇/" + b}/{n}.png'
     if p not in 抠: 抠[p] = 读(ART_ / p)

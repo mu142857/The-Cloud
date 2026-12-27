@@ -5,7 +5,7 @@
 "跟在": "手边_数哥",
 "条": {
 "layer": "大缸",
-"pic": "res://art/jing/新/壁纸/大缸.png",
+"pic": "res://planets/art/jing/新/壁纸/大缸.png",
 "at": [
 1337,
 286
@@ -25,7 +25,7 @@
 "跟在": "陶槽",
 "条": {
 "layer": "大螺",
-"pic": "res://art/jing/新/壁纸/大螺.png",
+"pic": "res://planets/art/jing/新/壁纸/大螺.png",
 "at": [
 4445,
 -1325
@@ -45,7 +45,7 @@
 "跟在": "后摊_罐子铺",
 "条": {
 "layer": "风塔",
-"pic": "res://art/jing/新/壁纸/风塔.png",
+"pic": "res://planets/art/jing/新/壁纸/风塔.png",
 "at": [
 4585,
 -1664
@@ -65,7 +65,7 @@
 "跟在": "前景_鱼干_动",
 "条": {
 "layer": "藤笼",
-"pic": "res://art/jing/新/壁纸/藤笼_大.png",
+"pic": "res://planets/art/jing/新/壁纸/藤笼_大.png",
 "at": [
 7635,
 8
@@ -160,7 +160,7 @@ false
 "跟在": "前景_鱼干_动",
 "条": {
 "layer": "藤笼",
-"pic": "res://art/jing/新/壁纸/藤笼_动.png",
+"pic": "res://planets/art/jing/新/壁纸/藤笼_动.png",
 "at": [
 7733,
 8

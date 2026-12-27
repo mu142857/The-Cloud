@@ -38,7 +38,7 @@ def 结(宽=1., 高=1., 挪=0., 尾=((2, 4), (3, 7), (2.4, 10)), 她=False):
 if __name__ == '__main__':
     自己 = '她' in sys.argv; F = [Image.fromarray(f()) for f in (她的 if 自己 else 格)]
     if sys.argv[1] == '看':
-        r = Image.open(G / 'cloud_steam/art/newlook/lianggou/沟口_12_前景近.png').convert('RGBA'); o = Image.new('RGB', (1200, 640), (236, 196, 160)); s = Image.new('RGBA', (100, 40), (214, 178, 146, 255)); s.alpha_composite(r.crop((150, 0, 250, 30)), (0, 8)); y = 8 + 7 + 2      # 图里第 200 列，上沿第 7 行，厚 4
+        r = Image.open(G / '云/planets/art/newlook/lianggou/沟口_12_前景近.png').convert('RGBA'); o = Image.new('RGB', (1200, 640), (236, 196, 160)); s = Image.new('RGBA', (100, 40), (214, 178, 146, 255)); s.alpha_composite(r.crop((150, 0, 250, 30)), (0, 8)); y = 8 + 7 + 2      # 图里第 200 列，上沿第 7 行，厚 4
         for i, f in enumerate(F): q = s.copy(); q.alpha_composite(f, (50 - CX, y - CY)); o.paste(q.crop((20, 0, 80, 36)).resize((396, 238), 0).convert('RGB'), (i * 400, 0)); o.paste(q.convert('RGB').resize((200, 80), 0), (i * 220, 260)); o.paste(q.convert('RGB'), (i * 120 + 700, 260)); g = f.resize((W * 12, H * 11), 0); o.paste(g, (i * 380 + 10, 350), g)
         o.save(试 / '结.png'); print([f.getbbox() for f in F])
     if sys.argv[1] == '交':

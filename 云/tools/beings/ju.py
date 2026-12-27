@@ -1,5 +1,5 @@
 """换掉剩下的人形（12-25，octo-anim）：数哥（竹节虫）、驼叔（骆驼）、瞌叔（猫头鹰）、墩子（河狸）。一帧 80×68，脚底 (36,63)，朝右，100 毫秒一格。
-动作名、格数、每格是什么都照 cloud_steam/art/patrol/sand_*/ 里原来那份 json，换图就能用。
+动作名、格数、每格是什么都照 云/planets/art/patrol/sand_*/ 里原来那份 json，换图就能用。
   python3 -B ju.py 看 图.png 名字 [从 到]     排开看
   python3 -B ju.py 出 名字                   查一遍，写到 云/art/sand_town/居民/"""
 import sys, json
@@ -367,7 +367,7 @@ def look(name, out, a=0, b=None, cols=7, sc=3, k=1):
     f, P = WHO4[name][:2]; P = P[a:b]; A = bakes(f, P); o = Image.new('RGB', (cols*80*sc, -(-len(A)//cols)*68*sc), (168, 122, 98))
     for i, q in enumerate(A): z = Image.fromarray(q[k]).resize((80*sc, 68*sc), 0); o.paste(z, (i % cols*80*sc, i//cols*68*sc), z)
     o.save(out)
-PAT_ = os.path.normpath(HERE+'/../../../cloud_steam/art/patrol/'); DST4 = os.path.normpath(HERE+'/../../art/sand_town/居民')
+PAT_ = os.path.normpath(HERE+'/../../../云/planets/art/patrol/'); DST4 = os.path.normpath(HERE+'/../../art/sand_town/居民')
 def check4(name):
     """半透明、碰边、脚底行、飘着的碎块、胳膊伸直斜举"""
     f, P, who, off = WHO4[name]; bad = 0; A = []; EYE.clear()

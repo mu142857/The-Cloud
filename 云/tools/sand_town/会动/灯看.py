@@ -1,7 +1,7 @@
-"""傍晚整屏：灯常亮 / 灯最暗 各一张并排，下面一张是把两张的差放大 6 倍，看有没有直边。用 cloud_steam/tools/lianggou_look.py 的画法（只读），灯换成 会动/灯 里的。
+"""傍晚整屏：灯常亮 / 灯最暗 各一张并排，下面一张是把两张的差放大 6 倍，看有没有直边。用 云/planets/tools/lianggou_look.py 的画法（只读），灯换成 会动/灯 里的。
 python3 -B 灯看.py 临时夹 哪几屏(0-4)"""
 import sys,json; from pathlib import Path; import numpy as np; from PIL import Image
-C=Path(__file__).resolve().parents[4]/'cloud_steam'; O=C.parent/'云/art/sand_town/会动/灯'; T=Path(sys.argv[1])/'lianggou_dusk'; T.mkdir(parents=True,exist_ok=True); sys.path.insert(0,str(C/'tools'))
+C=Path(__file__).resolve().parents[4]/'云/planets'; O=C.parent/'art/sand_town/会动/灯'; T=Path(sys.argv[1])/'lianggou_dusk'; T.mkdir(parents=True,exist_ok=True); sys.path.insert(0,str(C/'tools'))
 屏=[('葱家和姐妹家',2060,960,2300,1160),('姥姥家',1200,1610,1420,1770),('茶棚',1610,1060,1720,1250),('码头',2230,2080,2400,2280),('别人家的窗',2280,1130,2420,1330)]
 import importlib.util; 灯=json.loads((O/'灯.json').read_text())
 def 出(x,y,fx,fy,暗):

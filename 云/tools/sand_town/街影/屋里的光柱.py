@@ -1,6 +1,6 @@
 """屋里的光从画里拿掉，改由 sun_room.gdshader 照天的早晚画。九间光柱、七间地上的光斑。
   python3 -B 云/tools/sand_town/街影/屋里的光柱.py        → 云/art/sand_town/屋里早中晚/无光/<块_栋>.png，照「新室内装好以后」的样子出，看图用
-  python3 -B 云/tools/sand_town/街影/屋里的光柱.py 装     → cloud_steam/art/newlook/shafts/，照游戏里现在那张 室内.png 出。谁换了这十六间的室内，装完图都要跑一遍
+  python3 -B 云/tools/sand_town/街影/屋里的光柱.py 装     → 云/planets/art/newlook/shafts/，照游戏里现在那张 室内.png 出。谁换了这十六间的室内，装完图都要跑一遍
 出来的图：没有光柱、没有光斑的「室内」。A：255 墙，250 东西（光打上去比墙亮），245 窗洞（光柱不盖），240 本来有光斑的格子（着色器从 室内.png 那儿取光斑，挪着画）。
 光柱：原来的画图脚本跑两遍，一遍照旧、一遍不画光，变了的格子才动。光斑：在框里找亮的格子，拿上头的墙翻下来补。"""
 import sys, os, json, types; sys.dont_write_bytecode = True
@@ -8,7 +8,7 @@ from pathlib import Path
 房 = Path(__file__).resolve().parents[1] / '沙漠房子'; os.chdir(房); sys.path[:0] = [str(房)]
 import numpy as np; from PIL import Image
 import 厚, 出细, 屋里走一遍 as 走, 集市_尾 as 尾, 磨_街 as 磨, 细_上街, 细_车马, 细_茶铺
-云 = 房.parents[2]; 出 = 云 / 'art/sand_town/屋里早中晚/无光'; 工程 = 云.parent / 'cloud_steam'; 游 = 工程 / 'art/newlook/areas'; 成 = 云 / 'art/sand_town/沙漠房子/成品'; 里 = 厚.里; ID = 厚.ID
+云 = 房.parents[2]; 出 = 云 / 'art/sand_town/屋里早中晚/无光'; 工程 = 云.parent / '云/planets'; 游 = 工程 / 'art/newlook/areas'; 成 = 云 / 'art/sand_town/沙漠房子/成品'; 里 = 厚.里; ID = 厚.ID
 真光, 真横, 真put, 真出 = 里.光, 尾.横光, 里.put, 里.出里; 关 = False; 落 = []; 东西 = [None]
 def 光(s, p, y1, w, k=.52, dim=1., **q):
     落.append((y1, p[0] + (y1 - p[1]) * k)); 记.append((p, y1, w, k, dim, q)); 留 = list(getattr(s, '束', []))

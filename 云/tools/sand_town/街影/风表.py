@@ -1,4 +1,4 @@
-"""十屏里每样会被风吹的东西：往哪边、隔几秒一阵、和别的差多久。在 cloud_steam 下 python3 -B 风表.py → 打印；云/art/sand_town/风/十屏.txt。改前 = 12-25 这一轮以前的算法，留着比"""
+"""十屏里每样会被风吹的东西：往哪边、隔几秒一阵、和别的差多久。在 云/planets 下 python3 -B 风表.py → 打印；云/art/sand_town/风/十屏.txt。改前 = 12-25 这一轮以前的算法，留着比"""
 import sys, json, math, glob; from pathlib import Path; import numpy as np; sys.path.insert(0, str(Path(__file__).parent)); import 风
 块 = {b['id']: b['at'] for b in json.loads(Path('data/maps/sand.json').read_text())['blocks']}; J = json.loads(Path('data/maps/sand_jing.json').read_text()); 书 = json.loads(Path('data/sun/taowa.json').read_text()); 规 = json.loads(Path('data/touch.json').read_text())
 屏 = [('面铺门口', 60, 170), ('染布架子', 1000, -170), ('鸽子房和竹架', 1210, 130), ('龙窑大烟囱', 2360, -170), ('土坑边', 3330, 190), ('赶集路，漫天沙', 4640, 170), ('牌坊', 5900, 170), ('糖铺和头一顶帐篷', 6440, 130), ('布庄大篷', 7190, 100), ('鼓楼东边', 8160, 80)]
@@ -50,4 +50,4 @@ if __name__ == '__main__':
             if 类 in ('烟', '贴地的沙', '草籽'): r[0] = '往右，一直一个快慢，没有阵'
             早 = np.concatenate([线(类, q[2], q[3], True, 1.) for q in Q]); 昼 = np.concatenate([线(类, q[2], q[3], True, 0.) for q in Q]); 早句 = f"早上 {说(早)}，最大一下是白天的 {100 * np.abs(早).max() / np.abs(昼).max():.0f}%"
             出.append(f"  {类}{'（' + 名们[:60] + '）' if 名们 else ''} {len(Q)} 件\n      改前 {r[0]}\n      改后 {r[1]}\n      {早句}")
-    文 = '\n'.join(出); print(文); Path('../云/art/sand_town/风/十屏.txt').write_text('一阵风 = 从左往右，每秒走 95 像素。早上每一阵只有平常的 45%，中午、下午、傍晚、起沙那段一样大。大的一阵平均 13 秒一回，中间夹一小阵。\n' + 文 + '\n')
+    文 = '\n'.join(出); print(文); Path('../art/sand_town/风/十屏.txt').write_text('一阵风 = 从左往右，每秒走 95 像素。早上每一阵只有平常的 45%，中午、下午、傍晚、起沙那段一样大。大的一阵平均 13 秒一回，中间夹一小阵。\n' + 文 + '\n')

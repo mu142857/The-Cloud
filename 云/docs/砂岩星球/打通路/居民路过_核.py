@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """她一局里从每位居民跟前走过几回。给共用笔记夹 交活_光站着的居民 用。假人、走法全用 四十到九十_核.py 的三种人（往东、专门偷、钻洞），90 分钟。
-人站在哪、哪段在、带什么 if / unless，照 cloud_steam/data/world.json。走过 = 路线从他左右 80 像素、上下 40 像素以内过一次；在屋里的，要她正好停在那一家才算。
+人站在哪、哪段在、带什么 if / unless，照 云/planets/data/world.json。走过 = 路线从他左右 80 像素、上下 40 像素以内过一次；在屋里的，要她正好停在那一家才算。
 只读。python3 -B 居民路过_核.py"""
 import contextlib, io, json, sys, collections
 A = sys.argv[:]; sys.argv = [A[0], "--收", "--挪"]

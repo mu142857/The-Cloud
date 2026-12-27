@@ -4,8 +4,8 @@ python3 -B -W ignore 屋顶窗口.py      出 待审/屋顶窗口/areas/<块>/ho
 原_*.png 是没画以前的，重跑都从它起；谁重画了那栋的底，先删掉那家的 原_*.png。时段/ 里是中午放下来的帘子"""
 import json; from pathlib import Path; import numpy as np; from PIL import Image
 from 屋顶过日子 import 纸,色,草,木,陶,泥
-HH=Path(__file__).resolve().parent; G=HH.parents[3]/'cloud_steam/art/newlook/areas'; OUT=HH.parents[2]/'art/sand_town/沙漠房子/待审/屋顶窗口'
-门={'/'.join(k.split('/')):[d['hole'] for d in v['doors']] for k,v in json.loads((HH.parents[3]/'cloud_steam/data/doors.json').read_text())['houses'].items()}
+HH=Path(__file__).resolve().parent; G=HH.parents[3]/'云/planets/art/newlook/areas'; OUT=HH.parents[2]/'art/sand_town/沙漠房子/待审/屋顶窗口'
+门={'/'.join(k.split('/')):[d['hole'] for d in v['doors']] for k,v in json.loads((HH.parents[3]/'云/planets/data/doors.json').read_text())['houses'].items()}
 木=色(.445,.060,44); 草=色(.63,.082,66); 泥=色(.485,.062,42)      # 比 屋顶过日子 里的暖一点，不然在粉墙边上发灰发绿
 影=lambda s,m,x,y:s.挪(m,x,y)&~m
 class 屋:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """掏窝、敲罐子、湿菜三件的秒数。给 ../后半段.md 和共用笔记夹里的 交活_后半段抠细 用。只读，几秒跑完：python3 -B 后半段抠细_核.py
-没进游戏跑过。人的反应、手按多久是估的，别的数从 cloud_steam 现在的数据里读。走路 150 像素一秒，再慢两成。"""
+没进游戏跑过。人的反应、手按多久是估的，别的数从 云/planets 现在的数据里读。走路 150 像素一秒，再慢两成。"""
 import json, random, sys
 from pathlib import Path
 from PIL import Image

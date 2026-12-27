@@ -1,1 +1,1 @@
-{"layer": "接头_石台底", "pic": "res://art/jing/新/接头/石台底.png", "at": [1100, 1902], "size": [136, 51], "over": ["cliff", 5], "look": "new"}
+{"layer": "接头_石台底", "pic": "res://planets/art/jing/新/接头/石台底.png", "at": [1100, 1902], "size": [136, 51], "over": ["cliff", 5], "look": "new"}

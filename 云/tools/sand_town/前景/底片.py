@@ -13,12 +13,12 @@ sys.argv_ = sys.argv; ARG = sys.argv[1:]
 def walk_(k, mode):                                      # 走路的第 k 格，按定稿的光
     global _S
     import 定稿 as D
-    o = json.loads((TT.parents[2] / 'cloud_steam/art/octo/octo.json').read_text()); n = 0 if k > 400 else o['anims']['run']['frames'][k % 6]; t = _sheet(); w = t.width // 96
+    o = json.loads((TT.parents[2] / '云/planets/art/octo/octo.json').read_text()); n = 0 if k > 400 else o['anims']['run']['frames'][k % 6]; t = _sheet(); w = t.width // 96
     a = np.array(t.crop((n % w * 96, n // w * 80, n % w * 96 + 96, n // w * 80 + 80))); D.OCT = lambda: a
     return D.octo_lit() if mode == '露天' else D.relight(a, lambda L: np.where(L > .8, L * .9, L * .74), (.012, .002), .98)
 _c = {}
 def _sheet():
-    if 's' not in _c: _c['s'] = Image.open(TT.parents[2] / 'cloud_steam/art/octo/octo.png').convert('RGBA')
+    if 's' not in _c: _c['s'] = Image.open(TT.parents[2] / '云/planets/art/octo/octo.png').convert('RGBA')
     return _c['s']
 def one(job):
     n, i, px, walk = job; walk = True; (x0, x1), key, ft, y = SC[n]; y = float(np.interp(px, *zip(*y))) if isinstance(y, list) else y; sys.argv = ['x', '--没有前景']; sys.path[:0] = [str(TT / d) for d in ('把关', '定调一屏', '小东西')]; k = i // 2 if n in STEP else i

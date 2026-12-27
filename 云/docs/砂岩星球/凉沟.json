@@ -4,14 +4,14 @@
   "坐标是凉沟自己的，左上角 (0,0)，整间 3600×3153，这一批只搭中间一条沟和左边两条道。换算写在 joins.at 里。",
   "每个点、每件东西、每个人都写了它在哪一块（block）。paths 已经按块切好，同一批里跨上下块的写在 bridges，不要再切。通暗渠、通集市的三条写在 joins.bridges，接的那天再用。",
   "locks：两处堵住的路，closed 和 open 两种样子都写了。opened_by 是站在哪个点、做什么。",
-  "views：已经是 cloud_steam/data/maps/sand.json 的坐标，整条照抄进它的 views。rect 是人在哪算这一片，frame 是镜头不能出去的框。最后一条是暗渠的，暗渠搬上来以后要用。集市那一片的 rect 上边写 -145，正好接在菜筐这条底下。",
+  "views：已经是 云/planets/data/maps/sand.json 的坐标，整条照抄进它的 views。rect 是人在哪算这一片，frame 是镜头不能出去的框。最后一条是暗渠的，暗渠搬上来以后要用。集市那一片的 rect 上边写 -145，正好接在菜筐这条底下。",
   "actions：站在 at 按 Q，设 flag。抄进那一块 walk.json 的 actions。",
   "veils：人在 inside 那几条路上时，rect 里全黑；一出来就掀开。只有一处，钻出来看见绿的那一下全靠它。",
   "路边的悬空处默认有看不见的墙，不会走着走着掉下去。open_ends 是特意留的，走出去会落在下面，最多落 472 像素，不会受伤。",
   "四间屋、茶棚都是沙漠民居，见设计稿第 3 节。能走的平顶写在 paths 里（葱家顶、姐妹顶、姥姥家顶）。",
   "stones：只是画的大石头，没有碰撞，走路不用管。left、right 是两条边线，从上往下。",
   "water：只有左边一半有水，往左流。右边从沟底到瀑布全是干的，从前水往右流，掉下去就是集市那条干河。",
-  "player 是 cloud_steam/scripts/player.gd 里量来的数，跳跃按它一帧一帧算过，见 凉沟检查.py。"
+  "player 是 云/planets/scripts/player.gd 里量来的数，跳跃按它一帧一帧算过，见 凉沟检查.py。"
  ],
  "area": "凉沟",
  "ring": "",

@@ -6,7 +6,7 @@ sys.path[:0] = [str(T / '赶集路整段'), str(T / '沙漠房子')]
 import importlib.util, tempfile, numpy as np; from PIL import Image
 _s = importlib.util.spec_from_file_location('街画', T / '集市街上/画.py'); 街画 = importlib.util.module_from_spec(_s); _s.loader.exec_module(街画); 街画.街 = lambda x: 0 * np.asarray(x, float) + 200; 街画.OUT = Path(tempfile.mkdtemp())
 import 集市_一屏 as 甲; from 集市_一屏 import 幅, 大布, 图, 歪罐, 棚柱, 草顶, 厚, shift
-W, HH = 944, 152; 日 = (722, 84); 甲.日 = 日; 天夹 = 云.parent / 'cloud_steam/art/jing/天'; OUT = 云 / 'art/steal/新'; D = dict
+W, HH = 944, 152; 日 = (722, 84); 甲.日 = 日; 天夹 = 云.parent / '云/planets/art/jing/天'; OUT = 云 / 'art/steal/新'; D = dict
 def 张(seed, base=.42): return 厚(0, 0, W, HH + 20, seed, base, .06, 26, 300)
 def 贴(底, a, x=0, y=0): 底.alpha_composite(Image.fromarray(np.asarray(a).astype(np.uint8)), (max(x, 0), max(y, 0)), (max(-x, 0), max(-y, 0)))
 def 天(晚):

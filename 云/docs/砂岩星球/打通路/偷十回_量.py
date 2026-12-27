@@ -3,7 +3,7 @@
 动法是 sand-police 的 偷窃难度_量.py 抄来的（它照 scripts/steal_game.gd 抄），这儿多了几个能改的数，改法写在最底下的 改。给 ../偷十回.md 用。"""
 import json,math,random,sys,time,numpy as np
 from pathlib import Path
-STEAM=Path(__file__).resolve().parents[4]/'cloud_steam'
+STEAM=Path(__file__).resolve().parents[4]/'云/planets'
 A=(92,84,388,264); DV=[(312,84,317,173),(104,153,168,158)]; SP=[(196,198),(262,134),(200,102),(356,102),(330,220),(130,140)]
 RR=dict(shard=7.5,jar=6.5,clay_bowl=7.25,salt=6.,cloth=7.75,greens=7.,melon_strip=8.,button=6.); WT=dict(shard=2,jar=3,clay_bowl=2,salt=1,cloth=1,greens=1,melon_strip=1,button=1)
 BAG=dict(jar_seller=['shard','jar','clay_bowl','salt','shard','jar'],cloth_seller=['shard','cloth']+['shard']*4,greens_seller=['shard','greens','melon_strip','shard','greens','shard'])
@@ -140,7 +140,7 @@ ORD={'blind':'近','plain':'乱','stare':'远'}; FIRST={'blind':'近','plain':'�
  '菜':('greens_seller',[('头一回',dict(time=T3((50,50,50)),order=FIRST)),('第三回',dict(time=T3((34,28,22)),order=ORD)),('第十回',dict(time=T3((28,23,18)),order=ORD))]),
  '布':('cloth_seller',[('头一回',dict(bag=CB,order=FIRST)),('第三回',dict(time=T3((42,34,26)),bag=CB2,hand=(7,5,3),order=ORD)),('第十回',dict(time=T3((36,29,22)),bag=CB2,hand=(4,5,4),order=ORD))])}
 def 游戏():
-    """cloud_steam/data/pickings.json 里现在真有的三档，连摆在哪、灯多近不开包一起读"""
+    """云/planets/data/pickings.json 里现在真有的三档，连摆在哪、灯多近不开包一起读"""
     G=json.load(open(STEAM/'data/pickings.json')); out={}
     for z,(w,L) in 改.items():
         q=[]

@@ -94,7 +94,7 @@ if __name__=='__main__':
         for i,f in enumerate(r): W[j*S:j*S+S,i*S:i*S+S]=f
     Image.fromarray(W).save(O/'后门.png')
     (O/'后门.json').write_text(json.dumps(dict(_comment='云/tools/sand_town/门/水窖后门.py 出的。cell 每格多大，anchor 门槛正中在格里哪儿；in 里头那面、out 外头那面：y 第几行，bar 抽闩几格，push 推开几格（帧号）；shift 门槛比路口的点偏多少',cell=[S,S],anchor=[中,脚],**{'in':dict(y=0,shut=0,bar=[1,2,3,4],push=[5,6,7,8],shift=[2,0]),'out':dict(y=S,shut=0,push=[1,2,3,4],shift=[-20,0])}),ensure_ascii=False,indent=1)+'\n')
-    A=R/'cloud_steam/art/newlook/areas'; V=Image.new('RGB',(9*204,2*230+4),(20,14,12))
+    A=R/'云/planets/art/newlook/areas'; V=Image.new('RGB',(9*204,2*230+4),(20,14,12))
     for j,(b,x,y,bg) in enumerate((('sand_ji_x2',744,774,(90,50,36)),('sand_qu_x1',990,430,(36,20,18)))):
         for i,f in enumerate((行1,行2)[j]):
             m=Image.open(A/b/'main.png').convert('RGBA').crop((x-34,y-56,x+34,y+20)); g=Image.new('RGBA',m.size,(*bg,255)); g.alpha_composite(m); g.alpha_composite(Image.fromarray(f),(34-中,56-脚)); V.paste(g.convert('RGB').resize((204,228),0),(i*204,j*232))

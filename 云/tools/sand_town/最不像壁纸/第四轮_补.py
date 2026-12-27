@@ -9,7 +9,7 @@ from 第四轮 import 车木, 树皮, 硬
 格 = [-3, -2, -1, 0, 1, 2, 3]
 def 存横排(出, 名, 帧):
     m = np.any([q[..., 3] > 0 for q in 帧], 0); ys, xs = np.where(m); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1; Image.fromarray(np.concatenate([q[y0:y1, x0:x1] for q in 帧], 1)).save(出 / f'{名}.png'); return int(x0), int(y0), int(x1 - x0), int(y1 - y0)
-def 条(名, at, size, over, **k): return {'layer': 名, 'pic': f'res://art/jing/新/壁纸/{名}.png', 'at': at, 'size': size, 'over': over, 'look': 'new', **k}
+def 条(名, at, size, over, **k): return {'layer': 名, 'pic': f'res://planets/art/jing/新/壁纸/{名}.png', 'at': at, 'size': size, 'over': over, 'look': 'new', **k}
 # ---------------------------------------------------------------- 草垛车
 干草 = 料('干草', .046, .080, 54, 80, .27, .82); 草缝 = 料('草缝', .042, .060, 48, 62, .20, .38)
 宽, 高, 车在 = 236, 208, [5402, 205]
@@ -110,7 +110,7 @@ def 老树(出):
     for k, q in enumerate(静): x, y, w, h = 存横排(出, f'老树_{团们[k][0]}', [晃(q, k, g) for g in 格]); 件.append(条(f'老树_{团们[k][0]}', [at[0] + x, at[1] + y], [w, h], ['cliff', 1], cells=7, wind=团们[k][6]))
     return 件
 # ---------------------------------------------------------------- 渠下03 的小灯龛灭掉
-CS = 这.parents[4] / 'cloud_steam'
+CS = 这.parents[4] / '云/planets'
 def 灯龛(出):
     """坑.png 在这儿挖空，露出底下大图里亮着的灯龛。盖一块：四周接着坑壁的石头，中间一个黑洞，洞顶和上头的石头熏黑。水里那盏灯的几道碎光一起去掉"""
     坑图 = np.array(Image.open(CS / 'art/jing/新/渠/坑.png').convert('RGBA')); x0, y0, w, h = 208, 172, 44, 54; o = 坑图[y0:y0 + h, x0:x0 + w].copy(); 空 = o[..., 3] == 0; 旁 = 坑图[y0:y0 + h, x0 + 34:x0 + 34 + w]; Y, X = np.mgrid[0:h, 0:w]

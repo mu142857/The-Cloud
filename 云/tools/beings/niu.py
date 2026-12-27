@@ -135,16 +135,16 @@ def check(C):
     print(len(C), '格，毛病', bad); return bad
 def out2():
     """赶集路拴着的那头：只有站着的 32 格，动作和 sand_niu 一样，另起一个名字"""
-    import json; coat(1); J = json.load(open(HERE+'/../../../cloud_steam/art/patrol/sand_niu/sand_niu.json')); d = tou.DST3+'/sand_niu_duanjiao'; os.makedirs(d, exist_ok=True); C = cells('站'); assert not check(C) and len(C) == J['count']; c = J['cols']
+    import json; coat(1); J = json.load(open(HERE+'/../../../云/planets/art/patrol/sand_niu/sand_niu.json')); d = tou.DST3+'/sand_niu_duanjiao'; os.makedirs(d, exist_ok=True); C = cells('站'); assert not check(C) and len(C) == J['count']; c = J['cols']
     for k, q in ((1, ''), (0, '_素')): o = Image.new('RGBA', (c*100, -(-len(C)//c)*68)); [o.paste(Image.fromarray(z[k]), (i % c*100, i//c*68)) for i, z in enumerate(C)]; o.save(f'{d}/sand_niu_duanjiao{q}.png')
     J.pop('tops', None); J.update(_comment='tools/beings/niu.py 出断角', sheet='sand_niu_duanjiao.png', note='断角：赶集路拴着的牛，不抓人'); json.dump(J, open(f'{d}/sand_niu_duanjiao.json', 'w'), ensure_ascii=False, indent=1); print('断角', len(C))
 def out():
     """站着的 32 格照旧的次序和动作名；门后的 16 格 + 走 12 格，次序和 stable_door.json 一样"""
-    import json, shutil; G = HERE+'/../../../cloud_steam/art/patrol/sand_niu/sand_niu.json'; J = json.load(open(G)); d = tou.DST3+'/sand_niu'; os.makedirs(d, exist_ok=True); C = cells('站'); assert not check(C) and len(C) == J['count']; E = cells('卧')+cells('走'); assert not check(E)
+    import json, shutil; G = HERE+'/../../../云/planets/art/patrol/sand_niu/sand_niu.json'; J = json.load(open(G)); d = tou.DST3+'/sand_niu'; os.makedirs(d, exist_ok=True); C = cells('站'); assert not check(C) and len(C) == J['count']; E = cells('卧')+cells('走'); assert not check(E)
     def sheet(C, k, c, f): o = Image.new('RGBA', (c*100, -(-len(C)//c)*68)); [o.paste(Image.fromarray(q[k]), (i % c*100, i//c*68)) for i, q in enumerate(C)]; o.save(f)
     for k, q in ((1, ''), (0, '_素')): sheet(C, k, J['cols'], f'{d}/sand_niu{q}.png'); sheet(E, k, 8, f'{d}/门后的牛{q}.png')
     # 门后那张大图：每一格的位置照旧，只把牛换掉，门缝里的毛和甩出来的尾巴染成这头牛的
-    N_ = HERE+'/../../../cloud_steam/art/newlook/stable_door'; c = json.load(open(N_+'.json'))['cells']; z = np.array(Image.open(N_+'.png').convert('RGBA'))
+    N_ = HERE+'/../../../云/planets/art/newlook/stable_door'; c = json.load(open(N_+'.json'))['cells']; z = np.array(Image.open(N_+'.png').convert('RGBA'))
     for q, (x, y, w, h) in zip(E, c['cow']+c['walk']): z[y:y+h, x:x+w] = q[1]
     MAP = {(48, 36, 33): NIU[0], (74, 56, 48): NIU[1], (98, 77, 66): NIU[2], (122, 100, 86): NIU[3], (150, 128, 110): NIU[4], (40, 28, 27): DUS[0]}
     for x, y, w, h in c['town']+c['tail']:

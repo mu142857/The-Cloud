@@ -1,5 +1,5 @@
 """把主角和居民放进屋里，照 sun_body.gdshader、hero_sun.gdshader 屋里那一支上色，看跟墙搭不搭。不出成品，只看图。
-在 cloud_steam 下 import：拼(屋名, 段, [(谁, x, 脚底y, 朝向, 动作)…], 新) → RGB 数组。谁 = "主角" 或 art/patrol 里的名字，x、y 是屋子自己图里的坐标。新 = False 是没有光柱照人的老样子"""
+在 云/planets 下 import：拼(屋名, 段, [(谁, x, 脚底y, 朝向, 动作)…], 新) → RGB 数组。谁 = "主角" 或 art/patrol 里的名字，x、y 是屋子自己图里的坐标。新 = False 是没有光柱照人的老样子"""
 import sys, json, math; from pathlib import Path; sys.dont_write_bytecode = True
 _在这 = Path(__file__).resolve().parent; sys.path[:0] = [str(_在这), str(_在这.parents[2] / 'art/sand_town/主角/_design')]
 import numpy as np; from PIL import Image

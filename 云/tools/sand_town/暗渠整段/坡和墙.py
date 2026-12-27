@@ -2,10 +2,10 @@
 坡和墙画在土断面上（叠在 渠底土 上面、近岸 下面）；后门画在洞壁上。坐标是暗渠的（镇坐标减 (640,-1960)）。
   python3 -B 坡和墙.py        写 art/sand_town/暗渠整段/待审/坡和墙/。护墙画在 护墙.py 里，跑这个会自动叫它"""
 from 拱和棚 import *
-OUT = CL / '云/art/sand_town/暗渠整段/待审/坡和墙'; G_ = CL / 'cloud_steam/art/jing/新/渠'
+OUT = CL / '云/art/sand_town/暗渠整段/待审/坡和墙'; G_ = CL / '云/planets/art/jing/新/渠'
 def 土底(i, x0, w):
     """主层加上盖在它上面的渠底土。回 (图, 哪里是土)"""
-    d = CL / f'cloud_steam/art/newlook/areas/sand_qu_x{i}'; im = Image.open(d / 'main.png').convert('RGBA'); J = json.loads((CL / 'cloud_steam/data/maps/sand_jing.json').read_text())['wide']; q = next(q for q in J if q['pic'].endswith(f'渠底土_x{i}.png')); t = Image.open(G_ / f'渠底土_x{i}.png').convert('RGBA'); k = (i - 1) * 1200
+    d = CL / f'云/planets/art/newlook/areas/sand_qu_x{i}'; im = Image.open(d / 'main.png').convert('RGBA'); J = json.loads((CL / '云/planets/data/maps/sand_jing.json').read_text())['wide']; q = next(q for q in J if q['pic'].endswith(f'渠底土_x{i}.png')); t = Image.open(G_ / f'渠底土_x{i}.png').convert('RGBA'); k = (i - 1) * 1200
     全 = Image.new('RGBA', (1200, 560)); 全.alpha_composite(im); 全.alpha_composite(t, (q['at'][0] - 640 - k, q['at'][1] + 1400)); a = np.array(全)[:, x0 - k:x0 - k + w]; return a, a[..., 3] > 0
 年 = [('红', .330, .062, 34), ('米', .362, .044, 40), ('黑', .272, .024, 30), ('赭', .308, .052, 38)]      # 四年四层，从上往下
 def 色(B, m, l, C, h):

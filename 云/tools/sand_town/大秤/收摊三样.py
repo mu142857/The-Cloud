@@ -1,11 +1,11 @@
 """傍晚收摊四张小图（sand-things，做法见 docs/砂岩星球/做法_收摊三样.md）：桌上倒扣两张凳子、大缸小缸各盖一顶草盖、坯收成一垛盖草席。
-  python3 -B 收摊三样.py 画        → cloud_steam/art/newlook/areas/<块>/props/*_收.png，在原来那张上头改的，底边对齐
+  python3 -B 收摊三样.py 画        → 云/planets/art/newlook/areas/<块>/props/*_收.png，在原来那张上头改的，底边对齐
   python3 -B 收摊三样.py 拍 夹 时段  → 夹/收_街_时段.png、收_晒_时段.png，要拍的数在内存里加，不动 sand_new.json"""
 import sys, json, random, runpy, subprocess
 from pathlib import Path
 import numpy as np
 from PIL import Image
-T = Path(__file__).resolve().parents[5] / 'cloud_steam/tools' if (Path(__file__).resolve().parents[5] / 'cloud_steam').exists() else Path(__file__).resolve().parents[4] / 'cloud_steam/tools'
+T = Path(__file__).resolve().parents[5] / '云/planets/tools' if (Path(__file__).resolve().parents[5] / '云/planets').exists() else Path(__file__).resolve().parents[4] / '云/planets/tools'
 件 = T.parent / 'art/newlook/areas'; 街, 晒 = 件 / 'sand_huaishu/props', 件 / 'sand_shaichang/props'
 光, 草亮, 草, 草暗, 草深 = (255, 236, 200), (206, 164, 108), (166, 122, 76), (128, 88, 56), (92, 58, 42)
 盖光 = (210, 168, 112)      # 缸上草盖的亮边：傍晚那屏里不许比主角还亮

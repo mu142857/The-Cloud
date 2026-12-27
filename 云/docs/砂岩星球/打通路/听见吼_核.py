@@ -5,7 +5,7 @@ import json, math
 from pathlib import Path
 from 路 import N, E, SHUT
 import heapq
-B = json.loads((Path(__file__).resolve().parents[4] / "cloud_steam/data/ears.json").read_text())["breath"]; LOOP = B["suck"] + B["stop"] + B["blow"]; ON = B["blow"]
+B = json.loads((Path(__file__).resolve().parents[4] / "云/planets/data/ears.json").read_text())["breath"]; LOOP = B["suck"] + B["stop"] + B["blow"]; ON = B["blow"]
 WELL, LOUD, SOFT, FAR = (7490, 1192), -18, -34, 700                 # 井底，井底多响，最远多响，多远以外没有
 HAVE = {"goods_stairs", "rope_ladder", "old_tunnel", "gj_drone_down", "ji_scale_gone", "hatch", "goods_lift", "ji_cellar_open"}
 def way(s, t):

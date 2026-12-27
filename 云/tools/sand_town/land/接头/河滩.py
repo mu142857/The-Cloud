@@ -50,7 +50,7 @@ def 冲沟(x0, y0, y1, 弯, 粗, k):
 灌木(p, 8186, 905, 11, 8); 单二.append(p.存(二, '坡六', ('cliff', 1)))
 # 裂口：口子是连着的，边上的土往里塌
 p = 纸(8198, 946, 46, 72); Y = p.Y; 中 = np.interp(Y, [949, 954, 960, 966, 972, 979, 986, 994, 1001], [8224.5, 8221, 8219.5, 8220.5, 8221.5, 8222.5, 8218.5, 8217, 8213]) + 1.4 * (p.噪(9, 4, 181) - .5); 宽 = np.interp(Y, [949, 953, 962, 974, 984, 1001], [2.3, 1.5, .8, 1.5, 1.4, .9]) + .8 * (p.噪(99, 3, 182) - .5); d = p.X - 中; 里 = (np.abs(d) < 宽) & (Y >= 950) & (Y < 1003)
-光图 = np.array(Image.open(Path(__file__).resolve().parents[5] / 'cloud_steam/art/jing/新/渠/窖光.png').convert('RGBA')).astype(int); 底 = np.zeros(p.X.shape + (4,), int)      # 旧裂口的近黑块：照位置盖成两边土的颜色
+光图 = np.array(Image.open(Path(__file__).resolve().parents[5] / '云/planets/art/jing/新/渠/窖光.png').convert('RGBA')).astype(int); 底 = np.zeros(p.X.shape + (4,), int)      # 旧裂口的近黑块：照位置盖成两边土的颜色
 for j in range(p.X.shape[0]):
     for i in range(p.X.shape[1]):
         yy, xx = int(p.Y[j, i]) - 950, int(p.X[j, i]) - 8141

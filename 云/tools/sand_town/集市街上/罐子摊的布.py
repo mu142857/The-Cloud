@@ -4,7 +4,7 @@ python3 -B 罐子摊的布.py  → art/sand_town/集市街上/罐子摊的布/
 摊_卖罐子的_货.png  100×102，架子顶上那块黑底打开，剩一溜高高低低的后挡板；罐子一格没动
 棚布卷.png          六格 124×28，左上角 镇坐标 (6874, 189)。第 0 格是平时；1～5 格是松手以后，从西往东一道一道松开，跟 帘子.搭 的 22 格一步对着"""
 import math, os, sys; from pathlib import Path; import numpy as np; from PIL import Image
-云 = Path(__file__).resolve().parents[3]; 件 = 云 / 'art/sand_town/沙漠房子/成品/集市'; 出 = 云 / 'art/sand_town/集市街上/罐子摊的布'; 出.mkdir(parents=True, exist_ok=True); os.chdir(云.parent / 'cloud_steam')
+云 = Path(__file__).resolve().parents[3]; 件 = 云 / 'art/sand_town/沙漠房子/成品/集市'; 出 = 云 / 'art/sand_town/集市街上/罐子摊的布'; 出.mkdir(parents=True, exist_ok=True); os.chdir(云.parent / '云/planets')
 sys.path.insert(0, str(云 / 'tools/sand_town/每样东西谁要')); import 帘子 as 帘
 开 = lambda n: np.array(Image.open(件 / f'{n}.png').convert('RGBA')); 存 = lambda a, n: Image.fromarray(np.where(a[..., 3:] > 0, a, 0).astype(np.uint8)).save(出 / f'{n}.png', optimize=True)
 黄 = [(248, 224, 167), (238, 200, 126), (223, 172, 91), (202, 143, 65), (172, 112, 48), (135, 80, 38)]; 灰 = [(239, 225, 201), (218, 199, 174), (196, 172, 149), (169, 140, 121), (134, 103, 90), (91, 64, 59)]

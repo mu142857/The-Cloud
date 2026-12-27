@@ -1,7 +1,7 @@
 """包里的三个小图标：盖过章的陶片、蓝色石头、通勤卡。一格一格手写，底边贴着图的下沿，和 art/items/ 里别的一样。
 python3 -B 三个图标.py 出图的文件夹"""
 import sys; from pathlib import Path; from PIL import Image
-出=Path(sys.argv[1]); 出.mkdir(parents=True,exist_ok=True); 陶=Path(__file__).resolve().parents[4]/'cloud_steam/art/items/shard.png'
+出=Path(sys.argv[1]); 出.mkdir(parents=True,exist_ok=True); 陶=Path(__file__).resolve().parents[4]/'云/planets/art/items/shard.png'
 def 画(名,行,色):
     行=行.strip('\n').split('\n'); w=max(map(len,行)); im=Image.new('RGBA',(w,len(行)))
     for y,l in enumerate(行):

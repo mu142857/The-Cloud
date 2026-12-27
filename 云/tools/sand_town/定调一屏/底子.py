@@ -286,7 +286,7 @@ def par(fs,n=4):
     """几层一起画。"""
     from multiprocessing import get_context
     with get_context('fork').Pool(n) as p: r=[p.apply_async(f) for f in fs]; return [x.get() for x in r]
-STEAM=ROOT.parent/'cloud_steam/art/areas/sand_zhenxi'
+STEAM=ROOT.parent/'云/planets/art/areas/sand_zhenxi'
 def platform(jars=True,flags=True):
     """装车台、牛车、旗子和台上的货，拼成一张。左上角 = 世界 (680,280)。"""
     f=lambda n: np.array(Image.open(STEAM/n).convert('RGBA'))

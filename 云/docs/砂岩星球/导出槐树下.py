@@ -20,7 +20,7 @@ def build():
     ROOM=[r['id'] for r in rooms]
     return {
      "_说明":["「槐树下」晌午，1440×540。坐标都是这一块里的像素，左上角 (0,0)；在整张世界图里要加 (1960,460)。人和东西的 y 都是脚底。",
-      "size / spawn / nodes / paths / open_ends / wall_h 和 cloud_steam 的 walk.json 同一个写法，可以直接拷。其他键是给摆东西用的。",
+      "size / spawn / nodes / paths / open_ends / wall_h 和 云/planets 的 walk.json 同一个写法，可以直接拷。其他键是给摆东西用的。",
       "纯正面，没有侧墙。layers 里 cliff、upper、lower、main 的 speed 都是 [1,1]：下街、上街、台阶是同一个地方，必须一起动。",
       "main 层只放脚下的土、能变的东西。房子、崖面、台阶、树、竹架的柱子都放 cliff / upper / lower，不然变身会把整栋房子当成一件东西，学不了。",
       "rooms：走进门以后才算数的地板、梯子、东西、人；在外面走街时它们不存在。按 rooms 的 rect 把前墙淡掉。下泥窖的梯子只在拉坯铺屋里。",

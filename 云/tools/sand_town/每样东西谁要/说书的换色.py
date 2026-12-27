@@ -1,6 +1,6 @@
 """说书的卖关子：绿变橙、橙变回绿，都从头往尾巴一段一段过去，各七格。照工程里那张图往后加格子，原来的 14 格一个像素不动，只改 suspense 用哪些格。
 原来是整个人两格就换完，像图坏了；喝茶瞟人那几格还绿、黄、橙来回跳，也一起改成绿的。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/每样东西谁要/说书的换色.py 出到哪个文件夹"""
+在 云/planets 下：python3 -B ../tools/sand_town/每样东西谁要/说书的换色.py 出到哪个文件夹"""
 import json, math, sys
 from pathlib import Path
 from PIL import Image

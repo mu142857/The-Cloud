@@ -2,7 +2,7 @@
 只动石头下沿以下那个方框；石头、梯子、水、旁边的藤一格不碰。结果是两块主层的新图：沟/sand_lg_yao_main.png、沟/sand_lg_di_main.png。"""
 import sys; from pathlib import Path; sys.dont_write_bytecode = True
 import numpy as np; from PIL import Image; from scipy import ndimage as N
-根 = Path(__file__).resolve().parents[4]; 游 = 根 / 'cloud_steam/art/newlook/areas'; 出 = 根 / '云/art/sand_town/主次再看/沟'
+根 = Path(__file__).resolve().parents[4]; 游 = 根 / '云/planets/art/newlook/areas'; 出 = 根 / '云/art/sand_town/主次再看/沟'
 #      (方框左、右, 从哪行起往上收, 藤尖最低到哪行, 收几格)，沟里的坐标。上头那一截不动，接的那行正好在一大片叶子中间
 丛 = [(1215, 1306, 2070, 2152, 34), (1166, 1238, 1928, 1976, 20)]
 def 收(a, x0, x1, y0, y1, k):

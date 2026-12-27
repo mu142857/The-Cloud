@@ -13,7 +13,7 @@ def 键(t, L):                                            # [(秒, 值), …] �
 def 底片(时段='afternoon', 镜=镜, 散=False):
     """→ 没有牌坊的那一屏、哪些格子是人。人照新站位：排队的到水铺梯子为止，过秤的只有一个，站在西腿外头。散：大秤一响，过秤的退开了。
     人挡在大秤前头；地上的石堆、灰桶在大秤后头。"""
-    m = json.loads((STEAM / 'data/maps/sand.json').read_text()); j = json.loads((STEAM / m['scenery'][6:]).read_text()); c = json.loads((STEAM / m['crowd'][0][6:]).read_text()); t = Path(tempfile.mkdtemp()); o = []
+    m = json.loads((STEAM / 'data/maps/sand.json').read_text()); j = json.loads((STEAM / m['scenery'].removeprefix('res://planets/')).read_text()); c = json.loads((STEAM / m['crowd'][0].removeprefix('res://planets/')).read_text()); t = Path(tempfile.mkdtemp()); o = []
     for f in c['flow']:
         if f['id'] == '西岸排队': f.update(b=630)
         if f['id'] == '桥头': f.update(a=975)
@@ -25,8 +25,8 @@ def 底片(时段='afternoon', 镜=镜, 散=False):
     Image.new('RGBA', (宽, 高)).save(t / 'a.png')
     for w in j['wide']:
         if 'cells' in w: w.setdefault('sway', [0]); w.setdefault('start', 0)
-        if w['layer'] == '牌坊': w.update(pic='res://' + str(t / 'a.png'), at=[X0 - 左, Y0 - 上], size=[宽, 高])
-    (t / 'j.json').write_text(json.dumps(j)); m['scenery'] = 'res://' + str(t / 'j.json'); m['crowd'] = ['res://' + str(t / 'c.json')]; (t / 'm.json').write_text(json.dumps(m))
+        if w['layer'] == '牌坊': w.update(pic='res://planets/' + str(t / 'a.png'), at=[X0 - 左, Y0 - 上], size=[宽, 高])
+    (t / 'j.json').write_text(json.dumps(j)); m['scenery'] = 'res://planets/' + str(t / 'j.json'); m['crowd'] = ['res://planets/' + str(t / 'c.json')]; (t / 'm.json').write_text(json.dumps(m))
     for 有 in (1, 0):
         if not 有: c['flow'], c['keepers'] = [], []
         (t / 'c.json').write_text(json.dumps(c)); subprocess.run([sys.executable, '-B', 'tools/town_map.py', '屏', *map(str, 镜), str(t / 'o.png'), '--newlook', '--时段', 时段], cwd=STEAM, env={**os.environ, 'MAP': str(t / 'm.json')}, check=True, stdout=subprocess.DEVNULL); o.append(np.array(Image.open(t / 'o.png').convert('RGB')))
@@ -282,6 +282,6 @@ if __name__ == '__main__':
         后们, 前们, 逐格 = [], [], []
         for i in range(58):
             t = i / 20; 后, 前, 震 = 倒(t); 后 = [np.array(q) for n, q in enumerate(后) if q is not None and n not in (5, 6)]; 后 = 埋(后[1:]); 后们.append(np.array(叠大(*[转图(q) if q.shape[0] == H else q for q in 后]))); 前们.append(np.array(叠大(*[q for q in 埋(前) if q is not None]))); 逐格.append(dict(秒=t, 弯=round(弯度(t)), 爪印=t > .74, 轮和吊架往下=round(弯度(t) - 5), 震=list(map(int, 震))))
-        条(J, '倒_后', 后们, 10, 毫秒=50, 逐格=逐格, 层='牌坊、吊架、车轮之后，人之前'); 条(J, '倒_前', 前们, 10, 毫秒=50, 层='人前面（铁链、贴地的土）'); (D / '零件.json').write_text(json.dumps(J, ensure_ascii=False, indent=1)); print(len(J['件'])); print('倒_后、倒_前 重出了：回 cloud_steam 跑一次 python3 -B tools/scale_dust.py，不然灰的左边是一条直线')
+        条(J, '倒_后', 后们, 10, 毫秒=50, 逐格=逐格, 层='牌坊、吊架、车轮之后，人之前'); 条(J, '倒_前', 前们, 10, 毫秒=50, 层='人前面（铁链、贴地的土）'); (D / '零件.json').write_text(json.dumps(J, ensure_ascii=False, indent=1)); print(len(J['件'])); print('倒_后、倒_前 重出了：回 云/planets 跑一次 python3 -B tools/scale_dust.py，不然灰的左边是一条直线')
     if c == '近':      # 近 x0 y0 x1 y1 秒…（板内坐标）
         x0, y0, x1, y1 = map(int, sys.argv[2:6]); T = [float(x) for x in sys.argv[6:]]; k = 5; w, h = (x1 - x0) * k + 6, (y1 - y0) * k + 6; n = max(1, 1800 // w); o = Image.new('RGB', (n * w, math.ceil(len(T) / n) * h)); [o.paste(大(倒图(t).crop((x0 + X0 - 镜[0], y0, x1 + X0 - 镜[0], y1)), k), (i % n * w, i // n * h)) for i, t in enumerate(T)]; o.save(试 / '近.png')

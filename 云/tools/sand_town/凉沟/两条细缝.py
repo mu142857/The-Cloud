@@ -4,7 +4,7 @@
    左边 40 格另出一组 水道_闸前（低水位，8 张，跟着 水面 那组画，漏水那张的木头和水花叠在上头），摆在 沟 (0, 2242)。
 二、石子（镇 x 6440）：沟底 5_崖身 最左边两粒让块边切断的石子抹成旁边的土；几道赭色的层到边上不再一刀切，一条一条长短不齐地淡进左边的灰褐。"""
 import sys, json; from pathlib import Path; sys.dont_write_bytecode = True; import numpy as np; from PIL import Image; from scipy import ndimage as N
-H = Path(__file__).resolve().parent; C = H.parents[2] / 'art/sand_town/凉沟'; 游 = H.parents[3] / 'cloud_steam/art/newlook'; 出 = C / '细缝'; 夹 = ('吊绳', '剩下的', '黑道亮', '重复的')      # 跟 lianggou_make.py 的 LAST 一样的先后
+H = Path(__file__).resolve().parent; C = H.parents[2] / 'art/sand_town/凉沟'; 游 = H.parents[3] / '云/planets/art/newlook'; 出 = C / '细缝'; 夹 = ('吊绳', '剩下的', '黑道亮', '重复的')      # 跟 lianggou_make.py 的 LAST 一样的先后
 def 开(p): f = next((C / d / p for d in 夹 if (C / d / p).exists()), C / p); return np.array(Image.open(f).convert('RGBA'))
 def 存(p, a): (出 / p).parent.mkdir(parents=True, exist_ok=True); Image.fromarray(a).save(出 / p); assert set(np.unique(a[..., 3])) <= {0, 255}, p
 闸 = 40

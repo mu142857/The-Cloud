@@ -1,7 +1,7 @@
 {
  "layer": {
   "name": "远镇",
-  "pic": "res://art/jing/远新/远镇.png",
+  "pic": "res://planets/art/jing/远新/远镇.png",
   "speed": [
    0.25,
    0.06
@@ -19,7 +19,7 @@
  "things": [
   {
    "layer": "远镇",
-   "pic": "res://art/jing/远新/远镇_烟1.png",
+   "pic": "res://planets/art/jing/远新/远镇_烟1.png",
    "w": 44,
    "h": 31,
    "cells": 16,
@@ -33,7 +33,7 @@
   },
   {
    "layer": "远镇",
-   "pic": "res://art/jing/远新/远镇_烟2.png",
+   "pic": "res://planets/art/jing/远新/远镇_烟2.png",
    "w": 44,
    "h": 51,
    "cells": 16,
@@ -47,7 +47,7 @@
   },
   {
    "layer": "远镇",
-   "pic": "res://art/jing/远新/远镇_烟3.png",
+   "pic": "res://planets/art/jing/远新/远镇_烟3.png",
    "w": 44,
    "h": 26,
    "cells": 16,

@@ -4,11 +4,11 @@ python3 -B 看后头.py 沟 x y [x y …] [--晚] [--全]      凉沟自己的�
 拼成一张存到 $出（不写就是 远景层次/看.png，看完删）。一次最多六屏，多了超一分钟。
 环境变量 换 = {"游戏里的图（从 art/ 写起）": "拿来换的图"}，没装进游戏的也能看；加 = [wide 里的一条…]，多垫一层"""
 import json, os, subprocess, sys, tempfile; from pathlib import Path; from PIL import Image, ImageDraw
-C = Path(__file__).resolve().parents[4] / 'cloud_steam'; 夹 = Path(tempfile.mkdtemp(prefix='看后头_')); 头 = 'ROOT = Path(__file__).resolve().parent.parent'
+C = Path(__file__).resolve().parents[4] / '云/planets'; 夹 = Path(tempfile.mkdtemp(prefix='看后头_')); 头 = 'ROOT = Path(__file__).resolve().parent.parent'
 换图 = f'''ROOT = Path({str(C)!r})
 import os as _os
 _o = Image.open; _换 = json.loads(_os.environ.get("换", "{{}}"))
-def _开(p, *a, **k): return _o(_换.get("art/" + str(p).split("cloud_steam/art/")[-1], p), *a, **k)
+def _开(p, *a, **k): return _o(_换.get("art/" + str(p).split("云/planets/art/")[-1], p), *a, **k)
 Image.open = _开'''
 def 改(名, *换):
     s = (C / 'tools' / 名).read_text()
@@ -29,4 +29,4 @@ def 拼(图, 列=3, 倍=1):
     return W
 if __name__ == '__main__':
     数 = [int(v) for v in sys.argv[2:] if v.lstrip('-').isdigit()]; 点 = list(zip(数[::2], 数[1::2])); assert len(点) <= 6, '一次最多六屏'; 备('--全' in sys.argv, json.loads(os.environ.get('加', '[]')))
-    拼([(f'{sys.argv[1]} {x},{y}', 屏(sys.argv[1], x, y, '--晚' in sys.argv)) for x, y in 点]).save(os.environ.get('出', C.parent / '云/art/sand_town/远景层次/看.png'))
+    拼([(f'{sys.argv[1]} {x},{y}', 屏(sys.argv[1], x, y, '--晚' in sys.argv)) for x, y in 点]).save(os.environ.get('出', C.parent / 'art/sand_town/远景层次/看.png'))

@@ -9,7 +9,7 @@ from PIL import Image
 from 埋物 import Board, bn
 from 地底 import lab_
 import 地底
-KG = 地底.KG; R = Path('cloud_steam'); 出 = Path('云/art/sand_town/脚底下的土'); 出.mkdir(parents=True, exist_ok=True); 件 = []
+KG = 地底.KG; R = Path('云/planets'); 出 = Path('云/art/sand_town/脚底下的土'); 出.mkdir(parents=True, exist_ok=True); 件 = []
 位 = {'qu_x1/main': (640, -1400), 'qu_x2/main': (1840, -1400), 'qu_x3/main': (3040, -1400), 'tukeng/main': (3100, 220), 'ji_x3/main': (7695, 420), 'lg_an/cliff': (5440, -1945)}
 class 板(Board): pass
 def 底(x0, y0, w, h, 层):

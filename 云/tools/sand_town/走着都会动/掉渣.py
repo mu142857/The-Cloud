@@ -5,7 +5,7 @@
 import json, sys; sys.dont_write_bytecode = True
 from pathlib import Path
 import numpy as np; from PIL import Image
-C = Path(__file__).resolve().parents[4]; S = C / 'cloud_steam'; O = C / '云/art/sand_town/走着都会动'; sys.path.insert(0, str(S / 'tools')); import fresh
+C = Path(__file__).resolve().parents[4]; S = C / '云/planets'; O = C / '云/art/sand_town/走着都会动'; sys.path.insert(0, str(S / 'tools')); import fresh
 AT = {b['id']: b['at'] for b in json.loads((S / 'data/maps/sand_lg.json').read_text())['blocks'] + fresh.blocks(True)}; 读 = lambda p: np.array(Image.open(p).convert('RGBA'))
 def 顶(b, 线, 上=9, 下=9):
     """线 = 走线（块坐标）。从线往上 9 格起往下找：第一格实的、上头那格是空的；后头有石头、柱子挡着，就找比上头亮得最多的那一行（踏板的亮边）。最后一列一列看：单独跳出去的照旁边的"""

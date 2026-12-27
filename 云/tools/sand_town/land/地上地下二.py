@@ -103,7 +103,7 @@ for x, y, l in ((2303, 2298, 8), (2351, 2306, 7), (2386, 2298, 6)):      # 竖�
 p.存('岩层_瀑布梯', ['cliff', 2], '近岸断开以后露出来的那道岩层，理成三道长层', 凉沟=True)
 # ── 四、闸口底下的土断面：5440～5488 是另一种花纹，两头直直切开。左边接着暗渠那块土画过来，和右边的土一口一口咬进去 ──
 层表 = json.loads(next(Path('云/art/sand_town/凉沟/水道').glob('*.json')).read_text()); oy = next(q for q in 层表['从后往前'] if q['名'] == '8c_近岸')['左上'][1]
-土图 = Path('云/art/sand_town/凉沟/水道/水道_8c_近岸.png'); 岸 = np.array(Image.open(土图).convert('RGBA')); 旧 = 岸.copy(); 左土 = np.array(Image.open('cloud_steam/art/jing/新/渠/渠底土_x4.png').convert('RGBA')); r = random.Random(17)
+土图 = Path('云/art/sand_town/凉沟/水道/水道_8c_近岸.png'); 岸 = np.array(Image.open(土图).convert('RGBA')); 旧 = 岸.copy(); 左土 = np.array(Image.open('云/planets/art/jing/新/渠/渠底土_x4.png').convert('RGBA')); r = random.Random(17)
 def 左取(x, y):                                               # 世界 x < 5440 的土；过了 5440 就折回来取
     d = x - 5440; X = 5439 - int(d * 1.35); Y = y; return 左土[min(max(Y + 1180, 0), 左土.shape[0] - 1), X - 4240]
 咬 = [round(58 + 13 * np.sin(k / 5.1) + 7 * np.sin(k / 2.3 + 1) + 4 * np.sin(k / 9.7)) for k in range(400)]      # 每一行左边的土伸到哪一列

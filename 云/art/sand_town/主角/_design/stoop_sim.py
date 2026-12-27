@@ -1,6 +1,6 @@
 """进矮门：弯腰低头，一只手扶着帽子。六格，越来越低：帽顶到脚底高 57 51 46 41 36 31（HIGH）。
 弓着的背从帽子后头拱出来，头探到前头、低下去，眼睛从帽檐底下往前看；另一只手垂在身前。不是把站着的图压扁。
-cells() 给 cloud_steam/tools/hero_make.py 用，放在 hero.png 第 7 行。python3 -B stoop_sim.py 出图路径"""
+cells() 给 云/planets/tools/hero_make.py 用，放在 hero.png 第 7 行。python3 -B stoop_sim.py 出图路径"""
 import sys, math
 import numpy as np
 import hero_sim as S, climb_sim as M

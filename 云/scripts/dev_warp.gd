@@ -78,6 +78,7 @@ func _ready() -> void:
 		_pi = int(cfg.get_value("dev", "planet", 0))
 	_load_data()
 	_build_corner()
+	get_tree().scene_changed.connect(_sync_corner)
 	_pi = clampi(_pi, 0, maxi(_planets.size() - 1, 0))
 	for a in OS.get_cmdline_user_args():
 		if a == "--warp_shots" or a.begins_with("--warp_shots="):
@@ -86,6 +87,13 @@ func _ready() -> void:
 			_open_at.call_deferred(a.trim_prefix("--warp_open").trim_prefix("="))
 		elif a.begins_with("--warp_png="):
 			_png.call_deferred(a.trim_prefix("--warp_png="))
+
+
+## 星球试场有自己的交互层，隐藏角落按钮，仍可按快捷键打开。
+func _sync_corner() -> void:
+	var scene := get_tree().current_scene
+	if is_instance_valid(_corner) and scene != null:
+		_corner.visible = not scene.scene_file_path.begins_with("res://planets/")
 
 
 ## 主角的移动速度乘多少（chen.gd / hero.gd / 门路场景每帧问）

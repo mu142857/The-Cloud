@@ -1,7 +1,7 @@
 """轻重：几件东西她走过去碰一下，旧、新各荡一遍，合成动图（100 毫秒一格，只有碰的那一下，没有风）。算法照 sway.gd 的 _feel、_shift。
   python3 -B 重_图.py 出到哪.gif"""
 import json, math, sys; from pathlib import Path; from PIL import Image, ImageDraw, ImageFont
-S = Path(__file__).resolve().parents[4] / 'cloud_steam'; 重 = json.loads((Path(__file__).resolve().parent / '重.json').read_text())
+S = Path(__file__).resolve().parents[4] / '云/planets'; 重 = json.loads((Path(__file__).resolve().parent / '重.json').read_text())
 def 找(v):
     if isinstance(v, dict):
         if isinstance(v.get('hang'), dict) and 'pic' in v: yield v
@@ -22,7 +22,7 @@ def 荡(b, P, 新):
 要 = [('秋千_动', 0), ('摊_伞_大_动', 0), ('面铺布幌_动', 0), ('皮货棚_动', 2), ('摊_卖罐子的_货_动', 0), ('摊_伞_小_动', 2), ('窖拱_动', 1), ('摊_灯笼_动', 6)]
 字 = ImageFont.truetype('/System/Library/Fonts/Hiragino Sans GB.ttc', 13); 列 = []; X = 10
 for n, i in 要:
-    v = 有[n]; b = v['hang']['bits'][i]; im = Image.open(S / v['pic'].replace('res://', '')).convert('RGBA'); c = b['cell']; p = im.crop((c[0], c[1], c[0] + c[2], c[1] + c[3])); P = b.get('period', v['hang']['period'])
+    v = 有[n]; b = v['hang']['bits'][i]; im = Image.open(S / v['pic'].replace('res://planets/', '')).convert('RGBA'); c = b['cell']; p = im.crop((c[0], c[1], c[0] + c[2], c[1] + c[3])); P = b.get('period', v['hang']['period'])
     新 = {**重.get(n, {}).get('全', {}), **重.get(n, {}).get(str(i), {})}; 列.append((n, X, p, b, 荡(b, P, {}), 荡(b, P, 新), 新)); X += max(c[2], 40) + 24
 张 = []
 for f in range(90):

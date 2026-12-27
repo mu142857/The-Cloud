@@ -1,10 +1,10 @@
 """墙面近看 第 1 轮：八面最平的外墙，每面补一两样有来历的痕迹。只改颜色，轮廓、门洞、窗洞不动，亮暗的大调子不动。
 python3 -B 墙面.py [屋名…]     读游戏里现在的 前墙.png、屋身.png（第一次跑时各留一份在 原/，重跑都从它起），写 待审/墙面/areas/<块>/houses/<屋>/贴片_前墙.png（客栈还有 贴片_屋身.png）：和墙一样大，只有改过的格子不透明。
-装图.sh 每次都从成品重出前墙，所以不整张换，和 屋顶窗口 一样由 cloud_steam/tools/wall_foot.py 最后贴，排在 墙根、屋顶窗口 后头。谁重画了这几面墙，先删 原/ 里那家的再重跑
+装图.sh 每次都从成品重出前墙，所以不整张换，和 屋顶窗口 一样由 云/planets/tools/wall_foot.py 最后贴，排在 墙根、屋顶窗口 后头。谁重画了这几面墙，先删 原/ 里那家的再重跑
 瓦匠家 自己抹的泥＋吊线的钉眼 | 银行 窗台淌的雨道子＋刷泥盖掉的划痕 | 赶鸟人家 弹弓打的坑＋鸟站的窗台底下 | 漂姐家 泡软掉的墙皮露砖＋锈水
 客栈 摸黑的门边＋牲口蹭亮的墙角 | 大缸茶铺 锔起来的裂缝＋泼茶的印子 | 拉坯铺 擦手的泥＋长板蹭的两道 | 茶馆 靠黑的一片＋摘了牌子的印子"""
 import sys,json; from pathlib import Path; import numpy as np; from PIL import Image; from scipy.ndimage import gaussian_filter as 糊,median_filter as 中
-HH=Path(__file__).resolve().parent; G=HH.parents[3]/'cloud_steam'; 待=HH.parents[2]/'art/sand_town/沙漠房子/待审/墙面'; sys.path.insert(0,str(HH))
+HH=Path(__file__).resolve().parent; G=HH.parents[3]/'云/planets'; 待=HH.parents[2]/'art/sand_town/沙漠房子/待审/墙面'; sys.path.insert(0,str(HH))
 _a=sys.argv; sys.argv=['x']; from 外墙加厚 import 进,出,色; sys.argv=_a
 DOOR=json.loads((G/'data/doors.json').read_text())['houses']
 def 挪(m,x,y):

@@ -153,7 +153,7 @@
   0,
   0
  ],
- "_nap": "16 格以后是睡觉那几格，cloud_steam/scripts/nap_pick.gd 按格号用：16～21 肚皮从瘪到鼓，22 帽子一顶，23 24 尾巴尖放下来，25 翻到一半，26～28 背朝外，29～31 一条胳膊。都由 liu.py 的 kuai_lie 画，别再跑 nap_make.py",
+ "_nap": "16 格以后是睡觉那几格，云/planets/scripts/nap_pick.gd 按格号用：16～21 肚皮从瘪到鼓，22 帽子一顶，23 24 尾巴尖放下来，25 翻到一半，26～28 背朝外，29～31 一条胳膊。都由 liu.py 的 kuai_lie 画，别再跑 nap_make.py",
  "tops": [
   29,
   28,

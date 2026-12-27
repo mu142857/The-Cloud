@@ -1,10 +1,10 @@
-"""平时动作排条子、量哪里在动（12-25）。只读 cloud_steam/art/patrol 和 云/ 里审过等着装的新图。
+"""平时动作排条子、量哪里在动（12-25）。只读 云/planets/art/patrol 和 云/ 里审过等着装的新图。
   python3 -B ping.py 量              五十七位每位平时用的动作：几格、整个人平移占多少、哪几块在动
   python3 -B ping.py 条 图.png 谁…    每 100 毫秒一格排成条子，下面一行标出跟上一格不同的地方"""
 import sys, json, numpy as np; from pathlib import Path; from PIL import Image, ImageDraw
 import all_look as A
 from quan import NAMES
-Z = Path('../../art/characters/_新设计/正式'); NEW = [Z/'平时动作', Z/'重画', Z/'睡沉量布']; G = Path('../../../cloud_steam')
+Z = Path('../../art/characters/_新设计/正式'); NEW = [Z/'平时动作', Z/'重画', Z/'睡沉量布']; G = Path('../../../云/planets')
 W = json.load(open(G/'data/world.json'))['planets']['sand']; PEO = W['residents']+W['patrols']
 def load(w, new=True):
     """审过等着装的优先，其次游戏里装着的"""

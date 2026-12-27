@@ -6,14 +6,14 @@
 会自己动的（牛车、烟、鸟、布）不画，它们动不是突变。"""
 import sys, json, math, types; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; sys.path.insert(0, str(H)); A = sys.argv[1:]; sys.argv = ['x']
 import numpy as np, 打磨 as M, 连着走 as L; from PIL import Image
-R = Path(A.pop()).resolve() if A and (Path(A[-1]) / 'project.godot').exists() else M.R; M.R = L.R = R; import os; 出处 = os.getcwd(); os.chdir(R)      # 街影/风.py 从 cloud_steam 里读数
+R = Path(A.pop()).resolve() if A and (Path(A[-1]) / 'data/maps/sand.json').exists() else M.R; M.R = L.R = R; import os; 出处 = os.getcwd(); os.chdir(R)      # 街影/风.py 从 云/planets 里读数
 r0 = lambda v: math.copysign(math.floor(abs(v) + .5), v); 滑 = lambda t: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, t)))
 def 折(l, x): return float(np.interp(x, [p[0] for p in l], [p[1] for p in l]))
 def 过(l, x):
     p, q = l[:2] if x < l[0][0] else l[-2:] if x > l[-1][0] else next(z for z in zip(l, l[1:]) if x <= z[1][0]); return p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])
 _图 = {}
 def 图(p):
-    if p not in _图: _图[p] = np.array(Image.open(R / p.removeprefix('res://')).convert('RGBA')).astype(np.float32)
+    if p not in _图: _图[p] = np.array(Image.open(R / p.removeprefix('res://planets/')).convert('RGBA')).astype(np.float32)
     return _图[p]
 def 房():
     """人在这间算哪一间：框、露几成镇上的背景、远景照哪一块的高低。和 area.gd 一样，没写 back 的是 1"""

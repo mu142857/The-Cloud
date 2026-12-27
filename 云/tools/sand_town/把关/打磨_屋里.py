@@ -6,7 +6,7 @@
 别的脚本也能用：拍(号, 换) → (图, 谁, 名)，换(路径, RGBA 数组) 能把一张图换成还没接的新图，返回 None = 不画"""
 import sys, os, json, types; sys.dont_write_bytecode = True
 from pathlib import Path; import numpy as np; from PIL import Image as I
-云 = Path(__file__).resolve().parents[3]; 游 = 云.parent / 'cloud_steam'; J = 云 / 'docs/砂岩星球/打磨/镜头_屋里.json'
+云 = Path(__file__).resolve().parents[3]; 游 = 云.parent / '云/planets'; J = 云 / 'docs/砂岩星球/打磨/镜头_屋里.json'
 # 编号 名 块/房子 [章鱼脚底离房间左边几成, 大概的 y（块里的坐标）]
 站 = [('屋01', '缸婆家', 'sand_huaishu/gang', .62, 400), ('屋02', '面铺', 'sand_huaishu/mian', .45, 400), ('屋03', '拉坯铺', 'sand_huaishu/pi', .5, 400), ('屋04', '瓦匠家', 'sand_huaishu/yan', .45, 400),
       ('屋05', '漂姐家', 'sand_huaishu/piao', .4, 180), ('屋06', '银行', 'sand_huaishu/bank', .7, 180), ('屋07', '粮水铺', 'sand_huaishu/liang', .55, 180), ('屋08', '驼叔家', 'sand_huaishu/tuo', .4, 180), ('屋09', '赶鸟人家', 'sand_huaishu/shu', .4, 180),

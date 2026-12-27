@@ -1,5 +1,5 @@
 """从早到天黑，一屏连拍十二格做成动图，专看换的过程。颜色、影子、灯的快慢照游戏里现在的（借 换段.py、换段_凉沟.py、屋里三段.py），摊子和人照「走远了才换」的规矩，一屏里从头到尾不换。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/街影/一天走完.py 拍 夹 号…     每屏出 号.gif、号.png（十二格 4 列）
+在 云/planets 下：python3 -B ../tools/sand_town/街影/一天走完.py 拍 夹 号…     每屏出 号.gif、号.png（十二格 4 列）
                    python3 -B …/一天走完.py 量 夹 号…      每趟再拍 8 步，报哪一块不跟着天光走：差 = 比天光快几成（负的 = 慢）
 八屏在 屏 里。"""
 import sys, json, re; from pathlib import Path; sys.dont_write_bytecode = True; H = Path(__file__).resolve().parent; A = sys.argv[1:]; sys.argv = ['x']; sys.path[:0] = [str(H), str(H.parent / '把关')]

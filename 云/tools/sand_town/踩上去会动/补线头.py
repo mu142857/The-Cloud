@@ -1,4 +1,4 @@
-"""线头.py 查出来、画死在图上的线头，补到能拴的地方。补过的再跑不会再补。跑：python3 -B 补线头.py，然后 cloud_steam/tools/装图.sh"""
+"""线头.py 查出来、画死在图上的线头，补到能拴的地方。补过的再跑不会再补。跑：python3 -B 补线头.py，然后 云/planets/tools/装图.sh"""
 import json
 from pathlib import Path
 import numpy as np

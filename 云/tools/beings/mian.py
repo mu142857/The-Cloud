@@ -281,7 +281,7 @@ def bie(p=None):
 BEL = {'#3a1c1a': '#5e5050', '#622e20': '#ae8679', '#8e4628': '#e4ae94', '#ba6836': '#f2ae6b', '#de9452': '#ffc986', '#face8a': '#ffffc9'}      # 棚里傍晚的光会把人压暗，挂着的铃不受光；反查出来的，照完和挂着的那只一个颜色（mian_place.py 量光）
 def thing(s, what, x, y):
     """他手里的：铃照 sand-lift 的 铜铃.png 原样贴（x、y 是左上角）；齿轮、铁皮罐（x、y 是中心）"""
-    if what == 'bell': q = np.array(Image.open('../../../cloud_steam/art/newlook/junk/铜铃.png').convert('RGBA')); [s.fill(m, BEL.get('#%02x%02x%02x' % tuple(c), '#%02x%02x%02x' % tuple(c))) for c in np.unique(q[q[..., 3] > 0][:, :3], axis=0) for m in [pad(np.all(q[..., :3] == c, -1) & (q[..., 3] > 0), x, y, s)]]
+    if what == 'bell': q = np.array(Image.open('../../../云/planets/art/newlook/junk/铜铃.png').convert('RGBA')); [s.fill(m, BEL.get('#%02x%02x%02x' % tuple(c), '#%02x%02x%02x' % tuple(c))) for c in np.unique(q[q[..., 3] > 0][:, :3], axis=0) for m in [pad(np.all(q[..., :3] == c, -1) & (q[..., 3] > 0), x, y, s)]]
     if what == 'cog': s.px(x-4, y-4, '...ab.../.ababbc./.bbbbbc./abb..bca/bbb..bcc/.bbbbcc./.bcbccc./...bc...', dict(zip('abc', (IRN[5], IRN[3], IRN[1]))))
     if what == 'can': s.px(x-3, y-4, 'aaaaaa/bccccd/abbbcd/abrrrd/abrrrd/abbbcd/bbbccd/.dddd.', {'a': IRN[5], 'b': IRN[4], 'c': IRN[3], 'd': IRN[1], 'r': '#b0603c'})
 def pad(m, x, y, s): o = np.zeros((s.h, s.w), bool); o[y:y+m.shape[0], x:x+m.shape[1]] = m; return o

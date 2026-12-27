@@ -1,4 +1,4 @@
-"""门推开、磕上那一下，旁边吊着的动不动、门槛扬不扬土，看样子。街、光、她进出门都是 沙漠房子/进门六步.py 算的，吊着的跑 cloud_steam/tools/hang_sim.py 的 Dangle，推一下和扬土照抄 door.gd 的 _stir、hang.gd 的 gust、underfoot.gd 的 sill。
+"""门推开、磕上那一下，旁边吊着的动不动、门槛扬不扬土，看样子。街、光、她进出门都是 沙漠房子/进门六步.py 算的，吊着的跑 云/planets/tools/hang_sim.py 的 Dangle，推一下和扬土照抄 door.gd 的 _stir、hang.gd 的 gust、underfoot.gd 的 sill。
 python3 -B 看门动静.py 出哪儿 块/屋[#n]      出 门_<屋>.gif（上 = 现在，下 = 改后，每秒 10 格，3 倍）和 门_<屋>_磕上.png（磕上前后六格，6 倍，只有改后）"""
 import sys, os, json, math, random, re; sys.dont_write_bytecode = True
 from pathlib import Path

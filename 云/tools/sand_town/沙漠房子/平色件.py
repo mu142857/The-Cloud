@@ -4,7 +4,7 @@
 import sys; import numpy as np; from pathlib import Path; from PIL import Image
 from 屋顶过日子 import 纸,色,写
 from 外墙加厚 import 进,出
-G=Path(__file__).resolve().parents[4]/'cloud_steam/art/newlook/areas'; 待=Path(__file__).resolve().parents[3]/'art/sand_town/沙漠房子/待审/平色件'; 原=待/'原'
+G=Path(__file__).resolve().parents[4]/'云/planets/art/newlook/areas'; 待=Path(__file__).resolve().parents[3]/'art/sand_town/沙漠房子/待审/平色件'; 原=待/'原'
 def 开(b,n):
     p=原/b/'props'/f'{n}.png'
     if not p.exists(): p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes((G/b/'props'/f'{n}.png').read_bytes())

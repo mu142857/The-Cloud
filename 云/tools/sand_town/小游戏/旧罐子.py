@@ -1,5 +1,5 @@
 """拉坯盘边那只别人的旧罐子，三只：店嫂的往左歪、阿瓢的往右歪、缸婆的直的。形状用 clay.gd 的 SHAPES 最后一样，高 41，和她拉成的罐子一样大。
-在 cloud_steam 下：python3 -B ../云/tools/sand_town/小游戏/旧罐子.py 出到哪个文件夹
+在 云/planets 下：python3 -B ../tools/sand_town/小游戏/旧罐子.py 出到哪个文件夹
 出 旧罐子.png（三格 56×54，底边正中在 (28,52)）、旧罐子.json（每一层正中偏多少、半径，从底往上，拉得像不像拿它比）。"""
 import json, math, random, sys
 from pathlib import Path

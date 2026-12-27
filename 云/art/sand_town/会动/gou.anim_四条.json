@@ -15,7 +15,7 @@
    "main",
    1
   ],
-  "pic": "res://art/newlook/lianggou/水帘_一.png"
+  "pic": "res://planets/art/newlook/lianggou/水帘_一.png"
  },
  {
   "n": "水帘_二",
@@ -33,7 +33,7 @@
    "main",
    1
   ],
-  "pic": "res://art/newlook/lianggou/水帘_二.png"
+  "pic": "res://planets/art/newlook/lianggou/水帘_二.png"
  },
  {
   "n": "热气_茶壶",
@@ -47,7 +47,7 @@
    1175
   ],
   "ms": 100,
-  "pic": "res://art/newlook/lianggou/热气_茶壶.png",
+  "pic": "res://planets/art/newlook/lianggou/热气_茶壶.png",
   "z": [
    "main",
    7
@@ -65,7 +65,7 @@
    1217
   ],
   "ms": 100,
-  "pic": "res://art/newlook/lianggou/炉火_茶棚.png",
+  "pic": "res://planets/art/newlook/lianggou/炉火_茶棚.png",
   "z": [
    "main",
    7

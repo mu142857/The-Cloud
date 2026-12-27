@@ -3,7 +3,7 @@ python3 -B 六刻.py 出图的文件夹 [--傍晚] [--看 秒,秒…] 块/屋[#�
 主角跑的是 scripts/hero_body.gd 本身，前墙、门扇、洞照 scripts/door.gd，压暗用 scripts/indoor.gdshader 真的着色器，别的照 tools/town_map.py。屋里的灯光（sun_room.gdshader）没算"""
 import sys, os, json, math, inspect
 from pathlib import Path
-HERE = Path(__file__).resolve().parent; R = Path(os.environ.get("GT_R") or HERE.parents[3] / "cloud_steam"); ARGS = sys.argv[1:]; os.chdir(R); sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent; R = Path(os.environ.get("GT_R") or HERE.parents[3] / "云/planets"); ARGS = sys.argv[1:]; os.chdir(R); sys.dont_write_bytecode = True
 sys.path[:0] = [str(R / "tools"), str(HERE / "主角推算")]
 import numpy as np
 from PIL import Image
@@ -35,7 +35,7 @@ def town(deep):
         keep = m.J["wide"]; near = lambda w: "solid" in w or "with" in w; k = HUSH[2] if len(HUSH) > 2 else 1; m.J["wide"] = [w for w in keep if not gone(w.get("fades"), "") and not (k <= 0 and near(w))]      # 近处的大件：她进了屋就淡掉（stream.gd 的 cover）
         if 0 < k < 1:
             for w in m.J["wide"]:
-                if near(w): p = str(R / w["pic"][6:]); t = pic(p).convert("RGBA"); t.putalpha(t.getchannel("A").point(lambda v: round(v * k))); PICS.swap[p] = t
+                if near(w): p = str(R / w["pic"].removeprefix('res://planets/')); t = pic(p).convert("RGBA"); t.putalpha(t.getchannel("A").point(lambda v: round(v * k))); PICS.swap[p] = t
         real(im, slots, open_); m.J["wide"] = keep
     if m.J: m.wides = wides
     def crowd(im, C, open_):                       # 和 crowd.gd 的 _past 一样：路人走到她进去的那家前面就淡掉
@@ -187,7 +187,7 @@ def veil(h, cam, much, me, part=(9., 1e5)):
     if much <= 0: return np.ones((270, 480, 3))
     t = str(h["dir"] / "室内.png"); b = h["dir"] / "屋身.png"; b = str(b if b.exists() else h["dir"] / "前墙.png"); s = pic(t).size; box = [float(h["at"][0]), float(h["at"][1]), *map(float, s)]; SOFT = {"sand_qu_x2/tao": .55, "sand_lg_an/quan": .6, "sand_yaopo/yao": .8}
     un = dict(dark=[.34, .255, .2] if EVE else [.27, .2, .155], much=float(much * SOFT.get(h["key"], 1)), room_a=dict(tex=t), room_b=dict(tex=t), body_a=dict(tex=b), body_b=dict(tex=b), box_a=box, gate_a=[float(v) for v in h["hole"]], gate_b=[0.] * 4, part_a=[float(v) for v in part], part_b=[9., 1e5], lit_a=1., lit_b=0., box_b=[0.] * 4, me=dict(tex="art/octo/octo.png"), me_box=[0.] * 4, me_from=[0., 0.], me_flip=0.)
-    G.frame(dict(cam=[float(c) for c in cam], items=[dict(z=0, at=[float(c) for c in cam], size=[480, 270], m=dict(shader="res://scripts/indoor.gdshader", add=False, un=un))])); v = G.grab() / 255.
+    G.frame(dict(cam=[float(c) for c in cam], items=[dict(z=0, at=[float(c) for c in cam], size=[480, 270], m=dict(shader="res://planets/scripts/indoor.gdshader", add=False, un=un))])); v = G.grab() / 255.
     if me is not None: v[me] = 1.
     return v
 def camera(h, q):

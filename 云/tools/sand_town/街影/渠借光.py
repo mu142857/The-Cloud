@@ -32,6 +32,6 @@ for 名, (块, 土, (x0, y0, w, h), 起, 去, 半, 撒, 远, 层, 强, 软) in �
     for _ in range(3): v[sum(np.roll(np.roll(v > .06, i, 0), j, 1) for i in (-1, 0, 1) for j in (-1, 0, 1)) < 5] = 0     # 散点不要
     c = np.clip(v[..., None] * 色 * 强, 0, 255).round().astype(np.uint8); o = np.dstack([c, np.where(c.any(-1), 255, 0).astype(np.uint8)])
     ys, xs = np.nonzero(o[..., 3]); q = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1); im = Image.fromarray(o).crop(q); im.save(出 / f'借光_{名}.png')
-    条.append({'layer': '借光_晚', 'pic': f'res://art/jing/新/晚/借光_{名}.png', 'at': [int(x0 + q[0]), int(y0 + q[1])], 'size': list(im.size), 'over': ['main', 层], 'look': 'new', 'add': True, 'keep': True, 'eve': True})
+    条.append({'layer': '借光_晚', 'pic': f'res://planets/art/jing/新/晚/借光_{名}.png', 'at': [int(x0 + q[0]), int(y0 + q[1])], 'size': list(im.size), 'over': ['main', 层], 'look': 'new', 'add': True, 'keep': True, 'eve': True})
     print(名, im.size, '最亮', c.max(), '格', len(xs), '物', int(物.sum()))
 json.dump(条, open(出 / '借光.json', 'w'), ensure_ascii=False, indent=1)

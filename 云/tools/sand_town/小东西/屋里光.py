@@ -6,7 +6,7 @@
 import sys, json; from pathlib import Path; 我_ = Path(__file__).resolve().parent; sys.dont_write_bytecode = True
 sys.path[:0] = [str(我_.parent / '定调一屏')]; from 光 import *
 from PIL import Image
-ROOT = 我_.parents[2]; OUT = ROOT / 'art/sand_town/逆光/小物件'; AR = ROOT.parent / 'cloud_steam/art/areas/sand_huaishu'
+ROOT = 我_.parents[2]; OUT = ROOT / 'art/sand_town/逆光/小物件'; AR = ROOT.parent / '云/planets/art/areas/sand_huaishu'
 # 屋 → 光柱 [(口子 x, y, 到哪儿, 宽, [挡住的几道])]，灶火 [(x, y, 半径)]
 XM = 765 + 61 * .52
 LIGHT = dict(gang=([(54, 340, 400, 13, ())], []), mian=([(343, 325, 400, 14, ())], [(262, 393, 62)]), pi=([(765, 275, 335, 17, ()), (XM, 341, 400, 17, ((-9, -7), (-4, -1.5), (2, 5.5)))], []))

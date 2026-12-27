@@ -1,4 +1,4 @@
-"""甩绳套绳结：身子和手，80×72 的格子，hero.png 第 9 行 4～9（cloud_steam/tools/hero_make.py 装进去）。触手是 look_hero.gd 现算的。
+"""甩绳套绳结：身子和手，80×72 的格子，hero.png 第 9 行 4～9（云/planets/tools/hero_make.py 装进去）。触手是 look_hero.gd 现算的。
 toss(n)       0 蹲下、往后收 1 弹上去、仰头看 2 两只手攥住触手 3 往后坐着使劲拽
 toss_hand(n)  2、3 攥着触手的两只手，画在触手前头
 直接跑出一张对照：python3 -B toss_sim.py 图.png"""

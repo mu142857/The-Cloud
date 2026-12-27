@@ -36,7 +36,7 @@ def 画(a,x,y,seed):
     return m
 if __name__=='__main__':
     a=np.array(Image.open(SRC).convert('RGBA')); b=a.copy(); n=[]
-    import json; h=[q for q in json.load(open(R/'cloud_steam/art/areas/sand_yaopo/walk.json')).get('houses',[]) if q['id']=='yao']
+    import json; h=[q for q in json.load(open(R/'云/planets/art/areas/sand_yaopo/walk.json')).get('houses',[]) if q['id']=='yao']
     for (x,y),s in zip(eval(sys.argv[1]),(3,9)): m=画(a,x,y,s); n.append((m.sum(),np.nonzero(m)[1].min(),np.nonzero(m)[1].max(),np.nonzero(m)[0].min(),np.nonzero(m)[0].max()))
     print(n); O.mkdir(parents=True,exist_ok=True); Image.fromarray(a).save(O/'前墙.png')
     W=Image.new('RGB',(4*404,404),(200,150,130))

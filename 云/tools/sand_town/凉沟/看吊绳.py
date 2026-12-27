@@ -2,9 +2,9 @@
 import sys; A_ = sys.argv[1:]; sys.argv = ['x']; import json, 看黑道 as K, 打散 as D; from PIL import Image
 夹 = D.SRC / '吊绳'; R = K.K.R; 看 = 夹 / '看'; 看.mkdir(exist_ok=True); 点 = (5416, -1208)
 def 换():
-    o = dict(K.K._新 or {}); o['res://art/newlook/lianggou/绞盘架.png'] = Image.open(夹 / '水道/水道_9_绞盘架.png').convert('RGBA')
+    o = dict(K.K._新 or {}); o['res://planets/art/newlook/lianggou/绞盘架.png'] = Image.open(夹 / '水道/水道_9_绞盘架.png').convert('RGBA')
     for 尾 in ('', '_满'):                                                                   # 游戏里八格摞成一张：只搬变了的格子
-        p = f'res://art/newlook/lianggou/水道_水面{尾}.png'; S = Image.open(R / p[6:]).convert('RGBA'); 老, 新 = ([Image.open(d / f'水道/水道_水面{尾}_{k}.png').convert('RGBA') for k in range(8)] for d in (D.SRC, 夹)); w, h = 老[0].size
+        p = f'res://planets/art/newlook/lianggou/水道_水面{尾}.png'; S = Image.open(R / p.removeprefix('res://planets/')).convert('RGBA'); 老, 新 = ([Image.open(d / f'水道/水道_水面{尾}_{k}.png').convert('RGBA') for k in range(8)] for d in (D.SRC, 夹)); w, h = 老[0].size
         横 = S.width == w * 8; assert 横 or S.size == (w, h * 8), (S.size, w, h); 坏 = 0
         for k in range(8): at = (k * w, 0) if 横 else (0, k * h); 坏 += S.crop((*at, at[0] + w, at[1] + h)).tobytes() != 老[k].tobytes(); S.paste(新[k], at)
         o[p] = S; print(p, '游戏里跟原稿不一样的格', 坏)

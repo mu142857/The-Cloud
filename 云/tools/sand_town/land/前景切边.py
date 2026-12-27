@@ -4,7 +4,7 @@
 import sys, json, pickle, numpy as np
 from pathlib import Path
 from PIL import Image
-G = Path(__file__).resolve().parents[4] / 'cloud_steam'
+G = Path(__file__).resolve().parents[4] / '云/planets'
 if len(sys.argv) > 3: G = Path(sys.argv[3])
 sys.path.insert(0, str(G / 'tools')); import swing
 S = np.array(pickle.load(open(sys.argv[1], 'rb'))).astype(float); u = lambda v: np.clip(v, 0, 1); g = lambda v: u(v) ** 2 * (3 - 2 * u(v)); 行 = []
@@ -30,7 +30,7 @@ def 量(名, a, x, y, 亮, 镜):
 J = json.load(open(G / 'data/maps/sand_jing.json'))
 for w in J['wide']:
     if w.get('look', 'new') != 'new' or w.get('speed', 1) <= 1 or 'add' in w or 'crop' in w or 'with' in w: continue
-    t = Image.open(G / w['pic'][6:]).convert('RGBA'); W, H = w['size']
+    t = Image.open(G / w['pic'].removeprefix('res://planets/')).convert('RGBA'); W, H = w['size']
     if 'hang' in w: t = swing.pose(t, w['size'], w['hang'], 0, 0)
     elif t.width > W: t = t.crop((0, 0, W, H))
     a = np.array(t)[..., 3] > 127; H, W = a.shape; cx, cy = S[:, 0], S[:, 1]; k = np.ones(len(S))
@@ -41,7 +41,7 @@ for w in J['wide']:
     量(w['pic'][15:-4], a, x, y, k > .3, S)
 L = json.load(open(G / 'data/maps/sand_lg.json'))['gou']; ax, ay = L['at'] if isinstance(L['at'], list) else (5440, -3445); C = S - [ax, ay]; C = C[(C[:, 0] >= -20) & (C[:, 0] <= 2300) & (C[:, 1] >= -20) & (C[:, 1] <= 2940)]
 for q in L['front']:
-    a = np.array(Image.open(G / q['pic'][6:]).convert('RGBA').crop((0, 0, *q['size'])))[..., 3] > 127; cx, cy = C[:, 0], C[:, 1]; x = q['at'][0] - (cx if q['speed'] == [1, 1] else np.floor((cx - q['ref']) * q['speed'][0] + .5)); y = q['at'][1] - cy; ok = np.ones(len(C), bool)
+    a = np.array(Image.open(G / q['pic'].removeprefix('res://planets/')).convert('RGBA').crop((0, 0, *q['size'])))[..., 3] > 127; cx, cy = C[:, 0], C[:, 1]; x = q['at'][0] - (cx if q['speed'] == [1, 1] else np.floor((cx - q['ref']) * q['speed'][0] + .5)); y = q['at'][1] - cy; ok = np.ones(len(C), bool)
     for n, v in (('cam_x', cx), ('cam_y', cy)):
         if n in q: ok &= (v >= q[n][0]) & (v <= q[n][1])
     if 'edge' in q: ok &= g((cx - q['edge'][0]) / (q['edge'][1] - q['edge'][0])) > .3

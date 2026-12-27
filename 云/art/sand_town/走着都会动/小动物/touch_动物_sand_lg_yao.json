@@ -2,7 +2,7 @@
  "_comment": "云/tools/sand_town/走着都会动/小动物.py 生成，不要手改",
  "id": "动物_sand_lg_yao",
  "block": "sand_lg_yao",
- "pic": "res://art/newlook/touch/suiwapo/图.png",
+ "pic": "res://planets/art/newlook/touch/suiwapo/图.png",
  "props": "",
  "dust": false,
  "rect": [

@@ -1,9 +1,9 @@
 """渠尾细腰的那块石墩倒了的样子：石墩.png 第 2 格的腰断开，石帽滑下来，斜靠在西边。
-出 cloud_steam/art/newlook/flood/石墩_倒.png（100 × 38，石墩正中在第 62 列）。python3 -B 石墩_倒.py（sand-lift）"""
+出 云/planets/art/newlook/flood/石墩_倒.png（100 × 38，石墩正中在第 62 列）。python3 -B 石墩_倒.py（sand-lift）"""
 import os
 import numpy as np
 from PIL import Image
-家 = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../cloud_steam/art/newlook/flood/')
+家 = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../../云/planets/art/newlook/flood/')
 A = np.array(Image.open(家 + '石墩.png').convert('RGBA'))[:, 76:152]
 断 = 20                                                     # 腰最细的那一行
 O = np.zeros((38, 100, 4), np.uint8); 左 = 62 - 38

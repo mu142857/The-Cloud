@@ -1,9 +1,9 @@
 """沿着走线一步步走，看前景盖住章鱼多少、盖住门和东西多少。读 lianggou_make.py 出好的游戏图。
-python3 -B 查挡.py [出图_%s.png] [--工程 别处的cloud_steam]：列出盖住身子三成以上、或者盖住脸的每一段。"""
+python3 -B 查挡.py [出图_%s.png] [--工程 别处的云/planets]：列出盖住身子三成以上、或者盖住脸的每一段。"""
 import json, sys; from pathlib import Path; import numpy as np; from PIL import Image
-ROOT = Path(__file__).resolve().parents[3]; O = ROOT / 'art/sand_town/凉沟'; D = json.load(open(ROOT / 'docs/砂岩星球/凉沟.json')); 工程 = Path(sys.argv[sys.argv.index('--工程') + 1]) if '--工程' in sys.argv else ROOT.parent / 'cloud_steam'; G = json.load(open(工程 / 'data/maps/sand_lg.json'))['gou']['front']
-J = json.loads((ROOT.parent / 'cloud_steam/art/octo/octo.json').read_text()); W, H = J['frame']; AX, AY = J['anchor']; 人 = np.array(Image.open(ROOT.parent / 'cloud_steam/art/octo/octo.png').convert('RGBA').crop((0, 0, W, H)))[..., 3] > 0; ys, xs = np.nonzero(人); 顶 = ys.min(); 脸 = 人.copy(); 脸[顶 + (AY - 顶) * 3 // 4:] = False
-L = [(q, np.array(Image.open(工程 / q['pic'].replace('res://', '')).convert('RGBA'))[..., 3] > 0) for q in G if '飞絮' not in q['n']]
+ROOT = Path(__file__).resolve().parents[3]; O = ROOT / 'art/sand_town/凉沟'; D = json.load(open(ROOT / 'docs/砂岩星球/凉沟.json')); 工程 = Path(sys.argv[sys.argv.index('--工程') + 1]) if '--工程' in sys.argv else ROOT.parent / '云/planets'; G = json.load(open(工程 / 'data/maps/sand_lg.json'))['gou']['front']
+J = json.loads((ROOT.parent / '云/planets/art/octo/octo.json').read_text()); W, H = J['frame']; AX, AY = J['anchor']; 人 = np.array(Image.open(ROOT.parent / '云/planets/art/octo/octo.png').convert('RGBA').crop((0, 0, W, H)))[..., 3] > 0; ys, xs = np.nonzero(人); 顶 = ys.min(); 脸 = 人.copy(); 脸[顶 + (AY - 顶) * 3 // 4:] = False
+L = [(q, np.array(Image.open(工程 / q['pic'].replace('res://planets/', '')).convert('RGBA'))[..., 3] > 0) for q in G if '飞絮' not in q['n']]
 def 遮(cx, cy, x0, y0, w, h):
     """屏幕上这一块里，前景盖住了哪些格子。"""
     m = np.zeros((h, w), bool)

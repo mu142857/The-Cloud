@@ -1,8 +1,8 @@
-"""一直按着右往东跑，头一段赶集路给飞碟抓几回。只读 cloud_steam/data，钟照 scripts/drone.gd，机身拖的那点、铃和灯停下等她的都不算，所以比真的多抓一点。
+"""一直按着右往东跑，头一段赶集路给飞碟抓几回。只读 云/planets/data，钟照 scripts/drone.gd，机身拖的那点、铃和灯停下等她的都不算，所以比真的多抓一点。
   python3 -B 一直往东_核.py [秒数，不写 90]"""
 import json, sys
 from pathlib import Path
-D = Path(__file__).resolve().parents[4] / "cloud_steam/data"
+D = Path(__file__).resolve().parents[4] / "云/planets/data"
 R = json.loads((D / "drone.json").read_text())["drone"]; T = json.loads((D / "tether.json").read_text()); J = json.loads((D / "jar_show.json").read_text())
 EASE = json.loads((D / "drone_look.json").read_text())["起停"]; TO, FR, H = float(T["to"]), float(R["from"]), R["hold"]; HALF = R["light_w"] / 2
 L = (TO - FR) / R["speed"] + EASE; LAP = 2 * (L + H); WALL = T["wall"][0] - 10; SHIP = -1630; STOP = R["stops"][0]; DT = 1 / 60

@@ -3,7 +3,7 @@ import sys, io, math, contextlib; from pathlib import Path; sys.dont_write_bytec
 出, x0, x1, 脚, 等 = Path(sys.argv[1]).resolve(), *map(float, sys.argv[2:5]), float(sys.argv[5]) if len(sys.argv) > 5 else 2.
 H = Path(__file__).resolve(); sys.argv = ['x']; 根 = H.parents[4]
 import importlib.util; sp = importlib.util.spec_from_file_location('老藤', H.parent / '老藤.py'); L = importlib.util.module_from_spec(sp); sp.loader.exec_module(L)
-import os, numpy as np; from PIL import Image; os.chdir(根 / 'cloud_steam'); sys.path.insert(0, 'tools'); import hang_rest
+import os, numpy as np; from PIL import Image; os.chdir(根 / '云/planets'); sys.path.insert(0, 'tools'); import hang_rest
 条们 = [L.条(v) for v in L.d['vines'] if v['layer'] == '近']; 层 = L.d['layers']['近']; 原藤 = hang_rest.vines
 def 新藤(n):
     if n != '近': return 原藤(n)

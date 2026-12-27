@@ -4,7 +4,7 @@ import json, random
 from pathlib import Path
 import numpy as np
 from PIL import Image
-云 = Path(__file__).resolve().parents[2]; 出 = 云 / "art/sand_town/不出摊"; 墙 = 云.parent / "cloud_steam/art/newlook/areas/sand_ji_s4/houses/cai/前墙.png"
+云 = Path(__file__).resolve().parents[2]; 出 = 云 / "art/sand_town/不出摊"; 墙 = 云.parent / "云/planets/art/newlook/areas/sand_ji_s4/houses/cai/前墙.png"
 C = lambda h: (*(int(h[i:i + 2], 16) for i in (0, 2, 4)), 255)
 席 = [C(c) for c in ("b98b66", "a37554", "8c5f45", "764a38", "583229", "3a1f1d")]      # 照菜铺檐上那排草的颜色，亮到暗
 X0, Y0, W, H = 30, 37, 71, 62                                                          # 窗口在前墙图里的位置

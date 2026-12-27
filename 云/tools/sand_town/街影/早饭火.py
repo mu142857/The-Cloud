@@ -1,8 +1,8 @@
-"""早上通铺门口那一小堆灶火：三块石头架一片陶鏊子，上头烙着饼，大坑二坑在旁边吃早饭。在 cloud_steam 下跑 python3 -B ../云/tools/sand_town/街影/早饭火.py
+"""早上通铺门口那一小堆灶火：三块石头架一片陶鏊子，上头烙着饼，大坑二坑在旁边吃早饭。在 云/planets 下跑 python3 -B ../tools/sand_town/街影/早饭火.py
 出 云/art/sand_town/街影/早饭火/ 两张，都是 12 格一排、100 毫秒一格：早饭火.png（36×46，鏊子、石头、火、热气）、早饭火_光.png（104×64，加亮的，照在墙和地上）。
 早饭火_试.png 是贴在街上的样子。scripts/breakfast_fire.gd 画。"""
 import math, numpy as np; from PIL import Image
-D='../云/art/sand_town/街影/早饭火/'; N=12; W,H=36,46; GW,GH=104,64
+D='../art/sand_town/街影/早饭火/'; N=12; W,H=36,46; GW,GH=104,64
 def 噪(i,k): v=math.sin(i*12.9898+k*78.233)*43758.5453; return v-math.floor(v)
 def 椭(cx,cy,rx,ry): y,x=np.mgrid[0:H,0:W]; return ((x+.5-cx)/rx)**2+((y+.5-cy)/ry)**2
 def 涂(a,m,c,al=255): a[m]=(*c,al)

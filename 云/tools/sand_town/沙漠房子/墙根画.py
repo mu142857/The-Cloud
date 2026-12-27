@@ -3,7 +3,7 @@
 python3 -B 墙根画.py [块/屋 …]    出 待审/墙根（第 2 轮 墙根二）/<块>/<屋>/前墙.png（整张）和 贴片.png（只有改过的格子，同样大小）、探到地面.png。
 原.png 是没画墙根以前的前墙，重跑都从它起，装过了再跑也不会叠两遍；谁重画了前墙，先删掉那家的 原.png，在贴之前重跑"""
 import sys,json; from pathlib import Path; import numpy as np; from PIL import Image
-HH=Path(__file__).resolve().parent; G=HH.parents[3]/'cloud_steam'; OUT=HH.parents[2]/'art/sand_town/沙漠房子/待审/墙根'; 二={'sand_huaishu/mian','sand_huaishu/gang','sand_zhenxi/che','sand_ji_s2/tang','sand_ji_s3/guan'}      # 没审过的放 待审/墙根二，待审/墙根 装图的时候会整夹扫进去
+HH=Path(__file__).resolve().parent; G=HH.parents[3]/'云/planets'; OUT=HH.parents[2]/'art/sand_town/沙漠房子/待审/墙根'; 二={'sand_huaishu/mian','sand_huaishu/gang','sand_zhenxi/che','sand_ji_s2/tang','sand_ji_s3/guan'}      # 没审过的放 待审/墙根二，待审/墙根 装图的时候会整夹扫进去
 DOOR=json.loads((G/'data/doors.json').read_text())['houses']
 c3=lambda s:np.array([int(s[i:i+2],16) for i in (0,2,4)],float)
 class 墙:

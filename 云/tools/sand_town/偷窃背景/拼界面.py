@@ -1,7 +1,7 @@
-"""把整个偷窃界面照 cloud_steam/scripts/steal_game.gd 的 _paint 拼成一张 960×540（不开 Godot）。
+"""把整个偷窃界面照 云/planets/scripts/steal_game.gd 的 _paint 拼成一张 960×540（不开 Godot）。
   python3 -B 拼界面.py 新|旧 中午|下午|傍晚 说|选|空 出.png [脸的文件夹]     说 = 他在说话；选 = 我们在挑一句；空 = 都没有"""
 import sys; from pathlib import Path; from PIL import Image, ImageDraw, ImageFont
-R = Path(__file__).resolve().parents[4]; A = R / 'cloud_steam/art/steal'; 新 = R / '云/art/steal/新'; F = ImageFont.truetype(str(R / 'cloud_steam/fonts/PixelFont_ui.ttf'), 28)
+R = Path(__file__).resolve().parents[4]; A = R / '云/planets/art/steal'; 新 = R / '云/art/steal/新'; F = ImageFont.truetype(str(R / '云/planets/fonts/PixelFont_ui.ttf'), 28)
 def 图(p): return Image.open(p).convert('RGBA')
 def 拼(哪, 时, 态, 脸=None, 物=None):
     P = lambda n: 图(A / f'{n}.png'); J = lambda n: 图(Path(脸) / f'portrait_{n}.png') if 脸 else 图(A / 'jar_seller' / f'portrait_{n}.png')

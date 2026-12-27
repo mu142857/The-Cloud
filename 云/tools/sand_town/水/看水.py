@@ -1,8 +1,8 @@
-"""她和水，看样子：后头是真的那一屏，主角跑的是真的 hero_body.gd（门/主角推算/emu.py），水珠、湿脚印、水圈、倒影照抄 cloud_steam/scripts/wet.gd 和 sun_dip.gdshader，改一边要改另一边。
+"""她和水，看样子：后头是真的那一屏，主角跑的是真的 hero_body.gd（门/主角推算/emu.py），水珠、湿脚印、水圈、倒影照抄 云/planets/scripts/wet.gd 和 sun_dip.gdshader，改一边要改另一边。
 python3 -B 看水.py 水帘|水帘_罐|渠_窄|泉眼|旧渠口|水窖|暗渠|出盆 出哪儿      出 <名>.gif（2 倍）和 <名>_格.png（挑六格，4 倍，跟着她）；加 --改前 = 没有这些的时候。后头的水照十拍一换；水窖、暗渠后头是定的"""
 import sys, os, json, math, random, subprocess, tempfile; sys.dont_write_bytecode = True
 from pathlib import Path
-H = Path(__file__).resolve(); R = H.parents[4] / 'cloud_steam'; sys.path[:0] = [str(R / 'tools'), str(H.parents[1] / '门/主角推算')]
+H = Path(__file__).resolve(); R = H.parents[4] / '云/planets'; sys.path[:0] = [str(R / 'tools'), str(H.parents[1] / '门/主角推算')]
 A = sys.argv[1:]; 出 = Path(A[1]).resolve(); os.chdir(R)
 import numpy as np; from PIL import Image; import fresh, emu as E; from gd2py import V2, L as GL
 D = json.loads((R / 'data/wet.json').read_text()); 线 = D['水面'][0]['线']; 渠高 = lambda x: int(np.interp(x, [p[0] for p in 线], [p[1] for p in 线])) - 10; AX, AY = 5440, -3445; f = 1 / 60; rng = random.Random(5); INF = 1e9; rd = lambda v: math.floor(v + .5)
@@ -56,7 +56,7 @@ def 水色(c, k):
     l = (q @ np.linalg.inv(M2).T) ** 3; c = np.clip(l @ np.linalg.inv(M1).T, 0, 1); return np.where(c > .0031308, 1.055 * c ** (1 / 2.4) - .055, c * 12.92) * 255
 镜 = D['倒影']['窖'] if A[0] == '水窖' else D['倒影']['道']['shut'] if A[0] == '旧渠口' else None
 暗 = [dict(图=[f'art/sun/taowa_sand_qu_x{k}_水.png'], 框=json.loads((R / 'art/sun/sheets.json').read_text())[f'taowa_sand_qu_x{k}_水'], 毫秒=100) for k in (1, 2, 3, 4)] if A[0] in ('暗渠', '出盆', '渠_窄') else []      # 渠水的归 sun.gd：同一个着色器，一块一张遮罩
-罩 = [np.array(Image.open(R / p.replace('res://', ''))) for p in 镜['图']] if 镜 else []
+罩 = [np.array(Image.open(R / p.replace('res://planets/', ''))) for p in 镜['图']] if 镜 else []
 def 照(im, o, px, py, up, beat, 镜=镜, 罩=罩):
     if not 镜:
         for q in 暗: 照(im, o, px, py, up, beat, q, [np.array(Image.open(R / q['图'][0]))])
