@@ -54,15 +54,17 @@ const MUTED := Color("8fa69a")
 const ACCENT := Color("c48fb4")
 const EDGE := Color("4d6659")
 const MARK := "▸"
-func bag_cols() -> int:
-	return ceili(main.eco.capacity()*0.5)
-
 const MERCHANT_BACK := Rect2(398,18,20,20)
 const SHOPS := {
 	"gangpo":["gang",Rect2(34,79,120,47),Color("d79060")],
 	"manyi":["pi",Rect2(42,83,120,47),Color("9bcac5")],
 	"zhengyi":["mian",Rect2(25,107,120,47),Color("efbd69")],
 	"kit":["yan",Rect2(28,142,120,47),Color("afacca")]
+}
+const SERVICE_ROOM := {
+	"catch":preload("res://art/newlook/areas/sand_huaishu/houses/shu/室内.png"),
+	"bet":preload("res://art/newlook/areas/sand_huaishu/houses/tuo/室内.png"),
+	"gate":preload("res://art/steal/新/portrait_bg.png")
 }
 var room: Texture2D
 const BACK := Rect2(383,65,19,19)
@@ -578,12 +580,21 @@ func _choices() -> void:
 		label(opts[i],x+19,y,LIGHT if choice==i else MUTED,68)
 
 # 上半部是货架，下半部按物品栏的真实顺序和堆叠显示。
+func bag_cols() -> int:
+	return ceili(main.eco.capacity()*0.5)
+
 func slot_rect(i: int, sell: bool) -> Rect2:
 	if sell:
 		var cols := bag_cols()
 		return Rect2(roundi(242-cols*17.5)+i%cols*35,143+floori(float(i)/cols)*28,32,26)
-	if pid in SHOPS: return Rect2(76+i*35,62,32,32)
-	return Rect2(91,94+i*27,122,26)
+	match pid:
+		"gangpo": return Rect2(76+i*37+(14 if i>=2 else 0),62,32,32)
+		"manyi": return Rect2(236+i*44,55,37,37)
+		"kit": return Rect2(76+i*36+(12 if i>=2 else 0),62,32,32)
+		"zhengyi": return Rect2(76+i*51,47,48,47)
+		"bet": return Rect2(88+i*109,97,103,62)
+		"catch": return Rect2(88,95,304,67)
+		_: return Rect2(90,94+i*25,129,23)
 
 func _slot(r: Rect2, id: String, selected: bool, active: bool, count := 1) -> void:
 	var edge: Color = SHOPS[pid][2] if pid in SHOPS else ACCENT
@@ -596,11 +607,23 @@ func _slot(r: Rect2, id: String, selected: bool, active: bool, count := 1) -> vo
 		draw_rect(Rect2(r.end-Vector2(11,13),Vector2(10,12)),DARK)
 		label(str(count),int(r.end.x)-20,int(r.end.y)-2,LIGHT,18,HORIZONTAL_ALIGNMENT_RIGHT)
 
-func _slots(rows: Array) -> void:
-	for i in rows.size():
+func _shelf(stock: Array) -> void:
+	var x := 74 if pid=="manyi" else 288
+	draw_texture_rect_region(room,Rect2(x,47,120,47),SHOPS[pid][1])
+	if pid in ["kit","gangpo"]:
+		label("改衣" if pid=="kit" else "陶器",76,57,MUTED,76)
+		label("零件" if pid=="kit" else "瓦料",160,57,MUTED,82)
+	for i in stock.size():
 		var r := slot_rect(i,false)
-		label(rows[i][1],124,int(r.position.y)+18,LIGHT if i==row else MUTED,89)
-		_slot(Rect2(r.position,Vector2.ONE*r.size.y),rows[i][3],i==row,true)
+		var selected := not selling and i==row
+		var active := unavailable(stock[i])==""
+		if pid=="zhengyi":
+			draw_rect(r,SHOPS[pid][2] if selected else EDGE)
+			draw_rect(r.grow(-1),Color("392624") if selected else Color("191d1a"))
+			icon(stock[i][3],int(r.get_center().x),61,19,Color.WHITE if active else Color(1,1,1,0.42))
+			label(["堂食","端走","青菜","瓜干"][i],int(r.position.x),88,LIGHT if active else MUTED,48,HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			_slot(r,stock[i][3],selected,active)
 
 func _goods() -> void:
 	var stock := menu()
@@ -611,7 +634,7 @@ func _goods() -> void:
 	var trim: Color = SHOPS[pid][2]
 	draw_rect(Rect2(60,14,360,235),EDGE)
 	draw_rect(Rect2(61,15,358,233),Color("0e1816",0.98))
-	draw_texture_rect_region(room,Rect2(288,47,120,47),SHOPS[pid][1])
+	_shelf(stock)
 	label(TITLES[pid],75,35,trim,215)
 	icon("coin",305,29,12)
 	label("%d 元"%ledger.money(),314,35,GOLD,77,HORIZONTAL_ALIGNMENT_RIGHT)
@@ -619,9 +642,6 @@ func _goods() -> void:
 		draw_rect(Rect2(404+i,25+i,1,1),MUTED)
 		draw_rect(Rect2(410-i,25+i,1,1),MUTED)
 	for y in [42,113,202]: draw_rect(Rect2(73,y,334,1),EDGE)
-	for i in stock.size():
-		_slot(slot_rect(i,false),stock[i][3],not selling and i==row,unavailable(stock[i])=="")
-	label("货架",75,57,MUTED if selling else LIGHT,64)
 	label("大衣   %d/%d" % [main.eco.slots_used(),main.eco.capacity()],75,135,LIGHT if selling else MUTED,154)
 	label("选中随身物品可出售",206,135,MUTED,199,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in main.eco.capacity():
@@ -666,11 +686,43 @@ func description(id: String) -> String:
 		"return": return "砂岩星往返森林星，限一次。"
 		_: return BARGAIN[rank_at_gate()]
 
+func _services(rows: Array) -> void:
+	var bg: Texture2D = SERVICE_ROOM[pid]
+	match pid:
+		"gate":
+			# 票根的锯齿边与本地线路，随还价更新当前报价。
+			draw_texture_rect_region(bg,Rect2(229,95,158,72),Rect2(610,0,316,144))
+			draw_rect(Rect2(229,95,158,72),Color("28191566"))
+			for y in range(96,166,6):
+				for x in [229,384]: draw_rect(Rect2(x,y,3,3),Color("0e1816"))
+			label("砂岩星  →  森林星",232,116,LIGHT,152,HORIZONTAL_ALIGNMENT_CENTER)
+			for x in range(238,380,6): draw_rect(Rect2(x,126,3,1),LIGHT)
+			var ticket: Array = rows[1 if row==2 else row]
+			draw_rect(Rect2(237,134,142,23),DARK)
+			label("%s 元" % ticket[2],237,150,GOLD,142,HORIZONTAL_ALIGNMENT_CENTER)
+			for i in rows.size():
+				var r := slot_rect(i,false)
+				if i==row: draw_rect(r,PANEL)
+				icon(rows[i][3],105,int(r.get_center().y),18)
+				label(rows[i][1],122,int(r.position.y)+17,GOLD if i==row else LIGHT,96)
+		"bet":
+			draw_texture_rect_region(bg,Rect2(307,97,83,62),Rect2(62,64,83,62))
+			for i in rows.size():
+				var r := slot_rect(i,false)
+				draw_rect(r,GOLD if i==row else EDGE)
+				draw_rect(r.grow(-1),Color("462d26") if i==row else Color("211e1c"))
+				icon("coin",int(r.get_center().x),117,26)
+				label(rows[i][1],int(r.position.x),148,LIGHT,103,HORIZONTAL_ALIGNMENT_CENTER)
+		"catch":
+			draw_texture_rect_region(bg,Rect2(88,95,129,67),Rect2(42,173,129,67))
+			icon("shard",154,128+roundi(7*sin(main.clock*4)),36)
+			label("试一次   免费",236,121,LIGHT,150)
+			label("接住赢 100 元",236,146,GOLD,150)
+
 func _counter() -> void:
 	if pid in SHOPS: return _goods()
 	var rows := menu()
 	var item: Array = rows[row]
-	var blocked := unavailable(item,selling)
 	draw_rect(Rect2(76,60,328,168),EDGE)
 	draw_rect(Rect2(77,61,326,166),Color("0e1816",0.96))
 	label(TITLES[pid],89,80,LIGHT,194)
@@ -682,15 +734,10 @@ func _counter() -> void:
 		draw_rect(Rect2(389+i,71+i,1,1),MUTED)
 		draw_rect(Rect2(395-i,71+i,1,1),MUTED)
 	for y in [87,192]: draw_rect(Rect2(88,y,304,1),Color(EDGE,0.65))
-	_slots(rows)
-	var lift := roundi(2.0*sin(main.clock*2.7))
-	icon(item[3],306,117+lift,42)
-	label(item[1],223,155,LIGHT,92)
-	var price := "%d 元"%item[2] if item[2]>0 else ("免费" if pid=="catch" else "")
-	if blocked!="": price = "售罄"
-	label(price,315,155,GOLD if blocked=="" else MUTED,75,HORIZONTAL_ALIGNMENT_RIGHT)
+	_services(rows)
 	var help := "空格 确认    X 取消" if confirm else "空格 选择    X 返回"
-	if pid=="gate" and not confirm: help = "仅询价    空格 选择    X 返回"
+	if pid=="gate": help = "仅询价    空格 选择    X 返回"
+	if pid=="bet" and not confirm: help = "每次 50 元    空格 选择    X 返回"
 	label(help,88,186,MUTED,304,HORIZONTAL_ALIGNMENT_CENTER)
 	var info := note if note!="" else description(item[0])
 	label(info,88,214,GOLD if confirm else LIGHT,304,HORIZONTAL_ALIGNMENT_CENTER)
