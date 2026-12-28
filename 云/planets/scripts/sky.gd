@@ -7,7 +7,9 @@ extends RefCounted
 const DATA := "res://planets/data/sky.json"
 const SHADER := preload("res://planets/scripts/sky.gdshader")
 const FROM := Vector2(-2060, 181)
-const WIND := 2.0                 # 云层每秒向右几像素，和走路、爬高无关
+# 每秒向右几像素、起始采样列。近沙只循环中间实心的一段，换河谷时两边不能透。
+const WIND := {"尘河": [2.0, 300.0], "空气": [1.0, 0.0], "沙墙": [3.0, 205.0], "近沙": [5.0, 12.0]}
+const SAND_BAND := Vector2(376, 878)
 const BIG_DROP := 70.0             # 傍晚沙里那团大光往下掉几格，落到地平线
 
 static var _book := {}
@@ -26,12 +28,6 @@ static func along(line: Array, x: float) -> float:
 	if x <= line[0][0]: return line[0][1]
 	for i in range(1, line.size()): if x <= line[i][0]: return lerpf(line[i - 1][1], line[i][1], (x - line[i - 1][0]) / (line[i][0] - line[i - 1][0]))
 	return line[-1][1]
-
-## 同上，两头照着头一段、末一段的斜度接着走。沙墙用它：从坡后面自己升起来、落下去，不会到了头一下子有、一下子没
-static func beyond(line: Array, x: float) -> float:
-	var p: Array = line[0] if x < line[0][0] else line[-2]
-	var q: Array = line[1] if x < line[0][0] else line[-1]
-	return along(line, x) if x >= line[0][0] and x <= line[-1][0] else p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])
 
 ## 远景的镜头要往下补几像素：集市的街往上爬了一截，远处的山不跟着沉下去。x = 镜头左边
 static func rise(x: float, deep: bool) -> float:
@@ -55,14 +51,14 @@ static func sun(at: Vector2, deep: bool, night: float) -> Vector2:
 static func light(at: Vector2, deep: bool, night: float) -> Vector2:
 	var s := sun(at, deep, night)
 	var k := soft(at.x, deep)
-	return s if k <= 0.0 else s.lerp(_big(at, walk(deep), night), k)
+	return s if k <= 0.0 else s.lerp(_big(night), k)
 
 ## 沙里那团大光有几成
 static func soft(x: float, deep: bool) -> float:
 	return along(walk(deep)["大光"], x) if walk(deep).has("大光") else 0.0
 
-static func _big(at: Vector2, way: Dictionary, low: float) -> Vector2:
-	return Vector2(along(way["光三位"], at.x), 84.0 + roundf(BIG_DROP * low) - roundf((at.y - FROM.y) * 0.06))
+static func _big(low: float) -> Vector2:
+	return Vector2(331, 84.0 + roundf(BIG_DROP * low))
 
 ## 地上的长影子有几成：漫天沙的时候淡掉
 static func shadow(x: float, deep: bool) -> float:
@@ -74,12 +70,18 @@ func add(n: String, s: Sprite2D) -> void:
 	s.flip_h = book()["图"][n].get("翻", false)
 	s.material = ShaderMaterial.new()
 	s.material.shader = SHADER
+	if n == "近沙": s.material.set_shader_parameter("band", SAND_BAND)
 	var c: Array = book()["光_傍晚乘"]
 	s.material.set_shader_parameter("glow_dusk", Vector3(c[0], c[1], c[2]))
 
 ## 傍晚那张、沙影、沙光。读好了才来
 func dress(n: String, key: String, tex: Texture2D) -> void:
 	pics[n].material.set_shader_parameter(key, tex)
+
+## 最薄的一层画在天底图上，和凉沟口共用。落日因山高多沉下去的几格不带动云。
+static func wisps(s: Sprite2D, seconds: float, extra := 0.0) -> void:
+	var width := s.region_rect.size.x if s.region_enabled else s.texture.get_size().x
+	s.material.set_shader_parameter("wisps", Vector2(fposmod(-roundf(seconds * 0.75), width * 2.0), extra))
 
 ## cam = 镜头左上角的世界坐标
 ## night = 天的图几成傍晚，low = 太阳往下掉了几成，wash = 乘什么（早上、下午的天色）
@@ -93,27 +95,37 @@ func sync(cam: Vector2, at: Vector2, deep: bool, night: float, low := -1.0, wash
 		if not s.visible: continue
 		var up: float = q["上"]
 		var down := 0.0
-		if q.has("下移"): down = (float(q["下移"]) + sink(at, deep) * smoothstep(0.62, 1.0, low)) * low
-		elif n == "沙墙": down = beyond(way["沙高"], at.x)
-		elif n == "近沙": down = beyond(way["近沙高"], at.x)
+		if q.has("下移"):
+			down = (float(q["下移"]) + sink(at, deep) * smoothstep(0.62, 1.0, low)) * low
+			wisps(s, seconds, roundf(down) - roundf(float(q["下移"]) * low))
+		elif n == "近沙": down = -22.0
 		s.position = cam + Vector2(-roundf((at.x - q["起"]) * q["速"][0]), roundf(down) - up - roundf((at.y - FROM.y) * q["速"][1]))
 		if s.position.y - cam.y >= 270.0:          # 整片还在屏幕底下
 			s.visible = false
 			continue
 		s.material.set_shader_parameter("night", night)
 		s.self_modulate = wash
-		if n == "尘河":
-			var width := s.region_rect.size.x if s.region_enabled else s.texture.get_size().x
-			s.material.set_shader_parameter("cloud_x",fposmod(300.0-roundf(seconds*WIND),width*2.0)/width)
-			s.self_modulate.a *= 0.78
-		elif n == "沙墙": _glow(s, s.position - cam, way, at, deep, night, low)
+		if not WIND.has(n): continue
+		var width := s.region_rect.size.x if s.region_enabled else s.texture.get_size().x
+		var span := SAND_BAND.y - SAND_BAND.x if n == "近沙" else width
+		var phase := fposmod(float(WIND[n][1]) - roundf(seconds * float(WIND[n][0])), span * 2.0)
+		s.material.set_shader_parameter("cloud_x", phase / width)
+		# 路段决定风沙浓淡，不能拿镜头去推沙纹。换天前后用同一幅画的厚沙盖满屏幕。
+		if n == "尘河": s.self_modulate.a *= 0.78
+		elif n == "近沙": s.self_modulate.a *= smoothstep(4400, 4740, at.x) * (1.0 - smoothstep(5100, 5480, at.x))
+		elif n == "沙墙":
+			var dense := 0.0 if deep else smoothstep(3740, 4440, at.x) * (1.0 - smoothstep(4560, 4920, at.x))
+			s.self_modulate.a *= smoothstep(1320, 3410, at.x) * (1.0 if deep else 1.0 - smoothstep(4620, 4940, at.x))
+			s.material.set_shader_parameter("dense", dense)
+			var column := int(width - absf(fposmod(sun(at, deep, low).x + phase, 2.0 * width) - width))
+			_glow(s, s.position - cam, way, at, deep, night, low, column)
 
 func _here(q: Dictionary, x: float, deep: bool) -> bool:
 	if deep and q.has("只在") or x < q.get("从", -INF) or not deep and x >= q.get("地上到", INF): return false
 	return true
 
 ## 沙后头两座高台的影子，和埋在沙里的太阳。put = 沙墙的左上角在屏幕上哪儿
-func _glow(s: Sprite2D, put: Vector2, way: Dictionary, at: Vector2, deep: bool, night: float, low: float) -> void:
+func _glow(s: Sprite2D, put: Vector2, way: Dictionary, at: Vector2, deep: bool, night: float, low: float, column: int) -> void:
 	var m: ShaderMaterial = s.material
 	var dark := along(way["影子"], at.x) if way.has("影子") else 0.0
 	m.set_shader_parameter("shade_k", dark * lerpf(1.0, float(book()["沙影"]["傍晚乘"]), night))
@@ -122,8 +134,8 @@ func _glow(s: Sprite2D, put: Vector2, way: Dictionary, at: Vector2, deep: bool, 
 		m.set_shader_parameter("shade_at", Vector2(-roundf((at.x - q["起"]) * q["速"][0]) - float(book()["沙影"]["左多"]), -float(q["上"]) - roundf((at.y - FROM.y) * q["速"][1])) - put)
 	var disc := sun(at, deep, low)
 	var top: Array = book()["沙顶"]
-	var deepness: float = disc.y - put.y - float(book()["图"]["沙墙"]["上"]) - top[clampi(int(disc.x - put.x), 0, top.size() - 1)]      # 太阳在沙顶下面多深
-	var big := _big(at, way, low) if soft(at.x, deep) > 0.0 else disc
+	var deepness: float = disc.y - put.y - float(book()["图"]["沙墙"]["上"]) - top[clampi(column, 0, top.size() - 1)]      # 太阳在沙顶下面多深
+	var big := _big(low) if soft(at.x, deep) > 0.0 else disc
 	for i in 3:
 		var g: Dictionary = book()["沙光"][i]
 		var u := soft(at.x, deep)

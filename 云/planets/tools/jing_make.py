@@ -79,7 +79,7 @@ sky["图"] = {}
 def sky_layer(name, pic, more_pics=(), **q):
     """天的一层：白天、傍晚各一张。从 = 镜头 x 过了这儿才有；地上到 = 走到这儿就没了（暗渠地上不管，一直是第一片天）；起 = 图的左边对着哪个镜头 x；上 = 图往上多画了几行"""
     src = next(l for l in sky["层"] if l["名"] == pic)
-    if name in ("天", "天_东", "尘河"): src["速"] = [0, 0]  # 云靠风吹，天和太阳不跟镜头走
+    if name in ("天", "天_东", "尘河", "空气", "沙墙", "近沙"): src["速"] = [0, 0]  # 云靠风吹，天和太阳不跟镜头走
     path, _, size = put(SKY / f"{pic}.png", "天/" + pic, False)
     extra = {"dusk": put(SKY / f"傍晚/{pic}.png", "天/傍晚_" + pic, False)[0]} | {k: put(SKY / f"{n}.png", "天/" + n, False)[0] for k, n in more_pics}
     assert size == [src["宽"], src["高"]], src
@@ -106,7 +106,7 @@ sky_layer("天", "尘河_天", 地上到=turn, 下移=sky["傍晚下移"])
 sky_layer("天_东", "高台_天", 从=turn, 起=turn, 下移=sky["傍晚下移"], 只在="地上")
 sky_layer("尘河", "尘河_云")
 sky_layer("高台", "高台_高台", 从=turn, 起=turn, 只在="地上")
-sky_layer("沙墙", "沙墙", [("shade", "沙影"), ("glow1", "沙光_一"), ("glow2", "沙光_二"), ("glow3", "沙光_三")])
+sky_layer("沙墙", "沙墙", [("shade", "沙影"), ("glow1", "沙光_一"), ("glow2", "沙光_二"), ("glow3", "沙光_三")], 从=1320, 地上到=4940)
 a = np.asarray(Image.open(SKY / "沙墙.png").convert("RGBA"))[..., 3] > 0
 sky["沙顶"] = [int(v) - 44 for v in a.argmax(0)]           # 沙墙每一列从哪一行开始有沙：太阳埋多深照它算
 for first in read(NEW / "层.json")["层"]:
@@ -127,8 +127,7 @@ for first in read(NEW / "层.json")["层"]:
             for q in new["layers"][-2:]:
                 f = ROOT / q["pic"].removeprefix('res://planets/'); im = Image.open(f).convert("RGBA"); r = (box[0] - q["at"][0], box[1] - q["at"][1], box[2] - q["at"][0], box[3] - q["at"][1])
                 im.paste((0, 0, 0, 0), (max(r[0], 0), max(r[1], 0), min(r[2], im.width), min(r[3], im.height))); q["pic"] = save(im, f"远新/{q['name']}_没有集市"); used.discard(f)
-            sky_layer("近沙", "近沙", 起=next(q["起"] for q in read(SKY / "天.json")["层"] if q["名"] == "近沙"), 只在="地上")          # 背景/近沙.py 出的，自己在跑的沙。起、近沙高、图是一套，都读 sand-far 的
-            sky["走法"]["地上"]["近沙高"] = read(SKY / "天.json")["近沙高"]          # sand-far 定的，和图是一套，要换一起换。4720 以前就要高过集市的塔：塔 4752 才进画面，晚了就露个塔顶飘在沙上
+            sky_layer("近沙", "近沙", 从=4400, 地上到=5480, 只在="地上")  # 这里只管预读；浓淡在 sky.gd，图的位置只随风走
 (ROOT / "data/sky.json").write_text(json.dumps(sky, ensure_ascii=False, indent=1))
 parts = read(NEW / "件.json")
 parts = parts["件"] + [c | {"淡": True} for c in parts["件_跟着淡"]]      # 后一份属于远处的小集市，跟着「沙尘」一起淡

@@ -126,7 +126,7 @@ def backdrop(im):
         a, b = f["reach"][2:]; cy = min(max(cy, a), b) if DEEP else min(max(cy + rise(cx), a), b) if SHOT and NEW else cy
         if SHOT: cx = min(max(cx, f["reach"][0]), f["reach"][1])                          # 左右也夹住，和 scripts/backdrop.gd 的 sync 一样：不夹的话世界东头远坡会断一截
         if TINT and NEW: t = dim(t, far_tone(l))
-        x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]) + lean(l["name"]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])
+        x = l["at"][0] - round((cx - f["zero"][0]) * l["speed"][0]); y = l["at"][1] - round((cy - f["zero"][1]) * l["speed"][1])
         if SHOT:
             if NEW: things(im, f, l, y - l["at"][1], x - l["at"][0], True)
             for k in (range(x % t.width - t.width, 480, t.width) if l.get("loop") else [x]): put(im, t, CAM[0] - X0 + k, CAM[1] - Y0 + y, l.get("add"))
@@ -145,17 +145,9 @@ def sky_at():
     return min(max(x, a), b), min(max(y, c), d), "暗渠地上" if DEEP else "地上"
 
 
-def lean(name):
-    """鼓楼顶那一带，镇上的天整片往右挪几格，和坐吊篮下来时沟里那个太阳对上（scripts/lianggou.gd 的 _town_drift）"""
-    p = ROOT / "data/maps/sand_lg.json"
-    if DEEP or not NEW or not SHOT or name not in ("天", "天_东", "高台", "沙墙", "远山", "远山_东", "远山_集", "空气") or not p.exists(): return 0
-    g = json.loads(p.read_text())["gou"]; w = g["way"]; return round(w["sun"]["town"] * max(0, 1 - abs(CAM[0] - g["at"][0] - w["ref"][0]) / w["sun"]["far"]))
-
-
-def beyond(line, x):
-    """折线在 x 处是多少，两头照头一段、末一段的斜度接着走，和 scripts/sky.gd 的 beyond 一样"""
-    p, q = (line[:2] if x < line[0][0] else line[-2:] if x > line[-1][0] else next(z for z in zip(line, line[1:]) if x <= z[1][0]))
-    return p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])
+def smooth(start, end, x):
+    t = min(1., max(0., (x - start) / (end - start)))
+    return t * t * (3. - 2. * t)
 
 
 def sky(im, name):
@@ -166,22 +158,34 @@ def sky(im, name):
     r0 = lambda v: math.copysign(math.floor(abs(v) + .5), v)                   # 和 GDScript 的 roundf 一样
     at = lambda line: float(np.interp(x, [p[0] for p in line], [p[1] for p in line]))
     if DEEP and "只在" in q or x < q.get("从", -1e9) or not DEEP and x >= q.get("地上到", 1e9): return
-    down, gone = 0, 0
-    _t = min(1, max(0, (LOW - .62) / .38)); sink = min(at(W_["傍晚沉"]), 50 + r0((y - 181) * .06)) * _t * _t * (3 - 2 * _t) if "傍晚沉" in W_ else 0      # 和 sky.gd 的 sink 一样。只在傍晚沉：.62 是 day.json 里早上的「日低」
+    down, alpha, dense = 0, 1., 0.
+    _t = min(1, max(0, (LOW - .62) / .38)); sink = min(at(W_["傍晚沉"]), 50) * _t * _t * (3 - 2 * _t) if "傍晚沉" in W_ else 0      # 和 sky.gd 的 sink 一样。只在傍晚沉：.62 是 day.json 里早上的「日低」
     if "下移" in q: down = (q["下移"] + sink) * LOW
     elif name == "沙墙":
-        down = beyond(W_["沙高"], x)
+        alpha = smooth(1320, 3410, x) * (1 if DEEP else 1 - smooth(4620, 4940, x))
+        if not DEEP: dense = smooth(3740, 4440, x) * (1 - smooth(4560, 4920, x))
     elif name == "近沙":
-        down = beyond(W_["近沙高"], x)
-    elif name == "尘河":
-        gone = at(W_["散"])
-        if gone >= 1: return
+        down, alpha = -22, smooth(4400, 4740, x) * (1 - smooth(5100, 5480, x))
+    elif name == "尘河": alpha = .78
     put_ = lambda q, d=0: (-r0((x - q["起"]) * q["速"][0]), r0(d) - q["上"] - r0((y - 181) * q["速"][1]))
     if SHOT and put_(q, down)[1] >= 270: return                                # 整片还在屏幕底下
     px, py = put_(q, down); load = lambda p: np.array(Image.open(ROOT / p.removeprefix('res://planets/')).convert("RGBA"))
     K = LIGHT["几成"] if SHOT else float(bool(EVENING)); a = load(q["图"]).astype(float); a[..., :3] = a[..., :3] * (1 - K) + load(q["晚"])[..., :3] * K if K else a[..., :3]; a = a.round().astype(int)
     if q.get("翻"): a = a[:, ::-1].copy()
-    if gone > 0: a[load(q["另"]["order"])[..., 0] <= gone * 225] = 0
+    # 预览取开场那一刻。横向镜像的区间和 sky.gdshader 一致。
+    col = np.arange(a.shape[1])
+    if name in ("沙墙", "近沙", "尘河"):
+        start, span = (376, 502) if name == "近沙" else (0, len(col))
+        u = (col + {"近沙": 12, "沙墙": 205, "尘河": 300}[name]) % (2 * span)
+        col = start + np.minimum(u, 2 * span - 1 - u)
+        a = a[:, col].copy()
+    if dense:
+        thick = a[184:].copy()
+        front = a[:-184]
+        k = front[..., 3:] / 255 * (1 - dense)
+        front[..., :3] = np.round((front[..., :3] * k + thick[..., :3] * dense) / (k + dense))
+        front[..., 3:] = np.round(255 * (k + dense))
+    a[..., 3] = np.round(a[..., 3] * alpha)
     if name == "沙墙":
         def on(t, u, v, k, sign):
             if np.max(k) <= 0: return
@@ -189,21 +193,15 @@ def sky(im, name):
             if y1 > y0 and x1 > x0: g = t[y0 - v:y1 - v, x0 - u:x1 - u]; c = a[y0:y1, x0:x1, :3]; c += np.round(g[..., :3] * (g[..., 3:] > 0) * k * sign).astype(int); np.clip(c, 0, 255, out=c)
         seg = next(s for s in W_["段"] if x < s["到"]); v = S["图"]["天"]["速"]; dx, dy = seg["日"][0] - r0((x - seg["起"]) * v[0]), seg["日"][1] + r0((S["傍晚下移"] + sink) * LOW) - r0((y - 181) * v[1])
         g = S["图"]["高台"]; gx, gy = put_(g); on(load(q["另"]["shade"]), gx - S["沙影"]["左多"] - px, gy - py, at(W_["影子"]) * (1 + (S["沙影"]["傍晚乘"] - 1) * K) if "影子" in W_ else 0, -1)
-        low = dy - py - q["上"] - S["沙顶"][int(min(max(dx - px, 0), len(S["沙顶"]) - 1))]; lit_ = 1 + (np.array(S["光_傍晚乘"]) - 1) * K
+        low = dy - py - q["上"] - S["沙顶"][col[int(dx - px)]]; lit_ = 1 + (np.array(S["光_傍晚乘"]) - 1) * K
         for i, e in enumerate(S["沙光"]):
             big = i == 2; k = (at(W_["大光"]) if "大光" in W_ else 0) if big else 0 if low <= -30 else float(np.interp(low, *zip(*S["沙光按深"][e["图"]])))
-            cx, cy = (at(W_["光三位"]), 84 + r0(70 * LOW) - r0((y - 181) * .06)) if big and k else (dx, dy)
-            if i == 0 and "大光" in W_: u = at(W_["大光"]) * K; k = max(k, u); cx += (at(W_["光三位"]) - cx) * u; cy += (84 + r0(70 * LOW) - r0((y - 181) * .06) - cy) * u      # 和 sky.gd 的 _glow 一样
+            cx, cy = (331, 84 + r0(70 * LOW)) if big and k else (dx, dy)
+            if i == 0 and "大光" in W_: u = at(W_["大光"]) * K; k = max(k, u); cx += (331 - cx) * u; cy += (84 + r0(70 * LOW) - cy) * u      # 和 sky.gd 的 _glow 一样
             if k > 0: on(load(q["另"][f"glow{i + 1}"]), r0(cx - e["宽"] / 2) - px, r0(cy - e["高"] / 2) - py, k * lit_, 1)
-    a[..., :3] = np.where(load(q["图"])[:, ::-1 if q.get("翻") else 1, 2:3] >= 237, a[..., :3], a[..., :3] * np.array(WASH if SHOT else [1, 1, 1])).round(); t = Image.fromarray(a.astype(np.uint8))
+    a[..., :3] = np.where(load(q["图"])[:, col, 2:3] >= 237, a[..., :3], a[..., :3] * np.array(WASH if SHOT else [1, 1, 1])).round(); t = Image.fromarray(a.astype(np.uint8))
     if SHOT:
-        dx = lean(name)
-        if dx and name in ("天", "天_东"):
-            from PIL import ImageOps
-            t = ImageOps.expand(t, border=(dx, 0, 0, 0))
-            t.paste(t.crop((dx, 0, 2 * dx, t.height)).transpose(Image.Transpose.FLIP_LEFT_RIGHT), (0, 0))
-            dx = 0
-        put(im, t, CAM[0] - X0 + px + dx, CAM[1] - Y0 + py)
+        put(im, t, CAM[0] - X0 + px, CAM[1] - Y0 + py)
         return
     if name == "天": im.paste(tuple(a[-1, 0]), (0, 0, W, H)); im.paste(tuple(a[0, 0]), (0, 0, W, max(0, int(CAM[1] - Y0 + py))))
     for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + py)

@@ -192,6 +192,20 @@ func _sky() -> void:
 			var u: float = cloud.material.get_shader_parameter("cloud_x")
 			ok(cloud.visible and cloud.position-home-cam==Vector2(0,-44) and is_equal_approx(u*width,fposmod(300.0-sec*2.0,width*2.0)), "云跟着镜头跑了 %s %s" % [cam,sec])
 			ok(a.SKY.sun(cam,false,0.0).x==331,"太阳和天底图没有对齐")
+	# 固定时间，镜头折返、升降都不能换采样列；固定镜头，四层都要往右走。
+	for sec in [0.0, 2.0, 1141.0]:
+		for cam in [Vector2(4480, 61), Vector2(4920, 389), Vector2(4480, 61)]:
+			b.sky.sync(home + cam, cam, false, 1.0, 1.0, Color.WHITE, sec)
+			var canvas: Sprite2D = b.sky.pics["天" if cam.x < 4500 else "天_东"]
+			var high: Vector2 = canvas.material.get_shader_parameter("wisps")
+			ok(canvas.visible and canvas.position.x + canvas.offset.x == home.x + cam.x and high.x == fposmod(-roundf(sec * 0.75), 2.0 * canvas.region_rect.size.x), "薄云跟着镜头跑了 %s" % cam)
+			for name_ in a.SKY.WIND:
+				var w: Sprite2D = b.sky.pics[name_]
+				var band: float = a.SKY.SAND_BAND.y - a.SKY.SAND_BAND.x if name_ == "近沙" else w.region_rect.size.x
+				var drift: Array = a.SKY.WIND[name_]
+				var col: float = w.material.get_shader_parameter("cloud_x") * w.region_rect.size.x
+				var origin := Vector2(0, -66 if name_ == "近沙" else -44)
+				ok(w.visible and w.position + w.offset - home - cam == origin and is_equal_approx(col, fposmod(drift[1] - sec * drift[0], 2.0 * band)), "%s 随镜头移动 %s %s" % [name_, cam, sec])
 	# 两片天同时只有一片；尘河贯穿整段；光从哪来走一路不跳
 	var last := Vector2.INF
 	for x in range(-2060, 10361, 4):
@@ -203,6 +217,34 @@ func _sky() -> void:
 		if b.sky.pics["天"].visible == b.sky.pics["天_东"].visible or not b.sky.pics["尘河"].visible: ok(false, "镜头 %d，天不对" % x)
 	ok(a.SKY.sun(Vector2(-2060, 181), false, 0.0) == Vector2(331, 92) and a.SKY.sun(Vector2(4500, 181), false, 1.0) == Vector2(331, 142), "太阳不在图里画的地方")
 	ok(a.SKY.shadow(4500.0, false) == 0.15 and a.SKY.shadow(0.0, false) == 1.0 and a.SKY.shadow(4500.0, true) == 1.0, "漫天沙的时候影子没淡")
+	# 换天、换河谷都在沙后头：4500 整屏是沙墙；4940 河谷露在屏幕里的每一格都被近沙盖着
+	var gorge: Sprite2D = b.pics.filter(func(n): return str(n.name) == "河谷")[0]
+	for x in [4500, 4940]:
+		var w: Sprite2D = b.sky.pics["沙墙" if x == 4500 else "近沙"]
+		var first := 270
+		var top := 0
+		for y in [-290, 60, 140, 168, 221, 260, 400, 480]:
+			var cam := Vector2(x, y)
+			b.sync(home + cam, cam, 1.0)
+			ok(w.visible and w.self_modulate.a == 1.0, "镜头 %s，%s还没盖满" % [cam, w.name])
+			if x == 4500: ok(w.material.get_shader_parameter("dense") == 1.0, "换天时沙墙还没盖满")
+			first = 0 if x == 4500 else mini(first, int(gorge.position.y - home.y - cam.y))
+			top = int(home.y + cam.y - w.position.y) + (184 if x == 4500 else 0)
+		# 取所有高度中最早露出的一行，查完整个循环区间，涵盖任意风相位。
+		var band: Vector2 = w.material.get_shader_parameter("band") if x == 4940 else Vector2(0, w.region_rect.size.x)
+		var spec: Dictionary = b.spec.layers[b.pics.find(w)]
+		for file in [spec.pic, spec.more.dusk]:
+			var img := (load(file) as Texture2D).get_image()
+			if img.is_compressed(): img.decompress()
+			var bare := 0
+			for sx in range(int(band.x), int(band.y)):
+				for sy in range(maxi(first, 0), 270):
+					if img.get_pixel(sx, sy + top).a < 1.0: bare += 1
+			ok(bare == 0, "%s 有 %d 格没盖住" % [file, bare])
+	for q in [[4939, true], [4940, false]]:
+		b.sync(home + Vector2(q[0], 168), Vector2(q[0], 168), 1.0)
+		ok(gorge.visible != q[1], "镜头 %d，河谷该在沙后头换上来" % q[0])
+	ok(a.SKY.rise(5700.0, false) == 0.0 and a.SKY.rise(6400.0, false) == 83.0 and a.SKY.rise(9000.0, false) == 83.0 and a.SKY.rise(9000.0, true) == 0.0, "集市的街往上爬，远景的镜头没跟着补")
 
 func _newlook() -> void:
 	var a: Node2D = main.area
@@ -218,9 +260,6 @@ func _newlook() -> void:
 		if im[q].is_compressed(): im[q].decompress()
 	var solid := func(q: Sprite2D, x: int, y: int) -> bool:
 		return x >= 0 and y >= 0 and x < im[q].get_width() and y < im[q].get_height() and im[q].get_pixel(x, y).a > 0.5
-	var there := func(q: Sprite2D, sx: int, sy: int, cam: Vector2) -> bool:          # 这张图在屏幕这一格上有没有东西，翻过来的也认
-		var o := Vector2(sx, sy) - (q.position - home - cam)
-		return solid.call(q, int(q.region_rect.size.x - 1.0 - o.x) if q.flip_h else int(o.x), int(o.y))
 	for sky in [b.sky.pics["天"], b.sky.pics["天_东"]]: ok(range(0, im[sky].get_height()).all(func(y): return range(0, im[sky].get_width(), 3).all(func(x): return solid.call(sky, x, y))), "天上有洞")
 	var shots := 0
 	for x in range(-2060, 10361, 180): for y in range(-290, 481, 55):
@@ -234,14 +273,6 @@ func _newlook() -> void:
 			var size: Vector2 = q.region_rect.size
 			if not q.visible: continue
 			if l.get("sky", false):          # 天的几层左右都要盖满，天还要盖到画面顶。镜头很低时天的底边差一两行，那几行得让前头的山坡整行挡死
-				if l.name in ["沙墙", "近沙"]:          # 这两片不满一屏，两头是斜着升起来、落下去的：左右图边进了画面，得让前面的层整条挡死
-					for side in [[got.x > 0, int(got.x)], [got.x + size.x < 480, int(got.x + size.x) - 1]]:
-						if not side[0] or side[1] < 0 or side[1] > 479: continue
-						var bare := 0
-						for sy in 270:
-							if there.call(q, side[1], sy, cam) and not range(i + 1, b.pics.size()).any(func(j): return b.pics[j].visible and b.pics[j].self_modulate.a >= 1.0 and there.call(b.pics[j], side[1], sy, cam)): bare += 1
-						if bare > 0: ok(false, "%s 的图边在屏幕 x %d 露出 %d 格，镜头在 %s" % [l.name, side[1], bare, cam])
-					continue
 				if got.x > 0 or got.x + size.x < 480 or str(l.name).begins_with("天") and got.y > 0: ok(false, "%s 盖不满，镜头在 %s，图在 %s" % [l.name, cam, got])
 				if str(l.name).begins_with("天") and got.y + size.y < 270:
 					var open := 0
@@ -275,24 +306,6 @@ func _newlook() -> void:
 						ok(false, "%s 露出平平的%s边，镜头在 %s，屏幕 (%d, %d)" % [l.name, "上" if row == 0 else "下", cam, sx, sy])
 						break
 	ok(b.a == 1.0, "背景没全露")
-	# 换天、换河谷都在沙后头：4500 整屏是沙墙；4940 河谷露在屏幕里的每一格都被近沙盖着
-	var gorge: Sprite2D = b.pics.filter(func(n): return str(n.name) == "河谷")[0]
-	for y in [60, 140, 168, 221, 260, 400]:
-		for x in [4500, 4940]:
-			var cam := Vector2(x, y)
-			b.sync(home + cam, cam, 1.0)
-			var w: Sprite2D = b.sky.pics["沙墙" if x == 4500 else "近沙"]
-			var bare := 0
-			for sx in range(0, 480, 2): for sy in range(0, 270, 2):
-				var at := cam + home + Vector2(sx, sy)
-				if x != 4500 and not solid.call(gorge, int(at.x - gorge.position.x), int(at.y - gorge.position.y)): continue
-				var o := at - w.position
-				if not solid.call(w, int(w.region_rect.size.x - 1.0 - o.x) if w.flip_h else int(o.x), int(o.y)): bare += 1
-			ok(w.visible and bare == 0, "镜头 %s，%s有 %d 格没盖住，换的时候看得出来" % [cam, w.name, bare])
-	for q in [[4939, true], [4940, false]]:
-		b.sync(home + Vector2(q[0], 168), Vector2(q[0], 168), 1.0)
-		ok(gorge.visible != q[1], "镜头 %d，河谷该在沙后头换上来" % q[0])
-	ok(a.SKY.rise(5700.0, false) == 0.0 and a.SKY.rise(6400.0, false) == 83.0 and a.SKY.rise(9000.0, false) == 83.0 and a.SKY.rise(9000.0, true) == 0.0, "集市的街往上爬，远景的镜头没跟着补")
 	_sky()
 
 	# 会动的：21 件，加上远处小集市的 7 件，照说明里的式子走

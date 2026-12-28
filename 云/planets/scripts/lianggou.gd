@@ -8,6 +8,7 @@ extends Node
 ## 自己是 Node 不是 Node2D：air.gd 见了 Node2D 会给底下每一样都挂材质，两张罩子一挂就罩不住了。材质在 _dress() 里自己挂。
 ## 太阳光没开：这几块在 data/sun/ 里没有数，自动当没填的块。
 
+const OUTER_SKY := [&"外_天", &"外_天_傍晚"]
 const AHEAD := Vector2(720, 400)     # 镜头四周多远开始读，KEEP 以外才放掉
 const KEEP := Vector2(1000, 460)       # 竖着只多留 60：人在底下集市、暗渠的时候，沟里的远崖（35 MB）不用留着
 const FLYING := 4                    # 后台同时读几张
@@ -18,7 +19,7 @@ const HANGING := "res://planets/art/newlook/lianggou/踩上去会动"      # 吊
 const LIFT := preload("res://planets/scripts/lift.gd")
 const FLUFF := preload("res://planets/scripts/fluff.gd")
 const WIND := preload("res://planets/scripts/wind.gd")
-const SUNNY := ["高台", "沙墙", "远山", "远山_东", "远山_集", "空气"]      # 镇上的背景里跟太阳画在一起的几层：要挪一起挪
+
 const DUSK := "res://planets/data/maps/sand_lg_dusk.json"      # 傍晚，tools/lianggou_dusk.py 出的
 
 var area: Node2D
@@ -114,6 +115,7 @@ func _build_far() -> void:
 	_out_mask.node.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 	for q in spec.out:
 		var more := {"speed": area.v(q.speed), "zone": _out_mask.zone, "q": q, "heat": _heat(float(q.heat), int(q.size[1]), int(q.at[1]))}
+		if q.n == "外_天": more.speed = Vector2.ZERO
 		if float(q.heat) == 0.0:
 			_out.append(_pic(q, 0, _out_mask.node, more))
 			_swap(_out, q, 0, _out_mask.node)
@@ -123,6 +125,9 @@ func _build_far() -> void:
 			d.name = str(q.n)
 			d.draw.connect(_draw_heat.bind(i))
 			_out.append(i)
+	for sky in _swaps["外_天"]:
+		sky.node.material = ShaderMaterial.new()
+		sky.node.material.shader = area.SKY.SHADER
 	_build_way()
 
 ## 热浪：一行一行左右挪一两像素，八格一圈。挪得一样多的几行并成一条，少画几下
@@ -157,11 +162,13 @@ func _show_far() -> void:
 		if not i.on: continue
 		if i.has("q") and int(i.q.cells) > 1: i.node.frame = cell(i.q.ms, int(i.q.cells), _t)      # 码头外头的鸟
 		i.node.position -= _out_mask.node.position
-		if str(i.path).get_file() == "外_天.png": i.node.position += _sun_drift(i.has("eve"))      # 白天、傍晚两张
+		if i.node.name in OUTER_SKY:
+			i.node.position += _sun_drift(i.has("eve"))
+			if i.tex: area.SKY.wisps(i.node, _t)
 
 # ---------------------------------------------------------------- 半路：坐吊篮下去，身后的集市
 ## 四层房子加炊烟，画在 云/tools/sand_town/凉沟/半路/画.py。最近一层横着绷一幅大遮阳布，它从下面升上来的时候，布的中线以上还是沟里的天，以下是镇上的天（backdrop.gd 画的），换的那一下给布挡着。
-## 两边的太阳本来不在一个地方：沟里的往左下慢慢挪，镇上的整片往右挪，布过的时候对上；镇上那片等横着走远了才松回去。
+## 出沟时隔着遮阳布换天。镇上的天和云不跟吊篮或鼓楼的位置挪。
 ## 收：从鼓楼顶下来、往两边走开，近处一道沙梁从屏幕底下升上来把小镇盖住，正好接上街上看见的那片沙地；小镇一直是实的，只有炊烟先散。站在沟底、码头往外看的时候还是照离正中左右 205～320 淡
 ## 数在 sand_lg.json 的 way.dune（lianggou_make.py 写的），不开 Godot 的那份在 lianggou_look.py，两边要一起改
 var _way: Array[Dictionary] = []
@@ -377,29 +384,11 @@ func _draw_mouth() -> void:
 	for p in pts: uvs.append(p / i.size)
 	i.node.draw_colored_polygon(pts, Color.WHITE, uvs, i.tex)
 
-## 沟里的天挪了多少。太阳往下掉几成跟着镇上走（日低集）；傍晚那张里太阳本来就画低了 20 格，少挪 20，两张叠着的时候太阳在一处
-const SUN_DROP := 54.0                  # 镇上的太阳从晌午到傍晚掉几格（sky.json 的 傍晚下移）
+## 外天把云和日轮画在同一张图上。按图内日心 (419,185) 对齐镇上 (331,88)，
+## 图的起点是 (-20,-27)，晚图里的太阳又低 20 格。吊篮高度不改变这张图。
 func _sun_drift(eve: bool) -> Vector2:
-	var w: Dictionary = spec.way.sun
 	var fall: float = float(main.air.sun.now.get("日低集", night)) if main.air and main.air.on and main.air.sun else night
-	var at_: Vector2 = area.v(w.eve) - Vector2(0, SUN_DROP * (1.0 - fall)) if eve else area.v(w.day) + Vector2(0, SUN_DROP * fall)
-	return (at_ * smoothstep(float(w.during[0]), float(w.during[1]), _cam.y)).round()
-
-## 镇上的天往右挪了多少。只看横着离鼓楼多远：直着往下坐的时候一动不动
-func _town_drift() -> float:
-	var w: Dictionary = spec.way.sun
-	var room: Dictionary = area.room_at(area.origin + main.VIEW / 2.0)
-	if room.get("home", area.book.home_at) != area.book.home_at: return 0.0      # 暗渠有自己的天
-	return roundf(float(w.town) * maxf(1.0 - absf(_cam.x - float(spec.way.ref[0])) / float(w.far), 0.0))
-
-func _lean() -> void:
-	if area.backdrop == null: return
-	var dx := _town_drift()
-	# 天底图刚好一屏宽。只平移采样位置，左缘镜像补齐，云的位置始终只听风。
-	for s: Sprite2D in area.backdrop.pics:
-		if SUNNY.has(str(s.name)): s.offset.x = dx
-		elif s.name in [&"天", &"天_东"] and s.visible and s.material is ShaderMaterial:
-			s.material.set_shader_parameter("sun_shift_px", dx)
+	return Vector2(-68, -70 + roundf(54.0 * fall) - (20 if eve else 0))
 
 ## 走得慢的远处：滚到画面外头了就不画（也不读，见 _near）
 func _seen(i: Dictionary) -> bool:
@@ -477,7 +466,7 @@ func dusk(q: Dictionary, k: float) -> void:
 		q.front_mul = (q.front_mul as Vector3).lerp(tones["前"], w)
 	var base: Vector3 = q.below if main.air.home != area.book.home_at else q.lit      # 黑道、水道和暗渠算一间，air.gd 当地底下
 	for i in _toned:
-		var c: Vector3 = tones[i[1]] / base
+		var c: Vector3 = tones[i[1]] if i[0].name in OUTER_SKY else tones[i[1]] / base
 		i[0].self_modulate = Color(c.x, c.y, c.z, i[0].self_modulate.a)
 	for s in _swaps.values(): s[1].node.self_modulate.a = k if s[0].tex else 1.0
 	for i in _lamps: i.node.self_modulate.a = _lit(i.q, k)
@@ -966,7 +955,6 @@ func _process(dt: float) -> void:
 	_tick_veil(dt)
 	_want(false)
 	_show(dt)
-	_lean()
 
 func _show(dt: float) -> void:
 	root.visible = _view().grow(60.0).intersects(Rect2(-40, 0, 2840, 3360))
@@ -995,7 +983,7 @@ var _dressed := false
 func _dress() -> void:
 	if _dressed or main.air == null or not main.air.mats.has("world"): return
 	_dressed = true
-	for n in root.find_children("*", "CanvasItem", true, false): if n.clip_children == CanvasItem.CLIP_CHILDREN_DISABLED and not n in _eyes: n.material = main.air.mats.world
+	for n in root.find_children("*", "CanvasItem", true, false): if n.clip_children == CanvasItem.CLIP_CHILDREN_DISABLED and not n in _eyes and n.name not in OUTER_SKY: n.material = main.air.mats.world
 	for i in _front: if i.speed.x > 1.0 or str(i.q.pic).contains("粗绳"): i.node.material = main.air.mats.front
 	for b in under.boats:                # 泉眼的木盆
 		if not b.has("rim"): continue

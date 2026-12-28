@@ -31,7 +31,7 @@ void fragment() {
 	vec2 to = s - at_sun;
 	float lit = exp(-length(vec2(to.x, to.y * 0.54)) / wide);
 	vec4 c = vec4(0.0);
-	int x = p.x + int(scroll);
+	int x = p.x; // 成片的沙雾只跟风，单颗近景沙粒保留视差
 	if (k > 0.0 && k < 1.0) {
 		float a = texelFetch(dust, ivec2(wrap(x - int(floor(run.x)), 512), p.y % 128), 0).r;
 		float b = texelFetch(dust, ivec2(wrap(x - int(floor(run.y)), 512), (p.y + 40) % 128), 0).g;
@@ -41,7 +41,7 @@ void fragment() {
 	if (s.y - ground > grains) {
 		for (int i = 0; i < 2; i++) {
 			float f = i == 0 ? 1.0 : 1.7;
-			int gx = x - int(floor(run.y * f));
+			int gx = x + int(scroll) - int(floor(run.y * f));
 			int gy = p.y + int(floor(3.0 * sin(clock * 0.9 * f + float(wrap(gx, 512) / 32) * 1.3))) + 57 * i;
 			float g = texelFetch(dust, ivec2(wrap(gx, 512), wrap(gy, 128)), 0).b;
 			if (g > 0.3) c = vec4(tint_lit, max(c.a, floor(g * much * (0.25 + 1.2 * lit) * 4.0) / 4.0));
