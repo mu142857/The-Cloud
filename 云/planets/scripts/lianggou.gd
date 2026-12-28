@@ -627,6 +627,7 @@ var _still: Array[Dictionary] = []
 var _wheel: Dictionary
 var _fire: Dictionary
 var _glow := {}
+const CURTAIN_SPREAD := 19.0
 var _curtain: Array[Dictionary] = []
 var _lift := 0.0                     # 门帘掀到第几格
 var _leaf: Array[Dictionary] = []
@@ -700,15 +701,22 @@ func _show_small(dt: float) -> void:
 	_fire.node.frame = int(l[0])
 	for k in _glow: _put(_glow[k], k == l[1] and view.intersects(_glow[k].zone))
 	# 门帘：人走到跟前掀开，过去了落下来
-	var near: bool = absf(_foot().x - float(spec.curtain.x)) < float(spec.curtain.near) and _band(_foot().y) > 0.5
+	var across := _foot().x - float(spec.curtain.x)
+	var height := _band(_foot().y)
+	# 奔跑时手先碰到帘边，留出两格掀帘动画的时间，站住时仍用原触发范围。
+	var lead := minf(absf(main.player.velocity.x) * float(spec.curtain.ms[0]) * 0.002, CURTAIN_SPREAD)
+	var near := absf(across) < float(spec.curtain.near) + lead and height > 0.5
 	_lift = clampf(_lift + dt * 1000.0 / (float(spec.curtain.ms[0]) if near else -float(spec.curtain.ms[1])), 0.0, 3.99)
 	for index in _curtain.size():
 		var i := _curtain[index]
-		_put(i, view.intersects(i.zone.grow(19.0)))
+		_put(i, view.intersects(i.zone.grow(CURTAIN_SPREAD)))
 		i.node.frame = int(_lift)
 		# 帘子原来的末帧只够露出一条缝。两扇随掀开的幅度分开，离开后归位。
 		var side := -1.0 if index == 0 else 1.0
-		i.node.offset.x = side * roundf(19.0 * smoothstep(0.0, 3.0, _lift))
+		i.node.offset.x = side * roundf(CURTAIN_SPREAD * smoothstep(0.0, 3.0, _lift))
+		# 穿过帘边时仅让挡在脸前的那扇透一点，另一扇和桥上的藏身叶帘不受影响。
+		var gap: float = absf(across - i.node.offset.x - side * 14.0)
+		i.node.self_modulate.a = 1.0 - 0.75 * height * (1.0 - smoothstep(16.0, 36.0, gap))
 	if b >= 2 or _swept > 0.0: _swept += dt * 220.0
 	elif under.sluice.is_open(): _swept = INF
 	_leaves.visible = _swept < 1000.0 and view.intersects(Rect2(0, 2230, 1000, 80))
