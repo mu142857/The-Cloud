@@ -873,7 +873,15 @@ func _next_talk() -> void:
 	for q: Dictionary in _talk["questions"]:
 		if _asked.has(q["id"]):
 			continue
-		if not q.has("need"):
+		# 对上柜台里发生的事才追问，答漏嘴沿用 inspect 的预警和查包动作。
+		if q.has("memory"):
+			var counter: Dictionary = law.eco.s.places.get("canyon",{}).get("counter",{})
+			var memory: String = q.memory
+			if memory=="supper" and counter.get("supper",false):
+				follow.append(q)
+			elif memory==counter.get("paving",""):
+				follow.append(q)
+		elif not q.has("need"):
 			fresh.append(q)
 		elif _facts.has(q["need"]) and _chat_n - int(_fact_n[q["need"]]) >= 2:
 			follow.append(q)

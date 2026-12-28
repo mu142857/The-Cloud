@@ -21,7 +21,17 @@
     "opts": [
      {"t": ["Cloth.", "拿布。", "Du tissu."], "r": ["That was his shirt.", "那是我家老头的衬衫。", "C'était sa chemise."], "d": 0.35, "act": "show"},
      {"t": ["A blanket.", "拿被子。", "Une couette."], "r": ["He took both.", "两床都被他拿走了。", "Il a pris les deux."], "d": 0.32, "act": "two"},
-     {"t": ["Your bag.", "就用你的包。", "Ton sac."], "r": ["Not the bag.", "你惦记它多久了？", "Tu le guettes depuis quand ?"], "d": -0.3, "act": "point"}]}
+     {"t": ["Your bag.", "就用你的包。", "Ton sac."], "r": ["Not the bag.", "你惦记它多久了？", "Tu le guettes depuis quand ?"], "d": -0.3, "act": "point"}]},
+   {"id": "after_quiet", "memory": "quiet", "q": ["Who sent you again?", "上回修门槛，谁叫你来的？", "Qui t’a envoyé déjà ?"], "act": "listen",
+    "opts": [
+     {"t": ["I did.", "我自己。", "Moi."], "r": ["Give yourself my thanks.", "替我谢谢你自己。", "Remercie-toi pour moi."], "d": 0.5, "act": "show"},
+     {"t": ["Aunt Man.", "满姨。", "Tante Man."], "r": ["You said it was you.", "你上回可不是这么说的。", "Tu avais dit « moi »."], "d": -0.32, "act": "peek", "inspect": "shard_scrap"},
+     {"t": ["The brick.", "砖头。", "La brique."], "r": ["It used to talk a lot.", "它以前是挺爱说话。", "Elle parlait beaucoup."], "d": 0.2, "act": "shrug"}]},
+   {"id": "after_signed", "memory": "signed", "q": ["What goes on the base?", "寄去总站，罐底刻什么？", "Je grave quoi dessous ?"], "act": "listen",
+    "opts": [
+     {"t": ["Your name.", "您的名。", "Votre nom."], "r": ["She taught you that?", "她教你这么叫的？", "C’est elle qui t’a dit ça ?"], "d": 0.45, "act": "show"},
+     {"t": ["The price.", "价钱。", "Le prix."], "r": ["I keep that in here.", "我的价签都在这儿。", "Mes prix sont là."], "d": -0.25, "act": "peek", "inspect": "jar"},
+     {"t": ["My face.", "我的脸。", "Ma tête."], "r": ["Not enough room.", "那得烧口缸。", "Il faut un tonneau."], "d": 0.2, "act": "two"}]}
   ],
   "topics": [
    {"t": ["Where is he?", "他去哪儿了？", "Il est où ?"], "r": ["Next door. He hates hills.", "隔壁。他嫌上坡累。", "À côté. Ça grimpe trop."], "d": 0.4, "act": "point"},
@@ -60,7 +70,17 @@
     "opts": [
      {"t": ["Your teeth.", "你的牙。", "Tes dents."], "r": ["Which one? Point.", "哪颗？指给我看。", "Laquelle ? Montre."], "d": 0.42, "act": "show"},
      {"t": ["Granny Vat.", "缸婆。", "Mamie Jarre."], "r": ["She gave it to me.", "就是她塞给我的。", "Ça vient d'elle."], "d": 0.3, "act": "shrug"},
-     {"t": ["I saw it.", "我看见了。", "Je l'ai vu."], "r": ["Through leather?", "隔着牛皮看见的？", "À travers le cuir ?"], "d": -0.3, "act": "peek", "inspect": "melon_strip"}]}
+     {"t": ["I saw it.", "我看见了。", "Je l'ai vu."], "r": ["Through leather?", "隔着牛皮看见的？", "À travers le cuir ?"], "d": -0.3, "act": "peek", "inspect": "melon_strip"}]},
+   {"id": "after_quiet", "memory": "quiet", "q": ["What did you tell her?", "修门槛那天，你怎么答的？", "Tu lui as dit quoi ?"], "act": "listen",
+    "opts": [
+     {"t": ["My idea.", "我自己修。", "Mon idée."], "r": ["Good. Hold this end.", "好。替我扯着这头布。", "Bien. Tiens ce bout."], "d": 0.48, "act": "two"},
+     {"t": ["You paid.", "你给了钱。", "Tu as payé."], "r": ["Let me count it again.", "那我得再数数。", "Je vais recompter."], "d": -0.28, "act": "peek", "inspect": "shard"},
+     {"t": ["She knows.", "她知道。", "Elle sait."], "r": ["Of course she does.", "我知道她知道。", "Je sais qu’elle sait."], "d": 0.15, "act": "listen"}]},
+   {"id": "after_signed", "memory": "signed", "q": ["How do you sign a jar?", "落款，先写哪个字？", "Tu signes comment ?"], "act": "listen",
+    "opts": [
+     {"t": ["Man.", "满。", "Man."], "r": ["She still remembers.", "她还记得。", "Elle s’en souvient."], "d": 0.45, "act": "show"},
+     {"t": ["Oscar.", "奥斯卡。", "Oscar."], "r": ["Not on my pots!", "你动我的罐子了？", "Pas sur mes pots !"], "d": -0.26, "act": "peek", "inspect": "jar"},
+     {"t": ["No idea.", "不会写。", "Aucune idée."], "r": ["I'll guide your hand.", "来。把手给我。", "Donne-moi ta main."], "d": 0.12, "act": "two"}]}
   ],
   "topics": [
    {"t": ["Lower it?", "再便宜点？", "Moins cher ?"], "r": ["Sure. Lose the bottom.", "行。碗底给我留下。", "Oui. Je garde le fond."], "d": 0.32, "act": "point"},
@@ -99,7 +119,12 @@
     "opts": [
      {"t": ["You.", "给你。", "Pour toi."], "r": ["Nobody asks if I ate.", "头回有人问我吃没吃。", "Enfin on pense à moi."], "d": 0.45, "act": "listen"},
      {"t": ["The cook.", "给厨子。", "Au chef."], "r": ["That makes two for me.", "那我可吃两碗了。", "Ça m'en fait deux."], "d": 0.32, "act": "two"},
-     {"t": ["My hand.", "给我的手。", "À ma main."], "r": ["Why is it in there?", "难怪它自己来拿。", "Elle se sert déjà ?"], "d": -0.25, "act": "point"}]}
+     {"t": ["My hand.", "给我的手。", "À ma main."], "r": ["Why is it in there?", "难怪它自己来拿。", "Elle se sert déjà ?"], "d": -0.25, "act": "point"}]},
+   {"id": "after_supper", "memory": "supper", "q": ["What did he eat last?", "昨晚那客人最后吃了啥？", "Il a fini par quoi ?"], "act": "listen",
+    "opts": [
+     {"t": ["The bowl.", "碗。", "Le bol."], "r": ["Tonight he gets a plate.", "今晚我换了盘子。", "Ce soir, une assiette."], "d": 0.48, "act": "show"},
+     {"t": ["The soup.", "汤。", "La soupe."], "r": ["Did I salt it?", "我搁盐了吗？", "J’ai salé ?"], "d": -0.2, "act": "peek", "inspect": "salt"},
+     {"t": ["The table.", "桌子。", "La table."], "r": ["That's his brother.", "那是他弟弟。", "Ça, c’est son frère."], "d": 0.25, "act": "two"}]}
   ],
   "topics": [
    {"t": ["Too hot.", "烫嘴。", "Ça brûle."], "r": ["Try blowing on it.", "吹一吹。别把面吹跑了。", "Souffle dessus."], "d": 0.3, "act": "show"},

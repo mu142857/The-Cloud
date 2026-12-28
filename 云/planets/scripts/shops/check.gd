@@ -85,6 +85,26 @@ func check_reply(g: Control) -> void:
 			return
 	check(false,"missing pocket reply "+g.owner_id)
 
+# 只借用本次测试的柜台记录。未经历过的事不能问，经历过的事一局只先问一次。
+func check_memory(g: Control) -> void:
+	var book: Dictionary = shop.ledger.book()
+	var saved := book.duplicate(true)
+	book.erase("paving")
+	book.erase("supper")
+	g._next_talk()
+	check(not g._q.has("memory"),"no premature question "+g.owner_id)
+	for event in (["supper"] if g.owner_id=="zhengyi" else ["signed","quiet"]):
+		if event=="supper": book.supper = true
+		else: book.paving = event
+		g.open()
+		g._next_talk()
+		check(g._q.get("memory","")==event,"remember "+g.owner_id+" "+event)
+		g._next_talk()
+		check(not g._q.has("memory"),"no repeat or other branch "+g.owner_id)
+	book.clear()
+	book.merge(saved)
+	g.open()
+
 func try_theft(owner: String) -> void:
 	var m: Node = shop.main
 	var law: Node = m.people.law
@@ -120,6 +140,7 @@ func try_theft(owner: String) -> void:
 	press(KEY_ENTER)
 	check(g._chat=="said" and g._sel==1,"manual choice "+owner)
 	g.open()
+	check_memory(g)
 	check_reply(g)
 	if owner == "gangpo":
 		var qa := preload("res://planets/scripts/law_selftest.gd").new()
