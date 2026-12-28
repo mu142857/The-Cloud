@@ -933,6 +933,12 @@ func _build_lift() -> void:
 	lift.z_index = area.chen_z
 	lift.build(area, str(spec.lift.place), str(spec.lift.art), at, hang, int(_z["main"]) + 1 - int(area.chen_z))
 
+func focus_rect() -> Rect2:
+	var side: int = lift.at_call()
+	for c: Array in lift.spot.get("calls", []):
+		if int(c[2]) == side: return Rect2(lift.position + Vector2(c[0]-10, c[1]-32), Vector2(20, 32))
+	return Rect2()
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("hint_basket_call")]) if lift.at_call() >= 0 else PackedStringArray()
 

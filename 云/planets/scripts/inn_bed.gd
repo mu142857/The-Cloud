@@ -64,6 +64,9 @@ func near() -> bool:
 func _spot() -> Vector2:
 	return Vector2(how["在"][0], how["在"][1])
 
+func focus_rect() -> Rect2:
+	return Rect2(position + _spot() - Vector2(26, 12), Vector2(52, 12))
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([str(how["词"][main.lang])]) if near() else PackedStringArray()
 

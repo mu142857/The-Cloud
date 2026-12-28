@@ -695,6 +695,14 @@ func keep_clear() -> Array[Rect2]:
 	if is_instance_valid(jar_show) and jar_show.stage().has_area(): out.append(jar_show.stage())
 	return out
 
+func focus_rect() -> Rect2:
+	if is_instance_valid(cart) and not cart.hints().is_empty():
+		return Rect2(cart._clerk.position - Vector2(16, 54), Vector2(32, 54))
+	if is_instance_valid(ears) and ears.near_gift(): return ears.focus_rect()
+	if is_instance_valid(drinker) and drinker.near_mud(): return drinker.focus_rect()
+	if is_instance_valid(flood) and is_instance_valid(flood.box) and flood.box.near_box(): return flood.box.focus_rect()
+	return Rect2()
+
 func hints() -> PackedStringArray:
 	var out := PackedStringArray()
 	if main.busy or main.player.state != "ground" or main.player.locked: return out

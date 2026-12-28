@@ -45,7 +45,7 @@ var _cam_elapsed := 0.0              # 自上次画面更新以来，角色实�
 var _following_x := false
 var ui := CanvasLayer.new()
 var prompt := Label.new()
-var focus := preload("res://planets/scripts/interaction_focus.gd").new()
+var focus: Node2D
 var dev_keys := false
 var hint := Label.new()              # 左下角的键位提示，见 hint_text()
 var look_name := ""
@@ -105,6 +105,7 @@ func _ready() -> void:
 	prompt.add_theme_stylebox_override("normal", box)
 	prompt.hide()
 	ui.add_child(prompt)
+	focus = preload("res://planets/scripts/interaction_focus.gd").new()
 	ui.add_child(focus)
 	hint.add_theme_font_override("font", UI_TEXT.font())
 	hint.add_theme_font_size_override("font_size", UI_TEXT.SIZE)

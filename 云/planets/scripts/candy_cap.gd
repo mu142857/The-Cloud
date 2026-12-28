@@ -198,6 +198,10 @@ func near_kid() -> bool:
 	var d: Vector2 = main.player.feet() - _kid.position
 	return absf(d.x) < 16.0 and absf(d.y) < 12.0          # 左边是活板，右边是布庄的门，都不抢 E
 
+func focus_rect() -> Rect2:
+	if near_jar(): return Rect2(o + JAR - Vector2(11, 6), Vector2(22, 22))
+	return Rect2(_kid.position - Vector2(13, 33), Vector2(26, 33))
+
 func hints() -> PackedStringArray:
 	var out := PackedStringArray()
 	if near_jar(): out.append(main.word("bag_full" if _full > 0.0 else "hint_candy" if looking_away() or _hold > 0.0 or not _selling() else "hint_box_give" if _offers() else "hint_candy_daily" if _daily() else "hint_candy_buy"))

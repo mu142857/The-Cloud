@@ -476,6 +476,9 @@ func near_mud() -> bool:
 func take_mud() -> void:
 	_hers.take()
 
+func focus_rect() -> Rect2:
+	return Rect2(home + _hers.at() - Vector2(11, 18), Vector2(22, 18))
+
 func hints() -> PackedStringArray:
 	return _hers.hints()
 

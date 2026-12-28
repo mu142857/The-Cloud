@@ -104,6 +104,9 @@ func _physics_process(dt: float) -> void:
 	if has("鹅"): _goose(dt, now)
 	_was = now
 
+func focus_rect() -> Rect2:
+	return Rect2(home + Vector2(_mid() - 32, float(spec.goose.y) - 33), Vector2(64, 33))
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([base._word("lift")]) if _by_lid() else PackedStringArray()
 

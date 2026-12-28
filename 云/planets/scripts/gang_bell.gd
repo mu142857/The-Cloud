@@ -111,6 +111,9 @@ func near() -> bool:
 	if absf(d.y) > 16.0 or d.x * her.facing < FRONT[0] or d.x * her.facing > FRONT[1] or not _same_room(): return false
 	return main.gate_now().is_empty() and area.door_near(p.position).is_empty()
 
+func focus_rect() -> Rect2:
+	return Rect2(her.position - Vector2(20, 58), Vector2(40, 58))
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("hint_bell_give")]) if near() else PackedStringArray()
 

@@ -34,10 +34,13 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 	if p.hands and area.has_node("看包"): return "   ".join(area.get_node("看包").hints())
 	if p.locked:
 		if bridge != "": return m.word(bridge)
-		if area.has_node("排队的罐子"): return "   ".join(area.get_node("排队的罐子").hints())
+		if area.has_node("排队的罐子"):
+			var line := area.get_node("排队的罐子")
+			var msg := "   ".join(line.hints())
+			if msg != "": return _select(msg, line.focus_rect())
 		return ""
 	if area.has_node("拉坯") and area.get_node("拉坯").quiet(): return ""
-	if p.state == "ground" and p.axis() == 0 and not p.carried:
+	if p.state == "ground" and not p.carried and p.regrab_t <= 0.0 and not (p.axis() != 0 and area.is_stairs(p.on_path)):
 		if not area.ladder_at(p.position, -1).is_empty(): ladder = m.word("hint_ladder_up")
 		elif not area.ladder_at(p.position, 1).is_empty(): ladder = m.word("hint_ladder")
 	if not a.is_empty():
@@ -48,14 +51,15 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 		return _select(action, _action_box(a, p.position))
 	if not d.is_empty() and p.state != "air": return _select(action, _feet(d.pos, 34, 52))
 	var way: Dictionary = m.gate_now()
-	if not way.is_empty() and p.axis() == 0:
+	if not way.is_empty():
 		var g: Dictionary = way.gate
 		var goal: String = "E  " + m.word(g.goal) if m.words.has(g.goal) else m.word("hint_in_e" if g.dir < 0 else "hint_out_e")
+		if p.axis() != 0: goal = m.word("hint_stop") + "  " + goal
 		return _select(goal, _feet(g.pos, 32, 42))
 	if area.town and p.state == "ground" and not p.carried:
 		var id: String = area.town.door_at(f)
 		var entering := id != ""
-		if not entering and ladder == "": id = area.town.way_out(f)
+		if not entering and area.ladder_at(p.position, 1).is_empty(): id = area.town.way_out(f)
 		if id != "":
 			for at: Vector2 in area.town.houses[id].doors:
 				if absf(at.x-f.x) <= 12 and absf(at.y-f.y) < 6:
@@ -77,7 +81,7 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 				extra = lines[0]
 				continue
 			return _select(m.word("hint_pick"), source.pick_rect())
-		if source.has_method("focus_rect"): box = source.focus_rect()
+		if source.has_method("focus_rect") and lines[0] != m.word("bag_full"): box = source.focus_rect()
 		return "   ".join(lines)
 	if bridge != "": return m.word(bridge)
 	return extra
@@ -134,6 +138,10 @@ func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 		caption.show()
 		caption.reset_size()
 	var screen: Vector2 = p.position - m.area.origin
+	# 开机关时镜头会先去看远处的路。人和目标仍在原处，别把牌子挤到画面边缘。
+	if not Rect2(Vector2.ZERO, m.VIEW).grow(8).has_point(screen):
+		caption.hide()
+		return
 	var x := screen.x
 	var y := screen.y - float(p.look.tall()) - 8
 	if box.has_area():

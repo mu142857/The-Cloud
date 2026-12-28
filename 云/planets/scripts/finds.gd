@@ -147,10 +147,14 @@ func _by(q: Dictionary) -> bool:
 
 func _due(q: Dictionary) -> bool: return absf(_turn(q)) <= float(q.reach)
 
-func hints() -> PackedStringArray:
+func focus_rect() -> Rect2:
 	for k: String in main.memory.finds:
-		if all.has(k) and all[k].how == "swirl" and _due(all[k]) and _by(all[k]): return PackedStringArray([main.word("hint_pick")])
-	return PackedStringArray()
+		if all.has(k) and all[k].how == "swirl" and _due(all[k]) and _by(all[k]):
+			return Rect2(home + _fish(all[k], _turn(all[k])) - Vector2(9, 9), Vector2(18, 18))
+	return Rect2()
+
+func hints() -> PackedStringArray:
+	return PackedStringArray([main.word("hint_pick")]) if focus_rect().has_area() else PackedStringArray()
 
 func _grab(k: String) -> void:
 	if _splash >= 0.0: return

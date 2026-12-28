@@ -214,6 +214,11 @@ func boat_here() -> Dictionary:
 func riding() -> bool:
 	return not _ride.is_empty()
 
+func focus_rect() -> Rect2:
+	var boat := boat_here()
+	if boat.is_empty(): return Rect2()
+	return Rect2(at + boat.node.position - Vector2(23, 10), Vector2(46, 22))
+
 func hints() -> PackedStringArray:
 	if riding(): return PackedStringArray([main.word("hint_tub_off")])
 	return PackedStringArray() if boat_here().is_empty() else PackedStringArray([main.word("hint_tub")])

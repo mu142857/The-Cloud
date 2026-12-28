@@ -75,6 +75,9 @@ func _free() -> bool:
 func near() -> bool:
 	return _st in ["offer", "ask"] and _far() <= REACH and _free() and main.gate_now().is_empty() and area.action_near(main.player.position).is_empty()
 
+func focus_rect() -> Rect2:
+	return Rect2(position + AT + PALM - Vector2(10, 9), Vector2(20, 18))
+
 func hints() -> PackedStringArray:
 	if not near(): return PackedStringArray()
 	if _full > 0.0: return PackedStringArray([main.word("bag_full")])

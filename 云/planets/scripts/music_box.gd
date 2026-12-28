@@ -249,6 +249,9 @@ func take() -> void:
 	_go(GOT)
 	main.open_up(str(q.got))
 
+func focus_rect() -> Rect2:
+	return Rect2(tide.home + pose().at - FOOT, CELL)
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_box")]) if near_box() else PackedStringArray()
 

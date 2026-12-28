@@ -542,6 +542,10 @@ func _take() -> void:
 	_say("pickup")
 	main.open_up(FLAG)
 
+func focus_rect() -> Rect2:
+	if _full > 0.0: return Rect2()
+	return Rect2(position + _bag() - Vector2(10, 7), Vector2(20, 18))
+
 func hints() -> PackedStringArray:
 	if _full > 0.0: return PackedStringArray([main.word("bag_full")])
 	if main.flag(FLAG) or not _my_turn() or her.took or _st != "look": return PackedStringArray()

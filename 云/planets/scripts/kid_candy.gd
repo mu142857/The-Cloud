@@ -55,6 +55,9 @@ func near() -> bool:
 	if _kid.spec.has("house") != area.town.indoors(f): return false
 	return main.gate_now().is_empty() and area.town.door_at(f) == "" and area.town.way_out(f) == "" and area.action_near(p.position).is_empty() and area.door_near(p.position).is_empty()      # 门和梯子先用 E
 
+func focus_rect() -> Rect2:
+	return Rect2(_kid.position - Vector2(13, 33), Vector2(26, 33))
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("hint_kid_again" if _told() else "hint_kid_candy")]) if near() else PackedStringArray()
 

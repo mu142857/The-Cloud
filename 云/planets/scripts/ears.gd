@@ -398,6 +398,11 @@ func take_gift() -> void:
 		law.sfx("pickup")
 	else: _full = 2.0
 
+func focus_rect() -> Rect2:
+	var f := _gift_here()
+	var x := _gift_x(f)
+	return Rect2(home + Vector2(x - 9, _ground(x, float(f.y)) - 17), Vector2(18, 18))
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_pick")]) if near_gift() else PackedStringArray()
 

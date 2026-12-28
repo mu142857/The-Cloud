@@ -80,6 +80,9 @@ func near() -> bool:
 	if bell != null and (bell._offers() or bell._give >= 0.0 or bell._speak >= 0.0 or bell._ring >= 0.0): return false      # 铃先
 	return main.gate_now().is_empty() and area.action_near(p.position).is_empty() and area.door_near(p.position).is_empty() and area.town.door_at(p.feet()) == ""
 
+func focus_rect() -> Rect2:
+	return Rect2(her.position - Vector2(20, 58), Vector2(40, 58))
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("hint_jar_give")]) if near() else PackedStringArray()
 

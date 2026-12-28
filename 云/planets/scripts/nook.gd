@@ -253,6 +253,12 @@ func _process(_dt: float) -> void:
 		r.cast.queue_redraw()
 	for n: Node2D in [_over, _birds, _leaf, _under, _sky, _far]: n.queue_redraw()
 
+func focus_rect() -> Rect2:
+	if _full > 0.0: return Rect2()
+	if _by_nest(): return Rect2(_rooms["石缝"].at + v(spec.nest.at) - Vector2(13, 10), Vector2(26, 17))
+	if _by_kite(): return Rect2(home + v(spec.kite.tie) - Vector2(6, 6), Vector2(12, 12))
+	return _town.focus_rect()
+
 func hints() -> PackedStringArray:
 	if _full > 0.0: return PackedStringArray([main.word("bag_full")])
 	if _by_nest():

@@ -126,6 +126,9 @@ func near() -> bool:
 	var reach: Array = NEAR[-1 if f.x < _chest().x else 1]
 	return away >= float(reach[0]) and away <= float(reach[1]) and absf(f.y - _man.position.y) < 8.0
 
+func focus_rect() -> Rect2:
+	return Rect2(_chest() - Vector2(10, 8), Vector2(20, 16))
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_nap")]) if near() else PackedStringArray()
 

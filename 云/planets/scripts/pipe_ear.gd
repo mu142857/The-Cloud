@@ -75,6 +75,9 @@ func near() -> bool:
 	var p: CharacterBody2D = main.player
 	return _t < 0.0 and not main.busy and not p.locked and not p.frozen and p.stun <= 0.0 and _by()
 
+func focus_rect() -> Rect2:
+	return Rect2(position + MOUTH - Vector2(11, 5), Vector2(22, 11))
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("hint_jar")]) if near() else PackedStringArray()
 

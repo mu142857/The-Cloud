@@ -59,6 +59,9 @@ func near() -> bool:
 	var f: Vector2 = p.feet() - position
 	return f.x >= REACH.x and f.x <= REACH.y and absf(f.y - FLOOR) < 8.0
 
+func focus_rect() -> Rect2:
+	return Rect2(position + SPOTS[_left() - 1], Vector2(10, 7))
+
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("bag_full" if _full > 0.0 else "hint_ration")]) if near() else PackedStringArray()
 

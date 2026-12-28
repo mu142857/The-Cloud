@@ -212,6 +212,14 @@ func _under() -> bool:
 func near() -> bool:
 	return _act() != ""
 
+func focus_rect() -> Rect2:
+	var who: Node2D
+	match _act():
+		"buy", "heat": who = _beside(COOK, 44.0)
+		"give", "ration": who = _beside(DRUMMER, 34.0)
+	if not who: return Rect2()
+	return Rect2(who.position - Vector2(18, 54), Vector2(36, 54))
+
 func hints() -> PackedStringArray:
 	var a: String = _act()
 	if a == "": return PackedStringArray()
