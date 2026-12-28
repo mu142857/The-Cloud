@@ -18,7 +18,7 @@ const HANGING := "res://planets/art/newlook/lianggou/踩上去会动"      # 吊
 const LIFT := preload("res://planets/scripts/lift.gd")
 const FLUFF := preload("res://planets/scripts/fluff.gd")
 const WIND := preload("res://planets/scripts/wind.gd")
-const SUNNY := ["天", "天_东", "高台", "尘河", "沙墙", "远山", "远山_东", "远山_集", "空气"]      # 镇上的背景里跟太阳画在一起的几层：要挪一起挪
+const SUNNY := ["高台", "沙墙", "远山", "远山_东", "远山_集", "空气"]      # 镇上的背景里跟太阳画在一起的几层：要挪一起挪
 const DUSK := "res://planets/data/maps/sand_lg_dusk.json"      # 傍晚，tools/lianggou_dusk.py 出的
 
 var area: Node2D
@@ -395,7 +395,11 @@ func _town_drift() -> float:
 func _lean() -> void:
 	if area.backdrop == null: return
 	var dx := _town_drift()
-	for s: Sprite2D in area.backdrop.pics: if SUNNY.has(str(s.name)): s.offset.x = dx      # backdrop.gd 只写 position
+	# 天底图刚好一屏宽。只平移采样位置，左缘镜像补齐，云的位置始终只听风。
+	for s: Sprite2D in area.backdrop.pics:
+		if SUNNY.has(str(s.name)): s.offset.x = dx
+		elif s.name in [&"天", &"天_东"] and s.visible and s.material is ShaderMaterial:
+			s.material.set_shader_parameter("sun_shift_px", dx)
 
 ## 走得慢的远处：滚到画面外头了就不画（也不读，见 _near）
 func _seen(i: Dictionary) -> bool:
@@ -698,9 +702,13 @@ func _show_small(dt: float) -> void:
 	# 门帘：人走到跟前掀开，过去了落下来
 	var near: bool = absf(_foot().x - float(spec.curtain.x)) < float(spec.curtain.near) and _band(_foot().y) > 0.5
 	_lift = clampf(_lift + dt * 1000.0 / (float(spec.curtain.ms[0]) if near else -float(spec.curtain.ms[1])), 0.0, 3.99)
-	for i in _curtain:
-		_put(i, view.intersects(i.zone))
+	for index in _curtain.size():
+		var i := _curtain[index]
+		_put(i, view.intersects(i.zone.grow(19.0)))
 		i.node.frame = int(_lift)
+		# 帘子原来的末帧只够露出一条缝。两扇随掀开的幅度分开，离开后归位。
+		var side := -1.0 if index == 0 else 1.0
+		i.node.offset.x = side * roundf(19.0 * smoothstep(0.0, 3.0, _lift))
 	if b >= 2 or _swept > 0.0: _swept += dt * 220.0
 	elif under.sluice.is_open(): _swept = INF
 	_leaves.visible = _swept < 1000.0 and view.intersects(Rect2(0, 2230, 1000, 80))

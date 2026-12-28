@@ -148,7 +148,7 @@ def sky_at():
 def lean(name):
     """鼓楼顶那一带，镇上的天整片往右挪几格，和坐吊篮下来时沟里那个太阳对上（scripts/lianggou.gd 的 _town_drift）"""
     p = ROOT / "data/maps/sand_lg.json"
-    if DEEP or not NEW or not SHOT or name not in ("天", "天_东", "高台", "尘河", "沙墙", "远山", "远山_东", "远山_集", "空气") or not p.exists(): return 0
+    if DEEP or not NEW or not SHOT or name not in ("天", "天_东", "高台", "沙墙", "远山", "远山_东", "远山_集", "空气") or not p.exists(): return 0
     g = json.loads(p.read_text())["gou"]; w = g["way"]; return round(w["sun"]["town"] * max(0, 1 - abs(CAM[0] - g["at"][0] - w["ref"][0]) / w["sun"]["far"]))
 
 
@@ -196,7 +196,15 @@ def sky(im, name):
             if i == 0 and "大光" in W_: u = at(W_["大光"]) * K; k = max(k, u); cx += (at(W_["光三位"]) - cx) * u; cy += (84 + r0(70 * LOW) - r0((y - 181) * .06) - cy) * u      # 和 sky.gd 的 _glow 一样
             if k > 0: on(load(q["另"][f"glow{i + 1}"]), r0(cx - e["宽"] / 2) - px, r0(cy - e["高"] / 2) - py, k * lit_, 1)
     a[..., :3] = np.where(load(q["图"])[:, ::-1 if q.get("翻") else 1, 2:3] >= 237, a[..., :3], a[..., :3] * np.array(WASH if SHOT else [1, 1, 1])).round(); t = Image.fromarray(a.astype(np.uint8))
-    if SHOT: put(im, t, CAM[0] - X0 + px + lean(name), CAM[1] - Y0 + py); return
+    if SHOT:
+        dx = lean(name)
+        if dx and name in ("天", "天_东"):
+            from PIL import ImageOps
+            t = ImageOps.expand(t, border=(dx, 0, 0, 0))
+            t.paste(t.crop((dx, 0, 2 * dx, t.height)).transpose(Image.Transpose.FLIP_LEFT_RIGHT), (0, 0))
+            dx = 0
+        put(im, t, CAM[0] - X0 + px + dx, CAM[1] - Y0 + py)
+        return
     if name == "天": im.paste(tuple(a[-1, 0]), (0, 0, W, H)); im.paste(tuple(a[0, 0]), (0, 0, W, max(0, int(CAM[1] - Y0 + py))))
     for k in range(0, W, t.width): put(im, t if (k // t.width) % 2 == 0 else t.transpose(Image.FLIP_LEFT_RIGHT), k, CAM[1] - Y0 + py)
 

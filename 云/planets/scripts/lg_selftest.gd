@@ -25,6 +25,7 @@ func run(test: Node) -> void:
 	_pics()
 	await _places()
 	await _rooms()
+	await _market_sky()
 	await _slide()
 	await _shut()
 	await _tub_shut()
@@ -100,6 +101,20 @@ func _rooms() -> void:
 		t.ok(await t.until(func(): return h.open <= 0.0, 3.0), "%s 出不来" % id)
 
 # ---------------------------------------------------------------- 黑道口
+func _market_sky() -> void:
+	for spot in ["sand_ji_s2/糖铺门口", "sand_ji_s3/鼓楼踏脚"]:
+		await _go(spot)
+		var sky: Sprite2D = a.backdrop.sky.pics["天_东"]
+		var cloud: Sprite2D = a.backdrop.sky.pics["尘河"]
+		var view := Rect2(a.origin, main.VIEW)
+		t.ok(sky.visible and (sky.transform * sky.get_rect()).encloses(view), "%s 天底图露边" % spot)
+		t.ok(cloud.position.x + cloud.offset.x == a.origin.x, "%s 吊篮带着云挪了" % spot)
+	await _go("sand_lg_an/上洞口")
+	t.ok(g._curtain[1].node.offset.x - g._curtain[0].node.offset.x >= 36, "门帘没分开")
+	await _go("sand_lg_di/泉眼")
+	await t.f(12)
+	t.ok(g._curtain.all(func(i): return i.node.offset.x == 0.0), "离开后门帘没归位")
+
 func _slide() -> void:
 	p.sim = {}
 	p.place(g.at + Vector2(840, 1896))
