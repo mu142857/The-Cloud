@@ -101,7 +101,11 @@ func motion() -> String:
 	if axis() != 0 or auto != 0: return "run"
 	return "stop" if absf(velocity.x) > 8.0 else "idle"
 
-# ---------------------------------------------------------------- 输入（键盘或自测）
+# 鼠标只给这个角色送按键，不改全局 Input。focus 在每个物理帧开头清掉单次按下。
+var pointer_tap := ""
+var pointer_hold := ""
+
+# ---------------------------------------------------------------- 输入（键盘、鼠标或自测）
 func held(a: String) -> bool:
 	if locked or frozen or hands or stun > 0.0: return false
 	return _held(a)
@@ -118,11 +122,11 @@ func tapped(a: String) -> bool:
 
 func _held(a: String) -> bool:
 	if sim_on: return bool(sim.get(a, false))
-	return Input.is_action_pressed(a)
+	return pointer_hold == a or Input.is_action_pressed(a)
 
 func _tapped(a: String) -> bool:
 	if sim_on: return bool(sim.get(a, false)) and not bool(_sim_prev.get(a, false))
-	return Input.is_action_just_pressed(a)
+	return pointer_tap == a or Input.is_action_just_pressed(a)
 
 func axis() -> int:
 	if lead != 0: return lead

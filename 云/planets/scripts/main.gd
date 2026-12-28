@@ -106,6 +106,7 @@ func _ready() -> void:
 	prompt.hide()
 	ui.add_child(prompt)
 	focus = preload("res://planets/scripts/interaction_focus.gd").new()
+	focus.main = self
 	ui.add_child(focus)
 	hint.add_theme_font_override("font", UI_TEXT.font())
 	hint.add_theme_font_size_override("font_size", UI_TEXT.SIZE)
@@ -607,11 +608,15 @@ func _process(dt: float) -> void:
 	var act: Dictionary = _act_here()
 	var wants_door: bool = Input.is_action_just_pressed("interact") and act.is_empty() or \
 		(Input.is_action_just_pressed("up") and area.ladder_at(player.position, -1).is_empty())
-	if wants_door and not door.is_empty() and player.state != "air":
-		if allowed(door.requires) and area_exists(door.to): go(door)
-	if Input.is_action_just_pressed("interact") and not act.is_empty():
-		if act.kind == "": set_flag(act.flag, not flag(act.flag))
-		elif player.state == "ground": area.opens.press(act)
+	if wants_door and not door.is_empty(): use_door(door)
+	if Input.is_action_just_pressed("interact") and not act.is_empty(): use_action(act)
+
+func use_door(door: Dictionary) -> void:
+	if player.state != "air" and allowed(door.requires) and area_exists(door.to): go(door)
+
+func use_action(act: Dictionary) -> void:
+	if act.kind == "": set_flag(act.flag, not flag(act.flag))
+	elif player.state == "ground": area.opens.press(act)
 
 func word(k: String) -> String:
 	return str(words[k][lang]) if words.has(k) else k

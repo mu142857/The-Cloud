@@ -70,13 +70,15 @@ func focus_rect() -> Rect2:
 func hints() -> PackedStringArray:
 	return PackedStringArray([str(how["词"][main.lang])]) if near() else PackedStringArray()
 
+func _physics_process(_dt: float) -> void:
+	if near() and main.player.tapped("interact"): _start()
+
 func _process(dt: float) -> void:
 	_clock += dt
 	if _laid != _open() and _t < 0.0 and not area.town.inside(HOUSE):      # 她不在屋里的时候才收、才铺
 		_laid = _open()
 		queue_redraw()
-	if near() and Input.is_action_just_pressed("interact"): _start()
-	elif _t >= 0.0: _sleep(dt)
+	if _t >= 0.0: _sleep(dt)
 	if area.town.inside(HOUSE):
 		queue_redraw()
 		_front.queue_redraw()
@@ -107,7 +109,7 @@ func _hold() -> void:
 	elif p.look.has_method("_play"): p.look._play("curl" if k >= 1.0 else "jump_rise" if k < 0.5 else "jump_fall", 0)
 
 func _sleep(dt: float) -> void:
-	_t += dt * (3.0 if _t > 1.0 and Input.is_action_pressed("interact") else 1.0)
+	_t += dt * (3.0 if _t > 1.0 and main.player._held("interact") else 1.0)
 	if not _woke: _t = minf(_t, float(how["黑"][1]))      # 一帧再长，也先黑透再换
 	main.fade.modulate.a = _ramp("黑") * (1.0 - _ramp("白"))
 	if not _woke and _t >= float(how["黑"][1]):

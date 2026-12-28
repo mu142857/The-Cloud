@@ -1,11 +1,17 @@
 extends Node2D
-## 只读各处自己的交互判定。世界里的框跟物件走，字牌在头顶以上，避免遮脸。
+## 选中和点击共用各处自己的交互判定。世界里的框跟物件走，字牌在头顶以上，避免遮脸。
 const TEXT := preload("res://planets/scripts/steal_text.gd")
 const GOLD := Color("ffd486")
 const LIGHT := Color("fff0be")
 const INK := Color("352132")
 var box := Rect2()
-var key := ""
+var main: Node
+var command := ""
+var buttons: Array[Dictionary] = []
+var pending := {}
+var pressing := false
+var climbing := ""
+var pressed_at := Vector2.ZERO
 var badge := Rect2()
 var glint := Vector2.INF
 var pulse := 0
@@ -22,7 +28,8 @@ func _action_box(a: Dictionary, pos: Vector2) -> Rect2:
 	if a.get("run") == "tap": return a.by.tap_rect()
 	return _feet(at, 24, 26)
 
-func _select(text: String, rect := Rect2()) -> String:
+func _select(text: String, rect := Rect2(), cmd := "interact") -> String:
+	command = cmd
 	box = rect
 	return text
 
@@ -37,7 +44,7 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 		if area.has_node("排队的罐子"):
 			var line := area.get_node("排队的罐子")
 			var msg := "   ".join(line.hints())
-			if msg != "": return _select(msg, line.focus_rect())
+			if msg != "": return _select(msg, line.focus_rect(), "" if msg == m.word("bag_full") else "interact")
 		return ""
 	if area.has_node("拉坯") and area.get_node("拉坯").quiet(): return ""
 	if p.state == "ground" and not p.carried and p.regrab_t <= 0.0 and not (p.axis() != 0 and area.is_stairs(p.on_path)):
@@ -45,17 +52,19 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 		elif not area.ladder_at(p.position, 1).is_empty(): ladder = m.word("hint_ladder")
 	if not a.is_empty():
 		if a.kind != "" and p.state != "ground": return ""
-		if a.get("hide_prompt", false): return m.word(bridge)
+		if a.get("hide_prompt", false):
+			if bridge == "bridge_now": return _select(m.word(bridge), _action_box(a, p.position), "action")
+			return m.word(bridge)
 		if a.get("run") == "tap" and a.kind == "拧拧看": action = m.word("hint_tap")
 		if bridge in ["bridge_hold", "bridge_light"]: action = m.word(bridge)
-		return _select(action, _action_box(a, p.position))
-	if not d.is_empty() and p.state != "air": return _select(action, _feet(d.pos, 34, 52))
+		return _select(action, _action_box(a, p.position), "action" if action.begins_with("E ") or bridge == "bridge_light" else "")
+	if not d.is_empty() and p.state != "air": return _select(action, _feet(d.pos, 34, 52), "door" if m.allowed(d.requires) and m.area_exists(d.to) else "")
 	var way: Dictionary = m.gate_now()
 	if not way.is_empty():
 		var g: Dictionary = way.gate
 		var goal: String = "E  " + m.word(g.goal) if m.words.has(g.goal) else m.word("hint_in_e" if g.dir < 0 else "hint_out_e")
 		if p.axis() != 0: goal = m.word("hint_stop") + "  " + goal
-		return _select(goal, _feet(g.pos, 32, 42))
+		return _select(goal, _feet(g.pos, 32, 42), "interact" if p.axis() == 0 else "")
 	if area.town and p.state == "ground" and not p.carried:
 		var id: String = area.town.door_at(f)
 		var entering := id != ""
@@ -63,11 +72,12 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 		if id != "":
 			for at: Vector2 in area.town.houses[id].doors:
 				if absf(at.x-f.x) <= 12 and absf(at.y-f.y) < 6:
-					return _select("E  " + m.word("hint_enter").trim_prefix("↑ ") if entering else m.word("hint_leave"), _feet(at, 34, 50))
+					return _select("E  " + m.word("hint_enter").trim_prefix("↑ ") if entering else m.word("hint_leave"), _feet(at, 34, 50), "interact" if entering else "down")
 	var extra := ""
 	for source: Node in m.hint_sources():
 		var lines: PackedStringArray = source.hints()
 		if lines.is_empty(): continue
+		if lines[0] == m.word("bag_full"): return lines[0]
 		if source == m.people.law:
 			var table: Dictionary = source.table_here()
 			if not table.is_empty(): return _select(lines[0], table.rect)
@@ -81,9 +91,14 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 				extra = lines[0]
 				continue
 			return _select(m.word("hint_pick"), source.pick_rect())
-		if source.has_method("focus_rect") and lines[0] != m.word("bag_full"): box = source.focus_rect()
+		command = "interact"
+		if source == area.gou or source in area.unders:
+			command = "down" if source != area.gou and source.riding() else "up"
+			if command == "up" and (p.axis() != 0 or not area.ladder_at(p.position, -1).is_empty()): continue
+		if source.has_method("focus_rect"): box = source.focus_rect()
 		return "   ".join(lines)
 	if bridge != "": return m.word(bridge)
+	if extra != "": command = "bag"
 	return extra
 
 ## 提前一小段看见亮点，够不到时绝不显示 E。只指还在的罐子、未开的水嘴。
@@ -106,13 +121,16 @@ func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 	box = Rect2()
 	glint = Vector2.INF
 	ladder = ""
+	buttons.clear()
+	command = ""
 	pulse = roundi(sin(m.clock * 4.0))
 	queue_redraw()
 	var p: Node2D = m.player
 	if m.busy or p.frozen or p.stun > 0 or get_tree().paused:
 		caption.hide()
 		return
-	var say := _local(m, a, d, action)
+	var local := _local(m, a, d, action)
+	if local != "" and command != "bag": _part(local, command, box)
 	var shop := m.ui.get_node_or_null("镇上买卖") as Node
 	if shop and shop.pid == "":
 		var who: Node2D = shop.nearby()
@@ -120,11 +138,14 @@ func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 			var names: Dictionary = m.eco.who(shop.OWNERS[who.spec.name]).get("name", {})
 			var person: String = names.get(["zh", "en", "fr"][m.lang], who.spec.name)
 			var talk: String = m.word("hint_talk") % person
-			if say == "" or say == m.word("hint_coat_open"):
-				say = _select(talk, _feet(who.position, 40, 58))
-			else: say += "   " + talk
+			var merchant := _feet(who.position, 40, 58)
+			_part(talk, "talk", merchant, who.get_instance_id())
+			if buttons.size() == 1: box = merchant
+	if buttons.is_empty() and command == "bag": _part(local, command, box)
 	if not p.locked and not p.hands and not p.carried: _preview(m)
-	if ladder != "": say += ("   " if say != "" else "") + ladder
+	if ladder != "":
+		_part(ladder, "climb_up" if ladder == m.word("hint_ladder_up") else "climb_down", Rect2())
+	var say := "   ".join(buttons.map(func(part: Dictionary): return part.text))
 	if say == "":
 		caption.hide()
 		return
@@ -151,7 +172,98 @@ func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 	caption.position = Vector2(clampf(roundf(x - caption.size.x / 2), 4, m.VIEW.x - caption.size.x - 4),
 		clampf(roundf(y - caption.size.y), 4, m.VIEW.y - caption.size.y - 4))
 	badge = caption.get_rect()
-	key = say.left(1) if say.left(1) in ["E","F","↑","↓","B"] and say.substr(1,1) == " " else ""
+	var left := badge.position.x + 6
+	var gap := _width("   ")
+	var margin := minf(5.0, floorf(gap * 0.5))
+	for part in buttons:
+		var width := _width(part.text)
+		part.hit = Rect2(left - margin, badge.position.y, width + 2 * margin, badge.size.y)
+		part.key_at = Vector2(left, badge.position.y + 2)
+		left += width + gap
+
+func _width(s: String) -> float:
+	return roundf(TEXT.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT.SIZE).x)
+
+func _part(text: String, cmd: String, target: Rect2, who := 0) -> void:
+	if target.has_area(): target.position = (target.position - main.area.origin).round()
+	buttons.append({"text": text, "cmd": cmd, "target": target, "who": who, "hit": Rect2()})
+
+func _hit(at: Vector2) -> Dictionary:
+	if not is_instance_valid(caption) or not caption.is_visible_in_tree(): return {}
+	for part in buttons:
+		if part.hit.has_point(at): return part if part.cmd != "" else {}
+	for part in buttons:
+		if part.cmd != "" and part.target.has_area() and part.target.grow(3).has_point(at): return part
+	return {}
+
+func _ready() -> void:
+	process_physics_priority = -10 # 早于 law 的摊位和拾取判定
+	get_window().focus_exited.connect(_cancel)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED: _cancel()
+
+func _cancel() -> void:
+	pending = {}
+	pressing = false
+	climbing = ""
+	if is_instance_valid(main) and is_instance_valid(main.player):
+		main.player.pointer_tap = ""
+		main.player.pointer_hold = ""
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		pressing = false
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or not event.pressed: return
+	var part := _hit(event.position)
+	if part.is_empty() or main.busy or main.player.sim_on: return
+	pending = {"at": event.position, "cmd": part.cmd, "who": part.who, "text": part.text, "area": main.area.get_instance_id()}
+	pressing = true
+	pressed_at = main.player.position
+	get_viewport().set_input_as_handled()
+
+func _physics_process(_dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	p.pointer_tap = ""
+	# 点梯子只走一段。碰到平台或玩家接手移动就交还控制。
+	if climbing != "":
+		var manual: bool = p.axis() != 0 or Input.is_action_pressed("up") or Input.is_action_pressed("down") or Input.is_action_pressed("jump")
+		var at_end: bool = p.state == "climb" and (p.position.y <= p.ladder.top.y if climbing == "up" else p.position.y >= p.ladder.bottom.y)
+		if p.state != "climb" or p.frozen or p.stun > 0 or main.busy or manual or at_end:
+			climbing = ""
+		p.pointer_hold = climbing
+	elif not pressing or main.busy or p.position.distance_to(pressed_at) > 32:
+		p.pointer_hold = ""
+	if pending.is_empty(): return
+	var click := pending
+	pending = {}
+	if main.busy or p.sim_on or p.frozen or Engine.get_physics_frames() <= p.consumed_until: return
+	if not main.area or main.area.get_instance_id() != click.area or p.position.distance_to(pressed_at) > 4.0: return
+	# 重新问一遍，防止按下时摊主刚收摊、物品换手，或镜头已经切走。
+	main._update_prompt()
+	var part := _hit(click.at)
+	if part.is_empty() or part.cmd != click.cmd or part.who != click.who or part.text != click.text: return
+	match part.cmd:
+		"talk":
+			var shop: Node = main.ui.get_node("镇上买卖")
+			var who: Node2D = shop.nearby()
+			if who and who.get_instance_id() == part.who: shop.open(who)
+		"action":
+			var a: Dictionary = main._act_here()
+			if a.is_empty() or Input.is_action_pressed("interact"): return
+			p.pointer_hold = "interact"
+			main.use_action(a)
+		"door":
+			var d: Dictionary = main.area.door_near(p.position)
+			if not d.is_empty(): main.use_door(d)
+		"climb_up", "climb_down":
+			climbing = part.cmd.trim_prefix("climb_")
+			p.pointer_hold = climbing
+		_:
+			p.pointer_tap = part.cmd
+			p.pointer_hold = "interact" if part.cmd == "interact" else ""
 
 func _draw() -> void:
 	if glint.is_finite():
@@ -171,8 +283,13 @@ func _draw() -> void:
 				draw_rect(line, LIGHT)
 		var point := Vector2(roundf(box.get_center().x), r.position.y - 6)
 		for i in 4: draw_rect(Rect2(point + Vector2(i-3,i), Vector2(7-2*i,1)), GOLD)
-	if key != "":
-		var w := roundf(TEXT.font().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT.SIZE).x)
-		var at := badge.position + Vector2(6, 2)
-		draw_rect(Rect2(at - Vector2(3,0), Vector2(w+6,16)), GOLD)
+	var hot := _hit(get_viewport().get_mouse_position())
+	for part in buttons:
+		if is_same(hot, part):
+			var hit: Rect2 = part.hit
+			draw_rect(Rect2(hit.position.x, hit.end.y - 1, hit.size.x, 1), GOLD)
+		var key: String = part.text.left(1)
+		if key not in ["E","F","↑","↓","B"] or part.text.substr(1,1) != " ": continue
+		var at: Vector2 = part.key_at
+		draw_rect(Rect2(at - Vector2(3,0), Vector2(_width(key)+6,16)), LIGHT if is_same(hot, part) else GOLD)
 		draw_string(TEXT.font(), at + Vector2(0, roundf(TEXT.font().get_ascent(TEXT.SIZE))), key, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT.SIZE, INK)
