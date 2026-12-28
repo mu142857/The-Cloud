@@ -2,7 +2,7 @@ extends Node2D
 ## 摊前：摊主招呼一句，选买 / 偷 / 走开。照 ../云/scripts/steal_meet.gd 搬的（作者 12-23：「我觉得就是可以选买或者偷，然后偷就进入那个界面」）。
 ## 不同的是这里不另画一幅市集：就在走着的街上说，话框贴着摊主头顶，街上的人照样走。
 ## 钱走 economy.gd：新画面按左右选货，按当下选中的那件结算。
-## 操作：↑↓ 换，空格 / 回车 / E 确定，X / Esc 走开。
+## 操作：↑↓ 换，空格 / 回车 / E 确定，X / Esc 走开。鼠标点行选，左右小箭头换货，右键走开。
 
 signal steal
 signal done
@@ -38,6 +38,7 @@ var _t := 0.0
 var _line := ""
 var _sel := 0
 var _goods := 0
+var _menu_origin := Vector2.INF
 var _menu: Array = ["buy", "steal", "leave"]
 var _ui := 0.0
 var _spare := false                              # 这句「不够」说完，他要白给一样
@@ -47,12 +48,14 @@ var _gain_t := 9.0
 func _ready() -> void:
 	z_index = 5
 
+func _buy_label(id: String) -> String:
+	var lang: int = law.main.lang
+	return "%s %s" % [TXT.buy[lang], law.eco.item_name(id, ["zh","en","fr"][lang])]
+
 func _w(k: String) -> String:
-	if k=="buy" and law.main.newlook:
+	if k == "buy" and law.main.newlook:
 		var ids: Array = law.eco.has(stall.owner).stock.keys()
-		if not ids.is_empty():
-			var name_text: String = law.eco.item_name(ids[_goods % ids.size()], ["zh","en","fr"][law.main.lang])
-			return "%s %s" % [TXT.buy[law.main.lang], "← "+name_text+" →" if ids.size()>1 else name_text]
+		if not ids.is_empty(): return _buy_label(ids[_goods % ids.size()])
 	if k == "give" and not law.eco.can_swap(stall.owner).is_empty(): return TXT[k][law.main.lang] + ["", " ", " "][law.main.lang] + law.eco.item_name(law.eco.can_swap(stall.owner)[0], ["zh", "en", "fr"][law.main.lang])
 	if k == "duck" and law.main.player.duck: return TXT.rise[law.main.lang]
 	return TXT[k][law.main.lang]
@@ -121,12 +124,34 @@ func tick(dt: float) -> void:
 	queue_redraw()
 
 func _to(s: String) -> void:
+	# 镜头还可能在滑动。菜单出现后固定在屏幕上，直到下一句。
+	if s == "pick": _menu_origin = law.main.cam_pos.round()
 	_st = s
 	_t = 0.0
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k and k.pressed and not k.echo: key(k.physical_keycode)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _st not in ["say", "pick"] or get_tree().paused: return
+	if event is InputEventMouseButton:
+		if not event.pressed or event.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]: return
+		get_viewport().set_input_as_handled()
+		if event.button_index == MOUSE_BUTTON_RIGHT: return key(KEY_X)
+		if _st == "say": return key(KEY_SPACE)
+	elif not event is InputEventMouseMotion or _st != "pick": return
+	var at: Vector2 = event.position
+	var row := _first_row()
+	for i in _menu.size():
+		if row.has_point(at):
+			if i != _sel: _move(i - _sel)
+			if event is InputEventMouseMotion: return
+			if _switches(i):
+				if at.x < row.position.x + ARROW: return key(KEY_LEFT)
+				if at.x >= row.end.x - ARROW: return key(KEY_RIGHT)
+			return choose(i)
+		row.position.y += STEP
 
 func key(code: Key) -> void:
 	if code in [KEY_X, KEY_J, KEY_ESCAPE] and _st in ["say", "pick"]: return choose(_menu.size() - 1)
@@ -237,6 +262,27 @@ func _box(r: Rect2, bg := BG) -> void:
 	draw_rect(r, Color(bg, bg.a * _ui))
 	draw_rect(r.grow(-0.5), Color(EDGE, EDGE.a * _ui), false, 1.0)
 
+const STEP := 20
+const ARROW := 20
+
+func _switches(i: int) -> bool:
+	return _menu[i] == "buy" and law.main.newlook and law.eco.has(stall.owner).stock.size() > 1
+
+## 所有货名共用同一行宽。换货后箭头留在原位，连点不会买下下一件。
+func _first_row() -> Rect2:
+	var me: Vector2 = Vector2(float(stall.stand), float(stall.y)) - (_menu_origin if _menu_origin.is_finite() else law.main.cam_pos.round())
+	var width := 0.0
+	for i in _menu.size():
+		if _switches(i):
+			for id in law.eco.has(stall.owner).stock:
+				width = maxf(width, _len(_buy_label(id)) + 2 * ARROW + 8)
+		else: width = maxf(width, _len(_w(_menu[i])) + 24)
+	var x := me.x - width / 2
+	var y := minf(me.y + 8, 266 - STEP * _menu.size())
+	if y < me.y:
+		x = me.x + 38 if me.x + width + 38 <= 474 else me.x - width - 38
+	return Rect2(clampf(roundf(x), 6, 474 - width), roundf(y), width, STEP - 1)
+
 func _draw() -> void:
 	var cam: Vector2 = law.main.cam_pos.round()
 	if _gain_t < 1.4:
@@ -249,16 +295,21 @@ func _draw() -> void:
 	var r := UI_TEXT.bubble(self, _line, head - Vector2(0, 5), _ui, letters)
 	for i in 3: draw_rect(Rect2(roundf(head.x) - 2.0 + i, r.end.y + i, 5 - 2 * i, 1), Color(BG, BG.a * _ui))
 	if not _st in ["pick", "go", "bye"]: return
-	var me: Vector2 = Vector2(float(stall.stand), float(stall.y)) - cam
-	var wide := 0.0
-	for k in _menu: wide = maxf(wide, _len(_w(k)))
-	var x := clampf(roundf(me.x - wide / 2 - 12), 6, 450 - wide)
-	var y := minf(roundf(me.y + 8), 266 - 20 * _menu.size())
-	if y < me.y:
-		x = clampf(me.x + 38 if me.x + wide + 62 <= 474 else me.x - wide - 62,6,450-wide)
+	var b := _first_row()
 	for i in _menu.size():
-		var b := Rect2(x, y + 20 * i, wide + 24, 19)
-		_box(b)
 		var on := i == _sel
-		if on: for q in 4: draw_rect(Rect2(b.position.x + 5.0 + q, b.position.y + 6.0 + q, 1, 7 - 2 * q), Color(WARM, _ui))
-		_text(_w(_menu[i]), b.position + Vector2(15, 2), (WARM if _st != "pick" and int(_t / 0.07) % 2 == 0 else TEXT) if on else DIM)
+		var color := (WARM if _st != "pick" and int(_t / 0.07) % 2 == 0 else TEXT) if on else DIM
+		var label := _w(_menu[i])
+		if _switches(i):
+			var middle := b.grow_individual(-ARROW, 0, -ARROW, 0)
+			_box(middle, Color8(70, 47, 43, 240) if on else BG)
+			_text(label, Vector2(b.get_center().x - _len(label)/2, b.position.y + 2), color)
+			for side in [0, 1]:
+				var arrow := Rect2(b.position.x if side == 0 else middle.end.x + 1, b.position.y, ARROW - 1, b.size.y)
+				_box(arrow)
+				_text("←" if side == 0 else "→", arrow.position + Vector2(3, 2), WARM if on else DIM)
+		else:
+			_box(b)
+			if on: for q in 4: draw_rect(Rect2(b.position.x + 5.0 + q, b.position.y + 6.0 + q, 1, 7 - 2 * q), Color(WARM, _ui))
+			_text(label, b.position + Vector2(15, 2), color)
+		b.position.y += STEP
