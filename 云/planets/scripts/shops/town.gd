@@ -149,11 +149,93 @@ const GUARDED := {
 	"zhengyi":"我这儿只捞面，不捞手。"
 }
 
+# 货单选项沿用竖排对话。确认时保留最后一句条件，X 在任何一步都能无损退出。
+const ORDERS := preload("res://planets/scripts/shops/orders.gd")
+const TALK := preload("res://planets/scripts/shops/order_lines.gd")
+var orders: ORDERS
+var replies := []
+var agreed := {}
+var numbers := {}
+
+func _order_text(key: String) -> Array:
+	return TALK.lines(key,main.lang,numbers)
+
+func _prepare_order(topic: String) -> void:
+	replies.clear()
+	agreed = {}
+	numbers = {"pay":ORDERS.REPAIR,"bonus":ORDERS.SIGNATURE,"case_fee":ORDERS.CASE_FEE,
+		"bowl":LEDGER.BOWL,"fee":ORDERS.POSTAGE}
+	var b := ledger.book()
+	if pid in GUARDED and main.eco.guarding(pid) and topic in ["errand","threshold","bowl"]:
+		say([TALK.ERROR.guard[main.lang]])
+		return
+	var speech := []
+	match topic:
+		"errand": replies = ["accept","back"]
+		"threshold":
+			if main.eco.guarding("manyi"):
+				say([TALK.ERROR.guard[main.lang]])
+				return
+			if ledger.clean("shard_scrap")<2:
+				say([TALK.ERROR.scraps[main.lang]])
+				return
+			replies = ["quiet","signed","back"]
+		"thanks": topic = "thanks_"+str(b.paving)
+		"packing": replies = ["pack","back"]
+		"consign":
+			agreed = orders.quote()
+			numbers.amount = agreed.amount
+			numbers.ware = main.eco.item_name(agreed.item,["zh","en","fr"][main.lang])
+			numbers.wrap = TALK.WRAP[agreed.pack][main.lang]
+			if not b.has("sent"): speech.append_array(_order_text("first"))
+			speech.append_array(_order_text(agreed.item))
+			if b.has("paving"):
+				var owner := "gangpo" if b.paving=="signed" else "manyi"
+				if main.eco.guarding(owner): speech.append_array(_order_text("lost"))
+				elif b.paving=="signed": speech.append_array(_order_text("stamp"))
+			speech.append_array(_order_text(agreed.pack))
+			replies = ["send","back"]
+		"transit","collect":
+			numbers.amount = b.shipment.amount
+			numbers.retail = int(LEDGER.GOODS.gangpo[b.shipment.item])*10
+			if topic=="collect": replies = ["claim","back"]
+	speech.append_array(_order_text(topic))
+	say(speech,"choice" if replies.is_empty() else "proposal")
+
+func _answer_order(id: String) -> void:
+	var result: Dictionary
+	match id:
+		"accept": result = orders.accept()
+		"quiet","signed": result = orders.pave(id)
+		"pack": result = orders.pack_case()
+		"send": result = orders.ship(agreed)
+		"claim": result = orders.collect()
+		_:
+			replies.clear()
+			agreed = {}
+			mode = "choice"
+			choice = 0
+			return
+	replies.clear()
+	if not result.ok:
+		say([TALK.ERROR.get(result.why,TALK.ERROR.later)[main.lang]])
+		return
+	main.save_soon()
+	main.people.law.sfx("pickup")
+	say(_order_text("accepted" if id=="accept" else id))
+
+func _bowl_text(key: String) -> String:
+	return TALK.lines(key,main.lang,{"bowl":LEDGER.BOWL})[0]
+
 func actions() -> Array:
+	if mode=="proposal":
+		return replies.map(func(id): return TALK.BUTTON[id][main.lang])
 	if handoff.is_valid(): return ["成交","算了"]
 	var a := ["对话",SERVICE.get(pid,"交易")]
 	if pid in GUARDED and not main.eco.steal_list(pid).is_empty():
 		a.append("偷窃")
+	var topic := orders.topic(pid)
+	if topic!="": a.append(TALK.BUTTON[topic][main.lang])
 	a.append("离开")
 	return a
 
@@ -174,6 +256,13 @@ func select_action() -> void:
 	var options := actions()
 	choice = clampi(choice,0,options.size()-1)
 	main.people.law.sfx("choice_ring",1.0,-4.0)
+	if mode=="proposal":
+		_answer_order(replies[choice])
+		return
+	var topic := orders.topic(pid)
+	if not handoff.is_valid() and topic!="" and choice==options.size()-2:
+		_prepare_order(topic)
+		return
 	match options[choice]:
 		"离开","算了": close()
 		"成交":
@@ -205,6 +294,9 @@ func select_action() -> void:
 
 func handle_conversation(key: Key, accept: bool, back: bool) -> void:
 	if mode=="speech":
+		if back and after_speech=="proposal":
+			replies.clear()
+			after_speech = "choice"
 		if back and handoff.is_valid():
 			close()
 			return
@@ -223,7 +315,9 @@ func handle_conversation(key: Key, accept: bool, back: bool) -> void:
 			if letters<words.length(): letters = words.length()
 			else: start_line(page+1)
 		return
-	if back: close()
+	if back and mode=="proposal":
+		_answer_order("back")
+	elif back: close()
 	elif accept: select_action()
 	elif key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W,KEY_RIGHT,KEY_DOWN,KEY_D,KEY_S]:
 		focus_action(posmod(choice+(-1 if key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W] else 1),actions().size()))
@@ -231,6 +325,7 @@ func handle_conversation(key: Key, accept: bool, back: bool) -> void:
 func setup(host: Node) -> void:
 	main = host
 	ledger = LEDGER.new(host.eco)
+	orders = ORDERS.new(ledger)
 	name = "镇上买卖"
 	z_index = 100
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -323,6 +418,8 @@ func close() -> void:
 	# X 关菜单、空格离开、E 交货不能在下个物理帧又变身、起跳、触发交货。
 	main.player.consume_interaction()
 	mode = ""
+	replies.clear()
+	agreed = {}
 	story_key = ""
 	page = -1
 	pid = ""
@@ -372,7 +469,7 @@ func focus_goods(i: int, sell: bool) -> void:
 func point_at(at: Vector2, click: bool) -> void:
 	if mode=="speech" or playing:
 		if click: key_down(KEY_SPACE)
-	elif mode=="choice":
+	elif mode in ["choice","proposal"]:
 		for i in actions().size():
 			if not action_rect(i).has_point(at): continue
 			focus_action(i)
@@ -462,7 +559,8 @@ func key_down(key: Key) -> void:
 			note = blocked
 		elif pid!="gate" and item[2]>0 and not confirm:
 			confirm = true
-			if selling: note = "把%s卖给我？我付 %d 元。" % [item[1],item[2]]
+			if selling and pid=="zhengyi" and item[0]=="clay_bowl": note = _bowl_text("bowl_confirm")
+			elif selling: note = "把%s卖给我？我付 %d 元。" % [item[1],item[2]]
 			else: note = "花 %d 元%s%s？" % [item[2],"，" if pid=="bet" else "买下",item[1]]
 		else:
 			confirm = false
@@ -480,6 +578,7 @@ func _choose(id: String) -> void:
 		var line := "收好，%+d 元。" % result.get("amount",0)
 		if not selling and id in LEDGER.POTS: line += "对面又得降价了！"
 		if selling and result.ok:
+			if pid=="zhengyi" and id=="clay_bowl": line = _bowl_text("bowl_sold")
 			var bag := ledger.inventory(pid)
 			row = clampi(row,0,maxi(0,bag.size()-1))
 			if bag.is_empty(): selling = false
@@ -566,8 +665,9 @@ func action_rect(i: int) -> Rect2:
 	var hero: float = main.player.feet().x-main.area.origin.x
 	var other: float = npc.position.x-main.area.origin.x
 	var x := roundi(maxf(hero,other))+42
-	if x>380: x = roundi(minf(hero,other))-132
-	return Rect2(clampi(x,6,384),240-20*(actions().size()-i),90,20)
+	var w := 90 if main.lang==0 else 126
+	if x>474-w: x = roundi(minf(hero,other))-42-w
+	return Rect2(clampi(x,6,474-w),240-20*(actions().size()-i),w,20)
 
 func _choices() -> void:
 	var opts := actions()
@@ -577,7 +677,7 @@ func _choices() -> void:
 		var x := int(r.position.x)
 		var y := int(r.position.y)+14
 		if choice==i: label(MARK,x+6,y,LIGHT,10)
-		label(opts[i],x+19,y,LIGHT if choice==i else MUTED,68)
+		label(opts[i],x+19,y,LIGHT if choice==i else MUTED,int(r.size.x)-22)
 
 # 上半部是货架，下半部按物品栏的真实顺序和堆叠显示。
 func bag_cols() -> int:
@@ -669,6 +769,7 @@ const PITCH := {
 }
 
 func description(id: String) -> String:
+	if selling and pid=="zhengyi" and id=="clay_bowl": return _bowl_text("bowl_price")
 	if selling: return "本店按标价八折收，每次收一件。"
 	if id in LEDGER.GOODS.get(pid,{}) and id not in LEDGER.POTS:
 		return "还剩 %d 件。%s" % [int(main.eco.has(pid).stock.get(id,0)),PITCH[id]]
@@ -755,7 +856,7 @@ func _speech() -> void:
 	var pos: Vector2 = ((main.player.feet() if mine else npc.position)-main.area.origin).round()
 	var h := 32+rows.size()*18
 	var x := clampi(roundi(pos.x-width*0.5),6,474-width)
-	var y := clampi(roundi(pos.y)-76-h,6,206-h)
+	var y := clampi(roundi(pos.y)-76-h,6,(162 if mode=="proposal" else 206)-h)
 	draw_rect(Rect2(x,y,width,h),EDGE)
 	draw_rect(Rect2(x+1,y+1,width-2,h-2),Color("0e1816",0.96))
 	var tail := clampi(int(pos.x),x+10,x+width-10)
@@ -765,7 +866,7 @@ func _speech() -> void:
 	for i in rows.size():
 		label(rows[i].left(maxi(0,left)),x+10,y+37+18*i,LIGHT,width-16)
 		left -= rows[i].length()
-	if letters>=words.length():
+	if mode=="speech" and letters>=words.length():
 		for i in 4: draw_rect(Rect2(x+width-13+i,y+h-10+i,7-i*2,1),GOLD)
 
 
@@ -789,7 +890,8 @@ func _draw() -> void:
 	if mode=="speech":
 		_speech()
 		return
-	if mode=="choice":
+	if mode in ["choice","proposal"]:
+		if mode=="proposal": _speech()
 		_choices()
 		return
 	if playing:

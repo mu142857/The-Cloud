@@ -76,6 +76,7 @@ var action := 0
 var elapsed := 0.0
 var zoomed := true
 var reset_until := 0.0
+var dawn_until := 0.0
 var stalls: Dictionary
 
 func flag(k: String) -> bool: return flags.has(k)
@@ -111,8 +112,22 @@ func _ready() -> void:
 
 func _reset() -> void:
 	flags.clear()
+	memory.clear()
+	dawn_until = 0.0
 	eco.new_game("canyon", {"shard":8, "coin":10})
 	people.law._restock_ten()
+	queue_redraw()
+
+# 只推进试场内存里的生意。复用客栈睡醒的补货流程，不切地图，不写档。
+func _next_day() -> void:
+	memory.slept = int(memory.get("slept",0))+1
+	people.law._restock_ten()
+	eco.restock()
+	# 试场没有街道时钟，前一晚被偷空、平时要迟到的摊主也一起到齐。
+	for owner in eco.planet().people:
+		if eco.late(owner): eco.arrive(owner)
+	reset_until = 0.0
+	dawn_until = clock+1.8
 	queue_redraw()
 
 func _show(i: int) -> void:
@@ -154,6 +169,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				zoomed = not zoomed
 				queue_redraw()
 			KEY_F, KEY_ENTER, KEY_SPACE: _interact()
+			KEY_N: _next_day()
 			KEY_R:
 				_reset()
 				reset_until = clock + 1.4
@@ -180,6 +196,9 @@ func _process(dt: float) -> void:
 	npc.show_at(move, mini(int(elapsed * frames.size() / duration), frames.size()-1), -1)
 	npc.scale = Vector2.ONE * (2 if zoomed and not busy else 1)
 	npc.position = FOOT
+	if dawn_until>0 and clock>=dawn_until:
+		dawn_until = 0.0
+		queue_redraw()
 	if reset_until > 0 and clock >= reset_until:
 		reset_until = 0
 		queue_redraw()
@@ -208,5 +227,11 @@ func _draw() -> void:
 		var stock: Dictionary = eco.has(pid).stock
 		for item in stock: goods.append("%s x%d" % [eco.item_name(item),stock[item]])
 		detail = "库存    " + "    ".join(goods)
+	if clock<dawn_until:
+		detail = ["第 %d 天 · 已补货","Day %d · Restocked","Jour %d · Réassort"][lang] % (int(memory.slept)+1)
+		if shop.orders.topic("gate")=="collect":
+			detail += [" · 折跃站可领款"," · Collect at gate"," · Paiement au guichet"][lang]
 	_label("已重置钱和货物" if clock < reset_until else detail,0,225,GOLD)
-	_label("← → 换人    ↑ ↓ 动作    Z 大小    R 重置",0,256,PAPER)
+	_label(["←→ 换人   ↑↓ 动作   Z 大小   N 明早   R 重置",
+		"←→ Who   ↑↓ Act   Z Zoom   N Dawn   R Reset",
+		"←→ Qui   ↑↓ Geste   Z Zoom   N Matin   R RàZ"][lang],0,256,PAPER)
