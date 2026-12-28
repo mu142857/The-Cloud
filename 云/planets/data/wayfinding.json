@@ -1,4 +1,14 @@
 {
+ "sand_qu_s1/上西口": ["暗渠上层", "Upper canal", "Canal haut"],
+ "sand_zhenxi/车马店口": ["陶瓦镇·车马店", "Town stables", "Écuries du bourg"],
+ "sand_qu_x1/下西口": ["暗渠下层", "Lower canal", "Canal bas"],
+ "sand_zhenxi/沟里": ["陶瓦镇·镇西", "West of town", "Ouest du bourg"],
+ "sand_qu_x1/窖水路口": ["暗渠下层", "Lower canal", "Canal bas"],
+ "sand_ji_x2/窖水路口": ["集市·水窖", "Market cistern", "Citerne du marché"],
+ "sand_qu_x3/岔渠口": ["暗渠·岔口", "Canal fork", "Fourche du canal"],
+ "sand_tukeng/坑壁梯顶": ["陶瓦镇·土坑", "Clay pit", "Fosse à argile"],
+ "sand_qu_x2/旧渠西头": ["暗渠·旧渠", "Old canal", "Ancien canal"],
+ "sand_yaopo/老窑井脚": ["陶瓦镇·老窑", "Old kiln", "Ancien four"],
  "snow_spindle": [
   "中央吊轮井",
   "Hoist shaft",

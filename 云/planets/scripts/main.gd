@@ -646,7 +646,13 @@ func hint_text() -> String:
 	if area.town and not player.locked and area.town.door_at(player.feet()) != "": out.append(word("hint_enter"))
 	if area.town and not player.locked and down == "" and area.town.way_out(player.feet()) != "": out.append(word("hint_leave"))
 	var way := gate_now()
-	if not way.is_empty(): out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
+	if not way.is_empty():
+		# 只给已经打通的路标出另一头。与梯子重合时沿用实际判定的 E 键。
+		if words.has(way.gate.goal):
+			var key := "E" if way.key == "interact" else "↑" if way.key == "up" else "↓"
+			out.append(key + " " + word(way.gate.goal))
+		else:
+			out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
 	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
 	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
 	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "一碗热面", "缸婆的铃", "给缸婆的罐子", "客栈的铺盖", "快手的怀里", "路上的东西", "看包"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
