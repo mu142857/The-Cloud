@@ -108,6 +108,8 @@ func restock() -> void:
 	if s.planet == "canyon":
 		var counter: Dictionary = s.places.canyon.get("counter",{})
 		for item in ["jar","clay_bowl"]: counter.erase("sale_"+item)
+		counter.erase("supper")
+		if counter.has("shipment"): counter.shipment.ready = true
 	var once: Array = planet().get("once", [])
 	var off: Array = planet().get("people", {}).keys().filter(func(q): return int(has(q).get("dry", 0)) > 0 and has(q).stock.is_empty())
 	off.sort_custom(func(a, b): return int(has(a).dry) < int(has(b).dry))

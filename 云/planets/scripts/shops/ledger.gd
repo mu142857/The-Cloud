@@ -12,6 +12,7 @@ const GOODS := {
 	"zhengyi":{"greens":300,"melon_strip":200},
 	"kit":{"cloth":400,"copper_bead":400,"shard_scrap":60}
 }
+const BOWL := 320 # 蒸姨每天给晚归的客人添一只碗，单独收一次
 const ESCROW := 400 # 缸婆要留下买铜铃的钱
 var eco: RefCounted
 
@@ -77,6 +78,8 @@ func price(pid: String, id: String) -> int:
 	return roundi(base*0.9) if last==OTHER[pid] else base
 
 func offer(pid: String, id: String) -> int:
+	if pid=="zhengyi" and id=="clay_bowl":
+		return 0 if book().get("supper",false) or eco.guarding(pid) else BOWL
 	return roundi(price(pid,id)*0.8) if GOODS.get(pid,{}).has(id) else 0
 
 func can_pay(pid: String, id: String, reserve: bool) -> bool:
@@ -96,8 +99,11 @@ func trade(pid: String, id: String, selling: bool, reserve := true) -> Dictionar
 	return eco._do(func():
 		if selling:
 			_remove(id)
-			eco._add(stock,id,1)
-			eco._add(eco.has(pid).bought,id,1)
+			if pid=="zhengyi" and id=="clay_bowl":
+				book().supper = true # 上桌使用，不能从货架买回再卖
+			else:
+				eco._add(stock,id,1)
+				eco._add(eco.has(pid).bought,id,1)
 		else:
 			eco._add(stock,id,-1)
 			if id!="noodles": eco._put(id,1)
