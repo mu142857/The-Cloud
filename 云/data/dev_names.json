@@ -48,7 +48,7 @@
 			{"zh": "尾声·回到森林", "after": "final_epilogue"},
 			{"zh": "尾声·城市、列车", "after": "final_epi_niff", "end": true},
 			{"zh": "结局三·云层小镇", "after": "final_ending_3", "end": true},
-			{"zh": "回母星（直接坐列车）", "after": "final_ending_home", "end": true}
+			{"zh": "回奥斯卡星（直接坐列车）", "after": "final_ending_home", "end": true}
 		]
 	},
 	"_old_flags": "old_flags = 第一关旧流程（10 月版森林：零件、木板桥、还东西……）的 flag：剧本里还留着、新版第一关（c1_* + 支线 sa_* / sb_*）不会设，状态页不列出来（点了也只会按旧流程快进）。11-05 按森林自动玩（妈妈 / 孩子两条线 + 全部支线）实际设上的 flag 筛出来的；旧流程删干净以后这里清空。",
@@ -199,7 +199,7 @@
 		"final_e1_seed_done": "结局一：种子的事了了",
 		"final_e1_soil": "结局一：问到湿土",
 		"final_seed_planted": "种下了种子",
-		"final_ending_home": "回母星（直接坐列车）",
+		"final_ending_home": "回奥斯卡星（直接坐列车）",
 		"final_ending_3": "结局三：大家都说它在",
 		"final_e3_landed": "结局三：落在小镇",
 		"final_e3_day1": "结局三：第一天（广场）",
@@ -487,7 +487,7 @@
 		"town": "小镇广场（结局三）",
 		"town_room": "小镇住处",
 		"home_train": "回家的列车",
-		"city": "母星城市（尾声）",
+		"city": "奥斯卡星城市（尾声）",
 		"reed_field": "芦苇地（结局一 / 二）"
 	},
 	"states": {
@@ -904,7 +904,7 @@
 		"e1_paper_get": "借纸",
 		"e1_write": "写下找到大象",
 		"e1_cockpit": "结局一：驾驶舱看窗外",
-		"ending_home": "回母星：掉头",
+		"ending_home": "回奥斯卡星：掉头",
 		"final_end_town": "云层小镇：停在小镇（全剧终）",
 		"ending3": "结局三：落在小镇",
 		"town_basket": "看空篮子",

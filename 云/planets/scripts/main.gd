@@ -139,6 +139,10 @@ func _ready() -> void:
 			entry = ""
 		if a.begins_with("--entry="): entry = a.substr(8)
 		if a.begins_with("--part="): part = a.substr(7)
+	# F6 选的是整张砂岩地图里的节点。和命令行 --entry 一样在加载地块前交给 load_area。
+	if OS.is_debug_build() and scene_file_path == "res://planets/scenes/sand_town.tscn" and get_tree().has_meta("cloud_entry"):
+		entry = str(get_tree().get_meta("cloud_entry"))
+		get_tree().remove_meta("cloud_entry")
 	var hidetest: bool = Array(args).any(func(x): return x.begins_with("--hidetest"))
 	patrol_on = not ("--nopatrol" in args or "--selftest" in args or hidetest or Array(args).any(func(x): return x.begins_with("--towntest") or x.begins_with("--streamtest") or x.begins_with("--ringtest") or x.begins_with("--touchtest")))
 	part = day.begin(planet)
@@ -198,6 +202,19 @@ func probe(key: String) -> void:
 				hits.append("%s n=%s" % [(c.get_collider() as Node).name, c.get_normal().round()])
 			print("PROBE f=%d pos=%s state=%s stood=%d hits=%s" % [i, player.position, player.state, player.stood, hits])
 	get_tree().quit()
+
+func dev_map_room() -> String:
+	if planet != "sand" or not newlook or is_west_intro() or not area or not area.stream: return ""
+	# 晒场路面在图块底边下方 10 像素，按躯干所在层判断。
+	var k: int = area.stream.block_at(player.feet() - Vector2(0, 20))
+	if k < 0: return "town"
+	var block: String = area.stream.blocks[k].id
+	if block.begins_with("sand_ji_"): return "market"
+	if block.begins_with("sand_qu_"): return "drain"
+	if block.begins_with("sand_lg_"): return "ravine"
+	if block == "sand_ganji": return "road"
+	if block == "sand_shaichang": return "roof"
+	return "town"
 
 func is_west_intro() -> bool: return false
 

@@ -1,11 +1,11 @@
 {
-  "_note": "F6 地图传送面板（scripts/dev_warp.gd）的数据：先选星球，再在这颗星球的大地图上点小区块。planets 的 id 和 data/star_map.json 一样的，图标用 art/star_map/planet_<id>.png（写了 icon 就用那张，icon_region 是从里面裁哪一块）。每个区块：id、name、at = [x, y, 宽, 高]（地图上的格子，随便什么单位，面板自己缩放到放得下；unit = 一格最多画多少像素）。怎么进：scene = 直接换到这个场景（entry = 冰脉城 / 真菌星 / 峡谷那套门路场景从哪个点进）；story + room = 正篇那一章的自由探索，站在那个房间；view = 只有图，点了看图（原大，鼠标挪动看别处）；都没写 = 还没做，灰的。links = [[a, b]] 区块之间画一条线。from = 区块从另一份 JSON 读（猫娘星球的总房间表，房间的框就是总图上的框），rooms 里写的同 id 的字段盖上去。小图在 art/dev_warp/<星球>__<区块>.png，跑 -- --warp_shots 重出。",
+  "_note": "F6 地图传送面板（scripts/dev_warp.gd）的数据：先选星球，再在这颗星球的大地图上点小区块。planets 的 id 和 data/star_map.json 一样的，图标用 art/star_map/planet_<id>.png（写了 icon 就用那张，icon_region 是从里面裁哪一块）。每个区块：id、name、at = [x, y, 宽, 高]（地图上的格子，随便什么单位，面板自己缩放到放得下；unit = 一格最多画多少像素）。怎么进：scene = 直接换到这个场景（entry = 指定出生点，砂岩星用块名/节点名）；story + room = 正篇那一章的自由探索，站在那个房间；view = 只有图，点了看图（原大，鼠标挪动看别处）；都没写 = 还没做，灰的。links = [[a, b]] 区块之间画一条线。from = 区块从另一份 JSON 读（猫娘星球的总房间表，房间的框就是总图上的框），rooms 里写的同 id 的字段盖上去。小图在 art/dev_warp/<星球>__<区块>.png，跑 -- --warp_shots 重出。",
   "planets": [
-    {"id": "home", "name": "母星", "unit": 30, "rooms": [
+    {"id": "home", "name": "奥斯卡星", "unit": 30, "rooms": [
       {"id": "city_test", "name": "兜帽大街（小样）", "at": [0, 0, 4, 2], "scene": "res://scenes/city_test.tscn"},
       {"id": "escape_intro", "name": "出逃：街上躲巡警", "at": [4, 0, 3, 2], "scene": "res://scenes/escape_intro_test.tscn"},
       {"id": "escape_tutorial", "name": "出逃教程", "at": [7, 0, 3, 2], "scene": "res://scenes/escape_tutorial.tscn"},
-      {"id": "city", "name": "母星城市（正篇尾声）", "at": [0, 2, 5, 2], "story": "final", "room": "city"},
+      {"id": "city", "name": "奥斯卡星城市（正篇尾声）", "at": [0, 2, 5, 2], "story": "final", "room": "city"},
       {"id": "home_train", "name": "回家的列车", "at": [5, 2, 2, 2], "story": "final", "room": "home_train"}
     ], "links": [["city_test", "escape_intro"], ["escape_intro", "escape_tutorial"], ["city", "home_train"]]},
 
@@ -54,13 +54,15 @@
       {"id": "snow_deepvein", "name": "灯骨湖", "at": [6.5, 7.5, 8.5, 2], "scene": "res://scenes/snow_deepvein_test.tscn"}
     ], "links": [["snow_fan", "snow_spindle"], ["snow_spindle", "snow_solarium"], ["snow_spindle", "snow_heat"], ["snow_spindle", "snow_waste"], ["snow_power", "snow_waste"], ["snow_spindle", "snow_orefold"]]},
 
-    {"id": "canyon", "name": "峡谷", "unit": 30, "rooms": [
-      {"id": "canyon", "name": "峡谷谷底", "at": [0, 0, 5, 2], "scene": "res://scenes/canyon_test.tscn"},
-      {"id": "canyon_slot", "name": "狭缝峡谷", "at": [5, 0, 4, 2], "scene": "res://scenes/canyon_slot_test.tscn"},
-      {"id": "canyon_foldshore", "name": "翻层故岸", "at": [0, 2.4, 5.5, 3.6], "scene": "res://scenes/canyon_foldshore_test.tscn"},
-      {"id": "canyon_colorhouse", "name": "验色房", "at": [5.9, 4, 2.4, 1.6], "scene": "res://scenes/canyon_colorhouse_test.tscn"},
-      {"id": "canyon_windstairs", "name": "风筛天阶", "at": [8.7, 2.4, 3.6, 3.6], "scene": "res://scenes/canyon_windstairs_test.tscn"}
-    ], "links": [["canyon_foldshore", "canyon_colorhouse"], ["canyon_colorhouse", "canyon_windstairs"]]},
+    {"id": "canyon", "name": "砂岩星", "unit": 30, "rooms": [
+      {"id": "wilds", "name": "坠机荒野", "at": [0, 2.2, 3.4, 2.4], "scene": "res://planets/scenes/sand_wilds.tscn", "preview": "res://art/sand_town/把关/最新/01_飞船.png"},
+      {"id": "town", "name": "陶瓦镇", "at": [3.9, 2.2, 3.8, 2.4], "scene": "res://planets/scenes/sand_town.tscn", "entry": "sand_huaishu/下街西口", "preview": "res://art/sand_town/把关/最新/08_大槐树.png"},
+      {"id": "roof", "name": "晒场", "at": [4.3, 0, 3, 1.8], "scene": "res://planets/scenes/sand_town.tscn", "entry": "sand_shaichang/晒场口", "preview": "res://art/sand_town/把关/最新/20_晒场.png"},
+      {"id": "road", "name": "赶集路", "at": [8.2, 2.2, 3, 2.4], "scene": "res://planets/scenes/sand_town.tscn", "entry": "sand_ganji/路西头", "preview": "res://art/sand_town/前景/样张/赶集路石头洞.png"},
+      {"id": "market", "name": "集市", "at": [11.7, 2.2, 3.7, 2.4], "scene": "res://planets/scenes/sand_town.tscn", "entry": "sand_ji_s2/大台阶口", "preview": "res://art/sand_town/集市/_preview/定调一_主街.png"},
+      {"id": "drain", "name": "暗渠", "at": [4.1, 5.1, 3.4, 2], "scene": "res://planets/scenes/sand_town.tscn", "entry": "sand_qu_s1/上西口", "preview": "res://art/sand_town/前景/样张/暗渠大洞.png"},
+      {"id": "ravine", "name": "凉沟", "at": [11.7, 5.1, 3.7, 2], "scene": "res://planets/scenes/sand_town.tscn", "entry": "sand_lg_kou/葡萄桥", "preview": "res://art/sand_town/凉沟/沟口/乙4_葡萄桥_4倍.png"}
+    ], "links": [["wilds", "town"], ["town", "roof"], ["town", "road"], ["road", "market"], ["town", "drain"], ["drain", "ravine"], ["ravine", "market"]]},
 
     {"id": "fungal", "name": "真菌地", "unit": 30, "rooms": [
       {"id": "fungal_codex", "name": "花潮沼泽", "at": [0, 0, 4.5, 2], "scene": "res://scenes/fungal_codex_test.tscn"},

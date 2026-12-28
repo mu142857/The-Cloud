@@ -251,6 +251,11 @@ func _is_here(room: Dictionary) -> bool:
 		return false
 	match _kind(room):
 		"scene":
+			# 砂岩星的镇、集市和地下共用同一个场景，按脚下的地图块定位。
+			if room.has("entry") and cs.has_method("dev_map_room") and str(room["scene"]) == "res://planets/scenes/sand_town.tscn":
+				return cs.dev_map_room() == room["id"]
+			if room["scene"] == "res://planets/scenes/sand_wilds.tscn" and cs.scene_file_path == "res://planets/scenes/sand_new.tscn":
+				return true
 			return cs.scene_file_path == str(room["scene"])
 		"story":
 			if cs.scene_file_path != STORY_SCENE or not "chapter" in cs or not "story" in cs or cs.get("story") == null:
@@ -305,7 +310,6 @@ func _build() -> void:
 	_root = Control.new()
 	_root.theme = UITheme.get_theme()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.size = VIEW
 	add_child(_root)
 	var bg := ColorRect.new()
 	bg.color = C_BG
@@ -337,12 +341,19 @@ func _build() -> void:
 	set_fast(fast)
 	# 星球一排
 	var n := _planets.size()
-	var bw := floorf(464.0 / maxf(n, 1.0))
+	# 四字星名留足一行，余下宽度平分。
+	var extra := 0
+	for planet in _planets:
+		extra += maxi(0, str(planet.name).length() - 3) * FS
+	var base := floorf((464.0 - extra) / maxf(n, 1.0))
+	var tab_x := 8.0
 	for i in n:
+		var bw := base + maxi(0, str(_planets[i].name).length() - 3) * FS
 		var p: Dictionary = _planets[i]
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.position = Vector2(8 + i * bw, 22)
+		b.position = Vector2(tab_x, 22)
+		tab_x += bw
 		b.size = Vector2(bw - 2, 46)
 		b.tooltip_text = "%s（%d 个区块）" % [p["name"], (p["rooms"] as Array).size()]
 		b.pressed.connect(_show_planet.bind(i))
@@ -411,8 +422,12 @@ func _planet_icon(p: Dictionary) -> Texture2D:
 		ia.region = Rect2(float(reg[0]), float(reg[1]), float(reg[2]), float(reg[3]))
 		return ia
 	var path := "res://art/star_map/planet_%s.png" % p["id"]
-	if not ResourceLoader.exists(path):
-		return null
+	# 新拉下来的工程可能还没导入星图的动画图集。面板只取首帧，不常驻九张大图。
+	if FileAccess.file_exists(path):
+		var sheet := Image.load_from_file(ProjectSettings.globalize_path(path))
+		if sheet != null:
+			return ImageTexture.create_from_image(sheet.get_region(Rect2i(0, 0, 64, 64)))
+	if not ResourceLoader.exists(path): return null
 	var a := AtlasTexture.new()
 	a.atlas = load(path)
 	a.region = Rect2(0, 0, 64, 64)
@@ -517,6 +532,8 @@ func _draw_map() -> void:
 		var edge := C_PLAY if kind in ["scene", "story"] else (C_VIEW if kind == "view" else C_NONE)
 		_map.draw_rect(rc, Color(0.07, 0.1, 0.1) if kind != "" else Color(0.05, 0.06, 0.06))
 		var t := _tex(_thumb_path(p, room))
+		if t == null and room.has("preview"):
+			t = _tex(str(room.preview))
 		if t != null:
 			# 小图铺满方块：等比放大到盖住，多出来的裁掉
 			var ts := t.get_size()
@@ -610,6 +627,7 @@ func _to_title() -> void:
 ## 上一次传送留下的「进哪一章、自由探索哪个房间」都清掉，免得带到下一个地方
 func _clear_story_metas() -> void:
 	CF.reset()
+	if get_tree().has_meta("cloud_entry"): get_tree().remove_meta("cloud_entry")
 	for m in [LF_FREE, LF_FREE_CH, "level_forest_dev_beat", "level_forest_dev_stage"]:
 		if Engine.has_meta(m):
 			Engine.remove_meta(m)
