@@ -153,6 +153,25 @@ func put_house(id: String, part: String, tex: Texture2D, path: String) -> void:
 	elif part in ["前墙", "前景"]: fade_with(id, s)
 	if part == "前墙" and h.has("way") and not h.spec.get("inner", false): door._cut(h)
 
+	# 龙窑的斜坡画在 lower 上，到后门被前墙和两座烟囱截断。接回一排压顶瓦，
+	# 跟前墙一起淡出，走进屋时不横穿室内。坐标相对屋身，和原坡同一斜率。
+	if area.main.newlook and part == "前墙" and real(id) == "sand_yaopo/yao":
+		var lip := Node2D.new()
+		lip.name = "窑坡压顶瓦"
+		s.add_child(lip)
+		lip.draw.connect(_kiln_lip.bind(lip))
+
+static func _kiln_lip(lip: Node2D) -> void:
+	for x in range(598, 710):
+		var y := roundi(20.0 + (x - 560) * 46.9 / 150.0)
+		var h := mini(8, 69 - y)
+		var seam := (x - 598) % 13 == 7
+		var lit := x < 634 or x > 655
+		lip.draw_rect(Rect2(x, y, 1, h), Color("522516") if not seam else Color("411d11"))
+		lip.draw_rect(Rect2(x, y, 1, mini(4, h)), Color("935236") if not seam else Color("64321c"))
+		lip.draw_rect(Rect2(x, y, 1, 2), Color("bc8260") if lit else Color("995a39"))
+		if not seam: lip.draw_rect(Rect2(x, y, 1, 1), Color("ffebc1") if lit else Color("d29b6e"))
+
 ## 屋顶的洞补上 / 又破了。记在 main.memory 里。现在还没有人调用（玩法没做），图先接好
 func patch(id: String, on: bool) -> void:
 	area.main.memory.patched[real(id)] = on
