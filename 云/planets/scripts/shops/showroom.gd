@@ -1,5 +1,5 @@
 extends "res://planets/scripts/planet_scene.gd"
-## 砂岩星商人试场。不加载关卡、存档或日夜系统，柜台、摊位和大衣里的钱都用原逻辑。
+## 砂岩星商人试场。不加载关卡、存档或日夜系统，柜台、摊位和口袋里的钱都用原逻辑。
 const SHOP := preload("res://planets/scripts/shops/town.gd")
 const TEXT := preload("res://planets/scripts/steal_text.gd")
 const FOOT_X := 202.0
@@ -150,7 +150,7 @@ func _supply() -> void:
 			"Ready   1 jar   2 bowls   1 cloth   4 scraps",
 			"Prêt   1 jarre   2 bols   1 tissu   4 tessons"][lang])
 	else:
-		_notify(["大衣装不下，没加货","Coat full. Nothing added.","Manteau plein. Aucun ajout."][lang])
+		_notify(["口袋装不下，没加货","Pocket full. Nothing added.","Poche pleine. Aucun ajout."][lang])
 
 func _show(i: int) -> void:
 	if npc: npc.free()

@@ -368,7 +368,7 @@
   "拧拧看": ["拧拧看", "Try turning it", "Essayer de tourner"],
   "barred": ["从里头闩着", "Barred from the inside", "Barrée de l'intérieur"],
   "bag_full": ["包满了", "Bag is full", "Le sac est plein"],
-  "hint_coat_open": ["B 看包", "B open your coat", "B ouvrir le manteau"],
+  "hint_coat_open": ["B 看口袋", "B check pocket", "B voir la poche"],
   "hint_coat": ["←→ 挑   E 放下   B 合上", "←→ choose   E put down   B close", "←→ choisir   E poser   B fermer"],
   "hint_coat_fire": ["←→ 挑   E 扔进火里   B 合上", "←→ choose   E into the fire   B close", "←→ choisir   E au feu   B fermer"],
   "hint_coat_empty": ["B 合上", "B close", "B fermer"],

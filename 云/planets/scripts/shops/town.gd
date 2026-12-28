@@ -44,23 +44,35 @@ const POSTCARD := [
 	"他当上市长了。"]
 const PRICES := [15999,3500,3300,3200]
 const BARGAIN := ["统一售价，谢绝还价。","三千？您能坐到我死！三千五。","三千三！就当我今天没开张。","三千二！因为马上到月底了……"]
-const ERR := {"poor":"钱不够。豆子接陶片的游戏不收钱。","empty":"卖完啦。明早再来。","broke":"今天能收的都收了，明天再来吧。","owned":"这件已经装上了。","no_goods":"只收普通陶器，礼物和赃物不收。","bag_full":"大衣装不下，钱和货都没动。"}
-# 与 Jam 的 story_dialogue.choose_line 和 level_forest._build_bag 共用字库、色值和像素间距。
-const DARK := Color(0.02,0.05,0.04,0.85)
-const PANEL := Color("354039")
-const LIGHT := Color("dfe8e2")
-const GOLD := Color("e8b860")
-const MUTED := Color("8fa69a")
-const ACCENT := Color("c48fb4")
-const EDGE := Color("4d6659")
-const MARK := "▸"
+const ERR := {"poor":"钱不够。豆子接陶片的游戏不收钱。","empty":"卖完啦。明早再来。","broke":"今天能收的都收了，明天再来吧。","owned":"这件已经装上了。","no_goods":"只收普通陶器，礼物和赃物不收。"}
+# 柜台沿用各家室内的主色。底板、收纳层、亮边分别控制，物品仍按原像素绘制。
+const LIGHT := Color("ffefd8")
+const GOLD := Color("ffd078")
+const DARK := Color("201925ef")
 const MERCHANT_BACK := Rect2(398,18,20,20)
+const MARK := "▸"
 const SHOPS := {
-	"gangpo":["gang",Rect2(34,79,120,47),Color("d79060")],
-	"manyi":["pi",Rect2(42,83,120,47),Color("9bcac5")],
-	"zhengyi":["mian",Rect2(25,107,120,47),Color("efbd69")],
-	"kit":["yan",Rect2(28,142,120,47),Color("afacca")]
+	"gangpo":["gang",Rect2(34,79,120,47)],
+	"manyi":["pi",Rect2(42,83,120,47)],
+	"zhengyi":["mian",Rect2(25,107,120,47)],
+	"kit":["yan",Rect2(28,142,120,47)]
 }
+# 窑红、靛蓝、灶火、旧铜、彩釉、酒红、星紫。三个颜色依次是底板、口袋、招牌。
+const DYES := {
+	"gangpo":[Color("452624"),Color("301d20"),Color("ffae72")],
+	"manyi":[Color("263451"),Color("1b233b"),Color("92e0e2")],
+	"zhengyi":[Color("563024"),Color("382024"),Color("ffda80")],
+	"kit":[Color("333042"),Color("242131"),Color("ecb48b")],
+	"catch":[Color("263b54"),Color("1c243b"),Color("93d5f1")],
+	"bet":[Color("492638"),Color("301c2a"),Color("ffac91")],
+	"gate":[Color("302747"),Color("211d37"),Color("c5b4ff")]
+}
+var board: Color
+var lining: Color
+var trim: Color
+var seam: Color
+var muted: Color
+var highlight: Color
 const SERVICE_ROOM := {
 	"catch":preload("res://planets/art/newlook/areas/sand_huaishu/houses/shu/室内.png"),
 	"bet":preload("res://planets/art/newlook/areas/sand_huaishu/houses/tuo/室内.png"),
@@ -391,6 +403,12 @@ func open(n: Node2D) -> bool:
 	npc = n
 	visible = true
 	pid = OWNERS[n.spec.name]
+	board = DYES[pid][0]
+	lining = DYES[pid][1]
+	trim = DYES[pid][2]
+	seam = board.lerp(trim,0.41)
+	muted = LIGHT.lerp(trim,0.42).lerp(lining,0.18)
+	highlight = board.lerp(trim,0.20)
 	if pid in SHOPS:
 		room = load("res://planets/art/newlook/areas/sand_huaishu/houses/%s/室内.png" % SHOPS[pid][0])
 	row = 0
@@ -545,7 +563,7 @@ func key_down(key: Key) -> void:
 		else:
 			var bag := ledger.inventory(pid)
 			if bag.is_empty():
-				note = "大衣里还是空的。"
+				note = ["口袋里还是空的。","Your pocket is empty.","Ta poche est vide."][main.lang]
 				return
 			var first := bag.find_custom(func(it): return it[2]>0)
 			focus_goods(maxi(first,0),true)
@@ -568,6 +586,7 @@ func key_down(key: Key) -> void:
 
 func _receipt(result: Dictionary, text: String) -> void:
 	note = text if result.ok else ERR.get(result.why,"这笔暂时做不了。")
+	if not result.ok and result.why=="bag_full": note = TALK.ERROR.bag_full[main.lang]
 	if result.ok:
 		main.people.law.sfx("pickup")
 		main.save_soon()
@@ -673,11 +692,11 @@ func _choices() -> void:
 	var opts := actions()
 	for i in opts.size():
 		var r := action_rect(i)
-		draw_rect(Rect2(r.position,r.size-Vector2(0,1)),DARK)
+		draw_rect(Rect2(r.position,r.size-Vector2(0,1)),board if choice==i else Color(lining,0.95))
 		var x := int(r.position.x)
 		var y := int(r.position.y)+14
-		if choice==i: label(MARK,x+6,y,LIGHT,10)
-		label(opts[i],x+19,y,LIGHT if choice==i else MUTED,int(r.size.x)-22)
+		if choice==i: label(MARK,x+6,y,trim,10)
+		label(opts[i],x+19,y,LIGHT if choice==i else muted,int(r.size.x)-22)
 
 # 上半部是货架，下半部按物品栏的真实顺序和堆叠显示。
 func bag_cols() -> int:
@@ -696,32 +715,52 @@ func slot_rect(i: int, sell: bool) -> Rect2:
 		"catch": return Rect2(88,95,304,67)
 		_: return Rect2(90,94+i*25,129,23)
 
+# 两级像素切角，轮廓只用同色系的明暗，避免在室内图外再描黑线。
+func _cut(r: Rect2, color: Color) -> void:
+	draw_rect(Rect2(r.position+Vector2(0,2),r.size-Vector2(0,4)),color)
+	draw_rect(Rect2(r.position+Vector2(2,0),r.size-Vector2(4,0)),color)
+
+func _frame(r: Rect2) -> void:
+	_cut(r,seam)
+	_cut(r.grow(-1),board)
+	draw_rect(Rect2(r.position+Vector2(4,1),Vector2(r.size.x-8,1)),trim)
+	for x in [r.position.x+5,r.end.x-8]:
+		draw_rect(Rect2(x,r.position.y+5,3,3),seam)
+		draw_rect(Rect2(x,r.position.y+5,2,1),trim)
+
+func _well(r: Rect2, selected: bool, occupied: bool) -> void:
+	_cut(r,trim if selected else (seam if occupied else lining.lerp(seam,0.46)))
+	_cut(r.grow(-2 if selected else -1),highlight if selected else lining.darkened(0.22))
+	if selected:
+		# 选中时四角加亮，货物没有库存时也能看清光标。
+		for x in [r.position.x+2,r.end.x-6]:
+			for y in [r.position.y,r.end.y-1]:
+				draw_rect(Rect2(x,y,4,1),LIGHT)
+
 func _slot(r: Rect2, id: String, selected: bool, active: bool, count := 1) -> void:
-	var edge: Color = SHOPS[pid][2] if pid in SHOPS else ACCENT
-	draw_rect(r,edge if selected else Color("41574c"))
-	draw_rect(r.grow(-2 if selected else -1),Color("342b2c") if selected else Color("111d1a"))
+	_well(r,selected,id!="")
 	if id=="": return
 	var mid := r.get_center()
 	icon(id,int(mid.x),int(mid.y),21,Color(1,1,1,1 if active else 0.42))
 	if count>1:
-		draw_rect(Rect2(r.end-Vector2(11,13),Vector2(10,12)),DARK)
-		label(str(count),int(r.end.x)-20,int(r.end.y)-2,LIGHT,18,HORIZONTAL_ALIGNMENT_RIGHT)
+		var w := 4+str(count).length()*8
+		draw_rect(Rect2(r.end-Vector2(w+2,14),Vector2(w,12)),lining)
+		label(str(count),int(r.end.x)-22,int(r.end.y)-3,LIGHT,18,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _shelf(stock: Array) -> void:
 	var x := 74 if pid=="manyi" else 288
 	draw_texture_rect_region(room,Rect2(x,47,120,47),SHOPS[pid][1])
 	if pid in ["kit","gangpo"]:
-		label("改衣" if pid=="kit" else "陶器",76,57,MUTED,76)
-		label("零件" if pid=="kit" else "瓦料",160,57,MUTED,82)
+		label("改衣" if pid=="kit" else "陶器",76,57,muted,76)
+		label("零件" if pid=="kit" else "瓦料",160,57,muted,82)
 	for i in stock.size():
 		var r := slot_rect(i,false)
 		var selected := not selling and i==row
 		var active := unavailable(stock[i])==""
 		if pid=="zhengyi":
-			draw_rect(r,SHOPS[pid][2] if selected else EDGE)
-			draw_rect(r.grow(-1),Color("392624") if selected else Color("191d1a"))
+			_well(r,selected,true)
 			icon(stock[i][3],int(r.get_center().x),61,19,Color.WHITE if active else Color(1,1,1,0.42))
-			label(["堂食","端走","青菜","瓜干"][i],int(r.position.x),88,LIGHT if active else MUTED,48,HORIZONTAL_ALIGNMENT_CENTER)
+			label(["堂食","端走","青菜","瓜干"][i],int(r.position.x),88,LIGHT if active else muted,48,HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			_slot(r,stock[i][3],selected,active)
 
@@ -731,19 +770,25 @@ func _goods() -> void:
 	if selling and row>=bag.size(): focus_goods(0,false)
 	var item: Array = bag[row] if selling else stock[row]
 	var blocked := unavailable(item,selling)
-	var trim: Color = SHOPS[pid][2]
-	draw_rect(Rect2(60,14,360,235),EDGE)
-	draw_rect(Rect2(61,15,358,233),Color("0e1816",0.98))
+	_frame(Rect2(60,14,360,235))
+	# 布里衬与上方货架分开，针脚只落在空白处，不占物品的点击范围。
+	draw_rect(Rect2(62,114,356,88),lining)
+	for x in range(74,406,6):
+		draw_rect(Rect2(x,116,3,1),seam)
+		draw_rect(Rect2(x,199,3,1),seam)
 	_shelf(stock)
 	label(TITLES[pid],75,35,trim,215)
-	icon("coin",305,29,12)
-	label("%d 元"%ledger.money(),314,35,GOLD,77,HORIZONTAL_ALIGNMENT_RIGHT)
+	var cash := "%d 元"%ledger.money()
+	var width := mini(88,ceili(font.get_string_size(cash,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x))
+	icon("coin",379-width,29,12)
+	label(cash,302,35,GOLD,88,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in 7:
-		draw_rect(Rect2(404+i,25+i,1,1),MUTED)
-		draw_rect(Rect2(410-i,25+i,1,1),MUTED)
-	for y in [42,113,202]: draw_rect(Rect2(73,y,334,1),EDGE)
-	label("大衣   %d/%d" % [main.eco.slots_used(),main.eco.capacity()],75,135,LIGHT if selling else MUTED,154)
-	label("选中随身物品可出售",206,135,MUTED,199,HORIZONTAL_ALIGNMENT_RIGHT)
+		draw_rect(Rect2(404+i,25+i,1,1),muted)
+		draw_rect(Rect2(410-i,25+i,1,1),muted)
+	for y in [42,113,202]: draw_rect(Rect2(73,y,334,1),seam)
+	var pocket: String = ["口袋","Pocket","Poche"][main.lang]
+	label("%s   %d/%d" % [pocket,main.eco.slots_used(),main.eco.capacity()],75,135,trim if selling else muted,128)
+	label(["选中物品出售","Select an item to sell","Choisir un objet à vendre"][main.lang],206,135,muted,199,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in main.eco.capacity():
 		var it: Array = bag[i] if i<bag.size() else []
 		_slot(slot_rect(i,true),it[3] if it else "",selling and row==i,it and it[2]>0,it[4] if it else 1)
@@ -751,12 +796,12 @@ func _goods() -> void:
 	if blocked!="": tag = "不收" if selling else ("已装备" if blocked==ERR.owned else "售罄")
 	elif selling: tag = "收购  "+tag
 	label(item[1],75,109,LIGHT,183)
-	label(tag,260,109,GOLD if blocked=="" else MUTED,145,HORIZONTAL_ALIGNMENT_RIGHT)
+	label(tag,260,109,GOLD if blocked=="" else muted,145,HORIZONTAL_ALIGNMENT_RIGHT)
 	var info := note
 	if info=="": info = blocked if blocked!="" else description(item[0])
 	label(info,71,220,GOLD if confirm else LIGHT,338,HORIZONTAL_ALIGNMENT_CENTER)
 	var help := "空格 确认    X 取消" if confirm else "↑↓ 换栏    ←→ 挑选    空格 选择    X 返回"
-	label(help,68,241,MUTED,344,HORIZONTAL_ALIGNMENT_CENTER)
+	label(help,68,241,muted,344,HORIZONTAL_ALIGNMENT_CENTER)
 
 const PITCH := {
 	"roof_tile":"漏哪儿补哪儿。别全屋换。",
@@ -795,7 +840,7 @@ func _services(rows: Array) -> void:
 			draw_texture_rect_region(bg,Rect2(229,95,158,72),Rect2(610,0,316,144))
 			draw_rect(Rect2(229,95,158,72),Color("28191566"))
 			for y in range(96,166,6):
-				for x in [229,384]: draw_rect(Rect2(x,y,3,3),Color("0e1816"))
+				for x in [229,384]: draw_rect(Rect2(x,y,3,3),board)
 			label("砂岩星  →  森林星",232,116,LIGHT,152,HORIZONTAL_ALIGNMENT_CENTER)
 			for x in range(238,380,6): draw_rect(Rect2(x,126,3,1),LIGHT)
 			var ticket: Array = rows[1 if row==2 else row]
@@ -803,15 +848,15 @@ func _services(rows: Array) -> void:
 			label("%s 元" % ticket[2],237,150,GOLD,142,HORIZONTAL_ALIGNMENT_CENTER)
 			for i in rows.size():
 				var r := slot_rect(i,false)
-				if i==row: draw_rect(r,PANEL)
+				if i==row: draw_rect(r,highlight)
 				icon(rows[i][3],105,int(r.get_center().y),18)
 				label(rows[i][1],122,int(r.position.y)+17,GOLD if i==row else LIGHT,96)
 		"bet":
 			draw_texture_rect_region(bg,Rect2(307,97,83,62),Rect2(62,64,83,62))
 			for i in rows.size():
 				var r := slot_rect(i,false)
-				draw_rect(r,GOLD if i==row else EDGE)
-				draw_rect(r.grow(-1),Color("462d26") if i==row else Color("211e1c"))
+				draw_rect(r,GOLD if i==row else seam)
+				draw_rect(r.grow(-1),highlight if i==row else lining)
 				icon("coin",int(r.get_center().x),117,26)
 				label(rows[i][1],int(r.position.x),148,LIGHT,103,HORIZONTAL_ALIGNMENT_CENTER)
 		"catch":
@@ -824,22 +869,22 @@ func _counter() -> void:
 	if pid in SHOPS: return _goods()
 	var rows := menu()
 	var item: Array = rows[row]
-	draw_rect(Rect2(76,60,328,168),EDGE)
-	draw_rect(Rect2(77,61,326,166),Color("0e1816",0.96))
-	label(TITLES[pid],89,80,LIGHT,194)
+	_frame(Rect2(76,60,328,168))
+	draw_rect(Rect2(78,193,324,33),lining)
+	label(TITLES[pid],89,80,trim,194)
 	var cash := "%d 元"%ledger.money()
 	var width := mini(94,ceili(font.get_string_size(cash,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x))
 	icon("coin",368-width,75,12)
 	label(cash,284,80,GOLD,94,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in 7:
-		draw_rect(Rect2(389+i,71+i,1,1),MUTED)
-		draw_rect(Rect2(395-i,71+i,1,1),MUTED)
-	for y in [87,192]: draw_rect(Rect2(88,y,304,1),Color(EDGE,0.65))
+		draw_rect(Rect2(389+i,71+i,1,1),muted)
+		draw_rect(Rect2(395-i,71+i,1,1),muted)
+	for y in [87,192]: draw_rect(Rect2(88,y,304,1),Color(seam,0.65))
 	_services(rows)
 	var help := "空格 确认    X 取消" if confirm else "空格 选择    X 返回"
 	if pid=="gate": help = "仅询价    空格 选择    X 返回"
 	if pid=="bet" and not confirm: help = "每次 50 元    空格 选择    X 返回"
-	label(help,88,186,MUTED,304,HORIZONTAL_ALIGNMENT_CENTER)
+	label(help,88,186,muted,304,HORIZONTAL_ALIGNMENT_CENTER)
 	var info := note if note!="" else description(item[0])
 	label(info,88,214,GOLD if confirm else LIGHT,304,HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -857,11 +902,11 @@ func _speech() -> void:
 	var h := 32+rows.size()*18
 	var x := clampi(roundi(pos.x-width*0.5),6,474-width)
 	var y := clampi(roundi(pos.y)-76-h,6,(162 if mode=="proposal" else 206)-h)
-	draw_rect(Rect2(x,y,width,h),EDGE)
-	draw_rect(Rect2(x+1,y+1,width-2,h-2),Color("0e1816",0.96))
+	draw_rect(Rect2(x,y,width,h),seam)
+	draw_rect(Rect2(x+1,y+1,width-2,h-2),Color(lining,0.96))
 	var tail := clampi(int(pos.x),x+10,x+width-10)
-	for j in 5: draw_rect(Rect2(tail-5+j,y+h+j,10-2*j,1),DARK)
-	label("主角" if mine else npc.spec.name,x+10,y+18,LIGHT if mine else ACCENT,width-20)
+	for j in 5: draw_rect(Rect2(tail-5+j,y+h+j,10-2*j,1),lining)
+	label("主角" if mine else npc.spec.name,x+10,y+18,LIGHT if mine else trim,width-20)
 	var left := floori(letters)
 	for i in rows.size():
 		label(rows[i].left(maxi(0,left)),x+10,y+37+18*i,LIGHT,width-16)
@@ -874,7 +919,7 @@ func footer(text: String) -> void:
 	var w := ceili(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+18
 	var x := floori((480-w)*0.5)
 	draw_rect(Rect2(x,241,w,22),DARK)
-	label(text,x,257,MUTED,w,HORIZONTAL_ALIGNMENT_CENTER)
+	label(text,x,257,muted,w,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _draw() -> void:
 	if pid=="":
@@ -896,9 +941,9 @@ func _draw() -> void:
 		return
 	if playing:
 		var span := margin()*370.0
-		draw_rect(Rect2(34,181,412,56),DARK)
+		_frame(Rect2(34,181,412,56))
 		label("陶片进亮格时按空格",34,200,LIGHT,412,HORIZONTAL_ALIGNMENT_CENTER)
-		draw_rect(Rect2(55,215,370,7),PANEL)
+		draw_rect(Rect2(55,215,370,7),highlight)
 		draw_rect(Rect2(roundf(240-span),209,roundf(span*2),19),GOLD)
 		icon("shard",roundi(55+phase*370),218)
 		footer("空格　接住　　　X　放弃")

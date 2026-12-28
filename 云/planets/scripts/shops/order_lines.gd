@@ -26,7 +26,7 @@ const LINES := {
 		["昨晚那位客人把碗也吃了。","Last night a customer ate the bowl too.","Hier soir, un client a mangé son bol."],
 		["@他哪颗星来的？","@What planet was he from?","@Il venait de quelle planète ?"],
 		["隔壁街。说我这面跟碗一个口感。","Two doors down. Says he couldn't tell it from the noodles.","De la rue voisine. Même texture que mes nouilles, il paraît."],
-		["去对门买只陶碗。点面时从大衣递给我，今天我出 {bowl} 元。","Buy a bowl at either pottery. Sell it from your coat here for {bowl} today.","Achète un bol chez une potière. Vends-le depuis ton manteau ici pour {bowl} aujourd’hui."],
+		["去对门买只陶碗。点面时从口袋里拿给我，今天我出 {bowl} 元。","Buy a bowl at either pottery. Sell it from your pocket here for {bowl} today.","Achète un bol chez une potière. Vends-le depuis ta poche pour {bowl} aujourd’hui."],
 	],
 	"bowl_price":[["今天急收一只。交给我能拿 {bowl} 元。","Need one bowl today. I'll pay {bowl}.","Un bol pour {bowl} aujourd’hui."]],
 	"bowl_confirm":[["卖一只陶碗给蒸姨，收 {bowl} 元？","Sell one bowl for {bowl}?","Vendre un bol pour {bowl} ?"]],
@@ -86,7 +86,7 @@ const ERROR := {
 	"jar":["得有只来路清楚的陶罐。礼物也不能寄。","Bring a jar. No gifts or stolen goods.","Il faut une jarre. Ni cadeau ni vol."],
 	"clay_bowl":["得有只来路清楚的陶碗。礼物也不能寄。","Bring a bowl. No gifts or stolen goods.","Il faut un bol. Ni cadeau ni vol."],
 	"cloth":["还差一块自己的布。或者找焦叔做衬垫。","Bring your own cloth or order padding from the tinker.","Apporte ton tissu ou commande une garniture."],
-	"bag_full":["大衣装不下。这笔没动。","Coat full. No deal.","Manteau plein. Rien de changé."],
+	"bag_full":["口袋装不下。这笔没动。","Pocket full. No deal.","Poche pleine. Rien de changé."],
 }
 
 static func lines(key: String, lang: int, params: Dictionary) -> Array:
