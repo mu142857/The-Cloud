@@ -163,6 +163,8 @@ func _exit_tree() -> void:
 
 func _act(flag: String, kind: String, at: Vector2, run_: String) -> void:
 	acts.append({"at": "", "pos": home + at, "flag": flag, "kind": kind, "other": Vector2(INF, INF), "run": run_, "pic": {}, "pic_at": Vector2.ZERO, "by": self})
+	# 从梯子走来先到拧握把的站位。也能在这里按 E，不必踩进水嘴里。
+	if run_ == "tap": acts[-1].other = home + Vector2(REST, at.y)
 	area.actions.append(acts[-1])
 
 func _let_loose() -> void:
@@ -1069,3 +1071,11 @@ func _draw_shove() -> void:
 func _hide_arch() -> void:
 	for w in area.stream.wides:
 		if str(w.spec.layer) == "牌坊" and is_instance_valid(w.node): w.node.visible = false
+
+func jar_rect() -> Rect2:
+	var size: Vector2 = (load(JAR) as Texture2D).get_size()
+	return Rect2(_jar_at() - Vector2(floorf(size.x / 2), size.y - 1), size)
+
+func tap_rect() -> Rect2:
+	var q: Dictionary = _kit["水嘴"]
+	return Rect2(home + Vector2(q.at[0], q.at[1]), Vector2(q["格"][0], q["格"][1]))

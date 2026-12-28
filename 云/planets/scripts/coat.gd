@@ -547,3 +547,8 @@ func _draw_floor() -> void:
 		var box := Rect2(foot - Vector2(roundf(size.x / 2.0), size.y), size)
 		if c[0] == null: _floor.draw_rect(box, main.people.law.stand_in(str(q.id)))
 		else: _floor.draw_texture_rect_region(c[0], box, c[1])
+
+func pick_rect() -> Rect2:
+	var i := _by()
+	if i < 0: return Rect2()
+	return Rect2(area.book.home_at + _at(laid()[i]) - Vector2(9, 17), Vector2(18, 18))

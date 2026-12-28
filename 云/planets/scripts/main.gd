@@ -45,6 +45,8 @@ var _cam_elapsed := 0.0              # 自上次画面更新以来，角色实�
 var _following_x := false
 var ui := CanvasLayer.new()
 var prompt := Label.new()
+var focus := preload("res://planets/scripts/interaction_focus.gd").new()
+var dev_keys := false
 var hint := Label.new()              # 左下角的键位提示，见 hint_text()
 var look_name := ""
 var people: Node                     # 谁在场，people.gd
@@ -103,6 +105,7 @@ func _ready() -> void:
 	prompt.add_theme_stylebox_override("normal", box)
 	prompt.hide()
 	ui.add_child(prompt)
+	ui.add_child(focus)
 	hint.add_theme_font_override("font", UI_TEXT.font())
 	hint.add_theme_font_size_override("font_size", UI_TEXT.SIZE)
 	hint.add_theme_color_override("font_color", Color8(246, 227, 199))
@@ -119,6 +122,7 @@ func _ready() -> void:
 	fade.modulate.a = 0.0
 	ui.add_child(fade)
 	var args := OS.get_cmdline_user_args()
+	dev_keys = OS.is_debug_build() and Array(args).any(func(arg): return arg.get_slice("=", 0) in ["--dev", "--warp_open", "--warp_btn"])
 	if Array(args).any(func(x): return x.get_slice("=", 0).ends_with("test") or x.begins_with("--probe")): save_to = ""
 	load_save()
 	var sound: Node = ROOM_SOUND.new()
@@ -155,7 +159,7 @@ func _ready() -> void:
 			"at":1160,"y":280,"facing":-1,"act":"suspense","times":1,"idle":3})
 	load_area(start, entry)
 	if counters and area.town:
-		(load("res://planets/scripts/shops/town.gd") as GDScript).new().setup(self)
+		(load("res://planets/scripts/shops/town.gd") as GDScript).new().setup(self, true)
 	if "--selftest" in args:
 		call_deferred("selftest")
 	for a in args:
@@ -628,7 +632,19 @@ func _door_label(d: Dictionary) -> String:
 		s += "  /  " + word("oneway")
 	return s
 
-## 左下角：会躲的角色一直显示键位；站在能往下 / 能选路的地方，再加上 ↓、↑ 现在能干什么
+## 调试键位和物件旁的提示共用各机关的可用判定。
+const LOCAL_ACTIONS := ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "一碗热面", "缸婆的铃", "给缸婆的罐子", "客栈的铺盖", "快手的怀里", "路上的东西", "没人叫你去", "看包"]
+
+func hint_sources() -> Array:
+	var sources: Array = [people.law]
+	for n in LOCAL_ACTIONS:
+		var node := area.get_node_or_null(NodePath(n))
+		if node: sources.append(node)
+	sources.append_array(area.unders)
+	if area.gou: sources.append(area.gou)
+	return sources
+
+## 只给开发者和自测的完整键位表
 func hint_text() -> String:
 	if area.has_node("Tether"):
 		var step: String = area.get_node("Tether").bridge_hint()
@@ -653,10 +669,7 @@ func hint_text() -> String:
 			out.append(key + " " + word(way.gate.goal))
 		else:
 			out.append(word(("hint_in" if way.gate.dir < 0 else "hint_out") + ("_e" if way.key == "interact" else "")))
-	for u in area.unders: out.append_array(u.hints())               # 木盆边、坐在盆里
-	if area.gou: out.append_array(area.gou.hints())                 # 菜筐边
-	for n: String in ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "一碗热面", "缸婆的铃", "给缸婆的罐子", "客栈的铺盖", "快手的怀里", "路上的东西", "看包"]: if area.has_node(n): out.append_array(area.get_node(n).hints())      # 粮袋上的干粮、挂着的铃
-	out.append_array(people.law.hints())                            # 摊前、查人的桌边
+	for source in hint_sources(): out.append_array(source.hints())
 	if area.has_node("看包") and area.get_node("看包").hushing():      # 装不下：主角自己拉开大衣看，不出字
 		var full := out.find(word("bag_full"))
 		if full >= 0: out.remove_at(full)
@@ -673,37 +686,23 @@ func _act_here() -> Dictionary:
 	return {} if not a.is_empty() and flag(a.flag) and not area.door_near(player.position).is_empty() else a
 
 func _update_prompt() -> void:
-	var lines := PackedStringArray()
+	var say := ""
 	var d: Dictionary = area.door_near(player.position)
 	var a: Dictionary = _act_here()
-	if not d.is_empty() and a.is_empty(): lines.append(_door_label(d))
+	if not d.is_empty() and a.is_empty(): say = _door_label(d)
 	if not a.is_empty() and a.kind != "":
 		var why: String = area.opens.why_not(a, player.position)
 		if why == "side" and a.get("reel") and not a.get("tried", false): why = "try"         # 堵着的那头也能按：东西晃一下，这才知道得从另一头来
-		lines.append("E  " + word(a.kind) if why == "" else "E  " + word("wrong_try") if why == "try" else word("wrong_side" if why == "side" else why))
-	elif not a.is_empty(): lines.append("E  " + word(a.flag) + ("  ON" if flag(a.flag) else ""))
-	var keys := hint_text()
-	if hint.text != keys:
-		hint.text = keys
-		hint.size.y = 0
-		hint.position.y = VIEW.y - 5 - hint.get_minimum_size().y
-	hint.visible = not hint.text.is_empty() and not busy
-	if lines.is_empty() or busy or player.locked or player.frozen or a.get("hide_prompt",false):
-		prompt.hide()
-		return
-	var say := "     ".join(lines)
-	if prompt.text != say or not prompt.visible:
-		prompt.autowrap_mode = TextServer.AUTOWRAP_OFF
-		prompt.custom_minimum_size.x = 0
-		prompt.text = say
-		if UI_TEXT.font().get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, UI_TEXT.SIZE).x > VIEW.x - 20:
-			prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			prompt.custom_minimum_size.x = VIEW.x - 8
-		prompt.show()
-		prompt.reset_size()
-	var screen: Vector2 = player.position - cam_pos.round()
-	prompt.position = Vector2(clampf(roundf(screen.x - prompt.size.x / 2), 4, VIEW.x - prompt.size.x - 4),
-		clampf(roundf(screen.y - player.look.tall() - prompt.size.y - 5), 4, VIEW.y - prompt.size.y - 4))
+		say = "E  " + word(a.kind) if why == "" else "E  " + word("wrong_try") if why == "try" else word("wrong_side" if why == "side" else why)
+	elif not a.is_empty(): say = "E  " + word(a.flag) + ("  ON" if flag(a.flag) else "")
+	if dev_keys:
+		var keys := hint_text()
+		if hint.text != keys:
+			hint.text = keys
+			hint.size.y = 0
+			hint.position.y = VIEW.y - 5 - hint.get_minimum_size().y
+	hint.visible = dev_keys and not hint.text.is_empty() and not busy
+	focus.refresh(self, a, d, say)
 
 # ---------------------------------------------------------------- 自测（headless）
 ## 每个区域：出生点站得住；镜头走到四角每层图都盖得住；每条地面路两个方向都走得通、脚在路上；每架梯子上下爬得通；

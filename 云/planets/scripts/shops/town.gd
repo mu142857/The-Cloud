@@ -334,7 +334,10 @@ func handle_conversation(key: Key, accept: bool, back: bool) -> void:
 	elif key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W,KEY_RIGHT,KEY_DOWN,KEY_D,KEY_S]:
 		focus_action(posmod(choice+(-1 if key in [KEY_LEFT,KEY_UP,KEY_A,KEY_W] else 1),actions().size()))
 
-func setup(host: Node) -> void:
+var shared_prompt := false
+
+func setup(host: Node, use_focus := false) -> void:
+	shared_prompt = use_focus
 	main = host
 	ledger = LEDGER.new(host.eco)
 	orders = ORDERS.new(ledger)
@@ -923,7 +926,7 @@ func footer(text: String) -> void:
 
 func _draw() -> void:
 	if pid=="":
-		if not is_instance_valid(npc): return
+		if shared_prompt or not is_instance_valid(npc): return
 		var s := "F  和%s说话" % npc.spec.name
 		var w := ceili(font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+18
 		var pos: Vector2 = (npc.position-main.area.origin).round()

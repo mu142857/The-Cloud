@@ -243,10 +243,6 @@ func _word(k: String) -> String:
 
 # ================================================================ 每帧
 func _process(_dt: float) -> void:
-	var says := hints()                                              # main.gd 每帧重写那一行，它写完了我接在后头
-	if not says.is_empty() and not main.busy:
-		main.hint.text += ("   " if main.hint.text != "" else "") + "   ".join(says)
-		main.hint.visible = true
 	var dusk: float = main.air.dusk() if main.air and main.air.on else float(main.part == "evening")
 	for n: String in _rooms:
 		var r: Dictionary = _rooms[n]
