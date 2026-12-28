@@ -75,8 +75,8 @@ var moves: Array
 var action := 0
 var elapsed := 0.0
 var zoomed := true
-var reset_until := 0.0
-var dawn_until := 0.0
+var notice := ""
+var notice_until := 0.0
 var stalls: Dictionary
 
 func flag(k: String) -> bool: return flags.has(k)
@@ -113,7 +113,7 @@ func _ready() -> void:
 func _reset() -> void:
 	flags.clear()
 	memory.clear()
-	dawn_until = 0.0
+	notice = ""
 	eco.new_game("canyon", {"shard":8, "coin":10})
 	people.law._restock_ten()
 	queue_redraw()
@@ -126,13 +126,35 @@ func _next_day() -> void:
 	# 试场没有街道时钟，前一晚被偷空、平时要迟到的摊主也一起到齐。
 	for owner in eco.planet().people:
 		if eco.late(owner): eco.arrive(owner)
-	reset_until = 0.0
-	dawn_until = clock+1.8
+	var msg: String = ["第 %d 天 · 已补货","Day %d · Restocked","Jour %d · Réassort"][lang] % (int(memory.slept)+1)
+	if shop.orders.topic("gate")=="collect":
+		msg += [" · 折跃站可领款"," · Collect at gate"," · Paiement au guichet"][lang]
+	_notify(msg)
+
+func _notify(message: String) -> void:
+	notice = message
+	notice_until = clock + 2.0
 	queue_redraw()
+
+# 只补足试用材料，保留店主的库存、记忆和已寄出的货。空间不够就整笔回滚。
+const SAMPLE := {"jar":1, "clay_bowl":2, "cloth":1, "shard_scrap":4}
+
+func _supply() -> void:
+	var result: Dictionary = eco._do(func():
+		for id in SAMPLE:
+			var missing: int = SAMPLE[id] - shop.ledger.clean(id)
+			if missing > 0: eco._put(id,missing)
+		, {})
+	if result.ok:
+		_notify(["已备好  陶罐 ×1  陶碗 ×2  布 ×1  碎陶片 ×4",
+			"Ready   1 jar   2 bowls   1 cloth   4 scraps",
+			"Prêt   1 jarre   2 bols   1 tissu   4 tessons"][lang])
+	else:
+		_notify(["大衣装不下，没加货","Coat full. Nothing added.","Manteau plein. Aucun ajout."][lang])
 
 func _show(i: int) -> void:
 	if npc: npc.free()
-	reset_until = 0
+	notice = ""
 	index = posmod(i, CAST.size())
 	var entry: Array = CAST[index]
 	pid = SHOP.OWNERS.get(entry[1], entry[2] if entry.size() > 2 else "")
@@ -160,7 +182,10 @@ func _interact() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if busy: return
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.physical_keycode if event.physical_keycode else event.keycode:
+		var key: Key = event.physical_keycode if event.physical_keycode else event.keycode
+		match key:
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7: _show(key - KEY_1)
+			KEY_T: _supply()
 			KEY_LEFT, KEY_A: _show(index - 1)
 			KEY_RIGHT, KEY_D: _show(index + 1)
 			KEY_UP, KEY_W: _action(action - 1)
@@ -172,7 +197,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_N: _next_day()
 			KEY_R:
 				_reset()
-				reset_until = clock + 1.4
+				_notify(["已重置钱和货物","Test reset","Essai réinitialisé"][lang])
 			_: return
 	elif event is InputEventMouseButton and event.pressed:
 		match event.button_index:
@@ -196,11 +221,8 @@ func _process(dt: float) -> void:
 	npc.show_at(move, mini(int(elapsed * frames.size() / duration), frames.size()-1), -1)
 	npc.scale = Vector2.ONE * (2 if zoomed and not busy else 1)
 	npc.position = FOOT
-	if dawn_until>0 and clock>=dawn_until:
-		dawn_until = 0.0
-		queue_redraw()
-	if reset_until > 0 and clock >= reset_until:
-		reset_until = 0
+	if notice != "" and clock >= notice_until:
+		notice = ""
 		queue_redraw()
 
 func _label(s: String, x: int, y: int, color: Color, align := HORIZONTAL_ALIGNMENT_CENTER, width := 480) -> void:
@@ -227,11 +249,7 @@ func _draw() -> void:
 		var stock: Dictionary = eco.has(pid).stock
 		for item in stock: goods.append("%s x%d" % [eco.item_name(item),stock[item]])
 		detail = "库存    " + "    ".join(goods)
-	if clock<dawn_until:
-		detail = ["第 %d 天 · 已补货","Day %d · Restocked","Jour %d · Réassort"][lang] % (int(memory.slept)+1)
-		if shop.orders.topic("gate")=="collect":
-			detail += [" · 折跃站可领款"," · Collect at gate"," · Paiement au guichet"][lang]
-	_label("已重置钱和货物" if clock < reset_until else detail,0,225,GOLD)
-	_label(["←→ 换人   ↑↓ 动作   Z 大小   N 明早   R 重置",
-		"←→ Who   ↑↓ Act   Z Zoom   N Dawn   R Reset",
-		"←→ Qui   ↑↓ Geste   Z Zoom   N Matin   R RàZ"][lang],0,256,PAPER)
+	_label(notice if notice != "" else detail,0,225,GOLD)
+	_label(["←→ 换人  1-7 直达  ↑↓ 动作  Z 大小  T 备货  N 明早  R 重置",
+		"←→ Cast  1-7 Jump  ↑↓ Act  Z Zoom  T Goods  N Dawn  R Reset",
+		"←→ Qui  1-7 Accès  ↑↓ Geste  Z Zoom  T Stock  N Matin  R RàZ"][lang],0,256,PAPER)
