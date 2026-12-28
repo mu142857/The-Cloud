@@ -194,7 +194,7 @@
    }
   },
   "sand_ji_s1": {
-   "open_ends": ["水铺的长凳左", "水铺的长凳右"],
+   "open_ends": ["水铺的长凳左", "水铺的长凳右", "残骸顶左", "残骸顶右"],
    "more": [
 	{"after": "陶碗摊的碗架", "id": "垫石_陶碗摊的碗架", "at": [1315, 620], "zone": "street", "carry": false, "mimic": false},
 	{"after": "早饭的矮桌", "id": "垫石_早饭的矮桌", "at": [977, 674], "zone": "street", "carry": false, "mimic": false},
