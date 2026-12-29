@@ -135,9 +135,15 @@ func build(a: Node2D, path: String) -> void:
 		add_child(s)
 		s.add_child(rim)
 		boats.append({"node": s, "rim": rim, "home": float(_far.home), "x": float(_far.home), "v": 0.0, "free": false, "w": 0.0, "wt": 0.0})
-	for i in int(spec.fish.count):
-		var l: Array = spec.fish.line
-		_fish.append({"x": lerpf(l[0][0] + 40, l[-1][0] - 40, (i + .5) / spec.fish.count), "v": 0.0, "deep": 6 + i * 7 % 17, "go": 1, "off": (i - 2.5) * 9.0})
+	if painted:
+		var pond := preload("res://planets/scripts/pond.gd").new()
+		pond.name = "黑水塘"
+		pond.setup(self, under_her)
+		add_child(pond)
+	else:
+		for i in int(spec.fish.count):
+			var l: Array = spec.fish.line
+			_fish.append({"x": lerpf(l[0][0] + 40, l[-1][0] - 40, (i + .5) / spec.fish.count), "v": 0.0, "deep": 6 + i * 7 % 17, "go": 1, "off": (i - 2.5) * 9.0})
 	if spec.has("sluice"):
 		sluice = SLUICE.new()
 		add_child(sluice)
@@ -362,7 +368,7 @@ func _process(dt: float) -> void:
 		want = 1.0 if p.look.disguised() or main.air and main.air.sun_at(p.position) else minf(want, 1.0)
 	_tint = move_toward(_tint, want, dt * 2.5)
 	p.look.modulate = Color(_tint, _tint, _tint)
-	_swim(dt)
+	if not painted: _swim(dt)
 	var beat := int(_t * 10.0)
 	if beat != _beat:                                             # 水、鱼、灰尘 100 毫秒一格
 		_beat = beat

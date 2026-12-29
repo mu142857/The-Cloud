@@ -86,6 +86,7 @@ func run() -> void:
 	if "fang" in only: await load("res://planets/scripts/fang_selftest.gd").new().run(self)
 	if "zha" in only: await load("res://planets/scripts/zha_selftest.gd").new().run(self)
 	if "nest" in only: await _nest()
+	if "pond" in only: await _pond()
 	for route in ["pump", "pumpmud", "pumpmix", "pumploose"]:
 		if route in only: await _pump(route)
 	if "lg" in only: await load("res://planets/scripts/lg_selftest.gd").new().run(self)
@@ -1619,13 +1620,13 @@ func _count() -> Dictionary:
 		elif up.get_parent() in main.patrols: out.police += 1
 	return out
 
-# --towntest=nest --newlook --planet=sand。捡、还、换的整段都从外头按键走。
-func _nest_press(key := "interact", wait := 6) -> void:
+func _press_once(key := "interact", wait := 6) -> void:
 	p.sim = {key: true}
 	await f(2)
 	p.sim = {}
 	await f(wait)
 
+# --towntest=nest --newlook --planet=sand。捡、还、换的整段都从外头按键走。
 func _nest() -> void:
 	if main.save_to != "" or not main.area.has_node("没人叫你去"):
 		ok(false, "石缝自测要用隔离存档和新画面")
@@ -1642,7 +1643,7 @@ func _nest() -> void:
 	ok(await until(func(): return main.gate_now().has("key"), 3.0), "沿着鸽子的方向找不到石缝")
 	p.sim = {}
 	await f(16)
-	await _nest_press("interact", 110)
+	await _press_once("interact", 110)
 	ok(nook.where() == "石缝" and stream.wides.size() == count + 1, "没进石缝或没借到伪装底图")
 	p.sim = {"left": true}
 	await f(59)
@@ -1651,38 +1652,38 @@ func _nest() -> void:
 	ok(nook._by_nest(), "没走到窝前")
 	var before: Array = eco.s.bag.duplicate(true)
 	for i in eco.capacity() - eco.slots_used(): eco.gift("coin", {"zh": "测试"}, {})
-	await _nest_press()
+	await _press_once()
 	ok(not main.flag("nook_stone") and eco.count("blue_stone") == 0 and nook._full > 0, "包满了还拿走蓝石头")
 	eco.s.bag = before
 	await f(124)
 	eco.find("copper_bead")
 	eco.find("spring")
 	eco.gift("coin", {"zh": "测试"}, {})
-	await _nest_press("interact", 32)
+	await _press_once("interact", 32)
 	ok(nook._offerings() == ["blue_stone", "copper_bead", "spring"], "漏了亮东西或把礼物也算进去了")
-	await _nest_press("up")
+	await _press_once("up")
 	ok(nook._offer == "spring" and eco.count("spring") == 1, "预览误扣东西")
-	await _nest_press("down")
-	await _nest_press("interact", 45)
+	await _press_once("down")
+	await _press_once("interact", 45)
 	ok(not nook._robbed() and not main.flag("nook_stone") and eco.count("blue_stone") == 0 and eco.count("copper_bead") == 1, "还蓝石头却花了别的东西")
-	await _nest_press("interact", 32)
-	await _nest_press("down")
+	await _press_once("interact", 32)
+	await _press_once("down")
 	p.sim = {"right": true}
 	await f(61)
 	p.sim = {}
 	await f(18)
 	ok(nook._offer == "" and eco.count("copper_bead") == 1, "离开窝仍在出价")
-	await _nest_press("interact", 110)
+	await _press_once("interact", 110)
 	ok(nook.where() == "" and nook._flock.size() == 3 and stream.wides.size() == count and stream._wide_count == count, "追出来的鸽子或退还底图不对")
-	await _nest_press("interact", 110)
+	await _press_once("interact", 110)
 	p.sim = {"left": true}
 	await f(59)
 	p.sim = {}
 	await f(20)
-	await _nest_press("down")
-	await _nest_press("interact", 50)
+	await _press_once("down")
+	await _press_once("interact", 50)
 	ok(nook._swapped() == "copper_bead" and nook._flock.is_empty(), "交了铜珠子鸽子还在追")
-	await _nest_press()
+	await _press_once()
 	ok(eco.count("blue_stone") == 1 and eco.count("spring") == 1 and eco.count("coin") == 1 and eco.count("copper_bead") == 0, "成交后重复扣或扣错了")
 
 # --towntest=pump / pumpmud / pumpmix / pumploose 分别开新局，加 --newlook --planet=sand --locks。
@@ -1775,3 +1776,69 @@ func _pump(route: String) -> void:
 	p.sim = {"right": true}
 	ok(await until(func(): return p.feet().x > home.x + 4745.0, 4.0), "没走过东沿")
 	p.sim = {}
+
+# --towntest=pond --newlook --planet=sand --locks。上层过路，下层跟跳，两次跳之间换岸。
+func _pond() -> void:
+	var u: Node2D = main.area.unders[0]
+	if main.save_to != "" or not u.has_node("黑水塘"):
+		ok(false, "黑水塘自测要隔离存档和新画面")
+		return
+	var pond := u.get_node("黑水塘")
+	var eco: RefCounted = main.people.law.eco
+	var home: Vector2 = main.area.book.home_at
+	var before: int = eco.count("shard")
+	var laid := func(): return main.memory.get("laid", []).filter(func(q): return q.id == "shard")
+	main.enter_at("sand_qu_x4/渠头")
+	main.snap_cam()
+	await f(30)
+	await _press_once("up")
+	ok(u.riding(), "没能从渠头坐上木盆")
+	ok(await until(func(): return p.feet().x - home.x < 4300, 6.5), "木盆没漂到水塘上方")
+	await _press_once("jump", 55)
+	ok(not u.riding() and pond.turns == 0 and not pond._near, "上面跳下木盆惊动了下面的鱼")
+	main.enter_at("sand_qu_x4/水塘边右")
+	main.snap_cam()
+	await f(10)
+	p.sim = {"left": true}
+	var showed := false
+	for i in 70:
+		await f(1)
+		if pond.school.any(func(q): return q.air > 0): showed = true
+	p.sim = {}
+	await f(55)
+	ok(showed and pond.turns == 0 and laid.call().is_empty(), "初见没示范，或者只走路也发陶片")
+	await _press_once("jump", 34)
+	ok(pond.turns == 1 and not pond._lead.is_empty() and pond.school.any(func(q): return q.air > 0), "轻跳没有鱼出水")
+	ok(not main.flag(pond.GIVEN) and laid.call().is_empty(), "第一跳就丢下陶片")
+	await f(44)
+	main.enter_at("sand_qu_x3/水塘边左")
+	main.snap_cam()
+	await f(14)
+	p.sim = {"jump": true}
+	await f(28)
+	p.sim = {}
+	ok(await until(func(): return pond.turns == 2, 1.0), "换岸后长跳没接上")
+	ok(await until(func(): return not pond._throw.is_empty(), 4.5), "没看到鱼把陶片顶上岸")
+	if pond._throw.is_empty(): return
+	ok(absf(pond._throw.from.x - pond._throw.to.x) < 115 and laid.call().is_empty(), "隔着整塘扔陶片，或者没落地就能捡")
+	await f(60)
+	ok(laid.call().size() == 1 and main.memory.opened.has(pond.GIVEN), "没有同时记下陶片和已经送过")
+	if laid.call().size() != 1: return
+	var to: Array = laid.call()[0].at
+	p.sim = {"right": true}
+	ok(await until(func(): return p.feet().x - home.x >= to[0] - 10, 1.0), "走不到陶片旁")
+	p.sim = {}
+	await f(20)
+	ok(absf(p.feet().y - home.y - to[1]) < 1.5, "陶片没落在可走的岸上")
+	var saved: Array = eco.s.bag.duplicate(true)
+	for i in eco.capacity() - eco.slots_used(): eco.gift("coin", {"zh": "测试"}, {})
+	await _press_once()
+	ok(eco.slots_used() == eco.capacity() and laid.call().size() == 1 and eco.count("shard") == before, "满包吞了陶片")
+	eco.s.bag = saved
+	await f(90)
+	await _press_once("interact", 45)
+	ok(laid.call().is_empty() and eco.count("shard") == before + 1, "腾出空位后不能捡")
+	for i in 3: await _press_once("jump", 30)
+	await f(160)
+	ok(pond.turns >= 4 and not p.locked and not p.frozen, "领过后不能继续玩")
+	ok(laid.call().is_empty() and eco.count("shard") == before + 1, "连跳刷陶片")
