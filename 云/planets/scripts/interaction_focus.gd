@@ -18,6 +18,8 @@ var glint := Vector2.INF
 var pulse := 0
 var caption: Label
 var ladder := ""
+var _in_tub := false
+var _tub_input := 0.0
 
 func _feet(at: Vector2, w: float, h: float) -> Rect2:
 	return Rect2(at - Vector2(w * 0.5, h), Vector2(w, h))
@@ -132,10 +134,16 @@ func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 	if m.busy or p.frozen or p.stun > 0 or get_tree().paused:
 		caption.hide()
 		return
-	var local := _local(m, a, d, action)
-	if local != "" and command != "bag": _part(local, command, box)
+	# 漂完全程要二十秒。看过一次就让出画面，动鼠标再显示，仍可直接点她坐的盆。
+	var tub: bool = p.carried and m.area.unders.any(func(u): return u.riding())
+	var local := _select(m.word("hint_tub_off"), Rect2(), "down") if tub else _local(m, a, d, action)
+	if tub and not _in_tub: _tub_input = m.clock
+	_in_tub = tub
+	caption.self_modulate.a = 1.0 - smoothstep(2.2, 2.65, m.clock - _tub_input) if tub else 1.0
+	if local != "" and command != "bag":
+		_part(local, command, Rect2(p.position - Vector2(26, 17), Vector2(52, 27)) if tub else box)
 	var shop := m.ui.get_node_or_null("镇上买卖") as Node
-	if shop and shop.pid == "":
+	if not tub and shop and shop.pid == "":
 		var who: Node2D = shop.nearby()
 		if who:
 			var names: Dictionary = m.eco.who(shop.OWNERS[who.spec.name]).get("name", {})
@@ -194,7 +202,7 @@ func _part(text: String, cmd: String, target: Rect2, who := 0) -> void:
 func _hit(at: Vector2) -> Dictionary:
 	if not is_instance_valid(caption) or not caption.is_visible_in_tree(): return {}
 	for part in buttons:
-		if part.hit.has_point(at): return part if part.cmd != "" else {}
+		if caption.self_modulate.a > .2 and part.hit.has_point(at): return part if part.cmd != "" else {}
 	for part in buttons:
 		if part.cmd != "" and part.target.has_area() and part.target.grow(3).has_point(at): return part
 	return {}
@@ -216,6 +224,7 @@ func _cancel() -> void:
 		main.player.pointer_hold = ""
 
 func _input(event: InputEvent) -> void:
+	if _in_tub and event is InputEventMouseMotion and event.relative.length_squared() > 0: _tub_input = main.clock
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		pressing = false
 
@@ -283,7 +292,7 @@ func _draw() -> void:
 		draw_rect(Rect2(pt - Vector2(3,0), Vector2(7,1)), GOLD)
 		draw_rect(Rect2(pt - Vector2(0,3), Vector2(1,7)), GOLD)
 		draw_rect(Rect2(pt - Vector2.ONE, Vector2(3,3)), LIGHT)
-	if not caption or not caption.visible: return
+	if not caption or not caption.visible or caption.self_modulate.a < .2: return
 	if box.has_area():
 		var r := box.grow(2 + pulse)
 		for corner in [r.position, r.end - Vector2.ONE, Vector2(r.position.x,r.end.y-1), Vector2(r.end.x-1,r.position.y)]:

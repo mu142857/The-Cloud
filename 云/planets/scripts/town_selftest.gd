@@ -87,6 +87,7 @@ func run() -> void:
 	if "zha" in only: await load("res://planets/scripts/zha_selftest.gd").new().run(self)
 	if "nest" in only: await _nest()
 	if "pond" in only: await _pond()
+	if "tub" in only: await _tub_input()
 	for route in ["pump", "pumpmud", "pumpmix", "pumploose"]:
 		if route in only: await _pump(route)
 	if "lg" in only: await load("res://planets/scripts/lg_selftest.gd").new().run(self)
@@ -1842,3 +1843,47 @@ func _pond() -> void:
 	await f(160)
 	ok(pond.turns >= 4 and not p.locked and not p.frozen, "领过后不能继续玩")
 	ok(laid.call().is_empty() and eco.count("shard") == before + 1, "连跳刷陶片")
+
+# --towntest=tub --newlook --planet=sand。提前离船、绕行、收起提示后的点选。
+func _tub_input() -> void:
+	var u: Node2D = main.area.unders[0]
+	if main.save_to != "" or not u.painted:
+		ok(false, "木盆操作自测要隔离存档和新画面")
+		return
+	main.enter_at("sand_qu_x4/渠头")
+	main.snap_cam()
+	await f(30)
+	await _press_once("up")
+	ok(u.riding() and u._hop < 1 and main.prompt.visible, "跳进盆时没提示下来")
+	await _press_once("down", 60)
+	ok(not u.riding() and p.state == "ground", "刚上盆时点的下来被吞了")
+	# 沿渠下行，换一处停着的盆。全程走实际的点击判定。
+	var b: Dictionary = u.boats[1]
+	var x: float = u.at.x + b.home
+	p.place(Vector2(x, main.area.floor_y(x, u.at.y + u._top(b.home) - 10, 24) - 2))
+	main.snap_cam()
+	p.sim_on = false
+	await f(28)
+	var at: Vector2 = u.at + b.node.position - main.area.origin
+	_vat_click(at, true)
+	_vat_click(at, false)
+	await f(55)
+	ok(u.riding() and main.prompt.self_modulate.a == 1, "点木盆上不去或刚坐稳说明就没了")
+	await f(136)
+	ok(main.prompt.self_modulate.a == 0 and main.focus._hit(main.focus.badge.get_center()).is_empty(), "长途漂流时字牌还在挡画面或截点击")
+	var ev := InputEventMouseMotion.new()
+	ev.position = p.position - main.area.origin
+	ev.relative = Vector2(5, 5)
+	main.get_viewport().push_input(ev, true)
+	await f(5)
+	ok(main.prompt.self_modulate.a == 1, "动鼠标不能找回下船提示")
+	ok(await until(func(): return u.riding() and u.bypass(u._ride) >= 11.9, 5.0), "两只木盆在同一条线上穿过")
+	ok(u.riding() and p.position.y > u.at.y + u._top(b.x) + 8, "人没有跟着盆绕行")
+	await f(200)
+	at = p.position - main.area.origin
+	ok(main.prompt.self_modulate.a == 0 and main.focus._hit(at).get("cmd") == "down", "说明收起后不能直接点盆下来")
+	_vat_click(at, true)
+	_vat_click(at, false)
+	await f(56)
+	ok(not u.riding() and p.state == "ground" and main.prompt.self_modulate.a == 1, "点盆没落岸或下船后别的提示也消失")
+	p.sim_on = true

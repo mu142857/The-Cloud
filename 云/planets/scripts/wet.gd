@@ -8,6 +8,28 @@ extends Node2D
 const DATA := "res://planets/data/wet.json"
 const DIP := preload("res://planets/scripts/sun_dip.gdshader")
 const RING := "res://planets/art/newlook/lianggou/水圈.png"      # 十二格一圈，泉眼原来那套
+# 复用倒影的水面遮罩。暗渠每块宽 1200，镜头宽 480，跨缝时最多同时看到两块。
+# 绕过系在岸边的木盆时，尾流可能扫到栈桥、土坡上，只让它落在真正露出的水面。
+const CLIP := """
+shader_type canvas_item;
+render_mode unshaded;
+uniform sampler2D water0 : filter_nearest;
+uniform sampler2D water1 : filter_nearest;
+uniform vec4 box0;
+uniform vec4 box1;
+varying vec2 at;
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+}
+bool dry(sampler2D water, vec4 box) {
+	vec2 p = floor(at - box.xy);
+	if (p.x < 0.0 || p.y < 0.0 || p.x >= box.z || p.y >= box.w) return false;
+	return texelFetch(water, ivec2(p), 0).r == 0.0;
+}
+void fragment() {
+	if (dry(water0, box0) || dry(water1, box1)) discard;
+}
+"""
 const RING_SIZE := Vector2(52, 16)
 const RING_MID := Vector2(26, 7)
 const RING_MS := 0.09
@@ -37,6 +59,7 @@ var stats := {"us": 0, "said": 0}
 var _home := Vector2.ZERO
 var _front := Node2D.new()           # 水珠在她前头
 var _face := Node2D.new()            # 水圈贴着水面
+var _clip := ShaderMaterial.new()
 var _ring: Texture2D
 var _mirrors: Array[Dictionary] = []      # {what, tex, box, dips: {格子 → 节点}, on: 哪张}
 var _due := {}                       # 哪一列水 → 还有几秒打下来一下
@@ -70,6 +93,9 @@ func build(a: Node2D, under: Node2D) -> void:
 		q[0].draw.connect(q[2])
 		add_child(q[0])
 	if ResourceLoader.exists(RING): _ring = load(RING)
+	var shader := Shader.new()
+	shader.code = CLIP
+	_clip.shader = shader
 	_mirror("窖", spec["倒影"]["窖"])
 	if area.gou:
 		for k: String in spec["倒影"]["道"]: _mirror(k, spec["倒影"]["道"][k])
@@ -178,7 +204,7 @@ func _boats(dt: float) -> void:
 		if on:
 			_tub = {"u": u, "b": u._ride}
 			var x: float = u.at.x + _tub.b.x
-			var y: float = u.at.y + u._top(_tub.b.x) + 7.0
+			var y: float = u.at.y + u._top(_tub.b.x) + u.bypass(_tub.b) + 7.0
 			if not _tub_in:
 				_tub_in = true
 				_tub_x = x
@@ -186,13 +212,19 @@ func _boats(dt: float) -> void:
 				_say("splash_in", -15.0, 1.12, 0.3)
 			elif absf(x - _tub_x) > lerpf(30.0, 20.0, clampf(float(_tub.b.v) / 200.0, 0.0, 1.0)):      # 越快分得越密
 				ripple(x + signf(x - _tub_x) * 20.0, y + 2.0, 6, 0.6)
+				if _tub.b.v > 90.0:
+					ripple(x + 21, y + 1, 4, .85)    # 尾流从盆后散开，盆速慢下来就收掉
+				for lip in u.spec.tub.bumps:
+					if _tub_x > u.at.x + lip - 26 and x <= u.at.x + lip - 26:
+						_plunge(x, y, 12, 90.0)
+						_say("splash_in", -14.0, .92, .3)
 				_tub_x = x
 			wet = maxf(wet, 0.55)
 			return
 	if not _tub_in: return
 	_tub_in = false
 	if not is_instance_valid(_tub.u) or player.state == "climb": return
-	_plunge(player.position.x, _tub.u.at.y + _tub.u._top(_tub.b.x) + 7.0, 10, 58.0)
+	_plunge(player.position.x, _tub.u.at.y + _tub.u._top(_tub.b.x) + _tub.u.bypass(_tub.b) + 7.0, 10, 58.0)
 	wet = maxf(wet, 0.7)
 	_say("splash_in", -17.0, 1.25, 0.3)
 
@@ -328,8 +360,26 @@ func _draw_front() -> void:
 		_front.draw_rect(Rect2(at - Vector2(0, long), Vector2(1, long)), Color(q[6], 0.85))
 		_front.draw_rect(Rect2(at - Vector2(0, 1), Vector2.ONE), INK[1])
 
+func _clip_rings() -> void:
+	var n := 0
+	if not rings.is_empty() and is_instance_valid(main.air) and is_instance_valid(main.air.sun):
+		var sun: Node2D = main.air.sun
+		var view := Rect2(main.cam_pos - sun.home, main.VIEW).grow(32)
+		for w in sun._wet():
+			if not view.intersects(w.box): continue
+			var origin: Vector2 = w.box.position + sun.home
+			_clip.set_shader_parameter("water%d" % n, w.tex)
+			_clip.set_shader_parameter("box%d" % n, Vector4(origin.x, origin.y, w.box.size.x, w.box.size.y))
+			n += 1
+			if n == 2: break
+	for i in range(n, 2):
+		_clip.set_shader_parameter("water%d" % i, null)
+		_clip.set_shader_parameter("box%d" % i, Vector4.ZERO)
+	_face.material = _clip if n else null
+
 func _draw_face() -> void:
 	if _ring == null: return
+	_clip_rings()
 	for r: Array in rings:
 		var c := int(r[2] / RING_MS)
 		var left: float = 1.0 - r[2] / ((r[3] + 1) * RING_MS)

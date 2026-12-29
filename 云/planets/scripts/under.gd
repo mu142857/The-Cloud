@@ -85,6 +85,7 @@ var _part := ""
 var _beat := 0
 var _t := 0.0
 var _ride: Dictionary = {}           # 现在坐的那只
+var _leave_pending := false          # 起跳入盆期间也收下离船键
 var _hop := 0.0                      # 正往盆里跳，跳到第几成
 var _from := Vector2.ZERO
 var _fish: Array[Dictionary] = []
@@ -229,9 +230,18 @@ func hints() -> PackedStringArray:
 	if riding(): return PackedStringArray([main.word("hint_tub_off")])
 	return PackedStringArray() if boat_here().is_empty() else PackedStringArray([main.word("hint_tub")])
 
+## 有一只空盆系在岸边时，从外侧绕过去。人、盆沿、水花共用同一个横渡位移。
+func bypass(b: Dictionary) -> float:
+	if not painted or b.v <= 0: return 0.0
+	var gap := 140.0
+	for moored in boats:
+		if moored.free or is_same(moored, _ride) or is_same(moored, b): continue
+		gap = minf(gap, absf(b.x - moored.x))
+	return 12.0 * (1.0 - smoothstep(28, 140, gap))
+
 func _sit() -> Vector2:
-	if _ride.has("rim"): return at + Vector2(_ride.x + _ride.w, _wl(_ride.x) - 22.0 + float(_far.row[_ride.rim.frame]) + 11.0)
-	return at + Vector2(_ride.x, _top(_ride.x) + _bob(_ride) - 1.0)
+	if _ride.has("rim"): return at + Vector2(_ride.x + _ride.w, _wl(_ride.x) + bypass(_ride) - 22.0 + float(_far.row[_ride.rim.frame]) + 11.0)
+	return at + Vector2(_ride.x, _top(_ride.x) + bypass(_ride) + _bob(_ride) - 1.0)
 
 ## 盆浮在多高：开闸那一下水会涨
 func _top(x: float) -> float:
@@ -276,6 +286,7 @@ func _get_on(b: Dictionary) -> void:
 	var p: CharacterBody2D = main.player
 	_ride = b
 	_hop = 0.0
+	_leave_pending = false
 	_from = p.position
 	p.facing = -1
 	p.carried = true
@@ -297,7 +308,7 @@ func get_off() -> void:
 	var p: CharacterBody2D = main.player
 	var was := p.position
 	var x := p.position.x
-	var bank: float = area.floor_y(x, was.y - 8.0, 20.0)         # 水就在路边上，差十来个像素
+	var bank: float = area.floor_y(x, was.y - bypass(_ride) - 8.0, 20.0)         # 水就在路边上，差十来个像素
 	p.carried = false
 	p.carry_fn = Callable()
 	p.place(Vector2(x, bank - 2.0))
@@ -312,8 +323,9 @@ func _physics_process(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	if riding() and not p.carried: _ride = {}                    # 半路被别的事接走了（换星球）
 	if riding():
+		if p.tapped("jump") or p.tapped("down"): _leave_pending = true
 		if _hop < 1.0: _hop = minf(_hop + dt / 0.42, 1.0)
-		elif p.tapped("jump") or p.tapped("down") or _ride.x <= _end(_ride) + 1.0: get_off()
+		elif _leave_pending or _ride.x <= _end(_ride) + 1.0: get_off()
 	else:
 		var b := boat_here()
 		if not b.is_empty() and p.axis() == 0 and p.tapped("up") and area.ladder_at(p.position, -1).is_empty() and main.gate_now().is_empty() and area.town.door_at(p.feet()) == "": _get_on(b)
@@ -354,11 +366,14 @@ func _process(dt: float) -> void:
 		return
 	if _part != main.part and not main.day.on: _light_up()
 	for b in boats:
+		var across := bypass(b)
+		if painted and not b.has("rim"):
+			b.node.z_index = area.chen_z + (1 if b.free or is_same(b, _ride) else -1)
 		if b.has("rim"):
 			b.node.frame = int(_t * (5.0 if _held(b.x) else 10.0)) % int(b.node.vframes)      # 闸关着，水几乎不动
 			b.rim.frame = b.node.frame
-			b.node.position = Vector2(b.x + b.w, _wl(b.x) - 2.0).round()      # 水线在图里第 22 行
-		else: b.node.position = Vector2(b.x, _top(b.x) + _bob(b) - 4.0).round()
+			b.node.position = Vector2(b.x + b.w, _wl(b.x) + across - 2.0).round()      # 水线在图里第 22 行
+		else: b.node.position = Vector2(b.x, _top(b.x) + across + _bob(b) - 4.0).round()
 	_mat.set_shader_parameter("her", p.position - at - Vector2(0, 16))
 	var mid := p.position - Vector2(0, 14)
 	var lit := light_at(mid)
