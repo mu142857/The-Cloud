@@ -134,7 +134,7 @@ func wants(views: Array[Rect2], grow: Vector2, dive := 0.0) -> Dictionary:
 			var from := clampf(big.position.x - homes[i].x, spec.reach[0], spec.reach[1])
 			var to := clampf(big.end.x - q.size.x - homes[i].x, spec.reach[0], spec.reach[1])
 			for path in _spans:
-				if not out.has(path) and _spans[path].any(func(s): return _in(s, from, to, i > 0)): out[path] = true
+				if not out.has(path) and _spans[path].any(func(s): return _in(s, from, to, homes[i] != homes[0])): out[path] = true
 	return out
 
 ## 镜头左边从 from 走到 to，这一处有没有哪一刻在画面里。deep = 暗渠那间：没有「地上到」，「只在地上」的不画

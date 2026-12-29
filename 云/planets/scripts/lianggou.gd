@@ -679,7 +679,10 @@ func _show_small(dt: float) -> void:
 		i.node.frame = _wave(q.ms) % int(q.cells) if q.has("when") else cell(q.ms, int(q.cells), _t)
 		if q.has("slide"): i.node.position.y += sunk()
 	for i in _still: _put(i, view.intersects(i.zone))
-	for i in _lamps: _put(i, _shown(i) and i.node.modulate.a > 0.0 and view.intersects(i.zone) and _home(i))      # 墙上的灯跟着前墙淡掉，屋里的反过来
+	for i in _lamps:
+		var shown: bool = _shown(i) and i.node.modulate.a > 0.0 and view.intersects(i.zone) and _home(i)
+		if i.q.has("fades") and area.town.houses[i.q.fades].open >= 1.0: shown = false
+		_put(i, shown)      # 墙上的灯跟着前墙淡掉，屋里的反过来
 	for i in _lamps: if i.on and int(i.q.cells) > 1: i.node.frame = cell(i.q.ms, int(i.q.cells), _t)      # 火苗晃，光跟着晃
 	var b: int = under.sluice.beat()
 	_put(_wheel, view.intersects(_wheel.zone))
@@ -734,6 +737,19 @@ var _front: Array[Dictionary] = []
 var _cover := 1.0                    # 进了屋，前景全淡掉
 var _fluff: Node2D                  # 飘着的飞絮，见 fluff.gd
 
+# 各石坎原画只画到屏幕底，往下走会露出切边。把八块石头拼成瀑底两道完整的近岸。
+# 坐标相对瀑底镜头，离开瀑底时跟着各自的景深自然出画。
+const BANK := {
+	"沟底_10_前景远_瀑布底": Vector2(22, 219),
+	"沟底_10_前景远_坎一": Vector2(210, 239),
+	"沟底_10_前景远_坎二": Vector2(864, 230),
+	"沟底_10_前景远_坎三": Vector2(528, 223),
+	"沟底_12_前景近_瀑布底": Vector2(326, 244),
+	"沟底_12_前景近_坎一": Vector2(87, 240),
+	"沟底_12_前景近_坎二": Vector2(635, 234),
+	"沟底_12_前景近_坎三": Vector2(1000, 241),
+}
+
 func _build_front() -> void:
 	_fluff = FLUFF.new()
 	_fluff.name = "飞絮"
@@ -742,6 +758,13 @@ func _build_front() -> void:
 	_fluff.build(spec.fluff)
 	var all := Rect2(0, 0, 2760, 3190)
 	for q in spec.front:
+		# 架脚踩在石坎二，陶罐与草丛落在上岸，随地形走。
+		if q.n in ["沟底_10_皮囊架", "沟底_10_前景远_沟底"]:
+			var rack: bool = q.n == "沟底_10_皮囊架"
+			var base := Vector2(1840, 2301) if rack else Vector2(859, 2145)
+			var z := int(area.chen_z) - 1 if rack else int(_z["main"]) - 1
+			_still.append(_pic(q, z, root, {"at": base, "zone": Rect2(base, area.v(q.size))}))
+			continue
 		# at.x 是相对参考镜头的位置，at.y 是沟内高度。拼在一起的竹槽和藤叶共用同一投影。
 		var depth := float(q.speed[0])
 		var anchor := float(q.at[1]) - 160.0
@@ -750,6 +773,9 @@ func _build_front() -> void:
 		var i := _pic(q, _z_at(q.z) if q.has("z") else int(_z["最前"]), root, {"speed": Vector2.ONE * depth, "ref": Vector2(q.ref, anchor), "zone": all, "q": q})
 		# 缆车的承重绳穿过滑轮，与轨道同深，只有绘制顺序在车的前面。
 		if depth != 1.0: i.at.y -= anchor
+		if BANK.has(q.n):
+			i.ref = Vector2(1000, 2627)
+			i.at = BANK[q.n]
 		_front.append(i)
 
 func _show_front(dt: float) -> void:

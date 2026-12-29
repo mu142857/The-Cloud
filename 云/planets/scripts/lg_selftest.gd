@@ -62,7 +62,9 @@ func _pics() -> void:
 		t.ok(ResourceLoader.exists(i.path), "没有这张图 %s" % i.path)
 		if not i.node is Sprite2D or not ResourceLoader.exists(i.path): continue
 		var s: Vector2 = load(i.path).get_size()
-		t.ok(s == Vector2(i.size.x, i.size.y * i.node.vframes) or i in g._bk.values(), "%s 是 %s，数里写的 %s × %d 格" % [i.path.get_file(), s, i.size, i.node.vframes])
+		var cells := int(i.get("q", {}).get("cells", i.node.vframes))
+		var width: float = 960.0 if i in g._dune else i.size.x
+		t.ok(s == Vector2(width, i.size.y * cells), "%s 是 %s，数里写的 %s × %d 格" % [i.path.get_file(), s, i.size, cells])
 	for m in [g._masks.open, g._masks.shut, g._out_mask]: t.ok(m.node.material == null and m.node.clip_children == CanvasItem.CLIP_CHILDREN_ONLY, "罩子挂了材质，罩不住")
 
 # 沿菜台梯子走过原来的 y=745 开关，再原路返回。竹槽不能自己滑出视口。
@@ -83,6 +85,19 @@ func _parallax() -> void:
 		p.sim = {}
 		await t.f(5)
 	t.ok(deepest > 745.0 and _eye().y < 745.0, "菜台梯子没有往返跨过原来的切换点")
+
+	await _go("sand_lg_di/空洞口")
+	var bank := 0
+	for i in g._front:
+		if not g.BANK.has(i.q.n): continue
+		bank += 1
+		var eye := _eye()
+		var pos: Vector2 = g.place(i, eye) - eye
+		var delta := Vector2(20, -20)
+		var moved: Vector2 = g.place(i, eye + delta) - eye - delta
+		t.ok(pos.y > 203 and pos.y + i.size.y >= 270, "瀑底石块挡人或露底 %s" % i.q.n)
+		t.ok(i.speed.x > 1 and moved == pos - delta * float(i.speed.x), "近岸没有双轴视差 %s" % i.q.n)
+	t.ok(bank == 8, "瀑底两道近岸缺图")
 
 func _places() -> void:
 	var n := 0
@@ -114,7 +129,7 @@ func _rooms() -> void:
 		await _tap("up")
 		t.ok(await t.until(func(): return h.open >= 1.0, 3.0), "%s 进不去" % id)
 		await t.f(20)
-		for w in h.inner: t.ok(w.visible != (w in lamps), "进了 %s，屋里的 %s %s" % [id, w.name, "没出来" if not w.visible else "晌午就亮了"])
+		for w in h.inner: t.ok(w.visible != (w in lamps or w.name == "点着的灯"), "进了 %s，屋里的 %s %s" % [id, w.name, "没出来" if not w.visible else "晌午就亮了"])
 		t.ok(g._cover == 0.0 and g._front.all(func(i): return not i.node.visible), "进了 %s，前景还挡着" % id)
 		await t.f(20)
 		await _tap("down")
@@ -315,7 +330,7 @@ func _evening() -> void:
 	var slow: float = air.spec["过渡"]
 	await _go("sand_lg_yao/姐妹家门前")
 	t.ok(_lit() == Vector3.ONE and _plain(), "白天凉沟的颜色变了：%s" % _lit())
-	t.ok(g._swaps.size() == 2 and g._swaps.values().all(func(s): return s[1].tex == null and not s[1].node.visible) and g._lamps.all(func(i): return i.tex == null and not i.node.visible), "白天就读了傍晚的图")
+	t.ok(g._swaps.size() == 3 and g._swaps.values().all(func(s): return s[1].tex == null and not s[1].node.visible) and g._lamps.all(func(i): return i.tex == null and not i.node.visible), "白天就读了傍晚的图")
 	air.spec["过渡"] = 4.0
 	main.set_part("evening")
 	await t.f(2)
@@ -332,22 +347,22 @@ func _evening() -> void:
 	await t.f(20)
 	t.ok(g.night == 1.0 and sky[0].tex == null and sky[1].tex != null and sky[1].node.visible, "变完了白天那张天没放掉，或者傍晚那张没出来")
 	_right("姐妹家")
-	var mine: Array = g._lamps.filter(func(i): return str(i.node.name).contains("姐妹家"))
-	t.ok(mine.size() == 2 and mine.all(func(i): return i.node.visible and i.tex != null and i.node.self_modulate.a == 1.0), "姐妹家的灯和窗没亮")
+	var mine: Array = g._lamps.filter(func(i): return i.q.get("fades", "") == "sand_lg_yao/jie")
+	t.ok(mine.size() == 1 and mine.all(func(i): return i.node.visible and i.tex != null and i.node.self_modulate.a == 1.0), "姐妹家的窗没亮")
 	p.place(a.town.houses["sand_lg_yao/jie"].doors[0] - Vector2(0, 2))
 	a.town.enter("sand_lg_yao/jie")
 	await t.f(60)
 	t.ok(mine.all(func(i): return not i.node.visible), "进了姐妹家，墙上的灯光没跟着淡")
-	t.ok(_eve_room("_jie") == [3, 3], "进了姐妹家，傍晚的屋里没全露出来 %s" % [_eve_room("_jie")])
+	t.ok(_eve_room("_jie") == [4, 4], "进了姐妹家，傍晚的屋里没全露出来 %s" % [_eve_room("_jie")])
 	t.ok(_eve_room("_cong")[1] == 0 and _eve_room("_lao")[1] == 0, "进的是姐妹家，别家的屋里也露了")
 	a.town.take("sand_lg_yao/姐妹的线筐")
 	await t.f(4)
-	t.ok(_eve_room("_jie") == [3, 2], "线筐拿走了，傍晚那张还留着")
+	t.ok(_eve_room("_jie") == [4, 3], "线筐拿走了，傍晚那张还留着")
 	var was: Vector2 = mine_at("_jie_姐妹的线筐")
 	a.town.put("sand_lg_yao/姐妹的线筐", was, "sand_lg_yao/jie")
 	a.town.leave("sand_lg_yao/jie")
 	await t.f(60)
-	t.ok(_eve_room("_jie") == [3, 0], "出了姐妹家，傍晚的屋里还露着 %s" % [_eve_room("_jie")])
+	t.ok(_eve_room("_jie") == [4, 0], "出了姐妹家，傍晚的屋里还露着 %s" % [_eve_room("_jie")])
 	for n in ["sand_lg_kou/葡萄桥", "sand_lg_di/泉眼", "sand_lg_di/盆码头", "sand_lg_di/空洞里头", "sand_lg_an/泉眼洞门口"]:
 		await _go(n)
 		await t.f(10)
@@ -375,7 +390,7 @@ func _evening() -> void:
 
 ## 这间屋傍晚的图：[一共几张, 现在露着几张]
 func _eve_room(who: String) -> Array:
-	var on: Array = g._lamps.filter(func(i): return str(i.node.name).begins_with("屋" + who))
+	var on: Array = g._lamps.filter(func(i): return str(i.node.name).begins_with("屋" + who) and not i.q.has("没点灯"))
 	return [on.size(), on.filter(func(i): return i.node.visible and i.tex != null and i.node.modulate.a == 1.0 and i.node.self_modulate.a == 1.0).size()]
 
 func mine_at(who: String) -> Vector2:
@@ -396,7 +411,8 @@ func _right(where: String) -> void:
 	t.ok((main.air.mats.front.get_shader_parameter("front_mul") as Vector3).distance_to(want["前"]) < 0.004, "%s 的前景颜色不对" % where)
 	for q in g._toned:
 		var c: Color = q[0].self_modulate
-		t.ok((base * Vector3(c.r, c.g, c.b)).distance_to(want[q[1]]) < 0.004, "%s 的 %s 颜色不对" % [where, q[0].name])
+		var tint := Vector3.ONE if q[0].name in g.OUTER_SKY else base
+		t.ok((tint * Vector3(c.r, c.g, c.b)).distance_to(want[q[1]]) < 0.004, "%s 的 %s 颜色不对" % [where, q[0].name])
 
 func _laps() -> void:
 	var base := 0

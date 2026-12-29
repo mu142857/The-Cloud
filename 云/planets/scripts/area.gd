@@ -162,7 +162,9 @@ func _build_layers() -> void:
 				z = backdrop.build(self, _scenery.far_new if main.newlook and _scenery.has("far_new") else _scenery.far, z)
 				stream.back = backdrop
 				for r in book.rooms:
-					if r.name == "" or r.back <= 0.0 or r.home == book.home_at: continue
+					if r.name == "" or r.back <= 0.0: continue
+					# 干瀑布也用地上的天空，镜头比镇上高出几屏，不能按原点去重。
+					if r.home == book.home_at and backdrop.boxes[0].encloses(r.frame): continue
 					backdrop.boxes.append(r.frame)
 					backdrop.homes.append(r.home)
 				for n in _scenery.slots:      # 后二、后一：在背景和崖之间

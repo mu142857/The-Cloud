@@ -409,9 +409,12 @@ func _show_inner(h: Dictionary) -> void:
 	for n in h.inner:
 		if n != h.room and n != h.front:
 			var at: Vector2 = h.way.from.get_center()
-			if n is Sprite2D and n.texture and not n.centered: at = n.position + n.offset + (n.region_rect.size if n.region_enabled else n.texture.get_size()) * 0.5
-			elif n is Node2D and n.position != Vector2.ZERO: at = n.position
-			town._fade(n, gone(_off(at, h.way.from) / reach(h), f))
+			# 门洞在区域坐标里，水光和灯火却挂在凉沟根下。动画只取一帧的中心。
+			if n is Sprite2D and n.texture:
+				at = town.area.to_local(n.to_global(n.get_rect().get_center()))
+			elif n is Node2D and n.position != Vector2.ZERO:
+				at = town.area.to_local(n.global_position)
+			town._fade(n, gone(minf(_off(at, h.way.from) / reach(h), 1.0), f))
 			continue
 		n.modulate.a = 1.0
 		n.visible = h.open > NONE
