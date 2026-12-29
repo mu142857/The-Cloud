@@ -5,7 +5,7 @@ const POST := -25.0
 const TURN := 4.65
 const REST := 8.0
 const LAP := 13.6
-const DOG := 9.2
+const DOG := 12.0
 const CROUCH := 1.6
 const LEAP := 2.02
 const LAND := 2.88
@@ -15,11 +15,23 @@ const PASS := 16.0
 var hazards: Array[Dictionary] = []
 var stage := 0
 
+# 货台的陶盖，按猎犬的时钟走。只在本次搜查有效，不碰背包。
+const CLACK := 0.50
+const BOUNCES := [CLACK, 0.78, 0.94]
+const REST_X := 166.0
+var tossed := -1.0
+var palm := 0.0
+var chase := -1.0
+var pursuit_x := 0.0
+var reach_lid := 0.0
+
 func reset(index: int) -> void:
 	stage = index
+	tossed = -1.0
+	chase = -1.0
 	hazards.clear()
 	for pair in [["s",620],["d",1120],["e",1327],["c",1710]]:
-		hazards.append({"kind":pair[0],"x":zero.x+pair[1],"time":-1.0,"lock":0.0,"trail":0.0,"sniff":false,"alert":false})
+		hazards.append({"kind":pair[0],"x":zero.x+pair[1],"time":-1.0,"lock":0.0,"trail":0.0,"marks":PackedFloat32Array(),"sniff":false,"alert":false})
 	# 复活点后方保持安静。桥西头仍看得到哨眼，合眼待机。
 	if stage > 0: hazards[0].time = REST+0.1
 	if stage > 1: hazards[1].time = DOG
@@ -42,13 +54,54 @@ func gaze(q: Dictionary) -> float:
 func scan(q: Dictionary) -> float:
 	return q.x+gaze(q)*39
 
+func can_flick() -> bool:
+	var dog := hazards[1]
+	return stage == 1 and tossed < 0 and dog.time >= 0 and dog.time < 3.84
+
+func flick(x: float) -> void:
+	if not can_flick(): return
+	tossed = hazards[1].time
+	palm = x
+
+func lid_x(age: float) -> float:
+	if age < 0.10: return palm - 36.0
+	if age < CLACK: return palm - lerpf(36,105,(age-0.10)/(CLACK-0.10))
+	if age < 0.78: return palm - lerpf(105,145,(age-CLACK)/0.28)
+	if age < 0.94: return palm - lerpf(145,161,(age-0.78)/0.16)
+	return palm - lerpf(161,REST_X,smoothstep(0.94,1.17,age))
+
+func chase_lid(q: Dictionary) -> bool:
+	# 落地声才改变目标。已经扑出就先落回地面，不在半空改方向。
+	if tossed < 0 or chase >= 0 or q.time < tossed+CLACK: return false
+	if q.time >= LEAP and q.time < LAND: return false
+	pursuit_x = dog_at(q)
+	chase = maxf(LEAP,q.time)
+	if chase > q.time: pursuit_x = q.x+47
+	var distance := pursuit_x-(palm-REST_X+43.0)
+	reach_lid = chase+clampf(distance/315.0,0.55,1.46)
+	return true
+
+func after_noise(q: Dictionary) -> bool:
+	return chase >= 0 and q.time >= chase
+
+func flight(q: Dictionary) -> float:
+	var land := reach_lid if chase == LEAP else LAND
+	return clampf((q.time-LEAP)/(land-LEAP),0,1)
+
 # 先压低身子，扑到最后一处脚印前，嗅闻、越过、突然折返，最后向西撤。
 # 起扑前锁定落点。伪装不会被识破，跑过留痕会多检查一次。
 func turn_end(q: Dictionary) -> float:
+	if after_noise(q): return reach_lid+0.82
 	return 5.88 if q.sniff else 5.08
 
 func dog_at(q: Dictionary) -> float:
 	var t: float = q.time
+	if after_noise(q):
+		var nose := palm-REST_X+43.0
+		if t < reach_lid:
+			var u := (t-chase)/(reach_lid-chase)
+			return lerpf(pursuit_x,nose,1.0-pow(1.0-u,1.35))
+		return nose-maxf(0,t-turn_end(q))*218
 	var hold: float = q.x+40
 	if t<CROUCH: return q.x+280-150*t
 	if t<LEAP: return hold+7*smoothstep(CROUCH,LEAP,t)
@@ -61,13 +114,15 @@ func dog_at(q: Dictionary) -> float:
 	return mark+reach-maxf(t-turn_end(q),0.0)*218
 
 func dog_way(q: Dictionary) -> int:
+	if after_noise(q): return -1
 	return 1 if q.time>=4.38 and q.time<5.08 else -1
 
 func sniffing(q: Dictionary) -> bool:
+	if after_noise(q): return q.time>=reach_lid and q.time<turn_end(q)
 	return (q.time>=LAND and q.time<3.84) or (q.time>=5.08 and q.time<turn_end(q))
 
 func dog_gone(q: Dictionary,p: Vector2) -> bool:
-	return q.time>=turn_end(q) and dog_at(q)<p.x-68
+	return (after_noise(q) or q.time>=turn_end(q)) and dog_at(q)<p.x-68
 
 func bridge_clear(q: Dictionary,p: Vector2) -> bool:
 	# 末艇的后沿完全离开脚下，才允许解除伪装。
@@ -102,7 +157,7 @@ func hit(q: Dictionary,p: Vector2) -> bool:
 	match q.kind:
 		"d":
 			var ahead := (p.x-dog_at(q))*dog_way(q)
-			return above < 46 and ahead > -18 and ahead < (106 if q.time>=LEAP and q.time<LAND else 83)
+			return above < 46 and ahead > -18 and ahead < (106 if flight(q)>0 and flight(q)<1 else 83)
 		"e": return beam_on(q) and absf(p.x-scan(q)) < 64.0-maxf(0,above)*0.46
 		_:
 			for lamp in patrol(q):

@@ -24,6 +24,7 @@ const REACH := 56.0                  # 多远以内的小物件能变（离它�
 const LEVEL := 8.0                   # 小物件的脚底和她站的那层最多差几像素
 
 var area: Node2D
+var mimic_model: Callable               # 场景可指定她刚看过的小物件。没有加载时照常就近找。
 var houses := {}                     # 名字 → {spec, open 0～1, inside 现在算不算在里面, walls:[跟着前墙淡的节点], body / room / front 图没到就是 null, nodes}
 var props: Array[Dictionary] = []    # {spec, k 现在在哪块, node, shadow, img, gone}
 var _index := {}                     # 小物件名字 → 编号
@@ -495,7 +496,13 @@ func _own_look(kit: String) -> Array:
 
 ## 给 look_octo 的：有小物件就给那一张小图；没有就给脚下这一小块地面的样子（地形和屋顶叠好），做鼓包用
 func mimic_source(feet: Vector2, ground: Callable) -> Dictionary:
-	var p := nearest(feet, ground)
+	var p := {}
+	if mimic_model.is_valid():
+		var id: String = mimic_model.call(feet)
+		if has_prop(id):
+			var model: Dictionary = props[_index[id]]
+			if model.node != null and shown(model) and model.spec.get("mimic",true): p = model
+	if p.is_empty(): p = nearest(feet, ground)
 	if not p.is_empty():
 		var im := _image(p)
 		var out_ := {"prop": im, "prop_id": real(str(p.spec.id)), "prop_x": float(p.spec.at[0]) + im.get_width() / 2.0, "ground_fn": ground}

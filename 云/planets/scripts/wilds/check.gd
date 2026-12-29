@@ -46,7 +46,7 @@ func _test() -> void:
 	expect(r.stage==1 and game.SAVE.read(path).get("post")==1,"loading platform saved")
 	game._respawn(1)
 	await frames(44,{"right":true,"run":true})
-	expect(r.hazards[1].sniff,"running leaves a trail")
+	expect(r.hazards[1].sniff and r.hazards[1].marks.size()>=2,"running leaves a trail")
 	await frames(148,{"right":true})
 	print("WEST return ",p.position-r.zero," stage ",r.stage)
 	expect(game.death>0 or p.position.x-r.zero.x<1080,"hound catches and returns")
@@ -56,6 +56,33 @@ func _test() -> void:
 	expect(game.death>0,"watch locks")
 	await frames(75)
 	expect(absf(p.position.x-r.zero.x-865)<8,"checkpoint restore")
+	# 同一处可以等它回头，也可以在起扑前、半空或闻脚印时弹走陶盖。
+	for delay in [70,111,178]:
+		game._respawn(1)
+		await frames(5)
+		await frames(1,{"hide":true})
+		await frames(delay)
+		expect(p.look.last.get("id","")=="sand_zhenxi/装车台的罐三","copies real loading platform jar")
+		expect(game.offer_lid() and r.chase<0 and r.tossed<0,"lid ready %d"%delay)
+		await frames(1,{"interact":true})
+		var once: float = r.tossed
+		await frames(12)
+		await frames(1,{"interact":true})
+		expect(once>0 and r.tossed==once and r.chase<0 and p.look.disguised(),"one throw, quiet before impact")
+		var h: Dictionary = r.hazards[1]
+		var previous: float = r.dog_at(h)
+		var smooth := true
+		for i in 175:
+			await frames(1)
+			var at: float = r.dog_at(h)
+			if absf(at-previous)>10: smooth = false
+			previous = at
+			if game.tip=="out": break
+		expect(smooth and game.tip=="out" and r.after_noise(h) and h.time<4.8,"hound commits to noise %d"%delay)
+		expect(r.chase==r.LEAP if delay==70 else r.chase>=r.LAND,"no redirect in flight")
+		await frames(1,{"hide":true})
+		await frames(66,{"right":true})
+		expect(game.death<=0 and not p.look.disguised() and p.position.x-r.zero.x>900,"walk away safely")
 	game._respawn(1)
 	await frames(5)
 	await frames(1,{"hide":true})
