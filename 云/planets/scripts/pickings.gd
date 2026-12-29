@@ -733,5 +733,27 @@ func _draw_say() -> void:
 	if not is_instance_valid(from): return
 	var n: Node2D = from
 	var a := minf(minf(_say.t * 5.0, (3.0 - _say.t) * 3.0), 1.0)
-	var head: Vector2 = (n.position + Vector2(0, -44) - main.cam_pos).round()
-	UI_TEXT.bubble(_bubble, _say.text, head - Vector2(0, 4), a)
+	var foot: Vector2 = (n.position - main.area.origin).round()
+	var p: CharacterBody2D = main.player
+	var hero: Vector2 = (p.feet() - main.area.origin).round()
+	if p.look.has_method("aside"): hero.x += p.look.aside()
+	var tall: float = p.look.tall() if p.look.has_method("tall") else 44.0
+	var hat := Rect2(hero - Vector2(18, tall + 5), Vector2(36, 29))
+	var keys: Rect2 = main.prompt.get_rect().grow(5) if main.prompt.is_visible_in_tree() else Rect2()
+	var box := UI_TEXT.bubble_rect(_say.text, foot - Vector2(0, 48))
+	# 同一句离开按键后仍跟着说话的人，别因为换了可交互对象又掉回帽子上。
+	box.position.y -= float(_say.get("lift", 0))
+	var y := box.position.y
+	box = _say_space(box, foot, hat, keys)
+	if box.position.y < y: _say.lift = float(_say.get("lift", 0)) + y - box.position.y
+	UI_TEXT.draw_bubble(_bubble, _say.text, box, a)
+
+## 招呼是路过时说的，给帽子和正在点的提示留出位置，按键本身不挪。
+static func _say_space(box: Rect2, foot: Vector2, hat: Rect2, keys: Rect2) -> Rect2:
+	var obstacles := [hat, keys] if hat.position.y > keys.position.y else [keys, hat]
+	for other: Rect2 in obstacles:
+		if other.has_area() and box.intersects(other): box.position.y = other.position.y - box.size.y
+	# 头顶已经到屏幕边缘时，改放在两个人的脚下。
+	if box.position.y < 4:
+		box.position.y = minf(266 - box.size.y, maxf(foot.y, hat.end.y + 36) + 5)
+	return box

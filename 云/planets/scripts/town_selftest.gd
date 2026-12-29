@@ -2136,3 +2136,13 @@ func _chime(go: bool) -> void:
 	ok(await until(func(): return b._ring >= 0.0, 2.0), "收完铃没有摇给人听")
 	await f(88)
 	ok(b._give < 0.0 and not b.near() and eco.count("shard") == money + 4 and eco.count("jar") == jars, "收尾重复结算")
+	if go: return
+	const SIGNS := preload("res://planets/scripts/pickings.gd")
+	var keys: Rect2 = main.prompt.get_rect().grow(5)
+	var foot: Vector2 = (b.her.position - main.area.origin).round()
+	var hat := Rect2(p.feet() - main.area.origin - Vector2(18, 67), Vector2(36, 29))
+	var box: Rect2 = SIGNS.UI_TEXT.bubble_rect(main.word("gang_bell"), foot - Vector2(0, 48))
+	var clear: Rect2 = SIGNS._say_space(box, foot, hat, keys)
+	ok(not clear.intersects(hat) and not clear.intersects(keys) and clear.position.y >= 4, "摇完铃的一句话盖住了帽子或按键")
+	var low: Rect2 = SIGNS._say_space(Rect2(10, 5, 290, 32), Vector2(115, 86), Rect2(130, 20, 36, 29), Rect2(30, 4, 215, 19))
+	ok(low.position.y > 86 and low.end.y <= 266, "没有给屏幕上沿的人留出说话的位置")
