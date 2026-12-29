@@ -68,6 +68,7 @@ var target := ""
 var visit := {"registered": false, "message": -1}
 var destination: String
 var cancel_option := -1
+var exchange: Node2D
 
 
 func _ready() -> void:
@@ -302,6 +303,15 @@ func _refresh_prompt() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if DevWarp.visible:
 		return
+	if is_instance_valid(exchange):
+		exchange.handle(event)
+		get_viewport().set_input_as_handled()
+		return
+	if central and not busy and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if _nearest(hero.position.x) == "board" and Rect2(396,37,78,145).has_point(event.position):
+			_interact("board")
+			get_viewport().set_input_as_handled()
+			return
 	var key := event as InputEventKey
 	if busy:
 		if key != null and key.keycode == KEY_ESCAPE and key.pressed and not key.echo:
@@ -371,14 +381,14 @@ func _interact(spot: String) -> void:
 				if departed:
 					return
 		"board":
-			await _say(
-				"board",
-				[
-					"KAKA is up 15%. Someone wrote “Almost back to even” on the screen.",
-					"卡卡币涨了 15%。屏幕边上有人写了句「还差一点回本」。",
-					"KAKA +15 %. Quelqu’un a écrit « Encore un peu et je rentre dans mes frais. »"
-				]
-			)
+			exchange = preload("res://planets/scripts/oscar_exchange.gd").new()
+			hud.add_child(exchange)
+			exchange.clicked.connect(func(): _play(RAIL))
+			_play(BELL)
+			await exchange.closed
+			sound.stop()
+			exchange.queue_free()
+			exchange = null
 		"desk":
 			await _desk()
 		"ticket":
