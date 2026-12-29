@@ -11,6 +11,7 @@ extends Node2D
 ## 存档只看 yao_lid_gone。没演完就退出的，回来从头。
 ## 老窑底下那面砖墙归 lid_wall.gd。走到坡顶呛着的路人归 lid_folk.gd。窑口扇烟的焦叔归 lid_jiao.gd。
 
+const FIRE := preload("res://planets/art/newlook/lid/双胆火照.png")
 const WALL := preload("res://planets/scripts/lid_wall.gd")
 const FOLK := preload("res://planets/scripts/lid_folk.gd")
 const JIAO := preload("res://planets/scripts/lid_jiao.gd")
@@ -50,6 +51,8 @@ var jiao: Node2D                               # 窑口扇烟的焦叔、拱门�
 var _sooty := -1.0                             # 她给喷出来几秒了，等她站住了演一脸灰。-1 = 没有
 var _drag := Vector2.INF                       # 掉下来拖的烟：上一团出在哪
 var _run := 0.0                                # 掉下来拖着烟走了多远
+var _lit := 0.0
+var _paired := false
 var _braced := false                           # 这一帧正挨着罐子：烟给罐子挡着，不直接推她
 var _sunk := false                             # 飞碟挪到坡后头那一层去了
 var _tex: Texture2D
@@ -258,6 +261,7 @@ func _physics_process(dt: float) -> void:
 		HOLD: _hold(dt)
 		POP: _pop()
 	_jars(dt)
+	_fire_tick(dt)
 	if state != POP: _wind(dt)
 
 func _process(dt: float) -> void:
@@ -603,7 +607,9 @@ func _shove(j: Dictionary, dt: float) -> void:
 		and p.look.hide_state() == p.look.FREE and gap > 0.0 and gap < want + 5.0 and absf(p.feet().y - home.y - j.y) < 16.0
 	if not ok:
 		j.at = "out"
-		j.t.lv = 0
+		# 飞碟刚落座时，两边松放的罐子都轻摇两下。
+		var beat: float = t - float(spec.home[1])
+		j.t.lv = int(sin(beat * 16.0) * 1.8) * way if state == ROUND and beat > 0 and beat < 0.75 else 0
 		return
 	if j.at != "push": _sfx("clay_rub")
 	j.at = "push"
@@ -657,6 +663,74 @@ func _settle(j: Dictionary) -> void:
 	one._dress()
 
 # ================================================================ 烟
+# 双胆火照。小烟囱上两只罐形火眼分别跟着实罐和她，压住以后回气管一路热到大烟囱顶。
+# 与烟用同一组镇坐标。低处火眼离她近，先看这里，再顺着烧亮的管子看飞碟。
+func _fire_tick(dt: float) -> void:
+	var seats := 0
+	for j: Dictionary in jars:
+		if j.at == "in": seats += 1
+	var full := seats == 2 or seats == 1 and _corked()
+	_lit = _lit + dt if seats > 0 else 0.0
+	if full and not _paired:
+		_sfx("cup_clink")
+	_paired = full
+	if main.busy or not _near(_v(spec.door), 160.0) or not main.player.look.has_method("gaze"): return
+	if state == BUILD or state == ROUND and t > float(spec.rattle):
+		main.player.look.gaze(home + lens())
+	elif _lit > 0.12 and _lit < 2.1:
+		main.player.look.gaze(home + _v(spec.door) - Vector2(-14, 94))
+
+## 第一次进罐，另一孔里的小影子戴着帽子缩成同样的罐。真变身了就立即改映实况。
+func _wick(side: int) -> int:
+	if state == GONE: return 4
+	if state == POP: return 3 if st < 0.25 else 1 if st < 0.55 else 4
+	var mine := _side(main.player.feet().x - home.x) == side
+	if _paired: return 3 if state == HOLD and fmod(st, 0.42) < 0.22 else 2
+	if _corked() and mine: return 2
+	for j: Dictionary in jars:
+		if j.at == "in":
+			if side != j.side: return 2 if _lit >= 0.32 else 1
+			var phase := fmod(_lit, 2.2)
+			if phase < 0.4: return 0
+			if phase < 0.97: return 5
+			if phase < 1.43: return 6 + int((phase - 0.97) / 0.16)
+			if phase < 2.0: return 9
+			return 0
+		if j.at in ["push", "tip"] and side != j.side: return 1
+	return 1 if blowing() and _bump(t) > 0.5 else 0
+
+func _draw_fire() -> void:
+	var at := _v(spec.door) - Vector2(24, 196)
+	_back.draw_texture_rect_region(FIRE, Rect2(at, Vector2(80, 160)), Rect2(0, 0, 80, 160))
+	for side in [-1, 1]:
+		var k := _wick(side)
+		var cell := Rect2((k % 5) * 16, 184 if k >= 5 else 166, 16, 18)
+		_back.draw_texture_rect_region(FIRE, Rect2(at + Vector2(30 + side * 10, 96), cell.size), cell)
+	if 0.0 < _lit and _lit < 0.4:
+		var y := roundi(153.0 - 34.0 * smoothstep(0.0, 0.35, _lit))
+		_back.draw_rect(Rect2(at + Vector2(23, y), Vector2(2, 5)), Color("e4732c"))
+		_back.draw_rect(Rect2(at + Vector2(23, y), Vector2(2, 2)), Color("ffe199"))
+	if state == HOLD:
+		# 先过弯，再爬过五道箍。最后一声叩响前烧到顶。
+		var head := int(139.0 * st / float(spec.hold))
+		for n in range(mini(head, 111)):
+			var q := Vector2(59 + n, 109) if n < 11 else Vector2(70, 120 - n)
+			var hot := (head - n) % 25
+			_back.draw_rect(Rect2(at + q, Vector2(1, 2) if n < 11 else Vector2(2, 1)), Color("ffe199" if hot < 4 else "e4732c" if hot < 10 else "a24522"))
+	if state != ROUND: return
+	# 罐唇沾到炉火的亮边。烟停、能推时闪两下，贴近后的火色接到龛里。
+	var u := t - float(spec.home[1])
+	if u < 0 or u > 2.0: return
+	for j: Dictionary in jars:
+		if j.at != "out": continue
+		var at_rim := Vector2(j.x, j.y - j.t.pic.high).round()
+		var phase := fmod(u, 1.0)
+		if phase > 0.55: continue
+		var rim := at_rim + Vector2(j.side * (4 - floorf(phase * 16.0)), 0)
+		_back.draw_rect(Rect2(rim, Vector2(2, 1)), Color("ffda88"))
+		if phase > 0.16 and phase < 0.32:
+			_back.draw_rect(Rect2(rim + Vector2(0, -1), Vector2(1, 3)), Color("ffebad"))
+
 ## 大烟囱自己的烟：它坐着就没有，冲开以后慢慢回来。两处画着它：跨块的那三张（stream.gd），和 air.json 的那一缕
 func _big_smoke(k: float) -> void:
 	if not is_instance_valid(area) or area.stream == null: return
@@ -862,6 +936,7 @@ func _dye() -> Texture2D:
 
 ## 天色只管明暗，蓝的那点压掉。离门洞越远、越老：越透、越碎。亮的那面朝着画着的太阳
 func _draw_smoke(on_: Node2D) -> void:
+	if on_ == _back: _draw_fire()
 	var air: Node = main.air
 	var ready_: bool = is_instance_valid(air) and air.on and air.now.has("亮")
 	var tone: Vector3 = (air.now["亮"] as Vector3).lerp(air.now["暗"], float(air.now["底"]) * 0.8) if ready_ else Vector3.ONE

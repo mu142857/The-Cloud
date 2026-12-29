@@ -2252,8 +2252,26 @@ func _kiln_lid(west: bool) -> void:
 	ok(mouth.y < 260 and lid.lens().y + lid.home.y - main.area.origin.y > 32, "门洞或飞碟在画外")
 	ok(main.area.mimic_source(p.feet()).get("prop_id", "").ends_with(lid.spec.jars[0 if west else 1].prop), "没学会刚推进去的罐子")
 	ok(lid._plugs() == 1 and not main.flag("yao_lid_gone"), "只用一只就顶住了")
+	ok(await until(func(): return lid._wick(j.side) == 5, 0.7) and lid._wick(-j.side) == 2, "实罐没亮或另一孔没露帽子")
+	ok(await until(func(): return lid._wick(j.side) == 9, 1.4), "影子没缩成罐")
+	if west:
+		# 第一次没看懂，等烟把一只罐子吹回来。躲过灯再走，整个过程不重置。
+		ok(await until(func(): return j.at == "fly", 4.0) and not main.flag("yao_lid_gone"), "单罐不回弹")
+		ok(await until(func(): return j.at == "out" and lid.t > 1.35, 1.8) and is_equal_approx(j.home, j.x), "没滚回脚边")
+		await _press_once("hide")
+		ok(await until(func(): return lid.t > 5.65, 4.6) and not p.carried, "没躲过照灯")
+		await _press_once("hide", 57)
+		p.sim = {walk: true}
+		ok(await until(func(): return j.at == "in", 2.3), "第二次不能推进去")
+		await f(20)
+		p.sim = {}
+		await f(10)
+	else:
+		# 反应慢一点，看到罐往外退才缩起来。
+		ok(await until(func(): return lid.state == lid.BUILD and j.slip > 1.0, 2.0), "烟没把罐顶动")
 	await _press_once("hide")
 	ok(await until(func(): return lid.state == lid.HOLD, 4.0) and lid._plugs() == 2, "变成罐子没挡住烟")
+	ok(lid._paired and lid._wick(1) >= 2 and lid._wick(1) == lid._wick(-1), "顶住后火眼没一起亮")
 	ok(await until(func(): return lid.state == lid.POP, 3.0) and not main.flag("yao_lid_gone"), "飞碟没弹起来或过早存档")
 	ok(await until(func(): return main.flag("yao_lid_gone"), 4.3), "没落地")
 	ok(lid._walls.is_empty() and lid.jars.is_empty() and not town.mimic_model.is_valid(), "没拆墙或没归还道具")
