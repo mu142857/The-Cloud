@@ -11,24 +11,41 @@ var near := false
 var drawn := 0                       # 这一格画了几样，自测看
 var _puff: Texture2D
 var _motes := {}
-var _flock := {}                     # {t0, y, n, dir, cam}
+var _flock := {}                     # {t0, y, n, dir}
+var _flight: Node2D
 var _wait := 12.0                    # 下一群鸟还有几秒
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_puff = load("res://planets/art/air/puff.png")
 	if near: _motes = JSON.parse_string(FileAccess.get_file_as_string("res://planets/art/air/motes.json"))
+	else:
+		_flight = Node2D.new()
+		add_child(_flight)
+		_flight.draw.connect(_birds)
+	set_process(false)
+
+# 扇翅仍用烟尘的节拍，整群的位置每帧跟着天空走。脚下的路和镜头不改变飞速。
+func _process(_dt: float) -> void:
+	var go: float = (air.main.clock - _flock.t0) * air.spec["鸟"]["快"]
+	var x := -20.0 + go if _flock.dir > 0 else 500.0 - go
+	_flight.global_position = air.main.area.origin + Vector2(roundf(x), _flock.y)
 
 func beat() -> void:
 	position = air.home
-	if not near: _fly()
+	if not near:
+		_fly()
+		if not _flock.is_empty(): _flight.queue_redraw()
 	queue_redraw()
 
 func _fly() -> void:
 	var b: Dictionary = air.spec["鸟"]
-	var t: float = air.seconds()
+	var t: float = air.main.clock
 	if not _flock.is_empty():
-		if t - _flock.t0 > 560.0 / float(b["快"]): _flock = {}
+		if t - _flock.t0 > 560.0 / float(b["快"]):
+			_flock = {}
+			_flight.hide()
+			set_process(false)
 		return
 	_wait -= float(air.spec["一格"])
 	if _wait > 0.0: return
@@ -37,7 +54,11 @@ func _fly() -> void:
 
 func call_flock() -> void:
 	var b: Dictionary = air.spec["鸟"]
-	_flock = {"t0": air.seconds(), "y": _rng.randf_range(b["高"][0], b["高"][1]), "n": _rng.randi_range(b["几只"][0], b["几只"][1]), "dir": 1 if _rng.randf() < 0.5 else -1, "cam": _cam()}
+	_flock = {"t0": air.main.clock, "y": roundf(_rng.randf_range(b["高"][0], b["高"][1])), "n": _rng.randi_range(b["几只"][0], b["几只"][1]), "dir": 1 if _rng.randf() < 0.5 else -1}
+	_process(0.0)
+	_flight.show()
+	_flight.queue_redraw()
+	set_process(true)
 
 func _cam() -> Vector2:
 	return air.main.area.origin - air.home
@@ -59,7 +80,7 @@ func _draw() -> void:
 		_dust(t, cam)
 		_crack(t, cam)
 		_seeds(t, cam)
-	elif not _flock.is_empty(): _birds(t, cam)
+	elif not _flock.is_empty(): drawn += int(_flock.n)
 
 func _smoke(s: Dictionary, t: float, cam: Vector2) -> void:
 	var at := Vector2(s["在"][0], s["在"][1])
@@ -86,16 +107,15 @@ func _smoke(s: Dictionary, t: float, cam: Vector2) -> void:
 
 const WING := [[-1, 0, 0, 0, -1], [0, 0, 0, 0, 0], [1, 0, 0, 0, 1], [0, 0, 0, 0, 0]]
 
-func _birds(t: float, cam: Vector2) -> void:
+func _birds() -> void:
+	if _flock.is_empty(): return
+	var t: float = air.seconds()
 	var c := Color(str(air.spec["鸟"]["色"])) * Color(air.now["远"].x, air.now["远"].y, air.now["远"].z)
-	var go: float = (t - _flock.t0) * air.spec["鸟"]["快"]
-	var lead: Vector2 = Vector2(-20.0 + go if _flock.dir > 0 else 500.0 - go, _flock.y) - (cam - _flock.cam) * 0.06
 	for i in int(_flock.n):
 		var side := (i + 1) / 2 * (1 if i % 2 else -1)
-		var p: Vector2 = cam + (lead + Vector2((-absi(side) * 9 + _h(i) * 5.0) * _flock.dir, side * 5 + _h(i + 9) * 4.0)).floor()
+		var p: Vector2 = Vector2((-absi(side) * 9 + _h(i) * 5.0) * _flock.dir, side * 5 + _h(i + 9) * 4.0).floor()
 		var up: Array = WING[int(floorf(t * 5.0 + _h(i + 4) * 4.0)) % 4]
-		for dx in 5: draw_rect(Rect2(p.x + dx - 2, p.y + up[dx], 1, 1), c)
-		drawn += 1
+		for dx in 5: _flight.draw_rect(Rect2(p.x + dx - 2, p.y + up[dx], 1, 1), c)
 
 ## 前墙开着的屋子：[里面从哪到哪, 墙没了几成]。前面这一层的草籽、烟到了那儿就淡掉，不然看着是飘在屋里的
 func _clear(cam: Vector2) -> Array:

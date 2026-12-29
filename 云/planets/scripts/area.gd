@@ -131,6 +131,8 @@ func _build_hang(region: String) -> void:
 		if at == "in": h.set_meta("house", l.get_slice("@", 1))      # air.gd 看见这个就给屋里那份光
 		add_child(h)
 		h.build(self, HANGING + region, v(book.home_at) - v(spec.corner), l)
+		# 这些零件直接挂在世界下，画图和踩踏要用同一个区块原点。凉沟另有自己的父节点。
+		h.position = h.where
 		hangs.append(h)
 		if at == "front" and l.contains("@"): town.fade_with(l.get_slice("@", 1), h)
 
