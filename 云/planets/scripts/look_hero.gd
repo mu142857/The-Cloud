@@ -1494,7 +1494,7 @@ const WORK := {
 	"log_c": [-1, 0, [[0.0, 0.62, "haul", -19, -6], [0.75, 1.6, "down"]]],
 	"cellar_bar": [-1, 36, [[0.0, 1.7, "grip", [[0.3, 19, -19], [0.44, 19, -23], [0.58, 22, -12], [0.72, 24, -10], [0.85, 20, -18], [1.0, 11, -22], [1.25, 3, -22], [1.45, -2, -22], [1.65, -5, -22]]]]],
 	"cellar_try": [-1, 6, [[0.0, 0.75, "grip", [[0.3, -13, -24], [0.34, -15, -24], [0.42, -13, -24], [0.54, -13, -24], [0.57, -15, -24], [0.62, -13, -24]]], [0.85, 1.3, "wide"]]],
-	"top_bridge": [1, 0, [[0.0, 0.1, "wave"], [1.1, 3.0, "gaze", 67, -60]]],
+	"top_bridge": [1, 0, [[0.0, 0.1, "wave"], [1.1, 3.0, "look_up"]]],
 }
 
 func work(flag: String, t: float, at: Vector2) -> void:
@@ -1509,6 +1509,7 @@ func _working() -> void:
 	if _work == "" or player.state != "ground" or player.carried: return
 	var q: Array = WORK[_work]
 	var way: int = q[0]
+	if _work == "top_bridge": way = 1 if player.position.x < _work_at.x else -1
 	var flag_try := _work == "cellar_try"
 	for s: Array in q[2]:
 		if _work_t < s[0] or _work_t >= s[1]: continue
@@ -1530,6 +1531,7 @@ func _working() -> void:
 				pushing(way, 25.0)
 				_push_low = 8.0
 			"wave": if _wave < 0.0: wave_up()
+			"look_up": gaze(player.position + Vector2(67 * way, -92))
 			"gaze": gaze(_work_at + Vector2(s[3], s[4]))
 			"wide": _work_cell = 0
 			"down": _work_cell = 1

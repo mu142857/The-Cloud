@@ -90,6 +90,7 @@ func run() -> void:
 	if "bell" in only: await _old_bell()
 	if "goose" in only: await _goose()
 	if "toprope" in only: await _top_rope()
+	if "cong" in only: await _cong()
 	if "lidwest" in only or "lideast" in only: await _kiln_lid("lidwest" in only)
 	if "chime" in only or "chimego" in only: await _chime("chimego" in only)
 	if "bar" in only: await _cistern()
@@ -2353,3 +2354,52 @@ func _top_rope() -> void:
 	var east: Vector2 = a.v(a.nodes["sand_lg_kou/吊桥东头"])
 	ok(await until(func(): return p.feet().x >= east.x, 11.8) and p.state == "ground" and s.caught_n == 0, "没走到东头")
 	p.sim = {}
+
+# --towntest=cong --newlook --locks --planet=sand。从葡萄桥一边下屋顶，先遇葱爷，再进屋。
+func _cong() -> void:
+	var law: Node = main.people.law
+	if main.save_to != "" or not main.newlook or is_instance_valid(law.slider_top) or main.flag("top_knot"):
+		ok(false, "葱家用未通路的隔离档")
+		return
+	var a: Node2D = main.area
+	law.slider_top = law._slide(a, "top")
+	main.enter_at("sand_lg_kou/葱家顶梯脚")
+	main.snap_cam()
+	await f(12)
+	p.sim = {"right": true}
+	await f(32)
+	p.sim = {"down": true}
+	await f(67)
+	p.sim = {"left": true}
+	ok(await until(func(): return not main._act_here().is_empty(), 1.3), "梯脚走来见不到葱爷")
+	p.sim = {}
+	await f(12)
+	var x: Dictionary = main._act_here()
+	ok(x.has("speaker") and p.position.x > x.speaker.x, "要绕到门左侧才有按键")
+	if not x.has("speaker"): return
+	ok(main.focus._hit(x.speaker - a.origin - Vector2(0, 16)).get("cmd") == "action", "点葱爷没反应")
+	main.use_action(x)
+	await f(42)
+	ok(p.facing == -1 and x.reel.state == "refuse" and not p.frozen and not main.flag("top_bridge"), "没打结就给放了或没回应")
+	p.sim = {"left": true}
+	await f(27)
+	p.sim = {}
+	await f(15)
+	ok(not town.door_at(p.feet()).is_empty() and main._act_here().is_empty(), "进屋和放绳抢按键")
+	ok(a.opens.peek().z == 0.0, "已经走开镜头还追灯")
+	await _press_once("interact", 56)
+	ok(town.indoors(p.feet()), "在葱家门口按键没能进屋")
+	await _press_once("down", 68)
+	ok(not town.indoors(p.feet()), "出不了葱家")
+	main.open_up("top_knot")
+	await f(12)
+	p.sim = {"right": true}
+	await f(24)
+	p.sim = {}
+	await f(15)
+	ok(main._act_here() == x, "出来以后叫不到葱爷")
+	if main._act_here() != x: return
+	main.use_action(x)
+	await f(42)
+	ok(p.facing == -1 and p.frozen, "朝错方向招手")
+	ok(await until(func(): return main.flag("top_bridge"), 8.0) and not p.frozen, "东头放桥没完成")

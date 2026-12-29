@@ -46,6 +46,8 @@ func build(a: Node2D) -> void:
 		x["node"] = null
 		x["asked"] = false
 		x["reel"] = Reel.new(x.spec, self) if x.spec.has("reel") else null
+		if x.spec.has("refuse"):
+			x["speaker"] = area.v(x.spec.refuse.who) + area.v(x.spec.zero)
 		if x.reel:
 			x.reel.under = x.other
 			x.reel.at = x.pos
@@ -171,10 +173,14 @@ func _refuse(a: Dictionary) -> bool:
 	var q: Dictionary = a.spec.refuse
 	var r: Reel = a.reel
 	if not r.ready() or not r.play(str(q.seq) if r.book.has(str(q.seq)) else "no"): return false
-	_say(area.v(q.who) + area.v(a.spec.zero), str(q.say), float(q.at))
+	var p: CharacterBody2D = main.player
+	p.facing = 1 if p.position.x < a.speaker.x else -1
+	if p.look.has_method("wave_up"): p.look.wave_up()
+	_say(a.speaker, str(q.say), float(q.at))
 	_on_rope().come()
 	_look([0, 0], float(q.look), float(q.till))
 	_looking["after"] = _on_rope()
+	_looking["from_post"] = p.position
 	return true
 
 func _say(who: Vector2, key: String, wait: float) -> void:
@@ -194,7 +200,7 @@ func _speak(dt: float) -> void:
 ## 站在对面叫他放（老吊桥西头打完结，不用再绕回葱家）。卷是主卷的，这一条自己没有：两条都挂着同一卷，会一帧走两步
 func _call(a: Dictionary) -> bool:
 	var c: Dictionary = a.spec.call
-	var q := {"flag": a.flag, "reel": a.boss.reel, "pos": a.pos, "spec": a.spec}
+	var q := {"flag": a.flag, "reel": a.boss.reel, "pos": a.pos, "speaker": a.boss.speaker, "spec": a.spec}
 	var lead := _lead(q)
 	if not q.reel.go(lead): return false
 	_now = q
@@ -308,7 +314,7 @@ func press(a: Dictionary) -> bool:
 	main.player.frozen = true
 	if a.get("reel"): _look(a.spec.get("look", null), lead + float(a.spec.get("look_from", 0.0)), lead + float(a.spec.get("look_till", a.reel.long("go") - 0.4)))
 	for q: Array in a.spec.get("startle", []): _startle(q, a.pos, lead)
-	if a.spec.has("say"): _say(area.v(a.spec.refuse.who) + area.v(a.spec.zero), str(a.spec.say[1]), lead + float(a.spec.say[0]))
+	if a.spec.has("say"): _say(a.speaker, str(a.spec.say[1]), lead + float(a.spec.say[0]))
 	return true
 
 ## 她的手先够到，东西再动（look_hero.gd 的 WORK_LEAD）。镜头、旁人吓一跳、喊话、光都跟着晚。没画动手的那几处不等
@@ -330,15 +336,21 @@ func _physics_process(dt: float) -> void:
 	if not _tying.is_empty(): _tie_on(dt)
 	if not _fuss.is_empty(): _fuss_on(dt)
 	if not _bowl.is_empty(): _bowl_on(dt)
-	if not _now.is_empty() and _lead(_now) > 0.0: main.player.look.work(_now.flag, _t, _now.pos)      # 每个物理帧叫一次，不叫她自己收回来
+	if not _now.is_empty() and _lead(_now) > 0.0: main.player.look.work(_now.flag, _t, _now.get("speaker", _now.pos))
 
 func _process(dt: float) -> void:
 	var mid: Vector2 = area.origin + main.VIEW / 2
 	_shine()
 	_speak(dt)
+	# 葱爷指给她看的时候仍能走。走开就让镜头跟回人，别从梯子上追到半空。
+	if _looking.has("from_post") and (main.busy or main.player.position.distance_to(_looking.from_post) > 20.0):
+		_looking = {}
 	if not _looking.is_empty():
 		_looking.t += dt
-		if is_instance_valid(_looking.get("after")): _looking.at = _looking.after.spot()
+		if is_instance_valid(_looking.get("after")):
+			_looking.at = _looking.after.spot()
+			if _looking.t > 0.65 and _looking.t < _looking.from and main.player.look.has_method("gaze"):
+				main.player.look.gaze(main.player.position + Vector2(main.player.facing * 67, -92))
 		if _looking.t > float(_looking.till) + LOOK_OUT: _looking = {}
 	for a in list:
 		if a.spec.has("call"): a["used"] = _on_rope() != null and not main.flag(str(a.spec.call.after))

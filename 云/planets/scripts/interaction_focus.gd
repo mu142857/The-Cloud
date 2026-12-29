@@ -28,6 +28,7 @@ func _feet(at: Vector2, w: float, h: float) -> Rect2:
 
 func _action_box(a: Dictionary, pos: Vector2) -> Rect2:
 	var at: Vector2 = a.pos
+	if a.has("speaker"): return _feet(a.speaker, 41, 35)
 	# 西头从脚边的桩子一直到粗绳上的活套都能按。打完结再点同一处叫葱爷。
 	if a.has("spec") and (a.spec.has("tie") or a.spec.has("call")):
 		return Rect2(at - Vector2(12, 73), Vector2(52, 76))
@@ -62,6 +63,7 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 		elif not area.ladder_at(p.position, 1).is_empty(): ladder = m.word("hint_ladder")
 	if not a.is_empty():
 		if a.kind != "" and p.state != "ground": return ""
+		if a.has("speaker") and a.reel.state == "refuse": return ""
 		if a.get("hide_prompt", false):
 			if bridge == "bridge_now": return _select(m.word(bridge), _action_box(a, p.position), "action")
 			return m.word(bridge)

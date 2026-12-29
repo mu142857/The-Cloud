@@ -988,7 +988,10 @@ func action_near(pos: Vector2) -> Dictionary:
 	var gap := 17.0
 	for a in actions:
 		if a.kind != "" and main.flag(a.flag) or a.get("used", false): continue          # 已经打通了；抽掉了的木头
-		for p: Vector2 in [a.pos, a.other]:
+		var spots := [a.pos, a.other]
+		# 从屋顶下来先遇到葱爷，门在他左手边。原来得错过他、穿过门口再回头叫。
+		if a.has("speaker"): spots.append(a.speaker + Vector2(27, 0))
+		for p: Vector2 in spots:
 			if absf(p.x - pos.x) >= gap or absf(p.y - pos.y) > 24.0: continue            # 几处挨着的（三根断木头），挑最近的
 			gap = absf(p.x - pos.x)
 			best = a
