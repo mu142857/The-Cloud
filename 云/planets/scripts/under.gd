@@ -11,6 +11,9 @@ extends Node2D
 ##   tub    木盆 {path 从上游到下游, berths 停在哪几处, speed, bumps, pic}：站在盆边按 ↑ 坐进去，自己漂，跳或者 ↓ 随时下来，漂到头自己下来
 ## 暗盖在东西上面、人的下面，所以人、章鱼一直看得清。变身的时候身子要跟着暗下去，不然一眼就认出来。
 
+# 淘家西边，浅水穿过台阶最上头，两端沿用近岸的石堆。坐标相对砂岩星原点。
+const FORD := preload("res://planets/art/newlook/anqu/浅滩.png")
+const FORD_AT := Vector2(2376, -1132)
 const SLUICE := preload("res://planets/scripts/sluice.gd")
 const REACH := 20.0                  # 离盆多近能坐
 const LAMP := 92.0                   # 一盏灯照多远
@@ -81,6 +84,7 @@ var _mask: Image
 var _veil := Polygon2D.new()
 var _mat := ShaderMaterial.new()
 var _water := Node2D.new()
+var _ford: Sprite2D
 var _part := ""
 var _beat := 0
 var _t := 0.0
@@ -137,6 +141,14 @@ func build(a: Node2D, path: String) -> void:
 		s.add_child(rim)
 		boats.append({"node": s, "rim": rim, "home": float(_far.home), "x": float(_far.home), "v": 0.0, "free": false, "w": 0.0, "wt": 0.0})
 	if painted:
+		_ford = Sprite2D.new()
+		_ford.name = "淘家浅滩"
+		_ford.texture = FORD
+		_ford.vframes = 8
+		_ford.centered = false
+		_ford.position = area.book.home_at + FORD_AT - at
+		_ford.z_index = area.chen_z - 1
+		add_child(_ford)
 		var pond := preload("res://planets/scripts/pond.gd").new()
 		pond.name = "黑水塘"
 		pond.setup(self, under_her)
@@ -387,6 +399,7 @@ func _process(dt: float) -> void:
 	var beat := int(_t * 10.0)
 	if beat != _beat:                                             # 水、鱼、灰尘 100 毫秒一格
 		_beat = beat
+		if _ford: _ford.frame = beat % _ford.vframes
 		_mat.set_shader_parameter("beat", float(beat))
 		_water.queue_redraw()
 

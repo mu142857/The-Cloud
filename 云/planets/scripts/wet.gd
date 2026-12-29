@@ -5,6 +5,8 @@ extends Node2D
 ## 数和遮罩 → data/wet.json、art/newlook/wet/，tools/wet_make.py 出的。图还没导入就不画倒影，别的照常。
 ## underfoot.gd 建，坐标是世界坐标。只管看的，不碰能不能走。预览 → ../云/tools/sand_town/水/看水.py，算法照抄这里。
 
+const CANAL := preload("res://planets/scripts/under.gd")
+const FORD_STEPS := Rect2(2564, -1129, 25, 16)
 const DATA := "res://planets/data/wet.json"
 const DIP := preload("res://planets/scripts/sun_dip.gdshader")
 const RING := "res://planets/art/newlook/lianggou/水圈.png"      # 十二格一圈，泉眼原来那套
@@ -13,6 +15,8 @@ const RING := "res://planets/art/newlook/lianggou/水圈.png"      # 十二格�
 const CLIP := """
 shader_type canvas_item;
 render_mode unshaded;
+uniform sampler2D ford : filter_nearest;
+uniform vec2 ford_at;
 uniform sampler2D water0 : filter_nearest;
 uniform sampler2D water1 : filter_nearest;
 uniform vec4 box0;
@@ -27,7 +31,11 @@ bool dry(sampler2D water, vec4 box) {
 	return texelFetch(water, ivec2(p), 0).r == 0.0;
 }
 void fragment() {
-	if (dry(water0, box0) || dry(water1, box1)) discard;
+	// 淘家坡头这段后来添的浅滩，八格共用第一格的轮廓。
+	ivec2 q = ivec2(floor(at - ford_at));
+	ivec2 size = textureSize(ford, 0);
+	bool crossing = q.x >= 0 && q.y >= 0 && q.x < size.x && q.y < size.y / 8 && texelFetch(ford, q, 0).a > 0.0;
+	if (!crossing && (dry(water0, box0) || dry(water1, box1))) discard;
 }
 """
 const RING_SIZE := Vector2(52, 16)
@@ -69,6 +77,7 @@ var _vy := 0.0
 var _was_y := 0.0
 var _tub_in := false                 # 坐在盆里了
 var _tub: Dictionary = {}
+var _wading := false
 var _tub_x := 0.0
 var _hush := {}
 var _t := 0.0
@@ -96,6 +105,8 @@ func build(a: Node2D, under: Node2D) -> void:
 	var shader := Shader.new()
 	shader.code = CLIP
 	_clip.shader = shader
+	_clip.set_shader_parameter("ford", CANAL.FORD)
+	_clip.set_shader_parameter("ford_at", _home + CANAL.FORD_AT)
 	_mirror("窖", spec["倒影"]["窖"])
 	if area.gou:
 		for k: String in spec["倒影"]["道"]: _mirror(k, spec["倒影"]["道"][k])
@@ -108,6 +119,7 @@ func _physics_process(dt: float) -> void:
 		_tips = player.look
 		if _tips.has_signal("touched") and not _tips.touched.is_connected(_tip): _tips.touched.connect(_tip)
 	var f: Vector2 = player.feet()
+	_wade(f)
 	_soak(dt, f)
 	_boats(dt)
 	_wave_gone()
@@ -155,6 +167,19 @@ func _sees(p: Vector2) -> bool:
 	return Rect2(main.cam_pos, main.VIEW).grow(40.0).has_point(p)
 
 # ---------------------------------------------------------------- 怎么湿的
+## 从淘家往下，第三块踏石淹在水里。上面那条干路、跳过去、坐盆顺流都不踩水。
+func _wade(f: Vector2) -> void:
+	var was := _wading
+	_wading = not player.carried and player.state == "ground" and FORD_STEPS.has_point(f - _home)
+	if not _wading: return
+	wet = maxf(wet, 0.24)
+	if was: return
+	ripple(f.x, f.y + 2.0, 6, 0.65)
+	for i in 4:
+		var side := 1.0 if i % 2 == 0 else -1.0
+		_toss(f.x + side * 4, f.y, side * randf_range(14, 32), -randf_range(34, 62), f.y + 2, "水")
+	_say("splash_in", -23, 1.45, 0.35)
+
 ## 从落下来的水底下过：打在帽子上，溅开几颗
 func _soak(dt: float, f: Vector2) -> void:
 	if player.carried: return

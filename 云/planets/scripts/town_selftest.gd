@@ -88,6 +88,7 @@ func run() -> void:
 	if "nest" in only: await _nest()
 	if "pond" in only: await _pond()
 	if "bar" in only: await _cistern()
+	if "ford" in only: await _ford()
 	if "tub" in only: await _tub_input()
 	for route in ["pump", "pumpmud", "pumpmix", "pumploose"]:
 		if route in only: await _pump(route)
@@ -1954,3 +1955,41 @@ func _cistern() -> void:
 		await f(95)
 		ok(p.feet().distance_to(cd._at[1-i]) < 3.0 and not main.busy and not p.frozen, "从水窖门走不到对面")
 	p.sim_on = true
+
+## --towntest=ford --newlook。淘家西边，两条路叠在一起。上路不沾水，坡头能踩水，能原路上岸。
+func _ford() -> void:
+	var u: Node2D = main.area.unders[0]
+	if main.save_to != "" or not u.painted:
+		ok(false, "浅滩自测要隔离存档和新画面")
+		return
+	var w: Node2D = main.area.underfoot.water
+	var h: Vector2 = main.area.book.home_at
+	var tile: Sprite2D = u._ford
+	var im := tile.texture.get_image()
+	if im.is_compressed(): im.decompress()
+	# 沿木盆路径检查船底。图的两端由近岸挡住，中间透出的每一列都要有水。
+	for x in range(2420, 2590):
+		var local: Vector2 = h + Vector2(x, 0) - u.at
+		local.y = u._top(local.x) + 8.0
+		var q := Vector2i((local - tile.position).round())
+		for k in tile.vframes:
+			ok(im.get_pixel(q.x, q.y + k * im.get_height() / tile.vframes).a > 0.5, "木盆底下断水 %d 第%d格" % [x, k])
+	for slope in [false, true]:
+		main.enter_at("sand_qu_x2/淘家门口")
+		main.snap_cam()
+		await f(25)
+		w.wet = 0
+		p.sim = {"left": true, "down": slope}
+		await f(114)
+		ok(w._wading == slope and (w.wet > 0) == slope, "上路和坡道的水没分开")
+		if slope: ok(not w.rings.is_empty(), "下坡踏水没有涟漪")
+		await f(30)
+		p.sim = {}
+		await f(12)
+		ok(not w._wading and (p.feet().y - h.y > -1100) == slope, "浅滩过后走错层")
+	w.wet = 0
+	p.sim = {"right": true, "up": true}
+	await f(100)
+	p.sim = {}
+	await f(12)
+	ok(w.wet > 0 and absf(p.feet().y - h.y + 1140) < 2, "浅滩不能沿原路回来")
