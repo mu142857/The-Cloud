@@ -23,6 +23,7 @@ var main: Node
 var beat := DRUM
 var at := Vector2.INF                    # 鼓在哪，这一段不敲就是 INF
 var stand := Vector2.INF                 # 晌午被叫起来，站到鼓边上了（noodle.gd）。没人叫是 INF
+var single := false                      # 这一帧按一下一下的慢拍走，末拍也算
 var _call := {}                          # 叫他敲的：{n 几下, t 离头一下几秒，负的 = 还没到}
 var _voices: Array[AudioStreamPlayer] = []
 var _level := 0.0                        # 听得见几成，慢慢走，换地方也不跳
@@ -87,7 +88,8 @@ func _physics_process(dt: float) -> void:
 	var was := beat
 	var d := _drummer()
 	var last := false                    # 叫他敲三下，末一下重
-	if not _call.is_empty():
+	single = calling()
+	if single:
 		_call.t += dt
 		var i := clampi(ceili((float(_call.t) - 0.4) / GAP), 0, int(_call.n) - 1)
 		beat = fposmod(HITS[0] + float(_call.t) - i * GAP, ROUND)

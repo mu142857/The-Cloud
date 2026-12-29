@@ -87,6 +87,7 @@ func run() -> void:
 	if "zha" in only: await load("res://planets/scripts/zha_selftest.gd").new().run(self)
 	if "nest" in only: await _nest()
 	if "pond" in only: await _pond()
+	if "bell" in only: await _old_bell()
 	if "bar" in only: await _cistern()
 	if "ford" in only: await _ford()
 	if "tub" in only: await _tub_input()
@@ -1993,3 +1994,80 @@ func _ford() -> void:
 	p.sim = {}
 	await f(12)
 	ok(w.wet > 0 and absf(p.feet().y - h.y + 1140) < 2, "浅滩不能沿原路回来")
+
+## --towntest=bell --newlook --locks。真按键进门、搭手、松绳、退回去重试。从门边点绳结与铃口。
+func _old_bell() -> void:
+	main.patrol_on = true
+	main.set_part("afternoon")
+	if main.save_to != "" or not main.newlook or not main.area.has_node("老瘪的铃"):
+		ok(false, "取铃自测要隔离存档、--newlook 和 --locks")
+		return
+	var bell: Node2D = main.area.get_node("老瘪的铃")
+	var drum: Node2D = main.area.get_node("鼓声")
+	var eco: RefCounted = main.people.law.eco
+	main.enter_at("sand_ji_x3/老瘪的棚门口")
+	main.snap_cam()
+	await f(36)
+	var count: int = eco.count(bell.WHAT)
+	var stock: int = bell._stock()
+	await _press_once("interact", 68)
+	ok(bell.near() and bell._ear == 0 and bell.done == 0, "进门按键误拉了绳，或门边够不到")
+	if not bell.near(): return
+	var hook: Vector2 = bell.position + Vector2(bell.BELL_X, bell.BEAM)
+	var here := func(v: Vector2) -> String: return main.focus._hit(v - main.area.origin).get("cmd", "")
+	ok(here.call(hook + Vector2(0, 7)) == "interact" and here.call(p.feet() - Vector2(0, 8)) == "down", "松绳和出去的点击目标混了")
+	ok(await until(func(): return bell._beat > 7.3 and bell._beat < 7.6, 9.0), "没等到抡槌")
+	await _press_once()
+	ok(bell._rested and bell.done == 0 and bell._ear == 0, "搭手提前松绳或惊动了他")
+	await until(func(): return bell._beat > 0.3 and bell._beat < 0.4, 2.0)
+	await _press_once()
+	ok(bell.done == 1 and main.memory.get(bell.KNOTS) == 1, "第一道没松开")
+	await _press_once()
+	ok(bell._ear > 0.0 and bell.done == 1, "一次鼓敲松两道")
+	await f(86)
+	await _press_once()
+	ok(bell.state == bell.GRAB, "连着失误老瘪没收铃")
+	await f(40)
+	ok(bell.done == 0 and not main.memory.has(bell.KNOTS), "老瘪没缠回去，或多退了一步")
+	ok(await until(func(): return bell.near(), 5.0), "铃没有自己挂回来")
+	# 咚伯慢敲时，常规第二声的提前判定区恰好落在慢拍第一声的尾巴。
+	drum.call_out(2)
+	await f(72)
+	await _press_once()
+	await f(11)
+	await _press_once()
+	ok(bell._ear > 0.0 and bell.done == 1, "慢拍尾巴凭空多了一声")
+	await f(175)
+	drum.call_out(2)
+	await f(72)
+	p.sim_on = false
+	var target: Vector2 = hook + Vector2(0, 13) - main.area.origin
+	_vat_click(target, true)
+	_vat_click(target, false)
+	await f(28)
+	ok(bell.done == 2 and bell._slid == bell.SLIP[2], "没有逐道垂下")
+	var saved: Array = eco.s.bag.duplicate(true)
+	for i in eco.capacity() - eco.slots_used(): eco.gift("coin", {"zh":"测试"}, {})
+	await f(104)
+	target = hook + Vector2(0, 32) - main.area.origin
+	_vat_click(target, true)
+	_vat_click(target, false)
+	await f(10)
+	ok(bell._full > 0.0 and bell._stock() == stock and bell.done == 2, "满包时丢铃或丢进度")
+	eco.s.bag = saved
+	p.sim_on = true
+	await _press_once("down", 68)
+	await _press_once("interact", 68)
+	ok(bell.near() and bell.done == 2 and not bell._stuffed, "重进棚丢掉绳结进度")
+	drum.call_out(1)
+	await f(72)
+	p.sim_on = false
+	target = hook + Vector2(0, 32) - main.area.origin
+	_vat_click(target, true)
+	_vat_click(target, false)
+	await f(46)
+	ok(eco.count(bell.WHAT) == count + 1 and bell._stock() == stock - 1 and main.flag(bell.FLAG) and not main.memory.has(bell.KNOTS), "铜铃入包与摘空不同步")
+	p.sim_on = true
+	await _press_once("down", 68)
+	await _press_once("interact", 68)
+	ok(bell._stuffed and bell.near() and bell.done == 0, "回来没换上塞布的铃")

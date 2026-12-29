@@ -18,6 +18,8 @@ var glint := Vector2.INF
 var pulse := 0
 var caption: Label
 var ladder := ""
+var _bell_exit := Rect2()
+var _bell_cue := false
 var _in_tub := false
 var _tub_input := 0.0
 
@@ -77,6 +79,14 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 		if id != "":
 			for at: Vector2 in area.town.houses[id].doors:
 				if absf(at.x-f.x) <= 12 and absf(at.y-f.y) < 6:
+					if not entering and id == "sand_ji_x3/bie" and area.has_node("老瘪的铃"):
+						var bell: Node2D = area.get_node("老瘪的铃")
+						_bell_cue = true
+						var exit := _feet(at, 34, 38)
+						if bell.near():
+							_bell_exit = exit
+							return _select(bell.hints()[0], bell.focus_rect())
+						return _select(m.word("hint_leave"), exit, "down")
 					return _select("E  " + m.word("hint_enter").trim_prefix("↑ ") if entering else m.word("hint_leave"), _feet(at, 34, 50), "interact" if entering else "down")
 	var extra := ""
 	for source: Node in m.hint_sources():
@@ -100,6 +110,7 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 		if source == area.gou or source in area.unders:
 			command = "down" if source != area.gou and source.riding() else "up"
 			if command == "up" and (p.axis() != 0 or not area.ladder_at(p.position, -1).is_empty()): continue
+		_bell_cue = source.name == &"老瘪的铃"
 		if source.has_method("focus_rect"): box = source.focus_rect()
 		return "   ".join(lines)
 	if bridge != "": return m.word(bridge)
@@ -123,6 +134,8 @@ func _preview(m: Node) -> void:
 
 func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 	caption = m.prompt
+	_bell_exit = Rect2()
+	_bell_cue = false
 	box = Rect2()
 	glint = Vector2.INF
 	ladder = ""
@@ -142,6 +155,7 @@ func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 	caption.self_modulate.a = 1.0 - smoothstep(2.2, 2.65, m.clock - _tub_input) if tub else 1.0
 	if local != "" and command != "bag":
 		_part(local, command, Rect2(p.position - Vector2(26, 17), Vector2(52, 27)) if tub else box)
+	if _bell_exit.has_area(): _part(m.word("hint_leave"), "down", _bell_exit)
 	var shop := m.ui.get_node_or_null("镇上买卖") as Node
 	if not tub and shop and shop.pid == "":
 		var who: Node2D = shop.nearby()
@@ -293,7 +307,7 @@ func _draw() -> void:
 		draw_rect(Rect2(pt - Vector2(0,3), Vector2(1,7)), GOLD)
 		draw_rect(Rect2(pt - Vector2.ONE, Vector2(3,3)), LIGHT)
 	if not caption or not caption.visible or caption.self_modulate.a < .2: return
-	if box.has_area():
+	if box.has_area() and not _bell_cue:
 		var r := box.grow(2 + pulse)
 		for corner in [r.position, r.end - Vector2.ONE, Vector2(r.position.x,r.end.y-1), Vector2(r.end.x-1,r.position.y)]:
 			var dir: Vector2 = (r.get_center() - corner).sign()
