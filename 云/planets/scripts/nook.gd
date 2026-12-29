@@ -15,7 +15,7 @@ const DATA := "res://planets/data/nooks.json"
 const TOWN := preload("res://planets/scripts/nook_town.gd")      # 桥墩里头、烟囱里头、车棚顶的鹅
 const KIT := "res://planets/art/newlook/nooks/"
 const NEED := ["石缝里头", "石缝里头_傍晚", "石缝_亮斑_蓝", "石缝_亮斑_暖", "石缝_蓝石头", "石缝_亮东西", "叼东西的鸽子", "鸽子", "风筝_飞", "风筝_飞_远", "风筝_起来", "风筝_叶子", "风筝_桩",
-	"树后头", "树后头_傍晚", "树后头_两姐妹", "树后头_空吊床", "树外_第三根绳子", "树外_葡萄皮"]
+	"树后头", "树后头_傍晚", "树后_枝干", "树后_枝干_傍晚", "树后头_两姐妹", "树后头_空吊床", "树外_第三根绳子", "树外_葡萄皮"]
 const BIRD := Vector2(24, 20)            # 鸽子.png 一格。一排 0、1 站着，2、3 啄，4～7 飞；0～2 排是三只醒着的
 const SIT := Vector2(12, 18)             # 站着时脚在格子里的哪儿
 const WING := Vector2(12, 12)            # 飞着时身子在哪儿
@@ -156,8 +156,11 @@ func _build_room(n: String, q: Dictionary, i: int) -> void:
 	root.position = o
 	root.z_index = int(area.chen_z) - 6
 	add_child(root)
-	_pic(root, str(q.pic))
+	var base := _pic(root, str(q.pic))
 	var eve := _pic(root, str(q.pic) + "_傍晚")
+	if n == "树后":
+		_pic(base, "树后_枝干")
+		_pic(eve, "树后_枝干_傍晚")
 	if n == "石缝":
 		_blue = _pic(root, "石缝_亮斑_蓝")
 		_warm = _pic(root, "石缝_亮斑_暖")

@@ -504,6 +504,13 @@ func mimic_source(feet: Vector2, ground: Callable) -> Dictionary:
 			out_.prop = own[0]
 			out_["own"] = own
 		return out_
+	# 葡萄桥的板条是活动层，底图在这里是空的。没有身边物件时学桥头那只葡萄筐。
+	var path: int = area.main.player.on_path
+	if area.main.newlook and path >= 0:
+		var way: Dictionary = area.floor_paths[path]
+		if "sand_lg_kou/葡萄桥" in [way.a, way.b]:
+			var basket: Texture2D = load("res://planets/art/newlook/areas/sand_lg_kou/props/葡萄筐.png")
+			return {"prop": basket.get_image(), "prop_id": "sand_lg_kou/葡萄筐", "prop_x": feet.x, "ground_fn": ground}
 	# 站在屋檐上：瓦在脚的上面，脚下是白墙。取上面 16 像素的瓦来用
 	var up := 0.0
 	if area.is_platform(area.main.player.on_path) and absf(ground.call(feet.x + 8) - ground.call(feet.x - 8)) < 2.0:      # 斜的屋顶脚下就是瓦

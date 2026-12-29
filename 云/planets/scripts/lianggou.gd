@@ -743,12 +743,13 @@ func _build_front() -> void:
 	var all := Rect2(0, 0, 2760, 3190)
 	for q in spec.front:
 		# at.x 是相对参考镜头的位置，at.y 是沟内高度。拼在一起的竹槽和藤叶共用同一投影。
-		var depth := maxf(1.25, float(q.speed[0]))
+		var depth := float(q.speed[0])
 		var anchor := float(q.at[1]) - 160.0
-		if q.n in ["半腰_10_竹槽", "半腰_10_前景远", "沟口_10_前景远", "沟口_12_粗绳"]:
+		if q.n in ["半腰_10_竹槽", "半腰_10_前景远", "沟口_10_前景远"]:
 			anchor = 740.0
 		var i := _pic(q, _z_at(q.z) if q.has("z") else int(_z["最前"]), root, {"speed": Vector2.ONE * depth, "ref": Vector2(q.ref, anchor), "zone": all, "q": q})
-		i.at.y -= anchor
+		# 缆车的承重绳穿过滑轮，与轨道同深，只有绘制顺序在车的前面。
+		if depth != 1.0: i.at.y -= anchor
 		_front.append(i)
 
 func _show_front(dt: float) -> void:

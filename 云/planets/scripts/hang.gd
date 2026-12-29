@@ -336,12 +336,12 @@ func part(cx: float, cy: float, w: float, h: float, x: float, y: float, c := Col
 	draw_texture_rect_region(tex, Rect2(x, y, w, h), Rect2(cx, cy, w, h), c)
 
 ## 一张竖图一行行往旁边偏 dx 放，挨着的几行偏得一样就并成一块（画得少）
-func rows(c: Array, x: float, y: float, dx: PackedInt32Array, tone := Color.WHITE, on: Node2D = self) -> void:
+func rows(c: Array, x: float, y: float, dx: PackedInt32Array, tone := Color.WHITE, on: Node2D = self, source: Texture2D = null) -> void:
 	var i := 0
 	while i < dx.size():
 		var j := i + 1
 		while j < dx.size() and dx[j] == dx[i]: j += 1
-		on.draw_texture_rect_region(tex, Rect2(x + dx[i], y + i, c[2], j - i), Rect2(c[0], float(c[1]) + i, c[2], j - i), tone)
+		on.draw_texture_rect_region(source if source else tex, Rect2(x + dx[i], y + i, c[2], j - i), Rect2(c[0], float(c[1]) + i, c[2], j - i), tone)
 		i = j
 
 ## 一张横图一列列放，第 i 列画在 ys[i] + top 那一行；GAP 是缝，不画
@@ -1127,11 +1127,13 @@ class Dangle extends Thing:
 	var on: Array[bool] = []
 	var off: Array[PackedInt32Array] = []      # 每件每行挪几格
 	var t := 0.0
+	var grapes: Texture2D
 	var tie: Bridge = null                     # 吊在哪座桥的架子上：桥歪它就荡（葡萄桥的叶子和葡萄）
 	var lean := PackedFloat32Array()           # 架子这会儿倒了几像素
 	var seat := 0.0                            # 搭在小物件上的（with）：它这会儿沉了几格。它没摆出来就是 INF，布也不画
 	func rule() -> String: return "吊着"
 	func setup() -> void:
+		if d.get("name", "") == "葡萄": grapes = load("res://planets/art/newlook/lianggou/葡萄串.png")
 		for g: Dictionary in d.bits:
 			var q := Rect2(g.at[0], g.at[1], g.cell[2], g.cell[3])
 			box = q if box.size == Vector2.ZERO else box.merge(q)
@@ -1317,7 +1319,13 @@ class Dangle extends Thing:
 	func paint() -> void: if not d.has("tie"): _all()
 	func _all() -> void:
 		if seat == INF: return
+		var bunch := 0
 		for i in a.size():
+			var bit: Dictionary = d.bits[i]
+			if grapes and bit.kind == "摆":
+				host.rows([bunch * 32, 0, bit.cell[2], bit.cell[3]], bit.at[0], bit.at[1] + seat, off[i], Color.WHITE, host, grapes)
+				bunch += 1
+				continue
 			if d.bits[i].kind == "叶": host.strip(d.bits[i].cell, int(d.bits[i].at[1]), d.bits[i].at[0], off[i])
 			else: host.rows(d.bits[i].cell, d.bits[i].at[0], d.bits[i].at[1] + seat, off[i])
 			if d.bits[i].has("lamp") and d.bits[i].lamp.has("fire"): _fire(i, host, Color.WHITE)
