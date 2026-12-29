@@ -861,13 +861,13 @@ def top_bridge():
             u, v = f % me["cols"] * FW, f // me["cols"] * FH; made[f] = c[:2] + [("main", r.cell(sheet.crop((u, v, u + FW, v + FH))), 7861 - me["anchor"][0], -2429 - me["anchor"][1])] + c[2:]
         return made[f]
     idle, see, let, stool = (me["anims"][k]["frames"] for k in ("idle", "see", "let_go", "stool")); more = {k: me["anims"][k]["frames"] for k in ("refuse", "peek") if k in me["anims"]}; see = more.get("peek", []) + see; HOLD3 = 3; assert abs(me["ms"] - HOLD3 * DT * 1000) < 2      # 他 100 毫秒一格，这里 33 毫秒一拍，三拍一格
-    def look(F, dy=lambda x: 0.0, west=x0, wild=0.0):
-        """F：最前头那块板跑到哪了。west：再往西的不写（镜头看不见）"""
-        it = runs(rope, b["rope_c"], b["rope_top"], max(int(west) - x0, 0), x1 - x0 + 1, dy); back, front = [], []
-        shown = max(F, west)
+    def look(F, dy=lambda x: 0.0, wild=0.0):
+        """两岸都能叫放桥。先画贯通的承重绳，再从领板 F 画到东岸。"""
+        it = runs(rope, b["rope_c"], b["rope_top"], 0, x1 - x0 + 1, dy); back, front = [], []
+        shown = max(F, x0)
         if F < head - 4:
             back += runs(rail, b["rail_c"], b["rail_top"], int(shown) - x0, x1 - x0 + 1, lambda x: dy(x) * .6)
-            if F > max(x0, west) + 1:                        # 扶手绳的头拴在最前头那块板上，跟着它跑，不悬在半空
+            if F > x0 + 1:                        # 扶手绳的头拴在最前头那块板上，跟着它跑，不悬在半空
                 i = int(F) - x0; hy = b["rail_c"][i] + b["rail_top"] + int(np.nonzero(np.asarray(rail)[:, i, 3])[0][0]) + dy(F) * .6; ly = line(F) + dy(F) + 2; m = int(ly - hy)
                 for k in range(m + 1): u = k / max(m, 1); back.append((z, dot, F - 9 * math.sin(math.pi * u) * (1 - .35 * u) + ox, hy + k + oy))
                 back.append((z, knot, F - 1 + ox, ly - 2 + oy))
@@ -879,14 +879,20 @@ def top_bridge():
                 for i in range(0, w, 8):
                     if gx + i >= shown + 6: back.append((z, wrap[(X + i, Y, min(8, w - i), h)], gx + i + ox, g["at"][1] + rnd(dy(gx + i) * k) + oy))
         if F <= x0:                                          # 全落平了：照 hang.gd 停着的样子画，交过去的时候一个像素不跳
-            hang_ = [(z, r.cell(np.full((q, 1, 4), (*bytes.fromhex(b["ink"][0][1:]), 255), np.uint8)), g["x"] + c + ox, t + rnd(dy(g["x"])) + oy) for g in b["dangle"] for c, (t, q) in enumerate(zip(g["tops"], g["ns"])) if g["x"] >= west]
-            return back + it + runs(deck, b["deck_c"], b["deck_top"], max(int(west) - x0, 0), x1 - x0, dy) + hang_
-        if F >= head - 4 and west <= x0:                      # 堵着的时候，西头的绳上还挂着两块旧板，站在那边看得出从前是桥
-            for x, j, k, n in ((x0 + 74, 2, 4, 3), (x0 + 92, 5, 3, 7), (x0 + 168, 9, 4, 5)):      # 哪儿、哪块板、转到第几档、吊绳多长
-                y = line(x) + dy(x) + 7; front += [(z, knot, x + ox, y + oy)] + [(z, dot, x + 1 + ox, y + 3 + q + oy) for q in range(n)] + [(z, flips[j][k], x - (0 if k == 4 else 3) + ox, y + 2 + n + oy)]
+            hang_ = [(z, r.cell(np.full((q, 1, 4), (*bytes.fromhex(b["ink"][0][1:]), 255), np.uint8)), g["x"] + c + ox, t + rnd(dy(g["x"])) + oy) for g in b["dangle"] for c, (t, q) in enumerate(zip(g["tops"], g["ns"]))]
+            return back + it + runs(deck, b["deck_c"], b["deck_top"], 0, x1 - x0, dy) + hang_
+        # 西头挂着的三块旧板直到领板过来才逐块翻起，跟着绳子抖一下，藏进桥面底下。
+        for x, j, k, n in ((x0 + 74, 2, 4, 3), (x0 + 92, 5, 3, 7), (x0 + 168, 9, 4, 5)):
+            if F <= x: continue
+            y = line(x) + dy(x) + 7
+            lift = ease((x + 50 - F) / 50)
+            length = rnd(n * (1 - lift))
+            tilt = rnd(k * (1 - lift))
+            front.append((z, knot, x + ox, y + oy))
+            front.extend((z, dot, x + 1 + ox, y + 3 + q + oy) for q in range(length))
+            front.append((z, flips[j][tilt], x - (0 if tilt == 4 else 3) + ox, y + 2 + length - 9 * lift + oy))
         for j, p in enumerate(b["planks"]):
             lead = F + (p[0] - x0); x = max(min(stack[j], lead), p[0]) if F < head else stack[j]
-            if x < west: continue
             free = min(max((stack[j] - x) / 26.0, 0.0), 1.0); f = 4 - int(round(free * 4)); im = r.cells[flips[j][f]]
             y = line(x) + dy(x) + (wild * 3.0 * math.sin(j * 1.9 + F * .09) if 0 < free and x > p[0] + .5 else 0)
             front.append((z, flips[j][f], x + ox, y - 1 + oy + (6 if f == 4 else 6 - f if f == 3 else 0) * (1 if f >= 3 else 0)))
@@ -896,28 +902,40 @@ def top_bridge():
     shut = [k for f in idle for k in [r.frame(look(head) + cong(f))] * HOLD3]
     tug = [1, 2, 2, 2, 3, 4, 4, 4, 5, 6, 6, 6, 6, 6, 6, 0]      # 她在对岸推了一把：绳子把他拖过去，他又坐回来
     no = [r.frame(look(head, lambda x: 4.0 * math.exp(-1.6 * t) * math.sin(math.tau * 1.4 * t - (x - x0) / 110) * min((x - x0) / 60, 1) * min(max((head + 40 - x) / 120, 0), 1)) + cong(tug[min(k // HOLD3, len(tug) - 1)])) for k in span(1.6) for t in [k * DT]]
-    # 前 1 秒他抬头看，1 秒松手，疙瘩 1.4 秒卡住，1.5 秒板开跑，4 秒跑到头。他坐在地上仰着头等桥震完，镜头回来了才爬起来
-    LET = len(see) * HOLD3 * DT; JAM = LET + let.index(let[4]) * HOLD3 * DT; A, B, UP = JAM + .1, 2.5, 5.2; WEST = 2040; sat = next(k for k, f in enumerate(let) if f == 19) + 2
+    # 葱爷松手，疙瘩卡住，桥板顺绳滑过去。绳上的一抖先到西头，旧板会跟着跳起来。
+    LET = len(see) * HOLD3 * DT; JAM = LET + let.index(let[4]) * HOLD3 * DT; A, B, UP = JAM + .1, 2.5, 5.2; sat = next(k for k, f in enumerate(let) if f == 19) + 2
     wait = max(int((UP - LET) / DT) // HOLD3 - sat, 0); man = see + let[:sat] + [let[sat]] * wait + let[sat:]; at = lambda t: cong(man[min(int(t / DT + .01) // HOLD3, len(man) - 1)]); LONG = len(man) * HOLD3 * DT
     go, t = [], 0.0
     while t < A + B:
         F = head - (head - x0) * ease((t - A) / B) ** .9 if t > A else head; run = t > A
         kick = 3.0 * math.exp(-9 * max(t - LET, 0)) if t > LET else 0.0      # 手一松，收着的那一摞先往下一沉
-        dy = lambda x, F=F: 5.0 * math.exp(-max(x - F, 0) / 130) * math.sin((x - F) / 24 - t * 16) * min(max((x1 - x) / 70, 0), 1) * smooth((x - F + 200) / 200) if run else kick * min(max((x - head + 160) / 160, 0), 1) * min(max((x1 - x) / 70, 0), 1)
-        if run and int(t / DT) % 2 == 0 and F + 60 > WEST: bits.drop(t, F + ox + 30, line(F) + oy + 10, 3, line(F) + oy + 180, 14)
-        go.append(r.frame(look(F, dy, WEST if run else x0, 1.0) + at(t) + bits.at(t))); t += DT
+        def dy(x):
+            # 承重绳两端钉死。绳波从东往西传，领板底下另有一小段起伏。
+            lag = t - LET - (x1 - x) / 1480
+            wave = 7 * math.sin(math.tau * 2.8 * lag) * math.exp(-3.5 * lag) if 0 < lag < 1 else 0
+            ripple = (5 * math.exp(-max(x - F, 0) / 130) * math.sin((x - F) / 24 - t * 16)
+                      * smooth((x - F + 200) / 200) if run else kick * smooth((x - head + 160) / 160))
+            return (wave + ripple) * smooth((x1 - x) / 70) * smooth((x - x0) / 50)
+        if run and int(t / DT) % 2 == 0: bits.drop(t, F + ox + 30, line(F) + oy + 10, 3, line(F) + oy + 180, 14)
+        go.append(r.frame(look(F, dy, 1.0) + at(t) + bits.at(t))); t += DT
     end = t; r.cue += [[int(LET / DT), "rope_throw"], [int(JAM / DT), "wood_knock"], [int(A / DT), "wire_scrape"], *[[int((A + q) / DT), "tools_clink"] for q in (.5, 1.1, 1.7)], [len(go), "wood_knock"]]
     dust.puff(end, x1 + ox - 6, line(x1) + oy + 4, 16, 18, 0, 36); bits.drop(end, x1 + ox - 120, line(2480) + oy + 9, 26, line(2480) + oy + 200, 130)
+    dust.puff(end, x0 + ox + 11, line(x0) + oy + 3, 11, 10, 16, 34, 1)
+    bits.drop(end, x0 + ox + 18, line(x0) + oy + 8, 12, line(x0) + oy + 130, 14)
     while t < max(end + 1.5, LONG):
-        a = t - end; dy = lambda x: 9.0 * math.exp(-2.6 * a) * math.sin(math.tau * 1.9 * a + (x1 - x) / 90) * math.sin(math.pi * min((x1 - x) / 420, .5))
-        go.append(r.frame((look(x0, dy, WEST) if t < end + 1.2 else look(x0, west=WEST)) + at(t) + dust.at(t) + bits.at(t))); t += DT
+        a = t - end; dy = lambda x: 9.0 * math.exp(-2.6 * a) * math.sin(math.tau * 1.9 * a + (x1 - x) / 90) * math.sin(math.pi * min((x1 - x) / 420, (x - x0) / 180, .5))
+        go.append(r.frame((look(x0, dy) if t < end + 1.2 else look(x0)) + at(t) + dust.at(t) + bits.at(t))); t += DT
     go.append(r.frame(look(x0) + cong(stool[0]))); assert man[-1] == stool[0]
+    # 两头都有镜头。哪一拍漏掉一边，玩家都会看见整截桥凭空消失。
+    for k in go:
+        xs = r.frames[k][z][1::3]
+        assert min(xs) <= x0 + ox + 1 and max(xs) >= x1 + ox - 24, (k, min(xs), max(xs))
     # 没打结他不肯：refuse 那几格，图没到先不出这一段，opens.gd 会拿 no 顶着
     if "refuse" in more: extra = dict(refuse=[k for f in more["refuse"] for k in [r.frame(look(head) + cong(f))] * HOLD3])
     else: extra = {}
     r.more.update(need="top_knot", refuse=dict(seq="refuse", who=[7861, -2429], say="cong_no", at=.35, look=1.3, till=2.6), say=[.5, "cong_go"], look_no=[7830, -2940])
     r.spots = [dict(kind="打结", flag="top_knot", at="sand_lg_kou/吊桥西头", tie=dict(post=[6499, -3053], sec=1.6, open="top_bridge")),
-               dict(kind="叫他放绳", at="sand_lg_kou/吊桥西头", call=dict(after="top_knot", say=[.5, "cong_go", [7861, -2990]]), look=[6690, -3000], look_from=A - .7, look_till=A + B + .4)]      # 打完结站着就能喊，板一块块落到她跟前。镜头只往东挪一点，她还在画面里；葱爷在画外，话贴在右边
+               dict(kind="叫他放绳", at="sand_lg_kou/吊桥西头", call=dict(after="top_knot", say=[.5, "cong_go", [7861, -3050]]), look=[6690, -3000], look_from=A - .7, look_till=A + B + .4)]      # 打完结站着就能喊，板一块块落到她跟前。镜头只往东挪一点，她还在画面里；葱爷在画外，话贴在右边
     r.more.update(look=[7830, -2940], look_from=LET + .5, look_till=4.5, dx=-30)      # 看他松手、坐倒，再抬头看桥，桥震完就低下来
     return r, dict(shut=shut, go=go, open=[k for f in stool for k in [r.frame(cong(f))] * HOLD3], no=no, **extra)
 
