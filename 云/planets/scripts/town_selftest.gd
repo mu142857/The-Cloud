@@ -192,14 +192,14 @@ func _sky() -> void:
 			var u: float = cloud.material.get_shader_parameter("cloud_x")
 			ok(cloud.visible and cloud.position-home-cam==Vector2(0,-44) and is_equal_approx(u*width,fposmod(300.0-sec*2.0,width*2.0)), "云跟着镜头跑了 %s %s" % [cam,sec])
 			ok(a.SKY.sun(cam,false,0.0).x==331,"太阳和天底图没有对齐")
-	# 固定时间，镜头折返、升降都不能换采样列；固定镜头，四层都要往右走。
+	# 固定时间，镜头折返、升降都不能换采样列；固定镜头，尘河和空气都要往右走。
 	for sec in [0.0, 2.0, 1141.0]:
 		for cam in [Vector2(4480, 61), Vector2(4920, 389), Vector2(4480, 61)]:
 			b.sky.sync(home + cam, cam, false, 1.0, 1.0, Color.WHITE, sec)
-			var canvas: Sprite2D = b.sky.pics["天" if cam.x < 4500 else "天_东"]
+			var canvas: Sprite2D = b.sky.pics["天"]
 			var high: Vector2 = canvas.material.get_shader_parameter("wisps")
 			ok(canvas.visible and canvas.position.x + canvas.offset.x == home.x + cam.x and high.x == fposmod(-roundf(sec * 0.75), 2.0 * canvas.region_rect.size.x), "薄云跟着镜头跑了 %s" % cam)
-			for name_ in a.SKY.WIND:
+			for name_ in ["尘河", "空气"]:
 				var w: Sprite2D = b.sky.pics[name_]
 				var band: float = a.SKY.SAND_BAND.y - a.SKY.SAND_BAND.x if name_ == "近沙" else w.region_rect.size.x
 				var drift: Array = a.SKY.WIND[name_]
@@ -215,35 +215,12 @@ func _sky() -> void:
 		if x % 80 != 20: continue
 		b.sync(home + Vector2(x, 181), Vector2(x, 181), 1.0)
 		if b.sky.pics["天"].visible == b.sky.pics["天_东"].visible or not b.sky.pics["尘河"].visible: ok(false, "镜头 %d，天不对" % x)
-	ok(a.SKY.sun(Vector2(-2060, 181), false, 0.0) == Vector2(331, 92) and a.SKY.sun(Vector2(4500, 181), false, 1.0) == Vector2(331, 142), "太阳不在图里画的地方")
-	ok(a.SKY.shadow(4500.0, false) == 0.15 and a.SKY.shadow(0.0, false) == 1.0 and a.SKY.shadow(4500.0, true) == 1.0, "漫天沙的时候影子没淡")
-	# 换天、换河谷都在沙后头：4500 整屏是沙墙；4940 河谷露在屏幕里的每一格都被近沙盖着
-	var gorge: Sprite2D = b.pics.filter(func(n): return str(n.name) == "河谷")[0]
-	for x in [4500, 4940]:
-		var w: Sprite2D = b.sky.pics["沙墙" if x == 4500 else "近沙"]
-		var first := 270
-		var top := 0
-		for y in [-290, 60, 140, 168, 221, 260, 400, 480]:
-			var cam := Vector2(x, y)
-			b.sync(home + cam, cam, 1.0)
-			ok(w.visible and w.self_modulate.a == 1.0, "镜头 %s，%s还没盖满" % [cam, w.name])
-			if x == 4500: ok(w.material.get_shader_parameter("dense") == 1.0, "换天时沙墙还没盖满")
-			first = 0 if x == 4500 else mini(first, int(gorge.position.y - home.y - cam.y))
-			top = int(home.y + cam.y - w.position.y) + (184 if x == 4500 else 0)
-		# 取所有高度中最早露出的一行，查完整个循环区间，涵盖任意风相位。
-		var band: Vector2 = w.material.get_shader_parameter("band") if x == 4940 else Vector2(0, w.region_rect.size.x)
-		var spec: Dictionary = b.spec.layers[b.pics.find(w)]
-		for file in [spec.pic, spec.more.dusk]:
-			var img := (load(file) as Texture2D).get_image()
-			if img.is_compressed(): img.decompress()
-			var bare := 0
-			for sx in range(int(band.x), int(band.y)):
-				for sy in range(maxi(first, 0), 270):
-					if img.get_pixel(sx, sy + top).a < 1.0: bare += 1
-			ok(bare == 0, "%s 有 %d 格没盖住" % [file, bare])
-	for q in [[4939, true], [4940, false]]:
-		b.sync(home + Vector2(q[0], 168), Vector2(q[0], 168), 1.0)
-		ok(gorge.visible != q[1], "镜头 %d，河谷该在沙后头换上来" % q[0])
+	ok(a.SKY.sun(Vector2(-2060, 181), false, 0.0) == Vector2(331, 92) and a.SKY.sun(Vector2(4500, 181), false, 1.0) == Vector2(331, 146), "太阳不在图里画的地方")
+	ok(a.SKY.shadow(4500.0, false) == 1.0 and a.SKY.shadow(4500.0, true) == 1.0, "走到旧沙墙时影子变了")
+	for x in [3740, 4499, 4500, 4939, 4940, 5480, 4940, 4500]:
+		var cam := Vector2(x, 168)
+		b.sync(home + cam, cam, 1.0)
+		ok(b.sky.pics["天"].visible and not b.sky.pics["天_东"].visible and not b.sky.pics["沙墙"].visible and not b.sky.pics["近沙"].visible, "镜头 %d 触发了换天" % x)
 	ok(a.SKY.rise(5700.0, false) == 0.0 and a.SKY.rise(6400.0, false) == 83.0 and a.SKY.rise(9000.0, false) == 83.0 and a.SKY.rise(9000.0, true) == 0.0, "集市的街往上爬，远景的镜头没跟着补")
 
 func _newlook() -> void:
@@ -251,7 +228,7 @@ func _newlook() -> void:
 	var b: Node2D = a.backdrop
 	var s: Node2D = a.stream
 	var home: Vector2 = a.book.home_at
-	ok(main.newlook and b.spec.layers.size() == 21 and b.sky.pics.size() == 7 and s.back_state == s.ON and b.pics.all(func(q): return q.texture == null or Vector2(q.texture.get_size()) == q.region_rect.size), "开了 --newlook，背景不是新的 21 层（7 层是天），或者图没到")
+	ok(main.newlook and b.spec.layers.size() == 26 and b.sky.pics.size() == 7 and s.back_state == s.ON and b.pics.all(func(q): return q.texture == null or Vector2(q.texture.get_size()) == a.v(b.spec.layers[b.pics.find(q)].size)), "开了 --newlook，背景不是新的 26 层（7 层是天），或者图没到")
 	ok(b.pics.all(func(q): return q in b.sky.pics.values() or q.material is CanvasItemMaterial and q.material.blend_mode == CanvasItemMaterial.BLEND_MODE_MIX), "叠法不对：除了天都是普通叠法，旧的光也不该挂上来")
 	# 镜头走到哪都不露底、不露边。天是满的而且盖满一屏，就不会露底；别的层，左右盖满，图的上下两条边要么在画面外、要么那一行是空的、要么被前面的层挡住
 	var im := {}
@@ -288,7 +265,7 @@ func _newlook() -> void:
 					if open > 0: ok(false, "%s 底下露空 %d 格，镜头在 %s，图在 %s" % [l.name, open, cam, got])
 				continue
 			if got != Vector2(l.at[0] - roundf((x + 2060) * l.speed[0]), l.at[1] - roundf((y - 181) * l.speed[1])): ok(false, "%s 镜头在 %s 摆在 %s" % [l.name, cam, got])
-			if l.has("until") or l.has("from"): continue       # 小集市就一座、河谷只有一张，不用盖满（河谷的左边和冒出来那一下，底下另外查）
+			if l.has("until") or l.has("from") or l.name == "石拱": continue       # 小集市就一座、河谷只有一张，不用盖满（河谷的左边和冒出来那一下，底下另外查）
 			if not b.spans(i, home.x + x, home.x + x + 480.0): ok(false, "%s 盖不满，镜头在 %s，图在 %s" % [l.name, cam, got])
 			for row in [0, int(size.y) - 1]:
 				var sy := int(got.y) + int(row)
@@ -308,17 +285,23 @@ func _newlook() -> void:
 	ok(b.a == 1.0, "背景没全露")
 	_sky()
 
-	# 会动的：21 件，加上远处小集市的 7 件，照说明里的式子走
-	ok(b.things.size() == 28, "会动的该有 28 件，有 %d" % b.things.size())
+	# 会动的：包括按时段行动的河谷小件，照说明里的式子走
+	ok(b.things.size() == 43, "会动的该有 43 件，有 %d" % b.things.size())
 	var folk: Array = b.things.filter(func(c): return c.spec.has("road") and c.spec.get("fades", false))
 	ok(folk.size() == 6, "桥上赶路的该有 6 件")
-	var carts: Array = b.things.filter(func(c): return c.spec.has("road") and c.spec.dx == 0 and not c in folk)
+	var carts: Array = b.things.filter(func(c): return c.spec.get("road", "") == "路" and c.spec.dx == 0)
 	var sand: Array = b.things.filter(func(c): return c.spec.has("road") and c.spec.dx != 0)
 	for t in range(0, 400, 7):
 		for c in b.things:
 			b.place(c, t)
 			var n: Sprite2D = c.node
-			ok(n.frame == (int(c.spec.start) + int(t * 1000.0 / c.spec.ms)) % int(c.spec.cells), "%s 帧不对" % c.spec.pic) if n.frame != (int(c.spec.start) + int(t * 1000.0 / c.spec.ms)) % int(c.spec.cells) else null
+			var clock := float(t)
+			if c.spec.has("when"):
+				var window: Array = c.spec.when
+				var phase: float = t - window[0]
+				clock = floorf(phase / window[2]) * window[1] + minf(fposmod(phase, window[2]), window[1])
+			var expected := posmod(int(c.spec.start) + floori(clock * 1000.0 / c.spec.ms + .001), int(c.spec.cells))
+			if n.frame != expected: ok(false, "%s 帧不对" % c.spec.pic)
 			if c.spec.has("orbit"):
 				var o: Dictionary = c.spec.orbit
 				var k: float = TAU * (o.start + t / o.sec)
@@ -329,9 +312,9 @@ func _newlook() -> void:
 			if gap != sand[i].spec.dx or sand[i].node.get_index() > carts[i].node.get_index(): ok(false, "第 %d 秒沙没跟着车，或者画到了车前面" % t)
 			if carts[i].node.position.x < carts[i].spec.from or carts[i].node.position.x > carts[i].spec.to: ok(false, "车走出了路")
 	for c in carts:                              # 往左的往左、往右的往右，每秒 5 像素
-		b.place(c, 1.0)
+		b.place(c, c.spec.when[0] + 1.0)
 		var x0: float = c.node.position.x
-		b.place(c, 11.0)
+		b.place(c, c.spec.when[0] + 11.0)
 		ok(c.node.position.x - x0 == (50.0 if c.spec.flip else -50.0), "车 10 秒走了 %s" % (c.node.position.x - x0))
 	for c in folk:                               # 桥上的：从一头走到另一头，脚一直在桥面上
 		var span: float = c.spec.to - c.spec.from
@@ -341,13 +324,14 @@ func _newlook() -> void:
 			var x: float = c.node.position.x
 			var line: float = b._road_y(c.road, x + c.spec.mid)
 			if absf(foot - line) > 1.0 or x < c.spec.from or x > c.spec.to: ok(false, "%s 第 %d 秒离了桥，在 (%d, %d)，桥面 %.1f" % [c.spec.pic.get_file(), t, x, foot, line])
-	# 走近集市：小集市那一层淡到几成，桥上的旗、烟和人就是几成；别的不跟着
-	for x in [4200, 4335, 4460, 4220]:
+	# 跨过原来的切换位置，远处的街和人都留在原处。
+	for x in [4200, 4335, 4460, 4939, 4940, 4220]:
 		b.sync(home + Vector2(x, 181), Vector2(x, 181), 1.0)
 		for c in b.things:
-			var want: float = b.pics[b.spec.layers.find_custom(func(l): return l.name == "沙尘")].self_modulate.a if c.spec.get("fades", false) else 1.0
-			if not is_equal_approx(c.node.self_modulate.a, want): ok(false, "镜头在 %d，%s 露 %.2f，该是 %.2f" % [x, c.spec.pic.get_file(), c.node.self_modulate.a, want])
-		ok(is_equal_approx(b.pics[b.spec.layers.find_custom(func(l): return l.name == "沙尘")].self_modulate.a, {4200: 1.0, 4335: 0.5, 4460: 0.0, 4220: 1.0}[x]), "镜头在 %d，小集市淡得不对" % x)
+			ok(c.node.self_modulate.a == 1.0, "镜头在 %d，%s 被淡掉了" % [x, c.spec.pic.get_file()])
+		for layer in b.pics:
+			if str(layer.name) in ["沙尘", "河谷", "路东"]:
+				ok(layer.visible and layer.self_modulate.a == 1.0, "镜头在 %d，%s 换景了" % [x, layer.name])
 
 	# 新背景一路铺到集市最东头，只有凉沟的沟口那一段看不见它：到那儿整套放掉。再从集市跑回镇子，一路都得在、不缺图
 	main.enter_at("sand_lg_kou/葡萄桥")

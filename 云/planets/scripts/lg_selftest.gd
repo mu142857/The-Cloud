@@ -124,7 +124,7 @@ func _rooms() -> void:
 func _market_sky() -> void:
 	for spot in ["sand_ji_s2/糖铺门口", "sand_ji_s3/鼓楼踏脚"]:
 		await _go(spot)
-		var sky: Sprite2D = a.backdrop.sky.pics["天_东"]
+		var sky: Sprite2D = a.backdrop.sky.pics["天"]
 		var cloud: Sprite2D = a.backdrop.sky.pics["尘河"]
 		var view := Rect2(a.origin, main.VIEW)
 		t.ok(sky.visible and (sky.transform * sky.get_rect()).encloses(view), "%s 天底图露边" % spot)

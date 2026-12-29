@@ -35,6 +35,14 @@ var _t := 0.0
 func build(at: Node2D, spec_: Dictionary, z: int) -> int:
 	area = at
 	spec = spec_
+	if spec.get("own_light", false):
+		# 去掉旧沙墙下的硬切，让河谷从图的实际边缘进入视野。
+		spec = spec_.duplicate(true)
+		for layer in spec.layers:
+			if layer.get("from", 0) == 4940: layer.from = -INF
+			if layer.get("until", 0) == 4940:
+				layer.until = INF
+				layer.erase("fade_x")
 	name = "Backdrop"
 	var home: Vector2 = area.book.home_at
 	boxes = [Rect2(home.x + spec.reach[0] - 4000.0, home.y + spec.reach[2], spec.reach[1] - spec.reach[0] + 4000.0 + FADE + 480.0, spec.reach[3] - spec.reach[2] + 270.0)]
@@ -93,6 +101,7 @@ func _note(l: Dictionary) -> void:
 	var q := {"x": 0.0, "w": float(l.size[0]), "ref": 0.0, "v": float(l.speed[0]), "from": -INF, "until": INF, "sky": l.get("sky", false), "ground": false}
 	if q.sky:
 		var s: Dictionary = SKY.book()["图"][str(l.name)]
+		q["under"] = l.name in ["天_东", "沙墙", "近沙"]
 		q.merge({"ref": float(s["起"]), "v": float(s["速"][0]), "from": float(s.get("从", -INF)), "until": float(s.get("地上到", INF)), "ground": s.has("只在")}, true)
 	else: q.merge({"x": float(l.at[0]), "ref": float(spec.zero[0]), "from": float(l.get("from", -INF)), "until": minf(float(l.get("until", INF)), float(l.fade_x[1]) if l.has("fade_x") else INF), "ground": l.get("ground", false)}, true)
 	for path in [l.pic] + l.get("more", {}).values(): _spans.get_or_add(str(path), []).append(q)
@@ -130,7 +139,7 @@ func wants(views: Array[Rect2], grow: Vector2, dive := 0.0) -> Dictionary:
 
 ## 镜头左边从 from 走到 to，这一处有没有哪一刻在画面里。deep = 暗渠那间：没有「地上到」，「只在地上」的不画
 static func _in(s: Dictionary, from: float, to: float, deep: bool) -> bool:
-	if deep and s.ground: return false
+	if deep and s.ground or not deep and s.get("under", false): return false
 	var a_ := maxf(from, s.from)
 	var b_ := to if deep and s.sky else minf(to, s.until)
 	return a_ <= b_ and s.x - (b_ - s.ref) * s.v < 482.0 and s.x + s.w - (a_ - s.ref) * s.v > -2.0

@@ -1,5 +1,5 @@
 extends RefCounted
-## 砂岩星球的天：镇上是一条尘河，土坑到赶集路起沙，集市是高台。图和数是 sand-far 的（云/art/sand_town/背景/天/说明.md），
+## 砂岩星球的天：镇上到集市共用尘河和高台，换时段才改变日光。图和数是 sand-far 的（云/art/sand_town/背景/天/说明.md），
 ## tools/jing_make.py 收成 data/sky.json。这里只管三件事：每层走到哪、太阳在屏幕上哪儿、影子这会儿浓不浓。
 ## at = 镜头左上角，「槐树下」坐标；暗渠地上用它自己房间的坐标，deep = true。night = 几成傍晚，0～1。
 ## backdrop.gd 拿它摆图，sun.gd 拿它问太阳，小场地（sun_test.gd）也用，所以三边对得上。
@@ -17,7 +17,14 @@ static var _book := {}
 var pics := {}                       # 层名 → Sprite2D
 
 static func book() -> Dictionary:
-	if _book.is_empty(): _book = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+	if _book.is_empty():
+		_book = JSON.parse_string(FileAccess.get_file_as_string(DATA))
+		# 960 像素宽的高台覆盖整条路。同步改变预读和绘制用的速率。
+		var layers: Dictionary = _book["图"]
+		layers["天"].erase("地上到")
+		layers["高台"].erase("从")
+		layers["高台"]["起"] = FROM.x
+		layers["高台"]["速"][0] = 0.036
 	return _book
 
 static func walk(deep: bool) -> Dictionary:
@@ -39,12 +46,13 @@ static func _part(way: Dictionary, x: float) -> Dictionary:
 
 ## 傍晚的太阳在这儿还要多沉几像素，坐到地平线上（sand-far）。底图顶边最多下沉 104 格，天色本身占 54 格
 static func sink(at: Vector2, deep: bool) -> float:
+	if not deep: return 0.0
 	var way := walk(deep)
 	return minf(along(way["傍晚沉"], at.x), 50.0) if way.has("傍晚沉") else 0.0
 
 ## 画着的太阳，圆心在屏幕上哪儿
 static func sun(at: Vector2, deep: bool, night: float) -> Vector2:
-	var s := _part(walk(deep), at.x)
+	var s := _part(walk(deep), at.x if deep else FROM.x)
 	return Vector2(s["日"][0], s["日"][1] + roundf((float(book()["傍晚下移"]) + sink(at, deep) * smoothstep(0.62, 1.0, night)) * night))
 
 ## 光从哪边来（影子、亮边照它）。平时就是太阳；整屏是沙的时候跟着沙里那团大光走，两张天交接时影子就不跳
@@ -55,6 +63,7 @@ static func light(at: Vector2, deep: bool, night: float) -> Vector2:
 
 ## 沙里那团大光有几成
 static func soft(x: float, deep: bool) -> float:
+	if not deep: return 0.0
 	return along(walk(deep)["大光"], x) if walk(deep).has("大光") else 0.0
 
 static func _big(low: float) -> Vector2:
@@ -62,7 +71,7 @@ static func _big(low: float) -> Vector2:
 
 ## 地上的长影子有几成：漫天沙的时候淡掉
 static func shadow(x: float, deep: bool) -> float:
-	return along(walk(deep)["影浓"], x)
+	return along(walk(deep)["影浓"], x) if deep else 1.0
 
 # ---------------------------------------------------------------- 摆图
 func add(n: String, s: Sprite2D) -> void:
@@ -91,7 +100,7 @@ func sync(cam: Vector2, at: Vector2, deep: bool, night: float, low := -1.0, wash
 	for n in pics:
 		var q: Dictionary = book()["图"][n]
 		var s: Sprite2D = pics[n]
-		s.visible = _here(q, at.x, deep)
+		s.visible = _here(q, at.x, deep) if deep else n not in ["天_东", "沙墙", "近沙"]
 		if not s.visible: continue
 		var up: float = q["上"]
 		var down := 0.0
@@ -110,13 +119,9 @@ func sync(cam: Vector2, at: Vector2, deep: bool, night: float, low := -1.0, wash
 		var span := SAND_BAND.y - SAND_BAND.x if n == "近沙" else width
 		var phase := fposmod(float(WIND[n][1]) - roundf(seconds * float(WIND[n][0])), span * 2.0)
 		s.material.set_shader_parameter("cloud_x", phase / width)
-		# 路段决定风沙浓淡，不能拿镜头去推沙纹。换天前后用同一幅画的厚沙盖满屏幕。
 		if n == "尘河": s.self_modulate.a *= 0.78
-		elif n == "近沙": s.self_modulate.a *= smoothstep(4400, 4740, at.x) * (1.0 - smoothstep(5100, 5480, at.x))
 		elif n == "沙墙":
-			var dense := 0.0 if deep else smoothstep(3740, 4440, at.x) * (1.0 - smoothstep(4560, 4920, at.x))
-			s.self_modulate.a *= smoothstep(1320, 3410, at.x) * (1.0 if deep else 1.0 - smoothstep(4620, 4940, at.x))
-			s.material.set_shader_parameter("dense", dense)
+			s.self_modulate.a *= smoothstep(1320, 3410, at.x)
 			var column := int(width - absf(fposmod(sun(at, deep, low).x + phase, 2.0 * width) - width))
 			_glow(s, s.position - cam, way, at, deep, night, low, column)
 
