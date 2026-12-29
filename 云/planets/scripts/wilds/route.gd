@@ -5,6 +5,16 @@ const POST := -25.0
 const TURN := 4.65
 const REST := 8.0
 const LAP := 13.6
+const EYE_CYCLE := 6.45
+const SHUT := 3.15
+const WIND_UP := EYE_CYCLE-0.78
+const EYE_REACH := 103.0  # 摆幅 39 加地面光锥半宽 64
+const SHELL := 1210.0
+const FORK := 1488.0
+const STAIRS := 1782.0
+var crab := SHELL
+var scurrying := false
+
 const DOG := 12.0
 const CROUCH := 1.6
 const LEAP := 2.02
@@ -27,6 +37,8 @@ var reach_lid := 0.0
 
 func reset(index: int) -> void:
 	stage = index
+	crab = FORK if index==2 else SHELL
+	scurrying = false
 	tossed = -1.0
 	chase = -1.0
 	hazards.clear()
@@ -46,10 +58,34 @@ func carrier(t: float) -> Vector2:
 		zero.y+155+sin(t*2)*2-123*(1-smoothstep(0,1.22,t))-146*smoothstep(5.1,7.4,t))
 
 func beam_on(q: Dictionary) -> bool:
-	return q.time >= 0 and fposmod(q.time,6.45)<3.15
+	return q.time >= 0 and fposmod(q.time,EYE_CYCLE)<SHUT
+
+# 只在走得完时才催人出发。把起步、读提示和五帧解除伪装都算进去。
+func room_to_cross(q: Dictionary,p: Vector2,hidden: bool,moving := false) -> bool:
+	if q.time < 0 or beam_on(q): return false
+	var remaining := EYE_CYCLE-fposmod(q.time,EYE_CYCLE)
+	var walk := maxf(0,q.x+EYE_REACH-p.x)/150.0
+	return remaining >= walk+(0.03 if moving else 0.40)+(0.50 if hidden else 0.0)
+
+# 寄居蟹先看灯。桥头和阶梯脚各停一下，等她看得见再往前跑。
+func follow_crab(p: Vector2,dt: float) -> void:
+	scurrying = false
+	if stage < 1: return
+	var x := p.x-zero.x
+	var goal := crab
+	if crab < FORK and (hazards[2].time>=SHUT or stage>=2):
+		goal = FORK
+	elif crab >= FORK and crab < STAIRS and (crab>FORK or x>=1378):
+		goal = STAIRS
+	elif crab >= STAIRS and (crab>STAIRS or (x>1680 and covered(p))):
+		goal = 2280.0
+	if goal <= crab: return
+	var slope := (below(zero.x+crab+2)-below(zero.x+crab-2))*0.25
+	crab = move_toward(crab,goal,dt*197.0/sqrt(1+slope*slope))
+	scurrying = true
 
 func gaze(q: Dictionary) -> float:
-	return sin(fposmod(q.time,6.45)*1.62-1.1)
+	return sin(fposmod(q.time,EYE_CYCLE)*1.62-1.1)
 
 func scan(q: Dictionary) -> float:
 	return q.x+gaze(q)*39

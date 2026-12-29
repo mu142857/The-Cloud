@@ -14,7 +14,6 @@ const RADIO := {
 	"tracks":["犬队　有新脚印。她刚才在跑。","K9  ·  Fresh prints. She was running.","Brigade  ·  Traces fraîches. Elle courait."],
 	"nothing":["犬队　只闻到车马店的炊烟。","K9  ·  All we smell is cooking smoke.","Brigade  ·  Rien que la fumée des fourneaux."],
 	"eye":["母星　接西桥的监视眼。","Home  ·  Patch in the bridge camera.","Base  ·  Branchez la caméra du pont."],
-	"blank":["西桥　眼睛每次闭上，她就往前一截。","Bridge  ·  She moves every time it blinks.","Pont  ·  Elle avance à chaque clignement."],
 	"ship":["母舰　封住桥面。三艇，依次离舰。","Carrier  ·  Seal the bridge. Launch all three.","Nef  ·  Bloquez le pont. Lancez les trois."],
 	"below":["三号　桥下有动静。","Three  ·  Movement under the bridge.","Trois  ·  Ça bouge sous le pont."],
 	"water":["二号　水声。灯照不进去。","Two  ·  Water. The lights cannot reach.","Deux  ·  De l’eau. Les feux ne passent pas."],
@@ -33,10 +32,9 @@ const RADIO := {
 	"sniff":["别动，它在闻你","Hold still. It is sniffing.","Ne bouge pas. Il renifle."],
 	"deck":["已上桥　马上按 X 变身","On deck. Hide now with X","Sur le pont. X pour te cacher"],
 	"cross":["三艇已过　按 X 还原，向右走","All clear. X then move right","Voie libre. X puis à droite"],
-	"low":["沿沟底往右走","Follow the ditch to the right","Suis le fossé vers la droite"],
-	"bridge":["桥头按住 ↓ ＋ →　走桥下","↓ Under the bridge or X to hide","↓ Sous le pont ou X pour te cacher"],
+	"bridge":["↓ ＋ →　走桥下　　 X　躲","↓ ＋ →  Under the bridge    X  Hide","↓ ＋ →  Sous le pont    X  Se cacher"],
 	"third":["保持变身，等第三道光过去","Wait for the third beam","Attends le troisième faisceau"],
-	"up":["顺台阶上去，陶瓦镇就在右边","Up the steps. Town is on the right.","Monte les marches. Le village est à droite."],
+	"up":["↑ ＋ →　上台阶","↑ ＋ →  Up the steps","↑ ＋ →  Monter les marches"],
 	"caught":["被发现了","Spotted","Repérée"],
 	"saved":["已保存","Saved","Sauvegardé"],
 	"error":["未能保存进度","Could not save","Échec de la sauvegarde"]
@@ -160,13 +158,18 @@ func _town() -> void:
 
 func _cam_target() -> Vector2:
 	var base := super._cam_target()
-	if route.stage != 2 or route.hazards.is_empty(): return base
+	if route.hazards.is_empty(): return base
+	var x := player.position.x-route.zero.x
+	# 把桥底的斜路提前带入画面。走下坡后跟着她，留在桥面才抬头看母舰。
+	var peek := 43.0*smoothstep(1230,1390,x)*(1.0-smoothstep(1500,1600,x))
+	if route.stage == 1: return base+Vector2(0,peek)
+	if route.stage != 2: return base
 	# 露出三扇舱门，脚边的岔路仍留在画面里。进沟后交还原镜头。
 	var t: float = route.hazards[3].time
 	var lift := smoothstep(0.0,1.35,t)*(1.0-smoothstep(4.9,6.9,t))
 	lift *= 1.0-smoothstep(405,473,player.position.y-route.zero.y)
 	lift *= 1.0-smoothstep(1460,1610,player.position.x-route.zero.x)
-	return base+Vector2(110,-36)*lift
+	return base+Vector2(110,-20)*lift+Vector2(0,peek*(1.0-lift))
 
 func _update_prompt() -> void:
 	prompt.hide()
@@ -197,7 +200,7 @@ func _radio(dt: float) -> void:
 	if speaking=="": _quiet += dt
 	if _quiet>7.0 and not finished:
 		_quiet = 0
-		for key in [["jar","repeat"],["nothing","blank","repeat"],["miss","again","repeat"]][route.stage]:
+		for key in [["jar","repeat"],["nothing","repeat"],["miss","again","repeat"]][route.stage]:
 			if not _said.has(key):
 				_say(key)
 				break
@@ -261,6 +264,7 @@ func _advance(q: Dictionary,p: Vector2,dt: float,hidden: bool) -> void:
 				if route.stage!=1: return
 			"e":
 				if x<1000 or route.stage!=1: return
+				if x<1120 and not route.dog_gone(route.hazards[1],p): return
 			"c":
 				if route.stage!=2: return
 		_start(q)
@@ -319,9 +323,12 @@ func _advance(q: Dictionary,p: Vector2,dt: float,hidden: bool) -> void:
 		"e":
 			if route.stage!=1: return
 			q.time += dt
-			if fposmod(old,6.45)<5.7 and fposmod(q.time,6.45)>=5.7:
+			var before := fposmod(old,ROUTE.EYE_CYCLE)
+			var phase := fposmod(q.time,ROUTE.EYE_CYCLE)
+			if before<ROUTE.SHUT and phase>=ROUTE.SHUT:
+				sound("ear_down",-13.0,1.35)
+			if before<ROUTE.WIND_UP and phase>=ROUTE.WIND_UP:
 				sound("ear_high",-12.0)
-				_say("blank")
 		"c":
 			q.time += dt
 			for i in 3:
@@ -361,6 +368,10 @@ func _search(dt: float) -> void:
 		for lamp in route.patrol(q):
 			if lamp[4]: noise = maxf(noise,1-smoothstep(50,485,absf(p.x-lamp[1])))
 		if q.kind=="c": noise = maxf(noise,0.74*(1-smoothstep(5,8,q.time)))
+	var last := route.crab
+	route.follow_crab(p,dt)
+	if floori(route.crab/32)!=floori(last/32) and absf(x-route.crab)<235 and absf(route.below(route.zero.x+route.crab)-p.y)<95:
+		sound("step_沙"+str(floori(route.crab/32)%3),-21.0,1.75)
 	_hum.volume_db = lerpf(-54,-10,noise)
 	_hum.pitch_scale = 0.74+noise*0.34
 	if route.stage==0:
@@ -374,14 +385,19 @@ func _search(dt: float) -> void:
 		if not route.dog_gone(dog,p) and x<1170:
 			tip = ("sniff" if route.sniffing(dog) else "wait") if hidden else "duck"
 		elif x<1130: tip = "out" if hidden else ""
-		elif x>=1290 and not hidden and (x>=1428 or not route.beam_on(eye)): tip = "bridge"
-		elif x<1410:
-			tip = "close" if route.beam_on(eye) or fposmod(eye.time,6.45)>5.45 else ("out" if hidden else "pass")
-		elif hidden: tip = "out"
+		elif p.x >= eye.x+ROUTE.EYE_REACH: tip = "out" if hidden else "bridge"
+		elif route.room_to_cross(eye,p,hidden,player.velocity.x>=149 and p.x>eye.x-ROUTE.EYE_REACH):
+			tip = "out" if hidden else ("bridge" if x>=1340 else "pass")
+		elif p.x <= eye.x-ROUTE.EYE_REACH or hidden:
+			tip = "close" if route.beam_on(eye) else ""
+		elif not watched:
+			# 已经在扫区内，停在原地不安全。
+			tip = "hide"
 	else:
 		var carrier := route.hazards[3]
 		var clear: bool = route.bridge_clear(carrier,p) and carrier.time<ROUTE.PASS-1.5
-		if route.covered(p): tip = "low" if x<1780 else "up"
+		if route.covered(p):
+			if x>=1780: tip = "up"
 		elif hidden: tip = "cross" if clear else "third"
 		elif clear: tip = "pass"
 		elif x<=1480 or (x<1520 and p.y>route.floor_at(p.x)+2): tip = "bridge"

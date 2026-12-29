@@ -96,15 +96,31 @@ func _test() -> void:
 	for i in 200:
 		await frames(1,{"right":true})
 		if p.position.x-r.zero.x>1155: break
+	var eye: Dictionary = r.hazards[2]
+	expect(r.crab==r.SHELL and r.beam_on(eye) and game.tip=="close","crab waits outside the sweep")
 	for i in 200:
 		await frames(1)
-		if not r.beam_on(r.hazards[2]): break
+		if not r.beam_on(eye): break
+	expect(r.crab>r.SHELL and game.tip=="pass","crab leads on first blink")
+	var late := eye.duplicate()
+	late.time = 5.2
+	expect(not r.room_to_cross(late,p.feet(),false) and r.room_to_cross(late,r.zero+Vector2(1380,402),false),"late blink depends on distance")
+	late.time = 4.0
+	expect(r.room_to_cross(late,p.feet(),false) and not r.room_to_cross(late,p.feet(),true),"allow time to unfold")
+	# 有意错过一轮。让路口的小蟹等我们，等下次闭眼才出发。
+	await frames(140)
+	expect(r.crab==r.FORK and not r.beam_on(eye) and game.tip=="","no late go-ahead")
+	for i in 285:
+		await frames(1)
+		if game.tip=="pass": break
+	expect(r.crab==r.FORK and eye.time>r.EYE_CYCLE and game.tip=="pass","next blink does not teleport crab")
 	for i in 150:
 		await frames(1,{"right":true})
 		if r.stage==2: break
 	print("WEST crossing ",p.position-r.zero," stage ",r.stage)
 	expect(r.stage==2 and game.SAVE.read(path).get("post")==2,"walk through closed eye")
 	expect(game.tip=="bridge","fork prompt before checkpoint")
+	expect(r.crab>r.FORK and r.below(r.zero.x+r.crab)-game.area.origin.y<265,"see the crab head downhill before choosing")
 	await frames(96,{"right":true,"down":true})
 	print("WEST under ",p.position-r.zero)
 	expect(r.covered(p.feet()) and game.death==0,"walk under bridge")
@@ -112,6 +128,7 @@ func _test() -> void:
 		await frames(1,{"right":true})
 		if game.tip=="up": break
 	expect(game.tip=="up" and p.position.x<r.zero.x+1840,"exit cue before fork")
+	expect(r.crab>=1840 and r.crab<1955 and r.below(r.zero.x+r.crab)<p.position.y,"crab shows exit stair")
 	for i in 140:
 		await frames(1,{"up":true,"right":true})
 		if game.finished: break
