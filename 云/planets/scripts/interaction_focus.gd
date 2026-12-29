@@ -110,7 +110,7 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 		if source == area.gou or source in area.unders:
 			command = "down" if source != area.gou and source.riding() else "up"
 			if command == "up" and (p.axis() != 0 or not area.ladder_at(p.position, -1).is_empty()): continue
-		_bell_cue = source.name == &"老瘪的铃"
+		_bell_cue = source.name in [&"老瘪的铃", &"缸婆的铃"]
 		if source.has_method("focus_rect"): box = source.focus_rect()
 		return "   ".join(lines)
 	if bridge != "": return m.word(bridge)

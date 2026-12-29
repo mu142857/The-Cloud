@@ -4,8 +4,11 @@ extends Node2D
 ## 没有铃的时候，她数两遍，拿陶片敲一下缸，闷的，愣一下，又从头数：看得出她想要个响。
 ## 包里有铃、从她身前走过：铃在包里叮一声（塞了布的不响，她看得见），她停下手，从裂缝里把手伸出来摊着，手指勾两下；走开就缩回去。摊着的时候按 E 就给她。
 ## 老瘪要是坐在她旁边（换地方的日子，晌午），铃一响，触角弹开竖着听两秒。
-## 图全是现成的：接铃用 reach，摇铃是举着陶片的两格来回放，铃是包里那张小图。main.gd 的 load_area() 里建。
+## 图全是现成的：接铃用 reach，摇铃是举着陶片的两格来回放，递的就是从棚里摘下的那只。main.gd 的 load_area() 里建。
 
+const CLEAR_BELL := preload("res://planets/art/newlook/junk/铜铃.png")
+const STUFFED_BELL := preload("res://planets/art/newlook/junk/铜铃_塞布.png")
+const SPACE := 64.0
 const HER := "sand_counter"
 const JUNKMAN := "sand_junkman"
 const WHAT := "copper_bell"
@@ -49,6 +52,8 @@ var _tap: float = -1.0                    # 敲缸敲了几秒
 var _mute: bool = false                   # 递过去的是塞了布的那只
 var _held_out: bool = false               # 递的时候她手已经摊着
 var _busy_hand: bool = false              # 接铃的手还没收回去
+var _contact := false                     # 提前离开就松手，不让陶片追着人跑
+var _from := Vector2.ZERO                 # 离手时的位置
 var _rounds: int = 0                      # 没有铃的时候数了几遍
 
 func _ready() -> void:
@@ -106,13 +111,14 @@ func _passing() -> bool:
 func near() -> bool:
 	if not _offers(): return false
 	var p: CharacterBody2D = main.player
-	if main.busy or p.state != "ground" or p.locked or p.frozen or p.carried or p.stun > 0.0 or p.look.disguised(): return false
+	if main.busy or p.state != "ground" or p.locked or p.frozen or p.carried or p.hands or p.brim or p.stun > 0.0 or p.look.disguised(): return false
 	var d: Vector2 = p.feet() - her.position
 	if absf(d.y) > 16.0 or d.x * her.facing < FRONT[0] or d.x * her.facing > FRONT[1] or not _same_room(): return false
 	return main.gate_now().is_empty() and area.door_near(p.position).is_empty()
 
 func focus_rect() -> Rect2:
-	return Rect2(her.position - Vector2(20, 58), Vector2(40, 58))
+	var body := Rect2(her.position - Vector2(20, 58), Vector2(40, 58))
+	return body.expand(her.position + Vector2((PALM.x + 4) * her.facing, PALM.y))
 
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("hint_bell_give")]) if near() else PackedStringArray()
@@ -136,7 +142,9 @@ func _hand_it() -> void:
 	else:
 		her._jolt = []
 		her.lead("reach", her.facing)
-	if absf(her.position.x - main.player.position.x) > 4.0: main.player.facing = 1 if her.position.x > main.player.position.x else -1
+	_contact = true
+	_from = _on_her(Vector2(43, -18))
+	main.player.facing = -her.facing
 
 func _physics_process(dt: float) -> void:
 	_look_in -= dt
@@ -154,11 +162,16 @@ func _physics_process(dt: float) -> void:
 	if not is_instance_valid(her): return queue_redraw()
 	if _give >= 0.0: _pass(dt)
 	if _speak >= 0.0:
+		if _contact:
+			var p: CharacterBody2D = main.player
+			if p.state == "ground" and absf(p.velocity.x) < 2.0 and p.facing == -her.facing and not main.busy and p.look.has_method("stand_aside"):
+				p.look.stand_aside(her.position.x + SPACE * her.facing)
+			else: _contact = false
 		_speak -= dt
 		if _speak < 0.0 and is_instance_valid(law.pickings): law.pickings.say(her, main.word("gang_bell"))
 	var now: int = her.step
 	if main.flag(FLAG) and _give < 0.0 and _step == her.ACT and now == her.IDLE and str(her.spec.get("act", "")) == "count" and her.led.is_empty(): _shake()      # 数完一遍
-	elif not main.flag(FLAG) and _give < 0.0 and _palm < 0.0 and _step == her.ACT and now == her.IDLE and str(her.spec.get("act", "")) == "count" and her.led.is_empty():
+	elif not main.flag(FLAG) and _give < 0.0 and _palm <= -1.0 and _step == her.ACT and now == her.IDLE and str(her.spec.get("act", "")) == "count" and her.led.is_empty():
 		_rounds += 1
 		if _rounds % 2 == 0:
 			_tap = 0.0
@@ -188,9 +201,21 @@ func _flying() -> bool:
 	return _paid > 0 and _give >= PAY and _give < PAY + 0.12 * (_paid - 1) + FLY
 
 func _pass(dt: float) -> void:
+	var p: CharacterBody2D = main.player
+	if _contact:
+		if p.state != "ground" or absf(p.velocity.x) > 2.0 or p.facing != -her.facing or p.brim or main.busy or not _same_room():
+			_contact = false
+			if _give < TAKE[0]:
+				_give = TAKE[0]
+				_held_out = true
+		elif p.look.has_method("carrying"):
+			p.look.stand_aside(her.position.x + SPACE * her.facing)
+			var u := _give - TAKE[0] + 0.2
+			if u < 0.0: p.look.carrying("hold")
+			elif u < 0.5: p.look.carrying("give", u)
+			elif u < 0.7: p.look.carrying("take", u - 0.5)
+			elif _give >= PAY - 0.2: p.look.carrying("take", maxf(0.0, _give - PAY - FLY))
 	_giving(dt)
-	var u: float = _give - TAKE[0] + 0.2                       # 她伸手递：铃离手前 0.2 秒伸出去，再收回来。手里端着面就不管
-	if u >= 0.0 and u < 0.7 and not main.player.brim and main.player.look.has_method("carrying"): main.player.look.carrying("give" if u < 0.5 else "take", u if u < 0.5 else u - 0.5)
 
 func _sway(dt: float) -> void:
 	_swing.y += (-324.0 * _swing.x - 5.0 * _swing.y) * dt         # 小铃，一秒来回三下
@@ -200,7 +225,7 @@ func _sway(dt: float) -> void:
 func _hand_out(dt: float) -> void:
 	if _give >= 0.0: return
 	if _passing() and _back < 0.0:
-		if _palm < 0.0:
+		if _palm <= -1.0:                                      # -STOP 到 0 是她听见后愣神的时间，只响一次
 			_palm = -STOP
 			_tap = -1.0
 			if not _muffled(): _chime()
@@ -220,6 +245,10 @@ func _hand_out(dt: float) -> void:
 	if _palm <= -1.0: return
 	_palm += dt
 	if _palm < 0.0: return
+	# 她的指尖离缸三十一格，留点空让勾手的动作看得见。只让站定、面对她的主角侧身。
+	var p: CharacterBody2D = main.player
+	if p.facing == -her.facing and absf(p.velocity.x) < 2.0 and p.look.has_method("stand_aside") and near():
+		p.look.stand_aside(her.position.x + SPACE * her.facing)
 	var i: int = int(_palm * 10.0)
 	her.startle([[OUT[i] if i < OUT.size() else CURL[(i - OUT.size()) % CURL.size()], 99]], 0.0)
 
@@ -273,7 +302,7 @@ func _giving(dt: float) -> void:
 		her.look.play("reach", her.facing, 0.0)
 		her.look._i = 6
 	if was < TAKE[1] and _give >= TAKE[1]: law.sfx("pat" if _mute else "clay_bell")          # 塞着布的落在手心是闷的，收进缸里她才把布抽掉
-	for i in _paid: if was < PAY + 0.12 * i and _give >= PAY + 0.12 * i: law.sfx("pickup" if i == _paid - 1 else "pat")
+	for i in _paid: if _contact and was < PAY + 0.12 * i and _give >= PAY + 0.12 * i: law.sfx("pickup" if i == _paid - 1 else "pat")
 	if _busy_hand and _give >= 2.0 and not _hushed():          # 飞碟在头顶就先别缩手，等它走了再缩
 		_busy_hand = false
 		her.led = {}
@@ -294,17 +323,27 @@ func _draw() -> void:
 	if not is_instance_valid(her): return
 	if _ring >= 0.0 and HAND.has(int(her.look.frame)): _bell(_on_her(HAND[int(her.look.frame)]), _swing.x)
 	if _give < 0.0: return
-	var chest: Vector2 = main.player.feet() - position + Vector2(29.0 * main.player.facing, -18)      # 她伸出去的手
-	if _give >= TAKE[0] and _give < TAKE[1]: law._put_icon(self, WHAT, _arc(chest, _on_her(PALM), (_give - TAKE[0]) / FLY))
-	elif _give >= TAKE[1] and _give < TAKE[2]: law._put_icon(self, WHAT, _on_her(PALM))
+	if _contact and (_give < TAKE[0] or _give >= PAY):
+		var at: Vector2 = main.player.look.bowl_at() if main.player.look.has_method("bowl_at") else Vector2.INF
+		if at.is_finite(): _from = to_local(at)
+	if _give < TAKE[0]:
+		if _contact: _offer(_from)
+	elif _give < TAKE[1]: _offer(_arc(_from, _on_her(PALM), (_give - TAKE[0]) / FLY))
+	elif _give < TAKE[2]:
+		var tuck := smoothstep(TAKE[2] - 0.3, TAKE[2], _give)
+		_offer(_on_her(PALM.lerp(CRACK, tuck)), 1.0 - smoothstep(0.7, 1.0, tuck))
+	if not _contact: return
 	for i in _paid:
 		var u: float = (_give - PAY - 0.12 * i) / FLY
-		if u > 0.0 and u < 1.0: law._put_icon(self, "shard", _arc(_on_her(CRACK), chest, u), 1.0 - smoothstep(0.85, 1.0, u))
+		if u > 0.0 and u < 1.0: law._put_icon(self, "shard", _arc(_on_her(CRACK), _from, u), 1.0 - smoothstep(0.85, 1.0, u))
+
+func _offer(foot: Vector2, alpha := 1.0) -> void:
+	var pic: Texture2D = STUFFED_BELL if _mute else CLEAR_BELL
+	draw_texture(pic, foot.round() - Vector2(floorf(pic.get_width() * 0.5), pic.get_height()), Color(1, 1, 1, alpha))
 
 ## 一行一行错开着画，歪了也不糊
 func _bell(top: Vector2, a: float) -> void:
-	var t: Texture2D = law.icon(WHAT)
-	if t == null: return
+	var t: Texture2D = CLEAR_BELL
 	var w: int = t.get_width()
 	for y in t.get_height():
 		draw_texture_rect_region(t, Rect2(roundf(top.x + sin(a) * y) - floorf(w / 2.0), roundf(top.y) + y, w, 1), Rect2(0, y, w, 1))

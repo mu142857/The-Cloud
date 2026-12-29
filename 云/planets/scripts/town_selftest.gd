@@ -88,6 +88,7 @@ func run() -> void:
 	if "nest" in only: await _nest()
 	if "pond" in only: await _pond()
 	if "bell" in only: await _old_bell()
+	if "chime" in only or "chimego" in only: await _chime("chimego" in only)
 	if "bar" in only: await _cistern()
 	if "ford" in only: await _ford()
 	if "tub" in only: await _tub_input()
@@ -2071,3 +2072,67 @@ func _old_bell() -> void:
 	await _press_once("down", 68)
 	await _press_once("interact", 68)
 	ok(bell._stuffed and bell.near() and bell.done == 0, "回来没换上塞布的铃")
+
+## --towntest=chime 或 chimego，配 --newlook --locks。带铃和罐子经过缸婆，先走开再回来。
+func _chime(go: bool) -> void:
+	if main.save_to != "" or not main.newlook or not main.area.has_node("缸婆的铃"):
+		ok(false, "交铃自测要隔离存档、--newlook 和 --locks")
+		return
+	main.enter_at("拉坯铺门口")
+	main.set_part("noon")
+	var b: Node2D = main.area.get_node("缸婆的铃")
+	var jar: Node2D = main.area.get_node("给缸婆的罐子")
+	var eco: RefCounted = main.people.law.eco
+	ok(eco.steal("laobie", b.WHAT).ok and not main.flag("ear_gone"), "要带着铃、大耳朵还没走")
+	eco.find("jar")
+	var money: int = eco.count("shard")
+	var jars: int = eco.count("jar")
+	main.snap_cam()
+	await f(30)
+	if not is_instance_valid(b.her):
+		ok(false, "晌午找不到缸婆")
+		return
+	p.sim = {"left": true}
+	await until(func(): return p.feet().x - b.her.position.x < 50, 5.0)
+	p.sim = {}
+	await f(25)
+	ok(not b.near() and b._palm == -1.0 and eco.count(b.WHAT) == 1, "大耳朵还在就收铃")
+	main.open_up("ear_gone")
+	if go: main.open_up("bell_stuffed")
+	await f(8)
+	ok(b._palm > -b.STOP and b._palm < 0.0 and b._muffled() == go, "过门时反复从头叮，或塞布状态不对")
+	await f(66)
+	ok(b.near() and not jar.near() and b._palm > 0.6 and b.her.look.frame in b.CURL, "没有伸手招呼，或罐子抢了铃")
+	p.sim = {"right": true}
+	await f(29)
+	p.sim = {}
+	await f(36)
+	ok(b._palm == -1.0 and b._back < 0.0 and eco.count(b.WHAT) == 1, "经过不递也被收走，或没收手")
+	p.sim = {"left": true}
+	await until(func(): return b.near(), 2.0)
+	p.sim = {}
+	if go:
+		await f(9)
+		await _press_once()
+		p.sim = {"right": true}
+		await f(12)
+		ok(not b._contact and b._give >= b.TAKE[0] and b._mute, "提前离开铃或手在追人")
+	else:
+		await f(68)
+		var tip: Vector2 = b.her.position + Vector2(b.PALM.x * b.her.facing, b.PALM.y)
+		var point: Vector2 = tip - main.area.origin
+		ok(main.focus._hit(point).get("cmd", "") == "interact", "点不到缸婆手心")
+		p.sim_on = false
+		_vat_click(point, true)
+		_vat_click(point, false)
+		await f(8)
+		p.sim_on = true
+		ok(b._contact and b._held_out and b._give > 0.3, "已经伸手还要缩回去重来")
+	ok(main.flag(b.FLAG) and eco.count(b.WHAT) == 0 and eco.count("shard") == money + 4 and eco.count("jar") == jars, "交铃没有只结一笔，或顺手把罐子也卖了")
+	ok(not jar.near() and not main.busy, "交铃时又弹出了交易")
+	await f(90)
+	p.sim = {}
+	ok(b._contact != go and b._give >= b.PAY, "离开还在接钱，或原地接钱没伸手")
+	ok(await until(func(): return b._ring >= 0.0, 2.0), "收完铃没有摇给人听")
+	await f(88)
+	ok(b._give < 0.0 and not b.near() and eco.count("shard") == money + 4 and eco.count("jar") == jars, "收尾重复结算")
