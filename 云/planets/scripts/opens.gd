@@ -11,7 +11,7 @@ extends Node2D
 ##   dx 站在那个点往右几格的地方按。of 同一处旁边另外能按的地方，不会打通：try 放主卷里的哪一段（搬一块坯，又滑回去）；take 拿走旁边的哪一件（抽错的木头，抽出来就一直躺着）。
 ##   wait "roar" 要等大喝水的吼（law.roaring()）才放得下来，没等到就放 early 那一段。near 站到对的那根跟前，旁边哪一件自己动起来（土簌簌掉）。light 打通以后太阳光里哪一个开关亮（sun.gd）。unlock 打通以后交给 hang.gd 的是哪一架（踩上去会动/<区>/件.json 的 locked）。
 ##   data/locks/ 里另外两样：side 旁边自己动的小件 {名字: {layer, frames, in 还在 / out 正在倒 / gone 倒完, start 主卷打通时第几秒跟着倒（有 flow / flowed 的放这两段：让土冲下去）, near 站在跟前才放, behind 压在主卷底下}}；tie 拴在绳梯上的那根绳，打通以后跟着梯子晃（写法看最下面的 Tie）；cues 除了 go，别的几段的声音（shut 的只有人在堵着的那头听得见）。
-##   tie 按住打结（老吊桥西头），{post 绳子从桩上哪儿拿（镇坐标）, sec 按住几秒, open 哪条路早就通了就不用打}。粗绳太高够不着，把桩上那截绳甩上去套住、拽紧（Toss）。松手、挨了照、滑子在外头都打不上；打好了记自己的 flag，绳子以后一直拴着。
+##   tie 按住打结（老吊桥西头），{post 绳子从桩上哪儿拿（镇坐标）, sec 按住几秒, open 哪条路早就通了就不用打}。先甩上去套住、拽回滑子，再勒紧（Toss）。打好了记自己的 flag，绳子以后一直拴着。
 ##   need 先得有哪个 flag 才肯：没有就放 refuse 那一段，refuse = {seq, who 说话的人头在哪（镇坐标，脚底）, say 哪个词, at 第几秒喊, look 第几秒镜头去看绳上那只滑子, till 看到第几秒}。say 肯了以后说哪个词 [第几秒, 词]。
 ##   call（带 of）从对面叫他放：站在另一头也能打通，放的是主卷的 go，自己没有图。after 先得有哪个 flag 才轮到它；say [第几秒, 哪个词, 声音从哪儿来]（镇坐标，人在画面外头，话贴着那边）。
 ## 写了 run 的不放这里的图，交给凉沟（lianggou.gd 的 run）：摇绞盘开水闸、松开菜筐的刹车。放完它自己记 flag。
@@ -67,7 +67,7 @@ func build(a: Node2D) -> void:
 ## 带 by 的（大秤、水窖后门塞进来的）问它自己，返回的是要显示哪个词
 func why_not(a: Dictionary, at: Vector2) -> String:
 	if a.has("by"): return a.by.why_not(a)
-	if a.spec.has("tie"): return "" if _on_rope() == null or _may_tie() else "knot_wait"
+	if a.spec.has("tie"): return ""
 	return "side" if at.distance_to(a.other) < at.distance_to(a.pos) else ""
 
 ## 镜头往动静那边挪几成：x y = 看哪里，z = 几成。main.gd 的 _cam_target 每帧来问
@@ -106,14 +106,15 @@ func _on_rope() -> Node2D:
 	var law: Node = main.people.law
 	return law.slider_top if is_instance_valid(law.slider_top) else null
 
-## 剩下那几秒够不够：绳子搭着的，已经打过的不算
+## 滑子退回洞里，才可以收紧活套
 func _may_tie() -> bool:
 	var s: Node2D = _on_rope()
-	return s != null and s.can_tie(float(s.rule.knot.sec) - _left)
+	return s != null and s.can_tie(float(s.rule.knot.sec) - float(_tying.get("t", _left)))
 
 func _tie(a: Dictionary) -> bool:
-	if not _may_tie() or not _tying.is_empty(): return false
-	_tying = {"a": a, "t": _left}
+	var s: Node2D = _on_rope()
+	if s == null or s.tied or s.state != 0 or not _tying.is_empty(): return false
+	_tying = {"a": a, "t": _left, "pull": 0.0}
 	_left = 0.0
 	main.player.frozen = true
 	main.player.velocity = Vector2.ZERO
@@ -124,7 +125,7 @@ func _tie(a: Dictionary) -> bool:
 func _hook() -> Vector2:
 	var s: Node2D = _on_rope()
 	var x: float = float(s.rule.knot.turn) + 34.0
-	return s.base + Vector2(x, s.rope_top(x) + 2.0)
+	return s.base + s.knot_at(x)
 
 func _untie() -> void:
 	if _tying.is_empty(): return
@@ -147,11 +148,18 @@ func _tie_on(dt: float) -> void:
 		return
 	var was: float = _tying.t
 	_tying.t += dt
-	p.look.tossing(_tying.t, float(q.sec))       # 每个物理帧叫一次，不叫她自己收回来
+	# 来早了也能拉，不用空等整趟巡逻。灯还在桥上就反复收绳，等轮子过了套才打死结。
+	var pose: float = _tying.t
+	if _tying.t >= 0.95 and not _may_tie():
+		_on_rope().tug_home()
+		_tying.t = 0.95
+		_tying.pull += dt
+		pose = 0.95 + 0.19 * sin(float(_tying.pull) * 6.0)
+	p.look.tossing(pose, float(q.sec))
 	for c: Array in [[Toss.FLY[0], "rope_throw"], [0.95, "wood_knock"], [1.4, "wood_knock"]]: if was < float(c[0]) and _tying.t >= float(c[0]): main.people.law.sfx(c[1])      # 甩出去；两下拽到底
 	_toss.hand = p.look.toss_tip()
 	_toss.knot = _hook()
-	_toss.t = _tying.t
+	_toss.t = pose
 	if float(_tying.t) < float(q.sec): return
 	var flag: String = _tying.a.flag
 	_untie()
@@ -337,14 +345,12 @@ func _process(dt: float) -> void:
 		if a.spec.has("tie"):
 			a["used"] = main.flag(str(a.spec.tie.open)) or _on_rope() == null
 			var tied: bool = _on_rope() != null and _on_rope().tied
-			if _left > 0.0:                      # 搭着没人拽：滑子要出洞了、她走开了、被提走了、结打好了，就掉下来
-				if tied or not _may_tie() or main.player.carried or main.player.position.distance_to(a.pos) > 60.0:
-					_left = 0.0
-					_toss.t = -1.0
-				elif _tying.is_empty() and _toss.knot != _hook():
-					_toss.knot = _hook()
-					_toss.queue_redraw()
-			if tied: _toss.knot = _hook()
+			if _left > 0.0 and (tied or _on_rope() == null or main.player.carried or main.player.position.distance_to(a.pos) > 60.0):
+				_left = 0.0
+				_toss.t = -1.0
+			if (tied or _left > 0.0) and _toss.knot != _hook():
+				_toss.knot = _hook()
+				_toss.queue_redraw()
 			if tied != _toss.done or _toss.t != _toss.drawn: _toss.queue_redraw()
 			_toss.done = tied
 		if a.reel:

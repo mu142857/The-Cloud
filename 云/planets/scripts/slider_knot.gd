@@ -60,7 +60,7 @@ func _draw() -> void:
 		if is_inf(x) or absf(x - cam.x - 240.0) > 270.0: continue
 		var i: int = 0 if _hit[side] < 0.0 else int(_hit[side] / 0.1)
 		var col: int = [0, 1, 2, 2, 0, 2][mini(i, 5)] if _hit[side] >= 0.0 else 0
-		var mid: Vector2 = Vector2(roundf(x), slider.rope_top(x) + 2.0 + roundf(slider.press(x)))
+		var mid: Vector2 = slider.knot_at(x)
 		draw_set_transform(mid, 0.0, Vector2(1.0 if side == 1 else -1.0, 1.0))
 		draw_texture_rect_region(_tex, Rect2(-HEART, size), Rect2(Vector2(col * size.x, 0.0), size))
 		draw_set_transform(Vector2.ZERO)

@@ -89,6 +89,7 @@ func run() -> void:
 	if "pond" in only: await _pond()
 	if "bell" in only: await _old_bell()
 	if "goose" in only: await _goose()
+	if "toprope" in only: await _top_rope()
 	if "lidwest" in only or "lideast" in only: await _kiln_lid("lidwest" in only)
 	if "chime" in only or "chimego" in only: await _chime("chimego" in only)
 	if "bar" in only: await _cistern()
@@ -2303,3 +2304,52 @@ func _kiln_lid(west: bool) -> void:
 	await _press_once()
 	await f(125)
 	ok(p.feet().distance_to(near_door) < 12 and wall.t > 4 and not main.gate_now().is_empty(), "回不去或重复炸墙")
+
+# --towntest=toprope --newlook --locks --planet=sand。趁灯还在桥上先拽一下，松手，再接住。
+func _top_rope() -> void:
+	var law: Node = main.people.law
+	if main.save_to != "" or not main.newlook or is_instance_valid(law.slider_top) or main.flag("top_knot"):
+		ok(false, "吊桥用未通路的隔离档，只放回上面一只滑子")
+		return
+	var a: Node2D = main.area
+	var s: Node2D = law._slide(a, "top")
+	law.slider_top = s
+	main.enter_at("sand_lg_kou/西沟口")
+	main.snap_cam()
+	p.sim = {"right": true}
+	await f(12)
+	p.sim = {}
+	await f(12)
+	var x: Dictionary = main._act_here()
+	ok(x.get("flag") == "top_knot" and not s.can_tie(), "西沟口走不到绳桩或滑子没在外面")
+	if x.is_empty(): return
+	var loop: Vector2 = a.opens._hook() - a.origin
+	ok(main.focus._hit(loop).get("cmd") == "action", "够不着粗绳上的活套")
+	p.sim = {"interact": true}
+	main.use_action(x)
+	await f(66)
+	ok(p.frozen and s._recoil != 0 and not main.flag("top_knot"), "第一把没拽动灯或直接打死结了")
+	p.sim = {}
+	await f(5)
+	ok(not p.frozen and a.opens._left > 0 and not main.flag("top_knot"), "松手没放开人或活套掉了")
+	ok(await until(func(): return s.can_tie(), 1.8), "松手以后滑子没有退回去")
+	# 刻意错过五秒。灯再出来时，也能接着上一次收紧。
+	await f(350)
+	ok(not s.can_tie() and a.opens._left > 0, "出洞后活套没留住")
+	p.sim = {"interact": true}
+	if main._act_here().is_empty(): return
+	main.use_action(main._act_here())
+	ok(await until(func(): return main.flag("top_knot"), 2.2), "接不住套")
+	p.sim = {}
+	await f(10)
+	ok(s.tied and not p.frozen and not main.flag("top_bridge"), "打结与放桥没分开")
+	ok(await until(func(): return s.at.x > 1040, 5.6) and s.span().is_empty(), "打好结还隔着绳抓人")
+	var call: Dictionary = main._act_here()
+	ok(call.get("flag") == "top_bridge" and call.spec.has("call"), "西头不能叫葱爷")
+	if call.is_empty(): return
+	main.use_action(call)
+	ok(await until(func(): return main.flag("top_bridge"), 9.0), "葱爷没放桥")
+	p.sim = {"right": true}
+	var east: Vector2 = a.v(a.nodes["sand_lg_kou/吊桥东头"])
+	ok(await until(func(): return p.feet().x >= east.x, 11.8) and p.state == "ground" and s.caught_n == 0, "没走到东头")
+	p.sim = {}

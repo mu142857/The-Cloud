@@ -48,6 +48,8 @@ var caught_n: int = 0
 
 var _t: float = 0.0                    # 这一趟走了几秒
 var _pace: float = 1.0                 # 1 = 照常，0 = 停住
+var _recoil := 0                      # 老吊桥被拽了一把，沿去程倒退（-1）或顺着归程加速（1）
+var _pluck := -1.0                    # 震动从她的活套往外跑
 var _st: float = 0.0
 var _v: float = 0.0
 var _swing: float = 0.0                # 头荡了几度，正的往左
@@ -146,7 +148,8 @@ func _set_top() -> bool:
 	base = gou.at
 	_beam = _sheet(area.chen_z + 3, "slider_beam", Vector2(WIDE, 160))
 	_specks = _canvas(area.chen_z + 3, _draw_specks, CanvasItemMaterial.new())
-	_rig = _canvas(area.chen_z + 3, _draw_rig, CanvasItemMaterial.new())
+	# 这根绳在她身后。退回洞时灯架不能从她脸上轧过去。
+	_rig = _canvas(area.chen_z - 1, _draw_rig, CanvasItemMaterial.new())
 	return true
 
 func _set_vine() -> bool:
@@ -234,6 +237,11 @@ func knot_x(side: int) -> float:
 	if not _knotted(side): return INF
 	return _to + 34.0 if side == 1 else float(rule.from) - 34.0
 
+## 活套、绳头、打完的结共用同一个挂点，滑子滚过时跟着一起下沉。
+func knot_at(x: float) -> Vector2:
+	var y := roundf(rope_top(x) + shiver(x)) if high else rope_top(x)
+	return Vector2(roundf(x), y + 2.0 + press(x))
+
 ## 第 t 秒离撞上疙瘩过了几秒，-1 = 还在路上，或者这一头没有疙瘩
 func _since(t: float) -> float:
 	t = fposmod(t, _lap())
@@ -307,6 +315,10 @@ func _herald(dt: float, left: float) -> void:
 
 ## 绳子在 x 处抖几像素，两下，离它来的那一头越远越小
 func shiver(x: float) -> float:
+	if _pluck >= 0.0:
+		var delay := _pluck - absf(x - float(rule.knot.turn) - 34.0) / 920.0
+		if delay > 0.0 and delay < 0.38:
+			return 6.0 * sin(TAU * delay / 0.19) * exp(-6.0 * delay)
 	if _warn >= 1.1: return 0.0
 	var s: float = fmod(_warn, 0.55)
 	var from: float = area.origin.x - base.x + VIEW.x * _side
@@ -322,7 +334,8 @@ func jolt() -> float:
 
 ## 她能被照到的路，两头到哪
 func _edge(side: int) -> float:
-	if high: return float(rule.deck[-side][0])
+	# 西岸绳桩在岩檐下面。灯只扫悬空的一边，从西沟口迈到桩前不会被丢下崖。
+	if high: return float(rule.deck[1][0]) + 1.0 if side == 0 else float(rule.deck[-1][0])
 	return float(rule.to if side == 1 else rule.from)
 
 ## 她走的那条路在 x 处多高：桥面，或者斜绳自己
@@ -358,9 +371,32 @@ func _tied() -> bool:
 func can_tie(need := -1.0) -> bool:
 	return high and not tied and state == RIDE and _home() >= (float(rule.knot.sec) if need < 0.0 else need)      # need = 绳子已经搭着，只差几秒
 
+## 她先甩个活套，第一把拽得滑子收灯退回洞里，第二把再勒死。松手也让它退完。
+## 只改同一条轨迹上的走速，桥中间掉头也不瞬移。退进洞再恢复平时那五秒。
+func tug_home() -> void:
+	if not high or tied or state != RIDE or _recoil != 0: return
+	_pluck = 0.0
+	_t = fposmod(_t, _lap())
+	if _home() >= 0.0:
+		_t = _lap() - _hold(false)
+		return
+	_recoil = -1 if _t < _leg(true) else 1
+	_warn = WARN
+	seen = 0.0
+
+func _roll_back(dt: float) -> void:
+	_dark = 0.15
+	_pace = move_toward(_pace, 3.6 * _recoil, dt * 10.0)
+	_t += dt * _pace
+	var rest := _lap() - _hold(false)
+	if _t > 0.0 and _t < rest: return
+	_t = rest
+	_pace = 1.0
+	_recoil = 0
+
 ## 葱爷抬手指对岸：让它正好从中间往东滑。看得见它的时候不挪。返回它在世界哪里
 func come(x: float = 1700.0) -> Vector2:
-	if high and not tied and state == RIDE and not visible:
+	if high and not tied and state == RIDE and not visible and _recoil == 0:
 		_t = (x - float(rule.from)) / float(rule.speed) + float(rule.brake) / 2.0
 		at.x = x
 		face = 1.0
@@ -404,15 +440,20 @@ func _physics_process(dt: float) -> void:
 	_clock += dt
 	_st += dt
 	_dark = maxf(_dark - dt, 0.0)
-	_power = move_toward(_power, 0.0 if _dark > 0.0 else 1.0, dt / 0.12)
+	# 拴住以后还会往外冲、撞上疙瘩，但灯已经熄了，不能隔着结把桥上的人抓走。
+	_power = move_toward(_power, 0.0 if _dark > 0.0 or tied else 1.0, dt / 0.12)
 	_peek = maxf(_peek - dt, 0.0)
 	_bored = maxf(_bored - dt, 0.0)
 	if state == RIDE and is_instance_valid(leaves) and leaves.stirred > 0.0 and _bored <= 0.0 and lit(main.player.feet() - base):
 		_peek = 1.3
 		_bored = 3.5
 		law.sfx("tools_clink")
-	_pace = move_toward(_pace, 1.0 if state == BACK or state == RIDE and _peek <= 0.0 else 0.0, dt / float(rule.brake))
-	_t += dt * _pace
+	if _pluck >= 0.0: _pluck = _pluck + dt if _pluck < 2.2 else -1.0
+	if _recoil != 0:
+		_roll_back(dt)
+	else:
+		_pace = move_toward(_pace, 1.0 if state == BACK or state == RIDE and _peek <= 0.0 else 0.0, dt / float(rule.brake))
+		_t += dt * _pace
 	var s: float = _since(_t)
 	if s >= 0.0 and _lap_hit < 0.0 and s < 0.2 and _knots != null:
 		var side: int = 1 if face > 0.0 else 0

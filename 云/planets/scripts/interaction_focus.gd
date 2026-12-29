@@ -28,6 +28,9 @@ func _feet(at: Vector2, w: float, h: float) -> Rect2:
 
 func _action_box(a: Dictionary, pos: Vector2) -> Rect2:
 	var at: Vector2 = a.pos
+	# 西头从脚边的桩子一直到粗绳上的活套都能按。打完结再点同一处叫葱爷。
+	if a.has("spec") and (a.spec.has("tie") or a.spec.has("call")):
+		return Rect2(at - Vector2(12, 73), Vector2(52, 76))
 	if absf(a.other.y-pos.y) <= 24 and (absf(at.y-pos.y) > 24 or absf(a.other.x-pos.x) < absf(at.x-pos.x)):
 		at = a.other
 	if a.get("by") and a.by.has_method("action_rect_at"): return a.by.action_rect_at(a.run)
