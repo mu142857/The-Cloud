@@ -89,8 +89,10 @@ func look(path: String) -> String:
 	return fresh if ResourceLoader.exists(fresh) else path
 
 # 两轴同速后，按各处实际可走的高度重排。晚图和摆动零件共用同一偏移。
+const SCALE_LEDGE := preload("res://planets/art/newlook/秤架挑台.png")
 const FRONT_AT := {
 	"泥燕窝": Vector2(148, 0), "燕子_动": Vector2(148, 0),
+	"大秤_动": Vector2(66, 112),
 	"棚杆": Vector2(60, 24), "前景_伞_动": Vector2(0, 23),
 	"补船_动": Vector2(-10, 774), "前景_石榴": Vector2(-48, 336),
 	"瓦垛": Vector2(96, 332), "前景_一筐瓜": Vector2(110, 0),
@@ -120,6 +122,8 @@ func add_wides(list: Array) -> void:
 		if s.has("solid"):
 			w.ratio.y = w.ratio.x
 			w.ref.y = w.at.y + (44.0 if s.get("leave", -1) < 0 else w.size.y - 300.0)
+			# 挑台在秤脚下面还探出 24 像素。只扩展可见范围，两轴的投影原点不挪。
+			if w.path.get_file() == "大秤_动.png": w.size.y = 286 + SCALE_LEDGE.get_height()
 	for w in wides:                          # 傍晚叠在前景上的那层暖橙：位置、格数、露几成都跟着底下那一件
 		if not w.spec.has("with"): continue
 		w["lead"] = wides[wides.find_custom(func(q): return q.spec.pic == w.spec.with)]
@@ -314,6 +318,7 @@ func _in_the_way(w: Dictionary, at: Vector2, faces: Array[Rect2]) -> bool:
 	for r in faces:
 		var q := r.grow(28.0 if w.hiding else 18.0)
 		if not q.intersects(Rect2(at, w.size)): continue
+		if w.path.get_file() == "大秤_动.png" and q.intersects(Rect2(at + Vector2(16, 286), SCALE_LEDGE.get_size())): return true
 		var rows: Array = w.spec.solid
 		var from := ((q.position - at) / CELL).floor().max(Vector2.ZERO)
 		var to := ((q.end - at) / CELL).ceil().min(Vector2(String(rows[0]).length(), rows.size()))
@@ -515,6 +520,13 @@ func _put_wide(i: int, tex: Texture2D) -> void:
 	s.modulate.a = w.a * w.cover
 	s.visible = s.modulate.a > 0.0
 	w.node = s
+	if w.path.get_file() == "大秤_动.png" and not w.spec.has("with"):
+		var shelf := Sprite2D.new()
+		shelf.texture = SCALE_LEDGE
+		shelf.centered = false
+		shelf.position = Vector2(16, 286)
+		shelf.use_parent_material = true
+		s.add_child(shelf)
 	if w.spec.layer == "前景_伞" and not w.spec.has("with"):
 		# 绳头本来只画到原图顶端。上鼓楼也看得到它一直连到上方。
 		for j in 2:

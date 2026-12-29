@@ -32,6 +32,9 @@ func _pic(w: Dictionary) -> Image:
 ## 这一件自己图里 (x, y) 这一点实不实。现画的（hang）看每一件零件这会儿挪了几格
 func _hard(w: Dictionary, x: int, y: int) -> bool:
 	if not w.spec.has("hang"): return _pic(w).get_pixel(x + (w.node.frame * int(w.size.x) if w.spec.has("cells") else 0), y).a > 0.0
+	if w.path.get_file() == "大秤_动.png" and x >= 16 and x < 198 and y >= 286:
+		var ledge := {"path": "res://planets/art/newlook/秤架挑台.png"}
+		if _pic(ledge).get_pixel(x - 16, y - 286).a > 0.0: return true
 	for n in w.node._off.size():
 		var b: Dictionary = w.spec.hang.bits[n]
 		var j := y - int(b.at[1])
