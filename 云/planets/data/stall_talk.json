@@ -15,7 +15,7 @@
   "handle_only": ["水卖光了。拿罐子换把手吗？", "Out of water. A jar for the handle?", "Plus d’eau. Une jarre contre la poignée ?"],
   "water_only": ["水刚打的，还凉着呢。", "Just drawn. Still cold.", "L’eau est encore fraîche."],
   "sold": ["上头那个嘴子，你去拧？", "The tap up there. You'll turn it?", "Le robinet là-haut, tu vas le tourner ?"],
-  "swapped": ["桥底下那只？行。上头那个嘴子，你去拧？", "The one from under the bridge? Fine. The tap up there, you'll turn it?", "Celle de sous le pont ? Ça va. Le robinet là-haut, tu vas le tourner ?"],
+  "swapped": ["罐子归我。上头那个嘴子，你去拧？", "I’ll keep the jar. You’ll turn the tap up there?", "Je garde la jarre. Tu ouvres le robinet là-haut ?"],
   "empty": ["今天的水卖完了。", "Sold out for today.", "Plus d’eau pour aujourd’hui."],
   "drink": ["凉的。", "It's cold.", "Elle est fraîche."],
   "free": ["水不收过桥税了。喝吗？", "No more bridge tax on water. Thirsty?", "Plus de taxe sur l'eau. Tu as soif ?"]

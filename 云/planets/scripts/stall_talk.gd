@@ -42,7 +42,7 @@ var _menu_origin := Vector2.INF
 var _menu: Array = ["buy", "steal", "leave"]
 var _ui := 0.0
 var _spare := false                              # 这句「不够」说完，他要白给一样
-var _gain := ""                                  # 「+ 陶罐」
+var _gain := ""                                  # 收到的物件 id
 var _gain_t := 9.0
 
 func _ready() -> void:
@@ -56,7 +56,11 @@ func _w(k: String) -> String:
 	if k == "buy" and law.main.newlook:
 		var ids: Array = law.eco.has(stall.owner).stock.keys()
 		if not ids.is_empty(): return _buy_label(ids[_goods % ids.size()])
-	if k == "give" and not law.eco.can_swap(stall.owner).is_empty(): return TXT[k][law.main.lang] + ["", " ", " "][law.main.lang] + law.eco.item_name(law.eco.can_swap(stall.owner)[0], ["zh", "en", "fr"][law.main.lang])
+	if k == "give":
+		var pair: Array = law.eco.can_swap(stall.owner)
+		if not pair.is_empty():
+			var lang: String = ["zh","en","fr"][law.main.lang]
+			return ["%s换%s","%s for %s","%s contre %s"][law.main.lang] % [law.eco.item_name(pair[0],lang),law.eco.item_name(pair[1],lang)]
 	if k == "duck" and law.main.player.duck: return TXT.rise[law.main.lang]
 	return TXT[k][law.main.lang]
 
@@ -85,6 +89,7 @@ func _empty() -> String:
 
 ## 有他想换的东西，多一项「给」。货卖完了就没得偷
 func _list() -> void:
+	var previous: String = _menu[_sel]
 	_menu = ["buy", "steal", "leave"] if law.eco.can_swap(stall.owner).is_empty() else ["buy", "give", "steal", "leave"]
 	if stall.owner == "water_seller" and (stall.get("queue_only", false) or law.main.area.has_node("排队的罐子")): _menu.erase("steal")      # 他的包只能变成罐子排队去摸（jar_line.gd）
 	if law.eco.has(stall.owner).stock.is_empty(): _menu.erase("steal")
@@ -92,7 +97,8 @@ func _list() -> void:
 	elif is_instance_valid(law.pickings) and law.pickings.can_duck(stall.owner): _menu.insert(_menu.size() - 1, "duck")
 	if law.main.newlook and book().get(stall.owner,{}).has("chat"):
 		_menu.insert(_menu.size()-1,"chat")
-	_sel = mini(_sel, _menu.size() - 1)
+	# 换完东西，「换」消失后不能把下一次确认交给「偷」。
+	_sel = _menu.find(previous) if previous in _menu else _menu.find("leave")
 
 static var _book := {}
 static func book() -> Dictionary:
@@ -205,14 +211,16 @@ func choose(i: int) -> void:
 		"leave": _to("bye")
 
 func _give() -> void:
+	var pair: Array = law.eco.can_swap(stall.owner)
 	var r: Dictionary = law.eco.swap(stall.owner)
 	if not r.ok: return _say("full")
+	_hand_over(pair[0],r.got)
 	_got(r.got)
 	_list()
 	_say("swapped")
 
 func _got(id: String) -> void:
-	_gain = "+ " + law.eco.item_name(id, ["zh", "en", "fr"][law.main.lang])
+	_gain = id
 	_gain_t = 0.0
 	law.sfx("pickup")
 
@@ -271,15 +279,32 @@ const ARROW := 20
 func _switches(i: int) -> bool:
 	return _menu[i] == "buy" and law.main.newlook and law.eco.has(stall.owner).stock.size() > 1
 
+# 价钱用实际会扣的那种钱来摆。付不起时只摆一排暗的陶片，还能试着问摊主要余货。
+func _cost(id: String) -> Array:
+	var pay: Dictionary = law.eco.cash_for(stall.owner,id)
+	if not pay.is_empty():
+		var coin: String = pay.keys()[0]
+		return [coin,int(pay[coin]),1.0]
+	return ["shard",ceili(float(law.eco.ask(stall.owner,id))/law.eco.who(stall.owner).takes.shard),0.45]
+
+func _draw_cost(id: String, right: Vector2) -> void:
+	var cost := _cost(id)
+	var t: Texture2D = law.icon(cost[0])
+	if not t: return
+	for i in cost[1]:
+		draw_texture(t, (right - Vector2((cost[1]-i)*11, t.get_height()*0.5)).round(), Color(1,1,1,_ui*cost[2]))
+
 ## 所有货名共用同一行宽。换货后箭头留在原位，连点不会买下下一件。
 func _first_row() -> Rect2:
 	var me: Vector2 = Vector2(float(stall.stand), float(stall.y)) - (_menu_origin if _menu_origin.is_finite() else law.main.cam_pos.round())
 	var width := 0.0
+	var stock: Dictionary = law.eco.has(stall.owner).stock
 	for i in _menu.size():
-		if _switches(i):
-			for id in law.eco.has(stall.owner).stock:
-				width = maxf(width, _len(_buy_label(id)) + 2 * ARROW + 8)
-		else: width = maxf(width, _len(_w(_menu[i])) + 24)
+		if _menu[i]=="buy" and law.main.newlook and not stock.is_empty():
+			var pad := 2 * ARROW + 14 if _switches(i) else 28
+			for id in stock:
+				width = maxf(width, _len(_buy_label(id)) + 11 * int(_cost(id)[1]) + pad)
+		else: width = maxf(width, _len(_w(_menu[i])) + (44 if _menu[i]=="give" else 24))
 	var x := me.x - width / 2
 	var y := minf(me.y + 8, 266 - STEP * _menu.size())
 	if y < me.y:
@@ -288,31 +313,48 @@ func _first_row() -> Rect2:
 
 func _draw() -> void:
 	var cam: Vector2 = law.main.cam_pos.round()
-	if _gain_t < 1.4:
-		var p: Vector2 = law.main.player.position - cam
-		var up := 12.0 * (1.0 - pow(1.0 - minf(1.0, _gain_t / 0.6), 3.0))
-		_text(_gain, p + Vector2(-_len(_gain) / 2.0, -66.0 - up), Color(WARM, clampf((1.4 - _gain_t) * 2.5, 0.0, 1.0)))
 	if _ui <= 0.0: return
 	var head := Vector2(float(stall.at), float(stall.y)) - cam + Vector2(0, -56)
 	var letters := int(_t / float(TYPE[law.main.lang])) if _st == "say" else -1
 	var r := UI_TEXT.bubble(self, _line, head - Vector2(0, 5), _ui, letters)
 	for i in 3: draw_rect(Rect2(roundf(head.x) - 2.0 + i, r.end.y + i, 5 - 2 * i, 1), Color(BG, BG.a * _ui))
+	if _gain_t < 1.4 and r.position.y >= 26.0:
+		var p: Vector2 = law.main.player.feet() - cam
+		var up := 9.0 * (1.0 - pow(1.0 - minf(1.0, _gain_t / 0.6), 3.0))
+		var msg: String = "+ " + law.eco.item_name(_gain, ["zh", "en", "fr"][law.main.lang])
+		var t: Texture2D = law.icon(_gain)
+		var width := ceilf(_len(msg)) + (34 if t else 16)
+		var at := Vector2(clampf(roundf(p.x-width/2),6,474-width),maxf(4,roundf(r.position.y-22-up)))
+		var fade := clampf((1.4-_gain_t)*2.5,0.0,1.0)
+		_box(Rect2(at,Vector2(width,20)),Color(BG,BG.a*fade))
+		if t: draw_texture(t,at+Vector2(5,roundf(10-t.get_height()*0.5)),Color(1,1,1,_ui*fade))
+		_text(msg,at+Vector2(26 if t else 8,2),Color(WARM,fade))
 	if not _st in ["pick", "go", "bye"]: return
 	var b := _first_row()
+	var ids: Array = law.eco.has(stall.owner).stock.keys()
 	for i in _menu.size():
 		var on := i == _sel
 		var color := (WARM if _st != "pick" and int(_t / 0.07) % 2 == 0 else TEXT) if on else DIM
 		var label := _w(_menu[i])
+		var priced: bool = _menu[i]=="buy" and law.main.newlook and not ids.is_empty()
+		var bg := Color8(70, 47, 43, 240) if on else BG
 		if _switches(i):
 			var middle := b.grow_individual(-ARROW, 0, -ARROW, 0)
-			_box(middle, Color8(70, 47, 43, 240) if on else BG)
-			_text(label, Vector2(b.get_center().x - _len(label)/2, b.position.y + 2), color)
+			_box(middle, bg)
+			_text(label, middle.position + Vector2(5,2), color)
+			_draw_cost(ids[_goods % ids.size()], middle.end - Vector2(3,10))
 			for side in [0, 1]:
 				var arrow := Rect2(b.position.x if side == 0 else middle.end.x + 1, b.position.y, ARROW - 1, b.size.y)
 				_box(arrow)
 				_text("←" if side == 0 else "→", arrow.position + Vector2(3, 2), WARM if on else DIM)
 		else:
-			_box(b)
+			_box(b,bg)
+			if priced: _draw_cost(ids[0], b.end - Vector2(4,10))
+			elif _menu[i]=="give":
+				var pair: Array = law.eco.can_swap(stall.owner)
+				if not pair.is_empty():
+					var t: Texture2D = law.icon(pair[1])
+					if t: draw_texture(t,b.end-Vector2(6+t.get_width(),10+floorf(t.get_height()/2.0)),Color(1,1,1,_ui))
 			if on: for q in 4: draw_rect(Rect2(b.position.x + 5.0 + q, b.position.y + 6.0 + q, 1, 7 - 2 * q), Color(WARM, _ui))
 			_text(label, b.position + Vector2(15, 2), color)
 		b.position.y += STEP
