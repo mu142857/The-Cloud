@@ -1,8 +1,9 @@
 extends Node2D
 ## 奥斯卡星公共线，2026-12-28。作者指定地铁止于探监区，监区和出逃由本2兔负责。
-## 两个独立场景让开发地图始终能标出当前站。站台试乘不读写正篇进度或钱包。
+## 各站独立场景让开发地图始终能标出当前站。站台试乘不读写正篇进度或钱包。
 
 const VISIT := "res://planets/scenes/oscar_visit.tscn"
+const LAW := "res://planets/scenes/oscar_law.tscn"
 const CENTRAL := "res://planets/scenes/oscar_central.tscn"
 const DIALOG := preload("res://scripts/story_dialogue.gd")
 const HALL := preload("res://planets/scripts/oscar_hall.gd")
@@ -66,7 +67,8 @@ var clock := 0.0
 var busy := false
 var target := ""
 var visit := {"registered": false, "message": -1}
-var destination: String
+var destination: String:
+	get: return _name_of("visit" if central else "central")
 var cancel_option := -1
 var exchange: Node2D
 
@@ -81,7 +83,6 @@ func _ready() -> void:
 	if not get_tree().has_meta(SESSION):
 		get_tree().set_meta(SESSION, visit)
 	visit = get_tree().get_meta(SESSION)
-	destination = _name_of("visit" if central else "central")
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(hall)
 	hall.build(central, FLOOR_Y)
@@ -270,7 +271,9 @@ func _refresh_prompt() -> void:
 		return
 	target = next
 	var words: String
-	if target == "train":
+	if target == "train" and central:
+		words = I18n.row_text(["← →  Walk     E  Choose a stop", "← →  走动     E  选择车站", "← →  Marcher     E  Choisir une station"])
+	elif target == "train":
 		words = (
 			I18n.row_text(
 				[
@@ -283,9 +286,10 @@ func _refresh_prompt() -> void:
 		)
 	elif target != "":
 		words = "E  " + _name_of(target)
-	elif central and hero.position.x > DOOR_X:
-		words = I18n.row_text(["←  Train to %s", "←  前往%s的列车", "←  Train pour %s"]) % destination
-	elif central or hero.position.x < 250:
+	elif central:
+		words = I18n.row_text(["Metro","地铁","Métro"])
+		words = ("←  " if hero.position.x > DOOR_X else "→  ") + words
+	elif hero.position.x < 250:
 		words = I18n.row_text(["→  Train to %s", "→  前往%s的列车", "→  Train pour %s"]) % destination
 	elif visit.registered and int(visit.message) == -1:
 		words = I18n.row_text(["→  Phone 03", "→  三号机", "→  Téléphone 03"])
@@ -308,6 +312,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if central and not busy and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if _nearest(hero.position.x) == "train" and (Rect2(290,100,44,120).has_point(event.position) or prompt.get_rect().has_point(event.position)):
+			_interact("train")
+			get_viewport().set_input_as_handled()
+			return
 		if _nearest(hero.position.x) == "board" and Rect2(396,37,78,145).has_point(event.position):
 			_interact("board")
 			get_viewport().set_input_as_handled()
@@ -370,14 +378,13 @@ func _interact(spot: String) -> void:
 	prompt.hide()
 	match spot:
 		"train":
-			var ride := await _choose(
-				[
-					I18n.row_text(["Ride to %s", "乘车去%s", "Train pour %s"]) % destination,
-					I18n.row_text(["Stay here", "留在本站", "Rester ici"])
-				]
-			)
-			if ride == 0:
-				var departed := await _ride()
+			var stops := [I18n.row_text(["Ride to %s", "乘车去%s", "Train pour %s"]) % destination]
+			if central:
+				stops.append(I18n.row_text(["Ride to Legal", "乘车去法务部", "Train pour le service juridique"]))
+			stops.append(I18n.row_text(["Stay here", "留在本站", "Rester ici"]))
+			var ride := await _choose(stops)
+			if ride >= 0 and ride < stops.size()-1:
+				var departed := await _ride(LAW if ride == 1 else (VISIT if central else CENTRAL))
 				if departed:
 					return
 		"board":
@@ -552,7 +559,7 @@ func _phone() -> void:
 		)
 
 
-func _ride() -> bool:
+func _ride(to: String) -> bool:
 	_play(RAIL)
 	hero.hide()
 	var tween := create_tween()
@@ -564,7 +571,7 @@ func _ride() -> bool:
 	await tween.finished
 	var tree := get_tree()
 	tree.set_meta(&"oscar_by_train", true)
-	if tree.change_scene_to_file(VISIT if central else CENTRAL) == OK:
+	if tree.change_scene_to_file(to) == OK:
 		return true
 	tree.remove_meta(&"oscar_by_train")
 	train.position.x = DOOR_X + 42

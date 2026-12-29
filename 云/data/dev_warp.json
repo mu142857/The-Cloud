@@ -5,13 +5,13 @@
       {"id": "oscar_terminal", "name": "星际折跃站", "at": [3, 0, 3.5, 1.6]},
       {"id": "oscar_central", "name": "商业城站台", "at": [3, 2, 3.5, 2], "scene": "res://planets/scenes/oscar_central.tscn"},
       {"id": "oscar_visit", "name": "探监区", "at": [0, 4.6, 3.5, 2], "scene": "res://planets/scenes/oscar_visit.tscn"},
-      {"id": "oscar_law", "name": "法务部", "at": [6, 4.6, 3.5, 2]},
+      {"id": "oscar_law", "name": "法务部", "at": [6, 4.6, 3.5, 2], "scene": "res://planets/scenes/oscar_law.tscn"},
       {"id": "city_test", "name": "兜帽大街（小样）", "at": [10.2, 0, 6, 2], "scene": "res://scenes/city_test.tscn"},
       {"id": "escape_intro", "name": "出逃：街上躲巡警", "at": [10.2, 2.3, 3, 2], "scene": "res://scenes/escape_intro_test.tscn"},
       {"id": "escape_tutorial", "name": "出逃教程", "at": [13.2, 2.3, 3, 2], "scene": "res://scenes/escape_tutorial.tscn"},
       {"id": "city", "name": "奥斯卡星城市（正篇尾声）", "at": [10.2, 4.6, 3.5, 2], "story": "final", "room": "city"},
       {"id": "home_train", "name": "回家的列车", "at": [13.7, 4.6, 2.5, 2], "story": "final", "room": "home_train"}
-    ], "links": [["oscar_central", "oscar_visit"], ["city_test", "escape_intro"], ["escape_intro", "escape_tutorial"], ["city", "home_train"]]},
+    ], "links": [["oscar_central", "oscar_visit"], ["oscar_central", "oscar_law"], ["city_test", "escape_intro"], ["escape_intro", "escape_tutorial"], ["city", "home_train"]]},
 
     {"id": "forest", "name": "森林", "unit": 30, "rooms": [
       {"id": "forest", "name": "森林（正篇第一章）", "at": [0, 0, 9, 2], "story": "forest", "room": "forest"},
