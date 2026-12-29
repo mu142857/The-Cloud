@@ -89,6 +89,7 @@ func run() -> void:
 	if "pond" in only: await _pond()
 	if "bell" in only: await _old_bell()
 	if "goose" in only: await _goose()
+	if "lidwest" in only or "lideast" in only: await _kiln_lid("lidwest" in only)
 	if "chime" in only or "chimego" in only: await _chime("chimego" in only)
 	if "bar" in only: await _cistern()
 	if "ford" in only: await _ford()
@@ -2210,3 +2211,54 @@ func _goose() -> void:
 	main.set_part("noon")
 	await f(40)
 	ok(g._alive() and g.step == g.WAIT and g._x() < g.HOME, "下个换地方的日子一开始就算领过")
+
+## --towntest=lidwest 或 lideast --newlook --locks，分别从窑背和坑西沿往门洞推。
+func _kiln_lid(west: bool) -> void:
+	var law: Node = main.people.law
+	if main.save_to != "" or not main.newlook or main.flag("yao_lid_gone") or is_instance_valid(law.lid):
+		ok(false, "窑坡自测要隔离存档、新画面和未打通的路")
+		return
+	main.enter_at("sand_yaopo/窑背顶" if west else "sand_yaopo/坡顶")
+	main.open_up("ji_scale_gone")
+	main.set_part("afternoon")
+	main.snap_cam()
+	# 普通镇子自测关闭巡逻，只放回这两件。
+	var lid: Node2D = load("res://planets/scripts/lid.gd").new()
+	main.area.add_child(lid)
+	lid.build(law)
+	law.lid = lid
+	var drone: Node2D = load("res://planets/scripts/drone.gd").new()
+	main.area.add_child(drone)
+	drone.build(law, lid.spec.saucer)
+	law.drones.append(drone)
+	await f(30)
+	ok(lid.state == lid.ROUND and lid.jars.size() == 2 and lid._drone == drone, "没坐上烟囱或两边缺罐")
+	if lid.jars.size() != 2: return
+	var j: Dictionary = lid.jars[0 if west else 1]
+	var walk := "right" if west else "left"
+	p.sim = {("left" if west else "right"): true}
+	await f(47 if west else 42)
+	p.sim = {}
+	await f(12)
+	p.sim = {walk: true}
+	ok(await until(func(): return j.at == "push", 1.0), "走到手边不能推罐")
+	ok(await until(func(): return j.at == "in", 1.9), "罐子在两层路面交界失手了")
+	await f(20)
+	p.sim = {}
+	await f(10)
+	var offset: float = p.feet().x - lid.home.x - j.x
+	ok(offset * j.side > j.w / 2.0 + 6 and lid._at_vent(p.feet()), "推到底没给第二只罐留位置")
+	var mouth: Vector2 = lid.home + lid._v(lid.spec.door) - main.area.origin
+	ok(mouth.y < 260 and lid.lens().y + lid.home.y - main.area.origin.y > 32, "门洞或飞碟在画外")
+	ok(main.area.mimic_source(p.feet()).get("prop_id", "").ends_with(lid.spec.jars[0 if west else 1].prop), "没学会刚推进去的罐子")
+	ok(lid._plugs() == 1 and not main.flag("yao_lid_gone"), "只用一只就顶住了")
+	await _press_once("hide")
+	ok(await until(func(): return lid.state == lid.HOLD, 4.0) and lid._plugs() == 2, "变成罐子没挡住烟")
+	ok(await until(func(): return lid.state == lid.POP, 3.0) and not main.flag("yao_lid_gone"), "飞碟没弹起来或过早存档")
+	ok(await until(func(): return main.flag("yao_lid_gone"), 4.3), "没落地")
+	ok(lid._walls.is_empty() and lid.jars.is_empty() and not town.mimic_model.is_valid(), "没拆墙或没归还道具")
+	await _press_once("hide", 60)
+	p.sim = {walk: true}
+	await f(54)
+	p.sim = {}
+	ok((p.feet().x - lid.home.x - lid.spec.door[0]) * j.side < -30, "烟散了还是过不去")

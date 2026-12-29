@@ -142,7 +142,17 @@ func look_up() -> float:
 	var d: Vector2 = main.player.feet() - home - _v(spec.door)
 	var q: Array = spec.look
 	var k: float = (1.0 - smoothstep(float(q[0]), float(q[1]), absf(d.x))) * (1.0 - smoothstep(60.0, 140.0, absf(d.y)))
-	return k * (float(q[2]) + (float(spec.more) * smoothstep(0.0, 0.5, st) * (1.0 - smoothstep(1.2, 2.2, st)) if state == POP else 0.0))
+	# 斜坡两侧和窑背差了四十多像素。以门槛定构图，让罐底和烟囱口同框。
+	var p: Vector2 = main.player.position
+	var rise: float = p.y - home.y - float(spec.door[1]) + 245.0 - area.foot_at(p)
+	var extra := 0.0
+	if state == POP:
+		extra = float(spec.more) * smoothstep(0.0, 0.5, st) * (1.0 - smoothstep(1.2, 2.2, st))
+	elif state == ROUND:
+		extra = 19.0 * smoothstep(2.0, 3.0, t) * (1.0 - smoothstep(5.0, 6.0, t))
+	elif state in [BUILD, HOLD]:
+		extra = 9.0 * smoothstep(0.0, 0.45, st) if state == BUILD else 9.0
+	return k * (clampf(rise, -20.0, float(q[2])) + extra)
 
 # ================================================================ 飞碟来问的（drone.gd）
 ## 灯心在哪，镇坐标
@@ -308,16 +318,28 @@ func _round(dt: float) -> void:
 	_done = false
 	_hop = 0
 	_tick = 0.0
-	if _plugs() > 0: _go(BUILD)
+	# 压哨推过窑沿，罐子还在往下掉，不能要她再空等一整圈。
+	if _plugs() > 0 or jars.any(func(j): return j.at == "tip"): _go(BUILD)
 
 ## 门洞里堵了几只：推进去的罐子，加上挨着门洞变成罐子的她
 func _plugs() -> int:
 	return jars.filter(func(j: Dictionary) -> bool: return j.at == "in").size() + int(_corked())
 
+func _at_vent(feet: Vector2) -> bool:
+	var d := feet - home - _v(spec.door)
+	return absf(d.x) < float(spec.near) and d.y > -52.0 and d.y < 14.0
+
 func _corked() -> bool:
 	var p: CharacterBody2D = main.player
-	var d: Vector2 = p.feet() - home - _v(spec.door)
-	return p.look.disguised() and not p.carried and absf(d.x) < float(spec.near) and d.y > -46.0 and d.y < 14.0
+	return p.look.disguised() and not p.carried and _at_vent(p.feet())
+
+## 西边落口比脚下的窑背低一层。她刚推过的罐子要隔着这层也认得出来。
+func _model(feet: Vector2) -> String:
+	if not _at_vent(feet): return ""
+	for j: Dictionary in jars:
+		if j.at in ["push", "tip", "in"] and (feet.x - home.x - float(spec.door[0])) * j.side > 0:
+			return str(area.town.props[j.t._idx].spec.id)
+	return ""
 
 ## 烟一股一股地憋：这一下正往外冲
 func _gush() -> bool:
@@ -450,6 +472,7 @@ func _host() -> Node2D:
 func _borrow() -> void:
 	var h: Node2D = _host()
 	if h == null: return
+	if not area.town.mimic_model.is_valid(): area.town.mimic_model = _model
 	for q: Dictionary in spec.jars:
 		for one: Variant in h.things:
 			if str(one.d.get("prop", "")) != str(q.prop) or one._idx < 0: continue
@@ -467,6 +490,7 @@ func _borrow() -> void:
 			_settle(jars[-1])
 
 func _give_back() -> void:
+	if is_instance_valid(area) and is_instance_valid(area.town) and area.town.mimic_model == _model: area.town.mimic_model = Callable()
 	for j: Dictionary in jars:
 		if not is_instance_valid(j.t.host): continue
 		j.t.gone = false
@@ -492,12 +516,29 @@ func _jars(dt: float) -> void:
 			"tip":                                            # 从窑顶边上翻下去，正好落在门洞口
 				j.vy += 980.0 * dt
 				j.y += j.vy * dt
-				j.x = move_toward(j.x, float(spec.door[0]), 70.0 * dt)
+				j.x = move_toward(j.x, float(spec.door[0]), 92.0 * dt)
 				if j.y >= float(spec.door[1]) and is_equal_approx(j.x, float(spec.door[0])): _plug(j)
 				j.y = minf(j.y, float(spec.door[1]))
 			"in": _squeeze(j, dt)
 			"fly": _roll_out(j, dt)
+		if state == ROUND and j.at in ["tip", "in"]: _brace(j)
 		_settle(j)
+
+## 罐塞住了口，继续推只能抵住它。留出第二只罐的身位，反向走随时松手。
+func _brace(j: Dictionary) -> void:
+	var p: CharacterBody2D = main.player
+	var side: int = j.side
+	if p.state != "ground" or p.frozen or p.carried or p.locked or main.busy or p.axis() != -side: return
+	var f: Vector2 = p.feet() - home
+	var d: float = (f.x - float(spec.door[0])) * side
+	var reach: float = j.w / 2.0 + 13.0
+	if d <= 0 or d > reach or not _at_vent(p.feet()): return
+	var y: float = area.floor_y(p.position.x, p.feet().y, 14.0)
+	p.position.x += side * minf(reach - d, 3.0)
+	p.position.y += area.floor_y(p.position.x, y, 14.0) - y
+	p.velocity.x = 0
+	_braced = true
+	if p.look.has_method("pushing"): p.look.pushing(-side, 0.0)
 
 func _plug(j: Dictionary) -> void:
 	j.at = "in"
