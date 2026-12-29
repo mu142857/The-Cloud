@@ -26,6 +26,7 @@ func _action_box(a: Dictionary, pos: Vector2) -> Rect2:
 	if absf(a.other.y-pos.y) <= 24 and (absf(at.y-pos.y) > 24 or absf(a.other.x-pos.x) < absf(at.x-pos.x)):
 		at = a.other
 	if a.get("run") == "tap": return a.by.tap_rect()
+	if a.get("run") == "brake": return a.by.brake_rect()
 	return _feet(at, 24, 26)
 
 func _select(text: String, rect := Rect2(), cmd := "interact") -> String:

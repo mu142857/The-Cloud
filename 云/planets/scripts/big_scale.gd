@@ -82,6 +82,7 @@ var _hurry := false                    # 刚松了一道：赶着去抓袋子
 var _fuss := 9.0                       # 松了一道几秒了：瞪轮子、看绳子
 var _slack := 1.0                      # 绳子耷拉几成，0 = 绷直
 var _slack_v := 0.0
+var _strain := 9.0                    # 拉不动时，沿绳回传到秤盘的那一下
 var _twang := 9.0                      # 绳子绷直那一下几秒了：弹着抖
 var _tail := 0.0                       # 桩上垂下来的绳头长出几像素
 var _drop := 0.0                       # 松了几道，秤砣坠下去一点
@@ -334,6 +335,7 @@ func _pulling(dt: float) -> void:
 		if t < 0.6: p.look.hauling(_grip(), smoothstep(0.1, 0.3, t))
 		if was < 0.3 and t >= 0.3:
 			_twang = 0.0
+			_strain = 0.0
 			law.sfx("wood_knock")
 		if t >= 0.8: _untie.st = "end"
 		return
@@ -411,6 +413,7 @@ func _let_go() -> void:
 func _loosen(dt: float) -> void:
 	_fuss += dt
 	_twang += dt
+	_strain += dt
 	var pulls: bool = _untie.get("st", "") == "pull" and not _untie.hard
 	var gone: float = float(_untie.t) / float(ROPE.pull) if pulls else 0.0
 	var tight: bool = _loaded() if state == WORK else not main.flag(all.brake.flag)          # 解开了就一直耷拉着掉下去
@@ -515,6 +518,8 @@ func _physics_process(dt: float) -> void:
 	_look = maxf(_look - dt, 0.0)
 	if _look > 0.0 and state < REACT and main.player.look.has_method("gaze"): main.player.look.gaze(home + Vector2(6050, 210))          # 它盯着她，她也抬头看它；不叫了自己低头
 	if state < FALL and _seen < 0.5 and _seen + dt >= 0.5: law.sfx("tools_clink")          # 链子抖起来
+	if _strain < 1.15 and gap < NEAR and main.player.look.has_method("gaze"):
+		main.player.look.gaze(home + Vector2(6028, 300))
 	_seen += dt
 	match state:
 		WORK: _work(dt, here)
@@ -878,8 +883,8 @@ func _draw_brake(sag: Vector2) -> void:
 		_draw_rope(sag.y, 0.0)
 		_draw_coils()
 	elif _loose < 0.0:
-		_draw_coils()
 		_put(self, "木闸_带绳", 3 if state == SNAP else 1 + _turn("流水") % 2 if lift > 20.0 else 0, sag)
+		_draw_coils()
 	else:
 		var down: float = 330.0 * _loose * _loose
 		_draw_coils()
@@ -905,15 +910,38 @@ func _draw_rope(down: float, fell: float) -> void:
 		var top: int = at if last < 0 else mini(at, last + 1) if at > last else at
 		var tall: int = maxi(at - top + 1, 1) if last < 0 or at >= last else maxi(last - at, 1)
 		draw_rect(Rect2(x, top, 1, tall), HEMP[2 if sin(x * 0.13) > 0.45 else 1])
+		# 绷着试拽：一股震动从手边传到轮子，眼神跟过去。
+		if _strain < 0.5 and absf(u - 1.0 + _strain * 2.0) < 0.065:
+			draw_rect(Rect2(x, at - 1, 1, 2), Color("f7c584"))
 		last = at
 
 ## 桩上还绕着几道，和松出来垂着的绳头
 func _draw_coils(fell := 0.0) -> void:
-	for i: int in int(ROPE.turns) - _off:
-		var x: float = 6143.0 + 2.0 * i
-		draw_rect(Rect2(x, 347, 1, 5), HEMP[2])
-		draw_rect(Rect2(x + 1.0, 347, 1, 5), HEMP[1])
-		draw_rect(Rect2(x, 346, 2, 1), HEMP[0])
+	var left := int(ROPE.turns) - _off
+	var pulling: bool = _untie.get("st", "") == "pull" and not _untie.hard
+	var progress := clampf(float(_untie.t) / float(ROPE.pull), 0, 1) if pulling else 0.0
+	# 闩桩上的横木托住三道绳结，抽掉以后还留在桩上。
+	draw_rect(Rect2(6135,346,21,6), Color("33181a"))
+	draw_rect(Rect2(6136,347,19,3), Color("83462a"))
+	draw_rect(Rect2(6136,346,17,1), Color("be8050"))
+	draw_rect(Rect2(6153,348,1,2), Color("442122"))
+	for i in left:
+		var active := i == left - 1
+		var at := Vector2(6138 + 6 * i, 349)
+		var loop := 3.0 + (5.0 if active else 2.0) * clampf(_slack,0,1)
+		if active:
+			at.x += roundf(progress * 7.0)
+			loop += progress * 8.0
+		var tip := at + Vector2(roundf(_slack * sin(_clock * 4 + i)), roundf(loop))
+		var ink := Color("472021")
+		draw_line(at - Vector2(2,3), tip, ink, 3)
+		draw_line(at - Vector2(1,3), tip, Color("c9763b"), 2)
+		draw_line(at + Vector2(2,-3), tip + Vector2.RIGHT, ink, 2)
+		draw_line(at + Vector2(2,-3), tip, Color("ffcb79"))
+		draw_rect(Rect2(at - Vector2(2,1), Vector2(5,3)), ink)
+		draw_rect(Rect2(at - Vector2(2,1), Vector2(4,2)), Color("f4a84d"))
+		draw_rect(Rect2(tip, Vector2(2,3)), Color("b23b23"))
+		draw_rect(Rect2(tip, Vector2(1,2)), Color("ff9950"))
 	var x0: float = 6146.0
 	for k: int in roundi(_tail):                              # 接着图里那截往下长，越往下晃得越多
 		var x1: float = x0 + roundf(1.4 * sin(_clock * 1.7) * k / 24.0)
@@ -1080,3 +1108,6 @@ func jar_rect() -> Rect2:
 func tap_rect() -> Rect2:
 	var q: Dictionary = _kit["水嘴"]
 	return Rect2(home + Vector2(q.at[0], q.at[1]), Vector2(q["格"][0], q["格"][1]))
+
+func brake_rect() -> Rect2:
+	return Rect2(_grip() - Vector2(17,12), Vector2(32,36))
