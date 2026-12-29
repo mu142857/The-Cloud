@@ -86,6 +86,8 @@ func run() -> void:
 	if "fang" in only: await load("res://planets/scripts/fang_selftest.gd").new().run(self)
 	if "zha" in only: await load("res://planets/scripts/zha_selftest.gd").new().run(self)
 	if "nest" in only: await _nest()
+	for route in ["pump", "pumpmud", "pumpmix", "pumploose"]:
+		if route in only: await _pump(route)
 	if "lg" in only: await load("res://planets/scripts/lg_selftest.gd").new().run(self)
 	if "vat" in only: await _vat()
 	if "wheel" in only: await _wheel()
@@ -1682,3 +1684,94 @@ func _nest() -> void:
 	ok(nook._swapped() == "copper_bead" and nook._flock.is_empty(), "交了铜珠子鸽子还在追")
 	await _nest_press()
 	ok(eco.count("blue_stone") == 1 and eco.count("spring") == 1 and eco.count("coin") == 1 and eco.count("copper_bead") == 0, "成交后重复扣或扣错了")
+
+# --towntest=pump / pumpmud / pumpmix / pumploose 分别开新局，加 --newlook --planet=sand --locks。
+func _pump_action(what: String) -> void:
+	var a: Dictionary = main._act_here()
+	ok(a.get("run") == what, "塌井走到跟前没法操作 " + what)
+	if a.get("run") != what: return
+	var target: Rect2 = a.by.action_rect_at(what)
+	ok(target.has_point(a.pos - Vector2(0, 6)) or target.has_point(a.other - Vector2(0, 6)), "点不到" + what)
+	main.use_action(a)
+	await f(6)
+
+func _pump(route: String) -> void:
+	main.patrol_on = true
+	main.set_part(main.part)
+	var d: Node2D = main.people.law.drinker
+	var eco: RefCounted = main.people.law.eco
+	if main.save_to != "" or not main.newlook or not is_instance_valid(d) or d.choked():
+		ok(false, "塌井自测要用隔离存档、--newlook 和 --locks")
+		return
+	var home: Vector2 = main.area.book.home_at
+	main.enter_at("sand_qu_s4/塌井西沿")
+	main.snap_cam()
+	if route in ["pumpmud", "pumpmix"]:
+		ok(eco.lift_up({"id": "wet_mud", "stolen": true}).ok, "没带泥袋")
+	await f(35)
+	ok(Rect2(main.area.origin, main.VIEW).grow(-20).has_point(home + Vector2(4500, -1466)), "站在桥上看不见管口")
+	if route in ["pumpmud", "pumpmix"]:
+		await until(func(): return d.beat() > 3.15, 3.0)
+		await _pump_action("mud")
+		ok(await until(func(): return d._bag.get("st") == "lie", 1.0), "错过吸气却没停在网前")
+		ok(await until(func(): return d._bag.get("st") == "back", 2.0), "吐气没有退还泥袋")
+		ok(await until(func(): return d._bag.is_empty(), 3.2), "坡上接不回泥袋")
+		ok(not d.choked() and main.memory.has("mud_rim") and eco.count("wet_mud") == 0, "推早了丢失或复制了稀泥")
+		if route == "pumpmix": await until(func(): return d.beat() > 0.7 and d.beat() < 1.0, 2.0)
+	if route == "pumpmud":
+		await until(func(): return d.beat() > 9.2, 1.0)
+		await _pump_action("mud")
+		await f(64)
+		ok(main.flag("pump_fed") and not main.memory.has("mud_rim") and not d._net_off(), "第二次没喂进去")
+	elif route == "pumploose":
+		for i in 3:
+			if i: await until(func(): return d.beat() < 0.2, 10.0)
+			p.sim = {"down": true}
+			ok(await until(func(): return d._pin >= 0.0, 2.0), "第 %d 次吸到网上没弹出销钉" % (i + 1))
+			p.sim = {}
+			ok(int(main.memory.get("pump_loose", 0)) == i + 1, "松扣数不对")
+			ok(await until(func(): return not p.carried, 3.5), "没回到西沿")
+			ok(not main.busy and not p.frozen and d._net_off() == (i == 2), "抱网脱身的时机不对")
+		ok(main.memory.get("net_rim", false), "滤网没跟着落在西沿")
+	else:
+		p.sim = {"down": true}
+		await f(46)
+		p.sim = {}
+		await f(15)
+		ok((p.feet() - home).distance_to(Vector2(4444, -1483)) < 18.0, "从桥上没走到石头后")
+		if route == "pump":
+			await until(func(): return d.beat() > 2.78, 2.0)
+			p.sim = {"right": true}
+			await f(24)
+			p.sim = {}
+			await _pump_action("net")
+			ok(p.frozen and d._twist >= 0.0, "没拽住堵着的网")
+			p.sim = {"left": true}
+			await f(24)
+			p.sim = {}
+			ok(not p.frozen and not d._net_off() and d.caught_n == 0, "发现卡住往回走没能及时撤手")
+		else: await until(func(): return d.beat() > 3.2, 2.0)
+		ok(d._wad == "in" and d._lift == 0.0, "堵着水草就弹起了铜环")
+		ok(await until(func(): return d._coughing(), 0.7) and d._lift == 0.0, "没看见咳水草")
+		ok(await until(func(): return d._lift > 0.05, 0.6) and not d._coughing(), "咳完扣环没翻起来")
+		p.sim = {"right": true}
+		await f(25)
+		p.sim = {}
+		await _pump_action("net")
+		await f(30)
+		ok(d._net_off() and not p.frozen and not main.flag("pump_fed"), "拆网和吞石没分开")
+		if route == "pumpmix":
+			ok(await until(func(): return p.carried, 1.0), "没被吹回来")
+			ok(await until(func(): return not p.carried, 3.0), "没能站起来")
+			await f(6)
+			ok(not main.memory.has("mud_rim") and main.memory.get("laid", []).size() == 1, "改走拆网时没留下推回来的袋子")
+			p.sim = {"interact": true}
+			await f(2)
+			p.sim = {}
+			await f(40)
+			ok(eco.count_stolen("wet_mud") == 1 and main.memory.laid.is_empty(), "不能原地捡回泥袋，或捡回后丢了来历")
+	ok(await until(func(): return d.gone, 12.0), "机器没瘫下去")
+	ok(main.flag("pump_gone") and d._walls.is_empty() and not p.frozen, "机关结束没放人")
+	p.sim = {"right": true}
+	ok(await until(func(): return p.feet().x > home.x + 4745.0, 4.0), "没走过东沿")
+	p.sim = {}

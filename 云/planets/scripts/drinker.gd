@@ -30,6 +30,8 @@ const GRASS := Color8(98, 96, 58)
 const WATER := Color8(240, 206, 168)
 const PIT := [[4340.0, -1536.0], [4400.0, -1494.0], [4540.0, -1454.0], [4680.0, -1494.0], [4740.0, -1536.0]]       # 坑的两边台阶
 
+const CLASP := preload("res://planets/art/newlook/drinker/滤网扣.png")
+const RETURN_X := 13.0                 # 西沿往左，吹回来正好伸手捡得着
 const KIT := "res://planets/art/newlook/drinker/"
 const NO_PLUG := "res://planets/art/patrol/sand_dredger/sand_dredger_没塞布.png"          # 格子和原来那张一模一样
 var law: Node
@@ -52,7 +54,9 @@ var _stone: float = -1.0               # 石头被吸过去几秒了
 var _what: String = ""                 # 卡在里头的是什么
 var _push: Dictionary = {}             # 西沿、管口那两个按键
 var _pry: Dictionary = {}
-var _was: int = -1                     # 上一帧在吸、停、吼哪一段
+var _lift: float = 0.0                 # 铜环从贴着滤网翻起来
+var _toss: float = -1.0                # 拧下来的网在石头前面磕一下
+var _pin: float = -1.0                 # 最近一颗飞出去的销钉
 var _rope: Node2D                      # 绳姨
 var _hers: RefCounted                  # 她那袋稀泥怎么偷（mud_bag.gd）
 var _wells: Array[Dictionary] = []     # 她那两口井的绳子：{x, y, floor, a 整根晃多少, av, b 底下拽上来的那一抖, bv, wind, held 她正攥着, told 这一趟拽过了}
@@ -121,6 +125,10 @@ func build(l: Node) -> void:
 			_walls.append(wall)
 	_push = _key("推下去", _v(all.rim), "mud")
 	_pry = _key("拧下来", Vector2(float(all.mouth[0]) - 4.0, _pit(float(all.mouth[0]) - 4.0)), "net")
+
+	# 触手够得着网的左耳。站在桥上、石头后面都够不着。
+	_pry.other = _pry.pos - Vector2(14, 4)
+	_push.other = _push.pos - Vector2(RETURN_X, 0)
 
 func _exit_tree() -> void:
 	for a: Dictionary in [_push, _pry]: area.actions.erase(a)
@@ -293,7 +301,10 @@ func look() -> Vector2:
 	if gone and _end > 9.0: return Vector2.ZERO
 	var at: Vector2 = main.player.position - home
 	var over: float = smoothstep(float(all.end.pop), float(all.end.flat) + 0.2, _end) if main.player.axis() == 0 else 0.0      # 瘫下去的时候再往东让一点，看得见对面的坑沿
-	return Vector2(115.0 + 40.0 * over, 0) * (1.0 - smoothstep(6.6, 9.0, _end)) * smoothstep(4160.0, 4330.0, at.x) * (1.0 - smoothstep(4500.0, 4700.0, at.x)) * smoothstep(-1700.0, -1600.0, at.y) * (1.0 - smoothstep(-1440.0, -1400.0, at.y))
+	# 人还站在上层木板时就能看见下面的管口。顺台阶往下走，逐渐收回这段俯视。
+	var dip := clampf(-1457.0 - at.y, 0.0, 72.0)
+	var ahead := lerpf(94.0, 44.0, smoothstep(4350.0, 4500.0, at.x))
+	return Vector2(ahead + 40.0 * over, dip) * (1.0 - smoothstep(6.6, 9.0, _end)) * smoothstep(4160.0, 4330.0, at.x) * (1.0 - smoothstep(4500.0, 4700.0, at.x)) * smoothstep(-1700.0, -1600.0, at.y) * (1.0 - smoothstep(-1440.0, -1400.0, at.y))
 
 func _near() -> bool:
 	var at: Vector2 = main.player.position - home
@@ -303,41 +314,93 @@ func _net_off() -> bool:
 	return main.flag(str(all.net))
 
 # ================================================================ 她能做的
+func action_rect_at(what: String) -> Rect2:
+	if what == "net": return Rect2(home + _v(all.mouth) - Vector2(26, 24), Vector2(42, 28))
+	return Rect2(home + _ready_bag() - Vector2(11, 21), Vector2(22, 22))
+
+func _can_pry() -> bool:
+	return not choked() and not _net_off() and phase() == 1 and not _coughing() and _bag.is_empty() and _her.is_empty()
+
+func _hardware(dt: float) -> void:
+	if _toss >= 0.0:
+		_toss += dt
+		if _toss >= 0.36:
+			_toss = -1.0
+			if _near(): law.sfx("pat")
+	if _can_pry() and _wad != "in":
+		if _lift == 0.0 and _near(): law.sfx("tools_clink")
+		_lift += dt
+	else: _lift = 0.0
+	if _pin >= 0.0:
+		_pin += dt
+		if _pin > 0.64: _pin = -1.0
+
 func why_not(_a: Dictionary) -> String:
 	return ""
 
 func run(what: String) -> bool:
 	if not _her.is_empty() or _twist >= 0.0 or choked(): return false
 	if what == "net":
-		if phase() != 1 or _net_off() or _coughing(): return false
+		if not _can_pry(): return false
 		_twist = 0.0
 		_pry_t = 0.0
+		main.player.facing = 1 if main.player.position.x < _pry.pos.x else -1
 		main.player.frozen = true
 		law.sfx("wire_scrape")
 		return true
-	if not _bag.is_empty(): return false
-	if not main.memory.get("mud_rim", false) and not law.eco.drop(str(all.mud.item), 1, true).ok: return false
+	if what != "mud" or not _bag.is_empty() or _net_off(): return false
+	var from := _ready_bag()
+	if not main.memory.get("mud_rim", false):
+		var take: Dictionary = _lay_mud()
+		if not take.ok: return false
+		main.memory["mud_rim"] = take.what                     # 退出也留在坡上，连同来历一起存
 	_startle()
-	main.memory["mud_rim"] = true                              # 推下去半路退出的：袋子还在西沿
-	_bag = {"st": "down", "t": 0.0}
+	_bag = {"st": "down", "t": 0.0, "from": from}
 	law.sfx("pat")
 	main.save_soon()
 	return true
 
+# 和背包拿东西同一顺序。如果改走拆网这条路，没吃掉的泥袋要能捡回来。
+func _lay_mud() -> Dictionary:
+	var bag: Array = law.eco.s.bag
+	var k := -1
+	for i in bag.size():
+		if bag[i].id != all.mud.item: continue
+		if k < 0 or bag[k].has("from") or bag[i].has("stolen"): k = i
+	return law.eco.lay(k)
+
+func _leave_mud() -> void:
+	var q: Variant = main.memory.get("mud_rim", false)
+	if not q: return
+	var item: Dictionary = q if q is Dictionary else {"id": all.mud.item}     # 旧档只记了 true
+	item["at"] = [float(all.rim[0]) - RETURN_X, all.rim[1]]
+	main.memory["laid"] = main.memory.get("laid", []) + [item]
+	main.memory.erase("mud_rim")
+	main.save_soon()
+
 func _twisting(dt: float) -> void:
 	_twist += dt
 	if _wad == "in":                                           # 草还糊着，拧不动：网给拽出来一点又弹回去，草跟着抖
+		# 试出卡住了还能往石头后面撤。松手不会让风停，咳出来时仍要躲好。
+		if main.player._held("left"):
+			_let_go()
+			law.sfx("lift_creak")
+			return
 		_twist = minf(_twist, 0.15)
 		if int(_pry_t / 0.5) != int((_pry_t + dt) / 0.5): law.sfx("lift_creak")
 		_pry_t += dt
-	if phase() == 2 or _coughing():                            # 没赶上，它吐了、咳了
+	if main.player.look.has_method("hauling"):
+		var grip: Vector2 = home + _v(all.mouth) + Vector2(-14, -13 + _tugged())
+		main.player.look.hauling(grip, sin(PI * _twist / float(all.twist)))
+	if phase() != 1 or _coughing():                            # 没赶上，它吐了、咳了
 		_twist = -1.0
 		main.player.frozen = false
-		_take_her(false)
+		_take_her(phase() == 0)
 	elif _twist >= float(all.twist):
 		_twist = -1.0
 		main.player.frozen = false
 		law.sfx("tools_clink")
+		_toss = 0.0
 		main.open_up(str(all.net))
 
 func _roll(dt: float) -> void:
@@ -362,7 +425,9 @@ func _roll(dt: float) -> void:
 				_bag = {"st": "back", "t": 0.0}
 				law.sfx("nav_alert")
 		"back":
-			if _bag.t >= float(all.mud.back): _bag = {}
+			if _bag.t >= float(all.mud.back):
+				_bag = {}
+				if _near(): law.sfx("pat")
 
 func _choke(what: String) -> void:
 	_what = what
@@ -400,6 +465,9 @@ func _carry_her(dt: float) -> void:
 	var at: Vector2 = a
 	if _her.suck:
 		var on: float = float(all.pull) + float(all.stuck)
+		if was < float(all.pull) and t >= float(all.pull):
+			_pin = 0.0
+			law.sfx("tools_clink")
 		if t < on:
 			var k: float = clampf(t / float(all.pull), 0.0, 1.0)
 			at = a.lerp(stuck, k * k)
@@ -545,6 +613,7 @@ func _physics_process(dt: float) -> void:
 	_full = maxf(_full - dt, 0.0)
 	_swing(dt)
 	_hers.tick(dt)
+	if main.memory.has("mud_rim") and _net_off() and _bag.is_empty(): _leave_mud()
 	if gone:
 		_end += dt
 		_wad_tick(dt)
@@ -576,11 +645,10 @@ func _physics_process(dt: float) -> void:
 	elif _near():
 		if main.flag(str(all.fed)): _choke("stone" if _net_off() else "mud")      # 没看完就退出的
 		elif _net_off() and ph == 0 and beat() > 0.3 and beat() < 2.0 and _her.is_empty(): _stone = 0.0
-		if ph == 1 and _was == 0 and not _net_off(): law.sfx("tools_clink")        # 一停，滤网就松一下，叮当响
-	_was = ph
+	_hardware(dt)
 	var ready_: bool = not choked() and _stone < 0.0 and _her.is_empty() and _twist < 0.0
 	_show_key(_push, ready_ and not _net_off() and _bag.is_empty() and (main.memory.get("mud_rim", false) or law.eco.count(str(all.mud.item)) > 0))
-	_show_key(_pry, ready_ and not _net_off() and ph == 1 and not _coughing())
+	_show_key(_pry, ready_ and _can_pry())
 
 # ================================================================ 清掉以后
 ## 渠尾那一截的水涨回来：塌下来的石头往西，一共涨 all.rise.up 像素，要 all.rise.sec 秒；读档进来就是涨好的。
@@ -726,7 +794,41 @@ func _bit(row: int, col: int, at: Vector2, on: Node2D = null) -> void:
 func _flat() -> bool:
 	return _pic != null and _end >= float(all.end.pop) and int(_cell()[1]) == _kit.clips["崩"]["身"].size() - 1
 
+func _clasp(col: int, row: int, at: Vector2) -> void:
+	_fore.draw_texture_rect_region(CLASP, Rect2(at.round(), Vector2(20, 16)), Rect2(20 * col, 16 * row, 20, 16))
+
+func _draw_clasp() -> void:
+	if _pic == null or choked() or _net_off(): return
+	var n := clampi(int(main.memory.get("pump_loose", 0)), 0, 3)
+	if _her.get("suck", false) and _her.t < float(all.pull): n = maxi(n - 1, 0)
+	var band := _v(all.mouth) - Vector2(10, 25)
+	_clasp(n, 1, band)
+	if _pin >= 0.0:
+		var t := _pin
+		_clasp(4, 1, band + Vector2(5 * (n - 1) - 78 * t, -178 * t + 300 * t * t))
+	if _her.get("net", false) and _her.t > float(all.pull) + float(all.stuck): return
+	# 草还堵着时听不到松扣声。咳完弹起，下一阵风前先压低。
+	var frame := mini(3, ceili(_lift * 22.0))
+	if not _nap and beat() > float(air.suck) + float(air.stop) - 0.25: frame = mini(2, frame)
+	var tug := clampf(_twist / float(all.twist), 0.0, 1.0)
+	var pivot := _v(all.mouth) + Vector2(-13, -5 + _tugged() - 2 * n - 9 * tug)
+	_clasp(frame, 0, pivot - Vector2(14, 13))
+
 func _draw_fore() -> void:
+	_draw_clasp()
+	if _toss >= 0.0:
+		var k := clampf(_toss / 0.36, 0.0, 1.0)
+		var rest := Vector2(4454, _pit(4474.0) - 28.0)
+		var at := Vector2(4480, -1490).lerp(rest, k) - Vector2(0, 12.0 * sin(k * PI))
+		_bit(1, maxi(0, roundi(7 - k * 10.0)) if k < 0.8 else 8, at, _fore)
+	_draw_mud()
+	if _bag.is_empty() and area.actions.has(_push) and not main.memory.get("mud_rim", false) and _bits != null:
+		var k := _unpack()
+		if k > 0.0:
+			# 从大衣下摆露出来，放在脚边。经过西沿没推就收回去。
+			var rows := ceili(k * 20.0)
+			var foot := _ready_bag().round()
+			_fore.draw_texture_rect_region(_bits, Rect2(foot - Vector2(20, rows), Vector2(40, rows)), Rect2(0, 32 - rows, 40, rows))
 	if _flat():
 		_put(_kit["残骸"]["前"], _fore)
 		if _cloth: _put(_kit["残骸"]["晾布"], _fore)
@@ -754,7 +856,7 @@ func _draw() -> void:
 		_put(q["泄"][i])
 		_put(q["板"][i])
 	_draw_blast()
-	_draw_mud()
+	_draw_hers()
 
 ## 石头。被吸过去、咬在管口、崩开的时候顶出来，滚回它原来的地方附近
 func _draw_stone() -> void:
@@ -772,6 +874,9 @@ func _draw_stone() -> void:
 		var x: float = lerpf(at.x, mouth.x, k)
 		at = Vector2(x, _pit(x) - 4.0 * k)
 		turn = k * TAU
+	elif _net_off() and not choked() and phase() == 0 and beat() <= 0.3:
+		# 网已经不在了，下一口先晃一下才滚动。
+		at.x += roundf(2.0 * sin(beat() * 42.0))
 	turn = roundf(turn / (PI / 8.0)) * PI / 8.0                          # 一格一格转
 	draw_set_transform(at.round() + Vector2(0, -20), turn)
 	draw_texture(_rock, Vector2(-30, -21))
@@ -781,7 +886,7 @@ func _draw_stone() -> void:
 func _draw_net(q: Dictionary, i: int) -> void:
 	if _net_off():
 		if main.memory.get("net_rim", false): _bit(1, 10, _v(all.rim) + Vector2(-66, -28))
-		else: _bit(1, 8, Vector2(4454, _pit(4474.0) - 28.0))
+		elif _toss < 0.0: _bit(1, 8, Vector2(4454, _pit(4474.0) - 28.0))
 		return
 	if _her.get("net", false) and _her.t > float(all.pull) + float(all.stuck): return
 	var n: int = clampi(int(main.memory.get("pump_loose", 0)), 0, 2)
@@ -825,28 +930,39 @@ func _draw_blast() -> void:
 
 ## 一袋稀泥，袋底正中在 at。col：0 立着 1 坐扁 2 躺着，3 往后是滚的八个方向，每个往右多倒 45 度
 func _sack(at: Vector2, col: int = 0) -> void:
-	_bit(0, col, at - Vector2(20, 32))
+	_bit(0, col, at - Vector2(20, 32), _fore)
 
 ## 她那一袋：踩着的、拽着的、抛回去的
 func _draw_hers() -> void:
 	if not _hers.out or not is_instance_valid(_hers.who): return
-	_sack(_hers.at(), _hers.col())
+	_bit(0, _hers.col(), _hers.at() - Vector2(20, 32))
+
+func _unpack() -> float:
+	var d: Vector2 = main.player.feet() - home - _v(all.rim)
+	return (1.0 - smoothstep(32.0, 60.0, absf(d.x))) * (1.0 - smoothstep(24.0, 42.0, absf(d.y)))
+
+func _ready_bag() -> Vector2:
+	var rim := _v(all.rim)
+	if main.memory.get("mud_rim", false): return rim - Vector2(RETURN_X, 0)
+	var feet: Vector2 = main.player.feet() - home
+	return (feet - Vector2(0, 10)).lerp(Vector2(clampf(feet.x + 19, rim.x - RETURN_X, rim.x), rim.y), _unpack())
 
 func _draw_mud() -> void:
 	var rim: Vector2 = _v(all.rim)
 	if _bag.is_empty():
-		if main.memory.get("mud_rim", false): _sack(rim + Vector2(-16, 0))
-	_draw_hers()
-	if _bag.is_empty(): return
+		if main.memory.get("mud_rim", false): _sack(_ready_bag())
+		return
 	var n: int = int(float(_bag.t) * 10.0)                       # 换方向一格 100 毫秒，走是平滑的
 	match _bag.st:
 		"down":                                                  # 连滚带滑，到底是躺着的
 			var x: float = lerpf(rim.x, float(all.mouth[0]) - 4.0, pow(clampf(_bag.t / float(all.mud.slide), 0.0, 1.0), 1.5))
-			_sack(Vector2(x, _pit(x)), 3 + roundi(10.0 * pow(clampf(n / (float(all.mud.slide) * 10.0), 0.0, 1.0), 1.5)) % 8)
+			var k := smoothstep(0.0, 0.18, float(_bag.t))
+			var at: Vector2 = _bag.from.lerp(Vector2(x, _pit(x)), k)
+			_sack(at - Vector2(0, 4.0 * sin(k * PI)), 3 + roundi(10.0 * pow(clampf(n / (float(all.mud.slide) * 10.0), 0.0, 1.0), 1.5)) % 8)
 		"lie": _sack(Vector2(float(all.mouth[0]) - 4.0, _pit(float(all.mouth[0]) - 4.0)), 2)
 		"back":                                                  # 喷上去，越过西沿，再慢慢滚回脚边，立住
 			var k: float = clampf(_bag.t / 0.8, 0.0, 1.0)
 			if k < 1.0: _sack(Vector2(lerpf(float(all.mouth[0]), rim.x - 60.0, k), lerpf(_pit(float(all.mouth[0])), rim.y, k) - 70.0 * sin(PI * k)), 3 + posmod(2 - n, 8))
 			else:
 				var j: float = smoothstep(0.0, 1.0, (_bag.t - 0.8) / (float(all.mud.back) - 0.8))
-				_sack(Vector2(lerpf(rim.x - 60.0, rim.x - 16.0, j), rim.y), 3 + posmod(-roundi((1.0 - j) * 6.0), 8))
+				_sack(Vector2(lerpf(rim.x - 60.0, rim.x - RETURN_X, j), rim.y), 3 + posmod(-roundi((1.0 - j) * 6.0), 8))
