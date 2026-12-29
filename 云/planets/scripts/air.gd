@@ -160,7 +160,7 @@ func _bind(a: Node2D) -> void:
 		_fire.pot = pot
 		add_child(_fire)
 	_push()
-	_scroll()
+	# _process 在 _wear 之后统一更新镜头，此时还没有新主角的材质。
 
 ## 最靠后的一层跟世界一起走的图在第几层。鸟、大烟囱的烟画在它后面
 func _world_z() -> int:

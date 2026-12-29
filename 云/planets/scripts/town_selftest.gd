@@ -86,6 +86,7 @@ func run() -> void:
 	if "fang" in only: await load("res://planets/scripts/fang_selftest.gd").new().run(self)
 	if "zha" in only: await load("res://planets/scripts/zha_selftest.gd").new().run(self)
 	if "lg" in only: await load("res://planets/scripts/lg_selftest.gd").new().run(self)
+	if "wheel" in only: await _wheel()
 	if "locks" in only: await load("res://planets/scripts/locks_selftest.gd").new().run(self)
 	if "foot" in only: await _foot()
 	if "long" in only: await _long()
@@ -93,6 +94,92 @@ func run() -> void:
 	if "market" in only: await _market()
 	print("SELFTEST %s checks=%d fails=%d" % ["PASS" if main.fails == 0 else "FAIL", main.checks, main.fails])
 	get_tree().quit(0 if main.fails == 0 else 1)
+
+## --towntest=wheel --newlook --locks。右边接手，拖泥，松开后用键盘继续。满包的陶罐留在铺内。
+func _wheel() -> void:
+	var w: Node2D = main.area.get_node_or_null("拉坯")
+	ok(w != null and main.save_to == "", "拉坯需要新版地图和测试存档")
+	if not w or main.save_to != "": return
+	main.enter_at("拉坯铺门口")
+	main.snap_cam()
+	await f(15)
+	p.sim = {"up": true}
+	await f(3)
+	p.sim = {}
+	await f(60)
+	ok(town.inside(w.HOUSE), "没有进拉坯铺")
+	var home: Vector2 = w.position
+	p.sim = {"left": true}
+	await until(func(): return p.feet().x < home.x + 709, 1.5)
+	p.sim = {}
+	await f(40)
+	ok(w.near() and w.clay.spin > 0 and not w.on, "走到盘右边没看见盘子转")
+	p.sim_on = false
+	var grip := func(down: bool):
+		var e := InputEventMouseButton.new()
+		e.position = (home + Vector2(686, 374) - main.area.origin).round()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		get_viewport().push_input(e, true)
+	grip.call(true)
+	await f(75)
+	ok(w.on and absf(p.feet().x - home.x - w.STAND) < 2 and not p.lead, "点泥后没有自己绕到左边站稳")
+	for side in [-1, 1]:
+		var e := InputEventMouseMotion.new()
+		e.position = Vector2(w._drag + 8 * side, 180)
+		get_viewport().push_input(e, true)
+		await f(4)
+		ok(w.clay.push == side, "泥没有跟着拖动")
+	grip.call(false)
+	await f(3)
+	ok(w.clay.push == 0, "松开鼠标还在使劲")
+	p.sim_on = true
+	p.sim = {"interact": true}
+	await f(2)
+	p.sim = {}
+	await f(6)
+	ok(not w.on and not p.frozen and not p.lead and w.pots().is_empty(), "撒手后仍被锁住或提前拿了成品")
+	p.sim = {"interact": true}
+	await f(3)
+	p.sim = {}
+	await f(12)
+	ok(w.on, "不能接着扶")
+	# 只快进泥的生长。收手、取物、重新进屋和读档仍走实机。
+	var eco: RefCounted = main.eco
+	for i in eco.capacity():
+		if eco.slots_used() >= eco.capacity(): break
+		eco.find("cloth")
+	ok(eco.slots_used() == eco.capacity(), "没放满衣袋")
+	var before: int = eco.count("jar")
+	var disk := "user://pot_test_%d.json" % Time.get_ticks_usec()
+	main.save_to = disk
+	w.clay.tall = 40
+	w.clay._finish()
+	await f(195)
+	ok(w.pots().size() == 1 and not w.on and eco.count("jar") == before and main.memory.laid.size() == 1, "满包时丢了成品或者重复领取")
+	main.load_save()
+	main.save_to = ""
+	DirAccess.remove_absolute(disk)
+	main.load_area("sand", "拉坯铺门口")
+	town = main.area.town
+	await f(30)
+	var coat: Node = main.area.get_node("看包")
+	ok(main.memory.laid.size() == 1 and not coat._same_side(main.memory.laid[0]), "读档后陶罐丢失或掉到街上")
+	p.sim = {"up": true}
+	await f(3)
+	p.sim = {}
+	await f(65)
+	main.player.place(home + Vector2(630, 398))
+	await f(12)
+	ok(coat._by() >= 0, "进屋后够不到留下的陶罐")
+	for i in 40:
+		if eco.slots_used() < eco.capacity(): break
+		eco.lay(eco.s.bag.size() - 1)
+	p.sim = {"interact": true}
+	await f(3)
+	p.sim = {}
+	await f(10)
+	ok(eco.count("jar") == before + 1 and main.memory.laid.is_empty(), "腾位后不能拿回陶罐")
 
 # ---------------------------------------------------------------- 背景和跨块的大图
 func _scenery() -> void:

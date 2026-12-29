@@ -94,7 +94,7 @@ func can_open() -> bool:
 	return not (area.has_node("客栈的铺盖") and area.get_node("客栈的铺盖").near())
 
 ## 脚边那件是第几个，没有是 -1。别的东西也等着按 E 的时候让给它
-func _by() -> int:
+func nearest_item() -> int:
 	if on or not _free() or not _fly.is_empty(): return -1
 	var f: Vector2 = main.player.feet() - area.book.home_at
 	var best := -1
@@ -102,6 +102,10 @@ func _by() -> int:
 		var at := _at(laid()[i])
 		if not _same_side(laid()[i]): continue
 		if absf(at.x - f.x) <= REACH and absf(at.y - f.y) <= 8.0 and (best < 0 or absf(at.x - f.x) < absf(_at(laid()[best]).x - f.x)): best = i
+	return best
+
+func _by() -> int:
+	var best := nearest_item()
 	if best < 0 or _door(main.player.feet()) or not area.action_near(main.player.position).is_empty(): return -1      # 机关先
 	for n in area.get_children():
 		if n == self: continue
