@@ -69,7 +69,7 @@ func _local(m: Node, a: Dictionary, d: Dictionary, action: String) -> String:
 		var g: Dictionary = way.gate
 		var goal: String = "E  " + m.word(g.goal) if m.words.has(g.goal) else m.word("hint_in_e" if g.dir < 0 else "hint_out_e")
 		if p.axis() != 0: goal = m.word("hint_stop") + "  " + goal
-		return _select(goal, _feet(g.pos, 32, 42), "interact" if p.axis() == 0 else "")
+		return _select(goal, g.get("focus_rect", _feet(g.pos, 32, 42)), "interact" if p.axis() == 0 else "")
 	if area.town and p.state == "ground" and not p.carried:
 		var id: String = area.town.door_at(f)
 		var entering := id != ""

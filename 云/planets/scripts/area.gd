@@ -445,7 +445,8 @@ var gates: Array[Dictionary] = []    # 两圈之间的路口：{pos, to, dir -1 
 
 ## 站在哪个路口，没有返回空
 func gate_near(feet: Vector2) -> Dictionary:
-	for g in gates: if absf(g.pos.x - feet.x) <= 12.0 and absf(g.pos.y - feet.y) < 6.0: return g
+	for g in gates:
+		if absf(g.pos.y - feet.y) < 6.0 and absf(g.pos.x - feet.x) <= float(g.get("reach", 12.0)): return g
 	return {}
 
 ## 挪过去 dx（一整圈）以后，脚下这条路是哪一条

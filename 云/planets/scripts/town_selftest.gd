@@ -87,6 +87,7 @@ func run() -> void:
 	if "zha" in only: await load("res://planets/scripts/zha_selftest.gd").new().run(self)
 	if "nest" in only: await _nest()
 	if "pond" in only: await _pond()
+	if "bar" in only: await _cistern()
 	if "tub" in only: await _tub_input()
 	for route in ["pump", "pumpmud", "pumpmix", "pumploose"]:
 		if route in only: await _pump(route)
@@ -1886,4 +1887,70 @@ func _tub_input() -> void:
 	_vat_click(at, false)
 	await f(56)
 	ok(not u.riding() and p.state == "ground" and main.prompt.self_modulate.a == 1, "点盆没落岸或下船后别的提示也消失")
+	p.sim_on = true
+
+## --towntest=bar --newlook --locks。点门缝试闩，从井口爬下，站在动作范围边缘开门，再点两面门板。
+func _cistern() -> void:
+	main.patrol_on = true
+	main.set_part(main.part)
+	var cd: Node2D = main.people.law.cellar
+	if main.save_to != "" or not is_instance_valid(cd) or cd.open > 0:
+		ok(false, "水窖自测要隔离存档、--newlook 和 --locks")
+		return
+	main.enter_at("sand_qu_x1/窖水路口")
+	main.snap_cam()
+	await f(25)
+	p.sim_on = false
+	var outside: Vector2 = cd._at[1] - Vector2(22, 32)
+	var at: Vector2 = outside - main.area.origin
+	ok(main.focus._hit(at).get("cmd") == "action" and main.gate_now().is_empty(), "点不到门缝或能绕过闩")
+	_vat_click(at, true)
+	_vat_click(at, false)
+	await f(6)
+	ok(cd._pushed < 0.0 and main.focus.buttons.is_empty(), "推门时还在提示重按")
+	p.sim_on = true
+	p.sim = {"right": true}
+	await f(4)
+	p.sim = {}
+	await f(16)
+	ok(cd._pushed > 3.5 and not p.frozen, "手没碰到门就离开还在敲门")
+	main.enter_at("sand_qu_x1/窖水路口")
+	main.snap_cam()
+	await f(25)
+	p.sim_on = false
+	at = outside - main.area.origin
+	_vat_click(at, true)
+	_vat_click(at, false)
+	await f(60)
+	ok(cd.why_not(cd._try) == "barred" and cd.open == 0 and not p.frozen, "外推没见闩或推开了")
+	p.sim_on = true
+	main.enter_at("sand_ji_x2/水井")
+	main.snap_cam()
+	await f(25)
+	p.sim = {"down": true}
+	await f(200)
+	p.sim = {}
+	await f(20)
+	ok(p.state == "ground" and absf(p.feet().y - cd._at[0].y) < 3.0, "从井口下不到水窖")
+	p.sim = {"left": true}
+	await f(28)
+	p.sim = {}
+	await f(20)
+	ok(main._act_here().get("run") == "door" and absf(p.feet().x - cd._at[0].x) > 12.0, "没走到原先开闩却进不去的地方")
+	var a: Dictionary = main._act_here()
+	if a.is_empty(): return
+	main.use_action(a)
+	await f(36)
+	ok(cd._bar > 0 and cd._bar < 1 and cd.open == 0 and p.frozen, "没先抽闩")
+	ok(await until(func(): return cd.open == 1.0 and not p.frozen, 2.0), "门没打开或人卡住了")
+	ok(main.flag(cd.spec.flag) and not main.gate_now().is_empty(), "抽闩后原地进不去")
+	p.sim_on = false
+	await f(12)
+	for i in 2:
+		at = (cd._at[0] - Vector2(10, 33) if i == 0 else outside) - main.area.origin
+		ok(main.focus._hit(at).get("cmd") == "interact", "开了门点不到门板")
+		_vat_click(at, true)
+		_vat_click(at, false)
+		await f(95)
+		ok(p.feet().distance_to(cd._at[1-i]) < 3.0 and not main.busy and not p.frozen, "从水窖门走不到对面")
 	p.sim_on = true
