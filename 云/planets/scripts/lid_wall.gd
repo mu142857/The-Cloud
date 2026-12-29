@@ -15,6 +15,7 @@ var book := {}
 var t := -1.0                          # 冲开几秒了，-1 = 还封着
 var _pics := {}
 var _hush := 0.0                       # 在跟前站了几秒
+var _seams := 0                      # 先从上到下透火，再掉砖
 var _cell := -1
 var _front := Node2D.new()
 var _glow := Node2D.new()
@@ -74,6 +75,12 @@ func _physics_process(dt: float) -> void:
 	var now: int = _now()
 	if now == _cell: return
 	_cell = now
+	# 散砖飞到人跟前才沾灰。从井梯过来刚好停在门槛上，别把她打回梯子底。
+	if now == 3:
+		var p: CharacterBody2D = main.player
+		if p.state == "ground" and not p.locked and not p.carried and not main.busy and not p.frozen and p.look.has_method("sooty"):
+			for q: Dictionary in _ends():
+				if p.feet().distance_to(_foot(q)) < 40.0: p.look.sooty()
 	for n: Node2D in [self, _front, _glow]: n.queue_redraw()
 
 func _wait(dt: float) -> void:
@@ -83,13 +90,18 @@ func _wait(dt: float) -> void:
 		var d: Vector2 = p.feet() - _foot(q)
 		if absf(d.x) < NEAR and absf(d.y) < 60.0: here = d
 	_hush = _hush + dt if here != null and not main.busy and not p.frozen and not p.carried else 0.0
+	var count := mini(4, ceili(4.0 * _hush / WAIT))
+	if count != _seams:
+		_seams = count
+		_glow.queue_redraw()
+		if count == 2: law.sfx("clay_rub", 0.72, -6)
 	if _hush < WAIT: return
+	_seams = 0
 	t = 0.0
 	law.sfx("box_pop")
 	law.sfx("jar_thump")
 	law.sfx("screw_dish")
-	law._cam_v += Vector2(0, 130.0)
-	if absf(here.x) < 40.0 and p.state != "climb": p.knock(-1 if here.x < 0.0 else 1)      # 正贴着墙：给气浪推开
+	law._cam_v += Vector2(0, 80.0)
 	main.open_up(SEEN)
 
 func _at(q: Dictionary) -> Rect2:
@@ -106,5 +118,16 @@ func _draw_front() -> void:
 	for q: Dictionary in _ends(): if _pics.has(str(q.get("front", ""))): _front.draw_texture(_pics[q.front], _at(q).position)
 
 func _draw_glow() -> void:
+	if _seams > 0:
+		for q: Dictionary in _ends():
+			var base := _at(q).position
+			for i in mini(_seams, q.smoke.size()):
+				var joint: Array = q.smoke[i]
+				var at := base + Vector2(joint[0], joint[1])
+				var k := mini(3, _seams - i)
+				var side := -1 if i % 2 == 0 else 1
+				_glow.draw_rect(Rect2(at - Vector2(k, 0), Vector2(2 * k + 1, 1)), Color("ef8030"))
+				_glow.draw_rect(Rect2(at + Vector2(k * side, -k), Vector2(1, k)), Color("a94716"))
+				_glow.draw_rect(Rect2(at, Vector2(2, 1)), Color("ffda7c"))
 	if _cell < 4: return
 	for q: Dictionary in _ends(): if _pics.has(str(q.get("glow", ""))): _glow.draw_texture(_pics[q.glow], _at(q).position, Color(1, 1, 1, clampf((_cell - 3) / 4.0, 0.0, 1.0)))

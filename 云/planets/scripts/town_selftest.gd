@@ -2280,3 +2280,26 @@ func _kiln_lid(west: bool) -> void:
 	await f(54)
 	p.sim = {}
 	ok((p.feet().x - lid.home.x - lid.spec.door[0]) * j.side < -30, "烟散了还是过不去")
+	# 解完谜从两头各试一次。停在门槛上，原地就能过去，回来不能炸第二回。
+	main.enter_at("sand_yaopo/老窑井脚" if west else "sand_qu_x2/旧渠西头")
+	main.snap_cam()
+	var wall: Node2D = lid.wall
+	var near_door: Vector2 = wall._foot(wall.book.kiln if west else wall.book.drain)
+	var far_door: Vector2 = wall._foot(wall.book.drain if west else wall.book.kiln)
+	p.sim = {"left": true} if west else {"right": true}
+	await f(14)
+	if not west: p.sim = {}
+	await f(6)
+	ok(wall._seams > 0 and wall.t < 0 and not main.flag("yao_wall_seen"), "没先透火就炸开了")
+	await f(4)
+	p.sim = {}
+	await f(68)
+	ok(main.flag("yao_wall_seen") and wall._cell == int(wall.book.kiln.open), "砖墙没开")
+	ok(p.look._soot > 0.0, "没沾上灰")
+	ok(not main.gate_now().is_empty() and p.feet().distance_to(near_door) < 13, "给气浪打出了门口")
+	await _press_once()
+	await f(125)
+	ok(p.feet().distance_to(far_door) < 12 and not main.gate_now().is_empty(), "没从另一头出来")
+	await _press_once()
+	await f(125)
+	ok(p.feet().distance_to(near_door) < 12 and wall.t > 4 and not main.gate_now().is_empty(), "回不去或重复炸墙")
