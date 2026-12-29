@@ -23,6 +23,7 @@ func run(test: Node) -> void:
 	t.ok(g != null and u.sluice != null and u.boats[-1].has("rim"), "凉沟没接上")
 	if g == null: return
 	_pics()
+	await _parallax()
 	await _places()
 	await _rooms()
 	await _market_sky()
@@ -63,6 +64,25 @@ func _pics() -> void:
 		var s: Vector2 = load(i.path).get_size()
 		t.ok(s == Vector2(i.size.x, i.size.y * i.node.vframes) or i in g._bk.values(), "%s 是 %s，数里写的 %s × %d 格" % [i.path.get_file(), s, i.size, i.node.vframes])
 	for m in [g._masks.open, g._masks.shut, g._out_mask]: t.ok(m.node.material == null and m.node.clip_children == CanvasItem.CLIP_CHILDREN_ONLY, "罩子挂了材质，罩不住")
+
+# 沿菜台梯子走过原来的 y=745 开关，再原路返回。竹槽不能自己滑出视口。
+func _parallax() -> void:
+	await _go("sand_lg_kou/菜台二梯口")
+	var trough: Dictionary = g._front.filter(func(i): return i.q.n == "半腰_10_竹槽").front()
+	var start := _eye()
+	var at: Vector2 = trough.node.position - start
+	var deepest := start.y
+	for key in ["down", "up"]:
+		p.sim = {key: true}
+		for j in 77:
+			await t.f(1)
+			var eye := _eye()
+			deepest = maxf(deepest, eye.y)
+			var error: Vector2 = trough.node.position - eye - at + (eye - start) * 1.25
+			t.ok(trough.node.visible and trough.node.modulate.a == 1.0 and error.length() <= 1.0, "竹槽跳位 %s" % eye)
+		p.sim = {}
+		await t.f(5)
+	t.ok(deepest > 745.0 and _eye().y < 745.0, "菜台梯子没有往返跨过原来的切换点")
 
 func _places() -> void:
 	var n := 0

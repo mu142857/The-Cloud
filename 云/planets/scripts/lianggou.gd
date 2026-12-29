@@ -732,8 +732,6 @@ func _draw_leaves() -> void:
 # ---------------------------------------------------------------- 前景
 var _front: Array[Dictionary] = []
 var _cover := 1.0                    # 进了屋，前景全淡掉
-const SLIDE := 0.25                  # 脚边那几组滑进来、滑出去多久
-
 var _fluff: Node2D                  # 飘着的飞絮，见 fluff.gd
 
 func _build_front() -> void:
@@ -744,28 +742,22 @@ func _build_front() -> void:
 	_fluff.build(spec.fluff)
 	var all := Rect2(0, 0, 2760, 3190)
 	for q in spec.front:
-		var i := _pic(q, _z_at(q.z) if q.has("z") else int(_z["最前"]), root, {"speed": area.v(q.speed), "ref": Vector2(q.ref, 0), "zone": all, "q": q, "k": 1.0})
+		# at.x 是相对参考镜头的位置，at.y 是沟内高度。拼在一起的竹槽和藤叶共用同一投影。
+		var depth := maxf(1.25, float(q.speed[0]))
+		var anchor := float(q.at[1]) - 160.0
+		if q.n in ["半腰_10_竹槽", "半腰_10_前景远", "沟口_10_前景远", "沟口_12_粗绳"]:
+			anchor = 740.0
+		var i := _pic(q, _z_at(q.z) if q.has("z") else int(_z["最前"]), root, {"speed": Vector2.ONE * depth, "ref": Vector2(q.ref, anchor), "zone": all, "q": q})
+		i.at.y -= anchor
 		_front.append(i)
-
-## 这一组现在该不该在
-func _due(q: Dictionary) -> bool:
-	for k in [["cam_x", _cam.x], ["cam_y", _cam.y]]: if q.has(k[0]) and (k[1] < float(q[k[0]][0]) or k[1] > float(q[k[0]][1])): return false
-	return true
 
 func _show_front(dt: float) -> void:
 	var inside: bool = area.town.houses.values().any(func(h): return h.inside)
 	_cover = move_toward(_cover, 0.0 if inside else 1.0, dt / 0.25)
 	_fluff.show_at(_cam, dt, _cover)
 	for i in _front:
-		i.k = move_toward(i.k, 1.0 if _due(i.q) else 0.0, dt / SLIDE)
-		var p := place(i, _cam)
-		if i.k < 1.0:
-			var away := 1.0 - smoothstep(0.0, 1.0, i.k)
-			if i.q.slide == "右": p.x += roundf(away * maxf(_cam.x + 480.0 - p.x, 0.0))
-			else: p.y += roundf(away * maxf(_cam.y + 270.0 - p.y, 0.0))
-		_put(i, i.k > 0.0 and _cover > 0.0 and _view().intersects(Rect2(p, i.size)))
-		i.node.position = p
-		i.node.modulate.a = _cover * (smoothstep(float(i.q.edge[0]), float(i.q.edge[1]), _cam.x) if i.q.has("edge") else 1.0)      # 图的左边是齐的，镜头从黑道滑过来时别露出那条直边
+		_put(i, _cover > 0.0 and _seen(i))
+		i.node.modulate.a = _cover
 
 # ---------------------------------------------------------------- 黑道两头：镜头、厚边、明暗
 ## 洞里的图右边只画到 1000，所以在洞里镜头最右停在 520。两头镜头都只跟着人的 x 走，不看时间：停在半路就停住，退回来按原路倒着走，不会跳。
@@ -807,12 +799,11 @@ func settle() -> void:
 	peek = 0.0
 	_idle = 0.0
 
-## 镜头到位以后：该看见的图一次读齐，脚边那几组不滑
+## 镜头到位以后：该看见的图一次读齐
 func finish() -> void:
 	_cam = area.origin - at
 	if main.air and main.air.is_processing(): night = main.air.dusk() if main.air.on else float(main.part == "evening")      # 刚进来那一下 air.gd 还没认出这个区域
 	_want(true)
-	for i in _front: i.k = 1.0 if _due(i.q) else 0.0
 	_show(0.0)
 
 ## main.gd 每帧问：平时的镜头 to，人在 p，这里改成哪
