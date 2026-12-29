@@ -14,7 +14,7 @@ const WIND := preload("res://planets/scripts/wind.gd")
 const DATA := "res://planets/data/nooks.json"
 const TOWN := preload("res://planets/scripts/nook_town.gd")      # 桥墩里头、烟囱里头、车棚顶的鹅
 const KIT := "res://planets/art/newlook/nooks/"
-const NEED := ["石缝里头", "石缝里头_傍晚", "石缝_亮斑_蓝", "石缝_亮斑_暖", "石缝_蓝石头", "石缝_亮东西", "叼东西的鸽子", "鸽子", "风筝_飞", "风筝_飞_远", "风筝_起来", "风筝_叶子", "风筝_桩",
+const NEED := ["石缝里头", "石缝里头_傍晚", "石缝_亮斑_蓝", "石缝_亮斑_暖", "石缝_蓝石头", "石缝_亮东西", "石缝_铜珠", "叼东西的鸽子", "鸽子", "风筝_飞", "风筝_飞_远", "风筝_起来", "风筝_叶子", "风筝_桩",
 	"树后头", "树后头_傍晚", "树后_枝干", "树后_枝干_傍晚", "树后头_两姐妹", "树后头_空吊床", "树外_第三根绳子", "树外_葡萄皮"]
 const BIRD := Vector2(24, 20)            # 鸽子.png 一格。一排 0、1 站着，2、3 啄，4～7 飞；0～2 排是三只醒着的
 const SIT := Vector2(12, 18)             # 站着时脚在格子里的哪儿
@@ -39,7 +39,11 @@ var _blue: Sprite2D
 var _warm: Sprite2D
 var _fright := 9.0                       # 窝里的鸽子受惊几秒了
 var _carry := {}                         # 叼着东西往缝里飞的那只 {t, kind}
-var _next := 2.0
+var _next := 0.28
+var _echo := 9.0                         # 钻进石缝后，里面又反了一下光
+var _offer := ""                         # 手里选的东西，走开就放回包里
+var _inspect := -1                      # 换进新东西时，离她远的那只从地上飞到窝沿
+var _settle := 9.0                        # 亮东西落进窝，鸽子挨个朝它点头
 var _nth := 0
 var _flock: Array[Dictionary] = []       # 跟着她叫的 {pos, vel, st fly / sit, face, still, gone}
 var _coo := 1.0
@@ -266,9 +270,11 @@ func hints() -> PackedStringArray:
 	if _full > 0.0: return PackedStringArray([main.word("bag_full")])
 	if _by_nest():
 		if not main.flag("nook_stone"): return PackedStringArray([_word("take")])
-		var id := _bright()
-		if id != "": return PackedStringArray([_word("put") + " " + law.eco.item_name(id, ["zh", "en", "fr"][main.lang])])
-		if law.eco.count("blue_stone", false) > 0: return PackedStringArray([_word("back")])
+		var options := _offerings()
+		if not options.is_empty():
+			var id := _selected(options)
+			var label: String = _word("back") if id == "blue_stone" else _word("put") + " " + law.eco.item_name(id, ["zh", "en", "fr"][main.lang])
+			return PackedStringArray([label + ("  ↑↓" if options.size() > 1 else "")])
 	if _by_kite(): return PackedStringArray([_word("tug")])
 	return _town.hints()
 
@@ -277,11 +283,21 @@ func _physics_process(dt: float) -> void:
 	_lend()
 	_full = maxf(_full - dt, 0.0)
 	_fright += dt
+	_settle += dt
 	if not _fly.is_empty():
 		_fly.t += dt
-		if float(_fly.t) >= 0.35: _fly = {}
+		if float(_fly.t) >= 0.35:
+			if _fly.b == v(spec.nest.at) and _in("石缝"):
+				_settle = 0.0
+				_inspect = -1
+				if _fly.id != "blue_stone":
+					_inspect = 5 if _fly.a.x >= _fly.b.x else 4
+				_sound("pigeon_coo", -14.0, 1.16)
+			_fly = {}
 	var press: bool = main.player.tapped("interact")
-	if press and _by_nest(): _at_nest()
+	if not _choosing(): _offer = ""
+	elif _turn_offer(): press = false
+	if press and _by_nest() and _full <= 0.0: _at_nest()
 	elif press and _by_kite(): _walk = true
 	_dress_nest(dt)
 	_carrying(dt)
@@ -337,9 +353,45 @@ func _swapped() -> String:
 func _robbed() -> bool:
 	return main.flag("nook_stone") and _swapped() == ""
 
-func _bright() -> String:
-	for q: Array in spec.nest.bright: if law.eco.count(str(q[0]), false) > 0: return str(q[0])
-	return ""
+# 先让她能反悔，礼物不替她送人。预览不扣东西，落手时再核对一遍。
+func _offerings() -> Array[String]:
+	var out: Array[String] = []
+	if law.eco.count("blue_stone", false) > 0: out.append("blue_stone")
+	for q: Array in spec.nest.bright:
+		if law.eco.count(str(q[0]), false) > 0: out.append(str(q[0]))
+	return out
+
+func _selected(options: Array[String]) -> String:
+	return _offer if _offer in options else options[0]
+
+func _choosing() -> bool:
+	return _in("石缝") and not main.player.hands and _full <= 0.0 and _by_nest() and _robbed()
+
+func _turn_offer() -> bool:
+	var delta := int(main.player.tapped("down")) - int(main.player.tapped("up"))
+	var options := _offerings()
+	if _offer != "" and _offer not in options:
+		_offer = ""
+		return true
+	if delta == 0 or options.size() < 2: return false
+	_offer = options[posmod(options.find(_selected(options)) + delta, options.size())]
+	return true
+
+func _slot(i: int, total: int) -> Vector2:
+	return Vector2(float(spec.nest.at[0]) + (i - (total - 1) * 0.5) * 29.0, 68).round()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT or not event.pressed: return
+	if main.player.sim_on or not _choosing(): return
+	var options := _offerings()
+	if options.size() < 2: return
+	var pos: Vector2 = area.origin + event.position - _rooms["石缝"].at
+	for i in options.size():
+		if not Rect2(_slot(i, options.size()) - Vector2(13, 24), Vector2(27, 28)).has_point(pos): continue
+		_offer = options[i]
+		main.player.consume_interaction()
+		get_viewport().set_input_as_handled()
+		return
 
 func _by_nest() -> bool:
 	return _swapped() == "" and _fly.is_empty() and _free() and _in("石缝") and absf(main.player.position.x - _rooms["石缝"].at.x - float(spec.nest.at[0])) <= float(spec.nest.reach)
@@ -356,10 +408,13 @@ func _at_nest() -> void:
 			_full = 2.0
 			return
 		_fright = 0.0
+		_settle = 9.0
 		main.open_up("nook_stone")
 		_sound("pigeon_flap", -8.0)
 	else:
-		if _bright() != "": id = _bright()
+		var options := _offerings()
+		if options.is_empty() or (_offer != "" and _offer not in options): return
+		id = _selected(options)
 		if not law.eco.drop(id).ok: return
 		if id == "blue_stone":                                       # 又放回去了：当没拿过
 			main.set_flag("nook_stone", false)
@@ -389,21 +444,73 @@ func _draw_nest(on: Node2D) -> void:
 		if u > 0.0 and u < 0.9:                                                             # 惊得扑起来，又落回原处
 			_bird(on, foot + Vector2(sin(u * 7.0 + i) * 3.0, -6.0 - 15.0 * sin(PI * u / 0.9)), 4 + int(u * 14.0) % 4, int(b[3]), face)
 			continue
+		if i == _inspect and _settle >= 0.58 and _settle < 2.2:
+			_inspect_nest(on, foot, int(b[3]), _settle - 0.58)
+			continue
+		var nod := _settle - 0.1 * i
+		if nod >= 0.0 and nod < 0.65:
+			face = 1 if q.at[0] > foot.x else -1
+			_bird(on, foot, 1 if nod < 0.12 else (2 if nod < 0.28 or nod > 0.48 else 3), int(b[3]), face, true)
+			continue
 		var beat := fposmod(_t + i * 1.37, 5.1 + i * 0.4)
 		_bird(on, foot, 1 if beat < 0.5 else (2 + int(beat * 5.0) % 2) if beat > 3.9 and not cross else 0, int(b[3]), face, true)
 	var fly := str(_fly.get("id", ""))
 	if not main.flag("nook_stone") and fly != "blue_stone": _stone(on, v(q.stone))
 	elif _swapped() != "" and fly == "": _shiny(on, _swapped(), v(q.at))
+	if _settle < 0.7:
+		_glint(on, v(q.at) + Vector2(2, -13), _settle / 0.7, not main.flag("nook_stone"))
+	if _choosing(): _draw_offers(on)
 	if fly == "": return
 	var k := smoothstep(0.0, 1.0, float(_fly.t) / 0.35)
 	var at: Vector2 = Vector2(_fly.a).lerp(_fly.b, k) - Vector2(0, 10.0 * sin(k * PI))
 	if fly == "blue_stone": _stone(on, at + v(q.stone) - v(q.at))
 	else: _shiny(on, fly, at)
 
+# 鸽子蹬地、落在窝沿探两下，最后滑回地面。飞时对身子，停时对脚。
+func _inspect_nest(on: Node2D, foot: Vector2, row: int, t: float) -> void:
+	var nest := v(spec.nest.at)
+	var face := 1 if nest.x > foot.x else -1
+	var rim := nest + Vector2(-14 * face, 3)
+	if t >= 0.44 and t < 1.12:
+		_bird(on, rim, 2 + int((t - 0.44) * 6.0) % 2, row, face, true)
+		return
+	var back := t >= 1.12
+	var k := (t - 1.12) / 0.5 if back else t / 0.44
+	var at := foot.lerp(rim, 1.0 - k if back else k)
+	at.y -= 6.0 + (10.0 if back else 18.0) * 4.0 * k * (1.0 - k)
+	_bird(on, at, 4 + int(t * 14.0) % 4, row, -face if back else face)
+
+func _draw_offers(on: Node2D) -> void:
+	var options := _offerings()
+	if options.size() < 2: return
+	var chosen := _selected(options)
+	for i in options.size():
+		var id := options[i]
+		var pos := _slot(i, options.size())
+		if id == chosen:
+			on.draw_rect(Rect2(pos - Vector2(6, 0), Vector2(12, 1)), Color8(255, 208, 121))
+			pos.y -= 5
+			_glint(on, pos + Vector2(6, -13), fposmod(_t, 1.6), id == "blue_stone")
+		if id == "blue_stone": _stone(on, pos + v(spec.nest.stone) - v(spec.nest.at))
+		else: _shiny(on, id, pos)
+
+# 鸽嘴、缝口、窝里同一束反光，先亮一点，再收成一粒。
+func _glint(on: Node2D, at: Vector2, phase: float, blue := false) -> void:
+	if phase <= 0.0 or phase >= 1.0: return
+	var r := roundi(4.0 * sin(phase * PI))
+	var c := Color8(146, 213, 255) if blue else Color8(255, 198, 94)
+	var center := at.round()
+	on.draw_rect(Rect2(center - Vector2(0, r), Vector2(1, 2 * r + 1)), c)
+	on.draw_rect(Rect2(center - Vector2(r, 0), Vector2(2 * r + 1, 1)), c)
+	if r > 1: on.draw_rect(Rect2(center - Vector2.ONE, Vector2(3, 3)), Color8(255, 250, 218))
+
 func _stone(on: Node2D, at: Vector2) -> void:
 	on.draw_texture_rect_region(_pics["石缝_蓝石头"], Rect2(at.round(), Vector2(24, 22)), Rect2(24 * (int(_t * 1000.0 / float(spec.nest.stone_ms)) % 4), 0, 24, 22))
 
 func _shiny(on: Node2D, id: String, foot: Vector2) -> void:
+	if id == "copper_bead":
+		on.draw_texture(_pics["石缝_铜珠"], (foot - Vector2(8, 15)).round())
+		return
 	for q: Array in spec.nest.bright: if str(q[0]) == id: on.draw_texture_rect_region(_pics["石缝_亮东西"], Rect2((foot - Vector2(8, 15)).round(), Vector2(16, 16)), Rect2(16 * int(q[1]), 0, 16, 16))
 
 ## at：站着是脚，飞着是身子
@@ -421,11 +528,15 @@ func _near(p: Variant, far := 520.0) -> bool:
 	return not _away() and (main.player.position - home).distance_to(v(p)) < far
 
 func _carrying(dt: float) -> void:
+	_echo += dt
 	if not _carry.is_empty():
 		_carry.t += dt
-		if float(_carry.t) >= float(spec.carry.sec): _carry = {}
+		if float(_carry.t) >= float(spec.carry.sec):
+			_carry = {}
+			_echo = 0.0
+			if _near(spec.carry.to, 260.0): _sound("pigeon_flap", -16.0)
 		return
-	if not _near(spec.carry.to): return
+	if not _near(spec.carry.to) or absf(main.player.position.y - home.y - spec.carry.to[1]) > 96.0: return
 	_next -= dt
 	if _next > 0.0: return
 	_next = randf_range(spec.carry.every[0], spec.carry.every[1])
@@ -511,6 +622,9 @@ func _draw_birds() -> void:
 		var u: float = float(_carry.t) / float(spec.carry.sec)
 		var a := 1.0 - smoothstep(0.86, 1.0, u)                       # 缝里头是黑的，飞进去就看不见了
 		_cut(_birds, "叼东西的鸽子", Rect2(30 * (int(_carry.kind) * 4 + int(_t * 1000.0 / (130.0 if u < 0.7 else 90.0)) % 4), 0, 30, 32), _carry_at(u), Vector2(12, 12), -1, a)
+		if u < 0.86: _glint(_birds, _carry_at(u) + Vector2(-9, 3), fposmod(u * 4.0, 1.0) * 1.8)
+	elif _echo < 0.8:
+		_glint(_birds, v(spec.carry.to) + Vector2(3, 6), (_echo - 0.16) / 0.64)
 	for i: int in _flock.size():
 		var b: Dictionary = _flock[i]
 		var cooing: bool = _t - float(b.get("say", -9.0)) < 0.9

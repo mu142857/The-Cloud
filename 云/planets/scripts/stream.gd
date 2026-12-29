@@ -348,6 +348,7 @@ func _around(q: Rect2, reach: Vector2) -> Rect2:
 
 # 缓存镜头附近的候选图。余量覆盖同一格内的最大视差位移。
 var _wide_cells := []
+var _wide_count := 0
 var _nearby := PackedInt32Array()
 var _ticking := PackedInt32Array()
 
@@ -376,7 +377,9 @@ func _want(view: Rect2) -> void:
 					_waiting.append({"kind": "back", "k": -1, "path": path, "n": _waiting.size(), "d": 0.0})
 					added = true
 				elif _backs.has(path) and not still.has(path): _drop_back(path)
-	if cells != _wide_cells:
+	# 进出石缝等藏身处会临时借用最后一张底图，镜头还没动时旧下标就已失效。
+	if cells != _wide_cells or wides.size() != _wide_count:
+		_wide_count = wides.size()
 		_wide_cells = cells
 		_nearby.clear()
 		_ticking.clear()

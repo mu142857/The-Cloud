@@ -85,6 +85,7 @@ func run() -> void:
 	if "front" in only: await load("res://planets/scripts/front_selftest.gd").new().run(self)
 	if "fang" in only: await load("res://planets/scripts/fang_selftest.gd").new().run(self)
 	if "zha" in only: await load("res://planets/scripts/zha_selftest.gd").new().run(self)
+	if "nest" in only: await _nest()
 	if "lg" in only: await load("res://planets/scripts/lg_selftest.gd").new().run(self)
 	if "vat" in only: await _vat()
 	if "wheel" in only: await _wheel()
@@ -1615,3 +1616,69 @@ func _count() -> Dictionary:
 		elif up.get_parent() in main.residents: out.folk += 1
 		elif up.get_parent() in main.patrols: out.police += 1
 	return out
+
+# --towntest=nest --newlook --planet=sand。捡、还、换的整段都从外头按键走。
+func _nest_press(key := "interact", wait := 6) -> void:
+	p.sim = {key: true}
+	await f(2)
+	p.sim = {}
+	await f(wait)
+
+func _nest() -> void:
+	if main.save_to != "" or not main.area.has_node("没人叫你去"):
+		ok(false, "石缝自测要用隔离存档和新画面")
+		return
+	var nook: Node = main.area.get_node("没人叫你去")
+	var eco: RefCounted = main.people.law.eco
+	var stream: Node = main.area.stream
+	var count: int = stream.wides.size()
+	main.enter_at("sand_lg_di/空洞口")
+	main.snap_cam()
+	await f(36)
+	ok(not nook._carry.is_empty(), "初到空洞没看见叼东西的鸽子")
+	p.sim = {"left": true}
+	ok(await until(func(): return main.gate_now().has("key"), 3.0), "沿着鸽子的方向找不到石缝")
+	p.sim = {}
+	await f(16)
+	await _nest_press("interact", 110)
+	ok(nook.where() == "石缝" and stream.wides.size() == count + 1, "没进石缝或没借到伪装底图")
+	p.sim = {"left": true}
+	await f(59)
+	p.sim = {}
+	await f(20)
+	ok(nook._by_nest(), "没走到窝前")
+	var before: Array = eco.s.bag.duplicate(true)
+	for i in eco.capacity() - eco.slots_used(): eco.gift("coin", {"zh": "测试"}, {})
+	await _nest_press()
+	ok(not main.flag("nook_stone") and eco.count("blue_stone") == 0 and nook._full > 0, "包满了还拿走蓝石头")
+	eco.s.bag = before
+	await f(124)
+	eco.find("copper_bead")
+	eco.find("spring")
+	eco.gift("coin", {"zh": "测试"}, {})
+	await _nest_press("interact", 32)
+	ok(nook._offerings() == ["blue_stone", "copper_bead", "spring"], "漏了亮东西或把礼物也算进去了")
+	await _nest_press("up")
+	ok(nook._offer == "spring" and eco.count("spring") == 1, "预览误扣东西")
+	await _nest_press("down")
+	await _nest_press("interact", 45)
+	ok(not nook._robbed() and not main.flag("nook_stone") and eco.count("blue_stone") == 0 and eco.count("copper_bead") == 1, "还蓝石头却花了别的东西")
+	await _nest_press("interact", 32)
+	await _nest_press("down")
+	p.sim = {"right": true}
+	await f(61)
+	p.sim = {}
+	await f(18)
+	ok(nook._offer == "" and eco.count("copper_bead") == 1, "离开窝仍在出价")
+	await _nest_press("interact", 110)
+	ok(nook.where() == "" and nook._flock.size() == 3 and stream.wides.size() == count and stream._wide_count == count, "追出来的鸽子或退还底图不对")
+	await _nest_press("interact", 110)
+	p.sim = {"left": true}
+	await f(59)
+	p.sim = {}
+	await f(20)
+	await _nest_press("down")
+	await _nest_press("interact", 50)
+	ok(nook._swapped() == "copper_bead" and nook._flock.is_empty(), "交了铜珠子鸽子还在追")
+	await _nest_press()
+	ok(eco.count("blue_stone") == 1 and eco.count("spring") == 1 and eco.count("coin") == 1 and eco.count("copper_bead") == 0, "成交后重复扣或扣错了")
