@@ -2,12 +2,16 @@
   "_note": "F6 地图传送面板（scripts/dev_warp.gd）的数据：先选星球，再在这颗星球的大地图上点小区块。planets 的 id 和 data/star_map.json 一样的，图标用 art/star_map/planet_<id>.png（写了 icon 就用那张，icon_region 是从里面裁哪一块）。每个区块：id、name、at = [x, y, 宽, 高]（地图上的格子，随便什么单位，面板自己缩放到放得下；unit = 一格最多画多少像素）。怎么进：scene = 直接换到这个场景（entry = 指定出生点，砂岩星用块名/节点名）；story + room = 正篇那一章的自由探索，站在那个房间；view = 只有图，点了看图（原大，鼠标挪动看别处）；都没写 = 还没做，灰的。links = [[a, b]] 区块之间画一条线。from = 区块从另一份 JSON 读（猫娘星球的总房间表，房间的框就是总图上的框），rooms 里写的同 id 的字段盖上去。小图在 art/dev_warp/<星球>__<区块>.png，跑 -- --warp_shots 重出。",
   "planets": [
     {"id": "home", "name": "奥斯卡星", "unit": 30, "rooms": [
-      {"id": "city_test", "name": "兜帽大街（小样）", "at": [0, 0, 4, 2], "scene": "res://scenes/city_test.tscn"},
-      {"id": "escape_intro", "name": "出逃：街上躲巡警", "at": [4, 0, 3, 2], "scene": "res://scenes/escape_intro_test.tscn"},
-      {"id": "escape_tutorial", "name": "出逃教程", "at": [7, 0, 3, 2], "scene": "res://scenes/escape_tutorial.tscn"},
-      {"id": "city", "name": "奥斯卡星城市（正篇尾声）", "at": [0, 2, 5, 2], "story": "final", "room": "city"},
-      {"id": "home_train", "name": "回家的列车", "at": [5, 2, 2, 2], "story": "final", "room": "home_train"}
-    ], "links": [["city_test", "escape_intro"], ["escape_intro", "escape_tutorial"], ["city", "home_train"]]},
+      {"id": "oscar_terminal", "name": "星际折跃站", "at": [3, 0, 3.5, 1.6]},
+      {"id": "oscar_central", "name": "商业城站台", "at": [3, 2, 3.5, 2], "scene": "res://planets/scenes/oscar_central.tscn"},
+      {"id": "oscar_visit", "name": "探监区", "at": [0, 4.6, 3.5, 2], "scene": "res://planets/scenes/oscar_visit.tscn"},
+      {"id": "oscar_law", "name": "法务部", "at": [6, 4.6, 3.5, 2]},
+      {"id": "city_test", "name": "兜帽大街（小样）", "at": [10.2, 0, 6, 2], "scene": "res://scenes/city_test.tscn"},
+      {"id": "escape_intro", "name": "出逃：街上躲巡警", "at": [10.2, 2.3, 3, 2], "scene": "res://scenes/escape_intro_test.tscn"},
+      {"id": "escape_tutorial", "name": "出逃教程", "at": [13.2, 2.3, 3, 2], "scene": "res://scenes/escape_tutorial.tscn"},
+      {"id": "city", "name": "奥斯卡星城市（正篇尾声）", "at": [10.2, 4.6, 3.5, 2], "story": "final", "room": "city"},
+      {"id": "home_train", "name": "回家的列车", "at": [13.7, 4.6, 2.5, 2], "story": "final", "room": "home_train"}
+    ], "links": [["oscar_central", "oscar_visit"], ["city_test", "escape_intro"], ["escape_intro", "escape_tutorial"], ["city", "home_train"]]},
 
     {"id": "forest", "name": "森林", "unit": 30, "rooms": [
       {"id": "forest", "name": "森林（正篇第一章）", "at": [0, 0, 9, 2], "story": "forest", "room": "forest"},

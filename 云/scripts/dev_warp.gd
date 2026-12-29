@@ -89,11 +89,11 @@ func _ready() -> void:
 			_png.call_deferred(a.trim_prefix("--warp_png="))
 
 
-## 星球试场有自己的交互层，隐藏角落按钮，仍可按快捷键打开。
+## 星球试场通常有自己的交互层。奥斯卡的公众站台为地图按钮留出了左上角。
 func _sync_corner() -> void:
 	var scene := get_tree().current_scene
 	if is_instance_valid(_corner) and scene != null:
-		_corner.visible = not scene.scene_file_path.begins_with("res://planets/")
+		_corner.visible = scene.is_in_group("show_dev_map_button") or not scene.scene_file_path.begins_with("res://planets/")
 
 
 ## 主角的移动速度乘多少（chen.gd / hero.gd / 门路场景每帧问）

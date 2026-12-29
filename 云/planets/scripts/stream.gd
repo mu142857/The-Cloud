@@ -95,9 +95,19 @@ func add_wides(list: Array) -> void:
 	for s in list:
 		if s.get("look", "") == ("old" if area.main.newlook else "new"): continue
 		var z: int = z_of[s.over[0]] + int(s.over[1])
-		wides.append({"spec": s, "node": null, "path": s.pic, "at": o + area.v(s.at), "ref": o + Vector2(s.get("ref", 0.0), s.get("ref_y", 0.0)), "ratio": Vector2(s.get("speed", 1.0), s.get("speed_y", 1.0)), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1,
+		wides.append({"spec": s, "node": null, "path": look(s.pic) if s.layer in ["鼓楼", "东口旧车门", "棚架_仓棚"] else s.pic, "at": o + area.v(s.at), "ref": o + Vector2(s.get("ref", 0.0), s.get("ref_y", 0.0)), "ratio": Vector2(s.get("speed", 1.0), s.get("speed_y", 1.0)), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1,
 			"cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true, "open": float(_wide_now(s))})
 
+		# 桥洞挂件要连着拱顶入画，不能等人踏到台阶中段才换透明度。
+		var w: Dictionary = wides.back()
+		match str(s.pic).get_file():
+			"泥燕窝.png", "燕子_动.png":
+				if not s.has("with"): w["arch"] = true
+			"棚杆.png":
+				# 让晒席架靠东墙，给菜窖口和滑轮留出视线。晚图同移。
+				w.at += Vector2(60, 24)
+			"前景_伞_动.png":
+				w.at.y += 23
 	for w in wides:                          # 傍晚叠在前景上的那层暖橙：位置、格数、露几成都跟着底下那一件
 		if not w.spec.has("with"): continue
 		w["lead"] = wides[wides.find_custom(func(q): return q.spec.pic == w.spec.with)]
@@ -145,6 +155,10 @@ func _hold(view: Rect2) -> bool:
 ## 镜头抬过了挂着的图的上边，或者低过了立着的图的底：贴住屏幕的边，不露那条平边。这时它正在淡掉，或者她只是跳了一下
 static func _stick(w: Dictionary, at: Vector2, view: Rect2) -> Vector2:
 	var flat: Array = w.spec.get("flat", [false, false])          # 上边、下边是不是贴着屏幕边的（tools/jing_make.py 的 edges）
+	if w.has("arch"):
+		# 两层楼之间只露拱底。镜头下移时先从顶边露出，再随栈道向上离开。
+		var drop := clampf(view.position.y - w.at.y + 164.0, 0.0, 120.0)
+		return Vector2(at.x, minf(at.y, view.position.y - 198.0 + drop))
 	if flat[0]: at.y = minf(at.y, view.position.y)
 	if flat[1]: at.y = maxf(at.y, view.end.y - w.size.y)
 	return at
@@ -153,7 +167,7 @@ static func _stick(w: Dictionary, at: Vector2, view: Rect2) -> Vector2:
 func _wide_due(w: Dictionary, cam: Vector2) -> float:
 	if w.spec.get("add", false) and not w.spec.has("keep") and _by_sun(w): return 0.0          # 光柱归会动的太阳光画，不叠两层。keep = 水面的波光，太阳光那边不画，一直在
 	if w.spec.has("sunny"): return area.SKY.shadow(cam.x - area.book.home_at.x, false)      # 地上的长影子：赶集路漫天沙的时候淡掉
-	if not w.spec.has("fade_y"): return 1.0
+	if w.has("arch") or not w.spec.has("fade_y"): return 1.0
 	var y: float = cam.y - area.book.home_at.y
 	var f: Array = w.spec.fade_y          # [淡入从, 淡入到, 淡出从, 淡出到]
 	return smoothstep(f[0], f[1], y) * (1.0 - smoothstep(f[2], f[3], y))
