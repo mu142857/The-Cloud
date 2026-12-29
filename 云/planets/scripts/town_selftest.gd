@@ -88,6 +88,7 @@ func run() -> void:
 	if "nest" in only: await _nest()
 	if "pond" in only: await _pond()
 	if "bell" in only: await _old_bell()
+	if "goose" in only: await _goose()
 	if "chime" in only or "chimego" in only: await _chime("chimego" in only)
 	if "bar" in only: await _cistern()
 	if "ford" in only: await _ford()
@@ -2146,3 +2147,66 @@ func _chime(go: bool) -> void:
 	ok(not clear.intersects(hat) and not clear.intersects(keys) and clear.position.y >= 4, "摇完铃的一句话盖住了帽子或按键")
 	var low: Rect2 = SIGNS._say_space(Rect2(10, 5, 290, 32), Vector2(115, 86), Rect2(130, 20, 36, 29), Rect2(30, 4, 215, 19))
 	ok(low.position.y > 86 and low.end.y <= 266, "没有给屏幕上沿的人留出说话的位置")
+
+## --towntest=goose --newlook --locks。第三天从鼓楼出发，空手、递菜、故意跑过头、两处贪嘴、回访。
+func _goose() -> void:
+	if main.save_to != "" or not main.newlook or not main.area.has_node("领鹅"):
+		ok(false, "领鹅自测要隔离存档和 --newlook")
+		return
+	main.memory.slept = 2
+	main.day._other()
+	main.set_part("noon")
+	main.enter_at("sand_ji_s3/鼓楼踏脚")
+	main.snap_cam()
+	var g: Node2D = main.area.get_node("领鹅")
+	var eco: RefCounted = main.eco
+	await f(34)
+	ok(g._alive() and g.step == g.WAIT, "第三天晌午鹅没有在鼓楼等")
+	if not g._alive(): return
+	p.sim = {"right": true}
+	await f(104)
+	p.sim = {}
+	await f(52)
+	ok(g.step == g.WAIT and g._offer == 0.0 and absf(g._x() - g._her_x()) < g.NOTICE, "空手经过不该把鹅带走")
+	ok(eco.find("greens").ok, "没装进菜")
+	ok(await until(func(): return g.step == g.BITE, 3.0), "站定面对鹅没有举菜、伸嘴")
+	await f(62)
+	ok(eco.count("greens") == 1 and g.step == g.FOLLOW, "啄掉一角不该扣掉整把菜")
+	p.sim = {"right": true}
+	await until(func(): return g._her_x() - g._x() >= 132, 1.6)
+	p.sim = {}
+	await f(36)
+	ok(g.step in [g.SULK, g.SHOUT, g.LOST] and g._offer == 0, "跑太远它没有停下来叫")
+	p.sim = {"left": true}
+	await f(5)
+	p.sim = {}
+	await f(14)
+	ok(g._her_x() - g._x() > g.LOSE and p.facing < 0, "没在原先要走回去的距离回头")
+	# 追赶途中正好经过筐。手里的菜还在抖，它啄一下就该继续跟来。
+	ok(await until(func(): return g.step == g.LURE, 2.0) and g._which == 0, "追回时没有在菜筐边停步")
+	ok(await until(func(): return g.step == g.BITE, 2.0), "回头招呼，鹅没来追菜")
+	await f(60)
+	p.sim = {"right": true}
+	for j in 520:
+		await f(1)
+		if g.step == g.LURE: break
+		p.sim = {"right": true} if g._her_x() - g._x() < 91 else {}
+	ok(g.step == g.LURE and g._which == 1, "没有到水盆喝水")
+	p.sim = {"left": true}
+	await f(8)
+	p.sim = {}
+	ok(await until(func(): return g.step == g.BITE, 2.2), "水盆边没能提前叫回")
+	await f(60)
+	ok(g._met.size() == 2 and eco.count("greens") == 1, "折返重复啄或丢了菜")
+	p.sim = {"right": true}
+	await until(func(): return g._her_x() >= 8852, 2.0)
+	p.sim = {}
+	ok(await until(func(): return g.step == g.DONE, 5.0) and main.memory.get("goose_day") == 2, "没回摊叫一声")
+	main.set_part("afternoon")
+	await f(40)
+	ok(g._alive() and g.step == g.DONE and absf(g._x() - g.STREET[1]) < 1.0, "下午回来又要从鼓楼领一遍")
+	main.memory.slept = 4
+	main.day._other()
+	main.set_part("noon")
+	await f(40)
+	ok(g._alive() and g.step == g.WAIT and g._x() < g.HOME, "下个换地方的日子一开始就算领过")
