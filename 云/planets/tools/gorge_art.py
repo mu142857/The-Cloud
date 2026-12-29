@@ -143,7 +143,30 @@ def grapes():
             c.line(mid,top-2,mid+side*(w//2-2),top-4,'788237')
     return c
 
+def stopper():
+    """两格。缸底的黄铜放水口、拴了红布条的软木塞。共同锚点是孔的中心。"""
+    c = Canvas(32,14)
+    ink, copper, gold, lit = '291910','764126','bc8040','f8d58b'
+    c.ellipse(5,7,5,5,ink)
+    c.ellipse(5,7,4,4,copper)
+    c.ellipse(5,6,4,3,gold)
+    c.ellipse(5,7,3,3,ink)
+    c.line(4,3,6,3,lit)
+    c.put(2,5,lit)
+    c.line(4,10,6,10,gold)
+    c.poly([(17,5),(23,4),(25,6),(25,9),(18,10)],ink)
+    c.poly([(18,6),(23,5),(23,8),(18,8)],copper)
+    c.line(18,6,23,5,gold)
+    c.ellipse(24,7,2,4,ink)
+    c.ellipse(24,7,1,3,gold)
+    c.line(23,5,24,4,lit)
+    c.polyline([(25,7),(29,7),(30,5),(28,4),(26,6),(28,9),(29,11)],'742122')
+    c.polyline([(25,6),(28,4),(29,5),(28,6),(26,6),(27,9),(29,10)],'d45130')
+    c.line(27,5,28,4,'ffac64')
+    return c
+
 if __name__=='__main__':
+    save(stopper(),'big_ear/水塞.png')
     save(grapes(),'lianggou/葡萄串.png')
     c=boughs()
     save(c,'nooks/树后_枝干.png')

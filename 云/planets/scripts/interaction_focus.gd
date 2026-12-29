@@ -10,6 +10,7 @@ var command := ""
 var buttons: Array[Dictionary] = []
 var pending := {}
 var pressing := false
+var moving_hold := Callable()
 var climbing := ""
 var pressed_at := Vector2.ZERO
 var badge := Rect2()
@@ -25,6 +26,7 @@ func _action_box(a: Dictionary, pos: Vector2) -> Rect2:
 	var at: Vector2 = a.pos
 	if absf(a.other.y-pos.y) <= 24 and (absf(at.y-pos.y) > 24 or absf(a.other.x-pos.x) < absf(at.x-pos.x)):
 		at = a.other
+	if a.get("by") and a.by.has_method("action_rect_at"): return a.by.action_rect_at(a.run)
 	if a.get("run") == "tap": return a.by.tap_rect()
 	if a.get("run") == "brake": return a.by.brake_rect()
 	return _feet(at, 24, 26)
@@ -206,6 +208,7 @@ func _notification(what: int) -> void:
 
 func _cancel() -> void:
 	pending = {}
+	moving_hold = Callable()
 	pressing = false
 	climbing = ""
 	if is_instance_valid(main) and is_instance_valid(main.player):
@@ -235,6 +238,11 @@ func _physics_process(_dt: float) -> void:
 		if p.state != "climb" or p.frozen or p.stun > 0 or main.busy or manual or at_end:
 			climbing = ""
 		p.pointer_hold = climbing
+	elif not moving_hold.is_null():
+		# 被机关带着走的那段只认原机关，松手、被吹开、碰到头都算结束。
+		if not pressing or main.busy or not moving_hold.is_valid() or not moving_hold.call():
+			moving_hold = Callable()
+			p.pointer_hold = ""
 	elif not pressing or main.busy or p.position.distance_to(pressed_at) > 32:
 		p.pointer_hold = ""
 	if pending.is_empty(): return
@@ -256,6 +264,8 @@ func _physics_process(_dt: float) -> void:
 			if a.is_empty() or Input.is_action_pressed("interact"): return
 			p.pointer_hold = "interact"
 			main.use_action(a)
+			if a.get("by") and a.by.has_method("moving_hold") and a.by.moving_hold():
+				moving_hold = a.by.moving_hold
 		"door":
 			var d: Dictionary = main.area.door_near(p.position)
 			if not d.is_empty(): main.use_door(d)

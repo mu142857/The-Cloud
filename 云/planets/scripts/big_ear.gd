@@ -20,6 +20,8 @@ const KIT := "res://planets/art/newlook/big_ear/"
 const MS := 0.1
 const WATER: Array[Color] = [Color8(96, 140, 118), Color8(150, 184, 140), Color8(226, 232, 178)]
 const DUST: Array[Color] = [Color8(150, 128, 92), Color8(190, 168, 120)]
+const STOPPER := preload("res://planets/art/newlook/big_ear/水塞.png")
+const PULL := 0.42                       # 触手够到木塞才出水
 const BELL := "res://planets/art/newlook/junk/铜铃.png"
 const CORD: Array[Color] = [Color8(142, 100, 62), Color8(214, 178, 118)]
 const REACH := 16                        # 探身子：「爬下来」放到第几格，爪子正好搭上藤
@@ -53,7 +55,7 @@ var _drop: float = -1.0                  # 崖沿上那一滴掉了几秒
 var _vat: Dictionary = {}                # {x, full, spill 水还要流几秒, ring 响了几下, slide 被吹得滑到哪}
 var _hand: int = 0                       # 正推着缸往哪边：-1 西 1 东
 var _clank: float = 0.0
-var _beat: int = 0                       # 缸上那滴水第几滴了
+var _beat: int = -1                      # 缸上那滴水第几滴了
 var _wall: StaticBody2D
 var _keys: Array[Dictionary] = []        # 从东边推、从西边推、拔塞子
 var _fore: Node2D                        # 人前头那层风
@@ -391,6 +393,13 @@ func _let_go() -> void:
 func why_not(_a: Dictionary) -> String:
 	return ""
 
+func moving_hold() -> bool:
+	return _hand != 0
+
+func action_rect_at(what: String) -> Rect2:
+	if what == "bell": return Rect2(home + Vector2(float(all.bell.x)-10, float(all.bell.y)-6), Vector2(20,26))
+	return Rect2(home + Vector2(roundf(_vat.x)-17, _vat_top()), Vector2(34,40))
+
 func run(what: String) -> bool:
 	if _leaving() or not _her.is_empty() or _hand != 0 or _hang >= 0.0 or float(_vat.slide) >= 0.0: return false
 	if what == "bell":
@@ -407,7 +416,10 @@ func run(what: String) -> bool:
 		_vat.full = false
 		_vat.spill = float(all.vat.spill)
 		_vat.ring = 0
-		law.sfx("splash_in")
+		_over = VAT_WATER.OVER
+		if main.player.look.has_method("reach"):
+			main.player.look.reach(home + Vector2(float(_vat.x)+11,float(all.vat.y)-6),0.08)
+		law.sfx("pat")
 		return true
 	_hand = -1 if what == "west" else 1
 	main.player.frozen = true                                        # 按住一直推，松手就停
@@ -516,9 +528,9 @@ func _next_hit() -> float:
 ## 这一帧有一滴打下来了
 func _fell() -> bool:
 	var n: int = floori((main.clock - _fall(_drip_y() - float(all.vat.top))) / float(all.vat.every))
-	var yes: bool = n != _beat
+	if n <= _beat: return false # 缸离开后落点变低，已经敲过缸沿的那滴不再敲地面
 	_beat = n
-	return yes
+	return true
 
 ## 它下来的路上、含住以后，水还在滴
 func _keep_ringing() -> void:
@@ -532,6 +544,8 @@ func _keep_ringing() -> void:
 		_voice("ear_bell")
 
 func _tick_vat(dt: float) -> void:
+	var opening: float = float(all.vat.spill) - float(_vat.spill)
+	if opening < PULL and opening + dt >= PULL and visible: law.sfx("splash_in")
 	_vat.spill = maxf(float(_vat.spill) - dt, 0.0)
 	if float(_vat.slide) >= 0.0:
 		_vat.x = move_toward(float(_vat.x), float(_vat.slide), 110.0 * dt)
@@ -564,8 +578,9 @@ func _show_keys() -> void:
 	var side: float = float(v.beside)
 	_keys[0].pos = home + Vector2(x + side, y)
 	_keys[1].pos = home + Vector2(x - side, y)
-	_keys[2].pos = home + Vector2(x + 2.0, y)
-	_show_key(_keys[0], on and x > float(v.min) + 1.0)
+	# 塞子在东侧。推到底站在 x+20，松手后原地就该够得着。
+	_keys[2].pos = home + Vector2(x + 10.0, y)
+	_show_key(_keys[0], on and x > float(v.min) + 1.0 and not (_vat.full and _under()))
 	_show_key(_keys[1], on and x < float(v.max) - 1.0)
 	_show_key(_keys[2], on and _vat.full)
 	_keys[3].pos = home + Vector2(float(all.bell.x), y)
@@ -619,6 +634,7 @@ func _physics_process(dt: float) -> void:
 		_tick_cam(dt)
 		_tick_bell(dt)
 		_keep_ringing()
+		if not _taken(): _watch_water()
 		if _end == "扣缸": _vat.x = move_toward(float(_vat.x), float(all.vat.under), 4.0 * dt)      # 图里扣的那只正好在水滴底下，差几像素慢慢挪正
 		_vat.spill = maxf(float(_vat.spill) - dt, 0.0)
 		_cue(was if was > 0 or _t > dt else -1)
@@ -631,6 +647,7 @@ func _physics_process(dt: float) -> void:
 	if _act == "探":                                                  # 爪子离开台阶、放回台阶
 		if was < 10 and _frame() >= 10 or was <= REACH * 2 + WAIT - 10 and _frame() > REACH * 2 + WAIT - 10: _voice("wood_knock")
 	_teach(dt)
+	_watch_water()
 	if _roaring():
 		if was < 6 and _frame() >= 6:
 			_wind = 0.0
@@ -660,6 +677,26 @@ func _teach(dt: float) -> void:
 		if k == 0: _other()
 		elif _act == "听见_朝下" and _loud <= 0.0: _lean()
 	if _drop > hit + float(all.vat.every) + 0.4: _drop = -1.0
+
+# 漫水时给右侧塞子让出位置。水滴把缸或铃敲响后，顺着声音抬头看机器。
+func _watch_water() -> void:
+	var p: CharacterBody2D = main.player
+	var f := _feet()
+	if (p.frozen and _hang < 0.0) or p.carried or p.state != "ground" or main.busy or absf(p.velocity.x) > 2.0 or absf(f.y - float(all.vat.y)) > 5.0: return
+	if not p.look.has_method("stand_aside") or p.look.disguised(): return
+	var gap: float = f.x - float(_vat.x)
+	var hook := float(all.bell.x)
+	if absf(f.x-hook) < 17.0 and (_bell or _hang >= 0.0 or _lost >= 0.0):
+		# 帽檐别遮住铃铛。挂铃和等水滴时保持同一侧，吹下来也落回手边。
+		p.look.stand_aside(home.x + hook - p.facing * (39.0 if _leaving() else 26.0))
+	elif _leaving() and absf(f.x-hook) < 32.0:
+		# 藤上的机器贴着缸口下来，留出喇叭和木塞的位置。
+		p.look.stand_aside(home.x + hook + (39.0 if f.x >= hook else -39.0))
+	elif _under() and gap > 0.0 and gap <= 25.0:
+		var room := 52.0 if _vat.spill > 0.0 else 40.0
+		p.look.stand_aside(home.x + float(_vat.x) + room)
+	if int(_vat.ring) > 0 and absf(f.x - float(all.vat.under)) < 90 and _act in ["听见_朝下", "探", "爬下来"]:
+		p.look.gaze(home + _v(all.flower))
 
 # ================================================================ 它的声音
 ## 她离它多远，几分贝。远了听不见
@@ -742,7 +779,9 @@ func _draw_fore() -> void:
 	if _lost >= 0.0 and _bell_pic != null:                            # 吹下来的铃，落回她手里
 		var k: float = clampf(_lost / 0.45, 0.0, 1.0)
 		var a: Vector2 = Vector2(float(all.bell.x) - 5.0, float(all.bell.y))
-		_fore.draw_texture(_bell_pic, (a.lerp(_feet() + Vector2(-5, -26), k) + Vector2(0, -14.0 * sin(PI * k))).round())
+		var hand := _feet() + Vector2(-5, -26)
+		if main.player.look.has_method("aside"): hand.x += main.player.look.aside()
+		_fore.draw_texture(_bell_pic, (a.lerp(hand, k) + Vector2(0, -14.0 * sin(PI * k))).round())
 
 func _draw() -> void:
 	var i: int = _frame()
@@ -774,10 +813,21 @@ func _draw_vat() -> void:
 	if _vat.full:
 		VAT_WATER.seep(self, x - 17.0, float(v.y), main.clock)
 		VAT_WATER.over(self, x - 17.0, float(v.y), _over)
-	if float(_vat.spill) > 0.0:                                       # 塞子拔了，水从洞里往外冲，越来越细
-		var k: float = float(_vat.spill) / float(v.spill)
+	# 木塞用短绳拴在缸耳上。拔出来先向外弹，再摆回洞口上方，缸移动时也跟着走。
+	var hole := Vector2(x+11, float(v.y)-7)
+	var plug := hole
+	var u: float = float(v.spill) - float(_vat.spill) - PULL
+	if not _vat.full:
+		var swing := maxf(0.0, u)
+		plug += Vector2(5.0*smoothstep(0.0,0.12,swing) + 8.0*sin(swing*18.0)*exp(-5.5*swing),
+			-6.0*smoothstep(0.0,0.14,swing) - 3.0*sin(swing*16.0)*exp(-4.0*swing)).round()
+	draw_texture_rect_region(STOPPER,Rect2(hole-Vector2(5,7),Vector2(16,14)),Rect2(0,0,16,14))
+	draw_line(hole+Vector2(3,-12),plug+Vector2(3,0),CORD[0])
+	draw_texture_rect_region(STOPPER,Rect2(plug-Vector2(5,7),Vector2(16,14)),Rect2(16,0,16,14))
+	if float(_vat.spill) > 0.0 and u>=0.0:
+		var k: float = float(_vat.spill) / (float(v.spill)-PULL)
 		for j: int in 13:
-			var y: float = 2023.0 + j * j * 0.045
+			var y: float = hole.y + j * j * 0.045
 			if y > float(v.y): break
 			draw_rect(Rect2(x + 11.0 + roundf(j * (0.4 + 0.8 * k)), roundf(y), 2, 1 if k < 0.4 else 2), WATER[2 if (j + int(main.clock * 20.0)) % 5 == 0 else 1])
 		draw_rect(Rect2(x + 12.0, float(v.y) - 1.0, roundf(8.0 + 22.0 * minf((1.0 - k) * 2.0, 1.0)), 1), WATER[1])
@@ -796,12 +846,31 @@ func _draw_bell(y: float) -> void:
 ## 一滴水从 top 掉到 y，溅两点
 func _draw_drop(x: float, top: float, y: float, t: float) -> void:
 	var hit: float = _fall(y - top)
+	# 滴水先在崖边聚起来，落地的水洼留到下一滴。进空缸时涟漪沿缸口走。
+	var floor_hit := y == float(all.vat.y)
+	if floor_hit:
+		draw_rect(Rect2(x-10,y-1,21,1),WATER[0])
+		draw_rect(Rect2(x-6,y-2,11,1),WATER[1])
 	if t < hit:
-		draw_rect(Rect2(x, roundf(top + 350.0 * t * t), 1, 2 if t < 0.15 else 4), WATER[2])
+		var tip := minf(y-1.0,roundf(top + 350.0*t*t))
+		var length := 3 if t < 0.15 else 6
+		draw_rect(Rect2(x-1,tip-length+1,3,length),WATER[0])
+		draw_rect(Rect2(x,tip-length,1,length),WATER[2])
+		draw_rect(Rect2(x+1,tip-2,1,2),WATER[1])
 		return
-	var u: float = t - hit
-	if u > 0.3: return
-	for s: float in [-1.0, 1.0]: draw_rect(Rect2(x + roundf(s * (1.0 + 16.0 * u)), roundf(y - 2.0 - 30.0 * u + 130.0 * u * u), 1, 1), WATER[2])
+	var u := t-hit
+	if t > float(all.vat.every)-0.32 and t < float(all.vat.every):
+		draw_rect(Rect2(x-1,top-2,3,3),WATER[1])
+		draw_rect(Rect2(x,top-1,1,2),WATER[2])
+	if u > 0.38: return
+	for side in [-1,1]:
+		var dx: float = side*roundf(1.0+26.0*u)
+		var dy := roundf(-65.0*u+200.0*u*u)
+		if dy < 0.0: draw_rect(Rect2(x+dx,y+dy,1,2),WATER[2])
+		if floor_hit: draw_rect(Rect2(x+dx-1,y-2,3,1),WATER[2])
+		elif not _vat.full and y==_vat_top():
+			var rim: float = roundf(_vat.x)+side*minf(11,roundf(52*u))
+			draw_rect(Rect2(rim-2,y,4,1),Color(WATER[2],1.0-u/0.38))
 
 static func _r(i: int) -> float:
 	return fposmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0)

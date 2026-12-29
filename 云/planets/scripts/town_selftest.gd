@@ -86,6 +86,7 @@ func run() -> void:
 	if "fang" in only: await load("res://planets/scripts/fang_selftest.gd").new().run(self)
 	if "zha" in only: await load("res://planets/scripts/zha_selftest.gd").new().run(self)
 	if "lg" in only: await load("res://planets/scripts/lg_selftest.gd").new().run(self)
+	if "vat" in only: await _vat()
 	if "wheel" in only: await _wheel()
 	if "locks" in only: await load("res://planets/scripts/locks_selftest.gd").new().run(self)
 	if "foot" in only: await _foot()
@@ -94,6 +95,59 @@ func run() -> void:
 	if "market" in only: await _market()
 	print("SELFTEST %s checks=%d fails=%d" % ["PASS" if main.fails == 0 else "FAIL", main.checks, main.fails])
 	get_tree().quit(0 if main.fails == 0 else 1)
+
+## --towntest=vat --newlook --locks。实际投递鼠标事件，按着缸身推，中途停一次再推到底。
+func _vat_click(at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.position = at
+	e.global_position = at
+	e.pressed = down
+	main.get_viewport().push_input(e,true)
+
+func _vat() -> void:
+	var ear: Node2D = main.people.law.big_ear
+	var available: bool = main.area.gou != null and main.save_to == "" and not main.flag("ear_gone")
+	ok(available,"水帘台需要新版地图、测试存档和未清掉的大耳朵")
+	if not available: return
+	# 镇子自测默认不开巡逻，只补本次要测的机器。
+	if not is_instance_valid(ear):
+		ear = load("res://planets/scripts/big_ear.gd").new()
+		main.area.add_child(ear)
+		ear.build(main.people.law)
+		main.people.law.big_ear = ear
+	main.enter_at("sand_lg_yao/水帘台右")
+	main.snap_cam()
+	p.sim_on = false
+	await f(45)
+	var vat: Dictionary = ear._vat
+	var at: Vector2 = ear.home + Vector2(vat.x,ear._vat_top()+6) - main.area.origin
+	ok(main.focus.box.has_point(at),"站在台阶口点得到缸沿")
+	_vat_click(at,true)
+	await f(151)
+	ok(ear.moving_hold() and vat.x < ear.all.vat.x-32,"移过普通点击距离后还在推")
+	_vat_click(at,false)
+	await f(3)
+	var stop: float = vat.x
+	await f(15)
+	ok(not p.frozen and not ear.moving_hold() and vat.x==stop,"松手能停")
+	at = ear.home + Vector2(vat.x,ear._vat_top()+20) - main.area.origin
+	_vat_click(at,true)
+	await f(265)
+	_vat_click(at,false)
+	await f(32)
+	ok(ear._under() and vat.full and vat.ring==0 and not p.frozen,"推到底，满缸接水不响")
+	var plug: Vector2 = ear.home + Vector2(vat.x+11,ear.all.vat.y-7) - main.area.origin
+	ok(main._act_here().get("run")=="plug" and main.focus.box.has_point(plug),"不挪脚就够得着塞子")
+	_vat_click(plug,true)
+	_vat_click(plug,false)
+	await f(45)
+	ok(not vat.full and vat.spill>0 and vat.ring==0,"水没放完不响")
+	ok(await until(func(): return vat.ring>=1,3.0) and not main.flag("ear_gone"),"头一响不直接清掉")
+	ok(await until(func(): return main.flag("ear_gone"),15.0) and vat.ring>=ear.all.vat.ring,"空缸连响，引它爬下来")
+	ok(await until(func(): return ear.gone,18.0) and not is_instance_valid(ear._wall),"爬下楼梯扣缸")
+	ok(main.area.ladders.any(func(l): return l.get("requires")=="ear_gone"),"藤可以爬了")
+	p.sim_on = true
 
 ## --towntest=wheel --newlook --locks。右边接手，拖泥，松开后用键盘继续。满包的陶罐留在铺内。
 func _wheel() -> void:

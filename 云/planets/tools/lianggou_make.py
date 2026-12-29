@@ -99,6 +99,8 @@ for q in D["props"]:
             im = flat([box[0], box[1], box[2] - box[0], box[3] - box[1]], [(im, at), (f"屋里/{i}/{up['图']}", up["左上"])]); at = box[:2]
     elif n in single:
         d, s = single[n]; im, at = pic(f"{d}/{s['图']}"), s["左上"]
+        # 空出推大缸的整段路。两只小罐接的是梯子西边的水帘，避开缸口的那一滴。
+        if n in ("接水的罐一","接水的罐二"): at = [1083 if n == "接水的罐一" else 1105, at[1]]
         if n == "鸽子洞的草窝": im.paste((0, 0, 0, 0), (1370 - at[0], 0, im.width, 2817 - at[1]))      # 窝边上打瞌睡的那只也归 touch_lianggou.json
     else:                                                          # 水道那四件没有单张，从合图里照数据的框（四边松 3 像素）剪
         x, y = round(q["left"]) - 3 - shui8b_at[0], round(q["top"]) - 3 - shui8b_at[1]

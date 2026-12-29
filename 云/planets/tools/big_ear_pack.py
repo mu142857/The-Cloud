@@ -10,6 +10,7 @@ lost = [n for n, q in book.items() if not (FROM / q["图"]).exists()]
 assert not lost, f"缺 {lost}，是不是正在重出？什么都没写"
 TO.mkdir(parents=True, exist_ok=True)
 for f in TO.glob("*.png"):
+    if f.name == "水塞.png": continue  # 由 gorge_art.py 单独出
     if f.stem not in book: f.unlink(); f.with_suffix(".png.import").unlink(missing_ok=True)
 out = {}
 for n, q in book.items():

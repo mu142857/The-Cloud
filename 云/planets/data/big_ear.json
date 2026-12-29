@@ -34,7 +34,7 @@
  "_缸": "满缸在 x（设计稿写 1295，那样她得站到台阶上推，往西挪了 17），水滴在 under。满的推着不响，慢；空的一推就响。plug 在缸的哪儿。离画面 fill 像素以外空缸自己又接满了。空缸在水滴底下 ±reach，响够 ring 下它就下来",
  "vat": {"x": 1278, "y": 2030, "min": 1160, "max": 1278, "under": 1166, "reach": 8, "top": 1906, "every": 1.2, "full": 20, "empty": 40, "beside": 20, "back": 60, "fill": 330, "ring": 3, "spill": 1.6},
  "_镜头": "站在水帘台上，镜头抬到上沿在 lift，看得见喇叭朝哪边。爬下来的时候从 from 摇到 to，left 是左沿，从第 start 格起用 sec 秒，她一按键就还给她",
- "cam": {"lift": 1795, "zone": [1130, 1330], "from": 1712, "to": 1827, "left": 1000, "start": 17, "sec": 2.5},
+ "cam": {"lift": 1780, "zone": [1130, 1330], "from": 1712, "to": 1827, "left": 1000, "start": 17, "sec": 2.5},
  "vine": {"x": 1246, "bottom": 2030},
  "_声": "爬下来、扣缸放到第几格出什么声音；dust 第几格在哪儿起土",
  "climb_sfx": {"0": "ear_sniff", "10": "wood_knock", "22": "ear_crawl", "29": "ear_crawl", "37": "ear_crawl", "44": "ear_crawl", "52": "ear_crawl", "59": "ear_crawl", "68": "pat"},
