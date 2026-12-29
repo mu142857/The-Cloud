@@ -238,7 +238,7 @@ func _press(a: String) -> void:
 			if counter==null or pay.is_empty(): _buy()
 			else:
 				var id: String = pay.keys()[0]
-				var ask := "拿%s × %d 换碗热面，端走吗？" % [_item(id),pay[id]]
+				var ask: String = ["拿%s × %d 换碗热面，端走吗？","%s × %d for hot noodles?", "%s × %d pour un bol ?"][main.lang] % [_item(id),pay[id]]
 				counter.offer_handoff(_beside(COOK,44.0),ask,_buy)
 		"heat": _heat()
 		"give": _give(_beside(DRUMMER, 34.0))

@@ -345,7 +345,18 @@ func run(panel: Node) -> void:
 		await try_theft("gangpo")
 		var stock: int = l.clean("jar")
 		var pocket: int = l.money()
-		shop.offer_handoff(hand.her,"卖吗？",hand._hand_it)
+		var lang: int = m.lang
+		for locale in [1,2]:
+			m.lang = locale
+			shop.offer_handoff(hand.her,hand._offer_text(),hand._hand_it)
+			press(KEY_SPACE)
+			press(KEY_SPACE)
+			check(shop.words.contains("240") and shop.actions()[1]==["Pass","Refuser"][locale-1],"jar quote "+str(locale))
+			press(KEY_DOWN)
+			press(KEY_ENTER)
+			check(shop.pid=="" and l.clean("jar")==stock and l.money()==pocket,"decline without losing jar")
+		m.lang = lang
+		shop.offer_handoff(hand.her,hand._offer_text(),hand._hand_it)
 		press(KEY_SPACE)
 		press(KEY_SPACE)
 		check(l.clean("jar")==stock and shop.actions()[0]=="成交","jar held for consent")

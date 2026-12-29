@@ -10,6 +10,7 @@ var ledger: LEDGER
 const HER := "sand_counter"
 const WHO := "gangpo"
 const WHAT := "jar"
+const JAR := preload("res://planets/art/steal/item_jar.png")
 const BELL := "copper_bell"
 const BELL_FLAG := "gang_bell_given"
 const FRONT := [-16.0, 50.0]              # 站在她身前这一段里
@@ -29,6 +30,8 @@ var her: Node2D
 var _look_in := 0.0
 var _give := -1.0                         # 递了几秒，-1 = 没在递
 var _paid := 0
+var _contact := false                     # 提前走开就由缸婆收完，不让钱和罐子追着人跑
+var _palm := Vector2.ZERO
 var _count := -1.0                        # 重数了几秒
 var _joy := -1.0                          # 高兴了几秒
 
@@ -86,6 +89,22 @@ func focus_rect() -> Rect2:
 func hints() -> PackedStringArray:
 	return PackedStringArray([main.word("hint_jar_give")]) if near() else PackedStringArray()
 
+func _offer_text() -> String:
+	if ledger.clean(WHAT)>0:
+		return ["这只罐子，我出 %d 元。卖吗？","%d for this jar. Deal?","%d pour cette jarre ?"][main.lang] % ledger.offer(WHO,WHAT)
+	return ["这只来路不明的罐子，给你 %d 串。卖吗？","Stolen jar. %d strings?", "Jarre volée. %d chapelets ?"][main.lang] % _price()
+
+func _show_jar() -> void:
+	var p: CharacterBody2D = main.player
+	p.facing = -her.facing
+	if not p.look.has_method("carrying"): return
+	p.look.stand_aside(her.position.x + 54.0 * her.facing)
+	var reach := _give - TAKE[0] + 0.2
+	if reach < 0.0: p.look.carrying("hold")
+	elif reach < 0.5: p.look.carrying("give", reach)
+	elif reach < 0.7: p.look.carrying("take", reach - 0.5)
+	elif _give >= PAY - 0.2: p.look.carrying("take", maxf(0.0, _give - PAY - FLY))
+
 func _hand_it() -> void:
 	if ledger.clean(WHAT)>0:
 		var deal := ledger.trade(WHO,WHAT,true,not main.flag(BELL_FLAG))
@@ -96,10 +115,12 @@ func _hand_it() -> void:
 		if not got.ok: return
 		_paid = int(got.paid.get("shard", 0))
 	_give = 0.0
+	_contact = true
+	_palm = _on_her(Vector2(36, -18))
 	her._jolt = []
 	her._next(her.IDLE)                                        # 正数到一半的也停下，不然放开她那一下像是数完了一遍，铃会跟着摇
 	her.lead("reach", her.facing)
-	if absf(her.position.x - main.player.position.x) > 4.0: main.player.facing = 1 if her.position.x > main.player.position.x else -1
+	_show_jar()
 
 func _physics_process(dt: float) -> void:
 	_look_in -= dt
@@ -108,12 +129,11 @@ func _physics_process(dt: float) -> void:
 		_find()
 	if not _alive(): return queue_redraw()
 	if main.air != null and float(main.air.hush) >= 0.6 or her.ducking(): return      # 飞碟在头顶：谁都不动
+	var counter: Node = main.ui.get_node_or_null("镇上买卖")
 	if near() and main.player.tapped("interact"):
-		var counter: Node = main.ui.get_node_or_null("镇上买卖")
 		if counter==null: _hand_it()
-		else:
-			var ask := "这只罐子，我出 %d 元。卖吗？" % ledger.offer(WHO,WHAT) if ledger.clean(WHAT)>0 else "这只来路不明的罐子，给你 %d 串。卖吗？" % _price()
-			counter.offer_handoff(her,ask,_hand_it)
+		else: counter.offer_handoff(her,_offer_text(),_hand_it)
+	if counter!=null and counter.handoff==_hand_it: _show_jar()
 	if _give >= 0.0: _giving(dt)
 	elif _count >= 0.0:
 		_count += dt
@@ -133,11 +153,16 @@ func _physics_process(dt: float) -> void:
 func _giving(dt: float) -> void:
 	var was := _give
 	_give += dt
-	var u := _give - TAKE[0] + 0.2                             # 罐子离手前 0.2 秒手伸出去，再收回来
-	if u >= 0.0 and u < 0.7 and main.player.look.has_method("carrying"): main.player.look.carrying("give" if u < 0.5 else "take", u if u < 0.5 else u - 0.5)
+	if _contact:
+		var p: CharacterBody2D = main.player
+		if p.state != "ground" or absf(p.velocity.x)>2.0 or p.facing!= -her.facing or p.brim or main.busy or not _same_room():
+			_contact = false
+			_give = maxf(_give,TAKE[0])
+		else:
+			_show_jar()
 	if was < TAKE[1] and _give >= TAKE[1]: law.sfx("pat")
 	if was < TAKE[2] and _give >= TAKE[2]: law.sfx("jar_thump")      # 落进缸底
-	for i in _paid: if was < PAY + 0.12 * i and _give >= PAY + 0.12 * i: law.sfx("pickup" if i == _paid - 1 else "pat")
+	for i in _paid: if _contact and was < PAY + 0.12 * i and _give >= PAY + 0.12 * i: law.sfx("pickup" if i == _paid - 1 else "pat")
 	if _give < maxf(PAY + 0.12 * _paid + FLY, 2.2): return
 	_give = -1.0
 	_count = 0.0
@@ -155,11 +180,24 @@ func _on_her(p: Vector2) -> Vector2: return her.position + Vector2(p.x * her.fac
 
 func _arc(a: Vector2, b: Vector2, u: float) -> Vector2: return a.lerp(b, u) - Vector2(0, 40.0 * u * (1.0 - u))
 
+func _jar(foot: Vector2, opacity := 1.0) -> void:
+	draw_texture(JAR, foot.round() - Vector2(11,26), Color(1,1,1,opacity))
+
 func _draw() -> void:
-	if not _alive() or _give < 0.0: return
-	var chest: Vector2 = main.player.feet() - position + Vector2(29.0 * main.player.facing, -18)
-	if _give >= TAKE[0] and _give < TAKE[1]: law._put_icon(self, WHAT, _arc(chest, _on_her(PALM), (_give - TAKE[0]) / FLY))
-	elif _give >= TAKE[1] and _give < TAKE[2]: law._put_icon(self, WHAT, _on_her(PALM))
+	if not _alive(): return
+	if _give < 0.0:
+		var counter: Node = main.ui.get_node_or_null("镇上买卖")
+		if counter==null or counter.handoff!=_hand_it: return
+	if _give < TAKE[0] or (_contact and _give >= PAY):
+		var hand: Vector2 = main.player.look.bowl_at() if main.player.look.has_method("bowl_at") else Vector2.INF
+		if hand.is_finite(): _palm = to_local(hand)
+		elif _give < 0.0: return
+	if _give < TAKE[0]: _jar(_palm)
+	elif _give < TAKE[1]: _jar(_arc(_palm, _on_her(PALM), (_give - TAKE[0]) / FLY))
+	elif _give < TAKE[2]:
+		var tuck := smoothstep(TAKE[2]-0.3, TAKE[2], _give)
+		_jar(_on_her(PALM.lerp(CRACK,tuck)), 1.0-smoothstep(0.7,1.0,tuck))
+	if not _contact: return
 	for i in _paid:
 		var u: float = (_give - PAY - 0.12 * i) / FLY
-		if u > 0.0 and u < 1.0: law._put_icon(self, "shard", _arc(_on_her(CRACK), chest, u), 1.0 - smoothstep(0.85, 1.0, u))
+		if u > 0.0 and u < 1.0: law._put_icon(self, "shard", _arc(_on_her(CRACK), _palm, u), 1.0 - smoothstep(0.85, 1.0, u))

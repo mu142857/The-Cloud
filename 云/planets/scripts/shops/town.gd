@@ -242,7 +242,7 @@ func _bowl_text(key: String) -> String:
 func actions() -> Array:
 	if mode=="proposal":
 		return replies.map(func(id): return TALK.BUTTON[id][main.lang])
-	if handoff.is_valid(): return ["成交","算了"]
+	if handoff.is_valid(): return [["成交","Deal","Oui"][main.lang],["算了","Pass","Refuser"][main.lang]]
 	var a := ["对话",SERVICE.get(pid,"交易")]
 	if pid in GUARDED and not main.eco.steal_list(pid).is_empty():
 		a.append("偷窃")
@@ -271,16 +271,18 @@ func select_action() -> void:
 	if mode=="proposal":
 		_answer_order(replies[choice])
 		return
+	if handoff.is_valid():
+		var deliver := handoff
+		var accepted := choice==0
+		close()
+		if accepted: deliver.call()
+		return
 	var topic := orders.topic(pid)
-	if not handoff.is_valid() and topic!="" and choice==options.size()-2:
+	if topic!="" and choice==options.size()-2:
 		_prepare_order(topic)
 		return
 	match options[choice]:
-		"离开","算了": close()
-		"成交":
-			var deliver := handoff
-			close()
-			deliver.call()
+		"离开": close()
 		"对话": chat()
 		"偷窃":
 			var law: Node = main.people.law
@@ -909,7 +911,9 @@ func _speech() -> void:
 	draw_rect(Rect2(x+1,y+1,width-2,h-2),Color(lining,0.96))
 	var tail := clampi(int(pos.x),x+10,x+width-10)
 	for j in 5: draw_rect(Rect2(tail-5+j,y+h+j,10-2*j,1),lining)
-	label("主角" if mine else npc.spec.name,x+10,y+18,LIGHT if mine else trim,width-20)
+	var speaker: String = "主角" if mine else npc.spec.name
+	if handoff.is_valid(): speaker = main.eco.who(pid).get("name",{}).get(["zh","en","fr"][main.lang],speaker)
+	label(speaker,x+10,y+18,LIGHT if mine else trim,width-20)
 	var left := floori(letters)
 	for i in rows.size():
 		label(rows[i].left(maxi(0,left)),x+10,y+37+18*i,LIGHT,width-16)
@@ -939,7 +943,7 @@ func _draw() -> void:
 		_speech()
 		return
 	if mode in ["choice","proposal"]:
-		if mode=="proposal": _speech()
+		if mode=="proposal" or handoff.is_valid(): _speech()
 		_choices()
 		return
 	if playing:
