@@ -61,6 +61,9 @@ func _w(k: String) -> String:
 	return TXT[k][law.main.lang]
 
 func open(_first: bool) -> void:
+	# 旧存档可能先有把手，再补清水。新旧摊位都先指向水。
+	if stall.owner == "water_seller":
+		_goods = maxi(0, law.eco.has(stall.owner).stock.keys().find("clean_water"))
 	_list()
 	_spare = false
 	if is_instance_valid(law.scale) and stall.owner == law.scale.all.tap.seller.id: return _say(law.scale.greeting())          # 卖水的看大秤还在不在

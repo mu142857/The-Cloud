@@ -447,7 +447,6 @@ func stock() -> void:
 	var item: String = all.tap.item
 	if state == GONE:
 		box.erase(item)
-		if not box.has("clean_water"): box["clean_water"] = 3
 	elif main.flag(all.tap.flag) or law.eco.count(item) > 0: box.erase(item)
 	else: box[item] = 1
 
@@ -458,7 +457,9 @@ func stall() -> Dictionary:
 
 ## 卖水的开口说哪一句（data/stall_talk.json 里的名字）
 func greeting() -> String:
-	return "free" if state == GONE else "hello" if law.eco.has(all.tap.seller.id).stock.has(all.tap.item) else "empty"
+	var box: Dictionary = law.eco.has(all.tap.seller.id).stock
+	if not box.has("clean_water"): return "handle_only" if box.has(all.tap.item) else "empty"
+	return "free" if state == GONE else "hello" if box.has(all.tap.item) else "water_only"
 
 # ---- 桥底下那只罐子
 func _jar_at() -> Vector2:

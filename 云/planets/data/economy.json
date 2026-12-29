@@ -313,8 +313,9 @@
      "name": {"zh": "卖水的", "en": "The Water Seller", "fr": "Le marchand d'eau"},
      "takes": {"shard": 1, "coin": 4, "stamped_shard": 2},
      "purse": {"shard": 3},
-     "stock": {"tap_handle": 1},
-     "asks": {"tap_handle": 1},
+     "stock": {"clean_water": 3, "tap_handle": 1},
+     "new_shelf": ["clean_water"],
+     "asks": {"clean_water": 2, "tap_handle": 1},
      "swaps": {"jar": "tap_handle"}
     },
     "jar_seller": {

@@ -11,10 +11,12 @@
  },
  "water_seller": {
   "chat": [["卖水前我卖过伞。", "I used to sell umbrellas.", "Avant, je vendais des parapluies."], ["后来下了一场雨。全镇就我没伞。", "Then it rained. I was the only one without one.", "Puis il a plu. Tout le monde en avait un sauf moi."], ["所以最后一口水，我留给自己。", "So I keep the last sip.", "Alors, la dernière gorgée est pour moi."]],
-  "hello": ["要水？先拿罐子换把手。", "Water? Trade me a jar for the handle first?", "De l'eau ? D'abord une jarre contre la poignée ?"],
+  "hello": ["卖水。过桥用的把手也能拿罐子换。", "Water for sale. A jar gets you the tap handle.", "De l’eau à vendre. Une jarre pour la poignée."],
+  "handle_only": ["水卖光了。拿罐子换把手吗？", "Out of water. A jar for the handle?", "Plus d’eau. Une jarre contre la poignée ?"],
+  "water_only": ["水刚打的，还凉着呢。", "Just drawn. Still cold.", "L’eau est encore fraîche."],
   "sold": ["上头那个嘴子，你去拧？", "The tap up there. You'll turn it?", "Le robinet là-haut, tu vas le tourner ?"],
   "swapped": ["桥底下那只？行。上头那个嘴子，你去拧？", "The one from under the bridge? Fine. The tap up there, you'll turn it?", "Celle de sous le pont ? Ça va. Le robinet là-haut, tu vas le tourner ?"],
-  "empty": ["上头那个嘴子，拧了没有？", "The tap up there. Turned it yet?", "Le robinet là-haut, tu l'as tourné ?"],
+  "empty": ["今天的水卖完了。", "Sold out for today.", "Plus d’eau pour aujourd’hui."],
   "drink": ["凉的。", "It's cold.", "Elle est fraîche."],
   "free": ["水不收过桥税了。喝吗？", "No more bridge tax on water. Thirsty?", "Plus de taxe sur l'eau. Tu as soif ?"]
  },
