@@ -1007,6 +1007,18 @@ class Deck extends Thing:
 		return true
 	func paint_back() -> void:
 		var x0 := int(d.x0)
+		if d.name == "剃头摊":
+			# 横梁坐在石阶和桥墩上，斜撑承托两头，板面仍随脚步微弯。
+			for side in [-1, 1]:
+				var base := Vector2(x0 - 47 if side < 0 else int(d.x1) + 35, d.y + 44)
+				var end := Vector2(x0 + 36 if side < 0 else int(d.x1) - 29, d.y + 5)
+				host.draw_rect(Rect2(base - Vector2(6,4), Vector2(12,9)), Color("361b1a"))
+				host.draw_rect(Rect2(base - Vector2(6,5), Vector2(12,2)), Color("976346"))
+				host.draw_line(base, end, Color("382020"), 6)
+				host.draw_rect(Rect2(base - Vector2.ONE, Vector2(2,2)), Color("d69b67"))
+				host.draw_line(base - Vector2(0,2), end - Vector2(0,2), Color("855339"), 1)
+				host.draw_rect(Rect2(end - Vector2(8,2), Vector2(16,5)), Color("502820"))
+				host.draw_rect(Rect2(end, Vector2(2,2)), Color("c8925a"))
 		_ys.resize(int(d.x1) - x0)
 		_ys.fill(host.GAP)
 		var a := clampi(floori(host.view.position.x) - x0, 0, _ys.size())      # 只画镜头跟前的

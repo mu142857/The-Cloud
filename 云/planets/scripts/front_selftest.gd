@@ -166,13 +166,16 @@ func _rooms() -> void:
 		t.town.leave(q[1])
 		await t.f(24)
 		t.ok(lit.all(func(w): return w.node and w.cover == 1.0), "从 %s 出来，前景没回来" % q[1])
-	# 别的高度：这两段的前景不该飘在画面里
-	for n in ["泥窖梯脚", "水洞口", "旧土洞口", "sand_zhenxi/沟里", "漂姐家门口", "sand_zhenxi/台子左"]:
+	# 跨层和回头都从同一参考点投影。进了画面的物件不能按所站楼层淡出或贴边。
+	for n in ["泥窖梯脚", "水洞口", "旧土洞口", "sand_zhenxi/沟里", "漂姐家门口", "sand_zhenxi/台子左", "sand_ji_s3/鼓楼踏脚"]:
 		main.enter_at(n)
 		main.snap_cam()
 		await t.f(20)
-		var up: Array = pieces().filter(func(w): return w.spec.part in ["镇西", "下街"] and w.node and w.node.visible and Rect2(a.origin, main.VIEW).intersects(Rect2(w.node.position, w.size)))
-		t.ok(up.is_empty(), "站在 %s，前景飘在半空：%s" % [n, up.map(_name)])
+		for w in pieces():
+			var speed := float(w.spec.speed)
+			var screen: Vector2 = w.at - w.ref - ((a.origin - w.ref) * speed + Vector2(0.5,0.5)).floor()
+			if not Rect2(Vector2.ZERO,main.VIEW).intersects(Rect2(screen,w.size)): continue
+			t.ok(speed > 1 and w.node != null and w.node.visible and w.node.position - a.origin == screen and w.a == 1.0, "%s 的 %s 没按实际深度连续投影" % [n, _name(w)])
 
 ## 站在每个有名字的地方（门口、梯子两头、落脚点），她自己被挡住的不超过三成
 func _clear() -> void:
@@ -277,7 +280,7 @@ func _look_at(c: Node2D, got: Dictionary) -> void:
 	if got.run > got.most:
 		got.most = got.run
 		got.by = worst[1]
-	var off: Array = pieces().filter(func(w): return w.node and w.a > 0.0 and w.cover == 0.0)
+	var off: Array = pieces().filter(func(w): return w.node and w.a > 0.0 and w.cover <= 0.32)
 	for w in off:
 		if not got.hid.has(_name(w)) and _name(w) == "船壳圈": got.x = p.position.x
 		got.hid[_name(w)] = true

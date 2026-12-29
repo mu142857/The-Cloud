@@ -30,7 +30,6 @@ const HIDE := 0.2                        # 淡掉几秒、回来几秒
 const SHOW := 0.3
 const DUCK := 0.45                       # 给警察的脸让开：慢一点，提前一点，不会一下子没了
 const LEVEL := 0.5                       # 她换了一层地，那一层的前景几秒淡进来、淡掉
-const FRONT_FADE := 0.8                  # 大件留在原地换透明度，不从脚底或头顶整张滑进来
 const HOP := 56.0                        # 比跳一下高一点：离地这么多以内，还算站在原来那层
 const REACH := 30.0                      # 在屏幕上离她多近就被带到；走出 AWAY 才能再带一次
 const AWAY := 60.0
@@ -89,6 +88,22 @@ func look(path: String) -> String:
 	var fresh := path.replace("res://planets/art/", "res://planets/art/newlook/")
 	return fresh if ResourceLoader.exists(fresh) else path
 
+# 两轴同速后，按各处实际可走的高度重排。晚图和摆动零件共用同一偏移。
+const FRONT_AT := {
+	"泥燕窝": Vector2(148, 0), "燕子_动": Vector2(148, 0),
+	"棚杆": Vector2(60, 24), "前景_伞_动": Vector2(0, 23),
+	"补船_动": Vector2(-10, 774), "前景_石榴": Vector2(-48, 336),
+	"瓦垛": Vector2(96, 332), "前景_一筐瓜": Vector2(110, 0),
+	"织架_动": Vector2(-96, 0), "染线_动": Vector2(-165, -70),
+	"仙人掌": Vector2(62, 0), "风蚀石": Vector2(64, 0),
+	"封口缸": Vector2(0, 108), "柴垛": Vector2(0, 82),
+	"滑轮架_动": Vector2(-52, -40), "土根_动": Vector2(96, -160),
+	"地窖缸_翻": Vector2(-90, 71), "篷布_动": Vector2(90, 0),
+	"席檐_动": Vector2(0, -199), "晾绳_动": Vector2(0, -191),
+	"吊筐_动": Vector2(0, -81), "竹匾_翻": Vector2(0, 155),
+	"陶铃_动": Vector2(0, -196)
+}
+
 func add_wides(list: Array) -> void:
 	over.name = "Over"
 	var o: Vector2 = area.book.home_at
@@ -98,19 +113,18 @@ func add_wides(list: Array) -> void:
 		wides.append({"spec": s, "node": null, "path": look(s.pic) if s.layer in ["鼓楼", "东口旧车门", "棚架_仓棚"] else s.pic, "at": o + area.v(s.at), "ref": o + Vector2(s.get("ref", 0.0), s.get("ref_y", 0.0)), "ratio": Vector2(s.get("speed", 1.0), s.get("speed_y", 1.0)), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1,
 			"cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true, "open": float(_wide_now(s))})
 
-		# 桥洞挂件要连着拱顶入画，不能等人踏到台阶中段才换透明度。
+		# 近景按同一深度投影两轴，参考镜头只决定构图，不作为出现和消失的条件。
 		var w: Dictionary = wides.back()
-		match str(s.pic).get_file():
-			"泥燕窝.png", "燕子_动.png":
-				if not s.has("with"): w["arch"] = true
-			"棚杆.png":
-				# 让晒席架靠东墙，给菜窖口和滑轮留出视线。晚图同移。
-				w.at += Vector2(60, 24)
-			"前景_伞_动.png":
-				w.at.y += 23
+		if s.has("solid") or s.has("with"):
+			w.at += FRONT_AT.get(str(s.pic).get_file().get_basename(), Vector2.ZERO)
+		if s.has("solid"):
+			w.ratio.y = w.ratio.x
+			w.ref.y = w.at.y + (44.0 if s.get("leave", -1) < 0 else w.size.y - 300.0)
 	for w in wides:                          # 傍晚叠在前景上的那层暖橙：位置、格数、露几成都跟着底下那一件
 		if not w.spec.has("with"): continue
 		w["lead"] = wides[wides.find_custom(func(q): return q.spec.pic == w.spec.with)]
+		w.ratio = w.lead.ratio
+		w.ref = w.lead.ref
 
 ## 写了 when 的只在那几段有：集市的摊子，收了就只剩架子（架子是另一张）
 func _wide_now(spec: Dictionary) -> bool:
@@ -142,7 +156,7 @@ static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
 	if w.ratio.x == 1.0: return w.at as Vector2
 	var d: Vector2 = cam - w.ref
 	var to: Vector2 = d - (d * w.ratio + Vector2(0.5, 0.5)).floor()
-	return w.at + (to if w.ratio.y != 1.0 else Vector2(to.x, 0.0))      # 竖着也慢的只有坡后面那几层（写了 speed_y）
+	return w.at + (to if w.ratio.y != 1.0 else Vector2(to.x, 0.0))
 
 ## 前景该不该在，看她站在哪一层，不看镜头这一下在哪：原地跳一下镜头就上下 41 像素，照镜头算，整件前景会闪没又闪回来。返回这一帧是不是换了地方
 func _hold(view: Rect2) -> bool:
@@ -155,10 +169,7 @@ func _hold(view: Rect2) -> bool:
 ## 镜头抬过了挂着的图的上边，或者低过了立着的图的底：贴住屏幕的边，不露那条平边。这时它正在淡掉，或者她只是跳了一下
 static func _stick(w: Dictionary, at: Vector2, view: Rect2) -> Vector2:
 	var flat: Array = w.spec.get("flat", [false, false])          # 上边、下边是不是贴着屏幕边的（tools/jing_make.py 的 edges）
-	if w.has("arch"):
-		# 两层楼之间只露拱底。镜头下移时先从顶边露出，再随栈道向上离开。
-		var drop := clampf(view.position.y - w.at.y + 164.0, 0.0, 120.0)
-		return Vector2(at.x, minf(at.y, view.position.y - 198.0 + drop))
+	if w.spec.has("solid"): return at
 	if flat[0]: at.y = minf(at.y, view.position.y)
 	if flat[1]: at.y = maxf(at.y, view.end.y - w.size.y)
 	return at
@@ -167,7 +178,7 @@ static func _stick(w: Dictionary, at: Vector2, view: Rect2) -> Vector2:
 func _wide_due(w: Dictionary, cam: Vector2) -> float:
 	if w.spec.get("add", false) and not w.spec.has("keep") and _by_sun(w): return 0.0          # 光柱归会动的太阳光画，不叠两层。keep = 水面的波光，太阳光那边不画，一直在
 	if w.spec.has("sunny"): return area.SKY.shadow(cam.x - area.book.home_at.x, false)      # 地上的长影子：赶集路漫天沙的时候淡掉
-	if w.has("arch") or not w.spec.has("fade_y"): return 1.0
+	if w.spec.has("solid") or not w.spec.has("fade_y"): return 1.0
 	var y: float = cam.y - area.book.home_at.y
 	var f: Array = w.spec.fade_y          # [淡入从, 淡入到, 淡出从, 淡出到]
 	return smoothstep(f[0], f[1], y) * (1.0 - smoothstep(f[2], f[3], y))
@@ -193,13 +204,14 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		for h in town.houses.values(): if h.inside or h.open > 0.1: indoors = true      # 出门时等墙长回来，前景的大件才回来，和进门一样
 		if absf(feet.x - _feet_x) > 0.05 and absf(feet.x - _feet_x) < 40.0: going = 1 if feet.x > _feet_x else -1      # 一帧挪 40 以上是换了地方，不是走
 		_feet_x = feet.x
-	for w: Dictionary in wides:
+	for index in _ticking:
+		var w: Dictionary = wides[index]
 		if w.has("lead"):
 			_follow(w, night)
 			continue
 		w.a = _wide_due(w, Vector2(view.position.x, _held))
-		if w.spec.has("fade_y"):
-			w["level"] = w.a if jump or not w.has("level") else move_toward(w.level, w.a, dt / (FRONT_FADE if w.spec.has("leave") else LEVEL))
+		if w.spec.has("fade_y") and not w.spec.has("solid"):
+			w["level"] = w.a if jump or not w.has("level") else move_toward(w.level, w.a, dt / LEVEL)
 			w.a = w.level
 		if w.spec.has("when"):
 			if w.state != LOADING: w.open = _turn_over(w, view, dt)
@@ -212,7 +224,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		var at := _stick(w, _wide_at(w, view.position), view) if w.state != OFF else Vector2.ZERO
 		if w.state != OFF and w.spec.has("solid"):
 			w.hiding = indoors or w.a > 0.0 and _in_the_way(w, at, faces)
-			w.cover = move_toward(w.cover, 0.0 if w.hiding else 1.0, dt / ((HIDE if indoors else DUCK) if w.hiding else SHOW))
+			w.cover = move_toward(w.cover, 0.0 if indoors else (0.32 if w.hiding else 1.0), dt / ((HIDE if indoors else DUCK) if w.hiding else SHOW))
 			if w.spec.has("kick"): _brush(w, at, feet.x, going, dt)
 		if w.state != ON:
 			if w.a > 0.0 and view.intersects(Rect2(_wide_at(w, view.position), w.size)): stats.late += 1
@@ -334,6 +346,11 @@ func tick(view: Rect2, feet: Vector2, dt: float) -> void:
 func _around(q: Rect2, reach: Vector2) -> Rect2:
 	return q.grow_individual(reach.x, reach.y, reach.x, reach.y + _dive)
 
+# 缓存镜头附近的候选图。余量覆盖同一格内的最大视差位移。
+var _wide_cells := []
+var _nearby := PackedInt32Array()
+var _ticking := PackedInt32Array()
+
 func _want(view: Rect2) -> void:
 	var views: Array[Rect2] = [view]
 	views.append_array(also)
@@ -347,10 +364,10 @@ func _want(view: Rect2) -> void:
 			_start(k)
 			added = true
 		elif b.state != OFF and not close: _drop(k)
+	var cells: Array = views.map(func(q): return Vector3(floorf(q.position.x / 16.0), floorf(q.position.y / 16.0), _dive))
 	if back:
-		var at: Array = views.map(func(q): return Vector3(floorf(q.position.x / 16.0), floorf(q.position.y / 16.0), _dive))
-		if at != _back_at:                   # 镜头挪了 16 像素才重新挑一遍，不用每帧挑
-			_back_at = at
+		if cells != _back_at:                   # 镜头挪了 16 像素才重新挑一遍，不用每帧挑
+			_back_at = cells
 			var soon: Dictionary = back.wants(views, AHEAD, _dive)
 			var still: Dictionary = back.wants(views, KEEP, _dive)
 			for path in back.uses:
@@ -359,11 +376,28 @@ func _want(view: Rect2) -> void:
 					_waiting.append({"kind": "back", "k": -1, "path": path, "n": _waiting.size(), "d": 0.0})
 					added = true
 				elif _backs.has(path) and not still.has(path): _drop_back(path)
-	for i in wides.size():
+	if cells != _wide_cells:
+		_wide_cells = cells
+		_nearby.clear()
+		_ticking.clear()
+		for i in wides.size():
+			var w: Dictionary = wides[i]
+			var near: bool = w.state != OFF
+			if not near:
+				for q in views:
+					if _around(q, AHEAD + Vector2(28,28)).intersects(Rect2(_wide_at(w, q.position), w.size)):
+						near = true
+						break
+			if near: _nearby.append(i)
+			if near or w.spec.has("when") or w.spec.has("needs"): _ticking.append(i)
+	for i in _nearby:
 		var w: Dictionary = wides[i]
 		var reach := AHEAD if w.state == OFF else KEEP
 		var close := false
-		for q in views: if _around(q, reach).intersects(Rect2(_wide_at(w, q.position), w.size)): close = true
+		for q in views:
+			if _around(q, reach).intersects(Rect2(_wide_at(w, q.position), w.size)):
+				close = true
+				break
 		if not _wide_now(w.spec) and w.open <= 0.0: close = false
 		if w.state == OFF and close:
 			w.state = LOADING
@@ -478,6 +512,14 @@ func _put_wide(i: int, tex: Texture2D) -> void:
 	s.modulate.a = w.a * w.cover
 	s.visible = s.modulate.a > 0.0
 	w.node = s
+	if w.spec.layer == "前景_伞" and not w.spec.has("with"):
+		# 绳头本来只画到原图顶端。上鼓楼也看得到它一直连到上方。
+		for j in 2:
+			var line := Line2D.new()
+			line.points = PackedVector2Array([Vector2(80 + j,-360), Vector2(80 + j,2)])
+			line.width = 1
+			line.default_color = Color("78432e") if j == 0 else Color("381c18")
+			s.add_child(line)
 	if w.spec.has("hang"): s.blow(area.main.clock, _still())
 	over.add_child(s)
 	var at := over.get_child_count() - 1
