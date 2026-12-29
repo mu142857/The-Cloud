@@ -55,22 +55,39 @@ func _one(a: Node2D, x: Dictionary) -> void:
 	t.ok(x.reel.ready(), n + " 图没读进来")
 	if not x.reel.ready(): return
 	if x.spec.has("hang"): t.ok(not _hung(a, x), n + " 堵着的时候 hang.gd 还画着它")
-	t.ok(a.action_near(p.position) == x and not a.opens.press(x) and x.reel.state == "no" and not p.frozen, n + " 从堵着的那头按没反应，或者打开了")
+	var west: Dictionary = a.action_near(p.position)
+	if x.flag == "top_bridge":
+		# 西头现在能打结、叫葱爷放绳，优先于旧的反推交互。
+		t.ok(west.get("boss") == x and (west.spec.has("tie") or west.spec.has("call")), n + " 桥头没有打结或叫放绳的交互")
+	else:
+		t.ok(west == x, n + " 走到另一头没有交互")
+	t.ok(not a.opens.press(x) and x.reel.state == "no" and not p.frozen, n + " 从堵着的那头按没反应，或者打开了")
 	await t.f(int(x.reel.long("no") * 60.0) + 10)
 	t.ok(x.reel.state == "shut" and not main.flag(n), n + " 晃完没回到原样")
 	_stand(a, x.pos)
 	await t.f(20)
+	await t.until(func(): return a.opens.peek().z == 0.0 and main.cam_pos.distance_to(main._cam_target()) < 0.5, 1.5)
+	var cam: Vector2 = main.cam_pos
 	if x.spec.has("need"): main.flags[str(x.spec.need)] = true      # 葱爷要先打了结才肯放，这儿当成打过了
 	for y in a.opens.list: if y.spec.get("of", "") == n and not y.spec.has("tie") and not y.spec.has("call"): await _wrong(a, x, y)
 	if x.spec.has("light"): t.ok(a.opens.lit(n) == 0.0, n + " 还盖着，底下就有光了")
 	if x.spec.get("wait", "") == "roar":
 		for i in 900: if main.people.law.roaring(): await t.f(1)
 		t.ok(not a.opens.press(x) and x.reel.state == x.spec.early and not p.frozen, n + " 没等它吼也放下来了")
-		await t.f(int(x.reel.long(x.spec.early) * 60.0) + 10)
+		await t.f(54)
+		t.ok((p.position - a.origin).y > 90.0, n + " 试拉时镜头丢下了人")
+		await t.f(int(x.reel.long(x.spec.early) * 60.0) - 44)
 		t.ok(x.reel.state == "shut" and not main.flag(n), n + " 叫了一声以后没弹回去")
-		for i in 900: if not main.people.law.roaring(): await t.f(1)
+		# 临近吼声再试，回弹尚未结束也应该能抓住下一拍。
+		for i in 900: if main.people.law.roaring(): await t.f(1)
+		t.ok(x.vane.wind == 0.0, n + " 安静时布条还在飞")
+		for i in 900:
+			if main.people.law.roaring(): break
+			if x.reel.state == "shut": a.opens.press(x)
+			await t.f(1)
+		await t.f(2)
+		t.ok(x.vane.wind > 0.0, n + " 吼声没有带起布条")
 		t.ok(main.people.law.roaring(), n + " 等了十五秒它也没吼")
-	var cam: Vector2 = main.cam_pos
 	t.ok(a.action_near(p.position) == x and a.opens.press(x) and p.frozen and not a.opens.press(x), n + " 按了没反应，或者能连按")
 	var far := 0.0
 	for i in int(x.reel.long("go") * 60.0) - 20:

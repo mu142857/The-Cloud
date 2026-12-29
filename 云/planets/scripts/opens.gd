@@ -49,6 +49,12 @@ func build(a: Node2D) -> void:
 		if x.reel:
 			x.reel.under = x.other
 			x.reel.at = x.pos
+		if x.spec.get("wait", "") == "roar":
+			var vane := WellVane.new()
+			vane.position = x.pos + Vector2(-19, 0)
+			vane.z_index = int(area.chen_z) - 1
+			add_child(vane)
+			x["vane"] = vane
 		list.append(x)
 	for x in list: if x.spec.has("of"): x["boss"] = list[list.find_custom(func(q): return q.reel != null and q.flag == x.spec.of)]
 	for x in list: if x.spec.has("tie"):
@@ -277,9 +283,13 @@ func press(a: Dictionary) -> bool:
 			_look(a.spec.get("look_no", null), 0.0, a.reel.long("no"))
 		return false
 	if a.run != "": return area.gou != null and area.gou.run(a.run)
-	if a.spec.get("wait", "") == "roar" and a.get("reel") and not _covered():
-		if a.reel.play(str(a.spec.early)): _look(a.spec.get("look", null), 0.0, a.reel.long(str(a.spec.early)) - 0.3)
-		return false
+	if a.spec.get("wait", "") == "roar" and a.get("reel"):
+		if not _covered():
+			if a.reel.play(str(a.spec.early)):
+				# 看得到她的手、梯子和风标。真正放开才追到井底。
+				_look([a.pos.x, a.pos.y + 22], 0.0, 1.1)
+			return false
+		if a.reel.state == a.spec.early: a.reel._turn("shut") # 吼声已经到了，重试不用等回弹
 	if a.spec.has("need") and not main.flag(a.spec.need) and a.get("reel") and _on_rope() != null:
 		_refuse(a)
 		return false
@@ -339,6 +349,8 @@ func _process(dt: float) -> void:
 			_toss.done = tied
 		if a.reel:
 			a.reel.tick(dt, mid, main.flag(a.flag))
+			if a.has("vane") and absf(mid.x - a.pos.x) < 330 and absf(mid.y - a.pos.y) < 230:
+				a.vane.air(main.clock, main.people.law.roaring(), a.reel.state == a.spec.early)
 			if main.player.position.distance_to(a.other) > 60.0: a["tried"] = false
 			continue
 		if a.pic.is_empty(): continue
@@ -692,3 +704,51 @@ class Toss extends Node2D:
 			var q := (a.lerp(b, u) + Vector2(0, 4.0 * sag * u * (1.0 - u))).round()
 			draw_rect(Rect2(q, Vector2(1, 2) if flat else Vector2(2, 1)), DARK)
 			if i % 4 < 2: draw_rect(Rect2(q, Vector2.ONE), PALE)
+
+## 井口旧布条。跟着大喝水的同一口气，提前扳梯子只会震响铜铃。
+class WellVane extends Node2D:
+	var beat := -1
+	var wind := 0.0
+	var shake := false
+
+	func air(clock: float, loud: bool, rattling: bool) -> void:
+		var step := floori(clock * 12.0)
+		if step == beat and loud == (wind > 0.0) and rattling == shake: return
+		beat = step
+		shake = rattling
+		wind = 0.0
+		if loud:
+			var b: Dictionary = EARS.book().breath
+			var left := EARS.beat(b) - EARS.breath(b, clock)
+			wind = 0.65 + 0.35 * smoothstep(0.0, 0.55, left)
+		queue_redraw()
+
+	func _draw() -> void:
+		var t := beat / 12.0
+		var ink := Color("38191a")
+		var brass := Color("efac58")
+		for i in (21 if wind > 0.0 else 0):
+			var u := fposmod(t * (0.9 + i % 4 * 0.14) + i * 0.38, 1.0)
+			var pt := Vector2(-i * 2 + sin(i + 10 * u) * 4, 44 - u * 91).round()
+			draw_rect(Rect2(pt, Vector2(1 + i % 2, 1 + i % 3)), Color(1, 0.84, 0.58, sin(PI * u) * wind))
+		draw_rect(Rect2(-8,-3,13,5), ink)
+		draw_rect(Rect2(-7,-2,11,2), Color("925339"))
+		draw_rect(Rect2(-7,-3,9,1), Color("dc9960"))
+		var at := Vector2(-6, 0)
+		for i in 12:
+			var tilt := 0.12 + wind * 2.15 + (0.14 + wind * 0.34) * sin(t * (3 + wind * 12) - i * 0.65)
+			var end := at + Vector2(-sin(tilt), cos(tilt)) * 2.6
+			var col := Color("c34224") if i < 7 or i > 8 else Color("ffe6a0")
+			draw_line(at.round(), end.round(), ink, 6)
+			draw_line(at.round(), end.round(), col, 4)
+			draw_line(at.round() - Vector2.RIGHT, end.round() - Vector2.RIGHT, Color("ff9951"))
+			at = end
+		draw_rect(Rect2(-7,-4,3,6), brass)
+		var swing := roundf(sin(t * 18.0) * (3 if shake else wind * 2))
+		var bell := Vector2(swing, 9)
+		draw_line(Vector2.ZERO, bell, ink, 2)
+		draw_rect(Rect2(bell - Vector2(3,3), Vector2(6,6)), ink)
+		draw_rect(Rect2(bell - Vector2(2,2), Vector2(4,4)), Color("ae642c"))
+		draw_rect(Rect2(bell - Vector2(2,2), Vector2(2,3)), brass)
+		draw_rect(Rect2(bell + Vector2(-4,2), Vector2(8,1)), brass)
+		draw_rect(Rect2(bell + Vector2(-1,3), Vector2(2,2)), ink)
