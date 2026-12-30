@@ -297,7 +297,9 @@ def booth(p, wall, i, rng, foot=None):
     for a, n in ((58, 13), (76, 5)): p.shade(m & p.pm([(gx + a, 91), (gx + a + n, 91), (gx + a + n - 40, 148), (gx + a - 40, 148)]), 1)      # 玻璃上斜着的反光：整片抬一档
     # 台板
     p.r(x + 11, 150, 108, 5, K[8 + 4 * on]); p.r(x + 11, 150, 108, 1, COLD[1].astype(int) if on else K[14]); p.r(x + 11, 154, 108, 1, K[4]); p.r(x + 11, 155, 108, 3, K[1])
-    for u in (x + 22, x + 104): p.r(u, 158, 3, 12, K[6]); p.r(u, 158, 1, 12, K[10])                 # 两根撑
+    for u in (x + 22, x + 104):                                       # 两个托架：上头顶着台板，往下收窄，底下一块铁片钉在墙上
+        for k in range(15): w = 5 - k // 4; p.r(u - w // 2 + 1, 155 + k, w, 1, K[6]); p.r(u - w // 2 + 1, 155 + k, 1, 1, K[10])
+        p.r(u - 1, 168, 5, 5, K[5]); p.r(u - 1, 168, 5, 1, K[9]); p.r(u - 1, 173, 5, 1, K[1]); p.r(u + 1, 170, 1, 1, K[2])
     # 话机
     q = c - 53
     p.shade(p.box(q + 3, 99, 21, 39), 0); p.r(q + 2, 98, 22, 40, K[1])
@@ -350,7 +352,7 @@ def stage(kind, wall=None, foot=None):
         p.r(972, 19, 378, 27, K[6]); p.r(972, 19, 378, 1, K[10]); p.cut(976, 22, 370, 20)
         for k in range(1, 9): p.r(976 + k * 41, 22, 3, 20, K[5]); p.r(976 + k * 41, 22, 1, 20, K[11])
         for k, h in enumerate((11, 11, 8, 11, 0, 11, 11, 9, 11)):
-            a, b = 976 + k * 41 + (3 if k else 0), min(1346, 976 + (k + 1) * 41)
+            a, b = 976 + k * 41 + (3 if k else 0), (1346 if k == 8 else 976 + (k + 1) * 41)
             if h:
                 p.r(a, 42 - h, b - a, h, K[11]); p.r(a, 42 - h, b - a, 1, K[7]); p.r(a, 38, b - a, 4, K[12])
                 if k in (1, 5, 6): p.poly([(a + 6, 42), (a + 6 + h, 42 - h), (a + 15 + h, 42 - h), (a + 15, 42)], K[12])
@@ -358,6 +360,7 @@ def stage(kind, wall=None, foot=None):
         for i in range(3): booth(p, wall, i, rng, foot)
         art.far_gate(p, rng)
         for y, h in ((13, 4), (18, 3)): p.r(400, y, 572, h, K[6]); p.r(400, y, 572, 1, K[10]); p.r(400, y + h - 1, 572, 1, K[2])
+        p.r(968, 17, 4, 5, K[7]); p.r(968, 17, 1, 5, K[12]); p.r(968, 21, 4, 1, K[2])                      # 细的那根到高窗框这儿收头
         p.r(400, 13, 1040, 4, K[6]); p.r(400, 13, 1040, 1, K[10]); p.r(400, 16, 1040, 1, K[2])
         for x in range(416, 1440, 88): p.r(x, 12, 4, 10 if x < 960 else 6, K[7]); p.r(x, 12, 1, 10 if x < 960 else 6, K[12])
         art.ticket(p); art.bench(p); bouquet(p)

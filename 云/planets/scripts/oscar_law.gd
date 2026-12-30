@@ -16,7 +16,6 @@ const MID_ROW := 12
 const LAW := "res://planets/art/oscar/law/"
 const OFFICE := "res://planets/scenes/oscar_office.tscn"
 const NOTICE := 508.0          # 事务所窗台底下贴的招聘启事，点了才看
-const BAG := preload("res://planets/art/oscar/law/file.png")
 const SUIT := preload("res://art/city/hood_100.png")
 const SLIDE := preload("res://audio/sfx/paper_slide.wav")
 const STAMP := preload("res://audio/sfx/card_beep.wav")
@@ -60,6 +59,12 @@ var desk := Node2D.new()
 var counsel := Node2D.new()
 var suit := Sprite2D.new()
 var papers := Node2D.new()
+var grip := Sprite2D.new()
+var feet := Node2D.new()
+var satchel: Texture2D
+## 他走路用作者那张图的第三排：垂着手提包。HAND 是每一格里那只手的位置，tools/oscar_law_case.py 从作者的图里量出来的。
+const CARRY := 16
+const HAND := [Vector2i(34,48),Vector2i(35,49),Vector2i(35,49),Vector2i(35,49),Vector2i(34,48),Vector2i(33,49),Vector2i(33,49),Vector2i(33,49)]
 var hud := CanvasLayer.new()
 var label := Label.new()
 var casebook := preload("res://planets/scripts/oscar_receipts.gd").new()
@@ -156,10 +161,13 @@ func _ready() -> void:
 	for one: String in ["CrowdBack","CrowdMid","Rain","LampRain"]: $Main.get_node(one).reparent(crowds,false)
 	move_child($MainNear,counsel.get_index())                         # 最近那排从律师后面过，读档案时不会挡住皮包
 	counsel.position = Vector2(lawyer_x,227)
+	feet.draw.connect(_shade)
+	counsel.add_child(feet)
 	counsel.add_child(suit)
 	suit.texture = SUIT
 	suit.hframes = 8
 	suit.vframes = 10
+	suit.frame = CARRY
 	suit.position = Vector2(0,-49)
 	suit.flip_h = true
 	var dye := ShaderMaterial.new()
@@ -169,8 +177,16 @@ func _ready() -> void:
 	dye.set_shader_parameter("rim",Color("97b5bc"))
 	suit.material = dye
 	counsel.add_child(papers)
-	counsel.move_child(papers,0)                                     # 排在斗篷后面
+	satchel = _art(LAW+"file_walk.png")
 	papers.draw.connect(_folio)
+	counsel.add_child(grip)                                           # 作者画的那只手，再盖回提手上面
+	grip.texture = SUIT
+	grip.material = dye
+	grip.flip_h = true
+	grip.centered = false
+	grip.region_enabled = true
+	grip.modulate = Color(1.4,1.4,1.4)
+	_grip_bag()
 	process_priority = 5
 	DevWarp.visibility_changed.connect(_map_toggle)
 	hud.layer = 15
@@ -264,11 +280,20 @@ func _slip() -> void:
 		desk.draw_rect(Rect2(PRINT-7.0,184,10,1),Color("344244"))
 		desk.draw_rect(Rect2(PRINT-7.0,187,7,1),Color("344244"))
 
-# 皮包提在他身子那一侧，斗篷盖住半边，手也在斗篷里。不另画手：作者的兜帽人自己有手。
+# 皮包提在朝我们这一侧：提手挂在作者画的那只手里，手指盖住提手。包的位置只从手上取，不另算。不另画手。
+func _grip_bag() -> void:
+	var f := suit.frame-CARRY
+	var at: Vector2i = HAND[f]
+	grip.region_rect = Rect2(f*72+at.x-1,200+at.y,5,4)
+	grip.position = Vector2(32-at.x,at.y-99)
+	papers.queue_redraw()
+
 func _folio() -> void:
-	var bob := 1 if suit.frame in [1,2,5,6] else 0
-	papers.draw_rect(Rect2(-16,0,29,2),Color("10111dbd"))
-	papers.draw_texture(BAG,Vector2(-32,-52+bob),Color(0.80,0.78,0.80))
+	var at: Vector2i = HAND[suit.frame-CARRY]
+	papers.draw_texture(satchel,Vector2(25-at.x,at.y-97),Color(0.80,0.78,0.80))
+
+func _shade() -> void:
+	feet.draw_rect(Rect2(-16,0,29,2),Color("10111dbd"))
 
 func _process(dt: float) -> void:
 	# 镜头只在这三屏里跟人。碰到街口不许从另一边绕回来。
@@ -307,11 +332,11 @@ func _process(dt: float) -> void:
 		var step := minf(lawyer_x-end,speed*dt)
 		lawyer_x -= step
 		stride += step
-		suit.frame = floori(stride*8/39.58)%8
+		suit.frame = CARRY+floori(stride*8/39.58)%8
 	else:
-		suit.frame = 0
+		suit.frame = CARRY
 	counsel.position.x = roundf(lawyer_x)
-	papers.queue_redraw()
+	_grip_bag()
 	_prompt()
 
 func _near_case() -> bool:

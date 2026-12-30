@@ -319,7 +319,10 @@ def hall():
     p.r(222, 166, 366, 42, MARBLE, 2.6); moulding(p, 222, 590, 164, (9, 6, 3, 1))
     cornice(p, 222, W)
     sconce(p, 411, 71)
-    p.r(574, 186, 20, 22, WOOD, 2); p.r(574, 199, 20, 1, COPPER, 7); p.r(574, 205, 20, 1, COPPER, 5)
+    # 墩子边上靠着一只旧木箱：盖子往外挑一格，左边接光，两道铜箍包着箱身，底下两只脚站在地上
+    p.r(574, 189, 20, 17, WOOD, 2); p.r(574, 189, 1, 17, WOOD, 4); p.r(574, 189, 20, 1, WOOD, 1); p.r(573, 185, 21, 4, WOOD, 3); p.r(573, 185, 21, 1, WOOD, 5)
+    p.r(574, 194, 20, 1, COPPER, 5); p.r(574, 202, 20, 1, COPPER, 5); p.r(582, 187, 4, 4, COPPER, 6); p.r(583, 189, 2, 1, WOOD, 1)
+    p.r(575, 206, 4, 2, WOOD, 1); p.r(588, 206, 4, 2, WOOD, 1); p.r(579, 206, 9, 2, WOOD, 0)
     pilaster(p, 593, 14, 11, 208)
     board(p)
     return p
@@ -444,10 +447,13 @@ def doorway(p):
     for i in range(4):
         x, y = g - 4 - 7 * i, 150 - 8 * i
         room.r(L, y, x - L, 158 - y, STONE, 4.6); room.r(L, y, x - L, 2, STONE, 13.6); room.r(L, y + 2, x - L, 1, STONE, 3); room.r(x - 1, y + 2, 1, 6, STONE, 6.4)
-    for i in range(n - 3):                                                      # 那段楼梯自己的扶手，跟着往左上走
-        x = g - 4 - i; y = round(132 - i * 8 / 7)
-        room.r(x, y, 1, 3, COPPER, 3); room.r(x, y, 1, 2, COPPER, 8); room.r(x, y, 1, 1, COPPER, 14)
-    room.r(g - 5, 130, 3, 28, COPPER, 6); room.r(g - 5, 130, 1, 28, COPPER, 12); room.r(g - 6, 128, 5, 2, COPPER, 14)
+    # 那段楼梯自己的扶手：立杆站在踏面上，往上到扶手底面为止；头一根粗的是端柱。扶手最后画，压着所有杆头
+    rail_y = lambda x: 128 - round((g - 4 - x) * 8 / 7)
+    for i in range(3):
+        x = g - 8 - 7 * i; t = rail_y(x) + 3; room.r(x, t, 1, 150 - 8 * i - t, COPPER, 5.4)
+    room.r(g - 5, rail_y(g - 5) + 3, 3, 158 - rail_y(g - 5) - 3, COPPER, 6); room.r(g - 5, rail_y(g - 5) + 3, 1, 158 - rail_y(g - 5) - 3, COPPER, 12); room.r(g - 6, 155, 5, 3, COPPER, 5); room.r(g - 6, 155, 5, 1, COPPER, 11)
+    for x in range(L, g - 1):
+        y = rail_y(min(x, g - 4)); room.r(x, y, 1, 3, COPPER, 3); room.r(x, y, 1, 2, COPPER, 8); room.r(x, y, 1, 1, COPPER, 14)
     # 墙角的厚度：朝光的那条边最亮
     room.r(g, 81, 5, 77, MARBLE, 4); room.r(g, 81, 1, 77, STONE, 13); room.r(g + 1, 81, 1, 77, STONE, 9.4); room.r(g + 4, 81, 1, 77, MARBLE, 1.4)
     room.r(L, 79, n + 5, 5, MARBLE, 4.4); room.r(L, 79, n + 5, 1, COPPER, 10); room.r(L, 83, n + 5, 1, STONE, 8)
@@ -470,15 +476,22 @@ def doorway(p):
         if i < STEPS - 1:
             p.fill(inn & (Y >= y + STEP - TREAD) & (Y < y + STEP), STONE, 4.4 + w1)                  # 下一级的踏面
             p.fill(inn & (Y == y + STEP - 1), STONE, 7 + w1)                                         # 踏面的前沿
-    before = p.m.copy(), p.v.copy()
-    # 铜扶手：贴着台阶两侧，正面看是竖直的一根，上下各一个柱头
+    # 台阶两侧的矮石墙，顶上压一整条铜扶手。正面看：扶手顺着楼梯往里、往上去，是连着的一条；近处一头落在石墩上，远处一头顶着平台上的柱头
+    p.rail = np.zeros_like(inn)
     for s in (-1, 1):
-        x = cx + s * (q - 4) - 2
-        p.shade(inn & (np.abs(X + .5 - x - 2) < 5) & (Y >= 134), -1.4, (STONE, MARBLE))
-        column(p, x + 1, 3, 136, 208, 6.4)
-        for y, h in ((132, 32), (178, 30)):
-            column(p, x, 5, y + 3, y + h, 6.6); p.r(x - 1, y + 1, 7, 2, COPPER, 12); p.r(x, y, 5, 1, COPPER, 15); p.r(x - 1, y + h - 3, 7, 3, COPPER, 5); p.r(x - 1, y + h - 3, 7, 1, COPPER, 10)
-    p.rail = (p.m == COPPER) & ((before[0] != p.m) | (before[1] != p.v)); p.inside = inn
+        x = cx + s * (q - 4) - 2; out = x if s < 0 else x + 4                    # out：靠墙的那一列
+        k_ = inn & (X >= x - 1) & (X < x + 6) & (Y >= 132); p.rail |= k_
+        p.shade(inn & (np.abs(X + .5 - x - 2) < 5) & (Y >= 134) & ~k_, -1.4, (STONE, MARBLE))
+        w = 3. if s < 0 else 4.                                                  # 左边背着光
+        p.fill(inn & ((X < x - 1) if s < 0 else (X >= x + 6)) & (Y >= 157), MARBLE, 1.6)          # 墩子和门洞侧壁之间不露台阶头
+        p.fill(k_, MARBLE, w - 1.4); p.fill(k_ & (Y >= 180), MARBLE, w); p.fill(k_ & (Y >= 180) & (X == x - 1), MARBLE, w + 1.6); p.fill(k_ & (Y >= 180) & (X == x + 5), MARBLE, w - 1.4)
+        p.fill(k_ & (Y >= 203), MARBLE, w - .6); p.fill(k_ & (Y == 203), MARBLE, w + 2.4); p.fill(k_ & (Y == 183), MARBLE, w - 2)
+        t = np.clip((Y - 134) / 44, 0, 1)                                        # 扶手面：越靠近我们越亮
+        r_ = k_ & (Y >= 134) & (Y < 180) & (X >= x) & (X < x + 5)
+        p.fill(r_, COPPER, 6.6 + 1.6 * t); p.fill(r_ & (X == x), COPPER, 10.4 + 2.4 * t); p.fill(r_ & (X == x + 4), COPPER, 3.4)
+        p.fill(k_ & (Y >= 132) & (Y < 135), COPPER, 9); p.fill(k_ & (Y == 132), COPPER, 13); p.fill(k_ & (Y == 134), COPPER, 4)
+        p.fill(k_ & (Y >= 179) & (Y < 183), COPPER, 9.4); p.fill(k_ & (Y == 179), COPPER, 15); p.fill(k_ & (Y == 182), COPPER, 4)
+    p.inside = inn
     # 门洞的厚度：石头侧壁一块一块砌过去。左边背着光，右边正对拐角来的光
     z = k & (d <= q + 8) & (d > q)
     ang = np.where(Y < SPRING, np.degrees(np.arctan2(X + .5 - cx, SPRING - Y - .5)), np.sign(X - cx) * (90 + (Y - SPRING)))

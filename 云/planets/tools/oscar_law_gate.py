@@ -226,6 +226,7 @@ def west(w):
     for i, x in enumerate((30, 78, 126, 174, 222, 270)):
         if x == 126:
             k = box(x - 15, 16, x + 15, 58); w.put(k, .15, 0); w.slabs(x - 15, x + 15, [16, 24, 32, 40, 49, 58], 13, 4, .014); w.put(box(x - 19, 58, x + 19, 61), .2, 5)
+        elif x == 174: pane(w, 178, 16, 194, 58, 50 + i, d=2)                                            # 窄的一扇：雨水管从它左边下来，不压着窗
         else: pane(w, x - 15, 16, x + 15, 58, 50 + i, d=2)
     k = box(208, 47, 228, 61); w.put(k, .22, 7, COOL); w.put(k & (X > 210) & (X < 221) & (Y > 48) & (Y < 59) & (Y % 3 != 0), .14, 6); w.put(box(210, 61, 212, 66) | box(224, 61, 226, 66), .13, 5); w.streak(214, 61, 60, -.04, 2)
     w.put(box(0, 66, 318, 74), .2, 5); w.slabs(0, 318, [66, 74], 70, 3)
@@ -433,8 +434,10 @@ def street(cam, wide=480, mode="new", hx=None, left=False, hy=228, inside=False,
         tools(228)
     if mode == "new" and near and crowd: people(110, 79, 110, 228, -1, 3, 12, **ramp[2])
     if lawyer:
-        t = mp.pic(C + "hood_100.png")[:100, :72][:, ::-1]; g = t[..., :1].astype(float); lo, hi, rm = (np.array(mp.hexc(q), float) for q in ("#101621", "#445062", "#97b5bc"))
-        put(np.dstack([np.where(g > 248, rm, np.where(g > 190, (hi + rm) / 2, lo + (hi - lo) * np.clip((g - 30) / 146, 0, 1))), t[..., 3]]), lawyer - 36, 128); put(mp.pic(L + "file.png"), lawyer - 29, 165)
+        import oscar_law_case as case                                  # 走法、包、手都和 oscar_law.gd 一样：手从作者的图里量，包挂在手上
+        t = mp.pic(C + "hood_100.png")[200:300, :72][:, ::-1]; g = t[..., :1].astype(float); lo, hi, rm = (np.array(mp.hexc(q), float) for q in ("#101621", "#445062", "#97b5bc")); a, b = case.hands()[0]
+        man = np.dstack([np.where(g > 248, rm, np.where(g > 190, (hi + rm) / 2, lo + (hi - lo) * np.clip((g - 30) / 146, 0, 1))), t[..., 3]]); bag = case.case().astype(float); bag[..., :3] *= (.8, .78, .8)
+        put(man, lawyer - 36, 128); put(bag, lawyer + 25 - a, 130 + b); hand = man[b:b + 4, 68 - a:73 - a].copy(); hand[..., :3] = np.clip(hand[..., :3] * 1.4, 0, 255); put(hand, lawyer + 32 - a, 128 + b)
     yy, xx = np.mgrid[:310, :wide]
     for lx in LAMPS:
         w = 3.5 + 35.5 * np.clip((yy - 118) / 110, 0, 1); al = np.where((yy >= 118) & (yy < 228) & (abs(xx + cam - lx) < w), np.interp(yy, (118, 178, 228), (.22, .13, 0)), 0); o += np.array((199, 219, 230)) * al[..., None]

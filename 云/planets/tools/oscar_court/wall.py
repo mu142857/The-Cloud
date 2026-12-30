@@ -120,6 +120,7 @@ def portico(w):
 
 def beam(w):
     """石梁一直压过整个门脸，上头的进雾里"""
+    w.air[g.box(-834, -8, -146, 29)] = 1                                                                 # 高窗里雾淡，石梁压在窗上，雾要还原，不然梁上印出一块窗子大小的浅方块
     m = g.box(-830, 2, -150, 28); w.put(g.box(-834, -8, -146, -2), .22, 15); w.put(g.box(-832, -2, -148, 3), .185, 12)
     for a, b, d in ((-830, -744, 9), (-744, -660, 5), (-320, -236, 5), (-236, -150, 9)): w.put(g.box(a, 3, b, 26), .2, d); ashlar(w, a, b, [3, 26], 60, 50 + a % 7, .012, .036); w.put(g.box(a, 26, b, 29), .215, d + 2)
     a, b = -662, -318; w.put(g.box(a, -6, b, 28), .232, 18, g.COOL, .6); g.grain(w, g.box(a, -6, b, 28), 52, .022)
@@ -129,6 +130,12 @@ def beam(w):
     crack = [(-452, -6), (-449, 0), (-452, 6), (-446, 13), (-447, 20), (-443, 28)]                         # 梁当中压出来的一道裂
     for (x, y), (p, q) in zip(crack, crack[1:]):
         for k in range(y, q): x_ = round(x + (p - x) * (k - y) / (q - y)); w.add(g.box(x_, k, x_ + 1, k + 1), -.075); w.add(g.box(x_ + 1, k, x_ + 2, k + 1), .02)
+
+def jut(w):
+    """两头的墩楼往前凸出来的那道边。原来只比后面的墙亮一点点，看着是一整面墙中间一条竖缝；现在棱上接光，后面的墙上落一道影子，两级收掉"""
+    for y0, y1, o in ((-64, -8, 0), (3, 26, 0), (29, 166, 0), (174, FOOT, 4)):
+        for e, s in ((-744 + o, 1), (-236 - o, -1)):                                                      # 棱在哪一格，影子往哪边落
+            b = lambda p, q: g.box(min(e + s * p, e + s * q), y0, max(e + s * p, e + s * q), y1); w.add(b(-2, 0), .034); w.add(b(0, 1), -.075); w.add(b(1, 5), -.05); w.add(b(5, 8) & (nz(5, 11, 95) > -.25), -.024)
 
 def stairs(w):
     """八级。每一级只有三样：湿的踏口、踏口底下的影、踢面。当中让人踩凹了一点，一级一级接到人行道"""
@@ -153,19 +160,16 @@ def company(w):
     # 西座上的排号机，和东座的正义像一个站法
     c = AT["西座"]; w.put(g.box(c - 15, 140, c + 15, 150), .15, 34, G); w.put(g.box(c - 18, 146, c + 18, 150), .2, 36); w.put(g.box(c - 12, 86, c + 12, 141), .165, 34, G); w.add(g.box(c - 12, 86, c - 9, 141), -.03); w.add(g.box(c + 8, 86, c + 12, 141), .03); w.put(g.box(c - 15, 78, c + 15, 88), .185, 38, G); w.put(g.box(c - 11, 72, c + 11, 78), .175, 36, G); w.put(g.box(c - 13, 88, c + 13, 90), .11, 35)
     k = g.box(c - 9, 92, c + 9, 106); w.put(k, .09, 32); w.keep |= k; lit(k & row(92), .16, G); w.put(g.box(c - 6, 111, c + 6, 114), .07, 31); lit(g.box(c - 6, 110, c + 6, 111), .34); k = g.box(c - 4, 113, c + 4, 128); w.put(k, .4, 36, g.WARM, .3); w.keep |= k; w.add(k & row(127), -.06); [w.add(g.box(c - 2, y, c + 3 - i, y + 1), -.16) for i, y in enumerate((117, 120, 123))]                 # 吐了一半的号
-    w.put(g.box(c - 21, 96, c - 15, 100), .16, 34, G); w.put(g.box(c - 23, 98, c - 19, 120), .165, 35, G); lit(g.box(c - 24, 119, c - 18, 123), .3); w.put(g.box(c + 15, 96, c + 21, 100), .17, 34, G); w.put(g.box(c + 19, 98, c + 23, 114), .18, 35, G); lit(g.box(c + 17, 114, c + 25, 116), .32); w.put(g.box(c + 19, 116, c + 23, 119), .16, 35, G)       # 一边是摇把，一边是投币斗
+    w.put(g.box(c - 21, 96, c - 12, 100), .16, 34, G); w.put(g.box(c - 23, 98, c - 19, 120), .165, 35, G); lit(g.box(c - 24, 119, c - 18, 123), .3); w.put(g.box(c + 12, 96, c + 21, 100), .17, 34, G); w.put(g.box(c + 19, 98, c + 23, 114), .18, 35, G); lit(g.box(c + 17, 114, c + 25, 116), .32); w.put(g.box(c + 19, 116, c + 23, 119), .16, 35, G)       # 一边是摇把，一边是投币斗
     for x in (c - 13, c + 11): lit(g.box(x, 143, x + 2, 145), .3)
     # 柱子上的投币盒：钢箍勒着石头，盒子上一条缝
     x = COLS[3]
-    for y in (116, 137): w.put(g.box(x - 17, y, x + 17, y + 3), .17, 20, G); w.add(g.box(x - 17, y, x + 17, y + 1), .06); w.add(g.box(x + 9, y, x + 17, y + 3), -.03)
+    for y in (116, 137): w.put(g.box(x - 15, y, x + 15, y + 3), .17, 10, G); w.add(g.box(x - 15, y, x + 15, y + 1), .06); w.add(g.box(x + 9, y, x + 15, y + 3), -.03); w.add(g.box(x - 15, y, x - 13, y + 3) | g.box(x + 13, y, x + 15, y + 3), -.05)
     w.put(g.box(x - 9, 112, x + 9, 143), .16, 26, G); w.put(g.box(x - 11, 109, x + 11, 114), .19, 29, G); w.add(g.box(x - 9, 114, x - 7, 143), -.03); w.add(g.box(x + 6, 114, x + 9, 143), .025); lit(g.box(x - 4, 118, x + 5, 125), .3); w.L[g.box(x, 119, x + 1, 124)] = .06; lit(g.box(x - 3, 130, x + 4, 132), .24); w.put(g.box(x - 4, 132, x + 5, 139), .08, 24)
     # 闸机：门前一道，只有当中能过
     for s in (-1, 1):
         x = C + s * 31; w.put(g.box(x - 7, 144, x + 7, DECK), .155, 24, G); w.put(g.box(x - 9, 140, x + 9, 145), .21, 28, G); w.put(g.box(x - 9, 167, x + 9, DECK), .12, 26); w.add(g.box(x + 3, 145, x + 7, 167), .025); w.add(g.box(x - 7, 145, x - 5, 167), -.03); lit(g.box(x - 3, 149, x + 3, 152), .4 if s > 0 else .2, g.city._ab(.09, 32) if s > 0 else B); w.put(g.box(x - 3, 155, x + 3, 156), .07, 22)
         a, b = (x + 7, C - 2) if s < 0 else (C + 2, x - 7); w.put(g.box(a, 152, b, 155), .24, 25); w.add(g.box(a, 154, b, 155), -.08); w.put(g.box(a if s < 0 else b - 3, 150, a + 3 if s < 0 else b, 158), .2, 26)
-    for x in (COLS[1], COLS[4]):                                                                          # 两边拿链子拦上，一头挂在柱子上，一头挂在闸机上
-        s = 1 if x < C else -1; p, q = x + s * 17, C - s * 40; w.put(g.box(min(p, p - s * 3), 143, max(p, p - s * 3), 149), .2, 22)
-        for i in range(abs(q - p) + 1): X = p + s * i; t = i / abs(q - p); Y = round(146 + 12 * 4 * t * (1 - t)); w.put(g.box(X, Y, X + 1, Y + 2), .215 if i % 5 else .16, 22)
     # 叫号牌：两根链子从石梁底下吊着
     for x in (C - 19, C + 18): w.put(g.box(x, 28, x + 1, 38), .2, 22)
     w.put(g.box(C - 25, 38, C + 25, 56), .12, 26, G); w.put(g.box(C - 25, 38, C + 25, 40), .19, 27, G); w.put(g.box(C - 25, 54, C + 25, 56), .1, 26, G); [lit(g.box(C - 21 + 11 * i, 41, C - 12 + 11 * i, 53), .09, G) for i in range(4)]
@@ -177,7 +181,21 @@ def company(w):
     w.put(g.box(x - 31, 118, x + 31, 122), .24, 36, G); w.put(g.box(x - 31, 122, x + 31, 127), .15, 34, G); w.put(g.box(x - 27, 127, x + 27, 128), .09, 30); [w.put(g.box(x + q, 100, x + q + 1, 118), .2, 20) for q in (-26, 25)]; [w.put(g.box(x + q - 1, 98, x + q + 2, 101), .2, 12) for q in (-26, 25)]
     k = g.box(x - 9, 127, x + 9, 129); lit(k, .56, g.COOL); q = np.hypot((g.X - x) / (16 + np.clip(g.Y - 128, 0, 90) * .22), (g.Y - 128) / 84); w.glow += np.where((g.Y >= 129) & (q < 1), .1 * (1 - q), 0)
     w.put(g.box(x - 25, 214, x + 25, FOOT), .2, 16); w.add(g.box(x - 25, 214, x + 25, 215), .06)
-    w.put(g.box(x + 27, 194, x + 41, FOOT), .15, 16, G); w.put(g.box(x + 25, 192, x + 43, 195), .2, 18, G); [w.put(g.box(x + q, y, x + q + 2, 193), .11, 15) for q, y in ((29, 176), (33, 180), (38, 174))]; [w.put(g.box(x + q - 1, y - 2, x + q + 4, y), .16, 16) for q, y in ((29, 176), (38, 174))]      # 门边一筒伞
+    w.put(g.box(x + 27, 194, x + 41, FOOT), .15, 16, G); w.put(g.box(x + 25, 192, x + 43, 195), .2, 18, G); [w.put(g.box(x + q, y, x + q + 2, 193), .11, 15) for q, y in ((29, 180), (33, 184), (38, 178))]; [w.put(g.box(x + q - 1, y - 2, x + q + 4, y), .16, 16) for q, y in ((29, 180), (38, 178))]      # 门边一筒伞，伞把顶在石檐下面，不碰檐
+
+def deck(w):
+    """门前平台的边沿：柱础的影子落在上面只压一点点，这一条从头到尾连着，不断成一块一块"""
+    m = g.box(STAIR[0], DECK, STAIR[1], DECK + 6) & ~w.keep; free = np.ones(W, bool)
+    for x in COLS: free &= np.abs(g.X[0] + .5 - x) > 23
+    for y in range(DECK, DECK + 6): r = m & row(y); w.L[r] = np.maximum(w.L[r], np.median(w.L[r & free[None]]) - .022)
+
+def chains(w):
+    """门廊两边拿链子拦上：一头挂在柱子的铁环上，一头挂在闸机顶上。链子细，等影子投完再画，不在门上压出一大片黑"""
+    for x in (COLS[1], COLS[4]):
+        s = 1 if x < C else -1; p, q = x + s * 14, C - s * 39; w.put(g.box(min(p, p - s * 3), 143, max(p, p - s * 3) + 1, 149), .2, 22); n = abs(q - p); last = None
+        for i in range(n + 1):
+            t = i / n; Y = round(145 + 4 * t * (1 - t) * 11 - 3 * t); a, b = (Y, Y) if last is None else (min(Y, last), max(Y, last)); last = Y
+            w.put(g.box(p + s * i, a, p + s * i + 1, b + 2), .215 if i % 7 else .18, 22)
 
 def spill(w):
     """门缝漏出来的光：平台上最亮，顺着台阶一级一级变窄、变暗。颜色是里头的，不是街上的"""
@@ -189,9 +207,9 @@ def spill(w):
 def paint(statue=None):
     """statue：正义像的明暗图 (蒙版, L, x, y)。返回整张 RGBA"""
     with world():
-        w = g.Wall(); mass(w); windows(w); portico(w); beam(w); stairs(w)
+        w = g.Wall(); mass(w); windows(w); portico(w); beam(w); jut(w); stairs(w)
         for x in COLS: column(w, x)
-        plinth(w, AT["东座"], 31); plinth(w, AT["西座"], 34); company(w); ends(w); w.shade(w.on)
+        plinth(w, AT["东座"], 31); plinth(w, AT["西座"], 34); company(w); ends(w); w.shade(w.on); deck(w); chains(w)
         lightab = g.city._ab(.026, 112); gap = g.box(C - 14, 62, C - 1, DECK); w.ab[gap] = lightab; spill(w)
         if statue: m, L, x, y = statue; h, n = m.shape; s = np.s_[y + OY:y + OY + h, x + OX:x + OX + n]; w.L[s][m] = L[m]; w.on[s] |= m; w.ab[s][m] = g.COOL; w.air[s][m] = .5; w.keep[s] |= m; w.glow[s][m] = 0
         a = np.zeros((H, W, 4), np.uint8); a[..., :3] = w.rgb(); a[..., 3] = w.on * 255

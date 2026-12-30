@@ -81,7 +81,7 @@ def arm(k, sh, hand, l, spread=1):
     """袖子两段，从肩到肘到腕，肘往下坠；腕子上一圈紫边，伸出来的三根飞羽是手指头，spread 张开几分。"""
     sx, sy = sh; hx, hy = hand; d = math.hypot(hx - sx, hy - sy); far = max(0, 30 - d); ex, ey = (sx + hx) / 2 + far * .35 + 2, (sy + hy) / 2 + 3 + far * .5
     a = k.tube([(sx, sy), (ex, ey), (hx + (sx - hx) * .16, hy + (sy - hy) * .16)], 8.2, 5.0)
-    k.shade(np.roll(a, 2, 0) & ~a & k.solid(), -1.2); form(k, a, "coat", l, left=.2, right=.8, top=.34, low=.8); k.shade(k.path([(sx + 2, sy + 3), (ex, ey + 2), (hx + (sx - hx) * .3, hy + 2)]) & a, -.9)
+    k.shade(np.roll(a, 2, 0) & ~a & k.solid(), -1.2); form(k, a, "coat", l, left=.2, right=.8 if d > 30 else 1.2, top=.34, low=.8); k.shade(k.path([(sx + 2, sy + 3), (ex, ey + 2), (hx + (sx - hx) * .3, hy + 2)]) & a, -.9)
     vx, vy = hx - ex, hy - ey; v = math.hypot(vx, vy) + 1e-6; vx, vy = vx / v, vy / v; nx, ny = -vy, vx
     p = lambda u, w: (hx + vx * u + nx * w, hy + vy * u + ny * w)
     for i, (w, n) in enumerate(((3.4, 8), (0, 11), (-3.4, 9))):                        # 三根宽飞羽，根上并着，尖上才分开

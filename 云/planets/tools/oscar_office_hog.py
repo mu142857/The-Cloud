@@ -214,7 +214,7 @@ def acts():
     # 把伞整把倒过来搁到桌上：往前一翻，伞尖落在台灯边上
     P = [(-17, -29, -14, 1.0, 0), (-20, -34, -46, .98, 0), (-25, -40, -84, .95, 6), (-31, -42, -122, .96, 14), (-36, -40, -152, 1.0, 26), (-39, -36, -174, 1.03, 35), (-40, -34, -181, .97, 39), (-40, -35, -180, 1.0, 39)]
     def flip(a, b, q, o, h, **g): t = math.radians(q); return dict(near=(a, b), gun=dict(ang=q, open_=o, hand=(SEAT_X + a - h * math.sin(t), UP + b + h * math.cos(t)), layer="mid") | g)          # h：手离弯把多远
-    A["offer"] = [dict(flip(a, b, q, o, h, strip=24 if i < 4 else 34, sway=(2, 5, 8, 7, 4, -2, 0, 0)[i] * (1 if i < 3 else -1)), far=(a + 4, b + 8) if i > 2 else None, lean=-min(6, i * 1.4), head=(-min(3, i), 0), water=dict(at=(292, 178), n=8, seed=11, reach=8 + (i - 5) * 11) if i in (5, 6) else None) for i, (a, b, q, o, h) in enumerate(P)]
+    A["offer"] = [dict(flip(a, b, q, o, h, strip=24 if i < 4 else 34, sway=(1, 2, 2.5, 2, 1.5, -1, 0, 0)[i] * (1 if i < 3 else -1)), far=(a + 4, b + 8) if i > 2 else None, lean=-min(6, i * 1.4), head=(-min(3, i), 0), water=dict(at=(292, 178), n=8, seed=11, reach=8 + (i - 5) * 11) if i in (5, 6) else None) for i, (a, b, q, o, h) in enumerate(P)]
     A["peer"] = [dict(flip(-40, -35, -180 + .6 * math.sin(i / 8 * math.tau), 1, 39, strip=34, sway=0), far=(-36, -28), lean=-6, head=(-4, 1 + round(breath(i, 8) * .8)), nod=12, eye=0 if i == 5 else 1) for i in range(8)]
     two = dict(near=LAP)
     A["idle0"] = [dict(up=round(breath(i, 14)), head=(0, round(breath(i - 2, 14) * .9)), eye=0 if i in (6,) else 1, dangle=1.2 * sw(i, 14), near=(LAP[0], LAP[1] + round(breath(i, 14))), gun=lap()) for i in range(14)]

@@ -249,6 +249,10 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-30 · Claude · 奥斯卡星其余地方的接头和拼缝（主对话进游戏拍过）
+- 43 处改在 `oscar_station_art.py`、`oscar_central_tone.py`、`oscar_visit_*.py`、`oscar_law_gate.py`、`oscar_station_people.py`、`oscar_office_*.py`、`oscar_car/`、`oscar_court/`，图已重导出。清单在 `../docs/连接处/3_奥斯卡其余/清单.md`。
+- 探监区的底光换档线现在高低错开（`oscar_visit_brick.lightmap` 的 `drift`），别改回按行切。法院石梁盖住高窗的地方要把 `air` 还原成 1。
+
 ### 2026-12-30 · Claude · 砂岩星会动的件：接头
 - 查「静止对得上、一动就错开」的断口，有毛病 31 处，改好 29 处：吊桥绳、压棚石、大秤的袋子、吊篮的弯杆绳、大耳朵的铃和木塞、大伞吊绳、井口布条、滑索轮子、挂着的布和藤等。手感和物理的数没动，没改图。
 - 新加 `planets/scripts/pixel_turn.gd`（转图和斜杆都落在整像素上，别再用 `draw_line`、转画布）、`planets/tools/sway_knit.py`（挂着的图或 `hang` 改了要重跑，出 `data/sway_knit.json`）、`planets/tools/joints_move.py`（出旧新对照图）。

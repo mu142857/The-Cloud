@@ -33,12 +33,13 @@ def newspaper(c, x, y, t=0.):
     c.shade(c.box(x - 8, y + 3, x - 2, y + 6), -2.2, "paper"); c.shade(c.box(x - 8, y + 8, x - 2, y + 15), -1.0, "paper"); c.shade(c.box(x - 8, y + 17, x - 2, y + 21), -.7, "paper"); c.shade(c.box(x + 2, y + 3, x + 8, y + 11), -1.7, "paper"); c.shade(c.disc(x + 5, y + 6, 2, 2), 1.4, "paper"); c.shade(c.box(x + 2, y + 13, x + 8, y + 21), -.8, "paper")
     if 0 < t < 1:
         u = math.cos(t * math.pi); X = x + 11 * u; q = c.round(c.area([(x, y), (X, y - 4 * math.sin(t * math.pi)), (X + 1, y + 21 - 3 * math.sin(t * math.pi)), (x, y + 24)]), "paper", 7.2, 2, .9); c.shade(q & (abs(c.X - X) < 2), .8)
+    c.round(c.tube([(x + 11, y + 15), (x + 17, y + 19)], 2.4, 3.4), "robe", 4.6, 2)                      # 右边这只手的袖口：接到身子上，手和人之间不漏窗光
     for h in ((x - 9, y + 13), (x + 9, y + 14)): c.round(c.disc(*h, 2.2, 2.4), "robe", 7, 1)
 def umbrella(c, x, y0, y1, l=3.6, m="robe", w=4):
     """收起来的湿伞：褶子一条亮一条暗，尖上滴水"""
     q = c.round(c.area([(x - 1, y0 + 8), (x + 2, y0 + 8), (x + w, y0 + 18), (x + w - 1, y1 - 14), (x + 1, y1 - 3), (x, y1 - 3), (x - w + 1, y1 - 14), (x - w, y0 + 18)]), m, l, 2); c.shade(q & c.path([(x - 1, y0 + 10), (x - 2, y1 - 12)]), 1.6); c.shade(q & c.path([(x + 1, y0 + 10), (x + 2, y1 - 12)]), -1.4); c.rect(x - w + 1, y0 + 26, x + w, y0 + 28, m, l - 1.6)
     c.rect(x, y1 - 4, x + 1, y1, "iron", 7); c.rect(x, y0 + 2, x + 1, y0 + 9, "iron", 6)
-    c.round(c.tube([(x + .5, y0 + 4), (x + .5, y0 - 2), (x + 3, y0 - 5), (x + 6, y0 - 3), (x + 6, y0)], 1.3, 1.2, 14), "wood", 6, 1)
+    c.round(c.tube([(x + .5, y0 + 4), (x + .5, y0 - 2), (x + 3, y0 - 5), (x + 6, y0 - 3), (x + 6, y0)], 1.3, 1.2, 14), "leather", 4.2, 1)
 def briefcase(c, x, y, w=26, h=17, m="leather", l=3.6):
     q = c.round(c.area([(x, y - h + 1), (x + 1, y - h), (x + w - 1, y - h), (x + w, y - h + 1), (x + w, y), (x, y)]), m, l, 3); n = noise(c.h, c.w, 7, 5, x); c.shade(q & (n > .3), .6); c.shade(q & (n < -.3), -.6); c.shade(c.box(x, y - h + 6, x + w, y - h + 7), -1.5); c.shade(c.box(x, y - h + 7, x + w, y - h + 8), .8)
     for u in (.24, .7): c.rect(x + w * u, y - h + 5, x + w * u + 3, y - h + 9, "brass", 6)
@@ -79,7 +80,7 @@ def back(c, x0, x1, knobs=()):
     for e in knobs: q = c.box(e - 3, 246, e + 4, 270); c.round(q, "wood", 3.2, 2, .9); c.round(c.disc(e + .5, 243, 5, 5), "brass", 4, 3, .9)
 def near_right(c, law=True):
     """近景右边：贴着镜头的一根立杆，再过去一排靠背，上头搁着谁的公文包和帽子"""
-    c.round(c.box(319, -4, 325, 274), "brass", 2.6, 2, .8); c.shade(c.box(319, 120, 323, 186), .9); c.shade(c.box(319, 134, 322, 170), .8); c.round(c.box(316, 84, 328, 90), "brass", 3, 2, .8)
+    c.round(c.box(340, -4, 346, 274), "brass", 2.6, 2, .8); c.shade(c.box(340, 120, 344, 186), .9); c.shade(c.box(340, 134, 343, 170), .8); c.round(c.box(337, 44, 349, 50), "brass", 3, 2, .8)      # 箍离远处那根横杆远一点，镜头一动不会和它错成两截；x 340 是量过的：主角坐长椅三个座位（366、392、418），镜头停下来杆都在他右边，不压着人，也不劈开右边那位的报纸
     briefcase(c, 498, 241, 40, 25, "leather", 2.6); back(c, 446, 760, (446,))
     q = c.round(c.area([(456, 238), (462, 235), (490, 235), (494, 237), (494, 239), (490, 241), (462, 241)]), "wine", 3.2, 2, .9); c.shade(q & c.path([(460, 238), (492, 238)]), -1.2); c.round(c.tube([(494, 238), (504, 238), (508, 236), (507, 232)], 1.4, 1.3, 14), "wood", 4, 1)      # 平放着的伞：矮，不挡门口的脚
     if not law: return

@@ -108,11 +108,11 @@ _made = {}
 RINGS = .05                                                          # 光一圈圈暗下去，一圈差这么多
 
 
-def shine(x, y, wall=False):
+def shine(x, y, wall=False, drift=0):
     """(x, y) 这一格还剩几成亮。照不到的地方约七成，往上、往角落更暗；灯跟前是十成。"""
     near = lambda dx, dy, r, p=1.4: np.clip(1 - np.hypot(dx, dy) / r, 0, 1) ** p
     gap = lambda v, a, b: np.maximum(np.maximum(a - v, v - b), 0)      # 离一段区间多远
-    f = np.interp(y, [0, 14, 50, 96, 150, 184, 206, 209, 216, 226, 270], [.78, .74, .72, .80, .85, .81, .78, .86, .90, 1., 1.])
+    f = np.interp(y + drift, [0, 14, 50, 96, 150, 184, 206, 209, 216, 226, 270], [.78, .74, .72, .80, .85, .81, .78, .86, .90, 1., 1.])
     for a, b in ((400, 634), (662, 704), (948, 966), (975, 1087), (1105, 1217)) if wall else ():      # 墙角、电话间之间；只压墙，横过去的管子和地面不断开
         f = f - .07 * ((x > a - 1) & (x < b) & (np.minimum(x - a, b - x) < 12)) - .05 * ((x > a - 1) & (x < b) & (np.minimum(x - a, b - x) < 5))
     dy = y - 118
@@ -135,8 +135,10 @@ def dim(rgb, f, keep=.5):
 
 def lightmap():
     """砖一块一块地亮、一块一块地暗：整块砖（连它的缝）取中间那点的光。别的东西按格子取。"""
+    # 一档光换到下一档的那条线：高低错开着走，不在同一行横穿所有东西。只挪屋里的底光，灯不动；98 以上和贴着地面的地方不挪
+    drift = t.rag(np.random.default_rng(31), 9, 30)[None] * np.clip(np.minimum(Y - 98, 200 - Y) / 12, 0, 1)
     lo, hi = courses(); cy = np.maximum(TOP, TOP + (Y - TOP) // BH * BH + 2.); j = np.random.default_rng(21).random((60, W))[np.clip((Y - TOP) // BH, 0, 59), np.clip(lo, 0, W - 1)]
-    f = shine((lo + hi) / 2 + (j - .5) * 9, cy + (j - .5) * 5, True); g = shine(X.astype(float), Y.astype(float))
+    f = shine((lo + hi) / 2 + (j - .5) * 9, cy + (j - .5) * 5, True); g = shine(X.astype(float), Y.astype(float), drift=drift)
     f = np.where(f < .97, np.clip(f - .08 - .05 * (cy < 66), .3, 1), f)                                    # 红墙是最大的一片，没照到的再沉一档，上半截再沉一点
     return f, g
 
@@ -250,6 +252,12 @@ def platform():
     f = front(); k = (f[..., 3] > 0)[:85, :480]; full[:85, :480][k] = f[:85, :480][k]      # 柱子顶上的喇叭：站内是近景那层，开场正好在这儿
     o[:, 54:420] = full[:, :366]; o[:, 20:54] = full[:, 366:400]; o[:, 420:900] = full[:, :480]
     o[:, 900:956] = full[:, 606:662]; o[45:76, 900:906] = full[45:76, 584:590]
+    # 兔子坐的那条短椅：和站里的长椅一个样子，座面高 30 格，正好托住他
+    b = art.Art(WIDE); x0, x1 = 272, 330
+    for y in (170, 176, 182): b.r(x0 + 2, y, x1 - x0 - 4, 4, K[5]); b.r(x0 + 2, y, x1 - x0 - 4, 1, K[9]); b.r(x0 + 2, y + 3, x1 - x0 - 4, 1, K[2])
+    for x in (x0 + 6, x1 - 10): b.r(x, 169, 4, 53, K[2]); b.r(x, 169, 1, 53, K[6]); b.r(x - 2, 220, 8, 2, K[2]); b.r(x - 2, 220, 8, 1, K[6])
+    b.r(x0, 192, x1 - x0, 5, K[4]); b.r(x0, 192, x1 - x0, 1, K[11]); b.r(x0, 193, x1 - x0, 1, K[7]); b.r(x0, 196, x1 - x0, 1, K[1]); b.r(x0 + 4, 197, x1 - x0 - 8, 3, K[1])
+    k = b.a[..., 3] > 0; b.a[..., :3] = dim(b.a, .72); o[222:224, x0 + 2:x1 - 2, :3] = o[222:224, x0 + 2:x1 - 2, :3] // 2; o[k] = b.a[k]
     wait = pv.load(pv.D + "people/wait.png")
     for who, x, flip in (("toad_box", 174, 0), ("hare", 300, 1), ("tortoise", 560, 0), ("mice", 690, 1), ("ibex", 880, 0)):
         c = wait[pv.Folk.WAIT[who][0] * 100:][:100, :112]; c = t.pv.cloth(c, *pv.VDYE[who]); c = c[:, ::-1] if flip else c

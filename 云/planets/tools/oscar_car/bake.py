@@ -59,8 +59,8 @@ def crowd(law):
             for n in range(nods):
                 for f in range(16): parts.append((cell(copy(F.lawyer(who, f, bool(flip), n, tone)), x, 128), f * w, y))
                 y += 104
-        J["paper"] = [471 - 14, 156 - 6, 0, y, 28, 34, 9]                      # 第 0 格摊着，1–8 翻页
-        for i in range(9): c = K(W, H); F.newspaper(c, 471, 156, i / 9); a = split(c, "folk"); parts.append((np.vstack([a[150:184, 457:485], a[420:454, 457:485]]), i * 28, y))
+        J["paper"] = [471 - 12, 156 - 6, 0, y, 28, 34, 9]                      # 第 0 格摊着，1–8 翻页
+        for i in range(9): c = K(W, H); F.newspaper(c, 471, 156, i / 9); a = split(c, "folk"); parts.append((np.vstack([a[150:184, 459:487], a[420:454, 459:487]]), i * 28, y))
         y += 34
     else:
         for crew, who in enumerate(CREWS):

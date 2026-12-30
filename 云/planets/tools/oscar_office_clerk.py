@@ -159,7 +159,7 @@ def acts():
         return out
     A["walk"] = go(0, SPOT); hands = lambda n, f, **k: st(robed=False, hold=True, near=n, far=f, **floor, **k)
     A["off"] = [st(near=(-7, 201), bag=(-7, 201)), st(near=(-17, 203), lean=-2, nod=18, **floor), st(near=(-8, 184), **floor), st(near=(6, 160), **floor), st(near=(9, 146), nod=16, **floor),
-        st(near=(-3, 152), cowl=False, ears=.12, nod=16, **floor), st(near=(-9, 164), cowl=False, ears=.6, nod=12, **floor), st(near=(-2, 180), cowl=False, ears=1.12, nod=8, **floor), st(near=(8, 178), cowl=False, ears=.93, nod=8, blink=True, **floor), st(near=(8, 174), cowl=False, nod=12, **floor),
+        st(near=(10, 154), cowl=False, ears=.12, nod=16, **floor), st(near=(7, 166), cowl=False, ears=.6, nod=12, **floor), st(near=(5, 176), cowl=False, ears=1.12, nod=8, **floor), st(near=(8, 178), cowl=False, ears=.93, nod=8, blink=True, **floor), st(near=(8, 174), cowl=False, nod=12, **floor),
         hands((4, 180), (26, 180), nod=16, sway=-2), hands((11, 172), (36, 171), nod=14, sway=-4), hands((18, 166), (44, 165), sway=-2), hands((20, 166), (46, 165), sway=1)]
     A["hold"] = [hands((20, 166), (46, 165), sway=1.6 * math.sin(i / 10 * math.tau), blink=i == 7, ears=1 - .05 * (i in (3, 4))) for i in range(10)]
     A["give"] = [st(robed=False, near=n, far=f, nod=d, **floor) for n, f, d in (((24, 168), (46, 168), 14), ((16, 180), (32, 180), 12), ((4, 194), (18, 194), 10))]

@@ -178,6 +178,7 @@ def rail(c, y=RAIL):
         for p, q in POSTS:
             x = (p + q) // 2
             if a - 2 <= x <= b: c.rect(x - 1, 50, x + 2, y, "brass", 3.6); c.l[50:y, x - 1] += 1.4; c.round(c.disc(x + .5, y + 1.5, 3.4, 3.4), "brass", 4.8, 2, .9)
+    for x in (30, 134, 690): c.rect(x - 2, y - 2, x + 1, y + 5, "brass", 4.4); edge(c, x - 2, y - 2, x + 1, y + 5, 1.3, -1.4, .7)      # 不接立杆的几头：一只法兰盘，螺在门框上
 def pole(c, x, y0=76, y1=FL):
     """立杆：人抓的那一段（y 130–178）磨亮发白，上下发乌"""
     c.shade(c.box(x + 3, y0, x + 5, y1), -.6); c.rect(x, y0, x + 3, y1, "brass", 3.8); c.nx[y0:y1, x] = -.9; c.l[y0:y1, x] += .9; c.nx[y0:y1, x + 2] = .9; c.l[y0:y1, x + 2] -= 1.4
