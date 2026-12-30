@@ -29,7 +29,10 @@ void fragment() {
 			dark = steps(0.4 * inside * smoothstep(20.0, 150.0, x) * (1.0 - smoothstep(460.0, 640.0, x)));
 		}
 	} else if (outdoors) {
-		dark = steps(0.86 * dazed) * mix(0.4, 1.0, day);
+		// 门帘透光，脚下的石台仍看得清。光往外铺开，不在台沿截成一块白板。
+		float ground = smoothstep(1890.0, 1920.0, p.y);
+		float glow = mix(0.56, 0.32 * smoothstep(995.0, 1060.0, x), ground);
+		dark = steps(glow * dazed) * mix(0.4, 1.0, day);
 		light = vec3(1.0, 0.965, 0.82) * dark;
 	} else {
 		float spill = smoothstep(850.0, 985.0, x) * smoothstep(1800.0, 1890.0, p.y) * (1.0 - smoothstep(1904.0, 1914.0, p.y));

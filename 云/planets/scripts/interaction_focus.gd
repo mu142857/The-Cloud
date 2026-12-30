@@ -199,8 +199,7 @@ func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 		box.position = (box.position - m.area.origin).round()
 		x = box.get_center().x
 		y = minf(y, box.position.y - 12)
-	caption.position = Vector2(clampf(roundf(x - caption.size.x / 2), 4, m.VIEW.x - caption.size.x - 4),
-		clampf(roundf(y - caption.size.y), 4, m.VIEW.y - caption.size.y - 4))
+	caption.position = _badge_at(Vector2(x, y), caption.size, screen, p.look.tall(), m.VIEW)
 	badge = caption.get_rect()
 	var left := badge.position.x + 6
 	var gap := _width("   ")
@@ -210,6 +209,17 @@ func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 		part.hit = Rect2(left - margin, badge.position.y, width + 2 * margin, badge.size.y)
 		part.key_at = Vector2(left, badge.position.y + 2)
 		left += width + gap
+
+# 暗室梯顶等固定镜头里，头顶可能根本放不下字牌。先让到身旁，长句放脚下。
+# 在计算每个按键的点击区之前挪，鼠标和画面始终一致。
+static func _badge_at(anchor: Vector2, size: Vector2, feet: Vector2, height: float, view: Vector2) -> Vector2:
+	var limit := view - size - Vector2(4, 4)
+	var at := (anchor - Vector2(size.x / 2, size.y)).round().clamp(Vector2(4, 4), limit)
+	if at.y + size.y > feet.y - height - 6:
+		if feet.x + 30 <= limit.x: at.x = ceilf(feet.x + 30)
+		elif feet.x - 30 - size.x >= 4: at.x = floorf(feet.x - 30 - size.x)
+		else: at.y = minf(ceilf(feet.y + 8), limit.y)
+	return at
 
 func _width(s: String) -> float:
 	return roundf(TEXT.font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT.SIZE).x)

@@ -90,7 +90,11 @@ func look(path: String) -> String:
 
 # 两轴同速后，按各处实际可走的高度重排。晚图和摆动零件共用同一偏移。
 const SCALE_LEDGE := preload("res://planets/art/newlook/秤架挑台.png")
+const UMBRELLA_ROPE := 360.0
+# 底部的土也切到了侧边。以竖直切口的最高点为界，避免横走时看见方角。
+const SIDE_CUT := {"碎瓦坯": 45, "歪缸": 44, "兽骨": 13, "货堆": 17, "风箱": 41, "大螺壳": 34}
 const FRONT_AT := {
+	"沉石": Vector2(0, 24),
 	"泥燕窝": Vector2(148, 0), "燕子_动": Vector2(148, 0),
 	"大秤_动": Vector2(66, 112),
 	"棚杆": Vector2(60, 24), "前景_伞_动": Vector2(0, 23),
@@ -102,7 +106,9 @@ const FRONT_AT := {
 	"滑轮架_动": Vector2(-52, -40), "土根_动": Vector2(96, -160),
 	"地窖缸_翻": Vector2(-90, 71), "篷布_动": Vector2(90, 0),
 	"席檐_动": Vector2(0, -199), "晾绳_动": Vector2(0, -191),
-	"吊筐_动": Vector2(0, -81), "竹匾_翻": Vector2(0, 155),
+	# 上街留出脚下的路，晒场起跳时枝头仍在画外。
+	"吊筐_动": Vector2(0, -81), "竹匾_翻": Vector2(0, 203),
+	"花栏": Vector2(-73, -16), "织巢枝_动": Vector2(0, -56),
 	"陶铃_动": Vector2(0, -196)
 }
 
@@ -115,7 +121,7 @@ func add_wides(list: Array) -> void:
 		wides.append({"spec": s, "node": null, "path": look(s.pic) if s.layer in ["鼓楼", "东口旧车门", "棚架_仓棚"] else s.pic, "at": o + area.v(s.at), "ref": o + Vector2(s.get("ref", 0.0), s.get("ref_y", 0.0)), "ratio": Vector2(s.get("speed", 1.0), s.get("speed_y", 1.0)), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1,
 			"cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true, "open": float(_wide_now(s))})
 
-		# 近景按同一深度投影两轴，参考镜头只决定构图，不作为出现和消失的条件。
+		# 近景按同一深度投影两轴，参考镜头只决定构图。
 		var w: Dictionary = wides.back()
 		if s.has("solid") or s.has("with"):
 			w.at += FRONT_AT.get(str(s.pic).get_file().get_basename(), Vector2.ZERO)
@@ -124,6 +130,7 @@ func add_wides(list: Array) -> void:
 			w.ref.y = w.at.y + (44.0 if s.get("leave", -1) < 0 else w.size.y - 300.0)
 			# 挑台在秤脚下面还探出 24 像素。只扩展可见范围，两轴的投影原点不挪。
 			if w.path.get_file() == "大秤_动.png": w.size.y = 286 + SCALE_LEDGE.get_height()
+			w["cuts"] = _front_cuts(w)
 	for w in wides:                          # 傍晚叠在前景上的那层暖橙：位置、格数、露几成都跟着底下那一件
 		if not w.spec.has("with"): continue
 		w["lead"] = wides[wides.find_custom(func(q): return q.spec.pic == w.spec.with)]
@@ -162,6 +169,53 @@ static func _wide_at(w: Dictionary, cam: Vector2) -> Vector2:
 	var to: Vector2 = d - (d * w.ratio + Vector2(0.5, 0.5)).floor()
 	return w.at + (to if w.ratio.y != 1.0 else Vector2(to.x, 0.0))
 
+# 图内坐标。伞有接长的绳，草和碎土虽然轮廓不齐，也要有根。
+static func _front_cuts(w: Dictionary) -> Vector2:
+	var flat: Array = w.spec.flat
+	var top := -INF
+	var bottom := INF
+	if flat[0]: top = -UMBRELLA_ROPE if w.spec.layer == "前景_伞" else 0.0
+	if flat[1] or not flat[0]:
+		var inset := float(SIDE_CUT.get(w.path.get_file().get_basename(), 4 if flat[1] else 12))
+		bottom = w.size.y - inset
+	return Vector2(top, bottom)
+
+# 用取整后的真实投影，不用脚下楼层、镜头目标或上一帧的透明度。
+# 快速下落也必须在截口进屏前完全淡掉。回头时同一个镜头得到同一张画。
+static func _front_alpha(cuts: Vector2, screen_y: float, height: float) -> float:
+	var spare := minf(-screen_y - cuts.x, screen_y + cuts.y - height)
+	return smoothstep(0.0, 24.0, spare)
+
+## 从帽顶到脚边，比碰撞盒高。按投影后的距离渐隐，急落或换方向也不需要等动画追上来。
+const CLEARANCE := 26.0
+static func player_box(feet: Vector2) -> Rect2:
+	return Rect2(feet - Vector2(17, 78), Vector2(34, 78))
+
+static func player_alpha(body: Rect2, box: Rect2, rows: Array = []) -> float:
+	var near := body.grow(CLEARANCE).intersection(box)
+	if not near.has_area(): return 1.0
+	# 凉沟已经分成独立小块。镇上用摆动各帧合成的实心格，镂空处仍能看见原来的前景。
+	var gap := CLEARANCE
+	if rows.is_empty():
+		var delta := (body.get_center() - box.get_center()).abs() - (body.size + box.size) * 0.5
+		gap = delta.max(Vector2.ZERO).length()
+	else:
+		var first := Vector2i(((near.position - box.position) / CELL).floor())
+		var last := Vector2i(((near.end - box.position) / CELL).ceil())
+		var center := body.get_center() - box.position - Vector2.ONE * (CELL * 0.5)
+		var reach := (body.size + Vector2.ONE * CELL) * 0.5
+		for y in range(first.y, mini(last.y, rows.size())):
+			var dy := maxf(0.0, absf(y * CELL - center.y) - reach.y)
+			if dy >= gap: continue
+			var row: String = rows[y]
+			var x := row.find("#", first.x)
+			while x >= 0 and x < last.x:
+				var dx := maxf(0.0, absf(x * CELL - center.x) - reach.x)
+				gap = minf(gap, Vector2(dx, dy).length())
+				if gap == 0.0: return 0.08
+				x = row.find("#", x + 1)
+	return lerpf(0.08, 1.0, smoothstep(0.0, CLEARANCE, gap))
+
 ## 前景该不该在，看她站在哪一层，不看镜头这一下在哪：原地跳一下镜头就上下 41 像素，照镜头算，整件前景会闪没又闪回来。返回这一帧是不是换了地方
 func _hold(view: Rect2) -> bool:
 	var to: float = area.main._cam_target().y
@@ -197,6 +251,7 @@ func _by_sun(w: Dictionary) -> bool:
 
 func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 	var fresh: bool = area.main.newlook
+	var body := player_box(feet)
 	var faces: Array[Rect2] = []
 	var indoors := false
 	var going := 0
@@ -226,7 +281,13 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		if w.spec.has("unless") and area.main.flag(str(w.spec.unless)): w.a = 0.0      # 打通了就没有的：土坑洞口那层水
 		if w.spec.has("eve"): w.a *= float(area.main.air.now.get("晚图", night)) if night > 0.0 and "/晚/坡_" in str(w.spec.pic) else night      # 碎瓦坡底下的土坑早上借三成多傍晚那张，不然和天一个色
 		var at := _stick(w, _wide_at(w, view.position), view) if w.state != OFF else Vector2.ZERO
+		var clear := 1.0
 		if w.state != OFF and w.spec.has("solid"):
+			w.a *= _front_alpha(w.cuts, at.y - view.position.y, view.size.y)
+			if w.a > 0.0:
+				clear = player_alpha(body, Rect2(at, w.size), w.spec.solid)
+				if w.path.get_file() == "大秤_动.png":
+					clear = minf(clear, player_alpha(body, Rect2(at + Vector2(16, 286), SCALE_LEDGE.get_size())))
 			w.hiding = indoors or w.a > 0.0 and _in_the_way(w, at, faces)
 			w.cover = move_toward(w.cover, 0.0 if indoors else (0.32 if w.hiding else 1.0), dt / ((HIDE if indoors else DUCK) if w.hiding else SHOW))
 			if w.spec.has("kick"): _brush(w, at, feet.x, going, dt)
@@ -238,8 +299,8 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		elif w.spec.has("hang") and view.intersects(Rect2(w.node.position, w.size)): w.node.blow(area.main.clock, _still(), _shove(w))
 		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec) if night > 0.0 else Color.WHITE
 		elif w.spec.has("keep"): w.node.modulate = Color.WHITE.lerp(_beam_tone(), night)
-		if w.spec.has("eve") or w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.has("needs") or w.spec.has("unless") or w.spec.get("add", false):
-			w.node.modulate.a = w.a * w.cover
+		if w.spec.has("solid") or w.spec.has("eve") or w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.has("needs") or w.spec.has("unless") or w.spec.get("add", false):
+			w.node.modulate.a = w.a * w.cover * clear
 			w.node.visible = w.node.modulate.a > 0.0
 
 ## 开张、收摊露几成。天自己往下走的时候（day.gd）：影子和火跟着天慢慢换，摊子出了镜头才换
@@ -531,7 +592,7 @@ func _put_wide(i: int, tex: Texture2D) -> void:
 		# 绳头本来只画到原图顶端。上鼓楼也看得到它一直连到上方。
 		for j in 2:
 			var line := Line2D.new()
-			line.points = PackedVector2Array([Vector2(80 + j,-360), Vector2(80 + j,2)])
+			line.points = PackedVector2Array([Vector2(80 + j,-UMBRELLA_ROPE), Vector2(80 + j,2)])
 			line.width = 1
 			line.default_color = Color("78432e") if j == 0 else Color("381c18")
 			s.add_child(line)

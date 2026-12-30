@@ -4,7 +4,7 @@ extends RefCounted
 const CASH := {"shard":100,"stamped_shard":200,"coin":400}
 const POTS := ["jar","clay_bowl"]
 const OTHER := {"gangpo":"manyi","manyi":"gangpo"}
-const KITS := {"lining":400,"glove":250}
+const KITS := {"lining":400,"manual":250}
 # 柜台的标价和收购范围。食堂的一碗面与缝在大衣上的装备不回收。
 const GOODS := {
 	"gangpo":{"jar":300,"clay_bowl":200,"roof_tile":200,"shard_scrap":60},
@@ -22,6 +22,8 @@ func _init(e: RefCounted) -> void:
 func book() -> Dictionary:
 	var place: Dictionary = eco.s.places.canyon
 	if not place.has("counter"): place.counter = {}
+	# 12-29 接陶片换成残局。旧档里买过接片手套的，换成同价的旧棋谱。
+	if place.counter.erase("glove"): place.counter.manual = true
 	return place.counter
 
 func clean(id: String) -> int:
@@ -123,6 +125,17 @@ func equip(id: String) -> Dictionary:
 		book()[id] = true
 		eco.s.paid = true
 		,{"amount":-int(KITS[id])})
+
+## 豆子的残局解开了几局。每局的钱只给一次，进度和钱一起落账。
+func cleared() -> int:
+	return int(book().get("endgame",0))
+
+func solve(k: int, pay: int) -> Dictionary:
+	if k!=cleared(): return eco._no("done")
+	return eco._do(func():
+		_change(pay)
+		book().endgame = k+1
+		,{"amount":pay})
 
 func toss(guess: int) -> Dictionary:
 	if guess not in [0,1]: return eco._no("refused")

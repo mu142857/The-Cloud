@@ -14,6 +14,7 @@ const WIND := preload("res://planets/scripts/wind.gd")
 const DATA := "res://planets/data/nooks.json"
 const TOWN := preload("res://planets/scripts/nook_town.gd")      # 桥墩里头、烟囱里头、车棚顶的鹅
 const KIT := "res://planets/art/newlook/nooks/"
+const PIER_BRICK := 24       # 桥墩顶上这一段全是砖，往下再取就有罐子了
 const NEED := ["石缝里头", "石缝里头_傍晚", "石缝_亮斑_蓝", "石缝_亮斑_暖", "石缝_蓝石头", "石缝_亮东西", "石缝_铜珠", "叼东西的鸽子", "鸽子", "风筝_飞", "风筝_飞_远", "风筝_起来", "风筝_叶子", "风筝_桩",
 	"树后头", "树后头_傍晚", "树后_枝干", "树后_枝干_傍晚", "树后头_两姐妹", "树后头_空吊床", "树外_第三根绳子", "树外_葡萄皮"]
 const BIRD := Vector2(24, 20)            # 鸽子.png 一格。一排 0、1 站着，2、3 啄，4～7 飞；0～2 排是三只醒着的
@@ -128,6 +129,8 @@ func _build_room(n: String, q: Dictionary, i: int) -> void:
 	var outside: Dictionary = area.room_at(home + v(q.gates[0].at))
 	var room: Dictionary = outside.duplicate()
 	room.merge({"name": "没人叫你去：" + n, "rect": frame, "frame": frame, "home": home, "back": 0.0}, true)      # 环境声照外头的，进出不断
+	# 梯顶距原图上边只有 69 像素。给起跳留出空间，只扩镜头，不动活板、梯子和碰撞。
+	if n == "桥墩": room.frame = frame.grow_side(SIDE_TOP, PIER_BRICK * 3)
 	room.erase("drop")
 	area.book.rooms.append(room)
 	# 几层地、两头的墙、梯子
@@ -162,6 +165,7 @@ func _build_room(n: String, q: Dictionary, i: int) -> void:
 	add_child(root)
 	var base := _pic(root, str(q.pic))
 	var eve := _pic(root, str(q.pic) + "_傍晚")
+	if n == "桥墩": _pier_ceiling(base)
 	if n == "树后":
 		_pic(base, "树后_枝干")
 		_pic(eve, "树后_枝干_傍晚")
@@ -175,6 +179,23 @@ func _build_room(n: String, q: Dictionary, i: int) -> void:
 	else: cast.draw.connect(_town.draw_room.bind(n, cast))
 	root.add_child(cast)
 	_rooms[n] = {"at": o, "box": frame, "eve": eve, "cast": cast, "root": root}
+
+# 昼夜共用的顶砖逐排折回，越往上光越弱。沿用原纹理，砖缝保持像素大小。
+func _pier_ceiling(base: Sprite2D) -> void:
+	var w := base.texture.get_width()
+	for i in 3:
+		var row := Polygon2D.new()
+		var y := -PIER_BRICK * i
+		var top := 0 if i % 2 else PIER_BRICK
+		var bottom := PIER_BRICK - top
+		row.polygon = PackedVector2Array([Vector2(0, y), Vector2(w, y), Vector2(w, y - PIER_BRICK), Vector2(0, y - PIER_BRICK)])
+		row.uv = PackedVector2Array([Vector2(0, bottom), Vector2(w, bottom), Vector2(w, top), Vector2(0, top)])
+		var lit := Color.WHITE.lerp(Color.BLACK, i * 0.24)
+		var dim := Color.WHITE.lerp(Color.BLACK, (i + 1) * 0.24)
+		row.vertex_colors = PackedColorArray([lit, lit, dim, dim])
+		row.texture = base.texture
+		row.use_parent_material = true
+		base.add_child(row)
 
 func _build_floor(n: String, o: Vector2, f: Array, walls: StaticBody2D) -> void:
 	var a := o + Vector2(float(f[0]), float(f[2]))

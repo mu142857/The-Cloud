@@ -69,6 +69,8 @@ func run() -> void:
 		if a.begins_with("--in="): where = a.substr(5)
 		if a.begins_with("--slice="): slice = Vector2i(int(a.substr(8).get_slice("/", 0)), int(a.get_slice("/", 1)))
 	rest = where != "home"
+	if "joins" in only: await _joins()
+	if "pause" in only: await _pause()
 	if main.area.gou and ("walk" in only or "steps" in only): main.open_up("lg_sluice")
 	if only.is_empty() or "walk" in only: await _walk()
 	if only.is_empty() or "roof" in only: await _roof()
@@ -91,7 +93,7 @@ func run() -> void:
 	if "goose" in only: await _goose()
 	if "toprope" in only: await _top_rope()
 	if "cong" in only: await _cong()
-	if "lidwest" in only or "lideast" in only: await _kiln_lid("lidwest" in only)
+	if "lidwest" in only or "lideast" in only or "kilndoor" in only: await _kiln_lid("lidwest" in only, "kilndoor" in only)
 	if "chime" in only or "chimego" in only: await _chime("chimego" in only)
 	if "bar" in only: await _cistern()
 	if "ford" in only: await _ford()
@@ -108,6 +110,48 @@ func run() -> void:
 	if "market" in only: await _market()
 	print("SELFTEST %s checks=%d fails=%d" % ["PASS" if main.fails == 0 else "FAIL", main.checks, main.fails])
 	get_tree().quit(0 if main.fails == 0 else 1)
+
+## --towntest=pause。投递真实按键，暂停中 physics_frame 仍发信号，但时钟、主角和镜头应停住。
+func _pause() -> void:
+	var menu := main.get_node("PlanetPause")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	p.sim = {"right": true}
+	await f(4)
+	var before := [main.clock, p.position, main.cam_pos]
+	get_viewport().push_input(esc, true)
+	await f(6)
+	ok(menu.visible and get_tree().paused, "Esc 没有打开设置")
+	ok(before == [main.clock, p.position, main.cam_pos], "暂停期间游戏继续走")
+	esc.echo = true
+	get_viewport().push_input(esc, true)
+	ok(menu.visible and get_tree().paused, "长按 Esc 重复切换")
+	esc.echo = false
+	get_viewport().push_input(esc, true)
+	p.sim = {}
+	await f(3)
+	ok(not menu.visible and not get_tree().paused and main.clock > before[0], "Esc 没有恢复游戏")
+	get_viewport().push_input(esc, true)
+	ok(menu._resume.has_focus(), "继续按钮没有键盘焦点")
+	var original := GameSettings.lang
+	var volume := GameSettings.vol_master
+	for code in ["en", "fr", "zh", original]:
+		await f(2)
+		var center: Vector2 = menu._languages[code].get_global_rect().get_center()
+		_vat_click(center, true)
+		_vat_click(center, false)
+		ok(get_tree().paused and main.LANGUAGES[main.lang] == code and I18n.lang == code, "设置切换语言失败 " + code)
+		ok(Rect2(Vector2.ZERO, main.VIEW).encloses(menu._resume.get_global_rect()), "继续按钮出了屏幕 " + code)
+	menu._slider.value = 37
+	ok(is_equal_approx(GameSettings.vol_master, 0.37) and get_tree().paused, "音量未生效")
+	menu._slider.value = roundf(volume * 100)
+	await f(2)
+	var button: Vector2 = menu._resume.get_global_rect().get_center()
+	_vat_click(button, true)
+	_vat_click(button, false)
+	ok(not menu.visible and not get_tree().paused, "继续按钮没有恢复游戏")
 
 ## --towntest=vat --newlook --locks。实际投递鼠标事件，按着缸身推，中途停一次再推到底。
 func _vat_click(at: Vector2, down: bool) -> void:
@@ -383,7 +427,12 @@ func _newlook() -> void:
 	var s: Node2D = a.stream
 	var home: Vector2 = a.book.home_at
 	ok(main.newlook and b.spec.layers.size() == 26 and b.sky.pics.size() == 7 and s.back_state == s.ON and b.pics.all(func(q): return q.texture == null or Vector2(q.texture.get_size()) == a.v(b.spec.layers[b.pics.find(q)].size)), "开了 --newlook，背景不是新的 26 层（7 层是天），或者图没到")
-	ok(b.pics.all(func(q): return q in b.sky.pics.values() or q.material is CanvasItemMaterial and q.material.blend_mode == CanvasItemMaterial.BLEND_MODE_MIX), "叠法不对：除了天都是普通叠法，旧的光也不该挂上来")
+	for pic in b.pics:
+		if pic in b.sky.pics.values(): continue
+		if pic.name in ["河谷", "谷西"]:
+			ok(pic.material is ShaderMaterial and pic.material.shader == b.VALLEY_EDGE and pic.material.get_shader_parameter("blend_width") == b.VALLEY_BLEND, "%s 没有和赶集路的远景过渡" % pic.name)
+		else:
+			ok(pic.material is CanvasItemMaterial and pic.material.blend_mode == CanvasItemMaterial.BLEND_MODE_MIX, "%s 应该普通叠加" % pic.name)
 	# 镜头走到哪都不露底、不露边。天是满的而且盖满一屏，就不会露底；别的层，左右盖满，图的上下两条边要么在画面外、要么那一行是空的、要么被前面的层挡住
 	var im := {}
 	for q in b.pics:
@@ -1200,6 +1249,67 @@ const Z := "sand_zhenxi/"
 const H := "sand_huaishu/"
 const Y := "sand_yaopo/"
 const T := "sand_tukeng/"
+
+## --towntest=joins。由合图后的真实接头取点，覆盖没写同名节点的街界。
+func _joins() -> void:
+	var a: Node2D = main.area
+	if a.gou: main.open_up("lg_sluice")
+	await f(3)
+	for name in a.book.welds.values():
+		var joint: Vector2 = a.v(a.nodes[name])
+		var sides := {}
+		for i in a.floor_paths.size():
+			var road: Dictionary = a.floor_paths[i]
+			if name not in [road.a, road.b]: continue
+			var start: bool = road.a == name
+			var points: Array = road.points
+			ok(points[0 if start else -1] == joint, "%s 碰撞线没接上" % name)
+			var dx: float = points[-1 if start else 0].x - joint.x
+			var side := signi(roundi(dx))
+			if side == 0 or sides.has(side): continue
+			var x := joint.x + side * minf(24.0, absf(dx))
+			sides[side] = Vector2(x, a.path_y(i, x, joint.y))
+		ok(sides.has(-1) and sides.has(1), "%s 街面没有左右接通" % name)
+		if not sides.has(-1) or not sides.has(1): continue
+		for side in [-1, 1]:
+			var src: Vector2 = sides[-side]
+			await _stand(src.x, src.y)
+			main.snap_cam()
+			var keys := {("right" if side > 0 else "left"): true, "run": true}
+			var why := await _trip(func(_i): return keys, sides[side], 65)
+			ok(why == "" and (p.position.x - joint.x) * side > 0, "%s 方向 %d %s" % [name, side, why])
+	print("JOINS 街界 ", a.book.welds.size())
+	var count := 0
+	for link in a.book.paths:
+		if "~" not in str(link.get("uid", "")): continue
+		count += 1
+		for rev in [false, true]:
+			var src: Vector2 = a.v(a.nodes[link.b if rev else link.a])
+			var dst: Vector2 = a.v(a.nodes[link.a if rev else link.b])
+			await _stand(src.x, src.y)
+			main.snap_cam()
+			var keys := {}
+			if link.kind == "ladder": keys["up" if dst.y < src.y else "down"] = true
+			else:
+				keys["left" if dst.x < src.x else "right"] = true
+				keys.run = true
+				if link.kind == "stairs": keys["up" if dst.y < src.y else "down"] = true
+			var why := await _trip(func(_i): return keys, dst, int(src.distance_to(dst)) + 120)
+			ok(why == "", "%s 反向 %s %s" % [link.uid, rev, why])
+	print("JOINS 跨块通路 ", count)
+	if not a.gou: return
+	# 暗室上层的梯口紧贴画面顶端。短牌靠侧边，长牌在脚下。
+	for width in [110, 172, 410]:
+		var feet := Vector2(280, 69)
+		var size := Vector2(width, 19)
+		var badge := Rect2(main.focus._badge_at(feet - Vector2(0, 70), size, feet, 62, main.VIEW), size)
+		ok(Rect2(Vector2.ZERO, main.VIEW).encloses(badge) and not badge.intersects(a.stream.player_box(feet)), "桥墩梯顶的字牌压住帽子或越界")
+	main.enter_at("sand_lg_yao/姥姥家顶右")
+	main.snap_cam()
+	await f(12)
+	var vines: Node = a.get_node("凉沟的藤")
+	var nest: Array = vines._layers["近"].vines.filter(func(g): return g.d.name == "鸟窝")
+	ok(nest.size() == 1 and nest[0].seen and nest[0].alpha < 0.1, "姥姥家梯口的鸟窝挡人")
 
 func _seams() -> void:
 	var a: Node2D = main.area
@@ -2214,13 +2324,13 @@ func _goose() -> void:
 	await f(40)
 	ok(g._alive() and g.step == g.WAIT and g._x() < g.HOME, "下个换地方的日子一开始就算领过")
 
-## --towntest=lidwest 或 lideast --newlook --locks，分别从窑背和坑西沿往门洞推。
-func _kiln_lid(west: bool) -> void:
+## --towntest=lidwest 或 lideast --newlook --locks，分别从窑背和坑西沿往门洞推。kilndoor 查上下两层的构图。
+func _kiln_lid(west: bool, back_door: bool) -> void:
 	var law: Node = main.people.law
 	if main.save_to != "" or not main.newlook or main.flag("yao_lid_gone") or is_instance_valid(law.lid):
 		ok(false, "窑坡自测要隔离存档、新画面和未打通的路")
 		return
-	main.enter_at("sand_yaopo/窑背顶" if west else "sand_yaopo/坡顶")
+	main.enter_at("sand_yaopo/凉了的窑后门口" if back_door else "sand_yaopo/窑背顶" if west else "sand_yaopo/坡顶")
 	main.open_up("ji_scale_gone")
 	main.set_part("afternoon")
 	main.snap_cam()
@@ -2236,6 +2346,27 @@ func _kiln_lid(west: bool) -> void:
 	await f(30)
 	ok(lid.state == lid.ROUND and lid.jars.size() == 2 and lid._drone == drone, "没坐上烟囱或两边缺罐")
 	if lid.jars.size() != 2: return
+	if back_door:
+		var kiln: Dictionary = town.houses["sand_yaopo/yao"]
+		var lip := kiln.body.get_node_or_null("窑坡压顶瓦") as Node2D
+		ok(lip != null and lip.z_index < 0, "上坡盖住了后门")
+		for inside in [false, true, false]:
+			if kiln.inside != inside: await _press_once("down" if kiln.inside else "interact", 65)
+			ok(kiln.inside == inside, "龙窑后门进出失败")
+			ok(main.area.origin.y > lid.home.y + lid.spec.rim, "下层镜头切到飞碟")
+			ok((p.feet() - main.area.origin).y < 225, "窑内脚底贴着画面下沿")
+		p.sim = {"left": true}
+		await f(44)
+		p.sim = {}
+		ok(p.feet().x < kiln.doors[-1].x - 60 and lid.look_up() <= 0, "走下坡时又跟着烟囱抬头")
+		p.place(lid.home + Vector2(2370, 122))
+		lid.t = float(lid.spec.rise[0])
+		main.snap_cam()
+		await f(74)
+		var lens_y: float = lid.home.y + lid.lens().y - main.area.origin.y
+		ok(lid.lamp() > 0.9 and lens_y >= 56, "上层照灯时飞碟天线出画")
+		ok((p.feet() - main.area.origin).y < 265, "上层照灯时脚底出画")
+		return
 	var j: Dictionary = lid.jars[0 if west else 1]
 	var walk := "right" if west else "left"
 	p.sim = {("left" if west else "right"): true}

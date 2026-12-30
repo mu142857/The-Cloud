@@ -4,7 +4,8 @@
 
 作者：「这个泛红非常非常的重要，就是泛红的背景，然后呢，还有就是淡蓝色的墙壁和金色」「车厢就是之前的颜色就行了，因为它是同一列车」。
 作者又定：「出站的门里面的东西不合适，比例也不对，背景应该是红黑色，红色像是城市的光晕，天空还是这颗星球的黑色」。
-红只在窗外贴着楼顶的一截，头顶是黑的（照 art/city/ 的结构，灰光换成红光）；淡蓝是石头，金是铜件和灯。列车直接贴 art/flashback/train_car.png，不改色。
+2026-12-30：光晕从暗红改成粉红带金，和 docs/奥斯卡商业城/定调/ 是同一片天：颜色取 oscar_look/kit.py 的 night、hull、amber，楼直接用 oscar_look/city.py 的 block()。
+光只在窗外贴着楼顶的一截，头顶是黑的；淡蓝是石头，金是铜件和灯。列车直接贴 art/flashback/train_car.png，不改色。
 配色和亮度参考 art/oscar/central.png（Codex，只读），不用它的同心光圈和软渐变。
 
 站台宽 760。从左到右：
@@ -28,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "planets/tools"))
 import oscar_station_art as old  # noqa: E402  只借多边形、行情板的字和人
 import oscar_station_preview as pv  # noqa: E402
+from oscar_look import city as look, kit  # noqa: E402  定调图的色板和楼
 
 W, H, FLOOR = 760, 270, 218
 K = 60                                        # 出站门加宽以后，门右边的东西一起往右让这么多；下面 hall/side_wall/city 里写的还是让之前的坐标
@@ -61,17 +63,19 @@ def grad(hexes, n=17):
     return np.round(from_ok(np.stack([np.interp(ls, o[:, 0], o[:, i]) for i in range(3)], 1)))
 
 
-MARBLE, COPPER, STONE, COOL, SKY, WOOD, ROPE = 1, 2, 3, 4, 5, 6, 7
+MARBLE, COPPER, STONE, COOL, SKY, WOOD, ROPE, HULL, LAMP = 1, 2, 3, 4, 5, 6, 7, 8, 9
 RAMP = {
     MARBLE: grad(["#131626", "#202739", "#2f3b4d", "#3b5163", "#4f697b", "#6d899b", "#96afbb", "#c6d2d0", "#f4e8cc"]),
     COPPER: grad(["#1a1520", "#38252a", "#653f31", "#935f3a", "#bd8646", "#d9a859", "#efc680", "#fbe6b8"]),
     STONE: grad(["#161828", "#262c3e", "#3d4456", "#62586a", "#957264", "#c99a62", "#efc680", "#fbe6b8"]),
     COOL: grad(["#12121d", "#1b1f2d", "#263043", "#344b55", "#56707a", "#8f9c98", "#d8c8a8", "#fbe6b8"]),
-    SKY: np.array([rgb(h) for h in ("#090e11", "#0c0b10", "#140b11", "#210e15", "#35131b", "#4d1c22", "#6b292a", "#8a3932", "#a64c3c", "#120a10")]),      # 0 天顶 … 8 贴着楼顶；9 是近楼的剪影
+    SKY: np.array([rgb("#" + h) for h in kit.SRC["night"].split()]),           # 0 天顶 … 8 贴着楼顶
+    HULL: np.array([rgb("#" + h) for h in kit.SRC["hull"].split()]),           # 楼：0 近黑 … 7 朝光的棱
+    LAMP: np.floor(kit.rgb(kit.RAMP[kit.M["amber"]]) + .5),                    # 窗里的灯
     ROPE: grad(["#1f1424", "#371c2d", "#572a38", "#7e3f42", "#a45a4e", "#c27a60", "#dba27c", "#f0c98c"]),
     WOOD: grad(["#0f0e17", "#171522", "#232131", "#3b3038", "#6b4a35", "#b5803f", "#dcab5e", "#fbe6b8"]),
 }
-RED, GOLD = "#8a3932", "#eaa552"
+RED, GOLD = "#" + kit.SRC["night"].split()[4], "#eaa552"                      # 窗洞朝外的那圈石头染的是窗外那片粉
 
 
 class Pic:
@@ -266,92 +270,78 @@ def window(p, cx, spring, r, y1, step=27, rail=None):
 
 # ---------------------------------------------------------------- 一件一件
 
-def skyline(rng, spots):
-    """一排楼：(x, 宽, 顶, 样子)。样子 0 平顶带水箱，1 两级收分，2 一边高一边低，3 尖顶。"""
-    k = np.full(W, 270)
-    boxes = []
-    for x, w, top, kind in spots:
-        if kind == 1:
-            boxes += [(x, w, top + 12), (x + w // 6, w - w // 3, top + 4), (x + w // 3, w - 2 * (w // 3), top)]
-        elif kind == 2:
-            boxes += [(x, w // 2, top), (x + w // 2, w - w // 2, top + 9)]
-        elif kind == 3:
-            boxes += [(x, w, top + 13), (x + w // 4, w - w // 2, top + 7), (x + w // 2 - 2, 4, top + 2), (x + w // 2 - 1, 2, top - 7)]
-        else:
-            boxes += [(x, w, top), (x + w // 5, 5, top - 4), (x + w - 5, 1, top - 9)]
-    for x, w, top in boxes:
-        k[max(0, x):x + w] = np.minimum(k[max(0, x):x + w], top)
-    return k, boxes
-
-
-FAR = ((150, 18, 96, 0), (166, 22, 84, 1), (186, 16, 92, 2), (200, 24, 86, 0), (236, 20, 72, 0), (254, 24, 60, 1), (276, 18, 66, 2), (292, 26, 53, 3), (316, 20, 62, 0), (334, 22, 56, 1), (354, 18, 68, 0), (372, 26, 73, 2), (398, 22, 77, 0),
-       (418, 22, 74, 0), (440, 20, 66, 1), (458, 24, 58, 2), (480, 18, 62, 0), (512, 22, 57, 1), (532, 20, 63, 0), (550, 24, 70, 2), (572, 22, 72, 0), (592, 24, 60, 1), (614, 18, 67, 0), (630, 26, 55, 3), (654, 20, 63, 2), (672, 24, 58, 1), (694, 20, 70, 0), (222, 16, 84, 1), (496, 18, 70, 1))
+# 每栋 (x, 宽, 顶)。远楼有高有低，矮的地方才露得出贴着楼顶的那一截金；金楼背后的都压低，盔顶对着黑天。
+FAR = ((138, 26, 86), (160, 22, 70), (180, 30, 92), (206, 24, 76), (228, 26, 90), (250, 22, 62), (270, 26, 84), (292, 30, 54), (320, 22, 80), (340, 28, 66), (366, 22, 90), (386, 30, 72), (414, 20, 88), (432, 22, 64), (452, 34, 92), (484, 34, 96),
+       (516, 24, 90), (538, 22, 68), (558, 28, 86), (584, 24, 58), (606, 26, 84), (630, 30, 66), (658, 22, 88), (678, 28, 60), (704, 26, 82), (728, 32, 72))
 # 金楼前面空着：镜头从头走到尾，近楼相对金楼错开 28，(443, 524) 这一段一栋都不放，金楼只会被窗框切掉。
-NEAR = ((148, 24, 108, 0), (176, 20, 99, 2), (198, 24, 112, 0), (230, 26, 80, 2), (266, 22, 67, 0), (290, 16, 79, 0), (310, 26, 69, 1), (344, 18, 78, 0), (380, 24, 80, 0), (424, 20, 80, 2), (421, 22, 73, 0), (524, 22, 72, 2), (548, 18, 79, 0), (566, 26, 82, 0), (404, 18, 82, 1), (590, 20, 73, 2), (608, 26, 79, 0), (636, 20, 70, 0), (658, 24, 77, 1), (680, 26, 72, 2))
+NEAR = ((144, 34, 104), (182, 26, 92), (210, 28, 112), (238, 34, 82), (276, 26, 102), (304, 36, 76), (344, 26, 106), (374, 34, 86), (412, 30, 98),
+        (525, 30, 84), (558, 24, 106), (586, 36, 78), (626, 28, 104), (658, 38, 86), (702, 30, 100))
+ROOF = 78                                                                     # 光最亮的那一行：楼顶大概在这儿
+BUMPS = ((186, 20, .6), (258, 20, .55), (318, 28, .95), (392, 18, .5), (438, 14, .7), (556, 16, .8), (612, 26, .9), (690, 24, .7))      # 哪里楼密 (x, 宽, 多亮)
 
 
-def lamps_on(p, spots, rng, mat, v, share, size=2):
-    """亮着的窗：少，几扇挨在一起成一组，别的都黑着。"""
-    for x, w, top, kind in spots:
-        if rng.random() > share:
-            continue
-        cols, rows = rng.integers(2, 4), rng.integers(1, 4)
-        a = x + 3 + int(rng.integers(0, max(1, w - 5 - cols * (size + 2)))); b = top + (5 if kind in (0, 2) else 15) + int(rng.integers(0, 2)) * 5
-        for j in range(rows):
-            for i in range(cols):
-                if (i, j) != (cols - 1, rows - 1) or rows == 1:
-                    p.r(a + i * (size + 2), b + j * (size + 3), size, size, mat, v - (i + j) % 2 * 1.4)
+def ragged(r, amp, w):
+    """一条参差的边：几种长短的平台叠在一起。和 look.rag 一样，画布宽。"""
+    o = np.zeros(W)
+    for s, k in ((1, 1), (.45, .5), (.2, .3)):
+        x = -int(r.integers(0, 9)); v = r.uniform(-1, 1)
+        while x < W:
+            q = max(2, int(r.uniform(.4, 1.6) * w * s)); v = .4 * v + r.uniform(-1, 1); o[max(0, x):max(0, x + q)] += v * amp * k; x += q
+    return o
+
+
+def heavens():
+    """天：look.sky 的画法铺满 760 宽。头顶黑，光从楼缝里映上来，楼密的地方高、亮；过了楼顶往下又一档档收回去。"""
+    r = kit.rng(9); xs = np.arange(W); d = np.full(W, .1)
+    for x, w, k in BUMPS: d += k * .8 * np.exp(-((xs - x) / (w * 1.7)) ** 2)
+    d = np.clip(d, 0, 1); h = 12 + 26 * d; top = 3.4 + 4.8 * d; roof = ROOF + ragged(r, 1, 60); lv = np.zeros((H, W))
+    for k in range(1, 9):
+        lv[Y >= (roof - h * 1.25 * (1 - (k / top) ** .95) + ragged(r, 1.2 + 2 * (1 - k / 9), 44 - k * 3))[None]] = k
+    for k in range(1, 6): lv -= Y >= (roof + 8 + k * 13 + ragged(r, 3, 40))[None]
+    for x, y, w, hh, near in ((262, 47, 58, 9, .8), (330, 36, 74, 10, 1), (520, 44, 70, 9, 1), (408, 45, 44, 7, .8), (150, 52, 60, 8, .7), (610, 38, 80, 10, 1)):      # 低云：上头融进黑天，云底一层层亮起来
+        for part in range(3):
+            px, pw = x + w * (0, .3, .1)[part] + r.uniform(-3, 3), w * (.8, .7, .5)[part]; bot = y + (0, .42, .78)[part] * hh + np.round(ragged(r, .8, 18)); ph = hh * (.75, .6, .4)[part]
+            q = (X - px) / pw; k = np.clip(np.sin(np.pi * np.clip(q, 0, 1)), 0, 1) ** .7; up = bot - ph * k * (.75 + .25 * np.sin(q * 11 + part))
+            b = (Y > up) & (Y <= bot) & (q > 0) & (q < 1); u = np.clip((bot - Y) / np.maximum(1, bot - up), 0, 1)
+            v = 1 + np.floor((1 - u) ** 1.5 * (3.6 * near * k + 1)); lv[b] = np.maximum(np.minimum(lv, 2), v)[b]
+    p = Pic(); p.fill(np.ones((H, W), bool), SKY, np.clip(lv, 0, 8)); return p
+
+
+def towers(spots, l, win, glow, rim, seed, groups):
+    """一排楼，用定调图的 block()：退台、竖槽、朝光的棱、成组亮着的窗。楼脚下漫着街上的红光。"""
+    c = kit.K(W, H)
+    for i, (x, w, top) in enumerate(spots):
+        look.block(c, x, top, w, H, l + (.2 if i % 3 else -.2), seed * 7 + i * 3, win, groups, glow, rim, i % 4 == 1)
+    r = kit.rng(seed, 3)
+    for i in range(4): c.shade(Y >= (ROOF + 34 + 30 * i + np.round(ragged(r, 1.6, 50)))[None], (.4, .3)[l < 2], only="hull")
+    p = Pic(); p.v[:] = np.clip(np.floor(c.l + .5), 0, 11)
+    p.m[c.m == kit.M["hull"]] = HULL; p.v[p.m == HULL] = np.minimum(7, p.v[p.m == HULL]); p.m[c.m == kit.M["amber"]] = LAMP; p.lit = p.m == LAMP
+    return p
 
 
 def city():
-    """窗外：头顶是这颗星球的黑，红光从楼缝里映上来，只到楼顶上面一小截。楼密的地方高一点、亮一点。照 art/city/ 的结构。"""
-    p = Pic(); rng = np.random.default_rng(11)
-    top, boxes = skyline(rng, FAR)
-    xs = np.arange(W)
-    mean = lambda a, n: np.convolve(np.pad(a.astype(float), n, "edge"), np.hanning(2 * n + 1) / np.hanning(2 * n + 1).sum(), "same")[n:-n]
-    roof = mean(np.minimum(top, 100), 13)
-    dense = sum(g * np.exp(-((xs - c) / w) ** 2) for c, w, g in ((306, 40, 1), (246, 16, .25), (398, 18, .1), (498, 38, 1.15), (560, 16, .3), (186, 20, .75), (640, 34, 1.05), (690, 14, .4)))
-    reach = 11 + 23 * dense                                                    # 光能映到楼顶以上多高
-    peak = 5.2 + 3.2 * np.minimum(1, dense)
-    wave = 1.6 * np.sin(xs * .09) + 1.2 * np.sin(xs * .23 + 1)
-    near = np.clip(1 - (roof + wave * .6 - Y) / reach, 0, 1.0)
-    p.fill(np.ones((H, W), bool), SKY, np.minimum(np.floor(near ** 1.35 * peak + .35), 8))
-    # 云：身子还是黑的，只有朝下的边被映红
-    for x, y, n in ((262, 38, 46), (318, 31, 40), (452, 34, 44), (520, 42, 36), (170, 60, 30)):
-        for i in range(n):
-            u = np.sin(np.pi * (i + .5) / n)
-            h, b = round(4 * u ** .7 + .8 * np.sin(i * .7)), y + round(1.2 * np.sin(i * .13))
-            p.r(x + i, b - h, 1, h, SKY, 1.6)
-            p.r(x + i, b, 1, round(2.6 * u), SKY, 2); p.r(x + i, b + 1, 1, round(3 * u - 1.4), SKY, 3)
-    # 远楼：带一点暗红，朝光的那边亮一档
-    for x, w, y in boxes:
-        p.r(x, y, w, H, SKY, 3); p.r(x, y, max(1, w // 6), H, SKY, 4); p.r(x, y, w, 1, SKY, 5)
-    lamps_on(p, FAR, rng, COPPER, 7.4, .55, 1)
-    q = Pic()
-    for x, w, y in skyline(rng, NEAR)[1]:
-        q.r(x, y, w, H, SKY, 9); q.r(x, y, w, 1, SKY, 3)
-    return p, q
+    """窗外三层：天、远楼、近楼。近楼不带灯，灯在 windows()，游戏里一盏一盏明灭。"""
+    near = towers(NEAR, 1.7, (2, 3, 2, 3), 6.8, 1.6, 23, 0); near.fill(near.m == LAMP, HULL, 3)
+    return heavens(), towers(FAR, 3., (1, 2, 2, 2), 6.2, 1.9, 11, 5), near
 
 
 def windows():
     """近楼亮着的小窗，写进 windows.json，游戏里一盏一盏画，偶尔灭一两盏、亮一两盏。每条 [x, y, 亮不亮, 第几档]。"""
-    rng = np.random.default_rng(23); out = []
-    for x, w, top, kind in NEAR:
-        floors = [top + (5 if kind in (0, 2) else 15) + 5 * j for j in range((136 - top) // 5)]
-        groups = [int(rng.integers(0, 3))] + [int(v) for v in rng.integers(5, max(6, len(floors) - 2), 2)]      # 楼顶下一组，低处两组（只有窄窗看得到）
-        for g in groups:
-            cols, rows = int(rng.integers(2, 4)), int(rng.integers(1, 4)); a = x + 3 + int(rng.integers(0, max(1, w - 5 - cols * 4)))
-            for j in range(rows):
-                for i in range(cols):
-                    if g + j < len(floors):
-                        out.append([a + i * 4, floors[g + j], int(rng.random() < .68), int(rng.integers(0, 3))])
-    seen = {}
-    for o in out:
-        seen.setdefault((o[0], o[1]), o)
-    return list(seen.values())
+    near = city()[2]; rng = np.random.default_rng(23); out = []; body = near.m == HULL
+    for x, w, top in NEAR:
+        cols = (w - 6) // 4; ox = x + (w - cols * 4 + 2) // 2; rows = (160 - top) // 5
+        lit = np.zeros((cols, rows), bool)
+        for g in range(5):                                                    # 一栋五组，和定调图一样成片；头一组总在楼顶下面，车挡不住
+            i, j = int(rng.integers(0, max(1, cols - 1))), int(rng.integers(1, 4) if g == 0 else rng.integers(3, max(4, rows - 1)))
+            lit[i:i + int(rng.integers(2, 5)), j:j + int(rng.integers(1, 4))] = True
+        for i, j in zip(*np.nonzero(lit)):
+            a, b = ox + int(i) * 4, top + 4 + int(j) * 5
+            if a > x + 1 and a + 3 < x + w and body[b - 3:b + 2, a - 1:a + 3].all():
+                out.append([a, b, int(rng.random() < .74), int(rng.choice((0, 1, 2, 2)))])
+    return out
 
 
-AMBER = ("#a86c3c", "#c98f4c", "#e6b468")
+AMBER = tuple("#%02x%02x%02x" % tuple(int(v) for v in RAMP[LAMP][i]) for i in (5, 6, 7))      # oscar_hall.gd 的 AMBER 和这三个一样
 
 
 def glints(p_img, dx=0):
@@ -714,7 +704,7 @@ def front(p):
 
 def scene(hx=190, hy=218, people=True, left=False):
     img = np.zeros((H, W, 3))
-    far, near = city(); far.moved().onto(img); gold(img); near.moved().onto(img); glints(img, K); floor().onto(img)
+    sky, far, near = city(); sky.moved().onto(img); far.moved().onto(img); gold(img); near.moved().onto(img); glints(img, K); floor().onto(img)
     h = hall(); sign(h); lamp(h, 531); h.moved().onto(img)
     text(img, "02", 355 + K, 34, rgb("#d9a859")); text(img, "商业城", 423 + K, 33, rgb("#efc680"))
     numbers(img)
@@ -758,8 +748,8 @@ def layers():
     """按游戏的前后写图层。天、远楼和红光、（金楼）、近楼、对面的墙和地、（列车）、这边的墙、门框和扶手、前景。"""
     def save(name, a):
         Image.fromarray(np.clip(a, 0, 255).round().astype(np.uint8)).save(ROOT / OUT / (name + ".png"))
-    far, near = city(); full = rgba(far)
-    sky = np.zeros((H, 480, 4)); sky[:] = [*rgb("#090e11"), 255]
+    air, far, near = city(); full = rgba(air); k = far.m > 0; full[k] = rgba(far)[k]
+    sky = np.zeros((H, 480, 4)); sky[:] = [*RAMP[SKY][0], 255]
     save("sky", sky)
     save("far", slide(full, FAR_RATE, 0)[0])
     a, dx = slide(rgba(near), NEAR_RATE, 0); save("block", a)
@@ -806,7 +796,7 @@ def sheet(full, codex):
     o = Image.new("RGB", (W * k, 2 * (H * k + 28)), (22, 20, 24)); d = ImageDraw.Draw(o); d.fontmode = "1"
     for y, name, m in ((0, "Codex  480×270", codex), (H * k + 28, f"新的  {W}×270", full)):
         d.text((8, y + 14), name, font=pv.FONT, fill=(225, 215, 200), anchor="lm"); o.paste(big(m, k), (0, y + 28))
-    for i, (name, m) in enumerate((("窗外的天（最后一格是近楼）", SKY), ("淡蓝石头", MARBLE), ("金", COPPER), ("石阶和地面", STONE), ("瓷面", COOL))):
+    for i, (name, m) in enumerate((("窗外的天", SKY), ("淡蓝石头", MARBLE), ("金", COPPER), ("石阶和地面", STONE), ("瓷面", COOL))):
         y = 60 + i * 120
         d.text((1480, y), name, font=pv.FONT, fill=(225, 215, 200), anchor="lm")
         for j, c in enumerate(RAMP[m]):

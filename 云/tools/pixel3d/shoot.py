@@ -12,17 +12,13 @@ W, H, ANCHOR = 80, 72, (36, 67)
 def frame(st, pose):
     info = cop.build(st, pose)
     c, n, ids = st.shoot()
-    ex, ey = st.project(info["eye"])
-    ex, ey = int(ex), int(ey)
-    if info["eye_vis"] and c[ey, ex, 3]:
-        c[ey, ex] = (*st.palette["eye"], 255)
-        if c[ey, ex - 1, 3]:
-            c[ey, ex - 1] = (*st.palette["skin_sh"], 255)
-    bx, by = (int(v) for v in st.project(info["badge"]))
-    cape = np.array(st.palette["cape"])
-    for yy in (by, by + 1):
-        if (c[yy, bx, :3] == cape).all():
-            c[yy, bx] = (*st.palette["gold"], 255)
+    ex, ey = map(int, st.project(info["eye"]))
+    for j, row in enumerate(("ab.......", "bbccbaa..", "bcceeecca", "acceeecba", ".bccccba.", "..abba...")):
+        for i, key in enumerate(row):
+            x, y = ex+i-4, ey+j-2
+            if key != "." and c[y,x,3]:
+                color = {"a":(163,83,32), "b":(235,154,46), "c":st.palette["eye"], "e":st.palette["shadow"]}[key]
+                c[y,x] = (*color,255)
     return c, n
 
 

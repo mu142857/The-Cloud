@@ -30,7 +30,7 @@ def SKY(): a = np.array(P.im).astype(int); return a[..., 2] > a[..., 0] + 6
 def fg():
     w = P.who; d = lambda x: D(x)
     P.ground(8965, d(8965), 18); w('sand_zhengyi', 8965, d(8965), face=-1); P.ground(8984, d(8984), 14); P.spr(folk(3, h=48, robe=OCHR, hat='straw', carry='sack', cm=RAW, step=2), 8984, d(8984), face=-1)
-    for x, who, n in ((9104, 'empire_xun_nv', 2), (9132, 'empire_xun_nan', 5)): P.ground(x, d(x), 16); w(who, x, d(x), 'walk', n)
+    for x, who, n in ((9098, 'empire_xun_nv', 2), (9150, 'empire_xun_nan', 5)): P.ground(x, d(x), 16); w(who, x, d(x), 'walk', n)
     P.ground(9204, d(9204), 18); w('sand_counter', 9204, d(9204), face=-1); P.ground(9252, d(9252), 14); w('sand_porter', 9252, d(9252), 'walk', 2, -1); P.ground(9168, d(9168), 10); P.spr(folk(11, h=31, robe=RUST, hat='hair', step=3), 9168, d(9168), face=-1)
     for x, k, f in ((9232, dict(h=50, robe=RAW, hat='straw', carry='bolt', cm=OCHR), -1), (9290, dict(h=45, robe=OCHR, hat='scarf', hatm=DROSE, carry='sack', cm=RAW), -1)): P.ground(x, d(x), 14); P.spr(folk(x % 50, step=2, **k), x, d(x), toward(.755, .048, 70, .08), f)
     P.ground(9048, d(9048), 36); w('octo', 9048, d(9048))

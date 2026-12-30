@@ -38,6 +38,7 @@ func build(u: Node2D, s: Dictionary) -> void:
 		p.centered = false
 		p.region_enabled = true
 		p.z_index = z - BEHIND if n == "闸板" else z + LIGHT if n == "开闸光" else z + WATER
+		if n == "开闸水光": p.z_index += 1  # 跨过两侧水面，别让后画的凉沟水面截断末梢
 		if q.has("at"): p.position = area.v(q.at)
 		if n == "开闸光":
 			p.material = CanvasItemMaterial.new()
@@ -111,7 +112,11 @@ func _show() -> void:
 	var i := int(area.stream._sway / 0.1) % 8      # 和平时的水同一拍，换过来不跳
 	var up: float = lifted() * float(spec.up[-1])
 	_put("闸板", 0)
-	nodes["闸板"].position = area.v(spec.pics["闸板"].at) - Vector2(0, up)
+	# 升进岩层的绳子藏在原吊点上方，不能穿进上一层黑道的地面。
+	var board: Sprite2D = nodes["闸板"]
+	board.position = area.v(spec.pics["闸板"].at) - Vector2(0, up)
+	board.region_rect = board.region_rect.grow_side(SIDE_TOP, -up)
+	board.offset.y = up
 	_put("漏水", i if not open else -1)
 	var sun: Node2D = main.air.sun if main.air else null
 	_put("开闸光", 0 if open and not by_sun() else -1)

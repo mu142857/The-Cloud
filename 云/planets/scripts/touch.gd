@@ -264,7 +264,7 @@ func sfx(s: Array, x: float, more := 0.0, pitch := 1.0, wait := 0.0) -> void:
 		if wait <= 0.0: v.play()
 		else:
 			v.set_meta("held", true)
-			get_tree().create_timer(wait).timeout.connect(func():
+			get_tree().create_timer(wait, false).timeout.connect(func():
 				if is_instance_valid(v):
 					v.remove_meta("held")
 					v.play())

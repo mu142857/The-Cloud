@@ -1,13 +1,13 @@
 class_name EscapeCop
 extends Node2D
 ## 躲巡警教程里的巡警（2026-12-25）。scripts/escape_tutorial.gd 在用。
-## 图和帧表都是现成的 art/characters/empire_xun_nan（tools/empire_folk_art.py 生成）：这里只管照帧表放、往前走、帽檐上那盏灯照到哪。
+## 图和帧表都是现成的 art/characters/empire_xun_nan（tools/empire_folk_art.py 生成）：这里只管照帧表放、往前走、面罩灯照到哪。
 ## 巡警的新画法另有人在试（3D 转像素）。换图只要换 setup() 的两个参数：帧表格式不变（anims、eyes、look、anchor、frame、cols）就不用改代码。
 ##
-## 看得见哪里 = 帽灯照得到哪里：脚前 NEAR 到 RANGE 这一段地面。帧表的 look 说这一帧头朝哪（180 = 扭头看身后，灯跟着头转；
+## 看得见哪里 = 面罩灯照得到哪里：脚前 NEAR 到 RANGE 这一段地面。帧表的 look 说这一帧头朝哪（180 = 扭头看身后，灯跟着头转；
 ## 35 = 弯腰凑近看，照得近），eyes 是 null 的帧看不见人。贴身（TOUCH 以内）不管朝哪都算碰到了。
 
-const RANGE := 104.0                # 帽灯最远照到脚前多远
+const RANGE := 104.0                # 面罩灯最远照到脚前多远
 const NEAR := 16.0
 const TOUCH := 12.0
 const LAMP_X := 130.5               # 路灯每 240 一盏（scenes/city_test.tscn 的 Shafts）
@@ -24,7 +24,6 @@ var frozen := false
 var _spr := Sprite2D.new()
 var _beam := Polygon2D.new()
 var _pool := Polygon2D.new()
-var _bulb := Polygon2D.new()
 var _anims := {}
 var _eyes: Array = []
 var _look: Array = []
@@ -45,6 +44,9 @@ func setup(sheet: Texture2D, json_path: String) -> void:
 		"trot": 64.0 / ms, "run": float(data.get("run", 112)) / ms}
 	_spr.texture = sheet
 	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var iron := ShaderMaterial.new()
+	iron.shader = preload("res://scripts/guard_eye.gdshader")
+	_spr.material = iron
 	_spr.hframes = int(data["cols"])
 	_spr.vframes = int(ceil(float(data["count"]) / float(data["cols"])))
 	_spr.centered = false
@@ -52,10 +54,9 @@ func setup(sheet: Texture2D, json_path: String) -> void:
 	add_child(_spr)
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	for p: Polygon2D in [_beam, _pool, _bulb]:
+	for p: Polygon2D in [_beam, _pool]:
 		p.material = add
 		add_child(p)
-	_bulb.material = null
 	play("idle")
 
 
@@ -120,17 +121,15 @@ func _show() -> void:
 	_draw_beam()
 
 
-## 帽灯：和路灯的光锥一个画法（加色、近亮远淡）。灯在帽檐底下、眼睛前上方，跟着头转
+## 面罩灯：和路灯的光锥一个画法（加色、近亮远淡）。灯在目镜里，跟着头转
 func _draw_beam() -> void:
 	var g := gaze()
 	_beam.visible = g != 0
 	_pool.visible = g != 0
-	_bulb.visible = g != 0
 	if g == 0:
 		return
 	var e: Array = _eyes[_frame]
-	var back := g != face
-	var o := Vector2((float(e[0]) - _anchor.x) * face + g * (2.0 if back else 3.0), float(e[1]) - _anchor.y - 2.0).round()
+	var o := Vector2((float(e[0]) - _anchor.x) * face, float(e[1]) - _anchor.y).round()
 	var look := float(_look[_frame])
 	_far = 58.0 if look > 20.0 and look < 90.0 else RANGE
 	var near := 12.0 if _far < RANGE else NEAR
@@ -139,5 +138,3 @@ func _draw_beam() -> void:
 	# 落在路沿上的那一片亮
 	_pool.polygon = PackedVector2Array([Vector2(g * near, -1), Vector2(g * _far, -1), Vector2(g * (_far - 6.0), 2), Vector2(g * (near + 4.0), 2)])
 	_pool.vertex_colors = PackedColorArray([Color(BEAM, 0.16), Color(BEAM, 0.05), Color(BEAM, 0.04), Color(BEAM, 0.13)])
-	_bulb.polygon = PackedVector2Array([o + Vector2(-1, -1), o + Vector2(1, -1), o + Vector2(1, 1), o + Vector2(-1, 1)])
-	_bulb.color = Color8(226, 240, 244)

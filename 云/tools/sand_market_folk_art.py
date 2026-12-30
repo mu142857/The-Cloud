@@ -990,5 +990,5 @@ if __name__ == "__main__":
     K.main(WHO, ANIMS, INFO, render, "tools/sand_market_folk_art.py")
     out = A.OUT / "sand_healer" / "_preview"
     s_ = lambda n, x, an="idle", i=0, f_=False: (f"sand_{n}", x, an, i, f_)
-    K.group(out / "集市_合影一.png", [s_("healer", 24), s_("scribe", 72), s_("candy", 134), s_("teller", 182), s_("drummer", 238), s_("cowman", 284), ("empire_xun_nan", 322, "idle", 0, False), ("sand_kid", 350, "idle", 0, False)], 5, 374)
+    K.group(out / "集市_合影一.png", [s_("healer", 24), s_("scribe", 72), s_("candy", 134), s_("teller", 182), s_("drummer", 238), s_("cowman", 284), ("empire_xun_nan", 340, "idle", 0, False), ("sand_kid", 393, "idle", 0, False)], 5, 426)
     K.group(out / "集市_合影二.png", [s_("junkman", 24), s_("pickpocket", 62), s_("potseller", 104), s_("clothseller", 154), s_("greens", 208), s_("goose", 254), s_("drummer", 300, "drum", 3), s_("pickpocket", 366, "lie")], 5, 404)

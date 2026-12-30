@@ -133,7 +133,7 @@ def outside(a, b, t, lang=1):
             we, ea = (sa, sb) if way > 0 else (sb, sa); ends = (D["stop_a"], T["stop_b"])
             x0 = max(0, round(min(ends) + D["stop_w"] - we["wall"][1] - g)); x1 = min(480, round(max(ends) + ea["wall"][0] - g))
             if x0 < x1:
-                q = art.paint(pic("poles"), lut, ly, 0, st["kind"]); q = np.roll(q, -(round(g) % 480), 1); over(o, q[:, x0:x1], x0, y)
+                q = art.paint(pic("poles"), lut, ly, 0, st["kind"]); q = np.roll(q, -(round(g if here == a else g - D["end"] * way) % 480), 1); over(o, q[:, x0:x1], x0, y)
             continue
         if ly == "sky": over(o, art.paint(pic(st["kind"] + "_sky"), lut, ly, 0, st["kind"])); continue
         sh = (g if here == a else g - D["end"] * way) * D["rates"][ly]

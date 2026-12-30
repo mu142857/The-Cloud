@@ -145,17 +145,32 @@ func look_up() -> float:
 	var d: Vector2 = main.player.feet() - home - _v(spec.door)
 	var q: Array = spec.look
 	var k: float = (1.0 - smoothstep(float(q[0]), float(q[1]), absf(d.x))) * (1.0 - smoothstep(60.0, 140.0, absf(d.y)))
-	# 斜坡两侧和窑背差了四十多像素。以门槛定构图，让罐底和烟囱口同框。
+	if k <= 0.0: return 0.0
+	# 窑内和后门下坡不跟着飞碟抬头。窑背和下坡相隔约 58 像素，按斜面分开。
+	# 正在推罐时保持烟囱取景，免得罐子落到门槛时镜头往下窜。
 	var p: Vector2 = main.player.position
-	var rise: float = p.y - home.y - float(spec.door[1]) + 245.0 - area.foot_at(p)
+	var foot: float = area.foot_at(p)
+	var kiln: Dictionary = area.town.houses["sand_yaopo/yao"]
+	var base: Vector2 = main.player.safe_pos if main.player.state == "air" else main.player.feet()
+	var back: Vector2 = base - kiln.doors[-1]
+	var lower := 1.0 if kiln.inside else 0.0
+	if not kiln.inside and back.x < 16.0 and not jars.any(func(j): return j.at in ["push", "tip", "in"]):
+		lower = smoothstep(-42.0, -14.0, back.y + back.x * 0.353) * (1.0 - smoothstep(0.0, 16.0, back.x))
+	var street := minf(0.0, p.y - home.y - foot - float(spec.rim) - 10.0)
+	# 灯心上方有 56 像素机身和天线，再留 6 像素。喷烟前先抬，飞碟坐稳才落。
+	var rise: float = p.y - home.y - float(spec.sit[1]) + 62.0 - foot
 	var extra := 0.0
 	if state == POP:
 		extra = float(spec.more) * smoothstep(0.0, 0.5, st) * (1.0 - smoothstep(1.2, 2.2, st))
 	elif state == ROUND:
-		extra = 19.0 * smoothstep(2.0, 3.0, t) * (1.0 - smoothstep(5.0, 6.0, t))
+		var ready := smoothstep(float(spec.rattle), float(spec.all), t)
+		var flying := 1.0 - smoothstep(float(spec.home[1]), float(spec.home[1]) + 0.8, t)
+		extra = (float(spec.sit[1]) - float(spec.aim[1])) * maxf(ready, flying)
 	elif state in [BUILD, HOLD]:
 		extra = 9.0 * smoothstep(0.0, 0.45, st) if state == BUILD else 9.0
-	return k * (clampf(rise, -20.0, float(q[2])) + extra)
+	var up := clampf(rise, -20.0, float(q[2])) + extra
+	if state != POP: up = minf(up, 256.0 - foot)
+	return k * lerpf(up, street, lower)
 
 # ================================================================ 飞碟来问的（drone.gd）
 ## 灯心在哪，镇坐标

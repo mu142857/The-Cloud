@@ -154,11 +154,11 @@ func put_house(id: String, part: String, tex: Texture2D, path: String) -> void:
 	elif part in ["前墙", "前景"]: fade_with(id, s)
 	if part == "前墙" and h.has("way") and not h.spec.get("inner", false): door._cut(h)
 
-	# 龙窑的斜坡画在 lower 上，到后门被前墙和两座烟囱截断。接回一排压顶瓦，
-	# 跟前墙一起淡出，走进屋时不横穿室内。坐标相对屋身，和原坡同一斜率。
-	if area.main.newlook and part == "前墙" and real(id) == "sand_yaopo/yao":
+	# 上坡从龙窑背后穿过。压顶瓦和山坡一起留在屋身、室内和后门后面。
+	if area.main.newlook and part == "屋身" and real(id) == "sand_yaopo/yao":
 		var lip := Node2D.new()
 		lip.name = "窑坡压顶瓦"
+		lip.z_index = -1
 		s.add_child(lip)
 		lip.draw.connect(_kiln_lip.bind(lip))
 

@@ -19,7 +19,7 @@ const GOLD := "res://planets/art/oscar/metro/gold"
 const TOWER := 537.0
 const CENTRAL_WIDTH := 760.0
 ## 窗外小窗的三档琥珀色。
-const AMBER := [Color("#a86c3c"), Color("#c98f4c"), Color("#e6b468")]
+const AMBER := [Color("#dd9543"), Color("#ecaf56"), Color("#f5c671")]
 
 var district: String
 var planes: Array[Sprite2D] = []

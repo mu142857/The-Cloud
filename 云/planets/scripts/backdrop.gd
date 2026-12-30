@@ -14,6 +14,8 @@ extends Node2D
 const FADE := 320.0                 # 出了 reach，镜头再走多少像素换完
 const SKY := preload("res://planets/scripts/sky.gd")
 const END := 40.0                   # 牛车走到路的两头，多少像素里淡掉
+const VALLEY_EDGE := preload("res://planets/scripts/valley_edge.gdshader")
+const VALLEY_BLEND := 96.0
 
 var area: Node2D
 var spec: Dictionary
@@ -71,6 +73,11 @@ func build(at: Node2D, spec_: Dictionary, z: int) -> int:
 				"远山": _ground_rocks(s, l.pic, 51, 41)
 				"远山_集": _ground_rocks(s, l.pic, 60, 50)
 				"路东": s.offset.y = 14
+				"河谷", "谷西":
+					var edge := ShaderMaterial.new()
+					edge.shader = VALLEY_EDGE
+					edge.set_shader_parameter("blend_width", VALLEY_BLEND)
+					s.material = edge
 		if l.get("sky", false):
 			if sky == null: sky = SKY.new()
 			sky.add(str(l.name), s)
@@ -155,7 +162,8 @@ func _thing(c: Dictionary, on: Sprite2D, l: Dictionary) -> void:
 	s.centered = false
 	s.offset = -Vector2(l.at[0], l.at[1])      # 位置都是图里的坐标、y 按镜头在原点时的行号算，挂在层上要减掉层自己的
 	s.flip_h = c.get("flip", false)
-	s.use_parent_material = true      # 跟着那一层的光和空气走
+	# 谷西的牛车有自己的帧图，不能拿车的 UV 当河谷坐标。光色仍从父节点继承。
+	s.use_parent_material = l.name != "谷西"
 	uses.get_or_add(str(c.pic), []).append(s)
 	on.add_child(s)
 	things.append({"node": s, "spec": c, "road": spec.roads[c.road] if c.has("road") else []})
@@ -196,6 +204,7 @@ func place(c: Dictionary, t: float) -> void:
 		var at := floorf(q.from + x)
 		n.position = Vector2(at + q.get("dx", 0.0), roundf(_road_y(c.road, at + q.mid)) + q.get("foot", 0.0) - q.h)
 		n.modulate.a = clampf(minf(x, long - x) / END, 0.0, 1.0) * fade
+		if q.layer == "谷西": n.modulate.a *= smoothstep(0.0, VALLEY_BLEND, x + q.mid)
 	elif q.has("orbit"):              # 绕着飞：后半圈在这一层后面
 		var o: Dictionary = q.orbit
 		var k: float = TAU * (o.start + s / o.sec)

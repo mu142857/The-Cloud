@@ -26,6 +26,7 @@ class Vine:
 	var rest := true
 	var busy := false
 	var seen := false
+	var alpha := 1.0
 
 var area: Node2D
 var main: Node
@@ -80,6 +81,7 @@ func _process(dt: float) -> void:
 	if _tex == null: return
 	var view := Rect2(gou._cam, main.VIEW)
 	var feet: Vector2 = main.player.feet() - gou.at
+	var body: Rect2 = area.stream.player_box(feet)
 	var vx: float = main.player.velocity.x
 	var many := 0
 	for l: Dictionary in _layers.values(): for g: Vine in l.vines: if g.busy: many += 1
@@ -97,9 +99,24 @@ func _process(dt: float) -> void:
 		var fresh := false
 		for g: Vine in l.vines:
 			var was := g.seen
-			g.seen = c.visible and view.intersects(Rect2(spot + area.v(g.d.at), Vector2(g.d.cell[2], g.d.cell[3])))
+			var box := Rect2(spot + area.v(g.d.at), Vector2(g.d.cell[2], g.d.cell[3]))
+			var front: bool = l.speed != Vector2.ONE
+			# 摆到原图以外的梢也算进去。桥下四束画在人后面，不用避让。
+			var reach := float(g.d.most) + float(g.d.blow) + 1.0
+			var swept := box.grow_individual(reach, 0, reach, 0)
+			g.seen = c.visible and view.intersects(swept)
+			if g.seen and front:
+				# 远近两层的藤来自独立图集。吊点出现在画面里时，整束一起退掉。
+				var edge: int = gou.LEFT_EDGE if g.d.at[0] == 0 else gou.UP_EDGE
+				var alpha: float = gou._edge_alpha(box, view, edge) * area.stream.player_alpha(body, swept)
+				if g.alpha != alpha:
+					g.alpha = alpha
+					fresh = true
+				g.seen = alpha > 0.0
 			if not g.seen:
-				if was: _calm(g)
+				if was:
+					_calm(g)
+					fresh = true
 				continue
 			_step(g, minf(dt, 0.05), feet - spot, vx, 1.0 if g.busy or many < MANY else 0.15)
 			if beat or not was: fresh = _rows(g) or fresh or not was
@@ -169,5 +186,5 @@ func _draw_layer(l: Dictionary) -> void:
 		while r < g.off.size():
 			var e := r + 1
 			while e < g.off.size() and g.off[e] == g.off[r]: e += 1
-			l.canvas.draw_texture_rect_region(_tex, Rect2(float(g.d.at[0]) + g.off[r], float(g.d.at[1]) + r, c[2], e - r), Rect2(c[0], c[1] + r, c[2], e - r))
+			l.canvas.draw_texture_rect_region(_tex, Rect2(float(g.d.at[0]) + g.off[r], float(g.d.at[1]) + r, c[2], e - r), Rect2(c[0], c[1] + r, c[2], e - r), Color(1, 1, 1, g.alpha))
 			r = e

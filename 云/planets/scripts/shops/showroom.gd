@@ -60,7 +60,6 @@ var busy := false:
 	set(value):
 		busy = value
 		queue_redraw()
-var lang := 0
 var newlook := true
 var air: Node
 var part := "noon"
@@ -98,6 +97,7 @@ func _ready() -> void:
 	ui.add_child(prompt)
 	people.main = self
 	add_child(people)
+	setup_pause(people, player)
 	people.law.set_physics_process(false)
 	# 复用每位摊主的袋子、绳扣和失窃次数。场内没有街道，停用搬货与巡街。
 	var law := people.law

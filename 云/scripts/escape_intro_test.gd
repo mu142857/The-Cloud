@@ -19,6 +19,7 @@ const COP_LIT := Color(0.80, 0.88, 0.92)
 
 enum { RUN, POSE, PASS, STARE, LEAVE, CREEP, OUT, END }
 
+var _guard_air := preload("res://planets/scripts/guard_air.gd").new()
 var _cop := Sprite2D.new()
 var _anims := {}
 var _anim := ""
@@ -51,12 +52,16 @@ func _ready() -> void:
 	_anims = data["anims"]
 	_cop.texture = COP_SHEET
 	_cop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var iron := ShaderMaterial.new()
+	iron.shader = preload("res://scripts/guard_eye.gdshader")
+	_cop.material = iron
 	_cop.hframes = 10
 	_cop.vframes = 10
 	_cop.centered = false
 	_cop.offset = Vector2(-36, -63)
 	_cop.position = Vector2(START_X + 430.0, hero.position.y)
 	hero.add_sibling(_cop)
+	add_child(_guard_air)
 	hero.get_parent().move_child(_cop, hero.get_index())      # 巡警在他后面一层
 	_play("walk")
 	# 探照灯：和路灯的光锥一个画法（加色、上亮下淡），从右上方的高处斜着打下来（顶在画面外面），慢慢扫过整条街
@@ -82,6 +87,7 @@ func _play(a: String) -> void:
 
 
 func _process(delta: float) -> void:
+	_guard_air.step(delta, hero, [_cop])
 	_t += delta
 	_bt += delta
 	var h := hero as HeroOcto

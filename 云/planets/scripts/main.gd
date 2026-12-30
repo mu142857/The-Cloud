@@ -2,7 +2,7 @@ extends "res://planets/scripts/planet_scene.gd"
 ## 《云》Steam 版入口：管区域、镜头、门、flag 和提示。有哪些星球、区域，门怎么连，都在 data/world.json。
 ##
 ## 键位：←/→ 或 A/D 走，Shift 快走，空格 / Z / K 跳，↑/↓ 或 W/S 爬梯，平台上 ↓ 落下去，X / J 躲（章鱼怪），E 进门（没梯子时 ↑ 也行），E 操作机关，B 看包，
-## Tab 换路牌语言（中 / 英 / 法）。
+## Tab 换路牌语言（中 / 英 / 法），Esc 暂停并打开设置。
 ## 启动参数（放在 -- 后面）：--planet=sand 陶瓦镇的「槐树下」，--planet=canyon 旧的谷底（不写 = 雪原）；--area=<id> 从哪个区域开始，--entry=<节点>；
 ## --look=chen / octo 换主角的样子；--part=noon 一天里的哪一段（现在只有晌午）；--nopatrol 不放巡逻的人；
 ## --hidetest 测躲藏（全部一起测用 tools/selftest.sh）；
@@ -62,13 +62,11 @@ var part := "noon"                   # 一天四段：morning / noon / afternoon
 var day: Node                        # 天走起来（day.gd，数和开关在 data/day.json）
 var fade := ColorRect.new()
 var busy := false
-var lang := 0
 var words: Dictionary
 
 func _ready() -> void:
 	_bind_keys()
 	words = JSON.parse_string(FileAccess.get_file_as_string("res://planets/data/wayfinding.json"))
-	lang = 0 if OS.get_locale_language().begins_with("zh") else (2 if OS.get_locale_language().begins_with("fr") else 1)
 	world = JSON.parse_string(FileAccess.get_file_as_string(WORLD))
 	words.merge(world.words)
 	for p in world.planets:
@@ -88,6 +86,7 @@ func _ready() -> void:
 	player = PLAYER_SCRIPT.new()
 	player.name = "Player"
 	add_child(player)
+	setup_pause(people, player)
 	_wear(str(world.planets[world.start].look))
 	cam.name = "Camera"
 	add_child(cam)
@@ -603,6 +602,7 @@ func _process(dt: float) -> void:
 	if busy or player.sim_on or player.locked or player.stun > 0.0 or Engine.get_physics_frames()<=player.consumed_until: return
 	if Input.is_action_just_pressed("lang"):
 		lang = (lang + 1) % 3
+		GameSettings.set_lang(LANGUAGES[lang])
 	if player.hands: return                                # 拉着大衣看包，E 是放下
 	var door: Dictionary = area.door_near(player.position)
 	var act: Dictionary = _act_here()

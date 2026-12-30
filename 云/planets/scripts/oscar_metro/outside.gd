@@ -190,7 +190,8 @@ func _draw_layer(node: Node2D, id: String) -> void:
 		var right := minf(480.0, roundf(maxf(data.stop_a, data.stop_b) + data.stops[east].wall[0] - pos))
 		if left < right:
 			var tex := _pic("poles")
-			var x := -float(posmod(int(roundf(pos)), 480))
+			# 停稳时每一站都从同一根杆数起，来和走看到的电线是同一截；在隧道里换过去，和别的几层一样
+			var x := -float(posmod(int(roundf(pos if past < data.swap else pos - data.end * way)), 480))
 			while x < right:
 				var x0 := maxf(x, left)
 				var x1 := minf(x + 480.0, right)

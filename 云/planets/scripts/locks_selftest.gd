@@ -88,7 +88,25 @@ func _one(a: Node2D, x: Dictionary) -> void:
 		await t.f(2)
 		t.ok(x.vane.wind > 0.0, n + " 吼声没有带起布条")
 		t.ok(main.people.law.roaring(), n + " 等了十五秒它也没吼")
-	t.ok(a.action_near(p.position) == x and a.opens.press(x) and p.frozen and not a.opens.press(x), n + " 按了没反应，或者能连按")
+	if n == "goods_stairs":
+		var top: Vector2 = a.v(a.nodes[x.at])
+		for dx in range(-5, 19):
+			t.ok(a.action_near(top + Vector2(dx, 0)) == x, "大台阶顶偏 %d 格够不到绳子" % dx)
+		# 从右边走到顶上停住，按游戏里的交互键，不能绕过附近机关的选择。
+		p.sim = {"left": true}
+		await t.f(13)
+		p.sim = {}
+		await t.f(42)
+		cam = main.cam_pos
+		t.ok(absf(p.position.x - top.x) < 5.0 and main._act_here() == x, "走到台阶顶没选中绳子")
+		p.sim_on = false
+		Input.action_press("interact")
+		await t.f(2)
+		Input.action_release("interact")
+		p.sim_on = true
+	else:
+		t.ok(a.action_near(p.position) == x and a.opens.press(x), n + " 按了没反应")
+	t.ok(p.frozen and not a.opens.press(x), n + " 没锁住人，或者能连按")
 	var far := 0.0
 	for i in int(x.reel.long("go") * 60.0) - 20:
 		await t.f(1)

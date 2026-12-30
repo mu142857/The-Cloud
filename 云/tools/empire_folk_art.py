@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
-"""帝国警察（紫色披肩，作者 12-24 选定）→ art/characters/empire_<名字>/。以后改他们只改这一个文件。
+"""帝国警察。四个角色共用封闭装甲和飞碟的黑漆旧铁、厚玻璃灯眼。
+输出到 art/characters/ 和 planets/art/patrol/。旗子、桌凳独立用色。
 
-xun_nan / xun_nv 巡逻的一男一女：同一套身子、同一套拍子，只有头发不一样，两个人走在一起是齐的。
-cha 查人的（站着、坐着、午睡都在一张图里，折凳和桌子是单独的图），guan 管事的，flag 单旗。
-和本地人反着来：本地人圆、歪、暖；他们直、硬、新、冷。披肩是一张单独的布：前后两条边各自算，下摆永远比身子晚半拍。
-
-画布、手脚、缩小的办法借 sand_folk_art.py / sand_town_folk_art.py，那两个文件一个字没改。
 姿势写在「脚底坐标」里：x 往前（右），h 离地多高。帧 80×68、脚底 (36,63)，一律 100ms 一帧，图里朝右，正侧面，不描边。
 json 比本地人多一个 grip（hand 是同一列，给 云/planets 的代码用）：每帧攥着章鱼的那一点在哪 [x, y]，没抓着就是 null。
 
-**硬规矩（12-24 主对话定的）：任何一帧都不许出现手臂伸直、斜着往前上方举。** 穿制服戴大檐帽的人摆这个姿势像行礼。
+**硬规矩（12-24 主对话定的）：任何一帧都不许出现手臂伸直、斜着往前上方举。** 穿制服的人摆这个姿势像行礼。
 手肘要明显弯着，抓东西用拳头，手不高过下巴。加新动作以后跑 `--arms`，它会把伸得太直又往上举的帧列出来。
 
-用法（在 云/ 下）："/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" tools/empire_folk_art.py [名字 ...]
+用法（在 云/ 下，需 numpy、Pillow、scipy）：python3 tools/empire_folk_art.py [名字 ...]
 """
+from functools import lru_cache
 import json
 import math
 import sys
@@ -24,20 +21,23 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sand_town_folk_art as T  # noqa: E402
-from sand_folk_art import Cel, hand, ik, keys, near, ramp, rot, smooth, step  # noqa: E402
+from sand_folk_art import Cel, near, ramp, step  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "sand_town/大秤"))
+import 画 as D
 
 A = T.A
 A.MATS.update({
     "ink":    ramp(.22, .46, .030, 285, 262),     # 靴子、板子
     "white":  ramp(.62, .94, .014, 280, 240),     # 边、手套
-    "violet": ramp(.28, .54, .085, 300, 288),     # 制服：镇上没有别的东西是这个颜色
-    "ihair":  ramp(.26, .44, .020, 300, 330),     # 男的：很短的黑发
+    "violet": ramp(.28, .54, .085, 300, 288),     # 仅旗子和桌布
     "brass":  ramp(.58, .90, .070, 80, 98),       # 哨子
 })
 A.NAMES[:] = list(A.MATS)
 A.MID.clear()
 A.MID.update({n: i + 1 for i, n in enumerate(A.NAMES)})
 MID = A.MID
+
 
 
 # ===================================================================== 布
@@ -70,71 +70,160 @@ def sheet(c, bk, fr, mat, tone):
     c.t[i[ok], j[ok]] = tone(U, TT)[ok]
 
 
-def solid(name):
-    return lambda u, t: np.full(u.shape, MID[name])
+ARMS = []
 
 
-def flat(v):
-    return lambda u, t: np.full(u.shape, float(v))
+@lru_cache(None)
+def lamp(side, down, wide):
+    # 和飞碟同一盏带铁叶瞳孔的厚玻璃灯，按这里的灯径重算折光。
+    return D.眼((side*.75, down), cx=40.5, cy=34.5, r=5.4, 比=.29, 缩=.55 if wide else 1)[28:41,34:47]
 
 
-# ===================================================================== 头
-FACE = ["wwvddcaaab.",      # 眼皮压着，一条平的
-        "wvvddcOOob.",
-        "wvdddccccbb",
-        "vvddccccbb.",
-        ".vdccbaab..",
-        ".xdcccbb..."]
-WIDE = ["wwvddccccb.", "wvvddcOOob.", "wvdddcOOobb", "vvddccccbb.", ".vdccbab...", ".xdcccbb..."]
-SHUT = ["wwvddccccb.", "wvvddcaaab.", *FACE[2:]]
-PUFF = ["wwvddcaaab.", "wvvddcOOob.", "wvdddddccbb", "vvdddeddcb.", ".vdddddcb..", ".xdcddcb..."]
-FRONT = ["wvaaaccaaav",
-         "wcoOdddoOcv",
-         "wcdddedddcv",
-         ".cddddddcb.",
-         ".ccdaaadcb.",
-         "..bccccbb.."]
-FACES = dict(side=FACE, wide=WIDE, shut=SHUT, puff=PUFF, front=FRONT, back=FACE)
+def armor_plate(s, x, y, left, right, depth, z, mat=None):
+    def edge_(points):
+        return [(y+b, x+a) for a,b in points]
+    return D.壳(s, edge_(left), edge_(right), y+left[0][1], y+left[-1][1], depth, z, D.漆 if mat is None else mat)
 
 
-def nv(rows, kind):
-    """女的：头发齐到下巴，切得很平"""
-    r = [list(x) for x in rows]
-    if kind == "front":
-        for y in range(6):
-            r[y][0], r[y][10] = "w", "v"
-        for y in range(3, 6):
-            r[y][1] = "w" if y == 5 else r[y][1]
-        return ["".join(x) for x in r]
-    for y in range(6):
-        r[y][0], r[y][1] = "x", "w"
-        r[y][2] = "v" if y < 5 else "w"
-    return ["".join(x) for x in r]
+def helmet(s, name, p):
+    hd, face = p.get('tent') or p['hd'], p['face']
+    side = {'front':0, 'back':-1}.get(face, 1)
+    x, y = 36 + near(hd[0]), 64 - near(hd[1])
+    X, Y = (s.X-x)*side, s.Y-y
+    # 后脑的盖板直接压进颈甲，眉骨向前伸。只有迎光侧的卷边露出铁色。
+    m,u = armor_plate(s,x,y,[(-6,-8),(-10,-6),(-13,1),(-13,8),(-9,12)],
+                      [(3,-8),(8,-5),(11,0),(9,7),(5,12)],9,61)
+    D.缝(s,m,Y+4-2*u*u)
+    D.缝(s,m,(u+.54)*12,1)
+    D.掉漆(s,m,.22,4)
+    s.tint(m & (X < -5) & (Y>0) & (Y<6) & ((Y.astype(int)%2)==0),-.23)
+    if name in ('guan','xun_nv'):
+        for j in range(2 if name=='guan' else 1):
+            s.tube([(x-10-j*3,y+3),(x-12-j*3,y-5),(x-11-j*3,y-8)],2.6,2,D.锈铁,72,.03)
+    cx,cy=x+3*side+.5,y+.5
+    d=np.hypot(s.X-cx,s.Y-cy)
+    s.put(d<8,74+np.clip(8-d,0,2),D.漆)
+    s.put(d<6.6,77,D.黄铜,-.05)
+    s.put(d<5.9,78,D.黑洞)
+    # 下压的铁眼皮在警觉帧抬起，打盹时完全遮光。
+    wide=face=='wide'
+    closed=face=='shut' or p.get('tent')
+    lid=cy+(6 if closed else -4 if wide else -1.35)+.18*side*(s.X-cx)
+    s.put((d<7)&(s.Y<lid),80+np.clip(7-d,0,3),D.漆,.03)
+    s.tint((d<7)&(s.Y<lid)&(s.Y>lid-1),.11)
+    for a,b in ((-10,0),(-8,8),(9,-1)):
+        D.铆(s,x+a,y+b,r=.86)
+    if name=='cha':
+        s.stone(x-10,y+2,3.6,4.6,3,D.锈铁,76,.04,2,0)
+        s.stone(x-10,y+2,2,2,2,D.漆,80,.04,2,0)
+    if p.get('mouth'):
+        s.tube([(x+6,y+7),(x+14,y+7)],2,3,D.黄铜,96,.2)
+    return int(cx),y,side,wide
 
 
-def head(c, hd, kind, hat, woman):
-    flip = kind == "back"
-    x = near(hd[0]) - 5
-    rows = FACES[kind]
-    k = keys(hair="brown" if woman else "ihair")
-    d = -1 if flip else 1
-    if woman and kind != "front":                       # 脑后一个紧紧的髻：两个人的剪影就差这一点
-        c.ell(near(hd[0]) - d * 6.6, near(hd[1]) - 3.0, 2.7, 2.7, "brown", .04)
-    c.rows(nv(rows, kind) if woman else rows, x, hd[1], k, flip)
-    cap(c, near(hd[0]) + hat[0], near(hd[1]) + 2 + hat[1], kind)
-
-
-def cap(c, a, h, kind="side"):
-    """平顶帽：上宽下窄，顶上一片平板"""
-    flip = kind == "back"
-    L, R = (a - 5, a + 5.6) if not flip else (a - 5.6, a + 5)
-    face3 = lambda X, Y: np.array((3, 2, 1))[np.digitize((X - L) / (R - L), (.24, .66))]
-    c.poly([(L, h + 3), (R, h + 3), (R, h - 1), (L, h - 1)], "violet", face3)
-    c.poly([(L, h), (R, h), (R, h - 1), (L, h - 1)], "white", lambda X, Y: face3(X, Y) + 1)
-    P = (a - 7, a + 9) if not flip else (a - 9, a + 7)
-    if kind == "front":
-        P = (a - 8, a + 8)
-    c.poly([(P[0], h + 5), (P[1], h + 5), (P[1], h + 3), (P[0], h + 3)], "violet", lambda X, Y: np.where(Y > h + 4, 4, 1))
+def armored(name, kw):
+    base = XUN if 'tent' in kw else {'cha':CHA, 'guan':GUAN}.get(name,XUN)
+    p = {**base, **kw}
+    s = D.F(80,68,61)
+    x,y = 33+near(p['ch'][0]),63-near(p['ch'][1])
+    hip = p.get('hip',(0,19))
+    board = p.get('board')
+    # 靴甲、膝轴、弯腿。脚背接亮边，靴底一整块压黑。
+    for far, offset in ((1,-6),(0,6)):
+        fx,h,*_ = p.get('ffoot' if far else 'nfoot',(0,0))
+        fx,fy=36+near(fx)+offset,64-near(h)
+        u,v=36+near(hip[0])+offset,63-near(hip[1])
+        z=1 if far else 10
+        k=((u+fx)/2+2+h*.32,(v+fy-4)/2)
+        s.tube([(u,v),k,(fx,fy-4)],8,6,D.漆,z,-.05*far)
+        s.tube([k,(fx,fy-5)],9,7,D.漆,z+3)
+        s.stone(*k,4,3,2,D.锈铁,z+6,-.05,3,0)
+        s.tube([(fx-3,fy-3),(fx+1,fy-3),(fx+7,fy-2)],7,4,D.漆,z+6)
+        s.poly([(fx-5,fy-2),(fx+8,fy-2),(fx+9,fy),(fx-5,fy)],z+10,D.黑洞)
+    # 胸甲在背后折成几层相互压住的裙板，和飞碟腹面的斜叶一起向下收。
+    by=min(y,38)
+    for j in (2,1,0):
+        w=17 if name=='guan' else 12
+        b=by+9+j*6
+        tail=min(63,b+13)
+        l=-w-3-j+near(p.get('tun',0))
+        m,u=armor_plate(s,x,b,[(l+5,0),(l+1,7),(l,tail-b)],
+                        [(w,0),(w-1,7),(w-2,tail-b)],8,21-j*4)
+        s.tint(m & (s.Y>=tail-2),-.12)
+        s.tint(m & (s.Y>=tail-3) & (s.Y<tail-2) & (u>-.15),.14)
+        D.缝(s,m,(u+.06)*w)
+    m,u=armor_plate(s,x,by,[(-8,-4),(-16,0),(-18,6),(-12,15),(-10,20)],
+                    [(7,-4),(14,-1),(17,6),(14,14),(10,20)],12,28)
+    D.缝(s,m,(u-.34)*15)
+    D.缝(s,m,s.Y-by-13+3*u*u)
+    D.掉漆(s,m,.26,9)
+    for j in range(3):
+        v=by+8+2*j
+        s.dig(m & (s.X>x+6)&(s.X<x+13)&(s.Y>=v)&(s.Y<v+1),2,-.18)
+    if name=='guan':
+        for j in range(3):
+            s.tube([(x-7,by+6+j*3),(x+3,by+14+j*2),(x+14,by+6+j*2)],1.4,None,D.黄铜,43+j,.1)
+    def arm(far):
+        spec = (p.get('fhand') or p.get('arm2')) if far else (p.get('over') or p.get('nhand') or p.get('arm_'))
+        sx,sy=x+(13 if far else -12),y+6
+        z=5 if far and not board and not p.get('arm2') else 46 if far else 84
+        if spec:
+            hx=36+near(spec[0])+(6 if board else 0)
+            hy=63-near(spec[1])-(3 if not far and p.get('stamp') else 0)
+            ex,ey=(hx+sx)/2-3,max(sy,hy)+max(5,abs(hx-sx)*.36)
+            reach=math.hypot(hx-sx,hy-sy)/(math.hypot(ex-sx,ey-sy)+math.hypot(ex-hx,ey-hy))
+            ARMS.append(((sx-36,63-sy),(hx-36,63-hy),reach))
+        else:
+            swing=near((p['hb'][0]-base['hb'][0])*.75)
+            hx,hy=(x+19-swing if far else max(6,x-18+swing)),min(60,sy+24)
+            ex,ey=sx+(5 if far else -6),min(56,sy+13)
+        s.tube([(sx,sy),(ex,ey)],7,5,D.漆,z)
+        s.stone(ex,ey,4,4,3,D.锈铁,z+4,-.04,2,0)
+        s.tube([(ex,ey),(hx,hy)],9,6,D.漆,z+6)
+        s.tube([(.4*ex+.6*hx,.4*ey+.6*hy),(.27*ex+.73*hx,.27*ey+.73*hy)],7.8,None,D.锈铁,z+8,.06)
+        s.stone(hx,hy,4.4,3.6,3,D.漆,z+11,.06,3,0)
+        for i in (-2,0,2):
+            s.tube([(hx+i,hy),(hx+i+.7,hy+3)],1.7,None,D.漆,z+14,.05)
+        if not far or not spec:
+            m,u=armor_plate(s,sx,sy,[(-3,-6),(-8,-3),(-10,4),(-9,7)],
+                            [(4,-6),(8,-2),(8,4),(6,7)],7,z+11)
+            D.缝(s,m,(u+.27)*10)
+            D.掉漆(s,m,.28,6)
+            for q in (-7,-3,3):
+                D.铆(s,sx+q,sy+4,r=1,t=.2)
+            s.tint(m & (s.Y>=sy+5),-.14)
+            s.tube([(sx-9,sy+5),(sx-4,sy+6),(sx+5,sy+6)],1.6,1.2,D.锈铁,z+19,.09)
+            for q in (-6,2):
+                s.stone(sx+q,sy+3,1,1,1,D.白铁,z+20,.08,2,0)
+        if not far and p.get('stamp'):
+            s.tube([(hx+2,hy+2),(hx+2,hy+6)],2,None,D.黄铜,101,.15)
+            s.tube([(hx,hy+6),(hx+5,hy+6)],2,None,D.漆,103)
+        for i in range(p.get('coins',0) if far else 0):
+            s.tube([(hx-1,hy-4-i),(hx+3,hy-4-i)],1.25,None,D.黄铜,70+i,.3)
+    arm(True)
+    cx,cy,side,wide=helmet(s,name,p)
+    for book,pos in ((False,board),(True,p.get('book_at'))):
+        if pos:
+            bx,bh,angle=pos
+            bx,by=(36 if book else 42)+bx,63-bh
+            a=math.radians(angle)
+            u,v=8*math.cos(a),8*math.sin(a)
+            s.tube([(bx-u,by+v),(bx+u,by-v)],4 if book else 2,None,D.漆,82)
+            s.tube([(bx-u,by+v-1),(bx+u,by-v-1)],1.2,None,D.布米,85,.2)
+    if p.get('pot'):
+        px,ph=p['pot']
+        s.stone(36+px,59-ph,4,4,3,D.陶,83,.12,2,0)
+        s.tube([(34+px,55-ph),(38+px,55-ph)],2,None,D.陶,87,.15)
+    arm(False)
+    for (x0,h0),(x1,h1),*width in p.get('puff') or []:
+        s.tube([(40+x0,63-h0),(40+x1,63-h1)],1,2,D.布米,109,.3)
+    out=D.照(s,边=1.05,亮=.79,天=.24,面=.19,反=.36)
+    if not p.get('tent') and p['face']!='shut':
+        glass=lamp(side,.85 if p["gaze"] else .48,wide)
+        patch=out[cy-6:cy+7,cx-6:cx+7]
+        visible=(glass[:,:,3]>0)&(s.Z[cy-6:cy+7,cx-6:cx+7]==78)
+        patch[visible]=glass[visible]
+    return out, None if p.get('tent') else eye_at(p['hd'],p['face'],p['gaze'])
 
 
 def eye_at(hd, kind, gaze):
@@ -144,126 +233,16 @@ def eye_at(hd, kind, gaze):
     return [near(hd[0]) - 5 + col + A.FX, A.FY - near(hd[1]) + 1, gaze, {"front": 0, "back": -1}.get(kind, 1)]
 
 
-# ===================================================================== 手脚
-def trouser(c, hip, foot, near_, l=9.6, toe=1, side=1):
-    A.leg(c, hip, foot, lambda s, t: np.where(t > .60, MID["ink"], MID["violet"]), "ink", near_, l, 2.7, 1.0, side, toe)
-
-
-ARMS = []           # 这一帧画过的胳膊：(肩, 手, 伸直了几成)
-
-
-def sleeve(c, sh, spec, near_, side=-1, l=9.6, w=2.3, fore=False):
-    """fore=True 只画小臂和手：胳膊从披肩底下伸出来，再盖到披肩前面"""
-    e, z = ik(sh, spec[:2], l, l, side)
-    ARMS.append((sh, z, math.dist(sh, z) / (2 * l)))
-    dim = .10 if near_ else -.16
-    hand_(c, z, spec[2], spec[3], dim)
-    pts = [e, z] if fore else [sh, e, z]
-    q = pts[-2]
-    pts[-1] = (q[0] * .1 + z[0] * .9, q[1] * .1 + z[1] * .9)
-    c.ribbon(pts, w, w - .2, lambda s, t: np.where(t > (.80 if fore else .90), MID["white"], MID["violet"]), dim)
-    return z
-
-
-def hand_(c, p, ang, kind, dim):
-    """白手套：借本地人的手，换个材质"""
-    m = c.m.copy()
-    c2 = Cel()
-    hand(c2, p, ang, kind, dim, .95)
-    on = c2.m > 0
-    m[on] = MID["white"]
-    c.m[:] = m
-    c.t[on] = np.minimum(4, c2.t[on] + 1)
-
-
-def blow(c, hd):
-    """叼在嘴里的哨子：一截短管接一个圆肚子，手在底下托着，不挡它"""
-    x, y = A.FX + near(hd[0]) + 5, A.FY - near(hd[1]) + 4
-    for i, j, v in ((0, 0, 4), (1, 0, 4), (2, 0, 4), (3, 0, 4), (4, 0, 3), (5, 0, 3), (0, 1, 2), (1, 1, 2), (2, 1, 3), (3, 1, 4), (4, 1, 3), (5, 1, 1), (3, 2, 2), (4, 2, 2), (5, 2, 1)):
-        c.cell(x + i, y + j, "brass", v)
-
-
-def gust(c, lines):
-    """哨音、叹气：几道短楔，往外变宽。第三项是粗细"""
-    for (x0, h0), (x1, h1), *k in lines:
-        k = k[0] if k else 1
-        c.ribbon([(x0, h0), (x1, h1)], lambda t: k * (.6 + .6 * t), lambda t: k * (.6 + .6 * t), "white", .4)
-
-
-# ===================================================================== 巡逻的
-XUN = dict(hip=(0, 22.5), ch=(0, 48.5), hd=(0, 54), hat=(0, 0), face="side", body="side", gaze=0,
-           hb=(-11, -19.5), hf=(10, -19.5), bb=(0, 0), bf=(0, 0), wave=0.0, ph=0.0,       # 披肩下摆的后角、前角（从脖子算起）
+XUN = dict(hip=(0, 22.5), ch=(0, 48.5), hd=(0, 54), face="side", body="side", gaze=0,
+           hb=(-11, -19.5), hf=(10, -19.5), bb=(0, 0), bf=(0, 0), wave=0.0, ph=0.0,       # 原动作的摆动参考点，用于铁手的跟随
            tun=0.0, hem=13, nfoot=(-1.4, 0, 0), ffoot=(3.0, 0, 0), ntoe=1, ftoe=1, nhand=None, fhand=None, over=None, wh=(0, 0), grip=None, puff=None, al=9.6, tent=None, mouth=False, ol=7.6)
-
-
-def cape(c, p, mat="violet"):
-    x, h = p["ch"]
-    fr = p.get("body") == "front"
-    a, b = (x - 4.4, h), (x + 4.4, h)
-    B, F = (x + p["hb"][0], h + p["hb"][1]), (x + p["hf"][0], h + p["hf"][1])
-    bk, ff = edge(a, B, p["bb"], p["wave"], p["ph"]), edge(b, F, p["bf"], p["wave"] * .6, p["ph"] + .12)
-    ln = max(8, (math.dist(a, B) + math.dist(b, F)) / 2)
-    hem = 1 - 2.1 / ln
-    sw = p["wave"] * .05
-    sheet(c, bk, ff, lambda u, t: np.where(t > hem, MID["white"], MID[mat]),
-          lambda u, t: np.where(t > hem, np.where(u < .5, 4, 3), 4 - np.digitize(u + sw * np.sin(6.28 * (t * .9 - p["ph"])), (.34, .62, .86))))
-    if fr:                                              # 正面：前襟一道直缝
-        m = (bk + ff) / 2
-        q = int(len(m) * (hem - .02))
-        sheet(c, m[:q] + (-.5, 0), m[:q] + (.5, 0), solid(mat), flat(0))
-
-
-def xun(woman, **kw):
-    p = {**XUN, **kw}
-    c = Cel()
-    hip, ch, hd = p["hip"], p["ch"], p["hd"]
-    front = p["body"] == "front"
-    if p["fhand"]:
-        sleeve(c, (ch[0] + 1.6, ch[1] - 5), p["fhand"], False, l=p["al"])
-    dx = 2.8 if front else 1.0
-    trouser(c, (hip[0] + (-dx if front else dx), hip[1]), p["ffoot"], front, toe=p["ftoe"], side=p["ftoe"])
-    trouser(c, (hip[0] + (dx if front else -dx), hip[1]), p["nfoot"], True, toe=p["ntoe"], side=p["ntoe"])
-    # 长衣：直筒，下摆跟着晃一点
-    top = (ch[0], ch[1] - 6)
-    w0, w1 = 5.0, 5.8
-    a = edge((top[0] - w0, top[1]), (hip[0] - w1 + p["tun"], p["hem"]), ((hip[0] - top[0]) * .25, 0))
-    b = edge((top[0] + w0, top[1]), (hip[0] + w1 - .2 + p["tun"], p["hem"]), ((hip[0] - top[0]) * .25, 0))
-    sheet(c, a, b, solid("violet"), lambda u, t: 2 - np.digitize(u, (.3, .68)))
-    c.ribbon([(hd[0], hd[1] - 4), (ch[0], ch[1] - 1)], 2.8, 2.8, "skin", -.12)
-    if p["tent"]:                                       # 披肩翻过来扣在头上：看不见脸，帽子还顶在尖上
-        x, h = p["tent"]
-        cape(c, {**p, "ch": (x, h)})
-        if p["over"]:
-            sleeve(c, (x + 2, h - 14), p["over"], True, 1, 7, 2.2, True)
-        cap(c, near(x) + p["hat"][0], near(h) - 1 + p["hat"][1])
-        return c.down(), None
-    head(c, hd, p["face"], p["hat"], woman)
-    if p["nhand"]:
-        sleeve(c, (ch[0] - 1, ch[1] - 5), p["nhand"], True, l=p["al"])
-    cape(c, p)
-    # 哨子：一根细绳挂在脖子上，走路时比人晚半拍
-    if p["face"] != "back" and p["wh"] is not None:
-        wx, wh = near(ch[0] + (0 if front else 4.6) + p["wh"][0]), near(ch[1] - 5.4 + p["wh"][1])
-        for i in range(12):
-            q = i / 12
-            c.cell(A.FX + near((ch[0] + (0 if front else 3.4)) * (1 - q) + wx * q), A.FY - near((ch[1] - 1) * (1 - q) + (wh + 1) * q), "white", 1)
-        for i in range(2):
-            for j in range(2):
-                c.cell(A.FX + wx + i, A.FY - wh + j, "brass", 3 - i - j)
-    if p["over"]:                                       # 胳膊从披肩底下伸到脸前头
-        sleeve(c, (ch[0] + 1, ch[1] - 7), p["over"], True, -1, p["ol"], 2.2, True)
-        if p["mouth"]:
-            blow(c, hd)
-    if p["puff"]:
-        gust(c, p["puff"])
-    return c.down(), eye_at(hd, p["face"], p["gaze"])
 
 
 def xun_anims():
     An = {}
-    # 平时站着：手在披肩里，看不见。只有下摆在动
+    # 平时站着：铁手落在身侧
     An["idle"] = [dict(), dict(ch=(0, 48), hb=(-11.4, -19), hf=(10.4, -19)), dict(ch=(0, 48), hb=(-11.6, -19), hf=(9.8, -19))], True, \
-        "站着，只有披肩下摆在动", [0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 0]
+        "站着，双臂随身体轻晃", [0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 0]
     fr = []
     for i in range(8):                                  # 每帧往前 2.6 像素（26 像素 / 秒）
         q = i / 8
@@ -272,7 +251,7 @@ def xun_anims():
         fr.append(dict(hip=(-.4, 22 + up), ch=(.6, 47.8 + up), hd=(1, 53 + up), nfoot=step(q, 2.6, 8, .62, 2.4), ffoot=step(q + .5, 2.6, 8, .62, 2.4),
                        hb=(-13.4 + 2.4 * s1, -18.2 - 1.5 * s2), hf=(8.8 + 2.4 * s1, -19.2 - 1.2 * s2), bb=(1.1 - 1.0 * s1, 0), bf=(.9 - 1.0 * s1, 0),
                        tun=-.8 + .9 * math.sin(2 * math.pi * q + 2.2), wh=(-.6 - .9 * s1, 0)))
-    An["walk"] = fr, True, "每帧往前 2.6 像素。下摆比身子晚半拍"
+    An["walk"] = fr, True, "每帧往前 2.6 像素。铁手比身子晚半拍"
     An["stop"] = [
         dict(ch=(-.4, 48), hd=(-1, 54), nfoot=(2.6, 0, 0), ffoot=(-1.6, 0, 0), hb=(-8.4, -18.8), hf=(13.4, -17.6), bb=(-1, 0), bf=(-1.2, 0), tun=1.2, wh=(2, .4)),
         dict(ch=(-.4, 48.5), nfoot=(1.2, 0, 0), ffoot=(1.0, 1, 0), hb=(-7.6, -19), hf=(14.4, -17.2), bb=(-.8, 0), bf=(-1, 0), tun=1.6, wh=(2.4, .6)),
@@ -280,7 +259,7 @@ def xun_anims():
         dict(hb=(-12.6, -18.8), hf=(8.6, -19.6), bb=(.6, 0), bf=(.6, 0), tun=-.7, wh=(-1, 0)),
         dict(hb=(-11.8, -19.3), hf=(9.4, -19.5), tun=-.3),
         dict(hb=(-10.6, -19.5), hf=(10.4, -19.4)),
-    ], False, "走着停下：人先停，披肩往前荡过去再荡回来。放完接 idle"
+    ], False, "走着停下：人先停，双臂往前荡过去再荡回来。放完接 idle"
     F = dict(body="front", hip=(0, 22.5), nfoot=(3.0, 0, 0), ffoot=(-3.0, 0, 0), ftoe=-1, hd=(0, 54))
     M = dict(mirror=True)
     An["turn"] = [
@@ -290,7 +269,7 @@ def xun_anims():
         dict(M, hb=(-15.6, -17.0), hf=(7.0, -19.8), bb=(1.4, 0), bf=(1.2, 0), tun=-1.2, wh=(-1.4, 0)),
         dict(M, hb=(-8.6, -19.2), hf=(13.2, -18.0), bb=(-.8, 0), bf=(-1, 0), tun=1.0, wh=(1.8, .4)),
         dict(M, hb=(-12.0, -19.2), hf=(9.2, -19.5), tun=-.3),
-    ], False, "头先转、身子再转、披肩最后甩过来。后三帧已经朝左：放完再翻面", [0, 0, 1, 2, 3, 4, 5]
+    ], False, "头先转、身子再转、手臂跟过来。后三帧已经朝左：放完再翻面", [0, 0, 1, 2, 3, 4, 5]
     lk = dict(nfoot=(2.4, 0, 0), ffoot=(-2.6, 0, 0))
     An["search"] = [
         dict(lk, ch=(2, 47.8), hd=(3.4, 53), hb=(-13.4, -18.6), hf=(8.4, -19.4)),
@@ -304,18 +283,18 @@ def xun_anims():
     An["notice"] = "search", [0, 1, 2, 2, 2], False, "觉得不对：往前探着看"
     bk = dict(face="wide", hip=(-1.6, 22.5), nfoot=(3.6, 0, 0), ffoot=(-5, 0, 0))
     An["alert"] = [
-        dict(bk, ch=(-1.4, 48), hd=(-2, 53), hat=(0, 1), hb=(-13.4, -18), hf=(12.6, -17.4), wh=(1, 1)),
-        dict(bk, ch=(-2, 47.6), hd=(-3, 52), hat=(0, 4), hb=(-16.0, -15.6), hf=(14.6, -15.0), bb=(0, 1.4), bf=(0, 1.4), wh=(2, 3)),
-        dict(bk, ch=(-2, 47.6), hd=(-3, 52), hat=(0, 2), hb=(-15.4, -17), hf=(14, -16.6), bb=(0, 1), bf=(0, 1), wh=(1, 1)),
+        dict(bk, ch=(-1.4, 48), hd=(-2, 53), hb=(-13.4, -18), hf=(12.6, -17.4), wh=(1, 1)),
+        dict(bk, ch=(-2, 47.6), hd=(-3, 52), hb=(-16.0, -15.6), hf=(14.6, -15.0), bb=(0, 1.4), bf=(0, 1.4), wh=(2, 3)),
+        dict(bk, ch=(-2, 47.6), hd=(-3, 52), hb=(-15.4, -17), hf=(14, -16.6), bb=(0, 1), bf=(0, 1), wh=(1, 1)),
         dict(bk, ch=(1.4, 46.6), hd=(1.6, 52), hb=(-12.6, -19.6), hf=(11, -19.8), hip=(-1.6, 21)),
         dict(ch=(4.4, 45.6), hd=(6.4, 51), hip=(-1.6, 20.6), nfoot=(4.6, 0, 0), ffoot=(-6.6, 0, -14), hb=(-15.4, -17.6), hf=(6.6, -19.8), bb=(1, 0)),
-    ], False, "愣一下，帽子和披肩都弹起来。放完接 run 或 whistle"
+    ], False, "愣一下，双臂抬起。放完接 run 或 whistle"
     fr = []
     for i in range(6):                                  # 每帧往前 6.4 像素（64 像素 / 秒）
         q = i / 6
         up = (0, 1, 2)[i % 3]
         w = math.sin(4 * math.pi * q)
-        fr.append(dict(hip=(-2.6, 19.8 + up), ch=(6, 44.4 + up), hd=(8.6, 49 + up), hat=(0, 0), nfoot=step(q, 6.4, 6, .42, 4, -1, 6, -40, 14), ffoot=step(q + .5, 6.4, 6, .42, 4, -1, 6, -40, 14),
+        fr.append(dict(hip=(-2.6, 19.8 + up), ch=(6, 44.4 + up), hd=(8.6, 49 + up), nfoot=step(q, 6.4, 6, .42, 4, -1, 6, -40, 14), ffoot=step(q + .5, 6.4, 6, .42, 4, -1, 6, -40, 14),
                        hb=(-25 + .8 * w, -8.6 - 1.4 * w), hf=(-5.4 + .8 * w, -18.4 + .6 * w), bb=(1, 1.4), bf=(2.0, -1), wave=2.2, ph=q * 2, tun=-4.4 + w, hem=12.4 + up,
                        nhand=(3 + 9 * math.cos(2 * math.pi * q + math.pi), 27 + up + 2 * abs(w), 40, "fist"), fhand=(8 + 10 * math.cos(2 * math.pi * q), 29 + up, 40, "fist"), wh=(-2.6, 1.6 + w)))
     An["trot"] = fr, True, "小跑，每帧往前 6.4 像素（64 像素 / 秒）"
@@ -328,7 +307,7 @@ def xun_anims():
         fr.append(dict(hip=(-3, 19.4 + up), ch=(7.6, 42.6 + up), hd=(11.4, 46.6 + up), nfoot=step(q, 11.2, 6, .26, 6, 1, 6, -46, 16), ffoot=step(q + .5, 11.2, 6, .26, 6, 1, 6, -46, 16),
                        hb=(-28 + .8 * w, -4.6 - 1.8 * w), hf=(-10 + .8 * w, -16.0 + .8 * w), bb=(1, 2.2), bf=(2.0, -1), wave=2.6, ph=q * 2, tun=-6 + w, hem=13 + up,
                        nhand=(4 - 10 * c_, 26 + up + 2 * abs(w), 40, "fist"), fhand=(10 + 9 * c_, 28 + up, 40, "fist"), wh=(-3.4, 2 + w)))
-    An["run"] = fr, True, "每帧往前 11.2 像素（112 像素 / 秒）。披肩整片往后飘，波从上往下传"
+    An["run"] = fr, True, "每帧往前 11.2 像素（112 像素 / 秒）"
     # 吹哨：人停住，左手把哨子送到嘴边，吸一口，吹一长一短
     B = dict(nfoot=(3, 0, 0), ffoot=(-3.4, 0, 0))
     bl = lambda k: [((17.6 + k, 52.2), (22 + k * 1.6, 55 + k * .3)), ((18.4 + k, 48.6), (24 + k * 1.6, 48.6)), ((17.6 + k, 45), (22 + k * 1.6, 42.2 - k * .3))]
@@ -371,23 +350,23 @@ def xun_anims():
         dict(hb=(-11.4, -19.3), hf=(9.6, -19.4)),
     ], False, "放下，第 1 帧松手，拍拍手套。放完接 idle", [0, 1, 1, 2, 3, 2, 3, 4]
     An["putdown"] = "drop", [0, 1, 1, 2, 3, 2, 3, 4], False, "同 drop"
-    # 被撞翻：一屁股坐下，披肩翻过来扣在自己头上
+    # 被撞翻：一屁股坐下，目镜熄灭
     SIT = dict(hip=(-6, 5.5), ch=(-6, 22), hd=(-6, 20), nfoot=(10.5, 0, 66), ffoot=(7, 0, 72), tun=5, hem=2.5)
     An["knocked"] = [
-        dict(face="wide", gaze=None, hip=(-4, 19), ch=(-8, 42), hd=(-9, 47), hat=(2, 4), nfoot=(6, 1, 30), ffoot=(1, 3, 40), hb=(-12, -9), hf=(15, -3), bb=(0, 3), bf=(0, 4), tun=3, wh=(4, 3)),
-        dict(SIT, tent=(-7, 30), hb=(-12, -21), hf=(13, -14), bb=(-1, 1), bf=(1, 2), hat=(1, 5), gaze=None),
-    ], False, "被撞翻：坐到地上，披肩翻过来扣在头上。放完接 stunned"
+        dict(face="wide", gaze=None, hip=(-4, 19), ch=(-8, 42), hd=(-9, 47), nfoot=(6, 1, 30), ffoot=(1, 3, 40), hb=(-12, -9), hf=(15, -3), bb=(0, 3), bf=(0, 4), tun=3, wh=(4, 3)),
+        dict(SIT, tent=(-7, 30), hb=(-12, -21), hf=(13, -14), bb=(-1, 1), bf=(1, 2), gaze=None),
+    ], False, "被撞翻：坐到地上，目镜熄灭。放完接 stunned"
     fr = []
     for i in range(6):
         w, q = math.sin(2 * math.pi * i / 6), math.sin(2 * math.pi * i / 6 - 1.1)
-        fr.append(dict(SIT, tent=(-7 + 2.0 * w, 28), hb=(-12 - 1.6 * w + .6 * q, -23), hf=(12 - 1.6 * w + .8 * q, -20), bb=(-2, 0), bf=(2, 0), hat=(near(-1.4 * q), 0), gaze=None,
+        fr.append(dict(SIT, tent=(-7 + 2.0 * w, 28), hb=(-12 - 1.6 * w + .6 * q, -23), hf=(12 - 1.6 * w + .8 * q, -20), bb=(-2, 0), bf=(2, 0), gaze=None,
                        over=(11 + 2.4 * w, 7.4 + 1.6 * q, -24, "flat")))
-    An["stunned"] = fr, True, "披肩扣在头上，手伸出来在地上乱摸，看不见人"
+    An["stunned"] = fr, True, "目镜熄灭，手伸出来在地上乱摸，看不见人"
     An["recover"] = [
-        dict({**SIT, "ch": (-6, 25), "hd": (-4.6, 30)}, face="shut", hat=(-1, 1), hb=(-12, -18), hf=(13, -13), wh=None),
+        dict({**SIT, "ch": (-6, 25), "hd": (-4.6, 30)}, face="shut", hb=(-12, -18), hf=(13, -13), wh=None),
         dict(hip=(-4, 13), ch=(0, 35), hd=(2, 40), nfoot=(4, 0, 0), ffoot=(-9, 0, -30), hb=(-13, -18), hf=(10, -19), hem=4, tun=-1),
         dict(hip=(-1, 20), ch=(1, 45), hd=(2, 50), nfoot=(3, 0, 0), ffoot=(-4, 0, 0), hb=(-10, -19.4), hf=(12.4, -18), hem=10),
-    ], False, "把披肩掀下来，爬起来。放完接 search 或 idle"
+    ], False, "重新点亮目镜，爬起来。放完接 search 或 idle"
     # ---- 给追人那边补的
     fr = []
     for i in range(8):
@@ -413,90 +392,16 @@ def xun_anims():
 # ===================================================================== 查人的、管事的
 SEAT = 11          # 折凳面离地
 DESK = 22          # 桌面离地
-BARE = ["....vv.....", ".wwwwwwww..", "wwvvwwwwwx.", "wwvvvwwwwb."]          # 摘了帽子：头发压得扁扁的，翘着一撮
-BALD = ["..edddccc..", ".edddddccc.", "wwedddddccb", "wvvddddcccb"]          # 管事的没头发，只剩一圈白的
-
-
-def tcap(c, p, ang=0.0, wide=16, crown=10.6):
-    """拿在手里的帽子：可以斜。p 是帽圈底边正中"""
-    q = rot(p, ang)
-    k = crown / 2
-    c.poly([q(-k, 3), q(k, 3), q(k, 0), q(-k, 0)], "violet", lambda X, Y: np.where(X < p[0], 3, 2))
-    c.poly([q(-k, 1), q(k, 1), q(k, -.4), q(-k, -.4)], "white", 3)
-    w = wide / 2
-    c.poly([q(-w, 5), q(w, 5), q(w, 3), q(-w, 3)], "violet", lambda X, Y: np.where((X - p[0]) * math.sin(math.radians(ang)) * -1 + (Y - p[1]) * math.cos(math.radians(ang)) > 4, 4, 1))
-
-
-CHA = dict(hip=(0, 22.5), ch=(0, 48.5), hd=(0, 54), hat=(0, 0), face="side", gaze=0, hb=(-14, -36.5), hf=(-3, -36.5), bb=(0, 0), bf=(-1.4, 0), wave=0.0, ph=0.0,
+CHA = dict(hip=(0, 22.5), ch=(0, 48.5), hd=(0, 54), face="side", gaze=0, hb=(-14, -36.5), hf=(-3, -36.5), bb=(0, 0), bf=(-1.4, 0), wave=0.0, ph=0.0,
            tun=0.0, hem=14, nfoot=(-1.4, 0, 0), ffoot=(3.0, 0, 0), fhand=(11.6, 29.6, 0, "flat"), nhand=(12, 38, 10, "fist"), al=9.6,
-           board=(11.4, 31.6, 0), bfront=True, stamp=True, pot=None, lap=None, hatoff=False, capat=None, grip=None, mouth=False, puff=None)
-
-
-def cha(**kw):
-    if "tent" in kw:
-        return xun(False, **kw)
-    p = {**CHA, **kw}
-    c = Cel()
-    hip, ch, hd = p["hip"], p["ch"], p["hd"]
-    if p["fhand"]:
-        sleeve(c, (ch[0] + 1.6, ch[1] - 5), p["fhand"], False, l=p["al"])
-
-    def plank():
-        x, h, a = p["board"]
-        d = rot((0, 0), a)(7.4, 0)
-        c.ribbon([(x - d[0], h - d[1]), (x + d[0], h + d[1])], 1.0, 1.0, "ink", 0, lambda s_, t: np.where(s_ < 0, .3, -.2))
-    if p["board"] and not p["bfront"]:
-        plank()
-    trouser(c, (hip[0] + 1.0, hip[1]), p["ffoot"], False)
-    trouser(c, (hip[0] - 1.0, hip[1]), p["nfoot"], True)
-    top = (ch[0], ch[1] - 1.4)
-    k = ((hip[0] - top[0]) * .25, 0)
-    sheet(c, edge((top[0] - 4.6, top[1]), (hip[0] - 5.6 + p["tun"], p["hem"]), k), edge((top[0] + 4.4, top[1]), (hip[0] + 5.8 + p["tun"], p["hem"]), (k[0] + .8, 0)),
-          solid("violet"), lambda u, t: 2 - np.digitize(u, (.3, .68)))
-    if p["lap"]:                                        # 坐着：衣服下摆搭在大腿上
-        c.ribbon([(hip[0] - 1, hip[1] + 1.4), p["lap"]], 4.4, 3.8, "violet", 0, lambda s_, t: np.where(s_ < -.1, .02, -.2))
-    c.ribbon([(hd[0], hd[1] - 4), (ch[0], ch[1] - 1)], 2.8, 2.8, "skin", -.12)
-    if p["hatoff"]:
-        c.rows(FACES[p["face"]], near(hd[0]) - 5, hd[1], keys(hair="ihair"), p["face"] == "back")
-        c.rows(BARE, near(hd[0]) - 5, near(hd[1]) + 3, keys(hair="ihair"), p["face"] == "back")
-    else:
-        head(c, hd, p["face"], p["hat"], False)
-    cape(c, p)
-    if p["board"] and p["bfront"]:
-        plank()
-        if p["fhand"]:
-            hand_(c, (p["fhand"][0], p["fhand"][1] - .6), p["fhand"][2], "flat", 0)
-    if p["capat"]:
-        tcap(c, p["capat"][:2], p["capat"][2])
-    if p["pot"]:                                        # 收来的罐子
-        x, h = p["pot"]
-        c.ell(x, h + 3.4, 3.6, 3.5, "rust", .08)
-        c.ribbon([(x, h + 5.6), (x, h + 8)], 1.9, 2.4, "rust", .1)
-        c.poly([(x - 2.5, h + 8.4), (x + 2.5, h + 8.4), (x + 2.5, h + 7.4), (x - 2.5, h + 7.4)], "rust", 4)
-    if p["nhand"]:
-        z = p["nhand"]
-        if p["stamp"]:                                  # 章：竖着的铜柄，底下一块平的
-            z = (z[0], z[1] + 2.6, *z[2:])
-            x, h = near(z[0] + 1.6), near(z[1])
-            for j in range(5):
-                c.cell(A.FX + x, A.FY - h + j, "brass", 3)
-                c.cell(A.FX + x + 1, A.FY - h + j, "brass", 1)
-            for i in range(-2, 4):
-                c.cell(A.FX + x + i, A.FY - h + 5, "ink", 3)
-                c.cell(A.FX + x + i, A.FY - h + 6, "ink", 1)
-        sleeve(c, (ch[0] - 1, ch[1] - 6), z, True, l=p["al"])
-    if p["mouth"]:
-        blow(c, hd)
-    if p["puff"]:
-        gust(c, p["puff"])
-    return c.down(), eye_at(hd, p["face"], p["gaze"])
+           board=(11.4, 31.6, 0), bfront=True, stamp=True, pot=None, lap=None, book_at=None, grip=None, mouth=False, puff=None)
 
 
 def cha_anims():
     An = {}
-    sw = lambda a, b=0.0: dict(hb=(-14 + a, -36.5 + b), hf=(-3 + a, -36.5 + b * .6))         # 披肩下摆往前荡 a、抬 b
+    sw = lambda a, b=0.0: dict(hb=(-14 + a, -36.5 + b), hf=(-3 + a, -36.5 + b * .6))         # 手臂参考点往前荡 a、抬 b
     dn = dict(ch=(0, 48), hd=(0, 53), fhand=(11.6, 29, 0, "flat"), board=(11.4, 31, 0), nhand=(12, 37.4, 10, "fist"))
-    An["idle"] = [dict(), dict(dn, **sw(-.5)), dict(dn, **sw(-.9))], True, "站着，一手托板一手拿章，只有披肩下摆在动", [0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 0]
+    An["idle"] = [dict(), dict(dn, **sw(-.5)), dict(dn, **sw(-.9))], True, "站着，一手托板一手拿章，双臂随身体轻晃", [0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 0]
     An["idle_back"] = [dict(face="back", hd=(-1, 54)), dict(dn, face="back", hd=(-1, 53), **sw(-.7))], True, "身子不动，头扭到背后", [0, 0, 0, 0, 0, 1, 1, 1, 1, 1]
     An["pre"] = [dict(face="front", hd=(-.4, 54))], False, "要转头了", [0, 0]
     bd = lambda h, a=0: dict(fhand=(11.6, h - 2, 0, "flat"), board=(11.4, h, a))
@@ -508,7 +413,7 @@ def cha_anims():
         dict(bd(32), nhand=(11, 42, 10, "fist"), hd=(2, 53), **sw(.4)),
     ], False, "盖章：举高、啪、再啪一下。第 0.3 秒和 0.9 秒落下", [0, 1, 1, 2, 3, 3, 0, 1, 1, 2, 3, 3, 4, 4]
     lk = dict(nfoot=(2.4, 0, 0), ffoot=(-2.6, 0, 0))
-    ds = dict(bfront=False, stamp=False, board=None, fhand=None)          # 板子和章收到披肩底下
+    ds = dict(bfront=False, stamp=False, board=None, fhand=None)          # 收起板子和章
     An["search"] = [
         dict(lk, ch=(2, 47.8), hd=(3.4, 53), **sw(-1)), dict(lk, ch=(3, 47.4), hd=(5, 52), **sw(-1.8, .5)), dict(lk, ch=(3, 47.4), hd=(5, 52), **sw(-1)),
         dict(face="front", hd=(1, 54), ch=(.6, 48.5), **sw(1)), dict(face="back", hd=(-1.6, 54), **sw(1.6)), dict(face="back", hd=(-2.6, 53), ch=(-.8, 48.2), **sw(.4)),
@@ -517,12 +422,12 @@ def cha_anims():
     An["notice"] = "search", [0, 1, 2, 2, 2], False, "觉得不对：往前探着看"
     bk = dict(face="wide", hip=(-1.6, 22.5), nfoot=(3.6, 0, 0), ffoot=(-5, 0, 0))
     An["alert"] = [
-        dict(bk, ch=(-1.4, 48), hd=(-2, 53), hat=(0, 1), nhand=(8.6, 37, 30, "fist"), stamp=False, bfront=True, fhand=(11, 31, 0, "flat"), board=(11.4, 33, 14), **sw(-1.6, 1.4)),
-        dict(bk, ch=(-2, 47.6), hd=(-3, 52), hat=(0, 4), nhand=(6.4, 39, 40, "fist"), stamp=False, fhand=(10.4, 32, 0, "flat"), board=(11, 34, 24), **sw(-4, 3)),
-        dict(bk, ch=(-2, 47.6), hd=(-3, 52), hat=(0, 2), nhand=(6.4, 38, 40, "fist"), stamp=False, fhand=(9, 31, 0, "flat"), board=(9.4, 33, 10), **sw(-3, 1.6)),
+        dict(bk, ch=(-1.4, 48), hd=(-2, 53), nhand=(8.6, 37, 30, "fist"), stamp=False, bfront=True, fhand=(11, 31, 0, "flat"), board=(11.4, 33, 14), **sw(-1.6, 1.4)),
+        dict(bk, ch=(-2, 47.6), hd=(-3, 52), nhand=(6.4, 39, 40, "fist"), stamp=False, fhand=(10.4, 32, 0, "flat"), board=(11, 34, 24), **sw(-4, 3)),
+        dict(bk, ch=(-2, 47.6), hd=(-3, 52), nhand=(6.4, 38, 40, "fist"), stamp=False, fhand=(9, 31, 0, "flat"), board=(9.4, 33, 10), **sw(-3, 1.6)),
         dict({**bk, **ds}, ch=(1.4, 46.6), hd=(1.6, 52), hip=(-1.6, 21), nhand=(8, 32, 40, "fist"), **sw(1)),
         dict(ds, ch=(4.4, 45.6), hd=(6.4, 51), hip=(-1.6, 20.6), nfoot=(4.6, 0, 0), ffoot=(-6.6, 0, -14), nhand=(12, 32, 40, "fist"), **sw(-4, 1)),
-    ], False, "愣一下，板子往披肩底下一塞。放完接 run"
+    ], False, "愣一下，收起板子。放完接 run"
     fr = []
     for i in range(6):
         q = i / 6
@@ -541,7 +446,7 @@ def cha_anims():
         fr.append(dict(ds, hip=(-3, 19.4 + up), ch=(7.6, 42.6 + up), hd=(11.4, 46.6 + up), nfoot=step(q, 11.2, 6, .26, 6, 1, 6, -46, 16), ffoot=step(q + .5, 11.2, 6, .26, 6, 1, 6, -46, 16),
                        hb=(-39 + .8 * w, -7 - 2.4 * w), hf=(-34 + w, -21 + 1.4 * w), bb=(1, 2.8), bf=(3, -2), wave=3.4, ph=q * 2, tun=-6 + w, hem=14 + up,
                        nhand=(4 - 10 * c_, 26 + up + 2 * abs(w), 40, "fist"), fhand=(10 + 9 * c_, 28 + up, 40, "fist")))
-    An["run"] = fr, True, "每帧往前 11.2 像素（112 像素 / 秒）。长披肩在背后拉成一条"
+    An["run"] = fr, True, "每帧往前 11.2 像素（112 像素 / 秒）"
     fr, cr = [], []
     two = lambda x, h: dict(nhand=(x, h, 10, "fist"), fhand=(x + 2.4, h - 2.4, 0, "fist"), grip=(x + 3, h))
     for i in range(8):
@@ -555,7 +460,7 @@ def cha_anims():
     fr_walk = fr
     An["walk"] = fr, True, "每帧往前 2.6 像素：走回自己的位置"
     An["turn"] = [dict(face="front", hd=(-.4, 54)), dict(face="back", hd=(-1, 54), **sw(1)), dict(mirror=True, **sw(-4.6, 2)), dict(mirror=True, **sw(2.4, .4)), dict(mirror=True, **sw(-.8))], False, \
-        "头先转、身子再转、披肩最后甩过来。后三帧已经朝左：放完再翻面", [0, 0, 1, 2, 3, 4]
+        "头先转、身子再转、手臂跟过来。后三帧已经朝左：放完再翻面", [0, 0, 1, 2, 3, 4]
     B = dict(ds, nfoot=(3, 0, 0), ffoot=(-3.4, 0, 0))
     dt = lambda x, h: {**ds, **two(x, h)}
     An["grab"] = [
@@ -592,37 +497,37 @@ def cha_anims():
         pk(18.4, 25, ch=(2, 37.4), hd=(4, 42), hb=(-14, -28.6)),
         z(ch=(2.6, 37), hd=(5, 42), pot=(22, 22), nhand=(14.6, 25, 0, "flat"), fhand=(16, 24, 0, "flat"), hb=(-13.6, -28.4)),
     ], False, "坐在桌前翻东西：拿过一个罐子，抱在胸前往里看，放回去。桌面离地 22，罐子画在图里", [5, 0, 1, 2, 2, 3, 3, 3, 2, 4, 0, 5]
-    H = dict(hatoff=True, capat=(9.4, 17.4, 0), nhand=(1.6, 19, 0, "fist"), fhand=(10, 19.4, -10, "flat"))
+    H = dict(book_at=(9.4, 17.4, 0), nhand=(1.6, 19, 0, "fist"), fhand=(10, 19.4, -10, "flat"))
     An["doze"] = [
-        z(nhand=(6, 34, 50, "fist"), hd=(0, 42), ch=(-1.2, 38)), z(hatoff=True, capat=(12, 39, -20), nhand=(8.6, 38.6, 30, "fist"), fhand=(9.4, 18, -10, "flat")),
-        z(hatoff=True, capat=(12, 30, -14), nhand=(8.6, 31, 0, "fist"), fhand=(9.4, 18, -10, "flat"), hd=(0, 43)), z(**H, hd=(.4, 43), ch=(-1, 38)),
-    ], False, "摘下帽子搁在腿上，要睡了。放完接 sleep", [0, 0, 1, 2, 3, 3]
+        z(nhand=(6, 34, 50, "fist"), hd=(0, 42), ch=(-1.2, 38)), z(book_at=(12, 39, -20), nhand=(8.6, 38.6, 30, "fist"), fhand=(9.4, 18, -10, "flat")),
+        z(book_at=(12, 30, -14), nhand=(8.6, 31, 0, "fist"), fhand=(9.4, 18, -10, "flat"), hd=(0, 43)), z(**H, hd=(.4, 43), ch=(-1, 38)),
+    ], False, "把簿子搁在腿上，要睡了。放完接 sleep", [0, 0, 1, 2, 3, 3]
     sl = lambda x, h: z(**H, face="shut", gaze=None, ch=(-1 + x * .4, 37.4 + h), hd=(1.4 + x, 41 + h))
-    An["sleep"] = [sl(0, .6), sl(.6, 0), sl(1.4, -1), sl(2.0, -2), sl(1.0, -.4)], True, "摘了帽子午睡，头一点一点往下掉，看不见人", [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4]
+    An["sleep"] = [sl(0, .6), sl(.6, 0), sl(1.4, -1), sl(2.0, -2), sl(1.0, -.4)], True, "闭眼午睡，头一点一点往下掉，看不见人", [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4]
     An["stir"] = [z(**H, face="shut", gaze=None, ch=(-1, 38), hd=(.4, 42)), z(**H, ch=(-1.4, 38.4), hd=(-.4, 43)), z(**H, ch=(-1.4, 38.4), hd=(-.4, 43), face="shut", gaze=None)], False, \
         "要醒了：先抬头，最后三帧睁眼", [0, 0, 0, 2, 2, 1, 1, 1]
     An["sleep_watch"] = [z(**H, ch=(-1.4, 38.4), hd=(-.4, 44)), z(**H, ch=(0, 38), hd=(2, 43)), z(**H, face="back", hd=(-2, 43)), z(**H, face="shut", gaze=None, hd=(.4, 42), ch=(-1, 38))], False, \
         "半睡半醒地看两眼，又睡过去。睁眼那几帧才看得见人", [0, 1, 1, 1, 1, 2, 2, 2, 2, 0, 0, 3, 3]
     An["wake"] = [
         z(**H, face="wide", ch=(-2.4, 39.4), hd=(-3, 45)),
-        dict(ds, board=None, hatoff=True, face="wide", hip=(-2, 19), ch=(-1, 44), hd=(-1, 49), nfoot=(5, 0, 0), ffoot=(-4, 0, 0), capat=(11, 37, -20), nhand=(7.6, 36.6, 20, "fist"), hb=(-15, -31), hf=(-4, -32)),
-        dict(ds, board=None, hatoff=True, face="wide", hip=(-1, 21), ch=(0, 45.6), hd=(0, 49.6), nfoot=(4, 0, 0), ffoot=(-4, 0, 0), capat=(1.6, 55, 8), nhand=(7.0, 51, 90, "fist"), fhand=(8.4, 50, 90, "fist"), hb=(-16, -34), hf=(-4, -35)),
+        dict(ds, board=None, face="wide", hip=(-2, 19), ch=(-1, 44), hd=(-1, 49), nfoot=(5, 0, 0), ffoot=(-4, 0, 0), book_at=(11, 37, -20), nhand=(7.6, 36.6, 20, "fist"), hb=(-15, -31), hf=(-4, -32)),
+        dict(ds, board=None, face="wide", hip=(-1, 21), ch=(0, 45.6), hd=(0, 49.6), nfoot=(4, 0, 0), ffoot=(-4, 0, 0), book_at=(1.6, 55, 8), nhand=(7.0, 51, 90, "fist"), fhand=(8.4, 50, 90, "fist"), hb=(-16, -34), hf=(-4, -35)),
         dict(ds, board=None, hip=(-1.6, 21), ch=(2, 46), hd=(3, 51), nfoot=(4.6, 0, 0), ffoot=(-6, 0, -10), nhand=(8, 32, 20, "fist"), **sw(1.6)),
-    ], False, "惊醒：跳起来，一边扣帽子一边站直。放完接 run", [0, 0, 1, 2, 3, 3]
+    ], False, "惊醒：跳起来，举起簿子站直。放完接 run", [0, 0, 1, 2, 3, 3]
     An["sit_down"] = [dict(ds, board=None, hip=(-1, 19), ch=(1, 44), hd=(2, 49), nfoot=(4, 0, 0), ffoot=(7, 0, 0), nhand=(8, 27, 0, "flat"), hb=(-14, -33), hf=(-4, -34)), z(hip=(-3, 12.4), ch=(-1, 37.4), hd=(.4, 42), hb=(-14, -28.6))], False, \
         "坐回去。放完接 sit", [0, 0, 1, 1]
     SITB = dict(hip=(-6, 5.5), ch=(-6, 22), hd=(-6, 20), nfoot=(10.5, 0, 66), ffoot=(7, 0, 72), tun=5, hem=2.5, gaze=None)
     fr = []
     for i in range(6):
         w, q = math.sin(2 * math.pi * i / 6), math.sin(2 * math.pi * i / 6 - 1.1)
-        fr.append(dict(SITB, tent=(-7 + 2.0 * w, 28), hb=(-15 - 1.6 * w + .6 * q, -27.4), hf=(8 - 1.6 * w + .8 * q, -23), bb=(-2, 0), bf=(4, 0), hat=(near(-1.4 * q), 0), over=(11 + 2.4 * w, 7.4 + 1.6 * q, -24, "flat")))
+        fr.append(dict(SITB, tent=(-7 + 2.0 * w, 28), hb=(-15 - 1.6 * w + .6 * q, -27.4), hf=(8 - 1.6 * w + .8 * q, -23), bb=(-2, 0), bf=(4, 0), over=(11 + 2.4 * w, 7.4 + 1.6 * q, -24, "flat")))
     An["knocked"] = [
-        dict(ds, face="wide", gaze=None, hip=(-4, 19), ch=(-8, 42), hd=(-9, 47), hat=(2, 4), nfoot=(6, 1, 30), ffoot=(1, 3, 40), hb=(-22, -20), hf=(-12, -30), bb=(0, 3), tun=3, nhand=(1, 31, 0, "fist")),
-        dict(SITB, tent=(-7, 30), hb=(-17, -25), hf=(9, -15), bb=(-1, 1), bf=(3, 2), hat=(1, 5)),
-    ], False, "被撞翻：坐到地上，长披肩扣在头上。放完接 stunned"
-    An["stunned"] = fr, True, "被撞翻以后：长披肩扣在头上乱摸，看不见人"
+        dict(ds, face="wide", gaze=None, hip=(-4, 19), ch=(-8, 42), hd=(-9, 47), nfoot=(6, 1, 30), ffoot=(1, 3, 40), hb=(-22, -20), hf=(-12, -30), bb=(0, 3), tun=3, nhand=(1, 31, 0, "fist")),
+        dict(SITB, tent=(-7, 30), hb=(-17, -25), hf=(9, -15), bb=(-1, 1), bf=(3, 2)),
+    ], False, "被撞翻：坐到地上，目镜熄灭。放完接 stunned"
+    An["stunned"] = fr, True, "被撞翻以后：目镜熄灭，伸手乱摸，看不见人"
     An["recover"] = [
-        dict(ds, board=None, hip=(-6, 6), ch=(-6, 26), hd=(-4.6, 31), face="shut", gaze=None, hat=(-1, 1), nfoot=(10.5, 0, 66), ffoot=(7, 0, 72), lap=(3, 6), hem=3, hb=(-12, -25), hf=(-3, -25), nhand=(2, 14, 0, "flat"), fhand=None),
+        dict(ds, board=None, hip=(-6, 6), ch=(-6, 26), hd=(-4.6, 31), face="shut", gaze=None, nfoot=(10.5, 0, 66), ffoot=(7, 0, 72), lap=(3, 6), hem=3, hb=(-12, -25), hf=(-3, -25), nhand=(2, 14, 0, "flat"), fhand=None),
         dict(ds, board=None, hip=(-4, 13), ch=(0, 36), hd=(2, 41), nfoot=(4, 0, 0), ffoot=(-9, 0, -30), hem=5, nhand=(6, 18, -20, "flat"), hb=(-15, -31), hf=(-5, -31)),
         dict(ds, hip=(-1, 20), ch=(1, 45.4), hd=(2, 50), nfoot=(3, 0, 0), ffoot=(-4, 0, 0), nhand=(4, 27, -60, "fist"), hem=12, **sw(1, 1)),
     ], False, "爬起来。放完接 search 或 idle"
@@ -647,59 +552,25 @@ def cha_anims():
     return An
 
 
-GUAN = dict(ch=(0, 42.5), hd=(0, 47.6), hb=(-20, -42.5), hf=(18, -42.5), bb=(0, 0), bf=(0, 0), wave=0.0, ph=0.0, face="side", gaze=0, hat=0, capat=None, arm_=None, arm2=None, coins=0, lift=0, grip=None)
-
-
-def guan(**kw):
-    """管事的：坐着，一整座紫色的尖塔，看不见手脚。帽子比别人的大一圈"""
-    p = {**GUAN, **kw}
-    c = Cel()
-    ch, hd = p["ch"], p["hd"]
-    c.ribbon([(hd[0], hd[1] - 4), (ch[0], ch[1] - 1)], 2.8, 2.8, "skin", -.12)
-    k = keys(hair="fleece")
-    x = near(hd[0]) - 5
-    c.rows(FACES[p["face"]], x, hd[1], k)
-    if p["hat"] is None:
-        c.rows(BALD, x, near(hd[1]) + 3, k)
-    else:
-        a, h = near(hd[0]), near(hd[1]) + 2 + p["hat"]
-        face3 = lambda X, Y: np.array((3, 2, 1))[np.digitize((X - a + 5) / 10.6, (.24, .66))]
-        c.poly([(a - 5, h + 3), (a + 5.6, h + 3), (a + 5.6, h - 1), (a - 5, h - 1)], "violet", face3)
-        c.poly([(a - 5, h), (a + 5.6, h), (a + 5.6, h - 1), (a - 5, h - 1)], "white", lambda X, Y: face3(X, Y) + 1)
-        c.poly([(a - 10, h + 5), (a + 12, h + 5), (a + 12, h + 3), (a - 10, h + 3)], "violet", lambda X, Y: np.where(Y > h + 4, 4, 1))
-    cx, h0 = ch
-    B, F = (cx + p["hb"][0], h0 + p["hb"][1]), (cx + p["hf"][0], h0 + p["hf"][1])
-    bk, ff = edge((cx - 4.4, h0), B, p["bb"], p["wave"], p["ph"]), edge((cx + 4.4, h0), F, p["bf"], p["wave"], p["ph"])
-    sheet(c, bk, ff, lambda u, t: np.where(t > .932, MID["white"], MID["violet"]),
-          lambda u, t: np.where(t > .932, np.where(u < .5, 4, 3), np.where((u > .80) & (u < .845) & (t > .04), 0, 4 - np.digitize(u, (.36, .64, .845)) * 1.0)))
-    if p["capat"]:
-        tcap(c, p["capat"][:2], p["capat"][2], 22, 10.6)
-    if p["arm2"]:                                       # 手从前襟那道缝里伸出来
-        sleeve(c, (cx + 6.4, h0 - 9), p["arm2"], False, -1, 9.0, 2.4)
-    for i in range(p["coins"]):                         # 摊在手心里的一摞钱
-        for k_ in range(4):
-            c.cell(A.FX + near(p["arm2"][0]) + 1 + k_, A.FY - near(p["arm2"][1]) - 2 - i, "brass", 4 - i % 2 - (k_ == 3))
-    if p["arm_"]:
-        sleeve(c, (cx + 5, h0 - 8), p["arm_"], True, -1, 9.0, 2.4)
-    return c.down(), eye_at(hd, p["face"], p["gaze"])
+GUAN = dict(ch=(0, 42.5), hd=(0, 47.6), hb=(-20, -42.5), hf=(18, -42.5), bb=(0, 0), bf=(0, 0), wave=0.0, ph=0.0, face="side", gaze=0, book_at=None, arm_=None, arm2=None, coins=0, lift=0, grip=None)
 
 
 def guan_anims():
     An = {}
     An["idle"] = [dict(), dict(ch=(0, 42), hd=(0, 46.6), hb=(-20.4, -42), hf=(18.4, -42)), dict(ch=(0, 42), hd=(0, 46.6), hb=(-20.4, -42), hf=(18.4, -42), face="shut")], True, "坐着，像一座塔，半天眨一下眼", \
         [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 1, 1]
-    f = lambda a, **k: dict(hat=None, face="shut", gaze=None, arm_=(13.6, 35 + a * .05, 40 + a * .5, "fist"), capat=(17.6, 37 + a * .08, 78 + a * .8), **k)
+    f = lambda a, **k: dict(face="shut", gaze=None, arm_=(13.6, 35 + a * .05, 40 + a * .5, "fist"), book_at=(17.6, 37 + a * .08, 78 + a * .8), **k)
     An["fan"] = [
         dict(arm_=(13, 30, 40, "fist"), hf=(18.6, -42.5)),
         dict(arm_=(11, 36, 60, "fist"), hd=(1, 46)),
-        dict(hat=None, face="wide", arm_=(11.4, 41.4, 60, "fist"), capat=(14.6, 44, 20)),
+        dict(face="wide", arm_=(11.4, 41.4, 60, "fist"), book_at=(14.6, 44, 20)),
         f(-26, hb=(-20, -42.5)),
         f(4, hb=(-20.8, -42.2), hd=(-1, 47.6)),
         f(30, hb=(-21.4, -42), hd=(-1, 47.6)),
-        dict(arm_=(11, 36, 60, "fist"), hat=1),
-    ], False, "热得受不了：伸手摘下大帽子，给自己扇风，再端端正正戴回去", [0, 1, 2, 2, 3, 4, 5, 4, 3, 4, 5, 4, 3, 4, 5, 4, 2, 6, 6, 0]
+        dict(arm_=(11, 36, 60, "fist")),
+    ], False, "热得受不了：举起簿子给自己扇风，再收好", [0, 1, 2, 2, 3, 4, 5, 4, 3, 4, 5, 4, 3, 4, 5, 4, 2, 6, 6, 0]
     An["watch"] = [dict(ch=(.6, 42), hd=(2, 46.6)), dict(face="front", hd=(0, 47.6))], True, "看着门口", [0] * 12 + [1, 1]
-    An["notice"] = [dict(face="wide", hd=(1, 47.6)), dict(face="wide", ch=(1, 42.6), hd=(3, 47), hat=1)], False, "瞪大眼，但不站起来", [1, 1, 0, 0, 0]
+    An["notice"] = [dict(face="wide", hd=(1, 47.6)), dict(face="wide", ch=(1, 42.6), hd=(3, 47))], False, "瞪大眼，但不站起来", [1, 1, 0, 0, 0]
     An["sit"] = "idle", [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 1, 1], True, "同 idle"
     # 低头数钱：一只手摊着，一只手一枚一枚往上放
     b = lambda n, h, **k: dict(ch=(.6, 41.6), hd=(3, 45), face="shut", gaze=None, hb=(-20.6, -41.6), hf=(17.4, -41.6), arm2=(16, 26, 0, "flat"), coins=n, arm_=(13, h, 0, "fist"), **k)
@@ -750,7 +621,6 @@ def flag_anims():
 
 
 ANIMS = {"flag": flag_anims, "xun_nan": xun_anims, "xun_nv": xun_anims, "cha": cha_anims, "guan": guan_anims}
-WHO = {"xun_nan": lambda **k: xun(False, **k), "xun_nv": lambda **k: xun(True, **k), "cha": cha, "guan": guan, "flag": flag}
 INFO = {"xun_nan": dict(note="巡逻的警察（男），和 empire_xun_nv 同一套拍子", walk=26, run=112),
         "xun_nv": dict(note="巡逻的警察（女），和 empire_xun_nan 同一套拍子", walk=26, run=112),
         "cha": dict(note="查人的警察：站着或坐着守一个口子，会追。折凳 stool.png、桌子 desk.png 是单独的图", walk=26, run=112, seat=SEAT, desk=DESK),
@@ -770,7 +640,7 @@ def render(job):
     kw = dict(kw)
     canvas(name)
     mir = kw.pop("mirror", False)
-    a, eye = WHO[name](**kw)
+    a, eye = flag(**kw) if name == "flag" else armored(name, kw)
     grip = kw.get("grip")
     g = [A.FX + near(grip[0]), A.FY - near(grip[1])] if grip else None
     a[A.FY + 1:] = 0
@@ -822,6 +692,10 @@ def build(name, pool):
         tail["grip"] = tail["hand"] = [g for _, _, g in out]
     tail["tops"] = [int(np.argmax(a[..., 3].any(1))) for a, _, _ in out]
     (d / f"{full}.json").write_text(txt + ',\n "anims": {\n' + lines + "\n }" + "".join(f',\n "{k}": {json.dumps(v)}' for k, v in tail.items()) + "\n}\n", encoding="utf-8")
+    if name != "flag":
+        sys.path.insert(0, str(A.ROOT / "planets/tools"))
+        from pack_sheets import pack
+        pack(full, A.ROOT / "planets/art/patrol" / full)
     pics = [(a, e) for a, e, _ in out]
     for k, v in table.items():
         A.gif([out[i][0] for i in v["frames"]], d / "_preview" / f"{k}.gif", v["loop"], 100)
@@ -833,9 +707,9 @@ def pair(path, k=4):
     """一男一女并排走一圈，看整不整齐"""
     fr = []
     for i in range(8):
-        o = Image.new("RGBA", (120, 72), (222, 200, 184, 255))
-        o.paste((150, 95, 100, 255), (0, 68, 120, 72))
-        for n, x in (("xun_nv", 34), ("xun_nan", 68)):
+        o = Image.new("RGBA", (164, 72), (222, 200, 184, 255))
+        o.paste((150, 95, 100, 255), (0, 68, 164, 72))
+        for n, x in (("xun_nv", 34), ("xun_nan", 110)):
             f = A.OUT / f"empire_{n}" / f"empire_{n}.png"
             j = json.loads(f.with_suffix(".json").read_text(encoding="utf-8"))
             q = j["anims"]["walk"]["frames"][i]
@@ -874,8 +748,8 @@ def props():
 
 def group(path, k=5):
     """全家合影：旗、巡逻的一男一女、站着查人的、坐在桌前的、午睡的、管事的"""
-    o = Image.new("RGBA", (400, 100), (222, 200, 184, 255))
-    o.paste((150, 95, 100, 255), (0, 94, 400, 100))
+    o = Image.new("RGBA", (620, 100), (222, 200, 184, 255))
+    o.paste((150, 95, 100, 255), (0, 94, 620, 100))
 
     def put(n, x, anim, i=0, props_=()):
         d = A.OUT / f"empire_{n}"
@@ -887,8 +761,8 @@ def group(path, k=5):
         im = Image.open(d / f"empire_{n}.png").convert("RGBA").crop((q % 10 * w, q // 10 * h, q % 10 * w + w, q // 10 * h + h))
         b = im.getbbox()
         o.alpha_composite(im.crop(b), (x - ax + b[0], 93 - ay + b[1]))
-    for a in (("flag", 12, "wave", 1), ("xun_nv", 66, "walk", 0), ("xun_nan", 100, "walk", 0), ("cha", 148, "idle"), ("cha", 200, "rummage", 4, ("stool", "desk")),
-              ("cha", 272, "sleep", 4, ("stool",)), ("guan", 316, "idle"), ("guan", 366, "fan", 6)):
+    for a in (("flag", 12, "wave", 1), ("xun_nv", 89, "walk", 0), ("xun_nan", 166, "walk", 0), ("cha", 244, "idle"), ("cha", 325, "rummage", 4, ("stool", "desk")),
+              ("cha", 407, "sleep", 4, ("stool",)), ("guan", 483, "idle"), ("guan", 560, "fan", 6)):
         put(*a)
     o.resize((o.width * k, o.height * k), 0).convert("RGB").save(path)
 
@@ -900,10 +774,10 @@ def closeup(path, k=6):
         j = json.loads((A.OUT / f"empire_{n}" / f"empire_{n}.json").read_text(encoding="utf-8"))
         im = Image.open(A.OUT / f"empire_{n}" / f"empire_{n}.png").convert("RGBA")
         q = [f for a, m in (("grab", 5), ("hold", 1), ("carry", 4), ("putdown", 2)) if a in j["anims"] for f in list(dict.fromkeys(j["anims"][a]["frames"]))[:m]]
-        o = Image.new("RGBA", (12 * 56, 70), (222, 200, 184, 255))
+        o = Image.new("RGBA", (12 * 80, 70), (222, 200, 184, 255))
         o.paste((150, 95, 100, 255), (0, 66, o.width, 70))
         for i, f in enumerate(q):
-            o.alpha_composite(im.crop((f % 10 * 80 + 12, f // 10 * 68, f % 10 * 80 + 68, f // 10 * 68 + 68)), (i * 56, 2))
+            o.alpha_composite(im.crop((f % 10 * 80, f // 10 * 68, f % 10 * 80 + 80, f // 10 * 68 + 68)), (i * 80, 2))
         rows.append(o)
     w = Image.new("RGB", (rows[0].width * k, 70 * k * len(rows)))
     for i, o in enumerate(rows):
@@ -912,7 +786,7 @@ def closeup(path, k=6):
 
 
 def check_arms():
-    """把所有动作的每条胳膊量一遍：伸得直（八成五以上）又往上抬的、手高过下巴的（吹哨、手里拿着帽子的除外），都列出来"""
+    """把所有动作的每条胳膊量一遍：伸得直（八成五以上）又往上抬的、手高过下巴的（吹哨、手里拿着簿子的除外），都列出来"""
     bad = 0
     for n in ("xun_nan", "xun_nv", "cha", "guan"):
         for k, v in ANIMS[n]().items():
@@ -922,7 +796,7 @@ def check_arms():
                 hd = {"xun_nan": XUN, "xun_nv": XUN, "cha": CHA, "guan": GUAN}[n]["hd"] if "hd" not in kw else kw["hd"]
                 for sh, z, q in ARMS:
                     rise = math.degrees(math.atan2(z[1] - sh[1], abs(z[0] - sh[0]) + 1e-6))
-                    if (q > .85 and rise > -5) or (z[1] > hd[1] - 5 and not kw.get("mouth") and not kw.get("capat")):
+                    if (q > .85 and rise > -5) or (z[1] > hd[1] - 5 and not kw.get("mouth") and not kw.get("book_at")):
                         bad += 1
                         print(f"  {n} {k} 第 {i} 张：伸直 {q:.0%}，抬 {rise:.0f} 度，手离地 {z[1]:.0f}，下巴 {hd[1] - 5:.0f}")
     print("胳膊检查：", "都弯着，没有斜举的" if not bad else f"{bad} 处要看")

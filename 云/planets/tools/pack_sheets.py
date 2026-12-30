@@ -84,26 +84,28 @@ def extra_anims(a, eyes, look):
         a["alert_up"] = {"frames": [f("alert")[-1]], "loop": True}
 
 
-pack("octo", ROOT / "art/octo")
-world = json.loads((ROOT / "data/world.json").read_text())
-folk = {p["who"] for planet in world["planets"].values() for p in planet.get("patrols", []) + planet.get("residents", [])}
-folk |= {j.parent.name for j in SRC.glob("sand_*/sand_*.json") if j.stem == j.parent.name}
-folk |= {j.parent.name for j in SRC.glob("empire_*/empire_*.json") if j.stem == j.parent.name and json.loads(j.read_text()).get("anims", {}).keys() & {"notice", "wave"}}
-for who in sorted(folk):
-    if not (SRC / who / f"{who}.json").exists() and (ROOT / "art/patrol" / who / f"{who}.json").exists():
-        print(f"{who}: " + ("谷底留着用的旧样子（陶瓦镇已经换成外星居民），只存在新工程里" if who.endswith("_old") else "还没有正式图，先用 tools/taowa_build.py 出的色块"))
-        continue
-    pack(who, ROOT / "art/patrol" / who)
-    if (SRC / who / "props.json").exists():                             # 他坐的凳子、桌子，单独的图
-        for f in ["props.json", *(k + ".png" for k in json.loads((SRC / who / "props.json").read_text()) if k[0] != "_")]:
-            (ROOT / "art/patrol" / who / f).write_bytes((SRC / who / f).read_bytes())
+# 角色出图工具可以只调用 pack() 同步自己的图集。
+if __name__ == "__main__":
+    pack("octo", ROOT / "art/octo")
+    world = json.loads((ROOT / "data/world.json").read_text())
+    folk = {p["who"] for planet in world["planets"].values() for p in planet.get("patrols", []) + planet.get("residents", [])}
+    folk |= {j.parent.name for j in SRC.glob("sand_*/sand_*.json") if j.stem == j.parent.name}
+    folk |= {j.parent.name for j in SRC.glob("empire_*/empire_*.json") if j.stem == j.parent.name and json.loads(j.read_text()).get("anims", {}).keys() & {"notice", "wave"}}
+    for who in sorted(folk):
+        if not (SRC / who / f"{who}.json").exists() and (ROOT / "art/patrol" / who / f"{who}.json").exists():
+            print(f"{who}: " + ("谷底留着用的旧样子（陶瓦镇已经换成外星居民），只存在新工程里" if who.endswith("_old") else "还没有正式图，先用 tools/taowa_build.py 出的色块"))
+            continue
+        pack(who, ROOT / "art/patrol" / who)
+        if (SRC / who / "props.json").exists():                             # 他坐的凳子、桌子，单独的图
+            for f in ["props.json", *(k + ".png" for k in json.loads((SRC / who / "props.json").read_text()) if k[0] != "_")]:
+                (ROOT / "art/patrol" / who / f).write_bytes((SRC / who / f).read_bytes())
 
-ART = ROOT.parent / "art"
-want = [p for p in sorted((ART / "items").glob("*.png"))]
-want += [ART / "steal" / f"item_{p.stem}.png" for p in want]
-want += sorted((ART / "steal").glob("*/portrait_*.png"))
-for p in want:
-    to = ROOT / "art" / p.relative_to(ART)
-    to.parent.mkdir(parents=True, exist_ok=True)
-    to.write_bytes(p.read_bytes())
-print(f"偷东西用的图：{len(want)} 张")
+    ART = ROOT.parent / "art"
+    want = [p for p in sorted((ART / "items").glob("*.png"))]
+    want += [ART / "steal" / f"item_{p.stem}.png" for p in want]
+    want += sorted((ART / "steal").glob("*/portrait_*.png"))
+    for p in want:
+        to = ROOT / "art" / p.relative_to(ART)
+        to.parent.mkdir(parents=True, exist_ok=True)
+        to.write_bytes(p.read_bytes())
+    print(f"偷东西用的图：{len(want)} 张")

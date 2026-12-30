@@ -608,6 +608,9 @@ func _seeing(dt: float) -> Vector2:
 
 ## 警察上场：认自己的组
 func join(o: Node2D, spec: Dictionary) -> void:
+	if not _guard_air:
+		_guard_air = preload("res://planets/scripts/guard_air.gd").new()
+		add_child(_guard_air)
 	var g := str(spec.group)
 	if not beats.has(g):
 		var r: Dictionary = o.rule
@@ -686,8 +689,11 @@ func _physics_process(dt: float) -> void:
 	elif is_instance_valid(drinker) and drinker.near_mud(): drinker.take_mud()
 	elif is_instance_valid(flood) and is_instance_valid(flood.box) and flood.box.near_box(): flood.box.take()
 
+var _guard_air: Node2D
+
 func _process(dt: float) -> void:
 	if talk: talk.tick(dt)
+	if _guard_air: _guard_air.step(dt, main.player, police())
 
 ## 正演着、前景不许挡的几块（世界坐标）。stream.gd 的 _faces() 来问
 func keep_clear() -> Array[Rect2]:
@@ -783,6 +789,7 @@ func _over(sec: float, step: Callable) -> void:
 	while t < sec:
 		await get_tree().physics_frame
 		if run != _run: return
+		if get_tree().paused: continue
 		t += get_physics_process_delta_time()
 		step.call(minf(t / sec, 1.0))
 
@@ -1224,6 +1231,7 @@ func open_stall(s: Dictionary) -> void:
 		if absf(left) < 4.0 and absf(p.velocity.x) < 1.0: break
 		p.lead = int(signf(left)) if absf(left) > brake + 2.0 else 0
 		await get_tree().physics_frame
+		while get_tree().paused: await get_tree().physics_frame
 		if carrying: return _leave_stall()
 	p.lead = 0
 	p.facing = 1 if s.at > s.stand else -1

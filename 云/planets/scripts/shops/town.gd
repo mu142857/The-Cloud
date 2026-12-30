@@ -2,13 +2,15 @@ extends Node2D
 ## 槐树下的柜台。F 与 E 分开，老任务、偷窃和进屋都保留。
 const LEDGER := preload("res://planets/scripts/shops/ledger.gd")
 const PIXEL := preload("res://planets/scripts/steal_text.gd")
+const ENDGAME := preload("res://planets/scripts/shops/endgame.gd")
+# 豆子的代号还叫 catch（原来是接陶片），旧档里聊过天的记录用的是这个名字。
 const OWNERS := {"缸婆":"gangpo","满姨":"manyi","蒸姨":"zhengyi","豆子":"catch","驼叔":"bet","焦叔":"kit","折跃商人":"gate"}
-const TITLES := {"gangpo":"缸婆 · 百缸铺","manyi":"满姨 · 拉坯铺","zhengyi":"蒸姨 · 面馆","catch":"豆子 · 接陶片","bet":"驼叔 · 猜正反","kit":"焦叔 · 窑边杂货","gate":"折跃商人 · 陶瓦镇加盟店"}
+const TITLES := {"gangpo":"缸婆 · 百缸铺","manyi":"满姨 · 拉坯铺","zhengyi":"蒸姨 · 面馆","catch":"豆子 · 残局","bet":"驼叔 · 猜正反","kit":"焦叔 · 窑边杂货","gate":"折跃商人 · 陶瓦镇加盟店"}
 const GREET := {
 	"gangpo":"满姨说她的罐子轻。可不，少了一半的泥！",
 	"manyi":"缸婆家的罐子倒是结实。你背得动吗？",
 	"zhengyi":"坐下吃还是带走？带走可别端着跑。",
-	"catch":"接住了算你的！没接住，我再抛一回。",
+	"catch":"会下棋吗？解开一局，我给一局的钱。",
 	"bet":"花纹算正面。猜中净赚五十，猜错赔五十。",
 	"kit":"窑边捡来的边角料，缝缝补补挺好用。",
 	"gate":"欢迎光临！您是来办卡的吧？"}
@@ -16,7 +18,7 @@ const AGAIN := {
 	"gangpo":"又来啦？门口那排带字的罐子别碰。",
 	"manyi":"今天小点声。对面刚睡着。",
 	"zhengyi":"老样子？我猜的。你们八只手的都爱点八样。",
-	"catch":"嘘。我娘在数罐子，咱们轻点玩。",
+	"catch":"嘘。我娘在数罐子，落子轻点。",
 	"bet":"这回你挑陶片。我挑朝上的那面。",
 	"kit":"你摸摸口袋，少了什么？我这儿都有。",
 	"gate":"您总算来了。总部又寄来一张缴费单。"}
@@ -44,7 +46,7 @@ const POSTCARD := [
 	"他当上市长了。"]
 const PRICES := [15999,3500,3300,3200]
 const BARGAIN := ["统一售价，谢绝还价。","三千？您能坐到我死！三千五。","三千三！就当我今天没开张。","三千二！因为马上到月底了……"]
-const ERR := {"poor":"钱不够。豆子接陶片的游戏不收钱。","empty":"卖完啦。明早再来。","broke":"今天能收的都收了，明天再来吧。","owned":"这件已经装上了。","no_goods":"只收普通陶器，礼物和赃物不收。"}
+const ERR := {"poor":"钱不够。","empty":"卖完啦。明早再来。","broke":"今天能收的都收了，明天再来吧。","owned":"这件你已经有了。","no_goods":"只收普通陶器，礼物和赃物不收。"}
 # 柜台沿用各家室内的主色。底板、收纳层、亮边分别控制，物品仍按原像素绘制。
 const LIGHT := Color("ffefd8")
 const GOLD := Color("ffd078")
@@ -74,7 +76,6 @@ var seam: Color
 var muted: Color
 var highlight: Color
 const SERVICE_ROOM := {
-	"catch":preload("res://planets/art/newlook/areas/sand_huaishu/houses/shu/室内.png"),
 	"bet":preload("res://planets/art/newlook/areas/sand_huaishu/houses/tuo/室内.png"),
 	"gate":preload("res://planets/art/steal/新/portrait_bg.png")
 }
@@ -90,10 +91,10 @@ var selling := false
 var note := ""
 var page := -1
 var lines: Array = []
-var playing := false
-var phase := 0.0
+var game: ENDGAME                       # 正在下的那一局，没下就是空的
 var confirm := false
 var icons := {}
+var pieces: Texture2D
 var font := PIXEL.font()
 
 # Jam 版的说话顺序。话框只管说话，选项另起一列。
@@ -101,7 +102,7 @@ const CHAT := {
 	"gangpo":["主角　满姨说你的罐子太重。","我家老头走的时候，带走了两床被子。","罐子一个都没带。","主角　背不动？","嗯。我特意烧的。"],
 	"manyi":["主角　你俩天天打价格战，不亏吗？","上个月缸婆烧坏一窑，赔了不少。","主角　那你赚了？","我买下来了。","主角　为什么？","……你到底买不买罐子？"],
 	"zhengyi":["主角　门口那碗面怎么没人吃？","给夜里回来的人留的。","主角　要是没人回来呢？","那我就吃夜宵。"],
-	"catch":["主角　你这么送陶片，不心疼？","我爹说了，练准头比挣钱要紧。","主角　你爹是谁？","你先答应我，不跟他说我拿什么练的。"],
+	"catch":["主角　这棋子是你磨的？","嗯。我爹说了，下棋比挣钱要紧。","主角　你爹是谁？","你先答应我，不跟他说我在这儿赌钱。"],
 	"bet":["主角　这枚陶片两面一样吗？","当然不一样！","主角　给我看看。","……咱们换一枚。"],
 	"kit":["主角　你这口袋缝得够深吗？","上一个客人回来找我，说钱丢了。","主角　破了？","没。他把胳膊伸到底，摸出去年丢的钥匙。"],
 	"gate":STORY}
@@ -110,7 +111,7 @@ const NEXT := {
 	"gangpo":["主角　你这排罐底怎么都刻了个满字？","哎呀。","主角　拿错货了？","没拿错。她头一天来学徒，一个字刻了一下午。","这排不卖。你把手松开。"],
 	"manyi":["主角　缸婆也教过你拉坯？","嗯。她手把手教的。","主角　那你怎么老跟她抢生意？","我搬到街尾那年，她天天推车给我送泥。","后来我搬到对门，她膝盖就不疼了。"],
 	"zhengyi":["主角　门口那位吃完怎么不付钱？","他把明早的菜送到了。","主角　我也能拿菜换吗？","行啊，你把菜卖给我，再拿钱买面。","不然我怎么知道自己今天挣了多少？"],
-	"catch":["主角　接到多少片才能拼成一个罐？","九十六。","主角　你数过？","我娘数的。她说只找回来九十五片。","主角　最后一片呢？","接着！"],
+	"catch":["主角　这些棋子原来是什么？","一只罐子。摔成了九十六片。","主角　你数过？","我娘数的。她说只找回来九十五片。","主角　最后一片呢？","你手里捏着呢。"],
 	"bet":["主角　上次你拿的那枚陶片呢？","让蒸姨拿去垫桌脚了。","主角　她怎么知道你耍赖？","她没发现。","那张桌子只要垫上它，汤就往我这边洒。"],
 	"kit":["主角　这口袋里面怎么还有一只口袋？","放你不想让人摸走的东西。","主角　那外面这只呢？","留张纸条。","主角　写什么？","窑边杂货，补袋八折。"],
 	"gate":["主角　你自己办了终身票吗？","办了。员工福利。","主角　哪条线？","柜台到总部。","主角　那你怎么还没去解约？","接收站就在总部。回来得自己想办法。"]
@@ -138,7 +139,7 @@ func chat() -> void:
 				script = NEXT[pid] if b.get(story_key,false) else CHAT[pid]
 	say(script)
 
-const SERVICE := {"gate":"问票价","catch":"接陶片","bet":"猜正反","zhengyi":"点面"}
+const SERVICE := {"gate":"问票价","catch":"下残局","bet":"猜正反","zhengyi":"点面"}
 var mode := ""
 var after_speech := ""
 var choice := 0
@@ -301,7 +302,7 @@ func select_action() -> void:
 			close()
 			law.steal_from_counter(owner,pos)
 		_:
-			row = 0
+			row = mini(ledger.cleared(),ENDGAME.levels().size()-1) if pid=="catch" else 0
 			selling = false
 			note = ""
 			mode = "shop"
@@ -349,6 +350,7 @@ func setup(host: Node, use_focus := false) -> void:
 	main.ui.add_child(self)
 	for id in ["jar","clay_bowl","cloth","shard","coin","noodles","commute_card","spring","button","copper_bead"]:
 		icons[id] = load("res://planets/art/items/"+id+".png")
+	pieces = load("res://planets/art/endgame/pieces.png")
 	if "--shoptest" in OS.get_cmdline_user_args():
 		var t: Node = load("res://planets/scripts/shops/check.gd").new()
 		add_child(t)
@@ -392,8 +394,7 @@ func _process(dt: float) -> void:
 		return
 	elif mode=="speech":
 		letters = minf(words.length(),letters+dt*21.0)
-	elif playing:
-		phase = fposmod(phase+dt*0.76,1.0)
+	elif game: game.tick(dt)
 	queue_redraw()
 
 func open(n: Node2D) -> bool:
@@ -447,7 +448,7 @@ func close() -> void:
 	page = -1
 	pid = ""
 	npc = null
-	playing = false
+	game = null
 	handoff = Callable()
 	queue_redraw()
 
@@ -464,12 +465,12 @@ func menu() -> Array:
 			var meal_price := ledger.price(pid,"noodles")
 			rows = [["meal","堂食",meal_price,"noodles"],["take","端走",meal_price,"noodles"]]
 		elif pid=="kit":
-			rows = [["lining","内衬口袋",LEDGER.KITS.lining,"cloth"],["glove","接片手套",LEDGER.KITS.glove,"button"]]
+			rows = [["lining","内衬口袋",LEDGER.KITS.lining,"cloth"],["manual","旧棋谱",LEDGER.KITS.manual,"notice"]]
 		for id in LEDGER.GOODS[pid]:
 			rows.append([id,main.eco.item_name(id),ledger.price(pid,id),id])
 		return rows
 	match pid:
-		"catch": return [["catch","接陶片",0,"shard"]]
+		"catch": return range(ENDGAME.levels().size()).map(func(k): return [str(k),"",0,"shard"])
 		"bet": return [["heads","押正面",50,"coin"],["tails","押反面",50,"coin"]]
 		"gate": return [["return","往返票",2999,"commute_card"],["life","单线终身票",PRICES[rank_at_gate()],"commute_card"],["haggle","砍价",0,"coin"]]
 	return []
@@ -490,7 +491,8 @@ func focus_goods(i: int, sell: bool) -> void:
 	queue_redraw()
 
 func point_at(at: Vector2, click: bool) -> void:
-	if mode=="speech" or playing:
+	if game: game.point(at,click)
+	elif mode=="speech":
 		if click: key_down(KEY_SPACE)
 	elif mode in ["choice","proposal"]:
 		for i in actions().size():
@@ -520,7 +522,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if pid!="" and event is InputEventMouseButton and event.pressed:
 		mouse_anchor = event.position
-		if event.button_index==MOUSE_BUTTON_RIGHT: key_down(KEY_ESCAPE)
+		if event.button_index==MOUSE_BUTTON_RIGHT: key_down(KEY_X)
 		elif event.button_index==MOUSE_BUTTON_LEFT: point_at(event.position,true)
 		get_viewport().set_input_as_handled()
 		queue_redraw()
@@ -541,19 +543,18 @@ func _input(event: InputEvent) -> void:
 func key_down(key: Key) -> void:
 	var back := key in [KEY_ESCAPE,KEY_X,KEY_F]
 	var accept := key in [KEY_E,KEY_SPACE,KEY_ENTER,KEY_KP_ENTER,KEY_Z]
+	if game:
+		game.key(key)
+		return
 	if mode!="shop":
 		handle_conversation(key,accept,back)
 		return
 	if back:
-		if not playing and not confirm:
+		if not confirm:
 			mode = "choice"
 			choice = 0
-		playing = false
 		confirm = false
 		note = ""
-		return
-	if playing:
-		if accept: _catch()
 		return
 	var entries := ledger.inventory(pid) if selling else menu()
 	if entries.is_empty() or row>=entries.size():
@@ -591,6 +592,7 @@ func key_down(key: Key) -> void:
 
 func _receipt(result: Dictionary, text: String) -> void:
 	note = text if result.ok else ERR.get(result.why,"这笔暂时做不了。")
+	if not result.ok and result.why=="poor" and ledger.cleared()<ENDGAME.levels().size(): note += "豆子那儿解残局能赢钱。"
 	if not result.ok and result.why=="bag_full": note = TALK.ERROR.bag_full[main.lang]
 	if result.ok:
 		main.people.law.sfx("pickup")
@@ -608,14 +610,13 @@ func _choose(id: String) -> void:
 			if bag.is_empty(): selling = false
 		_receipt(result,line)
 	elif pid=="kit":
-		_receipt(ledger.equip(id),"缝好了，已经穿在身上。")
+		_receipt(ledger.equip(id),"缝好了，已经穿在身上。" if id=="lining" else "拿好。别让豆子看见，他老偷翻。")
 	elif pid=="bet":
 		var r := ledger.toss(row)
 		_receipt(r,"%s朝上！这局你%s 50 元。" % ["正面" if r.get("side")==0 else "反面","赢了" if r.get("amount",0)>0 else "输了"])
 	elif pid=="catch":
-		playing = true
-		phase = 0.0
-		note = "陶片落进亮格时按空格。"
+		game = ENDGAME.new()
+		game.start(self,int(id))
 	elif pid=="zhengyi":
 		var kitchen: Node = main.area.get_node_or_null("一碗热面")
 		if not main.eco.has(pid).stock.has("noodles"):
@@ -625,13 +626,13 @@ func _choose(id: String) -> void:
 			note = "先在客栈睡一晚，再空着手来端面。"
 			return
 		if id=="meal" and ledger.book().get("fed",false):
-			note = "吃饱啦。去找豆子接陶片吧。"
+			note = "吃饱啦。去找豆子下残局吧。"
 			return
 		var r := ledger.trade(pid,"noodles",false)
 		if r.ok:
 			if id=="meal": ledger.book().fed = true
 			else: kitchen.serve_order(npc)
-		_receipt(r,"吃饱了，下次接陶片的亮格加宽。")
+		_receipt(r,"吃饱了，下残局能多看一步。")
 		if r.ok and id=="take": close()
 	elif id=="haggle":
 		var rank := mini(3,rank_at_gate()+1)
@@ -641,20 +642,17 @@ func _choose(id: String) -> void:
 	elif id in ["return","life"]:
 		say(POSTCARD,"shop")
 
-func margin() -> float:
-	return 0.075+(0.045 if ledger.book().get("glove",false) else 0.0)+(0.075 if ledger.book().get("fed",false) else 0.0)
-
-func _catch() -> void:
-	playing = false
-	var win := absf(phase-0.5)<=margin()
-	if win:
-		var r := ledger.deposit(100)
-		if not r.ok:
-			_receipt(r,"")
-			return
-	ledger.book().fed = false
-	main.eco.changed.emit()
-	note = "接住啦！这串陶片归你了。  +100 元" if win else "哎呀，差了一点。再试一次？"
+## 从棋盘回到选局。刚解开的话光标停在下一局，六局都领完由豆子说一句。
+func leave_board() -> void:
+	var solved := game.won
+	game = null
+	note = ""
+	var last := ENDGAME.levels().size()-1
+	if solved: row = mini(ledger.cleared(),last)
+	if solved and ledger.cleared()>last and not ledger.book().get("endgame_over",false):
+		ledger.book().endgame_over = true
+		main.save_soon()
+		say([ENDGAME.TEXT.empty[main.lang]],"shop")
 
 func label(s: String, x: int, y: int, color: Color, limit: int, align := HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	# 整数坐标和天王星字库原生大小。长句按真实字宽截行。
@@ -679,6 +677,7 @@ func icon(id: String, x: int, y: int, size := 20, tint := Color.WHITE) -> void:
 func unavailable(item: Array, from_bag := false) -> String:
 	var id: String = item[0]
 	if from_bag: return item[5]
+	if pid=="catch": return ENDGAME.TEXT.locked[main.lang] if int(id)>ledger.cleared() else ""
 	if id in LEDGER.GOODS.get(pid,{}) and int(main.eco.has(pid).stock.get(id,0))<1: return ERR.empty
 	if id in ["meal","take"] and int(main.eco.has(pid).stock.get("noodles",0))<1: return ERR.empty
 	if id in LEDGER.KITS and ledger.book().get(id,false): return ERR.owned
@@ -717,7 +716,7 @@ func slot_rect(i: int, sell: bool) -> Rect2:
 		"kit": return Rect2(76+i*36+(12 if i>=2 else 0),62,32,32)
 		"zhengyi": return Rect2(76+i*51,47,48,47)
 		"bet": return Rect2(88+i*109,97,103,62)
-		"catch": return Rect2(88,95,304,67)
+		"catch": return Rect2(88+i*51,95,49,74)
 		_: return Rect2(90,94+i*25,129,23)
 
 # 两级像素切角，轮廓只用同色系的明暗，避免在室内图外再描黑线。
@@ -756,7 +755,7 @@ func _shelf(stock: Array) -> void:
 	var x := 74 if pid=="manyi" else 288
 	draw_texture_rect_region(room,Rect2(x,47,120,47),SHOPS[pid][1])
 	if pid in ["kit","gangpo"]:
-		label("改衣" if pid=="kit" else "陶器",76,57,muted,76)
+		label("随身" if pid=="kit" else "陶器",76,57,muted,76)
 		label("零件" if pid=="kit" else "瓦料",160,57,muted,82)
 	for i in stock.size():
 		var r := slot_rect(i,false)
@@ -819,6 +818,10 @@ const PITCH := {
 }
 
 func description(id: String) -> String:
+	if pid=="catch":
+		var k := int(id)
+		if k<ledger.cleared(): return ENDGAME.TEXT.done[main.lang]
+		return ENDGAME.TEXT.open[main.lang] % [ENDGAME.count(ENDGAME.layout(k)),ENDGAME.pay(k)]
 	if selling and pid=="zhengyi" and id=="clay_bowl": return _bowl_text("bowl_price")
 	if selling: return "本店按标价八折收，每次收一件。"
 	if id in LEDGER.GOODS.get(pid,{}) and id not in LEDGER.POTS:
@@ -827,18 +830,17 @@ func description(id: String) -> String:
 		var rival := "满姨" if pid=="gangpo" else "缸婆"
 		return "还剩 %d 件。%s家卖 %d 元。" % [int(main.eco.has(pid).stock.get(id,0)),rival,ledger.price(LEDGER.OTHER[pid],id)]
 	match id:
-		"meal": return "吃饱了，下次接陶片更容易。"
+		"meal": return "吃饱了，下残局能多看一步。"
 		"take": return "给鼓楼的咚伯端去。跑快会洒。"
 		"lining": return "多两个口袋，买下就缝好。"
-		"glove": return "接陶片的亮格永久加宽。"
+		"manual": return "我年轻时抄的。每局残局能看一步。"
 		"heads","tails": return "各占一半。猜中赚 50 元。"
-		"catch": return "接住赚 100 元，没接住不扣钱。"
 		"life": return "砂岩星往返森林星，终身有效。"
 		"return": return "砂岩星往返森林星，限一次。"
 		_: return BARGAIN[rank_at_gate()]
 
 func _services(rows: Array) -> void:
-	var bg: Texture2D = SERVICE_ROOM[pid]
+	var bg: Texture2D = SERVICE_ROOM.get(pid)
 	match pid:
 		"gate":
 			# 票根的锯齿边与本地线路，随还价更新当前报价。
@@ -865,10 +867,17 @@ func _services(rows: Array) -> void:
 				icon("coin",int(r.get_center().x),117,26)
 				label(rows[i][1],int(r.position.x),148,LIGHT,103,HORIZONTAL_ALIGNMENT_CENTER)
 		"catch":
-			draw_texture_rect_region(bg,Rect2(88,95,129,67),Rect2(42,173,129,67))
-			icon("shard",154,128+roundi(7*sin(main.clock*4)),36)
-			label("试一次   免费",236,121,LIGHT,150)
-			label("接住赢 100 元",236,146,GOLD,150)
+			# 一局一格，摆着这局新来的那种棋子。没开的压暗，领过的写已领。
+			var done := ledger.cleared()
+			for i in rows.size():
+				var r := slot_rect(i,false)
+				_well(r,i==row,i<=done)
+				var x := int(r.position.x)
+				label(str(i+1),x,109,muted if i!=row else trim,49,HORIZONTAL_ALIGNMENT_CENTER)
+				if pieces:
+					var cell := ENDGAME.KINDS.find("兵炮马象帅车"[i])
+					draw_texture_rect_region(pieces,Rect2(x+9,115,30,30),Rect2(cell*30,0,30,30),Color.WHITE if i<=done else Color(0.42,0.44,0.56))
+				label(ENDGAME.TEXT.claimed[main.lang] if i<done else str(ENDGAME.pay(i)),x,162,muted if i!=done else GOLD,49,HORIZONTAL_ALIGNMENT_CENTER)
 
 func _counter() -> void:
 	if pid in SHOPS: return _goods()
@@ -888,6 +897,7 @@ func _counter() -> void:
 	_services(rows)
 	var help := "空格 确认    X 取消" if confirm else "空格 选择    X 返回"
 	if pid=="gate": help = "仅询价    空格 选择    X 返回"
+	if pid=="catch": help = ENDGAME.TEXT.help[main.lang]
 	if pid=="bet" and not confirm: help = "每次 50 元    空格 选择    X 返回"
 	label(help,88,186,muted,304,HORIZONTAL_ALIGNMENT_CENTER)
 	var info := note if note!="" else description(item[0])
@@ -922,12 +932,6 @@ func _speech() -> void:
 		for i in 4: draw_rect(Rect2(x+width-13+i,y+h-10+i,7-i*2,1),GOLD)
 
 
-func footer(text: String) -> void:
-	var w := ceili(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+18
-	var x := floori((480-w)*0.5)
-	draw_rect(Rect2(x,241,w,22),DARK)
-	label(text,x,257,muted,w,HORIZONTAL_ALIGNMENT_CENTER)
-
 func _draw() -> void:
 	if pid=="":
 		if shared_prompt or not is_instance_valid(npc): return
@@ -946,13 +950,7 @@ func _draw() -> void:
 		if mode=="proposal" or handoff.is_valid(): _speech()
 		_choices()
 		return
-	if playing:
-		var span := margin()*370.0
-		_frame(Rect2(34,181,412,56))
-		label("陶片进亮格时按空格",34,200,LIGHT,412,HORIZONTAL_ALIGNMENT_CENTER)
-		draw_rect(Rect2(55,215,370,7),highlight)
-		draw_rect(Rect2(roundf(240-span),209,roundf(span*2),19),GOLD)
-		icon("shard",roundi(55+phase*370),218)
-		footer("空格　接住　　　X　放弃")
+	if game:
+		game.draw()
 		return
 	_counter()

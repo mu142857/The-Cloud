@@ -67,7 +67,8 @@ func _name(w: Dictionary) -> String:
 	return w.path.get_file().get_basename()
 
 func _me() -> Rect2:
-	return Rect2(p.feet() + Vector2(-11, -38), Vector2(22, 38))
+	# 外形比碰撞盒高，帽子也算。
+	return Rect2(p.feet() + Vector2(-16, -76), Vector2(32, 76))
 
 ## 站到这一片 x 处的地上（镇子坐标）
 func _stand(x: float, y: float) -> void:
@@ -84,7 +85,7 @@ func run(test: Node) -> void:
 	for k in ["镇西", "下街", "屋顶", "上街", "晒场", "窑坡", "土坑", "地下", "老窑", "暗渠", "暗上", "赶集", "集市"]: t.ok(count.has(k), "%s 的前景没接上" % k)
 	t.ok(s.wides.all(func(w): return not w.path.get_file().begins_with("最前")), "旧的剪影还叠着")
 	for w in all: t.ok((Vector2(_pic(w).get_size()) == a.v(w.spec.sheet) if w.spec.has("sheet") else w.size == Vector2(_pic(w).get_width() / float(w.spec.get("cells", 1)), _pic(w).get_height())), "%s 的大小和图对不上" % w.path)
-	for n in ["sand_zhenxi/飞船", "面铺门口", "sand_ganji/路西头", "上街东口", "sand_tukeng/瓜地口", "sand_yaopo/老窑井脚", "sand_qu_x1/渠尾", "sand_qu_s2/深井口"]:
+	for n in ["sand_zhenxi/飞船", "漂姐家门口", "sand_ganji/路西头", "上街东口", "sand_tukeng/瓜地口", "sand_yaopo/老窑井脚", "sand_qu_x1/渠尾", "sand_qu_s2/深井口"]:
 		main.enter_at(n)
 		main.snap_cam()
 		await t.f(30)
@@ -93,6 +94,7 @@ func run(test: Node) -> void:
 	await _sways()
 	await _kicks()
 	await _rooms()
+	_camera_passes()
 	await _clear()
 	await _walk()
 
@@ -169,8 +171,8 @@ func _rooms() -> void:
 		t.town.leave(q[1])
 		await t.f(24)
 		t.ok(lit.all(func(w): return w.node and w.cover == 1.0), "从 %s 出来，前景没回来" % q[1])
-	# 跨层和回头都从同一参考点投影。进了画面的物件不能按所站楼层淡出或贴边。
-	for n in ["泥窖梯脚", "水洞口", "旧土洞口", "sand_zhenxi/沟里", "漂姐家门口", "sand_zhenxi/台子左", "sand_ji_s3/鼓楼踏脚"]:
+	# 仍然按双轴视差投影。花栏在上街有根，下街面铺前不能看到三根柱子的截口。
+	for n in ["泥窖梯脚", "水洞口", "旧土洞口", "sand_zhenxi/沟里", "漂姐家门口", "面铺门口", "sand_zhenxi/台子左", "sand_ji_s3/鼓楼踏脚"]:
 		main.enter_at(n)
 		main.snap_cam()
 		await t.f(20)
@@ -178,20 +180,67 @@ func _rooms() -> void:
 			var speed := float(w.spec.speed)
 			var screen: Vector2 = w.at - w.ref - ((a.origin - w.ref) * speed + Vector2(0.5,0.5)).floor()
 			if not Rect2(Vector2.ZERO,main.VIEW).intersects(Rect2(screen,w.size)): continue
-			t.ok(speed > 1 and w.node != null and w.node.visible and w.node.position - a.origin == screen and w.a == 1.0, "%s 的 %s 没按实际深度连续投影" % [n, _name(w)])
+			t.ok(speed > 1 and w.node != null and w.node.position - a.origin == screen, "%s 的 %s 没按实际深度连续投影" % [n, _name(w)])
+			var spare := minf(-screen.y - w.cuts.x, screen.y + w.cuts.y - main.VIEW.y)
+			if spare <= 0:
+				t.ok(w.a == 0 and not w.node.visible, "%s 露出了 %s 的切边" % [n, _name(w)])
+			elif spare >= 24:
+				t.ok(w.a == 1 and w.node.visible, "%s 的 %s 无故淡掉" % [n, _name(w)])
+			if _name(w) == "花栏" and n in ["漂姐家门口", "面铺门口"]:
+				t.ok(w.node.visible == (n == "漂姐家门口"), "花栏在 %s 的显隐不对" % n)
 
-## 站在每个有名字的地方（门口、梯子两头、落脚点），她自己被挡住的不超过三成
+## 三张截图的镜头。从原来的街道走到断口会露出来的位置，再倒回去。
+## 跑实际的投影和节点显隐，直接检查图的边和人物，不能靠关掉整件来通过。
+func _camera_passes() -> void:
+	main._following_x = false
+	for q in [["花栏", 294, -23, 145, 215], ["竹匾_翻", 1434, -23, 101, 203], ["织巢枝_动", 1200, -193, -233, 220]]:
+		var w: Dictionary = pieces().filter(func(item): return _name(item) == q[0]).front()
+		var hang: bool = q[0] == "织巢枝_动"
+		var start := int(q[2])
+		var end := int(q[3])
+		var step := signi(end - start)
+		var line := range(start, end + step, step)
+		var back := line.duplicate()
+		back.reverse()
+		var opacity := {}
+		var safe := true
+		var yielded := false
+		var same := true
+		s.finish(Rect2(home + Vector2(q[1], start), main.VIEW))
+		for y in line + back:
+			main.cam_pos = home + Vector2(q[1], y)
+			p.place(main.cam_pos + Vector2(200, lerpf(203.0, q[4], inverse_lerp(start, end, y))))
+			main._apply_cam(0.0)
+			if w.node == null:
+				safe = false
+				break
+			var shown: float = w.node.modulate.a if w.node.visible else 0.0
+			var top: float = w.node.position.y - a.origin.y
+			if hang:
+				safe = safe and top <= 0 and shown > 0.9
+			else:
+				if top + w.size.y <= main.VIEW.y: safe = safe and shown == 0.0
+				if q[0] == "竹匾_翻" and y == 28:
+					yielded = top + w.size.y > main.VIEW.y and shown <= 0.1
+			if opacity.has(y): same = same and opacity[y] == shown
+			opacity[y] = shown
+		t.ok(safe and opacity.get(start, 0.0) > 0.5, "%s 换层时露了切边或原地不见了" % q[0])
+		t.ok(same, "%s 同一个镜头往返显隐不同" % q[0])
+		if not hang: t.ok(opacity.get(end, 1.0) == 0.0, "%s 下层还看得见" % q[0])
+		if q[0] == "竹匾_翻": t.ok(yielded, "整只竹匾挡住了人")
+
+## 站在每个有名字的地方（门口、梯子两头、落脚点），检查从帽子到脚有没有被挡。
 func _clear() -> void:
 	var n := 0
 	for k: String in a.nodes.keys():
-		if not k.get_slice("/", 0) in ["sand_zhenxi", "sand_huaishu", "sand_ganji", "sand_yaopo", "sand_shaichang", "sand_tukeng"] and not k.begins_with("sand_qu_") and not k.begins_with("sand_ji_") or k.contains("@") or k.contains("/接缝") or k in ["sand_ganji/路东头", "sand_ji_s1/西口"]: continue      # 这几处是两块接上的地方，不站人
+		if not k.get_slice("/", 0) in ["sand_zhenxi", "sand_huaishu", "sand_ganji", "sand_yaopo", "sand_shaichang", "sand_tukeng"] and not k.begins_with("sand_qu_") and not k.begins_with("sand_ji_") or k.contains("@"): continue
 		main.enter_at(k)
 		main.snap_cam()
 		await t.f(12)
 		if p.position.distance_to(a.v(a.nodes[k])) > 8.0: continue       # 屋里的楼板，进了屋才有
 		n += 1
 		var c := covered(_me())
-		t.ok(c[0] <= 0.3, "站在 %s 被 %s 挡住 %d%%" % [k, c[1], c[0] * 100.0])
+		t.ok(c[0] == 0.0, "站在 %s 被 %s 挡住 %d%%" % [k, c[1], c[0] * 100.0])
 	t.ok(n > 40, "只看了 %d 个地方" % n)
 	print("TOWN 前景：看了 %d 个站的地方" % n)
 

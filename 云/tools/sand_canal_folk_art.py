@@ -484,4 +484,4 @@ if __name__ == "__main__":
     group(A.OUT / "sand_dredger" / "_preview" / "暗渠_合影.png", [
         ("sand_dredger", 24, "idle", 0, False), ("sand_roper", 74, "idle", 0, False), ("sand_canalkid", 118, "idle", 0, False), ("sand_jarkeeper", 150, "idle", 4, False),
         ("sand_dredger", 214, "sit", 5, False), ("sand_canalkid", 254, "sit", 0, True), ("sand_roper", 276, "sit", 0, True),
-        ("empire_xun_nan", 306, "idle", 0, False), ("sand_kid", 334, "idle", 0, False), ("sand_zhengyi", 362, "idle", 0, False)])
+        ("empire_xun_nan", 321, "idle", 0, False), ("sand_kid", 370, "idle", 0, False), ("sand_zhengyi", 399, "idle", 0, False)])

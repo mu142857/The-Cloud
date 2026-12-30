@@ -1,5 +1,5 @@
 extends Control
-## 钻洞换地方（只有新画面）：她蜷起来钻进洞，画面照着洞口的样子收黑，中间不到一口气里看得见她的影子和一线水光，那头照着那边的洞口张开。
+## 钻洞换地方（只有新画面）：她蜷起来钻进洞，画面照着洞口的样子收黑，水光跟着收住，那头照着那边的洞口张开。
 ## main.travel 建一个，放完自己删。哪几个路口、洞口多大、出来往里站多远，写在 data/doors.json 的 mouths；没写的路口照旧蒙一层土色。
 const SHADER := preload("res://planets/scripts/mouth.gdshader")
 const RIM := preload("res://planets/scripts/mouth_rim.gdshader")
@@ -16,8 +16,7 @@ var there: Dictionary
 var t := 0.0
 var _moved := false
 var _let := false
-var _far := 300.0
-var _out := Vector2.ZERO               # 那一头她站哪儿
+var _step := 0.0                     # 拱心到落脚点的横向画面偏移
 var _rim := ColorRect.new()            # 黑边上那两档暖褐
 var _veil := ColorRect.new()
 var _over := Control.new()
@@ -48,7 +47,7 @@ func start(m: Node, g: Dictionary, two: Array) -> void:
 	_rim.material = ShaderMaterial.new()
 	_rim.material.shader = RIM
 	_over.draw.connect(_draw_over)
-	_push(gate.pos, here, 900.0)
+	_push(gate.pos, here, 1.0)
 
 static func _ease(x: float, a: float, b: float, much: float) -> float:
 	var k := clampf((x - a) / (b - a), 0.0, 1.0)
@@ -58,12 +57,12 @@ func _both(key: String, v: Variant) -> void:
 	for c in [_rim, _veil]: c.material.set_shader_parameter(key, v)
 
 ## 洞口在屏幕上的哪儿
-func _push(at: Vector2, m: Dictionary, reach: float) -> void:
-	_both("reach", reach)
+func _push(at: Vector2, m: Dictionary, opening: float) -> void:
 	var p: Vector2 = (at + Vector2(m.arch[0], m.arch[1]) - main.area.origin).round()
 	_both("arch", Vector4(p.x, p.y, m.arch[2], m.arch[3]))
-	_far = 0.0                          # 离画面最远的那个角多远：洞口靠着屏幕边的时候，黑要从更远的地方收过来
-	for c in [Vector2.ZERO, Vector2(480, 0), Vector2(0, 270), Vector2(480, 270)]: _far = maxf(_far, p.distance_to(c))
+	var far := 0.0                          # 离画面最远的那个角多远：洞口靠着屏幕边的时候，黑要从更远的地方收过来
+	for c in [Vector2.ZERO, Vector2(480, 0), Vector2(0, 270), Vector2(480, 270)]: far = maxf(far, p.distance_to(c))
+	_both("reach", lerpf(-float(m.arch[2]) - 1.0, far + 10.0, opening))
 
 func _physics_process(dt: float) -> void:
 	t += dt
@@ -75,14 +74,17 @@ func _physics_process(dt: float) -> void:
 	elif not _moved:
 		_moved = true
 		var inward := Vector2(there.land[0], there.land[1])
-		_out = gate.to + inward
+		_step = float(there.arch[0]) - inward.x
 		if inward.x != 0.0: p.facing = signi(int(inward.x))
 		main.land(gate, inward)
+		p.look.position.x = _step
 		_pose(3, Color(0.3, 0.22, 0.22))
 	elif t < IN + DARK: _pose(3, Color(0.3, 0.22, 0.22))
 	else:
 		var u := t - IN - DARK
-		var k := 1.0 - smoothstep(0.0, 1.0, u / 0.4)
+		var k := 1.0 - smoothstep(0.0, FREE, u)
+		# 拱心和安全落脚点有时差二十多像素。松开操作前走完这段，之后不再推人。
+		if not _let: p.look.position.x = roundf(_step * k)
 		if u < FREE: _pose(3 if u < 0.18 else 2 if u < 0.28 else 1, Color(1.0 - k * 0.7, 1.0 - k * 0.78, 1.0 - k * 0.78))
 		elif not _let:
 			_let = true
@@ -90,28 +92,23 @@ func _physics_process(dt: float) -> void:
 			main.landed()
 
 func _process(_dt: float) -> void:
-	if t < IN: _push(gate.pos, here, 900.0 if t < 0.03 else -19.0 + maxf(300.0, _far + 25.0) * (1.0 - _ease(t, 0.02, 0.6, 0.4)))
+	if t < IN: _push(gate.pos, here, 1.0 - _ease(t, 0.02, 0.6, 0.4))
 	elif t < IN + DARK: _both("reach", -400.0)
 	else:
 		var u := t - IN - DARK
-		_push(_out, {"arch": [0, 0, there.arch[2], there.arch[3]]}, -12.0 + maxf(430.0, _far + 30.0) * pow(_ease(u, -0.04, OUT, 0.3), 1.6))
-		if u >= OUT:
-			queue_free()
+		_push(gate.to, there, pow(_ease(u, 0.0, OUT, 0.3), 1.6))
+		if u >= OUT: queue_free()
 	_over.queue_redraw()
 
-## 黑里头：水光，和她的影子（她在世界里，被黑盖住了，这里照着再画一次）
+## 水光只跟着有水的那一头。换地方时全黑，不在黑幕上重画另一头的人影。
 func _draw_over() -> void:
 	var u := t - IN - DARK
-	var wet := smoothstep(0.0, 1.0, (t - 0.38) / 0.2) if t < IN + DARK else 1.0 - smoothstep(0.0, 1.0, u / 0.2)
-	var at: Vector2 = (main.player.feet() - main.area.origin).round()
-	if here.get("wet", false) or there.get("wet", false):
-		for g in GLEAM: _over.draw_rect(Rect2(at + Vector2(g[1], g[0]), Vector2(g[2], 1)), Color(g[3], wet * 0.8))
-	var s: Variant = main.player.look.get("_spr")
-	if t < IN or u >= 0.0 or not s is Sprite2D or s.texture == null: return
-	var from: Rect2 = s.region_rect if s.region_enabled else Rect2(Vector2.ZERO, s.texture.get_size())
-	var to := Rect2(at + s.position, from.size)
-	if s.flip_h: to.size.x = -to.size.x
-	_over.draw_texture_rect_region(s.texture, to, from, Color(0.26, 0.2, 0.2))
+	if t >= IN and u < 0.0: return
+	if not (here if t < IN else there).get("wet", false): return
+	var wet := smoothstep(0.38, 0.51, t) * (1.0 - smoothstep(0.51, IN, t)) if t < IN else smoothstep(0.06, 0.14, u) * (1.0 - smoothstep(0.14, 0.26, u))
+	if wet <= 0.0: return
+	var at: Vector2 = (main.player.feet() + main.player.look.position - main.area.origin).round()
+	for g in GLEAM: _over.draw_rect(Rect2(at + Vector2(g[1], g[0]), Vector2(g[2], 1)), Color(g[3], wet * 0.8))
 
 ## i 缩到第几格，-1 = 还原。大衣版只看缩没缩：洞口多高就弯到多高，和房门一样（door.gd）
 func _pose(i: int, tint: Color) -> void:

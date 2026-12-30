@@ -181,6 +181,60 @@ func try_theft(owner: String) -> void:
 	check(not m.busy and not m.player.frozen and law.game==null,"leave theft "+owner)
 	check(m.eco.guarding(owner)==(owner!="zhengyi"),"guard on exposure only "+owner)
 
+# 六局照提示走到底：每局只给一次钱，没解开的进不去，悔棋和重摆回得去，领完了重下不给钱。
+func check_endgame(l: RefCounted) -> void:
+	var start: int = l.money()
+	var total := 0
+	press(KEY_RIGHT)
+	press(KEY_SPACE)
+	check(shop.row==1 and shop.game==null and shop.note!="","next board locked")
+	press(KEY_LEFT)
+	press(KEY_SPACE)
+	press(KEY_ESCAPE)
+	check(shop.game==null and shop.mode=="shop" and not get_tree().paused,"Esc leaves board without pausing")
+	for k in shop.ENDGAME.levels().size():
+		check(shop.row==k,"cursor on next board %d" % k)
+		press(KEY_SPACE)
+		var g: RefCounted = shop.game
+		check(g!=null and g.level==k,"open board %d" % k)
+		if g==null: return
+		press(KEY_H)
+		check(g.clue.is_empty() and g.note==g.t("no_hint"),"no free hint")
+		var whole: String = g.board
+		var tested_undo := false
+		while not g.won:
+			var step: Array = g.answer(g.board)
+			if step.is_empty(): break
+			g.cursor = step[0]
+			press(KEY_SPACE)
+			check(step[1] in g.aims,"aim")
+			if not tested_undo and g.past.size()==1:
+				press(KEY_X)
+				press(KEY_X)
+				check(g.board==whole and l.money()==start+total,"undo")
+				tested_undo = true
+				continue # 已回到开局，不能接着走刚才算出的第二步。
+			g.cursor = step[1]
+			press(KEY_SPACE)
+		total += shop.ENDGAME.pay(k)
+		check(g.won and l.money()==start+total and l.cleared()==k+1,"solved %d" % k)
+		press(KEY_SPACE)
+		check(shop.game==null,"back to list")
+	check(shop.mode=="speech","all solved line")
+	press(KEY_ESCAPE)
+	shop.row = 0
+	l.book().fed = true
+	press(KEY_SPACE)
+	press(KEY_H)
+	check(shop.game.clue.size()==2 and not l.book().fed,"meal gives one hint")
+	while not shop.game.won:
+		var step: Array = shop.game.answer(shop.game.board)
+		for i: int in step:
+			shop.game._hover(i)
+			shop.game.act()
+	check(l.money()==start+total and l.cleared()==6,"no second payment")
+	shop.close()
+
 func run(panel: Node) -> void:
 	shop = panel
 	var m: Node = shop.main
@@ -234,12 +288,7 @@ func run(panel: Node) -> void:
 		press(KEY_ESCAPE)
 	check(not get_tree().paused and not m.busy and not m.player.frozen,"close")
 	check(await visit("豆子"),"find kid")
-	if shop.pid=="catch":
-		press(KEY_SPACE)
-		shop.phase = 0.5
-		press(KEY_SPACE)
-		check(l.money()==1040,"win")
-		shop.close()
+	if shop.pid=="catch": check_endgame(l)
 	check(await visit("驼叔"),"find wager")
 	if shop.pid=="bet":
 		var cash: int = l.money()
@@ -278,7 +327,7 @@ func run(panel: Node) -> void:
 		check(shop.mode=="choice" and snapshot_before==e.to_save(),"cancel shipment changes nothing")
 		shop.close()
 	check(l.equip("lining").ok and e.capacity()==18 and not l.equip("lining").ok,"lining")
-	check(l.equip("glove").ok and shop.margin()>0.1,"glove")
+	check(l.equip("manual").ok and not l.equip("manual").ok,"manual")
 	var cash: int = l.money()
 	var snapshot := JSON.parse_string(JSON.stringify(e.to_save())) as Dictionary
 	e.new_game("canyon")
@@ -302,7 +351,7 @@ func run(panel: Node) -> void:
 	if shop.pid=="zhengyi":
 		press(KEY_ENTER)
 		press(KEY_ENTER)
-		check(l.money()==400 and l.book().fed and shop.margin()>0.14,"meal")
+		check(l.money()==400 and l.book().fed,"meal")
 		shop.row = 1
 		press(KEY_ENTER)
 		press(KEY_ENTER)

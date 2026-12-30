@@ -80,7 +80,8 @@ new_path("脚蹬脚", "兜口", "platform", [foot, [MAT["x0"], MAT["y"]]])
 dip = lambda x: round(MAT["y"] + MAT["sag"] * max(math.sin(math.pi * (x - MAT["x0"]) / (MAT["x1"] - MAT["x0"])), 0)**.8, 2)      # 和 lift_paint.mat_line 一样
 new_path("兜口", "兜右头", "platform", [[x, dip(x)] for x in range(MAT["x0"], MAT["x1"], 5)] + [[MAT["x1"], MAT["y"]]])
 new_path(top, "脚蹬脚", "ladder", [J.N[top], foot])
-J.open |= {"草席左头", "兜右头"}
+# 删除通往筐口的假路后，板头也成了端点。这里要能跳出去，跳空了由草席接住。
+J.open |= {"码头东头", "草席左头", "兜右头"}
 RECT = J.rect
 layer_files = {d: read(SRC / f) for d, f in (("沟口", "沟口/层.json"), ("半腰", "半腰/层.json"), ("沟底", "沟底/层.json"), ("黑道", "黑道/层.json"), ("水道", "水道/水道_层.json"), ("会动的", "会动的/层.json"))}
 di, shui, hei, dong = (layer_files[k] for k in ("沟底", "水道", "黑道", "会动的"))

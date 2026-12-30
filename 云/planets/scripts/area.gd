@@ -163,9 +163,10 @@ func _build_layers() -> void:
 				stream.back = backdrop
 				for r in book.rooms:
 					if r.name == "" or r.back <= 0.0: continue
-					# 干瀑布也用地上的天空，镜头比镇上高出几屏，不能按原点去重。
-					if r.home == book.home_at and backdrop.boxes[0].encloses(r.frame): continue
-					backdrop.boxes.append(r.frame)
+					# 干瀑布的镜头框一直通到沟口，只有脚下进入房间或混合带才露天。
+					var reach: Rect2 = r.frame.intersection(r.rect.grow_individual(FOOT_X, FOOT_Y, FOOT_X, FOOT_Y))
+					if r.home == book.home_at and backdrop.boxes[0].encloses(reach): continue
+					backdrop.boxes.append(reach)
 					backdrop.homes.append(r.home)
 				for n in _scenery.slots:      # 后二、后一：在背景和崖之间
 					stream.z_of[n] = z
@@ -989,6 +990,8 @@ func action_near(pos: Vector2) -> Dictionary:
 	for a in actions:
 		if a.kind != "" and main.flag(a.flag) or a.get("used", false): continue          # 已经打通了；抽掉了的木头
 		var spots := [a.pos, a.other]
+		# 台阶顶也够得到绳子。绳结的动画仍在右边，走到左边坯垛前仍能搬坯。
+		if a.flag == "goods_stairs" and a.get("reel"): spots.append(v(nodes[a.at]))
 		# 从屋顶下来先遇到葱爷，门在他左手边。原来得错过他、穿过门口再回头叫。
 		if a.has("speaker"): spots.append(a.speaker + Vector2(27, 0))
 		for p: Vector2 in spots:

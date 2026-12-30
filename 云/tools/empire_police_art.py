@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""帝国警察：静止小样 → art/characters/empire_police/_preview/。三套制服方向，等作者挑，挑定了再画动作。
+"""帝国警察：静止小样 → art/characters/empire_police/_preview/。两套制服方向，等作者挑，挑定了再画动作。
 
 每套三个人：xun 巡逻的（最常见，两三个走在一起）、cha 站着查人的（一只手托查验板，一只手拿章）、guan 管事的（全星球一两个）。
   tong  直筒：帽子和高领连成一根直管子，只露一条眼睛。冷墨色，前襟一道白线。
-  pi    披肩：硬三角披肩加一顶上宽下窄的平顶帽。冷紫色，披肩下边一道白边。
   ling  立领：一只敞口的硬漏斗领，后高前低，头露在外面。领子和裤子墨色，上衣冷白。
 
 和本地人反着来：本地人是带子和椭球拼的，圆、歪；警察全用直边的面拼，竖着分三个面，没有补丁和褶子。
@@ -24,9 +23,8 @@ from sand_folk_art import Cel, keys, ramp  # noqa: E402
 
 OUT = A.OUT / "empire_police" / "_preview"
 A.MATS.update({
-    "ink":    ramp(.22, .46, .030, 285, 262),     # 冷墨：三套都有
+    "ink":    ramp(.22, .46, .030, 285, 262),     # 冷墨：两套都有
     "white":  ramp(.62, .94, .014, 280, 240),     # 冷白：线、边、手套、纸
-    "violet": ramp(.28, .54, .085, 300, 288),     # 冷紫：镇上没有别的东西是这个颜色
     "ice":    ramp(.58, .88, .018, 285, 250),     # 冷灰白的上衣
     "ihair":  ramp(.26, .44, .020, 300, 330),     # 剪得很短的黑发
 })
@@ -144,60 +142,6 @@ def tong_guan():
     return c
 
 
-# ===================================================================== 二、披肩
-def plate(c, x=-7, w=16, h=56, up=3):
-    """平顶帽：上宽下窄，顶上一片平板，正侧面看是个 T"""
-    box(c, -5, 5.6, h - 1, h + up, "violet", (3, 2, 1))
-    box(c, -5, 5.6, h - 1, h, "white", (4, 3, 2))
-    c.poly([(x, h + up + 2), (x + w, h + up + 2), (x + w, h + up), (x, h + up)], "violet",
-           lambda X, Y: np.where(Y > h + up + 1, 4, 1))
-
-
-def cape(c, top, bot, b0, b1, mat="violet", hem=2):
-    """硬三角：两条直的斜边，中间两道直折"""
-    xl, xr = -4.4, 4.4
-    c.poly([(xl, top), (xr, top), (b1, bot), (b0, bot)], mat,
-           lambda X, Y: 4 - np.digitize((X - (xl + (b0 - xl) * (top - Y) / (top - bot))) / ((xr - xl) + ((b1 - b0) - (xr - xl)) * (top - Y) / (top - bot)), (.34, .62, .86)))
-    k = hem / (top - bot)
-    c.poly([(b0 + (xl - b0) * k, bot + hem), (b1 + (xr - b1) * k, bot + hem), (b1, bot), (b0, bot)], "white", planes(b0, b1, (.5,), (4, 3)))
-
-
-def pi_xun():
-    c = Cel()
-    legs(c, 18, "violet")
-    box(c, -6, 5.4, 13, 34, "violet", (2, 1, 0))
-    face(c)
-    cape(c, 49, 29, -11, 10)
-    plate(c)
-    return c
-
-
-def pi_cha():
-    c = Cel()
-    legs(c, 20, "violet", xs=(-2.6, 1.8))
-    c.poly([(-6, 46), (5, 46), (6.4, 15), (-7, 15)], "violet", planes(-7, 6.4, (.3, .7), (2, 1, 0)))
-    desk(c, 31, "violet")
-    stamp(c, 13, 38)
-    face(c)
-    sleeve(c, (1, 41), (1.4, 33), (9, 35.6), "violet", 2.5, .0, "white", fist=(2.4, .6))
-    # 披肩甩到背后，只盖住后半边，一直垂到小腿
-    c.poly([(-4.4, 49), (4.4, 49), (1, 38), (-3, 12), (-14, 12)], "violet",
-           lambda X, Y: np.where(X < -6 - (49 - Y) * .12, 4, np.where(X < -1 - (49 - Y) * .1, 3, 2)))
-    c.poly([(-13.4, 14), (-2.7, 14), (-3, 12), (-14, 12)], "white", planes(-14, -3, (.5,), (4, 3)))
-    plate(c)
-    return c
-
-
-def pi_guan():
-    c = Cel()
-    face(c, 48, 6, True)
-    cape(c, 43, 0, -20, 18, hem=3)
-    c.poly([(3.6, 41), (5, 41), (12, 4), (10.6, 4)], "violet", 0)          # 前襟：一道直缝
-    plate(c, -10, 22, 50, 3)
-    return c
-
-
-# ===================================================================== 三、立领
 def board(c, rim=((-10, 57), (7.6, 47)), base=((5.4, 43), (-7, 43))):
     """漏斗领：敞着口，后高前低，口沿一道白边"""
     p = [rim[0], *rim[1:], *base]
@@ -251,7 +195,7 @@ def ling_guan():
     return c
 
 
-SETS = {"tong": ("一_直筒", tong_xun, tong_cha, tong_guan), "pi": ("二_披肩", pi_xun, pi_cha, pi_guan), "ling": ("三_立领", ling_xun, ling_cha, ling_guan)}
+SETS = {"tong": ("一_直筒", tong_xun, tong_cha, tong_guan), "ling": ("三_立领", ling_xun, ling_cha, ling_guan)}
 
 
 # ===================================================================== 出图
@@ -281,7 +225,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / ".gdignore").touch()
     street = Image.open(A.ROOT / "art" / "sand_town" / "_preview" / "街景.png").convert("RGBA").crop((214, 0, 694, 270))
-    three = Image.new("RGBA", (480, 336))
+    three = Image.new("RGBA", (480, 112 * len(SETS)))
     for q, (key, (name, *fn)) in enumerate(SETS.items()):
         xun, cha, guan = (Image.fromarray(f().down()) for f in fn)
         for n, im in (("xun", xun), ("cha", cha), ("guan", guan)):
@@ -300,7 +244,7 @@ def main():
         o.save(OUT / f"{name}_街景.png")
         save(o, name + "_街景", 4)
         three.paste(o.crop((0, 128, 480, 240)), (0, 112 * q))
-    save(three, "三套对照", 4)
+    save(three, "两套对照", 4)
 
 
 if __name__ == "__main__":

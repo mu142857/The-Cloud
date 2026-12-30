@@ -792,6 +792,7 @@ def previews(mall, layers):
     save(strip,OUT/(loc+'.png'))
     if not mall:
         # 单独保留候见厅在镜头正中的原生画面。
+        save(camera(280).resize((1440,810),Image.Resampling.NEAREST),ROOT/'planets/docs/奥斯卡探监区_登记.png')
         save(camera(577).resize((1440,810),Image.Resampling.NEAREST),ROOT/'planets/docs/奥斯卡探监区_候见厅.png')
     save(camera(0 if mall else 577).resize((160,90),Image.Resampling.BOX),MAP/('home__oscar_'+loc+'.png'))
     return camera

@@ -750,6 +750,33 @@ const BANK := {
 	"沟底_12_前景近_坎三": Vector2(1000, 241),
 }
 
+# 前景各自伸到画外的那一边。长藤的三段共用投影原点，段与段之间不用淡。
+enum { UP_EDGE = 1, DOWN_EDGE = 2, LEFT_EDGE = 4, RIGHT_EDGE = 8 }
+const EDGES := {
+	"沟口_12_蜂巢": UP_EDGE, "黑道_10_前景远": UP_EDGE, "黑道_12_牵绳": UP_EDGE,
+	"半腰_10_竹槽": DOWN_EDGE | RIGHT_EDGE, "半腰_12_扇架": DOWN_EDGE,
+	"半腰_12_前景近": LEFT_EDGE | RIGHT_EDGE, "水道_12_捞草耙": DOWN_EDGE,
+	"沟底_10_前景远_石头缝": UP_EDGE | RIGHT_EDGE,
+}
+# 同一张图上有几个独立支点。按原图非透明区域分开绘制，仍然只读一次纹理。
+const PARTS := {
+	"半腰_10_前景远": [
+		[Rect2(0,604,103,24), LEFT_EDGE], [Rect2(606,804,40,40), UP_EDGE],
+		[Rect2(983,226,137,84), DOWN_EDGE], [Rect2(1567,0,502,1040), 0]],
+	"沟底_10_前景远": [[Rect2(0,441,102,235), LEFT_EDGE], [Rect2(1560,0,299,124), 0]],
+	"水道_10_前景远": [[Rect2(0,256,639,98), DOWN_EDGE], [Rect2(698,0,120,132), UP_EDGE]],
+	"水道_12_前景近": [[Rect2(1,0,92,116), UP_EDGE], [Rect2(292,272,312,107), DOWN_EDGE]],
+	"沟底_12_前景近_沟底": [[Rect2(0,0,354,124), LEFT_EDGE], [Rect2(1031,16,179,118), RIGHT_EDGE]],
+}
+
+static func _edge_alpha(rect: Rect2, view: Rect2, edges: int) -> float:
+	var spare := 24.0
+	if edges & UP_EDGE: spare = minf(spare, view.position.y - rect.position.y)
+	if edges & DOWN_EDGE: spare = minf(spare, rect.end.y - view.end.y)
+	if edges & LEFT_EDGE: spare = minf(spare, view.position.x - rect.position.x)
+	if edges & RIGHT_EDGE: spare = minf(spare, rect.end.x - view.end.x)
+	return smoothstep(0.0, 24.0, spare)
+
 func _build_front() -> void:
 	_fluff = FLUFF.new()
 	_fluff.name = "飞絮"
@@ -768,11 +795,24 @@ func _build_front() -> void:
 		# at.x 是相对参考镜头的位置，at.y 是沟内高度。拼在一起的竹槽和藤叶共用同一投影。
 		var depth := float(q.speed[0])
 		var anchor := float(q.at[1]) - 160.0
-		if q.n in ["半腰_10_竹槽", "半腰_10_前景远", "沟口_10_前景远"]:
+		if q.n in ["半腰_10_竹槽", "半腰_10_前景远", "沟口_10_前景远", "沟底_10_前景远"]:
 			anchor = 740.0
 		var i := _pic(q, _z_at(q.z) if q.has("z") else int(_z["最前"]), root, {"speed": Vector2.ONE * depth, "ref": Vector2(q.ref, anchor), "zone": all, "q": q})
+		i["edges"] = EDGES.get(q.n, DOWN_EDGE if BANK.has(q.n) else 0)
+		if PARTS.has(q.n):
+			i.node.self_modulate.a = 0.0
+			for piece in PARTS[q.n]:
+				var part := Sprite2D.new()
+				part.centered = false
+				part.region_enabled = true
+				part.region_rect = piece[0]
+				part.position = part.region_rect.position
+				part.use_parent_material = true
+				i.node.add_child(part)
 		# 缆车的承重绳穿过滑轮，与轨道同深，只有绘制顺序在车的前面。
 		if depth != 1.0: i.at.y -= anchor
+		# 菜台二梯的往返镜头要留足竹槽下面的叶子。
+		if q.n == "半腰_10_竹槽": i.at.y += 105.0
 		if BANK.has(q.n):
 			i.ref = Vector2(1000, 2627)
 			i.at = BANK[q.n]
@@ -782,9 +822,22 @@ func _show_front(dt: float) -> void:
 	var inside: bool = area.town.houses.values().any(func(h): return h.inside)
 	_cover = move_toward(_cover, 0.0 if inside else 1.0, dt / 0.25)
 	_fluff.show_at(_cam, dt, _cover)
+	var view := _view()
+	var body: Rect2 = area.stream.player_box(main.player.feet() - at)
 	for i in _front:
 		_put(i, _cover > 0.0 and _seen(i))
-		i.node.modulate.a = _cover
+		if not i.on: continue
+		var rect := Rect2(i.node.position, i.size)
+		i.node.modulate.a = _cover * _front_alpha(rect, view, i.edges, body)
+		for j in i.node.get_child_count():
+			var part: Sprite2D = i.node.get_child(j)
+			var box := Rect2(i.node.position + part.position, part.region_rect.size)
+			part.modulate.a = _front_alpha(box, view, PARTS[i.q.n][j][1], body)
+
+func _front_alpha(box: Rect2, view: Rect2, edges: int, body: Rect2) -> float:
+	# 只让独立的块退开，连着的长藤和缆绳不能单独少一段。
+	if edges == 0: return 1.0
+	return _edge_alpha(box, view, edges) * area.stream.player_alpha(body, box)
 
 # ---------------------------------------------------------------- 黑道两头：镜头、厚边、明暗
 ## 洞里的图右边只画到 1000，所以在洞里镜头最右停在 520。两头镜头都只跟着人的 x 走，不看时间：停在半路就停住，退回来按原路倒着走，不会跳。
@@ -856,11 +909,11 @@ func _tick_veil(dt: float) -> void:
 	peek = move_toward(peek, 1.0 if _idle > float(spec.peek.after) else 0.0, dt / 0.6)
 
 func _show_veil() -> void:
-	var shown := smoothstep(0.55, 1.0, face)          # 往里走：前半段淡崖，后半段散黑；往外走倒过来
+	var shown := smoothstep(0.25, 1.0, face)          # 崖面和背后的暗部交叠过渡，折返时走同一条曲线
 	_put(_facade, face > 0.0 and _view().intersects(_facade.zone))
 	_shade.visible = _facade.on
 	_shade.texture = _facade.node.texture
-	_shade.self_modulate.a = smoothstep(0.0, 0.55, face)
+	_shade.self_modulate.a = smoothstep(0.0, 0.75, face)
 	_facade.node.self_modulate.a = shown       # 只淡不暗：暗了就和旁边的路对不上，x 0 上露一条竖边
 	var f := _foot()
 	var w := _band(f.y)
@@ -876,7 +929,9 @@ func _show_veil() -> void:
 	var k := smoothstep(0.0, 1.0, out)
 	m.set_shader_parameter("inside", (1.0 - shown) * w)
 	m.set_shader_parameter("deep", smoothstep(float(mouth.x), float(mouth.deep), f.x) * w)
-	m.set_shader_parameter("dazed", (1.0 - k) * w)
+	# 跑步时镜头会先于眼睛适应抵达洞外。最后一段先收完光，再停画罩子。
+	var clear := smoothstep(float(mouth.open) - 96.0, float(mouth.open), _cam.x)
+	m.set_shader_parameter("dazed", (1.0 - k) * w * (1.0 - clear))
 	m.set_shader_parameter("shut", k * w)
 	m.set_shader_parameter("day", 1.0 - night)
 
@@ -1046,3 +1101,5 @@ func _hand(i: Dictionary, tex: Texture2D) -> void:
 	i.tex = tex
 	if i.node is Sprite2D: i.node.texture = tex
 	elif i.node: i.node.queue_redraw()
+	if i.has("edges"):
+		for part in i.node.get_children(): part.texture = tex

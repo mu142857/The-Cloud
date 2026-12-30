@@ -10,7 +10,7 @@ extends "res://scripts/hero_hide_test.gd"
 ## 怎么教（画面里不写字。Lyu：「整个这些中文字，便签……都去掉」）：
 ##   头顶冒出来的小键帽（只有箭头和符号，没有字）：站着不动 → ←→；巡警的灯快照到了 → ↓；有人追 → ⇧ →；站到摊主跟前 → 空格。
 ##     每一样玩家自己做过就不再出来。
-##   巡警帽檐上有一盏灯，照到哪就是看得见哪（scripts/escape_cop.gd）：不用另外画「视线」。
+##   巡警面罩里有一盏灯，照到哪就是看得见哪（scripts/escape_cop.gd）：不用另外画「视线」。
 ## 四步：
 ##   一 藏  迎面来一个巡警。装成路灯，他走过去、觉得不对、回头盯着看（这时候一动就露馅）、边走边回头地走远。和样片是同一出戏。
 ##   二 跑  他走出去一段，回头一数，路灯多了一盏：一愣、吹哨、跑回来。这时候装着也没用，按住 Shift 跑。他披着披肩跑不久，追一阵就喘着放弃了。
@@ -56,6 +56,7 @@ var next_scene := ""                # 教程后面接什么还没定；有了就
 var _mode := PLAY
 var _mt := 0.0
 var _beat := HIDE
+var _guard_air := preload("res://planets/scripts/guard_air.gd").new()
 var _cop_a := EscapeCop.new()
 var _cop_b := EscapeCop.new()
 var _a := A_WAIT
@@ -140,6 +141,7 @@ func _ready() -> void:
 	_beam.vertex_colors = PackedColorArray([Color(c, 0.13), Color(c, 0.13), Color(c, 0.07), Color(c, 0.07)])
 	_beam.visible = false
 	_make_keys()
+	add_child(_guard_air)
 	_ready_scene()
 	var ui := CanvasLayer.new()
 	ui.layer = 50
@@ -190,6 +192,7 @@ func _enter(room: String, at := NAN) -> void:
 
 # ===================================================================== 每一帧
 func _process(delta: float) -> void:
+	_guard_air.step(delta, hero, [_cop_a, _cop_b])
 	delta = minf(delta, 0.05)
 	_t += delta
 	_mt += delta

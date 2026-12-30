@@ -69,6 +69,14 @@ func _pics() -> void:
 
 # 沿菜台梯子走过原来的 y=745 开关，再原路返回。竹槽不能自己滑出视口。
 func _parallax() -> void:
+	# 长藤跨三张图，从沟口到沟底都要在同一像素接上。
+	var vine: Array = []
+	for key in ["沟口_10_前景远", "半腰_10_前景远", "沟底_10_前景远"]:
+		vine.append(g._front.filter(func(i): return i.q.n == key).front())
+	for y in range(0, 2700, 31):
+		var cam := Vector2(1000 + y % 310, y)
+		var joint: Vector2 = g.place(vine[1], cam)
+		t.ok(g.place(vine[0], cam) + Vector2(-1970, 363) == joint and joint + Vector2(0, 1040) == g.place(vine[2], cam), "长藤断在 %s" % cam)
 	await _go("sand_lg_kou/菜台二梯口")
 	var trough: Dictionary = g._front.filter(func(i): return i.q.n == "半腰_10_竹槽").front()
 	var start := _eye()
@@ -259,6 +267,11 @@ func _winch() -> void:
 	tub.x = float(u._far.stop)
 	t.ok(a.opens.press(act) and p.frozen and not a.opens.press(act), "绞盘摇不动，或者能连着摇")
 	var s: Node2D = u.sluice
+	var shine: Sprite2D = s.nodes["开闸水光"]
+	for water in g._anim:
+		if water.q.n in ["水道_水面", "水道_水面_满"]:
+			t.ok(shine.z_index > water.node.z_index and shine.z_index < a.chen_z, "水光被水面截断或遮住人")
+	var board: Sprite2D = s.nodes["闸板"]
 	var seen := {}
 	var table: Array = g.spec.water.fall
 	while s.opening() and seen.size() < 60:
@@ -266,6 +279,7 @@ func _winch() -> void:
 		var b: int = s.beat()
 		if b < 0: break
 		seen[b] = true
+		t.ok(board.position.y + board.offset.y == s.spec.pics["闸板"].at[1], "第 %d 拍吊绳露到黑道里" % b)
 		t.ok(g.sunk() == (int(table[b]) if b < table.size() else 0) and g.low() == (b >= table.size()), "第 %d 拍沟里的水落了 %d" % [b, g.sunk()])
 		t.ok(absf(g.sunk() - (7.0 - s.head())) <= 1.6 or g.low(), "第 %d 拍两边的水差得多：沟里 %d，闸那边 %.1f" % [b, g.sunk(), 7.0 - s.head()])
 		if g._masks.shut.on or g._masks.open.on: t.ok(g._masks.open.node.visible == g.low() and g._masks.shut.node.visible != g.low(), "第 %d 拍两组水一起画，或者都没画" % b)
@@ -286,10 +300,33 @@ func _winch() -> void:
 func _basket() -> void:
 	var l: Node2D = g.lift
 	if not main.flag("pump_gone"): main.open_up("pump_gone")      # 没水的时候吊篮不动
-	await _go("sand_lg_di/码头东头")
+	await _go("sand_lg_di/脚蹬口")
+	# 筐还在下面时走出板头，草席接住人，能沿脚蹬爬回来。
+	var ledge := p.position
+	t.ok(await t.until(func(): return l.s > 250.0, 20.0), "吊篮没离开码头")
+	p.sim = {"right": true}
+	await t.f(15)
+	p.sim = {}
+	await t.f(45)
+	t.ok(p.state == "ground" and not p.carried and absf(_me().y - l.spot.mat.y) < 5.0, "板头失足没落到草席上，人在 %s" % _me())
+	p.sim = {"left": true}
+	await t.until(func(): return p.position.x <= ledge.x + 5.0, 1.0)
+	p.sim = {}
+	await t.f(14)
+	p.sim = {"up": true}
+	await t.f(82)
+	p.sim = {}
+	await t.f(5)
+	t.ok(p.state == "ground" and p.position.distance_to(ledge) < 4.0, "落到草席上爬不回脚蹬口")
+	# 从板上按 ↑ 叫筐，再靠玩家自己的速度越过板头，不能直接把人放在筐口。
+	if l.at_call() == 0: await _tap("up")
 	t.ok(await t.until(func(): return l.side == 0 and l.wait > 1.0, 40.0), "吊篮上不来")
-	p.place(l.position + Vector2(l.mid(), l.floor_y() - 40.0))
-	t.ok(await t.until(func(): return l.on, 2.0) and p.carried, "落不进吊篮，人在 %s" % _me())
+	p.sim = {"right": true, "jump": true}
+	await t.f(23)
+	p.sim = {}
+	var boarded: bool = await t.until(func(): return l.on, 2.0)
+	t.ok(boarded and p.carried, "从码头跳不进吊篮，人在 %s" % _me())
+	if not boarded: return
 	g.late = 0
 	a.stream.stats.late = 0
 	var last := p.position
