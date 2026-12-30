@@ -120,10 +120,13 @@ def 土块():
             b=底[y-2,x+6]
             if a[y,x,3]: a[y,x]=b if b[3] else 底[y-2,2*908-x-6]
     存(f,a)
-    f=区/'sand_qu_x3/main.png'; m=开(f); w=6
-    for y in range(300,331):
-        if y%2: w=int(np.clip(w+r.integers(-3,4),2,14 if y<320 else 5))
-        for k in range(w): m[y,653+k]=底[y-235,652-k]
+    f=区/'sand_qu_x3/main.png'; m=开(f); 崖=开(区/'sand_qu_x3/cliff.png'); 叶=[色(c) for c in ('25250a','1e1c06','191902','141201')]; w=6
+    斜=dict(zip(range(320,332),(19,16,13,9,6,3,1,1,3,6,8,5)))                      # 底下那块亮一点的红土：左头收成顺着土层的尖
+    for y in range(300,332):
+        if y>=320: w=斜[y]
+        elif y%2: w=int(np.clip(w+r.integers(-3,4),2,14))
+        for k in range(w):
+            if y<320 or tuple(崖[y,653+k]) not in 叶: m[y,653+k]=底[y-235,652-k] if y<320 else 底[min(y,328)-235,652]
     存(f,m)
     f=渠/'渠底土_x3.png'
     for y in range(127,143):

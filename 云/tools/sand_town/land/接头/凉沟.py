@@ -70,14 +70,19 @@ def 连(a,x0,y0,x1,y1,c):
 def 块们(a,x0,y0,x1,y1):
     from scipy import ndimage as N
     l,n=N.label(a[...,3]>0,np.ones((3,3))); return l,[k for k in range(1,n+1) if (l[y0:y1,x0:x1]==k).any()]
-def 挂叶(a,点们,远=16):
-    """几片大叶子飘在半空：叶柄往上接到最近的藤上"""
+def 挂叶(a,对,远=16):
+    """几片大叶子飘在半空，一上一下成对：上头那片的叶柄接到最近的藤上；下头那片从同一个杈口垂下来，绕开上头那片，不从它的边上长出来"""
     from scipy import ndimage as N
-    for px,py in 点们:
-        l,_=N.label(a[...,3]>0,np.ones((3,3))); k=l[py,px]; ys,xs=np.nonzero(l==k); t=ys.min(); x=int(xs[ys==t].min())
-        yy,xx=np.nonzero((a[...,3]>0)&(l!=k)); 近=(yy<=t-3)&(yy>=t-远)&(abs(xx-x)<=远)
-        if not 近.any(): print('叶子',px,py,'上头没有藤'); continue
-        d=(yy[近]-t)**2+(xx[近]-x)**2; i=int(d.argmin()); 连(a,int(xx[近][i]),int(yy[近][i]),x,t,tuple(a[t,x]) if int(a[t,x,:3].sum())<200 else '2a3316')
+    def 头(l,p): k=l[p[1],p[0]]; ys,xs=np.nonzero(l==k); t=ys.min(); return k,int(xs[ys==t].min()),int(t)
+    for 上,下,*直 in 对:
+        l,_=N.label(a[...,3]>0,np.ones((3,3))); k,x,t=头(l,上); q,u,v=头(l,下); 色柄=tuple(a[t,x]) if int(a[t,x,:3].sum())<200 else '2a3316'
+        yy,xx=np.nonzero((a[...,3]>0)&(l!=k)&(l!=q)); 近=(yy<=t-3)&(yy>=t-远)&(abs(xx-x)<=远)
+        if not 近.any(): print('叶子',上,'上头没有藤'); continue
+        d=(yy[近]-t)**2+(xx[近]-x)**2; i=int(d.argmin()); X,Y=int(xx[近][i]),int(yy[近][i]); 连(a,X,Y,x,t,色柄)
+        if 直: 连(a,*直[0],u,v,色柄); continue                                    # 正上方就有叶簇的，直接垂下来
+        右=int(np.nonzero(l==k)[1][np.nonzero(l==k)[0]<v].max())+2                   # 上头那片叶子的右沿再让两格
+        w=max(u,右); 弯=[(X,Y),(X+(w-X)//2,Y+2),(w-1,Y+6),(w,Y+11),(w,v-4),(u,v)]
+        for (x0,y0),(x1,y1) in zip(弯,弯[1:]): 连(a,x0,y0,x1,y1,色柄)
 def 补根(a,x0,y0,x1,y1):
     """细根画成了一点一点的：挨着的两点之间补上"""
     from scipy import ndimage as N
@@ -110,7 +115,7 @@ def 半腰():
         for y in range(y0,y1):
             for x in range(x0,x1):
                 if a[y,x,3] and int(a[y,x,:3].sum())>330 and not a[y,x-5:x,3].all(): a[y,x]=色('4a3a18')      # 左边是整根树干的那格是树干的亮边，不动
-    挂叶(a,((424,282),(434,296),(996,610),(1008,625),(114,728),(126,740)))
+    挂叶(a,(((424,282),(434,296)),((996,610),(1008,625)),((114,728),(126,740),(125,709))))
     接续(a,1336,176,196,10,.29,9)
     return a
 def 起伏(r,n,高):

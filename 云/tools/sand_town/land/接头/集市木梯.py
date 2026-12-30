@@ -78,6 +78,36 @@ def 零碎(A,M,动):
     for x0,x1,y0,y1 in ((11504,11508,1223,1229),(11401,11405,1301,1304)):        # 缝补摊底下两根柱子：一半踩在上一级、一半悬着，往下接到下一级
         s=np.s_[y0-Y0:y1-Y0,x0-X0:x1-X0]; v=A.copy(); v[s]=A[y0-Y0-3:y0-Y0-2,x0-X0:x1-X0]; m=np.zeros(A.shape[:2],bool); m[s]=A[s][...,3]==0; 改(m,v)
     B=Board(8518,1130,40,40); 托(B,8529,1140,9,6,3101,.31,False); 托(B,8526,1145,15,8,3102); v=A.copy(); m=np.zeros(A.shape[:2],bool); s=np.s_[1130-Y0:1170-Y0,8518-X0:8558-X0]; m[s]=(B.a[...,3]>0)&(A[s][...,3]==0); v[s]=B.a; 改(m,v)      # 坡中台：斜板和平板的梁中间空着一截，垫木接住两头
+def 坡头(A,M):
+    """木廊三右头：长坡的亮边一直画到楼板正面上，把前沿切了一道。坡收在楼板底下，正面照旁边的板补平"""
+    行={1111:'947357',1112:'5c4132',1113:'5c4132',1114:'5c4132',1115:'3e271f',1116:'3e271f',1117:'3e271f',1118:'3e271f'}
+    for Y,c in 行.items():
+        for X in range(10705,10719):
+            v=(int(c[:2],16),int(c[2:4],16),int(c[4:],16),255)
+            if X<10708 and Y in (1112,1113,1114): v=A[Y-Y0,10700-X0]
+            elif X==10708: v=(0x3e,0x27,0x1f,255)
+            A[Y-Y0,X-X0]=v; M[Y-Y0,X-X0]=v
+def 楼板补(A,M,旧M,S,动):
+    """旧梯头拿掉以后，楼板厚度里露出来的该是楼板，不是后面的墙：照同一行最近的、没动过的楼板颜色补。缝补摊楼板左头那个透墙的洞是老毛病，一起补"""
+    import json
+    for t in json.load(open(CLOUD/'planets/art/newlook/踩上去会动/集市/件.json'))['things']:
+        if t.get('type')!='deck': continue
+        x0,x1,y=t['x0']-X0,t['x1']-X0,t['y']-Y0; n=0
+        if x0<0 or y<0 or x1>M.shape[1] or y+9>M.shape[0]: continue
+        for r in range(y+3,y+9):                                                 # 上面三格是板面的亮边，不动
+            码=旧M[r,x0:x1,:3].astype(int)@(65536,256,1); 实=旧M[r,x0:x1,3]>200; 色,数=np.unique(码[实],return_counts=True); 常=色[数>=max(6,实.sum()*.08)]          # 这一行占得多的几种颜色就是楼板
+            是=np.isin(码,常)&实; 木=np.zeros(M.shape[1],bool); 木[x0:x1]=是&~动[r,x0:x1]
+            今=np.isin(M[r,x0:x1,:3].astype(int)@(65536,256,1),常); 补=np.zeros(M.shape[1],bool); 补[x0:x1]=动[r,x0:x1]&(M[r,x0:x1]==S[r,x0:x1]).all(-1)&~今
+            if t['name']=='缝补摊': 补[x0:x0+6]|=~今[:6]&~动[r,x0:x0+6]
+            if t['name']=='木廊一': 段=np.s_[9180-X0:9204-X0]; 补[段]|=动[r,段]&~今[9180-X0-x0:9204-X0-x0]        # 梁底补浅了的一短横
+            if not 木.any(): continue
+            源=np.nonzero(木)[0]
+            for c in np.nonzero(补)[0]:
+                k=源[np.abs(源-c).argmin()]
+                if abs(k-c)>24: continue
+                A[r,c]=旧M[r,k]; 动[r,c]=True; n+=1
+                if M[r,c,3]: M[r,c]=旧M[r,k]
+        if n: print('楼板补',t['name'],n)
 def 补眼(M):
     """石阶和压边石中间漏天光的小眼（四格以内、四面都是实的），照左边那一格补"""
     l,k=ndi.label(M[...,3]==0); z=np.bincount(l.ravel()); 小=(z<=4)[l]&(l>0); 小[:,:11260-X0]=False; n=int(小.sum())
@@ -115,6 +145,19 @@ def 茶馆墙():
             while r<y+9 and a[r,c,3]==0: r+=1
             if r>y: a[y:r,c]=a[r,c]
         存(f,a)
+def 板面(旧M,M):
+    """踩上去会沉的板面是从旧底图上切下来的一条，带着旧梯头：底图换过的格子，板面上跟着换，不然板子一沉旧的就露出来"""
+    import json
+    夹=CLOUD/'planets/art/newlook/踩上去会动/集市'; f=夹/'图.png'; o=旧夹/'踩上去会动_集市_图.png'
+    if not o.exists(): shutil.copy2(f,o)
+    a=np.array(Image.open(o).convert('RGBA'))
+    for t in json.load(open(夹/'件.json'))['things']:
+        if t.get('type')!='deck': continue
+        u,v,w,h=t['deck']; y=t['y']-t.get('deck_top',0)-Y0; x=t['x0']-X0
+        if x<0 or y<0 or x+w>M.shape[1] or y+h>M.shape[0]: continue
+        d=a[v:v+h,u:u+w]; 前,后=旧M[y:y+h,x:x+w],M[y:y+h,x:x+w]; m=(d==前).all(-1)&(前!=后).any(-1)&(后[...,3]>0)&(d[...,3]>0)
+        if m.any(): d[m]=后[m]; print('板面',t['name'],int(m.sum()))
+    if (a!=np.array(Image.open(f).convert('RGBA'))).any(): Image.fromarray(a).save(f,optimize=True); print('踩上去会动/集市/图.png')
 def 主():
     旧夹.mkdir(parents=True,exist_ok=True)
     for k in 块:
@@ -124,11 +167,11 @@ def 主():
     A=读(lambda k:旧夹/f'{k}_lower.png'); 旧=A.copy(); M=读(lambda k:旧夹/f'{k}_main.png'); 旧M=M.copy(); S=读(石墙); 动=np.zeros(A.shape[:2],bool)
     [清(A,q,动) for q in 梯]; [画(A,q,动) for q in 梯]; 梁回(A,动)
     实=M[...,3]>0; m=动&实; n=m&(A[...,3]>0); M[n]=A[n]; n=m&(A[...,3]==0)&(S[...,3]>0); M[n]=S[n]; print('露出来又没有石墙可补的格',int((m&(A[...,3]==0)&(S[...,3]==0)).sum()))
-    零碎(A,M,动); 补眼(M)
+    楼板补(A,M,旧M,S,动); 零碎(A,M,动); 坡头(A,M); 补眼(M)
     for k,(x,y,w,h) in 块.items():
         for n,C in (('lower',A),('main',M)):
             f=np.array(Image.open(旧夹/f'{k}_{n}.png').convert('RGBA')); t=max(y,Y0); e=min(y+h,Y1); f[t-y:e-y]=C[t-Y0:e-Y0,x-X0:x-X0+w]
             if (f!=np.array(Image.open(图夹/k/f'{n}.png').convert('RGBA'))).any(): Image.fromarray(f).save(图夹/k/f'{n}.png',optimize=True); print(k,n)
-    影子(旧M,M,动); 茶馆墙()
+    影子(旧M,M,动); 板面(旧M,M); 茶馆墙()
     print('改了',int((A!=旧).any(-1).sum()),'格')
 if __name__=='__main__': 主()

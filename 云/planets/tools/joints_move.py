@@ -309,6 +309,21 @@ def second():
             o.p, o.hop = low[1:]; q = N.scene(Ls, ["半腰"], d["x0"] - 200, 1400); o.paint(q, q); p = Pad(x0, 1490, 40, 60); p.img(Image.fromarray(q.a), d["x0"] - 200, 1400); P.append(p)
         T.append((t, *P))
     return sheet("第二轮_闸板_板头_吊床", "第二轮修的：门柱、板头、吊床绳角", T)
+def snapped():
+    """四座吊桥掉了一块板的口子：齐切的板头改成断茬。踩在口子边上的样子。旧的 = 第二轮提交那一版"""
+    global OLD
+    T = []; keep = OLD; OLD = "e988e8af7"; N = _sim(0); here = "art/newlook/lianggou/踩上去会动/"; J = [json.loads(subprocess.run(["git", "show", f"{OLD}:./{here}件.json"], cwd=ROOT, capture_output=True, check=True).stdout), json.loads((ROOT / here / "件.json").read_text())]; A = [np.array(_was(here + "图.png", new)) for new in (0, 1)]; OLD = keep
+    for n, x in (("菜墙到茶棚", 1563), ("茶棚到姐妹家", 1971), ("姥姥家到吊床", 1918), ("葡萄桥", 2191)):
+        for her in (0, 1) if n == "菜墙到茶棚" else (0,):
+            P = []
+            for new in (0, 1):
+                N.ATLAS = A[new]; h = N.Host(); d = next(t for t in J[new]["things"] if t["name"] == n); o = N.Bridge(d, h); y = int(o.line(x)); box = (x - 20, y - 26, 46, 48)
+                if her:
+                    h.me.update(x=x - 8, y=o.line(x - 8), ground=True, hit=250)
+                    for _ in range(70): o.step(1 / 60); h.me["hit"] = 0
+                q, f = N.Paper(*box), N.Paper(*box); q.a[:] = (150, 170, 110); o.paint(q, f); q.a[f.ok] = f.a[f.ok]; p = Pad(*box); p.img(Image.fromarray(q.a), *box[:2]); P.append(p)
+            T.append((n + ("，踩着" if her else ""), *P))
+    return sheet("吊桥_掉了的那块板", "吊桥掉了一块板的口子：齐刀切改成断茬，口子里挂一截断板", T)
 def hung():
     """一行行错开的布、绳头、草药、大藤：不补和补，推到同一头。"""
     sys.path.insert(0, str(ROOT / "tools")); import sway_knit as W; T = []; jobs = []
@@ -339,7 +354,7 @@ def hung():
         for g in best[1]: p = Pad(best[2] - 20, best[3] - 18, 40, 40); p.img(Image.fromarray(g), 0, 0); P.append(p)
         T.append((t, *P))
     return sheet("挂着的布和绳头", "挂着的细绳、草药、枝条：一歪就断的地方接住", T)
-ALL = (hung, torn, second, umbrella, scale_bag, scale_coils, turned, ear, plug, lift, cloth, junk, vane, brace, bridges, sheds)
+ALL = (hung, torn, second, snapped, umbrella, scale_bag, scale_coils, turned, ear, plug, lift, cloth, junk, vane, brace, bridges, sheds)
 
 def all_in_one():
     """每张里挑坏得最明显的一格，拼成 旧新并排_8倍.png"""
