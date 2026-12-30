@@ -144,10 +144,14 @@ func _ready() -> void:
 			entry = ""
 		if a.begins_with("--entry="): entry = a.substr(8)
 		if a.begins_with("--part="): part = a.substr(7)
-	# F6 选的是整张砂岩地图里的节点。和命令行 --entry 一样在加载地块前交给 load_area。
-	if OS.is_debug_build() and scene_file_path == "res://planets/scenes/sand_town.tscn" and get_tree().has_meta("cloud_entry"):
+	# F6 的地块入口在加载前解析，室内还需要同步门和碰撞状态。
+	var dev_house := ""
+	if OS.is_debug_build() and scene_file_path.get_file() in ["sand_town.tscn", "oscar_mall.tscn"] and get_tree().has_meta("cloud_entry"):
 		entry = str(get_tree().get_meta("cloud_entry"))
 		get_tree().remove_meta("cloud_entry")
+		if get_tree().has_meta("cloud_house"):
+			dev_house = str(get_tree().get_meta("cloud_house"))
+			get_tree().remove_meta("cloud_house")
 	var hidetest: bool = Array(args).any(func(x): return x.begins_with("--hidetest"))
 	patrol_on = not ("--nopatrol" in args or "--selftest" in args or hidetest or Array(args).any(func(x): return x.begins_with("--towntest") or x.begins_with("--streamtest") or x.begins_with("--ringtest") or x.begins_with("--touchtest")))
 	part = day.begin(planet)
@@ -159,6 +163,17 @@ func _ready() -> void:
 		world.planets.sand.residents.append({"area":"sand_shaichang","name":"折跃商人","who":"sand_teller",
 			"at":1160,"y":280,"facing":-1,"act":"suspense","times":1,"idle":3})
 	load_area(start, entry)
+	if dev_house != "" and area.town and area.town.houses.has(dev_house):
+		area.town.enter(dev_house)
+		snap_cam()
+		# 粮水铺开局正对着看守。F6 选他低头数粮的时刻进屋，留出躲藏时间。
+		if dev_house == "sand_huaishu/liang":
+			for guard in patrols:
+				if guard.kind == "tally":
+					var pose: Dictionary = guard.snapshot()
+					pose.step = guard.TALLY
+					pose._st = 0.0
+					guard.restore(pose, 0.0)
 	if counters and area.town:
 		(load("res://planets/scripts/shops/town.gd") as GDScript).new().setup(self, true)
 	if "--selftest" in args:
@@ -208,18 +223,28 @@ func probe(key: String) -> void:
 			print("PROBE f=%d pos=%s state=%s stood=%d hits=%s" % [i, player.position, player.state, player.stood, hits])
 	get_tree().quit()
 
-func dev_map_room() -> String:
-	if planet != "sand" or not newlook or is_west_intro() or not area or not area.stream: return ""
-	# 晒场路面在图块底边下方 10 像素，按躯干所在层判断。
-	var k: int = area.stream.block_at(player.feet() - Vector2(0, 20))
-	if k < 0: return "town"
-	var block: String = area.stream.blocks[k].id
-	if block.begins_with("sand_ji_"): return "market"
-	if block.begins_with("sand_qu_"): return "drain"
-	if block.begins_with("sand_lg_"): return "ravine"
-	if block == "sand_ganji": return "road"
-	if block == "sand_shaichang": return "roof"
-	return "town"
+func dev_map_room(rooms: Array, path: String) -> String:
+	if not area or not area.stream: return ""
+	var inside := ""
+	if area.town:
+		for id in area.town.houses:
+			if area.town.inside(id):
+				inside = area.town.real(id)
+				break
+	var best := INF
+	var found := ""
+	for r in rooms:
+		if r.get("scene") != path or r.get("house", "") != inside: continue
+		# 环形地图两端也有相同门牌。楼层比水平距离优先。
+		for suffix in ["", "@e", "@w"]:
+			var key: String = area.key(str(r.entry).replace("/", suffix + "/"))
+			if not area.nodes.has(key): continue
+			var diff: Vector2 = area.v(area.nodes[key]) - player.feet()
+			diff.y *= 2.0
+			if diff.length_squared() < best:
+				best = diff.length_squared()
+				found = r.id
+	return found
 
 func is_west_intro() -> bool: return false
 
@@ -335,6 +360,10 @@ func load_area(id: String, entry: String) -> void:
 		area.queue_free()
 	area = AREA_SCRIPT.new()
 	area.build(id, self)
+	# F6 的店面落点和街上的门牌共用一份坐标。没有室内的店只到门前。
+	if OS.is_debug_build() and id == "oscar_mall":
+		for sign: Array in get("facts").signs:
+			area.nodes["sign/" + str(sign[3])] = [roundf((sign[0] + sign[1]) * 0.5), sign[2]]
 	if _kept != null: for l in area.layers: _kept[l.texture] = true
 	add_child(area)
 	move_child(area, 0)

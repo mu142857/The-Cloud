@@ -137,6 +137,10 @@ func _ready() -> void:
 	if from_mall:
 		get_tree().remove_meta(&"oscar_from_mall")
 	hero.position = Vector2(door_x, FLOOR_Y)
+	# Hero 入树时会记住脚下坐标，F6 必须在这之前落位。
+	if OS.is_debug_build() and get_tree().has_meta("dev_warp_x"):
+		hero.position.x = float(get_tree().get_meta("dev_warp_x"))
+		get_tree().remove_meta("dev_warp_x")
 	add_child(hero)
 	if central:
 		add_child(hall.door)

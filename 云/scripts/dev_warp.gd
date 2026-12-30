@@ -4,6 +4,7 @@ extends CanvasLayer
 ## 正篇里原来就有 F12 开发者面板（scripts/dev_panel.gd：跳节拍、状态、开关），它只在 level_forest 里；
 ## 这个面板管的是「所有星球的所有地图」，F12 传送页最上面有按钮开它，F12 的「快走」和这里的「快速移动」是同一个开关。
 ##
+## 12-30 砂岩星和奥斯卡星按猫娘星、雪原的空间布局画总图。带 + 的地方点开看各层，右键回总图。
 ## 用法：
 ##   左上角「地图」小按钮 / 数字 1 左边那个键（` ~）/ F6    开 / 关（开着时 Esc 也关）。全程用鼠标点，不抢方向键
 ##               12-26 用户「控制面板在哪里我没有看见」：F6 在编辑器内嵌的游戏窗口里是编辑器的「运行当前场景」，到不了游戏，
@@ -49,6 +50,10 @@ var fast := false                 # 快速移动勾着
 var _on := false                  # debug 构建才有面板
 var _planets: Array = []          # [{id, name, icon, rooms: [{id, name, at: Rect2, scene / story+room / view, ...}], links}]
 var _pi := 0                      # 现在看的是第几颗
+var _region := ""                 # 空串是整星，放大后沿用同一套地图绘制和点选
+var _hint: Label
+var _back: Button
+var _here := {}                   # 打开时定位一次，绘制卡片时不重复搜整张地图
 var _root: Control
 var _map: Control
 var _info: Label
@@ -131,9 +136,9 @@ func open() -> void:
 		return
 	if _root == null:
 		_build()
-	var here := _find_here()
-	if here.x >= 0:
-		_pi = here.x
+	_here = _find_here()
+	if not _here.is_empty():
+		_pi = _here.planet
 	_show_planet(_pi)
 	visible = true
 
@@ -143,8 +148,10 @@ func _open_at(id: String) -> void:
 	await _frames(20)
 	open()
 	for i in _planets.size():
-		if str(_planets[i]["id"]) == id:
+		if str(_planets[i]["id"]) == id.get_slice(":", 0):
 			_show_planet(i)
+			if id.contains(":"):
+				_zoom(id.get_slice(":", 1))
 
 
 ## -- --warp_png=路径：两秒以后存一张屏幕再退出（给面板拍照用，配 --warp_open）
@@ -229,8 +236,13 @@ func _load_data() -> void:
 				room["at"] = Rect2(float(r["at"][0]), float(r["at"][1]), float(r["at"][2]), float(r["at"][3]))
 				rooms.append(room)
 			links = p.get("links", [])
+		var regions := {}
+		for group in p.get("regions", []):
+			var a: Array = group.at
+			regions[group.id] = {"id": group.id, "name": group.name, "cover": group.cover,
+				"at": Rect2(a[0], a[1], a[2], a[3])}
 		_planets.append({"id": str(p.get("id", "")), "name": str(p.get("name", "")), "icon": str(p.get("icon", "")), "icon_region": p.get("icon_region"),
-			"unit": float(p.get("unit", 0.0)), "rooms": rooms, "links": links})
+			"regions": regions, "unit": float(p.get("unit", 0.0)), "rooms": rooms, "links": links})
 
 
 ## 这个区块怎么进："scene" / "story" / "view" / ""
@@ -244,35 +256,53 @@ func _kind(room: Dictionary) -> String:
 	return ""
 
 
-## 现在是不是就在这个区块里
-func _is_here(room: Dictionary) -> bool:
+## 多个入口共用场景时，按屋内状态、路网节点或站内位置选唯一的一格。
+func _find_here() -> Dictionary:
 	var cs := get_tree().current_scene
-	if cs == null:
-		return false
-	match _kind(room):
-		"scene":
-			# 砂岩星的镇、集市和地下共用同一个场景，按脚下的地图块定位。
-			if room.has("entry") and cs.has_method("dev_map_room") and str(room["scene"]) == "res://planets/scenes/sand_town.tscn":
-				return cs.dev_map_room() == room["id"]
-			if room["scene"] == "res://planets/scenes/sand_wilds.tscn" and cs.scene_file_path == "res://planets/scenes/sand_new.tscn":
-				return true
-			return cs.scene_file_path == str(room["scene"])
-		"story":
-			if cs.scene_file_path != STORY_SCENE or not "chapter" in cs or not "story" in cs or cs.get("story") == null:
-				return false
-			var w = cs.get("story").get("world")
-			return str(cs.get("chapter")) == str(room["story"]) and w != null and str(w.get("room")) == str(room["room"])
-	return false
-
-
-## 现在在哪颗星球的哪个区块：Vector2i(星球, 区块)；找不到 = (-1, -1)
-func _find_here() -> Vector2i:
+	if cs == null: return {}
+	var path := cs.scene_file_path
+	if path == "res://planets/scenes/sand_arrival.tscn":
+		path = "res://planets/scenes/sand_town.tscn"
+	var chapter := ""
+	var story_room := ""
+	if path == STORY_SCENE and cs.get("story") != null:
+		var world = cs.get("story").get("world")
+		if world != null:
+			chapter = str(cs.get("chapter"))
+			story_room = str(world.get("room"))
+	var alias := ""
+	if path == "res://scenes/city_test.tscn" or (chapter == "final" and story_room == "city"):
+		alias = "law_street"
+	elif chapter == "final" and story_room == "home_train":
+		alias = "carriage"
+	elif path == "res://planets/scenes/sand_new.tscn":
+		alias = "wilds"
+	elif path == "res://planets/scenes/oscar_metro.tscn":
+		alias = "carriage" if cs.get("_riding") else "trial"
 	for i in _planets.size():
-		var rooms: Array = _planets[i]["rooms"]
-		for j in rooms.size():
-			if _is_here(rooms[j]):
-				return Vector2i(i, j)
-	return Vector2i(-1, -1)
+		var rooms: Array = _planets[i].rooms
+		var closest := INF
+		var found := {}
+		var node_id = null
+		for r in rooms:
+			if alias != "":
+				if r.id != alias: continue
+			elif r.has("story"):
+				if chapter != r.story or story_room != r.room: continue
+			elif r.get("scene") != path:
+				continue
+			elif r.has("entry") and cs.has_method("dev_map_room"):
+				if node_id == null: node_id = cs.dev_map_room(rooms, path)
+				if r.id != node_id: continue
+			elif r.has("x"):
+				var d := absf(cs.get("hero").position.x - float(r.x))
+				if d >= closest: continue
+				closest = d
+				found = {"planet": i, "room": r}
+				continue
+			return {"planet": i, "room": r}
+		if not found.is_empty(): return found
+	return {}
 
 
 func _thumb_path(planet: Dictionary, room: Dictionary) -> String:
@@ -322,12 +352,14 @@ func _build() -> void:
 	title.add_theme_font_size_override("font_size", 14)
 	title.add_theme_color_override("font_color", UITheme.WARM)
 	_root.add_child(title)
-	var hint := Label.new()
-	hint.text = "先选星球，再点区块   ` / Esc 关"
-	hint.position = Vector2(72, 6)
-	hint.add_theme_font_size_override("font_size", FS)
-	hint.add_theme_color_override("font_color", UITheme.TEXT_DIM)
-	_root.add_child(hint)
+	_hint = Label.new()
+	_hint.position = Vector2(72, 6)
+	_hint.add_theme_font_size_override("font_size", FS)
+	_hint.add_theme_color_override("font_color", UITheme.TEXT_DIM)
+	_root.add_child(_hint)
+	_back = _small_btn("返回总图", _zoom.bind(""), "右键也可以返回总图")
+	_back.position = Vector2(74, 3)
+	_root.add_child(_back)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 3)
 	bar.alignment = BoxContainer.ALIGNMENT_END
@@ -443,11 +475,20 @@ func _show_planet(i: int) -> void:
 		_planet_btns[k].modulate = Color(1.2, 1.2, 1.2) if on else Color(0.62, 0.62, 0.62)
 		_planet_btns[k].add_theme_stylebox_override("normal", UITheme.box(Color(0.12, 0.18, 0.16, 0.9) if on else Color(0.06, 0.09, 0.09, 0.7),
 			UITheme.WARM if on else Color(0.2, 0.26, 0.24), 1))
+	_zoom("")
+	_save_cfg()
+
+
+func _zoom(id: String) -> void:
+	var groups: Dictionary = _planets[_pi].regions
+	_region = id if groups.has(id) else ""
+	_back.visible = _region != ""
+	_hint.position.x = 144 if _back.visible else 72
+	_hint.text = str(groups[id].name) if _back.visible else ("点 + 展开区域" if not groups.is_empty() else "先选星球，再点区块   ` / Esc 关")
 	_layout()
 	_hover = -1
 	_refresh_info()
 	_map.queue_redraw()
-	_save_cfg()
 
 
 ## 把这颗星球的区块缩放到地图区里：横竖各自缩（不等比），一格最多 unit 像素（区块少的星球不会撑成一大块）；整张图居中
@@ -455,6 +496,9 @@ func _layout() -> void:
 	_blocks.clear()
 	var p: Dictionary = _planets[_pi]
 	var rooms: Array = p["rooms"]
+	if not p.regions.is_empty():
+		rooms = rooms.filter(func(r): return r.get("region", "") == _region)
+		if _region == "": rooms.append_array(p.regions.values())
 	if rooms.is_empty():
 		return
 	var all: Rect2 = rooms[0]["at"]
@@ -488,22 +532,35 @@ func _map_input(e: InputEvent) -> void:
 			_hover = h
 			_refresh_info()
 			_map.queue_redraw()
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var h := _block_at(e.position)
-		if h >= 0:
-			_go(_planets[_pi], _blocks[h]["room"])
+	elif e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_RIGHT and _region != "":
+			_zoom("")
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			var h := _block_at(e.position)
+			if h < 0: return
+			var room: Dictionary = _blocks[h].room
+			if room.has("cover"):
+				_zoom(room.id)
+			else:
+				_go(_planets[_pi], room)
 
 
 func _refresh_info() -> void:
 	if _hover < 0 or _hover >= _blocks.size():
 		_info.text = "绿边 = 能进去走    蓝边 = 只有图，点了看图    灰 = 还没做    黄边 = 你在这儿"
+		if not _planets[_pi].regions.is_empty():
+			_info.text = "点击地点传送    右键返回总图    黄边是当前位置" if _region != "" else "带 + 的区域可展开    其余地点直接传送    黄边是当前位置"
 		_info.add_theme_color_override("font_color", UITheme.TEXT_DIM)
 		return
 	var r: Dictionary = _blocks[_hover]["room"]
-	var how := "还没做，进不去"
+	var how := "点击展开区域" if r.has("cover") else "还没做，进不去"
 	match _kind(r):
 		"scene":
 			how = "点击进入   " + str(r["scene"]).get_file()
+			if not _planets[_pi].regions.is_empty():
+				how = "直接进屋" if r.has("house") else "点击传送"
+				if str(r.get("entry", "")).begins_with("sign/"): how = "传送到店面前"
+				if r.id == "carriage": how += "   金融街 → 法务街"
 		"story":
 			how = "点击进入   正篇「%s」这一章的自由探索" % r["story"]
 		"view":
@@ -528,10 +585,12 @@ func _draw_map() -> void:
 		var room: Dictionary = _blocks[i]["room"]
 		var rc: Rect2 = _blocks[i]["rect"]
 		var kind := _kind(room)
-		var here := _is_here(room)
+		var group := room.has("cover")
+		var here: bool = _here.get("planet") == _pi and (_here.room.get("region") == room.id if group else _here.room.id == room.id)
+		if group: kind = "scene"
 		var edge := C_PLAY if kind in ["scene", "story"] else (C_VIEW if kind == "view" else C_NONE)
 		_map.draw_rect(rc, Color(0.07, 0.1, 0.1) if kind != "" else Color(0.05, 0.06, 0.06))
-		var t := _tex(_thumb_path(p, room))
+		var t := _tex(_thumb_path(p, {"id": room.cover} if group else room))
 		if t == null and room.has("preview"):
 			t = _tex(str(room.preview))
 		if t != null:
@@ -539,7 +598,7 @@ func _draw_map() -> void:
 			var ts := t.get_size()
 			var k := maxf(rc.size.x / ts.x, rc.size.y / ts.y)
 			var src := Rect2((ts - rc.size / k) / 2.0, rc.size / k)
-			_map.draw_texture_rect_region(t, rc, src, Color(1, 1, 1) if i == _hover or here else Color(0.78, 0.78, 0.78))
+			_map.draw_texture_rect_region(t, rc, src, Color.WHITE if i == _hover or here or not p.regions.is_empty() else Color(0.78, 0.78, 0.78))
 		# 名字：方块底下一条深底。一行放不下就折行（窄高的方块一行一两个字往上摞），连折行都放不下才截掉后面的
 		var lines := _wrap(f, str(room["name"]), rc.size.x - 4.0, maxi(1, int((rc.size.y - 2.0) / 13.0)))
 		var sh := lines.size() * 13.0 + 1.0
@@ -547,6 +606,11 @@ func _draw_map() -> void:
 		for li in lines.size():
 			_map.draw_string(f, Vector2(rc.position.x + 3, rc.end.y - 3 - (lines.size() - 1 - li) * 13.0), lines[li],
 				HORIZONTAL_ALIGNMENT_LEFT, -1, FS, UITheme.TEXT if kind != "" else UITheme.TEXT_DIM)
+		if group:
+			var mark := rc.position + Vector2(rc.size.x - 7, 6)
+			_map.draw_rect(Rect2(mark - Vector2(5, 5), Vector2(11, 11)), Color(0.01, 0.04, 0.03, 0.84))
+			_map.draw_rect(Rect2(mark - Vector2(3, 0), Vector2(7, 1)), UITheme.TEXT)
+			_map.draw_rect(Rect2(mark - Vector2(0, 3), Vector2(1, 7)), UITheme.TEXT)
 		var c := C_HERE if here else (edge.lightened(0.35) if i == _hover else edge)
 		_map.draw_rect(Rect2(rc.position + Vector2(0.5, 0.5), rc.size - Vector2(1, 1)), c, false, 1.0)
 		if here or i == _hover:
@@ -559,6 +623,8 @@ func _wrap(f: Font, name: String, w: float, max_lines: int) -> PackedStringArray
 	if f.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, FS).x <= w:
 		out.append(name)
 		return out
+	if max_lines >= 2 and name.ends_with("二楼") and f.get_string_size(name.left(-2), HORIZONTAL_ALIGNMENT_LEFT, -1, FS).x <= w:
+		return PackedStringArray([name.left(-2), "二楼"])
 	var k := name.find("（")
 	if k > 0:
 		name = name.substr(0, k)
@@ -607,6 +673,11 @@ func _go(planet: Dictionary, room: Dictionary) -> void:
 			_clear_story_metas()
 			if str(room.get("entry", "")) != "":
 				get_tree().set_meta("cloud_entry", str(room["entry"]))
+			if room.has("house"): get_tree().set_meta("cloud_house", str(room.house))
+			if room.has("x"): get_tree().set_meta("dev_warp_x", float(room.x))
+			if room.scene == "res://planets/scenes/oscar_metro.tscn":
+				var fare = load("res://planets/scripts/oscar_metro/fare.gd")
+				fare.trip = {"from": "central", "to": "law", "trial": false} if room.id == "carriage" else {}
 			_swap(str(room["scene"]))
 		"story":
 			# 和 F12 地图点别的章的方块一样：重新载入正篇，进那一章的自由探索，站在那个房间（level_forest._free_pick / _free_spawn）
@@ -627,7 +698,8 @@ func _to_title() -> void:
 ## 上一次传送留下的「进哪一章、自由探索哪个房间」都清掉，免得带到下一个地方
 func _clear_story_metas() -> void:
 	CF.reset()
-	if get_tree().has_meta("cloud_entry"): get_tree().remove_meta("cloud_entry")
+	for key in ["cloud_entry", "cloud_house", "dev_warp_x"]:
+		if get_tree().has_meta(key): get_tree().remove_meta(key)
 	for m in [LF_FREE, LF_FREE_CH, "level_forest_dev_beat", "level_forest_dev_stage"]:
 		if Engine.has_meta(m):
 			Engine.remove_meta(m)
@@ -671,6 +743,7 @@ func _shots(only: String) -> void:
 		for room in p["rooms"]:
 			var kind := _kind(room)
 			var out := ProjectSettings.globalize_path(_thumb_path(p, room))
+			if "--warp_missing" in OS.get_cmdline_user_args() and FileAccess.file_exists(out): continue
 			var img: Image = null
 			if kind == "view":
 				var t := _tex(str(room["view"]))
@@ -679,9 +752,15 @@ func _shots(only: String) -> void:
 			elif kind != "":
 				_go(p, room)
 				await _frames(170 if kind == "story" else 100)
-				if _is_here(room):
+				var here := _find_here()
+				if here.get("room") == room:
+					if DisplayServer.get_name() == "headless":
+						ok += 1
+						continue
 					RenderingServer.force_draw(false)
 					img = get_viewport().get_texture().get_image()
+				else:
+					print("WARP_SHOT landed ", here.get("room", {}).get("id", "unknown"))
 			if img == null:
 				if kind != "":
 					fail.append("%s/%s" % [p["id"], room["id"]])

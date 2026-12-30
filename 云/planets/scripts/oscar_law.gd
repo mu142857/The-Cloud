@@ -106,12 +106,17 @@ func _ready() -> void:
 	$Chen.queue_free()
 	hero.bounds = Vector2(38,1402)
 	hero.solid_fn = func(p: Vector2) -> bool: return p.y >= _floor(p.x)
-	hero.position = Vector2(EAST,GROUND-1.0)
+	var warp := OS.is_debug_build() and get_tree().has_meta("dev_warp_x")
+	var spawn_x := EAST
+	if warp:
+		spawn_x = float(get_tree().get_meta("dev_warp_x"))
+		get_tree().remove_meta("dev_warp_x")
+	hero.position = Vector2(spawn_x, GROUND-1.0)
 	hero.facing = -1
 	add_child(hero)
 	move_child(hero,$Shafts.get_index()+1)
 	hero.set_light(Hero.light_for("city"))
-	cam.position = Vector2(1200,175)
+	cam.position = Vector2(clampf(spawn_x, 240, 1200),175)
 	office_open = ResourceLoader.exists(OFFICE)
 	for one: String in ["gate_west_in","gate_east_in","office_in","office_door","gate_west","gate_east","office_front"]: pieces[one] = _art(LAW+one+".png")
 	printer = _art(LAW+"dispenser_wall.png")
@@ -211,7 +216,7 @@ func _ready() -> void:
 	if get_tree().has_meta(&"oscar_from_office"):
 		get_tree().remove_meta(&"oscar_from_office")
 		_back_on_street()
-	else: _arrive()
+	elif not warp: _arrive()
 	if get_tree().has_meta(PLACE): get_tree().remove_meta(PLACE)
 	fx.bus = "SFX"
 	fx.volume_db = -12
