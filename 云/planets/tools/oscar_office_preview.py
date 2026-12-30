@@ -67,6 +67,9 @@ def facing(z, dx):
     return int(rule[1]) if dx == 0 else int(rule[2])
 
 
+HOOD = re.search(r'HOOD := "(\w)"', (art.ROOT / "planets/scripts/oscar_robe.gd").read_text())[1]
+
+
 def hero(o, x, foot, pose=None, face=1, lit=True, walk=0, amt=None, legs=None, grip=None, robe=False):
     """pose 是 hero.png 的 [行, 格]，没有就用平时走路那张。grip：一条触手翻过桌沿去够哪儿，照 body.gd 的 _limp。robe 穿着律师袍。"""
     a = np.zeros((H, W, 4), np.uint8); sit = foot < 228; root = foot - 18
@@ -76,12 +79,13 @@ def hero(o, x, foot, pose=None, face=1, lit=True, walk=0, amt=None, legs=None, g
     if sit and robe: legs = [[(a * .7, b + 5) if b < 10 else (a, b + 3) for a, b in p] for p in legs]      # 袍子长一截，触手从更低的地方出来
     for i, p in enumerate(legs): art.tentacle(a, [(x + dx * face, min(227, root + dy)) for dx, dy in p], 4.2, 1.1, i < 2)
     a[..., :3] = a[..., :3] * ((.64, .60, .66) if sit else (1, 1, 1))
-    hem = int(foot - (7 if robe else 13)); a[:hem] = 0
+    low = robe and sit and pose; hem = int(foot + 4 if low else foot - (7 if robe else 13)); a[:hem] = 0
     if grip:
         r0, g0 = np.array((x + 9 * face, root), float), np.array(grip, float); c1, c2 = r0 + (24 * face, 16), g0 + (-36 * face, -22); b = np.zeros_like(a)
-        art.tentacle(b, [tuple((1 - t) ** 3 * r0 + 3 * (1 - t) ** 2 * t * c1 + 3 * (1 - t) * t * t * c2 + t ** 3 * g0) for t in np.linspace(0, 1, 12)], 4.2, 1.1, False); b[..., :3] = b[..., :3] * (.64, .60, .66); m = b[..., 3] > 0; a[m] = b[m]
+        way = [tuple(r0), (170, 201), (176, 187), (190, 182), (212, 183), (230, 186), (242, 185), tuple(g0)] if sit else [tuple((1 - t) ** 3 * r0 + 3 * (1 - t) ** 2 * t * c1 + 3 * (1 - t) * t * t * c2 + t ** 3 * g0) for t in np.linspace(0, 1, 12)]      # 坐着：翻过桌角，从电话后头绕过去，照 body.gd 的 PATH
+        art.tentacle(b, way, 3.3, .7, False); b[..., :3] = b[..., :3] * (.64, .60, .66); m = b[..., 3] > 0; a[m] = b[m]
     if robe and not pose: pose = (0, walk)
-    if pose: c = art.pic("planets/art/oscar/robe/robe.png" if robe else "planets/art/hero/hero.png")[pose[0] * 76:pose[0] * 76 + 76, pose[1] * 80:pose[1] * 80 + 80]; top = foot - 70
+    if pose: c = art.pic(f"planets/art/oscar/robe/robe{'_sit' if low else ''}_{HOOD}.png" if robe else "planets/art/hero/hero.png")[pose[0] * 76:pose[0] * 76 + 76, pose[1] * 80:pose[1] * 80 + 80]; top = foot - 70
     else: c = art.pic("art/characters/hero/hero_small.png")[:72, walk * 80:walk * 80 + 80]; top = foot - 66
     if face < 0: c = c[:, ::-1]
     x0 = int(x) - (38 if face > 0 else 41); blend_px(a, c, x0, int(top)); d = 238 - x; k = max(0, 1 - np.hypot(d, 172 - (foot - 30)) / 150) * 2 if lit else 0
@@ -103,7 +107,7 @@ def street(o, lang, passer=None):
     blend(o, cell("glass", dict(cell=[130, 112], cols=1), LANG[lang]), 346, 54)
 
 
-def scene(lang="zh", lit=True, sway=0, door=0, client=None, spot=335, heap=None, who=None, dx=0, tilt=0, slide=False, trainee=None, slats=0, papers=0.0, pull=False, phone=0, drawer=0, near=True, cam=0, kind="pelican", gift=False, passer=None, hook=True, clerk=None, empty=False, form=None):
+def scene(lang="zh", lit=True, sway=0, door=0, client=None, spot=335, heap=None, who=None, dx=0, tilt=0, slide=False, trainee=None, slats=0, papers=0.0, pull=False, phone=0, drawer=0, near=True, cam=0, kind="pelican", gift=False, passer=None, hook=True, clerk=None, empty=False, form=None, badge=None):
     """hook 公用律师袍还挂在墙上；empty 椅子上没人；form 桌上那张入职的纸（0 没印，1 印过了）；clerk (画好的一张, "seat"|"front") 招聘的人。client: (动作, 第几格)；who: hero() 的参数，加一个 z：back 走在桌子后头、seat 坐着、front 在最前面。"""
     o = np.zeros((H, W, 3)); i = {0: 1, -4: 2, -8: 3, 4: 4, 8: 5}[sway] if lit else 0; on = int(lit); t = (1, 1, 1) if lit else (.42, .5, .52); at = lambda n: R[n]["at"]
     street(o, lang, passer); blend(o, cell("back", R["back"], i), 0, 0); [blend(o, cell("hook", J["hire"]["hook"], i), *J["hire"]["hook"]["at"])] if not hook else 0; blend(o, cell("blinds", R["blinds"], on * 5 + slats), *at("blinds"))
@@ -124,8 +128,9 @@ def scene(lang="zh", lit=True, sway=0, door=0, client=None, spot=335, heap=None,
     blend(o, cell("phone", R["phone"], on * 3 + phone), *at("phone")); blend(o, cell("lamp", R["lamp"], (7 if lit else 6) if pull else i), *at("lamp"))
     if heap is not None: blend(o, fade(cell("heap", R["heap"], heap), 1, t), *at("heap"))
     if form is not None: blend(o, cell("form", J["hire"]["form"], form), *J["hire"]["form"]["at"])
+    if badge is not None: blend(o, cell("badge", J["hire"]["badge"], badge), *J["hire"]["badge"]["at"])
     if clerk is not None and clerk[1] == "seat": over(o, clerk[0])
-    if who and who["z"] == "seat" and not dx: h()
+    if who and who["z"] == "seat" and not dx: h(); blend(o, cell("phone", R["phone"], on * 3 + phone), *at("phone"))
     blend(o, cell("chair", R["chair"], on), at("chair")[0] + shift, at("chair")[1])
     if client: inf = P[kind]; q = a[client[0]]; blend(o, fade(cell(kind, inf, q[0] + client[1] % q[1]), 1, t), spot - inf["foot"][0], 228 - inf["foot"][1])
     if dx or slide: st()

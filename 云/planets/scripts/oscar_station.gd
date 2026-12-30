@@ -8,6 +8,8 @@ const MALL := "res://planets/scenes/oscar_mall.tscn"
 const DIALOG := preload("res://scripts/story_dialogue.gd")
 const HALL := preload("res://planets/scripts/oscar_hall.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
+const HERO := preload("res://planets/scripts/oscar_hero.gd")
+const BAG := preload("res://planets/scripts/oscar_bag.gd")
 const KIOSK := preload("res://planets/scripts/oscar_metro/kiosk.gd")
 const READER := preload("res://planets/scripts/oscar_metro/reader.gd")
 const CAR := preload("res://art/flashback/train_car.png")
@@ -67,7 +69,8 @@ const MESSAGES := [
 
 @export var central := false
 
-var hero := Hero.new()
+var hero := HERO.new()
+var bag := BAG.new()
 var cam := Camera2D.new()
 var dialog := DIALOG.new()
 var hud := CanvasLayer.new()
@@ -173,6 +176,8 @@ func _ready() -> void:
 	sound.bus = "SFX"
 	sound.volume_db = -10
 	add_child(sound)
+	bag.can = func() -> bool: return not busy and not inside and is_nan(walk_to) and not kiosk.busy() and not is_instance_valid(exchange)
+	add_child(bag)
 	_refresh_prompt()
 	if central and from_mall:
 		_come_down()
@@ -318,7 +323,7 @@ func _process(delta: float) -> void:
 		_tidy(delta)
 	kiosk.look(hero.position.x)
 	hero.dir = 0
-	if busy or DevWarp.visible:
+	if busy or DevWarp.visible or bag.shown:
 		if not is_nan(walk_to) and not DevWarp.visible:
 			hero.dir = signi(int(signf(walk_to - hero.position.x)))
 			_move_camera(delta)

@@ -193,5 +193,7 @@ def ball(hood):
 
 
 if __name__ == "__main__":
-    OUT.mkdir(parents=True, exist_ok=True); hood = next((a for a in sys.argv[1:] if a in "BC"), "C"); put = lambda a, n: Image.fromarray(a).save(OUT / f"{n}.png", optimize=True)
-    put(sheet(BIG, hood), "robe"); put(sheet(BIG, hood, rows=SIT, drop=17, floor=75), "robe_sit"); put(ball(hood), "robe_ball")
+    OUT.mkdir(parents=True, exist_ok=True);
+    for hood in [a for a in sys.argv[1:] if a in "BC"] or "CB":          # 两种兜帽都出，游戏里用哪种只看 scripts/oscar_robe.gd 的 HOOD
+        put = lambda a, n: Image.fromarray(a).save(OUT / f"{n}_{hood}.png", optimize=True); stand, sit = sheet(BIG, hood), sheet(BIG, hood, rows=SIT, drop=17, floor=75)
+        put(stand, "robe"); put(sit, "robe_sit"); put(ball(hood), "robe_ball"); put(np.concatenate([stand[:76], sit[:76]], 0), "robe_small")      # small：平时走路那一行，下面一行是同一格坐着的

@@ -9,7 +9,7 @@ const FLOOR_Y := 218.0
 const DOOR_X := 312.0
 
 var here := "central"
-var hero := Hero.new()
+var hero := preload("res://planets/scripts/oscar_hero.gd").new()
 var kiosk := KIOSK.new()
 var reader := READER.new()
 var train := Node2D.new()

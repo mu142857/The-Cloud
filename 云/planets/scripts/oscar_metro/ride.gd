@@ -5,6 +5,8 @@ extends Node2D
 ## 上车 → 关门 → 离站 → 隧道 → 天色变过去 → 进站 → 开门，走到门口按 E 下车。行车 12.6 秒，按住空格快进到进站。
 ## 从哪到哪读 fare.gd 的 trip。直接打开这个场景时没有 trip，就进试坐的小站台（trial.gd），买票上车一整套都能走。
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
+const HERO := preload("res://planets/scripts/oscar_hero.gd")
+const BAG := preload("res://planets/scripts/oscar_bag.gd")
 const OUTSIDE := preload("res://planets/scripts/oscar_metro/outside.gd")
 const RIDERS := preload("res://planets/scripts/oscar_metro/riders.gd")
 const SWEEP := preload("res://planets/scripts/oscar_metro/sweep.gdshader")
@@ -22,7 +24,8 @@ var to := ""
 var t := START
 var outside := OUTSIDE.new()
 var riders := RIDERS.new()
-var hero := Hero.new()
+var hero := HERO.new()
+var bag := BAG.new()
 var leaves: Array[Sprite2D] = []
 var straps := Node2D.new()
 var light := Sprite2D.new()
@@ -85,6 +88,8 @@ func _ready() -> void:
 	add_child(dim)
 	_hud()
 	_sounds()
+	bag.can = func() -> bool: return not _busy and not _moving and t > 0.2
+	add_child(bag)
 	_guest()
 
 
@@ -299,7 +304,7 @@ func _walk(delta: float) -> void:
 			_moving = sit < 1.0
 		return
 	hero.dir = 0
-	if _busy:
+	if _busy or bag.shown:
 		return
 	if t < SHUT.x - 0.05:                                         # 刚上车：自己往里走两步
 		hero.dir = 1

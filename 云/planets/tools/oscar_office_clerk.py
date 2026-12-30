@@ -151,6 +151,7 @@ def acts():
     A["wait"] = [s(nod=5 + (i in (4, 5, 6)), at=(3, 0), blink=i == 9) for i in range(12)]
     A["point"] = [s(nod=n, at=(4, 1), near=(x, 186)) for n, x in ((10, 33), (16, 38), (20, 42), (20, 44), (18, 44))]
     A["rest"] = [s(nod=18 - (i > 5), at=(4, 1), near=(44, 186), blink=i == 8) for i in range(10)]
+    A["turn"] = [s(nod=n, at=(3, 2), near=p) for n, p in ((18, (38, 185)), (22, (30, 185)), (25, (24, 186)), (26, (23, 184)), (24, (24, 183)), (20, (28, 186)), (12, (32, 187)), (6, (31, 187)))]          # 把桌上那块工牌翻个面
     A["rise"] = [dict(nod=22, at=(1, 2), near=(4, 196), **floor), dict(nod=26, at=(-1, 4), lean=-3, near=(-14, 203), **floor), dict(sit=.85, nod=24, at=(-1, 3), lean=-2, near=(-18, 202), bag=(-18, 202)), dict(sit=.6, nod=18, near=(-16, 199), bag=(-16, 199)), dict(sit=.45, nod=14, near=(-12, 199), bag=(-12, 199)), dict(sit=.2, nod=12, near=(-9, 200), bag=(-9, 200)), dict(sit=0, nod=10, near=(-7, 201), bag=(-7, 201))]
     def go(a, b, **k):
         n = round((b - a) / STEP); out = []
@@ -169,6 +170,17 @@ def acts():
 def cloak(sway):
     """离了他的手、往主角身上落的那件，和 hold 里的是同一件。"""
     k = K(); held(k, (SEAT_X + SPOT + 33, 165), sway, slack=1); return k
+
+
+def badge(turn):
+    """桌沿上那块工牌：0 扣着，1、2 正翻起来，3 正面朝上，照片那格是空的。"""
+    k = K(); x, y = 174, 189
+    if turn == 1: k.poly([(x, y - 4), (x + 11, y - 5), (x + 11, y), (x, y)], "slate", .6, "T"); k.line([(x, y - 4), (x + 11, y - 5)], "paper", 1.6); return k
+    if turn == 2: k.poly([(x, y - 8), (x + 11, y - 8), (x + 11, y), (x, y)], "paper", -.6); k.line([(x, y - 8), (x + 11, y - 8)], "paper", 2.0); return k
+    k.poly([(x + 2, y - 5), (x + 12, y - 5), (x + 11, y), (x, y)], "paper" if turn else "slate", .8 if turn else .2, "T"); k.line([(x, y), (x + 11, y)], "dark", .4)
+    if turn: k.poly([(x + 3, y - 4), (x + 5, y - 4), (x + 4, y - 2), (x + 2, y - 2)], "dark", 1.4, "T"); k.line([(x + 7, y - 4), (x + 10, y - 4)], "slate", -.6, 1, "T"); k.line([(x + 6, y - 2), (x + 8, y - 2)], "slate", -.6, 1, "T"); k.put(k.area([(x + 9, y - 2), (x + 11, y - 2), (x + 10, y), (x + 9, y)]), "rust", 1.2, "T")
+    else: k.line([(x + 5, y - 4), (x + 8, y - 4)], "metal", 1.8, 1, "T")
+    return k
 
 
 def paper(stamped=0):

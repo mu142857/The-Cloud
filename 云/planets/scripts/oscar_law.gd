@@ -6,6 +6,8 @@ extends Node2D
 ## 两个地铁口、街中段的见习律师事务所都长在近墙里（tools/oscar_law_gate.py），墙站在行人后面，图和层次见 docs/奥斯卡法务部/接线.md。
 ## 走台阶、收触手的写法和商业城出站（oscar_station.gd）一样。
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
+const HERO := preload("res://planets/scripts/oscar_hero.gd")
+const POCKET := preload("res://planets/scripts/oscar_bag.gd")
 const KIOSK := preload("res://planets/scripts/oscar_metro/kiosk.gd")
 const READER := preload("res://planets/scripts/oscar_metro/reader.gd")
 ## 街上的行人，每 960 格后排、中排各多少个。想疏一点密一点就改这两个数。
@@ -46,7 +48,8 @@ const DIM := Color(0.42,0.42,0.42)      # 读卡器贴在暗墙上，打孔那�
 const ACT := [KEY_E,KEY_SPACE,KEY_Z,KEY_F,KEY_ENTER]
 
 @onready var cam: Camera2D = $Camera
-var hero := Hero.new()
+var hero := HERO.new()
+var pocket := POCKET.new()             # 随身的小栏，按 B
 var kiosks: Array[Node2D] = []
 var readers: Array[Node2D] = []
 var rooms := Node2D.new()              # 门洞里面
@@ -167,6 +170,8 @@ func _ready() -> void:
 	DevWarp.visibility_changed.connect(_map_toggle)
 	hud.layer = 15
 	add_child(hud)
+	pocket.can = func() -> bool: return not boarding and not buying and not casebook.visible and is_nan(walk_to) and not hero.puppet
+	add_child(pocket)
 	pieces.office_notice = _art("res://planets/art/oscar/office/notice.png")
 	hud.add_child(notice)
 	notice.theme = UITheme.get_theme()
@@ -273,7 +278,7 @@ func _process(dt: float) -> void:
 	hero.dir = 0 if is_nan(walk_to) else signi(int(walk_to-x))
 	if hero.puppet: _tidy(dt)
 	if not is_nan(walk_to): return
-	if boarding or buying or DevWarp.visible or casebook.visible:
+	if boarding or buying or DevWarp.visible or casebook.visible or pocket.shown:
 		hero.vel = 0.0
 		return
 	var left := Input.is_action_pressed("ui_left") or Input.is_key_pressed(KEY_A)

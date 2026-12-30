@@ -106,7 +106,7 @@ def hire():
     """招聘那一段：公用律师袍被人穿走以后，空着的那截挂钩，六种灯各一张，盖在 back 上。"""
     a, b, c, d = art.DOOR; wall = art.wall(); wall.m[b:d - 2, a:c] = 0; box = (502, 96, 552, 210); ks = [wall, art.shelf(), art.back_things(False), art.rope(), art.ground()]
     st = art.stool_hero(); st.l += .3; x0 = 155 - 38; free = Light(1.0); seat = [flat([st], free, (x0, 160, x0 + 64, 230))]      # 人起来了，灯直接照到椅子
-    spot = (256, 178, 296, 192); return clerk_folk() | dict(stool=save("hire_stool", seat) | dict(at=[x0, 160]), form=save("form", [flat([clerk.paper(v)], Light(1.0), spot) for v in (0, 1)]) | dict(at=spot[:2]), hook=save("hook", [flat(ks, L, box) for L in lights()]) | dict(at=box[:2]))
+    spot = (256, 178, 296, 192); return clerk_folk() | dict(stool=save("hire_stool", seat) | dict(at=[x0, 160]), form=save("form", [flat([clerk.paper(v)], Light(1.0), spot) for v in (0, 1)]) | dict(at=spot[:2]), badge=save("badge", [flat([clerk.badge(v)], Light(1.0), (172, 180, 188, 191)) for v in range(4)]) | dict(at=[172, 180]), hook=save("hook", [flat(ks, L, box) for L in lights()]) | dict(at=box[:2]))
 
 
 def outside_layers():

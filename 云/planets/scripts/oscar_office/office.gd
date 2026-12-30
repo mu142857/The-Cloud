@@ -13,6 +13,9 @@ const CLIENT := preload("res://planets/scripts/oscar_office/client.gd")
 const BENCH := preload("res://planets/scripts/oscar_office/bench.gd")
 const DIALOG := preload("res://scripts/story_dialogue.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
+const ROBE := preload("res://planets/scripts/oscar_robe.gd")
+const HIRE := preload("res://planets/scripts/oscar_office/hire.gd")
+const BAG := preload("res://planets/scripts/oscar_bag.gd")
 ## 按顺序一单一单来，做过的不再来，钱也就不会重复领。要加单，照 case_198.gd 写一份放进来。
 const CASES := [
 	preload("res://planets/scripts/oscar_office/case_198.gd"),
@@ -52,6 +55,8 @@ const THINGS := [
 ]
 
 const NEXT := ["Next client", "叫下一位", "Client suivant"]
+## 先关掉的热点：公用的袍子现在穿在招聘的人身上，后来归了主角，墙上只剩空挂钩。字留着，挂回去的时候从这里拿掉就行。
+const OFF := ["robe"]
 ## 桶里插着那把伞以后，水桶改叫它。
 const GIFT := [["Umbrella", "伞", "Parapluie"], ["Free. Best left shut.", "免费的。最好别撑开。", "Gratuit. À ne pas ouvrir."]]
 
@@ -72,6 +77,12 @@ var spill: Sprite2D
 var shade_hero: Sprite2D
 var shade_client: Sprite2D
 var stool: Sprite2D
+var bare: Sprite2D                    # 椅子上没人的时候，灯直接照着椅面
+var bare_k := 0.0
+var hook: Sprite2D                    # 空挂钩，盖在 back 上
+var badge: Sprite2D                   # 招聘的人留在桌上的工牌，坐下时收起来
+var hire: HIRE                        # 第一次进门才有，演完就没了
+var bag := BAG.new()
 var desk: Sprite2D
 var drawer: Sprite2D
 var phone: Sprite2D
@@ -152,8 +163,18 @@ func _ready() -> void:
 	_hud()
 	_sounds()
 	_take_up(mini(done, CASES.size() - 1))
+	ROBE.wake()
 	if done > 0:
 		_as_left()
+	elif not ROBE.hired:
+		lit = true
+		hire = HIRE.new()
+		add_child(hire)
+		hire.setup(self)
+		view = hire.HOLD
+		cam.position.x = view + 240.0
+	bag.can = func() -> bool: return phase == "free" and hire == null and not moving and not bench.is_open() and not dialog.is_open() and not dialog.menu_open()
+	add_child(bag)
 	_words()
 	_show()
 	create_tween().tween_property(veil, "modulate:a", 0.0, 0.4)
@@ -170,6 +191,8 @@ func _build() -> void:
 	_add(glass, -9)
 	back = KIT.sprite("back", room.back)
 	_add(back, -8)
+	hook = KIT.sprite("hook", KIT.data().hire.hook)
+	_add(hook, -8)
 	blinds = KIT.sprite("blinds", room.blinds)
 	_add(blinds, -7)
 	for i in room.sheets.at.size():
@@ -192,6 +215,8 @@ func _build() -> void:
 	_add(trainee, -1)
 	stool = KIT.sprite("stool", room.stool)
 	_add(stool, 0)
+	bare = KIT.sprite("hire_stool", KIT.data().hire.stool)
+	_add(bare, 0)
 	hero.bounds = Vector2(34, 604)
 	hero.solid_fn = func(p: Vector2) -> bool: return p.y >= FLOOR_Y
 	hero.position = Vector2(DOOR_X, FLOOR_Y)
@@ -383,8 +408,11 @@ func _ringing(delta: float) -> void:
 
 
 func _camera(delta: float) -> void:
-	var want := clampf(hero.position.x - 240.0, 0.0, 160.0) if is_nan(look) else look
-	view = lerpf(view, want, 1.0 - exp(-delta * (4.5 if is_nan(look) else 2.4)))
+	var follow := is_nan(look) and hire == null
+	var want := look
+	if is_nan(look):
+		want = hire.cam_at(hero.position.x) if hire != null else clampf(hero.position.x - 240.0, 0.0, 160.0)
+	view = lerpf(view, want, 1.0 - exp(-delta * (4.5 if follow else 2.4)))
 	cam.position.x = roundf(view) + 240.0
 
 
@@ -398,7 +426,8 @@ func _things_move(delta: float) -> void:
 		cord_in -= delta
 		if cord_in <= 0.0:
 			_tug()
-	hero.grip = CORD if seated and dx == 0.0 and (cord_in > 0.0 or pull > 0.0) else Vector2.INF
+	hero.grip = CORD if seated and dx == 0.0 and (cord_in > 0.0 or pull > 0.0) else hire.grip if hire != null else Vector2.INF
+	phone.z_index = 5 if seated and dx == 0.0 else 3        # 够灯绳的触手从电话后头过
 	swing_v += (-swing * 30.0 - swing_v * 0.9 + sin(clock * 0.7) * 0.02) * delta
 	swing = clampf(swing + swing_v * delta, -0.12, 0.12)
 	for i in turns.size():
@@ -430,6 +459,7 @@ func _things_move(delta: float) -> void:
 	if drip <= -0.62:
 		drip = randf_range(1.6, 3.4)
 		sfx("drip", -25, randf_range(0.9, 1.1))
+	bare_k = move_toward(bare_k, 1.0 if lit and dx == 0.0 and not seated and sit < 0.6 and (hire == null or not hire.seated) else 0.0, delta * 6.0)
 	shade = move_toward(shade, 1.0 if seated and dx == 0.0 and lit else 0.0, delta * 3.0)
 
 
@@ -439,6 +469,8 @@ func _show() -> void:
 		tilt = (4 if absf(sway) < 6.0 else 8) * int(signf(sway))
 	var i: int = TILTS[tilt] if lit else 0
 	back.region_rect = KIT.cell(room.back, i)
+	hook.region_rect = KIT.cell(KIT.data().hire.hook, i)
+	bare.modulate.a = bare_k if lit else 0.0
 	desk.region_rect = KIT.cell(room.desk, i)
 	lamp.region_rect = KIT.cell(room.lamp, (7 if lit else 6) if pull > 0.0 else i)
 	var on := 1 if lit else 0
@@ -510,14 +542,20 @@ func _body(delta: float) -> void:
 		return
 	hero.dir = 0
 	if phase == "enter":
-		hero.dir = -1 if hero.position.x > 556.0 else 0
+		var stop := 556.0 if hire == null else hire.ENTER      # 有人在招聘：一直走进画面
+		hero.dir = -1 if hero.position.x > stop else 0
 		if hero.position.x < 574.0:
 			open_to = 0.0
-		if hero.position.x <= 556.0:
+		if hero.position.x <= stop:
 			phase = "free"
 		return
-	if phase != "free":
+	if phase == "hire":
+		hero.dir = hire.way()
 		return
+	if phase != "free" or bag.shown:
+		return
+	if hire == null and hero.z_index == 4 and (hero.position.x > 352.0 or hero.dir != 0 or absf(hero.vel) > 1.0):
+		hero.z_index = 1                     # 招聘那段他站在桌子前头，之后照旧从桌子、椅子后头走
 	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
 	var left := Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 	hero.dir = int(right) - int(left)
@@ -557,6 +595,18 @@ func _landed() -> void:
 	sfx("seat", -11)
 	sway_v += 9.0 if dx == 0.0 else 62.0
 	swing_v += 0.03 if dx == 0.0 else 0.12
+	if badge != null:                        # 工牌正好在手底下，收起来
+		var gone := create_tween()
+		gone.tween_property(badge, "modulate:a", 0.0, 0.2)
+		gone.tween_callback(badge.queue_free)
+		badge = null
+
+
+## 招聘的人出了门：椅子归主角，桌子那边让过去了。
+func hired(card: Sprite2D) -> void:
+	hire = null
+	badge = card
+	hero.bounds.x = 34.0
 
 
 func _sit_down() -> void:
@@ -580,6 +630,7 @@ func _stand_up() -> void:
 
 func _place_of(name: String) -> float:
 	match name:
+		"clerk": return HIRE.TALK_X + 26.0
 		"seat": return STOOL_X + dx + (0.0 if dx == 0.0 else 26.0)
 		"door": return DOOR_X - 2.0
 	for one: Array in THINGS:
@@ -591,14 +642,16 @@ func _place_of(name: String) -> float:
 ## 站在这儿按 E 会碰到什么。椅子和门最要紧，别的比谁近。
 func _near_me() -> String:
 	var x := hero.position.x
+	if hire != null and hire.near(x):
+		return "clerk"
 	if absf(x - DOOR_X) <= 20.0:
-		return "door"
+		return "door" if hire == null or hire.state == "wait" else ""
 	if absf(x - _place_of("seat")) <= 18.0:
 		return "seat"
 	var best := ""
 	var far := 15.0
 	for one: Array in THINGS:
-		if one[1] >= 0.0 and absf(x - one[1]) < far:
+		if one[1] >= 0.0 and one[0] not in OFF and absf(x - one[1]) < far:
 			far = absf(x - one[1])
 			best = one[0]
 	return best
@@ -606,6 +659,8 @@ func _near_me() -> String:
 
 func _do(name: String) -> void:
 	match name:
+		"clerk":
+			hire.begin()
 		"seat":
 			_sit_down()
 		"door":
@@ -691,8 +746,10 @@ func _write(label: Label, words: String, y: float) -> void:
 func _tell(delta: float) -> void:
 	var words := ""
 	told += delta
-	if bench.is_open() or moving:
+	if bench.is_open() or moving or bag.shown:
 		pass
+	elif phase == "hire":
+		words = hire.prompt()
 	elif phase == "push":
 		if push_t < 0.0 and dx < PUSH_ALL and hero.puppet and not seated:
 			words = I18n.row_text(["→  Push the chair", "→  推椅子", "→  Pousser la chaise"])
@@ -706,7 +763,9 @@ func _tell(delta: float) -> void:
 				words = I18n.row_text(["E  Stand up", "E  起身", "E  Se lever"])
 		elif errand == "":
 			var name := _near_me()
-			if name == "seat":
+			if name == "clerk":
+				words = hire.prompt()
+			elif name == "seat":
 				words = I18n.row_text(["E  Sit in as a trainee lawyer", "E  坐下当见习律师", "E  Prendre la place du stagiaire"]) if done == 0 else I18n.row_text(["E  Sit", "E  坐下", "E  S'asseoir"])
 			elif name == "door":
 				words = I18n.row_text(["E  Leave", "E  出门", "E  Sortir"])
@@ -1191,6 +1250,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			dialog.handle_input(event)
 		return
+	if phase == "hire":
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed or event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_E, KEY_F, KEY_ENTER, KEY_KP_ENTER, KEY_Z, KEY_SPACE]:
+			hire.press()
+		return
 	if phase != "free":
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -1237,13 +1300,15 @@ func _tap(at: Vector2) -> void:
 			_act()
 		return
 	errand = ""
+	if hire != null and hire.tap(p):
+		return
 	if Rect2(562, 72, 60, 158).has_point(p):
 		errand = "door"
 	elif Rect2(STOOL_X + dx - 30, 160, 46, 70).has_point(p):
 		errand = "seat"
 	else:
 		for one: Array in THINGS:
-			if (one[2] as Rect2).has_point(p):
+			if one[0] not in OFF and (one[2] as Rect2).has_point(p):
 				_touch(one[0])
 				finger = Vector2.INF
 				return
