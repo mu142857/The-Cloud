@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bfn42ah04wa3x"
-path="res://.godot/imported/红砖_三屏对定调.png-9cbf7805627dda3684fa1be6d197ddc1.ctex"
+uid="uid://xt56unxgnvrn"
+path="res://.godot/imported/beam.png-d6eeae7311df7ffd04ff5494626b11af.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/奥斯卡探监区/红砖_三屏对定调.png"
-dest_files=["res://.godot/imported/红砖_三屏对定调.png-9cbf7805627dda3684fa1be6d197ddc1.ctex"]
+source_file="res://planets/art/oscar/station/visit/beam.png"
+dest_files=["res://.godot/imported/beam.png-d6eeae7311df7ffd04ff5494626b11af.ctex"]
 
 [params]
 

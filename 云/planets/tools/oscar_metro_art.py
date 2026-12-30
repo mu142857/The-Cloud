@@ -649,6 +649,7 @@ def visit():
     """jail_*：探监区窗外五层；stop_visit：站台；lut_visit。"""
     import oscar_visit_brick as brick
     for n, a in brick.outside()[0].items(): save(a, "jail_" + n)
+    save(brick.beam(*brick.BEAMS["beam"]), "jail_beam")
     save(brick.platform(), "stop_visit"); save(table("visit"), "lut_visit")
 
 

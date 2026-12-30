@@ -103,10 +103,72 @@ def skirt(p, x, w):
 _made = {}
 
 
+# ---------------------------------------------------------------- 光：屋里没有大灯，只有这几处亮（2026-12-30，作者：「探监大厅是不是有点亮了？」）
+
+RINGS = .05                                                          # 光一圈圈暗下去，一圈差这么多
+
+
+def shine(x, y, wall=False):
+    """(x, y) 这一格还剩几成亮。照不到的地方约七成，往上、往角落更暗；灯跟前是十成。"""
+    near = lambda dx, dy, r, p=1.4: np.clip(1 - np.hypot(dx, dy) / r, 0, 1) ** p
+    gap = lambda v, a, b: np.maximum(np.maximum(a - v, v - b), 0)      # 离一段区间多远
+    f = np.interp(y, [0, 14, 50, 96, 150, 184, 206, 209, 216, 226, 270], [.78, .74, .72, .80, .85, .81, .78, .86, .90, 1., 1.])
+    for a, b in ((400, 634), (662, 704), (948, 966), (975, 1087), (1105, 1217)) if wall else ():      # 墙角、电话间之间；只压墙，横过去的管子和地面不断开
+        f = f - .07 * ((x > a - 1) & (x < b) & (np.minimum(x - a, b - x) < 12)) - .05 * ((x > a - 1) & (x < b) & (np.minimum(x - a, b - x) < 5))
+    dy = y - 118
+    f = f + .34 * near(gap(x, 446, 588), gap(y, 92, 156) * np.where(dy < 0, 1.5, 1.), 92)                      # 登记窗口漏出来的暖光
+    f = f + .3 * near(gap(x, 452, 584), gap(y, 206, 222) * 2.4, 74, 1.1) * (y > 207)                             # 它落在地上的那片
+    f = f + .34 * near(gap(x, 1268, 1314), gap(y, 84, 118) * .8, 104, 1.1) * ((x > 1226) & (x < 1350) & (y > 57))           # 三号机：隔板把光挡在里面
+    f = f + .3 * near(gap(x, 1262, 1320), gap(y, 206, 222) * 2.4, 56, 1.) * (y > 207)
+    f = f + .32 * near(x - 312, gap(y, 62, 74) * .8, 104, 1.2) + .16 * near(gap(x, 296, 330), gap(y, 108, 206), 86, 1.)      # 站台那盏灯；开着的车门
+    f = f + .3 * near(gap(x, 284, 340), gap(y, 206, 220) * 2.4, 62, 1.) * (y > 207)
+    f = f + .16 * near(gap(x, 716, 936), gap(y, 170, 224) * 1.6, 60, 1.) * (y > 170)                              # 大窗：只有一点灰光落到窗台和地上
+    return np.clip(np.round(f / RINGS) * RINGS, .3, 1)
+
+
+def dim(rgb, f, keep=.5):
+    """压暗，红还是红：明度乘 f，颜色只少掉一部分。"""
+    s = rgb.shape; o = kit.lab(np.asarray(rgb, float)[..., :3].reshape(-1, 3)); f = np.broadcast_to(np.asarray(f, float), s[:-1]).reshape(-1)
+    o[:, 0] = np.maximum(o[:, 0] * f, np.minimum(o[:, 0], .125)); o[:, 1:] *= (f ** keep)[:, None]
+    return kit.rgb(o).reshape(*s[:-1], 3)
+
+
+def lightmap():
+    """砖一块一块地亮、一块一块地暗：整块砖（连它的缝）取中间那点的光。别的东西按格子取。"""
+    lo, hi = courses(); cy = np.maximum(TOP, TOP + (Y - TOP) // BH * BH + 2.); j = np.random.default_rng(21).random((60, W))[np.clip((Y - TOP) // BH, 0, 59), np.clip(lo, 0, W - 1)]
+    f = shine((lo + hi) / 2 + (j - .5) * 9, cy + (j - .5) * 5, True); g = shine(X.astype(float), Y.astype(float))
+    f = np.where(f < .97, np.clip(f - .08 - .05 * (cy < 66), .3, 1), f)                                    # 红墙是最大的一片，没照到的再沉一档，上半截再沉一点
+    return f, g
+
+
+def lit(a, mark):
+    """给一张站厅图打光。mark 是同一张图、墙换成纯品红画的：还是品红的格子就是砖。"""
+    f, g = lightmap(); m = mark.astype(int); k = np.where((m[..., 1] == 0) & (m[..., 0] == m[..., 2]) & (m[..., 0] > 20), f, g)
+    inside = t.box(421, 75, 192, 82); k = np.where(inside, np.maximum(k, .94), k)                              # 登记窗口里头照旧
+    k = np.where(t.box(300, 58, 26, 14) | t.box(1258, 82, 64, 4), 1, k)                                          # 灯头、灯管
+    o = a.copy(); o[..., :3] = dim(a, k); o[a[..., 3] == 0] = 0
+    return o
+
+
 def stage():
     """(墙, 站厅整张, 盖在站台上的人前面的墩子)"""
-    if "s" not in _made: w = bricks(); _made["s"] = (w, *t.stage("乙", w, skirt))
+    if "s" not in _made: 
+        w = bricks(); pink = np.zeros_like(w); pink[..., 0] = pink[..., 2] = 200
+        _made["s"] = (dim(w, lightmap()[0]), *(lit(a, m) for a, m in zip(t.stage("乙", w, skirt), t.stage("乙", pink, skirt))))
     return _made["s"]
+
+
+def beam(top, bottom, narrow, broad, power):
+    """一盏灯的光锥，直接存成图：外圈淡、里圈亮，往下分几截暗下去，边是像素的。叠加着画。"""
+    h = bottom - top; o = np.zeros((h, broad, 4), np.uint8); o[..., 3] = 255
+    for y in range(h):
+        u = y / h; half = (narrow + (broad - narrow) * u) / 2; p = np.ceil((1 - u) * 7) / 7
+        for s, q in ((1, .6), (.6, .4)):
+            r = int(round(half * s)); o[y, broad // 2 - r:broad // 2 + r, :3] += np.round(np.array((199, 219, 230)) * power * p * q).astype(np.uint8)
+    return o
+
+
+BEAMS = {"beam": (70, 218, 12, 92, .19), "beam_booth": (86, 208, 60, 104, .10)}      # 站台那盏（中线 x 312）、三号机（中线 x 1291）
 
 
 # ---------------------------------------------------------------- 窗外
@@ -139,6 +201,11 @@ def outside():
     return _made["o"]
 
 
+def dusk(l):
+    """窗外的雾压到最暗：楼只剩一层影子，腰上留一点雾。定调时的亮度从 .19 到 .63，这里收到 .19 到 .38。"""
+    return np.interp(l, [0, .19, .3, .45, .55, .63, .9], [0, .185, .225, .285, .335, .375, .46])
+
+
 def grey(l): l = np.asarray(l, float); return np.floor(kit.rgb(np.stack([l, np.full_like(l, -.006), np.full_like(l, -.002)], -1)) + .5)
 
 
@@ -148,13 +215,14 @@ def table():
     for i, n in enumerate(NAMES + ["pole"]):
         b = base[n] if n != "pole" else np.full(H, .27)
         for v in range(16):
-            l = b + (v - 8) * (STEP if n != "pole" else .018)
-            if n != "pole" and v in (15, 0): l = lit[n][:, 0 if v else 1]
+            l = dusk(b + (v - 8) * STEP) if n != "pole" else .165 + (v - 8) * .012
+            if n != "pole" and v in (15, 0): l = lit[n][:, 0 if v else 1] * (.8 if n == "mid" else .62)      # 岗楼的灯留着，别家的窗跟着暗
             o[:, i * 16 + v, :3] = grey(np.maximum(l, .04))
     return o
 
 
-def front(): return t.lift(t.raw(art.visit_front), 1.1, (15, 18, 20))
+def front(): return t.lift(t.raw(art.visit_front), .9, (7, 9, 10))
+def fence(): return t.lift(t.raw(art.fence), .9, (8, 10, 11))
 
 
 def painted(n):
@@ -170,11 +238,11 @@ def platform():
     底下露天那段站内是轨道沟，从车里看出去换成矮砖墙和站台。右头接完登记窗口收在一根墩子上。"""
     w, a, n = stage(); full = np.where(n[..., 3:] > 0, n, a); o = np.zeros((H, WIDE, 4), np.uint8); K = t.IRON
     q = art.Art(W); q.a[:] = full; open_ = t.box(0, 85, 366, H) & ~(n[..., 3] > 0); q.a[open_ & (Y < 208)] = 0
-    f = np.dstack([t.lift(t.raw(art.fence), 1.3, (22, 24, 25))[:, :W], ]); k = open_ & (Y >= 100) & (Y < 158); u = np.zeros_like(q.a); u[:, :f.shape[1]] = f; q.a[k] = u[k]
+    f = fence()[:, :W]; k = open_ & (Y >= 100) & (Y < 158); u = np.zeros_like(q.a); u[:, :f.shape[1]] = f; q.a[k] = u[k]
     k = open_ & (Y >= 158) & (Y < 208); q.a[k, :3] = np.clip(w[k] * .92, 0, 255); q.a[k, 3] = 255
     with t.Patched():
         g = art.Art(W)
-        g.r(0, 155, 366, 5, K[6]); g.r(0, 155, 366, 1, K[12]); g.r(0, 159, 366, 1, K[2]); skirt(g, 0, 366)
+        g.r(0, 155, 366, 5, K[6]); g.r(0, 155, 366, 1, K[12]); g.r(0, 159, 366, 1, K[2]); skirt(g, 0, 366); g.a[..., :3] = dim(g.a, .6)
     k = open_ & (g.a[..., 3] > 0); q.a[k] = g.a[k]
     for y, d in ((160, .6), (161, .8)): q.a[y, :366, :3][open_[y, :366]] = (q.a[y, :366, :3][open_[y, :366]] * d).astype(np.uint8)
     q.a[208:, :366] = a[208:, :366]; q.a[208:215, 14:26] = n[208:215, 14:26]
@@ -184,7 +252,7 @@ def platform():
     o[:, 900:956] = full[:, 606:662]; o[45:76, 900:906] = full[45:76, 584:590]
     wait = pv.load(pv.D + "people/wait.png")
     for who, x, flip in (("toad_box", 174, 0), ("hare", 300, 1), ("tortoise", 560, 0), ("mice", 690, 1), ("ibex", 880, 0)):
-        c = wait[pv.Folk.WAIT[who][0] * 100:][:100, :112]; c = t.pv.cloth(c, *t.DYE[who]); c = c[:, ::-1] if flip else c
+        c = wait[pv.Folk.WAIT[who][0] * 100:][:100, :112]; c = t.pv.cloth(c, *pv.VDYE[who]); c = c[:, ::-1] if flip else c
         d = o[122:222, x - 56:x + 56]; k = c[:d.shape[0], :d.shape[1], 3] > 0; o[222:224, x - 14:x + 14, :3] = o[222:224, x - 14:x + 14, :3] // 3; d[k] = c[:, :d.shape[1]][k]
     return o
 
@@ -196,12 +264,16 @@ def yard_folk():
     a = pv.load(pv.D + "people/yard.png"); g = a[..., :3] * np.array((.40, .42, .44)); v = pv.View(); v.a = np.zeros((H, W, 3)); o = a.copy()
     for y in range(a.shape[0]):                                       # 雾按高度算：第 r 行的人脚踩在 145
         v.a[:] = 0; v.a[135 + y % 11, :a.shape[1]] = g[y]; t.outdoors(v); o[y, :, :3] = v.a[135 + y % 11, :a.shape[1]]
+    o[..., :3] = grey(dusk(kit.lab(o[..., :3].reshape(-1, 3).astype(float))[:, 0])).reshape(*o.shape[:2], 3)
     return o
+
+
+def machine(n): a = t.tint_kiosk(n); a[..., :3] = dim(a, np.where(a[..., :3] @ np.array([.3, .59, .11]) > 118, .95, .7)); return a      # 屏还是亮的，壳子跟着墙暗
 
 
 def layers():
     _, back, near = stage(); put = {n if n != "mid" else "yard": painted(n) for n in NAMES}
-    put.update(stage=back, near=near, fence=t.lift(t.raw(art.fence), 1.3, (22, 24, 25)), front=front(), walkers=yard_folk(), kiosk=t.tint_kiosk("kiosk"), reader=t.tint_kiosk("reader"))
+    put.update(stage=back, near=near, fence=fence(), front=front(), walkers=yard_folk(), kiosk=machine("kiosk"), reader=machine("reader"), **{n: beam(*v) for n, v in BEAMS.items()})
     for n, a in put.items():
         a = np.asarray(a).astype(np.uint8).copy(); a[a[..., 3] == 0] = 0; Image.fromarray(a).save(OUT / (n + ".png"))
 
@@ -212,7 +284,7 @@ DOC = t.ROOT / "docs/奥斯卡探监区"
 
 
 def sheets():
-    """整站长图、三屏和定调乙并排、列车进站停稳前后、沿路走着看。都是离线拼的。"""
+    """整站长图、列车进站停稳前后、沿路走着看、三站并排。都是离线拼的。"""
     from PIL import ImageDraw
     import oscar_metro_preview as m
     def grid(rows, cols, path, k=2):
@@ -222,7 +294,7 @@ def sheets():
     o = Image.new("RGB", (W, H))
     for x in range(0, W, 480): o.paste(pv.visit(x, 705 if x == 480 else None, front=634 + x - 480, dark=0), (x, 0))
     o.save(DOC / "红砖_整站.png")
-    grid([q for n, c, h in t.SHOTS for q in (("定调乙　" + n, Image.open(t.DOC / f"{t.NAME['乙']}_{n}.png")), ("游戏图层　" + n, pv.visit(c, h)))], 2, "红砖_三屏对定调.png")
+    grid([("商业城站台", pv.central(280, 592)), ("法务部", pv.law(480)), ("探监区　登记窗口", pv.visit(180, 330)), ("探监区　电话间", pv.visit(960, 1236))], 2, "三站并排.png")
     T = m.D["total"]; a = [(f"商业城 → 探监区　停稳前 {q} 秒", m.frame("central", "visit", T - q, hx=330)) for q in (2.6, 1.6, .8)]
     a += [("停稳", m.frame("central", "visit", T, hx=330)), ("开门", m.frame("central", "visit", T + .9, hx=330)), ("站台开场", pv.visit(0, 312))]
     a += [(f"探监区 → 商业城　开出 {q} 秒", m.frame("visit", "central", q, hx=330)) for q in (0, 1.2, 2.)]

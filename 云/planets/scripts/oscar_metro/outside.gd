@@ -6,6 +6,7 @@ extends Node2D
 ## 起点和终点的楼不是一套：屏幕被隧道盖满的那一刻换掉，看不见接缝。
 ## 三站在线路图上谁左谁右，车就往哪边开：往右坐窗外往左退，往左坐窗外往右退。只改移动方向，图一张都不翻。
 ## 数据全在 planets/art/oscar/metro/ride.json。
+const HALL := preload("res://planets/scripts/oscar_hall.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const SHADE := preload("res://planets/scripts/oscar_metro/out.gdshader")
 const DATA := "res://planets/art/oscar/metro/ride.json"
@@ -249,10 +250,7 @@ func _draw_beams() -> void:
 		for l: float in data.stops[[from, to][side]].get("cone", []):
 			var x := roundf([data.stop_a, data.stop_b][side] + l - pos)
 			if x > -50.0 and x < 530.0:
-				var up := Color(0.78, 0.86, 0.9, 0.15)
-				var half := Color(up, 0.078)
-				var out := Color(up, 0.0)
-				_beams.draw_polygon(PackedVector2Array([Vector2(x - 6, 70), Vector2(x + 6, 70), Vector2(x + 28, 151.4), Vector2(x + 46, 218), Vector2(x - 46, 218), Vector2(x - 28, 151.4)]), PackedColorArray([up, up, half, out, out, half]))
+				_beams.draw_texture(_pic("jail_beam"), Vector2(x - 46.0, 70))
 	for l in _lamps:
 		var x := roundf(l.x - pos)
 		if l.stop == "" or x < -70.0 or x > 550.0 or l.stop in ["central", "visit"]:
@@ -268,9 +266,7 @@ func _draw_beams() -> void:
 func _searchlight(mark: Sprite2D, stop: String) -> void:
 	if stop != "visit":
 		return
-	var end_x := 447.0 + roundf(51.0 * sin(time * 0.42))          # 和站台窗外那盏一样：在挑台底下，扫围墙和放风的路
-	for wide: float in [32.0, 19.0]:
-		mark.draw_colored_polygon(PackedVector2Array([Vector2(535, 92), Vector2(540, 92), Vector2(end_x + wide, 165), Vector2(end_x - wide, 165)]), Color(0.74, 0.84, 0.89, 0.085))
+	HALL.sweep_light(mark, time)                                  # 和站台窗外那盏一样：在挑台底下，扫围墙和放风的路
 
 
 static func dice(i: int, k: float) -> float:

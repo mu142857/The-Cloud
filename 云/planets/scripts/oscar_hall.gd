@@ -119,12 +119,12 @@ func build(central: bool, floor_y: float) -> void:
 		mirror.set_shader_parameter("streak", 0.3)
 		mirror.set_shader_parameter("add_max", 0.05)
 	else:
-		# 窗外亮了，倒影和光条都收一点，地面才安静。
-		mirror.set_shader_parameter("refl_near", 0.34)
-		mirror.set_shader_parameter("refl_far", 0.16)
+		# 屋里只有几处灯：倒影压暗，地上只剩灯拉下来的几条光。
+		mirror.set_shader_parameter("refl_near", 0.3)
+		mirror.set_shader_parameter("refl_far", 0.12)
 		mirror.set_shader_parameter("refl_tint", Vector3(0.84, 0.88, 0.9))
-		mirror.set_shader_parameter("streak", 0.22)
-		mirror.set_shader_parameter("add_max", 0.045)
+		mirror.set_shader_parameter("streak", 0.34)
+		mirror.set_shader_parameter("add_max", 0.06)
 	var floor_glass := ColorRect.new()
 	floor_glass.position.y = floor_y + 1
 	floor_glass.size = Vector2(CENTRAL_WIDTH if central else 1440.0, 269 - floor_y)
@@ -149,7 +149,7 @@ func build(central: bool, floor_y: float) -> void:
 	shade.z_index = 5
 	var dim := ShaderMaterial.new()
 	dim.shader = VIGNETTE
-	dim.set_shader_parameter("strength", 0.3 if central else 0.4)
+	dim.set_shader_parameter("strength", 0.3 if central else 0.34)
 	dim.set_shader_parameter("tint", Color(0.95, 0.92, 0.92) if central else Color(0.95, 0.95, 0.95))
 	shade.material = dim
 	add_child(shade)
@@ -182,21 +182,21 @@ func _people(central: bool, here: String) -> void:
 		gate.size = Vector2(503, 270)
 		nearby.add_child(gate)
 		# 律师比人流快三倍，两边都绕 960 一圈，所以每次追上别人都在墩子后面或画面外头，不会在站台中间叠住。
-		var far := _folk(gate, [432.0], Color(0.05, 0.06, 0.065), Color(0.22, 0.24, 0.25), Color(0.44, 0.47, 0.48))
+		var far := _folk(gate, [432.0], Color(0.035, 0.042, 0.046), Color(0.155, 0.17, 0.18), Color(0.33, 0.355, 0.365))
 		far.hurry(780, 212, 1, 42, 20, 960)
 		# 衣服各有底色，旧、闷，不碰红：海象蓝灰、鹭灰白、蛤蟆橄榄、乌龟灰绿、兔子旧蓝、羊卡其、老鼠灰青。
-		_dressed([432.0], ["171b20", "2b323b", "495460", "78838b"], "b4bfbf", gate).stroll("walrus", 300, 215, 1, 14, 20, 960)
-		_dressed([432.0], ["1c1c1a", "383732", "5e5b52", "918b7c"], "c4c4b7", gate).stroll("heron", 620, 215, 1, 14, 20, 960)
+		_dressed([432.0], ["12161b", "1d232b", "353e48", "59636a"], "9ba5a5", gate).stroll("walrus", 300, 215, 1, 14, 20, 960)
+		_dressed([432.0], ["171715", "282723", "46433c", "6e695c"], "aaaa9e", gate).stroll("heron", 620, 215, 1, 14, 20, 960)
 		nearby.add_child(_still(here + "near"))
-		_dressed([530.0], ["1a1913", "322f26", "55503d", "837a5b"], "dcb980").stay("toad_box", 414, 212, 1)
-		_dressed([530.0], ["161a19", "2a322e", "48544b", "747f6e"], "dcb980").stay("tortoise", 478, 213, 1)
+		_dressed([530.0], ["181711", "2c2921", "4c4735", "766e50"], "d0ae77").stay("toad_box", 414, 212, 1)
+		_dressed([530.0], ["141817", "242b27", "3f4a41", "667161"], "d0ae77").stay("tortoise", 478, 213, 1)
 		# 兔子和羊吃大窗的光，老鼠母子吃三号机的光。
-		_dressed([770.0], ["151920", "28323d", "45525f", "74838d"], "bfcaca").stay("hare", 812, 214, 1)
-		_dressed([770.0], ["1c1916", "393329", "605747", "908470"], "bfcaca").stay("ibex", 926, 212, -1)
-		_dressed([1291.0], ["171b1b", "2a3232", "465150", "738180"], "bfcaca").stay("mice", 1090, 213, 1)
+		_dressed([770.0], ["11151b", "1c252f", "333f4a", "59666f"], "a5afaf").stay("hare", 812, 214, 1)
+		_dressed([770.0], ["171512", "2b261d", "4b4335", "716755"], "a5afaf").stay("ibex", 926, 212, -1)
+		_dressed([1291.0], ["131616", "1e2525", "343e3d", "586564"], "a5afaf").stay("mice", 1090, 213, 1)
 	if not central:
-		_cone(312, 70, 218, 12, 92, Color(0.78, 0.86, 0.9), 0.15)
-		_cone(1291, 86, 214, 60, 112, Color(0.78, 0.86, 0.9), 0.11)
+		_shaft(here + "beam", Vector2(312, 70))
+		_shaft(here + "beam_booth", Vector2(1291, 86))
 
 
 func _folk(parent: Node, lights: Array[float], lo: Color, hi: Color, rim: Color, glow := Color(0.38, 0.49, 0.525)) -> FOLK:
@@ -218,25 +218,14 @@ func _dressed(lights: Array[float], cloth: Array[String], rim: String, parent: N
 	return some
 
 
-## 和兜帽大街的路灯同一种光锥：上面亮，落到地面淡掉。
-func _cone(x: float, top: float, bottom: float, narrow: float, broad: float, tint: Color, power: float) -> void:
-	var middle := lerpf(top, bottom, 0.55)
-	var waist := lerpf(narrow, broad, 0.55) * 0.5
-	var u := narrow * 0.5
-	var v := broad * 0.5
-	var half := power * 0.52
-	_beam([Vector2(x - u, top), Vector2(x + u, top), Vector2(x + waist, middle), Vector2(x + v, bottom), Vector2(x - v, bottom), Vector2(x - waist, middle)], [power, power, half, 0.0, 0.0, half], tint)
-
-
-## 一片加亮的光，每个角各有各的强弱。
-func _beam(corners: Array[Vector2], powers: Array[float], tint: Color) -> void:
-	var beam := Polygon2D.new()
-	beam.polygon = PackedVector2Array(corners)
-	beam.vertex_colors = PackedColorArray(powers.map(func(p: float) -> Color: return Color(tint, p)))
+## 画好的光锥，叠加着画：顶边正中放在 at。
+func _shaft(path: String, at: Vector2) -> void:
+	var shaft := _still(path)
+	shaft.position = at - Vector2(floorf(shaft.texture.get_width() / 2.0), 0)
 	var blend := CanvasItemMaterial.new()
 	blend.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	beam.material = blend
-	nearby.add_child(beam)
+	shaft.material = blend
+	nearby.add_child(shaft)
 
 
 func _drizzle(parent: Node2D, width: float, amount: int) -> void:
@@ -246,7 +235,7 @@ func _drizzle(parent: Node2D, width: float, amount: int) -> void:
 	drizzle.area = Rect2(0, -10, width, 183)
 	drizzle.speed = 114
 	drizzle.bottom = 171
-	drizzle.color = Color(0.62, 0.66, 0.7, 0.27)
+	drizzle.color = Color(0.62, 0.66, 0.7, 0.16)
 	parent.add_child(drizzle)
 
 
@@ -271,14 +260,19 @@ func _yard(towers: Sprite2D) -> void:
 
 func _searchlight() -> void:
 	# 灯在挑台底下。扫过围墙和放风的路，画面遮罩由实心窗框和玻璃外铁网提供。
-	var end_x := TOWER - 90.0 + roundf(51 * sin(elapsed * 0.42))
-	for half_width: float in [32.0, 19.0]:
-		sweep.draw_colored_polygon(PackedVector2Array([
-			Vector2(TOWER - 2, 92), Vector2(TOWER + 3, 92),
-			Vector2(end_x + half_width, 165), Vector2(end_x - half_width, 165)
-		]), Color(0.74, 0.84, 0.89, 0.085))
+	sweep_light(sweep, elapsed)
 	var pulse := 0.4 + 0.35 * sin(elapsed * 2)
 	sweep.draw_rect(Rect2(TOWER + 9, 22, 2, 2), Color(0.66, 0.2, 0.15, pulse))
+
+
+## 岗楼的探照灯，一行一行画，边是像素的。地铁窗外（oscar_metro/outside.gd）也用它。
+static func sweep_light(on: CanvasItem, seconds: float) -> void:
+	var lean := roundf(51.0 * sin(seconds * 0.42)) - 90.0
+	for half_width: float in [32.0, 19.0]:
+		for y in range(92, 165):
+			var u := (y - 91.5) / 73.0
+			var half := roundf(lerpf(2.5, half_width, u))
+			on.draw_rect(Rect2(roundf(TOWER + 0.5 + (lean - 0.5) * u) - half, y, half * 2.0, 1), Color(0.74, 0.84, 0.89, 0.07))
 
 
 func follow(left: float, seconds: float) -> void:

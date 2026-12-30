@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -146,10 +145,7 @@ def outside(a, b, t, lang=1):
             x = round(mk["first"] - g * mk["rate"] if here == a else mk["last"] + (D["end"] * way - g) * mk["rate"])
             if mk["img"]: over(o, pic(mk["img"]), x, mk["y"])
             if here == "visit":                                       # 岗楼画在监楼那层里，这里只有它的探照灯
-                e = x + 447 + round(51 * np.sin(t * .42))
-                for w in (32, 19):
-                    im = Image.new("L", (480, 270)); ImageDraw.Draw(im).polygon([(x + 535, 92), (x + 540, 92), (e + w, 165), (e - w, 165)], fill=255); k = (np.asarray(im) > 0)[..., None] * .085
-                    o[:] = o * (1 - k) + np.array((189, 214, 227)) * k
+                pv.sweep_light(o, x, t)
         if ly == "mid":
             wet = (1 - mx if a == "law" else 0) + (mx if b == "law" else 0)
             for i in range(int(170 * wet)):
@@ -173,7 +169,7 @@ def outside(a, b, t, lang=1):
         if s in ("", "central", "visit") or x < -70 or x > 550: continue
         for q in (1, .55): add(o, [(x - 5 * q, 50), (x + 5 * q, 50), (x + 34 * q, 212), (x - 34 * q, 212)], tint, .055)
     for s, st0 in ((a, D["stop_a"]), (b, T["stop_b"])):               # 探监区：和站台上那盏灯同一个光锥
-        for l in D["stops"][s].get("cone", []): pv.View.cone(SimpleNamespace(a=o), round(st0 + l - g), 70, 218, 12, 92, al=(.15, .078, 0))
+        for l in D["stops"][s].get("cone", []): pv.shaft(o, pic("jail_beam"), round(st0 + l - g), 70)
     near = sorted([(lx - g, p, tint) for lx, p, tint, _ in lamps_all(a, b) if -160 < lx - g < 640], key=lambda l: abs(l[0] - 240))[:4]
     return o, past, v, mx, near
 
