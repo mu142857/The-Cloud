@@ -20,7 +20,7 @@ def suit(f, top, hip, sh, wa, m, l, step=0, tie="wine", vest=None, fat=0, coat=T
     ph = getattr(f, "t", None)
     for sx, d, sh_ in ((-1, -step, -1.0), (1, step, 0)):
         x = sx * wa * .42; y0 = 0
-        if ph is not None: q = ph * 2 * math.pi + (0 if sx > 0 else math.pi); d = math.sin(q) * min(9, hip * .27); y0 = max(0, math.cos(q)) * 3.4; f.leg(x, hip, d, y0, lw, leg, l + sh_); continue
+        if ph is not None: f.A = min(9, hip * .27) * f.k; q = ph * 2 * math.pi + (0 if sx > 0 else math.pi); d = math.sin(q) * min(9, hip * .27); y0 = max(0, math.cos(q)) * 3.4; f.leg(x, hip, d, y0, lw, leg, l + sh_); continue
         f.p([(x - lw / 2 - .5, hip + 3), (x + lw / 2 + .5, hip + 3), (x + lw * .42 + d * .8, 3), (x - lw * .42 + d * .8, 3)], leg, l + sh_); f.p([(x + lw * .1, hip + 3), (x + lw / 2 + .5, hip + 3), (x + lw * .42 + d * .8, 3), (x + lw * .12 + d * .8, 3)], leg, l + sh_ - 1.3)
         f.p([(x - lw * .5 + d * .8, 3), (x + lw * .4 + d * .8, 3), (x + lw * .9 + d * .8 + 1.5, 1), (x + lw * .9 + d * .8 + 1.5, 0), (x - lw * .5 + d * .8, 0)], "cloth", 1.2); f.n([(x + d * .8, 3), (x + lw * .7 + d * .8, 2)], "cloth", 5)
     b = hip - (8 if coat else 1); f.p([(-sh, top - 1), (-sh * .5, top + 2), (sh * .5, top + 2), (sh, top - 1), (wa + fat, (top + hip) / 2), (wa + 1 + fat * .5, b), (-wa - 1 - fat * .4, b), (-wa - fat * .6, (top + hip) / 2)], m, l)

@@ -37,9 +37,11 @@ def topbar(c, x0, x1, y, h=19, post=43):
     c.rect(x0, y - h, x1, y - h + 3, "copper", 5.4); c.rect(x0, y - h, x1, y - h + 1, "copper", 9); c.rect(x0, y - h + 2, x1, y - h + 3, "copper", 2.6); c.rect(x0, y - 7, x1, y - 6, "copper", 5)
 def mid():
     """地铁口到金楼这一段"""
-    ox, oy = 440, 1020; c = room(2360, 760); X = lambda n: (L.N[n][0] - ox, L.N[n][1] - oy)
+    ox, oy = 180, 1020; c = room(2620, 760); X = lambda n: (L.N[n][0] - ox, L.N[n][1] - oy)
     GR.handrail(c, *[v + d for v, d in zip(X("厅东"), (4, 4))], *[v + d for v, d in zip(X("拱廊西"), (-2, 4))], 22, 6, 5)
     GR.handrail(c, *[v + d for v, d in zip(X("上街梯脚"), (2, 3))], *[v + d for v, d in zip(X("上街梯口"), (-2, 3))], 22, 6, 5)
+    GR.handrail(c, *[v + d for v, d in zip(X("消防梯脚"), (-3, 3))], *[v + d for v, d in zip(X("消防折"), (2, 3))], 22, 4, 5); GR.handrail(c, *[v + d for v, d in zip(X("消防折"), (2, 3))], *[v + d for v, d in zip(X("外廊西"), (-2, 3))], 22, 5, 5)
+    GR.handrail(c, *[v + d for v, d in zip(X("矮顶阶"), (2, 3))], *[v + d for v, d in zip(X("店顶西"), (-2, 3))], 22, 4, 5)
     for s, a, b in ((1, "高台西脚", "高台西"), (-1, "高台东脚", "高台东")): GR.handrail(c, X(a)[0] + s * 4, X(a)[1] + 3, X(b)[0] - s * 2, X(b)[1] + 3, 22, 5, 5.6)
     fence(c, 1090 - ox, 1172 - ox, 1380 - oy + 3); fence(c, 716 - ox, 1234 - ox, 1170 - oy + 2); fence(c, 862 - ox, 934 - ox, 1590 - oy + 3)
     for a, b, y in GR.RAILS: topbar(c, a - ox, b - ox, y - oy)

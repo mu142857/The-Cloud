@@ -17,6 +17,9 @@ def ladder(c, x, y0, y1, w=7):
     for y in range(round(y1) - 7, round(y0) + 4, -9): c.rect(x - w, y, x + w, y + 2, "copper", 5); c.rect(x - w, y, x + w, y + 1, "copper", 8)
     for q in (-w - 1, w - 1): c.rect(x + q, y0, x + q + 3, y1, "copper", 4.6 - (q > 0) * .8); c.rect(x + q, y0, x + q + 1, y1, "copper", 8 - (q > 0))
     for y in range(round(y0) + 14, round(y1) - 8, 46): [c.rect(x + q, y, x + q + 5, y + 4, "gold", 6) for q in (-w - 2, w - 2)]
+def roofsteps():
+    """从快梯的屋顶上到茶座：一小段石梯，靠着茶座楼的转角"""
+    c = room(110, 150); pilaster(c, 62, 56, 134, 16, "stone", 4.6); flight(c, 6, 112, 84, 32, 9, 4.8); return c, 632, 1138
 def hatch():
     """检修梯：从下层街贴着墙爬上店街，顶上一个铜口子"""
     c = room(30, 236); ladder(c, 15, 3, 218); c.rect(3, 8, 28, 11, "copper", 7); c.rect(3, 11, 28, 13, "copper", 4); return c, 1705, 1372
@@ -135,7 +138,7 @@ def table(c, x, y, lit=False, cups=2, chairs=(-1, 1)):
     if lit: c.rect(x, y - 34, x + 1, y - 25, "gold", 7); c.poly([(x - 5, y - 32), (x + 6, y - 32), (x + 3, y - 39), (x - 2, y - 39)], "amber", 9.6); c.rect(x - 5, y - 33, x + 6, y - 32, "amber", 11)
 def glasshouse(c, X0, X1, T, F):
     """玻璃花房：石头矮墙、铜骨架、一格格大玻璃，里头亮着，棕榈和垂藤挤到玻璃上。整栋楼只有它是透亮的"""
-    a = c.box(X0, T, X1, F); W, H = X1 - X0, F - T; cx = (X0 + X1) // 2; k = np.hypot((xx - cx) / (W * .52), (yy - (F - 60)) / (H * .8)); c.put(a, "amber", 6.6 - np.floor(np.clip(k, 0, 1.3) * 5) * .8); r = rng(91)
+    a = c.box(X0, T, X1, F); W, H = X1 - X0, F - T; cx = (X0 + X1) // 2; k = np.hypot((cells(xx, X0, W / 8) - cx) / (W * .52), (cells(yy, T, H / 4) - (F - 60)) / (H * .8)); c.put(a, "amber", 6.6 - np.floor(np.clip(k, 0, 1.3) * 5) * .8); r = rng(91)
     t = K(c.w, c.h)
     for x, h, s in ((X0 + 34, 120, 1), (X0 + 78, 76, 0), (cx + 8, 150, 1), (X1 - 62, 92, 0), (X1 - 26, 134, 1)):      # 棕榈：细干，叶子往四面弯下来
         t.line([(x, F), (x + 3, F - h * .5), (x, F - h)], "wood", 3.4, 4); t.line([(x - 1, F), (x + 2, F - h * .5), (x - 1, F - h)], "wood", 6)

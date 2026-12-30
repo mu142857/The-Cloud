@@ -25,8 +25,8 @@ def near_tree(c, x, y, s):
 def low_city(c, x0, x1, y, G, s, lit=.7):
     """金楼两边矮下去的石头翼楼：露出上头的红楼"""
     stone(c, x0, y, x1, G, 4.4, 30, 20, s, (.4, -.3), vein=0); c.dim(x0, y, x0 + 2, G, .8)
-    for q in range(x0 + 7, x1 - 9, 15):
-        frame(c, q, y + 12, q + 11, y + 44, 2, "copper", 4.6); g = c.box(q + 2, y + 14, q + 9, y + 44); on = rng(q, y).random() < lit; c.put(g, "amber" if on else "glass", (5.4 if on else 3) + (yy - y - 14) / 30 * 2); c.shade(g & (yy < y + 17), -2); c.rect(q + 5, y + 14, q + 6, y + 44, "copper", 4); c.rect(q - 1, y + 44, q + 12, y + 46, "stone", 6.6)
+    for q in range(x0 + 7, x1 - 9, 15) if G - y > 24 else ():
+        frame(c, q, y + 12, q + 11, min(G, y + 44), 2, "copper", 4.6); g = c.box(q + 2, y + 14, q + 9, min(G, y + 44)); on = rng(q, y).random() < lit; c.put(g, "amber" if on else "glass", (5.4 if on else 3) + (yy - y - 14) / 30 * 2); c.shade(g & (yy < y + 17), -2); c.rect(q + 5, y + 14, q + 6, min(G, y + 44), "copper", 4); y + 46 < G and c.rect(q - 1, y + 44, q + 12, y + 46, "stone", 6.6)
     molding(c, x0, x1, y - 6, ((2, 7, 4), (2, 5, 2), (3, 5.6, 0)), cast=4); balustrade(c, x0, x1, y - 6, 11, step=6, post=40)
 
 def plaza():

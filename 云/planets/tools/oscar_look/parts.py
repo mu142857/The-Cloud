@@ -98,6 +98,9 @@ def lamppost(c, x, y, h=96, l=4.6, arms=1):
         c.rect(x - 13, t + 21, x + 14, t + 23, "copper", l); c.rect(x - 13, t + 21, x + 14, t + 22, "copper", l + 3)
         for s in (-1, 1): c.line([(x + s, t + 30), (x + s * 4, t + 29), (x + s * 9, t + 22)], "copper", l + .6, 1); c.rect(x + s * 13 - (s > 0), t + 18, x + s * 13 + 1 + (s < 0), t + 22, "copper", l + 2); globe(c, x + s * 13, t + 13, 4)
     globe(c, x, t + 7, 6)
+def cells(v, o, n):
+    """把坐标归到一格一格：灯照亮的是一格书、一块玻璃，不是一圈圆"""
+    return o + (np.floor((v - o) / n) + .5) * n
 def globe(c, x, y, r):
     note("globe", x, y, r)
     c.oval(x + .5, y, r, r * 1.1, "amber", 8.6); c.oval(x - r * .15, y - r * .15, r * .66, r * .75, "amber", 11); c.rect(x - r * .6, y + r, x + r * .6 + 1, y + r + 2, "copper", 6); c.rect(x - 1, y - r * 1.1 - 3, x + 2, y - r * 1.1 + 1, "copper", 7)

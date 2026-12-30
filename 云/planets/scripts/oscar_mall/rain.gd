@@ -1,9 +1,9 @@
 extends Node2D
-## 细雨：只加一点亮。雨丝在世界里落，走动时不跟着屏幕；头顶有板的地方下不到（dry），落到湿地上溅一下。
+## 细雨：只加一点亮，偏一点红，别把石头冲绿。雨丝在世界里落，走动时不跟着屏幕；头顶有板的地方下不到（dry），落到湿地上溅一下。
 const DROPS := 46
 const SPAN := Vector2(520, 300)
-const LIGHT := Color8(15, 16, 15)
-const SPLASH := Color8(34, 36, 33)
+const LIGHT := Color8(18, 15, 17)
+const SPLASH := Color8(40, 34, 36)
 var dry: Array = []
 var wet: Array = []
 var origin := Vector2.ZERO
@@ -46,7 +46,7 @@ func _draw() -> void:
 			var seed_at := hash(Vector3i(int(beat), i, int(q[2])))
 			var x: float = origin.x + seed_at % 480
 			if x < q[0] + 4.0 or x > q[1] - 4.0 or roof(x) < q[2]: continue
-			var y: float = q[2] + 4.0 + (seed_at / 480) % 17
+			var y: float = q[2] + 4.0 + (seed_at / 480) % maxi(3, int(q[3]) - 6)
 			var f := fposmod(beat, 1.0)
 			if f < 0.22: draw_rect(Rect2(x, y - 2, 2, 2), SPLASH)
 			elif f < 0.45: draw_rect(Rect2(x - 2, y, 6, 1), SPLASH)

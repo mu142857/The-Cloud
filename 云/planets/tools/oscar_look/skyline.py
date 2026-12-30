@@ -71,11 +71,12 @@ def strip(n, l, widths, win, glow, gap, base, span, haze_d, rim, groups, seed, s
     while x < W:
         q = int(r.uniform(*widths)); y = row(n, base) + span * (.62 - wave(x + q / 2)) + r.uniform(-.28, .28) * span; hit = [s for s in used if x + q > s[1] - 4 and x < s[1] + s[3] + 4]
         if hit: y = max(y, row(n, base) + span * .45)
-        w0 = min(H, int(H - y) + 90); t = K(q + 12, w0); block(t, 6, 80, q, w0, l + r.uniform(-.2, .2), seed * 7 + i * 3, win, groups, glow, rim, r.random() < .2); c.over(t, x - 6, round(y) - 80); x += q + int(r.uniform(*gap)); i += 1
+        w0 = min(H, int(H - y) + 90); t = K(q + 12, w0); block(t, 6, 80, q, w0, l + r.uniform(-.2, .2) + (i % 3 - 1) * (.6 if n == "远" else .2), seed * 7 + i * 3, win, groups, glow, rim, r.random() < .2); c.over(t, x - 6, round(y) - 80); x += q + int(r.uniform(*gap)); i += 1
     for f, sx, y, w, *more in used: t = K(w + 40, H - row(n, y) + 40); f(t, 20, 30, w, t.h, l, rim, seed + sx, *more); c.over(t, sx - 20, row(n, y) - 30)
-    haze(c, row(n, base) + span * .5, 120, haze_d, seed); return c
+    haze(c, row(n, base) + span * .5, 120, haze_d, seed)
+    [haze(c, row(n, q), 26, -d, seed + q) for q, d in ((212, 1.1), (250, 1.1), (300, .8))] if n != "后" else None; return c      # 街面以下的楼身沉进暗里：从楼缝往下看，不是一幅幅红帘子
 def far():
-    return strip("远", 3, (20, 40), (1, 2, 2, 2), 5.6, (-3, 9), 116, 44, 1.7, 1.2, 5, 11, ((dome, 150, 92, 46), (twins, 366, 74, 44), (twins, 556, 74, 58), (dome, 800, 84, 40)))
+    return strip("远", 2.9, (20, 44), (1, 2, 2, 2), 5.6, (-3, 9), 116, 44, 1.2, 1.2, 5, 11, ((dome, 150, 92, 46), (twins, 366, 74, 44), (twins, 556, 74, 58), (dome, 800, 84, 40)))
 def middle():
     return strip("中", 1.8, (34, 62), (2, 3, 2, 3), 6.4, (2, 40), 134, 60, 1.4, 1.6, 6, 23, ((signboard, 206, 92, 60), (twins, 520, 80, 82), (clocktower, 770, 78, 34), (dome, 1060, 92, 66), (signboard, 1330, 100, 60, "奥斯卡", "amber", 7.6), (twins, 1560, 84, 80)))
 def back():

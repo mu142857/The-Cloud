@@ -1,6 +1,7 @@
 extends Node2D
 ## 一座电梯。轿厢平时停在最后去过的那层；主角走近，它自己过来，到了才上得去。人在里面按 ↑ ↓（player.gd 的梯子，kind = lift），轿厢跟着人走。
-## 写了 lock 的那座：上头的闸门拉开以前轿厢锁在顶上，底下的闸也关着。闸门上面那扇归 opens.gd 画，下面这扇这里画。
+## 每层一道折叠闸，轿厢停稳了才拉开；门头上的指针跟着轿厢走，停下来晃一晃。
+## 写了 lock 的那座：上头的闸门拉开以前轿厢锁在顶上。那座上面那扇闸归 opens.gd 画，其余的这里画。
 
 const PICS := "res://planets/art/oscar/mall/"
 const FAST := 230.0
@@ -18,10 +19,10 @@ var _to := 0.0
 var _cab := Sprite2D.new()
 var _front := Sprite2D.new()
 var _weight := Sprite2D.new()
-var _gate: Sprite2D
-var _open := 0.0
+var _gates: Array = []                      # [精灵, 哪一层, 开了几成]
+var _hand: Hand
 
-func build(spec: Dictionary, m: Node) -> void:
+func build(spec: Dictionary, m: Node, dials: Array) -> void:
 	main = m
 	name = "电梯_%d" % int(spec.x)
 	position = Vector2(spec.x, 0)
@@ -36,14 +37,20 @@ func build(spec: Dictionary, m: Node) -> void:
 		q[0].centered = false
 		q[0].z_index = q[2]
 		add_child(q[0])
-	if lock != "":
-		_gate = Sprite2D.new()
-		_gate.texture = load(PICS + "闸门.png")
-		_gate.hframes = 6
-		_gate.centered = false
-		_gate.position = Vector2(-23, stops[-1] - 74.0)
-		_gate.z_index = 7
-		add_child(_gate)
+	for s: float in stops:
+		if lock != "" and s == stops[0]: continue
+		var g := Sprite2D.new()
+		g.texture = load(PICS + "闸门.png")
+		g.hframes = 6
+		g.centered = false
+		g.position = Vector2(-23, s - 74.0)
+		g.z_index = 7
+		add_child(g)
+		_gates.append([g, s, 0.0])
+	_hand = Hand.new()
+	_hand.z_index = 23                      # 压着门头（near 那层），在湿地倒影底下
+	for q: Array in dials: if absf(q[0] - spec.x) < 2.0: _hand.at.append(Vector2(0, q[1]))
+	add_child(_hand)
 	_place()
 
 ## 人站在 p，能不能上去
@@ -53,9 +60,9 @@ func ready_for(p: Vector2) -> bool:
 func _physics_process(dt: float) -> void:
 	var p: CharacterBody2D = main.player
 	var unlocked: bool = lock == "" or main.flag(lock)
-	if _gate:
-		_open = move_toward(_open, 1.0 if unlocked else 0.0, dt / 0.66)
-		_gate.frame = roundi(_open * 5.0)
+	for g: Array in _gates:
+		g[2] = move_toward(g[2], 1.0 if unlocked and not moving and absf(y - g[1]) < 5.0 else 0.0, dt / 0.55)
+		g[0].frame = roundi(smoothstep(0.0, 1.0, g[2]) * 5.0)
 	riding = p.state == "climb" and p.ladder.get("kind", "") == "lift" and absf(p.position.x - position.x) < 12.0
 	var was := y
 	if riding:
@@ -75,6 +82,7 @@ func _physics_process(dt: float) -> void:
 			speed = move_toward(speed, signf(gap) * minf(FAST, sqrt(2.0 * PULL * absf(gap)) + 6.0), PULL * 1.6 * dt)
 			y += clampf(speed * dt, -absf(gap), absf(gap))
 	moving = absf(y - was) > 0.01
+	_hand.turn((float(stops[-1]) - y) / (float(stops[-1]) - float(stops[0])), dt)
 	_place()
 
 func _place() -> void:
@@ -88,5 +96,27 @@ func _place() -> void:
 
 func _draw() -> void:
 	var top: float = stops[0] - 88.0
-	for x: int in [-3, 3]: draw_rect(Rect2(x, top, 1, maxf(_cab.position.y - top, 0.0)), Color8(58, 62, 58))
-	draw_rect(Rect2(14, top, 1, maxf(_weight.position.y - top, 0.0)), Color8(44, 48, 45))
+	for x: int in [-3, 3]: draw_rect(Rect2(x, top, 1, maxf(_cab.position.y - top, 0.0)), Color8(120, 74, 56))
+	draw_rect(Rect2(14, top, 1, maxf(_weight.position.y - top, 0.0)), Color8(84, 54, 48))
+
+## 门头上那根指针：底层指左，顶层指右。有点分量，停下来会过头再回来
+class Hand extends Node2D:
+	const INK := Color8(78, 22, 36)
+	const REACH := 15.0
+	var at: Array[Vector2] = []
+	var _u := -1.0
+	var _v := 0.0
+	var _shown := -1
+
+	func turn(want: float, dt: float) -> void:
+		if _u < 0.0: _u = want
+		_v += ((want - _u) * 90.0 - _v * 7.0) * minf(dt, 0.03)
+		_u += _v * minf(dt, 0.03)
+		var step := roundi(_u * 48.0)
+		if step == _shown: return
+		_shown = step
+		queue_redraw()
+
+	func _draw() -> void:
+		var a := PI * lerpf(0.9, 0.1, _shown / 48.0)
+		for p in at: draw_line(p, p + Vector2(cos(a), -sin(a)) * REACH, INK, 2.0)

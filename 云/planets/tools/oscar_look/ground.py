@@ -29,7 +29,7 @@ def arch(c, cx, y1, hw, h, t=9, deep=7):
 def well(c, a, cx, y1, hw, h, seed=3):
     """门洞里面：暖光从底下涌上来，一段楼梯往右下去。扶手斜着扎进地里，墙上的光也跟着斜"""
     top = y1 - h; stone_l = 4.6; t = K(c.w, c.h); stone(t, cx - hw, top, cx + hw, y1, stone_l, 27, 19, seed, (0, 0), vein=.2)
-    k = (yy - top) / h; u = (xx - cx) / hw; lit = np.clip(1.42 - np.hypot((u - .42) * .62, (1.1 - k) * .95) * 1.0, 0, 1); n = np.floor(lit * 6) / 6; t.l += n * 4.6 - 1.2; t.g += np.minimum(1, .35 + n * .9)
+    k = (cells(yy, top, 9.5) - top) / h; o = cx - hw + (np.floor((yy - top) / 19) % 2) * 9; u = (o + (np.floor((xx - o) / 13.5) + .5) * 13.5 - cx) / hw; lit = np.clip(1.42 - np.hypot((u - .42) * .62, (1.1 - k) * .95) * 1.0, 0, 1); n = np.floor(lit * 6) / 6; t.l += n * 4.6 - 1.2; t.g += np.minimum(1, .35 + n * .9)
     q = (xx - (cx - hw)) * .74 - (yy - (y1 - 52)); under = q > 0                      # 斜着压下去的顶：越往右越低
     roof = ((xx - (cx - hw * .2)) * .62 + top + 6) ; z = (yy < roof) & (xx > cx - hw * .2); t.l[z] = 2.6 + (n[z] * 1.2); t.g[z] = n[z] * .5; e = z & ~np.roll(z, -1, 0) & (yy > top + 2); t.m[e] = M["gold"]; t.l[e] = 7.4
     for o, l in ((0, 8.8), (1, 5.4)): t.line([(cx - hw * .62, y1 - 33 + o), (cx - hw * .3, y1 - 33 + o), (cx + hw * .5, y1 + 5 + o)], "gold", l)
@@ -145,7 +145,7 @@ def hall():
     opening(c, 742, 944, t + 2, F, 40, 0, True, .4); c.m[c.cut(868, 0, 944, t + 2)] = 0; c.rect(864, 0, 868, t + 2, "stone", 6.4)
     pilaster(c, 728, t, F, 14, "stone", 4.6); flight(c, 770, F, 950, 0, 18, 4.6)
     # 缝对面那栋：铜栅窗里码着金条，再过去是金库的圆门
-    pilaster(c, 946, 0, F, 13, "stone", 4.8); x0, x1, y0, y1 = 984, 1066, 66, 122; frame(c, x0 - 4, y0 - 4, x1 + 4, y1 + 4, 4, "copper", 4.6); c.rect(x0, y0, x1, y1, "amber", 3.2); c.shade(c.box(x0, y0, x1, y1) & (np.hypot((xx - (x0 + x1) / 2) / 40, (yy - y0) / 34) < 1), 1.4)
+    pilaster(c, 946, 0, F, 13, "stone", 4.8); x0, x1, y0, y1 = 984, 1066, 66, 122; frame(c, x0 - 4, y0 - 4, x1 + 4, y1 + 4, 4, "copper", 4.6); c.rect(x0, y0, x1, y1, "amber", 3.2); c.shade(c.box(x0, y0, x1, y1) & (np.hypot((cells(xx, x0, 8) - (x0 + x1) / 2) / 40, (cells(yy, y0, 14) - y0) / 40) < 1), 1.4)
     for j in range(5):
         for i in range(8 - j): p = x0 + 9 + i * 8 + j * 4; q = y1 - 6 - j * 6; c.poly([(p, q), (p + 7, q), (p + 6, q - 5), (p + 1, q - 5)], "gold", 5.6 + j * .5 - i * .1); c.rect(p + 1, q - 5, p + 6, q - 4, "gold", 9.4)
     c.rect(x0, y1 - 6, x1, y1, "wood", 3); c.rect(x0, y1 - 6, x1, y1 - 5, "wood", 6)
@@ -168,7 +168,7 @@ def ledgers(c, a, x0, x1, y0, y1, seed=5):
             t.rect(x, y, x + bay, y + 2, "wood", 5.4); t.rect(x, y + 2, x + bay, y + 4, "wood", 1.2)
         t.rect(x, y0, x + 4, y1, "wood", 4.6); t.rect(x, y0, x + 1, y1, "wood", 7)
     for s, x in ((1, x0 + 58), (1, x0 + 142)):                               # 桌上的灯把它周围的书脊照亮
-        for R, d in ((62, .9), (44, 1), (27, 1.2)): t.shade(t.box(x0, y0, x1, y1) & (np.hypot((xx - x) / R, (yy - (y1 - 44)) / (R * 1.05)) < 1), d, 0, .16)
+        for R, d in ((62, .9), (44, 1), (27, 1.2)): t.shade(t.box(x0, y0, x1, y1) & (np.hypot((cells(xx, x0, 17) - x) / R, (cells(yy, y1 - 34, 21) - (y1 - 44)) / (R * 1.05)) < 1), d, 0, .16)
     k = np.clip((y1 - 50 - yy) / (y1 - y0), 0, 1); t.l -= np.floor(k * 5) / 5 * 2.2
     for q in (0, 8): t.line([(x0 + 96 + q, y1), (x0 + 118 + q, y0 + 8)], "gold", 5.6 + (q > 0) * -1.6, 2)
     for i in range(13): u = i / 13; t.rect(x0 + 97 + 22 * u, y1 - 8 - (y1 - y0 - 12) * u, x0 + 105 + 22 * u, y1 - 7 - (y1 - y0 - 12) * u, "gold", 5)
@@ -198,7 +198,7 @@ def flight(c, x0, y0, x1, y1, n, l=4.8):
 def door2(c, x0, x1, y0, y1, l=4.6, m="copper"):
     """一对铜门：门上扇形的亮窗，门板上下两格凹进去，竖拉手"""
     cx = (x0 + x1) // 2; c.shade(c.box(x0 - 2, y0 + 3, x1 + 9, y1), -1.3); c.rect(x0 - 6, y0 - 4, x1 + 6, y1, "stone", 5.6); c.rect(x0 - 6, y0 - 4, x1 + 6, y0 - 2, "stone", 8.8); c.rect(x0 - 6, y0 - 4, x0 - 5, y1, "stone", 8); c.rect(x1 + 3, y0, x1 + 6, y1, "stone", 3.6); c.rect(x0, y0 + 1, x1, y1, m, 2)
-    c.rect(x0 + 1, y0 + 2, x1 - 1, y0 + 20, "amber", 7); c.shade(c.box(x0 + 1, y0 + 2, x1 - 1, y0 + 20) & (yy - y0 > 13), 1); [c.line([(cx, y0 + 21), (cx + q, y0 + 2)], m, 4) for q in (-22, -8, 8, 22)]; c.rect(x0, y0 + 20, x1, y0 + 23, m, 5.6); c.rect(x0, y0 + 20, x1, y0 + 21, m, 8.4)
+    c.rect(x0 + 1, y0 + 2, x1 - 1, y0 + 20, "amber", 7); c.shade(c.box(x0 + 1, y0 + 2, x1 - 1, y0 + 20) & (yy - y0 > 13), 1); k = (x1 - x0) / 2 - 2; [c.line([(cx, y0 + 21), (cx + q, y0 + 2 + z)], m, 4) for q, z in ((-k, max(0, 19 - k * .86)), (-k * .4, 0), (k * .4, 0), (k, max(0, 19 - k * .86)))]; c.rect(x0, y0 + 20, x1, y0 + 23, m, 5.6); c.rect(x0, y0 + 20, x1, y0 + 21, m, 8.4)
     for s, a, b in ((0, x0 + 1, cx), (1, cx + 1, x1 - 1)):
         h = y1 - y0 - 23; c.rect(a, y0 + 23, b, y1, m, l - s * .7); c.rect(a, y0 + 23, a + 1, y1, m, l + 2.6 - s); c.rect(b - 1, y0 + 23, b, y1, m, l - 2.2)
         for u, v in ((.07, .52), (.6, .93)): p, q = y0 + 23 + h * u, y0 + 23 + h * v; c.rect(a + 5, p, b - 5, q, m, l - 1.5 - s * .5); c.rect(a + 5, p, b - 5, p + 1, m, l - 3); c.rect(a + 5, q - 1, b - 5, q, m, l + 2 - s); c.poly([(a + 6, q - 2), (b - 9, p + 2), (b - 6, p + 2), (b - 6, p + (q - p) * .3), (a + 12, q - 2)], m, l - .6 - s * .4)
@@ -247,7 +247,7 @@ def arcade():
     bigwin(c, 1238, 1458, 58, F - 6, 44); [column(c, x, t, F, 22, "stone", 4.6, True, "gold", .1) for x in (1218, 1478)]
     # 典当行，上头也是敞廊；门边一把擦鞋的高椅
     storey(c, 1494, 1700, t, S, (1500, 1597, 1694), 1380, 14); fascia(c, 1494, 1700, S + 10, 20, "典当行", "wine", 1560); x0, x1, y0, y1 = shopbox(c, 1506, 1614, S + 34, F, 5, 16); pawn(c, x0, x1, y0, y1); gleam(c, x0, y0, x1, y1, 6, .9)
-    shoeshine(c, 1656, F); arm(c, 1690, S + 44) ; wash(c, 1690, S + 50, 16, 34, 1.4, S + 34)
+    note("sign", 1624, S + 31, "三球"); shoeshine(c, 1656, F); arm(c, 1690, S + 44) ; wash(c, 1690, S + 50, 16, 34, 1.4, S + 34)
     # 站口头顶那一截：先把站在站口时看得见的下半截店面画上（老街整段以后再铺）
     for x0, x1, who in ((150, 214, None), (232, 296, "蛤蟆"), (560, 624, None)): bankglass(c, x0, x1, S + 34, F - 6, x0, who)
     door2(c, 322, 366, S + 36, F, 4.4); door2(c, 502, 540, S + 36, F, 4.2); q = shopbox(c, 392, 480, S + 34, F, 5, 18); tailor(c, *q)
@@ -309,7 +309,7 @@ def street():
     storey(c, 700, 966, t, S, (706, 792, 878, 960), 1170, 15); antique(c, 736, S + 10, F); hats(c, 852, 966, S + 10, F); wall(c, 700, S + 12, 736, F, 3.8, 36, 24, 3); pilaster(c, 718, S + 12, F, 12, "stone", 4.6)
     # 钟表行：通高的一栋
     q = shopbox(c, 1000, 1132, 66, F, 5.2); clocks(c, *q); gleam(c, *(q[0], q[2], q[1], q[3]), 5, .7)
-    door2(c, 1150, 1186, 88, F); fascia(c, 992, 1140, 38, 22, "钟表行", "wood"); arm(c, 1168, 60); wash(c, 1168, 62, 20, 30, 1.5, t)
+    door2(c, 1150, 1186, 88, F); fascia(c, 992, 1140, 38, 22, "钟表行", "wood"); note("sign", 1136, 60, "怀表"); arm(c, 1168, 60); wash(c, 1168, 62, 20, 30, 1.5, t)
     for x in (978, 1210): column(c, x, t, F, 20, "stone", 4.6, True, "gold", .1)
     # 楼缝：扶梯架在这里，缝里看得见城，也看得见金楼
     opening(c, 1226, E, t, F, None, 0); c.m[c.cut(E, t2, 1450, F)] = 0; low_city(c, 1226, 1450, F - 34, F, 4, .12); c.rect(1448, t2, 1450, F, "stone", 7); lamppost(c, 1300, F, 86); 

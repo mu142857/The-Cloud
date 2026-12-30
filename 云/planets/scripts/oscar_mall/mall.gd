@@ -1,7 +1,7 @@
 extends "res://planets/scripts/main.gd"
 ## 奥斯卡星的商业城。走路、爬梯、镜头、按块加载全用星球那一套（main.gd / area.gd / worldmap.gd），这里只管这座城自己的事：
-## 永远是夜里、下着细雨，没有太阳、风沙、飞碟和存档。远景和金楼 sky.gd，路人和扶梯梯级 crowd.gd，电梯 lift.gd，雨 rain.gd，湿地 wet.gdshader，前景 fore.gd，声音 noise.gd。
-## 地图、图、数据都是 tools/oscar_mall_art.py 从 tools/oscar_mall/layout.py 出的，要改布局改那里。
+## 永远是夜里、下着细雨，没有太阳、风沙、飞碟和存档。远景和金楼 sky.gd，路人和扶梯梯级 crowd.gd，电梯 lift.gd，会转会摆的小东西 stir.gd，雨 rain.gd，湿地 wet.gdshader，前景 fore.gd，声音 noise.gd。
+## 地图、图、数据都是 tools/oscar_mall_art.py 出的：走路的布局改 tools/oscar_mall/layout.py，画面改 tools/oscar_look/。
 ## 从哪儿进来：默认地铁口（METRO）。别的场景要指定位置，先 get_tree().set_meta("oscar_mall_entry", "mall_c1r1/高台西") 再换到这个场景；命令行用 --entry=。
 
 const ID := "oscar_mall"
@@ -11,13 +11,15 @@ const DATA := "res://planets/data/oscar_mall_life.json"
 const SKY_NODE := preload("res://planets/scripts/oscar_mall/sky.gd")
 const CROWD_NODE := preload("res://planets/scripts/oscar_mall/crowd.gd")
 const LIFT_NODE := preload("res://planets/scripts/oscar_mall/lift.gd")
+const STIR_NODE := preload("res://planets/scripts/oscar_mall/stir.gd")
 const RAIN_NODE := preload("res://planets/scripts/oscar_mall/rain.gd")
 const FORE_NODE := preload("res://planets/scripts/oscar_mall/fore.gd")
 const NOISE_NODE := preload("res://planets/scripts/oscar_mall/noise.gd")
 const WET_SHADER := preload("res://planets/scripts/oscar_mall/wet.gdshader")
 const HERO_LOOK := "res://planets/scripts/look_hero.gd"
 const NIGHT := Color(0.86, 0.82, 0.80)      # 夜里落在主角身上的光
-const CROWN_Y := 22.0                       # 抬头看塔顶时，镜头上边在哪
+const CROWN_Y := 290.0                      # 抬头看塔顶时，镜头上边在哪
+const LEAN := 19.0                          # 站在高台上镜头往上让几格，喷泉和金楼才装得下。stage.py 的 lift_of 是同一套
 const RISE := 1.9                           # 抬上去、放下来各几秒
 const FALL := 1.2
 const NAMES := {
@@ -25,6 +27,23 @@ const NAMES := {
 	"mall_kaka": ["卡卡币柜台", "KAKA Coin Counter", "Comptoir KAKA"],
 	"mall_member": ["会员柜台", "Members’ Desk", "Guichet des membres"],
 	"mall_antique": ["大奥斯卡古董典藏店", "Big Oscar Antiques", "Antiquités du Grand Oscar"],
+	"mall_flats": ["公寓", "Apartments", "Appartements"],
+	"mall_barber": ["理发", "Barber", "Barbier"],
+	"mall_flowers": ["花店", "Florist", "Fleuriste"],
+	"mall_courier": ["信使行", "Couriers", "Messageries"],
+	"mall_ledger": ["账房", "Counting House", "Comptabilité"],
+	"mall_pawn": ["典当行", "Pawnbroker", "Prêteur sur gages"],
+	"mall_shoes": ["擦鞋", "Shoeshine", "Cireur de chaussures"],
+	"mall_hats": ["帽子店", "Hatter", "Chapelier"],
+	"mall_clocks": ["钟表行", "Clocks & Watches", "Horlogerie"],
+	"mall_tailor": ["裁缝", "Tailor", "Tailleur"],
+	"mall_club": ["俱乐部", "Club", "Cercle privé"],
+	"mall_kiosk": ["报亭", "Newsstand", "Kiosque à journaux"],
+	"mall_diner": ["餐厅", "Restaurant", "Restaurant"],
+	"mall_auction": ["拍卖行", "Auction House", "Hôtel des ventes"],
+	"mall_vault": ["金库", "The Vault", "La chambre forte"],
+	"mall_canteen": ["员工食堂", "Staff Canteen", "Cantine du personnel"],
+	"mall_backdoor": ["后门", "Back Door", "Porte de service"],
 	"mall_soap": ["大奥斯卡洗澡水", "Big Oscar’s Bathwater", "L’eau du bain du Grand Oscar"],
 	"mall_tower": ["门关着", "The doors are shut", "Les portes sont closes"],
 	"mall_platform": ["去站台", "To the platform", "Vers le quai"],
@@ -36,6 +55,7 @@ const NAMES := {
 var facts: Dictionary
 var skyline: Node2D
 var crowd: Node2D
+var stir: Node2D
 var lifts: Array[Node2D] = []
 var drizzle: Node2D
 var mirror: ColorRect
@@ -94,11 +114,14 @@ func _dress() -> void:
 	crowd = CROWD_NODE.new()
 	area.add_child(crowd)
 	crowd.build(facts, area.chen_z)
+	stir = STIR_NODE.new()
+	area.add_child(stir)
+	stir.build(facts, self)
 	lifts.clear()
 	for q: Dictionary in facts.lifts:
 		var l: Node2D = LIFT_NODE.new()
 		area.add_child(l)
-		l.build(q, self)
+		l.build(q, self, facts.stir.needle)
 		lifts.append(l)
 	mirror = ColorRect.new()
 	mirror.size = VIEW
@@ -106,7 +129,10 @@ func _dress() -> void:
 	mirror.z_index = area.chen_z + 16             # 压着 near（主角前面那层），人、灯、楼都照进去
 	var m := ShaderMaterial.new()
 	m.shader = WET_SHADER
-	m.set_shader_parameter("strips", PackedVector3Array(facts.wet.map(func(s): return Vector3(s[0], s[1], s[2]))))
+	var strips := PackedVector4Array()
+	for s: Array in facts.wet: strips.append(Vector4(s[0], s[1], s[2], s[3]))
+	strips.resize(8)
+	m.set_shader_parameter("strips", strips)
 	mirror.material = m
 	area.add_child(mirror)
 	drizzle = RAIN_NODE.new()
@@ -207,6 +233,7 @@ func _apply_cam(dt: float) -> void:
 	var o: Vector2 = area.origin
 	skyline.sync(o, clock)
 	crowd.sync(o, clock)
+	stir.sync(o, clock, dt)
 	mirror.position = o
 	(mirror.material as ShaderMaterial).set_shader_parameter("cam", o)
 	(mirror.material as ShaderMaterial).set_shader_parameter("clock", clock)
@@ -215,6 +242,8 @@ func _apply_cam(dt: float) -> void:
 
 func _cam_target() -> Vector2:
 	var to := super._cam_target()
+	var p: Vector2 = player.position
+	if p.x > 1800.0 and p.x < 3000.0: to.y -= LEAN * clampf(minf((1190.0 - p.y) / 150.0, (p.y - 880.0) / 110.0), 0.0, 1.0)
 	if gaze > 0.0: to.y = lerpf(to.y, minf(CROWN_Y, to.y), smoothstep(0.0, 1.0, gaze))
 	return to
 

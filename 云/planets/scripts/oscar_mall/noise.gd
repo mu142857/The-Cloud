@@ -6,7 +6,7 @@ const MURMUR := preload("res://planets/audio/sfx/amb_crowd.wav")
 const WHEEL := preload("res://planets/audio/sfx/lift_wheel.wav")
 const STOP := preload("res://planets/audio/sfx/lift_stop.wav")
 const GATE := preload("res://planets/audio/sfx/wire_scrape.wav")
-const FOUNTAIN := Vector2(2400, 1120)
+const FOUNTAIN := Vector2(2400, 1040)
 var main: Node
 var _loops := {}                            # 名字 → {p, now 现在几成, full 全响多少分贝, sec 几秒淡过来}
 var _once: AudioStreamPlayer
@@ -31,7 +31,7 @@ func build(m: Node) -> void:
 
 func _process(dt: float) -> void:
 	var at: Vector2 = main.player.position
-	var under := smoothstep(1610.0, 1700.0, at.y)          # 地铁厅全在地下；崖脚从拱廊往里走，雨声也闷下去
+	var under := smoothstep(1610.0, 1700.0, at.y)          # 地铁厅全在地下；下层街往金库里走，雨声也闷下去
 	if at.y > 1440.0: under = maxf(under, smoothstep(920.0, 1080.0, at.x))
 	_turn("雨", lerpf(1.0, 0.28, under), dt)
 	_turn("喷泉", clampf(1.0 - Vector2((at.x - FOUNTAIN.x) / 900.0, (at.y - FOUNTAIN.y) / 520.0).length(), 0.0, 1.0), dt)

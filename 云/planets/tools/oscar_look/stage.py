@@ -18,7 +18,7 @@ def tower_sink(d, cy):
     s = lambda u: (lambda u: u * u * (3 - 2 * u))(min(1, max(0, u))); return round(max(0, cy - 294) * max(s((abs(d) - 70) / 310), s((cy - 830) / 110)))
 def far_y(cy): return 987 + (cy - 987) * .22 if cy > 987 else 987 - (987 - cy) * .4 if cy > 787 else cy + 120          # 下到街底下，远处的城和天几乎不动：楼缝里总看得见楼顶上那片光
 UP = 19                                                                # 站在高台上镜头往上让一点，喷泉和金楼才装得下；走台阶时慢慢让出来
-def lift_of(x, y): return UP * min(1, max(0, (1190 - y) / 150)) if 1800 < x < 3000 and 1000 < y <= 1190 else 0
+def lift_of(x, y): return UP * min(1, max(0, min((1190 - y) / 150, (y - 880) / 110))) if 1800 < x < 3000 else 0
 def dusk(c, d=1.2):
     a = c.m == M["stone"]; c.l[a] = 5 + (c.l[a] - 5) * 1.3 - d; b = np.isin(c.m, [M[n] for n in ("wine", "wood", "cloth", "skin")]); c.l[b] -= d * .7; return c
 def layers():
@@ -29,11 +29,12 @@ def layers():
         for x0, y0, x1, y1 in clear: im.paste(Image.new("RGBA", (x1 - x0, y1 - y0)), (x0 - at[0], y0 - at[1]))
         m.alpha_composite(im, at)
     for f in (EA.skyway, EA.vault_hall, EA.service): lay(f)
-    lay(GR.street); lay(EA.offices); lay(EA.gallery); lay(EA.gold_street); lay(GR.plaza); lay(WE.roofs)
-    lay(GR.arcade, ((0, 1380, 1860, 1402), (0, 1402, 700, 1616), (1764, 1590, 1860, 1616))); lay(WE.hatch); lay(WE.old_street); lay(GR.stair_up); lay(EA.stairs_east)
+    lay(GR.street, ((2890, 1216, 2980, 1403),)); lay(EA.offices); lay(EA.gallery); lay(EA.gold_street); lay(GR.plaza); lay(WE.roofs)
+    lay(GR.arcade, ((0, 1380, 1860, 1402), (0, 1402, 700, 1616), (1764, 1590, 1860, 1616))); lay(WE.hatch); lay(WE.old_street); lay(WE.roofsteps); lay(GR.stair_up); lay(EA.stairs_east)
     n = len(FX); ha, at = mk(GR.hall); [q.__setitem__(slice(1, 3), [q[1] + at[0], q[2] + at[1]]) for q in FX[n:]]; ha.paste(Image.new("RGBA", (868, 22)), (0, 0)); ha.paste(Image.new("RGBA", (1500 - 952, 22)), (952, 0)); ha.paste(Image.new("RGBA", (84, 3)), (868, 0)); m.paste(Image.new("RGBA", (76, 19)), (868, 1593)); m.alpha_composite(ha, at)
     i["main"] = m; n = Image.new("RGBA", (L.W, L.H))
     for f in (rails.mid, rails.east, rails.sky): k = len(FX); c, x, y = f(); [q.__setitem__(slice(1, 3), [q[1] + x, q[2] + y]) for q in FX[k:]]; n.alpha_composite(c.image(), (x, y))
+    for x, y0, y1 in ((4600, 1046, 1072), (4600, 1231, 1258), (500, 1251, 1273), (500, 1591, 1621)): q = (x - 31, y0, x + 32, y1); s = m.crop(q); s.alpha_composite(n.crop(q)); n.paste(s, q)      # 电梯井穿过楼板的那一截挡在前面：轿厢、钢索、人都从楼板后头过
     i["near"] = n; i["水"] = jets.sheet()
     i["fx"] = [list(q) for q in FX if q[0] != "globe" or 0 <= q[1]]; FX.clear()
     for k, f in FR.PIECES.items(): i["前_" + k] = f().image()
@@ -86,7 +87,7 @@ class Scene:
                 if y + cy >= top - 0: dr.rectangle((x - 6, y - 5, x + 5, y + 2), fill=(43, 52, 66, 255)); dr.rectangle((x - 6, y - 5, x + 5, y - 5), fill=(214, 168, 104, 255)); dr.rectangle((x - 6, y - 4, x - 6, y + 2), fill=(26, 28, 42, 255))
         for x, y in ((500, 1250), (500, 1750), (4600, 1450), (4600, 1230), (4600, 1045)): put(s.gate(), x - 23 - cx, y - 74 - cy)
         if hero: put(s.hero_img(), hero[0] - cx - 40, hero[1] - cy - 58)
-        put(s.i["near"], -cx, -cy); o = wet(o, cx, cy, t); w = None
+        put(s.i["near"], -cx, -cy); o = ST.paint(o, s.i["动"], s.i["fx"], cx, cy, t, True); o = wet(o, cx, cy, t); w = None
         def put(im, x, y, w=o):
             x, y = round(x), round(y)
             if x >= 480 or y >= 270 or x + im.width <= 0 or y + im.height <= 0: return

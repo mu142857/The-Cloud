@@ -88,8 +88,12 @@ for q in LIFE["people"]["movers"]:                                    # 路人�
     if q[4] < 0: continue
     for x in range(int(q[2]), int(q[3]) + 1, 20):
         if not any(on(p, x) is not None and abs(on(p, x) - q[4]) <= 9 for p in flat): bad.append(f"路人 {q[:5]} 在 x={x} 脚下没有路"); break
-for r, x, y, d, _ in LIFE["people"]["stand"]:
-    if not any(on(p, x) is not None and abs(on(p, x) - y) <= 10 for p in flat): bad.append(f"站着的人 ({x}, {y}) 脚下没有路")
+for r, x, y, d, ledge in LIFE["people"]["stand"]:
+    if ledge:
+        if not any(pic["main"].getpixel((x, y + k))[3] for k in range(1, 5)): bad.append(f"敞廊上的人 ({x}, {y}) 脚下是空的")
+    elif not any(on(p, x) is not None and abs(on(p, x) - y) <= 10 for p in flat): bad.append(f"站着的人 ({x}, {y}) 脚下没有路")
 for x0, x1, y, k in LIFE["signs"]:
     if not any(on(p, (x0 + x1) / 2) is not None and abs(on(p, (x0 + x1) / 2) - y) < 4 for p in flat): bad.append(f"店名 {k} 那里没有路")
+for k, x0, x1, y in [("喷泉前后抬头", *q) for q in LIFE["lookup"]] + [("湿地", *q[:3]) for q in LIFE["wet"]]:
+    if not any(on(p, (x0 + x1) / 2) is not None and abs(on(p, (x0 + x1) / 2) - y) < 4 for p in flat): bad.append(f"{k} {x0}～{x1} 那里没有路")
 print("\n".join(["有问题："] + bad) if bad else "全对"); sys.exit(bool(bad))

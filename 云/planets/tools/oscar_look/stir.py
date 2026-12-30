@@ -35,22 +35,31 @@ def tape():
     w = 780; c = room(w, 13); x = 8
     for n, v in TAPE: q = len(n) * 12; text(c, n, x + q // 2, 0, "gold", 7.6, 12, 0); x += q + 6; q = len(v) * 7; text(c, v, x + q // 2, 0, "amber" if v[0] == "+" else "leaf", 9.6 if v[0] == "+" else 7.4, 12, 0); x += q + 22
     fx.note("w", x, 0); return c.image().crop((0, 0, min(w, x), 13))
+def ball3():
+    """典当行门口的三只金球：两只在上，一只在下"""
+    c = K(27, 28); c.rect(13, 0, 14, 5, "copper", 5); c.rect(4, 5, 23, 7, "copper", 5.6); c.rect(4, 5, 23, 6, "copper", 9)
+    for x, y in ((6, 13), (21, 13), (13.5, 21)): c.oval(x, y, 5, 5, "gold", 5.4); c.oval(x - 1, y - 1, 3.6, 3.6, "gold", 7.4); c.oval(x - 1.6, y - 2, 1.6, 1.6, "gold", 10.6)
+    c.rect(13, 7, 14, 16, "copper", 5); return c
+def watch():
+    c = K(27, 28); c.rect(13, 0, 14, 5, "gold", 6); c.oval(13.5, 6, 2.6, 2.4, "gold", 7); c.oval(13.5, 17, 9, 9, "gold", 5.4); c.oval(12.8, 16.2, 8, 8, "gold", 8); c.oval(13.5, 17, 6.4, 6.4, "amber", 9.4); c.line([(13, 17), (13, 12)], "wood", 1); c.line([(13, 17), (16, 18)], "wood", 1); return c
 def sheets():
-    s = {"旋转门": row(rev, N_REV, W_REV + 4, H_REV), "彩筒": row(pol, N_POLE, 13, H_POLE), "币": row(coi, N_COIN, 52, 50), "挂灯": row(bulb, 1, 13, 17), "灭灯": row(dead, 1, 13, 17), "火苗": row(fire, 4, 6, 9), "旗": row(flag, 1, 24, 100), "行情带": tape()}; fx.FX.clear(); return s
+    s = {"旋转门": row(rev, N_REV, W_REV + 4, H_REV), "彩筒": row(pol, N_POLE, 13, H_POLE), "币": row(coi, N_COIN, 52, 50), "挂灯": row(bulb, 1, 13, 17), "灭灯": row(dead, 1, 13, 17), "火苗": row(fire, 4, 6, 9), "旗": row(flag, 1, 24, 100), "行情带": tape(), "三球": row(lambda i: ball3(), 1, 27, 28), "怀表": row(lambda i: watch(), 1, 27, 28)}; fx.FX.clear(); return s
 def place(F):
     """给 life.json 的摆放：按种类分好"""
     o = {}
     for q in F: o.setdefault(q[0], []).append(q[1:])
     return o
-def paint(o, S, F, cx, cy, t):
+def paint(o, S, F, cx, cy, t, top=False):
     d = ImageDraw.Draw(o); cut = lambda n, i, w: S[n].crop((i * w, 0, i * w + w, S[n].height))
     def put(im, x, y):
         if -im.width < x < 480 and -im.height < y < 270: o.alpha_composite(im.crop((max(0, -x), max(0, -y), im.width, im.height)), (max(0, x), max(0, y)))
     for q in F:
         k, x, y = q[0], q[1] - cx, q[2] - cy
+        if (k == "needle") != top: continue
         if not (-400 < x < 500 and -120 < y < 290): continue
         ph = q[1] * .37 % 6.28
         if k == "drop": s = math.sin(t * 2.2 + ph) * .06; n = q[3] + 5; X = x + round(math.sin(s) * n); d.line((x, y, X, y + q[3]), fill=WIRE); put(S["挂灯"], X - 6, y + n - 8)
+        elif k == "sign": put(S[q[3]], x - 13 + round(math.sin(t * 1.7 + ph)), y)
         elif k == "flame": put(cut("火苗", int(t * 7 + ph) % 4, 6), x - 1, y - 9)
         elif k == "revolve": put(cut("旋转门", int(t * 3 + ph) % N_REV, W_REV + 4), x - 2, y)
         elif k == "pole": put(cut("彩筒", int(t * 9) % N_POLE, 13), x - 6, y)
@@ -64,5 +73,5 @@ def paint(o, S, F, cx, cy, t):
             r = rng(q[1]); 
             for i in range(5): u = (t * .5 + i / 5 + r.random() * .05) % 1; s = 3.4 * math.sin(math.pi * min(1, u * 1.1)); X = x + math.sin(u * 5 + ph) * 3 * u + (i % 2) * 2; s > 1 and d.ellipse((X - s, y - 4 - u * 26 - s * .7, X + s, y - 4 - u * 26 + s * .7), fill=((150, 128, 132), (128, 108, 116), (104, 88, 98))[min(2, int(u * 3))])
         elif k == "glint" and int(t * 3 + ph * 5) % 9 == 0: d.point([(x, y), (x + 1, y), (x - 1, y), (x, y - 1), (x, y + 1)], fill=(255, 236, 178))
-        elif k == "needle": u = math.pi * .82; d.line((x, y, x + math.cos(u) * 15, y - math.sin(u) * 15), fill=(96, 26, 38), width=2)
+        elif k == "needle": u = math.pi * .82; d.line((x, y, x + math.cos(u) * 15, y - math.sin(u) * 15), fill=(78, 22, 36), width=2)
     return o

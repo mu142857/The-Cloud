@@ -1,13 +1,13 @@
 extends Node2D
 ## 商业城里的路人（外星人、动物，少数赶路的律师）、喷泉的水、扶梯会走的梯级。都只是背景，不挡路。
-## 路人的图是灰度的，左右两份光；颜色和光的方向由 folk.gdshader 上：按最近的灯挑光从哪边来，亮边只在朝灯那侧。
-## 步子跟着走的路程换格，脚不打滑。
+## 图是 tools/oscar_look/pack.py 出的：站着的一人两格（平时、吸气），朝向和受光画死在图里；来回走的一人八格，
+## 上下两份光（左边来、右边来），folk.gdshader 按最近的灯掺。步子跟着走的路程换格，脚不打滑。
 
 const PICS := "res://planets/art/oscar/mall/"
 const FOLK := preload("res://planets/art/oscar/mall/路人.png")
-const LAWYERS := preload("res://planets/art/oscar/mall/律师.png")
-const DYE := preload("res://planets/art/oscar/mall/路人色.png")
+const WALKERS := preload("res://planets/art/oscar/mall/赶路.png")
 const LIGHT := preload("res://planets/scripts/oscar_mall/folk.gdshader")
+const BREATH := 0.34                        # 一秒喘几口
 var spec: Dictionary
 var steps: Dictionary
 var origin := Vector2.ZERO
@@ -22,7 +22,6 @@ func build(facts: Dictionary, chen_z: int) -> void:
 	z_index = chen_z - 5
 	var m := ShaderMaterial.new()           # 只管这个节点自己画的人，底下的水和梯级不跟着用
 	m.shader = LIGHT
-	m.set_shader_parameter("dye", DYE)
 	material = m
 	_water = Sprite2D.new()
 	_water.texture = load(PICS + "水.png")
@@ -52,23 +51,34 @@ func bridge_y(x: float) -> float:
 	return p[0][1]
 
 func _draw() -> void:
-	for m: Array in spec.movers:            # [哪张图, 第几行, 从, 到, 脚底（-1 = 桥上）, 多快, 起点, 颜色第几行]
+	var size := Vector2(spec.cell[0], spec.cell[1])
+	var cols := int(spec.cols)
+	for s: Array in spec.stand:             # [第几个人, x, 脚底, 朝哪边（画死在图里）, 是不是站在敞廊上]
+		if not _seen(s[1], s[2]): continue
+		var n := int(s[0]) * int(spec.idle) + int(fposmod(clock * BREATH + s[1] * 0.37, 1.0) < 0.42)
+		draw_texture_rect_region(FOLK, Rect2(Vector2(s[1] - size.x / 2.0, s[2] + 1.0 - size.y), size), Rect2(Vector2(n % cols, n / cols) * size, size), Color(0, 0, 1))
+	size = Vector2(spec.walk_cell[0], spec.walk_cell[1])
+	for m: Array in spec.movers:            # [走几像素换一格, 第几行, 从, 到, 脚底（-1 = 桥上）, 多快, 起点]
 		var u := fposmod(m[6] * 2.0 + clock * m[5] / (m[3] - m[2]), 2.0)
 		var x: float = m[2] + (m[3] - m[2]) * (u if u < 1.0 else 2.0 - u)
-		if x < origin.x - 50.0 or x > origin.x + 530.0: continue
-		var y: float = m[4] if m[4] >= 0 else roundf(bridge_y(x)) - 3.0
-		_one(int(m[0]), int(m[1]), int(x / 5.0) % 8, x, y, 1 if u < 1.0 else -1, int(m[7]))
-	for s: Array in spec.stand:             # [第几行, x, 脚底, 朝哪边, 颜色第几行]
-		if s[1] < origin.x - 50.0 or s[1] > origin.x + 530.0: continue
-		_one(0, int(s[0]), int(spec.walk) + int(clock * 1.2 + s[1]) % int(spec.idle), s[1], s[2], int(s[3]), int(s[4]))
+		var y: float = m[4] if m[4] >= 0 else roundf(bridge_y(x))
+		if not _seen(x, y): continue
+		var face := 1.0 if u < 1.0 else -1.0
+		var side := _side(x, y)
+		if face < 0.0: side = 1.0 - side
+		draw_set_transform(Vector2(roundf(x), y + 1.0), 0.0, Vector2(face, 1.0))
+		draw_texture_rect_region(WALKERS, Rect2(-size.x / 2.0, -size.y, size.x, size.y), Rect2(Vector2(posmod(int(floorf(x * face / m[0])), int(spec.walk)), m[1]) * size, size), Color(side, 1, 1))
 	draw_set_transform(Vector2.ZERO)
 
-## 光从哪边来：0 左，1 右，灯在头顶时是中间几档。people.py 的 side_of 是同一套
+func _seen(x: float, y: float) -> bool:
+	return x > origin.x - 50.0 and x < origin.x + 530.0 and y > origin.y - 4.0 and y < origin.y + 366.0
+
+## 光从哪边来：0 左，1 右，灯在头顶时是中间几档
 func _side(x: float, y: float) -> float:
 	var pull := 0.0
 	var total := 0.0
 	for lamp: Array in spec.lamps:
-		if absf(lamp[1] - y) > 46.0: continue
+		if lamp[1] > y or lamp[1] < y - 150.0: continue
 		var gap: float = lamp[0] - x
 		var near := 1.0 / (1.0 + pow(gap / 90.0, 2.0))
 		pull += near * gap / (absf(gap) + 24.0)
@@ -76,19 +86,11 @@ func _side(x: float, y: float) -> float:
 	if total == 0.0: return 0.0
 	return floorf(clampf(0.5 + pull / total * 1.6, 0.0, 1.0) * 4.0 + 0.5) * 0.25
 
-func _one(which: int, row: int, cell: int, x: float, y: float, face: int, dye: int) -> void:
-	if y < origin.y - 4.0 or y > origin.y + 380.0: return
-	var size := Vector2(spec.law_cell[0], spec.law_cell[1]) if which == 1 else Vector2(spec.cell[0], spec.cell[1])
-	var side := _side(x, y)
-	if face < 0: side = 1.0 - side
-	draw_set_transform(Vector2(roundf(x), y + 1.0), 0.0, Vector2(face, 1.0))
-	draw_texture_rect_region(LAWYERS if which == 1 else FOLK, Rect2(-size.x / 2.0, -size.y, size.x, size.y), Rect2(Vector2(cell, row) * size, size), Color(side, (dye + 0.5) / 64.0, 1.0))
-
 ## 扶梯：一级一级往上走，走到顶钻进地板。快慢和 mall.gd 带人走的一样
 class Treads extends Node2D:
-	const FACE := Color8(20, 24, 23)
-	const LIP := Color8(66, 74, 68)
-	const EDGE := Color8(10, 12, 12)
+	const FACE := Color8(43, 52, 66)
+	const LIP := Color8(214, 168, 104)
+	const EDGE := Color8(26, 28, 42)
 	var spec: Dictionary                    # {speed 一秒几级, list [[x0, y0, x1, y1, 只画到多高, …]]}
 	var origin := Vector2.ZERO
 	var clock := 0.0
