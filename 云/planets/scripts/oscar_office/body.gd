@@ -8,6 +8,13 @@ const CELL := Vector2i(80, 76)
 var pose := Vector2i(-1, -1)
 
 
+## 被放到椅子上的时候，Hero 只搬位置不换脸的方向，这里补上：坐下就朝桌子，不留着进门时朝的那边。
+func follow(at: Vector2, face: int, carry := false, tilt := 0.0, floor_y := NAN) -> void:
+	super(at, face, carry, tilt, floor_y)
+	if carry:
+		facing = face
+
+
 func _paint() -> void:
 	super()
 	var big := pose.x >= 0
