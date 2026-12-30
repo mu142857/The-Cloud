@@ -1205,13 +1205,14 @@ func _next_one() -> void:
 		if i % 2 == 0:
 			sfx("tap", -18, 0.8)
 		await _wait(0.1)
-	_trainee(28.0, 8)
+	_trainee(28.0, 5)                          # 前脚抬着，停在半空
 	await _wait(0.5)
 	client.play("turn", true)
 	pose = Vector2i(21, 6)
 	await _wait(0.25)
 	pose = Vector2i(21, 7)
 	await _wait(0.9)
+	_trainee(28.0, 8)                          # 把脚放下来
 	await _wait(1.2)
 
 
