@@ -6,6 +6,7 @@ extends Node2D
 ## 隔一站的那趟，中间那站不停，从站台前面冲过去。站和站之间总隔着一条隧道，屏幕被隧道盖满的那一刻换楼，看不见接缝。
 ## 探监区和站台用同一套窗外（tools/oscar_visit_brick.py），停稳那一屏和站台开场一格不差。
 ## 楼用作者的 art/city 拆成档位（见 tools/oscar_metro_art.py），颜色从起点那站的表挪到终点那站的表。
+## 折跃站在塔底下，两头直接接隧道：开过去时先从楼缝里看见塔，再进隧道进站；开出来一上来就在隧道里。画法在 tools/oscar_metro_terminal.py。
 ## 三站在线路图上谁左谁右，车就往哪边开：往右坐窗外往左退，往左坐窗外往右退。只改移动方向，图一张都不翻。
 ## 数据全在 planets/art/oscar/metro/ride.json。
 const HALL := preload("res://planets/scripts/oscar_hall.gd")
@@ -15,7 +16,7 @@ const NEAR := preload("res://planets/scripts/oscar_metro/near.gdshader")
 const MARK := preload("res://planets/scripts/oscar_metro/mark.gdshader")
 const DATA := "res://planets/art/oscar/metro/ride.json"
 ## 车外的灯照进车里染成 car/lut.png 的第几行：隧道和金融街是黄灯，探监区白灯，法务街雨夜的冷灯
-const TINTS := {"": 17, "central": 17, "visit": 16, "law": 15}
+const TINTS := {"": 17, "central": 17, "visit": 16, "law": 15, "terminal": 17}
 const ORDER := ["sky", "ridge", "far", "midfar", "mid", "deck", "lane"]
 const SHUTTER := 30.0
 const CAP := 96.0                    # 一层最多糊这么长
@@ -29,6 +30,7 @@ const SIGNAL := {"r": [Color8(255, 122, 96), Color8(214, 62, 52)], "g": [Color8(
 var data := {}
 var from := "central"
 var to := "law"
+var line: Array = []                 # 这趟车走的是哪一排站，见 setup()
 var stops: Array[String] = []        # 一路上的站，隔一站的那趟有三个
 var way := 1                         # 1 往右开，-1 往左开
 var gone := 0.0                      # 车开了多远
@@ -46,6 +48,7 @@ var _all := 0.0                      # 天色走到第几站
 var _tex := {}
 var _layers: Array[Node2D] = []
 var _marks := {}
+var _backs: Array[Dictionary] = []   # 折跃站拱洞里的对面站台和铁柱：{stop, x, rate, node}
 var _near := Node2D.new()
 var _signs := Node2D.new()
 var _words: Array[Dictionary] = []  # 站牌上的字，快起来用的那份：{stop, x（在站台图里第几列）, node}
@@ -59,13 +62,17 @@ func setup(a: String, b: String) -> void:
 	to = b
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
-	var i0: int = data.row.find(from)
-	var i1: int = data.row.find(to)
+	# 折跃站在金融街上方，一排站放不下它。所以多写两排，挑两站都在的那一排，后面的左右、相邻、隔站照旧一个字不用改
+	for r: Array in data.rows:
+		if line.is_empty() and r.has(from) and r.has(to):
+			line = r
+	var i0: int = line.find(from)
+	var i1: int = line.find(to)
 	way = 1 if i1 > i0 else -1
 	stops.clear()
 	for i in range(i0, i1 + way, way):
-		stops.append(data.row[i])
-	data.merge(data.routes["skip" if stops.size() > 2 else "next"], true)
+		stops.append(line[i])
+	data.merge(data.routes[("skip" if stops.size() > 2 else "next") + ("_in" if to == "terminal" else "_out" if from == "terminal" else "")], true)
 	data.merge(data["right" if way > 0 else "left"], true)
 	for i in ORDER.size():
 		var id: String = ORDER[i]
@@ -91,8 +98,25 @@ func setup(a: String, b: String) -> void:
 				if data.stops[stop].mark.img != "":
 					mark.material = _smearing(_pic(data.stops[stop].mark.img), 7, 26.0, int(data.stops[stop].mark.y))
 				mark.draw.connect(_draw_mark.bind(mark, stop))
+				if data.stops[stop].mark.has("halo"):          # 塔顶的光，加亮，垫在塔后面
+					var glare := CanvasItemMaterial.new()
+					glare.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+					var halo := Sprite2D.new()
+					halo.centered = false
+					halo.texture = _pic(data.stops[stop].mark.img + "_halo")
+					halo.material = glare
+					halo.show_behind_parent = true
+					halo.position = Vector2(data.stops[stop].mark.halo[0], data.stops[stop].mark.y + data.stops[stop].mark.halo[1])
+					mark.add_child(halo)
 				add_child(mark)
 				_marks[stop] = mark
+	for i in stops.size():
+		for b: Array in data.stops[stops[i]].get("back", []):
+			var node := Node2D.new()
+			node.material = _smearing(_pic(b[0]), 8 + _backs.size(), 0.0, 0)
+			node.draw.connect(func() -> void: _loose(node, _pic(b[0]).get_size(), 0.0, smear(fast * float(b[2]))))
+			add_child(node)
+			_backs.append({"stop": i, "x": b[1], "rate": b[2], "node": node})
 	var plane := ShaderMaterial.new()
 	plane.shader = NEAR
 	for id: String in ["tunnel", "tunnel_soft", "tunnel_snap", "mouth"]:
@@ -151,8 +175,9 @@ func city(id: String, rate: float) -> float:
 
 
 ## 地标糊多长，只看车速。离站进站时慢，一直是清楚的；隔一站那趟冲过金融街，金楼从头到尾和近旁的楼一样拖成硬边横条。
-func mark_reach(rate: float) -> float:
-	return minf(CAP, fast * rate / SHUTTER * (1.0 + 4.4 * smoothstep(600.0, 1500.0, fast))) * smoothstep(600.0, 900.0, fast)
+## more：比照实算的多糊几倍。折跃站的塔在天边，不加
+func mark_reach(rate: float, more := 4.4) -> float:
+	return minf(CAP, fast * rate / SHUTTER * (1.0 + more * smoothstep(600.0, 1500.0, fast))) * smoothstep(600.0, 900.0, fast)
 
 
 ## 隧道灯糊多长。一秒过三盏以后就开始连，不会一盏一盏地闪
@@ -208,7 +233,7 @@ func at(t: float) -> void:
 		else:
 			paint.set_shader_parameter("layer", i + (6 if _kind() == "mall" else 0))
 			paint.set_shader_parameter("lit", lit * float(data.lit[id]))
-			paint.set_shader_parameter("origin", roundf(_since() * rate))
+			paint.set_shader_parameter("origin", roundf(_since() * rate) + _phase(id))
 		_layers[i].position.y = hop if i >= 3 else 0.0
 		_layers[i].queue_redraw()
 	for stop: String in _marks:
@@ -216,7 +241,7 @@ func at(t: float) -> void:
 		_marks[stop].visible = not deep and stop == stops[leg] and x < 840.0 and x > -600.0
 		_marks[stop].position = Vector2(x, hop if data.stops[stop].mark.after == "mid" else 0.0)
 		if data.stops[stop].mark.img != "":
-			(_marks[stop].material as ShaderMaterial).set_shader_parameter("reach", mark_reach(data.stops[stop].mark.rate))
+			(_marks[stop].material as ShaderMaterial).set_shader_parameter("reach", mark_reach(data.stops[stop].mark.rate, data.stops[stop].mark.get("more", 4.4)))
 		_marks[stop].queue_redraw()
 	var plane := _near.material as ShaderMaterial
 	var close := _closest()
@@ -233,6 +258,13 @@ func at(t: float) -> void:
 	plane.set_shader_parameter("origin", here)
 	_near.position.y = hop
 	_near.visible = bore.x < 800.0 and bore.y > -320.0 or absf(data.halts[close] + data.stop_a + 480.0 - here - 240.0) < 860.0
+	for b in _backs:                                          # 和站台场景同一条公式：停稳时镜头左沿是站台的 280
+		var gap: float = here - data.halts[b.stop]
+		var node: Node2D = b.node
+		node.visible = gap > -912.0 and gap < 620.0
+		node.position = Vector2(b.x - floorf((gap + 280.0) * b.rate + 0.5), hop)
+		(node.material as ShaderMaterial).set_shader_parameter("reach", smear(fast * b.rate))
+		node.queue_redraw()
 	_signs.position.y = hop
 	_rain.visible = not deep
 	for w in _words:
@@ -368,6 +400,11 @@ func _view() -> Rect2:
 	return SEEN if fast > 250.0 else Rect2(0, 0, 480, 270)
 
 
+## 这一站的这层楼从图里第几列开始摆：折跃站挪开了一些，塔前面才有楼缝
+func _phase(id: String) -> int:
+	return int(data.stops[stops[leg]].get("phase", {}).get(id, 0))
+
+
 ## 左右接得上的长条，从第 shift 列开始铺满屏幕。
 func _strip(node: Node2D, tex: Texture2D, shift: int) -> void:
 	var w := tex.get_width()
@@ -387,7 +424,7 @@ func _draw_layer(node: Node2D, id: String) -> void:
 	elif id == "sky":
 		_strip(node, _pic(_kind() + "_sky"), 0)
 	else:
-		_strip(node, _pic(_kind() + "_" + id), int(roundf(_since() * float(data.rates[id]))) + int(data.stops[stops[leg]].get("phase", {}).get(id, 0)))
+		_strip(node, _pic(_kind() + "_" + id), int(roundf(_since() * float(data.rates[id]))) + _phase(id))
 
 
 func _smearing(tex: Texture2D, salt: int, grain: float, top: int) -> ShaderMaterial:
@@ -414,7 +451,7 @@ func _loose(node: Node2D, size: Vector2, top: float, reach: float) -> void:
 func _draw_mark(node: Node2D, stop: String) -> void:
 	var m: Dictionary = data.stops[stop].mark
 	if m.img != "":
-		_loose(node, _pic(m.img).get_size(), m.y, mark_reach(m.rate))
+		_loose(node, _pic(m.img).get_size(), m.y, mark_reach(m.rate, m.get("more", 4.4)))
 	if stop == "visit":
 		HALL.sweep_light(node, time)                              # 和站台窗外那盏一样：在挑台底下，扫围墙和放风的路
 
@@ -432,7 +469,7 @@ func _write(i: int) -> void:
 	page.add_child(pen)
 	add_child(page)
 	var spot: Array = data.stops[stops[i]].sign
-	for k in 2:
+	for k in (2 if spot[0] < 480.0 else 1):                   # 折跃站只有一块站名牌
 		var node := Node2D.new()
 		node.material = _smearing(page.get_texture(), 6, 0.0, int(spot[1]))
 		node.draw.connect(func() -> void: _loose(node, page.size, spot[1], smear(fast)))
@@ -442,8 +479,8 @@ func _write(i: int) -> void:
 
 func _word(node: Node2D, i: int, corner: Vector2) -> void:
 	var font := UITheme.font()
-	var ink: Color = {"central": Color("#efc680"), "visit": Color("#ded4be"), "law": Color("#a9c4b4")}[stops[i]]
-	node.draw_string(font, corner + Vector2(0.0, 1.0 + roundf(font.get_ascent(14))), FARE.stop_name(stops[i]), HORIZONTAL_ALIGNMENT_CENTER, 104, 14, ink)
+	var ink: Color = {"central": Color("#efc680"), "visit": Color("#ded4be"), "law": Color("#a9c4b4"), "terminal": Color(data.stops[stops[i]].get("ink", "#d8dcc6"))}[stops[i]]
+	node.draw_string(font, corner + Vector2(0.0, 1.0 + roundf(font.get_ascent(14))), FARE.stop_name(stops[i]), HORIZONTAL_ALIGNMENT_CENTER, data.stops[stops[i]].sign[2] if data.stops[stops[i]].sign.size() > 2 else 104.0, 14, ink)
 
 
 func _draw_near() -> void:
@@ -504,7 +541,7 @@ func _draw_beams() -> void:
 				_beams.draw_texture(_pic("jail_beam"), Vector2(x - 46.0, 70))
 	for l in _lamps:
 		var x := roundf(l.x - pos)
-		if x < -70.0 or x > 550.0 or l.stop in ["central", "visit"]:
+		if x < -70.0 or x > 550.0 or l.stop != "law":
 			continue
 		var top := 50.0
 		var narrow := 5.0

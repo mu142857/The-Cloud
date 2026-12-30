@@ -30,6 +30,17 @@ float bulb(int x, int y, vec3 c) {
 	return abs(x - 205) < 9 ? 0.62 : 1.0;
 }
 
+// 折跃站的洞口贴着站台，石头缺口里露出来的是站台的墙，按站台糊，不按隧道糊。别的站离洞口远，用不上
+bool gap(float x, int y) {
+	if (x < stop_x || x >= stop_x + 960.0) {
+		return false;
+	}
+	if (x >= bore.x - 72.0 && x < bore.x) {
+		return texelFetch(mouth, ivec2(int(x - bore.x) + 72, y), 0).a <= 0.5;
+	}
+	return x >= bore.y && x < bore.y + 72.0 && texelFetch(mouth, ivec2(71 - int(x - bore.y), y), 0).a <= 0.5;
+}
+
 // 平面上的一格。a：颜色和有没有；lamp：是不是灯
 vec4 plane(float x, int y, bool fine, out float lamp) {
 	lamp = 0.0;
@@ -42,7 +53,8 @@ vec4 plane(float x, int y, bool fine, out float lamp) {
 		c = texelFetch(mouth, ivec2(int(x - bore.x) + 72, y), 0);
 	} else if (x >= bore.y && x < bore.y + 72.0) {
 		c = texelFetch(mouth, ivec2(71 - int(x - bore.y), y), 0);
-	} else if (x >= stop_x && x < stop_x + 960.0) {
+	}
+	if ((x < bore.x - 72.0 || x >= bore.y + 72.0 || gap(x, y)) && x >= stop_x && x < stop_x + 960.0) {
 		if (fine) {
 			c = texelFetch(stop_soft, ivec2(int(x - stop_x), y), 0);
 		} else {
@@ -90,7 +102,7 @@ void fragment() {
 	float x = floor(at.x + 0.001);
 	int y = int(floor(at.y + 0.001));
 	float lamp;
-	bool deep = x >= bore.x - 72.0 && x < bore.y + 72.0;
+	bool deep = x >= bore.x - 72.0 && x < bore.y + 72.0 && !gap(x, y);
 	bool fine = !deep && reach > 1.0 && reach <= 24.0;
 	vec4 mid = plane(x, y, false, lamp);
 	float L = deep ? glow : reach;

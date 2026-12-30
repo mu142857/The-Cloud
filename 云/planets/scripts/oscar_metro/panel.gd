@@ -21,6 +21,7 @@ const WAYS := {
 }
 ## 站名和票价：[中线, 上, 最左, 最右]。居中放，碰到边就往里让。
 const LABELS := {"terminal": [230, 76, 178, 300], "central": [168, 131, 90, 246], "visit": [78, 179, 35, 210], "law": [258, 179, 120, 300]}
+const ROOM := 112.0                  # 折跃站的站名和票价写在一行最多这么宽，再宽就碰到右边那条线
 const LCD := Rect2(336, 47, 122, 66)
 const WHEEL := Vector2(366, 153)
 const SLOT := Vector2(434, 151)
@@ -337,7 +338,7 @@ func _here() -> String:
 	return I18n.row_text(["You are here", "你在这里", "Vous êtes ici"])
 
 
-## 写在站名后面的：能去的站是票价，本站是「你在这里」。商业城两边是线，那句写到站名下面。
+## 写在站名后面的：能去的站是票价，本站是「你在这里」。金融街两边是线，那句写到站名下面；折跃站右边也是线，写不下的就换到第二行。
 func _tag(id: String) -> String:
 	if id == from and id != "central":
 		return _here()
@@ -348,10 +349,14 @@ func _tag(id: String) -> String:
 	return FARE.cash(FARE.price(from, id))
 
 
+func _two_rows(id: String) -> bool:
+	return id == "terminal" and _wide(FARE.stop_name(id)) + 6.0 + _wide(_tag(id)) > ROOM
+
+
 func _name_box(id: String) -> Rect2:
 	var box: Array = LABELS[id]
 	var wide := _wide(FARE.stop_name(id))
-	if _tag(id) != "":
+	if _tag(id) != "" and not _two_rows(id):
 		wide += 6.0 + _wide(_tag(id))
 	return Rect2(roundf(clampf(box[0] - wide * 0.5, box[2], maxf(box[2], box[3] - wide))) if id != "terminal" else float(box[2]), box[1], wide, 16)
 
@@ -396,7 +401,7 @@ func _draw_map() -> void:
 		var color := PAPER if id == pick else (HERE_BLUE if id == from else (DIM if state == 3 else GOLD))
 		_text(FARE.stop_name(id), box, color)
 		if _tag(id) != "":
-			_text(_tag(id), box, PAPER if id == pick else (HERE_BLUE if id == from else Color("#c9a981")), HORIZONTAL_ALIGNMENT_RIGHT)
+			_text(_tag(id), Rect2(box.position + Vector2(0, 14), Vector2(_wide(_tag(id)) + 2.0, 16)) if _two_rows(id) else box, PAPER if id == pick else (HERE_BLUE if id == from else Color("#c9a981")), HORIZONTAL_ALIGNMENT_RIGHT)
 		if state == 3:
 			_text(I18n.row_text(["Out of service", "暂停服务", "Hors service"]), Rect2(box.position + Vector2(0, 14), Vector2(120, 16)), Color("#8a4f4a").lerp(RED, _closed_flash))
 	# 本站：铜章外面一圈冷光，旁边写着你在这里

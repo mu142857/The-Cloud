@@ -644,9 +644,10 @@ func _draw_board() -> void:
 			alpha = clampf(minf(minf(beat, absf(beat - 2.0)), 5.0 - beat) / 0.25, 0.0, 1.0)
 	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	board.draw_string(font, Vector2(roundf(DOOR - wide * 0.5), 57.0 + roundf(font.get_ascent(14))), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(glow, alpha))
-	var row: Array = outside.data.row
-	var x0: float = car.doors[0] + 36.0 * (row.find(from) - 1)
-	var x1: float = car.doors[0] + 36.0 * (row.find(to) - 1)
+	# 灯条上三粒灯是这趟车走的那一排站（outside.line）。去法务街的折跃线只有两站，用中间和右边两粒
+	var row: Array = outside.line
+	var x0: float = car.doors[0] + 36.0 * (row.find(from) + 2 - row.size())
+	var x1: float = car.doors[0] + 36.0 * (row.find(to) + 2 - row.size())
 	var mid := roundf(lerpf(x0, x1, outside.gone / outside.data.end))
 	board.draw_rect(Rect2(minf(x0, mid), 63, absf(mid - x0), 2), Color("#c3913d").darkened((1.0 - power) * 0.8))
 	for x: float in [x0, x1]:

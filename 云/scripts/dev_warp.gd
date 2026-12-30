@@ -295,7 +295,7 @@ func _find_here() -> Dictionary:
 				if node_id == null: node_id = cs.dev_map_room(rooms, path)
 				if r.id != node_id: continue
 			elif r.has("x"):
-				var d := absf(cs.get("hero").position.x - float(r.x))
+				var d := absf((cs.dev_map_x() if cs.has_method("dev_map_x") else cs.get("hero").position.x) - float(r.x))
 				if d >= closest: continue
 				closest = d
 				found = {"planet": i, "room": r}

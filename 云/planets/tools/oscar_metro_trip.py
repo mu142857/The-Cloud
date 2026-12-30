@@ -14,7 +14,7 @@ ss = F.ss
 
 
 def steady(v): return ss(200, 440, v)
-def inside(s): return max([max(0, min(1, (s["past"] - a) / 480)) * max(0, min(1, (b - s["past"]) / 480 + .1)) for a, b in s["R"]["dark"]] + [0])
+def inside(s): return max([max(0, min(1, (s["past"] - a) / 480)) * max(0, min(1, (b - s["past"]) / 480 + .1)) for a, b in s["S"].get("dark", s["R"]["dark"])] + [0])
 def shake(t, go): return ss(.35, .95, go) * (.5 * math.sin(t * 17.3) + .3 * math.sin(t * 26.1 + 1) + .2 * math.sin(t * 9.7 + 2))
 
 

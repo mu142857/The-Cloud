@@ -58,6 +58,18 @@
 
 ## 5. 改动记录（新的写在最上面）
 
+### 2026-12-30 · Claude · 奥斯卡地铁开通第四站「折跃站」（十二趟还没真跑，没提交）
+- `planets/scripts/oscar_metro/fare.gd` 加了折跃站，线路图上的「暂停服务」没了，四站两两十二条路都能选。票价照原来写好的 30 / 40 / 100。
+- 车窗外：换到墨绿的城，楼缝里先看见一座塔，塔顶一点青绿的光，再进隧道，进站。塔、颜色、对位检查在新的 `planets/tools/oscar_metro_terminal.py`；窗外在 `outside.gd`、`near.gdshader`，路程在 `ride.json`。
+- 停稳那屏和站台第一屏离线逐像素比，差 0。老三站六个方向 430 帧和改之前比，一帧没变。
+- **没查**：作者在用电脑，Godot 一次都没跑。等他不在，跑 `planets/tools/oscar_metro_rides.gd`（命令在 `planets/docs/奥斯卡地铁_接线.md` 最后），看出错是不是 0。
+
+### 2026-12-30 · Claude · 奥斯卡星际折跃站接通：地铁站台、6 层回砂岩星、开发地图（还没真跑，没提交）
+- 图在 [docs/奥斯卡折跃站/站台](docs/奥斯卡折跃站/站台/)。`data/dev_warp.json` 里折跃站展开成六层加站台，`scripts/dev_warp.gd` 改一行。细节和没验证的地方见 [planets/PROJECT.md](planets/PROJECT.md) 改动记录。
+
+### 2026-12-30 · Claude · 砂岩星晒场加了一台折跃机，通奥斯卡星折跃站（还没真跑，没提交）
+- 走到晒场最西头的机器前按 E 就去，从那头回来也落在这台机器前。细节和没验证的地方见 [planets/PROJECT.md](planets/PROJECT.md) 改动记录。
+
 ### 2026-12-30 · Claude · 星际折跃站：实拍打回的三处改好（只跑过无窗口，没提交）
 - 从接收机掉下来翻出行李山：触手不再拉成棍、切平、没脚。只改了 `planets/scripts/oscar_terminal/`，主角共用的 `hero.gd` 没动。逐帧图在 `docs/奥斯卡折跃站/整层/`。
 - 电梯门外的旅客一开始就是整个人；厅里的提示框往下放，不压脚。`--lift_check` 加了对应的检查。

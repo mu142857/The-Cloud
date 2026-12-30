@@ -1,6 +1,6 @@
 """奥斯卡星地铁：窗外、车门、乘客、售票机、车票、读卡器。
 
-    "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B planets/tools/oscar_metro_art.py [out|mall|visit|car|folk|machine|panel|ride]
+    "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B planets/tools/oscar_metro_art.py [out|mall|visit|terminal|car|folk|machine|panel|ride]
 
 不写参数就全画。输出 planets/art/oscar/metro/。预览、交付图用同一文件夹的 oscar_metro_preview.py。
 art/city、art/home_train、art/flashback、planets/art/oscar/station 只读。
@@ -10,6 +10,7 @@ art/city、art/home_train、art/flashback、planets/art/oscar/station 只读。
 一行一个高度，一列一档。shader 在两张表之间慢慢挪，就能坐着看天色变过去；亮窗的比例也跟着挪，窗是一扇扇亮起来的。
 商业城那一整套（天、楼、金楼、站台）是另画的，在 oscar_metro_mall.py。
 探监区那一套（窗外五层、站台、颜色表的左半张）和站内同源，在 oscar_visit_brick.py。
+折跃站的塔和颜色在 oscar_metro_terminal.py，站台图归 oscar_terminal；改了站台图跑 terminal ride。
 """
 from __future__ import annotations
 
@@ -653,6 +654,12 @@ def visit():
     save(brick.platform(), "stop_visit"); save(table("visit"), "lut_visit")
 
 
+def terminal():
+    """tower、halo：折跃站的塔和塔顶的光；stop_terminal：站台，_mid、_far 是拱洞里的铁柱和对面站台；lut_terminal：左半张没有自己的楼，借法务街的，只在隧道里用得上。"""
+    import oscar_metro_terminal as star
+    save(star.tower(), "tower"); save(star.halo(), "tower_halo"); [save(a, "stop_terminal" + ("" if n == "stop" else "_" + n)) for n, a in star.platform().items()]; save(np.concatenate([table("law")[:, :NLV * len(LAYERS)], star.table()], 1), "lut_terminal")
+
+
 def tables():
     for n in ("central", "visit", "law"):
         save(table(n), "lut_" + n)
@@ -1200,11 +1207,12 @@ def paper():
 
 def ride():
     """位置单位像素，往右是正。车停在起点时是 0，往右坐开到 end，往左坐开到 -end；近处的东西在屏幕上的 x = 位置 - 车的位置。
-    row 是三站从左到右的次序，和线路图一样，谁在右边就往哪边开。两边各一套站台和隧道的位置（right、left），图都不翻。
+    row 是三站从左到右的次序，和线路图一样，谁在右边就往哪边开。折跃站在金融街上方，一排排不下，所以有三排（rows），先找到两站都在的那排：两边各一套站台和隧道的位置（right、left），图都不翻。
     late：车门不在站台正中，往左开要多走这么远才离开站台，隧道、换楼、变色都跟着晚。改 oscar_metro_fast.py 里的 NEXT、SKIP，脚本和预览一起变。"""
+    import oscar_metro_terminal as star
     d = dict(
-        _note="tools/oscar_metro_art.py 的 ride() 写的，别手改。路程、速度、隧道、换楼、变色在 oscar_metro_fast.py 里定，写进 routes：next 是相邻两站，skip 是隔一站。",
-        row=["visit", "central", "law"], stop_a=-420, stop_w=960, mouth_w=72,
+        _note="tools/oscar_metro_art.py 的 ride() 写的，别手改。路程、速度、隧道、换楼、变色在 oscar_metro_fast.py 里定，写进 routes：next 是相邻两站，skip 是隔一站；带 _in 的是开到折跃站，带 _out 的是从折跃站开。",
+        row=["visit", "central", "law"], rows=[["visit", "central", "law"], ["visit", "central", "terminal"], ["terminal", "law"]], stop_a=-420, stop_w=960, mouth_w=72,
         lit=dict(sky=0.0, ridge=0.0, far=.45, midfar=.75, mid=1.0, pole=0.0),   # 越远的窗亮得越少
         rates=dict(sky=0.0, ridge=.02, far=.06, midfar=.12, mid=.20, pole=1.0),      # 从后往前一层比一层快；站里 mark 那座地标的 rate 要夹在它前后两层中间，不然后面的会跑到前面去
         tunnel_lamps=[[45, 1.0], [205, 0.62], [365, 0.9]],
@@ -1216,7 +1224,10 @@ def ride():
             visit=dict(kind="jail", dens=.05, lamps=[[p + b + 42, .4] for b in (0, 480) for p in (70, 230, 390)], cone=[366, 732], tint="#c9dbe2", sign=[30, 47], wall=[45, 20],
                        mark=dict(img="", rate=.2, y=0, first=0, last=0, after="mid")),
             law=dict(kind="cage", dens=.055, lamps=[[p + b + q, .4] for b in (0, 480) for p in (30, 190, 350) for q in (-16, 41) if p + b + q > 14], tint="#b4d3c2", sign=[229, 45], wall=[43, 116],
-                     mark=dict(img="scales", rate=.26, y=14, first=118, last=118, after="mid"))))
+                     mark=dict(img="scales", rate=.26, y=14, first=118, last=118, after="mid")),
+            # 塔的 first：停稳时的位置，离站越远它在前头越远，左右两边来都一样。more=0：它在天边，不跟着近处的楼一起加倍糊
+            terminal=dict(kind="mall", dens=.66, lamps=[[x, .5] for x in star.LAMPS], tint=star.TINT, ink=star.INK, sign=star.SIGN, back=star.backs(), wall=[0, 0], phase=star.PHASE,
+                          mark=dict(img="tower", rate=star.RATE, y=star.TOP, first=star.CX - star.MID, last=star.CX - star.MID, after="sky", more=0.0, halo=[star.MID - 120, -58]))))
     # 门口的窗格留给地板用：sweep.png 第 0 行的绿通道
     p = OUT / "sweep.png"
     a = rgba(p); a[0, :, 1] = 0
@@ -1237,6 +1248,8 @@ if __name__ == "__main__":
         visit(); platform("law")
     elif "visit" in todo:
         visit()
+    if "out" in todo or "terminal" in todo:
+        terminal()
     if "mall" in todo:
         mall.city(save); mall.gold(save); tables()
         mall.platform(save, mall_people)

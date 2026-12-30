@@ -8,9 +8,17 @@
       {"id": "central", "name": "金融街站台", "at": [98, 128, 92, 46], "cover": "oscar_central"},
       {"id": "visits", "name": "探监区", "at": [0, 112, 98, 62], "cover": "oscar_visit"},
       {"id": "legal", "name": "法务街", "at": [350, 125, 114, 49], "cover": "law_street"},
-      {"id": "boutiques", "name": "店街", "at": [98, 65, 92, 31], "cover": "sign_clocks"}
+      {"id": "boutiques", "name": "店街", "at": [98, 65, 92, 31], "cover": "sign_clocks"},
+      {"id": "terminal", "name": "星际折跃站", "at": [183, 0, 99, 32], "cover": "terminal_1"}
     ], "rooms": [
-      {"id": "oscar_terminal", "name": "星际折跃站", "at": [183, 0, 99, 32]},
+      {"id": "terminal_6", "name": "6 层 出发口", "at": [0, 0, 232, 46], "scene": "res://planets/scenes/oscar_terminal.tscn", "x": 60300, "region": "terminal"},
+      {"id": "terminal_5", "name": "5 层 过夜廊", "at": [232, 0, 232, 46], "scene": "res://planets/scenes/oscar_terminal.tscn", "x": 50700, "region": "terminal"},
+      {"id": "terminal_4", "name": "4 层 候车厅", "at": [0, 46, 232, 46], "scene": "res://planets/scenes/oscar_terminal.tscn", "x": 40420, "region": "terminal"},
+      {"id": "terminal_3", "name": "3 层 柜台", "at": [232, 46, 232, 46], "scene": "res://planets/scenes/oscar_terminal.tscn", "x": 30640, "region": "terminal"},
+      {"id": "terminal_2", "name": "2 层 接收大厅", "at": [0, 92, 232, 46], "scene": "res://planets/scenes/oscar_terminal.tscn", "x": 20450, "region": "terminal"},
+      {"id": "terminal_1", "name": "1 层 地铁口", "at": [232, 92, 232, 46], "scene": "res://planets/scenes/oscar_terminal.tscn", "x": 10900, "region": "terminal"},
+      {"id": "terminal_hall", "name": "站台 大厅门口", "at": [0, 138, 232, 40], "scene": "res://planets/scenes/oscar_terminal_platform.tscn", "x": 118, "region": "terminal"},
+      {"id": "terminal_platform", "name": "站台 车门", "at": [232, 138, 232, 40], "scene": "res://planets/scenes/oscar_terminal_platform.tscn", "x": 592, "region": "terminal"},
       {"id": "escape_intro", "name": "出逃躲巡警", "at": [0, 8, 87, 39], "scene": "res://scenes/escape_intro_test.tscn"},
       {"id": "escape_tutorial", "name": "出逃教程", "at": [0, 47, 87, 34], "scene": "res://scenes/escape_tutorial.tscn"},
       {"id": "trial", "name": "试乘站台", "at": [362, 20, 102, 39], "scene": "res://planets/scenes/oscar_metro.tscn"},

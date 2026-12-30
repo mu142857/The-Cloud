@@ -40,11 +40,11 @@ def ss(a, b, x):
     t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
 
 
-def route(a, b): return D["routes"]["skip" if abs(D["row"].index(a) - D["row"].index(b)) > 1 else "next"]
+def route(a, b): return fast.road(D, a, b)
 def distance(t): return fast.at(D["routes"]["next"]["curve"], t)[0]
 
 
-def heading(a, b): return 1 if D["row"].index(b) > D["row"].index(a) else -1
+def heading(a, b): r = fast.line(D, a, b); return 1 if r.index(b) > r.index(a) else -1
 
 
 def pull(t, w, r=None):
@@ -99,7 +99,7 @@ def strip(o, a, shift, y=0):
 
 def words(lang):
     def put(o, n, x, y, reach):                                          # 站牌上的字也跟着糊
-        c = np.array(hexc(dict(central="#efc680", visit="#ded4be", law="#a9c4b4")[n])); s = NAMES[n][lang]; im = Image.new("1", (110, 20)); d = ImageDraw.Draw(im); d.fontmode = "1"; w = int(FONT.getlength(s)); d.text(((104 - w) // 2, 0), s, font=FONT, fill=1); m = np.zeros((270, 310, 4), np.float32); y = int(y); m[y:y + 20, 100:210, 3] = np.asarray(im) * 255.; m[..., :3] = c * (m[..., 3:] > 0); a, b = max(0, x - 100), min(480, x + 210)
+        c = np.array(hexc(dict(central="#efc680", visit="#ded4be", law="#a9c4b4", terminal=D["stops"].get("terminal", {}).get("ink", "#d8dcc6"))[n])); s = NAMES[n][lang]; im = Image.new("1", (110, 20)); d = ImageDraw.Draw(im); d.fontmode = "1"; w = int(FONT.getlength(s)); d.text((((D["stops"][n]["sign"] + [104])[2] - w) // 2, 0), s, font=FONT, fill=1); m = np.zeros((270, 310, 4), np.float32); y = int(y); m[y:y + 20, 100:210, 3] = np.asarray(im) * 255.; m[..., :3] = c * (m[..., 3:] > 0); a, b = max(0, x - 100), min(480, x + 210)
         if reach > 1: m = fast.nearest(m, reach, np.arange(310) - 100, 6)      # 和站台同一套门槛：缺成一截截硬边，快了就整个没了，不是半透明的一团
         if b > a: over(o, m[:, a - x + 100:b - x + 100], a)
     return put
@@ -107,7 +107,7 @@ def words(lang):
 
 def outside(a, b, t, lang=1, look=0, hurry=1.0):
     """窗外一整屏，oscar_metro_fast.window()。相邻两站的路程走 distance()，别的脚本会换掉它来挪镜头。"""
-    r = route(a, b); far = r is D["routes"]["skip"]; o, s = fast.window(D, a, b, t, look, hurry, None if far else distance(t), words(lang)); near = [(x - s["pos"], p, c) for x, p, c, _ in fast.stand_lamps(D, s) + fast.tunnel_lamps(D, s) if -160 < x - s["pos"] < 640]
+    r = route(a, b); far = r is not D["routes"]["next"]; o, s = fast.window(D, a, b, t, look, hurry, None if far else distance(t), words(lang)); near = [(x - s["pos"], p, c) for x, p, c, _ in fast.stand_lamps(D, s) + fast.tunnel_lamps(D, s) if -160 < x - s["pos"] < 640]
     return o, s["past"], s["speed"], min(1, s["total"]) if a == "law" or not far else max(0, s["total"] - 1), sorted(near, key=lambda l: abs(l[0] - 240))[:4]
 
 
@@ -227,7 +227,7 @@ def panel(frm, pick=None, run=-1.0, lang=1, money=300, owe=False, owed=False, gl
         for (a, b), (c, d) in zip(pts, pts[1:]):
             n = int(max(abs(c - a), abs(d - b))); way += [(round(a + (c - a) * j / n), round(b + (d - b) * j / n)) for j in range(n)]
         return way
-    can = [n for n in order if n not in (frm, "terminal")]; way = line(pick) if pick else []
+    can = [n for n in order if n != frm]; way = line(pick) if pick else []
     far = min(int(glow), len(way))
     def r(x, y, w, h, c): o[y:y + h, x:x + w] = hexc(c)
     for x, y in way[:far]: r(x - 1, y - 1, 3, 3, "#a8622c")
@@ -239,7 +239,7 @@ def panel(frm, pick=None, run=-1.0, lang=1, money=300, owe=False, owed=False, gl
         for x, y in sum((line(n) for n in can), []): k = .35 + .5 * beat; o[y, x] = o[y, x] * (1 - k) + np.array((230, 153, 74)) * k
     LB = {"terminal": (230, 76, 178, 300), "central": (168, 131, 90, 246), "visit": (78, 179, 35, 210), "law": (258, 179, 120, 300)}
     for i, n in enumerate(order):
-        st = 1 if n == frm else 3 if n == "terminal" else 2 if n == pick and far >= len(way) else 0
+        st = 1 if n == frm else 2 if n == pick and far >= len(way) else 0
         def medal(st, mul=(1, 1, 1)):
             c = pic("medals")[i * 25:i * 25 + 25, st * 25:st * 25 + 25].copy(); c[..., :3] = c[..., :3] * np.array(mul); over(o, c, N[n][0] - 12, N[n][1] - 12)
         amber = n in can and st == 0 and run < 0
@@ -249,10 +249,10 @@ def panel(frm, pick=None, run=-1.0, lang=1, money=300, owe=False, owed=False, gl
         medal(st)
         if amber: k = .72 + .28 * beat; medal(2, (k, k * .82, k * .56))
         tag = ("You are here", "你在这里", "Vous êtes ici")[lang] if n == frm and n != "central" else "" if n not in can else ("paid", "已买", "payé")[lang] if n == held else cash(price(n))
-        name = NAMES[n][lang]; wide = FONT.getlength(name) + (6 + FONT.getlength(tag) if tag else 0); c, y, a, b = LB[n]
+        name = NAMES[n][lang]; two = n == "terminal" and FONT.getlength(name) + 6 + FONT.getlength(tag) > 112; wide = FONT.getlength(name) + (6 + FONT.getlength(tag) if tag and not two else 0); c, y, a, b = LB[n]
         x = a if n == "terminal" else round(min(max(c - wide / 2, a), max(a, b - wide)))
         text(o, name, x, y, wide, "#ecdcbc" if n == pick else "#a9bccb" if n == frm else "#8c7a70" if st == 3 else "#f0cf94")
-        if tag: text(o, tag, x, y, wide, "#ecdcbc" if n == pick else "#a9bccb" if n == frm else "#c9a981", 2)
+        if tag: text(o, tag, x, y + 14 * two, FONT.getlength(tag) + 2 if two else wide, "#ecdcbc" if n == pick else "#a9bccb" if n == frm else "#c9a981", 2)
         if st == 3: text(o, ("Out of service", "暂停服务", "Hors service")[lang], x, y + 14, 120, "#8a4f4a")
     im = Image.new("L", (480, 270)); x, y = N[frm]; ImageDraw.Draw(im).ellipse((x - 14, y - 14, x + 14, y + 14), outline=255); k = (np.asarray(im) > 0)[..., None] * .7; o[:] = o * (1 - k) + np.array((184, 214, 235)) * k
     if frm == "central": text(o, ("You are here", "你在这里", "Vous êtes ici")[lang], 118, 145, 100, "#a9bccb", 1)

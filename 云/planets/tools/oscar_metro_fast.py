@@ -56,7 +56,33 @@ def trip(keys, tunnels, via=None):
     return d
 
 
-def routes(): return dict(next=trip(NEXT, [(6.3, 17.4)]), skip=trip(SKIP, [(6.3, 15.0), (21.6, 28.2)], 18.4))
+def cellar(d, end):
+    """折跃站在塔底下，站台两头直接接隧道。d 是 trip() 出来的那份，速度、路程、换楼的地方都不动，只改隧道。
+    end="in"：到折跃站。出了第一条隧道先看见塔，离站还有 2500 格时再进一条隧道，一直通到站台边上。end="out"：从折跃站开，隧道从站台边上就开始"""
+    d = json.loads(json.dumps(d)); E = d["end"]; A, B = 420, 552                # 站台图在停车位左边 420、右边 540。洞口 72 宽，右边再让出 12，停稳那一屏（0～480）才看不见它
+    for name, w in (("right", 1), ("left", -1)):
+        s = d[name]; T = s["tunnels"]
+        if end == "out":
+            T[0] = [B, T[0][1]] if w > 0 else [T[0][0], -A]; d["dark"][0][0] = B - 552
+            s["blinks"] = [[round(when(d["curve"], (B - 240 if w > 0 else A + 240)) + q, 3), n, k] for q, n, k in ((.50, .07, .34), (1.12, .10, .46), (7.3, .06, .22))]
+        else:
+            p, q = (E - DIVE + 240, E - A) if w > 0 else (-E + B, -E + DIVE + 240); T.append([p, q])
+            s["dark"] = d["dark"] + [[p - 552, q] if w > 0 else [-q - 72 - s["late"], 480 - p - s["late"]]]
+    return d
+DIVE = 2500
+
+
+def routes():
+    n, k = trip(NEXT, [(6.3, 17.4)]), trip(SKIP, [(6.3, 15.0), (21.6, 28.2)], 18.4)
+    return dict(next=n, skip=k, next_in=cellar(n, "in"), next_out=cellar(n, "out"), skip_in=cellar(k, "in"), skip_out=cellar(k, "out"))
+
+
+def line(D, a, b):
+    """从 a 到 b 走哪一排站，和 outside.gd 的 line() 一样：第一排两站都有的"""
+    return next(r for r in D["rows"] if a in r and b in r)
+def road(D, a, b):
+    """哪一套路程"""
+    r = line(D, a, b); return D["routes"][("skip" if abs(r.index(a) - r.index(b)) > 1 else "next") + ("_in" if b == "terminal" else "_out" if a == "terminal" else "")]
 
 # ================================================================ 拖影
 
@@ -280,8 +306,8 @@ def deck():
 def lane_lut(name):
     """路边、对面轨道的颜色：270 × 32。明暗和远处的楼错开，色相跟着这一站"""
     import oscar_metro_art as art
-    o = np.zeros((270, 32, 4), np.uint8); o[..., 3] = 255; tint = {"central": lambda l: (.016 + .06 * max(0, l - .1), 345 + 45 * min(1, l / .42)), "visit": lambda l: (.007, 230), "law": lambda l: (.012 + .012 * l, 182 - 20 * l)}[name]
-    lo, hi = {"central": ((.10, .52), (.17, .45)), "visit": ((.12, .48), (.21, .43)), "law": ((.09, .41), (.13, .34))}[name]; lamp = {"central": (.80, .11, 74), "visit": (.74, .02, 215), "law": (.70, .05, 150)}[name]
+    o = np.zeros((270, 32, 4), np.uint8); o[..., 3] = 255; tint = {"central": lambda l: (.016 + .06 * max(0, l - .1), 345 + 45 * min(1, l / .42)), "visit": lambda l: (.007, 230), "law": lambda l: (.012 + .012 * l, 182 - 20 * l), "terminal": lambda l: (.014 + .03 * l, 168 - 12 * l)}[name]
+    lo, hi = {"central": ((.10, .52), (.17, .45)), "visit": ((.12, .48), (.21, .43)), "law": ((.09, .41), (.13, .34)), "terminal": ((.09, .45), (.15, .39))}[name]; lamp = {"central": (.80, .11, 74), "visit": (.74, .02, 215), "law": (.70, .05, 150), "terminal": (.80, .10, 78)}[name]
     for i, (a, b) in enumerate((lo, hi)):
         for v in range(16): l = a + (b - a) * (max(0, v - 1) / 13) ** 1.15; c, h = tint(l); o[:, i * 16 + v, :3] = [int(round(q)) for q in (art.lab(l, art.ab(c, h)) if v != 15 else art.lab(lamp[0] * (1 - .15 * i), art.ab(*lamp[1:])))]
     return o
@@ -333,16 +359,16 @@ MORE = dict(far=4.4, midfar=3.0, mid=3.4)
 def city(v, ly, r):
     """楼那几层糊多长。照实算，最快时中楼也只有十来格，看着还是清楚的；所以越快越往上加，冲出隧道那会儿整座城是一道道横条，慢下来再看清。楼脊和天不加"""
     return min(CAP, easy(v * r / SHUTTER * (1 + MORE.get(ly, 0) * ss(500, 2100, v))))
-def mark(v, rate):
+def mark(v, rate, more=None):
     """地标糊多长，只看车速。离站进站时慢，一直是清楚的；隔一站那趟冲过金融街，金楼从头到尾和近旁的楼一样拖成硬边横条"""
-    return min(CAP, v * rate / SHUTTER * (1 + MARK * ss(600, 1500, v))) * ss(600, 900, v)
+    return min(CAP, v * rate / SHUTTER * (1 + (MARK if more is None else more) * ss(600, 1500, v))) * ss(600, 900, v)
 MARK, MARKGRAIN = 4.4, 26.
 def glow(v): return min(GLOWCAP, v / SHUTTER * (1 + 14 * ss(400, 1000, v)))      # 隧道灯亮，在眼睛里留得久：每秒过三盏以后就开始连成一条
 
 
 def state(D, a, b, t, look=0.0, hurry=1.0, dist=None):
     """这一刻的所有数：第几段、镜头在哪、糊多长、天色到哪"""
-    row = D["row"]; i, j = row.index(a), row.index(b); way = 1 if j > i else -1; R = D["routes"]["skip" if abs(i - j) > 1 else "next"]; S = R["right" if way > 0 else "left"]; stops = [a, b] if abs(i - j) == 1 else [a, row[(i + j) // 2], b]
+    row = line(D, a, b); i, j = row.index(a), row.index(b); way = 1 if j > i else -1; R = road(D, a, b); S = R["right" if way > 0 else "left"]; stops = [a, b] if abs(i - j) == 1 else [a, row[(i + j) // 2], b]
     gone, v, acc = at(R["curve"], t); gone = gone if dist is None else dist; past = gone - S["late"]; pos = gone * way + look; leg = sum(past >= q for q in R["swap"]); mx = 0.0
     for (x0, m0), (x1, m1) in zip(R["mix"], R["mix"][1:]):
         if past >= x0: mx = lerp(m0, m1, min(1, (past - x0) / max(1, x1 - x0)))
@@ -356,7 +382,7 @@ def hop(t, gone, v):
     return -int(dice(int(t * 11), 4.0) < .32)
 
 
-def gloom(s): return max([0.0] + [min(1, max(0, (s["past"] - a - 120) / 160)) * min(1, max(0, (b - s["past"]) / 200)) for a, b in s["R"]["dark"]])
+def gloom(s): return max([0.0] + [min(1, max(0, (s["past"] - a - 120) / 160)) * min(1, max(0, (b - s["past"]) / 200)) for a, b in s["S"].get("dark", s["R"]["dark"])])
 
 
 _c = {}
@@ -367,32 +393,32 @@ def pic(n):
 
 def near_plane(s, ip, L, Lt):
     """站台、隧道、洞口在同一个平面上，当成一张长图来糊。返回颜色和盖住没有"""
-    pad = 250; X = np.arange(-pad, 480 + pad) + ip; o = np.zeros((270, len(X), 5), np.float32); ink = np.zeros((270, len(X), 4), np.float32); fine = 1 < L <= INKCUT; tun = np.zeros(len(X), bool)
+    pad = 250; X = np.arange(-pad, 480 + pad) + ip; o = np.zeros((270, len(X), 5), np.float32); ink = np.zeros((270, len(X), 4), np.float32); fine = 1 < L <= INKCUT; tun = np.zeros(len(X), bool); own = np.zeros(len(X), bool); gap = np.zeros((270, len(X)), bool)
     for n, h in zip(s["stops"], s["S"]["halts"]):
         q = X - (h - 420); m = (q >= 0) & (q < 960)
-        if m.any(): a = _c.setdefault("fine" + n, strokes(pic("stop_" + n))) if fine else None; ink[:, m] = a[1][:, q[m]] if fine else 0; a = (a[0] if fine else pic("stop_" + n))[:, q[m]]; on = a[..., 3:] > 0; o[:, m, :3] = a[..., :3] * on; o[:, m, 3:4] = on; stop = n
+        if m.any(): a = _c.setdefault("fine" + n, strokes(pic("stop_" + n))) if fine else None; ink[:, m] = a[1][:, q[m]] if fine else 0; a = (a[0] if fine else pic("stop_" + n))[:, q[m]]; on = a[..., 3:] > 0; o[:, m, :3] = a[..., :3] * on; o[:, m, 3:4] = on; stop = n; own |= m
     for a, b in s["S"]["tunnels"]:
         m = (X >= a) & (X < b); q = pic("tunnel")[:, (X[m] - a) % 480]; o[:, m, :3] = q[..., :3]; o[:, m, 3] = 1; o[:, m, 4] = _c.setdefault("lit", lit_part(pic("tunnel")))[:, (X[m] - a) % 480]; tun |= (X >= a - 72) & (X < b + 72)
         for m, q in (((X >= a - 72) & (X < a), X - a + 72), ((X >= b) & (X < b + 72), b + 71 - X)):
-            if m.any(): z = pic("mouth")[:, q[m]]; on = z[..., 3:] > 0; o[:, m, :3] = z[..., :3] * on; o[:, m, 3:4] = on
+            if m.any(): z = pic("mouth")[:, q[m]]; on = z[..., 3:] > 0; o[:, m, :3] = np.where(on, z[..., :3], o[:, m, :3]); o[:, m, 3:4] = np.maximum(on, o[:, m, 3:4]); gap[:, m] = ~on[..., 0] & own[m]      # 折跃站的洞口贴着站台：石头缺口里露出来的是站台的墙，按站台糊，不按隧道糊
     view = slice(pad, pad + 480)
     if not o[..., 3].any(): return None
     if max(L, Lt if tun.any() else 0) <= 1: q = o[:, view]; return np.dstack([q[..., :3], q[..., 3] * 255])
     def cut(L):
         if L <= 1: return o[:, view]
         n = int(np.ceil(L)); k = int(L // 2); c = np.concatenate([np.zeros_like(o[:, :1]), np.cumsum(o, 1, dtype=np.float64)], 1); i = np.arange(480) + pad - k; return (c[:, i + n - 1] - c[:, i] + o[:, np.minimum(i + n - 1, len(X) - 1)] * (L - n + 1)) / L
-    tv = tun[view]; f = np.where(tv[None, :, None], cut(Lt), cut(L)) if tv.any() else cut(L); T = np.where(tv[None], gate(Lt, X[view], 6), gate(L, X[view], 6)); c = f[..., :3] / np.maximum(f[..., 3:4], 1e-6); mid = o[:, view, :3]
+    tv = tun[view]; deep = tv[None] & ~gap[:, view]; f = np.where(deep[..., None], cut(Lt), cut(L)) if tv.any() else cut(L); T = np.where(deep, gate(Lt, X[view], 6), gate(L, X[view], 6)); c = f[..., :3] / np.maximum(f[..., 3:4], 1e-6); mid = o[:, view, :3]
     if tv.any():
-        g = np.clip((c + ((T - .5) * 26)[..., None] * (tv[None] & (Lt > 60))[..., None]) // 16, 0, 15).astype(int); q = _c.setdefault("snap", snap())[g[..., 1], g[..., 2] * 16 + g[..., 0], :3].astype(float); same = np.abs(c - mid).max(-1) < 1.5; q = np.where(same[..., None], mid, q)
-    if not tv.all():
+        g = np.clip((c + ((T - .5) * 26)[..., None] * (deep & (Lt > 60))[..., None]) // 16, 0, 15).astype(int); q = _c.setdefault("snap", snap())[g[..., 1], g[..., 2] * 16 + g[..., 0], :3].astype(float); same = np.abs(c - mid).max(-1) < 1.5; q = np.where(same[..., None], mid, q)
+    if not deep.all():
         z = nearest(np.dstack([o[..., :3], o[..., 3] * 255]).astype(np.float32)[:, pad - 60:pad + 540], L, X[pad - 60:pad + 540], 6, 0, ss(14, INKCUT, L))[:, 60:540] if L > 1 else np.dstack([mid, o[:, view, 3] * 255])
-        if fine: k = drag(ink, L, X, 6)[:, view]; z = np.where((k[..., 3:] > 0) & ~tv[None, :, None], k, z)
+        if fine: k = drag(ink, L, X, 6)[:, view]; z = np.where((k[..., 3:] > 0) & ~deep[..., None], k, z)
         if not tv.any(): return z
-        q = np.where(tv[None, :, None], q, z[..., :3])
+        q = np.where(deep[..., None], q, z[..., :3])
     lam = f[..., 4] * min(9.5, 1 + max(0, Lt - 14) * .055) + (T - .5) * .25                        # 灯：糊开以后还亮着，连成一条
     if Lt > 1:
-        for lo, col in LINE: m = tv[None] & (lam > lo) & (f[..., 4] > 0) & ~same; q[m] = col
-    return np.dstack([q, np.where(tv[None], f[..., 3] > T, z[..., 3] > 0) * 255.] if not tv.all() else [q, (f[..., 3] > T) * 255.])
+        for lo, col in LINE: m = deep & (lam > lo) & (f[..., 4] > 0) & ~same; q[m] = col
+    return np.dstack([q, np.where(deep, f[..., 3] > T, z[..., 3] > 0) * 255.] if not deep.all() else [q, (f[..., 3] > T) * 255.])
 LINE = [(.16, (150, 92, 48)), (.34, (206, 138, 70)), (.52, (242, 190, 112)), (.72, (255, 226, 164))]
 
 
@@ -407,13 +433,15 @@ def window(D, a, b, t, look=0, hurry=1.0, dist=None, words=None):
     full = any(A <= ip and ip + 480 <= B for A, B in s["S"]["tunnels"]); lift = lambda q, h: np.roll(q, h, 0) if h else q
     if not full:
         for i, ly in enumerate(("sky", "ridge", "far", "midfar", "mid")):
-            r = D["rates"][ly]; q = indexed(pic(st["kind"] + "_" + ly), lut, side + i * 16, dens * D["lit"][ly], city(v, ly, r), int(np.floor((s["pos"] - s["anchor"]) * r + .5)) if r else 0, i); over(o, lift(q, hp if i > 2 else 0))
+            r = D["rates"][ly]; q = indexed(pic(st["kind"] + "_" + ly), lut, side + i * 16, dens * D["lit"][ly], city(v, ly, r), int(np.floor((s["pos"] - s["anchor"]) * r + .5)) + st.get("phase", {}).get(ly, 0) if r else 0, i); over(o, lift(q, hp if i > 2 else 0))
             mk = st["mark"]
             if mk["after"] == ly:
                 x = int(np.floor(mk["first"] - (s["pos"] - s["anchor"]) * mk["rate"] + .5))
+                if "halo" in mk and -600 < x < 840:                          # 塔顶的光，加亮
+                    h = pic(mk["img"] + "_halo"); X, Y = x + mk["halo"][0], mk["y"] + mk["halo"][1]; a0, a1, b0, b1 = max(0, X), min(480, X + h.shape[1]), max(0, Y), min(270, Y + len(h)); o[b0:b1, a0:a1] += h[b0 - Y:b1 - Y, a0 - X:a1 - X, :3] * (h[b0 - Y:b1 - Y, a0 - X:a1 - X, 3:] / 255.) if a1 > a0 else 0
                 if mk["img"] and -600 < x < 840:
                     g = np.zeros((270,) + pic(mk["img"]).shape[1:]); g[mk["y"]:mk["y"] + len(pic(mk["img"]))] = pic(mk["img"]); x0, x1 = max(0, x), min(480, x + g.shape[1])   # 地标不糊，满屏横条里就它还认得出来
-                    L = mark(v, mk["rate"])
+                    L = mark(v, mk["rate"], mk.get("more"))
                     if L > 1:
                         e = 64; q = np.pad(g, ((0, 0), (e, e), (0, 0))).astype(np.float32); q[..., :3] *= q[..., 3:] > 0; q = lift(nearest(q, L, np.arange(q.shape[1]) - e, 7, MARKGRAIN), hp if i > 2 else 0); x0, x1 = max(0, x - e), min(480, x - e + q.shape[1])
                         if x1 > x0: over(o, q[:, x0 - x + e:x1 - x + e], x0)
@@ -426,13 +454,17 @@ def window(D, a, b, t, look=0, hurry=1.0, dist=None, words=None):
         q = indexed(_c.setdefault("deck", deck()), LL, 16, 1, smear(v * DECKRATE), int(np.floor(s["pos"] * DECKRATE + .5)), 4, 2.6, True); q[:, ~keep] = 0; over(o, lift(q, hp))
         rain(o, s, t, wet)
         q = indexed(_c.setdefault("lane", lane()), LL, 0, 1, smear(v), ip, 5, 3.6, True); q[:, ~keep] = 0; over(o, lift(q, hp)); signals(o, s, ip, hp, hide, v)
+    for n, h in zip(s["stops"], s["S"]["halts"]):                            # 折跃站的拱洞里：对面站台、铁柱，各走各的倍率
+        for i, (img, x0, r) in enumerate(D["stops"][n].get("back", []) if -1040 < h - 420 - ip < 492 else []):
+            x = int(x0 - np.floor((ip - h + 280) * r + .5)); a, b_ = max(0, -x - 70), min(pic(img).shape[1], 550 - x); q = np.zeros((270, 620, 4), np.float32); q[:, x + a + 70:x + b_ + 70] = pic(img)[:, a:b_]; L = smear(v * r)
+            over(o, lift(nearest(q, L, np.arange(620) - 70 - x, 8 + i) if L > 1 else q, hp)[:, 70:550])
     q = near_plane(s, ip, smear(v), glow(v))
     if q is not None: over(o, lift(q, hp))
     if full: signals(o, s, ip, hp, None, v)
     for n, h in zip(s["stops"], s["S"]["halts"]):
         for k in (0, 480):
             x = h - 420 + k + D["stops"][n]["sign"][0] - ip
-            if words and -180 < x < 480 + 80: words(o, n, x, D["stops"][n]["sign"][1] + hp, smear(v))
+            if words and -180 < x < 480 + 80 and k + D["stops"][n]["sign"][0] < 960: words(o, n, x, D["stops"][n]["sign"][1] + hp, smear(v))
     for lx, p, tint, n in stand_lamps(D, s):
         x = int(np.floor(lx - s["pos"] + .5))
         if n == "law" and -70 < x < 550:
@@ -490,5 +522,5 @@ def bake(d):
     """往 ride.json 那份字典里加路程，画好路边两层和隧道的快图。站台、楼、隧道原来的图一张都不改"""
     r = routes(); n = r["next"]; d.update(total=n["total"], end=n["end"], speed=n["top"], calm=n["calm"], dark=n["dark"][0], routes=r, deckrate=DECKRATE, signals=SIGNALS)
     save = lambda a, k: Image.fromarray(a).save(OUT / (k + ".png")); a, b = lane(), deck()
-    save(a, "lane"); save(eight(a), "lane_soft"); save(b, "deck"); save(eight(b), "deck_soft"); save(soft(pic("tunnel")), "tunnel_soft"); save(snap(), "tunnel_snap"); [save(np.concatenate(strokes(pic("stop_" + k))), "stop_" + k + "_soft") for k in d["row"]]; [save(lane_lut(k), "lut_lane_" + k) for k in d["row"]]
+    save(a, "lane"); save(eight(a), "lane_soft"); save(b, "deck"); save(eight(b), "deck_soft"); save(soft(pic("tunnel")), "tunnel_soft"); save(snap(), "tunnel_snap"); [save(np.concatenate(strokes(pic("stop_" + k))), "stop_" + k + "_soft") for k in d["stops"]]; [save(lane_lut(k), "lut_lane_" + k) for k in d["stops"]]
     return d

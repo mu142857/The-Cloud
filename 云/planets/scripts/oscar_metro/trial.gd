@@ -1,5 +1,5 @@
 extends Node2D
-## 试坐用的小站台：直接打开 planets/scenes/oscar_metro.tscn 就在这里。选站买票 → 刷票 → 上车 → 到下一站又回到这里，三站之间六个方向随便坐。
+## 试坐用的小站台：直接打开 planets/scenes/oscar_metro.tscn 就在这里。选站买票 → 刷票 → 上车 → 到下一站又回到这里，四站之间十二个方向随便坐。
 ## 正式的站台不用它，那边的接法写在 docs/奥斯卡地铁_接线.md。这里的 _interact 就是接法的样子，可以照抄。
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const OUTSIDE := preload("res://planets/scripts/oscar_metro/outside.gd")

@@ -1,0 +1,82 @@
+{
+ "at": [
+  947,
+  -94
+ ],
+ "图": {
+  "机身": {
+   "pic": "res://planets/art/newlook/warp/机身.png",
+   "cells": 1,
+   "size": [
+    92,
+    112
+   ]
+  },
+  "前框": {
+   "pic": "res://planets/art/newlook/warp/前框.png",
+   "cells": 1,
+   "size": [
+    92,
+    112
+   ]
+  },
+  "闲": {
+   "pic": "res://planets/art/newlook/warp/闲.png",
+   "cells": 8,
+   "size": [
+    92,
+    112
+   ]
+  },
+  "起动": {
+   "pic": "res://planets/art/newlook/warp/起动.png",
+   "cells": 2,
+   "size": [
+    92,
+    112
+   ]
+  },
+  "光幕": {
+   "pic": "res://planets/art/newlook/warp/光幕.png",
+   "cells": 20,
+   "size": [
+    92,
+    112
+   ]
+  },
+  "灯": {
+   "pic": "res://planets/art/newlook/warp/灯.png",
+   "cells": 1,
+   "size": [
+    92,
+    112
+   ]
+  },
+  "灯晕": {
+   "pic": "res://planets/art/newlook/warp/灯晕.png",
+   "cells": 1,
+   "size": [
+    92,
+    112
+   ]
+  },
+  "影": {
+   "pic": "res://planets/art/newlook/warp/影.png",
+   "cells": 1,
+   "size": [
+    92,
+    112
+   ]
+  }
+ },
+ "_说明": "晒场西头的旧折跃机。词依次中、英、法（英法是 Claude 12-30 拟的，等 Codex 看）；at 图的左上角、门 门洞正中的脚底，都是镇坐标；图是 tools/warp/make.py 写的",
+ "词": [
+  "E 折跃去奥斯卡星",
+  "E Warp to Planet Oscar",
+  "E Se téléporter vers la planète Oscar"
+ ],
+ "门": [
+  985,
+  10
+ ]
+}

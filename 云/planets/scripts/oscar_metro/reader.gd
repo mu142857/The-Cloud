@@ -3,7 +3,7 @@ extends Node2D
 ##   var to := await reader.punch()     # 用掉票，返回要去哪；没票返回 ""，灯闪红、响一声
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 
-@export_enum("central", "visit", "law") var from := "central"
+@export_enum("central", "visit", "law", "terminal") var from := "central"
 
 var _tex: Texture2D
 var _frame := -1

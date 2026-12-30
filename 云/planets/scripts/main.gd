@@ -402,6 +402,7 @@ func load_area(id: String, entry: String) -> void:
 	if newlook: area.add_child((load("res://planets/scripts/pairs.gd") as GDScript).new())      # 挨着的两个人有来有往
 	if newlook: area.add_child((load("res://planets/scripts/stall_shift.gd") as GDScript).new())      # 看得见的摊子当面收、当面开
 	if newlook: area.add_child((load("res://planets/scripts/nap_pick.gd") as GDScript).new())      # 换地方的日子傍晚：茶馆二楼，快手睡着了，怀里一串陶片
+	if newlook: area.add_child((load("res://planets/scripts/warp.gd") as GDScript).new())      # 晒场西头的旧折跃机，去奥斯卡星折跃站、从那边回来
 	player.look.set_env(ENVS.get(str(world.planets.get(planet_of.get(id, ""), {}).get("env", "")), {}))
 	if area.stream:
 		area.stream.sheets_for = people.sheets
@@ -668,7 +669,7 @@ func _door_label(d: Dictionary) -> String:
 	return s
 
 ## 调试键位和物件旁的提示共用各机关的可用判定。
-const LOCAL_ACTIONS := ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "一碗热面", "缸婆的铃", "给缸婆的罐子", "客栈的铺盖", "快手的怀里", "路上的东西", "没人叫你去", "看包"]
+const LOCAL_ACTIONS := ["粮水铺", "老瘪的铃", "糖嫂的糖", "小渠的糖", "罐口", "排队的罐子", "菜窖的手", "一碗热面", "缸婆的铃", "给缸婆的罐子", "客栈的铺盖", "快手的怀里", "路上的东西", "没人叫你去", "看包", "折跃机"]
 
 func hint_sources() -> Array:
 	var sources: Array = [people.law]

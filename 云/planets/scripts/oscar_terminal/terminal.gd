@@ -3,12 +3,15 @@ extends Node2D
 ## 直接按 F6 打开就能走，从 1 层地铁口起。进来之前写一个标记，换别的入口：
 ##   get_tree().set_meta(&"oscar_terminal_entry", "warp")    从砂岩星折跃过来，2 层，从接收机里掉下来
 ##   get_tree().set_meta(&"oscar_terminal_entry", "metro")   从地铁站台进来，1 层
-## 命令行：--floor=4 直接到那层；--warp；--ticket 有回程票；--lift_check 六层互相都坐一遍，对完就退。
+## 从砂岩星折跃过来的自动有回程票，6 层那扇门用掉它，回砂岩星。只记在这一局里，不进存档。
+## 命令行：--floor=4 直接到那层；--warp；--ticket 有回程票；--lift_check 六层互相都坐一遍，对完就退；
+## --terminal_trip_test 大厅、站台、折跃门换着场景真走一遍（trip_check.gd）。
 const LIFT := preload("res://planets/scripts/oscar_terminal/lift.gd")
 const HALL := preload("res://planets/scripts/oscar_terminal/hall.gd")
 const CAB := preload("res://planets/scripts/oscar_terminal/cab.gd")
 const BODY := preload("res://planets/scripts/oscar_terminal/body.gd")
 const RIDER := preload("res://planets/scripts/oscar_terminal/rider.gd")
+const DEPART := preload("res://planets/scripts/oscar_terminal/depart.gd")
 const DIALOG := preload("res://scripts/story_dialogue.gd")
 const BAG := preload("res://planets/scripts/oscar_bag.gd")
 const ROBE := preload("res://planets/scripts/oscar_robe.gd")
@@ -17,11 +20,19 @@ const BELL := preload("res://audio/sfx/bell_soft.wav")
 const TAP := preload("res://audio/sfx/rail_tap.wav")
 const TALK := "res://planets/data/oscar_terminal_talk.json"
 const ENTRY := &"oscar_terminal_entry"
-## 1 层那扇站台门通到哪个场景。地铁那边定了填在这里，空着的时候门前没有提示。
-const PLATFORM := ""
+const FROM_HALL := &"oscar_terminal_from_hall"
+## 1 层那扇站台门通到哪个场景。空着的时候门前没有提示。
+const PLATFORM := "res://planets/scenes/oscar_terminal_platform.tscn"
 const PLATFORM_X := 952.0
-## 接机牌上写的字，名字等作者定。空着就是一块白牌子。依次是英、中、法。
-const PICKUP := ["", "", ""]
+## 接机牌上写的字，依次是英、中、法。牌子里头宽 50 格。
+const PICKUP := ["Maury", "莫里", "Maury"]
+## 说话时对话框指着头顶多高。没写的用帧图的高；6 层门里那位只剩两条腿，上头全是光点。
+const TALL := {"6/stilt": 40.0}
+## 6 层那扇门。脚踩的三级：楼面、中间那级、门槛。
+const SAND := "res://planets/scenes/sand_town.tscn"
+const SAND_BACK := &"sand_from_oscar"
+const DEPART_X := 360.0
+const STAIRS := [231.0, 222.0]
 const FEET := 240.0
 const INSIDE := 232.0
 const FAST := 4.0                      # 按住空格，电梯快几倍
@@ -84,6 +95,8 @@ func _ready() -> void:
 	var entry := str(get_tree().get_meta(ENTRY, "warp" if "--warp" in args else "metro"))
 	if get_tree().has_meta(ENTRY):
 		get_tree().remove_meta(ENTRY)
+	if entry == "warp":                # 折跃票都是来回的
+		get_tree().set_meta(LIFT.TICKET, true)
 	var first := 2 if entry == "warp" else 1
 	for arg in args:
 		if arg.begins_with("--floor="):
@@ -96,6 +109,8 @@ func _ready() -> void:
 		if warp_x >= 10000.0:
 			first = clampi(int(warp_x / 10000.0), 1, 6)
 			warp_x = fmod(warp_x, 10000.0)
+	if first == 6:                     # 开发地图、命令行直接到 6 层的，当手里有票
+		get_tree().set_meta(LIFT.TICKET, true)
 	lift.put(first)
 	hall.lift = lift
 	cab.lift = lift
@@ -127,6 +142,10 @@ func _ready() -> void:
 	bag.can = func() -> bool: return not busy and not in_cab
 	add_child(bag)
 	hall.follow(cam.position.x - 240)
+	if "--terminal_trip_test" in args and not get_tree().root.has_node("TripCheck"):
+		get_tree().root.add_child.call_deferred(preload("res://planets/scripts/oscar_terminal/trip_check.gd").new())
+	if entry == "warp":                # 那头是白着过来的，这头从白里亮出来
+		veil.color = Color.WHITE
 	if "--lift_check" in args:
 		_check()
 	elif "--leap_dump" in args:
@@ -249,6 +268,8 @@ func _spot() -> String:
 		return "lift"
 	if hall.floor_at == 1 and PLATFORM != "" and absf(x - PLATFORM_X) <= 54.0:
 		return "platform"
+	if hall.floor_at == 6 and ticket and absf(x - DEPART_X) <= 26.0:      # 再远一点是和门里那位说话
+		return "depart"
 	var one := _beside(x)
 	return "talk" if one != null else ""
 
@@ -286,6 +307,8 @@ func _refresh() -> void:
 				words = "E  " + I18n.row_text(["Lift", "电梯", "Ascenseur"])
 			"platform":
 				words = "E  " + I18n.row_text(["Platform", "站台", "Quai"])
+			"depart":
+				words = "E  " + I18n.row_text(["Warp to the Sandstone Planet", "折跃回砂岩星", "Retour à la planète de grès"])
 			"talk":
 				words = "E  " + I18n.row_text(["Talk", "说话", "Parler"])
 	prompt.visible = words != ""
@@ -357,12 +380,100 @@ func _act(spot: String) -> void:
 		"talk":
 			_chat(_beside(hero.position.x))
 		"platform":
-			busy = true
-			create_tween().tween_property(veil, "modulate:a", 1.0, 0.3)
-			await get_tree().create_timer(0.32).timeout
-			if get_tree().change_scene_to_file(PLATFORM) != OK:
-				veil.modulate.a = 0.0
-				busy = false
+			_go_down()
+		"depart":
+			_depart()
+
+
+# ---------------------------------------------------------------- 去站台、回砂岩星
+## 走到门正中，背过身进去，暗下来，换成站台。
+func _go_down() -> void:
+	busy = true
+	await _walk(hero, PLATFORM_X)
+	hero.view = BODY.BACK
+	await _wait(0.12)
+	hall.walker_in = true
+	veil.color = Color("#0d141b")
+	create_tween().tween_property(veil, "modulate:a", 1.0, 0.36).set_delay(0.14)
+	await _sink(hero, INSIDE, 0.5)
+	get_tree().set_meta(FROM_HALL, true)
+	if get_tree().change_scene_to_file(PLATFORM) == OK:
+		return
+	get_tree().remove_meta(FROM_HALL)
+	veil.modulate.a = 0.0
+	hall.walker_in = false
+	hero.rise(FEET)
+	hero.view = BODY.SIDE
+	busy = false
+
+
+## 折跃回砂岩星。门里那位先散完，主角走上两级站到门槛上，从头往下散成光点，画面白掉，换场景。
+## 场景在散的时候就开始读。哪一步不成，白的退掉，人退回楼面，票还在。
+func _depart() -> void:
+	busy = true
+	var dots := DEPART.new()
+	dots.z_index = HALL.Z.HERO + 1
+	add_child(dots)
+	var ahead: RIDER = null
+	for one in hall.people:
+		if absf(one.position.x - DEPART_X) < 20.0:
+			ahead = one
+	var plain := DisplayServer.get_name() == "headless"      # 无窗口的时候没有后台读场景
+	if not plain:
+		ResourceLoader.load_threaded_request(SAND)
+	if ahead != null:
+		var tall := float(ahead.card.h)
+		ahead.material = DEPART.skin(Vector2(ahead.card.w, tall))
+		_play(BELL)
+		await _over(0.7, func(u: float) -> void:
+			var row := roundf(lerpf(tall * 0.4, tall + 2.0, u))
+			ahead.material.set_shader_parameter("gone", row)
+			dots.puff(ahead.position + Vector2(0, float(ahead.card.oy) + row), 12.0, 34.0, get_process_delta_time()))
+		ahead.hide()
+	await _walk(hero, DEPART_X)
+	hero.view = BODY.BACK
+	await _wait(0.16)
+	hall.walker_in = true
+	for y: float in STAIRS:
+		await _sink(hero, y, 0.3)
+		await _wait(0.06)
+	await _wait(0.2)
+	var light: ShaderMaterial = hero._view.material
+	var was := light.shader
+	light.shader = DEPART.melt(was)
+	_play(preload("res://audio/sfx/engine_try.wav"))
+	veil.color = Color.WHITE
+	await _over(1.5, func(u: float) -> void:
+		var row := roundf(lerpf(14.0, 106.0, u))
+		light.set_shader_parameter("gone", row)
+		if u < 0.92:
+			dots.puff(hero.position + Vector2(0, row - 94.0), 13.0, 46.0, get_process_delta_time())
+		veil.modulate.a = smoothstep(0.74, 1.0, u))
+	hero.hide()
+	await _wait(0.12)
+	var next: PackedScene = load(SAND) if plain else ResourceLoader.load_threaded_get(SAND)
+	get_tree().set_meta(SAND_BACK, true)
+	get_tree().remove_meta(LIFT.TICKET)
+	if next != null and next.can_instantiate() and get_tree().change_scene_to_packed(next) == OK:
+		return
+	get_tree().remove_meta(SAND_BACK)
+	get_tree().set_meta(LIFT.TICKET, true)
+	light.shader = was
+	dots.queue_free()
+	if ahead != null:
+		ahead.material = null
+		ahead.show()
+	hero.show()
+	hall.walker_in = false
+	hero.rise(FEET)
+	hero.view = BODY.SIDE
+	create_tween().tween_property(veil, "modulate:a", 0.0, 0.4)
+	busy = false
+
+
+## 开发地图认自己在哪：层数写在前头，和 dev_warp.json 里的 x 一样。
+func dev_map_x() -> float:
+	return hall.floor_at * 10000.0 + hero.position.x
 
 
 # ---------------------------------------------------------------- 说话
@@ -376,14 +487,19 @@ func _chat(one: RIDER) -> void:
 func _say_all(card: Dictionary, lines: Array, one: RIDER) -> void:
 	for row: Array in lines:
 		var mine: bool = row[0] == "self"
-		var from: Node2D = hero if mine or one == null else one
-		var tall := 66.0 if from == hero else minf(110.0, -float(one.card.oy))
-		var at := Vector2(from.position.x - cam.position.x + 240.0, from.position.y - tall - 6.0)
-		if in_cab:
-			at = Vector2(cab.hero.position.x, FEET - 72.0)
+		var at := _above(null if mine else one, mine)
 		var named: String = I18n.row_text(["You", "你", "Vous"]) if mine else I18n.row_text(card.get("name", [""]))
 		await dialog.say(named, UITheme.ACCENT if mine else UITheme.WARM, I18n.row_text(row.slice(1)), func(): return at)
 	dialog.close_box()
+
+
+## 对话框的尖角落在哪（屏幕坐标）。one 是说话的那位，mine 是主角自己；都不是就是电梯在说，指着按钮。
+func _above(one: RIDER, mine: bool) -> Vector2:
+	if in_cab:
+		return Vector2(cab.hero.position.x, FEET - 72.0) if mine else CAB.button(6).get_center() - Vector2(0, 8)
+	var from: Node2D = hero if one == null else one
+	var tall := 66.0 if one == null else float(TALL.get("%d/%s" % [hall.floor_at, one.who], minf(110.0, -float(one.card.oy))))
+	return Vector2(from.position.x - cam.position.x + 240.0, from.position.y - tall - 6.0)
 
 
 ## 没有回程票按顶层。那句提示归作者写，空着就只响一下。
@@ -615,8 +731,12 @@ func _reset_outside() -> void:
 # ---------------------------------------------------------------- 两个入口
 func _come_in() -> void:
 	busy = true
+	hall.walker_in = true
+	hero.stand(PLATFORM_X, INSIDE)
 	hero.view = BODY.FRONT
-	await _wait(0.5)
+	await _sink(hero, FEET, 0.4)
+	hall.walker_in = false
+	await _wait(0.12)
 	hero.view = BODY.SIDE
 	hero.facing = -1
 	busy = false
@@ -718,7 +838,6 @@ func _check() -> void:
 		for b in range(a + 1, 7):
 			route.append([a, b])
 	var seen := {}
-	var spoke := 0
 	for pair: Array in route:
 		for leg: Array in [[pair[0], pair[1]], [pair[1], pair[0]]]:
 			if lift.floor_at != leg[0] or hall.floor_at != leg[0]:
@@ -735,22 +854,8 @@ func _check() -> void:
 			if hero.ground != FEET or not hero.visible or cab.visible or hero.view != BODY.SIDE:
 				bad.append("%d 到 %d 出门以后样子不对" % leg)
 			seen["%d-%d" % leg] = true
-			for one: RIDER in hall.people:
-				hero.stand(one.position.x, FEET)
-				if _spot() == "talk":
-					spoke += 1
-	var card: Dictionary = talk["1"].get("snail", {})
-	var kept: Array = card.get("lines", [])
-	_open(1)
-	hero.stand(694, FEET)
-	if kept.is_empty():
-		card["lines"] = [["them", "a", "字", "a"]]
-		if _spot() != "talk":
-			bad.append("填了台词也没有说话的提示")
-		card["lines"] = [["them", "", "", ""]]
-		if _spot() != "":
-			bad.append("空台词出了提示")
-	card["lines"] = kept
+	var said: Array = await _check_talk()
+	bad.append_array(said[1])
 	get_tree().process_frame.disconnect(look)
 	if not stale.is_empty() or seen_folk[0] == 0:
 		bad.append("旅客还画着旧的裁剪 %s" % stale)
@@ -770,9 +875,80 @@ func _check() -> void:
 	Engine.max_fps = fps
 	if not had:
 		get_tree().remove_meta(LIFT.TICKET)
-	print("LIFT_CHECK 坐了 %d 对，中途停了 %d 次，和离线预览最多差 %.2f 格，空台词冒出提示 %d 次；旅客裁剪看了 %d 次；翻出来时触手最长 %.0f 格" % [seen.size(), _stops, worst, spoke, seen_folk[0], longest])
+	print("LIFT_CHECK 坐了 %d 对，中途停了 %d 次，和离线预览最多差 %.2f 格；台词量了 %d 句；旅客裁剪看了 %d 次；翻出来时触手最长 %.0f 格" % [seen.size(), _stops, worst, said[0], seen_folk[0], longest])
 	print("LIFT_CHECK ", "通过" if bad.is_empty() and seen.size() == 30 else "没过 " + str(bad))
 	get_tree().quit(0 if bad.is_empty() else 1)
+
+
+## 说话。每层每位：有台词的走近了一定说得上，清空的不出提示；电梯、站台、折跃门前面不被说话抢走。
+## 三种语言每一句都真的摆一次对话框：整个在屏幕里，尖角对着说话的那位。返回 [量了几句, 不对的]。
+func _check_talk() -> Array:
+	var bad := {}
+	var count := 0
+	var was := I18n.lang
+	busy = false
+	for f in range(1, 7):
+		_open(f)
+		var all := hall.people.duplicate()
+		if hall.waiting != null:
+			all.append(hall.waiting)
+		var reached := {}
+		for x in range(30, int(hall.wide) - 30, 2):
+			hero.position.x = x
+			var spot := _spot()
+			var due := ""
+			if absf(x - hall.lob - 240.0) <= 74.0:
+				due = "lift"
+			elif f == 1 and absf(x - PLATFORM_X) <= 54.0:
+				due = "platform"
+			elif f == 6 and absf(x - DEPART_X) <= 26.0:
+				due = "depart"
+			if due != "" and spot != due:
+				bad["%d 层 %d 该是 %s，出了 %s" % [f, x, due, spot]] = true
+			if spot == "talk":
+				var who := _beside(x)
+				if not reached.has(who):
+					reached[who] = []
+				reached[who].append(x)
+		for one: RIDER in all:
+			var card: Dictionary = talk.get(str(f), {}).get(one.who, {})
+			var kept: Array = card.get("lines", [])
+			if not kept.is_empty() and reached.get(one, []).size() < 5:      # 至少连着十来格能说上话
+				bad["%d 层 %s 有台词，走近了说不上" % [f, one.who]] = true
+			hero.position.x = one.position.x if reached.get(one, []).is_empty() else float(reached[one][0])
+			if not card.is_empty():
+				card["lines"] = [["them", "", "", ""]]
+				if _beside(hero.position.x) == one:
+					bad["%d 层 %s 台词空着也出提示" % [f, one.who]] = true
+				card["lines"] = kept
+			if reached.get(one, []).is_empty():
+				continue
+			for x: float in [reached[one][0], reached[one][-1]]:              # 站在能说话的最左、最右各看一遍
+				hero.stand(x, FEET)
+				cam.position.x = _look() + 240.0
+				for code: String in ["en", "zh", "fr"]:
+					I18n.lang = code
+					for row: Array in _lines(one.who):
+						var mine: bool = row[0] == "self"
+						var at := _above(null if mine else one, mine)
+						dialog._show_line(I18n.row_text(["You", "你", "Vous"]) if mine else I18n.row_text(card.get("name", [""])), UITheme.WARM, I18n.row_text(row.slice(1)), func(): return at, false)
+						await get_tree().process_frame
+						dialog._place_box()
+						count += 1
+						var box := Rect2(dialog._box.position, dialog._box.size)
+						if not Rect2(2, 2, 476, 266).encloses(box):
+							bad["%d 层 %s %s 对话框出屏 %s" % [f, one.who, code, box]] = true
+						if not dialog._tail.visible or absf(dialog._tail.position.x + 2.0 - at.x) > 6.0 or absf(dialog._tail.position.y + 5.0 - at.y) > 3.0:
+							bad["%d 层 %s %s 尖角没对着人，差 %s" % [f, one.who, code, dialog._tail.position + Vector2(2, 5) - at]] = true
+				dialog.close_box()
+	_open(4)
+	for code: String in ["en", "zh", "fr"]:
+		I18n.lang = code
+		if UITheme.font().get_string_size(I18n.row_text(PICKUP), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > 48.0:
+			bad["接机牌 %s 放不下" % code] = true
+	I18n.lang = was
+	busy = true
+	return [count, bad.keys()]
 
 
 ## 三种语言里每一句提示都放得进屏幕，也不压着脚。

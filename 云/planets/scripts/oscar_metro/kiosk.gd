@@ -10,7 +10,7 @@ const PANEL := preload("res://planets/scripts/oscar_metro/panel.gd")
 const CELL := Vector2(52, 80)
 const REACH := 30.0
 
-@export_enum("central", "visit", "law") var from := "central"
+@export_enum("central", "visit", "law", "terminal") var from := "central"
 
 ## 离多近能按 E。法务部放远一点，主角不站到机器前面就能买。
 @export var reach := REACH

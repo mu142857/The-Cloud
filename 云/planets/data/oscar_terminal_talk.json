@@ -1,279 +1,918 @@
 {
- "_说明": "折跃站的台词，归作者和 Codex。数字是第几层，底下是谁。name 依次英、中、法；lines 一句一行：[\"them\" 或 \"self\", 英, 中, 法]。空着的不出提示、不出框。no_ticket 是没有回程票按 6 层时的那句。",
+ "_说明": "折跃站的台词，Claude 12-30 起草，作者改。数字是第几层，底下是谁。name 依次英、中、法；lines 一句一行：[\"them\" 或 \"self\", 英, 中, 法]。清空一个人的 lines，走近就不出提示。no_ticket 是没有回程票按 6 层时的那句。",
  "1": {
   "hermit_sit": {
    "name": [
-    "",
-    "",
-    ""
+    "Hermit Crab",
+    "寄居蟹",
+    "Bernard-l’ermite"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "You take the lift. I’ll sit a bit longer.",
+     "电梯来了你先上。我再坐会儿。",
+     "Prenez l’ascenseur. Moi, je reste assis."
+    ],
+    [
+     "self",
+     "What’s in the case?",
+     "这箱子里装着什么？",
+     "Il y a quoi dans la valise ?"
+    ],
+    [
+     "them",
+     "My house. The landlord raised the rent, so I took it with me.",
+     "我家。房东涨房租，我就把房子提走了。",
+     "Ma maison. Le propriétaire a augmenté le loyer, alors je l’ai emportée."
+    ]
+   ]
   },
   "snail": {
    "name": [
-    "",
-    "",
-    ""
+    "Snail",
+    "蜗牛",
+    "Escargot"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Run to the platform, would you? Ask the driver to wait for me.",
+     "麻烦你跑一趟站台，叫司机等等我。",
+     "Courez jusqu’au quai et dites au conducteur de m’attendre."
+    ],
+    [
+     "self",
+     "When does your train leave?",
+     "您那趟车几点开？",
+     "Votre train part à quelle heure ?"
+    ],
+    [
+     "them",
+     "Yesterday.",
+     "昨天。",
+     "Hier."
+    ]
+   ]
   },
   "angler": {
    "name": [
-    "",
-    "",
-    ""
+    "Anglerfish",
+    "灯笼鱼",
+    "Baudroie"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Financial Street to spend. Law Street to sue. The Visiting Hall to see someone inside.",
+     "去金融街花钱，去法务街告状，去探监区看人。",
+     "Rue de la Finance pour dépenser, rue des Avocats pour porter plainte, le Parloir pour voir un détenu."
+    ],
+    [
+     "self",
+     "Which stop is yours?",
+     "您去哪一站？",
+     "Et vous, vous descendez où ?"
+    ],
+    [
+     "them",
+     "First I’ll spend. Then I’ll sue.",
+     "先去花钱，再去告状。",
+     "D’abord je dépense. Ensuite je porte plainte."
+    ]
+   ]
   },
   "kettle": {
    "name": [
-    "",
-    "",
-    ""
+    "Copper Kettle",
+    "铜壶",
+    "Bouilloire"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "This machine ate my thirty. Buy your ticket on the platform.",
+     "这台机器吞了我三十元。你去站台上买票。",
+     "Cette machine a avalé mes trente. Achetez votre billet sur le quai."
+    ],
+    [
+     "self",
+     "Did you complain?",
+     "您没去投诉？",
+     "Vous vous êtes plaint ?"
+    ],
+    [
+     "them",
+     "I’d have to go to Law Street. For that, I need a ticket.",
+     "投诉要去法务街。去法务街要先买票。",
+     "Il faut aller rue des Avocats. Et pour ça, il faut un billet."
+    ]
+   ]
   },
   "stilt": {
    "name": [
-    "",
-    "",
-    ""
+    "Stilt",
+    "长腿鸟",
+    "Échasse"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Duck when you get in the lift.",
+     "进电梯记得低头。",
+     "Baissez la tête en entrant dans l’ascenseur."
+    ],
+    [
+     "self",
+     "I can’t reach the ceiling.",
+     "我够不着顶。",
+     "Je n’atteins pas le plafond."
+    ],
+    [
+     "them",
+     "That’s what I thought. They pulled me out on the fourth floor.",
+     "我上回也这么想。到了四层，他们才把我拔出来。",
+     "Je pensais pareil. On ne m’a décoincé qu’au quatrième."
+    ]
+   ]
   }
  },
  "2": {
   "pangolin": {
    "name": [
-    "",
-    "",
-    ""
+    "Pangolin",
+    "穿山甲",
+    "Pangolin"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "I shipped six jars from Pottery Town. The machine delivered forty pieces.",
+     "我从陶瓦镇寄了六只罐子，机器送来四十件。",
+     "J’ai expédié six jarres de Bourg-Poterie. La machine en a livré quarante morceaux."
+    ],
+    [
+     "self",
+     "Forty for six? You came out ahead.",
+     "多送了，您不是赚了？",
+     "Quarante pour six ? Vous y gagnez."
+    ],
+    [
+     "them",
+     "Pick one. See if it holds water.",
+     "你挑一件，看它能不能装水。",
+     "Prenez-en un. Voyez s’il tient l’eau."
+    ],
+    [
+     "them",
+     "For the metro, go right and take the lift down to one.",
+     "要坐地铁，往右走，坐电梯到一层。",
+     "Pour le métro, allez à droite et prenez l’ascenseur jusqu’au premier."
+    ]
+   ]
   },
   "yak": {
    "name": [
-    "",
-    "",
-    ""
+    "Yak",
+    "牦牛",
+    "Yack"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "I came for my daughter’s sixth birthday.",
+     "我赶来给女儿过六岁生日。",
+     "Je viens fêter les six ans de ma fille."
+    ],
+    [
+     "self",
+     "Did you make it in time?",
+     "您赶上了吗？",
+     "Vous êtes arrivé à temps ?"
+    ],
+    [
+     "them",
+     "No. But my granddaughter turns six today.",
+     "没赶上。不过我外孙女今天正好六岁。",
+     "Non. Mais ma petite-fille a six ans aujourd’hui."
+    ]
+   ]
   }
  },
  "3": {
   "stilt": {
    "name": [
-    "",
-    "",
-    ""
+    "Stilt",
+    "长腿鸟",
+    "Échasse"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "I asked for a return ticket. The clerk said to buy it at my destination.",
+     "我来买回程票。柜员叫我到了目的地再买。",
+     "J’ai demandé un billet retour. On m’a dit de l’acheter à destination."
+    ],
+    [
+     "self",
+     "Where are you headed?",
+     "您要去哪儿？",
+     "Vous allez où ?"
+    ],
+    [
+     "them",
+     "Here.",
+     "这儿。",
+     "Ici."
+    ]
+   ]
   },
   "mossling": {
    "name": [
-    "",
-    "",
-    ""
+    "Forest Traveler",
+    "森林旅客",
+    "Voyageur de la Forêt"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "I bought a ticket to the seaside. They sent me here.",
+     "我买票去海边度假，他们把我送到了这儿。",
+     "J’ai pris un billet pour la mer. On m’a envoyé ici."
+    ],
+    [
+     "self",
+     "Can’t they send you back?",
+     "您没让他们送您回去？",
+     "Ils ne peuvent pas vous renvoyer ?"
+    ],
+    [
+     "them",
+     "I live on the Forest Planet. That line isn’t open yet.",
+     "我家在森林星，那条线还没开通。",
+     "J’habite la planète Forêt. La ligne n’est pas encore ouverte."
+    ],
+    [
+     "them",
+     "I had one sunflower seed left over. Look how tall it’s grown.",
+     "我路上剩了一粒瓜子没嗑。你看，它都长这么高了。",
+     "Il me restait une graine de tournesol. Regardez comme elle a poussé."
+    ]
+   ]
   },
   "hermit": {
    "name": [
-    "",
-    "",
-    ""
+    "Hermit Crab",
+    "寄居蟹",
+    "Bernard-l’ermite"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "The clerk asked if I’m a passenger or luggage.",
+     "柜员问我，算旅客还是算行李。",
+     "On m’a demandé si j’étais un voyageur ou un bagage."
+    ],
+    [
+     "self",
+     "Which did you pick?",
+     "您选了哪个？",
+     "Vous avez choisi quoi ?"
+    ],
+    [
+     "them",
+     "Luggage. Luggage doesn’t queue.",
+     "行李。行李不用排队。",
+     "Bagage. Les bagages ne font pas la queue."
+    ]
+   ]
   },
   "cairn": {
    "name": [
-    "",
-    "",
-    ""
+    "Stone Man",
+    "石头人",
+    "Homme de pierre"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "I’ve got my return ticket. I just can’t get up to six.",
+     "我买好了回程票，就是上不去六层。",
+     "J’ai mon billet retour. Mais je n’arrive pas à monter au sixième."
+    ],
+    [
+     "self",
+     "Is the lift broken?",
+     "电梯坏了？",
+     "L’ascenseur est en panne ?"
+    ],
+    [
+     "them",
+     "No. I step in and it sinks.",
+     "没坏。我一进去，它就往下沉。",
+     "Non. Dès que j’entre, il descend."
+    ]
+   ]
   },
   "kettle": {
    "name": [
-    "",
-    "",
-    ""
+    "Copper Kettle",
+    "铜壶",
+    "Bouilloire"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "I’m holding my steam till I’m in the lift.",
+     "我憋着一口气，进了电梯再放。",
+     "Je retiens ma vapeur jusqu’à l’ascenseur."
+    ],
+    [
+     "self",
+     "You can let it out now.",
+     "您现在放吧。",
+     "Vous pouvez la lâcher maintenant."
+    ],
+    [
+     "them",
+     "Then who’d make room for me in there?",
+     "现在放了，待会儿谁给我让地方？",
+     "Et là-dedans, qui me ferait de la place ?"
+    ]
+   ]
   }
  },
  "4": {
   "puff": {
    "name": [
-    "",
-    "",
-    ""
+    "Balloon Traveler",
+    "气球旅客",
+    "Voyageur-ballon"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "This bench charges by the minute. I float. They can’t charge me.",
+     "这把椅子按分钟收费。我飘着，他们收不着。",
+     "Ce banc est payant à la minute. Moi, je flotte. Je ne paie rien."
+    ],
+    [
+     "self",
+     "Your suitcase is touching it.",
+     "您的箱子还压着椅子呢。",
+     "Votre valise le touche."
+    ],
+    [
+     "them",
+     "Shh.",
+     "嘘。",
+     "Chut."
+    ]
+   ]
   },
   "kettle": {
    "name": [
-    "",
-    "",
-    ""
+    "Copper Kettle",
+    "铜壶",
+    "Bouilloire"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "I’m first in line. There are 3,071 ahead of me.",
+     "我排第一个。前头还有三千零七十一位。",
+     "Je suis le premier de la file. Il y en a 3 071 devant moi."
+    ],
+    [
+     "self",
+     "There’s nobody ahead of you.",
+     "您前头没人啊。",
+     "Il n’y a personne devant vous."
+    ],
+    [
+     "them",
+     "They’ve gone up to five to sleep.",
+     "他们上五层睡觉去了。",
+     "Ils sont montés dormir au cinquième."
+    ]
+   ]
   },
   "snail": {
    "name": [
-    "",
-    "",
-    ""
+    "Snail",
+    "蜗牛",
+    "Escargot"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "The one in front moved up a step last night.",
+     "前头那位昨晚往前挪了一步。",
+     "Celui de devant a avancé d’un pas hier soir."
+    ],
+    [
+     "self",
+     "Did you keep up?",
+     "您跟上了吗？",
+     "Vous avez suivi ?"
+    ],
+    [
+     "them",
+     "I’m getting there.",
+     "正追着呢。",
+     "J’y travaille."
+    ]
+   ]
   },
   "cactus": {
    "name": [
-    "",
-    "",
-    ""
+    "Cactus",
+    "仙人掌",
+    "Cactus"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Nobody dares cut in front of me.",
+     "没人敢插到我前头。",
+     "Personne n’ose me passer devant."
+    ],
+    [
+     "self",
+     "The one behind you is standing pretty close.",
+     "后头那位挨您挺近。",
+     "Celui de derrière vous colle un peu."
+    ],
+    [
+     "them",
+     "He’s made of stone. He can’t feel it.",
+     "他是石头，扎不疼。",
+     "Il est en pierre. Il ne sent rien."
+    ]
+   ]
   },
   "cairn": {
    "name": [
-    "",
-    "",
-    ""
+    "Stone Man",
+    "石头人",
+    "Homme de pierre"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "I took a nap. Woke up in the same spot.",
+     "我睡了一觉，醒来还是排在这儿。",
+     "J’ai fait une sieste. Au réveil, j’étais au même endroit."
+    ],
+    [
+     "self",
+     "How long did you sleep?",
+     "您睡了多久？",
+     "Vous avez dormi longtemps ?"
+    ],
+    [
+     "them",
+     "When I lay down, they hadn’t built the station.",
+     "我睡下的时候，这栋楼还没盖。",
+     "Quand je me suis couché, la gare n’était pas construite."
+    ]
+   ]
   },
   "stilt": {
    "name": [
-    "",
-    "",
-    ""
+    "Stilt",
+    "长腿鸟",
+    "Échasse"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "I’m tall, so I keep an eye on the front for everyone.",
+     "我个子高，替大家看着前头。",
+     "Je suis grand, alors je surveille l’avant pour tout le monde."
+    ],
+    [
+     "self",
+     "What do you see?",
+     "您看见什么了？",
+     "Vous voyez quoi ?"
+    ],
+    [
+     "them",
+     "The one in front, looking ahead.",
+     "前头那位也在往前看。",
+     "Celui de devant. Il regarde devant."
+    ]
+   ]
   },
   "yak": {
    "name": [
-    "",
-    "",
-    ""
+    "Yak",
+    "牦牛",
+    "Yack"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "I’m bringing the kids a box of snow. Don’t shake it.",
+     "我给孩子们带了一盒雪。你别晃它。",
+     "J’apporte une boîte de neige aux enfants. Ne la secouez pas."
+    ],
+    [
+     "self",
+     "Won’t it melt?",
+     "雪不会化吗？",
+     "Elle ne va pas fondre ?"
+    ],
+    [
+     "them",
+     "…Listen. Do you hear water in there?",
+     "……你听听，里头有没有水声？",
+     "…Écoutez. Vous entendez de l’eau, là-dedans ?"
+    ]
+   ]
   },
   "trio": {
    "name": [
-    "",
-    "",
-    ""
+    "Traveler in a Coat",
+    "大衣旅客",
+    "Voyageur au manteau"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "One traveler. One ticket.",
+     "我一个人，买了一张票。",
+     "Un seul voyageur. Un seul billet."
+    ],
+    [
+     "self",
+     "There’s an eye between your buttons.",
+     "您的扣子缝里有只眼睛。",
+     "Il y a un œil entre vos boutons."
+    ],
+    [
+     "them",
+     "That’s my stomach. Close it!",
+     "那是我的肚子。快闭上！",
+     "C’est mon ventre. Ferme-le !"
+    ]
+   ]
   },
   "angler": {
    "name": [
-    "",
-    "",
-    ""
+    "Anglerfish",
+    "灯笼鱼",
+    "Baudroie"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Anyone who wants to read the paper can use my light.",
+     "谁想看报纸，就来我灯底下看。",
+     "Pour lire le journal, venez sous ma lampe."
+    ],
+    [
+     "self",
+     "Do you charge?",
+     "您收钱吗？",
+     "C’est payant ?"
+    ],
+    [
+     "them",
+     "No. Just read it to me. My teeth block the words.",
+     "不收。念给我听就行，我的牙挡着字。",
+     "Non. Lisez-le-moi, c’est tout. Mes dents cachent le texte."
+    ]
+   ]
   },
   "hermit": {
    "name": [
-    "",
-    "",
-    ""
+    "Hermit Crab",
+    "寄居蟹",
+    "Bernard-l’ermite"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Joining the queue? Get behind me.",
+     "你也来排队？站我后头。",
+     "Vous faites la queue ? Mettez-vous derrière moi."
+    ],
+    [
+     "self",
+     "Where does it go?",
+     "这队排去哪儿？",
+     "Elle mène où ?"
+    ],
+    [
+     "them",
+     "No idea. I saw a crowd and saved a spot.",
+     "不知道。我看人多，先占个位子。",
+     "Aucune idée. J’ai vu du monde, j’ai pris une place."
+    ]
+   ]
   },
   "sloth": {
    "name": [
-    "",
-    "",
-    ""
+    "Driver",
+    "司机",
+    "Chauffeur"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Have you seen the man on this sign? I’m here to pick him up.",
+     "你见过牌子上这位吗？我来接他。",
+     "Vous avez vu l’homme de la pancarte ? Je viens le chercher."
+    ],
+    [
+     "self",
+     "Which trip is he on?",
+     "他坐哪一班？",
+     "Il arrive par quel trajet ?"
+    ],
+    [
+     "them",
+     "The one from twelve years ago. The company says he’s still on his way.",
+     "十二年前那班。公司说，他还在路上。",
+     "Celui d’il y a douze ans. La compagnie dit qu’il est encore en route."
+    ],
+    [
+     "them",
+     "If you meet him, tell him the car’s still downstairs.",
+     "你要是碰见他，告诉他，车还停在楼下。",
+     "Si vous le croisez, dites-lui que la voiture l’attend toujours en bas."
+    ]
+   ]
   },
   "moth": {
    "name": [
-    "",
-    "",
-    ""
+    "Moth",
+    "蛾子",
+    "Papillon de nuit"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "There are beds on five. I’d love to go up and sleep.",
+     "五层有床。我想上去睡一觉。",
+     "Il y a des lits au cinquième. J’aimerais monter dormir."
+    ],
+    [
+     "self",
+     "The lift’s right here.",
+     "电梯就在这儿。",
+     "L’ascenseur est juste là."
+    ],
+    [
+     "them",
+     "I’ll go when that lamp goes out.",
+     "等那盏灯灭了，我就走。",
+     "J’irai quand cette lampe s’éteindra."
+    ]
+   ]
   }
  },
  "5": {
   "trio": {
    "name": [
-    "",
-    "",
-    ""
+    "Traveler in a Coat",
+    "大衣旅客",
+    "Voyageur au manteau"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Shh. The top’s asleep. So’s the middle.",
+     "嘘。上头睡了，中间也睡了。",
+     "Chut. Le haut dort. Le milieu aussi."
+    ],
+    [
+     "self",
+     "Then who’s talking?",
+     "那谁在说话？",
+     "Alors qui parle ?"
+    ],
+    [
+     "them",
+     "I’m the bottom. I have to stand.",
+     "我在最底下。我得站着。",
+     "Moi, je suis en bas. Je dois rester debout."
+    ]
+   ]
   },
   "stilt": {
    "name": [
-    "",
-    "",
-    ""
+    "Stilt",
+    "长腿鸟",
+    "Échasse"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "No cutting. I’ve got one eye open.",
+     "别插队。我睁着一只眼呢。",
+     "On ne double pas. Je garde un œil ouvert."
+    ],
+    [
+     "self",
+     "They’re both shut.",
+     "您两只都闭着。",
+     "Les deux sont fermés."
+    ],
+    [
+     "them",
+     "They’re changing shifts.",
+     "它们在换班。",
+     "Ils changent d’équipe."
+    ]
+   ]
   },
   "cairn": {
    "name": [
-    "",
-    "",
-    ""
+    "Stone Man",
+    "石头人",
+    "Homme de pierre"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Last night everyone downstairs ran to the platform. They thought the train had come.",
+     "昨晚楼下的人全跑上站台，以为地铁来了。",
+     "Hier soir, en bas, ils ont tous couru sur le quai. Ils croyaient que le métro arrivait."
+    ],
+    [
+     "self",
+     "It hadn’t?",
+     "地铁没来？",
+     "Il n’arrivait pas ?"
+    ],
+    [
+     "them",
+     "No. I was snoring.",
+     "没来。我在打呼噜。",
+     "Non. Je ronflais."
+    ]
+   ]
   },
   "yak": {
    "name": [
-    "",
-    "",
-    ""
+    "Yak",
+    "牦牛",
+    "Yack"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Zzz… Tickets? Left pocket…",
+     "呼……查票吗？票在左边口袋……",
+     "Zzz… Le billet ? Poche gauche…"
+    ],
+    [
+     "self",
+     "What’s in the right one?",
+     "右边装着什么？",
+     "Et dans la droite ?"
+    ],
+    [
+     "them",
+     "Zzz… The money…",
+     "呼……右边装着钱……",
+     "Zzz… L’argent…"
+    ]
+   ]
   },
   "hermit": {
    "name": [
-    "",
-    "",
-    ""
+    "Hermit Crab",
+    "寄居蟹",
+    "Bernard-l’ermite"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "Need sleep? Take a pillow off the shelf. Put it back when you leave.",
+     "想睡觉就去架子上拿枕头，走的时候放回来。",
+     "Sommeil ? Prenez un oreiller sur l’étagère. Remettez-le en partant."
+    ],
+    [
+     "self",
+     "You took two.",
+     "您拿了两个。",
+     "Vous en avez pris deux."
+    ],
+    [
+     "them",
+     "One for me. One for my house.",
+     "我睡一个，我的房子睡一个。",
+     "Un pour moi. Un pour ma maison."
+    ]
+   ]
   },
   "angler": {
    "name": [
-    "",
-    "",
-    ""
+    "Anglerfish",
+    "灯笼鱼",
+    "Baudroie"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "The button for six only lights up if you have a return ticket.",
+     "有回程票，六层的按钮才会亮。",
+     "Le bouton du sixième ne s’allume qu’avec un billet retour."
+    ],
+    [
+     "self",
+     "Where’s yours?",
+     "您的票呢？",
+     "Et le vôtre ?"
+    ],
+    [
+     "them",
+     "I hid it in my pillow. This morning I gave the pillow back.",
+     "我把它塞进枕头里，早上又把枕头还了。",
+     "Je l’ai caché dans mon oreiller. Et ce matin, j’ai rendu l’oreiller."
+    ]
+   ]
   }
  },
  "6": {
   "stilt": {
    "name": [
-    "",
-    "",
-    ""
+    "A Pair of Legs",
+    "两条腿",
+    "Une paire de jambes"
    ],
-   "lines": []
+   "lines": [
+    [
+     "self",
+     "Did your top half go ahead?",
+     "上半身先走了？",
+     "Le haut est parti devant ?"
+    ],
+    [
+     "them",
+     "(The left foot stamps.)",
+     "（左脚跺了一下。）",
+     "(Le pied gauche tape.)"
+    ],
+    [
+     "self",
+     "Are you scared?",
+     "您害怕吗？",
+     "Vous avez peur ?"
+    ],
+    [
+     "them",
+     "(Both feet stamp.)",
+     "（两只脚一起跺。）",
+     "(Les deux pieds tapent.)"
+    ]
+   ]
   },
   "trio": {
    "name": [
-    "",
-    "",
-    ""
+    "Traveler in a Coat",
+    "大衣旅客",
+    "Voyageur au manteau"
    ],
-   "lines": []
+   "lines": [
+    [
+     "them",
+     "You go first. Step into the light and it’ll take you back to the Sandstone Planet.",
+     "你先走。走进那道光，它就送你回砂岩星。",
+     "Passez devant. Entrez dans la lumière, elle vous ramènera sur la planète de grès."
+    ],
+    [
+     "self",
+     "Aren’t you going?",
+     "您不走吗？",
+     "Vous ne partez pas ?"
+    ],
+    [
+     "them",
+     "Last time I went in alone. I came out as three.",
+     "上回我一个人进去，出来变成三个。",
+     "La dernière fois, je suis entré seul. On est ressortis à trois."
+    ]
+   ]
   }
  },
  "no_ticket": {
   "name": [
-   "",
-   "",
-   ""
+   "Lift",
+   "电梯",
+   "Ascenseur"
   ],
-  "lines": []
+  "lines": [
+   [
+    "them",
+    "No return ticket, no sixth floor.",
+    "没有回程票，上不了六层。",
+    "Sans billet retour, pas de sixième étage."
+   ]
+  ]
  }
 }

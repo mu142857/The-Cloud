@@ -10,6 +10,7 @@ const SCENES := {
 	"central": "res://planets/scenes/oscar_central.tscn",
 	"visit": "res://planets/scenes/oscar_visit.tscn",
 	"law": "res://planets/scenes/oscar_law.tscn",
+	"terminal": "res://planets/scenes/oscar_terminal_platform.tscn",
 }
 const NAMES := {
 	"terminal": ["Star Terminal", "折跃站", "Terminal stellaire"],

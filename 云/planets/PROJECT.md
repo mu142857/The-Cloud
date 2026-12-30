@@ -36,6 +36,30 @@
 - 摊前按 E 说话，选买 / 偷 / 走开。偷的时候鼠标瞄准、点一下伸手，X / J / Esc 收手走人。查人的桌边按 E 拿回一件。
 - 左下角有中英法提示：平时是基本键位，站在能往下 / 能选路的地方会多出「↑ 上台阶」「↓ 下台阶」「↓ 下梯子」「↓ 跳下去」「↓ 走下面」「↑ 走上面」。
 
+### 2026-12-30 · Claude · 奥斯卡地铁开通第四站「折跃站」（十二趟还没真跑，没提交）
+- `fare.gd` 加了折跃站，线路图上的「暂停服务」没了，四站两两十二条路都能选。票价照原来写好的 30 / 40 / 100。
+- 车窗外：换到墨绿的城，楼缝里先看见一座塔，塔顶一点青绿的光，再进隧道，进站。塔、颜色、对位检查在新的 `tools/oscar_metro_terminal.py`；窗外在 `outside.gd`、`near.gdshader`，路程在 `ride.json`。
+- 停稳那屏和站台第一屏离线逐像素比，差 0。老三站六个方向 430 帧和改之前比，一帧没变。
+- **没查**：作者在用电脑，Godot 一次都没跑。等他不在，跑 `tools/oscar_metro_rides.gd`（命令在 `docs/奥斯卡地铁_接线.md` 最后），看出错是不是 0。
+
+### 2026-12-30 · Claude · 奥斯卡星际折跃站：地铁站台、6 层回砂岩星、开发地图（还没真跑，没提交）
+- 站台：`scenes/oscar_terminal_platform.tscn`、`scripts/oscar_terminal/platform.gd`，图在 `art/oscar/terminal/platform/`，数在 `data/oscar_terminal_platform.json`，都由 `tools/oscar_terminal/stop.py` 出。墨绿拱廊，洞里看得见对面站台和隧道口；脚下 218、车门 592、宽 760，和金融街站台同一套数。左头是去大厅的门、站务室小窗、售票机；读卡器立在车门边。1 层门里那段占位换成了同一处站台（`1/room0.png`）。
+- `terminal.gd`：`PLATFORM` 填上，进出都是背过身走进门。折跃来的自动有回程票；6 层门前按 E，门里那位先散完，主角走上去散成光点，画面白掉，票用掉，写 `sand_from_oscar`，换到 `sand_town.tscn`。换不成就退回来，票还在。不扣钱，不碰存档。
+- 开发地图 `云/data/dev_warp.json`：折跃站改成能展开的区域，六层加站台两处，配了小图。`云/scripts/dev_warp.gd` 改一行，「我在哪」先问场景的 `dev_map_x()`。
+- 站台的售票机、读卡器换成墨绿壳子、铜边，屏和形状一格没动，在 `art/oscar/terminal/platform/`，`platform.gd` 照 `oscar_station.gd` 的写法换 `_tex`。
+- 台词接上以后理了提示的先后：电梯、站台、折跃门在前，说话在后；对话框指着说话的那位，6 层那两条腿指着腿，没票那句指着轿厢的按钮。接机牌写上莫里 / Maury。`--lift_check` 加了一段 `_check_talk()` 逐位逐句查，也没跑成。
+- 检查：`--terminal_trip_test`（`trip_check.gd`）换着场景真走一遍。写好了没跑成，作者在用电脑，`gt_headless.sh` 退出码 3。脚本也还没经 Godot 解析过。接头 8 倍、去色缩小是离线图看的。接线和要实拍的见 [docs/奥斯卡折跃站_接线.md](docs/奥斯卡折跃站_接线.md)。
+
+### 2026-12-30 · Claude · 砂岩星晒场的折跃机：能去奥斯卡星折跃站，也能回来（还没真跑，没提交）
+- 晒场最西头、长斜板梯子的左边加了一台旧机器（门洞在镇坐标 985,10），牌子 r9015，和折跃站接收机是一家。画在 `art/newlook/warp/`，由 `tools/warp/make.py` 出。傍晚壁灯亮，平时每 5 秒灯缝里过一道光。
+- `scripts/warp.gd`：走近按 E，走进去，光升起来盖住人，散成光点，白屏，存档，写 `oscar_terminal_entry = "warp"`，换到折跃站。场景读不进来或档没写成就退回原地。
+- 回来：那头写 `sand_from_oscar`，这边读完就删，人从机器里往右跌出来。不看是不是调试版。
+- 被追、偷东西、端着面、变着身、被拎着时不出提示，也按不动，和客栈睡觉同一套判断。包里的东西跟存档走。不扣钱。
+- `main.gd` 只加了一行建它，提示名单里加了「折跃机」。
+- 三种语言的提示在 `data/warp.json` 的「词」：`E 折跃去奥斯卡星` / `E Warp to Planet Oscar` / `E Se téléporter vers la planète Oscar`。英法是 Claude 拟的，**等 Codex 看**。
+- 检查：`HOME=/tmp/某个空文件夹 tools/gt_headless.sh 500 日志 --script res://planets/test/warp_trip.gd`，去、回、再去、再回，另查打不开时退回来。一定要换 HOME，不然会写到作者的档。
+- 图在 `docs/砂岩星折跃机/`：早午傍晚整屏、机器 4 倍、接头 8 倍、旧新对比、起动逐格。是离线拼的，不是游戏截图。
+
 ### 2026-12-30 · Claude · 星际折跃站：翻出行李山、门外旅客、提示框（只跑过无窗口，没提交）
 - `body.gd` 加了 `leap / soar / land`：一秒几百格的跳，触手跟着身子走，落点先挑好。别的场景要让主角这样跳可以照抄。
 - `rider.gd` 裁剪、位置、在不在车里一变就重画。提示框统一放在 244 行。
