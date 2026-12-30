@@ -15,6 +15,17 @@ def 切(n):
     return [a.crop((i * w, 0, i * w + w, h)) for i in range(q.get("格", 1))]
 
 
+def 右柱(a):
+    """洞口右边原来没有门柱，背墙齐齐一刀切在石堆上。照左边那根翻过来补一根，压暗两档（它背光），外沿让石头咬进来几格"""
+    a = np.array(a); 顶, 底, 宽 = 11, a.shape[0], 6; 左 = np.flatnonzero(a[40, :, 3])[0]; 里 = np.flatnonzero(a[40, :, 3])[-1] + 1; 柱 = a[:, 左:左 + 宽][:, ::-1].copy()
+    for y in range(顶, 底):
+        咬 = [0, 0, 1, 1, 2, 1, 0, 0, 1, 0][(y - 顶) // 3 % 10]
+        for i in range(宽 - 咬):
+            x = 里 - 1 + i
+            if x < a.shape[1] and 柱[y, i, 3]: a[y, x] = (*(柱[y, i, :3] * (.86 if i < 宽 - 咬 - 1 else .62)).astype(int), 255)
+    return Image.fromarray(a)
+
+
 def 沟形(W=152, H=8):
     """路边那条小沟：上沿、下沿都有起伏，左头越来越浅，没了"""
     r = np.random.default_rng(12); x = np.arange(W); 上 = (r.random(W // 9 + 2) * 1.6).repeat(9)[:W].astype(int); 深 = 3 + (r.random(W // 13 + 2) * 2.4).repeat(13)[:W].astype(int)
@@ -96,7 +107,7 @@ def 梯子():
 
 def 拼():
     干, 流 = 沟(); 帘, 帘在 = 水帘(); 印, 印在 = 湿印(); 梯, 梯在 = 梯子()
-    格 = {"frame": 切("洞框"), "board": 切("闸板"), "seep": 切("渗水"), "surge": 切("涌水"), "dry": [干], "run": 流, "fall": 帘, "stain": [印], "ladder": [梯]}
+    格 = {"frame": [右柱(q) for q in 切("洞框")], "board": 切("闸板"), "seep": 切("渗水"), "surge": 切("涌水"), "dry": [干], "run": 流, "fall": 帘, "stain": [印], "ladder": [梯]}
     W = 1040; x = y = h = 0; 位 = {}; 放 = []
     for n, l in 格.items():
         位[n] = []

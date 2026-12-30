@@ -652,6 +652,10 @@ class Bridge extends Thing:
 		for g: Dictionary in d.wraps: _wrap(g)
 	func paint() -> void:
 		if not bare: host.thread(d.rope, int(d.rope_top), x0, _bent(d.rope_c, p, int(d.rope[2])), true, d.rope_c)
+		if bare:                               # 吊床两头各两列是吊绳的下半截，上半截画在后面那层、不动。布沉下去就从原来的高度一格格拉长，绳才不断
+			for i: int in [0, 1, _rows.size() - 2, _rows.size() - 1]:
+				if _rows[i] == GAP: continue
+				for k in range(roundi(float(d.deck_c[i])), _rows[i]): host.part(float(d.deck[0]) + i, d.deck[1], 1, d.deck[3], x0 + i, k + int(d.deck_top))
 		host.thread(d.deck, int(d.deck_top), x0, _rows, true, d.deck_c, 1)
 		for i in sw.size():
 			var g: Dictionary = d.dangle[i]
@@ -1039,7 +1043,7 @@ class Deck extends Thing:
 				host.draw_rect(Rect2(base - Vector2(6,5), Vector2(12,2)), Color("976346"))
 				PIXEL_TURN.bar(host, base, end, 7, Color("382020"))
 				host.draw_rect(Rect2(base - Vector2.ONE, Vector2(2,2)), Color("d69b67"))
-				PIXEL_TURN.bar(host, base - Vector2(0,2), end - Vector2(0,2), 1, Color("855339"))
+				PIXEL_TURN.bar(host, base - Vector2(0,2), end - Vector2(0,2), 2, Color("855339"))      # 两格厚：台阶和台阶之间才有边挨着，不会断成一截一截
 				host.draw_rect(Rect2(end - Vector2(8,2), Vector2(16,5)), Color("502820"))
 				host.draw_rect(Rect2(end, Vector2(2,2)), Color("c8925a"))
 		_ys.resize(int(d.x1) - x0)

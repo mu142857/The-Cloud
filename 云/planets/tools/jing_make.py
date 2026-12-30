@@ -6,7 +6,7 @@
 谁在谁前面照 标杆_镇里/_层/说明.json 和 标杆_碎瓦坡/层.json；坐标一律是「槐树下」那块的（世界减 1960, 460）。
 第 91～100 遍的（下街_沉、叠顶、各处的 _沉、屋里_*）还没点头，也拷进来了，但标了 later，游戏加 --later 才画。
 """
-import json, shutil
+import json, shutil, subprocess, sys
 import fresh
 import jishi_art as ji
 import sun_beams
@@ -733,3 +733,4 @@ def weigh(f):
 print(f"背景：旧的 {weigh(far)}；新的（--newlook）{weigh(new)}，用哪套读哪套；跨块的大图 {len(wide)} 张 {mb:.0f} MB，走近了才读，其中 {sum('later' in w for w in wide)} 张要加 --later")
 print(f"新前景 {n_front} 件（{'、'.join(FRONT)}），先别接的：{'、'.join(HOLD) or '没有'}")
 print("没用上的（切开过的整张）：" + "、".join(sorted(left)))
+for t in ("torn_fix", "sway_knit"): subprocess.run([sys.executable, "-B", str(ROOT / f"tools/{t}.py")], check=True)      # 挨着的几件切错的边还回去；哪几行一错开就断

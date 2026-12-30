@@ -112,7 +112,11 @@ class Bridge:
             z = lambda: [0.] * (n + 1); s.p, s.pv, s.q, s.qv = z(), z(), z(), z(); s.hop = [0.] * len(s.hop); s.hv = s.hop[:]; s.sw = [[0., 0.] for _ in s.sw]; s.rest = True
     def paint(s, back, main):
         d = s.d; x0 = s.x0
-        if "rail" not in d: s._strip(main, d["deck"], d["deck_top"], s.rows()); return      # 吊床：没有绳也没有扶手，就一条布
+        if "rail" not in d:                                              # 吊床：没有绳也没有扶手，就一条布。两头各两列是吊绳的下半截，往下拉长（和 hang.gd 一样）
+            ys = s.rows(); w = len(ys)
+            for i in (0, 1, w - 2, w - 1):
+                for k in range(rnd(d["deck_c"][i]), ys[i] if ys[i] is not None else -9999): main.cell([d["deck"][0] + i, d["deck"][1], 1, d["deck"][3]], s.x0 + i, k + d["deck_top"])
+            s._thread(main, d["deck"], d["deck_top"], ys, None, True, d["deck_c"], 1); return
         w = d["rail"][2]
         s._thread(back, d["rail"], d["rail_top"], [rnd(d["rail_c"][i] + s.at(s.q, x0 + i)) for i in range(w)], None, True, d["rail_c"])
         ink, knot = hexc(d["ink"][0]), hexc(d["ink"][1])

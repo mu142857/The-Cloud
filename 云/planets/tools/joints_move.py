@@ -196,7 +196,7 @@ def brace():
         P = []
         for new in (0, 1):
             a, b = (x0, 1136 + 44), (x1, 1136 + 5); p = Pad(min(x0, x1) - 8, 1134, abs(x1 - x0) + 16, 54); f = p.bar if new else p.smooth
-            p.rect(a[0] - 6, a[1] - 4, 12, 9, hexc("361b1a")); p.rect(a[0] - 6, a[1] - 5, 12, 2, hexc("976346")); f(a, b, 7 if new else 6, ink); p.rect(a[0] - 1, a[1] - 1, 2, 2, hexc("d69b67")); f((a[0], a[1] - 2), (b[0], b[1] - 2), 1, hexc("855339"))
+            p.rect(a[0] - 6, a[1] - 4, 12, 9, hexc("361b1a")); p.rect(a[0] - 6, a[1] - 5, 12, 2, hexc("976346")); f(a, b, 7 if new else 6, ink); p.rect(a[0] - 1, a[1] - 1, 2, 2, hexc("d69b67")); f((a[0], a[1] - 2), (b[0], b[1] - 2), 2 if new else 1, hexc("855339"))
             p.rect(min(8534, 9999), 1136, 146, 5, hexc("6b4430")); P.append(p)
         T.append((t, *P))
     return sheet("剃头摊_斜撑", "集市剃头摊底下两根斜撑：原来是光滑斜线（板面用一块平色代替）", T)
@@ -262,6 +262,53 @@ def umbrella():
             P.append(p)
         T.append((t, *P))
     return sheet("集市大伞_吊绳", "集市前景大伞：往上接的绳原来细一格、偏半格", T)
+def _mend(name, box, flat):
+    """torn_fix.py 还回去以前和以后，同样推到 flat 那么歪。旧的从 git 里拿。box：相对会动那张的左上角"""
+    import swing, io; P = []
+    get = lambda f, new: (ROOT / f).read_bytes() if new else subprocess.run(["git", "show", f"{OLD}:./{f}"], cwd=ROOT, capture_output=True, check=True).stdout
+    for new in (0, 1):
+        s = get("data/maps/sand_jing.json", new).decode(); d = lambda n: json.JSONDecoder().raw_decode(s, s.rindex('{"layer"', 0, s.index(f'"pic": "res://planets/art/jing/{n}.png"')))[0]; op = lambda n: Image.open(io.BytesIO(get(f"art/jing/{n}.png", new))).convert("RGBA")
+        o = d(name + "_动"); p = Pad(*box); m = 30; q = json.loads(json.dumps(o["hang"]))
+        for b in q["bits"]: b["at"][0] += m
+        if f'"pic": "res://planets/art/jing/{name}.png"' in s: b = d(name); p.img(op(name), b["at"][0] - o["at"][0], b["at"][1] - o["at"][1])
+        p.img(swing.pose(op(name + "_动"), (o["size"][0] + 2 * m, o["size"][1] + 8), q, None, 0, flat), -m, 0); P.append(p)
+    return P
+def torn():
+    """挨着的两件切错了边，一晃裂出一条直缝"""
+    J = [("灯笼·左边一对", "新/集/摊_灯笼", (32, -2, 40, 40), -1.), ("灯笼·右边一对", "新/集/摊_灯笼", (84, -2, 40, 40), 1.), ("点着的灯笼", "新/集/摊_灯笼_点着", (32, -2, 40, 40), -1.), ("席檐·葫芦上头", "前/席檐", (276, 90, 40, 40), 1.), ("晾着的两张信", "新/集/写信的晾信绳", (68, -4, 40, 40), 1.), ("草药架·右头", "新/集/药铺顶的草药架", (108, 6, 40, 40), 1.)]
+    return sheet("拆错的边", "一张图拆成几件，边上几格切给了旁边那件：还回去", [(t, *_mend(n, b, f)) for t, n, b, f in J])
+def _was(f, new):
+    import io
+    return Image.open(io.BytesIO((ROOT / f).read_bytes() if new else subprocess.run(["git", "show", f"{OLD}:./{f}"], cwd=ROOT, capture_output=True, check=True).stdout)).convert("RGBA")
+def second():
+    """第二轮：闸板右边的门柱、沟上板的板头、斜板底下那截搭板、吊床的绳和布角"""
+    T = []; areas = {b["id"]: b["at"] for b in json.loads((ROOT / "data/maps/sand.json").read_text())["blocks"]}; X, Y = areas["sand_qu_x3"]; J = json.loads((NEW / "wet_gate.json").read_text()); P = []
+    for new in (0, 1):
+        p = Pad(3882, -1072, 40, 60); g = _was("art/newlook/wet_gate.png", new); L = lambda n: p.img(rgba(NEW / f"areas/sand_qu_x3/{n}.png").crop((3882 - X, -1072 - Y, 3922 - X, -1012 - Y)), 3882, -1072)
+        L("cliff"); [p.img(g.crop((c[0], c[1], c[0] + c[2], c[1] + c[3])), *J["at"][n]) for n in ("frame", "board") for c in J["cells"][n][:1]]; L("main"); P.append(p)
+    T.append(("湿印子闸板右边", *P)); O, N = _sim(1), _sim(0); here = "art/newlook/踩上去会动/陶瓦镇/"; D = {t["name"]: t for t in json.loads((ROOT / here / "件.json").read_text())["things"]}
+    for t, n, x, box in (("沟上板 4592，踩着", "沟上板", 4590, (4572, 386, 40, 60)), ("沟上板 4752，踩着", "沟上板", 4752, (4732, 386, 40, 60)), ("斜板底下的搭板", "搭板", None, (856, 246, 40, 60))):
+        P = []
+        for new in (0, 1):
+            N.ATLAS = np.array(_was(here + "图.png", new)); h = N.Host(); d = N.Deck(D[n], h)
+            if x:
+                h.me.update(x=x, y=d.stand(x), ground=True)
+                for _ in range(90): d.step(1 / 60)
+            q = N.Paper(*box); q.a[:] = (74, 94, 124); d.paint(q, q); p = Pad(*box); p.img(Image.fromarray(q.a), *box[:2])
+            if n == "搭板": p.img(rgba(next((NEW / "areas").glob("*/houses/pi/屋身.png"))), 586, 206)
+            P.append(p)
+        T.append((t, *P))
+    N = _sim(0); bed = "art/newlook/lianggou/踩上去会动/图.png"; Ls = N.layers(["半腰"])
+    for t, n, x, left in (("吊床1 左角，落地压到底", "吊床1", 2089, 1), ("吊床1 右角，落在边上", "吊床1", 2112, 0), ("吊床3 右角，落在边上", "吊床3", 2314, 0)):
+        P = []; d = next(d for d in N.THINGS if d["name"] == n); x0 = d["x0"] - 14 if left else d["x1"] - 26
+        for new in (0, 1):
+            M = N if new else O; M.ATLAS = np.array(_was(bed, new)); h = M.Host(); o = M.Bridge(d, h); h.me.update(x=x, y=1524, ground=True, hit=600); low = (0,)
+            for _ in range(60):
+                o.step(1 / 60); h.me["hit"] = 0; e = o.at(o.p, x0 + (16 if left else 24))
+                if e > low[0]: low = (e, o.p[:], o.hop[:])
+            o.p, o.hop = low[1:]; q = N.scene(Ls, ["半腰"], d["x0"] - 200, 1400); o.paint(q, q); p = Pad(x0, 1490, 40, 60); p.img(Image.fromarray(q.a), d["x0"] - 200, 1400); P.append(p)
+        T.append((t, *P))
+    return sheet("第二轮_闸板_板头_吊床", "第二轮修的：门柱、板头、吊床绳角", T)
 def hung():
     """一行行错开的布、绳头、草药、大藤：不补和补，推到同一头。"""
     sys.path.insert(0, str(ROOT / "tools")); import sway_knit as W; T = []; jobs = []
@@ -273,8 +320,9 @@ def hung():
             for v in o.values(): walk(v)
         elif isinstance(o, list): [walk(v) for v in o]
     walk(json.loads((ROOT / "data/maps/sand_jing.json").read_text())); jobs = dict(jobs)
-    want = [("染线_动", "/前/染线_动.png", 1), ("织巢枝_动", "/织巢枝_动.png", 2), ("药铺顶草药架", "/药铺顶的草药架_动.png", 0), ("收摊伞架", "/收摊_伞架_动.png", 3), ("前景鱼干", "/前景_鱼干_动.png", 0)]
+    want = [("染线_动", "/前/染线_动.png", 1), ("织巢枝_动", "/织巢枝_动.png", 2), ("药铺顶草药架", "", 0), ("收摊伞架", "/收摊_伞架_动.png", 3), ("前景鱼干", "/前景_鱼干_动.png", 0)]
     for t, tail, n in want:
+        if not tail: T.append((t, *_mend("新/集/药铺顶的草药架", (-8, 2, 40, 40), 1.))); continue
         pic, bits = next((k, v) for k, v in jobs.items() if k.endswith(tail) and "/晚/" not in k); b = bits[n]; x, y, w, h = map(int, b["cell"]); im = np.array(rgba(ROOT / pic.replace("res://planets/", "")))[y:y + h, x:x + w]; ok = im[..., 3] > 127; weak = set(W.weak(ok)); n0 = cnt(ok)[1]; best = None
         soft = b["kind"] == "布"; most = b["most"] + min(max(b["long"] * (.14 if soft else .09), 1.5), 7 if soft else 5)
         for amp in (1, -1, .6, -.6, .3, -.3):
@@ -291,17 +339,17 @@ def hung():
         for g in best[1]: p = Pad(best[2] - 20, best[3] - 18, 40, 40); p.img(Image.fromarray(g), 0, 0); P.append(p)
         T.append((t, *P))
     return sheet("挂着的布和绳头", "挂着的细绳、草药、枝条：一歪就断的地方接住", T)
-ALL = (hung, umbrella, scale_bag, scale_coils, turned, ear, plug, lift, cloth, junk, vane, brace, bridges, sheds)
+ALL = (hung, torn, second, umbrella, scale_bag, scale_coils, turned, ear, plug, lift, cloth, junk, vane, brace, bridges, sheds)
 
 def all_in_one():
     """每张里挑坏得最明显的一格，拼成 旧新并排_8倍.png"""
-    pick = [("吊桥", 3, 52), ("吊桥", 1, 52), ("棚子_码头_屋里挂的", 0, 52), ("棚子_码头_屋里挂的", 1, 52), ("挂着的布和绳头", 0, 40), ("挂着的布和绳头", 2, 40), ("集市大伞_吊绳", 0, 44), ("吊篮_拉手和绳", 4, 44), ("大秤_袋子和爪子", 0, 46), ("大耳朵_木塞绳", 1, 56), ("井口_布条和铃", 0, 52), ("老瘪的铃_松开的绳头", 4, 40)]
+    pick = [("吊桥", 3, 52), ("吊桥", 1, 52), ("棚子_码头_屋里挂的", 0, 52), ("棚子_码头_屋里挂的", 1, 52), ("挂着的布和绳头", 0, 40), ("挂着的布和绳头", 2, 40), ("集市大伞_吊绳", 0, 44), ("吊篮_拉手和绳", 4, 44), ("大秤_袋子和爪子", 0, 46), ("大耳朵_木塞绳", 1, 56), ("井口_布条和铃", 0, 52), ("老瘪的铃_松开的绳头", 4, 40), ("拆错的边", 0, 40), ("第二轮_闸板_板头_吊床", 5, 40)]
     tiles = []
     for n, i, w in pick:
         im = Image.open(OUT / f"{n}.png"); h = (im.height - 76) // 2; x = 40 + i * (w * K + 8); W = min(w * K, 416); H = 312; top = max(0, (h - H) // 2); t = Image.new("RGB", (416, H * 2 + 40), (24, 24, 28))
         t.paste(im.crop((x, 62 + top, x + W, 62 + top + min(H, h))), (0, 30)); t.paste(im.crop((x, 70 + h + top, x + W, 70 + h + top + min(H, h))), (0, 38 + H)); ImageDraw.Draw(t).text((0, 2), n.replace("_", "·"), font=FONT, fill=(255, 230, 180)); tiles.append(t)
-    W = Image.new("RGB", (40 + 6 * 424, 40 + 2 * (tiles[0].height + 12)), (24, 24, 28)); d = ImageDraw.Draw(W); d.text((8, 6), "会动的件：每格上面是旧的，下面是新的，放大 8 倍", font=FONT, fill=(255, 230, 180))
-    for k, t in enumerate(tiles): W.paste(t, (20 + k % 6 * 424, 40 + k // 6 * (t.height + 12)))
+    W = Image.new("RGB", (40 + 7 * 424, 40 + 2 * (tiles[0].height + 12)), (24, 24, 28)); d = ImageDraw.Draw(W); d.text((8, 6), "会动的件：每格上面是旧的，下面是新的，放大 8 倍", font=FONT, fill=(255, 230, 180))
+    for k, t in enumerate(tiles): W.paste(t, (20 + k % 7 * 424, 40 + k // 7 * (t.height + 12)))
     W.save(OUT / "旧新并排_8倍.png"); print("旧新并排_8倍", W.size)
 if __name__ == "__main__":
     names = sys.argv[1:]
