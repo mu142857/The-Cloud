@@ -353,20 +353,42 @@ func _draw_leg(nodes: Array, li: int, hem: int, e: float) -> void:
 				var key := Vector2i(x, y)
 				if not best.has(key) or q < best[key].x:
 					best[key] = Vector2(q, i)
+	# 尖儿比一格还细、点又隔得开的时候会掉下一两格来：顺着两个点之间把空格子补上，原来画到的不动（和 hero.gd 的 _tube 一个道理）
+	var mids := {}                                                # 格子 -> 补的那个点的中心
+	for i in range(1, n):
+		var a: Vector2 = pts[i - 1]
+		var b: Vector2 = pts[i]
+		var r := _rad(i / float(n - 1)) - 0.5 * e
+		var gap := a.distance_to(b)
+		if gap <= r:
+			continue
+		var more := ceili(gap / 0.5)
+		for j in more + 1:
+			var c := a.lerp(b, j / float(more))
+			for y in range(int(floorf(c.y - r)), int(ceilf(c.y + r)) + 1):
+				for x in range(int(floorf(c.x - r)), int(ceilf(c.x + r)) + 1):
+					var key := Vector2i(x, y)
+					var q := Vector2(x, y).distance_to(c) / r
+					if (q > 1.0 and key != Vector2i(c.round())) or x < 0 or y < 0 or x >= CW or y >= CH or (best.has(key) and not mids.has(key)):
+						continue
+					if not best.has(key) or q < best[key].x:
+						best[key] = Vector2(q, i)
+						mids[key] = c
 	var hi := 4 if far else 5
 	for key: Vector2i in best:
 		var i := int(best[key].y)
 		var u := i / float(n - 1)
 		if key.y < hem and (e < 0.1 or (not far and u < 0.34)):     # 根那一截永远在大衣底下
 			continue
-		var w: Vector2 = (Vector2(key) - pts[i]) / _rad(u)
+		var mid: Vector2 = mids.get(key, pts[i])
+		var w: Vector2 = (Vector2(key) - mid) / _rad(u)
 		var z := sqrt(maxf(0.0, 1.0 - w.length_squared()))
 		var b := w.x * LIGHT.x + w.y * LIGHT.y + z * LIGHT.z
 		var lv := clampi(int(roundf((b + 0.55) / 1.5 * hi)), 0, hi)
 		if w.y > 0.62:
 			lv = maxi(lv - 1, 0)
 		var col := SKIN[lv]
-		if not far and u > 0.35 and i % 4 < 1 and w.y > 0.35 and w.y < 0.95:
+		if not mids.has(key) and not far and u > 0.35 and i % 4 < 1 and w.y > 0.35 and w.y < 0.95:
 			col = CUP
 		_im.set_pixelv(key, col)
 
