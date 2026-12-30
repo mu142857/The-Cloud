@@ -823,21 +823,22 @@ func _show_front(dt: float) -> void:
 	_cover = move_toward(_cover, 0.0 if inside else 1.0, dt / 0.25)
 	_fluff.show_at(_cam, dt, _cover)
 	var view := _view()
-	var body: Rect2 = area.stream.player_box(main.player.feet() - at)
+	var body := Rect2(area.stream.her.position - at, area.stream.her.size)
+	var ahead: Material = area.stream.front_look()      # 用这份材质的，着色器只在她身上透开一小块，这里不再管
 	for i in _front:
 		_put(i, _cover > 0.0 and _seen(i))
 		if not i.on: continue
 		var rect := Rect2(i.node.position, i.size)
-		i.node.modulate.a = _cover * _front_alpha(rect, view, i.edges, body)
+		i.node.modulate.a = _cover * _front_alpha(rect, view, i.edges, body, ahead != null and i.node.material == ahead)
 		for j in i.node.get_child_count():
 			var part: Sprite2D = i.node.get_child(j)
 			var box := Rect2(i.node.position + part.position, part.region_rect.size)
-			part.modulate.a = _front_alpha(box, view, PARTS[i.q.n][j][1], body)
+			part.modulate.a = _front_alpha(box, view, PARTS[i.q.n][j][1], body, ahead != null and i.node.material == ahead)
 
-func _front_alpha(box: Rect2, view: Rect2, edges: int, body: Rect2) -> float:
+func _front_alpha(box: Rect2, view: Rect2, edges: int, body: Rect2, opened: bool) -> float:
 	# 只让独立的块退开，连着的长藤和缆绳不能单独少一段。
 	if edges == 0: return 1.0
-	return _edge_alpha(box, view, edges) * area.stream.player_alpha(body, box)
+	return _edge_alpha(box, view, edges) * (1.0 if opened else area.stream.player_alpha(body, box))
 
 # ---------------------------------------------------------------- 黑道两头：镜头、厚边、明暗
 ## 洞里的图右边只画到 1000，所以在洞里镜头最右停在 520。两头镜头都只跟着人的 x 走，不看时间：停在半路就停住，退回来按原路倒着走，不会跳。

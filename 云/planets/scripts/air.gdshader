@@ -48,6 +48,9 @@ uniform int pool_count = 0;
 uniform vec4 opens[3];             // 露天的沟底和坑底，落在地底那条线下面，其实晒得到：乘 lit
 uniform int open_count = 0;
 uniform vec2 crust = vec2(-99999.0);      // 这一列往西、这一行往上是地面，亮的地方乘 lit。再往东是凉沟，它自己有一套
+uniform vec4 holes[8];             // 最前面那层挡着谁，就在谁身上透开一小块：世界坐标 x y 宽 高。stream.gd 的 _open_up() 给，算法和它的 veil_at() 一样
+uniform float hole_deep[8];        // 最多透掉几成
+uniform int hole_count = 0;
 varying vec2 at;
 varying flat vec4 near_oil;       // 离它最近的那盏油灯
 varying flat float mid_x;
@@ -81,6 +84,18 @@ bool within(vec2 p, vec4 b) {
 	return q.x >= 0.0 && q.y >= 0.0 && q.x < b.z && q.y < b.w;
 }
 
+float veil(vec2 p) {
+	float left = 1.0;
+	for (int i = 0; i < hole_count; i++) {
+		vec2 half_ = holes[i].zw * 0.5;
+		float r = min(half_.x, half_.y);
+		vec2 d = abs(p + 0.5 - holes[i].xy - half_) - half_ + r;
+		float gap = length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0) - r;
+		left = min(left, 1.0 - hole_deep[i] * (1.0 - floor(smoothstep(-6.0, 8.0, gap) * 7.0 + 0.5) / 7.0));      // 边上分七档淡出去，像一团，不像开了扇窗
+	}
+	return left;
+}
+
 void fragment() {
 	if (cloth_shade) {
 		float mine = texture(TEXTURE, UV).a;
@@ -96,6 +111,7 @@ void fragment() {
 	if (front) {
 		// 朝着太阳的那条亮边（前景的图里只有它的红过 0.66，别的都在 0.62 以下）吃得到落日：乘太阳底下的颜色，不跟着整件一起黑下去。地底下没有太阳，照旧
 		COLOR.rgb = c * mix(front_mul, lit, step(0.66, c.r) * (1.0 - under(floor(at) - home)));
+		COLOR.a *= veil(floor(at));
 	} else {
 		vec2 p = floor(at) - home;
 		float deep = under(p);

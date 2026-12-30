@@ -81,7 +81,8 @@ func _process(dt: float) -> void:
 	if _tex == null: return
 	var view := Rect2(gou._cam, main.VIEW)
 	var feet: Vector2 = main.player.feet() - gou.at
-	var body: Rect2 = area.stream.player_box(feet)
+	var body := Rect2(area.stream.her.position - gou.at, area.stream.her.size)
+	var ahead: Material = area.stream.front_look()
 	var vx: float = main.player.velocity.x
 	var many := 0
 	for l: Dictionary in _layers.values(): for g: Vine in l.vines: if g.busy: many += 1
@@ -108,7 +109,7 @@ func _process(dt: float) -> void:
 			if g.seen and front:
 				# 远近两层的藤来自独立图集。吊点出现在画面里时，整束一起退掉。
 				var edge: int = gou.LEFT_EDGE if g.d.at[0] == 0 else gou.UP_EDGE
-				var alpha: float = gou._edge_alpha(box, view, edge) * area.stream.player_alpha(body, swept)
+				var alpha: float = gou._edge_alpha(box, view, edge) * (1.0 if ahead != null and c.material == ahead else area.stream.player_alpha(body, swept))      # 用前景那份材质的，着色器自己在她身上透开一小块
 				if g.alpha != alpha:
 					g.alpha = alpha
 					fresh = true

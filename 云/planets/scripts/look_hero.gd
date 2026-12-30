@@ -233,6 +233,7 @@ var _frames: Array = []
 var _undo := 0.0                     # 变了个底被看见：从变到的那一步倒着放回去
 var _bump := []                       # 变完那一下的三张：墩矮、口沿歪过来、歪过去
 var _bump_t := 9.0
+var _high := 0                          # 变成的东西多高
 var _wide := Vector2i.ZERO            # 变成的东西左右两边离脚心多远
 var _from := SOFT                     # 这一次从第几秒开始变的（后台没算完就晚一点，最晚到 CURL）
 var _rest: Array = []
@@ -365,6 +366,11 @@ func body_size() -> Vector2:
 
 func tall() -> float:
 	return 62.0
+
+func outline() -> Rect2:
+	if _fake.visible: return Rect2(_wide.x - 1, -_high, _wide.y - _wide.x + 3, _high)      # 变成的那件东西
+	if b.mode == "curl": return Rect2(-17, -lerpf(66.0, 38.0, clampf(b.curl_k, 0.0, 1.0)), 34, lerpf(66.0, 38.0, clampf(b.curl_k, 0.0, 1.0)))
+	return super()
 
 func jump_delay() -> float:
 	return MS
@@ -2651,6 +2657,7 @@ static func _compute(job: Dictionary, out: Dictionary) -> void:
 	out.bump = MORPH.bump(goal, soft).map(func(im: Image) -> Image: return MORPH.settle(im, job.drops, aim, job.land, 1.0, job.pad, more))
 	var box := goal.get_used_rect()
 	out.wide = Vector2i(box.position.x - MIMIC.FX, box.end.x - 1 - MIMIC.FX)
+	out.high = MIMIC.FY - box.position.y + 1
 	out.last = got
 
 ## 触手尖贴着哪条边伸出来：看离地 3～9 像素那几行，伪装的边在哪
@@ -2676,6 +2683,7 @@ func _take_job() -> void:
 	_her = _job_out.her.map(func(im: Image) -> ImageTexture: return ImageTexture.create_from_image(im))
 	_bump = _job_out.bump.map(func(im: Image) -> ImageTexture: return ImageTexture.create_from_image(im))
 	_wide = _job_out.wide
+	_high = _job_out.high
 	_drops = _job_out.land
 	_rest = [_frames[-1], ImageTexture.create_from_image(_job_out.breathe)]
 	_own = _job_out.own.map(func(im: Image) -> ImageTexture: return ImageTexture.create_from_image(im))

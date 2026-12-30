@@ -255,7 +255,7 @@ func _lend() -> void:
 	s.global_position = at
 	var path: String = KIT + str(spec.rooms[n].pic) + ".png"
 	_loan = {"spec": {"layer": "没人叫你去", "pic": path, "at": [at.x, at.y], "size": spec.rooms[n].size, "over": ["main", 0]}, "node": s, "path": path, "at": at, "ref": at, "ratio": Vector2.ONE, "size": _rooms[n].box.size,
-		"state": area.stream.ON, "z": s.z_index, "a": 1.0, "cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true, "open": 1.0}
+		"state": area.stream.ON, "z": s.z_index, "a": 1.0, "cover": 1.0, "kick": -1.0, "dir": 1, "armed": true, "open": 1.0}
 	area.stream._refs[path] = [1, 0]
 	wides.append(_loan)
 

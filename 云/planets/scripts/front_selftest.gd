@@ -43,8 +43,8 @@ func _hard(w: Dictionary, x: int, y: int) -> bool:
 		if i >= 0 and i < int(b.cell[2]) and _pic(w).get_pixel(int(b.cell[0]) + i, int(b.cell[1]) + j).a > 0.0: return true
 	return false
 
-## 世界里这一块被前景挡住几成：[几成, 挡得最多的是谁]。淡到一半以下的不算挡
-func covered(r: Rect2) -> Array:
+## 世界里这一块被前景挡住几成：[几成, 挡得最多的是谁]。淡到一半以下的不算挡。raw = 不算给她和警察透开的那一小块
+func covered(r: Rect2, raw := false) -> Array:
 	var on: Array = pieces().filter(func(w): return w.node and w.node.visible and w.node.modulate.a > HALF and Rect2(w.node.position, w.size).intersects(r))
 	if on.is_empty(): return [0.0, ""]
 	var n := 0
@@ -52,6 +52,7 @@ func covered(r: Rect2) -> Array:
 	var by := {}
 	for y in range(0, int(r.size.y), 2): for x in range(0, int(r.size.x), 2):
 		n += 1
+		if not raw and s.veil_at(r.position + Vector2(x, y)) <= HALF: continue
 		for w in on:
 			var q: Vector2 = r.position + Vector2(x, y) - w.node.position
 			if q.x < 0 or q.y < 0 or q.x >= w.size.x or q.y >= w.size.y: continue
@@ -67,8 +68,8 @@ func _name(w: Dictionary) -> String:
 	return w.path.get_file().get_basename()
 
 func _me() -> Rect2:
-	# 外形比碰撞盒高，帽子也算。
-	return Rect2(p.feet() + Vector2(-16, -76), Vector2(32, 76))
+	# 帽子、脸、大衣要看得清。透开的边是软的，最外一圈不算
+	return Rect2(p.feet() + Vector2(-10, -60), Vector2(20, 54))
 
 ## 站到这一片 x 处的地上（镇子坐标）
 func _stand(x: float, y: float) -> void:
@@ -221,13 +222,13 @@ func _camera_passes() -> void:
 			else:
 				if top + w.size.y <= main.VIEW.y: safe = safe and shown == 0.0
 				if q[0] == "竹匾_翻" and y == 28:
-					yielded = top + w.size.y > main.VIEW.y and shown <= 0.1
+					yielded = top + w.size.y > main.VIEW.y and shown > 0.9 and covered(_me(), true)[0] > 0.0 and covered(_me())[0] == 0.0
 			if opacity.has(y): same = same and opacity[y] == shown
 			opacity[y] = shown
 		t.ok(safe and opacity.get(start, 0.0) > 0.5, "%s 换层时露了切边或原地不见了" % q[0])
 		t.ok(same, "%s 同一个镜头往返显隐不同" % q[0])
 		if not hang: t.ok(opacity.get(end, 1.0) == 0.0, "%s 下层还看得见" % q[0])
-		if q[0] == "竹匾_翻": t.ok(yielded, "整只竹匾挡住了人")
+		if q[0] == "竹匾_翻": t.ok(yielded, "竹匾没有只在她身上透开")
 
 ## 站在每个有名字的地方（门口、梯子两头、落脚点），检查从帽子到脚有没有被挡。
 func _clear() -> void:
@@ -293,10 +294,10 @@ func run_law(test: Node) -> void:
 			_look_at(c, got)
 		p.sim = {}
 		t.ok(got.most <= 18, "%s 警察被 %s 挡住 %.2f 秒" % [q[0], got.by, got.most / 60.0])
-		t.ok(got.alone, "%s 挡着的那件淡掉时，别的也跟着没了" % q[0])
-		print("LAW 前景 %s：他的脸最久被挡 %.2f 秒；让开过的 %s" % [q[0], got.most / 60.0, got.hid.keys()])
+		t.ok(got.alone, "%s 有一件整个淡掉了，不是只透开一小块" % q[0])
+		print("LAW 前景 %s：他的脸最久被挡 %.2f 秒；透开过的 %s" % [q[0], got.most / 60.0, got.hid.keys()])
 		if q[0] != "morning": continue
-		t.ok(got.hid.has("船壳圈"), "船壳圈一次也没让开，这一段没测到东西")
+		t.ok(got.hid.has("船壳圈"), "船壳圈一次也没透开，这一段没测到东西")
 		if got.x == INF: continue
 		# 变成东西躲在刚才挡住他的那个地方
 		p.place(Vector2(got.x, a.floor_y(got.x, o0.y + 390.0, 60.0) - 1.0))
@@ -328,12 +329,12 @@ func _look_at(c: Node2D, got: Dictionary) -> void:
 	for r in [Rect2(eye - Vector2(8, 7), Vector2(17, 14)), Rect2(c.position + Vector2(9 if c.gaze() > 0 else -27, -30), Vector2(18, 14))]:
 		var q := covered(r)
 		if q[0] > worst[0]: worst = q
+		var bare := covered(r, true)
+		if bare[0] > 0.3 and q[0] < 0.1:
+			if not got.hid.has(bare[1]) and bare[1] == "船壳圈": got.x = p.position.x
+			got.hid[bare[1]] = true
 	got.run = got.run + 1 if worst[0] > 0.3 else 0
 	if got.run > got.most:
 		got.most = got.run
 		got.by = worst[1]
-	var off: Array = pieces().filter(func(w): return w.node and w.a > 0.0 and w.cover <= 0.32)
-	for w in off:
-		if not got.hid.has(_name(w)) and _name(w) == "船壳圈": got.x = p.position.x
-		got.hid[_name(w)] = true
-	if off.size() > 0 and off.size() == pieces().filter(func(w): return w.node and w.a > 0.0).size() and off.size() > 2: got.alone = false
+	if pieces().any(func(w): return w.node and w.state == s.ON and w.cover < 1.0): got.alone = false

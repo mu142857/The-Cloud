@@ -42,6 +42,10 @@ func can_hide() -> bool:
 func hide_state() -> int:
 	return FREE
 
+## 她这会儿占多大一块，从脚底算。前景照它透开
+func outline() -> Rect2:
+	return Rect2(-17, -66, 34, 66)
+
 ## 认不出来了（开始变色以后）
 func disguised() -> bool:
 	return false

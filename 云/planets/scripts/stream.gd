@@ -23,12 +23,12 @@ var town: Node2D
 var blocks: Array[Dictionary] = []       # {id, rect, dir, pics, layers, state, left 还差几张, sprites, moving 其中每帧要挪或要淡的, t0}
 var z_of := {}                           # 层名 → z
 var wides: Array[Dictionary] = []        # {spec, node, path, at, ref 镜头左上角在这儿时图正好在 at, ratio, size, state, a 现在露几成, z}
-## 新样子的前景（spec 里有 solid 的那些）：会晃，她走过时带一下，挡住警察的脸就淡掉，她进屋就全淡掉。docs/大地图_边走边加载.md「前景」
+## 新样子的前景（spec 里有 solid 的那些）：会晃，她走过时带一下，挡住她、挡住警察的脸就透开那一小块，她进屋就全淡掉。docs/大地图_边走边加载.md「前景」
 const SWAY := preload("res://planets/scripts/sway.gd")      # 挂着的东西怎么晃，风什么时候来
 const BEAT := 0.1                        # 晃一格多久
 const HIDE := 0.2                        # 淡掉几秒、回来几秒
 const SHOW := 0.3
-const DUCK := 0.45                       # 给警察的脸让开：慢一点，提前一点，不会一下子没了
+const DUCK := 0.45                       # 警察来了，挡着他脸的那一块几秒透开
 const LEVEL := 0.5                       # 她换了一层地，那一层的前景几秒淡进来、淡掉
 const HOP := 56.0                        # 比跳一下高一点：离地这么多以内，还算站在原来那层
 const REACH := 30.0                      # 在屏幕上离她多近就被带到；走出 AWAY 才能再带一次
@@ -119,7 +119,7 @@ func add_wides(list: Array) -> void:
 		if s.get("look", "") == ("old" if area.main.newlook else "new"): continue
 		var z: int = z_of[s.over[0]] + int(s.over[1])
 		wides.append({"spec": s, "node": null, "path": look(s.pic) if s.layer in ["鼓楼", "东口旧车门", "棚架_仓棚"] else s.pic, "at": o + area.v(s.at), "ref": o + Vector2(s.get("ref", 0.0), s.get("ref_y", 0.0)), "ratio": Vector2(s.get("speed", 1.0), s.get("speed_y", 1.0)), "size": area.v(s.size), "state": OFF, "a": 1.0, "z": z, "n": wides.size() + 1,
-			"cover": 1.0, "hiding": false, "kick": -1.0, "dir": 1, "armed": true, "open": float(_wide_now(s))})
+			"cover": 1.0, "kick": -1.0, "dir": 1, "armed": true, "open": float(_wide_now(s))})
 
 		# 近景按同一深度投影两轴，参考镜头只决定构图。
 		var w: Dictionary = wides.back()
@@ -186,35 +186,63 @@ static func _front_alpha(cuts: Vector2, screen_y: float, height: float) -> float
 	var spare := minf(-screen_y - cuts.x, screen_y + cuts.y - height)
 	return smoothstep(0.0, 24.0, spare)
 
-## 从帽顶到脚边，比碰撞盒高。按投影后的距离渐隐，急落或换方向也不需要等动画追上来。
-const CLEARANCE := 26.0
+## 从帽顶到脚边，比碰撞盒高
 static func player_box(feet: Vector2) -> Rect2:
-	return Rect2(feet - Vector2(17, 78), Vector2(34, 78))
+	return Rect2(feet - Vector2(17, 66), Vector2(34, 66))
 
-static func player_alpha(body: Rect2, box: Rect2, rows: Array = []) -> float:
-	var near := body.grow(CLEARANCE).intersection(box)
-	if not near.has_area(): return 1.0
-	# 凉沟已经分成独立小块。镇上用摆动各帧合成的实心格，镂空处仍能看见原来的前景。
-	var gap := CLEARANCE
-	if rows.is_empty():
-		var delta := (body.get_center() - box.get_center()).abs() - (body.size + box.size) * 0.5
-		gap = delta.max(Vector2.ZERO).length()
-	else:
-		var first := Vector2i(((near.position - box.position) / CELL).floor())
-		var last := Vector2i(((near.end - box.position) / CELL).ceil())
-		var center := body.get_center() - box.position - Vector2.ONE * (CELL * 0.5)
-		var reach := (body.size + Vector2.ONE * CELL) * 0.5
-		for y in range(first.y, mini(last.y, rows.size())):
-			var dy := maxf(0.0, absf(y * CELL - center.y) - reach.y)
-			if dy >= gap: continue
-			var row: String = rows[y]
-			var x := row.find("#", first.x)
-			while x >= 0 and x < last.x:
-				var dx := maxf(0.0, absf(x * CELL - center.x) - reach.x)
-				gap = minf(gap, Vector2(dx, dy).length())
-				if gap == 0.0: return 0.08
-				x = row.find("#", x + 1)
-	return lerpf(0.08, 1.0, smoothstep(0.0, CLEARANCE, gap))
+## 整件一起退开的（凉沟里和地面同速的那几块，不能只透一块）：盖到她身上才退，盖得深了只留 8%
+static func player_alpha(body: Rect2, box: Rect2) -> float:
+	var gap := (body.get_center() - box.get_center()).abs() - (body.size + box.size) * 0.5
+	return lerpf(0.08, 1.0, smoothstep(-8.0, 2.0, maxf(gap.x, gap.y)))
+
+## 最前面那层只透挡着的那一小块，别处照样是实的：她身上，和警察的眼睛、身前。在 air.gdshader 的 veil() 里一格一格算，下面的 veil_at() 和它一样，改一边就要改另一边。
+## 她多高多宽问 look.outline()：站着、缩着、变成罐子各不一样
+const HOLES := 8
+var her := Rect2()                       # 她这会儿占哪一块（世界坐标）
+var _shape := Rect2()                    # 同一块，从脚底算。变身的时候慢慢变过去
+var _eyes := {}                          # 谁的哪一块 → [世界坐标, 透到几成 0～1]
+var _holes: Array = []                   # [[世界坐标, 最多透掉几成]]，第一个是她
+func _open_up(view: Rect2, feet: Vector2, dt: float, jump: bool) -> void:
+	var to: Rect2 = area.main.player.look.outline()
+	var k := 1.0 if jump or not _shape.has_area() else 1.0 - exp(-dt * 16.0)
+	_shape = Rect2(_shape.position.lerp(to.position, k), _shape.size.lerp(to.size, k))
+	her = Rect2(feet + _shape.position, _shape.size)
+	var faces := _faces(view)
+	for who in faces: _eyes[who] = [faces[who], _eyes[who][1] if _eyes.has(who) else 0.0]
+	for who in _eyes.keys():
+		_eyes[who][1] = move_toward(_eyes[who][1], float(faces.has(who)), dt / (DUCK if faces.has(who) else SHOW))
+		if _eyes[who][1] == 0.0 and not faces.has(who): _eyes.erase(who)
+	var holes: Array = [[her, 0.86]]
+	for q in _eyes.values(): if holes.size() < HOLES: holes.append([q[0].grow(8.0), 0.68 * q[1]])      # 边是软的，放宽一圈脸才整个露出来
+	if holes == _holes: return
+	var front := front_look()
+	if front == null: return
+	_holes = holes
+	var at := PackedVector4Array()
+	var deep := PackedFloat32Array()
+	at.resize(HOLES)
+	deep.resize(HOLES)
+	for i in holes.size():
+		var r: Rect2 = holes[i][0]
+		at[i] = Vector4(r.position.x, r.position.y, r.size.x, r.size.y)
+		deep[i] = holes[i][1]
+	front.set_shader_parameter("holes", at)
+	front.set_shader_parameter("hole_deep", deep)
+	front.set_shader_parameter("hole_count", holes.size())
+
+func front_look() -> ShaderMaterial:
+	return area.main.air.mats.get("front") if area.main.air else null
+
+## 前景在这一格还剩几成
+func veil_at(p: Vector2) -> float:
+	var left := 1.0
+	for q in _holes:
+		var half: Vector2 = q[0].size * 0.5
+		var r := minf(half.x, half.y)
+		var d: Vector2 = (p.floor() + Vector2(0.5, 0.5) - q[0].position - half).abs() - half + Vector2(r, r)
+		var gap := d.max(Vector2.ZERO).length() + minf(maxf(d.x, d.y), 0.0) - r
+		left = minf(left, 1.0 - q[1] * (1.0 - floorf(smoothstep(-6.0, 8.0, gap) * 7.0 + 0.5) / 7.0))
+	return left
 
 ## 前景该不该在，看她站在哪一层，不看镜头这一下在哪：原地跳一下镜头就上下 41 像素，照镜头算，整件前景会闪没又闪回来。返回这一帧是不是换了地方
 func _hold(view: Rect2) -> bool:
@@ -251,15 +279,13 @@ func _by_sun(w: Dictionary) -> bool:
 
 func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 	var fresh: bool = area.main.newlook
-	var body := player_box(feet)
-	var faces: Array[Rect2] = []
 	var indoors := false
 	var going := 0
 	var night: float = area.main.air.dusk() if fresh and area.main.air and area.main.air.on else 0.0
 	var jump := _hold(view)
 	if fresh:
 		_sway += dt
-		faces = _faces(view)
+		_open_up(view, feet, dt, jump)
 		for h in town.houses.values(): if h.inside or h.open > 0.1: indoors = true      # 出门时等墙长回来，前景的大件才回来，和进门一样
 		if absf(feet.x - _feet_x) > 0.05 and absf(feet.x - _feet_x) < 40.0: going = 1 if feet.x > _feet_x else -1      # 一帧挪 40 以上是换了地方，不是走
 		_feet_x = feet.x
@@ -281,15 +307,9 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		if w.spec.has("unless") and area.main.flag(str(w.spec.unless)): w.a = 0.0      # 打通了就没有的：土坑洞口那层水
 		if w.spec.has("eve"): w.a *= float(area.main.air.now.get("晚图", night)) if night > 0.0 and "/晚/坡_" in str(w.spec.pic) else night      # 碎瓦坡底下的土坑早上借三成多傍晚那张，不然和天一个色
 		var at := _stick(w, _wide_at(w, view.position), view) if w.state != OFF else Vector2.ZERO
-		var clear := 1.0
 		if w.state != OFF and w.spec.has("solid"):
 			w.a *= _front_alpha(w.cuts, at.y - view.position.y, view.size.y)
-			if w.a > 0.0:
-				clear = player_alpha(body, Rect2(at, w.size), w.spec.solid)
-				if w.path.get_file() == "大秤_动.png":
-					clear = minf(clear, player_alpha(body, Rect2(at + Vector2(16, 286), SCALE_LEDGE.get_size())))
-			w.hiding = indoors or w.a > 0.0 and _in_the_way(w, at, faces)
-			w.cover = move_toward(w.cover, 0.0 if indoors else (0.32 if w.hiding else 1.0), dt / ((HIDE if indoors else DUCK) if w.hiding else SHOW))
+			w.cover = move_toward(w.cover, 0.0 if indoors else 1.0, dt / (HIDE if indoors else SHOW))
 			if w.spec.has("kick"): _brush(w, at, feet.x, going, dt)
 		if w.state != ON:
 			if w.a > 0.0 and view.intersects(Rect2(_wide_at(w, view.position), w.size)): stats.late += 1
@@ -300,7 +320,7 @@ func _tick_wides(view: Rect2, feet: Vector2, dt: float) -> void:
 		if w.spec.has("dusk"): w.node.modulate = _wide_tone(w.spec) if night > 0.0 else Color.WHITE
 		elif w.spec.has("keep"): w.node.modulate = Color.WHITE.lerp(_beam_tone(), night)
 		if w.spec.has("solid") or w.spec.has("eve") or w.spec.has("fade_y") or w.spec.has("sunny") or w.spec.has("when") or w.spec.has("needs") or w.spec.has("unless") or w.spec.get("add", false):
-			w.node.modulate.a = w.a * w.cover * clear
+			w.node.modulate.a = w.a * w.cover
 			w.node.visible = w.node.modulate.a > 0.0
 
 ## 开张、收摊露几成。天自己往下走的时候（day.gd）：影子和火跟着天慢慢换，摊子出了镜头才换
@@ -362,29 +382,19 @@ func _brush(w: Dictionary, at: Vector2, x: float, going: int, dt: float) -> void
 		w.armed = false
 
 ## 画面里每个警察不许挡的两块（世界坐标）：眼睛那一块，和他朝着的那一边身前。玩家要靠这个看他在往哪儿看
-func _faces(view: Rect2) -> Array[Rect2]:
-	var out: Array[Rect2] = []
+func _faces(view: Rect2) -> Dictionary:
+	var out := {}
 	var people: Node = area.main.people
 	if people == null or people.law == null: return out
 	for o in people.law.police():
 		if not o.visible or not view.grow(30.0).has_point(o.position) or not o._same_room(): continue      # 她在外头，屋里的人本来就看不见
 		var eye: Vector2 = o.position + (o.look.eye(o.facing) if o.look.has_eyes() else Vector2(0, -33))
-		out.append(Rect2(eye - Vector2(8, 7), Vector2(17, 14)))
-		out.append(Rect2(o.position + Vector2(9 if o.gaze() > 0 else -27, -30), Vector2(18, 14)))
-	out.append_array(people.law.keep_clear())      # 正演着的那场戏：赶集路的罐蟹
+		var id: int = o.get_instance_id()
+		out[[id, 0]] = Rect2(eye - Vector2(8, 7), Vector2(17, 14))
+		out[[id, 1]] = Rect2(o.position + Vector2(9 if o.gaze() > 0 else -27, -30), Vector2(18, 14))
+	var stages: Array[Rect2] = people.law.keep_clear()      # 正演着的那场戏：赶集路的罐蟹
+	for i in stages.size(): out[["戏", i]] = stages[i]
 	return out
-
-## 这件前景实的地方碰没碰到这几块。提前 18 像素就开始淡；淡着的时候要离开 28 像素才回来，不会在边上闪
-func _in_the_way(w: Dictionary, at: Vector2, faces: Array[Rect2]) -> bool:
-	for r in faces:
-		var q := r.grow(28.0 if w.hiding else 18.0)
-		if not q.intersects(Rect2(at, w.size)): continue
-		if w.path.get_file() == "大秤_动.png" and q.intersects(Rect2(at + Vector2(16, 286), SCALE_LEDGE.get_size())): return true
-		var rows: Array = w.spec.solid
-		var from := ((q.position - at) / CELL).floor().max(Vector2.ZERO)
-		var to := ((q.end - at) / CELL).ceil().min(Vector2(String(rows[0]).length(), rows.size()))
-		for y in range(int(from.y), int(to.y)): if String(rows[y]).substr(int(from.x), int(to.x - from.x)).contains("#"): return true
-	return false
 
 # ---------------------------------------------------------------- 每帧
 func tick(view: Rect2, feet: Vector2, dt: float) -> void:
@@ -540,7 +550,7 @@ func _drop(k: int) -> void:
 func _drop_wide(i: int) -> void:
 	var w: Dictionary = wides[i]
 	w.state = OFF
-	w.merge({"cover": 1.0, "hiding": false, "kick": -1.0, "armed": true}, true)
+	w.merge({"cover": 1.0, "kick": -1.0, "armed": true}, true)
 	_waiting = _waiting.filter(func(j): return j.get("w", -1) != i)
 	for path in _flying: _flying[path] = _flying[path].filter(func(j): return j.get("w", -1) != i)
 	if w.node == null: return
