@@ -1,6 +1,7 @@
 extends Node2D
 ## 街上会动的小东西：吊灯和吊牌（摆）、旋转门（推一下、慢慢停）、行情带、理发店的彩筒、转着的大币、旗、烛火、食堂的热气、金子的闪光、两盏接触不良的灯。
 ## 各走各的，不一起动。摆在哪：tools/oscar_look/ 画图时登记的（fx.py），图是 动_*.png。电梯指针归 lift.gd。
+const PIX := preload("res://planets/scripts/pixel_draw.gd")
 const PICS := "res://planets/art/oscar/mall/动_"
 const WIRE := Color8(176, 104, 66)
 const STEAM := [Color8(150, 128, 132), Color8(128, 108, 116), Color8(104, 88, 98)]
@@ -68,7 +69,7 @@ func _draw() -> void:
 		if not _seen(q.at, 40.0): continue
 		var hang: Vector2 = q.at + Vector2(sin(q.a), cos(q.a)) * q.long
 		if q.n > 0.0:
-			draw_line(q.at + Vector2(0.5, 0), hang.round() + Vector2(0.5, -6), WIRE, 1.0)
+			PIX.line(self, q.at, hang.round() + Vector2(0, -6), 1, WIRE)
 			draw_texture(_pic[q.pic], hang.round() - Vector2(6, 8))
 		else: _lean(_pic[q.pic], q.at - Vector2(13, 0), q.a)
 	for q: Array in spec.flame: if _seen(Vector2(q[0], q[1]), 10.0): _cell("火苗", int(clock * 7.0 + q[0] * 0.37 + sin(clock * 1.7 + q[0])) % 4, 6.0, Vector2(q[0] - 1, q[1] - 9))

@@ -4,14 +4,18 @@ import json, math, numpy as np
 from functools import lru_cache
 from pathlib import Path
 from PIL import Image, ImageDraw
+from . import depth as D, light as LI
 P = Path(__file__).resolve().parents[2]; A = P / "art/oscar/mall"
 sm = lambda a, b, v: (lambda u: u * u * (3 - 2 * u))(min(1, max(0, (v - a) / (b - a)))); rnd = lambda v: math.floor(v + .5)
 class Game:
-    def __init__(s):
+    def __init__(s, back=None):
+        """back：还没导出进游戏的新背景放在哪个文件夹。给了就用新背景，并把背后的光落到街上"""
+        s.back = back and Path(back)
         s.d = json.loads((P / "data/oscar_mall_life.json").read_text()); s.p = lru_cache(None)(lambda n: Image.open(A / f"{n}.png").convert("RGBA")); s.main = Image.new("RGBA", (4800, 1860)); s.near = s.main.copy()
         for q in json.loads((P / "data/maps/oscar_mall.json").read_text())["blocks"]:
             for n in ("main", "near"): getattr(s, n).paste(Image.open(A / "blocks" / q["id"] / f"{n}.png").convert("RGBA"), tuple(q["at"]))
-        s.hero = Image.open(P / "art/hero/hero.png").convert("RGBA").crop((0, 0, 80, 76)); s.t = 0
+        s.hero = Image.open(P / "art/hero/hero.png").convert("RGBA").crop((0, 0, 80, 76)); s.t = 0; s.bk = lru_cache(None)(lambda n: Image.open(s.back / f"{n}.png").convert("RGBA")) if back else None
+        if back: s.lit = LI.Street(s.main, s.near); s.main, s.near = s.lit.main, s.lit.near; s.show = None                  # show：只画哪几层，拆开看用
     def cam(s, x, y, gaze=0.0):
         cx, cy = min(max(x - 200, 0), 4320), min(max(y - 203, 0), 1590)
         if 1800 < x < 3000: cy -= 19 * min(1, max(0, min((1190 - y) / 150, (y - 880) / 110)))
@@ -22,10 +26,13 @@ class Game:
             x, y = rnd(x), rnd(y)
             if x < 480 and y < 270 and x + im.width > 0 and y + im.height > 0: o.alpha_composite(im.crop((max(0, -x), max(0, -y), min(im.width, 480 - x), min(im.height, 270 - y))), (max(0, x), max(0, y)))
         cell = lambda n, i, w, j=0, h=None: s.p(n).crop((i * w, j * (h or 0), i * w + w, (j + 1) * h if h else s.p(n).height))
-        fy = 987 + (cy - 987) * .22 if cy > 987 else 987 - (987 - cy) * .4 if cy > 787 else cy + 120
-        for n in ("天", "远", "中"): put(s.p(n), -rnd(cx * d["far"][n][0]), -rnd(fy * d["far"][n][1]))
-        T = d["tower"]; q = T["mid"] - (cx + 240); a = abs(q); tx = rnd(math.copysign(a if a < 150 else 150 + 62 * math.tanh((a - 150) / 62) + (a - 150) * .015, q)); sink = rnd(max(0, cy - 294) * max(sm(70, 380, a), sm(830, 940, cy))); k = rnd(min(1, max(0, (a - 260) / 700)) * 6) / 6
-        w = np.array(s.p("塔")).astype(float); w[..., :3] *= [1 - (1 - v) * k for v in T["far"]]; put(Image.fromarray(w.astype(np.uint8)), 240 + tx - T["at"][0], T["at"][1] - cy + sink); put(s.p("后"), -rnd(cx * d["far"]["后"][0]), -rnd(fy * d["far"]["后"][1])); put(s.main, -cx, -cy)
+        T = d["tower"]; on_ = lambda n: not s.bk or not s.show or n in s.show
+        if s.bk:
+            [put(s.bk(n), *D.at(n, cx, cy)) for n in D.BACK if on_(n)]; on_("塔") and put(LI.haze_tower(s.bk("塔"), cx), *D.tower(cx, cy, *T["at"]))
+        else:                                                              # 游戏里现在还是旧图：每层照数据里写的那个数走，和 sky.gd 一样
+            [put(s.p(n), -rnd(cx * k[0]), -rnd(cy * k[1])) for n, k in d["far"].items()]; put(s.p("塔"), *D.tower(cx, cy, *T["at"]))
+        if not on_("街"): return o.convert("RGB")
+        put(s.main, -cx, -cy)
         W = d["water"]; f = int(t * 12) % 12; ww, wh = s.p("水").width // 3, s.p("水").height // 4; put(cell("水", f % 3, ww, f // 3, wh), W["at"][0] - cx, W["at"][1] - cy)
         # 小动静
         F = d["stir"]; dr = ImageDraw.Draw(o); on = lambda x, y: -400 < x - cx < 520 and -120 < y - cy < 290
@@ -48,7 +55,7 @@ class Game:
                 if r >= 1: dr.rectangle((X - r, Y - 1, X + r - 1, Y), fill=c); r > 1 and dr.rectangle((X - r + 1, Y - r + 1, X + r - 2, Y + r - 2), fill=c)
         # 人
         H = d["people"]; w, h = H["cell"]
-        for n, x, y, *_ in H["stand"]: n = n * 2 + int((t * .34 + x * .37) % 1 < .42); on(x, y - 80) and put(cell("路人", n % H["cols"], w, n // H["cols"], h), x - w / 2 - cx, y + 1 - h - cy)
+        for n, x, y, *_ in H["stand"]: n = n * 2 + int((t * .34 + x * .37) % 1 < .42); on(x, y - 80) and put((lambda q: s.lit.rim(q, x, y) if s.bk else q)(cell("路人", n % H["cols"], w, n // H["cols"], h)), x - w / 2 - cx, y + 1 - h - cy)
         w, h = H["walk_cell"]; rows = s.p("赶路").height // h // 2
         for step, r, x0, x1, y, v, p, *_ in H["movers"]:
             u = (p * 2 + t * v / (x1 - x0)) % 2; x = x0 + (x1 - x0) * (u if u < 1 else 2 - u); fc = 1 if u < 1 else -1
@@ -72,14 +79,14 @@ class Game:
                 put(cell("闸门", 5 if abs(y - g) < 5 and not (q["lock"] and g == q["stops"][0]) else 0, 46), x - 23 - cx, g - 74 - cy)
             hands += [(a, b, (q["stops"][-1] - y) / (q["stops"][-1] - q["stops"][0])) for a, b in F["needle"] if abs(a - x) < 2]
         lid = [(q["x"], (lifts or {}).get(q["x"], q["stops"][0] if q["lock"] else q["stops"][-1])) for q in d["lifts"]]
-        if hero: put(s.hero, hero[0] - cx - 40, hero[1] - cy - 58)
+        if hero: put(s.lit.rim(s.hero, *hero) if s.bk else s.hero, hero[0] - cx - 40, hero[1] - cy - 58)
         [put(s.p("轿厢_前"), x - 20 - cx, y - 76 - cy) for x, y in lid]; put(s.near, -cx, -cy); dr = ImageDraw.Draw(o)
         for x, y, u in hands: a = math.pi * (.9 - .8 * u); dr.line((x - cx, y - cy, x - cx + math.cos(a) * 15, y - cy - math.sin(a) * 15), fill=(78, 22, 36), width=2)
         if wet: o = s.wet(o, cx, cy, t)
         if front and hero:
             K = d["front"]
             for n, x, dx, lv, y in K["place"]:
-                if abs(hero[1] - lv) <= 44: im = s.p("前_" + n); put(im, 240 + dx - (cx + 240 - x) * K["speed"] - im.width / 2, y - cy)
+                if abs(hero[1] - lv) <= 44: im = s.p("前_" + n); put(im, *D.front(cx, cy, x, dx, y, lv, im.width))
         return o.convert("RGB")
     def wet(s, o, cx, cy, t):
         """wet.gdshader 逐句照搬"""

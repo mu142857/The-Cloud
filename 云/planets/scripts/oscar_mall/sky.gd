@@ -1,12 +1,15 @@
 extends Node2D
-## 商业城的远景：天、远、中、后四张，各走各的速度；金楼单独一张，离中线近时跟着街走，越远越慢，最后停在画面边上当灯塔。
-## 公式和 tools/oscar_look/stage.py 的 tower_x、tower_sink、far_y 是同一套，改一处要改两处。
+## 商业城的远景，从后往前：天、城里的光、远楼、中楼、近楼、隔壁街，还有广场后面的金楼。
+## 每一层只有一个固定的数：镜头走一格，它走几成。横竖都是它，不随位置变，不分段。越远越慢，金楼在街后面，也比街慢。
+## 数在 tools/oscar_look/depth.py，导出时写进 facts.far 和 facts.tower.rate；tools/oscar_depth_check.py 沿全城一格一格查。
 
 const PICS := "res://planets/art/oscar/mall/"
-const DEPTH := {"天": -60, "远": -50, "中": -40, "塔": -30, "后": -20}
+const DEPTH := {"天": -60, "光": -55, "远": -50, "中": -40, "近": -35, "隔壁": -32, "塔": -30, "后": -20}      # 后：旧图里的近楼，新图导出以后就没有了
+const HOME := Vector2(2160, 818)            # 站在喷泉前那一屏的镜头左上角：金楼和高台在这里对齐
 var _flats: Array = []                      # [精灵, 速度]
 var _tower: Sprite2D
 var _mid := 2400.0
+var _rate := 0.78
 var _at := Vector2.ZERO
 var _dim := Color.WHITE
 var _room: Room
@@ -17,6 +20,7 @@ func build(facts: Dictionary) -> void:
 		_flats.append([_put(n), Vector2(facts.far[n][0], facts.far[n][1])])
 	_tower = _put("塔")
 	_mid = facts.tower.mid
+	_rate = facts.tower.get("rate", 0.78)
 	_at = Vector2(facts.tower.at[0], facts.tower.at[1])
 	_dim = Color(facts.tower.far[0], facts.tower.far[1], facts.tower.far[2])
 	_room = Room.new()
@@ -32,26 +36,11 @@ func _put(n: String) -> Sprite2D:
 	add_child(s)
 	return s
 
-## 近处和街一起走（喷泉和楼对得齐），离远了越走越慢，停在画面边上当灯塔
-static func tower_x(d: float) -> float:
-	var a := absf(d)
-	return roundf(signf(d) * (a if a < 150.0 else 150.0 + 62.0 * tanh((a - 150.0) / 62.0) + (a - 150.0) * 0.015))
-
-## 走近以前整栋沉着，冠顶停在画面上沿；上了高台再一节一节升上去，露出底座
-static func tower_sink(d: float, y: float) -> float:
-	return roundf(maxf(0.0, y - 294.0) * maxf(smoothstep(70.0, 380.0, absf(d)), smoothstep(830.0, 940.0, y)))
-
-## 下到街底下，远处的城和天几乎不动：楼缝里总看得见楼顶上那片光
-static func far_y(y: float) -> float:
-	if y > 987.0: return 987.0 + (y - 987.0) * 0.22
-	return 987.0 - (987.0 - y) * 0.4 if y > 787.0 else y + 120.0
-
 func sync(o: Vector2, t: float) -> void:
-	var slow := Vector2(o.x, far_y(o.y))
-	for q: Array in _flats: q[0].position = o - (slow * q[1]).round()
-	var d := _mid - (o.x + 240.0)
-	_tower.position = Vector2(o.x + 240.0 + tower_x(d) - _at.x, _at.y + tower_sink(d, o.y))
-	_tower.modulate = Color.WHITE.lerp(_dim, roundf(clampf((absf(d) - 260.0) / 700.0, 0.0, 1.0) * 6.0) / 6.0)
+	for q: Array in _flats: q[0].position = o - (o * q[1]).round()
+	_tower.position = o + (Vector2(_mid, _at.y) - HOME - (o - HOME) * _rate).round() - Vector2(_at.x, 0)
+	var far := absf(o.x - HOME.x)           # 只管明暗，不管位置：站在广场上最亮，走远了罩一层雾
+	_tower.modulate = Color.WHITE.lerp(_dim, roundf(clampf((far - 60.0) / 380.0, 0.0, 1.0) * 8.0) / 8.0)
 	if _tower.position.y + _room.spec.at[1] > o.y - 80.0 and _tower.position.y + _room.spec.at[1] < o.y + 290.0: _room.pace(t)
 
 ## 最高处那扇亮着的窗：他睡不着，来回走。走到头站一会儿，再走回来

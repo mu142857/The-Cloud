@@ -72,10 +72,10 @@ def shots(lang):
     yield "02 她撑着伞进门", S(("walk", 5), door=4, papers=-.25, spot=335 + W[5], cam=120)
     yield "03 抖一地水，走过来", S(("walk", 32), spot=335 + W[32], cam=40)
     yield "04 蹦上椅子", S(("sit", 3), sway=4)
-    yield "05 硬塞给我的", she(S(("talk", 1)), hers[0][2], 0)
-    yield "06 欠了两千六", she(S(("talk", 3)), hers[1][2], 0)
-    yield "07 免费的，欠什么", me(S(("idle", 4), (10, 4)), 0)
-    yield "08 就是来问这个的", she(S(("talk", 5)), hers[2][2], 0)
+    yield "05 在街口领了把免费伞", she(S(("talk", 1)), hers[0][2], 0)
+    yield "06 叮一声就欠十二块", she(S(("talk", 3)), hers[1][2], 0)
+    yield "07 收的什么钱", me(S(("idle", 4), (10, 4)), 0)
+    yield "08 您看这伞里头", she(S(("talk", 5)), hers[2][2], 0)
     yield "09 往前一翻", S(("offer", 3), sway=-4)
     yield "10 倒扣在桌上", S(("offer", 6), sway=4)
     yield "11 伞落到桌上", table(lang, turn=-24, off=110, drops=spray(12, 120, 200, 3))
@@ -132,7 +132,7 @@ def main():
     if "--near" in sys.argv:
         pick = dict(shots("zh")); one = [pick[n] for n in pick if n[:2] in ("12", "16", "19", "22")]; big = np.concatenate(one, 1); Image.fromarray(np.clip(big, 0, 255).astype(np.uint8)).save(D / "伞_近景_1倍.png"); sheet([(n, pick[n]) for n in pick if n[:2] in ("12", "16", "19", "22")], 4, 2, D / "伞_近景_4倍.png"); return
     if "--pair" in sys.argv:
-        a, b = dict(p.shots("zh")), dict(shots("zh")); one = [k for n in ("08", "12", "15", "24") for k in a if k[:2] == n]; two = [k for n in ("06", "14", "17", "23") for k in b if k[:2] == n]; sheet([z for x, y in zip(one, two) for z in (("第一单 " + x[3:], a[x]), ("第二单 " + y[3:], b[y]))], 2, 2, D / "两单并排.png"); return
+        a, b = dict(p.shots("zh")), dict(shots("zh")); one = [k for n in ("08", "12", "15", "24") for k in a if k.startswith(n + " ")]; two = [k for n in ("06", "14", "17", "23") for k in b if k[:2] == n]; sheet([z for x, y in zip(one, two) for z in (("第一单 " + x[3:], a[x]), ("第二单 " + y[3:], b[y]))], 2, 2, D / "两单并排.png"); return
     out = next((a[6:] for a in sys.argv[1:] if a.startswith("--out=")), str(D / f"伞_分步_{lang}.png")); pick = [(n, o) for n, o in shots(lang) if not want or n[:2] in want]; sheet(pick, 2, 4 if len(pick) > 9 else 2 if len(pick) > 1 else 1, out)
     bad = [q for q in p.OUT if (len(q) > 3 and q[3] and q[2] > q[3]) or (len(q) < 4 and (q[1] < 0 or q[2] > 480))]; print(len(pick), "格；出框的字：", bad or "没有", "；伞面上太挤的：", TIGHT or "没有")
 

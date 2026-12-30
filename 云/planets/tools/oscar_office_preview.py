@@ -60,15 +60,28 @@ def hexc(s): s = s.lstrip("#"); return tuple(int(s[i:i + 2], 16) for i in (0, 2,
 
 # ---------------------------------------------------------------- 屋子
 
-def hero(o, x, foot, pose=None, face=1, lit=True, walk=0, amt=None, legs=None):
-    """pose 是 hero.png 的 [行, 格]，没有就用平时走路那张。"""
+def facing(z, dx):
+    """坐着时朝哪边，照 office.gd 和 body.gd 现在写的算：_sit_down() 定一个，body.follow() 补没补上决定它用不用得上。没补上就还是进门时朝左的那边。"""
+    s = (art.ROOT / "planets/scripts/oscar_office/body.gd").read_text(); rule = re.search(r"func _sit_down.*?\tface = (-?1) if dx == 0\.0 else (-?1)", SRC["office"], re.S)
+    if not re.search(r"if carry:\s+facing = face", s): return -1
+    return int(rule[1]) if dx == 0 else int(rule[2])
+
+
+def hero(o, x, foot, pose=None, face=1, lit=True, walk=0, amt=None, legs=None, grip=None, robe=False):
+    """pose 是 hero.png 的 [行, 格]，没有就用平时走路那张。grip：一条触手翻过桌沿去够哪儿，照 body.gd 的 _limp。robe 穿着律师袍。"""
     a = np.zeros((H, W, 4), np.uint8); sit = foot < 228; root = foot - 18
     if legs is None:
         legs = [[(-9, 0), (-15, 8), (-18, 17), (-14, 24)], [(7, 0), (11, 9), (8, 18), (12, 25)], [(-2, 0), (-4, 9), (-7, 17), (-5, 26)], [(9, 0), (16, 8), (17, 17), (21, 22)], [(-7, 0), (-13, 8), (-20, 16), (-26, 21)], [(2, 0), (3, 9), (1, 18), (4, 27)]] if sit else [[(-8, 0), (-19, 8), (-24, 16), (-36, 17)], [(8, 0), (17, 8), (20, 16), (30, 17)], [(-3, 0), (-9, 9), (-12, 16), (-20, 17)], [(8, 0), (22, 7), (28, 16), (39, 17)], [(-6, 0), (-13, 9), (-15, 16), (-26, 17)], [(3, 0), (8, 8), (12, 16), (19, 17)]]
+    if not sit: legs = [[p[0], (p[0][0] * 1.15, 8), *[(a, max(b, 11 + 2 * j)) for j, (a, b) in enumerate(p[1:])]] for p in legs]      # 下摆里那一截不许往外拐，照 Hero._bend
+    if sit and robe: legs = [[(a * .7, b + 5) if b < 10 else (a, b + 3) for a, b in p] for p in legs]      # 袍子长一截，触手从更低的地方出来
     for i, p in enumerate(legs): art.tentacle(a, [(x + dx * face, min(227, root + dy)) for dx, dy in p], 4.2, 1.1, i < 2)
     a[..., :3] = a[..., :3] * ((.64, .60, .66) if sit else (1, 1, 1))
-    hem = int(foot - 13); a[:hem] = 0
-    if pose: c = art.pic("planets/art/hero/hero.png")[pose[0] * 76:pose[0] * 76 + 76, pose[1] * 80:pose[1] * 80 + 80]; top = foot - 70
+    hem = int(foot - (7 if robe else 13)); a[:hem] = 0
+    if grip:
+        r0, g0 = np.array((x + 9 * face, root), float), np.array(grip, float); c1, c2 = r0 + (24 * face, 16), g0 + (-36 * face, -22); b = np.zeros_like(a)
+        art.tentacle(b, [tuple((1 - t) ** 3 * r0 + 3 * (1 - t) ** 2 * t * c1 + 3 * (1 - t) * t * t * c2 + t ** 3 * g0) for t in np.linspace(0, 1, 12)], 4.2, 1.1, False); b[..., :3] = b[..., :3] * (.64, .60, .66); m = b[..., 3] > 0; a[m] = b[m]
+    if robe and not pose: pose = (0, walk)
+    if pose: c = art.pic("planets/art/oscar/robe/robe.png" if robe else "planets/art/hero/hero.png")[pose[0] * 76:pose[0] * 76 + 76, pose[1] * 80:pose[1] * 80 + 80]; top = foot - 70
     else: c = art.pic("art/characters/hero/hero_small.png")[:72, walk * 80:walk * 80 + 80]; top = foot - 66
     if face < 0: c = c[:, ::-1]
     x0 = int(x) - (38 if face > 0 else 41); blend_px(a, c, x0, int(top)); d = 238 - x; k = max(0, 1 - np.hypot(d, 172 - (foot - 30)) / 150) * 2 if lit else 0
@@ -90,10 +103,10 @@ def street(o, lang, passer=None):
     blend(o, cell("glass", dict(cell=[130, 112], cols=1), LANG[lang]), 346, 54)
 
 
-def scene(lang="zh", lit=True, sway=0, door=0, client=None, spot=335, heap=None, who=None, dx=0, tilt=0, slide=False, trainee=None, slats=0, papers=0.0, pull=False, phone=0, drawer=0, near=True, cam=0, kind="pelican", gift=False, passer=None):
-    """client: (动作, 第几格)；who: hero() 的参数，加一个 z：back 走在桌子后头、seat 坐着、front 在最前面。"""
+def scene(lang="zh", lit=True, sway=0, door=0, client=None, spot=335, heap=None, who=None, dx=0, tilt=0, slide=False, trainee=None, slats=0, papers=0.0, pull=False, phone=0, drawer=0, near=True, cam=0, kind="pelican", gift=False, passer=None, hook=True, clerk=None, empty=False, form=None):
+    """hook 公用律师袍还挂在墙上；empty 椅子上没人；form 桌上那张入职的纸（0 没印，1 印过了）；clerk (画好的一张, "seat"|"front") 招聘的人。client: (动作, 第几格)；who: hero() 的参数，加一个 z：back 走在桌子后头、seat 坐着、front 在最前面。"""
     o = np.zeros((H, W, 3)); i = {0: 1, -4: 2, -8: 3, 4: 4, 8: 5}[sway] if lit else 0; on = int(lit); t = (1, 1, 1) if lit else (.42, .5, .52); at = lambda n: R[n]["at"]
-    street(o, lang, passer); blend(o, cell("back", R["back"], i), 0, 0); blend(o, cell("blinds", R["blinds"], on * 5 + slats), *at("blinds"))
+    street(o, lang, passer); blend(o, cell("back", R["back"], i), 0, 0); [blend(o, cell("hook", J["hire"]["hook"], i), *J["hire"]["hook"]["at"])] if not hook else 0; blend(o, cell("blinds", R["blinds"], on * 5 + slats), *at("blinds"))
     for n, p in enumerate(R["sheets"]["at"]): blend(o, cell("sheets", R["sheets"], n * 18 + on * 9 + int(np.clip(4 + round(papers * (1 + .3 * np.sin(n * 2)) / .09), 0, 8))), *p)
     blend(o, cell("tube", R["tube"], on * 7 + 3 + tilt), *at("tube")); blend(o, cell("door", R["door"], door), *at("door"))
     if door: blend(o, fade(png("spill"), door / 4), *at("spill"))
@@ -102,18 +115,22 @@ def scene(lang="zh", lit=True, sway=0, door=0, client=None, spot=335, heap=None,
     if who and who.get("z") == "seat" and dx == 0 and lit: blend(o, png("shade_hero"), -round(sway * .8), 0)
     if client and client[0] not in ("walk", "sit", "down") and lit and abs(spot - 335) < 40: blend(o, png(shade), shift - round(sway * .8), 0)
     if trainee: inf = P["trainee"]; blend(o, cell("trainee", inf, trainee[1]), 590 - trainee[0] - inf["foot"][0], 228 - inf["foot"][1])
-    st = lambda: blend(o, fade(cell("stool", R["stool"], round(dx / 8) + (30 if slide else 0)), 1, t), 155 + dx - R["stool"]["off"], R["stool"]["top"]); h = lambda: hero(o, **{k: v for k, v in who.items() if k != "z"}, lit=lit)
+    who = who and ({"face": facing(who["z"], dx)} if who.get("z") == "seat" else {}) | who; st = lambda: blend(o, fade(cell("stool", R["stool"], round(dx / 8) + (30 if slide else 0)), 1, t), 155 + dx - R["stool"]["off"], R["stool"]["top"]); h = lambda: hero(o, **{k: v for k, v in who.items() if k != "z"}, lit=lit)
     if not dx and not slide: st()
+    if empty: blend(o, cell("hire_stool", J["hire"]["stool"], 0), *J["hire"]["stool"]["at"])
     if who and who["z"] == "back": h()
     blend(o, cell("desk", R["desk"], i), *at("desk")); s = ("Trainee", "见习律师", "Stagiaire")[LANG[lang]]; type_(o, 248 - wide(s) / 2, 216, s, (29, 37, 38) if lit else (18, 25, 26))
     if drawer: blend(o, cell("drawer", R["drawer"], on * 3 + drawer - 1), *at("drawer"))
     blend(o, cell("phone", R["phone"], on * 3 + phone), *at("phone")); blend(o, cell("lamp", R["lamp"], (7 if lit else 6) if pull else i), *at("lamp"))
     if heap is not None: blend(o, fade(cell("heap", R["heap"], heap), 1, t), *at("heap"))
+    if form is not None: blend(o, cell("form", J["hire"]["form"], form), *J["hire"]["form"]["at"])
+    if clerk is not None and clerk[1] == "seat": over(o, clerk[0])
     if who and who["z"] == "seat" and not dx: h()
     blend(o, cell("chair", R["chair"], on), at("chair")[0] + shift, at("chair")[1])
     if client: inf = P[kind]; q = a[client[0]]; blend(o, fade(cell(kind, inf, q[0] + client[1] % q[1]), 1, t), spot - inf["foot"][0], 228 - inf["foot"][1])
     if dx or slide: st()
     if who and (who["z"] == "front" or dx) and who["z"] != "back": h()
+    if clerk is not None and clerk[1] == "front": over(o, clerk[0])
     if near: blend(o, cell("near", R["near"], on), -round(cam * .12), 186)
     return o[:, cam:cam + 480].copy()
 
@@ -208,41 +225,55 @@ def bench(lang="zh", out=None, scroll=0.0, pasted=0, fly=(), bit=None, torn=Fals
 
 # ---------------------------------------------------------------- 每一步
 
-def line(who, n):
-    return [s for s in STEPS if s[0] == "say" and s[1] == who][n]
-
-
 def shots(lang):
-    g = LANG[lang]; END = C["LEFT"] + B["long"] - C["TAIL"]; asks = next(s for s in STEPS if s[0] == "ask")[1]; seat = lambda pose=(10, 0), **k: dict(x=155, foot=208, pose=pose, z="seat", **k); wx = P["pelican"]["walk"]; side = lambda pose=(13, 0): dict(x=371, foot=208, pose=pose, face=-1, z="seat"); D = (4, 0); HINT = lambda k: [json.loads(m) for m in re.findall(r"row_text\((\[[^\]]+\])\)", SRC["bench_tape"]) if k in m][0]; TIP = lambda k: [json.loads(m) for m in re.findall(r"row_text\((\[[^\]]+\])\)", SRC["office"]) if k in m][0]
-    def talk(o, who, n, cam=4, spot=335, hx=155): s = line(who, n); say(o, who, s[2][g], *((hx - cam, 144) if who == "self" else (spot - 26 - cam, 131)), lang); return o
+    g = LANG[lang]; END = C["LEFT"] + B["long"] - C["TAIL"]; asks = next(s for s in STEPS if s[0] == "ask")[1]; seat = lambda pose=(10, 0), **k: dict(x=155, foot=208, pose=pose, z="seat", **k); wx = P["pelican"]["walk"]; side = lambda pose=(13, 0): dict(x=371, foot=208, pose=pose, z="seat"); D = (4, 0); HINT = lambda k: [json.loads(m) for m in re.findall(r"row_text\((\[[^\]]+\])\)", SRC["bench_tape"]) if k in m][0]; TIP = lambda k: [json.loads(m) for m in re.findall(r"row_text\((\[[^\]]+\])\)", SRC["office"]) if k in m][0]
+    def talk(o, row):
+        say(o, row[1], row[2][g], *((151, 144) if row[1] == "self" else (305, 131)), lang)
+        return o
+
+    def dialogue(rows, number, heap):
+        for i, row in enumerate(rows):
+            mine = row[1] == "self"
+            pose = tuple(row[3]) if mine and len(row) > 3 else (10, 0)
+            client = ("idle0", 2) if mine else ("talk0", 1)
+            o = scene(who=seat(pose), client=client, heap=heap, cam=4, **L)
+            tag = number if i == 0 else f"{number}.{i + 1}"
+            yield f"{tag} {('主角' if mine else '客户')}　{row[2][1]}", talk(o, row)
+
+    def action(key):
+        return next(row for row in STEPS if row[0] == "say" and len(row) > 3 and row[3] == key)
+
     def tip(o, k): label(o, TIP(k)[g], 238); return o
     L = dict(lang=lang); T = B["tape_h"]
     yield "01 推门进来", tip(scene(lit=False, door=3, papers=-.2, cam=160, who=dict(x=572, foot=228, face=-1, walk=9, z="back"), **L), "走")
     yield "02 坐到桌后，灯还没开", tip(scene(lit=False, who=seat(), cam=4, **L), "开灯")
-    yield "03 拽灯绳", scene(who=seat((29, 11)), pull=True, sway=0, cam=4, **L)
+    yield "03 拽灯绳", scene(who=seat(grip=(248, 184)), pull=True, sway=0, cam=4, **L)
     yield "04 客户进门", scene(who=seat(), door=4, papers=-.25, client=("walk", 9), spot=335 + wx[9], cam=120, **L)
     yield "05 走过来", scene(who=seat(), client=("walk", 38), spot=335 + wx[38], cam=4, **L)
     yield "06 坐下", scene(who=seat((10, 3)), client=("sit", 4), sway=4, cam=4, **L)
     yield "07 从喉囊里掏凭据", scene(who=seat(), client=("take", 7), heap=0, sway=-4, cam=4, **L)
-    yield "08 听诉求", talk(scene(who=seat(), client=("talk0", 1), heap=0, cam=4, **L), "client", 0)
+    table_at = STEPS.index(["bench"])
+    yield from dialogue(STEPS[1:table_at], "08", 0)
     yield "09 拉开纸带", bench(lang, out=92, roll=0, hand=(136, 86), pinch=True, hint=HINT("拉开"))
     yield "10 自己滚远了", bench(lang, out=900, scroll=C["LEFT"] + 900 - 338, roll=1)
-    yield "11 亲手撕", bench(lang, bit=(80, 228), torn=False, hand=(91, 242), pinch=True, hint=HINT("撕下来"))
-    yield "12 亲手贴", bench(lang, pasted=1, torn=True, bit=(58, 112), hand=(69, 126), pinch=True, cap=1, hint=HINT("贴上"))
+    yield "11 亲手撕", bench(lang, bit=(80, 228), torn=False, hand=(91, 242), pinch=True, hint=HINT("撕下"))
+    yield "12 亲手贴", bench(lang, pasted=1, torn=True, bit=(58, 112), hand=(69, 126), pinch=True, cap=1, hint=HINT("贴到"))
     yield "13 剩下的哗啦排上去", bench(lang, pasted=47, scroll=C["LEFT"] + 46 * 16 - C["TAIL"] + 48, fly=[(47, .92), (48, .72), (49, .5), (50, .3), (51, .12)], cap=1, hint=HINT("快一点"))
     yield "14 停在尾巴上，空两截", bench(lang, pasted=99, scroll=END, cap=1, page=1, coupon=True, hand=(78, 232), pinch=True)
     yield "15 翻过会员卡，全打穿了", bench(lang, pasted=99, scroll=END, cap=1, limit=1, mark=1, card=5, coupon=True, hint=HINT("抬头"))
-    yield "16 问怎么办", talk(scene(who=seat(), client=("fret", 3), heap=1, cam=4, **L), "client", 2)
+    yield from dialogue(STEPS[table_at + 1:STEPS.index(action("fret"))], "15a", 1)
+    yield "16 问怎么办", talk(scene(who=seat(), client=("fret", 3), heap=1, cam=4, **L), action("fret"))
     o = scene(who=seat(), client=("idle0", 2), heap=1, cam=4, **L); menu(o, [a[0][g] for a in asks], 0); yield "17 三个答复", o
     yield "18 选「续卡」：又展开一条", bench(lang, pasted=99, scroll=END + 700, cap=1, limit=1, page=2, out2=962, roll=1)
     yield "19 客户的嘴伸进来，吸回去", bench(lang, pasted=99, scroll=END + 120, cap=1, limit=1, page=0, out2=1616, beak=4)
     yield "20 吞下去了", bench(lang, pasted=99, scroll=END, cap=1, limit=1, page=1, beak=9)
     o = scene(who=seat(), client=("talk0", 3), heap=1, cam=4, **L); say(o, "client", asks[1][1][1][g], 305, 131, lang); yield "21 选「再买两瓶」", o
-    yield "22 选「别续卡」", talk(scene(who=seat((13, 4)), client=("roar", 3), heap=1, cam=4, **L), "client", 3)
+    yield "22 选「别续卡」", talk(scene(who=seat((13, 4)), client=("roar", 3), heap=1, cam=4, **L), action("roar"))
     o = scene(who=seat((10, 4)), client=("idle0", 4), heap=1, drawer=3, sway=4, cam=4, **L); label(o, "+300 元" if lang == "zh" else "+300", 148, "#d5dfd6", x=201); yield "23 抽屉弹开，三百", o
-    yield "24 我只到手三百", talk(scene(who=seat((24, 2)), client=("idle0", 6), heap=1, cam=4, **L), "self", 2)
+    yield "24 我只到手三百", talk(scene(who=seat((24, 2)), client=("idle0", 6), heap=1, cam=4, **L), action([24, 2]))
     yield "25 两张单子并排", bench(lang, slips=2)
-    yield "26 把椅子搬过来", talk(scene(who=seat(), client=("wave", 3), heap=3, cam=4, **L), "client", 4)
+    yield "26 把椅子搬过来", talk(scene(who=seat(), client=("wave", 3), heap=3, cam=4, **L), action("wave"))
+    yield from dialogue(STEPS[STEPS.index(action("wave")) + 1:STEPS.index(["chair"])], "26a", 3)
     yield "27 推椅子", tip(scene(dx=80, slide=True, sway=4, tilt=1, who=dict(x=187, foot=228, pose=(29, 7), z="front"), client=("idle0", 2), heap=3, cam=0, **L), "推椅子")
     yield "28 借过", scene(dx=184, slide=True, sway=-4, who=dict(x=291, foot=228, pose=(29, 8), z="front"), client=("hitch", 3), spot=330, heap=3, cam=52, **L)
     yield "29 挤着坐下，灯晃一下", scene(dx=216, sway=8, tilt=-2, who=side((13, 1)), client=("squeeze", 2), spot=327, heap=3, cam=112, **L)

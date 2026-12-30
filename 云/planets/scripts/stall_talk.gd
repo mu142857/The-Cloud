@@ -36,6 +36,7 @@ var stall: Dictionary
 var _st := "off"                                 # say 正在说 / pick 选 / go 选好了闪一下
 var _t := 0.0
 var _line := ""
+var _chat_step := 0  # 每次搭话从头讲，别在玩家隔天回来时接上半句。
 var _sel := 0
 var _goods := 0
 var _menu_origin := Vector2.INF
@@ -191,13 +192,10 @@ func choose(i: int) -> void:
 		"buy": _buy()
 		"chat":
 			var lines: Array = book()[stall.owner].chat
-			var owner: Dictionary = law.eco.has(stall.owner)
-			var step := int(owner.get("chat",0)) % lines.size()
-			owner.chat = (step+1) % lines.size()
-			_line = lines[step][law.main.lang]
+			_line = lines[_chat_step][law.main.lang]
+			_chat_step = (_chat_step+1) % lines.size()
 			if is_instance_valid(law.pickings): law.pickings.greet(stall.owner)
 			_to("say")
-			law.eco.changed.emit()
 		"give": _give()
 		"duck": law.main.player.duck = not law.main.player.duck
 		"steal":

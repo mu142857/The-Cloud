@@ -538,13 +538,13 @@ func _hand(delta: float) -> void:
 func _words() -> String:
 	var words := ""
 	match mode:
-		Mode.UNROLL: words = I18n.row_text(["→  Pull it open", "→  拉开", "→  Dérouler"])
+		Mode.UNROLL: words = I18n.row_text(["→  Unroll the card fee strip", "→  拉开卡费纸带", "→  Dérouler le reçu de la carte"])
 		Mode.TEAR:
 			if pasted < int(case.by_hand):
 				if bit in [Bit.REST, Bit.PULL, Bit.TUG]:
-					words = I18n.row_text(["Drag  /  E   Tear off", "往外拖  /  E   撕下来", "Glisser  /  E   Détacher"])
+					words = I18n.row_text(["Drag or E   Tear off the discount", "拖动或按 E  撕下小票上的优惠金额", "Glisser ou E   Détacher la remise"])
 				else:
-					words = I18n.row_text(["Under the card fee  /  E   Stick", "贴到卡费底下  /  E   贴上", "Sous l'adhésion  /  E   Coller"])
+					words = I18n.row_text(["Drag or E   Stick it below the fee", "拖动或按 E  贴到卡费纸带下方", "Glisser ou E   Coller sous le montant de la carte"])
 		Mode.RUSH:
 			if not quick and t > 0.6:
 				words = I18n.row_text(["E  Faster", "E  快一点", "E  Plus vite"])

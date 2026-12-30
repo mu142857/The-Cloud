@@ -14,6 +14,7 @@ import oscar_office_art as art
 import oscar_office_bench as bench
 import oscar_office_brolly as brolly
 import oscar_office_hog as hog
+import oscar_office_clerk as clerk
 import oscar_office_people as people
 from oscar_office_kit import FLOOR, H, W, Light, over
 
@@ -88,6 +89,26 @@ def room():
     g[g[..., 3] > 0, 3] = np.minimum(120, g[g[..., 3] > 0, 3]); Image.fromarray(g[220:244]).save(OUT / "spill.png", optimize=True); J["spill"] = dict(at=[0, 220]); return J
 
 
+CLERK = (40, 84, 72, 231)       # 招聘的驴一格：身子正中往左、顶、往右、底
+
+
+def clerk_folk():
+    """招聘的人。每一格按他当时站在哪儿打光。"""
+    A = clerk.acts(); cells, rows = [], {}
+    for n, fs in A.items():
+        rows[n] = [len(cells), len(fs)]
+        for f in fs: o = int(round(clerk.SEAT_X + f.get("x", 0))); c = clerk.donkey(**f).color(Light(1.0)); z = np.zeros((CLERK[3] - CLERK[1], CLERK[0] + CLERK[2], 4), np.uint8); a, b = max(0, o - CLERK[0]), min(W, o + CLERK[2]); z[:, a - o + CLERK[0]:b - o + CLERK[0]] = c[CLERK[1]:CLERK[3], a:b]; cells.append(z)
+    k = [clerk.cloak(v) for v in (-4, -2, 0, 2)]; x = int(clerk.SEAT_X + clerk.SPOT + 33); box = (x - 26, 158, x + 26, 230)
+    return dict(clerk=save("clerk", cells, 14) | dict(foot=[CLERK[0], clerk.FEET - CLERK[1]], acts=rows, seat=clerk.SEAT_X, stand=clerk.SPOT, paths={n: [round(f["x"], 1) for f in A[n]] for n in ("walk", "out")}), cloak=save("cloak", [flat([q], Light(1.0), box) for q in k]) | dict(at=[x, 165], off=[26, 7]))
+
+
+def hire():
+    """招聘那一段：公用律师袍被人穿走以后，空着的那截挂钩，六种灯各一张，盖在 back 上。"""
+    a, b, c, d = art.DOOR; wall = art.wall(); wall.m[b:d - 2, a:c] = 0; box = (502, 96, 552, 210); ks = [wall, art.shelf(), art.back_things(False), art.rope(), art.ground()]
+    st = art.stool_hero(); st.l += .3; x0 = 155 - 38; free = Light(1.0); seat = [flat([st], free, (x0, 160, x0 + 64, 230))]      # 人起来了，灯直接照到椅子
+    spot = (256, 178, 296, 192); return clerk_folk() | dict(stool=save("hire_stool", seat) | dict(at=[x0, 160]), form=save("form", [flat([clerk.paper(v)], Light(1.0), spot) for v in (0, 1)]) | dict(at=spot[:2]), hook=save("hook", [flat(ks, L, box) for L in lights()]) | dict(at=box[:2]))
+
+
 def outside_layers():
     o = np.zeros((H, W, 3)) + (9, 12, 13)
     for n in ("sky", "ridge", "far", "midfar", "mid"): s = art.pic(f"art/city/{n}.png"); s = np.concatenate([s, s], 1)[:, 152:]; over(o, s[:270, :W], 0, -14)
@@ -157,7 +178,7 @@ def umbrella():
 
 
 if __name__ == "__main__":
-    want = sys.argv[1:] or ["room", "people", "hog", "bench", "brolly"]; J = json.loads(META.read_text()) if META.exists() else {}
+    want = sys.argv[1:] or ["room", "people", "hog", "bench", "brolly", "hire"]; J = json.loads(META.read_text()) if META.exists() else {}
     for w in want:
-        J.setdefault({"hog": "people"}.get(w, w), {}).update(dict(room=room, people=folk, hog=hedgehog, bench=desk_view, brolly=umbrella)[w]()); print(w)
+        J.setdefault({"hog": "people"}.get(w, w), {}).update(dict(room=room, people=folk, hog=hedgehog, bench=desk_view, brolly=umbrella, hire=hire)[w]()); print(w)
     META.write_text(json.dumps(J, ensure_ascii=False, separators=(",", ":")))

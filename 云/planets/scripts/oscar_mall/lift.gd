@@ -3,6 +3,7 @@ extends Node2D
 ## 每层一道折叠闸，轿厢停稳了才拉开；门头上的指针跟着轿厢走，停下来晃一晃。
 ## 写了 lock 的那座：上头的闸门拉开以前轿厢锁在顶上。那座上面那扇闸归 opens.gd 画，其余的这里画。
 
+const PIX := preload("res://planets/scripts/pixel_draw.gd")
 const PICS := "res://planets/art/oscar/mall/"
 const FAST := 230.0
 const PULL := 420.0
@@ -119,4 +120,4 @@ class Hand extends Node2D:
 
 	func _draw() -> void:
 		var a := PI * lerpf(0.9, 0.1, _shown / 48.0)
-		for p in at: draw_line(p, p + Vector2(cos(a), -sin(a)) * REACH, INK, 2.0)
+		for p in at: PIX.line(self, p, p + Vector2(cos(a), -sin(a)) * REACH, 2, INK)

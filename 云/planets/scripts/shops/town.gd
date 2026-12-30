@@ -6,44 +6,6 @@ const ENDGAME := preload("res://planets/scripts/shops/endgame.gd")
 # 豆子的代号还叫 catch（原来是接陶片），旧档里聊过天的记录用的是这个名字。
 const OWNERS := {"缸婆":"gangpo","满姨":"manyi","蒸姨":"zhengyi","豆子":"catch","驼叔":"bet","焦叔":"kit","折跃商人":"gate"}
 const TITLES := {"gangpo":"缸婆 · 百缸铺","manyi":"满姨 · 拉坯铺","zhengyi":"蒸姨 · 面馆","catch":"豆子 · 残局","bet":"驼叔 · 猜正反","kit":"焦叔 · 窑边杂货","gate":"折跃商人 · 陶瓦镇加盟店"}
-const GREET := {
-	"gangpo":"满姨说她的罐子轻。可不，少了一半的泥！",
-	"manyi":"缸婆家的罐子倒是结实。你背得动吗？",
-	"zhengyi":"坐下吃还是带走？带走可别端着跑。",
-	"catch":"会下棋吗？解开一局，我给一局的钱。",
-	"bet":"花纹算正面。猜中净赚五十，猜错赔五十。",
-	"kit":"窑边捡来的边角料，缝缝补补挺好用。",
-	"gate":"欢迎光临！您是来办卡的吧？"}
-const AGAIN := {
-	"gangpo":"又来啦？门口那排带字的罐子别碰。",
-	"manyi":"今天小点声。对面刚睡着。",
-	"zhengyi":"老样子？我猜的。你们八只手的都爱点八样。",
-	"catch":"嘘。我娘在数罐子，落子轻点。",
-	"bet":"这回你挑陶片。我挑朝上的那面。",
-	"kit":"你摸摸口袋，少了什么？我这儿都有。",
-	"gate":"您总算来了。总部又寄来一张缴费单。"}
-const STORY := [
-	"奥斯卡星际运输责任有限公司，陶瓦镇加盟店。",
-	"本公司不受政府监管。逃犯也尽管放心坐！",
-	"主角　那你怎么还这么穷？",
-	"我这是加盟店，自负盈亏。",
-	"这台奥斯卡穿越机ZPB-r9015，用几次就坏。",
-	"镇上一半人连去趟集市的路费都舍不得。",
-	"总部每月还要收我三千二百元加盟费！",
-	"我问过解约。光解约费就得十二万。",
-	"……所以，您办张终身票吧？"]
-const POSTCARD := [
-	"森林站还没通。先给您留这个价，不收钱。",
-	"主角　万一你们把我送错星球呢？",
-	"主角　有限责任公司，总得赔点吧？",
-	"您念反了。我们是责任有限公司。",
-	"大奥斯卡说，有限的是责任。",
-	"主角　真有人被送错过？",
-	"有个客人给我寄过一张明信片。",
-	"说那地方连条街都没有，问我怎么回来。",
-	"主角　后来呢？",
-	"今年又寄来一张。",
-	"他当上市长了。"]
 const PRICES := [15999,3500,3300,3200]
 const BARGAIN := ["统一售价，谢绝还价。","三千？您能坐到我死！三千五。","三千三！就当我今天没开张。","三千二！因为马上到月底了……"]
 const ERR := {"poor":"钱不够。","empty":"卖完啦。明早再来。","broke":"今天能收的都收了，明天再来吧。","owned":"这件你已经有了。","no_goods":"只收普通陶器，礼物和赃物不收。"}
@@ -97,47 +59,44 @@ var icons := {}
 var pieces: Texture2D
 var font := PIXEL.font()
 
-# Jam 版的说话顺序。话框只管说话，选项另起一列。
-const CHAT := {
-	"gangpo":["主角　满姨说你的罐子太重。","我家老头走的时候，带走了两床被子。","罐子一个都没带。","主角　背不动？","嗯。我特意烧的。"],
-	"manyi":["主角　你俩天天打价格战，不亏吗？","上个月缸婆烧坏一窑，赔了不少。","主角　那你赚了？","我买下来了。","主角　为什么？","……你到底买不买罐子？"],
-	"zhengyi":["主角　门口那碗面怎么没人吃？","给夜里回来的人留的。","主角　要是没人回来呢？","那我就吃夜宵。"],
-	"catch":["主角　这棋子是你磨的？","嗯。我爹说了，下棋比挣钱要紧。","主角　你爹是谁？","你先答应我，不跟他说我在这儿赌钱。"],
-	"bet":["主角　这枚陶片两面一样吗？","当然不一样！","主角　给我看看。","……咱们换一枚。"],
-	"kit":["主角　你这口袋缝得够深吗？","上一个客人回来找我，说钱丢了。","主角　破了？","没。他把胳膊伸到底，摸出去年丢的钥匙。"],
-	"gate":STORY}
-# 记住真正听完的故事。两家都谈过后，才拼得起那一窑裂罐的去向。
-const NEXT := {
-	"gangpo":["主角　你这排罐底怎么都刻了个满字？","哎呀。","主角　拿错货了？","没拿错。她头一天来学徒，一个字刻了一下午。","这排不卖。你把手松开。"],
-	"manyi":["主角　缸婆也教过你拉坯？","嗯。她手把手教的。","主角　那你怎么老跟她抢生意？","我搬到街尾那年，她天天推车给我送泥。","后来我搬到对门，她膝盖就不疼了。"],
-	"zhengyi":["主角　门口那位吃完怎么不付钱？","他把明早的菜送到了。","主角　我也能拿菜换吗？","行啊，你把菜卖给我，再拿钱买面。","不然我怎么知道自己今天挣了多少？"],
-	"catch":["主角　这些棋子原来是什么？","一只罐子。摔成了九十六片。","主角　你数过？","我娘数的。她说只找回来九十五片。","主角　最后一片呢？","你手里捏着呢。"],
-	"bet":["主角　上次你拿的那枚陶片呢？","让蒸姨拿去垫桌脚了。","主角　她怎么知道你耍赖？","她没发现。","那张桌子只要垫上它，汤就往我这边洒。"],
-	"kit":["主角　这口袋里面怎么还有一只口袋？","放你不想让人摸走的东西。","主角　那外面这只呢？","留张纸条。","主角　写什么？","窑边杂货，补袋八折。"],
-	"gate":["主角　你自己办了终身票吗？","办了。员工福利。","主角　哪条线？","柜台到总部。","主角　那你怎么还没去解约？","接收站就在总部。回来得自己想办法。"]
-}
-const CRACKS := {
-	"gangpo":["主角　满姨说，她买了你那一窑裂罐。","她要拿去砸碎铺路。我没同意。","主角　后来呢？","下雨那天，我从家走到她铺子，脚底下一点泥也没有。","……她给我留了两块，垫门槛。"],
-	"manyi":["主角　缸婆还留着你刻字的罐子。","她是不是说我一个满字刻了一下午？","主角　嗯。","我早就刻完了。","她把手搁在我手上。我一说刻完，她就得走了。"]
-}
+# 12-30 初见、闲聊和师徒往事分别记。只有亲耳听完对方的开场，才能把原话带过去。
 var story_key := ""
+
+func greeting() -> Array:
+	var b := ledger.book()
+	if pid in GUARDED and main.eco.guarding(pid): return [GUARDED[pid]]
+	if pid=="gate" and rank_at_gate()>0:
+		return TALK.lines("quote_gate",main.lang,{"price":PRICES[rank_at_gate()]})
+	var first := not b.has("met_"+pid) and not b.has("heard_"+pid)
+	var key := "again_"+pid
+	if first:
+		story_key = "met_"+pid
+		key = "meet_"+pid
+		if pid in LEDGER.OTHER and b.has("met_"+str(LEDGER.OTHER[pid])):
+			key = "reply_"+pid
+	var speech := TALK.lines(key,main.lang,{})
+	if pid in LEDGER.OTHER and ledger.price(pid,"jar")<LEDGER.GOODS[pid].jar and int(main.eco.has(pid).stock.get("jar",0))>0:
+		var price := TALK.lines("price_"+pid,main.lang,{"price":ledger.price(pid,"jar")})
+		if not first: return price
+		speech.append_array(price)
+	return speech
 
 func chat() -> void:
 	var b := ledger.book()
 	var heard := "heard_"+pid
+	var second := "second_"+pid
+	var cracks := "cracks_"+pid
 	story_key = heard
-	var script: Array = CHAT[pid]
 	if b.has(heard):
-		story_key = "second_"+pid
-		script = NEXT[pid]
-		if b.has(story_key):
-			if pid in CRACKS and b.has("heard_manyi") and b.has("second_gangpo") and not b.has("cracks_"+pid):
-				story_key = "cracks_"+pid
-				script = CRACKS[pid]
+		story_key = second
+		if b.has(second):
+			if pid in LEDGER.OTHER and b.has("heard_manyi") and b.has("second_gangpo") and not b.has(cracks):
+				story_key = cracks
 			else:
 				story_key = "replay_"+pid
-				script = NEXT[pid] if b.get(story_key,false) else CHAT[pid]
-	say(script)
+	var key := story_key
+	if key.begins_with("replay_"): key = second if b.get(story_key,false) else heard
+	say(TALK.lines(key,main.lang,{}))
 
 const SERVICE := {"gate":"问票价","catch":"下残局","bet":"猜正反","zhengyi":"点面"}
 var mode := ""
@@ -151,9 +110,8 @@ var handoff := Callable()
 # 老的 E 递罐和端面仍播原动作，先由店主说出交易条件。
 func offer_handoff(person: Node2D, question: String, deliver: Callable) -> void:
 	if not is_instance_valid(person): return
-	if not open(person): return
+	if not open(person,question): return
 	handoff = deliver
-	say([question])
 
 
 const GUARDED := {
@@ -397,7 +355,7 @@ func _process(dt: float) -> void:
 	elif game: game.tick(dt)
 	queue_redraw()
 
-func open(n: Node2D) -> bool:
+func open(n: Node2D, question := "") -> bool:
 	if n==null or pid!="" or get_tree().paused or main.busy or main.player.frozen: return false
 	# 和摊位交互一样只收走角色输入，物理、居民、镜头和待机动画都继续。
 	main.busy = true
@@ -421,16 +379,12 @@ func open(n: Node2D) -> bool:
 	page = -1
 	confirm = false
 	selling = false
-	note = GREET[pid]
-	if ledger.book().has("heard_"+pid): note = AGAIN[pid]
-	if pid in LEDGER.OTHER and ledger.price(pid,"jar")<LEDGER.GOODS[pid].jar:
-		note = "又去她那儿了？罐子我卖二百七。把她的价签撕了再进来。"
-	if pid in GUARDED and main.eco.guarding(pid): note = GUARDED[pid]
-	if pid=="gate" and rank_at_gate()>0: note = "上次给您报的 %d 元，别跟总部说。" % PRICES[rank_at_gate()]
 	choice = 0
 	main.hint.hide()
 	main.prompt.hide()
-	say([note])
+	# E 直接交货不算见过店主的开场，也不能把交易确认当成听完故事。
+	story_key = ""
+	say([question] if question!="" else greeting())
 	note = ""
 	queue_redraw()
 	return true
@@ -640,7 +594,7 @@ func _choose(id: String) -> void:
 		main.eco.changed.emit()
 		note = BARGAIN[rank]
 	elif id in ["return","life"]:
-		say(POSTCARD,"shop")
+		say(TALK.lines("postcard",main.lang,{}),"shop")
 
 ## 从棋盘回到选局。刚解开的话光标停在下一局，六局都领完由豆子说一句。
 func leave_board() -> void:
@@ -908,7 +862,15 @@ func _speech() -> void:
 	var rows: Array[String] = [""]
 	for ch in words:
 		if font.get_string_size(rows[-1]+ch,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>238:
-			rows.append("")
+			# 英法按词换行；保留行尾空格，逐字显示的计数才和原句一致。
+			var split := rows[-1].rfind(" ")+1 if main.lang!=0 else 0
+			if ch in "，。？！、”.,?!": split = rows[-1].length()-1
+			if split>0:
+				var tail_word := rows[-1].substr(split)
+				rows[-1] = rows[-1].left(split)
+				rows.append(tail_word)
+			else:
+				rows.append("")
 		rows[-1] += ch
 	var width := 120
 	for text in rows:
@@ -921,8 +883,9 @@ func _speech() -> void:
 	draw_rect(Rect2(x+1,y+1,width-2,h-2),Color(lining,0.96))
 	var tail := clampi(int(pos.x),x+10,x+width-10)
 	for j in 5: draw_rect(Rect2(tail-5+j,y+h+j,10-2*j,1),lining)
-	var speaker: String = "主角" if mine else npc.spec.name
-	if handoff.is_valid(): speaker = main.eco.who(pid).get("name",{}).get(["zh","en","fr"][main.lang],speaker)
+	var speaker: String = ["主角","You","Toi"][main.lang] if mine else npc.spec.name
+	if not mine and main.lang!=0:
+		speaker = TALK.SPEAKERS[pid][main.lang-1]
 	label(speaker,x+10,y+18,LIGHT if mine else trim,width-20)
 	var left := floori(letters)
 	for i in rows.size():

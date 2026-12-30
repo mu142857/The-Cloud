@@ -11,17 +11,17 @@
  },
  "water_seller": {
   "chat": [["卖水前我卖过伞。", "I used to sell umbrellas.", "Avant, je vendais des parapluies."], ["后来下了一场雨。全镇就我没伞。", "Then it rained. I was the only one without one.", "Puis il a plu. Tout le monde en avait un sauf moi."], ["所以最后一口水，我留给自己。", "So I keep the last sip.", "Alors, la dernière gorgée est pour moi."]],
-  "hello": ["卖水。过桥用的把手也能拿罐子换。", "Water for sale. A jar gets you the tap handle.", "De l’eau à vendre. Une jarre pour la poignée."],
-  "handle_only": ["水卖光了。拿罐子换把手吗？", "Out of water. A jar for the handle?", "Plus d’eau. Une jarre contre la poignée ?"],
+  "hello": ["喝水？过桥？水按壶卖，水嘴把手拿罐子换。", "Thirsty? Crossing? Water by the flask. A jar for the tap handle.", "Soif ? Tu traverses ? Je vends l’eau à la gourde. Une jarre pour la poignée du robinet."],
+  "handle_only": ["水卖光了。想过桥？拿罐子换水嘴把手吧。", "Out of water. Crossing? A jar for the tap handle.", "Plus d’eau. Tu traverses ? Une jarre pour la poignée du robinet."],
   "water_only": ["水刚打的，还凉着呢。", "Just drawn. Still cold.", "L’eau est encore fraîche."],
-  "sold": ["上头那个嘴子，你去拧？", "The tap up there. You'll turn it?", "Le robinet là-haut, tu vas le tourner ?"],
-  "swapped": ["罐子归我。上头那个嘴子，你去拧？", "I’ll keep the jar. You’ll turn the tap up there?", "Je garde la jarre. Tu ouvres le robinet là-haut ?"],
+  "sold": ["拿好把手。屋顶上那只水嘴，等你拧呢。", "Keep that handle safe. The tap’s up on the roof.", "Garde bien la poignée. Le robinet est sur le toit."],
+  "swapped": ["罐子留下盛水。把手给你，配屋顶上那只水嘴。", "I’ll store water in the jar. Your handle fits the tap on the roof.", "La jarre me servira pour l’eau. Ta poignée va sur le robinet du toit."],
   "empty": ["今天的水卖完了。", "Sold out for today.", "Plus d’eau pour aujourd’hui."],
   "drink": ["凉的。", "It's cold.", "Elle est fraîche."],
   "free": ["水不收过桥税了。喝吗？", "No more bridge tax on water. Thirsty?", "Plus de taxe sur l'eau. Tu as soif ?"]
  },
  "jar_seller": {
-  "chat": [["你能帮我看一会儿摊吗？", "Mind my stall for a bit?", "Tu peux tenir mon étal un instant ?"], ["别答应得这么快。上一个人也这么说。", "Not so fast. The last fellow said yes too.", "Pas si vite. Le dernier a dit oui aussi."], ["我就是上一个人。", "I'm the last fellow.", "Le dernier, c'était moi."]],
+  "chat": [["替我看会儿摊？就一小会儿。", "Mind my stall? Just for a minute.", "Tu me gardes l’étal ? Juste une minute."], ["八年前，卖罐子的也这么问我。", "Eight years ago, the jar seller asked me that.", "Il y a huit ans, le marchand de jarres m’a demandé ça."], ["我还在等他回来呢。", "I’m still waiting for him to come back.", "J’attends toujours son retour."]],
   "empty_well": ["卖完了。那口井老在吼，我哪睡得着。", "Sold out. That well keeps roaring. Who could sleep?", "Tout est vendu. Ce puits rugit sans arrêt. Qui dormirait ?"], "robbed": ["一、二、四、五。对。", "One, two, four, five. All here.", "Un, deux, quatre, cinq. Le compte y est."],
   "hello_wise": ["罐子。这回我真没睡。", "Jars. I really wasn't asleep this time.", "Des jarres. Cette fois, je ne dormais vraiment pas."],
   "robbed_well": ["那口井老在吼，我哪睡得着。", "That well keeps roaring. Who could sleep?", "Ce puits rugit sans arrêt. Qui dormirait ?"],
@@ -29,7 +29,7 @@
   "robbed_all": ["今天卖得真快。", "Sold fast today.", "Tout est parti vite, aujourd'hui."],
   "caught": ["我刚梦见有人拉我的手。", "I just dreamed someone held my hand.", "Je viens de rêver qu'on me tenait la main."],
   "robbed_more": ["我数到哪了？", "Where was I counting?", "J'en étais où, moi ?"],
-  "hello": ["罐子。我刚才没睡。", "Jars. I wasn't asleep.", "Des jarres. Je ne dormais pas."],
+  "hello": ["哎，别敲罐子……我醒着呢。挑一只？", "Hey, no tapping the jars… I’m awake. Want one?", "Hé, ne tape pas sur les jarres… Je suis réveillé. Tu en veux une ?"],
   "sold": ["拿稳。摔了再来买。", "Hold it tight. Drop it, buy another.", "Tiens-la bien. Cassée, on en rachète une."],
   "spare": ["这只裂了。拿走，别吵醒它。", "This one's cracked. Take it. Don't wake it.", "Celle-ci est fendue. Prends-la, sans la réveiller."],
   "poor": ["要不买半个？", "Half a jar, maybe?", "Une demi-jarre, peut-être ?"]
@@ -43,22 +43,22 @@
   "robbed_all": ["布没了，我叠什么？", "No cloth left. What do I fold?", "Plus de tissu. Je plie quoi, moi ?"],
   "caught": ["我摸到一只手，不是我的。", "I felt a hand. It wasn't mine.", "J'ai touché une main. Pas la mienne."],
   "robbed_more": ["八只手，我都看着呢。", "Eight hands. I'm watching them all.", "Huit mains. Je les surveille toutes."],
-  "hello": ["你几只手？哦，八只。", "How many arms? Oh. Eight.", "Combien de bras ? Ah. Huit."],
+  "hello": ["扯布做衣裳？我量量袖子。一、二……八只？", "Cloth for a coat? Let me count the sleeves. One, two… eight?", "Du tissu pour un manteau ? Voyons les manches. Une, deux… huit ?"],
   "sold": ["做袖子肯定不够。", "It won't be enough for sleeves.", "Pour les manches, ça ne suffira pas."],
   "spare": ["这截做什么都不够。", "This scrap's too short for anything.", "Ce bout est trop court pour quoi que ce soit."],
   "poor": ["摸摸不要钱。", "Touching is free.", "Toucher, c'est gratuit."]
  },
  "greens_seller": {
   "chat": [["这边的菜都听得懂人话。", "My greens understand every word.", "Mes légumes comprennent tout."], ["我每天都跟它们说，明天就放你们回家。", "Every day I promise to send them home tomorrow.", "Chaque jour, je promets de les ramener demain."], ["你别提价钱。上回听见，蔫了一筐。", "Don't mention prices. A whole basket wilted.", "Pas un mot sur le prix. Tout un panier a fané."]],
-  "empty_ear": ["卖完了。沟里的菜下不来。", "Sold out. The greens can't get down from the gully.", "Tout est vendu. Les légumes du ravin ne descendent plus."], "robbed_alone": ["……鹅呢？", "...Where's the goose?", "... Où est l'oie ?"], "robbed": ["又是你！", "You again!", "Encore toi !"],
+  "empty_ear": ["没菜了。凉沟那只大耳朵还堵着运菜的路。", "Sold out. Big Ears still blocks our road through the gully.", "Plus de légumes. Grandes Oreilles bloque toujours la route du ravin."], "robbed_alone": ["……鹅呢？", "...Where's the goose?", "... Où est l'oie ?"], "robbed": ["又是你！", "You again!", "Encore toi !"],
   "robbed_money": ["鹅又不花钱。", "Geese don't use money.", "Une oie, ça ne se sert pas d'argent."],
   "robbed_all": ["谁吃得下这么多？", "Who could eat that much?", "Qui peut manger autant ?"],
   "caught": ["手拿开，菜洗过了。", "Hands off. Those are washed.", "Bas les pattes. C'est déjà lavé."],
   "robbed_more": ["下回我坐在菜上。", "Next time I'll sit on them.", "La prochaine fois, je m'assois dessus."],
-  "hello": ["新鲜的。", "Fresh.", "C'est frais."],
+  "hello": ["小声点，刚摘的菜还在睡。", "Softly. Just picked these greens. Still asleep.", "Tout doux. Mes légumes dorment encore, je viens de les cueillir."],
   "sold": ["快吃，它在晒太阳。", "Eat it soon. The sun is.", "Mange vite, avant le soleil."],
   "spare": ["黄的，不算卖。", "Yellow ones don't count as selling.", "Les jaunes, ce n'est pas vendre."],
-  "hello_ear": ["沟里有只耳朵，菜下不来。响个没完，它才肯挪。", "An ear in the gully blocks my greens. Only endless noise moves it.", "Une oreille bloque le ravin. Seul un bruit sans fin la fait bouger."],
+  "hello_ear": ["瞧这几棵蔫的。大耳朵堵着凉沟，新菜运不来。得闹出点动静才肯挪。", "See them wilt? Big Ears blocks the gully. No fresh greens till a racket drives it off.", "Tout flétrit. Grandes Oreilles bloque le ravin. Il faut du boucan pour le faire partir."],
   "poor": ["不够。差一点也不行。", "Not enough. Close doesn't count.", "Pas assez. Presque, ça ne compte pas."]
  }
 }

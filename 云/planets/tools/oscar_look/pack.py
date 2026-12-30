@@ -54,7 +54,7 @@ def life(i):
     fr = [[n, x, dx, y, int(FR.spot(n, x, dx, y, up, i["前_" + n].height)[1])] for n, x, dx, y, up in FR.PLACE]
     b = i["塔"].getpixel((gold.TX + gold.ROOM[0], gold.ROOM[1] + 20))[:3]
     return {"far": {n: list(SK.SPEED[n]) for n in ("天", "远", "中", "后")},
-            "tower": {"at": [gold.TX, gold.TY], "mid": L.MID, "far": list(stage.TOWER_DIM), "room": {"at": [gold.TX + gold.ROOM[0] - gold.ROOM[2] // 2, gold.ROOM[1] - gold.TY], "size": [gold.ROOM[2], gold.ROOM[3]], "bar": "#%02x%02x%02x" % b}},
+            "tower": {"at": [gold.TX, gold.TY], "mid": L.MID, "rate": D.RATE["塔"], "far": list(stage.TOWER_DIM), "room": {"at": [gold.TX + gold.ROOM[0] - gold.ROOM[2] // 2, gold.ROOM[1] - gold.TY], "size": [gold.ROOM[2], gold.ROOM[3]], "bar": "#%02x%02x%02x" % b}},
             "water": {"at": [jets.X0, jets.Y0], "cells": [3, 4], "fps": 12},
             "people": {"cell": i["人格"], "cols": COLS, "idle": IDLE, "walk_cell": i["走格"], "walk": WALK, "lamps": [list(q) for q in lamps(i)], "movers": i["来回"], "stand": i["站"], "bridge": [list(q) for q in L.BRIDGE]},
             "front": {"speed": FR.SP, "kinds": {n: {"size": list(i["前_" + n].size), "hang": n in FR.HANG, "sway": n in FR.SWAY, "rows": solid(i["前_" + n])} for n in FR.PIECES}, "place": fr},

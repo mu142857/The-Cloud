@@ -6,17 +6,10 @@ from . import skyline as SK, gold, ground as GR, rails, fore as FR, jets, folk, 
 from .kit import M
 from .fx import FX
 from . import stir as ST
-from . import west as WE, east as EA
+from . import west as WE, east as EA, depth as D
 from oscar_mall import layout as L
 from oscar_mall.comp import tower_k, ROOT, STEPS
 TOWER_DIM = (.86, .78, .80)
-def tower_x(d):
-    """d = 中线 - 镜头正中。近处和街一起走（喷泉和楼对得齐），离远了越走越慢，停在画面边上当灯塔"""
-    a = abs(d); return round(math.copysign(a if a < 150 else 150 + 62 * math.tanh((a - 150) / 62) + (a - 150) * .015, d))
-def tower_sink(d, cy):
-    """走近以前整栋沉着，冠顶一直停在画面上沿，台阶越走越高、露出来的就越多；上了高台再一节一节升上去，露出底座"""
-    s = lambda u: (lambda u: u * u * (3 - 2 * u))(min(1, max(0, u))); return round(max(0, cy - 294) * max(s((abs(d) - 70) / 310), s((cy - 830) / 110)))
-def far_y(cy): return 987 + (cy - 987) * .22 if cy > 987 else 987 - (987 - cy) * .4 if cy > 787 else cy + 120          # 下到街底下，远处的城和天几乎不动：楼缝里总看得见楼顶上那片光
 UP = 19                                                                # 站在高台上镜头往上让一点，喷泉和金楼才装得下；走台阶时慢慢让出来
 def lift_of(x, y): return UP * min(1, max(0, min((1190 - y) / 150, (y - 880) / 110))) if 1800 < x < 3000 else 0
 def dusk(c, d=1.2):
@@ -72,11 +65,11 @@ class Scene:
             x, y = round(x), round(y)
             if x >= 480 or y >= 270 or x + im.width <= 0 or y + im.height <= 0: return
             w.alpha_composite(im.crop((max(0, -x), max(0, -y), min(im.width, 480 - x), min(im.height, 270 - y))), (max(0, x), max(0, y)))
-        for n in ("天", "远", "中"): sx, sy = SK.SPEED[n]; put(s.i[n], -round(cx * sx), -round(far_y(cy) * sy))
+        for n in ("天", "远", "中"): sx, sy = SK.SPEED[n]; put(s.i[n], -round(cx * sx), -round(cy * sy))
         d = L.MID - (cx + 240); k = round(tower_k(d) * 6)
         if ("塔", k) not in s.cache: a = np.array(s.i["塔"]).astype(float); a[..., :3] *= [1 - (1 - v) * k / 6 for v in TOWER_DIM]; s.cache[("塔", k)] = Image.fromarray(a.astype(np.uint8))
-        put(s.cache[("塔", k)], 240 + tower_x(d) - gold.TX, gold.TY - cy + tower_sink(d, cy))
-        sx, sy = SK.SPEED["后"]; put(s.i["后"], -round(cx * sx), -round(far_y(cy) * sy)); put(s.i["main"], -cx, -cy)
+        put(s.cache[("塔", k)], *D.tower(cx, cy, gold.TX, gold.TY))
+        sx, sy = SK.SPEED["后"]; put(s.i["后"], -round(cx * sx), -round(cy * sy)); put(s.i["main"], -cx, -cy)
         f = int(t * 12) % 12; w, h = jets.W, jets.H; put(s.i["水"].crop((f % 3 * w, f // 3 * h, f % 3 * w + w, f // 3 * h + h)), jets.X0 - cx, jets.Y0 - cy)
         if people: o = ST.paint(o, s.i["动"], s.i["fx"], cx, cy, t); [put(s.person(k, 0, fc, lit, wm), x - cx - 48, y - cy - 98) for k, x, y, fc, lit, wm in STAND]
         dr = ImageDraw.Draw(o)
@@ -95,7 +88,7 @@ class Scene:
         if front and hero:
             for n, x, dx, y, up in FR.PLACE:
                 if abs(hero[1] - y) > 20: continue
-                im = s.i["前_" + n]; ax, ay = FR.spot(n, x, dx, y, up, im.height); put(im, 240 + dx - (cx + 240 - x) * FR.SP - im.width / 2, ay - cy)
+                im = s.i["前_" + n]; ay = FR.spot(n, x, dx, y, up, im.height)[1]; put(im, *D.front(cx, cy, x, dx, ay, y, im.width))
         return o
     def gate(s):
         if "gate" not in s.cache: s.cache["gate"] = lifts.gate().image().crop((0, 0, lifts.GATEW, lifts.GATEH))

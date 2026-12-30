@@ -34,10 +34,10 @@ const BENCH := {
 }
 
 const STEPS := [
-	["say", "client", ["The umbrella was free. They pushed it on me.", "伞是免费的，他们硬塞给我的。", "Le parapluie était gratuit. Ils me l'ont fourré dans les mains."]],
-	["say", "client", ["It's been up nine days. I owe two thousand six hundred.", "才撑了九天，我欠了两千六。", "Neuf jours ouvert. Je dois déjà deux mille six cents."]],
-	["say", "self", ["Owe for what? It's free.", "免费的，欠什么？", "Vous devez quoi ? C'est gratuit."], [10, 4]],
-	["say", "client", ["That's what I came to ask you.", "我就是来问你这个的。", "C'est ce que je viens vous demander."]],
+	["say", "client", ["They were handing out free umbrellas on the corner nine days ago. I took one.", "九天前，街口免费发伞。我领了一把。", "Il y a neuf jours, on distribuait des parapluies gratuits au coin de la rue. J'en ai pris un."]],
+	["say", "client", ["Hear that meter on the shaft? Each ding costs me 12. I'm up to almost 2,600.", "听，伞杆上这块表一叮，我就多欠12块。快两千六了。", "Le compteur sur le manche, vous l'entendez ? Chaque ding me coûte 12. J'en suis à presque 2 600."]],
+	["say", "self", ["Did you ask what they're charging you for?", "你没问问他们收的什么钱？", "Vous leur avez demandé ce qu'ils vous facturaient ?"], [10, 4]],
+	["say", "client", ["I did. He pointed up. I thought he meant the sky. Look under here.", "问了。他往上一指，我还以为他指的是天。您看这伞里头。", "Si. Il a pointé le doigt en l'air. J'ai cru qu'il me montrait le ciel. Regardez sous la toile."]],
 	["act", "offer"],
 	["bench"],
 	["hush", 1.6],

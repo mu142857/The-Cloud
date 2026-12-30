@@ -38,12 +38,15 @@ func visit(person: String) -> bool:
 		press(KEY_SPACE)
 		check(shop.mode=="speech" and shop.letters>=shop.words.length(),"reveal "+person)
 		press(KEY_SPACE)
+		for i in range(1,shop.lines.size()):
+			press(KEY_SPACE)
+			press(KEY_SPACE)
 		check(shop.mode=="choice" and shop.choice==0,"choice "+person)
 		var first: Rect2 = shop.action_rect(0)
 		var second: Rect2 = shop.action_rect(1)
 		check(first.position.x==second.position.x and first.end.y<=second.position.y,"vertical choices "+person)
 		press(KEY_SPACE)
-		check(shop.page==0 and (shop.lines==shop.CHAT[shop.pid] or shop.lines==shop.NEXT[shop.pid] or shop.lines==shop.CRACKS.get(shop.pid,[])),"chat "+person)
+		check(shop.page==0 and shop.mode=="speech" and not shop.lines.is_empty() and shop.story_key.ends_with("_"+shop.pid),"chat "+person)
 		for i in shop.lines.size()*2: press(KEY_SPACE)
 		check(shop.mode=="choice" and shop.ledger.book().has("heard_"+shop.pid),"back from chat "+person)
 		press(KEY_DOWN)
@@ -235,6 +238,77 @@ func check_endgame(l: RefCounted) -> void:
 	check(l.money()==start+total and l.cleared()==6,"no second payment")
 	shop.close()
 
+func finish_lines() -> void:
+	for i in shop.lines.size():
+		shop.letters = shop.words.length()
+		shop.handle_conversation(KEY_SPACE,true,false)
+
+func check_stall_chat(locale: int) -> void:
+	# 一次搭话内能接下句；旧存档曾听到一半，重新进摊也从第一句讲。
+	var law: Node = shop.main.people.law
+	for owner in ["jar_seller","water_seller","cloth_seller","greens_seller"]:
+		law.eco.has(owner).chat = 2
+		for visit_index in 2:
+			var talk := preload("res://planets/scripts/stall_talk.gd").new()
+			talk.law = law
+			talk.stall = {"owner":owner}
+			talk._menu = ["chat"]
+			var rows: Array = talk.book()[owner].chat
+			for i in 2:
+				talk.choose(0)
+				check(talk._line==rows[i][locale],"stall %s visit %d line %d" % [owner,visit_index,i])
+			talk.free()
+
+# 初见没有规定顺序。跳过、只看价格、听完故事三种行为不能互相代替。
+func check_intros() -> void:
+	var lang: int = shop.main.lang
+	var eco: RefCounted = shop.main.eco
+	for locale in 3:
+		shop.main.lang = locale
+		check_stall_chat(locale)
+		for first in ["gangpo","manyi"]:
+			eco.new_game("canyon",{"coin":2})
+			var b: Dictionary = shop.ledger.book()
+			var other: String = shop.ledger.OTHER[first]
+			shop.pid = first
+			shop.say(shop.greeting())
+			check(shop.lines==shop.TALK.lines("meet_"+first,locale,{}),"newcomer "+first)
+			shop.handle_conversation(KEY_ESCAPE,false,true)
+			check(not b.has("met_"+first),"skip isn't testimony")
+			shop.pid = other
+			shop.say(shop.greeting())
+			check(shop.lines==shop.TALK.lines("meet_"+other,locale,{}),"no invented quote "+other)
+			finish_lines()
+			check(b.has("met_"+other) and not b.has("heard_"+other),"greeting isn't chat")
+			check(shop.greeting().size()==1,"short repeat")
+			check(shop.ledger.trade(other,"jar",false).ok,"buy before chat")
+			shop.pid = first
+			shop.say(shop.greeting())
+			check(shop.lines[0]==shop.TALK.lines("reply_"+first,locale,{})[0] and shop.lines[-1].contains("270"),"quote and real price "+first)
+			finish_lines()
+			shop.chat()
+			finish_lines()
+			shop.chat()
+			finish_lines()
+			shop.chat()
+			check(shop.story_key=="replay_"+first and shop.orders.topic("manyi")=="","no premature reveal")
+			shop.handle_conversation(KEY_ESCAPE,false,true)
+			shop.pid = other
+			shop.chat()
+			finish_lines()
+			check(shop.orders.topic("manyi")=="errand","both know each other")
+			shop.chat()
+			finish_lines()
+			for who in [first,other]:
+				shop.pid = who
+				shop.chat()
+				check(shop.story_key=="cracks_"+who,"joined stories "+who)
+				finish_lines()
+	shop.main.lang = lang
+	shop.pid = ""
+	shop.mode = ""
+	eco.new_game("canyon")
+
 func run(panel: Node) -> void:
 	shop = panel
 	var m: Node = shop.main
@@ -246,6 +320,7 @@ func run(panel: Node) -> void:
 	var l: RefCounted = shop.ledger
 	for i in 15: await get_tree().physics_frame
 	check(l.money()==0 and e.capacity()==16,"fresh")
+	check_intros()
 	var legacy: Dictionary = e.to_save()
 	var granny: Dictionary = legacy.places.canyon.people.gangpo
 	granny.erase("shelf_added")
@@ -282,7 +357,7 @@ func run(panel: Node) -> void:
 		press(KEY_ESCAPE)
 		check(shop.mode=="choice","leave trade")
 		press(KEY_SPACE)
-		check(shop.lines==shop.NEXT.gangpo,"new story on second chat")
+		check(shop.lines==shop.TALK.lines("second_gangpo",m.lang,{}),"new story on second chat")
 		press(KEY_ESCAPE)
 		check(not l.book().has("second_gangpo"),"cancelled story not marked heard")
 		press(KEY_ESCAPE)
@@ -304,15 +379,15 @@ func run(panel: Node) -> void:
 		check(shop.menu()[1][2]==3200 and l.money()==before_quote,"bargain")
 		press(KEY_UP)
 		press(KEY_SPACE)
-		check(shop.page==0 and shop.lines==shop.POSTCARD,"wrong stop")
-		for i in shop.POSTCARD.size()*2: press(KEY_SPACE)
+		check(shop.page==0 and shop.lines==shop.TALK.lines("postcard",m.lang,{}),"wrong stop")
+		for i in shop.lines.size()*2: press(KEY_SPACE)
 		check(shop.page==-1 and l.money()==before_quote and shop.rank_at_gate()==3,"quote only")
 		press(KEY_UP)
 		press(KEY_SPACE)
 		press(KEY_ESCAPE)
 		check(shop.pid=="gate" and shop.page==-1 and l.money()==before_quote,"leave ticket story")
 		var too_wide := []
-		for line in shop.STORY+shop.POSTCARD+shop.BARGAIN+shop.GREET.values():
+		for line in shop.TALK.lines("postcard",0,{})+shop.BARGAIN:
 			if shop.font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>361: too_wide.append(line)
 		check(too_wide.is_empty(),"text width "+str(too_wide))
 		press(KEY_ESCAPE)

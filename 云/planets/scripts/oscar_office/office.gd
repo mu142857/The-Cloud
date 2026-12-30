@@ -23,6 +23,7 @@ const FLOOR_Y := 228.0
 const SEAT_Y := 208.0                # 坐下时脚底该在的高度：手刚好搭在桌面上
 const DOOR_X := 592.0
 const LAMP_X := 238.0
+const CORD := Vector2(248, 181)       # 灯绳的绳头。坐着时一条触手翻过桌沿来捏，站着时用手
 const STOOL_X := 155.0
 const PUSH_ALL := 216.0              # 椅子一共要推多远，停在客户旁边
 const PUSH_ONE := 27.0
@@ -39,7 +40,7 @@ const THINGS := [
 	["shelf", 70.0, Rect2(12, 34, 116, 190), ["Files", "卷宗", "Dossiers"], ["This whole row: \"Former Trainee v. the Firm\".", "这一排全是「前任见习律师诉本所」。", "Toute la rangée : « Ancien stagiaire c/ le cabinet »."]],
 	["drawer", 184.0, Rect2(172, 200, 42, 26), ["Drawer", "抽屉", "Tiroir"], ["A stack of badges. One day each.", "一沓工牌，每张都只写了一天。", "Une pile de badges. Un jour chacun."]],
 	["phone", 204.0, Rect2(183, 172, 31, 19), ["Phone", "电话", "Téléphone"], ["\"There are 41 lawyers ahead of you.\"", "「您前面还有 41 位律师。」", "« Il y a 41 avocats avant vous. »"]],
-	["lamp", 238.0, Rect2(221, 146, 36, 44), ["Lamp", "台灯", "Lampe"], []],
+	["lamp", 220.0, Rect2(221, 146, 36, 44), ["Lamp", "台灯", "Lampe"], []],
 	["sheets", 276.0, Rect2(), ["Papers", "晾着的纸", "Papiers"], []],
 	["blinds", 346.0, Rect2(346, 54, 130, 36), ["Blinds", "百叶", "Stores"], []],
 	["cactus", 382.0, Rect2(371, 146, 18, 25), ["Cactus", "仙人掌", "Cactus"], ["The only thing here the firm didn't issue.", "屋里只有它不是公司发的。", "La seule chose que le cabinet n'a pas fournie."]],
@@ -99,7 +100,8 @@ var lit := false
 var sway := 0.0                       # 台灯歪了几度
 var sway_v := 0.0
 var pull := 0.0                       # 灯绳还拽着多久
-var reach := 0.0                      # 手还伸向灯绳多久
+var reach := 0.0                      # 站着的时候，手还举在灯绳边上多久
+var cord_in := 0.0                    # 还差多久够到绳头，够到了才拽
 var swing := 0.0                      # 坏灯管摆到几弧度
 var swing_v := 0.0
 var flick := 0.0
@@ -392,6 +394,11 @@ func _things_move(delta: float) -> void:
 	sway += sway_v * delta
 	pull = maxf(0.0, pull - delta)
 	reach = maxf(0.0, reach - delta)
+	if cord_in > 0.0:
+		cord_in -= delta
+		if cord_in <= 0.0:
+			_tug()
+	hero.grip = CORD if seated and dx == 0.0 and (cord_in > 0.0 or pull > 0.0) else Vector2.INF
 	swing_v += (-swing * 30.0 - swing_v * 0.9 + sin(clock * 0.7) * 0.02) * delta
 	swing = clampf(swing + swing_v * delta, -0.12, 0.12)
 	for i in turns.size():
@@ -514,6 +521,7 @@ func _body(delta: float) -> void:
 	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
 	var left := Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 	hero.dir = int(right) - int(left)
+	hero.pose = Vector2i(29, 11 if pull > 0.0 else 10) if reach > 0.0 and hero.dir == 0 else Vector2i(-1, -1)
 	hero.fast = Input.is_key_pressed(KEY_SHIFT)
 	if hero.dir != 0:
 		errand = ""
@@ -539,8 +547,6 @@ func _body(delta: float) -> void:
 func _sitting() -> Vector2i:
 	if pose.x >= 0:
 		return pose
-	if reach > 0.0:
-		return Vector2i(29, 11 if reach > 0.12 else 10)
 	var i := int(clock / 0.1)
 	if dx > 0.0:
 		return Vector2i(13, [0, 0, 1, 1][(i / 4) % 4])
@@ -659,10 +665,17 @@ func _lamp() -> void:
 
 ## 灯绳：拽下去，弹回来，灯头跟着晃两下。
 func _switch() -> void:
-	if pull > 0.0:
+	if pull > 0.0 or cord_in > 0.0:
 		return
+	cord_in = 0.16
+	if not seated:
+		reach = 0.5
+		hero.facing = 1
+
+
+## 够到了，拽。
+func _tug() -> void:
 	pull = 0.16
-	reach = 0.38
 	lit = not lit
 	sway_v += 26.0
 	sfx("cord", -6, 1.0 if lit else 0.9)
@@ -686,7 +699,7 @@ func _tell(delta: float) -> void:
 	elif phase == "free":
 		if seated:
 			if not lit and dx == 0.0:
-				words = I18n.row_text(["E  Light", "E  开灯", "E  Allumer"])
+				words = I18n.row_text(["E  Turn on the lamp to call a client", "E  开灯接待客户", "E  Allumer pour faire entrer le client"]) if _more() else I18n.row_text(["E  Light", "E  开灯", "E  Allumer"])
 			elif _calls():
 				words = I18n.row_text(["E  Next client     ←  →   Stand up", "E  叫下一位     ←  →   起身", "E  Client suivant     ←  →   Se lever"])
 			else:
@@ -694,7 +707,7 @@ func _tell(delta: float) -> void:
 		elif errand == "":
 			var name := _near_me()
 			if name == "seat":
-				words = I18n.row_text(["E  Sit", "E  坐下", "E  S'asseoir"])
+				words = I18n.row_text(["E  Sit in as a trainee lawyer", "E  坐下当见习律师", "E  Prendre la place du stagiaire"]) if done == 0 else I18n.row_text(["E  Sit", "E  坐下", "E  S'asseoir"])
 			elif name == "door":
 				words = I18n.row_text(["E  Leave", "E  出门", "E  Sortir"])
 			elif name != "":
