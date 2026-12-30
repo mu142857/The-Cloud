@@ -339,6 +339,13 @@ Codex 交的是「节点 + 折线」的图（原来是让晨沿线走的）。�
 
 ## 改动记录
 
+### 2026-12-30 · Claude · 所有 NPC 重做走路
+- 骨架：`tools/folk3d/bones.py` 的 `Gait`。六成时间踩地、匀速往后，四成抬脚往前；膝盖按两段骨头算；一圈走的像素 = 步幅 / 0.6，速度要照它配，不然打滑。新画会走路的人都从它起步。
+- 金融街：`tools/oscar_look/folk.py`、`oscar_mall_people.py`、`scripts/oscar_mall/crowd.gd`。站台：`tools/oscar_station_people.py`（12 帧），`oscar_folk.gd` 每种人自己带帧数，走快了一点。折跃站：`tools/oscar_terminal/folk.py`、`folk2.py`，站着的样子和原来逐像素一样。
+- 砂岩星：`tools/walk_legs.py` 直接改 `art/patrol/` 的走路帧（切掉旧脚、身子抬 2 格、画会弯的腿），`_素.png` 和 json 里的眼睛位置一起改。跑过的 json 里有 `"legs"`，不会重复改；重出老图以后要再跑一次。`feet_check.py` 量过，`patrol_look.gd` 的停步格不用动。`art/characters/` 里的原稿没改。
+- 兜帽人：`../tools/city_art.py` 的 `person_frame` 换了腿，抬腿时大衣前襟跟着膝盖鼓，重出 `hood_*.png`；前景大黑影 `passer.png` 看不见腿，没重出。律师停下来换成站着的图 `art/oscar/law/lawyer_stand.png`，事务所见习律师第 9 格是站着。
+- 事务所窗外的路人原来每秒换 10 格、却只走十几像素，就是原地踏步；`street.gd` 改成按走过的距离换格。
+
 ### 2026-12-30 · Claude · 砂岩星的人物关节：警察、居民、主角的胳膊重画
 - 65 位里 55 位有毛病（胳膊像一根管子贴在身上、肘是圆头），都改了：肩从身子里长出来，肘有骨点，弯里有褶，手腕收细。帧数、大小、脚底、json 没变，脸和配色没动。
 - 图：`art/patrol/`、`art/hero/hero.png`、`ride.png`、`../art/characters/empire_*`。脚本：`../tools/beings/kit.py` 新增 `joint()`，`formal.py`、`tou.py`、`pai.py`、`pai3.py`、`../tools/empire_folk_art.py`，主角是 `_design/caught_sim.py`、`soot_sim.py`。

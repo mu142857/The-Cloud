@@ -662,9 +662,15 @@ def yard():
                 for x, c in enumerate(r):
                     if c != ".":
                         a[y, x] = (76,) * 3 + (255,) if c == "1" else (255,) * 3 + (255,)
-            u, v = [(5, 7), (5, 8), (4, 8), (5, 8)][f % 4]
-            a[9, u] = a[9, v] = (58, 58, 58, 255)
-            a[10, u - (f % 4 == 2)] = a[10, v + (f % 4 == 2)] = (40, 40, 40, 255)
+            under = [x for x in range(14) if a[8, x, 3]]                      # 腿只许从身子底下长出来
+            u, v = (5, 7) if {5, 7} <= set(under) else (min(under), max(under))
+            for hip, k, g_ in ((v, f + 4, 40), (u, f, 58)):                   # 一只脚踩着往后退，另一只提起来往前迈
+                k %= 8
+                off = (1, 1, 0, 0, -1, -1, 0, 1)[k]
+                up = k > 4
+                a[9, hip + (off if up else 0)] = (g_,) * 3 + (255,)
+                if not up:
+                    a[10, hip + off] = (g_ - 14 if g_ > 50 else g_,) * 3 + (255,)
             cells.append(a)
         rows.append(np.concatenate(cells, 1))
     return np.concatenate(rows, 0)
