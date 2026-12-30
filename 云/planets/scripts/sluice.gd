@@ -192,8 +192,8 @@ func _bit(on: Node2D, n: String, k: int, r: Rect2, fore: bool) -> void:
 	var q: Dictionary = spec.pics[n]
 	var at: Vector2 = area.v(q.at)
 	r = r.intersection(Rect2(at, area.v(q.size)))
-	var parts: Array[Rect2] = [r.intersection(Rect2(SIDE, SHORE, 400, 400))] if fore else [r.intersection(Rect2(0, 0, SIDE, 2000)), r.intersection(Rect2(SIDE, 0, 400, SHORE))]
-	for c in parts: if c.has_area(): on.draw_texture_rect_region(tex, c, Rect2(c.position - at + Vector2(0, k * float(q.size[1])), c.size))
+	var parts: Array = [r.intersection(Rect2(SIDE, SHORE, 400, 400))] if fore else [r.intersection(Rect2(0, 0, SIDE, 2000)), r.intersection(Rect2(SIDE, 0, 400, SHORE))]
+	for c: Rect2 in parts: if c.has_area(): on.draw_texture_rect_region(tex, c, Rect2(c.position - at + Vector2(0, k * float(q.size[1])), c.size))
 
 ## 叶子还是「漏水」里那几片，挪到哪画到哪
 func _leaf(on: Node2D, i: int, q: Array, by: Vector2) -> void:
