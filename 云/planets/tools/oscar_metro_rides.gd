@@ -25,6 +25,14 @@ func _press(panel: Control, code: int) -> void:
 	panel._input(e)
 
 
+## 按住、松开一个键，和真键盘一样走 Input
+func _hold(code: int, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
 ## 从没选中的状态，最少按几下、按哪几个键能选到。真的按在界面上。
 func _choose(panel: Control, to: String) -> Array:
 	var tries := [[]]
@@ -103,6 +111,13 @@ func _one(a: String, b: String) -> void:
 			black += 1
 	var rest: float = absf(out.gone - out.data.end)
 	var clock := 0
+	_hold(KEY_RIGHT, true)                                     # 上车站的地方够不着门，真按着方向键走过去
+	while not car._at_door() and clock < 240:
+		clock += 1
+		await process_frame
+	_hold(KEY_RIGHT, false)
+	await _frames(2)
+	clock = 0
 	car._act()
 	while is_instance_valid(car) and current_scene == car and clock < 240:
 		clock += 1
