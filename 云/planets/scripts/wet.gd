@@ -278,7 +278,7 @@ func _fall(f: Vector2) -> void:
 			var c: Color = feet._soil(roundi(f.x)).darkened(0.25)
 			for i in clampi(int(_vy / 110.0), 1, 3):
 				var side := 1.0 if i % 2 == 0 else -1.0
-				_toss(f.x + side * randf_range(4.0, 14.0), f.y + 1.0, side * randf_range(4.0, 16.0), -randf_range(12.0, 34.0), y + randf_range(4.0, 9.0), "渣", c)
+				_toss(f.x + side * randf_range(4.0, 14.0), f.y + 1.0, side * randf_range(4.0, 16.0), -randf_range(12.0, 34.0), y + _sill(f.x, y) + randf_range(4.0, 9.0), "渣", c)
 		for i in spec["盆"].size():
 			var q: Array = spec["盆"][i]
 			if absf((q[0] + q[1]) * 0.5 + _home.x - f.x) < 60.0 and absf(q[2] + _home.y - f.y) < 40.0: tubs.append([i, 0.0, clampf(_vy / 260.0, 0.4, 1.0)])
@@ -304,7 +304,7 @@ func _toss(x: float, y: float, vx: float, vy: float, low: float, on := "地", c 
 		var f: Vector2 = player.feet()
 		var water := surface(f) if player.state == "ground" else INF
 		if water != INF and randf() < 0.36:
-			low = water + randf_range(5.0, 11.0)
+			low = water + _sill(x, water) + randf_range(5.0, 11.0)
 			on = "水"
 		else:
 			low = INF
@@ -429,7 +429,7 @@ func _process(_dt: float) -> void:
 		elif on:
 			var open: bool = area.gou.low()
 			on = open == (m.what == "open")
-			down = 0.0 if open else float(area.gou.sunk())
+			down = 0.0 if open or m.q.get("定", false) else float(area.gou.sunk())      # 定：石头那边的低水，不跟着高水往下落
 			beat = int(area.stream._sway * 1000.0 / float(m.q["毫秒"])) % 8
 		for n: Node2D in m.dips.values():
 			RenderingServer.canvas_item_clear(n.get_canvas_item())
@@ -455,6 +455,7 @@ func _dip(m: Dictionary, b: Variant, beat: int, down: float) -> void:
 			up = maxf(roundf(g) - p.y, 0.0)
 			p.y += up
 	var top := surface(p)
+	if top == INF and m.what != "窖": top = _brim(p)
 	if top == INF: return
 	var a := surface(p + Vector2(-half, 0)) - top
 	var e := surface(p + Vector2(half, 0)) - top
@@ -469,6 +470,18 @@ func _dip(m: Dictionary, b: Variant, beat: int, down: float) -> void:
 	RenderingServer.canvas_item_add_primitive(n.get_canvas_item(),
 		PackedVector2Array([Vector2(p.x - half, top + a) - o, Vector2(p.x + half, top + e) - o, Vector2(p.x + half, top + e + DEEP) - o, Vector2(p.x - half, top + a + DEEP) - o]),
 		PackedColorArray([col, col, col, col]), PackedVector2Array([Vector2(-half, 0), Vector2(half, 0), Vector2(half, DEEP), Vector2(-half, DEEP)]), spr.texture.get_rid())
+
+## 关着闸，站在闸前那块石头上：脚底下的水是低的，水滴、水圈要再往下几行，不然画到石头正面上。石头多宽照「闸前」那张的框
+func _sill(x: float, water: float) -> float:
+	var box: Array = spec["倒影"]["道"]["闸前"]["框"] if area.gou and not area.gou.low() else [0.0, INF, 0.0]
+	if absf(water - _home.y - float(box[1])) > 20.0 or x - _home.x < float(box[0]) or x - _home.x >= float(box[0]) + float(box[2]): return 0.0
+	return float(spec["水面"][1]["高"]) - area.gou.sunk()
+
+## 暗渠的水面线到凉沟的头上还差二十几格。人走过闸口底下的时候，照凉沟头上那一行算，倒影才不会在两边交界的地方竖着断掉
+func _brim(p: Vector2) -> float:
+	var l: Array = spec["水面"][1]["线"]
+	var y: float = float(l[0][1]) + _home.y - (0.0 if area.gou.low() else float(spec["水面"][1]["高"]) - area.gou.sunk())
+	return y if p.x - _home.x < l[0][0] and p.x - _home.x > l[0][0] - 40.0 and y - p.y > -4.0 and y - p.y < 18.0 else INF
 
 func _canvas(m: Dictionary, c: Vector4, beat: int, down: float) -> Node2D:
 	var n := Node2D.new()

@@ -182,7 +182,7 @@ def shot():
         if "room" in q and q["room"].split("/")[1] != room: continue
         if q.get("fades", "/").split("/")[1] != room or not room: item(q, zz(q["z"]), cell(q["ms"], q["cells"], T) if q["cells"] > 1 else 0, a=night)
     for q in G["anim"]:
-        if "room" in q and q["room"].split("/")[1] != room or "when" in q and (q["when"] == "open") != low: continue
+        if "room" in q and q["room"].split("/")[1] != room or "when" in q and (q["when"] == "open") != low or "turning" in q and q["turning"] != (beat >= 0): continue
         item(q, zz(q["z"]), cell(q["ms"], q["cells"], T), dy=sunk if "slide" in q else 0)
     for q in G["still"]: item(q, zz(q["z"]))
     item(G["wheel"], 306, beat % 8 if 0 <= beat < 10 else 2 if low else 0)

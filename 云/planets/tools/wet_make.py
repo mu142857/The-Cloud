@@ -41,11 +41,20 @@ for w in S:
 Image.fromarray(bits(窖, 0)).save(OUT / "窖_甲.png"); Image.fromarray(bits(窖, 8)).save(OUT / "窖_乙.png")
 沿 = np.argmax(有水, 0) + y0; 窖线 = [[int(x), round(float(np.median(沿[max(x - x0 - 14, 0):x - x0 + 15])), 1)] for x in list(range(x0, x1, 48)) + [x1 - 1]]
 
-# 水道：闸开着一张，关着高七格一张
+# 水道：闸开着一张，关着高七格一张。关着的时候石头那边（闸前）的水低，另一张：盖在高水上头，水落的时候不跟着滑（"定"）。
+# 三张都照画好的图里哪儿有水算，石头、木头挡着的地方自己就空出来了。改了石头或者水的图要重跑
 道 = {}
+前 = next(q for q in G["anim"] if q["n"] == "水道_闸前")
 for q in G["anim"]:
     if q["n"] in ("水道_水面", "水道_水面_满"):
         cw, ch = q["size"]; a = pic(q["pic"]); f = [((c := a[i * ch:(i + 1) * ch])[..., 3] > 127) & ~bright(c) for i in range(8)]
+        if q["when"] == "shut":                                        # 让闸前那条盖住的地方不算；闸前那条照高水的拍子走（高水一拍它走几格，几格都是水才算），水纹才接得上
+            fw, fh = 前["size"]; b = pic(前["pic"]); g = [b[i * fh:(i + 1) * fh] for i in range(8)]; dy = 前["at"][1] - q["at"][1]; 盖 = np.logical_or.reduce([c[..., 3] > 127 for c in g]); 倍 = q["ms"] // 前["ms"]
+            for v in f: v[dy:dy + fh, :fw][盖[:ch - dy]] = False
+            水 = [(c[..., 3] > 127) & ~bright(c) & ~((c[..., 0] > c[..., 1] * 1.3) & (c[..., 0] > 25)) for c in g]      # 露出水的红石头也让开
+            低 = [np.logical_and.reduce([水[(i * 倍 + k) % 8] for k in range(倍)]) for i in range(8)]
+            Image.fromarray(bits([v.astype(int) for v in 低], 0)).save(OUT / "道_闸前.png")
+            道["闸前"] = {"图": ["res://planets/art/newlook/wet/道_闸前.png"], "框": [前["at"][0] + AX, 前["at"][1] + AY, fw, fh], "毫秒": q["ms"], "定": True}
         n = "道_开" if q["when"] == "open" else "道_关"; Image.fromarray(bits([v.astype(int) for v in f], 0)).save(OUT / f"{n}.png")
         道[q["when"]] = {"图": [f"res://planets/art/newlook/wet/{n}.png"], "框": [q["at"][0] + AX, q["at"][1] + AY, cw, ch], "毫秒": q["ms"]}
 

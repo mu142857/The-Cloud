@@ -239,7 +239,8 @@ move("泉水", names("沟底", by["泉水"]), by["泉水"]["左上"], ["main", 2
 move("泉水_满", names("沟底", full["泉水_满"]), full["泉水_满"]["左上"], ["main", 2], 200, when="shut")
 move("水道_水面", names("水道", sq["水面"]), sq["水面"]["左上"], ["main", 7], 100, when="open")
 move("水道_水面_满", names("水道", shui["闸关着"]["换成"][0]), shui["闸关着"]["换成"][0]["左上"], ["main", 7], 200, when="shut", slide=True)
-move("水道_闸前", [f"水道/水道_闸前_{k}.png" for k in range(8)], [0, 2242], ["main", 7], 100, when="shut")      # 闸板左边那一小条水。和 水道_水面_满 一套（sand-key 的 细缝）；不跟着滑
+move("水道_闸前", [f"水道/水道_闸前_{k}.png" for k in range(8)], [0, 2242], ["main", 7], 100, when="shut", turning=False)      # 闸板左边那一小条水。和 水道_水面_满 一套（sand-key 的 细缝）；不跟着滑
+move("水道_闸前_落", [f"水道/水道_闸前_落_{k}.png" for k in range(8)], [0, 2242], ["main", 7], 100, when="shut", turning=True)      # 正在开闸的那 0.9 秒换这张：漏水停了，没有木头和水花（land/接头/拼缝_水闸水面.py）
 move("水道_旧渠水", [f"水道/水道_旧渠水_{k}.png" for k in range(8)], [734, 2202], ["main", 2], 100)      # 塌了半边的旧砖渠口，水从泥上淌下来（land/沟土.py）
 move("黑道_碎光", [f"黑道/碎光_{k}.png" for k in range(4)], hei["碎光"]["左上"], ["cliff", 1], hei["碎光"]["毫秒"])
 move("黑道_水滴", [f"黑道/水滴_{k}.png" for k in range(8)], hei["水滴"]["左上"], ["cliff", 1], hei["水滴"]["毫秒"])

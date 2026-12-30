@@ -673,7 +673,7 @@ func _show_small(dt: float) -> void:
 			i.on = i.node.visible
 			if i.on: i.node.frame = cell(q.ms, int(q.cells), _t)
 			continue
-		var on: bool = view.intersects(i.zone.grow(8.0)) and (not q.has("when") or (q.when == "open") == low())
+		var on: bool = view.intersects(i.zone.grow(8.0)) and (not q.has("when") or (q.when == "open") == low()) and (not q.has("turning") or q.turning == under.sluice.opening())      # turning：正在开闸才放 / 正在开闸就不放
 		_put(i, on)
 		if not on: continue
 		i.node.frame = _wave(q.ms) % int(q.cells) if q.has("when") else cell(q.ms, int(q.cells), _t)

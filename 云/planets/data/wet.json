@@ -291,6 +291,19 @@
     ],
     "毫秒": 100
    },
+   "闸前": {
+    "图": [
+     "res://planets/art/newlook/wet/道_闸前.png"
+    ],
+    "框": [
+     5440,
+     -1203,
+     48,
+     55
+    ],
+    "毫秒": 200,
+    "定": true
+   },
    "shut": {
     "图": [
      "res://planets/art/newlook/wet/道_关.png"

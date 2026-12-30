@@ -2086,7 +2086,28 @@
      7
     ],
     "ms": 100,
-    "when": "shut"
+    "when": "shut",
+    "turning": false
+   },
+   {
+    "n": "水道_闸前_落",
+    "pic": "res://planets/art/newlook/lianggou/水道_闸前_落.png",
+    "size": [
+     48,
+     55
+    ],
+    "cells": 8,
+    "at": [
+     0,
+     2242
+    ],
+    "z": [
+     "main",
+     7
+    ],
+    "ms": 100,
+    "when": "shut",
+    "turning": true
    },
    {
     "n": "水道_旧渠水",
