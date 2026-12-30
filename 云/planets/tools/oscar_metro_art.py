@@ -1,6 +1,6 @@
 """奥斯卡星地铁：窗外、车门、乘客、售票机、车票、读卡器。
 
-    "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B planets/tools/oscar_metro_art.py [out|mall|car|folk|machine|panel|ride]
+    "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B planets/tools/oscar_metro_art.py [out|mall|visit|car|folk|machine|panel|ride]
 
 不写参数就全画。输出 planets/art/oscar/metro/。预览、交付图用同一文件夹的 oscar_metro_preview.py。
 art/city、art/home_train、art/flashback、planets/art/oscar/station 只读。
@@ -9,6 +9,7 @@ art/city、art/home_train、art/flashback、planets/art/oscar/station 只读。
 和「第几扇窗」（绿通道，每扇窗一个固定的数）。颜色不在图里，在每一站的颜色表 lut_*.png 里：
 一行一个高度，一列一档。shader 在两张表之间慢慢挪，就能坐着看天色变过去；亮窗的比例也跟着挪，窗是一扇扇亮起来的。
 商业城那一整套（天、楼、金楼、站台）是另画的，在 oscar_metro_mall.py。
+探监区那一套（窗外五层、站台、颜色表的左半张）和站内同源，在 oscar_visit_brick.py。
 """
 from __future__ import annotations
 
@@ -353,33 +354,6 @@ class Pic:
 
 # ================================================================ 地标、站台、隧道、路边的杆
 
-def watch():
-    """监区的岗楼：混凝土筒身、挑台、一圈玻璃、顶灯。灯光由脚本画。"""
-    p = Pic(64, 190)
-    p.poly([(24, 44), (40, 44), (43, 190), (21, 190)], "I", 6)
-    for y in range(44, 190):
-        x0 = 24 - (y - 44) * 3 // 146
-        p.r(x0, y, 4, 1, "I", 8); p.r(x0 + 4, y, 3, 1, "I", 7); p.r(40 + (y - 44) * 3 // 146 - 5, y, 5, 1, "I", 4)
-    for y in range(62, 190, 22):
-        p.r(18, y, 28, 1, "I", 5); p.k[y, :21] = -1; p.k[y, 44:] = -1
-        p.r(31, y + 7, 3, 8, "I", 1)
-    p.poly([(12, 40), (52, 40), (44, 50), (20, 50)], "I", 5)
-    p.r(9, 36, 46, 4, "I", 7); p.r(9, 36, 46, 1, "I", 10); p.r(9, 39, 46, 1, "I", 3)
-    for x in range(10, 55, 7):
-        p.r(x, 27, 1, 9, "I", 7)
-    p.r(9, 27, 46, 1, "I", 9)
-    p.r(16, 14, 32, 22, "I", 2)
-    for x in (16, 24, 32, 40):                                        # 玻璃
-        p.r(x + 1, 16, 7, 13, "A", 4); p.r(x + 1, 16, 7, 2, "A", 5); p.r(x + 1, 25, 7, 4, "A", 2); p.r(x, 14, 1, 22, "I", 8)
-    p.r(47, 14, 1, 22, "I", 4)
-    p.r(30, 19, 6, 10, "I", 1); p.r(31, 16, 4, 3, "I", 1)              # 里头站着一个
-    p.r(16, 29, 32, 7, "I", 5); p.r(16, 29, 32, 1, "I", 8)
-    p.poly([(11, 14), (53, 14), (46, 7), (18, 7)], "I", 5); p.r(18, 7, 28, 1, "I", 9); p.r(11, 13, 42, 1, "I", 3)
-    p.r(31, 0, 1, 7, "I", 7); p.r(27, 3, 9, 1, "I", 6)
-    p.r(5, 40, 8, 5, "I", 3); p.r(5, 40, 8, 1, "I", 8); p.r(4, 41, 2, 4, "A", 7, True)      # 探照灯挂在挑台左下
-    save(p.out(), "watch")
-
-
 def scales():
     """法务部的地标：雾里一杆比楼还高的天平，立在一排石柱的楼顶上。"""
     p = Pic(150, 190)
@@ -665,7 +639,17 @@ def table(name):
                     col = lab(l, tint(l))
                 if ly == "sky" and v == 8 and F[yy] <= dark + .013: col = mall.light(name)[0]      # 三站同一片黑天
                 out[yy, i * NLV + v] = (*[int(round(q)) for q in col], 255)
+    if name == "visit":                                               # 灰白的雾：和站台窗外同一张
+        import oscar_visit_brick as brick
+        out = brick.table()
     return np.concatenate([out, mall.table(name)], 1)
+
+
+def visit():
+    """jail_*：探监区窗外五层；stop_visit：站台；lut_visit。"""
+    import oscar_visit_brick as brick
+    for n, a in brick.outside()[0].items(): save(a, "jail_" + n)
+    save(brick.platform(), "stop_visit"); save(table("visit"), "lut_visit")
 
 
 def tables():
@@ -1236,8 +1220,8 @@ def ride():
         stops=dict(
             central=dict(kind="mall", dens=.66, lamps=[[x, .62] for x in mall.SCONCE] + [[x + 1, .5] for x in mall.HANG], tint="#ffc878", sign=[mall.SIGN[0][0] + 29, 26], wall=[16, 16],
                          mark=dict(img="gold", rate=.16, y=25, first=201, last=201, after="far")),
-            visit=dict(kind="cage", dens=.05, lamps=[[p + b + 42, .4] for b in (0, 480) for p in (70, 230, 390)], tint="#c9dbe2", sign=[229, 45], wall=[45, 115],
-                       mark=dict(img="watch", rate=.26, y=24, first=288, last=288, after="mid")),
+            visit=dict(kind="jail", dens=.05, lamps=[[p + b + 42, .4] for b in (0, 480) for p in (70, 230, 390)], cone=[366, 732], tint="#c9dbe2", sign=[30, 47], wall=[45, 20],
+                       mark=dict(img="", rate=.2, y=0, first=0, last=0, after="mid")),
             law=dict(kind="cage", dens=.055, lamps=[[p + b + q, .4] for b in (0, 480) for p in (30, 190, 350) for q in (-16, 41) if p + b + q > 14], tint="#b4d3c2", sign=[229, 45], wall=[43, 116],
                      mark=dict(img="scales", rate=.26, y=14, first=118, last=118, after="mid"))))
     # 门口的窗格留给地板用：sweep.png 第 0 行的绿通道
@@ -1254,8 +1238,10 @@ if __name__ == "__main__":
     todo = sys.argv[1:] or ["out", "mall", "car", "folk", "machine", "panel", "ride"]
     if "out" in todo:
         city(); tables()
-        watch(); scales(); tunnel(); poles()
-        platform("visit"); platform("law")
+        scales(); tunnel(); poles()
+        visit(); platform("law")
+    elif "visit" in todo:
+        visit()
     if "mall" in todo:
         mall.city(save); mall.gold(save); tables()
         mall.platform(save, mall_people)

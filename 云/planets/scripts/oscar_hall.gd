@@ -3,11 +3,10 @@ extends Node2D
 ## 2026-12-29 美术重画（作者：「商业城和探监区就是codex做的，非常差，就是画风不符，质感也不好，商业街的那种金融的颜色对了」）：
 ## 商业城站台 2026-12-29 晚换成红金那版，宽 760，镜头跟着走。图是 planets/tools/oscar_central_tone.py --layers 写的：
 ## 天 → 远楼和红光 → 金楼 → 近楼（亮着的小窗一盏一盏画）→ 拱窗那面墙和地 → 列车 → wall（出站门这面墙，挡住车尾）→ nearby → 主角。
-## 探监区的图是 planets/tools/oscar_station_art.py 画的。都在 art/oscar/station/。画法、人的上色、湿地、暗角都用兜帽大街（scenes/city_test.tscn）那一套，
-## 探监区最远的四层就是 art/city/ 的原图。旧图留在 art/oscar/{central,visit}/，不再用。
+## 探监区 2026-12-30 换成红砖（作者：「整面暗红砖换进游戏，地铁进站那屏一起换」），图是 planets/tools/oscar_visit_brick.py 写的。红只在墙上，窗外是灰白的雾。
+## 窗外五层和地铁进站那一屏同一套图、同一张颜色表，楼照作者的 art/city/，原图没动。都在 art/oscar/station/。旧图留在 art/oscar/{central,visit}/，不再用。
 ## 前后：远景 → 站厅 → 列车（oscar_station.gd）→ nearby（走路的人、站台柱、站着等的人、灯）→ 主角 → 湿地 → 前景 → 暗角。
 const ART := "res://planets/art/oscar/station/"
-const CITY := "res://art/city/"
 const PEOPLE := ART + "people/"
 const RAIN := preload("res://scripts/city_rain.gd")
 const CROWD := preload("res://scripts/city_crowd.gd")
@@ -102,11 +101,11 @@ func build(central: bool, floor_y: float) -> void:
 		door = _still(here + "door")
 		door.hide()
 	else:
-		# 同一座城：作者的四层原图，镜头高度和法务部一样（往上 40）。
-		_plane(CITY + "sky", 0.0, -40)
-		_plane(CITY + "ridge", 0.06, -40)
-		_plane(CITY + "far", 0.18, -40)
-		_plane(CITY + "midfar", 0.38, -40)
+		# 同一座城，隔着灰白的雾。
+		_plane(here + "sky", 0.0)
+		_plane(here + "ridge", 0.06)
+		_plane(here + "far", 0.18)
+		_plane(here + "midfar", 0.38)
 		_yard(_plane(here + "yard", 0.50))
 		_plane(here + "fence", 0.74)
 	_plane(here + "stage", 1.0)
@@ -119,6 +118,13 @@ func build(central: bool, floor_y: float) -> void:
 		mirror.set_shader_parameter("refl_tint", Vector3(0.9, 0.88, 0.88))
 		mirror.set_shader_parameter("streak", 0.3)
 		mirror.set_shader_parameter("add_max", 0.05)
+	else:
+		# 窗外亮了，倒影和光条都收一点，地面才安静。
+		mirror.set_shader_parameter("refl_near", 0.34)
+		mirror.set_shader_parameter("refl_far", 0.16)
+		mirror.set_shader_parameter("refl_tint", Vector3(0.84, 0.88, 0.9))
+		mirror.set_shader_parameter("streak", 0.22)
+		mirror.set_shader_parameter("add_max", 0.045)
 	var floor_glass := ColorRect.new()
 	floor_glass.position.y = floor_y + 1
 	floor_glass.size = Vector2(CENTRAL_WIDTH if central else 1440.0, 269 - floor_y)
@@ -143,8 +149,8 @@ func build(central: bool, floor_y: float) -> void:
 	shade.z_index = 5
 	var dim := ShaderMaterial.new()
 	dim.shader = VIGNETTE
-	dim.set_shader_parameter("strength", 0.3 if central else 0.55)
-	dim.set_shader_parameter("tint", Color(0.95, 0.92, 0.92) if central else Color(0.92, 0.93, 0.95))
+	dim.set_shader_parameter("strength", 0.3 if central else 0.4)
+	dim.set_shader_parameter("tint", Color(0.95, 0.92, 0.92) if central else Color(0.95, 0.95, 0.95))
 	shade.material = dim
 	add_child(shade)
 
@@ -176,23 +182,21 @@ func _people(central: bool, here: String) -> void:
 		gate.size = Vector2(503, 270)
 		nearby.add_child(gate)
 		# 律师比人流快三倍，两边都绕 960 一圈，所以每次追上别人都在墩子后面或画面外头，不会在站台中间叠住。
-		var far := _folk(gate, [432.0], Color(0.012, 0.02, 0.024), Color(0.15, 0.16, 0.17), Color(0.3, 0.315, 0.335))
+		var far := _folk(gate, [432.0], Color(0.05, 0.06, 0.065), Color(0.22, 0.24, 0.25), Color(0.44, 0.47, 0.48))
 		far.hurry(780, 212, 1, 42, 20, 960)
-		var near := _folk(gate, [432.0], Color(0, 0.004, 0.004), Color(0.2, 0.21, 0.225), Color(0.42, 0.435, 0.45))
-		near.stroll("walrus", 300, 215, 1, 14, 20, 960)
-		near.stroll("heron", 620, 215, 1, 14, 20, 960)
+		# 衣服各有底色，旧、闷，不碰红：海象蓝灰、鹭灰白、蛤蟆橄榄、乌龟灰绿、兔子旧蓝、羊卡其、老鼠灰青。
+		_dressed([432.0], ["171b20", "2b323b", "495460", "78838b"], "b4bfbf", gate).stroll("walrus", 300, 215, 1, 14, 20, 960)
+		_dressed([432.0], ["1c1c1a", "383732", "5e5b52", "918b7c"], "c4c4b7", gate).stroll("heron", 620, 215, 1, 14, 20, 960)
 		nearby.add_child(_still(here + "near"))
-		var queue := _folk(nearby, [530.0], Color(0.012, 0.016, 0.018), Color(0.21, 0.19, 0.175), Color(0.56, 0.45, 0.3))
-		queue.stay("toad_box", 414, 212, 1)
-		queue.stay("tortoise", 478, 213, 1)
+		_dressed([530.0], ["1a1913", "322f26", "55503d", "837a5b"], "dcb980").stay("toad_box", 414, 212, 1)
+		_dressed([530.0], ["161a19", "2a322e", "48544b", "747f6e"], "dcb980").stay("tortoise", 478, 213, 1)
 		# 兔子和羊吃大窗的光，老鼠母子吃三号机的光。
-		var kin := _folk(nearby, [770.0, 1291.0], Color(0.004, 0.008, 0.01), Color(0.19, 0.2, 0.215), Color(0.42, 0.45, 0.47))
-		kin.stay("hare", 812, 214, 1)
-		kin.stay("ibex", 926, 212, -1)
-		kin.stay("mice", 1090, 213, 1)
+		_dressed([770.0], ["151920", "28323d", "45525f", "74838d"], "bfcaca").stay("hare", 812, 214, 1)
+		_dressed([770.0], ["1c1916", "393329", "605747", "908470"], "bfcaca").stay("ibex", 926, 212, -1)
+		_dressed([1291.0], ["171b1b", "2a3232", "465150", "738180"], "bfcaca").stay("mice", 1090, 213, 1)
 	if not central:
-		_cone(312, 70, 218, 12, 92, Color(0.78, 0.86, 0.9), 0.2)
-		_cone(1291, 86, 214, 60, 112, Color(0.78, 0.86, 0.9), 0.24)
+		_cone(312, 70, 218, 12, 92, Color(0.78, 0.86, 0.9), 0.15)
+		_cone(1291, 86, 214, 60, 112, Color(0.78, 0.86, 0.9), 0.11)
 
 
 func _folk(parent: Node, lights: Array[float], lo: Color, hi: Color, rim: Color, glow := Color(0.38, 0.49, 0.525)) -> FOLK:
@@ -206,9 +210,9 @@ func _folk(parent: Node, lights: Array[float], lo: Color, hi: Color, rim: Color,
 	return some
 
 
-## 商业城的人：衣服四档，亮边只在朝灯那一侧，走到灯底下很快换边。
-func _dressed(lights: Array[float], cloth: Array[String], rim: String) -> FOLK:
-	var some := _folk(nearby, lights, Color(cloth[0]), Color(cloth[3]), Color(rim), Color("efc680"))
+## 衣服四档，亮边只在朝灯那一侧，走到灯底下很快换边。
+func _dressed(lights: Array[float], cloth: Array[String], rim: String, parent: Node = nearby) -> FOLK:
+	var some := _folk(parent, lights, Color(cloth[0]), Color(cloth[3]), Color(rim), Color("efc680"))
 	some.cloth(Color(cloth[1]), Color(cloth[2]))
 	some.snap = 6.0
 	return some
@@ -248,7 +252,7 @@ func _drizzle(parent: Node2D, width: float, amount: int) -> void:
 
 func _yard(towers: Sprite2D) -> void:
 	var walkers := CROWD.new()
-	walkers.texture = art(PEOPLE + "yard.png")
+	walkers.texture = art(ART + "visit/walkers.png")               # 雾里的灰影，颜色已经在图里
 	walkers.frame_size = Vector2i(14, 11)
 	walkers.frames = 8
 	walkers.types = 4
@@ -257,7 +261,7 @@ func _yard(towers: Sprite2D) -> void:
 	walkers.feet_y = 145
 	walkers.speed = Vector2(2.5, 2.55)
 	walkers.stride = 0.3958
-	walkers.tint = Color(0.40, 0.42, 0.44)
+	walkers.tint = Color.WHITE
 	towers.add_child(walkers)
 	sweep = Node2D.new()
 	sweep.draw.connect(_searchlight)

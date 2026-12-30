@@ -182,35 +182,37 @@ def cloth(t,four,rim):
     t=t.copy();t[...,:3]=np.clip(c*255,0,255);return t
 BR=dict(lo=(.02,.012,.016),hi=(.23,.18,.16),rim=(.66,.47,.29),glow=(.7,.5,.3));QU=dict(lo=(.012,.016,.018),hi=(.21,.19,.175),rim=(.56,.45,.3));KI=dict(lo=(.004,.008,.01),hi=(.19,.2,.215),rim=(.42,.45,.47))
 CB=dict(lo=(.012,.02,.024),hi=(.15,.16,.17),rim=(.3,.315,.335));CM=dict(lo=(0,.004,.004),hi=(.2,.21,.225),rim=(.42,.435,.45))
-def visit(cam,hx=None,car=True,people=True,left=False,sweep=0.,t=2.,walker=None):
-    v=View()
-    v.put(load('art/city/sky.png'),0,-40)
-    for n,r in(('ridge',.06),('far',.18),('midfar',.38)):v.tile(load(f'art/city/{n}.png'),cam*r,-40)
-    k=round(cam*.5);v.put(load(D+'visit/yard.png'),-k,0)
-    rng=np.random.default_rng(9);y=load(D+'people/yard.png')
+VDYE={n:(a.split(),r)for n,a,r in(("walrus","171b20 2b323b 495460 78838b","b4bfbf"),("heron","1c1c1a 383732 5e5b52 918b7c","c4c4b7"),("toad_box","1a1913 322f26 55503d 837a5b","dcb980"),("tortoise","161a19 2a322e 48544b 747f6e","dcb980"),
+    ("hare","151920 28323d 45525f 74838d","bfcaca"),("ibex","1c1916 393329 605747 908470","bfcaca"),("mice","171b1b 2a3232 465150 738180","bfcaca"))}
+INK=(222,212,190)
+def visit(cam,hx=None,car=True,people=True,left=False,sweep=0.,t=2.,walker=None,front=None,dark=.4):
+    v=View();E=D+'visit/'
+    v.put(load(E+'sky.png'),0,0)
+    for n,r in(('ridge',.06),('far',.18),('midfar',.38)):v.tile(load(E+n+'.png'),cam*r,0)
+    k=round(cam*.5);v.put(load(E+'yard.png'),-k,0)
+    rng=np.random.default_rng(9);y=load(E+'walkers.png')
     for i in range(18):
-        r,q=int(rng.integers(4)),int(rng.integers(8));w=y[r*11:r*11+11,q*14:q*14+14][:,::-1];v.put(w,i*53+rng.uniform(-8,8)-k,135,(.40,.42,.44))
-    o=v.a.copy();e=447+51*np.sin(sweep)
-    for y in range(92,166):
-        u=(y-92)/73;c=537+(e-537)*u;w=2+30*u
-        a,b=int(max(0,c-w-k)),int(min(480,max(0,c+w-k)))
-        if b>a:v.a[y,a:b]+=np.array([.78,.86,.9])*255*.10
-    v.put(load(D+'visit/fence.png'),-round(cam*.74),0);v.put(load(D+'visit/stage.png'),-cam,0)
+        r,q=int(rng.integers(4)),int(rng.integers(8));w=y[r*11:r*11+11,q*14:q*14+14][:,::-1];v.put(w,i*53+rng.uniform(-8,8)-k,135)
+    e=447+round(51*np.sin(sweep))
+    for w in(32,19):
+        m=Image.new('L',(480,270));ImageDraw.Draw(m).polygon([(535-k,92),(540-k,92),(e+w-k,165),(e-w-k,165)],fill=255);q=(np.asarray(m)>0)[...,None]*.085;v.a=v.a*(1-q)+np.array((189,214,227))*q
+    v.put(load(E+'fence.png'),-round(cam*.74),0);v.put(load(E+'stage.png'),-cam,0)
     if car:train(v,-46-cam)
-    text(v,'探监区',142-cam,54,(215,178,131));text(v,'探监登记',516-cam,60,(215,178,131))
+    text(v,'探监区',142-cam,54,INK);text(v,'探监登记',516-cam,60,INK)
     g=load('art/characters/empire_cha/empire_cha.png')[:42,:80][:,::-1];v.put(g,495-cam,111)
+    def who(n,l,x0=0):return Folk(v,cam,t,[l],x0,four=VDYE[n])
     if people:
-        keep=v.a.copy();Folk(v,cam,t,[432],-120,**CB).hurry(780,212,1,42,20,960);f=Folk(v,cam,t,[432],-120,**CM);f.stroll("walrus",300,215,1,14,20,960);f.stroll("heron",620,215,1,14,20,960)
+        keep=v.a.copy();Folk(v,cam,t,[432],-120,lo=(.05,.06,.065),hi=(.22,.24,.25),rim=(.44,.47,.48)).hurry(780,212,1,42,20,960)
+        who("walrus",432,-120).stroll("walrus",300,215,1,14,20,960);who("heron",432,-120).stroll("heron",620,215,1,14,20,960)
         z=max(0,383-cam);v.a[:,z:]=keep[:,z:]
-    v.put(load(D+'visit/near.png'),-cam,0)
+    v.put(load(E+'near.png'),-cam,0)
     if people:
-        f=Folk(v,cam,t,[530],**QU);f.stay("toad_box",414,212,1);f.stay("tortoise",478,213,1)
-        f=Folk(v,cam,t,[770,1291],**KI);f.stay("hare",812,214,1);f.stay("ibex",926,212,-1);f.stay("mice",1090,213,1)
-    v.cone(312-cam,70,218,12,92,al=(.2,.11,0));v.cone(1291-cam,86,214,60,112,al=(.24,.125,0))
-    machine(v,D+'visit/',383-cam,345-cam)
+        for n,l,x,f,w in(("toad_box",530,414,212,1),("tortoise",530,478,213,1),("hare",770,812,214,1),("ibex",770,926,212,-1),("mice",1291,1090,213,1)):who(n,l).stay(n,x,f,w)
+    v.cone(312-cam,70,218,12,92,al=(.15,.078,0));v.cone(1291-cam,86,214,60,112,al=(.11,.0572,0))
+    machine(v,E,383-cam,345-cam)
     if walker is not None:walker.draw(v,cam)
     elif hx:hero(v,hx-cam,left)
-    v.wet(218,cam=cam);v.put(load(D+'visit/front.png'),-round(cam*1.32),0);v.vig();return v.img()
+    v.wet(218,near=.34,far=.16,tint=(.84,.88,.9),streak=.22,addm=.045,cam=cam);v.put(load(E+'front.png'),-round(cam*1.32)if front is None else -front,0);v.vig(dark,(.95,.95,.95));return v.img()
 
 
 def sheet(shots, path, grey=False):

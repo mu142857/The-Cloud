@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b6bf1hqdr0w1a"
-path="res://.godot/imported/watch.png-5977f934011f604aeb5fcfe45e74614f.ctex"
+uid="uid://c8g2pxaei436"
+path="res://.godot/imported/乙_红砖_整站.png-2da2feda87fdbcd9f1725ab5d7883b96.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://planets/art/oscar/metro/watch.png"
-dest_files=["res://.godot/imported/watch.png-5977f934011f604aeb5fcfe45e74614f.ctex"]
+source_file="res://docs/奥斯卡探监区/定调/乙_红砖_整站.png"
+dest_files=["res://.godot/imported/乙_红砖_整站.png-2da2feda87fdbcd9f1725ab5d7883b96.ctex"]
 
 [params]
 

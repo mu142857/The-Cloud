@@ -177,7 +177,7 @@
    }
   },
   "visit": {
-   "kind": "cage",
+   "kind": "jail",
    "dens": 0.05,
    "lamps": [
     [
@@ -205,21 +205,25 @@
      0.4
     ]
    ],
+   "cone": [
+    366,
+    732
+   ],
    "tint": "#c9dbe2",
    "sign": [
-    229,
-    45
+    30,
+    47
    ],
    "wall": [
     45,
-    115
+    20
    ],
    "mark": {
-    "img": "watch",
-    "rate": 0.26,
-    "y": 24,
-    "first": 288,
-    "last": 288,
+    "img": "",
+    "rate": 0.2,
+    "y": 0,
+    "first": 0,
+    "last": 0,
     "after": "mid"
    }
   },

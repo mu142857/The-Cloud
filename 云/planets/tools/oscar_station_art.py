@@ -1033,7 +1033,9 @@ def visit_metro():
 
 def main():
     # 商业城站台 2026-12-29 晚换成红金那版，图层由 oscar_central_tone.py --layers 写，这里的 central_*() 不再跑。
-    visit_metro(); yard(); fence(); visit_stage(); visit_near(); visit_front()
+    # 探监区 2026-12-30 换成红砖那版，图层由 oscar_visit_brick.py 写；它还借这里的 yard()、fence()、visit_front() 和零件，旧的 visit_stage() 等不再跑。
+    import oscar_visit_brick
+    oscar_visit_brick.layers()
 
 
 if __name__ == "__main__":

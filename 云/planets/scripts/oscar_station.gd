@@ -188,7 +188,7 @@ func _sign(key: String, x: int, y: int, width: int) -> Label:
 	$PlanetPause.language_changed.connect(func(_code): label.text = _name_of(key))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_color_override("font_color", Color("#d7b283"))
+	label.add_theme_color_override("font_color", Color("#d7b283") if central else Color("#ded4be"))
 	label.position = Vector2(x, y)
 	label.size = Vector2(width, 18)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

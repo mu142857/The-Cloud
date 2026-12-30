@@ -1,4 +1,4 @@
-"""探监区 · 换颜色的两版定调图（2026-12-30）。只出图给作者挑，不写游戏用的图层。
+"""探监区 · 换颜色的两版定调图（2026-12-30）。作者选了乙；游戏用的图层由 oscar_visit_brick.py 写，它借这里的色阶和零件。
 
     "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B planets/tools/oscar_visit_tone.py
 
@@ -264,13 +264,14 @@ def bouquet(p):
                 if ch != ".": p.r(x + k, y + j, 1, 1, q[ch])
 
 
-def booth(p, wall, i, rng):
+def booth(p, wall, i, rng, foot=None):
     """电话间：两片冷灰铁板隔出来，后墙就是外头那面红墙。尺寸和位置照 oscar_station_art.booth()。"""
     K = IRON; x = 966 + i * 130; c = x + 65; on = i == 2; f = wall.copy()
     k = box(x + 9, 58, 112, 150); soft(f, k, 1.06 if on else .88); soft(f, box(x + 9, 58, 112, 5), .5); soft(f, box(x + 9, 63, 112, 4), .75); soft(f, box(x + 9, 58, 5, 150), .62); soft(f, box(x + 9, 158, 112, 6), .6)
     if on:
         soft(f, poly([(c - 34, 84), (c + 34, 84), (c + 54, 150), (c - 54, 150)]), 1.14); soft(f, poly([(c - 40, 160), (c + 40, 160), (c + 48, 208), (c - 48, 208)]), 1.1)
     lay(p, f, k)
+    if foot: foot(p, x + 9, 112)
     for a, e in ((x, 1), (x + 121, 0)):                                # 隔板：厚铁板，正面三道面，上中下三排铆钉
         p.r(a, 52, 9, 156, K[7]); p.r(a, 52, 1, 156, K[12]); p.r(a + 1, 52, 2, 156, K[9]); p.r(a + 6, 52, 2, 156, K[5]); p.r(a + 8, 60, 1, 148, K[2])
         for y in (72, 140, 192): p.r(a + 3, y, 2, 2, K[11]); p.r(a + 3, y + 2, 2, 1, K[3])
@@ -326,9 +327,9 @@ def booth(p, wall, i, rng):
         p.r(hx, 95, 1, 4, K[17]); p.r(hx + 13, 95, 1, 4, K[17])
 
 
-def stage(kind):
-    """后面那一整张：站台、墙、登记窗口、长椅、电话间、铁门。返回 (整张, 盖在站台上的人前面的墩子)。"""
-    wall = (half_red if kind == "甲" else bricks)().rgb()
+def stage(kind, wall=None, foot=None):
+    """后面那一整张：站台、墙、登记窗口、长椅、电话间、铁门。返回 (整张, 盖在站台上的人前面的墩子)。wall、foot：换成别的墙和踢脚。"""
+    if wall is None: wall = (half_red if kind == "甲" else bricks)().rgb()
     with Patched():
         K = IRON; p = art.Art(W); rng = np.random.default_rng(21)
         art.track(p, 380, K); art.canopy(p, 0, 380, K)
@@ -339,6 +340,7 @@ def stage(kind):
             p.r(0, y, W, 1, K[2]); p.r(0, y + 1, W, 1, K[5])
             for x in xs: p.r(x, 223 if y == 236 else 238, 1, y - (223 if y == 236 else 238), K[2])
         p.r(380, 201, W - 380, 7, K[5]); p.r(380, 201, W - 380, 1, K[10]); p.r(380, 206, W - 380, 2, K[2])      # 踢脚：铁皮
+        if foot: foot(p, 380, W - 380)
         for x, w in ((366, 34), (634, 28), (944, 22), (1354, 20)): pier(p, wall, x, w)
         art.office_window(p, rng)
         art.sign(p, 442, 48, 148, 27, K, (462, 566), top=12)
@@ -353,7 +355,7 @@ def stage(kind):
                 p.r(a, 42 - h, b - a, h, K[11]); p.r(a, 42 - h, b - a, 1, K[7]); p.r(a, 38, b - a, 4, K[12])
                 if k in (1, 5, 6): p.poly([(a + 6, 42), (a + 6 + h, 42 - h), (a + 15 + h, 42 - h), (a + 15, 42)], K[12])
         p.r(972, 42, 378, 4, K[7]); p.r(972, 42, 378, 1, K[13]); p.r(972, 46, 378, 2, K[1])
-        for i in range(3): booth(p, wall, i, rng)
+        for i in range(3): booth(p, wall, i, rng, foot)
         art.far_gate(p, rng)
         for y, h in ((13, 4), (18, 3)): p.r(400, y, 572, h, K[6]); p.r(400, y, 572, 1, K[10]); p.r(400, y + h - 1, 572, 1, K[2])
         p.r(400, 13, 1040, 4, K[6]); p.r(400, 13, 1040, 1, K[10]); p.r(400, 16, 1040, 1, K[2])
@@ -404,6 +406,15 @@ def tint_kiosk(name):
 _st = {}
 
 
+def raw(fn):
+    """oscar_station_art 里原来的画法，拿到图、不写文件。"""
+    keep, got = art.Art.save, []
+    art.Art.save = lambda p, name: got.append(p.a.copy())
+    try: fn()
+    finally: art.Art.save = keep
+    return got[0]
+
+
 def lift(a, k, add):
     """剪影不是死黑：雾里的东西整体抬一点。"""
     a[..., :3] = np.clip(a[..., :3] * k + np.array(add), 0, 255); return a
@@ -415,7 +426,7 @@ def view(kind, cam, hx=None, left=False, t=2., car=True, front=None, dark=.4):
     back, near = _st[kind]; v = pv.View(); D = pv.D; L = pv.load
     v.put(L("art/city/sky.png"), 0, -40)
     for n, r in (("ridge", .06), ("far", .18), ("midfar", .38)): v.tile(L(f"art/city/{n}.png"), cam * r, -40)
-    k = round(cam * .5); v.put(L(D + "visit/yard.png"), -k, 0)
+    k = round(cam * .5); v.put(raw(art.yard), -k, 0)
     rng = np.random.default_rng(9); y = L(D + "people/yard.png")
     for i in range(18):
         r, q = int(rng.integers(4)), int(rng.integers(8)); v.put(y[r * 11:r * 11 + 11, q * 14:q * 14 + 14][:, ::-1], i * 53 + rng.uniform(-8, 8) - k, 135, (.40, .42, .44))
@@ -423,7 +434,7 @@ def view(kind, cam, hx=None, left=False, t=2., car=True, front=None, dark=.4):
         u = (yy - 92) / 73; c = 537 - 90 * u; a, b = (int(np.clip(c + s * (2 + 30 * u) - k, 0, 480)) for s in (-1, 1))
         if b > a: v.a[yy, a:b] += np.array([.78, .86, .9]) * 25
     outdoors(v)
-    v.put(lift(L(D + "visit/fence.png"), 1.3, (22, 24, 25)), -round(cam * .74), 0); v.put(back, -cam, 0)
+    v.put(lift(raw(art.fence), 1.3, (22, 24, 25)), -round(cam * .74), 0); v.put(back, -cam, 0)
     if car: pv.train(v, -46 - cam)
     ink = (222, 212, 190); pv.text(v, "探监区", 142 - cam, 54, ink); pv.text(v, "探监登记", 516 - cam, 60, ink)
     v.put(L("art/characters/empire_cha/empire_cha.png")[:42, :80][:, ::-1], 495 - cam, 111)
@@ -438,7 +449,7 @@ def view(kind, cam, hx=None, left=False, t=2., car=True, front=None, dark=.4):
     v.put(tint_kiosk("kiosk")[:, :52], 383 - cam - 26, 140); v.put(tint_kiosk("reader")[:, :16], 345 - cam - 8, 148)
     if hx: pv.hero(v, hx - cam, left)
     v.wet(218, near=.34, far=.16, tint=(.84, .88, .9), streak=.22, addm=.045, cam=cam)
-    v.put(lift(L(D + "visit/front.png"), 1.1, (15, 18, 20)), -(round(cam * 1.32) if front is None else front), 0); v.vig(dark, (.95, .95, .95)); return v.img()
+    v.put(lift(raw(art.visit_front), 1.1, (15, 18, 20)), -(round(cam * 1.32) if front is None else front), 0); v.vig(dark, (.95, .95, .95)); return v.img()
 
 
 SHOTS = (("一_站台和登记窗口", 180, 330), ("二_长椅和大窗", 620, 705), ("三_电话间", 960, 1236))

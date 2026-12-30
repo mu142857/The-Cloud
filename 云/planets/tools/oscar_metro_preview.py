@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -16,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import oscar_metro_art as art  # noqa: E402
+import oscar_station_preview as pv  # noqa: E402
 
 M = ROOT / "planets/art/oscar/metro"
 DOC = ROOT / "docs/奥斯卡地铁"
@@ -124,8 +126,9 @@ def outside(a, b, t, lang=1):
     v = ss(0, D["ta"], t) * ss(0, D["tb"], D["total"] - t)
     sa, sb = D["stops"][a], D["stops"][b]
     lit = sa["dens"] + (sb["dens"] - sa["dens"]) * mx
-    lut = np.round(pic("lut_" + a) * (1 - mx) + pic("lut_" + b) * mx).astype(np.uint8)
     here, st = (a, sa) if past < D["swap"] else (b, sb)
+    sm = mx if st["kind"] != "jail" else float(sb["kind"] == "jail")     # 探监区不掺别站的颜色
+    lut = np.round(pic("lut_" + a) * (1 - sm) + pic("lut_" + b) * sm).astype(np.uint8)
     hop = -1 if v > .2 and go % 214 < 14 else 0
     for ly in art.LAYERS:
         y = hop if ly in ("midfar", "mid", "pole") else 0
@@ -141,13 +144,12 @@ def outside(a, b, t, lang=1):
         mk = st["mark"]
         if mk["after"] == ly:
             x = round(mk["first"] - g * mk["rate"] if here == a else mk["last"] + (D["end"] * way - g) * mk["rate"])
-            over(o, pic(mk["img"]), x, mk["y"])
-            if here == "visit":
-                aim = 172 + np.sin(t * .75) * 46
-                for w in (9, 6, 3):
-                    p = [(x + 5, mk["y"] + 42)] + [(x + 5 + 420 * np.cos(np.radians(aim + q)), mk["y"] + 42 + 420 * np.sin(np.radians(aim + q))) for q in (-w, w)]
-                    im = Image.new("L", (480, 270)); ImageDraw.Draw(im).polygon(p, fill=255); k = (np.asarray(im) > 0)[..., None] * .07
-                    o[:] = o * (1 - k) + np.array((219, 237, 242)) * k
+            if mk["img"]: over(o, pic(mk["img"]), x, mk["y"])
+            if here == "visit":                                       # 岗楼画在监楼那层里，这里只有它的探照灯
+                e = x + 447 + round(51 * np.sin(t * .42))
+                for w in (32, 19):
+                    im = Image.new("L", (480, 270)); ImageDraw.Draw(im).polygon([(x + 535, 92), (x + 540, 92), (e + w, 165), (e - w, 165)], fill=255); k = (np.asarray(im) > 0)[..., None] * .085
+                    o[:] = o * (1 - k) + np.array((189, 214, 227)) * k
         if ly == "mid":
             wet = (1 - mx if a == "law" else 0) + (mx if b == "law" else 0)
             for i in range(int(170 * wet)):
@@ -165,12 +167,13 @@ def outside(a, b, t, lang=1):
     for s, st0 in ((a, D["stop_a"]), (b, T["stop_b"])):
         for k in (0, 1):
             tx, ty = D["stops"][s]["sign"]; x = st0 + k * 480 + tx - g
-            if -110 < x < 480: text(o, NAMES[s][lang], round(x), ty + hop, 104, dict(central="#efc680", visit="#b9c6cb", law="#a9c4b4")[s], 1)
+            if -110 < x < 480: text(o, NAMES[s][lang], round(x), ty + hop, 104, dict(central="#efc680", visit="#ded4be", law="#a9c4b4")[s], 1)
     for lx, p, tint, s in lamps_all(a, b):
         x = round(lx - g)
-        if s in ("", "central") or x < -70 or x > 550: continue
-        top, na, br = (33, 19, 46) if s == "visit" else (50, 5, 34)
-        for q in (1, .55): add(o, [(x - na * q, top), (x + na * q, top), (x + br * q, 212), (x - br * q, 212)], tint, .055)
+        if s in ("", "central", "visit") or x < -70 or x > 550: continue
+        for q in (1, .55): add(o, [(x - 5 * q, 50), (x + 5 * q, 50), (x + 34 * q, 212), (x - 34 * q, 212)], tint, .055)
+    for s, st0 in ((a, D["stop_a"]), (b, T["stop_b"])):               # 探监区：和站台上那盏灯同一个光锥
+        for l in D["stops"][s].get("cone", []): pv.View.cone(SimpleNamespace(a=o), round(st0 + l - g), 70, 218, 12, 92, al=(.15, .078, 0))
     near = sorted([(lx - g, p, tint) for lx, p, tint, _ in lamps_all(a, b) if -160 < lx - g < 640], key=lambda l: abs(l[0] - 240))[:4]
     return o, past, v, mx, near
 

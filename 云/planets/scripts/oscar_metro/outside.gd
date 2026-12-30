@@ -1,6 +1,7 @@
 extends Node2D
 ## 车窗外面。at(t) 给一个时间，就画那一刻：离站、隧道、出隧道、进站，全是 t 的函数，没有随机、没有累加，快进和预览都用同一套。
-## 远近六层：天、楼脊、远楼、中楼、近楼、铁路边（站台 / 隧道 / 电杆）。每站另有一座地标：金楼、岗楼、天平。
+## 远近六层：天、楼脊、远楼、中楼、近楼、铁路边（站台 / 隧道 / 电杆）。每站另有一座地标：金楼、岗楼、天平。岗楼画在监楼那一层里，这里只补它的探照灯。
+## 探监区和站台用同一套窗外（tools/oscar_visit_brick.py），停稳那一屏和站台开场一格不差。
 ## 楼用作者的 art/city 拆成档位（见 tools/oscar_metro_art.py），颜色从起点那站的表挪到终点那站的表。
 ## 起点和终点的楼不是一套：屏幕被隧道盖满的那一刻换掉，看不见接缝。
 ## 三站在线路图上谁左谁右，车就往哪边开：往右坐窗外往左退，往左坐窗外往右退。只改移动方向，图一张都不翻。
@@ -51,7 +52,8 @@ func setup(a: String, b: String) -> void:
 			if data.stops[stop].mark.after == id and not _marks.has(stop):
 				var mark := Sprite2D.new()
 				mark.centered = false
-				mark.texture = FARE.art(data.stops[stop].mark.img)
+				if data.stops[stop].mark.img != "":
+					mark.texture = FARE.art(data.stops[stop].mark.img)
 				mark.position.y = data.stops[stop].mark.y
 				mark.draw.connect(_searchlight.bind(mark, stop))
 				add_child(mark)
@@ -110,9 +112,11 @@ func at(t: float) -> void:
 	# 车身过轨缝，窗外跟着错一格。最近的几层错，天不动
 	var hop := -1.0 if speed > 0.2 and fposmod(gone, 214.0) < 14.0 else 0.0
 	var lit := lerpf(data.stops[from].dens, data.stops[to].dens, mixing)
+	# 探监区一直是自己的灰白，不掺别站的颜色：商业城的红会混进雾里
+	var shade := mixing if _kind() != "jail" else float(data.stops[to].kind == "jail")
 	for i in _layers.size():
 		var paint := _layers[i].material as ShaderMaterial
-		paint.set_shader_parameter("mixing", mixing)
+		paint.set_shader_parameter("mixing", shade)
 		paint.set_shader_parameter("layer", i + (6 if _kind() == "mall" else 0))
 		paint.set_shader_parameter("lit", lit * float(data.lit[ORDER[i]]))
 		_layers[i].position.y = hop if i >= 3 else 0.0
@@ -122,7 +126,7 @@ func at(t: float) -> void:
 		var m: Dictionary = data.stops[stop].mark
 		var here: bool = (stop == from) == (past < data.swap)
 		var x: float = m.first - pos * m.rate if stop == from else m.last + (data.end * way - pos) * m.rate
-		_marks[stop].visible = here and x < 840.0 and x > -400.0   # 岗楼还没进画面，灯先扫过来
+		_marks[stop].visible = here and x < 840.0 and x > -600.0
 		_marks[stop].position.x = roundf(x)
 		_marks[stop].queue_redraw()
 	_near.queue_redraw()
@@ -236,18 +240,26 @@ func _draw_near() -> void:
 			var spot: Array = data.stops[stop].sign
 			var sx: float = [data.stop_a, data.stop_b][side] + k * 480.0 + spot[0] - pos
 			if sx < 480.0 and sx > -110.0:
-				_near.draw_string(UITheme.font(), Vector2(roundf(sx), spot[1] + 1.0 + roundf(UITheme.font().get_ascent(14))), FARE.stop_name(stop), HORIZONTAL_ALIGNMENT_CENTER, 104, 14, {"central": Color("#efc680"), "visit": Color("#b9c6cb"), "law": Color("#a9c4b4")}[stop])
+				_near.draw_string(UITheme.font(), Vector2(roundf(sx), spot[1] + 1.0 + roundf(UITheme.font().get_ascent(14))), FARE.stop_name(stop), HORIZONTAL_ALIGNMENT_CENTER, 104, 14, {"central": Color("#efc680"), "visit": Color("#ded4be"), "law": Color("#a9c4b4")}[stop])
 
 
 ## 站台灯照下来的光，和兜帽大街的路灯一样是加亮的光锥。
 func _draw_beams() -> void:
+	for side in 2:                                                # 探监区：和 oscar_hall.gd 站台上那盏灯的光锥一样
+		for l: float in data.stops[[from, to][side]].get("cone", []):
+			var x := roundf([data.stop_a, data.stop_b][side] + l - pos)
+			if x > -50.0 and x < 530.0:
+				var up := Color(0.78, 0.86, 0.9, 0.15)
+				var half := Color(up, 0.078)
+				var out := Color(up, 0.0)
+				_beams.draw_polygon(PackedVector2Array([Vector2(x - 6, 70), Vector2(x + 6, 70), Vector2(x + 28, 151.4), Vector2(x + 46, 218), Vector2(x - 46, 218), Vector2(x - 28, 151.4)]), PackedColorArray([up, up, half, out, out, half]))
 	for l in _lamps:
 		var x := roundf(l.x - pos)
-		if l.stop == "" or x < -70.0 or x > 550.0 or l.stop == "central":
+		if l.stop == "" or x < -70.0 or x > 550.0 or l.stop in ["central", "visit"]:
 			continue
-		var top := 33.0 if l.stop == "visit" else 50.0
-		var narrow := 19.0 if l.stop == "visit" else 5.0
-		var broad := 46.0 if l.stop == "visit" else 34.0
+		var top := 50.0
+		var narrow := 5.0
+		var broad := 34.0
 		for k in 2:                                               # 外圈淡、里圈亮，硬边
 			var s: float = [1.0, 0.55][k]
 			_beams.draw_colored_polygon(PackedVector2Array([Vector2(x - narrow * s, top), Vector2(x + narrow * s, top), Vector2(x + broad * s, 212), Vector2(x - broad * s, 212)]), Color(l.tint, 0.055))
@@ -256,12 +268,9 @@ func _draw_beams() -> void:
 func _searchlight(mark: Sprite2D, stop: String) -> void:
 	if stop != "visit":
 		return
-	var aim := 172.0 + sin(time * 0.75) * 46.0                    # 角度，朝左下扫
-	for k in 3:
-		var wide: float = [9.0, 6.0, 3.0][k]
-		var a := Vector2.from_angle(deg_to_rad(aim - wide)) * 420.0
-		var b := Vector2.from_angle(deg_to_rad(aim + wide)) * 420.0
-		mark.draw_colored_polygon(PackedVector2Array([Vector2(5, 42), Vector2(5, 42) + a, Vector2(5, 42) + b]), Color(0.86, 0.93, 0.95, 0.07))
+	var end_x := 447.0 + roundf(51.0 * sin(time * 0.42))          # 和站台窗外那盏一样：在挑台底下，扫围墙和放风的路
+	for wide: float in [32.0, 19.0]:
+		mark.draw_colored_polygon(PackedVector2Array([Vector2(535, 92), Vector2(540, 92), Vector2(end_x + wide, 165), Vector2(end_x - wide, 165)]), Color(0.74, 0.84, 0.89, 0.085))
 
 
 static func dice(i: int, k: float) -> float:
