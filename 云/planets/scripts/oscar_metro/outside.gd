@@ -111,12 +111,12 @@ func setup(a: String, b: String) -> void:
 				add_child(mark)
 				_marks[stop] = mark
 	for i in stops.size():
-		for b: Array in data.stops[stops[i]].get("back", []):
+		for back: Array in data.stops[stops[i]].get("back", []):
 			var node := Node2D.new()
-			node.material = _smearing(_pic(b[0]), 8 + _backs.size(), 0.0, 0)
-			node.draw.connect(func() -> void: _loose(node, _pic(b[0]).get_size(), 0.0, smear(fast * float(b[2]))))
+			node.material = _smearing(_pic(back[0]), 8 + _backs.size(), 0.0, 0)
+			node.draw.connect(func() -> void: _loose(node, _pic(back[0]).get_size(), 0.0, smear(fast * float(back[2]))))
 			add_child(node)
-			_backs.append({"stop": i, "x": b[1], "rate": b[2], "node": node})
+			_backs.append({"stop": i, "x": back[1], "rate": back[2], "node": node})
 	var plane := ShaderMaterial.new()
 	plane.shader = NEAR
 	for id: String in ["tunnel", "tunnel_soft", "tunnel_snap", "mouth"]:
