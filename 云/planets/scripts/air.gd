@@ -320,6 +320,7 @@ func _wear() -> void:
 	var fake: Variant = _look.get("_fake")
 	if fake is CanvasItem: fake.material = mats.fake
 	if sun:
+		sun.player_look = _look
 		mats.fake.set_shader_parameter("by_us", true)
 		mats.fake.set_shader_parameter("middle", Vector2(MIMIC.FX, 40.0))
 		sun.share(mats.fake)

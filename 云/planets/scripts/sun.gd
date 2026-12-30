@@ -62,6 +62,8 @@ var stats := {"us": 0, "drawn": 0}
 var rec: Variant = null              # 出合成图用：不是 null 的时候，把这一帧画的影子也记一份在里头
 var _mats := {}                      # 种类|格子 -> 材质
 var _piles := {}                     # 格子 -> 画长影子的节点
+var player_look: Node2D               # 走到棚檐、龙窑后时，本体和伪装投下的影子也得留在后面
+var _rear := {}                      # 复用原画布的材质，单独放主角的投影，街上其余人的影子不换层
 var _flat: Node2D                    # 画扁影子的节点
 var _flat_in: Node2D                 # 同上，屋里的人的，在前墙后面
 var bare: Array[Rect2] = []          # 还没填光的块，槐树下坐标。那里面人和东西照平常的画法，没有影子
@@ -723,7 +725,22 @@ func sun_on_screen(cam: Vector2) -> Vector2:
 	var q := _sky_at(cam)
 	return SKY.sun(q[0], q[1], low_at(q))
 
+func _rear_canvas(source: Node2D, z: int) -> RID:
+	if not _rear.has(source):
+		var layer := Node2D.new()
+		layer.material = source.material
+		layer.z_as_relative = false
+		add_child(layer)
+		_rear[source] = layer
+	var canvas: Node2D = _rear[source]
+	canvas.z_index = z
+	return canvas.get_canvas_item()
+
 func _shadows(cam: Vector2) -> void:
+	for layer in _rear.values(): RenderingServer.canvas_item_clear(layer.get_canvas_item())
+	# 同层按场景顺序画，地面 → 阳光投影 → 主角。跳起时沿用起跳前的画层。
+	var behind := is_instance_valid(player_look) and player_look.z_index < 0
+	var rear_z: int = player_look.get_parent().z_index + player_look.z_index if behind else 0
 	for p in _piles.values(): RenderingServer.canvas_item_clear(p.get_canvas_item())
 	var flat := _flat.get_canvas_item()
 	RenderingServer.canvas_item_clear(flat)
@@ -767,6 +784,7 @@ func _shadows(cam: Vector2) -> void:
 		var l := p - home
 		var here := 1.0 if _bare_near.is_empty() else cover_at(l)
 		if here <= 0.0: continue
+		var rear := behind and spr.get_parent() == player_look
 		var long := 0.0 if b.stay else _long_at(l) * (1.0 - b.room) * _haze
 		var fade := spr.modulate.a * spr.self_modulate.a
 		var dark := shade_at(l - Vector2(0, 22))
@@ -783,7 +801,8 @@ func _shadows(cam: Vector2) -> void:
 			var r := spr.region_rect.position if spr.region_enabled else Vector2.ZERO
 			var k := strong * _spot_at(l, "影浓", 1.0) * long * (1.0 - dark) * fade
 			var w := Color(r.x, r.y, -k if back else k, minf(up, 255.0) + 256.0 * roundf(_spot_at(l, "石", 0.0) * 4.0))      # 高度里捎着石头几成，着色器拆开
-			_quad(b.pile, spr.texture, PackedVector2Array([p + Vector2(s0, near + s0 * tilt), p + Vector2(s1, near + s1 * tilt), p + Vector2(s1, far + s1 * tilt), p + Vector2(s0, far + s0 * tilt)]),
+			var pile := _rear_canvas(_piles[c], rear_z) if rear else b.pile
+			_quad(pile, spr.texture, PackedVector2Array([p + Vector2(s0, near + s0 * tilt), p + Vector2(s1, near + s1 * tilt), p + Vector2(s1, far + s1 * tilt), p + Vector2(s0, far + s0 * tilt)]),
 				PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(s0, near), Vector2(s1, near), Vector2(s1, far), Vector2(s0, far)]))
 		# 主角在大太阳底下脚边也留一小块：长影子往外甩，跳起来就甩没了，窄梁上没地方落，看不出她要落在哪
 		if absf(p.x - b.laid) > 3.0:
@@ -803,11 +822,12 @@ func _shadows(cam: Vector2) -> void:
 			var ry := (3.6 if b.wide > 20.0 else 2.8) * small
 			var w := Color(rx, ry, thin * (1.0 - 0.35 * dark) * (1.0 - clampf(up / 130.0, 0.0, 0.5)) * fade * here, long * lerpf(0.6, 0.35, b.lay))      # 亮地上不掺暖褐就发灰
 			var q := p + Vector2(0, 1)
+			var pad := _rear_canvas(_flat, rear_z) if rear else _flat_in.get_canvas_item() if b.stay else flat
 			if b.ground.is_valid():
 				for r in _under(b.ground, p, rx):
-					_quad(_flat_in.get_canvas_item() if b.stay else flat, null, PackedVector2Array([Vector2(p.x + r.x, r.z), Vector2(p.x + r.y, r.z), Vector2(p.x + r.y, r.z + 6), Vector2(p.x + r.x, r.z + 6)]),
+					_quad(pad, null, PackedVector2Array([Vector2(p.x + r.x, r.z), Vector2(p.x + r.y, r.z), Vector2(p.x + r.y, r.z + 6), Vector2(p.x + r.x, r.z + 6)]),
 						PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(r.x, -1), Vector2(r.y, -1), Vector2(r.y, 5), Vector2(r.x, 5)]))
-			else: _quad(_flat_in.get_canvas_item() if b.stay else flat, null, PackedVector2Array([q + Vector2(-40, -2 - 40 * tilt), q + Vector2(40, -2 + 40 * tilt), q + Vector2(40, 5 + 40 * tilt), q + Vector2(-40, 5 - 40 * tilt)]),
+			else: _quad(pad, null, PackedVector2Array([q + Vector2(-40, -2 - 40 * tilt), q + Vector2(40, -2 + 40 * tilt), q + Vector2(40, 5 + 40 * tilt), q + Vector2(-40, 5 - 40 * tilt)]),
 				PackedColorArray([w, w, w, w]), PackedVector2Array([Vector2(-40, -2), Vector2(40, -2), Vector2(40, 5), Vector2(-40, 5)]))
 	for i in range(_more.size() - 1, -1, -1):
 		if not _more[i].is_valid():

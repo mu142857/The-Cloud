@@ -1293,14 +1293,36 @@ func _kiln_crossings() -> void:
 		var rear: int = a.floor_paths.find_custom(func(fp): return fp.a == a.key(Y+pair[0]))
 		var x: float = origin.x + pair[2]
 		await _stand(x,a.path_y(rear,x,origin.y))
+		main.snap_cam()
+		await f(8)
 		ok(p.on_path == rear and look.z_index < 0, "没站到后面 "+pair[0])
+		_kiln_shadow(true,pair[0])
 		p.sim = {"jump":true}
 		await f(24)
 		p.sim = {}
 		await f(32)
 		ok(p.on_path >= 0 and a.floor_paths[p.on_path].a == Y+pair[1] and look.z_index == 0, "没跳上 "+pair[1])
+		_kiln_shadow(false,pair[1])
 		await _press_once("down",15)
 		ok(p.on_path == rear and look.z_index < 0, "没落回 "+pair[0])
+		_kiln_shadow(true,pair[0]+"落回")
+		if main.air.sun and look.has_method("hide_now"):
+			look.hide_now()
+			await f(100)
+			ok(look.disguised(), "后面没变身 "+pair[0])
+			_kiln_shadow(true,pair[0]+"伪装")
+			look.cancel_hide()
+
+## 查实际画出的脚影。只查角色的 z 会漏掉太阳单独绘制的投影。
+func _kiln_shadow(behind: bool, where_: String) -> void:
+	var sun: Node2D = main.air.sun
+	if not sun: return
+	sun.rec = []
+	sun._shadows(sun._cam())
+	var pad: Node2D = sun._rear.get(sun._flat)
+	var drawn: bool = pad != null and sun.rec.any(func(r): return r[0] == pad.get_canvas_item())
+	sun.rec = null
+	ok(drawn == behind and (not behind or pad.z_index == p.z_index + look.z_index), "脚影层错了 "+where_)
 
 ## --towntest=joins。由合图后的真实接头取点，覆盖没写同名节点的街界。
 func _joins() -> void:
