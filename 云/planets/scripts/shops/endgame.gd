@@ -43,7 +43,7 @@ const TEXT := {
 	"help":["←→ 选局    空格 开始    X 返回","←→ Pick    Space Play    X Back","←→ Choisir    Espace Jouer    X Retour"],
 	"empty":["没了没了！我爹的棋谱就抄到这儿。","That's all! My dad's book stops here.","C'est fini ! Le livre de papa s'arrête là."],
 	"兵":["兵：往前、往左、往右走一格。","Soldier: one step up, left or right.","Soldat : un pas en haut, à gauche ou à droite."],
-	"车":["车：横着竖着走多远都行，中间不能有子。","Cart: any distance in a straight line, path clear.","Char : tout droit, chemin libre."],
+	"车":["車：横着竖着走多远都行，中间不能有子。","Cart: any distance in a straight line, path clear.","Char : tout droit, chemin libre."],
 	"炮":["炮：直着打，中间正好隔一颗。","Cannon: straight line, jumping exactly one piece.","Canon : tout droit, par-dessus une seule pièce."],
 	"马":["马：直一格再斜一格。直着那格有子就迈不开。","Horse: one straight, then one diagonal. The first must be empty.","Cheval : un pas droit, puis un en diagonale. Le premier doit être vide."],
 	"象":["象：斜着走两格，中间不能有子。","Elephant: two steps diagonally, path clear.","Éléphant : deux pas en diagonale, chemin libre."],

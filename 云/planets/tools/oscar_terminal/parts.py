@@ -1,11 +1,11 @@
 """构件：瓷砖墙、绿石、铜线脚、柱子、楼板、灯。全是正面，不画侧墙。"""
 import math, numpy as np
 from .kit import K, M, rng, noise, words
-def tiles(c, x0, y0, x1, y1, l=3.4, tw=15, th=10, seed=0, m="tile", fall=(.5, -.7), worn=0, hole=None):
+def tiles(c, x0, y0, x1, y1, l=3.4, tw=15, th=10, seed=0, m="tile", fall=(.5, -.7), worn=0, hole=None, calm=0.):
     """用旧了的瓷砖。每块是一个整面：深浅差一点，光按砖心算，所以光走过去是一块块暗下来的。
     砖缝成片地有、成片地没有：有的那片每块砖四条边都齐，没有的那片是一整面，不留半截线"""
     r = rng(seed, x0, y0); H = max(1, y1 - y0); c.put(c.box(x0, y0, x1, y1), m, l); tone = noise(c.h, c.w, 90, 60, seed + 3) * .42; quiet = noise(c.h, c.w, 74, 38, seed + 9); nx, ny = -(-(x1 - x0) // tw), -(-(y1 - y0) // th)
-    at = lambda i, j: (min(c.h - 1, max(0, int(y0 + j * th + th / 2))), min(c.w - 1, max(0, int(x0 + i * tw + tw / 2)))); S = np.array([[quiet[at(i, j)] > .0 for i in range(nx + 1)] for j in range(ny + 1)])
+    at = lambda i, j: (min(c.h - 1, max(0, int(y0 + j * th + th / 2))), min(c.w - 1, max(0, int(x0 + i * tw + tw / 2)))); S = np.array([[quiet[at(i, j)] > calm for i in range(nx + 1)] for j in range(ny + 1)])
     for _ in range(2): n = sum(np.pad(S, 1, "edge")[1 + a:S.shape[0] + 1 + a, 1 + b:S.shape[1] + 1 + b].astype(int) for a in (-1, 0, 1) for b in (-1, 0, 1)); S = n > 4      # 孤零零一两块有缝的并进旁边
     for j in range(ny):
         for i in range(nx):
@@ -24,9 +24,9 @@ def stain(c, x, y, n, w=3, seed=0, d=-.8, only="tile"):
         k = max(1, round(w * (1 - i / n) ** .7)); X += r.choice((-.3, 0, 0, .3)); yy = int(y + i)
         if 0 <= yy < c.h: a[yy, max(0, int(X - k / 2)):max(0, int(X - k / 2) + k)] = True
     c.shade(a, d, only)
-def slabs(c, x0, y0, x1, y1, l=3.2, sw=44, sh=22, seed=0, m="stone", vein=.5, fall=(.3, -.5)):
+def slabs(c, x0, y0, x1, y1, l=3.2, sw=44, sh=22, seed=0, m="stone", vein=.5, fall=(.3, -.5), rough=1.0):
     """磨过的绿石板：大块，慢变的深浅，几条石纹，板边吃光"""
-    r = rng(seed, x0, y0); c.put(c.box(x0, y0, x1, y1), m, l); n = noise(c.h, c.w, 26, 9, seed + 1) * .5 + noise(c.h, c.w, 7, 4, seed + 2) * .32; H = max(1, y1 - y0); row = 0; y = y0
+    r = rng(seed, x0, y0); c.put(c.box(x0, y0, x1, y1), m, l); n = noise(c.h, c.w, 26, 9, seed + 1) * .5 + noise(c.h, c.w, 7, 4, seed + 2) * .32; n = n * rough; H = max(1, y1 - y0); row = 0; y = y0
     while y < y1:
         x = x0 - (int(sw * .45) if row % 2 else 0)
         while x < x1:

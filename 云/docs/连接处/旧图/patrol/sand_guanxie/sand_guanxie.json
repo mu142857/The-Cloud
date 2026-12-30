@@ -1,0 +1,156 @@
+{
+ "_comment": "tools/beings/guan.py 画的",
+ "frame": [
+  80,
+  68
+ ],
+ "sheet": "sand_guanxie.png",
+ "count": 28,
+ "cols": 10,
+ "anchor": [
+  36,
+  63
+ ],
+ "faces": "right",
+ "ms": 100,
+ "note": "罐蟹（看懂能躲那场戏）：缩着就是一只罐子。光画死在图里了，不用再打光",
+ "walk": 14,
+ "anims": {
+  "jar": {
+   "frames": [
+    0
+   ],
+   "loop": false,
+   "note": "缩着，就是一只罐子"
+  },
+  "out": {
+   "frames": [
+    1,
+    2,
+    3,
+    3,
+    4,
+    5,
+    5,
+    6,
+    6,
+    7,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "loop": false,
+   "note": "先冒一只眼睛，再一只，左右瞄，各看各的，眨一下，罐子一顶，腿撑出来，1.8 秒。末格接 idle"
+  },
+  "in": {
+   "frames": [
+    24,
+    25,
+    26,
+    26,
+    27,
+    1,
+    0
+   ],
+   "loop": false,
+   "note": "腿一收，往下一墩，眼睛最后缩进去，0.7 秒"
+  },
+  "idle": {
+   "frames": [
+    14,
+    14,
+    14,
+    14,
+    15,
+    15,
+    15,
+    15,
+    14,
+    14,
+    14,
+    13
+   ],
+   "loop": true,
+   "note": "站着，举一下钳子"
+  },
+  "walk": {
+   "frames": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "loop": true,
+   "note": "一格 1.4 像素，每秒 14"
+  }
+ },
+ "eyes": [
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null,
+  null
+ ],
+ "look": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ]
+}

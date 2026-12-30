@@ -92,7 +92,7 @@ for r, x, y, d, ledge in LIFE["people"]["stand"]:
     if ledge:
         if not any(pic["main"].getpixel((x, y + k))[3] for k in range(1, 5)): bad.append(f"敞廊上的人 ({x}, {y}) 脚下是空的")
     elif not any(on(p, x) is not None and abs(on(p, x) - y) <= 10 for p in flat): bad.append(f"站着的人 ({x}, {y}) 脚下没有路")
-for x0, x1, y, k in LIFE["signs"]:
+for x0, x1, y, k, *_ in LIFE["signs"]:
     if not any(on(p, (x0 + x1) / 2) is not None and abs(on(p, (x0 + x1) / 2) - y) < 4 for p in flat): bad.append(f"店名 {k} 那里没有路")
 for k, x0, x1, y in [("喷泉前后抬头", *q) for q in LIFE["lookup"]] + [("湿地", *q[:3]) for q in LIFE["wet"]]:
     if not any(on(p, (x0 + x1) / 2) is not None and abs(on(p, (x0 + x1) / 2) - y) < 4 for p in flat): bad.append(f"{k} {x0}～{x1} 那里没有路")

@@ -42,6 +42,8 @@ ALT = {                                                                    # 乙
  "tile":  "060c0a 0b1712 11251c 183829 214f38 2d6849 40835d 5fa078 8bbd99 bcd9bd e2f0da f7fcee",
  "stone": "0d100e 191c18 292c24 3e4034 575747 75735c 959175 b5b092 d2ccaf ebe6cf faf8ea",
 }
+SRC["plaster"], SRC["marble"] = SRC["tile"], SRC["stone"]; ALT["plaster"], ALT["marble"] = ALT["tile"], ALT["stone"]      # 抹灰墙、磨石：颜色和瓷砖、绿石一样，明暗多分一倍的档（见 walls.py）
+FINE = ("plaster", "marble")
 NAMES = ["none"] + list(SRC); M = {n: i for i, n in enumerate(NAMES)}
 def ramps(alt=False):
     R = np.zeros((len(NAMES), N, 3))
@@ -116,18 +118,23 @@ class K:
         for n in ("m", "l", "q", "a", "nx", "ny", "k", "j"): setattr(s, n, getattr(s, n)[::-1, ::-1].copy())
         s.nx *= -1; s.ny *= -1; return s
     def arr(s, R=None):
-        R = RAMP if R is None else R; l = np.clip(np.floor(s.l + .5) - s.j, 0, N - 1).astype(int)      # j：砖缝。取整以后再暗一档，一道缝要么整条都在、要么整条没有
+        R = RAMP if R is None else R; g = np.isin(s.m, [M[n] for n in FINE]); l = np.clip(np.floor(s.l + .5) - s.j, 0, N - 1).astype(int)      # j：砖缝。取整以后再暗一档，一道缝要么整条都在、要么整条没有
         c = R[s.m, l]
         for t, n in ((s.q, "warp"), (s.a, "lamp")): f = np.clip(np.floor(t * 6 + .5) / 6, 0, .85)[..., None]; c = c * (1 - f) + R[M[n], np.clip(l, 0, N - 1)] * f
+        if g.any():                                                         # 大墙面：相邻两档差得小，光一圈圈暗下去，不会一块块跳
+            v = np.clip(np.floor(s.l[g] * 2 + .5) / 2 - s.j[g], 0, N - 1); lo = np.floor(v).astype(int); hi = np.minimum(lo + 1, N - 1); f = (v - lo)[:, None]; m = s.m[g]; z = R[m, lo] * (1 - f) + R[m, hi] * f
+            for t, n in ((s.q, "warp"), (s.a, "lamp")): u = np.clip(np.floor(t[g] * 14 + .5) / 14, 0, .85)[:, None]; z = z * (1 - u) + (R[M[n], lo] * (1 - f) + R[M[n], hi] * f) * u
+            c[g] = z
         return np.dstack([np.floor(rgb(c) + .5), (s.m > 0) * 255.]).astype(np.uint8)
     def image(s, R=None): return Image.fromarray(s.arr(R))
 
 class Light:
+    soft = False                                                             # True：灯口往上也慢慢暗，墙上不横着切一刀
     """一盏光。p 多强；r 走多远减半；z 离墙多远；cone：只往下照时的半张角（弧度），外头还剩 spill"""
     def __init__(s, x, y, p, r, z=30, tint="q", cone=None, spill=.18, wide=0): s.x, s.y, s.p, s.r, s.z, s.tint, s.cone, s.spill, s.wide = x, y, p, r, z, tint, cone, spill, wide
     def at(s, X, Y):
         dx = X - s.x; dx = np.sign(dx) * np.maximum(0, np.abs(dx) - s.wide); dy = Y - s.y; d = np.sqrt(dx * dx + dy * dy + s.z ** 2); e = s.p / (1 + (d / s.r) ** 2)
-        if s.cone: t = np.abs(np.arctan2(dx, np.maximum(dy, .001))); t = np.where(dy < 0, 3.14, t); e = e * np.clip(1 - (t - s.cone * .6) / (s.cone * .8), s.spill, 1)
+        if s.cone: t = np.abs(np.arctan2(dx, dy if s.soft else np.maximum(dy, .001))); t = t if s.soft else np.where(dy < 0, 3.14, t); e = e * np.clip(1 - (t - s.cone * .6) / (s.cone * .8), s.spill, 1)
         return e, -dx / d, -dy / d
 def light(c, L, face=.55, side=1.35, tint=.62, sky=.5, cap=None):
     """face：正对着我们的平面吃多少；side：朝光、背光的那部分差多少；sky：没有灯时也有一点从上面来的亮"""

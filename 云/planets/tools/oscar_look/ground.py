@@ -4,7 +4,7 @@ import math, numpy as np
 from .kit import K, rng, M
 from .parts import *
 from .fx import note
-from . import goods
+from . import goods, mason as MA
 from .scenes import crowd, footing, low_city
 from oscar_mall import layout as L
 SLAB = 22                                                            # 楼板厚：上面是磨光的地，前沿两道线
@@ -49,11 +49,12 @@ def steps(c, x0, y0, x1, y1, n, m="stone", l=5.0, fill=True, bottom=None, nose=N
 def handrail(c, x0, y0, x1, y1, h=24, n=5, l=5.4, m="gold"):
     """黄铜扶手：一根连着的杆，细立柱真的落在台阶上，两头弯下来"""
     at = lambda u: (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u)
-    for i in range(n + 1): x, y = at(i / n); c.rect(x, y - h, x + 2, y, m, l - .4); c.rect(x, y - h, x + 1, y, m, l + 2.4)
+    k = (y1 - y0) / (x1 - x0)
+    for i in range(n + 1): x, y = at(i / n); x = round(x); [c.rect(q, math.floor(y0 + (q - x0) * k + .5) - h + 1, q + 1, y, m, l + 2.4 if q == x else l - .4) for q in (x, x + 1)]      # 柱顶跟着扶手斜
     c.line([(x0, y0 - h * .52), (x1, y1 - h * .52)], m, l - 1); c.line([(x0, y0 - h), (x1, y1 - h)], m, l + 3.4); c.line([(x0, y0 - h + 1), (x1, y1 - h + 1)], m, l); c.line([(x0, y0 - h + 2), (x1, y1 - h + 2)], m, l - 2)
 def wall(c, x0, y0, x1, y1, l=4.2, sw=46, sh=26, seed=0, fall=(.3, -.5), vein=.3):
     """磨光石墙，不带斜亮纹：每块石头自己有深浅，相邻几块连成一片亮或一片暗，偶尔一块带半边反光。记下每个格子属于哪一块（灯光要按块算）"""
-    stone(c, x0, y0, x1, y1, l, sw, sh, seed, fall, sheen=(), vein=vein)
+    MA.ashlar(c, x0, y0, x1, y1, l, "big", seed)
     if not hasattr(c, "bx"): c.bx = np.full((c.h, c.w), -999.); c.by = np.full((c.h, c.w), -999.); c.bn = np.zeros((c.h, c.w))
     q = c.cut(x0, y0, x1, y1); X, Y = xx[q], yy[q]; row = np.floor((Y - y0) / sh); o = x0 - np.where(row % 2 > 0, sw // 2, 0); col = np.floor((X - o) / sw)
     n = np.abs(np.sin(row * 12.9898 + col * 78.233 + seed * 3.7) * 43758.5453) % 1; big = np.sin(col * .9 + seed) + np.cos(row * 1.3 + col * .5 + seed * 2)
@@ -153,6 +154,7 @@ def hall():
     c.dim(x0, y0, x1, y0 + 5, -2); goods.vault(c, 1150, F - 58, 46); goods.boxes(c, 1226, 44, 8, 11, 13, 9, 3)
     for x in (1090, 1212, 1346): column(c, x, t, F, 17, "stone", 4.2, True, "gold", .1)
     floor(c, F, 5, 3.9, 0, 1500, 270, (6, 11, 17, 26, 50), (40, 58, 80, 104, 140), (1, 3)); ripple(c, 330, F, mouth | c.box(262, 40, 398, F) & (c.m == M["copper"]), 250, 410, 42, 1.15); glint(c, 430, F + 2, 640, 270, 26, .5, 1.6)
+    c.rect(0, F + 22, 1500, F + 23, "gold", 6.4); c.rect(0, F + 23, 1500, F + 25, "stone", 5); c.rect(0, F + 25, 1500, F + 31, "stone", 3); c.m[F + 31:] = 0      # 地面只留照得出倒影的一截，再往下是托着它的石拱（plane.under）
     return c, 0, 1590
 
 # ================================================================ 二、账房廊   主角：台阶后头那扇通高的拱窗，里面账本码到天花板
@@ -303,8 +305,9 @@ def street():
     """x 0–2980，y 1170–1402。脚底 210。老东西、帽子店（上头敞廊）→ 钟表行（通高）→ 楼缝和扶梯 → 裁缝 → 俱乐部（通高）。1262 以东头上是广场的边"""
     c = room(2980, 234); F = 210; E = 1248; S = F - 108
     wall(c, 0, 0, 2980, F, 4.0, 62, 33, 21, (.2, -.5))
-    slab(c, 700, E, 0, 6); slab(c, E, 2980, 20, 8, 4.2, 26); c.rect(E - 3, 0, E, 56, "stone", 6.6)
-    t = molding(c, 700, E, 22, ((2, 6.6, 0), (4, 4.6, 0)), cast=5); t2 = molding(c, E, 2980, 56, ((2, 6.6, 0), (4, 4.6, 0), (2, 6, 0)), cast=6)
+    MA.ashlar(c, 1776, 56, 2980, F, 4.0, "big", 21, (.2, -.6), busy=.42)
+    slab(c, 700, E, 0, 6); MA.deck(c, E, 2980, 20, 26, 8, ends=(1, 0), worn=((1500, 1620), (2380, 2420), (2960, 2980))); c.rect(E - 3, 0, E, 56, "stone", 6.6)
+    t = molding(c, 700, E, 22, ((2, 6.6, 0), (4, 4.6, 0)), cast=5); t2 = 64; MA.shadow(c, E, 2980, 65, 6)
     c.rect(700, F - 8, 1860, F, "stone", 3); c.rect(700, F - 8, 1860, F - 7, "stone", 6.4)
     storey(c, 700, 966, t, S, (706, 792, 878, 960), 1170, 15); antique(c, 736, S + 10, F); hats(c, 852, 966, S + 10, F); wall(c, 700, S + 12, 736, F, 3.8, 36, 24, 3); pilaster(c, 718, S + 12, F, 12, "stone", 4.6)
     # 钟表行：通高的一栋
@@ -320,7 +323,8 @@ def street():
     for x in (1606, 1776): column(c, x, t2 + 2, F, 20, "stone", 4.6, True, "gold", .1)
     door2(c, 1668, 1714, 98, F); fascia(c, 1652, 1730, 72, 20, "俱乐部", "wine")
     for x0, x1, who in ((1620, 1646, "牛"), (1736, 1762, "蛤蟆")): frame(c, x0, 84, x1, F - 14, 3); coffer(c, x0 + 3, x1 - 3, 87, F - 14, x0, 5); crowd(c, [(who, (x0 + x1) // 2, F - 16, 0, 1 if x0 < 1690 else -1, "l", .5)]); c.rect(x0 - 3, 84, x0, F - 13, "copper", 3) ; k = c.box(x0 - 60, 80, x0, F) ; c.rect(x0 + 3, F - 40, x1 - 3, F - 14, "wood", 3.4); c.rect(x0 + 3, F - 40, x1 - 3, F - 38, "gold", 7); gleam(c, x0 + 3, 87, x1 - 3, F - 40, x0, 1)
-    for x in range(1960, 2980, 220): column(c, x, t2 + 3, F, 20, "stone", 4.2, True, "gold", .1)
+    molding(c, 1862, 2980, F, ((2, 7, 0), (4, 4.8, 0)), cast=5); c.rect(1862, F - 7, 2980, F, "stone", 3); c.rect(1862, F - 7, 2980, F - 6, "stone", 6)      # 柱子站在一道台座上
+    for x in (1960, 2180, 2400, 2620, 2847): column(c, x, t2 + 3, F, 20, "stone", 4.2, True, "gold", .1)
     slab(c, 700, 1860, F, 13); c.m[:, :700] = 0; c.m[:20, E:] = 0
     return c, 0, 1170
 
@@ -356,14 +360,14 @@ def plaza():
     """x 1240–2980，y 810–1212。广场的地 380，高台的地 230。喷泉立在高台正中，金楼就在它后头；高台底下那一层是银行的门厅"""
     ox, oy = 1240, 810; c = room(1740, 402); F, B, G = 1190 - oy, 1040 - oy, G_ - ox
     X = lambda n: L.N[n][0] - ox
-    a, b = X("高台西"), X("高台东"); wall(c, a, B, b, F, 3.9, 44, 25, 31, (.3, -.6), .25); T = B + DEEP + 10
+    a, b = X("高台西"), X("高台东"); MA.ashlar(c, a, B, b, F, 4.0, "big", 31, (.3, -.6), busy=.4); T = B + DEEP + 10
     t = molding(c, a, b, B + DEEP, ((3, 6.8, 2), (3, 4.8, 1), (2, 6.4, 0)), cast=0); dentil(c, a, b, t, "stone", 5, 5, 3, 5); c.dim(a, t + 5, b, t + 9, -1.2); c.rect(a, F - 9, b, F, "stone", 3); c.rect(a, F - 9, b, F - 8, "stone", 6.6)
     # 正中：银行大门，两边各一间大玻璃，再往外是静墙和两间铺子
     c.rect(G - 34, T + 24, G + 35, F, "stone", 1.4); coffer(c, G - 32, G + 33, T + 26, F, 4, 5.4); chandelier(c, G, T + 30, 26, 1); goods.revolve(c, G - 20, G + 21, F - 58, F); [(c.rect(G + q, T + 26, G + q + 2, F, "copper", 4), c.rect(G + q, T + 26, G + q + 1, F, "copper", 7)) for q in (-28, 27)]
     c.rect(G - 128, T + 6, G + 129, T + 22, "stone", 4.4); c.rect(G - 128, T + 21, G + 129, T + 22, "gold", 7); text(c, "奥斯卡银行", G, T + 6, "gold", 8.6, 12, 6)
     for s, who in ((-1, "蛤蟆"), (1, None)): x = G + s * 84; bankglass(c, x - 27, x + 28, T + 30, F - 6, 5 + s, who)
     for q in (-122, -44, 44, 122): column(c, G + q, T + 22, F, 16, "stone", 4.8, True, "gold", .1)
-    for s in (-1, 1): x = G + s * 184; wash(c, x, T + 40, 22, 40, 1.7, T); candle(c, x, T + 40)
+    from . import bays; [bays.blinds(c, G + s * 180 - 39, G + s * 180 + 39, T + 30, F - 6, 21 + s, .5 + .2 * (s > 0)) for s in (-1, 1)]
     for s, w in ((-1, "交易厅"), (1, "旅馆")):
         x0, x1 = sorted((G + s * 242, G + s * 346)); fascia(c, x0, x1, T + 6, 20, w, "wood" if s < 0 else "wine")
         if s < 0:
@@ -373,11 +377,10 @@ def plaza():
         else:
             door2(c, x0 + 32, x1 - 32, T + 36, F, 4.4, "copper"); [(frame(c, x - 9, T + 40, x + 10, F - 16, 3), coffer(c, x - 6, x + 7, T + 43, F - 19, x, 5), goods.curtain(c, x - 6, x + 1, T + 43, F - 19, 0), gleam(c, x - 6, T + 43, x + 7, F - 19, x, 1)) for x in (x0 + 14, x1 - 14)]
     for q in (-352, -236, 236, 352): pilaster(c, G + q - 6, T, F, 12, "stone", 4.6)
-    slab(c, a - 4, b + 4, B, 12, 4.4, DEEP)
+    MA.deck(c, a - 4, b + 4, B, DEEP, 12, 4.4, ends=(1, 1), low=False); bays.ribbon(c, a + 24, b - 24, B + 14, B + 34, 12, G, 5)
     # 大台阶：两段，每级的棱吃到金光
     for s, p, q in ((1, X("高台西脚"), a), (-1, X("高台东脚"), b)):
-        steps(c, p, F, q, B, 18, l=4.8, bottom=F, nose="gold")
-        for o, m, l in ((15, "stone", 1.8), (16, "gold", 5.6), (17, "stone", 5.4)): c.line([(p + s * (o + 8), F - 9), (q, B + o + 8 - 6)], m, l)
+        MA.stairs(c, p, F, q, B, 15, F, 4.7, 5 + s); u, v = sorted((q, q + s * 15)); from . import plane; h0, h1 = sorted((p + s * 116, p + s * 170)); plane.arch(c, h0, h1, F - 44, F - 70, 3.3, 45 + s, plane.SRC[0], F, 8, jamb=True); balustrade(c, h0, h1, F, 22, "stone", 4, 8, 60); MA.pier(c, u, v, T, F, 4.7, 40 + s, cap=False)
     # 西边：石栏杆后头就是天
     p, q = 8, X("高台西脚") - 6
     for x0, x1 in ((p, 150), (182, 330), (404, 535)): balustrade(c, x0, x1, F, 25, "stone", 4.4, 9, 200)

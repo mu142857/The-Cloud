@@ -59,11 +59,11 @@ def rope():
         c.rect(x - 4, 22, x + 5, 96, "copper", 2.4); c.rect(x - 4, 22, x - 1, 96, "copper", 4.8); c.rect(x + 2, 22, x + 5, 96, "copper", 1.2); c.rect(x - 7, 26, x + 8, 32, "copper", 3.4); c.rect(x - 7, 26, x + 8, 27, "copper", 7); c.oval(x + .5, 14, 9, 9, "copper", 2.8); c.oval(x - 2, 11, 5, 5, "copper", 5.6); c.oval(x - 3, 10, 2, 2, "gold", 9)
     return c
 def pier():
-    """一根贴着镜头的大石柱：凹槽一道深一道亮，朝灯那侧接着暖光，柱脚三道线"""
-    c = room(60, 300); a = c.box(8, 0, 52, 300); u = (xx - 30) / 22; c.put(a, "stone", 2.2 + np.select([u < -.8, u < -.5, u < -.1, u < .3, u < .7], [2.6, 1.6, .7, 0, -.8], -1.5))
-    for q in range(12, 50, 7): c.rect(q, 0, q + 2, 278, "stone", 1.2 - (q - 12) / 40); c.rect(q + 2, 0, q + 3, 278, "stone", 4.4 - (q - 12) / 13)
-    s = xx + yy * .8; c.shade(a & (s % 170 < 22), .8); c.rect(8, 0, 9, 278, "copper", 6.4)
-    for y, h, w, l in ((276, 5, 26, 4), (281, 8, 24, 2.4), (289, 11, 29, 3.2)): c.rect(30 - w, y, 30 + w, y + h, "stone", l); c.rect(30 - w, y, 30 + w, y + 1, "stone", l + 2.6); c.rect(30 + w * .4, y + 1, 30 + w, y + h, "stone", l - 1.2)
+    """一根贴着镜头的大石柱：凹槽一道深一道亮，朝灯那侧接着暖光，柱脚三道线。柱身要长到画面底边以下，柱脚不能悬在半空"""
+    c = room(60, 372); a = c.box(8, 0, 52, 372); u = (xx - 30) / 22; c.put(a, "stone", 2.2 + np.select([u < -.8, u < -.5, u < -.1, u < .3, u < .7], [2.6, 1.6, .7, 0, -.8], -1.5))
+    for q in range(12, 50, 7): c.rect(q, 0, q + 2, 350, "stone", 1.2 - (q - 12) / 40); c.rect(q + 2, 0, q + 3, 350, "stone", 4.4 - (q - 12) / 13)
+    s = xx + yy * .8; c.shade(a & (s % 170 < 22), .8); c.rect(8, 0, 9, 350, "copper", 6.4)
+    for y, h, w, l in ((348, 5, 26, 4), (353, 8, 24, 2.4), (361, 11, 29, 3.2)): c.rect(30 - w, y, 30 + w, y + h, "stone", l); c.rect(30 - w, y, 30 + w, y + 1, "stone", l + 2.6); c.rect(30 + w * .4, y + 1, 30 + w, y + h, "stone", l - 1.2)
     return c
 def fringe():
     """头顶店棚垂下来的一道：绒布一折一折，边上一道金线，坠着穗"""

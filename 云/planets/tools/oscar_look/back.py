@@ -241,8 +241,8 @@ def next_door():
         if not 1420 < q < 1740: posts.append((q, T(476) + int(r.integers(-4, 5))))
         q += int(r.choice([64, 150, 190, 230, 96]))
     for x, y in posts:
-        c.rect(x, y - 44, x + 2, y + 70, 2.4); c.fog = -.5
-        c.rect(x - 2, y - 45, x + 4, y - 44, 3); c.oval(x + 1, y - 49, 3.4, 4, 6, "灯"); c.rect(x - 1, y - 54, x + 3, y - 53, 3)
+        c.fog = -.3; c.rect(x, y - 44, x + 2, y + 70, .1); c.rect(x - 1, y - 20, x + 3, y - 18, .1); c.fog = -.5      # 杆子比墙暗，背着自己那团光才看得见，灯不飘
+        c.rect(x - 3, y - 45, x + 5, y - 43, .1); c.oval(x + 1, y - 49, 3.4, 4, 6, "灯"); c.rect(x - 3, y - 54, x + 5, y - 52, .1); c.rect(x - 1, y - 56, x + 3, y - 54, .1)
         c.fog = 0.
     return finish(c, .08, .86, T(300), T(620), .6, 67, 1.6, posts)
 

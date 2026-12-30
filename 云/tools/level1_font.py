@@ -11,16 +11,18 @@
 
 跑法："/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" tools/level1_font.py
 scripts/ui_theme.gd 读的就是 PixelFont_ui.ttf（没有这个文件会退回原字体）。
+星球模块单独用 planets/fonts/PixelFont_ui.ttf，生成时加 --planets。
 """
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 
 from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "fonts" / "PixelFont.ttf"
-DST = ROOT / "fonts" / "PixelFont_ui.ttf"
+DST = (ROOT / "planets" if "--planets" in sys.argv else ROOT) / "fonts" / "PixelFont_ui.ttf"
 CELL = 1024 / 14                    # 一个点阵格 = 73.14 单位
 TIGHT = ".,'!;:\"`?)"             # 只收紧左边空 >= 2 格的那些（ASCII 半角；中文的全角标点和弯引号不动）
 
@@ -37,6 +39,20 @@ EXTRA = [
     # Guillemets français, 7 cases d’avance comme les autres signes demi-chasse.
     ("«", ["  #  #", " #  #", "#  #", " #  #", "  #  #"], 7, 0, 7),
     ("»", ["#  #", " #  #", "  #  #", " #  #", "#  #"], 7, 0, 7),
+    # 豆子的残局，棋面与走法提示共用同一个「車」。
+    ("車", [
+        "     ##     ",
+        "############",
+        "     ##     ",
+        " ########## ",
+        " ##  ##  ## ",
+        " ########## ",
+        " ##  ##  ## ",
+        " ########## ",
+        "     ##     ",
+        "############",
+        "     ##     ",
+    ], 14, 1, 10),
 ]
 
 

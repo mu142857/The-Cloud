@@ -7,7 +7,7 @@ from .mid import bridge_y
 from .tower import TW, TH, TX, TY
 ROOT = Path(__file__).resolve().parents[3]; ART = ROOT / "planets/art/oscar/mall"
 TOWER_FAR = (.80, .76, .78)                    # 站得远时楼身乘的颜色；走到跟前是 1
-STEPS = [("扶梯东脚", "扶梯东口", 1386), ("扶梯西脚", "扶梯西口", 1226)]      # 下、上、只画到多高为止（上半截钻进街面底下）
+STEPS = [("扶梯东脚", "扶梯东口", 1352), ("扶梯西脚", "扶梯西口", 1226)]      # 下、上、只画到多高为止（上半截钻进街面底下）
 def tower_k(d): return min(1, max(0, (abs(d) - 260) / 700))
 
 class Scene:

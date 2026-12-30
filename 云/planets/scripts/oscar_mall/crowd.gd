@@ -99,7 +99,7 @@ func _side(x: float, y: float) -> float:
 ## 扶梯：一级一级往上走，走到顶钻进地板。快慢和 mall.gd 带人走的一样
 class Treads extends Node2D:
 	const FACE := Color8(43, 52, 66)
-	const LIP := Color8(214, 168, 104)
+	const LIP := Color8(125, 151, 165)
 	const EDGE := Color8(26, 28, 42)
 	var spec: Dictionary                    # {speed 一秒几级, list [[x0, y0, x1, y1, 只画到多高, …]]}
 	var origin := Vector2.ZERO

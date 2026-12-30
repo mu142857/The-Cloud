@@ -84,7 +84,7 @@ def piece(ch, seed):
             L += .075 if lit > .45 else (-.045 if lit < -.35 else .0)
         put(a, y, x, L, C, h)
     # 刻字：槽里暗，右下的槽沿接光，左上的沿落影
-    g = glyph(ch)
+    g = glyph("車" if ch == "车" else ch)
     gy, gx = round(cy - g.shape[0] / 2 + .3), round(cx - g.shape[1] / 2 + .3)
     cut = np.zeros((S, S), bool)
     cut[gy:gy + g.shape[0], gx:gx + g.shape[1]] = g

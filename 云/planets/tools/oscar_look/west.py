@@ -106,7 +106,7 @@ def old_street():
                 for j in range(5): q, y = x0 + 5 + i * 6, 440 + j * 11; c.rect(q, y, q + 5, y + 9, "wood", 2.4); c.rect(q + 1, y + 2, q + 3, y + 6, "gold", 8 - (i + j) % 3)
         c.rect(x0 + 3, F - 38, x1 - 3, F - 17, "wood", 3.6); c.rect(x0 + 3, F - 38, x1 - 3, F - 36, "gold", 7); gleam(c, x0 + 3, 425, x1 - 3, F - 38, x0, 1)
     for x in (134, 192): column(c, x, 414, F, 12, "stone", 4.6, False, "gold", .1)
-    wash(c, 300, 494, 20, 40, 1.7, 420); candle(c, 312, 498)
+    from . import bays, plane; bays.loggia(c, 254, 330, 388, F, 61, plane.SRC[0])      # 12-30：梯子后头的空墙打通，后面是城
     # 外头那道石梯：两段折上去，歇脚台底下一只牛腿托着
     flight(c, 330, F, 230, P, 10, 4.6); slab(c, 182, 240, P, 5, 4.2, 9); c.poly([(186, P + 19), (236, P + 19), (198, P + 40)], "stone", 3.4); c.line([(186, P + 19), (198, P + 40)], "stone", 6.4); flight(c, 230, P, 350, G, 12, 4.8)
     # 楼缝：公寓和理发店中间，从地到天

@@ -294,9 +294,12 @@ func _update_prompt() -> void:
 	super._update_prompt()
 	if sign_tag == null: return
 	var say := ""
+	var over := []                          # 有的牌子不跟着人：挂在那样东西正上方，不盖住它
 	if not busy and not prompt.visible and player.state == "ground" and gaze <= 0.05 and not player.hands:
 		for q: Array in facts.signs:
-			if player.position.x >= q[0] and player.position.x <= q[1] and absf(player.position.y - q[2]) < 6.0: say = word("mall_" + str(q[3]))
+			if player.position.x >= q[0] and player.position.x <= q[1] and absf(player.position.y - q[2]) < 6.0:
+				say = word("mall_" + str(q[3]))
+				over = [(q[0] + q[1]) / 2.0, q[4]] if q.size() > 4 else []
 		if say == "" and _at_stairs() and _act_here().is_empty(): say = "E  " + word("mall_platform")
 		if say == "" and _gazed < 2 and _can_gaze(): say = word("mall_look")
 	sign_tag.visible = say != ""
@@ -305,4 +308,5 @@ func _update_prompt() -> void:
 		sign_tag.text = say
 		sign_tag.reset_size()
 	var at: Vector2 = player.position - area.origin
+	if over: at = Vector2(over[0], over[1] + float(player.look.tall()) + 6.0) - area.origin
 	sign_tag.position = Vector2(clampf(roundf(at.x - sign_tag.size.x / 2.0), 6.0, VIEW.x - 6.0 - sign_tag.size.x), roundf(at.y - float(player.look.tall()) - 12.0 - sign_tag.size.y))

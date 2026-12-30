@@ -66,7 +66,7 @@ class Game:
             n = int(abs(x1 - x0) / 12)
             for i in range(n):
                 u = (i + (t * 3.5) % 1) / n; x, y = rnd(x0 + (x1 - x0) * u), rnd(y0 + (y1 - y0) * u)
-                if y >= top: x -= cx; y -= cy; dr.rectangle((x - 6, y - 5, x + 5, y + 2), fill=(43, 52, 66)); dr.rectangle((x - 6, y - 5, x + 5, y - 5), fill=(214, 168, 104)); dr.rectangle((x - 6, y - 4, x - 6, y + 2), fill=(26, 28, 42))
+                if y >= top: x -= cx; y -= cy; dr.rectangle((x - 6, y - 5, x + 5, y + 2), fill=(43, 52, 66)); dr.rectangle((x - 6, y - 5, x + 5, y - 5), fill=(125, 151, 165)); dr.rectangle((x - 6, y - 4, x - 6, y + 2), fill=(26, 28, 42))
         hands = []
         for q in d["lifts"]:
             y = (lifts or {}).get(q["x"], q["stops"][0] if q["lock"] else q["stops"][-1]); x = q["x"]; at = y - 76; put(s.p("配重"), x + 11 - cx, q["stops"][0] - 60 + (q["stops"][-1] - y) * .94 - cy); top = q["stops"][0] - 88
