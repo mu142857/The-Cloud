@@ -3,6 +3,7 @@ extends Node2D
 ## 各站独立场景让开发地图始终能标出当前站。站台试乘不读写正篇进度或钱包。
 ## 坐车一律先在售票机买票，再刷票进车厢，买票、票、车厢都在 scripts/oscar_metro/（接法见 docs/奥斯卡地铁_接线.md）。
 
+const PIX := preload("res://planets/scripts/pixel_draw.gd")
 const MALL := "res://planets/scenes/oscar_mall.tscn"
 const DIALOG := preload("res://scripts/story_dialogue.gd")
 const HALL := preload("res://planets/scripts/oscar_hall.gd")
@@ -303,7 +304,7 @@ func _lights() -> void:
 	if visit.registered and int(visit.message) < 0:
 		var pulse := 0.65 + 0.35 * sin(clock * 4.0)
 		weather.draw_rect(Rect2(1325, 62, 4, 3), Color(0.5, 1, 0.74, pulse))
-		weather.draw_circle(Vector2(1327, 63), 6, Color(0.4, 1, 0.69, 0.12 * pulse))
+		PIX.disc(weather, Vector2(1327, 63), 6, Color(0.4, 1, 0.69, 0.12 * pulse))
 
 
 func _process(delta: float) -> void:

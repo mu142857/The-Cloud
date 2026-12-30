@@ -13,6 +13,7 @@ const BACK_ROW := 16
 const MID_ROW := 12
 const LAW := "res://planets/art/oscar/law/"
 const OFFICE := "res://planets/scenes/oscar_office.tscn"
+const NOTICE := 508.0          # 事务所窗台底下贴的招聘启事，点了才看
 const BAG := preload("res://planets/art/oscar/law/file.png")
 const SUIT := preload("res://art/city/hood_100.png")
 const SLIDE := preload("res://audio/sfx/paper_slide.wav")
@@ -81,6 +82,8 @@ var spot_x := EAST                     # 正在进出的那个口的中线
 var pieces := {}
 var printer: Texture2D
 var office_open := false
+var notice := Label.new()
+var notice_t := 0.0
 
 func _enter_tree() -> void:
 	# 行人在自己的 _ready 里就排好了，得赶在那之前写。
@@ -158,11 +161,21 @@ func _ready() -> void:
 	dye.set_shader_parameter("rim",Color("97b5bc"))
 	suit.material = dye
 	counsel.add_child(papers)
+	counsel.move_child(papers,0)                                     # 排在斗篷后面
 	papers.draw.connect(_folio)
 	process_priority = 5
 	DevWarp.visibility_changed.connect(_map_toggle)
 	hud.layer = 15
 	add_child(hud)
+	pieces.office_notice = _art("res://planets/art/oscar/office/notice.png")
+	hud.add_child(notice)
+	notice.theme = UITheme.get_theme()
+	notice.add_theme_stylebox_override("normal",UITheme.box(Color("10191ff2")))
+	notice.add_theme_color_override("font_color",Color("d5dfd6"))
+	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notice.hide()
 	hud.add_child(label)
 	label.theme = UITheme.get_theme()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -220,6 +233,7 @@ func _draw_rooms() -> void:
 func _draw_wall() -> void:
 	wall.draw_texture(pieces.gate_west,Vector2(0,36))
 	wall.draw_texture(pieces.office_front,Vector2(392,36))
+	wall.draw_texture(pieces.office_notice,Vector2(NOTICE-12.0,168))
 	wall.draw_texture(pieces.gate_east,Vector2(1150,36))
 	var font := UITheme.font()
 	var nameplate := I18n.row_text(["Legal Metro","法务部地铁","Métro Droit"])      # 两个口都能进站，写一样的
@@ -240,31 +254,18 @@ func _slip() -> void:
 		desk.draw_rect(Rect2(PRINT-7.0,184,10,1),Color("344244"))
 		desk.draw_rect(Rect2(PRINT-7.0,187,7,1),Color("344244"))
 
+# 皮包提在他身子那一侧，斗篷盖住半边，手也在斗篷里。不另画手：作者的兜帽人自己有手。
 func _folio() -> void:
 	var bob := 1 if suit.frame in [1,2,5,6] else 0
 	papers.draw_rect(Rect2(-16,0,29,2),Color("10111dbd"))
-	var flash := fposmod(tick,2.1)
-	var raise := roundi(5.0*smoothstep(0,0.2,flash)*(1.0-smoothstep(0.65,0.95,flash)))
-	papers.draw_texture(BAG,Vector2(-29,-62+bob-raise))
-	# 暖表盘从卷宗后探出。右向的人群全是冷色，只有这只表的反光和票根同色。
-	var wrist := Vector2(-13,-69+bob-raise)
-	# 手指勾住提梁，手腕和提梁一起抬高。
-	papers.draw_line(Vector2(-1,-50+bob),wrist,Color("212738"),8)
-	papers.draw_line(Vector2(-3,-52+bob),wrist,Color("4c5869"),4)
-	papers.draw_line(wrist,Vector2(-8,-62+bob-raise),Color("514342"),6)
-	papers.draw_line(Vector2(-12,-64+bob-raise),Vector2(-6,-62+bob-raise),Color("ae8065"),3)
-	papers.draw_circle(wrist,4,Color("9b613f"))
-	papers.draw_circle(wrist,3,Color("ffd395"))
-	papers.draw_line(wrist,wrist+Vector2(-2,-1),Color("643527"))
-	if flash>0.24 and flash<0.42:
-		papers.draw_rect(Rect2(wrist.x-6,wrist.y-1,13,1),Color("ffe8be"))
-		papers.draw_rect(Rect2(wrist.x,wrist.y-5,1,9),Color("ffe8be"))
+	papers.draw_texture(BAG,Vector2(-32,-52+bob),Color(0.80,0.78,0.80))
 
 func _process(dt: float) -> void:
 	# 镜头只在这三屏里跟人。碰到街口不许从另一边绕回来。
 	var x := hero.position.x
 	var target := clampf(x+hero.facing*36.0,240,1200)
 	cam.position.x = lerpf(cam.position.x,target,1-exp(-4.0*dt))
+	_hold_notice(dt)
 	var wet: ShaderMaterial = $Wet/Rect.material
 	wet.set_shader_parameter("cam_left",cam.position.x-240)
 	wet.set_shader_parameter("chen_x",x-cam.position.x+240)
@@ -284,7 +285,7 @@ func _process(dt: float) -> void:
 	tick += dt
 	if x <= 1210: heading_out = true
 	if x <= 235: passed_lamp = true
-	# 往左去核对案卷。没跟上就停下来对表，跑过头也可以折返。查完才去车站。
+	# 往左去核对案卷。没跟上就停下来等，跑过头也可以折返。查完才去车站。
 	waiting = maxf(0,waiting-dt)
 	var end := LAST if casebook.locked or passed_lamp else LAMP
 	# 章鱼平走每秒 72（晨是 150），他也按同样的比例放慢，追不追得上和原来一样。
@@ -315,6 +316,24 @@ func _near_printer() -> bool:
 func _near_kiosk() -> bool:
 	return kiosks[_side()].near(hero.position.x)
 
+func _near_notice() -> bool:
+	return absf(hero.position.x-NOTICE) <= 25
+
+# 招聘启事：看一会儿自己收，走开也收。
+func _read_notice() -> void:
+	notice.text = I18n.row_text(["Qualified lawyers wanted.\nNo degree required.\nNo experience required.\nReading an advantage.","诚聘专业律师\n无学历要求\n无经验要求\n识字优先","Recherche avocats qualifiés.\nSans diplôme.\nSans expérience.\nSavoir lire est un plus."])
+	var wide := 0.0
+	for line: String in notice.text.split("\n"):
+		wide = maxf(wide,UITheme.font().get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
+	notice.size = Vector2(ceilf(wide)+26,88)
+	notice_t = 5.0
+	_hold_notice(0.0)
+
+func _hold_notice(dt: float) -> void:
+	notice_t = maxf(0,notice_t-dt)
+	notice.visible = notice_t > 0.0 and absf(hero.position.x-NOTICE) <= 60 and not casebook.visible and not DevWarp.visible
+	notice.position = Vector2(roundf(clampf(NOTICE-cam.position.x+240-notice.size.x*0.5,8,472-notice.size.x)),30)
+
 func _near_office() -> bool:
 	return absf(hero.position.x-DOOR) <= 32
 
@@ -330,7 +349,7 @@ func _prompt() -> void:
 	focus = ""
 	# 几样挨在一起时认最近的。
 	var best := INF
-	for spot: Array in [["file",_near_case(),lawyer_x],["ticket",_near_printer(),PRINT],["kiosk",_near_kiosk(),KIOSKS[_side()]],["gate",_near_gate(),_gate()],["office",_near_office(),DOOR]]:
+	for spot: Array in [["file",_near_case(),lawyer_x],["ticket",_near_printer(),PRINT],["kiosk",_near_kiosk(),KIOSKS[_side()]],["gate",_near_gate(),_gate()],["office",_near_office(),DOOR],["notice",_near_notice(),NOTICE]]:
 		if spot[1] and absf(x-spot[2]) < best:
 			best = absf(x-spot[2])
 			focus = spot[0]
@@ -344,6 +363,7 @@ func _prompt() -> void:
 			else: words = I18n.row_text(["Board for %s","刷票上车  去%s","Monter : %s"]) % FARE.stop_name(to)
 		"kiosk": words = kiosks[_side()].label()
 		"office": words = I18n.row_text(["Trainee law office","见习律师事务所","Cabinet des stagiaires"] if office_open else ["Office closed","事务所没开门","Cabinet fermé"])
+		"notice": words = I18n.row_text(["Job notice","招聘启事","Offre d'emploi"])
 		"ticket": words = I18n.row_text(["Arrival receipt","到站收据","Reçu d'arrivée"])
 		"file": words = I18n.row_text(["Copy R-07","存根 R-07","Souche R-07"] if casebook.locked else ["Case file","查看案卷","Voir le dossier"])
 	label.text = "E  " + words
@@ -389,9 +409,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif _near_kiosk() and kiosks[_side()].box().has_point(at): spot = "kiosk"
 			elif _near_gate() and Rect2(_gate()-46,78,92,150).has_point(at): spot = "gate"
 			elif _near_office() and Rect2(DOOR-25,82,50,146).has_point(at): spot = "office"
+			elif _near_notice() and Rect2(NOTICE-18.0,162,36,44).has_point(at): spot = "notice"
 	elif not (event is InputEventKey and event.pressed and not event.echo and event.keycode in ACT): return
 	if spot == "": return
 	get_viewport().set_input_as_handled()
+	if spot == "notice":
+		_sound(OPEN)
+		_read_notice()
+		return
 	hero.dir = 0
 	hero.vel = 0.0
 	label.hide()

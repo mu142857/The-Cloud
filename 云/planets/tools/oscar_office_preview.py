@@ -17,7 +17,7 @@ from oscar_office_kit import H, W, over
 A = art.ROOT / "planets/art/oscar/office"; S = art.ROOT / "planets/scripts/oscar_office"; J = json.loads((A / "office.json").read_text()); R, P, B = J["room"], J["people"], J["bench"]
 FONT = ImageFont.truetype(str(art.ROOT / "fonts/PixelFont_ui.ttf"), 14)
 LANG = {"en": 0, "zh": 1, "fr": 2}
-SRC = {n: re.sub(r"\s*#[^\n\"]*$", "", (S / f"{n}.gd").read_text(), flags=re.M) for n in ("office", "bench")}
+SRC = {n: re.sub(r"\s*#[^\n\"]*$", "", (S / f"{n}.gd").read_text(), flags=re.M) for n in ("office", "bench_tape", "bench_umbrella")}
 
 
 def table(name, text):
@@ -33,7 +33,7 @@ def table(name, text):
 
 
 CASE = (S / "case_198.gd").read_text(); STEPS, BENCH = table("STEPS", CASE), table("BENCH", CASE)
-def const(name, src="bench"):
+def const(name, src="bench_tape"):
     v = re.search(rf"^const {name} := (.+)$", SRC[src], re.M).group(1); n = [int(float(x)) for x in re.findall(r"-?\d+\.?\d*", v.replace("Vector2", ""))]; return n[0] if len(n) == 1 else n
 _png = {}
 def png(n):
@@ -81,24 +81,26 @@ def blend_px(a, c, x, y):
             if c[r, q, 3] > 127 and 0 <= y + r < a.shape[0] and 0 <= x + q < a.shape[1]: a[y + r, x + q] = c[r, q]
 
 
-def street(o, lang):
+def street(o, lang, passer=None):
     blend(o, png("street"), -8, 0)
     for n, w, h, row, x, y, lo, hi, rim, left in ((90, 66, 90, 1, 384, 214, (26, 33, 34), (54, 63, 64), (92, 106, 106), 1), (90, 66, 90, 5, 446, 214, (26, 33, 34), (54, 63, 64), (92, 106, 106), 0), (90, 66, 90, 0, 600, 214, (26, 33, 34), (54, 63, 64), (92, 106, 106), 1), (110, 79, 110, 2, 404, 226, (7, 11, 12), (26, 32, 34), (70, 82, 84), 1), (110, 79, 110, 9, 474, 226, (7, 11, 12), (26, 32, 34), (70, 82, 84), 0)):
         s = art.pic(f"art/city/hood_{n}.png")[row * h:row * h + h, (row * 3 % 8) * w:(row * 3 % 8) * w + w]; g = s[..., 0].astype(float); lo, hi, rim = (np.array(v, float) for v in (lo, hi, rim))
         c = np.where((g > 190)[..., None], rim, lo + (hi - lo) * np.clip((g - 30) / 146, 0, 1)[..., None]); c = np.dstack([c, s[..., 3]]).astype(np.uint8); blend(o, c[:, ::-1] if left else c, x - w / 2, y - h)
+    if passer is not None: inf = P["passer"]; blend(o, cell("passer", inf, passer // 7 % inf["n"]), passer - inf["foot"][0], 202 - inf["foot"][1])
     blend(o, cell("glass", dict(cell=[130, 112], cols=1), LANG[lang]), 346, 54)
 
 
-def scene(lang="zh", lit=True, sway=0, door=0, client=None, spot=335, heap=None, who=None, dx=0, tilt=0, slide=False, trainee=None, slats=0, papers=0.0, pull=False, phone=0, drawer=0, near=True, cam=0):
+def scene(lang="zh", lit=True, sway=0, door=0, client=None, spot=335, heap=None, who=None, dx=0, tilt=0, slide=False, trainee=None, slats=0, papers=0.0, pull=False, phone=0, drawer=0, near=True, cam=0, kind="pelican", gift=False, passer=None):
     """client: (动作, 第几格)；who: hero() 的参数，加一个 z：back 走在桌子后头、seat 坐着、front 在最前面。"""
     o = np.zeros((H, W, 3)); i = {0: 1, -4: 2, -8: 3, 4: 4, 8: 5}[sway] if lit else 0; on = int(lit); t = (1, 1, 1) if lit else (.42, .5, .52); at = lambda n: R[n]["at"]
-    street(o, lang); blend(o, cell("back", R["back"], i), 0, 0); blend(o, cell("blinds", R["blinds"], on * 5 + slats), *at("blinds"))
+    street(o, lang, passer); blend(o, cell("back", R["back"], i), 0, 0); blend(o, cell("blinds", R["blinds"], on * 5 + slats), *at("blinds"))
     for n, p in enumerate(R["sheets"]["at"]): blend(o, cell("sheets", R["sheets"], n * 18 + on * 9 + int(np.clip(4 + round(papers * (1 + .3 * np.sin(n * 2)) / .09), 0, 8))), *p)
     blend(o, cell("tube", R["tube"], on * 7 + 3 + tilt), *at("tube")); blend(o, cell("door", R["door"], door), *at("door"))
     if door: blend(o, fade(png("spill"), door / 4), *at("spill"))
-    a = P["pelican"]["acts"]; shift = round(spot - P["pelican"]["seat"]) if client and client[0] != "walk" else 0
+    a = P[kind]["acts"]; shift = round(spot - P["pelican"]["seat"]) if client and client[0] != "walk" and kind == "pelican" else 0; shade = dict(pelican="shade_client", hedgehog="shade_hedgehog")[kind]
+    if gift: blend(o, fade(png("gift"), 1, t), *P["gift"]["at"])
     if who and who.get("z") == "seat" and dx == 0 and lit: blend(o, png("shade_hero"), -round(sway * .8), 0)
-    if client and client[0] not in ("walk", "sit") and lit: blend(o, png("shade_client"), shift - round(sway * .8), 0)
+    if client and client[0] not in ("walk", "sit", "down") and lit and abs(spot - 335) < 40: blend(o, png(shade), shift - round(sway * .8), 0)
     if trainee: inf = P["trainee"]; blend(o, cell("trainee", inf, trainee[1]), 590 - trainee[0] - inf["foot"][0], 228 - inf["foot"][1])
     st = lambda: blend(o, fade(cell("stool", R["stool"], round(dx / 8) + (30 if slide else 0)), 1, t), 155 + dx - R["stool"]["off"], R["stool"]["top"]); h = lambda: hero(o, **{k: v for k, v in who.items() if k != "z"}, lit=lit)
     if not dx and not slide: st()
@@ -109,7 +111,7 @@ def scene(lang="zh", lit=True, sway=0, door=0, client=None, spot=335, heap=None,
     if heap is not None: blend(o, fade(cell("heap", R["heap"], heap), 1, t), *at("heap"))
     if who and who["z"] == "seat" and not dx: h()
     blend(o, cell("chair", R["chair"], on), at("chair")[0] + shift, at("chair")[1])
-    if client: inf = P["pelican"]; q = a[client[0]]; blend(o, fade(cell("pelican", inf, q[0] + client[1] % q[1]), 1, t), spot - inf["foot"][0], 228 - inf["foot"][1])
+    if client: inf = P[kind]; q = a[client[0]]; blend(o, fade(cell(kind, inf, q[0] + client[1] % q[1]), 1, t), spot - inf["foot"][0], 228 - inf["foot"][1])
     if dx or slide: st()
     if who and (who["z"] == "front" or dx) and who["z"] != "back": h()
     if near: blend(o, cell("near", R["near"], on), -round(cam * .12), 186)
@@ -211,7 +213,7 @@ def line(who, n):
 
 
 def shots(lang):
-    g = LANG[lang]; END = C["LEFT"] + B["long"] - C["TAIL"]; asks = next(s for s in STEPS if s[0] == "ask")[1]; seat = lambda pose=(10, 0), **k: dict(x=155, foot=208, pose=pose, z="seat", **k); wx = P["pelican"]["walk"]; side = lambda pose=(13, 0): dict(x=371, foot=208, pose=pose, face=-1, z="seat"); D = (4, 0); HINT = lambda k: [json.loads(m) for m in re.findall(r"row_text\((\[[^\]]+\])\)", SRC["bench"]) if k in m][0]; TIP = lambda k: [json.loads(m) for m in re.findall(r"row_text\((\[[^\]]+\])\)", SRC["office"]) if k in m][0]
+    g = LANG[lang]; END = C["LEFT"] + B["long"] - C["TAIL"]; asks = next(s for s in STEPS if s[0] == "ask")[1]; seat = lambda pose=(10, 0), **k: dict(x=155, foot=208, pose=pose, z="seat", **k); wx = P["pelican"]["walk"]; side = lambda pose=(13, 0): dict(x=371, foot=208, pose=pose, face=-1, z="seat"); D = (4, 0); HINT = lambda k: [json.loads(m) for m in re.findall(r"row_text\((\[[^\]]+\])\)", SRC["bench_tape"]) if k in m][0]; TIP = lambda k: [json.loads(m) for m in re.findall(r"row_text\((\[[^\]]+\])\)", SRC["office"]) if k in m][0]
     def talk(o, who, n, cam=4, spot=335, hx=155): s = line(who, n); say(o, who, s[2][g], *((hx - cam, 144) if who == "self" else (spot - 26 - cam, 131)), lang); return o
     def tip(o, k): label(o, TIP(k)[g], 238); return o
     L = dict(lang=lang); T = B["tape_h"]

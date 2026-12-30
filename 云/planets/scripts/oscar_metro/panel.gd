@@ -7,6 +7,7 @@ extends Control
 ## 整个过程只由 run 这一个钟推着走，画面是它的函数，快进就是把钟拨快。
 signal done(bought: bool)
 
+const PIX := preload("res://planets/scripts/pixel_draw.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const NODES := {"terminal": Vector2(168, 66), "central": Vector2(168, 116), "visit": Vector2(78, 164), "law": Vector2(258, 164)}
 const ORDER := ["terminal", "central", "visit", "law"]
@@ -388,8 +389,8 @@ func _draw_map() -> void:
 		if _can(id) and state == 0 and idle:                      # 可选的站章像盏琥珀灯，选中的才是全亮
 			var k := 0.72 + 0.28 * beat
 			if pick == "":
-				draw_circle(NODES[id] + Vector2(0.5, 0.5), 17.0, Color(0.95, 0.62, 0.28, 0.07 + 0.10 * beat))
-				draw_circle(NODES[id] + Vector2(0.5, 0.5), 14.0, Color(0.95, 0.62, 0.28, 0.12 + 0.20 * beat))
+				PIX.disc(self, NODES[id], 17, Color(0.95, 0.62, 0.28, 0.07 + 0.10 * beat))
+				PIX.disc(self, NODES[id], 14, Color(0.95, 0.62, 0.28, 0.12 + 0.20 * beat))
 			draw_texture_rect_region(_tex.medals, Rect2(NODES[id] - Vector2(12, 12), Vector2(25, 25)), Rect2(50, row * 25, 25, 25), Color(k, k * 0.82, k * 0.56))
 		var box := _name_box(id)
 		var color := PAPER if id == pick else (HERE_BLUE if id == from else (DIM if state == 3 else GOLD))

@@ -18,6 +18,8 @@ var cam := 0.0
 var back: Sprite2D
 var people: Array[Sprite2D] = []
 var rain := Node2D.new()
+var passer: Sprite2D              # 从窗外走过去的客户
+var passed := -1.0
 
 
 func _ready() -> void:
@@ -39,6 +41,9 @@ func _ready() -> void:
 		s.material = m
 		add_child(s)
 		people.append(s)
+	passer = KIT.sprite("passer", KIT.data().people.passer)
+	passer.hide()
+	add_child(passer)
 	rain.draw.connect(_rain)
 	add_child(rain)
 	step(0.0)
@@ -55,7 +60,21 @@ func step(delta: float) -> void:
 		var frame := int(clock * 10.0 + i * 3) % 8
 		people[i].region_rect = Rect2(frame * size.x, one[1] * size.y, size.x, size.y)
 		people[i].position = Vector2(roundf(x + cam * (0.02 if near else 0.06) - size.x * 0.5), (226.0 if near else 214.0) - size.y)
+	if passed >= 0.0:
+		passed += delta
+		var info: Dictionary = KIT.data().people.passer
+		var x := 600.0 - passed * 40.0
+		passer.region_rect = KIT.cell(info, int(passed * 10.0) % int(info.n))
+		passer.position = Vector2(roundf(x + cam * 0.05) - float(info.foot[0]), 202.0 - float(info.foot[1]))     # 她矮，站高一截才露得过窗台；脚反正看不见
+		passer.visible = x > 300.0
+		if x <= 300.0:
+			passed = -1.0
 	rain.queue_redraw()
+
+
+## 客户出了门，淋着雨从窗前走过去。
+func pass_by() -> void:
+	passed = 0.0
 
 
 static func dice(n: int, salt: float) -> float:

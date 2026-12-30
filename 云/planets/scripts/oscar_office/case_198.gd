@@ -2,14 +2,24 @@ extends RefCounted
 ## 第一单：还差一百九十八。对白照 docs/奥斯卡总站.md 的样稿，一个字没多写。
 ##
 ## 一单就是一张表，office.gd 从上往下一步一步演，加单照着这个写一份，再填进 office.gd 的 CASES。会的步骤：
-##   ["act", 动作]                         客户演一遍（tools/oscar_office_people.py 的 acts）
+##   ["act", 动作]                         客户演一遍（oscar_office_people.py / oscar_office_hog.py 的 acts）
 ##   ["say", "client" / "self", 三语, 样子]   说一句。样子：客户是动作名，主角是 hero.png 的 [行, 格]，可以不写
-##   ["bench"]                            摊开凭据，玩家动手。数和字在 BENCH 里
-##   ["ask", [[三语, 反应], …]]             给答复。反应：["end"] 对了，往下走；["say", …] 客户回一句；["renew"] 续卡那一下
+##   ["bench"]                            摊开凭据，玩家动手。用 TABLE 那张桌面，数和字在 BENCH 里
+##   ["ask", [[三语, 反应], …]]             给答复。反应：["end"] 对了，往下走；["say", 三语, 样子] 客户回一句；["act", 动作] 只演不说；["renew"] 续卡那一下
 ##   ["pay"]                              领报酬
-##   ["slips"]                            两张单子并排放
-##   ["chair"]                            玩家把椅子推到客户那边，两个人挤着坐
-##   ["next"]                             下一位见习律师推门进来，然后画面交给玩家
+##   ["hush", 几秒]                        谁也不说话
+##   ["walk", 路线]                        客户自己走（office.json 里那位的 paths）
+##   ["slips"] / ["chair"] / ["next"]      只有这一单用：两张单子并排、推椅子挤着坐、下一位见习律师推门进来
+##   ["pass"]                             客户从窗外走过去
+## 旁边几样，不用的可以不写：
+##   CLIENT 谁来；SHADE 墙上的影子；TABLE 哪张桌面；AFTER 做完以后屋里留着什么（"squeeze" / "gift"）
+##   MOUTH 对话框的尖角离身子正中多远、多高，一种样子一项；MOODS 演完哪个动作就换到第几种样子（写 bench 就是收桌面的时候换）；CUES 动作里第几秒出什么声；BELL 哪几种样子计价器在响
+const CLIENT := "pelican"
+const SHADE := "shade_client"
+const TABLE := preload("res://planets/scripts/oscar_office/bench_tape.gd")
+const AFTER := "squeeze"
+const MOUTH := [[-26.0, 131.0]]
+const MOODS := {"take": 1}
 const PAY := 300
 
 ## 凭据摊在桌上的样子。纸带多长、一截多宽由 fee / save 算好写进 office.json，改了这里要重跑 oscar_office_export.py bench。

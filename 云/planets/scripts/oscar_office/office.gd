@@ -1,7 +1,7 @@
 extends Node2D
-## 奥斯卡星法务部雨街上的「见习律师事务所」，2026-12-29。
-## 推门进来 → 坐到桌后 → 拉绳开灯 → 客户进门坐下 → 听他说 → 凭据摊开自己翻（bench.gd）→ 给答复 → 领三百 →
-## 把椅子推到客户那边，两个人挤着坐，等下一位见习律师。一单怎么走全在 CASES 里那份表上，这里只管一步一步演。
+## 奥斯卡星法务部雨街上的「见习律师事务所」，2026-12-29；12-30 起能一单接一单地做。
+## 推门进来 → 坐到桌后 → 拉绳开灯 → 客户进门坐下 → 听他说 → 凭据摊开自己翻（bench_*.gd）→ 给答复 → 领三百。
+## 做完以后起身、留下都行；再拉一次灯绳就是叫下一位。一单怎么走全在 CASES 里那份表上，这里只管一步一步演。
 ## 直接打开这个场景也能从头做完。回街上之前留一个 oscar_from_office，街上照它决定主角站哪。
 ## 钱只走 FARE.pay()，不碰正篇存档。图和尺寸都从 kit.gd 拿。
 signal pushed
@@ -13,8 +13,11 @@ const CLIENT := preload("res://planets/scripts/oscar_office/client.gd")
 const BENCH := preload("res://planets/scripts/oscar_office/bench.gd")
 const DIALOG := preload("res://scripts/story_dialogue.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
-## 要加单，照 case_198.gd 写一份放进来。现在每次进门都是第一单，做完就不再重来。
-const CASES := [preload("res://planets/scripts/oscar_office/case_198.gd")]
+## 按顺序一单一单来，做过的不再来，钱也就不会重复领。要加单，照 case_198.gd 写一份放进来。
+const CASES := [
+	preload("res://planets/scripts/oscar_office/case_198.gd"),
+	preload("res://planets/scripts/oscar_office/case_umbrella.gd"),
+]
 const LAW := "res://planets/scenes/oscar_law.tscn"
 const FLOOR_Y := 228.0
 const SEAT_Y := 208.0                # 坐下时脚底该在的高度：手刚好搭在桌面上
@@ -47,10 +50,14 @@ const THINGS := [
 	["tube", -1.0, Rect2(134, 15, 90, 42), [], []],
 ]
 
-static var finished := false          # 这一单做过没有。只活在这次开游戏里，不进存档
+const NEXT := ["Next client", "叫下一位", "Client suivant"]
+## 桶里插着那把伞以后，水桶改叫它。
+const GIFT := [["Umbrella", "伞", "Parapluie"], ["Free. Best left shut.", "免费的。最好别撑开。", "Gratuit. À ne pas ouvrir."]]
+
+static var done := 0                  # 做完几单了。只活在这次开游戏里，不进存档
 
 var room: Dictionary
-var case: Variant                     # case_198.gd 那样的一份表
+var case := {}                        # case_198.gd 那样的一份表，里头的常量全在这
 var cam := Camera2D.new()
 var view := 160.0                     # 镜头左边在屋里哪儿
 var look := NAN                       # 镜头要盯哪儿（左边），NAN = 跟着主角
@@ -69,6 +76,7 @@ var drawer: Sprite2D
 var phone: Sprite2D
 var lamp: Sprite2D
 var heap: Sprite2D
+var gift: Sprite2D                    # 第二位客户留下的伞，插在水桶里
 var chair: Sprite2D
 var near: Sprite2D
 var sheets: Array[Sprite2D] = []
@@ -77,7 +85,7 @@ var hero := BODY.new()
 var client := CLIENT.new()
 var trainee: Sprite2D
 var hud := CanvasLayer.new()
-var bench := BENCH.new()
+var bench: BENCH
 var dialog := DIALOG.new()
 var prompt := Label.new()
 var note := Label.new()
@@ -117,6 +125,8 @@ var dx := 0.0                         # 椅子推出去多远
 var push_t := -1.0
 var push_from := 0.0
 var scooted := false
+var aside := 0.0                      # 客户那把椅子跟着挪了多远
+var bell := 1.0                       # 屋里那把伞还有多久响一声
 var speaking := ""
 var pose := Vector2i(-1, -1)          # 演到哪句时主角的样子，-1 = 坐着喘气
 var errand := ""                      # 点了远处的东西：走过去再动手
@@ -134,13 +144,13 @@ func _ready() -> void:
 			I18n.lang = I18n.match_locale(arg.trim_prefix("--lang="))
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	room = KIT.data().room
-	case = CASES[0]
 	add_child(preload("res://planets/scripts/planet_pause.gd").new())
 	$PlanetPause.language_changed.connect(func(_code: String) -> void: _words())
 	_build()
 	_hud()
 	_sounds()
-	if finished:
+	_take_up(mini(done, CASES.size() - 1))
+	if done > 0:
 		_as_left()
 	_words()
 	_show()
@@ -202,9 +212,11 @@ func _build() -> void:
 	heap = KIT.sprite("heap", room.heap)
 	heap.hide()
 	_add(heap, 3)
+	gift = KIT.sprite("gift", KIT.data().people.gift)
+	gift.hide()
+	_add(gift, -6)
 	chair = KIT.sprite("chair", room.chair)
 	_add(chair, 5)
-	client.setup()
 	client.hide()
 	_add(client, 6)
 	near = KIT.sprite("near", room.near)
@@ -214,13 +226,38 @@ func _build() -> void:
 	cam.make_current()
 
 
-## 做完那一单出去过又回来：屋子还是走的时候那样，客户还挤在自己那半边等人。
+## 翻到第几单：谁来、墙上谁的影子、用哪张桌面。
+func _take_up(i: int) -> void:
+	case = CASES[i].get_script_constant_map()
+	client.setup(case.CLIENT)
+	shade_client.texture = KIT.art(case.SHADE)
+	if bench != null:
+		bench.queue_free()
+	bench = case.TABLE.new()
+	bench.play = sfx
+	hud.add_child(bench)
+	hud.move_child(bench, 0)
+
+
+func _more() -> bool:
+	return done < CASES.size()
+
+
+## 做完出去过又回来：屋子还是走的时候那样。
 func _as_left() -> void:
 	lit = true
+	gift.visible = done >= 2
+	var before: Dictionary = CASES[done - 1].get_script_constant_map()
+	if before.AFTER != "squeeze":
+		return
+	# 第一单：客户还挤在自己那半边等人
+	client.setup(before.CLIENT)
+	shade_client.texture = KIT.art(before.SHADE)
+	aside = -SCOOT
 	dx = PUSH_ALL
 	scooted = true
 	stool.z_index = 7
-	client.full = false
+	client.mood = 1
 	client.spot -= SCOOT
 	client.show()
 	client.play("squeeze")
@@ -229,8 +266,6 @@ func _as_left() -> void:
 
 func _hud() -> void:
 	add_child(hud)
-	bench.play = sfx
-	hud.add_child(bench)
 	for label: Label in [prompt, note]:
 		label.theme = UITheme.get_theme()
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -324,14 +359,25 @@ func _process(delta: float) -> void:
 	_body(delta)
 	if phase == "push":
 		_pushing(delta)
-	if client.visible and client.act != "walk":
-		if speaking == "client" and not dialog.is_typing() and client.act in ["talk", "talk0"]:
+	if client.visible and not client.going:
+		if speaking == "client" and not dialog.is_typing() and client.act in ["talk", "talk0", "talk1"]:
 			client.rest()
 		client.step(delta)
+	_ringing(delta)
 	_camera(delta)
 	_show()
 	_tell(delta)
 	_mix(delta)
+
+
+## 伞撑着，计价器在屋里也一直响，不等人说完话。
+func _ringing(delta: float) -> void:
+	if not client.visible or client.mood not in case.get("BELL", []) or bench.is_open():
+		return
+	bell -= delta
+	if bell <= 0.0:
+		bell = 2.5
+		sfx("ding", -19)
 
 
 func _camera(delta: float) -> void:
@@ -393,7 +439,7 @@ func _show() -> void:
 	near.region_rect = KIT.cell(room.near, on)
 	near.position.x = -roundf(view * 0.12)
 	chair.region_rect = KIT.cell(room.chair, on)
-	chair.position.x = float(room.chair.at[0]) + roundf(client.spot - float(client.info.seat)) if client.act != "walk" else float(room.chair.at[0])
+	chair.position.x = float(room.chair.at[0]) + roundf(aside)
 	var sway_i := clampi(roundi(swing / 0.033) + 3, 0, 6)
 	tube.region_rect = KIT.cell(room.tube, 14 + on if flick > 0.0 and absf(swing) < 0.02 else on * 7 + sway_i)
 	for n in sheets.size():
@@ -409,10 +455,10 @@ func _show() -> void:
 	stool.position = Vector2(roundf(STOOL_X + dx) - float(room.stool.off), float(room.stool.top))
 	shade_hero.modulate.a = shade
 	shade_hero.position.x = -roundf(sway * 0.8)
-	shade_client.modulate.a = (1.0 if client.visible and client.act not in ["walk", "sit"] else 0.0) * (1.0 if lit else 0.0)
+	shade_client.modulate.a = 1.0 if lit and client.visible and not client.going and client.act not in ["sit", "down"] and absf(client.spot - float(client.info.seat)) < 40.0 else 0.0
 	shade_client.position.x = roundf(client.spot - float(client.info.seat)) - roundf(sway * 0.8)
 	var tint := Color.WHITE if lit else NIGHT
-	for s: Sprite2D in [stool, heap]:
+	for s: Sprite2D in [stool, heap, gift]:
 		s.modulate = tint
 	client.modulate = Color(tint, client.modulate.a)
 	marks.queue_redraw()
@@ -512,7 +558,7 @@ func _sit_down() -> void:
 	face = 1 if dx == 0.0 else -1
 	seated = true
 	moving = true
-	if lit and not finished and phase == "free":
+	if lit and done == 0 and phase == "free":
 		_work()
 
 
@@ -565,7 +611,7 @@ func _do(name: String) -> void:
 func _touch(name: String) -> void:
 	match name:
 		"lamp":
-			_switch()
+			_lamp()
 		"phone":
 			if phone_t <= 0.0:
 				phone_t = 2.0
@@ -593,11 +639,22 @@ func _touch(name: String) -> void:
 		"shelf":
 			sfx("paper_slide", -18, 0.8)
 	for one: Array in THINGS:
-		if one[0] == name and not one[4].is_empty():
-			_write(note, I18n.row_text(one[4]), 0)
+		var says: Array = one[4]
+		if name == "bucket" and gift.visible:
+			says = GIFT[1]
+		if one[0] == name and not says.is_empty():
+			_write(note, I18n.row_text(says), 0)
 			var box: Rect2 = one[2]
 			note.position = Vector2(clampf(roundf(box.get_center().x - view - note.size.x * 0.5), 4, 476 - note.size.x), clampf(box.position.y - 26, 6, 200)).round()
 			note_t = 2.8
+
+
+## 灯亮着、还有单子没做：拉一下就是叫下一位。不然就是开灯关灯。
+func _lamp() -> void:
+	if lit and done > 0 and _more() and phase == "free":
+		_call_next()
+	else:
+		_switch()
 
 
 ## 灯绳：拽下去，弹回来，灯头跟着晃两下。
@@ -628,8 +685,10 @@ func _tell(delta: float) -> void:
 			words = I18n.row_text(["→  Push the chair", "→  推椅子", "→  Pousser la chaise"])
 	elif phase == "free":
 		if seated:
-			if not lit:
+			if not lit and dx == 0.0:
 				words = I18n.row_text(["E  Light", "E  开灯", "E  Allumer"])
+			elif _calls():
+				words = I18n.row_text(["E  Next client     ←  →   Stand up", "E  叫下一位     ←  →   起身", "E  Client suivant     ←  →   Se lever"])
 			else:
 				words = I18n.row_text(["E  Stand up", "E  起身", "E  Se lever"])
 		elif errand == "":
@@ -641,7 +700,7 @@ func _tell(delta: float) -> void:
 			elif name != "":
 				for one: Array in THINGS:
 					if one[0] == name:
-						words = "E  " + I18n.row_text(one[3])
+						words = "E  " + I18n.row_text(NEXT if name == "lamp" and lit and done > 0 and _more() else GIFT[0] if name == "bucket" and gift.visible else one[3])
 			elif told < 5.0:
 				words = I18n.row_text(["← →  Walk", "← →  走", "← →  Marcher"])
 	if words != "":
@@ -662,9 +721,72 @@ func _pile(i: int) -> void:
 		heap.region_rect = KIT.cell(room.heap, i)
 
 
+## 坐在自己那边、灯亮着、还有下一位。
+func _calls() -> bool:
+	return lit and seated and dx == 0.0 and done > 0 and _more()
+
+
+## 再拉一次灯绳。灯灭了再亮，就是叫下一位；屋里还乱着的话，趁黑把椅子搬回去，前一位也走了。
+func _call_next() -> void:
+	if pull > 0.0:
+		return
+	phase = "case"
+	errand = ""
+	finger = Vector2.INF
+	hero.dir = 0
+	note_t = 0.0
+	_switch()
+	if seated and dx == 0.0 and not client.visible and not trainee.visible:
+		await _wait(0.5)
+		_switch()
+		_work()
+		return
+	await _wait(0.35)
+	var dark := create_tween()
+	dark.tween_property(veil, "modulate:a", 1.0, 0.4)
+	await dark.finished
+	if dx > 0.0:
+		sfx("chair_scrape", -13, 0.95)
+		await _wait(0.55)
+		sfx("chair_scrape", -15, 1.05)
+		await _wait(0.45)
+	if client.visible:
+		for i in 3:
+			sfx("flap_step", -17 - i * 3)
+			await _wait(0.22)
+		sfx("door_shut", -12)
+	_tidy()
+	await _wait(0.6)
+	_switch()
+	create_tween().tween_property(veil, "modulate:a", 0.0, 0.3)
+	_work()
+
+
+## 屋子归位，主角坐回自己那边。只在全黑的时候叫。
+func _tidy() -> void:
+	client.hide()
+	trainee.hide()
+	_pile(-1)
+	dx = 0.0
+	push_t = -1.0
+	scooted = false
+	aside = 0.0
+	stool.z_index = 0
+	open = 0.0
+	open_to = 0.0
+	stood = Vector2(STOOL_X, FLOOR_Y)
+	face = 1
+	seated = true
+	moving = false
+	sit = 1.0
+	look = 4.0
+	view = 4.0
+
+
 func _work() -> void:
 	phase = "case"
 	look = 4.0
+	_take_up(done)
 	await _wait(1.3)
 	await _come_in()
 	for one: Array in case.STEPS:
@@ -677,8 +799,11 @@ func _work() -> void:
 			"slips": await _two_slips()
 			"chair": await _bring_chair()
 			"next": await _next_one()
+			"hush": await _hush(one[1])
+			"walk": await _walk_off(one[1])
+			"pass": await _pass_window()
 	dialog.close_box()
-	finished = true
+	done += 1
 	look = NAN if not seated else look
 	phase = "free"
 
@@ -704,9 +829,9 @@ func _come_in() -> void:
 		var delta := get_process_delta_time()
 		t += delta
 		foot += delta
-		if foot > 0.4:
+		if foot > (0.4 if case.CLIENT == "pelican" else 0.3):
 			foot = 0.0
-			sfx("flap_step", -17, randf_range(0.92, 1.08))
+			sfx("flap_step" if case.CLIENT == "pelican" else "boots", -17, randf_range(0.92, 1.08))
 		if t > 1.1:
 			open_to = 0.0
 		if t > 2.4:
@@ -725,19 +850,88 @@ func _come_in() -> void:
 
 func _act_out(name: String) -> void:
 	client.play(name, true)
+	_cues(case.get("CUES", {}).get(name, []))
 	if name == "take":
 		# 从喉囊里一把一把掏出来，堆到灯底下
 		sfx("pouch", -7)
 		await _wait(0.7)
 		_pile(0)
-		client.full = false
+		client.mood = 1
 		sfx("paper_slap", -8, 0.9)
 		sway_v -= 14.0
 		await _wait(client.length(name) - 0.6)
+	elif name == "drop":
+		await _wait(0.5)
+		gift.show()
+		await _wait(client.length(name) - 0.5)
 	else:
-		await _wait(client.length(name) + 0.1)
+		await _wait(client.length(name) + (0.1 if name != "down" else 0.0))
+	client.mood = int(case.MOODS.get(name, client.mood))
+	# 伞扣在桌上、人刚跳下来：停在最后一格，接着就是下一样
+	if name not in ["down", "offer"]:
+		client.rest()
+		await _wait(0.25)
+
+
+## 动作里第几秒出什么声：[几秒, 名字, 多响, 音高]。
+func _cues(list: Array) -> void:
+	var t := 0.0
+	for one: Array in list:
+		await _wait(one[0] - t)
+		t = one[0]
+		sfx(one[1], one[2], one[3])
+		if one[1] == "brolly_open":
+			sway_v += 22.0
+			for i in turns.size():
+				turns[i].y -= 0.9
+
+
+func _hush(seconds: float) -> void:
+	dialog.close_box()
 	client.rest()
-	await _wait(0.25)
+	await _wait(seconds)
+
+
+## 客户自己走：镜头跟着，快到门口门先开，走出去门再关上。
+func _walk_off(route: String) -> void:
+	dialog.close_box()
+	var all := client.path(route).size() * 0.1
+	var away: bool = client.path(route)[-1] > 230.0
+	var t := 0.0
+	var foot := 0.0
+	look = 160.0 if away else 110.0
+	while true:
+		await get_tree().process_frame
+		if DevWarp.visible or get_tree().paused:
+			continue
+		var delta := get_process_delta_time()
+		t += delta
+		foot += delta
+		if foot > 0.3:
+			foot = 0.0
+			sfx("boots", -17, randf_range(0.92, 1.08))
+		if away and t > all - 1.1 and open_to == 0.0:
+			open_to = 1.0
+			sfx("door_open", -10)
+		if client.stride(t, route):
+			break
+	if not away:
+		return
+	var tween := create_tween()
+	tween.tween_property(client, "modulate:a", 0.0, 0.25)
+	await tween.finished
+	client.hide()
+	await _wait(0.4)
+	open_to = 0.0
+	await _wait(0.8)
+
+
+## 她从窗外走过去，没打伞。画面这时候已经交给玩家了，不用等她走完。
+func _pass_window() -> void:
+	look = 4.0
+	await _wait(0.6)
+	street.pass_by()
+	await _wait(3.4)
 
 
 func _say(who: String, words: Array, how: Variant = null) -> void:
@@ -751,7 +945,8 @@ func _say(who: String, words: Array, how: Variant = null) -> void:
 		pose = Vector2i(how[0], how[1])
 	var mine := who == "self"
 	var anchor := func() -> Vector2:
-		return Vector2(hero.position.x - view, 144) if mine else Vector2(client.spot - 26.0 - view, 131)
+		var tip: Array = case.MOUTH[mini(client.mood, case.MOUTH.size() - 1)]
+		return Vector2(hero.position.x - view, 144) if mine else Vector2(client.spot + tip[0] - view, tip[1])
 	await dialog.say(I18n.row_text(SELF_NAME if mine else CLIENT_NAME), UITheme.ACCENT if mine else UITheme.WARM, I18n.row_text(words), anchor)
 	speaking = ""
 	pose = Vector2i(-1, -1)
@@ -764,8 +959,12 @@ func _spread() -> void:
 	await _wait(0.5)
 	bench.lay_out(case.BENCH)
 	await bench.done
+	if case.MOODS.has("bench"):
+		client.mood = int(case.MOODS.bench)      # 桌面还挡着的时候就换好，抬头看见的已经是收了伞的她
+		client.rest()
 	bench.close()
-	_pile(1)
+	if heap.visible:
+		_pile(1)
 	await _wait(0.55)
 	client.rest()
 
@@ -782,6 +981,9 @@ func _ask(options: Array) -> void:
 				return
 			"say":
 				await _say("client", then[1], then[2] if then.size() > 2 else null)
+			"act":
+				dialog.close_box()
+				await _act_out(then[1])
 			"renew":
 				bench.renew()
 				await bench.done
@@ -887,6 +1089,7 @@ func _scoot() -> void:
 	sfx("chair_scrape", -11, 1.35)
 	var tween := create_tween()
 	tween.tween_property(client, "spot", client.spot - SCOOT, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.parallel().tween_property(self, "aside", -SCOOT, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await _wait(client.length("hitch"))
 	client.rest()
 
@@ -990,12 +1193,14 @@ func _act() -> void:
 	if moving:
 		return
 	if seated:
-		if lit:
+		if _calls():
+			_call_next()
+		elif lit or dx > 0.0:
 			_stand_up()
-			return
-		_switch()
-		if not finished:
-			_work()
+		else:
+			_switch()
+			if _more():
+				_work()
 		return
 	var name := _near_me()
 	if name != "":
@@ -1010,8 +1215,11 @@ func _tap(at: Vector2) -> void:
 		return
 	var p := at + Vector2(roundf(view), 0)
 	if seated:
-		if lit and Rect2(221, 140, 38, 50).has_point(p):
-			_switch()
+		if lit and dx == 0.0 and Rect2(221, 140, 38, 50).has_point(p):
+			_lamp()
+		elif _calls():
+			if hero.position.distance_to(p + Vector2(0, 30)) < 34.0 or p.y > 214.0:
+				_stand_up()
 		elif Rect2(214, 140, 48, 52).has_point(p) or hero.position.distance_to(p + Vector2(0, 30)) < 34.0:
 			_act()
 		return

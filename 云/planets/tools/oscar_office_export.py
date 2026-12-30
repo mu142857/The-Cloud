@@ -1,6 +1,6 @@
 """见习律师事务所：把屋子拆成能动的层，连同人物和桌面近景一起写到 planets/art/oscar/office/，尺寸写进 office.json。
 
-    "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B planets/tools/oscar_office_export.py [room|people|bench]
+    "/Users/jiamulin/Desktop/程序programs/AI Oscar/.venv/bin/python" -B planets/tools/oscar_office_export.py [room|people|bench|hog|brolly]
 在 云/ 下跑，不写参数就全出，大约两分钟。灯有六种样子：关着、亮着、晃到左边两档、晃到右边两档。
 """
 import copy
@@ -12,6 +12,8 @@ from PIL import Image
 
 import oscar_office_art as art
 import oscar_office_bench as bench
+import oscar_office_brolly as brolly
+import oscar_office_hog as hog
 import oscar_office_people as people
 from oscar_office_kit import FLOOR, H, W, Light, over
 
@@ -126,7 +128,36 @@ def desk_view():
              beak=save("beak", [p(B.beak(o, f)) for o, f in ((0, .12), (8, .14), (20, .16), (27, .42), (28, .8), (27, 1.08), (28, 1.16), (14, 1.12), (3, 1.0), (0, .92), (0, .5), (0, .2))], 4)); return J
 
 
+HOG = (92, 100, 58, 232)        # 刺猬一格：身子正中往左、顶、往右、底
+
+
+def hedgehog():
+    """第二位客户，墙上她的影子，窗外淋着雨走过去的样子，和留在水桶里的那把伞。"""
+    J = {}; L = lights()[1]; A = hog.acts(); cells, rows = [], {}
+    for n, fs in A.items():
+        rows[n] = [len(cells), len(fs)]
+        for f in fs: o = int(hog.SEAT_X + f.get("x", 0)); c = hog.hog(**f).color(L); z = np.zeros((HOG[3] - HOG[1], HOG[0] + HOG[2], 4), np.uint8); a, b = max(0, o - HOG[0]), min(W, o + HOG[2]); z[:, a - o + HOG[0]:b - o + HOG[0]] = c[HOG[1]:HOG[3], a:b]; cells.append(z)
+    J["hedgehog"] = save("hedgehog", cells, 16) | dict(foot=[HOG[0], hog.FEET - HOG[1]], acts=rows, seat=hog.SEAT_X, paths={n: [f["x"] for f in A[n]] for n in ("walk", "out_a", "out_b")}, stand=144)
+    L = copy.deepcopy(L); on = lights()[1]; L.shadow[:] = 1; L.cast(hog.hog(**A["idle0"][0]).solid(), 0); lit = (on.f[0] * on.shadow > .035) & (L.shadow == 0) & (np.arange(H)[:, None] < FLOOR)
+    for a, b, c, d in (art.WIN, art.DOOR): lit[b:d, a:c] = False
+    g = np.zeros((H, W, 4), np.uint8); g[lit] = (6, 11, 13, 92); Image.fromarray(g).save(OUT / "shade_hedgehog.png", optimize=True)
+    # 窗外那个：只剩路灯给的几档冷灰
+    cells = []
+    for i in range(hog.CYCLE):
+        c = hog.hog(**hog.passer(i)).color(None, amb=np.full((H, W), 1.6)); g = c[..., :3].astype(float).mean(-1); q = np.floor(np.clip((g - 14) / 86, 0, 1) * 6 + .5)[..., None] / 6; m = c[..., 3] > 0; rim = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 1)); v = np.array((15, 21, 22)) + (np.array((92, 106, 104)) - (15, 21, 22)) * q; v[rim] = (88, 103, 100); z = np.dstack([v, c[..., 3]]).astype(np.uint8); cells.append(z[150:230, 295:375])
+    J["passer"] = save("passer", cells) | dict(foot=[40, 78])
+    k = art.K(); hog.brolly(k, (501, 168), 181, 0.0, strip=13); k.m[222:] = 0; k.m[209:, :490] = 0; bucket = art.back_things(); box = (484, 148, 520, 230); z = flat([k], on, box); b = flat([bucket], on, box); b[:212 - 148] = 0; m = b[..., 3] > 0; z[m] = b[m]; J["gift"] = save("gift", [z, flat([k], lights()[0], box)][:1]) | dict(at=box[:2]); return J
+
+
+def umbrella():
+    """第二单的桌面：转一圈的伞、收拢的十格、倒下去的四格、计价器、账单、弯把、泼出来的水。"""
+    B = brolly; fell = (.3, .6, .85, 1.0); lf = [B.leaf(r) for r in (0, 45)]
+    return dict(step=B.STEP, rows=B.ROWS, fell=fell, canopy=save("canopy", [B.canopy(i * B.STEP) for i in range(B.TURNS)], 5) | dict(at=B.BOX[:2]), fold=save("fold", [B.canopy(r, o) for r in (0, 45) for o in B.OPEN], 5), leaf=save("leaf", lf) | dict(at=[B.C[0] - B.BOX[0] - 70, 0]),
+                crook=save("crook", [B.handle()]) | dict(at=[46, 16]), meter=save("meter", [B.meter(), B.meter(1), B.meter(0, True)]), seg=save("seg", [B.seg(0), B.seg(1)]), shut=save("shut", [B.lying(f) for f in fell], 2) | dict(at=[22, 150]), spilt=save("spilt", [B.puddle()]))
+
+
 if __name__ == "__main__":
-    want = sys.argv[1:] or ["room", "people", "bench"]; J = json.loads(META.read_text()) if META.exists() else {}
-    for w in want: J[w] = dict(room=room, people=folk, bench=desk_view)[w](); print(w)
+    want = sys.argv[1:] or ["room", "people", "hog", "bench", "brolly"]; J = json.loads(META.read_text()) if META.exists() else {}
+    for w in want:
+        J.setdefault({"hog": "people"}.get(w, w), {}).update(dict(room=room, people=folk, hog=hedgehog, bench=desk_view, brolly=umbrella)[w]()); print(w)
     META.write_text(json.dumps(J, ensure_ascii=False, separators=(",", ":")))

@@ -5,6 +5,7 @@ signal closed
 signal matched
 signal rustle
 
+const PIX := preload("res://planets/scripts/pixel_draw.gd")
 const FOLIO := preload("res://planets/art/oscar/law/folio.png")
 const OLD := preload("res://planets/art/oscar/law/old.png")
 const NEW := preload("res://planets/art/oscar/law/new.png")
@@ -104,7 +105,7 @@ func _ticket(old: bool, y: int) -> void:
 		var width := roundi(116*(1.0-smoothstep(0.30,0.94,press)))
 		draw_rect(Rect2(mid-58,y+74,width,18),Color("bc985e"))
 		for i in range(floori(width/12.0)):
-			draw_line(Vector2(mid-57+i*12,y+90),Vector2(mid-48+i*12,y+75),Color("d0ac70"),3)
+			PIX.line(self,Vector2(mid-57+i*12,y+90),Vector2(mid-48+i*12,y+75),3,Color("d0ac70"))
 		if width > 1:
 			draw_rect(Rect2(mid-60+width,y+74,2,18),Color("f4da9f"))
 	if old and press < 0.55:
@@ -128,7 +129,7 @@ func _draw() -> void:
 	_type(395,54,"X",CREAM)
 	# 暖色铆钉在票下。对上的瞬间，两个半圆先透光，再落下压纸夹。
 	for y: int in HOLES:
-		draw_circle(Vector2(240,TOP+y),5,Color("ffd277") if absf(paper_y)<2 else Color("875840"))
+		PIX.disc(self,Vector2(240,TOP+y),5,Color("ffd277") if absf(paper_y)<2 else Color("875840"))
 	_ticket(true,TOP)
 	var y := TOP + roundi(paper_y)
 	_ticket(false,y)
