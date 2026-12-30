@@ -66,7 +66,7 @@ var satchel: Texture2D
 const CARRY := 16
 const HAND := [Vector2i(34,48),Vector2i(35,49),Vector2i(35,49),Vector2i(35,49),Vector2i(34,48),Vector2i(33,49),Vector2i(33,49),Vector2i(33,49)]
 var hud := CanvasLayer.new()
-var label := Label.new()
+var label := KeyTag.new()
 var casebook := preload("res://planets/scripts/oscar_receipts.gd").new()
 var fade := ColorRect.new()
 var fx := AudioStreamPlayer.new()
@@ -203,12 +203,6 @@ func _ready() -> void:
 	notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	notice.hide()
 	hud.add_child(label)
-	label.theme = UITheme.get_theme()
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_stylebox_override("normal",UITheme.box(Color("10191fea")))
-	label.add_theme_color_override("font_color",Color("ffe1a2"))
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(casebook)
 	casebook.hide()
 	casebook.closed.connect(_close)
@@ -402,10 +396,9 @@ func _prompt() -> void:
 		"ticket": words = I18n.row_text(["Arrival receipt","到站收据","Reçu d'arrivée"])
 		"file": words = I18n.row_text(["Copy R-07","存根 R-07","Souche R-07"] if casebook.locked else ["Case file","查看案卷","Voir le dossier"])
 	label.text = "E  " + words
-	var w := ceilf(UITheme.font().get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x) + 20
-	label.size = Vector2(w,23)
-	var sx := (lawyer_x if focus=="file" else x)-cam.position.x+240
-	label.position = Vector2(roundf(clampf(sx-w*0.5,8,472-w)),226)
+	# 挂在那样东西正下方，不跟着主角。
+	var at: float = {"file":lawyer_x,"ticket":PRINT,"kiosk":KIOSKS[_side()],"gate":_gate(),"office":DOOR,"notice":NOTICE}[focus]
+	label.under(at-cam.position.x+240.0,GROUND-cam.position.y+135.0)
 
 func _sound(clip: AudioStream) -> void:
 	fx.stream = clip

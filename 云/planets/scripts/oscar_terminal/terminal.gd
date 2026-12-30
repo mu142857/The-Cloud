@@ -54,7 +54,7 @@ var cab := CAB.new()
 var hero := BODY.new()
 var cam := Camera2D.new()
 var hud := CanvasLayer.new()
-var prompt := Label.new()
+var prompt := KeyTag.new()
 var pickup := Label.new()
 var dialog := DIALOG.new()
 var veil := ColorRect.new()
@@ -157,12 +157,6 @@ func _ready() -> void:
 
 
 func _make_ui() -> void:
-	prompt.theme = UITheme.get_theme()
-	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	prompt.add_theme_color_override("font_color", Color("#ffe1a2"))
-	prompt.add_theme_stylebox_override("normal", UITheme.box(Color("#10191fea")))
-	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.layer = 6
 	hud.add_child(prompt)
 	hud.add_child(dialog)
@@ -312,11 +306,26 @@ func _refresh() -> void:
 			"talk":
 				words = "E  " + I18n.row_text(["Talk", "说话", "Parler"])
 	prompt.visible = words != ""
-	if words == prompt.text or words == "":
+	if words == "":
 		return
 	prompt.text = words
-	prompt.size = Vector2(ceilf(UITheme.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 20, 22)
-	prompt.position = Vector2(roundf(240 - prompt.size.x * 0.5), 244)
+	var at := _under(pick)
+	if riding or is_nan(at):
+		prompt.rest(FEET + 7.0)
+	else:
+		prompt.under(at, FEET)
+
+
+## 那样东西在屏幕的哪一列。电梯里选楼层挂在按钮盘底下。
+func _under(spot: String) -> float:
+	var left := cam.position.x - 240.0
+	match spot:
+		"lift": return hall.lob + 240.0 - left
+		"platform": return PLATFORM_X - left
+		"depart": return DEPART_X - left
+		"talk": return _beside(hero.position.x).position.x - left
+		"pick": return (CAB.button(1).get_center().x + CAB.button(6).get_center().x) * 0.5
+	return NAN
 
 
 func _unhandled_input(event: InputEvent) -> void:

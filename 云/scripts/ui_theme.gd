@@ -58,6 +58,25 @@ static func box(bg: Color, border: Color = Color(0, 0, 0, 0), bw := 0, pad := Ve
 	return s
 
 
+static func has_han(words: String) -> bool:
+	for i in words.length():
+		if words.unicode_at(i) > 0x2e80:
+			return true
+	return false
+
+
+## 把一行字摆在牌子正中，按字真正占的那几行算。2026-12-30 作者：「出站牌子上的二字太靠下，都到边缘了」。
+## Label 刚建时还是引擎默认的大字，size 写 18 会被撑成 24，再居中就掉下去三格；所以这里自己定一行 14 高，不靠它居中。
+## 汉字占基线上 10 下 1，字母占基线上 8。换语言以后要再叫一次。
+static func seat(label: Label, box: Rect2) -> void:
+	var base := ceilf(box.get_center().y) + (5.0 if has_han(label.text) else 4.0)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	label.add_theme_font_override("font", font())
+	label.add_theme_font_size_override("font_size", 14)
+	label.position = Vector2(box.position.x, base - 11.0)
+	label.size = Vector2(box.size.x, 14)
+
+
 static func _tex(w: int, h: int, c: Color) -> ImageTexture:
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	img.fill(c)

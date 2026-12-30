@@ -53,7 +53,7 @@ var drip := Node2D.new()
 var near: Sprite2D
 var veil := ColorRect.new()
 var hud := CanvasLayer.new()
-var prompt := Label.new()
+var prompt := KeyTag.new()
 var rail := AudioStreamPlayer.new()
 var tube := AudioStreamPlayer.new()
 var hum := AudioStreamPlayer.new()    # 快起来才听见的第二层轮轨声
@@ -252,15 +252,8 @@ func _look(delta: float) -> void:
 
 func _hud() -> void:
 	add_child(hud)
-	for label: Label in [prompt]:
-		label.theme = UITheme.get_theme()
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.add_theme_stylebox_override("normal", UITheme.box(Color("#10191fea")))
-		label.add_theme_color_override("font_color", Color("#ffe1a2"))
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		label.modulate.a = 0.0
-		hud.add_child(label)
+	prompt.modulate.a = 0.0
+	hud.add_child(prompt)
 	veil.size = Vector2(480, 270)
 	veil.color = Color("#0d141b")
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -268,12 +261,13 @@ func _hud() -> void:
 	create_tween().tween_property(veil, "modulate:a", 0.0, 0.4)
 
 
-func _write(label: Label, words: String, y: float) -> void:
-	if label.text == words:
-		return
-	label.text = words
-	label.size = Vector2(ceilf(UITheme.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 20, 22)
-	label.position = Vector2(roundf(240 - label.size.x * 0.5), y)
+## at 是那样东西在车厢里的 x，提示挂在它底下；NAN 就放中间。
+func _write(words: String, at: float) -> void:
+	prompt.text = words
+	if is_nan(at):
+		prompt.rest(FLOOR_Y + 7.0)
+	else:
+		prompt.under(at - cam, FLOOR_Y)
 
 
 # ---------------------------------------------------------------- 声音
@@ -493,13 +487,16 @@ func _act() -> void:
 
 func _tell(delta: float) -> void:
 	var words := ""
+	var at := NAN
 	if _busy or _moving or t < 0.2:
 		pass
 	elif _arrived():
 		if seat >= 0.0:
 			words = I18n.row_text(["E  Stand up", "E  起身", "E  Se lever"])
+			at = _seat_x
 		elif _at_door():
 			words = I18n.row_text(["E  %s", "E  下车  %s", "E  Descendre : %s"]) % FARE.stop_name(to)
+			at = DOOR
 		else:
 			words = I18n.row_text(["← →  To the doors", "← →  走到门口", "← →  Vers les portes"])
 	elif t < outside.data.total - outside.data.calm:
@@ -507,6 +504,7 @@ func _tell(delta: float) -> void:
 			words = I18n.row_text(["Hold Space  Skip ahead", "按住空格  快进", "Maintenir Espace  Avancer"])
 		elif _free_seat() >= 0.0:
 			words = I18n.row_text(["E  Sit", "E  坐下", "E  S’asseoir"])
+			at = _free_seat()
 		elif _told < 3.5:
 			words = I18n.row_text(["Hold Space  Skip ahead", "按住空格  快进", "Maintenir Espace  Avancer"])
 	# 坐下以后提示留三秒就收掉，窗外不该一直盖着字
@@ -514,7 +512,7 @@ func _tell(delta: float) -> void:
 		_told = 0.0
 	_told += delta
 	if words != "":
-		_write(prompt, words, 236)
+		_write(words, at)
 	var show_it := words != "" and (_arrived() or seat < 0.0 or _told < 3.0)
 	prompt.modulate.a = move_toward(prompt.modulate.a, 1.0 if show_it else 0.0, delta * 5.0)
 

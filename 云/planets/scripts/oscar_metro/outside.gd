@@ -480,7 +480,7 @@ func _write(i: int) -> void:
 func _word(node: Node2D, i: int, corner: Vector2) -> void:
 	var font := UITheme.font()
 	var ink: Color = {"central": Color("#efc680"), "visit": Color("#ded4be"), "law": Color("#a9c4b4"), "terminal": Color(data.stops[stops[i]].get("ink", "#d8dcc6"))}[stops[i]]
-	node.draw_string(font, corner + Vector2(0.0, 1.0 + roundf(font.get_ascent(14))), FARE.stop_name(stops[i]), HORIZONTAL_ALIGNMENT_CENTER, data.stops[stops[i]].sign[2] if data.stops[stops[i]].sign.size() > 2 else 104.0, 14, ink)
+	node.draw_string(font, corner + Vector2(0.0, (1.0 if UITheme.has_han(FARE.stop_name(stops[i])) else 0.0) + roundf(font.get_ascent(14))), FARE.stop_name(stops[i]), HORIZONTAL_ALIGNMENT_CENTER, data.stops[stops[i]].sign[2] if data.stops[stops[i]].sign.size() > 2 else 104.0, 14, ink)
 
 
 func _draw_near() -> void:

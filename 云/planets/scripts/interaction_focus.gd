@@ -18,10 +18,22 @@ var glint := Vector2.INF
 var pulse := 0
 var caption: Label
 var ladder := ""
+const PAD := Vector4(9, 3, 8, 2)
+var hang := false
+var tip := -1
+var inks := KeyTag.DUSK
+var _dressed: Label
 var _bell_exit := Rect2()
 var _bell_cue := false
 var _in_tub := false
 var _tub_input := 0.0
+
+## 框和键帽用 key_tag.gd 那一套。奥斯卡星把 hang 打开：牌子挂到东西脚下，上沿的小尖指着它。
+func _dress() -> void:
+	_dressed = caption
+	inks = KeyTag.NIGHT if hang else KeyTag.DUSK
+	caption.add_theme_stylebox_override("normal", KeyTag.plate(inks, PAD))
+	caption.add_theme_color_override("font_color", inks.ink)
 
 func _feet(at: Vector2, w: float, h: float) -> Rect2:
 	return Rect2(at - Vector2(w * 0.5, h), Vector2(w, h))
@@ -139,6 +151,7 @@ func _preview(m: Node) -> void:
 
 func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 	caption = m.prompt
+	if caption != _dressed: _dress()
 	_bell_exit = Rect2()
 	_bell_cue = false
 	box = Rect2()
@@ -200,14 +213,19 @@ func refresh(m: Node, a: Dictionary, d: Dictionary, action: String) -> void:
 		x = box.get_center().x
 		y = minf(y, box.position.y - 12)
 	caption.position = _badge_at(Vector2(x, y), caption.size, screen, p.look.tall(), m.VIEW)
+	tip = -1
+	if hang and box.has_area():
+		var line: float = (p.feet().y if p.state == "ground" else box.end.y + m.area.origin.y) - m.area.origin.y
+		caption.position = Vector2(clampf(roundf(x - caption.size.x * 0.5), 4, m.VIEW.x - 4 - caption.size.x), minf(roundf(line + 7), m.VIEW.y - 2 - caption.size.y))
+		tip = clampi(roundi(x - caption.position.x), 6, int(caption.size.x) - 7)
 	badge = caption.get_rect()
-	var left := badge.position.x + 6
+	var left := badge.position.x + PAD.x
 	var gap := _width("   ")
 	var margin := minf(5.0, floorf(gap * 0.5))
 	for part in buttons:
 		var width := _width(part.text)
 		part.hit = Rect2(left - margin, badge.position.y, width + 2 * margin, badge.size.y)
-		part.key_at = Vector2(left, badge.position.y + 2)
+		part.key_at = Vector2(left, badge.position.y + PAD.y)
 		left += width + gap
 
 # 暗室梯顶等固定镜头里，头顶可能根本放不下字牌。先让到身旁，长句放脚下。
@@ -332,6 +350,7 @@ func _draw() -> void:
 				draw_rect(line, LIGHT)
 		var point := Vector2(roundf(box.get_center().x), r.position.y - 6)
 		for i in 4: draw_rect(Rect2(point + Vector2(i-3,i), Vector2(7-2*i,1)), GOLD)
+	if tip >= 0: KeyTag.notch(self, badge.position + Vector2(tip, 0), inks)
 	var hot := _hit(get_viewport().get_mouse_position())
 	for part in buttons:
 		if is_same(hot, part):
@@ -340,5 +359,6 @@ func _draw() -> void:
 		var key: String = part.text.left(1)
 		if key not in ["E","F","↑","↓","B"] or part.text.substr(1,1) != " ": continue
 		var at: Vector2 = part.key_at
-		draw_rect(Rect2(at - Vector2(3,0), Vector2(_width(key)+6,16)), LIGHT if is_same(hot, part) else GOLD)
-		draw_string(TEXT.font(), at + Vector2(0, roundf(TEXT.font().get_ascent(TEXT.SIZE))), key, HORIZONTAL_ALIGNMENT_LEFT, -1, TEXT.SIZE, INK)
+		var wide := KeyTag.cap_width(key)
+		draw_rect(Rect2(at - Vector2(1,0), Vector2(_width(key)+2,14)), Color(inks.bg, 1))      # 盖住字牌里原来那个字母
+		KeyTag.cap(self, Vector2(at.x if wide > 12 else at.x - 5, badge.position.y + 3), key, inks, false, is_same(hot, part))

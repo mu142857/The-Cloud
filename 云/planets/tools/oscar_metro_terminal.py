@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 VIEW = ROOT / "planets/art/oscar/terminal/platform"                   # 站台会话出的图。stop.png 960×270：第 c 列是站台的 x + 140
 W, H, TOP, MID = 120, 214, 56, 60                                      # 塔图多大、第 0 行在屏幕第几行、中线在第几列
 # 站台上的灯在图里第几列、灯光颜色；站名牌的字框 [左, 上, 宽]，只有一块；字的颜色和站台场景里的一样
-LAMPS, TINT, SIGN, INK = [125, 281, 437, 593, 749, 905], "#ffcd82", [625, 23, 103], "#d8dcc6"
+LAMPS, TINT, SIGN, INK = [125, 281, 437, 593, 749, 905], "#ffcd82", [625, 24, 103], "#d8dcc6"
 RATE, CX = .006, 192                                                   # 塔的倍率：比楼脊（.02）还远还慢。CX：停稳时塔的中线在屏幕第几列，是长椅背后那扇没拉帘子的窗的正中，两边开来都看得见
 PHASE = dict(ridge=551, far=238, midfar=935, mid=901)                                   # 前面四层楼各挪开多少列，让塔前面正好有楼缝，见 gaps()
 

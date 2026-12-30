@@ -74,7 +74,8 @@ var bag := BAG.new()
 var cam := Camera2D.new()
 var dialog := DIALOG.new()
 var hud := CanvasLayer.new()
-var prompt := Label.new()
+var prompt := KeyTag.new()
+var ways: Array[KeyTag] = [KeyTag.new(), KeyTag.new()]      # 画面外还有东西的那一边，贴着边写一句
 var hall := HALL.new()
 var train := Node2D.new()
 var left_leaf := Sprite2D.new()
@@ -123,7 +124,7 @@ func _ready() -> void:
 	if central:
 		_sign("central", 430, 24, 106)
 		add_child(hall.wall)
-		_sign("exit", 84, 23, 52).add_theme_color_override("font_color", Color("#fbe6b8"))
+		_sign("exit", 84, 22, 52).add_theme_color_override("font_color", Color("#fbe6b8"))
 	else:
 		_sign("visit", 74, 45, 136)
 		_make_hall()
@@ -195,14 +196,15 @@ func _sign(key: String, x: int, y: int, width: int) -> Label:
 	var label := Label.new()
 	label.theme = UITheme.get_theme()
 	label.text = _name_of(key)
-	$PlanetPause.language_changed.connect(func(_code): label.text = _name_of(key))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_color_override("font_color", Color("#d7b283") if central else Color("#ded4be"))
-	label.position = Vector2(x, y)
-	label.size = Vector2(width, 18)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
+	var box := Rect2(x, y, width, 18)
+	UITheme.seat(label, box)
+	$PlanetPause.language_changed.connect(func(_code):
+		label.text = _name_of(key)
+		UITheme.seat(label, box))
 	return label
 
 
@@ -272,12 +274,8 @@ func _make_hall() -> void:
 
 
 func _make_ui() -> void:
-	prompt.theme = UITheme.get_theme()
-	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	prompt.add_theme_color_override("font_color", Color("#ffe1a2"))
-	prompt.add_theme_stylebox_override("normal", UITheme.box(Color("#10191fea")))
-	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for one: KeyTag in ways:
+		hud.add_child(one)
 	hud.add_child(prompt)
 	hud.add_child(dialog)
 	veil.size = Vector2(480, 270)
@@ -328,6 +326,8 @@ func _process(delta: float) -> void:
 	kiosk.look(hero.position.x)
 	hero.dir = 0
 	if busy or DevWarp.visible or bag.shown:
+		for one: KeyTag in ways:
+			one.hide()
 		if not is_nan(walk_to) and not DevWarp.visible:
 			hero.dir = signi(int(signf(walk_to - hero.position.x)))
 			_move_camera(delta)
@@ -376,10 +376,10 @@ func _nearest(x: float) -> String:
 func _refresh_prompt() -> void:
 	target = _nearest(hero.position.x)
 	var ticket: String = FARE.ticket_to(kiosk.from)
-	var words: String
+	var words := ""
 	if target == "train":
 		words = (
-			I18n.row_text(["← →  Walk     E  Choose a stop", "← →  走动     E  选站上车", "← →  Marcher     E  Choisir l’arrêt"])
+			I18n.row_text(["E  Choose a stop", "E  选站上车", "E  Choisir l’arrêt"])
 			if ticket == ""
 			else I18n.row_text(["E  Board for %s", "E  刷票上车  去%s", "E  Monter : %s"]) % FARE.stop_name(ticket)
 		)
@@ -387,24 +387,40 @@ func _refresh_prompt() -> void:
 		words = "E  " + kiosk.label()
 	elif target != "":
 		words = "E  " + _name_of(target)
-	elif central:
-		words = I18n.row_text(["Metro","地铁","Métro"])
-		words = "←  " + words if hero.position.x > door_x else "←  %s    →  %s" % [_name_of("exit"), words]
-	elif hero.position.x < 250:
-		words = I18n.row_text(["→  Train", "→  列车", "→  Train"])
-	elif visit.registered and int(visit.message) == -1:
-		words = I18n.row_text(["→  Phone 03", "→  三号机", "→  Téléphone 03"])
-	else:
-		words = I18n.row_text(
-			["←  Train    →  Visiting hall", "←  列车    →  探监大厅", "←  Train    →  Parloir"]
-		)
-	if words == prompt.text:
-		return
 	prompt.text = words
-	prompt.size = Vector2(
-		ceilf(UITheme.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 20, 22
-	)
-	prompt.position = Vector2(roundf(240 - prompt.size.x * 0.5), 232)
+	prompt.visible = words != "" and not busy
+	if prompt.visible:
+		prompt.under(_place_of(target) - cam.position.x + 240.0, FLOOR_Y)
+	_show_ways()
+
+
+## 能碰的那样东西在站台的哪儿，提示挂在它底下。
+func _place_of(key: String) -> float:
+	match key:
+		"kiosk": return kiosk.position.x
+		"train": return door_x
+		"exit": return EXIT_X
+		"board": return BOARD_X + 41.0
+	return float(STOPS[key])
+
+
+## 左右两边指路：那样东西还在画面外才写，走到看得见就收掉。
+func _show_ways() -> void:
+	var metro: Array = ["Metro", "地铁", "Métro"] if central else ["Train", "列车", "Train"]
+	var left := cam.position.x - 240.0
+	var says := ["", ""]
+	if door_x < left:
+		says[0] = "←  " + I18n.row_text(metro)
+	elif central and EXIT_X < left:
+		says[0] = "←  " + _name_of("exit")
+	if door_x > left + 480.0:
+		says[1] = I18n.row_text(metro) + "  →"
+	elif not central and STOPS.three > left + 480.0:
+		says[1] = (I18n.row_text(["Phone 03", "三号机", "Téléphone 03"]) if visit.registered and int(visit.message) == -1 else I18n.row_text(["Visiting hall", "探监大厅", "Parloir"])) + "  →"
+	for i in 2:
+		ways[i].text = says[i]
+		ways[i].edge(i * 2 - 1, FLOOR_Y + 7.0)
+		ways[i].visible = says[i] != "" and not busy and not (prompt.visible and prompt.get_rect().grow(6).intersects(ways[i].get_rect()))
 
 
 func _unhandled_input(event: InputEvent) -> void:

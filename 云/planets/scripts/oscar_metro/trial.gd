@@ -15,7 +15,7 @@ var reader := READER.new()
 var train := Node2D.new()
 var left := Sprite2D.new()
 var right := Sprite2D.new()
-var prompt := Label.new()
+var prompt := KeyTag.new()
 var veil := ColorRect.new()
 var back := OUTSIDE.new()
 var busy := false
@@ -59,12 +59,6 @@ func _ready() -> void:
 	add_child(hero)
 	var hud := CanvasLayer.new()
 	add_child(hud)
-	prompt.theme = UITheme.get_theme()
-	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	prompt.add_theme_stylebox_override("normal", UITheme.box(Color("#10191fea")))
-	prompt.add_theme_color_override("font_color", Color("#ffe1a2"))
-	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(prompt)
 	veil.size = Vector2(480, 270)
 	veil.color = Color("#0d141b")
@@ -114,8 +108,10 @@ func _process(delta: float) -> void:
 	else:
 		words = I18n.row_text(["%s     ← →  Walk", "%s     ← →  走动", "%s     ← →  Marcher"]) % FARE.stop_name(here)
 	prompt.text = words
-	prompt.size = Vector2(ceilf(UITheme.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 20, 22)
-	prompt.position = Vector2(roundf(240 - prompt.size.x * 0.5), 238)
+	if _spot() == "":
+		prompt.rest(FLOOR_Y + 7.0)
+	else:
+		prompt.under(DOOR_X if _spot() == "train" else kiosk.position.x, FLOOR_Y)
 
 
 func _unhandled_input(event: InputEvent) -> void:

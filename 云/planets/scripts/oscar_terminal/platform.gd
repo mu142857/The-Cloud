@@ -29,7 +29,7 @@ const WAITING := [["4", 3, 404.0]]
 var hero := BODY.new()
 var cam := Camera2D.new()
 var hud := CanvasLayer.new()
-var prompt := Label.new()
+var prompt := KeyTag.new()
 var veil := ColorRect.new()
 var bag := BAG.new()
 var kiosk := KIOSK.new()
@@ -158,14 +158,15 @@ func _words(box: Array, say: Callable, ink: Color) -> void:
 	var label := Label.new()
 	label.theme = UITheme.get_theme()
 	label.text = say.call()
-	$PlanetPause.language_changed.connect(func(_code): label.text = say.call())
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_color_override("font_color", ink)
-	label.position = Vector2(box[0], box[1])
-	label.size = Vector2(box[2], box[3])
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
+	var plate := Rect2(box[0], box[1], box[2], box[3])
+	UITheme.seat(label, plate)
+	$PlanetPause.language_changed.connect(func(_code):
+		label.text = say.call()
+		UITheme.seat(label, plate))
 
 
 func _set_doors(k: float) -> void:
@@ -182,12 +183,6 @@ func _set_doors(k: float) -> void:
 func _make_ui() -> void:
 	add_child(hud)
 	hud.layer = 6
-	prompt.theme = UITheme.get_theme()
-	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	prompt.add_theme_color_override("font_color", Color("#ffe1a2"))
-	prompt.add_theme_stylebox_override("normal", UITheme.box(Color("#10191fea")))
-	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(prompt)
 	veil.size = Vector2(480, 270)
 	veil.color = Color("#0d141b")
@@ -297,11 +292,10 @@ func _refresh() -> void:
 				var to: String = FARE.ticket_to("terminal")
 				words = I18n.row_text(["E  Choose a stop", "E  选站上车", "E  Choisir l’arrêt"]) if to == "" else I18n.row_text(["E  Board for %s", "E  刷票上车  去%s", "E  Monter : %s"]) % FARE.stop_name(to)
 	prompt.visible = words != ""
-	if words == prompt.text or words == "":
+	if words == "":
 		return
 	prompt.text = words
-	prompt.size = Vector2(ceilf(UITheme.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 20, 22)
-	prompt.position = Vector2(roundf(240 - prompt.size.x * 0.5), 244)
+	prompt.under({"kiosk": kiosk.position.x, "hall": float(book.door), "train": DOOR_X}[_spot()] - cam.position.x + 240.0, FLOOR_Y)
 
 
 func _unhandled_input(event: InputEvent) -> void:

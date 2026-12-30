@@ -99,7 +99,7 @@ var trainee: Sprite2D
 var hud := CanvasLayer.new()
 var bench: BENCH
 var dialog := DIALOG.new()
-var prompt := Label.new()
+var prompt := KeyTag.new()
 var note := Label.new()
 var veil := ColorRect.new()
 var players: Array[AudioStreamPlayer] = []
@@ -293,15 +293,15 @@ func _as_left() -> void:
 
 func _hud() -> void:
 	add_child(hud)
-	for label: Label in [prompt, note]:
-		label.theme = UITheme.get_theme()
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		label.add_theme_stylebox_override("normal", UITheme.box(Color("#10191fea")))
-		label.add_theme_color_override("font_color", Color("#ffe1a2") if label == prompt else Color("#d5dfd6"))
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		label.modulate.a = 0.0
-		hud.add_child(label)
+	for one: Control in [prompt, note]:
+		one.modulate.a = 0.0
+		hud.add_child(one)
+	note.theme = UITheme.get_theme()
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	note.add_theme_stylebox_override("normal", UITheme.box(Color("#10191fea")))
+	note.add_theme_color_override("font_color", Color("#d5dfd6"))
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(dialog)
 	dialog.sfx = sfx
 	veil.size = Vector2(480, 270)
@@ -743,6 +743,21 @@ func _write(label: Label, words: String, y: float) -> void:
 	label.position = Vector2(roundf(240 - label.size.x * 0.5), y)
 
 
+## 提示挂在哪样东西底下。只是教走路的时候没有东西，返回 NAN。
+func _under() -> float:
+	if phase == "push":
+		return _place_of("seat")
+	if seated:
+		return LAMP_X if phase == "free" and (not lit or _calls()) else hero.position.x
+	var name := "clerk" if phase == "hire" else _near_me()
+	if name == "":
+		return NAN
+	for one: Array in THINGS:
+		if one[0] == name and one[2].has_area():
+			return one[2].get_center().x
+	return _place_of(name)
+
+
 func _tell(delta: float) -> void:
 	var words := ""
 	told += delta
@@ -776,7 +791,12 @@ func _tell(delta: float) -> void:
 			elif told < 5.0:
 				words = I18n.row_text(["← →  Walk", "← →  走", "← →  Marcher"])
 	if words != "":
-		_write(prompt, words, 238)
+		prompt.text = words
+		var at := _under()
+		if is_nan(at):
+			prompt.rest(FLOOR_Y + 7.0)
+		else:
+			prompt.under(at - roundf(view), FLOOR_Y)
 	prompt.modulate.a = move_toward(prompt.modulate.a, 1.0 if words != "" else 0.0, delta * 6.0)
 	note.modulate.a = move_toward(note.modulate.a, 1.0 if note_t > 0.0 and not dialog.is_open() and not bench.is_open() else 0.0, delta * 6.0)
 

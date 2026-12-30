@@ -28,18 +28,12 @@ var hand_goal := Vector2(150, 330)
 var pinch := false
 var finished := false
 var steps := {}
-var hint := Label.new()
+var hint := KeyTag.new()
 var hint_y := 4.0
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	hint.theme = UITheme.get_theme()
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint.add_theme_stylebox_override("normal", UITheme.box(Color("#10191fea")))
-	hint.add_theme_color_override("font_color", Color("#ffe1a2"))
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hint)
 	_setup()
 	hide()
@@ -195,10 +189,9 @@ func _process(delta: float) -> void:
 	_step(delta)
 	var words := _words()
 	hint.visible = words != "" and lift < 0.05
-	if words != "" and words != hint.text:
+	if words != "":
 		hint.text = words
-		hint.size = Vector2(ceilf(_wide(words)) + 20.0, 22)
-		hint.position = Vector2(roundf(240 - hint.size.x * 0.5), hint_y)
+		hint.rest(hint_y)
 	queue_redraw()
 
 

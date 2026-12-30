@@ -68,7 +68,7 @@ var drizzle: Node2D
 var mirror: ColorRect
 var fore: Node2D
 var noise: Node
-var sign_tag: Label
+var sign_tag: KeyTag
 var _stairs := Vector2.INF                  # 地铁口在哪
 var _arriving := false                      # 从别的场景进来：先黑着，再亮起来
 var gaze := 0.0                             # 头抬了几成，0～1
@@ -166,8 +166,9 @@ func _dress() -> void:
 		if i < 0: continue
 		var n := int(absf(q.x1 - q.x0) / 12.0)
 		_rides[i] = {"v": Vector2(q.x1 - q.x0, q.y1 - q.y0) / n * float(facts.steps.speed), "x0": minf(q.x0, q.x1), "x1": maxf(q.x0, q.x1)}
+	focus.hang = true
 	if sign_tag == null:
-		sign_tag = prompt.duplicate() as Label
+		sign_tag = KeyTag.new()
 		ui.add_child(sign_tag)
 		sign_tag.hide()
 
@@ -295,19 +296,28 @@ func _update_prompt() -> void:
 	super._update_prompt()
 	if sign_tag == null: return
 	var say := ""
+	var shop := Vector2.INF
+	var stairs := false                     # 能按 E 的挂在口子底下，不跟着人
 	var over := []                          # 有的牌子不跟着人：挂在那样东西正上方，不盖住它
 	if not busy and not prompt.visible and player.state == "ground" and gaze <= 0.05 and not player.hands:
 		for q: Array in facts.signs:
 			if player.position.x >= q[0] and player.position.x <= q[1] and absf(player.position.y - q[2]) < 6.0:
 				say = "" if lang == 0 and q.size() > 5 else word("mall_" + str(q[3]))   # 第六个：墙上的中文招牌就在跟前，中文不再弹一遍
 				over = [(q[0] + q[1]) / 2.0, q[4]] if q.size() > 4 else []
-		if say == "" and _at_stairs() and _act_here().is_empty(): say = "E  " + word("mall_platform")
+				shop = Vector2((q[0] + q[1]) / 2.0, q[2])
+		stairs = say == "" and _at_stairs() and _act_here().is_empty()
+		if stairs: say = "E  " + word("mall_platform")
 		if say == "" and _gazed < 2 and _can_gaze(): say = word("mall_look")
 	sign_tag.visible = say != ""
 	if say == "": return
-	if sign_tag.text != say:
-		sign_tag.text = say
-		sign_tag.reset_size()
+	sign_tag.text = say
+	if stairs:
+		sign_tag.under(_stairs.x - area.origin.x, _stairs.y - area.origin.y)
+		return
 	var at: Vector2 = player.position - area.origin
 	if over: at = Vector2(over[0], over[1] + float(player.look.tall()) + 6.0) - area.origin
+	elif shop.is_finite():                  # 店名也挂在铺子底下，原来在头顶，会压住墙上的招牌
+		sign_tag.under(shop.x - area.origin.x, shop.y - area.origin.y)
+		return
+	sign_tag.rest(0.0)
 	sign_tag.position = Vector2(clampf(roundf(at.x - sign_tag.size.x / 2.0), 6.0, VIEW.x - 6.0 - sign_tag.size.x), roundf(at.y - float(player.look.tall()) - 12.0 - sign_tag.size.y))
