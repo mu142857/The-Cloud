@@ -11,6 +11,7 @@ const BODY := preload("res://planets/scripts/oscar_terminal/body.gd")
 const RIDER := preload("res://planets/scripts/oscar_terminal/rider.gd")
 const DIALOG := preload("res://scripts/story_dialogue.gd")
 const BAG := preload("res://planets/scripts/oscar_bag.gd")
+const ROBE := preload("res://planets/scripts/oscar_robe.gd")
 const FARE := preload("res://planets/scripts/oscar_metro/fare.gd")
 const BELL := preload("res://audio/sfx/bell_soft.wav")
 const TAP := preload("res://audio/sfx/rail_tap.wav")
@@ -128,6 +129,8 @@ func _ready() -> void:
 	hall.follow(cam.position.x - 240)
 	if "--lift_check" in args:
 		_check()
+	elif "--leap_dump" in args:
+		_leap_dump(args)
 	elif entry == "warp" and first == 2:
 		_fall_in()
 	elif first == 1 and is_nan(warp_x):
@@ -290,7 +293,7 @@ func _refresh() -> void:
 		return
 	prompt.text = words
 	prompt.size = Vector2(ceilf(UITheme.font().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 20, 22)
-	prompt.position = Vector2(roundf(240 - prompt.size.x * 0.5), 244 if in_cab else 232)
+	prompt.position = Vector2(roundf(240 - prompt.size.x * 0.5), 244)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -652,15 +655,16 @@ func _fall_in() -> void:
 	hero.ground = FEET
 	hero.wake(true)
 	var from := Vector2(330, 236)
-	var to := Vector2(446, FEET)
-	hero.follow(from, 1, true, 0.0, FEET)
+	var to := Vector2(446, FEET - 1)
+	hero.leap(from, to)
 	await _over(0.86, func(u: float) -> void:
 		var at := from.lerp(to, u) - Vector2(0, 132.0 * 4.0 * u * (1.0 - u))
 		if u > 0.46:
 			hero.z_index = HALL.Z.HERO
-		hero.follow(at.round(), 1, true, 0.0, FEET))
-	hero.follow(to, 1, false)
-	hero._bob_v += 60.0
+		if u < 1.0:
+			hero.soar(at.round(), u)
+		else:
+			hero.land(to))
 	await _wait(0.4)
 	hero.puppet = false
 	hero.vel = 0.0
@@ -685,6 +689,19 @@ func _check() -> void:
 		bad.append("回程票的开关不对")
 	var had := ticket
 	get_tree().set_meta(LIFT.TICKET, true)
+	bad.append_array(_wide_prompts())
+	var stale := {}                    # 画出来的裁剪和现在的对不上的旅客
+	var seen_folk := [0]
+	var look := func() -> void:
+		var folk: Array = cab.riders.duplicate()
+		for f: int in cab.outside:
+			folk.append_array(cab.outside[f])
+		for one: RIDER in folk:
+			if one.is_visible_in_tree():
+				seen_folk[0] += 1
+				if not one.fresh():
+					stale[one.who] = int(stale.get(one.who, 0)) + 1
+	get_tree().process_frame.connect(look)
 	await _wait(0.1)
 	# 先照平时的速度走一趟：走到门边、进去、上到 3 层、出来。
 	hero.stand(LIFT.data().floors["1"].lob + 420.0, FEET)
@@ -734,16 +751,125 @@ func _check() -> void:
 		if _spot() != "":
 			bad.append("空台词出了提示")
 	card["lines"] = kept
-	lift.put(2)
-	_open(2)
-	await _fall_in()
-	if hero.puppet or not hero.visible or hero.z_index != HALL.Z.HERO or hero.position.distance_to(Vector2(446, FEET)) > 6.0:
-		bad.append("从接收机掉下来，没站到楼面上，在 %s" % hero.position)
+	get_tree().process_frame.disconnect(look)
+	if not stale.is_empty() or seen_folk[0] == 0:
+		bad.append("旅客还画着旧的裁剪 %s" % stale)
+	_swift = 1.0
+	var worn := ROBE.worn
+	var fps := Engine.max_fps
+	var longest := 0.0
+	for robe: bool in [false, true]:   # 大衣、律师袍，快机器、慢机器，各翻一次
+		for rate: int in [60, 20]:
+			ROBE.worn = robe
+			Engine.max_fps = rate
+			var got: Array = await _watch_fall()
+			longest = maxf(longest, got[0])
+			for one: String in got[1]:
+				bad.append("%s、一秒 %d 帧翻出来：%s" % ["律师袍" if robe else "大衣", rate, one])
+	ROBE.worn = worn
+	Engine.max_fps = fps
 	if not had:
 		get_tree().remove_meta(LIFT.TICKET)
-	print("LIFT_CHECK 坐了 %d 对，中途停了 %d 次，和离线预览最多差 %.2f 格，空台词冒出提示 %d 次" % [seen.size(), _stops, worst, spoke])
+	print("LIFT_CHECK 坐了 %d 对，中途停了 %d 次，和离线预览最多差 %.2f 格，空台词冒出提示 %d 次；旅客裁剪看了 %d 次；翻出来时触手最长 %.0f 格" % [seen.size(), _stops, worst, spoke, seen_folk[0], longest])
 	print("LIFT_CHECK ", "通过" if bad.is_empty() and seen.size() == 30 else "没过 " + str(bad))
 	get_tree().quit(0 if bad.is_empty() else 1)
+
+
+## 三种语言里每一句提示都放得进屏幕，也不压着脚。
+func _wide_prompts() -> Array:
+	var bad := []
+	var was := I18n.lang
+	var kept := [busy, in_cab, ready_to_pick, riding, cab.pick, hero.position]
+	for code: String in ["en", "zh", "fr"]:
+		I18n.lang = code
+		for f in range(0, 8):          # 0 是电梯门口，1 到 6 是选层，7 是坐着的时候
+			busy = false
+			riding = f == 7
+			in_cab = f > 0
+			ready_to_pick = f > 0
+			cab.pick = clampi(f, 1, 6)
+			hero.position.x = hall.lob + 240.0
+			_refresh()
+			var box := prompt.get_rect()
+			if not prompt.visible or not Rect2(4, FEET + 1.0, 472, 270.0 - FEET - 1.0).encloses(box):
+				bad.append("%s 提示「%s」放不下 %s" % [code, prompt.text, box])
+	I18n.lang = was
+	busy = kept[0]
+	in_cab = kept[1]
+	ready_to_pick = kept[2]
+	riding = kept[3]
+	cab.pick = kept[4]
+	hero.position = kept[5]
+	_refresh()
+	return bad
+
+
+## 从接收机掉下来、翻出行李山，每一帧都看：触手不拉长、不被画布切平、一直有脚，落地那一帧六条都踩着。
+func _watch_fall() -> Array:
+	var bad := {}
+	var far := [0.0]
+	var landed := [false]
+	lift.put(2)
+	_open(2)
+	hero.stand(446, FEET)
+	await _wait(0.3)
+	var usual := hero._im.get_used_rect().end.y + int(hero._pos.y)      # 平时站着，触手最低画到哪
+	var look := func() -> void:
+		if not hero.visible or not hero.puppet:
+			return
+		for l in hero.legs:
+			far[0] = maxf(far[0], hero._root(l).distance_to(l.nodes[BODY.N - 1]))
+		var ink := hero._im.get_used_rect()
+		if hero._air >= 0.0 and hero._air < 0.08:      # 还整个藏在行李山后头
+			return
+		if ink.end.y > BODY.CH - 4 or ink.position.x < 2 or ink.end.x > BODY.CW - 2:
+			bad["触手贴着画布边 %s" % ink] = true
+		if ink.size.y < 4 or ink.size.x < 16:
+			bad["看不见脚 %s，在 %.2f" % [ink, hero._air]] = true
+		var low := int(hero._pos.y) + ink.end.y - usual
+		if low > 1:
+			bad["触手扎进地里 %d 格，在 %.2f" % [low, hero._air]] = true
+		if hero._air < 0.0:
+			var held := hero.legs.filter(func(l: BODY.Leg) -> bool: return l.st == BODY.GRIP and absf(l.tip.y - FEET) < 2.0).size()
+			if held < 6 or absi(low) > 1:
+				bad["%s脚没踩着地，踩住 %d 条，比平时站着低 %d 格" % ["" if landed[0] else "落地那一帧", held, low]] = true
+			landed[0] = true
+	get_tree().process_frame.connect(look)
+	await _fall_in()
+	get_tree().process_frame.disconnect(look)
+	if far[0] > BODY.REACH_MAX:
+		bad["触手拉到 %.0f 格长" % far[0]] = true
+	if not landed[0]:
+		bad["没看见落地"] = true
+	if hero.puppet or not hero.visible or hero.z_index != HALL.Z.HERO or hero.position.distance_to(Vector2(446, FEET)) > 6.0:
+		bad["没站到楼面上，在 %s" % hero.position] = true
+	return [far[0], bad.keys()]
+
+
+## 翻出行李山那一段，每一帧把触手的格子和大衣用的哪一格存下来，给 tools/oscar_terminal/leap.py 拼图。
+func _leap_dump(args: PackedStringArray) -> void:
+	_checking = true
+	var dir := "user://leap/"
+	for arg in args:
+		if arg.begins_with("--to="):
+			dir = arg.trim_prefix("--to=")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var rows := []
+	var clock := [0.0]
+	var keep := func() -> void:
+		if hero.visible and hero.puppet:
+			clock[0] += get_process_delta_time()
+			hero._im.save_png(dir.path_join("%03d.png" % rows.size()))
+			var r := hero._spr.region_rect
+			rows.append({"t": clock[0], "at": [hero._pos.x, hero._pos.y], "tex": hero._spr.texture.resource_path, "r": [r.position.x, r.position.y, r.size.x, r.size.y],
+				"spr": [hero._spr.position.x, hero._spr.position.y], "sway": hero._hem_x * hero.facing, "push": [hero._push.x, hero._push.y], "belt": hero._coat.get_shader_parameter("belt"), "hem": hero._coat.get_shader_parameter("hem"), "z": hero.z_index, "u": hero._air, "cam": cam.position.x - 240})
+	get_tree().process_frame.connect(keep)
+	await _fall_in()
+	hero.puppet = true
+	await _wait(0.2)
+	FileAccess.open(dir.path_join("rows.json"), FileAccess.WRITE).store_string(JSON.stringify(rows))
+	print("LEAP ", rows.size())
+	get_tree().quit()
 
 
 func _door_moving() -> bool:

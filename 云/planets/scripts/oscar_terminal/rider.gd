@@ -9,9 +9,19 @@ signal arrived
 var who := ""
 var card: Dictionary
 var tex: Texture2D
-var clip := Rect2(-2000, -2000, 9000, 4000)      # 只在这一块里露出来，和自己的位置用同一套坐标
+## 只在这一块里露出来，和自己的位置用同一套坐标。改了就得重画，不然站着不动的那位一直用旧的。
+var clip := Rect2(-2000, -2000, 9000, 4000):
+	set(to):
+		if to != clip:
+			clip = to
+			queue_redraw()
 var flip := false
-var aboard := false
+var aboard := false:                   # 在不在车里，管的是身后有没有影子
+	set(to):
+		if to != aboard:
+			aboard = to
+			queue_redraw()
+var drawn := []                        # 上一次画的时候，裁在哪、站在哪
 var path: Array = []                   # 接下来往哪走：[x, 脚在哪一行, 到了以后算不算在车里]
 var walked := 0.0
 var spring: LIFT.Spring
@@ -29,6 +39,21 @@ var _wall := 0.0                       # 墙到第几行为止，影子不画到
 func shade(lamp_x: float, wall_y: float) -> void:
 	_shade = Vector2(5 if position.x > lamp_x else -5, 4)
 	_wall = wall_y
+	queue_redraw()
+
+
+func _init() -> void:
+	set_notify_local_transform(true)   # 裁剪是照站的地方算的，挪了也要重画
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
+		queue_redraw()
+
+
+## 画出来的是不是现在这样。检查用。
+func fresh() -> bool:
+	return not is_visible_in_tree() or drawn == [clip, position.round(), aboard]
 
 
 func setup(name_: String, card_: Dictionary, tex_: Texture2D, seed_ := 0.0) -> void:
@@ -124,6 +149,7 @@ func _bend() -> int:
 
 
 func _draw() -> void:
+	drawn = [clip, position.round(), aboard]
 	if tex == null:
 		return
 	if aboard and _shade != Vector2.ZERO:
