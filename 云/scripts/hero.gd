@@ -682,13 +682,33 @@ func _tube(l: Leg) -> void:
 				var key := Vector2i(x, y)
 				if not best.has(key) or q < best[key].x:
 					best[key] = Vector2(q, i)
+	# 尖儿被甩开的时候，两个点隔得比自己还粗，中间会空出一格格背景。只补空着的格子，原来画到的一格不动
+	var mids := {}                                                # 格子 -> 补的那个点的中心
+	for i in range(1, n):
+		var gap := pts[i - 1].distance_to(pts[i])
+		if gap <= rad[i]:
+			continue
+		var more := ceili(gap / 0.5)
+		for j in range(1, more):
+			var c := pts[i - 1].lerp(pts[i], j / float(more))
+			var r := maxf(rad[i], 0.75)
+			for y in range(int(floorf(c.y - r)), int(ceilf(c.y + r)) + 1):
+				for x in range(int(floorf(c.x - r)), int(ceilf(c.x + r)) + 1):
+					var q := Vector2(x, y).distance_to(c) / r
+					var key := Vector2i(x, y)
+					if q > 1.0 or x < 0 or y < 0 or x >= CW or y >= CH or (best.has(key) and not mids.has(key)):
+						continue
+					if not best.has(key) or q < best[key].x:
+						best[key] = Vector2(q, i)
+						mids[key] = c
 	var hi := 4 if l.far else 5                                  # 远排只暗一档：再暗就像腿上贴了一块影子
 	var hem := _hem()
 	for key: Vector2i in best:
 		if key.y < hem:                                           # 下摆底边以上一格腿都不画：触手只从大衣底下出来（作者 12-25：「明显章鱼腿在大衣外边」）
 			continue
 		var i := int(best[key].y)
-		var w := (Vector2(key) - pts[i]) / rad[i]
+		var mid: Vector2 = mids.get(key, pts[i])
+		var w := (Vector2(key) - mid) / maxf(rad[i], 0.75 if mids.has(key) else 0.0)
 		var z := sqrt(maxf(0.0, 1.0 - w.length_squared()))
 		var b := w.x * LIGHT.x + w.y * LIGHT.y + z * LIGHT.z
 		var lv := clampi(int(roundf((b + 0.55) / 1.5 * hi)), 0, hi)
@@ -697,7 +717,7 @@ func _tube(l: Leg) -> void:
 		if w.y > 0.62 and i > n * 0.4:                            # 压着地的那一边没有光
 			lv = maxi(lv - 1, 0)
 		var col := SKIN[lv]
-		if not l.far and i > n * 0.35 and i % 4 < 1 and w.y > 0.35 and w.y < 0.95:      # 吸盘
+		if not mids.has(key) and not l.far and i > n * 0.35 and i % 4 < 1 and w.y > 0.35 and w.y < 0.95:      # 吸盘
 			col = CUP
 		_im.set_pixelv(key, col)
 
