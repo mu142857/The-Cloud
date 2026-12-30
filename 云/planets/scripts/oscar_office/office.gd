@@ -1197,22 +1197,21 @@ func _next_one() -> void:
 	await _wait(0.55)
 	trainee.modulate = Color(0.45, 0.5, 0.5, 0.0)
 	trainee.show()
-	_trainee(0.0, 0)
+	_trainee(0.0, 8)
 	create_tween().tween_property(trainee, "modulate", Color.WHITE, 0.35)
 	await _wait(0.45)
 	for i in 5:
-		_trainee((i + 1) * 5.0, [1, 2, 3, 4, 1][i])
+		_trainee((i + 1) * 5.6, [1, 2, 3, 4, 5][i])
 		if i % 2 == 0:
 			sfx("tap", -18, 0.8)
 		await _wait(0.1)
-	_trainee(28.0, 2)
+	_trainee(28.0, 8)
 	await _wait(0.5)
 	client.play("turn", true)
 	pose = Vector2i(21, 6)
 	await _wait(0.25)
 	pose = Vector2i(21, 7)
 	await _wait(0.9)
-	_trainee(28.0, 0)
 	await _wait(1.2)
 
 

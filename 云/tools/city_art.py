@@ -881,23 +881,36 @@ def person_frame(hh, tp, ph, stand=False, f=0):
     FOOT = 0.968
     thigh = shin = (FOOT - hipv) * 0.5
     legs = {}
+    A = (FOOT - hipv) * np.sin(st)    # 脚从最前到胯底下多远。一圈走 4A（见 CYCLE_LEN）
     for side in (1, -1):              # 1 = 近侧（画在前面），-1 = 远侧
-        a1 = st * s * side
-        bend = 0.0 if stand else 0.32 * max(0.0, -s * side) + 0.1 * max(0.0, c_ * side)
-        kx, ky = np.sin(a1) * thigh, hipv + np.cos(a1) * thigh
-        a2 = max(a1 - bend, -0.6)
-        ax_, ay_ = kx + np.sin(a2) * shin, min(ky + np.cos(a2) * shin, FOOT)
+        if stand:
+            u, up, tilt = 0.034 * side, 0.0, 0.0        # 两只脚前后错开一点，不然看着是一条腿
+        else:                         # 六成时间踩着地、匀速往后（不打滑），四成抬起来往前迈；膝盖按两段骨头算
+            t = (ph / (2 * np.pi) - 0.25 + (0.0 if side > 0 else 0.5) + 0.02) % 1.0
+            if t < 0.6:
+                q = t / 0.6
+                e = max(0.0, (q - 0.7) / 0.3)
+                u, up, tilt = 1.2 * A * (1 - 2 * q), 0.022 * e, 0.24 * max(0.0, 1 - q * 6) - 0.62 * e      # 脚跟先落，走的时候脚跟先起
+            else:
+                q = (t - 0.6) / 0.4
+                e = q * q * (3 - 2 * q)
+                u, up, tilt = 1.2 * A * (2 * e - 1), 0.022 * (1 - q) + 0.034 * np.sin(np.pi * q), -0.62 * (1 - q) ** 1.4 + 0.24 * q * q
+        ax_, ay_ = u, FOOT - up
+        dx, dy = ax_, ay_ - (hipv - bob)
+        d = min(np.hypot(dx, dy), (thigh + shin) * 1.03 * 0.998)
+        n = np.sqrt(max(0.0, (thigh * 1.03) ** 2 - (d / 2) ** 2)) if not stand else 0.0
+        kx, ky = dx / 2 + dy / np.hypot(dx, dy) * n, hipv + dy / 2 - dx / np.hypot(dx, dy) * n             # 膝盖总往前拱
         legs[side] = ((0.0, hipv), (kx, ky), (ax_, ay_))
-        back = a1 < -0.1
-        tilt = 0.012 if back else 0.0         # 后脚：脚跟抬起
         lw = 0.027 if tp["s"] > 0.86 else 0.03
         m = seg((0.0, hipv), (kx, ky), lw + 0.004, True) | seg((kx, ky), (ax_, ay_), lw, True)
         toe = 0.06
         if big:
-            shoe = poly([(ax_ - 0.026, ay_ - 0.012 - tilt), (ax_ + 0.02, ay_ - 0.01), (ax_ + toe, 1.0 - 0.012 - tilt * 0.4),
-                         (ax_ + toe, 1.0 - tilt * 0.3), (ax_ - 0.028, 1.0 - tilt)], legs=True)
+            ct, sn = np.cos(tilt), np.sin(tilt)
+            sole = 1.0 - FOOT
+            shoe = poly([(ax_ + x * ct + y * sn, min(1.0, ay_ + y * ct - x * sn)) for x, y in
+                         ((-0.026, sole - 0.044), (0.02, sole - 0.042), (toe, sole - 0.012), (toe, sole), (-0.028, sole))], legs=True)
         else:
-            shoe = seg((ax_, ay_), (ax_ + toe * 0.8, 1.0), 0.018, True)
+            shoe = seg((ax_, ay_), (ax_ + toe * 0.8, 1.0 - up), 0.018, True)
         add("leg" if side > 0 else "legfar", m)
         add("shoe" if side > 0 else "shoefar", shoe)
 
@@ -917,7 +930,14 @@ def person_frame(hh, tp, ph, stand=False, f=0):
     fh_ = max(w_hem * 0.75, xf + 0.035)
     bh_ = min(-w_hem, xb - 0.035) - sway
     ww = sh * 0.86
-    coat = [(0.0, 0.135), (sh * 0.55, 0.15), (sh, 0.188), (sh * 0.94, 0.3), (ww, hipv - 0.06),
+    kf = max((legs[1][1], legs[-1][1]))                   # 抬起来那条腿的膝盖：大衣前襟在这儿被顶起来，腿不许戳到外面
+    if kf[1] < hem - 0.03:
+        w0 = ww + (fh_ - ww) * (kf[1] - hipv + 0.06) / (hem - 0.012 - hipv + 0.06)
+        knee = [(max(w0, kf[0] + 0.036), kf[1] - 0.02), (max(w0, kf[0] + 0.036), kf[1] + 0.02)] if kf[0] + 0.034 > w0 else []
+        fh_ = max(fh_, kf[0] + 0.012) if knee else fh_
+    else:
+        knee = []
+    coat = [(0.0, 0.135), (sh * 0.55, 0.15), (sh, 0.188), (sh * 0.94, 0.3), (ww, hipv - 0.06), *knee,
             (fh_, hem - 0.012), (fh_ - 0.012, hem + 0.004), (0.0, hem + 0.01), (bh_ + 0.012, hem + 0.012), (bh_, hem),
             (-ww - hun * 0.25, hipv - 0.06), (-sh * 0.94 - hun * 0.5, 0.3), (-sh - hun * 0.3, 0.19), (-sh * 0.55, 0.15)]
     torso = poly(coat)

@@ -13,6 +13,9 @@ const PEOPLE := [
 	[1, 2, 376, -22.0], [1, 9, 470, 24.0], [1, 0, 590, 21.0], [1, 5, 660, -23.0],
 ]
 
+## 每种人走一圈往前多远（个子的几倍），city_art.py 的 HOOD_TYPES 算的
+const CYCLE := [0.467, 0.433, 0.453, 0.437, 0.313, 0.378, 0.356, 0.342, 0.396, 0.381]
+
 var clock := 0.0
 var cam := 0.0
 var back: Sprite2D
@@ -57,7 +60,7 @@ func step(delta: float) -> void:
 		var near: bool = one[0] == 1
 		var size := Vector2(79, 110) if near else Vector2(66, 90)
 		var x := fposmod(float(one[2]) + clock * float(one[3]) - LEFT, RIGHT - LEFT) + LEFT
-		var frame := int(clock * 10.0 + i * 3) % 8
+		var frame := (int(clock * absf(one[3]) / (size.y * CYCLE[one[1]]) * 8.0) + i * 3) % 8       # 走多远换多少步，脚不打滑
 		people[i].region_rect = Rect2(frame * size.x, one[1] * size.y, size.x, size.y)
 		people[i].position = Vector2(roundf(x + cam * (0.02 if near else 0.06) - size.x * 0.5), (226.0 if near else 214.0) - size.y)
 	if passed >= 0.0:

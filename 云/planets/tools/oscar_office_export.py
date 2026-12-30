@@ -137,7 +137,7 @@ def folk():
     # 见习律师：站里那位提公文包的，换成门口逆光的明度。朝左
     s = art.pic("planets/art/oscar/station/people/lawyer.png"); g = s[..., 0].astype(float); lo, hi, rim = (np.array(v, float) for v in ((13, 19, 21), (60, 73, 73), (138, 158, 152)))
     col = np.where((g > 248)[..., None], rim, np.where((g > 190)[..., None], (hi + rim) / 2, lo + (hi - lo) * np.floor(np.clip((g - 30) / 146, 0, 1) * 6 + .5)[..., None] / 6)); c = np.dstack([col, s[..., 3]]).astype(np.uint8)
-    J["trainee"] = save("trainee", [c[:, i * 72:i * 72 + 72][:, ::-1] for i in range(8)]) | dict(foot=[36, 100]); return J
+    J["trainee"] = save("trainee", [c[:, i * 72:i * 72 + 72][:, ::-1] for i in range(9)]) | dict(foot=[36, 100]); return J
 
 
 def desk_view():

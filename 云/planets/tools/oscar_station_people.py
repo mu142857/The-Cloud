@@ -687,9 +687,10 @@ def lawyer():
     """作者的「宽肩·公文包」那一行。只在这份副本上把包重画大一圈、亮两档，不然在站台上看不出他提着包。"""
     a = np.array(Image.open(ROOT / "art/city/hood_100.png").convert("RGBA"))[200:300]
     tp = ca.HOOD_TYPES[2]
+    a = np.concatenate([a, ca.person_frame(100, tp, 0.0, stand=True)[0]], 1)      # 第 9 格：站着
     k = 100 * tp["s"]
-    for f in range(8):
-        s, c = np.sin(f / 4 * np.pi), np.cos(f / 4 * np.pi)
+    for f in range(9):
+        s, c = (np.sin(f / 4 * np.pi), np.cos(f / 4 * np.pi)) if f < 8 else (0.0, 0.0)
         q = 0.04 * s                                    # 手的位置照 city_art.person_frame
         u, v = -0.005 + np.sin(q) * 0.31, 0.185 + np.cos(q) * 0.31
         x = round(f * 72 + 72 * 0.47 + (u + tp["lean"] * (1 - v) - 0.07 + 0.01 * s) * k) - 1

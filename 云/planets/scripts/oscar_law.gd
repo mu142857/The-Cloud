@@ -17,6 +17,7 @@ const LAW := "res://planets/art/oscar/law/"
 const OFFICE := "res://planets/scenes/oscar_office.tscn"
 const NOTICE := 508.0          # 事务所窗台底下贴的招聘启事，点了才看
 const SUIT := preload("res://art/city/hood_100.png")
+const STAND := preload("res://planets/art/oscar/law/lawyer_stand.png")      # 停下来：两只脚都踩着地
 const SLIDE := preload("res://audio/sfx/paper_slide.wav")
 const STAMP := preload("res://audio/sfx/card_beep.wav")
 const OPEN := preload("res://audio/sfx/page_turn.wav")
@@ -64,7 +65,7 @@ var feet := Node2D.new()
 var satchel: Texture2D
 ## 他走路用作者那张图的第三排：垂着手提包。HAND 是每一格里那只手的位置，tools/oscar_law_case.py 从作者的图里量出来的。
 const CARRY := 16
-const HAND := [Vector2i(34,48),Vector2i(35,49),Vector2i(35,49),Vector2i(35,49),Vector2i(34,48),Vector2i(33,49),Vector2i(33,49),Vector2i(33,49)]
+const HAND := [Vector2i(34,48),Vector2i(35,49),Vector2i(35,49),Vector2i(35,49),Vector2i(34,48),Vector2i(33,49),Vector2i(33,49),Vector2i(33,49),Vector2i(34,49)]      # 最后一个是站着的
 var hud := CanvasLayer.new()
 var label := KeyTag.new()
 var casebook := preload("res://planets/scripts/oscar_receipts.gd").new()
@@ -73,6 +74,7 @@ var fx := AudioStreamPlayer.new()
 var rain := AudioStreamPlayer.new()
 var lawyer_x := 1090.0
 var stride := 0.0
+var gait := 8                     # 走到第几格；8 = 站着
 var tick := 0.0
 var heading_out := false
 var boarding := false
@@ -165,9 +167,7 @@ func _ready() -> void:
 	counsel.add_child(feet)
 	counsel.add_child(suit)
 	suit.texture = SUIT
-	suit.hframes = 8
-	suit.vframes = 10
-	suit.frame = CARRY
+	_pose(8)
 	suit.position = Vector2(0,-49)
 	suit.flip_h = true
 	var dye := ShaderMaterial.new()
@@ -276,14 +276,22 @@ func _slip() -> void:
 
 # 皮包提在朝我们这一侧：提手挂在作者画的那只手里，手指盖住提手。包的位置只从手上取，不另算。不另画手。
 func _grip_bag() -> void:
-	var f := suit.frame-CARRY
-	var at: Vector2i = HAND[f]
-	grip.region_rect = Rect2(f*72+at.x-1,200+at.y,5,4)
+	var at: Vector2i = HAND[gait]
+	grip.texture = suit.texture
+	grip.region_rect = Rect2(at.x-1,at.y,5,4) if gait == 8 else Rect2(gait*72+at.x-1,200+at.y,5,4)
 	grip.position = Vector2(32-at.x,at.y-99)
 	papers.queue_redraw()
 
+func _pose(f: int) -> void:
+	gait = f
+	suit.texture = STAND if f == 8 else SUIT
+	suit.frame = 0
+	suit.hframes = 1 if f == 8 else 8
+	suit.vframes = 1 if f == 8 else 10
+	suit.frame = 0 if f == 8 else CARRY+f
+
 func _folio() -> void:
-	var at: Vector2i = HAND[suit.frame-CARRY]
+	var at: Vector2i = HAND[gait]
 	papers.draw_texture(satchel,Vector2(25-at.x,at.y-97),Color(0.80,0.78,0.80))
 
 func _shade() -> void:
@@ -326,9 +334,9 @@ func _process(dt: float) -> void:
 		var step := minf(lawyer_x-end,speed*dt)
 		lawyer_x -= step
 		stride += step
-		suit.frame = CARRY+floori(stride*8/39.58)%8
+		_pose(floori(stride*8/45.3)%8)
 	else:
-		suit.frame = CARRY
+		_pose(8)
 	counsel.position.x = roundf(lawyer_x)
 	_grip_bag()
 	_prompt()

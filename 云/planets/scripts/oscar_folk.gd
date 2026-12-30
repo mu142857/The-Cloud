@@ -62,7 +62,7 @@ func stroll(who: String, x: float, feet: float, way: float, speed: float, left: 
 func hurry(x: float, feet: float, way: float, speed: float, left: float, span: float) -> void:
 	people.append({
 		tex = lawyer, row = 0, cell = Vector2(72, 100), x = x, feet = feet, way = way, speed = speed,
-		step = 39.58, frames = 8, wide = 24, left = left, span = span, t = 0.0
+		step = 45.3, frames = 8, wide = 24, left = left, span = span, t = 0.0
 	})
 
 

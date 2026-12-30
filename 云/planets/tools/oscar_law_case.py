@@ -4,6 +4,8 @@
   python -B planets/tools/oscar_law_case.py        # 出 planets/art/oscar/law/file_walk.png，打印要抄进 oscar_law.gd 的手的位置
 """
 from pathlib import Path
+import sys
+
 import numpy as np
 from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
@@ -61,3 +63,5 @@ def case():
 
 if __name__ == "__main__":
     Image.fromarray(case()).save(LAW / "file_walk.png"); print(hands())
+    sys.path.insert(0, str(ROOT / "tools")); import city_art as ca
+    Image.fromarray(ca.person_frame(CH, ca.HOOD_TYPES[ROW], 0.0, stand=True)[0]).save(LAW / "lawyer_stand.png")      # 停下来等她的时候，两只脚都踩着地

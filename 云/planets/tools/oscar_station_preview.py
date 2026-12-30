@@ -131,7 +131,7 @@ class Folk:
         s.v.put(q if way>0 else q[:,::-1],round(x-cell/2),feet-99)
     def stroll(s,who,x,feet,way,speed,left,span):
         row,step,wide=s.WALK[who];s.draw('walk',row,112,int((x*.37+s.t)*speed/step*8)%8,left+(x+way*speed*s.t-left)%span,feet,way,wide)
-    def hurry(s,x,feet,way,v,left,span):s.draw('lawyer',0,72,int(s.t*v/39.58*8)%8,left+(x+way*v*s.t-left)%span,feet,way,24)
+    def hurry(s,x,feet,way,v,left,span):s.draw('lawyer',0,72,int(s.t*v/45.3*8)%8,left+(x+way*v*s.t-left)%span,feet,way,24)
     def stay(s,who,x,feet,way,frame=0):s.draw('wait',s.WAIT[who][0],112,frame,x,feet,way,s.WAIT[who][1])
 def central(cam=280,hx=None,hy=218,left=False,people=True,t=2.,stairs=False,alpha=1.,kiosk=0,walker=None,veil=0.):
     """商业城站台，镜头左边缘在 cam（0 到 280）。stairs：主角在门厅里，画在过路的人后面，再盖上门框和扶手。"""
