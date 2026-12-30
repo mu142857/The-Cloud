@@ -447,8 +447,8 @@ class Bridge extends Thing:
 			top = minf(top, a[1])
 			low = maxf(low, a[1])
 		box = Rect2(x0 - 4, top - 40.0, x1 - x0 + 8, low - top + 70.0)
+		i1 = n                                 # 先定画到第几节再排板，不然短的（吊床）只画出头几格，要等人踩一下才补全
 		_rows = rows()
-		i1 = n
 	func settle() -> void:
 		for i in n + 1:
 			p[i] = 0.0
