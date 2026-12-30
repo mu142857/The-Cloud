@@ -1,7 +1,7 @@
 """地铁窗外的折跃站：一座墨绿的塔，和它附近那片城的颜色。由 oscar_metro_art.py 调用（terminal）。
 
 塔照 docs/奥斯卡折跃站/说明.md：接收管从塔顶直着下来，所以塔顶是一只朝天的浅碗，碗里存着一点青绿的光；石头、铜、灯的颜色直接取 oscar_terminal/kit.py，和站里一样。
-塔在天边，倍率 .006，在天（0）和楼脊（.02）之间，两边来都是这一个数；前面的楼一排排从它前面过，它就从楼缝里露出来。
+塔在天边，倍率 .0002，在天（0）和楼脊（.02）之间，两边来都是这一个数；前面的楼一排排从它前面过，它就从楼缝里露出来。
 那片城用金融街同一套楼，天边还是那道红光，楼换成墨绿，见 table()。站台图归 oscar_terminal，这里只收，见 platform()、backs()。
 """
 import json
@@ -11,11 +11,14 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEW = ROOT / "planets/art/oscar/terminal/platform"                   # 站台会话出的图。stop.png 960×270：第 c 列是站台的 x + 140
-W, H, TOP, MID = 120, 214, 56, 60                                      # 塔图多大、第 0 行在屏幕第几行、中线在第几列
+W, H, TOP, MID = 48, 208, 62, 24                                       # 塔图多大、第 0 行在屏幕第几行、中线在第几列
+HEAD, HALO = (11, 1, 37, 16), (56, 36)                                 # 塔头（桅杆尖到亮窗底）在图里的框 [左, 上, 右, 下)，再往下一行檐正好压在行李架后面；光的中心
 # 站台上的灯在图里第几列、灯光颜色；站名牌的字框 [左, 上, 宽]，只有一块；字的颜色和站台场景里的一样
 LAMPS, TINT, SIGN, INK = [125, 281, 437, 593, 749, 905], "#ffcd82", [625, 24, 103], "#d8dcc6"
-RATE, CX = .006, 192                                                   # 塔的倍率：比楼脊（.02）还远还慢。CX：停稳时塔的中线在屏幕第几列，是长椅背后那扇没拉帘子的窗的正中，两边开来都看得见
-PHASE = dict(ridge=551, far=238, midfar=935, mid=901)                                   # 前面四层楼各挪开多少列，让塔前面正好有楼缝，见 gaps()
+RATE, CX = .0002, 175                                                  # 塔的倍率：在天边，比楼脊（.02）慢得多，露面那几秒只挪一两格。CX：停稳时塔的中线在屏幕第几列。
+                                                                       # 能看的只有没拉帘子那扇窗：站门口时是屏幕 98～190 列，坐最靠门的椅子时是 160～264，两头都有的只有 160～190，见 clear()
+PHASE = dict(ridge=379, far=854, midfar=47, mid=0)                     # 前面四层楼各挪开多少列，让塔前面正好有楼缝，见 gaps()
+SINK = dict(ridge=4, far=20, midfar=30)                                # 折跃站附近的城矮一截：这几层各往下沉几行。不沉的话总有几栋高楼从塔前面整个盖过去
 
 
 def ramps():
@@ -37,50 +40,36 @@ class C:
 
 
 def tower():
-    c = C(); g = np.random.default_rng(77)
+    """远远的一座。塔头（桅杆尖到亮窗）只有 15 行高、26 格宽：车厢里行李架上头能看见的就是第 62 到 77 行，再大就塞不下。HEAD 是塔头，见 clear()"""
+    c = C(); g = np.random.default_rng(77); side = np.where(c.u < -4, 1, np.where(c.u >= 4, -1, 0))
 
     def body(hw, y0, y1, v, bays):
-        """一段楼身：几根通高的壁柱，窗凹在中间。左边接一点天光，右边背光，越往下越沉进城里的雾"""
-        t = (c.Y - y0) / max(1, y1 - y0); side = np.where(c.u < -hw * .45, .7, np.where(c.u > hw * .4, -.8, 0)); c.put((abs(c.u + .5) < hw) & (c.Y >= y0) & (c.Y < y1), "stone", v + side - np.floor(t * 3) * .35)
-        c.r(-hw, y0, -hw + 1, y1, "stone", v + 2.2); c.r(hw - 2, y0, hw, y1, "stone", v - 1.7); n = 2 * hw / bays
+        """楼身：壁柱通高，窗凹在中间。左边接一点天光，右边背光，越往下越沉进雾里"""
+        c.put((abs(c.u + .5) < hw) & (c.Y >= y0) & (c.Y < y1), "stone", v + side * .7 - np.floor((c.Y - y0) / 26) * .4); c.r(-hw, y0, 1 - hw, y1, "stone", v + 2); c.r(hw - 1, y0, hw, y1, "stone", v - 1.6); n = (2 * hw - 2) / bays
         for i in range(bays):
-            a = round(-hw + n * i + n * .32); b = round(-hw + n * (i + 1) - n * .22); c.r(a, y0 + 3, b, y1 - 2, "stone", v - 1.9); c.r(b, y0 + 3, b + 1, y1 - 2, "stone", v + 1.5 - .5 * (i > bays // 2))
-            y = y0 + 5
-            while y < y1 - 5:                                           # 窗长短不一，亮的少，三三两两凑在一起
-                h = int(g.integers(4, 8)); q = g.random(); c.r(a + 1, y, b - (b - a > 4), min(y + h, y1 - 3), "lamp" if q < .20 else "glass", 4.2 + (q < .07) if q < .20 else 2.2 + (g.random() < .3)); y += h + int(g.integers(2, 4))
+            x = round(1 - hw + n * i + n * .3); c.r(x, y0 + 2, x + 2, y1 - 1, "stone", v - 1.8); y = y0 + 3
+            while y < y1 - 4: h = int(g.integers(3, 6)); q = g.random(); c.r(x, y, x + 2, min(y + h, y1 - 2), "lamp" if q < .22 else "glass", 4.4 if q < .22 else 2.4); y += h + int(g.integers(2, 4))
 
-    def ledge(hw, y, h=3):
-        """檐：上沿一道铜边，底下压影子"""
-        c.r(-hw, y, hw, y + h, "stone", 4.6); c.r(-hw, y, hw, y + 1, "brass", np.where(c.u < 0, 5.0, 3.8)); c.r(hw - 3, y + 1, hw, y + h, "stone", 2.6); c.l[(abs(c.u + .5) < hw - 2) & (c.Y >= y + h) & (c.Y < y + h + 2)] -= 1.3
-
-    body(46, 82, H, 3.3, 9); ledge(48, 80, 4); body(36, 60, 80, 3.6, 7); ledge(38, 58, 3); body(26, 42, 58, 3.9, 5); ledge(28, 40, 3)
-    for s in (-1, 1):                                                   # 每一级肩膀上蹲一只石墩，轮廓才不是一格格的楼梯
-        for x, y, k in ((41, 80, 7), (31, 58, 6)):
-            for i in range(k): hw = 1 + i * .55; c.put((abs(c.u + .5 - s * x) < hw) & (c.Y == y - k + i), "stone", 4.6 - (c.u + .5 > s * x) * 1.6)
-    # 碗底下的灯室：六扇窄窗，青绿的光从管子里漏出来
-    c.r(-15, 28, 15, 40, "stone", 3.4); c.r(-15, 28, -14, 40, "stone", 6); c.r(12, 28, 15, 40, "stone", 2)
-    for i, x in enumerate((-12, -8, -4, 1, 5, 9)): c.r(x, 30, x + 2, 39, "warp", 4.4 - abs(x + .5) * .12); c.r(x, 30, x + 2, 31, "warp", 3); c.r(x + 2, 30, x + 3, 39, "stone", 5 - (i > 2))
-    # 碗：口宽底窄，外壁吃光分四面；口沿一道铜，里头的光从口沿上露出一条
-    for y in range(12, 29):
-        k = (y - 12) / 16; hw = 15 + 13 * (1 - k) ** 1.7; u = (c.u + .5) / hw; v = np.select([u < -.62, u < -.1, u < .45], [5.4, 4.2, 3.2], 2.0); c.put((abs(c.u + .5) < hw) & (c.Y == y), "stone", v - .6 * (k > .7))
-        if y == 24: c.put((abs(c.u + .5) < hw) & (c.Y == y), "brass", np.select([u < -.3, u < .4], [4.2, 3.2], 2.2))
-    for x in (-19, -7, 6, 18):                                          # 碗壁上的四道铜筋，跟着碗往里收
-        for y in range(13, 28): k = (y - 12) / 16; q = round(x * (15 + 13 * (1 - k) ** 1.7) / 28); c.r(q, y, q + 1, y + 1, "brass", 4.4 - (x > 0) * 1.2)
-    c.r(-30, 10, 30, 13, "stone", 4.4); c.r(-30, 10, 30, 11, "brass", np.where(c.u < 4, 6.0, 4.6)); c.r(26, 11, 30, 13, "stone", 2.4)
-    d = (abs(c.u + .5) / 26); c.put((d < 1) & (c.Y >= 7 + np.floor(d * d * 3)) & (c.Y < 10), "warp", 7.4 - np.floor(d * 3.4) - (c.Y < 8 + np.floor(d * d * 3)) * 1.2)
-    for s in (-1, 1):                                                   # 碗两边各一根细翼，从肩上一直升到顶，朝碗的那面染上青绿
-        x = 32 * s; c.r(x - 2, 16, x + 2, 58, "stone", 3.4 if s < 0 else 2.8); c.r(x - 2, 16, x - 1, 58, "stone", 5.6 if s < 0 else 4); c.r(x + (1 if s < 0 else -2), 16, x + (2 if s < 0 else -1), 40, "warp", 2.6 - np.floor((c.Y - 16) / 10))
-        c.r(x - 1, 5, x + 1, 16, "stone", 4.4); c.r(x - 1, 5, x, 16, "stone", 5.8); c.r(x - 2, 15, x + 2, 16, "brass", 5); c.r(x, 0, x + 1, 5, "brass", 4.6)
-        c.r(min(x, x - 4 * s), 26, max(x, x - 4 * s) + 1, 28, "stone", 3); c.r(min(x, x - 9 * s), 44, max(x, x - 9 * s) + 1, 46, "stone", 3)      # 两根短撑，拉住翼
+    def ledge(hw, y): c.r(-hw, y, hw, y + 2, "stone", 4.4); c.r(-hw, y, hw, y + 1, "brass", np.where(c.u < 0, 5.4, 4.2)); c.l[(abs(c.u + .5) < hw - 1) & (c.Y == y + 2)] -= 1.2
+    body(19, 42, H, 3.2, 5); ledge(20, 40); body(15, 27, 40, 3.5, 4); ledge(16, 25); body(11, 18, 25, 3.8, 3); ledge(12, 16)
+    for s in (-1, 1): c.put((abs(c.u + .5 - s * 17.5) < 1 + (c.Y - 36) * .5) & (c.Y >= 36) & (c.Y < 40), "stone", 4 - s)               # 肩膀上的石墩，轮廓才不是楼梯
+    # 灯室：四扇亮窗，青绿的光从管子里漏出来
+    c.r(-7, 12, 7, 16, "stone", 3.4); c.r(-7, 12, -6, 16, "stone", 6); c.r(5, 12, 7, 16, "stone", 2.2)
+    for x, l in ((-5, 5), (-2, 5.6), (1, 5.6), (4, 4.6)): c.r(x, 12, x + 2 - (x == 4), 16, "warp", l); c.r(x, 15, x + 2 - (x == 4), 16, "warp", l - 1.2)
+    for y, hw in zip(range(7, 12), (10, 9, 8, 6, 5)): u = (c.u + .5) / hw; c.put((abs(u) < 1) & (c.Y == y), "stone", np.select([u < -.5, u < .1, u < .6], [5.6, 4.4, 3.4], 2.2) - .5 * (y == 11))       # 碗：吃光分四面，越往下收得越快
+    for x, y in ((-7, 7), (-6, 8), (-5, 9), (-4, 10), (6, 7), (5, 8), (4, 9), (3, 10)): c.r(x, y, x + 1, y + 1, "brass", 4.8 - (x > 0))                             # 两道铜筋跟着碗收
+    c.r(-11, 6, 11, 7, "brass", np.where(c.u < 2, 6.2, 4.8)); c.r(-10, 5, 10, 6, "warp", np.where(abs(c.u + .5) < 7, 6, 4.6)); c.r(-6, 4, 6, 5, "warp", np.where(abs(c.u + .5) < 4, 7.4, 6.2))
+    for s in (-1, 1):                                                   # 两根桅杆，从肩上升过碗口，朝碗那面染上青绿
+        x = -13 if s < 0 else 12; c.r(x, 1, x + 1, 5, "brass", 5.4); c.r(x, 5, x + 1, 18, "stone", 5.8 if s < 0 else 4.4); c.r(x - min(s, 0), 8, x - min(s, 0) + 1, 18, "stone", 3) if s < 0 else c.r(x - 1, 8, x, 18, "stone", 3); q = x + 1 if s < 0 else x - 1; c.r(q, 8, q + 1, 13, "warp", 3)
+        c.r(min(x, x - 2 * s), 16, max(x, x - 2 * s) + 1, 18, "stone", 3.6)
     return c.out()
 
 
 def halo():
-    """塔顶那团淡光，加亮画在塔后面。三档，边是一片片缺口，不是圆圈。240×110，中线 120"""
-    from oscar_terminal.kit import SRC
-    g = np.random.default_rng(5); y, x = np.mgrid[:110, :240]; a = np.arctan2(y - 66, x - 119.5); w = sum(k * np.sin(n * a + p) for n, k, p in ((3, .07, .4), (5, .06, 2.1), (9, .04, 1.2), (17, .025, .3)))
-    d = np.hypot((x - 119.5) / 104, (y - 66) / np.where(y < 66, 60, 34)) * (1 + w); d += np.repeat(np.repeat(g.normal(0, .035, (55, 60)), 2, 0), 4, 1); o = np.zeros((110, 240, 4), np.uint8); t = ramps()["warp"]
-    for k, (e, l, v) in enumerate(((.95, 26, 3), (.62, 34, 4), (.34, 48, 4))): m = d < e; o[m, :3] = t[v]; o[m, 3] = l
+    """塔顶那团淡光，加亮画在塔后面。三档，边是一片片缺口，不是圆圈。中线 HALO[0]，碗口在第 HALO[1] 行"""
+    w, h = 112, 58; g = np.random.default_rng(5); y, x = np.mgrid[:h, :w]; a = np.arctan2(y - HALO[1], x - HALO[0] + .5); k = sum(q * np.sin(n * a + p) for n, q, p in ((3, .07, .4), (5, .06, 2.1), (9, .04, 1.2), (17, .025, .3)))
+    d = np.hypot((x - HALO[0] + .5) / 50, (y - HALO[1]) / np.where(y < HALO[1], 32, 20)) * (1 + k); d += np.repeat(np.repeat(g.normal(0, .035, (h // 2, w // 4)), 2, 0), 4, 1); o = np.zeros((h, w, 4), np.uint8); t = ramps()["warp"]
+    for e, l, v in ((.95, 26, 3), (.62, 34, 4), (.34, 48, 4)): m = d < e; o[m, :3] = t[v]; o[m, 3] = l
     return o
 
 
@@ -105,14 +94,20 @@ def backs():
     b = json.loads((ROOT / "planets/data/oscar_terminal_platform.json").read_text()); return [["stop_terminal_" + n, *b[n]] for n in ("far", "mid")]
 
 
+def clear(cam, x, law=False):
+    """主角站在 cam + 240 那一处，塔图贴在屏幕第 x 列：塔头哪些格子没被车厢挡住。照游戏自己的图算：车壁、帘子、窗框、行李架、扶手横杆、灯牌（body），近处的扶手杆和伞（near），拉环在横杆底下，碰不着"""
+    C_ = ROOT / "planets/art/oscar/metro/car"; al = lambda n: np.array(Image.open(C_ / f"{n}.png").convert("RGBA"))[:270, :, 3] > 0; x0, y0, x1, y1 = HEAD; b = al("body")[TOP + y0:TOP + y1]; n = al("near_law" if law else "near_zoo")[TOP + y0:TOP + y1]
+    X = np.arange(x0, x1) + x; bx = X + cam; nx = X + round((cam - 130) * 1.35); at_ = lambda a, q: np.where((q >= 0) & (q < a.shape[1]), a[:, np.clip(q, 0, a.shape[1] - 1)], False); return ~(at_(b, bx) | at_(n, nx))
+
+
 def gaps():
-    """挑 PHASE：塔露面那几秒（离站 12000 到 2700 格），前面四层楼各挪多少列，塔顶才一直在楼缝里露着、又不是整个光着。左右两个方向一起算。"""
-    M = ROOT / "planets/art/oscar/metro"; al = lambda n: np.array(Image.open(M / f"{n}.png").convert("RGBA"))[..., 3] > 0; tw = al("tower")[2:60]; R = dict(ridge=.02, far=.06, midfar=.12, mid=.20); D = np.linspace(12000, 2700, 14); see = {}; X = np.arange(W)
-    for n, r in R.items(): a = al("mall_" + n)[TOP + 2:TOP + 60]; see[n] = np.array([[[a[:, (round(CX - MID + w * d * RATE) + X + round(-w * d * r) + p) % 960] for p in range(960)] for d in D] for w in (1, -1)])
-    best = []; crown = tw.copy(); crown[34:] = False; g = np.random.default_rng(1)
-    for _ in range(12000):
-        p = [int(q) for q in g.integers(0, 960, 4)]; hid = np.any([see[n][:, :, q] for n, q in zip(R, p)], 0); v = (~hid & crown).sum((2, 3)) / crown.sum(); w = (~hid & tw).sum((2, 3)) / tw.sum(); late = v[:, 6:]; best.append((late.min() + .5 * late.mean() + .3 * v[:, :6].mean() - .6 * abs(w[:, 6:].mean() - .6), dict(zip(R, p)), v.round(2).tolist()))
-    best.sort(key=lambda q: -q[0]); return best[:3]
+    """挑 PHASE：从出隧道到再进隧道（离站 15600 到 2500 格），前面四层楼各挪多少列，塔头才一直在楼缝里露着。左右两个方向一起算，一层层轮着挑。改了 SINK、CX、塔头，都要再跑一次"""
+    x0, y0, x1, y1 = HEAD; tw = tower()[y0:y1, x0:x1, 3] > 0; R = dict(ridge=.02, far=.06, midfar=.12, mid=.20); D = np.linspace(15600, 2500, 66); X = np.arange(x0, x1); S = []
+    for n, r in R.items(): k = SINK.get(n, 0); a = np.array(Image.open(ROOT / f"planets/art/oscar/metro/mall_{n}.png").convert("RGBA"))[TOP + y0 - k:TOP + y1 - k, :, 3] > 0; S.append(np.array([[[(a[:, (round(CX - MID + w * d * RATE) + X + round(-w * d * r) + p) % 960] & tw).sum() for p in range(960)] for d in D] for w in (1, -1)]) / tw.sum())
+    p = [0] * 4; show = lambda q: 1 - np.minimum(1, q)
+    for _ in range(4):
+        for k in range(4): v = show(sum(S[j][:, :, p[j]] for j in range(4) if j != k)[..., None] + S[k]); late = v[:, 26:]; p[k] = int((np.minimum(late, .95).mean((0, 1)) + .5 * np.minimum(v, .95).mean((0, 1)) + .5 * np.sort(late, 1)[:, :6].mean((0, 1))).argmax())
+    v = show(sum(S[j][:, :, p[j]] for j in range(4))); print("最少露", v.min().round(2), "平均", v.mean().round(2)); return dict(zip(R, p))
 
 DOC = ROOT / "docs/奥斯卡地铁/折跃站"
 
@@ -124,11 +119,46 @@ def dock():
     for n in others: print("从", mp.NAMES[n][1], "来，停稳，和站台第一屏差", int((q(n, "terminal", mp.route(n, "terminal")["total"]) != base).any(-1).sum()), "个像素；往", mp.NAMES[n][1], "走，开动前差", int((q("terminal", n, 0) != base).any(-1).sum()), "个")
 
 
+STAND, SEAT = 552, 418                                                 # 上车时站的地方；从门口走过去先碰到的那张椅子
+PLACES = (("站门口", STAND), ("坐最靠门的椅子", SEAT), ("坐中间的椅子", 392), ("坐最里的椅子", 366), ("车厢左头", 44), ("左边那扇门", 168), ("长椅右边", 460), ("车厢右头", 676))
+
+
+def bare(a, t):
+    """第 t 秒塔头每一格有没有被前面的楼、信号灯挡住：照真的窗外画一遍（带糊开），颜色还是塔的就算露着。返回露着的格子、塔图贴在第几列"""
+    import oscar_metro_preview as mp, oscar_metro_fast as F
+    o, s = F.window(mp.D, a, "terminal", t, 0); x = int(np.floor(CX - MID - (s["pos"] - s["anchor"]) * RATE + .5)); x0, y0, x1, y1 = HEAD; tw = tower()[y0:y1, x0:x1]; on = tw[..., 3] > 0; return on & (np.abs(o[TOP + y0:TOP + y1, x + x0:x + x1] - tw[..., :3]).max(-1) < 2), on, x
+
+
+def times(a):
+    """塔在窗外的那几秒：出隧道到再进隧道"""
+    import oscar_metro_preview as mp, oscar_metro_fast as F
+    T = np.arange(0, mp.route(a, "terminal")["total"], .1); out = []
+    for t in T:
+        s = F.state(mp.D, a, "terminal", t, 0, 1.0, None); ip = int(np.floor(s["pos"] + .5)); on = s["stops"][s["leg"]] == "terminal" and not any(A - 72 < ip + 206 and ip + 98 < B + 72 for A, B in s["S"]["tunnels"])
+        if on: out.append(round(float(t), 1))
+    return [t for i, t in enumerate(out) if t - out[0] < i * .1 + .05]                                                    # 只要连着的那一段，进站以后不算
+
+
+def watch():
+    """塔头露出几成：楼挡的、车厢挡的一起算。每个方向、主角在车厢里的每个地方"""
+    import oscar_metro_preview as mp
+    best = {}
+    for a in ("law", "central", "visit"):
+        T = times(a); B = [bare(a, t) for t in T]; print(f"从{mp.NAMES[a][1]}来：塔露面 {T[0]} 到 {T[-1]} 秒，塔图从第 {B[0][2]} 列挪到第 {B[-1][2]} 列")
+        for name, hx in PLACES:
+            cam = min(240, max(0, hx - 240)); v = np.array([(b & clear(cam, x, a == "law")).sum() / on.sum() for b, on, x in B]); print(f"  {name}（镜头 {cam}）：平均 {v.mean():.0%}，最少 {v.min():.0%}，八成以上占 {(v >= .8).mean():.0%}")
+            if hx in (STAND, SEAT): k = v + np.arange(len(v)) * 1e-4; best[a, hx] = T[int(k.argmax())], v.max()
+    return best
+
+
 def sheets():
     """交付图：三语线路图、从三站开来的几个时刻、从折跃站开出去"""
     import oscar_metro_preview as mp
     from oscar_metro_trip import frame
-    DOC.mkdir(exist_ok=True); mp.grid([mp.panel(a, b, lang=l) for a, b in (("terminal", None), ("central", "terminal"), ("visit", "terminal"), ("law", "terminal")) for l in (1, 0, 2)], 3, 2).save(DOC / "线路图_四站_三语.png")
+    DOC.mkdir(exist_ok=True); from oscar_car import shot as SH
+    for (a, hx), (t, _) in watch().items():                             # 看塔：上面 1 倍整屏，下面 6 倍车窗
+        cam = min(240, hx - 240); f = frame(a, "terminal", t, cam, SH.Stand(hx, True) if hx == STAND else SH.Sit(hx))[0].convert("RGB"); w = f.crop((338 - cam - 12, 50, 338 - cam + 118, 116)); o = Image.new("RGB", (780, 270 + 6 + 396), (20, 14, 16)); o.paste(f, (150, 0)); o.paste(w.resize((780, 396), 0), (0, 276)); o.save(DOC / f"看塔_从{mp.NAMES[a][1]}来_{'站门口' if hx == STAND else '坐下'}.png")
+    mp.grid([mp.panel(a, b, lang=l) for a, b in (("terminal", None), ("central", "terminal"), ("visit", "terminal"), ("law", "terminal")) for l in (1, 0, 2)], 3, 2).save(DOC / "线路图_四站_三语.png")
     ims = [frame(a, "terminal", t, 200)[0].convert("RGB") for a, T in (("central", (3.4, 20.6, 22.4, 23.6, 26.6, 32.9)), ("law", (3.4, 20.6, 22.4, 23.6, 26.6, 32.9)), ("visit", (18.45, 30.4, 32.4, 33.6, 36.6, 42.9))) for t in T]
     mp.grid(ims, 6, 2).save(DOC / "开到折跃站_六个时刻.png")
     mp.grid([frame("terminal", b, t, 200)[0].convert("RGB") for b, T in (("central", (0, 3.4, 6, 18.6, 28, 32.9)), ("law", (0, 3.4, 6, 18.6, 28, 32.9)), ("visit", (0, 3.4, 6, 18.45, 38, 42.9))) for t in T], 6, 2).save(DOC / "从折跃站开_六个时刻.png")

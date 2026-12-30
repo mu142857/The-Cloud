@@ -41,7 +41,7 @@ def water(o, cam, t, wet, v, way):
                 if q > p and 60 <= Y < 162: m = h[Y, p:q, None]; o[Y, p:q] += (np.array((168, 198, 186)) - o[Y, p:q]) * m * (.62 if j == 0 else .30 * (1 - j / rows)) * wet
 
 
-def frame(a, b, t, cam=130):
+def frame(a, b, t, cam=130, who=None):
     """和 ride.gd 的 _process、_glow 同一套：灯分跟着走的和停在窗前的，倒多少照加速度，灯按 blinks 闪"""
     S = mp.route(a, b); way = mp.heading(a, b); tt = min(max(t, 0), S["total"]); side = S["right" if way > 0 else "left"]
     o, s = F.window(mp.D, a, b, tt, cam - 240, words=mp.words(1)); go = s["speed"]; w = steady(s["v"]); I = inside(s)
@@ -58,7 +58,7 @@ def frame(a, b, t, cam=130):
         glass(o, cam, t, 0, dark, v, way, g, k)
         if wet > .05: beads(o, cam, wet); water(o, cam, t, wet, s["v"], way)
     SH.glass = pane
-    try: return SH.frame(t, cam, a=a, b=b, k=k), s
+    try: return SH.frame(t, cam, who, a=a, b=b, k=k), s
     finally: mp.D.update(keep); mp.outside = _out; mp.pull = pull; SH.glass = glass
 
 

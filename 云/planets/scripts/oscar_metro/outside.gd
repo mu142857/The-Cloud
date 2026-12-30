@@ -406,15 +406,17 @@ func _phase(id: String) -> int:
 
 
 ## 左右接得上的长条，从第 shift 列开始铺满屏幕。
-func _strip(node: Node2D, tex: Texture2D, shift: int) -> void:
+func _strip(node: Node2D, tex: Texture2D, shift: int, sink := 0.0) -> void:
 	var w := tex.get_width()
 	var v := _view()
+	var top := maxf(v.position.y, sink)                       # sink：整张往下沉几行
+	var tall := v.end.y - top
 	var x := -posmod(shift, w)
 	while x < 480:
 		var x0 := maxi(x, 0)
 		var x1 := mini(x + w, 480)
 		if x1 > x0:
-			node.draw_texture_rect_region(tex, Rect2(x0, v.position.y, x1 - x0, v.size.y), Rect2(x0 - x, v.position.y, x1 - x0, v.size.y))
+			node.draw_texture_rect_region(tex, Rect2(x0, top, x1 - x0, tall), Rect2(x0 - x, top - sink, x1 - x0, tall))
 		x += w
 
 
@@ -424,7 +426,7 @@ func _draw_layer(node: Node2D, id: String) -> void:
 	elif id == "sky":
 		_strip(node, _pic(_kind() + "_sky"), 0)
 	else:
-		_strip(node, _pic(_kind() + "_" + id), int(roundf(_since() * float(data.rates[id]))) + _phase(id))
+		_strip(node, _pic(_kind() + "_" + id), int(roundf(_since() * float(data.rates[id]))) + _phase(id), float(data.stops[stops[leg]].get("sink", {}).get(id, 0)))
 
 
 func _smearing(tex: Texture2D, salt: int, grain: float, top: int) -> ShaderMaterial:

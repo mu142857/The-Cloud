@@ -1226,8 +1226,8 @@ def ride():
             law=dict(kind="cage", dens=.055, lamps=[[p + b + q, .4] for b in (0, 480) for p in (30, 190, 350) for q in (-16, 41) if p + b + q > 14], tint="#b4d3c2", sign=[229, 45], wall=[43, 116],
                      mark=dict(img="scales", rate=.26, y=14, first=118, last=118, after="mid")),
             # 塔的 first：停稳时的位置，离站越远它在前头越远，左右两边来都一样。more=0：它在天边，不跟着近处的楼一起加倍糊
-            terminal=dict(kind="mall", dens=.66, lamps=[[x, .5] for x in star.LAMPS], tint=star.TINT, ink=star.INK, sign=star.SIGN, back=star.backs(), wall=[0, 0], phase=star.PHASE,
-                          mark=dict(img="tower", rate=star.RATE, y=star.TOP, first=star.CX - star.MID, last=star.CX - star.MID, after="sky", more=0.0, halo=[star.MID - 120, -58]))))
+            terminal=dict(kind="mall", dens=.66, lamps=[[x, .5] for x in star.LAMPS], tint=star.TINT, ink=star.INK, sign=star.SIGN, back=star.backs(), wall=[0, 0], phase=star.PHASE, sink=star.SINK,
+                          mark=dict(img="tower", rate=star.RATE, y=star.TOP, first=star.CX - star.MID, last=star.CX - star.MID, after="sky", more=0.0, halo=[star.MID - star.HALO[0], 5 - star.HALO[1]]))))
     # 门口的窗格留给地板用：sweep.png 第 0 行的绿通道
     p = OUT / "sweep.png"
     a = rgba(p); a[0, :, 1] = 0

@@ -315,22 +315,27 @@
     0
    ],
    "phase": {
-    "ridge": 551,
-    "far": 238,
-    "midfar": 935,
-    "mid": 901
+    "ridge": 379,
+    "far": 854,
+    "midfar": 47,
+    "mid": 0
+   },
+   "sink": {
+    "ridge": 4,
+    "far": 20,
+    "midfar": 30
    },
    "mark": {
     "img": "tower",
-    "rate": 0.006,
-    "y": 56,
-    "first": 132,
-    "last": 132,
+    "rate": 0.0002,
+    "y": 62,
+    "first": 151,
+    "last": 151,
     "after": "sky",
     "more": 0.0,
     "halo": [
-     -60,
-     -58
+     -32,
+     -31
     ]
    }
   }

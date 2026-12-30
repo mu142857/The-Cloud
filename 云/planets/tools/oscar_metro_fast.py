@@ -433,7 +433,7 @@ def window(D, a, b, t, look=0, hurry=1.0, dist=None, words=None):
     full = any(A <= ip and ip + 480 <= B for A, B in s["S"]["tunnels"]); lift = lambda q, h: np.roll(q, h, 0) if h else q
     if not full:
         for i, ly in enumerate(("sky", "ridge", "far", "midfar", "mid")):
-            r = D["rates"][ly]; q = indexed(pic(st["kind"] + "_" + ly), lut, side + i * 16, dens * D["lit"][ly], city(v, ly, r), int(np.floor((s["pos"] - s["anchor"]) * r + .5)) + st.get("phase", {}).get(ly, 0) if r else 0, i); over(o, lift(q, hp if i > 2 else 0))
+            r = D["rates"][ly]; q = indexed(pic(st["kind"] + "_" + ly), lut, side + i * 16, dens * D["lit"][ly], city(v, ly, r), int(np.floor((s["pos"] - s["anchor"]) * r + .5)) + st.get("phase", {}).get(ly, 0) if r else 0, i); down = st.get("sink", {}).get(ly, 0); q = np.concatenate([q[:down] * 0, q[:270 - down]]) if down else q; over(o, lift(q, hp if i > 2 else 0))
             mk = st["mark"]
             if mk["after"] == ly:
                 x = int(np.floor(mk["first"] - (s["pos"] - s["anchor"]) * mk["rate"] + .5))
