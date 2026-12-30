@@ -131,7 +131,7 @@ def riders():
         hang = who == "bat"; tall = 216 if who == "puff" else 0; fy0 = 216 if tall else 108; Hh = fy0 + 8 if not hang else 130; s = Sheet((60, 0 if hang else fy0)); e = {}
         def shot(x, flip, ph=None, **o):
             if who == "puff": o["up"] = 104
-            c, fy = folk2.person(who, flip, ph if who in folk2.HIP else None, hang, tall, **o); Y_ = 46 if hang else FL + 2 - fy; c.cx += x - 60; c.cy += Y_; light(c, [LAMP], .42, 1.35, .5, .4); a = c.arr(); q = np.zeros((Hh, 120, 4), np.uint8); t = 0 if hang else fy0 - fy; h = min(a.shape[0], Hh - t); q[t:t + h] = a[:h]; return q, (fy if hang else fy0)
+            c, fy = folk2.person(who, flip, ph if who in folk2.CYCLE else None, hang, tall, **o); Y_ = 46 if hang else FL + 2 - fy; c.cx += x - 60; c.cy += Y_; light(c, [LAMP], .42, 1.35, .5, .4); a = c.arr(); q = np.zeros((Hh, 120, 4), np.uint8); t = 0 if hang else fy0 - fy; h = min(a.shape[0], Hh - t); q[t:t + h] = a[:h]; return q, (fy if hang else fy0)
         for k, x, flip in (("L", 100, False), ("R", 432, True)):
             seq = []
             for b in range(LOOP):
@@ -139,7 +139,7 @@ def riders():
             e["idle" + k] = pack(seq)
             if who in REACT: n, m = REACT[who]; e["act" + k] = pack([s.add(shot(x, flip, **beats.pose(who, b / 10, 0, **{n: b / 10}))[0]) for b in range(m)])
         if who not in STAY:
-            for k, flip in (("0", False), ("1", True)): e["walk" + k] = [s.add(shot(180, flip, i / 8, **({} if who in folk2.HIP else beats.pose(who, i / 5, 0)))[0]) for i in range(8)]
+            for k, flip in (("0", False), ("1", True)): e["walk" + k] = [s.add(shot(180, flip, (i + .5) / folk2.N, **({} if who in folk2.GAIT or who == "cactus" else beats.pose(who, 0, 0)))[0]) for i in range(folk2.N)]
         r[who] = dict(**s.write(f"riders/{who}.png"), **e, step=folk2.STEP.get(who, 4), speed=T.SPEED.get(who, 50), stay=who in STAY, hang=hang, k=80 + 12 * (len(who) % 4), hgt=int(min(66, 100)), rope=who == "puff", hop=who == "cactus"); print(who, len(s.f), "帧", r[who]["w"], r[who]["h"], flush=True)
     part("客", r)
 def drops():

@@ -23,7 +23,8 @@ WALK = {
  "律":   dict(hip=32, stride=17, lift=3.5, bob=1.3, sway=1.0, lean=6, twist=8, swing=8)}
 class Bone:
     def __init__(s, kind, t, lit="l", still=False):
-        w = dict(WALK[kind]); s.roll, s.soft = w.pop("roll", .8), w.pop("soft", .25); s.g = Gait(wide=w.pop("wide", 3), foot=3.0, **w); s.o = s.g.pose(t, still); s.t, s.lit, s.kind, s.still = t, lit, kind, still; am = .3 if still else 1; hz = 1 if still else 2; s.off = (0, 0); s.raw = False; s.neck = None
+        """kind：WALK 里的名字，或者直接给一份参数"""
+        w = dict(WALK[kind] if isinstance(kind, str) else kind); s.roll, s.soft = w.pop("roll", .8), w.pop("soft", .25); s.g = Gait(wide=w.pop("wide", 3), foot=w.pop("foot", 3.0), **w); s.o = s.g.pose(t, still); s.t, s.lit, s.kind, s.still = t, lit, kind, still; am = .3 if still else 1; hz = 1 if still else 2; s.off = (0, 0); s.raw = False; s.neck = None
         s.lag = s.o["lag"]; s.tw = math.radians(s.o["twist"]); s.ra = math.radians(am * (-1.2 * math.cos(hz * T * (t - .1)) - s.g.lean * .35 + s.roll * math.sin(T * (t + .02)) * .8)); s.leg_in = (.95, .9) if still else (.5, .15)
     @property
     def step(s): return s.g.step * .76

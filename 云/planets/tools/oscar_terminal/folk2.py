@@ -3,6 +3,7 @@ import math, contextlib, numpy as np
 from . import folk
 from .folk import F, CX, W
 from .kit import K, M, rng, noise
+from folk3d.stride import Bone
 @contextlib.contextmanager
 def tall(h):
     """临时换一块高画布：贴着天花板的那位绳子很长"""
@@ -24,7 +25,7 @@ def snail(o):
 def moth(o):
     """夜面星：蛾子。翅膀收起来当斗篷，眼睛离不开灯"""
     f = F(); c = f.c; up = 2 if o.get("look") else 0
-    for x, l in ((-4, 3), (5, 4)): f.L([(x, 14), (x, 4)], "cloth", l, 2, 1); f.R([(x - 3, 5), (x + 2, 5), (x + 7, 2), (x + 7, 0), (x - 3, 0)], "leather", l, 2)
+    for x, l in f.feet(((-4, 3), (5, 4)), "cloth", None, "leather", 3.6, 3.6, (2, 1.7, 1.5), w=2): f.L([(x, 14), (x, 4)], "cloth", l, 2, 1); f.R([(x - 3, 5), (x + 2, 5), (x + 7, 2), (x + 7, 0), (x - 3, 0)], "leather", l, 2)
     f.R([(-3, 50), (9, 50), (11, 34), (7, 16), (-2, 16)], "wool", 5, 4)
     for s, l in ((1, 3.4), (-1, 4.6)):
         p = [(0, 52), (-9, 48), (-17, 34), (-22, 14), (-15, 10, 1), (-10, 13), (-5, 8, 1), (-1, 16), (2, 36)] if s < 0 else [(6, 52), (13, 46), (17, 32), (19, 16), (13, 11, 1), (10, 15), (7, 26), (4, 40)]
@@ -50,13 +51,14 @@ def cactus(o):
 def kettle(o):
     """锅炉星：一只铜壶。肚子里烧着火，壶嘴是鼻子，停站的时候会冒一口气"""
     f = F(); c = f.c; v = o.get("lid", 0); p = o.get("look", 0); w = o.get("fire", 0)      # lid：盖子顶起来；look：眼珠；fire：炉火；puff：冒到第几口
-    for x, l in ((-8, 3), (7, 4)): f.R([(x - 3, 14), (x + 3, 14), (x + 3, 4), (x - 3, 4)], "iron", l, 2); f.R([(x - 5, 5), (x + 4, 5), (x + 8, 2), (x + 8, 0), (x - 5, 0)], "leather", l, 2)
+    for x, l in f.feet(((-8, 3), (7, 4)), "iron", None, "leather", 3.6, 3.6, (3, 2.8, 2.6), [(-4.4, .6), (-2, 2.6), (3, 2.6), (7, -.4), (7.6, -2.6), (-4.4, -2.6)], 5, 1.1): f.R([(x - 3, 14), (x + 3, 14), (x + 3, 4), (x - 3, 4)], "iron", l, 2); f.R([(x - 5, 5), (x + 4, 5), (x + 8, 2), (x + 8, 0), (x - 5, 0)], "leather", l, 2)
     f.T([(14, 32), (22, 35), (25, 44), (31, 46)], 4, 2.6, "brass", 5, 3)
     b = f.R([(-17, 14), (-21, 27), (-17, 42), (-7, 49), (7, 49), (17, 42), (21, 27), (17, 14), (6, 9), (-6, 9)], "brass", 4.6, 9); f.L([(-20, 25), (0, 22), (20, 25)], "brass", 2.8); f.L([(-20, 24), (0, 21), (20, 24)], "brass", 7)
     f.R([(-8, 11), (-8, 19), (0, 21), (8, 19), (8, 11)], "iron", 2, 2); f.R([(-6, 12), (-6, 17.6), (0, 19), (6, 17.6), (6, 12)], "lamp", 5.6, 1, 0); f.D(w - 1 if w else 0, 14 + w * .6, 3.6 - w * .5, 2 + w * .5, "lamp", 8 + w * .5, 0); [f.L([(x, 11), (x, 19)], "iron", 2) for x in (-4, 0, 4)]
     v and f.L([(-11, 47), (0, 45.6), (11, 47)], "iron", .8, 2); f.R([(-12, 47 + v), (-9, 54 + v), (0, 57 + v), (9, 54 + v), (12, 47 + v), (0, 45 + v)], "brass", 5.6, 4); f.L([(-12, 48 + v), (0, 46 + v), (12, 48 + v)], "brass", 2.4); f.O(0, 59 + v, 3, 3, "red", 5, 2)
     f.D(5, 37, 4.2, 4.2, "iron", 2.4); f.D(5, 37, 3.2, 3.2, "bone", 8); f.D(6.4 + p, 36.6, 1.4, 1.7, "cloth", 0); f.D(-5, 37, 3.6, 4.2, "iron", 2.4); f.D(-5, 37, 2.6, 3.2, "bone", 7.4); f.D(-3.8 + p, 36.6, 1.3, 1.7, "cloth", 0); o.get("blink") and [f.D(x, 37, 3.4, 3.4, "brass", 5) for x in (5, -5)] and [f.L([(x - 3, 36), (x + 3, 36)], "brass", 1.8) for x in (5, -5)]; f.L([(-2, 29), (4, 28), (9, 30)], "brass", 1.8)
-    f.T([(-17, 36), (-24, 44), (-20, 55), (-9, 56)], 1.8, 1.8, "leather", 4, 1); f.pix(-21, 17, (".565.", "56665", "5.5.5"), "iron", .7); f.arm((-15, 33), (-23, 25), (-20, 17), "iron", 4.6, (2.2, 1.9, 1.8, 1.5), None, 1, 3, .3, 1); f.D(-15.5, 32.4, 1.4, 1.4, "brass", 6.4, .6); f.D(-22.4, 26, 1.2, 1.2, "brass", 6, .6)
+    f.T([(-17, 36), (-24, 44), (-20, 55), (-9, 56)], 1.8, 1.8, "leather", 4, 1)
+    with f.swing(1, -15, 33, 1.3): f.pix(-21, 17, (".565.", "56665", "5.5.5"), "iron", .7); f.arm((-15, 33), (-23, 25), (-20, 17), "iron", 4.6, (2.2, 1.9, 1.8, 1.5), None, 1, 3, .3, 1); f.D(-15.5, 32.4, 1.4, 1.4, "brass", 6.4, .6); f.D(-22.4, 26, 1.2, 1.2, "brass", 6, .6)
     n = noise(folk.H, W, 5, 5, 8); c.shade(b & (n > .4), .8, "brass"); c.shade(b & (n < -.45), -.9, "brass")
     k = o.get("puff", 0)
     for i in range(min(3, k)): f.O(33 + i * 4 + k, 49 + i * 5 + k * 2, 2 + i * .9, 1.8 + i * .8, "bone", 7 - i, 2, .6)
@@ -88,33 +90,41 @@ def hermit_sit(o):
 NEW = dict(snail=snail, moth=moth, cactus=cactus, kettle=kettle, bat=bat); POSE = dict(hermit_sit=hermit_sit)
 NAME = dict(snail="雨林星 背着房子", moth="夜面星 离不开灯", cactus="旱原星 种在盆里", kettle="锅炉星 一肚子火", bat="洞穴星 坐过了站", hermit_sit="潮滩星 坐在箱子上")
 folk.WHO.update(NEW); ALL = {**folk.WHO, **POSE}
-HIP = dict(stilt=24, yak=9, angler=8, trio=6, hermit=9, cairn=12, moth=8, kettle=6)      # 腿从多高开始迈
-STEP = dict(stilt=5, yak=3, angler=3, trio=4, hermit=2, cairn=4, moth=4, kettle=4)
+# 走路：骨架见 planets/tools/folk3d/，参数同 bones.Gait。stride 一只脚踩着地往后走多远；top 肩高，再往上头稳着；hem 衣服从多高往下被腿顶着、拖着
+GAIT = dict(
+    stilt=dict(hip=37, stride=19, lift=7, bob=1.3, sway=.8, lean=2, twist=8, swing=20, back=True, wide=2, foot=2, toe=7, top=62),
+    yak=dict(hip=14, stride=11, lift=3, bob=1.3, sway=2.2, lean=1, twist=7, swing=8, roll=4.4, soft=1.2, wide=6, foot=3, toe=6, top=46, hem=28),
+    angler=dict(hip=20, stride=12, lift=4, bob=1.4, sway=1.8, lean=2, twist=7, swing=16, roll=2.4, wide=5, foot=3, toe=8, top=44),
+    trio=dict(hip=12, stride=11, lift=3.6, bob=1.3, sway=1.4, lean=2, twist=8, swing=16, roll=2.4, wide=4, foot=2.6, toe=8, top=62, hem=34),
+    cairn=dict(hip=15, stride=12, lift=4, bob=1.4, sway=2.2, lean=0, twist=8, swing=22, roll=3.4, wide=6, foot=4, toe=7, top=41),
+    moth=dict(hip=19, stride=13, lift=4.4, bob=1.4, sway=.9, lean=2, twist=8, swing=10, wide=2, foot=2.4, toe=6, top=52, hem=40),
+    kettle=dict(hip=15, stride=11, lift=4.2, bob=1.5, sway=1.8, lean=0, twist=8, swing=20, roll=4, wide=5, foot=2.6, toe=7, top=99))
+HIP = GAIT; N = 12                                                         # 一圈几帧
+CYCLE = {**{k: v["stride"] / .6 for k, v in GAIT.items()}, "cactus": 13, "snail": 14}      # 走一圈往前几格。仙人掌一蹦 13 格，和 rider.gd 一样
+STEP = {k: round(v / 4, 3) for k, v in CYCLE.items()}
+def crawl(t):
+    """蜗牛：肚子底下一道波从尾巴推到头，身子一伸一缩，壳慢半拍"""
+    s = lambda q: math.sin(math.tau * (t - q)); return lambda x, y: ((s(0) * 2.2 * max(-1, min(1, x / 24)) if y < 12 else s(0) * 2.2 * max(0, min(1, (x - 6) / 10)) + s(.18) * 1.0 * (x <= 6)), (max(0, math.sin(math.tau * (x / 26 - t))) * 1.4 if y < 9 else (s(.2) * .7 if x <= 9 else s(.05) * .9)))
+def hop(t):
+    """仙人掌：落地压扁、腾空拉长，盆是硬的；帽子和两条胳膊晚一拍。t=0 落地"""
+    a = -math.cos(math.tau * t); b = -math.cos(math.tau * (t - .14)); return lambda x, y: (0, 0) if y < 23 else (-a * x * .05, a * (y - 23) * .05 + (b * 1.1 if abs(x) > 13 or y > 60 else 0))
 _k = {}
 def person(who, flip=False, phase=None, hang=False, high=0, **o):
     """一位旅客的画布（没打光）。phase：走到第几步（0 到 1）；hang：倒挂；high：高画布"""
-    key = (who, flip, None if phase is None else int(phase * 8) % 8, hang, high, tuple(sorted(o.items())))
+    n = None if phase is None or who not in CYCLE else int(phase * N) % N; key = (who, flip, n, hang, high, tuple(sorted(o.items())))
     if key not in _k:
         with (tall(high) if high else contextlib.nullcontext()):
-            f = ALL[who](o); c = f.c; fy = folk.FY
-            if phase is not None and who in HIP:                           # 先画一个空着手的，让腿迈开；再把手里的东西原样放回去
-                folk.BARE = True
-                try: b = ALL[who](o).c
-                finally: folk.BARE = False
-                stride(b, fy, HIP[who], STEP[who], int(phase * 8) % 8); k = f.kept & (c.m > 0)
-                for n in ("m", "l", "nx", "ny", "k", "j", "q", "a"): getattr(b, n)[k] = getattr(c, n)[k]
-                c = b
+            fy = folk.FY
+            if n is not None and who in GAIT:
+                g = dict(GAIT[who]); top, hem = g.pop("top"), g.pop("hem", None); folk.BONE = b = Bone(g, n / N); b.top = top
+                try: c = ALL[who](o).walked(hem)
+                finally: folk.BONE = None
+            else:
+                c = ALL[who](o).c
+                if n is not None: c = folk.move(c, (crawl if who == "snail" else hop)(n / N))
             if hang: c.upend()
             if flip: c.flip()
         _k[key] = (c, fy)
     c, fy = _k[key]; o_ = K(c.w, c.h)
     for n in ("m", "l", "q", "a", "nx", "ny", "k", "j"): setattr(o_, n, getattr(c, n).copy())
     return o_, fy
-def stride(c, fy, hip, step, p):
-    """迈步：膝盖以下分成前后两条腿，一条往前抬、一条往后蹬，八拍一轮。身子不动"""
-    a = math.sin(p / 8 * math.tau); y0 = fy - hip; x = CX + 1; names = ("m", "l", "nx", "ny", "k", "j"); old = {n: getattr(c, n).copy() for n in names}; R = slice(y0, fy + 2)
-    c.m[R] = 0
-    for s in (-1, 1):
-        dx = round(s * a * step) * 1; up = round(max(0, s * math.cos(p / 8 * math.tau)) * 2.2); b = np.zeros_like(old["m"], bool); b[R] = old["m"][R] > 0; b[:, x:] &= s > 0; b[:, :x] &= s < 0
-        ys, xs = np.nonzero(b); t = np.clip((ys - y0 + 1) / max(1, hip * .5), 0, 1); X = np.clip(xs + np.round(dx * t).astype(int), 0, c.w - 1); Y = np.clip(ys - np.round(up * t).astype(int), 0, c.h - 1)
-        for n in names: getattr(c, n)[Y, X] = old[n][ys, xs]

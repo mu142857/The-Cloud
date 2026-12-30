@@ -161,11 +161,11 @@ func _people(central: bool, here: String) -> void:
 		var lamps: Array[float] = [30.0, 110.0, 190.0, 471.0, 592.0, 716.0]
 		# 各人衣服各有底色，四档从暗到亮，照红金定调图：海象酒红、羊灰紫、鹭灰粉、蛤蟆褐，老鼠灰蓝，乌龟橄榄。
 		var walrus := _dressed(lamps, ["1c1219", "332029", "573638", "7d5748"], "efc680")
-		walrus.stroll("walrus", 360, 213, -1, 10, -130, 1260)
+		walrus.stroll("walrus", 360, 213, -1, 18, -130, 1260)
 		var mice := _dressed(lamps, ["161a22", "283040", "454f61", "737a80"], "efc680")
-		mice.stroll("mice", 780, 213, -1, 10, -130, 1260)
+		mice.stroll("mice", 780, 213, -1, 18, -130, 1260)
 		var tortoise := _dressed(lamps, ["181a17", "2e2d26", "4b4636", "776c52"], "efc680")
-		tortoise.stroll("tortoise", 1200, 213, -1, 10, -130, 1260)
+		tortoise.stroll("tortoise", 1200, 213, -1, 18, -130, 1260)
 		# 等车的在车窗前看手机，吃车门的光，离车门和售票机都远；两个股民在行情板底下，蛤蟆矮，鹭坐在皮箱上，七行都露着。
 		var ibex := _dressed([592.0], ["1a141f", "2b2434", "46394a", "6f5a5a"], "efc680")
 		ibex.stay("ibex", 484, 215, 1)
@@ -183,10 +183,10 @@ func _people(central: bool, here: String) -> void:
 		nearby.add_child(gate)
 		# 律师比人流快三倍，两边都绕 960 一圈，所以每次追上别人都在墩子后面或画面外头，不会在站台中间叠住。
 		var far := _folk(gate, [432.0], Color(0.035, 0.042, 0.046), Color(0.155, 0.17, 0.18), Color(0.33, 0.355, 0.365))
-		far.hurry(780, 212, 1, 42, 20, 960)
+		far.hurry(780, 212, 1, 63, 20, 960)
 		# 衣服各有底色，旧、闷，不碰红：海象蓝灰、鹭灰白、蛤蟆橄榄、乌龟灰绿、兔子旧蓝、羊卡其、老鼠灰青。
-		_dressed([432.0], ["12161b", "1d232b", "353e48", "59636a"], "9ba5a5", gate).stroll("walrus", 300, 215, 1, 14, 20, 960)
-		_dressed([432.0], ["171715", "282723", "46433c", "6e695c"], "aaaa9e", gate).stroll("heron", 620, 215, 1, 14, 20, 960)
+		_dressed([432.0], ["12161b", "1d232b", "353e48", "59636a"], "9ba5a5", gate).stroll("walrus", 300, 215, 1, 21, 20, 960)
+		_dressed([432.0], ["171715", "282723", "46433c", "6e695c"], "aaaa9e", gate).stroll("heron", 620, 215, 1, 21, 20, 960)
 		nearby.add_child(_still(here + "near"))
 		_dressed([530.0], ["181711", "2c2921", "4c4735", "766e50"], "d0ae77").stay("toad_box", 414, 212, 1)
 		_dressed([530.0], ["141817", "242b27", "3f4a41", "667161"], "d0ae77").stay("tortoise", 478, 213, 1)

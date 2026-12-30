@@ -34,7 +34,7 @@ class P:
     def image(s, x, y, L):
         hang = s.hang and s.who == "bat"; o = dict(s.o); 
         if s.who == "puff" and s.hang: o["up"] = 60 + max(-3, min(0, round(s.sp.x * -1)))
-        ph = None if s.goal is None else (s.d / (4 * folk2.STEP.get(s.who, 4))) % 1; c, fy = folk2.person(s.who, s.flip, ph if s.who in folk2.HIP else None, hang, 164 if s.who == "puff" else 0, **o); hop = round(abs(math.sin(s.d / 13 * math.pi)) * 5) if s.who == "cactus" and s.goal is not None else 0
+        ph = None if s.goal is None else (s.d / (4 * folk2.STEP.get(s.who, 4))) % 1; c, fy = folk2.person(s.who, s.flip, ph if s.who in folk2.CYCLE else None, hang, 164 if s.who == "puff" else 0, **o); hop = round(abs(math.sin(s.d / 13 * math.pi)) * 5) if s.who == "cactus" and s.goal is not None else 0
         X, Y_ = x - 60, (y - A.CEIL + 0 if hang else y - fy - hop); lit(c, X, Y_, L, .42, 1.3, .5, .5); a = c.arr(); H_ = np.nonzero(a[..., 3].any(1))[0]; hgt = fy - H_[0] if len(H_) else 60
         return (a if hang or (s.who == "puff" and s.hang) else squash(a, fy, hgt, int(max(-3, min(3, round(s.sp.x)))))), X, Y_
 class Sim:

@@ -132,7 +132,8 @@ func _pick() -> int:
 	if card.has("seq"):
 		return _at(card.seq, int(_t / BEAT) % _beats(card.seq))
 	if not path.is_empty() and card.has("walk0"):
-		return int(card["walk1" if flip else "walk0"][int(walked / (4.0 * float(card.step)) * 8.0) % 8])
+		var strip: Array = card["walk1" if flip else "walk0"]
+		return int(strip[int(walked / (4.0 * float(card.step)) * strip.size()) % strip.size()])
 	var side := "R" if flip else "L"
 	if _act >= 0.0:
 		var f := _at(card["act" + side], int(_act / BEAT))

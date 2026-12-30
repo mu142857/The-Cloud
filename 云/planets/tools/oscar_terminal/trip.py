@@ -26,9 +26,9 @@ class P:
     def sprite(s, x, y, L, t, amb=.42):
         ev = {k: t - v for k, v in s.ev.items() if t >= v}; o = {**s.o, **beats.pose(s.who, t, s.seed, **ev)}; hang = s.who == "bat"; tall = 0
         if s.who == "puff": o["up"] = 104 + max(-3, min(2, -round(s.sp.x))); o["sway"] = round(max(-7, min(7, s.rope.x * .9 + math.sin(t * 1.7) * 1.2))); tall = 216
-        ph = (s.d / (4 * folk2.STEP.get(s.who, 4))) % 1 if s.path else None; key = (s.who, s.flip, int(ph * 8) if ph is not None and s.who in folk2.HIP else None, tuple(sorted(o.items())), x, y, tuple((round(q.x), round(q.y), round(q.p, 1), q.tint) for q in L))
+        ph = (s.d / (4 * folk2.STEP.get(s.who, 4))) % 1 if s.path else None; key = (s.who, s.flip, int(ph * folk2.N) if ph is not None and s.who in folk2.CYCLE else None, tuple(sorted(o.items())), x, y, tuple((round(q.x), round(q.y), round(q.p, 1), q.tint) for q in L))
         if key in _k: a, fy = _k[key]
-        else: c, fy = folk2.person(s.who, s.flip, ph if s.who in folk2.HIP else None, hang, tall, **o); Y_ = y if hang else y - fy; c.cx += x - 60; c.cy += Y_; light(c, L, amb, 1.35, .5, .4); a = c.arr(); _k[key] = (a, fy)
+        else: c, fy = folk2.person(s.who, s.flip, ph if s.who in folk2.CYCLE else None, hang, tall, **o); Y_ = y if hang else y - fy; c.cx += x - 60; c.cy += Y_; light(c, L, amb, 1.35, .5, .4); a = c.arr(); _k[key] = (a, fy)
         if len(_k) > 900: _k.clear()
         n = 0 if hang or s.who == "puff" else int(max(-3, min(3, round(s.sp.x)))); q = np.nonzero(a[..., 3].any(1))[0]; hgt = min(66, fy - q[0]); a = squash(a, fy, hgt, n) if n else a
         if beats.breath(s.who, t, s.seed) and not s.path: a = squash(a, fy, hgt, -1)

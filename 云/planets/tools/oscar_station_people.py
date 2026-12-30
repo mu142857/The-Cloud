@@ -8,7 +8,7 @@
 每格存两份光：红通道是光从身后（左）来，绿通道是光从身前（右）来。oscar_folk.gd 按最近的灯挑。
 一个人先分一大块亮面、一大块暗面，再加几道斜褶；亮边只在朝光那一侧，背光那侧不勾。
 输出 planets/art/oscar/station/people/：
-  walk.png   每行一种，8 帧，朝右；脚在地上的半圈匀速往后，走一圈正好 STRIDE 像素，不打滑
+  walk.png   每行一种，12 帧，朝右；骨架是 folk3d/ 算的，踩着的脚匀速往后，走一圈正好 STRIDE 像素，不打滑
   wait.png   每行一种，4 帧：平时、吸气、动作一、动作二
   yard.png   放风的犯人，14×11，8 帧
   lawyer.png        作者的提公文包那一行，包重画得亮一点
@@ -24,14 +24,27 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "planets/tools")]
 import city_art as ca  # noqa: E402
+from folk3d.bones import V, turn  # noqa: E402
+from folk3d.stride import Bone  # noqa: E402
 
 OUT = ROOT / "planets/art/oscar/station/people"
 W, H = 112, 100
 STEPS = np.array([40, 58, 76, 94, 112, 130, 148, 166])
 WALK = ["heron", "walrus", "toad", "ibex", "mice", "tortoise"]
 STRIDE = dict(heron=36, walrus=22, toad=18, ibex=30, mice=20, tortoise=14)
+FRAMES = 12
+# 每种怎么走，参数见 folk3d/bones.py 的 Gait。stride = 踩着地那段（六成）走的
+GAIT = {
+    "heron": dict(hip=45, stride=21.6, lift=8, bob=1.3, sway=.8, lean=2, twist=8, swing=10, back=True, wide=2, foot=2.5, toe=8),
+    "walrus": dict(hip=19, stride=13.2, lift=4, bob=1.5, sway=2.4, lean=0, twist=8, swing=12, roll=3.4, soft=1.0, wide=6, foot=4.5, toe=8),
+    "toad": dict(hip=12, stride=10.8, lift=3.6, bob=1.1, sway=2, lean=0, twist=8, swing=10, roll=3.4, wide=5, foot=2.5, toe=9),
+    "ibex": dict(hip=35, stride=18, lift=6, bob=1.4, sway=.9, lean=3, twist=9, swing=14, back=True, wide=2, foot=4, toe=3.4),
+    "mouse": dict(hip=12, stride=12, lift=3.4, bob=1.2, sway=1.2, lean=2, twist=7, swing=10, roll=2, wide=3, foot=2.4, toe=6),
+    "kid": dict(hip=12, stride=12, lift=4.4, bob=2.0, sway=1.6, lean=6, twist=9, swing=16, roll=3, wide=3, foot=2.4, toe=6),
+    "tortoise": dict(hip=15, stride=8.4, lift=3, bob=.8, sway=1.6, lean=3, twist=5, swing=8, roll=2.2, wide=6, foot=4, toe=6),
+}
 
 
 def curve(pts, closed=True, n=7):
@@ -70,6 +83,7 @@ class Fig:
         s.blank()
         s.up = 0
         s.soft = np.zeros((s.h, s.w), bool)          # 不勾轮廓光的地方
+        s.bone = None
 
     def blank(s):
         z = (s.h, s.w)
@@ -80,7 +94,27 @@ class Fig:
         s.folds = []
         s.count = 0
 
+    def walk(s, kind, t, top, hem=None):
+        """走起来：之后画的每一点都跟着骨架挪。top 肩高（再往上算头，头稳着）；hem：衣服从多高往下被腿顶着、拖着"""
+        if t is None:
+            return False
+        s.bone = Bone(GAIT[kind], t); s.bone.top, s.hem = top, hem
+        return True
+
+    def limbs(s, w, r0, r1, r2, amb, shoe, splay=.15):
+        """两条腿：先远后近。splay：两脚左右岔多开（胖的岔得开）。shoe：鞋的轮廓，脚踝是 (0, 0)"""
+        b, s.bone = s.bone, None
+        for side, h, k, a, tilt in b.o["legs"][::-1]:
+            d = V(-side * w, 0, 0); h, k, a = h + d, k + d * max(.5, splay), a + d * splay; near = side > 0
+            s.lit(s.tube([h[:2], k[:2]], r0, r1) | s.tube([k[:2], a[:2]], r1, r2), amb[near], .4, 0)
+            r = turn("z", tilt); s.lit(s.shape([tuple((a + r @ V(x, y, 0))[:2]) for x, y in shoe], True), amb[near] + .1, .4, 0)
+        s.bone = b
+
     def P(s, p):
+        b = s.bone
+        if b:
+            p = b.cloth(*p, s.hem) if s.hem and p[1] < s.hem else b.warp(*p)
+            return s.cx + p[0] * s.k, s.h - p[1] * s.k
         return s.cx + p[0] * s.k, s.h - (p[1] + s.up) * s.k
 
     # 形状
@@ -252,8 +286,11 @@ def lift_of(t):
 def heron(t=None, k=1.0, pose=0, up=0, sit=False):
     """细高的鹭：两条反关节的长腿，燕尾大衣，腋下夹一份报纸。抬头时嘴朝天。"""
     s = Fig(k)
-    f = feet(t, 18, 7, (4, -3))
+    f = feet(None, 18, 7, (4, -3))
     hip = (-3, 45)
+    go = s.walk("heron", t, 72)
+    if go:
+        s.limbs(1.5, 2.2, 1.35, 1.25, (0.25, 0.45), [(-3, -2.5), (-1, .4), (2, .4), (9, -1.6), (9, -2.9), (-3, -2.9)])
     if sit:                                                    # 坐在自己的皮箱上，长腿折起来，膝盖支在前头
         s.lit(s.shape([(-20, -1), (-20, 13), (6, 13), (6, -1)], True), 0.5)
         s.flat(s.shape([(-20, 9.6), (6, 9.6), (6, 8.6), (-20, 8.6)], True), 0)
@@ -262,7 +299,7 @@ def heron(t=None, k=1.0, pose=0, up=0, sit=False):
             s.lit(s.tube([(14 + x, 21), (12 + x, 11), (11 + x, 2)], 1.4, 1.2), amb, 0, 0)
             s.lit(s.shape([(9 + x, -1), (9 + x, 2), (13 + x, 2), (20 + x, -1)], True), amb, 0, 0)
         up -= 31
-    for i in () if sit else (1, 0):
+    for i in () if sit or go else (1, 0):
         x, y = f[i]
         s.leg(hip, (x, y + 2.5), 21, 24, 2.0, 1.25, 0.25 + 0.2 * (i == 0), True)
         s.lit(s.shape([(x - 3, y), (x - 1, y + 2.6), (x + 2, y + 2.6), (x + 9, y + 0.8), (x + 9, y - 0.4), (x - 3, y - 0.4)], True), 0.4, 0.3, 0)
@@ -298,15 +335,17 @@ def heron(t=None, k=1.0, pose=0, up=0, sit=False):
 def walrus(t=None, k=1.0, pose=0, up=0, bags=True):
     """又高又宽的海象：小圆帽，两根长牙，一手一个购物袋。"""
     s = Fig(k)
-    f = feet(t, 11, 3, (7, -8))
-    for i in (1, 0):
+    f = feet(None, 11, 3, (7, -8))
+    if s.walk("walrus", t, 58):
+        s.limbs(6, 6.4, 5.8, 5, (0.22, 0.36), [(-6, -4.9), (-5, .6), (3, .6), (9, -2.4), (9, -4.9)], 1.15)
+    for i in () if s.bone else (1, 0):
         x, y = f[i]; x += (2 if i == 0 else -1)
         s.lit(s.tube([(x * 0.6 - 1, 18), (x, y + 4)], 5.5, 5), 0.22 + 0.12 * (i == 0), 0.3, 0)
         s.lit(s.shape([(x - 6, y - 0.5), (x - 5, y + 5), (x + 3, y + 5), (x + 9, y + 2), (x + 9, y - 0.5)], True), 0.3, 0.6, 0)
     s.up = up + lift_of(t)
     w = sway(t)
     if bags:                                                   # 远侧那只手
-        q = 1.4 * w
+        q = 3 * w
         s.lit(s.tube([(16, 48), (22, 38), (23, 32)], 4.5, 3), 0.25, 0.4)
         s.lit(s.shape([(15 + q, 27), (31 + q, 27), (32 + q, 7), (14 + q, 7)], True), 0.32, 0.5)
         s.flat(s.tube([(19 + q, 27), (21, 32), (25, 32), (27 + q, 27)], 0.6), 4)
@@ -331,7 +370,7 @@ def walrus(t=None, k=1.0, pose=0, up=0, bags=True):
         s.lit(m, 0.75, 0, 0); s.soft |= m
     s.flat(s.oval(24 + a, 68.4 + b, 1.7, 1), 0)
     s.flat(s.oval(12 + a, 72.6 + b, 1.2, 1), 0)
-    q = -1.6 * w
+    q = -3.2 * w
     s.lit(s.tube([(-9, 54), (-13, 42), (-9 + q * .5, 32)], 6, 4), 0.6, 0.9)
     s.flat(s.oval(-8 + q * .5, 30, 3, 2.6), 5)
     if bags:
@@ -347,6 +386,7 @@ def toad(t=None, k=1.0, pose=0, up=0, broker=True):
     """矮墩墩的蛤蟆：比它脑袋还高的礼帽，手里拄一根铜头手杖。不是股民的那位光着头，捧一个点心盒。"""
     s = Fig(k)
     f = feet(t, 9, 3.5, (6, -7))
+    s.walk("toad", t, 32)
     x, y = f[1]
     s.lit(s.tube([(2, 12), (x, y + 2)], 4, 3), 0.2, 0.3, 0)
     s.lit(s.shape([(x - 5, y - 0.5), (x - 4, y + 3), (x + 4, y + 3), (x + 10, y - 0.5)], True), 0.2, 0.3, 0)
@@ -395,14 +435,16 @@ def toad(t=None, k=1.0, pose=0, up=0, broker=True):
 def ibex(t=None, k=1.0, pose=0, up=0, phone=True):
     """高个的羊：一对往后弯的大角，长大衣，细蹄子，低头看手机。"""
     s = Fig(k)
-    f = feet(t, 15, 5, (4, -5))
-    for i in (1, 0):
+    f = feet(None, 15, 5, (4, -5))
+    if s.walk("ibex", t, 68, 34):
+        s.limbs(1.5, 3.4, 2.3, 1.9, (0.2, 0.38), [(-2.4, .6), (2, .6), (4.6, -4.4), (-2.8, -4.4)])
+    for i in () if s.bone else (1, 0):
         x, y = f[i]
         s.leg((0, 34), (x, y + 4), 16, 17, 3.2, 1.7, 0.2 + 0.18 * (i == 0), True)
         s.lit(s.shape([(x - 2.4, y + 4.6), (x + 2, y + 4.6), (x + 4.6, y - 0.5), (x - 2.8, y - 0.5)], True), 0.4, 0.5, 0)
     s.up = up + lift_of(t)
     w = sway(t)
-    lean = max(0.0, max(f[0][0], f[1][0]) - 5) * 0.7
+    lean = 0
     s.lit(s.tube([(6, 60), (12, 47), (18, 47)], 3.4, 2.4), 0.25, 0.4)
     coat = s.shape([(-3, 71), (6, 68), (10, 58), (8, 44), (11 + lean, 21), (0, 17), (-13 - lean * .8 - w, 18), (-12, 40), (-13, 58), (-9, 67)])
     s.lit(coat, 0.56, 1.4)
@@ -440,14 +482,21 @@ def ibex(t=None, k=1.0, pose=0, up=0, phone=True):
 
 def mouse(s, x, k, t, d, up, look=0, small=False):
     """一只老鼠，画在 x 处，k 是个子。"""
-    f = feet(t, d / k, 3, (3, -4))
+    f = feet(None, d / k, 3, (3, -4))
     P0, kk = s.P, s.k
-    s.P = lambda p: (s.cx + (x + p[0] * k) * kk, s.h - (p[1] + s.up) * k * kk)
+    def at(p):
+        b = s.bone
+        p = p if not b else b.cloth(*p, 24) if p[1] < 24 else b.warp(*p)
+        return s.cx + (x + p[0] * k) * kk, s.h - (p[1] + (0 if b else s.up)) * k * kk
+    s.P = at
     s.k = kk * k
     s.up = 0
+    s.walk("kid" if small else "mouse", t, 46)
+    if s.bone:
+        s.limbs(3, 2.8, 2.5, 2.3, (0.25, 0.4), [(-3, -2.9), (-2, .4), (3, .4), (7, -1.8), (7, -2.9)], .6)
     w = sway(t)
     s.lit(s.tube([(-9, 8), (-19, 3), (-28, 3.5), (-35, 9 + w * 2)], 1.6, 0.8), 0.45, 0.3, 0)
-    for i in (1, 0):
+    for i in () if s.bone else (1, 0):
         a, b = f[i]
         s.lit(s.tube([(a * .5, 10), (a, b + 2)], 2.4), 0.25 + 0.15 * (i == 0), 0.3, 0)
         s.lit(s.shape([(a - 3, b - 0.6), (a - 2, b + 2.6), (a + 3, b + 2.6), (a + 7, b + 0.6), (a + 7, b - 0.6)], True), 0.4, 0.4, 0)
@@ -463,7 +512,7 @@ def mouse(s, x, k, t, d, up, look=0, small=False):
     s.lit(e, 0.62, 0.9); s.step(s.oval(-2, 61 + look * .7, 4.6, 5.2), -2)
     if not small:
         s.lit(s.shape([(-9, 47), (1, 49), (9, 45), (10, 41), (0, 42), (-10, 41)]), 0.7, 0.7)       # 披肩
-    s.P, s.k = P0, kk
+    s.P, s.k = P0, kk; s.bone = None
 
 
 def mice(t=None, k=1.0, pose=0, up=0):
@@ -473,9 +522,13 @@ def mice(t=None, k=1.0, pose=0, up=0):
     mouse(kid, -27, 0.5, None if t is None else t * 2 + 0.25, 5, up if t is None else lift_of(t * 2), 5 if pose == 3 else 2, True)
     under = kid.finish(4)
     s.up = 0
-    s.lit(s.tube([(-23, 17), (-19, 22), (-15, 26)], 1.7), 0.5)
+    if t is not None:                                          # 牵着的两只手：孩子那头跟着孩子颠
+        c = Bone(GAIT["kid"], t * 2 + .25).warp(8, 34); s.lit(s.tube([(-27 + c[0] * .5, c[1] * .5), (-20, 21), (-15, 26)], 1.7), 0.5)
+    else:
+        s.lit(s.tube([(-23, 17), (-19, 22), (-15, 26)], 1.7), 0.5)
     mouse(s, 0, 1.0, t, 10, up + lift_of(t), look)
-    s.up = up + lift_of(t)
+    s.up = up + lift_of(t); s.hem = None
+    s.walk("mouse", t, 46)
     s.lit(s.tube([(-6, 42), (-12, 34), (-15, 27)], 3, 2), 0.6)
     s.flat(s.oval(-15.4, 26, 1.9, 1.9), 5)
     b = s.shape([(10, 32), (18, 34), (25, 28), (24, 19), (15, 16), (8, 21)])                      # 怀里的包袱
@@ -489,8 +542,10 @@ def mice(t=None, k=1.0, pose=0, up=0):
 def tortoise(t=None, k=1.0, pose=0, up=0):
     """老乌龟：壳外头罩一件旧毛衣，伸着脖子，拄拐，壳边挂着送饭的提盒。"""
     s = Fig(k)
-    f = feet(t, 7, 2.5, (6, -9))
-    for i in (1, 0):
+    f = feet(None, 7, 2.5, (6, -9))
+    if s.walk("tortoise", t, 46):
+        s.limbs(7, 5, 4.6, 4.1, (0.25, 0.4), [(-5, -4.4), (-4.4, .2), (4, .2), (7, -2.6), (7, -4.4)], 1.0)
+    for i in () if s.bone else (1, 0):
         x, y = f[i]; x += 3 if i == 0 else -4
         s.lit(s.tube([(x * .7, 15), (x, y + 4)], 4.6, 4), 0.25 + 0.15 * (i == 0), 0.4, 0)
         s.lit(s.shape([(x - 5, y - 0.5), (x - 4.4, y + 4), (x + 4, y + 4), (x + 7, y + 1.4), (x + 7, y - 0.5)], True), 0.35, 0.6, 0)
@@ -511,7 +566,8 @@ def tortoise(t=None, k=1.0, pose=0, up=0):
     s.lit(s.shape([(12, 31), (17, 30), (15 - w, 14), (10 - w, 15)]), 0.62, 0.6)
     hx, hy = 23, 24
     tip = (28, 0) if t is None else (gait(t + 0.1, 8, 2)[0] + 28, gait(t + 0.1, 8, 2)[1])
-    cane = s.tube([(hx - 3, hy + 3), (hx + 1, hy + 4), (hx + 2, hy), (tip[0], tip[1])], 0.95)
+    q = s.bone.warp(tip[0], 0)[0] - tip[0] if s.bone else 0                                       # 拐尖踩在地上，不跟身子晃
+    cane = s.tube([(hx - 3, hy + 3), (hx + 1, hy + 4), (hx + 2, hy), (tip[0] - q, tip[1])], 0.95)
     s.flat(cane, 5); s.soft |= cane
     s.lit(s.tube([(7, 27), (14, 20), (hx, hy)], 3.8, 2.6), 0.6, 0.9)
     q = w * 1.2
@@ -652,7 +708,7 @@ def save(name, a):
 
 
 def main():
-    save("walk", np.concatenate([np.concatenate([globals()[n](f / 8) for f in range(8)], 1) for n in WALK], 0))
+    save("walk", np.concatenate([np.concatenate([globals()[n](f / FRAMES) for f in range(FRAMES)], 1) for n in WALK], 0))
     save("wait", np.concatenate([np.concatenate([fn(p, p == 1) for p in range(4)], 1) for fn in WAIT.values()], 0))
     save("yard", yard())
     save("lawyer", lawyer())

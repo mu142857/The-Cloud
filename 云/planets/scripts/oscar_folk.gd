@@ -6,7 +6,7 @@ extends Node2D
 ## 一拨人一个节点，同一套 lo / hi / rim；先加进来的画在后面。
 const RAMP := preload("res://planets/scripts/oscar_folk.gdshader")
 const CELL := Vector2(112, 100)
-## walk.png 每行一种。step = 走一圈（8 帧）往前多少像素，照这个走脚不打滑。wide = 脚下影子多宽。
+## walk.png 每行一种。step = 走一圈（12 帧）往前多少像素，照这个走脚不打滑。wide = 脚下影子多宽。
 const WALK := {
 	"heron": {row = 0, step = 36.0, wide = 20},
 	"walrus": {row = 1, step = 22.0, wide = 42},
@@ -54,7 +54,7 @@ func stroll(who: String, x: float, feet: float, way: float, speed: float, left: 
 	var kind: Dictionary = WALK[who]
 	people.append({
 		tex = walk, row = kind.row, cell = CELL, x = x, feet = feet, way = way, speed = speed,
-		step = kind.step, wide = kind.wide, left = left, span = span, t = x * 0.37
+		step = kind.step, frames = 12, wide = kind.wide, left = left, span = span, t = x * 0.37
 	})
 
 
@@ -62,14 +62,14 @@ func stroll(who: String, x: float, feet: float, way: float, speed: float, left: 
 func hurry(x: float, feet: float, way: float, speed: float, left: float, span: float) -> void:
 	people.append({
 		tex = lawyer, row = 0, cell = Vector2(72, 100), x = x, feet = feet, way = way, speed = speed,
-		step = 39.58, wide = 24, left = left, span = span, t = 0.0
+		step = 39.58, frames = 8, wide = 24, left = left, span = span, t = 0.0
 	})
 
 
 func stay(who: String, x: float, feet: float, way: float) -> void:
 	people.append({
 		tex = wait, row = WAIT[who][0], cell = CELL, x = x, feet = feet, way = way, speed = 0.0,
-		step = 1.0, wide = WAIT[who][1], left = 0.0, span = 0.0, t = x * 0.173
+		step = 1.0, frames = 1, wide = WAIT[who][1], left = 0.0, span = 0.0, t = x * 0.173
 	})
 
 
@@ -101,7 +101,7 @@ func _draw() -> void:
 	for one in people:
 		var frame: int
 		if one.speed > 0.0:
-			frame = int(one.t * one.speed / one.step * 8.0) % 8
+			frame = int(one.t * one.speed / one.step * one.frames) % int(one.frames)
 		else:
 			frame = BEAT[int(one.t * 10.0) % BEAT.length()].to_int()
 		var cell: Vector2 = one.cell
