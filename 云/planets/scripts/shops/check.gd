@@ -45,11 +45,14 @@ func visit(person: String) -> bool:
 		var first: Rect2 = shop.action_rect(0)
 		var second: Rect2 = shop.action_rect(1)
 		check(first.position.x==second.position.x and first.end.y<=second.position.y,"vertical choices "+person)
-		press(KEY_SPACE)
-		check(shop.page==0 and shop.mode=="speech" and not shop.lines.is_empty() and shop.story_key.ends_with("_"+shop.pid),"chat "+person)
-		for i in shop.lines.size()*2: press(KEY_SPACE)
-		check(shop.mode=="choice" and shop.ledger.book().has("heard_"+shop.pid),"back from chat "+person)
-		press(KEY_DOWN)
+		if shop.pid=="zhengyi":
+			check(shop.actions()==["点面","偷窃","离开"],"one noodle counter")
+		else:
+			press(KEY_SPACE)
+			check(shop.page==0 and shop.mode=="speech" and not shop.lines.is_empty() and shop.story_key.ends_with("_"+shop.pid),"chat "+person)
+			for i in shop.lines.size()*2: press(KEY_SPACE)
+			check(shop.mode=="choice" and shop.ledger.book().has("heard_"+shop.pid),"back from chat "+person)
+			press(KEY_DOWN)
 		press(KEY_SPACE)
 		clock = main.clock
 		for frame in 4: await get_tree().process_frame
@@ -113,16 +116,14 @@ func try_theft(owner: String) -> void:
 	var law: Node = m.people.law
 	press(KEY_ESCAPE)
 	check(shop.actions().has("偷窃"),"theft choice "+owner)
-	press(KEY_DOWN)
-	press(KEY_DOWN)
+	for i in shop.actions().find("偷窃"): press(KEY_DOWN)
 	var at: Vector2 = shop.npc.position
 	shop.npc.position.x += 100
 	press(KEY_ENTER)
 	shop.npc.position = at
 	check(law.game==null and shop.mode=="speech" and m.busy,"out of reach "+owner)
 	press(KEY_ESCAPE)
-	press(KEY_DOWN)
-	press(KEY_DOWN)
+	for i in shop.actions().find("偷窃"): press(KEY_DOWN)
 	press(KEY_ENTER)
 	check(law.game!=null and law.game.owner_id==owner and not get_tree().paused,"theft opens real inventory "+owner)
 	if not law.game: return
@@ -259,6 +260,42 @@ func check_stall_chat(locale: int) -> void:
 				check(talk._line==rows[i][locale],"stall %s visit %d line %d" % [owner,visit_index,i])
 			talk.free()
 
+func check_noodles(locale: int) -> void:
+	var eco: RefCounted = shop.main.eco
+	eco.new_game("canyon")
+	shop.pid = "zhengyi"
+	shop.say(shop.greeting())
+	check(shop.lines[-1]==shop._bowl_text("ask_zhengyi") and shop.lines[-1].contains("320"),"first bowl request")
+	shop.key_down(KEY_ESCAPE)
+	check(not shop.ledger.book().has("met_zhengyi") and shop.actions()[0]=="点面","skip directly to noodles")
+	shop.say(shop.greeting())
+	finish_lines()
+	check(shop.orders.topic(shop.pid)=="" and shop.greeting().size()==1,"no extra quest or repeated story")
+	eco._put("clay_bowl",1,true)
+	check(shop.greeting()==shop.TALK.lines("again_zhengyi",locale,{}),"no offer for stolen bowl")
+	eco._put("clay_bowl",2)
+	shop.say(shop.greeting())
+	check(shop.lines==[shop._bowl_text("offer_zhengyi")],"bowl in pocket")
+	finish_lines()
+	shop.key_down(KEY_ENTER)
+	shop.key_down(KEY_DOWN)
+	var before: int = shop.ledger.money()
+	shop.key_down(KEY_ENTER)
+	check(shop.confirm and shop.note==shop._bowl_text("bowl_confirm") and shop.ledger.money()==before,"ask before sale")
+	shop.key_down(KEY_ESCAPE)
+	check(shop.ledger.clean("clay_bowl")==2 and not shop.ledger.book().has("supper"),"cancel keeps bowl")
+	shop.key_down(KEY_ENTER)
+	shop.key_down(KEY_ENTER)
+	check(shop.ledger.clean("clay_bowl")==1 and shop.ledger.money()==before+320 and shop.ledger.offer(shop.pid,"clay_bowl")==0,"sell once from pocket")
+	shop.say(shop.greeting())
+	check(shop.lines==shop.TALK.lines("second_zhengyi",locale,{}),"late guest after sale")
+	finish_lines()
+	check(shop.greeting()==shop.TALK.lines("again_zhengyi",locale,{}),"no further requests today")
+	eco.restock()
+	check(shop.greeting()==[shop._bowl_text("offer_zhengyi")],"next morning accepts another bowl")
+	eco.guard_pocket(shop.pid)
+	check(shop.greeting()==[shop.GUARDED[shop.pid]],"no bowl request while guarded")
+
 # 初见没有规定顺序。跳过、只看价格、听完故事三种行为不能互相代替。
 func check_intros() -> void:
 	var lang: int = shop.main.lang
@@ -266,6 +303,7 @@ func check_intros() -> void:
 	for locale in 3:
 		shop.main.lang = locale
 		check_stall_chat(locale)
+		check_noodles(locale)
 		for first in ["gangpo","manyi"]:
 			eco.new_game("canyon",{"coin":2})
 			var b: Dictionary = shop.ledger.book()
@@ -441,7 +479,7 @@ func run(panel: Node) -> void:
 		press(KEY_ESCAPE)
 		var click := InputEventMouseButton.new()
 		click.button_index = MOUSE_BUTTON_LEFT
-		click.position = shop.action_rect(1).get_center()
+		click.position = shop.action_rect(0).get_center()
 		click.pressed = true
 		get_viewport().push_input(click,true)
 		check(shop.mode=="shop","mouse select")

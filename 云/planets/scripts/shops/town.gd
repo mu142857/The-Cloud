@@ -67,6 +67,21 @@ func greeting() -> Array:
 	if pid in GUARDED and main.eco.guarding(pid): return [GUARDED[pid]]
 	if pid=="gate" and rank_at_gate()>0:
 		return TALK.lines("quote_gate",main.lang,{"price":PRICES[rank_at_gate()]})
+	# 面馆的委托跟着招呼走，交碗仍须在口袋里选中并确认。
+	if pid=="zhengyi":
+		if b.get("supper",false):
+			if not b.has("second_zhengyi"):
+				story_key = "second_zhengyi"
+				return TALK.lines(story_key,main.lang,{})
+		else:
+			var has_bowl := ledger.clean("clay_bowl")>0
+			if not b.has("met_zhengyi"):
+				story_key = "met_zhengyi"
+				var welcome := TALK.lines("meet_zhengyi",main.lang,{})
+				welcome.append(_bowl_text("offer_zhengyi" if has_bowl else "ask_zhengyi"))
+				return welcome
+			if has_bowl: return [_bowl_text("offer_zhengyi")]
+		return TALK.lines("again_zhengyi",main.lang,{})
 	var first := not b.has("met_"+pid) and not b.has("heard_"+pid)
 	var key := "again_"+pid
 	if first:
@@ -135,9 +150,9 @@ func _prepare_order(topic: String) -> void:
 	replies.clear()
 	agreed = {}
 	numbers = {"pay":ORDERS.REPAIR,"bonus":ORDERS.SIGNATURE,"case_fee":ORDERS.CASE_FEE,
-		"bowl":LEDGER.BOWL,"fee":ORDERS.POSTAGE}
+		"fee":ORDERS.POSTAGE}
 	var b := ledger.book()
-	if pid in GUARDED and main.eco.guarding(pid) and topic in ["errand","threshold","bowl"]:
+	if pid in GUARDED and main.eco.guarding(pid) and topic in ["errand","threshold"]:
 		say([TALK.ERROR.guard[main.lang]])
 		return
 	var speech := []
@@ -202,7 +217,8 @@ func actions() -> Array:
 	if mode=="proposal":
 		return replies.map(func(id): return TALK.BUTTON[id][main.lang])
 	if handoff.is_valid(): return [["成交","Deal","Oui"][main.lang],["算了","Pass","Refuser"][main.lang]]
-	var a := ["对话",SERVICE.get(pid,"交易")]
+	var a := [SERVICE.get(pid,"交易")]
+	if pid!="zhengyi": a.push_front("对话")
 	if pid in GUARDED and not main.eco.steal_list(pid).is_empty():
 		a.append("偷窃")
 	var topic := orders.topic(pid)
@@ -746,7 +762,10 @@ func _goods() -> void:
 	for y in [42,113,202]: draw_rect(Rect2(73,y,334,1),seam)
 	var pocket: String = ["口袋","Pocket","Poche"][main.lang]
 	label("%s   %d/%d" % [pocket,main.eco.slots_used(),main.eco.capacity()],75,135,trim if selling else muted,128)
-	label(["选中物品出售","Select an item to sell","Choisir un objet à vendre"][main.lang],206,135,muted,199,HORIZONTAL_ALIGNMENT_RIGHT)
+	var prompt: String = ["选中物品出售","Select an item to sell","Choisir un objet à vendre"][main.lang]
+	if pid=="zhengyi" and ledger.offer(pid,"clay_bowl")>0:
+		prompt = _bowl_text("bowl_pocket")
+	label(prompt,206,135,muted,199,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in main.eco.capacity():
 		var it: Array = bag[i] if i<bag.size() else []
 		_slot(slot_rect(i,true),it[3] if it else "",selling and row==i,it and it[2]>0,it[4] if it else 1)

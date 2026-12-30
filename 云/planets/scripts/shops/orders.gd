@@ -24,8 +24,6 @@ func topic(pid: String) -> String:
 			if b.get("repair",false): return "threshold"
 			if b.has("paving"): return "door"
 			if b.has("heard_gangpo") and b.has("heard_manyi"): return "hint"
-		"zhengyi":
-			if not b.get("supper",false): return "bowl"
 		"kit":
 			if b.get("case",false): return "packed"
 			if b.get("paving","")!="quiet": return "packing"

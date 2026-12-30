@@ -7,7 +7,6 @@ const SPEAKERS := {
 	"bet":["Uncle Tuo","Oncle Tuo"], "catch":["Douzi","Douzi"], "gate":["Agent","Agent"]
 }
 const BUTTON := {
-	"bowl":["缺只碗","A bowl","Un bol"],
 	"hint":["门槛","Step","Seuil"],
 	"errand":["帮个忙","A favor","Un service"],
 	"remind":["碎陶片","Scraps","Tessons"],
@@ -56,11 +55,12 @@ const LINES := {
 	"price_gangpo":[["拿我的罐子比比！{price} 元，多给一分我都扔回去！","Try mine! {price}. Give me one more cent and I’ll throw it back!","Essaie la mienne ! {price}. Un sou de plus et je te le jette à la figure !"]],
 	"price_manyi":[["我这儿一只 {price} 元。你自己就能搬走。","Mine are {price} each. No need to hire a porter.","Les miennes sont à {price}. Pas besoin de payer un porteur."]],
 	"heard_gangpo":[
-		["@您这罐底怎么留得这么厚？","@Why make the base so thick?","@Pourquoi ce fond si épais ?"],
-		["我家老头走的时候，带走了两床被子。","When my old man left, he took two quilts.","Quand mon vieux est parti, il a emporté deux couettes."],
-		["罐子一个都没带走。","Didn’t take a single jar.","Pas une seule jarre."],
-		["@……背不动？","@…Too heavy?","@…Trop lourd ?"],
-		["嗯。我特意烧的。","Right. Made them special.","Oui. J’ai fait exprès."]],
+		["@哎哟，这罐子里装了什么？这么沉！","@Oof! What’s in this jar? It weighs a ton!","@Ouh là ! Qu’est-ce qu’il y a là-dedans ? Ça pèse une tonne !"],
+		["空的！底儿厚，搁地上稳当！","Nothing! Good thick base. Won’t tip over!","Rien ! Avec un fond pareil, elle ne bascule pas !"],
+		["上回我跟我家老头吵架，他说要把这罐子摔了。","Last time we had a row, my old man swore he’d smash it.","La dernière fois qu’on s’est disputés, mon vieux a juré de la casser."],
+		["@真摔了？","@Did he?","@Il l’a fait ?"],
+		["他憋得满脸通红，冲我嚷嚷……","He went red in the face trying to lift it. Then he yelled…","Il est devenu tout rouge à force de tirer dessus. Et il m’a crié…"],
+		["“你倒是搭把手啊！”","“Well, give me a hand!”","« Tu pourrais m’aider, quand même ! »"]],
 	"heard_manyi":[
 		["来，看看我脚边这只罐子。瞧见这道细缝没？","See the jar by my feet? Notice the fine crack?","Regarde la jarre à mes pieds. Tu vois cette fêlure ?"],
 		["@您也卖裂罐子？","@You sell cracked jars?","@Vous vendez des jarres fêlées ?"],
@@ -91,20 +91,17 @@ const LINES := {
 		["@嗯。","@Yes.","@Oui."],
 		["我早就刻完了。","I’d finished ages before.","J’avais fini depuis longtemps."],
 		["她把手搁在我手上。我一说刻完，她就得走了。","Her hand was over mine. If I said I was done, she’d leave.","Sa main était posée sur la mienne. Si je disais que j’avais fini, elle partirait."]],
-	"meet_zhengyi":[["往里坐。面要吃软的还是硬的？想清楚啊，下锅可就晚了。","Sit down. Soft noodles or firm? Decide before they go in.","Assieds-toi. Nouilles tendres ou fermes ? Décide avant que je les plonge."]],
-	"again_zhengyi":[["老样子？我猜的。你们八只手的都爱点八样。","The usual? Just guessing. Eight arms, eight dishes.","Comme d’habitude ? Je devine. Huit bras, huit plats."]],
-	"heard_zhengyi":[
-		["@这碗面怎么端上来又端走了？","@Why take that bowl away so soon?","@Pourquoi retirer ce bol si vite ?"],
-		["这碗给夜里赶路的人留着。你那碗我现下。","That’s for a late traveler. Yours I cook fresh.","C’est pour qui arrive de nuit. Pour toi, j’en fais des fraîches."],
-		["@要是没人来呢？","@What if nobody comes?","@Si personne ne vient ?"],
-		["那我就吃夜宵。","Then I get supper.","Alors je soupe."]],
+	"meet_zhengyi":[
+		["来，坐灶边上。吃面吧？吃碗吗？","Sit by the stove. Noodles? Will you eat the bowl too?","Assieds-toi près du feu. Des nouilles ? Tu manges le bol aussi ?"],
+		["@您是问我吃几碗？","@You mean how many bowls?","@Vous voulez dire combien de bols ?"],
+		["我问你吃不吃碗。昨晚那位，喝完汤就把碗给啃了。","I mean the bowl. Last night a fellow drank his soup, then ate the bowl.","Je parle du bol. Hier soir, un client a bu son bouillon et croqué le bol."]],
+	"ask_zhengyi":[["左右两家陶器铺都卖碗。帮姨捎一只？姨给你 {bowl} 元。","Both potters next door sell bowls. Bring me one? I’ll pay {bowl}.","Les deux potières à côté vendent des bols. Tu m’en rapportes un pour {bowl} ?"]],
+	"offer_zhengyi":[["你口袋里那只陶碗，{bowl} 元卖给姨，成吗？","That bowl in your pocket… would you sell it to me for {bowl}?","Ton bol, là dans ta poche… tu me le vends pour {bowl} ?"]],
+	"again_zhengyi":[["快坐，水刚开。想吃什么？","Sit down, the water’s boiling. What’ll you have?","Assieds-toi, l’eau bout. Tu veux quoi ?"]],
 	"second_zhengyi":[
-		["门口那碗面，昨晚叫个卖菜的吃了。","A greengrocer got my bowl of noodles last night.","Un maraîcher a mangé mes nouilles hier soir."],
-		["@他给钱了吗？","@Did he pay?","@Il a payé ?"],
-		["他把明早的菜送到了。","Brought tomorrow’s greens.","Il a livré les légumes de demain."],
-		["@我也能拿菜换吗？","@Can I pay in greens too?","@Je peux payer en légumes aussi ?"],
-		["行啊，你把菜卖给我，再拿钱买面。","Sure. Sell me the greens. Buy noodles with the money.","Bien sûr. Vends-moi les légumes et paie tes nouilles avec l’argent."],
-		["不然我怎么知道自己今天挣了多少？","How else do I count my takings?","Sinon, comment je fais mes comptes ?"]],
+		["你捎来的那只碗，我给夜里赶路的人留着。","I’m saving that bowl you brought for anyone who comes by late.","Je garde ton bol pour les voyageurs qui arrivent tard."],
+		["@要是没人来呢？","@What if nobody comes?","@Et si personne ne vient ?"],
+		["那就轮到姨吃夜宵啦。","Then it’s my turn for a midnight snack.","Alors ce sera mon petit souper."]],
 	"meet_catch":[["嘘！陪我解盘残局。你赢了我给钱，别让我娘听见。","Psst! Solve a chess puzzle. I’ll pay you if you win. Don’t tell Mum.","Chut ! Résous une fin de partie. Je te paie si tu gagnes. Pas un mot à maman."]],
 	"again_catch":[["嘘。我娘在数罐子，落子轻点。","Shh. Mum’s counting jars. Set the pieces down softly.","Chut. Maman compte les jarres. Pose tes pièces doucement."]],
 	"heard_catch":[
@@ -179,15 +176,10 @@ const LINES := {
 		["柜台到总部。","Counter to head office.","Du guichet au siège."],
 		["@那您怎么还没去解约？","@Then why haven’t you gone to cancel?","@Alors pourquoi ne pas aller résilier ?"],
 		["接收站就在总部。回来得自己想办法。","The receiver’s at head office. Getting back is up to me.","L’arrivée est au siège. Pour rentrer, je me débrouille."]],
-	"bowl":[
-		["昨晚那位客人把碗也吃了。","Last night a customer ate the bowl too.","Hier soir, un client a mangé son bol."],
-		["@他哪颗星来的？","@What planet was he from?","@Il venait de quelle planète ?"],
-		["隔壁街。说我这面跟碗一个口感。","Two doors down. Says he couldn't tell it from the noodles.","De la rue voisine. Même texture que mes nouilles, il paraît."],
-		["面馆两边的陶器铺都卖碗。点面时从口袋里拿给我，今天我出 {bowl} 元。","Buy a bowl at either pottery. Sell it from your pocket here for {bowl} today.","Achète un bol chez une potière. Vends-le depuis ta poche pour {bowl} aujourd’hui."],
-	],
+	"bowl_pocket":[["收陶碗一只  {bowl} 元","Buying 1 bowl · {bowl}","Achète 1 bol · {bowl}"]],
 	"bowl_price":[["今天急收一只。交给我能拿 {bowl} 元。","Need one bowl today. I'll pay {bowl}.","Un bol pour {bowl} aujourd’hui."]],
 	"bowl_confirm":[["卖一只陶碗给蒸姨，收 {bowl} 元？","Sell one bowl for {bowl}?","Vendre un bol pour {bowl} ?"]],
-	"bowl_sold":[["这回给他上铁勺。  +{bowl} 元","He gets an iron spoon.  +{bowl}","Cuillère en fer pour lui. +{bowl}"]],
+	"bowl_sold":[["这回可不能让他再啃碗了！  +{bowl} 元","No more eating bowls!  +{bowl}","Qu’il ne croque pas ce bol ! +{bowl}"]],
 	"hint":[["门口那块砖又松了。","That doorstep is loose again.","Le seuil bouge encore."],["别让满姨听见。她一天得从这儿路过八回。","Don't tell Man. She walks past eight times a day.","Pas un mot à Man. Elle passe huit fois par jour."]],
 	"errand":[
 		["缸婆每天跨门槛，左脚先过去。","Granny always steps over the sill with her left foot first.","Mamie passe toujours le pied gauche en premier."],
